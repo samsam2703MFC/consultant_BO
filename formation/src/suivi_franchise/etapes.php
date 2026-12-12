@@ -483,7 +483,7 @@ function sf_refus(int $code, string $erreur, array $plus = []): array
 /**
  * Un geste sur un dossier, sous verrou : la ligne est relue `FOR UPDATE` dans une transaction, `$f($d)` écrit et rend
  * null (ou une erreur `_code`, rien n'est alors écrit) ou {apres: callable} exécuté APRÈS la validation (fil, CRM) ;
- * rend la vue du dossier (+ ce que rend `apres`). Un dossier arrêté refuse tout sauf si `$arrete` est vrai.
+ * rend la vue du dossier (+ ce que rend `apres`). Un dossier arrêté ou abouti (409 `arrete` / `abouti`) refuse tout sauf si `$arrete` est vrai (arrêter, rouvrir).
  */
 function sf_geste(int $id, callable $f, bool $arrete = false): array
 {
@@ -495,22 +495,13 @@ function sf_geste(int $id, callable $f, bool $arrete = false): array
         $st->execute([$id]);
         $d = $st->fetch(\PDO::FETCH_ASSOC);
         if (!$d) { $pdo->rollBack(); return sf_refus(404, 'introuvable'); }
-        if (!$arrete && $d['statut'] === 'arrete') { $pdo->rollBack(); return sf_refus(409, 'arrete'); }
+        if (!$arrete && $d['statut'] !== 'ouvert') { $pdo->rollBack(); return sf_refus(409, (string) $d['statut']); }
         $r = $f($d);
         if (isset($r['_code'])) { $pdo->rollBack(); return $r; }
         $pdo->commit();
     } catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
     $plus = isset($r['apres']) && is_callable($r['apres']) ? ($r['apres'])() : [];
     return (sf_dossier_vue($id) ?? []) + (is_array($plus) ? $plus : []);
-}
-
-/** Une note au fil du cockpit seulement (le CRM reçoit la sienne par `dossier-statut`). */
-function sf_note_locale(int $id, string $objet, string $texte, string $par, array $tags, ?int $etape = null): void
-{
-    try {
-        db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, par, statut, etape_idx, tags) VALUES (?,?,?,?,?,?,?,?,?)')
-            ->execute([$id, 'note', 'note', mb_substr($objet, 0, 255), $texte, mb_substr($par, 0, 160), 'envoye', $etape, implode(',', $tags)]);
-    } catch (\Throwable $e) { error_log('suivi franchisé : fil — ' . $e->getMessage()); }
 }
 
 /** Cocher ou décocher une case de l'étape `etape`. */
@@ -536,10 +527,10 @@ function sf_geste_case(int $id, array $b): array
             unset($etat[(string) $i][$k]);
             if (empty($etat[(string) $i])) { unset($etat[(string) $i]); }
         } else {
-            $ligne = ['at' => date('Y-m-d H:i:s'), 'par' => $par];
+            $ligne = ['at' => (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s'), 'par' => $par];
             if ($mot !== '') { $ligne['mot'] = mb_substr($mot, 0, 500); }
             if (isset($b['valeur']) && is_scalar($b['valeur']) && trim((string) $b['valeur']) !== '') { $ligne['valeur'] = mb_substr(trim((string) $b['valeur']), 0, 200); }
-            $etat[(string) $i][$k] = $ligne;
+            if ($jalon['type'] !== 'resume') { $etat[(string) $i][$k] = $ligne; }   // un résumé : la note du fil est la preuve
         }
         db()->prepare('UPDATE for_sf_dossiers SET jalons_etat = ? WHERE id = ?')->execute([$etat === [] ? null : json_encode($etat, JSON_UNESCAPED_UNICODE), (int) $d['id']]);
         $apres = null;
@@ -606,7 +597,7 @@ function sf_geste_statut(int $id, string $statut, array $b): array
         db()->prepare('UPDATE for_sf_dossiers SET statut = ?, motif = ? WHERE id = ?')->execute([$statut, $statut === 'arrete' ? mb_substr($motif, 0, 255) : null, (int) $d['id']]);
         $par = sf_par();
         $texte = $statut === 'arrete' ? 'Motif : ' . $motif . ($note !== '' ? "\n" . $note : '') . "\nArrêté par " . $par . '.' : 'Rouvert par ' . $par . '.';
-        sf_note_locale((int) $d['id'], $statut === 'arrete' ? 'Arrêt parcours' : 'Parcours rouvert', $texte, $par, [$statut === 'arrete' ? 'Arrêt parcours' : 'Parcours rouvert'], (int) $d['etape_idx']);
+        sf_fil_local((string) $d['nom'], 'note', $statut === 'arrete' ? 'Arrêt parcours' : 'Parcours rouvert', $texte, '', 'envoye', $par, 'note', [$statut === 'arrete' ? 'Arrêt parcours' : 'Parcours rouvert'], (int) $d['etape_idx']);
         return ['apres' => function () use ($d, $statut, $motif, $note, $par): array {
             $corps = ['cand' => (int) $d['cand_id'], 'statut' => $statut, 'par' => $par];
             if ($statut === 'arrete') { $corps += ['motif' => $motif, 'note' => $note]; }

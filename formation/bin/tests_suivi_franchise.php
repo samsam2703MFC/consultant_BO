@@ -1034,7 +1034,6 @@ SuiviFranchise\sf_fil('Karim Benali', 'note', 'Résumé', 'Stage — Bien', '', 
 $cf = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'POST' && $x[1] === 'fil'))[0][2] ?? [];
 $v('fil : resume:<k> gardé ici, retiré du corps envoyé au CRM', ($cf['tags'] ?? null) === ['Résumé']
     && Db::row('SELECT tags FROM for_sf_fil ORDER BY id DESC LIMIT 1')['tags'] === 'Résumé,resume:r', json_encode($cf['tags'] ?? null));
-function sf_json_objet_t($v): array { $d = is_string($v) ? json_decode($v, true) : null; return is_array($d) ? $d : []; }
 
 // --- Task 2 — les gestes sur l'étape (cases, date de départ, étape précédente, arrêter, rouvrir) ----------------------------
 $u = '/formation/suivi-franchise/dossiers/' . $idKarim;
@@ -1064,14 +1063,14 @@ $GLOBALS['CORPS'] = ['etape' => 1, 'k' => 'r', 'fait' => true, 'mot' => 'Très b
 $dk = Db::row('SELECT * FROM for_sf_dossiers WHERE id = ?', [$idKarim]);
 $cr = array_values(array_filter(SuiviFranchise\sf_cases($dk, 1, SuiviFranchise\sf_fil_lignes([$idKarim])[$idKarim] ?? []), fn ($c) => $c['k'] === 'r'))[0] ?? [];
 $nf = Db::row("SELECT texte, tags, etape_idx, sens FROM for_sf_fil WHERE dossier_id = ? AND tags LIKE '%resume:r%'", [$idKarim]);
-$v('résumé : une note au fil (resume:r, étape), la case lue du fil', $nf && $nf['texte'] === 'Stage — Très bien' && (int) $nf['etape_idx'] === 1 && $nf['sens'] === 'note' && ($cr['fait'] ?? false) === true && ($cr['mot'] ?? '') === 'Très bien');
+$v('résumé : une note au fil (resume:r, étape), la case lue du fil, pas d\'état mort', $etat2()['jalons_etat'] === null && $nf && $nf['texte'] === 'Stage — Très bien' && (int) $nf['etape_idx'] === 1 && $nf['sens'] === 'note' && ($cr['fait'] ?? false) === true && ($cr['mot'] ?? '') === 'Très bien');
 Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
 Db::exec('UPDATE for_sf_dossiers SET jalons_etat = NULL WHERE id = ?', [$idKarim]);
 // dates
 Db::exec('UPDATE for_sf_dossiers SET etape_idx = 2, etape_dates = ? WHERE id = ?', ['{"0":"2027-02-01 09:00:00","1":"2027-03-01 09:00:00"}', $idKarim]);
 $d20 = date('Y-m-d', strtotime($auj1 . ' -20 days'));
 $GLOBALS['CORPS'] = ['etape' => 0, 'date' => $d20]; $r = sfRoute('PUT', "$u/dates");
-$v('date : étape franchie corrigée (heure gardée)', http_response_code() === 200 && sf_json_objet_t($etat2()['etape_dates'])['0'] === "$d20 09:00:00" && $r['etapes'][0]['date'] === $d20);
+$v('date : étape franchie corrigée (heure gardée)', http_response_code() === 200 && SuiviFranchise\sf_json_objet($etat2()['etape_dates'])['0'] === "$d20 09:00:00" && $r['etapes'][0]['date'] === $d20);
 foreach ([['etape' => 2, 'date' => $d20], ['etape' => 0, 'date' => '2999-01-01'], ['etape' => 0, 'date' => '2027-02-30'], ['etape' => 0, 'date' => 'hier']] as $mauvais) {
     http_response_code(200); $GLOBALS['CORPS'] = $mauvais; sfRoute('PUT', "$u/dates");
     $v('date : ' . json_encode($mauvais) . ' ⇒ 422', http_response_code() === 422);
@@ -1085,7 +1084,7 @@ $GLOBALS['CORPS'] = ['vers' => 2]; sfRoute('POST', "$u/precedente");
 $v('précédente : vers l\'étape courante ou au-delà ⇒ 422', http_response_code() === 422); http_response_code(200);
 $GLOBALS['CORPS'] = ['vers' => 1]; $r = sfRoute('POST', "$u/precedente");
 $row = $etat2();
-$v('précédente : étape 1, date 1 retirée, date 0 gardée, cases gardées', (int) $row['etape_idx'] === 1 && sf_json_objet_t($row['etape_dates']) === ['0' => '2027-02-01 09:00:00'] && str_contains((string) $row['jalons_etat'], '"a"') && $r['dossier']['etapeIdx'] === 1);
+$v('précédente : étape 1, date 1 retirée, date 0 gardée, cases gardées', (int) $row['etape_idx'] === 1 && SuiviFranchise\sf_json_objet($row['etape_dates']) === ['0' => '2027-02-01 09:00:00'] && str_contains((string) $row['jalons_etat'], '"a"') && $r['dossier']['etapeIdx'] === 1);
 $nf = Db::row("SELECT objet, texte, tags, sens FROM for_sf_fil WHERE dossier_id = ? AND objet LIKE 'Retour à l%'", [$idKarim]);
 $v('précédente : une note au fil, « Retour d\'étape »', $nf && $nf['objet'] === 'Retour à l\'étape 2 — Formation' && $nf['texte'] === 'Le dossier était à l\'étape 3 · Journée Test & Examen. Ramené par ' . $par . '.' && $nf['tags'] === 'Retour d\'étape', json_encode($nf));
 $v('précédente : rien envoyé au franchisé (aucun e-mail ni SMS au fil)', (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND canal <> 'note'", [$idKarim])['n'] === 0);
@@ -1111,6 +1110,14 @@ $v('rouvrir : ouvert, motif vidé, CRM ouvert', $r['dossier']['statut'] === 'ouv
 $v('rouvrir : note « Parcours rouvert »', (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND objet = 'Parcours rouvert'", [$idKarim])['n'] === 1);
 sfRoute('POST', "$u/rouvrir");
 $v('rouvrir : dossier ouvert ⇒ 409', http_response_code() === 409); http_response_code(200);
+// un dossier abouti refuse aussi les gestes
+Db::exec("UPDATE for_sf_dossiers SET statut = 'abouti' WHERE id = ?", [$idKarim]);
+foreach ([['PUT', 'cases', ['etape' => 0, 'k' => 'a', 'fait' => true]], ['PUT', 'dates', ['etape' => -1, 'date' => $d20]], ['POST', 'precedente', ['vers' => 0]], ['POST', 'arreter', ['motif' => 'x']]] as [$me, $g, $c]) {
+    http_response_code(200); $GLOBALS['CORPS'] = $c; $r = sfRoute($me, "$u/$g");
+    $v("abouti : $g refusé 409 abouti", http_response_code() === 409 && $r['error'] === 'abouti');
+}
+http_response_code(200); $GLOBALS['CORPS'] = []; $r = sfRoute('POST', "$u/rouvrir");
+$v('abouti : rouvrir le rend ouvert', $r['dossier']['statut'] === 'ouvert');
 // CRM muet : l'arrêt est fait ici, crm false
 $GLOBALS['SF_CRM_FAUX'] = static fn () => null;
 $GLOBALS['CORPS'] = ['motif' => 'Abandon']; $r = sfRoute('POST', "$u/arreter");
@@ -1118,7 +1125,6 @@ $v('arrêter, CRM muet : fait au cockpit, crm false', $r['dossier']['statut'] ==
 $GLOBALS['SF_CRM_FAUX'] = static fn () => ['error' => 'homonyme', '_http' => 409];
 $GLOBALS['CORPS'] = []; $r = sfRoute('POST', "$u/rouvrir");
 $v('rouvrir, CRM qui refuse (homonyme) : crm false', $r['dossier']['statut'] === 'ouvert' && $r['crm'] === false);
-sfRoute('GET', '/formation/suivi-franchise/dossiers/999999/cases');
 $GLOBALS['CORPS'] = ['etape' => 0, 'k' => 'a', 'fait' => true]; sfRoute('PUT', '/formation/suivi-franchise/dossiers/999999/cases');
 $v('geste sur un dossier inconnu ⇒ 404', http_response_code() === 404); http_response_code(200);
 $GLOBALS['CORPS'] = null;

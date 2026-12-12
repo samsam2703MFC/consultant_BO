@@ -300,16 +300,25 @@ function sf_dossier(string $nom): ?array
  * le CRM écrivait dans sa messagerie. Rien si le dossier est inconnu ; un CRM muet ne bloque rien. `$etape` = l'étape du
  * parcours que la ligne concerne (etape_idx : la règle des cases « mail » et « résumé », etapes.php).
  */
-function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = [], string $smsId = '', ?int $etape = null): void
+function sf_fil_local(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = [], ?int $etape = null): ?array
 {
     $d = sf_dossier($prospect);
-    if ($d === null) { return; }
+    if ($d === null) { return null; }
     $tags = array_values(array_filter(array_map(fn ($t) => trim((string) $t), $tags), fn ($t) => $t !== ''));
     try {
         db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, a, statut, par, etape_idx, tags) VALUES (?,?,?,?,?,?,?,?,?,?)')
             ->execute([(int) $d['id'], $sens, $canal, mb_substr($objet, 0, 255), $texte, $a !== '' ? mb_substr($a, 0, 190) : null, $statut, $par !== '' ? mb_substr($par, 0, 160) : null,
                 $etape, $tags !== [] ? mb_substr(implode(',', $tags), 0, 255) : null]);
     } catch (\Throwable $e) { error_log('suivi franchisé : fil — ' . $e->getMessage()); }
+    return ['dossier' => $d, 'tags' => $tags];
+}
+
+/** Voir sf_fil_local : l'écriture au fil du cockpit seule (sans miroir CRM). */
+function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = [], string $smsId = '', ?int $etape = null): void
+{
+    $l = sf_fil_local($prospect, $canal, $objet, $texte, $a, $statut, $par, $sens, $tags, $etape);
+    if ($l === null) { return; }
+    $d = $l['dossier']; $tags = $l['tags'];
     // Contrat POST fil : `statut` = l'issue réelle (envoye | echec | brouillon ; une note : envoye), `smsId` = l'id SMSAPI
     // d'un SMS parti (le CRM y rattache ses accusés de réception).
     $st = in_array($statut, ['envoye', 'echec', 'brouillon'], true) ? $statut : 'envoye';
