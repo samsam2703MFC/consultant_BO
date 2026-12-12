@@ -9,18 +9,17 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../src/reorg_tables.php';
 
 /** Les noms de la base : [nom => 'BASE TABLE' | 'VIEW']. */
-function sfMigrationObjets(): array
-{
+$lire = static function (): array {
     $o = [];
     foreach (Db::rows('SELECT table_name AS t, table_type AS y FROM information_schema.tables WHERE table_schema = DATABASE()') as $r) { $o[$r['t']] = $r['y']; }
     return $o;
-}
+};
 
 return [
     'quoi' => 'Suivi franchisé : tables crm_ → for_, vues de compatibilité sous les anciens noms',
-    'up' => static function (): array {
+    'up' => static function () use ($lire): array {
         $bilan = migrationRenommer(REORG_TABLES['SF']);
-        $objets = sfMigrationObjets();
+        $objets = $lire();
         $bilan['vues'] = [];
         foreach (REORG_TABLES['SF'] as $a => $n) {
             if (($objets[$n] ?? '') !== 'BASE TABLE' || isset($objets[$a])) { continue; }   // rien à lire / déjà une vue
@@ -29,8 +28,15 @@ return [
         }
         return $bilan;
     },
-    'down' => static function (): array {
-        $objets = sfMigrationObjets();
+    'down' => static function () use ($lire): array {
+        $objets = $lire();
+        // Un ancien nom tenu par une VRAIE table alors que le nouveau existe : le retour arrière échouerait. On le dit AVANT
+        // de retirer la moindre vue, pour que le CRM ne reste jamais sans elles.
+        $conflits = [];
+        foreach (REORG_TABLES['SF'] as $a => $n) {
+            if (($objets[$a] ?? '') === 'BASE TABLE' && ($objets[$n] ?? '') === 'BASE TABLE') { $conflits[] = "$a et $n existent tous les deux"; }
+        }
+        if ($conflits) { return ['conflits' => $conflits, 'vues_retirees' => [], 'renommees' => []]; }
         $retirees = [];
         foreach (array_keys(REORG_TABLES['SF']) as $a) {
             if (($objets[$a] ?? '') === 'VIEW') { Db::exec("DROP VIEW `$a`"); $retirees[] = $a; }

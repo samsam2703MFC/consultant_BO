@@ -188,6 +188,17 @@ $v('migration : down, vue retirée, table rendue avec ses lignes', $type($ancien
 $d2 = ($m008['down'])();
 $v('migration : down rejoué sans effet', $d2['vues_retirees'] === [] && $type($ancien) === 'BASE TABLE');
 $netto();
+Db::exec("CREATE TABLE `$ancien` (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) UNIQUE, pin CHAR(6) UNIQUE, ouverture DATE NULL)");
+// down avec conflit : l'ancien nom tenu par une vraie table => aucune vue retirée, conflit dit
+($m008['up'])();
+$autre = (string) array_search('for_cdn_points', REORG_TABLES['SF'], true);
+Db::exec("CREATE TABLE `for_cdn_points` (id INT)");
+Db::exec("CREATE TABLE `$autre` (id INT)");
+$dc = ($m008['down'])();
+$v('migration : down en conflit, rien retiré', $type($ancien) === 'VIEW' && $dc['vues_retirees'] === [] && count($dc['conflits']) === 1);
+Db::exec("DROP TABLE `$autre`");
+Db::exec("DROP TABLE `for_cdn_points`");
+$netto();
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);
