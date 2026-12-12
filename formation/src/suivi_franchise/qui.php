@@ -1,0 +1,125 @@
+<?php
+declare(strict_types=1);
+
+namespace SuiviFranchise;
+
+require_once __DIR__ . '/crm.php';
+
+/**
+ * Suivi franchisé — qui agit : l'équipe réunie (CRM ∪ ERP) et l'identité de la personne devant l'écran.
+ */
+
+const SF_EQUIPE_TTL = 600;          // 10 minutes
+const SF_QUI_COOKIE = 'sf_qui';
+const SF_QUI_JOURS = 30;
+const SF_DE_MAX = 600;              // ?de= vit 10 minutes au plus
+
+function sf_b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+function sf_b64u_dec(string $s): string { return (string) base64_decode(strtr($s, '-_', '+/'), true); }
+
+function sf_signer(string $nom, string $fonction, int $exp): string
+{
+    $cle = \erpCle('erp_jeton_service');
+    return hash_hmac('sha256', $nom . '|' . $fonction . '|' . $exp, $cle);
+}
+
+/** Un jeton « base64url(json{nom,fonction,exp}).hmac », ou rien. */
+function sf_jeton_faire(string $nom, string $fonction, int $exp): string
+{
+    return sf_b64u((string) json_encode(['nom' => $nom, 'fonction' => $fonction, 'exp' => $exp], JSON_UNESCAPED_UNICODE))
+        . '.' . sf_signer($nom, $fonction, $exp);
+}
+
+/** Lit un jeton signé ; null s'il est faux, expiré, ou (`$maxVie`) trop lointain. */
+function sf_jeton_lire(string $jeton, ?int $maxVie = null): ?array
+{
+    if ($jeton === '' || \erpCle('erp_jeton_service') === '' || substr_count($jeton, '.') !== 1) { return null; }
+    [$p, $sig] = explode('.', $jeton);
+    $d = json_decode(sf_b64u_dec($p), true);
+    if (!is_array($d) || !is_string($d['nom'] ?? null) || !is_string($d['fonction'] ?? null) || !is_int($d['exp'] ?? null)) { return null; }
+    if (!hash_equals(sf_signer($d['nom'], $d['fonction'], $d['exp']), $sig)) { return null; }
+    $now = time();
+    if ($d['exp'] <= $now || ($maxVie !== null && $d['exp'] > $now + $maxVie)) { return null; }
+    if (trim($d['nom']) === '') { return null; }
+    return ['nom' => $d['nom'], 'fonction' => $d['fonction']];
+}
+
+/* ---- l'équipe ------------------------------------------------------------------------------------------------- */
+
+function sf_equipe_crm(): array
+{
+    $c = json_decode((string) (setting('equipe_cache') ?? ''), true);
+    $cache = is_array($c) && is_array($c['equipe'] ?? null) ? $c : null;
+    if ($cache !== null && (int) ($c['lu'] ?? 0) > time() - SF_EQUIPE_TTL) { return $cache['equipe']; }
+    $r = sf_crm('GET', 'equipe');
+    if ($r === null) { return $cache['equipe'] ?? []; }          // CRM muet : la dernière liste gardée
+    $liste = array_is_list($r) ? $r : (is_array($r['equipe'] ?? null) ? $r['equipe'] : []);
+    $u = is_array($r) && !array_is_list($r) ? trim((string) ($r['crmUrl'] ?? '')) : '';
+    if ($u !== '' && setting('crm_public_url') !== $u) { setting_put('crm_public_url', $u); }
+    setting_put('equipe_cache', (string) json_encode(['lu' => time(), 'equipe' => $liste], JSON_UNESCAPED_UNICODE));
+    return $liste;
+}
+
+/** [{nom, email, telephone, fonction, source: 'crm'|'erp'}] : comptes du CRM ∪ consultants de l'ERP, sans doublon. */
+function sf_equipe(): array
+{
+    $out = []; $mails = []; $noms = [];
+    $poser = static function (array $p, string $source, string $fonction) use (&$out, &$mails, &$noms): void {
+        $nom = trim((string) ($p['nom'] ?? ''));
+        $email = mb_strtolower(trim((string) ($p['email'] ?? '')));
+        if ($nom === '' && $email === '') { return; }
+        $cn = mb_strtolower($nom);
+        if (($email !== '' && isset($mails[$email])) || ($email === '' && $cn !== '' && isset($noms[$cn]))) { return; }
+        if ($email !== '') { $mails[$email] = true; }
+        if ($cn !== '') { $noms[$cn] = true; }
+        $out[] = ['nom' => $nom, 'email' => $email, 'telephone' => trim((string) ($p['telephone'] ?? '')), 'fonction' => $fonction, 'source' => $source];
+    };
+    foreach (sf_equipe_crm() as $p) { if (is_array($p)) { $poser($p, 'crm', 'Recrutement & développement'); } }
+    if (function_exists('ep_consultants')) {
+        try { foreach (\ep_consultants() as $p) { if (is_array($p)) { $poser($p, 'erp', 'Consultant'); } } }
+        catch (\Throwable $e) { error_log('suivi franchisé : consultants de l\'ERP : ' . $e->getMessage()); }
+    }
+    return $out;
+}
+
+/* ---- qui agit ------------------------------------------------------------------------------------------------- */
+
+function sf_cookie_poser(string $nom, string $fonction): void
+{
+    $exp = time() + SF_QUI_JOURS * 86400;
+    $j = sf_jeton_faire($nom, $fonction, $exp);
+    $_COOKIE[SF_QUI_COOKIE] = $j;
+    if (!headers_sent()) {
+        @setcookie(SF_QUI_COOKIE, $j, ['expires' => $exp, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+            'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')]);
+    }
+}
+
+/** @return array{nom: string, fonction: string} */
+function sf_qui(): array
+{
+    // 1) le cookie signé
+    if (is_string($_COOKIE[SF_QUI_COOKIE] ?? null) && ($c = sf_jeton_lire($_COOKIE[SF_QUI_COOKIE], SF_QUI_JOURS * 86400 + 60)) !== null) { return $c; }
+    // 2) le lien signé posé par le CRM
+    if (is_string($_GET['de'] ?? null) && ($d = sf_jeton_lire($_GET['de'], SF_DE_MAX)) !== null) {
+        sf_cookie_poser($d['nom'], $d['fonction']);
+        return $d;
+    }
+    // 3) la console de l'ERP : seulement un compte du siège
+    if (function_exists('accesIdentiteConsole')) {
+        $id = \accesIdentiteConsole();
+        if (is_array($id) && ($id['role'] ?? '') === 'siege' && trim((string) ($id['nom'] ?? '')) !== '') {
+            return ['nom' => trim((string) $id['nom']), 'fonction' => 'Consultant'];
+        }
+    }
+    // 4) l'arrivée par le portail Formation
+    if (str_contains((string) ($_SERVER['HTTP_REFERER'] ?? ''), '/formation/')) { return ['nom' => 'Siège', 'fonction' => 'Formation']; }
+    return ['nom' => 'Siège', 'fonction' => ''];
+}
+
+/** « Pierre B. · Recrutement & développement » (ou « Siège ») : le `name` passé aux routes portées. */
+function sf_par(): string
+{
+    $q = sf_qui();
+    return $q['fonction'] !== '' ? $q['nom'] . ' · ' . $q['fonction'] : $q['nom'];
+}
