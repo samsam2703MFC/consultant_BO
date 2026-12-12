@@ -56,6 +56,8 @@ const CLES_PARTAGEES = [
     'tfbuddy_base' => 'TF Buddy', 'tfbuddy_phone' => 'TF Buddy',
     // les adresses publiques des API des portails (https par nom de domaine), écrites par chacun
     'rec_api_url' => 'Adresses des portails', 'pil_api_url' => 'Adresses des portails', 'mar_api_url' => 'Adresses des portails',
+    // la page de Troop, le portail « Agents IA » (écrite par le Cockpit ; vide = /trooper/ du serveur du Cockpit)
+    'tro_url' => 'Adresses des portails',
 ];
 
 /** Les secrets propres au Recrutement (portail `rec`) ; tout le reste est `commun`. */

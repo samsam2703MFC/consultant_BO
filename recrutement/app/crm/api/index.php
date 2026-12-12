@@ -3714,6 +3714,32 @@ function document_get(int $id): ?array
 /* ---- réglages (crm_settings) + interprétation IA (Module 3) ---- */
 
 /** Read a single setting value, or null. */
+/**
+ * Les portails du siège (12/12/2026, Sam : « Marketing · Recrutement · Formation · Pilotage », puis « un portail spécifique
+ * pour les Agents AI ») : la liste déroulante en tête du rail (Portails.tsx), la même que celle du Cockpit et de Formation
+ * (`accesPortailsDe` de shared/src/acces.php, dépôt consultant_BO). $cockpit : l'adresse de l'API du Cockpit
+ * (…/api/cockpit) ; $mar : celle du Marketing (…/api) ; $tro : la page de Troop. Une adresse illisible = null (grisé).
+ * Formation et Agents IA sont sur le serveur du Cockpit (/formation/, /trooper/) : seulement si son adresse est en https.
+ */
+function crm_portails_de(string $cockpit, string $mar, string $tro): array
+{
+    $propre = function (string $u, string $suffixe = ''): ?string {
+        $u = rtrim(trim($u), '/');
+        if ($suffixe !== '') $u = rtrim(preg_replace('#' . preg_quote($suffixe, '#') . '$#', '', $u) ?? '', '/');
+        if ($u === '' || preg_match('#[\s"\'<>]#', $u) || !preg_match('#^https://[^/]+#i', $u)) return null;
+        return $u . '/';
+    };
+    $pil = $propre($cockpit, '/api/cockpit');
+    $origine = $pil !== null && preg_match('#^https://[^/]+#i', $pil, $m) ? $m[0] : null;
+    return [
+        ['cle' => 'marketing',   'nom' => 'Marketing',   'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => $propre($mar, '/api')],
+        ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => './'],
+        ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => $origine ? $origine . '/formation/' : null],
+        ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $pil],
+        ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Troop et les agents des magasins',         'url' => $propre($tro) ?? ($origine ? $origine . '/trooper/' : null)],
+    ];
+}
+
 function setting(string $key): ?string
 {
     if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // erp_cles d’abord
@@ -4053,6 +4079,11 @@ function settings_public(): array
         // Le portail de formation (client, 6 nov. 2026 : Guides, Manuel du réseau et Tablettes sortent du CRM) :
         // aujourd'hui le module Formation du Cockpit, demain le portail `formations/` (docs/PORTAILS.md du Cockpit).
         'portailFormation' => (function () { try { require_once __DIR__ . '/lib/manuel.php'; return mo_guide_base(); } catch (Throwable $e) { return ''; } })(),
+        // Les portails du siège (12/12/2026) : la liste déroulante en tête du rail (Portails.tsx).
+        'portails'         => (function () {
+            try { require_once __DIR__ . '/lib/newsletters.php'; $c = nl_cockpit_base(); } catch (Throwable $e) { $c = ''; }
+            return crm_portails_de($c, (string) setting('mar_api_url'), (string) setting('tro_url'));
+        })(),
         // Bilan du dernier rattrapage horaire (null = jamais passé).
         'metaCronResult'   => (function () {
             $v = setting('meta_cron_result');

@@ -3863,6 +3863,7 @@ export default function App() {
           utilisateur={{ nom: user?.name || user?.email || '—', email: user?.email, initiales: initials(user?.name || user?.email || '?') }}
           onDeconnexion={doLogout}
           rafraichir={{ onClick: () => void toutRafraichir(), occupe: enRafraichi }}
+          portails={settings ? (settings.portails || []) : null}
         />
         <div className="crm-corps">
 

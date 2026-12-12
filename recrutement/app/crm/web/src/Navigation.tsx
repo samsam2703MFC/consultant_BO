@@ -27,6 +27,7 @@
  * `atelierby.crm.navReplies2` — clé neuve : tout repart déplié —, celui de l'écran affiché reste ouvert.
  */
 import { useEffect, useState } from 'react'
+import { Portails, type Portail } from './Portails'
 
 const ACCENT = '#8D1D2C'
 
@@ -86,7 +87,7 @@ function Rond({ e }: { e: EntreeNav }) {
 }
 
 export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'],
-  favoris = ['parcours', 'nouveaux', 'messagerie', 'leads', 'rendezvous', 'questionnaires'], actions = [], rafraichir }: {
+  favoris = ['parcours', 'nouveaux', 'messagerie', 'leads', 'rendezvous', 'questionnaires'], actions = [], rafraichir, portails }: {
   /** Les menus du rail : Recrutement, Développement. */
   groupes: GroupeNav[]
   /** Entrées de second rang, en bas : implantations, réglages, aide. */
@@ -103,6 +104,8 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
   /** « ↻ Rafraîchir » sous le logo : tout ce qui se relit (boîte e-mail, leads Meta, état, écran affiché). */
   rafraichir?: { onClick: () => void; occupe: boolean }
   actions?: ActionNav[]
+  /** Les portails du siège (12/12/2026) : la liste déroulante sous le logo ; null = pas encore lus. */
+  portails?: Portail[] | null
 }) {
   const [plus, setPlus] = useState(false)
   const [replies, setReplies] = useState<string[]>(lireReplies)
@@ -139,6 +142,7 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
             </button>
           )}
         </div>
+        <div className="crm-nav-portails"><Portails courant="recrutement" liste={portails} /></div>
         <div className="crm-nav-cherche">{recherche}</div>
       </div>
       {ronds.length > 0 && <div className="crm-nav-favs">{ronds.map((e) => <Rond key={e.k} e={e} />)}</div>}

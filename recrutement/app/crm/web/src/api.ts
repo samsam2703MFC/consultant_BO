@@ -1395,6 +1395,8 @@ export type AiSettings = {
   /** Connexion Meta commune (table erp_cles) — jamais un secret. */
   /** Adresse du portail de formation (module Formation du Cockpit). */
   portailFormation?: string
+  /** Les portails du siège (12/12/2026) : la liste déroulante en tête du rail (Portails.tsx). */
+  portails?: { cle: string; nom: string; role: string; url: string | null }[]
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
     relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null
     /** Application Meta de Social & Ads ('' = pas de connexion complète) et celle gardée avant de la reprendre. */

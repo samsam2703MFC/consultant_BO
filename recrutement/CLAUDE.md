@@ -2726,6 +2726,19 @@
   · Les **Publicités Meta** du CRM (Assistant expansion) utilisent la même application (voir « Assistant expansion et
   Publicités Meta ») : une seule application Meta pour tout l'ERP.
 
+## Rail → sélecteur des portails du siège (12 déc. 2026)
+
+- Sam : « sors le module Formation en portail à part » (il reste dans le dépôt consultant_BO, avec son propre front-end
+  `/formation/`), « on a donc Marketing · Recrutement · Formation · Pilotage », « une drop list stylée design avec les 4
+  portails », puis « un portail spécifique pour les Agents AI ». Le même sélecteur en tête des rails du CRM, du Cockpit et
+  de Formation (registre : `docs/PORTAILS.md` de consultant_BO).
+- CRM : `Portails.tsx` sous le logo du rail (`.crm-nav-portails`, masqué sous 1000 px), menu en portail dans `<body>`
+  (position fixe sous le bouton : le rail défile), clavier ↑ ↓ / Échap (qui ne ferme que lui), styles `.portails*` de
+  `styles.css` = ceux de `portails.css` du Cockpit. Adresses : `portails` de `GET /settings` = `crm_portails_de()`
+  (`index.php`) — Pilotage = `nl_cockpit_base()` sans `/api/cockpit`, Formation et Agents IA = l'origine https du Cockpit
+  + `/formation/` / `/trooper/` (`tro_url` d'erp_cles d'abord, ajoutée à `CLES_PARTAGEES`, trois copies de `cles.php`),
+  Marketing = `mar_api_url` sans `/api`. Une adresse illisible ou pas en https = le portail grisé (« Adresse inconnue »).
+
 ## Recrutement → Commerciaux : postes reliés à un formulaire Meta (18 nov. 2026)
 
 - Client : « adapter le CRM pour le recrutement des consultants commerciaux : poste lié à un forms Meta — un commercial
