@@ -31,6 +31,8 @@
   const qui = p => String(p || '').split(' · ')[0];
   const pluriel = (n, un, plus) => n + ' ' + (n > 1 ? plus : un);
   const LANGUES = { fr: 'française', nl: 'néerlandaise', en: 'anglaise' };
+  // La langue que lit le franchisé (au CRM : la pastille NL / EN à côté du nom, « lit le néerlandais » sous un message libre).
+  const LIT = { nl: 'Lit le néerlandais', en: 'Lit l’anglais' };
   const { e164, mobile, coutSms } = SF;
   const compteSms = t => { const c = coutSms(t); return `${c.n} / ${c.limite} caractères · ${pluriel(c.parts, 'SMS', 'SMS')}${c.unicode ? ' · accents hors GSM-7' : ''}`; };
   // Deux tracés au trait (SF.trait), dans la couleur du texte : l'alerte et l'enveloppe.
@@ -50,6 +52,7 @@
     const tel = String(d.telephone || '').replace(/[^\d+]/g, '');
     const crm = SF.CFG && SF.CFG.crmUrl && d.email ? String(SF.CFG.crmUrl).replace(/#.*$/, '') + '#candidat=' + encodeURIComponent(d.email) : '';
     const tags = [];
+    if (LIT[d.lang]) tags.push(`<span class="chip chip--neutral sf-d-tag sf-d-lang" title="${esc(LIT[d.lang])}">${esc(String(d.lang).toUpperCase())}</span>`);
     if (d.signeLe) tags.push(`<span class="chip sf-d-tag sf-d-tag--ok">✓ Contrat signé le ${esc(SF.fDc(d.signeLe))}</span>`);
     if (d.statut === 'arrete') tags.push(`<span class="chip sf-d-tag sf-d-tag--ko" title="${esc(d.motif)}">Parcours arrêté</span>`);
     else if (d.statut === 'abouti') tags.push('<span class="chip sf-d-tag sf-d-tag--ok">Parcours abouti</span>');
@@ -93,8 +96,9 @@
         cls = l.etat === 'ok' ? 'is-ok' : '';
         if (l.etat === 'retard') badge = '<span class="sf-st sf-st--ko">en retard</span>';
       }
+      // Le badge (« en retard ») dans sa propre case de largeur fixe, à droite : aligné d'une ligne à l'autre.
       return `<div class="sf-fe${phaseC ? ' is-phase' : ''}"${phaseC ? ` style="--ph:${phaseC}"` : ''}><span class="sf-fe-d">${esc(date)}</span><span class="sf-fe-r ${cls}">${esc(rond)}</span>`
-        + `<span class="sf-fe-x">${titre}${l.sous ? `<small>${esc(l.sous)}</small>` : ''}${badge}</span></div>`;
+        + `<span class="sf-fe-x">${titre}${l.sous ? `<small>${esc(l.sous)}</small>` : ''}</span>${badge ? `<span class="sf-fe-b">${badge}</span>` : ''}</div>`;
     });
     return `<div class="sf-h3">Le dossier, date par date</div><div class="sf-frise">${lignes.join('') || '<div class="vide">Rien à dater.</div>'}</div>`;
   }
@@ -223,12 +227,14 @@
     const raisonMail = d.email ? '' : 'Aucune adresse e-mail au dossier.';
     const b = (k, l, raison) => `<button type="button" class="btn btn--sm${S.compose === k ? ' is-on' : ''}" data-a="compose" data-k="${k}"${raison ? ` disabled title="${esc(raison)}"` : ''}>${l}</button>`;
     let form = '';
+    // Un message libre part tel quel, jamais traduit : le dire pour un franchisé qui ne lit pas le français.
+    const langue = LIT[d.lang] ? `<div class="tag-warn sf-d-alerte">${esc(LIT[d.lang])} : ce message part tel quel, sans traduction.</div>` : '';
     if (S.compose === 'email') {
-      form = `<div class="sf-compose"><input type="text" id="sf-c-objet" placeholder="Objet" aria-label="Objet" maxlength="190" value="${esc(S.br.email.objet)}">`
+      form = `<div class="sf-compose">${langue}<input type="text" id="sf-c-objet" placeholder="Objet" aria-label="Objet" maxlength="190" value="${esc(S.br.email.objet)}">`
         + `<textarea id="sf-c-texte" rows="6" placeholder="Votre message à ${esc(d.email)}" aria-label="Message">${esc(S.br.email.texte)}</textarea>`
         + '<div class="sf-compose-b"><button type="button" class="btn btn--sm" data-a="compose" data-k="">Annuler</button><button type="button" class="btn btn--sm" data-a="envoyer">Envoyer l’e-mail</button></div></div>';
     } else if (S.compose === 'sms') {
-      form = `<div class="sf-compose"><textarea id="sf-c-texte" rows="4" placeholder="Votre SMS au ${esc(num)}" aria-label="SMS">${esc(S.br.sms.texte)}</textarea>`
+      form = `<div class="sf-compose">${langue}<textarea id="sf-c-texte" rows="4" placeholder="Votre SMS au ${esc(num)}" aria-label="SMS">${esc(S.br.sms.texte)}</textarea>`
         + `<div class="sf-compose-b"><span class="sf-petit sf-mut" id="sf-c-compte">${esc(compteSms(S.br.sms.texte))}</span><span class="sf-d-esp"></span>`
         + '<button type="button" class="btn btn--sm" data-a="compose" data-k="">Annuler</button><button type="button" class="btn btn--sm" data-a="envoyer">Envoyer le SMS</button></div></div>';
     } else if (S.compose === 'note') {

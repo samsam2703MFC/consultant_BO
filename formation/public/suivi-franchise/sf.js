@@ -30,7 +30,8 @@
  * Règle de la délégation : data-a / data-c marchent dans la page ET dans le contenu d'une fenêtre SF.modale (mêmes
  * gestionnaires SF.ACT) ; les boutons d'actions de la fenêtre (sa barre .modal__actions) ne passent que par leur `a`.
  * Changer d'écran ferme les fenêtres ouvertes.
- * SF.api(méthode, chemin, corps) : corps JSON, ou FormData (un fichier déposé, multipart). SF.dire(erreur, autres) : un code
+ * SF.api(méthode, chemin, corps) : corps JSON, ou FormData (un fichier déposé, multipart) ; un geste réussi (méthode ≠ GET)
+ * relit les compteurs du rail (SF.relireCompteurs, regroupé). SF.dire(erreur, autres) : un code
  * de refus du serveur dit en clair (SF.REFUS, puis les phrases `autres` de l'écran), sinon son message.
  * Partagés par les écrans : SF.e164 / SF.mobile (un numéro, un SMS peut-il y arriver), SF.coutSms (caractères, SMS),
  * SF.copier(texte, message), SF.trait(nom) (un tracé au trait : alerte, mail, telecharger, imprimer, nouveau, voir),
@@ -156,13 +157,14 @@
         if (t.trim()) {
           try { j = JSON.parse(t); } catch (x) { throw erreur(/^\s*</.test(t) ? PAGE_AU_LIEU : 'Réponse illisible du serveur (HTTP ' + r.status + ').', r.status, 'illisible'); }
         }
-        if (r.ok) return j;
+        if (r.ok) { if (method !== 'GET') relireCompteurs(); return j; }
         const e = j && j.error;
         const code = typeof e === 'string' ? e : (e && e.code) || '';
         const m = ETATS[code] || j.message || (typeof e === 'string' ? e : e && e.message) || j.erreur || 'HTTP ' + r.status;
         const err = erreur(m, r.status, code);
         err.data = j;
-        if (PRET && ETATS[code]) etat(code);
+        // Une identité perdue en cours de session (cookie expiré) : le même écran qu'au démarrage, avec le lien du CRM.
+        if (PRET && ETATS[code]) { if (code === 'identite') etatIdentite(); else etat(code); }
         throw err;
       }));
   }
@@ -408,6 +410,14 @@
     COMPTEURS = Object.assign({}, c || {});
     if (PRET) rail();
   }
+  /** Les compteurs relus après tout geste réussi (une validation, un examen ouvert, une tâche cochée… sur n'importe quel
+   *  écran) ; regroupés : une seule lecture pour des gestes rapprochés. */
+  let compteursT = null;
+  function relireCompteurs() {
+    if (!PRET || !PAGE.compteurs.length) return;
+    clearTimeout(compteursT);
+    compteursT = setTimeout(() => { if (PRET) api('GET', '/dossiers?filtre=encours').then(r => compteurs(r.compteurs), () => {}); }, 600);
+  }
 
   /* --- les états (pas d'identité, module éteint, migration absente, panne) ------------------------------------- */
   function etat(code, texte, lien) {
@@ -483,7 +493,7 @@
   window.addEventListener('hashchange', route);
 
   const SF = window.SF = {
-    API, ICI, PAGE, lien, api, url, esc, fD, fDc, jours, fJ, teinte, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
+    API, ICI, PAGE, lien, api, url, esc, fD, fDc, jours, fJ, teinte, toast, modale, confirmer, entete, vue, aller, compteurs, relireCompteurs, gen, encore, dire, REFUS,
     e164, mobile, coutSms, copier, trait, smsPret, SMS_NON, retenir,
     ACT: {}, CFG: null,
   };

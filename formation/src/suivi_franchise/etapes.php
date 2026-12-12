@@ -6,7 +6,7 @@ namespace SuiviFranchise;
 /**
  * Suivi franchisé — lire les dossiers : les étapes après la signature (for_sf_etapes), la règle des cases, des délais et
  * des règles d'étape (au CRM : `casesPour`, `delaiEtape`, `bloqueFeuille`, `raisonGuides` — dans le navigateur), la frise
- * d'un dossier et la liste des dossiers. Routes : GET /config, GET /dossiers?filtre=, GET /dossiers/{id} ; les gestes
+ * d'un dossier et la liste des dossiers. Routes : GET /dossiers?filtre=, GET /dossiers/{id} ; les gestes
  * PUT /dossiers/{id}/cases|dates, POST /dossiers/{id}/precedente|arreter|rouvrir|valider.
  *
  * Un dossier (for_sf_dossiers) garde `etape_dates` {i: date de validation} et `jalons_etat` {i: {k: {at, par, mot?, valeur?}}}
@@ -532,7 +532,10 @@ function sf_geste_case(int $id, array $b): array
         $okJour = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $jour, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && $jour <= sf_auj();
         if (!$okJour) { return sf_refus(422, 'date'); }
     }
-    return sf_geste($id, function (array $d) use ($i, $k, $jalon, $fait, $mot, $b, $jour): ?array {
+    return sf_geste($id, function (array $d) use ($etapes, $i, $k, $jalon, $fait, $mot, $b, $jour): ?array {
+        // Les étapes relues sous le verrou du dossier (les Réglages le prennent aussi) : réordonnées entre-temps, la case
+        // irait sous un autre index.
+        if (sf_etapes() !== $etapes) { return sf_refus(409, 'etape'); }
         $etat = sf_json_objet($d['jalons_etat']);
         $cases = sf_cases($d, $i, sf_fil_lignes([(int) $d['id']])[(int) $d['id']] ?? []);
         $actuelle = array_values(array_filter($cases, fn ($c) => $c['k'] === $k))[0] ?? null;
@@ -813,7 +816,9 @@ function sf_geste_valider(int $id, array $b): array
     $veutSms = !empty($b['sms']);
     $envoi = $suivante !== null && ($veutMail || $veutSms) ? sf_composer($d0, $attendue + 1) : ['mail' => null, 'sms' => null];
     $par = sf_par();
-    return sf_geste($id, function (array $d) use ($controle, $attendue, $suivante, $envoi, $veutMail, $veutSms, $b, $par): ?array {
+    return sf_geste($id, function (array $d) use ($etapes, $controle, $attendue, $suivante, $envoi, $veutMail, $veutSms, $b, $par): ?array {
+        // Les étapes relues sous le verrou du dossier : changées dans les Réglages depuis la composition, rien n'est validé.
+        if (sf_etapes() !== $etapes) { return sf_refus(409, 'etape'); }
         $refus = $controle($d);
         if ($refus !== null) { return $refus; }
         $dates = sf_json_objet($d['etape_dates']);
@@ -882,7 +887,6 @@ function sf_dossiers_route(string $method, string $reste, array $user): ?array
 {
     [$chemin, $qs] = array_pad(explode('?', $reste, 2), 2, '');
     parse_str($qs, $q);
-    if ($method === 'GET' && $chemin === '/config') { return sf_config(); }
     if ($method === 'GET' && $chemin === '/dossiers') { return sf_dossiers_liste((string) ($q['filtre'] ?? $_GET['filtre'] ?? 'encours')); }
     if ($method === 'GET' && preg_match('#^/dossiers/(\d+)$#', $chemin, $m) === 1) { return sf_dossier_vue((int) $m[1]) ?? ['_code' => 404, 'error' => 'introuvable']; }
     if (preg_match('#^/dossiers/(\d+)/fil$#', $chemin, $m) === 1) {

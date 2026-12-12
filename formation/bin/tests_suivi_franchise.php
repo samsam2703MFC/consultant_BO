@@ -1657,30 +1657,34 @@ foreach (['Dossier reçu', 'Signature du contrat', 'Montage', 'Formation', 'Ouve
 Db::exec("INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data, lang) VALUES
     (0, 'Avant', '', 'application/pdf', '%PDF-avant', NULL), (2, 'Guide', 'guide.pdf', 'application/pdf', '%PDF-guide', ''),
     (3, 'Plan NL', 'plan.pdf', 'application/pdf', NULL, 'nl'), (3, 'Absent', 'absent.pdf', 'application/pdf', NULL, NULL), (9, 'Hors', '', 'application/pdf', '%PDF-hors', NULL)");
+// le type du CRM n'est pas repris : lu à la signature (une photo déclarée text/html), un autre contenu refusé
+Db::exec('INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data, lang) VALUES (?,?,?,?,?,NULL), (?,?,?,?,?,NULL)',
+    [2, 'Zip', '', 'application/pdf', "PK\x03\x04pas un pdf", 2, 'Photo', 'photo.jpg', 'text/html', "\xFF\xD8\xFFjpeg"]);
 Db::exec('DELETE FROM for_sf_etape_fichiers'); Db::exec('UPDATE for_sf_etapes SET actif = 0');
 foreach (['Montage', 'Formation', 'Ouverture'] as $p => $n) { Db::exec('INSERT INTO for_sf_etapes (position, nom) VALUES (?, ?)', [$p, $n]); }
 $etR = SuiviFranchise\sf_etapes();
 unset($GLOBALS['REGL']['sf.reprise_fichiers_2026_12']);
 $sim = SuiviFranchise\sf_reprise_fichiers(false);
-$v('reprise annexes, simulation : 2 copiées, absent et sans étape nommés, rien écrit', $sim['fichiers'] === 2 && $sim['absents'] === ['Absent'] && $sim['sansEtape'] === ['Hors'] && $sim['erreurs'] === []
+$v('reprise annexes, simulation : 3 copiées, absent, refusé et sans étape nommés, rien écrit', $sim['fichiers'] === 3 && $sim['absents'] === ['Absent'] && $sim['refuses'] === ['Zip'] && $sim['sansEtape'] === ['Hors'] && $sim['erreurs'] === []
     && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 0 && !isset($GLOBALS['REGL']['sf.reprise_fichiers_2026_12']), json_encode($sim));
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
 $fs = Db::rows('SELECT etape_id, nom, mime, lang, data FROM for_sf_etape_fichiers ORDER BY id');
-$v('reprise annexes (active, 1re fois) : contenu en base ou lu sur le disque, langue, étape par index', $rf['fichiers'] === 2 && count($fs) === 2
+$v('reprise annexes (active, 1re fois) : contenu en base ou lu sur le disque, langue, étape par index, type lu à la signature', $rf['fichiers'] === 3 && count($fs) === 3
     && $fs[0] === ['etape_id' => $etR[0]['id'], 'nom' => 'Guide.pdf', 'mime' => 'application/pdf', 'lang' => null, 'data' => '%PDF-guide']
-    && $fs[1] === ['etape_id' => $etR[1]['id'], 'nom' => 'Plan NL.pdf', 'mime' => 'application/pdf', 'lang' => 'nl', 'data' => '%PDF-disque']
-    && ($GLOBALS['REGL']['sf.reprise_fichiers_2026_12'] ?? '') !== '', json_encode($fs));
+    && $fs[1] === ['etape_id' => $etR[0]['id'], 'nom' => 'Photo.jpg', 'mime' => 'image/jpeg', 'lang' => null, 'data' => "\xFF\xD8\xFFjpeg"]
+    && $fs[2] === ['etape_id' => $etR[1]['id'], 'nom' => 'Plan NL.pdf', 'mime' => 'application/pdf', 'lang' => 'nl', 'data' => '%PDF-disque']
+    && ($GLOBALS['REGL']['sf.reprise_fichiers_2026_12'] ?? '') !== '', json_encode($fs, JSON_INVALID_UTF8_SUBSTITUTE));
 Db::exec("UPDATE crm_stage_files SET data = '%PDF-guide2' WHERE name = 'Guide'");
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
-$v('reprise annexes (active) : rejouée = rien (drapeau)', $rf['deja'] === true && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 2
+$v('reprise annexes (active) : rejouée = rien (drapeau)', $rf['deja'] === true && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 3
     && Db::row("SELECT data FROM for_sf_etape_fichiers WHERE nom = 'Guide.pdf'")['data'] === '%PDF-guide');
 SuiviFranchise\setting_put('actif', '0');
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
-$v('reprise annexes (éteint) : rafraîchie, rien ne double', $rf['deja'] === false && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 2
+$v('reprise annexes (éteint) : rafraîchie, rien ne double', $rf['deja'] === false && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 3
     && Db::row("SELECT data FROM for_sf_etape_fichiers WHERE nom = 'Guide.pdf'")['data'] === '%PDF-guide2');
 Db::exec("UPDATE for_sf_etapes SET nom = 'Formation bis' WHERE nom = 'Formation' AND actif = 1");
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
-$v('reprise annexes : étape de nom différent ⇒ nommée, rien rattaché à la mauvaise étape', in_array('Plan NL', $rf['sansEtape'], true) && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 1);
+$v('reprise annexes : étape de nom différent ⇒ nommée, rien rattaché à la mauvaise étape', in_array('Plan NL', $rf['sansEtape'], true) && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 2);
 $GLOBALS['CORPS'] = ['ecrire' => false]; http_response_code(200);
 $r = sfRoute('POST', '/formation/suivi-franchise/reprise');
 $v('POST /reprise : le bilan des annexes sous « fichiers »', isset($r['fichiers']['fichiers'], $r['fichiers']['absents']) && array_key_exists('dossiers', $r), json_encode(array_keys($r ?? [])));

@@ -54,8 +54,8 @@
       }
     }, e => { st.g = null; st.erreur = 'Le suivi des dossiers n’a pas pu être lu : ' + dire(e); });
   }
-  /** Les compteurs du rail, relus après un geste (examens à ouvrir, renouvellements dans les 30 jours). */
-  const relireCompteurs = () => SF.api('GET', '/dossiers?filtre=encours').then(r => SF.compteurs(r.compteurs), () => {});
+  /** Les compteurs du rail, relus après un geste (examens à ouvrir, renouvellements dans les 30 jours) : la lecture regroupée du noyau. */
+  const relireCompteurs = SF.relireCompteurs;
   const lienDossier = (st, nom) => (st.lignes && st.lignes[nom]
     ? `<a class="sf-nom sf-cd-lien" href="${SF.lien('dossier', { id: +st.lignes[nom].id })}" title="Ouvrir le dossier">${esc(nom)}</a>` : `<span class="sf-nom">${esc(nom)}</span>`);
 
@@ -126,8 +126,10 @@
       return cas(`<button type="button" class="btn btn--sm sf-ex-ouvrir" data-a="ouvrirEx" data-i="${i}" data-f="ox:${i}" title="L’examen final s’ouvre dans l’application du candidat (onglet Compétences › Examen théorique). L’entraînement, lui, est libre.">Ouvrir l’examen</button>`);
     }
     const epuise = th.essaisFaits >= th.essais;
-    const txt = th.essaisFaits ? `essai ${th.essaisFaits}/${th.essais} · ${(th.aRefaire || []).length} à refaire` : 'ouvert · à passer';
-    const tip = [txt, (th.aRefaire || []).length ? 'À refaire : ' + th.aRefaire.join(', ') : ''].filter(Boolean).join(' — ');
+    // Court, pour tenir dans la case de 112 px (« 2/2 · 1 à refaire ») ; en entier dans le title.
+    const txt = th.essaisFaits ? `${th.essaisFaits}/${th.essais} · ${(th.aRefaire || []).length} à refaire` : 'ouvert · à passer';
+    const tip = [th.essaisFaits ? `Essai ${th.essaisFaits}/${th.essais} · ${(th.aRefaire || []).length} à refaire` : txt,
+      (th.aRefaire || []).length ? 'À refaire : ' + th.aRefaire.join(', ') : ''].filter(Boolean).join(' — ');
     return cas(bd(txt, epuise ? 'ko' : 'or', tip)
       + (epuise ? `<button type="button" class="btn btn--sm" data-a="essaiEx" data-i="${i}" data-f="ex:${i}" title="Après l’entretien avec le formateur : un essai de plus, sur les thèmes à refaire.">＋ 1 essai</button>` : ''));
   }

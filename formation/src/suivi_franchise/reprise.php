@@ -217,16 +217,19 @@ function sf_reprise_signature(array $stages): ?int
  * for_sf_etape_fichiers de l'étape reprise correspondante : l'étape CRM d'index $sig + 1 + $pos devient l'étape active de
  * rang $pos, si elle porte le même nom (sinon nommée dans `sansEtape` : rien n'est rattaché à la mauvaise étape). Contenu =
  * la colonne `data`, sinon le fichier `file_path` du dossier des annexes du CRM (CRM_UPLOADS_DIR) ; absent ⇒ `absents`.
+ * Le type est lu à la signature du contenu (PDF, JPEG, PNG : la règle d'un dépôt du cockpit, sf_fichier_type), jamais
+ * repris du CRM (le fichier est servi `inline` sous ce type) ; un autre contenu n'est pas copié ⇒ `refuses`.
  * Tant que le suivi n'est pas actif, le CRM fait foi : les annexes sont remplacées d'un bloc à chaque reprise (les étapes
  * l'ont été aussi) ; une fois actif, une seule fois (drapeau `sf.reprise_fichiers_2026_12`).
  *
- * @return array le bilan : ecrit, deja, fichiers, absents, sansEtape, erreurs
+ * @return array le bilan : ecrit, deja, fichiers, absents, refuses, sansEtape, erreurs
  */
 function sf_reprise_fichiers(bool $ecrire): array
 {
     ensureSuiviFranchise();
+    require_once __DIR__ . '/reglages.php';   // sf_fichier_type
     $pdo = db();
-    $b = ['ecrit' => $ecrire, 'deja' => false, 'fichiers' => 0, 'absents' => [], 'sansEtape' => [], 'erreurs' => []];
+    $b = ['ecrit' => $ecrire, 'deja' => false, 'fichiers' => 0, 'absents' => [], 'refuses' => [], 'sansEtape' => [], 'erreurs' => []];
     $actif = setting('actif') === '1';
     if ($actif && setting('reprise_fichiers_2026_12') !== null) { $b['deja'] = true; return $b; }
     $q = static function (string $sql, array $p = []) use ($pdo): array { $s = $pdo->prepare($sql); $s->execute($p); return $s->fetchAll(\PDO::FETCH_ASSOC); };
@@ -251,11 +254,13 @@ function sf_reprise_fichiers(bool $ecrire): array
             $fp = basename((string) ($f['file_path'] ?? ''));
             if ($data === '' && $fp !== '' && is_file("$dossier/$fp")) { $data = (string) file_get_contents("$dossier/$fp"); }
             if ($data === '') { $b['absents'][] = $nom; continue; }
+            $mime = sf_fichier_type($data);
+            if ($mime === '') { $b['refuses'][] = $nom; continue; }
             // Le nom d'origine porte l'extension quand le fichier vit en base (la règle du CRM, stage_annex_files).
             $ext = pathinfo($fp !== '' ? $fp : $nom, PATHINFO_EXTENSION);
             if ($ext !== '' && preg_match('/\.' . preg_quote($ext, '/') . '$/i', $nom) !== 1) { $nom .= '.' . $ext; }
             $lang = strtolower(trim((string) ($f['lang'] ?? '')));
-            $aCopier[] = [(int) $cible['id'], mb_substr($nom, 0, 200), mb_substr((string) ($f['mime'] ?: 'application/octet-stream'), 0, 100),
+            $aCopier[] = [(int) $cible['id'], mb_substr($nom, 0, 200), $mime,
                 in_array($lang, ['fr', 'nl', 'en'], true) ? $lang : null, $data];
         }
         $b['fichiers'] = count($aCopier);

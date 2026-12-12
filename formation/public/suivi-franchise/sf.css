@@ -123,6 +123,7 @@ a.sf-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -2p
 /* --- Le dossier d'un franchisé (#dossier?id=) : frise · étape et fil · application, countdown, formateurs ----------- */
 .sf-d-enseigne { font-size: 16px; color: var(--muted); white-space: nowrap; }
 .sf-d-tag { font-size: 11.5px; }
+.sf-d-lang { flex: 0 0 auto; width: 40px; justify-content: center; }
 .sf-d-tag--ok { background: rgba(63, 122, 82, .12); color: var(--green); }
 .sf-d-tag--ko { background: var(--stop-soft); color: var(--danger); }
 .sf-d-grille { display: grid; grid-template-columns: 330px minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
@@ -161,7 +162,7 @@ a.sf-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -2p
 .sf-fe-r.is-ouv { border-color: var(--accent); }
 .sf-fe-x { flex: 1; min-width: 0; padding-top: 2px; font-size: 12.5px; }
 .sf-fe-x small { display: block; margin-top: 1px; font-size: 11px; color: var(--muted); }
-.sf-fe-x .sf-st { margin-top: 4px; }
+.sf-fe-b { flex: 0 0 82px; width: 82px; padding-top: 1px; }   /* le badge d'un point (« en retard »), aligné d'une ligne à l'autre */
 .sf-ajd { display: flex; align-items: center; gap: 8px; margin: 0 0 12px 52px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--green); }
 .sf-ajd::after { content: ''; flex: 1; height: 1px; background: var(--green); }
 
@@ -220,6 +221,7 @@ span.sf-cs-x { cursor: default; }
 .sf-compose { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .sf-compose input, .sf-compose textarea { width: 100%; font-size: 13px; }
 .sf-compose textarea { resize: vertical; }
+.sf-compose .sf-d-alerte { margin: 0; }
 .sf-compose-b { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 
 /* la colonne de droite */
@@ -622,7 +624,7 @@ span.sf-cs-x { cursor: default; }
 .sf-ex-th { display: flex; align-items: center; gap: 6px; }
 .sf-ex-th > .sf-cd-bd, .sf-ex-th > .sf-ex-ouvrir { flex: 0 0 112px; width: 112px; }   /* la même case d'une ligne à l'autre */
 .sf-ex-th > .sf-ex-ouvrir { justify-content: center; padding-left: 0; padding-right: 0; }
-.sf-ex-th > .sf-cd-bd { padding-left: 4px; padding-right: 4px; }   /* un texte long (« essai 2/2 · N à refaire ») s’arrête avant le bord ; en entier dans le title */
+.sf-ex-th > .sf-cd-bd { padding-left: 4px; padding-right: 4px; }   /* un texte long (« 2/2 · N à refaire ») s’arrête avant le bord ; en entier dans le title */
 a.sf-ex-att { text-decoration: none; }
 .sf-ex-reste { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted-2); }
 .sf-ex-det { margin: 0 14px 10px 36px; border-top: 1px solid var(--line); }
