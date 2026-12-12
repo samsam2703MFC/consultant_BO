@@ -312,6 +312,7 @@ verifie('annulée, dernière tranche il y a 3 h → prête', vaPrete(['derniere_
 verifie('terminée, tous les segments attendus là → prête', vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's1-00001.webm', 's2-00000.webm'], time()));
 verifie('terminée, un segment incomplet → pas encore', !vaPrete(['segments_attendus' => '{"s1":2,"s2":1}'] + $base, ['s1-00000.webm', 's2-00000.webm'], time()));
 verifie('en cours, tous les segments là → pas encore', !vaPrete(['segments_attendus' => '{"s1":1}', 'visite_statut' => 'en_cours'] + $base, ['s1-00000.webm'], time()));
+verifie('terminée, un segment reçu sans fin (une autre tablette pas encore arrêtée) → pas encore', !vaPrete(['segments_attendus' => '{"s1aaaa":1}'] + $base, ['s1aaaa-00000.webm', 's1bbbb-00000.webm'], time()));
 verifie('à transcrire (fichier déposé), visite terminée → prête', vaPrete(['statut' => 'a_transcrire'] + $base, ['f1-00000.mp3'], time()));
 // Revue finale, Important 1 : un fichier déposé en pleine visite attend sa fin (ou les 12 h d'une visite jamais close).
 verifie('à transcrire, visite en cours, déposé il y a 1 h → pas encore', !vaPrete(['statut' => 'a_transcrire', 'visite_statut' => 'en_cours', 'derniere_tranche_le' => $il(1)] + $base, ['f1-00000.mp3'], time()));
@@ -1068,6 +1069,29 @@ $APPELS = []; $REPONSES = [[200, scribe([['bonjour', 0.0, 1.0, 'speaker_0']])]];
 $r = vaTranscrire($mr);
 verifie('une sorte audio/* inconnue : l’extension tirée de son nom (nouve), jamais .audio ni « audio/webm » ; Scribe reconnaît le contenu', $r['ok'] === true && ($APPELS[0]['ext'] ?? null) === 'nouve'
     && ($APPELS[0]['mime'] ?? null) === 'application/octet-stream', json_encode([$r, $APPELS[0]['ext'] ?? null, $APPELS[0]['mime'] ?? null]));
+
+echo "Deux tablettes sur la même visite (Sam, 12/12/2026)\n";
+$dt = visiteEnregistree();
+tranche($dt, 's1aaaa', '0', 'A0'); tranche($dt, 's1aaaa', '1', 'A1');
+tranche($dt, 's1bbbb', '0', 'B0');
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $dt]);
+finSegments($dt, ['s1bbbb' => 1]);
+verifie('la tablette B s’arrête la première : son segment attendu, celui de A (reçu, sans fin) fait attendre', (json_decode((string) vaTranscription($dt)['segments_attendus'], true) ?? null) === ['s1bbbb' => 1]
+    && !vaPrete(ligneHorloge($dt), vaFichiers($dt), time()), (string) vaTranscription($dt)['segments_attendus']);
+finSegments($dt, ['s1aaaa' => 3]);
+verifie('… A s’arrête ensuite (3 tranches) : les deux segments attendus, B n’est pas oublié', (json_decode((string) vaTranscription($dt)['segments_attendus'], true) ?? null) == ['s1bbbb' => 1, 's1aaaa' => 3],
+    (string) vaTranscription($dt)['segments_attendus']);
+verifie('… la 3e tranche de A pas encore là : pas prête', !vaPrete(ligneHorloge($dt), vaFichiers($dt), time()));
+finSegments($dt, ['s1bbbb' => 1]);
+verifie('… B renvoie sa fin (réseau revenu) : A reste attendu', (json_decode((string) vaTranscription($dt)['segments_attendus'], true)['s1aaaa'] ?? null) === 3, (string) vaTranscription($dt)['segments_attendus']);
+tranche($dt, 's1aaaa', '2', 'A2');
+verifie('… la dernière tranche de A arrive : prête, les deux tablettes transcrites', vaPrete(ligneHorloge($dt), vaFichiers($dt), time()) && array_keys(vaSegments($dt)) === ['s1aaaa', 's1bbbb'], json_encode(array_keys(vaSegments($dt))));
+$dt2 = visiteEnregistree();
+tranche($dt2, 's1cccc', '0', 'C0'); tranche($dt2, 's1dddd', '0', 'D0');
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $dt2]);
+finSegments($dt2, ['s1cccc' => 1]);
+Db::exec('UPDATE con_visite_transcription SET derniere_tranche_le = ? WHERE visite_id = ?', [$il(3), $dt2]);
+verifie('une tablette qui n’envoie jamais sa fin : prête 2 h après la dernière tranche (comme avant)', vaPrete(ligneHorloge($dt2), vaFichiers($dt2), time()));
 
 echo "Revue finale 3 : deux segments du même numéro ne se confondent pas\n";
 $n3 = visiteEnregistree();
