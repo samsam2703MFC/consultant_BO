@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Suivi franchisé — les routes du cockpit (préfixe /formation/suivi-franchise/). Fichier NON namespacé : seuls les
  * noms préfixés `sf` y vivent. Le code porté (espace de noms SuiviFranchise) n'est chargé qu'à la première route servie.
  *
- *   sfRoute              la session du cockpit (siège) : config, dossiers, countdown, formation, examens, guides, équipe, qui, reprise
+ *   sfRoute              la session du cockpit (siège) : config, dossiers, étapes, agenda, countdown, formation, examens, guides, équipe, qui, reprise
  *   sfRoutePublique      les deux applications (franchisé, formateur) : sans session, seulement quand sf.actif = 1
  *   sfRouteIntegration   le jeton de service (CRM) : passage de relais et lectures
  */
@@ -19,7 +19,7 @@ function sfCharger(): void
     if ($fait) { return; }
     $fait = true;
     $d = __DIR__;
-    foreach (['schema', 'socle', 'crm', 'qui', 'reprise', 'countdown', 'formation', 'examens', 'guides', 'dossiers', 'etapes', 'fil'] as $f) { require_once "$d/$f.php"; }
+    foreach (['schema', 'socle', 'crm', 'qui', 'reprise', 'countdown', 'formation', 'examens', 'guides', 'dossiers', 'etapes', 'fil', 'reglages'] as $f) { require_once "$d/$f.php"; }
 }
 
 /** Le code HTTP que le code porté glisse dans sa réponse (`_code` ; `code` pour les fonctions du passage de relais), posé puis retiré. */
@@ -74,11 +74,13 @@ function sfRoute(string $method, string $path): ?array
         $user = ['name' => SuiviFranchise\sf_par()];
         if ($method === 'POST' && $reste === '/reprise') {
             if ((accesIdentite()['role'] ?? '') !== 'siege' && accesMode() !== 'ouvert') { return foRefus(403, 'Réservé au siège.'); }
-            return SuiviFranchise\sf_reprise((body()['ecrire'] ?? false) === true);
+            $ecrire = (body()['ecrire'] ?? false) === true;
+            return SuiviFranchise\sf_reprise($ecrire) + ['fichiers' => SuiviFranchise\sf_reprise_fichiers($ecrire)];
         }
         $r = null;
         $chemin = sfChemin($reste);
         if ($chemin === '/dossiers' || str_starts_with($chemin, '/dossiers/')) { $r = SuiviFranchise\sf_dossiers_route($method, $reste, $user); }
+        elseif ($chemin === '/etapes' || str_starts_with($chemin, '/etapes/') || $chemin === '/agenda') { $r = SuiviFranchise\sf_reglages_route($method, $reste, $user); }
         elseif ($reste === '/countdown' || str_starts_with($reste, '/countdown/')) { $r = SuiviFranchise\countdown_route($method, $reste, $user); }
         elseif (str_starts_with($reste, '/formation/')) { $r = SuiviFranchise\formation_route($method, $reste, $user); }
         elseif ($reste === '/examens' || str_starts_with($reste, '/examens/')) { $r = SuiviFranchise\examens_route($method, $reste, $user); }

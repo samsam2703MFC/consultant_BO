@@ -1374,6 +1374,190 @@ $v('fil : homonyme au CRM ⇒ erreur nommée', $r['crmErreur'] === 'Deux fiches 
 Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
 $GLOBALS['SMS'] = []; $GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470', 'erreur' => null, 'via' => 'smsapi', 'id' => 'M1'];
 
+// --- Task 5 — réglages des étapes (remap des dossiers), annexes d'étape, reprise des annexes, agenda -----------------------
+$E = '/formation/suivi-franchise/etapes';
+$put = static function (array $etapes) use ($E): ?array { $GLOBALS['CORPS'] = ['etapes' => $etapes]; http_response_code(200); return sfRoute('PUT', $E); };
+$corpsDe = static fn (array $e): array => ['id' => $e['id'], 'nom' => $e['nom'], 'jalons' => $e['jalons'], 'owners' => $e['owners']];
+$noms = static fn (): array => array_column(SuiviFranchise\sf_etapes(), 'nom');
+Db::exec('DELETE FROM for_sf_fil'); Db::exec('DELETE FROM for_sf_etape_fichiers');
+Db::exec("UPDATE for_sf_dossiers SET statut = 'ouvert', motif = NULL WHERE id IN ($idKarim, $idNl)");
+$ids = array_map('intval', SuiviFranchise\db()->query('SELECT id FROM for_sf_etapes WHERE actif = 1 ORDER BY position, id')->fetchAll(PDO::FETCH_COLUMN));
+// GET /etapes : les étapes, leurs annexes, les types de case du CRM
+Db::exec('INSERT INTO for_sf_etape_fichiers (etape_id, nom, mime, lang, data) VALUES (?, ?, ?, ?, ?)', [$ids[0], 'Guide.pdf', 'application/pdf', 'nl', '%PDF-1234']);
+$fid0 = (int) Db::pdo()->lastInsertId();
+$g = sfRoute('GET', $E);
+$v('GET /etapes : étapes + annexes (taille) + types du CRM', count($g['etapes']) === 4 && ($g['etapes'][0]['fichiers'][0] ?? null) === ['id' => $fid0, 'nom' => 'Guide.pdf', 'lang' => 'nl', 'taille' => 9]
+    && $g['etapes'][1]['fichiers'] === [] && count($g['types']) === 10 && array_column(array_filter($g['types'], fn ($t) => $t['auto']), 'type') === ['mail', 'resume']
+    && ($g['types'][0] ?? null) === ['type' => 'case', 'label' => 'Case à cocher', 'auto' => false], json_encode($g['types'][0] ?? null));
+// remap : supprimer l'étape 0 de [A, B, C, D] ; Karim (étape 2) garde ses dates rebasées ; Nele (étape 0, supprimée) passe à B (nouvel index 0)
+Db::exec('UPDATE for_sf_etapes SET delai_min = 3, delai_unite = \'jours\', delai_depuis = 1 WHERE id = ?', [$ids[3]]);
+Db::exec('UPDATE for_sf_etapes SET mail_objet = ? WHERE id = ?', ['Journée test', $ids[2]]);
+Db::exec("UPDATE for_sf_dossiers SET etape_idx = 2, etape_dates = '{\"0\":\"2027-01-05 09:00:00\",\"1\":\"2027-02-05 09:00:00\"}', jalons_etat = '{\"1\":{\"a\":{\"at\":\"2027-02-01\"}}}' WHERE id = $idKarim");
+Db::exec("UPDATE for_sf_dossiers SET etape_idx = 0, etape_dates = '{}' WHERE id = $idNl");
+SuiviFranchise\sf_fil('Karim Benali', 'note', 'N1', 'sur A', '', null, 'Test', 'note', [], '', 0);
+SuiviFranchise\sf_fil('Karim Benali', 'note', 'N2', 'sur B', '', null, 'Test', 'note', [], '', 1);
+SuiviFranchise\sf_fil('Karim Benali', 'note', 'N3', 'sans étape', '', null, 'Test', 'note', [], '', null);
+$GLOBALS['JOURNAL'] = [];
+$r = $put(array_map($corpsDe, array_slice(SuiviFranchise\sf_etapes(), 1)));
+$k = SuiviFranchise\db()->query("SELECT etape_idx, etape_dates, jalons_etat FROM for_sf_dossiers WHERE id = $idKarim")->fetch();
+$v('remap : index et clés suivent', http_response_code() === 200 && (int) $k['etape_idx'] === 1 && json_decode($k['etape_dates'], true) === ['0' => '2027-02-05 09:00:00']
+    && array_keys(json_decode($k['jalons_etat'], true)) === [0], json_encode($k));
+$v('remap : dossier sur l’étape supprimée ⇒ la suivante', (int) SuiviFranchise\db()->query("SELECT etape_idx FROM for_sf_dossiers WHERE id = $idNl")->fetchColumn() === 0);
+$v('remap : l’étape retirée est désactivée, pas effacée, ses annexes gardées', $noms() === ['Formation', 'Journée Test & Examen', 'Ouverture'] && (int) Db::row('SELECT actif FROM for_sf_etapes WHERE id = ?', [$ids[0]])['actif'] === 0
+    && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers WHERE etape_id = ?', [$ids[0]])['n'] === 1 && count($r['etapes'] ?? []) === 3, json_encode($r['deplaces'] ?? null));
+$v('remap : seuls les dossiers qui changent sont réécrits (Karim, Nele, Sophie ; l’arrêté sur l’étape 0, sans date, reste tel quel)', ($r['deplaces'] ?? null) === 3
+    && Db::row("SELECT etape_dates FROM for_sf_dossiers WHERE nom = 'Arrêté Test'")['etape_dates'] === null);
+$v('remap : delai_depuis suit (B : 1 ⇒ 0), délai gardé', (int) Db::row('SELECT delai_depuis FROM for_sf_etapes WHERE id = ?', [$ids[3]])['delai_depuis'] === 0 && SuiviFranchise\sf_etapes()[2]['delaiMin'] === 3);
+$fl = array_column(Db::rows("SELECT objet, etape_idx FROM for_sf_fil WHERE dossier_id = $idKarim ORDER BY id"), 'etape_idx', 'objet');
+$v('remap : le fil suit (A supprimée ⇒ NULL, B ⇒ 0, sans étape inchangé)', $fl['N1'] === null && (int) $fl['N2'] === 0 && $fl['N3'] === null, json_encode($fl));
+$v('remap : audit sf_etapes', str_contains((string) (end($GLOBALS['JOURNAL'])[3] ?? ''), 'sf_etapes'));
+// validation : 422, rien écrit
+$avant = Db::rows('SELECT id, position, nom, actif FROM for_sf_etapes ORDER BY id');
+$cur = array_map($corpsDe, SuiviFranchise\sf_etapes());
+$refus = [
+    'nom vide' => [[['nom' => '', 'jalons' => [], 'owners' => []]], 'nom'],
+    '21 cases' => [[['nom' => 'X', 'jalons' => array_fill(0, 21, ['label' => 'L', 'type' => 'case', 'requis' => false]), 'owners' => []]], 'jalons'],
+    'type inconnu' => [[['nom' => 'X', 'jalons' => [['label' => 'L', 'type' => 'fax', 'requis' => false]], 'owners' => []]], 'jalon'],
+    'delaiDepuis ≥ son index' => [[$cur[0], ['delaiDepuis' => 1] + $cur[1]], 'delaiDepuis'],
+    'delaiUnite inconnue' => [[['delaiMin' => 2, 'delaiUnite' => 'semaines'] + $cur[0]], 'delaiUnite'],
+    'id inconnu' => [[['id' => 999999] + $cur[0]], 'id'],
+    'id en double' => [[$cur[0], $cur[0]], 'id'],
+    'liste vide' => [[], 'etapes'],
+    'couleur illisible' => [[['couleur' => 'red;x'] + $cur[0]], 'couleur'],
+    'qui pas une liste' => [[['owners' => 'Pierre'] + $cur[0]], 'owners'],
+    'clé de case illisible' => [[['jalons' => [['k' => 'A b', 'label' => 'L', 'type' => 'case']]] + $cur[0]], 'jalon'],
+];
+foreach ($refus as $nomR => [$liste, $err]) {
+    $r = $put($liste);
+    $v("réglages : $nomR ⇒ 422 $err, rien écrit", http_response_code() === 422 && ($r['error'] ?? '') === $err && Db::rows('SELECT id, position, nom, actif FROM for_sf_etapes ORDER BY id') === $avant
+        && count(SuiviFranchise\sf_etapes()) === 3, json_encode($r));
+}
+$v('réglages : le refus nomme l’étape', ($put([$cur[0], ['nom' => '  '] + $cur[1]])['index'] ?? null) === 1);
+// déplacer + insérer : [C, B, Nouvelle, D] depuis [B, C, D] ; une case sans clé reçoit « j » + 6 caractères, une clé donnée reste
+$cur = SuiviFranchise\sf_etapes();
+$r = $put([$corpsDe($cur[1]), ['jalons' => [['k' => 'f', 'label' => 'Attestation', 'type' => 'remis', 'requis' => true], ['label' => 'Nouvelle case', 'type' => 'mail', 'requis' => false]]] + $corpsDe($cur[0]),
+    ['nom' => 'Stage', 'couleur' => '#8D1D2C', 'jalons' => [], 'owners' => ['Nadia K.'], 'delaiMin' => 5, 'delaiUnite' => 'mois', 'delaiDepuis' => -1, 'mailObjet' => 'Objet', 'mailCorps' => 'Corps', 'smsCorps' => 'SMS'],
+    $corpsDe($cur[2])]);
+$et = SuiviFranchise\sf_etapes();
+$k = Db::row('SELECT etape_idx, etape_dates FROM for_sf_dossiers WHERE id = ?', [$idKarim]);
+$v('réordonner : ordre, nouvelle étape et ses champs', array_column($et, 'nom') === ['Journée Test & Examen', 'Formation', 'Stage', 'Ouverture'] && $et[2]['owners'] === ['Nadia K.']
+    && $et[2]['delaiMin'] === 5 && $et[2]['delaiUnite'] === 'mois' && $et[2]['delaiDepuis'] === -1 && $et[2]['mailObjet'] === 'Objet' && $et[2]['smsCorps'] === 'SMS' && $et[2]['couleur'] === '#8D1D2C', json_encode($et[2]));
+$v('réordonner : Karim (C) passe à 0, la date de B à 1', (int) $k['etape_idx'] === 0 && json_decode($k['etape_dates'], true) === ['1' => '2027-02-05 09:00:00'], json_encode($k));
+$jk = array_column($et[1]['jalons'], 'k');
+$v('réordonner : clé gardée, clé neuve j + 6', $jk[0] === 'f' && preg_match('/^j[a-z0-9]{6}$/', (string) $jk[1]) === 1);
+$v('réordonner : delai_depuis de D (B : 0 ⇒ 1) suit, clé absente = gardée', $et[3]['delaiDepuis'] === 1 && $et[3]['delaiMin'] === 3);
+$v('réordonner : textes non envoyés = gardés', $et[0]['nom'] === 'Journée Test & Examen' && Db::row('SELECT mail_objet FROM for_sf_etapes WHERE id = ?', [$ids[2]])['mail_objet'] === 'Journée test');
+// supprimer la dernière étape avec un dossier dessus ⇒ la dernière qui reste
+Db::exec('UPDATE for_sf_dossiers SET etape_idx = 3 WHERE id = ?', [$idNl]);
+$put(array_map($corpsDe, array_slice(SuiviFranchise\sf_etapes(), 0, 3)));
+$v('remap : dernière étape supprimée ⇒ la nouvelle dernière', (int) Db::row('SELECT etape_idx FROM for_sf_dossiers WHERE id = ?', [$idNl])['etape_idx'] === 2);
+// fonctions pures du remap
+$v('sf_remap_index : suivante, dernière, -1 inchangé', SuiviFranchise\sf_remap_index(1, [0 => 0, 1 => null, 2 => null, 3 => 1], 2) === 1 && SuiviFranchise\sf_remap_index(2, [0 => 0, 1 => 1, 2 => null], 2) === 1
+    && SuiviFranchise\sf_remap_index(-1, [0 => null], 1) === -1);
+// annexes d'étape : dépôt (signature, langue, taille), changer la langue, lire, retirer
+$etId0 = SuiviFranchise\sf_etapes()[0]['id'];
+$tmp = tempnam(sys_get_temp_dir(), 'sfp');
+$deposer = static function (string $contenu, string $nom, string $lang, ?int $taille = null) use ($tmp, $E, $etId0): ?array {
+    file_put_contents($tmp, $contenu);
+    $_FILES = ['fichier' => ['name' => $nom, 'tmp_name' => $tmp, 'size' => $taille ?? strlen($contenu), 'error' => UPLOAD_ERR_OK, 'type' => 'x']];
+    $_POST = ['lang' => $lang]; http_response_code(200);
+    $r = sfRoute('POST', "$E/$etId0/fichiers");
+    $_FILES = []; $_POST = [];
+    return $r;
+};
+$r = $deposer("%PDF-1.4 plan", 'Plan NL.pdf', 'nl');
+$fid = (int) ($r['fichier']['id'] ?? 0);
+$v('annexe : PDF déposé, langue nl', http_response_code() === 200 && $fid > 0 && $r['fichier'] === ['id' => $fid, 'nom' => 'Plan NL.pdf', 'lang' => 'nl', 'taille' => 13]
+    && Db::row('SELECT mime, data, etape_id FROM for_sf_etape_fichiers WHERE id = ?', [$fid]) === ['mime' => 'application/pdf', 'data' => '%PDF-1.4 plan', 'etape_id' => $etId0], json_encode($r));
+$r = $deposer("\x89PNG\r\n\x1a\nxx", 'logo.png', '');
+$v('annexe : PNG toutes langues', ($r['fichier']['lang'] ?? 'x') === '' && Db::row('SELECT mime, lang FROM for_sf_etape_fichiers WHERE id = ?', [(int) $r['fichier']['id']]) === ['mime' => 'image/png', 'lang' => null]);
+$r = $deposer("\xFF\xD8\xFFjpeg", 'photo.jpg', 'fr');
+$v('annexe : JPEG', Db::row('SELECT mime FROM for_sf_etape_fichiers WHERE id = ?', [(int) ($r['fichier']['id'] ?? 0)])['mime'] === 'image/jpeg');
+$n0 = (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'];
+$r = $deposer('PK-pas-un-pdf', 'x.pdf', ''); $c = http_response_code();
+$r2 = $deposer('%PDF-gros', 'gros.pdf', '', 8 * 1024 * 1024 + 1); $c2 = http_response_code();
+$r3 = $deposer('%PDF-x', 'x.pdf', 'de'); $c3 = http_response_code();
+$http0 = http_response_code(200); $_FILES = ['fichier' => ['name' => 'x.pdf', 'tmp_name' => $tmp, 'size' => 1, 'error' => UPLOAD_ERR_OK]]; $_POST = [];
+$r4 = sfRoute('POST', "$E/999999/fichiers"); $c4 = http_response_code(); $_FILES = [];
+$v('annexe : signature inconnue, > 8 Mo, langue inconnue ⇒ 422 ; étape inconnue ⇒ 404 ; rien écrit', $c === 422 && ($r['error'] ?? '') === 'type' && $c2 === 422 && ($r2['error'] ?? '') === 'taille'
+    && $c3 === 422 && ($r3['error'] ?? '') === 'lang' && $c4 === 404 && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === $n0, json_encode([$c, $c2, $c3, $c4]));
+@unlink($tmp);
+$GLOBALS['CORPS'] = ['lang' => 'en']; http_response_code(200); $r = sfRoute('PUT', "$E/fichiers/$fid");
+$v('annexe : langue changée', http_response_code() === 200 && ($r['fichier']['lang'] ?? '') === 'en' && Db::row('SELECT lang FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['lang'] === 'en');
+$GLOBALS['CORPS'] = ['lang' => 'xx']; sfRoute('PUT', "$E/fichiers/$fid");
+$v('annexe : langue inconnue ⇒ 422', http_response_code() === 422 && Db::row('SELECT lang FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['lang'] === 'en'); http_response_code(200);
+$GLOBALS['CORPS'] = ['lang' => '']; sfRoute('PUT', "$E/fichiers/$fid");
+$v('annexe : « toutes langues » = NULL', Db::row('SELECT lang FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['lang'] === null);
+$f = SuiviFranchise\sf_etape_fichier($fid);
+$v('annexe : lue pour être servie (type, nom, contenu)', ($f['mime'] ?? '') === 'application/pdf' && ($f['nom'] ?? '') === 'Plan NL.pdf' && ($f['data'] ?? '') === '%PDF-1.4 plan');
+http_response_code(200); $r = sfRoute('GET', "$E/fichiers/999999");
+$v('annexe : lire une annexe inconnue ⇒ 404', http_response_code() === 404 && SuiviFranchise\sf_etape_fichier(999999) === null); http_response_code(200);
+$r = sfRoute('DELETE', "$E/fichiers/$fid");
+$v('annexe : retirée', http_response_code() === 200 && ($r['ok'] ?? false) === true && Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers WHERE id = ?', [$fid])['n'] == 0);
+sfRoute('DELETE', "$E/fichiers/$fid");
+$v('annexe : retirer deux fois ⇒ 404', http_response_code() === 404); http_response_code(200);
+// agenda : ouvertures du mois et points des countdowns (sans « Pas nécessaire »), reliés aux dossiers
+$GLOBALS['CORPS'] = null;
+Db::exec("UPDATE for_cdn_projets SET ouverture = '2027-02-11', archive = 0 WHERE prospect = 'Karim Benali'");
+$prK = (int) Db::row("SELECT id FROM for_cdn_projets WHERE prospect = 'Karim Benali'")['id'];
+$pts = Db::rows("SELECT id FROM for_cdn_points WHERE projet_id = ? AND type <> 'J' ORDER BY id LIMIT 3", [$prK]);
+Db::exec("UPDATE for_cdn_points SET date = '2027-02-03', date_manuelle = 1, rec_j = NULL, statut = 'todo', titre = 'Point A' WHERE id = ?", [(int) $pts[0]['id']]);
+Db::exec("UPDATE for_cdn_points SET date = '2027-02-04', date_manuelle = 1, rec_j = NULL, statut = 'na', titre = 'Point NA' WHERE id = ?", [(int) $pts[1]['id']]);
+Db::exec("UPDATE for_cdn_points SET date = '2020-01-04', date_manuelle = 1, rec_j = NULL, statut = 'todo', titre = 'Point vieux' WHERE id = ?", [(int) $pts[2]['id']]);
+Db::exec("INSERT INTO for_cdn_projets (prospect, nom, ouverture, archive) VALUES ('Archivé X', 'X', '2027-02-12', 1), ('Sans dossier', 'Y', '2027-02-13', 0)");
+$r = sfRoute('GET', '/formation/suivi-franchise/agenda?mois=2027-02');
+$v('agenda : l’ouverture du mois', in_array('Karim Benali', array_column($r['ouvertures'], 'nom'), true) && $r['mois'] === '2027-02'
+    && ($r['ouvertures'][0] ?? null) === ['dossierId' => $idKarim, 'nom' => 'Karim Benali', 'ville' => 'Dour', 'date' => '2027-02-11'] && count($r['ouvertures']) === 1, json_encode($r['ouvertures']));
+$pa = array_values(array_filter($r['points'], fn ($p) => $p['titre'] === 'Point A'))[0] ?? null;
+$v('agenda : les points du mois, sans « Pas nécessaire », sans le jalon d’ouverture', $pa !== null && $pa['dossierId'] === $idKarim && $pa['nom'] === 'Karim Benali' && $pa['date'] === '2027-02-03'
+    && $pa['statut'] === 'todo' && $pa['retard'] === false && !in_array('Point NA', array_column($r['points'], 'titre'), true) && !in_array('J', array_column($r['points'], 'type'), true)
+    && array_filter($r['points'], fn ($p) => $p['date'] < '2027-02-01' || $p['date'] > '2027-02-28') === [], json_encode($pa));
+$r = sfRoute('GET', '/formation/suivi-franchise/agenda?mois=2020-01');
+$pv = array_values(array_filter($r['points'], fn ($p) => $p['titre'] === 'Point vieux'))[0] ?? null;
+$v('agenda : un point passé non fait est en retard', $pv !== null && $pv['retard'] === true);
+$r = sfRoute('GET', '/formation/suivi-franchise/agenda?mois=2027-13');
+$v('agenda : mois invalide ⇒ le mois courant', $r['mois'] === (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m'));
+Db::exec("DELETE FROM for_cdn_projets WHERE prospect IN ('Archivé X', 'Sans dossier')");
+// reprise des annexes d'étape depuis le CRM (crm_stage_files)
+$dossierUp = sys_get_temp_dir() . '/sf_up_' . getmypid(); @mkdir($dossierUp); file_put_contents("$dossierUp/plan.pdf", '%PDF-disque'); putenv("CRM_UPLOADS_DIR=$dossierUp");
+Db::exec('DROP TABLE IF EXISTS crm_stages'); Db::exec('DROP TABLE IF EXISTS crm_stage_files');
+Db::exec("CREATE TABLE crm_stages (id INT AUTO_INCREMENT PRIMARY KEY, position INT, name VARCHAR(160))");
+Db::exec("CREATE TABLE crm_stage_files (id INT AUTO_INCREMENT PRIMARY KEY, stage_idx INT, name VARCHAR(200), file_path VARCHAR(255), mime VARCHAR(100), created_at DATETIME DEFAULT CURRENT_TIMESTAMP, data LONGBLOB NULL, lang CHAR(2) NULL)");
+foreach (['Dossier reçu', 'Signature du contrat', 'Montage', 'Formation', 'Ouverture'] as $p => $n) { Db::exec('INSERT INTO crm_stages (position, name) VALUES (?, ?)', [$p, $n]); }
+Db::exec("INSERT INTO crm_stage_files (stage_idx, name, file_path, mime, data, lang) VALUES
+    (0, 'Avant', '', 'application/pdf', '%PDF-avant', NULL), (2, 'Guide', 'guide.pdf', 'application/pdf', '%PDF-guide', ''),
+    (3, 'Plan NL', 'plan.pdf', 'application/pdf', NULL, 'nl'), (3, 'Absent', 'absent.pdf', 'application/pdf', NULL, NULL), (9, 'Hors', '', 'application/pdf', '%PDF-hors', NULL)");
+Db::exec('DELETE FROM for_sf_etape_fichiers'); Db::exec('UPDATE for_sf_etapes SET actif = 0');
+foreach (['Montage', 'Formation', 'Ouverture'] as $p => $n) { Db::exec('INSERT INTO for_sf_etapes (position, nom) VALUES (?, ?)', [$p, $n]); }
+$etR = SuiviFranchise\sf_etapes();
+unset($GLOBALS['REGL']['sf.reprise_fichiers_2026_12']);
+$sim = SuiviFranchise\sf_reprise_fichiers(false);
+$v('reprise annexes, simulation : 2 copiées, absent et sans étape nommés, rien écrit', $sim['fichiers'] === 2 && $sim['absents'] === ['Absent'] && $sim['sansEtape'] === ['Hors'] && $sim['erreurs'] === []
+    && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 0 && !isset($GLOBALS['REGL']['sf.reprise_fichiers_2026_12']), json_encode($sim));
+$rf = SuiviFranchise\sf_reprise_fichiers(true);
+$fs = Db::rows('SELECT etape_id, nom, mime, lang, data FROM for_sf_etape_fichiers ORDER BY id');
+$v('reprise annexes (active, 1re fois) : contenu en base ou lu sur le disque, langue, étape par index', $rf['fichiers'] === 2 && count($fs) === 2
+    && $fs[0] === ['etape_id' => $etR[0]['id'], 'nom' => 'Guide.pdf', 'mime' => 'application/pdf', 'lang' => null, 'data' => '%PDF-guide']
+    && $fs[1] === ['etape_id' => $etR[1]['id'], 'nom' => 'Plan NL.pdf', 'mime' => 'application/pdf', 'lang' => 'nl', 'data' => '%PDF-disque']
+    && ($GLOBALS['REGL']['sf.reprise_fichiers_2026_12'] ?? '') !== '', json_encode($fs));
+Db::exec("UPDATE crm_stage_files SET data = '%PDF-guide2' WHERE name = 'Guide'");
+$rf = SuiviFranchise\sf_reprise_fichiers(true);
+$v('reprise annexes (active) : rejouée = rien (drapeau)', $rf['deja'] === true && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 2
+    && Db::row("SELECT data FROM for_sf_etape_fichiers WHERE nom = 'Guide.pdf'")['data'] === '%PDF-guide');
+SuiviFranchise\setting_put('actif', '0');
+$rf = SuiviFranchise\sf_reprise_fichiers(true);
+$v('reprise annexes (éteint) : rafraîchie, rien ne double', $rf['deja'] === false && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 2
+    && Db::row("SELECT data FROM for_sf_etape_fichiers WHERE nom = 'Guide.pdf'")['data'] === '%PDF-guide2');
+Db::exec("UPDATE for_sf_etapes SET nom = 'Formation bis' WHERE nom = 'Formation' AND actif = 1");
+$rf = SuiviFranchise\sf_reprise_fichiers(true);
+$v('reprise annexes : étape de nom différent ⇒ nommée, rien rattaché à la mauvaise étape', in_array('Plan NL', $rf['sansEtape'], true) && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 1);
+$GLOBALS['CORPS'] = ['ecrire' => false]; http_response_code(200);
+$r = sfRoute('POST', '/formation/suivi-franchise/reprise');
+$v('POST /reprise : le bilan des annexes sous « fichiers »', isset($r['fichiers']['fichiers'], $r['fichiers']['absents']) && array_key_exists('dossiers', $r), json_encode(array_keys($r ?? [])));
+SuiviFranchise\setting_put('actif', '1');
+Db::exec('DROP TABLE crm_stages'); Db::exec('DROP TABLE crm_stage_files'); @unlink("$dossierUp/plan.pdf"); @rmdir($dossierUp); putenv('CRM_UPLOADS_DIR');
+Db::exec('DELETE FROM for_sf_etape_fichiers');
+
 $GLOBALS['CORPS'] = null;
 Db::exec('UPDATE for_sf_etapes SET jalons = NULL WHERE position = 1');
 unset($GLOBALS['SF_CRM_FAUX']);

@@ -73,8 +73,7 @@ function sf_reprise(bool $ecrire): array
 
         // 3. étapes d'après la signature
         $stages = $q('SELECT * FROM crm_stages ORDER BY position, id');
-        $sig = null;
-        foreach ($stages as $i => $s) { if (stripos((string) $s['name'], 'signature') !== false) { $sig = $i; break; } }
+        $sig = sf_reprise_signature($stages);
         if ($sig === null) { $b['erreurs'][] = 'aucune étape « Signature » dans le CRM'; return sf_reprise_fin($b, $ecrire); }
         $users = [];
         foreach ($q('SELECT id, name FROM crm_users') as $u) { $users[(int) $u['id']] = (string) $u['name']; }
@@ -204,6 +203,84 @@ function sf_reprise(bool $ecrire): array
         $b['erreurs'][] = $e->getMessage();
     }
     return sf_reprise_fin($b, $ecrire);
+}
+
+/** L'index de l'étape « Signature » parmi les étapes du CRM (triées position, id), ou null. */
+function sf_reprise_signature(array $stages): ?int
+{
+    foreach (array_values($stages) as $i => $s) { if (stripos((string) $s['name'], 'signature') !== false) { return $i; } }
+    return null;
+}
+
+/**
+ * Les annexes des étapes d'après la signature (crm_stage_files, index CRM > celui de « Signature ») copiées vers
+ * for_sf_etape_fichiers de l'étape reprise correspondante : l'étape CRM d'index $sig + 1 + $pos devient l'étape active de
+ * rang $pos, si elle porte le même nom (sinon nommée dans `sansEtape` : rien n'est rattaché à la mauvaise étape). Contenu =
+ * la colonne `data`, sinon le fichier `file_path` du dossier des annexes du CRM (CRM_UPLOADS_DIR) ; absent ⇒ `absents`.
+ * Tant que le suivi n'est pas actif, le CRM fait foi : les annexes sont remplacées d'un bloc à chaque reprise (les étapes
+ * l'ont été aussi) ; une fois actif, une seule fois (drapeau `sf.reprise_fichiers_2026_12`).
+ *
+ * @return array le bilan : ecrit, deja, fichiers, absents, sansEtape, erreurs
+ */
+function sf_reprise_fichiers(bool $ecrire): array
+{
+    ensureSuiviFranchise();
+    $pdo = db();
+    $b = ['ecrit' => $ecrire, 'deja' => false, 'fichiers' => 0, 'absents' => [], 'sansEtape' => [], 'erreurs' => []];
+    $actif = setting('actif') === '1';
+    if ($actif && setting('reprise_fichiers_2026_12') !== null) { $b['deja'] = true; return $b; }
+    $q = static function (string $sql, array $p = []) use ($pdo): array { $s = $pdo->prepare($sql); $s->execute($p); return $s->fetchAll(\PDO::FETCH_ASSOC); };
+    try {
+        if ($q("SHOW TABLES LIKE 'crm_stage_files'") === []) { return sf_reprise_fichiers_fin($b, $ecrire); }
+        $stages = $q('SELECT id, name FROM crm_stages ORDER BY position, id');
+        $sig = sf_reprise_signature($stages);
+        if ($sig === null) { $b['erreurs'][] = 'aucune étape « Signature » dans le CRM'; return sf_reprise_fichiers_fin($b, $ecrire); }
+        $cols = array_column($q('SHOW COLUMNS FROM crm_stage_files'), 'Field');
+        $aData = in_array('data', $cols, true);
+        $aLang = in_array('lang', $cols, true);
+        $dossier = rtrim(getenv('CRM_UPLOADS_DIR') ?: '/var/www/crm/public/uploads/stage-files', '/');
+        $etapes = sf_etapes();
+        $aCopier = [];
+        foreach ($q('SELECT id, stage_idx, name, file_path, mime' . ($aLang ? ', lang' : '') . ' FROM crm_stage_files WHERE stage_idx > ? ORDER BY stage_idx, id', [$sig]) as $f) {
+            $nom = trim((string) ($f['name'] ?? '')) ?: 'annexe';
+            $crm = $stages[(int) $f['stage_idx']] ?? null;
+            $cible = $etapes[(int) $f['stage_idx'] - $sig - 1] ?? null;
+            if ($crm === null || $cible === null || trim((string) $crm['name']) !== trim($cible['nom'])) { $b['sansEtape'][] = $nom; continue; }
+            $data = '';
+            if ($aData) { $data = (string) ($q('SELECT data FROM crm_stage_files WHERE id = ?', [(int) $f['id']])[0]['data'] ?? ''); }
+            $fp = basename((string) ($f['file_path'] ?? ''));
+            if ($data === '' && $fp !== '' && is_file("$dossier/$fp")) { $data = (string) file_get_contents("$dossier/$fp"); }
+            if ($data === '') { $b['absents'][] = $nom; continue; }
+            // Le nom d'origine porte l'extension quand le fichier vit en base (la règle du CRM, stage_annex_files).
+            $ext = pathinfo($fp !== '' ? $fp : $nom, PATHINFO_EXTENSION);
+            if ($ext !== '' && preg_match('/\.' . preg_quote($ext, '/') . '$/i', $nom) !== 1) { $nom .= '.' . $ext; }
+            $lang = strtolower(trim((string) ($f['lang'] ?? '')));
+            $aCopier[] = [(int) $cible['id'], mb_substr($nom, 0, 200), mb_substr((string) ($f['mime'] ?: 'application/octet-stream'), 0, 100),
+                in_array($lang, ['fr', 'nl', 'en'], true) ? $lang : null, $data];
+        }
+        $b['fichiers'] = count($aCopier);
+        if ($ecrire) {
+            $pdo->beginTransaction();
+            if (!$actif) { $pdo->exec('DELETE FROM for_sf_etape_fichiers'); }   // le CRM fait foi : remplacées d'un bloc
+            $ins = $pdo->prepare('INSERT INTO for_sf_etape_fichiers (etape_id, nom, mime, lang, data) VALUES (?,?,?,?,?)');
+            foreach ($aCopier as $row) { $ins->execute($row); }
+            $pdo->commit();
+        }
+    } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        $b['erreurs'][] = $e->getMessage();
+    }
+    return sf_reprise_fichiers_fin($b, $ecrire);
+}
+
+/** Pose le bilan des annexes et, sans erreur, leur drapeau (écriture seulement). */
+function sf_reprise_fichiers_fin(array $b, bool $ecrire): array
+{
+    if ($ecrire) {
+        setting_put('reprise_fichiers_2026_12_bilan', json_encode($b, JSON_UNESCAPED_UNICODE));
+        if ($b['erreurs'] === []) { setting_put('reprise_fichiers_2026_12', date('c')); }
+    }
+    return $b;
 }
 
 /** Clé de rapprochement par nom : sans casse ni blancs de bord. */
