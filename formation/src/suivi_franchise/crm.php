@@ -9,8 +9,9 @@ namespace SuiviFranchise;
  */
 
 /**
- * Un appel à `rec_api_url` + `/v1/integration/recrutement/<ressource>`. Rend la réponse décodée, ou null si le CRM
- * est muet (adresse ou jeton absents, réseau, HTTP ≠ 2xx, réponse illisible) — journalisé.
+ * Un appel à `rec_api_url` + `/v1/integration/recrutement/<ressource>`. Rend la réponse décodée ; un refus du CRM (4xx)
+ * rend son corps décodé avec `_http` = le code (ex. {error: 'homonyme', _http: 409}) — le CRM a répondu ; null si le CRM
+ * est muet (adresse ou jeton absents, réseau, délai, 5xx, réponse illisible) — journalisé.
  * `$GLOBALS['SF_CRM_FAUX']` (un callable) remplace l'appel réseau, seulement si la constante SF_TESTS est définie.
  */
 function sf_crm(string $methode, string $ressource, ?array $corps = null): ?array
@@ -49,6 +50,11 @@ function sf_crm(string $methode, string $ressource, ?array $corps = null): ?arra
         $hote = (string) ($p['host'] ?? '');
         $port = (int) ($p['port'] ?? (($p['scheme'] ?? '') === 'https' ? 443 : 80));
         if ($hote !== '' && !filter_var($hote, FILTER_VALIDATE_IP)) { [$code, $raw] = $essai($url, [CURLOPT_RESOLVE => ["$hote:$port:127.0.0.1"]]); }
+    }
+    if ($code >= 400 && $code < 500) {
+        error_log("suivi franchisé : CRM $methode $ressource : HTTP $code");
+        $d = json_decode($raw, true);
+        return (is_array($d) && !array_is_list($d) ? $d : ['error' => 'http']) + ['_http' => $code];
     }
     $d = ($code >= 200 && $code < 300) ? json_decode($raw, true) : null;
     if (!is_array($d)) { error_log("suivi franchisé : CRM $methode $ressource : HTTP $code"); return null; }

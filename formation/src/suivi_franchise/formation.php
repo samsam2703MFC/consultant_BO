@@ -272,6 +272,7 @@ function fmt_schema(): void
 {
     static $fait = false;
     if ($fait) return;
+    sf_exiger_migration();   // jamais une table for_* tant que son ancien nom est une vraie table (migration 008)
     $fait = true;
     if (setting('formation_schema_v') === '1') return;
     $pdo = db();

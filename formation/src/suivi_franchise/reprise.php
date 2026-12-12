@@ -81,7 +81,8 @@ function sf_reprise(bool $ecrire): array
         // Tant que le suivi n'est pas actif, le CRM fait foi : une reprise rejouée rafraîchit étapes et dossiers.
         $actif = setting('actif') === '1';
         $dejaEtapes = $actif && (int) $q('SELECT COUNT(*) n FROM for_sf_etapes')[0]['n'] > 0;
-        if (!$actif && $ecrire) { $pdo->exec('DELETE FROM for_sf_etapes'); }
+        // Les étapes sont remplacées d'un bloc : retirées puis reposées dans UNE transaction (jamais une liste vide ou à moitié).
+        if (!$actif && $ecrire) { $pdo->beginTransaction(); $pdo->exec('DELETE FROM for_sf_etapes'); }
         // Toutes les traductions NL / EN du CRM (relues ou non : origine, texte source et auteur gardés), clé = l'empreinte
         // du français, la même des deux côtés. Jamais par-dessus une traduction déjà là ; tant que le suivi n'est pas actif,
         // une reprise rejouée ajoute celles apparues depuis ; une fois actif, seulement à la toute première reprise.
@@ -118,6 +119,7 @@ function sf_reprise(bool $ecrire): array
                     $s['delai_min'], $s['delai_unite'], $depuis, json_encode($noms, JSON_UNESCAPED_UNICODE),
                     $s['email_subject'], $s['email_body'], $s['sms_body']]);
         }
+        if ($pdo->inTransaction()) { $pdo->commit(); }
         if ($dejaEtapes) { $b['etapes'] = 0; }
 
         // 4. dossiers : chaque projet du countdown non archivé + chaque candidat au-delà de la signature
@@ -175,18 +177,30 @@ function sf_reprise(bool $ecrire): array
             }
             if ($id === null) { continue; }
 
-            // 5. formateurs désignés (formateur_<n>) avec l'e-mail de la fiche du formateur
+            // 5. formateurs désignés (formateur_<n>) avec l'e-mail de la fiche du formateur. Tant que le suivi n'est pas actif,
+            // le CRM fait foi (on y désigne encore) : chaque désignation est remise à jour et celles retirées au CRM s'en vont.
+            $rafraichir = $ecrire && setting('actif') !== '1';
+            $blocs = [];
             foreach ($q("SELECT var_key, valeur FROM crm_doc_valeurs WHERE prospect = ? AND var_key LIKE 'formateur\\_%'", [$row[1]]) as $fv) {
                 if (!preg_match('/^formateur_(\d+)$/', (string) $fv['var_key'], $m) || trim((string) $fv['valeur']) === '') { continue; }
                 $nomF = trim((string) $fv['valeur']);
                 $mail = $q('SELECT email FROM for_fmt_formateurs WHERE nom = ?', [$nomF])[0]['email'] ?? null;
-                if ($ecrire) {
+                $blocs[] = (int) $m[1];
+                if ($rafraichir) {
+                    $pdo->prepare('INSERT INTO for_fmt_designations (dossier_id, bloc, nom, email) VALUES (?,?,?,?)
+                                   ON DUPLICATE KEY UPDATE nom = VALUES(nom), email = VALUES(email)')->execute([$id, (int) $m[1], $nomF, $mail]);
+                } elseif ($ecrire) {
                     $pdo->prepare('INSERT IGNORE INTO for_fmt_designations (dossier_id, bloc, nom, email) VALUES (?,?,?,?)')->execute([$id, (int) $m[1], $nomF, $mail]);
                 }
                 $b['formateurs']++;
             }
+            if ($rafraichir) {
+                $pdo->prepare('DELETE FROM for_fmt_designations WHERE dossier_id = ?' . ($blocs ? ' AND bloc NOT IN (' . implode(',', array_fill(0, count($blocs), '?')) . ')' : ''))
+                    ->execute([$id, ...$blocs]);
+            }
         }
     } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
         $b['erreurs'][] = $e->getMessage();
     }
     return sf_reprise_fin($b, $ecrire);

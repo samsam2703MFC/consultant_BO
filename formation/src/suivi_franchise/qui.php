@@ -49,15 +49,25 @@ function sf_jeton_lire(string $jeton, ?int $maxVie = null): ?array
 /**
  * La réponse du CRM à `GET equipe`, gardée 10 minutes (sf.equipe_cache) : {lu, equipe, reglages}. `reglages` =
  * {leadMailTo, franchiseurRepresentant, formateursReseau: {n: nom}} — le CRM en reste la seule source. CRM muet : la
- * dernière réponse gardée ; une réponse sans `reglages` (CRM d'avant) garde les derniers connus.
+ * dernière réponse gardée ; une réponse sans `reglages` (CRM d'avant) garde les derniers connus. Un échec est daté dans le
+ * cache (`echec`) : pendant SF_CRM_REPIT secondes, le CRM n'est plus rappelé (sinon 8 s + 8 s d'attente à chaque appel).
  */
+const SF_CRM_REPIT = 60;
+
 function sf_crm_equipe_cache(): array
 {
     $c = json_decode((string) (setting('equipe_cache') ?? ''), true);
     $cache = is_array($c) && is_array($c['equipe'] ?? null) ? $c : null;
     if ($cache !== null && (int) ($c['lu'] ?? 0) > time() - SF_EQUIPE_TTL) { return $cache; }
+    $vide = ['lu' => 0, 'equipe' => [], 'reglages' => []];
+    if (is_array($c) && (int) ($c['echec'] ?? 0) > time() - SF_CRM_REPIT) { return $cache ?? $vide; }   // CRM muet il y a moins d'une minute
     $r = sf_crm('GET', 'equipe');
-    if ($r === null) { return $cache ?? ['lu' => 0, 'equipe' => [], 'reglages' => []]; }   // CRM muet : la dernière réponse gardée
+    if ($r === null || isset($r['_http'])) {   // CRM muet (ou refus) : la dernière réponse gardée, l'échec daté
+        $garde = ($cache ?? $vide) + ['lu' => 0];
+        $garde['echec'] = time();
+        setting_put('equipe_cache', (string) json_encode($garde, JSON_UNESCAPED_UNICODE));
+        return $cache ?? $vide;
+    }
     $liste = array_is_list($r) ? $r : (is_array($r['equipe'] ?? null) ? $r['equipe'] : []);
     $u = is_array($r) && !array_is_list($r) ? trim((string) ($r['crmUrl'] ?? '')) : '';
     if ($u !== '' && setting('crm_public_url') !== $u) { setting_put('crm_public_url', $u); }
@@ -114,24 +124,38 @@ function sf_cookie_poser(string $nom, string $fonction): void
     }
 }
 
-/** @return array{nom: string, fonction: string} */
-function sf_qui(): array
+/**
+ * L'identité VÉRIFIÉE de la personne devant l'écran, ou null — jamais « Siège » par défaut :
+ *   1) le lien ?de= signé par le CRM (10 minutes au plus), qui pose le cookie ; 2) le cookie sf_qui signé ;
+ *   3) la console de l'ERP, seulement un compte du siège ; 4) le mot de passe du cockpit, seulement quand il est
+ *   réellement en service (API fermée « console », ou authentification intégrée allumée dans config.php).
+ * @return array{nom: string, fonction: string}|null
+ */
+function sf_qui_verifie(): ?array
 {
-    // 1) le lien signé posé par le CRM l'emporte : c'est d'où l'on vient
     if (is_string($_GET['de'] ?? null) && ($d = sf_jeton_lire($_GET['de'], SF_DE_MAX)) !== null) {
         sf_cookie_poser($d['nom'], $d['fonction']);
         return $d;
     }
-    // 2) le cookie signé
     if (is_string($_COOKIE[SF_QUI_COOKIE] ?? null) && ($c = sf_jeton_lire($_COOKIE[SF_QUI_COOKIE], SF_QUI_JOURS * 86400 + 60)) !== null) { return $c; }
-    // 3) la console de l'ERP : seulement un compte du siège
     if (function_exists('accesIdentiteConsole')) {
         $id = \accesIdentiteConsole();
         if (is_array($id) && ($id['role'] ?? '') === 'siege' && trim((string) ($id['nom'] ?? '')) !== '') {
             return ['nom' => trim((string) $id['nom']), 'fonction' => 'Consultant'];
         }
     }
-    // 4) l'arrivée par le portail Formation
+    if (function_exists('authOk') && \authOk()
+        && ((function_exists('accesMode') && \accesMode() === 'console') || (function_exists('authEnabled') && \authEnabled()))) {
+        return ['nom' => 'Siège', 'fonction' => str_contains((string) ($_SERVER['HTTP_REFERER'] ?? ''), '/formation/') ? 'Formation' : ''];
+    }
+    return null;
+}
+
+/** @return array{nom: string, fonction: string} l'identité vérifiée, sinon « Siège » (qui signe une trace, jamais un droit). */
+function sf_qui(): array
+{
+    if (($v = sf_qui_verifie()) !== null) { return $v; }
+    // l'arrivée par le portail Formation
     if (str_contains((string) ($_SERVER['HTTP_REFERER'] ?? ''), '/formation/')) { return ['nom' => 'Siège', 'fonction' => 'Formation']; }
     return ['nom' => 'Siège', 'fonction' => ''];
 }

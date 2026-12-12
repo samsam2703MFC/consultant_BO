@@ -36,6 +36,7 @@ function exm_schema(): void
 {
     static $fait = false;
     if ($fait) return;
+    sf_exiger_migration();   // jamais une table for_* tant que son ancien nom est une vraie table (migration 008)
     $fait = true;
     $pdo = db();
     $pdo->exec("CREATE TABLE IF NOT EXISTS for_exam_ouverture (
@@ -326,7 +327,10 @@ function examens_route(string $method, string $path, array $user): ?array
 /** Par question posée (entraînements et examen final) : posée, réussie ; dossiers ouverts et réussis. */
 function exm_stats(): array
 {
-    exm_schema();
+    // Lecture seule : rien n'est créé (le module Formation l'appelle aussi avant que la migration 008 ne soit passée).
+    if (!sf_migration_faite() || !sf_table_existe('for_exam_passage') || !sf_table_existe('for_exam_ouverture')) {
+        return ['questions' => (object) [], 'dossiers' => 0, 'reussis' => 0];
+    }
     $parQ = [];
     foreach (db()->query("SELECT resultat FROM for_exam_passage WHERE fin IS NOT NULL") as $p) {
         $r = json_decode((string) $p['resultat'], true) ?: [];

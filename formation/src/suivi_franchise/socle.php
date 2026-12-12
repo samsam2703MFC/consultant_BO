@@ -27,6 +27,58 @@ function body(): array
     return \body();
 }
 
+/* ---- la migration 008 (tables crm_ → for_) ---------------------------------------------------------------------- */
+
+/** Une table du domaine demandée alors que la migration 008 n'est pas passée : les routes répondent 503 {error: migration}. */
+final class SfMigration extends \RuntimeException {}
+
+/**
+ * Vrai quand la migration 008 est passée : aucun ancien nom du groupe SF (shared/src/reorg_tables.php) n'est encore une
+ * VRAIE table. Avant (le code est copié avant que les migrations ne tournent), rien du module ne doit créer de table for_* :
+ * la migration verrait les deux noms et s'arrêterait. Mémorisé une fois vrai (`$relire` : les tests).
+ */
+function sf_migration_faite(bool $relire = false): bool
+{
+    static $faite = false;
+    if ($faite && !$relire) { return true; }
+    require_once dirname(__DIR__, 3) . '/shared/src/reorg_tables.php';
+    $anciens = array_keys(\REORG_TABLES['SF']);
+    $st = db()->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name IN ("
+        . implode(',', array_fill(0, count($anciens), '?')) . ')');
+    $st->execute($anciens);
+    return $faite = ((int) $st->fetchColumn() === 0);
+}
+
+/** Lève SfMigration tant que la migration 008 n'est pas passée (appelée par chaque création de tables du module). */
+function sf_exiger_migration(): void
+{
+    if (!sf_migration_faite()) { throw new SfMigration('migration 008 pas encore passée : aucune table for_* n’est créée'); }
+}
+
+/** Une table de la base existe-t-elle (table ou vue) ? */
+function sf_table_existe(string $t): bool
+{
+    $st = db()->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?');
+    $st->execute([$t]);
+    return (int) $st->fetchColumn() > 0;
+}
+
+/**
+ * Le SEUL chemin qui allume le suivi franchisé (sf.actif = '1') — le plan 4 (bascule) l'appellera ; aucune route pour
+ * l'instant. Refuse tant que la reprise unique n'a pas réussi (réglage `reprise_2026_12`) ou que la paire VAPID du suivi
+ * (sf_vapid_public / sf_vapid_private, erp_cles) n'existe pas. Rend {ok: true} ou {ok: false, error: 'conditions', manque: […]}.
+ */
+function sf_activer(): array
+{
+    $manque = [];
+    if (setting('reprise_2026_12') === null) { $manque[] = 'reprise'; }
+    if (\erpCle('sf_vapid_public') === '' || \erpCle('sf_vapid_private') === '') { $manque[] = 'vapid'; }
+    if ($manque !== []) { return ['ok' => false, 'error' => 'conditions', 'manque' => $manque]; }
+    setting_put('actif', '1');
+    audit_log('suivi_active', 'suivi', '', ['par' => 'sf_activer']);
+    return ['ok' => true];
+}
+
 /* ---- réglages : toujours sous le préfixe « sf. » de ceo_app_setting ----------------------------------------------- */
 
 /** Les réglages que le CRM garde et que le suivi lit par l'API (GET equipe → reglages) : jamais copiés en « sf.* ». */
@@ -247,7 +299,7 @@ function sf_dossier(string $nom): ?array
  * Une trace au fil du dossier (for_sf_fil) ET au fil de la fiche du CRM (`POST fil`, étiquette « Suivi franchisé ») :
  * le CRM écrivait dans sa messagerie. Rien si le dossier est inconnu ; un CRM muet ne bloque rien.
  */
-function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = []): void
+function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = [], string $smsId = ''): void
 {
     $d = sf_dossier($prospect);
     if ($d === null) { return; }
@@ -255,8 +307,13 @@ function sf_fil(string $prospect, string $canal, string $objet, string $texte, s
         db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, a, statut, par) VALUES (?,?,?,?,?,?,?,?)')
             ->execute([(int) $d['id'], $sens, $canal, mb_substr($objet, 0, 255), $texte, $a !== '' ? mb_substr($a, 0, 190) : null, $statut, $par !== '' ? mb_substr($par, 0, 160) : null]);
     } catch (\Throwable $e) { error_log('suivi franchisé : fil — ' . $e->getMessage()); }
-    try { sf_crm('POST', 'fil', ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par,
-        'tags' => array_values(array_filter(array_map(fn ($t) => trim((string) $t), $tags), fn ($t) => $t !== ''))]); }
+    // Contrat POST fil : `statut` = l'issue réelle (envoye | echec | brouillon ; une note : envoye), `smsId` = l'id SMSAPI
+    // d'un SMS parti (le CRM y rattache ses accusés de réception).
+    $st = in_array($statut, ['envoye', 'echec', 'brouillon'], true) ? $statut : 'envoye';
+    $corps = ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par, 'statut' => $st,
+        'tags' => array_values(array_filter(array_map(fn ($t) => trim((string) $t), $tags), fn ($t) => $t !== ''))];
+    if ($canal === 'sms' && trim($smsId) !== '') { $corps['smsId'] = mb_substr(trim($smsId), 0, 40); }
+    try { sf_crm('POST', 'fil', $corps); }
     catch (\Throwable $e) { error_log('suivi franchisé : fil du CRM — ' . $e->getMessage()); }
 }
 

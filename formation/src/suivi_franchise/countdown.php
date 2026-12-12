@@ -111,6 +111,7 @@ function cdn_schema(): void
 {
     static $fait = false;
     if ($fait) return;
+    sf_exiger_migration();   // jamais une table for_* tant que son ancien nom est une vraie table (migration 008)
     $fait = true;
     $v = setting('cdn_schema_v');
     if ($v === '4') return;
@@ -583,14 +584,15 @@ function cdn_projet_creer(string $prospect, string $par, array $o = []): array
     if ($opp) { $vq = $pdo->prepare("SELECT ville FROM for_sf_dossiers WHERE opp_id = ? AND ville IS NOT NULL AND ville <> '' ORDER BY id DESC LIMIT 1"); $vq->execute([$opp]); $ville = trim((string) ($vq->fetchColumn() ?: '')); }
     if ($ville === '') $ville = trim(explode('—', (string) ($cand['zone'] ?? ''))[0]);
     $nom = trim((string) ($o['nom'] ?? '')) ?: "L'Atelier By" . ($ville !== '' ? ' ' . $ville : ' — ' . $prospect);
-    $consultant = trim((string) ($o['consultant'] ?? '')) ?: $par;
+    // `sansRepli` (passage de relais) : un consultant vide reste vide — l'auteur ($par) n'est pas un consultant.
+    $consultant = trim((string) ($o['consultant'] ?? '')) ?: (!empty($o['sansRepli']) ? '' : $par);
     $lang = in_array($o['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $o['lang'] : null;
     $cEmail = filter_var(trim((string) ($o['contactEmail'] ?? '')), FILTER_VALIDATE_EMAIL) ?: null;
     $cTel = mb_substr(trim((string) ($o['contactTel'] ?? '')), 0, 40) ?: null;
     $pdo->beginTransaction();
     try {
         $pdo->prepare('INSERT INTO for_cdn_projets (prospect, opp_id, nom, consultant, created_by, lang, contact_email, contact_tel, ouverture) VALUES (?,?,?,?,?,?,?,?,?)')
-            ->execute([$prospect, $opp, mb_substr($nom, 0, 190), mb_substr($consultant, 0, 160), mb_substr($par, 0, 160), $lang, $cEmail, $cTel, cdn_date_ok($o['ouverture'] ?? null)]);
+            ->execute([$prospect, $opp, mb_substr($nom, 0, 190), $consultant !== '' ? mb_substr($consultant, 0, 160) : null, mb_substr($par, 0, 160), $lang, $cEmail, $cTel, cdn_date_ok($o['ouverture'] ?? null)]);
         $id = (int) $pdo->lastInsertId();
         // Le PIN montré par l'assistant, s'il est toujours libre ; sinon un autre.
         $pinVoulu = (string) ($o['pin'] ?? '');
@@ -1241,7 +1243,12 @@ function countdown_route(string $method, string $path, array $user): ?array
         }
         if (!empty($b['sms'])) {
             if ($tel === '' || !function_exists(__NAMESPACE__ . '\\sms_api_send')) $res['sms'] = 'aucun numéro';
-            else { $r = sms_api_send($tel, strtr($t['sms'], $vars), false, true); $res['sms'] = !empty($r['ok']) ? 'ok' : ((string) ($r['error'] ?? 'échec')); }
+            else {
+                $r = sms_api_send($tel, strtr($t['sms'], $vars), false, true);
+                $res['sms'] = !empty($r['ok']) ? 'ok' : ((string) ($r['error'] ?? 'échec'));
+                // Le fil (cockpit et CRM) avec l'issue réelle et l'id SMSAPI : le CRM y rattache les accusés de réception.
+                sf_fil((string) $pr['prospect'], 'sms', 'SMS envoyé au ' . $tel, strtr($t['sms'], $vars), $tel, !empty($r['ok']) ? 'envoye' : 'echec', $par, 'sortant', ['Countdown'], (string) ($r['sid'] ?? ''));
+            }
         }
         cdn_evt($id, null, $par, 'Accès de l\'app envoyé' . ($res['mail'] === 'ok' ? ' par e-mail à ' . $email : '') . ($res['sms'] === 'ok' ? ($res['mail'] === 'ok' ? ' et' : '') . ' par SMS' : ''));
         audit_log('countdown_acces', 'countdown', (string) $pr['prospect'], ['mail' => $res['mail'], 'sms' => $res['sms']]);

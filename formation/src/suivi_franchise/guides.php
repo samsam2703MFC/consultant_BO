@@ -117,6 +117,7 @@ function gd_schema(): void
 {
     static $fait = false;
     if ($fait) return;
+    sf_exiger_migration();   // jamais une table for_* tant que son ancien nom est une vraie table (migration 008)
     $fait = true;
     fmt_schema();
     if (setting('guides_schema_v') === '1') return;
@@ -341,7 +342,8 @@ function gd_documents_crm(int $cand, array $prelire = []): array
     $ids = array_values(array_unique(array_filter(array_map('intval', array_merge($prelire, [$cand])), fn ($i) => $i > 0 && !array_key_exists($i, $memo))));
     if ($ids && !$muet) {
         $r = count($ids) > 1 ? sf_crm('GET', 'dossier-documents?cands=' . implode(',', $ids)) : sf_crm('GET', 'dossier-documents?cand=' . $ids[0]);
-        if ($r === null) $muet = true;
+        if ($r === null) $muet = true;   // muet (réseau, 5xx) : plus tenté dans la requête
+        elseif (isset($r['_http'])) foreach ($ids as $i) $memo[$i] = [];   // refus du CRM (introuvable, homonyme…) : il a répondu
         elseif (count($ids) > 1) foreach ($ids as $i) $memo[$i] = is_array($r[(string) $i] ?? $r[$i] ?? null) ? ($r[(string) $i] ?? $r[$i]) : [];
         else $memo[$ids[0]] = is_array($r) ? $r : [];
     }

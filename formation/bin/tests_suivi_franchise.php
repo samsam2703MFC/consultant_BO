@@ -89,6 +89,7 @@ ensureSuiviFranchise(); ensureSuiviFranchise();
 $presentes = array_column(Db::rows("SELECT table_name n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'for\\_%'"), 'n');
 foreach ($tables as $t) { $v("table $t créée", in_array($t, $presentes, true)); }
 $cols = array_column(Db::rows("SELECT column_name c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'for_sf_dossiers'"), 'c');
+$v('traductions : txt en MEDIUMTEXT (comme au CRM)', strtolower((string) (Db::row("SELECT data_type t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'for_sf_traductions' AND column_name = 'txt'")['t'] ?? '')) === 'mediumtext');
 $v('dossiers : colonnes', array_diff(['id','cand_id','nom','email','telephone','lang','opp_id','ville','consultant','signe_le','etape_idx','etape_dates','jalons_etat','statut','motif','cree_le','maj_le'], $cols) === []);
 Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom) VALUES (5, 'A')");
 try { Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom) VALUES (5, 'B')"); $v('dossiers : cand_id unique', false); }
@@ -230,6 +231,22 @@ Db::exec("UPDATE crm_candidates SET stage_idx = 12, email = 'neuf@x.be' WHERE na
 SuiviFranchise\sf_reprise(true);
 $c2 = Db::row("SELECT etape_idx, email FROM for_sf_dossiers WHERE nom = 'Claire Test'");
 $v('reprise inactive : dossier et étapes rafraîchis', (int) $c2['etape_idx'] === 3 && $c2['email'] === 'neuf@x.be' && Db::row('SELECT COUNT(*) n FROM for_sf_etapes')['n'] == 5);
+// inactif : les désignations de formateurs suivent le CRM (changées, ajoutées, retirées)
+Db::exec("UPDATE crm_doc_valeurs SET valeur = 'Paul R.' WHERE prospect = 'Claire Test' AND var_key = 'formateur_7'");
+Db::exec("INSERT INTO crm_doc_valeurs (prospect, var_key, valeur) VALUES ('Claire Test', 'formateur_3', 'Zoé L.')");
+SuiviFranchise\sf_reprise(true);
+$dg = array_column(Db::rows('SELECT bloc, nom FROM for_fmt_designations ORDER BY bloc'), 'nom', 'bloc');
+$v('reprise inactive : désignations mises à jour et ajoutées', $dg === [3 => 'Zoé L.', 7 => 'Paul R.'], json_encode($dg));
+Db::exec("DELETE FROM crm_doc_valeurs WHERE var_key = 'formateur_3'");
+Db::exec("UPDATE crm_doc_valeurs SET valeur = 'Anne P.' WHERE prospect = 'Claire Test' AND var_key = 'formateur_7'");
+SuiviFranchise\sf_reprise(true);
+$dg = Db::rows('SELECT bloc, nom, email FROM for_fmt_designations ORDER BY bloc');
+$v('reprise inactive : désignation retirée au CRM retirée ici', count($dg) === 1 && (int) $dg[0]['bloc'] === 7 && $dg[0]['nom'] === 'Anne P.' && $dg[0]['email'] === 'anne@x.be', json_encode($dg));
+// les étapes sont remplacées en une transaction : une erreur au milieu ne laisse jamais la liste vide
+Db::exec('RENAME TABLE crm_translations TO crm_translations_cache');
+$rx = SuiviFranchise\sf_reprise(true);
+Db::exec('RENAME TABLE crm_translations_cache TO crm_translations');
+$v('reprise : erreur après le retrait des étapes ⇒ annulé, 5 étapes intactes', $rx['erreurs'] !== [] && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etapes')['n'] === 5 && !Db::pdo()->inTransaction());
 $GLOBALS['REGL']['sf.actif'] = '1';
 Db::exec("UPDATE crm_candidates SET stage_idx = 13 WHERE name = 'Claire Test'"); Db::exec("UPDATE crm_stages SET name = 'Formation 2' WHERE name = 'Formation'");
 SuiviFranchise\sf_reprise(true);
@@ -315,6 +332,16 @@ $GLOBALS['CRM_REP'] = null;
 $eq = SuiviFranchise\sf_equipe();
 $v('qui : CRM muet, dernière liste gardée', $eq[0]['nom'] === 'Ancien' && count($eq) === 3);
 $GLOBALS['CRM_REP'] = ['crmUrl' => 'https://crm.x.be', 'equipe' => [['nom' => 'Zoé', 'email' => 'z@x.be']]];
+$n = count($GLOBALS['CRM_APPELS']); $eq = SuiviFranchise\sf_equipe(); SuiviFranchise\sf_reglages_crm();
+$v('qui : CRM muet il y a < 60 s ⇒ pas rappelé, dernière liste servie', count($GLOBALS['CRM_APPELS']) === $n && $eq[0]['nom'] === 'Ancien'
+    && (int) (json_decode($GLOBALS['REGL']['sf.equipe_cache'], true)['echec'] ?? 0) > time() - 5);
+$GLOBALS['CRM_REP'] = ['error' => 'jeton', '_http' => 401];
+$cc = json_decode($GLOBALS['REGL']['sf.equipe_cache'], true); $cc['echec'] = time() - 61; $GLOBALS['REGL']['sf.equipe_cache'] = json_encode($cc);   // une minute plus tard
+$eq = SuiviFranchise\sf_equipe();
+$v('qui : refus du CRM (4xx) = un échec daté, dernière liste gardée', $eq[0]['nom'] === 'Ancien' && count($GLOBALS['CRM_APPELS']) === $n + 1
+    && (int) (json_decode($GLOBALS['REGL']['sf.equipe_cache'], true)['echec'] ?? 0) > time() - 5);
+$GLOBALS['CRM_REP'] = ['crmUrl' => 'https://crm.x.be', 'equipe' => [['nom' => 'Zoé', 'email' => 'z@x.be']]];
+$cc = json_decode($GLOBALS['REGL']['sf.equipe_cache'], true); $cc['echec'] = time() - 61; $GLOBALS['REGL']['sf.equipe_cache'] = json_encode($cc);
 $eq = SuiviFranchise\sf_equipe();
 $v('qui : cache périmé relu, adresse du CRM gardée', $eq[0]['nom'] === 'Zoé' && ($GLOBALS['REGL']['sf.crm_public_url'] ?? '') === 'https://crm.x.be');
 $n = count($GLOBALS['CRM_APPELS']); $GLOBALS['CRM_REP'] = null;
@@ -672,11 +699,12 @@ $GLOBALS['ACCES_MODE'] = 'console'; $GLOBALS['ACCES_ID'] = ['role' => 'franchise
 $rf = sfRoute('GET', '/formation/suivi-franchise/equipe');
 $v('routes : session franchise ⇒ 403', http_response_code() === 403 && isset($rf['error']));
 http_response_code(200);
-$GLOBALS['ACCES_ID'] = ['role' => 'siege', 'nom' => 'Pierre'];
+$GLOBALS['ACCES_ID'] = ['role' => 'siege', 'nom' => 'Pierre']; $GLOBALS['CONSOLE'] = ['role' => 'siege', 'nom' => 'Pierre'];
 $eq = sfRoute('GET', '/formation/suivi-franchise/equipe');
 $v('routes : siège ⇒ GET /equipe', isset($eq['equipe']) && is_array($eq['equipe']));
 $qq = sfRoute('GET', '/formation/suivi-franchise/qui');
 $v('routes : siège ⇒ GET /qui', isset($qq['nom'], $qq['fonction']));
+$GLOBALS['REGL']['sf.actif'] = '1';
 $cl = sfRoute('GET', '/formation/suivi-franchise/countdown');
 $v('routes : /countdown → countdown_route', isset($cl['projets']) || isset($cl['modele']) || is_array($cl), json_encode(array_keys((array) $cl)));
 $fs = sfRoute('GET', '/formation/suivi-franchise/formation/suivi');
@@ -684,12 +712,64 @@ $v('routes : /formation/suivi → formation_route (préfixe retiré)', isset($fs
 $gdr = sfRoute('GET', '/formation/suivi-franchise/guides');
 $v('routes : /guides → guides_route', isset($gdr['dossiers']), json_encode(array_keys((array) $gdr)));
 http_response_code(200);
-$GLOBALS['CORPS'] = ['ecrire' => false];
-$rep = sfRoute('POST', '/formation/suivi-franchise/reprise');
-$v('routes : POST /reprise (simulation) ⇒ bilan', isset($rep['dossiers']) && ($rep['ecrit'] ?? null) === false, json_encode($rep));
-http_response_code(200);
 $inc = sfRoute('GET', '/formation/suivi-franchise/inconnu');
 $v('routes : route inconnue ⇒ 404', http_response_code() === 404 && isset($inc['error']));
+unset($GLOBALS['REGL']['sf.actif']);
+http_response_code(200);
+$GLOBALS['CORPS'] = ['ecrire' => false];
+$rep = sfRoute('POST', '/formation/suivi-franchise/reprise');
+$v('routes : POST /reprise (simulation) ⇒ bilan, même éteint', isset($rep['dossiers']) && ($rep['ecrit'] ?? null) === false, json_encode($rep));
+http_response_code(200);
+
+// Mode « ouvert » (l'API laisse passer tout le monde) : seule une identité VÉRIFIÉE ouvre les routes de session.
+$GLOBALS['ACCES_MODE'] = 'ouvert'; $GLOBALS['ACCES_ID'] = null; unset($GLOBALS['CONSOLE'], $_GET['de'], $_COOKIE['sf_qui']);
+$GLOBALS['REGL']['sf.actif'] = '1';
+$pid = (int) Db::row('SELECT id FROM for_cdn_projets ORDER BY id LIMIT 1')['id'];
+$anon = [['GET', '/countdown'], ['GET', "/countdown/projets/$pid"], ['GET', '/formation/suivi'], ['GET', '/equipe'], ['GET', '/qui'], ['GET', '/guides'],
+    ['POST', "/countdown/projets/$pid/pin"], ['POST', "/countdown/projets/$pid/acces"], ['POST', '/countdown/projets'], ['POST', '/reprise'], ['DELETE', '/countdown/acces/1']];
+$pinAvant = (string) Db::row('SELECT pin FROM for_cdn_projets WHERE id = ?', [$pid])['pin'];
+$GLOBALS['CORPS'] = ['mail' => true, 'sms' => true, 'prospect' => 'Intrus', 'ecrire' => true]; $nMail = count(Smtp::$envoyes);
+$codes = [];
+foreach ($anon as [$m, $c]) { http_response_code(200); $r = sfRoute($m, '/formation/suivi-franchise' . $c); $codes[] = http_response_code() === 401 && ($r['error'] ?? '') === 'identite' ? '.' : "X$m $c"; }
+$v('routes ouvert : anonyme ⇒ 401 identite (lectures et écritures)', implode('', $codes) === str_repeat('.', count($anon)), implode(' ', $codes));
+$v('routes ouvert : anonyme ⇒ rien n\'a bougé (PIN, e-mails, countdown)', (string) Db::row('SELECT pin FROM for_cdn_projets WHERE id = ?', [$pid])['pin'] === $pinAvant
+    && count(Smtp::$envoyes) === $nMail && Db::row("SELECT id FROM for_cdn_projets WHERE prospect = 'Intrus'") === null);
+$_SERVER['HTTP_REFERER'] = 'https://x.be/formation/index.html'; http_response_code(200);
+sfRoute('GET', '/formation/suivi-franchise/countdown');
+$v('routes ouvert : l\'arrivée par le portail (« Siège » par défaut) n\'est pas une identité', http_response_code() === 401);
+unset($_SERVER['HTTP_REFERER']);
+$_COOKIE['sf_qui'] = SuiviFranchise\sf_jeton_faire('Pierre B.', 'Recrutement & développement', time() + 3600); http_response_code(200);
+$GLOBALS['CORPS'] = [];
+$cl = sfRoute('GET', '/formation/suivi-franchise/countdown');
+$v('routes ouvert : cookie sf_qui signé ⇒ servi', http_response_code() === 200 && !isset($cl['error']), json_encode(array_keys((array) $cl)));
+unset($_COOKIE['sf_qui']); $_GET['de'] = SuiviFranchise\sf_jeton_faire('Nadia K.', 'Consultant', time() + 300); http_response_code(200);
+$fs = sfRoute('GET', '/formation/suivi-franchise/formation/suivi');
+$v('routes ouvert : lien ?de= signé ⇒ servi, cookie posé', isset($fs['candidats']) && isset($_COOKIE['sf_qui']));
+unset($_GET['de']);
+$_COOKIE['sf_qui'] = substr($_COOKIE['sf_qui'], 0, -2) . 'zz'; http_response_code(200);
+sfRoute('GET', '/formation/suivi-franchise/countdown');
+$v('routes ouvert : cookie falsifié ⇒ 401', http_response_code() === 401);
+unset($_COOKIE['sf_qui']);
+$GLOBALS['CONSOLE'] = ['role' => 'franchise', 'nom' => 'Boutique']; http_response_code(200);
+sfRoute('GET', '/formation/suivi-franchise/countdown');
+$v('routes ouvert : console d\'un magasin ⇒ 401', http_response_code() === 401);
+$GLOBALS['CONSOLE'] = ['role' => 'siege', 'nom' => 'Nadia K.']; http_response_code(200);
+sfRoute('GET', '/formation/suivi-franchise/countdown');
+$v('routes ouvert : console du siège ⇒ servi', http_response_code() === 200);
+// Éteint : seules l'équipe, qui et la reprise répondent (identité toujours exigée).
+unset($GLOBALS['REGL']['sf.actif']);
+$codes = [];
+foreach ([['GET', '/countdown'], ['GET', '/formation/suivi'], ['GET', '/guides'], ['GET', '/examens/dossier'], ['POST', "/countdown/projets/$pid/pin"], ['POST', "/countdown/projets/$pid/acces"]] as [$m, $c]) {
+    http_response_code(200); $r = sfRoute($m, '/formation/suivi-franchise' . $c); $codes[] = http_response_code() === 409 && ($r['error'] ?? '') === 'inactif' ? '.' : "X$m $c";
+}
+$v('routes éteintes : 409 inactif sauf équipe, qui, reprise', implode('', $codes) === '......' && (string) Db::row('SELECT pin FROM for_cdn_projets WHERE id = ?', [$pid])['pin'] === $pinAvant, implode(' ', $codes));
+http_response_code(200); $eq = sfRoute('GET', '/formation/suivi-franchise/equipe'); $c1x = http_response_code();
+http_response_code(200); $qq = sfRoute('GET', '/formation/suivi-franchise/qui'); $c2x = http_response_code();
+http_response_code(200); $GLOBALS['CORPS'] = ['ecrire' => false]; $rep = sfRoute('POST', '/formation/suivi-franchise/reprise'); $c3x = http_response_code();
+$v('routes éteintes : équipe, qui, reprise répondent', $c1x === 200 && isset($eq['equipe']) && $c2x === 200 && ($qq['nom'] ?? '') === 'Nadia K.' && $c3x === 200 && isset($rep['dossiers']));
+unset($GLOBALS['CONSOLE']); http_response_code(200);
+sfRoute('GET', '/formation/suivi-franchise/equipe');
+$v('routes éteintes : équipe sans identité ⇒ 401', http_response_code() === 401);
 http_response_code(200);
 $GLOBALS['ACCES_MODE'] = 'console'; $GLOBALS['ACCES_ID'] = null; $GLOBALS['JETON_OK'] = false; $GLOBALS['CORPS'] = [];
 
@@ -722,8 +802,152 @@ sfRouteIntegration('POST', $PS);
 $v('passe : rejouée ⇒ toujours une notification, aucun e-mail de plus', $nRet() === 1 && count(Smtp::$envoyes) === $n1);
 unset($GLOBALS['REGL']['sf.actif']);
 
+// --- revue finale : fil (issue réelle, id SMS), passage de relais (adresse du CRM, consultant), renommage, activation -----
+$GLOBALS['CRM_APPELS'] = [];
+SuiviFranchise\sf_fil('Claire Test', 'sms', 'SMS', 'Bonjour', '+32470', 'echec', 'Test', 'sortant', ['X'], 'M77');
+$f = Db::row('SELECT * FROM for_sf_fil ORDER BY id DESC LIMIT 1');
+$cf = end($GLOBALS['CRM_APPELS'])[2] ?? [];
+$v('fil : échec gardé ici et envoyé au CRM (statut, smsId)', $f['statut'] === 'echec' && $f['canal'] === 'sms' && ($cf['statut'] ?? '') === 'echec' && ($cf['smsId'] ?? '') === 'M77');
+SuiviFranchise\sf_fil('Claire Test', 'note', 'Note', 'Texte');
+$cf = end($GLOBALS['CRM_APPELS'])[2] ?? [];
+$v('fil : une note part en « envoye », sans smsId', ($cf['statut'] ?? '') === 'envoye' && !isset($cf['smsId']));
+$GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470', 'erreur' => null, 'via' => 'smsapi', 'id' => 'M9'];
+$GLOBALS['CORPS'] = ['mail' => false, 'sms' => true]; $GLOBALS['CRM_APPELS'] = [];
+$pid = (int) Db::row("SELECT id FROM for_cdn_projets WHERE prospect = 'Claire Test'")['id'];
+$ac = SuiviFranchise\countdown_route('POST', "/countdown/projets/$pid/acces", ['name' => 'Test']);
+$cf = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[1] === 'fil'))[0][2] ?? [];
+$v('fil : SMS d\'accès tracé avec son id SMSAPI', ($ac['sms'] ?? '') === 'ok' && ($cf['canal'] ?? '') === 'sms' && ($cf['smsId'] ?? '') === 'M9' && ($cf['statut'] ?? '') === 'envoye'
+    && Db::row("SELECT statut FROM for_sf_fil WHERE canal = 'sms' ORDER BY id DESC LIMIT 1")['statut'] === 'envoye');
+$GLOBALS['SMS_REP'] = ['ok' => false, 'a' => '+32470', 'erreur' => 'refusé', 'via' => 'smsapi']; $GLOBALS['CRM_APPELS'] = [];
+SuiviFranchise\countdown_route('POST', "/countdown/projets/$pid/acces", ['name' => 'Test']);
+$cf = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[1] === 'fil'))[0][2] ?? [];
+$v('fil : SMS refusé ⇒ « echec », sans smsId', ($cf['statut'] ?? '') === 'echec' && !isset($cf['smsId']));
+// Passage de relais : sans adresse publique du CRM, rien n'est créé ; `crmUrl` (https) la pose.
+$GLOBALS['JETON_OK'] = true; $GLOBALS['REGL']['sf.actif'] = '1';
+unset($GLOBALS['REGL']['sf.crm_public_url'], $GLOBALS['REGL']['sf.equipe_cache']); $GLOBALS['CRM_MUET'] = true;
+$GLOBALS['CORPS'] = ['candId' => 90, 'nom' => 'Sans Url', 'consultant' => '']; http_response_code(200);
+$r = sfRouteIntegration('POST', $I);
+$v('relais : adresse du CRM inconnue ⇒ 409 crm_url, rien créé', http_response_code() === 409 && ($r['error'] ?? '') === 'crm_url' && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 90') === null);
+$GLOBALS['CORPS']['crmUrl'] = 'http://crm.x.be'; http_response_code(200);
+sfRouteIntegration('POST', $I);
+$v('relais : crmUrl en http refusé', http_response_code() === 409 && !isset($GLOBALS['REGL']['sf.crm_public_url']));
+$GLOBALS['CORPS']['crmUrl'] = 'https://crm.neuf.be/crm/'; http_response_code(200);
+$r = sfRouteIntegration('POST', $I);
+$cdx = Db::row("SELECT consultant, created_by FROM for_cdn_projets WHERE prospect = 'Sans Url'");
+$v('relais : crmUrl https posé, lien utilisable', ($r['cree'] ?? null) === true && ($GLOBALS['REGL']['sf.crm_public_url'] ?? '') === 'https://crm.neuf.be/crm'
+    && str_starts_with((string) $r['lien'], 'https://crm.neuf.be/crm/app/#pin='), json_encode($r));
+$v('relais : consultant vide reste vide (l\'auteur n\'est pas un consultant)', $cdx !== null && $cdx['consultant'] === null && $cdx['created_by'] === 'Recrutement (CRM)', json_encode($cdx));
+$GLOBALS['CORPS'] = ['candId' => 91, 'nom' => 'Avec Conseil', 'consultant' => 'Loïc']; http_response_code(200);
+sfRouteIntegration('POST', $I);
+$v('relais : consultant du corps gardé', Db::row("SELECT consultant FROM for_cdn_projets WHERE prospect = 'Avec Conseil'")['consultant'] === 'Loïc');
+unset($GLOBALS['CRM_MUET']); $GLOBALS['REGL']['sf.crm_public_url'] = 'https://crm.test';
+// Renommage : la casse ou un accent seuls ne sont pas un homonyme ; le nouveau nom est verrouillé.
+$GLOBALS['CORPS'] = ['nom' => 'AVEC CONSEIL']; http_response_code(200);
+$pu = sfRouteIntegration('PUT', $I . '/91');
+$v('renommage : casse seule ⇒ fait (pas de faux 409), tables suivies', ($pu['ok'] ?? false) === true && http_response_code() === 200
+    && Db::row('SELECT nom FROM for_sf_dossiers WHERE cand_id = 91')['nom'] === 'AVEC CONSEIL' && Db::row("SELECT prospect FROM for_cdn_projets WHERE prospect = 'AVEC CONSEIL'")['prospect'] === 'AVEC CONSEIL', json_encode($pu));
+$GLOBALS['CORPS'] = ['nom' => 'Avéc Conseil']; http_response_code(200);
+$pu = sfRouteIntegration('PUT', $I . '/91');
+$v('renommage : accent seul ⇒ fait', ($pu['ok'] ?? false) === true && Db::row('SELECT nom FROM for_sf_dossiers WHERE cand_id = 91')['nom'] === 'Avéc Conseil', json_encode($pu));
+$GLOBALS['CORPS'] = ['nom' => 'sans url']; http_response_code(200);
+sfRouteIntegration('PUT', $I . '/91');
+$v('renommage : le nom d\'un autre dossier (casse près) reste refusé', http_response_code() === 409);
+$vn = 'sf_nom:' . substr(sha1(mb_strtolower('Nom Verrouillé')), 0, 32);
+$autre->prepare('SELECT GET_LOCK(?, 1)')->execute([$vn]);
+$GLOBALS['SF_VERROU_DELAI'] = 1; $GLOBALS['CORPS'] = ['nom' => 'Nom Verrouillé']; http_response_code(200);
+$ru = sfRouteIntegration('PUT', $I . '/91');
+$v('renommage : nouveau nom verrouillé par un passage de relais ⇒ 503, rien changé', http_response_code() === 503 && ($ru['error'] ?? '') === 'occupe'
+    && Db::row('SELECT nom FROM for_sf_dossiers WHERE cand_id = 91')['nom'] === 'Avéc Conseil');
+$autre->prepare('SELECT RELEASE_LOCK(?)')->execute([$vn]); unset($GLOBALS['SF_VERROU_DELAI']);
+sfRouteIntegration('DELETE', $I . '/90'); sfRouteIntegration('DELETE', $I . '/91');
+unset($GLOBALS['REGL']['sf.actif']); http_response_code(200);
+// Activation : seulement par sf_activer, après la reprise et avec la paire VAPID.
+$sauveR = $GLOBALS['REGL']; $sauveC = $GLOBALS['CLES'];
+unset($GLOBALS['REGL']['sf.reprise_2026_12'], $GLOBALS['CLES']['sf_vapid_public'], $GLOBALS['CLES']['sf_vapid_private']);
+$a = SuiviFranchise\sf_activer();
+$v('activer : refusé sans reprise ni VAPID', $a['ok'] === false && $a['manque'] === ['reprise', 'vapid'] && !isset($GLOBALS['REGL']['sf.actif']));
+$GLOBALS['REGL']['sf.reprise_2026_12'] = date('c'); $GLOBALS['CLES']['sf_vapid_public'] = 'P';
+$a = SuiviFranchise\sf_activer();
+$v('activer : refusé avec une moitié de paire VAPID', $a['ok'] === false && $a['manque'] === ['vapid'] && !isset($GLOBALS['REGL']['sf.actif']));
+$GLOBALS['CLES']['sf_vapid_private'] = 'K';
+$a = SuiviFranchise\sf_activer();
+$v('activer : reprise faite et paire VAPID ⇒ sf.actif = 1', $a === ['ok' => true] && ($GLOBALS['REGL']['sf.actif'] ?? '') === '1');
+$GLOBALS['REGL'] = $sauveR; $GLOBALS['CLES'] = $sauveC;
+// Le client du CRM : un refus (4xx) rend son corps et `_http` ; un 5xx = muet (null).
+unset($GLOBALS['SF_CRM_FAUX']);
+$dossierSrv = sys_get_temp_dir() . '/sf_crm_srv_' . getmypid(); @mkdir($dossierSrv);
+file_put_contents("$dossierSrv/r.php", '<?php file_put_contents(__DIR__ . "/appels", $_SERVER["REQUEST_URI"] . "\n", FILE_APPEND);'
+    . ' header("Content-Type: application/json"); if (str_contains($_SERVER["REQUEST_URI"], "dossier-documents")) { http_response_code(404); echo "{\"error\":\"introuvable\"}"; }'
+    . ' elseif (str_contains($_SERVER["REQUEST_URI"], "equipe")) { http_response_code(500); echo "{}"; } else { echo "{\"ok\":true}"; }');
+$port = 20000 + getmypid() % 20000;
+$srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", "$dossierSrv/r.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp);
+for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $port) === false; $i++) { usleep(100000); }
+$GLOBALS['CLES']['rec_api_url'] = "http://127.0.0.1:$port/api"; $GLOBALS['CLES']['erp_jeton_service'] = 'jeton-test';
+$r4 = SuiviFranchise\sf_crm('GET', 'dossier-documents?cand=5');
+$r5 = SuiviFranchise\sf_crm('GET', 'equipe');
+$v('client CRM : 4xx ⇒ corps + _http, 5xx ⇒ null', $r4 === ['error' => 'introuvable', '_http' => 404] && $r5 === null, json_encode($r4));
+SuiviFranchise\gd_documents_crm(-1); @unlink("$dossierSrv/appels");
+$g5 = SuiviFranchise\gd_documents_crm(5); $g6 = SuiviFranchise\gd_documents_crm(6);
+$nAppels = count(file("$dossierSrv/appels") ?: []);
+$v('guides : un refus du CRM n\'est pas un CRM muet (chaque dossier demandé)', $g5 === [] && $g6 === [] && $nAppels === 2, (string) $nAppels);
+proc_terminate($srv); proc_close($srv); @unlink("$dossierSrv/r.php"); @unlink("$dossierSrv/appels"); @rmdir($dossierSrv);
+$GLOBALS['CLES']['rec_api_url'] = ''; SuiviFranchise\gd_documents_crm(-1);
+
 $nettoP();
 $GLOBALS['CORPS'] = null;
+
+// --- migration 008 : droit CREATE VIEW sondé, table vide recréée par le CRM, migration en attente --------------------------
+$netto();
+Db::exec("CREATE TABLE `$ancien` (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) UNIQUE, pin CHAR(6) UNIQUE, ouverture DATE NULL)");
+Db::exec("INSERT INTO `$ancien` (prospect, pin) VALUES ('A', '111111')");
+// migration pas encore passée : rien du module ne crée de table for_*, les routes répondent 503
+$v('attente : sf_migration_faite faux tant qu\'un ancien nom est une vraie table', SuiviFranchise\sf_migration_faite(true) === false);
+$e = null; try { SuiviFranchise\sf_exiger_migration(); } catch (SuiviFranchise\SfMigration $x) { $e = $x; }
+$v('attente : sf_exiger_migration lève SfMigration', $e !== null);
+$st0 = SuiviFranchise\exm_stats();
+$v('attente : exm_stats lit sans créer (statistiques vides, aucune table for_exam_*)', $st0['dossiers'] === 0 && $type('for_exam_passage') === '' && $type('for_exam_ouverture') === '');
+$GLOBALS['ACCES_MODE'] = 'ouvert'; $GLOBALS['REGL']['sf.actif'] = '1'; $_COOKIE['sf_qui'] = SuiviFranchise\sf_jeton_faire('Pierre', '', time() + 600); http_response_code(200);
+$rm = sfRoute('GET', '/formation/suivi-franchise/countdown');
+$c1m = http_response_code(); http_response_code(200);
+$GLOBALS['JETON_OK'] = true; $rm2 = sfRouteIntegration('GET', $I . '/42'); $c2m = http_response_code(); http_response_code(200);
+$rm3 = sfRoutePublique('GET', '/formation/suivi-franchise/formation-app/vue'); $c3m = http_response_code(); http_response_code(200);
+$v('attente : session, intégration et publiques ⇒ 503 migration', $c1m === 503 && ($rm['error'] ?? '') === 'migration' && $c2m === 503 && ($rm2['error'] ?? '') === 'migration'
+    && $c3m === 503 && ($rm3['error'] ?? '') === 'migration' && $type('for_cdn_projets') === '');
+unset($GLOBALS['REGL']['sf.actif'], $_COOKIE['sf_qui']); $GLOBALS['ACCES_MODE'] = 'console';
+$rp0 = sfRouteIntegration('POST', '/formation/suivi-franchise/integration/passe');
+$v('attente : passe éteinte ⇒ actif false (pas d\'erreur pour le cron)', ($rp0['actif'] ?? null) === false && http_response_code() === 200);
+// le droit CREATE VIEW manque : rien n'est renommé
+$GLOBALS['SF_M008_SONDE'] = static fn (): ?string => 'CREATE VIEW command denied';
+$e = null; try { ($m008['up'])(); } catch (Throwable $x) { $e = $x; }
+unset($GLOBALS['SF_M008_SONDE']);
+$v('m008 : sans CREATE VIEW ⇒ erreur claire, rien renommé', $e !== null && str_contains($e->getMessage(), 'CREATE VIEW') && $type($ancien) === 'BASE TABLE' && $type($nouveau) === ''
+    && Db::row("SELECT COUNT(*) n FROM `$ancien`")['n'] == 1, $e ? $e->getMessage() : '');
+// course : le CRM recrée une table VIDE à l'ancien nom entre le renommage et la vue
+$GLOBALS['SF_M008_APRES'] = static function () use ($ancien): void { Db::exec("CREATE TABLE IF NOT EXISTS `$ancien` (id INT)"); };
+$b = ($m008['up'])();
+unset($GLOBALS['SF_M008_APRES']);
+$v('m008 : table vide recréée ⇒ retirée, vue posée', $type($ancien) === 'VIEW' && $type($nouveau) === 'BASE TABLE' && $b['vides_retirees'] === [$ancien] && $b['vues'] === [$ancien]
+    && Db::row("SELECT COUNT(*) n FROM `$ancien`")['n'] == 1, json_encode($b));
+$v('attente : migration passée ⇒ sf_migration_faite vrai', SuiviFranchise\sf_migration_faite(true) === true);
+// rejeu après une course : la vue a disparu, une table vide l'a remplacée
+Db::exec("DROP VIEW `$ancien`"); Db::exec("CREATE TABLE `$ancien` (id INT)");
+$v('attente : une table vide à l\'ancien nom ⇒ migration en attente', SuiviFranchise\sf_migration_faite(true) === false);
+$b = ($m008['up'])();
+$v('m008 : rejeu, table vide retirée avant tout, vue reposée', $type($ancien) === 'VIEW' && $b['vides_retirees'] === [$ancien] && $b['vues'] === [$ancien] && $b['renommees'] === []);
+// une table AVEC des lignes à l'ancien nom : jamais effacée, la migration s'arrête et la nomme
+Db::exec("DROP VIEW `$ancien`"); Db::exec("CREATE TABLE `$ancien` (id INT)"); Db::exec("INSERT INTO `$ancien` VALUES (1)");
+$e = null; try { ($m008['up'])(); } catch (Throwable $x) { $e = $x; }
+$v('m008 : table pleine à l\'ancien nom ⇒ arrêt, nommée, rien effacé', $e !== null && str_contains($e->getMessage(), $ancien) && $type($ancien) === 'BASE TABLE'
+    && Db::row("SELECT COUNT(*) n FROM `$ancien`")['n'] == 1 && $type($nouveau) === 'BASE TABLE', $e ? $e->getMessage() : '');
+// la même, recréée pendant la migration (entre renommage et vue) : arrêt, nommée
+$netto();
+Db::exec("CREATE TABLE `$ancien` (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190))");
+$GLOBALS['SF_M008_APRES'] = static function () use ($ancien): void { Db::exec("CREATE TABLE `$ancien` (id INT)"); Db::exec("INSERT INTO `$ancien` VALUES (7)"); };
+$e = null; try { ($m008['up'])(); } catch (Throwable $x) { $e = $x; }
+unset($GLOBALS['SF_M008_APRES']);
+$v('m008 : table pleine recréée pendant la migration ⇒ arrêt, nommée, rien effacé', $e !== null && str_contains($e->getMessage(), $ancien) && Db::row("SELECT COUNT(*) n FROM `$ancien`")['n'] == 1);
+$netto();
+SuiviFranchise\sf_migration_faite(true);
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

@@ -46,7 +46,8 @@ function sf_date_ok($v): ?string
 
 /**
  * Le passage de relais : le CRM envoie un candidat qui vient de signer. Rend {id, cree, pin, lien, countdownId}, ou
- * {code, error} (409 inactif tant que sf.actif ≠ '1', 409 homonyme, 422). Rejouée avec le même candId : le même dossier,
+ * {code, error} (409 inactif tant que sf.actif ≠ '1', 409 crm_url tant que l'adresse publique du CRM est inconnue — `crmUrl`
+ * du corps la pose —, 409 homonyme, 422). Rejouée avec le même candId : le même dossier,
  * `cree` = false, le même PIN — ni second dossier ni second countdown.
  */
 function sf_dossier_recevoir(array $c): array
@@ -56,6 +57,10 @@ function sf_dossier_recevoir(array $c): array
     $candId = (int) ($c['candId'] ?? 0);
     $nom = trim((string) ($c['nom'] ?? ''));
     if ($candId <= 0 || $nom === '') { return ['code' => 422, 'error' => 'candidat']; }
+    // L'adresse publique du CRM (le lien de l'app) : celle du passage de relais si le cockpit ne la connaît pas encore.
+    $u = rtrim(trim((string) ($c['crmUrl'] ?? '')), '/');
+    if ($u !== '' && preg_match('~^https://[^\s/?#]+(/[^\s?#]*)?$~i', $u) === 1 && (string) (setting('crm_public_url') ?? '') === '') { setting_put('crm_public_url', $u); }
+    if (sf_crm_url() === '') { return ['code' => 409, 'error' => 'crm_url']; }
     // Un seul passage à la fois pour un même nom : la vérification d'homonyme, l'insertion et le countdown se suivent sous verrou.
     $pdo = db();
     $verrou = 'sf_nom:' . substr(sha1(mb_strtolower($nom)), 0, 32);
@@ -107,7 +112,7 @@ function sf_dossier_recevoir_verrouille(array $c, int $candId, string $nom): arr
     if ($cd === null) {
         try {
             $r = cdn_projet_creer($nomDossier, 'Recrutement (CRM)', ['oppId' => $oppId ?? ($d['opp_id'] !== null ? (int) $d['opp_id'] : null), 'ouverture' => $ouverture,
-                'lang' => $lang, 'consultant' => $consultant]);
+                'lang' => $lang, 'consultant' => $consultant, 'sansRepli' => true]);
         } catch (\PDOException $e) {
             if ((string) $e->getCode() !== '23000') { throw $e; }
             $r = [];   // un rejeu simultané a créé le countdown : relu ci-dessous
@@ -168,17 +173,34 @@ function sf_dossier_maj(int $candId, array $c): array
         $set[] = 'lang = ?'; $val[] = (string) $c['lang'];
     }
     if ($set === []) { return ['ok' => true, 'id' => (int) $d['id']]; }
+    if ($nouveau === $ancien) { return sf_dossier_maj_ecrire($d, $set, $val, $ancien, $nouveau); }
+    // Un renommage : sous le verrou du NOUVEAU nom (celui du passage de relais), pour qu'aucun dossier ne le prenne entre-temps.
     $pdo = db();
-    if ($nouveau !== $ancien) {
+    $verrou = 'sf_nom:' . substr(sha1(mb_strtolower($nouveau)), 0, 32);
+    $st = $pdo->prepare('SELECT GET_LOCK(?, ?)');
+    $st->execute([$verrou, sf_verrou_delai()]);
+    if ((int) $st->fetchColumn() !== 1) { return ['code' => 503, 'error' => 'occupe']; }
+    try {
         $pris = $pdo->prepare('SELECT COUNT(*) FROM for_sf_dossiers WHERE nom = ? AND id <> ?');
         $pris->execute([$nouveau, (int) $d['id']]);
         if ((int) $pris->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
-        foreach (['for_cdn_projets', 'for_fmt_suivis', 'for_exam_ouverture', 'for_gd_equipe'] as $t) {
-            $pris = $pdo->prepare("SELECT COUNT(*) FROM $t WHERE prospect = ?");
-            $pris->execute([$nouveau]);
-            if ((int) $pris->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+        // Seule la casse change : pas de contrôle (les lignes trouvées sous ce nom sont les siennes). Un accent seul : la base
+        // compare aussi sans les accents — les lignes rangées sous l'ANCIEN nom (les siennes) ne comptent jamais comme prises.
+        if (mb_strtolower(trim($nouveau)) !== mb_strtolower(trim($ancien))) {
+            foreach (['for_cdn_projets', 'for_fmt_suivis', 'for_exam_ouverture', 'for_gd_equipe'] as $t) {
+                $pris = $pdo->prepare("SELECT COUNT(*) FROM $t WHERE prospect = ? AND NOT (prospect = ?)");
+                $pris->execute([$nouveau, $ancien]);
+                if ((int) $pris->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+            }
         }
-    }
+        return sf_dossier_maj_ecrire($d, $set, $val, $ancien, $nouveau);
+    } finally { $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$verrou]); }
+}
+
+/** L'écriture de sf_dossier_maj : le dossier et, au renommage, chaque table rangée par le nom, en une transaction. */
+function sf_dossier_maj_ecrire(array $d, array $set, array $val, string $ancien, string $nouveau): array
+{
+    $pdo = db();
     $pdo->beginTransaction();
     try {
         $pdo->prepare('UPDATE for_sf_dossiers SET ' . implode(', ', $set) . ' WHERE id = ?')->execute([...$val, (int) $d['id']]);

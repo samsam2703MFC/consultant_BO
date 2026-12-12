@@ -35,26 +35,46 @@ function sfReste(string $path): ?string
     return str_starts_with($path, SF_PREFIXE . '/') ? substr($path, strlen(SF_PREFIXE)) : null;
 }
 
+/** Les routes de session qui répondent avant la bascule (sf.actif ≠ 1) : l'équipe, qui agit, la reprise. */
+function sfRoutePermiseEteinte(string $method, string $reste): bool
+{
+    return ($method === 'GET' && ($reste === '/equipe' || $reste === '/qui')) || ($method === 'POST' && $reste === '/reprise');
+}
+
+/** 503 {error: migration} : la migration 008 (tables crm_ → for_) n'est pas encore passée. */
+function sfMigrationEnAttente(): array
+{
+    http_response_code(503);
+    return ['error' => 'migration'];
+}
+
 function sfRoute(string $method, string $path): ?array
 {
     $reste = sfReste($path);
     if ($reste === null) { return null; }
     if (accesMode() !== 'ouvert' && (accesIdentite()['role'] ?? '') !== 'siege') { return foRefus(403, 'Réservé au siège.'); }
     sfCharger();
-    SuiviFranchise\sf_schemas();
-    $user = ['name' => SuiviFranchise\sf_par()];
+    // Une identité VÉRIFIÉE, quel que soit le mode d'accès (le mode « ouvert » laisse passer tout le monde jusqu'ici) :
+    // lien ?de= ou cookie sf_qui signés par le CRM, console du siège, mot de passe du cockpit réellement en service.
+    if (SuiviFranchise\sf_qui_verifie() === null) { http_response_code(401); return ['error' => 'identite']; }
+    if (!sfRoutePermiseEteinte($method, $reste) && SuiviFranchise\setting('actif') !== '1') { http_response_code(409); return ['error' => 'inactif']; }
     if ($method === 'GET' && $reste === '/equipe') { return ['equipe' => SuiviFranchise\sf_equipe()]; }
     if ($method === 'GET' && $reste === '/qui') { return SuiviFranchise\sf_qui(); }
-    if ($method === 'POST' && $reste === '/reprise') {
-        if ((accesIdentite()['role'] ?? '') !== 'siege' && accesMode() !== 'ouvert') { return foRefus(403, 'Réservé au siège.'); }
-        return SuiviFranchise\sf_reprise((body()['ecrire'] ?? false) === true);
-    }
-    $r = null;
-    if ($reste === '/countdown' || str_starts_with($reste, '/countdown/')) { $r = SuiviFranchise\countdown_route($method, $reste, $user); }
-    elseif (str_starts_with($reste, '/formation/')) { $r = SuiviFranchise\formation_route($method, $reste, $user); }
-    elseif ($reste === '/examens' || str_starts_with($reste, '/examens/')) { $r = SuiviFranchise\examens_route($method, $reste, $user); }
-    elseif ($reste === '/guides' || str_starts_with($reste, '/guides/')) { $r = SuiviFranchise\guides_route($method, $reste, $user); }
-    return sfSortie($r) ?? foRefus(404, 'Route inconnue');
+    if (!SuiviFranchise\sf_migration_faite()) { return sfMigrationEnAttente(); }
+    try {
+        SuiviFranchise\sf_schemas();
+        $user = ['name' => SuiviFranchise\sf_par()];
+        if ($method === 'POST' && $reste === '/reprise') {
+            if ((accesIdentite()['role'] ?? '') !== 'siege' && accesMode() !== 'ouvert') { return foRefus(403, 'Réservé au siège.'); }
+            return SuiviFranchise\sf_reprise((body()['ecrire'] ?? false) === true);
+        }
+        $r = null;
+        if ($reste === '/countdown' || str_starts_with($reste, '/countdown/')) { $r = SuiviFranchise\countdown_route($method, $reste, $user); }
+        elseif (str_starts_with($reste, '/formation/')) { $r = SuiviFranchise\formation_route($method, $reste, $user); }
+        elseif ($reste === '/examens' || str_starts_with($reste, '/examens/')) { $r = SuiviFranchise\examens_route($method, $reste, $user); }
+        elseif ($reste === '/guides' || str_starts_with($reste, '/guides/')) { $r = SuiviFranchise\guides_route($method, $reste, $user); }
+        return sfSortie($r) ?? foRefus(404, 'Route inconnue');
+    } catch (SuiviFranchise\SfMigration $e) { return sfMigrationEnAttente(); }
 }
 
 function sfRoutePublique(string $method, string $path): ?array
@@ -66,9 +86,12 @@ function sfRoutePublique(string $method, string $path): ?array
     if (!$app && !$form) { return null; }
     if ((string) setting('sf.actif', '') !== '1') { return null; }   // éteint : rien n'est branché publiquement
     sfCharger();
-    SuiviFranchise\sf_schemas();
-    $r = $app ? SuiviFranchise\app_route($method, $reste) : SuiviFranchise\formation_app_route($method, $reste);
-    return sfSortie($r) ?? foRefus(404, 'Route inconnue');
+    if (!SuiviFranchise\sf_migration_faite()) { return sfMigrationEnAttente(); }
+    try {
+        SuiviFranchise\sf_schemas();
+        $r = $app ? SuiviFranchise\app_route($method, $reste) : SuiviFranchise\formation_app_route($method, $reste);
+        return sfSortie($r) ?? foRefus(404, 'Route inconnue');
+    } catch (SuiviFranchise\SfMigration $e) { return sfMigrationEnAttente(); }
 }
 
 function sfRouteIntegration(string $method, string $path): ?array
@@ -78,6 +101,22 @@ function sfRouteIntegration(string $method, string $path): ?array
     if (!erpJetonServiceOk()) { http_response_code(401); return ['error' => 'jeton de service']; }
     sfCharger();
     $b = static fn (): array => body();
+    if ($method === 'POST' && $reste === '/integration/passe') {
+        // Les rappels du countdown et des renouvellements : éteints (`actif`) tant que le CRM les fait encore. `force` : passer même avant 8 h.
+        $actif = SuiviFranchise\setting('actif') === '1';
+        if ($actif && !SuiviFranchise\sf_migration_faite()) { return sfMigrationEnAttente(); }
+        $force = !empty($b()['force']);
+        try { return ['actif' => $actif, 'countdown' => SuiviFranchise\cdn_passe($force), 'guides' => SuiviFranchise\gd_passe()]; }
+        catch (SuiviFranchise\SfMigration $e) { return sfMigrationEnAttente(); }
+    }
+    if (!SuiviFranchise\sf_migration_faite()) { return sfMigrationEnAttente(); }
+    try { return sfRouteIntegrationServie($method, $reste, $b); }
+    catch (SuiviFranchise\SfMigration $e) { return sfMigrationEnAttente(); }
+}
+
+/** Les routes d'intégration (jeton vérifié, migration passée). */
+function sfRouteIntegrationServie(string $method, string $reste, Closure $b): ?array
+{
     if ($reste === '/integration/dossiers' && $method === 'POST') { return sfSortie(SuiviFranchise\sf_dossier_recevoir($b()), 'code'); }
     if (preg_match('#^/integration/dossiers/(\d+)$#', $reste, $m)) {
         $cand = (int) $m[1];
@@ -88,10 +127,5 @@ function sfRouteIntegration(string $method, string $path): ?array
     if ($method === 'GET' && preg_match('#^/integration/emplacement/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_emplacement_lire((int) $m[1]); }
     if ($method === 'GET' && preg_match('#^/integration/guide/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_guide_lire((int) $m[1]) ?? foRefus(404, 'Dossier inconnu'); }
     if ($method === 'GET' && preg_match('#^/integration/formateurs/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_formateurs_lire((int) $m[1]) ?? foRefus(404, 'Dossier inconnu'); }
-    if ($method === 'POST' && $reste === '/integration/passe') {
-        // Les rappels du countdown et des renouvellements : éteints (`actif`) tant que le CRM les fait encore. `force` : passer même avant 8 h.
-        $force = !empty($b()['force']);
-        return ['actif' => SuiviFranchise\setting('actif') === '1', 'countdown' => SuiviFranchise\cdn_passe($force), 'guides' => SuiviFranchise\gd_passe()];
-    }
     return foRefus(404, 'Route inconnue');
 }
