@@ -472,6 +472,150 @@ function sf_config(): array
         'cockpit' => \Db::config()['cockpitUrl'] ?? null, 'portailFormation' => sf_portail_formation()];
 }
 
+/* ---- les gestes sur l'étape ------------------------------------------------------------------------------------------ */
+
+/** Une erreur de route : {error, …} avec son code HTTP. */
+function sf_refus(int $code, string $erreur, array $plus = []): array
+{
+    return ['_code' => $code, 'error' => $erreur] + $plus;
+}
+
+/**
+ * Un geste sur un dossier, sous verrou : la ligne est relue `FOR UPDATE` dans une transaction, `$f($d)` écrit et rend
+ * null (ou une erreur `_code`, rien n'est alors écrit) ou {apres: callable} exécuté APRÈS la validation (fil, CRM) ;
+ * rend la vue du dossier (+ ce que rend `apres`). Un dossier arrêté refuse tout sauf si `$arrete` est vrai.
+ */
+function sf_geste(int $id, callable $f, bool $arrete = false): array
+{
+    ensureSuiviFranchise();
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT * FROM for_sf_dossiers WHERE id = ? FOR UPDATE');
+        $st->execute([$id]);
+        $d = $st->fetch(\PDO::FETCH_ASSOC);
+        if (!$d) { $pdo->rollBack(); return sf_refus(404, 'introuvable'); }
+        if (!$arrete && $d['statut'] === 'arrete') { $pdo->rollBack(); return sf_refus(409, 'arrete'); }
+        $r = $f($d);
+        if (isset($r['_code'])) { $pdo->rollBack(); return $r; }
+        $pdo->commit();
+    } catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
+    $plus = isset($r['apres']) && is_callable($r['apres']) ? ($r['apres'])() : [];
+    return (sf_dossier_vue($id) ?? []) + (is_array($plus) ? $plus : []);
+}
+
+/** Une note au fil du cockpit seulement (le CRM reçoit la sienne par `dossier-statut`). */
+function sf_note_locale(int $id, string $objet, string $texte, string $par, array $tags, ?int $etape = null): void
+{
+    try {
+        db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, par, statut, etape_idx, tags) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([$id, 'note', 'note', mb_substr($objet, 0, 255), $texte, mb_substr($par, 0, 160), 'envoye', $etape, implode(',', $tags)]);
+    } catch (\Throwable $e) { error_log('suivi franchisé : fil — ' . $e->getMessage()); }
+}
+
+/** Cocher ou décocher une case de l'étape `etape`. */
+function sf_geste_case(int $id, array $b): array
+{
+    $etapes = sf_etapes();
+    $i = (int) ($b['etape'] ?? -1);
+    $k = trim((string) ($b['k'] ?? ''));
+    $jalon = null;
+    foreach ($etapes[$i]['jalons'] ?? [] as $j) { if ($j['k'] === $k) { $jalon = $j; } }
+    if ($jalon === null) { return sf_refus(422, 'case'); }
+    $fait = !empty($b['fait']);
+    $mot = trim((string) ($b['mot'] ?? ''));
+    if ($fait && $jalon['type'] === 'resume' && $mot === '') { return sf_refus(422, 'mot'); }
+    return sf_geste($id, function (array $d) use ($i, $k, $jalon, $fait, $mot, $b): ?array {
+        $etat = sf_json_objet($d['jalons_etat']);
+        $cases = sf_cases($d, $i, sf_fil_lignes([(int) $d['id']])[(int) $d['id']] ?? []);
+        $actuelle = array_values(array_filter($cases, fn ($c) => $c['k'] === $k))[0] ?? null;
+        $par = sf_par();
+        if (!$fait) {
+            // Une case calculée (e-mail parti, résumé du fil) ne se retire pas d'ici : sa preuve est au fil.
+            if ($actuelle !== null && ($actuelle['auto'] || $jalon['type'] === 'resume')) { return sf_refus(422, 'auto'); }
+            unset($etat[(string) $i][$k]);
+            if (empty($etat[(string) $i])) { unset($etat[(string) $i]); }
+        } else {
+            $ligne = ['at' => date('Y-m-d H:i:s'), 'par' => $par];
+            if ($mot !== '') { $ligne['mot'] = mb_substr($mot, 0, 500); }
+            if (isset($b['valeur']) && is_scalar($b['valeur']) && trim((string) $b['valeur']) !== '') { $ligne['valeur'] = mb_substr(trim((string) $b['valeur']), 0, 200); }
+            $etat[(string) $i][$k] = $ligne;
+        }
+        db()->prepare('UPDATE for_sf_dossiers SET jalons_etat = ? WHERE id = ?')->execute([$etat === [] ? null : json_encode($etat, JSON_UNESCAPED_UNICODE), (int) $d['id']]);
+        $apres = null;
+        if ($fait && $jalon['type'] === 'resume') {
+            $apres = function () use ($d, $jalon, $k, $mot, $par, $i): array {
+                sf_fil((string) $d['nom'], 'note', 'Résumé', $jalon['label'] . ' — ' . $mot, '', null, $par, 'note', ['Résumé', 'resume:' . $k], '', $i);
+                return [];
+            };
+        }
+        return ['apres' => $apres];
+    });
+}
+
+/** Corriger la date de validation d'une étape franchie (`etape` -1 : la signature du contrat). */
+function sf_geste_date(int $id, array $b): array
+{
+    $i = (int) ($b['etape'] ?? -2);
+    $date = (string) ($b['date'] ?? '');
+    $ok = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && $date <= sf_auj();
+    if (!$ok || $i < -1) { return sf_refus(422, 'date'); }
+    return sf_geste($id, function (array $d) use ($i, $date): ?array {
+        if ($i === -1) {
+            db()->prepare('UPDATE for_sf_dossiers SET signe_le = ? WHERE id = ?')->execute([$date, (int) $d['id']]);
+            return null;
+        }
+        if ($i >= (int) $d['etape_idx']) { return sf_refus(422, 'etape'); }
+        $dates = sf_json_objet($d['etape_dates']);
+        $heure = preg_match('/\s(\d{2}:\d{2}:\d{2})$/', (string) ($dates[(string) $i] ?? ''), $h) === 1 ? $h[1] : '12:00:00';
+        $dates[(string) $i] = "$date $heure";
+        db()->prepare('UPDATE for_sf_dossiers SET etape_dates = ? WHERE id = ?')->execute([json_encode($dates), (int) $d['id']]);
+        return null;
+    });
+}
+
+/** Ramener le dossier à une étape précédente : dates retirées dès cette étape, cases gardées, rien d'envoyé. */
+function sf_geste_precedente(int $id, array $b): array
+{
+    $vers = (int) ($b['vers'] ?? -1);
+    return sf_geste($id, function (array $d) use ($vers): ?array {
+        $de = (int) $d['etape_idx'];
+        if ($vers < 0 || $vers >= $de) { return sf_refus(422, 'vers'); }
+        $etapes = sf_etapes();
+        $dates = array_filter(sf_json_objet($d['etape_dates']), fn ($j) => (int) $j < $vers, ARRAY_FILTER_USE_KEY);
+        db()->prepare('UPDATE for_sf_dossiers SET etape_idx = ?, etape_dates = ? WHERE id = ?')->execute([$vers, $dates === [] ? null : json_encode($dates), (int) $d['id']]);
+        $par = sf_par();
+        $nom = fn (int $j): string => (string) ($etapes[$j]['nom'] ?? '');
+        return ['apres' => function () use ($d, $vers, $de, $par, $nom): array {
+            sf_fil((string) $d['nom'], 'note', 'Retour à l\'étape ' . ($vers + 1) . ' — ' . $nom($vers),
+                'Le dossier était à l\'étape ' . ($de + 1) . ' · ' . $nom($de) . '. Ramené par ' . $par . '.', '', null, $par, 'note', ['Retour d\'étape'], '', $vers);
+            return [];
+        }];
+    });
+}
+
+/** Arrêter (`arrete`) ou rouvrir (`ouvert`) le parcours : le cockpit, puis le CRM (`crm` dit s'il a suivi). */
+function sf_geste_statut(int $id, string $statut, array $b): array
+{
+    $motif = trim((string) ($b['motif'] ?? ''));
+    $note = trim((string) ($b['note'] ?? ''));
+    if ($statut === 'arrete' && $motif === '') { return sf_refus(422, 'motif'); }
+    return sf_geste($id, function (array $d) use ($statut, $motif, $note): ?array {
+        if ($statut === 'arrete' && $d['statut'] !== 'ouvert') { return sf_refus(409, $d['statut']); }
+        if ($statut === 'ouvert' && $d['statut'] === 'ouvert') { return sf_refus(409, 'ouvert'); }
+        db()->prepare('UPDATE for_sf_dossiers SET statut = ?, motif = ? WHERE id = ?')->execute([$statut, $statut === 'arrete' ? mb_substr($motif, 0, 255) : null, (int) $d['id']]);
+        $par = sf_par();
+        $texte = $statut === 'arrete' ? 'Motif : ' . $motif . ($note !== '' ? "\n" . $note : '') . "\nArrêté par " . $par . '.' : 'Rouvert par ' . $par . '.';
+        sf_note_locale((int) $d['id'], $statut === 'arrete' ? 'Arrêt parcours' : 'Parcours rouvert', $texte, $par, [$statut === 'arrete' ? 'Arrêt parcours' : 'Parcours rouvert'], (int) $d['etape_idx']);
+        return ['apres' => function () use ($d, $statut, $motif, $note, $par): array {
+            $corps = ['cand' => (int) $d['cand_id'], 'statut' => $statut, 'par' => $par];
+            if ($statut === 'arrete') { $corps += ['motif' => $motif, 'note' => $note]; }
+            try { $r = sf_crm('POST', 'dossier-statut', $corps); } catch (\Throwable $e) { $r = null; }
+            return ['crm' => $r !== null && !isset($r['_http'])];
+        }];
+    }, $statut === 'ouvert');
+}
+
 /** Les routes des dossiers (le chemin peut porter sa requête : « /dossiers?filtre=encours »). */
 function sf_dossiers_route(string $method, string $reste, array $user): ?array
 {
@@ -480,5 +624,18 @@ function sf_dossiers_route(string $method, string $reste, array $user): ?array
     if ($method === 'GET' && $chemin === '/config') { return sf_config(); }
     if ($method === 'GET' && $chemin === '/dossiers') { return sf_dossiers_liste((string) ($q['filtre'] ?? $_GET['filtre'] ?? 'encours')); }
     if ($method === 'GET' && preg_match('#^/dossiers/(\d+)$#', $chemin, $m) === 1) { return sf_dossier_vue((int) $m[1]) ?? ['_code' => 404, 'error' => 'introuvable']; }
+    if (preg_match('#^/dossiers/(\d+)/(cases|dates|precedente|arreter|rouvrir)$#', $chemin, $m) === 1) {
+        $id = (int) $m[1];
+        $b = \body();
+        $gestes = ['cases' => 'PUT', 'dates' => 'PUT', 'precedente' => 'POST', 'arreter' => 'POST', 'rouvrir' => 'POST'];
+        if ($gestes[$m[2]] !== $method) { return null; }
+        return match ($m[2]) {
+            'cases' => sf_geste_case($id, $b),
+            'dates' => sf_geste_date($id, $b),
+            'precedente' => sf_geste_precedente($id, $b),
+            'arreter' => sf_geste_statut($id, 'arrete', $b),
+            'rouvrir' => sf_geste_statut($id, 'ouvert', $b),
+        };
+    }
     return null;
 }
