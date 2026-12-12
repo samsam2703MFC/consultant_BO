@@ -1023,6 +1023,10 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   quand un agent est ouvert, ▾ pour toute l'équipe (`d1aee48e`). Hors champ : affiches et posts prêts du community
   manager (Réseaux sociaux devient son onglet), couleurs au jeton (décision 24b). SOP-PIL-01 v1.12 inchangée. Captures
   non refaites (garde d'accès ; fichiers servis identiques à la branche de déploiement). NL à relire.
+- **12/12/2026 — rien à encoder** (dashboard jusqu'à `a30cd21c` du 11/12, 8 commits depuis `d9cb7c53`) : posts du
+  community manager dans l'Assistant IA (le brief, dix mises en page en 4:5 dont L'étiquette, interrupteur « Prix »,
+  menu « Promo ▾ » des promotions et menus de TF Buddy, Médiathèque) : sans effet sur le texte. ART-PIL-01 v1.18 et
+  SOP-PIL-01 v1.12 inchangées.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
