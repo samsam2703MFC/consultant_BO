@@ -23,7 +23,7 @@
   var API = '../api/cockpit';
   var q = new URLSearchParams(location.search);
   var app = document.getElementById('app');
-  var S = { tel: '', etape: 'tel', mobile: '', renvoi: 0, connexion: null, volet: 'siege', creer: false, erreur: null, occupe: false, moi: null, cfg: null, shop: '', codes: null, nouveau: null, bo: 'franchisee' };
+  var S = { pays: (function () { try { return localStorage.getItem('atelierby.connexion.pays') === '+48' ? '+48' : '+32'; } catch (e) { return '+32'; } })(), tel: '', etape: 'tel', mobile: '', renvoi: 0, connexion: null, volet: 'siege', creer: false, erreur: null, occupe: false, moi: null, cfg: null, shop: '', codes: null, nouveau: null, bo: 'franchisee' };
   try { var dernier = localStorage.getItem('acces.volet'); if (dernier === 'magasin' || dernier === 'siege') { S.volet = dernier; } S.shop = localStorage.getItem('acces.shop') || ''; } catch (e) { /* stockage fermé */ }
 
   function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -151,7 +151,7 @@
     if (S.volet === 'siege' && !S.creer && S.etape === 'tel') {
       h += '<form data-form="telephone" novalidate><p class="cx-sous" style="margin-top:14px">Une seule connexion pour vos portails : Marketing, Recrutement, Formation, Pilotage, Agents IA et Commercial.</p>'
         + '<label class="field field--grow" for="cx-mobile">Numéro de téléphone</label>'
-        + '<div class="cx-tel"><span class="cx-pays"><small>BE</small> +32</span><input id="cx-mobile" type="tel" name="mobile" inputmode="tel" autocomplete="tel" placeholder="470 12 34 56" value="' + esc(S.mobile) + '" required /></div>'
+        + '<div class="cx-tel">' + listePays('pays', paysDe(S.mobile) || S.pays) + '<input id="cx-mobile" type="tel" name="mobile" inputmode="tel" autocomplete="tel" placeholder="' + (S.pays === '+48' ? '728 038 049' : '470 12 34 56') + '" value="' + esc(national(S.mobile)) + '" required /></div>'
         + erreur() + bouton('Recevoir mon SMS de connexion').replace('class="btn btn--primary"', 'class="btn btn--primary cx-btn"') + '</form>'
         + '<div class="cx-sep"></div><div class="cx-note">Le SMS contient un lien et un code à 6 chiffres. La connexion reste ouverte 24 heures sur cet appareil.</div>'
         + (c.telephoneSeule ? '' : '<button type="button" class="cx-lien" style="margin-top:10px" data-act="etape" data-e="mdp">Ancien mot de passe du siège</button>');
@@ -196,10 +196,33 @@
     if (vide || f) { (vide || f).focus(); }
   }
 
-  /** Le numéro tel qu'il part : la case « +32 » est devant le champ, « 470 12 34 56 » vaut +32 470 12 34 56. */
-  function numeroComplet(t) {
+  /**
+   * L'indicatif devant le champ (12/12/2026, Sam : « les numéros de téléphone sont +32 ou +48 ») : Belgique ou Pologne,
+   * le dernier choisi retenu sur l'appareil. « 470 12 34 56 » avec BE vaut +32 470 12 34 56 ; un numéro tapé avec son
+   * « + » (ou « 00 ») garde le sien.
+   */
+  var PAYS = [['+32', 'BE'], ['+48', 'PL']];
+  function listePays(nom, choisi) {
+    return '<select class="cx-pays" name="' + nom + '" aria-label="Indicatif du pays">' + PAYS.map(function (p) {
+      return '<option value="' + p[0] + '"' + (p[0] === choisi ? ' selected' : '') + '>' + p[1] + ' ' + p[0] + '</option>';
+    }).join('') + '</select>';
+  }
+  function paysDe(t) {
+    var c = String(t || '').replace(/\s/g, '');
+    for (var i = 0; i < PAYS.length; i++) { if (c.indexOf(PAYS[i][0]) === 0) { return PAYS[i][0]; } }
+    return null;
+  }
+  /** Le numéro sans son indicatif (quand c'est l'un de la liste), pour le champ. */
+  function national(t) {
     var c = String(t || '').trim();
-    return /^(\+|0)/.test(c) ? c : '+32' + c;
+    return paysDe(c) ? c.replace(/^\+\d{2}\s*/, '') : c;
+  }
+  /** Le numéro tel qu'il part. */
+  function numeroComplet(t, pays) {
+    var c = String(t || '').trim();
+    if (/^\+/.test(c)) { return c; }
+    if (/^00/.test(c)) { return '+' + c.slice(2); }
+    return (pays || '+32') + c.replace(/^0/, '');
   }
   /** « +32 470 •• •• 56 » : le numéro, sans le montrer en entier. */
   function masque(t) {
@@ -300,7 +323,9 @@
     var v = function (k) { return String(fd.get(k) || ''); };
     var envoi;
     if (f.dataset.form === 'telephone') {
-      S.mobile = numeroComplet(v('mobile'));
+      S.pays = v('pays') === '+48' ? '+48' : '+32';
+      try { localStorage.setItem('atelierby.connexion.pays', S.pays); } catch (er) { /* stockage fermé */ }
+      S.mobile = numeroComplet(v('mobile'), S.pays);
       if (S.mobile.replace(/\D/g, '').length < 8) { S.erreur = 'Entrez votre numéro de mobile.'; rendre(); return; }
       envoyerSms();
       return;

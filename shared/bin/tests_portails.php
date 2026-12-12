@@ -26,25 +26,40 @@ $urls = fn(array $l) => array_combine(array_column($l, 'cle'), array_column($l, 
 $l = accesPortailsDe('/consulant_bo/', 'https://h.be/crm/api', 'https://h.be/marketing/api/');
 verifier('ordre', array_column($l, 'cle'), ['marketing', 'recrutement', 'formation', 'pilotage', 'agents', 'commercial']);
 verifier('adresses', $urls($l), ['marketing' => 'https://h.be/marketing/', 'recrutement' => 'https://h.be/crm/',
-    'formation' => '/formation/', 'pilotage' => '/consulant_bo/', 'agents' => '/trooper/', 'commercial' => '/commercial/']);
+    'formation' => '/formation/', 'pilotage' => '/consulant_bo/', 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
 verifier('noms', array_column($l, 'nom'), ['Marketing', 'Recrutement', 'Formation', 'Pilotage', 'Agents IA', 'Commercial']);
-verifier('Troop ailleurs', $urls(accesPortailsDe('/c/', '', '', 'https://troop.h.be'))['agents'], 'https://troop.h.be/');
+verifier('Troop ailleurs', $urls(accesPortailsDe('/c/', '', '', 'https://troop.h.be'))['agents'], 'https://troop.h.be/admin/');
 foreach ($l as $p) { verifier('rôle de ' . $p['cle'], is_string($p['role']) && $p['role'] !== '', true); }
 
 $l = accesPortailsDe(null, 'javascript:alert(1)', '');
-verifier('adresse refusée ou vide', $urls($l), ['marketing' => null, 'recrutement' => null, 'formation' => '/formation/', 'pilotage' => null, 'agents' => '/trooper/', 'commercial' => '/commercial/']);
+verifier('adresse refusée ou vide', $urls($l), ['marketing' => null, 'recrutement' => null, 'formation' => '/formation/', 'pilotage' => null, 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
 
 $l = accesPortailsDe('https://h.be/consulant_bo', 'https://h.be/crm', 'https://h.be/marketing"onclick=x/api');
 verifier('sans /api, guillemet refusé', $urls($l), ['marketing' => null, 'recrutement' => 'https://h.be/crm/',
-    'formation' => '/formation/', 'pilotage' => 'https://h.be/consulant_bo/', 'agents' => '/trooper/', 'commercial' => '/commercial/']);
+    'formation' => '/formation/', 'pilotage' => 'https://h.be/consulant_bo/', 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
 
 $racine = dirname(__DIR__, 2);
+// Les copies (12/12/2026) : la Formation et le back office de Troop servent leurs fichiers depuis leur dossier ; la garde
+// de la Formation aussi (« ../assets/js/garde.js » ne mène nulle part sous /formation/ : la page restait ouverte).
 foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/formation/portails.js'],
-          'css' => ['shared/public/assets/css/portails.css', 'formation/public/formation/portails.css']] as $k => [$a, $b]) {
+          'css' => ['shared/public/assets/css/portails.css', 'formation/public/formation/portails.css'],
+          'js troop' => ['shared/public/assets/js/portails.js', 'trooper/public/trooper/admin/portails.js'],
+          'css troop' => ['shared/public/assets/css/portails.css', 'trooper/public/trooper/admin/portails.css'],
+          'garde' => ['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js']] as $k => [$a, $b]) {
     $fa = @file_get_contents("$racine/$a"); $fb = @file_get_contents("$racine/$b");
     verifier("copie $k présente", is_string($fa) && is_string($fb), true);
     verifier("copies $k identiques", $fa === $fb, true);
 }
+
+// Chaque portail du serveur pose le sélecteur dans son rail.
+$page = fn (string $f): string => (string) @file_get_contents("$racine/$f");
+$fo = $page('formation/public/formation/index.html');
+verifier('Formation : sa garde à côté', str_contains($fo, 'src="garde.js"') && !str_contains($fo, '../assets/js/garde.js'), true);
+$co = $page('commercial/public/commercial/index.html');
+verifier('Commercial : portails.js et portails.css chargés', str_contains($co, 'assets/js/portails.js') && str_contains($co, 'assets/css/portails.css'), true);
+verifier('Commercial : le rail pose le sélecteur', str_contains($page('commercial/public/commercial/commercial.js'), "Portails.html('commercial')"), true);
+$tr = $page('trooper/public/trooper/admin/index.html');
+verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'data-portails="agents"') && str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"'), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHEC\n - " . implode("\n - ", $echecs) . "\n"); exit(1); }
 echo "OK — sélecteur des portails\n";
