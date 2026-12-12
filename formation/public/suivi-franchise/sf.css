@@ -322,6 +322,7 @@ span.sf-cs-x { cursor: default; }
 .sf-cd-sous { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 10px; }
 .sf-cd-sous .linklike { margin-left: 6px; }
 .sf-cd-res { display: flex; flex-wrap: wrap; padding: 0; margin-bottom: 12px; }
+.sf-cd-res2 { display: contents; }   /* les cases après l’ouverture : redessinées sans toucher à son champ */
 .sf-cd-r { padding: 10px 14px; border-right: 1px solid var(--line); }
 .sf-cd-r--reste { flex: 1 1 220px; min-width: 0; border-right: 0; }
 .sf-cd-rl { font-size: 11px; color: var(--muted); }

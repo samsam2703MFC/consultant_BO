@@ -75,34 +75,35 @@
   const dossierDe = nom => (S.dossiers || {})[nom] || null;
 
   /* --- les lectures ---------------------------------------------------------------------------------------------- */
-  function lireListe() {
+  // Chaque lecture écrit dans l'état `st` qui l'a lancée (un autre écran ouvert entre-temps n'est pas touché).
+  function lireListe(st) {
     return Promise.all([SF.api('GET', '/countdown'), SF.api('GET', '/dossiers?filtre=tous').catch(() => null)]).then(([c, d]) => {
-      S.liste = c.projets || [];
-      S.nbModele = +c.modele || 0;
+      st.liste = c.projets || [];
+      st.nbModele = +c.modele || 0;
       if (d) {
-        S.dossiers = {};
-        (d.dossiers || []).forEach(x => { S.dossiers[x.nom] = x; });
+        st.dossiers = {};
+        (d.dossiers || []).forEach(x => { st.dossiers[x.nom] = x; });
         SF.compteurs(d.compteurs);
       }
     });
   }
-  function lireProjet() {
-    return SF.api('GET', '/countdown/projets/' + S.id).then(r => { S.p = r; S.pErr = null; }, e => {
-      S.p = null;
-      S.pErr = e.status === 404 ? 'Ce countdown n’existe pas.' : 'Countdown illisible : ' + dire(e);
+  function lireProjet(st) {
+    return SF.api('GET', '/countdown/projets/' + st.id).then(r => { st.p = r; st.pErr = null; }, e => {
+      st.p = null;
+      st.pErr = e.status === 404 ? 'Ce countdown n’existe pas.' : 'Countdown illisible : ' + dire(e);
     });
   }
-  function lireModele() {
-    return SF.api('GET', '/countdown/modele').then(r => { S.modele = { points: r.points || [], pieces: r.pieces || {} }; S.pErr = null; },
-      e => { S.modele = null; S.pErr = 'Modèle illisible : ' + dire(e); });
+  function lireModele(st) {
+    return SF.api('GET', '/countdown/modele').then(r => { st.modele = { points: r.points || [], pieces: r.pieces || {} }; st.pErr = null; },
+      e => { st.modele = null; st.pErr = 'Modèle illisible : ' + dire(e); });
   }
   /** Relit et redessine (une réponse arrivée après un changement d'écran n'écrit rien). */
   function relire(quoi) {
     const g = SF.gen();
-    const l = [];
-    if (quoi.liste) l.push(lireListe().catch(e => SF.toast(dire(e), true)));
-    if (quoi.point) l.push(S.mode === 'modele' ? lireModele() : lireProjet());
     const st = S;
+    const l = [];
+    if (quoi.liste) l.push(lireListe(st).catch(e => SF.toast(dire(e), true)));
+    if (quoi.point) l.push(st.mode === 'modele' ? lireModele(st) : lireProjet(st));
     return Promise.all(l).then(() => {
       if (!SF.encore(g) || st !== S) return;
       if (quoi.liste) majListe();
@@ -148,10 +149,15 @@
   function majListe() { const el = $('sf-cd-liste'); if (el) el.innerHTML = liste(); }
 
   /* --- #taches : les indicateurs, puis les tâches à faire de chaque countdown en cours -------------------------------- */
-  function vueTaches() {
-    const auj = aujIso();
-    const projets = (S.liste || []).filter(p => !p.archive)
+  /** Les countdowns en cours (non archivés), le plus proche de l'ouverture d'abord ; `q` : la recherche (nom, lieu). */
+  function enCours(q) {
+    const n = plat(String(q || '').trim());
+    return (S.liste || []).filter(p => !p.archive && (!n || plat(p.prospect + ' ' + p.nom).includes(n)))
       .sort((a, b) => ((a.ouverture || '9999') < (b.ouverture || '9999') ? -1 : (a.ouverture || '9999') > (b.ouverture || '9999') ? 1 : 0));
+  }
+  /** Les indicateurs des countdowns montrés (ils suivent la recherche, comme au CRM). */
+  function kpis(projets) {
+    const auj = aujIso();
     const actifs = projets.filter(p => !p.ouverture || p.ouverture >= auj);
     const ret = projets.reduce((s, p) => s + p.retard, 0);
     const parLieu = projets.filter(p => p.retard > 0).sort((a, b) => b.retard - a.retard).slice(0, 2)
@@ -163,15 +169,20 @@
     const prochaine = actifs.map(p => p.ouverture).filter(Boolean).sort()[0];
     const kpi = (label, valeur, note, ton) => `<div class="kpi"><div class="kpi__label">${esc(label)}</div>`
       + `<div class="kpi__value${ton ? ' sf-kpi--' + ton : ''}">${esc(valeur)}</div><div class="kpi__note">${esc(note)}</div></div>`;
-    const kpis = '<section class="card sf-kpis"><div class="kpi-row">'
+    return '<div class="kpi-row">'
       + kpi('Countdowns en cours', actifs.length, prochaine ? 'la prochaine ouverture le ' + jm(prochaine) : '')
       + kpi('Points en retard', ret, parLieu, ret ? 'ko' : '')
       + kpi('À faire dans les 7 jours', sept, 'tous candidats franchisés')
       + kpi('Points à dater', adater, adater ? 'sans date d’ouverture ou à dater' : '')
       + kpi('App installée', `${installes} / ${projets.length}`, sansPin ? sansPin + ' PIN pas envoyé' : '')
-      + '</div></section>';
-    if (!projets.length) return kpis + '<div class="card"><div class="vide">Aucun countdown en cours.</div></div>';
-    return kpis + `<div id="sf-cd-cartes">${projets.map(p => carteTaches(p, auj)).join('')}</div><div class="vide" id="sf-cd-rien" hidden>Aucun countdown ne correspond.</div>`;
+      + '</div>';
+  }
+  function vueTaches() {
+    const auj = aujIso();
+    const projets = enCours('');
+    const tete = `<section class="card sf-kpis" id="sf-cd-kpis">${kpis(projets)}</section>`;
+    if (!projets.length) return tete + '<div class="card"><div class="vide">Aucun countdown en cours.</div></div>';
+    return tete + `<div id="sf-cd-cartes">${projets.map(p => carteTaches(p, auj)).join('')}</div><div class="vide" id="sf-cd-rien" hidden>Aucun countdown ne correspond.</div>`;
   }
   function carteTaches(p, auj) {
     const pct = p.total ? Math.round(100 * p.faits / p.total) : 0;
@@ -218,6 +229,8 @@
     document.querySelectorAll('#sf-cd-cartes .sf-cd-carte').forEach(c => { const ok = !n || c.dataset.q.includes(n); c.hidden = !ok; if (ok) vus++; });
     const rien = $('sf-cd-rien');
     if (rien) rien.hidden = vus > 0;
+    const k = $('sf-cd-kpis');
+    if (k) k.innerHTML = kpis(enCours(q));
   }
 
   /* --- l'éditeur d'un countdown (et du modèle) ------------------------------------------------------------------- */
@@ -258,10 +271,11 @@
     if (x.type === 'J') date = `<span class="sf-cd-txt" title="Le jalon suit la date d’ouverture">${esc(ouv ? court(ouv) : 'Ouverture')}</span>`;
     else if (x.rec && x.rec.length) date = `<span class="sf-cd-txt" title="${esc(x.rec.map(court).join(' · '))}">${x.rec.length} × · ${esc(court(x.rec[0]))}…</span>`;
     else {
-      date = `<input type="date" class="sf-cd-in sf-cd-date-in" value="${esc(x.date || '')}" data-c="date" data-id="${+x.id}" data-f="d:${+x.id}" aria-label="Date"`
+      // Écrite en quittant le champ, sur Entrée, ou une fois complète (dateEcrire) — jamais à chaque frappe.
+      date = `<input type="date" class="sf-cd-in sf-cd-date-in" value="${esc(x.date || '')}" data-dt="date" data-id="${+x.id}" data-f="d:${+x.id}" aria-label="Date"`
         + (x.manuelle ? ' title="Date saisie"' : x.jAvant != null ? ` title="${-x.jAvant} jours avant l’ouverture (modèle)"` : '') + '>';
-      if (x.manuelle && x.jAvant != null) date += `<button type="button" class="sf-cd-mini" data-a="auto" data-id="${+x.id}" title="Revenir à la date du modèle" aria-label="Revenir à la date du modèle">↺</button>`;
     }
+    if (x.manuelle && x.jAvant != null && x.type !== 'J') date += `<button type="button" class="sf-cd-mini" data-a="auto" data-id="${+x.id}" title="Revenir à la date du modèle" aria-label="Revenir à la date du modèle">↺</button>`;
     const titreSt = e === 'late' ? 'Date passée, point pas fait' : e === 'undated' ? 'Aucune date' : x.faitPar ? `Fait par ${x.faitPar} le ${SF.fD(x.faitLe)}` : '';
     const statut = `<select class="sf-cd-stat sf-cd-stat--${ton}" data-c="statut" data-id="${+x.id}" data-f="s:${+x.id}" aria-label="Statut"${titreSt ? ` title="${esc(titreSt)}"` : ''}>`
       + [['todo', e === 'late' || e === 'undated' ? lib : 'À faire'], ['doing', 'En cours'], ['done', 'Fait'], ['na', 'Pas nécessaire']]
@@ -349,6 +363,7 @@
   function majCorps() {
     const el = $('sf-cd-corps');
     if (!el) return;
+    if (enSaisie(el)) { ATTENTE.main = true; return; }
     const actif = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
     el.innerHTML = corps();
     if (actif) { const x = el.querySelector(`[data-f="${CSS.escape(actif)}"]`); if (x) x.focus(); }
@@ -360,35 +375,60 @@
     const pr = p.projet;
     const ouv = pr.ouverture;
     const c = chiffres();
-    const auj = aujIso();
-    const prochain = pts().filter(x => { const e = etatDe(x, auj); return e !== 'done' && e !== 'na'; })
-      .map(x => ({ x, d: datesDe(x).find(d => d >= auj) })).filter(y => y.d).sort((a, b) => (a.d < b.d ? -1 : 1))[0];
+    const prochain = prochainPoint();
     const d = dossierDe(pr.prospect);
     const acces = p.acces || [];
     const sous = [d ? `<a class="sf-cd-lien" href="#dossier?id=${+d.id}">${esc(pr.prospect)} ›</a>` : esc(pr.prospect)];
     if (pr.consultant) sous.push('suivi par ' + esc(pr.consultant));
     if (acces.length) sous.push('app sur ' + esc(pluriel(acces.length, 'appareil', 'appareils')) + (p.push ? ' · rappels activés' : ''));
-    const pct = Math.round(100 * c.done / Math.max(1, c.total));
-    const cell = (l, html, cls) => `<div class="sf-cd-r${cls ? ' ' + cls : ''}"><div class="sf-cd-rl">${esc(l)}</div>${html}</div>`;
     return `<div class="sf-cd-sous sf-petit sf-mut"><a class="linklike sf-cd-retour" href="#taches">‹ Tous les countdowns</a>${sous.join(' · ')}<button type="button" class="linklike" data-a="renommer">✎ Renommer</button></div>`
       + '<section class="card sf-cd-res">'
-      + cell('Ouverture', `<div class="sf-cd-rv"><input type="date" class="sf-cd-ouv${ouv ? '' : ' is-vide'}" value="${esc(ouv || '')}" data-c="ouverture" data-f="ouv" aria-label="Date d’ouverture">`
-        + `<span class="sf-cd-j sf-cd-j--acc">${esc(ouv ? jLabel(auj, ouv) : '?')}</span></div>`)
+      + `<div class="sf-cd-r"><div class="sf-cd-rl">Ouverture</div><div class="sf-cd-rv"><input type="date" class="sf-cd-ouv${ouv ? '' : ' is-vide'}" value="${esc(ouv || '')}" data-dt="ouverture" data-f="ouv" aria-label="Date d’ouverture">`
+      + `${ouvJ()}</div></div>${resume(c, prochain)}</section>`
+      + `<div id="sf-cd-alw">${alerteOuv()}</div>${filtres(c)}`
+      + `<section class="card sf-cd-tab"><div class="sf-cd-defile">${entetesColonnes()}<div id="sf-cd-corps">${corps()}</div></div></section>`
+      + `<div id="sf-cd-actw">${activite()}</div>`;
+  }
+  /** Le prochain point à faire (date, point) ; undefined s'il n'y en a pas. */
+  function prochainPoint() {
+    const auj = aujIso();
+    return pts().filter(x => { const e = etatDe(x, auj); return e !== 'done' && e !== 'na'; })
+      .map(x => ({ x, d: datesDe(x).find(d => d >= auj) })).filter(y => y.d).sort((a, b) => (a.d < b.d ? -1 : 1))[0];
+  }
+  const ouvJ = () => { const o = ouvertureDe(); return `<span class="sf-cd-j sf-cd-j--acc" id="sf-cd-ouvj">${esc(o ? jLabel(aujIso(), o) : '?')}</span>`; };
+  const alerteOuv = () => (ouvertureDe() ? '' : '<div class="tag-warn sf-cd-al">Date d’ouverture à poser : les dates des points en découlent.</div>');
+  /** Les cases du résumé après l'ouverture (display: contents : elles restent des cases de la carte). */
+  function resume(c, prochain) {
+    const pct = Math.round(100 * c.done / Math.max(1, c.total));
+    const cell = (l, html, cls) => `<div class="sf-cd-r${cls ? ' ' + cls : ''}"><div class="sf-cd-rl">${esc(l)}</div>${html}</div>`;
+    return '<div class="sf-cd-res2" id="sf-cd-res2">'
       + cell('Avancement', `<div class="sf-cd-rv"><span class="sf-cd-barre sf-cd-barre--r"><i style="width:${pct}%"></i></span><span class="sf-cd-rn">${c.done} / ${c.total}</span></div>`)
       + cell('En retard', `<div class="sf-cd-rk${c.late ? ' sf-cd-rk--ko' : ''}">${c.late}</div>`)
       + cell('À dater', `<div class="sf-cd-rk${c.undated ? ' sf-cd-rk--or' : ''}">${c.undated}</div>`)
       + cell('Prochain point', `<div class="sf-cd-rp" title="${prochain ? esc(prochain.x.titre) : ''}">${prochain ? esc(court(prochain.d) + ' · ' + prochain.x.titre) : '—'}</div>`, 'sf-cd-r--reste')
-      + '</section>'
-      + (ouv ? '' : '<div class="tag-warn sf-cd-al">Date d’ouverture à poser : les dates des points en découlent.</div>')
-      + '<div class="sf-cd-fil">'
+      + '</div>';
+  }
+  function filtres(c) {
+    return '<div class="sf-cd-fil" id="sf-cd-fil">'
       + FILTRES.map(([k, l]) => {
         const n = { tous: c.total, avenir: c.avenir, retard: c.late, dater: c.undated, faits: c.done }[k];
         return `<button type="button" class="filter${V.filtre === k ? ' is-on' : ''}" data-a="filtre" data-k="${k}" aria-pressed="${V.filtre === k}">${esc(l)} <span class="sf-seg-n">${n}</span></button>`;
       }).join('')
       + '<span class="sf-d-esp"></span><span class="sf-petit sf-mut">Ranger par</span>'
-      + `<div class="seg">${[['ligne', 'Ligne'], ['date', 'Date']].map(([k, l]) => `<button type="button" class="${V.ranger === k ? 'is-on' : ''}" data-a="ranger" data-k="${k}" aria-pressed="${V.ranger === k}">${l}</button>`).join('')}</div></div>`
-      + `<section class="card sf-cd-tab"><div class="sf-cd-defile">${entetesColonnes()}<div id="sf-cd-corps">${corps()}</div></div></section>`
-      + activite();
+      + `<div class="seg">${[['ligne', 'Ligne'], ['date', 'Date']].map(([k, l]) => `<button type="button" class="${V.ranger === k ? 'is-on' : ''}" data-a="ranger" data-k="${k}" aria-pressed="${V.ranger === k}">${l}</button>`).join('')}</div></div>`;
+  }
+  /** L'ouverture vient de changer pendant que son champ a le focus : tout ce qui en découle, sauf le champ lui-même. */
+  function majAutourOuverture() {
+    const c = chiffres();
+    const champ = document.querySelector('[data-f="ouv"]');
+    if (champ) champ.classList.toggle('is-vide', !ouvertureDe());
+    const remplacer = (id, html) => { const el = $(id); if (el) el.outerHTML = html; };
+    remplacer('sf-cd-ouvj', ouvJ());
+    remplacer('sf-cd-res2', resume(c, prochainPoint()));
+    remplacer('sf-cd-fil', filtres(c));
+    const a = $('sf-cd-alw'); if (a) a.innerHTML = alerteOuv();
+    const ac = $('sf-cd-actw'); if (ac) ac.innerHTML = activite();
+    majCorps();
   }
   function activite() {
     const ev = (S.p && S.p.events) || [];
@@ -424,12 +464,17 @@
   function majMain() {
     const el = $('sf-cd-main');
     if (!el) return;
-    const q = $('sf-cd-q') ? $('sf-cd-q').value : '';
-    entete();
+    if (enSaisie(el)) {
+      if (S.mode === 'projet' && S.p && document.activeElement.dataset.dt === 'ouverture') { entete(); majAutourOuverture(); return; }
+      ATTENTE.main = true;
+      return;
+    }
+    ATTENTE.main = false;
+    if (S.mode !== 'taches') entete();   // la vue des tâches garde sa recherche (et ce qu'on y tape)
     const actif = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
     el.innerHTML = main();
     if (actif) { const x = el.querySelector(`[data-f="${CSS.escape(actif)}"]`); if (x) x.focus(); }
-    brancherRecherche(q);
+    if ($('sf-cd-q')) chercher($('sf-cd-q').value);
   }
   function brancherRecherche(q) {
     const champ = $('sf-cd-q');
@@ -469,7 +514,6 @@
     const c = el.dataset.c;
     if (c === 'titre') { const x = point(id); if (x && v !== x.titre) majPoint(id, { titre: v }); return; }
     if (c === 'type') { majPoint(id, { type: v }); majCorps(); return; }
-    if (c === 'date') { majPoint(id, { date: v }); majCorps(); return; }
     if (c === 'statut') { majPoint(id, { statut: v }); majMain(); return; }
     if (c === 'resp') {
       if (S.mode === 'modele') { majPoint(id, { resp: v }); return; }
@@ -484,14 +528,84 @@
     }
   }
   function auto(b) { majPoint(+b.dataset.id, { date: '', auto: true }, true); }
-  function ouverture(el) {
+  function ouverture(v) {
     const st = S;
-    SF.api('PUT', '/countdown/projets/' + S.id, { ouverture: el.value || null }).then(r => {
+    st.p.projet.ouverture = v || null;
+    SF.api('PUT', '/countdown/projets/' + st.id, { ouverture: v || null }).then(r => {
       if (st !== S) return;
       S.p = r;
+      majMain();
       return relire({ liste: true });
-    }, e => SF.toast(dire(e), true));
+    }, e => { SF.toast(dire(e), true); if (st === S) relire({ point: true }); });
   }
+  /** La date d'un point, écrite : la ligne change sur place (J-, « ↺ », statut), le reste suit à la relecture. */
+  function datePoint(id, v) {
+    const x = point(id);
+    if (!x) return;
+    x.manuelle = true;
+    x.rec = null;
+    x.date = v || null;
+    majLigneSurPlace(id);
+    majPoint(id, { date: v });
+  }
+  function majLigneSurPlace(id) {
+    const row = document.querySelector(`.sf-cd-l[data-pt="${id}"]`);
+    const x = point(id);
+    if (!row || !x) return;
+    const t = document.createElement('div');
+    t.innerHTML = lignePoint(x, aujIso());
+    const n = t.firstElementChild;
+    ['.sf-cd-jl', '.sf-cd-stat'].forEach(sel => { const a = row.querySelector(sel); const b = n.querySelector(sel); if (a && b && a !== document.activeElement) a.replaceWith(b); });
+    const ra = row.querySelector('[data-a="auto"]');
+    const rb = n.querySelector('[data-a="auto"]');
+    if (ra && !rb) ra.remove();
+    else if (!ra && rb) row.querySelector('.sf-cd-date').appendChild(rb);
+  }
+
+  /* --- les champs date : écrits en quittant le champ, sur Entrée, ou une fois la date complète (pas à chaque frappe) --- */
+  // Chrome rend une date valide à chaque segment tapé (« 0002-01-15 » avant « 2027 ») : une année avant 1900 n'est pas
+  // une date complète ; une saisie entamée (badInput) non plus. Une date complète attend 1,2 s sans frappe.
+  const dateValeur = el => {
+    if (el.validity && el.validity.badInput) return null;
+    const v = el.value;
+    return v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && +v.slice(0, 4) >= 1900) ? v : null;
+  };
+  const dateStockee = el => (el.dataset.dt === 'ouverture' ? ouvertureDe() || '' : (point(+el.dataset.id) || {}).date || '');
+  function dateEcrire(el) {
+    clearTimeout(el.sfMinuterie);
+    el.sfMinuterie = null;
+    if (!S || !el.isConnected) return;
+    const v = dateValeur(el);
+    if (v === null || v === dateStockee(el)) return;
+    if (el.dataset.dt === 'ouverture') ouverture(v); else datePoint(+el.dataset.id, v);
+  }
+  const estDate = el => !!(el && el.matches && el.matches('.sf-cd [data-dt]'));
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!estDate(el)) return;
+    clearTimeout(el.sfMinuterie);
+    el.sfMinuterie = dateValeur(el) === null || dateValeur(el) === '' ? null : setTimeout(() => dateEcrire(el), 1200);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && estDate(e.target)) { e.preventDefault(); dateEcrire(e.target); } });
+
+  /* --- les saisies en cours : jamais reconstruites ---------------------------------------------------------------- */
+  // Un champ de texte, de nombre ou de date qui a le focus n'est jamais redessiné sous les doigts : la vue (ou le détail)
+  // attend qu'on le quitte (ATTENTE), puis se redessine avec ce que les relectures ont apporté.
+  const SAISIE = 'input:not([type=checkbox]):not([type=file]):not([type=button]), textarea';
+  const ATTENTE = { main: false, det: false };
+  function enSaisie(zone) {
+    const a = document.activeElement;
+    return !!(a && zone && zone.contains(a) && a.matches(SAISIE));
+  }
+  document.addEventListener('focusout', e => {
+    if (estDate(e.target)) dateEcrire(e.target);
+    setTimeout(() => {
+      if (!S) return;
+      if (ATTENTE.main && !enSaisie($('sf-cd-main'))) majMain();
+      // Le détail n'a que des champs de texte, gardés avec leur curseur : il se redessine dès qu'on passe d'un champ à l'autre.
+      if (ATTENTE.det && DET) dessinerDetail(true);
+    }, 0);
+  });
   function ajouter(b) {
     const lg = b.dataset.l;
     V.filtre = 'tous'; V.ranger = 'ligne'; V.ouverts[lg] = true;
@@ -571,7 +685,7 @@
   document.addEventListener('mouseup', () => { document.querySelectorAll('.sf-cd-l[draggable="true"]').forEach(x => { x.draggable = false; }); });
   document.addEventListener('dragstart', e => {
     const l = e.target.closest && e.target.closest('.sf-cd-l');
-    if (!l || !S) return;
+    if (!l || !S || !l.draggable) return;   // un texte sélectionné qu'on glisse ne réordonne rien
     TIRE = +l.dataset.pt;
     l.classList.add('is-tire');
     if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(TIRE)); }
@@ -631,8 +745,11 @@
     const d = el.querySelector('textarea');
     if (d) d.focus();
   }
-  function dessinerDetail() {
+  /** Le détail : redessiné par une relecture seulement hors saisie (ATTENTE) ; `force` : un geste du détail lui-même. */
+  function dessinerDetail(force) {
     if (!DET) return;
+    if (!force && enSaisie(DET.el)) { ATTENTE.det = true; return; }
+    ATTENTE.det = false;
     const x = point(DET.id);
     if (!x) { DET.f.fermer(); return; }
     const modele = S.mode === 'modele';
@@ -640,14 +757,19 @@
     const sous = x.sous || [];
     const liens = x.liens || [];
     const ev = modele ? [] : ((S.p && S.p.events) || []).filter(e => e.point === DET.id).slice(0, 8);
-    // Les saisies en cours (une sous-tâche, un lien) survivent au nouveau rendu.
-    const garde = id => { const c = DET.el.querySelector('#' + id); return c ? c.value : ''; };
-    const ns = garde('sf-cd-ns'); const ll = garde('sf-cd-ll'); const lu = garde('sf-cd-lu');
+    // Les saisies en cours (description, note, une sous-tâche, un lien) et le champ actif survivent au nouveau rendu.
+    const garde = (id, sinon) => { const c = DET.el.querySelector('#' + id); return c ? c.value : sinon; };
+    const ns = garde('sf-cd-ns', ''); const ll = garde('sf-cd-ll', ''); const lu = garde('sf-cd-lu', '');
+    const desc = garde('sf-cd-desc', x.description || ''); const note = garde('sf-cd-note', x.note || '');
+    const ae = document.activeElement && DET.el.contains(document.activeElement) ? document.activeElement : null;
+    const actif = ae ? ae.id : '';
+    let sel = null;
+    try { if (ae && ae.matches(SAISIE)) sel = [ae.selectionStart, ae.selectionEnd]; } catch (e) { sel = null; }
     const h = t => `<div class="sf-cd-h">${t}</div>`;
     DET.el.innerHTML = `<div class="sf-cd-det-t">${badgeLigne(x.ligne)}<div class="sf-cd-det-nom">${esc(x.titre || 'Nouveau point')}</div>`
       + (!modele && x.faitPar ? `<div class="sf-petit sf-d-ok">✓ Fait par ${esc(String(x.faitPar).split(' · ')[0])} le ${esc(SF.fD(x.faitLe))}</div>` : '') + '</div>'
-      + `<label class="sf-d-champ" for="sf-cd-desc"><span>Description</span><textarea id="sf-cd-desc" rows="4" data-k="description" placeholder="Ce qu’il faut faire, auprès de qui…" maxlength="4000">${esc(x.description || '')}</textarea></label>`
-      + `<label class="sf-d-champ" for="sf-cd-note"><span>Note de l’équipe</span><input type="text" id="sf-cd-note" data-k="note" maxlength="255" placeholder="—" value="${esc(x.note || '')}"></label>`
+      + `<label class="sf-d-champ" for="sf-cd-desc"><span>Description</span><textarea id="sf-cd-desc" rows="4" data-k="description" placeholder="Ce qu’il faut faire, auprès de qui…" maxlength="4000">${esc(desc)}</textarea></label>`
+      + `<label class="sf-d-champ" for="sf-cd-note"><span>Note de l’équipe</span><input type="text" id="sf-cd-note" data-k="note" maxlength="255" placeholder="—" value="${esc(note)}"></label>`
       + h(`Sous-tâches${!modele && sous.length ? `<i>${sous.filter(s => s.ok).length} / ${sous.length}</i>` : ''}`)
       + sous.map((s, i) => `<div class="sf-cs">`
         + (modele ? '' : `<button type="button" class="sf-chk${s.ok ? ' is-on' : ''}" data-d="sous-ok" data-i="${i}" aria-label="${s.ok ? 'Décocher' : 'Cocher'} « ${esc(s.t)} »"${s.ok && s.par ? ` title="${esc(String(s.par).split(' · ')[0] + (s.le ? ' · ' + SF.fD(s.le) : ''))}"` : ''}>${s.ok ? '✓' : ''}</button>`)
@@ -668,6 +790,10 @@
       + '<input type="file" id="sf-cd-fichier" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx,.pptx" hidden>'
       + `<button type="button" class="btn btn--sm sf-cd-joindre" data-d="joindre" title="PDF, photo, Word, Excel ou PowerPoint — 8 Mo au plus"${DET.depot ? ' disabled' : ''}>${DET.depot ? 'Envoi…' : '＋ Joindre une annexe'}</button>`
       + (ev.length ? h('Journal') + ev.map(e => `<div class="sf-petit sf-cd-jr">${esc(SF.fD(e.le))} · ${esc(String(e.qui).split(' · ')[0])} ${esc(e.quoi)}</div>`).join('') : '');
+    if (actif) {
+      const c = DET.el.querySelector('#' + CSS.escape(actif));
+      if (c) { c.focus(); if (sel) { try { c.setSelectionRange(sel[0], sel[1]); } catch (e) { /* champ sans curseur */ } } }
+    }
     const fichier = DET.el.querySelector('#sf-cd-fichier');
     fichier.addEventListener('change', () => { const f = fichier.files && fichier.files[0]; fichier.value = ''; if (f) joindre(f); });
   }
@@ -678,7 +804,7 @@
     const v = e.target.value;
     if (x && v !== (x[k] || '')) majPoint(DET.id, { [k]: v });
   }
-  function enregistrerSous(l) { majPoint(DET.id, { sous: l }); dessinerDetail(); }
+  function enregistrerSous(l) { majPoint(DET.id, { sous: l }); dessinerDetail(true); }
   function ajouterSous() {
     const c = DET.el.querySelector('#sf-cd-ns');
     const t = c.value.trim();
@@ -702,7 +828,7 @@
       SF.api('PUT', '/countdown/points/' + DET.id, { sousI: i, ok }).then(() => relire({ point: true }), err => { SF.toast('Non enregistré : ' + dire(err), true); relire({ point: true }); });
     } else if (quoi === 'sous-x') enregistrerSous((x.sous || []).filter((s, j) => j !== i));
     else if (quoi === 'sous-plus') ajouterSous();
-    else if (quoi === 'lien-x') { majPoint(DET.id, { liens: (x.liens || []).filter((l, j) => j !== i) }); dessinerDetail(); }
+    else if (quoi === 'lien-x') { majPoint(DET.id, { liens: (x.liens || []).filter((l, j) => j !== i) }); dessinerDetail(true); }
     else if (quoi === 'lien-plus') {
       const l = DET.el.querySelector('#sf-cd-ll'); const u = DET.el.querySelector('#sf-cd-lu');
       const url = u.value.trim();
@@ -710,7 +836,7 @@
       const lib = l.value.trim() || url;
       l.value = ''; u.value = '';
       majPoint(DET.id, { liens: (x.liens || []).concat([{ l: lib, u: url }]) });
-      dessinerDetail();
+      dessinerDetail(true);
     } else if (quoi === 'joindre') DET.el.querySelector('#sf-cd-fichier').click();
     else if (quoi === 'piece-x') {
       SF.confirmer(`Retirer « ${b.dataset.nom} » ?`, { ok: 'Retirer', danger: true }).then(oui => {
@@ -725,10 +851,10 @@
     fd.append('cibleId', String(DET.id));
     fd.append('fichier', fichier, fichier.name);
     DET.depot = true;
-    dessinerDetail();
+    dessinerDetail(true);
     const det = DET;
     SF.api('POST', '/countdown/pieces', fd).then(() => { det.depot = false; return relire({ point: true }); },
-      e => { det.depot = false; if (DET === det) dessinerDetail(); SF.toast('Annexe non jointe : ' + dire(e), true); });
+      e => { det.depot = false; if (DET === det) dessinerDetail(true); SF.toast('Annexe non jointe : ' + dire(e), true); });
   }
 
   /* --- l'accès de l'application : l'adresse et le PIN, l'envoi, les appareils ------------------------------------------ */
@@ -778,7 +904,9 @@
       if (b.dataset.d === 'copier-url') copier(p.appUrl || '', 'Adresse copiée.');
       else if (b.dataset.d === 'copier-pin') copier(p.pin || '', 'PIN copié.');
       else if (b.dataset.d === 'pin') {
-        SF.confirmer(`Donner un nouveau code PIN à « ${p.projet.nom} » ? L’ancien ne marchera plus et ${(p.acces || []).length ? pluriel(p.acces.length, 'l’appareil connecté devra', 'les appareils connectés devront') : 'les appareils connectés devront'} saisir le nouveau.`, { ok: 'Nouveau PIN' }).then(oui => {
+        const nA = (p.acces || []).length;
+        const suite = nA === 0 ? '.' : nA === 1 ? ' et l’appareil connecté devra saisir le nouveau.' : ` et les ${nA} appareils connectés devront saisir le nouveau.`;
+        SF.confirmer(`Donner un nouveau code PIN à « ${p.projet.nom} » ? L’ancien ne marchera plus${suite}`, { ok: 'Nouveau PIN' }).then(oui => {
           if (!oui) return;
           const st = S;
           SF.api('POST', `/countdown/projets/${p.projet.id}/pin`).then(r => {
@@ -830,17 +958,17 @@
     DET = null;
     TIRE = null;
     const g = SF.gen();
-    const l = [lireListe()];
+    const l = [lireListe(st)];
     if (st.mode === 'projet') {
-      l.push(lireProjet());
+      l.push(lireProjet(st));
       l.push(SF.api('GET', '/equipe').then(r => { st.equipe = (r.equipe || []).map(m => m.nom).filter(Boolean); }, () => {}));
     }
-    if (st.mode === 'modele') l.push(lireModele());
+    if (st.mode === 'modele') l.push(lireModele(st));
     return Promise.all(l).then(() => {
       if (!SF.encore(g) || st !== S) return;
       rendre();
       SF.ACT = { cocher, creer, auto, ajouter, retirer, plier, filtre, ranger, archiver, renommer, detail, acces,
-        titre: surChamp, type: surChamp, date: surChamp, statut: surChamp, resp: surChamp, javant: surChamp, ouverture };
+        titre: surChamp, type: surChamp, statut: surChamp, resp: surChamp, javant: surChamp };
     });
   }, { large: true });
 })();

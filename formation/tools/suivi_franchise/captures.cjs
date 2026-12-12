@@ -104,9 +104,11 @@ async function main() {
   const fautes = [];
   const verifier = quoi => { if (fautes.length) throw new Error(`${quoi} : ${fautes.join(' | ')}`); };
   try {
-    navigateur = await chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://'] });
+    // Le navigateur en français de Belgique : les champs date en jj/mm/aaaa (le format suit LANG, pas seulement `locale`).
+    navigateur = await chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://'],
+      env: Object.assign({}, process.env, { LANG: 'fr_BE.UTF-8', LANGUAGE: 'fr_BE' }) });
     await attendreServeur(10000);
-    const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+    const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, locale: 'fr-BE' });
     const page = await ctx.newPage();
     await surveiller(page, [], fautes);
 
@@ -140,7 +142,7 @@ async function main() {
     await ctx.close();
 
     // 3. Sans identité : ni ?de= ni cookie (le serveur de développement est en accès « ouvert », sans mot de passe).
-    const ctx2 = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+    const ctx2 = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, locale: 'fr-BE' });
     const p2 = await ctx2.newPage();
     await surveiller(p2, [{ status: 401, chemin: '/formation/suivi-franchise/qui' }], fautes);
     await p2.goto(`${BASE}/suivi-franchise/#dossiers`, { waitUntil: 'networkidle' });
@@ -157,7 +159,7 @@ async function main() {
 
     // 4. Module éteint (sf.actif = '0') : seul GET /config est appelé après qui.
     banc('--actif=0');
-    const ctx3 = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+    const ctx3 = await navigateur.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, locale: 'fr-BE' });
     const p3 = await ctx3.newPage();
     const appels = [];
     p3.on('request', r => { if (r.url().includes('/formation/suivi-franchise/')) appels.push(new URL(r.url()).pathname.replace(/^.*\/formation\/suivi-franchise/, '')); });
