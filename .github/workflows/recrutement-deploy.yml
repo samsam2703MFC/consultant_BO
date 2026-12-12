@@ -1,5 +1,14 @@
-name: Deploy to server
+name: Recrutement — mise en ligne du CRM
 
+# Le CRM (Recrutement) vivait dans son dépôt, samsam2703MFC/atelier-espace-candidat, et partait en ligne à chaque push
+# sur son main. Depuis le 12/12/2026 il vit ici, sous recrutement/, et suit la règle du dépôt (CLAUDE.md, « Déploiement ») :
+# il part de la branche de déploiement, dès que recrutement/** y change (comme la régie, deploy-signage.yml) — fusion
+# dans la branche par défaut, puis avance rapide de la branche de déploiement. Cibles sur le serveur inchangées.
+# Accès : la clé de l'ancien dépôt (SSH_HOST, SSH_USER, SSH_PORT, SSH_KEY) si elle est posée ici, sinon celui du
+# cockpit (root@185.180.206.46, DEPLOY_SSH_PASSWORD) — tools/ci/acces-ssh.sh. En root, chaque dossier copié garde le
+# propriétaire qu'il a sur le serveur (rsync --chown), comme quand l'ancien compte de déploiement copiait.
+#
+# Texte d'origine :
 # Builds the three SPAs and pushes the whole site to your server over SSH
 # (rsync) on every push. Nothing is deployed until the repo secrets below are
 # set, and the rsync steps are written defensively (see "Safety" further down).
@@ -32,7 +41,8 @@ name: Deploy to server
 
 on:
   push:
-    branches: [main]
+    branches: [claude/deploiement-application-serveur-lmz1bm]
+    paths: ['recrutement/**', '.github/workflows/recrutement-deploy.yml']
   workflow_dispatch:
     inputs:
       dry_run:
@@ -41,25 +51,26 @@ on:
         default: false
 
 concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: recrutement-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: recrutement
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Check required secrets
+        # Avant le checkout : recrutement/ n'existe pas encore.
+        working-directory: .
         env:
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
         run: |
-          missing=""
-          [ -z "$SSH_HOST" ] && missing="$missing SSH_HOST"
-          [ -z "$SSH_USER" ] && missing="$missing SSH_USER"
-          [ -z "$SSH_KEY" ] && missing="$missing SSH_KEY"
-          if [ -n "$missing" ]; then
-            echo "::error::Secrets manquants :$missing — ajoutez-les dans Settings → Secrets and variables → Actions."
+          if [ -z "$SSH_KEY" ] && [ -z "$SSHPASS" ]; then
+            echo "::error::Ni SSH_KEY ni DEPLOY_SSH_PASSWORD — ajoutez l'un des deux dans Settings → Secrets and variables → Actions."
             exit 1
           fi
 
@@ -72,19 +83,19 @@ jobs:
       # npm install (not ci) because the committed lockfiles may drift slightly;
       # this keeps the build robust. The runner is ephemeral so it is harmless.
       - name: Build portal (espace-candidat)
-        working-directory: app/web
+        working-directory: recrutement/app/web
         run: npm install --no-audit --no-fund && npm run build
 
       - name: Build CRM
-        working-directory: app/crm/web
+        working-directory: recrutement/app/crm/web
         run: npm install --no-audit --no-fund && npm run build
 
       - name: Build franchise landing
-        working-directory: app/franchise/web
+        working-directory: recrutement/app/franchise/web
         run: npm install --no-audit --no-fund && npm run build
 
       - name: Build suivi recrutement (pwa_rec_own)
-        working-directory: app/pwa_rec_own/web
+        working-directory: recrutement/app/pwa_rec_own/web
         run: npm install --no-audit --no-fund && npm run build
 
       # Garde-fous avant toute copie : une erreur de syntaxe PHP ou une copie de
@@ -100,31 +111,31 @@ jobs:
       - name: Set up SSH
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
         run: |
-          mkdir -p ~/.ssh
           # SSH_KEY may be a base64 blob (paste-safe, no newline issues) or a raw PEM. Accept both.
-          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
-            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
-          else
-            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          fi
-          chmod 600 ~/.ssh/id_deploy
-          if ! ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null 2>&1; then
+          # Sans SSH_KEY : le mot de passe root du cockpit (tools/ci/acces-ssh.sh).
+          source tools/ci/acces-ssh.sh
+          if [ -n "$SSH_KEY" ] && ! ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null 2>&1; then
             echo "::error::Le secret SSH_KEY n'est pas une clé privée valide (attendu : PEM, ou base64 d'un PEM)."
             exit 1
           fi
-          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh-keyscan -p "${SSH_PORT}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
       - name: Deploy via rsync
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           set -euo pipefail
+          source tools/ci/acces-ssh.sh
           PORT="${SSH_PORT:-22}"
           SSH="ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes"
           DRY=""
@@ -150,9 +161,16 @@ jobs:
 
           # SPA bundles (generated) → prune stale assets, but never the api/ dir
           # or uploads/ (user-uploaded photos live in crm/public/uploads).
-          spa() { rsync -az --delete --exclude 'api/' --exclude 'uploads/' $DRY -e "$SSH" "$1" "$DEST/$2"; }
+          # En root (accès du cockpit) : les fichiers copiés prennent le propriétaire du dossier cible sur le serveur
+          # (celui de l'ancien compte de déploiement), jamais celui du runner. Avec la clé de l'ancien dépôt : comme avant.
+          proprio() {
+            [ "$SSH_USER" = "root" ] || return 0
+            local o; o=$($SSH "$SSH_USER@$SSH_HOST" "stat -c %U:%G '$BASE/$1' 2>/dev/null || stat -c %U:%G '$BASE/$(dirname "$1")' 2>/dev/null" || true)
+            [ -n "$o" ] && printf -- '--chown=%s' "$o"
+          }
+          spa() { rsync -az --delete --exclude 'api/' --exclude 'uploads/' $(proprio "$2") $DRY -e "$SSH" "$1" "$DEST/$2"; }
           # PHP API (source) → update only, keep server-only secrets
-          php() { rsync -az --exclude 'config.local.php' $DRY -e "$SSH" "$1" "$DEST/$2"; }
+          php() { rsync -az --exclude 'config.local.php' $(proprio "$2") $DRY -e "$SSH" "$1" "$DEST/$2"; }
 
           spa app/public/            espace-candidat/public/
           php app/api/               espace-candidat/public/api/

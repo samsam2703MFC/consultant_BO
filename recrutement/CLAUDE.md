@@ -1,5 +1,12 @@
 # Mémo projet — L'Atelier By
 
+**Où l'on est** (12/12/2026) : ce CRM avait son dépôt (`samsam2703MFC/atelier-espace-candidat`) ; il vit maintenant dans
+`consultant_BO`, sous `recrutement/`, avec son historique. Lire d'abord le `CLAUDE.md` de la racine. Les chemins de ce
+fichier (`app/`, `tools/`, `docs/`…) partent de `recrutement/` ; « le BO », « le Cockpit », « consultant_BO » désignent
+désormais le reste de CE dépôt. Les workflows cités ici par leur ancien nom (`deploy.yml`, `scouting-relecture.yml`,
+`diag-*.yml`…) sont à la racine : `.github/workflows/recrutement-<ancien nom>`. La mise en ligne suit la règle du
+dépôt : fusion dans la branche par défaut, puis avance rapide de la branche de déploiement (plus de push sur `main`).
+
 ## Règles d'UI (demandes explicites du client)
 
 - **Badges toujours alignés en colonnes** : tout badge ou pastille affiché dans une

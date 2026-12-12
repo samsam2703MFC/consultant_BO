@@ -5,9 +5,11 @@ name: Examens — néerlandais
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/gallant-galileo-18nd49]
     paths: [tools/examens-nl.php, tools/examens-nl.mode, tools/fixtures/examens-nl-2026-12.json, .github/workflows/examens-nl.yml]
+
+defaults:
+  run:
+    working-directory: recrutement
 
 jobs:
   examens:
@@ -20,14 +22,9 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
         run: |
-          mkdir -p ~/.ssh
-          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
-            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
-          else
-            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          fi
-          chmod 600 ~/.ssh/id_deploy
+          source tools/ci/acces-ssh.sh
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           MODE=$(tr -dc 'a-z' < tools/examens-nl.mode)
           { printf '<?php $EXNL = json_decode(base64_decode("%s"), true); $MODE = "%s"; ?>' "$(base64 -w0 tools/fixtures/examens-nl-2026-12.json)" "$MODE"; cat tools/examens-nl.php; } \

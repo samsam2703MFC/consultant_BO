@@ -6,11 +6,11 @@ declare(strict_types=1);
  * matrice de quel consultant a accès à quel portail ; l'accès sera le numéro de téléphone et on envoie un SMS de
  * connexion »). Spec : consultant_BO/docs/superpowers/specs/2026-12-12-connexion-commune-design.md.
  *
- * COPIE IDENTIQUE dans deux dépôts (comme cles.php) :
- *   consultant_BO          shared/src/erp_connexion.php   (cockpit, Formation, Commercial, Troop)
- *   atelier-espace-candidat app/crm/api/lib/erp_connexion.php (CRM)
- * Vérifiée par shared/bin/tests_connexion.php (cockpit) et tools/check-traduction.sh (CRM) quand les deux dépôts sont
- * côte à côte. Chaque fonction reçoit sa connexion PDO : ni Db, ni db(), ni réglage d'un autre portail.
+ * COPIE IDENTIQUE à deux endroits de consultant_BO (comme cles.php) :
+ *   shared/src/erp_connexion.php                    (cockpit, Formation, Commercial, Troop)
+ *   recrutement/app/crm/api/lib/erp_connexion.php   (CRM ; son dépôt, atelier-espace-candidat, jusqu'au 12/12/2026)
+ * Vérifiée par shared/bin/tests_connexion.php (cockpit) et recrutement/tools/check-traduction.sh (CRM, à chaque mise
+ * en ligne). Chaque fonction reçoit sa connexion PDO : ni Db, ni db(), ni réglage d'un autre portail.
  *
  * Tables `erp_` (communes à tout l'ERP, base commune) :
  *   erp_comptes            un consultant : nom, mobile (E.164, unique), e-mail, portails, administrateur, actif

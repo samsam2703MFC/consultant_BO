@@ -108,8 +108,8 @@ verifier('téléphone seul : non par défaut', erpc_telephone_seule($pdo), false
 erpc_reglage_ecrire($pdo, 'telephone_seule', '1', 'test');
 verifier('téléphone seul : oui', erpc_telephone_seule($pdo), true);
 
-/* --- la copie du CRM, quand le dépôt voisin est là : identique --- */
-$crm = getenv('CRM_DEPOT') ?: __DIR__ . '/../../../atelier-espace-candidat';
+/* --- la copie du CRM (recrutement/, dans ce dépôt depuis le 12/12/2026) : identique --- */
+$crm = getenv('CRM_DEPOT') ?: __DIR__ . '/../../recrutement';
 $copie = $crm . '/app/crm/api/lib/erp_connexion.php';
 if (is_file($copie)) { verifier('copie du CRM identique', hash_file('sha256', $copie), hash_file('sha256', __DIR__ . '/../src/erp_connexion.php')); }
 

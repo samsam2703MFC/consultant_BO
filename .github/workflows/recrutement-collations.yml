@@ -15,6 +15,10 @@ on:
         default: simulation
         options: [simulation, convertir]
 
+defaults:
+  run:
+    working-directory: recrutement
+
 jobs:
   collations:
     runs-on: ubuntu-latest
@@ -27,15 +31,10 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           MODE: ${{ inputs.mode }}
         run: |
-          mkdir -p ~/.ssh
-          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
-            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
-          else
-            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          fi
-          chmod 600 ~/.ssh/id_deploy
+          source tools/ci/acces-ssh.sh
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           M=$([ "$MODE" = "convertir" ] && echo convertir || echo simulation)
           ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$M'" < tools/collations.php

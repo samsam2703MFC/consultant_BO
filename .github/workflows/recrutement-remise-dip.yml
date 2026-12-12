@@ -16,6 +16,10 @@ on:
         default: simulation
         options: [simulation, effacer]
 
+defaults:
+  run:
+    working-directory: recrutement
+
 jobs:
   remise:
     runs-on: ubuntu-latest
@@ -27,16 +31,11 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           RECHERCHE: ${{ inputs.recherche }}
           MODE: ${{ inputs.mode }}
         run: |
-          mkdir -p ~/.ssh
-          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
-            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
-          else
-            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          fi
-          chmod 600 ~/.ssh/id_deploy
+          source tools/ci/acces-ssh.sh
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           # Seules des lettres, espaces et tirets atteignent la ligne de commande distante.
           R=$(printf '%s' "$RECHERCHE" | tr -cd 'A-Za-z -' | cut -c1-60)

@@ -5,9 +5,11 @@ name: Formation — check-lists CHK-WKL
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/gallant-galileo-18nd49]
     paths: [tools/checklists-wkl.php, tools/checklists-wkl.mode, .github/workflows/checklists-wkl.yml]
+
+defaults:
+  run:
+    working-directory: recrutement
 
 jobs:
   checklists:
@@ -20,14 +22,9 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
         run: |
-          mkdir -p ~/.ssh
-          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
-            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
-          else
-            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          fi
-          chmod 600 ~/.ssh/id_deploy
+          source tools/ci/acces-ssh.sh
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           MODE=$(tr -dc 'a-z' < tools/checklists-wkl.mode)
           { printf '<?php $MODE = "%s"; ?>' "$MODE"; cat tools/checklists-wkl.php; } \

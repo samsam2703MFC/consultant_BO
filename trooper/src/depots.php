@@ -33,10 +33,12 @@ const TR_DEPOTS_CONNUS = [
  *  dossier du dépôt d'accueil, avec son historique, et l'ancien dépôt est gelé (plus rien n'y est fusionné). Troop ne
  *  copie, ne fouille ni n'audite plus l'ancien : son nom mène au dossier du dépôt d'accueil (`tr_depot`), ses chemins y
  *  sont rapportés (`tr_depot_chemin`), et sa ligne d'ai_tro_depots passe inactive (`tr_depots_verses_retirer`).
- *  `social` avait été fondu dans le Marketing le 06/11/2026 (son API : `api/social/`, ses écrans : `src/views/social/`). */
+ *  `social` avait été fondu dans le Marketing le 06/11/2026 (son API : `api/social/`, ses écrans : `src/views/social/`).
+ *  Le CRM (`atelier-espace-candidat`, le Recrutement) est entré sous `recrutement/` le 12/12/2026. */
 const TR_DEPOTS_VERSES = [
     'samsam2703MFC/marketing' => ['samsam2703MFC/consultant_BO', 'marketing/app', '09/12/2026'],
     'samsam2703MFC/signage'   => ['samsam2703MFC/consultant_BO', 'signage', '09/12/2026'],
+    'samsam2703MFC/atelier-espace-candidat' => ['samsam2703MFC/consultant_BO', 'recrutement', '12/12/2026'],
     'samsam2703MFC/social'    => ['samsam2703MFC/consultant_BO', 'marketing/app', '06/11/2026'],
 ];
 

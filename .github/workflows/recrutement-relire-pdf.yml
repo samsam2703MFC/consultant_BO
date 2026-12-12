@@ -18,6 +18,10 @@ on:
         default: production
         options: [production, branche]
 
+defaults:
+  run:
+    working-directory: recrutement
+
 jobs:
   relire:
     runs-on: ubuntu-latest
@@ -30,16 +34,11 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           EMAIL: ${{ inputs.email }}
           VERSION: ${{ inputs.version }}
         run: |
-          mkdir -p ~/.ssh
-          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
-            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
-          else
-            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
-          fi
-          chmod 600 ~/.ssh/id_deploy
+          source tools/ci/acces-ssh.sh
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
           E=$(printf '%s' "$EMAIL" | tr -cd 'A-Za-z0-9@._+-' | cut -c1-190)
@@ -73,5 +72,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dip-pdf
-          path: sortie/
+          path: recrutement/sortie/
           retention-days: 1
