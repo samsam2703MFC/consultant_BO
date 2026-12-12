@@ -341,7 +341,12 @@ function connexionRoute(string $method, string $path): ?array
         $e = erpc_ticket_echanger(connexionPdo(), (string) ($b['ticket'] ?? ''));
         if ($e === null) { http_response_code(401); return ['error' => 'ticket']; }
         if (!erpc_permis($e['compte'], $portail)) { http_response_code(403); return ['error' => 'portail', 'message' => 'Vous n’avez pas accès à ce portail.']; }
-        return ['ok' => true, 'compteId' => $e['compte']['id'], 'nom' => (string) $e['compte']['nom'], 'sessionExpire' => $e['session_expire']];
+        // Le sélecteur des portails du Marketing (12/12/2026, Sam : « manque drop list ») : les portails permis au compte, et
+        // l'adresse d'« aller » du cockpit vue du navigateur (même serveur), par où chaque lien passe ; null si inconnue.
+        $c = function_exists('accesCockpit') ? accesCockpit() : null;
+        return ['ok' => true, 'compteId' => $e['compte']['id'], 'nom' => (string) $e['compte']['nom'], 'sessionExpire' => $e['session_expire'],
+            'portails' => array_values(array_filter(ERPC_PORTAILS, static fn (string $k): bool => erpc_permis($e['compte'], $k))),
+            'aller' => $c !== null ? $c . 'api/cockpit/acces/aller' : null];
     }
 
     if ($method === 'GET' && $path === '/acces/aller') {

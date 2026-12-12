@@ -46,6 +46,9 @@ final class Identity
     /** Vrai si la session de la requête a été ouverte en lecture seule. */
     private static bool $readOnly = false;
 
+    /** Les portails de la session ouverte par le ticket du cockpit, avec leur adresse (vide sinon). */
+    private static array $portails = [];
+
     /**
      * @param array<string,mixed> $server  `$_SERVER`
      * @param array<string,mixed> $cookies `$_COOKIE`
@@ -56,6 +59,7 @@ final class Identity
         AuthContext::clear();
         self::$source   = null;
         self::$readOnly = false;
+        self::$portails = [];
 
         $trooper = (string) ($server['HTTP_X_TROOPER_JETON'] ?? '');
         if ($trooper !== '') {
@@ -88,6 +92,7 @@ final class Identity
             if ($identity !== null) {
                 AuthContext::set($identity['user_id'], $identity['role'], null, $identity['shop_ids']);
                 self::$readOnly = $identity['read_only'];
+                self::$portails = Session::portails($identity);
                 return self::$source = 'erp';
             }
         }
@@ -116,6 +121,16 @@ final class Identity
     public static function forbids(string $path): bool
     {
         return self::$source === 'trooper' && preg_match(self::TROOPER_FORBIDDEN, $path) === 1;
+    }
+
+    /**
+     * Le sélecteur des portails de la session (12/12/2026) : vide hors d'une session ouverte par le ticket du cockpit.
+     *
+     * @return list<array{cle:string, nom:string, role:string, url:?string}>
+     */
+    public static function portails(): array
+    {
+        return self::$source === 'erp' ? self::$portails : [];
     }
 
     /** Vrai si la requête vient d'une session ouverte en lecture seule. */

@@ -91,6 +91,11 @@ export interface Session {
   label?: string | null
   /** La connexion par l'ERP peut s'ouvrir sur ce serveur (adresse de l'ERP et secret de session présents). */
   login_ready?: boolean
+  /**
+   * Les portails du siège permis au compte venu du cockpit (12/12/2026), chacun par l'« aller » du cockpit ; une adresse
+   * inconnue vaut null (portail grisé). Vide pour une connexion par l'ERP : le rail ne montre pas de sélecteur.
+   */
+  portails?: Array<{ cle: string; nom: string; role: string; url: string | null }>
 }
 
 export function getSession(): Promise<Session> {
