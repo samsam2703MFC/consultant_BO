@@ -54,9 +54,11 @@ export async function getSession(): Promise<Session> {
  * La connexion commune des consultants (12/12/2026) : le ticket d'une minute que le cockpit pose sur l'adresse
  * (?erp_ticket=…) en ouvrant le Recrutement, échangé contre la session du CRM. Rend le consultant, ou null.
  */
-export async function echangerTicket(ticket: string): Promise<CrmUser | null> {
+export async function echangerTicket(ticket: string): Promise<CrmUser | { lier: string } | null> {
   try {
     const r = await fetch(`${BASE}/erp/ticket`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket }) })
+    // Un compte du CRM porte déjà cet e-mail : il se relie une fois, par son mot de passe (LoginGate, prop `lier`).
+    if (r.status === 409) { const d = await r.json().catch(() => null); return d?.email ? { lier: String(d.email) } : null }
     if (!r.ok) return null
     oublierRevision()
     const d = await r.json()

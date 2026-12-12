@@ -989,6 +989,7 @@ export default function App() {
 
   // ---- auth gate: verify the consultant session before loading anything ----
   const loaded = useRef(false)
+  const [lierEmail, setLierEmail] = useState('')   // connexion commune : compte du CRM à relier par son mot de passe
   useEffect(() => {
     setUnauthorizedHandler(() => { loaded.current = false; setUser(null); setAuth('out') })
     // La connexion commune (12/12/2026) : arrivé du cockpit avec un ticket, on l'échange d'abord, puis on le retire de l'adresse.
@@ -997,7 +998,8 @@ export default function App() {
     const avant = ticket
       ? (url.searchParams.delete('erp_ticket'), window.history.replaceState(null, '', url.pathname + url.search + url.hash), echangerTicket(ticket))
       : Promise.resolve(null)
-    avant.then(() => getSession()).then((sess) => { setUser(sess.user); setAuth(sess.authenticated ? 'in' : 'out') })
+    avant.then((r) => { if (r && 'lier' in r) setLierEmail(r.lier); return getSession() })
+      .then((sess) => { setUser(sess.user); setAuth(sess.authenticated ? 'in' : 'out') })
     return () => setUnauthorizedHandler(null)
   }, [])
 
@@ -3849,7 +3851,7 @@ export default function App() {
   if (jetonImmersion) return <ImmersionForm token={jetonImmersion} />
 
   if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FAF7F2' }} />
-  if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
+  if (auth === 'out') return <LoginGate lier={lierEmail} onDone={(u) => { setUser(u); setAuth('in'); setLierEmail('') }} />
 
   return (
     <>

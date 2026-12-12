@@ -17,9 +17,9 @@ const RESET_ERRORS: Record<string, string> = {
  *  Mot de passe oublié : le serveur envoie un code à usage unique sur la boîte
  *  du consultant, qui le recopie ici avec son nouveau mot de passe. Auparavant
  *  il suffisait de connaître l'adresse d'un collègue pour prendre son compte. */
-export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void }) {
+export default function LoginGate({ onDone, lier = '' }: { onDone: (user: CrmUser) => void; lier?: string }) {
   const [mode, setMode] = useState<'login' | 'ask' | 'reset'>('login')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(lier)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -86,7 +86,13 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
           <h1 style={{ fontWeight: 400, fontSize: '26px', letterSpacing: '-.02em', margin: '10px 0 0' }}>{title}</h1>
         </div>
 
-        {mode === 'login' && commune?.url && (
+        {mode === 'login' && lier && (
+          <p style={{ fontSize: '13px', lineHeight: 1.55, color: '#5C5852', background: '#FBF9F5', border: '1px solid #E6E0D8', borderRadius: 12, padding: '12px 14px', margin: '0 0 14px' }}>
+            Connecté par téléphone. Un compte du CRM existe déjà pour {lier} : confirmez une fois avec son mot de passe pour le relier.
+          </p>
+        )}
+
+        {mode === 'login' && commune?.url && !lier && (
           <div style={{ ...card, marginBottom: 14 }}>
             <a href={commune.url} style={{ ...cta, display: 'block', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}>Se connecter avec mon téléphone</a>
             <div style={{ fontSize: '12px', color: '#7A736A', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>Un SMS, et vos portails : Recrutement, Formation, Pilotage…</div>
@@ -97,14 +103,14 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
           <div style={{ ...card, fontSize: '13px', color: '#B3261E' }}>La connexion par e-mail est retirée : l’adresse de la connexion commune est inconnue. Prévenez un administrateur.</div>
         )}
 
-        {mode === 'login' && !commune?.telephoneSeule && (
+        {mode === 'login' && (!commune?.telephoneSeule || !!lier) && (
           <form onSubmit={submitLogin} style={card}>
             <label htmlFor="crm-email" style={label}>E-mail</label>
             <input id="crm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" placeholder="vous@latelierby.be" style={{ ...input, marginBottom: 16 }} />
             <label htmlFor="crm-pw" style={label}>Mot de passe</label>
             <input id="crm-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" style={{ ...input, border: '1px solid ' + (err ? 'rgba(141,29,44,.5)' : 'rgba(34,34,34,.12)'), marginBottom: err ? 10 : 20 }} />
             {err && errLine}
-            <button type="submit" disabled={busy} style={commune?.url ? { ...cta, background: '#fff', color: '#5C5852', border: '1px solid #E6E0D8' } : cta}>{busy ? 'Connexion…' : commune?.url ? 'Se connecter par e-mail' : 'Se connecter'}</button>
+            <button type="submit" disabled={busy} style={commune?.url && !lier ? { ...cta, background: '#fff', color: '#5C5852', border: '1px solid #E6E0D8' } : cta}>{busy ? 'Connexion…' : lier ? 'Relier mon compte' : commune?.url ? 'Se connecter par e-mail' : 'Se connecter'}</button>
             <div style={{ textAlign: 'center', marginTop: 16 }}>
               <button type="button" onClick={() => switchMode('ask')} style={linkBtn}>Mot de passe oublié ?</button>
             </div>

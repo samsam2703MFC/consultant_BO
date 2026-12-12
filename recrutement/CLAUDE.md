@@ -2756,10 +2756,14 @@
   supervision). `GET /connexion-commune` (publique) → l'adresse de la page du cockpit (https seulement), « Se connecter avec
   mon téléphone » de `LoginGate.tsx` (l'e-mail devient secondaire). Le cockpit revient par `acces/aller?vers=recrutement`
   avec `?erp_ticket=` (une minute, un usage), échangé au chargement (`echangerTicket`, `App.tsx`) par `POST /erp/ticket` :
-  compte `crm_users` relié par `erp_compte_id` (colonne ajoutée), sinon par l'e-mail que la MATRICE porte (écrit par un
-  administrateur) s'il n'est relié à personne, sinon créé consultant ; le rôle d'un compte existant ne change pas. Session
-  PHP + `crm_erp` / `crm_erp_expire` : `crm_erp_session_valide()` (dans `crm_current_user`) la fait tomber à la fin des
-  24 h, si le compte est désactivé ou perd « Recrutement ». `telephone_seule` = 1 : `/login` et `/password/reset`
+  compte `crm_users` relié par `erp_compte_id` (colonne ajoutée) ; un compte du CRM qui porte l'e-mail de la matrice n'est
+  JAMAIS relié d'office (relecture : un administrateur du cockpit prendrait n'importe quel compte, admin compris) — 409
+  `lier`, l'écran de connexion demande UNE fois le mot de passe de ce compte (`/login` confirme la liaison en attente,
+  10 min, même quand la connexion par e-mail est retirée) ; sinon un compte créé consultant ; le rôle d'un compte existant ne
+  change pas. Session PHP + `crm_erp` / `crm_erp_expire` / `crm_erp_session` : `crm_erp_session_valide()` (dans
+  `crm_current_user`) la fait tomber à la fin des 24 h, si la session d'origine du cockpit est fermée (« Déconnecter
+  partout », numéro changé), si le compte est désactivé ou perd « Recrutement ». La route des SMS n'accepte que le texte
+  EXACT du SMS de connexion (expression régulière). `telephone_seule` = 1 : `/login` et `/password/reset`
   refusés (403), une session ouverte par mot de passe tombe. `/settings` → `portails` filtrés par la matrice ; 6e portail
   `commercial` (`/commercial/` du cockpit).
 

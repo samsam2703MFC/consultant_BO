@@ -19,6 +19,8 @@ declare(strict_types=1);
  *   erp_tickets            le passage d'un hôte à l'autre : empreinte, fin (60 s), un seul usage
  *   erp_connexion_essais   les freins (téléphone, adresse IP)
  *   erp_connexion_reglages telephone_seule (1 = les anciennes connexions du siège sont refusées)
+ * Les fins (expire, session_expire, quand) sont des secondes depuis 1970 : le cockpit, le CRM et Troop n'ont pas
+ * forcément le même fuseau PHP ; les dates lisibles (cree_le, derniere_connexion…) restent des DATETIME.
  */
 
 const ERPC_PORTAILS = ['marketing', 'recrutement', 'formation', 'pilotage', 'agents', 'commercial'];
@@ -43,14 +45,14 @@ function erpc_schema(PDO $pdo): void
         admin TINYINT NOT NULL DEFAULT 0, actif TINYINT NOT NULL DEFAULT 1, cree_le DATETIME NULL, cree_par VARCHAR(120) NULL,
         maj_le DATETIME NULL, maj_par VARCHAR(120) NULL, derniere_connexion DATETIME NULL, dernier_portail VARCHAR(20) NULL)$fin");
     $pdo->exec("CREATE TABLE IF NOT EXISTS erp_connexion_codes (id $id, compte_id INT NOT NULL, code_hash CHAR(64) NOT NULL,
-        lien_hash CHAR(64) NOT NULL, expire DATETIME NOT NULL, essais INT NOT NULL DEFAULT 0, utilise_le DATETIME NULL,
+        lien_hash CHAR(64) NOT NULL, expire BIGINT NOT NULL, essais INT NOT NULL DEFAULT 0, utilise_le DATETIME NULL,
         cree_le DATETIME NULL, ip VARCHAR(64) NULL, retour VARCHAR(500) NULL)$fin");
     $pdo->exec("CREATE TABLE IF NOT EXISTS erp_sessions (id $id, jeton_hash CHAR(64) NOT NULL, compte_id INT NOT NULL,
-        hote VARCHAR(190) NOT NULL DEFAULT '', expire DATETIME NOT NULL, cree_le DATETIME NULL, vu_le DATETIME NULL,
+        hote VARCHAR(190) NOT NULL DEFAULT '', expire BIGINT NOT NULL, cree_le DATETIME NULL, vu_le DATETIME NULL,
         ua VARCHAR(255) NULL)$fin");
     $pdo->exec("CREATE TABLE IF NOT EXISTS erp_tickets (id $id, ticket_hash CHAR(64) NOT NULL UNIQUE, compte_id INT NOT NULL,
-        session_expire DATETIME NOT NULL, expire DATETIME NOT NULL, utilise_le DATETIME NULL)$fin");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_connexion_essais (id $id, cle VARCHAR(80) NOT NULL, quand DATETIME NOT NULL)$fin");
+        session_expire BIGINT NOT NULL, session_id INT NOT NULL DEFAULT 0, expire BIGINT NOT NULL, utilise_le DATETIME NULL)$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_connexion_essais (id $id, cle VARCHAR(80) NOT NULL, quand BIGINT NOT NULL)$fin");
     $pdo->exec("CREATE TABLE IF NOT EXISTS erp_connexion_reglages (cle VARCHAR(60) NOT NULL PRIMARY KEY,
         valeur VARCHAR(255) NOT NULL DEFAULT '', maj_le DATETIME NULL, maj_par VARCHAR(120) NULL)$fin");
     foreach (['erp_sessions' => 'compte_id', 'erp_connexion_codes' => 'compte_id', 'erp_connexion_essais' => 'cle'] as $t => $c) {
@@ -130,7 +132,7 @@ function erpc_session_ouvrir(PDO $pdo, int $compteId, int $expire): void
     erpc_schema($pdo);
     $secret = bin2hex(random_bytes(24));
     $pdo->prepare('INSERT INTO erp_sessions (jeton_hash, compte_id, hote, expire, cree_le, vu_le, ua) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([hash('sha256', $secret), $compteId, erpc_hote(), erpc_maintenant($expire), erpc_maintenant(), erpc_maintenant(),
+        ->execute([hash('sha256', $secret), $compteId, erpc_hote(), $expire, erpc_maintenant(), erpc_maintenant(),
             substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255)]);
     erpc_cookie($pdo->lastInsertId() . '.' . $secret, $expire);
     $pdo->prepare('UPDATE erp_comptes SET derniere_connexion = ? WHERE id = ?')->execute([erpc_maintenant(), $compteId]);
@@ -145,13 +147,13 @@ function erpc_session(PDO $pdo): ?array
     $st = $pdo->prepare('SELECT * FROM erp_sessions WHERE id = ?');
     $st->execute([(int) $m[1]]);
     $s = $st->fetch();
-    if (!$s || !hash_equals((string) $s['jeton_hash'], hash('sha256', $m[2])) || strtotime((string) $s['expire']) <= time()) { return null; }
+    if (!$s || !hash_equals((string) $s['jeton_hash'], hash('sha256', $m[2])) || (int) $s['expire'] <= time()) { return null; }
     $compte = erpc_compte($pdo, (int) $s['compte_id']);
     if (!$compte || !$compte['actif']) { return null; }
     if (strtotime((string) $s['vu_le']) < time() - 300) {
         $pdo->prepare('UPDATE erp_sessions SET vu_le = ? WHERE id = ?')->execute([erpc_maintenant(), (int) $s['id']]);
     }
-    return $compte + ['session_id' => (int) $s['id'], 'session_expire' => strtotime((string) $s['expire'])];
+    return $compte + ['session_id' => (int) $s['id'], 'session_expire' => (int) $s['expire']];
 }
 
 /** Ferme la session de cet appareil (et retire le cookie). */
@@ -160,6 +162,15 @@ function erpc_sortir(PDO $pdo): void
     $s = erpc_session($pdo);
     if ($s) { $pdo->prepare('DELETE FROM erp_sessions WHERE id = ?')->execute([$s['session_id']]); }
     erpc_cookie('', time() - 3600);
+}
+
+/** La session d'origine d'un ticket existe-t-elle encore (pas fermée, pas expirée) ? Le CRM la relit à chaque requête. */
+function erpc_session_existe(PDO $pdo, int $sessionId): bool
+{
+    erpc_schema($pdo);
+    $st = $pdo->prepare('SELECT COUNT(*) FROM erp_sessions WHERE id = ? AND expire > ?');
+    $st->execute([$sessionId, time()]);
+    return (int) $st->fetchColumn() > 0;
 }
 
 /** Toutes les sessions d'un consultant (« Se déconnecter partout », compte désactivé). */
@@ -174,31 +185,31 @@ function erpc_sorties(PDO $pdo, int $compteId): int
 function erpc_aleatoire(int $octets = 24): string { return rtrim(strtr(base64_encode(random_bytes($octets)), '+/', '-_'), '='); }
 
 /** Un ticket d'une minute pour passer à un autre hôte ; la session qu'il ouvrira finit avec celle d'origine. */
-function erpc_ticket_creer(PDO $pdo, int $compteId, int $sessionExpire): string
+function erpc_ticket_creer(PDO $pdo, int $compteId, int $sessionExpire, int $sessionId = 0): string
 {
     erpc_schema($pdo);
     $t = erpc_aleatoire(24);
-    $pdo->prepare('INSERT INTO erp_tickets (ticket_hash, compte_id, session_expire, expire) VALUES (?, ?, ?, ?)')
-        ->execute([hash('sha256', $t), $compteId, erpc_maintenant($sessionExpire), erpc_maintenant(time() + ERPC_TICKET)]);
+    $pdo->prepare('INSERT INTO erp_tickets (ticket_hash, compte_id, session_expire, session_id, expire) VALUES (?, ?, ?, ?, ?)')
+        ->execute([hash('sha256', $t), $compteId, $sessionExpire, $sessionId, time() + ERPC_TICKET]);
     return $t;
 }
 
-/** Consomme un ticket (un seul usage, une minute) : ['compte' => …, 'session_expire' => timestamp], ou null. */
+/** Consomme un ticket (un seul usage, une minute) : ['compte' => …, 'session_expire' => timestamp, 'session_id' => …], ou null. */
 function erpc_ticket_echanger(PDO $pdo, string $ticket): ?array
 {
     if (!preg_match('/^[A-Za-z0-9_-]{20,64}$/', $ticket)) { return null; }
     erpc_schema($pdo);
     $h = hash('sha256', $ticket);
     $st = $pdo->prepare('UPDATE erp_tickets SET utilise_le = ? WHERE ticket_hash = ? AND utilise_le IS NULL AND expire > ?');
-    $st->execute([erpc_maintenant(), $h, erpc_maintenant()]);
+    $st->execute([erpc_maintenant(), $h, time()]);
     if ($st->rowCount() !== 1) { return null; }
-    $st = $pdo->prepare('SELECT compte_id, session_expire FROM erp_tickets WHERE ticket_hash = ?');
+    $st = $pdo->prepare('SELECT compte_id, session_expire, session_id FROM erp_tickets WHERE ticket_hash = ?');
     $st->execute([$h]);
     $r = $st->fetch();
     $compte = $r ? erpc_compte($pdo, (int) $r['compte_id']) : null;
-    $fin = $r ? strtotime((string) $r['session_expire']) : 0;
+    $fin = $r ? (int) $r['session_expire'] : 0;
     if (!$compte || !$compte['actif'] || $fin <= time()) { return null; }
-    return ['compte' => $compte, 'session_expire' => $fin];
+    return ['compte' => $compte, 'session_expire' => $fin, 'session_id' => (int) $r['session_id']];
 }
 
 function erpc_reglage(PDO $pdo, string $cle): string
