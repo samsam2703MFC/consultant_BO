@@ -60,7 +60,7 @@
       + cel('nom', `<span class="sf-nom">${esc(d.nom)}</span><small class="sf-mut">${esc(d.ville || '—')}</small>`, 'sf-c--deux')
       + cel('signe', esc(SF.fDc(d.signeLe)))
       + cel('ouv', ouv) + cel('etape', etape) + cel('cd', countdown) + cel('fo', formation) + cel('ex', examen) + cel('app', application, 'sf-petit sf-app')
-      + `<span class="sf-c--reste sf-petit sf-prochaine"${d.prochaine ? ` title="${esc(d.prochaine)}"` : ''}>${d.prochaine ? esc(d.prochaine) : '<span class="sf-mut">—</span>'}</span></a>`;
+      + `<span class="sf-c--reste sf-petit sf-prochaine${d.prochaine ? '' : ' is-vide'}"${d.prochaine ? ` title="${esc(d.prochaine)}"` : ''}>${d.prochaine ? esc(d.prochaine) : '<span class="sf-mut">—</span>'}</span></a>`;
   }
 
   function kpis(k, c) {
