@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Posts : un produit hors gamme et campagnes</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement : l'Assistant IA (Community manager), les deux colonnes, à la taille de l'écran de Sam. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink,#232220)}
+  .scene{width:1560px;margin:24px auto;display:grid;grid-template-columns:500px 1fr;gap:18px;align-items:start}
+  .col{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px}
+  /* La colonne de l'agent. */
+  .agent{display:flex;flex-direction:column;min-height:860px}
+  .agent header{display:flex;gap:14px;align-items:center;padding:16px 22px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .agent header .ava{width:52px;height:52px;border-radius:8px;background:#F3EEE7;display:grid;place-items:center;font-size:26px}
+  .agent header b{font-weight:500;font-size:15px;display:block}.agent header small{display:block;font-size:12px;color:var(--muted,#7A7068)}
+  .fil{flex:1;padding:16px 16px 8px;display:flex;flex-direction:column;gap:10px}
+  .q{align-self:flex-end;max-width:78%;background:#F3EEE7;border-radius:8px;padding:9px 12px;font-size:13.5px;line-height:1.45}
+  .r{align-self:flex-start;max-width:92%;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.5}
+  .r .m{color:var(--muted,#7A7068);font-size:12.5px}
+  .r .choix{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .r .choix span{display:flex;align-items:center;gap:8px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:5px 10px 5px 5px;font-size:12.5px;background:#fff}
+  .r .choix span img{width:34px;height:34px;object-fit:contain}
+  .r .choix span.txt{padding:6px 10px}
+  .r .choix span.prim{background:var(--accent,#8D1D2C);border-color:var(--accent,#8D1D2C);color:#fff}
+  .chip{align-self:flex-start;background:#F3EEE7;border-radius:6px;padding:8px 12px;font-size:13px}
+  .sugg{padding:0 16px 10px;display:flex;flex-direction:column;gap:6px}
+  .sugg span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:8px 12px;font-size:13px}
+  .sugg span.neuf{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C)}
+  .saisie{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .saisie .c{flex:1;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:10px 12px;font-size:13px;color:var(--muted,#7A7068)}
+  .saisie .c.plein{color:var(--ink,#232220)}
+  .saisie .bt{width:38px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;display:grid;place-items:center}
+  .saisie .bt.prim{background:var(--accent,#8D1D2C);color:#fff;border-color:var(--accent,#8D1D2C)}
+  /* La colonne « Sa réponse ». */
+  .rep{padding:20px 24px}
+  .onglets{display:flex;gap:4px;background:var(--color-background-secondary,#F7F4EF);padding:4px;border-radius:8px;width:max-content;margin-bottom:16px}
+  .onglets span{padding:8px 16px;border-radius:6px;font-size:13.5px;color:var(--muted,#7A7068)}
+  .onglets span.on{background:#fff;color:var(--ink,#232220)}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0;font-size:14px;color:var(--muted,#7A7068)}
+  .ipv-pr{min-width:0}
+  .ipv-pr img{width:46px;height:46px}
+  .plie{margin-top:14px;font-size:12.5px;color:var(--muted,#7A7068)}
+  .plie a{color:var(--accent,#8D1D2C);text-decoration:none}
+  /* Le neuf : « Un autre produit ». */
+  .autre{margin-top:22px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);padding-top:16px}
+  .neuf-mark{outline:2px dashed rgba(141,29,44,.45);outline-offset:8px;border-radius:6px}
+  .cherche{display:flex;gap:10px;align-items:center;margin:4px 0 10px}
+  .cherche .c{width:340px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:9px 12px;font-size:13px;color:var(--muted,#7A7068)}
+  .cherche .c.plein{color:var(--ink,#232220);border-color:var(--accent,#8D1D2C)}
+  .cats{display:flex;flex-wrap:wrap;gap:6px}
+  .cats span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:6px 11px;font-size:12.5px;background:#fff}
+  .cats span small{color:var(--muted,#7A7068);margin-left:4px;font-size:11.5px}
+  .cats span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .tout{display:flex;align-items:center;gap:10px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px;background:#fff}
+  .tout.on{border-color:var(--accent,#8D1D2C);background:rgba(141,29,44,.04)}
+  .tout input{accent-color:#8D1D2C}
+  .tout small{color:var(--muted,#7A7068);font-size:12px;display:block}
+  .note{font-size:12px;color:var(--muted,#7A7068);margin:8px 0 0}
+  .tag{color:var(--accent,#8D1D2C);font-size:12px}
+  .lbl{position:absolute;font-size:12px;color:var(--accent,#8D1D2C);background:#fff;border:1px solid var(--accent,#8D1D2C);border-radius:6px;padding:4px 8px}
+  .titre-maq{width:1560px;margin:24px auto 0;font-size:13px;color:var(--muted,#7A7068)}
+  .titre-maq b{color:var(--ink,#232220);font-weight:500;font-size:15px;display:block;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div class="titre-maq" id="titre"></div>
+<div class="scene">
+  <section class="col agent" id="agent"></section>
+  <section class="col rep" id="rep"></section>
+</div>
+<script>
+const v = new URLSearchParams(location.search).get('v') || 'apres1';
+const I = n => `img/${n}.webp`;
+const pr = (img, nom, prix, on, extra) => `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox"${on ? ' checked' : ''}><img alt="" src="${I(img)}"><span>${nom}<small>${prix} €${extra ? `<span class="pr-promo">${extra}</span>` : ''}</small></span></label>`;
+const titres = {
+  apres1: ['Après 1 · Un autre produit, sans rien taper', 'Sous la gamme et les campagnes : les meilleures ventes du magasin d’un clic, ou une catégorie, ou chercher.'],
+  apres2: ['Après 2 · Une catégorie ouverte', 'Un clic sur « Viennoiserie » : ses produits, et « toute la catégorie » pour un post « La gamme ».'],
+  apres3: ['Après 3 · Le dire à l’agent, avec ses mots', 'Le franchisé écrit (ou dit au micro) ; l’agent coche à droite ce qu’il a compris. Même suite : « Créer les posts ».'],
+  apres4: ['Après 4 · L’agent demande quand ce n’est pas clair', '« le pain » : 26 produits en Boulangerie. L’agent propose les trois plus vendus, un clic suffit.'],
+};
+document.getElementById('titre').innerHTML = `<b>${titres[v][0]}</b>${titres[v][1]}`;
+
+/* --- La colonne de l'agent --- */
+const tete = `<header><span class="ava">🤖</span><span><b>Community manager</b><small>pas content</small><small>Facebook, Instagram, avis Google</small></span></header>`;
+const saisie = (txt) => `<div class="saisie"><span class="c${txt ? ' plein' : ''}">${txt || 'Écrivez à Community manager… ou « un post sur les croissants »'}</span><span class="bt">🎤</span><span class="bt prim">→</span></div>`;
+let fil, sugg = '';
+if (v === 'apres3') {
+  fil = `<span class="chip">Répondre aux messages en retard</span>
+    <div class="q">Fais-moi des posts sur les croissants et les couques, sans prix</div>
+    <div class="r">J’ai coché à droite :
+      <div class="choix"><span><img alt="" src="${I('croissant')}">Croissant</span><span><img alt="" src="${I('couque-beurre')}">Couque au Beurre</span><span><img alt="" src="${I('couque-creme')}">Couque à la Crème</span></div>
+      <p class="m" style="margin:8px 0 0">Prix éteint. 3 produits : 6 posts prêts.</p>
+      <div class="choix"><span class="txt prim">Créer les 6 posts</span><span class="txt">Changer</span></div></div>`;
+} else if (v === 'apres4') {
+  fil = `<span class="chip">Répondre aux messages en retard</span>
+    <div class="q">un post sur le pain pour samedi</div>
+    <div class="r">Quel pain ?
+      <div class="choix"><span><img alt="" src="${I('demi-gris')}">Pain Demi-Gris</span><span><img alt="" src="${I('baguette')}">Baguette Tradition</span><span><img alt="" src="${I('pistolet')}">Pistolet à l’Ancienne</span></div>
+      <div class="choix"><span class="txt">Tous les pains : 1 post « La gamme »</span></div>
+      <p class="m" style="margin:8px 0 0">Vos trois pains les plus vendus ces 4 semaines.</p></div>`;
+} else {
+  fil = `<span class="chip">Répondre aux messages en retard</span><div style="flex:1"></div>`;
+  sugg = `<div class="sugg"><span>Que publier cette semaine ?</span><span>Quels produits mettre en avant sur mes réseaux ?</span><span>Quel est mon meilleur jour pour publier ?</span></div>`;
+}
+document.getElementById('agent').innerHTML = tete + `<div class="fil">${fil}</div>` + sugg + saisie(v === 'apres4' ? '' : '');
+
+/* --- La colonne « Sa réponse » --- */
+const gamme = `<div class="ipv-src"><h4>Gamme en cours · Noël &amp; Nouvel An <small>jusqu’au vendredi 15 janvier</small></h4><div class="ipv-prs">
+  ${pr('buche-cheesecake', 'Bûche Cheesecake &amp; Fruits des Bois', '24,90', v === 'apres1' || v === 'apres2')}
+  ${pr('buche-chocolat', 'Bûche Chocolat', '24,90', false)}
+  ${pr('buche-praline', 'Bûche Praliné &amp; Noisettes', '24,90', false)}
+  ${pr('cougnou', 'Cougnou - Sucre', '2,90', false, '4+1 du réseau, jusqu’au 31 janvier')}
+  </div><p class="plie">et 7 autres produits de la gamme · Épiphanie, Gamme hivernale <a href="#">tout voir ›</a></p></div>`;
+
+const meilleures = (coches) => `<div class="ipv-src" style="margin-top:4px"><h4>Vos meilleures ventes <small>Halle, 4 dernières semaines</small></h4><div class="ipv-prs">
+  ${pr('croissant', 'Croissant', '1,80', coches.includes('croissant'))}
+  ${pr('pain-chocolat', 'Pain au Chocolat', '1,90', coches.includes('pain-chocolat'))}
+  ${pr('pistolet', 'Pistolet à l’Ancienne', '0,90', false)}
+  ${pr('brownies', 'Brownies', '24,90', coches.includes('brownies'))}
+  ${pr('eclair-chocolat', 'Éclair chocolat', '3,00', false)}
+  ${pr('tarte-fromage', 'Tarte au Fromage', '21,90', false)}
+  </div></div>`;
+
+const cats = (on) => `<div class="cats">${[['Viennoiserie', 21], ['Boulangerie', 26], ['Pâtisserie', 17], ['Tartes', 49], ['Traiteur', 53], ['Quiches', 12], ['Biscuiterie', 12], ['Épicerie', 22]].map(([n, k]) => `<span class="${n === on ? 'on' : ''}">${n}<small>${k}</small></span>`).join('')}</div>`;
+
+let corps, pied, intro = 'Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.';
+if (v === 'apres1') {
+  corps = gamme + `<div class="autre neuf-mark"><div class="ipv-src" style="margin-top:0"><h4 style="color:var(--accent,#8D1D2C)">Un autre produit</h4></div>
+    ${meilleures(['croissant', 'brownies'])}
+    <div class="ipv-src"><h4>Ou une catégorie</h4>
+      <div class="cherche"><span class="c">🔍 Chercher un produit…</span></div>${cats('')}</div>
+    <p class="note">Les produits en vente au webshop de Halle. Photo : celle du webshop.</p></div>`;
+  pied = ['3 produits : 6 posts prêts', 'Créer les posts'];
+} else if (v === 'apres2') {
+  corps = gamme + `<div class="autre neuf-mark"><div class="ipv-src" style="margin-top:0"><h4 style="color:var(--accent,#8D1D2C)">Un autre produit</h4></div>
+    ${meilleures(['croissant'])}
+    <div class="ipv-src"><h4>Ou une catégorie</h4>
+      <div class="cherche"><span class="c">🔍 Chercher un produit…</span></div>${cats('Viennoiserie')}</div>
+    <div class="ipv-src" style="margin-top:12px">
+      <label class="tout on"><input type="checkbox" checked><span>Toute la viennoiserie<small>1 post « La gamme » avec vos 3 plus vendues : Croissant, Pain au Chocolat, Pain au Chocolat Nappé</small></span></label>
+      <div class="ipv-prs">
+      ${pr('croissant', 'Croissant', '1,80', true)}
+      ${pr('pain-chocolat', 'Pain au Chocolat', '1,90', false)}
+      ${pr('pain-chocolat-nappe', 'Pain au Chocolat Nappé', '2,10', false)}
+      ${pr('suisse', 'Suisse', '1,90', false)}
+      ${pr('couque-beurre', 'Couque au Beurre', '1,80', false)}
+      ${pr('huit', 'Huit', '2,20', false)}
+      ${pr('baulus', 'Baulus', '1,80', false)}
+      ${pr('couque-creme', 'Couque à la Crème', '3,50', false)}
+      </div><p class="plie">et 13 autres <a href="#">tout voir ›</a></p></div></div>`;
+  pied = ['2 produits et 1 catégorie : 5 posts prêts', 'Créer les posts'];
+} else if (v === 'apres3') {
+  intro = 'Ce que vous avez demandé, puis la gamme en cours et les campagnes du réseau.';
+  corps = `<div class="ipv-src neuf-mark" style="margin-top:14px"><h4 style="color:var(--accent,#8D1D2C)">Demandés dans le chat <small style="color:var(--muted,#7A7068)">sans prix</small></h4><div class="ipv-prs">
+      ${pr('croissant', 'Croissant', '1,80', true)}
+      ${pr('couque-beurre', 'Couque au Beurre', '1,80', true)}
+      ${pr('couque-creme', 'Couque à la Crème', '3,50', true)}
+    </div></div>` + gamme.replace(/ on"><input type="checkbox" checked/g, '"><input type="checkbox"') +
+    `<div class="autre"><div class="ipv-src" style="margin-top:0"><h4>Un autre produit</h4></div><p class="plie" style="margin-top:0">Vos meilleures ventes, une catégorie ou chercher <a href="#">ouvrir ›</a></p></div>`;
+  pied = ['3 produits : 6 posts prêts · prix éteint', 'Créer les posts'];
+} else {
+  intro = 'Ce que vous avez demandé, puis la gamme en cours et les campagnes du réseau.';
+  corps = `<div class="ipv-src neuf-mark" style="margin-top:14px"><h4 style="color:var(--accent,#8D1D2C)">Demandés dans le chat</h4>
+      <p class="lede" style="font-size:13px">L’agent attend votre réponse : quel pain ?</p></div>` + gamme.replace(/ on"><input type="checkbox" checked/g, '"><input type="checkbox"') +
+    `<div class="autre"><div class="ipv-src" style="margin-top:0"><h4>Un autre produit</h4></div><p class="plie" style="margin-top:0">Vos meilleures ventes, une catégorie ou chercher <a href="#">ouvrir ›</a></p></div>`;
+  pied = ['aucun produit coché', 'Créer les posts'];
+}
+const prixOff = v === 'apres3';
+const reglages = `<div class="pp-ligne" style="margin-top:18px"><button type="button" class="pp-prix${prixOff ? '' : ' is-on'}" role="switch">Prix sur les visuels<span class="t"></span></button><span class="m"> ${prixOff ? '· éteint, comme demandé dans le chat' : '· chaque post peut l’éteindre ensuite'}</span></div>
+  <div class="ipv-var"><span>Variations par produit</span><div class="ipv-seg"><button>1</button><button class="on">2</button><button>3</button></div><span class="m">· ${pied[0]}</span></div>
+  <p class="plie">Mises en page : comme aujourd’hui <a href="#">voir ›</a></p>`;
+document.getElementById('rep').innerHTML = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Réseaux sociaux</span></div>
+  <h2>Que mettent vos posts en avant ?</h2><p class="lede">${intro}</p>${corps}${reglages}
+  <div class="ia-pied-posts"><span>Rien ne part avant « Programmer ».</span><span class="b"><button type="button" class="db-btn prim"${pied[0].startsWith('aucun') ? ' disabled' : ''}>${pied[1]}</button></span></div>`;
+</script>
+</body>
+</html>
