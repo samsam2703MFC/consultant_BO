@@ -67,3 +67,10 @@ droite. Si aucun produit demandé n'a de photo, seule la phrase.
 - **Gestes au banc** : `node panel/docs/maquettes/posts-sans-photo/capturer-code.cjs <banc>`, captures `code-1-liste`,
   `code-2-chat`, `code-3-brief`. Tests : `php panel/bin/tests_assistant_posts.php`, la recette du Social
   (`marketing/app/api/social/bin/tests.php`, la médiathèque).
+
+## Correctif du 12/12/2026 : les promotions et les menus des produits du webshop
+
+Sam, devant « Cannelloni - ricotta & épinards » demandé dans le chat : « pas été récupérer tous les bundles ou promotions
+liés au produit ». La liste ne les donnait qu'aux produits de la gamme et des campagnes ; ceux du webshop n'en avaient pas
+avant « Créer les posts ». Le Marketing les donne maintenant à tous (`sfAbProduits`, `sfAbMenusWebshop`), et le banc le
+vérifie (le croissant du webshop, son bundle et son menu, `code-2-chat`).

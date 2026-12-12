@@ -194,6 +194,26 @@ function socApiShopNorm(array $s, string $source): array
 
 /* --- catalogue ------------------------------------------------------------------------ */
 
+/**
+ * Un nom lu dans TF Buddy, propre (12/12/2026, Sam : « Nettoyer les noms ») : tabulations, retours à la ligne, espaces
+ * insécables et espaces répétés deviennent un seul espace, sans espace au début ni à la fin. « Sucre & Canelle\t\t\t\t »
+ * se lit « Sucre & Canelle ». Rien d'autre ne change (ni casse, ni accents, ni ponctuation).
+ */
+function socNomTfb(?string $s): string
+{
+    return trim((string) preg_replace('/[\h\v]+/u', ' ', (string) $s));
+}
+
+/** Les noms d'une liste du catalogue rendus propres (aussi ceux d'un cache écrit avant le nettoyage). */
+function socNomsTfb(array $items): array
+{
+    return array_map(static function ($x) {
+        if (!is_array($x)) { return $x; }
+        foreach (['name', 'nameNl'] as $k) { if (isset($x[$k]) && is_string($x[$k])) { $x[$k] = socNomTfb($x[$k]); } }
+        return $x;
+    }, $items);
+}
+
 /** Une illustration du design system d'après la catégorie (l'API ne fournit pas de photo). */
 function socIllus(string $cat, string $nom = ''): string
 {
@@ -223,7 +243,7 @@ function socApiCatalogue(bool $forcer = false): array
 {
     $cache = socSetting('tfb_cache_catalogue');
     // v4 : les produits disent s'ils sont vendus sur le webshop et leur catégorie (liens du webshop) ; un prix nul n'est pas un prix.
-    if (!$forcer && is_array($cache) && ($cache['v'] ?? 1) === 4 && ($cache['le'] ?? 0) > time() - 21600 && !empty($cache['items'])) { return $cache['items']; }
+    if (!$forcer && is_array($cache) && ($cache['v'] ?? 1) === 4 && ($cache['le'] ?? 0) > time() - 21600 && !empty($cache['items'])) { return socNomsTfb($cache['items']); }
     try {
         $shop = (string) (socApiShops()[0]['id'] ?? '');
         if ($shop === '') { throw new TfbError('aucune boutique'); }
@@ -242,8 +262,8 @@ function socApiCatalogue(bool $forcer = false): array
             $cat = (string) ($p['category_name'] ?? '');
             if (empty($p['is_active']) || preg_match('/^B\.?2\.?B/i', $cat)) { continue; }
             $prix = is_numeric($p['portion_price'] ?? null) ? (float) $p['portion_price'] : (is_numeric($p['suggested_sale_price'] ?? null) ? (float) $p['suggested_sale_price'] : null);
-            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'kind' => 'produit', 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => (string) $p['name'],
-                'nameNl' => ($nl[(string) $p['id']] ?? '') ?: (string) $p['name'], 'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '',
+            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'kind' => 'produit', 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => socNomTfb((string) $p['name']),
+                'nameNl' => socNomTfb(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']), 'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '',
                 'img' => socIllus($cat, (string) $p['name']), 'gamme' => $cat];
         }
         if (!$items) { throw new TfbError('catalogue vide'); }
