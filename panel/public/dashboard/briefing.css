@@ -5,12 +5,9 @@
  * À l'impression : la feuille seule, une page A4 (page nommée « brf » : les autres pages du dashboard gardent leurs
  * marges d'impression). */
 
-.brf-racine {
-  --ink: #1c1a17; --muted-2: #5c5852; --muted: #7a736a; --faint: #B8B2A8; --table-head: #FBF9F5; --chip: #EDE7DE;
-  --line: #e6e0d8; --row-line: rgba(34, 34, 34, .06); --accent: #8D1D2C; --green: #3f7a52; --prize: #B0792A;
-  --prize-ink: #7A5207; --chart-real: #B03048; --chart-prev: #EBD3D8; --chart-goal: #1B6FA8;
-  padding: 4px 0 32px;
-}
+/* Les couleurs : les jetons du §3 de global.css (--ink, --muted, --line, --accent, --green, --prize, --chart-*…), jamais
+ * une couleur en dur (garde-fou : panel/bin/tests_couleurs_feuilles.php, données couleurs_feuilles/briefing.php). */
+.brf-racine { padding: 4px 0 32px; }
 
 /* --- la barre d'outils (à l'écran seulement) --- */
 .brf-barre { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 210mm; margin: 0 auto 14px; }
@@ -142,7 +139,7 @@
 .brf-edit textarea { resize: vertical; min-height: 70px; }
 .brf-edit input { height: 30px; }
 .brf-ed-n { margin: 2px 0 8px; font-size: 10px; color: var(--muted); text-align: right; }
-.brf-ed-err { margin-top: 8px; font-size: 11px; color: #b3261e; }
+.brf-ed-err { margin-top: 8px; font-size: 11px; color: var(--danger); }
 .brf-ed-act { display: flex; gap: 8px; margin-top: 10px; }
 
 /* --- Présenter : la feuille seule, agrandie à l'écran (plein écran) --- */
