@@ -13,7 +13,7 @@ namespace SuiviFranchise;
  * Le fil d'un dossier, le plus récent d'abord : {fil: [{id, source: cockpit|crm, sens, canal, objet, texte, a, de, statut,
  * smsStatut, par, le, etape}], crmErreur: ?string}. CRM muet ou qui refuse ⇒ le fil du cockpit seul + l'erreur dite.
  */
-function sf_fil_lire(array $dossier): array
+function sf_fil_lire(array $dossier, bool $crm = true): array
 {
     $out = [];
     foreach (sf_fil_lignes([(int) $dossier['id']])[(int) $dossier['id']] ?? [] as $l) {
@@ -22,9 +22,11 @@ function sf_fil_lire(array $dossier): array
             'par' => (string) ($l['par'] ?? ''), 'le' => (string) $l['cree_le'], 'etape' => $l['etape_idx'] === null ? null : (int) $l['etape_idx'], '_n' => (int) $l['id']];
     }
     $erreur = null;
+    if (!$crm) { return sf_fil_trier($out, null, true); }   // un geste n'attend pas le CRM : le fil du cockpit seul
     $depuis = preg_match('/^\d{4}-\d{2}-\d{2}/', (string) ($dossier['signe_le'] ?? ''), $m) === 1 ? '&depuis=' . $m[0] : '';
     try { $r = sf_crm('GET', 'messages?cand=' . (int) $dossier['cand_id'] . $depuis); } catch (\Throwable $e) { $r = null; }
     if ($r === null) { $erreur = 'Le CRM ne répond pas : les réponses reçues ne sont pas affichées.'; }
+    elseif (isset($r['_http']) && (int) $r['_http'] === 409 && ($r['error'] ?? '') === 'homonyme') { $erreur = 'Deux fiches du CRM portent ce nom : les réponses ne peuvent pas être rattachées.'; }
     elseif (isset($r['_http'])) { $erreur = 'Le CRM a refusé la lecture des réponses (HTTP ' . (int) $r['_http'] . ').'; }
     elseif (!isset($r['messages']) || !is_array($r['messages'])) { $erreur = 'Réponse du CRM illisible : les réponses reçues ne sont pas affichées.'; }
     else {
@@ -35,10 +37,16 @@ function sf_fil_lire(array $dossier): array
                 'par' => '', 'le' => (string) ($x['le'] ?? ''), 'etape' => null, '_n' => 0];
         }
     }
+    return sf_fil_trier($out, $erreur, false);
+}
+
+/** Le plus récent d'abord, sans le rang interne. */
+function sf_fil_trier(array $out, ?string $erreur, bool $partiel): array
+{
     usort($out, fn ($a, $b) => [$b['le'], $b['_n']] <=> [$a['le'], $a['_n']]);
     foreach ($out as &$l) { unset($l['_n']); }
     unset($l);
-    return ['fil' => $out, 'crmErreur' => $erreur];
+    return ['fil' => $out, 'crmErreur' => $erreur, 'filPartiel' => $partiel];
 }
 
 function sf_fil_dossier(int $id): ?array
@@ -92,5 +100,5 @@ function sf_fil_ecrire(int $id, array $b): array
         sf_fil($nom, 'sms', 'SMS', $texte . ($envoi === 'envoye' ? '' : "\n\n[Non parti : " . (string) ($r['error'] ?? '') . ']'), $e164, $envoi, $par, 'sortant', ['SMS', 'Message libre'],
             (string) ($r['sid'] ?? ''));
     }
-    return sf_fil_lire(sf_fil_dossier($id) ?? $d) + ['envoi' => $envoi];
+    return sf_fil_lire(sf_fil_dossier($id) ?? $d, false) + ['envoi' => $envoi];
 }

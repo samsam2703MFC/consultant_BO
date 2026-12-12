@@ -356,7 +356,7 @@ function sf_frise(array $d, array $etapes, ?array $cd): array
 }
 
 /** Le dossier, pour l'écran « Le dossier » : identité, étapes, étape courante, countdown, guides, frise (fil : plus tard). */
-function sf_dossier_vue(int $id): ?array
+function sf_dossier_vue(int $id, bool $crm = true): ?array
 {
     ensureSuiviFranchise();
     $st = db()->prepare('SELECT * FROM for_sf_dossiers WHERE id = ?');
@@ -379,7 +379,7 @@ function sf_dossier_vue(int $id): ?array
         'countdown' => $cd,
         'guides' => $guides,
         'frise' => sf_frise($d, $etapes, $cd),
-    ] + sf_fil_lire($d);
+    ] + sf_fil_lire($d, $crm);
 }
 
 /* ---- la liste des dossiers ----------------------------------------------------------------------------------------- */
@@ -501,7 +501,7 @@ function sf_geste(int $id, callable $f, bool $arrete = false): array
         $pdo->commit();
     } catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
     $plus = isset($r['apres']) && is_callable($r['apres']) ? ($r['apres'])() : [];
-    return (sf_dossier_vue($id) ?? []) + (is_array($plus) ? $plus : []);
+    return (sf_dossier_vue($id, false) ?? []) + (is_array($plus) ? $plus : []);
 }
 
 /** Cocher ou décocher une case de l'étape `etape`. */

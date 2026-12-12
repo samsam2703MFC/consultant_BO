@@ -1311,10 +1311,17 @@ $GLOBALS['SF_CRM_FAUX'] = static function (string $m, string $res, ?array $c) {
 };
 $GLOBALS['CORPS'] = ['canal' => 'note', 'texte' => 'Appel avec la banque']; $r = sfRoute('POST', "$u/fil");
 $msg = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'GET'))[0] ?? [];
-$v('fil : note du cockpit + réponse du CRM, du plus récent', $r['envoi'] === 'note' && $r['fil'][0]['source'] === 'crm' && $r['fil'][0]['sens'] === 'entrant' && $r['fil'][1]['texte'] === 'Appel avec la banque'
-    && $r['fil'][1]['par'] === $par && $r['crmErreur'] === null, json_encode($r['fil']));
+$v('fil : POST = fil du cockpit seul, partiel, aucun GET messages', $r['envoi'] === 'note' && $r['filPartiel'] === true && $msg === [] && $r['fil'][0]['texte'] === 'Appel avec la banque' && $r['fil'][0]['par'] === $par && $r['crmErreur'] === null);
+$postNote = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'POST' && $x[1] === 'fil'))[0][2] ?? [];
+$GLOBALS['CRM_APPELS'] = []; $r = sfRoute('GET', "$u/fil");
+$msg = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'GET'))[0] ?? [];
+$v('fil : GET = réponse du CRM, du plus récent, non partiel', $r['filPartiel'] === false && $r['fil'][0]['source'] === 'crm' && $r['fil'][0]['sens'] === 'entrant' && $r['fil'][1]['texte'] === 'Appel avec la banque');
 $v('fil : GET messages = cand + depuis (date de signature), sans sauf', ($msg[1] ?? '') === 'messages?cand=501&depuis=2027-01-15');
-$post = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'POST' && $x[1] === 'fil'))[0][2] ?? [];
+$GLOBALS['CRM_APPELS'] = []; $GLOBALS['CORPS'] = ['etape' => 0, 'k' => 'zz', 'fait' => true]; sfRoute('PUT', "$u/cases");
+$GLOBALS['CORPS'] = ['etape' => 99, 'apercu' => false]; $rg = sfRoute('POST', "$u/valider");
+$v('geste : aucun GET messages (la réponse n\'attend pas le CRM)', array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => str_starts_with($x[1], 'messages'))) === []);
+$GLOBALS['CRM_APPELS'] = []; http_response_code(200);
+$post = $postNote;
 $v('fil : la note est tracée au CRM', ($post['canal'] ?? '') === 'note' && ($post['cand'] ?? 0) === 501 && ($post['tags'] ?? []) === ['Note']);
 $GLOBALS['CORPS'] = ['canal' => 'note', 'texte' => '   ']; sfRoute('POST', "$u/fil");
 $v('fil : texte vide ⇒ 422', http_response_code() === 422); http_response_code(200);
@@ -1354,7 +1361,9 @@ $GLOBALS['SF_CRM_FAUX'] = static fn () => ['error' => 'jeton', '_http' => 403]; 
 $v('fil : refus 4xx du CRM ⇒ erreur dite', str_contains((string) $r['crmErreur'], '403') && count($r['fil']) >= 3);
 // la vue du dossier porte le fil
 $GLOBALS['SF_CRM_FAUX'] = static fn () => ['messages' => []]; $vue = sfRoute('GET', $u);
-$v('vue du dossier : fil et crmErreur', count($vue['fil']) >= 3 && array_key_exists('crmErreur', $vue) && $vue['crmErreur'] === null);
+$v('vue du dossier : fil et crmErreur, non partiel', count($vue['fil']) >= 3 && array_key_exists('crmErreur', $vue) && $vue['crmErreur'] === null && $vue['filPartiel'] === false);
+$GLOBALS['SF_CRM_FAUX'] = static fn () => ['error' => 'homonyme', '_http' => 409]; $r = sfRoute('GET', "$u/fil");
+$v('fil : homonyme au CRM ⇒ erreur nommée', $r['crmErreur'] === 'Deux fiches du CRM portent ce nom : les réponses ne peuvent pas être rattachées.' && count($r['fil']) >= 3);
 Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
 $GLOBALS['SMS'] = []; $GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470', 'erreur' => null, 'via' => 'smsapi', 'id' => 'M1'];
 
