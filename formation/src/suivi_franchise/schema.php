@@ -4,6 +4,10 @@ declare(strict_types=1);
 /**
  * Suivi franchisé — les tables NOUVELLES du domaine (préfixe for_sf_*, for_fmt_designations). Les tables reprises du CRM
  * (countdown, formation, examens, guides) sont créées par le code porté lui-même (Task 2), sous leur nouveau nom.
+ *
+ * Règle : tant que les vues de compatibilité de la migration 008 existent (anciens noms crm_… du groupe SF, jusqu'au plan 4),
+ * une colonne ajoutée à une table for_* renommée doit être NULL ou avoir un DEFAULT — les vues sont « SELECT * » figées à
+ * leur création et le CRM insère par elles sans connaître la nouvelle colonne.
  */
 
 /** Crée les cinq tables ; sans effet les fois suivantes (`$refaire` : les tests, après avoir retiré les tables). */
@@ -80,7 +84,7 @@ function ensureSuiviFranchise(bool $refaire = false): void
     Db::exec('CREATE TABLE IF NOT EXISTS for_sf_traductions (
         h CHAR(64) NOT NULL,
         lang CHAR(2) NOT NULL,
-        txt TEXT NOT NULL,
+        txt MEDIUMTEXT NOT NULL,
         origine VARCHAR(10) NOT NULL DEFAULT \'ia\',
         src MEDIUMTEXT NULL,
         par VARCHAR(160) NULL,
