@@ -4416,7 +4416,16 @@
   de commerçant » (notion disparue en 2018), « article 11 (Cession du Contrat) » (l'article 11 s'intitule Agrément –
   Préemption), « redevance marketing / publicitaire » (8.2.3), « Prestations » (une fois), le renvoi « point 2-2 » des
   dirigeants (2-1). Toujours à faire relire par un juriste néerlandophone.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (69) + `DIP_ANCIENS`
+- **Version 70 : le contrat suit l'annexe 19** (client, 12 déc. 2026 : « aligner le contrat » — l'annexe 19 du DIP v66
+  disait « constitue avant sa formation initiale (article 4.1.1 du Contrat) », ce que l'article 4.1.1 ne disait pas) :
+  contrat **4.1.1** (Obligations du Franchisé) — la formation initiale ne commence qu'une fois la société constituée et
+  immatriculée à la BCE et les six documents de l'annexe 19 remis au Franchiseur (lettre de mission de l'expert-comptable,
+  plan financier, offre de crédit, statuts puis acte, attestation de dépôt des capitaux propres, extrait BCE) ; à défaut, le
+  Franchiseur peut reporter la formation, report qui ne lui est pas imputable. **Art. 20** (société en formation) — le
+  Franchisé s'engage à la faire constituer et immatriculer avant le début de la formation initiale (les clauses « à défaut
+  d'immatriculation » restent). Ce sont les mêmes six documents que les cases requises du parcours
+  (`JALONS_SOCIETE_2026_12`). FR + NL (NL à relire), à faire relire par l'avocat. Un contrat déjà généré garde son texte.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (70) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
