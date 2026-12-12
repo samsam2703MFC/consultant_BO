@@ -113,8 +113,11 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       if (!auDip && !docs.dip && !docs.contrat && !ds.length && !cdn) return
       const dipGenere = jour(docs.dip)
       const remise = (dipIdx >= 0 && i > dipIdx ? jour(dateEtape(c, dipIdx)) : null) ?? dateFr(suivi?.remise?.[c.name])
-      const estSigne = aSigne(c, sigIdx >= 0 ? sigIdx : null)
-      const signe = estSigne && sigIdx >= 0 ? jour(dateEtape(c, sigIdx)) : null
+      // Signé = l'étape « Signature » validée, ou le contrat signé (DocuSign) déposé (la règle de l'assistant franchisé).
+      const etapeSignee = aSigne(c, sigIdx >= 0 ? sigIdx : null)
+      const ctrDepose = suivi?.pieces?.[c.name]?.['contrat-docusign'] ?? null
+      const estSigne = etapeSignee || !!ctrDepose
+      const signe = etapeSignee && sigIdx >= 0 ? jour(dateEtape(c, sigIdx)) : ctrDepose ? jour(ctrDepose.le) : null
       let fin: Date | null = null
       if (sigIdx >= 0 && stages[sigIdx]) fin = delaiEtape(stages[sigIdx], c, sigIdx)?.des ?? null
       if (!fin && remise) fin = finDelaiDip(remise)
