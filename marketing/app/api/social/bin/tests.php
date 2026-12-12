@@ -1281,8 +1281,11 @@ $abRep = [200, ['humeur' => $abHum, 'portrait' => '<svg/>', 'phrase' => 'Voilà 
 TroopCm::$transport = static function (array $corps) use (&$abAppels, &$abRep): array { $abAppels[] = $corps; return $abRep; };
 [$code, $abP] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abC, $abA, $abB], 'idee' => 'les fêtes']);
 $abPr = $abP['propositions'] ?? [];
+// Triés par date : C est dans une autre semaine que A et B, avant ou après selon le jour où la recette tourne (le 12/12/2026,
+// un samedi, la semaine en cours n'avait plus que le dimanche : C venait avant).
+$abTries = [$abA, $abB, $abC]; sort($abTries);
 check('ses propositions : la demande part à Troop pour CETTE boutique (id, nom), les jours triés, l’idée', $code === 200 && ($abAppels[0]['op'] ?? '') === 'proposer'
-    && ($abAppels[0]['boutique']['id'] ?? '') === '4' && $abAppels[0]['demande']['jours'] === [$abA, $abB, $abC] && $abAppels[0]['demande']['idee'] === 'les fêtes', json_encode([$code, $abP['error'] ?? null]));
+    && ($abAppels[0]['boutique']['id'] ?? '') === '4' && $abAppels[0]['demande']['jours'] === $abTries && $abAppels[0]['demande']['idee'] === 'les fêtes', json_encode([$code, $abP['error'] ?? null, $abAppels[0]['demande']['jours'] ?? null, $abTries]));
 check('relues : un post par jour, le modèle à texte libre écarté ; la remise (70 %) et l’offre inventées tombent, au modèle sans promotion (11/12/2026)', count($abPr) === 3 && $abPr[1]['remise'] === null
     && $abPr[1]['modele'] === 'fp-produit' && $abPr[2]['modele'] === 'fp-produit' && $abPr[2]['offre'] === null && $abPr[0]['erreurs'] === [] && !str_contains(json_encode($abPr), 'texte libre à -70'), json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $abPr)));
 $abImg = (string) base64_decode(substr((string) ($abPr[0]['image'] ?? ''), strlen('data:image/jpeg;base64,')));
