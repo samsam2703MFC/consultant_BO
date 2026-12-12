@@ -1,0 +1,388 @@
+{
+  "aConfirmer": [
+    "Photos (Halle, 12/12/2026, lecture seule, seuls les GET passent) : les « À faire » du Community manager, l’écran des produits des posts prêts (gamme Noël & Nouvel An cochée par défaut), les mises en page et les interrupteurs, les modèles de brief du réseau, la question « Une promotion ? » (Cougnou 4+1 lu dans TF Buddy), le brief rempli depuis « La gamme du moment » (3 posts), la bulle du budget IA. Les chiffres de Halle sont sur les photos ; le texte n’en reprend que comme exemples dits « à Halle ».",
+    "Pas de capture de l’onglet « Réseaux sociaux » : l’espace boutique du Marketing s’ouvre par un POST (/dashboard/social/ouvrir), bloqué en lecture seule ; à l’écran : « L’espace boutique ne s’ouvre pas ». Pas de capture non plus des posts prêts, du calendrier, du tiroir (POST …/posts/prets et …/apercu), ni d’une affiche ou d’« En faire un post » (une question à l’agent, puis POST …/affiche). Ces parties sont décrites d’après le code en ligne (dashboard.js, blocs IPV, IAB, affiche).",
+    "PROBLÈME en ligne : « Mes modèles » ne se lit pas à Halle (« Vos modèles ne se lisent pas pour l’instant. ») : GET /assistant/magasin/posts/briefs répond « Call to undefined function ep_assistant_posts_briefs() » — panel/src/assistant_briefs.php n’est chargé par aucun require (ni shared/public/api/index.php, ni assistant_magasin.php). L’article décrit « Mes modèles » d’après le code ; à corriger avant publication ?",
+    "« En faire un post » : à Halle ce jour-là, le calendrier du Marketing ne dit rien de « Avec Trooper » (affiches absent) : le bouton n’apparaîtrait pas. Décrit d’après le code.",
+    "Les règles citées comme exemple (entre 07:00 et 20:00, 3 posts par semaine, 24 h d’avance, validation « jamais ») et les deux dark posts (« Coup de pouce » 80 €, 3 jours, 8 km ; « Temps fort » 160 €, 7 jours, 15 km) sont celles que le Marketing rend pour Halle le 12/12/2026 ; elles se règlent au réseau et peuvent changer.",
+    "Recouvrements : 0.0.36 « Le dashboard : l’Assistant » (art-dash-assistant) décrit l’écran d’avant (Mr. Pierre, le Coach, Bilan/Conversation) : il est dépassé par l’équipe des agents et devrait être revu ; ici on ne reprend que le Community manager. 0.0.80 « Le dashboard : Marketing » cite Réseaux sociaux dans le rail sans le décrire : pas de doublon. 0.0.07 « Communication locale & réseaux sociaux du franchisé » (le cadre contractuel, Agorapulse, au moins une publication locale par semaine) : renvoi seulement, rien de répété.",
+    "Classement : sous-catégorie D3.2 (Communication Digitale) ; formation FO-43 (Communication locale & réseaux sociaux franchisé) ; compétences C-WEB.Pilotage et C-PILOTAGE.Vente. C-MKT.Digital, nommé par la sous-catégorie D3.2, n’est pas dans la liste « competences » du référentiel : écarté. Durée (« 15 min ») estimée.",
+    "NL : traduction de travail, à relire."
+  ],
+  "id": "art-dash-reseaux",
+  "code": "",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "15 min de lecture, avec l’Assistant IA ouvert sur le Community manager",
+  "titre": {
+    "fr": "Le dashboard : Réseaux sociaux et le community manager (posts prêts, brief, affiches)",
+    "nl": "Het dashboard: Réseaux sociaux en de community manager (kant-en-klare posts, brief, affiches)"
+  },
+  "objectif": {
+    "fr": "Trouver Réseaux sociaux chez le Community manager de l’Assistant IA, préparer des posts aux modèles de la marque (posts prêts ou brief), les placer au calendrier et les programmer, composer une affiche et en faire un post, en suivant le budget IA du mois.",
+    "nl": "Réseaux sociaux terugvinden bij de Community manager van de Assistant IA, posts voorbereiden volgens de modellen van het merk (kant-en-klare posts of brief), ze in de kalender plaatsen en programmeren, een affiche laten maken en er een post van maken, met oog op het AI-budget van de maand."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12), à l’ordinateur. À lire avec « Le dashboard : Marketing » (0.0.80) ; le cadre de la communication locale est dans 0.0.07.",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12), aan de computer. Te lezen met « Le dashboard : Marketing » (0.0.80); het kader van de lokale communicatie staat in 0.0.07."
+  },
+  "classement": {
+    "souscat": "D3.2",
+    "phases": [
+      "ouverture",
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-WEB.Pilotage",
+      "C-PILOTAGE.Vente"
+    ],
+    "formations": [
+      "FO-43"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Réseaux sociaux, chez le community manager",
+        "nl": "Réseaux sociaux, bij de community manager"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Où se trouve Réseaux sociaux",
+            "nl": "Waar Réseaux sociaux staat"
+          },
+          "texte": {
+            "fr": "Au dashboard, « Réseaux sociaux » (rail › Marketing) ouvre « Assistant IA » › « Community manager » › onglet « Réseaux sociaux ».\nUn bouton « Créer un post » d’un agent mène au même endroit, sur l’onglet « Créer un post ».\nL’onglet porte l’espace boutique du Marketing : « Calendrier », « Vues et abonnés », « Suivi », « Commentaires », « Messages », « Avis Google », « Créer un post », « Publicités », « Instagram ».\nLes deux autres onglets du community manager : « Sa réponse » et « À faire · N ».\nAu téléphone, ou si l’Assistant IA n’est pas ouvert pour le magasin : la page Réseaux sociaux d’avant.",
+            "nl": "In het dashboard opent « Réseaux sociaux » (rail › Marketing) « Assistant IA » › « Community manager » › tabblad « Réseaux sociaux ».\nEen knop « Créer un post » van een agent leidt naar dezelfde plek, op het tabblad « Créer un post ».\nHet tabblad toont de winkelruimte van Marketing: « Calendrier », « Vues et abonnés », « Suivi », « Commentaires », « Messages », « Avis Google », « Créer un post », « Publicités », « Instagram ».\nDe twee andere tabbladen van de community manager: « Sa réponse » en « À faire · N ».\nOp de telefoon, of als de Assistant IA niet open is voor de winkel: de vroegere pagina Réseaux sociaux."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "« Préparer mes posts »",
+            "nl": "« Préparer mes posts »"
+          },
+          "texte": {
+            "fr": "Onglet « À faire » : en dernier, « Préparer les posts des prochains jours » et le bouton « Préparer mes posts › ».\nLe community manager propose ; le franchisé programme d’un clic.\nTextes et visuels : les modèles de la marque. Aucun texte libre n’entre dans un post.\nLe community manager reste à son poste : une question d’un autre métier passe au collègue, et la réponse le dit.\nAu téléphone, on lit « à l’ordinateur » : les posts se préparent à l’ordinateur.",
+            "nl": "Tabblad « À faire »: als laatste « Préparer les posts des prochains jours » en de knop « Préparer mes posts › ».\nDe community manager stelt voor; de franchisenemer programmeert met één klik.\nTeksten en visuals: de modellen van het merk. Geen enkele vrije tekst komt in een post.\nDe community manager blijft bij zijn vak: een vraag over een ander vak gaat naar de collega, en het antwoord zegt het.\nOp de telefoon staat « à l’ordinateur »: posts worden aan de computer voorbereid."
+          },
+          "critique": false,
+          "photo": "art-dash-reseaux-agent.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Les posts prêts",
+        "nl": "De kant-en-klare posts"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Choisir les produits",
+            "nl": "De producten kiezen"
+          },
+          "texte": {
+            "fr": "« Préparer mes posts » ouvre, dans « Sa réponse » : « Que mettent vos posts en avant ? ».\nSeulement les produits de la gamme en cours et des campagnes du réseau, avec leur prix ; trois sont cochés d’office.\nSous un produit : sa promotion du réseau et ses dates, ou « 1 menu TF Buddy ».\nUn autre produit n’a pas de post ici ; « Créer un post » des Réseaux sociaux reste ouvert à tout produit.",
+            "nl": "« Préparer mes posts » opent in « Sa réponse »: « Que mettent vos posts en avant ? ».\nAlleen de producten van het lopende gamma en van de campagnes van het netwerk, met hun prijs; drie zijn standaard aangevinkt.\nOnder een product: zijn promotie van het netwerk en de data, of « 1 menu TF Buddy ».\nEen ander product heeft hier geen post; « Créer un post » van Réseaux sociaux blijft open voor elk product."
+          },
+          "critique": false,
+          "photo": "art-dash-reseaux-produits.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Mises en page, prix, promotions, variations",
+            "nl": "Lay-outs, prijs, promoties, variaties"
+          },
+          "texte": {
+            "fr": "« Mises en page » : dix, toutes cochées d’office (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L’étiquette, La sélection, La promotion, Le mot du boulanger, Le rendez-vous).\n« La gamme » : un post pour deux ou trois produits cochés d’une même gamme ou campagne.\n« Prix sur les visuels » éteint : ni prix au visuel ni dans le texte ; « Le prix » est alors laissée de côté.\n« Un post avec la promotion ou le menu de TF Buddy » : un post de plus par produit qui en a un.\n« Variations par produit » : 1, 2 ou 3. La ligne dit le compte (ex. « 7 posts prêts »).\n« Créer les posts ». Ou « Dites-moi plutôt ce que vous voulez : le brief › ».",
+            "nl": "« Mises en page »: tien, standaard allemaal aangevinkt (Vitrine, Plein cadre, Le prix, Deux tons, La gamme, L’étiquette, La sélection, La promotion, Le mot du boulanger, Le rendez-vous).\n« La gamme »: één post voor twee of drie aangevinkte producten van hetzelfde gamma of dezelfde campagne.\n« Prix sur les visuels » uit: geen prijs op de visual en niet in de tekst; « Le prix » valt dan weg.\n« Un post avec la promotion ou le menu de TF Buddy »: één post extra per product dat er een heeft.\n« Variations par produit »: 1, 2 of 3. De regel geeft het aantal (bv. « 7 posts prêts »).\n« Créer les posts ». Of « Dites-moi plutôt ce que vous voulez : le brief › »."
+          },
+          "critique": false,
+          "photo": "art-dash-reseaux-mises.jpg",
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Retoucher les posts prêts",
+            "nl": "De kant-en-klare posts bijwerken"
+          },
+          "texte": {
+            "fr": "« Vos posts sont prêts » : « Une mise en page, le prix, un fond et une promotion d’un clic, puis placez-les au calendrier. »\nSur chaque post : la mise en page (un schéma par mise en page), un fond (Crème, Ruby, Abricot, Noir), l’interrupteur « Prix », le menu « Promo ▾ ».\n« Promo ▾ » : « Aucune promotion » d’abord, puis les promotions du réseau et les « Menus TF Buddy » du produit ; une promotion hors du jour du post est éteinte.\nChaque clic redessine le post au Marketing.\n« Retirer », « Plus de variations », « ‹ Les produits », « Au calendrier › ».",
+            "nl": "« Vos posts sont prêts »: « Une mise en page, le prix, un fond et une promotion d’un clic, puis placez-les au calendrier. »\nOp elke post: de lay-out (een schema per lay-out), een achtergrond (Crème, Ruby, Abricot, Noir), de schakelaar « Prix », het menu « Promo ▾ ».\n« Promo ▾ »: eerst « Aucune promotion », dan de promoties van het netwerk en de « Menus TF Buddy » van het product; een promotie buiten de dag van de post staat uit.\nElke klik laat de post opnieuw tekenen door Marketing.\n« Retirer », « Plus de variations », « ‹ Les produits », « Au calendrier › »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Au calendrier, puis programmer",
+        "nl": "In de kalender, dan programmeren"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Poser un post à un jour",
+            "nl": "Een post op een dag zetten"
+          },
+          "texte": {
+            "fr": "« Au calendrier » : les trois semaines à venir, du lundi au dimanche.\nUn jour fermé dit pourquoi (ex. « trop proche ») ; un jour qui a déjà un post dit « déjà prévu ».\nUn clic sur un jour ouvert, puis « … : quel post ? » : on choisit un post prêt. Un même post peut aller à deux jours.\nLe tiroir « Le post du … » s’ouvre : « les règles du réseau s’appliquent ».",
+            "nl": "« Au calendrier »: de drie komende weken, van maandag tot zondag.\nEen gesloten dag zegt waarom (bv. « trop proche »); een dag die al een post heeft, zegt « déjà prévu ».\nEén klik op een open dag, dan « … : quel post ? »: je kiest een kant-en-klare post. Eenzelfde post kan op twee dagen.\nDe lade « Le post du … » gaat open: « les règles du réseau s’appliquent »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Le tiroir : post ou dark post",
+            "nl": "De lade: post of dark post"
+          },
+          "texte": {
+            "fr": "« Modèle du réseau », « Produit », « Promotion ou menu de TF Buddy » (une liste, rien à taper), « Texte » (le texte du modèle, lu), « Visuel » (mise en page et fond).\n« Quand et où » : l’heure et Facebook / Instagram, dans les règles du réseau (à Halle : « Entre 07:00 et 20:00 · 3 posts par semaine · 24 h d’avance au moins. »).\nEn dernier, « Post ou dark post ». « Dark post » : « une publicité seule, pas sur le mur », Facebook seul, compté au quota.\nLe dark post choisit une option (à Halle : « Coup de pouce », « Temps fort ») ; il est « Pris au budget IA du mois de la boutique » ; s’il ne part pas, le montant revient.\n« Mettre au … » pose le post ; « Annuler » rend l’état d’avant. Rien ne part ici.",
+            "nl": "« Modèle du réseau », « Produit », « Promotion ou menu de TF Buddy » (een lijst, niets te typen), « Texte » (de tekst van het model, alleen lezen), « Visuel » (lay-out en achtergrond).\n« Quand et où »: het uur en Facebook / Instagram, binnen de regels van het netwerk (in Halle: « Entre 07:00 et 20:00 · 3 posts par semaine · 24 h d’avance au moins. »).\nAls laatste « Post ou dark post ». « Dark post »: « une publicité seule, pas sur le mur », alleen Facebook, telt mee in het quotum.\nDe dark post kiest een optie (in Halle: « Coup de pouce », « Temps fort »); hij wordt « Pris au budget IA du mois de la boutique »; vertrekt hij niet, dan komt het bedrag terug.\n« Mettre au … » zet de post; « Annuler » zet alles terug zoals voordien. Hier vertrekt niets."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "« Programmer les N posts » : le clic du franchisé",
+            "nl": "« Programmer les N posts »: de klik van de franchisenemer"
+          },
+          "texte": {
+            "fr": "Le pied du calendrier dit combien de posts sont posés et le quota de la semaine.\n« Programmer les N posts » (ou « Programmer le post ») : le clic du franchisé, pour tout le lot. L’agent ne programme jamais seul.\nSous chaque jour : « programmé », « à valider » (envoyé au réseau) ou la raison d’un refus.\nSans réponse : « Pas de réponse du serveur : issue incertaine. Regardez le calendrier des Réseaux sociaux avant de recommencer. » Rien n’est renvoyé.\nAprès : « D’autres posts » ou « Voir le calendrier › ».",
+            "nl": "Onderaan de kalender staat hoeveel posts geplaatst zijn en het quotum van de week.\n« Programmer les N posts » (of « Programmer le post »): de klik van de franchisenemer, voor het hele pakket. De agent programmeert nooit alleen.\nOnder elke dag: « programmé », « à valider » (naar het netwerk gestuurd) of de reden van een weigering.\nZonder antwoord: « Pas de réponse du serveur : issue incertaine. Regardez le calendrier des Réseaux sociaux avant de recommencer. » Niets wordt opnieuw verstuurd.\nDaarna: « D’autres posts » of « Voir le calendrier › »."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Le brief des posts",
+        "nl": "De brief van de posts"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Partir d’un modèle",
+            "nl": "Vertrekken van een model"
+          },
+          "texte": {
+            "fr": "Le lien « le brief › » (ou une demande de posts écrite à l’agent) ouvre « Le brief de vos posts ».\nÀ gauche, l’agent : « Partir d’un modèle » ou « Posez-moi les questions ».\n« Les modèles du réseau » (réglés par la marque), une campagne du réseau, et « Mes modèles » du magasin (12 au plus).\nChaque carte dit le but, les produits, le prix, la promotion, le rythme et combien de posts « cette fois ».\nUn clic, puis « Partir de « … » » : le brief se remplit ; l’agent ne demande que ce qui manque.",
+            "nl": "De link « le brief › » (of een vraag om posts aan de agent) opent « Le brief de vos posts ».\nLinks de agent: « Partir d’un modèle » of « Posez-moi les questions ».\n« Les modèles du réseau » (ingesteld door het merk), een campagne van het netwerk, en « Mes modèles » van de winkel (maximaal 12).\nElke kaart geeft het doel, de producten, de prijs, de promotie, het ritme en hoeveel posts « cette fois ».\nEén klik, dan « Partir de « … » »: de brief vult zich; de agent vraagt alleen wat ontbreekt."
+          },
+          "critique": false,
+          "photo": "art-dash-reseaux-modeles.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Les questions de l’agent",
+            "nl": "De vragen van de agent"
+          },
+          "texte": {
+            "fr": "Une question à la fois, une réponse d’un clic.\nLe but : six (faire venir du monde en magasin, vendre plus d’un produit, faire connaître une promotion, montrer la gamme du moment, annoncer un événement, remplir les jours calmes) ; il décide des jours préférés.\nLes produits : la gamme en cours et les campagnes du réseau, ou « Choisissez pour moi ».\nLe prix : « Avec le prix » ou « Sans prix ».\n« Une promotion ? » : seulement ce que TF Buddy a pour ces produits, ou « Celles de TF Buddy, au jour de chaque post », ou « Non ». Rien : « Pas de promotion ni de menu en ce moment pour ces produits. »\nCombien, quand : 1 à 3 semaines, 1 à 3 par semaine. Le style : les mises en page en 4:5, ou « Au choix de l’agent ».",
+            "nl": "Eén vraag tegelijk, een antwoord met één klik.\nHet doel: zes (volk naar de winkel brengen, meer van een product verkopen, een promotie bekendmaken, het gamma van het moment tonen, een evenement aankondigen, de rustige dagen vullen); het bepaalt de voorkeursdagen.\nDe producten: het lopende gamma en de campagnes van het netwerk, of « Choisissez pour moi ».\nDe prijs: « Avec le prix » of « Sans prix ».\n« Une promotion ? »: alleen wat TF Buddy heeft voor die producten, of « Celles de TF Buddy, au jour de chaque post », of « Non ». Niets: « Pas de promotion ni de menu en ce moment pour ces produits. »\nHoeveel, wanneer: 1 tot 3 weken, 1 tot 3 per week. De stijl: de lay-outs in 4:5, of « Au choix de l’agent »."
+          },
+          "critique": true,
+          "photo": "art-dash-reseaux-promo.jpg",
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Le calcul, puis « Proposer les N posts »",
+            "nl": "De berekening, dan « Proposer les N posts »"
+          },
+          "texte": {
+            "fr": "À droite, le brief se remplit ; « changer » sur chaque ligne.\nLe nombre de posts = rythme × semaines, borné par les places du quota du réseau, 9 au plus (ex. « 2 par semaine × 2 semaines = 4 », une seule place cette semaine : 3 posts).\n« Enregistrer comme modèle » le garde dans « Mes modèles ».\n« Proposer les N posts » : l’agent prépare les posts ; le brief est rappelé au-dessus, « Changer le brief ».\nSous chaque post : « Une autre idée », « Retirer » ; puis « Programmer les N posts », toujours le clic du franchisé.",
+            "nl": "Rechts vult de brief zich; « changer » op elke regel.\nHet aantal posts = ritme × weken, begrensd door de plaatsen in het quotum van het netwerk, maximaal 9 (bv. « 2 par semaine × 2 semaines = 4 », één plaats deze week: 3 posts).\n« Enregistrer comme modèle » bewaart hem in « Mes modèles ».\n« Proposer les N posts »: de agent maakt de posts klaar; de brief staat erboven, « Changer le brief ».\nOnder elke post: « Une autre idée », « Retirer »; dan « Programmer les N posts », altijd de klik van de franchisenemer."
+          },
+          "critique": false,
+          "photo": "art-dash-reseaux-brief.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Les affiches et le budget IA",
+        "nl": "De affiches en het AI-budget"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Une affiche A4, A3 ou A1",
+            "nl": "Een affiche A4, A3 of A1"
+          },
+          "texte": {
+            "fr": "On demande une affiche au Community manager, par écrit (vitrine, comptoir, porte) ; A4 si le format n’est pas dit.\n« Je compose votre affiche … » : au design system de la marque, une à deux minutes.\nL’affiche : format (A4 210 × 297 mm, A3 297 × 420 mm, A1 594 × 841 mm), « Télécharger le PDF », les autres formats.\nPour la retoucher, on le dit à gauche ; « Une autre version ».\nRien n’est imprimé ni publié : on télécharge, on imprime. Au téléphone : à l’ordinateur.",
+            "nl": "Je vraagt de Community manager schriftelijk om een affiche (etalage, toonbank, deur); A4 als het formaat niet gezegd wordt.\n« Je compose votre affiche … »: volgens het design system van het merk, een à twee minuten.\nDe affiche: formaat (A4 210 × 297 mm, A3 297 × 420 mm, A1 594 × 841 mm), « Télécharger le PDF », de andere formaten.\nOm ze bij te werken, zeg je het links; « Une autre version ».\nNiets wordt gedrukt of gepubliceerd: je downloadt, je drukt af. Op de telefoon: aan de computer."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "« En faire un post »",
+            "nl": "« En faire un post »"
+          },
+          "texte": {
+            "fr": "Sous l’affiche, « En faire un post », seulement si le réseau ouvre « Avec Trooper ».\nL’affiche devient un post au format des réseaux (4:5), avec trois textes au choix : rien à taper.\n« Quel jour ? » : un jour du calendrier des posts ; l’heure, les réseaux et la validation sont ceux des règles du réseau.\n« Programmer ce post » : le clic du franchisé. Jamais deux posts pour une même affiche.\nAprès : le jour, l’heure et les réseaux en vert, puis « Voir dans Réseaux sociaux › ».",
+            "nl": "Onder de affiche « En faire un post », alleen als het netwerk « Avec Trooper » openzet.\nDe affiche wordt een post in het formaat van sociale media (4:5), met drie teksten om uit te kiezen: niets te typen.\n« Quel jour ? »: een dag van de postkalender; het uur, de netwerken en de validatie volgen de regels van het netwerk.\n« Programmer ce post »: de klik van de franchisenemer. Nooit twee posts voor dezelfde affiche.\nDaarna: de dag, het uur en de netwerken in het groen, dan « Voir dans Réseaux sociaux › »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Le budget IA du mois",
+            "nl": "Het AI-budget van de maand"
+          },
+          "texte": {
+            "fr": "En haut de l’équipe : « Budget IA », une barre et « reste … € sur 500 € ».\nAu survol, le détail : « Questions aux agents », « Posts écrits avec Trooper », « Publicité des posts », « Voix et écoute », « Affiches » ; il repart le 1ᵉʳ du mois.\nLe magasin le lit ; il ne le règle pas. Le montant passe en or à 20 % ou moins.\nÉpuisé : « Budget IA de … épuisé » ; les questions et les affiches sont fermées jusqu’au 1ᵉʳ ; les à-faire et « Mes modèles » restent.",
+            "nl": "Bovenaan het team: « Budget IA », een balk en « reste … € sur 500 € ».\nBij aanwijzen het detail: « Questions aux agents », « Posts écrits avec Trooper », « Publicité des posts », « Voix et écoute », « Affiches »; het begint opnieuw op de 1ste van de maand.\nDe winkel leest het; hij stelt het niet in. Het bedrag wordt goud bij 20 % of minder.\nOp: « Budget IA de … épuisé »; de vragen en de affiches zijn dicht tot de 1ste; de taken en « Mes modèles » blijven."
+          },
+          "critique": true,
+          "photo": "art-dash-reseaux-budget.jpg",
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Rien ne part sans le clic du franchisé : « Programmer les N posts » et « Programmer ce post » sont ses gestes ; l’agent ne programme jamais seul. Une issue incertaine se vérifie au calendrier des Réseaux sociaux avant de recommencer.",
+      "nl": "Niets vertrekt zonder de klik van de franchisenemer: « Programmer les N posts » en « Programmer ce post » zijn zijn handelingen; de agent programmeert nooit alleen. Een onzekere afloop wordt in de kalender van Réseaux sociaux nagekeken voor je opnieuw begint."
+    },
+    {
+      "fr": "Rien d’inventé : une promotion ou un menu vient de TF Buddy, ou rien. Une promotion se crée au réseau, pas ici ; les textes et visuels sont ceux des modèles de la marque.",
+      "nl": "Niets verzonnen: een promotie of een menu komt uit TF Buddy, of er is niets. Een promotie wordt door het netwerk aangemaakt, niet hier; de teksten en visuals zijn die van de modellen van het merk."
+    },
+    {
+      "fr": "Le quota de la semaine, les heures et la validation sont ceux du réseau ; les posts écrits, les affiches et les dark posts sont pris au budget IA du mois du magasin.",
+      "nl": "Het quotum van de week, de uren en de validatie zijn die van het netwerk; geschreven posts, affiches en dark posts worden van het AI-budget van de maand van de winkel genomen."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Les posts sont au calendrier. Qui les programme ?",
+        "nl": "De posts staan in de kalender. Wie programmeert ze?"
+      },
+      "choix": {
+        "fr": [
+          "Le community manager, seul, à l’heure prévue",
+          "Le franchisé, d’un clic sur « Programmer les N posts »",
+          "Le réseau, après validation"
+        ],
+        "nl": [
+          "De community manager, alleen, op het geplande uur",
+          "De franchisenemer, met één klik op « Programmer les N posts »",
+          "Het netwerk, na validatie"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "D’où vient la promotion d’un post préparé par le community manager ?",
+        "nl": "Waar komt de promotie van een post vandaan die de community manager voorbereidt?"
+      },
+      "choix": {
+        "fr": [
+          "D’une remise tapée dans le tiroir",
+          "D’une idée de l’agent",
+          "De TF Buddy seulement : une promotion ou un menu, sinon rien"
+        ],
+        "nl": [
+          "Van een korting getypt in de lade",
+          "Van een idee van de agent",
+          "Alleen uit TF Buddy: een promotie of een menu, anders niets"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Quels produits les posts prêts proposent-ils ?",
+        "nl": "Welke producten stellen de kant-en-klare posts voor?"
+      },
+      "choix": {
+        "fr": [
+          "Ceux de la gamme en cours et des campagnes du réseau",
+          "Tous les produits du catalogue",
+          "Les meilleures ventes de la semaine"
+        ],
+        "nl": [
+          "Die van het lopende gamma en van de campagnes van het netwerk",
+          "Alle producten van de catalogus",
+          "De best verkochte producten van de week"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Le budget IA du mois est épuisé. Que reste-t-il ouvert ?",
+        "nl": "Het AI-budget van de maand is op. Wat blijft open?"
+      },
+      "choix": {
+        "fr": [
+          "Les questions à l’agent et les affiches",
+          "Rien : l’Assistant IA se ferme",
+          "Les à-faire des agents et « Mes modèles »"
+        ],
+        "nl": [
+          "De vragen aan de agent en de affiches",
+          "Niets: de Assistant IA sluit",
+          "De taken van de agenten en « Mes modèles »"
+        ]
+      },
+      "bonne": 2
+    }
+  ]
+}

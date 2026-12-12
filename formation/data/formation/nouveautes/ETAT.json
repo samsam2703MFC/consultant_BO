@@ -553,9 +553,11 @@
         "9682e706 Mise en ligne : texte des posts en promotion (Marketing) et carte des posts prêts (2026-12-11T07:47:59Z)",
         "5165ab4b Posts prêts et brief : plus de promotion inventée, les menus de TF Buddy (2026-12-11T07:48:33Z)"
       ],
-      "etat": "a_rediger",
+      "etat": "redige",
       "proposeLe": "2026-12-05",
-      "note": "à rédiger avec les mises en ligne du 10/12 (affiches A4/A3/A1, « En faire un post », posts prêts et leurs six mises en page, posts retirés hors module)"
+      "note": "à rédiger avec les mises en ligne du 10/12 (affiches A4/A3/A1, « En faire un post », posts prêts et leurs six mises en page, posts retirés hors module)",
+      "fichier": "data/formation/nouveautes/art-dash-reseaux.json",
+      "redigeLe": "2026-12-12"
     },
     {
       "n": 28,
