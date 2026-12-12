@@ -1,0 +1,48 @@
+name: Effacer un candidat (test)
+
+# Efface un candidat de TEST par son adresse e-mail, avec LA MÊME règle que le
+# bouton « Effacer ce candidat (RGPD) » de la fiche (candidat_effacement de
+# l'API du CRM) : toutes les fiches de l'adresse et leur parcours. Le mode
+# « simulation » (défaut) ne fait que lister ce qui partirait. Le script
+# (tools/effacer-candidat.php) part par stdin — aucun fichier déposé.
+# À lancer à la main : Actions → « Effacer un candidat (test) » → Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Adresse e-mail du candidat de test"
+        required: true
+      mode:
+        description: "simulation = lister seulement · effacer = effacer vraiment"
+        type: choice
+        default: simulation
+        options: [simulation, effacer]
+
+jobs:
+  effacer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lister / effacer le candidat
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          EMAIL: ${{ inputs.email }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Seuls les caractères d'une adresse atteignent la ligne de commande distante.
+          E=$(printf '%s' "$EMAIL" | tr -cd 'A-Za-z0-9@._+-' | cut -c1-190)
+          M=$([ "$MODE" = "effacer" ] && echo effacer || echo simulation)
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$E' '$M'" < tools/effacer-candidat.php

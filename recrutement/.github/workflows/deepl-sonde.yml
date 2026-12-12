@@ -1,0 +1,31 @@
+name: DeepL — sonde de la clé (lecture seule)
+
+# Lit la clé DeepL de l'ERP (même serveur) et demande à DeepL l'état du compte : d'où vient la clé, plan Free / Pro,
+# caractères utilisés et restants. tools/deepl-sonde.php, envoyé par stdin. La clé n'est JAMAIS écrite au journal.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sonde
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Le .env de l'ERP est root:www-data 640 : sudo -n si le compte de déploiement ne peut pas le lire.
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" \
+            'if [ -r /var/www/production/app/.env ]; then php /dev/stdin; else sudo -n php /dev/stdin; fi' < tools/deepl-sonde.php

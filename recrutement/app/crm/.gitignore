@@ -1,0 +1,15 @@
+web/node_modules/
+web/dist/
+/public/
+*.tsbuildinfo
+*.log
+
+# identifiants locaux DB + clé Anthropic (jamais commités)
+api/config.local.php
+api/.env
+
+# pièces déposées par les utilisateurs (devis PDF des dossiers) — jamais dans le dépôt
+/uploads/
+
+# fichiers des projets (écran « Fichiers ») rangés hors du site — jamais dans le dépôt
+/prive/

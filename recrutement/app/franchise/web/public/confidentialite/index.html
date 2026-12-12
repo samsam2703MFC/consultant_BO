@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité · L'Atelier By</title>
+<meta name="description" content="Politique de confidentialité de la franchise L'Atelier By : données traitées, finalités, destinataires, durée de conservation, vos droits et comment supprimer vos données.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238D1D2C'/%3E%3Ctext x='16' y='22' font-family='Georgia,serif' font-size='18' fill='%23fff' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
+<!--
+  Page statique, hors de l'application React : Vite copie public/ tel quel à la
+  racine du build, servie à https://franchise.atelierby.be/confidentialite/.
+  C'est l'URL de politique de confidentialité déclarée dans l'app Meta, et
+  #suppression celle des « instructions de suppression des données ».
+
+  Les trois langues sont dans le document ; un court script choisit celle à
+  montrer AVANT le premier rendu (pas de clignotement). Ordre : ?lang= (posé par
+  le lien du pied de la page franchise) > choix mémorisé (localStorage
+  'atelierby.lang', même clé que la page franchise et l'espace candidat) >
+  langue du navigateur > français. Sans JavaScript, tout reste visible.
+  Les ancres de section (#suppression, #droits…) sont communes aux trois
+  langues : un même lien vaut pour tous.
+-->
+<script>
+(function () {
+  var d = document.documentElement, l = null, ok = function (v) { return v === 'fr' || v === 'nl' || v === 'en' }
+  try { var q = new URLSearchParams(location.search).get('lang'); if (ok(q)) l = q } catch (e) {}
+  if (!l) { try { var v = localStorage.getItem('atelierby.lang'); if (ok(v)) l = v } catch (e) {} }
+  if (!l) {
+    try {
+      var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]
+      for (var i = 0; i < ls.length && !l; i++) {
+        var c = String(ls[i] || '').toLowerCase()
+        if (c.indexOf('nl') === 0) l = 'nl'; else if (c.indexOf('fr') === 0) l = 'fr'; else if (c.indexOf('en') === 0) l = 'en'
+      }
+    } catch (e) {}
+  }
+  d.setAttribute('data-lang', l || 'fr')
+  d.lang = l || 'fr'
+})()
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #232220; --muted: #7A756C; --soft: #8A847C; --bg: #FCFBF8; --card: #fff;
+    --line: rgba(35,34,32,.1); --ruby: #8D1D2C; --cream: #F7EFE6; --peach: #F2C9A0;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: 'Gotham', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 16px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--ruby); color: #fff; }
+  a { color: var(--ruby); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--ruby); outline-offset: 3px; border-radius: 4px; }
+
+  /* Une langue à la fois ; sans data-lang (JavaScript coupé), les trois. */
+  html[data-lang="fr"] .nl, html[data-lang="fr"] .en,
+  html[data-lang="nl"] .fr, html[data-lang="nl"] .en,
+  html[data-lang="en"] .fr, html[data-lang="en"] .nl { display: none !important; }
+  html:not([data-lang]) h1 > span, html:not([data-lang]) h2 > span:not(.n) { display: block; }
+  html:not([data-lang]) h2 { display: block; }
+
+  .wrap { max-width: 820px; margin: 0 auto; padding: 0 32px; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10; background: rgba(252,251,248,.92);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; }
+  header.top img { height: 20px; width: auto; display: block; }
+  .langs { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); flex: 0 0 auto; }
+  /* Pastilles de largeur fixe : FR, NL et EN ne bougent pas quand on change. */
+  .langs button {
+    width: 40px; flex: 0 0 auto; padding: 6px 0; border: none; border-radius: 999px; background: transparent;
+    color: var(--soft); font: inherit; font-size: 12px; letter-spacing: .06em; cursor: pointer;
+  }
+  .langs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+  .hero { padding: 64px 0 32px; }
+  .eyebrow { font-size: 11px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; color: var(--soft); margin: 0 0 14px; }
+  h1 { font-weight: 400; font-size: clamp(34px, 6vw, 50px); letter-spacing: -.02em; line-height: 1.08; margin: 0; }
+  .lede { font-size: 17px; color: var(--muted); max-width: 60ch; margin: 18px 0 0; }
+  .date {
+    display: inline-block; margin-top: 22px; font-size: 12.5px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 5px 14px; background: var(--card);
+  }
+
+  .brief { background: var(--cream); border-radius: 16px; padding: 22px 26px; margin: 8px 0 28px; }
+  .brief p { margin: 0 0 8px; font-weight: 600; }
+  .brief ul { margin: 0; padding-left: 20px; }
+  .brief li { margin: 4px 0; }
+
+  nav.toc { border: 1px solid var(--line); border-radius: 16px; background: var(--card); padding: 20px 26px; margin-bottom: 16px; }
+  nav.toc p { margin: 0 0 10px; font-size: 11px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--soft); }
+  nav.toc ol { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 32px; }
+  nav.toc li { break-inside: avoid; padding: 3px 0; display: flex; gap: 10px; }
+  nav.toc li .n { flex: 0 0 auto; width: 22px; color: var(--soft); font-size: 13px; padding-top: 1px; }
+  nav.toc a { color: var(--ink); text-decoration: none; }
+  nav.toc a:hover { color: var(--ruby); text-decoration: underline; }
+
+  section.sec { padding: 34px 0 6px; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+  section.sec:first-of-type { border-top: none; }
+  h2 { font-weight: 500; font-size: 22px; letter-spacing: -.01em; line-height: 1.3; margin: 0 0 14px; display: flex; gap: 14px; align-items: baseline; }
+  h2 .n { flex: 0 0 auto; width: 30px; font-size: 13px; font-weight: 600; letter-spacing: .08em; color: var(--ruby); }
+  .sec p, .sec ul, .sec ol { margin: 0 0 14px; max-width: 68ch; }
+  .sec ul { padding-left: 20px; }
+  .sec li { margin: 6px 0; }
+  .sec li::marker { color: var(--ruby); }
+  .note { font-size: 14.5px; color: var(--muted); }
+  main { overflow-wrap: break-word; }
+
+  /* Prestataires : le nom dans une colonne de largeur fixe, le rôle à côté. */
+  .procs { border: 1px solid var(--line); border-radius: 14px; background: var(--card); margin: 4px 0 16px; overflow: hidden; }
+  .proc { display: flex; gap: 18px; padding: 13px 18px; border-top: 1px solid var(--line); }
+  .proc:first-child { border-top: none; }
+  .proc b { flex: 0 0 auto; width: 170px; font-weight: 600; }
+  .proc span { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: 15px; }
+
+  .del { border: 1px solid rgba(141,29,44,.28); background: #FBF4EE; border-radius: 18px; padding: 26px 26px 12px; margin: 4px 0 18px; }
+  .steps { list-style: none; padding: 0 !important; margin: 0 0 18px !important; counter-reset: s; }
+  .steps li { display: flex; gap: 14px; margin: 0 0 14px !important; counter-increment: s; }
+  .steps li::before {
+    content: counter(s); flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--ruby); color: #fff; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; margin-top: 1px;
+  }
+  .cta {
+    display: inline-flex; align-items: center; gap: 10px; background: var(--ruby); color: #fff; text-decoration: none;
+    border-radius: 999px; padding: 13px 22px; font-size: 14.5px; font-weight: 500; letter-spacing: .02em; margin: 0 0 16px;
+  }
+  .cta:hover { filter: brightness(1.09); }
+
+  footer.foot { background: var(--ink); color: rgba(255,255,255,.65); margin-top: 56px; padding: 40px 0 34px; font-size: 13px; }
+  footer.foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+  footer.foot img { height: 20px; width: auto; display: block; margin-bottom: 10px; }
+  footer.foot a { color: #fff; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    .hero { padding: 40px 0 24px; }
+    .lede { font-size: 16px; }
+    nav.toc ol { columns: 1; }
+    .brief, nav.toc { padding: 18px 18px; }
+    .del { padding: 20px 18px 8px; }
+    h2 { font-size: 20px; gap: 10px; }
+    h2 .n { width: 24px; }
+    .proc { flex-direction: column; gap: 2px; padding: 12px 16px; }
+    .proc b { width: auto; }
+    header.top img { height: 17px; }
+    /* Mots longs du néerlandais (« verwerkingsverantwoordelijke ») : césure
+       selon la langue du bloc, sur téléphone seulement. */
+    .sec p, .sec li, .brief li { -webkit-hyphens: auto; hyphens: auto; }
+  }
+  @media print {
+    header.top { position: static; }
+    .langs, .cta, nav.toc { display: none !important; }
+    footer.foot { background: none; color: var(--ink); }
+    footer.foot img { display: none; }
+    footer.foot a { color: var(--ink); }
+    section.sec { break-inside: avoid-page; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../" aria-label="L'Atelier By — franchise"><img src="../img/logo.png" alt="L'Atelier By" width="117" height="20"></a>
+    <div class="langs" role="group" aria-label="Langue · Taal · Language">
+      <button type="button" data-l="fr" aria-pressed="false" lang="fr">FR</button>
+      <button type="button" data-l="nl" aria-pressed="false" lang="nl">NL</button>
+      <button type="button" data-l="en" aria-pressed="false" lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!--
+    Responsable du traitement : à compléter par le client (dénomination
+    légale et forme de la société, adresse du siège, numéro d'entreprise BCE)
+    dans les trois langues, section #responsable. Rien de tout cela ne figure
+    dans le dépôt : ne pas l'inventer.
+  -->
+
+  <div class="hero">
+    <p class="eyebrow"><span class="fr" lang="fr">Franchise L'Atelier By</span><span class="nl" lang="nl">Franchise L'Atelier By</span><span class="en" lang="en">L'Atelier By franchise</span></p>
+    <h1><span class="fr" lang="fr">Politique de confidentialité</span><span class="nl" lang="nl">Privacybeleid</span><span class="en" lang="en">Privacy policy</span></h1>
+    <p class="lede fr" lang="fr">Comment nous traitons les données des personnes intéressées par la franchise L'Atelier By — sucré, salé, à emporter — et des candidats franchisés.</p>
+    <p class="lede nl" lang="nl">Hoe wij omgaan met de gegevens van wie interesse heeft in de franchise van L'Atelier By — sucré, salé, à emporter — en van kandidaat-franchisenemers.</p>
+    <p class="lede en" lang="en">How we handle the data of people interested in the L'Atelier By franchise — sucré, salé, à emporter — and of prospective franchisees.</p>
+    <span class="date fr" lang="fr">Dernière mise à jour&nbsp;: 8&nbsp;octobre 2026</span>
+    <span class="date nl" lang="nl">Laatst bijgewerkt: 8 oktober 2026</span>
+    <span class="date en" lang="en">Last updated: 8 October 2026</span>
+  </div>
+
+  <div class="brief fr" lang="fr">
+    <p>En bref</p>
+    <ul>
+      <li>Nous utilisons vos données uniquement pour traiter votre demande et suivre votre candidature à la franchise.</li>
+      <li>Nous ne les vendons jamais.</li>
+      <li>Vous pouvez demander leur suppression à tout moment&nbsp;: voir <a href="#suppression">«&nbsp;Supprimer vos données&nbsp;»</a>.</li>
+    </ul>
+  </div>
+  <div class="brief nl" lang="nl">
+    <p>In het kort</p>
+    <ul>
+      <li>Wij gebruiken uw gegevens alleen om uw aanvraag te behandelen en uw kandidatuur voor de franchise op te volgen.</li>
+      <li>Wij verkopen ze nooit.</li>
+      <li>U kunt op elk moment vragen om ze te verwijderen: zie <a href="#suppression">“Uw gegevens verwijderen”</a>.</li>
+    </ul>
+  </div>
+  <div class="brief en" lang="en">
+    <p>In short</p>
+    <ul>
+      <li>We use your data only to handle your enquiry and follow up your franchise application.</li>
+      <li>We never sell it.</li>
+      <li>You can ask us to delete it at any time: see <a href="#suppression">“Delete your data”</a>.</li>
+    </ul>
+  </div>
+
+  <nav class="toc" aria-label="Sommaire · Inhoud · Contents">
+    <p><span class="fr" lang="fr">Sur cette page</span><span class="nl" lang="nl">Op deze pagina</span><span class="en" lang="en">On this page</span></p>
+    <ol>
+      <li><span class="n">01</span><a href="#responsable"><span class="fr" lang="fr">Responsable du traitement</span><span class="nl" lang="nl">Verwerkingsverantwoordelijke</span><span class="en" lang="en">Data controller</span></a></li>
+      <li><span class="n">02</span><a href="#donnees"><span class="fr" lang="fr">Données traitées</span><span class="nl" lang="nl">Verwerkte gegevens</span><span class="en" lang="en">Data we process</span></a></li>
+      <li><span class="n">03</span><a href="#sources"><span class="fr" lang="fr">Origine des données</span><span class="nl" lang="nl">Herkomst van de gegevens</span><span class="en" lang="en">Where it comes from</span></a></li>
+      <li><span class="n">04</span><a href="#finalites"><span class="fr" lang="fr">Finalités</span><span class="nl" lang="nl">Doeleinden</span><span class="en" lang="en">Purposes</span></a></li>
+      <li><span class="n">05</span><a href="#bases"><span class="fr" lang="fr">Bases légales</span><span class="nl" lang="nl">Rechtsgronden</span><span class="en" lang="en">Legal bases</span></a></li>
+      <li><span class="n">06</span><a href="#destinataires"><span class="fr" lang="fr">Destinataires et prestataires</span><span class="nl" lang="nl">Ontvangers en dienstverleners</span><span class="en" lang="en">Recipients and providers</span></a></li>
+      <li><span class="n">07</span><a href="#conservation"><span class="fr" lang="fr">Durée de conservation</span><span class="nl" lang="nl">Bewaartermijn</span><span class="en" lang="en">Retention</span></a></li>
+      <li><span class="n">08</span><a href="#droits"><span class="fr" lang="fr">Vos droits</span><span class="nl" lang="nl">Uw rechten</span><span class="en" lang="en">Your rights</span></a></li>
+      <li><span class="n">09</span><a href="#suppression"><span class="fr" lang="fr">Supprimer vos données</span><span class="nl" lang="nl">Uw gegevens verwijderen</span><span class="en" lang="en">Delete your data</span></a></li>
+      <li><span class="n">10</span><a href="#cookies"><span class="fr" lang="fr">Cookies et contenus intégrés</span><span class="nl" lang="nl">Cookies en ingesloten inhoud</span><span class="en" lang="en">Cookies and embedded content</span></a></li>
+      <li><span class="n">11</span><a href="#modifications"><span class="fr" lang="fr">Modifications</span><span class="nl" lang="nl">Wijzigingen</span><span class="en" lang="en">Changes</span></a></li>
+    </ol>
+  </nav>
+
+  <!-- 01 -->
+  <section class="sec" id="responsable">
+    <h2><span class="n">01</span><span class="fr" lang="fr">Qui est responsable de vos données&nbsp;?</span><span class="nl" lang="nl">Wie is verantwoordelijk voor uw gegevens?</span><span class="en" lang="en">Who is responsible for your data?</span></h2>
+    <div class="fr" lang="fr">
+      <p>Le responsable du traitement est <strong>L'Atelier By</strong>, réseau de franchise de l'enseigne belge «&nbsp;L'Atelier By — sucré, salé, à emporter&nbsp;».</p>
+      <p>Pour toute question sur vos données ou pour exercer vos droits&nbsp;: <a href="mailto:franchise@atelierby.be">franchise@atelierby.be</a>.</p>
+    </div>
+    <div class="nl" lang="nl">
+      <p>De verwerkingsverantwoordelijke is <strong>L'Atelier By</strong>, het franchisenetwerk van het Belgische merk “L'Atelier By — sucré, salé, à emporter”.</p>
+      <p>Voor elke vraag over uw gegevens of om uw rechten uit te oefenen: <a href="mailto:franchise@atelierby.be">franchise@atelierby.be</a>.</p>
+    </div>
+    <div class="en" lang="en">
+      <p>The data controller is <strong>L'Atelier By</strong>, the franchise network of the Belgian brand “L'Atelier By — sucré, salé, à emporter”.</p>
+      <p>For any question about your data, or to exercise your rights: <a href="mailto:franchise@atelierby.be">franchise@atelierby.be</a>.</p>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="sec" id="donnees">
+    <h2><span class="n">02</span><span class="fr" lang="fr">Quelles données traitons-nous&nbsp;?</span><span class="nl" lang="nl">Welke gegevens verwerken wij?</span><span class="en" lang="en">What data do we process?</span></h2>
+    <ul class="fr" lang="fr">
+      <li><strong>Identité et coordonnées</strong>&nbsp;: prénom, nom, adresse e-mail, téléphone, code postal et ville&nbsp;; le cas échéant votre âge et votre sexe, si vous nous les indiquez.</li>
+      <li><strong>Votre projet</strong>&nbsp;: l'emplacement souhaité, votre message, vos réponses aux formulaires et questionnaires (par exemple votre parcours, votre expérience, vos disponibilités, votre motivation, votre apport personnel et vos besoins de financement).</li>
+      <li><strong>Le suivi de votre candidature</strong>&nbsp;: étapes franchies, rendez-vous, notes d'appels et d'entretiens, évaluation d'une éventuelle journée d'immersion en boutique, e-mails et SMS échangés.</li>
+      <li><strong>Les documents</strong> que vous nous transmettez et ceux que nous préparons pour vous (dossier d'implantation, documents précontractuels, contrats).</li>
+      <li><strong>Votre langue de contact</strong> (français, néerlandais ou anglais).</li>
+      <li><strong>L'origine de votre demande</strong>&nbsp;: le formulaire ou la publicité par lequel vous nous avez contactés, et sa date.</li>
+      <li><strong>Votre utilisation de l'espace candidat</strong>&nbsp;: questionnaires remplis, vidéos regardées, rendez-vous réservés, messages envoyés, ainsi que l'adresse IP enregistrée lors d'une demande de lien de connexion ou de réinitialisation du mot de passe (sécurité).</li>
+    </ul>
+    <ul class="nl" lang="nl">
+      <li><strong>Identiteit en contactgegevens</strong>: voornaam, naam, e-mailadres, telefoonnummer, postcode en gemeente; in voorkomend geval uw leeftijd en geslacht, als u die meedeelt.</li>
+      <li><strong>Uw project</strong>: de gewenste vestigingsplaats, uw bericht, uw antwoorden op formulieren en vragenlijsten (bijvoorbeeld uw loopbaan, ervaring, beschikbaarheid, motivatie, eigen inbreng en financieringsbehoeften).</li>
+      <li><strong>De opvolging van uw kandidatuur</strong>: doorlopen stappen, afspraken, notities van telefoongesprekken en gesprekken, de evaluatie van een eventuele onderdompelingsdag in de winkel, uitgewisselde e-mails en sms'en.</li>
+      <li><strong>De documenten</strong> die u ons bezorgt en die wij voor u opstellen (vestigingsdossier, precontractuele documenten, contracten).</li>
+      <li><strong>Uw contacttaal</strong> (Frans, Nederlands of Engels).</li>
+      <li><strong>De herkomst van uw aanvraag</strong>: het formulier of de advertentie waarmee u ons contacteerde, en de datum.</li>
+      <li><strong>Uw gebruik van de kandidatenruimte</strong>: ingevulde vragenlijsten, bekeken video's, geboekte afspraken, verstuurde berichten, en het IP-adres dat wordt geregistreerd wanneer u een inloglink of een nieuw wachtwoord aanvraagt (beveiliging).</li>
+    </ul>
+    <ul class="en" lang="en">
+      <li><strong>Identity and contact details</strong>: first name, surname, e-mail address, phone number, postcode and town; where applicable your age and gender, if you tell us.</li>
+      <li><strong>Your project</strong>: the location you are interested in, your message, your answers to forms and questionnaires (for example your background, experience, availability, motivation, personal contribution and financing needs).</li>
+      <li><strong>The follow-up of your application</strong>: steps completed, appointments, notes of calls and meetings, the assessment of any in-store immersion day, e-mails and text messages exchanged.</li>
+      <li><strong>Documents</strong> you send us and those we prepare for you (location file, pre-contractual documents, contracts).</li>
+      <li><strong>Your preferred language</strong> (French, Dutch or English).</li>
+      <li><strong>Where your enquiry came from</strong>: the form or advert through which you contacted us, and its date.</li>
+      <li><strong>Your use of the candidate area</strong>: questionnaires completed, videos watched, appointments booked, messages sent, and the IP address recorded when you request a login link or a password reset (security).</li>
+    </ul>
+    <!-- Art. 13.2.e : ce qui est obligatoire. Le formulaire du site exige
+         prénom, nom et e-mail ; un lead Meta sans e-mail ne crée pas de fiche. -->
+    <p class="note fr" lang="fr">Votre nom et votre adresse e-mail sont nécessaires pour traiter votre demande&nbsp;; sans eux, nous ne pouvons pas y donner suite. Les autres informations sont facultatives&nbsp;; plus loin dans le parcours, certaines pièces peuvent être nécessaires pour avancer (par exemple pour préparer un contrat), et nous vous le dirons alors.</p>
+    <p class="note nl" lang="nl">Uw naam en e-mailadres zijn nodig om uw aanvraag te behandelen; zonder die gegevens kunnen wij er geen gevolg aan geven. De andere gegevens zijn facultatief; verderop in het traject kunnen sommige documenten nodig zijn om verder te gaan (bijvoorbeeld om een contract voor te bereiden), en dat laten wij u dan weten.</p>
+    <p class="note en" lang="en">Your name and e-mail address are needed to handle your enquiry; without them we cannot follow it up. Everything else is optional; later in the process, some documents may be needed to move forward (for example to prepare a contract), and we will tell you when that is the case.</p>
+  </section>
+
+  <!-- 03 -->
+  <section class="sec" id="sources">
+    <h2><span class="n">03</span><span class="fr" lang="fr">D'où viennent-elles&nbsp;?</span><span class="nl" lang="nl">Waar komen ze vandaan?</span><span class="en" lang="en">Where does it come from?</span></h2>
+    <div class="fr" lang="fr">
+      <p>Principalement de vous&nbsp;:</p>
+      <ul>
+        <li>le formulaire du site <a href="../">franchise.atelierby.be</a>&nbsp;;</li>
+        <li>les formulaires de prospects Facebook et Instagram (Meta), lorsque vous répondez à l'une de nos publicités&nbsp;: Meta nous transmet vos réponses et le nom de la campagne concernée&nbsp;;</li>
+        <li>l'espace candidat&nbsp;;</li>
+        <li>un salon, un événement ou un contact sur LinkedIn&nbsp;;</li>
+        <li>nos échanges par e-mail, par téléphone ou lors de rendez-vous.</li>
+      </ul>
+      <p>Votre nom peut aussi nous être transmis par une <strong>recommandation</strong> (par exemple d'un franchisé ou d'une connaissance). S'y ajoutent les notes de notre équipe et, si vous faites une journée d'immersion, l'évaluation du franchisé qui vous accueille.</p>
+    </div>
+    <div class="nl" lang="nl">
+      <p>Hoofdzakelijk van uzelf:</p>
+      <ul>
+        <li>het formulier op de website <a href="../">franchise.atelierby.be</a>;</li>
+        <li>de leadformulieren van Facebook en Instagram (Meta), wanneer u reageert op een van onze advertenties: Meta bezorgt ons uw antwoorden en de naam van de betrokken campagne;</li>
+        <li>de kandidatenruimte;</li>
+        <li>een beurs, een evenement of een contact via LinkedIn;</li>
+        <li>onze contacten per e-mail, per telefoon of tijdens afspraken.</li>
+      </ul>
+      <p>Uw naam kan ons ook worden bezorgd via een <strong>aanbeveling</strong> (bijvoorbeeld van een franchisenemer of een kennis). Daarnaast komen de notities van ons team en, als u een onderdompelingsdag doet, de evaluatie van de franchisenemer die u ontvangt.</p>
+    </div>
+    <div class="en" lang="en">
+      <p>Mainly from you:</p>
+      <ul>
+        <li>the form on the <a href="../">franchise.atelierby.be</a> website;</li>
+        <li>Facebook and Instagram lead forms (Meta), when you respond to one of our adverts: Meta passes on your answers and the name of the campaign concerned;</li>
+        <li>the candidate area;</li>
+        <li>a trade fair, an event or a contact on LinkedIn;</li>
+        <li>our exchanges by e-mail, by phone or at meetings.</li>
+      </ul>
+      <p>Your name may also reach us through a <strong>referral</strong> (for example from a franchisee or someone you know). In addition: notes made by our team and, if you take part in an immersion day, the assessment by the franchisee who hosts you.</p>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="sec" id="finalites">
+    <h2><span class="n">04</span><span class="fr" lang="fr">Pourquoi les utilisons-nous&nbsp;?</span><span class="nl" lang="nl">Waarvoor gebruiken wij ze?</span><span class="en" lang="en">Why do we use it?</span></h2>
+    <div class="fr" lang="fr">
+      <ul>
+        <li>Traiter votre demande et vous envoyer les informations demandées (brochure, présentation de la franchise).</li>
+        <li>Suivre votre candidature tout au long du parcours de recrutement&nbsp;: appels, e-mails, SMS, rendez-vous, journée d'immersion, documents précontractuels et, le cas échéant, contrats.</li>
+        <li>Vous ouvrir l'espace candidat&nbsp;: un compte peut vous y être ouvert, le plus souvent dès votre demande&nbsp;; vos identifiants vous sont alors envoyés par e-mail.</li>
+        <li>Étudier avec vous un emplacement qui correspond à votre projet.</li>
+        <li>Organiser notre recrutement et mesurer l'efficacité de nos campagnes (nombre et origine des demandes, coût par demande).</li>
+        <li>Vous envoyer nos actualités, uniquement si vous l'avez accepté.</li>
+      </ul>
+      <p class="note">Les questionnaires peuvent produire un score indicatif pour notre équipe&nbsp;; ce score ne décide pas à lui seul de la suite donnée à votre candidature&nbsp;: c'est notre équipe qui en décide.</p>
+    </div>
+    <div class="nl" lang="nl">
+      <ul>
+        <li>Uw aanvraag behandelen en u de gevraagde informatie bezorgen (brochure, voorstelling van de franchise).</li>
+        <li>Uw kandidatuur opvolgen tijdens het hele rekruteringstraject: telefoongesprekken, e-mails, sms'en, afspraken, onderdompelingsdag, precontractuele documenten en, in voorkomend geval, contracten.</li>
+        <li>U toegang geven tot de kandidatenruimte: er kan een account voor u worden aangemaakt, meestal al bij uw aanvraag; uw inloggegevens worden u dan per e-mail bezorgd.</li>
+        <li>Samen met u een vestigingsplaats zoeken die bij uw project past.</li>
+        <li>Onze rekrutering organiseren en de doeltreffendheid van onze campagnes meten (aantal en herkomst van de aanvragen, kostprijs per aanvraag).</li>
+        <li>U ons nieuws sturen, alleen als u daarmee hebt ingestemd.</li>
+      </ul>
+      <p class="note">De vragenlijsten kunnen een indicatieve score berekenen voor ons team; die score beslist niet op zichzelf over het vervolg van uw kandidatuur: daarover beslist ons team.</p>
+    </div>
+    <div class="en" lang="en">
+      <ul>
+        <li>To handle your enquiry and send you the information you asked for (brochure, presentation of the franchise).</li>
+        <li>To follow up your application throughout the recruitment process: calls, e-mails, text messages, appointments, immersion day, pre-contractual documents and, where applicable, contracts.</li>
+        <li>To give you access to the candidate area: an account may be opened for you, usually as soon as you make your enquiry; your login details are then sent to you by e-mail.</li>
+        <li>To look with you for a location that suits your project.</li>
+        <li>To organise our recruitment and measure how well our campaigns work (number and origin of enquiries, cost per enquiry).</li>
+        <li>To send you our news, only if you have agreed to it.</li>
+      </ul>
+      <p class="note">Questionnaires may produce an indicative score for our team; that score does not by itself decide what happens to your application — our team does.</p>
+    </div>
+  </section>
+
+  <!-- 05 — Règle d'équipe validée par le client (oct. 2026) : la newsletter
+       repose sur le consentement (CDE art. XII.13). Un dossier ne passe en
+       « Newsletter » (« Le garder autrement », STATUTS_GARDER) qu'avec l'accord
+       du candidat, noté dans le fil de sa fiche. -->
+  <section class="sec" id="bases">
+    <h2><span class="n">05</span><span class="fr" lang="fr">Sur quelle base légale&nbsp;?</span><span class="nl" lang="nl">Op welke rechtsgrond?</span><span class="en" lang="en">On what legal basis?</span></h2>
+    <ul class="fr" lang="fr">
+      <li><strong>Des mesures précontractuelles prises à votre demande</strong> (art.&nbsp;6.1.b du RGPD)&nbsp;: traitement de votre demande, espace candidat, suivi de votre candidature, rendez-vous, documents.</li>
+      <li><strong>Notre intérêt légitime</strong> (art.&nbsp;6.1.f)&nbsp;: relances de suivi, organisation de notre recrutement, statistiques sur nos campagnes, sécurité de nos outils. Vous pouvez vous y opposer à tout moment.</li>
+      <li><strong>Votre consentement</strong> (art.&nbsp;6.1.a)&nbsp;: envoi de notre newsletter ou de nos actualités. Vous pouvez le retirer à tout moment, sans effet sur ce qui précède.</li>
+    </ul>
+    <ul class="nl" lang="nl">
+      <li><strong>Precontractuele maatregelen op uw verzoek</strong> (art. 6.1.b AVG): behandeling van uw aanvraag, kandidatenruimte, opvolging van uw kandidatuur, afspraken, documenten.</li>
+      <li><strong>Ons gerechtvaardigd belang</strong> (art. 6.1.f): opvolging, organisatie van onze rekrutering, statistieken over onze campagnes, beveiliging van onze tools. U kunt daartegen op elk moment bezwaar maken.</li>
+      <li><strong>Uw toestemming</strong> (art. 6.1.a): versturen van onze nieuwsbrief of ons nieuws. U kunt ze op elk moment intrekken, zonder gevolg voor wat voorafging.</li>
+    </ul>
+    <ul class="en" lang="en">
+      <li><strong>Steps taken at your request before entering into a contract</strong> (Art. 6(1)(b) GDPR): handling your enquiry, candidate area, following up your application, appointments, documents.</li>
+      <li><strong>Our legitimate interest</strong> (Art. 6(1)(f)): follow-up, organisation of our recruitment, statistics on our campaigns, security of our tools. You can object to this at any time.</li>
+      <li><strong>Your consent</strong> (Art. 6(1)(a)): sending our newsletter or news. You can withdraw it at any time, without affecting what came before.</li>
+    </ul>
+  </section>
+
+  <!-- 06 -->
+  <section class="sec" id="destinataires">
+    <h2><span class="n">06</span><span class="fr" lang="fr">Qui y a accès&nbsp;?</span><span class="nl" lang="nl">Wie heeft er toegang toe?</span><span class="en" lang="en">Who has access to it?</span></h2>
+    <div class="fr" lang="fr">
+      <p>Vos données sont réservées à l'équipe de recrutement de L'Atelier By. Si vous faites une journée d'immersion, le franchisé qui vous accueille reçoit les informations nécessaires pour l'organiser et l'évaluer. Nous ne vendons jamais vos données.</p>
+      <p>Nous faisons appel aux prestataires suivants, qui ne les traitent que pour notre compte et selon nos instructions&nbsp;:</p>
+      <div class="procs">
+        <div class="proc"><b>OVHcloud (hébergeur)</b><span>Hébergement de nos serveurs chez OVHcloud, hébergeur français&nbsp;: base de données, documents et messagerie électronique.</span></div>
+        <div class="proc"><b>Meta</b><span>Formulaires de prospects de nos publicités Facebook et Instagram.</span></div>
+        <div class="proc"><b>Google</b><span>Google Agenda de notre équipe, lorsque les rendez-vous et rappels y sont synchronisés (nom, date, lieu, note du rendez-vous&nbsp;; pour les rappels&nbsp;: nom, emplacement et motif).</span></div>
+        <div class="proc"><b>SMSAPI</b><span>Envoi des SMS (numéro de téléphone, contenu du message).</span></div>
+        <div class="proc"><b>Anthropic</b><span>Intelligence artificielle utilisée pour traduire automatiquement nos messages dans votre langue, corriger nos notes et aider à lire des documents.</span></div>
+        <div class="proc"><b>DocuSign</b><span>Signature électronique, lorsqu'un document ou un contrat vous est envoyé à signer.</span></div>
+      </div>
+      <p>Meta est par ailleurs responsable des données qu'elle collecte sur ses propres plateformes (voir sa politique de confidentialité).</p>
+      <p>Certains de ces prestataires peuvent traiter des données en dehors de l'Union européenne, notamment aux États-Unis. Ces transferts sont encadrés par des garanties appropriées&nbsp;: clauses contractuelles types adoptées par la Commission européenne ou décision d'adéquation.</p>
+    </div>
+    <div class="nl" lang="nl">
+      <p>Uw gegevens zijn voorbehouden aan het rekruteringsteam van L'Atelier By. Doet u een onderdompelingsdag, dan krijgt de franchisenemer die u ontvangt de informatie die nodig is om die dag te organiseren en te evalueren. Wij verkopen uw gegevens nooit.</p>
+      <p>Wij doen een beroep op de volgende dienstverleners, die ze alleen voor onze rekening en volgens onze instructies verwerken:</p>
+      <div class="procs">
+        <div class="proc"><b>OVHcloud (hostingprovider)</b><span>Hosting van onze servers bij OVHcloud, een Franse hostingprovider: database, documenten en e-mail.</span></div>
+        <div class="proc"><b>Meta</b><span>Leadformulieren van onze advertenties op Facebook en Instagram.</span></div>
+        <div class="proc"><b>Google</b><span>Google Agenda van ons team, wanneer afspraken en herinneringen ermee worden gesynchroniseerd (naam, datum, plaats, notitie bij de afspraak; voor herinneringen: naam, vestigingsplaats en reden).</span></div>
+        <div class="proc"><b>SMSAPI</b><span>Versturen van sms'en (telefoonnummer, inhoud van het bericht).</span></div>
+        <div class="proc"><b>Anthropic</b><span>Artificiële intelligentie om onze berichten automatisch in uw taal te vertalen, onze notities te verbeteren en te helpen bij het lezen van documenten.</span></div>
+        <div class="proc"><b>DocuSign</b><span>Elektronische handtekening, wanneer u een document of contract ter ondertekening ontvangt.</span></div>
+      </div>
+      <p>Meta is daarnaast zelf verantwoordelijk voor de gegevens die het op zijn eigen platformen verzamelt (zie het privacybeleid van Meta).</p>
+      <p>Sommige van deze dienstverleners kunnen gegevens verwerken buiten de Europese Unie, met name in de Verenigde Staten. Die doorgiften zijn omkaderd door passende waarborgen: modelcontractbepalingen van de Europese Commissie of een adequaatheidsbesluit.</p>
+    </div>
+    <div class="en" lang="en">
+      <p>Your data is reserved for the L'Atelier By recruitment team. If you take part in an immersion day, the franchisee who hosts you receives the information needed to organise and assess it. We never sell your data.</p>
+      <p>We use the following service providers, who process it only on our behalf and on our instructions:</p>
+      <div class="procs">
+        <div class="proc"><b>OVHcloud (hosting provider)</b><span>Hosting of our servers with OVHcloud, a French hosting company: database, documents and e-mail.</span></div>
+        <div class="proc"><b>Meta</b><span>Lead forms in our Facebook and Instagram adverts.</span></div>
+        <div class="proc"><b>Google</b><span>Our team's Google Calendar, when appointments and reminders are synchronised with it (name, date, place, appointment note; for reminders: name, location and reason).</span></div>
+        <div class="proc"><b>SMSAPI</b><span>Sending text messages (phone number, content of the message).</span></div>
+        <div class="proc"><b>Anthropic</b><span>Artificial intelligence used to translate our messages automatically into your language, correct our notes and help read documents.</span></div>
+        <div class="proc"><b>DocuSign</b><span>Electronic signature, when a document or contract is sent to you for signature.</span></div>
+      </div>
+      <p>Meta is also responsible in its own right for the data it collects on its own platforms (see Meta's privacy policy).</p>
+      <p>Some of these providers may process data outside the European Union, in particular in the United States. Such transfers are covered by appropriate safeguards: standard contractual clauses adopted by the European Commission, or an adequacy decision.</p>
+    </div>
+  </section>
+
+  <!-- 07 — durée validée par le client (oct. 2026) : 3 ans après le dernier contact. -->
+  <section class="sec" id="conservation">
+    <h2><span class="n">07</span><span class="fr" lang="fr">Combien de temps les gardons-nous&nbsp;?</span><span class="nl" lang="nl">Hoelang bewaren wij ze?</span><span class="en" lang="en">How long do we keep it?</span></h2>
+    <p class="fr" lang="fr">Pendant toute la durée du parcours de recrutement, puis au maximum <strong>3&nbsp;ans après notre dernier contact</strong>. Si un contrat de franchise est signé, les documents qui s'y rapportent sont conservés pendant les durées prévues par le contrat et par la loi. Si vous retirez votre consentement, nous cessons aussitôt de vous envoyer nos actualités.</p>
+    <p class="nl" lang="nl">Gedurende het hele rekruteringstraject en daarna maximaal <strong>3 jaar na ons laatste contact</strong>. Wordt een franchiseovereenkomst ondertekend, dan worden de bijbehorende documenten bewaard gedurende de termijnen die het contract en de wet voorschrijven. Trekt u uw toestemming in, dan sturen wij u meteen geen nieuws meer.</p>
+    <p class="en" lang="en">For the whole recruitment process, then for no more than <strong>3 years after our last contact</strong>. If a franchise agreement is signed, the related documents are kept for the periods set by the agreement and by law. If you withdraw your consent, we stop sending you our news straight away.</p>
+  </section>
+
+  <!-- 08 -->
+  <section class="sec" id="droits">
+    <h2><span class="n">08</span><span class="fr" lang="fr">Vos droits</span><span class="nl" lang="nl">Uw rechten</span><span class="en" lang="en">Your rights</span></h2>
+    <div class="fr" lang="fr">
+      <p>Vous pouvez à tout moment&nbsp;:</p>
+      <ul>
+        <li>accéder à vos données et en obtenir une copie&nbsp;;</li>
+        <li>les faire rectifier&nbsp;;</li>
+        <li>les faire effacer (voir <a href="#suppression">«&nbsp;Supprimer vos données&nbsp;»</a>)&nbsp;;</li>
+        <li>en demander la limitation&nbsp;;</li>
+        <li>vous opposer à leur traitement fondé sur notre intérêt légitime&nbsp;;</li>
+        <li>les recevoir dans un format courant pour les transmettre à un autre organisme (portabilité)&nbsp;;</li>
+        <li>retirer votre consentement.</li>
+      </ul>
+      <p>Écrivez-nous à <a href="mailto:franchise@atelierby.be">franchise@atelierby.be</a>. Nous répondons dans un délai d'un mois et pouvons vous demander de confirmer votre identité.</p>
+      <p>Vous pouvez aussi introduire une réclamation auprès de l'<strong>Autorité de protection des données</strong>, rue de la Presse 35, 1000&nbsp;Bruxelles — <a href="https://www.autoriteprotectiondonnees.be" rel="noopener">www.autoriteprotectiondonnees.be</a>.</p>
+    </div>
+    <div class="nl" lang="nl">
+      <p>U kunt op elk moment:</p>
+      <ul>
+        <li>uw gegevens inzien en er een kopie van krijgen;</li>
+        <li>ze laten verbeteren;</li>
+        <li>ze laten wissen (zie <a href="#suppression">“Uw gegevens verwijderen”</a>);</li>
+        <li>de beperking van de verwerking vragen;</li>
+        <li>bezwaar maken tegen de verwerking op basis van ons gerechtvaardigd belang;</li>
+        <li>ze in een gangbaar formaat ontvangen om ze aan een andere organisatie over te dragen (overdraagbaarheid);</li>
+        <li>uw toestemming intrekken.</li>
+      </ul>
+      <p>Schrijf ons op <a href="mailto:franchise@atelierby.be">franchise@atelierby.be</a>. Wij antwoorden binnen een maand en kunnen u vragen uw identiteit te bevestigen.</p>
+      <p>U kunt ook een klacht indienen bij de <strong>Gegevensbeschermingsautoriteit</strong>, Drukpersstraat 35, 1000 Brussel — <a href="https://www.gegevensbeschermingsautoriteit.be" rel="noopener">www.gegevensbeschermingsautoriteit.be</a>.</p>
+    </div>
+    <div class="en" lang="en">
+      <p>At any time, you can:</p>
+      <ul>
+        <li>access your data and obtain a copy;</li>
+        <li>have it corrected;</li>
+        <li>have it erased (see <a href="#suppression">“Delete your data”</a>);</li>
+        <li>ask for its processing to be restricted;</li>
+        <li>object to processing based on our legitimate interest;</li>
+        <li>receive it in a common format to pass it on to another organisation (portability);</li>
+        <li>withdraw your consent.</li>
+      </ul>
+      <p>Write to us at <a href="mailto:franchise@atelierby.be">franchise@atelierby.be</a>. We reply within one month and may ask you to confirm your identity.</p>
+      <p>You can also lodge a complaint with the Belgian <strong>Data Protection Authority</strong>, rue de la Presse 35, 1000 Brussels — <a href="https://www.dataprotectionauthority.be" rel="noopener">www.dataprotectionauthority.be</a>.</p>
+    </div>
+  </section>
+
+  <!-- 09 — ancre stable #suppression : URL « instructions de suppression des
+       données » déclarée chez Meta. Ne pas renommer.
+
+       POUR L'ÉQUIPE : une demande d'effacement se traite dans le CRM, fiche du
+       candidat → onglet Profil → « 🗑 Effacer ce candidat (RGPD) »
+       (administrateur). Le bouton efface d'un geste la fiche et tout ce qui la
+       suit (fil, rappels, rendez-vous et leurs événements Google Agenda,
+       questionnaires, immersion, documents et fichiers), le compte de l'espace
+       candidat et les demandes reçues (page franchise, journal Meta), puis
+       affiche ce qui reste à faire À LA MAIN :
+       · boîte e-mail de l'équipe (notifications « Lead … », éléments envoyés,
+         boîte de réception) et la copie cachée des e-mails envoyés ;
+       · SMSAPI : historique des envois ;
+       · DocuSign : enveloppes envoyées, s'il y en a ;
+       · Meta : le prospect dans l'Espace Prospects de la Page.
+       Puis confirmer l'effacement au demandeur par e-mail (30 jours max). -->
+  <section class="sec" id="suppression">
+    <h2><span class="n">09</span><span class="fr" lang="fr">Supprimer vos données</span><span class="nl" lang="nl">Uw gegevens verwijderen</span><span class="en" lang="en">Delete your data</span></h2>
+    <div class="del fr" lang="fr">
+      <p>Vous pouvez demander à tout moment la suppression de vos données, y compris si vous nous avez contactés par un formulaire Facebook ou Instagram.</p>
+      <ol class="steps">
+        <li><span>Envoyez un e-mail à <a href="mailto:franchise@atelierby.be?subject=Suppression%20de%20mes%20donn%C3%A9es">franchise@atelierby.be</a> avec pour objet <strong>«&nbsp;Suppression de mes données&nbsp;»</strong>.</span></li>
+        <li><span>Écrivez depuis l'adresse e-mail utilisée pour votre demande. Sinon, indiquez-la avec vos nom et prénom&nbsp;: nous pourrons vous demander de confirmer votre identité.</span></li>
+        <li><span>Nous supprimons votre dossier de candidature, votre compte de l'espace candidat, vos réponses aux formulaires et nos échanges — y compris leurs copies dans l'agenda et la messagerie de notre équipe — et nous vous le confirmons par e-mail <strong>dans les 30&nbsp;jours</strong>.</span></li>
+      </ol>
+      <a class="cta" href="mailto:franchise@atelierby.be?subject=Suppression%20de%20mes%20donn%C3%A9es">Écrire pour supprimer mes données</a>
+      <p class="note">Seules les informations que la loi nous oblige à conserver (par exemple un contrat signé) sont gardées, le temps exigé. Nous demandons à nos prestataires d'effacer ce qu'ils conservent pour notre compte (historique des SMS, signature électronique)&nbsp;; leurs journaux techniques d'envoi s'effacent selon leurs propres durées de conservation. Pour les données que Meta conserve sur ses propres plateformes, consultez les paramètres de votre compte Facebook ou Instagram.</p>
+    </div>
+    <div class="del nl" lang="nl">
+      <p>U kunt op elk moment vragen om uw gegevens te verwijderen, ook als u ons via een formulier op Facebook of Instagram hebt gecontacteerd.</p>
+      <ol class="steps">
+        <li><span>Stuur een e-mail naar <a href="mailto:franchise@atelierby.be?subject=Verwijdering%20van%20mijn%20gegevens">franchise@atelierby.be</a> met als onderwerp <strong>“Verwijdering van mijn gegevens”</strong>.</span></li>
+        <li><span>Schrijf vanaf het e-mailadres dat u voor uw aanvraag gebruikte. Anders vermeldt u dat adres, samen met uw voornaam en naam: wij kunnen u dan vragen uw identiteit te bevestigen.</span></li>
+        <li><span>Wij verwijderen uw kandidatuurdossier, uw account in de kandidatenruimte, uw antwoorden op de formulieren en onze uitwisselingen — ook de kopieën in de agenda en de mailbox van ons team — en bevestigen u dat per e-mail <strong>binnen 30 dagen</strong>.</span></li>
+      </ol>
+      <a class="cta" href="mailto:franchise@atelierby.be?subject=Verwijdering%20van%20mijn%20gegevens">Mijn gegevens laten verwijderen</a>
+      <p class="note">Alleen wat de wet ons verplicht te bewaren (bijvoorbeeld een ondertekend contract) houden wij bij, zolang als vereist. Wij vragen onze dienstverleners te wissen wat zij voor onze rekening bewaren (sms-historiek, elektronische handtekening); hun technische verzendlogboeken worden gewist volgens hun eigen bewaartermijnen. Voor de gegevens die Meta op zijn eigen platformen bewaart, raadpleegt u de instellingen van uw Facebook- of Instagram-account.</p>
+    </div>
+    <div class="del en" lang="en">
+      <p>You can ask us to delete your data at any time, including if you contacted us through a Facebook or Instagram form.</p>
+      <ol class="steps">
+        <li><span>Send an e-mail to <a href="mailto:franchise@atelierby.be?subject=Delete%20my%20data">franchise@atelierby.be</a> with the subject <strong>“Delete my data”</strong>.</span></li>
+        <li><span>Write from the e-mail address you used for your enquiry. Otherwise, give us that address together with your first name and surname: we may then ask you to confirm your identity.</span></li>
+        <li><span>We delete your application file, your candidate area account, your form answers and our exchanges — including their copies in our team's calendar and mailbox — and confirm this to you by e-mail <strong>within 30 days</strong>.</span></li>
+      </ol>
+      <a class="cta" href="mailto:franchise@atelierby.be?subject=Delete%20my%20data">E-mail us to delete my data</a>
+      <p class="note">Only what the law requires us to keep (for example a signed contract) is retained, for as long as required. We ask our service providers to erase what they keep on our behalf (text-message history, electronic signature); their technical sending logs are erased according to their own retention periods. For the data Meta keeps on its own platforms, see the settings of your Facebook or Instagram account.</p>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section class="sec" id="cookies">
+    <h2><span class="n">10</span><span class="fr" lang="fr">Cookies et contenus intégrés</span><span class="nl" lang="nl">Cookies en ingesloten inhoud</span><span class="en" lang="en">Cookies and embedded content</span></h2>
+    <div class="fr" lang="fr">
+      <p>Nous n'utilisons ni cookie publicitaire ni outil de mesure d'audience. Le site retient seulement la langue que vous choisissez (dans votre navigateur), et l'espace candidat utilise un cookie de session, indispensable pour rester connecté.</p>
+      <p>La page franchise affiche une carte (fonds OpenStreetMap / CARTO) et des vidéos hébergées par des plateformes tierces (YouTube, Vimeo…), et l'espace candidat des cartes Google&nbsp;Maps&nbsp;: les afficher transmet votre adresse IP à ces services. Ces services peuvent aussi déposer leurs propres cookies, en particulier la plateforme d'une vidéo que vous lancez (voir leur politique de confidentialité).</p>
+    </div>
+    <div class="nl" lang="nl">
+      <p>Wij gebruiken geen advertentiecookies en geen tools om bezoekers te meten. De website onthoudt alleen de taal die u kiest (in uw browser), en de kandidatenruimte gebruikt een sessiecookie, onmisbaar om ingelogd te blijven.</p>
+      <p>De franchisepagina toont een kaart (achtergrond OpenStreetMap / CARTO) en video's van externe platformen (YouTube, Vimeo…), de kandidatenruimte kaarten van Google Maps: wanneer die worden weergegeven, wordt uw IP-adres naar die diensten verstuurd. Die diensten kunnen ook eigen cookies plaatsen, met name het platform van een video die u start (zie hun privacybeleid).</p>
+    </div>
+    <div class="en" lang="en">
+      <p>We use no advertising cookies and no audience-measurement tools. The website only remembers the language you choose (in your browser), and the candidate area uses a session cookie, which is needed to keep you logged in.</p>
+      <p>The franchise page shows a map (OpenStreetMap / CARTO background) and videos hosted by third-party platforms (YouTube, Vimeo…), and the candidate area shows Google Maps: displaying them sends your IP address to those services. These services may also set their own cookies, in particular the platform of a video you play (see their privacy policy).</p>
+    </div>
+  </section>
+
+  <!-- 11 -->
+  <section class="sec" id="modifications">
+    <h2><span class="n">11</span><span class="fr" lang="fr">Modifications</span><span class="nl" lang="nl">Wijzigingen</span><span class="en" lang="en">Changes</span></h2>
+    <p class="fr" lang="fr">Nous pouvons adapter cette politique, par exemple quand nos outils évoluent. La date de dernière mise à jour figure en haut de cette page.</p>
+    <p class="nl" lang="nl">Wij kunnen dit beleid aanpassen, bijvoorbeeld wanneer onze tools veranderen. De datum van de laatste bijwerking staat bovenaan deze pagina.</p>
+    <p class="en" lang="en">We may update this policy, for example when our tools change. The date of the latest update is shown at the top of this page.</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <img src="../img/logo-white.png" alt="L'Atelier By" width="117" height="20">
+      <span>© 2026 L'Atelier By · <a href="mailto:franchise@atelierby.be">franchise@atelierby.be</a></span>
+    </div>
+    <a href="../"><span class="fr" lang="fr">← Retour au site franchise</span><span class="nl" lang="nl">← Terug naar de franchisewebsite</span><span class="en" lang="en">← Back to the franchise website</span></a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var d = document.documentElement
+  var TITRES = { fr: "Politique de confidentialité · L'Atelier By", nl: "Privacybeleid · L'Atelier By", en: "Privacy policy · L'Atelier By" }
+  var btns = document.querySelectorAll('.langs button')
+  function montrer(l) {
+    d.setAttribute('data-lang', l); d.lang = l
+    document.title = TITRES[l] || TITRES.fr
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-l') === l ? 'true' : 'false')
+  }
+  montrer(d.getAttribute('data-lang') || 'fr')
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].addEventListener('click', function () {
+      var l = this.getAttribute('data-l')
+      // Le lecteur reste sur la section qu'il lisait : les trois langues n'ont
+      // pas la même longueur, garder le défilement en pixels le déplacerait.
+      var ici = null, secs = document.querySelectorAll('section.sec')
+      if (window.scrollY > 120) {
+        for (var j = 0; j < secs.length; j++) { if (secs[j].getBoundingClientRect().bottom > 90) { ici = secs[j]; break } }
+      }
+      montrer(l)
+      if (ici) { try { ici.scrollIntoView({ block: 'start', behavior: 'instant' }) } catch (e) { ici.scrollIntoView(true) } }
+      // Choix explicite : retenu comme sur la page franchise, et reporté dans
+      // l'adresse (sinon un ?lang= venu du lien du pied l'emporterait au
+      // rechargement). L'ancre (#suppression…) est conservée.
+      try { localStorage.setItem('atelierby.lang', l) } catch (e) {}
+      try {
+        var u = new URL(location.href); u.searchParams.set('lang', l)
+        history.replaceState(null, '', u.pathname + u.search + u.hash)
+      } catch (e) {}
+    })
+  }
+})()
+</script>
+</body>
+</html>

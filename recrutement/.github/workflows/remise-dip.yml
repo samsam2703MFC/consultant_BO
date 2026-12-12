@@ -1,0 +1,44 @@
+name: Effacer le DIP d'un candidat
+
+# Efface tout ce qui concerne le DIP d'UN candidat (recherche dans son nom), avec LA MÊME règle que le
+# bouton « ↩ Remettre le dossier au DIP » → « Depuis le DIP » de la fiche (tools/remise-dip.php, par
+# stdin, aucun fichier déposé). « simulation » (défaut) ne fait que lister. Rien n'est envoyé au candidat.
+
+on:
+  workflow_dispatch:
+    inputs:
+      recherche:
+        description: "Une partie du nom du candidat (doit désigner UNE fiche)"
+        required: true
+      mode:
+        description: "simulation = lister seulement · effacer = effacer vraiment"
+        type: choice
+        default: simulation
+        options: [simulation, effacer]
+
+jobs:
+  remise:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lister / effacer
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          RECHERCHE: ${{ inputs.recherche }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Seules des lettres, espaces et tirets atteignent la ligne de commande distante.
+          R=$(printf '%s' "$RECHERCHE" | tr -cd 'A-Za-z -' | cut -c1-60)
+          M=$([ "$MODE" = "effacer" ] && echo effacer || echo simulation)
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$R' '$M'" < tools/remise-dip.php

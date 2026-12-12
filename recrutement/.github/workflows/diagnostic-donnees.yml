@@ -1,0 +1,113 @@
+name: Diagnostic des données (lecture seule)
+
+# Répond à une seule question : que contient réellement la base du CRM ?
+# Le script envoyé au serveur (tools/diag-donnees.php) ne fait que des SELECT,
+# et il part par stdin — aucun fichier n'est déposé sur le serveur.
+# À lancer à la main : Actions → « Diagnostic des données » → Run workflow.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Interroger la base (SELECT seulement)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
+
+          echo "— Espace disque —"
+          $SSH 'df -h / /var 2>/dev/null | head -5' || true
+          echo
+          $SSH 'php -f /dev/stdin' < tools/diag-donnees.php
+          echo
+          echo "— Moteurs PDF du serveur (documents générés) : rendu d'une page de test —"
+          $SSH 'php -f /dev/stdin' < tools/diag-pdf.php || echo "  (diagnostic PDF impossible)"
+          echo "— PDF des documents générés : un DIP d'exemple (données fictives) rendu par le moteur du serveur —"
+          { printf '<?php $FIX = json_decode(base64_decode("%s"), true); ?>' "$(base64 -w0 tools/fixtures/docpdf-exemple.json)"; cat app/crm/api/lib/docpdf.php; printf '\n?>'; cat tools/diag-docpdf.php; } | $SSH 'php -f /dev/stdin' || echo "  (rendu impossible)"
+          echo
+          echo "— Meta (Facebook / Instagram) : réponse complète de Meta, GET seulement —"
+          $SSH 'if sudo -n -u www-data true 2>/dev/null; then S="sudo -n -u www-data"; else S=""; fi; $S php -f /dev/stdin' < tools/diag-meta.php || echo "  (diagnostic Meta impossible)"
+          echo
+          echo "— Webhook Meta : appels reçus sur /meta/leads (journal d'accès, sans adresse IP) —"
+          $SSH 'grep -h "meta/leads" /var/log/apache2/*access*.log 2>/dev/null | awk "{split(\$7, a, \"?\"); print \$4, \$5, \$6, a[1], \$9}" | tail -15; echo "  total : $(grep -h "meta/leads" /var/log/apache2/*access*.log 2>/dev/null | wc -l) appel(s) dans les journaux courants"' \
+            || echo "  (journal illisible)"
+          echo
+          echo "— Cockpit (chiffres des newsletters) : GET /stores depuis le serveur —"
+          $SSH 'U=/consulant_bo/api/cockpit/stores
+            curl -sS -m 20 -o /dev/null -w "  par l adresse publique : HTTP %{http_code} en %{time_total} s\n" "http://185.180.206.46$U" 2>&1 | tail -1
+            curl -sS -m 20 -o /dev/null -H "Host: 185.180.206.46" -w "  par le serveur lui-meme (127.0.0.1) : HTTP %{http_code} en %{time_total} s\n" "http://127.0.0.1$U" 2>&1 | tail -1
+            curl -sS -m 60 -o /dev/null -w "  /stores/perf (publique) : HTTP %{http_code} en %{time_total} s, %{size_download} octets\n" "http://185.180.206.46$U/perf" 2>&1 | tail -1
+            sudo -n -u www-data curl -sS -m 60 -o /dev/null -w "  /stores/perf en tant que www-data : HTTP %{http_code} en %{time_total} s\n" "http://185.180.206.46$U/perf" 2>&1 | tail -1 || echo "  (www-data : sudo impossible)"
+            php -r "echo function_exists(\"curl_init\") ? \"  cURL dans PHP : oui\n\" : \"  cURL dans PHP : NON\n\";"
+            grep -h "nl_\|Cockpit\|newsletters.php" /var/log/apache2/*error*.log 2>/dev/null | tail -5' \
+            || echo "  (test impossible)"
+          echo
+          echo "— Dossier d'implantation : textes saisis et leurs traductions (NL / EN) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-dossier-textes.php || echo "  (lecture impossible)"
+          echo
+          echo "— Messages d'étape (e-mail, SMS, relance) et leurs traductions (NL / EN) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-modeles-textes.php || echo "  (lecture impossible)"
+          echo
+          echo "— Étape 1 dans chaque langue : objet, e-mail, SMS, annexes, questionnaire —"
+          $SSH 'php -f /dev/stdin' < tools/diag-etape1-langues.php || echo "  (lecture impossible)"
+          echo
+          echo "— Newsletters en préparation : textes et leurs traductions (NL / EN) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-newsletter-textes.php || echo "  (lecture impossible)"
+          echo
+          echo "— Modèles de documents : types, modèles, étapes reliées, annexes —"
+          $SSH 'php -f /dev/stdin' < tools/diag-modeles-documents.php || echo "  (lecture impossible)"
+          echo
+          echo "— TF Buddy : compte consultant du BO, référentiels de formation (lecture seule) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-tfbuddy.php || echo "  (lecture impossible)"
+          echo
+          echo "— Réseau : boutiques du Cockpit, emplacements reliés, validations (lecture seule) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-reseau.php || echo "  (lecture impossible)"
+          echo
+          echo "— Langues des documents : textes restés en français dans les documents NL (sans donnée personnelle) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-langues.php || echo "  (lecture impossible)"
+          echo
+          echo "— Schéma : moteur, collations, index, adresses mal formées (comptées) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-schema.php || echo "  (lecture impossible)"
+          echo
+          echo "— Dernières erreurs PHP —"
+          $SSH 'tail -n 200 /var/log/apache2/ip-catchall-ssl-error.log 2>/dev/null | grep -iE "php|fatal" | tail -12' \
+            || echo "  (journal illisible)"
+          echo
+          echo "— Erreurs PHP touchant le CRM (hors scans de robots) —"
+          $SSH 'grep -hE "crm/public|PHP (Fatal|Parse|Warning)" /var/log/apache2/*error*.log 2>/dev/null | grep -v "/var/www/html/" | tail -20' \
+            || echo "  (aucune / journal illisible)"
+          echo
+          echo "— Erreurs de l'API du CRM (« crm api: ») —"
+          $SSH 'grep -h "crm api:" /var/log/apache2/*error*.log 2>/dev/null | tail -15' \
+            || echo "  (aucune / journal illisible)"
+          echo
+          echo "— Lectures de la liste des emplacements (journal d'accès, sans adresse IP) —"
+          $SSH 'grep -h "GET /crm/api/opportunities" /var/log/apache2/*access*.log 2>/dev/null | awk "{print \$4, \$5, \$7, \$9, \$10}" | tail -25' \
+            || echo "  (journal illisible)"
+          echo
+          echo "— Lectures des modèles de documents (journal d'accès, sans adresse IP) —"
+          $SSH 'grep -h "GET /crm/api/doc-templates" /var/log/apache2/*access*.log 2>/dev/null | awk "{print \$4, \$5, \$7, \$9, \$10}" | tail -15' \
+            || echo "  (journal illisible)"
+          echo
+          echo "— PHP actif sous Apache —"
+          $SSH 'ls /etc/apache2/mods-enabled/ 2>/dev/null | grep -i php; ls /run/php/ 2>/dev/null' || echo "  (illisible)"
+          echo
+          echo "— Fichiers du CRM déployés —"
+          $SSH 'echo "index.html → $(grep -o "assets/index-[^\"]*\.js" /var/www/crm/public/index.html)"; ls -la /var/www/crm/public/assets/ | grep -E "index-.*\.js|pdf" ; echo "api/index.php : $(stat -c %y /var/www/crm/public/api/index.php) · $(wc -c < /var/www/crm/public/api/index.php) octets"; php -l /var/www/crm/public/api/index.php' \
+            || echo "  (illisible)"

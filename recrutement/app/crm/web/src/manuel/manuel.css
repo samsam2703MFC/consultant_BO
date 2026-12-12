@@ -1,0 +1,34 @@
+/* /crm/manuel/ — la tablette du magasin a déménagé dans le Cockpit (lot 5 de la fusion « Manuel du réseau »,
+   6 nov. 2026). Une page simple qui y mène. Charte de la marque comme l'ancienne tablette : fond crème, encre
+   chaude, ruby en touche, Gotham ; graisse normale, rectangles aux coins arrondis, cibles de 52 px au doigt. */
+@font-face { font-family: 'Gotham'; src: url('../fonts/Gotham_Medium.otf') format('opentype'); font-weight: 400; font-style: normal; font-display: swap; }
+
+:root {
+  --page: #FCFBF8; --ink: #232220; --ink2: #5E5852; --ink3: #8A847C;
+  --line: rgba(35, 34, 32, .10); --chip: #F2ECE3; --accent: #8D1D2C;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--page); }
+body { font-family: 'Gotham', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--ink); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.dm { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 28px) 24px calc(env(safe-area-inset-bottom, 0px) + 28px); }
+.dm-carte { width: min(560px, 100%); display: flex; flex-direction: column; gap: 18px; padding: 34px 36px 28px; background: #fff; border: 1px solid var(--line); border-radius: 14px; text-align: center; }
+.dm-logo { width: 150px; height: auto; display: block; margin: 0 auto 6px; }
+.dm h1 { margin: 0 0 8px; font-size: 26px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.2; }
+.dm h2 { margin: 0 0 6px; font-size: 18px; font-weight: 400; color: var(--ink2); line-height: 1.25; }
+.dm p { margin: 0; }
+.dm section p { font-size: 16px; color: var(--ink2); }
+.dm-nl { padding-top: 16px; border-top: 1px solid var(--line); }
+.dm-nl p { font-size: 15px; }
+.dm-mag { font-size: 17px; }
+.dm-mag span { display: block; margin-bottom: 3px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); }
+.dm-bt { display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 14px 22px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-size: 17px; font-weight: 400; text-decoration: none; cursor: pointer; }
+.dm-bt:hover { background: #6f1622; }
+.dm-bt--sec { background: var(--chip); color: var(--ink); }
+.dm-bt--sec:hover { background: #EAE2D6; }
+.dm-erreur { display: flex; flex-direction: column; gap: 12px; color: var(--ink2); }
+.dm-attente { color: var(--ink3); }
+.dm-pied { font-size: 13px; color: var(--ink3); line-height: 1.5; }
+.dm-url { display: block; margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; }
