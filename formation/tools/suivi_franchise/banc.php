@@ -16,7 +16,7 @@ declare(strict_types=1);
  *                   comme avant lui).
  *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
  *
- * Imprime « Dossiers : {nom: id} » (les captures ouvrent #dossier?id=…), puis en dernière ligne l'adresse signée
+ * Imprime « Dossiers : {nom: id} » (les captures ouvrent #dossier?id=…), « Countdowns : {nom: id} » (#taches?id=…), puis en dernière ligne l'adresse signée
  * `<adresse>/suivi-franchise/?de=<jeton>` (Pierre B. · Recrutement & développement, 10 minutes : le jeton que sf_qui_verifie lit).
  *
  * Garde-fous : la base est celle de COCKPIT_DB_NAME (obligatoire), sur cette machine ; le banc refuse si la configuration
@@ -190,6 +190,7 @@ $dossiers = [
         [], 'arrete', 'Projet abandonné par le candidat', null],
 ];
 $projet = $pdo->prepare('INSERT INTO for_cdn_projets (prospect, nom, ouverture, consultant, created_by, pin, pin_le) VALUES (?, ?, ?, ?, ?, ?, ?)');
+$cdNoms = [];   // {nom du dossier: id de son countdown} (les captures ouvrent #taches?id=…)
 $point = $pdo->prepare('INSERT INTO for_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, resp, statut, fait_le, fait_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 foreach ($dossiers as [$cand, $nom, $email, $tel, $lang, $ville, $signe, $idx, $dates, $jalons, $statut, $motif, $ouvreDans]) {
     $dossier->execute([$cand, $nom, $email, $tel, $lang, $ville, 'Pierre B.', $signe, $idx, json_encode((object) $dates), json_encode((object) $jalons, JSON_UNESCAPED_UNICODE),
@@ -201,7 +202,9 @@ foreach ($dossiers as [$cand, $nom, $email, $tel, $lang, $ville, $signe, $idx, $
     $projet->execute([$nom, "L’Atelier By $ville", $jour($ouvreDans), 'Pierre B.', 'banc', $pin, $maintenant]);
     $pid = (int) $pdo->lastInsertId();
     $neuf['countdowns'][] = $pid;
-    // Faits, en retard, à dater, à venir — et le jalon d'ouverture.
+    $cdNoms[$nom] = $pid;
+    // Faits, en retard, à dater, à venir — et le jalon d'ouverture. j_avant = jours depuis l'ouverture, négatif avant elle
+    // (cdn_dater : date = ouverture + j_avant) : poser l'ouverture ou « ↺ » redonne la date semée.
     $points = [
         ['D', 'Bail commercial signé', 'T', -25, 'ensemble', 'done'],
         ['D', 'Compte bancaire professionnel', 'T', -20, 'franchise', 'done'],
@@ -213,7 +216,7 @@ foreach ($dossiers as [$cand, $nom, $email, $tel, $lang, $ville, $signe, $idx, $
         ['A', 'Ouverture', 'J', $ouvreDans, 'ensemble', 'todo'],
     ];
     foreach ($points as $k => [$ligne, $titre, $type, $dans, $resp, $st]) {
-        $point->execute([$pid, $k + 1, $k + 1, $ligne, $titre, $type, $dans === null ? null : $jour($dans), $dans === null ? null : $ouvreDans - $dans, $resp, $st,
+        $point->execute([$pid, $k + 1, $k + 1, $ligne, $titre, $type, $dans === null ? null : $jour($dans), $dans === null ? null : $dans - $ouvreDans, $resp, $st,
             $st === 'done' ? $jour($dans) . ' 10:00:00' : null, $st === 'done' ? $par : null]);
     }
 }
@@ -246,4 +249,5 @@ $dire('Semé : ' . count($neuf['etapes']) . ' étapes, ' . count($neuf['dossiers
     . ' countdowns, 3 lignes de fil, ' . count($neuf['formateurs']) . " formateurs (désignés sur les blocs) ; sf.actif = '1' (base $nomBase).");
 // Les ids des dossiers semés, par nom (les captures ouvrent #dossier?id=…) ; l'adresse signée reste la DERNIÈRE ligne.
 $dire('Dossiers : ' . json_encode(array_combine($neuf['noms'], $neuf['dossiers']), JSON_UNESCAPED_UNICODE));
+$dire('Countdowns : ' . json_encode((object) $cdNoms, JSON_UNESCAPED_UNICODE));
 $dire($adresse . '/suivi-franchise/?de=' . rawurlencode(SuiviFranchise\sf_jeton_faire('Pierre B.', 'Recrutement & développement', time() + 600)));

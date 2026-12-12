@@ -371,16 +371,9 @@
     if (!r.filPartiel) S.crmErreur = r.crmErreur || null;
   }
   /** Un refus d'un geste : le dossier a changé ⇒ relu ; sinon le message. */
-  // Les codes de refus du serveur, dits en clair.
-  const REFUS = {
-    vers: 'Cette étape ne précède pas l’étape en cours.', motif: 'Le motif de l’arrêt manque.', case: 'Cette case n’existe plus à cette étape.',
-    date: 'Date illisible ou à venir.', auto: 'Cette case se coche d’elle-même : elle ne se retire pas d’ici.', mot: 'Le résumé est vide.',
-    texte: 'Le message est vide.', mobile: 'Ce numéro ne reçoit pas de SMS.', email: 'Aucune adresse e-mail au dossier.', canal: 'Canal d’envoi inconnu.',
-    bloque: 'L’étape ne se valide pas encore.', arrete: 'Le parcours est arrêté.', abouti: 'Le parcours est abouti.', ouvert: 'Le parcours est déjà ouvert.',
-    etape: 'Le dossier a changé entre-temps.', introuvable: 'Ce dossier n’existe plus.', sans_smtp: 'L’e-mail n’est pas connecté : rien n’est parti.',
-    adresse: 'Adresse e-mail illisible.', formateur: 'Formateur inconnu.', bloc: 'Bloc inconnu.',
-  };
-  const dire = e => REFUS[e && e.code] || (e && e.message) || String(e);
+  // Les codes de refus du serveur, dits en clair (le noyau : SF.REFUS, SF.dire).
+  const REFUS = SF.REFUS;
+  const dire = e => SF.dire(e);
   function refus(e) {
     if (e.status === 409 && ['etape', 'arrete', 'abouti', 'ouvert'].includes(e.code)) {
       SF.toast(e.code === 'etape' ? 'Le dossier a changé entre-temps : il est relu.' : REFUS[e.code] + ' Le dossier est relu.', true); recharger(); return;

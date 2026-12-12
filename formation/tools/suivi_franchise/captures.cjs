@@ -18,9 +18,10 @@
 // Les écrans contrôlés (hash), complétés par chaque tâche d'écran. Le rail sur #dossiers est capturé à part (avant
 // que l'écran des dossiers n'existe, il y dit « Écran à venir. »). « {Nom} » = l'id du dossier du banc qui porte ce nom
 // (ligne « Dossiers : » de banc.php) ; le fichier garde le nom. Camille : l'étape se valide (l'aperçu, &valider=1) ;
-// Hugo : bloquée (délai, règle d'examen) ; Léa : arrêtée, à l'étape Formation.
+// Hugo : bloquée (délai, règle d'examen) ; Léa : arrêtée, à l'étape Formation. « {cd:Nom} » = l'id du countdown du
+// dossier de ce nom (ligne « Countdowns : » de banc.php).
 const ECRANS = ['#dossiers?filtre=tous', '#agenda', '#dossier?id={Camille Banc}', '#dossier?id={Camille Banc}&valider=1',
-  '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}'];
+  '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}', '#taches', '#taches?id={cd:Camille Banc}', '#taches?modele=1'];
 module.exports = { ECRANS };
 
 const path = require('path');
@@ -37,6 +38,7 @@ ENV.COCKPIT_URL = ENV.COCKPIT_URL || `${BASE}/`;   // « Retour au cockpit » : 
 
 const nomFichier = h => h.replace(/^#/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'accueil';
 let DOSSIERS = {};   // {nom: id} des dossiers semés par le banc
+let COUNTDOWNS = {};   // {nom du dossier: id de son countdown}
 
 function banc(...args) {
   const r = spawnSync('php', ['formation/tools/suivi_franchise/banc.php', ...args, `--adresse=${BASE}`], { cwd: RACINE, env: ENV, encoding: 'utf8' });
@@ -44,13 +46,16 @@ function banc(...args) {
   const lignes = r.stdout.trim().split('\n');
   const d = lignes.find(l => l.startsWith('Dossiers : '));
   if (d) DOSSIERS = JSON.parse(d.slice('Dossiers : '.length));
+  const c = lignes.find(l => l.startsWith('Countdowns : '));
+  if (c) COUNTDOWNS = JSON.parse(c.slice('Countdowns : '.length));
   return lignes.pop();
 }
-/** « {Nom} » → l'id du dossier du banc. */
+/** « {Nom} » → l'id du dossier du banc ; « {cd:Nom} » → l'id de son countdown. */
 function resoudre(h) {
-  return h.replace(/\{([^}]+)\}/g, (x, nom) => {
-    if (!DOSSIERS[nom]) throw new Error(`${h} : le banc n'a pas semé le dossier « ${nom} »`);
-    return DOSSIERS[nom];
+  return h.replace(/\{(cd:)?([^}]+)\}/g, (x, cd, nom) => {
+    const t = cd ? COUNTDOWNS : DOSSIERS;
+    if (!t[nom]) throw new Error(`${h} : le banc n'a pas semé ${cd ? 'le countdown du dossier' : 'le dossier'} « ${nom} »`);
+    return t[nom];
   });
 }
 

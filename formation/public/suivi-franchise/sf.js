@@ -18,6 +18,8 @@
  * Règle de la délégation : data-a / data-c marchent dans la page ET dans le contenu d'une fenêtre SF.modale (mêmes
  * gestionnaires SF.ACT) ; les boutons d'actions de la fenêtre (sa barre .modal__actions) ne passent que par leur `a`.
  * Changer d'écran ferme les fenêtres ouvertes.
+ * SF.api(méthode, chemin, corps) : corps JSON, ou FormData (un fichier déposé, multipart). SF.dire(erreur, autres) : un code
+ * de refus du serveur dit en clair (SF.REFUS, puis les phrases `autres` de l'écran), sinon son message.
  */
 (function () {
   'use strict';
@@ -51,11 +53,13 @@
   };
   function erreur(message, status, code) { const e = new Error(message); e.status = status; e.code = code; return e; }
 
-  /** Appelle l'API ; rend le JSON, ou rejette une Error {status, code (le champ `error`), data}. */
+  /** Appelle l'API ; rend le JSON, ou rejette une Error {status, code (le champ `error`), data}. Un corps FormData part tel
+   *  quel (multipart : un fichier déposé), tout autre corps en JSON. */
   function api(method, chemin, corps) {
     const h = { Accept: 'application/json' };
-    if (corps !== undefined) h['Content-Type'] = 'application/json';
-    return fetch(API + chemin, { method, credentials: 'same-origin', headers: h, body: corps !== undefined ? JSON.stringify(corps) : undefined })
+    const fd = typeof FormData !== 'undefined' && corps instanceof FormData;
+    if (corps !== undefined && !fd) h['Content-Type'] = 'application/json';
+    return fetch(API + chemin, { method, credentials: 'same-origin', headers: h, body: corps === undefined ? undefined : fd ? corps : JSON.stringify(corps) })
       .catch(() => { throw erreur('Le cockpit ne répond pas : vérifiez la connexion, puis réessayez.', 0, 'reseau'); })
       .then(r => r.text().then(t => {
         let j = {};
@@ -72,6 +76,16 @@
         throw err;
       }));
   }
+  // Les codes de refus du serveur, dits en clair (SF.dire) ; `autres` : les phrases propres à un écran, d'abord.
+  const REFUS = {
+    vers: 'Cette étape ne précède pas l’étape en cours.', motif: 'Le motif de l’arrêt manque.', case: 'Cette case n’existe plus à cette étape.',
+    date: 'Date illisible ou à venir.', auto: 'Cette case se coche d’elle-même : elle ne se retire pas d’ici.', mot: 'Le résumé est vide.',
+    texte: 'Le message est vide.', mobile: 'Ce numéro ne reçoit pas de SMS.', email: 'Aucune adresse e-mail au dossier.', canal: 'Canal d’envoi inconnu.',
+    bloque: 'L’étape ne se valide pas encore.', arrete: 'Le parcours est arrêté.', abouti: 'Le parcours est abouti.', ouvert: 'Le parcours est déjà ouvert.',
+    etape: 'Le dossier a changé entre-temps.', introuvable: 'Ce dossier n’existe plus.', sans_smtp: 'L’e-mail n’est pas connecté : rien n’est parti.',
+    adresse: 'Adresse e-mail illisible.', formateur: 'Formateur inconnu.', bloc: 'Bloc inconnu.',
+  };
+  const dire = (e, autres) => (autres && autres[e && e.code]) || REFUS[e && e.code] || (e && e.message) || String(e);
   /** L'adresse absolue d'un fichier servi par l'API (PDF, pièce). */
   const url = chemin => new URL(API + chemin, location.href).href;
 
@@ -334,7 +348,7 @@
   window.addEventListener('hashchange', route);
 
   const SF = window.SF = {
-    API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore,
+    API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
     ACT: {}, CFG: null,
   };
   // Les écrans (ecr-*.js) se chargent après ce fichier ; la page démarre quand tout est là et que la garde l'a montrée.
