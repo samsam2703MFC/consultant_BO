@@ -228,6 +228,7 @@ require __DIR__ . '/../../../panel/src/barre_tfb.php';                 // La bar
 require __DIR__ . '/../../../panel/src/clients_nettoyage.php';        // Vendre › Clients › « Nettoyer la base » : la mise en forme des noms dans TF Buddy, annulable (28/11/2026)
 require __DIR__ . '/../../../panel/src/sms_formulaires.php';            // Les SMS des formulaires bureaux au franchisé et au siège (28/11/2026)
 require __DIR__ . '/../../../panel/src/bureaux_dev.php';                // Bureaux en développement : le questionnaire public du magasin, les demandes à valider (26/11/2026)             // Vendre › Clients : le module Klienci de TF Buddy, par les comptes du cockpit (25/11/2026)
+require __DIR__ . '/../../../panel/src/bureaux_demandes.php';        // Livraison › Bureaux : « Vos demandes de bureaux », leads Meta et questionnaire du magasin (12/12/2026)
 require __DIR__ . '/../../../commercial/src/commercial.php';        // Le portail Commercial : bureaux, offres, échantillons, B2B (19/11/2026, tables sm_)
 require __DIR__ . '/../../../commercial/src/commercial_gains.php';  // … et les gains du commercial (commissions par secteur, plancher)
 require __DIR__ . '/../../../commercial/src/commercial_semaine.php'; // … la semaine du commercial et l'app de terrain (rendez-vous, comptes rendus, suites)
@@ -585,6 +586,8 @@ function route(string $method, string $path): mixed
     if (($c = tfbmRoute($method, $path)) !== null) { return $c; }
     // Les bureaux en développement (26/11/2026) : demandes, questionnaire du magasin, validation (panel/src/bureaux_dev.php, tables panel_bureau_*).
     if (($c = bdvRoute($method, $path)) !== null) { return $c; }
+    // Vos demandes de bureaux (12/12/2026) : leads Meta et questionnaire du magasin, lecture seule (panel/src/bureaux_demandes.php).
+    if (($c = bxdRoute($method, $path)) !== null) { return $c; }
     // Les bureaux pour Trooper (12/12/2026) : liste légère, détail, relier un lead « à attribuer », sans rien créer (shared/src/trooper_bureaux.php).
     if (($c = tbxRoute($method, $path)) !== null) { return $c; }
     // Les SMS des formulaires bureaux (28/11/2026) : le réglage du magasin et du siège, l'essai (panel/src/sms_formulaires.php).
