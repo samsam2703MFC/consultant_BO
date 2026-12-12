@@ -1,0 +1,29 @@
+name: Formation — langues (lecture seule)
+
+# Supports de formation (portail de formation et guides du CRM) : ce qui a sa version néerlandaise.
+# Rien n'est écrit, aucune donnée personnelle. Voir tools/diag-formation-langues.php.
+
+on:
+  workflow_dispatch:
+    paths: [tools/diag-formation-langues.php, .github/workflows/formation-langues.yml]
+
+defaults:
+  run:
+    working-directory: recrutement
+
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Supports de formation, version NL (SELECT seulement)"
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          source tools/ci/acces-ssh.sh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin" < tools/diag-formation-langues.php

@@ -1,0 +1,19 @@
+# La coquille de l'app (index.html) et le service worker ne doivent JAMAIS être
+# mis en cache : ils référencent les bundles hashés. S'ils sont périmés, un
+# navigateur continue de servir l'ancien code après un déploiement. Les assets
+# portent un hash unique par build et peuvent être mis en cache longuement.
+#
+# Directives encadrées par <IfModule> : ignorées si le module n'est pas chargé.
+<IfModule mod_headers.c>
+  <FilesMatch "(index\.html|sw\.js)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+  </FilesMatch>
+  <FilesMatch "\.(js|css|woff2?|otf|ttf|png|jpe?g|svg|webp|ico)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "(index\.html|sw\.js)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
