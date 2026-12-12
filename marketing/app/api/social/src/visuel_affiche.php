@@ -128,12 +128,48 @@ function socVaPrix(float $v): string
 }
 
 /** Un jour « AAAA-MM-JJ » en toutes lettres : « lundi 14 décembre », sans le mois s'il est dit plus loin. */
-function socVaJour(string $iso, string $L, bool $mois = true): string
+function socVaJour(string $iso, string $L, bool $mois = true, ?string $ref = null): string
 {
     $t = strtotime($iso);
     if ($t === false) { return ''; }
     $x = SOC_VA_TEXTES[$L];
-    return $x['jours'][(int) date('w', $t)] . ' ' . (int) date('j', $t) . ($mois ? ' ' . $x['mois'][(int) date('n', $t) - 1] : '');
+    // L'année d'une date à plus de six mois du jour du post (ou d'aujourd'hui) (12/12/2026, maquette
+    // cm-promos-creneaux-mois : « tot 5 december » se lisait 2026 pour une promotion qui finit en 2028) ; « 31 janvier »
+    // lu en décembre reste sans année.
+    $r = strtotime($ref ?? date('Y-m-d')) ?: time();
+    $an = $mois && abs($t - $r) > 183 * 86400 ? ' ' . date('Y', $t) : '';
+    return $x['jours'][(int) date('w', $t)] . ' ' . (int) date('j', $t) . ($mois ? ' ' . $x['mois'][(int) date('n', $t) - 1] . $an : '');
+}
+
+/**
+ * Le bandeau d'une promotion du réseau (12/12/2026, maquette consultant_BO panel/docs/maquettes/cm-promos-creneaux-mois,
+ * « Coder la maquette ») : ses créneaux d'abord (« Elke zaterdag en zondag · van 6 tot 18 u », « Chaque samedi et dimanche ·
+ * de 6 h à 18 h »), puis sa fin si la ligne tient ; sans créneau, « Tous les jours · jusqu’au … » une fois commencée.
+ * Rien d'inventé : sans dates ni créneau, rien.
+ */
+function socVaPeriodePromo(array $promo, string $L, ?string $jour): string
+{
+    $fin = socVaPeriode($promo['du'] ?? null, $promo['au'] ?? null, $L, $jour);
+    $cs = (array) ($promo['creneaux'] ?? []);
+    $tient = static fn (string $t): bool => socVaLargeur('sans', 17, mb_strtoupper($t), 1.3) <= 860;   // le bandeau descend à 17 px
+    if (!$cs) {
+        $tous = $L === 'nl' ? 'Elke dag' : 'Tous les jours';
+        $jusque = $jour !== null && !empty($promo['au']) && (empty($promo['du']) || (string) $promo['du'] < $jour);
+        return $jusque && $tient($tous . ' · ' . $fin) ? $tous . ' · ' . lcfirst($fin) : $fin;
+    }
+    if (count($cs) === 1) {
+        $c = $cs[0];
+        $j = socPromoJoursTexte((array) $c['jours'], $L);
+        if ($L === 'fr' && count((array) $c['jours']) < 7 && !str_starts_with($j, 'du ')) { $j = 'chaque ' . $j; }
+        $toute = ($c['de'] ?? '00:00') <= '00:00' && ($c['a'] ?? '23:59') >= '23:59';
+        $h = $toute ? '' : ($L === 'nl' ? 'van ' . socPromoHeure((string) $c['de'], 'nl') . ' tot ' . socPromoHeure((string) $c['a'], 'nl') . ' u'
+            : 'de ' . socPromoHeure((string) $c['de'], 'fr') . ' à ' . socPromoHeure((string) $c['a'], 'fr'));
+        $t = implode(' · ', array_filter([mb_strtoupper(mb_substr($j, 0, 1)) . mb_substr($j, 1), $h]));
+    } else {
+        $t = socPromoCreneauTexte($promo, $L);
+        $t = mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
+    }
+    return $fin !== '' && $tient($t . ' · ' . $fin) ? $t . ' · ' . lcfirst($fin) : $t;
 }
 
 /**
@@ -144,11 +180,11 @@ function socVaJour(string $iso, string $L, bool $mois = true): string
 function socVaPeriode(?string $du, ?string $au, string $L, ?string $jour = null): string
 {
     $x = SOC_VA_TEXTES[$L];
-    if ($jour !== null && $au && (!$du || $du < $jour)) { return sprintf($x['jusque'], socVaJour($au, $L)); }
+    if ($jour !== null && $au && (!$du || $du < $jour)) { return sprintf($x['jusque'], socVaJour($au, $L, true, $jour)); }
     if (!$du || !$au) { return ''; }
-    if ($du === $au) { return sprintf($x['le'], socVaJour($du, $L)); }
+    if ($du === $au) { return sprintf($x['le'], socVaJour($du, $L, true, $jour)); }
     $memeMois = substr($du, 0, 7) === substr($au, 0, 7);
-    return sprintf($x['du'], socVaJour($du, $L, !$memeMois), socVaJour($au, $L));
+    return sprintf($x['du'], socVaJour($du, $L, !$memeMois, $jour), socVaJour($au, $L, true, $jour));
 }
 
 /** Les heures qu'une phrase cite (« dès 11h », « de 10 h 30 à 16 h ») : deux au plus, « 11:00 ». */
@@ -942,11 +978,28 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
     // Une promotion du réseau : sa période au jour du post (« Jusqu’au … » une fois commencée).
     $jourPromo = !empty($n['promotion']) && is_string($n['jour'] ?? null) ? (string) $n['jour'] : null;
     $periode = !empty($tpl['period']) ? socVaPeriode($n['du'] ?? null, $n['au'] ?? null, $L, $jourPromo) : '';
+    // Une promotion du réseau : ses créneaux au bandeau, obligatoires (12/12/2026, maquette cm-promos-creneaux-mois).
+    if ($jourPromo !== null && is_array($n['promotion'] ?? null) && ($periode !== '' || !empty($n['promotion']['creneaux']))) {
+        $periode = socVaPeriodePromo(['du' => $n['du'] ?? $n['promotion']['du'] ?? null, 'au' => $n['au'] ?? $n['promotion']['au'] ?? null] + $n['promotion'], $L, $jourPromo);
+    }
     $heures = trim((string) ($L === 'nl' && ($shop['hoursNl'] ?? '') !== '' ? $shop['hoursNl'] : ($shop['hours'] ?? '')));
     $d = ['shop' => $shop, 'lang' => $L, 'accroche' => $accroche, 'titre' => '', 'sous' => '', 'pastille' => '', 'bandeau' => $periode, 'evenement' => $prod === null,
         // Pour les quatre mises en page ajoutées (11/12/2026) : la période et le jour du post, les heures de la boutique,
         // la promotion en grand (la remise, l'offre ou le prix promotionnel), la gamme du produit.
         'periode' => $periode, 'jour' => is_string($n['jour'] ?? null) ? (string) $n['jour'] : '', 'heuresBoutique' => socVaHeures($heures), 'promoGrand' => '', 'gamme' => ''];
+    if ($prod === null && is_array($n['evenement'] ?? null) && ($n['evenement']['quoi'] ?? '') !== '') {
+        // L'événement du plan du mois (12/12/2026, maquette cm-promos-creneaux-mois) : ce que le franchisé a écrit en titre
+        // et en phrase, le jour et les heures au bandeau, dans la langue de la boutique (sfCmEvenement).
+        $ev = $n['evenement'];
+        $d['titre'] = (string) $ev['quoi'];
+        $d['phrase'] = trim((string) ($ev['phrase'] ?? ''));
+        $d['heures'] = array_values(array_filter([(string) ($ev['de'] ?? ''), (string) ($ev['a'] ?? '')]));
+        $q = sfCmEvenementQuand($ev, $L);
+        $d['bandeau'] = mb_strtoupper(mb_substr($q, 0, 1)) . mb_substr($q, 1);
+        $d['periode'] = $d['bandeau'];
+        $d['jour'] = (string) $ev['jour'];
+        return $d;
+    }
     if ($prod === null) {
         $d['titre'] = socFill((string) ($tpl['title'] ?? $tpl['name'] ?? ''), $shop, null, $L);
         $d['titre'] = trim((string) preg_replace('/\{[a-z_:0-9]+\}/', '', $d['titre']));
@@ -1005,8 +1058,8 @@ function socVaDonnees(array $shop, array $tpl, ?array $prod, array $n, string $L
         $d['grand'] = $d['pastille'];
         $d['detail'] = $d['sous'];
         $d['promoGrand'] = $d['pastille'];
-        if ($d['bandeau'] === '' && !empty($n['promotion']['au'])) {
-            $d['bandeau'] = socVaPeriode($n['promotion']['du'] ?? null, (string) $n['promotion']['au'], $L, $jourPromo);
+        if ($d['bandeau'] === '' && (!empty($n['promotion']['au']) || !empty($n['promotion']['creneaux']))) {
+            $d['bandeau'] = socVaPeriodePromo($n['promotion'], $L, $jourPromo);
         }
     } elseif ($prix !== null) {
         $d['pastille'] = socVaPrix($prix) . ' €';

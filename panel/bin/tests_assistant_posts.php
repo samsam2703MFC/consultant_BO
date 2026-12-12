@@ -172,10 +172,10 @@ verifie('le journal du cockpit dit le magasin, l’agent et ce qui est parti (le
     && !str_contains($JOURNAL[0], $d(7)), json_encode($JOURNAL));
 [$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => []]);
 [$c2] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => [$lot[1], ['jour' => '2026-02-31', 'modele' => 'fp-produit']]]);
-[$c3] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => array_map(static fn ($n) => ['jour' => $d($n), 'modele' => 'fp-produit'], range(0, 9))]);
+[$c3] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => array_map(static fn ($n) => ['jour' => $d($n), 'modele' => 'fp-produit'], range(0, 12))]);
 [$c4] = route('wr_assistant_posts_programmer', ['shop' => 0, 'propositions' => $lot]);
 [$c5] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => 'tout']);
-verifie('un lot vide, une proposition illisible (rien ne part, même les autres), plus de neuf, sans magasin : 422', $code === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && $c5 === 422 && $APPELS === [], json_encode([$code, $c2, $c3, $c4, $c5]));
+verifie('un lot vide, une proposition illisible (rien ne part, même les autres), plus de douze (le plan du mois, 12/12/2026), sans magasin : 422', $code === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && $c5 === 422 && $APPELS === [], json_encode([$code, $c2, $c3, $c4, $c5]));
 $JOURNAL = [];
 $REPONSE = static fn () => [0, null, '', true];
 [$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
@@ -485,6 +485,50 @@ $REPONSE = static fn ($u, $m, $c) => [200, ['proposition' => ['modele' => 'fp-pr
 verifie('illustrations : un aperçu porte sa clé ; une adresse à la place ne part pas', $code === 200 && $r['proposition']['illus'] === 'dessin' && !array_key_exists('illus', $APPELS[0]['corps']['proposition'] ?? []),
     json_encode($APPELS));
 verifie('illustrations : la route est branchée', str_contains((string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php'), "'/assistant/magasin/posts/illustrations'"));
+
+echo "Les promotions en cours, leurs créneaux, les posts du mois (12/12/2026)\n";
+$pc = agpPromo(['id' => 23, 'nom' => 'Pistolekes', 'creneaux' => [['jours' => [6, 7], 'de' => '06:00', 'a' => '18:00'], ['jours' => [9], 'de' => '06:00', 'a' => '18:00'], ['jours' => [1], 'de' => '6h', 'a' => '18:00']],
+    'jours' => [6, 7, 'x', 8], 'quand' => 'elke zaterdag en zondag, van 6 tot 18 u']);
+verifie('une promotion porte ses créneaux lisibles seulement, ses jours (1 à 7) et ses mots ; sans créneau : tous les jours',
+    $pc['creneaux'] === [['jours' => [6, 7], 'de' => '06:00', 'a' => '18:00']] && $pc['jours'] === [6, 7] && $pc['quand'] === 'elke zaterdag en zondag, van 6 tot 18 u'
+    && agpPromo(['id' => 119])['jours'] === [1, 2, 3, 4, 5, 6, 7] && agpPromo(['id' => 119])['creneaux'] === [], json_encode($pc));
+$ev = agpEvenement(['quoi' => 'Portes ouvertes', 'jour' => '2026-12-19', 'de' => '10:00', 'a' => '25:00', 'phrase' => 'Dégustation', 'url' => 'x']);
+verifie('un événement : ses cinq champs, une heure illisible retirée ; sans quoi ou sans jour : rien',
+    $ev === ['quoi' => 'Portes ouvertes', 'jour' => '2026-12-19', 'de' => '10:00', 'a' => null, 'phrase' => 'Dégustation']
+    && agpEvenement(['jour' => '2026-12-19']) === null && agpEvenement(['quoi' => 'X', 'jour' => '2026-02-31']) === null && agpEvenement('x') === null, json_encode($ev));
+$bm = agpBriefMois(['produits' => ['p1', 'p1', '../x', 'p2'], 'choisir' => 'oui', 'promos' => [23, 23, -1, '9', 119, 1, 2, 3, 4, 5], 'rdv' => ['jour' => 4, 'promo' => 119, 'produit' => 'p3'],
+    'evenement' => ['quoi' => 'Portes ouvertes', 'jour' => '2026-12-19'], 'total' => 40, 'prix' => false, 'texte' => 'libre', 'shop' => 9]);
+verifie('le brief du mois relu : produits lisibles une fois, promotions (n° > 0, six au plus), rendez-vous d’un jour 1 à 7, 12 posts au plus, rien d’autre',
+    $bm['produits'] === ['p1', 'p2'] && $bm['choisir'] === false && $bm['promos'] === [23, 119, 1, 2, 3, 4] && $bm['rdv'] === ['jour' => 4, 'promo' => 119, 'produit' => 'p3']
+    && $bm['evenement']['quoi'] === 'Portes ouvertes' && $bm['total'] === 12 && $bm['prix'] === false
+    && array_keys($bm) === ['produits', 'choisir', 'promos', 'rdv', 'evenement', 'total', 'prix'], json_encode($bm));
+$b0 = agpBriefMois(['rdv' => ['jour' => 8], 'total' => 0]);
+verifie('un rendez-vous hors de la semaine et pas d’événement : retirés ; au moins un post', !array_key_exists('rdv', $b0) && !array_key_exists('evenement', $b0) && $b0['total'] === 1, json_encode($b0));
+$moisRep = ['debut' => $d(0), 'fin' => $d(27), 'calendrier' => [['jour' => $d(0), 'ouvert' => true, 'prevus' => 1], ['jour' => $d(6), 'ouvert' => false, 'raison' => 'Fermé le dimanche'], ['jour' => 'x']],
+    'semaines' => [['lundi' => $d(0), 'quota' => 3, 'places' => 2, 'posts' => 2]], 'demande' => 8, 'places' => 9,
+    'propositions' => [['jour' => $d(5), 'modele' => 'fp-evenement-cm', 'genre' => 'evenement', 'libelle' => 'Portes ouvertes', 'evenement' => ['quoi' => 'Portes ouvertes', 'jour' => $d(5)], 'secret' => 'x'],
+        ['jour' => $d(3), 'modele' => 'fp-offre', 'genre' => 'rdv', 'libelle' => 'Chaque jeudi', 'promotion' => 119], ['jour' => $d(1), 'modele' => 'fp-produit', 'genre' => 'produit']],
+    'notes' => ['Le dimanche est fermé.', 42], 'produits' => [['id' => 'p1', 'nom' => 'Brioche'], ['nom' => 'sans id']]];
+$REPONSE = static fn () => [200, $moisRep, '', true];
+[$code, $r] = route('wr_assistant_posts_mois', ['shop' => '4', 'brief' => ['total' => 8, 'texte' => 'libre'], 'apercu' => false]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('le plan du mois part au Marketing pour le magasin de la requête, le brief relu, sans aperçu : attente courte',
+    $code === 200 && count($APPELS) === 1 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/mois' && $APPELS[0]['methode'] === 'POST'
+    && $c['shop'] === '4' && $c['apercu'] === false && !array_key_exists('texte', $c['brief']) && $c['brief']['total'] === 8 && $APPELS[0]['delai'] === 60, json_encode($APPELS[0] ?? null));
+verifie('l’écran reçoit le calendrier lisible, les semaines, la structure comptée au cockpit, les notes et les produits ; rien d’autre d’une proposition',
+    count($r['calendrier']) === 2 && $r['calendrier'][1]['ouvert'] === false && $r['calendrier'][1]['raison'] === 'Fermé le dimanche'
+    && $r['semaines'] === [['lundi' => $d(0), 'quota' => 3, 'places' => 2, 'posts' => 2]] && $r['max'] === 12 && $r['demande'] === 8 && $r['places'] === 9
+    && $r['structure'] === ['total' => 3, 'evenement' => 1, 'rdv' => 1, 'promotion' => 0, 'produit' => 1]
+    && $r['propositions'][0]['genre'] === 'evenement' && $r['propositions'][0]['libelle'] === 'Portes ouvertes' && !array_key_exists('secret', $r['propositions'][0])
+    && $r['notes'] === ['Le dimanche est fermé.'] && $r['produits'] === [['id' => 'p1', 'nom' => 'Brioche']], json_encode($r, JSON_UNESCAPED_UNICODE));
+route('wr_assistant_posts_mois', ['shop' => 4, 'brief' => []]);
+verifie('avec les visuels : l’attente longue (150 s)', ($APPELS[0]['delai'] ?? 0) === 150 && ($APPELS[0]['corps']['apercu'] ?? null) === true);
+$REPONSE = static fn () => [404, ['error' => 'Route inconnue'], '', true];
+[$c1] = route('wr_assistant_posts_mois', ['shop' => 4, 'brief' => []]);
+[$c2] = route('wr_assistant_posts_mois', ['shop' => 0, 'brief' => []]);
+verifie('un Marketing sans la route : son refus (404, l’écran dit « mise à jour à déployer ») ; sans magasin : 422, rien ne part', $c1 === 404 && $c2 === 422 && $APPELS === []);
+verifie('la route du mois est branchée', str_contains((string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php'), "'/assistant/magasin/posts/mois'"));
+verifie('un post d’événement repart avec son événement (AGP_CHAMPS) ; jamais de texte libre', in_array('evenement', AGP_CHAMPS, true) && !in_array('texte', AGP_CHAMPS, true));
 
 echo "Rien n’est gardé au cockpit\n";
 $src = (string) file_get_contents(__DIR__ . '/../src/assistant_posts.php');

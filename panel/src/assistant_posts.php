@@ -14,6 +14,7 @@ declare(strict_types=1);
  * des produits de la gamme en cours ou d'une campagne du réseau, le Marketing prépare des variations (modèle × fond, sans
  * IA), le franchisé les pose au calendrier, règle chacun dans le tiroir, puis « Programmer » (post ou dark post) :
  *   GET  /assistant/magasin/posts/produits?shop=        la gamme en cours et les campagnes du réseau, leurs produits, les fonds
+ *   POST /assistant/magasin/posts/mois                  {shop, brief, apercu} → le plan du mois (12 posts au plus, 12/12/2026)
  *   POST /assistant/magasin/posts/prets                 {shop, produits, variations, mises, exclure, sansPrix, promos} → des posts prêts, sans jour
  *   POST /assistant/magasin/posts/apercu                {shop, proposition} → le post relu et redessiné (fond, jour, tiroir)
  *   GET  /assistant/magasin/posts/illustrations?shop=&produit=  les illustrations d'un produit (webshop, médiathèque de TF
@@ -51,10 +52,15 @@ const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'pr
     // Le n° d'un menu de TF Buddy que le produit déclenche (11/12/2026, maquette posts-promos-tfb) : relu de même.
     'menu',
     // L'illustration choisie pour le produit (12/12/2026, maquette posts-tout-du-produit) : une clé, jamais une adresse.
-    'illus'];
+    'illus',
+    // L'événement du plan du mois (12/12/2026, maquette cm-promos-creneaux-mois) : quoi, jour, heures, phrase — relus au
+    // Marketing (ni lien, ni @, ni #), validé par le réseau.
+    'evenement'];
 /** Ce que le navigateur reçoit d'une proposition. */
 const AGP_VUS = ['jour', 'heure', 'modele', 'modeleNom', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'idee', 'titre', 'texte', 'erreurs', 'canaux', 'image',
-    'fond', 'cle', 'source', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'jourApercu', 'menu', 'illus', 'sansCadeau', 'sansPastille'];
+    'fond', 'cle', 'source', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'jourApercu', 'menu', 'illus', 'sansCadeau', 'sansPastille',
+    // Le plan du mois (12/12/2026) : ce qu'est le post (événement, rendez-vous, promotion, produit), son nom court, l'événement.
+    'genre', 'libelle', 'evenement'];
 /** Les fonds du visuel (le Marketing, SOC_VA_FONDS) ; un autre mot ne part pas. */
 const AGP_FONDS = ['creme', 'ruby', 'abricot', 'noir'];
 /**
@@ -72,6 +78,8 @@ const AGP_BUT_JOURS = ['venir' => [4, 5, 6], 'vendre' => [2, 4, 5], 'promo' => [
 const AGP_BRIEFS_MAX = 12;   // « Mes modèles » d'un magasin
 const AGP_PRETS_MAX = 12;
 const AGP_POSTS_MAX = 9;
+const AGP_MOIS_MAX = 12;     // les posts du mois (12/12/2026, Sam : « max 12 posts ») ; un lot programmé en a autant au plus
+const AGP_GENRES = ['evenement', 'rdv', 'promotion', 'produit'];
 const AGP_ECART = 3;   // jours entre deux posts que l'agent choisit lui-même
 
 /**
@@ -130,6 +138,7 @@ function agpProposition(mixed $p, bool $avecIdee = false, bool $sansJour = false
         if ($k === 'sansPrix' || $k === 'sansCadeau' || $k === 'sansPastille') { if ($v === true) { $o[$k] = true; } continue; }
         if ($k === 'promotion' || $k === 'menu') { if (is_int($v) && $v > 0) { $o[$k] = $v; } continue; }
         if ($k === 'illus') { if (agpIllus($v) !== null) { $o[$k] = $v; } continue; }
+        if ($k === 'evenement') { if (($ev = agpEvenement($v)) !== null) { $o[$k] = $ev; } continue; }
         if ($k === 'fond') { if (in_array($v, AGP_FONDS, true)) { $o[$k] = $v; } continue; }
         if ($k === 'type') { if ($v === 'dark' || $v === 'post') { $o[$k] = $v; } continue; }
         if ($k === 'mise') { $v = agpMise($v); if ($v !== null) { $o[$k] = $v; } continue; }
@@ -164,6 +173,37 @@ function agpVue(array $p): array
     if (array_key_exists('menu', $o)) { $o['menu'] = agpMenu($o['menu']); }
     foreach (['sansPrix', 'sansCadeau', 'sansPastille'] as $k) { if (array_key_exists($k, $o)) { $o[$k] = $o[$k] === true; } }
     if (array_key_exists('illus', $o)) { $o['illus'] = agpIllus($o['illus']); }
+    if (array_key_exists('evenement', $o)) { $o['evenement'] = agpEvenement($o['evenement']); }
+    if (array_key_exists('genre', $o) && !in_array($o['genre'], AGP_GENRES, true)) { unset($o['genre']); }
+    if (array_key_exists('libelle', $o)) { $o['libelle'] = agpTexte($o['libelle'], 120); }
+    return $o;
+}
+
+/**
+ * Un événement du plan du mois, réduit à ses champs (12/12/2026) : {quoi, jour, de, a, phrase}, des chaînes bornées ; le
+ * Marketing les relit (sfCmEvenement : ni lien, ni @, ni #). Sans quoi ni jour : null.
+ */
+function agpEvenement(mixed $v): ?array
+{
+    if (!is_array($v)) { return null; }
+    $quoi = agpTexte($v['quoi'] ?? null, 60);
+    $jour = agpJour($v['jour'] ?? null);
+    if ($quoi === null || $jour === '') { return null; }
+    $h = static fn ($x): ?string => is_string($x) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $x) ? $x : null;
+    return ['quoi' => $quoi, 'jour' => $jour, 'de' => $h($v['de'] ?? null), 'a' => $h($v['a'] ?? null), 'phrase' => agpTexte($v['phrase'] ?? null, 120)];
+}
+
+/** Les créneaux d'une promotion (12/12/2026, `schedule` de TF Buddy) : [{jours: [1..7], de, a}]. */
+function agpCreneaux(mixed $l): array
+{
+    $o = [];
+    foreach (is_array($l) ? array_slice($l, 0, 7) : [] as $c) {
+        if (!is_array($c)) { continue; }
+        $jours = array_values(array_filter(is_array($c['jours'] ?? null) ? $c['jours'] : [], static fn ($j) => is_int($j) && $j >= 1 && $j <= 7));
+        $de = is_string($c['de'] ?? null) && preg_match('/^\d{2}:\d{2}$/', $c['de']) ? $c['de'] : null;
+        $a = is_string($c['a'] ?? null) && preg_match('/^\d{2}:\d{2}$/', $c['a']) ? $c['a'] : null;
+        if ($jours !== [] && $de !== null && $a !== null) { $o[] = ['jours' => $jours, 'de' => $de, 'a' => $a]; }
+    }
     return $o;
 }
 
@@ -210,6 +250,11 @@ function agpPromo(mixed $x): ?array
     if (!is_array($x) || !is_int($x['id'] ?? null) || $x['id'] <= 0) { return null; }
     return ['id' => $x['id'], 'type' => agpTexte($x['type'] ?? null, 30), 'nom' => agpTexte($x['nom'] ?? null, 120) ?? '', 'court' => agpTexte($x['court'] ?? null, 30) ?? '',
         'libelle' => agpTexte($x['libelle'] ?? null), 'du' => agpJour($x['du'] ?? null) ?: null, 'au' => agpJour($x['au'] ?? null) ?: null, 'portee' => agpTexte($x['portee'] ?? null, 80),
+        // Ses créneaux (12/12/2026, maquette cm-promos-creneaux-mois) : les jours où elle vaut et ses heures, et en mots ;
+        // un Marketing d'avant : tous les jours.
+        'creneaux' => agpCreneaux($x['creneaux'] ?? null),
+        'jours' => array_values(array_filter(is_array($x['jours'] ?? null) ? $x['jours'] : [1, 2, 3, 4, 5, 6, 7], static fn ($j) => is_int($j) && $j >= 1 && $j <= 7)) ?: [1, 2, 3, 4, 5, 6, 7],
+        'quand' => agpTexte($x['quand'] ?? null, 160),
         // Une promotion qui offre un autre produit, sur un produit acheté (12/12/2026, maquette promo-cadeau-produit) : le
         // cadeau par son nom, sa phrase (« +1 baguette offerte pour 2 achetés ») et s'il a une photo (« Le cadeau en photo »).
         'cadeau' => is_array($x['cadeau'] ?? null) ? ['nom' => agpTexte($x['cadeau']['nom'] ?? null, 120) ?? '', 'phrase' => agpTexte($x['cadeau']['phrase'] ?? null, 120) ?? '',
@@ -432,7 +477,8 @@ function agpProgrammer(int $sid, array $b, ?callable $http = null): array
     $liste = is_array($b['propositions'] ?? null) ? array_values($b['propositions']) : [];
     $props = array_values(array_filter(array_map('agpProposition', $liste)));
     if ($props === [] || count($props) !== count($liste)) { return [422, ['error' => 'Aucun post à programmer, ou une proposition illisible : rien n’est parti.']]; }
-    if (count($props) > AGP_POSTS_MAX) { return [422, ['error' => AGP_POSTS_MAX . ' posts au plus.']]; }
+    // Un lot du mois : douze au plus (12/12/2026) ; ceux de l'agent restent à neuf (agpProposer).
+    if (count($props) > AGP_MOIS_MAX) { return [422, ['error' => AGP_MOIS_MAX . ' posts au plus.']]; }
     [$code, $j, $parti] = agpAppel('POST', '/integration/franchise/posts', ['shop' => (string) $sid, 'propositions' => $props], 170, $http);
     if ($code !== 200 || !is_array($j['resultats'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, true); }
     $res = [];
@@ -685,6 +731,75 @@ function agpPub(int $sid, ?callable $http = null): array
     $bu = is_array($j['budget'] ?? null) ? $j['budget'] : [];
     return [200, ['ouvert' => !empty($j['ouvert']) && $opts !== [], 'raison' => agpTexte($j['raison'] ?? null, 300), 'options' => $opts, 'conseil' => (int) ($j['conseil'] ?? 2),
         'budget' => ['montant' => round((float) ($bu['montant'] ?? 0), 2), 'depense' => round((float) ($bu['depense'] ?? 0), 2), 'epuise' => !empty($bu['epuise'])]]];
+}
+
+/* --- Les posts du mois (12/12/2026) ------------------------------------------------------------------------------
+ *
+ * Sam : « propose-moi des posts sur tout le mois », puis « Coder la maquette, rajouter nombre de posts sur le mois et la
+ * structure (max 12 posts) » (maquette panel/docs/maquettes/cm-promos-creneaux-mois). Le plan est fait au Marketing, sans
+ * modèle d'IA (src/agentmois.php de l'API Social) : quatre semaines depuis lundi prochain, l'événement, le rendez-vous de
+ * la semaine, les promotions à leurs jours, les produits, 12 posts au plus. Rien n'est programmé ici : « Programmer » reste
+ * le clic du franchisé (agpProgrammer).
+ */
+
+/** Le brief du mois venu du navigateur, réduit à ses champs. */
+function agpBriefMois(mixed $b): array
+{
+    $b = is_array($b) ? $b : [];
+    $id = static fn ($v): ?string => is_string($v) && preg_match('/^[\w-]{1,40}$/', $v) ? $v : null;
+    $rdv = is_array($b['rdv'] ?? null) ? $b['rdv'] : null;
+    $rj = is_int($rdv['jour'] ?? null) ? $rdv['jour'] : 0;
+    $total = is_int($b['total'] ?? null) ? $b['total'] : AGP_MOIS_MAX;
+    return array_filter([
+        'produits' => array_values(array_slice(array_unique(array_filter(array_map($id, is_array($b['produits'] ?? null) ? $b['produits'] : []))), 0, 12)),
+        'choisir' => ($b['choisir'] ?? null) === true,
+        'promos' => array_values(array_slice(array_unique(array_filter(is_array($b['promos'] ?? null) ? $b['promos'] : [], static fn ($v) => is_int($v) && $v > 0)), 0, 6)),
+        'rdv' => $rj >= 1 && $rj <= 7 ? ['jour' => $rj, 'promo' => is_int($rdv['promo'] ?? null) && $rdv['promo'] > 0 ? $rdv['promo'] : null, 'produit' => $id($rdv['produit'] ?? null)] : null,
+        'evenement' => agpEvenement($b['evenement'] ?? null),
+        'total' => max(1, min(AGP_MOIS_MAX, $total)),
+        'prix' => ($b['prix'] ?? true) !== false,
+    ], static fn ($v) => $v !== null);
+}
+
+/** Le plan du mois : [statut, corps] {debut, fin, calendrier, semaines, max, demande, places, propositions, structure, notes, produits}. */
+function agpMois(int $sid, array $b, ?callable $http = null): array
+{
+    $brief = agpBriefMois($b['brief'] ?? null);
+    $apercu = ($b['apercu'] ?? true) !== false;
+    [$code, $j, $parti] = agpAppel('POST', '/integration/franchise/mois', ['shop' => (string) $sid, 'brief' => $brief, 'apercu' => $apercu], $apercu ? 150 : 60, $http);
+    if ($code !== 200 || !is_array($j['propositions'] ?? null) || !is_array($j['calendrier'] ?? null)) { return agpRefus($code === 200 ? 500 : $code, $j, $parti, false); }
+    $cal = [];
+    foreach (array_slice($j['calendrier'], 0, 31) as $x) {
+        if (!is_array($x) || agpJour($x['jour'] ?? null) === '') { continue; }
+        $cal[] = ['jour' => (string) $x['jour'], 'ouvert' => !empty($x['ouvert']), 'raison' => agpTexte($x['raison'] ?? null, 60), 'prevus' => max(0, (int) ($x['prevus'] ?? 0))];
+    }
+    $sem = [];
+    foreach (is_array($j['semaines'] ?? null) ? array_slice($j['semaines'], 0, 6) : [] as $x) {
+        if (is_array($x) && agpJour($x['lundi'] ?? null) !== '') {
+            $sem[] = ['lundi' => (string) $x['lundi'], 'quota' => max(0, (int) ($x['quota'] ?? 0)), 'places' => max(0, (int) ($x['places'] ?? 0)), 'posts' => max(0, (int) ($x['posts'] ?? 0))];
+        }
+    }
+    $props = array_map('agpVue', array_slice(array_values(array_filter($j['propositions'], 'is_array')), 0, AGP_MOIS_MAX));
+    $st = is_array($j['structure'] ?? null) ? $j['structure'] : [];
+    $structure = ['total' => count($props)];
+    foreach (AGP_GENRES as $g) { $structure[$g] = count(array_filter($props, static fn ($p) => ($p['genre'] ?? '') === $g)); }
+    return [200, ['debut' => agpJour($j['debut'] ?? null) ?: null, 'fin' => agpJour($j['fin'] ?? null) ?: null, 'calendrier' => $cal, 'semaines' => $sem,
+        'max' => AGP_MOIS_MAX, 'demande' => max(1, min(AGP_MOIS_MAX, (int) ($j['demande'] ?? $brief['total']))), 'places' => max(0, (int) ($j['places'] ?? 0)),
+        'propositions' => $props, 'structure' => $structure,
+        'notes' => array_values(array_filter(array_map(static fn ($n) => agpTexte($n, 300), is_array($j['notes'] ?? null) ? array_slice($j['notes'], 0, 12) : []))),
+        'produits' => array_values(array_filter(array_map(static fn ($p) => is_array($p) && agpTexte($p['id'] ?? null, 40) !== null ? ['id' => agpTexte($p['id'], 40), 'nom' => agpTexte($p['nom'] ?? null, 120) ?? ''] : null,
+            is_array($j['produits'] ?? null) ? array_slice($j['produits'], 0, 12) : [])))]];
+}
+
+/** POST /assistant/magasin/posts/mois {shop, brief, apercu} → le plan du mois (12 posts au plus), rien de programmé. */
+function wr_assistant_posts_mois(): array
+{
+    $b = body();
+    $sid = agpMagasin($b['shop'] ?? null);
+    if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
+    [$code, $corps] = agpMois($sid, $b);
+    http_response_code($code);
+    return $corps;
 }
 
 /** GET /assistant/magasin/posts/produits?shop= → {sources, lus, fonds, mises, variationsMax, pretsMax}. */

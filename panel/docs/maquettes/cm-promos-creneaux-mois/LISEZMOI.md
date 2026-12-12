@@ -45,3 +45,37 @@ Capture : `apres.png` (`node capturer.cjs`). Avant : `avant-brief.png` (le brief
    trois champs qui vont sur le visuel : d'accord ? (relu par le réseau comme les autres posts ; traduit pour Halle.)
 2. **Les heures** : seulement quand le créneau n'est pas toute la journée (proposé), ou toujours ?
 3. **L'horizon** : « tout le mois » = quatre semaines depuis lundi prochain (proposé), ou le mois civil ?
+
+## Code (12/12/2026)
+
+Sam : « Coder la maquette, rajouter nombre de post sur le mois et la structure (max 12 posts) ». Choix retenus pour
+les trois points « À décider » : le texte de l'événement est accepté (relu au Marketing : ni lien, ni @, ni # ; le
+réseau valide le post) ; l'horizon est quatre semaines depuis lundi prochain.
+
+- **Marketing** (`marketing/app/api/social`) : `socPromotionNorm` garde les créneaux (`schedule` de TF Buddy) ;
+  `socPromoVautLe` refuse un post de promotion hors de ses jours ; le bandeau du visuel écrit le créneau
+  (« Elke zaterdag en zondag · van 6 tot 18 u ») et l'année d'une date à plus de six mois ; `src/agentmois.php`
+  (route `POST /integration/franchise/mois`) pose le plan du mois, sans modèle d'IA : l'événement, le rendez-vous de
+  la semaine, les promotions à leurs jours, puis les produits, 12 posts au plus, dans les places du quota ; le modèle
+  `fp-evenement-cm` dessine l'événement (quoi, jour, heures en grand, phrase). Recette : 1131 ok, deux fois.
+- **Relais** (`panel/src/assistant_posts.php`) : `POST /assistant/magasin/posts/mois {shop, brief, apercu}` ;
+  `agpBriefMois` relit le brief (produits, promotions ≤ 6, rendez-vous, événement, total 1 à 12) ; les promotions
+  portent `creneaux`, `jours`, `quand` ; un lot programmé a 12 posts au plus. Tests : `php panel/bin/tests_assistant_posts.php` (109 ok).
+- **Dashboard** (`dashboard.js`, bloc `iabm*`) : l'ouverture dit les promotions qui valent aujourd'hui (tableau à
+  droite) et propose « Un post sur les promotions en cours », « Des posts pour tout le mois », « Autre chose… » (le brief
+  d'avant) ; cinq questions ; à droite le brief, puis « La structure du mois » (les genres comptés, les semaines, le
+  calendrier avec les jours fermés, les notes) ; « Proposer les N posts » pose les posts dans le fil, chacun dit son
+  genre ; « Programmer » reste le clic du franchisé.
+
+Captures du banc (`node capturer-code.cjs <banc> <rendus>`, 8 gestes vérifiés) : `code-1-depart.png`,
+`code-2-rendez-vous.png` (le jeudi, la promotion du week-end est grisée), `code-3-evenement.png`, `code-4-structure.png`,
+`code-5-posts.png`. Les visuels du vrai moteur : `code-visuels.jpg` (`php banc/rendre_code.php <API Social> <sortie>`).
+
+Écarts à la maquette :
+- le texte de l'événement part tel qu'il est écrit, sans traduction (Halle : à écrire en néerlandais) ;
+- les heures de l'événement s'écrivent toujours, en grand, et le bandeau les redit avec le jour ;
+- « Une autre idée » n'est pas proposée pour un post du mois (la route des propositions ne connaît pas le brief du mois) ;
+- pas de Troop pour le plan du mois : il est posé par règles ;
+- une date de fin trop longue pour le bandeau en est retirée (la mention la garde).
+
+Pas encore vu en ligne : le vrai Marketing, les créneaux de TF Buddy lus en production, la validation du réseau.

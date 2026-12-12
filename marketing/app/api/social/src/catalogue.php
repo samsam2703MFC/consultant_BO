@@ -443,13 +443,113 @@ function socPromoCle(array $x): string
 {
     $tri = static function (array $l): array { $l = array_map('strval', $l); sort($l); return $l; };
     return json_encode([mb_strtolower(trim((string) ($x['nom'] ?? ''))), trim((string) ($x['libelle'] ?? '')), trim((string) ($x['court'] ?? '')),
-        $x['du'] ?? null, $x['au'] ?? null, !empty($x['tous']), $tri((array) ($x['shops'] ?? [])), $tri((array) ($x['produits'] ?? [])), $tri((array) ($x['categories'] ?? [])), $tri((array) ($x['exclus'] ?? []))]);
+        $x['du'] ?? null, $x['au'] ?? null, $x['creneaux'] ?? [], !empty($x['tous']), $tri((array) ($x['shops'] ?? [])), $tri((array) ($x['produits'] ?? [])), $tri((array) ($x['categories'] ?? [])), $tri((array) ($x['exclus'] ?? []))]);
 }
 
 /** Une promotion dont TF Buddy ne donne pas l'offre : ni remise, ni prix, rien que son nom. */
 function socPromoMuette(array $x): bool
 {
     return trim((string) ($x['court'] ?? '')) === '' && mb_strtolower(trim((string) ($x['libelle'] ?? ''))) === mb_strtolower(trim((string) ($x['nom'] ?? '')));
+}
+
+/* --- Les créneaux d'une promotion (12/12/2026) --------------------------------------------------------------------------
+ *
+ * Sam : « il faut que le community manager lise les créneaux, c'est obligatoire comme données sur les posts » (maquette
+ * consultant_BO panel/docs/maquettes/cm-promos-creneaux-mois, « Coder la maquette »). TF Buddy porte, sur une promotion,
+ * `schedule` : [{day_of_week 1 (lundi) … 7 (dimanche), time_from "06:00:00", time_to "18:00:00"}]. Vide : tous les jours,
+ * toute la journée. Une promotion à créneau ne se poste que ces jours-là, et le post dit ses jours et ses heures.
+ */
+
+/** Le `schedule` de TF Buddy, regroupé par heures : [{jours: [1..7], de: "06:00", a: "18:00"}] ; [] : tous les jours. */
+function socPromoCreneaux(array $schedule): array
+{
+    $par = [];
+    foreach ($schedule as $c) {
+        if (!is_array($c)) { continue; }
+        $j = (int) ($c['day_of_week'] ?? 0);
+        if ($j < 1 || $j > 7) { continue; }
+        $de = substr((string) ($c['time_from'] ?? ''), 0, 5); $a = substr((string) ($c['time_to'] ?? ''), 0, 5);
+        if (!preg_match('/^\d{2}:\d{2}$/', $de)) { $de = '00:00'; }
+        if (!preg_match('/^\d{2}:\d{2}$/', $a)) { $a = '23:59'; }
+        $par[$de . '|' . $a][$j] = $j;
+    }
+    $out = [];
+    foreach ($par as $k => $jours) { [$de, $a] = explode('|', $k); ksort($jours); $out[] = ['jours' => array_values($jours), 'de' => $de, 'a' => $a]; }
+    usort($out, static fn ($x, $y) => $x['jours'][0] <=> $y['jours'][0]);
+    // Les sept jours aux mêmes heures, toute la journée : comme sans créneau.
+    if (count($out) === 1 && count($out[0]['jours']) === 7 && $out[0]['de'] === '00:00' && $out[0]['a'] >= '23:59') { return []; }
+    return $out;
+}
+
+/** Les jours de la semaine (1 = lundi … 7) où vaut une promotion ; tous sans créneau. */
+function socPromoJoursSemaine(array $x): array
+{
+    $j = [];
+    foreach ((array) ($x['creneaux'] ?? []) as $c) { foreach ((array) ($c['jours'] ?? []) as $d) { $j[(int) $d] = (int) $d; } }
+    ksort($j);
+    return $j ? array_values($j) : [1, 2, 3, 4, 5, 6, 7];
+}
+
+/** La promotion vaut-elle ce jour-là : dans ses dates et, si elle en a, un jour de ses créneaux. */
+function socPromoVautLe(array $x, string $jour): bool
+{
+    if (!empty($x['du']) && (string) $x['du'] > $jour) { return false; }
+    if (!empty($x['au']) && (string) $x['au'] < $jour) { return false; }
+    return in_array((int) date('N', (int) strtotime($jour)), socPromoJoursSemaine($x), true);
+}
+
+/** Le premier jour, à partir de `$jour` et jusqu'à `$fin` compris, où vaut la promotion ; null. */
+function socPromoPremierJour(array $x, string $jour, string $fin): ?string
+{
+    for ($t = (int) strtotime($jour), $f = (int) strtotime($fin); $t <= $f; $t += 86400) {
+        if (socPromoVautLe($x, date('Y-m-d', $t))) { return date('Y-m-d', $t); }
+    }
+    return null;
+}
+
+const SOC_PROMO_JN = ['fr' => [1 => 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+    'nl' => [1 => 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag']];
+
+/** « 6 h » / « 6 u », « 6 h 30 » / « 6.30 u ». */
+function socPromoHeure(string $h, string $L): string
+{
+    [$hh, $mm] = array_map('intval', explode(':', $h . ':0'));
+    if ($L === 'nl') { return $hh . ($mm ? '.' . str_pad((string) $mm, 2, '0', STR_PAD_LEFT) : ''); }
+    return $hh . ' h' . ($mm ? ' ' . str_pad((string) $mm, 2, '0', STR_PAD_LEFT) : '');
+}
+
+/** Des jours de la semaine en mots : « du lundi au vendredi », « samedi et dimanche », « lundi, mercredi et vendredi ». */
+function socPromoJoursTexte(array $jours, string $L): string
+{
+    $n = SOC_PROMO_JN[$L === 'nl' ? 'nl' : 'fr'];
+    sort($jours);
+    if (count($jours) >= 7) { return $L === 'nl' ? 'elke dag' : 'tous les jours'; }
+    $suite = count($jours) >= 3 && $jours[count($jours) - 1] - $jours[0] === count($jours) - 1;
+    if ($suite) { return $L === 'nl' ? 'van ' . $n[$jours[0]] . ' tot ' . $n[$jours[count($jours) - 1]] : 'du ' . $n[$jours[0]] . ' au ' . $n[$jours[count($jours) - 1]]; }
+    $mots = array_map(static fn ($j) => $n[(int) $j], $jours);
+    $et = $L === 'nl' ? ' en ' : ' et ';
+    $t = count($mots) > 1 ? implode(', ', array_slice($mots, 0, -1)) . $et . $mots[count($mots) - 1] : ($mots[0] ?? '');
+    return $L === 'nl' ? 'elke ' . $t : $t;
+}
+
+/**
+ * Les créneaux en mots (12/12/2026, maquette cm-promos-creneaux-mois) : « samedi et dimanche, de 6 h à 18 h », « elke
+ * zaterdag en zondag, van 6 tot 18 u », « tous les jours » sans créneau. Les heures sont dites dès que TF Buddy en donne
+ * (sauf la journée entière). `$court` : sans « de … à … » (le calendrier).
+ */
+function socPromoCreneauTexte(array $x, string $L = 'fr', bool $court = false): string
+{
+    $cs = (array) ($x['creneaux'] ?? []);
+    if (!$cs) { return $L === 'nl' ? 'elke dag' : 'tous les jours'; }
+    $parts = [];
+    foreach ($cs as $c) {
+        $j = socPromoJoursTexte((array) $c['jours'], $L);
+        $toute = ($c['de'] ?? '00:00') <= '00:00' && ($c['a'] ?? '23:59') >= '23:59';
+        $h = $court || $toute ? '' : ($L === 'nl' ? ', van ' . socPromoHeure((string) $c['de'], 'nl') . ' tot ' . socPromoHeure((string) $c['a'], 'nl') . ' u'
+            : ', de ' . socPromoHeure((string) $c['de'], 'fr') . ' à ' . socPromoHeure((string) $c['a'], 'fr'));
+        $parts[] = $j . $h;
+    }
+    return implode($L === 'nl' ? ' ; ' : ' ; ', $parts);
 }
 
 /**
@@ -597,9 +697,10 @@ function socPromotionNorm(array $d): ?array
     $jour = static fn ($x) => is_string($x) && $x !== '' ? substr($x, 0, 10) : null;
     $au = $jour($d['valid_to'] ?? null);
     if ($au !== null && $au < date('Y-m-d')) { return null; }  // terminée
+    $creneaux = socPromoCreneaux((array) ($d['schedule'] ?? []));
     return ['id' => (int) $d['id'], 'type' => match (true) { str_contains($type, 'BUNDLE') => 'bundle', str_contains($type, 'BUY') => 'offre', str_contains($type, 'QUANTITY') => 'quantite', default => 'remise' },
         'nom' => trim((string) ($d['name'] ?? '')), 'libelle' => $libelle, 'court' => $court, 'libelleNl' => $libelleNl ?? $libelle, 'courtNl' => $courtNl ?? $court,
-        'cadeau' => $cadeau, 'du' => $jour($d['valid_from'] ?? null), 'au' => $au,
+        'cadeau' => $cadeau, 'du' => $jour($d['valid_from'] ?? null), 'au' => $au, 'creneaux' => $creneaux,
         'tous' => strtoupper((string) ($d['shop_scope_type'] ?? '')) === 'ALL_SHOPS',
         'shops' => array_values(array_map('strval', array_filter((array) ($d['shop_ids'] ?? []), 'is_numeric'))),
         'produits' => $produits, 'categories' => $categories, 'exclus' => $exclus];
