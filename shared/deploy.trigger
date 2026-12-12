@@ -705,3 +705,4 @@
 2026-12-12T12:34:18Z Dashboard magasin : posts sur un autre produit du webshop — « Un autre produit » (meilleures ventes, catégories, chercher), les produits nommés dans le chat du community manager, le brief à la même ouverture (Sam, 12/12/2026)
 2026-12-12T13:13:10Z Dashboard magasin : un produit demandé mal orthographié dans le chat du community manager est trouvé par son nom proche (« canneloni » → Cannelloni), dit dans le fil ; la recherche « Un autre produit » aussi (Sam, 12/12/2026)
 2026-12-12T13:50:02Z Dashboard magasin : un produit sans photo (ni webshop, ni dessin du catalogue, ni médiathèque de TF Buddy) n'a pas de post — dit dans le chat du community manager, en gris « pas de photo » dans la liste et le brief (Sam, 12/12/2026)
+2026-12-12T14:09:23Z Dashboard magasin : les produits du webshop disent leurs promotions (bundles compris) et leurs menus de TF Buddy dans les posts du community manager (Sam, 12/12/2026)

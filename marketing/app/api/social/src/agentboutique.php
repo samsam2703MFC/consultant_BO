@@ -362,6 +362,8 @@ const SF_AB_WEBSHOP_MAX = 150;    // produits lus par catégorie du webshop (12/
 const SF_AB_MEILLEURES = 6;       // les meilleures ventes montrées d'abord
 const SF_AB_GAMMES_MAX = 3;       // catégories entières en « La gamme » d'un coup
 const SF_AB_PHOTO_LECTURES = 40;  // produits sans photo au webshop ni illustration cherchés dans la Médiathèque d'un coup
+const SF_AB_MENUS_LECTURES = 20;  // menus des produits du webshop lus d'un coup (sfAbMenusWebshop)
+const SF_AB_MENUS_GARDE = 21600;  // et gardés 6 h
 const SF_AB_PHOTO_OUI = 21600;    // un produit qui a sa photo dans la Médiathèque : relu après 6 h
 const SF_AB_PHOTO_NON = 300;      // un produit sans photo : relu après 5 min (« ajoutez une photo, puis redemandez-le-moi »)
 const SF_AB_ILLUS_VIDE = 'img/illus/decorative/bubble.png';   // l'illustration de repli : pas un dessin du produit
@@ -507,6 +509,40 @@ function sfAbSansPhoto(string $shop, array $sources): array
 }
 
 /** GET produits : ce que les posts peuvent mettre en avant, et les fonds du visuel. */
+/**
+ * Les menus de TF Buddy des produits du webshop (12/12/2026, Sam : « pas été récupérer tous les bundles ou promotions liés
+ * au produit ») : seuls les produits que le webshop dit « avec menu » se lisent (Halle : 34 sur 249), chacun gardé
+ * SF_AB_MENUS_GARDE par boutique (`tfb_cache_menusweb_{shop}`), SF_AB_MENUS_LECTURES lectures au plus par appel, les plus
+ * vendus d'abord (ordre des sources) ; ceux pas encore lus viennent aux appels suivants. [id => menus], et si tout a pu se lire.
+ */
+function sfAbMenusWebshop(string $shop, array $sources): array
+{
+    $avec = [];
+    try { foreach ((array) (socNavCatalogue(in_array($shop, socNavBoutiques(), true) ? $shop : '')['produits'] ?? []) as $p) { if (!empty($p['formules'])) { $avec[(int) $p['id']] = true; } } }
+    catch (Throwable $e) { error_log('agentboutique : menus du webshop — ' . $e->getMessage()); return [[], false]; }
+    if (!$avec) { return [[], true]; }
+    $cle = 'tfb_cache_menusweb_' . preg_replace('/\W/', '', $shop);
+    $c = socSetting($cle);
+    $garde = is_array($c['p'] ?? null) ? $c['p'] : [];
+    $out = []; $lus = 0; $tout = true; $change = false;
+    foreach ($sources as $x) {
+        if (($x['type'] ?? '') !== 'webshop') { continue; }
+        foreach ((array) $x['produits'] as $p) {
+            $api = (int) ($p['apiId'] ?? 0); $id = (string) $p['id'];
+            if ($api <= 0 || !isset($avec[$api])) { continue; }
+            $g = $garde[$api] ?? null;
+            if (is_array($g) && (int) ($g['le'] ?? 0) > time() - SF_AB_MENUS_GARDE && is_array($g['m'] ?? null)) { $out[$id] = $g['m']; continue; }
+            if ($lus >= SF_AB_MENUS_LECTURES) { continue; }
+            $lus++;
+            $l = sfAbMenus($shop, $id);
+            if ($l === null) { $tout = false; continue; }
+            $garde[$api] = ['le' => time(), 'm' => $l]; $change = true; $out[$id] = $l;
+        }
+    }
+    if ($change) { socSettingPut($cle, ['p' => $garde], false); }
+    return [$out, $tout];
+}
+
 function sfAbProduits(string $shop): array
 {
     [$sources, $lus] = sfAbSources($shop);
@@ -515,28 +551,40 @@ function sfAbProduits(string $shop): array
     $sans = sfAbSansPhoto($shop, $sources);
     // Les promotions du réseau de chaque produit (11/12/2026) : n°, forme courte, dates, portée ; ni la mention ni le libellé
     // n'en sortent pour être réécrits — le serveur les relit à chaque aperçu.
+    // Les promotions sont lues une fois (socPromotions, gardées) et rapprochées de chaque produit ici, produits du webshop
+    // compris (12/12/2026, Sam : « pas été récupérer tous les bundles ou promotions liés au produit ») : aucune lecture de plus.
     $promosLues = true;
-    $promos = static function (string $id) use ($shop, &$promosLues): array {
-        $l = sfAbPromos($shop, $id);
-        if ($l === null) { $promosLues = false; return []; }
+    $uniques = null;
+    try {
+        $vues = []; $uniques = [];
+        foreach (socPromotions() as $x) { if (socPromoMuette($x) || isset($vues[$k = socPromoCle($x)])) { continue; } $vues[$k] = true; $uniques[] = $x; }
+    } catch (Throwable $e) { error_log('agentboutique : promotions — ' . $e->getMessage()); $promosLues = false; }
+    $parId = [];
+    foreach (sfCatalogue($shop) as $p) { $parId[(string) $p['id']] = $p; }
+    $auj = date('Y-m-d');
+    $promos = static function (string $id) use ($shop, $uniques, $parId, $auj): array {
+        if ($uniques === null || !isset($parId[$id])) { return []; }
+        $l = array_values(array_filter(sfPromotionsDe($shop, $parId[$id], $uniques), static fn ($x) => empty($x['au']) || (string) $x['au'] >= $auj));
         return array_map(static fn ($x) => ['id' => (int) $x['id'], 'type' => (string) $x['type'], 'nom' => (string) $x['nom'], 'court' => (string) ($x['court'] ?: $x['nom']),
             'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'portee' => (string) $x['portee']], $l);
     };
     // Les menus de TF Buddy que chaque produit déclenche (11/12/2026) : n°, nom, prix, ce qu'il comprend ; relus à chaque aperçu.
     $menusLus = true;
-    $menus = static function (string $id) use ($shop, &$menusLus): array {
+    $menuVue = static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) $x['court'], 'detail' => (string) $x['detail']];
+    $menus = static function (string $id) use ($shop, &$menusLus, $menuVue): array {
         $l = sfAbMenus($shop, $id);
         if ($l === null) { $menusLus = false; return []; }
-        return array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) $x['court'], 'detail' => (string) $x['detail']], $l);
+        return array_map($menuVue, $l);
     };
+    // Les menus des produits du webshop : gardés par boutique, lus peu à peu (sfAbMenusWebshop).
+    [$menusWeb, $menusWebLus] = sfAbMenusWebshop($shop, $sources);
+    if (!$menusWebLus) { $menusLus = false; }
     return [
-        // Les produits du webshop (12/12/2026) : sans leurs promotions ni leurs menus dans la liste (des centaines de lectures) ;
-        // ceux d'un produit coché viennent avec ses posts prêts (`promos`).
         'sources' => array_map(static fn ($x) => ['id' => (string) $x['id'], 'type' => in_array($x['type'], ['gamme', 'webshop'], true) ? $x['type'] : 'campagne', 'titre' => (string) $x['titre'],
             'du' => $x['du'] ?? null, 'au' => $x['au'] ?? null, 'detail' => mb_substr((string) ($x['description'] ?? ''), 0, 200)]
             + ($x['type'] === 'webshop' ? ['nombre' => (int) ($x['nombre'] ?? count($x['produits']))] : [])
             + ['produits' => array_map(static fn ($p) => ['id' => (string) $p['id'], 'nom' => (string) $p['nom'], 'nomNl' => (string) $p['nomNl'], 'prix' => (string) $p['prix'],
-                'photo' => $https($p['photo'] ?? null)] + (isset($sans[(string) $p['id']]) ? ['sansPhoto' => true] : []) + ($x['type'] === 'webshop' ? ['rang' => $p['rang'] ?? null, 'promotions' => [], 'menus' => []]
+                'photo' => $https($p['photo'] ?? null)] + (isset($sans[(string) $p['id']]) ? ['sansPhoto' => true] : []) + ($x['type'] === 'webshop' ? ['rang' => $p['rang'] ?? null, 'promotions' => $promos((string) $p['id']), 'menus' => array_map($menuVue, $menusWeb[(string) $p['id']] ?? [])]
                 : ['promotions' => $promos((string) $p['id']), 'menus' => $menus((string) $p['id'])]), $x['produits'])], $sources),
         'meilleures' => sfAbMeilleures($sources),
         'lus' => array_merge($lus, [['nom' => 'Promotions du réseau', 'lu' => $promosLues] + ($promosLues ? [] : ['detail' => 'illisibles pour l’instant']),

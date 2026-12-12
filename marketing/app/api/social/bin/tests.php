@@ -3986,7 +3986,8 @@ $wsCat = static fn (int $id, string $nom, string $groupe, bool $web = true) => [
     'nameNl' => $nom, 'price' => '3,10', 'img' => '', 'photo' => null, 'gamme' => $groupe, 'groupe' => $groupe];
 socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [
     $wsCat(1, 'Brioche croustillante', 'Viennoiserie'), $wsCat(21, 'Pain gris', 'Boulangerie'), $wsCat(22, 'Baguette', 'Boulangerie'),
-    $wsCat(23, 'Pain de seigle', 'Boulangerie'), $wsCat(31, 'Croissant', 'Viennoiserie'), $wsCat(41, 'Carton pro', 'B2B', false)]], false);
+    $wsCat(23, 'Pain de seigle', 'Boulangerie'), $wsCat(31, 'Croissant', 'Viennoiserie'), $wsCat(41, 'Carton pro', 'B2B', false), $wsCat(12, 'Sandwich club', 'Viennoiserie')]], false);
+socSettingPut('tfb_cache_menusweb_4', null, false);
 socSettingPut('tfb_cache_ventes28_4', ['le' => time(), 'ventes' => [21 => 300.0, 22 => 200.0, 31 => 100.0, 1 => 50.0]], false);
 [$code, $pw] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
 $pwW = array_values(array_filter($pw['sources'] ?? [], static fn ($x) => $x['type'] === 'webshop'));
@@ -3995,6 +3996,20 @@ check('un autre produit : le webshop en sources par catégorie, la plus vendue d
     && array_column($pwW[0]['produits'], 'rang') === [1, 2, null] && $pwW[0]['nombre'] === 3 && ($pw['meilleures'] ?? null) === ['p21', 'p22', 'p31', 'p1']
     && !str_contains(json_encode($pwW), '"p41"') && str_starts_with((string) $pwW[0]['id'], 'w-') && in_array('Votre webshop', array_column($pw['lus'], 'nom'), true),
     json_encode([$code, $pwW, $pw['meilleures'] ?? null], JSON_UNESCAPED_UNICODE));
+// Les promotions (bundles compris) et les menus des produits du webshop (12/12/2026, Sam : « pas été récupérer tous les
+// bundles ou promotions liés au produit ») : dans la liste, comme ceux de la gamme ; les menus gardés par boutique.
+$pwP = array_column(array_merge(...array_map(static fn ($x) => $x['produits'], $pwW)), null, 'id');
+$pwM = socSetting('tfb_cache_menusweb_4');
+check('un autre produit : un produit du webshop dit ses promotions du réseau (bundles compris) et ses menus de TF Buddy, les menus gardés par boutique',
+    array_column($pwP['p1']['promotions'] ?? [], 'id') === [901, 903] && array_column($pwP['p12']['menus'] ?? [], 'id') === [4]
+    && ($pwP['p21']['menus'] ?? null) === [] && is_array($pwM['p'][12]['m'] ?? null),
+    json_encode([$pwP['p1'] ?? null, $pwP['p12'] ?? null, $pwM], JSON_UNESCAPED_UNICODE));
+$pwG = $pwM; $pwG['p'][12]['m'] = [['id' => 77, 'nom' => 'Menu gardé', 'court' => '', 'detail' => '']];
+socSettingPut('tfb_cache_menusweb_4', $pwG, false);
+[, $pwB] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
+$pwB12 = array_column(array_merge(...array_map(static fn ($x) => $x['produits'], array_filter($pwB['sources'] ?? [], static fn ($x) => $x['type'] === 'webshop'))), null, 'id')['p12'] ?? [];
+check('un autre produit : les menus gardés ne se relisent pas avant 6 h', array_column($pwB12['menus'] ?? [], 'id') === [77], json_encode($pwB12, JSON_UNESCAPED_UNICODE));
+socSettingPut('tfb_cache_menusweb_4', null, false);
 [$code, $pw1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p21'], 'variations' => 1]);
 [$c1, $x1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p41']]);
 check('un autre produit : un produit du webshop a ses posts prêts (« catégorie « Boulangerie » ») ; hors webshop : 422',
