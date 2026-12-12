@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-12T16:07:07Z",
+ "genere": "2026-12-12T16:20:20Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -971,7 +971,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:793"
+    "offres.js:903"
    ],
    "magasin": true,
    "routes": [
@@ -1502,7 +1502,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:119"
+    "offres.js:122"
    ],
    "magasin": true,
    "routes": [
@@ -1523,7 +1523,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:119"
+    "offres.js:122"
    ],
    "magasin": true,
    "routes": [
@@ -3266,6 +3266,27 @@
    ]
   },
   {
+   "chemin": "/dashboard/offres-accord",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "offres.js:503"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/offres-accord…",
+     "handler": "oplRoute",
+     "source": "panel/src/offres_plafond.php:356",
+     "resume": "Les routes /dashboard/offres-accord ; null hors d'elles."
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/preparation",
    "methodes": [
     "GET",
@@ -3969,8 +3990,8 @@
    ],
    "fichiers": [
     "boite.js:216",
-    "offres.js:71",
-    "offres.js:76"
+    "offres.js:73",
+    "offres.js:78"
    ],
    "magasin": true,
    "routes": [
@@ -4000,7 +4021,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:94"
+    "offres.js:97"
    ],
    "magasin": true,
    "routes": [
@@ -4021,7 +4042,7 @@
     "GET"
    ],
    "fichiers": [
-    "offres.js:496"
+    "offres.js:602"
    ],
    "magasin": true,
    "routes": [
@@ -4226,7 +4247,7 @@
     "boite.js:379",
     "dashboard.js:4962",
     "dashboard.js:4982",
-    "offres.js:105"
+    "offres.js:108"
    ],
    "magasin": true,
    "routes": [
@@ -4249,7 +4270,7 @@
    "fichiers": [
     "boite.js:213",
     "dashboard.js:4189",
-    "offres.js:88"
+    "offres.js:91"
    ],
    "magasin": true,
    "routes": [

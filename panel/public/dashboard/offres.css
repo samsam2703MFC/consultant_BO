@@ -265,3 +265,23 @@ textarea.of-in { resize: vertical; line-height: 1.45; }
 .of-ag-regt tbody tr:first-child td { border-top: 0; }
 .of-ag-regt td:first-child, .of-ag-regt td:nth-child(3), .of-ag-regt td:last-child { white-space: nowrap; }
 .of-ag-pied { margin: 12px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--muted-2); }
+
+/* Le plafond de remise du réseau et « Avant d'envoyer » (12/12/2026, src/offres_plafond.php ; maquette
+ * docs/maquettes/commercial-repris-de-trooper/apres-offre.png). L'état se lit à la couleur du texte : vert prêt, --prize-ink
+ * à faire, --stop refusé ; pas de badge, un seul bouton principal par écran (ici, aucun : « Demander » est secondaire). */
+.of-lignes td small.of-plaf { display: block; margin-top: 2px; font-size: 11px; color: var(--prize-ink); white-space: nowrap; }
+.of-avant { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.of-avant .of-eyebrow { display: block; margin-bottom: 6px; }
+.of-avant ul { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.of-avant li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 5px 0; }
+.of-avant li + li { border-top: 1px solid var(--row-line); }
+.of-av-l { white-space: nowrap; }
+.of-av-l.ok { color: var(--green); } .of-av-l.att { color: var(--prize-ink); } .of-av-l.ko { color: var(--stop); } .of-av-l.mu { color: var(--muted); }
+.of-avant li .of-mu { flex: 1 1 200px; min-width: 0; }
+.of-avant li .db-btn { flex: none; margin-left: auto; }
+.of-av-note { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
+.of-av-q { margin: 6px 0 0; }
+.of-av-m { margin: 8px 0 0; }
+.of-note--acc { color: var(--prize-ink); }
+#of-detail > .of-avant { margin: 12px 16px 0; }
+.of-av-l.of-av-acc { white-space: normal; }

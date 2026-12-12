@@ -53,6 +53,8 @@
     msg: null,            // {ok, texte}
     occupe: false,
     produits: null, prodErr: null, employes: null, empErr: null,
+    plafond: 15, accordsErr: false,   // le plafond de remise du réseau et la lecture des accords (src/offres_plafond.php)
+    acc: null,            // {id, msg} : le refus d'une demande d'accord à la main, dit dans « Avant d'envoyer » de cette offre
     seuils: { ko: 1.67, att: 2.5, food: 40 },   // ceux de « Recette & marge », relus avec les produits
     cli: { type: 'particulier', q: '', l: null, err: null, enCours: false },
     nl: null,             // l'hôte de l'écran newsletter, gardé d'un rendu à l'autre (sa saisie ne se perd pas)
@@ -75,6 +77,7 @@
     st.charge = true; st.err = null; rendre();
     lire('/exploitation/offres-client', frais ? { frais: 1 } : null).then(d => {
       st.liste = d.offres || []; st.n = d.n || null; st.lu = d.lu || null;
+      st.plafond = d.plafond != null && !isNaN(+d.plafond) ? +d.plafond : 15; st.accordsErr = (d.erreurs || []).indexOf('accords') >= 0;
       if (st.sel != null && !st.liste.some(o => o.id === st.sel)) { st.sel = null; }
       if (st.sel == null) { const v = visibles(); st.sel = v.length ? v[0].id : null; }
       if (st.onCompte) { st.onCompte(st.n ? st.n.cours : null); }
@@ -383,6 +386,9 @@
     if (prochain) { b(prochain, 'prize', `${esc(prochain.nom)} : événement le ${dCourt(prochain.jour)}, à convertir en commande`, 'Le prochain événement d’une offre en cours : ouvrir l’offre'); }
     L.filter(o => o.etat === 'cours' && (!o.client || !(o.lignes || []).length))
       .forEach(o => b(o, 'prize', !o.client ? 'pas de client : pas de PDF' : 'pas de produit : pas de PDF', 'Ouvrir l’offre : « Modifier »'));
+    // L'accord du siège (12/12/2026) : une offre qui l'attend, qu'il a refusé, ou qui ne le couvre plus ne part pas.
+    L.filter(o => o.etat === 'cours' && o.accord && (o.accord.etat === 'attente' || o.accord.etat === 'refuse' || (o.accord.etat === 'a_demander' && o.accord.bloquee)))
+      .forEach(o => b(o, o.accord.etat === 'attente' ? 'prize' : 'stop', o.accord.etat === 'attente' ? 'attend l’accord du siège' : o.accord.etat === 'refuse' ? 'accord du siège refusé : baissez la remise ou demandez de nouveau' : 'l’accord du siège ne couvre plus la remise : à redemander', 'Ouvrir l’offre : « Demander l’accord du siège » ou « Modifier »'));
     const l2 = A.length ? `<div class="of-res-l2" role="region" aria-label="À corriger"><span class="of-res-t">À corriger</span><span class="of-res-l">${A.join('')}</span></div>`
       : `<div class="of-res-l2"><p class="of-res-ok">${nb('cours') ? 'Rien à corriger : aucune offre en cours n’attend un geste.' : 'Rien à corriger : aucune offre en cours.'}</p></div>`;
     return `<section class="of-res" aria-label="Résumé des offres"><div class="of-res-l1">
@@ -400,6 +406,105 @@
       <table class="of-t"><thead><tr><th>N°</th><th>Offre · client</th><th class="c-ev">Événement</th>${sv ? '<th class="c-sv">Suivi</th>' : ''}<th class="n">Total TTC</th><th>État</th></tr></thead><tbody>
       ${lignes || `<tr><td colspan="${sv ? 6 : 5}" class="of-vide">${st.q ? 'Aucune offre ne répond à cette recherche.' : 'Aucune offre ' + ({ cours: 'en cours', conv: 'convertie', arch: 'archivée', tout: '' }[st.onglet]) + '.'}</td></tr>`}
       </tbody></table><div class="of-pied">${(st.liste || []).length} offre${(st.liste || []).length > 1 ? 's' : ''} dans TF Buddy${st.lu ? ' · lues à ' + st.lu : ''} · <button type="button" class="of-lien" data-ofrelire="1">relire</button></div></div>`;
+  }
+
+  /* --- le plafond de remise et « Avant d'envoyer » (12/12/2026, src/offres_plafond.php) -----------------------------------
+   * Une remise de ligne au-dessus du plafond du réseau demande l'accord du siège : le serveur envoie la demande tout seul à la
+   * création ou à la modification, et refuse alors le PDF, l'envoi et l'e-mail (409) tant que l'accord manque. L'écran le dit
+   * avant : le pourcentage d'une ligne se calcule comme le serveur (oplRemisePct), et « Avant d'envoyer » dit ce qui reste à
+   * faire (client, coûts, remise, marge). Seule la remise bloque ; le reste informe. */
+  const NB = ' ';
+  const pctT = v => String(Math.round(v * 100) / 100).replace('.', ',') + NB + '%';
+  const pct1 = v => String(Math.round(v * 10) / 10).replace('.', ',') + NB + '%';
+  const depasse = pct => pct != null && pct > st.plafond + 0.005;
+  /** La remise d'une ligne du formulaire, en pour cent (la règle du serveur) ; null sans quantité ou sans prix : elle ne bloque jamais. */
+  function remisePct(l) {
+    const q = lireNombre(l.qte), pu = lireNombre(l.pu);
+    if (!(q > 0) || !(pu > 0)) { return null; }
+    const v = lireNombre(l.remiseValeur), t = totalLigne(l);
+    if (l.remiseType === 1 && v != null && v !== undefined) { return Math.round(Math.min(100, Math.max(0, v)) * 100) / 100; }
+    return t ? Math.round(Math.min(100, Math.max(0, t.rm / (q * pu) * 100)) * 100) / 100 : null;
+  }
+  /** Le refus du serveur (409), dit d'avance : le même texte que lui. */
+  function raisonAccord(o) {
+    const a = o.accord;
+    if (!a || !a.bloquee) { return ''; }
+    const chiffres = '(remise de ' + pctT(a.pct) + ', plafond ' + pctT(st.plafond) + ')';
+    return a.etat === 'refuse' ? 'L’accord du siège a été refusé ' + chiffres + NB + ': baissez la remise ou demandez de nouveau.' : 'L’offre attend l’accord du siège ' + chiffres + '.';
+  }
+  /** Le client est-il complet pour une offre ? B2B : TVA et adresse ; particulier : e-mail ou téléphone. */
+  function avClient(c) {
+    if (!c) { return { sig: 'prize', ton: 'att', l: 'Pas de client', d: 'TF Buddy ne rend pas de PDF sans client' }; }
+    const adr = [c.rue, [c.cp, c.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    if (c.b2b) {
+      const m = [!c.tva ? 'la TVA' : '', !adr ? 'l’adresse' : ''].filter(Boolean);
+      return m.length ? { sig: 'prize', ton: 'att', l: 'Client incomplet', d: 'il manque ' + m.join(' et ') }
+        : { sig: 'green', ton: 'ok', l: 'Client complet', d: 'TVA ' + c.tva + ' · ' + adr };
+    }
+    const j = c.email || c.tel || c.contact;
+    return j ? { sig: 'green', ton: 'ok', l: 'Client complet', d: c.email || c.tel || 'contact renseigné' }
+      : { sig: 'prize', ton: 'att', l: 'Client incomplet', d: 'ni e-mail ni téléphone' };
+  }
+  function avLigne(sig, ton, l, d, extra) {
+    return `<li><i class="of-pt of-pt--${sig}" aria-hidden="true"></i><span class="of-av-l ${ton}${extra && extra.cls ? ' ' + extra.cls : ''}">${l}</span><span class="of-mu">${d}</span>${extra && extra.bouton ? extra.bouton : ''}</li>`;
+  }
+  /** Les coûts et la marge de l'offre, face à l'objectif du réseau (st.seuils.food, 40 %). */
+  function avMarge(M) {
+    if (!st.produits) { return avLigne('prize', 'mu', 'Coûts', st.prodErr && st.prodErr !== '…' ? 'ne se lisent pas : ' + esc(st.prodErr) : 'lecture du catalogue…'); }
+    if (!M || !M.n) { return ''; }
+    const food = st.seuils.food, r = [];
+    r.push(M.nOk === M.n ? avLigne('green', 'ok', 'Chaque produit a son coût', `la marge se calcule sur les ${M.n} ligne${M.n > 1 ? 's' : ''}`)
+      : avLigne('prize', 'att', `${M.n - M.nOk} produit${M.n - M.nOk > 1 ? 's' : ''} sans coût`, 'hors du calcul de la marge'));
+    if (M.nOk && M.pct != null) {
+      const bon = M.pct >= food;
+      r.push(avLigne(bon ? 'green' : 'prize', bon ? 'ok' : 'att', 'Marge de l’offre ' + pct1(M.pct), (bon ? 'dans' : 'sous') + ' l’objectif de ' + pctT(food) + ' du réseau'));
+    }
+    return r.join('');
+  }
+  const avCadre = (lignes, note) => `<div class="of-avant" aria-label="Avant d’envoyer"><div class="of-eyebrow">Avant d’envoyer</div><ul>${lignes}</ul>${note || ''}</div>`;
+  /** Le formulaire : la remise face au plafond (la demande part toute seule à l'enregistrement), les coûts, la marge. */
+  function avantForm(f, ms) {
+    const pcts = f.lignes.map(l => (remiseHors(l) ? null : remisePct(l)));
+    const sur = f.lignes.map((l, i) => ({ l, p: pcts[i] })).filter(x => depasse(x.p)).sort((a, b) => b.p - a.p);
+    const max = Math.max(0, ...pcts.filter(p => p != null));
+    const bouton = f.id == null ? 'Créer l’offre' : 'Enregistrer l’offre';
+    const rem = sur.length
+      ? avLigne('prize', 'att', 'Remise de ' + pctT(sur[0].p) + ' sur ' + esc(sur[0].l.nom || 'une ligne') + (sur.length > 1 ? ' et ' + (sur.length - 1) + ' autre' + (sur.length > 2 ? 's' : '') : ''),
+        'au-dessus du plafond de ' + pctT(st.plafond) + ' du réseau' + NB + ': la demande d’accord part avec « ' + bouton + ' »')
+      : f.lignes.length ? avLigne('green', 'ok', 'Remises dans le plafond', (max > 0 ? 'la plus forte : ' + pctT(max) + ' · ' : '') + 'plafond de ' + pctT(st.plafond) + ' du réseau') : '';
+    const M = f.lignes.some(l => l.idProduit) ? margeOffre(ms.filter((m, i) => f.lignes[i].idProduit)) : null;
+    const c = avClient(f.client);
+    return avCadre(avLigne(c.sig, c.ton, c.l, esc(c.d)) + avMarge(M) + rem,
+      sur.length ? '<p class="of-av-note">L’offre se crée dans TF Buddy ; elle part au client une fois l’accord du siège reçu.</p>' : '');
+  }
+  /** La fiche d'une offre en cours : l'état de l'accord du siège, ou la demande à faire. */
+  function avantFiche(o) {
+    const c = avClient(o.client), a = o.accord, dis = st.occupe ? ' disabled' : '';
+    const dem = `<button type="button" class="db-btn" data-ofaccord="${o.id}"${dis}>Demander l’accord du siège</button>`;
+    const chiffres = a ? 'remise de ' + pctT(a.pct) + ', plafond de ' + pctT(st.plafond) : '';
+    let rem = '';
+    if (a) {
+      const d = a.accord || {};
+      if (a.etat === 'dans_plafond') { rem = avLigne('green', 'ok', 'Remises dans le plafond', 'la plus forte : ' + pctT(a.pct) + ' · plafond de ' + pctT(st.plafond) + ' du réseau'); }
+      else if (a.etat === 'attente') { rem = avLigne('prize', 'att', 'Accord du siège demandé le ' + dCourt(d.demande) + (hCourt(d.demande) ? ' à ' + hCourt(d.demande) : '') + ', en attente', chiffres, { cls: 'of-av-acc' }); }
+      else if (a.etat === 'accorde') { rem = avLigne('green', 'ok', 'Accord du siège accordé pour ' + pctT(d.pct != null ? d.pct : a.pct), chiffres, { cls: 'of-av-acc' }); }
+      else if (a.etat === 'refuse') { rem = avLigne('stop', 'ko', 'Accord du siège refusé', esc(d.motif ? d.motif + ' (' + chiffres + ')' : chiffres), { cls: 'of-av-acc', bouton: dem }); }
+      else { rem = avLigne('prize', 'att', 'Remise de ' + pctT(a.pct) + ' au-dessus du plafond', d.etat === 'accorde' ? 'l’accord du siège ne couvre que ' + pctT(d.pct) : 'plafond de ' + pctT(st.plafond) + ' du réseau' + NB + ': pas encore demandé', { cls: 'of-av-acc', bouton: dem }); }
+    }
+    const L = (o.lignes || []).map(l => margeLigne(l.idProduit, l.qte, l.total, l.totalNet, l.tva));
+    chargerProduits();
+    const msg = st.acc && st.acc.id === o.id ? `<p class="db-err of-av-m">${esc(st.acc.msg)}</p>` : '';
+    const q = !a && st.accordsErr ? '<p class="of-mu of-av-q">L’accord du siège ne se lit pas pour le moment.</p>' : '';
+    return avCadre(avLigne(c.sig, c.ton, c.l, esc(c.d)) + avMarge(st.produits ? margeOffre(L) : null) + rem, msg + q);
+  }
+  /** « Demander l'accord du siège » : à la main, après un refus ou quand l'accord ne couvre plus la remise. */
+  function demanderAccord(o) {
+    st.occupe = true; st.acc = null; rendre();
+    fetch(url('/dashboard/offres-accord'), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ shop: st.shop, id: o.id, offre: o.id }) })
+      .then(r => r.json().catch(() => ({})).then(j => r.ok ? j : Promise.reject(new Error((j && (j.error || j.message)) || ('HTTP ' + r.status)))))
+      .then(r => { if (r.accord) { o.accord = r.accord; } })
+      .catch(e => { st.acc = { id: o.id, msg: e.message }; })
+      .finally(() => { st.occupe = false; rendre(); });
   }
 
   /* --- la marge de l'offre (15/11/2026, « dans les offres je dois avoir le calcul de la marge de l'offre ») --------
@@ -493,6 +598,7 @@
   function detail(o) {
     if (!o) { return `<div class="of-d of-d--vide">${st.liste && st.liste.length ? 'Choisissez une offre dans la liste.' : 'Pas encore d’offre : « Nouvelle offre » en crée une dans TF Buddy.'}</div>`; }
     const conv = o.etat === 'conv', pdfOk = !!o.client && (o.lignes || []).length > 0;
+    const raison = raisonAccord(o);
     const pdf = l => `${url('/exploitation/offres-client/pdf', { id: o.id, lang: l })}`;
     const dis = st.occupe ? ' disabled' : '';
     return `<div class="of-d" id="of-detail">
@@ -500,15 +606,17 @@
         <p>${o.client ? esc(o.client.nom) + (o.client.b2b ? ' · B2B' : '') : 'sans client'}${o.cree ? ' · créée le ' + dFr(o.cree) + (hCourt(o.cree) ? ' à ' + hCourt(o.cree) : '') : ''}${o.client && o.client.email ? ' · ' + esc(o.client.email) : ''}${o.client && o.client.tel ? ' · ' + esc(o.client.tel) : ''}</p></div></div>
       <div class="of-gestes">
         <button type="button" class="db-btn" data-ofgeste="modifier"${conv ? ' disabled title="Une offre convertie en commande ne se modifie plus."' : dis}>Modifier</button>
-        ${pdfOk ? `<span class="of-pdf">${ico(I.pdf)}PDF <a href="${pdf('fr')}" target="_blank" rel="noopener">FR</a><a href="${pdf('nl')}" target="_blank" rel="noopener">NL</a><a href="${pdf('en')}" target="_blank" rel="noopener">EN</a><a href="${pdf('it')}" target="_blank" rel="noopener">IT</a><a href="${pdf('pl')}" target="_blank" rel="noopener">PL</a></span>`
+        ${pdfOk && raison ? `<button type="button" class="db-btn" data-ofpdf="1" disabled title="${esc(raison)}">${ico(I.pdf)}PDF</button>` : pdfOk ? `<span class="of-pdf">${ico(I.pdf)}PDF <a href="${pdf('fr')}" target="_blank" rel="noopener">FR</a><a href="${pdf('nl')}" target="_blank" rel="noopener">NL</a><a href="${pdf('en')}" target="_blank" rel="noopener">EN</a><a href="${pdf('it')}" target="_blank" rel="noopener">IT</a><a href="${pdf('pl')}" target="_blank" rel="noopener">PL</a></span>`
           : `<button type="button" class="db-btn" disabled title="TF Buddy ne rend le PDF qu’avec un client et au moins un produit.">${ico(I.pdf)}PDF</button>`}
-        ${st.aller && o.client && o.client.email && pdfOk ? `<button type="button" class="db-btn" data-ofmail="1">Envoyer par e-mail</button>` : ''}
+        ${st.aller && o.client && o.client.email && pdfOk ? `<button type="button" class="db-btn" data-ofmail="1"${raison ? ` disabled title="${esc(raison)}"` : ''}>Envoyer par e-mail</button>` : ''}
         <button type="button" class="db-btn" data-ofgeste="convertir"${conv || !(o.lignes || []).length ? ' disabled' : dis}>${ico(I.panier)}Convertir en commande</button>
         ${o.etat === 'arch' ? `<button type="button" class="db-btn" data-ofgeste="reactiver"${dis}>Remettre en cours</button>` : `<button type="button" class="db-btn" data-ofgeste="archiver"${dis}>Archiver</button>`}
         <button type="button" class="db-btn" data-ofgeste="supprimer"${conv ? ' disabled title="Une offre convertie en commande s’archive, elle ne se supprime pas."' : dis}>Supprimer</button>
       </div>
+      ${raison ? `<div class="of-note of-note--acc">${esc(raison)}</div>` : ''}
       ${!pdfOk ? `<div class="of-note">${!o.client ? 'Pas de client sur l’offre : TF Buddy ne rend pas de PDF sans client. « Modifier » permet d’en choisir un.' : 'Pas de produit sur l’offre : ajoutez-en un avec « Modifier ».'}</div>` : ''}
       ${st.mode === 'conv' ? convForm(o) : ''}${st.mode === 'suppr' ? supprForm(o) : ''}
+      ${o.etat === 'cours' ? avantFiche(o) : ''}
       ${agDetail(o)}
       ${(o.lignes || []).length ? `<div class="of-marge-p">${margeDetail(o)}</div>` : ''}
       <div class="of-apercu"><div class="of-apercu-l">Aperçu · gabarit A4</div><div class="of-apercu-c">${apercu(o)}</div></div>
@@ -537,7 +645,7 @@
         lignes: [], lignesDepart: '[]' };
     }
     const lignes = (o.lignes || []).map(l => ({ idProduit: l.idProduit, nom: l.nom, qte: l.qte, pu: l.pu, remiseValeur: l.remiseValeur, remiseMontant: l.remiseMontant, remiseType: l.remiseType }));
-    return { id: o.id, nom: o.nom, description: o.description, client: o.client ? { id: o.client.id, nom: o.client.nom, b2b: o.client.b2b, ville: o.client.ville } : null,
+    return { id: o.id, nom: o.nom, description: o.description, client: o.client ? { id: o.client.id, nom: o.client.nom, b2b: o.client.b2b, ville: o.client.ville, cp: o.client.cp, rue: o.client.rue, tva: o.client.tva, email: o.client.email, tel: o.client.tel, contact: o.client.contact } : null,
       jour: /^\d{4}-\d{2}-\d{2}$/.test(o.jour) ? o.jour : '', heure: o.heure || '', retrait: o.retrait,
       livraison: { rue: o.livraison.rue || '', cp: o.livraison.cp || '', ville: o.livraison.ville || '', frais: o.livraison.frais ? String(o.livraison.frais).replace('.', ',') : '' },
       conditions: o.conditions, lignes, lignesDepart: JSON.stringify(lignes), clientDepart: !!o.client };
@@ -578,7 +686,7 @@
     const L = f.lignes.map((l, i) => { const t = totalLigne(l), m = ms[i]; return `<tr><td><input class="of-in" list="of-produits" data-ofl="${i}" data-ofc="nom" value="${esc(l.nom)}" placeholder="produit du catalogue du magasin">${l.idProduit ? '' : '<small class="of-ko">choisissez un produit de la liste</small>'}</td>
       <td class="n"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="qte" value="${esc(nq(l.qte))}" inputmode="decimal"></td>
       <td class="n"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="pu" value="${esc(l.pu == null ? '' : String(l.pu).replace('.', ','))}" inputmode="decimal"></td>
-      <td class="n"><span class="of-rem"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="remiseValeur" value="${esc(l.remiseValeur == null ? '' : String(l.remiseValeur).replace('.', ','))}" inputmode="decimal" placeholder="0" aria-label="Remise"><select class="of-in of-in--u" data-ofl="${i}" data-ofc="remiseType" aria-label="Remise en"><option value="1"${l.remiseType !== 2 ? ' selected' : ''}>%</option><option value="2"${l.remiseType === 2 ? ' selected' : ''}>€ / pièce</option></select></span>${remiseHors(l) ? `<small class="of-ko">${remiseHors(l)}</small>` : t && t.rm > 0 ? `<small class="of-mu">− ${eur(t.rm)}</small>` : ''}</td><td class="n">${t ? eur(t.total) : '—'}</td>
+      <td class="n"><span class="of-rem"><input class="of-in of-in--n" data-ofl="${i}" data-ofc="remiseValeur" value="${esc(l.remiseValeur == null ? '' : String(l.remiseValeur).replace('.', ','))}" inputmode="decimal" placeholder="0" aria-label="Remise"><select class="of-in of-in--u" data-ofl="${i}" data-ofc="remiseType" aria-label="Remise en"><option value="1"${l.remiseType !== 2 ? ' selected' : ''}>%</option><option value="2"${l.remiseType === 2 ? ' selected' : ''}>€ / pièce</option></select></span>${remiseHors(l) ? `<small class="of-ko">${remiseHors(l)}</small>` : t && t.rm > 0 ? `<small class="of-mu">− ${eur(t.rm)}</small>` : ''}${!remiseHors(l) && depasse(remisePct(l)) ? `<small class="of-plaf">plafond ${pctT(st.plafond)}${NB}: accord du siège</small>` : ''}</td><td class="n">${t ? eur(t.total) : '—'}</td>
       <td class="n">${m.marge != null ? `${eur(m.marge)}<small class="of-mz ${zoneMarge(m.pct)}">${pc1(m.pct)}</small>` : `<span class="of-mu">${l.idProduit && st.produits ? 'sans coût' : '—'}</span>`}</td>
       <td><button type="button" class="of-x" data-oflx="${i}" title="Retirer la ligne" aria-label="Retirer la ligne">×</button></td></tr>`; }).join('');
     const totP = f.lignes.reduce((s, l) => s + ((totalLigne(l) || {}).total || 0), 0);
@@ -608,6 +716,7 @@
           <tr><td colspan="7"><button type="button" class="of-lien" data-ofajout="1">${ico(I.plus)} Ajouter un produit</button>${st.prodErr && st.prodErr !== '…' ? ` <span class="of-ko">les produits ne se lisent pas : ${esc(st.prodErr)}</span>` : (!st.produits ? ' <span class="of-mu">lecture du catalogue…</span>' : '')}</td></tr></tbody></table>
         <div class="of-tot"><span class="k">Produits</span><span>${eur(totP)}</span>${f.retrait ? '' : `<span class="k">Livraison</span><span>${eur(frais)}</span>`}<span class="k du">Total TTC</span><span class="du">${eur(totP + frais)}</span></div>
         ${f.lignes.some(l => l.idProduit) ? margeBloc(margeOffre(ms.filter((m, i) => f.lignes[i].idProduit))) : ''}
+        ${avantForm(f, ms)}
         <div class="of-actions"><button type="button" class="db-btn" data-ofannuler="1">Annuler</button><button type="button" class="db-btn prim" data-ofenregistrer="1"${st.occupe ? ' disabled' : ''}>${nouveau ? 'Créer l’offre dans TF Buddy' : 'Enregistrer l’offre'}</button></div>
       </div></section>`;
   }
@@ -678,6 +787,7 @@
     on('[data-ofrelire]', 'click', () => charger(true));
     on('[data-ofrepondre]', 'click', () => { const r = st.msg && st.msg.repondre; if (r && st.aller) { st.msg = null; st.aller('boite', { repondre: r }); } });
     on('[data-ofmail]', 'click', () => { const o = offre(st.sel); if (o && o.client && st.aller) { st.aller('boite', { ecrire: { a: o.client.email, nom: o.client.contact || o.client.nom, objet: 'Notre offre n° ' + o.id, offre: o.id } }); } });
+    on('[data-ofaccord]', 'click', () => { const o = offre(st.sel); if (o) { demanderAccord(o); } });
     on('[data-ofnouvelle]', 'click', () => { st.form = brouillon(null); st.mode = 'edit'; st.msg = null; st.cli = { type: 'particulier', q: '', l: null, err: null, enCours: false }; rendre(); });
     on('[data-ofannuler]', 'click', () => { st.mode = null; st.form = null; st.conv = null; st.source = null; rendre(); });
     on('[data-ofgeste]', 'click', e => {
@@ -726,7 +836,7 @@
     on('[data-oftype]', 'click', e => { st.cli.type = e.currentTarget.dataset.oftype; st.cli.l = null; chercherClients(); rendre(); });
     const cliq = el.querySelector('#of-cli-q');
     if (cliq) { cliq.addEventListener('input', () => { st.cli.q = cliq.value; const p = cliq.selectionStart; chercherClients(); const c2 = st.el.querySelector('#of-cli-q'); if (c2 && c2 !== cliq) { c2.focus(); c2.setSelectionRange(p, p); } }); }
-    on('[data-ofcli]', 'click', e => { const x = (st.cli.l || []).find(c => String(c.id) === e.currentTarget.dataset.ofcli); if (x) { f.client = { id: x.id, nom: x.nom, b2b: x.b2b, ville: x.ville }; rendre(); } });
+    on('[data-ofcli]', 'click', e => { const x = (st.cli.l || []).find(c => String(c.id) === e.currentTarget.dataset.ofcli); if (x) { f.client = { id: x.id, nom: x.nom, b2b: x.b2b, ville: x.ville, tva: x.tva, contact: x.contact }; rendre(); } });
     on('[data-ofclix]', 'click', () => { f.client = null; st.cli.q = ''; st.cli.l = null; if (st.cli.type === 'b2b') { chercherClients(); } rendre(); });
     on('[data-ofenregistrer]', 'click', enregistrer);
   }
