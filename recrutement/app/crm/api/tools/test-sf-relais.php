@@ -13,7 +13,8 @@ $APPELS_BASE = 0;
 function setting(string $k): ?string { global $REGLAGES; return $REGLAGES[$k] ?? null; }
 function nl_cockpit_base(): string { global $BASE, $APPELS_BASE; $APPELS_BASE++; return $BASE; }
 function db(): PDO { static $p = null; return $p ??= new PDO('sqlite::memory:'); }
-function cles_jeton_service(PDO $pdo): string { return 'jeton-test'; }
+$JETON = 'jeton-test';   // 'lève' = cles_jeton_service() lève une exception
+function cles_jeton_service(PDO $pdo): string { global $JETON; if ($JETON === 'lève') throw new RuntimeException('base'); return $JETON; }
 require __DIR__ . '/../lib/sf_relais.php';
 
 $reussis = 0; $rates = 0;
@@ -48,7 +49,7 @@ function http(string $method, string $url, array $entetes = [], string $corps = 
     $h = [];
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 30,
-        CURLOPT_HTTPHEADER => array_merge($entetes, ['Expect:']), CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HTTPHEADER => array_merge($entetes, ['Expect:']), CURLOPT_FOLLOWLOCATION => false, CURLOPT_PATH_AS_IS => true,
         CURLOPT_HEADERFUNCTION => function ($c, $l) use (&$h) {
             if (preg_match('#^HTTP/#', $l)) $h = [];
             elseif (($i = strpos($l, ':')) !== false) $h[strtolower(trim(substr($l, 0, $i)))][] = trim(substr($l, $i + 1));
@@ -72,7 +73,14 @@ $empreintePdf = hash('sha256', $pdf);
 $empreinteJpeg = hash('sha256', $jpeg);
 
 $p1 = port_libre();
-$cockpit = lancer($p1, __DIR__ . '/fixtures/faux-cockpit-sf.php', ['SF_FAUX_PDF' => "$dossier/a.pdf", 'SF_FAUX_JPEG' => "$dossier/a.jpg", 'PHP_CLI_SERVER_WORKERS' => '4']);
+// Le journal du relais dans un fichier (relu plus bas) ; en ligne de commande, les en-têtes sont déjà partis : sans bruit.
+ini_set('error_log', "$dossier/journal-relais.log");
+set_error_handler(fn (int $n, string $m) => str_contains($m, 'headers already sent'), E_WARNING);
+$journal = "$dossier/recues.txt";
+touch($journal);
+$cockpit = lancer($p1, __DIR__ . '/fixtures/faux-cockpit-sf.php', ['SF_FAUX_PDF' => "$dossier/a.pdf", 'SF_FAUX_JPEG' => "$dossier/a.jpg", 'SF_FAUX_JOURNAL' => $journal, 'PHP_CLI_SERVER_WORKERS' => '4']);
+/** Nombre de requêtes reçues par le faux cockpit. */
+function recues(): int { global $journal; clearstatcache(); return count(file($journal, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []); }
 $base = "http://127.0.0.1:$p1";
 
 echo "Relais éteint ou hors de son chemin\n";
@@ -88,7 +96,18 @@ ok('allumé : sf_relais_actif() vrai', sf_relais_actif() === true);
 ok('autre chemin : rien', muet('GET', '/candidates') === [false, '']);
 ok('« /app » seul : rien', muet('GET', '/app') === [false, '']);
 ok('« /application/x » : rien', muet('GET', '/application/x') === [false, '']);
+foreach (['/app/../../X', '/app/%2e%2e/X', '/app//x', '/formation-app/./vue', '/app/projet/..', '/app/pro jet', "/app/projet\n",
+          '/formation-app/vue.php', '/app/api/app/x%2F..'] as $douteux) {
+    ok("chemin douteux « " . addcslashes($douteux, "\n") . " » : rien", muet('GET', $douteux) === [false, '']);
+}
 ok('hors chemin : l’adresse du cockpit n’est pas lue', $APPELS_BASE === 0);
+$_SERVER['QUERY_STRING'] = 'a=1#/../../x';
+ok('requête avec « # » : rien', muet('GET', '/app/projet') === [false, '']);
+$_SERVER['QUERY_STRING'] = 'a=1 b';
+ok('requête avec espace : rien', muet('GET', '/app/projet') === [false, '']);
+unset($_SERVER['QUERY_STRING']);
+ok('routes réelles acceptées', sf_relais_chemin_ok('/app/pieces/7') && sf_relais_chemin_ok('/app/examen/commencer')
+   && sf_relais_chemin_ok('/formation-app/vue') && sf_relais_chemin_ok('/app/points/12') && !sf_relais_chemin_ok('/app'));
 
 echo "Cookie\n";
 ok('cookie au chemin du CRM', sf_relais_cookie('cdn_app=x; path=/suivi-franchise/api/app/; HttpOnly', '/crm/api/app/', true)
@@ -115,6 +134,18 @@ ok('http par nom et port : Host avec le port', $c['url'] === 'http://127.0.0.1:8
 ok('https par IP : refusé (pas de route locale vérifiable)', sf_relais_cible('https://185.180.206.46/x')['erreur'] !== null);
 ok('déjà local : tel quel', sf_relais_cible("$base/x")['url'] === "$base/x" && sf_relais_cible("$base/x")['entetes'] === []);
 
+echo "Jeton de service illisible : rien ne part\n";
+$BASE = $base;
+foreach (['lève' => 'lecture qui lève', '' => 'jeton vide'] as $mode => $nom) {
+    $JETON = $mode; $avant = recues();
+    ok("$nom : 502 JSON", muet('GET', '/app/projet') === [true, '{"error":"suivi_franchise_injoignable"}']);
+    ok("$nom : rien n’est arrivé au cockpit", recues() === $avant);
+}
+ok('journal : méthode, chemin, code et « jeton », rien d’autre', preg_match_all('#crm sf-relais: GET /app/projet → 502 \(jeton\)$#m', (string) file_get_contents("$dossier/journal-relais.log")) === 2);
+$JETON = 'jeton-test';
+$avant = recues();
+ok('jeton lu : la requête part (contrôle)', muet('GET', '/app/projet')[0] === true && recues() === $avant + 1);
+
 echo "sf_relais_requete\n";
 $r = sf_relais_requete('POST', "$base/formation/suivi-franchise/app/connexion", ['Content-Type: application/json', 'Cookie: cdn_app=abc'], '{"pin":"123456"}');
 ok('méthode, chemin, corps et cookie transmis', $r['code'] === 200 && echo_de($r)['methode'] === 'POST' && echo_de($r)['cookie'] === 'cdn_app=abc'
@@ -124,6 +155,8 @@ $p = sf_relais_requete('GET', "$base/formation/suivi-franchise/app/pieces/7?k=a&
 ok('PDF à l’octet près', hash('sha256', $p['corps']) === $empreintePdf && $p['entetes']['content-type'][0] === 'application/pdf');
 $r = sf_relais_requete('GET', "http://cockpit.test:$p1/formation/suivi-franchise/app/projet", [], '');
 ok('nom inconnu du DNS : atteint quand même par 127.0.0.1, Host gardé', $r['code'] === 200 && echo_de($r)['host'] === "cockpit.test:$p1");
+$r = sf_relais_requete('GET', "$base/formation/suivi-franchise/app/../../x", [], '');
+ok('cURL ne réécrit pas le chemin (« .. » gardé)', (echo_de($r)['uri'] ?? '') === '/formation/suivi-franchise/app/../../x');
 $r = sf_relais_requete('GET', "$base/formation/suivi-franchise/app/redir", [], '');
 ok('redirection pas suivie', $r['code'] === 302);
 $t = microtime(true); $m = sf_relais_requete('GET', "$base/lent", [], '', 2);
@@ -170,6 +203,13 @@ $r = http('POST', "$api/app/deconnexion");
 ok('POST sans corps transmis', (echo_de($r)['methode'] ?? '') === 'POST' && (echo_de($r)['taille'] ?? -1) === 0);
 $r = http('GET', "$api/app/absent");
 ok('404 du cockpit rendu tel quel', $r['code'] === 404 && $r['corps'] === '{"error":"not_found"}');
+$avant = recues();
+foreach (["/crm/api/q/q/q/api/app/../../../X", "/crm/api/app/../../../X", "/crm/api/app/%2e%2e/%2e%2e/X", "/crm/api/app//x",
+          "/crm/api/formation-app/./vue?t=a", "/crm/api/zz/api/formation-app/../../stores?a=1"] as $brut) {
+    $r = http('GET', "http://127.0.0.1:$p2$brut");
+    ok("adresse brute « $brut » : pas relayée (404 de l’entrée)", $r['code'] === 404 && $r['corps'] === '');
+}
+ok('… et rien n’est arrivé au cockpit', recues() === $avant);
 $r = http('GET', "$api/candidates");
 ok('chemin hors relais : 404 de l’entrée de test (rien de relayé)', $r['code'] === 404 && $r['corps'] === '');
 

@@ -88,6 +88,7 @@ function sf_relais_requete(string $method, string $url, array $entetes, string $
         CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => min(5, $delai),
         CURLOPT_PROXY => '', CURLOPT_NOPROXY => '*',
+        CURLOPT_PATH_AS_IS => true,   // cURL ne réécrit jamais le chemin (pas de « .. » retiré en route)
         CURLOPT_HTTPHEADER => array_merge($entetes, $c['entetes'], ['Expect:']),
         CURLOPT_HEADERFUNCTION => function ($ch, string $ligne) use (&$h): int {
             if (preg_match('#^HTTP/#', $ligne)) $h = [];   // 100 Continue puis la vraie réponse : on ne garde que la dernière
@@ -115,15 +116,41 @@ function sf_relais_chemin_cookie(): string
 }
 
 /**
+ * Seule forme relayée : /app/<segment>… ou /formation-app/<segment>…, chaque segment fait de lettres, chiffres,
+ * « _ » et « - » — ni « . » ni « .. », ni « % », ni segment vide. Toutes les routes des deux applications ont cette
+ * forme (/app/pieces/7, /app/examen/commencer, /formation-app/vue…). index.php coupe le chemin au DERNIER « /api »
+ * de l'adresse brute : sans ce contrôle, « …/api/app/../../X » atteindrait n'importe quelle route du cockpit, depuis
+ * 127.0.0.1 et avec le jeton de service.
+ */
+function sf_relais_chemin_ok(string $path): bool
+{
+    return (bool) preg_match('#^/(?:app|formation-app)(?:/[A-Za-z0-9_-]+)+$#D', $path);
+}
+
+/** 502 JSON, rien n'est envoyé au cockpit ; journal : méthode, chemin, code et une courte raison. */
+function sf_relais_injoignable(string $method, string $path, string $raison): bool
+{
+    error_log('crm sf-relais: ' . $method . ' ' . $path . ' → 502 (' . $raison . ')');
+    http_response_code(502);
+    header('Content-Type: application/json; charset=utf-8');
+    echo '{"error":"suivi_franchise_injoignable"}';
+    return true;
+}
+
+/**
  * Relaie /app/* et /formation-app/* au cockpit quand le relais est allumé : rend true (réponse envoyée), sinon false
- * (le CRM répond lui-même). Le chemin est regardé d'abord (rien n'est lu pour une autre route), puis le réglage.
+ * (le CRM répond lui-même). Le chemin est regardé d'abord (forme stricte : rien n'est lu pour une autre route ni
+ * pour un chemin douteux), puis le réglage.
  */
 function sf_relais(string $method, string $path): bool
 {
-    if (!str_starts_with($path, '/app/') && !str_starts_with($path, '/formation-app/')) return false;
+    if (!sf_relais_chemin_ok($path)) return false;
     if (!sf_relais_actif()) return false;
 
     $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    // La requête vient après « ? » : elle ne peut pas changer le chemin ; on refuse quand même ce qui n'a rien à y
+    // faire (espace, caractère de contrôle, « # » qui couperait l'adresse) — le CRM répond alors lui-même.
+    if (preg_match('/[^\x21-\x7E]|#/', $qs)) return false;
     $url = nl_cockpit_base() . '/formation/suivi-franchise' . $path . ($qs !== '' ? '?' . $qs : '');
     $propre = fn ($v): string => str_replace(["\r", "\n"], '', trim((string) $v));
 
@@ -140,17 +167,14 @@ function sf_relais(string $method, string $path): bool
     $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''), '[] ');
     if (filter_var($ip, FILTER_VALIDATE_IP)) $entetes[] = 'X-Forwarded-For: ' . $ip;
     $entetes[] = 'X-Forwarded-Proto: ' . (sf_relais_https() ? 'https' : 'http');
-    try { $entetes[] = 'X-Service-Token: ' . cles_jeton_service(db()); }
-    catch (Throwable $e) { error_log('crm sf-relais: jeton de service illisible'); }
+    // Sans jeton, le cockpit ne croirait pas X-Forwarded-For : tous les téléphones partageraient la limite d'essais
+    // de PIN de 127.0.0.1. Une requête qui ne peut pas porter sa preuve ne part pas.
+    try { $jeton = $propre(cles_jeton_service(db())); } catch (Throwable $e) { $jeton = ''; }
+    if ($jeton === '') return sf_relais_injoignable($method, $path, 'jeton');
+    $entetes[] = 'X-Service-Token: ' . $jeton;
 
     $r = sf_relais_requete($method, $url, $entetes, (string) file_get_contents('php://input'));
-    if ($r['erreur'] !== null || $r['code'] < 100) {
-        error_log('crm sf-relais: ' . $method . ' ' . $path . ' → 502 (' . $r['erreur'] . ')');
-        http_response_code(502);
-        header('Content-Type: application/json; charset=utf-8');
-        echo '{"error":"suivi_franchise_injoignable"}';
-        return true;
-    }
+    if ($r['erreur'] !== null || $r['code'] < 100) return sf_relais_injoignable($method, $path, (string) $r['erreur']);
 
     http_response_code($r['code']);
     foreach (['content-type' => 'Content-Type', 'content-disposition' => 'Content-Disposition', 'cache-control' => 'Cache-Control'] as $k => $nom) {

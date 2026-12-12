@@ -7,6 +7,8 @@
  */
 if (PHP_SAPI !== 'cli-server') { http_response_code(404); exit; }
 
+// Chaque requête reçue, une ligne (le test vérifie que rien n'est arrivé quand rien ne devait arriver).
+if (($j = getenv('SF_FAUX_JOURNAL')) !== false && $j !== '') file_put_contents($j, ($_SERVER['REQUEST_URI'] ?? '') . "\n", FILE_APPEND | LOCK_EX);
 $chemin = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $corps = (string) file_get_contents('php://input');
 $p = '/formation/suivi-franchise';
