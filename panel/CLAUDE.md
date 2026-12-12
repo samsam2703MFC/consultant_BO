@@ -1073,6 +1073,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     des posts viennent d'abord de la Médiathèque de TF Buddy (Marketing, `mediateka.php`). Le texte libre n'est pas lu.
     Tests : `php panel/bin/tests_assistant_briefs.php` ; gestes au banc :
     `node docs/maquettes/assistant-cm-brief/capturer-code.cjs <banc> <rendus>`, captures `code-0..4-*.png`.
+    **Des modèles lisibles** (12/12/2026, Sam : « cette partie est illisible … dire directement de quoi il s'agit (nom du menu,
+    ce qu'il a demandé ou nom de promotion) » ; maquette `docs/maquettes/modeles-lisibles`, « Coder la maquette ») : chaque carte
+    de « Partir d'un modèle » dit d'abord, en noir, de quoi il s'agit (`iabQuoi`) — la promotion ou le menu de TF Buddy par son
+    nom (« jusqu'au … » une fois commencée), la gamme, les produits demandés par leur nom ; l'agent qui choisit : « Parmi
+    <gamme> et vos meilleures ventes » et trois exemples au nom court (sans photo : jamais) — puis une ligne grise (posts, durée,
+    prix, style). Plus de « But : ». Rien au serveur : `IAB.src` porte déjà les noms. Gestes au banc :
+    `node docs/maquettes/modeles-lisibles/capturer-code.cjs <banc>`, capture `code-modeles.png`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
