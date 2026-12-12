@@ -309,7 +309,8 @@ const AC = (id, shop, magasin, offre_id, offre_nom, client_nom, total, pct, etat
 const ACC_ATTENTE = () => [
   AC(31, '4', 'Atelier by - Halle', 501, 'Séminaire Lumen 18/12', 'Lumen Consulting', 428.5, 25, 'attente', null, '2026-12-10 09:20:00'),
   AC(32, '2', 'Atelier by - Brique', 512, 'Petit-déjeuner Brique', 'Brique Exemple SRL', 212, 22, 'attente', null, '2026-12-11 14:05:00'),
-  AC(33, '4', 'Atelier by - Halle', 518, 'Goûter Santé Senne', 'Cabinet Senne Exemple', 96.4, 30, 'attente', null, '2026-12-12 08:40:00')];
+  AC(33, '4', 'Atelier by - Halle', 518, 'Goûter Santé Senne', 'Cabinet Senne Exemple', 96.4, 30, 'attente', null, '2026-12-12 08:40:00'),
+  AC(34, '2', 'Atelier by - Brique', 520, 'Buffet Exemple', 'Atelier Exemple SA', 150, 21, 'attente', null, '2026-12-12 09:00:00')];
 const ACC_DECIDES = () => [
   AC(28, '4', 'Atelier by - Halle', 503, 'Lunch équipe Ekonom', 'Ekonom Exemple', 137.6, 20, 'accorde', null, '2026-12-08 11:00:00', '2026-12-08 15:10:00', 'Siège'),
   AC(27, '2', 'Atelier by - Brique', 502, 'Café du lundi', 'Brique Exemple SRL', 88, 22, 'refuse', 'Remise trop forte pour ce volume : 20 % au plus.', '2026-12-09 10:00:00', '2026-12-10 08:30:00', 'Siège')];
@@ -334,6 +335,7 @@ async function contexteAccords(b) {
     const dec = pa.match(/^\/commercial\/accords\/(\d+)$/);
     if (dec && m === 'POST') {
       const id = Number(dec[1]), c = JSON.parse(r.request().postData() || '{}'); ctx.posts.push(Object.assign({ id }, c));
+      if (id === 34) { return r.fulfill({ status: 500, json: { error: 'Erreur du serveur, réessayez.' } }); }
       if (id === 33) { ctx.attente = ctx.attente.filter(x => x.id !== 33); return r.fulfill({ status: 409, json: { error: 'Cette demande est déjà décidée.' } }); }
       const i = ctx.attente.findIndex(x => x.id === id);
       if (i < 0) { return r.fulfill({ status: 404, json: { error: 'Demande introuvable.' } }); }
@@ -357,15 +359,15 @@ async function accords(b) {
   await p.waitForTimeout(800);
   const rail = N(await p.$eval('a[href="#accords"]', e => e.textContent).catch(() => ''));
   verifie('rail : l’entrée « Accords de remise »', rail.startsWith('Accords de remise'), rail);
-  verifie('… sa pastille égale le nombre de demandes en attente (3)', (await txt(p, 'a[href="#accords"] .count')).join() === '3', rail);
+  verifie('… sa pastille égale le nombre de demandes en attente (4)', (await txt(p, 'a[href="#accords"] .count')).join() === '4', rail);
   const l = N(await p.$eval('#page', e => e.textContent).catch(() => ''));
-  verifie('liste : 3 demandes, la plus ancienne d’abord', (await p.$$('[data-acc]')).length === 3 && (await p.$$eval('[data-acc]', E => E.map(e => e.dataset.acc)).then(a => a.join())) === '31,32,33');
+  verifie('liste : 4 demandes, la plus ancienne d’abord', (await p.$$('[data-acc]')).length === 4 && (await p.$$eval('[data-acc]', E => E.map(e => e.dataset.acc)).then(a => a.join())) === '31,32,33,34');
   const r1 = N(await p.$eval('[data-acc="31"]', e => e.textContent).catch(() => ''));
   verifie('… magasin, offre, client', r1.includes('Halle') && r1.includes('Séminaire Lumen 18/12') && r1.includes('Lumen Consulting'), r1);
   verifie('… total (428,50 €)', r1.includes('428,50') , r1);
   verifie('… remise demandée « 25 % » (espace insécable)', (await p.$eval('[data-acc="31"] td:nth-child(4)', e => e.textContent)) === '25\u00A0%', r1);
   verifie('… demandée le 10/12 à 09:20', r1.includes('10/12') && r1.includes('09:20'), r1);
-  verifie('… « Accorder » et « Refuser » sur chaque demande', (await p.$$('[data-a="accorder"]')).length === 3 && (await p.$$('[data-a="refuser"]')).length === 3 && N(await p.$eval('[data-a="refuser"][data-v="31"]', e => e.textContent)) === 'Refuser');
+  verifie('… « Accorder » et « Refuser » sur chaque demande', (await p.$$('[data-a="accorder"]')).length === 4 && (await p.$$('[data-a="refuser"]')).length === 4 && N(await p.$eval('[data-a="refuser"][data-v="31"]', e => e.textContent)) === 'Refuser');
   verifie('… « Refuser » désactivé sans motif', await p.$$eval('[data-a="refuser"]', E => E.every(e => e.disabled)));
   verifie('… « Accorder » actif', await p.$$eval('[data-a="accorder"]', E => E.every(e => !e.disabled)));
   verifie('… dit que le magasin lira le motif', N(l).includes('Le magasin lira ce motif'), l.slice(0, 300));
@@ -405,15 +407,24 @@ async function accords(b) {
   await p.fill('[data-accmotif="32"]', 'Marge trop faible.'); await p.click('[data-a="refuser"][data-v="32"]'); await p.waitForTimeout(700);
   verifie('« Refuser » poste le refus et son motif', ctx.posts.length === 1 && ctx.posts[0].id === 32 && ctx.posts[0].decision === 'refuse' && ctx.posts[0].motif === 'Marge trop faible.', JSON.stringify(ctx.posts));
   verifie('… le toast du refus, avec l’espace insécable avant « : »', (await toasts()).includes('Refus enregistré\u00A0: le magasin lira le motif.'), JSON.stringify(await toasts()));
-  verifie('… la liste se rafraîchit (2 demandes) et la pastille passe à 2', (await p.$$('[data-acc]')).length === 2 && (await txt(p, 'a[href="#accords"] .count')).join() === '2');
+  verifie('… la liste se rafraîchit (3 demandes) et la pastille passe à 3', (await p.$$('[data-acc]')).length === 3 && (await txt(p, 'a[href="#accords"] .count')).join() === '3');
   verifie('… la décision passe en bas (3 lignes)', (await p.$$('#acc-decides tbody tr')).length === 3);
   // accorder (la demande 31 se décide, le 33 répond 409)
   await p.click('[data-a="accorder"][data-v="31"]'); await p.waitForTimeout(700);
   verifie('« Accorder » poste l’accord', ctx.posts.length === 2 && ctx.posts[1].id === 31 && ctx.posts[1].decision === 'accorde', JSON.stringify(ctx.posts));
-  verifie('… pastille à 1', (await txt(p, 'a[href="#accords"] .count')).join() === '1');
+  verifie('… pastille à 2', (await txt(p, 'a[href="#accords"] .count')).join() === '2');
   await p.click('[data-a="accorder"][data-v="33"]'); await p.waitForTimeout(700);
   verifie('un 409 s’affiche tel quel', (await p.$$eval('.toast', E => E.map(e => e.textContent))).includes('Cette demande est déjà décidée.'));
-  verifie('… puis la ligne périmée disparaît et la pastille est relue (0)', !(await p.$('[data-acc="33"]')) && (await p.$$('a[href="#accords"] .count')).length === 0 && ctx.attente.length === 0);
+  verifie('… puis la ligne périmée disparaît et la pastille est relue (1)', !(await p.$('[data-acc="33"]')) && (await txt(p, 'a[href="#accords"] .count')).join() === '1' && ctx.attente.length === 1);
+  // une erreur 500 : rien n'est relu, le motif reste, les boutons reviennent
+  await p.fill('[data-accmotif="34"]', 'Motif conservé.'); const avant = ctx.attente.length;
+  await p.click('[data-a="refuser"][data-v="34"]'); await p.waitForTimeout(700);
+  verifie('une erreur 500 s’affiche telle quelle', (await toasts()).includes('Erreur du serveur, réessayez.'));
+  verifie('… la ligne reste, le motif tapé aussi', !!(await p.$('[data-acc="34"]')) && await p.$eval('[data-accmotif="34"]', e => e.value === 'Motif conservé.') && ctx.attente.length === avant);
+  verifie('… « Accorder » et « Refuser » sont de nouveau actifs', await p.$eval('[data-a="accorder"][data-v="34"]', e => !e.disabled) && await p.$eval('[data-a="refuser"][data-v="34"]', e => !e.disabled));
+  await p.fill('[data-accmotif="34"]', '');
+  await p.click('[data-a="accorder"][data-v="34"]'); await p.waitForTimeout(700);
+  verifie('… et « Refuser » reste désactivé sans motif après une erreur', await p.$eval('[data-a="refuser"][data-v="34"]', e => e.disabled) && await p.$eval('[data-a="accorder"][data-v="34"]', e => !e.disabled));
   verifie('aucune écriture n’a atteint autre chose que les routes jouées', ctx.ecritures.length === 0, ctx.ecritures.join());
   verifie('sans erreur de page', err.length === 0, err.join(' | '));
   await ctx.close();

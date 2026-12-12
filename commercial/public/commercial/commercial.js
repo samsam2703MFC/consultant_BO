@@ -24,7 +24,7 @@
         if (t.trim()) { try { j = JSON.parse(t); } catch (x) { return Promise.reject(new Error(/^\s*</.test(t) ? 'Le serveur a renvoyé une page au lieu des données (session expirée ou mauvaise adresse) : rechargez la page.' : 'Réponse illisible du serveur (HTTP ' + r.status + ').')); } }
         if (r.ok) return j;
         const e = j && j.error; const m = typeof e === 'string' ? e : (e && e.message) || j.erreur || ('HTTP ' + r.status);
-        return Promise.reject(new Error(m));
+        return Promise.reject(Object.assign(new Error(m), { status: r.status }));
       }));
   }
   function toast(t, ko) {
@@ -969,10 +969,14 @@
       const ligne = page.querySelector(`[data-acc="${id}"]`), gestes = ligne ? [...ligne.querySelectorAll('button')] : [el];
       gestes.forEach(b => { b.disabled = true; });
       api('POST', '/accords/' + id, decision === 'refuse' ? { decision, motif } : { decision })
-        .then(() => { toast(decision === 'refuse' ? 'Refus enregistré\u00A0: le magasin lira le motif.' : 'Accord enregistré.'); return charge(); })
-        .then(() => alertes())
-        // Un 409 (déjà décidée) ou un 404 : la ligne est périmée, on dit pourquoi puis on relit la liste et la pastille.
-        .catch(e => { toast(e.message, true); return charge().then(() => alertes()).catch(() => {}); });
+        .then(() => { toast(decision === 'refuse' ? 'Refus enregistré\u00A0: le magasin lira le motif.' : 'Accord enregistré.'); return charge().then(() => alertes()); },
+          e => {
+            toast(e.message, true);
+            // 404 ou 409 : la ligne est périmée, on relit la liste et la pastille. Toute autre erreur (422, 5xx, réseau) : rien ne change,
+            // les motifs tapés restent et les boutons de la ligne reviennent (« Refuser » seulement avec un motif).
+            if (e.status === 404 || e.status === 409) { return charge().then(() => alertes()).catch(() => {}); }
+            gestes.forEach(b => { b.disabled = b.dataset.a === 'refuser' && !(m && m.value.trim()); });
+          });
     };
     ACT = {
       accorder: el => decider(el, 'accorde'),
