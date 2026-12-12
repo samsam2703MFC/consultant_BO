@@ -1,0 +1,32 @@
+name: Néerlandais — inventaire (lecture seule)
+
+# Chaque texte de modèle que le CRM traduit (étapes, questionnaires, newsletters, countdown, référentiel, réglages)
+# avec sa traduction NL et son origine. Rien n'est écrit. Voir tools/nl-inventaire.php.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/gallant-galileo-18nd49]
+    paths: [tools/nl-inventaire.php, .github/workflows/nl-inventaire.yml]
+
+jobs:
+  inventaire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire les textes et leurs traductions (SELECT seulement)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin" < tools/nl-inventaire.php
