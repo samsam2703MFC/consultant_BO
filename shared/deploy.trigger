@@ -706,3 +706,4 @@
 2026-12-12T13:13:10Z Dashboard magasin : un produit demandé mal orthographié dans le chat du community manager est trouvé par son nom proche (« canneloni » → Cannelloni), dit dans le fil ; la recherche « Un autre produit » aussi (Sam, 12/12/2026)
 2026-12-12T13:50:02Z Dashboard magasin : un produit sans photo (ni webshop, ni dessin du catalogue, ni médiathèque de TF Buddy) n'a pas de post — dit dans le chat du community manager, en gris « pas de photo » dans la liste et le brief (Sam, 12/12/2026)
 2026-12-12T14:09:23Z Dashboard magasin : les produits du webshop disent leurs promotions (bundles compris) et leurs menus de TF Buddy dans les posts du community manager (Sam, 12/12/2026)
+2026-12-12T14:22:53Z Dashboard magasin : un post par promotion, par bundle et par menu de TF Buddy du produit (quatre au plus, les plus proches d'abord), comptés et nommés sous l'interrupteur (Sam, 12/12/2026)

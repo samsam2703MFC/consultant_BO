@@ -120,7 +120,7 @@ async function contexte(b) {
       }
       // avant : la première promotion qui vaut ; après : chacune.
       const xs = c.promos ? PROD[pid].promotions.filter(y => y.au >= jour(2) && y.du <= jour(21)) : [];
-      (MODE === 'apres' ? xs : xs.slice(0, 1)).forEach((x, k) => { const ja = x.du > jour(2) ? x.du : jour(2), q = prete({ modele: 'fp-offre', produit: pid, fond: FONDS[(i + c.variations) % F].id, mise: mises[(i + c.variations + k) % mises.length], promotion: x.id, jour: ja, sansPrix: c.sansPrix });
+      (MODE !== 'avant' ? xs : xs.slice(0, 1)).forEach((x, k) => { const ja = x.du > jour(2) ? x.du : jour(2), q = prete({ modele: 'fp-offre', produit: pid, fond: FONDS[(i + c.variations) % F].id, mise: mises[(i + c.variations + k) % mises.length], promotion: x.id, jour: ja, sansPrix: c.sansPrix });
         if (!c.exclure.includes(q.cle)) { out.push(Object.assign(q, { jour: null, source: SOURCE[pid], jourApercu: ja })); } });
       const mn = c.menus && PROD[pid].menus[0];
       if (mn) { const q = prete({ modele: 'fp-produit', produit: pid, fond: FONDS[(i + c.variations + 1) % F].id, mise: mises[(i + c.variations + 1) % mises.length], menu: mn.id, sansPrix: c.sansPrix });
@@ -172,14 +172,20 @@ const rep = (p, cle, v) => p.locator(`[data-iabrep="${cle}"][data-v="${v}"]`).fi
     await p.evaluate(() => { document.querySelectorAll('.pp-ligne .m').forEach(e => { if (/de plus/.test(e.textContent)) { e.textContent = '· 3 posts de plus : Bûche chocolat (2+1, Bûche + 2 cafés, −15 % le week-end)'; } });
       const c = document.querySelector('[data-ipvcreer]'); if (c) { c.textContent = c.textContent.replace(/\d+ posts?/, '5 posts'); } });
   }
+  if (MODE === 'code') {
+    const l = await p.locator('.pp-ligne:has([data-ipvpromos])').innerText();
+    verifie('code : « 3 posts de plus : Bûche chocolat (2+1, Bûche + 2 cafés, −15 %) » (le −20 % commence après les trois semaines)', /3\s+posts\s+de\s+plus\s*:\s*Bûche\s+chocolat\s+\(2\+1,\s+Bûche\s+\+\s+2\s+cafés,\s+−15\s*%\)/.test(l), l);
+    const v = await p.locator('.ipv-var').innerText();
+    verifie('code : 2 variations et 3 posts en promotion : 5 posts prêts', /2\s+posts\s+et\s+3\s+posts\s+en\s+promotion\s+ou\s+en\s+menu\s*:\s*5\s+posts\s+prêts/.test(v), v);
+  }
   await voir(p, '.pp-ligne', 300); await photo(p, MODE + '-1-produit');
   await p.locator('[data-ipvcreer]').click();
   await p.waitForSelector('.ipv-posts .ia-post', { timeout: 15000 });
   await calme(p);
   const n = await p.locator('.ipv-posts .ia-post').count();
-  verifie(MODE === 'apres' ? 'après : deux variations et un post par promotion (3)' : 'avant : deux variations et un post « avec la promotion »', n === (MODE === 'apres' ? 5 : 3), n);
+  verifie(MODE !== 'avant' ? 'après : deux variations et un post par promotion (3)' : 'avant : deux variations et un post « avec la promotion »', n === (MODE !== 'avant' ? 5 : 3), n);
   await voir(p, '.ipv-posts', 110); await photo(p, MODE + '-2-posts');
-  if (MODE === 'apres') { await p.evaluate(() => { const e = document.querySelectorAll('.ipv-posts .ia-post')[3]; if (e) { e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -40); } }); await photo(p, 'apres-3-posts-promos'); }
+  if (MODE !== 'avant') { await p.evaluate(() => { const e = document.querySelectorAll('.ipv-posts .ia-post')[3]; if (e) { e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -40); } }); await photo(p, MODE + '-3-posts-promos'); }
   await b.close();
   console.log(KO.length ? `\n${KO.length} KO` : '\ntout est vert');
   process.exit(KO.length ? 1 : 0);

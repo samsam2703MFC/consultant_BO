@@ -38,5 +38,18 @@ en vrai, chaque visuel porte les dates de sa promotion.
 2. **Un plafond par produit** : un produit qui aurait huit promotions aurait huit posts de plus. Recommandé : quatre au
    plus par produit (les plus proches d'abord) ; les autres restent dans « Promo ▾ ».
 
+## Code (12/12/2026)
+
+Sam : « Coder et mettre en ligne » (les deux recommandations : un post par menu aussi, quatre au plus par produit).
+
+- **Le Marketing** (`sfAbPrets`, `marketing/app/api/social/src/agentboutique.php`) : pour chaque produit coché, chaque
+  promotion qui vaut entre le premier jour ouvert et la fin du calendrier des posts (21 jours, et pas au-delà de
+  l'horizon du réseau), la plus proche d'abord, au modèle des promotions ; puis chaque menu, au modèle sans promotion
+  propre. `SF_AB_PROMOS_PAR_PRODUIT` = 4 en tout par produit. Chacun prend le fond et la mise en page suivants ; un post
+  retiré n'est pas remplacé par le suivant et les autres gardent leur clé. Recette : deux vérifications de plus.
+- **L'écran** (`ipvPostsPromo`, `ipvCompte`, `dashboard.js`) : le même compte (le calendrier pas encore lu : 21 jours),
+  et les noms sous l'interrupteur — la forme courte d'une promotion, le nom d'un bundle (sa forme courte n'est qu'un prix).
+- Captures `code-1-produit.png`, `code-2-posts.png`, `code-3-posts-promos.png` : `MODE=code node capturer.cjs <banc> <rendus>`.
+
 Capturer : `php banc/rendre.php marketing/app/api/social <rendus>`, puis
 `MODE=avant node capturer.cjs <banc> <rendus>` et `MODE=apres node capturer.cjs <banc> <rendus>`.
