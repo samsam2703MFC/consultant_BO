@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Une promotion qui offre un autre produit</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement : « Sa réponse » du community manager, la liste des produits et un post, chez Halle. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .scene{width:1180px;margin:24px auto;display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+  .boite{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:18px 20px}
+  h2{font-weight:400;font-size:20px;margin:0 0 14px}
+  .t{margin:16px 0 8px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .t.ac{color:var(--accent)}
+  .m{color:var(--muted)}
+  .pr{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:10px 12px;width:430px;background:#fff}
+  .pr.on{border-color:var(--accent);background:var(--accent-soft)}
+  .pr img{width:52px;height:52px;object-fit:cover;border-radius:6px}
+  .pr b{font-weight:500;display:block}
+  .pr .promo{color:var(--accent);font-size:12.5px;display:block;margin-top:2px}
+  .pr a{font-size:12px;color:var(--ink);text-decoration:underline;display:inline-block;margin-top:3px}
+  .case{width:13px;height:13px;border:1px solid #9a948c;border-radius:3px;margin-top:20px;flex:none}
+  .pr.on .case{background:var(--accent);border-color:var(--accent)}
+  .lie{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:12px 16px;margin-top:8px}
+  .lie .r{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:6px 0;align-items:baseline}
+  .lie .r b{font-weight:500}
+  .lie .r small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .neuf{background:rgba(232,180,40,.18);border-radius:3px;padding:0 3px}
+  /* Le post (4:5), comme le dessine le Marketing : la photo, la pastille, le bandeau. */
+  .post{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px;padding:12px}
+  .vis{position:relative;aspect-ratio:4/5;background:#F5EFE4;border-radius:6px;overflow:hidden}
+  .vis .ph{position:absolute;left:8%;right:8%;top:16%;width:84%;object-fit:contain}
+  .vis .cad{position:absolute;right:7%;bottom:20%;width:30%;background:#fff;border-radius:50%;padding:4%;box-shadow:0 0 0 3px #F5EFE4}
+  .vis .cad img{width:100%;display:block}
+  .vis .pas{position:absolute;left:6%;top:6%;width:30%;aspect-ratio:1;border-radius:50%;background:var(--accent);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.05;font-size:13px}
+  .vis .pas strong{font-size:19px;font-weight:500}
+  .vis .ttl{position:absolute;left:6%;right:40%;bottom:12%;font-size:17px;line-height:1.15}
+  .vis .band{position:absolute;left:0;right:0;bottom:0;background:var(--accent);color:#fff;font-size:11px;padding:7px 10px}
+  .post .tx{margin-top:10px;font-size:12.5px;line-height:1.45;white-space:pre-line}
+  .post .lg{margin-top:6px;font-size:11.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="boite">
+    <h2>Que mettent vos posts en avant ?</h2>
+    <h4 class="t ac">Demandés dans le chat</h4>
+    <div class="pr on"><span class="case"></span><img src="img/cannelloni.webp" alt=""><div><b>Cannelloni - ricotta &amp; épinards</b>10,40 €
+      <span class="promo"><span class="neuf">2 cannellonis achetés = 1 Baguette Tradition offerte, jusqu’au 5 décembre 2028</span></span><a>Refermer ‹</a></div></div>
+    <div class="lie">
+      <h4 class="t" style="margin-top:0">Lié à « Cannelloni - ricotta &amp; épinards » dans TF Buddy</h4>
+      <div class="r"><span class="m">Promotions</span><span><span class="neuf"><b>Cannellonis &amp; Baguette</b> — 2 cannellonis achetés (au choix des trois) = 1 Baguette Tradition offerte</span>
+        <small>jusqu’au 5 décembre 2028 · votre boutique · le cadeau est la Baguette Tradition</small></span></div>
+      <div class="r"><span class="m">Menus</span><span>aucun</span></div>
+      <div class="r"><span class="m">Gamme et campagnes</span><span><b>Au webshop : « Plat préparé - chaud »</b></span></div>
+      <div class="r"><span class="m">En posts</span><span>2 variations <span class="neuf">+ 1 post avec la promotion</span> · un clic sur une illustration la prend pour les posts de ce produit</span></div>
+    </div>
+  </div>
+  <div class="post">
+    <div class="vis">
+      <img class="ph" src="img/cannelloni.webp" alt="">
+      <div class="cad"><img src="img/baguette.webp" alt=""></div>
+      <div class="pas"><strong>+1</strong>stokbrood<br>gratis</div>
+      <div class="ttl">Cannelloni<br>ricotta &amp; spinazie</div>
+      <div class="band">Bij 2 cannelloni · tot 5 december 2028 · L’Atelier By Halle</div>
+    </div>
+    <div class="tx">Twee cannelloni gekocht? Dan krijgt u een Traditioneel Stokbrood gratis.
+Ricotta &amp; spinazie, kip &amp; dragon of gedroogde tomaten, geitenkaas &amp; courgette: kies maar.
+Tot 5 december 2028 bij L’Atelier By Halle.</div>
+    <div class="lg">Halle : publié en néerlandais (règle du 11/12/2026)</div>
+  </div>
+</div>
+</body>
+</html>
