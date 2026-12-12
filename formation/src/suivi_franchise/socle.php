@@ -313,7 +313,8 @@ function sf_fil(string $prospect, string $canal, string $objet, string $texte, s
     // Contrat POST fil : `statut` = l'issue réelle (envoye | echec | brouillon ; une note : envoye), `smsId` = l'id SMSAPI
     // d'un SMS parti (le CRM y rattache ses accusés de réception).
     $st = in_array($statut, ['envoye', 'echec', 'brouillon'], true) ? $statut : 'envoye';
-    $corps = ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par, 'statut' => $st, 'tags' => $tags];
+    $corps = ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par, 'statut' => $st,
+        'tags' => array_values(array_filter($tags, fn ($t) => !str_starts_with($t, 'resume:')))];   // resume:<k> : étiquette interne du cockpit (règle des cases)
     if ($canal === 'sms' && trim($smsId) !== '') { $corps['smsId'] = mb_substr(trim($smsId), 0, 40); }
     try { sf_crm('POST', 'fil', $corps); }
     catch (\Throwable $e) { error_log('suivi franchisé : fil du CRM — ' . $e->getMessage()); }

@@ -910,12 +910,12 @@ foreach ([['Montage financier', '[{"k":"a","label":"Offre de crédit","type":"re
 $derniere = 3;
 $auj1 = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d');
 Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, lang, ville, consultant, signe_le, statut, etape_idx) VALUES (501, 'Karim Benali', 'karim@x.be', 'fr', 'Dour', 'Pierre', ?, 'ouvert', 0)",
-    [date('Y-m-d', strtotime('-10 days'))]);
+    [date('Y-m-d', strtotime($auj1 . ' -10 days'))]);
 $idKarim = (int) Db::pdo()->lastInsertId();
-Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, statut, motif, signe_le) VALUES (502, 'Arrêté Test', 'arrete', 'Financement refusé', ?)", [date('Y-m-d', strtotime('-40 days'))]);
-$cdK = SuiviFranchise\cdn_projet_creer('Karim Benali', 'Test', ['ouverture' => date('Y-m-d', strtotime('+60 days'))]);
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, statut, motif, signe_le) VALUES (502, 'Arrêté Test', 'arrete', 'Financement refusé', ?)", [date('Y-m-d', strtotime($auj1 . ' -40 days'))]);
+$cdK = SuiviFranchise\cdn_projet_creer('Karim Benali', 'Test', ['ouverture' => date('Y-m-d', strtotime($auj1 . ' +60 days'))]);
 $ptK = Db::row('SELECT id, titre FROM for_cdn_points WHERE projet_id = ? AND type <> \'J\' ORDER BY id LIMIT 1', [(int) $cdK['id']]);
-Db::exec("UPDATE for_cdn_points SET date = ?, date_manuelle = 1, statut = 'todo' WHERE id = ?", [date('Y-m-d', strtotime('-2 days')), (int) $ptK['id']]);
+Db::exec("UPDATE for_cdn_points SET date = ?, date_manuelle = 1, statut = 'todo' WHERE id = ?", [date('Y-m-d', strtotime($auj1 . ' -2 days')), (int) $ptK['id']]);
 
 // sf_etapes
 $et = SuiviFranchise\sf_etapes();
@@ -1020,6 +1020,21 @@ Db::exec('UPDATE for_sf_dossiers SET etape_idx = 1, etape_dates = ? WHERE id = ?
 $vue = sfRoute('GET', '/formation/suivi-franchise/dossiers/' . $idKarim);
 $v('dossier à l’étape Formation : la règle d’étape dit les blocs', $vue['courante']['i'] === 1 && str_starts_with($vue['courante']['blocage'], 'Blocs de formation d’avant l’ouverture : ')
     && $vue['frise'][array_search('Montage financier', array_column($vue['frise'], 'titre'), true)]['etat'] === 'ok', $vue['courante']['blocage']);
+// un countdown archivé n'est plus celui du dossier : ni frise, ni retard compté
+Db::exec('UPDATE for_cdn_projets SET archive = 1 WHERE id = ?', [(int) $cdK['id']]);
+$vue = sfRoute('GET', '/formation/suivi-franchise/dossiers/' . $idKarim);
+$liste = sfRoute('GET', '/formation/suivi-franchise/dossiers?filtre=encours');
+$v('countdown archivé : écarté (vue, frise, retard, tâches)', $vue['countdown'] === null && !in_array('ouverture', array_column($vue['frise'], 'type'), true)
+    && !in_array('Application créée', array_column($vue['frise'], 'titre'), true) && $liste['dossiers'][0]['countdown'] === null
+    && $liste['kpi']['retard'] === 0 && $liste['compteurs']['taches'] === 0, json_encode([$liste['kpi'], $liste['compteurs']]));
+Db::exec('UPDATE for_cdn_projets SET archive = 0 WHERE id = ?', [(int) $cdK['id']]);
+// sf_fil : l'étiquette interne resume:<k> reste au fil du cockpit, jamais envoyée au CRM
+$GLOBALS['CRM_APPELS'] = []; $GLOBALS['SF_CRM_FAUX'] = static function (string $m, string $r, ?array $c) { $GLOBALS['CRM_APPELS'][] = [$m, $r, $c]; return ['ok' => true]; };
+SuiviFranchise\sf_fil('Karim Benali', 'note', 'Résumé', 'Stage — Bien', '', null, 'Test', 'note', ['Résumé', 'resume:r'], '', 1);
+$cf = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'POST' && $x[1] === 'fil'))[0][2] ?? [];
+$v('fil : resume:<k> gardé ici, retiré du corps envoyé au CRM', ($cf['tags'] ?? null) === ['Résumé']
+    && Db::row('SELECT tags FROM for_sf_fil ORDER BY id DESC LIMIT 1')['tags'] === 'Résumé,resume:r', json_encode($cf['tags'] ?? null));
+unset($GLOBALS['SF_CRM_FAUX']);
 SuiviFranchise\setting_put('actif', '0');
 foreach (['for_sf_fil', 'for_sf_dossiers', 'for_sf_etapes', 'for_cdn_points', 'for_cdn_projets'] as $t) { Db::exec("DELETE FROM $t"); }
 unset($GLOBALS['CONSOLE']); $GLOBALS['ACCES_ID'] = null; http_response_code(200);

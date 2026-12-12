@@ -270,13 +270,12 @@ function sf_fil_lignes(array $ids): array
     return $out;
 }
 
-/** Les countdowns de cdn_projets(), par nom de dossier (un non archivé l'emporte). */
+/** Les countdowns NON archivés de cdn_projets(), par nom de dossier (un archivé n'est plus celui du dossier). */
 function sf_countdowns_par_nom(): array
 {
     $out = [];
     foreach (cdn_projets()['projets'] as $p) {
-        $k = (string) $p['prospect'];
-        if (!isset($out[$k]) || ($out[$k]['archive'] && !$p['archive'])) { $out[$k] = $p; }
+        if (!$p['archive']) { $out[(string) $p['prospect']] = $p; }
     }
     return $out;
 }
