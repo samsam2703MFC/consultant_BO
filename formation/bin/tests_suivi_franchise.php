@@ -1522,6 +1522,19 @@ $v('remap : delai_depuis suit (B : 1 ⇒ 0), délai gardé', (int) Db::row('SELE
 $fl = array_column(Db::rows("SELECT objet, etape_idx FROM for_sf_fil WHERE dossier_id = $idKarim ORDER BY id"), 'etape_idx', 'objet');
 $v('remap : le fil suit (A supprimée ⇒ NULL, B ⇒ 0, sans étape inchangé)', $fl['N1'] === null && (int) $fl['N2'] === 0 && $fl['N3'] === null, json_encode($fl));
 $v('remap : audit sf_etapes', str_contains((string) (end($GLOBALS['JOURNAL'])[3] ?? ''), 'sf_etapes'));
+// Une étape retirée garde sa ligne (actif = 0) et sa position : les noms et index d'étape des écrans Guides et Formation ne la lisent pas
+// (A retirée : Nele sur B = index 0, Karim sur C = index 1 ; une lecture sans actif = 1 aurait dit « A » / « B »).
+$gdR = sfRoute('GET', '/formation/suivi-franchise/guides');
+$fsR = sfRoute('GET', '/formation/suivi-franchise/formation/suivi');
+$nomsA = $noms();
+$parNom = static fn (array $l): array => array_column(array_map(fn ($d) => ['nom' => $d['nom'], 'e' => [$d['etape'], $d['etapeNom']]], $l), 'e', 'nom');
+$gdN = $parNom($gdR['dossiers'] ?? []); $fsN = $parNom($fsR['candidats'] ?? []);
+$v('étape retirée : GET /guides — étapes et noms des dossiers lus parmi les actives', ($gdR['etapes'] ?? null) !== null
+    && $gdR['etapes']['formation'] === 0 && $gdR['etapes']['examen'] === 1 && $gdR['etapes']['ouverture'] === 2
+    && ($gdN['Karim Benali'] ?? null) === [1, $nomsA[1]] && ($gdN['Nele Peeters'] ?? null) === [0, $nomsA[0]], json_encode([$gdR['etapes'] ?? null, $gdN]));
+$v('étape retirée : GET /formation/suivi — le nom de l’étape de chaque candidat lu parmi les actives', ($fsN['Karim Benali'] ?? null) === [1, $nomsA[1]]
+    && ($fsN['Nele Peeters'] ?? null) === [0, $nomsA[0]] && $nomsA[1] === 'Journée Test & Examen', json_encode($fsN));
+$v('étape retirée : sf_etapes_noms = sf_etapes', SuiviFranchise\sf_etapes_noms() === $nomsA);
 // validation : 422, rien écrit
 $avant = Db::rows('SELECT id, position, nom, actif FROM for_sf_etapes ORDER BY id');
 $cur = array_map($corpsDe, SuiviFranchise\sf_etapes());

@@ -8,6 +8,7 @@ namespace SuiviFranchise;
  * for_sf_fil) ou l'API du CRM (sf_crm) — chacune marquée d'un commentaire. */
 
 require_once __DIR__ . '/socle.php';
+require_once __DIR__ . '/etapes.php';
 
 /**
  * Formation des candidats franchisés — Guide des formations et compétences (client, 4 nov. 2026 :
@@ -510,7 +511,7 @@ function fmt_suivi(): array
     foreach (db()->query('SELECT id, nom, email, token, envoye_le FROM for_fmt_formateurs ORDER BY nom') as $f) $formateurs[mb_strtolower((string) $f['nom'])] = $f;
     $cands = [];
     ensureSuiviFranchise();
-    $stages = db()->query('SELECT nom FROM for_sf_etapes ORDER BY position, id')->fetchAll(\PDO::FETCH_COLUMN);
+    $stages = sf_etapes_noms();   // les étapes actives seulement (une étape retirée décalerait les index)
     // Le rétro-planning et l'agenda du dossier = l'app du countdown de son emplacement (lien direct, PIN compris).
     $retro = [];
     try {

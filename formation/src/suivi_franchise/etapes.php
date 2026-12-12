@@ -81,6 +81,15 @@ function sf_etapes(): array
     return $out;
 }
 
+/**
+ * Les noms des étapes actives, dans l'ordre : le SEUL lecteur des noms et des index d'étape hors d'ici et des Réglages
+ * (une étape retirée garde sa ligne, `actif = 0`, et son ancienne position : la lire décalerait les index qui suivent).
+ */
+function sf_etapes_noms(): array
+{
+    return array_map('strval', array_column(sf_etapes(), 'nom'));
+}
+
 /** « Pierre B. · Loïc » : qui s'occupe d'une étape. */
 function sf_qui_etape(array $etape): string
 {

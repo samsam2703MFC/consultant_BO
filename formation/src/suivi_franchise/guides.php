@@ -29,6 +29,7 @@ namespace SuiviFranchise;
  */
 
 require_once __DIR__ . '/formation.php';
+require_once __DIR__ . '/etapes.php';
 
 const GD_QUI = [
     'franchise' => ['Franchisé', 'Franchisenemer'],
@@ -254,8 +255,8 @@ function gd_countdown(string $prospect): ?array
 
 function gd_etape_dip(): ?int
 {
-    // Les étapes du suivi (for_sf_etapes, après la signature) au lieu de celles du CRM.
-    try { $noms = db()->query('SELECT nom FROM for_sf_etapes ORDER BY position, id')->fetchAll(\PDO::FETCH_COLUMN); } catch (\Throwable $e) { return null; }
+    // Les étapes du suivi (actives, après la signature : sf_etapes_noms) au lieu de celles du CRM.
+    try { $noms = sf_etapes_noms(); } catch (\Throwable $e) { return null; }
     foreach ($noms as $i => $n) if (preg_match('/\bdip\b/i', (string) $n)) return (int) $i;
     return null;
 }
@@ -263,7 +264,7 @@ function gd_etape_dip(): ?int
 /** Index de la première étape dont le nom correspond au motif (journée test, ouverture…). */
 function gd_etape(string $motif): ?int
 {
-    try { $noms = db()->query('SELECT nom FROM for_sf_etapes ORDER BY position, id')->fetchAll(\PDO::FETCH_COLUMN); } catch (\Throwable $e) { return null; }
+    try { $noms = sf_etapes_noms(); } catch (\Throwable $e) { return null; }
     foreach ($noms as $i => $n) if (preg_match($motif, (string) $n)) return (int) $i;
     return null;
 }
@@ -381,7 +382,7 @@ function gd_dossiers(): array
     // Les étapes du suivi (for_sf_etapes) : tout dossier du suivi a passé la signature (au CRM : proj_etape_signature).
     $dip = gd_etape_dip();
     $sig = null;
-    $stages = $pdo->query('SELECT nom FROM for_sf_etapes ORDER BY position, id')->fetchAll(\PDO::FETCH_COLUMN);
+    $stages = sf_etapes_noms();
     $projets = [];
     foreach ($pdo->query('SELECT * FROM for_cdn_projets WHERE archive = 0') as $pr) $projets[(string) $pr['prospect']] = $pr;
     $formateurs = [];

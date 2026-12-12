@@ -9,6 +9,8 @@ namespace SuiviFranchise;
  * sont rangées par le NOM du dossier (colonne `prospect`) : renommer un dossier les renomme toutes, en une transaction.
  */
 
+require_once __DIR__ . '/etapes.php';
+
 /** Les colonnes rangées par le nom du dossier : [table, colonne]. */
 const SF_TABLES_PAR_NOM = [
     ['for_cdn_projets', 'prospect'], ['for_fmt_suivis', 'prospect'], ['for_fmt_validations', 'prospect'], ['for_fmt_photos', 'prospect'],
@@ -137,7 +139,7 @@ function sf_dossier_lire(int $candId): ?array
     sf_schemas();
     $d = sf_dossier_par_cand($candId);
     if ($d === null) { return null; }
-    $noms = array_map('strval', db()->query('SELECT nom FROM for_sf_etapes WHERE actif = 1 ORDER BY position, id')->fetchAll(\PDO::FETCH_COLUMN));
+    $noms = sf_etapes_noms();
     $idx = (int) $d['etape_idx'];
     $cd = sf_countdown_de((string) $d['nom']);
     $ouv = $cd['ouverture'] ?? null;
