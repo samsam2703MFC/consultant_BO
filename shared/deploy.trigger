@@ -712,3 +712,5 @@
 2026-12-12T14:46:21Z Dashboard magasin : toutes les promotions de TF Buddy dans les posts du community manager, pas seulement la première page de la liste (Sam, 12/12/2026)
 2026-12-12T14:42:56Z Connexion commune : l'adresse publiée du cockpit (pil_api_url) n'est plus réécrite par les pages Formation et Commercial (leur alias de l'API) — le lien du SMS et le portail Pilotage menaient à une page 404 (Sam, 12/12/2026)
 2026-12-12T15:17:17Z Dashboard magasin : « Tout ce qui est lié › » sous un produit des posts (promotions, menus, gamme et campagnes, illustrations) ; un clic sur une illustration la prend pour ses posts (Sam, 12/12/2026)
+2026-12-12T14:35:05Z Recrutement : le CRM (dépôt atelier-espace-candidat) entre dans le dépôt sous recrutement/, avec son historique ; sa mise en ligne part d'ici (recrutement-deploy.yml, dès que recrutement/** change), le cockpit ne l'emporte pas, Troop le lit dans recrutement/ (Sam, 12/12/2026)
+2026-12-12T15:04:39Z Recette de la mise en ligne : siège fermé (401 sans session) attendu dès qu'un administrateur de la connexion commune existe (Sam, 12/12/2026)

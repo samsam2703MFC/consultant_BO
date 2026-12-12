@@ -1,0 +1,53 @@
+/* Étude de faisabilité (Scouting recopié du BO consultant) : les jetons et les
+ * classes génériques que son code attend, aux valeurs du style A « Apple
+ * clair » (Inter, neutres froids, bordeaux pour les actions, boutons
+ * secondaires gris clair, coins de 9 px pour les boutons hauts). Le CRM ne
+ * définit aucune de ces variables : elles ne touchent que le Scouting. */
+:root {
+  --color-primary: #8D1D2C;
+  --color-primary-hover: #6d1622;
+  --color-text: #1C1A17;
+  --color-text-primary: #1C1A17;
+  --color-text-secondary: #5C5852;
+  --color-text-muted: #7A736A;
+  --color-surface: #FFFFFF;
+  --color-bg: #FFFFFF;
+  --color-background: #FFFFFF;
+  --color-background-secondary: #EDE7DE;
+  --color-border-secondary: rgba(34,34,34, .29);
+  --color-border-tertiary: #E6E0D8;
+  --color-collection-border: #C17A2A;
+  --color-on-abricot: #6B4420;
+  --pkg-abricot: #E8913A;
+  --font-ui: 'Gotham UI', -apple-system, system-ui, sans-serif;
+  --font-display: 'Gotham UI', -apple-system, system-ui, sans-serif;
+}
+
+/* L'écran occupe toute la hauteur sous le menu : la carte s'y étend. */
+.crm-scout { height: 100vh; box-sizing: border-box; padding: 14px 18px; display: flex; flex-direction: column; min-height: 0; }
+.crm-scout > .sc-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+@media (max-width: 1000px) { .crm-scout { height: calc(100vh - 110px); padding: 10px; } }
+@media (max-width: 760px) { .crm-scout { height: calc(100vh - 120px - env(safe-area-inset-bottom)); padding: 8px; } }
+/* Téléphone (client, 9 nov. 2026 : « illisible sur mobile ») : la carte en haut sur toute la largeur, les deux
+   panneaux DESSOUS, le tout défile — côte à côte, la carte n'avait que 130 px et rien ne se lisait. */
+@media (max-width: 760px) {
+  .sc-haut { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sc-corps { flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .sc-carte { order: -1; flex: 0 0 60vh !important; min-height: 60vh; min-width: 0 !important; }
+  .sc-gauche, .sc-droite { width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; overflow-y: visible !important;
+    border-left: none !important; border-right: none !important; border-top: 0.5px solid var(--color-border-tertiary) !important; }
+  .sc-legende { width: 156px !important; padding: 8px 10px !important; max-height: 46vh; overflow-y: auto; }
+  .sc-etat { right: 14px; }
+}
+
+.sc-root { font-family: var(--font-ui); color: var(--color-text); }
+.sc-root .btn-primary { background: var(--color-primary); color: #fff; border: none; border-radius: 9px; padding: 9px 14px;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 500; cursor: pointer; line-height: 1.2; }
+.sc-root .btn-secondary { background: #EDE7DE; border: 0.5px solid transparent; color: #1C1A17; border-radius: 9px; padding: 9px 14px;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 500; cursor: pointer; line-height: 1.2; }
+.sc-root .btn-primary:disabled, .sc-root .btn-secondary:disabled { opacity: .5; cursor: default; }
+.sc-root .t-section-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.25; color: #1C1A17; letter-spacing: -0.01em; }
+.sc-root .t-admin-label { font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #5C5852; }
+.sc-root .icon-circle { width: 18px; height: 18px; border-radius: 50%; border: 0.5px solid var(--color-border-secondary); background: transparent;
+  color: #5C5852; display: inline-flex; align-items: center; justify-content: center; }
+.sc-root input, .sc-root select, .sc-root textarea { color: #1C1A17; }

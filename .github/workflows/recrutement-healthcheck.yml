@@ -1,0 +1,100 @@
+name: Health check du site
+
+# Vérifie depuis Internet que les 4 applications répondent sur le serveur.
+# À lancer à la main : Actions → « Health check du site » → Run workflow.
+# Ne modifie rien — uniquement des requêtes GET en lecture.
+
+on:
+  workflow_dispatch:
+    inputs:
+      diagnostic_ssh:
+        description: "Diagnostic serveur (SSH, lecture seule : fichiers, config Apache, tests locaux)"
+        type: boolean
+        default: false
+
+defaults:
+  run:
+    working-directory: recrutement
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier les applications
+        run: |
+          set -u
+          FAIL=0
+          # -k : le serveur est servi sur l'IP nue (certificat non reconnu par
+          # les navigateurs aussi) — le contrôle porte sur Apache/PHP/base.
+          check() { # url · libellé · code attendu · texte attendu (optionnel)
+            code=$(curl -ks -o /tmp/body -w '%{http_code}' --max-time 25 "$1" || echo 000)
+            size=$(wc -c < /tmp/body | tr -d ' ')
+            note=""
+            if [ -n "${4:-}" ]; then
+              if grep -q "$4" /tmp/body; then note=" · contenu attendu présent"; else note=" · ⚠ contenu attendu ABSENT"; FAIL=1; fi
+            fi
+            if [ "$code" = "$3" ]; then
+              echo "✔ $2 — HTTP $code (${size} octets)$note"
+            else
+              echo "✘ $2 — HTTP $code, attendu $3 ($1)"
+              FAIL=1
+            fi
+          }
+          H="https://185.180.206.46"
+          echo "== Pages =="
+          check "$H/franchise-landing/"                "Landing franchise"            200 '<div id="root">'
+          check "$H/espace-candidat/"                  "Questionnaire candidat (page)" 200 '<div id="root">'
+          check "$H/crm/"                              "CRM"                          200 '<div id="root">'
+          # Version réellement servie : le bundle JS référencé par l'index du CRM
+          # doit contenir le code des badges de fraîcheur (marqueur « piste morte »).
+          JS=$(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' /tmp/body | head -1 || true)
+          echo "   bundle CRM servi : ${JS:-INTROUVABLE}"
+          [ -n "$JS" ] && check "$H/crm/$JS"           "Bundle CRM à jour (badges)"   200 'piste morte'
+          check "$H/pwa_rec_own/"                      "Suivi recrutement (owner)"    200 '<div id="root">'
+          echo "== PWA =="
+          check "$H/pwa_rec_own/manifest.webmanifest"  "Manifest"                     200 'standalone'
+          check "$H/pwa_rec_own/icon-512.png"          "Icône 512"                    200
+          check "$H/pwa_rec_own/sw.js"                 "Service worker"               200
+          echo "== API (lecture, sans identifiants) =="
+          check "$H/pwa_rec_own/api/index.php/session" "API suivi — session"          200 'authenticated'
+          check "$H/pwa_rec_own/api/index.php/bilan"   "API suivi — bilan protégé"    401
+          check "$H/franchise-landing/api/zones"       "API landing — zones"          200 'zones'
+          check "$H/espace-candidat/api/public/form"   "API questionnaire — jeton exigé" 400 'bad_token'
+          check "$H/crm/api/state"                     "API CRM — protégée"           401
+          echo
+          [ "$FAIL" = 0 ] && echo "== TOUT RÉPOND CORRECTEMENT ==" || echo "== AU MOINS UN CONTRÔLE EN ÉCHEC =="
+          exit $FAIL
+
+      # ---- Diagnostic serveur (optionnel, lecture seule) ----
+      - name: Diagnostic SSH (lecture seule)
+        if: ${{ always() && github.event.inputs.diagnostic_ssh == 'true' }}
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          source tools/ci/acces-ssh.sh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" '
+            echo "— Fichiers déployés (/var/www/pwa_rec_own/public) :"
+            ls -la /var/www/pwa_rec_own/public 2>&1 | head -10
+            echo
+            echo "— Mentions de pwa_rec_own dans la config Apache :"
+            grep -rn "pwa_rec_own" /etc/apache2/ 2>/dev/null || echo "  (aucune — alias absent de /etc/apache2)"
+            echo
+            echo "— Câblage des apps existantes (vhost catch-all de l IP) :"
+            sed -n 1,70p /etc/apache2/sites-enabled/000-ip-catchall-ssl.conf 2>/dev/null || echo "  (fichier illisible)"
+            echo
+            echo "— Alias declares dans sites-enabled :"
+            grep -rn "Alias" /etc/apache2/sites-enabled/ 2>/dev/null | head -15 || true
+            echo
+            echo "— Racine du catch-all (symlinks eventuels) :"
+            ls -la /var/www/html 2>/dev/null | head -12 || true
+            echo
+            echo "— Tests depuis le serveur lui-même :"
+            curl -sk -o /dev/null -w "  https://127.0.0.1/pwa_rec_own/ : %{http_code}\n" https://127.0.0.1/pwa_rec_own/ || true
+            curl -s  -o /dev/null -w "  http://127.0.0.1/pwa_rec_own/  : %{http_code}\n" http://127.0.0.1/pwa_rec_own/ || true
+            curl -sk -o /dev/null -w "  https://127.0.0.1/crm/ (témoin) : %{http_code}\n" https://127.0.0.1/crm/ || true
+          '
