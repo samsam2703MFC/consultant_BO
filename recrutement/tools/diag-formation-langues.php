@@ -133,7 +133,7 @@ echo "\n=== B. CRM ===\n\n";
 echo "7. Textes du référentiel restés en français dans les guides NL générés\n";
 $essai('doc_nl_manquants', function () use ($liste) {
     $m1 = []; $m2 = [];
-    try { $r = fmt_referentiel(); $m1 = (array) ($r['manquantsNl'] ?? []); echo '   référentiel lu : ' . ($r['source'] ?? '?') . "\n"; } catch (Throwable $e) { echo '   formation : ' . $e->getMessage() . "\n"; }
+    try { $r = fmt_referentiel(); $m1 = (array) ($r['manquantsNl'] ?? []); echo '   référentiel lu : ' . json_encode($r['source'] ?? '?', JSON_UNESCAPED_UNICODE) . "\n"; } catch (Throwable $e) { echo '   formation : ' . $e->getMessage() . "\n"; }
     try { $g = gd_html('', 'nl'); $m2 = (array) ($g['manquants'] ?? []); } catch (Throwable $e) { echo '   guides : ' . $e->getMessage() . "\n"; }
     $tous = array_values(array_unique(array_merge($m1, $m2)));
     echo '   ' . count($tous) . " texte(s) (Guide des formations : catalogue, compétences, plans, évaluations TF Buddy, qui forme quoi ; Guide pré-ouverture : calendrier, fidélité)\n";
