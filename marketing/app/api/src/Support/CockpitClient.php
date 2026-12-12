@@ -18,10 +18,13 @@ use RuntimeException;
  */
 final class CockpitClient
 {
-    /** @var null|callable(string, list<string>, int): array{0:int, 1:string} Transport remplaçable pour les essais. */
+    /**
+     * @var null|callable(string, list<string>, int, string, ?string): array{0:int, 1:string} Transport remplaçable pour
+     *      les essais (url, en-têtes, délai, méthode, corps JSON).
+     */
     private static $transport = null;
 
-    /** @param null|callable(string, list<string>, int): array{0:int, 1:string} $transport */
+    /** @param null|callable(string, list<string>, int, string, ?string): array{0:int, 1:string} $transport */
     public static function setTransport(?callable $transport): void
     {
         self::$transport = $transport;
@@ -55,7 +58,7 @@ final class CockpitClient
         $url     = $base . '/' . ltrim($path, '/') . ($query === [] ? '' : '?' . http_build_query($query));
         $headers = ['Accept: application/json', 'X-Service-Token: ' . $token];
 
-        [$status, $body] = self::$transport !== null ? (self::$transport)($url, $headers, $timeout) : self::transmit($url, $headers, $timeout);
+        [$status, $body] = self::send($url, $headers, $timeout, 'GET', null);
         if ($status === 401 || $status === 403) {
             throw new RuntimeException(sprintf('Le Cockpit refuse la lecture (HTTP %d) : jeton de service ou route non ouverte.', $status));
         }
@@ -71,10 +74,49 @@ final class CockpitClient
     }
 
     /**
+     * POST d'une route du Cockpit, au jeton de service, corps JSON : le statut et le corps décodé (vide s'il est
+     * illisible), sans lever sur un refus — l'appelant dit ce que veut dire chaque statut. Lève si l'adresse ou le
+     * jeton manque, ou si le Cockpit ne répond pas.
+     *
+     * @param  array<string, mixed> $payload
+     * @return array{0:int, 1:array<mixed>}
+     * @throws RuntimeException
+     */
+    public static function post(string $path, array $payload, int $timeout = 8): array
+    {
+        $base = self::base();
+        if ($base === null) {
+            throw new RuntimeException('Adresse du Cockpit inconnue (pil_api_url) : il la publie à sa première ouverture en https.');
+        }
+        $token = Keys::common('erp_jeton_service');
+        if ($token === null) {
+            throw new RuntimeException('Jeton de service entre portails absent (erp_jeton_service).');
+        }
+        $url     = $base . '/' . ltrim($path, '/');
+        $headers = ['Accept: application/json', 'Content-Type: application/json', 'X-Service-Token: ' . $token];
+
+        [$status, $body] = self::send($url, $headers, $timeout, 'POST', (string) json_encode($payload, JSON_UNESCAPED_UNICODE));
+        $data = json_decode($body, true);
+
+        return [$status, is_array($data) ? $data : []];
+    }
+
+    /**
      * @param  list<string> $headers
      * @return array{0:int, 1:string}
      */
-    private static function transmit(string $url, array $headers, int $timeout): array
+    private static function send(string $url, array $headers, int $timeout, string $method, ?string $body): array
+    {
+        return self::$transport !== null
+            ? (self::$transport)($url, $headers, $timeout, $method, $body)
+            : self::transmit($url, $headers, $timeout, $method, $body);
+    }
+
+    /**
+     * @param  list<string> $headers
+     * @return array{0:int, 1:string}
+     */
+    private static function transmit(string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null): array
     {
         if (function_exists('curl_init')) {
             $handle = curl_init($url);
@@ -84,6 +126,9 @@ final class CockpitClient
                 CURLOPT_CONNECTTIMEOUT => min(4, $timeout),
                 CURLOPT_HTTPHEADER     => $headers,
             ]);
+            if ($method === 'POST') {
+                curl_setopt_array($handle, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => (string) $payload]);
+            }
             $body   = curl_exec($handle);
             $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
             $error  = curl_error($handle);
@@ -95,7 +140,11 @@ final class CockpitClient
             return [$status, (string) $body];
         }
 
-        $context = stream_context_create(['http' => ['method' => 'GET', 'header' => implode("\r\n", $headers), 'timeout' => $timeout, 'ignore_errors' => true]]);
+        $http = ['method' => $method, 'header' => implode("\r\n", $headers), 'timeout' => $timeout, 'ignore_errors' => true];
+        if ($payload !== null) {
+            $http['content'] = $payload;
+        }
+        $context = stream_context_create(['http' => $http]);
         $body    = @file_get_contents($url, false, $context);
         if ($body === false) {
             throw new RuntimeException('Cockpit injoignable : appel impossible.');

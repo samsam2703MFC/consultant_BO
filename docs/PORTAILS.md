@@ -54,7 +54,10 @@ par le numéro de téléphone et un SMS »)
   `/commercial/*` `/prospection/*` `/scouting/demarchage` Commercial, le reste Pilotage (`data-portail` des pages).
 - **D'un hôte à l'autre** : le menu « Portail » passe par `api/cockpit/acces/aller?vers=<portail>` — un ticket d'une
   minute (`?erp_ticket=`) pour le Recrutement et le Marketing (leurs propres sessions) ou un autre hôte ; le CRM l'échange
-  (`POST /erp/ticket`). Troop lit `erp_s` lui-même (même hôte). L'application Marketing : pas encore branchée.
+  (`POST /erp/ticket`). Troop lit `erp_s` lui-même (même hôte). L'application Marketing (12/12/2026) : son écran lit
+  `?erp_ticket=`, le retire de l'adresse et le présente à son API (`POST /api/v1/marketing/session/ticket`), qui le passe
+  au cockpit (`POST /acces/ticket`, jeton de service seul, portail `marketing` exigé) et pose sa session `mar_session`
+  (jamais plus longue que la session d'origine) : les identifiants ne sont plus redemandés.
 - **Tables `erp_`** (communes) : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
   `erp_connexion_essais`, `erp_connexion_reglages`. **`shared/src/erp_connexion.php`** = COPIE IDENTIQUE dans le CRM
   (`app/crm/api/lib/erp_connexion.php`). Le SMS part par le CRM (SMSAPI, `POST …/integration/recrutement/sms-connexion`).

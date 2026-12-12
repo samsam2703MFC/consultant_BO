@@ -50,7 +50,8 @@ commits absents de la branche par défaut (l'avance rapide est refusée), les ra
 défaut par une PR, puis avancer.
 
 ## Règles
-- **La connexion commune des consultants** (12/12/2026) : `src/connexion.php` (routes `/acces/telephone|code|lien|aller|comptes|reglages`)
+- **La connexion commune des consultants** (12/12/2026) : `src/connexion.php` (routes `/acces/telephone|code|lien|aller|ticket|comptes|reglages` ; `POST /acces/ticket` : l'échange du ticket par
+  l'application Marketing, au jeton de service seul)
   et `src/erp_connexion.php` (copie IDENTIQUE dans le CRM) ; tables `erp_comptes`… ; page `/connexion/`, matrice
   `/connexion/comptes/`. Voir `docs/PORTAILS.md` (« La connexion commune »).
 - Aucune URL, clé, scope ou identifiant écrit en dur dans le code : `erp_cles`, environnement ou `config.php`.

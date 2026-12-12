@@ -721,4 +721,5 @@
 2026-12-12T16:35:55Z Briefing du lundi : une vendeuse que le Cockpit ne nomme pas encore est relue au panel, sinon « Vendeuse » (jamais son numéro), et une Top sans nom ne se cite pas dans le mot (Sam, « Fusionner et livrer », contrôle en ligne du 12/12/2026)
 2026-12-12T16:50:35Z Assistant IA : sous un post avec une promotion qui offre un autre produit, « Le cadeau en photo » et « Pastille » (Sam, 12/12/2026)
 2026-12-12T16:57:53Z Visites, lot 3 : deux tablettes sur la même visite, la fin de l'une ne fait plus oublier l'autre et la transcription attend celle qui enregistre encore (Sam, « Corrige les deux tablettes sur la même visite », 12/12/2026)
+2026-12-12T17:08:51Z Connexion commune : un consultant déjà connecté qui ouvre le Marketing depuis le cockpit n'est plus redemandé (POST /acces/ticket, échange du ticket au jeton de service) (Sam, 12/12/2026)
 2026-12-12T17:18:48Z Assistant IA : « Tout ce qui est lié » toujours ouvert sous chaque produit des posts, l'année sur une date d'une autre année (Sam, 12/12/2026)

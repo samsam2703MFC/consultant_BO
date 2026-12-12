@@ -37,7 +37,10 @@ final class Session
      * `read_only` (10/12/2026) : une session ouverte en lecture seule le porte dans le cookie signé (`o`), et le module
      * n'y accepte alors que des lectures. Absent, la session est entière, comme les cookies posés avant cette date.
      *
-     * @param array{user_id:int, role:string, shop_ids:list<int>, label:string, read_only?:bool} $identity
+     * `expires` (12/12/2026) : une session ouverte par le ticket du cockpit ne survit pas à celle d'où elle vient ; la fin
+     * du cookie est la plus proche des deux, douze heures ou cette échéance.
+     *
+     * @param array{user_id:int, role:string, shop_ids:list<int>, label:string, read_only?:bool, expires?:int} $identity
      */
     public static function seal(array $identity, ?int $now = null): string
     {
@@ -51,7 +54,7 @@ final class Session
             'r' => $identity['role'],
             's' => array_values(array_map('intval', $identity['shop_ids'])),
             'l' => $identity['label'],
-            'e' => ($now ?? time()) + self::TTL,
+            'e' => min(($now ?? time()) + self::TTL, (int) ($identity['expires'] ?? PHP_INT_MAX)),
         ];
         if (($identity['read_only'] ?? false) === true) {
             $data['o'] = 1;
