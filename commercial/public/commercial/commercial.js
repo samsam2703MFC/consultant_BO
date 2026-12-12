@@ -1,4 +1,4 @@
-/* Le portail Commercial (19/11/2026) — une page, une vue par adresse (#tableau, #leads, #nouveau, #bureaux, #offres,
+/* Le portail Commercial (19/11/2026) — une page, une vue par adresse (#tableau, #leads, #nouveau, #bureaux, #offres, #accords,
  * #echantillons, #suivi, #gains, #modeles, #reglages). L'API est à côté de la page : api/cockpit/commercial/…
  * (commercial/src/commercial.php). Design system de la marque (commercial.css) ; maquettes validées :
  * docs/maquettes/portail-commercial/. Aucune donnée inventée : ce qui n'a pas encore d'API est dit « à brancher ». */
@@ -24,7 +24,7 @@
         if (t.trim()) { try { j = JSON.parse(t); } catch (x) { return Promise.reject(new Error(/^\s*</.test(t) ? 'Le serveur a renvoyé une page au lieu des données (session expirée ou mauvaise adresse) : rechargez la page.' : 'Réponse illisible du serveur (HTTP ' + r.status + ').')); } }
         if (r.ok) return j;
         const e = j && j.error; const m = typeof e === 'string' ? e : (e && e.message) || j.erreur || ('HTTP ' + r.status);
-        return Promise.reject(new Error(m));
+        return Promise.reject(Object.assign(new Error(m), { status: r.status }));
       }));
   }
   function toast(t, ko) {
@@ -63,17 +63,17 @@
   const ico = n => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
   const RAIL = [
     ['Ma semaine', [['semaine', 'carte', 'Ma semaine'], ['mobile', 'leads', 'Suivi mobile ↗']]],
-    ['Bureaux · webshop', [['tableau', 'grille', 'Tableau de bord'], ['leads', 'leads', 'Leads Meta'], ['bureaux', 'bureau', 'Bureaux et clients'], ['offres', 'offre', 'Offres, bons et catalogues'], ['echantillons', 'boite', 'Échantillons']]],
+    ['Bureaux · webshop', [['tableau', 'grille', 'Tableau de bord'], ['leads', 'leads', 'Leads Meta'], ['bureaux', 'bureau', 'Bureaux et clients'], ['offres', 'offre', 'Offres, bons et catalogues'], ['accords', 'euro', 'Accords de remise'], ['echantillons', 'boite', 'Échantillons']]],
     ['B2B', [['suivi', 'courbe', 'Suivi des offres'], ['gains', 'euro', 'Mes gains'], ['prospection', 'carte', 'Prospection']]],
     ['Réglages', [['modeles', 'mail', 'Modèles d’e-mail'], ['reglages', 'cle', 'Paramètres']]],
   ];
-  let compteLeads = null, compteBureaux = null;
-  const alertes = () => api('GET', '/alertes').then(a => { compteLeads = a.leads; compteBureaux = a.bureaux; const v = (location.hash.slice(1) || 'semaine').split('?')[0]; rail(VUES[v] ? v : 'semaine'); }).catch(() => {});
+  let compteLeads = null, compteBureaux = null, compteAccords = null;
+  const alertes = () => api('GET', '/alertes').then(a => { compteLeads = a.leads; compteBureaux = a.bureaux; compteAccords = a.accords; const v = (location.hash.slice(1) || 'semaine').split('?')[0]; rail(VUES[v] ? v : 'semaine'); }).catch(() => {});
   function rail(vue) {
     // La Prospection (prospection/, page du portail depuis le 19/11/2026) s'affiche à côté du rail, dans la vue #prospection.
     const it = ([k, i, l]) => k === 'mobile'
       ? `<a class="sidebar__item" href="mobile/" target="_blank" rel="noopener">${ico(i)}<span>${l}</span></a>`
-      : `<a class="sidebar__item ${vue === k ? 'is-active' : ''}" href="#${k}">${ico(i)}<span>${l}</span>${k === 'leads' && compteLeads ? `<span class="count" title="leads Meta à traiter" style="background:var(--accent);color:#fff">${compteLeads}</span>` : ''}${k === 'bureaux' && compteBureaux ? `<span class="count" title="bureaux à valider (compte webshop pas encore connecté)">${compteBureaux}</span>` : ''}</a>`;
+      : `<a class="sidebar__item ${vue === k ? 'is-active' : ''}" href="#${k}">${ico(i)}<span>${l}</span>${k === 'leads' && compteLeads ? `<span class="count" title="leads Meta à traiter" style="background:var(--accent);color:#fff">${compteLeads}</span>` : ''}${k === 'bureaux' && compteBureaux ? `<span class="count" title="bureaux à valider (compte webshop pas encore connecté)">${compteBureaux}</span>` : ''}${k === 'accords' && compteAccords ? `<span class="count" title="demandes d’accord de remise à décider">${compteAccords}</span>` : ''}</a>`;
     document.getElementById('rail').innerHTML = `
       <div class="sidebar__head"><img class="sidebar__logo" src="img/logo.png" alt="L’Atelier"><div class="sidebar__kicker">Module commercial</div></div>
       ${window.Portails ? window.Portails.html('commercial') /* le sélecteur des portails (12/12/2026), sinon le retour */
@@ -927,6 +927,76 @@
     };
   }
 
+  /* --- 5 bis. les accords de remise des offres (12/12/2026) -------------------------------------------------------
+   * Une offre d'un magasin dont la remise passe le plafond du réseau attend ici le siège (panel/src/offres_plafond.php).
+   * Le siège accorde, ou refuse avec un motif que le magasin lira. Le plafond du réseau se règle en tête de page. */
+  const fPc = n => nf(Number(n), Number(n) % 1 ? 2 : 0) + ' %';
+  const fDh = s => s ? fDc(s) + ' à ' + String(s).slice(11, 16) : '';
+  const MSG_PLAFOND = 'Le plafond est un pourcentage de 0 à 100.';
+  const plafondValide = v => String(v).trim() !== '' && Number.isFinite(Number(String(v).replace(',', '.'))) && Number(String(v).replace(',', '.')) >= 0 && Number(String(v).replace(',', '.')) <= 100;
+  function vueAccords() {
+    entete('Bureaux · webshop', 'Accords de remise', '');
+    const charge = () => api('GET', '/accords').then(d => {
+      compteAccords = d.attente.length; rail('accords');
+      const attente = d.attente.map(a => `<tr data-acc="${a.id}" data-accpct="${esc(a.pct)}"><td>${esc(a.magasin)}</td><td>${esc(a.offre_nom)}<span class="sub">${esc(a.client_nom)}</span></td>
+          <td class="num">${fE2(a.total)}</td><td class="num">${fPc(a.pct)}</td><td class="ink2">${fDh(a.demande_le)}</td>
+          <td><input class="acc-motif" data-accmotif="${a.id}" maxlength="500" placeholder="Motif (obligatoire pour refuser)" aria-label="Motif du refus"></td>
+          <td class="num acc-gestes">${btn('Accorder', 'accorder', 'btn--sm', a.id)} ${btn('Refuser', 'refuser', 'btn--sm btn--ghost', a.id).replace('<button', '<button disabled')}</td></tr>`).join('');
+      const decides = d.decides.map(a => `<tr><td>${esc(a.magasin)}</td><td>${esc(a.offre_nom)}<span class="sub">${esc(a.client_nom)}</span></td><td class="num">${fPc(a.pct)}</td>
+          <td class="${a.etat === 'accorde' ? 'acc-ok' : 'acc-ko'}">${a.etat === 'accorde' ? 'Accordé' : 'Refusé'}${a.motif ? `<span class="sub">${esc(a.motif)}</span>` : ''}</td>
+          <td class="ink2">${fDh(a.decide_le)}${a.decide_par ? `<span class="sub">${esc(a.decide_par)}</span>` : ''}</td></tr>`).join('');
+      page.innerHTML = `
+        <div class="card" style="margin-bottom:16px"><h2>Plafond de remise du réseau</h2>
+          <p class="small muted" style="margin:6px 0 10px">Au-delà, l’offre d’un magasin attend votre accord avant de partir chez le client.</p>
+          <div class="acc-plafond"><label><span class="field-label">Plafond (0 à 100)</span><input type="number" name="plafond" min="0" max="100" step="any" value="${esc(d.plafond)}" inputmode="decimal"> <span class="ink2">%</span></label>
+            ${btn('Enregistrer', 'plafond', 'btn--primary')}<span class="acc-msg erreur" role="alert"></span></div>
+          <p class="small muted acc-plafond-note">Baisser le plafond bloque aussi les offres en cours au-dessus\u00A0: leurs relances attendent votre accord.</p></div>
+        <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px"><div style="padding:16px 18px 6px"><h2>À décider <span class="aside">${d.attente.length ? d.attente.length + ' en attente, la plus ancienne d’abord' : ''}</span></h2>
+          ${d.attente.length ? '<p class="small muted" style="margin:4px 0 0">Un refus demande un motif. Le magasin lira ce motif tel quel, dans « Avant d’envoyer ».</p>' : ''}</div>
+          ${d.attente.length ? `<table id="acc-attente"><thead><tr><th>Magasin</th><th>Offre</th><th class="num">Total</th><th class="num">Remise demandée</th><th>Demandée le</th><th>Motif</th><th></th></tr></thead><tbody>${attente}</tbody></table>`
+            : '<p class="vide" style="padding:18px">Aucune demande n’attend le siège.</p>'}</div>
+        <div class="card" style="padding:0;overflow:hidden" id="acc-decides"><div style="padding:16px 18px 6px"><h2>Décidées <span class="aside">les 30 derniers jours, la plus récente d’abord</span></h2></div>
+          ${d.decides.length ? `<table><thead><tr><th>Magasin</th><th>Offre</th><th class="num">Remise</th><th>Décision</th><th>Décidée le</th></tr></thead><tbody>${decides}</tbody></table>`
+            : '<p class="vide" style="padding:18px">Aucune décision ces 30 derniers jours.</p>'}</div>`;
+      const champ = page.querySelector('[name="plafond"]'), msg = page.querySelector('.acc-msg');
+      champ.addEventListener('input', () => { msg.textContent = plafondValide(champ.value) ? '' : MSG_PLAFOND; });
+      page.querySelectorAll('[data-accmotif]').forEach(m => m.addEventListener('input', () => {
+        const b = page.querySelector(`[data-a="refuser"][data-v="${m.dataset.accmotif}"]`); if (b) b.disabled = !m.value.trim();
+      }));
+    }).catch(erreur);
+    const decider = (el, decision) => {
+      const id = el.dataset.v, m = page.querySelector(`[data-accmotif="${id}"]`), motif = m ? m.value.trim() : '';
+      if (decision === 'refuse' && !motif) return;
+      const ligne = page.querySelector(`[data-acc="${id}"]`), gestes = ligne ? [...ligne.querySelectorAll('button')] : [el];
+      // La remise que le siège a sous les yeux part avec la décision : si le magasin l'a changée depuis, le serveur répond 409.
+      const pct = ligne ? Number(ligne.dataset.accpct) : NaN;
+      gestes.forEach(b => { b.disabled = true; });
+      api('POST', '/accords/' + id, decision === 'refuse' ? { decision, motif, pct } : { decision, pct })
+        .then(() => { toast(decision === 'refuse' ? 'Refus enregistré\u00A0: le magasin lira le motif.' : 'Accord enregistré.'); return charge().then(() => alertes()); },
+          e => {
+            toast(e.message, true);
+            // 404 ou 409 : la ligne est périmée, on relit la liste et la pastille. Toute autre erreur (422, 5xx, réseau) : rien ne change,
+            // les motifs tapés restent et les boutons de la ligne reviennent (« Refuser » seulement avec un motif).
+            if (e.status === 404 || e.status === 409) { return charge().then(() => alertes()).catch(() => {}); }
+            gestes.forEach(b => { b.disabled = b.dataset.a === 'refuser' && !(m && m.value.trim()); });
+          });
+    };
+    ACT = {
+      accorder: el => decider(el, 'accorde'),
+      refuser: el => decider(el, 'refuse'),
+      plafond: el => {
+        const champ = page.querySelector('[name="plafond"]'), msg = page.querySelector('.acc-msg');
+        if (!plafondValide(champ.value)) { msg.textContent = MSG_PLAFOND; return; }
+        el.disabled = true;
+        api('PUT', '/accords/plafond', { plafond: Number(String(champ.value).replace(',', '.')) })
+          // Le plafond change ce qui est à décider (une demande qu'il couvre n'y est plus) : la liste et la pastille sont relues.
+          .then(r => { toast('Plafond enregistré\u00A0: ' + fPc(r.plafond)); msg.textContent = ''; champ.value = r.plafond; return charge().then(() => alertes()); })
+          .catch(e => { msg.textContent = e.message; }).then(() => { el.disabled = false; });
+      },
+    };
+    charge();
+  }
+
   /* --- la Prospection, à côté du rail (19/11/2026 : « mettre la prospection à côté du rail, ne pas ouvrir de nouvelle
    * feuille ») : la page prospection/ dans un cadre, sans son propre en-tête (?embed=1) — un seul titre « Prospection »,
    * celui du portail, et le magasin choisi dans sa barre. ------------------------------------------------------------ */
@@ -938,7 +1008,7 @@
   }
 
   /* --- le routeur ------------------------------------------------------------------------------------------------ */
-  const VUES = { prospection: vueProspection, semaine: vueSemaine, tableau: vueTableau, leads: vueLeads, nouveau: vueNouveau, bureaux: vueBureaux, offres: vueOffres, echantillons: vueEchantillons, suivi: vueSuivi, gains: vueGains, modeles: vueModeles, reglages: vueReglages };
+  const VUES = { prospection: vueProspection, semaine: vueSemaine, tableau: vueTableau, leads: vueLeads, nouveau: vueNouveau, bureaux: vueBureaux, offres: vueOffres, accords: vueAccords, echantillons: vueEchantillons, suivi: vueSuivi, gains: vueGains, modeles: vueModeles, reglages: vueReglages };
   function aller() {
     const [v, qs] = (location.hash.slice(1) || 'semaine').split('?');
     const vue = VUES[v] ? v : 'semaine';

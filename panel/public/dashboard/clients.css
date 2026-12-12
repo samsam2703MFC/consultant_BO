@@ -236,6 +236,35 @@
 .pcl-logo input[type="file"] { font: 12px 'Gotham', system-ui, sans-serif; }
 @media (max-width: 900px) { .pcl-ass-grille { grid-template-columns: minmax(0, 1fr); } }
 
+/* Vos demandes de bureaux (12/12/2026) : le bloc en tête de Livraison › Bureaux (maquette panel/docs/maquettes/commercial-repris-de-trooper/). */
+.pcl-dem { margin: 0 0 14px; }
+.pcl-dem-k { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.pcl-dem-k > div { padding: 14px 16px; }
+.pcl-dem-k > div + div { border-left: 1px solid var(--line); }
+.pcl-dem-k b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pcl-dem-k span { display: block; margin-top: 2px; font-size: 13px; color: var(--ink); }
+.pcl-dem-k small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.pcl-dem-k small.att { color: var(--prize-ink); }
+.pcl-dem-troop { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13.5px; color: var(--ink); }
+.pcl-dem-troop i { display: block; font-style: normal; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.pcl-dem-grp { padding: 10px 16px 2px; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.pcl-dem-t { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+.pcl-dem-t col.c1 { width: 26%; } .pcl-dem-t col.c2 { width: 15%; } .pcl-dem-t col.c3 { width: 16%; } .pcl-dem-t col.c5 { width: 96px; }
+.pcl-dem-t td { padding: 9px 16px; border-top: 1px solid var(--row-line); vertical-align: middle; }
+.pcl-dem-t td small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.pcl-dem-t td small.att { color: var(--prize-ink); }
+.pcl-dem-t td.a { text-align: right; white-space: nowrap; }
+.pcl-dem-src { color: var(--muted-2); }
+.pcl-dem-off { color: var(--muted); }
+.pcl-dem-pas { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 8px; }
+.pcl-dem-pas i { width: 22px; height: 4px; border-radius: 2px; background: var(--chip); }
+.pcl-dem-pas i.f { background: var(--green); }
+.pcl-dem-pas i.r { background: var(--prize); }
+.pcl-dem-vide { margin: 0; padding: 14px 16px; font-size: 13px; color: var(--muted); }
+.pcl-dem-err-leads { margin: 0; border-width: 0 0 1px; border-radius: 0; }
+.pcl-tir .pcl-lf a { color: var(--accent); text-decoration: underline; }
+@media (max-width: 900px) { .pcl-dem-k { grid-template-columns: minmax(0, 1fr); } .pcl-dem-k > div + div { border-left: 0; border-top: 1px solid var(--line); } }
+
 /* Les bureaux en développement (26/11/2026) : le bloc en tête de Bureaux, le tiroir d'une demande, le questionnaire. */
 .pcl-dev { margin: 0 0 14px; }
 .pcl-dev-tete { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }

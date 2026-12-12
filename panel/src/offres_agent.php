@@ -69,6 +69,8 @@ const OA_LOT = 8;                  // réponses lues par l'IA par passage
 const OA_PAR_PASSAGE = 12;         // envois seuls par magasin et par passage
 const OA_RETARD_MAX = 3;           // jours : un envoi seul en retard de plus de 3 jours ne part plus
 const OA_SMS_MAX = 306;            // deux SMS au plus
+/** Les pas qui portent l'offre (son PDF, son prix) : ils attendent l'accord du siège quand la remise dépasse le plafond. */
+const OA_ETAPES_OFFRE = ['envoi', 'relance1', 'relance2'];
 const OA_DEMANDES = ['accepte', 'modification', 'question', 'refus', 'autre'];
 const OA_GARDES = ['prix' => 'parle de prix', 'remise' => 'demande une remise', 'produit' => 'veut changer un produit ou une quantité',
     'reclamation' => 'réclamation', 'allergenes' => 'allergènes ou santé', 'incertain' => 'l’IA n’est pas sûre'];
@@ -300,6 +302,8 @@ function oaPlanifier(string $shop, array $c, array $reg, array $offres, int $now
 {
     $r = ['envois' => 0, 'relances' => 0, 'appels' => 0, 'annules' => 0];
     $tous = oaPas($shop);
+    // Les offres qui attendent l'accord du siège (12/12/2026, src/offres_plafond.php) : leur envoi n'est pas préparé.
+    $bloquees = function_exists('oplBloquees') ? oplBloquees((int) $shop, $offres) : [];
     foreach ($offres as $o) {
         $id = (int) ($o['id'] ?? 0);
         if ($id <= 0) { continue; }
@@ -316,7 +320,7 @@ function oaPlanifier(string $shop, array $c, array $reg, array $offres, int $now
         $cree = oaT((string) ($o['cree'] ?? ''));
         $d = oaT($reg['depuis']);
         $nouvelle = $cree !== null && $d !== null && $cree >= $d;
-        if ($nouvelle && !array_filter($pas, static fn ($p) => $p['etape'] === 'envoi') && !isset($pas[$id . ':arret']) && !oaPassee($o, $now)) {
+        if ($nouvelle && !isset($bloquees[$id]) && !array_filter($pas, static fn ($p) => $p['etape'] === 'envoi') && !isset($pas[$id . ':arret']) && !oaPassee($o, $now)) {
             $mailOk = $mail !== null && oaPdfOk($o);
             if ($mailOk) { [$ob, $tx] = oaTexte('envoi', 'email', $o, $c, true); oaAjouter($shop, $id, $id . ':envoi:email', 'envoi', 'email', 'a_valider', $mail, $ob, $tx, null, null, $now); $r['envois']++; }
             if ($tel !== null && ($mailOk || $mail === null)) { [$ob, $tx] = oaTexte('envoi', 'sms', $o, $c, $mailOk); oaAjouter($shop, $id, $id . ':envoi:sms', 'envoi', 'sms', 'a_valider', $tel, $ob, $tx, null, null, $now); $r['envois']++; }
@@ -373,6 +377,8 @@ function oaPartir(string $shop, array $c, array $p, string $objet, string $texte
         }
         bmEnvoyer($shop, $c, $a, [], $objet, $texte, $opts);
         return null;
+    } catch (OplOffreBloquee $e) {
+        throw $e;   // l'offre attend l'accord du siège : pas un échec (oaEnvoyerPas)
     } catch (Throwable $e) {
         return $e->getMessage();
     }
@@ -384,7 +390,14 @@ function oaEnvoyerPas(string $shop, array $c, array $p, int $now, ?string $objet
     $ph = implode(',', array_fill(0, count($depuis), '?'));
     if (!Db::exec('UPDATE panel_offre_suivi SET etat = ?, maj_le = ? WHERE id = ? AND shop_id = ? AND etat IN (' . $ph . ')', array_merge(['envoi', oaSql($now), (int) $p['id'], $shop], $depuis))) { return 'déjà'; }
     $objet = $objet ?? (string) $p['objet']; $texte = $texte ?? (string) $p['texte'];
-    $err = oaPartir($shop, $c, $p, $objet, $texte);
+    try {
+        $err = oaPartir($shop, $c, $p, $objet, $texte);
+    } catch (OplOffreBloquee $e) {
+        // L'offre attend l'accord du siège (bmEnvoyer l'a vu, src/offres_plafond.php) : le pas reprend son état d'avant,
+        // ni annulé ni en échec ; il partira après l'accord.
+        Db::exec('UPDATE panel_offre_suivi SET etat = ?, maj_le = ? WHERE id = ? AND etat = ?', [(string) $p['etat'], oaSql($now), (int) $p['id'], 'envoi']);
+        throw $e;
+    }
     Db::exec('UPDATE panel_offre_suivi SET etat = ?, objet = ?, texte = ?, raison = ?, fait_le = ?, maj_le = ? WHERE id = ?',
         [$err === null ? 'envoye' : 'echec', mb_substr($objet, 0, 255), $texte, $err !== null ? mb_substr($err, 0, 255) : null, $err === null ? oaSql($now) : null, oaSql($now), (int) $p['id']]);
     return $err === null ? 'envoyé' : 'erreur';
@@ -400,18 +413,43 @@ function oaEnvoyerDus(string $shop, array $c, array $reg, array $offres, int $no
     if (!oaFenetre($now)) { return ['hors fenêtre' => date('H:i', $now)]; }
     $parId = [];
     foreach ($offres as $o) { $parId[(int) ($o['id'] ?? 0)] = $o; }
-    foreach (Db::rows('SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND prevu_le <= ? ORDER BY prevu_le, id LIMIT ' . OA_PAR_PASSAGE, [$shop, 'prevu', oaSql($now)]) as $p) {
+    // Les offres qui attendent l'accord du siège (12/12/2026, src/offres_plafond.php) : leurs relances attendent aussi.
+    $bloquees = function_exists('oplBloquees') ? oplBloquees((int) $shop, $offres) : [];
+    $dus = 'SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND prevu_le <= ?';
+    $args = [$shop, 'prevu', oaSql($now)];
+    if (!$bloquees) {
+        $pas = Db::rows($dus . ' ORDER BY prevu_le, id LIMIT ' . OA_PAR_PASSAGE, $args);
+    } else {
+        // Les pas des offres bloquées sont lus à part, tous (ils n'envoient rien) : sous la limite du passage, douze d'entre
+        // eux prenaient la place des envois libres, qui vieillissaient jusqu'à « trop tard » (revue finale du 12/12/2026).
+        $ids = array_keys($bloquees);
+        $bl = 'offre_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') AND etape IN (' . implode(', ', array_fill(0, count(OA_ETAPES_OFFRE), '?')) . ')';
+        $argsBl = array_merge($args, $ids, OA_ETAPES_OFFRE);
+        $pas = array_merge(Db::rows($dus . ' AND NOT (' . $bl . ') ORDER BY prevu_le, id LIMIT ' . OA_PAR_PASSAGE, $argsBl),
+            Db::rows($dus . ' AND ' . $bl . ' ORDER BY prevu_le, id LIMIT 500', $argsBl));
+    }
+    foreach ($pas as $p) {
         $id = (int) $p['offre_id']; $o = $parId[$id] ?? null;
         $pourquoi = $reg['mode'] < 2 ? 'mode « ' . OA_MODES[$reg['mode']] . ' »' : ($o === null ? 'offre introuvable dans TF Buddy' : (($o['etat'] ?? '') !== 'cours' ? 'offre plus en cours'
-            : (oaProche($o, $now) ? 'événement dans 2 jours ou moins' : ((int) oaT($p['prevu_le']) < $now - OA_RETARD_MAX * 86400 ? 'trop tard' : null))));
+            : (oaProche($o, $now) ? 'événement dans 2 jours ou moins' : null)));
         if ($pourquoi === null && Db::row('SELECT id FROM panel_offre_suivi WHERE shop_id = ? AND offre_id = ? AND etape = ? LIMIT 1', [$shop, $id, 'reponse']) !== null) { $pourquoi = 'le client a répondu'; }
+        // Bloquée : la relance reste prévue, sans être annulée ; son heure suit le passage, pour qu'elle ne devienne pas
+        // « trop tard » pendant l'attente ; elle part au premier passage après l'accord. Lue à part (plus haut), elle ne prend
+        // pas la place des envois libres du passage.
+        if ($pourquoi === null && isset($bloquees[$id]) && in_array($p['etape'], OA_ETAPES_OFFRE, true)) {
+            Db::exec('UPDATE panel_offre_suivi SET prevu_le = ?, maj_le = ? WHERE id = ? AND etat = ?', [oaSql($now), oaSql($now), (int) $p['id'], 'prevu']);
+            $r[$p['cle']] = 'attend l’accord du siège';
+            continue;
+        }
+        if ($pourquoi === null && (int) oaT($p['prevu_le']) < $now - OA_RETARD_MAX * 86400) { $pourquoi = 'trop tard'; }
         if ($pourquoi !== null) {
             if ($reg['mode'] < 2) { Db::exec('UPDATE panel_offre_suivi SET etat = ?, maj_le = ? WHERE id = ? AND etat = ?', ['a_valider', oaSql($now), (int) $p['id'], 'prevu']); }
             else { Db::exec('UPDATE panel_offre_suivi SET etat = ?, raison = ?, maj_le = ? WHERE id = ? AND etat = ?', ['annule', $pourquoi, oaSql($now), (int) $p['id'], 'prevu']); }
             $r[$p['cle']] = $pourquoi;
             continue;
         }
-        $r[$p['cle']] = oaEnvoyerPas($shop, $c, $p, $now);
+        try { $r[$p['cle']] = oaEnvoyerPas($shop, $c, $p, $now); }
+        catch (OplOffreBloquee $e) { $r[$p['cle']] = 'attend l’accord du siège'; }
     }
     return $r;
 }
@@ -843,6 +881,14 @@ function oaEcrire(string $shop, array $c, array $b, ?int $now = null): array
     $offre = (int) $L[0]['offre_id'];
     foreach ($L as $p) { if ((int) $p['offre_id'] !== $offre) { return bmErreur(422, 'Une offre à la fois.'); } }
     if ($a === 'envoyer') {
+        // L'envoi et les relances d'une offre qui attend l'accord du siège ne partent pas (12/12/2026, src/offres_plafond.php) :
+        // l'offre relue dans TF Buddy. La réponse préparée au client et l'appel restent libres. Illisible, l'envoi n'est pas
+        // retenu (l'e-mail joint le PDF de TF Buddy, il échouera de lui-même).
+        if (function_exists('oplGarde') && function_exists('ocMienne') && array_filter($L, static fn ($p) => in_array($p['etape'], OA_ETAPES_OFFRE, true))) {
+            [$o] = ocMienne((int) $shop, $offre);
+            if ($o === null) { error_log('[offres plafond] offre n° ' . $offre . ' du magasin ' . $shop . ' illisible : envoi sans contrôle du plafond'); }
+            elseif (($g = oplGarde((int) $shop, $o)) !== null) { return bmErreur($g[0], $g[1]); }
+        }
         $res = []; $textes = is_array($b['textes'] ?? null) ? $b['textes'] : [];
         foreach ($L as $p) {
             if (!in_array($p['etat'], ['a_valider', 'echec', 'prevu'], true) || $p['etape'] === 'appeler') { return bmErreur(409, 'Déjà parti, ou plus à envoyer.'); }
@@ -851,7 +897,8 @@ function oaEcrire(string $shop, array $c, array $b, ?int $now = null): array
             $texte = isset($t['texte']) ? rtrim(mb_substr((string) $t['texte'], 0, 20000)) : null;
             if (($texte ?? (string) $p['texte']) === '') { return bmErreur(422, 'Le message est vide : « Modifier » pour l’écrire.'); }
             if ($p['canal'] === 'sms' && $texte !== null) { $texte = mb_substr($texte, 0, OA_SMS_MAX); }
-            $res[] = ['id' => (int) $p['id'], 'resultat' => oaEnvoyerPas($shop, $c, $p, $now, $objet, $texte, ['a_valider', 'echec', 'prevu'])];
+            try { $res[] = ['id' => (int) $p['id'], 'resultat' => oaEnvoyerPas($shop, $c, $p, $now, $objet, $texte, ['a_valider', 'echec', 'prevu'])]; }
+            catch (OplOffreBloquee $e) { return bmErreur(409, $e->getMessage()) + ['fil' => oaFil($shop, $offre, $now)]; }
         }
         $errs = Db::rows('SELECT raison FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND id IN (' . $ph . ')', array_merge([$shop, 'echec'], $ids));
         if ($errs) { return bmErreur(502, 'Pas parti : ' . implode(' ; ', array_map(static fn ($e) => (string) $e['raison'], $errs)) . '.') + ['fil' => oaFil($shop, $offre, $now)]; }

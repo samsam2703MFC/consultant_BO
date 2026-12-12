@@ -1099,7 +1099,7 @@ function wr_sm_reglages_put(): array
 
 /* --- les alertes du rail et les formulaires Meta ---------------------------------------------------------------- */
 
-/** GET /commercial/alertes — les pastilles du rail : leads Meta à traiter, bureaux à valider (compte webshop pas connecté). */
+/** GET /commercial/alertes — les pastilles du rail : leads Meta à traiter, bureaux à valider (compte webshop pas connecté), accords de remise en attente. */
 function ep_sm_alertes(): array
 {
     smTables();
@@ -1110,7 +1110,12 @@ function ep_sm_alertes(): array
         $leads = (int) ($l['comptes']['a_traiter'] ?? 0);
     } catch (Throwable $e) { /* MétaDonnée indisponible */ }
     $bureaux = (int) (Db::row('SELECT COUNT(*) AS n FROM sm_client WHERE statut <> "perdu" AND webshop <> "connecte"')['n'] ?? 0);
-    return ['leads' => $leads, 'bureaux' => $bureaux];
+    // Les accords de remise qui attendent le siège (12/12/2026, panel/src/offres_plafond.php).
+    $accords = 0;
+    if (function_exists('oplEnAttente')) {
+        try { $accords = oplEnAttente(); } catch (Throwable $e) { oplJournal('pastille des accords', $e); }
+    }
+    return ['leads' => $leads, 'bureaux' => $bureaux, 'accords' => $accords];
 }
 
 /** Un formulaire de recrutement (candidats, franchisés) n'apporte pas de bureau : on le dit. */
@@ -1162,6 +1167,8 @@ function smRoute(string $method, string $path): mixed
     if (($s = smRoutePhotos($method, $p)) !== null) { return $s; }
     // le catalogue du magasin, pour commander un échantillon (src/commercial_commande.php)
     if (($s = smRouteCommande($method, $p)) !== null) { return $s; }
+    // les accords de remise des offres des magasins et le plafond du réseau (panel/src/offres_plafond.php)
+    if (function_exists('oplRouteSiege') && ($s = oplRouteSiege($method, $p)) !== null) { return $s; }
     if ($method === 'GET') {
         return match (true) {
             $p === '/config' => ep_sm_config(),
