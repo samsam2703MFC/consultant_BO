@@ -966,10 +966,13 @@
     const decider = (el, decision) => {
       const id = el.dataset.v, m = page.querySelector(`[data-accmotif="${id}"]`), motif = m ? m.value.trim() : '';
       if (decision === 'refuse' && !motif) return;
-      el.disabled = true;
+      const ligne = page.querySelector(`[data-acc="${id}"]`), gestes = ligne ? [...ligne.querySelectorAll('button')] : [el];
+      gestes.forEach(b => { b.disabled = true; });
       api('POST', '/accords/' + id, decision === 'refuse' ? { decision, motif } : { decision })
-        .then(() => { toast(decision === 'refuse' ? 'Refus enregistré : le magasin lira le motif.' : 'Accord enregistré.'); return charge(); })
-        .then(() => alertes()).catch(e => { toast(e.message, true); el.disabled = decision === 'refuse' && !motif; });
+        .then(() => { toast(decision === 'refuse' ? 'Refus enregistré\u00A0: le magasin lira le motif.' : 'Accord enregistré.'); return charge(); })
+        .then(() => alertes())
+        // Un 409 (déjà décidée) ou un 404 : la ligne est périmée, on dit pourquoi puis on relit la liste et la pastille.
+        .catch(e => { toast(e.message, true); return charge().then(() => alertes()).catch(() => {}); });
     };
     ACT = {
       accorder: el => decider(el, 'accorde'),
@@ -979,7 +982,7 @@
         if (!plafondValide(champ.value)) { msg.textContent = MSG_PLAFOND; return; }
         el.disabled = true;
         api('PUT', '/accords/plafond', { plafond: Number(String(champ.value).replace(',', '.')) })
-          .then(r => { toast('Plafond enregistré : ' + fPc(r.plafond)); msg.textContent = ''; champ.value = r.plafond; })
+          .then(r => { toast('Plafond enregistré\u00A0: ' + fPc(r.plafond)); msg.textContent = ''; champ.value = r.plafond; })
           .catch(e => { msg.textContent = e.message; }).then(() => { el.disabled = false; });
       },
     };
