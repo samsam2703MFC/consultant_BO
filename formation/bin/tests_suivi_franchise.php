@@ -52,6 +52,7 @@ final class Smtp
     { self::$envoyes[] = compact('a', 's', 'h', 'pieces', 'copies'); self::$lastError = self::$ok ? null : 'refusé'; return self::$ok; }
 }
 function smsPartir(string $b, string $t): array { $GLOBALS['SMS'][] = [$b, $t]; return $GLOBALS['SMS_REP']; }
+function smsFournisseur(): ?string { return $GLOBALS['SMS_VIA'] ?? null; }   // shared/src/sms.php : le fournisseur réglé, null = aucun
 function rapPdfRendu(string $html, array $meta = []): ?string { $GLOBALS['PDF_HTML'] = $html; return $GLOBALS['PDF_REP']; }
 final class Anthropic
 {
@@ -496,6 +497,12 @@ $GLOBALS['CORPS'] = ['lang' => '', 'contactEmail' => '', 'contactTel' => ''];
 $rv = SuiviFranchise\countdown_route('PUT', '/countdown/projets/' . $c1['id'], ['name' => 'Test']);
 $v('régler l\'app : vides = retour à la langue et au contact du dossier', ($rv['projet']['lang'] ?? 'x') === '' && ($rv['projet']['contactEmail'] ?? 'x') === ''
     && ($rv['envoi']['lang'] ?? '') === 'nl' && Db::row('SELECT lang FROM for_cdn_projets WHERE id = ?', [(int) $c1['id']])['lang'] === null, json_encode($rv['projet'] ?? $rv));
+$GLOBALS['CORPS'] = ['lang' => 'de', 'nom' => 'Autre nom'];
+$rl = SuiviFranchise\countdown_route('PUT', '/countdown/projets/' . $c1['id'], ['name' => 'Test']);
+$pr3 = Db::row('SELECT nom, lang FROM for_cdn_projets WHERE id = ?', [(int) $c1['id']]);
+$v('régler l\'app : langue inconnue refusée (422 lang), rien n\'est écrit', ($rl['error'] ?? '') === 'lang' && http_response_code() === 422
+    && $pr3['nom'] === "L'Atelier By Dour" && $pr3['lang'] === null, json_encode([$rl, $pr3]));
+http_response_code(200);
 $v('porté : cdn_passe éteint (sf.actif absent)', SuiviFranchise\cdn_passe(true) === ['actif' => false] && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_notifs')['n'] === 0);
 $v('porté : gd_passe éteint', SuiviFranchise\gd_passe() === ['actif' => false]);
 setting_put('actif', '1');
@@ -538,6 +545,20 @@ $GLOBALS['CORPS'] = ['prospect' => 'Claire Test', 'bloc' => 3, 'nom' => 'Paul R.
 SuiviFranchise\formation_route('PUT', '/formation/formateur', ['name' => 'Test']);
 $dg = Db::row('SELECT nom, email FROM for_fmt_designations WHERE bloc = 3');
 $v('porté : désigner un formateur écrit for_fmt_designations', ($dg['nom'] ?? '') === 'Paul R.' && ($dg['email'] ?? '') === 'paul@x.be');
+// Effacer l'e-mail d'un formateur (« Régler l'application », Candidats en formation) : email '' explicite ⇒ effacé.
+$GLOBALS['CORPS'] = ['prospect' => 'Claire Test', 'bloc' => 3, 'nom' => 'Paul R.', 'email' => ''];
+SuiviFranchise\formation_route('PUT', '/formation/formateur', ['name' => 'Test']);
+$fe = Db::row("SELECT email FROM for_fmt_formateurs WHERE nom = 'Paul R.'");
+$dg = Db::row('SELECT email FROM for_fmt_designations WHERE bloc = 3');
+$fs = SuiviFranchise\formation_route('GET', '/formation/suivi', ['name' => 'Test']);
+$cl = array_values(array_filter($fs['candidats'] ?? [], fn ($c) => $c['nom'] === 'Claire Test'))[0] ?? null;
+$b3 = $cl ? (array_values(array_filter($cl['blocs'], fn ($b) => $b['n'] === 3))[0] ?? []) : [];
+$v('formation : email \'\' explicite efface l\'e-mail du formateur', $fe !== null && $fe['email'] === null && $dg['email'] === null && ($b3['email'] ?? 'x') === '', json_encode([$fe, $dg, $b3['email'] ?? null]));
+// La liste des formateurs : la date du dernier lien envoyé (écran Formateurs).
+$fa = array_values(array_filter($fs['formateurs'] ?? [], fn ($f) => $f['nom'] === 'Anne P.'))[0] ?? [];
+$fp = array_values(array_filter($fs['formateurs'] ?? [], fn ($f) => $f['nom'] === 'Paul R.'))[0] ?? [];
+$v('formation : formateurs — envoyeLe du formateur (vide sinon)', preg_match('/^\d{4}-\d{2}-\d{2} /', (string) ($fa['envoyeLe'] ?? '')) === 1 && ($fp['envoyeLe'] ?? null) === '',
+    json_encode([$fa, $fp]));
 $GLOBALS['CORPS'] = ['prospect' => 'Claire Test'];
 SuiviFranchise\examens_route('POST', '/examens/ouvrir', ['name' => 'Test']);
 $GLOBALS['CORPS'] = []; $_GET['prospect'] = 'Claire Test';
@@ -943,6 +964,11 @@ $cdK = SuiviFranchise\cdn_projet_creer('Karim Benali', 'Test', ['ouverture' => d
 $ptK = Db::row('SELECT id, titre FROM for_cdn_points WHERE projet_id = ? AND type <> \'J\' ORDER BY id LIMIT 1', [(int) $cdK['id']]);
 Db::exec("UPDATE for_cdn_points SET date = ?, date_manuelle = 1, statut = 'todo' WHERE id = ?", [date('Y-m-d', strtotime($auj1 . ' -2 days')), (int) $ptK['id']]);
 
+// GET /config : smsPret = un fournisseur SMS est réglé (la règle de smsPartir) — la case SMS des écrans en dépend.
+$GLOBALS['SMS_VIA'] = null; $c0 = SuiviFranchise\sf_config();
+$GLOBALS['SMS_VIA'] = 'smsapi'; $c1c = SuiviFranchise\sf_config();
+unset($GLOBALS['SMS_VIA']);
+$v('config : smsPret faux sans fournisseur SMS, vrai avec', ($c0['smsPret'] ?? null) === false && ($c1c['smsPret'] ?? null) === true, json_encode([$c0['smsPret'] ?? null, $c1c['smsPret'] ?? null]));
 // sf_etapes
 $et = SuiviFranchise\sf_etapes();
 $v('étapes : 4, triées, jalons et délai lus', count($et) === 4 && $et[0]['nom'] === 'Montage financier' && count($et[0]['jalons']) === 2 && $et[0]['jalons'][0]['requis'] === true

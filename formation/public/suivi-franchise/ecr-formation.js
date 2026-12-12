@@ -265,10 +265,12 @@
   function envoyerRetro(b) {
     const c = cand(b.dataset.i);
     if (!c.retro) return;
-    SF.confirmer(`Envoyer à ${c.nom} le lien de son rétro-planning et son PIN${c.email ? ` (e-mail à ${c.email}` : ' (pas d’e-mail dans le dossier'}, et SMS sur son mobile) ?`, { ok: 'Envoyer' }).then(oui => {
+    const sms = SF.smsPret();
+    if (!c.email && !sms) { SF.toast('Pas d’e-mail dans le dossier et ' + SF.SMS_NON.charAt(0).toLowerCase() + SF.SMS_NON.slice(1), true); return; }
+    SF.confirmer(`Envoyer à ${c.nom} le lien de son rétro-planning et son PIN${c.email ? ` (e-mail à ${c.email}` : ' (pas d’e-mail dans le dossier'}${sms ? ', et SMS sur son mobile)' : ' ; pas de SMS : l’envoi de SMS n’est pas configuré)'} ?`, { ok: 'Envoyer' }).then(oui => {
       if (!oui) return;
       occupe(b, true);
-      SF.api('POST', `/countdown/projets/${+c.retro.id}/acces`, { mail: !!c.email, sms: true }).then(r => {
+      SF.api('POST', `/countdown/projets/${+c.retro.id}/acces`, { mail: !!c.email, sms }).then(r => {
         occupe(b, false);
         const ok = r.mail === 'ok' || r.sms === 'ok';
         const dit = [r.mail ? `E-mail : ${r.mail === 'ok' ? 'parti' : r.mail}` : '', r.sms ? `SMS : ${r.sms === 'ok' ? 'parti' : r.sms}` : ''].filter(Boolean).join(' · ');
@@ -362,7 +364,7 @@
   /** Les formateurs, chacun avec ses candidats et ses blocs (lus dans les blocs des candidats suivis). */
   function composer(d) {
     const par = new Map();
-    d.formateurs.forEach(f => par.set(plat(f.nom), { f, envoye: '', cands: [] }));
+    d.formateurs.forEach(f => par.set(plat(f.nom), { f, envoye: f.envoyeLe || '', cands: [] }));   // la date du dernier lien envoyé : celle du formateur
     d.candidats.forEach(c => {
       c.blocs.forEach(b => {
         if (!b.formateur) return;
@@ -517,7 +519,7 @@
     return [...m.values()];
   }
   const numero = () => SF.e164(A.tel);
-  const mobileOk = () => !!numero() && SF.mobile(numero());
+  const mobileOk = () => SF.smsPret() && !!numero() && SF.mobile(numero());   // un SMS peut partir : SMS réglé au cockpit et numéro mobile
 
   /* --- le rendu ---------------------------------------------------------------------------------------------------- */
   const champ = (lib, html, titre) => `<label class="sf-aa-ch"><span${titre ? ` title="${esc(titre)}"` : ''}>${esc(lib)}</span>${html}</label>`;
@@ -670,11 +672,12 @@
   function g4() {
     const prenom = A.v.dossier.nom.split(' ')[0];
     const tel = numero();
-    const raisonSms = !A.tel.trim() ? 'aucun numéro' : !SF.mobile(tel) ? 'numéro fixe' : '';
+    const raisonSms = !SF.smsPret() ? 'SMS non configuré' : !A.tel.trim() ? 'aucun numéro' : !SF.mobile(tel) ? 'numéro fixe' : '';
+    const titreSms = { 'SMS non configuré': SF.SMS_NON, 'aucun numéro': 'Pas de numéro (étape 1)', 'numéro fixe': 'Numéro fixe : pas de SMS' }[raisonSms];
     return '<h3 class="sf-aa-h">Son accès</h3>' + blocAcces(A.p.pin, A.p.lienDirect || '')
       + `<div class="sf-aa-sep"></div><h3 class="sf-aa-h">L’envoyer à ${esc(prenom)}</h3>`
       + `<label class="sf-ap-chk sf-aa-c"${emailOk(A.email) ? '' : ' title="Pas d’adresse e-mail lisible (étape 1)"'}><input type="checkbox" id="aa-mail"${A.mail ? ' checked' : ''}${emailOk(A.email) ? '' : ' disabled'}> E-mail à ${esc(A.email || '—')}</label>`
-      + `<label class="sf-ap-chk sf-aa-c"${raisonSms ? ` title="${raisonSms === 'aucun numéro' ? 'Pas de numéro (étape 1)' : 'Numéro fixe : pas de SMS'}"` : ''}><input type="checkbox" id="aa-sms"${A.sms ? ' checked' : ''}${raisonSms ? ' disabled' : ''}> SMS au ${esc(A.tel || '—')}`
+      + `<label class="sf-ap-chk sf-aa-c"${raisonSms ? ` title="${esc(titreSms)}"` : ''}><input type="checkbox" id="aa-sms"${A.sms ? ' checked' : ''}${raisonSms ? ' disabled' : ''}> SMS au ${esc(A.tel || '—')}`
       + (raisonSms ? `<span class="sf-petit sf-mut"> · ${raisonSms}</span>` : '') + '</label>'
       + `<div id="aa-apercu">${apercuHtml()}</div>`;
   }
@@ -848,7 +851,8 @@
     for (const b of blocsA().filter(x => changeForm(x.n))) {
       const f = st.form[b.n];
       const corps = { prospect: st.v.dossier.nom, bloc: b.n, nom: f.nom.trim() };
-      if (f.email.trim()) corps.email = f.email.trim();
+      // L'e-mail part quand il est saisi ou quand il a été effacé ici (email '' explicite : le serveur l'efface).
+      if (f.email.trim() || f.email.trim() !== st.depart[b.n].email) corps.email = f.email.trim();
       try { await SF.api('PUT', '/formation/formateur', corps); fOk++; } catch (e) { fKo++; }
     }
     if (fOk || fKo) lignes.push({ ok: !fKo, t: `Formateurs : ${pluriel(fOk, 'bloc enregistré', 'blocs enregistrés')}${fKo ? ` · ${fKo} en échec` : ''}.` });
@@ -916,10 +920,7 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
     suivant: () => allerEtape(A.etape + 1),
     precedent: () => allerEtape(A.etape - 1),
     plusTard: () => { blocsA().forEach(b => { A.form[b.n] = Object.assign({}, A.depart[b.n]); }); allerEtape(4); },
-    annuler: () => {
-      if (!modifie()) { retourDossier(); return; }
-      SF.confirmer('Quitter sans enregistrer ? Les changements seront perdus.', { ok: 'Quitter', danger: true }).then(oui => { if (oui) retourDossier(); });
-    },
+    annuler: () => retourDossier(),   // des changements non enregistrés : SF.retenir demande confirmation
     retour: retourDossier,
     encore: () => SF.aller(location.hash),
     lang: b => { A.lang = b.dataset.l; A.apercu = null; redessiner($('sf-aa-g'), g1()); majDroite(); },
@@ -997,6 +998,16 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
       majDroite(); majPied();
     }
   });
+  // Échap (comme au CRM) : dans un champ, quitte le champ ; sinon ferme l'assistant (confirmation s'il reste des changements).
+  // Une fenêtre ouverte passe d'abord (sf.js la ferme et marque la touche).
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !A || !$('sf-aa-g')) return;
+    const t = e.target;
+    if (t && t.matches && t.matches('input, textarea, select')) { t.blur(); return; }
+    if (A.occupe) return;
+    e.preventDefault();
+    retourDossier();
+  });
   document.addEventListener('focusout', () => {
     setTimeout(() => {
       if (!A || !A.attente) return;
@@ -1042,6 +1053,8 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
         st.mail = emailOk(st.email);
         A = st;
         st.sms = mobileOk();
+        // Quitter l'assistant (lien « ‹ nom », rail, Échap, Annuler) avec des changements non enregistrés : confirmation.
+        SF.retenir(() => A === st && !st.fini && modifie());
         SF.ACT = ACT_ASSISTANT;
         $('page').innerHTML = `<div class="sf-aa">${sous}<section class="card sf-aa-carte"><div class="sf-aa-rail" id="sf-aa-rail"></div>`
           + '<div class="sf-aa-corps"><div class="sf-aa-g" id="sf-aa-g"></div><aside class="sf-aa-d" id="sf-aa-d"></aside></div>'

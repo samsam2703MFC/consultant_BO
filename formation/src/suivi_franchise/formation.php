@@ -552,7 +552,8 @@ function fmt_suivi(): array
             'lien' => fmt_app_url('c', $tok), 'valides' => $valides, 'blocs' => $blocs,
         ] + array_intersect_key(fmt_etat_formation($nom, $vals), array_flip(['complet', 'manque', 'requis', 'acquis', 'facultatif', 'facultatifAcquis', 'continu', 'continuAcquis']));
     }
-    $listeF = array_values(array_map(fn ($f) => ['nom' => (string) $f['nom'], 'email' => (string) ($f['email'] ?? ''), 'lien' => fmt_app_url('f', (string) $f['token'])], $formateurs));
+    $listeF = array_values(array_map(fn ($f) => ['nom' => (string) $f['nom'], 'email' => (string) ($f['email'] ?? ''), 'lien' => fmt_app_url('f', (string) $f['token']),
+        'envoyeLe' => (string) ($f['envoye_le'] ?? '')], $formateurs));
     usort($listeF, fn ($a, $b) => strcasecmp($a['nom'], $b['nom']));
     return [
         'blocs' => array_map(fn ($b) => ['n' => $b['n'], 'titre' => $b['fr'], 'role' => $b['role'], 'fo' => $b['fo'], 'points' => count($b['items']),

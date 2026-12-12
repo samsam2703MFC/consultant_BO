@@ -97,6 +97,10 @@
   /** Un tracé (classe .sf-ico : 14 px, aligné sur le texte). */
   const trait = n => `<svg class="sf-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRAITS[n]}</svg>`;
 
+  /** L'envoi de SMS est-il réglé au cockpit ? (GET /config → smsPret, la règle de smsPartir). Même règle sur tous les écrans. */
+  const smsPret = () => !!(SF.CFG && SF.CFG.smsPret);
+  const SMS_NON = 'L’envoi de SMS n’est pas configuré au cockpit.';
+
   /* --- l'API --------------------------------------------------------------------------------------------------- */
   const PAGE_AU_LIEU = 'Le serveur a renvoyé une page au lieu des données (session expirée ou mauvaise adresse) : rechargez la page.';
   // Les trois états de la page : une route qui les rend, une fois la page démarrée, remplace l'écran par l'état.
@@ -253,8 +257,26 @@
     if (ETATS[e && e.code]) return;   // l'état a déjà remplacé l'écran
     $('page').innerHTML = `<div class="card"><p class="error">${esc(e && e.message ? e.message : e)}</p></div>`;
   }
+  // Un écran qui a des changements non enregistrés le dit (SF.retenir) : quitter l'écran (rail, lien, retour du
+  // navigateur) demande alors confirmation ; l'adresse reste sur l'écran tant que la réponse n'est pas « Quitter ».
+  let RETENIR = null;   // () => bool : vrai quand il reste des changements
+  let HASH = null;      // l'adresse de l'écran affiché
+  function retenir(f) { RETENIR = typeof f === 'function' ? f : null; }
   function route() {
     if (!PRET) return;
+    if (RETENIR && HASH !== null && location.hash !== HASH && RETENIR()) {
+      const cible = location.hash;
+      const garde = RETENIR;
+      history.replaceState(null, '', location.pathname + location.search + HASH);
+      confirmer('Quitter sans enregistrer ? Les changements seront perdus.', { ok: 'Quitter', danger: true }).then(oui => {
+        if (!oui || RETENIR !== garde) return;
+        RETENIR = null;
+        location.hash = cible;
+      });
+      return;
+    }
+    RETENIR = null;
+    HASH = location.hash;
     const [v0, qs] = location.hash.replace(/^#\/?/, '').split('?');
     VUE = ECRANS[v0] ? v0 : 'dossiers';
     while (PILE.length) PILE[PILE.length - 1].fermer();   // une fenêtre ne survit pas à son écran (ni à ses gestionnaires)
@@ -403,7 +425,7 @@
 
   const SF = window.SF = {
     API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
-    e164, mobile, coutSms, copier, trait,
+    e164, mobile, coutSms, copier, trait, smsPret, SMS_NON, retenir,
     ACT: {}, CFG: null,
   };
   // Les écrans (ecr-*.js) se chargent après ce fichier ; la page démarre quand tout est là et que la garde l'a montrée.

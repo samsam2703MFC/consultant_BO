@@ -1128,6 +1128,8 @@ function countdown_route(string $method, string $path, array $user): ?array
             // (vide = celui du compte du consultant). Un e-mail illisible : rien n'est écrit.
             $cEmail = array_key_exists('contactEmail', $b) ? trim((string) $b['contactEmail']) : null;
             if ($cEmail !== null && $cEmail !== '' && !filter_var($cEmail, FILTER_VALIDATE_EMAIL)) { http_response_code(422); return ['error' => 'email']; }
+            // La langue : fr, nl, en ou vide (= celle du dossier) ; toute autre valeur est refusée, rien n'est écrit.
+            if (array_key_exists('lang', $b) && !in_array($b['lang'] ?? '', ['', 'fr', 'nl', 'en'], true)) { http_response_code(422); return ['error' => 'lang']; }
             if (array_key_exists('lang', $b)) { $sets[] = 'lang = ?'; $vals[] = in_array($b['lang'], ['fr', 'nl', 'en'], true) ? (string) $b['lang'] : null; }
             if ($cEmail !== null) { $sets[] = 'contact_email = ?'; $vals[] = $cEmail !== '' ? mb_substr($cEmail, 0, 190) : null; }
             if (array_key_exists('contactTel', $b)) { $t = mb_substr(trim((string) $b['contactTel']), 0, 40); $sets[] = 'contact_tel = ?'; $vals[] = $t !== '' ? $t : null; }

@@ -469,7 +469,7 @@ function sf_portail_formation(): string
 function sf_config(): array
 {
     return ['actif' => setting('actif') === '1', 'migration' => sf_migration_faite(), 'qui' => sf_qui_verifie(), 'crmUrl' => sf_crm_url(),
-        'cockpit' => \Db::config()['cockpitUrl'] ?? null, 'portailFormation' => sf_portail_formation()];
+        'cockpit' => \Db::config()['cockpitUrl'] ?? null, 'portailFormation' => sf_portail_formation(), 'smsPret' => sf_sms_pret()];
 }
 
 /* ---- les gestes sur l'étape ------------------------------------------------------------------------------------------ */

@@ -219,7 +219,7 @@
   function composer() {
     const d = S.v.dossier;
     const num = e164(d.telephone);
-    const raisonSms = !num ? 'Aucun numéro au dossier.' : !mobile(num) ? 'Numéro fixe : un SMS n’y arrive pas.' : '';
+    const raisonSms = !SF.smsPret() ? SF.SMS_NON : !num ? 'Aucun numéro au dossier.' : !mobile(num) ? 'Numéro fixe : un SMS n’y arrive pas.' : '';
     const raisonMail = d.email ? '' : 'Aucune adresse e-mail au dossier.';
     const b = (k, l, raison) => `<button type="button" class="btn btn--sm${S.compose === k ? ' is-on' : ''}" data-a="compose" data-k="${k}"${raison ? ` disabled title="${esc(raison)}"` : ''}>${l}</button>`;
     let form = '';
@@ -499,7 +499,8 @@
       if (!suiv) return '';
       if (!s) return `<section class="sf-ap-bloc"><div class="sf-ap-tete"><span>SMS</span></div><p class="sf-petit sf-mut">${d.telephone ? `Pas de SMS réglé pour l’étape « ${esc(suiv.nom)} ».` : 'Sans numéro : aucun SMS.'}</p></section>`;
       const alertes = [];
-      if (!s.mobile) alertes.push(`${ICO_ALERTE}Numéro fixe : le SMS ne partira pas.`);
+      if (!SF.smsPret()) alertes.push(`${ICO_ALERTE}${esc(SF.SMS_NON)} Le SMS ne partira pas.`);
+      else if (!s.mobile) alertes.push(`${ICO_ALERTE}Numéro fixe : le SMS ne partira pas.`);
       if (!s.traduit) alertes.push(`${ICO_ALERTE}Pas de version ${esc(langue(s.lang))} : le SMS ne partira pas tel quel (modifiez-le pour l’envoyer).`);
       if (s.manques && s.manques.length) alertes.push(`${ICO_ALERTE}Variables vides : ${esc(s.manques.map(x => '{' + x + '}').join(', '))} — le SMS ne partira pas tel quel.`);
       return `<section class="sf-ap-bloc"><div class="sf-ap-tete"><label class="sf-ap-chk"><input type="checkbox" id="ap-sms"> Envoyer le SMS</label>`
@@ -522,7 +523,7 @@
     // Avec « ✎ Modifier » ouvert, ce sont les champs qui partent : vides, rien ne part.
     const peutMail = f => !!m && (E.mailMod ? !!val(f, '#ap-objet') && !!val(f, '#ap-texte') : true)
       && ((m.traduit && !(m.manques || []).length) || mailRetouche(f));
-    const peutSms = f => !!s && s.mobile && (E.smsMod ? !!val(f, '#ap-smstexte') : true) && ((s.traduit && !(s.manques || []).length) || smsRetouche(f));
+    const peutSms = f => !!s && SF.smsPret() && s.mobile && (E.smsMod ? !!val(f, '#ap-smstexte') : true) && ((s.traduit && !(s.manques || []).length) || smsRetouche(f));
     const envoyerMail = f => !!f.el.querySelector('#ap-mail') && f.el.querySelector('#ap-mail').checked;
     const envoyerSms = f => !!f.el.querySelector('#ap-sms') && f.el.querySelector('#ap-sms').checked;
     const partir = (f, avec) => {
@@ -567,7 +568,7 @@
     };
     const etat = () => {
       regler(caseMail, m && peutMail(f), 'L’e-mail ne peut pas partir tel quel : modifiez-le.');
-      regler(caseSms, s && peutSms(f), s && !s.mobile ? 'Numéro fixe.' : 'Le SMS ne peut pas partir tel quel : modifiez-le.');
+      regler(caseSms, s && peutSms(f), !SF.smsPret() ? SF.SMS_NON : s && !s.mobile ? 'Numéro fixe.' : 'Le SMS ne peut pas partir tel quel : modifiez-le.');
       if (m) signaler('#ap-mail-trous', mailRetouche(f) ? trous(val(f, '#ap-objet') + ' ' + val(f, '#ap-texte')) : [], 'l’e-mail');
       if (s) signaler('#ap-sms-trous', smsRetouche(f) ? trous(val(f, '#ap-smstexte')) : [], 'le SMS');
       const prim = f.el.querySelector('.modal__actions .btn--primary');
@@ -623,7 +624,7 @@
   }
   function ecrire() {
     const d = S.v.dossier;
-    S.compose = d.email ? 'email' : mobile(e164(d.telephone)) ? 'sms' : 'note';
+    S.compose = d.email ? 'email' : SF.smsPret() && mobile(e164(d.telephone)) ? 'sms' : 'note';
     compose({ dataset: { k: S.compose } });
     const el = $('sf-d-fil');
     if (el) el.scrollIntoView({ block: 'nearest' });
@@ -655,14 +656,14 @@
     const p = S.cd;
     const en = p.envoi || {};
     const num = e164(en.tel);
-    const smsOk = !!num && mobile(num);
+    const smsOk = SF.smsPret() && !!num && mobile(num);
     const f = SF.modale({
       titre: 'Renvoyer l’accès de l’application',
       large: true,
       corps: '<div class="sf-ap">'
         + `<section class="sf-ap-bloc"><div class="sf-ap-tete"><label class="sf-ap-chk"${en.email ? '' : ' title="Aucune adresse e-mail au dossier."'}><input type="checkbox" id="ac-mail"${en.email ? ' checked' : ' disabled'}> E-mail</label><span class="sf-petit sf-mut">${en.email ? 'à ' + esc(en.email) : 'aucune adresse'}</span></div>`
         + (en.objet ? `<div class="sf-ap-objet"><span class="sf-mut">Objet :</span> ${esc(en.objet)}</div><div class="sf-ap-texte">${esc(en.corps || '')}</div>` : '') + '</section>'
-        + `<section class="sf-ap-bloc"><div class="sf-ap-tete"><label class="sf-ap-chk"${smsOk ? '' : ` title="${num ? 'Numéro fixe.' : 'Aucun numéro au dossier.'}"`}><input type="checkbox" id="ac-sms"${smsOk ? ' checked' : ' disabled'}> SMS</label><span class="sf-petit sf-mut">${num ? 'au ' + esc(num) + (smsOk ? '' : ' (fixe)') : 'sans numéro'}</span></div>`
+        + `<section class="sf-ap-bloc"><div class="sf-ap-tete"><label class="sf-ap-chk"${smsOk ? '' : ` title="${esc(!SF.smsPret() ? SF.SMS_NON : num ? 'Numéro fixe.' : 'Aucun numéro au dossier.')}"`}><input type="checkbox" id="ac-sms"${smsOk ? ' checked' : ' disabled'}> SMS</label><span class="sf-petit sf-mut">${!SF.smsPret() ? 'SMS non configuré' : num ? 'au ' + esc(num) + (smsOk ? '' : ' (fixe)') : 'sans numéro'}</span></div>`
         + (en.sms ? `<div class="sf-bulle is-out sf-ap-sms"><div class="sf-bulle-t">${esc(en.sms)}</div></div>` : '') + '</section></div>',
       actions: [{ txt: 'Annuler', a: 'fermer' }, { txt: 'Envoyer l’accès', primaire: true, a: g => {
         const mail = g.el.querySelector('#ac-mail').checked;

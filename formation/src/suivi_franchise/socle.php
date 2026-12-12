@@ -175,6 +175,12 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false, bool $su
     return ['ok' => true, 'sid' => (string) ($r['id'] ?? ''), 'error' => '', 'suivi' => false];
 }
 
+/** Un SMS peut-il partir ? La règle de smsPartir : un fournisseur réglé (smsFournisseur, shared/src/sms.php). GET /config → smsPret. */
+function sf_sms_pret(): bool
+{
+    return function_exists('smsFournisseur') && \smsFournisseur() !== null;
+}
+
 /* ---- Web Push ---------------------------------------------------------------------------------------------------- */
 
 /**
