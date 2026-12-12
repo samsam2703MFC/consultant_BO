@@ -42,3 +42,10 @@ foreach (array_merge(glob('/var/log/apache2/*error*.log') ?: [], glob('/var/log/
     }
 }
 if (!$vus) { echo "  (rien)\n"; }
+// Les numéros demandés ces 24 h, masqués (l'indicatif et les deux derniers chiffres), comparés aux comptes.
+$tels = array_column($pdo->query('SELECT telephone FROM erp_comptes')->fetchAll(), 'telephone');
+foreach ($pdo->query("SELECT cle, COUNT(*) n, MAX(quand) q FROM erp_connexion_essais WHERE cle LIKE 't:%' AND quand > " . (time() - 86400) . ' GROUP BY cle')->fetchAll() as $e) {
+    $t = substr(explode('|', (string) $e['cle'])[0], 2);
+    echo sprintf("  numéro demandé %s · %d fois · dernière %s · %s\n", $masque($t), (int) $e['n'], date('H:i', (int) $e['q']),
+        in_array($t, $tels, true) ? 'a un compte' : 'AUCUN compte à ce numéro');
+}
