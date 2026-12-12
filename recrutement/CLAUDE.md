@@ -6367,6 +6367,15 @@
   (`guides_regles`, allumée d'office) : valider l'étape « Journée test & examen » exige aussi l'examen théorique réussi
   (`gd_etat` → `theorique`, `raisonGuides`). L'attestation de fin de formation porte une ligne « Examen théorique : réussi
   le … (1er essai) — thèmes et scores ».
+- **Version néerlandaise des 189 questions** (client, 12 déc. 2026 : « traduis les 189 questions en néerlandais belge ») :
+  énoncés, réponses et explications traduits en néerlandais de Belgique (vocabulaire du contrat NL : Franchisegever,
+  PID, instapvergoeding, merkvergoeding, FAVV, kasticket…) et écrits UNE fois dans `for_exam_question` par le workflow
+  « Examens — néerlandais » (`examens-nl.yml`, `tools/examens-nl.php`, traductions dans
+  `tools/fixtures/examens-nl-2026-12.json`, mode dans `tools/examens-nl.mode`) : seulement là où le français est encore
+  celui traduit et le champ NL vide ; ni statut ni version touchés. Fait le 12/12/2026 : 189 questions, 1 080 champs.
+  Les questions restent en BROUILLON : à relire et valider dans le portail de formation. Le fichier de départ du
+  Cockpit (`formation/data/formation/examens/questions.json`, lu seulement par une base vide) n'a pas la NL.
+  Contrôle des supports de formation : workflow « Formation — langues » (`tools/diag-formation-langues.php`).
 
 ## Français et néerlandais bien séparés dans les documents (26 nov. 2026)
 
