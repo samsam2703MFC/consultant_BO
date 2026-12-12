@@ -5,6 +5,9 @@ name: DeepL — sonde de la clé (lecture seule)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/gallant-galileo-18nd49]
+    paths: [tools/deepl-sonde.php, .github/workflows/deepl-sonde.yml]
 
 jobs:
   sonde:
