@@ -75,3 +75,17 @@ répétés d'un nom lu dans TF Buddy deviennent un seul espace, sans espace au b
 produits de la boutique (`sfCatalogueBrut`), au catalogue des écrans (`socApiCatalogue`), au catalogue du webshop et aux
 produits des promotions (`catalogue.php`) ; un catalogue gardé avant le nettoyage se lit propre (`socNomsTfb`), sans
 attendre ses 6 h. Rien n'est écrit dans TF Buddy : le nom y reste tel quel.
+
+## À valider : quarts offerts et produits exclus (12/12/2026)
+
+La sonde en ligne du 12/12 (après la PR 676 : noms propres, 237 posts relus, aucune anomalie de texte), puis la règle
+brute de quatre promotions lue dans TF Buddy (4 GET), montrent deux règles que le module ne lit pas :
+
+1. **Un quart offert, pas une pièce** : « 4 Quarts + 1 Gratuit » (#2, Tartes – Ø 28 cm) et « 4/4 + 1/4 Gratuit -
+   Quiches » (#40) : `trigger.quantity` 1 en `PIECE_FRACTION`, `reward` 1 en `portion_scope` `ONE_QUARTER`.
+   - Avant (en ligne) : pastille « 1+1 », « 1+1 op Brownies bij L’Atelier By Halle! / 1 + 1 gratis (Tartes – Ø 28 cm). »
+   - Après (proposé) : pastille « 4/4 + 1/4 », « 4/4 + 1/4 offert sur Brownies… / 1 tarte entière achetée = 1 quart
+     offert (Tartes – Ø 28 cm). » ; nl « 1 hele taart gekocht = 1 kwart gratis ».
+2. **Un produit exclu** : « Cougnou 4+1 » (#24) exclut « Cougnou Nature - 400 g. » (`excluded_product_ids`
+   6700139) ; le module la propose quand même sur lui dans les quatre boutiques.
+   - Après (proposé) : plus de post « 4+1 » sur un produit exclu (ni posts prêts, ni « Créer un post »).
