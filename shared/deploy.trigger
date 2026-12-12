@@ -703,3 +703,4 @@
 2026-12-12T05:00:43Z Dashboard magasin : 4e onglet « Fiche technique » de la modale produit, la fiche de l'application cuisine lue chez TF Buddy (produit et sous-recettes, quantités pour N pièces ; Sam, 12/12/2026)
 2026-12-12T12:29:46Z Produits : Cannelloni ricotta & épinards au webshop avec sa photo, et la photo dans la médiathèque de TF Buddy (consultant/bin/photo_webshop.php, action « Produits — photo du webshop et médiathèque » ; Sam, 12/12/2026)
 2026-12-12T12:34:18Z Dashboard magasin : posts sur un autre produit du webshop — « Un autre produit » (meilleures ventes, catégories, chercher), les produits nommés dans le chat du community manager, le brief à la même ouverture (Sam, 12/12/2026)
+2026-12-12T13:13:10Z Dashboard magasin : un produit demandé mal orthographié dans le chat du community manager est trouvé par son nom proche (« canneloni » → Cannelloni), dit dans le fil ; la recherche « Un autre produit » aussi (Sam, 12/12/2026)
