@@ -112,7 +112,22 @@ function erpPublierAdresse(): void
     $chemin = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
     if (!preg_match('#^(.*/api/cockpit)(?:/|$)#', $chemin, $m)) { return; }
     $url = 'https://' . $host . $m[1];
+    if (erpAdresseDePortail($url)) { return; }
     if (erpCle('pil_api_url') !== $url) { erpCleEcrire('pil_api_url', $url, false, 'Adresses des portails'); }
+}
+
+/**
+ * L'API vue par l'alias d'une autre page du serveur (« /formation/api/cockpit », « /commercial/api/cockpit »…) : ces
+ * pages appellent l'API en relatif, par leur propre chemin. Une telle adresse n'est pas celle du cockpit — sa page de
+ * connexion et le portail Pilotage n'y sont pas (12/12/2026 : le lien du SMS de connexion menait à une page 404) —, elle
+ * n'est donc jamais publiée, ni suivie quand une ancienne publication la porte encore.
+ */
+const ERP_ALIAS_PORTAILS = ['formation', 'commercial', 'trooper', 'marketing', 'signage', 'panel'];
+
+function erpAdresseDePortail(string $url): bool
+{
+    $chemin = (string) (parse_url($url, PHP_URL_PATH) ?: '');
+    return preg_match('#/(' . implode('|', ERP_ALIAS_PORTAILS) . ')/api/cockpit/?$#i', $chemin) === 1;
 }
 
 /** Le compte TF Buddy de « Mon compte », publié pour les autres portails (clé commune). */
