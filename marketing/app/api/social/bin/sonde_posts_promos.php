@@ -125,8 +125,30 @@ foreach ($uniques as $x) {
     $o('      nl      : ' . $court($x['libelleNl'] ?? '?', 200));
 }
 
-// 2. Par boutique : chaque produit des gammes et campagnes avec ses promotions, puis le post en promotion de chaque paire.
 $anom = []; $vus = 0; $quarts = [];
+// 3. Les produits exclus (PR 680) : sfPromotionsDe — posts prêts et « Créer un post » — ne propose jamais la promotion.
+$o();
+$o('== Produits exclus par TF Buddy');
+$exVus = 0;
+foreach ($uniques as $x) {
+    if (empty($x['exclus'])) { continue; }
+    foreach (socShops() as $s) {
+        $sid = (string) ($s['id'] ?? '');
+        if (!ctype_digit($sid) || ($seule !== '' && $sid !== $seule)) { continue; }
+        try { $catS = sfCatalogue($sid); } catch (Throwable $e) { $o("  $sid : catalogue illisible"); continue; }
+        foreach ($catS as $prod) {
+            if (!in_array((int) ($prod['apiId'] ?? 0), (array) $x['exclus'], true)) { continue; }
+            $exVus++;
+            $ids = array_map(static fn ($y) => (int) $y['id'], sfPromotionsDe($sid, $prod, $toutes));
+            $bad = in_array((int) $x['id'], $ids, true);
+            $o(sprintf('  %s « %s » (%d) · #%d « %s » : %s', $sid, trim((string) $prod['name']), (int) $prod['apiId'], $x['id'], $x['court'], $bad ? 'PROPOSÉE' : 'écartée'));
+            if ($bad) { $anom[] = "$sid « " . trim((string) $prod['name']) . " » : #{$x['id']} proposée sur un produit exclu"; }
+        }
+    }
+}
+if ($exVus === 0) { $o('  aucun produit exclu dans les catalogues des boutiques'); }
+
+// 2. Par boutique : chaque produit des gammes et campagnes avec ses promotions, puis le post en promotion de chaque paire.
 $tpls = sfAbModeles(); $mp = sfAbModelePromo();
 if ($mp === null) { $o('ÉCHEC : aucun modèle de promotion ouvert'); exit(5); }
 $o();
@@ -190,27 +212,6 @@ foreach (socShops() as $s) {
         $donnees['posts'][] = ['boutique' => $sid, 'langue' => $L, 'bandeau' => $bandeau, 'anomalies' => $a] + array_diff_key($n, ['image' => 1]);
     }
 }
-// 3. Les produits exclus (PR 680) : sfPromotionsDe — posts prêts et « Créer un post » — ne propose jamais la promotion.
-$o();
-$o('== Produits exclus par TF Buddy');
-$exVus = 0;
-foreach ($uniques as $x) {
-    if (empty($x['exclus'])) { continue; }
-    foreach (socShops() as $s) {
-        $sid = (string) ($s['id'] ?? '');
-        if (!ctype_digit($sid) || ($seule !== '' && $sid !== $seule)) { continue; }
-        try { $catS = sfCatalogue($sid); } catch (Throwable $e) { $o("  $sid : catalogue illisible"); continue; }
-        foreach ($catS as $prod) {
-            if (!in_array((int) ($prod['apiId'] ?? 0), (array) $x['exclus'], true)) { continue; }
-            $exVus++;
-            $ids = array_map(static fn ($y) => (int) $y['id'], sfPromotionsDe($sid, $prod, $toutes));
-            $bad = in_array((int) $x['id'], $ids, true);
-            $o(sprintf('  %s « %s » (%d) · #%d « %s » : %s', $sid, trim((string) $prod['name']), (int) $prod['apiId'], $x['id'], $x['court'], $bad ? 'PROPOSÉE' : 'écartée'));
-            if ($bad) { $anom[] = "$sid « " . trim((string) $prod['name']) . " » : #{$x['id']} proposée sur un produit exclu"; }
-        }
-    }
-}
-if ($exVus === 0) { $o('  aucun produit exclu dans les catalogues des boutiques'); }
 $o();
 $o('== Posts des quarts offerts : ' . count($quarts));
 foreach ($quarts as $y) { $o('  ' . $y); }
