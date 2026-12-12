@@ -222,5 +222,51 @@ ok('examens, jeton de Trooper : la banque se lit', isset(exRoute('GET', '/format
 ok('examens, jeton de Trooper, lecture fermée (GET …/import) : 403',(exRoute('GET', '/formation/examens/import')['code'] ?? 0) === 403);
 unset($_SERVER['HTTP_X_TROOPER_JETON']);
 
+// --- le jeton Bureaux (12/12/2026) : une liste fermée de routes, jamais plus -------------------------------------------
+$GLOBALS['cles']['trooper_jeton_service'] = $bon;
+$bx = str_repeat('b', 48);
+$GLOBALS['cles']['trooper_jeton_bureaux'] = $bx;
+ok('Bureaux : GET /trooper/bureaux', trooperBureauxPermise('GET', '/trooper/bureaux'));
+ok('Bureaux : GET un lead', trooperBureauxPermise('GET', '/trooper/bureaux/meta/42'));
+ok('Bureaux : GET une demande', trooperBureauxPermise('GET', '/trooper/bureaux/questionnaire/7'));
+ok('Bureaux : PUT relier', trooperBureauxPermise('PUT', '/trooper/bureaux/meta/42'));
+ok('Bureaux : GET /stores', trooperBureauxPermise('GET', '/stores'));
+foreach ([['GET', '/metadonnee/leads'], ['PUT', '/metadonnee/leads/5'], ['POST', '/trooper/bureaux'], ['PUT', '/trooper/bureaux/questionnaire/5'],
+          ['GET', '/trooper/bureaux/meta/5/x'], ['GET', '/trooper/bureaux/meta/12345678901'], ['GET', '/trooper/bureaux/meta/../5'], ['GET', '/dashboard/bureaux-dev'], ['GET', '/trooper/routes']] as [$m, $p]) {
+    ok("Bureaux : $m $p refusé", !trooperBureauxPermise($m, $p));
+}
+ok('Trooper : lit GET /trooper/bureaux (une lecture)', trooperRoutePermise('GET', '/trooper/bureaux', []) && trooperRoutePermise('GET', '/trooper/bureaux/meta/5', []));
+foreach (['/trooper/bureaux/meta/5', '/trooper/bureaux'] as $p) {
+    ok("Trooper : PUT $p reste fermé", !trooperRoutePermise('PUT', $p, []));
+}
+$_SERVER['HTTP_X_TROOPER_JETON'] = $bx;
+ok('Bureaux : jeton reconnu', trooperJetonBureauxOk() && !trooperJetonOk());
+ok('Bureaux : refus 403 sur une route fermée', trooperFerme()[0] === 403);
+$gardeBx = static fn (string $m, string $p): ?array => accesRefus($m, $p, (trooperJetonOk() && trooperRoutePermise($m, $p, [])) || (trooperJetonBureauxOk() && trooperBureauxPermise($m, $p)));
+ok('Bureaux : la garde laisse passer GET /trooper/bureaux', $gardeBx('GET', '/trooper/bureaux') === null);
+ok('Bureaux : la garde ferme GET /meta (403)', ($gardeBx('GET', '/meta')[0] ?? 0) === 403);
+$_SERVER['HTTP_X_TROOPER_JETON'] = $bon;
+ok('Trooper : la garde ferme le PUT du Bureaux (403)', ($gardeBx('PUT', '/trooper/bureaux/meta/5')[0] ?? 0) === 403);
+$_SERVER['HTTP_X_TROOPER_JETON'] = $bx;
+$GLOBALS['cles']['trooper_jeton_bureaux'] = 'court';
+ok('Bureaux : jeton rangé trop court, rien', !trooperJetonBureauxOk() && trooperFerme()[0] === 401);
+$GLOBALS['cles']['trooper_jeton_bureaux'] = $GLOBALS['cles']['trooper_jeton_service'] = str_repeat('c', 48);
+$_SERVER['HTTP_X_TROOPER_JETON'] = str_repeat('c', 48);
+ok('deux jetons identiques : le jeton Bureaux ne vaut rien, le PUT reste fermé', !trooperJetonBureauxOk() && !trooperRoutePermise('PUT', '/trooper/bureaux/meta/1', []));
+ok('jeton.php --bureaux sans --remplacer : refusé et nomme la clé', str_contains((string) trooperJetonRemplacementRefuse('x', ['--bureaux'], 'trooper_jeton_bureaux'), 'trooper_jeton_bureaux'));
+ok('jeton.php --bureaux avec --remplacer : tiré', trooperJetonRemplacementRefuse('x', ['--bureaux', '--remplacer'], 'trooper_jeton_bureaux') === null);
+$script = (string) file_get_contents(__DIR__ . '/trooper_jeton.php');
+ok('trooper_jeton.php : --bureaux et la clé du jeton Bureaux', str_contains($script, '--bureaux') && str_contains($script, "'trooper_jeton_bureaux'"));
+ok('--bureaux : refus qui ne parle que des Bureaux', !str_contains((string) trooperJetonRemplacementRefuse('x', ['--bureaux'], 'trooper_jeton_bureaux'), 'Marketing'));
+ok('arguments : --bureau (faute) refusé', trooperJetonArgs(['--bureau']) === null);
+ok('arguments : --remplacer --bureau refusé', trooperJetonArgs(['--remplacer', '--bureau']) === null);
+ok('arguments : --remplacer --bureaux', trooperJetonArgs(['--remplacer', '--bureaux']) === ['remplacer' => true, 'bureaux' => true]);
+ok('arguments : aucun', trooperJetonArgs([]) === ['remplacer' => false, 'bureaux' => false]);
+ok('arguments : --bureaux --bureaux refusé', trooperJetonArgs(['--bureaux', '--bureaux']) === null);
+$avant = strpos($script, 'trooperJetonArgs(');
+ok('trooper_jeton.php : les arguments sont contrôlés avant erp_cles', $avant !== false && $avant < (int) strpos($script, 'erpCle('));
+unset($_SERVER['HTTP_X_TROOPER_JETON']);
+$GLOBALS['cles']['trooper_jeton_bureaux'] = '';
+
 echo "Trooper (jeton de service) : $reussis vérifications passées" . ($echecs ? ", $echecs en échec" : '') . "\n";
 exit($echecs ? 1 : 0);

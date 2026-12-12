@@ -361,6 +361,10 @@ const SF_AB_PRODUITS_MAX = 40;    // produits lus par gamme ou par campagne
 const SF_AB_WEBSHOP_MAX = 150;    // produits lus par catégorie du webshop (12/12/2026)
 const SF_AB_MEILLEURES = 6;       // les meilleures ventes montrées d'abord
 const SF_AB_GAMMES_MAX = 3;       // catégories entières en « La gamme » d'un coup
+const SF_AB_PHOTO_LECTURES = 40;  // produits sans photo au webshop ni illustration cherchés dans la Médiathèque d'un coup
+const SF_AB_PHOTO_OUI = 21600;    // un produit qui a sa photo dans la Médiathèque : relu après 6 h
+const SF_AB_PHOTO_NON = 300;      // un produit sans photo : relu après 5 min (« ajoutez une photo, puis redemandez-le-moi »)
+const SF_AB_ILLUS_VIDE = 'img/illus/decorative/bubble.png';   // l'illustration de repli : pas un dessin du produit
 
 /**
  * Les gammes en cours (périodes de TF Buddy) et les campagnes du réseau de la boutique, avec leurs produits du catalogue :
@@ -460,11 +464,55 @@ function sfAbPermis(array $sources): array
     return $t;
 }
 
+/**
+ * Les produits SANS photo (12/12/2026, Sam : « si le produit demandé n'a pas de photo dans la médiathèque ou le webshop,
+ * seulement le dire » ; maquette posts-sans-photo, « Aussi liste et brief » ; l'illustration du catalogue compte comme
+ * une photo) : ids => true. Une photo, c'est la photo du webshop, l'illustration du catalogue qui dessine le produit (pas
+ * la bulle de repli, `SF_AB_ILLUS_VIDE`), ou une image active et valable de la Médiathèque de TF Buddy pour la boutique
+ * (`socMtkChoisir`, la règle du dessin). La Médiathèque n'est lue que pour les produits qui n'ont ni l'une ni l'autre,
+ * SF_AB_PHOTO_LECTURES au plus par appel, gardée par boutique (une photo : 6 h ; aucune : 5 min). Une Médiathèque qui ne
+ * répond pas, un produit sans n° de TF Buddy ou au-delà des lectures : pas lu, donc pas « sans photo » (rien n'est retiré
+ * sur un doute).
+ */
+function sfAbSansPhoto(string $shop, array $sources): array
+{
+    $cle = 'tfb_cache_mtkphoto_' . preg_replace('/\W/', '', $shop);
+    $c = socSetting($cle);
+    $garde = is_array($c['p'] ?? null) ? $c['p'] : [];
+    $now = time(); $lus = 0; $change = false; $sans = [];
+    foreach ($sources as $x) {
+        foreach ((array) ($x['produits'] ?? []) as $p) {
+            $id = (string) $p['id'];
+            if (isset($sans[$id]) || !empty($p['photo']) || (($p['img'] ?? '') !== '' && $p['img'] !== SF_AB_ILLUS_VIDE)) { continue; }
+            $api = (int) ($p['apiId'] ?? 0);
+            if ($api <= 0) { continue; }
+            $g = $garde[$api] ?? null;
+            if (is_array($g) && ($g['le'] ?? 0) > $now - (!empty($g['a']) ? SF_AB_PHOTO_OUI : SF_AB_PHOTO_NON)) { $a = !empty($g['a']); }
+            else {
+                if ($lus >= SF_AB_PHOTO_LECTURES) { continue; }
+                $lus++;
+                $items = socMtkLue($api);
+                if ($items === null) { continue; }
+                $a = socMtkChoisir($items, $api, ctype_digit($shop) ? (int) $shop : null, 'plein') !== null;
+                $garde[$api] = ['a' => $a, 'le' => $now]; $change = true;
+            }
+            if (!$a) { $sans[$id] = true; }
+        }
+    }
+    if ($change) {
+        $garde = array_filter($garde, static fn ($g) => is_array($g) && ($g['le'] ?? 0) > $now - SF_AB_PHOTO_OUI);
+        try { socSettingPut($cle, ['p' => $garde], false); } catch (Throwable $e) { /* pas gardé : relu la prochaine fois */ }
+    }
+    return $sans;
+}
+
 /** GET produits : ce que les posts peuvent mettre en avant, et les fonds du visuel. */
 function sfAbProduits(string $shop): array
 {
     [$sources, $lus] = sfAbSources($shop);
     $https = static fn ($u) => is_string($u) && str_starts_with($u, 'https://') ? $u : null;
+    // Sans photo (12/12/2026) : montré en gris « pas de photo », pas cochable ; ni post prêt ni brief pour lui.
+    $sans = sfAbSansPhoto($shop, $sources);
     // Les promotions du réseau de chaque produit (11/12/2026) : n°, forme courte, dates, portée ; ni la mention ni le libellé
     // n'en sortent pour être réécrits — le serveur les relit à chaque aperçu.
     $promosLues = true;
@@ -488,7 +536,7 @@ function sfAbProduits(string $shop): array
             'du' => $x['du'] ?? null, 'au' => $x['au'] ?? null, 'detail' => mb_substr((string) ($x['description'] ?? ''), 0, 200)]
             + ($x['type'] === 'webshop' ? ['nombre' => (int) ($x['nombre'] ?? count($x['produits']))] : [])
             + ['produits' => array_map(static fn ($p) => ['id' => (string) $p['id'], 'nom' => (string) $p['nom'], 'nomNl' => (string) $p['nomNl'], 'prix' => (string) $p['prix'],
-                'photo' => $https($p['photo'] ?? null)] + ($x['type'] === 'webshop' ? ['rang' => $p['rang'] ?? null, 'promotions' => [], 'menus' => []]
+                'photo' => $https($p['photo'] ?? null)] + (isset($sans[(string) $p['id']]) ? ['sansPhoto' => true] : []) + ($x['type'] === 'webshop' ? ['rang' => $p['rang'] ?? null, 'promotions' => [], 'menus' => []]
                 : ['promotions' => $promos((string) $p['id']), 'menus' => $menus((string) $p['id'])]), $x['produits'])], $sources),
         'meilleures' => sfAbMeilleures($sources),
         'lus' => array_merge($lus, [['nom' => 'Promotions du réseau', 'lu' => $promosLues] + ($promosLues ? [] : ['detail' => 'illisibles pour l’instant']),
@@ -693,13 +741,18 @@ function sfAbPrets(string $shop, array $b): array
     foreach ($ids as $id) {
         if (!isset($permis[$id])) { throw new HttpError(422, 'Un produit coché n’est ni dans la gamme en cours, ni dans une campagne du réseau, ni au webshop de la boutique.'); }
     }
+    // Un produit sans photo (12/12/2026) : pas de post pour lui (le visuel aurait un vide au milieu) ; dans une catégorie
+    // entière, il passe son tour.
+    $sans = sfAbSansPhoto($shop, $sources);
+    $ids = array_values(array_filter($ids, static fn ($id) => !isset($sans[$id])));
     $ensembles = [];
     foreach ($gammesDem as $sid) {
         $x = array_values(array_filter($sources, static fn ($s) => (string) $s['id'] === $sid))[0] ?? null;
         if ($x === null) { throw new HttpError(422, 'Cette catégorie n’est plus au webshop de la boutique : relisez la liste.'); }
-        $ens = array_slice(array_map(static fn ($p) => (string) $p['id'], (array) $x['produits']), 0, 3);
+        $ens = array_slice(array_values(array_filter(array_map(static fn ($p) => (string) $p['id'], (array) $x['produits']), static fn ($id) => !isset($sans[$id]))), 0, 3);
         if (count($ens) >= 2) { $ensembles[] = [$x, $ens]; }
     }
+    if (!$ids && !$ensembles) { throw new HttpError(422, 'Aucun de ces produits n’a de photo, ni dans la médiathèque ni sur le webshop : ajoutez-en une dans la médiathèque de TF Buddy.'); }
     $nv = max(1, min(SF_AB_VARIATIONS_MAX, (int) ($b['variations'] ?? 2)));
     $exclure = array_flip(array_map('strval', array_filter((array) ($b['exclure'] ?? []), 'is_string')));
     // Les mises en page cochées (liste fermée) ; rien de reconnu : toutes.

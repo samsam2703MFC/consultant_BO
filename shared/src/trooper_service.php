@@ -24,6 +24,13 @@ declare(strict_types=1);
  * Dès qu'une requête porte l'en-tête X-Trooper-Jeton, le jeton SEUL décide (trooperRequete, accesRefus) : ni cookie ni
  * session ne prennent le relais. Faux ou vide : 401 ; bon mais route fermée à Trooper : 403 (trooperFerme).
  * GET /trooper/routes (jeton de Trooper seulement) rend trooperBibliotheque() : la bibliothèque des lectures, un objet JSON.
+ *
+ * Le jeton Bureaux (12/12/2026, lot 1 des bureaux) : un SECOND jeton, la clé commune `trooper_jeton_bureaux` d'erp_cles
+ * (tirée par `php shared/bin/trooper_jeton.php --bureaux`), présenté dans le même en-tête X-Trooper-Jeton. Il n'ouvre
+ * qu'une liste fermée (trooperBureauxPermise) : GET /stores, GET /trooper/bureaux, GET /trooper/bureaux/meta/{id},
+ * GET /trooper/bureaux/questionnaire/{id} et PUT /trooper/bureaux/meta/{id} (relier un lead à un magasin). Le jeton de
+ * Trooper garde exactement ses droits ; il lit aussi GET /trooper/bureaux* (une lecture), jamais le PUT. Si les deux clés
+ * rangées sont identiques (erreur de manipulation), l'en-tête vaut le jeton de Trooper et son seul droit : le PUT reste fermé.
  * Sans base dans ce fichier : erpCle() vient d'erp_cles.php, chargé avant par le routeur.
  */
 
@@ -66,6 +73,28 @@ function trooperJetonOk(): bool
     if ($h === '') { return false; }   // sans en-tête, erp_cles n'est pas lue
     $v = erpCle('trooper_jeton_service');
     return strlen($v) >= 32 && hash_equals($v, $h);
+}
+
+/**
+ * Le jeton Bureaux (12/12/2026, X-Trooper-Jeton) est-il le bon ? Même règles que trooperJetonOk (32 caractères au moins,
+ * temps constant), et toujours faux si la valeur rangée égale celle de trooper_jeton_service : deux jetons identiques
+ * n'ouvrent que les droits du jeton de Trooper.
+ */
+function trooperJetonBureauxOk(): bool
+{
+    $h = (string) ($_SERVER['HTTP_X_TROOPER_JETON'] ?? '');
+    if ($h === '') { return false; }
+    $v = erpCle('trooper_jeton_bureaux');
+    if (strlen($v) < 32 || hash_equals(erpCle('trooper_jeton_service'), $v)) { return false; }
+    return hash_equals($v, $h);
+}
+
+/** Les routes du jeton Bureaux (12/12/2026) : la liste fermée, `{id}` de 1 à 10 chiffres, aucune autre forme de chemin. */
+function trooperBureauxPermise(string $method, string $path): bool
+{
+    if ($method === 'GET' && ($path === '/stores' || $path === '/trooper/bureaux')) { return true; }
+    if ($method === 'GET' && preg_match('~^/trooper/bureaux/(meta|questionnaire)/[0-9]{1,10}$~D', $path)) { return true; }
+    return $method === 'PUT' && preg_match('~^/trooper/bureaux/meta/[0-9]{1,10}$~D', $path) === 1;
 }
 
 /**
@@ -121,10 +150,10 @@ function trooperExpurger(string $path, mixed $out): mixed
     return $masquer($out);
 }
 
-/** Le refus d'une requête de Trooper : 401 si son jeton est faux ou vide, 403 « route fermée à Trooper » s'il est bon. */
+/** Le refus d'une requête de Trooper : 401 si son jeton (de Trooper ou Bureaux) est faux ou vide, 403 « route fermée à Trooper » s'il est bon. */
 function trooperFerme(): array
 {
-    return trooperJetonOk()
+    return trooperJetonOk() || trooperJetonBureauxOk()
         ? [403, ['error' => 'acces', 'message' => 'route fermée à Trooper']]
         : [401, ['error' => 'auth', 'message' => 'jeton de Trooper refusé']];
 }
@@ -158,13 +187,34 @@ function trooperRoutesLecture(?string $fichier = null): array
 }
 
 /**
- * shared/bin/trooper_jeton.php : un jeton déjà rangé ne se remplace qu'avec `--remplacer` (R32). `$existant` : la valeur
- * rangée de trooper_jeton_service ('' : aucune) ; `$args` : les arguments du script. Le refus à afficher, ou null.
+ * Les arguments de shared/bin/trooper_jeton.php (12/12/2026) : seulement `--remplacer` et `--bureaux`, chacun au plus
+ * une fois. Une faute de frappe ne doit jamais faire tourner le jeton de Trooper à la place de celui des Bureaux.
+ * ['remplacer' => bool, 'bureaux' => bool], ou null si un argument est inconnu ou répété.
  */
-function trooperJetonRemplacementRefuse(string $existant, array $args): ?string
+function trooperJetonArgs(array $args): ?array
+{
+    $r = ['remplacer' => false, 'bureaux' => false];
+    foreach ($args as $a) {
+        $k = $a === '--remplacer' ? 'remplacer' : ($a === '--bureaux' ? 'bureaux' : null);
+        if ($k === null || $r[$k]) { return null; }
+        $r[$k] = true;
+    }
+    return $r;
+}
+
+/**
+ * shared/bin/trooper_jeton.php : un jeton déjà rangé ne se remplace qu'avec `--remplacer` (R32). `$existant` : la valeur
+ * rangée de `$cle` (trooper_jeton_service, ou trooper_jeton_bureaux avec --bureaux, 12/12/2026) ('' : aucune) ; `$args` : les arguments du script. Le refus à afficher, ou null.
+ */
+function trooperJetonRemplacementRefuse(string $existant, array $args, string $cle = 'trooper_jeton_service'): ?string
 {
     if ($existant === '' || in_array('--remplacer', $args, true)) { return null; }
-    return "Un jeton de Trooper est déjà rangé (trooper_jeton_service, dans erp_cles) : rien n'est changé.\n"
+    if ($cle === 'trooper_jeton_bureaux') {
+        return "Un jeton Bureaux est déjà rangé ($cle, dans erp_cles) : rien n'est changé.\n"
+            . "Le remplacer coupe seulement le lien des Bureaux (cockpit), jusqu'à ce que le nouveau jeton soit reporté dans la\n"
+            . "configuration de Trooper. Pour le remplacer : php shared/bin/trooper_jeton.php --bureaux --remplacer";
+    }
+    return "Un jeton de Trooper est déjà rangé ($cle, dans erp_cles) : rien n'est changé.\n"
         . "Le remplacer coupe Trooper du cockpit, du Marketing et du Social (les trois API lisent cette clé), jusqu'à ce que\n"
         . "le nouveau jeton soit reporté dans sa configuration. Pour le remplacer : php shared/bin/trooper_jeton.php --remplacer";
 }

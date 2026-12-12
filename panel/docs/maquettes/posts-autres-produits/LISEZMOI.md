@@ -68,6 +68,7 @@ prix, variations, posts prêts, calendrier, « Programmer ».
 | Le chat : « les croissants et les couques, sans prix » → cochés à droite, prix éteint, « Créer les 7 posts » | `code-3-par-le-chat.png` |
 | Le chat : « le pain » → l'agent demande (les trois plus vendus, « Toute la catégorie »), ce qui était coché reste | `code-4-l-agent-demande.png` |
 | Le brief : « Les produits » avec la gamme du moment, les meilleures ventes, une catégorie, « Choisissez pour moi » | `code-5-brief-produits.png` |
+| Un nom mal orthographié (12/12/2026, Sam : « canneloni ») : le produit au nom proche, dit et coché ; un clic le retire ; « Chercher un produit… » aussi | `code-6-nom-mal-orthographie.png` |
 
 - **Marketing** (`marketing/app/api/social/src/agentboutique.php`) : sources `webshop` (`sfAbWebshop`, groupes de
   catégorie ; catalogue v5 avec `groupe`), ventes 28 jours (`sfAbVentes`, `/shops/{s}/statistics/sales/product-category-groups`,

@@ -31,6 +31,12 @@ $GLOBALS['SOC_MTK_LISTE'] = $GLOBALS['SOC_MTK_LISTE'] ?? null;
 /** Les médias actifs d'un produit, lus une fois par appel ; [] si TF Buddy ne répond pas. */
 function socMtkListe(int $produit): array
 {
+    return socMtkLue($produit) ?? [];
+}
+
+/** Les médias actifs d'un produit, lus une fois par appel ; null si TF Buddy ne répond pas (pas lu n'est pas « aucun »). */
+function socMtkLue(int $produit): ?array
+{
     $memo = &$GLOBALS['SOC_MTK_MEMO'];
     $memo ??= [];
     if ($produit <= 0) { return []; }
@@ -39,7 +45,7 @@ function socMtkListe(int $produit): array
         $j = is_callable($GLOBALS['SOC_MTK_LISTE']) ? ($GLOBALS['SOC_MTK_LISTE'])($produit) : Tfb::get('/media-library?' . http_build_query(['product_id' => $produit, 'kind' => 'image']));
         $items = is_array($j['data']['items'] ?? null) ? $j['data']['items'] : (is_array($j['items'] ?? null) ? $j['items'] : []);
     } catch (Throwable $e) {
-        $items = [];
+        return $memo[$produit] = null;
     }
     return $memo[$produit] = array_values(array_filter($items, 'is_array'));
 }
