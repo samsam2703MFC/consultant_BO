@@ -38,6 +38,7 @@ par le numéro de téléphone et un SMS »)
   siège tant que l'interrupteur est éteint. Premier administrateur : la matrice par l'ancien mot de passe, ou
   `php shared/bin/connexion_admin.php "<mobile>" "<Nom>"` (seulement s'il n'y en a aucun ; `--force` en secours).
   Secours si les SMS ne partent plus : `php shared/bin/connexion_admin.php --debloquer` rétablit les anciennes connexions.
+  Depuis GitHub : action « Connexion commune — administrateur » (`etat` en lecture seule, `CREER`, `debloquer`).
 - **Relecture du 12/12/2026** : le lien du SMS ne suit jamais l'en-tête Host (cockpitUrl absolue, sinon `pil_api_url`) ;
   essais comptés avant la comparaison ; freins par numéro ET adresse (un inconnu ne bloque pas un consultant), trois codes
   vivants ; réponse avant le SMS (rien sur l'existence d'un compte) ; écritures `/acces/*` en JSON seulement ; codes des
