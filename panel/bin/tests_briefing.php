@@ -105,6 +105,9 @@ verifie('écran : pas de dégradé ni d’ombre', !preg_match('/gradient|box-sha
 verifie('écran : pas de 500/600', !preg_match('/font-weight:\s*(500|600)/', $css));
 verifie('écran : jamais « ☐ » en texte', !str_contains($js . $css, "\u{2610}"));
 verifie('écran : un champ par défi pour la suite (data-defi)', str_contains($js, 'data-defi'));
+verifie('écran : écriture des défis (POST /dashboard/briefing/defis)', str_contains($js, "'/dashboard/briefing/defis'"));
+verifie('écran : saisie limitée à 300 caractères', str_contains($js, 'maxlength="300"'));
+verifie('impression : boutons et formulaires de saisie masqués', preg_match('/@media print\s*\{.*\.brf-ed-btn.*\.brf-edit.*display:\s*none/s', $css) === 1);
 verifie('écran : partie indisponible dite', str_contains($js, 'Indisponible') && str_contains($js, 'indispo'));
 verifie('écran : marge inconnue = « marge à venir »', str_contains($js, 'marge à venir'));
 

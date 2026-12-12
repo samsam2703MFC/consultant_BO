@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-12T15:46:42Z",
+ "genere": "2026-12-12T15:49:20Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1652,13 +1652,34 @@
     "GET"
    ],
    "fichiers": [
-    "briefing.js:76"
+    "briefing.js:77"
    ],
    "magasin": true,
    "routes": [
     {
      "methodes": [
       "GET"
+     ],
+     "chemin": "/dashboard/briefing…",
+     "handler": "brfRoute",
+     "source": "panel/src/briefing.php:813",
+     "resume": "Le routeur du module : null si la route n'est pas la sienne."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/briefing/defis",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "briefing.js:309"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
      ],
      "chemin": "/dashboard/briefing…",
      "handler": "brfRoute",

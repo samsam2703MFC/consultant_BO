@@ -124,9 +124,30 @@
 .brf-pied span:last-child { white-space: nowrap; }
 .brf-attente { margin: auto; color: var(--muted); font-size: 13px; }
 
+/* --- l'écriture des défis (à l'écran seulement) : un petit formulaire flottant au-dessus du défi, hors de la mesure A4 --- */
+.brf-defi { position: relative; }
+.brf-defi .k { flex-wrap: wrap; justify-content: space-between; }
+.brf-ed-btn { height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+  font: inherit; font-size: 10px; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.brf-ed-btn:hover { border-color: var(--muted-2); }
+.brf-ed-btn:focus-visible, .brf-edit textarea:focus-visible, .brf-edit input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.brf-feuille.brf-edite { overflow: visible; }
+.brf-edit { position: absolute; z-index: 20; bottom: calc(100% + 6px); left: 0; width: 280px; box-sizing: border-box; padding: 12px; background: #fff;
+  border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-size: 11px; text-transform: none; letter-spacing: 0; }
+.brf-defi:last-child .brf-edit { left: auto; right: 0; }
+.brf-edit[hidden] { display: none; }
+.brf-edit label { display: block; margin: 0 0 4px; font-size: 10px; color: var(--muted); }
+.brf-edit textarea, .brf-edit input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 12px; }
+.brf-edit textarea { resize: vertical; min-height: 70px; }
+.brf-edit input { height: 30px; }
+.brf-ed-n { margin: 2px 0 8px; font-size: 10px; color: var(--muted); text-align: right; }
+.brf-ed-err { margin-top: 8px; font-size: 11px; color: #b3261e; }
+.brf-ed-act { display: flex; gap: 8px; margin-top: 10px; }
+
 /* --- Présenter : la feuille seule, agrandie à l'écran (plein écran) --- */
 .brf-racine:fullscreen { background: var(--chip); padding: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.brf-racine:fullscreen .brf-barre, .brf-racine:fullscreen .brf-err { display: none; }
+.brf-racine:fullscreen .brf-barre, .brf-racine:fullscreen .brf-err, .brf-racine:fullscreen .brf-ed-btn, .brf-racine:fullscreen .brf-edit { display: none; }
 .brf-racine:fullscreen .brf-cadre { overflow: visible; }
 .brf-racine:fullscreen .brf-feuille { zoom: var(--brf-zoom, 1); border: 0; }
 
@@ -139,6 +160,8 @@
   #dash:has(.brf-feuille) > *:not(.brf-racine) { display: none !important; }
   .brf-racine { padding: 0 !important; }
   .brf-barre, .brf-err { display: none !important; }
+  .brf-ed-btn, .brf-edit { display: none !important; }
+  .brf-feuille.brf-edite { overflow: hidden !important; }
   .brf-cadre { overflow: visible !important; }
   .brf-feuille { margin: 0 !important; border: 0 !important; zoom: 1 !important; }
 }

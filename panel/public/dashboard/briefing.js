@@ -65,6 +65,7 @@
   const st = {
     shop: null, api: '../api/cockpit', nomShop: '', aller: null, el: null,
     data: null, err: null, charge: false, date: null, seq: 0,
+    edit: null,   // la saisie ouverte : { cle, texte, cible, err, occupe }
   };
 
   /* --- la lecture --------------------------------------------------------------------------------------------- */
@@ -250,22 +251,72 @@
     google: { val: v => nf(v, 1), cible: v => nf(v, 1), muet: 'aucun avis', coul: 'var(--prize)' },
     articles: { val: v => nf(v, 2) + ' ' + pluriel(v, 'article', 'articles'), cible: v => nf(v, 2), muet: 'tickets non lus', coul: 'var(--green)' },
   };
-  function defi(q, ns) {
+  function defi(q, ns, ecrivable) {
     const u = UNITE[q.indicateur] || { val: v => nf(v, 2), cible: v => nf(v, 2), muet: 'pas de valeur', coul: 'var(--chart-real)' };
     const v = q.valeur, c = q.cible;
     const max = Math.max(v || 0, c || 0) * 1.04 || 1;
     const prog = `<div class="prog">${v != null && c != null ? `<i style="width:${Math.min(100, v / max * 100).toFixed(0)}%;background:${u.coul}"></i>` : ''}${c != null ? `<b style="left:${Math.min(99, c / max * 100).toFixed(0)}%"></b>` : ''}</div>`;
     const a = q.avant;
     const avant = a && a.texte ? `<div class="av" title="${esc(a.texte)}">S${ns} : ${a.valeur != null && a.cible != null ? `<span class="${a.valeur >= a.cible ? 'ok' : 'or'}">${u.val(a.valeur)} sur ${u.cible(a.cible)}</span> · ` : ''}« ${esc(a.texte)} »</div>` : '';
-    return `<div class="brf-defi" data-defi="${esc(q.cle)}"><div class="k">${esc(q.titre)}</div>
+    const e = st.edit && st.edit.cle === q.cle ? st.edit : null;
+    const bouton = ecrivable && !e ? `<button type="button" class="brf-ed-btn" data-brfecrire="${esc(q.cle)}">${q.texte ? 'Modifier' : 'Écrire notre réponse'}</button>` : '';
+    return `<div class="brf-defi" data-defi="${esc(q.cle)}"><div class="k"><span>${esc(q.titre)}</span>${bouton}</div>
       <div class="r brf-defi-texte">${q.texte ? esc(q.texte) : '<span class="brf-vide">À écrire en équipe ce lundi.</span>'}</div>
-      <div class="pl"><span>${v != null ? u.val(v) + ' en S' + ns : u.muet + ' en S' + ns}</span><span>${c != null ? 'défi : ' + u.cible(c) : 'défi à fixer'}</span></div>${prog}${avant}</div>`;
+      <div class="pl"><span>${v != null ? u.val(v) + ' en S' + ns : u.muet + ' en S' + ns}</span><span>${c != null ? 'défi : ' + u.cible(c) : 'défi à fixer'}</span></div>${prog}${avant}${e ? formulaire(q, e) : ''}</div>`;
+  }
+  /** Le petit formulaire d'un défi (à l'écran seulement) : le texte (300 signes), la cible facultative. */
+  function formulaire(q, e) {
+    const id = 'brf-ed-' + q.cle;
+    return `<form class="brf-edit" data-brfform="${esc(q.cle)}" novalidate>
+      <label for="${esc(id)}-t">Notre réponse · ${esc(q.titre)}</label>
+      <textarea id="${esc(id)}-t" name="texte" rows="4" maxlength="300">${esc(e.texte)}</textarea>
+      <div class="brf-ed-n"><span data-brfn="1">${e.texte.length}</span> / 300</div>
+      <label for="${esc(id)}-c">Cible (facultative, vide = celle du réseau)</label>
+      <input id="${esc(id)}-c" name="cible" type="number" inputmode="decimal" min="0" step="any" value="${esc(e.cible)}">
+      ${e.err ? `<div class="brf-ed-err" role="alert">${esc(e.err)}</div>` : ''}
+      <div class="brf-ed-act"><button type="submit" class="btn btn--sm btn--primary"${e.occupe ? ' disabled' : ''}>${e.occupe ? 'Enregistrement…' : 'Enregistrer'}</button>
+      <button type="button" class="btn btn--sm" data-brfannuler="1"${e.occupe ? ' disabled' : ''}>Annuler</button></div></form>`;
+  }
+  /** Les défis ne s'écrivent que pour la semaine en cours ou la suivante (la règle du serveur) : le lundi de la semaine
+   *  où ils se jouent doit être celui de cette semaine ou de la prochaine, à la date du jour de Bruxelles. */
+  function ecrivable(d) {
+    const sv = d && d.semaine && d.semaine.suivante && d.semaine.suivante.du;
+    if (!sv) { return false; }
+    const j = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());   // aaaa-mm-jj
+    const [a, m, jj] = j.split('-').map(Number);
+    const t = new Date(Date.UTC(a, m - 1, jj));
+    t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7));
+    const f = x => x.toISOString().slice(0, 10), lundi = f(t);
+    t.setUTCDate(t.getUTCDate() + 7);
+    return sv === lundi || sv === f(t);
+  }
+  function ouvrir(cle) {
+    const q = ((st.data && st.data.defis) || []).find(x => x.cle === cle);
+    if (!q) { return; }
+    st.edit = { cle, texte: q.texte || '', cible: q.texte && q.cible != null ? String(q.cible) : '', err: '', occupe: false };
+    rendre();
+    const t = st.el.querySelector('[data-brfform] textarea');
+    if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  }
+  function fermer() { if (st.edit && !st.edit.occupe) { st.edit = null; rendre(); } }
+  function enregistrer() {
+    const e = st.edit, d = st.data;
+    if (!e || e.occupe || !d) { return; }
+    const c = String(e.cible).trim().replace(',', '.');
+    if (c !== '' && !(Number(c) >= 0)) { e.err = 'La cible doit être un nombre.'; rendre(); return; }
+    e.occupe = true; e.err = ''; rendre();
+    const corps = { shop: st.shop, semaine: d.semaine.suivante.du, reponses: { [e.cle]: { texte: e.texte, cible: c === '' ? null : Number(c) } } };
+    fetch(st.api + '/dashboard/briefing/defis', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(corps) })
+      .then(r => r.json().catch(() => ({})).then(j => r.ok && j && j.ok ? j : Promise.reject(new Error((j && (j.error || j.message)) || ('HTTP ' + r.status)))))
+      .then(() => { if (st.edit === e) { st.edit = null; } charger(); })
+      .catch(x => { e.occupe = false; e.err = (x && x.message) || 'enregistrement impossible'; if (st.edit === e) { rendre(); } });   // le texte tapé reste
   }
   function defis(d) {
     const D = d.defis, ns = isoN(d.semaine.iso), nn = isoN(d.semaine.suivante.iso);
     const tete = question('cible', 'Nos défis de la semaine ' + nn, '<span class="rep m">on fait le point lundi prochain</span>');
     if (!Array.isArray(D)) { return `<div class="brf-bloc">${tete}<div>${motIndispo(D)}</div></div>`; }
-    return `<div class="brf-bloc">${tete}<div class="brf-defis" style="--brf-n:${Math.max(1, Math.min(4, D.length))}">${D.map(q => defi(q, ns)).join('')}</div></div>`;
+    const ok = ecrivable(d);
+    return `<div class="brf-bloc">${tete}<div class="brf-defis" style="--brf-n:${Math.max(1, Math.min(4, D.length))}">${D.map(q => defi(q, ns, ok)).join('')}</div></div>`;
   }
 
   function feuille(d) {
@@ -273,7 +324,7 @@
       return `<div class="brf-feuille"><div class="brf-attente">${st.err ? 'Le briefing n’a pas pu être lu.' : 'Lecture du briefing de la semaine…'}</div></div>`;
     }
     const mag = (d.entete && d.entete.magasin) || st.nomShop;
-    return `<div class="brf-feuille">${entete(d)}${mot(d)}${chiffres(d)}
+    return `<div class="brf-feuille${st.edit ? ' brf-edite' : ''}">${entete(d)}${mot(d)}${chiffres(d)}
       <div class="brf-rang">${trafic(d)}${clients(d)}</div>
       ${vendeuses(d)}${defis(d)}
       <div class="brf-pied"><span>${esc(mag)} · briefing du lundi ${dateLongue(d.semaine.suivante.du)} · chiffres du Cockpit (caisse TF Buddy) et de Google</span><span>Page 1 / 1</span></div></div>`;
@@ -316,20 +367,31 @@
   }
   document.addEventListener('fullscreenchange', zoomer);
   window.addEventListener('resize', zoomer);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && st.edit && st.el && st.el.isConnected && !st.edit.occupe) { ev.stopPropagation(); fermer(); }
+  }, true);
   if (document.fonts && document.fonts.ready) { document.fonts.ready.then(() => ajuster()); }
 
   function brancher() {
     const el = st.el;
     el.querySelectorAll('[data-brfpas]').forEach(b => b.addEventListener('click', () => {
       const P = (st.data && st.data.permises) || [], i = P.indexOf(st.date) + Number(b.getAttribute('data-brfpas'));
-      if (i >= 0 && i < P.length) { st.date = P[i]; charger(); }
+      if (i >= 0 && i < P.length) { st.date = P[i]; st.edit = null; charger(); }
     }));
     const s = el.querySelector('[data-brfsem]');
-    if (s) { s.addEventListener('change', () => { st.date = s.value; charger(); }); }
+    if (s) { s.addEventListener('change', () => { st.date = s.value; st.edit = null; charger(); }); }
     const p = el.querySelector('[data-brfimprimer]');
     if (p) { p.addEventListener('click', () => window.print()); }
     const f = el.querySelector('[data-brfpresenter]');
     if (f) { f.addEventListener('click', presenter); }
+    el.querySelectorAll('[data-brfecrire]').forEach(b => b.addEventListener('click', () => ouvrir(b.getAttribute('data-brfecrire'))));
+    el.querySelectorAll('[data-brfform]').forEach(fm => {
+      const t = fm.querySelector('textarea'), c = fm.querySelector('input[name="cible"]'), n = fm.querySelector('[data-brfn]');
+      t.addEventListener('input', () => { st.edit.texte = t.value; n.textContent = String(t.value.length); });
+      c.addEventListener('input', () => { st.edit.cible = c.value; });
+      fm.addEventListener('submit', ev => { ev.preventDefault(); enregistrer(); });
+      fm.querySelector('[data-brfannuler]').addEventListener('click', fermer);
+    });
   }
 
   /**
@@ -342,6 +404,11 @@
     if (!F || !F.clientHeight || !st.data) { return; }
     const deborde = () => F.scrollHeight > F.clientHeight;
     const rangs = [...F.querySelectorAll('.brf-vend tbody tr')], autres = F.querySelector('.brf-autres');
+    const ed = F.querySelector('.brf-edit');
+    if (ed) { ed.hidden = true; }   // la saisie flotte au-dessus de la feuille : elle ne compte pas dans la mesure
+    try { serrer(F, rangs, autres, deborde); } finally { if (ed) { ed.hidden = false; } }
+  }
+  function serrer(F, rangs, autres, deborde) {
     F.classList.remove('brf-serre1', 'brf-serre2');
     rangs.forEach(t => { t.hidden = false; });
     if (autres) { autres.hidden = true; }
