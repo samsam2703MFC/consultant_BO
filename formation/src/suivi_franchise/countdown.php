@@ -1236,7 +1236,7 @@ function countdown_route(string $method, string $path, array $user): ?array
                 $ok = smtp_send($email, strtr($t['objet'], $vars), strtr($t['corps'], $vars), $err);
                 $res['mail'] = $ok ? 'ok' : ($err ?: 'échec');
                 // Le fil du dossier (cockpit) et celui de la fiche (CRM, étiquette « Suivi franchisé »).
-                sf_fil((string) $pr['prospect'], 'email', strtr($t['objet'], $vars), strtr($t['corps'], $vars), $email, $ok ? 'envoye' : 'echec', $par);
+                sf_fil((string) $pr['prospect'], 'email', strtr($t['objet'], $vars), strtr($t['corps'], $vars), $email, $ok ? 'envoye' : 'echec', $par, 'sortant', ['Countdown']);
             }
         }
         if (!empty($b['sms'])) {
@@ -1309,7 +1309,15 @@ function cdn_signe(int $piece, int $projet, int $exp): string
 {
     // La clé du CRM, reprise telle quelle dans erp_cles (sf_cdn_cle, portail frm) : les liens déjà donnés restent bons.
     $cle = \erpCle('sf_cdn_cle');
-    if (strlen($cle) < 32) { $cle = bin2hex(random_bytes(32)); \erpCleEcrire('sf_cdn_cle', $cle, true, 'Suivi franchisé', 'frm'); }
+    if (strlen($cle) < 32) {
+        // Reprise pas encore faite : la clé du CRM (cdn_cle, portail rec, sinon commun) d'abord, une neuve à défaut.
+        foreach (['rec', 'commun'] as $portail) {
+            $c = trim((string) ((\erpClesLire(['cdn_cle'], $portail) ?? [])['cdn_cle']['valeur'] ?? ''));
+            if (strlen($c) >= 32) { $cle = $c; break; }
+        }
+        if (strlen($cle) < 32) $cle = bin2hex(random_bytes(32));
+        \erpCleEcrire('sf_cdn_cle', $cle, true, 'Suivi franchisé', 'frm');
+    }
     return substr(hash_hmac('sha256', "piece:$piece:$projet:$exp", $cle), 0, 40);
 }
 

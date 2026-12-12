@@ -337,9 +337,9 @@ function fmt_nom_propre(string $s): string
 /** Le formateur de chaque bloc pour ce candidat : retenu > réseau ; [n => ['nom', 'source']]. */
 function fmt_noms(string $prospect, ?array $reseau = null): array
 {
-    // Le formateur désigné pour CE dossier (for_fmt_designations) ; le défaut du réseau (Conditions du contrat du CRM)
-    // n'est pas lu ici : $reseau vide, sauf passé par l'appelant.
-    $reseau ??= [];
+    // Le formateur désigné pour CE dossier (for_fmt_designations), sinon le défaut du réseau (Conditions du contrat du
+    // CRM, rendu par GET equipe → reglages.formateursReseau ; fmt_reseau).
+    $reseau ??= fmt_reseau();
     $val = [];
     if ($d = sf_dossier($prospect)) {
         $st = db()->prepare('SELECT bloc, nom FROM for_fmt_designations WHERE dossier_id = ?');
@@ -353,6 +353,16 @@ function fmt_noms(string $prospect, ?array $reseau = null): array
         $d = fmt_nom_propre((string) ($reseau[$k] ?? ''));
         $out[$b['n']] = $r !== '' ? ['nom' => $r, 'source' => 'candidat'] : ($d !== '' ? ['nom' => $d, 'source' => 'reseau'] : ['nom' => '', 'source' => '']);
     }
+    return $out;
+}
+
+/** ['formateur_<n>' => nom] : les formateurs du réseau, gardés par le CRM (GET equipe → reglages.formateursReseau). */
+function fmt_reseau(): array
+{
+    require_once __DIR__ . '/qui.php';
+    $out = [];
+    $f = sf_reglages_crm()['formateursReseau'] ?? [];
+    if (is_array($f)) foreach ($f as $n => $nom) if ((int) $n > 0 && is_scalar($nom) && trim((string) $nom) !== '') $out['formateur_' . (int) $n] = trim((string) $nom);
     return $out;
 }
 
@@ -493,7 +503,7 @@ function fmt_etat_formation(string $prospect, ?array $vals = null, string $lang 
 /** L'écran « Application mobile » du CRM. */
 function fmt_suivi(): array
 {
-    $reseau = [];   // défaut du réseau : non lu (voir fmt_noms)
+    $reseau = fmt_reseau();   // défaut du réseau : celui du CRM (voir fmt_noms)
     $formateurs = [];
     foreach (db()->query('SELECT id, nom, email, token FROM for_fmt_formateurs ORDER BY nom') as $f) $formateurs[mb_strtolower((string) $f['nom'])] = $f;
     $cands = [];
@@ -778,7 +788,7 @@ function fmt_attestation_html(string $prospect): ?string
     $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     $date = fn ($d) => $d ? date('d/m/Y', strtotime((string) $d)) : '';
     $court = fn ($d) => $d ? date('d/m', strtotime((string) $d)) : '';
-    // Le représentant du franchiseur : réglage du suivi (sf.franchiseur_representant), sinon le défaut du CRM.
+    // Le représentant du franchiseur : réglage du CRM (GET equipe → reglages), sinon le défaut du CRM.
     $rep = trim((string) (setting('franchiseur_representant') ?? '')) ?: 'Monsieur Sam Verheyden';
     $rep = trim(preg_split('/,/', $rep)[0]);
     // N° : année et jour de la dernière validation + initiales (stable : réimprimer donne le même n°).
@@ -1024,7 +1034,7 @@ function fmt_porteur(string $t): ?array
 /** Les blocs qu'un formateur peut valider : [prospect => [n…]] (candidats suivis seulement). */
 function fmt_blocs_du_formateur(string $nom): array
 {
-    $reseau = [];   // défaut du réseau : non lu (voir fmt_noms)
+    $reseau = fmt_reseau();   // défaut du réseau : celui du CRM (voir fmt_noms)
     $out = [];
     foreach (fmt_candidats() as $p => $c) {
         foreach (fmt_noms($p, $reseau) as $n => $x) if ($x['nom'] !== '' && mb_strtolower($x['nom']) === mb_strtolower($nom)) $out[$p][] = $n;

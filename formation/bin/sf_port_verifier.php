@@ -8,7 +8,7 @@ declare(strict_types=1);
  *   php formation/bin/sf_port_verifier.php      (0 : rien ; 1 : chaque fichier et ligne qui en cite une)
  */
 
-const SF_TABLES_CRM = ['crm_candidates', 'crm_users', 'crm_stages', 'crm_doc_valeurs', 'crm_messages', 'crm_documents', 'crm_settings', 'crm_translations'];
+const SF_TABLES_CRM = ['crm_candidates', 'crm_users', 'crm_stages', 'crm_doc_valeurs', 'crm_messages', 'crm_documents', 'crm_settings', 'crm_translations', 'crm_cd_opportunities', 'crm_nl_cache'];
 
 $dossier = dirname(__DIR__) . '/src/suivi_franchise';
 $ko = 0;

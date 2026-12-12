@@ -328,14 +328,24 @@ function gd_regles(): array
 
 /**
  * Les documents du CRM d'un dossier (au CRM : legal_suivi et la table de ses documents) : la route d'intégration
- * `dossier-documents?cand=<id>` — {contratSigneLe, pieces: {sorte: {id, le, nom}}, documents: [{code, nom, le, id}]}
- * (et, s'ils y sont : docs {dip, contrat…}, remise, packLe). Lue une fois par requête ; CRM muet = [].
+ * `dossier-documents?cand=<id>` — {contratSigneLe, dipValide, remise, packLe, docs: {dip, contrat…},
+ * pieces: {sorte: {id, le, nom}}, documents: [{code, nom, le, id}]}. `$prelire` = les dossiers à lire d'un seul appel
+ * (`dossier-documents?cands=1,2,…` → {<id>: {…}}). Lu une fois par requête ; un CRM muet n'est tenté qu'une fois par
+ * requête (ensuite []). `$cand = -1` remet la mémoire à zéro (essais).
  */
-function gd_documents_crm(int $cand): array
+function gd_documents_crm(int $cand, array $prelire = []): array
 {
     static $memo = [];
-    if ($cand <= 0) return [];
-    return $memo[$cand] ??= (sf_crm('GET', 'dossier-documents?cand=' . $cand) ?? []);
+    static $muet = false;
+    if ($cand === -1) { $memo = []; $muet = false; return []; }
+    $ids = array_values(array_unique(array_filter(array_map('intval', array_merge($prelire, [$cand])), fn ($i) => $i > 0 && !array_key_exists($i, $memo))));
+    if ($ids && !$muet) {
+        $r = count($ids) > 1 ? sf_crm('GET', 'dossier-documents?cands=' . implode(',', $ids)) : sf_crm('GET', 'dossier-documents?cand=' . $ids[0]);
+        if ($r === null) $muet = true;
+        elseif (count($ids) > 1) foreach ($ids as $i) $memo[$i] = is_array($r[(string) $i] ?? $r[$i] ?? null) ? ($r[(string) $i] ?? $r[$i]) : [];
+        else $memo[$ids[0]] = is_array($r) ? $r : [];
+    }
+    return $cand > 0 ? ($memo[$cand] ?? []) : [];
 }
 
 /** Les derniers documents générés d'un candidat, par code de modèle : [code => [id, nom, le, lang]]. */
@@ -365,11 +375,14 @@ function gd_dossiers(): array
     foreach ($pdo->query('SELECT * FROM for_cdn_projets WHERE archive = 0') as $pr) $projets[(string) $pr['prospect']] = $pr;
     $formateurs = [];
     foreach ($pdo->query('SELECT nom, email, token, envoye_le FROM for_fmt_formateurs') as $f) $formateurs[mb_strtolower((string) $f['nom'])] = $f;
-    $reseau = [];   // défaut du réseau : non lu (voir fmt_noms)
+    $reseau = fmt_reseau();   // défaut du réseau : celui du CRM (voir fmt_noms)
     $guideCodes = ['guide-pre-ouverture', 'guide-pre-ouverture-annexe-1', 'guide-pre-ouverture-annexe-2', 'guide-formations-competences'];
     $out = [];
-    foreach ($pdo->query("SELECT id, cand_id, nom AS name, email, telephone AS phone, lang, ville AS zone, etape_idx AS stage_idx, etape_dates AS stage_dates,
-            signe_le, statut, motif FROM for_sf_dossiers ORDER BY nom") as $c) {
+    $lignes = $pdo->query("SELECT id, cand_id, nom AS name, email, telephone AS phone, lang, ville AS zone, etape_idx AS stage_idx, etape_dates AS stage_dates,
+            signe_le, statut, motif FROM for_sf_dossiers ORDER BY nom")->fetchAll();
+    // Un seul appel au CRM pour tous les dossiers affichés (dossier-documents?cands=…).
+    gd_documents_crm(0, array_map(fn ($c) => (int) $c['cand_id'], array_filter($lignes, fn ($c) => (string) $c['statut'] !== 'arrete')));
+    foreach ($lignes as $c) {
         $nom = (string) $c['name'];
         $abouti = (string) $c['statut'] === 'abouti';
         if ((string) $c['statut'] === 'arrete') continue;
@@ -404,7 +417,7 @@ function gd_dossiers(): array
         $out[] = [
             'nom' => $nom, 'email' => (string) $c['email'], 'telephone' => (string) ($c['phone'] ?? ''), 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'],
             'etape' => (int) $c['stage_idx'], 'etapeNom' => (string) ($stages[(int) $c['stage_idx']] ?? ''),
-            'dip' => ['genere' => (string) ($genere['dip'] ?? ''), 'remise' => (string) ($doc['remise'] ?? ''), 'valide' => '',
+            'dip' => ['genere' => (string) ($genere['dip'] ?? ''), 'remise' => (string) ($doc['remise'] ?? ''), 'valide' => (string) ($doc['dipValide'] ?? ''),
                 'signe' => (string) ($pieces['dip-docusign']['le'] ?? ''), 'accuse' => (string) ($pieces['dip-remise']['le'] ?? '')],
             'contrat' => ['genere' => (string) ($genere['contrat'] ?? ''), 'signe' => (string) ($pieces['contrat-docusign']['le'] ?? ($doc['contratSigneLe'] ?? '')),
                 'signeId' => (int) ($pieces['contrat-docusign']['id'] ?? 0), 'valide' => (string) ($c['signe_le'] ?? ''),

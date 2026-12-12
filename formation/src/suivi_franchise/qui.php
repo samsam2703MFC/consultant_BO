@@ -46,18 +46,37 @@ function sf_jeton_lire(string $jeton, ?int $maxVie = null): ?array
 
 /* ---- l'équipe ------------------------------------------------------------------------------------------------- */
 
-function sf_equipe_crm(): array
+/**
+ * La réponse du CRM à `GET equipe`, gardée 10 minutes (sf.equipe_cache) : {lu, equipe, reglages}. `reglages` =
+ * {leadMailTo, franchiseurRepresentant, formateursReseau: {n: nom}} — le CRM en reste la seule source. CRM muet : la
+ * dernière réponse gardée ; une réponse sans `reglages` (CRM d'avant) garde les derniers connus.
+ */
+function sf_crm_equipe_cache(): array
 {
     $c = json_decode((string) (setting('equipe_cache') ?? ''), true);
     $cache = is_array($c) && is_array($c['equipe'] ?? null) ? $c : null;
-    if ($cache !== null && (int) ($c['lu'] ?? 0) > time() - SF_EQUIPE_TTL) { return $cache['equipe']; }
+    if ($cache !== null && (int) ($c['lu'] ?? 0) > time() - SF_EQUIPE_TTL) { return $cache; }
     $r = sf_crm('GET', 'equipe');
-    if ($r === null) { return $cache['equipe'] ?? []; }          // CRM muet : la dernière liste gardée
+    if ($r === null) { return $cache ?? ['lu' => 0, 'equipe' => [], 'reglages' => []]; }   // CRM muet : la dernière réponse gardée
     $liste = array_is_list($r) ? $r : (is_array($r['equipe'] ?? null) ? $r['equipe'] : []);
     $u = is_array($r) && !array_is_list($r) ? trim((string) ($r['crmUrl'] ?? '')) : '';
     if ($u !== '' && setting('crm_public_url') !== $u) { setting_put('crm_public_url', $u); }
-    setting_put('equipe_cache', (string) json_encode(['lu' => time(), 'equipe' => $liste], JSON_UNESCAPED_UNICODE));
-    return $liste;
+    $reglages = !array_is_list($r) && is_array($r['reglages'] ?? null) ? $r['reglages'] : (is_array($cache['reglages'] ?? null) ? $cache['reglages'] : []);
+    $neuf = ['lu' => time(), 'equipe' => $liste, 'reglages' => $reglages];
+    setting_put('equipe_cache', (string) json_encode($neuf, JSON_UNESCAPED_UNICODE));
+    return $neuf;
+}
+
+function sf_equipe_crm(): array
+{
+    return sf_crm_equipe_cache()['equipe'];
+}
+
+/** Les réglages du CRM que le suivi lit (leadMailTo, franchiseurRepresentant, formateursReseau). */
+function sf_reglages_crm(): array
+{
+    $r = sf_crm_equipe_cache()['reglages'] ?? [];
+    return is_array($r) ? $r : [];
 }
 
 /** [{nom, email, telephone, fonction, source: 'crm'|'erp'}] : comptes du CRM ∪ consultants de l'ERP, sans doublon. */

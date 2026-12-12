@@ -13,7 +13,7 @@ require_once __DIR__ . '/socle.php';
  * Examens théoriques des candidats franchisés (26 nov. 2026, maquette docs/maquettes/examens-theoriques/).
  *
  * Les questions s'écrivent dans le portail de formation (Cockpit, formation/src/examens.php) ; le CRM les LIT
- * (GET /formation/examens/banque, jeton de service, copie gardée dans crm_nl_cache) et fait passer l'examen dans
+ * (ici : \ep_ex_banque() directement, même serveur) et fait passer l'examen dans
  * l'application du candidat (onglet Compétences, session du countdown) : tirage, correction, résultat — tout ici,
  * côté serveur. Le navigateur du candidat ne reçoit jamais une bonne réponse avant d'avoir répondu.
  *
@@ -279,7 +279,7 @@ function exm_note_fil(string $nom, int $essai, array $r, array $etat): void
     $tete = $etat['reussi'] ? "Examen théorique réussi (essai $essai)." : "Examen théorique, essai $essai : " . count($etat['aRefaire']) . ' thème(s) à refaire.';
     // Au fil du dossier (cockpit) et à celui de la fiche (CRM) : au CRM, msg_create (note, étiquette « Examen théorique »).
     try {
-        sf_fil($nom, 'note', $tete, $tete . "\n" . implode("\n", $lignes), '', null, 'Examen théorique');
+        sf_fil($nom, 'note', $tete, $tete . "\n" . implode("\n", $lignes), '', null, 'Examen théorique', 'sortant', ['Examen théorique']);
     } catch (\Throwable $e) { error_log('examen note : ' . $e->getMessage()); }
 }
 

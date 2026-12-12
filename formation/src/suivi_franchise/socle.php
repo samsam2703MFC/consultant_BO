@@ -29,9 +29,19 @@ function body(): array
 
 /* ---- réglages : toujours sous le préfixe « sf. » de ceo_app_setting ----------------------------------------------- */
 
+/** Les réglages que le CRM garde et que le suivi lit par l'API (GET equipe → reglages) : jamais copiés en « sf.* ». */
+const SF_REGLAGES_CRM = ['lead_mail_to' => 'leadMailTo', 'franchiseur_representant' => 'franchiseurRepresentant'];
+
 /** Un réglage du suivi (texte), ou null. Le CRM rend null pour une valeur absente ou vide. */
 function setting(string $key): ?string
 {
+    if (isset(SF_REGLAGES_CRM[$key])) {
+        require_once __DIR__ . '/qui.php';
+        $v = sf_reglages_crm()[SF_REGLAGES_CRM[$key]] ?? null;
+        if (is_array($v)) { $v = implode(', ', array_map('strval', $v)); }
+        $v = is_scalar($v) ? trim((string) $v) : '';
+        return $v !== '' ? $v : null;
+    }
     $v = \setting('sf.' . $key, null);
     if ($v === null || $v === '' || $v === false) { return null; }
     return is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE);
@@ -237,7 +247,7 @@ function sf_dossier(string $nom): ?array
  * Une trace au fil du dossier (for_sf_fil) ET au fil de la fiche du CRM (`POST fil`, étiquette « Suivi franchisé ») :
  * le CRM écrivait dans sa messagerie. Rien si le dossier est inconnu ; un CRM muet ne bloque rien.
  */
-function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant'): void
+function sf_fil(string $prospect, string $canal, string $objet, string $texte, string $a = '', ?string $statut = null, string $par = '', string $sens = 'sortant', array $tags = []): void
 {
     $d = sf_dossier($prospect);
     if ($d === null) { return; }
@@ -245,7 +255,8 @@ function sf_fil(string $prospect, string $canal, string $objet, string $texte, s
         db()->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, a, statut, par) VALUES (?,?,?,?,?,?,?,?)')
             ->execute([(int) $d['id'], $sens, $canal, mb_substr($objet, 0, 255), $texte, $a !== '' ? mb_substr($a, 0, 190) : null, $statut, $par !== '' ? mb_substr($par, 0, 160) : null]);
     } catch (\Throwable $e) { error_log('suivi franchisé : fil — ' . $e->getMessage()); }
-    try { sf_crm('POST', 'fil', ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par]); }
+    try { sf_crm('POST', 'fil', ['cand' => (int) $d['cand_id'], 'canal' => $canal, 'objet' => $objet, 'texte' => $texte, 'a' => $a, 'par' => $par,
+        'tags' => array_values(array_filter(array_map(fn ($t) => trim((string) $t), $tags), fn ($t) => $t !== ''))]); }
     catch (\Throwable $e) { error_log('suivi franchisé : fil du CRM — ' . $e->getMessage()); }
 }
 

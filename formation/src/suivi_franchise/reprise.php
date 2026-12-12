@@ -82,19 +82,25 @@ function sf_reprise(bool $ecrire): array
         $actif = setting('actif') === '1';
         $dejaEtapes = $actif && (int) $q('SELECT COUNT(*) n FROM for_sf_etapes')[0]['n'] > 0;
         if (!$actif && $ecrire) { $pdo->exec('DELETE FROM for_sf_etapes'); }
+        // Toutes les traductions NL / EN du CRM (relues ou non : origine, texte source et auteur gardés), clé = l'empreinte
+        // du français, la même des deux côtés. Jamais par-dessus une traduction déjà là ; tant que le suivi n'est pas actif,
+        // une reprise rejouée ajoute celles apparues depuis ; une fois actif, seulement à la toute première reprise.
+        if (!$actif || setting('reprise_2026_12') === null) {
+            $deja = [];
+            foreach ($q('SELECT h, lang FROM for_sf_traductions') as $t) { $deja[$t['h'] . '|' . $t['lang']] = true; }
+            $ins = $pdo->prepare('INSERT IGNORE INTO for_sf_traductions (h, lang, src, txt, origine, par) VALUES (?,?,?,?,?,?)');
+            foreach ($q("SELECT src_hash, lang, src, txt, origin, updated_by FROM crm_translations WHERE lang IN ('nl', 'en') AND txt IS NOT NULL AND txt <> ''") as $t) {
+                if (isset($deja[$t['src_hash'] . '|' . $t['lang']])) { continue; }
+                $deja[$t['src_hash'] . '|' . $t['lang']] = true;
+                if ($ecrire) {
+                    $ins->execute([(string) $t['src_hash'], (string) $t['lang'], $t['src'], (string) $t['txt'], mb_substr((string) ($t['origin'] ?: 'ia'), 0, 10),
+                        $t['updated_by'] !== null ? mb_substr((string) $t['updated_by'], 0, 160) : null]);
+                }
+                $b['traductions']++;
+            }
+        }
         foreach (array_slice($stages, $sig + 1, null, false) as $pos => $s) {
             $b['etapes']++;
-            $textes = [(string) $s['name'], (string) $s['email_subject'], (string) $s['email_body'], (string) $s['sms_body']];
-            foreach ($textes as $fr) {
-                if (trim($fr) === '') { continue; }
-                foreach (['nl', 'en'] as $lang) {
-                    foreach ($q('SELECT txt, origin, updated_by, src FROM crm_translations WHERE src_hash = ? AND lang = ?', [tr_hash($fr), $lang]) as $t) {
-                        if (tr_lookup($pdo, $fr, $lang) !== null) { continue; }
-                        if ($ecrire) { tr_store($pdo, $fr, $lang, (string) $t['txt'], (string) $t['origin'], $t['updated_by'] !== null ? (string) $t['updated_by'] : null); }
-                        $b['traductions']++;
-                    }
-                }
-            }
             if ($dejaEtapes || !$ecrire) { continue; }
             $noms = [];
             foreach (sf_reprise_json($s['owner_ids']) as $id) { if (isset($users[(int) $id])) { $noms[] = $users[(int) $id]; } }
