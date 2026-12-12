@@ -569,7 +569,7 @@ function cdn_projet_creer(string $prospect, string $par, array $o = []): array
     $cand = $c->fetch() ?: [];
     $opp = (int) ($o['oppId'] ?? 0) ?: ((int) ($cand['opp_id'] ?? 0) ?: null);
     $ville = '';
-    if ($opp) { $o = $pdo->prepare('SELECT city FROM crm_cd_opportunities WHERE id = ?'); $o->execute([$opp]); $ville = trim((string) ($o->fetchColumn() ?: '')); }
+    if ($opp) { $qo = $pdo->prepare('SELECT city FROM crm_cd_opportunities WHERE id = ?'); $qo->execute([$opp]); $ville = trim((string) ($qo->fetchColumn() ?: '')); }
     if ($ville === '') $ville = trim(explode('—', (string) ($cand['zone'] ?? ''))[0]);
     $nom = trim((string) ($o['nom'] ?? '')) ?: "L'Atelier By" . ($ville !== '' ? ' ' . $ville : ' — ' . $prospect);
     $consultant = trim((string) ($o['consultant'] ?? '')) ?: $par;
