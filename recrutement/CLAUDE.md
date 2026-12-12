@@ -4357,7 +4357,25 @@
   Le complément signé de la période 3 (relecture du DIP, pièce `dip-complement`) n'est plus appelé « annexe 19 » (c'est
   « Créer sa société ») : un document à part, « complément au DIP signé par les parties » (avant / après) — mention de
   la version adaptée (`mentionRevision`, FR / NL) et textes de l'assistant franchisé.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (68) + `DIP_ANCIENS`
+- **Version 69 : relecture du néerlandais du DIP et du contrat** (client, 12 déc. 2026 : « relis aussi le DIP et le contrat
+  en néerlandais ») — relu en neuf morceaux face au français (`dip_nl_2026_10.php`, `dip` et `dip-annexe-7`) : contresens
+  (« negeren » → zich niet kunnen beroepen op onwetendheid, « burgerlijke stand » → burgerlijke staat, « tussentijdse
+  beheerssaldi » → tussenresultaten, « punctueel », « onder diens verantwoordelijkheid »), calques (« verbiedt zich »,
+  « Bevoorrading in », « in de loop van inschrijving », « zich voordoen als of »), l'abréviation française « DCP » →
+  persoonsgegevens, et un seul terme partout : opzeggingstermijn, erkende leveranciers (pas « gerefereerde »), referencering
+  / referenceringscentrale, raambevoorradingsvoorwaarden, aangetekende brief met ontvangstbewijs, deze Overeenkomst (pas
+  « onderhavige overeenkomst »), einde van de uitwerking / ophoudt uitwerking te hebben, informaticabijstand, Producten die
+  in ongewijzigde staat worden doorverkocht, Franstalige ondernemingsrechtbank, ontwerper (maître d'œuvre). **Les articles du
+  contrat cités par le DIP reprennent mot pour mot le néerlandais du contrat** (alignement bloc à bloc : même français → même
+  néerlandais ; 100 blocs). Annexes 10, 19, 20 : mêmes termes. Français : le DIP citait encore l'ANCIEN article 12.1.1 (avant
+  v50 : tout « sans mise en demeure ») — il cite la version du contrat (fraude et problème sanitaire sans mise en demeure, le
+  reste après quinze jours ouvrables) ; coquilles du contrat corrigées (Charte Graphique, Services, « endéans le délai prévu
+  de quinze (15) jours », durée de la formation, soient investis, reprendre, en euros, neuf (9) ans, montant de la
+  redevance). Restent à trancher (avocat) : la citation des art. X.26 à X.28 WER (à reprendre du texte officiel), « qualité
+  de commerçant » (notion disparue en 2018), « article 11 (Cession du Contrat) » (l'article 11 s'intitule Agrément –
+  Préemption), « redevance marketing / publicitaire » (8.2.3), « Prestations » (une fois), le renvoi « point 2-2 » des
+  dirigeants (2-1). Toujours à faire relire par un juriste néerlandophone.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (69) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
