@@ -577,6 +577,11 @@ $code = 'require ' . var_export(__DIR__ . '/../../shared/src/erp_cles.php', true
 ";';
 exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' ' . escapeshellarg(json_encode($cas)) . ' 2>&1', $eo);
 $v('routes : vraie erpRouteIntegration — chaque chemin d\'intégration admis, session et suffixes refusés', implode('', $eo) === str_repeat('.', count($cas)), implode(' | ', $eo));
+// PUT /parametres/{clé} (shared/src/writes.php, wr_param_put) refuse les réglages sf.* : processus à part (writes.php définit body()).
+$code = 'require ' . var_export(__DIR__ . '/../../shared/src/writes.php', true) . '; foreach (["sf.actif", "SF.crm_public_url", "sf.reprise_2026_12"] as $k) { $r = @wr_param_put($k); echo ($r["error"] ?? "") === "reglage_reserve" ? "." : "X$k "; }';
+$eo = [];
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>/dev/null', $eo);
+$v('routes : PUT /parametres refuse les réglages sf.* (reglage_reserve)', implode('', $eo) === '...', implode(' | ', $eo));
 $I = '/formation/suivi-franchise/integration/dossiers';
 $GLOBALS['JETON_OK'] = false; http_response_code(200);
 $r = sfRouteIntegration('POST', $I);

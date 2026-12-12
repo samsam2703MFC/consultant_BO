@@ -1172,6 +1172,13 @@ function wr_fb_ecart_patch(string $postId, int $ecartId): array
 /** PUT /parametres/{key} — seuils, modèles d'email, templates de projet. */
 function wr_param_put(string $key): array
 {
+    // Les réglages du Suivi franchisé (sf.*) ne s'écrivent que par leur module (reprise, sf_activer) : jamais par cette
+    // route générique, ouverte en mode « ouvert » — sinon n'importe qui allumerait le module (sf.actif) ou changerait
+    // l'adresse des liens envoyés aux franchisés (sf.crm_public_url).
+    if (str_starts_with(strtolower($key), 'sf.')) {
+        http_response_code(403);
+        return ['error' => 'reglage_reserve', 'message' => 'Ce réglage appartient au Suivi franchisé : il ne s’écrit pas ici.'];
+    }
     $b = body();
     // Le modèle de charges vaut pour TOUT le réseau : un taux de loyer à 7 %
     // est le même à Corbais et à Halle, seul le chiffre d'affaires diffère. Il
