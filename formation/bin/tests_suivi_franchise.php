@@ -292,6 +292,7 @@ $netto();
 // --- qui agit, l'équipe, le client du CRM ---------------------------------------------------------------------------
 function ep_consultants(): array { return $GLOBALS['ERP_CONS']; }
 function accesIdentiteConsole(): ?array { return $GLOBALS['CONSOLE'] ?? null; }
+define('SF_TESTS', true);
 require_once __DIR__ . '/../src/suivi_franchise/qui.php';
 $GLOBALS['CLES']['erp_jeton_service'] = 'jeton-test';
 $GLOBALS['CRM_REP'] = [['nom' => 'Pierre B.', 'email' => 'PB@x.be']];
@@ -309,7 +310,8 @@ $v('qui : CRM muet, dernière liste gardée', $eq[0]['nom'] === 'Ancien' && coun
 $GLOBALS['CRM_REP'] = ['crmUrl' => 'https://crm.x.be', 'equipe' => [['nom' => 'Zoé', 'email' => 'z@x.be']]];
 $eq = SuiviFranchise\sf_equipe();
 $v('qui : cache périmé relu, adresse du CRM gardée', $eq[0]['nom'] === 'Zoé' && ($GLOBALS['REGL']['sf.crm_public_url'] ?? '') === 'https://crm.x.be');
-$v('qui : sf_crm_url', SuiviFranchise\sf_crm_url() === 'https://crm.x.be');
+$n = count($GLOBALS['CRM_APPELS']); $GLOBALS['CRM_REP'] = null;
+$v('qui : sf_crm_url, CRM muet + valeur gardée => valeur, zéro appel', SuiviFranchise\sf_crm_url() === 'https://crm.x.be' && count($GLOBALS['CRM_APPELS']) === $n);
 $GLOBALS['ERP_CONS'] = [['nom' => 'Sans mail', 'email' => null]]; $GLOBALS['CRM_REP'] = [['nom' => 'sans MAIL', 'email' => '']];
 $GLOBALS['REGL']['sf.equipe_cache'] = '';
 $v('qui : sans e-mail, dédoublonné par nom', count(SuiviFranchise\sf_equipe()) === 1);
@@ -336,9 +338,35 @@ $GLOBALS['CONSOLE'] = ['role' => 'siege', 'nom' => 'Nadia K.'];
 $v('qui : console du siège => Consultant', SuiviFranchise\sf_qui() === ['nom' => 'Nadia K.', 'fonction' => 'Consultant']);
 $sans(); $_SERVER['HTTP_REFERER'] = 'https://x.be/formation/index.html';
 $v('qui : arrivée par le portail Formation', SuiviFranchise\sf_qui() === ['nom' => 'Siège', 'fonction' => 'Formation']);
-$sans(); unset($GLOBALS['SF_CRM_FAUX'], $GLOBALS['REGL']['sf.equipe_cache'], $GLOBALS['REGL']['sf.crm_public_url']);
+// priorité du ?de= sur le cookie
+$sans(); SuiviFranchise\sf_cookie_poser('Pierre B.', 'Recrutement & développement');
+$_GET['de'] = SuiviFranchise\sf_jeton_faire('Nadia K.', 'Consultant', time() + 300); $avant = $_COOKIE['sf_qui'];
+$v('qui : ?de= valide l\'emporte sur le cookie, cookie reposé', SuiviFranchise\sf_qui()['nom'] === 'Nadia K.' && $_COOKIE['sf_qui'] !== $avant && SuiviFranchise\sf_jeton_lire($_COOKIE['sf_qui'])['nom'] === 'Nadia K.');
+unset($_GET['de']);
+// signature forgée, de façon déterministe
+$sans(); $j = SuiviFranchise\sf_jeton_faire('A', 'B', time() + 300); $der = substr($j, -1);
+$forge = substr($j, 0, -1) . ($der === '0' ? '1' : '0');
+$v('qui : signature forgée refusée', SuiviFranchise\sf_jeton_lire($j) !== null && SuiviFranchise\sf_jeton_lire($forge) === null);
+// charge utile modifiée, signature d'origine
+[$ch, $sg] = explode('.', $j);
+$ch2 = SuiviFranchise\sf_b64u(json_encode(['nom' => 'Autre', 'fonction' => 'B', 'exp' => time() + 300]));
+$v('qui : charge modifiée refusée', SuiviFranchise\sf_jeton_lire($ch2 . '.' . $sg) === null);
+// clé de service vide : tout est refusé
+$GLOBALS['CLES']['erp_jeton_service'] = '';
+$v('qui : clé de service vide, tout refusé', SuiviFranchise\sf_jeton_lire($j) === null);
+$GLOBALS['CLES']['erp_jeton_service'] = 'jeton-test';
+// un jeton ?de= (10 min) pris comme cookie ne vaut que jusqu'à son exp
+$court = SuiviFranchise\sf_jeton_faire('C', '', time() + 300); $_COOKIE['sf_qui'] = $court;
+$v('qui : jeton court en cookie valide avant son exp', SuiviFranchise\sf_qui()['nom'] === 'C');
+$_COOKIE['sf_qui'] = SuiviFranchise\sf_jeton_faire('C', '', time() - 1);
+$v('qui : jeton court en cookie expiré refusé', SuiviFranchise\sf_qui()['nom'] === 'Siège');
+$sans();
+unset($GLOBALS['SF_CRM_FAUX'], $GLOBALS['REGL']['sf.equipe_cache'], $GLOBALS['REGL']['sf.crm_public_url']);
 $GLOBALS['CLES']['rec_api_url'] = '';
 $v('qui : sf_crm sans adresse => null', SuiviFranchise\sf_crm('POST', 'x', ['a' => 1]) === null);
+$GLOBALS['CLES']['rec_api_url'] = 'http://evil.be/api';
+$v('qui : sf_crm refuse un rec_api_url non https', SuiviFranchise\sf_crm('GET', 'equipe') === null);
+$GLOBALS['CLES']['rec_api_url'] = '';
 $GLOBALS['CLES']['erp_jeton_service'] = '';
 
 echo "\n$ok ok, $ko KO\n";

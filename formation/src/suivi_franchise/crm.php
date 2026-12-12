@@ -11,18 +11,23 @@ namespace SuiviFranchise;
 /**
  * Un appel à `rec_api_url` + `/v1/integration/recrutement/<ressource>`. Rend la réponse décodée, ou null si le CRM
  * est muet (adresse ou jeton absents, réseau, HTTP ≠ 2xx, réponse illisible) — journalisé.
- * `$GLOBALS['SF_CRM_FAUX']` (un callable) remplace l'appel réseau : essais seulement.
+ * `$GLOBALS['SF_CRM_FAUX']` (un callable) remplace l'appel réseau, seulement si la constante SF_TESTS est définie.
  */
 function sf_crm(string $methode, string $ressource, ?array $corps = null): ?array
 {
     $methode = strtoupper($methode);
-    if (isset($GLOBALS['SF_CRM_FAUX']) && is_callable($GLOBALS['SF_CRM_FAUX'])) {
+    if (defined('SF_TESTS') && isset($GLOBALS['SF_CRM_FAUX']) && is_callable($GLOBALS['SF_CRM_FAUX'])) {
         $r = ($GLOBALS['SF_CRM_FAUX'])($methode, $ressource, $corps);
         return is_array($r) ? $r : null;
     }
     $base = rtrim(\erpCle('rec_api_url'), '/');
     $tok = \erpCle('erp_jeton_service');
     if ($base === '' || $tok === '' || !preg_match('#^https?://#i', $base)) { return null; }
+    $hote0 = strtolower((string) (parse_url($base, PHP_URL_HOST) ?? ''));
+    if (!preg_match('#^https://#i', $base) && !in_array($hote0, ['127.0.0.1', 'localhost'], true)) {
+        error_log('suivi franchisé : CRM refusé, rec_api_url n\'est pas en https');
+        return null;
+    }
     $url = $base . '/v1/integration/recrutement/' . ltrim($ressource, '/');
     $json = $corps !== null ? json_encode($corps, JSON_UNESCAPED_UNICODE) : null;
     $essai = static function (string $u, array $opts = []) use ($methode, $tok, $json): array {
@@ -50,14 +55,15 @@ function sf_crm(string $methode, string $ressource, ?array $corps = null): ?arra
     return $d;
 }
 
-/** L'adresse publique du CRM, rendue par `equipe` et gardée dans `sf.crm_public_url` ('' tant qu'inconnue). */
+/**
+ * L'adresse publique du CRM, gardée dans `sf.crm_public_url` ('' tant qu'inconnue). Jamais d'appel réseau à chaque
+ * invocation : la valeur gardée d'abord ; sinon la lecture de l'équipe (en cache 10 minutes) la pose.
+ */
 function sf_crm_url(): string
 {
-    $r = sf_crm('GET', 'equipe');
-    $u = is_array($r) ? trim((string) ($r['crmUrl'] ?? '')) : '';
-    if ($u !== '' && preg_match('#^https?://#i', $u)) {
-        if (setting('crm_public_url') !== $u) { setting_put('crm_public_url', $u); }
-        return $u;
-    }
+    $u = (string) (setting('crm_public_url') ?? '');
+    if ($u !== '') { return $u; }
+    require_once __DIR__ . '/qui.php';
+    sf_equipe_crm();
     return (string) (setting('crm_public_url') ?? '');
 }

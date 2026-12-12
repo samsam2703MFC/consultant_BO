@@ -17,17 +17,17 @@ const SF_DE_MAX = 600;              // ?de= vit 10 minutes au plus
 function sf_b64u(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
 function sf_b64u_dec(string $s): string { return (string) base64_decode(strtr($s, '-_', '+/'), true); }
 
-function sf_signer(string $nom, string $fonction, int $exp): string
+/** La signature porte sur la charge utile base64url telle qu'elle voyage. */
+function sf_signer(string $charge): string
 {
-    $cle = \erpCle('erp_jeton_service');
-    return hash_hmac('sha256', $nom . '|' . $fonction . '|' . $exp, $cle);
+    return hash_hmac('sha256', $charge, \erpCle('erp_jeton_service'));
 }
 
 /** Un jeton « base64url(json{nom,fonction,exp}).hmac », ou rien. */
 function sf_jeton_faire(string $nom, string $fonction, int $exp): string
 {
-    return sf_b64u((string) json_encode(['nom' => $nom, 'fonction' => $fonction, 'exp' => $exp], JSON_UNESCAPED_UNICODE))
-        . '.' . sf_signer($nom, $fonction, $exp);
+    $charge = sf_b64u((string) json_encode(['nom' => $nom, 'fonction' => $fonction, 'exp' => $exp], JSON_UNESCAPED_UNICODE));
+    return $charge . '.' . sf_signer($charge);
 }
 
 /** Lit un jeton signé ; null s'il est faux, expiré, ou (`$maxVie`) trop lointain. */
@@ -37,7 +37,7 @@ function sf_jeton_lire(string $jeton, ?int $maxVie = null): ?array
     [$p, $sig] = explode('.', $jeton);
     $d = json_decode(sf_b64u_dec($p), true);
     if (!is_array($d) || !is_string($d['nom'] ?? null) || !is_string($d['fonction'] ?? null) || !is_int($d['exp'] ?? null)) { return null; }
-    if (!hash_equals(sf_signer($d['nom'], $d['fonction'], $d['exp']), $sig)) { return null; }
+    if (!hash_equals(sf_signer($p), $sig)) { return null; }
     $now = time();
     if ($d['exp'] <= $now || ($maxVie !== null && $d['exp'] > $now + $maxVie)) { return null; }
     if (trim($d['nom']) === '') { return null; }
@@ -98,13 +98,13 @@ function sf_cookie_poser(string $nom, string $fonction): void
 /** @return array{nom: string, fonction: string} */
 function sf_qui(): array
 {
-    // 1) le cookie signé
-    if (is_string($_COOKIE[SF_QUI_COOKIE] ?? null) && ($c = sf_jeton_lire($_COOKIE[SF_QUI_COOKIE], SF_QUI_JOURS * 86400 + 60)) !== null) { return $c; }
-    // 2) le lien signé posé par le CRM
+    // 1) le lien signé posé par le CRM l'emporte : c'est d'où l'on vient
     if (is_string($_GET['de'] ?? null) && ($d = sf_jeton_lire($_GET['de'], SF_DE_MAX)) !== null) {
         sf_cookie_poser($d['nom'], $d['fonction']);
         return $d;
     }
+    // 2) le cookie signé
+    if (is_string($_COOKIE[SF_QUI_COOKIE] ?? null) && ($c = sf_jeton_lire($_COOKIE[SF_QUI_COOKIE], SF_QUI_JOURS * 86400 + 60)) !== null) { return $c; }
     // 3) la console de l'ERP : seulement un compte du siège
     if (function_exists('accesIdentiteConsole')) {
         $id = \accesIdentiteConsole();
