@@ -524,15 +524,17 @@
       "theme": "Le Formateur de Trooper : dans le lecteur vidéo du dashboard, la Médiathèque et le Manuel opératoire de la tablette",
       "id": "art-formateur",
       "sources": [
-        "2788706f",
-        "28fdf59d",
-        "d1212999",
-        "b35afa15",
+        "2788706ff Catalogue des manuels : le Formateur de Trooper dans la Médiathèque et le Manuel opératoire",
+        "28fdf59d2 Dashboard : le Formateur de Trooper à côté de la vidéo du lecteur",
+        "d1212999e Tablette : le Formateur dans Manuel › Manuel opératoire, en français ou en néerlandais",
+        "b35afa15c Formateur : captures et vérifications du code, mise en ligne",
         "2026-12-04T18:31:51Z",
         "2026-12-04T19:07:58Z"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-05"
+      "etat": "redige",
+      "proposeLe": "2026-12-05",
+      "fichier": "data/formation/nouveautes/art-formateur.json",
+      "redigeLe": "2026-12-12"
     },
     {
       "n": 27,
@@ -2172,6 +2174,15 @@
         "2026-12-11T06:44:08Z",
         "2026-12-11T07:20:10Z",
         "2026-12-11T07:27:15Z"
+      ],
+      "le": "2026-12-12"
+    },
+    {
+      "code": "0.0.67",
+      "titre": "Le dashboard : les vidéos d’instruction",
+      "change": "le lecteur porte le Formateur de Trooper dans une colonne à droite de la vidéo (décrit dans le thème 26) ; le lien de l’écran s’appelle « Voir dans la médiathèque ↗ », l’article dit « Toute la vidéothèque ↗ » (04/12)",
+      "sources": [
+        "28fdf59d2"
       ],
       "le": "2026-12-12"
     }
