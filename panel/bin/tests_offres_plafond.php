@@ -30,6 +30,8 @@ $GLOBALS['corps'] = [];
 $GLOBALS['identite'] = null;
 $GLOBALS['erp'] = [];         // les offres brutes de TF Buddy : id => OfferRecord
 $GLOBALS['erpEcrit'] = [];
+$GLOBALS['erpPanne'] = false;  // TF Buddy injoignable : toute lecture rend le code 0
+$GLOBALS['erpMeta'] = null;    // la liste des offres rendue par pages : {data, meta}
 
 final class Db
 {
@@ -50,8 +52,9 @@ final class Db
             if ($q === 'SELECT * FROM panel_offre_accord WHERE shop_id = ? ORDER BY id') {
                 return array_values(array_filter($A, static fn ($r) => $r['shop_id'] === (string) $p[0]));
             }
-            if (str_starts_with($q, 'SELECT * FROM panel_offre_accord WHERE etat = ? ORDER BY demande_le, id')) {
-                return self::tri(array_values(array_filter($A, static fn ($r) => $r['etat'] === $p[0])), static fn ($a, $b) => [$a['demande_le'], $a['id']] <=> [$b['demande_le'], $b['id']]);
+            if (str_starts_with($q, 'SELECT * FROM panel_offre_accord WHERE etat = ? AND pct > ? ORDER BY demande_le, id')) {
+                return self::tri(array_values(array_filter($A, static fn ($r) => $r['etat'] === $p[0] && (float) $r['pct'] > (float) $p[1])),
+                    static fn ($a, $b) => [$a['demande_le'], $a['id']] <=> [$b['demande_le'], $b['id']]);
             }
             if (str_starts_with($q, 'SELECT * FROM panel_offre_accord WHERE etat IN (?, ?) AND decide_le >= ? ORDER BY decide_le DESC, id DESC')) {
                 return self::tri(array_values(array_filter($A, static fn ($r) => in_array($r['etat'], [$p[0], $p[1]], true) && (string) $r['decide_le'] >= $p[2])),
@@ -67,10 +70,15 @@ final class Db
             $ids = array_slice($p, 2);
             return array_values(array_filter($GLOBALS['suivi'], static fn ($r) => $r['shop_id'] === $p[0] && $r['etat'] === $p[1] && in_array((int) $r['id'], $ids, true)));
         }
-        if (str_starts_with($q, 'SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND prevu_le <= ? ORDER BY prevu_le, id')) {
-            $l = array_values(array_filter($GLOBALS['suivi'], static fn ($r) => $r['shop_id'] === $p[0] && $r['etat'] === $p[1] && (string) $r['prevu_le'] <= $p[2]));
+        // Les pas dus d'un passage (oaEnvoyerDus) : sans les offres bloquées, ou elles seules ; la limite (LIMIT n) appliquée.
+        if (preg_match('/^SELECT \* FROM panel_offre_suivi WHERE shop_id = \? AND etat = \? AND prevu_le <= \?( AND (NOT \()?offre_id IN \(([?, ]+)\) AND etape IN \(([?, ]+)\)\)?)? ORDER BY prevu_le, id(?: LIMIT (\d+))?$/', $q, $m)) {
+            $nIds = isset($m[3]) && $m[3] !== '' ? substr_count($m[3], '?') : 0;
+            $ids = array_map('intval', array_slice($p, 3, $nIds)); $etapes = array_slice($p, 3 + $nIds);
+            $dans = static fn ($r) => in_array((int) $r['offre_id'], $ids, true) && in_array($r['etape'], $etapes, true);
+            $l = array_values(array_filter($GLOBALS['suivi'], static fn ($r) => $r['shop_id'] === $p[0] && $r['etat'] === $p[1] && (string) $r['prevu_le'] <= $p[2]
+                && ($nIds === 0 || (($m[2] ?? '') !== '' ? !$dans($r) : $dans($r)))));
             usort($l, static fn ($a, $b) => [$a['prevu_le'], (int) $a['id']] <=> [$b['prevu_le'], (int) $b['id']]);
-            return $l;
+            return isset($m[5]) && $m[5] !== '' ? array_slice($l, 0, (int) $m[5]) : $l;
         }
         if (str_starts_with($q, 'SELECT * FROM panel_offre_suivi WHERE shop_id = ?')) {
             return array_values(array_filter($GLOBALS['suivi'], static fn ($r) => $r['shop_id'] === $p[0] && (!isset($p[1]) || (int) $r['offre_id'] === (int) $p[1])));
@@ -87,8 +95,8 @@ final class Db
                 return $l ? $l[max(array_keys($l))] : null;
             }
             if ($q === 'SELECT * FROM panel_offre_accord WHERE id = ?') { return $GLOBALS['accords'][(int) $p[0]] ?? null; }
-            if ($q === 'SELECT COUNT(*) AS n FROM panel_offre_accord WHERE etat = ?') {
-                return ['n' => (string) count(array_filter($GLOBALS['accords'], static fn ($r) => $r['etat'] === $p[0]))];
+            if ($q === 'SELECT COUNT(*) AS n FROM panel_offre_accord WHERE etat = ? AND pct > ?') {
+                return ['n' => (string) count(array_filter($GLOBALS['accords'], static fn ($r) => $r['etat'] === $p[0] && (float) $r['pct'] > (float) $p[1]))];
             }
             throw new LogicException('lecture inattendue : ' . $q);
         }
@@ -117,10 +125,16 @@ final class Db
                 [$r['offre_nom'], $r['client_nom'], $r['total'], $r['pct']] = [$p[0], $p[1], sprintf('%.2f', $p[2]), sprintf('%.2f', $p[3])];
                 return 1;
             }
-            if ($q === 'UPDATE panel_offre_accord SET etat = ?, motif = ?, decide_le = ?, decide_par = ? WHERE id = ? AND etat = ?') {
+            if ($q === 'UPDATE panel_offre_accord SET etat = ?, motif = ?, decide_le = ?, decide_par = ? WHERE id = ? AND etat = ? AND pct = ?') {
                 if (!isset($GLOBALS['accords'][(int) $p[4]]) || $GLOBALS['accords'][(int) $p[4]]['etat'] !== $p[5]) { return 0; }
+                if (abs((float) $GLOBALS['accords'][(int) $p[4]]['pct'] - (float) $p[6]) > 0.00001) { return 0; }
                 $r = &$GLOBALS['accords'][(int) $p[4]];
                 [$r['etat'], $r['motif'], $r['decide_le'], $r['decide_par']] = [$p[0], $p[1], $p[2], $p[3]];
+                return 1;
+            }
+            if ($q === 'DELETE FROM panel_offre_accord WHERE id = ? AND etat = ?') {
+                if (($GLOBALS['accords'][(int) $p[0]]['etat'] ?? '') !== $p[1]) { return 0; }
+                unset($GLOBALS['accords'][(int) $p[0]]);
                 return 1;
             }
             if ($q === 'DELETE FROM panel_offre_accord WHERE shop_id = ? AND offre_id = ? AND etat = ?') {
@@ -171,8 +185,11 @@ final class ErpApi
     public static function disponible(): bool { return true; }
     public static function sondeGet(string $path): array
     {
+        if ($GLOBALS['erpPanne']) { return ['code' => 0, 'corps' => null, 'erreur' => 'API ERP injoignable']; }
         if (preg_match('#^/shops/(\d+)/offers#', $path, $m)) {
-            return ['code' => 200, 'corps' => array_values(array_filter($GLOBALS['erp'], static fn ($o) => (int) $o['id_shop'] === (int) $m[1]))];
+            $l = array_values(array_filter($GLOBALS['erp'], static fn ($o) => (int) $o['id_shop'] === (int) $m[1]));
+            // Une liste rendue par pages (meta de pagination), comme d'autres listes de TF Buddy.
+            return ['code' => 200, 'corps' => $GLOBALS['erpMeta'] !== null ? ['data' => $l, 'meta' => $GLOBALS['erpMeta']] : $l];
         }
         if (preg_match('#^/offers/(\d+)\?#', $path, $m)) {
             return isset($GLOBALS['erp'][(int) $m[1]]) ? ['code' => 200, 'corps' => $GLOBALS['erp'][(int) $m[1]]] : ['code' => 404, 'corps' => null, 'erreur' => 'introuvable'];
@@ -320,6 +337,7 @@ $journalLu = static function () use ($JOURNAL): string { $t = (string) file_get_
 $NB = "\u{A0}";
 $vider = static function (): void {
     $GLOBALS['accords'] = []; $GLOBALS['suivi'] = []; $GLOBALS['panne'] = false; $GLOBALS['erp'] = []; $GLOBALS['erpEcrit'] = []; $GLOBALS['corps'] = [];
+    $GLOBALS['erpPanne'] = false; $GLOBALS['erpMeta'] = null;
     $GLOBALS['reglages'] = []; $_GET = []; http_response_code(200);
 };
 $n = static fn (array $raw): array => ocNormaliser($raw);
@@ -403,6 +421,26 @@ accordPose(98, 601, 'refuse', 25.0, 'Trop');
 $GLOBALS['corps'] = ['shop' => 98, 'action' => 'modifier', 'id' => 601, 'offre' => ['lignes' => [$ligne(22)]]];
 wr_offres_client();
 ok('refusée, modifiée à 22 % : une nouvelle demande en attente', count($GLOBALS['accords']) === 2 && $GLOBALS['accords'][2]['etat'] === 'attente');
+// Après un refus, une modification qui garde la remise refusée ne redemande pas (revue finale) : seule une remise différente
+// de celle refusée repart toute seule ; la demande à la main reste possible (« le franchisé » plus bas).
+$vider();
+$GLOBALS['erp'][601] = brute(601, 98, [[10, 38.0, 1, 25.0]]);
+accordPose(98, 601, 'refuse', 25.0, 'Trop');
+$GLOBALS['corps'] = ['shop' => 98, 'action' => 'modifier', 'id' => 601, 'offre' => ['jour' => '2026-12-29']];
+$r = wr_offres_client();
+ok('refusée à 25 %, seule la date change : pas de nouvelle demande, l’offre reste refusée', count($GLOBALS['accords']) === 1 && ($r['accord']['etat'] ?? '') === 'refuse',
+    json_encode($GLOBALS['accords']));
+$GLOBALS['corps'] = ['shop' => 98, 'action' => 'modifier', 'id' => 601, 'offre' => ['nom' => 'Lunch renommé', 'lignes' => [$ligne(25)]]];
+wr_offres_client();
+ok('refusée à 25 %, les lignes renvoyées à 25 % : toujours pas de nouvelle demande', count($GLOBALS['accords']) === 1, json_encode($GLOBALS['accords']));
+$GLOBALS['corps'] = ['shop' => 98, 'action' => 'modifier', 'id' => 601, 'offre' => ['lignes' => [$ligne(30)]]];
+$r = wr_offres_client();
+ok('refusée à 25 %, modifiée à 30 % : une nouvelle demande en attente, à 30 %', count($GLOBALS['accords']) === 2 && ($GLOBALS['accords'][2]['etat'] ?? '') === 'attente'
+    && (float) ($GLOBALS['accords'][2]['pct'] ?? 0) === 30.0 && ($r['accord']['etat'] ?? '') === 'attente', json_encode($GLOBALS['accords']));
+$vider();
+$GLOBALS['erp'][601] = brute(601, 98, [[10, 38.0, 1, 22.0]]);
+accordPose(98, 601, 'refuse', 25.0, 'Trop');
+accordPose(98, 601, 'attente', 22.0);
 // Archivée : la demande qui attend est retirée ; remise en cours : elle repart.
 $GLOBALS['corps'] = ['shop' => 98, 'action' => 'archiver', 'id' => 601];
 wr_offres_client();
@@ -438,6 +476,53 @@ $GLOBALS['panne'] = true;
 $r = ep_offres_client();
 ok('accords illisibles : les offres reviennent sans état, erreurs: [accords], journal', count($r['offres'] ?? []) === 3 && !isset($r['offres'][0]['accord'])
     && ($r['erreurs'] ?? []) === ['accords'] && str_contains($journalLu(), '[offres plafond]') && http_response_code() === 200);
+
+// Les demandes périmées quittent les accords à traiter (revue finale, Review Focus 5) : celle d'une offre absente d'une liste
+// lue en entier (supprimée dans TF Buddy), celle d'une offre revenue dans le plafond. Jamais sur une liste rendue par pages,
+// gardée (on ne sait pas si elle est entière) ou illisible, ni une demande posée après la lecture de la liste.
+$vider();
+$GLOBALS['erp'][601] = brute(601, 98, [[10, 38.0, 1, 25.0]]);
+$GLOBALS['erp'][602] = brute(602, 98, [[10, 38.0, 1, 10.0]]);
+$a601 = accordPose(98, 601, 'attente', 25.0);
+$a602 = accordPose(98, 602, 'attente', 25.0);                                         // revenue à 10 % dans TF Buddy
+$a604 = accordPose(98, 604, 'attente', 25.0);                                         // supprimée dans TF Buddy
+$a605 = accordPose(98, 605, 'attente', 25.0, null, date('Y-m-d H:i:s', time() + 60)); // posée après la lecture de la liste
+$a606 = accordPose(98, 606, 'refuse', 25.0, 'Trop');                                  // une décision reste toujours
+$a701 = accordPose(99, 701, 'attente', 25.0);                                         // un autre magasin
+$_GET = ['shop' => '98'];
+$GLOBALS['erpPanne'] = true;
+ep_offres_client();
+ok('TF Buddy injoignable : aucune demande n’est retirée', count($GLOBALS['accords']) === 6 && http_response_code() === 502);
+http_response_code(200); $GLOBALS['erpPanne'] = false;
+$GLOBALS['reglages']['ocListe:98'] = ['ts' => time(), 'l' => [$n($GLOBALS['erp'][601])]];
+ep_offres_client();
+ok('une liste gardée (sans la marque d’une lecture entière) : la demande d’une offre absente reste', isset($GLOBALS['accords'][$a604]), json_encode(array_keys($GLOBALS['accords'])));
+unset($GLOBALS['reglages']['ocListe:98']);
+$GLOBALS['erpMeta'] = ['current_page' => 1, 'last_page' => 2, 'per_page' => 2, 'total' => 3];
+ep_offres_client();
+ok('une liste rendue par pages : la demande d’une offre absente reste', isset($GLOBALS['accords'][$a604]), json_encode(array_keys($GLOBALS['accords'])));
+$GLOBALS['erpMeta'] = ['current_page' => 1, 'last_page' => 1, 'per_page' => 50, 'total' => 2];
+ep_offres_client();
+ok('une liste entière : la demande d’une offre supprimée dans TF Buddy est retirée', !isset($GLOBALS['accords'][$a604]), json_encode(array_keys($GLOBALS['accords'])));
+ok('… celle d’une offre revenue dans le plafond aussi', !isset($GLOBALS['accords'][$a602]), json_encode(array_keys($GLOBALS['accords'])));
+ok('… mais pas celle posée après la lecture, ni les décisions, ni l’autre magasin, ni celle qui attend vraiment',
+    isset($GLOBALS['accords'][$a605], $GLOBALS['accords'][$a606], $GLOBALS['accords'][$a701], $GLOBALS['accords'][$a601]), json_encode(array_keys($GLOBALS['accords'])));
+// Le passage de l'agent (oplBloquees) : une offre convertie ou archivée n'attend plus, même sans offre au-dessus du plafond.
+$vider();
+$aConv = accordPose(98, 603, 'attente', 25.0);
+$aArch = accordPose(98, 604, 'attente', 25.0);
+$b = oplBloquees(98, [$n(brute(603, 98, [[10, 38.0, 1, 25.0]], ['status' => 1])), $n(brute(604, 98, [[10, 38.0, 1, 25.0]], ['active' => 0])), $n(brute(602, 98, [[10, 38.0, 1, 10.0]]))]);
+ok('oplBloquees retire la demande d’une offre convertie et d’une archivée', $b === [] && !isset($GLOBALS['accords'][$aConv]) && !isset($GLOBALS['accords'][$aArch]), json_encode($GLOBALS['accords']));
+
+// Une offre au-dessus du plafond sans demande (créée à 25 % dans TF Buddy) : le refus dit de demander, pas d'attendre.
+$vider();
+$GLOBALS['erp'][601] = brute(601, 98, [[10, 38.0, 1, 25.0]]);
+$g = oplGarde(98, $n($GLOBALS['erp'][601]));
+ok('sans demande : 409, « La remise dépasse le plafond (…) : demandez l’accord du siège. »',
+    $g === [409, "La remise dépasse le plafond (remise de 25{$NB}%, plafond 15{$NB}%){$NB}: demandez l’accord du siège."], json_encode($g, JSON_UNESCAPED_UNICODE));
+accordPose(98, 601, 'accorde', 20.0);
+$g = oplGarde(98, $n($GLOBALS['erp'][601]));
+ok('accordée à 20, remise à 25 : le même texte', ($g[1] ?? '') === "La remise dépasse le plafond (remise de 25{$NB}%, plafond 15{$NB}%){$NB}: demandez l’accord du siège.", json_encode($g, JSON_UNESCAPED_UNICODE));
 
 /* --- le PDF, le plan de Troop, « envoyer » -------------------------------------------------------------------------- */
 
@@ -519,6 +604,16 @@ $GLOBALS['accords'][1]['etat'] = 'accorde';
 $r = oaEnvoyerDus('98', $c, $reg2, $offres, $now + 600);
 ok('accordée : la relance part au passage suivant', count(MdSms::$envoyes) === 2 && str_contains(MdSms::$envoyes[1][1], '601') && $GLOBALS['suivi'][20]['etat'] === 'envoye', json_encode($r));
 $GLOBALS['accords'][1]['etat'] = 'attente';
+// Douze relances bloquées ne retiennent pas les autres envois dus (revue finale) : sous « ORDER BY prevu_le LIMIT 12 »,
+// elles prenaient toute la place et la relance libre vieillissait jusqu'à « trop tard ».
+$GLOBALS['suivi'] = []; MdSms::$envoyes = [];
+for ($i = 0; $i < 12; $i++) { $GLOBALS['suivi'][40 + $i] = ['cle' => '601:relance1:' . $i, 'prevu_le' => date('Y-m-d H:i:s', $now - 7200 + $i)] + $pasRelance(40 + $i, 601); }
+$GLOBALS['suivi'][60] = ['prevu_le' => date('Y-m-d H:i:s', $now - 60)] + $pasRelance(60, 602);
+$r = oaEnvoyerDus('98', $c, $reg2, $offres, $now);
+ok('douze relances bloquées et une libre : la libre part', ($GLOBALS['suivi'][60]['etat'] ?? '') === 'envoye' && count(MdSms::$envoyes) === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+ok('… les douze restent prévues (ni annulées, ni parties), à l’heure du passage',
+    count(array_filter($GLOBALS['suivi'], static fn ($s) => (int) $s['offre_id'] === 601 && $s['etat'] === 'prevu' && $s['prevu_le'] === date('Y-m-d H:i:s', $now))) === 12
+    && count(array_filter($r, static fn ($v) => $v === 'attend l’accord du siège')) === 12, json_encode($r, JSON_UNESCAPED_UNICODE));
 
 /* --- l'e-mail de la boîte avec le PDF de l'offre -------------------------------------------------------------------- */
 
@@ -555,6 +650,8 @@ ok('relance par e-mail d’une offre qui attend, vue libre dans la liste : arrê
 /* --- le siège ------------------------------------------------------------------------------------------------------ */
 
 $vider();
+$GLOBALS['erp'][601] = brute(601, 98, [[10, 38.0, 1, 25.0]]);
+$GLOBALS['erp'][701] = brute(701, 99, [[10, 38.0, 1, 18.5]]);
 $GLOBALS['identite'] = ['role' => 'siege', 'source' => 'telephone', 'nom' => 'Claire Dubois'];
 $a1 = accordPose(98, 601, 'attente', 25.0, null, '2026-12-12 09:00:00');
 $a2 = accordPose(99, 701, 'attente', 18.5, null, '2026-12-11 09:00:00');
@@ -578,17 +675,53 @@ ok('une décision inconnue : 422', http_response_code() === 422);
 http_response_code(200);
 $GLOBALS['corps'] = ['decision' => 'accorde'];
 $r = smRoute('POST', '/commercial/accords/' . $a1);
+ok('accorder sans le pourcentage lu : 422, la demande attend toujours', http_response_code() === 422 && $GLOBALS['accords'][$a1]['etat'] === 'attente', json_encode($r, JSON_UNESCAPED_UNICODE));
+http_response_code(200);
+$GLOBALS['corps'] = ['decision' => 'accorde', 'pct' => 25];
+$r = smRoute('POST', '/commercial/accords/' . $a1);
 ok('accorder : decide_par est l’utilisateur de la session', ($r['ok'] ?? false) === true && $GLOBALS['accords'][$a1]['etat'] === 'accorde'
     && $GLOBALS['accords'][$a1]['decide_par'] === 'Claire Dubois' && $GLOBALS['accords'][$a1]['decide_le'] !== null && ($r['accord']['decide_par'] ?? '') === 'Claire Dubois', json_encode($r));
-$GLOBALS['corps'] = ['decision' => 'refuse', 'motif' => 'Non'];
+$GLOBALS['corps'] = ['decision' => 'refuse', 'motif' => 'Non', 'pct' => 25];
 smRoute('POST', '/commercial/accords/' . $a1);
 ok('décider deux fois : 409', http_response_code() === 409 && $GLOBALS['accords'][$a1]['etat'] === 'accorde');
 http_response_code(200);
 smRoute('POST', '/commercial/accords/999');
 ok('une demande inconnue : 404', http_response_code() === 404);
 http_response_code(200);
+// La décision porte sur le pourcentage que le siège a lu (revue finale, Important 1) : le magasin a monté sa remise entre-temps.
+$b1 = accordPose(98, 601, 'attente', 25.0);
+$GLOBALS['erp'][601] = brute(601, 98, [[10, 38.0, 1, 40.0]]);
+$GLOBALS['accords'][$b1]['pct'] = '40.00';
+$GLOBALS['corps'] = ['decision' => 'accorde', 'pct' => 25];
+$r = smRoute('POST', '/commercial/accords/' . $b1);
+ok('accorder 25 % quand la demande dit 40 % : 409, « La demande a changé (remise de 40 %) : relisez avant de décider. »', http_response_code() === 409
+    && ($r['error'] ?? '') === "La demande a changé (remise de 40{$NB}%){$NB}: relisez avant de décider.", json_encode($r, JSON_UNESCAPED_UNICODE));
+ok('… la demande attend toujours, à 40 %', $GLOBALS['accords'][$b1]['etat'] === 'attente' && $GLOBALS['accords'][$b1]['pct'] === '40.00' && $GLOBALS['accords'][$b1]['decide_le'] === null);
+http_response_code(200);
+$GLOBALS['corps'] = ['decision' => 'accorde', 'pct' => 40.004];
+smRoute('POST', '/commercial/accords/' . $b1);
+ok('le pourcentage lu, à 0,005 près : accordé', http_response_code() === 200 && $GLOBALS['accords'][$b1]['etat'] === 'accorde');
+// L'offre relue dans TF Buddy au moment de décider : convertie, supprimée ou revenue dans le plafond, la demande n'a plus lieu d'être.
+$plusLieu = "Cette demande n’a plus lieu d’être{$NB}: l’offre a changé.";
+foreach ([['convertie', 602, brute(602, 98, [[10, 38.0, 1, 25.0]], ['status' => 1])], ['archivée', 603, brute(603, 98, [[10, 38.0, 1, 25.0]], ['active' => 0])],
+    ['supprimée dans TF Buddy', 604, null], ['revenue dans le plafond', 605, brute(605, 98, [[10, 38.0, 1, 10.0]])], ['d’un autre magasin', 606, brute(606, 99, [[10, 38.0, 1, 25.0]])]] as [$quoi, $oid, $brute]) {
+    if ($brute !== null) { $GLOBALS['erp'][$oid] = $brute; }
+    $d = accordPose(98, $oid, 'attente', 25.0);
+    $GLOBALS['corps'] = ['decision' => 'accorde', 'pct' => 25];
+    http_response_code(200);
+    $r = smRoute('POST', '/commercial/accords/' . $d);
+    ok("décider sur une offre $quoi : 409, la demande est retirée", http_response_code() === 409 && ($r['error'] ?? '') === $plusLieu && !isset($GLOBALS['accords'][$d]), json_encode($r, JSON_UNESCAPED_UNICODE));
+}
+http_response_code(200);
+$GLOBALS['erp'][607] = brute(607, 98, [[10, 38.0, 1, 25.0]]);
+$d = accordPose(98, 607, 'attente', 25.0);
+$GLOBALS['erpPanne'] = true;
+$GLOBALS['corps'] = ['decision' => 'accorde', 'pct' => 25];
+smRoute('POST', '/commercial/accords/' . $d);
+ok('TF Buddy injoignable au moment de décider : la décision passe (une panne ne bloque pas)', http_response_code() === 200 && $GLOBALS['accords'][$d]['etat'] === 'accorde');
+$GLOBALS['erpPanne'] = false;
 $GLOBALS['identite'] = null;
-$GLOBALS['corps'] = ['decision' => 'refuse', 'motif' => 'Remise trop forte pour un lunch'];
+$GLOBALS['corps'] = ['decision' => 'refuse', 'motif' => 'Remise trop forte pour un lunch', 'pct' => 18.5];
 smRoute('POST', '/commercial/accords/' . $a2);
 ok('refuser avec un motif, sans session (accès ouvert) : decide_par « siège »', $GLOBALS['accords'][$a2]['etat'] === 'refuse' && $GLOBALS['accords'][$a2]['motif'] === 'Remise trop forte pour un lunch'
     && $GLOBALS['accords'][$a2]['decide_par'] === 'siège');
@@ -606,6 +739,17 @@ ok('plafond 12,5 : écrit, relu', ($r['plafond'] ?? null) === 12.5 && smRoute('G
 $GLOBALS['accords'] = [];
 accordPose(98, 601, 'attente', 25.0); accordPose(98, 602, 'attente', 25.0); accordPose(98, 603, 'refuse', 25.0);
 ok('ep_sm_alertes compte les accords en attente', (ep_sm_alertes()['accords'] ?? null) === 2);
+// Un plafond relevé au-dessus d'une demande : elle n'est plus à décider, ni dans la liste ni dans la pastille.
+$aBas = accordPose(98, 604, 'attente', 18.0);
+$GLOBALS['reglages']['offres_plafond_remise'] = 20;
+$r = smRoute('GET', '/commercial/accords');
+ok('plafond relevé à 20 : la demande à 18 % quitte « À décider »', !in_array($aBas, array_column($r['attente'] ?? [], 'id'), true) && count($r['attente'] ?? []) === 2, json_encode($r['attente'] ?? null));
+ok('… et la pastille', (ep_sm_alertes()['accords'] ?? null) === 2);
+$GLOBALS['reglages']['offres_plafond_remise'] = 18;
+ok('plafond à 18 : 18 % pile n’est plus à décider non plus', (ep_sm_alertes()['accords'] ?? null) === 2);
+$GLOBALS['reglages']['offres_plafond_remise'] = 17.99;
+ok('plafond à 17,99 : elle revient', (ep_sm_alertes()['accords'] ?? null) === 3 && count(smRoute('GET', '/commercial/accords')['attente'] ?? []) === 3);
+unset($GLOBALS['accords'][$aBas]);
 $GLOBALS['panne'] = true;
 ok('accords illisibles : la pastille dit 0, les alertes répondent', (ep_sm_alertes()['accords'] ?? null) === 0);
 $journalLu();

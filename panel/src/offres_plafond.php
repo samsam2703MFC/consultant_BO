@@ -15,16 +15,20 @@ declare(strict_types=1);
  *
  * La demande part toute seule à la création, à la modification et à la remise en cours d'une offre qui dépasse
  * (oplApresEcriture, appelée par wr_offres_client), et à la main. Une seule demande en attente par offre : une nouvelle
- * modification met à jour celle qui attend (le siège décide sur la dernière version) ; une offre revenue dans le plafond,
- * archivée, convertie ou supprimée retire celle qui attend. Rien n'est écrit dans TF Buddy.
+ * modification met à jour celle qui attend (le siège décide sur le pourcentage qu'il a lu) ; une offre revenue dans le
+ * plafond, archivée, convertie ou supprimée retire celle qui attend, que ce soit fait au tableau de bord ou dans TF Buddy
+ * (la liste relue, oplPurger ; la décision, oplPlusLieu). Après un refus, seule une autre remise redemande toute seule.
+ * Rien n'est écrit dans TF Buddy.
  *
  *   GET  /dashboard/offres-accord?shop=                 {shop, plafond, accords: {offreId: {etat, pct, motif, demande, decide}}}
  *                                                       (la dernière demande de chaque offre du magasin)
  *   POST /dashboard/offres-accord {shop, id}            demander l'accord à la main : 404 si l'offre n'est pas de ce magasin
  *                                                       (ocMienne), 422 si elle n'est pas en cours ou reste dans le
  *                                                       plafond, 409 si une demande attend ou qu'un accord la couvre déjà
- *   GET  /commercial/accords                            (siège) {plafond, attente: [...], decides: [... 30 jours]}
- *   POST /commercial/accords/{id} {decision, motif}     (siège) accorde | refuse (motif exigé) ; 409 si déjà décidée
+ *   GET  /commercial/accords                            (siège) {plafond, attente: [... au-dessus du plafond], decides: [... 30 jours]}
+ *   POST /commercial/accords/{id} {decision, motif, pct} (siège) accorde | refuse (motif exigé) pour le pourcentage lu
+ *                                                       (pct exigé) ; 409 si déjà décidée, si la remise a changé, ou si
+ *                                                       l'offre relue n'en a plus besoin (la demande est alors retirée)
  *   GET|PUT /commercial/accords/plafond {plafond}       (siège) le plafond, de 0 à 100
  *
  * Une panne de lecture des accords ne bloque jamais le travail d'un magasin : la liste des offres revient sans l'état
@@ -138,13 +142,19 @@ function oplPctTexte(float $p): string
     return rtrim(rtrim($s, '0'), ',') . "\u{A0}%";
 }
 
-/** Ce qu'on dit au magasin d'une offre bloquée (le PDF, « Envoyer »). */
+/**
+ * Ce qu'on dit au magasin d'une offre bloquée (le PDF, « Envoyer ») : le refus, l'attente, ou la demande à faire (aucune
+ * demande, par exemple une offre créée au-dessus du plafond dans TF Buddy, ou un accord pour moins). Le même texte que
+ * raisonAccord (dashboard/offres.js).
+ */
 function oplRefus(array $etat, float $plafond): string
 {
     $chiffres = '(remise de ' . oplPctTexte((float) $etat['pct']) . ', plafond ' . oplPctTexte($plafond) . ')';
-    return $etat['etat'] === 'refuse'
-        ? 'L’accord du siège a été refusé ' . $chiffres . "\u{A0}: baissez la remise ou demandez de nouveau."
-        : 'L’offre attend l’accord du siège ' . $chiffres . '.';
+    return match ($etat['etat']) {
+        'refuse' => 'L’accord du siège a été refusé ' . $chiffres . "\u{A0}: baissez la remise ou demandez de nouveau.",
+        'a_demander' => 'La remise dépasse le plafond ' . $chiffres . "\u{A0}: demandez l’accord du siège.",
+        default => 'L’offre attend l’accord du siège ' . $chiffres . '.',
+    };
 }
 
 /* --- la base ------------------------------------------------------------------------------------------------------- */
@@ -192,7 +202,9 @@ function oplInserer(int $shop, array $offre, float $pct): bool
 /**
  * Demande l'accord si l'offre en a besoin : rien si elle n'est pas en cours, si elle est dans le plafond (la demande qui
  * attendait est alors retirée), si un accord la couvre ; une demande qui attend déjà prend le pourcentage, le total et les
- * noms d'aujourd'hui. Rend la demande posée (vue du magasin), ou null.
+ * noms d'aujourd'hui (le siège décide sur le pourcentage qu'il a lu : wr_opl_decider). Après un refus, seule une remise
+ * différente de celle refusée redemande toute seule : changer la date ou le nom ne repose pas la même question ; le
+ * franchisé peut toujours redemander à la main (wr_offres_accord). Rend la demande posée (vue du magasin), ou null.
  */
 function oplDemanderSiBesoin(int $shop, array $offre): ?array
 {
@@ -210,6 +222,7 @@ function oplDemanderSiBesoin(int $shop, array $offre): ?array
         return null;
     }
     if (oplCouvre($d, $pct)) { return null; }
+    if (($d['etat'] ?? '') === 'refuse' && abs((float) $d['pct'] - $pct) < OPL_MARGE) { return null; }
     if (!oplInserer($shop, $offre, $pct)) { return null; }
     $n = oplDernierAccord($shop, $id);
     return $n !== null ? oplAccordVue($n) : null;
@@ -233,20 +246,44 @@ function oplApresEcriture(int $shop, array $offre, string $action): array
 }
 
 /**
- * La liste des offres du magasin (ep_offres_client) avec le plafond et l'état de chaque offre, en une lecture des
- * accords. La demande qui attend encore pour une offre convertie ou archivée (dans TF Buddy) est retirée : elle n'est plus
- * à traiter. Une panne des accords : la liste sans état, erreurs: ['accords'].
+ * Retire les demandes en attente qui ne sont plus à décider, vues dans une liste d'offres du magasin ($derniers :
+ * oplDerniersAccords ; rend ce tableau sans elles) : celle d'une offre de la liste qui n'est plus en cours (convertie ou
+ * archivée dans TF Buddy). Avec $lueLe (l'heure de lecture d'une liste ENTIÈRE, lue à l'ERP ; null sinon), aussi celle
+ * d'une offre absente de la liste (supprimée dans TF Buddy) et celle d'une offre en cours revenue dans le plafond, si la
+ * demande est plus ancienne que la lecture : une liste par pages, gardée ou illisible ne retire jamais une offre absente.
+ * Chaque demande est retirée par son numéro, en attente seulement (une décision prise entre-temps reste).
  */
-function oplEnrichir(int $shop, array $liste): array
+function oplPurger(int $shop, array $offres, array $derniers, ?int $lueLe, float $plafond): array
+{
+    $vues = [];
+    foreach ($offres as $o) { if (is_array($o) && (int) ($o['id'] ?? 0) > 0) { $vues[(int) $o['id']] = $o; } }
+    foreach ($derniers as $id => $d) {
+        if (($d['etat'] ?? '') !== 'attente') { continue; }
+        $o = $vues[(int) $id] ?? null;
+        $avant = $lueLe !== null && (string) $d['demande_le'] < date('Y-m-d H:i:s', $lueLe);
+        $perimee = $o !== null ? (($o['etat'] ?? '') !== 'cours' || ($avant && oplMaxRemise($o) <= $plafond + OPL_MARGE)) : $avant;
+        if (!$perimee) { continue; }
+        Db::exec('DELETE FROM panel_offre_accord WHERE id = ? AND etat = ?', [(int) $d['id'], 'attente']);
+        unset($derniers[$id]);
+    }
+    return $derniers;
+}
+
+/**
+ * La liste des offres du magasin (ep_offres_client) avec le plafond et l'état de chaque offre, en une lecture des
+ * accords. Les demandes qui ne sont plus à décider sont retirées d'abord (oplPurger ; $lueLe : l'heure de lecture d'une
+ * liste entière, null pour une liste gardée ou rendue par pages). Une panne des accords : la liste sans état,
+ * erreurs: ['accords'].
+ */
+function oplEnrichir(int $shop, array $liste, ?int $lueLe = null): array
 {
     try {
         $plafond = oplPlafond();
-        $derniers = oplDerniersAccords($shop);
+        $derniers = oplPurger($shop, (array) ($liste['offres'] ?? []), oplDerniersAccords($shop), $lueLe, $plafond);
         $offres = [];
         foreach ((array) ($liste['offres'] ?? []) as $o) {
             $id = (int) ($o['id'] ?? 0);
             $d = $derniers[$id] ?? null;
-            if ($d !== null && ($o['etat'] ?? '') !== 'cours' && $d['etat'] === 'attente') { oplRetirerAttente($shop, $id); $d = null; }
             $o['accord'] = oplEtat($o, $plafond, $d);
             $offres[] = $o;
         }
@@ -260,16 +297,19 @@ function oplEnrichir(int $shop, array $liste): array
 }
 
 /**
- * Les offres bloquées parmi celles-ci : [offreId => true], une lecture des accords au plus (aucune si aucune offre en
- * cours ne dépasse). Une panne des accords n'en bloque aucune (le journal le dit).
+ * Les offres bloquées parmi celles-ci (le passage de l'agent) : [offreId => true], en une lecture des accords. La demande
+ * qui attend pour une offre de la liste convertie ou archivée est retirée au passage (oplPurger) ; celle d'une offre
+ * absente l'est par oplEnrichir, que chaque passage lit d'abord (bmOffres, ep_offres_client), là où l'on sait si la liste
+ * est entière. Une panne des accords n'en bloque aucune (le journal le dit).
  */
 function oplBloquees(int $shop, array $offres): array
 {
     try {
         $plafond = oplPlafond();
+        if (!$offres) { return []; }
+        $derniers = oplPurger($shop, $offres, oplDerniersAccords($shop), null, $plafond);
         $hors = array_filter($offres, static fn ($o) => is_array($o) && ($o['etat'] ?? '') === 'cours' && oplMaxRemise($o) > $plafond + OPL_MARGE);
         if (!$hors) { return []; }
-        $derniers = oplDerniersAccords($shop);
         $b = [];
         foreach ($hors as $o) { if (oplEtat($o, $plafond, $derniers[(int) $o['id']] ?? null)['bloquee']) { $b[(int) $o['id']] = true; } }
         return $b;
@@ -297,11 +337,14 @@ function oplGarde(int $shop, array $offre): ?array
     return $e['bloquee'] ? [409, oplRefus($e, $plafond)] : null;
 }
 
-/** Le nombre de demandes qui attendent le siège (la pastille du portail Commercial). */
+/**
+ * Le nombre de demandes qui attendent le siège (la pastille du portail Commercial). Une demande que le plafond d'aujourd'hui
+ * couvre (le siège l'a relevé depuis) n'est plus à décider : elle ne compte pas, comme dans la liste (ep_opl_accords).
+ */
 function oplEnAttente(): int
 {
     oplTables();
-    return (int) (Db::row('SELECT COUNT(*) AS n FROM panel_offre_accord WHERE etat = ?', ['attente'])['n'] ?? 0);
+    return (int) (Db::row('SELECT COUNT(*) AS n FROM panel_offre_accord WHERE etat = ? AND pct > ?', ['attente', oplPlafond() + OPL_MARGE])['n'] ?? 0);
 }
 
 /* --- le franchisé -------------------------------------------------------------------------------------------------- */
@@ -384,15 +427,19 @@ function oplLigneSiege(array $r, array $mags): array
         'decide_le' => $r['decide_le'] !== null ? (string) $r['decide_le'] : null, 'decide_par' => $r['decide_par'] !== null ? (string) $r['decide_par'] : null];
 }
 
-/** GET /commercial/accords — les demandes qui attendent (la plus ancienne d'abord), puis les décisions des 30 derniers jours. */
+/**
+ * GET /commercial/accords : les demandes qui attendent (la plus ancienne d'abord), puis les décisions des 30 derniers jours.
+ * Une demande que le plafond d'aujourd'hui couvre n'est plus à décider : elle n'y est pas (ni dans la pastille, oplEnAttente).
+ */
 function ep_opl_accords(): array
 {
     oplTables();
     $mags = oplMagasins();
-    $attente = Db::rows('SELECT * FROM panel_offre_accord WHERE etat = ? ORDER BY demande_le, id LIMIT 500', ['attente']);
+    $plafond = oplPlafond();
+    $attente = Db::rows('SELECT * FROM panel_offre_accord WHERE etat = ? AND pct > ? ORDER BY demande_le, id LIMIT 500', ['attente', $plafond + OPL_MARGE]);
     $decides = Db::rows('SELECT * FROM panel_offre_accord WHERE etat IN (?, ?) AND decide_le >= ? ORDER BY decide_le DESC, id DESC LIMIT 500',
         ['accorde', 'refuse', date('Y-m-d H:i:s', time() - OPL_JOURS_DECIDES * 86400)]);
-    return ['plafond' => oplPlafond(), 'attente' => array_map(static fn ($r) => oplLigneSiege($r, $mags), $attente),
+    return ['plafond' => $plafond, 'attente' => array_map(static fn ($r) => oplLigneSiege($r, $mags), $attente),
         'decides' => array_map(static fn ($r) => oplLigneSiege($r, $mags), $decides)];
 }
 
@@ -404,7 +451,37 @@ function oplDecideur(): string
     return mb_substr($nom !== '' ? $nom : 'siège', 0, 120);
 }
 
-/** POST /commercial/accords/{id} {decision: accorde | refuse, motif} — la décision du siège ; un refus dit pourquoi. */
+/** Le 409 d'une demande dont le pourcentage a changé depuis que le siège l'a lue. */
+function oplChangee(array $r): array
+{
+    http_response_code(409);
+    return ['error' => 'La demande a changé (remise de ' . oplPctTexte((float) $r['pct']) . ")\u{A0}: relisez avant de décider."];
+}
+
+/**
+ * L'offre d'une demande, relue dans TF Buddy au moment de la décision : vrai si elle n'a plus lieu d'être (supprimée, plus
+ * de ce magasin, plus en cours, revenue dans le plafond). TF Buddy injoignable (ou l'ERP pas configuré) : faux, la décision
+ * passe, comme toute panne qui ne bloque pas le travail.
+ */
+function oplPlusLieu(array $r): bool
+{
+    if (!function_exists('ocMienne') || !class_exists('ErpApi') || !ErpApi::disponible()) { return false; }
+    try {
+        [$o, $code] = ocMienne((int) $r['shop_id'], (int) $r['offre_id']);
+    } catch (Throwable $e) {
+        oplJournal('relecture de l’offre n° ' . (int) $r['offre_id'] . ' du magasin ' . $r['shop_id'], $e);
+        return false;
+    }
+    if ($o === null) { return $code === 404; }
+    return ($o['etat'] ?? '') !== 'cours' || oplMaxRemise($o) <= oplPlafond() + OPL_MARGE;
+}
+
+/**
+ * POST /commercial/accords/{id} {decision: accorde | refuse, motif, pct} : la décision du siège ; un refus dit pourquoi.
+ * `pct` est le pourcentage que le siège a lu : la décision ne vaut que pour lui (le magasin a pu modifier son offre depuis,
+ * oplDemanderSiBesoin met la demande à jour) ; sans lui 422, autre que celui de la demande 409 « La demande a changé ».
+ * L'offre est relue dans TF Buddy : convertie, archivée, supprimée ou revenue dans le plafond, la demande est retirée (409).
+ */
 function wr_opl_decider(int $id): array
 {
     $b = body();
@@ -412,14 +489,26 @@ function wr_opl_decider(int $id): array
     if (!in_array($decision, ['accorde', 'refuse'], true)) { http_response_code(422); return ['error' => "décision attendue\u{A0}: accorde ou refuse"]; }
     $motif = mb_substr(trim((string) ($b['motif'] ?? '')), 0, 500);
     if ($decision === 'refuse' && $motif === '') { http_response_code(422); return ['error' => "Dites pourquoi l’accord est refusé\u{A0}: le magasin lira ce motif."]; }
+    if (!is_numeric($b['pct'] ?? null)) { http_response_code(422); return ['error' => "La remise lue manque\u{A0}: relisez la liste avant de décider."]; }
+    $lu = round((float) $b['pct'], 2);
     oplTables();
     $r = Db::row('SELECT * FROM panel_offre_accord WHERE id = ?', [$id]);
     if ($r === null) { http_response_code(404); return ['error' => 'demande d’accord introuvable']; }
-    $par = oplDecideur();
-    if ($r['etat'] !== 'attente' || !Db::exec('UPDATE panel_offre_accord SET etat = ?, motif = ?, decide_le = ?, decide_par = ? WHERE id = ? AND etat = ?',
-        [$decision, $motif !== '' ? $motif : null, date('Y-m-d H:i:s'), $par, $id, 'attente'])) {
+    if ($r['etat'] !== 'attente') { http_response_code(409); return ['error' => 'Cette demande est déjà décidée.']; }
+    if (abs((float) $r['pct'] - $lu) >= OPL_MARGE) { return oplChangee($r); }
+    if (oplPlusLieu($r)) {
+        Db::exec('DELETE FROM panel_offre_accord WHERE id = ? AND etat = ?', [$id, 'attente']);
         http_response_code(409);
-        return ['error' => 'Cette demande est déjà décidée.'];
+        return ['error' => "Cette demande n’a plus lieu d’être\u{A0}: l’offre a changé."];
+    }
+    $par = oplDecideur();
+    // Le pourcentage de la ligne lue : si le magasin l'a changé depuis, rien ne s'écrit (et l'on dit pourquoi).
+    if (!Db::exec('UPDATE panel_offre_accord SET etat = ?, motif = ?, decide_le = ?, decide_par = ? WHERE id = ? AND etat = ? AND pct = ?',
+        [$decision, $motif !== '' ? $motif : null, date('Y-m-d H:i:s'), $par, $id, 'attente', (string) $r['pct']])) {
+        $n = Db::row('SELECT * FROM panel_offre_accord WHERE id = ?', [$id]);
+        if ($n !== null && $n['etat'] === 'attente') { return oplChangee($n); }
+        http_response_code($n === null ? 404 : 409);
+        return ['error' => $n === null ? 'demande d’accord introuvable' : 'Cette demande est déjà décidée.'];
     }
     if (function_exists('journalAdd')) {
         journalAdd($par, 'Offres', null, 'Accord de remise, offre n° ' . (int) $r['offre_id'] . ' du magasin ' . $r['shop_id'] . ' (' . oplPctTexte((float) $r['pct']) . ")\u{A0}: "

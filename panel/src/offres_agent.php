@@ -415,13 +415,27 @@ function oaEnvoyerDus(string $shop, array $c, array $reg, array $offres, int $no
     foreach ($offres as $o) { $parId[(int) ($o['id'] ?? 0)] = $o; }
     // Les offres qui attendent l'accord du siège (12/12/2026, src/offres_plafond.php) : leurs relances attendent aussi.
     $bloquees = function_exists('oplBloquees') ? oplBloquees((int) $shop, $offres) : [];
-    foreach (Db::rows('SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND prevu_le <= ? ORDER BY prevu_le, id LIMIT ' . OA_PAR_PASSAGE, [$shop, 'prevu', oaSql($now)]) as $p) {
+    $dus = 'SELECT * FROM panel_offre_suivi WHERE shop_id = ? AND etat = ? AND prevu_le <= ?';
+    $args = [$shop, 'prevu', oaSql($now)];
+    if (!$bloquees) {
+        $pas = Db::rows($dus . ' ORDER BY prevu_le, id LIMIT ' . OA_PAR_PASSAGE, $args);
+    } else {
+        // Les pas des offres bloquées sont lus à part, tous (ils n'envoient rien) : sous la limite du passage, douze d'entre
+        // eux prenaient la place des envois libres, qui vieillissaient jusqu'à « trop tard » (revue finale du 12/12/2026).
+        $ids = array_keys($bloquees);
+        $bl = 'offre_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ') AND etape IN (' . implode(', ', array_fill(0, count(OA_ETAPES_OFFRE), '?')) . ')';
+        $argsBl = array_merge($args, $ids, OA_ETAPES_OFFRE);
+        $pas = array_merge(Db::rows($dus . ' AND NOT (' . $bl . ') ORDER BY prevu_le, id LIMIT ' . OA_PAR_PASSAGE, $argsBl),
+            Db::rows($dus . ' AND ' . $bl . ' ORDER BY prevu_le, id LIMIT 500', $argsBl));
+    }
+    foreach ($pas as $p) {
         $id = (int) $p['offre_id']; $o = $parId[$id] ?? null;
         $pourquoi = $reg['mode'] < 2 ? 'mode « ' . OA_MODES[$reg['mode']] . ' »' : ($o === null ? 'offre introuvable dans TF Buddy' : (($o['etat'] ?? '') !== 'cours' ? 'offre plus en cours'
             : (oaProche($o, $now) ? 'événement dans 2 jours ou moins' : null)));
         if ($pourquoi === null && Db::row('SELECT id FROM panel_offre_suivi WHERE shop_id = ? AND offre_id = ? AND etape = ? LIMIT 1', [$shop, $id, 'reponse']) !== null) { $pourquoi = 'le client a répondu'; }
-        // Bloquée : la relance reste prévue, sans être annulée ; son heure suit le passage (elle ne devient pas « trop tard »
-        // pendant l'attente, et laisse passer avant elle les autres envois dus), elle part au premier passage après l'accord.
+        // Bloquée : la relance reste prévue, sans être annulée ; son heure suit le passage, pour qu'elle ne devienne pas
+        // « trop tard » pendant l'attente ; elle part au premier passage après l'accord. Lue à part (plus haut), elle ne prend
+        // pas la place des envois libres du passage.
         if ($pourquoi === null && isset($bloquees[$id]) && in_array($p['etape'], OA_ETAPES_OFFRE, true)) {
             Db::exec('UPDATE panel_offre_suivi SET prevu_le = ?, maj_le = ? WHERE id = ? AND etat = ?', [oaSql($now), oaSql($now), (int) $p['id'], 'prevu']);
             $r[$p['cle']] = 'attend l’accord du siège';

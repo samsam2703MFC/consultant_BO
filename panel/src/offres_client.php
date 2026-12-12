@@ -147,6 +147,28 @@ function ocListeBrute($corps): ?array
     return null;
 }
 
+/**
+ * La liste brute est-elle ENTIÈRE ? Faux si l'ERP dit qu'il y a d'autres pages (meta ou liens de pagination : page
+ * suivante, dernière page plus loin, total plus grand), ou si elle a la taille d'une page du panel (500 lignes, ErpApi::toutes) :
+ * on ne sait pas alors ce qui manque. Aujourd'hui GET /shops/{id}/offers rend la liste nue, en un appel (141 offres au
+ * magasin 3, audit fonctionnel du 04/12/2026). Seule une liste entière peut dire qu'une offre a disparu (oplPurger).
+ */
+function ocListeEntiere($corps, int $n): bool
+{
+    if ($n >= 500 || !is_array($corps)) { return false; }
+    if (array_is_list($corps)) { return true; }
+    $nb = static fn ($v) => is_numeric($v) ? (int) $v : null;
+    foreach ([$corps, is_array($corps['meta'] ?? null) ? $corps['meta'] : [], is_array($corps['meta']['pagination'] ?? null) ? $corps['meta']['pagination'] : []] as $m) {
+        if (!empty($m['next_page_url']) || !empty($m['next'])) { return false; }
+        if (is_array($m['links'] ?? null) && !array_is_list($m['links']) && !empty($m['links']['next'])) { return false; }
+        $der = $nb($m['last_page'] ?? $m['total_pages'] ?? null); $cour = $nb($m['current_page'] ?? $m['page'] ?? null) ?? 1;
+        if ($der !== null && $der > $cour) { return false; }
+        $tot = $nb($m['total'] ?? null);
+        if ($tot !== null && $tot > $n) { return false; }
+    }
+    return true;
+}
+
 function ocOublierListe(int $shop): void
 {
     Db::exec('DELETE FROM ceo_app_setting WHERE `key` = ?', ['ocListe:' . $shop]);
@@ -160,8 +182,9 @@ function ep_offres_client(): array
     if (($e = ocDispo()) !== null) { return $e; }
     $cle = 'ocListe:' . $shop;
     $g = empty($_GET['frais']) ? setting($cle) : null;
+    // `e` : la liste a été lue en entier (ocListeEntiere) ; une liste gardée sans cette marque ne l'est pas.
     if (is_array($g) && is_array($g['l'] ?? null) && (int) ($g['ts'] ?? 0) > time() - OC_LISTE_TTL) {
-        $l = $g['l']; $lu = (int) $g['ts'];
+        $l = $g['l']; $lu = (int) $g['ts']; $entiere = !empty($g['e']);
     } else {
         $r = ErpApi::sondeGet('/shops/' . $shop . '/offers?include=products,client');
         $brut = $r['code'] >= 200 && $r['code'] < 300 ? ocListeBrute($r['corps']) : null;
@@ -170,14 +193,15 @@ function ep_offres_client(): array
         foreach ($brut as $o) { if (is_array($o)) { $n = ocNormaliser($o); if ($n['id'] > 0) { $l[] = $n; } } }
         usort($l, static fn ($a, $b) => $b['id'] <=> $a['id']);
         $lu = time();
-        Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cle, json_encode(['ts' => $lu, 'l' => $l], JSON_UNESCAPED_UNICODE)]);
+        $entiere = ocListeEntiere($r['corps'], count($brut));
+        Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [$cle, json_encode(['ts' => $lu, 'l' => $l, 'e' => $entiere], JSON_UNESCAPED_UNICODE)]);
     }
     $n = ['cours' => 0, 'conv' => 0, 'arch' => 0];
     foreach ($l as $o) { $n[$o['etat']] = ($n[$o['etat']] ?? 0) + 1; }
     $r = ['shop' => (string) $shop, 'offres' => $l, 'n' => $n + ['tout' => count($l)], 'lu' => date('H:i', $lu)];
     // Le plafond de remise et l'état de l'accord de chaque offre (12/12/2026, src/offres_plafond.php), hors de la liste
-    // gardée : un accord change sans que l'offre change.
-    return function_exists('oplEnrichir') ? oplEnrichir($shop, $r) : $r;
+    // gardée : un accord change sans que l'offre change. Une liste entière dit aussi quelles offres ont disparu (oplPurger).
+    return function_exists('oplEnrichir') ? oplEnrichir($shop, $r, $entiere ? $lu : null) : $r;
 }
 
 /** L'offre n° $id, relue à l'ERP, si elle est de ce magasin : [offre normalisée | null, code HTTP, erreur]. */
