@@ -38,7 +38,7 @@ function sf_reprise(bool $ecrire): array
 {
     ensureSuiviFranchise();
     $pdo = db();
-    $b = ['ecrit' => $ecrire, 'reglages' => 0, 'cles' => [], 'etapes' => 0, 'traductions' => 0, 'dossiers' => 0, 'deja' => 0,
+    $b = ['ecrit' => $ecrire, 'reglages' => 0, 'cles' => [], 'cles_deja' => [], 'delais_vers_signature' => [], 'maj' => 0, 'etapes' => 0, 'traductions' => 0, 'dossiers' => 0, 'deja' => 0,
         'homonymes' => [], 'sans_fiche' => [], 'formateurs' => 0, 'erreurs' => []];
     $q = static function (string $sql, array $p = []) use ($pdo): array { $s = $pdo->prepare($sql); $s->execute($p); return $s->fetchAll(\PDO::FETCH_ASSOC); };
 
@@ -53,10 +53,20 @@ function sf_reprise(bool $ecrire): array
         // 2. clés : la paire VAPID et la clé du countdown, telles quelles, jamais par-dessus une valeur frm
         $pub = $q("SELECT svalue FROM crm_settings WHERE skey = 'vapid_public'")[0]['svalue'] ?? '';
         $rec = \erpClesLire(['vapid_private', 'cdn_cle'], 'rec') ?? [];
-        $cles = [['sf_vapid_public', (string) $pub, false], ['sf_vapid_private', (string) ($rec['vapid_private']['valeur'] ?? ''), true],
-            ['sf_cdn_cle', (string) ($rec['cdn_cle']['valeur'] ?? ''), true]];
-        foreach ($cles as [$nom, $val, $secret]) {
-            if ($val === '' || \erpCle($nom) !== '') { continue; }
+        $pr = (string) ($rec['vapid_private']['valeur'] ?? '');
+        $pu = (string) $pub;
+        $aEcrire = [];
+        $frmPub = \erpCle('sf_vapid_public') !== ''; $frmPriv = \erpCle('sf_vapid_private') !== '';
+        if ($frmPub || $frmPriv) {
+            $b['cles_deja'][] = $frmPub && $frmPriv ? 'paire VAPID déjà présente côté frm : conservée' : 'paire VAPID à moitié présente côté frm : rien écrit';
+        } elseif ($pu !== '' && $pr !== '') {
+            $aEcrire[] = ['sf_vapid_public', $pu, false]; $aEcrire[] = ['sf_vapid_private', $pr, true];
+        } elseif ($pu !== '' || $pr !== '') {
+            $b['erreurs'][] = 'paire VAPID incomplète côté CRM (' . ($pu === '' ? 'clé publique' : 'clé privée') . ' absente) : rien écrit';
+        }
+        $cdn = (string) ($rec['cdn_cle']['valeur'] ?? '');
+        if ($cdn !== '' && \erpCle('sf_cdn_cle') === '') { $aEcrire[] = ['sf_cdn_cle', $cdn, true]; }
+        foreach ($aEcrire as [$nom, $val, $secret]) {
             if ($ecrire) { \erpCleEcrire($nom, $val, $secret, 'Suivi franchisé', 'frm'); }
             $b['cles'][] = $nom;
         }
@@ -68,7 +78,10 @@ function sf_reprise(bool $ecrire): array
         if ($sig === null) { $b['erreurs'][] = 'aucune étape « Signature » dans le CRM'; return sf_reprise_fin($b, $ecrire); }
         $users = [];
         foreach ($q('SELECT id, name FROM crm_users') as $u) { $users[(int) $u['id']] = (string) $u['name']; }
-        $dejaEtapes = (int) $q('SELECT COUNT(*) n FROM for_sf_etapes')[0]['n'] > 0;
+        // Tant que le suivi n'est pas actif, le CRM fait foi : une reprise rejouée rafraîchit étapes et dossiers.
+        $actif = setting('actif') === '1';
+        $dejaEtapes = $actif && (int) $q('SELECT COUNT(*) n FROM for_sf_etapes')[0]['n'] > 0;
+        if (!$actif && $ecrire) { $pdo->exec('DELETE FROM for_sf_etapes'); }
         foreach (array_slice($stages, $sig + 1, null, false) as $pos => $s) {
             $b['etapes']++;
             $textes = [(string) $s['name'], (string) $s['email_subject'], (string) $s['email_body'], (string) $s['sms_body']];
@@ -86,7 +99,13 @@ function sf_reprise(bool $ecrire): array
             $noms = [];
             foreach (sf_reprise_json($s['owner_ids']) as $id) { if (isset($users[(int) $id])) { $noms[] = $users[(int) $id]; } }
             $jal = json_decode((string) $s['jalons'], true);
-            $depuis = $s['delai_depuis'] !== null && (int) $s['delai_depuis'] > $sig ? (int) $s['delai_depuis'] - $sig - 1 : null;
+            // -1 = depuis la signature du contrat (signe_le du dossier) ; NULL = l'étape précédente (index >= 1)
+            if ($s['delai_depuis'] === null) { $depuis = $pos === 0 ? -1 : null; }
+            elseif ((int) $s['delai_depuis'] > $sig) { $depuis = (int) $s['delai_depuis'] - $sig - 1; }
+            else {
+                $depuis = -1;
+                if ((int) $s['delai_depuis'] < $sig) { $b['delais_vers_signature'][] = (string) $s['name']; }
+            }
             $pdo->prepare('INSERT INTO for_sf_etapes (position, nom, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps)
                            VALUES (?,?,?,?,?,?,?,?,?,?)')
                 ->execute([$pos, $s['name'], is_array($jal) ? json_encode($jal, JSON_UNESCAPED_UNICODE) : null,
@@ -97,17 +116,19 @@ function sf_reprise(bool $ecrire): array
 
         // 4. dossiers : chaque projet du countdown non archivé + chaque candidat au-delà de la signature
         $parNom = [];
-        foreach ($q('SELECT * FROM crm_candidates') as $c) { $parNom[(string) $c['name']][] = $c; }
+        foreach ($q('SELECT * FROM crm_candidates') as $c) { $parNom[sf_reprise_cle((string) $c['name'])][] = $c; }
         $projets = [];
         foreach ($q('SELECT * FROM for_cdn_projets WHERE archive = 0') as $p) { $projets[(string) $p['prospect']] = $p; }
         $noms = $projets;
-        foreach ($parNom as $nom => $cs) {
-            foreach ($cs as $c) { if ((int) $c['stage_idx'] > $sig && !isset($noms[$nom])) { $noms[$nom] = null; } }
+        $deja = [];
+        foreach ($projets as $nom => $_) { $deja[sf_reprise_cle((string) $nom)] = true; }
+        foreach ($parNom as $cle => $cs) {
+            foreach ($cs as $c) { if ((int) $c['stage_idx'] > $sig && !isset($deja[$cle])) { $noms[(string) $c['name']] = null; $deja[$cle] = true; } }
         }
         $villes = [];
         $dossiers = [];
         foreach ($noms as $nom => $p) {
-            $cs = $parNom[$nom] ?? [];
+            $cs = $parNom[sf_reprise_cle((string) $nom)] ?? [];
             if (count($cs) > 1) { $b['homonymes'][] = (string) $nom; continue; }
             if ($cs === []) { $b['sans_fiche'][] = (string) $nom; continue; }
             $c = $cs[0];
@@ -124,7 +145,8 @@ function sf_reprise(bool $ecrire): array
             $jal = sf_reprise_apres(sf_reprise_json($c['jalons_etat']), $sig);
             $row = [(int) $c['id'], (string) $nom, $c['email'] ?: ($p['contact_email'] ?? null), $c['phone'] !== '' ? $c['phone'] : ($p['contact_tel'] ?? null),
                 (string) (($p['lang'] ?? '') ?: ($c['lang'] ?: 'fr')), $opp !== null ? (int) $opp : null, $opp !== null ? ($villes[(int) $opp] ?: null) : null,
-                $p['consultant'] ?? null, $signe, (int) $c['stage_idx'] > $sig ? (int) $c['stage_idx'] - $sig - 1 : -1,
+                $p['consultant'] ?? null, $signe, (int) $c['stage_idx'] > $sig ? (int) $c['stage_idx'] - $sig - 1 : -1, // -1 : pas encore à la première étape d'après la signature
+                
                 json_encode((object) $dates, JSON_UNESCAPED_UNICODE), json_encode((object) $jal, JSON_UNESCAPED_UNICODE),
                 $statut, $statut === 'ouvert' ? null : ((string) $c['closure_reason'] ?: null)];
             $dossiers[] = $row;
@@ -132,7 +154,14 @@ function sf_reprise(bool $ecrire): array
         $b['dossiers'] = count($dossiers);
         foreach ($dossiers as $row) {
             $id = $q('SELECT id FROM for_sf_dossiers WHERE cand_id = ?', [$row[0]])[0]['id'] ?? null;
-            if ($id !== null) { $b['deja']++; $b['dossiers']--; }
+            if ($id !== null) {
+                $b['deja']++; $b['dossiers']--;
+                if ($ecrire && setting('actif') !== '1') {
+                    $pdo->prepare('UPDATE for_sf_dossiers SET nom=?, email=?, telephone=?, lang=?, opp_id=?, ville=?, consultant=?, signe_le=?, etape_idx=?,
+                                   etape_dates=?, jalons_etat=?, statut=?, motif=? WHERE id=?')->execute([...array_slice($row, 1), $id]);
+                    $b['maj']++;
+                }
+            }
             elseif ($ecrire) {
                 $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif)
                                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute($row);
@@ -155,6 +184,12 @@ function sf_reprise(bool $ecrire): array
         $b['erreurs'][] = $e->getMessage();
     }
     return sf_reprise_fin($b, $ecrire);
+}
+
+/** Clé de rapprochement par nom : sans casse ni blancs de bord. */
+function sf_reprise_cle(string $nom): string
+{
+    return mb_strtolower(trim($nom));
 }
 
 /** Pose le bilan et, sans erreur, le drapeau (écriture seulement). */

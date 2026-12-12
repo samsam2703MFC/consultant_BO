@@ -60,7 +60,7 @@ function ensureSuiviFranchise(): void
         jalons JSON NULL,
         delai_min INT NULL,
         delai_unite VARCHAR(10) NULL,
-        delai_depuis INT NULL,
+        delai_depuis INT NULL, /* index d une étape précédente ; NULL = étape précédente (à partir de l index 1) ; -1 = depuis signe_le du dossier (signature du contrat) */
         owner_noms JSON NULL,
         mail_objet VARCHAR(255) NULL,
         mail_corps MEDIUMTEXT NULL,

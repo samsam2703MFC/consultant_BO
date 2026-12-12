@@ -180,7 +180,7 @@ $noms = ['Dossier reçu', 'Premier contact', 'Entretien découverte', 'Prise de 
 Db::exec("INSERT INTO crm_users (id, name) VALUES (1, 'Pierre'), (2, 'Loïc')");
 foreach ($noms as $i => $n) {
     Db::exec('INSERT INTO crm_stages (position, name, email_subject, email_body, sms_body, owner_ids, jalons, delai_min, delai_depuis) VALUES (?,?,?,?,?,?,?,?,?)',
-        [$i, $n, "Objet $n", "Corps $n", "SMS $n", $i === 10 ? '[1,2]' : '[]', $i === 10 ? '[{"k":"a","label":"A","type":"case","requis":true}]' : null, $i === 10 ? 2 : null, $i === 10 ? 9 : null]);
+        [$i, $n, "Objet $n", "Corps $n", "SMS $n", $i === 10 ? '[1,2]' : '[]', $i === 10 ? '[{"k":"a","label":"A","type":"case","requis":true}]' : null, $i === 10 ? 2 : (in_array($i, [11, 12], true) ? 1 : null), $i === 10 ? 9 : ($i === 11 ? 6 : ($i === 12 ? 8 : null))]);
 }
 Db::exec("INSERT INTO crm_cd_opportunities (id, city) VALUES (5, 'Dour')");
 Db::exec("INSERT INTO crm_candidates (name, email, phone, stage_idx, opp_id, lang, stage_dates, jalons_etat) VALUES ('Marie Dupont', 'm1@x.be', '', 10, NULL, 'fr', NULL, NULL), ('Marie Dupont', 'm2@x.be', '', 11, NULL, 'fr', NULL, NULL)");
@@ -203,6 +203,11 @@ $v('reprise : 5 étapes, la 1re Montage financier', count($e) === 5 && $e[0]['no
 $f = array_values(array_filter($e, fn ($x) => $x['nom'] === 'Formation'))[0] ?? [];
 $v('reprise : étape Formation (propriétaires, délai, textes)', ($f['owner_noms'] ?? '') === '["Pierre","Loïc"]' && (int) $f['delai_min'] === 2 && (int) $f['delai_depuis'] === 0 && $f['mail_corps'] === 'Corps Formation' && $f['sms_corps'] === 'SMS Formation' && str_contains((string) $f['jalons'], '"k":"a"'));
 $v('reprise : traductions NL / EN par empreinte', (tr_lookup(db(), 'Corps Formation', 'nl')['txt'] ?? '') === 'Inhoud Opleiding' && (tr_lookup(db(), 'Corps Formation', 'nl')['origin'] ?? '') === 'manuel' && (tr_lookup(db(), 'Formation', 'en')['txt'] ?? '') === 'Training');
+$dd = array_column($e, 'delai_depuis', 'nom');
+$v('reprise : delai_depuis > signature = ré-indexé, == signature = -1, < signature = -1 et nommé, NULL à l\'index 0 = -1, NULL ensuite = NULL',
+    (int) $dd['Formation'] === 0 && (int) $dd['Soft Opening'] === -1 && (int) $dd['Journée Test & Examen'] === -1 && $r['delais_vers_signature'] === ['Journée Test & Examen']
+    && (int) $dd['Montage financier'] === -1 && $dd['Ouverture'] === null);
+$v('reprise : paire VAPID écrite ensemble', ($GLOBALS['PORTAIL']['sf_vapid_private'] ?? '') === 'frm' && $r['cles_deja'] === []);
 $d = Db::rows('SELECT * FROM for_sf_dossiers');
 $c = $d[0] ?? [];
 $v('reprise : un seul dossier (Claire)', count($d) === 1 && ($c['nom'] ?? '') === 'Claire Test' && ($r['homonymes'] ?? null) === ['Marie Dupont']);
@@ -213,6 +218,25 @@ $v('reprise : formateur désigné avec e-mail', count($dg) === 1 && (int) $dg[0]
 $v('reprise : clés frm copiées', ($GLOBALS['CLES']['sf_vapid_public'] ?? '') === 'PUB' && ($GLOBALS['CLES']['sf_vapid_private'] ?? '') === 'PRIV' && ($GLOBALS['CLES']['sf_cdn_cle'] ?? '') === 'K' && ($GLOBALS['PORTAIL']['sf_cdn_cle'] ?? '') === 'frm');
 $v('reprise : réglages recopiés, drapeau posé', ($GLOBALS['REGL']['sf.guides_regles'] ?? '') === '{"formation":true}' && ($GLOBALS['REGL']['sf.cdn_schema_v'] ?? '') === '4' && ($GLOBALS['REGL']['sf.reprise_2026_12'] ?? '') !== '' && isset($GLOBALS['REGL']['sf.reprise_2026_12_bilan']));
 $GLOBALS['CLES']['sf_vapid_public'] = 'AUTRE'; $GLOBALS['REGL']['sf.guides_regles'] = 'MIEN';
+// inactif : le CRM fait foi, le dossier est rafraîchi
+Db::exec("UPDATE crm_candidates SET stage_idx = 12, email = 'neuf@x.be' WHERE name = 'Claire Test'");
+SuiviFranchise\sf_reprise(true);
+$c2 = Db::row("SELECT etape_idx, email FROM for_sf_dossiers WHERE nom = 'Claire Test'");
+$v('reprise inactive : dossier et étapes rafraîchis', (int) $c2['etape_idx'] === 3 && $c2['email'] === 'neuf@x.be' && Db::row('SELECT COUNT(*) n FROM for_sf_etapes')['n'] == 5);
+$GLOBALS['REGL']['sf.actif'] = '1';
+Db::exec("UPDATE crm_candidates SET stage_idx = 13 WHERE name = 'Claire Test'"); Db::exec("UPDATE crm_stages SET name = 'Formation 2' WHERE name = 'Formation'");
+SuiviFranchise\sf_reprise(true);
+$v('reprise active : jamais rafraîchie', (int) Db::row("SELECT etape_idx FROM for_sf_dossiers WHERE nom = 'Claire Test'")['etape_idx'] === 3 && Db::row("SELECT COUNT(*) n FROM for_sf_etapes WHERE nom = 'Formation'")['n'] == 1);
+unset($GLOBALS['REGL']['sf.actif']);
+Db::exec("UPDATE crm_candidates SET stage_idx = 10 WHERE name = 'Claire Test'"); Db::exec("UPDATE crm_stages SET name = 'Formation' WHERE name = 'Formation 2'");
+// paires VAPID
+$GLOBALS['CLES'] = ['sf_vapid_private' => 'SEULE']; $GLOBALS['PORTAIL'] = [];
+$rb = SuiviFranchise\sf_reprise(true);
+$v('VAPID : moitié frm = rien écrit, bilan', !isset($GLOBALS['CLES']['sf_vapid_public']) && $GLOBALS['CLES']['sf_vapid_private'] === 'SEULE' && count($rb['cles_deja']) === 1);
+$GLOBALS['CLES'] = []; $GLOBALS['CLES_REC'] = ['cdn_cle' => 'K'];
+$rb = SuiviFranchise\sf_reprise(true);
+$v('VAPID : privée absente côté CRM = rien écrit, erreur', !isset($GLOBALS['CLES']['sf_vapid_public']) && !isset($GLOBALS['CLES']['sf_vapid_private']) && count($rb['erreurs']) === 1 && ($GLOBALS['CLES']['sf_cdn_cle'] ?? '') === 'K');
+$GLOBALS['CLES'] = ['sf_vapid_public' => 'AUTRE']; $GLOBALS['CLES_REC'] = ['vapid_private' => 'PRIV', 'cdn_cle' => 'K'];
 SuiviFranchise\sf_reprise(true);
 $v('reprise rejouée : rien ne double', Db::row('SELECT COUNT(*) n FROM for_sf_etapes')['n'] == 5 && Db::row('SELECT COUNT(*) n FROM for_sf_dossiers')['n'] == 1 && Db::row('SELECT COUNT(*) n FROM for_fmt_designations')['n'] == 1);
 $v('reprise rejouée : clé frm et réglage existants jamais écrasés', $GLOBALS['CLES']['sf_vapid_public'] === 'AUTRE' && $GLOBALS['REGL']['sf.guides_regles'] === 'MIEN');
