@@ -71,6 +71,10 @@ verifie('top marge 2 par famille', count(brfTopMarge([['groupe' => 'Boulangerie 
     ['nom' => 'A', 'vH' => 10.0, 'mH' => 8.1], ['nom' => 'B', 'vH' => 10.0, 'mH' => 7.9], ['nom' => 'C', 'vH' => 10.0, 'mH' => 7.0]]]])['Boulangerie']) === 2);
 verifie('mot sans objectif', !str_contains(brfMot(['trafic' => 'oui', 'clients' => 'oui', 'vendeuses' => 'presque',
     'objectifPct' => null, 'place' => null, 'top' => null, 'objectifSuivant' => null])['titre'], 'objectif'));
+verifie('mot : on vise l’objectif de CA de la semaine qui commence', str_contains(brfMot(['trafic' => null, 'clients' => null,
+    'objectifPct' => null, 'top' => null, 'objectifSuivant' => 8900.0])['detail'], "Cette semaine, on vise 8\u{00A0}900 €."));
+verifie('mot : sans objectif de la semaine qui commence, pas de phrase', !str_contains(brfMot(['trafic' => null, 'clients' => null,
+    'objectifPct' => null, 'top' => null, 'objectifSuivant' => null])['detail'], 'on vise'));
 verifie('euros', brfEuros(8900) === "8\u{00A0}900 €");
 verifie('pourcent', brfPct(2.0) === '2,0 %');
 

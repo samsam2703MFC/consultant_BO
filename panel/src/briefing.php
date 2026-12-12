@@ -207,7 +207,7 @@ function brfMot(array $faits): array
             . ' par ticket' . (($t['marge'] ?? null) !== null ? ' et ' . brfPct((float) $t['marge']) . ' de marge' : '') . '.';
     }
     if (($faits['objectifSuivant'] ?? null) !== null) {
-        $morceaux[] = 'Cette semaine, on vise ' . number_format((float) $faits['objectifSuivant'], 2, ',', '') . ' articles par ticket.';
+        $morceaux[] = 'Cette semaine, on vise ' . brfEuros((float) $faits['objectifSuivant']) . '.';
     }
     return ['titre' => $titre, 'detail' => implode(' ', $morceaux)];
 }
@@ -340,14 +340,29 @@ function brfPartieTrafic(array $ventes): array
         + ($der['n1'] === null ? ['n1Motif' => (string) ($ventes['n1Motif'] ?? 'pas d’an passé à comparer')] : []);
 }
 
-/** L'objectif de CA d'une semaine : la somme des objectifs de ses 7 jours (resObjectifsJours) ; [montant|null, motif|null]. */
+const BRF_MOIS = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/**
+ * L'objectif de CA d'une semaine : la somme des objectifs de ses 7 jours (resObjectifsJours) ; [montant|null, motif|null].
+ * Jamais un objectif partiel : un mois touché par la semaine dont aucun jour n'a d'objectif (son budget manque —
+ * resObjectifsJours rend alors null pour chacun de ses jours) rend toute la semaine « à fixer ». Sans cela, la semaine du
+ * 30 novembre au 6 décembre, sans budget de décembre, se comparait au seul lundi : « 700 % », « l'objectif atteint ».
+ */
 function brfObjectifSemaine(int $shop, string $lundi): array
 {
     if (!function_exists('resObjectifsJours')) { return [null, 'objectifs indisponibles']; }
-    $r = resObjectifsJours($shop, brfJours($lundi));
-    $vals = array_filter((array) ($r['jours'] ?? []), static fn ($v) => $v !== null);
-    if ($vals === []) { return [null, (string) ($r['motif'] ?? 'objectif à fixer')]; }
-    return [round((float) array_sum($vals), 2), null];
+    $jours = brfJours($lundi);
+    $r = resObjectifsJours($shop, $jours);
+    $J = (array) ($r['jours'] ?? []);
+    $parMois = [];
+    foreach ($jours as $d) { $parMois[substr($d, 0, 7)][] = $J[$d] ?? null; }
+    $manque = [];
+    foreach ($parMois as $ym => $vals) {
+        if (array_filter($vals, static fn ($v) => $v !== null) === []) { $manque[] = BRF_MOIS[(int) substr($ym, 5, 2)]; }
+    }
+    if (count($manque) === count($parMois)) { return [null, (string) ($r['motif'] ?? 'objectif à fixer')]; }
+    if ($manque !== []) { return [null, 'objectif à fixer (budget de ' . implode(' et ', $manque) . ' manquant)']; }
+    return [round((float) array_sum(array_filter($J, static fn ($v) => $v !== null)), 2), null];
 }
 
 /** Les poubelles d'une semaine : coût des invendus ÷ CA en %, et les 3 produits les plus jetés (pièces) ; null si muet. */
@@ -382,7 +397,7 @@ function brfPartieChiffres(int $shop, array $sem, array $ventes): array
         'caN1Pct' => $ca1 !== null && $ca1 > 0 ? round(100 * ($ca - $ca1) / $ca1, 1) : null,
         'poubellesPct' => ($poub['pct'] ?? null) !== null ? round($poub['pct'], 1) : null,
         'poubellesEcart' => ($poub['pct'] ?? null) !== null && ($poubAvant['pct'] ?? null) !== null ? round($poub['pct'] - $poubAvant['pct'], 1) : null,
-        'poubellesTop' => $poub['top'] ?? []] + ($raisons !== [] ? ['raisons' => $raisons] : []);
+        'poubellesTop' => $poub['top'] ?? []] + ($raisons !== [] ? ['raisons' => $raisons, 'partiel' => true] : []);
 }
 
 /** Un avis cité : la note, le texte (220 caractères au plus), le jour de la semaine. */
@@ -495,7 +510,7 @@ function brfPartieVendeuses(int $shop, array $sem, array $rel): array
     return ['reponse' => brfReponseVendeuses($articles, $objectif, $marge, $margeAvant), 'objectif' => $objectif,
         'margeMagasin' => $marge, 'margeAvant' => $margeAvant, 'articles' => $articles,
         'articlesAvant' => $sA['t'] > 0 ? round($sA['l'] / $sA['t'], 2) : null, 'lignes' => $lignes]
-        + ($rel['manque'] > 0 ? ['joursManquants' => $rel['manque']] : []);
+        + ($rel['manque'] > 0 ? ['joursManquants' => $rel['manque'], 'partiel' => true] : []);
 }
 
 /** Les produits à grosse marge à proposer : les 2 plus margés (HT) de chaque famille principale (ep_stats_ventes). */
@@ -514,7 +529,10 @@ function brfPartieAPousser(int $shop, array $sem): array
     }
     $familles = [];
     foreach (brfTopMarge($cats, 2) as $f => $prods) { $familles[] = ['famille' => (string) $f, 'produits' => $prods]; }
-    return ['familles' => $familles];
+    // Les tickets de la semaine pas tous lus (budget de la requête épuisé : le reste se lit à la relecture suivante).
+    $lu = (array) ($r['produits'] ?? []);
+    $partiel = (array_key_exists('complet', $lu) && $lu['complet'] === false) || !empty($lu['aSuivre']);
+    return ['familles' => $familles] + ($partiel ? ['partiel' => true] : []);
 }
 
 /**
@@ -543,8 +561,8 @@ function brfPartiePlace(int $shop, array $sem): array
     return ['rang' => $cette[0], 'sur' => $cette[1], 'avant' => $avant[0] ?? null];
 }
 
-/** Le mot de la semaine, depuis les parties déjà calculées (une partie indisponible ne compte pas). */
-function brfPartieMot(int $shop, array $sem, array $p): array
+/** Le mot de la semaine, depuis les parties déjà calculées (une partie indisponible ne compte pas) ; « on vise » = l'objectif de CA en € de la semaine qui commence. */
+function brfPartieMot(array $p): array
 {
     $dispo = static fn (string $k) => empty($p[$k]['indispo']) ? $p[$k] : [];
     $top = null;
@@ -553,7 +571,7 @@ function brfPartieMot(int $shop, array $sem, array $p): array
     }
     return brfMot(['trafic' => $dispo('trafic')['reponse'] ?? null, 'clients' => $dispo('clients')['reponse'] ?? null,
         'objectifPct' => $dispo('chiffres')['objectifPct'] ?? null, 'top' => $top,
-        'objectifSuivant' => brfObjectifArticles($shop, substr($sem['suivante']['du'], 0, 7))]);
+        'objectifSuivant' => $dispo('chiffres')['objectifSuivant'] ?? null]);
 }
 
 /** Tout ce qui se garde (sans les défis, relus à chaque fois) : en-tête, mot, chiffres, trafic, clients, vendeuses, à pousser. */
@@ -570,15 +588,18 @@ function brfCalculer(int $shop, array $sem): array
         'vendeuses' => brfSiDispo($releves, static fn () => brfPartieVendeuses($shop, $sem, $releves)),
         'aPousser' => brfPartie(static fn () => brfPartieAPousser($shop, $sem)),
     ];
-    $p['mot'] = brfPartie(static fn () => brfPartieMot($shop, $sem, $p));
+    $p['mot'] = brfPartie(static fn () => brfPartieMot($p));
     return $p;
 }
 
-/** Une partie au moins est-elle indisponible ? */
+/**
+ * Une partie au moins est-elle indisponible ou partielle (un jour de tickets non lu, des invendus non lus, un objectif à
+ * fixer, des statistiques pas toutes lues) ? Alors la réponse ne se garde que dix minutes, jamais pour de bon.
+ */
 function brfIncomplet(array $p): bool
 {
     foreach ([$p['entete']['place'] ?? [], $p['mot'] ?? [], $p['chiffres'] ?? [], $p['trafic'] ?? [], $p['clients'] ?? [], $p['vendeuses'] ?? [], $p['aPousser'] ?? []] as $x) {
-        if (!empty($x['indispo'])) { return true; }
+        if (!empty($x['indispo']) || !empty($x['partiel']) || !empty($x['joursManquants']) || !empty($x['raisons'])) { return true; }
     }
     return false;
 }

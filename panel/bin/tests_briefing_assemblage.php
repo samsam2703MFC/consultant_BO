@@ -16,7 +16,7 @@ declare(strict_types=1);
 
 ob_start(); // http_response_code() de la route, sans en-têtes déjà partis
 
-$GLOBALS['brf_test'] = ['exec' => [], 'reponses' => [], 'google_muet' => false, 'tfb_muet' => false, 'stats_muettes' => false, 'get_vu' => []];
+$GLOBALS['brf_test'] = ['exec' => [], 'reponses' => [], 'google_muet' => false, 'tfb_muet' => false, 'stats_muettes' => false, 'sans_budget_dec' => false, 'stats_partielles' => false, 'graves' => [], 'get_vu' => []];
 
 final class Db
 {
@@ -39,7 +39,12 @@ final class Db
         if (str_contains($sql, 'FROM shops')) { return ['4' => ['name' => 'L’Atelier By Gosselies'], '5' => ['name' => 'Halle']][(string) ($a[0] ?? '')] ?? null; }
         return null;
     }
-    public static function exec(string $sql, array $a = []): int { $GLOBALS['brf_test']['exec'][] = [$sql, $a]; return 1; }
+    public static function exec(string $sql, array $a = []): int
+    {
+        $GLOBALS['brf_test']['exec'][] = [$sql, $a];
+        if (str_contains($sql, 'ceo_app_setting')) { $GLOBALS['brf_test']['graves'][(string) $a[0]] = json_decode((string) $a[1], true); }
+        return 1;
+    }
 }
 /** Les réglages : rien n'est gardé, un second appel relit les sources. */
 function setting(string $k, mixed $d = null): mixed { return $d; }
@@ -72,7 +77,9 @@ function vsMagasin(int $sid, array $periodes, array $lu): array
 function resObjectifsJours(int $id, array $jours): array
 {
     $j = [];
-    foreach ($jours as $d) { $j[$d] = $d >= '2026-12-07' ? 8900 / 7 : 8100 / 7; }
+    foreach ($jours as $d) {
+        $j[$d] = $GLOBALS['brf_test']['sans_budget_dec'] && $d >= '2026-12-01' ? null : ($d >= '2026-12-07' ? 8900 / 7 : 8100 / 7);
+    }
     return ['jours' => $j, 'source' => 'budget', 'motif' => null];
 }
 function invLignes(int $sid, string $du, string $au, bool $lire = true): ?array { return [['du' => $du]]; }
@@ -112,7 +119,7 @@ function ep_stats_ventes(): array
 {
     $GLOBALS['brf_test']['get_vu'][] = $_GET;
     if ($GLOBALS['brf_test']['stats_muettes']) { return ['error' => 'compte panel non configuré']; }
-    return ['categories' => [
+    return ['produits' => ['complet' => !$GLOBALS['brf_test']['stats_partielles'], 'aSuivre' => $GLOBALS['brf_test']['stats_partielles']], 'categories' => [
         ['nom' => 'Pains', 'groupe' => 'Boulangerie · Pains', 'produits' => [
             ['nom' => 'Pain aux noix', 'vHt' => 100.0, 'mHt' => 81.0], ['nom' => 'Pain épeautre', 'vHt' => 100.0, 'mHt' => 79.0],
             ['nom' => 'Baguette', 'vHt' => 400.0, 'mHt' => 200.0]]],
@@ -182,7 +189,9 @@ verifie('vendeuses : articles du magasin', $v['articles'] === round((40 + 30 + 6
 verifie('à pousser : 2 par famille, familles par CA', $b['aPousser']['familles'][0]['famille'] === 'Boulangerie'
     && array_column($b['aPousser']['familles'][0]['produits'], 'nom') === ['Pain aux noix', 'Pain épeautre'] && count($b['aPousser']['familles']) === 2);
 verifie('à pousser : le magasin et la semaine demandés à ep_stats_ventes', in_array(['shop' => '4', 'vue' => 'semaine', 'date' => '2026-11-30'], $GLOBALS['brf_test']['get_vu'], true));
-verifie('le mot de la semaine', str_starts_with($b['mot']['titre'], 'Bravo l’équipe') && str_contains($b['mot']['detail'], 'Julie'), json_encode($b['mot']));
+verifie('le mot de la semaine', str_starts_with($b['mot']['titre'], 'Bravo l’équipe') && str_contains($b['mot']['detail'], 'Julie')
+    && str_contains($b['mot']['detail'], "Cette semaine, on vise 8\u{00A0}900 €."), json_encode($b['mot']));
+verifie('gardé complet : rien de partiel', ($GLOBALS['brf_test']['graves']['brf:4:2026-11-30']['incomplet'] ?? null) === false);
 verifie('défis : trois, valeur de la semaine briefée', count($b['defis']) === 3 && $b['defis'][0]['cle'] === 'trafic' && $b['defis'][0]['valeur'] === 1130
     && $b['defis'][1]['valeur'] === 4.3 && $b['defis'][2]['valeur'] === $v['articles'], json_encode($b['defis']));
 
@@ -203,6 +212,29 @@ verifie('deux sources muettes : trafic, clients, chiffres, mot s’affichent', e
     && empty($b['chiffres']['indispo']) && empty($b['mot']['indispo']) && $b['defis'][2]['valeur'] === null);
 $GLOBALS['brf_test']['tfb_muet'] = false;
 $GLOBALS['brf_test']['stats_muettes'] = false;
+
+echo "\nObjectif partiel (une semaine à cheval sur deux mois, budget de décembre manquant)\n";
+$GLOBALS['brf_test']['sans_budget_dec'] = true;
+$b = brfAssembler(4, '2026-12-03', '2026-12-09');
+$c = $b['chiffres'];
+verifie('objectif partiel : pas d’objectif, pas de %', $c['objectifCible'] === null && $c['objectifPct'] === null && $c['objectifSuivant'] === null, json_encode($c));
+verifie('objectif partiel : la raison nomme le mois', str_contains((string) ($c['raisons']['objectif'] ?? ''), 'décembre'), json_encode($c['raisons'] ?? null));
+verifie('objectif partiel : le mot ne dit pas « objectif atteint » ni « on vise »', !str_contains($b['mot']['titre'], 'objectif') && !str_contains($b['mot']['detail'], 'on vise'), json_encode($b['mot']));
+verifie('objectif partiel : gardé incomplet', ($GLOBALS['brf_test']['graves']['brf:4:2026-11-30']['incomplet'] ?? null) === true);
+$GLOBALS['brf_test']['sans_budget_dec'] = false;
+
+echo "\nDonnées partielles : jamais gardées pour de bon\n";
+$GLOBALS['brf_test']['stats_partielles'] = true;
+$b = brfAssembler(4, '2026-12-03', '2026-12-09');
+verifie('statistiques partielles : à pousser marqué partiel', !empty($b['aPousser']['partiel']) && empty($b['aPousser']['indispo']));
+verifie('statistiques partielles : gardé incomplet', ($GLOBALS['brf_test']['graves']['brf:4:2026-11-30']['incomplet'] ?? null) === true);
+$GLOBALS['brf_test']['stats_partielles'] = false;
+verifie('une réponse incomplète vieille de 11 minutes ne sert plus, même la semaine close depuis longtemps',
+    !brfCacheValable(['version' => BRF_CACHE_VERSION, 'quand' => time() - 660, 'incomplet' => true, 'v' => []], '2026-01-04'));
+verifie('une réponse complète lue 7 jours après la fin sert pour de bon',
+    brfCacheValable(['version' => BRF_CACHE_VERSION, 'quand' => strtotime('2026-01-20'), 'incomplet' => false, 'v' => []], '2026-01-04'));
+verifie('vendeuses : un jour non lu rend la réponse incomplète', brfIncomplet(['vendeuses' => ['joursManquants' => 1, 'partiel' => true]]) === true);
+verifie('chiffres : poubelles non lues rendent la réponse incomplète', brfIncomplet(['chiffres' => ['raisons' => ['poubelles' => 'invendus non lus au panel']]]) === true);
 
 echo "\nLes défis\n";
 $GLOBALS['brf_test']['reponses'] = [
