@@ -305,7 +305,9 @@ function sfCmVersTroop(array $p): array
         // le prix retiré (11/12/2026) : relus par sfCmNormaliser.
         'mise' => is_string($p['mise'] ?? $p['style'] ?? null) ? (string) ($p['mise'] ?? $p['style']) : null,
         'produits' => is_array($p['produits'] ?? null) ? array_values(array_map('strval', array_filter($p['produits'], 'is_scalar'))) : null,
-        'autres' => is_array($p['autres'] ?? null) && $p['autres'] ? array_slice(array_values(array_map('strval', array_filter($p['autres'], 'is_scalar'))), 0, 2) : null,
+        'autres' => is_array($p['autres'] ?? null) && $p['autres'] ? array_slice(array_values(array_map('strval', array_filter($p['autres'], 'is_scalar'))), 0, 3) : null,
+        // La phrase d'une sélection (12/12/2026, maquette posts-phrase-produits) : relue par sfCmPhrase, jamais prise telle quelle.
+        'phrase_selection' => is_string($p['phraseSelection'] ?? $p['phrase_selection'] ?? null) ? mb_substr(trim((string) ($p['phraseSelection'] ?? $p['phrase_selection'])), 0, 120) : null,
         'sans_prix' => !empty($p['sansPrix'] ?? $p['sans_prix'] ?? false) ? true : null,
         // Un post avec une promotion qui offre un autre produit (12/12/2026, maquette promo-cadeau-produit) : sans la photo
         // du cadeau, sans la pastille — deux choix sous le post, allumés par défaut.
@@ -543,6 +545,14 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $n['mise'] = sfCmStyle($p['mise'] ?? $p['style'] ?? null, $brief, $prod !== null, $n['remise'] !== null || $n['offre'] !== null || $n['prixPromo'] !== null || $n['promotion'] !== null || $n['menu'] !== null, $autres !== [], $rang, $sansPrix);
             $n['autres'] = $n['mise'] === 'selection' ? $autres : [];
         }
+        // La phrase d'une sélection (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits) : une des
+        // phrases du réseau (son accroche avec elle), sinon celle du franchisé, relue (ni lien, ni @, ni #, ni chiffre, ni €,
+        // ni %), qui fait passer le post « À valider » (`phraseLibre`) ; sans phrase, la première du réseau.
+        $n['phraseSelection'] = null; $n['accrocheSelection'] = null; $n['phraseLibre'] = false;
+        if ($n['mise'] === 'selection') {
+            [$n['phraseSelection'], $n['accrocheSelection'], $n['phraseLibre'], $phErr] = sfCmPhrase($p['phrase_selection'] ?? null, sfLangue($s), $jour);
+            if ($phErr !== null) { $err[] = $phErr; }
+        }
         $n['fond'] = is_string($p['fond'] ?? null) && isset(SOC_VA_FONDS[$p['fond']]) ? (string) $p['fond'] : socVaMiseFond($n['mise']);
         if (empty($n['promotion']['cadeau'])) { $n['sansCadeau'] = false; $n['sansPastille'] = false; }
         // Le texte et le titre, tels qu'ils seront publiés (en français) ; sans prix, le prix du modèle retiré.
@@ -571,6 +581,8 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             if ($menu !== null && $n['menu'] !== null) { $nl = sfAjouter($nl, $sansPrix ? (string) ($menu['libelleSansPrix'] ?? $menu['nom'] ?? '') : (string) ($menu['libelle'] ?? '')); }
             $n['texte'] = (string) preg_replace('/\{[a-z_:0-9]+\}/', '', socFill($nl, $s, $prod, 'nl'));
         }
+        // La phrase d'une sélection ouvre le texte (12/12/2026), comme sfPostCreer le publiera.
+        if ($n['phraseSelection'] !== null && $n['phraseSelection'] !== '') { $n['texte'] = sfCmAvecPhrase($n['texte'], $n['phraseSelection']); }
         $n['erreurs'] = $err;
         $out[$jour] = $n;
         $rang++;
@@ -808,9 +820,12 @@ function sfCmMisesBrief(): array
 function sfCmAutres(array $cat, array $prod, array $voulus, ?array $permis): array
 {
     $gamme = (string) ($prod['gamme'] ?? '');
-    $ok = static fn (string $id): bool => isset($cat[$id]) && $id !== (string) $prod['id'] && ($permis === null || in_array($id, $permis, true))
-        && (!empty($cat[$id]['photo']) || !empty($cat[$id]['img'])) && ($gamme === '' || (string) ($cat[$id]['gamme'] ?? '') === $gamme);
-    $out = array_values(array_filter(array_map('strval', array_filter($voulus, 'is_scalar')), $ok));
+    // Ceux que le franchisé choisit (12/12/2026, maquette posts-phrase-produits : jusqu'à trois, de son webshop) : du catalogue,
+    // avec une photo ; ceux que le serveur ajoute : de la même gamme, deux au plus.
+    $choisi = static fn (string $id): bool => isset($cat[$id]) && $id !== (string) $prod['id'] && ($permis === null || in_array($id, $permis, true))
+        && (!empty($cat[$id]['photo']) || !empty($cat[$id]['img']));
+    $ok = static fn (string $id): bool => $choisi($id) && ($gamme === '' || (string) ($cat[$id]['gamme'] ?? '') === $gamme);
+    $out = array_values(array_filter(array_map('strval', array_filter($voulus, 'is_scalar')), $choisi));
     if ($gamme !== '') {
         foreach ($permis ?? array_keys($cat) as $id) {
             if (count($out) >= 2) { break; }
@@ -818,7 +833,89 @@ function sfCmAutres(array $cat, array $prod, array $voulus, ?array $permis): arr
             if (!in_array($id, $out, true) && $ok($id)) { $out[] = $id; }
         }
     }
-    return array_slice(array_values(array_unique($out)), 0, 2);
+    return array_slice(array_values(array_unique($out)), 0, SF_CM_AUTRES_MAX);
+}
+
+/* --- La phrase d'une sélection (12/12/2026) ------------------------------------------------------------------------------
+ *
+ * Sam : « un template mise en avant de plusieurs produits avec une phrase qu'on peut choisir (garder la typo), mettre un
+ * texte type dans une text box que le franchisé peut adapter », puis « Coder avec les recos » (maquette consultant_BO
+ * panel/docs/maquettes/posts-phrase-produits) : la phrase de « La sélection » se choisit parmi celles du réseau (réglage
+ * `cm_phrases`, sinon SF_CM_PHRASES_DEFAUT), chacune avec son accroche manuscrite ; le franchisé peut l'adapter, et un
+ * post à phrase changée passe « À valider » par le réseau (comme la phrase d'un événement du plan du mois).
+ */
+
+const SF_CM_AUTRES_MAX = 3;       // les autres produits d'une sélection (quatre produits en tout)
+const SF_CM_PHRASE_MAX = 45;      // deux lignes du titre en Vank
+const SF_CM_PHRASES_MAX = 20;
+/** Les phrases de la maquette : la première est celle d'office (« Notre sélection », l'accroche est alors la gamme). */
+const SF_CM_PHRASES_DEFAUT = [
+    ['id' => 'selection', 'groupe' => 'Toute l’année', 'fr' => 'Notre sélection', 'nl' => 'Onze selectie', 'accrocheFr' => '', 'accrocheNl' => ''],
+    ['id' => 'maison', 'groupe' => 'Toute l’année', 'fr' => 'Chaud et fait maison', 'nl' => 'Warm en huisgemaakt', 'accrocheFr' => 'Aujourd’hui en vitrine', 'accrocheNl' => 'Vandaag in de etalage'],
+    ['id' => 'ontbijt', 'groupe' => 'Toute l’année', 'fr' => 'Un bon petit-déjeuner commence ici', 'nl' => 'Een goed ontbijt begint hier', 'accrocheFr' => 'Chaque matin, tout frais', 'accrocheNl' => 'Elke ochtend vers'],
+    ['id' => 'duo', 'groupe' => 'Toute l’année', 'fr' => 'Notre duo du week-end', 'nl' => 'Ons weekendduo', 'accrocheFr' => 'Ce week-end', 'accrocheNl' => 'Dit weekend'],
+    ['id' => 'four', 'groupe' => 'Toute l’année', 'fr' => 'Tout frais de notre four', 'nl' => 'Vers uit onze oven', 'accrocheFr' => 'Aujourd’hui en vitrine', 'accrocheNl' => 'Vandaag in de etalage'],
+    ['id' => 'buche', 'groupe' => 'Décembre', 'mois' => 12, 'fr' => 'Commandez votre bûche pour les fêtes', 'nl' => 'Bestel nu uw bûche voor de feestdagen', 'accrocheFr' => 'Noël chez L’Atelier', 'accrocheNl' => 'Kerst bij L’Atelier'],
+    ['id' => 'noel', 'groupe' => 'Décembre', 'mois' => 12, 'fr' => 'Noël chez L’Atelier', 'nl' => 'Kerst bij L’Atelier', 'accrocheFr' => 'Joyeuses fêtes', 'accrocheNl' => 'Fijne feestdagen'],
+];
+
+/** Les phrases du réseau pour une langue et un jour (celles d'un mois ne valent que ce mois-là) : [{id, groupe, texte, accroche}]. */
+function sfCmPhrases(string $L, string $jour): array
+{
+    $l = socSetting('cm_phrases');
+    $l = is_array($l) && $l ? $l : SF_CM_PHRASES_DEFAUT;
+    $mois = (int) date('n', (int) (strtotime($jour) ?: time()));
+    $out = [];
+    foreach (array_slice(array_values(array_filter($l, 'is_array')), 0, SF_CM_PHRASES_MAX) as $i => $x) {
+        if (!empty($x['mois']) && (int) $x['mois'] !== $mois) { continue; }
+        $t = sfCmPhraseNette((string) ($x[$L] ?? '') ?: (string) ($x['fr'] ?? ''));
+        if ($t === '' || mb_strlen($t) > SF_CM_PHRASE_MAX) { continue; }
+        $acc = sfCmPhraseNette((string) ($x[$L === 'nl' ? 'accrocheNl' : 'accrocheFr'] ?? ''));
+        $out[] = ['id' => mb_substr((string) ($x['id'] ?? ('p' . $i)), 0, 40), 'groupe' => mb_substr((string) ($x['groupe'] ?? ''), 0, 40), 'texte' => $t, 'accroche' => mb_substr($acc, 0, 60),
+            // à une boutique flamande, la phrase française dessous (la maquette), pour le franchisé qui lit le français
+            'fr' => $L === 'nl' ? mb_substr(sfCmPhraseNette((string) ($x['fr'] ?? '')), 0, 60) : ''];
+    }
+    return $out;
+}
+
+/** Une phrase sur une ligne : espaces réduits, sans caractère de contrôle. */
+function sfCmPhraseNette(string $t): string
+{
+    return trim((string) preg_replace(['/[\x00-\x1F\x7F]+/u', '/\s+/u'], [' ', ' '], $t));
+}
+
+/** Deux phrases égales à la casse et aux espaces près. */
+function sfCmPhraseCle(string $t): string
+{
+    return mb_strtolower(sfCmPhraseNette(str_replace('\'', '’', $t)));
+}
+
+/**
+ * La phrase d'une sélection, relue : [texte, accroche, libre, erreur]. Une phrase du réseau garde son accroche ; celle du
+ * franchisé est libre (le post passe « À valider ») : 45 caractères au plus, ni lien, ni @, ni #, ni chiffre, ni €, ni %
+ * (le prix, la remise et les dates viennent de TF Buddy). Sans phrase : la première du réseau.
+ */
+function sfCmPhrase(mixed $voulu, string $L, string $jour): array
+{
+    $liste = sfCmPhrases($L, $jour);
+    $t = is_string($voulu) ? sfCmPhraseNette($voulu) : '';
+    if ($t === '') {
+        $p = $liste[0] ?? null;
+        return $p !== null ? [$p['texte'], $p['accroche'], false, null] : [SOC_VA_TEXTES[$L]['selection'] ?? 'Notre sélection', '', false, null];
+    }
+    foreach ($liste as $p) { if (sfCmPhraseCle($p['texte']) === sfCmPhraseCle($t)) { return [$p['texte'], $p['accroche'], false, null]; } }
+    if (mb_strlen($t) > SF_CM_PHRASE_MAX) { return [mb_substr($t, 0, SF_CM_PHRASE_MAX), '', true, 'La phrase fait ' . SF_CM_PHRASE_MAX . ' caractères au plus (deux lignes du titre).']; }
+    if (preg_match('#https?://|www\.|@\w|\#\w#iu', $t)) { return [$t, '', true, 'Pas de lien, de compte (@) ni de hashtag dans la phrase.']; }
+    if (preg_match('/[0-9€%]/u', $t)) { return [$t, '', true, 'Pas de prix, de remise ni de date dans la phrase : ils viennent de TF Buddy.']; }
+    return [$t, '', true, null];
+}
+
+/** Le texte d'un post ouvert par la phrase de sa sélection (une ligne à elle) ; déjà en tête, tel quel. */
+function sfCmAvecPhrase(string $texte, string $phrase): string
+{
+    $phrase = sfCmPhraseNette($phrase);
+    if ($phrase === '' || str_starts_with(sfCmPhraseCle($texte), sfCmPhraseCle($phrase))) { return $texte; }
+    return $phrase . "\n" . ltrim($texte);
 }
 
 /** Les modèles de brief du réseau (réglage `cm_briefs`, réglé au Marketing ; sinon ceux de la maquette), relus. */

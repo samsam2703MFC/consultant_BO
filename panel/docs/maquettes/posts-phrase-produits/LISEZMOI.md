@@ -43,3 +43,49 @@ même garde : **une phrase du réseau part comme aujourd'hui ; une phrase chang�
    (le Marketing refuse seulement un prix, un % ou une date tapés) ?
 3. **Les phrases types** : je pars des six de la maquette (toute l'année et décembre), réglables ensuite au Marketing ?
 4. **L'accroche manuscrite** (la petite ligne au-dessus) : elle suit la phrase type choisie, ou elle aussi dans une case ?
+
+## Code (12/12/2026, Sam : « Coder avec les recos »)
+
+Les quatre réponses recommandées : sur « La sélection », 2 à 4 produits ; une phrase changée passe « À valider » ; les
+phrases de la maquette, réglables au Marketing ; l'accroche suit la phrase choisie.
+
+- **Le Marketing** (`marketing/app/api/social/src/`) :
+  - `assistant.php` : les phrases du réseau (`SF_CM_PHRASES_DEFAUT`, ou le réglage `cm_phrases` s'il est posé ;
+    une phrase de décembre ne vaut qu'en décembre). `sfCmPhrases` les rend dans la langue de la boutique, avec la
+    française dessous à Halle. `sfCmPhrase` relit celle d'une proposition :
+    - vide : la première du réseau ;
+    - une du réseau (casse et espaces ignorés) : son accroche ;
+    - sinon celle du franchisé (`phraseLibre`), refusée au-delà de 45 caractères, avec un chiffre, un €, un %, un lien,
+      un @ ou un #.
+
+    Elle ouvre le texte du post (`sfCmAvecPhrase`). Trois autres produits au plus (`SF_CM_AUTRES_MAX`) : n'importe quel
+    produit du catalogue qui a une photo, pas seulement ceux de la même gamme.
+  - `visuel_affiche.php` : `socVaSvgSelection` dessine la phrase à la typo du titre, sous son accroche (sinon la gamme).
+    La place est toujours celle de deux lignes (Sam : « faire toujours en sorte que les photos aient la même taille que
+    s'il y avait deux lignes »). Deux à quatre produits sur une même ligne, rognés, le groupe centré.
+  - `agentboutique.php` : la route des produits rend `phrases`, `phraseMax` et `autresMax`. À la programmation, la phrase
+    part avec le post, et une phrase du franchisé demande la validation du réseau.
+  - `franchise.php` : `sfPostCreer` met la phrase en tête du texte publié (le néerlandais à Halle). Le post passe
+    « À valider » quand la phrase est du franchisé, et seulement pour un post de l'agent (« Créer un post » ignore
+    `phraseSelection`).
+  - Recette : `bin/tests.php`, 1141 ok.
+- **Le relais** (`panel/src/assistant_posts.php`) :
+  - `phraseSelection` est dans `AGP_CHAMPS` (une ligne, 60 caractères au plus : `agpPhrase`) ;
+  - `phraseSelection`, `accrocheSelection` et `phraseLibre` sont dans `AGP_VUS` ;
+  - trois autres produits au plus ;
+  - `agpProduits` laisse passer les phrases. Avec un Marketing d'avant, il n'y en a aucune et l'écran ne montre pas la case.
+- **L'écran** (`ipvPhraseRang`, `dashboard.js` ; `.ipv-ph*`, `dashboard.css`) : sous un post « La sélection », dans la carte
+  comme dans le tiroir :
+  - « La phrase » et « Phrases du réseau ▾ » (la liste dans la carte, par groupe) ;
+  - la case de deux lignes, avec son compte « n / 45 » qui suit la frappe sans redessiner. La phrase part quand on quitte
+    la case ou sur Entrée, et le post est redessiné. Une phrase refusée reste dans la case, la raison est dite sous le post ;
+  - « Votre phrase : le post passera « À valider » par le réseau », en or foncé ;
+  - « Les produits · n sur 4 », leurs noms, et « changer » : les produits cochés et ceux de la gamme du produit, celui du
+    post fixe.
+- **Captures** du vrai écran : `code-1-post.png` à `code-5-tiroir.png`. Les visuels sont ceux du vrai moteur (banc
+  `banc/rendre_code.php`). Lancer :
+  - `php banc/rendre_code.php marketing/app/api/social <rendus>` ;
+  - puis `node capturer-code.cjs <rendus>`, le site assemblé servi sur le port 8099. Il fait 20 gestes et sort en code 1
+    si l'un échoue.
+- **À la mise en ligne** : le Marketing d'abord (une ligne dans `marketing/app/deploy.trigger`), puis le cockpit (une
+  ligne dans `shared/deploy.trigger`). Un onglet du dashboard pas rechargé ne montre pas la case : rien n'y casse.

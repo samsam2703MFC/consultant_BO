@@ -616,29 +616,48 @@ function socVaTexteG(string $famille, float $taille, string $couleur, float $x, 
 }
 
 /**
- * La sélection (ajoutée le 11/12/2026) : deux ou trois produits d'une même gamme côte à côte, leur nom dessous (et leur prix, avec le prix) ;
- * l'accroche dit la gamme, le titre « Notre sélection ».
+ * La sélection (ajoutée le 11/12/2026) : deux à quatre produits côte à côte, leur nom dessous (et leur prix, avec le prix).
+ * La phrase (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits, Sam : « Coder avec les recos ») :
+ * le titre est la phrase du post (`phraseSel`, une des phrases du réseau ou celle du franchisé, relue : sfAbPhrase), à la
+ * typo du titre (Vank, une ou deux lignes), sous son accroche manuscrite (`accrocheSel`, sinon la gamme) ; sans phrase,
+ * « Notre sélection ». La place de la phrase est TOUJOURS celle de deux lignes (Sam : « faire toujours en sorte que les
+ * photos aient la même taille que s'il y avait deux lignes ») : les produits ne changent ni de taille ni de place avec
+ * elle. Ils sont posés sur une même ligne, rognés à leur taille, leurs noms juste dessous, le groupe centré entre la
+ * phrase et le bandeau.
  */
 function socVaSvgSelection(array $d, ?array $logo, array $p): string
 {
     $defs = []; $o = [];
     socVaTete($o, $d, $logo, $p);
     $x = SOC_VA_TEXTES[(string) ($d['lang'] ?? 'fr')] ?? SOC_VA_TEXTES['fr'];
+    $acc = trim((string) ($d['accrocheSel'] ?? ''));
     $gamme = trim((string) ($d['gamme'] ?? ''));
-    $y = socVaAccroche($o, $gamme !== '' ? $gamme : (string) ($d['accroche'] ?? ''), $p);
-    $y = socVaTitre($o, $x['selection'], $y, $p['accent']);
-    $ps = array_slice((array) $d['selection'], 0, 3);
-    $n = count($ps);
-    $larg = 280; $pas = $n === 3 ? 280 : 340;
-    $x0 = 540 - ($pas * ($n - 1)) / 2 - $larg / 2;
-    $haut = max($y + 30, 470.0); $bas = 940.0;
+    $y = socVaAccroche($o, $acc !== '' ? $acc : ($gamme !== '' ? $gamme : (string) ($d['accroche'] ?? '')), $p);
+    $phrase = trim((string) ($d['phraseSel'] ?? ''));
+    $y = max($y + 76 + 86 + 16, socVaTitre($o, $phrase !== '' ? $phrase : $x['selection'], $y, $p['accent']));
+    $ps = array_slice((array) $d['selection'], 0, 4);
+    $n = max(2, count($ps));
+    $larg = [2 => 400, 3 => 300, 4 => 222][$n]; $pas = [2 => 420, 3 => 300, 4 => 226][$n];
+    $x0 = 540 - ($pas * (count($ps) - 1)) / 2 - $larg / 2;
+    $t = $n === 4 ? 24 : 27; $hMax = [2 => 470, 3 => 420, 4 => 380][$n];
+    $imgs = []; $hs = [0.0]; $nl = 1; $prix = false;
+    foreach ($ps as $i => $q) {
+        $im = !empty($q['img']) ? (!empty($q['detoure']) ? socVaRogner($q['img']) : $q['img']) : null;
+        $imgs[$i] = $im;
+        $hs[$i] = $im ? min($hMax, $larg * (float) ($im['h'] ?? 1) / max(1.0, (float) ($im['w'] ?? 1))) : 0.0;
+        $nl = max($nl, count(socVisLignes('sans', $t, (string) ($q['titre'] ?? ''), min($larg, $pas) - 16, 3)));
+        $prix = $prix || ($q['prix'] ?? '') !== '';
+    }
+    $haut = max($hs);
+    $groupe = $haut + 40 + $nl * ($t + 6) + ($prix ? 36 : 0);
+    $sol = $y + 40 + max(0.0, (1090 - $y - 40 - $groupe) / 2) + $haut;
     foreach ($ps as $i => $q) {
         $cx = $x0 + $i * $pas;
-        if (!empty($q['img'])) { $o[] = socVaImageDans($defs, $q['img'], !empty($q['detoure']), !empty($q['trait']), $p, $cx, $haut, $larg, $bas - $haut, 's' . $i); }
-        // Les noms de deux produits voisins gardent 20 px entre eux, sur trois lignes au plus (11/12/2026).
-        $lignes = socVisLignes('sans', 27, (string) ($q['titre'] ?? ''), min($larg, $pas) - 20, 3);
-        foreach ($lignes as $k => $l) { $o[] = socVaTexte('Gotham Medium', 27, $p['accent'], 990 + $k * 33, $l, 0, $cx + $larg / 2); }
-        if (($q['prix'] ?? '') !== '') { $o[] = socVaTexte('Gotham Light', 24, $p['encre'], 990 + count($lignes) * 33 + 8, (string) $q['prix'], 0, $cx + $larg / 2); }
+        if ($imgs[$i]) { $o[] = socVaImageDans($defs, $imgs[$i], !empty($q['detoure']), !empty($q['trait']), $p, $cx, $sol - $hs[$i], $larg, $hs[$i], 's' . $i); }
+        // Les noms de deux produits voisins gardent de l'air entre eux, sur trois lignes au plus (11/12/2026).
+        $lignes = socVisLignes('sans', $t, (string) ($q['titre'] ?? ''), min($larg, $pas) - 16, 3);
+        foreach ($lignes as $k => $l) { $o[] = socVaTexte('Gotham Medium', $t, $p['accent'], $sol + 40 + $t + $k * ($t + 6), $l, 0, $cx + $larg / 2); }
+        if (($q['prix'] ?? '') !== '') { $o[] = socVaTexte('Gotham Light', 24, $p['encre'], $sol + 40 + $t + count($lignes) * ($t + 6) + 8, (string) $q['prix'], 0, $cx + $larg / 2); }
     }
     $o[] = socVaBandeau((string) ($d['bandeau'] ?? ''), 1130, $p);
     $o[] = socVaPied((array) ($d['shop'] ?? []), $p);
@@ -1131,11 +1150,14 @@ function socVaPost(array $shop, array $tpl, ?array $prod, array $n, string $L, ?
         $im = socVaImageDe($cadeau);
         if (!empty($im['produit'])) { $d['cadeau'] = ['img' => $im['produit'], 'detoure' => !empty($im['produitDetoure']), 'trait' => !empty($im['produitTrait'])]; }
     }
-    // La sélection (11/12/2026) : le produit du post et deux autres de sa gamme (`$autres` : [[produit, photo], …], relus
-    // par le serveur), leur prix sauf sans prix.
+    // La sélection (11/12/2026) : le produit du post et jusqu'à trois autres (`$autres` : [[produit, photo], …], relus par
+    // le serveur ; deux jusqu'au 12/12/2026), leur prix sauf sans prix ; sa phrase et son accroche (12/12/2026, relues :
+    // sfAbPhrase), sinon « Notre sélection ».
     if ($mise === 'selection' && $prod !== null) {
         $d['selection'] = [];
-        foreach (array_merge([[$prod, $photo]], array_slice($autres, 0, 2)) as [$q, $ph]) {
+        $d['phraseSel'] = is_string($n['phraseSelection'] ?? null) ? (string) $n['phraseSelection'] : '';
+        $d['accrocheSel'] = is_string($n['accrocheSelection'] ?? null) ? (string) $n['accrocheSelection'] : '';
+        foreach (array_merge([[$prod, $photo]], array_slice($autres, 0, 3)) as [$q, $ph]) {
             if (!is_array($q)) { continue; }
             $px = empty($n['sansPrix']) ? socVaNombre($q['price'] ?? null) : null;
             $im = socVaImageDe(is_array($ph) ? $ph : null);

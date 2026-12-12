@@ -199,10 +199,10 @@ function sfAbVisuel(string $shop, array $tpl, array $n, ?string $titreGamme = nu
     // L'illustration choisie dans « Tout ce qui est lié › » (12/12/2026, maquette posts-tout-du-produit), relue ici ; sinon
     // (ou si elle ne vaut plus) le choix d'office.
     $photo = $prod !== null ? (sfAbIllusPhoto($shop, $prod, $n['illus'] ?? null) ?? socMtkPhoto($prod, $shop, $mise) ?? sfAbPhoto($prod)) : null;
-    // La sélection (11/12/2026) dessine aussi deux autres produits de sa gamme, relus dans le catalogue.
+    // La sélection (11/12/2026) dessine aussi jusqu'à trois autres produits (deux jusqu'au 12/12/2026), relus dans le catalogue.
     $autres = [];
     if ($mise === 'selection' && $prod !== null) {
-        foreach (array_slice((array) ($n['autres'] ?? []), 0, 2) as $id) {
+        foreach (array_slice((array) ($n['autres'] ?? []), 0, SF_CM_AUTRES_MAX) as $id) {
             if (isset($cat[(string) $id])) { $q = $cat[(string) $id]; $autres[] = [$q, socMtkPhoto($q, $shop, $mise) ?? sfAbPhoto($q)]; }
         }
     }
@@ -359,14 +359,17 @@ function sfAbProgrammer(string $shop, array $b): array
                 // Le menu de TF Buddy (11/12/2026), relu de même par son numéro.
                 'offre' => $n['promotion'] ? ['genre' => 'promotion', 'id' => (int) $n['promotion']['id']]
                     : (!empty($n['menu']['id']) ? ['genre' => 'formule', 'id' => (int) $n['menu']['id'], 'nom' => (string) $n['menu']['formule']] : null),
-                'sansPrix' => $n['sansPrix'] ?: null], static fn ($x) => $x !== null)
+                'sansPrix' => $n['sansPrix'] ?: null,
+                // La phrase d'une sélection (12/12/2026), relue par sfCmPhrase : elle ouvre le texte publié.
+                'phraseSelection' => $n['mise'] === 'selection' ? ($n['phraseSelection'] ?: null) : null], static fn ($x) => $x !== null)
                 + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']];
             if ($dark) {
                 $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];
                 $corps['pub'] = ['n' => (int) ($pub['n'] ?? 0)] + (is_numeric($pub['montant'] ?? null) ? ['montant' => (float) $pub['montant']] : []);
             }
             if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($shop, $tpl, $n, $titreGamme); }
-            $p = sfPostCreer($shop, $corps, ['via' => 'assistant'] + ($dark ? ['dark' => true] : []));
+            // Une phrase changée par le franchisé (12/12/2026, maquette posts-phrase-produits) : le post passe « À valider ».
+            $p = sfPostCreer($shop, $corps, ['via' => 'assistant'] + ($dark ? ['dark' => true] : []) + (!empty($n['phraseLibre']) ? ['valider' => true] : []));
             $faits++;
             $res[] = ['ok' => true, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'heure' => (string) $p['time'], 'titre' => (string) $p['title'],
                 'pub' => isset($p['pub']['montant']) ? (float) $p['pub']['montant'] : null] + $ligne;
@@ -635,6 +638,9 @@ function sfAbProduits(string $shop): array
         'mises' => array_values(array_filter(array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom'], 'detail' => $m['detail']], array_keys(SOC_VA_MISES), SOC_VA_MISES),
             static fn ($m) => $m['id'] !== 'gamme' || sfAbModeleGamme() !== null)),
         'variationsMax' => SF_AB_VARIATIONS_MAX, 'pretsMax' => SF_AB_PRETS_MAX,
+        // Les phrases de « La sélection » (12/12/2026, maquette posts-phrase-produits), dans la langue de la boutique, au
+        // mois d'aujourd'hui ; le franchisé peut les adapter (`phraseMax` caractères, le post passe « À valider »).
+        'phrases' => sfCmPhrases(sfLangue(socShop($shop) ?? []), date('Y-m-d')), 'phraseMax' => SF_CM_PHRASE_MAX, 'autresMax' => SF_CM_AUTRES_MAX,
     ];
 }
 
