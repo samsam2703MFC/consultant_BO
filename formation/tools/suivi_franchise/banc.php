@@ -15,9 +15,10 @@ declare(strict_types=1);
  *                   formateurs, le bloc 1 de Camille validé (Candidats en formation) ; ses blocs 6 et 11 validés il
  *                   y a un an (Renouvellements : dépassés, dans les 30 jours, plus tard), son examen théorique ouvert
  *                   et raté deux fois sur un thème du banc (« BANC », deux questions validées : Examens théoriques),
- *                   deux collaborateurs dans son équipe (Équipes des magasins) ; sf.actif = '1'.
- *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM et le jeton de service
- *                   comme avant lui).
+ *                   deux collaborateurs dans son équipe (Équipes des magasins) ; les cinq règles d'étape actives
+ *                   (sf.guides_regles, la valeur d'avant gardée dans la note) ; sf.actif = '1'.
+ *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM, le jeton de service et les
+ *                   règles d'étape comme avant lui).
  *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
  *
  * Imprime « Dossiers : {nom: id} » (les captures ouvrent #dossier?id=…), « Countdowns : {nom: id} » (#taches?id=…), puis en dernière ligne l'adresse signée
@@ -64,6 +65,17 @@ $lancer = static function (array $cmd, array $env = []) use ($racine): array {
     $out = stream_get_contents($t[1]) . stream_get_contents($t[2]);
     fclose($t[1]); fclose($t[2]);
     return [proc_close($p), $out];
+};
+
+/** Les règles d'étape (sf.guides_regles) : la valeur brute de ceo_app_setting, ou null (absente). */
+$reglesLues = static function (): ?string {
+    $r = Db::row('SELECT value FROM ceo_app_setting WHERE `key` = ?', ['sf.guides_regles']);
+    return $r === null ? null : (string) $r['value'];
+};
+/** Remet la valeur brute des règles d'étape ; null = la clé retirée. */
+$reglesBrut = static function (?string $brut): void {
+    if ($brut === null) { Db::exec('DELETE FROM ceo_app_setting WHERE `key` = ?', ['sf.guides_regles']); return; }
+    Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['sf.guides_regles', $brut]);
 };
 
 /** Pose un réglage ; vide = le retire (comme avant le banc). */
@@ -133,6 +145,8 @@ if ($vider) {
         $poser('sf.actif', (string) ($note['actifAvant'] ?? ''));
         if (!empty($note['crmUrl'])) { $poser('sf.crm_public_url', ''); }
         if (!empty($note['jeton'])) { erpCleEcrire('erp_jeton_service', '', true, 'Jeton de service (banc)'); }
+        // Les règles d'étape comme avant le banc : la valeur brute d'avant, ou rien (la clé retirée).
+        $reglesBrut($note['reglesAvant'] ?? null);
         $pdo->prepare('DELETE FROM ceo_app_setting WHERE `key` = ?')->execute(['sf.banc']);
     }
     $dire('Banc vidé' . ($note === null ? ' (rien à retirer).' : '.'));
@@ -146,7 +160,9 @@ foreach (['for_sf_etapes' => 'des étapes', 'for_sf_dossiers' => 'des dossiers']
 
 // --- semer ------------------------------------------------------------------------------------------------------------
 $neuf = ['etapes' => [], 'dossiers' => [], 'countdowns' => [], 'formateurs' => [], 'noms' => [], 'examThemes' => [], 'examQuestions' => [],
-    'actifAvant' => $note['actifAvant'] ?? (string) (setting('sf.actif') ?? ''), 'crmUrl' => $note['crmUrl'] ?? false, 'jeton' => $note['jeton'] ?? false];
+    'actifAvant' => $note['actifAvant'] ?? (string) (setting('sf.actif') ?? ''), 'crmUrl' => $note['crmUrl'] ?? false, 'jeton' => $note['jeton'] ?? false,
+    // Les règles d'étape d'avant le banc (valeur brute, null = absentes) : gardées d'un semis à l'autre, remises par --vider.
+    'reglesAvant' => $note !== null && array_key_exists('reglesAvant', $note) ? $note['reglesAvant'] : $reglesLues()];
 $jour = static fn (int $j): string => (new DateTimeImmutable('today', new DateTimeZone('Europe/Brussels')))->modify(($j >= 0 ? '+' : '') . $j . ' days')->format('Y-m-d');
 $maintenant = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
 $par = 'Pierre B. · Recrutement & développement';
@@ -303,6 +319,8 @@ $equipier = $pdo->prepare('INSERT INTO for_gd_equipe (prospect, nom, profil, val
 $equipier->execute(['Camille Banc', 'Sofia Vendeuse', 'vendeur', $jour(-3), $par, $maintenant]);
 $equipier->execute(['Camille Banc', 'Tom Étudiant', 'etudiant', null, null, $maintenant]);
 
+// Les cinq règles d'étape actives (les captures en dépendent : Hugo bloqué par la règle d'examen), quoi qu'un essai ait laissé.
+SuiviFranchise\setting_put('guides_regles', json_encode(['examen' => true, 'theorique' => true, 'formation' => true, 'ouverture' => true, 'equipe' => true]));
 settingEcrire('sf.banc', $neuf);
 settingEcrire('sf.actif', '1');
 $pdo->commit();
