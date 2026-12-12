@@ -60,6 +60,7 @@ entière, pour attraper une colonne ajoutée plus tard.
 | GET | `…/session` **@public** | — | objet — dit seulement si l'appelant est authentifié, et par quelle voie (`via`) |
 | POST | `…/session` **@public** | — | `{ phone, password, read_only? }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé (`read_only: true` : session en lecture seule, 10/12/2026) |
 | DELETE | `…/session` **@public** | — | ferme la session (efface le cookie) ; sans session, ne fait rien |
+| POST | `…/session/ticket` **@public** | — | `{ ticket }` → le passage depuis le cockpit (12/12/2026) : le ticket d'une minute de la connexion commune (`?erp_ticket=`) est présenté au Cockpit (`POST /acces/ticket`, jeton de service), qui vérifie le portail Marketing ; pose le même cookie signé, qui ne dure pas plus que la session d'origine. 401 ticket échu ou servi, 403 portail non permis, 422 illisible |
 | GET | `…/references` | — | objet de listes (référentiels du module) |
 | GET | `…/shops` | tenant | tableau — chaque boutique porte `erp_shop_id` (identifiant TFBuddy, `null` si non relié) |
 | GET | `…/brands` | — | tableau |
@@ -233,7 +234,7 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
   actions non-CRUD au sens du §4.3. `generate` est bien en `POST` avec le verbe
   en dernier segment ; `order` devrait être `POST …/campaign-types/reordonner`
   pour respecter la lettre du §4.3.
-- `GET`, `POST` et `DELETE …/session` sont les seules routes publiques, et
+- `GET`, `POST` et `DELETE …/session`, et `POST …/session/ticket` (12/12/2026), sont les seules routes publiques, et
   c'est explicite dans la déclaration (dernier argument `true`). Aucune ne rend
   de donnée métier. `GET` dit si l'appelant est authentifié, sous quel rôle, et
   par quelle voie : `via` = `erp` (connexion), `service` (autre module), `trooper` (le socle Trooper, lecture seule) ou `dev`

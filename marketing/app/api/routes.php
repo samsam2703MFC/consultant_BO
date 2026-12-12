@@ -71,6 +71,8 @@ return static function (Router $router): void {
     // Connexion par les identifiants de l'ERP, et sa fermeture : publiques, puisqu'on n'a pas encore d'identité.
     $router->post('/api/v1/marketing/session', [$session, 'open'], true);
     $router->delete('/api/v1/marketing/session', [$session, 'close'], true);
+    // Le passage depuis le cockpit (ticket d'une minute de la connexion commune) : publique, comme la connexion.
+    $router->post('/api/v1/marketing/session/ticket', [$session, 'ticket'], true);
 
     // ── Vitrine ────────────────────────────────────────────────────────────
     // La seule route publique du module, et la seule écrite au format du

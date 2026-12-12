@@ -5007,6 +5007,63 @@ $sansSecret = $seConnecter(static fn (string $appel): array => $accepte($jwt));
 check('connexion : sans MAR_SESSION_SECRET → 503, l\'ERP n\'est pas appelé', $sansSecret['status'] === 503 && $appelsErp === [], json_encode([$sansSecret['status'], $appelsErp]));
 \Marketing\Support\Env::set('MAR_SESSION_SECRET', str_repeat('s', 40));
 
+// Le passage depuis le cockpit (12/12/2026) : le consultant connecté par la connexion commune (téléphone + code) arrive
+// avec ?erp_ticket=… ; le module présente le ticket au Cockpit (POST /acces/ticket, jeton de service) et pose sa session
+// sans redemander d'identifiants. Le Cockpit n'est pas là pendant la recette : son transport est remplacé.
+$clesPassageAvant = $pdo->query("SELECT cle, valeur FROM erp_cles WHERE cle IN ('pil_api_url', 'erp_jeton_service')")->fetchAll(PDO::FETCH_KEY_PAIR);
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('pil_api_url', 'https://cockpit.recette.invalid/consulant_bo/api/cockpit', 0, 'commun', 'Adresses des portails', NOW())");
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('erp_jeton_service', 'JETON-SERVICE-PASSAGE-TEST', 1, 'commun', 'Interne', NOW())");
+$appelsPassage = [];
+$cockpitPassage = static fn (): array => [500, ''];
+\Marketing\Support\CockpitClient::setTransport(static function (string $url, array $headers, int $delai, string $methode = 'GET', ?string $corps = null) use (&$appelsPassage, &$cockpitPassage): array {
+    $appelsPassage[] = [$methode, $url, $headers, json_decode((string) $corps, true)];
+    return $cockpitPassage();
+});
+$ticketRecette = str_repeat('T', 32);
+$passer = static function (array $corps) use ($router, &$appelsPassage): array {
+    $appelsPassage = [];
+    return call($router, 'POST', '/api/v1/marketing/session/ticket', [], $corps);
+};
+
+$finOrigine = time() + 600;
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true, 'compteId' => 2, 'nom' => 'Sam Admin', 'sessionExpire' => $finOrigine])];
+$passage = $passer(['ticket' => $ticketRecette]);
+$cookiePassage = (string) $cookieDe($passage);
+$ouvertPassage = \Marketing\Support\Session::open($cookiePassage);
+check('passage : le ticket du cockpit ouvre le module sans identifiants, cookie signé, session réseau',
+    $passage['status'] === 200 && $cookiePassage !== '' && ($ouvertPassage['role'] ?? '') === 'BRAND_ADMIN'
+        && ($ouvertPassage['label'] ?? '') === 'Sam Admin · réseau' && ($ouvertPassage['read_only'] ?? true) === false,
+    json_encode([$passage['status'], $passage['body'] ?? null, $ouvertPassage]));
+check('passage : le ticket part au Cockpit, en POST, au jeton de service, pour le portail Marketing',
+    count($appelsPassage) === 1 && $appelsPassage[0][0] === 'POST'
+        && $appelsPassage[0][1] === 'https://cockpit.recette.invalid/consulant_bo/api/cockpit/acces/ticket'
+        && in_array('X-Service-Token: JETON-SERVICE-PASSAGE-TEST', $appelsPassage[0][2], true)
+        && $appelsPassage[0][3] === ['ticket' => $ticketRecette, 'portail' => 'marketing'],
+    json_encode(array_map(static fn (array $a): array => [$a[0], $a[1], $a[3]], $appelsPassage)));
+check('passage : la session du module ne dure pas plus que celle d\'origine',
+    ($ouvertPassage['expires'] ?? PHP_INT_MAX) <= $finOrigine, (string) ($ouvertPassage['expires'] ?? 'aucune'));
+
+foreach ([401 => 'ticket échu ou déjà servi', 403 => 'Marketing non permis'] as $code => $cas) {
+    $cockpitPassage = static fn (): array => [$code, (string) json_encode(['error' => 'refus'])];
+    $refusPassage = $passer(['ticket' => $ticketRecette]);
+    check('passage : ' . $cas . ' → ' . $code . ', sans cookie', $refusPassage['status'] === $code && $cookieDe($refusPassage) === null,
+        json_encode([$refusPassage['status'], $refusPassage['body'] ?? null]));
+}
+$cockpitPassage = static function (): array { throw new RuntimeException('Cockpit injoignable : recette'); };
+$muet = $passer(['ticket' => $ticketRecette]);
+check('passage : Cockpit injoignable → 502, sans cookie', $muet['status'] === 502 && $cookieDe($muet) === null, json_encode([$muet['status'], $muet['body'] ?? null]));
+$illisible = $passer(['ticket' => 'pas un ticket !']);
+check('passage : ticket illisible → 422 sans appeler le Cockpit', $illisible['status'] === 422 && $appelsPassage === [], json_encode([$illisible['status'], count($appelsPassage)]));
+$sansTicket = $passer([]);
+check('passage : sans ticket → 422 sans appeler le Cockpit', $sansTicket['status'] === 422 && $appelsPassage === [], json_encode([$sansTicket['status'], count($appelsPassage)]));
+
+\Marketing\Support\CockpitClient::setTransport(null);
+$pdo->exec("DELETE FROM erp_cles WHERE cle IN ('pil_api_url', 'erp_jeton_service')");
+foreach ($clesPassageAvant as $cle => $valeur) {
+    $pdo->prepare("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES (?, ?, ?, 'commun', 'Interne', NOW())")
+        ->execute([$cle, $valeur, $cle === 'erp_jeton_service' ? 1 : 0]);
+}
+
 // L'identité de chaque requête : jeton de service, puis cookie, puis identité de développement.
 $source = \Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]);
 check('identité : le cookie d\'un compte réseau donne le réseau',

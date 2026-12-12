@@ -105,6 +105,35 @@ export function openSession(phone: string, password: string): Promise<Session> {
   return request<Session>(`${BASE}/session`, { method: 'POST', body: { phone, password }, anonymous: true })
 }
 
+/**
+ * Le passage depuis le cockpit (12/12/2026) : le consultant déjà connecté par la connexion commune (téléphone + code)
+ * arrive avec `?erp_ticket=…`, un ticket d'une minute et d'un seul usage. Le module le présente au cockpit et pose sa
+ * propre session : les identifiants ne sont pas redemandés.
+ */
+export function exchangeTicket(ticket: string): Promise<Session> {
+  return request<Session>(`${BASE}/session/ticket`, { method: 'POST', body: { ticket }, anonymous: true })
+}
+
+/**
+ * Le ticket de l'adresse, s'il y en a un : retiré de l'adresse (il ne sert qu'une fois, et ne doit rester ni dans
+ * l'historique ni dans un favori), puis échangé. Lancé une seule fois, au chargement du module. Rend la raison du refus,
+ * ou null (pas de ticket, ou session ouverte).
+ */
+export const ticketPassage: Promise<string | null> = (async () => {
+  if (typeof window === 'undefined') return null
+  const url = new URL(window.location.href)
+  const ticket = url.searchParams.get('erp_ticket')
+  if (!ticket) return null
+  url.searchParams.delete('erp_ticket')
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  try {
+    await exchangeTicket(ticket)
+    return null
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : String(cause)
+  }
+})()
+
 export function closeSession(): Promise<{ message: string }> {
   return request(`${BASE}/session`, { method: 'DELETE', anonymous: true })
 }

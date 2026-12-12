@@ -13,9 +13,11 @@ interface Props {
   onDone: () => void
   /** Présent quand une identité existe déjà (identité de développement) : on peut revenir sans se connecter. */
   onCancel?: () => void
+  /** Le passage depuis le cockpit a été refusé (ticket échu, portail non permis) : pourquoi. */
+  notice?: string | null
 }
 
-export default function LoginView({ onDone, onCancel }: Props) {
+export default function LoginView({ onDone, onCancel, notice }: Props) {
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
@@ -67,6 +69,12 @@ export default function LoginView({ onDone, onCancel }: Props) {
           onChange={(event) => setPassword(event.target.value)}
           required
         />
+
+        {notice && !error ? (
+          <p className="error login__error" role="alert">
+            {notice}
+          </p>
+        ) : null}
 
         {error ? (
           <p className="error login__error" role="alert">
