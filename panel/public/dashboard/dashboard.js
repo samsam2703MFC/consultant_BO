@@ -11107,9 +11107,17 @@
     // Relue passées 10 secondes (10/10/2026) : une recette changée au panel se voit à la réouverture de la fiche.
     lireAux(k, '/analyse/produits/recette?pid=' + encodeURIComponent(F.pid) + '&shop=' + encodeURIComponent(S.shop) + (c ? '&cout=' + c : ''), !!(S.auxLu[k] && Date.now() - S.auxLu[k] > 10000));
   }
+  /* L'onglet « Fiche technique » (12/12/2026, maquette docs/maquettes/modale-fiche-technique) : la fiche de l'application
+   * cuisine, lue chez TF Buddy (/dashboard/produits/fiche-technique : `/products/{id}/technical-sheet/raw`, ou
+   * `/subrecipes/{id}/technical-sheet/raw` quand une sous-recette est ouverte dans l'onglet), en lecture seule. */
+  function cleFT() { const F = S.fiche; return F ? 'ft|' + S.shop + '|' + (F.ftSr ? 'sr' + F.ftSr : 'p' + F.pid) : null; }
+  function ficheLireFT(force) {
+    const F = S.fiche, k = cleFT(); if (!k) { return; }
+    lireAux(k, '/dashboard/produits/fiche-technique?shop=' + encodeURIComponent(S.shop) + (F.ftSr ? '&sr=' + encodeURIComponent(F.ftSr) : '&id=' + encodeURIComponent(F.pid)), !!force);
+  }
   function ficheOuvrir(b) {
     const n = v => v === '' || v == null ? null : +v;
-    S.fiche = { pid: b.dataset.fprod, nom: b.dataset.fnom, q: n(b.dataset.fq), v: n(b.dataset.fv), taux: n(b.dataset.ft), c: n(b.dataset.fc), p: n(b.dataset.fp), cat: b.dataset.fcat || '', onglet: 1, mois: 1, retour: document.activeElement };
+    S.fiche = { pid: b.dataset.fprod, nom: b.dataset.fnom, q: n(b.dataset.fq), v: n(b.dataset.fv), taux: n(b.dataset.ft), c: n(b.dataset.fc), p: n(b.dataset.fp), cat: b.dataset.fcat || '', onglet: 1, mois: 1, ftQ: 1, ftSr: null, retour: document.activeElement };
     ficheLire(); ficheLireRecette(); ficheRendre();
   }
   /* Les 12 semaines d'une catégorie ou d'un groupe (10/10/2026) : seulement la courbe, en euros ou en pièces,
@@ -11515,6 +11523,52 @@
     }
     return `<tr class="fi-rdet"><td colspan="4"><div class="fi-rdf">${corps}</div></td></tr>`;
   }
+  /** Une quantité de la fiche technique : 32 g ; 1,25 kg ; 0,5 pce. */
+  function ftQte(q, u) {
+    if (q == null || !isFinite(q)) { return '—'; }
+    const a = Math.abs(q), d = a >= 100 ? 0 : (a >= 10 ? 1 : (a >= 1 ? 2 : 3));
+    return Number(q.toFixed(d)).toLocaleString('fr-BE', { maximumFractionDigits: d }) + (u ? ' ' + u : '');
+  }
+  const ftMin = m => { if (m == null) { return ''; } const s = Math.round(m * 60), h = Math.floor(s / 3600), mn = Math.floor(s % 3600 / 60), sc = s % 60;
+    return h ? h + ' h' + (mn ? ' ' + String(mn).padStart(2, '0') : '') : (mn ? mn + ' min' + (sc ? ' ' + String(sc).padStart(2, '0') : '') : sc + ' s'); };
+  const ftTemps = T => (T || []).filter(t => t.nom || t.min).map(t => (t.nom ? t.nom.toLowerCase() + ' ' : '') + ftMin(t.min)).join(' · ');
+  /** Onglet 4 : la fiche technique (le produit, ou une de ses sous-recettes ouverte dans l'onglet). */
+  function ficheTechnique(F, d, err) {
+    const src = '<span class="fi-note">la fiche de l’application cuisine, lue chez TF Buddy · lecture seule : elle se change dans le panel</span>';
+    const barre = F.ftSr
+      ? `<div class="fi-barre"><button type="button" class="ft-retour" data-ftretour="1">‹ ${esc(F.nom)}</button>${src}</div>`
+      : `<div class="fi-barre"><div class="ft-qte" role="group" aria-label="Quantités pour"><span>Quantités pour</span><button type="button" data-ftq="-1" aria-label="une pièce de moins"${F.ftQ <= 1 ? ' disabled' : ''}>−</button><b aria-live="polite">${F.ftQ} pièce${F.ftQ > 1 ? 's' : ''}</b><button type="button" data-ftq="1" aria-label="une pièce de plus">+</button></div>${src}</div>`;
+    if (err && !d) { return barre + `<div class="fi-msg">Lecture impossible : ${esc(err)}</div>`; }
+    if (!d) { return barre + '<div class="fi-msg"><div class="db-sk" style="width:60%;margin:6px 0"></div><div class="db-sk" style="width:85%;height:180px;margin:10px 0"></div></div>'; }
+    if (d.ok === false || d.error) { return barre + `<div class="fi-msg">${esc(d.motif || d.error || 'TF Buddy ne rend pas cette fiche technique pour l’instant')} <button type="button" class="linklike" data-ftrelire="1">Relire</button></div>`; }
+    const sous = !!d.sous, N = sous ? 1 : F.ftQ, pc = N + ' pièce' + (N > 1 ? 's' : '');
+    const faits = d.faits || [], all = d.allergenes || [];
+    const photo = d.photo ? `<img src="${esc(d.photo)}" alt="${esc(d.nom || F.nom)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="vide">Pas de photo dans TF Buddy</span>';
+    const tete = sous ? `<div class="ft-titre ft-tsous"><span class="k">Sous-recette</span><h3>${esc(d.nom || F.ftSrNom || '')}</h3>${F.ftSrPar ? `<span class="fi-note">utilisée par ${esc(F.nom)} : préparation ${F.ftSrPar}</span>` : ''}</div>` : '';
+    const haut = `<div class="ft-haut"><figure class="ft-photo"><div class="img">${photo}</div><figcaption>${sous ? 'Photo de la sous-recette' : 'Photo du produit'}</figcaption></figure>
+      <div class="ft-droite"><div class="ft-faits ${faits.length % 3 === 0 ? 'c3' : 'c2'}">${faits.map(f => `<div class="ft-fait${f.vide ? ' vide' : ''}"><span class="k">${esc(f.k)}</span><b>${esc(f.v)}</b>${f.s ? `<small>${esc(f.s)}</small>` : ''}</div>`).join('')}</div>
+        <div class="ft-all"><span class="k">Allergènes</span><b${all.length ? '' : ' class="vide"'}>${all.length ? all.map(esc).join(' · ') : 'aucun indiqué dans la fiche'}</b><span class="fi-note">Vérifier les ingrédients avant de servir une personne allergique.</span></div></div></div>`;
+    const C = d.cartes || [];
+    const carte = c => {
+      const k = c.final ? (sous ? 'Lot de base' : 'Recette du produit') : 'Sous-recette';
+      const nom = c.final && sous ? (c.lot != null ? ftQte(c.lot, c.u) : esc(d.nom || '')) : esc(c.nom);
+      const tp = ftTemps(c.temps);
+      const note = c.final ? [sous ? '' : 'pour ' + pc, tp].filter(Boolean).join(' · ')
+        : [c.lot != null ? 'lot de base ' + ftQte(c.lot, c.u) : '', c.pour != null ? `<b>${ftQte(c.pour * N, c.u)}</b> à produire pour ${sous ? 'le lot' : pc}` : '', tp].filter(Boolean).join(' · ');
+      const lignes = (c.lignes || []).map(l => `<tr><td>${esc(l.nom)}${l.ref ? `<small>sous-recette, préparation ${l.ref}</small>` : (l.emballage ? '<small>emballage</small>' : '')}</td><td class="q">${ftQte(l.q == null ? null : l.q * N, l.u)}</td></tr>`).join('');
+      const pied = !c.final && c.pour != null ? `<tfoot><tr><td>Pour ${sous ? 'le lot' : pc}</td><td class="q">${ftQte(c.pour * N, c.u)}</td></tr></tfoot>` : (c.final && sous && c.lot != null ? `<tfoot><tr><td>Rendement</td><td class="q">${ftQte(c.lot, c.u)}</td></tr></tfoot>` : '');
+      const et = (c.etapes || []).length ? `<ol class="ft-et">${c.etapes.map((e, i) => `<li><b>${i + 1}</b><span>${esc(e)}</span></li>`).join('')}</ol>` : '<div class="fi-msg">Pas d’étape dans la fiche TF Buddy.</div>';
+      return `<section class="ft-carte"><div class="ft-ch"><span class="n">${c.n}</span><div class="t"><span class="k">${k}</span><h3>${nom}</h3></div>${note ? `<span class="fi-note">${note}</span>` : ''}</div>
+        <div class="ft-cdeux"><div><div class="ft-sh">Recette</div>${lignes ? `<table class="ft-rt"><tbody>${lignes}</tbody>${pied}</table>` : '<div class="fi-msg">Pas d’élément dans la recette.</div>'}</div><div><div class="ft-sh">Mise en œuvre</div>${et}</div></div>
+        ${!c.final && c.id ? `<button type="button" class="ft-lien" data-ftsr="${c.id}" data-ftsrnom="${esc(c.nom)}" data-ftsrpar="${c.utilisePar || ''}">Fiche technique de la sous-recette ›</button>` : ''}</section>`;
+    };
+    const titre = !sous ? `<div class="ft-titre"><h3>Quantités et mise en œuvre</h3><span class="fi-note">${C.length > 1 ? C.length + ' préparations, dans l’ordre du travail' : 'pour ' + pc}</span></div>` : '';
+    const E = d.emballage && (d.emballage.materiaux || []).length ? d.emballage.materiaux : [];
+    const comp = d.competences || [];
+    const pied = comp.length || (!sous && E.length) ? `<div class="ft-pied">${comp.length ? `<div><div class="ft-sh">Compétences requises</div><p>${comp.map(esc).join(' · ')}</p></div>` : '<div></div>'}
+      ${!sous && E.length ? `<div><div class="ft-sh">Emballage, pour ${pc}</div><p>${E.map(m => esc(m.nom) + (m.q != null ? ' × ' + ftQte(m.q * N, m.u && m.u !== 'pce' ? m.u : '') : '')).join(' · ')}</p></div>` : ''}</div>` : '';
+    return barre + tete + haut + titre + C.map(carte).join('') + pied;
+  }
   function ficheRendre() {
     let box = document.getElementById('db-fiche');
     if (!S.fiche) { if (box) { box.innerHTML = ''; } document.documentElement.classList.remove('db-fiche-ouverte'); return; }
@@ -11535,11 +11589,12 @@
     // L'élément qui a le focus dans la modale (le champ du prix, un onglet, un bouton) le retrouve après le redessin,
     // que le redessin vienne d'un clic ou du rafraîchissement périodique de la page.
     const act = document.activeElement, focSel = (() => { if (!act || !box.contains(act)) { return null; }
-      for (const k of ['fsiminput', 'fsimpas', 'fadapt', 'fperte', 'fong', 'fsim', 'fmois', 'fmat']) { if (act.dataset && act.dataset[k] != null) { return `[data-${k}="${act.dataset[k]}"]`; } }
+      for (const k of ['fsiminput', 'fsimpas', 'fadapt', 'fperte', 'fong', 'fsim', 'fmois', 'fmat', 'ftq', 'ftsr', 'ftretour']) { if (act.dataset && act.dataset[k] != null) { return `[data-${k}="${act.dataset[k]}"]`; } }
       return act.classList.contains('fi-x') ? '.fi-x' : null; })(), focPos = focSel === '[data-fsiminput="1"]' ? act.selectionStart : null;
     ficheEnRendu = true;
     let corps;
-    if (F.onglet === 3) { ficheLireRecette(); { const R0 = S.aux[cleRecette()], l0 = F.mat != null && R0 && Array.isArray(R0.lignes) ? R0.lignes[F.mat] : null; if (l0 && l0.id != null) { ficheLireMatiere(l0.id); } } corps = ficheRecette(F, d, S.aux[cleRecette()], S.err[cleRecette()]); }
+    if (F.onglet === 4) { ficheLireFT(); corps = ficheTechnique(F, S.aux[cleFT()], S.err[cleFT()]); }
+    else if (F.onglet === 3) { ficheLireRecette(); { const R0 = S.aux[cleRecette()], l0 = F.mat != null && R0 && Array.isArray(R0.lignes) ? R0.lignes[F.mat] : null; if (l0 && l0.id != null) { ficheLireMatiere(l0.id); } } corps = ficheRecette(F, d, S.aux[cleRecette()], S.err[cleRecette()]); }
     else if (err && !d) { corps = `<div class="fi-msg">Lecture impossible : ${esc(err)}</div>`; }
     else if (!d) { corps = '<div class="fi-msg"><div class="db-sk" style="width:60%;margin:6px 0"></div><div class="db-sk" style="width:85%;height:180px;margin:10px 0"></div></div>'; }
     else if (d.indispo) { corps = `<div class="fi-msg">${esc(d.motif || 'indisponible')}</div>`; }
@@ -11574,12 +11629,22 @@
     }
     box.innerHTML = `<div class="fi-voile" data-ffermer="1"></div><div class="fi-modale" role="dialog" aria-modal="true" aria-label="${esc(F.nom)}">
       <div class="fi-hd"><div class="t"><h2>${esc(F.nom)}</h2><div class="s">${esc(d && d.cat ? d.cat + ' · ' : '')}${esc(mag)}</div><div class="fi-chips">${chips}</div></div><button type="button" class="fi-x" data-ffermer="1" aria-label="fermer">✕</button></div>
-      <div class="fi-ong"><button type="button" data-fong="1" class="${F.onglet === 1 ? 'on' : ''}">Ventes · 12 semaines</button><button type="button" data-fong="2" class="${F.onglet === 2 ? 'on' : ''}">Prix face au réseau <small>volume × prix</small></button><button type="button" data-fong="3" class="${F.onglet === 3 ? 'on' : ''}">Recette & marge <small>coût, marge, coefficient</small></button></div>
+      <div class="fi-ong"><button type="button" data-fong="1" class="${F.onglet === 1 ? 'on' : ''}">Ventes · 12 semaines</button><button type="button" data-fong="2" class="${F.onglet === 2 ? 'on' : ''}">Prix face au réseau <small>volume × prix</small></button><button type="button" data-fong="3" class="${F.onglet === 3 ? 'on' : ''}">Recette & marge <small>coût, marge, coefficient</small></button><button type="button" data-fong="4" class="${F.onglet === 4 ? 'on' : ''}">Fiche technique <small>préparation, conservation</small></button></div>
       <div class="fi-bd">${corps}</div></div>`;
-    if (defil) { const nm = box.querySelector('.fi-modale'); if (nm) { nm.scrollTop = defil; } }
+    if (defil && !F.ftHaut) { const nm = box.querySelector('.fi-modale'); if (nm) { nm.scrollTop = defil; } }
+    // Une sous-recette ouverte ou refermée dans l'onglet : la fiche reprend en haut, le focus sur « ‹ retour » ou l'onglet.
+    if (F.ftHaut) { const h = F.ftHaut; F.ftHaut = null; const nm = box.querySelector('.fi-modale'); if (nm) { nm.scrollTop = 0; }
+      const cible = box.querySelector(h === 'sr' ? '[data-ftretour]' : '[data-fong="4"]'); if (cible) { try { cible.focus({ preventScroll: true }); } catch (e) { /* sans focus */ } } }
+    // Au téléphone, l'onglet choisi reste visible dans la barre des onglets qui défile.
+    { const on = box.querySelector('.fi-ong button.on'), ong = box.querySelector('.fi-ong'); if (on && ong && ong.scrollWidth > ong.clientWidth) { ong.scrollLeft = Math.max(0, on.offsetLeft - (ong.clientWidth - on.offsetWidth) / 2); } }
     box.querySelectorAll('[data-ffermer]').forEach(b => b.addEventListener('click', ficheFermer));
     ficheTips(box);
     box.querySelectorAll('[data-fong]').forEach(b => b.addEventListener('click', () => { S.fiche.onglet = +b.dataset.fong; S.fiche.tip = null; ficheRendre(); }));
+    // La fiche technique : les pièces, une sous-recette ouverte dans l'onglet, le retour au produit, relire.
+    box.querySelectorAll('[data-ftq]').forEach(b => b.addEventListener('click', () => { S.fiche.ftQ = Math.min(999, Math.max(1, (S.fiche.ftQ || 1) + +b.dataset.ftq)); ficheRendre(); }));
+    box.querySelectorAll('[data-ftsr]').forEach(b => b.addEventListener('click', () => { Object.assign(S.fiche, { ftSr: +b.dataset.ftsr, ftSrNom: b.dataset.ftsrnom || '', ftSrPar: +b.dataset.ftsrpar || null, ftHaut: 'sr' }); ficheLireFT(); ficheRendre(); }));
+    box.querySelectorAll('[data-ftretour]').forEach(b => b.addEventListener('click', () => { Object.assign(S.fiche, { ftSr: null, ftSrNom: '', ftSrPar: null, ftHaut: 'p' }); ficheRendre(); }));
+    box.querySelectorAll('[data-ftrelire]').forEach(b => b.addEventListener('click', () => { ficheLireFT(true); ficheRendre(); }));
     box.querySelectorAll('[data-fmois]').forEach(b => b.addEventListener('click', () => { S.fiche.mois = +b.dataset.fmois; ficheLire(); ficheRendre(); }));
     // Le prix de vente de l'onglet « Recette & marge » : tapé ou par pas de 5 centimes ; il recalcule la pièce.
     // Sans vente ce jour (fiche ouverte depuis Produits › Développement) : le prix HT du catalogue, comme ficheRecette ; jamais

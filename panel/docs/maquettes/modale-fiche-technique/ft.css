@@ -1,0 +1,69 @@
+/* Maquette « Fiche technique » : la modale produit du dashboard, posée sur une page au lieu d'un calque fixe. */
+.ft-body{margin:0;background:#8f8982;font-family:var(--font-ui);padding-bottom:40px}
+.ft-fond-t{padding:14px 22px;font:600 12px var(--font-ui);color:#efe9e1}
+#db-fiche .fi-voile{display:none}
+#db-fiche .fi-modale{position:relative;left:auto;top:auto;transform:none;margin:12px auto 0;width:980px;max-width:calc(100% - 32px);max-height:none;overflow:visible;z-index:901;border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+
+/* Le contenu de l'onglet (préfixe ft-) */
+.ft-qte{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--color-text-muted)}
+.ft-qte button{width:30px;height:30px;border-radius:8px;border:1px solid var(--color-border-tertiary);background:#fff;font:400 16px var(--font-ui);color:var(--ink);cursor:pointer}
+.ft-qte b{min-width:62px;text-align:center;color:var(--ink);font-weight:600}
+.ft-retour{font-size:13px;color:var(--accent);text-decoration:none;font-weight:600}
+
+.ft-haut{display:grid;grid-template-columns:240px 1fr;gap:16px;align-items:stretch}
+.ft-photo{margin:0;display:flex;flex-direction:column;gap:6px}
+.ft-photo .img{flex:1;min-height:170px;border-radius:12px;background:#f1e8dc;display:flex;align-items:center;justify-content:center}
+.ft-photo svg{width:72%}
+.ft-photo figcaption{font-size:11px;color:var(--color-text-muted)}
+.ft-photo figcaption small{display:block}
+.ft-droite{display:flex;flex-direction:column;gap:10px}
+.ft-faits{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ft-faits.c2{grid-template-columns:repeat(2,1fr)}
+.ft-fait{border:1px solid var(--color-border-tertiary);border-radius:10px;padding:9px 12px;background:#fff;display:flex;flex-direction:column;gap:2px}
+.ft-fait .k,.ft-all .k,.ft-sh,.ft-ch .k,.ft-tsous .k{font:600 10.5px var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--color-text-muted)}
+.ft-fait b{font:400 18px/1.2 var(--font-display);color:var(--ink)}
+.ft-fait small{font-size:11px;color:var(--color-text-muted)}
+.ft-all{border:1px solid var(--color-border-tertiary);border-radius:10px;padding:9px 12px;background:var(--table-head);display:flex;flex-direction:column;gap:3px}
+.ft-all b{font-size:14px;color:var(--accent)}
+
+.ft-titre{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:20px 0 10px}
+.ft-titre h3{margin:0;font:400 19px var(--font-display)}
+.ft-tsous{margin-top:4px;flex-direction:column;gap:2px}
+.ft-tsous h3{font-size:22px}
+
+.ft-carte{border:1px solid var(--color-border-tertiary);border-radius:12px;padding:12px 16px 14px;background:#fff;margin-bottom:12px}
+.ft-ch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--color-border-tertiary);margin-bottom:10px}
+.ft-ch .n{font:400 26px/1 var(--font-display);color:var(--accent);min-width:18px}
+.ft-ch .t{display:flex;flex-direction:column;gap:1px}
+.ft-ch h3{margin:0;font:400 17px var(--font-display)}
+.ft-ch .fi-note{margin-left:auto}
+.ft-ch .fi-note b{color:var(--ink)}
+.ft-cdeux{display:grid;grid-template-columns:1fr 1.25fr;gap:22px}
+.ft-sh{margin-bottom:6px}
+.ft-rt{width:100%;border-collapse:collapse;font-size:12.5px}
+.ft-rt td{padding:6px 0;border-bottom:1px solid var(--color-border-tertiary);vertical-align:top}
+.ft-rt td small{display:block;font-size:11px;color:var(--color-text-muted)}
+.ft-rt td.q{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;padding-left:12px}
+.ft-rt tfoot td{border-bottom:none;padding-top:8px;color:var(--color-text-muted)}
+.ft-rt tfoot td.q{color:var(--ink)}
+.ft-et{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.45}
+.ft-et li{display:grid;grid-template-columns:18px 1fr;gap:8px}
+.ft-et li b{color:var(--accent);font-variant-numeric:tabular-nums}
+.ft-lien{display:inline-block;margin-top:12px;padding:7px 12px;border:1px solid var(--color-border-tertiary);border-radius:8px;font-size:12.5px;font-weight:600;color:var(--accent);text-decoration:none}
+
+.ft-haut+.ft-carte{margin-top:18px}
+.ft-pied{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px}
+.ft-pied p{margin:0;font-size:13px;color:var(--ink)}
+
+@media (max-width:760px){
+  #db-fiche .fi-modale{margin:0;width:100%;max-width:100%;border-radius:0}
+  .ft-body{padding-bottom:0}
+  .ft-fond-t{display:none}
+  .ft-haut{grid-template-columns:1fr}
+  .ft-photo .img{min-height:150px}
+  .ft-faits,.ft-faits.c2{grid-template-columns:repeat(2,1fr)}
+  .ft-cdeux,.ft-haut+.ft-carte{margin-top:18px}
+.ft-pied{grid-template-columns:1fr;gap:14px}
+  .ft-ch .fi-note{margin-left:0;flex-basis:100%}
+  .fi-ong{overflow-x:auto}.fi-ong button{white-space:nowrap;flex:0 0 auto}
+}

@@ -1,0 +1,36 @@
+{
+  "magasin": "Atelier by - Halle",
+  "jourTxt": "vendredi 11 décembre 2026",
+  "jour": { "q": 3, "ca": 16.2 },
+  "produit": { "nom": "FlipFlap - Thon", "cat": "FlipFlap", "groupe": "Snacking froid", "prix": 5.40, "reseau": 5.55 },
+  "faits": [
+    ["Conservation", "2 jours", "à partir du montage"],
+    ["Poids unitaire", "185 g", "sachet compris : 192 g"],
+    ["Stockage", "0 à 4 °C", "vitrine réfrigérée"],
+    ["Emplacement", "Vitrine froide", "étage du milieu"],
+    ["Étiquette", "58 × 40 mm", "1 par pièce"],
+    ["Réchauffage", "aucun", "servi froid"]
+  ],
+  "allergenes": ["Gluten", "Œufs", "Poisson", "Moutarde", "Lait"],
+  "preparations": [
+    {
+      "type": "sub", "nom": "Mayonnaise au thon", "lot": "1,2 kg", "pour1": "60 g", "temps": "préparation 12 min · repos 30 min au froid",
+      "recette": [["Thon albacore égoutté", 32, "g"], ["Mayonnaise", 18, "g"], ["Oignon rouge", 6, "g"], ["Câpres", 2, "g"], ["Jus de citron", 1, "g"], ["Sel, poivre", 1, "g"]],
+      "etapes": ["Égoutter le thon 10 min dans une passoire, puis le presser.", "Ciseler l’oignon rouge très finement.", "Mélanger le thon, la mayonnaise, l’oignon, les câpres et le citron ; assaisonner.", "Filmer au contact, étiqueter et ranger entre 0 et 4 °C : 48 h au plus."]
+    },
+    {
+      "type": "prod", "nom": "FlipFlap - Thon", "temps": "montage 2 min par pièce",
+      "recette": [["Pain FlipFlap", 1, "pièce", "livré par le central"], ["Mayonnaise au thon", 60, "g", "sous-recette, préparation 1"], ["Tomate en tranches", 18, "g"], ["Salade iceberg", 12, "g"]],
+      "etapes": ["Ouvrir la FlipFlap sur la longueur, sans la séparer.", "Garnir de salade, puis des tranches de tomate.", "Répartir 60 g de mayonnaise au thon à la poche, d’un bord à l’autre.", "Refermer, glisser dans le sachet kraft, coller l’étiquette."]
+    }
+  ],
+  "emballage": [["Sachet kraft FlipFlap", "1"], ["Étiquette 58 × 40", "1"]],
+  "competences": ["Montage froid", "Hygiène HACCP", "Étiquetage et traçabilité"],
+  "sous": {
+    "nom": "Mayonnaise au thon", "rendement": "1,2 kg", "pieces": "20 FlipFlap",
+    "faits": [["Rendement", "1,2 kg", "20 FlipFlap à 60 g"], ["Conservation", "2 jours", "à partir de la préparation"], ["Stockage", "0 à 4 °C", "bac filmé au contact"], ["Emplacement", "Frigo de préparation", "étagère du haut"]],
+    "allergenes": ["Œufs", "Poisson", "Moutarde"],
+    "recette": [["Thon albacore égoutté", 640, "g"], ["Mayonnaise", 360, "g"], ["Oignon rouge", 120, "g"], ["Câpres", 40, "g"], ["Jus de citron", 20, "g"], ["Sel, poivre", 20, "g"]],
+    "competences": ["Préparation froide", "Hygiène HACCP"]
+  }
+}
