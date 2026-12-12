@@ -196,6 +196,7 @@ require __DIR__ . '/../../../panel/src/qr_magasin.php';        // Marketing › 
 require __DIR__ . '/../../../panel/src/offres_newsletter.php';  // Vendre › Offres › Newsletter : le module newsletter, au rôle du magasin (15/11/2026)
 require __DIR__ . '/../../../panel/src/boite_mail.php';         // Boîte mail du magasin : IMAP/SMTP de sa boîte OVH, modèles, messages automatiques (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_analyse.php';  // Vendre › Analyse : le magasin face au réseau sans nom, mois par mois, jour par jour (15/11/2026)
+require __DIR__ . '/../../../panel/src/briefing.php';           // Les chiffres › Briefing du lundi : la semaine close sur une feuille A4, et les défis de la semaine (12/12/2026)
 require __DIR__ . '/../../../panel/src/equipe.php';             // Mon équipe : la carte des responsabilités, le planning et son budget d'heures (23/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_chiffre.php';     // Mon équipe : le chiffre N-1 de l'assistant de la semaine (29/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_fiche.php';       // Mon équipe › la fiche d'une personne : identité, contrat, taux, évaluations, ventes (24/11/2026)
@@ -543,6 +544,8 @@ function route(string $method, string $path): mixed
     if (($c = bmRoute($method, $path)) !== null) { return $c; }
     // Vendre › Analyse (15/11/2026) : les lectures propres aux pages Analyse (src/franchise/dashboard_analyse.php).
     if (($c = daRoute($method, $path)) !== null) { return $c; }
+    // Les chiffres › Briefing du lundi (12/12/2026) : la semaine close d'un magasin et ses défis (panel/src/briefing.php, table panel_briefing_reponse).
+    if (($c = brfRoute($method, $path)) !== null) { return $c; }
     // Mon équipe (23/11/2026) : la carte des responsabilités, le planogramme des horaires, le budget d'heures (panel/src/equipe.php).
     if (($c = eqpRoute($method, $path)) !== null) { return $c; }
     // Commandes (24/11/2026) : les commandes du jour par canal, les tournées et leurs bureaux (panel/src/commandes_tournees.php, tables panel_tournee*).
