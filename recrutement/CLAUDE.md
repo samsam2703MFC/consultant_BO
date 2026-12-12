@@ -6392,7 +6392,8 @@
   check-lists sont bien dans le portail, renumérotées par le classement des check-lists (`checklists_codes.php`, « ex ») —
   CHK-WKL-004 = 1.4.01 « Fermeture de la boutique » (id ferm-quot, v1.5), CHK-WKL-005 = 1.2.02 « Moments calmes » (id calmes,
   v2.2). Repointer ces 5 questions (source, libellé, code cité dans l'explication FR / NL, empreinte) : workflow « Formation —
-  check-lists CHK-WKL » (`tools/checklists-wkl.php`, mode `repointer` dans `tools/checklists-wkl.mode`) — pas encore fait. `valide_par` = « Siège — validation groupée (12/12/2026) ».
+  check-lists CHK-WKL » (`tools/checklists-wkl.php`, mode `repointer` dans `tools/checklists-wkl.mode`) — fait le 12/12/2026 : 5 repointées, empreinte
+  posée, version inchangée ; plus aucune question aux anciens codes. `valide_par` = « Siège — validation groupée (12/12/2026) ».
 
 ## Français et néerlandais bien séparés dans les documents (26 nov. 2026)
 
