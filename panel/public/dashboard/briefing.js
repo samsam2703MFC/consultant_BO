@@ -241,7 +241,10 @@
         <div class="m brf-pied-note">Les produits à grosse marge à proposer cette semaine : les deux plus margés de chaque famille (marge brute hors TVA, en % du prix).${partiel(ap, 'les tickets de la semaine ne sont pas encore tous lus')}</div>`
         : '<div class="m brf-pied-note" style="margin-top:10px">Pas de produit à grosse marge à proposer : aucun coût de recette connu cette semaine.</div>';
     }
-    const note = !indispo(v) && v.partiel ? partiel(v, (v.joursManquants || 0) + ' jour' + (v.joursManquants > 1 ? 's' : '') + ' de tickets pas encore lu' + (v.joursManquants > 1 ? 's' : '')) : '';
+    const jours = (n, quoi) => n > 0 ? n + ' jour' + (n > 1 ? 's' : '') + ' ' + quoi : '';
+    const quoiV = [jours(v.joursManquants, 'de tickets pas encore lu' + (v.joursManquants > 1 ? 's' : '')),
+      jours(v.margeJoursManquants, 'sans marge chiffrée (pas encore recompté' + (v.margeJoursManquants > 1 ? 's' : '') + ')')].filter(Boolean).join(' · ');
+    const note = !indispo(v) && v.partiel ? partiel(v, quoiV) : '';
     return `<div class="brf-bloc brf-vend">${question(3, titre, indispo(v) ? '' : rep(v.reponse), note)}${corps}${pous}</div>`;
   }
 

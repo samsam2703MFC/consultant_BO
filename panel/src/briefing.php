@@ -365,17 +365,34 @@ function brfObjectifSemaine(int $shop, string $lundi): array
     return [round((float) array_sum(array_filter($J, static fn ($v) => $v !== null)), 2), null];
 }
 
-/** Les poubelles d'une semaine : coût des invendus ÷ CA en %, et les 3 produits les plus jetés (pièces) ; null si muet. */
-function brfPoubelles(int $shop, string $du, string $au, float $ca): ?array
+/**
+ * Les poubelles d'une semaine en % du chiffre : le `invendusPct` de la ligne du magasin dans la vue Semaine du Résultat
+ * (ep_exploitation_periode, gardée par rcServi) — le coût des invendus sur le réalisé HORS TVA (phPnl), le chiffre que
+ * l'écran Semaine affiche ; jamais un second calcul sur le CA TTC. Null si la vue ou ses invendus se taisent. Seule la
+ * ligne de ce magasin est lue : rien d'un autre magasin ne sort.
+ */
+function brfPoubellesPct(int $shop, string $lundi): ?float
 {
-    if (!function_exists('invLignes') || !function_exists('invBilan')) { return null; }
+    if (!function_exists('ep_exploitation_periode')) { return null; }
+    $r = brfAvecGet(['vue' => 'semaine', 'date' => $lundi], 'ep_exploitation_periode');
+    foreach ((array) ($r['magasins'] ?? []) as $l) {
+        if (is_array($l) && (string) ($l['shopId'] ?? '') === (string) $shop) {
+            return is_numeric($l['invendusPct'] ?? null) ? (float) $l['invendusPct'] : null;
+        }
+    }
+    return null;
+}
+
+/** Les 3 produits les plus jetés d'une semaine (pièces), lus aux invendus du panel ; [] si muet. */
+function brfPoubellesTop(int $shop, string $du, string $au): array
+{
+    if (!function_exists('invLignes') || !function_exists('invBilan')) { return []; }
     $l = invLignes($shop, $du, $au);
     $b = $l === null ? null : invBilan($shop, $du, $au, $l);
-    if ($b === null) { return null; }
+    if ($b === null) { return []; }
     $prods = (array) ($b['produits'] ?? []);
     usort($prods, static fn ($x, $y) => (float) ($y['pieces'] ?? 0) <=> (float) ($x['pieces'] ?? 0));
-    $top = array_map(static fn ($x) => ['nom' => (string) ($x['nom'] ?? ''), 'pieces' => round((float) ($x['pieces'] ?? 0), 1)], array_slice($prods, 0, 3));
-    return ['pct' => $ca > 0 ? 100 * (float) ($b['cout'] ?? 0) / $ca : null, 'top' => $top];
+    return array_map(static fn ($x) => ['nom' => (string) ($x['nom'] ?? ''), 'pieces' => round((float) ($x['pieces'] ?? 0), 1)], array_slice($prods, 0, 3));
 }
 
 /** Les quatre chiffres : objectif de la semaine en %, objectif de la suivante, CA face au N-1, poubelles en % du chiffre. */
@@ -388,16 +405,17 @@ function brfPartieChiffres(int $shop, array $sem, array $ventes): array
     $ca1 = is_array($der['n1'] ?? null) ? (float) $der['n1']['ca'] : null;
     [$cible, $motif] = brfObjectifSemaine($shop, $sem['du']);
     [$suivant, $motifSuivant] = brfObjectifSemaine($shop, $sem['suivante']['du']);
-    $poub = brfPoubelles($shop, $sem['du'], $sem['au'], $ca);
-    $poubAvant = is_array($avant) && ($avant['source'] ?? null) !== null ? brfPoubelles($shop, (string) $avant['du'], (string) $avant['au'], (float) $avant['ca']) : null;
+    // Les poubelles sur la même base que la vue Semaine (le CA hors TVA), la semaine d'avant aussi.
+    $poub = brfPoubellesPct($shop, $sem['du']);
+    $poubAvant = is_array($avant) ? brfPoubellesPct($shop, (string) $avant['du']) : null;
     $raisons = array_filter(['objectif' => $motif, 'objectifSuivant' => $motifSuivant,
         'poubelles' => $poub === null ? 'invendus non lus au panel' : null]);
     return ['objectifPct' => $cible !== null && $cible > 0 ? round(100 * $ca / $cible, 1) : null, 'objectifRealise' => round($ca, 2),
         'objectifCible' => $cible, 'objectifSuivant' => $suivant,
         'caN1Pct' => $ca1 !== null && $ca1 > 0 ? round(100 * ($ca - $ca1) / $ca1, 1) : null,
-        'poubellesPct' => ($poub['pct'] ?? null) !== null ? round($poub['pct'], 1) : null,
-        'poubellesEcart' => ($poub['pct'] ?? null) !== null && ($poubAvant['pct'] ?? null) !== null ? round($poub['pct'] - $poubAvant['pct'], 1) : null,
-        'poubellesTop' => $poub['top'] ?? []] + ($raisons !== [] ? ['raisons' => $raisons, 'partiel' => true] : []);
+        'poubellesPct' => $poub !== null ? round($poub, 1) : null,
+        'poubellesEcart' => $poub !== null && $poubAvant !== null ? round($poub - $poubAvant, 1) : null,
+        'poubellesTop' => brfPoubellesTop($shop, $sem['du'], $sem['au'])] + ($raisons !== [] ? ['raisons' => $raisons, 'partiel' => true] : []);
 }
 
 /** Un avis cité : la note, le texte (220 caractères au plus), le jour de la semaine. */
@@ -455,18 +473,27 @@ function brfReleves(int $shop, array $sem): array
     return ['jours' => $jours, 'manque' => $manque, 'avant' => $avant, 'manqueAvant' => $manqueAvant];
 }
 
-/** Les jours d'un relevé sommés pour le magasin : tickets, lignes, CA HT chiffré, coût ; et les tickets par vendeuse. */
+/**
+ * Les jours d'un relevé sommés pour le magasin : tickets, lignes, CA HT chiffré, coût ; les tickets par vendeuse ; et
+ * `sansMarge` = les jours qui ont des tickets mais pas de marge — gravés avant la marge (sans « vH », version 3) ou sans
+ * aucune vente chiffrée (coûts de recette absents à la lecture). Leur marge n'est pas encore là : la semaine est partielle.
+ */
 function brfSommeReleve(array $jours): array
 {
-    $s = ['t' => 0, 'l' => 0, 'vCH' => 0.0, 'cC' => 0.0, 'par' => []];
+    $s = ['t' => 0, 'l' => 0, 'vCH' => 0.0, 'cC' => 0.0, 'par' => [], 'sansMarge' => 0];
     foreach ($jours as $jour) {
+        $t = 0; $vCH = 0.0; $sansVH = false;
         foreach ($jour as $id => $e) {
             $s['t'] += (int) ($e['t'] ?? 0);
             $s['l'] += (int) ($e['l'] ?? 0);
             $s['vCH'] += (float) ($e['vCH'] ?? 0);
             $s['cC'] += (float) ($e['cC'] ?? 0);
             $s['par'][$id] = ($s['par'][$id] ?? 0) + (int) ($e['t'] ?? 0);
+            $t += (int) ($e['t'] ?? 0);
+            $vCH += (float) ($e['vCH'] ?? 0);
+            if ((int) ($e['t'] ?? 0) > 0 && !array_key_exists('vH', (array) $e)) { $sansVH = true; }
         }
+        if ($t > 0 && ($sansVH || $vCH <= 0)) { $s['sansMarge']++; }
     }
     return $s;
 }
@@ -507,10 +534,17 @@ function brfPartieVendeuses(int $shop, array $sem, array $rel): array
     $jours = array_map(static fn (array $j): array => array_diff_key($j, [0 => true]), $rel['jours']);
     $lignes = array_map(static fn (array $l): array => ['prenom' => $l['prenom'], 'articles' => $l['articles'], 'marge' => $l['marge'],
         'mot' => $l['mot'], 'ton' => $l['ton']], brfVendeuses($jours, $prenoms, $objectif, $marge));
-    return ['reponse' => brfReponseVendeuses($articles, $objectif, $marge, $margeAvant), 'objectif' => $objectif,
+    // Sans objectif d'articles réglé, la semaine d'avant en tient lieu ; sans l'une ni l'autre, pas de réponse.
+    $articlesAvant = $sA['t'] > 0 ? round($sA['l'] / $sA['t'], 2) : null;
+    $cibleArticles = $objectif ?? $articlesAvant;
+    // Les jours de tickets sans marge (gravés avant la marge, ou lus sans coûts de recette) : la marge de la semaine,
+    // ou celle de la semaine d'avant qui sert de repère, n'est que partielle — la réponse ne se garde que dix minutes.
+    $margeManque = $s['sansMarge'] + $sA['sansMarge'];
+    return ['reponse' => $cibleArticles === null ? null : brfReponseVendeuses($articles, $cibleArticles, $marge, $margeAvant), 'objectif' => $objectif,
         'margeMagasin' => $marge, 'margeAvant' => $margeAvant, 'articles' => $articles,
-        'articlesAvant' => $sA['t'] > 0 ? round($sA['l'] / $sA['t'], 2) : null, 'lignes' => $lignes]
-        + ($rel['manque'] > 0 ? ['joursManquants' => $rel['manque'], 'partiel' => true] : []);
+        'articlesAvant' => $articlesAvant, 'lignes' => $lignes]
+        + ($rel['manque'] > 0 ? ['joursManquants' => $rel['manque'], 'partiel' => true] : [])
+        + ($margeManque > 0 ? ['margeJoursManquants' => $margeManque, 'partiel' => true] : []);
 }
 
 /** Les produits à grosse marge à proposer : les 2 plus margés (HT) de chaque famille principale (ep_stats_ventes). */
@@ -548,7 +582,9 @@ function brfPartiePlace(int $shop, array $sem): array
         foreach ((array) ($r['magasins'] ?? []) as $m) {
             $p = $m['periodes'][$i] ?? null;
             $n1 = is_array($p['n1'] ?? null) ? (float) ($p['n1']['ca'] ?? 0) : 0.0;
-            if (!is_array($p) || $n1 <= 0) { continue; }
+            // Un magasin muet cette semaine-là (ni le panel ni la caisse : `source` null) ne compte pas : sinon il
+            // passerait pour −100 % et gonflerait le nombre de magasins classés.
+            if (!is_array($p) || $n1 <= 0 || ($p['source'] ?? null) === null) { continue; }
             $ev = ((float) $p['ca'] - $n1) / $n1;
             $evols[] = $ev;
             if ((string) ($m['id'] ?? '') === (string) $shop) { $mien = $ev; }

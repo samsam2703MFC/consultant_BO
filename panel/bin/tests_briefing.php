@@ -11,13 +11,33 @@ declare(strict_types=1);
  * L'assemblage, les défis et la route (sources remplacées) : php panel/bin/tests_briefing_assemblage.php.
  */
 
+// Les réglages gardés (ceo_app_setting), les magasins actifs, les réponses du panel et les coûts de recette : remplacés.
+$GLOBALS['tb'] = ['settings' => [], 'shops' => [], 'api' => [], 'appels' => [], 'couts' => []];
 final class Db
 {
-    public static function rows(string $sql, array $a = []): array { return []; }
+    public static function rows(string $sql, array $a = []): array
+    {
+        return str_contains($sql, 'FROM shops') ? array_map(static fn (int $id) => ['id' => $id], $GLOBALS['tb']['shops']) : [];
+    }
     public static function row(string $sql, array $a = []): ?array { return null; }
-    public static function exec(string $sql, array $a = []): int { return 0; }
+    public static function exec(string $sql, array $a = []): int
+    {
+        if (str_contains($sql, 'ceo_app_setting') && isset($a[1])) { $GLOBALS['tb']['settings'][(string) $a[0]] = json_decode((string) $a[1], true); }
+        return 0;
+    }
 }
-function setting(string $k, mixed $d = null): mixed { return $d; }
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['tb']['settings'][$k] ?? $d; }
+final class PanelApi
+{
+    public static function configured(): bool { return true; }
+    public static function get(string $p): mixed { $GLOBALS['tb']['appels'][] = $p; return $GLOBALS['tb']['api'][$p] ?? null; }
+    public static function getParallele(array $chemins, int $n): array
+    {
+        return array_map(static function (string $p) { $GLOBALS['tb']['appels'][] = $p; return $GLOBALS['tb']['api'][$p] ?? null; }, $chemins);
+    }
+}
+function analyseListe(mixed $l): array { return is_array($l) ? (array_is_list($l) ? $l : (array) ($l['data'] ?? [])) : []; }
+function coutsPanelMagasin(int $sid): array { return $GLOBALS['tb']['couts'][$sid] ?? []; }
 
 require __DIR__ . '/../../shared/src/panel_ventes.php';
 require __DIR__ . '/../src/briefing.php';
@@ -44,6 +64,52 @@ verifie('marge lignes : vide', pvMargeLignes([], 4, $ht, []) === ['vH' => 0.0, '
 verifie('version du relevé', PV_LIGNES_VERSION === 4);
 verifie('coûts absents : version gravée = celle d\'avant la marge', pvLignesVersionGravee([]) === PV_LIGNES_VERSION - 1);
 verifie('coûts présents : version courante', pvLignesVersionGravee([1 => 0.5]) === PV_LIGNES_VERSION);
+
+echo "\nLa relecture de la marge (pvCroiseesComplement) : jamais en boucle sans coûts, jamais de recul de version\n";
+$hier = date('Y-m-d', strtotime('-1 day'));
+$ticket = static function (int $sid, string $j): void {
+    $GLOBALS['tb']['api']['/shops/' . $sid . '/transactions?date=' . $j] = [['id' => 101, 'id_employee' => 7]];
+    $GLOBALS['tb']['api']['/transactions/101?include=products'] = ['id_employee' => 7, 'products' => [
+        ['id_product' => 1, 'quantity' => 1, 'total_gross_value_after_discount' => 2.12],
+        ['id_product' => 2, 'quantity' => 1, 'total_gross_value_after_discount' => 1.06]]];
+};
+// Magasin 4 sans aucun coût de recette : son jour v3 (gravé sans marge) n'est en retard QUE pour la marge.
+$GLOBALS['tb']['shops'] = [4];
+$GLOBALS['tb']['settings']['pvL4:' . $hier] = ['quand' => time() - 7200, 'v' => 3, 'f' => [], 'e' => [7 => ['l' => 2, 't' => 1, 'c' => 1, 'cc' => [], 'tq' => 0.0, 'q' => []]]];
+$ticket(4, $hier);
+$GLOBALS['tb']['appels'] = [];
+$c = pvCroiseesComplement(1500);
+verifie('sans coûts : un jour en retard pour la seule marge n’est pas recompté', $c['joursFaits'] === 0 && $GLOBALS['tb']['appels'] === [], json_encode($c));
+verifie('sans coûts : il ne compte pas dans les jours à recompter', $c['joursRestants'] === 0, json_encode($c));
+// Le même magasin, ses coûts revenus : le jour se recompte et passe en version 4.
+$GLOBALS['tb']['couts'][4] = [1 => 0.5];
+$c = pvCroiseesComplement(1500);
+$g = $GLOBALS['tb']['settings']['pvL4:' . $hier] ?? [];
+verifie('coûts revenus : le jour se recompte en version 4', $c['joursFaits'] === 1 && ($g['v'] ?? null) === PV_LIGNES_VERSION
+    && abs((float) ($g['e'][7]['vCH'] ?? 0) - 2.0) < 0.01, json_encode([$c, $g]));
+// Un recomptage forcé d'un jour v4 pendant une heure sans coûts ne le fait pas redescendre en v3 ni perdre sa marge.
+$GLOBALS['tb']['couts'][4] = [];
+$GLOBALS['tb']['settings']['pvL4:' . $hier] = ['quand' => time() - 7200, 'v' => 4, 'f' => [], 'e' => [7 => ['l' => 2, 't' => 1, 'c' => 1, 'cc' => [], 'tq' => 0.0, 'q' => [], 'vH' => 3.0, 'vCH' => 2.0, 'cC' => 0.5]]];
+$zero = 0;
+$e = pvLignesJour(4, $hier, $zero, true);
+$g = $GLOBALS['tb']['settings']['pvL4:' . $hier] ?? [];
+verifie('recomptage forcé sans coûts : la version 4 reste', ($g['v'] ?? null) === PV_LIGNES_VERSION, json_encode($g));
+verifie('recomptage forcé sans coûts : la marge gardée', ($e[7]['vCH'] ?? null) === 2.0 && ($e[7]['cC'] ?? null) === 0.5 && ($e[7]['vH'] ?? null) === 3.0
+    && ($e[7]['l'] ?? null) === 2 && ($e[7]['t'] ?? null) === 1, json_encode($e));
+// Une vendeuse que la marge gardée ne connaît pas : sans coûts, le jour redescend honnêtement (sa marge n'existe pas).
+$GLOBALS['tb']['settings']['pvL4:' . $hier]['e'] = [8 => ['l' => 1, 't' => 1, 'vH' => 1.0, 'vCH' => 1.0, 'cC' => 0.2]];
+$e = pvLignesJour(4, $hier, $zero, true);
+verifie('recomptage forcé sans coûts, vendeuse sans marge gardée : version d’avant la marge', ($GLOBALS['tb']['settings']['pvL4:' . $hier]['v'] ?? null) === PV_LIGNES_VERSION - 1);
+$GLOBALS['tb'] = ['settings' => [], 'shops' => [], 'api' => [], 'appels' => [], 'couts' => []];
+
+echo "\nLes jours sans marge dans le relevé (brfSommeReleve)\n";
+$sr = brfSommeReleve([
+    [1 => ['t' => 5, 'l' => 6, 'vH' => 10.0, 'vCH' => 0.0, 'cC' => 0.0]],                     // des tickets, aucune vente chiffrée
+    [1 => ['t' => 5, 'l' => 5]],                                                               // gravé avant la marge (v3)
+    [1 => ['t' => 3, 'l' => 3, 'vH' => 5.0, 'vCH' => 4.0, 'cC' => 1.0], 2 => ['t' => 1, 'l' => 1, 'vH' => 1.0, 'vCH' => 0.0, 'cC' => 0.0]],  // chiffré (une vendeuse sans produit coûté ce jour-là)
+    [],                                                                                         // sans ticket
+]);
+verifie('relevé : deux jours de tickets sans marge', ($sr['sansMarge'] ?? null) === 2, json_encode($sr));
 
 echo "\nLes règles du briefing\n";
 verifie('semaine close', brfSemaine('2026-12-09', '2026-12-09')['du'] === '2026-11-30');

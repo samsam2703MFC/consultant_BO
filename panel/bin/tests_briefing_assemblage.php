@@ -16,7 +16,7 @@ declare(strict_types=1);
 
 ob_start(); // http_response_code() de la route, sans en-têtes déjà partis
 
-$GLOBALS['brf_test'] = ['exec' => [], 'reponses' => [], 'google_muet' => false, 'tfb_muet' => false, 'stats_muettes' => false, 'sans_budget_dec' => false, 'stats_partielles' => false, 'graves' => [], 'get_vu' => []];
+$GLOBALS['brf_test'] = ['exec' => [], 'reponses' => [], 'google_muet' => false, 'tfb_muet' => false, 'stats_muettes' => false, 'sans_budget_dec' => false, 'stats_partielles' => false, 'marge_v3' => false, 'graves' => [], 'get_vu' => []];
 
 final class Db
 {
@@ -82,6 +82,15 @@ function resObjectifsJours(int $id, array $jours): array
     }
     return ['jours' => $j, 'source' => 'budget', 'motif' => null];
 }
+/** La vue Semaine du Résultat : la ligne de chaque magasin, ses invendus en % du réalisé HORS TVA (phPnl). */
+function ep_exploitation_periode(): array
+{
+    $GLOBALS['brf_test']['get_vu'][] = $_GET;
+    $pct = ['2026-11-30' => ['4' => 2.1, '5' => 9.9], '2026-11-23' => ['4' => 2.6, '5' => 9.9]][(string) ($_GET['date'] ?? '')] ?? [];
+    $l = [];
+    foreach ($pct as $id => $v) { $l[] = ['shopId' => (string) $id, 'magasin' => $id === '5' ? 'Halle' : 'Gosselies', 'ouvert' => true, 'invendusPct' => $v]; }
+    return ['vue' => (string) ($_GET['vue'] ?? ''), 'magasins' => $l];
+}
 function invLignes(int $sid, string $du, string $au, bool $lire = true): ?array { return [['du' => $du]]; }
 function invBilan(int $sid, string $du, string $au, ?array $lignes): ?array
 {
@@ -93,6 +102,9 @@ function invBilan(int $sid, string $du, string $au, ?array $lignes): ?array
 function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): ?array
 {
     if ($GLOBALS['brf_test']['tfb_muet']) { return null; }
+    if ($GLOBALS['brf_test']['marge_v3'] && $jour === '2026-12-02') {   // gravé avant la marge (v3) : ni vH, ni vCH, ni cC
+        return [11 => ['t' => 25, 'l' => 40], 12 => ['t' => 20, 'l' => 30]];
+    }
     if ($jour >= '2026-11-30') {   // la semaine briefée : Julie (Top), Sofia, Mélanie (nouvelle), une caisse sans vendeuse
         return [11 => ['t' => 25, 'l' => 40, 'vH' => 300.0, 'vCH' => 300.0, 'cC' => 72.0],
             12 => ['t' => 20, 'l' => 30, 'vH' => 250.0, 'vCH' => 250.0, 'cC' => 72.5],
@@ -131,12 +143,14 @@ function ep_ventes_reseau(): array
 {
     $GLOBALS['brf_test']['get_vu'][] = $_GET;
     $m = static fn (string $id, string $nom, float $a, float $a1, float $b, float $b1) => ['id' => $id, 'nom' => $nom, 'periodes' => [
-        ['ca' => $a, 'n1' => ['ca' => $a1]], ['ca' => $b, 'n1' => ['ca' => $b1]]]];
+        ['ca' => $a, 'source' => 'panel', 'n1' => ['ca' => $a1]], ['ca' => $b, 'source' => 'panel', 'n1' => ['ca' => $b1]]]];
     return ['magasins' => [
         $m('5', 'Halle', 10000, 9000, 10000, 9000),        // +11,1 % les deux semaines
         $m('4', 'L’Atelier By Gosselies', 8000, 8000, 8420, 7928),   // 0 % puis +6,2 %
         $m('6', 'Sombreffe', 5000, 4500, 5000, 5000),     // +11,1 % puis 0 %
-        ['id' => '7', 'nom' => 'Quaregnon', 'periodes' => [['ca' => 3000, 'n1' => null], ['ca' => 3000, 'n1' => null]]],
+        ['id' => '7', 'nom' => 'Quaregnon', 'periodes' => [['ca' => 3000, 'source' => 'panel', 'n1' => null], ['ca' => 3000, 'source' => 'panel', 'n1' => null]]],
+        // Un magasin muet ces deux semaines (ni panel ni caisse) mais qui a un N-1 : il ne compte pas, ni à −100 %.
+        ['id' => '8', 'nom' => 'Sans source', 'periodes' => [['ca' => 0, 'source' => null, 'n1' => ['ca' => 4000]], ['ca' => 0, 'source' => null, 'n1' => ['ca' => 4000]]]],
     ]];
 }
 
@@ -170,7 +184,10 @@ $c = $b['chiffres'];
 verifie('chiffres : objectif', $c['objectifCible'] === 8100.0 && $c['objectifRealise'] === 8420.0 && $c['objectifPct'] === 104.0
     && $c['objectifSuivant'] === 8900.0, json_encode($c));
 verifie('chiffres : CA vs N-1', $c['caN1Pct'] === 6.2);
-verifie('chiffres : poubelles en % du chiffre et écart en points', $c['poubellesPct'] === 2.0 && $c['poubellesEcart'] === -0.4, json_encode($c));
+verifie('chiffres : poubelles en % du chiffre HORS TVA, celui de la vue Semaine, et écart en points', $c['poubellesPct'] === 2.1 && $c['poubellesEcart'] === -0.5, json_encode($c));
+verifie('chiffres : la vue Semaine lue pour la semaine et celle d’avant', in_array(['vue' => 'semaine', 'date' => '2026-11-30'], $GLOBALS['brf_test']['get_vu'], true)
+    && in_array(['vue' => 'semaine', 'date' => '2026-11-23'], $GLOBALS['brf_test']['get_vu'], true));
+verifie('chiffres : rien d’un autre magasin', !str_contains($json, '9.9'));
 verifie('chiffres : les 3 plus jetés (pièces)', array_column($c['poubellesTop'], 'nom') === ['Croissant', 'Baguette', 'Cramique']);
 $cl = $b['clients'];
 verifie('clients : note, avis, semaine', $cl['note'] === 4.6 && $cl['avis'] === 312 && $cl['semaineN'] === 3 && $cl['semaineMoyenne'] === 4.3, json_encode($cl));
@@ -235,6 +252,22 @@ verifie('une réponse complète lue 7 jours après la fin sert pour de bon',
     brfCacheValable(['version' => BRF_CACHE_VERSION, 'quand' => strtotime('2026-01-20'), 'incomplet' => false, 'v' => []], '2026-01-04'));
 verifie('vendeuses : un jour non lu rend la réponse incomplète', brfIncomplet(['vendeuses' => ['joursManquants' => 1, 'partiel' => true]]) === true);
 verifie('chiffres : poubelles non lues rendent la réponse incomplète', brfIncomplet(['chiffres' => ['raisons' => ['poubelles' => 'invendus non lus au panel']]]) === true);
+
+echo "\nLa marge des vendeuses sur des jours gravés avant la marge\n";
+$GLOBALS['brf_test']['marge_v3'] = true;
+$b = brfAssembler(4, '2026-12-03', '2026-12-09');
+verifie('marge partielle : le jour sans marge est compté', ($b['vendeuses']['margeJoursManquants'] ?? null) === 1 && !empty($b['vendeuses']['partiel']), json_encode($b['vendeuses']));
+verifie('marge partielle : gardé incomplet (dix minutes)', ($GLOBALS['brf_test']['graves']['brf:4:2026-11-30']['incomplet'] ?? null) === true);
+$GLOBALS['brf_test']['marge_v3'] = false;
+
+echo "\nSans objectif d’articles : la semaine d’avant sert d’objectif\n";
+$semB = brfSemaine('2026-12-03', '2026-12-09');
+$relB = ['jours' => [[11 => ['t' => 30, 'l' => 36, 'vH' => 100.0, 'vCH' => 100.0, 'cC' => 20.0]]], 'manque' => 0,
+    'avant' => [[11 => ['t' => 30, 'l' => 45, 'vH' => 100.0, 'vCH' => 100.0, 'cC' => 30.0]]], 'manqueAvant' => 0];
+$vB = brfPartieVendeuses(5, $semB, $relB);   // le magasin 5 n'a pas d'objectif d'articles (venteCrossTarget → null)
+verifie('sans objectif, articles en baisse, marge en hausse → pas « Oui »', $vB['objectif'] === null && $vB['reponse'] === 'presque', json_encode($vB));
+$vB = brfPartieVendeuses(5, $semB, ['avant' => [], 'manqueAvant' => 7] + $relB);
+verifie('sans objectif ni semaine d’avant → aucune réponse', $vB['reponse'] === null, json_encode($vB));
 
 echo "\nLes défis\n";
 $GLOBALS['brf_test']['reponses'] = [
