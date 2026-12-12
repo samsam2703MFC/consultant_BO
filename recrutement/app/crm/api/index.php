@@ -2323,13 +2323,20 @@ function etude_emplacement_piece(string $prospect, string $sorte = 'full'): arra
         $st->execute([$prospect]);
         $opp = (int) ($st->fetchColumn() ?: 0);
     } catch (Throwable $e) { return []; }
-    return $opp > 0 ? etude_par_opp($opp, $sorte, candidate_lang($prospect)) : [];
+    if ($opp <= 0) return [];
+    $lang = candidate_lang($prospect);
+    $r = etude_par_opp($opp, $sorte, $lang);
+    // Annexe 4 du DIP sans pré-étude : une étude officielle de l'emplacement en tient lieu (client, 12 déc. 2026 :
+    // « la pré-étude n'est pas obligatoire si on a une étude officielle ») — la complète, sinon la certifiée,
+    // marquée « Annexe n° 4 » comme la pré-étude.
+    if (!$r && $sorte === 'pre') foreach (['full', 'cert'] as $s) { $r = etude_par_opp($opp, $s, $lang, 'pre'); if ($r) break; }
+    return $r;
 }
 
 /** Libellé d'une étude de marché de l'emplacement, par sorte. */
 const ETUDE_NOMS = ['pre' => 'Pré-étude de marché', 'full' => 'Étude de marché', 'cert' => 'Étude de marché certifiée'];
 
-function etude_par_opp(int $opp, string $sorte = 'full', string $lang = 'fr'): array
+function etude_par_opp(int $opp, string $sorte = 'full', string $lang = 'fr', string $commeSorte = ''): array
 {
     if (!isset(ETUDE_NOMS[$sorte])) return [];
     try {
@@ -2348,7 +2355,7 @@ function etude_par_opp(int $opp, string $sorte = 'full', string $lang = 'fr'): a
     // clé d'avant gardée pour l'étude complète (« etude:<opp> ») : un aperçu ouvert retrouve sa pièce
     $nomEtude = $lang === 'nl' ? (['pre' => 'Marktvooronderzoek', 'full' => 'Marktstudie', 'cert' => 'Gecertificeerde marktstudie'][$sorte]) : ETUDE_NOMS[$sorte];
     return [annexe_marquer(['filename' => $nomEtude . ($ville !== '' ? ' — ' . $ville : '') . '.pdf', 'mime' => 'application/pdf', 'data' => $data,
-        'key' => 'etude:' . $opp . ($sorte === 'full' ? '' : ':' . $sorte)], etude_libelle($sorte, $lang))];
+        'key' => 'etude:' . $opp . ($sorte === 'full' ? '' : ':' . $sorte)], etude_libelle($commeSorte !== '' ? $commeSorte : $sorte, $lang))];
 }
 
 /**

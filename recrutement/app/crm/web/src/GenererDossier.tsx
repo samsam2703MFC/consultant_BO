@@ -232,6 +232,14 @@ const ETUDES = {
   full: { court: 'étude jointe', long: 'étude de marché complète', manque: 'pas d’étude' },
   cert: { court: 'étude certifiée', long: 'étude de marché certifiée', manque: 'pas d’étude certifiée' },
 } as const
+/** L'étude réellement jointe : l'annexe 4 (pré-étude) prend l'étude complète, sinon la certifiée, quand
+ *  l'emplacement n'a pas de pré-étude (client, 12 déc. 2026 : « pas obligatoire si on a une étude officielle »). */
+function etudeReelle(sorte: '' | 'pre' | 'full' | 'cert', e: { pre: boolean; full: boolean; cert: boolean } | null | undefined): '' | 'pre' | 'full' | 'cert' {
+  if (!sorte || !e) return ''
+  if (e[sorte]) return sorte
+  if (sorte === 'pre') return e.full ? 'full' : e.cert ? 'cert' : ''
+  return ''
+}
 /** L'étude qui part avec CE document : la certifiée seulement avec le contrat généré seul (son annexe la cite). */
 function sorteEtude(d: DocTemplate, dansDossier: boolean): '' | 'pre' | 'full' | 'cert' {
   const s = d.etude || (d.jointEtude ? 'full' : '')
@@ -690,28 +698,43 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const neutre = (k: string, val: string) => !/\p{L}/u.test(val)
     || (k in choix && !docs.some((d) => new RegExp('\\{\\{\\s*' + k + '\\s*\\}\\}').test((d.body ?? '') + (d.bodyNl ?? ''))))
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim() && !neutre(v.key, values[v.key] ?? '')) : []
-  /** Traduire ces valeurs et ranger la version NL dans les Conditions du contrat, à la portée d'où vient la valeur
-   *  (le lieu pour une condition adaptée, sinon le réseau). Elle se relit et se corrige ensuite là-bas. */
+  /** La version NL de ces valeurs, tapée ici (ou proposée par « ✨ Traduire »), rangée dans les Conditions du contrat à
+   *  la portée d'où vient la valeur : le lieu pour une condition adaptée, sinon le réseau. Elle s'y relit ensuite. */
+  const [nlSaisie, setNlSaisie] = useState<Record<string, string>>({})
   const [tradCond, setTradCond] = useState<'' | 'encours' | string>('')
+  /** Une proposition sans réseau pour un montant ou un pourcentage (« 3000 € HT » → « 3000 € excl. btw »). */
+  const proposeNl = (fr: string) => fr.replace(/\bHT\b/g, 'excl. btw').replace(/\bhors taxes\b/gi, 'exclusief btw').replace(/\bpar mois\b/gi, 'per maand')
+    .replace(/\bpar an\b/gi, 'per jaar').replace(/\bpour cent\b/gi, 'procent').replace(/\beuros\b/gi, 'euro').replace(/\bjours\b/gi, 'dagen').replace(/\bmois\b/gi, 'maanden')
   const traduireConditions = async () => {
-    const l = enFrancais.map((v) => ({ k: v.key, fr: values[v.key] ?? '', lieu: propose(v).src === 'lieu (FR)' }))
     setTradCond('encours')
-    const t = await traduireLot(l.map((x) => x.fr), 'nl', undefined, 'documents')
-    const parPortee: Record<string, Record<string, string>> = {}
+    const t = await traduireLot(enFrancais.map((v) => values[v.key] ?? ''), 'nl', undefined, 'documents')
     let n = 0
-    l.forEach((x, i) => {
-      const nl = (t.textes[i] ?? '').trim()
-      if (!nl || nl === x.fr.trim()) return
-      const portee = x.lieu && oppId ? `opp:${oppId}` : 'reseau'
-      ;(parPortee[portee] ??= {})[x.k + '.nl'] = nl
-      n++
+    setNlSaisie((x) => {
+      const y = { ...x }
+      enFrancais.forEach((v, i) => {
+        const fr = (values[v.key] ?? '').trim(), nl = (t.textes[i] ?? '').trim()
+        if (nl && nl !== fr) { y[v.key] = nl; n++ } else if (!(y[v.key] ?? '').trim()) y[v.key] = proposeNl(fr)
+      })
+      return y
     })
+    setTradCond(n ? `${n} traduction${n > 1 ? 's' : ''} proposée${n > 1 ? 's' : ''} : relisez puis « Enregistrer ».`
+      : 'DeepL et l’IA ne répondent pas : une proposition est posée pour les montants, complétez puis « Enregistrer ».')
+  }
+  const enregistrerNl = async () => {
+    const parPortee: Record<string, Record<string, string>> = {}
+    for (const v of enFrancais) {
+      const nl = (nlSaisie[v.key] ?? '').trim()
+      if (!nl) continue
+      const portee = propose(v).src === 'lieu (FR)' && oppId ? `opp:${oppId}` : 'reseau'
+      ;(parPortee[portee] ??= {})[v.key + '.nl'] = nl
+    }
+    const n = Object.values(parPortee).reduce((a, o) => a + Object.keys(o).length, 0)
+    if (!n) return
+    setTradCond('encours')
     let res: DocTermes | null = null, echec = false
     for (const [portee, vals] of Object.entries(parPortee)) { const r = await ecrireDocTermes(portee, vals); if (r) res = r; else echec = true }
     if (res) setTermes(res)
-    setTradCond(echec ? 'Enregistrement impossible dans les Conditions du contrat.'
-      : n === 0 ? 'Traduction impossible pour l’instant (DeepL ou l’IA non joignable).'
-      : `${n} valeur${n > 1 ? 's' : ''} traduite${n > 1 ? 's' : ''} et rangée${n > 1 ? 's' : ''} dans les Conditions du contrat (version NL) — à relire là-bas.${n < l.length ? ` ${l.length - n} non traduite${l.length - n > 1 ? 's' : ''}.` : ''}`)
+    setTradCond(echec ? 'Enregistrement impossible dans les Conditions du contrat.' : `${n} valeur${n > 1 ? 's' : ''} en néerlandais enregistrée${n > 1 ? 's' : ''} dans les Conditions du contrat.`)
   }
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
   const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
@@ -785,9 +808,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       const nom = ETUDES[sorte]
       if (!cand) return { txt: '📎 ' + nom.court, ton: 'neutre' }
       if (!etude) return { txt: '⚠ sans emplacement', ton: 'ko', titre: `Le candidat n’est rattaché à aucun emplacement : la ${nom.long} ne peut pas être jointe.` }
-      return etude[sorte]
+      const reel = etudeReelle(sorte, etude)
+      if (reel && reel !== sorte) return { txt: '📎 ' + ETUDES[reel].court, ton: 'ok', titre: `Pas de ${nom.long} : l’${ETUDES[reel].long} de ${etude.lieu} est jointe à sa place.` }
+      return reel
         ? { txt: '📎 ' + nom.court, ton: 'ok', titre: `${nom.long[0].toUpperCase()}${nom.long.slice(1)} de ${etude.lieu}, jointe` }
-        : { txt: '⚠ ' + nom.manque, ton: 'ko', titre: `${etude.lieu} n’a pas de ${nom.long} : Emplacements → Éditer → Études de marché.` }
+        : { txt: '⚠ ' + nom.manque, ton: 'ko', titre: `${etude.lieu} n’a pas de ${nom.long}${sorte === 'pre' ? ' ni d’étude complète ou certifiée' : ''} : Emplacements → Éditer → Études de marché.` }
     }
     if (d.body.includes('data-carte="zone"')) {
       if (!cand) return { txt: '🗺 carte du lieu', ton: 'neutre' }
@@ -1188,10 +1213,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               // l'annexe 4 = la pré-étude du Scouting (client, 1er nov. 2026 : « c'est la pré-étude ») ;
               // chaque fichier porte « Annexe n° … » en haut de ses pages (posé par le serveur).
               const sorteE = d ? sorteEtude(d, annexes.length > 0) : ''
-              const etudeKey = sorteE && etude?.[sorteE] && cand?.oppId != null ? `etude:${cand.oppId}${sorteE === 'full' ? '' : ':' + sorteE}` : ''
+              const reelE = etudeReelle(sorteE, etude)
+              const etudeKey = reelE && cand?.oppId != null ? `etude:${cand.oppId}${reelE === 'full' ? '' : ':' + reelE}` : ''
               const pl: { id: string; key: string; name: string; lang?: string; repli?: boolean }[] = [
                 ...(d ? piecesDeLangue(d.annexes, langDoc) : []).map((p) => ({ id: 'tf' + p.id, key: 'tf:' + p.id, name: p.name, lang: p.lang, repli: p.repli })),
-                ...(etudeKey && sorteE ? [{ id: etudeKey, key: etudeKey, name: `${ETUDES[sorteE].long[0].toUpperCase()}${ETUDES[sorteE].long.slice(1)}${sorteE === 'pre' ? ' (Scouting)' : ''} — ${etude?.lieu ?? ''}` }] : []),
+                ...(etudeKey && reelE ? [{ id: etudeKey, key: etudeKey, name: `${ETUDES[reelE].long[0].toUpperCase()}${ETUDES[reelE].long.slice(1)}${reelE === 'pre' ? ' (Scouting)' : ''}${reelE !== sorteE ? ' (à la place de la pré-étude)' : ''} — ${etude?.lieu ?? ''}` }] : []),
               ]
               const v = pl.length && vuePiece >= 0 ? pl[Math.min(vuePiece, pl.length - 1)] : null
               const puce = (actif: boolean): React.CSSProperties => ({ border: 'none', borderRadius: 8, padding: '4px 9px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: actif ? '#1C1A17' : '#EDE7DE', color: actif ? '#fff' : '#1C1A17', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
@@ -1240,12 +1266,25 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: AMBRE, background: '#FBF3E6', border: '1px solid rgba(138,98,21,.25)', borderRadius: 8, padding: '8px 12px' }}>
             {sansNl.length > 0 && <div>⚠ Sans version néerlandaise, en français : {sansNl.map((d) => nomCourt(d, modele)).join(' · ')} (Paramètres → Documents → le modèle → NL).</div>}
             {enFrancais.length > 0 && (
-              <div>⚠ Écrit en français dans le document NL : {enFrancais.map((v, i) => (
-                <span key={v.key}>{i > 0 && ' · '}{onConditions
-                  ? <button type="button" onClick={() => versConditions(v.key)} style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{v.label || v.key}</button>
-                  : (v.label || v.key)}</span>
-              ))} — sa version NL se saisit dans les Conditions du contrat.{' '}
-                <button type="button" disabled={tradCond === 'encours'} onClick={() => { void traduireConditions() }} title="Traduit ces valeurs (DeepL, sinon l’IA) et range la version néerlandaise dans les Conditions du contrat : celles du lieu pour une condition adaptée, sinon celles du réseau. À relire ensuite." style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: tradCond === 'encours' ? 'wait' : 'pointer', font: 'inherit' }}>{tradCond === 'encours' ? 'Traduction…' : `✨ Traduire ${enFrancais.length > 1 ? `les ${enFrancais.length}` : 'la valeur'}`}</button></div>
+              <div>
+                <div>⚠ Écrit en français dans le document NL — sa version NL se range dans les Conditions du contrat :</div>
+                <div style={{ display: 'grid', gap: 4, marginTop: 6, color: '#1C1A17' }}>
+                  {enFrancais.map((v) => (
+                    <div key={v.key} className="crm-gd-nlcond" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span style={{ flex: '0 0 230px', minWidth: 0 }}>{onConditions
+                        ? <button type="button" onClick={() => versConditions(v.key)} title={v.label || v.key} style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: 'pointer', font: 'inherit', textAlign: 'left' }}>{(v.label || v.key).replace(/\s*\(ex\..*$/, '')}</button>
+                        : (v.label || v.key).replace(/\s*\(ex\..*$/, '')}</span>
+                      <span style={{ flex: '0 0 180px', color: '#7A736A', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={values[v.key]}>FR : {values[v.key]}</span>
+                      <input value={nlSaisie[v.key] ?? ''} onChange={(e) => { const t = e.target.value; setNlSaisie((x) => ({ ...x, [v.key]: t })) }} placeholder="Version NL"
+                        style={{ flex: '1 1 220px', minWidth: 0, border: '1px solid #E6E0D8', borderRadius: 8, padding: '5px 8px', font: 'inherit', fontSize: 13, background: '#fff' }} />
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+                  <button type="button" disabled={tradCond === 'encours'} onClick={() => { void traduireConditions() }} title="Propose une traduction (DeepL, sinon l’IA ; à défaut une proposition pour les montants). Rien n’est enregistré avant « Enregistrer »." style={{ border: '1px solid #E6E0D8', background: '#fff', color: '#5C5852', borderRadius: 8, padding: '4px 10px', font: 'inherit', fontSize: 12, cursor: 'pointer' }}>{tradCond === 'encours' ? '…' : '✨ Traduire'}</button>
+                  <button type="button" disabled={tradCond === 'encours' || !enFrancais.some((v) => (nlSaisie[v.key] ?? '').trim())} onClick={() => { void enregistrerNl() }} title="Range ces versions NL dans les Conditions du contrat : celles du lieu pour une condition adaptée, sinon celles du réseau." style={{ border: '1px solid #E6E0D8', background: '#fff', color: '#5C5852', borderRadius: 8, padding: '4px 10px', font: 'inherit', fontSize: 12, cursor: 'pointer' }}>Enregistrer</button>
+                </div>
+              </div>
             )}
             {tradCond && tradCond !== 'encours' && <div style={{ marginTop: 4, color: '#1C1A17' }}>{tradCond}</div>}
             {refSansNl.length > 0 && (
