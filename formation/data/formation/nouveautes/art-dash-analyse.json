@@ -1,0 +1,408 @@
+{
+ "aConfirmer": [
+  "Photos : prises le 12/12/2026 sur le dashboard de Halle (?shop=4), en lecture seule, sans le compte TF Buddy du magasin. Entrée, classements, produit (Croissant) et famille (Viennoiserie) : 13 semaines, du 14 sept. au 11 déc. ; Jour : vendredi 11/12/2026 ; Tous les produits et PDF : novembre 2026. Les chiffres du magasin sont sur les photos, pas dans le texte. Aucun nom de client ni d’employé à l’écran : rien n’est flouté.",
+  "Photo du PDF : le navigateur sans écran des captures ne dessine pas un PDF dans l’aperçu ; la photo montre, dans la même fenêtre d’aperçu, la page HTML du même document (même route GET, &format=html, même composition daDocumentHtml). Le pied « Page n / N » n’y est pas visible.",
+  "Photo « Tous les produits » : à la largeur de la capture (1200 px), les colonnes « Part du CA » et « Évolution » sortent du cadre à droite (le tableau défile de côté).",
+  "Deux seuils d’évolution coexistent dans le code : la flèche (▲ +5 % et plus, ▶ stable, ▼ −5 % et moins ; aussi « en hausse / stable / en baisse » du résumé) et le verdict d’un produit (« en hausse » à +8 % et plus, « en baisse » à −8 % et moins ; il compte les références en hausse ou en baisse et remplit « Ce qui monte » et « Ce qui baisse »). L’article dit les deux. Un seul seuil voulu ?",
+  "Food cost : vert à 40 % et moins, or de 40 à 60 %, rouge au-delà (l’échelle de la marge brute retournée, daZoneFc) — réponse par défaut de la maquette analyse-par-jour, dont les quatre questions « À valider » (J − 7 plutôt que la veille ; seuils 40/60 ou la cible de 35,1 % de la Complétude ERP ; PDF A4 paysage sans CSV ; « Jour par jour » dans une semaine, non fait) n’ont pas de réponse écrite de Sam.",
+  "Repère matière : l’article Produits (0.0.43) cite l’objectif « × 3,13 pour 32 % de matière », la maquette la cible de 35,1 %, Tous les produits colore à 40 / 60 %. Quel repère le réseau enseigne-t-il ?",
+  "Recouvrements : 0.0.43 « l’onglet Produits » (une autre page : six semaines face aux six d’avant, fiche produit à trois onglets) et 0.0.78 « Rapports » (Ventes et marge : même règle du CA HT ; il renvoie déjà à Vendre › Analyse). Signalés, pas modifiés.",
+  "La page d’un produit et celle d’une famille sont résumées (les questions et ce qu’elles lisent) : elles existaient avant le 04/12/2026 et ne sont décrites dans aucun document. Un article à part pour chacune ?",
+  "Classement : sous-catégorie D7.1 (Pilotage de l’activité) ; formations FO-05 et FO-41 ; compétences C-PILOTAGE.KPI, C-PILOTAGE.Vente et C-PILOTAGE.Production ; phase opérationnelle ; postes P7 à P12. Durée (« 15 min ») estimée.",
+  "NL : traduction de travail, à relire."
+ ],
+ "id": "art-dash-analyse",
+ "code": "",
+ "type": "Article",
+ "dossier": "05",
+ "version": "1.0",
+ "statut": "a_valider",
+ "langue_origine": "FR",
+ "poste": "vente",
+ "moment": null,
+ "acces": "responsable",
+ "duree": "15 min de lecture, avec Vendre › Analyse ouvert sur son magasin",
+ "titre": {
+  "fr": "Le dashboard : Vendre › Analyse (le Jour, Tous les produits, le food cost, l’export PDF)",
+  "nl": "Het dashboard: Vendre › Analyse (« Jour », « Tous les produits », de food cost, de pdf-export)"
+ },
+ "objectif": {
+  "fr": "Lire les ventes du magasin produit par produit, sur un jour ou une période : le chiffre, la marge, le food cost, ce qui monte et ce qui baisse, puis en sortir le PDF « Ventes par produit ».",
+  "nl": "De verkoop van de winkel product per product lezen, over een dag of een periode: de omzet, de marge, de food cost, wat stijgt en wat daalt, en er dan de pdf « Ventes par produit » uit halen."
+ },
+ "pour": {
+  "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Comprendre le dashboard magasin » (0.0.15) et la page Rapports (0.0.78), avec Vendre › Analyse ouvert.",
+  "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Comprendre le dashboard magasin » (0.0.15) en de pagina Rapports (0.0.78), met Vendre › Analyse open."
+ },
+ "classement": {
+  "souscat": "D7.1",
+  "phases": [
+   "operationnel"
+  ],
+  "postes": [
+   "P7",
+   "P8",
+   "P9",
+   "P10",
+   "P11",
+   "P12"
+  ],
+  "competences": [
+   "C-PILOTAGE.KPI",
+   "C-PILOTAGE.Vente",
+   "C-PILOTAGE.Production"
+  ],
+  "formations": [
+   "FO-05",
+   "FO-41"
+  ],
+  "checklists": []
+ },
+ "sections": [
+  {
+   "titre": {
+    "fr": "Avant de commencer",
+    "nl": "Voor je begint"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Où se trouve la page",
+      "nl": "Waar de pagina staat"
+     },
+     "texte": {
+      "fr": "Au dashboard, dans le rail : « Vendre » › « Analyse ».\nLes ventes du magasin, produit par produit, lues dans TF Buddy : rien ne s’écrit depuis cette page.\nEn haut, l’interrupteur « L’essentiel » · « Tous les produits », puis la case « Chercher un produit ou une famille… ».\nDessous, le choix de la période et la phrase de comparaison (« comparé aux 13 semaines d’avant, au jour »).\nL’adresse de la page garde la période, la vue et la page ouverte : un rechargement rouvre la même vue.",
+      "nl": "In het dashboard, in de rail: « Vendre » › « Analyse ».\nDe verkoop van de winkel, product per product, gelezen in TF Buddy: vanaf deze pagina wordt niets geschreven.\nBovenaan de schakelaar « L’essentiel » · « Tous les produits », dan het veld « Chercher un produit ou une famille… ».\nDaaronder de keuze van de periode en de vergelijkingszin (« comparé aux 13 semaines d’avant, au jour »).\nHet adres van de pagina bewaart de periode, de weergave en de geopende pagina: herladen opent dezelfde weergave."
+     },
+     "critique": false,
+     "photo": "art-dash-analyse-entree.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Choisir la période",
+      "nl": "De periode kiezen"
+     },
+     "texte": {
+      "fr": "Sept choix : « Jour », « Semaine », « Mois », « Trimestre », « Année », « 13 semaines » (à l’ouverture), « Du … au ».\n‹ et › passent à la période d’avant ou d’après ; › s’éteint quand la période d’après n’a pas commencé.\n« Du … au » : deux dates, 400 jours au plus, jamais après aujourd’hui.\nChaque chiffre se compare à la période d’avant de même longueur, « au jour » : rapporté au nombre de jours.\nUne période entamée se lit « jusqu’au … » et se compare aux mêmes jours.",
+      "nl": "Zeven keuzes: « Jour », « Semaine », « Mois », « Trimestre », « Année », « 13 semaines » (bij het openen), « Du … au ».\n‹ en › gaan naar de vorige of volgende periode; › gaat uit wanneer de volgende periode nog niet begonnen is.\n« Du … au »: twee datums, hoogstens 400 dagen, nooit na vandaag.\nElk cijfer wordt vergeleken met de vorige periode van dezelfde lengte, « au jour »: teruggebracht tot het aantal dagen.\nEen lopende periode leest « jusqu’au … » en wordt met dezelfde dagen vergeleken."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Le résumé",
+      "nl": "De samenvatting"
+     },
+     "texte": {
+      "fr": "Le chiffre d’affaires TTC de la période et son état en mots : « en hausse », « stable », « en baisse ».\nLes pièces vendues (par jour, ou par semaine dès deux semaines) et le panier moyen (CA ÷ tickets).\nLa marge réalisée : CA HT − pièces × coût de la recette ; « connue sur … % du CA ».\nLe CA HT d’une ligne : son TTC ÷ (1 + la TVA du produit).\nLes références vendues : combien en hausse, en baisse, nouvelles.\n« À corriger » : les produits dont la recette n’a pas de coût (« coût de recette manquant » ou « à compléter ») ; un clic ouvre la fiche du produit.\nSans rien à corriger : « Rien à corriger : toutes les recettes vendues ont leur coût, la marge se lit partout. »",
+      "nl": "De omzet incl. btw van de periode en zijn toestand in woorden: « en hausse », « stable », « en baisse ».\nDe verkochte stuks (per dag, of per week vanaf twee weken) en het gemiddelde winkelmandje (omzet ÷ tickets).\nDe gerealiseerde marge: omzet excl. btw − stuks × kost van het recept; « connue sur … % du CA ».\nDe omzet excl. btw van een regel: zijn bedrag incl. btw ÷ (1 + de btw van het product).\nDe verkochte referenties: hoeveel stijgend, dalend, nieuw.\n« À corriger »: de producten waarvan het recept geen kost heeft (« coût de recette manquant » of « à compléter »); een klik opent de fiche van het product.\nZonder iets te corrigeren: « Rien à corriger : toutes les recettes vendues ont leur coût, la marge se lit partout. »"
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "L’essentiel",
+    "nl": "« L’essentiel »"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Les familles et la courbe",
+      "nl": "De families en de curve"
+     },
+     "texte": {
+      "fr": "« Les familles » : pour chacune, le nombre de références, le chiffre, la marge réalisée et l’évolution ; un clic ouvre la famille.\nÀ côté, le chiffre TTC de toutes les familles, jour par jour, semaine par semaine ou mois par mois.\nLes flèches : ▲ +5 % et plus (vert), ▶ stable, ▼ −5 % et moins (or) ; la valeur est toujours écrite à côté.\nLa marge brute : sous 40 % faible, 40 à 60 % à surveiller, 60 % et plus bonne.",
+      "nl": "« Les familles »: voor elk het aantal referenties, de omzet, de gerealiseerde marge en de evolutie; een klik opent de familie.\nErnaast de omzet incl. btw van alle families, dag per dag, week per week of maand per maand.\nDe pijlen: ▲ +5 % en meer (groen), ▶ stabiel, ▼ −5 % en minder (goud); de waarde staat er altijd naast.\nDe brutomarge: onder 40 % zwak, 40 tot 60 % op te volgen, 60 % en meer goed."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Les quatre classements",
+      "nl": "De vier rangschikkingen"
+     },
+     "texte": {
+      "fr": "« Les plus gros chiffres », « Ce qui rapporte le plus », « Ce qui monte », « Ce qui baisse » : huit produits chacun.\n« Ce qui monte » et « Ce qui baisse » : les produits « en hausse » (+8 % et plus) ou « en baisse » (−8 % et moins).\nSeulement les produits assez vendus : 60 pièces sur 13 semaines, ramenées à la longueur de la période, 10 au moins.\nUn clic sur un produit ouvre sa fiche.",
+      "nl": "« Les plus gros chiffres », « Ce qui rapporte le plus », « Ce qui monte », « Ce qui baisse »: elk acht producten.\n« Ce qui monte » en « Ce qui baisse »: de producten « en hausse » (+8 % en meer) of « en baisse » (−8 % en minder).\nAlleen de producten die genoeg verkocht zijn: 60 stuks over 13 weken, teruggebracht tot de lengte van de periode, minstens 10.\nEen klik op een product opent zijn fiche."
+     },
+     "critique": false,
+     "photo": "art-dash-analyse-classements.jpg",
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Le Jour",
+    "nl": "« Jour »"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Un jour, face au même jour d’avant",
+      "nl": "Een dag, tegenover dezelfde dag ervoor"
+     },
+     "texte": {
+      "fr": "« Jour » ouvre la veille (une journée close), sur « Tous les produits ».\n‹ et › passent d’un jour à l’autre.\nLe jour se compare au même jour de la semaine d’avant (J − 7) : « comparé au vendredi d’avant, le … », pas à la veille.\nLe résumé du jour : CA TTC, pièces, panier moyen des tickets « ce jour-là », marge réalisée, références.",
+      "nl": "« Jour » opent de dag ervoor (een afgesloten dag), op « Tous les produits ».\n‹ en › gaan van de ene dag naar de andere.\nDe dag wordt vergeleken met dezelfde weekdag van de week ervoor (D − 7): « comparé au vendredi d’avant, le … », niet met de dag ervoor.\nDe samenvatting van de dag: omzet incl. btw, stuks, gemiddeld winkelmandje van de tickets « ce jour-là », gerealiseerde marge, referenties."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "La frise des 14 jours",
+      "nl": "De strook van 14 dagen"
+     },
+     "texte": {
+      "fr": "« Les 14 jours » : une barre par jour, le chiffre TTC dessous.\nLe jour regardé est en rouge ; aujourd’hui porte « * » (en cours).\nLa frise va jusqu’à six jours après le jour regardé, jamais après aujourd’hui.\nUn clic sur une barre ouvre ce jour.\nDans « L’essentiel », la frise prend la place de la courbe.",
+      "nl": "« Les 14 jours »: één balk per dag, de omzet incl. btw eronder.\nDe bekeken dag staat in het rood; vandaag draagt « * » (lopend).\nDe strook loopt tot zes dagen na de bekeken dag, nooit na vandaag.\nEen klik op een balk opent die dag.\nIn « L’essentiel » neemt de strook de plaats van de curve in."
+     },
+     "critique": false,
+     "photo": "art-dash-analyse-jour.jpg",
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Tous les produits",
+    "nl": "« Tous les produits »"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Le tableau complet",
+      "nl": "De volledige tabel"
+     },
+     "texte": {
+      "fr": "L’interrupteur « Tous les produits », pour toute période.\nFamille › catégorie › produit, chacun avec son total, du plus gros chiffre au plus petit.\nColonnes : « Pièces », « CA TTC », « CA HT », « Prix moyen » (CA TTC ÷ pièces), « Coût matière », « Food cost », « Marge brute », « Part du CA », « Évolution ».\nLa dernière ligne : « Total de la période » (« Total du jour » pour un jour).\n« Tout replier » ne garde que familles et catégories ; « Tout déplier » rend les produits.\nUn clic sur une famille ouvre sa page ; sur un produit, sa fiche.",
+      "nl": "De schakelaar « Tous les produits », voor elke periode.\nFamilie › categorie › product, elk met zijn totaal, van de grootste omzet naar de kleinste.\nKolommen: « Pièces », « CA TTC », « CA HT », « Prix moyen » (omzet incl. btw ÷ stuks), « Coût matière », « Food cost », « Marge brute », « Part du CA », « Évolution ».\nDe laatste regel: « Total de la période » (« Total du jour » voor een dag).\n« Tout replier » houdt alleen families en categorieën; « Tout déplier » toont de producten weer.\nEen klik op een familie opent haar pagina; op een product, zijn fiche."
+     },
+     "critique": false,
+     "photo": "art-dash-analyse-tous.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "Le food cost et le coût manquant",
+      "nl": "De food cost en de ontbrekende kost"
+     },
+     "texte": {
+      "fr": "Coût matière : pièces × coût de la recette (TF Buddy).\nFood cost : coût matière ÷ CA HT.\nCouleur du texte : vert à 40 % et moins ; or de 40 à 60 % ; rouge au-delà de 60 %.\nUne recette sans coût : « coût manquant » ; un coût que TF Buddy dit incomplet : « coût à compléter ».\nCes produits sortent du food cost et de la marge : leur ligne montre « — ».",
+      "nl": "Grondstoffenkost: stuks × kost van het recept (TF Buddy).\nFood cost: grondstoffenkost ÷ omzet excl. btw.\nKleur van de tekst: groen bij 40 % en minder; goud van 40 tot 60 %; rood boven 60 %.\nEen recept zonder kost: « coût manquant »; een kost die TF Buddy onvolledig noemt: « coût à compléter ».\nDie producten vallen buiten de food cost en de marge: hun regel toont « — »."
+     },
+     "critique": true,
+     "photo": null,
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "L’export PDF",
+    "nl": "De pdf-export"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "Exporter en PDF",
+      "nl": "Exporteren als pdf"
+     },
+     "texte": {
+      "fr": "Dans « Tous les produits » : « Exporter en PDF ».\nLe document « Ventes par produit » de la période affichée, au gabarit A4 paysage des documents du magasin.\nSix chiffres clés : chiffre d’affaires TTC et HT, coût matière, food cost, marge brute, pièces vendues.\nPuis « Par famille », « Par catégorie et produit », la note de méthode et « Page n / N ».\nIl s’ouvre dans l’aperçu : « Imprimer », « Télécharger », la croix pour fermer.\nLe fichier : « Ventes-par-produit_<magasin>_<du>_<au>.pdf ».\nEn cas d’échec, la page écrit « Le PDF ne s’est pas fait : … ».",
+      "nl": "In « Tous les produits »: « Exporter en PDF ».\nHet document « Ventes par produit » van de getoonde periode, in het A4-liggend sjabloon van de documenten van de winkel.\nZes kerncijfers: omzet incl. en excl. btw, grondstoffenkost, food cost, brutomarge, verkochte stuks.\nDan « Par famille », « Par catégorie et produit », de nota over de methode en « Page n / N ».\nHet opent in het voorbeeld: « Imprimer », « Télécharger », het kruisje om te sluiten.\nHet bestand: « Ventes-par-produit_<magasin>_<du>_<au>.pdf ».\nBij een mislukking schrijft de pagina « Le PDF ne s’est pas fait : … »."
+     },
+     "critique": false,
+     "photo": "art-dash-analyse-pdf.jpg",
+     "video": null
+    }
+   ]
+  },
+  {
+   "titre": {
+    "fr": "Un produit, une famille",
+    "nl": "Een product, een familie"
+   },
+   "etapes": [
+    {
+     "numero": "1",
+     "titre": {
+      "fr": "La page d’un produit",
+      "nl": "De pagina van een product"
+     },
+     "texte": {
+      "fr": "Un clic sur un produit, ou son nom dans la recherche ; « ‹ Analyse » ramène à l’entrée.\nEn tête : son chiffre TTC sur la période, son évolution, sa marge brute, puis « Ce qu’il faut retenir ».\nSept questions : « Combien j’en vends ? », « Combien il me rapporte ? », « Combien j’en jette ? », « Quel jour il part ? », « Mon prix est-il bon ? », « Est-ce que je fais mieux que les autres ? », « Comment a-t-il évolué depuis l’ouverture ? ».\nCe qu’il rapporte : prix TTC − TVA = hors TVA − recette = marge ; le coefficient (prix HT ÷ recette).\nCe qu’on jette : les invendus saisis en caisse, face à ce qui sort du four (vendus + jetés).\nLes autres magasins se comparent à taille égale (pièces pour 10 k€ de chiffre), jamais nommés.",
+      "nl": "Een klik op een product, of zijn naam in de zoekbalk; « ‹ Analyse » brengt terug naar het begin.\nBovenaan: zijn omzet incl. btw over de periode, zijn evolutie, zijn brutomarge, dan « Ce qu’il faut retenir ».\nZeven vragen: « Combien j’en vends ? », « Combien il me rapporte ? », « Combien j’en jette ? », « Quel jour il part ? », « Mon prix est-il bon ? », « Est-ce que je fais mieux que les autres ? », « Comment a-t-il évolué depuis l’ouverture ? ».\nWat hij opbrengt: prijs incl. btw − btw = excl. btw − recept = marge; de coëfficiënt (prijs excl. btw ÷ recept).\nWat weggegooid wordt: de onverkochte stuks ingegeven in de kassa, tegenover wat uit de oven komt (verkocht + weggegooid).\nDe andere winkels worden op gelijke grootte vergeleken (stuks per 10 k€ omzet), nooit bij naam."
+     },
+     "critique": false,
+     "photo": "art-dash-analyse-produit.jpg",
+     "video": null
+    },
+    {
+     "numero": "2",
+     "titre": {
+      "fr": "La page d’une famille",
+      "nl": "De pagina van een familie"
+     },
+     "texte": {
+      "fr": "Un clic sur une famille, ou « Famille · … » dans la recherche.\nHuit questions : « Combien pèse-t-elle chez moi ? », « Est-ce qu’elle monte ou qu’elle baisse ? », « Quels produits la portent ? », « Lesquels montent, lesquels baissent ? », « Où est-ce que je perds de l’argent ? », « À quelle heure se vend-elle ? », « Et chez les autres ? », « Comment a-t-elle évolué depuis l’ouverture ? ».\nLes pertes : la part jetée de ce qui sort du four, vert sous 8 %, or de 8 à 15 %, rouge au-delà ; les produits sous 50 % de marge.\n« Hors norme » : une tranche (un jour, une semaine) à plus de 3 fois l’habitude (une commande, une fête), à ne pas prendre pour une tendance.\n« Vendus ailleurs, pas chez vous » : des produits d’autres magasins, à essayer ou à écarter.",
+      "nl": "Een klik op een familie, of « Famille · … » in de zoekbalk.\nAcht vragen: « Combien pèse-t-elle chez moi ? », « Est-ce qu’elle monte ou qu’elle baisse ? », « Quels produits la portent ? », « Lesquels montent, lesquels baissent ? », « Où est-ce que je perds de l’argent ? », « À quelle heure se vend-elle ? », « Et chez les autres ? », « Comment a-t-elle évolué depuis l’ouverture ? ».\nDe verliezen: het weggegooide deel van wat uit de oven komt, groen onder 8 %, goud van 8 tot 15 %, rood daarboven; de producten onder 50 % marge.\n« Hors norme »: een schijf (een dag, een week) met meer dan 3 keer het gewone (een bestelling, een feest), niet als trend te nemen.\n« Vendus ailleurs, pas chez vous »: producten van andere winkels, uit te proberen of bewust te laten."
+     },
+     "critique": false,
+     "photo": "art-dash-analyse-famille.jpg",
+     "video": null
+    },
+    {
+     "numero": "3",
+     "titre": {
+      "fr": "Ce qui suit",
+      "nl": "Wat volgt"
+     },
+     "texte": {
+      "fr": "Un « coût manquant » ou « à compléter » : la recette se complète au panel ; tant qu’elle ne l’est pas, la marge du produit ne se lit pas.\nUn food cost en rouge : ouvrir la fiche du produit, lire « Combien il me rapporte ? » et « Mon prix est-il bon ? ».\nLe détail par heure, par jour de la semaine et face au réseau est dans la page du produit ou de la famille.\nLes rapports de caisse du jour et du mois sont dans « Les chiffres » › « Rapports ».",
+      "nl": "Een « coût manquant » of « à compléter »: het recept wordt in het panel aangevuld; zolang dat niet gebeurd is, is de marge van het product niet leesbaar.\nEen food cost in het rood: de fiche van het product openen, « Combien il me rapporte ? » en « Mon prix est-il bon ? » lezen.\nHet detail per uur, per weekdag en tegenover het netwerk staat op de pagina van het product of van de familie.\nDe kassarapporten van de dag en de maand staan in « Les chiffres » › « Rapports »."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
+    }
+   ]
+  }
+ ],
+ "points_critiques": [
+  {
+   "fr": "Un jour se compare au même jour de la semaine d’avant (J − 7), pas à la veille.",
+   "nl": "Een dag wordt vergeleken met dezelfde weekdag van de week ervoor (D − 7), niet met de dag ervoor."
+  },
+  {
+   "fr": "Food cost = coût matière ÷ CA HT : vert à 40 % et moins, or de 40 à 60 %, rouge au-delà.",
+   "nl": "Food cost = grondstoffenkost ÷ omzet excl. btw: groen bij 40 % en minder, goud van 40 tot 60 %, rood daarboven."
+  },
+  {
+   "fr": "Un produit au « coût manquant » ou « à compléter » sort du food cost et de la marge : le compléter, sinon les totaux ne disent pas tout (« connue sur … % du CA »).",
+   "nl": "Een product met « coût manquant » of « à compléter » valt buiten de food cost en de marge: het aanvullen, anders zeggen de totalen niet alles (« connue sur … % du CA »)."
+  },
+  {
+   "fr": "Une période entamée se compare aux mêmes jours : la lire comme provisoire.",
+   "nl": "Een lopende periode wordt met dezelfde dagen vergeleken: ze als voorlopig lezen."
+  }
+ ],
+ "quiz": [
+  {
+   "question": {
+    "fr": "À quel jour se compare un jour ouvert par « Jour » ?",
+    "nl": "Met welke dag wordt een dag vergeleken die met « Jour » geopend is?"
+   },
+   "choix": {
+    "fr": [
+     "À la veille",
+     "Au même jour de la semaine d’avant",
+     "À la moyenne des 14 jours"
+    ],
+    "nl": [
+     "Met de dag ervoor",
+     "Met dezelfde weekdag van de week ervoor",
+     "Met het gemiddelde van de 14 dagen"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Comment se calcule le food cost de « Tous les produits » ?",
+    "nl": "Hoe wordt de food cost van « Tous les produits » berekend?"
+   },
+   "choix": {
+    "fr": [
+     "Coût matière ÷ CA HT",
+     "Coût matière ÷ CA TTC",
+     "Marge brute ÷ CA HT"
+    ],
+    "nl": [
+     "Grondstoffenkost ÷ omzet excl. btw",
+     "Grondstoffenkost ÷ omzet incl. btw",
+     "Brutomarge ÷ omzet excl. btw"
+    ]
+   },
+   "bonne": 0
+  },
+  {
+   "question": {
+    "fr": "Un food cost de 52 % s’écrit en…",
+    "nl": "Een food cost van 52 % staat in het…"
+   },
+   "choix": {
+    "fr": [
+     "vert",
+     "rouge",
+     "or"
+    ],
+    "nl": [
+     "groen",
+     "rood",
+     "goud"
+    ]
+   },
+   "bonne": 2
+  },
+  {
+   "question": {
+    "fr": "Que devient un produit dont la recette n’a pas de coût ?",
+    "nl": "Wat gebeurt er met een product waarvan het recept geen kost heeft?"
+   },
+   "choix": {
+    "fr": [
+     "Il est compté à coût nul",
+     "Il est « coût manquant » et sort du food cost et de la marge",
+     "Il disparaît du tableau"
+    ],
+    "nl": [
+     "Het wordt met kost nul geteld",
+     "Het is « coût manquant » en valt buiten de food cost en de marge",
+     "Het verdwijnt uit de tabel"
+    ]
+   },
+   "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Que contient le PDF « Ventes par produit » ?",
+    "nl": "Wat bevat de pdf « Ventes par produit »?"
+   },
+   "choix": {
+    "fr": [
+     "Les tickets du jour",
+     "Le rapport de caisse de TF Buddy",
+     "Six chiffres clés, « Par famille », puis « Par catégorie et produit »"
+    ],
+    "nl": [
+     "De tickets van de dag",
+     "Het kassarapport van TF Buddy",
+     "Zes kerncijfers, « Par famille », dan « Par catégorie et produit »"
+    ]
+   },
+   "bonne": 2
+  }
+ ]
+}

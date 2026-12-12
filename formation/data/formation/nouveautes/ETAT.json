@@ -512,11 +512,12 @@
       "theme": "Le dashboard : Vendre › Analyse (le Jour, Tous les produits, l'export PDF)",
       "id": "art-dash-analyse",
       "sources": [
-        "4e20a369",
-        "2026-12-04T06:17:22Z"
+        "4e20a3692 Dashboard magasin, Vendre › Analyse : le Jour, Tous les produits, l'export PDF (mise en ligne 2026-12-04T06:17:22Z)"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-05"
+      "etat": "redige",
+      "proposeLe": "2026-12-05",
+      "fichier": "data/formation/nouveautes/art-dash-analyse.json",
+      "redigeLe": "2026-12-12"
     },
     {
       "n": 26,
