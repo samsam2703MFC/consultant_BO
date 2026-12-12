@@ -257,6 +257,14 @@ ok('jeton.php --bureaux sans --remplacer : refusé et nomme la clé', str_contai
 ok('jeton.php --bureaux avec --remplacer : tiré', trooperJetonRemplacementRefuse('x', ['--bureaux', '--remplacer'], 'trooper_jeton_bureaux') === null);
 $script = (string) file_get_contents(__DIR__ . '/trooper_jeton.php');
 ok('trooper_jeton.php : --bureaux et la clé du jeton Bureaux', str_contains($script, '--bureaux') && str_contains($script, "'trooper_jeton_bureaux'"));
+ok('--bureaux : refus qui ne parle que des Bureaux', !str_contains((string) trooperJetonRemplacementRefuse('x', ['--bureaux'], 'trooper_jeton_bureaux'), 'Marketing'));
+ok('arguments : --bureau (faute) refusé', trooperJetonArgs(['--bureau']) === null);
+ok('arguments : --remplacer --bureau refusé', trooperJetonArgs(['--remplacer', '--bureau']) === null);
+ok('arguments : --remplacer --bureaux', trooperJetonArgs(['--remplacer', '--bureaux']) === ['remplacer' => true, 'bureaux' => true]);
+ok('arguments : aucun', trooperJetonArgs([]) === ['remplacer' => false, 'bureaux' => false]);
+ok('arguments : --bureaux --bureaux refusé', trooperJetonArgs(['--bureaux', '--bureaux']) === null);
+$avant = strpos($script, 'trooperJetonArgs(');
+ok('trooper_jeton.php : les arguments sont contrôlés avant erp_cles', $avant !== false && $avant < (int) strpos($script, 'erpCle('));
 unset($_SERVER['HTTP_X_TROOPER_JETON']);
 $GLOBALS['cles']['trooper_jeton_bureaux'] = '';
 

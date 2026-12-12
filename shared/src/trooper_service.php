@@ -187,16 +187,36 @@ function trooperRoutesLecture(?string $fichier = null): array
 }
 
 /**
+ * Les arguments de shared/bin/trooper_jeton.php (12/12/2026) : seulement `--remplacer` et `--bureaux`, chacun au plus
+ * une fois. Une faute de frappe ne doit jamais faire tourner le jeton de Trooper à la place de celui des Bureaux.
+ * ['remplacer' => bool, 'bureaux' => bool], ou null si un argument est inconnu ou répété.
+ */
+function trooperJetonArgs(array $args): ?array
+{
+    $r = ['remplacer' => false, 'bureaux' => false];
+    foreach ($args as $a) {
+        $k = $a === '--remplacer' ? 'remplacer' : ($a === '--bureaux' ? 'bureaux' : null);
+        if ($k === null || $r[$k]) { return null; }
+        $r[$k] = true;
+    }
+    return $r;
+}
+
+/**
  * shared/bin/trooper_jeton.php : un jeton déjà rangé ne se remplace qu'avec `--remplacer` (R32). `$existant` : la valeur
  * rangée de `$cle` (trooper_jeton_service, ou trooper_jeton_bureaux avec --bureaux, 12/12/2026) ('' : aucune) ; `$args` : les arguments du script. Le refus à afficher, ou null.
  */
 function trooperJetonRemplacementRefuse(string $existant, array $args, string $cle = 'trooper_jeton_service'): ?string
 {
     if ($existant === '' || in_array('--remplacer', $args, true)) { return null; }
-    $bureaux = $cle === 'trooper_jeton_bureaux' ? ' --bureaux' : '';
+    if ($cle === 'trooper_jeton_bureaux') {
+        return "Un jeton Bureaux est déjà rangé ($cle, dans erp_cles) : rien n'est changé.\n"
+            . "Le remplacer coupe seulement le lien des Bureaux (cockpit), jusqu'à ce que le nouveau jeton soit reporté dans la\n"
+            . "configuration de Trooper. Pour le remplacer : php shared/bin/trooper_jeton.php --bureaux --remplacer";
+    }
     return "Un jeton de Trooper est déjà rangé ($cle, dans erp_cles) : rien n'est changé.\n"
         . "Le remplacer coupe Trooper du cockpit, du Marketing et du Social (les trois API lisent cette clé), jusqu'à ce que\n"
-        . "le nouveau jeton soit reporté dans sa configuration. Pour le remplacer : php shared/bin/trooper_jeton.php$bureaux --remplacer";
+        . "le nouveau jeton soit reporté dans sa configuration. Pour le remplacer : php shared/bin/trooper_jeton.php --remplacer";
 }
 
 /** Ce que sert GET /trooper/routes : un objet JSON {chemin: commentaire}, même vide ({} et non [], R32). */

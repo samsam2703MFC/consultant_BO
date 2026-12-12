@@ -28,6 +28,10 @@ require_once __DIR__ . '/../src/erp_cles.php';
 require_once __DIR__ . '/../src/trooper_service.php';
 
 $args = array_slice($argv, 1);
+if (trooperJetonArgs($args) === null) {   // un argument inconnu ou répété (--bureau…) : rien n'est touché, erp_cles pas lue
+    fwrite(STDERR, "Usage : php shared/bin/trooper_jeton.php [--bureaux] [--remplacer]   (chaque option au plus une fois, aucun autre argument)\n");
+    exit(2);
+}
 $bureaux = in_array('--bureaux', $args, true);
 $cle = $bureaux ? 'trooper_jeton_bureaux' : 'trooper_jeton_service';
 if (($refus = trooperJetonRemplacementRefuse(erpCle($cle), $args, $cle)) !== null) {
