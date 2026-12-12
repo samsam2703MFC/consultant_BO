@@ -449,6 +449,31 @@ route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour
 $c = $APPELS[0]['corps']['propositions'][0] ?? [];
 verifie('programmer : sans prix et le n° de la promotion partent avec le post (le Marketing les relit)', $c['sansPrix'] === true && $c['promotion'] === 901, json_encode($c));
 
+echo "Tout ce qui est lié au produit : les illustrations (12/12/2026)\n";
+$REPONSE = static fn ($u, $m, $c) => [200, ['produit' => 'p1', 'auto' => 'mtk:72', 'mediathequeLue' => true, 'illustrations' => [
+    ['cle' => 'webshop', 'genre' => 'webshop', 'nom' => 'photo du webshop', 'url' => 'https://r2.example/p1.webp'],
+    ['cle' => 'mtk:72', 'genre' => 'mediatheque', 'nom' => 'médiathèque, la vôtre', 'url' => 'https://tfb.example/m72?sig=1', 'detoure' => false],
+    ['cle' => 'mtk:73', 'genre' => 'mediatheque', 'nom' => 'piège', 'url' => 'javascript:alert(1)'],
+    ['cle' => 'https://ailleurs/x.png', 'genre' => 'webshop', 'nom' => 'piège', 'url' => 'https://ailleurs/x.png'],
+    ['cle' => 'dessin', 'genre' => 'dessin', 'nom' => 'dessin du catalogue', 'url' => 'data:image/png;base64,iVBORw0KGgo=', 'detoure' => true]]], '', false];
+[$code, $r] = route('ep_assistant_posts_illustrations', [], ['shop' => '4', 'produit' => 'p1']);
+verifie('illustrations : lues au Marketing pour ce magasin et ce produit (GET) ; seules des clés connues et des images https ou data: reviennent',
+    $code === 200 && ($APPELS[0]['methode'] ?? '') === 'GET' && str_ends_with($APPELS[0]['url'] ?? '', '/integration/franchise/illustrations?shop=4&produit=p1')
+    && array_column($r['illustrations'], 'cle') === ['webshop', 'mtk:72', 'dessin'] && $r['auto'] === 'mtk:72' && $r['mediathequeLue'] === true, json_encode([$APPELS, $r]));
+[$c1] = route('ep_assistant_posts_illustrations', [], ['shop' => '4', 'produit' => '../x']);
+[$c2] = route('ep_assistant_posts_illustrations', [], ['shop' => 'x', 'produit' => 'p1']);
+verifie('illustrations : un produit illisible ou sans magasin : 422, rien ne part', $c1 === 422 && $c2 === 422 && $APPELS === []);
+$REPONSE = static fn ($u, $m, $c) => [200, ['prets' => [['modele' => 'fp-produit', 'produit' => 'p1', 'cle' => 'k', 'illus' => 'mtk:71'], ['modele' => 'fp-produit', 'produit' => 'p1', 'cle' => 'k2', 'illus' => 'https://x']]], '', false];
+[$code, $r] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => ['p1'], 'illus' => ['p1' => 'mtk:71', 'p2' => 'dessin', 'p3' => 'https://ailleurs/x.png']]);
+verifie('illustrations : le choix part avec les posts prêts, pour un produit coché seulement, une clé seulement ; il revient sur chaque post',
+    $code === 200 && ($APPELS[0]['corps']['illus'] ?? null) === ['p1' => 'mtk:71'] && $r['prets'][0]['illus'] === 'mtk:71' && $r['prets'][1]['illus'] === null, json_encode([$APPELS[0]['corps'] ?? null, $r]));
+$REPONSE = static fn ($u, $m, $c) => [200, ['proposition' => ['modele' => 'fp-produit', 'produit' => 'p1', 'illus' => 'dessin']], '', false];
+[$code, $r] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-produit', 'produit' => 'p1', 'illus' => 'dessin']]);
+[$code2] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-produit', 'produit' => 'p1', 'illus' => 'https://ailleurs/x.png']]);
+verifie('illustrations : un aperçu porte sa clé ; une adresse à la place ne part pas', $code === 200 && $r['proposition']['illus'] === 'dessin' && !array_key_exists('illus', $APPELS[0]['corps']['proposition'] ?? []),
+    json_encode($APPELS));
+verifie('illustrations : la route est branchée', str_contains((string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php'), "'/assistant/magasin/posts/illustrations'"));
+
 echo "Rien n’est gardé au cockpit\n";
 $src = (string) file_get_contents(__DIR__ . '/../src/assistant_posts.php');
 verifie('le module ne lit ni n’écrit aucune table (ni Db::, ni mar_, ni ai_tro_)', !preg_match('/\bDb::|\bmar_[a-z]|ai_tro_/', (string) preg_replace('#/\*.*?\*/|//[^\n]*#s', '', $src)));

@@ -1033,6 +1033,7 @@ function route(string $method, string $path): mixed
             // Les posts prêts (10/12/2026) : la gamme en cours et les campagnes du réseau, les budgets d'un dark post.
             $path === '/assistant/magasin/posts/produits' => ep_assistant_posts_produits(),
             $path === '/assistant/magasin/posts/pub'      => ep_assistant_posts_pub(),
+            $path === '/assistant/magasin/posts/illustrations' => ep_assistant_posts_illustrations(),
             // « Mes modèles » de brief du magasin (10/12/2026) : le but, les produits, le prix, la promotion, le rythme, le style.
             $path === '/assistant/magasin/posts/briefs'   => ep_assistant_posts_briefs(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
