@@ -3421,6 +3421,35 @@ body.ia-ouvert{overflow:hidden}
 .ipv-cadeau .pp-prix:first-of-type{margin-left:auto}.ipv-cadeau .pp-prix:not(.is-on){color:var(--muted)}
 .ipv-cadeau small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ipv-mises button.eteint{opacity:.35;cursor:default}
+/* La phrase d'une sélection (12/12/2026, maquette docs/maquettes/posts-phrase-produits, « Coder avec les recos ») : sous les
+   fonds, « La phrase » et « Phrases du réseau ▾ » (une liste dans la carte, bordée, sans ombre ; la choisie en bordeaux), la
+   case de deux lignes et son compte ; une phrase du franchisé le dit en or foncé (le post passera « À valider »), sans badge.
+   Puis « Les produits · n sur 4 », leurs noms et « changer » : un bouton par produit, le pris en liseré bordeaux. */
+.ipv-ph{padding:8px 12px 0;font-size:12px}
+.ipv-ph .h{display:flex;align-items:center;gap:8px}
+.ipv-ph .h small{font-size:11.5px;color:var(--muted)}
+.ia-post .ipv-ph div,.ipv-tiroir .ipv-ph div{padding:0;line-height:1.35}
+.ipv-ph .h small{white-space:nowrap}
+.ipv-ph .h{flex-wrap:wrap;row-gap:4px}.ipv-ph .h.p{margin-top:8px}
+.ia-post .ipv-ph .noms,.ipv-tiroir .ipv-ph .noms{margin:3px 0 0;font-size:12px;color:var(--ink);line-height:1.35}
+.ipv-ph-b{margin-left:auto;border:1px solid var(--accent);border-radius:6px;background:var(--color-surface);color:var(--accent);font:inherit;font-size:11.5px;padding:4px 8px;cursor:pointer;white-space:nowrap;line-height:1.2}
+.ipv-ph-b.lien{border:0;padding:0;color:var(--ink);text-decoration:underline}
+.ipv-ph-b:disabled{cursor:default;opacity:.6}
+.ipv-ph-b:focus-visible,.ipv-ph-menu .o:focus-visible,.ipv-ph-choix button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ipv-ph textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:13px;line-height:1.35;border:1px solid var(--color-border-secondary);border-radius:6px;padding:6px 8px;resize:none;height:48px;color:var(--ink);background:var(--color-surface)}
+.ipv-ph textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.ipv-ph .n{display:flex;justify-content:space-between;gap:8px;margin-top:3px;font-size:11px;color:var(--muted)}.ipv-ph .n span:last-child{white-space:nowrap}
+.ipv-ph .n .libre{color:var(--prize-ink)}
+.ipv-ph-menu{margin-top:6px;border:1px solid var(--color-border-secondary);border-radius:8px;background:var(--color-surface);max-height:260px;overflow:auto}
+.ipv-ph-menu .g{display:block;padding:8px 10px 3px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ipv-ph-menu .o{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+.ipv-ph-menu .o:hover{background:var(--color-background-secondary)}
+.ipv-ph-menu .o b{font-weight:500;display:block}.ipv-ph-menu .o small{display:block;font-size:11px;color:var(--muted)}
+.ipv-ph-menu .o.on b{color:var(--accent)}
+.ipv-ph-choix{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.ipv-ph-choix button{border:1px solid var(--color-border-tertiary);border-radius:6px;background:var(--color-surface);font:inherit;font-size:11.5px;color:var(--muted);padding:4px 8px;cursor:pointer}
+.ipv-ph-choix button.on{border-color:var(--accent);color:var(--accent)}
+.ipv-ph-choix button:disabled{cursor:default;opacity:.6}
 .ipv-fonds .pp-promo{margin-left:auto;height:28px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:0 6px;font:inherit;font-size:11px;background:var(--color-surface);color:var(--muted);cursor:pointer;line-height:1;white-space:nowrap}
 .ipv-fonds .pp-promo.on{border:2px solid var(--accent);padding:0 5px;color:var(--accent)}
 .ipv-fonds .pp-promo:disabled{cursor:default;opacity:.7}
@@ -3487,6 +3516,7 @@ button.ipv-j:hover:not(:disabled){border-color:var(--color-border-secondary)}
 .ipv-tiroir .apercu p{font-size:11.5px;color:var(--muted);margin:8px 0 0;line-height:1.4}
 .ipv-tiroir .sec{margin-bottom:14px}.ipv-tiroir .sec h4{margin:0 0 6px;font-weight:400;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .ipv-tiroir .ipv-fonds{padding:6px 0 0}
+.ipv-tiroir .ipv-ph{padding:10px 0 0}
 .ipv-tiroir select,.ipv-tiroir input[type=number],.ipv-tiroir input[type=date],.ipv-tiroir input[type=time]{height:32px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:0 8px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink)}
 .ipv-tiroir .corps > div{min-width:0}.ipv-tiroir select{width:100%;max-width:100%}.ipv-tiroir .ligne select{width:auto;flex:1}.ipv-tiroir input[type=number]{width:64px}
 .ipv-tiroir .ligne{display:flex;gap:8px;align-items:center;font-size:12.5px;flex-wrap:wrap}

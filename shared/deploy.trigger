@@ -725,4 +725,5 @@
 2026-12-12T17:18:48Z Assistant IA : « Tout ce qui est lié » toujours ouvert sous chaque produit des posts, l'année sur une date d'une autre année (Sam, 12/12/2026)
 2026-12-12T18:31:15Z Troop, back office : Consommation (jetons et euros de chaque agent, par magasin) et Bilan des agents (qui utilise quoi, jetons des 12 dernières semaines glissantes) (Sam, 12/12/2026)
 2026-12-12T18:34:52Z Assistant IA : le community manager s'ouvre sur les promotions en cours et leurs créneaux, et propose les posts du mois (5 questions, structure du mois, 12 posts au plus) (Sam, 12/12/2026)
+2026-12-12T19:12:38Z Assistant IA : sous un post « La sélection », la phrase du réseau ou adaptée (45 caractères, « À valider » si changée) et jusqu'à quatre produits (Sam, « Coder avec les recos », 12/12/2026)
 2026-12-12T19:16:40Z Bureaux et offres repris de Trooper : « Vos demandes de bureaux » en tête de Livraison › Bureaux ; plafond de remise du réseau (15 %) et accord du siège, « Avant d'envoyer » dans Vendre › Offres, vue « Accords de remise » au portail Commercial (Sam, « Mettre en ligne », 12/12/2026)

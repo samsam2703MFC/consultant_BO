@@ -55,12 +55,18 @@ const AGP_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'pr
     'illus',
     // L'événement du plan du mois (12/12/2026, maquette cm-promos-creneaux-mois) : quoi, jour, heures, phrase — relus au
     // Marketing (ni lien, ni @, ni #), validé par le réseau.
-    'evenement'];
+    'evenement',
+    // La phrase d'une sélection (12/12/2026, maquette docs/maquettes/posts-phrase-produits) : une des phrases du réseau ou
+    // celle que le franchisé a adaptée ; relue au Marketing (sfCmPhrase : 45 caractères, ni chiffre, ni €, ni %, ni lien),
+    // une phrase changée fait passer le post « À valider ».
+    'phraseSelection'];
 /** Ce que le navigateur reçoit d'une proposition. */
 const AGP_VUS = ['jour', 'heure', 'modele', 'modeleNom', 'produit', 'remise', 'offre', 'prixPromo', 'du', 'au', 'phrase', 'idee', 'titre', 'texte', 'erreurs', 'canaux', 'image',
     'fond', 'cle', 'source', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'jourApercu', 'menu', 'illus', 'sansCadeau', 'sansPastille',
     // Le plan du mois (12/12/2026) : ce qu'est le post (événement, rendez-vous, promotion, produit), son nom court, l'événement.
-    'genre', 'libelle', 'evenement'];
+    'genre', 'libelle', 'evenement',
+    // La phrase d'une sélection, son accroche, et si elle est du franchisé (le post passera « À valider »).
+    'phraseSelection', 'accrocheSelection', 'phraseLibre'];
 /** Les fonds du visuel (le Marketing, SOC_VA_FONDS) ; un autre mot ne part pas. */
 const AGP_FONDS = ['creme', 'ruby', 'abricot', 'noir'];
 /**
@@ -139,14 +145,15 @@ function agpProposition(mixed $p, bool $avecIdee = false, bool $sansJour = false
         if ($k === 'promotion' || $k === 'menu') { if (is_int($v) && $v > 0) { $o[$k] = $v; } continue; }
         if ($k === 'illus') { if (agpIllus($v) !== null) { $o[$k] = $v; } continue; }
         if ($k === 'evenement') { if (($ev = agpEvenement($v)) !== null) { $o[$k] = $ev; } continue; }
+        if ($k === 'phraseSelection') { if (($ph = agpPhrase($v)) !== null) { $o[$k] = $ph; } continue; }
         if ($k === 'fond') { if (in_array($v, AGP_FONDS, true)) { $o[$k] = $v; } continue; }
         if ($k === 'type') { if ($v === 'dark' || $v === 'post') { $o[$k] = $v; } continue; }
         if ($k === 'mise') { $v = agpMise($v); if ($v !== null) { $o[$k] = $v; } continue; }
         // « La gamme » : deux ou trois identifiants de produits (relus au Marketing dans une même gamme ou campagne) ; une
-        // sélection : deux autres produits au plus.
+        // sélection : trois autres produits au plus (deux jusqu'au 12/12/2026).
         if ($k === 'produits' || $k === 'autres') {
             $ids = is_array($v) ? array_values(array_unique(array_filter($v, static fn ($x) => is_string($x) && preg_match('/^[\w-]{1,40}$/', $x)))) : [];
-            if ($ids !== []) { $o[$k] = array_slice($ids, 0, $k === 'produits' ? 3 : 2); }
+            if ($ids !== []) { $o[$k] = array_slice($ids, 0, 3); }
             continue;
         }
         if ($k === 'jour' && agpJour($v) === '') { continue; }
@@ -174,6 +181,8 @@ function agpVue(array $p): array
     foreach (['sansPrix', 'sansCadeau', 'sansPastille'] as $k) { if (array_key_exists($k, $o)) { $o[$k] = $o[$k] === true; } }
     if (array_key_exists('illus', $o)) { $o['illus'] = agpIllus($o['illus']); }
     if (array_key_exists('evenement', $o)) { $o['evenement'] = agpEvenement($o['evenement']); }
+    foreach (['phraseSelection', 'accrocheSelection'] as $k) { if (array_key_exists($k, $o)) { $o[$k] = agpPhrase($o[$k]); } }
+    if (array_key_exists('phraseLibre', $o)) { $o['phraseLibre'] = $o['phraseLibre'] === true; }
     if (array_key_exists('genre', $o) && !in_array($o['genre'], AGP_GENRES, true)) { unset($o['genre']); }
     if (array_key_exists('libelle', $o)) { $o['libelle'] = agpTexte($o['libelle'], 120); }
     return $o;
@@ -191,6 +200,17 @@ function agpEvenement(mixed $v): ?array
     if ($quoi === null || $jour === '') { return null; }
     $h = static fn ($x): ?string => is_string($x) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $x) ? $x : null;
     return ['quoi' => $quoi, 'jour' => $jour, 'de' => $h($v['de'] ?? null), 'a' => $h($v['a'] ?? null), 'phrase' => agpTexte($v['phrase'] ?? null, 120)];
+}
+
+/**
+ * Une phrase de sélection (12/12/2026) : une ligne, sans caractère de contrôle, 60 caractères au plus (le Marketing la borne
+ * à 45 et dit pourquoi) ; vide : null.
+ */
+function agpPhrase(mixed $v): ?string
+{
+    if (!is_string($v)) { return null; }
+    $t = trim((string) preg_replace(['/[\x00-\x1F\x7F]+/u', '/\s+/u'], [' ', ' '], $v));
+    return $t !== '' ? mb_substr($t, 0, 60) : null;
 }
 
 /** Les créneaux d'une promotion (12/12/2026, `schedule` de TF Buddy) : [{jours: [1..7], de, a}]. */
@@ -546,8 +566,14 @@ function agpProduits(int $sid, ?callable $http = null): array
     // Les mises en page offertes (« La gamme » seulement si le réseau ouvre son modèle) ; un Marketing d'avant : aucune.
     $mises = array_values(array_filter(array_map(static fn ($m) => is_array($m) && in_array($m['id'] ?? null, AGP_MISES, true)
         ? ['id' => $m['id'], 'nom' => agpTexte($m['nom'] ?? null, 30) ?? $m['id'], 'detail' => agpTexte($m['detail'] ?? null)] : null, (array) ($j['mises'] ?? []))));
+    // Les phrases de « La sélection » (12/12/2026, maquette docs/maquettes/posts-phrase-produits), dans la langue de la
+    // boutique ; un Marketing d'avant : aucune (l'écran ne montre pas la case).
+    $phrases = array_values(array_filter(array_map(static fn ($x) => is_array($x) && agpPhrase($x['texte'] ?? null) !== null
+        ? ['id' => agpTexte($x['id'] ?? null, 40) ?? '', 'groupe' => agpTexte($x['groupe'] ?? null, 40) ?? '', 'texte' => agpPhrase($x['texte']), 'accroche' => agpPhrase($x['accroche'] ?? null) ?? '']
+        : null, is_array($j['phrases'] ?? null) ? array_slice($j['phrases'], 0, 20) : [])));
     return [200, ['sources' => $sources, 'meilleures' => $meilleures, 'lus' => $lus, 'fonds' => $fonds, 'mises' => $mises, 'variationsMax' => max(1, min(3, (int) ($j['variationsMax'] ?? 3))),
-        'pretsMax' => max(1, min(AGP_PRETS_MAX, (int) ($j['pretsMax'] ?? AGP_PRETS_MAX)))]];
+        'pretsMax' => max(1, min(AGP_PRETS_MAX, (int) ($j['pretsMax'] ?? AGP_PRETS_MAX))),
+        'phrases' => $phrases, 'phraseMax' => max(10, min(60, (int) ($j['phraseMax'] ?? 45))), 'autresMax' => max(2, min(3, (int) ($j['autresMax'] ?? 2)))]];
 }
 
 /** Un nom sans accents ni majuscules, ses mots au singulier, sans les petits mots (« les couques » → [couque]). */
