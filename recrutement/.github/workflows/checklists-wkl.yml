@@ -1,7 +1,7 @@
 name: Formation — check-lists CHK-WKL
 
-# Création des check-lists CHK-WKL-004 et 005 dans le portail de formation (for_sop). Mode lu dans
-# tools/checklists-wkl.mode (simulation | creer). Voir tools/checklists-wkl.php.
+# Check-lists CHK-WKL-004 et 005 du portail de formation : les questions d’examen repointées sur leurs nouveaux codes. Mode lu dans
+# tools/checklists-wkl.mode (simulation | repointer). Voir tools/checklists-wkl.php.
 
 on:
   workflow_dispatch:
