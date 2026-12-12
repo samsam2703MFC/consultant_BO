@@ -204,7 +204,28 @@ function sfAbVisuel(string $shop, array $tpl, array $n, ?string $titreGamme = nu
             if (isset($cat[(string) $id])) { $q = $cat[(string) $id]; $autres[] = [$q, socMtkPhoto($q, $shop, $mise) ?? sfAbPhoto($q)]; }
         }
     }
-    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null), $mise, null, $autres);
+    // Le cadeau d'une promotion (12/12/2026, maquette consultant_BO panel/docs/maquettes/promo-cadeau-produit) : sa photo à
+    // côté du produit, sauf « Le cadeau en photo » éteint sous le post ; le produit offert relu dans le catalogue.
+    $cadeau = null;
+    if ($prod !== null && empty($n['sansCadeau']) && is_array($n['promotion']['cadeau'] ?? null)) {
+        foreach ((array) ($n['promotion']['cadeau']['produits'] ?? []) as $api) {
+            foreach (sfCatalogueBrut($shop) as $q) {
+                if ((int) ($q['apiId'] ?? 0) === (int) $api) { $cadeau = socMtkPhoto($q, $shop, $mise) ?? sfAbPhoto($q); break 2; }
+            }
+        }
+    }
+    return socVaPost($s, $tpl, $prod, $n, $L, $photo, socVaFond($n['fond'] ?? null), $mise, null, $autres, $cadeau);
+}
+
+/** La photo du cadeau d'une promotion existe-t-elle (pour proposer « Le cadeau en photo » sous le post) ? */
+function sfAbCadeauPhoto(string $shop, array $cadeau): bool
+{
+    foreach ((array) ($cadeau['produits'] ?? []) as $api) {
+        foreach (sfCatalogueBrut($shop) as $q) {
+            if ((int) ($q['apiId'] ?? 0) === (int) $api) { return !empty($q['photo']) || !empty($q['img']); }
+        }
+    }
+    return false;
 }
 
 /**
@@ -578,7 +599,9 @@ function sfAbProduits(string $shop): array
         if ($uniques === null || !isset($parId[$id])) { return []; }
         $l = array_values(array_filter(sfPromotionsDe($shop, $parId[$id], $uniques), static fn ($x) => empty($x['au']) || (string) $x['au'] >= $auj));
         return array_map(static fn ($x) => ['id' => (int) $x['id'], 'type' => (string) $x['type'], 'nom' => (string) $x['nom'], 'court' => (string) ($x['court'] ?: $x['nom']),
-            'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'portee' => (string) $x['portee']], $l);
+            'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'portee' => (string) $x['portee'],
+            // Le cadeau d'une promotion dite sur un produit acheté (12/12/2026, maquette promo-cadeau-produit) : son nom, sa phrase.
+            'cadeau' => is_array($x['cadeau'] ?? null) ? ['nom' => (string) $x['cadeau']['nom'], 'phrase' => (string) $x['cadeau']['phrase']] : null], $l);
     };
     // Les menus de TF Buddy que chaque produit déclenche (11/12/2026) : n°, nom, prix, ce qu'il comprend ; relus à chaque aperçu.
     $menusLus = true;
@@ -758,6 +781,7 @@ function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sou
     if ($n === null) { return null; }
     if ($errPromo !== null) { $n['erreurs'][] = $errPromo; }
     $n['illus'] = empty($n['produits']) ? sfAbIllusCle($p['illus'] ?? null) : null;
+    if (is_array($n['promotion']['cadeau'] ?? null)) { $n['promotion']['cadeau']['photo'] = sfAbCadeauPhoto($shop, $n['promotion']['cadeau']); }
     $tpl = $tpls[$n['modele']];
     $n['canaux'] = sfAbCanaux($tpl);
     $n['image'] = null;
@@ -779,7 +803,8 @@ function sfAbCle(array $n): string
 {
     $prod = is_array($n['produits'] ?? null) && $n['produits'] ? implode('+', $n['produits']) : (string) ($n['produit'] ?? '');
     return $n['modele'] . '|' . $prod . '|' . ($n['fond'] ?? 'creme') . '|' . ($n['mise'] ?? 'vitrine')
-        . (!empty($n['promotion']['id']) ? '|p' . (int) $n['promotion']['id'] : '') . (!empty($n['menu']['id']) ? '|m' . (int) $n['menu']['id'] : '');
+        . (!empty($n['promotion']['id']) ? '|p' . (int) $n['promotion']['id'] : '') . (!empty($n['menu']['id']) ? '|m' . (int) $n['menu']['id'] : '')
+        . (!empty($n['sansCadeau']) ? '|sc' : '') . (!empty($n['sansPastille']) ? '|sp' : '');
 }
 
 /**

@@ -3394,6 +3394,11 @@ body.ia-ouvert{overflow:hidden}
 .pp-prix.is-on .t::after{transform:translateX(10px)}
 .pp-prix:not(.is-on){color:var(--muted)}.pp-prix:disabled{cursor:default;opacity:.6}
 .ipv-fonds .pp-prix:focus-visible,.ipv-fonds .pp-promo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Le cadeau d'une promotion (12/12/2026, maquette docs/maquettes/promo-cadeau-produit) : « Le cadeau en photo » et « Pastille »,
+   deux interrupteurs au bout d'une rangée sous le post, le nom du cadeau devant en gris. */
+.ipv-cadeau .pp-prix{display:flex;align-items:center;gap:4px;border:0;background:none;padding:0;font:inherit;font-size:11px;color:var(--ink);cursor:pointer;line-height:1;margin-left:12px}
+.ipv-cadeau .pp-prix:first-of-type{margin-left:auto}.ipv-cadeau .pp-prix:not(.is-on){color:var(--muted)}
+.ipv-cadeau small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ipv-mises button.eteint{opacity:.35;cursor:default}
 .ipv-fonds .pp-promo{margin-left:auto;height:28px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:0 6px;font:inherit;font-size:11px;background:var(--color-surface);color:var(--muted);cursor:pointer;line-height:1;white-space:nowrap}
 .ipv-fonds .pp-promo.on{border:2px solid var(--accent);padding:0 5px;color:var(--accent)}

@@ -386,6 +386,18 @@ $c = $APPELS[0]['corps']['propositions'] ?? [];
 verifie('à la programmation : un style inconnu, un « sans prix » qui n’est pas vrai, des autres illisibles ne partent pas ; deux autres produits au plus',
     !isset($c[0]['mise']) && !isset($c[0]['sansPrix']) && !isset($c[0]['autres']) && $c[1]['mise'] === 'selection' && $c[1]['sansPrix'] === true && $c[1]['autres'] === ['p2', 'p3'], json_encode($c));
 
+echo "Le cadeau d'une promotion : deux choix, seulement éteints (12/12/2026)\n";
+$APPELS = [];
+$REPONSE = static fn () => [200, ['posts' => [], 'semaines' => []], '', true];
+[$code] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'modele' => 'fp-produit', 'produit' => 'p1', 'sansCadeau' => 'oui', 'sansPastille' => false],
+    ['jour' => $d(3), 'modele' => 'fp-produit', 'produit' => 'p1', 'sansCadeau' => true, 'sansPastille' => true]]]);
+$c = $APPELS[0]['corps']['propositions'] ?? [];
+verifie('« sans cadeau » et « sans pastille » ne partent que vrais',
+    !isset($c[0]['sansCadeau']) && !isset($c[0]['sansPastille']) && ($c[1]['sansCadeau'] ?? null) === true && ($c[1]['sansPastille'] ?? null) === true, json_encode($c));
+$pr = agpPromo(['id' => 119, 'nom' => 'Cannellonis & Baguette', 'court' => '+1 baguette offerte', 'cadeau' => ['nom' => 'Baguette Tradition', 'phrase' => '+1 baguette offerte pour 2 achetés', 'photo' => true, 'produits' => [9]]]);
+verifie('la promotion passe au navigateur avec son cadeau : le nom, la phrase, s’il a une photo — rien d’autre',
+    $pr['cadeau'] === ['nom' => 'Baguette Tradition', 'phrase' => '+1 baguette offerte pour 2 achetés', 'photo' => true] && agpPromo(['id' => 3])['cadeau'] === null, json_encode($pr));
+
 echo "Les six mises en page et « La gamme » (10/12/2026)\n";
 $REPONSE = static fn () => [200, ['sources' => [['id' => 'g-8', 'type' => 'gamme', 'titre' => 'Noël', 'produits' => [['id' => 'p1', 'nom' => 'Bûche']]]], 'lus' => [], 'fonds' => [],
     'mises' => [['id' => 'vitrine', 'nom' => 'Vitrine', 'detail' => 'Centré'], ['id' => 'gamme', 'nom' => 'La gamme'], ['id' => 'carre', 'nom' => 'Carré'], 'x'], 'variationsMax' => 3], '', true];

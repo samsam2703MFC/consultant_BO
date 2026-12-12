@@ -6759,7 +6759,7 @@
     // produit ouvert (`lie`), ses illustrations lues au clic (`ill` : {etat, d, err}), l'illustration choisie (`illus`, une clé).
     lie: null, ill: {}, illus: {} };
   const IPV_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus'];
+  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus', 'sansCadeau', 'sansPastille'];
   /** Ce qui part d'un post : ses champs (IPV_CHAMPS) ; la promotion par son seul n°, « sans prix » seulement s'il est vrai.
    * Un post prêt montré à un autre jour que le premier ouvert (sa promotion commence plus tard) garde ce jour d'aperçu. */
   function ipvEnvoi(p) {
@@ -6771,6 +6771,8 @@
     if (o.menu && typeof o.menu === 'object') { o.menu = o.menu.id; }
     if (!o.menu) { delete o.menu; }
     if (o.sansPrix !== true) { delete o.sansPrix; }
+    // Le cadeau d'une promotion (12/12/2026, maquette promo-cadeau-produit) : ses deux choix, seulement éteints, et pour elle seule.
+    ['sansCadeau', 'sansPastille'].forEach(k => { if (o[k] !== true || !(p.promotion && p.promotion.cadeau)) { delete o[k]; } });
     if (!o.jour && p.jourApercu) { o.jour = p.jourApercu; }
     return o;
   }
@@ -7025,6 +7027,18 @@
       return `<button type="button" class="${m.id === cur ? 'on' : ''}${eteint ? ' eteint' : ''}" data-ipvmise="${esc(m.id)}" data-ou="${esc(ou)}" title="${esc(m.nom + (eteint ? ' : demande le prix' : ''))}" aria-label="Mise en page ${esc(m.nom)}" aria-pressed="${m.id === cur}"${busy || eteint ? ' disabled' : ''}>${ipvSchema(m.id)}</button>`;
     }).join('')}${prix}</div>`;
   };
+  /**
+   * Le cadeau d'une promotion qui offre un autre produit (12/12/2026, maquette docs/maquettes/promo-cadeau-produit, Sam : « un
+   * choix en dessous du post, soigner le détourage, avec ou sans pastille en options ») : sous le post, « Le cadeau en photo »
+   * (s'il a une photo) et « Pastille », allumés par défaut ; un clic redessine le post. Sans pastille, le cadeau est dit sous le nom.
+   */
+  const ipvCadeauRang = (p, ou) => {
+    const c = p.promotion && p.promotion.cadeau;
+    if (!c) { return ''; }
+    const busy = IPV.redessin[ou] || IPV.fait;
+    const sw = (on, attr, txt, tit) => `<button type="button" class="pp-prix${on ? ' is-on' : ''}" role="switch" aria-checked="${on}" ${attr}="${esc(ou)}" title="${esc(tit)}"${busy ? ' disabled' : ''}>${txt}<span class="t"></span></button>`;
+    return `<div class="ipv-fonds ipv-cadeau"><small>${agTxt('Cadeau : ' + (c.nom || 'offert'))}</small>${c.photo ? sw(!p.sansCadeau, 'data-ipvcadeau', 'Le cadeau en photo', p.sansCadeau ? 'Le produit seul sur le visuel' : 'Le cadeau détouré à côté du produit') : ''}${sw(!p.sansPastille, 'data-ipvpastille', 'Pastille', p.sansPastille ? 'Sans pastille : le cadeau est dit sous le nom' : 'La pastille nomme le cadeau')}</div>`;
+  };
   /** Combien de posts prêts : les produits cochés × les variations, et un post « La gamme » si deux produits cochés sont d'une même source. */
   function ipvCompte() {
     const d = IPV.d || {}, n = IPV.coches.length, mises = IPV.mises || [];
@@ -7080,7 +7094,8 @@
     const on = IPV.coches.includes(p.id);
     const pp = p.promotions || [], x = pp[0];
     const mm = p.menus || [];
-    const promoL = x ? `<span class="pr-promo">${agTxt(`${x.court || x.nom} du réseau, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}${mm.length ? ` · ${mm.length} menu${iapS(mm.length)}` : ''}`)}</span>`
+    // Une promotion qui offre un autre produit (12/12/2026) : sa phrase (« +1 baguette offerte pour 2 achetés »), jamais « 1 offert ».
+    const promoL = x ? `<span class="pr-promo">${agTxt(`${x.cadeau && x.cadeau.phrase ? x.cadeau.phrase : (x.court || x.nom) + ' du réseau'}, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}${mm.length ? ` · ${mm.length} menu${iapS(mm.length)}` : ''}`)}</span>`
       : mm.length ? `<span class="pr-promo">${agTxt(`${mm.length} menu${iapS(mm.length)} TF Buddy`)}</span>` : '';
     // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026, maquette posts-sans-photo) : en gris, pas cochable.
     if (p.sansPhoto) { return `<label class="ipv-pr sans" title="Ajoutez une photo dans la médiathèque de TF Buddy"><input type="checkbox" disabled><span>${agTxt(p.nom)}<small>pas de photo</small></span></label>`; }
@@ -7123,6 +7138,7 @@
     const pp = (p.promotions || []).filter(x => !(x.au && x.au < auj));
     const promos = !lu('Promotions du réseau') ? '<span class="m">illisibles pour l’instant</span>' : !pp.length ? '<span class="m">aucune en ce moment</span>'
       : pp.map(x => x.du && x.du > fin ? `<span class="m">${agTxt(`${nomPromo(x)} : commence le ${ipvLong(x.du)}, après vos posts`)}</span>`
+        : x.cadeau ? `<b>${agTxt(x.nom || nomPromo(x))}</b>${agTxt(`, ${x.cadeau.phrase || x.court}, ${ipvPromoQuand(x)}`)}<span class="m">${agTxt(' · le cadeau : ' + (x.cadeau.nom || ''))}</span>`
         : `<b>${agTxt(nomPromo(x))}</b>${agTxt(`${x.court && /€/.test(x.court) ? `, ${x.court}` : ''}, ${ipvPromoQuand(x)}`)}`).join(' · ');
     const mm = p.menus || [];
     const menus = !lu('Menus TF Buddy') && !mm.length ? '<span class="m">illisibles pour l’instant</span>' : !mm.length ? '<span class="m">aucun</span>'
@@ -7198,7 +7214,7 @@
   }
   function ipvCarte(p) {
     const ou = p.cle, canaux = iapCanaux(p.canaux), posees = ipvPoses().filter(j => IPV.pose[j].depuis === p.cle);
-    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}${IPV.menu === ou ? ' menu' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou, true)}${IPV.menu === ou ? ipvPromoMenu(p, ou) : ''}<div>
+    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}${IPV.menu === ou ? ' menu' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou, true)}${ipvCadeauRang(p, ou)}${IPV.menu === ou ? ipvPromoMenu(p, ou) : ''}<div>
       <b>${posees.length ? agTxt('au calendrier : ' + posees.map(j => iapQuand(j)).join(', ')) : '<span class="m">pas encore au calendrier</span>'}</b>
       <span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele) + ' »' + (p.sansPrix ? ' · sans prix' : '') + (canaux ? ' · ' + canaux : ''))}</span><p class="t">${esc(p.texte || p.titre || '')}</p>${(p.erreurs || []).map(e => `<p class="ko">${esc(e)}</p>`).join('')}
       ${p.source ? `<p class="m i">${agTxt(p.source.replace(/^./, c => c.toUpperCase()) + (p.mise === 'gamme' ? ' · ' + ipvNomsGamme(p) : ''))}${p.promotion ? `<br><span class="pp-pro">${agTxt('Promotion du réseau « ' + (p.promotion.nom || p.promotion.court) + ' » · ' + ipvPromoQuand(p.promotion))}</span>` : p.menu ? `<br><span class="pp-pro">${agTxt('Menu TF Buddy « ' + p.menu.nom + ' »' + (p.menu.court && !p.sansPrix ? ' · ' + p.menu.court : ''))}</span>` : ''}</p>` : ''}<span class="l"><button type="button" data-ipvretirer="${esc(ou)}"${posees.length ? ' disabled title="Retirez-le d’abord du calendrier"' : ''}>Retirer</button></span></div></article>`;
@@ -7273,7 +7289,7 @@
         <div class="sec"><h4>Produit · gamme en cours et campagnes du réseau</h4><select data-ipvchamp="produit"${busy ? ' disabled' : ''}>${prodOpts}</select>${pr ? '' : '<p class="regle ko">Ce produit n’est plus dans la gamme en cours ni dans une campagne.</p>'}</div>`}
         ${reseauH}
         <div class="sec"><h4>Texte</h4><p class="ipv-texte">${esc(P.texte || '')}</p><p class="regle">Le texte du modèle de la marque, rempli par le serveur. Le lien du webshop est ajouté.</p></div>
-        <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvMiseRang(P, j)}${ipvFonds(P, j)}</div>
+        <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvMiseRang(P, j)}${ipvFonds(P, j)}${ipvCadeauRang(P, j)}</div>
         <div class="sec"><h4>Quand et où</h4><div class="ligne"><span class="champ">${esc(iapQuand(j))}</span><input type="time" step="900" min="${esc(hMin)}" max="${esc(hMax)}" value="${esc(P.heure || '')}" data-ipvchamp="heure"${busy ? ' disabled' : ''}>
           <label><input type="checkbox" data-ipvcanal="fb"${P.fb ? ' checked' : ''}${can.fb && !dark ? '' : ' disabled'}> Facebook</label><label><input type="checkbox" data-ipvcanal="ig"${P.ig && !dark ? ' checked' : ''}${can.ig && !dark ? '' : ' disabled'}> Instagram</label></div>
           <p class="regle">${agTxt(`Entre ${hMin} et ${hMax} · ${r.quotaSemaine || 0} posts par semaine · ${r.delaiMinHeures || 0} h d’avance au moins.`)}</p></div>
@@ -7339,6 +7355,8 @@
     on('select[data-ipvpromosel]', 'change', e => { const v = String(e.value || '0'); ipvPromoChoisir(IPV.tiroir, +v.slice(2) || 0, v.charAt(0) === 'm' ? 'menu' : 'promotion'); });
     on('[data-ipvprix]', 'click', e => { const ou = e.dataset.ipvprix, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansPrix: !P.sansPrix }); } });
     on('[data-ipvprixtous]', 'click', () => { IPV.sansPrix = !IPV.sansPrix; ipvRendre(); });
+    on('[data-ipvcadeau]', 'click', e => { const ou = e.dataset.ipvcadeau, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansCadeau: !P.sansCadeau }); } });
+    on('[data-ipvpastille]', 'click', e => { const ou = e.dataset.ipvpastille, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansPastille: !P.sansPastille }); } });
     on('[data-ipvpromos]', 'click', () => { IPV.promos = !IPV.promos; ipvRendre(); });
     on('[data-ipvpromomenu]', 'click', e => { IPV.menu = IPV.menu === e.dataset.ipvpromomenu ? null : e.dataset.ipvpromomenu; IPV.menuFocus = !!IPV.menu; ipvRendre(); });
     on('[data-ipvpromo]', 'click', e => ipvPromoChoisir(e.dataset.ou, +e.dataset.ipvpromo || 0));

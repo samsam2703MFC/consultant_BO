@@ -719,3 +719,4 @@
 2026-12-12T16:04:33Z Assistant IA : « Partir d'un modèle » dit de quoi il s'agit (promotion, menu, gamme, produits par leur nom) (Sam, 12/12/2026)
 2026-12-12T16:12:40Z Briefing du lundi : page « Les chiffres » imprimable sur une feuille A4 (trafic, clients, vendeuses, défis), route GET /dashboard/briefing, marge par vendeuse dans le ticket relevé (version 4, jours recomptés) (Sam, « briefing du lundi dans le dashboard franchisé », 12/12/2026)
 2026-12-12T16:35:55Z Briefing du lundi : une vendeuse que le Cockpit ne nomme pas encore est relue au panel, sinon « Vendeuse » (jamais son numéro), et une Top sans nom ne se cite pas dans le mot (Sam, « Fusionner et livrer », contrôle en ligne du 12/12/2026)
+2026-12-12T16:50:35Z Assistant IA : sous un post avec une promotion qui offre un autre produit, « Le cadeau en photo » et « Pastille » (Sam, 12/12/2026)
