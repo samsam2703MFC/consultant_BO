@@ -11,5 +11,9 @@ JETON="$(php -r '
   require $argv[1] . "/Db.php"; require $argv[1] . "/erp_cles.php";
   echo trim(erpCle("erp_jeton_service"));
 ' "$DIR/../shared/src" 2>/dev/null || true)"
-[[ -n "$JETON" ]] || exit 0
+if [[ -z "$JETON" ]]; then
+  # Sans jeton de service lisible (base injoignable, clé absente) : rien ne passe — dit une fois par appel au journal système.
+  logger -t suivi-franchise "jeton de service (erp_jeton_service) introuvable : passe du suivi franchisé non lancée" 2>/dev/null || true
+  exit 0
+fi
 curl -fsS -m 120 -X POST -H "X-Service-Token: ${JETON}" -H "Content-Type: application/json" -d '{}' "http://127.0.0.1${ALIAS_PATH}/api/cockpit/formation/suivi-franchise/integration/passe" >/dev/null
