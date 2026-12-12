@@ -10,6 +10,9 @@
 declare(strict_types=1);
 defined('TROOPER') || exit;
 
+// La connexion commune des consultants (12/12/2026) : sa bibliothèque, quand Troop est dans le dépôt du cockpit.
+if (is_file(dirname(__DIR__, 2) . '/shared/src/erp_connexion.php')) require_once dirname(__DIR__, 2) . '/shared/src/erp_connexion.php';
+
 const TR_COOKIE_TROOP = 'troop_s';
 const TR_SESSION_DUREE = 2592000;   // 30 jours
 const TR_REALM_PROFIL = ['admin' => 'pdg', 'consultant' => 'consultant', 'owner' => 'franchise'];
@@ -195,7 +198,7 @@ function tr_session(): ?array {
 /** Pose la personne qui parle (tr_moi) d'après le cookie. Rend la personne, ou null sans session. */
 function tr_session_ouvrir(): ?array {
     $s = tr_session();
-    if (!$s) return null;
+    if (!$s) return tr_session_commune();
     tr_moi_poser($s[1]);
     $GLOBALS['TR_SESSION'] = $s[0];
     return $s[1];
@@ -222,4 +225,37 @@ function tr_erp_jeton_moi(): string {
         [tr_chiffrer($j['acces']), tr_chiffrer($j['renouvellement'] ?: $r), $j['expire'], (int) $s['id']]);
     $GLOBALS['TR_SESSION'] = tr_un('SELECT * FROM ai_tro_sessions WHERE id = ?', [(int) $s['id']]);
     return $j['acces'];
+}
+
+/**
+ * La connexion commune des consultants (12/12/2026, shared/src/erp_connexion.php) : sans session Troop, la session erp_s du
+ * siège (même hôte que le cockpit) ouvre Troop quand le portail « Agents IA » est coché dans la matrice des accès. La
+ * personne de ce téléphone (créée « consultant » si elle n'existe pas ; PDG si le téléphone est dans acces.pdg) ; aucune
+ * session ERP : ses outils ERP restent fermés (la connexion ERP de Troop reste là pour eux).
+ */
+function tr_session_commune(): ?array {
+    if (!function_exists('erpc_session')) return null;
+    if (!isset($_COOKIE[ERPC_COOKIE])) return null;
+    try { $c = erpc_session(tr_pdo()); } catch (Throwable $e) { return null; }
+    if (!erpc_permis($c, 'agents')) return null;
+    $tel = tr_telephone_normal((string) $c['telephone']);
+    if ($tel === '') return null;
+    $ligne = tr_un('SELECT * FROM ai_tro_personnes WHERE telephone = ?', [$tel]);
+    $pdg = in_array($tel, tr_pdg_telephones(), true);
+    if ($ligne) {
+        $p = tr_personne_ligne($ligne);
+        if (!$p['actif']) return null;
+        tr_maj('ai_tro_personnes', $p['id'], ['derniere_connexion' => tr_maintenant(), 'maj' => tr_maintenant()]);
+        $id = $p['id'];
+    } else {
+        $id = tr_inserer('ai_tro_personnes', ['nom' => mb_substr((string) $c['nom'], 0, 120) ?: 'Consultant ' . substr($tel, -4), 'telephone' => $tel,
+            'profil' => $pdg ? 'pdg' : 'consultant', 'realm' => 'admin', 'magasins' => '[]', 'fonctions_plus' => '[]', 'fonctions_moins' => '[]',
+            'budget_jour' => null, 'actif' => 1, 'note' => 'créé par la connexion commune', 'cree' => tr_maintenant(), 'maj' => tr_maintenant(),
+            'derniere_connexion' => tr_maintenant()]);
+    }
+    $moi = tr_personne((int) $id);
+    if (!$moi) return null;
+    if ($pdg) $moi['profil'] = 'pdg';
+    tr_moi_poser($moi);
+    return $moi;
 }
