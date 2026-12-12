@@ -606,3 +606,61 @@ span.sf-cs-x { cursor: default; }
 }
 .sf-fo-carte .btn--icon { width: 30px; height: 30px; min-height: 30px; }
 .sf-fm-mail a { color: var(--ink); }
+
+/* --- Examens théoriques (#examens), Renouvellements (#renouvellements), Équipes des magasins (#equipes) ------------- */
+.sf-ex-d[hidden], .sf-rn-l[hidden], .sf-eq-carte[hidden] { display: none; }
+/* Examens : colonnes fixes 1022 px + 8 écarts + 28 ; « Reste à faire » prend le reste (sous la ligne sous 1800 px) */
+.sf-ex .sf-defile > .sf-tete, .sf-ex-l { min-width: 1146px; }
+.sf-ex-d { border-top: 1px solid var(--row-line); }
+.sf-ex-d:first-child { border-top: 0; }
+.sf-ex-d > .sf-ligne { border-top: 0; padding-top: 6px; padding-bottom: 6px; }
+.sf-ex-c1 { display: flex; align-items: center; gap: 6px; }
+.sf-ex-plier { flex: 0 0 18px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.sf-ex-plier:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sf-ex-nom { display: flex; flex-direction: column; min-width: 0; }
+.sf-ex-nom small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-ex-th { display: flex; align-items: center; gap: 6px; }
+.sf-ex-th > .sf-cd-bd { flex: 0 0 112px; }
+a.sf-ex-att { text-decoration: none; }
+.sf-ex-reste { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted-2); }
+.sf-ex-det { margin: 0 14px 10px 36px; border-top: 1px solid var(--line); }
+.sf-ex-dt { padding: 8px 0 6px; color: var(--muted-2); }
+.sf-ex-lect { padding: 8px 0; }
+.sf-ex-pt { height: 28px; padding: 0; background: none; }
+.sf-liste .sf-tete.sf-ex-pt > .sf-c--reste { display: block; }   /* « Thèmes » reste là sous 1800 px (la règle .sf-liste masque l'en-tête flexible) */
+.sf-ex-pl { min-height: 36px; padding: 4px 0; font-size: 12.5px; }
+.sf-ex-trs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-ex-tr--ok { color: var(--green); }
+.sf-ex-tr--ko { color: var(--danger); }
+@media (max-width: 1799px) {
+  .sf-ex .sf-defile > .sf-tete, .sf-ex-l { min-width: 1134px; }
+  .sf-ex .sf-defile > .sf-tete > .sf-c--reste { display: none; }
+  .sf-ex-l { flex-wrap: wrap; row-gap: 2px; }
+  .sf-ex-reste { display: block; flex: 0 0 calc(100% - 222px); margin-left: 222px; -webkit-line-clamp: unset; font-size: 12px; }
+  .sf-ex-reste.is-vide { display: none; }
+}
+/* Renouvellements : la compétence prend le reste (elle reste sur la ligne : pas le motif .sf-liste) */
+.sf-rn-carte { padding: 0; overflow: hidden; }
+.sf-ligne.sf-rn-l .sf-c { font-size: 12px; color: var(--muted-2); }
+.sf-rn .sf-defile > .sf-tete, .sf-rn-l { min-width: 1060px; }
+#sf-rn-lignes .sf-ligne:first-child { border-top: 0; }
+.sf-rn-l { padding-top: 6px; padding-bottom: 6px; }
+.sf-rn-comp { display: flex; flex-direction: column; }
+.sf-rn-comp small { font-size: 11px; }
+.sf-rn-cand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-rn-f { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-rn-act { text-align: right; }
+.sf-rn-q { margin: 0 0 12px; }
+/* Équipes : une carte par dossier */
+.sf-eq-carte { padding: 0; overflow: hidden; margin-bottom: 14px; }
+.sf-eq-tete { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.sf-eq-titre { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.sf-eq-titre .sf-nom { font-size: 14px; }
+.sf-eq-titre small { font-size: 11.5px; }
+.sf-eq-l { min-height: 40px; }
+.sf-eq-p, .sf-eq-par { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-eq-act { text-align: right; }
+.sf-eq-vide { padding: 10px 14px; border-top: 1px solid var(--row-line); }
+.sf-eq-ajout { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--table-head); }
+.sf-eq-in { flex: 1 1 auto; min-width: 0; max-width: 360px; height: 32px; padding: 0 10px; font-size: 12.5px; }
+.sf-eq-sel { width: 190px; height: 32px; padding: 0 8px; font-size: 12.5px; }

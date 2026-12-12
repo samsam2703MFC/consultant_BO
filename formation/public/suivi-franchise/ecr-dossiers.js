@@ -23,15 +23,7 @@
   /** Pour la recherche : minuscules, sans accents. */
   const plat = t => String(t || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-  /** La couleur de l'étape (#rgb ou #rrggbb, posée dans les réglages) ; sinon le vert de la phase Formation. */
-  function teinte(c) {
-    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c || '').trim());
-    if (!m) return { fond: 'rgba(63,122,82,.12)', texte: 'var(--green)' };
-    let h = m[1];
-    if (h.length === 3) h = h.split('').map(x => x + x).join('');
-    const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
-    return { fond: `rgba(${r},${g},${b},.12)`, texte: '#' + h };
-  }
+  const teinte = SF.teinte;   // la couleur de l'étape (réglages), sinon le vert de la phase Formation
 
   function ligne(d) {
     const e = d.etape || {};

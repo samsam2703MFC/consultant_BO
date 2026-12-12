@@ -22,7 +22,7 @@
 // dossier de ce nom (ligne « Countdowns : » de banc.php).
 const ECRANS = ['#dossiers?filtre=tous', '#agenda', '#dossier?id={Camille Banc}', '#dossier?id={Camille Banc}&valider=1',
   '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}', '#taches', '#taches?id={cd:Camille Banc}', '#taches?modele=1',
-  '#formation', '#formateurs', '#application?id={Camille Banc}'];
+  '#formation', '#formateurs', '#application?id={Camille Banc}', '#examens', '#examens?voir={Camille Banc}', '#renouvellements', '#equipes'];
 module.exports = { ECRANS };
 
 const path = require('path');

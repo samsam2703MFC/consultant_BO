@@ -12,7 +12,10 @@ declare(strict_types=1);
  *   (sans option)   les migrations (008 comprise), l'installation du cockpit, les tables du suivi ; puis ce que le banc
  *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature (e-mail et SMS), 3 dossiers
  *                   (un arrêté), leurs countdowns, un fil, deux formateurs, le bloc 1 de Camille validé (Candidats en
- *                   formation) ; sf.actif = '1'.
+ *                   formation) ; ses blocs 6 et 11 validés il y a un an (Renouvellements : dépassés, dans les 30 jours,
+ *                   plus tard), son examen théorique ouvert et raté deux fois sur un thème du banc (« BANC », deux
+ *                   questions validées : Examens théoriques), deux collaborateurs dans son équipe (Équipes des
+ *                   magasins) ; sf.actif = '1'.
  *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM et le jeton de service
  *                   comme avant lui).
  *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
@@ -116,6 +119,8 @@ $retirer = static function (array $n) use ($pdo, $nomBase): int {
     $dans('for_sf_dossiers', 'id', $n['dossiers'] ?? []);
     $dans('for_sf_etapes', 'id', $n['etapes'] ?? []);
     $dans('for_fmt_formateurs', 'id', $n['formateurs'] ?? []);
+    $dans('for_exam_question', 'code', $n['examQuestions'] ?? []);
+    $dans('for_exam_theme', 'code', $n['examThemes'] ?? []);
     return $tot;
 };
 
@@ -140,7 +145,7 @@ foreach (['for_sf_etapes' => 'des étapes', 'for_sf_dossiers' => 'des dossiers']
 }
 
 // --- semer ------------------------------------------------------------------------------------------------------------
-$neuf = ['etapes' => [], 'dossiers' => [], 'countdowns' => [], 'formateurs' => [], 'noms' => [],
+$neuf = ['etapes' => [], 'dossiers' => [], 'countdowns' => [], 'formateurs' => [], 'noms' => [], 'examThemes' => [], 'examQuestions' => [],
     'actifAvant' => $note['actifAvant'] ?? (string) (setting('sf.actif') ?? ''), 'crmUrl' => $note['crmUrl'] ?? false, 'jeton' => $note['jeton'] ?? false];
 $jour = static fn (int $j): string => (new DateTimeImmutable('today', new DateTimeZone('Europe/Brussels')))->modify(($j >= 0 ? '+' : '') . $j . ' days')->format('Y-m-d');
 $maintenant = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
@@ -148,6 +153,12 @@ $par = 'Pierre B. · Recrutement & développement';
 
 // Tout le semis d'un bloc : une panne au milieu ne laisse rien que la note `sf.banc` ne désignerait pas.
 erpClesSchema();   // son CREATE TABLE (même déjà faite) fermerait la transaction : avant elle
+SuiviFranchise\exm_banque();   // de même : les tables des questions du portail (ensureExamens) avant la transaction
+// Le thème du banc : jamais par-dessus un thème qui ne vient pas de lui.
+if ((int) $pdo->query("SELECT COUNT(*) FROM for_exam_theme WHERE code = 'BANC'")->fetchColumn() > 0
+    || (int) $pdo->query("SELECT COUNT(*) FROM for_exam_question WHERE code LIKE 'Q-BANC-%'")->fetchColumn() > 0) {
+    $arret("la base porte déjà un thème d'examen « BANC » que le banc n'a pas semé : rien n'est semé.");
+}
 $pdo->beginTransaction();
 // Le jeton de service : la signature de ?de= (sans lui, aucune identité ne se vérifie).
 if (erpCle('erp_jeton_service') === '') {
@@ -251,11 +262,49 @@ $pdo->prepare('INSERT INTO for_fmt_validations (prospect, bloc, formateur, items
     VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     ->execute(['Camille Banc', 'Anne Formatrice', json_encode($items, JSON_UNESCAPED_UNICODE), $jour(-12), $jour(-11), '6', 'Corbais', '', '', '', $jour(-11) . ' 16:00:00']);
 
+// Renouvellements : les blocs 6 (hygiène : renouvellement tous les 12 ou 24 mois) et 11 (formation continue) de Camille,
+// validés il y a un an — les uns à renouveler dans les 30 jours, d'autres dépassés, d'autres dans un an.
+$blocs = require $racine . '/formation/src/suivi_franchise/formation_blocs.php';
+$valider = $pdo->prepare('INSERT INTO for_fmt_validations (prospect, bloc, formateur, items, du, au, heures, lieu, commentaire, sig_formateur, sig_candidat, valide_le)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+foreach ([[6, 'Anne Formatrice', -350], [11, 'Marc Formateur', -400]] as [$n, $qui, $dans]) {
+    $b = array_values(array_filter($blocs, static fn ($x) => (int) $x['n'] === $n))[0];
+    $it = [];
+    foreach ($b['items'] as $x) { $it[$x['id']] = ['reussi' => true, 'com' => '']; }
+    $valider->execute(['Camille Banc', $n, $qui, json_encode($it, JSON_UNESCAPED_UNICODE), $jour($dans - 1), $jour($dans), '7', 'Corbais', '', '', '', $jour($dans) . ' 16:00:00']);
+}
+
+// L'examen théorique : un thème du banc (deux questions validées) ; Camille : examen ouvert, un entraînement réussi, deux
+// essais du final ratés (« ＋ 1 essai ») ; Hugo, à la journée test : examen à ouvrir.
+$pdo->prepare("INSERT INTO for_exam_theme (code, nom_fr, nom_nl, ordre, tirees, seuil, actif, maj_le, maj_par) VALUES ('BANC', ?, ?, 999, 2, 80, 1, ?, ?)")
+    ->execute(['La marque (banc)', 'Het merk (bank)', $maintenant, 'banc']);
+$neuf['examThemes'][] = 'BANC';
+$question = $pdo->prepare("INSERT INTO for_exam_question (code, theme, type, enonce_fr, enonce_nl, choix, explication_fr, source_type, source_ref, source_lib,
+    bloquante, statut, origine, version, cree_le, cree_par, valide_le, valide_par, maj_le, maj_par) VALUES (?, 'BANC', 'qcm', ?, '', ?, '', 'autre', '', '', ?, 'validee', 'manuel', 1, ?, 'banc', ?, 'banc', ?, 'banc')");
+foreach ([['Q-BANC-001', 'Depuis quand le magasin de Corbais est-il ouvert ?', ['1995', '2002', '2022'], 1, 0],
+        ['Q-BANC-002', 'Qui fixe les prix maximums des produits ?', ['Le franchisé', 'Le franchiseur', 'Le fournisseur'], 1, 1]] as [$code, $enonce, $choix, $bon, $bloq]) {
+    $question->execute([$code, $enonce, json_encode(array_map(static fn ($c, $i) => ['fr' => $c, 'nl' => '', 'bon' => $i === $bon], $choix, array_keys($choix)), JSON_UNESCAPED_UNICODE),
+        $bloq, $maintenant, $maintenant, $maintenant]);
+    $neuf['examQuestions'][] = $code;
+}
+$pdo->prepare('INSERT INTO for_exam_ouverture (prospect, ouvert_le, ouvert_par, essais, ferme) VALUES (?, ?, ?, 2, 0)')->execute(['Camille Banc', $jour(-6) . ' 10:00:00', $par]);
+$passage = $pdo->prepare("INSERT INTO for_exam_passage (prospect, mode, essai, theme, lang, questions, reponses, resultat, reussi, debut, fin) VALUES ('Camille Banc', ?, ?, ?, 'fr', '[]', '[]', ?, ?, ?, ?)");
+$theme = static fn (int $bons, bool $bloq) => ['themes' => [['code' => 'BANC', 'nom' => ['fr' => 'La marque (banc)', 'nl' => 'Het merk (bank)'], 'n' => 2, 'bons' => $bons,
+    'pct' => $bons * 50, 'bloqRatee' => $bloq, 'reussi' => $bons === 2]]];
+foreach ([['entrainement', 0, 'BANC', $theme(2, false), 1, -6], ['final', 1, null, $theme(1, false), 0, -5], ['final', 2, null, $theme(1, true), 0, -2]] as [$mode, $essai, $th, $res, $ok, $dans]) {
+    $passage->execute([$mode, $essai, $th, json_encode($res, JSON_UNESCAPED_UNICODE), $ok, $jour($dans) . ' 14:00:00', $jour($dans) . ' 14:12:00']);
+}
+
+// L'équipe de Camille : un plan validé, un à valider (Hugo n'a encore personne).
+$equipier = $pdo->prepare('INSERT INTO for_gd_equipe (prospect, nom, profil, valide_le, valide_par, cree_le) VALUES (?, ?, ?, ?, ?, ?)');
+$equipier->execute(['Camille Banc', 'Sofia Vendeuse', 'vendeur', $jour(-3), $par, $maintenant]);
+$equipier->execute(['Camille Banc', 'Tom Étudiant', 'etudiant', null, null, $maintenant]);
+
 settingEcrire('sf.banc', $neuf);
 settingEcrire('sf.actif', '1');
 $pdo->commit();
 $dire('Semé : ' . count($neuf['etapes']) . ' étapes, ' . count($neuf['dossiers']) . ' dossiers (un arrêté), ' . count($neuf['countdowns'])
-    . ' countdowns, 3 lignes de fil, ' . count($neuf['formateurs']) . " formateurs (désignés sur les blocs) ; sf.actif = '1' (base $nomBase).");
+    . ' countdowns, 3 lignes de fil, ' . count($neuf['formateurs']) . " formateurs (désignés sur les blocs), un examen théorique, une équipe ; sf.actif = '1' (base $nomBase).");
 // Les ids des dossiers semés, par nom (les captures ouvrent #dossier?id=…) ; l'adresse signée reste la DERNIÈRE ligne.
 $dire('Dossiers : ' . json_encode(array_combine($neuf['noms'], $neuf['dossiers']), JSON_UNESCAPED_UNICODE));
 $dire('Countdowns : ' . json_encode((object) $cdNoms, JSON_UNESCAPED_UNICODE));

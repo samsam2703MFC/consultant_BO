@@ -21,7 +21,8 @@
  * SF.api(méthode, chemin, corps) : corps JSON, ou FormData (un fichier déposé, multipart). SF.dire(erreur, autres) : un code
  * de refus du serveur dit en clair (SF.REFUS, puis les phrases `autres` de l'écran), sinon son message.
  * Partagés par les écrans : SF.e164 / SF.mobile (un numéro, un SMS peut-il y arriver), SF.coutSms (caractères, SMS),
- * SF.copier(texte, message), SF.trait(nom) (un tracé au trait : alerte, mail, telecharger, imprimer, nouveau).
+ * SF.copier(texte, message), SF.trait(nom) (un tracé au trait : alerte, mail, telecharger, imprimer, nouveau),
+ * SF.teinte(couleur) (la teinte du badge d'une étape).
  */
 (function () {
   'use strict';
@@ -44,6 +45,15 @@
   };
   /** « J-12 » avant la date, « J » le jour même, « J+3 » après. */
   const fJ = d => { const n = jours(d); return n === null ? '—' : n > 0 ? 'J-' + n : n === 0 ? 'J' : 'J+' + (-n); };
+  /** La teinte d'une étape (#rgb ou #rrggbb, posée dans les réglages) : {fond, texte} ; sinon le vert de la phase Formation. */
+  function teinte(c) {
+    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c || '').trim());
+    if (!m) return { fond: 'rgba(63,122,82,.12)', texte: 'var(--green)' };
+    let h = m[1];
+    if (h.length === 3) h = h.split('').map(x => x + x).join('');
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+    return { fond: `rgba(${r},${g},${b},.12)`, texte: '#' + h };
+  }
 
   /* --- téléphones, SMS, copie, tracés -------------------------------------------------------------------------- */
   /** Numéro → E.164 (la règle sf_e164 / sms_e164) ; '' s'il est illisible. */
@@ -424,7 +434,7 @@
   window.addEventListener('hashchange', route);
 
   const SF = window.SF = {
-    API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
+    API, api, url, esc, fD, fDc, jours, fJ, teinte, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore, dire, REFUS,
     e164, mobile, coutSms, copier, trait, smsPret, SMS_NON, retenir,
     ACT: {}, CFG: null,
   };
