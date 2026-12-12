@@ -699,3 +699,4 @@
 2026-12-11T14:07:26Z Produits : Croutons au Thym, allergène gluten posé (champ allergene et fiches FR / NL) ; la création met à jour les textes d'un produit existant (Sam, « Poser le gluten », 11/12/2026)
 2026-12-12T03:58:36Z Manuels du 12/12 : rapport automatique des visites, brief, promotions et menus TF Buddy des posts (documentation seulement)
 2026-12-12T04:12:07Z SOP du dashboard magasin : article v1.18, SOP v1.12 (rien à encoder : posts du community manager hors champ ; état au 12/12, documentation seulement)
+2026-12-12T04:49:04Z Manuel opératoire : thèmes 25, 26, 27 publiés (codes 0.0.85 Vendre › Analyse, 0.0.86 le Formateur de Trooper, 0.0.87 Réseaux sociaux et le community manager)
