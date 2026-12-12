@@ -1,0 +1,223 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * La connexion commune des consultants du siège (12/12/2026, Sam : « un log in général pour tous les consultants, une
+ * matrice de quel consultant a accès à quel portail ; l'accès sera le numéro de téléphone et on envoie un SMS de
+ * connexion »). Spec : consultant_BO/docs/superpowers/specs/2026-12-12-connexion-commune-design.md.
+ *
+ * COPIE IDENTIQUE dans deux dépôts (comme cles.php) :
+ *   consultant_BO          shared/src/erp_connexion.php   (cockpit, Formation, Commercial, Troop)
+ *   atelier-espace-candidat app/crm/api/lib/erp_connexion.php (CRM)
+ * Vérifiée par shared/bin/tests_connexion.php (cockpit) et tools/check-traduction.sh (CRM) quand les deux dépôts sont
+ * côte à côte. Chaque fonction reçoit sa connexion PDO : ni Db, ni db(), ni réglage d'un autre portail.
+ *
+ * Tables `erp_` (communes à tout l'ERP, base commune) :
+ *   erp_comptes            un consultant : nom, mobile (E.164, unique), e-mail, portails, administrateur, actif
+ *   erp_connexion_codes    un SMS envoyé : empreintes du code et du lien, fin (15 min), essais
+ *   erp_sessions           une session par appareil et par hôte : empreinte du secret du cookie erp_s, fin (24 h)
+ *   erp_tickets            le passage d'un hôte à l'autre : empreinte, fin (60 s), un seul usage
+ *   erp_connexion_essais   les freins (téléphone, adresse IP)
+ *   erp_connexion_reglages telephone_seule (1 = les anciennes connexions du siège sont refusées)
+ */
+
+const ERPC_PORTAILS = ['marketing', 'recrutement', 'formation', 'pilotage', 'agents', 'commercial'];
+const ERPC_COOKIE = 'erp_s';
+const ERPC_SESSION = 86400;   // 24 h
+const ERPC_TICKET = 60;       // 1 min
+
+function erpc_maintenant(int $t = 0): string { return date('Y-m-d H:i:s', $t ?: time()); }
+
+function erpc_schema(PDO $pdo): void
+{
+    static $fait = [];
+    $k = spl_object_id($pdo);
+    if (isset($fait[$k])) { return; }
+    $lite = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
+    $id = $lite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY';
+    $fin = $lite ? '' : ' DEFAULT CHARSET=utf8mb4';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_comptes (id $id, nom VARCHAR(120) NOT NULL DEFAULT '',
+        telephone VARCHAR(20) NOT NULL UNIQUE, email VARCHAR(190) NOT NULL DEFAULT '', portails VARCHAR(255) NOT NULL DEFAULT '',
+        admin TINYINT NOT NULL DEFAULT 0, actif TINYINT NOT NULL DEFAULT 1, cree_le DATETIME NULL, cree_par VARCHAR(120) NULL,
+        maj_le DATETIME NULL, maj_par VARCHAR(120) NULL, derniere_connexion DATETIME NULL, dernier_portail VARCHAR(20) NULL)$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_connexion_codes (id $id, compte_id INT NOT NULL, code_hash CHAR(64) NOT NULL,
+        lien_hash CHAR(64) NOT NULL, expire DATETIME NOT NULL, essais INT NOT NULL DEFAULT 0, utilise_le DATETIME NULL,
+        cree_le DATETIME NULL, ip VARCHAR(64) NULL, retour VARCHAR(500) NULL)$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_sessions (id $id, jeton_hash CHAR(64) NOT NULL, compte_id INT NOT NULL,
+        hote VARCHAR(190) NOT NULL DEFAULT '', expire DATETIME NOT NULL, cree_le DATETIME NULL, vu_le DATETIME NULL,
+        ua VARCHAR(255) NULL)$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_tickets (id $id, ticket_hash CHAR(64) NOT NULL UNIQUE, compte_id INT NOT NULL,
+        session_expire DATETIME NOT NULL, expire DATETIME NOT NULL, utilise_le DATETIME NULL)$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_connexion_essais (id $id, cle VARCHAR(80) NOT NULL, quand DATETIME NOT NULL)$fin");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS erp_connexion_reglages (cle VARCHAR(60) NOT NULL PRIMARY KEY,
+        valeur VARCHAR(255) NOT NULL DEFAULT '', maj_le DATETIME NULL, maj_par VARCHAR(120) NULL)$fin");
+    foreach (['erp_sessions' => 'compte_id', 'erp_connexion_codes' => 'compte_id', 'erp_connexion_essais' => 'cle'] as $t => $c) {
+        try { $pdo->exec("CREATE INDEX idx_{$t}_{$c} ON $t ($c)"); } catch (Throwable $e) { /* déjà là */ }
+    }
+    $fait[$k] = true;
+}
+
+/** Un numéro en E.164 (Belgique par défaut : 0471… → +32471…), ou '' s'il n'en a pas la forme. */
+function erpc_telephone(string $t): string
+{
+    $c = preg_replace('/[^\d+]/', '', $t) ?? '';
+    if (str_starts_with($c, '00')) { $c = '+' . substr($c, 2); }
+    elseif (str_starts_with($c, '0')) { $c = '+32' . substr($c, 1); }
+    elseif ($c !== '' && $c[0] !== '+') { $c = '+' . $c; }
+    return preg_match('/^\+\d{8,15}$/', $c) ? $c : '';
+}
+
+function erpc_ligne(?array $r): ?array
+{
+    if (!$r) { return null; }
+    $r['id'] = (int) $r['id'];
+    $r['portails'] = array_values(array_intersect(ERPC_PORTAILS, explode(',', (string) $r['portails'])));
+    $r['admin'] = (int) $r['admin'] === 1;
+    $r['actif'] = (int) $r['actif'] === 1;
+    return $r;
+}
+
+function erpc_compte(PDO $pdo, int $id): ?array
+{
+    erpc_schema($pdo);
+    $st = $pdo->prepare('SELECT * FROM erp_comptes WHERE id = ?');
+    $st->execute([$id]);
+    return erpc_ligne($st->fetch() ?: null);
+}
+
+function erpc_compte_par_tel(PDO $pdo, string $tel): ?array
+{
+    erpc_schema($pdo);
+    $tel = erpc_telephone($tel);
+    if ($tel === '') { return null; }
+    $st = $pdo->prepare('SELECT * FROM erp_comptes WHERE telephone = ?');
+    $st->execute([$tel]);
+    return erpc_ligne($st->fetch() ?: null);
+}
+
+function erpc_permis(?array $compte, string $portail): bool
+{
+    return $compte !== null && !empty($compte['actif']) && in_array($portail, (array) ($compte['portails'] ?? []), true);
+}
+
+/** La fermeture du siège ne joue que si un administrateur actif existe : personne n'est enfermé dehors. */
+function erpc_fermeture(PDO $pdo): bool
+{
+    erpc_schema($pdo);
+    return (int) $pdo->query('SELECT COUNT(*) FROM erp_comptes WHERE admin = 1 AND actif = 1')->fetchColumn() > 0;
+}
+
+function erpc_https(): bool
+{
+    return (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
+function erpc_cookie(string $valeur, int $exp): void
+{
+    if (PHP_SAPI !== 'cli' && !headers_sent()) {
+        setcookie(ERPC_COOKIE, $valeur, ['expires' => $exp, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => erpc_https()]);
+    }
+    if ($valeur === '') { unset($_COOKIE[ERPC_COOKIE]); } else { $_COOKIE[ERPC_COOKIE] = $valeur; }
+}
+
+function erpc_hote(): string { return strtolower(substr((string) ($_SERVER['HTTP_HOST'] ?? ''), 0, 190)); }
+
+/** Ouvre une session sur cet appareil (cookie erp_s), jusqu'à $expire (timestamp). */
+function erpc_session_ouvrir(PDO $pdo, int $compteId, int $expire): void
+{
+    erpc_schema($pdo);
+    $secret = bin2hex(random_bytes(24));
+    $pdo->prepare('INSERT INTO erp_sessions (jeton_hash, compte_id, hote, expire, cree_le, vu_le, ua) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([hash('sha256', $secret), $compteId, erpc_hote(), erpc_maintenant($expire), erpc_maintenant(), erpc_maintenant(),
+            substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255)]);
+    erpc_cookie($pdo->lastInsertId() . '.' . $secret, $expire);
+    $pdo->prepare('UPDATE erp_comptes SET derniere_connexion = ? WHERE id = ?')->execute([erpc_maintenant(), $compteId]);
+}
+
+/** Le compte de la session erp_s (+ session_id, session_expire), ou null : inconnue, expirée, compte inactif. */
+function erpc_session(PDO $pdo): ?array
+{
+    $c = (string) ($_COOKIE[ERPC_COOKIE] ?? '');
+    if (!preg_match('/^(\d{1,12})\.([a-f0-9]{48})$/', $c, $m)) { return null; }
+    erpc_schema($pdo);
+    $st = $pdo->prepare('SELECT * FROM erp_sessions WHERE id = ?');
+    $st->execute([(int) $m[1]]);
+    $s = $st->fetch();
+    if (!$s || !hash_equals((string) $s['jeton_hash'], hash('sha256', $m[2])) || strtotime((string) $s['expire']) <= time()) { return null; }
+    $compte = erpc_compte($pdo, (int) $s['compte_id']);
+    if (!$compte || !$compte['actif']) { return null; }
+    if (strtotime((string) $s['vu_le']) < time() - 300) {
+        $pdo->prepare('UPDATE erp_sessions SET vu_le = ? WHERE id = ?')->execute([erpc_maintenant(), (int) $s['id']]);
+    }
+    return $compte + ['session_id' => (int) $s['id'], 'session_expire' => strtotime((string) $s['expire'])];
+}
+
+/** Ferme la session de cet appareil (et retire le cookie). */
+function erpc_sortir(PDO $pdo): void
+{
+    $s = erpc_session($pdo);
+    if ($s) { $pdo->prepare('DELETE FROM erp_sessions WHERE id = ?')->execute([$s['session_id']]); }
+    erpc_cookie('', time() - 3600);
+}
+
+/** Toutes les sessions d'un consultant (« Se déconnecter partout », compte désactivé). */
+function erpc_sorties(PDO $pdo, int $compteId): int
+{
+    erpc_schema($pdo);
+    $st = $pdo->prepare('DELETE FROM erp_sessions WHERE compte_id = ?');
+    $st->execute([$compteId]);
+    return $st->rowCount();
+}
+
+function erpc_aleatoire(int $octets = 24): string { return rtrim(strtr(base64_encode(random_bytes($octets)), '+/', '-_'), '='); }
+
+/** Un ticket d'une minute pour passer à un autre hôte ; la session qu'il ouvrira finit avec celle d'origine. */
+function erpc_ticket_creer(PDO $pdo, int $compteId, int $sessionExpire): string
+{
+    erpc_schema($pdo);
+    $t = erpc_aleatoire(24);
+    $pdo->prepare('INSERT INTO erp_tickets (ticket_hash, compte_id, session_expire, expire) VALUES (?, ?, ?, ?)')
+        ->execute([hash('sha256', $t), $compteId, erpc_maintenant($sessionExpire), erpc_maintenant(time() + ERPC_TICKET)]);
+    return $t;
+}
+
+/** Consomme un ticket (un seul usage, une minute) : ['compte' => …, 'session_expire' => timestamp], ou null. */
+function erpc_ticket_echanger(PDO $pdo, string $ticket): ?array
+{
+    if (!preg_match('/^[A-Za-z0-9_-]{20,64}$/', $ticket)) { return null; }
+    erpc_schema($pdo);
+    $h = hash('sha256', $ticket);
+    $st = $pdo->prepare('UPDATE erp_tickets SET utilise_le = ? WHERE ticket_hash = ? AND utilise_le IS NULL AND expire > ?');
+    $st->execute([erpc_maintenant(), $h, erpc_maintenant()]);
+    if ($st->rowCount() !== 1) { return null; }
+    $st = $pdo->prepare('SELECT compte_id, session_expire FROM erp_tickets WHERE ticket_hash = ?');
+    $st->execute([$h]);
+    $r = $st->fetch();
+    $compte = $r ? erpc_compte($pdo, (int) $r['compte_id']) : null;
+    $fin = $r ? strtotime((string) $r['session_expire']) : 0;
+    if (!$compte || !$compte['actif'] || $fin <= time()) { return null; }
+    return ['compte' => $compte, 'session_expire' => $fin];
+}
+
+function erpc_reglage(PDO $pdo, string $cle): string
+{
+    erpc_schema($pdo);
+    $st = $pdo->prepare('SELECT valeur FROM erp_connexion_reglages WHERE cle = ?');
+    $st->execute([$cle]);
+    $v = $st->fetchColumn();
+    return $v === false ? '' : (string) $v;
+}
+
+function erpc_reglage_ecrire(PDO $pdo, string $cle, string $valeur, string $par): void
+{
+    erpc_schema($pdo);
+    $pdo->prepare('DELETE FROM erp_connexion_reglages WHERE cle = ?')->execute([$cle]);
+    $pdo->prepare('INSERT INTO erp_connexion_reglages (cle, valeur, maj_le, maj_par) VALUES (?, ?, ?, ?)')
+        ->execute([$cle, $valeur, erpc_maintenant(), $par]);
+}
+
+/** 1 = les anciennes connexions du siège (mot de passe du cockpit, e-mail + mot de passe du CRM) sont refusées. */
+function erpc_telephone_seule(PDO $pdo): bool
+{
+    try { return erpc_reglage($pdo, 'telephone_seule') === '1'; } catch (Throwable $e) { return false; }
+}
