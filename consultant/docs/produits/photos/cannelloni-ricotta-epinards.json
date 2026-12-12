@@ -1,0 +1,21 @@
+{
+  "version": "2026-12-12",
+  "demande": "Sam, 12/12/2026 : « Canneloni ricotta epinard, a mettre online webshop et sur la médiathèque (vérifie le format pour le webshop) », puis « rajoute aussi les info 1 et 2 si pas visible ». Format vérifié : les photos produit du webshop sont des WebP carrés de 1 000 px sur fond gris clair ; la photo reçue est un WebP carré de 1 254 px sur le même fond. Le webshop reçoit la copie de 1 000 px, la médiathèque l'original.",
+  "produits": [
+    {
+      "id": 2110006,
+      "nom": "Cannelloni - ricotta & épinards",
+      "photo_webshop": "consultant/docs/produits/photos/2110006-cannelloni-ricotta-epinards-webshop.webp",
+      "webshop_active": 1,
+      "information_1": "Trois cannelloni à la ricotta et aux épinards, nappés de béchamel et parsemés de parmesan en boutique. Ingrédients : cannelloni (semoule de blé dur, œufs, ricotta, épinards, oignons, lait, beurre, farine de blé, sel, poivre), sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+      "information_2": "Drie cannelloni met ricotta en spinazie, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: cannelloni (harde-tarwegriesmeel, eieren, ricotta, spinazie, uien, melk, boter, tarwebloem, zout, peper), arrabbiatasaus, verse room, bechamel, parmezaan.",
+      "mediatheque": {
+        "fichier": "consultant/docs/produits/photos/2110006-cannelloni-ricotta-epinards.webp",
+        "title": "Cannelloni ricotta & épinards",
+        "description": "Photo produit du webshop : barquette de trois cannelloni ricotta-épinards, béchamel et parmesan gratinés.",
+        "category": "Traiteur",
+        "profile": { "category": "Traiteur", "product_id": 2110006, "usages": ["webshop", "social"] }
+      }
+    }
+  ]
+}
