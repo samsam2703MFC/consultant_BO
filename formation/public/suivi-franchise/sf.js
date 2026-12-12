@@ -6,12 +6,13 @@
  *
  * Deux pages partagent ce noyau et les fichiers d'écran (12/12/2026) : le Suivi franchisé (/suivi-franchise/) et la
  * Formation des candidats (/formation-candidats/, qui les charge en ../suivi-franchise/…). Chaque page déclare AVANT ce
- * fichier window.SF_PAGE = {cle (le dossier de la page), kicker (le rail), titre (le document), defaut (la vue d'arrivée),
+ * fichier window.SF_PAGE = {cle (le dossier de la page), kicker (le rail), titre (le document), designation (« le Suivi
+ * franchisé » : l'écran d'identité, « Ouvrez … depuis le CRM. »), defaut (la vue d'arrivée),
  * groupes: [{titre, ecrans: [vue…]}] (un groupe sans titre = le pied du rail), liens: [{libelle, href | cfg (une adresse
  * de GET /config), externe, ico, absent}] (au pied du rail), compteurs: [vue…]} ; le noyau en tire son rail, son titre,
  * ses compteurs et ses écrans : les vues de ses groupes et celles qui s'y rattachent (ECRANS : dossier et application
  * relèvent de « dossiers »). Une vue enregistrée par un fichier mais absente de la page n'est pas atteignable (vue
- * inconnue ⇒ l'écran par défaut de la page). SF.lien(vue, params) = l'adresse d'un écran, sur cette page (#vue?…) ou sur
+ * inconnue ⇒ l'écran par défaut de la page ; une vue connue de l'AUTRE page ⇒ on y va, location.replace). SF.lien(vue, params) = l'adresse d'un écran, sur cette page (#vue?…) ou sur
  * l'autre (../<page>/#vue?…) : ECRANS dit où vit chaque vue ; un écran n'écrit jamais ce chemin à la main. Même API, même
  * identité (cookie sf_qui, chemin /), mêmes écrans d'état. L'écran affiché est noté sur <body data-vue> (les captures).
  *
@@ -43,7 +44,8 @@
   // Le dossier des fichiers partagés (ce noyau, img/, fonts/…) : ../suivi-franchise/ vu de la Formation des candidats.
   const ICI = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href;
   // La page (SF_PAGE, déclarée par index.html avant ce fichier).
-  const PAGE = Object.assign({ cle: '', kicker: 'Suivi franchisé', titre: 'Suivi franchisé', defaut: 'dossiers', groupes: [], liens: [], compteurs: [] },
+  const PAGE = Object.assign({ cle: '', kicker: 'Suivi franchisé', titre: 'Suivi franchisé', designation: 'le Suivi franchisé', defaut: 'dossiers',
+    groupes: [], liens: [], compteurs: [] },
     window.SF_PAGE || {});
 
   /* --- utilitaires --------------------------------------------------------------------------------------------- */
@@ -132,7 +134,7 @@
   const PAGE_AU_LIEU = 'Le serveur a renvoyé une page au lieu des données (session expirée ou mauvaise adresse) : rechargez la page.';
   // Les trois états de la page : une route qui les rend, une fois la page démarrée, remplace l'écran par l'état.
   const ETATS = {
-    identite: 'Ouvrez le Suivi franchisé depuis le CRM.',
+    identite: 'Ouvrez ' + PAGE.designation + ' depuis le CRM.',
     inactif: 'Le Suivi franchisé n’est pas encore en service.',
     migration: 'Le Suivi franchisé attend la migration des tables (008).',
   };
@@ -299,10 +301,12 @@
     $('page').innerHTML = `<div class="card"><p class="error">${esc(e && e.message ? e.message : e)}</p></div>`;
   }
   // Un écran qui a des changements non enregistrés le dit (SF.retenir) : quitter l'écran (rail, lien, retour du
-  // navigateur) demande alors confirmation ; l'adresse reste sur l'écran tant que la réponse n'est pas « Quitter ».
+  // navigateur) demande alors confirmation ; l'adresse reste sur l'écran tant que la réponse n'est pas « Quitter ». Quitter
+  // la PAGE (un lien vers l'autre page, « Retour au cockpit », recharger, fermer) : la question du navigateur (beforeunload).
   let RETENIR = null;   // () => bool : vrai quand il reste des changements
   let HASH = null;      // l'adresse de l'écran affiché
   function retenir(f) { RETENIR = typeof f === 'function' ? f : null; }
+  window.addEventListener('beforeunload', e => { if (RETENIR && RETENIR()) { e.preventDefault(); e.returnValue = ''; } });
   function route() {
     if (!PRET) return;
     if (RETENIR && HASH !== null && location.hash !== HASH && RETENIR()) {
@@ -319,6 +323,8 @@
     RETENIR = null;
     HASH = location.hash;
     const [v0, qs] = location.hash.replace(/^#\/?/, '').split('?');
+    // Une vue connue qui vit sur l'autre page (un ancien favori : /suivi-franchise/#formation) : on y va, l'écran gardé.
+    if (!ICI_VUES.has(v0) && ECRANS[v0] && ECRANS[v0][3] !== PAGE.cle) { location.replace(lien(v0, qs || '')); return; }
     VUE = ICI_VUES.has(v0) ? v0 : DEFAUT;
     document.body.dataset.vue = VUE;
     while (PILE.length) PILE[PILE.length - 1].fermer();   // une fenêtre ne survit pas à son écran (ni à ses gestionnaires)
@@ -405,6 +411,7 @@
     const corps = document.querySelector('.app__body');
     if (corps) corps.classList.remove('app__body--wide');
     delete document.body.dataset.vue;
+    RETENIR = null;   // l'écran est remplacé : plus rien à retenir
     SF.ACT = {};
     while (PILE.length) PILE[PILE.length - 1].fermer();
     const cockpit = (SF.CFG && SF.CFG.cockpit) || (window.ACCES && window.ACCES.cockpit) || '';

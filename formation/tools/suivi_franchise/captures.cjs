@@ -7,11 +7,13 @@
  * (php -S 127.0.0.1:8080 -t public public/router.php), sème la base du banc (banc.php, à côté), puis ouvre l'adresse
  * signée (Suivi franchisé) et chaque écran de ECRANS, page par page, à 1440 × 1000 — la seconde page SANS ?de= (le
  * cookie sf_qui posé par la première, chemin /). Échoue (code ≠ 0) à la première erreur JavaScript de la page, à une
- * requête d'API ≥ 400 non attendue, à un fichier de la page (feuille, noyau, écran, police…) en erreur, à un écran resté
- * sur « Chargement… » plus de 5 s, à un écran de ECRANS encore « Écran à venir. » ou remplacé par l'écran par défaut de
- * sa page (vue absente de la page), et à un lien d'un écran (rail compris) vers un écran d'une des deux pages qui n'y
- * mène pas (chaque cible est ouverte à son tour). Cas à part : sans identité (ni ?de= ni cookie) ⇒ l'écran « Ouvrez le
- * Suivi franchisé depuis le CRM », avec le lien « CRM — recrutement ↗ » (l'adresse que le banc pose), sur les deux
+ * requête d'API ≥ 400 non attendue, à un fichier de la page (feuille, noyau, écran, police…) en erreur ou servi en HTML
+ * (un .css, .js ou .png absent auquel une page répond), à un écran resté sur « Chargement… » plus de 5 s, à un écran
+ * de ECRANS encore « Écran à venir. » ou remplacé par l'écran par défaut de sa page (vue absente de la page), à un lien
+ * d'un écran (rail compris, replis dépliés) vers un écran d'une des deux pages qui n'y mène pas (chaque cible est
+ * ouverte à son tour), à une vue de l'autre page qui n'y mène pas, et à une sortie de la page avec des changements non
+ * enregistrés sans question du navigateur (beforeunload). Cas à part : sans identité (ni ?de= ni cookie) ⇒ l'écran
+ * « Ouvrez <la page> depuis le CRM », avec le lien « CRM — recrutement ↗ » (l'adresse que le banc pose), sur les deux
  * pages ; sf.actif = '0' ⇒ l'écran « pas encore en service ». Le serveur PHP est arrêté quoi qu'il arrive. Les PNG vont
  * dans formation/docs/maquettes/suivi-franchise/captures/.
  *
@@ -81,6 +83,10 @@ async function surveiller(page, attendus, fautes) {
   page.on('response', r => {
     const u = r.url();
     if (r.status() >= 400 && u.startsWith(BASE) && !u.includes('/api/cockpit/')) { fautes.push(`fichier ${r.status()} : ${new URL(u).pathname}`); return; }   // la garde, une feuille, une police…
+    // Une feuille, un script ou une image servi en HTML : le fichier manque et une page (index.html) a répondu à sa place.
+    if (u.startsWith(BASE) && /\.(css|js|png)$/i.test(new URL(u).pathname) && /text\/html/i.test(r.headers()['content-type'] || '')) {
+      fautes.push(`fichier servi en HTML (absent) : ${new URL(u).pathname}`); return;
+    }
     if (!u.includes('/api/cockpit/') || r.status() < 400) return;
     const chemin = new URL(u).pathname.replace(/^.*\/api\/cockpit/, '');
     if (!attendus.some(a => a.status === r.status() && chemin.startsWith(a.chemin))) fautes.push(`API ${r.status()} non attendue : ${chemin}`);
@@ -219,6 +225,35 @@ async function main() {
       verifier(`lien ${k}`);
     }
     console.log(`  ok  ${cibles.size} liens vers un écran des deux pages`);
+
+    // 3 ter. Une vue de l'AUTRE page ouverte ici (un ancien favori) mène à l'autre page, l'écran et ses paramètres gardés.
+    for (const [de, h, vers] of [['/suivi-franchise/', '#formation', '/formation-candidats/'], ['/formation-candidats/', '#dossier?id={Camille Banc}', '/suivi-franchise/']]) {
+      const quoi = `${de}${h} (vue de ${vers})`;
+      await page.goto(`${BASE}${de}${resoudre(h)}`, { waitUntil: 'networkidle' });
+      await page.waitForURL(u => new URL(u).pathname === vers, { timeout: 5000 }).catch(() => fautes.push(`${quoi} : ne mène pas à ${vers} (${page.url()})`));
+      verifier(quoi);
+      await pageServie(page, vers);
+      await charge(page, quoi);
+      if (new URL(page.url()).hash !== resoudre(h)) fautes.push(`${quoi} : l’écran n’est pas gardé (${page.url()})`);
+      await ecranAffiche(page, quoi, vueDe(h), fautes);
+      verifier(quoi);
+    }
+    console.log('  ok  vue de l’autre page ⇒ l’autre page');
+
+    // 3 quater. Des changements non enregistrés (Régler l'application) : quitter la PAGE par un lien du rail demande
+    // confirmation au navigateur (beforeunload) ; refusée, on reste.
+    await page.goto(`${BASE}/suivi-franchise/${resoudre('#application?id={Camille Banc}')}`, { waitUntil: 'networkidle' });
+    await charge(page, 'quitter la page (application)');
+    await page.fill('#aa-nom', 'Nom changé par les captures');
+    let question = null;
+    page.once('dialog', d => { question = d.type(); d.dismiss().catch(() => {}); });
+    await page.click('#rail a[href$="/formation-candidats/"]');
+    await page.waitForTimeout(1000);
+    if (question !== 'beforeunload') fautes.push('quitter la page avec des changements : pas de question du navigateur (beforeunload)');
+    if (new URL(page.url()).pathname !== '/suivi-franchise/') fautes.push('quitter la page avec des changements : la page a été quittée sans confirmation');
+    verifier('quitter la page avec des changements');
+    page.on('dialog', d => { if (d.type() === 'beforeunload') d.accept().catch(() => {}); });
+    console.log('  ok  quitter la page avec des changements ⇒ beforeunload');
     await ctx.close();
 
     // 3 bis. Sans identité : ni ?de= ni cookie (le serveur de développement est en accès « ouvert », sans mot de passe).
@@ -228,7 +263,9 @@ async function main() {
       await surveiller(p2, [{ status: 401, chemin: '/formation/suivi-franchise/qui' }], fautes);
       await p2.goto(`${BASE}${chemin}`, { waitUntil: 'networkidle' });
       await charge(p2, `${chemin} sans identité`);
-      if (!(await p2.getByText('Ouvrez le Suivi franchisé depuis le CRM.').count())) fautes.push(`${chemin} sans identité : l’écran d’identité n’est pas affiché`);
+      // Le texte nomme la page affichée.
+      const texte = chemin === '/formation-candidats/' ? 'Ouvrez la Formation des candidats depuis le CRM.' : 'Ouvrez le Suivi franchisé depuis le CRM.';
+      if (!(await p2.getByText(texte).count())) fautes.push(`${chemin} sans identité : l’écran « ${texte} » n’est pas affiché`);
       if (await p2.locator('#rail .sidebar__item').count()) fautes.push(`${chemin} sans identité : le rail des écrans est affiché`);
       // Le banc a posé une adresse du CRM : GET /config (servie sans identité) la donne, l'écran porte le lien.
       await p2.waitForSelector('.sf-etat a[href="https://crm.banc.invalid/"]', { timeout: 3000 })

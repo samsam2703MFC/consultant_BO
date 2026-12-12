@@ -1064,8 +1064,8 @@ function cdn_passe(bool $force = false): array
         if ($retards) {
             $bilan['retards'] += count($retards);
             $lignes = array_map(fn ($p) => '• ' . $p['titre'] . ' — prévu le ' . date('d/m/Y', strtotime((string) max($p['rec'] ?: [$p['date']]))) . ' (' . cdn_resp_libelle($p) . ')', $retards);
-            // Le lien mène à l'écran du countdown dans le cockpit (Suivi franchisé).
-            $url = sf_cockpit_url('suivi-franchise/#/countdown/' . $pr['id']);
+            // Le lien mène à l'écran du countdown de la page Suivi franchisé (#taches?id=<id> : sf.js, SF.lien).
+            $url = sf_cockpit_url('suivi-franchise/#taches?id=' . (int) $pr['id']);
             $corps = "Countdown « {$pr['nom']} » — " . count($retards) . " point" . (count($retards) > 1 ? 's passent' : ' passe') . " en retard :\n\n" . implode("\n", $lignes)
                 . (preg_match('#^https?://#', $url) ? "\n\nOuvrir le countdown : $url" : '');
             foreach (array_filter(array_map('trim', explode(',', (string) (setting('lead_mail_to') ?: 'franchise@atelierby.be'))), fn ($a) => filter_var($a, FILTER_VALIDATE_EMAIL)) as $dest) {

@@ -510,7 +510,10 @@ $n0 = count(Smtp::$envoyes);
 $ps = SuiviFranchise\cdn_passe(true);
 $v('porté : cdn_passe actif', !array_key_exists('actif', $ps) && ($ps['passe'] ?? false) === true && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_notifs')['n'] > 0);
 $mail = Smtp::$envoyes[$n0] ?? null;
-$v('porté : e-mail « en retard » vers la page du cockpit', $mail !== null && str_contains($mail['h'], 'https://cockpit.test/consulant_bo/suivi-franchise/#/countdown/' . $c1['id']));
+// L'écran du countdown de la page (#taches?id=<id>, sf.js) : « #/countdown/… » n'y est pas un écran (l'écran par défaut).
+$v('porté : e-mail « en retard » vers l\'écran du countdown de la page (#taches?id=)', $mail !== null
+    && str_contains($mail['h'], 'href="https://cockpit.test/consulant_bo/suivi-franchise/#taches?id=' . $c1['id'] . '"')
+    && !str_contains($mail['h'], '#/'), json_encode($mail['h'] ?? null));
 $v('porté : e-mail « en retard » à lead_mail_to du CRM (GET equipe → reglages)', $mail !== null && $mail['a'] === 'equipe@x.be', json_encode($mail['a'] ?? null));
 $v('porté : setting() lit lead_mail_to / franchiseur_representant au CRM, pas en « sf.* »', SuiviFranchise\setting('lead_mail_to') === 'equipe@x.be' && SuiviFranchise\setting('franchiseur_representant') === 'Madame X'
     && !isset($GLOBALS['REGL']['sf.lead_mail_to']));

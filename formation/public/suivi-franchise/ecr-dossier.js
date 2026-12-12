@@ -305,7 +305,9 @@
     const h = '<div class="sf-h3">Formateurs de ce dossier</div>';
     if (!S.fo) return h + (S.foErr ? `<p class="error">${esc(S.foErr)}</p>` : '<div class="vide">Chargement…</div>');
     const blocs = (S.fo.cand && S.fo.cand.blocs) || [];
-    if (!blocs.length) return h + '<div class="vide">Pas de formation suivie pour ce dossier.</div>';
+    // L'écran Formateurs vit sur la page Formation des candidats (SF.lien : ../formation-candidats/#formateurs).
+    const tous = `<a class="linklike sf-d-lien" href="${SF.lien('formateurs')}">Formateurs ›</a>`;
+    if (!blocs.length) return h + '<div class="vide">Pas de formation suivie pour ce dossier.</div>' + tous;
     // Les blocs qui se suivent avec le même formateur : une ligne (« Blocs 1-6 »).
     const groupes = [];
     blocs.forEach(b => {
@@ -318,7 +320,7 @@
       const bouton = !g.nom ? '<span class="sf-tr-b"></span>'
         : `<button type="button" class="btn btn--icon sf-tr-b" data-a="formateur" data-nom="${esc(g.nom)}"${g.email ? ` title="Envoyer son lien à ${esc(g.email)}"` : ' disabled title="Aucune adresse e-mail pour ce formateur."'} aria-label="Envoyer son lien à ${esc(g.nom)}">${ICO_MAIL}</button>`;
       return `<div class="sf-tr"><span class="sf-tr-d">${esc(lib)}</span><span class="sf-tr-x">${g.nom ? esc(g.nom) : '<span class="sf-or">à désigner</span>'}${sous ? `<small>${esc(sous)}</small>` : ''}</span>${bouton}</div>`;
-    }).join('');
+    }).join('') + tous;
   }
 
   /* --- le rendu -------------------------------------------------------------------------------------------------- */

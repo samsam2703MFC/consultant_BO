@@ -5,12 +5,12 @@
  *
  * /api/cockpit/*, /formation/api/cockpit/*, /commercial/api/cockpit/*, /suivi-franchise/api/cockpit/*,
  * /formation-candidats/api/cockpit/*  → API REST
- * /commercial/assets/*, /suivi-franchise/assets/*, /formation-candidats/assets/*  → le dossier assets/ du site (la garde des portails), seulement un
- *                   fichier qui y est vraiment (un chemin avec « .. » refusé) ; sinon 404
+ * /commercial/assets/*, /suivi-franchise/assets/*, /formation-candidats/assets/*  → le dossier assets/ du site (la garde
+ *                   des portails), seulement un fichier qui y est vraiment (un chemin avec « .. » refusé) ; sinon 404
  * /api/v1/erp/dimona/* et /hr/api/v1/erp/dimona/* → API du module RH (public/api/hr)
  * fichiers réels  → servis tels quels
  * dossier avec son index.html (tablette/, planogramme/…) → cet index.html
- * fichier absent sous tablette/, formation/ ou uploads/ → 404, comme le .htaccess
+ * fichier absent sous tablette/, formation/, uploads/, suivi-franchise/ ou formation-candidats/ → 404, comme le .htaccess
  * tout le reste   → index.html (SPA)
  */
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
@@ -69,7 +69,9 @@ if ($uri !== '/' && is_dir($site . $uri) && is_file(rtrim($site . $uri, '/') . '
     }
     return false; // le serveur intégré sert l'index.html du dossier
 }
-if (preg_match('#^/(tablette|formation|uploads|assistant/uploads)(/|$)#', $uri)) {
+// Le Suivi franchisé et la Formation des candidats (12/12/2026) : un fichier absent rend un 404, jamais le shell du
+// cockpit en 200 (comme le .htaccess du site).
+if (preg_match('#^/(tablette|formation|uploads|assistant/uploads|suivi-franchise|formation-candidats)(/|$)#', $uri)) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'Fichier absent';

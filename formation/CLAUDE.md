@@ -67,6 +67,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Renouvellements ; « Régler l'application » et Équipes des magasins restent au Suivi franchisé. Chaque page déclare
   `window.SF_PAGE` (son rail, ses écrans, ses liens, ses compteurs) avant `sf.js` ; un écran pointe vers un autre par
   `SF.lien(vue, params)` (`#vue?…` sur la même page, `../<page>/#vue?…` sur l'autre : le noyau sait où vit chaque vue,
-  `ECRANS` de `sf.js`), jamais un chemin écrit à la main.
+  `ECRANS` de `sf.js`), jamais un chemin écrit à la main ; une vue de l'autre page ouverte ici (un ancien favori) y mène
+  (`location.replace`). Des changements non enregistrés (`SF.retenir`) protègent aussi la sortie de la page (beforeunload).
 - **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`,
   `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).
