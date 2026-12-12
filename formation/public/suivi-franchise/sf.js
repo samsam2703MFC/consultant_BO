@@ -9,7 +9,10 @@
  * absente ⇒ « … attend la migration des tables (008). » ; sf.actif ≠ '1' ⇒ « … n'est pas encore en service. » (aucune
  * autre route appelée) ; sinon le rail et l'écran de l'adresse (#vue?cle=val, défaut #dossiers).
  *
- * Chaque fichier d'écran (ecr-*.js, chargé après celui-ci) s'enregistre : SF.vue('dossiers', params => { … }).
+ * Chaque fichier d'écran (ecr-*.js, chargé après celui-ci) s'enregistre : SF.vue('dossiers', params => { … }) ;
+ * SF.vue(nom, fn, {large: true}) = une surface de travail (.app__body--wide : sans le plafond de lecture de 1180 px).
+ * Rendu périmé : chaque passage de route() (et chaque état) avance la génération ; un écran qui attend une réponse note
+ * SF.gen() avant l'appel et n'écrit #page que si SF.encore(gen) (l'utilisateur n'est pas passé à un autre écran).
  * Un écran pose son en-tête (SF.entete), remplit #page, puis ses gestionnaires dans SF.ACT (boutons data-a="nom",
  * listes data-c="nom" ; remis à zéro à chaque écran). data-a="aller" data-v="dossier?id=3" change d'écran.
  * Règle de la délégation : data-a / data-c marchent dans la page ET dans le contenu d'une fenêtre SF.modale (mêmes
@@ -166,10 +169,14 @@
   const VUES = {};
   let PRET = false;       // la page a démarré (identité, migration, service) : le routage est ouvert
   let VUE = 'dossiers';
+  let GEN = 0;          // la génération de l'écran affiché (route, état)
+  const LARGES = {};    // les vues « surface de travail »
   let QUI = null;
   let COMPTEURS = {};
 
-  function vue(nom, fn) { VUES[nom] = fn; }
+  function vue(nom, fn, o) { VUES[nom] = fn; LARGES[nom] = !!(o && o.large); }
+  const gen = () => GEN;
+  const encore = g => g === GEN;
   function aller(hash) {
     const h = String(hash || '').replace(/^#/, '');
     if (location.hash.replace(/^#/, '') === h) route(); else location.hash = h;
@@ -186,13 +193,15 @@
     rail();
     SF.ACT = {};
     const corps = document.querySelector('.app__body');
-    if (corps) corps.scrollTop = 0;
+    if (corps) { corps.scrollTop = 0; corps.classList.toggle('app__body--wide', !!LARGES[VUE]); }
+    const g = ++GEN;
+    const erreurSiActuel = e => { if (g === GEN) erreurEcran(e); };
     const [kicker, titre] = ECRANS[VUE];
     const fn = VUES[VUE];
     if (!fn) { entete(kicker, titre, ''); $('page').innerHTML = '<div class="vide">Écran à venir.</div>'; return; }
     entete(kicker, titre, '');
     $('page').innerHTML = '<div class="vide">Chargement…</div>';
-    try { const r = fn(new URLSearchParams(qs || '')); if (r && typeof r.catch === 'function') r.catch(erreurEcran); } catch (e) { erreurEcran(e); }
+    try { const r = fn(new URLSearchParams(qs || '')); if (r && typeof r.catch === 'function') r.catch(erreurSiActuel); } catch (e) { erreurSiActuel(e); }
   }
 
   /* --- le rail ------------------------------------------------------------------------------------------------- */
@@ -256,6 +265,9 @@
   /* --- les états (pas d'identité, module éteint, migration absente, panne) ------------------------------------- */
   function etat(code, texte, lien) {
     PRET = false;
+    GEN++;
+    const corps = document.querySelector('.app__body');
+    if (corps) corps.classList.remove('app__body--wide');
     SF.ACT = {};
     while (PILE.length) PILE[PILE.length - 1].fermer();
     const cockpit = (SF.CFG && SF.CFG.cockpit) || (window.ACCES && window.ACCES.cockpit) || '';
@@ -322,7 +334,7 @@
   window.addEventListener('hashchange', route);
 
   const SF = window.SF = {
-    API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs,
+    API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs, gen, encore,
     ACT: {}, CFG: null,
   };
   // Les écrans (ecr-*.js) se chargent après ce fichier ; la page démarre quand tout est là et que la garde l'a montrée.

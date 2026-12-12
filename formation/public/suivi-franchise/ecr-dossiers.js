@@ -20,6 +20,8 @@
   const cel = (k, html, cls) => `<span class="sf-c${cls ? ' ' + cls : ''}" style="width:${larg(k)}px">${html}</span>`;
   const st = (txt, ton, titre) => `<span class="sf-st sf-st--${ton}"${titre ? ` title="${esc(titre)}"` : ''}>${esc(txt)}</span>`;
   const pluriel = (n, un, plus) => n + ' ' + (n > 1 ? plus : un);
+  /** Pour la recherche : minuscules, sans accents. */
+  const plat = t => String(t || '').toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
   /** La couleur de l'étape (#rgb ou #rrggbb, posée dans les réglages) ; sinon le vert de la phase Formation. */
   function teinte(c) {
@@ -57,7 +59,7 @@
     return `<a class="sf-ligne is-lien" href="#dossier?id=${+d.id}">`
       + cel('nom', `<span class="sf-nom">${esc(d.nom)}</span><small class="sf-mut">${esc(d.ville || '—')}</small>`, 'sf-c--deux')
       + cel('signe', esc(SF.fDc(d.signeLe)))
-      + cel('ouv', ouv) + cel('etape', etape) + cel('cd', countdown) + cel('fo', formation) + cel('ex', examen) + cel('app', application, 'sf-petit')
+      + cel('ouv', ouv) + cel('etape', etape) + cel('cd', countdown) + cel('fo', formation) + cel('ex', examen) + cel('app', application, 'sf-petit sf-app')
       + `<span class="sf-c--reste sf-petit sf-prochaine"${d.prochaine ? ` title="${esc(d.prochaine)}"` : ''}>${d.prochaine ? esc(d.prochaine) : '<span class="sf-mut">—</span>'}</span></a>`;
   }
 
@@ -75,31 +77,42 @@
       + '</div></section>';
   }
 
+  /** L'adresse de la liste : le filtre et la recherche (gardée d'un filtre à l'autre). */
+  const hashDossiers = (filtre, q) => 'dossiers?filtre=' + filtre + (q.trim() ? '&q=' + encodeURIComponent(q.trim()) : '');
+
   SF.vue('dossiers', params => {
     const filtre = FILTRES.some(f => f[0] === params.get('filtre')) ? params.get('filtre') : 'encours';
+    const g = SF.gen();
     return SF.api('GET', '/dossiers?filtre=tous').then(r => {
       SF.compteurs(r.compteurs);
+      if (!SF.encore(g)) return;
       const tous = r.dossiers || [];
       const garde = FILTRES.find(f => f[0] === filtre)[2];
       const liste = tous.filter(garde);
       SF.entete('Ouvertures', 'Dossiers en ouverture',
         '<input type="search" class="sf-recherche" id="sf-q" placeholder="Rechercher…" title="Un franchisé, une ville" aria-label="Rechercher un franchisé, une ville">'
         + `<div class="seg" role="tablist">${FILTRES.map(([k, l, g]) =>
-          `<button type="button" class="${k === filtre ? 'is-on' : ''}" data-a="aller" data-v="dossiers?filtre=${k}" aria-pressed="${k === filtre}">${esc(l)} <span class="sf-seg-n">${tous.filter(g).length}</span></button>`).join('')}</div>`);
-      const tete = `<div class="sf-tete">${COLS.map(([k, l]) => cel(k, esc(l))).join('')}<span class="sf-c--reste" title="Prochaine action">Prochaine action</span></div>`;
+          `<button type="button" class="${k === filtre ? 'is-on' : ''}" data-a="filtre" data-f="${k}" aria-pressed="${k === filtre}">${esc(l)} <span class="sf-seg-n">${tous.filter(g).length}</span></button>`).join('')}</div>`);
+      const tete = `<div class="sf-tete">${COLS.map(([k, l]) => cel(k, esc(l))).join('')}<span class="sf-c--reste">Prochaine action</span></div>`;
       document.getElementById('page').innerHTML = kpis(r.kpi || {}, r.compteurs)
         + `<section class="card sf-liste"><div class="sf-defile">${tete}<div id="sf-lignes"></div></div></section>`;
       const lignes = document.getElementById('sf-lignes');
       const montrer = q => {
-        const n = q.trim().toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '');
-        const vus = n ? liste.filter(d => (d.nom + ' ' + (d.ville || '')).toLocaleLowerCase('fr').normalize('NFD').replace(/[̀-ͯ]/g, '').includes(n)) : liste;
+        const n = plat(q.trim());
+        const vus = n ? liste.filter(d => plat(d.nom + ' ' + (d.ville || '')).includes(n)) : liste;
         lignes.innerHTML = vus.length ? vus.map(ligne).join('') : '<div class="vide">Aucun dossier.</div>';
       };
       const champ = document.getElementById('sf-q');
-      champ.addEventListener('input', () => montrer(champ.value));
-      montrer('');
+      champ.value = params.get('q') || '';
+      // La recherche va dans l'adresse sans relancer l'écran (replaceState ne déclenche pas hashchange).
+      champ.addEventListener('input', () => {
+        montrer(champ.value);
+        history.replaceState(history.state, '', '#' + hashDossiers(filtre, champ.value));
+      });
+      SF.ACT.filtre = b => SF.aller(hashDossiers(b.dataset.f, champ.value));
+      montrer(champ.value);
     });
-  });
+  }, { large: true });
 
   /* --- Agenda des ouvertures ----------------------------------------------------------------------------------- */
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -110,7 +123,9 @@
 
   SF.vue('agenda', params => {
     const demande = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('mois') || '') ? params.get('mois') : '';
+    const g = SF.gen();
     return SF.api('GET', '/agenda' + (demande ? '?mois=' + demande : '')).then(r => {
+      if (!SF.encore(g)) return;
       const [a, m] = String(r.mois).split('-').map(Number);
       const n = new Date();
       const ceMois = n.getFullYear() + '-' + deux(n.getMonth() + 1);
@@ -121,7 +136,7 @@
       (r.ouvertures || []).forEach(o => ajouter(o.date,
         `<a class="sf-ag-ouv" href="#dossier?id=${+o.dossierId}">Ouverture · ${esc(o.ville || o.nom)}</a>`, `Ouverture · ${o.nom}`));
       (r.points || []).forEach(p => ajouter(p.date,
-        `<a class="sf-ag-pt${p.retard ? ' is-retard' : ''}${p.statut === 'done' ? ' is-fait' : ''}" href="#dossier?id=${+p.dossierId}" title="${esc(p.nom + ' · ' + p.titre + (p.retard ? ' · en retard' : p.statut === 'done' ? ' · fait' : ''))}">${esc(p.titre)}</a>`,
+        `<a class="sf-ag-pt${p.retard ? ' is-retard' : ''}${p.statut === 'done' ? ' is-fait' : ''}" href="#dossier?id=${+p.dossierId}" title="${esc(p.nom + ' · ' + p.titre + (p.retard ? ' · en retard' : p.statut === 'done' ? ' · fait' : ''))}">${esc((p.ville || p.nom) + ' · ' + p.titre)}</a>`,
         `${p.nom} · ${p.titre}`));
       const premier = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;   // lundi = 0
       const nb = new Date(Date.UTC(a, m, 0)).getUTCDate();
@@ -144,5 +159,5 @@
         + (vide ? '<span class="sf-mut sf-petit">Rien ce mois-ci.</span>' : '') + '</div>'
         + `<div class="sf-ag-grille">${JOURS.map(j => `<div class="sf-ag-tete">${j}</div>`).join('')}${cases}</div></section>`;
     });
-  });
+  }, { large: true });
 })();

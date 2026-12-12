@@ -1544,7 +1544,7 @@ $r = sfRoute('GET', '/formation/suivi-franchise/agenda?mois=2027-02');
 $v('agenda : l’ouverture du mois', in_array('Karim Benali', array_column($r['ouvertures'], 'nom'), true) && $r['mois'] === '2027-02'
     && ($r['ouvertures'][0] ?? null) === ['dossierId' => $idKarim, 'nom' => 'Karim Benali', 'ville' => 'Dour', 'date' => '2027-02-11'] && count($r['ouvertures']) === 1, json_encode($r['ouvertures']));
 $pa = array_values(array_filter($r['points'], fn ($p) => $p['titre'] === 'Point A'))[0] ?? null;
-$v('agenda : les points du mois, sans « Pas nécessaire », sans le jalon d’ouverture', $pa !== null && $pa['dossierId'] === $idKarim && $pa['nom'] === 'Karim Benali' && $pa['date'] === '2027-02-03'
+$v('agenda : les points du mois, sans « Pas nécessaire », sans le jalon d’ouverture', $pa !== null && $pa['dossierId'] === $idKarim && $pa['nom'] === 'Karim Benali' && ($pa['ville'] ?? null) === 'Dour' && $pa['date'] === '2027-02-03'
     && $pa['statut'] === 'todo' && $pa['retard'] === false && !in_array('Point NA', array_column($r['points'], 'titre'), true) && !in_array('J', array_column($r['points'], 'type'), true)
     && array_filter($r['points'], fn ($p) => $p['date'] < '2027-02-01' || $p['date'] > '2027-02-28') === [], json_encode($pa));
 $r = sfRoute('GET', '/formation/suivi-franchise/agenda?mois=2020-01');

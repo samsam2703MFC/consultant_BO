@@ -349,9 +349,9 @@ function sf_etape_fichier_servir(array $f): void
 
 /**
  * GET /agenda?mois=AAAA-MM : les ouvertures du mois et les points du countdown datés dans le mois (occurrences d'un point
- * récurrent comprises), des countdowns non archivés reliés à un dossier (par le nom). Sans les points « Pas nécessaire »
- * (`na`) ni le jalon d'ouverture (type J : c'est l'ouverture). `retard` : pas fait et sa dernière date passée (la règle de
- * cdn_projets). Mois illisible = le mois courant (Bruxelles).
+ * récurrent comprises ; chaque point porte la ville de son dossier), des countdowns non archivés reliés à un dossier (par
+ * le nom). Sans les points « Pas nécessaire » (`na`) ni le jalon d'ouverture (type J : c'est l'ouverture). `retard` : pas
+ * fait et sa dernière date passée (la règle de cdn_projets). Mois illisible = le mois courant (Bruxelles).
  */
 function sf_agenda(string $mois): array
 {
@@ -380,7 +380,7 @@ function sf_agenda(string $mois): array
             $retard = $o['statut'] !== 'done' && max($dates) < $auj;
             foreach ($dates as $date) {
                 if (substr((string) $date, 0, 7) !== $mois) { continue; }
-                $points[] = ['dossierId' => (int) $d['id'], 'nom' => (string) $d['nom'], 'date' => (string) $date, 'titre' => $o['titre'], 'type' => $o['type'],
+                $points[] = ['dossierId' => (int) $d['id'], 'nom' => (string) $d['nom'], 'ville' => (string) ($d['ville'] ?? ''), 'date' => (string) $date, 'titre' => $o['titre'], 'type' => $o['type'],
                     'statut' => $o['statut'], 'retard' => $retard];
             }
         }

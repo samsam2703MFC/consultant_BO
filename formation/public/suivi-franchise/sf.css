@@ -68,12 +68,12 @@
 a.sf-ligne { color: inherit; text-decoration: none; }
 a.sf-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #sf-lignes .sf-ligne:first-child { border-top: 0; }
-.sf-c { font-size: 12px; color: var(--muted-2); }
-.sf-tete .sf-c { font-size: inherit; color: inherit; }
-.sf-c--deux { display: flex; flex-direction: column; justify-content: center; }
+.sf-liste .sf-ligne .sf-c { font-size: 12px; color: var(--muted-2); }
+.sf-liste .sf-ligne .sf-app { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* « PIN pas envoyé » sur une ligne (85 px dans 92) */
+.sf-liste .sf-c--deux { display: flex; flex-direction: column; justify-content: center; }
 .sf-nom { color: var(--ink); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sf-c--deux small { font-size: 11px; }
-.sf-j { color: var(--ink); font-size: 13px; font-weight: 700; }
+.sf-liste .sf-c--deux small { font-size: 11px; }
+.sf-j { color: var(--ink); font-size: 13px; }
 .sf-etape { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; white-space: nowrap; overflow: hidden; }
 .sf-etape__n { flex: 0 0 auto; }
 .sf-etape__nom { overflow: hidden; text-overflow: ellipsis; }
@@ -105,5 +105,5 @@ a.sf-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -2p
 .sf-ag-pt.is-fait { color: var(--faint); }
 .sf-ag-plus { padding: 0 6px; font-size: 11px; color: var(--muted); cursor: default; }
 .sf-prochaine { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--ink); }
-.sf-tete > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-liste .sf-tete > .sf-c { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #sf-lignes .sf-ligne { padding-top: 6px; padding-bottom: 6px; }
