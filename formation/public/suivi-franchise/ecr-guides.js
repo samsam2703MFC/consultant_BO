@@ -116,17 +116,19 @@
   /** L'examen théorique d'un dossier (questions du portail de formation, passé dans l'application) : état et geste. */
   function theorique(d, i) {
     const th = d.theorique;
-    if (!th) return bd('—', 'neutre');
-    if (!th.banque) return bd('questions illisibles', 'neutre', 'Le portail de formation ne rend pas les questions pour le moment.');
-    if (th.reussi) return bd('✓ réussi le ' + jm(th.reussiLe), 'ok', 'Réussi le ' + SF.fD(th.reussiLe));
+    // Chaque état dans la même case de 112 px d'une ligne à l'autre (badge, ou « Ouvrir l’examen »), le bouton à côté.
+    const cas = html => `<span class="sf-ex-th">${html}</span>`;
+    if (!th) return cas(bd('—', 'neutre'));
+    if (!th.banque) return cas(bd('questions illisibles', 'neutre', 'Le portail de formation ne rend pas les questions pour le moment.'));
+    if (th.reussi) return cas(bd('✓ réussi le ' + jm(th.reussiLe), 'ok', 'Réussi le ' + SF.fD(th.reussiLe)));
     if (!th.ouvert) {
-      return `<button type="button" class="btn btn--sm" data-a="ouvrirEx" data-i="${i}" data-f="ox:${i}" title="L’examen final s’ouvre dans l’application du candidat (onglet Compétences › Examen théorique). L’entraînement, lui, est libre.">Ouvrir l’examen</button>`;
+      return cas(`<button type="button" class="btn btn--sm sf-ex-ouvrir" data-a="ouvrirEx" data-i="${i}" data-f="ox:${i}" title="L’examen final s’ouvre dans l’application du candidat (onglet Compétences › Examen théorique). L’entraînement, lui, est libre.">Ouvrir l’examen</button>`);
     }
     const epuise = th.essaisFaits >= th.essais;
-    const tip = (th.aRefaire || []).length ? 'À refaire : ' + th.aRefaire.join(', ') : '';
-    if (!epuise) return bd(th.essaisFaits ? `essai ${th.essaisFaits}/${th.essais} · ${th.aRefaire.length} à refaire` : 'ouvert · à passer', 'or', tip);
-    return `<span class="sf-ex-th">${bd(`${th.essaisFaits}/${th.essais} essais ratés`, 'ko', tip)}`
-      + `<button type="button" class="btn btn--sm" data-a="essaiEx" data-i="${i}" data-f="ex:${i}" title="Après l’entretien avec le formateur : un essai de plus, sur les thèmes à refaire.">＋ 1 essai</button></span>`;
+    const txt = th.essaisFaits ? `essai ${th.essaisFaits}/${th.essais} · ${(th.aRefaire || []).length} à refaire` : 'ouvert · à passer';
+    const tip = [txt, (th.aRefaire || []).length ? 'À refaire : ' + th.aRefaire.join(', ') : ''].filter(Boolean).join(' — ');
+    return cas(bd(txt, epuise ? 'ko' : 'or', tip)
+      + (epuise ? `<button type="button" class="btn btn--sm" data-a="essaiEx" data-i="${i}" data-f="ex:${i}" title="Après l’entretien avec le formateur : un essai de plus, sur les thèmes à refaire.">＋ 1 essai</button>` : ''));
   }
   /** Ce qui reste à faire (les raisons que le CRM disait au survol). */
   function reste(d) {
@@ -198,8 +200,7 @@
         ? `<div class="sf-tete sf-ex-pt">${col(150, 'Passage')}<span class="sf-c--reste">Thèmes</span>${col(124, 'Commencé')}${col(124, 'Terminé')}${col(96, 'Résultat')}</div>${lignes}`
         : '<div class="sf-mut sf-petit sf-ex-lect">Aucun passage.</div>') + '</div>';
   }
-  function lirePassages(nom) {
-    const st = X;
+  function lirePassages(st, nom) {
     st.passages[nom] = { lecture: true };
     return SF.api('GET', '/examens/dossier?prospect=' + encodeURIComponent(nom)).then(r => { st.passages[nom] = { etat: r.etat, passages: r.passages || [] }; },
       e => { st.passages[nom] = { erreur: 'Les passages n’ont pas pu être lus : ' + dire(e) }; });
@@ -219,19 +220,24 @@
     s.textContent = [pluriel(ds.length, 'dossier', 'dossiers'), pluriel(enCours, 'examen ouvert', 'examens ouverts'), pluriel(reussis, 'réussi', 'réussis')].join(' · ');
   }
   /** Après un geste : le dossier relu (GET /guides/etat), ses passages s'ils sont dépliés, les compteurs du rail. */
-  function relireDossier(i) {
-    const st = X;
-    const d = dos(i);
+  /** Après un geste : le dossier relu (GET /guides/etat), ses passages s'ils sont dépliés, les compteurs du rail ; rien
+   *  n'est écrit ni redessiné si l'écran a changé (st ≠ X). `focus` : le data-f à qui rendre le focus. */
+  function relireDossier(st, i, focus) {
+    const d = st.g.dossiers[+i];
     const g = SF.gen();
     return Promise.all([SF.api('GET', '/guides/etat?prospect=' + encodeURIComponent(d.nom)).then(r => {
       if (r.theorique) d.theorique = r.theorique;
       if (r.examen) d.examen = r.examen;
-    }, () => {}), st.ouverts.has(d.nom) ? lirePassages(d.nom) : null]).then(() => {
+    }, e => { if (st === X) SF.toast('La ligne n’a pas pu être relue : ' + dire(e), true); }),
+    st.ouverts.has(d.nom) ? lirePassages(st, d.nom) : null]).then(() => {
       relireCompteurs();
-      if (SF.encore(g) && st === X) majEx(i);
+      if (!SF.encore(g) || st !== X) return;
+      majEx(i);
+      if (focus) { const x = document.querySelector(`#sf-ex-lignes [data-f="${CSS.escape(focus)}"]`); if (x) x.focus(); }
     });
   }
-  function examenGeste(b, chemin, ok) {
+  function examenGeste(b, chemin, ok, focus) {
+    const st = X;
     const i = +b.dataset.i;
     const d = dos(i);
     occupe(b, true);
@@ -239,7 +245,7 @@
       if (r.etat && d.theorique) Object.assign(d.theorique, { ouvert: r.etat.ouvert, reussi: r.etat.reussi, reussiLe: r.etat.reussiLe, aRefaire: r.etat.aRefaire,
         essaisFaits: r.etat.essaisFaits, essais: r.etat.essais, banque: r.etat.banque });
       SF.toast(ok(d));
-      return relireDossier(i);
+      return relireDossier(st, i, focus && focus(i));
     }, e => { occupe(b, false); SF.toast('Impossible : ' + dire(e), true); });
   }
   const ACT_EX = {
@@ -249,11 +255,11 @@
       if (X.ouverts.has(d.nom)) { X.ouverts.delete(d.nom); majEx(i); return; }
       X.ouverts.add(d.nom);
       const st = X;
-      lirePassages(d.nom).then(() => { if (st === X && st.ouverts.has(d.nom)) majEx(i); });
+      lirePassages(st, d.nom).then(() => { if (st === X && st.ouverts.has(d.nom)) majEx(i); });
       majEx(i);
     },
-    passagesRelire: b => { const i = +b.dataset.i; const st = X; lirePassages(dos(i).nom).then(() => { if (st === X) majEx(i); }); majEx(i); },
-    ouvrirEx: b => examenGeste(b, '/examens/ouvrir', d => `Examen théorique ouvert pour ${d.nom}.`),
+    passagesRelire: b => { const i = +b.dataset.i; const st = X; lirePassages(st, dos(i).nom).then(() => { if (st === X) majEx(i); }); majEx(i); },
+    ouvrirEx: b => examenGeste(b, '/examens/ouvrir', d => `Examen théorique ouvert pour ${d.nom}.`, i => 'pl:' + i),   // le bouton disparaît : le focus va au « › » de la ligne
     essaiEx: b => examenGeste(b, '/examens/essai', () => 'Un essai de plus est ouvert.'),
   };
 
@@ -263,7 +269,7 @@
       const voir = +params.get('voir') || 0;
       const nomVoir = Object.keys(st.lignes || {}).find(n => +st.lignes[n].id === voir);
       const g = SF.gen();
-      const avant = nomVoir && st.g.dossiers.some(d => d.nom === nomVoir) ? (st.ouverts.add(nomVoir), lirePassages(nomVoir)) : Promise.resolve();
+      const avant = nomVoir && st.g.dossiers.some(d => d.nom === nomVoir) ? (st.ouverts.add(nomVoir), lirePassages(st, nomVoir)) : Promise.resolve();
       return avant.then(() => {
         if (!SF.encore(g) || st !== X) return;
         SF.ACT = ACT_EX;

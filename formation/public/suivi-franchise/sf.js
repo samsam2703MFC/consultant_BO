@@ -171,7 +171,8 @@
   /**
    * Une fenêtre : {titre, corps (HTML, déjà échappé, ou un nœud), actions: [{txt, a, primaire?, danger?}], large?,
    * surFermer?}. `a` = 'fermer', ou une fonction (fenêtre, bouton) ; si elle rend une promesse, le bouton attend.
-   * Rend {el, fermer}. Échap ferme la fenêtre du dessus seulement ; un clic sur le voile la ferme aussi.
+   * Rend {el, fermer}. Échap ferme la fenêtre du dessus seulement ; un clic sur le voile la ferme aussi — sauf pendant
+   * qu'une action rend une promesse en cours (f.occupe).
    */
   function modale(o) {
     const m = document.createElement('div');
@@ -192,7 +193,7 @@
       if (o.surFermer) o.surFermer();
     }
     m.addEventListener('click', e => {
-      if (e.target === m) { fermer(); return; }
+      if (e.target === m) { if (!f.occupe) fermer(); return; }
       const b = e.target.closest('.modal__actions [data-i]');
       if (!b || b.closest('.modal') !== m) return;
       const x = actions[+b.dataset.i];
@@ -200,7 +201,8 @@
       const r = x.a(f, b);
       if (r && typeof r.then === 'function') {
         b.disabled = true; b.classList.add('is-busy');
-        r.then(() => {}, e2 => toast(e2.message || String(e2), true)).then(() => { b.disabled = false; b.classList.remove('is-busy'); });
+        f.occupe = true;   // pendant l'envoi : ni Échap ni le clic sur le voile ne ferment la fenêtre (fermer() reste possible)
+        r.then(() => {}, e2 => toast(e2.message || String(e2), true)).then(() => { f.occupe = false; b.disabled = false; b.classList.remove('is-busy'); });
       }
     });
     document.body.appendChild(m);
@@ -210,7 +212,7 @@
     return f;
   }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && PILE.length) { e.preventDefault(); PILE[PILE.length - 1].fermer(); }
+    if (e.key === 'Escape' && PILE.length) { e.preventDefault(); const f = PILE[PILE.length - 1]; if (!f.occupe) f.fermer(); }
   });
 
   /** Une question oui / non : rend une promesse vraie si l'on confirme. */
