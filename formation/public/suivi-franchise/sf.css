@@ -40,3 +40,70 @@
 .sf-ligne.is-lien { cursor: pointer; }
 .sf-ligne.is-lien:hover { background: var(--table-head); }
 .sf-ligne.is-sel, .sf-ligne.is-sel:hover { background: rgba(141, 29, 44, .08); }   /* choisie : fond teinté, sans bord */
+
+/* --- écrans : textes et pastilles d'état ------------------------------------------------------------------------- */
+.sf-mut { color: var(--muted); }
+.sf-or { color: var(--prize); }
+.sf-petit { font-size: 11.5px; }
+/* État dans sa colonne fixe : rectangle 6 px, point d'état 7 px (rond permis), jamais en pilule */
+.sf-st { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px; border-radius: 6px;
+  font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-st::before { content: ''; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sf-st--ok { background: rgba(63, 122, 82, .12); color: var(--green); }
+.sf-st--ko { background: var(--stop-soft); color: var(--danger); }
+.sf-st--or { background: var(--prize-soft); color: var(--prize-ink); }
+.sf-st--neutre { background: var(--chip); color: var(--muted-2); }
+
+/* --- Dossiers en ouverture --------------------------------------------------------------------------------------- */
+.sf-recherche { width: 260px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; font: 400 13px 'Gotham', system-ui, sans-serif; }
+.sf-seg-n { margin-left: 4px; color: var(--muted); }
+.sf-kpis { padding: 0; margin-bottom: 14px; }
+.sf-kpis .kpi__label { margin: 0 0 2px; color: var(--muted); }
+.sf-kpi--or { color: var(--prize); }
+.sf-kpi--ko { color: var(--danger); }
+.sf-kpi--ok { color: var(--green); }
+.sf-liste { padding: 0; overflow: hidden; }
+.sf-defile { overflow-x: auto; }
+.sf-defile > .sf-tete, #sf-lignes .sf-ligne { min-width: 1120px; }
+a.sf-ligne { color: inherit; text-decoration: none; }
+a.sf-ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#sf-lignes .sf-ligne:first-child { border-top: 0; }
+.sf-c { font-size: 12px; color: var(--muted-2); }
+.sf-tete .sf-c { font-size: inherit; color: inherit; }
+.sf-c--deux { display: flex; flex-direction: column; justify-content: center; }
+.sf-nom { color: var(--ink); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-c--deux small { font-size: 11px; }
+.sf-j { color: var(--ink); font-size: 13px; font-weight: 700; }
+.sf-etape { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+.sf-etape__n { flex: 0 0 auto; }
+.sf-etape__nom { overflow: hidden; text-overflow: ellipsis; }
+.sf-av { display: flex; align-items: center; gap: 8px; width: 100%; }
+.sf-av__barre { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; }
+.sf-av__barre i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--green); }
+.sf-av__barre i.is-or { background: var(--prize); }
+.sf-av > span:last-child { width: 36px; text-align: right; font-size: 11.5px; white-space: nowrap; }
+
+/* --- Agenda des ouvertures --------------------------------------------------------------------------------------- */
+.sf-agenda { padding: 0; overflow: hidden; }
+.sf-ag-barre { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.sf-ag-fl { min-height: 30px; padding: 4px 11px; }
+.sf-ag-mois { margin: 0; min-width: 150px; text-align: center; font-size: 15px; font-weight: 400; letter-spacing: normal; text-transform: none; color: var(--ink); }
+.sf-ag-mois::first-letter { text-transform: uppercase; }
+.sf-ag-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.sf-ag-tete { padding: 8px 10px; background: var(--table-head); color: var(--muted); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.sf-ag-jour { display: flex; flex-direction: column; gap: 3px; min-height: 104px; min-width: 0; padding: 6px 8px 8px; border-top: 1px solid var(--row-line); border-left: 1px solid var(--row-line); }
+.sf-ag-jour:nth-child(7n + 1) { border-left: 0; }
+.sf-ag-jour.is-hors { background: var(--table-head); }
+.sf-ag-num { font-size: 11.5px; color: var(--muted); }
+.sf-ag-jour.is-auj .sf-ag-num { color: var(--accent); }
+.sf-ag-ouv, .sf-ag-pt { display: block; padding: 2px 6px; border-radius: 6px; font-size: 11.5px; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-ag-ouv { background: rgba(141, 29, 44, .08); color: var(--accent); }
+.sf-ag-pt { color: var(--muted-2); }
+.sf-ag-pt:hover, .sf-ag-ouv:hover { background: var(--table-head); }
+.sf-ag-ouv:hover { background: rgba(141, 29, 44, .12); }
+.sf-ag-pt.is-retard { color: var(--danger); }
+.sf-ag-pt.is-fait { color: var(--faint); }
+.sf-ag-plus { padding: 0 6px; font-size: 11px; color: var(--muted); cursor: default; }
+.sf-prochaine { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; color: var(--ink); }
+.sf-tete > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#sf-lignes .sf-ligne { padding-top: 6px; padding-bottom: 6px; }

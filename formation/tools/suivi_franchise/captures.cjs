@@ -17,7 +17,7 @@
 
 // Les écrans contrôlés (hash), complétés par chaque tâche d'écran. Le rail sur #dossiers est capturé à part (avant
 // que l'écran des dossiers n'existe, il y dit « Écran à venir. »).
-const ECRANS = [];
+const ECRANS = ['#dossiers?filtre=tous', '#agenda'];
 module.exports = { ECRANS };
 
 const path = require('path');
