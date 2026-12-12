@@ -28,3 +28,4 @@
 2026-12-11T07:47:59Z Social : texte des posts en promotion du réseau — jusqu'au une fois commencée (texte et bandeau), sans période inventée, libellé fini par un point, mention sans dates, cadeau proposé sur le produit offert seul, Halle tout en néerlandais (Sam, 11/12/2026)
 2026-12-11T07:48:33Z Social : posts prêts et brief sans promotion inventée, les menus de TF Buddy, L'étiquette corrigée (Sam, « Coder et mettre en ligne », 11/12/2026)
 2026-12-12T12:34:18Z Social : sources webshop du magasin (groupes de catégorie, ventes 28 jours, meilleures ventes) et « La gamme » d'une catégorie entière pour les posts prêts et le brief (Sam, 12/12/2026)
+2026-12-12T12:46:22Z Médiathèque : versement dans TF Buddy comme l'envoi accepté du cockpit (fichier seul, profil réduit, multipart par cURL), puis le classement par id, repris champ par champ s'il est refusé (Sam, 12/12/2026)

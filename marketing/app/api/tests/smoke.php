@@ -4138,14 +4138,14 @@ if (function_exists('imagecreatetruecolor')) {
     sort($usages);
     $libres = $plan['freeTags'] ?? [];
     sort($libres);
-    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres, fichiers',
+    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres, le fichier seul, sans source',
         count($attente) === 1 && ($plan['title'] ?? '') === 'Croissant' && ($plan['category'] ?? '') === 'Pâtisseries'
             && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['morning'] && $usages === ['catalogue', 'screens']
-            && !isset($profil['season']) && ($profil['valid_until'] ?? '') === '2099-12-31' && ($profil['source'] ?? '') === 'upload' && ($profil['cutout'] ?? -1) === 0
+            && !isset($profil['season']) && ($profil['valid_until'] ?? '') === '2099-12-31' && !isset($profil['source']) && ($profil['cutout'] ?? -1) === 0
             && ($profil['product_id'] ?? null) === $produitAttendu
             && ($erpBoutique === null || $erpBoutique === false ? !isset($profil['shop_id']) : ($profil['shop_id'] ?? null) === (int) $erpBoutique)
             && $libres === ['fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
-            && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && isset($plan['files']['thumbnail'])
+            && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && array_keys($plan['files']) === ['file']
             && str_contains((string) ($plan['description'] ?? ''), 'n° ' . (int) $idPhoto),
         json_encode([$plan['title'] ?? null, $profil, $libres, $plan['notes'] ?? null, $plan['blocking'] ?? null]));
     // Les saisons : les quatre de TF Buddy par leur code, une fête en étiquette ; une valeur qu'il ne porte pas encore est dite.
@@ -4190,22 +4190,55 @@ if (function_exists('imagecreatetruecolor')) {
         return ['ids' => $ids, 'r1' => $r1, 'apres' => $svc->pending((int) $attente[0]['id'], 5), 'lien' => $svc->link((string) $attente[0]['sha256'], 'web'),
             'lien2' => $svc->link((string) $attente[0]['sha256'], 'web')];
     });
-    $envoi = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')))[0] ?? ['payload' => '', 'headers' => []];
+    $auMedia = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')));
+    $envoi = $auMedia[0] ?? ['payload' => '', 'headers' => []];
+    $classe = $auMedia[1] ?? ['payload' => '', 'headers' => []];
     $type = implode("\n", $envoi['headers']);
-    check('versement : une seule étiquette créée (l\'autre existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
+    // 12/12/2026 : le média se crée comme l'envoi accepté (fichier, titre, catégorie, profil category/product_id/usages),
+    // puis son classement part par un second POST avec `id`, sans fichier.
+    check('versement en deux temps : création avec le fichier seul et le profil réduit, puis classement par id (étiquettes, moments, détourage), une seule étiquette créée',
         ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 1
-            && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
+            && count($auMedia) === 2 && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
             && str_contains($envoi['payload'], 'name="title"' . "\r\n\r\n" . 'Croissant' . "\r\n")
-            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[1]"')
-            && str_contains($envoi['payload'], '"moments":["morning"]') && str_contains($envoi['payload'], '"source":"upload"') && str_contains($envoi['payload'], 'name="file"; filename="')
-            && str_contains($envoi['payload'], $photo) && str_contains($envoi['payload'], 'name="thumbnail"; filename="'),
-        json_encode([$resultat['ids'] ?? null, count($envois)]));
+            && str_contains($envoi['payload'], 'name="file"; filename="') && str_contains($envoi['payload'], $photo)
+            && str_contains($envoi['payload'], '"usages":[') && !str_contains($envoi['payload'], 'name="thumbnail"')
+            && !str_contains($envoi['payload'], 'name="tag_ids') && !str_contains($envoi['payload'], '"moments"') && !str_contains($envoi['payload'], '"source"')
+            && str_contains($classe['payload'], 'name="id"' . "\r\n\r\n" . '5123' . "\r\n") && !str_contains($classe['payload'], 'filename="')
+            && str_contains($classe['payload'], 'name="tag_ids[0]"') && str_contains($classe['payload'], 'name="tag_ids[1]"')
+            && str_contains($classe['payload'], '"moments":["morning"]') && str_contains($classe['payload'], '"cutout":0')
+            && ($resultat['r1']['message'] ?? '') === 'versé',
+        json_encode([$resultat['ids'] ?? null, count($envois), $resultat['r1']['message'] ?? null]));
     check('versement : le numéro de TF Buddy est gardé, le fichier ne repart plus, et le lien stable mène au lien signé (relu de la mémoire)',
         ($resultat['r1']['ok'] ?? false) === true && ($resultat['r1']['tfbId'] ?? 0) === 5123 && ($resultat['apres'] ?? [1]) === []
             && (int) $pdo->query('SELECT tfb_id FROM mar_media_tfb WHERE media_id = ' . (int) $idPhoto)->fetchColumn() === 5123
             && str_starts_with((string) ($resultat['lien'] ?? ''), 'https://r2.tfbuddy.test/signe') && ($resultat['lien2'] ?? '') === ($resultat['lien'] ?? '-')
             && count(array_filter($envois, static fn (array $e): bool => str_contains($e['url'], '/preview'))) === 1,
         json_encode([$resultat['r1'] ?? null, $resultat['lien'] ?? null]));
+    // Classement refusé (TF Buddy n'accepte pas les moments) : repris champ par champ, le reste passe, le média reste versé.
+    $tri = [];
+    $refuseMoments = static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$tri): array {
+        if ($method === 'POST' && str_ends_with($url, '/api/v1/admin/media-library')) {
+            $tri[] = (string) $payload;
+            if (str_contains((string) $payload, 'name="id"') && str_contains((string) $payload, '"moments"')) {
+                return [422, '{"status":"error","code":"MEDIA_INVALID"}'];
+            }
+
+            return [200, '{"data":{"id":5123,"duplicate":false}}'];
+        }
+
+        return [404, '{"error":"not found"}'];
+    };
+    $r2 = $avecErp($refuseMoments, static function (\Marketing\Support\ErpClient $client) use ($attente, $plan, $resultat): array {
+        $svc = new MediaTfbService(new MediaTfbRepository(), new \Marketing\Repository\MediaRepository(), $client);
+
+        return $svc->send($attente[0], $plan, $resultat['ids'] ?? []);
+    });
+    check('versement : classement refusé repris champ par champ — moments dits refusés, les autres champs et les étiquettes passent, le média reste versé',
+        ($r2['ok'] ?? false) === true && ($r2['tfbId'] ?? 0) === 5123
+            && str_contains((string) ($r2['message'] ?? ''), 'moments (HTTP 422') && str_contains((string) ($r2['message'] ?? ''), 'MEDIA_INVALID')
+            && !str_contains((string) ($r2['message'] ?? ''), 'étiquettes') && !str_contains((string) ($r2['message'] ?? ''), 'cutout (')
+            && count(array_filter($tri, static fn (string $p): bool => str_contains($p, 'name="tag_ids[0]"') && !str_contains($p, '"moments"'))) === 1,
+        json_encode([$r2, count($tri)], JSON_UNESCAPED_UNICODE));
     // Le compte de Social en repli (production, 10/12/2026 : MAR_ERP_API_BASE absent) : connexion à SON adresse, jeton présenté.
     $vus = [];
     $viaSocial = new \Marketing\Support\ErpClient(static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$vus): array {
