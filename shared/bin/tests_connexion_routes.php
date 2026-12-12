@@ -23,6 +23,13 @@ function body(): array { return $GLOBALS['corps']; }
 function setting(string $k, mixed $d = null): mixed { return $d; }
 $GLOBALS['cles'] = ['rec_api_url' => 'https://crm.exemple.be/crm/api', 'pil_api_url' => 'https://cockpit.exemple.be/consulant_bo/api/cockpit'];
 function erpCle(string $nom): string { return $GLOBALS['cles'][$nom] ?? ''; }
+// Comme shared/src/erp_cles.php (non chargé ici).
+function erpJetonServiceOk(): bool
+{
+    $h = (string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? '');
+    $v = erpCle('erp_jeton_service');
+    return $h !== '' && $v !== '' && hash_equals($v, $h);
+}
 function authOk(): bool { return !empty($GLOBALS['ancien']); }
 function authEnabled(): bool { return false; }
 function authIsSetup(): bool { return true; }
@@ -229,6 +236,26 @@ verifier('codes des magasins : Formation seule refusée', appel('GET', '/acces/c
 $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
 verifier('écriture sans JSON : 415', appel('POST', '/acces/telephone', ['telephone' => '+32470111222'])[0], 415);
 $_SERVER['CONTENT_TYPE'] = 'application/json';
+
+/* --- le Marketing échange le ticket du cockpit (serveur à serveur, jeton de service), 12/12/2026 --- */
+$GLOBALS['cles']['erp_jeton_service'] = str_repeat('j', 40);
+$samCompte = erpc_compte_par_tel($pdo, '+32470111222');
+$formatrice = erpc_compte_par_tel($pdo, '+32479000111');
+$fin = time() + 3600;
+$t = erpc_ticket_creer($pdo, $samCompte['id'], $fin, 0);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+verifier('ticket : sans jeton de service, 401', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 401);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = str_repeat('x', 40);
+verifier('ticket : jeton de service faux, 401', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 401);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = str_repeat('j', 40);
+verifier('ticket : portail inconnu, 422', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'rien'])[0], 422);
+[$c, $r] = appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing']);
+verifier('ticket : échangé (ni le jeton faux ni le portail inconnu ne l’ont consommé)', $c, 200);
+verifier('ticket : le compte, sans son téléphone', $r, ['ok' => true, 'compteId' => $samCompte['id'], 'nom' => 'Sam Admin', 'sessionExpire' => $fin]);
+verifier('ticket : un seul usage', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 401);
+$t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
+verifier('ticket : Marketing non permis, 403', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 403);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 
 /* --- six portails dans accesPortailsDe --- */
 verifier('six portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
