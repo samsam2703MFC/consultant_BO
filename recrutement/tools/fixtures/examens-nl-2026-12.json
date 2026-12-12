@@ -1,0 +1,4241 @@
+[
+ {
+  "code": "Q-MAR-001",
+  "fr": {
+   "q": "Depuis quelle année le magasin mère de Corbais exploite-t-il le concept L’Atelier By ?",
+   "choix": [
+    "1995",
+    "2002",
+    "2006",
+    "2022"
+   ],
+   "expl": "Le magasin mère du concept, à Corbais, exploite le savoir-faire depuis 2002 (DIP, chapitre I, B.2)."
+  },
+  "nl": {
+   "q": "Sinds welk jaar baat de moederwinkel in Corbais het concept L’Atelier By uit?",
+   "choix": [
+    "1995",
+    "2002",
+    "2006",
+    "2022"
+   ],
+   "expl": "De moederwinkel van het concept, in Corbais, baat de Knowhow uit sinds 2002 (PID, hoofdstuk I, B.2)."
+  }
+ },
+ {
+  "code": "Q-MAR-002",
+  "fr": {
+   "q": "Depuis quand le franchiseur développe-t-il la formule L’Atelier By en franchise ?",
+   "choix": [
+    "Depuis 2002",
+    "Depuis 2015",
+    "Depuis 2022",
+    "Depuis 2025"
+   ],
+   "expl": "La formule est exploitée depuis 2002 au magasin mère de Corbais et développée en franchise depuis 2022 (DIP, chapitre I, III)."
+  },
+  "nl": {
+   "q": "Sinds wanneer ontwikkelt de Franchisegever de formule L’Atelier By als franchise?",
+   "choix": [
+    "Sinds 2002",
+    "Sinds 2015",
+    "Sinds 2022",
+    "Sinds 2025"
+   ],
+   "expl": "De formule wordt sinds 2002 uitgebaat in de moederwinkel in Corbais en sinds 2022 als franchise ontwikkeld (PID, hoofdstuk I, III)."
+  }
+ },
+ {
+  "code": "Q-MAR-003",
+  "fr": {
+   "q": "Quelle société est le franchiseur du réseau L’Atelier By ?",
+   "choix": [
+    "Une société anonyme de droit belge",
+    "Asima sp. z o.o., société à responsabilité limitée de droit polonais",
+    "Une SRL de droit luxembourgeois",
+    "Une société de droit français"
+   ],
+   "expl": "Le franchiseur est Asima sp. z o.o., société à responsabilité limitée de droit polonais, inscrite au registre KRS (DIP, chapitre I, A.1)."
+  },
+  "nl": {
+   "q": "Welke vennootschap is de Franchisegever van het netwerk L’Atelier By?",
+   "choix": [
+    "Een naamloze vennootschap naar Belgisch recht",
+    "Asima sp. z o.o., vennootschap met beperkte aansprakelijkheid naar Pools recht",
+    "Een bv naar Luxemburgs recht",
+    "Een vennootschap naar Frans recht"
+   ],
+   "expl": "De Franchisegever is Asima sp. z o.o., vennootschap met beperkte aansprakelijkheid naar Pools recht, ingeschreven in het KRS-register (PID, hoofdstuk I, A.1)."
+  }
+ },
+ {
+  "code": "Q-MAR-004",
+  "fr": {
+   "q": "Le savoir-faire du réseau doit s’apprécier globalement, comme un ensemble, et non élément par élément.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Vrai : le DIP précise que le savoir-faire du franchiseur doit être apprécié seulement globalement, et non élément par élément (DIP, chapitre I, B.3)."
+  },
+  "nl": {
+   "q": "De Knowhow van het netwerk moet globaal worden beoordeeld, als een geheel, en niet element per element.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Juist: het PID bepaalt dat de Knowhow van de Franchisegever alleen globaal moet worden beoordeeld, en niet element per element (PID, hoofdstuk I, B.3)."
+  }
+ },
+ {
+  "code": "Q-MAR-005",
+  "fr": {
+   "q": "À quels domaines le savoir-faire du réseau s’applique-t-il notamment ? (plusieurs réponses)",
+   "choix": [
+    "La sélection des ingrédients et des produits",
+    "Le merchandising des produits et services",
+    "L’agencement du point de vente",
+    "La tenue de la comptabilité fiscale du franchisé"
+   ],
+   "expl": "Le savoir-faire couvre notamment la sélection des ingrédients et produits, le merchandising et l’agencement du point de vente ; la comptabilité fiscale reste l’affaire du franchisé (DIP, chapitre I, B.3)."
+  },
+  "nl": {
+   "q": "Op welke domeinen is de Knowhow van het netwerk onder meer van toepassing? (meerdere antwoorden)",
+   "choix": [
+    "De selectie van de ingrediënten en producten",
+    "De merchandising van de producten en diensten",
+    "De inrichting van het Verkooppunt",
+    "Het voeren van de fiscale boekhouding van de Franchisenemer"
+   ],
+   "expl": "De Knowhow omvat onder meer de selectie van ingrediënten en producten, de merchandising en de inrichting van het Verkooppunt; de fiscale boekhouding blijft de zaak van de Franchisenemer (PID, hoofdstuk I, B.3)."
+  }
+ },
+ {
+  "code": "Q-MAR-006",
+  "fr": {
+   "q": "Qui peut modifier la liste des Produits proposés en boutique ?",
+   "choix": [
+    "Le franchisé, librement",
+    "Le franchiseur, unilatéralement",
+    "Le franchisé et le franchiseur d’un commun accord",
+    "L’assemblée des franchisés"
+   ],
+   "expl": "Le franchiseur peut modifier unilatéralement la liste des Produits, l’augmenter ou retirer certains Produits ; le franchisé l’accepte (DIP, chapitre I, B.4)."
+  },
+  "nl": {
+   "q": "Wie mag de lijst van de Producten die in de winkel worden aangeboden wijzigen?",
+   "choix": [
+    "De Franchisenemer, vrij",
+    "De Franchisegever, eenzijdig",
+    "De Franchisenemer en de Franchisegever in onderling akkoord",
+    "De vergadering van de franchisenemers"
+   ],
+   "expl": "De Franchisegever mag de lijst van de Producten eenzijdig wijzigen, uitbreiden of bepaalde Producten schrappen; de Franchisenemer aanvaardt dat (PID, hoofdstuk I, B.4)."
+  }
+ },
+ {
+  "code": "Q-MAR-007",
+  "fr": {
+   "q": "Pendant la période de réflexion du DIP, combien de jours le candidat s’engage-t-il à travailler dans la maison mère de Corbais ?",
+   "choix": [
+    "1 journée",
+    "3 jours complets consécutifs",
+    "5 jours répartis sur un mois",
+    "2 semaines"
+   ],
+   "expl": "Avant la signature, le candidat s’engage à travailler 3 jours complets consécutifs dans la maison mère de Corbais pour découvrir le métier (DIP, chapitre II, III.2)."
+  },
+  "nl": {
+   "q": "Hoeveel dagen verbindt de Kandidaat zich ertoe om tijdens de bedenktijd van het PID in de moederwinkel in Corbais te werken?",
+   "choix": [
+    "1 dag",
+    "3 volledige opeenvolgende dagen",
+    "5 dagen gespreid over een maand",
+    "2 weken"
+   ],
+   "expl": "Vóór de ondertekening verbindt de Kandidaat zich ertoe 3 volledige opeenvolgende dagen in de moederwinkel in Corbais te werken om het vak te leren kennen (PID, hoofdstuk II, III.2)."
+  }
+ },
+ {
+  "code": "Q-MAR-008",
+  "fr": {
+   "q": "Une décision de justice impose un changement d’enseigne. Qui paie le remplacement de l’enseigne extérieure et de la signalétique ?",
+   "choix": [
+    "Le franchisé",
+    "Le franchiseur",
+    "Le franchisé et le franchiseur à parts égales",
+    "Le bailleur du local"
+   ],
+   "expl": "Le franchiseur garantit ses droits sur la Marque et prend en charge les frais de remplacement de l’enseigne extérieure et de la signalétique si un changement est imposé par la justice (contrat, art. 3.1)."
+  },
+  "nl": {
+   "q": "Een rechterlijke beslissing legt een wijziging van het Uithangbord op. Wie betaalt de vervanging van het buitenuithangbord en de signalisatie?",
+   "choix": [
+    "De Franchisenemer",
+    "De Franchisegever",
+    "De Franchisenemer en de Franchisegever elk voor de helft",
+    "De verhuurder van het pand"
+   ],
+   "expl": "De Franchisegever staat in voor zijn rechten op het Merk en neemt de kosten voor de vervanging van het buitenuithangbord en de signalisatie ten laste als een wijziging door de rechter wordt opgelegd (overeenkomst, art. 3.1)."
+  }
+ },
+ {
+  "code": "Q-MAR-009",
+  "fr": {
+   "q": "Le franchiseur vous notifie une évolution de l’enseigne. De combien de temps disposez-vous au minimum pour faire les modifications ?",
+   "choix": [
+    "15 jours",
+    "1 mois",
+    "3 mois",
+    "6 mois"
+   ],
+   "expl": "Le franchisé dispose d’au moins six mois à dater de la notification de l’évolution de l’enseigne pour procéder aux modifications (contrat, art. 3.2.1)."
+  },
+  "nl": {
+   "q": "De Franchisegever deelt u een wijziging van het Uithangbord mee. Hoeveel tijd hebt u minstens om de aanpassingen uit te voeren?",
+   "choix": [
+    "15 dagen",
+    "1 maand",
+    "3 maanden",
+    "6 maanden"
+   ],
+   "expl": "De Franchisenemer beschikt over minstens zes maanden vanaf de kennisgeving van de wijziging van het Uithangbord om de aanpassingen uit te voeren (overeenkomst, art. 3.2.1)."
+  }
+ },
+ {
+  "code": "Q-MAR-010",
+  "fr": {
+   "q": "Vous créez votre société pour exploiter le magasin et souhaitez l’appeler « L’Atelier By » suivi du nom de votre ville. Que dit le contrat ?",
+   "choix": [
+    "C’est permis si le franchiseur est prévenu",
+    "C’est interdit : la Marque ne peut pas figurer dans votre dénomination sociale",
+    "C’est permis si la société n’a qu’un seul associé",
+    "C’est obligatoire pour être reconnu comme franchisé"
+   ],
+   "expl": "La Marque ne peut en aucun cas figurer dans la dénomination sociale du franchisé ; il agit toujours sous sa propre dénomination (contrat, art. 3.2.2)."
+  },
+  "nl": {
+   "q": "U richt uw vennootschap op om de winkel uit te baten en wilt ze « L’Atelier By » noemen, gevolgd door de naam van uw stad. Wat zegt de Overeenkomst?",
+   "choix": [
+    "Dat mag als de Franchisegever op de hoogte wordt gebracht",
+    "Dat is verboden: het Merk mag niet in uw vennootschapsnaam voorkomen",
+    "Dat mag als de vennootschap maar één vennoot heeft",
+    "Dat is verplicht om als Franchisenemer erkend te worden"
+   ],
+   "expl": "Het Merk mag in geen geval in de vennootschapsnaam van de Franchisenemer voorkomen; hij treedt altijd op onder zijn eigen naam (overeenkomst, art. 3.2.2)."
+  }
+ },
+ {
+  "code": "Q-MAR-011",
+  "fr": {
+   "q": "Comment le contrat qualifie-t-il un dénigrement de la Marque ou du réseau par le franchisé ?",
+   "choix": [
+    "Une simple maladresse sans conséquence",
+    "Un manquement grave, constitutif d’une tentative de déstabilisation du réseau",
+    "Une liberté d’expression protégée par le contrat",
+    "Un fait qui ne compte qu’après la fin du contrat"
+   ],
+   "expl": "Tout propos diffamatoire ou dénigrement constitue un manquement grave, constitutif d’une tentative de déstabilisation du réseau, qui peut justifier la résiliation (contrat, art. 3.2.3)."
+  },
+  "nl": {
+   "q": "Hoe kwalificeert de Overeenkomst het in diskrediet brengen van het Merk of van het netwerk door de Franchisenemer?",
+   "choix": [
+    "Een loutere onhandigheid zonder gevolgen",
+    "Een ernstige tekortkoming, die een poging tot destabilisatie van het netwerk vormt",
+    "Een door de Overeenkomst beschermde vrijheid van meningsuiting",
+    "Een feit dat pas na het einde van de Overeenkomst telt"
+   ],
+   "expl": "Elke lasterlijke uitspraak of elk in diskrediet brengen vormt een ernstige tekortkoming, die een poging tot destabilisatie van het netwerk inhoudt en de ontbinding kan rechtvaardigen (overeenkomst, art. 3.2.3)."
+  }
+ },
+ {
+  "code": "Q-MAR-012",
+  "fr": {
+   "q": "Vous remarquez qu’un commerce voisin utilise un nom qui ressemble fortement à « L’Atelier By ». Que devez-vous faire ?",
+   "choix": [
+    "Lui envoyer vous-même une mise en demeure",
+    "Informer le franchiseur sans délai et lui donner les informations dont vous disposez",
+    "Attendre la prochaine visite du consultant",
+    "Ne rien faire : cela ne vous concerne pas"
+   ],
+   "expl": "Le franchisé informe le franchiseur sans aucun délai de toute atteinte à la Marque ; le titulaire de la Marque décide seul d’une action en contrefaçon (contrat, art. 3.2.4)."
+  },
+  "nl": {
+   "q": "U merkt dat een naburige zaak een naam gebruikt die sterk op « L’Atelier By » lijkt. Wat moet u doen?",
+   "choix": [
+    "Zelf een ingebrekestelling sturen",
+    "De Franchisegever onverwijld op de hoogte brengen en hem de informatie bezorgen waarover u beschikt",
+    "Wachten op het volgende bezoek van de consultant",
+    "Niets doen: het gaat u niet aan"
+   ],
+   "expl": "De Franchisenemer brengt de Franchisegever onverwijld op de hoogte van elke inbreuk op het Merk; de houder van het Merk beslist alleen over een vordering wegens namaak (overeenkomst, art. 3.2.4)."
+  }
+ },
+ {
+  "code": "Q-MAR-013",
+  "fr": {
+   "q": "Vous faites imprimer des flyers chez un imprimeur de votre choix. Le franchiseur ne répond pas au bon à tirer envoyé. Au bout de combien de jours est-il réputé agréé ?",
+   "choix": [
+    "8 jours",
+    "15 jours",
+    "30 jours",
+    "Jamais : un accord écrit est toujours nécessaire"
+   ],
+   "expl": "Les bons à tirer et tirages sont réputés agréés en l’absence de réponse du franchiseur dans les quinze jours (contrat, art. 3.2.6)."
+  },
+  "nl": {
+   "q": "U laat flyers drukken bij een drukker naar keuze. De Franchisegever antwoordt niet op de toegestuurde drukproef. Na hoeveel dagen wordt die geacht goedgekeurd te zijn?",
+   "choix": [
+    "8 dagen",
+    "15 dagen",
+    "30 dagen",
+    "Nooit: een schriftelijk akkoord is altijd nodig"
+   ],
+   "expl": "Drukproeven en oplagen worden geacht goedgekeurd te zijn als de Franchisegever binnen vijftien dagen niet antwoordt (overeenkomst, art. 3.2.6)."
+  }
+ },
+ {
+  "code": "Q-MAR-014",
+  "fr": {
+   "q": "Vous devez apposer, dans le point de vente et à l’extérieur, une affiche ou une plaque mentionnant votre statut de franchisé indépendant.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Vrai : le franchisé appose visiblement, dans et à l’extérieur du point de vente, une affiche ou plaque mentionnant son statut de franchisé indépendant (contrat, art. 3.2.7)."
+  },
+  "nl": {
+   "q": "U moet in en buiten het Verkooppunt een affiche of een plaat aanbrengen die uw statuut van zelfstandige Franchisenemer vermeldt.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Juist: de Franchisenemer brengt in en buiten het Verkooppunt goed zichtbaar een affiche of plaat aan die zijn statuut van zelfstandige Franchisenemer vermeldt (overeenkomst, art. 3.2.7)."
+  }
+ },
+ {
+  "code": "Q-MAR-015",
+  "fr": {
+   "q": "Pour préserver l’image de la Marque, que doit respecter scrupuleusement le franchisé ?",
+   "choix": [
+    "Les conseils de ses fournisseurs",
+    "Le Manuel Opératoire",
+    "Les usages de la boulangerie de son quartier",
+    "Ses propres recettes, s’il les juge meilleures"
+   ],
+   "expl": "Le franchisé reconnaît la nécessité de respecter scrupuleusement le Manuel Opératoire pour préserver l’image de la Marque (contrat, art. 5.1.1)."
+  },
+  "nl": {
+   "q": "Wat moet de Franchisenemer nauwgezet naleven om het imago van het Merk te vrijwaren?",
+   "choix": [
+    "Het advies van zijn leveranciers",
+    "Het Operationeel Handboek",
+    "De gebruiken van de bakkerij in zijn wijk",
+    "Zijn eigen recepten, als hij die beter vindt"
+   ],
+   "expl": "De Franchisenemer erkent dat het Operationeel Handboek nauwgezet moet worden nageleefd om het imago van het Merk te vrijwaren (overeenkomst, art. 5.1.1)."
+  }
+ },
+ {
+  "code": "Q-MAR-016",
+  "fr": {
+   "q": "Comment fixez-vous vos prix de vente en boutique ?",
+   "choix": [
+    "Je dois appliquer exactement les prix imposés par le franchiseur",
+    "Librement, sans aucune limite",
+    "Librement, mais sans dépasser les prix de revente maximaux conseillés : je ne peux que baisser",
+    "Librement, mais sans descendre sous un prix minimum fixé par le réseau"
+   ],
+   "expl": "Le franchisé fixe librement ses prix, mais doit respecter les prix de revente maximaux conseillés et ne peut fixer ses prix qu’à la baisse (contrat, art. 5.1.2)."
+  },
+  "nl": {
+   "q": "Hoe bepaalt u uw verkoopprijzen in de winkel?",
+   "choix": [
+    "Ik moet exact de prijzen toepassen die de Franchisegever oplegt",
+    "Vrij, zonder enige grens",
+    "Vrij, maar zonder de geadviseerde maximale wederverkoopprijzen te overschrijden: ik kan alleen lager gaan",
+    "Vrij, maar zonder onder een door het netwerk vastgestelde minimumprijs te gaan"
+   ],
+   "expl": "De Franchisenemer bepaalt vrij zijn prijzen, maar moet de geadviseerde maximale wederverkoopprijzen naleven en kan zijn prijzen alleen naar beneden bijstellen (overeenkomst, art. 5.1.2)."
+  }
+ },
+ {
+  "code": "Q-MAR-017",
+  "fr": {
+   "q": "Le point de vente diffuse les playlists musicales fournies par le réseau. Qui fait la déclaration auprès de la SABAM et paie les redevances éventuelles ?",
+   "choix": [
+    "Le franchiseur, pour tout le réseau",
+    "Le franchisé",
+    "Le prestataire musical",
+    "Personne : les playlists du réseau en sont dispensées"
+   ],
+   "expl": "Le franchisé diffuse les programmes musicaux du réseau et doit faire la déclaration auprès de la SABAM ou des organismes compétents et verser les redevances dues (contrat, art. 5.1.2)."
+  },
+  "nl": {
+   "q": "Het Verkooppunt speelt de muziekplaylists af die het netwerk levert. Wie doet de aangifte bij SABAM en betaalt de eventuele vergoedingen?",
+   "choix": [
+    "De Franchisegever, voor het hele netwerk",
+    "De Franchisenemer",
+    "De muziekdienstverlener",
+    "Niemand: de playlists van het netwerk zijn daarvan vrijgesteld"
+   ],
+   "expl": "De Franchisenemer speelt de muziekprogramma's van het netwerk af en moet de aangifte doen bij SABAM of de bevoegde instanties en de verschuldigde vergoedingen betalen (overeenkomst, art. 5.1.2)."
+  }
+ },
+ {
+  "code": "Q-MAR-018",
+  "fr": {
+   "q": "Selon le Manuel du réseau, quelles sont les deux choses, moins visibles que le logo, qui font la valeur d’une franchise ?",
+   "choix": [
+    "La façade et la vitrine",
+    "Un système de gestion unique et des procédures identiques partout",
+    "Le nombre de magasins et la publicité nationale",
+    "Le loyer et la surface du local"
+   ],
+   "expl": "Une franchise bien construite tient sa valeur d’un système de gestion unique pour tout le réseau et de procédures identiques partout (Manuel du réseau, La valeur d’une franchise)."
+  },
+  "nl": {
+   "q": "Welke twee zaken, minder zichtbaar dan het logo, maken volgens het Netwerkhandboek de waarde van een franchise uit?",
+   "choix": [
+    "De gevel en de etalage",
+    "Eén enkel beheersysteem en overal dezelfde procedures",
+    "Het aantal winkels en de nationale reclame",
+    "De huurprijs en de oppervlakte van het pand"
+   ],
+   "expl": "Een goed opgebouwde franchise ontleent haar waarde aan één enkel beheersysteem voor het hele netwerk en aan overal dezelfde procedures (Netwerkhandboek, De waarde van een franchise)."
+  }
+ },
+ {
+  "code": "Q-MAR-019",
+  "fr": {
+   "q": "Dans un réseau, celui qui reprend une boutique doit obligatoirement être boulanger de métier.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : dans un réseau, le repreneur n’a pas besoin d’être boulanger ; il doit être un bon gestionnaire et un bon manager, et le réseau lui apporte le reste (Manuel du réseau, La valeur d’une franchise)."
+  },
+  "nl": {
+   "q": "In een netwerk moet wie een winkel overneemt verplicht bakker van beroep zijn.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: in een netwerk hoeft de overnemer geen bakker te zijn; hij moet een goede beheerder en een goede manager zijn, en het netwerk brengt hem de rest bij (Netwerkhandboek, De waarde van een franchise)."
+  }
+ },
+ {
+  "code": "Q-MAR-020",
+  "fr": {
+   "q": "Un franchisé change « à sa façon » plusieurs procédures du réseau parce que ses résultats sont bons. Selon le Manuel du réseau, quel est l’effet ?",
+   "choix": [
+    "Aucun, tant que le résultat est bon",
+    "Ses écarts retirent de la valeur à son fonds et abîment la valeur des autres boutiques",
+    "Il augmente la valeur de sa boutique à la revente",
+    "Il oblige le réseau à adopter sa méthode"
+   ],
+   "expl": "Chaque écart à la procédure retire de la valeur au fonds, et un magasin qui fait à sa manière abîme la valeur de tous les autres (Manuel du réseau, La valeur d’une franchise)."
+  },
+  "nl": {
+   "q": "Een Franchisenemer past verschillende procedures van het netwerk « op zijn manier » aan omdat zijn resultaten goed zijn. Wat is het gevolg volgens het Netwerkhandboek?",
+   "choix": [
+    "Geen, zolang het resultaat goed is",
+    "Zijn afwijkingen ontnemen waarde aan zijn handelszaak en schaden de waarde van de andere winkels",
+    "Het verhoogt de waarde van zijn winkel bij de verkoop",
+    "Het verplicht het netwerk om zijn methode over te nemen"
+   ],
+   "expl": "Elke afwijking van de procedure ontneemt waarde aan de handelszaak, en een winkel die het op zijn manier doet, schaadt de waarde van alle andere (Netwerkhandboek, De waarde van een franchise)."
+  }
+ },
+ {
+  "code": "Q-MAR-021",
+  "fr": {
+   "q": "Selon les bonnes pratiques du dirigeant, comment déléguer correctement ?",
+   "choix": [
+    "Confier une tâche précise et vérifier quand on a le temps",
+    "Déléguer un résultat, avec un cadre et un point de contrôle fixé au moment de la délégation",
+    "Laisser faire sans contrôle pour montrer sa confiance",
+    "Garder la décision finale sur chaque détail"
+   ],
+   "expl": "On délègue un résultat et non une tâche, on donne le cadre et on fixe le point de contrôle au moment de la délégation : déléguer sans contrôler, c’est abandonner (Manuel du réseau, Bonnes pratiques du dirigeant)."
+  },
+  "nl": {
+   "q": "Hoe delegeert u correct volgens de goede praktijken van de bedrijfsleider?",
+   "choix": [
+    "Een precieze taak toevertrouwen en controleren wanneer u tijd hebt",
+    "Een resultaat delegeren, met een kader en een controlemoment dat bij het delegeren wordt vastgelegd",
+    "Laten begaan zonder controle om uw vertrouwen te tonen",
+    "De eindbeslissing over elk detail zelf houden"
+   ],
+   "expl": "Men delegeert een resultaat en geen taak, men geeft het kader en legt het controlemoment vast bij het delegeren: delegeren zonder te controleren is opgeven (Netwerkhandboek, Goede praktijken van de bedrijfsleider)."
+  }
+ },
+ {
+  "code": "Q-MAR-022",
+  "fr": {
+   "q": "Dans quel délai un feedback doit-il être donné pour garder sa valeur ?",
+   "choix": [
+    "Dans les 24 heures",
+    "À la fin de la semaine",
+    "Lors de l’entretien de fond semestriel",
+    "Seulement si le problème se répète"
+   ],
+   "expl": "Un feedback utile décrit un fait, son effet et ce qu’on attend ; il se donne dans les 24 heures, sinon il perd sa valeur (Manuel du réseau, Bonnes pratiques du dirigeant)."
+  },
+  "nl": {
+   "q": "Binnen welke termijn moet feedback worden gegeven om zijn waarde te behouden?",
+   "choix": [
+    "Binnen 24 uur",
+    "Op het einde van de week",
+    "Tijdens het halfjaarlijkse diepgaande gesprek",
+    "Alleen als het probleem zich herhaalt"
+   ],
+   "expl": "Nuttige feedback beschrijft een feit, het effect ervan en wat men verwacht; hij wordt binnen 24 uur gegeven, anders verliest hij zijn waarde (Netwerkhandboek, Goede praktijken van de bedrijfsleider)."
+  }
+ },
+ {
+  "code": "Q-CON-001",
+  "fr": {
+   "q": "Quelle est la durée du contrat de franchise ?",
+   "choix": [
+    "5 ans",
+    "7 ans",
+    "9 ans",
+    "Durée indéterminée"
+   ],
+   "expl": "Le contrat dure neuf ans à compter de sa date d’effet, augmentés du délai jusqu’à l’ouverture du point de vente (contrat, art. 2.1)."
+  },
+  "nl": {
+   "q": "Wat is de duur van de franchiseovereenkomst?",
+   "choix": [
+    "5 jaar",
+    "7 jaar",
+    "9 jaar",
+    "Onbepaalde duur"
+   ],
+   "expl": "De Overeenkomst duurt negen jaar vanaf de datum van inwerkingtreding, verlengd met de termijn tot de opening van het Verkooppunt (overeenkomst, art. 2.1)."
+  }
+ },
+ {
+  "code": "Q-CON-002",
+  "fr": {
+   "q": "Dans quel délai le point de vente doit-il ouvrir au public ?",
+   "choix": [
+    "Au plus tard 4 mois après la levée de la dernière condition suspensive",
+    "Au plus tard 4 mois après la signature du DIP",
+    "Au plus tard 6 mois après la signature du bail",
+    "Au plus tard 1 an après la signature du contrat"
+   ],
+   "expl": "L’ouverture doit intervenir au plus tard dans un délai de quatre mois suivant la levée de la dernière des conditions suspensives (contrat, art. 2.1)."
+  },
+  "nl": {
+   "q": "Binnen welke termijn moet het Verkooppunt voor het publiek opengaan?",
+   "choix": [
+    "Uiterlijk 4 maanden na de vervulling van de laatste opschortende voorwaarde",
+    "Uiterlijk 4 maanden na de ondertekening van het PID",
+    "Uiterlijk 6 maanden na de ondertekening van de huurovereenkomst",
+    "Uiterlijk 1 jaar na de ondertekening van de Overeenkomst"
+   ],
+   "expl": "De opening moet uiterlijk plaatsvinden binnen vier maanden na de vervulling van de laatste opschortende voorwaarde (overeenkomst, art. 2.1)."
+  }
+ },
+ {
+  "code": "Q-CON-003",
+  "fr": {
+   "q": "Quelles sont les conditions suspensives du contrat de franchise ? (plusieurs réponses)",
+   "choix": [
+    "L’obtention définitive du crédit bancaire",
+    "La signature du bail commercial conforme",
+    "L’obtention des permis et autorisations nécessaires",
+    "L’atteinte d’un chiffre d’affaires minimum la première année"
+   ],
+   "expl": "Le contrat est conclu sous trois conditions suspensives : le crédit bancaire, le bail commercial conforme et les permis et autorisations ; aucun chiffre d’affaires n’est promis (contrat, art. 2.1)."
+  },
+  "nl": {
+   "q": "Wat zijn de opschortende voorwaarden van de franchiseovereenkomst? (meerdere antwoorden)",
+   "choix": [
+    "Het definitief verkrijgen van het bankkrediet",
+    "De ondertekening van een conforme handelshuur",
+    "Het verkrijgen van de nodige vergunningen en toelatingen",
+    "Het behalen van een minimale omzet in het eerste jaar"
+   ],
+   "expl": "De Overeenkomst wordt gesloten onder drie opschortende voorwaarden: het bankkrediet, de conforme handelshuur en de vergunningen en toelatingen; er wordt geen omzet beloofd (overeenkomst, art. 2.1)."
+  }
+ },
+ {
+  "code": "Q-CON-004",
+  "fr": {
+   "q": "Les conditions suspensives ne sont pas toutes levées dans les 6 mois de la signature du contrat. Que se passe-t-il ?",
+   "choix": [
+    "Le contrat se poursuit automatiquement",
+    "Chaque partie peut y mettre fin sans indemnité ; l’acompte est remboursé, sous déduction des prestations déjà fournies et justifiées",
+    "Le franchisé perd son acompte dans tous les cas",
+    "Le franchisé doit payer une indemnité au franchiseur"
+   ],
+   "expl": "Sans levée dans les six mois, chaque partie peut mettre fin au contrat par notification, sans indemnité ; l’acompte est remboursé sous déduction des prestations justifiées (contrat, art. 2.1 et 26.1.1)."
+  },
+  "nl": {
+   "q": "De opschortende voorwaarden zijn niet allemaal vervuld binnen 6 maanden na de ondertekening van de Overeenkomst. Wat gebeurt er?",
+   "choix": [
+    "De Overeenkomst loopt automatisch verder",
+    "Elke partij kan er zonder vergoeding een einde aan maken; het voorschot wordt terugbetaald, na aftrek van de reeds geleverde en verantwoorde prestaties",
+    "De Franchisenemer verliest zijn voorschot in alle gevallen",
+    "De Franchisenemer moet een vergoeding betalen aan de Franchisegever"
+   ],
+   "expl": "Zonder vervulling binnen zes maanden kan elke partij met een kennisgeving een einde maken aan de Overeenkomst, zonder vergoeding; het voorschot wordt terugbetaald na aftrek van de verantwoorde prestaties (overeenkomst, art. 2.1 en 26.1.1)."
+  }
+ },
+ {
+  "code": "Q-CON-005",
+  "fr": {
+   "q": "À son terme, le contrat de franchise se renouvelle tacitement.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : le contrat ne peut pas se renouveler tacitement ; à défaut d’un nouveau contrat, les relations prennent fin de plein droit au terme (contrat, art. 2.2)."
+  },
+  "nl": {
+   "q": "Bij het verstrijken ervan wordt de franchiseovereenkomst stilzwijgend verlengd.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de Overeenkomst kan niet stilzwijgend worden verlengd; zonder nieuwe overeenkomst eindigen de relaties van rechtswege bij het verstrijken van de termijn (overeenkomst, art. 2.2)."
+  }
+ },
+ {
+  "code": "Q-CON-006",
+  "fr": {
+   "q": "Que vous garantit l’exclusivité territoriale ?",
+   "choix": [
+    "Que vous êtes le seul boulanger de votre commune",
+    "Que le franchiseur n’implante pas d’autre point de vente sur votre territoire, sous l’enseigne ou sous une autre, avec un droit de priorité pour vous",
+    "Que vous pouvez ouvrir un second magasin sur le territoire sans accord",
+    "Que les autres franchisés ne peuvent pas avoir de site internet"
+   ],
+   "expl": "Sur le territoire, le franchiseur s’interdit d’implanter ou de laisser implanter un point de vente, sous l’enseigne ou toute autre enseigne ; le franchisé a un droit de priorité sur toute nouvelle opportunité (contrat, art. 1.3)."
+  },
+  "nl": {
+   "q": "Wat waarborgt de territoriale exclusiviteit u?",
+   "choix": [
+    "Dat u de enige bakker van uw gemeente bent",
+    "Dat de Franchisegever geen ander Verkooppunt vestigt op uw Grondgebied, onder het Uithangbord of onder een ander, met een voorrangsrecht voor u",
+    "Dat u zonder akkoord een tweede winkel op het Grondgebied mag openen",
+    "Dat de andere franchisenemers geen website mogen hebben"
+   ],
+   "expl": "Op het Grondgebied verbiedt de Franchisegever zich een Verkooppunt te vestigen of te laten vestigen, onder het Uithangbord of onder enig ander uithangbord; de Franchisenemer heeft een voorrangsrecht op elke nieuwe opportuniteit (overeenkomst, art. 1.3)."
+  }
+ },
+ {
+  "code": "Q-CON-007",
+  "fr": {
+   "q": "Vous voulez distribuer des flyers dans les boîtes aux lettres d’une ville où se trouve le territoire d’un autre franchisé. Que dit le contrat ?",
+   "choix": [
+    "C’est permis si vos prix sont plus bas",
+    "C’est interdit : vous ne menez pas de campagne de vente active sur le territoire d’un autre",
+    "C’est permis une fois par an",
+    "C’est permis avec l’accord de l’autre franchisé seulement"
+   ],
+   "expl": "Le franchisé respecte les territoires concédés aux autres et n’y développe pas de campagnes de ventes actives, comme le publipostage (contrat, art. 1.4)."
+  },
+  "nl": {
+   "q": "U wilt flyers in de brievenbussen verdelen in een stad waar het Grondgebied van een andere Franchisenemer ligt. Wat zegt de Overeenkomst?",
+   "choix": [
+    "Dat mag als uw prijzen lager liggen",
+    "Dat is verboden: u voert geen actieve verkoopcampagne op het Grondgebied van een ander",
+    "Dat mag één keer per jaar",
+    "Dat mag alleen met het akkoord van de andere Franchisenemer"
+   ],
+   "expl": "De Franchisenemer respecteert de grondgebieden die aan anderen zijn toegekend en voert er geen actieve verkoopcampagnes, zoals huis-aan-huisreclame (overeenkomst, art. 1.4)."
+  }
+ },
+ {
+  "code": "Q-CON-008",
+  "fr": {
+   "q": "Combien de jours dure la formation initiale du franchisé ?",
+   "choix": [
+    "5 jours de théorie et 14 jours de pratique",
+    "3 jours de théorie et 10 jours de pratique",
+    "10 jours de théorie et 5 jours de pratique",
+    "14 jours de théorie seulement"
+   ],
+   "expl": "La formation initiale comprend une formation théorique de 5 jours et une formation pratique de 14 jours dans un point de vente désigné ; elle est comprise dans le droit d’entrée (contrat, art. 26.3.1)."
+  },
+  "nl": {
+   "q": "Hoeveel dagen duurt de initiële opleiding van de Franchisenemer?",
+   "choix": [
+    "5 dagen theorie en 14 dagen praktijk",
+    "3 dagen theorie en 10 dagen praktijk",
+    "10 dagen theorie en 5 dagen praktijk",
+    "Alleen 14 dagen theorie"
+   ],
+   "expl": "De initiële opleiding omvat een theoretische opleiding van 5 dagen en een praktische opleiding van 14 dagen in een aangewezen Verkooppunt; ze is inbegrepen in de instapvergoeding (overeenkomst, art. 26.3.1)."
+  }
+ },
+ {
+  "code": "Q-CON-009",
+  "fr": {
+   "q": "Quelle est la durée de la période de lancement ?",
+   "choix": [
+    "Les 2 premières semaines",
+    "Les 4 premières semaines",
+    "Les 6 premières semaines",
+    "Les 3 premiers mois"
+   ],
+   "expl": "Les six premières semaines d’exploitation constituent la période de lancement (contrat, art. 4.5.1)."
+  },
+  "nl": {
+   "q": "Hoelang duurt de Lanceringsperiode?",
+   "choix": [
+    "De eerste 2 weken",
+    "De eerste 4 weken",
+    "De eerste 6 weken",
+    "De eerste 3 maanden"
+   ],
+   "expl": "De eerste zes weken van de uitbating vormen de Lanceringsperiode (overeenkomst, art. 4.5.1)."
+  }
+ },
+ {
+  "code": "Q-CON-010",
+  "fr": {
+   "q": "À quel rythme le garant d’ouverture est-il présent pendant la période de lancement ?",
+   "choix": [
+    "7 jours sur 7 pendant 6 semaines",
+    "5 jours sur 7 les 2 premières semaines, puis 3 jours sur 7 les 4 semaines suivantes",
+    "3 jours sur 7 pendant 6 semaines",
+    "Uniquement le jour de l’ouverture"
+   ],
+   "expl": "Le garant d’ouverture est présent 5 jours sur 7 les deux premières semaines, puis 3 jours sur 7 les quatre semaines suivantes ; c’est compris dans la redevance initiale (contrat, art. 4.5.2)."
+  },
+  "nl": {
+   "q": "In welk ritme is de openingsbegeleider aanwezig tijdens de Lanceringsperiode?",
+   "choix": [
+    "7 dagen op 7 gedurende 6 weken",
+    "5 dagen op 7 de eerste 2 weken, daarna 3 dagen op 7 de volgende 4 weken",
+    "3 dagen op 7 gedurende 6 weken",
+    "Alleen op de dag van de opening"
+   ],
+   "expl": "De openingsbegeleider is 5 dagen op 7 aanwezig de eerste twee weken, daarna 3 dagen op 7 de volgende vier weken; dat is inbegrepen in de initiële vergoeding (overeenkomst, art. 4.5.2)."
+  }
+ },
+ {
+  "code": "Q-CON-011",
+  "fr": {
+   "q": "Pendant la période de lancement, vous voulez réduire les horaires d’ouverture fixés par le franchiseur. Que faites-vous ?",
+   "choix": [
+    "Vous les réduisez : vous restez libre de vos horaires",
+    "Vous adressez la demande au garant d’ouverture ; le franchiseur tranche dans les 48 heures",
+    "Vous attendez la fin du contrat",
+    "Vous prévenez simplement vos clients"
+   ],
+   "expl": "Pendant la période de lancement, les horaires font partie des paramètres fixés par le franchiseur ; toute demande d’adaptation passe par le garant et est tranchée dans les 48 heures (contrat, art. 4.5.3)."
+  },
+  "nl": {
+   "q": "Tijdens de Lanceringsperiode wilt u de openingsuren die de Franchisegever heeft vastgelegd inkorten. Wat doet u?",
+   "choix": [
+    "U kort ze in: u blijft vrij in uw openingsuren",
+    "U richt de aanvraag aan de openingsbegeleider; de Franchisegever beslist binnen 48 uur",
+    "U wacht tot het einde van de Overeenkomst",
+    "U verwittigt gewoon uw klanten"
+   ],
+   "expl": "Tijdens de Lanceringsperiode behoren de openingsuren tot de parameters die de Franchisegever vastlegt; elke aanvraag tot aanpassing verloopt via de openingsbegeleider en wordt binnen 48 uur beslecht (overeenkomst, art. 4.5.3)."
+  }
+ },
+ {
+  "code": "Q-CON-012",
+  "fr": {
+   "q": "Les indicateurs ne sont pas atteints après 6 semaines. Que prévoit le contrat pour la prolongation de la période de lancement ?",
+   "choix": [
+    "Elle est automatique et gratuite",
+    "Elle est facultative : elle n’a lieu qu’avec votre accord écrit, à 350 € HT par jour",
+    "Elle est obligatoire et à charge du franchiseur",
+    "Elle entraîne la résiliation du contrat"
+   ],
+   "expl": "La prolongation, par tranches d’une semaine, est facultative : elle n’a lieu qu’avec l’accord préalable et écrit du franchisé, à sa charge, au tarif de 350 € HT par jour (contrat, art. 4.5.5)."
+  },
+  "nl": {
+   "q": "De indicatoren zijn na 6 weken niet gehaald. Wat voorziet de Overeenkomst voor de verlenging van de Lanceringsperiode?",
+   "choix": [
+    "Ze is automatisch en gratis",
+    "Ze is facultatief: ze vindt alleen plaats met uw schriftelijk akkoord, aan 350 € excl. btw per dag",
+    "Ze is verplicht en ten laste van de Franchisegever",
+    "Ze leidt tot de ontbinding van de Overeenkomst"
+   ],
+   "expl": "De verlenging, per schijf van een week, is facultatief: ze vindt alleen plaats met het voorafgaand en schriftelijk akkoord van de Franchisenemer, te zijnen laste, tegen het tarief van 350 € excl. btw per dag (overeenkomst, art. 4.5.5)."
+  }
+ },
+ {
+  "code": "Q-CON-013",
+  "fr": {
+   "q": "Que prévoit le contrat pour la consultation hebdomadaire de suivi en visio ?",
+   "choix": [
+    "1 heure par mois, facultative",
+    "10 à 40 minutes chaque semaine, obligatoire jusqu’à la fin de la période de lancement, puis souhaitée",
+    "2 heures par semaine, obligatoire pendant tout le contrat",
+    "Une visite physique par trimestre seulement"
+   ],
+   "expl": "La consultation de suivi dure de 10 à 40 minutes ; elle est obligatoire de la signature jusqu’à la fin de la période de lancement, puis souhaitée chaque semaine (contrat, art. 4.4.4)."
+  },
+  "nl": {
+   "q": "Wat voorziet de Overeenkomst voor de wekelijkse opvolgingsconsultatie per videoconferentie?",
+   "choix": [
+    "1 uur per maand, facultatief",
+    "10 tot 40 minuten per week, verplicht tot het einde van de Lanceringsperiode, daarna gewenst",
+    "2 uur per week, verplicht gedurende de hele Overeenkomst",
+    "Alleen een fysiek bezoek per kwartaal"
+   ],
+   "expl": "De opvolgingsconsultatie duurt 10 tot 40 minuten; ze is verplicht vanaf de ondertekening tot het einde van de Lanceringsperiode, daarna wekelijks gewenst (overeenkomst, art. 4.4.4)."
+  }
+ },
+ {
+  "code": "Q-CON-014",
+  "fr": {
+   "q": "Pour les Produits et Ingrédients non exclusifs, quelle part devez-vous acheter auprès du franchiseur ou de ses fournisseurs référencés ?",
+   "choix": [
+    "50 %",
+    "75 %",
+    "90 %",
+    "100 %"
+   ],
+   "expl": "Les Produits et Ingrédients non exclusifs sont achetés à hauteur de 75 % auprès du franchiseur ou des fournisseurs référencés ; les 25 % restants chez un fournisseur agréé (contrat, art. 6.2.2)."
+  },
+  "nl": {
+   "q": "Welk deel van de niet-exclusieve Producten en Ingrediënten moet u aankopen bij de Franchisegever of zijn erkende leveranciers?",
+   "choix": [
+    "50 %",
+    "75 %",
+    "90 %",
+    "100 %"
+   ],
+   "expl": "De niet-exclusieve Producten en Ingrediënten worden voor 75 % aangekocht bij de Franchisegever of de erkende leveranciers; de overige 25 % bij een goedgekeurde leverancier (overeenkomst, art. 6.2.2)."
+  }
+ },
+ {
+  "code": "Q-CON-015",
+  "fr": {
+   "q": "Un Ingrédient Exclusif ne peut pas vous être livré à temps. Que pouvez-vous faire ?",
+   "choix": [
+    "Remplacer l’ingrédient par un autre de votre choix, sans prévenir",
+    "Commander chez le fournisseur de votre choix, après avoir informé le franchiseur, et justifier ensuite l’impossibilité de livraison",
+    "Retirer le produit de la carte pendant un mois",
+    "Rien : vous devez attendre la livraison"
+   ],
+   "expl": "Si la livraison est impossible en temps utile, le franchisé peut s’adresser au fournisseur de son choix, en informant préalablement le franchiseur et en justifiant ensuite l’impossibilité (contrat, art. 6.2.1)."
+  },
+  "nl": {
+   "q": "Een Exclusief Ingrediënt kan u niet tijdig worden geleverd. Wat kunt u doen?",
+   "choix": [
+    "Het ingrediënt vervangen door een ander naar keuze, zonder te verwittigen",
+    "Bestellen bij de leverancier van uw keuze, na de Franchisegever te hebben ingelicht, en achteraf de onmogelijkheid van levering verantwoorden",
+    "Het product een maand van de kaart halen",
+    "Niets: u moet op de levering wachten"
+   ],
+   "expl": "Als de levering niet tijdig mogelijk is, kan de Franchisenemer zich tot de leverancier van zijn keuze wenden, door de Franchisegever vooraf in te lichten en de onmogelijkheid achteraf te verantwoorden (overeenkomst, art. 6.2.1)."
+  }
+ },
+ {
+  "code": "Q-CON-016",
+  "fr": {
+   "q": "Quel est le montant du droit d’entrée et quand est-il payé ?",
+   "choix": [
+    "15.000 € HT : 50 % à la signature du contrat, le solde à la prise d’effet",
+    "15.000 € HT : la totalité à l’ouverture",
+    "30.000 € HT : 50 % à la signature du DIP",
+    "10.000 € HT : en douze mensualités"
+   ],
+   "expl": "La redevance initiale forfaitaire est de 15.000 € HT ; un acompte de 50 % est payé à la signature du contrat et le solde à sa prise d’effet (contrat, art. 26.1.1)."
+  },
+  "nl": {
+   "q": "Hoeveel bedraagt de instapvergoeding en wanneer wordt ze betaald?",
+   "choix": [
+    "15.000 € excl. btw: 50 % bij de ondertekening van de Overeenkomst, het saldo bij de inwerkingtreding",
+    "15.000 € excl. btw: het volledige bedrag bij de opening",
+    "30.000 € excl. btw: 50 % bij de ondertekening van het PID",
+    "10.000 € excl. btw: in twaalf maandelijkse schijven"
+   ],
+   "expl": "De forfaitaire instapvergoeding bedraagt 15.000 € excl. btw; een voorschot van 50 % wordt betaald bij de ondertekening van de Overeenkomst en het saldo bij de inwerkingtreding ervan (overeenkomst, art. 26.1.1)."
+  }
+ },
+ {
+  "code": "Q-CON-017",
+  "fr": {
+   "q": "Quel est le taux de la redevance de marque ?",
+   "choix": [
+    "1 % du chiffre d’affaires mensuel HT",
+    "2 % du chiffre d’affaires mensuel HT",
+    "3 % du chiffre d’affaires mensuel HT",
+    "Un forfait mensuel de 399 € HT"
+   ],
+   "expl": "La redevance de marque est de 2 % du chiffre d’affaires mensuel HT, payée le 15 du mois suivant (contrat, art. 8.2.1 et 26.2.1)."
+  },
+  "nl": {
+   "q": "Hoeveel bedraagt de merkvergoeding?",
+   "choix": [
+    "1 % van de maandelijkse omzet excl. btw",
+    "2 % van de maandelijkse omzet excl. btw",
+    "3 % van de maandelijkse omzet excl. btw",
+    "Een vast maandbedrag van 399 € excl. btw"
+   ],
+   "expl": "De merkvergoeding bedraagt 2 % van de maandelijkse omzet excl. btw en wordt betaald op de 15e van de volgende maand (Overeenkomst, art. 8.2.1 en 26.2.1)."
+  }
+ },
+ {
+  "code": "Q-CON-018",
+  "fr": {
+   "q": "Que couvre notamment la redevance d’assistance de 2 % ?",
+   "choix": [
+    "La publicité nationale du réseau",
+    "L’assistance permanente du franchiseur, dont la formation continue",
+    "Le système de caisse et le webshop",
+    "Le loyer du point de vente"
+   ],
+   "expl": "La redevance d’assistance (2 % du CA mensuel) est la contrepartie d’un savoir-faire documenté et couvre notamment la formation permanente (contrat, art. 8.2.2 et 26.3.2)."
+  },
+  "nl": {
+   "q": "Wat dekt de bijstandsvergoeding van 2 % onder meer?",
+   "choix": [
+    "De nationale reclame van het netwerk",
+    "De permanente bijstand van de Franchisegever, waaronder de voortgezette opleiding",
+    "Het kassasysteem en de webshop",
+    "De huur van het Verkooppunt"
+   ],
+   "expl": "De bijstandsvergoeding (2 % van de maandelijkse omzet) is de tegenprestatie voor een gedocumenteerde Knowhow en dekt onder meer de permanente opleiding (Overeenkomst, art. 8.2.2 en 26.3.2)."
+  }
+ },
+ {
+  "code": "Q-CON-019",
+  "fr": {
+   "q": "Le contrat vous oblige à consacrer 1 % de votre chiffre d’affaires mensuel à votre communication locale.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : le franchiseur recommande un budget de l’ordre de 1 % du CA mensuel ; ce montant est indicatif et ne constitue pas une obligation (contrat, art. 26.4.2)."
+  },
+  "nl": {
+   "q": "De Overeenkomst verplicht u om 1 % van uw maandelijkse omzet te besteden aan uw lokale communicatie.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de Franchisegever raadt een budget aan van ongeveer 1 % van de maandelijkse omzet; dat bedrag is indicatief en is geen verplichting (Overeenkomst, art. 26.4.2)."
+  }
+ },
+ {
+  "code": "Q-CON-020",
+  "fr": {
+   "q": "Que prévoit le contrat pour la communication de lancement ?",
+   "choix": [
+    "Tout est compris dans le droit d’entrée, sans autre budget",
+    "La conception du plan et la première publicité sont comprises ; vous y consacrez en plus un budget minimum de 3.000 € HT",
+    "Le franchisé conçoit seul sa campagne, sans validation",
+    "Elle est facultative"
+   ],
+   "expl": "La conception du plan de communication de lancement et la première publicité sont comprises dans la redevance initiale ; le franchisé y consacre en plus un budget minimum de 3.000 € HT (contrat, art. 7.1 et 26.4.1)."
+  },
+  "nl": {
+   "q": "Wat bepaalt de Overeenkomst voor de lanceringscommunicatie?",
+   "choix": [
+    "Alles is inbegrepen in de instapvergoeding, zonder ander budget",
+    "Het ontwerp van het plan en de eerste reclame zijn inbegrepen; u besteedt daar bovenop een minimumbudget van 3.000 € excl. btw aan",
+    "De Franchisenemer ontwerpt zijn campagne alleen, zonder goedkeuring",
+    "Ze is facultatief"
+   ],
+   "expl": "Het ontwerp van het lanceringscommunicatieplan en de eerste reclame zijn inbegrepen in de initiële vergoeding; de Franchisenemer besteedt daar bovenop een minimumbudget van 3.000 € excl. btw aan (Overeenkomst, art. 7.1 en 26.4.1)."
+  }
+ },
+ {
+  "code": "Q-CON-021",
+  "fr": {
+   "q": "Le franchiseur exige une garantie bancaire de la part du franchisé.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : le franchiseur n’exige aucune garantie bancaire ; les garanties demandées par l’organisme qui finance le point de vente ne regardent que le franchisé et cet organisme (contrat, art. 27)."
+  },
+  "nl": {
+   "q": "De Franchisegever eist een bankwaarborg van de Franchisenemer.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de Franchisegever eist geen enkele bankwaarborg; de waarborgen die de instelling vraagt die het Verkooppunt financiert, gaan alleen de Franchisenemer en die instelling aan (Overeenkomst, art. 27)."
+  }
+ },
+ {
+  "code": "Q-CON-022",
+  "fr": {
+   "q": "Respecter les règles et normes du réseau n’implique aucune restriction dans la direction de votre entreprise ni de votre qualité de commerçant indépendant.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Vrai : le contrat précise que le respect des règles du réseau n’implique aucune restriction dans la direction de l’entreprise du franchisé, commerçant indépendant (contrat, art. 9)."
+  },
+  "nl": {
+   "q": "Het naleven van de regels en normen van het netwerk houdt geen enkele beperking in van de leiding van uw onderneming, noch van uw hoedanigheid van zelfstandig handelaar.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Juist: de Overeenkomst bepaalt dat het naleven van de regels van het netwerk geen enkele beperking inhoudt van de leiding van de onderneming van de Franchisenemer, die zelfstandig handelaar is (Overeenkomst, art. 9)."
+  }
+ },
+ {
+  "code": "Q-CON-023",
+  "fr": {
+   "q": "Vous notifiez au franchiseur un projet de cession de votre magasin. Il ne répond pas dans les 30 jours. Que vaut son silence pour l’agrément ?",
+   "choix": [
+    "Un accord tacite",
+    "Un rejet de la demande d’agrément",
+    "Une prolongation automatique de 30 jours",
+    "Une renonciation au contrat"
+   ],
+   "expl": "Le franchiseur a trente jours pour répondre ; son silence dans ce délai vaut rejet de la demande d’agrément (contrat, art. 11.2)."
+  },
+  "nl": {
+   "q": "U meldt de Franchisegever een plan om uw winkel over te dragen. Hij antwoordt niet binnen 30 dagen. Wat betekent zijn stilzwijgen voor de goedkeuring?",
+   "choix": [
+    "Een stilzwijgend akkoord",
+    "Een weigering van de aanvraag tot goedkeuring",
+    "Een automatische verlenging met 30 dagen",
+    "Een afstand van de Overeenkomst"
+   ],
+   "expl": "De Franchisegever heeft dertig dagen om te antwoorden; zijn stilzwijgen binnen die termijn geldt als weigering van de aanvraag tot goedkeuring (Overeenkomst, art. 11.2)."
+  }
+ },
+ {
+  "code": "Q-CON-024",
+  "fr": {
+   "q": "Dans quel cas le franchiseur peut-il résilier le contrat sans mise en demeure préalable ?",
+   "choix": [
+    "En cas de fraude du franchisé ou de problème sanitaire avéré au point de vente",
+    "Au premier retard de paiement d’une redevance",
+    "En cas de violation de l’approvisionnement exclusif",
+    "En cas d’absence à une réunion du réseau"
+   ],
+   "expl": "Sans mise en demeure, seulement en cas de fraude (par exemple de fausses déclarations à la candidature) ou de problème sanitaire avéré ; les autres manquements graves exigent une mise en demeure de 15 jours ouvrables (contrat, art. 12.1.1)."
+  },
+  "nl": {
+   "q": "In welk geval kan de Franchisegever de Overeenkomst ontbinden zonder voorafgaande ingebrekestelling?",
+   "choix": [
+    "Bij fraude van de Franchisenemer of een vastgesteld sanitair probleem in het Verkooppunt",
+    "Bij de eerste laattijdige betaling van een vergoeding",
+    "Bij een schending van de exclusieve bevoorrading",
+    "Bij afwezigheid op een vergadering van het netwerk"
+   ],
+   "expl": "Zonder ingebrekestelling alleen bij fraude (bijvoorbeeld valse verklaringen bij de kandidatuur) of een vastgesteld sanitair probleem; de andere ernstige tekortkomingen vereisen een ingebrekestelling van 15 werkdagen (Overeenkomst, art. 12.1.1)."
+  }
+ },
+ {
+  "code": "Q-CON-025",
+  "fr": {
+   "q": "Combien de temps dure la non-concurrence après la fin du contrat ?",
+   "choix": [
+    "6 mois",
+    "1 an",
+    "3 ans",
+    "5 ans"
+   ],
+   "expl": "Pendant un an après la cessation du contrat, le franchisé et l’associé s’interdisent toute activité concurrente dans ou à partir du point de vente ; cela ne s’applique pas si la fin résulte d’une faute du franchiseur ou de son refus de renouveler (contrat, art. 13.2)."
+  },
+  "nl": {
+   "q": "Hoelang geldt het niet-concurrentiebeding na het einde van de Overeenkomst?",
+   "choix": [
+    "6 maanden",
+    "1 jaar",
+    "3 jaar",
+    "5 jaar"
+   ],
+   "expl": "Gedurende een jaar na de beëindiging van de Overeenkomst onthouden de Franchisenemer en de vennoot zich van elke concurrerende activiteit in of vanuit het Verkooppunt; dat geldt niet als het einde het gevolg is van een fout van de Franchisegever of van zijn weigering om te hernieuwen (Overeenkomst, art. 13.2)."
+  }
+ },
+ {
+  "code": "Q-CON-026",
+  "fr": {
+   "q": "Combien de temps après la fin du contrat l’obligation de confidentialité dure-t-elle ?",
+   "choix": [
+    "1 an",
+    "3 ans",
+    "5 ans",
+    "Elle s’arrête à la fin du contrat"
+   ],
+   "expl": "La confidentialité vaut pendant le contrat et pendant cinq ans après sa cessation ; une violation entraîne une clause pénale de 30.000 € (contrat, art. 14)."
+  },
+  "nl": {
+   "q": "Hoelang na het einde van de Overeenkomst geldt de geheimhoudingsplicht?",
+   "choix": [
+    "1 jaar",
+    "3 jaar",
+    "5 jaar",
+    "Ze eindigt bij het einde van de Overeenkomst"
+   ],
+   "expl": "De geheimhouding geldt tijdens de Overeenkomst en gedurende vijf jaar na de beëindiging ervan; een schending leidt tot een schadebeding van 30.000 € (Overeenkomst, art. 14)."
+  }
+ },
+ {
+  "code": "Q-CON-027",
+  "fr": {
+   "q": "À la fin du contrat, dans quel délai devez-vous descendre l’enseigne et retirer de la vitrine tout élément de la Marque ?",
+   "choix": [
+    "8 jours",
+    "15 jours",
+    "30 jours",
+    "3 mois"
+   ],
+   "expl": "Le franchisé doit, sous trente jours et à ses frais, descendre l’enseigne et supprimer de sa vitrine tout élément relatif à la Marque (contrat, art. 15.1)."
+  },
+  "nl": {
+   "q": "Binnen welke termijn moet u bij het einde van de Overeenkomst het Uithangbord weghalen en elk element van het Merk uit de etalage verwijderen?",
+   "choix": [
+    "8 dagen",
+    "15 dagen",
+    "30 dagen",
+    "3 maanden"
+   ],
+   "expl": "De Franchisenemer moet binnen dertig dagen en op eigen kosten het Uithangbord weghalen en elk element dat naar het Merk verwijst uit zijn etalage verwijderen (Overeenkomst, art. 15.1)."
+  }
+ },
+ {
+  "code": "Q-CON-028",
+  "fr": {
+   "q": "Lequel de ces éléments n’est PAS compris dans le droit d’entrée et les redevances ?",
+   "choix": [
+    "La présence du garant d’ouverture pendant les 6 semaines de lancement",
+    "Les plans d’adaptation et d’exécution de l’Architecte désigné",
+    "Vos déplacements et votre logement pendant la formation",
+    "L’étude de marché de l’emplacement"
+   ],
+   "expl": "Les déplacements et le logement du franchisé pendant la formation ne sont pas compris ; le garant d’ouverture, les plans de l’Architecte et l’étude de marché le sont (DIP, annexe 17)."
+  },
+  "nl": {
+   "q": "Welk van deze elementen is NIET inbegrepen in de instapvergoeding en de vergoedingen?",
+   "choix": [
+    "De aanwezigheid van de openingsbegeleider tijdens de 6 weken van de Lanceringsperiode",
+    "De aanpassings- en uitvoeringsplannen van de aangewezen Architect",
+    "Uw verplaatsingen en uw verblijf tijdens de opleiding",
+    "De marktstudie van de locatie"
+   ],
+   "expl": "De verplaatsingen en het verblijf van de Franchisenemer tijdens de opleiding zijn niet inbegrepen; de openingsbegeleider, de plannen van de Architect en de marktstudie wel (PID, bijlage 17)."
+  }
+ },
+ {
+  "code": "Q-HYG-001",
+  "fr": {
+   "q": "Quelle température doivent afficher les frigos et les comptoirs réfrigérés ?",
+   "choix": [
+    "De +2 °C à +5 °C",
+    "De 0 °C à +2 °C",
+    "De +5 °C à +8 °C",
+    "De +4 °C à +10 °C"
+   ],
+   "expl": "Les frigos et comptoirs réfrigérés doivent afficher de +2 °C à +5 °C ; toute panne se signale immédiatement (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Welke temperatuur moeten de koelkasten en de koeltoonbanken aangeven?",
+   "choix": [
+    "Van +2 °C tot +5 °C",
+    "Van 0 °C tot +2 °C",
+    "Van +5 °C tot +8 °C",
+    "Van +4 °C tot +10 °C"
+   ],
+   "expl": "De koelkasten en koeltoonbanken moeten van +2 °C tot +5 °C aangeven; elk defect wordt onmiddellijk gemeld (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-HYG-002",
+  "fr": {
+   "q": "Avec quoi manipule-t-on les produits non emballés au comptoir ?",
+   "choix": [
+    "Avec des gants propres ou une pince de service en inox",
+    "À mains nues, après les avoir lavées",
+    "Avec une serviette en papier",
+    "Avec le papier d'emballage du produit"
+   ],
+   "expl": "Un produit non emballé se manipule toujours avec des gants propres ou une pince de service en inox (standard 0.1.01, norme d'hygiène)."
+  },
+  "nl": {
+   "q": "Waarmee neemt u onverpakte producten aan de toonbank vast?",
+   "choix": [
+    "Met schone handschoenen of een roestvrijstalen opdienstang",
+    "Met blote handen, nadat u ze gewassen hebt",
+    "Met een papieren servet",
+    "Met het verpakkingspapier van het product"
+   ],
+   "expl": "Een onverpakt product neemt u altijd vast met schone handschoenen of een roestvrijstalen opdienstang (standaard 0.1.01, hygiënenorm)."
+  }
+ },
+ {
+  "code": "Q-HYG-003",
+  "fr": {
+   "q": "Quand faut-il se laver les mains pendant la fermeture ?",
+   "choix": [
+    "Après les déchets ou le nettoyage, et avant de toucher à nouveau des aliments",
+    "Seulement en fin de service, avant de partir",
+    "Seulement avant de toucher la caisse",
+    "Une fois par heure, quelle que soit la tâche"
+   ],
+   "expl": "On se lave les mains après les déchets ou le nettoyage, et avant de toucher à nouveau des aliments (standard 0.4.01, règles non négociables)."
+  },
+  "nl": {
+   "q": "Wanneer moet u tijdens de sluiting uw handen wassen?",
+   "choix": [
+    "Na het afval of het schoonmaken, en voordat u opnieuw voedingsmiddelen aanraakt",
+    "Alleen op het einde van de dienst, voor u vertrekt",
+    "Alleen voordat u de kassa aanraakt",
+    "Een keer per uur, ongeacht de taak"
+   ],
+   "expl": "U wast uw handen na het afval of het schoonmaken, en voordat u opnieuw voedingsmiddelen aanraakt (standaard 0.4.01, niet-onderhandelbare regels)."
+  }
+ },
+ {
+  "code": "Q-HYG-004",
+  "fr": {
+   "q": "Combien de temps peut-on conserver la crème fraîche ou la crème pâtissière préparée ?",
+   "choix": [
+    "Jusqu'au lendemain de la production au maximum (J+1), filmée et datée",
+    "Jusqu'à J+3, au frigo",
+    "Une semaine si elle reste au frigo",
+    "Elle se jette toujours le jour même"
+   ],
+   "expl": "Les deux crèmes se conservent au maximum jusqu'au jour de production + 1 (J+1), toujours filmées et datées (standard 0.2.02)."
+  },
+  "nl": {
+   "q": "Hoelang mag u verse room of bereide banketbakkersroom bewaren?",
+   "choix": [
+    "Tot maximaal de dag na de productie (D+1), afgedekt met folie en gedateerd",
+    "Tot D+3, in de koelkast",
+    "Een week als ze in de koelkast blijft",
+    "Ze wordt altijd dezelfde dag weggegooid"
+   ],
+   "expl": "Beide roomsoorten worden maximaal bewaard tot de productiedag + 1 (D+1), altijd afgedekt met folie en gedateerd (standaard 0.2.02)."
+  }
+ },
+ {
+  "code": "Q-HYG-005",
+  "fr": {
+   "q": "À la fermeture, que reste-t-il allumé sur le panneau du comptoir réfrigéré ?",
+   "choix": [
+    "Le froid (bouton rouge de gauche avec le flocon de neige)",
+    "La lumière (bouton vert du milieu)",
+    "Le chauffage de vitre (bouton rouge de droite)",
+    "Rien : on éteint tout le comptoir"
+   ],
+   "expl": "On éteint la lumière et le chauffage de vitre, mais le froid (bouton avec le flocon) reste allumé (standard 0.4.01, phase 6)."
+  },
+  "nl": {
+   "q": "Wat blijft er bij de sluiting aan op het bedieningspaneel van de koeltoonbank?",
+   "choix": [
+    "De koeling (rode knop links met de sneeuwvlok)",
+    "De verlichting (groene knop in het midden)",
+    "De ruitverwarming (rode knop rechts)",
+    "Niets: de hele toonbank gaat uit"
+   ],
+   "expl": "De verlichting en de ruitverwarming gaan uit, maar de koeling (knop met de sneeuwvlok) blijft aan (standaard 0.4.01, fase 6)."
+  }
+ },
+ {
+  "code": "Q-HYG-006",
+  "fr": {
+   "q": "Après le dernier client, vous rangez les quiches. Le frigo de la cuisine est plein. Que faites-vous ?",
+   "choix": [
+    "Je les mets dans le frigo du magasin",
+    "Je les laisse sur un chariot, couvertes d'une housse",
+    "Je les laisse dans le comptoir réfrigéré pour la nuit",
+    "Je les jette"
+   ],
+   "expl": "Les quiches vont d'abord dans le frigo de la cuisine, et dans le frigo du magasin seulement s'il est plein ; jamais à température ambiante (standard 0.4.01, matrice de conservation)."
+  },
+  "nl": {
+   "q": "Na de laatste klant ruimt u de quiches op. De koelkast in de keuken is vol. Wat doet u?",
+   "choix": [
+    "Ik zet ze in de koelkast van de winkel",
+    "Ik laat ze op een kar staan, afgedekt met een hoes",
+    "Ik laat ze 's nachts in de koeltoonbank",
+    "Ik gooi ze weg"
+   ],
+   "expl": "De quiches gaan eerst in de koelkast van de keuken, en alleen als die vol is in de koelkast van de winkel; nooit op kamertemperatuur (standaard 0.4.01, bewaarmatrix)."
+  }
+ },
+ {
+  "code": "Q-HYG-007",
+  "fr": {
+   "q": "À la fermeture, comment conserve-t-on les tartes sans obligation de froid et les pains carrés ?",
+   "choix": [
+    "Ensemble sur le chariot prévu, entièrement couverts d'une housse propre",
+    "Dans le frigo de la cuisine, avec les tartes froides",
+    "Dans le comptoir à tartes, sans protection",
+    "Filmés sur une grille dans le frigo du magasin"
+   ],
+   "expl": "Tartes sans obligation de froid et pains carrés : ensemble sur le chariot prévu, entièrement couverts d'une housse propre, sans jamais y ajouter de tartes froides (standard 0.4.01)."
+  },
+  "nl": {
+   "q": "Hoe bewaart u bij de sluiting de taarten zonder koelplicht en de vierkante broden?",
+   "choix": [
+    "Samen op de daarvoor bestemde kar, volledig afgedekt met een schone hoes",
+    "In de koelkast van de keuken, bij de koude taarten",
+    "In de taartentoonbank, zonder bescherming",
+    "Met folie afgedekt op een rooster in de koelkast van de winkel"
+   ],
+   "expl": "Taarten zonder koelplicht en vierkante broden: samen op de daarvoor bestemde kar, volledig afgedekt met een schone hoes, zonder er ooit koude taarten bij te zetten (standaard 0.4.01)."
+  }
+ },
+ {
+  "code": "Q-HYG-008",
+  "fr": {
+   "q": "Vrai ou faux : si l'on ne connaît pas la température ou la durée de conservation d'un produit, on l'estime au mieux.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : il ne faut jamais inventer une température ni une durée de conservation (standard 0.4.01, « À ne pas faire »)."
+  },
+  "nl": {
+   "q": "Juist of fout: als u de temperatuur of de bewaartermijn van een product niet kent, schat u die zo goed mogelijk in.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: u mag nooit een temperatuur of een bewaartermijn verzinnen (standaard 0.4.01, « Niet doen »)."
+  }
+ },
+ {
+  "code": "Q-HYG-009",
+  "fr": {
+   "q": "Vrai ou faux : on peut mélanger deux produits de nettoyage pour nettoyer plus vite.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : on ne mélange jamais les produits de nettoyage ; on utilise seulement le produit prévu en interne, au dosage validé (standard 0.4.01)."
+  },
+  "nl": {
+   "q": "Juist of fout: u mag twee schoonmaakproducten mengen om sneller schoon te maken.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: schoonmaakproducten worden nooit gemengd; u gebruikt alleen het intern voorziene product, in de goedgekeurde dosering (standaard 0.4.01)."
+  }
+ },
+ {
+  "code": "Q-HYG-010",
+  "fr": {
+   "q": "Que fait-on de l'œuf liquide qui reste dans le pistolet à dorer en fin de poste ?",
+   "choix": [
+    "On le filme, on le date et on le réfrigère, pour J+1 au maximum",
+    "On le laisse dans le pistolet pour le lendemain",
+    "On le garde au frigo jusqu'à J+3",
+    "On le remet dans le bidon d'œufs liquides"
+   ],
+   "expl": "L'œuf restant est filmé, daté et réfrigéré pour J+1 au maximum ; le pistolet est démonté, lavé et séché (standard 0.4.02)."
+  },
+  "nl": {
+   "q": "Wat doet u op het einde van de dienst met het vloeibare ei dat in het bestrijkpistool overblijft?",
+   "choix": [
+    "Ik dek het af met folie, dateer het en zet het in de koelkast, voor maximaal D+1",
+    "Ik laat het in het pistool voor de volgende dag",
+    "Ik bewaar het in de koelkast tot D+3",
+    "Ik giet het terug in de bidon met vloeibaar ei"
+   ],
+   "expl": "Het overgebleven ei wordt afgedekt met folie, gedateerd en gekoeld voor maximaal D+1; het pistool wordt gedemonteerd, afgewassen en gedroogd (standaard 0.4.02)."
+  }
+ },
+ {
+  "code": "Q-HYG-011",
+  "fr": {
+   "q": "Pendant les moments calmes, que fait-on des bacs gastro de la saladette ?",
+   "choix": [
+    "On les couvre de film et on note la date",
+    "On les laisse ouverts pour le service suivant",
+    "On les vide dans un seul bac",
+    "On les met au congélateur"
+   ],
+   "expl": "Les bacs gastro de la saladette se couvrent de film et on y note la date (standard CHK-WKL-005)."
+  },
+  "nl": {
+   "q": "Wat doet u tijdens rustige momenten met de gastrobakken van de saladette?",
+   "choix": [
+    "Ik dek ze af met folie en noteer de datum",
+    "Ik laat ze open voor de volgende dienst",
+    "Ik leeg ze in één bak",
+    "Ik zet ze in de diepvriezer"
+   ],
+   "expl": "De gastrobakken van de saladette worden afgedekt met folie en er wordt een datum op genoteerd (standaard CHK-WKL-005)."
+  }
+ },
+ {
+  "code": "Q-HYG-012",
+  "fr": {
+   "q": "Quand peut-on éteindre un four en cours de nettoyage ?",
+   "choix": [
+    "Une fois le programme de nettoyage complètement terminé",
+    "Dès que l'intérieur paraît propre",
+    "Dès que le programme est lancé",
+    "Après la moitié du programme"
+   ],
+   "expl": "On n'éteint jamais le four et on ne le nettoie pas à la main tant que le programme tourne ; on l'éteint une fois le programme terminé (standard 0.4.03)."
+  },
+  "nl": {
+   "q": "Wanneer mag u een oven uitschakelen die gereinigd wordt?",
+   "choix": [
+    "Zodra het reinigingsprogramma volledig afgelopen is",
+    "Zodra de binnenkant schoon lijkt",
+    "Zodra het programma gestart is",
+    "Halverwege het programma"
+   ],
+   "expl": "U schakelt de oven nooit uit en maakt hem niet met de hand schoon zolang het programma loopt; u schakelt hem uit zodra het programma afgelopen is (standaard 0.4.03)."
+  }
+ },
+ {
+  "code": "Q-HYG-013",
+  "fr": {
+   "q": "Dans quel ordre nettoie-t-on une zone à la fermeture ?",
+   "choix": [
+    "Du propre vers le sale et de haut en bas, le sol en dernier",
+    "Le sol d'abord, puis les surfaces en hauteur",
+    "Du sale vers le propre, de bas en haut",
+    "Dans n'importe quel ordre, tant que tout est fait"
+   ],
+   "expl": "On travaille du propre vers le sale et de haut en bas ; le sol d'une zone ne se nettoie qu'après le travail en hauteur (standard 0.4.01)."
+  },
+  "nl": {
+   "q": "In welke volgorde maakt u bij de sluiting een zone schoon?",
+   "choix": [
+    "Van schoon naar vuil en van boven naar beneden, de vloer als laatste",
+    "Eerst de vloer, dan de hoger gelegen oppervlakken",
+    "Van vuil naar schoon, van beneden naar boven",
+    "In om het even welke volgorde, als alles maar gedaan is"
+   ],
+   "expl": "U werkt van schoon naar vuil en van boven naar beneden; de vloer van een zone wordt pas schoongemaakt na het werk in de hoogte (standaard 0.4.01)."
+  }
+ },
+ {
+  "code": "Q-HYG-014",
+  "fr": {
+   "q": "Quel principe applique-t-on en remplissant le rayon pain ?",
+   "choix": [
+    "FIFO : premier entré, premier sorti",
+    "Les produits les plus récents devant",
+    "Les plus beaux produits en premier",
+    "Les pains de la veille en dernier, au fond"
+   ],
+   "expl": "Le rayon pain se remplit en FIFO (First In, First Out : premier entré, premier sorti) (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Welk principe past u toe bij het aanvullen van het broodrek?",
+   "choix": [
+    "FIFO: eerst in, eerst uit",
+    "De meest recente producten vooraan",
+    "De mooiste producten eerst",
+    "De broden van gisteren als laatste, achteraan"
+   ],
+   "expl": "Het broodrek wordt aangevuld volgens FIFO (First In, First Out: eerst in, eerst uit) (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-HYG-015",
+  "fr": {
+   "q": "Avant l'ouverture, une tarte de la veille vous semble douteuse. Personne d'expérimenté n'est présent. Que faites-vous ?",
+   "choix": [
+    "Je la mets de côté, je ne la présente pas et j'écris dans Shyfter · production",
+    "Je la présente en vitrine si son aspect est correct",
+    "Je la mets dans un panier Too Good To Go",
+    "Je la jette sans rien signaler"
+   ],
+   "expl": "En cas de doute qualité, on demande l'avis du gérant ; si personne n'est disponible, on met le produit de côté, on ne le présente pas et on écrit dans Shyfter · production (standard 0.1.02)."
+  },
+  "nl": {
+   "q": "Voor de opening lijkt een taart van gisteren u twijfelachtig. Er is niemand met ervaring aanwezig. Wat doet u?",
+   "choix": [
+    "Ik zet ze apart, ik stel ze niet uit en ik schrijf het in Shyfter · production",
+    "Ik stel ze uit in de vitrine als ze er goed uitziet",
+    "Ik stop ze in een Too Good To Go-pakket",
+    "Ik gooi ze weg zonder iets te melden"
+   ],
+   "expl": "Bij twijfel over de kwaliteit vraagt u het advies van de zaakvoerder; is er niemand beschikbaar, dan zet u het product apart, stelt u het niet uit en schrijft u het in Shyfter · production (standaard 0.1.02)."
+  }
+ },
+ {
+  "code": "Q-HYG-016",
+  "fr": {
+   "q": "Quels produits passe-t-on en revue pour les paniers Too Good To Go ?",
+   "choix": [
+    "Ceux qui ne se conservent pas jusqu'au lendemain : baguettes, pistolets, sandwiches, viennoiseries, produits à la crème",
+    "Les produits dont la date est dépassée depuis la veille",
+    "Uniquement les pains de la veille",
+    "Tous les produits du comptoir, sans exception"
+   ],
+   "expl": "On passe en revue les produits qui ne peuvent pas être conservés jusqu'au lendemain (baguettes, pistolets, sandwiches, viennoiseries, produits à la crème), plus les tartes, cookies et cakes signalés par l'équipe du matin (standard 0.3.02)."
+  },
+  "nl": {
+   "q": "Welke producten overloopt u voor de Too Good To Go-pakketten?",
+   "choix": [
+    "Die zich niet tot de volgende dag laten bewaren: stokbroden, pistolets, broodjes, koffiekoeken, producten met room",
+    "De producten waarvan de datum sinds gisteren verstreken is",
+    "Alleen de broden van gisteren",
+    "Alle producten van de toonbank, zonder uitzondering"
+   ],
+   "expl": "U overloopt de producten die niet tot de volgende dag bewaard kunnen worden (stokbroden, pistolets, broodjes, koffiekoeken, producten met room), plus de taarten, cookies en cakes die de ochtendploeg heeft gemeld (standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-HYG-017",
+  "fr": {
+   "q": "Vrai ou faux : les produits d'un panier Too Good To Go s'enregistrent comme pertes à la fermeture, avec les autres invendus.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : ils s'enregistrent comme pertes une seule fois, dès la préparation du panier, et ne sont pas réenregistrés à la fermeture (standard 0.3.02)."
+  },
+  "nl": {
+   "q": "Juist of fout: de producten van een Too Good To Go-pakket worden bij de sluiting als verlies geregistreerd, samen met de andere onverkochte producten.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: ze worden één keer als verlies geregistreerd, zodra het pakket wordt klaargemaakt, en worden bij de sluiting niet opnieuw geregistreerd (standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-HYG-018",
+  "fr": {
+   "q": "Sur quoi porte l'autocontrôle quotidien du point de vente ? (plusieurs réponses)",
+   "choix": [
+    "Les températures, la traçabilité et les dates",
+    "La propreté",
+    "La caisse",
+    "Le respect de la Charte Architecturale"
+   ],
+   "expl": "L'autocontrôle quotidien porte sur l'hygiène et la sécurité alimentaire (températures, traçabilité, dates), la fraîcheur et la présentation, la propreté et la caisse ; la Charte Architecturale relève de la visite de la Marque (DIP, annexe 18)."
+  },
+  "nl": {
+   "q": "Waarop heeft de dagelijkse autocontrole van het Verkooppunt betrekking? (meerdere antwoorden)",
+   "choix": [
+    "De temperaturen, de traceerbaarheid en de datums",
+    "De netheid",
+    "De kassa",
+    "De naleving van het Architecturaal Charter"
+   ],
+   "expl": "De dagelijkse autocontrole heeft betrekking op de hygiëne en de voedselveiligheid (temperaturen, traceerbaarheid, datums), de versheid en de presentatie, de netheid en de kassa; het Architecturaal Charter valt onder het bezoek van het Merk (PID, bijlage 18)."
+  }
+ },
+ {
+  "code": "Q-HYG-019",
+  "fr": {
+   "q": "Quel contrôle, une fois par semestre et sans être annoncé, porte en particulier sur l'hygiène et la sécurité alimentaire ?",
+   "choix": [
+    "La visite surprise",
+    "La visite du consultant",
+    "La visite de la Marque",
+    "L'autocontrôle"
+   ],
+   "expl": "La visite surprise, une fois par semestre et non annoncée, contrôle l'ensemble du point de vente, en particulier l'hygiène et la sécurité alimentaire (DIP, annexe 18)."
+  },
+  "nl": {
+   "q": "Welke controle, één keer per semester en onaangekondigd, heeft in het bijzonder betrekking op de hygiëne en de voedselveiligheid?",
+   "choix": [
+    "Het verrassingsbezoek",
+    "Het bezoek van de consultant",
+    "Het bezoek van het Merk",
+    "De autocontrole"
+   ],
+   "expl": "Het verrassingsbezoek, één keer per semester en onaangekondigd, controleert het hele Verkooppunt, in het bijzonder de hygiëne en de voedselveiligheid (PID, bijlage 18)."
+  }
+ },
+ {
+  "code": "Q-HYG-020",
+  "fr": {
+   "q": "Que risque le franchisé si deux contrôles successifs révèlent des irrégularités significatives en hygiène, propreté ou nettoyage ?",
+   "choix": [
+    "C'est une inexécution grave qui peut justifier la résiliation du contrat",
+    "Une simple remarque dans le rapport de visite",
+    "Une formation supplémentaire, sans autre conséquence",
+    "Rien, tant que l'AFSCA n'a rien relevé"
+   ],
+   "expl": "Deux contrôles successifs avec des irrégularités significatives sont une inexécution d'une gravité telle qu'elle justifierait la résiliation (contrat, art. 5.2.2 et 12)."
+  },
+  "nl": {
+   "q": "Wat riskeert de Franchisenemer als twee opeenvolgende controles aanzienlijke onregelmatigheden aan het licht brengen op het vlak van hygiëne, netheid of schoonmaak?",
+   "choix": [
+    "Het is een ernstige tekortkoming die de ontbinding van de Overeenkomst kan rechtvaardigen",
+    "Een eenvoudige opmerking in het bezoekverslag",
+    "Een bijkomende opleiding, zonder andere gevolgen",
+    "Niets, zolang het FAVV niets heeft vastgesteld"
+   ],
+   "expl": "Twee opeenvolgende controles met aanzienlijke onregelmatigheden vormen een tekortkoming die zo ernstig is dat ze de ontbinding zou rechtvaardigen (Overeenkomst, art. 5.2.2 en 12)."
+  }
+ },
+ {
+  "code": "Q-HYG-021",
+  "fr": {
+   "q": "À quelle fréquence la formation HACCP et hygiène (FO-02) est-elle obligatoire ?",
+   "choix": [
+    "Chaque année, pour tous les postes",
+    "Une seule fois, à l'ouverture du magasin",
+    "Tous les trois ans, pour le responsable seulement",
+    "Seulement après une non-conformité"
+   ],
+   "expl": "La formation HACCP et hygiène (FO-02) est obligatoire chaque année, pour tous les postes (Manuel du réseau, les contrôles en magasin)."
+  },
+  "nl": {
+   "q": "Hoe vaak is de opleiding HACCP en hygiëne (FO-02) verplicht?",
+   "choix": [
+    "Elk jaar, voor alle functies",
+    "Eén keer, bij de opening van de winkel",
+    "Om de drie jaar, alleen voor de verantwoordelijke",
+    "Alleen na een non-conformiteit"
+   ],
+   "expl": "De opleiding HACCP en hygiëne (FO-02) is elk jaar verplicht, voor alle functies (Netwerkhandboek, de controles in de winkel)."
+  }
+ },
+ {
+  "code": "Q-OUV-001",
+  "fr": {
+   "q": "À quelle heure le magasin doit-il être rempli à 100 % pour le pic de vente ?",
+   "choix": [
+    "07:00",
+    "06:00",
+    "06:30",
+    "08:00"
+   ],
+   "expl": "L'équipe arrive et ouvre à 06:00 ; à 07:00, le magasin est rempli à 100 % pour le pic de vente (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Om hoe laat moet de winkel voor 100 % gevuld zijn voor de verkooppiek?",
+   "choix": [
+    "07:00",
+    "06:00",
+    "06:30",
+    "08:00"
+   ],
+   "expl": "De ploeg komt aan en opent om 06:00; om 07:00 is de winkel voor 100 % gevuld voor de verkooppiek (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-OUV-002",
+  "fr": {
+   "q": "À 06:15, vous remplissez le comptoir des viennoiseries quand un client entre. Que faites-vous ?",
+   "choix": [
+    "Je le sers immédiatement et en priorité, puis je reprends le remplissage",
+    "Je termine le comptoir avant de le servir",
+    "Je lui demande de revenir après 07:00",
+    "J'appelle le boulanger pour qu'il le serve"
+   ],
+   "expl": "Entre 06:00 et 07:00, chaque client qui entre est servi immédiatement et en priorité ; le remplissage se fait entre deux clients (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Om 06:15 vult u de toonbank met koffiekoeken aan wanneer er een klant binnenkomt. Wat doet u?",
+   "choix": [
+    "Ik bedien hem onmiddellijk en met voorrang, daarna ga ik verder met aanvullen",
+    "Ik werk de toonbank af voordat ik hem bedien",
+    "Ik vraag hem om na 07:00 terug te komen",
+    "Ik roep de bakker om hem te bedienen"
+   ],
+   "expl": "Tussen 06:00 en 07:00 wordt elke klant die binnenkomt onmiddellijk en met voorrang bediend; het aanvullen gebeurt tussen twee klanten door (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-OUV-003",
+  "fr": {
+   "q": "Que saisit-on pour ouvrir la caisse le matin ?",
+   "choix": [
+    "Le code de gestion 12 et la valeur d'ouverture 0, sans compter la caisse",
+    "Son code PIN personnel et le montant compté du fonds de caisse",
+    "Le code 0 et la valeur d'ouverture 12",
+    "Le montant de la veille, recompté"
+   ],
+   "expl": "On saisit le code de gestion 12 et la valeur d'ouverture 0 ; on ne compte pas la caisse, le monnayeur automatique gère le cash (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Wat voert u 's ochtends in om de kassa te openen?",
+   "choix": [
+    "De beheerscode 12 en de openingswaarde 0, zonder de kassa te tellen",
+    "De persoonlijke pincode en het getelde bedrag van het kassafonds",
+    "De code 0 en de openingswaarde 12",
+    "Het opnieuw getelde bedrag van de vorige dag"
+   ],
+   "expl": "U voert de beheerscode 12 en de openingswaarde 0 in; u telt de kassa niet, de muntautomaat beheert het cash (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-OUV-004",
+  "fr": {
+   "q": "Vrai ou faux : on peut pointer sur Shyfter pour un collègue en retard.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : il est strictement interdit de pointer pour un collègue ou sous son nom ; chacun utilise son propre code (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Juist of fout: u mag in Shyfter inprikken voor een collega die te laat is.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: het is strikt verboden om in te prikken voor een collega of onder zijn naam; iedereen gebruikt zijn eigen code (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-OUV-005",
+  "fr": {
+   "q": "En arrivant au poste de cuisson vers 4 h, quelle est la première action ?",
+   "choix": [
+    "Désarmer l'alarme",
+    "Allumer les deux fours",
+    "Lire la liste de production",
+    "Sortir le chariot du grand congélateur"
+   ],
+   "expl": "On commence le service en désarmant l'alarme, puis on allume les lumières, on met son tablier et on se pointe (standard 0.1.02)."
+  },
+  "nl": {
+   "q": "Wat is de eerste handeling wanneer u rond 4 uur aan de bakpost aankomt?",
+   "choix": [
+    "Het alarm uitschakelen",
+    "De twee ovens aanzetten",
+    "De productielijst lezen",
+    "De kar uit de grote diepvriezer halen"
+   ],
+   "expl": "U begint de dienst door het alarm uit te schakelen, daarna doet u de lichten aan, doet u uw schort aan en prikt u in (standaard 0.1.02)."
+  }
+ },
+ {
+  "code": "Q-OUV-006",
+  "fr": {
+   "q": "Que faut-il allumer à l'ouverture du poste de cuisson ? (plusieurs réponses)",
+   "choix": [
+    "Les deux fours",
+    "Le bain-marie, sur 1,5",
+    "Les frigos comptoirs",
+    "Le programme de nettoyage des fours"
+   ],
+   "expl": "À l'ouverture, on allume la climatisation du magasin, les frigos comptoirs, les deux fours et le bain-marie sur 1,5 ; le nettoyage des fours se fait après 16 h (standard 0.1.02)."
+  },
+  "nl": {
+   "q": "Wat moet u aanzetten bij de opening van de bakpost? (meerdere antwoorden)",
+   "choix": [
+    "De twee ovens",
+    "Het bain-marie, op 1,5",
+    "De koeltoonbanken",
+    "Het reinigingsprogramma van de ovens"
+   ],
+   "expl": "Bij de opening zet u de airconditioning van de winkel, de koeltoonbanken, de twee ovens en het bain-marie op 1,5 aan; de ovens worden na 16 u gereinigd (standaard 0.1.02)."
+  }
+ },
+ {
+  "code": "Q-OUV-007",
+  "fr": {
+   "q": "Dans quel four et avec quel programme cuit-on les pains et pains spéciaux le matin ?",
+   "choix": [
+    "Four gauche, programme « grands pains »",
+    "Four droit, programme « baguettes »",
+    "Four droit, programme « grands pains »",
+    "N'importe quel four, en réglant le temps à la main"
+   ],
+   "expl": "Pains et pains spéciaux : four gauche, programme « grands pains » ; baguettes et pistolets : four droit, programme « baguettes », sans modifier les paramètres (standard 0.1.02)."
+  },
+  "nl": {
+   "q": "In welke oven en met welk programma bakt u 's ochtends de broden en speciale broden?",
+   "choix": [
+    "Linkeroven, programma « grands pains »",
+    "Rechteroven, programma « baguettes »",
+    "Rechteroven, programma « grands pains »",
+    "Om het even welke oven, met de tijd manueel ingesteld"
+   ],
+   "expl": "Broden en speciale broden: linkeroven, programma « grands pains »; baguettes en pistolets: rechteroven, programma « baguettes », zonder de instellingen te wijzigen (standaard 0.1.02)."
+  }
+ },
+ {
+  "code": "Q-OUV-008",
+  "fr": {
+   "q": "Une sonnerie de pousse retentit alors que vous alliez commencer une nouvelle tâche. Quelle est la règle ?",
+   "choix": [
+    "La sonnerie de pousse passe avant la nouvelle tâche",
+    "La nouvelle tâche passe d'abord",
+    "On attend la fin de la cuisson en cours",
+    "On laisse la pousse en mode froid jusqu'à 6 h"
+   ],
+   "expl": "Une fin de cuisson ou une sonnerie de pousse passe avant une nouvelle tâche ; on termine seulement l'action courte engagée (standard 0.1.02)."
+  },
+  "nl": {
+   "q": "Het signaal van de rijskast gaat af terwijl u net aan een nieuwe taak wilde beginnen. Wat is de regel?",
+   "choix": [
+    "Het signaal van de rijskast gaat voor op de nieuwe taak",
+    "De nieuwe taak gaat eerst",
+    "U wacht tot het lopende bakproces klaar is",
+    "U laat de rijskast tot 6 u in de koudestand"
+   ],
+   "expl": "Het einde van een bakproces of het signaal van de rijskast gaat voor op een nieuwe taak; u maakt alleen de korte handeling af waarmee u bezig bent (standaard 0.1.02)."
+  }
+ },
+ {
+  "code": "Q-OUV-009",
+  "fr": {
+   "q": "Quel est l'ordre de priorité pendant la fermeture ?",
+   "choix": [
+    "Client > sécurité alimentaire > caisse > nettoyage",
+    "Nettoyage > caisse > client > sécurité alimentaire",
+    "Caisse > client > nettoyage > sécurité alimentaire",
+    "Sécurité alimentaire > nettoyage > client > caisse"
+   ],
+   "expl": "Pendant la fermeture, l'ordre est : client, sécurité alimentaire, caisse, nettoyage (standard CHK-WKL-004)."
+  },
+  "nl": {
+   "q": "Wat is de volgorde van prioriteit tijdens de sluiting?",
+   "choix": [
+    "Klant > voedselveiligheid > kassa > schoonmaak",
+    "Schoonmaak > kassa > klant > voedselveiligheid",
+    "Kassa > klant > schoonmaak > voedselveiligheid",
+    "Voedselveiligheid > schoonmaak > klant > kassa"
+   ],
+   "expl": "Tijdens de sluiting is de volgorde: klant, voedselveiligheid, kassa, schoonmaak (standaard CHK-WKL-004)."
+  }
+ },
+ {
+  "code": "Q-OUV-010",
+  "fr": {
+   "q": "À partir de quand lance-t-on le programme de nettoyage des fours ?",
+   "choix": [
+    "Après 16 h",
+    "Au plus tard à 14 h 30",
+    "Après le départ du dernier client",
+    "Avant l'ouverture du magasin"
+   ],
+   "expl": "Le programme de nettoyage des fours se lance après 16 h ; on éteint les fours quand il est terminé (standard 0.4.03)."
+  },
+  "nl": {
+   "q": "Vanaf wanneer start u het reinigingsprogramma van de ovens?",
+   "choix": [
+    "Na 16 u",
+    "Uiterlijk om 14.30 u",
+    "Na het vertrek van de laatste klant",
+    "Vóór de opening van de winkel"
+   ],
+   "expl": "Het reinigingsprogramma van de ovens start u na 16 u; u zet de ovens uit wanneer het afgelopen is (standaard 0.4.03)."
+  }
+ },
+ {
+  "code": "Q-OUV-011",
+  "fr": {
+   "q": "Avec quel bouton active-t-on l'alarme en quittant le magasin ?",
+   "choix": [
+    "Le bouton avec le pictogramme de trois petites maisons",
+    "Le bouton rouge avec le flocon de neige",
+    "L'interrupteur près de la porte arrière",
+    "Le bouton gris en bas à droite du four"
+   ],
+   "expl": "L'alarme s'active avec le bouton qui porte le pictogramme de trois petites maisons ; on quitte ensuite le bâtiment dans le délai prévu (standard 0.4.01, phase 8)."
+  },
+  "nl": {
+   "q": "Met welke knop schakelt u het alarm in wanneer u de winkel verlaat?",
+   "choix": [
+    "De knop met het pictogram van drie kleine huisjes",
+    "De rode knop met de sneeuwvlok",
+    "De schakelaar bij de achterdeur",
+    "De grijze knop rechtsonder aan de oven"
+   ],
+   "expl": "Het alarm schakelt u in met de knop met het pictogram van drie kleine huisjes; daarna verlaat u het gebouw binnen de voorziene tijd (standaard 0.4.01, fase 8)."
+  }
+ },
+ {
+  "code": "Q-OUV-012",
+  "fr": {
+   "q": "Quelle est la toute dernière étape de la fermeture ?",
+   "choix": [
+    "Mettre la clé dans le coffre à clés, avec le code communiqué en interne",
+    "Activer l'alarme",
+    "Éteindre les lumières près de la porte arrière",
+    "Clôturer la caisse"
+   ],
+   "expl": "Dans l'ordre : lumières, alarme, porte arrière fermée à clé et testée, puis la clé dans le coffre à clés (standard 0.4.01, phase 8)."
+  },
+  "nl": {
+   "q": "Wat is de allerlaatste stap van de sluiting?",
+   "choix": [
+    "De sleutel in de sleutelkluis leggen, met de code die intern wordt meegedeeld",
+    "Het alarm inschakelen",
+    "De lichten bij de achterdeur uitdoen",
+    "De kassa afsluiten"
+   ],
+   "expl": "In volgorde: lichten, alarm, achterdeur op slot en gecontroleerd, daarna de sleutel in de sleutelkluis (standaard 0.4.01, fase 8)."
+  }
+ },
+ {
+  "code": "Q-OUV-013",
+  "fr": {
+   "q": "Vrai ou faux : le code du coffre à clés est écrit dans la procédure de fermeture.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : le code est communiqué en interne et ne figure volontairement pas dans le document (standard 0.4.01)."
+  },
+  "nl": {
+   "q": "Juist of fout: de code van de sleutelkluis staat in de sluitingsprocedure.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de code wordt intern meegedeeld en staat bewust niet in het document (standaard 0.4.01)."
+  }
+ },
+ {
+  "code": "Q-OUV-014",
+  "fr": {
+   "q": "Pendant la fermeture, une étape vous semble dangereuse ou vous ne pouvez pas la contrôler. Que faites-vous ?",
+   "choix": [
+    "Je m'arrête, je note le problème et je préviens le responsable",
+    "Je coche la case pour ne pas retarder la fermeture",
+    "Je saute l'étape et je la ferai demain matin",
+    "Je demande à un client de m'aider"
+   ],
+   "expl": "STOP : en cas d'étape dangereuse ou impossible à contrôler, on note le problème et on prévient le responsable ; on ne coche qu'après un vrai contrôle (standard CHK-WKL-004)."
+  },
+  "nl": {
+   "q": "Tijdens de sluiting lijkt een stap u gevaarlijk of kunt u ze niet controleren. Wat doet u?",
+   "choix": [
+    "Ik stop, noteer het probleem en verwittig de verantwoordelijke",
+    "Ik vink het vakje aan om de sluiting niet te vertragen",
+    "Ik sla de stap over en doe ze morgenochtend",
+    "Ik vraag een klant om mij te helpen"
+   ],
+   "expl": "STOP: bij een gevaarlijke stap of een stap die u niet kunt controleren, noteert u het probleem en verwittigt u de verantwoordelijke; u vinkt pas aan na een echte controle (standaard CHK-WKL-004)."
+  }
+ },
+ {
+  "code": "Q-OUV-015",
+  "fr": {
+   "q": "L'après-midi, à partir de combien de pièces restantes lance-t-on une recuisson de pains ou de baguettes ?",
+   "choix": [
+    "4",
+    "2",
+    "6",
+    "10"
+   ],
+   "expl": "On lance une recuisson dès qu'il ne reste plus que 4 pains d'une même sorte ou 4 baguettes en vente (standard 0.3.01)."
+  },
+  "nl": {
+   "q": "Vanaf hoeveel resterende stuks bakt u in de namiddag broden of baguettes bij?",
+   "choix": [
+    "4",
+    "2",
+    "6",
+    "10"
+   ],
+   "expl": "U bakt bij zodra er nog maar 4 broden van eenzelfde soort of 4 baguettes te koop liggen (standaard 0.3.01)."
+  }
+ },
+ {
+  "code": "Q-OUV-016",
+  "fr": {
+   "q": "Au plus tard à quelle heure cuit-on des pains supplémentaires si nécessaire ?",
+   "choix": [
+    "16 h",
+    "14 h 30",
+    "17 h",
+    "17 h 30"
+   ],
+   "expl": "Les pains supplémentaires se cuisent au plus tard à 16 h (les baguettes au plus tard à 14 h 30) (standard CHK-WKL-005)."
+  },
+  "nl": {
+   "q": "Tot uiterlijk welk uur bakt u indien nodig extra broden?",
+   "choix": [
+    "16 u",
+    "14.30 u",
+    "17 u",
+    "17.30 u"
+   ],
+   "expl": "Extra broden worden uiterlijk om 16 u gebakken (baguettes uiterlijk om 14.30 u) (standaard CHK-WKL-005)."
+  }
+ },
+ {
+  "code": "Q-OUV-017",
+  "fr": {
+   "q": "Dans quel état le poste de cuisson doit-il être laissé en fin de service ?",
+   "choix": [
+    "Prêt à être repris sans nettoyage préalable, le sol balayé en dernier",
+    "Rangé, le nettoyage étant fait par l'équipe du matin",
+    "Propre, sauf la vaisselle, faite le lendemain",
+    "Fours allumés pour la recuisson du soir"
+   ],
+   "expl": "Le poste doit pouvoir être repris sans nettoyage préalable ; le nettoyage se fait dans l'ordre indiqué et se termine par le sol (standard 0.4.02)."
+  },
+  "nl": {
+   "q": "In welke staat moet de bakpost op het einde van de dienst worden achtergelaten?",
+   "choix": [
+    "Klaar om overgenomen te worden zonder voorafgaande schoonmaak, de vloer als laatste geveegd",
+    "Opgeruimd, want de ochtendploeg doet de schoonmaak",
+    "Schoon, behalve de afwas, die de volgende dag gebeurt",
+    "Ovens aan voor het bijbakken 's avonds"
+   ],
+   "expl": "De post moet overgenomen kunnen worden zonder voorafgaande schoonmaak; de schoonmaak gebeurt in de aangegeven volgorde en eindigt met de vloer (standaard 0.4.02)."
+  }
+ },
+ {
+  "code": "Q-OUV-018",
+  "fr": {
+   "q": "Selon la grille des contrôles, combien de visites de la Marque le point de vente reçoit-il par an ?",
+   "choix": [
+    "4 (une par trimestre)",
+    "12 (une par mois)",
+    "2 (une par semestre)",
+    "1 (une par an)"
+   ],
+   "expl": "La visite de la Marque a lieu une fois par trimestre, annoncée ou non, soit 4 par an (DIP, annexe 18)."
+  },
+  "nl": {
+   "q": "Hoeveel bezoeken van het Merk krijgt het Verkooppunt volgens het controleschema per jaar?",
+   "choix": [
+    "4 (één per kwartaal)",
+    "12 (één per maand)",
+    "2 (één per semester)",
+    "1 (één per jaar)"
+   ],
+   "expl": "Het bezoek van het Merk vindt één keer per kwartaal plaats, al dan niet aangekondigd, dus 4 per jaar (PID, bijlage 18)."
+  }
+ },
+ {
+  "code": "Q-OUV-019",
+  "fr": {
+   "q": "Après une visite du consultant, dans quel délai faut-il corriger un point P0, photo à l'appui ?",
+   "choix": [
+    "2 jours",
+    "7 jours",
+    "14 jours",
+    "30 jours"
+   ],
+   "expl": "Délais de correction : P0 en 2 jours, P1 en 7 jours, P2 en 14 jours, avec une photo de la correction (Manuel du réseau, la visite du consultant)."
+  },
+  "nl": {
+   "q": "Binnen welke termijn moet u na een bezoek van de consultant een P0-punt corrigeren, met een foto als bewijs?",
+   "choix": [
+    "2 dagen",
+    "7 dagen",
+    "14 dagen",
+    "30 dagen"
+   ],
+   "expl": "Correctietermijnen: P0 binnen 2 dagen, P1 binnen 7 dagen, P2 binnen 14 dagen, met een foto van de correctie (Handboek van het netwerk, het bezoek van de consultant)."
+  }
+ },
+ {
+  "code": "Q-OUV-020",
+  "fr": {
+   "q": "Une photo de contrôle est notée 3 sur 5 par le contrôleur. Qu'est-ce que cela signifie ?",
+   "choix": [
+    "Une non-conformité mineure, commentée et signalée, à corriger",
+    "Conforme",
+    "Exemplaire",
+    "Une non-conformité critique"
+   ],
+   "expl": "Une photo est notée de 1 à 5 ; 3 = non conforme mineur, et toute note sous 4 est une non-conformité à corriger (Manuel du réseau, les contrôles en magasin)."
+  },
+  "nl": {
+   "q": "Een controlefoto krijgt van de controleur 3 op 5. Wat betekent dat?",
+   "choix": [
+    "Een kleine non-conformiteit, becommentarieerd en gemeld, die gecorrigeerd moet worden",
+    "Conform",
+    "Voorbeeldig",
+    "Een kritieke non-conformiteit"
+   ],
+   "expl": "Een foto krijgt een score van 1 tot 5; 3 = kleine non-conformiteit, en elke score onder 4 is een non-conformiteit die gecorrigeerd moet worden (Handboek van het netwerk, de controles in de winkel)."
+  }
+ },
+ {
+  "code": "Q-PRO-001",
+  "fr": {
+   "q": "Programme GRANDS PAINS : à quelle température cible le four doit-il avoir fini son préchauffage avant le chargement ?",
+   "choix": [
+    "175 °C",
+    "190 °C",
+    "205 °C",
+    "220 °C"
+   ],
+   "expl": "On ne charge qu'à la fin du préchauffage, cible 205 °C, quand l'écran affiche la porte et la flèche verte (standard 0.2.05)."
+  },
+  "nl": {
+   "q": "Programma GRANDS PAINS: op welke doeltemperatuur moet de oven klaar zijn met voorverwarmen vóór het inladen?",
+   "choix": [
+    "175 °C",
+    "190 °C",
+    "205 °C",
+    "220 °C"
+   ],
+   "expl": "U laadt pas in op het einde van het voorverwarmen, doel 205 °C, wanneer het scherm de deur en de groene pijl toont (standaard 0.2.05)."
+  }
+ },
+ {
+  "code": "Q-PRO-002",
+  "fr": {
+   "q": "À l'arrivée, vers 4 h, quel programme lance-t-on dans le four gauche ?",
+   "choix": [
+    "« baguettes », pour les baguettes et pistolets",
+    "« grands pains », pour les pains et pains spéciaux",
+    "« viennoiseries », pour les premières pousses",
+    "« quiche », pour la production salée"
+   ],
+   "expl": "Four gauche : « grands pains » (pains et pains spéciaux) ; four droit : « baguettes » (baguettes et pistolets) (standard 0.0.01)."
+  },
+  "nl": {
+   "q": "Welk programma start u bij aankomst, rond 4 u, in de linkeroven?",
+   "choix": [
+    "« baguettes », voor de baguettes en pistolets",
+    "« grands pains », voor de broden en speciale broden",
+    "« viennoiseries », voor de eerste rijskasten",
+    "« quiche », voor de hartige productie"
+   ],
+   "expl": "Linkeroven: « grands pains » (broden en speciale broden); rechteroven: « baguettes » (baguettes en pistolets) (standaard 0.0.01)."
+  }
+ },
+ {
+  "code": "Q-PRO-003",
+  "fr": {
+   "q": "Comment recuit-on le matin les pains de la veille ?",
+   "choix": [
+    "Dans le même four, juste après les grands pains, sans relancer de programme : + 4 min et 20 % d'humidité",
+    "En relançant le programme « grands pains » complet",
+    "Dans le four droit avec le programme « baguettes »",
+    "+ 5 min à 205 °C, pour toutes les catégories de produits"
+   ],
+   "expl": "Pains de la veille (catégorie pain uniquement) : même four après les grands pains, sans relancer de programme, « ajouter du temps » 4 min, 20 % d'humidité (standard 0.0.02)."
+  },
+  "nl": {
+   "q": "Hoe bakt u 's ochtends de broden van de vorige dag op?",
+   "choix": [
+    "In dezelfde oven, direct na de grote broden, zonder een programma te herstarten: + 4 min en 20 % vochtigheid",
+    "Door het volledige programma « grands pains » opnieuw te starten",
+    "In de rechteroven met het programma « baguettes »",
+    "+ 5 min op 205 °C, voor alle productcategorieën"
+   ],
+   "expl": "Broden van de vorige dag (alleen de categorie brood): dezelfde oven na de grote broden, zonder een programma te herstarten, « tijd toevoegen » 4 min, 20 % vochtigheid (standaard 0.0.02)."
+  }
+ },
+ {
+  "code": "Q-PRO-004",
+  "fr": {
+   "q": "Dans quel four et avec quel programme cuit-on les cookies ?",
+   "choix": [
+    "Four de gauche, programme « cake grand cru »",
+    "Four de droite, programme « cookie »",
+    "N'importe quel four libre, programme « Brownie »",
+    "Four de gauche, programme « cookie »"
+   ],
+   "expl": "Point critique des cookies : le four de droite et le programme exact « cookie » (standard 0.2.06)."
+  },
+  "nl": {
+   "q": "In welke oven en met welk programma bakt u de cookies?",
+   "choix": [
+    "Linkeroven, programma « cake grand cru »",
+    "Rechteroven, programma « cookie »",
+    "Om het even welke vrije oven, programma « Brownie »",
+    "Linkeroven, programma « cookie »"
+   ],
+   "expl": "Kritiek punt bij de cookies: de rechteroven en precies het programma « cookie » (standaard 0.2.06)."
+  }
+ },
+ {
+  "code": "Q-PRO-005",
+  "fr": {
+   "q": "À la fin du programme « cake grand cru », vous piquez un cake au couteau : la pâte est encore liquide. Que faites-vous ?",
+   "choix": [
+    "Vous ajoutez 5 minutes une seule fois",
+    "Vous le sortez : la chaleur intérieure finira la cuisson",
+    "Vous ajoutez 3 minutes et refaites le test, au maximum 2 fois, puis demandez un avis",
+    "Vous relancez le programme complet"
+   ],
+   "expl": "Cake liquide : + 3 minutes, nouveau test, au maximum 2 fois ; s'il reste liquide, demander un avis (standard 0.2.06)."
+  },
+  "nl": {
+   "q": "Op het einde van het programma « cake grand cru » prikt u met een mes in een cake: het deeg is nog vloeibaar. Wat doet u?",
+   "choix": [
+    "U voegt één keer 5 minuten toe",
+    "U haalt hem eruit: de warmte binnenin bakt hem verder af",
+    "U voegt 3 minuten toe en herhaalt de test, maximaal 2 keer, en vraagt daarna advies",
+    "U start het volledige programma opnieuw"
+   ],
+   "expl": "Vloeibare cake: + 3 minuten, nieuwe test, maximaal 2 keer; blijft hij vloeibaar, vraag dan advies (standaard 0.2.06)."
+  }
+ },
+ {
+  "code": "Q-PRO-006",
+  "fr": {
+   "q": "Les financiers se cuisent avec le programme « cake grand cru ».",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : on ne lance aucun programme de cuisson pour les financiers ; on les décongèle et on les présente froids quand ils ne sont plus durs (standard 0.2.06)."
+  },
+  "nl": {
+   "q": "De financiers worden gebakken met het programma « cake grand cru ».",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: voor de financiers start u geen enkel bakprogramma; u ontdooit ze en stelt ze koud voor wanneer ze niet meer hard zijn (standaard 0.2.06)."
+  }
+ },
+ {
+  "code": "Q-PRO-007",
+  "fr": {
+   "q": "Cramiques et craquelins : la pâte est encore liquide au test du couteau. Quelle prolongation est prévue ?",
+   "choix": [
+    "+ 3 minutes, au maximum 2 fois",
+    "+ 5 minutes, au maximum 2 fois, puis demander un avis",
+    "+ 7 minutes, une seule fois",
+    "+ 10 minutes, sans limite"
+   ],
+   "expl": "Programme « cramique craquelin » : pâte liquide = + 5 minutes puis nouveau test, au maximum 2 fois, puis demander un avis (standard 0.2.08)."
+  },
+  "nl": {
+   "q": "Kramieken en suikerbroden: bij de mestest is het deeg nog vloeibaar. Welke verlenging is voorzien?",
+   "choix": [
+    "+ 3 minuten, maximaal 2 keer",
+    "+ 5 minuten, maximaal 2 keer, en daarna advies vragen",
+    "+ 7 minuten, één keer",
+    "+ 10 minuten, zonder beperking"
+   ],
+   "expl": "Programma « cramique craquelin »: vloeibaar deeg = + 5 minuten en dan een nieuwe test, maximaal 2 keer, en daarna advies vragen (standaard 0.2.08)."
+  }
+ },
+ {
+  "code": "Q-PRO-008",
+  "fr": {
+   "q": "Après 4 minutes à vitesse 3, la crème fraîche ne tient pas au fouet. Que faites-vous ?",
+   "choix": [
+    "Vous ajoutez 1 minute à vitesse 5, une seule fois ; si elle reste trop molle, vous arrêtez et demandez un avis",
+    "Vous relancez 4 minutes à vitesse 3",
+    "Vous ajoutez du sucre et battez 2 minutes de plus",
+    "Vous ajoutez 1 minute à vitesse 5 autant de fois que nécessaire"
+   ],
+   "expl": "Une seule correction : + 1 minute à vitesse 5, sans la répéter ; sinon arrêter et demander un avis (standard 0.2.02)."
+  },
+  "nl": {
+   "q": "Na 4 minuten op snelheid 3 blijft de room niet aan de garde hangen. Wat doet u?",
+   "choix": [
+    "U voegt één keer 1 minuut op snelheid 5 toe; blijft ze te slap, dan stopt u en vraagt u advies",
+    "U start opnieuw 4 minuten op snelheid 3",
+    "U voegt suiker toe en klopt 2 minuten langer",
+    "U voegt zo vaak als nodig 1 minuut op snelheid 5 toe"
+   ],
+   "expl": "Eén enkele correctie: + 1 minuut op snelheid 5, zonder ze te herhalen; anders stoppen en advies vragen (standaard 0.2.02)."
+  }
+ },
+ {
+  "code": "Q-PRO-009",
+  "fr": {
+   "q": "Quels réglages du Thermomix pour la crème pâtissière ?",
+   "choix": [
+    "90 °C · 50 min · vitesse 1,5",
+    "120 °C · 30 min · vitesse 3",
+    "90 °C · 30 min · vitesse 3",
+    "150 °C · 50 min · vitesse 1"
+   ],
+   "expl": "Crème pâtissière : 2 poches congelées en cubes, Thermomix 90 °C, 50 minutes, vitesse 1,5, puis bain-marie à 120 °C (standard 0.2.02)."
+  },
+  "nl": {
+   "q": "Welke instellingen van de Thermomix gebruikt u voor de banketbakkersroom?",
+   "choix": [
+    "90 °C · 50 min · snelheid 1,5",
+    "120 °C · 30 min · snelheid 3",
+    "90 °C · 30 min · snelheid 3",
+    "150 °C · 50 min · snelheid 1"
+   ],
+   "expl": "Banketbakkersroom: 2 diepgevroren zakken in blokjes, Thermomix 90 °C, 50 minuten, snelheid 1,5, daarna au bain-marie op 120 °C (standaard 0.2.02)."
+  }
+ },
+ {
+  "code": "Q-PRO-010",
+  "fr": {
+   "q": "Jusqu'à quand peut-on utiliser la crème fraîche et la crème pâtissière ?",
+   "choix": [
+    "Le jour de production uniquement",
+    "Au plus tard le lendemain du jour de production (J+1)",
+    "Jusqu'à J+2",
+    "Jusqu'à J+3 si elles sont filmées"
+   ],
+   "expl": "Conservation des deux crèmes : jour de production + 1 maximum, toujours filmées et datées (standard 0.2.02)."
+  },
+  "nl": {
+   "q": "Tot wanneer mag u de room en de banketbakkersroom gebruiken?",
+   "choix": [
+    "Alleen op de productiedag",
+    "Uiterlijk de dag na de productiedag (D+1)",
+    "Tot D+2",
+    "Tot D+3 als ze afgedekt zijn met folie"
+   ],
+   "expl": "Bewaring van beide roomsoorten: productiedag + 1 maximum, altijd afgedekt met folie en gedateerd (standaard 0.2.02)."
+  }
+ },
+ {
+  "code": "Q-PRO-011",
+  "fr": {
+   "q": "Comment nappe-t-on un éclair et un chou au fondant chocolat ?",
+   "choix": [
+    "Les deux en les trempant dans le fondant",
+    "Éclair : une bande au doigt sur le dessus, sans couvrir les côtés ; chou : toute la partie bombée trempée",
+    "Éclair trempé entièrement ; chou nappé au doigt",
+    "Les deux à la spatule sur tout le produit"
+   ],
+   "expl": "Éclairs nappés au doigt (bande large, régulière et centrée sur le dessus) ; choux trempés sur toute leur partie bombée (standard 0.1.04)."
+  },
+  "nl": {
+   "q": "Hoe glaceert u een éclair en een soes met chocoladefondant?",
+   "choix": [
+    "Allebei door ze in de fondant te dopen",
+    "Éclair: met de vinger een strook bovenop, zonder de zijkanten te bedekken; soes: het hele bolle deel gedoopt",
+    "Éclair volledig gedoopt; soes met de vinger geglaceerd",
+    "Allebei met de spatel over het hele product"
+   ],
+   "expl": "Éclairs met de vinger geglaceerd (brede, regelmatige strook, gecentreerd bovenop); soezen gedoopt over hun hele bolle deel (standaard 0.1.04)."
+  }
+ },
+ {
+  "code": "Q-PRO-012",
+  "fr": {
+   "q": "Quels réglages pour cuire un flan ?",
+   "choix": [
+    "Programme « tarte au sucre »",
+    "180 °C · 40 min · ventilation 3",
+    "150 °C · 50 min · ventilation 1, réglés à la main",
+    "175 °C · 13 min · ventilation 4"
+   ],
+   "expl": "Flan : réglage manuel 150 °C, 50 minutes, ventilation 1 ; dessus doré et centre ferme au toucher (standard 0.2.03)."
+  },
+  "nl": {
+   "q": "Met welke instellingen bakt u een flan?",
+   "choix": [
+    "Programma « tarte au sucre »",
+    "180 °C · 40 min · ventilatie 3",
+    "150 °C · 50 min · ventilatie 1, manueel ingesteld",
+    "175 °C · 13 min · ventilatie 4"
+   ],
+   "expl": "Flan: manuele instelling 150 °C, 50 minuten, ventilatie 1; bovenkant goudbruin en midden stevig bij aanraking (standaard 0.2.03)."
+  }
+ },
+ {
+  "code": "Q-PRO-013",
+  "fr": {
+   "q": "Au moment du nappage, par quel fondant commence-t-on d'habitude ?",
+   "choix": [
+    "Le fondant chocolat, qui tempère plus vite",
+    "Le fondant blanc, qui se liquéfie généralement plus vite",
+    "Peu importe, avec la même spatule sans la laver",
+    "Celui dont le gastro est le plus plein"
+   ],
+   "expl": "On commence par le fondant blanc ; le chocolat continue à tempérer pendant ce temps, et la spatule se lave entre les deux (standard 0.1.05)."
+  },
+  "nl": {
+   "q": "Met welke fondant begint u gewoonlijk bij het glaceren?",
+   "choix": [
+    "De chocoladefondant, die sneller tempereert",
+    "De witte fondant, die doorgaans sneller vloeibaar wordt",
+    "Dat maakt niet uit, met dezelfde spatel zonder hem af te wassen",
+    "Die waarvan de gastronormbak het volst is"
+   ],
+   "expl": "U begint met de witte fondant; de chocolade blijft ondertussen tempereren, en de spatel wordt tussen beide afgewassen (standaard 0.1.05)."
+  }
+ },
+ {
+  "code": "Q-PRO-014",
+  "fr": {
+   "q": "Quelles règles de chargement s'appliquent aux quiches et pommes parisiennes ? (plusieurs réponses)",
+   "choix": [
+    "Les enfourner encore congelées",
+    "Placer 2 pièces par grille",
+    "Laisser un niveau vide entre chaque grille chargée",
+    "En fournée mixte, placer les pommes parisiennes dans le bas du four"
+   ],
+   "expl": "Encore congelées, 2 pièces par grille, un niveau vide entre les grilles ; en fournée mixte, les pommes parisiennes vont dans le HAUT du four (standard 0.1.07)."
+  },
+  "nl": {
+   "q": "Welke laadregels gelden voor de quiches en de pommes parisiennes? (meerdere antwoorden)",
+   "choix": [
+    "Ze nog diepgevroren in de oven zetten",
+    "2 stuks per rooster plaatsen",
+    "Een niveau leeg laten tussen elk geladen rooster",
+    "Bij een gemengde baklading de pommes parisiennes onderaan in de oven plaatsen"
+   ],
+   "expl": "Nog diepgevroren, 2 stuks per rooster, een niveau leeg tussen de roosters; bij een gemengde baklading gaan de pommes parisiennes BOVENAAN in de oven (standaard 0.1.07)."
+  }
+ },
+ {
+  "code": "Q-PRO-015",
+  "fr": {
+   "q": "Pour gagner du temps, on peut lancer les deux fours de quiches en même temps.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : ne jamais utiliser les deux fours simultanément pour des quiches ; elles se cuisent en dernier, après les autres cuissons longues (standard 0.1.07)."
+  },
+  "nl": {
+   "q": "Om tijd te winnen mag u de twee ovens tegelijk met quiches starten.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: gebruik nooit de twee ovens tegelijk voor quiches; ze worden als laatste gebakken, na de andere lange bakprocessen (standaard 0.1.07)."
+  }
+ },
+ {
+  "code": "Q-PRO-016",
+  "fr": {
+   "q": "Dans quel ordre traite-t-on les tartes riz, frangipane et fromage ?",
+   "choix": [
+    "Fromage, frangipane, riz",
+    "Frangipane, riz, fromage",
+    "Riz, fromage, frangipane",
+    "Riz, frangipane, fromage"
+   ],
+   "expl": "Ordre consigné : riz en premier, frangipane en deuxième, fromage en troisième, avec le programme « Riz-Fromage » (standard 0.2.07)."
+  },
+  "nl": {
+   "q": "In welke volgorde verwerkt u de rijsttaarten, frangipanetaarten en kaastaarten?",
+   "choix": [
+    "Kaas, frangipane, rijst",
+    "Frangipane, rijst, kaas",
+    "Rijst, kaas, frangipane",
+    "Rijst, frangipane, kaas"
+   ],
+   "expl": "Vastgelegde volgorde: rijst eerst, frangipane als tweede, kaas als derde, met het programma « Riz-Fromage » (standaard 0.2.07)."
+  }
+ },
+ {
+  "code": "Q-PRO-017",
+  "fr": {
+   "q": "Que reçoit le Brookie à la fin du programme « Brownie » ?",
+   "choix": [
+    "Rien : la fin du programme suffit",
+    "+ 4 minutes systématiquement, puis + 3 minutes une seule fois si de la pâte liquide reste sur la lame",
+    "+ 3 minutes, au maximum 2 fois",
+    "+ 5 minutes seulement s'il est trop pâle"
+   ],
+   "expl": "Brookie : + 4 minutes systématiques, test du couteau, puis au maximum une prolongation de + 3 minutes ; ensuite on arrête (standard 0.2.07)."
+  },
+  "nl": {
+   "q": "Wat krijgt de Brookie op het einde van het programma « Brownie »?",
+   "choix": [
+    "Niets: het einde van het programma volstaat",
+    "Altijd + 4 minuten, daarna één keer + 3 minuten als er vloeibaar deeg aan het lemmet blijft",
+    "+ 3 minuten, maximaal 2 keer",
+    "+ 5 minuten, alleen als hij te bleek is"
+   ],
+   "expl": "Brookie: altijd + 4 minuten, mestest, daarna maximaal één verlenging van + 3 minuten; daarna stopt u (standaard 0.2.07)."
+  }
+ },
+ {
+  "code": "Q-PRO-018",
+  "fr": {
+   "q": "Quelle finition pour une tarte citron meringue ?",
+   "choix": [
+    "2 spirelli au chocolat blanc au centre",
+    "Meringue colorée au chalumeau et 1 physalis au centre",
+    "Crumble au centre avec une bordure d'une phalange",
+    "1 groseille sur le dessus"
+   ],
+   "expl": "Citron meringue : meringue colorée au chalumeau (couleur dorée régulière) et 1 physalis au centre (standard 0.1.03)."
+  },
+  "nl": {
+   "q": "Welke afwerking krijgt een citroen-meringuetaart?",
+   "choix": [
+    "2 spirelli van witte chocolade in het midden",
+    "Meringue gekleurd met de brander en 1 physalis in het midden",
+    "Crumble in het midden met een rand van één vingerkootje",
+    "1 aalbes bovenop"
+   ],
+   "expl": "Citroen-meringue: meringue gekleurd met de brander (regelmatig goudbruin) en 1 physalis in het midden (standaard 0.1.03)."
+  }
+ },
+ {
+  "code": "Q-PRO-019",
+  "fr": {
+   "q": "À quelle température chauffer le Jelfix pour abricoter une tarte qui contient des fraises ?",
+   "choix": [
+    "60 °C",
+    "80 °C",
+    "100 °C",
+    "120 °C"
+   ],
+   "expl": "Jelfix à 80 °C, et à 100 °C si la tarte contient des fraises ; on l'applique en tapotant (standard 0.2.04)."
+  },
+  "nl": {
+   "q": "Tot welke temperatuur verwarmt u de Jelfix om een taart met aardbeien af te glanzen?",
+   "choix": [
+    "60 °C",
+    "80 °C",
+    "100 °C",
+    "120 °C"
+   ],
+   "expl": "Jelfix op 80 °C, en op 100 °C als de taart aardbeien bevat; u brengt ze tikkend aan (standaard 0.2.04)."
+  }
+ },
+ {
+  "code": "Q-PRO-020",
+  "fr": {
+   "q": "Combien de grilles un four peut-il contenir au maximum pour les viennoiseries et sandwiches ?",
+   "choix": [
+    "8",
+    "10",
+    "12",
+    "14"
+   ],
+   "expl": "Un four contient au maximum 10 grilles ; ne jamais les dépasser (standard 0.1.06)."
+  },
+  "nl": {
+   "q": "Hoeveel roosters kan een oven maximaal bevatten voor koffiekoeken en sandwiches?",
+   "choix": [
+    "8",
+    "10",
+    "12",
+    "14"
+   ],
+   "expl": "Een oven bevat maximaal 10 roosters; ga daar nooit over (standaard 0.1.06)."
+  }
+ },
+ {
+  "code": "Q-PRO-021",
+  "fr": {
+   "q": "Pour les pousses, que désigne le « programme 4 » ?",
+   "choix": [
+    "La quatrième pousse physique, la plus proche",
+    "Le programme du week-end",
+    "La pousse immédiate, sans heure future, avec un minuteur séparé",
+    "Le programme des sandwiches"
+   ],
+   "expl": "Programme 4 = pousse immédiate (fonds de tarte 1 h 15, deuxième batch…) ; ce n'est pas la pousse physique 4 (standard 0.2.09)."
+  },
+  "nl": {
+   "q": "Waarvoor staat bij het rijzen het « programma 4 »?",
+   "choix": [
+    "De vierde fysieke rijskast, de dichtstbijzijnde",
+    "Het weekendprogramma",
+    "Het onmiddellijke rijzen, zonder later tijdstip, met een aparte timer",
+    "Het programma voor de sandwiches"
+   ],
+   "expl": "Programma 4 = onmiddellijk rijzen (taartbodems 1 u 15, tweede batch…); het is niet de fysieke rijskast 4 (standaard 0.2.09)."
+  }
+ },
+ {
+  "code": "Q-PRO-022",
+  "fr": {
+   "q": "En recuisson d'appoint l'après-midi, un pain qui sort du four peut être coupé et vendu tout de suite.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : attendre 10 à 15 minutes avant de couper un pain ; ne jamais couper ni vendre un pain chaud (standard 0.3.01)."
+  },
+  "nl": {
+   "q": "Bij het bijbakken in de namiddag mag een brood dat uit de oven komt meteen gesneden en verkocht worden.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: wacht 10 tot 15 minuten voor u een brood snijdt; snijd of verkoop nooit een warm brood (standaard 0.3.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-001",
+  "fr": {
+   "q": "Le magasin ouvre à 06:00. À quelle heure doit-il être rempli à 100 % pour le pic de vente ?",
+   "choix": [
+    "06:30",
+    "07:00",
+    "07:30",
+    "08:00"
+   ],
+   "expl": "Entre 06:00 et 07:00, on remplit les comptoirs en servant chaque client en priorité ; à 07:00, le magasin est rempli à 100 % (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "De winkel opent om 06.00 u. Om hoe laat moet hij voor de verkoopspiek voor 100 % gevuld zijn?",
+   "choix": [
+    "06.30 u",
+    "07.00 u",
+    "07.30 u",
+    "08.00 u"
+   ],
+   "expl": "Tussen 06.00 en 07.00 u vult u de toonbanken en helpt u elke klant met voorrang; om 07.00 u is de winkel voor 100 % gevuld (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-002",
+  "fr": {
+   "q": "À l'ouverture, l'afficheur du frigo à quiches indique +8 °C. Que faites-vous ?",
+   "choix": [
+    "Rien : en dessous de +10 °C, c'est acceptable",
+    "Vous signalez immédiatement la panne : il doit afficher entre +2 °C et +5 °C",
+    "Vous le remplissez quand même et contrôlez à midi",
+    "Vous baissez la température vous-même sans prévenir"
+   ],
+   "expl": "Les frigos et comptoirs réfrigérés doivent afficher +2 °C à +5 °C ; toute panne se signale immédiatement (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Bij de opening toont het display van de quichekoelkast +8 °C. Wat doet u?",
+   "choix": [
+    "Niets: onder +10 °C is dat aanvaardbaar",
+    "U meldt het defect onmiddellijk: hij moet tussen +2 °C en +5 °C aangeven",
+    "U vult hem toch en controleert om 12 uur",
+    "U zet de temperatuur zelf lager zonder iemand te verwittigen"
+   ],
+   "expl": "Koelkasten en gekoelde toonbanken moeten +2 °C tot +5 °C aangeven; elk defect wordt onmiddellijk gemeld (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-003",
+  "fr": {
+   "q": "Comment manipule-t-on les produits non emballés au comptoir ?",
+   "choix": [
+    "À mains nues, lavées avant le service",
+    "Avec des gants propres ou une pince de service en inox",
+    "Avec une serviette en papier",
+    "Avec des gants, changés une fois par jour"
+   ],
+   "expl": "Norme d'hygiène : produits non emballés toujours avec des gants propres ou une pince de service en inox (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Hoe behandelt u onverpakte producten aan de toonbank?",
+   "choix": [
+    "Met blote handen, gewassen vóór de dienst",
+    "Met propere handschoenen of een roestvrijstalen serveertang",
+    "Met een papieren servet",
+    "Met handschoenen, die één keer per dag worden vervangen"
+   ],
+   "expl": "Hygiënenorm: onverpakte producten altijd met propere handschoenen of een roestvrijstalen serveertang (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-004",
+  "fr": {
+   "q": "Un collègue est en retard : vous pouvez le pointer sur la tablette Shyfter avec son code pour lui rendre service.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : il est strictement interdit de pointer pour un collègue ; Shyfter et la caisse se font toujours avec son propre code ou nom (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Een collega is te laat: u mag hem met zijn code inklokken op de Shyfter-tablet om hem een plezier te doen.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: het is strikt verboden om voor een collega in te klokken; Shyfter en de kassa gebeuren altijd met de eigen code of naam (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-005",
+  "fr": {
+   "q": "À l'ouverture de la caisse, pourquoi saisit-on 0 comme valeur d'ouverture, sans compter l'argent ?",
+   "choix": [
+    "Parce que le comptage se fait le soir seulement",
+    "Parce que le monnayeur automatique gère le cash",
+    "Parce que le responsable compte la caisse à sa place",
+    "Parce que le fonds de caisse est toujours vide le matin"
+   ],
+   "expl": "Code de gestion 12, valeur d'ouverture 0 : on ne compte pas la caisse, le monnayeur automatique gère le cash (standard 0.1.01)."
+  },
+  "nl": {
+   "q": "Waarom geeft u bij het openen van de kassa 0 in als openingswaarde, zonder het geld te tellen?",
+   "choix": [
+    "Omdat er alleen 's avonds wordt geteld",
+    "Omdat de muntautomaat het cashgeld beheert",
+    "Omdat de verantwoordelijke de kassa in uw plaats telt",
+    "Omdat het kassafonds 's ochtends altijd leeg is"
+   ],
+   "expl": "Beheercode 12, openingswaarde 0: de kassa wordt niet geteld, de muntautomaat beheert het cashgeld (standaard 0.1.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-006",
+  "fr": {
+   "q": "Un particulier commande pour la première fois. Quel bouton utilisez-vous en caisse ?",
+   "choix": [
+    "« Nieuwe B2B klant »",
+    "« Weergeven »",
+    "« Nieuwe B2C klant »",
+    "« Overzicht »"
+   ],
+   "expl": "Nouveau particulier : « Nieuwe B2C klant » ; « Nieuwe B2B klant » est pour une entreprise avec un numéro de TVA qui souhaite une facture (standard 0.2.01)."
+  },
+  "nl": {
+   "q": "Een particulier bestelt voor het eerst. Welke knop gebruikt u aan de kassa?",
+   "choix": [
+    "« Nieuwe B2B klant »",
+    "« Weergeven »",
+    "« Nieuwe B2C klant »",
+    "« Overzicht »"
+   ],
+   "expl": "Nieuwe particulier: « Nieuwe B2C klant »; « Nieuwe B2B klant » is voor een onderneming met een btw-nummer die een factuur wenst (standaard 0.2.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-007",
+  "fr": {
+   "q": "En encodant une commande, vous vous apercevez que l'acompte a été mal enregistré. Que faites-vous ?",
+   "choix": [
+    "Vous ajoutez une deuxième ligne de paiement pour corriger",
+    "Vous supprimez la commande et la refaites",
+    "Vous vous arrêtez et le signalez immédiatement au responsable",
+    "Vous le notez dans la remarque pour la production"
+   ],
+   "expl": "Paiement mal enregistré : pas de deuxième ligne au hasard ; s'arrêter et le signaler immédiatement au responsable (standard 0.2.01)."
+  },
+  "nl": {
+   "q": "Bij het invoeren van een bestelling merkt u dat het voorschot verkeerd werd geregistreerd. Wat doet u?",
+   "choix": [
+    "U voegt een tweede betalingslijn toe om het te corrigeren",
+    "U verwijdert de bestelling en voert ze opnieuw in",
+    "U stopt en meldt het onmiddellijk aan de verantwoordelijke",
+    "U noteert het in de opmerking voor de productie"
+   ],
+   "expl": "Verkeerd geregistreerde betaling: geen tweede lijn op goed geluk; stoppen en het onmiddellijk aan de verantwoordelijke melden (standaard 0.2.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-008",
+  "fr": {
+   "q": "Au contrôle final d'une commande client, que vérifie-t-on ? (plusieurs réponses)",
+   "choix": [
+    "La bonne date et la bonne heure de retrait",
+    "Les articles, leurs variantes et leurs quantités",
+    "Le statut du paiement ou de l'acompte",
+    "Le coût matière de chaque article"
+   ],
+   "expl": "Le contrôle final porte sur le client, la date et l'heure de retrait, les articles, les remarques, le total et le statut de paiement (standard 0.2.01)."
+  },
+  "nl": {
+   "q": "Wat controleert u bij de eindcontrole van een klantenbestelling? (meerdere antwoorden)",
+   "choix": [
+    "De juiste afhaaldatum en het juiste afhaaluur",
+    "De artikelen, hun varianten en hun hoeveelheden",
+    "De status van de betaling of het voorschot",
+    "De grondstofkost van elk artikel"
+   ],
+   "expl": "De eindcontrole gaat over de klant, de afhaaldatum en het afhaaluur, de artikelen, de opmerkingen, het totaal en de betalingsstatus (standaard 0.2.01)."
+  }
+ },
+ {
+  "code": "Q-VEN-009",
+  "fr": {
+   "q": "Quelle valeur doit avoir le contenu d'un panier Too Good To Go ?",
+   "choix": [
+    "4,99 €, le prix payé dans l'app",
+    "15 à 20 € aux prix normaux du magasin",
+    "10 € aux prix normaux du magasin",
+    "25 à 30 € aux prix normaux du magasin"
+   ],
+   "expl": "Chaque panier vaut 15 à 20 € aux prix normaux du magasin ; les 4,99 € sont le prix payé par le client dans l'app (standard 0.3.02)."
+  },
+  "nl": {
+   "q": "Welke waarde moet de inhoud van een Too Good To Go-pakket hebben?",
+   "choix": [
+    "4,99 €, de prijs die in de app wordt betaald",
+    "15 tot 20 € aan de normale winkelprijzen",
+    "10 € aan de normale winkelprijzen",
+    "25 tot 30 € aan de normale winkelprijzen"
+   ],
+   "expl": "Elk pakket is 15 tot 20 € waard aan de normale winkelprijzen; de 4,99 € is de prijs die de klant in de app betaalt (standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-VEN-010",
+  "fr": {
+   "q": "Too Good To Go : quand enregistre-t-on les produits d'un panier comme pertes sur la caisse ?",
+   "choix": [
+    "À la fermeture, avec les autres invendus",
+    "Tout de suite en préparant le panier, une seule fois",
+    "Le lendemain matin, avec les pertes du cuiseur",
+    "On ne les enregistre pas : ils sont vendus"
+   ],
+   "expl": "Les produits du panier s'enregistrent comme pertes dès la préparation, et on ne les réenregistre pas à la fermeture (standard 0.3.02)."
+  },
+  "nl": {
+   "q": "Too Good To Go: wanneer registreert u de producten van een pakket als verlies in de kassa?",
+   "choix": [
+    "Bij de sluiting, samen met de andere onverkochte producten",
+    "Meteen bij het klaarmaken van het pakket, één keer",
+    "De volgende ochtend, samen met de verliezen van de oven",
+    "Die worden niet geregistreerd: ze zijn verkocht"
+   ],
+   "expl": "De producten van het pakket worden als verlies geregistreerd zodra het pakket wordt klaargemaakt, en ze worden bij de sluiting niet opnieuw geregistreerd (standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-VEN-011",
+  "fr": {
+   "q": "Un panier Too Good To Go a été vendu, mais vous n'avez plus assez de produits pour le remplir. Que faites-vous ?",
+   "choix": [
+    "Vous le complétez avec des produits du lendemain",
+    "Vous remettez un panier plus petit sans rien dire",
+    "Vous annulez le panier via l'app, ou demandez l'aide du responsable si c'est impossible",
+    "Vous remboursez le client en espèces à la caisse"
+   ],
+   "expl": "Pas assez de produits pour un panier vendu : l'annuler via l'app ; si l'annulation est impossible, demander de l'aide au responsable (standard 0.3.02)."
+  },
+  "nl": {
+   "q": "Een Too Good To Go-pakket werd verkocht, maar u hebt niet genoeg producten meer om het te vullen. Wat doet u?",
+   "choix": [
+    "U vult het aan met producten van de volgende dag",
+    "U geeft een kleiner pakket mee zonder iets te zeggen",
+    "U annuleert het pakket via de app, of vraagt hulp aan de verantwoordelijke als dat niet lukt",
+    "U betaalt de klant contant terug aan de kassa"
+   ],
+   "expl": "Niet genoeg producten voor een verkocht pakket: annuleer het via de app; als annuleren niet mogelijk is, vraag hulp aan de verantwoordelijke (standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-VEN-012",
+  "fr": {
+   "q": "De quoi est fait le chiffre d'affaires d'un magasin ?",
+   "choix": [
+    "Clients × panier moyen",
+    "Clients × marge brute",
+    "Panier moyen × nombre de produits au catalogue",
+    "Heures d'ouverture × nombre de vendeurs"
+   ],
+   "expl": "Chiffre d'affaires = clients × panier moyen ; trois leviers : le trafic, le panier et le prix (Manuel, pôle vente FO-41)."
+  },
+  "nl": {
+   "q": "Waaruit bestaat de omzet van een winkel?",
+   "choix": [
+    "Klanten × gemiddeld ticketbedrag",
+    "Klanten × brutomarge",
+    "Gemiddeld ticketbedrag × aantal producten in de catalogus",
+    "Openingsuren × aantal verkopers"
+   ],
+   "expl": "Omzet = klanten × gemiddeld ticketbedrag; drie hefbomen: het klantenaantal, het ticketbedrag en de prijs (Handboek, pool verkoop FO-41)."
+  }
+ },
+ {
+  "code": "Q-VEN-013",
+  "fr": {
+   "q": "Avant de changer un prix en caisse, on en parle d'abord à son consultant.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Vrai : un prix se compare au réseau et aux concurrents, se simule dans la fiche du produit, puis on en parle à son consultant avant de le changer en caisse (Manuel, pôle vente FO-41)."
+  },
+  "nl": {
+   "q": "Vóór u een prijs in de kassa wijzigt, bespreekt u dat eerst met uw consultant.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Juist: een prijs wordt vergeleken met het netwerk en met de concurrenten, gesimuleerd in de productfiche, en daarna bespreekt u hem met uw consultant voor u hem in de kassa wijzigt (Handboek, pool verkoop FO-41)."
+  }
+ },
+ {
+  "code": "Q-VEN-014",
+  "fr": {
+   "q": "Onglet Promotions du dashboard : quel est le repère du « coefficient du lot » ?",
+   "choix": [
+    "× 1,5 : en dessous, la promotion est bloquée",
+    "× 2 : en dessous, la marge de la promotion est trop mince",
+    "× 3 : au-dessus, la promotion est trop chère",
+    "× 2 : au-dessus, la promotion est refusée"
+   ],
+   "expl": "Coefficient du lot = prix payé HT ÷ coût matière ; repère × 2, vert au-dessus, rouge en dessous ; il signale une marge trop mince sans bloquer la promotion (Manuel, onglet Promotions)."
+  },
+  "nl": {
+   "q": "Tabblad Promoties van het dashboard: wat is het richtpunt van de « coëfficiënt van de bundel »?",
+   "choix": [
+    "× 1,5: daaronder wordt de promotie geblokkeerd",
+    "× 2: daaronder is de marge van de promotie te klein",
+    "× 3: daarboven is de promotie te duur",
+    "× 2: daarboven wordt de promotie geweigerd"
+   ],
+   "expl": "Coëfficiënt van de bundel = betaalde prijs excl. btw ÷ grondstofkost; richtpunt × 2, groen daarboven, rood daaronder; hij signaleert een te kleine marge zonder de promotie te blokkeren (Handboek, tabblad Promoties)."
+  }
+ },
+ {
+  "code": "Q-VEN-015",
+  "fr": {
+   "q": "Onglet Concurrence : quand un produit est-il « au prix du marché » ?",
+   "choix": [
+    "Quand il est à ± 5 % de la médiane des boulangeries",
+    "Quand il est à ± 10 % de la médiane des boulangeries",
+    "Quand il est à ± 5 % de la médiane des supermarchés",
+    "Quand il est moins cher que tous les concurrents relevés"
+   ],
+   "expl": "Verdict du Top 10 : « au prix du marché » entre − 5 % et + 5 % de la médiane des boulangeries (hors supermarchés) (Manuel, onglet Concurrence)."
+  },
+  "nl": {
+   "q": "Tabblad Concurrentie: wanneer zit een product « op de marktprijs »?",
+   "choix": [
+    "Als het binnen ± 5 % van de mediaan van de bakkerijen ligt",
+    "Als het binnen ± 10 % van de mediaan van de bakkerijen ligt",
+    "Als het binnen ± 5 % van de mediaan van de supermarkten ligt",
+    "Als het goedkoper is dan alle opgenomen concurrenten"
+   ],
+   "expl": "Oordeel van de top 10: « op de marktprijs » tussen − 5 % en + 5 % van de mediaan van de bakkerijen (zonder supermarkten) (Handboek, tabblad Concurrentie)."
+  }
+ },
+ {
+  "code": "Q-VEN-016",
+  "fr": {
+   "q": "Le franchiseur communique des prix de revente maximaux conseillés. Que peut faire le franchisé ?",
+   "choix": [
+    "Les dépasser s'il le justifie par ses coûts",
+    "Fixer ses prix uniquement à la baisse",
+    "Les ignorer : il fixe librement ses prix à la hausse comme à la baisse",
+    "Les appliquer seulement pendant la première année"
+   ],
+   "expl": "Le franchisé détermine ses prix mais doit respecter les prix maximaux conseillés et ne peut fixer ses prix qu'à la baisse (contrat, art. 5.1.2)."
+  },
+  "nl": {
+   "q": "De Franchisegever deelt geadviseerde maximale wederverkoopprijzen mee. Wat mag de Franchisenemer doen?",
+   "choix": [
+    "Ze overschrijden als hij dat met zijn kosten verantwoordt",
+    "Zijn prijzen alleen lager vaststellen",
+    "Ze negeren: hij bepaalt zijn prijzen vrij, zowel hoger als lager",
+    "Ze alleen tijdens het eerste jaar toepassen"
+   ],
+   "expl": "De Franchisenemer bepaalt zijn prijzen, maar moet de geadviseerde maximumprijzen respecteren en mag zijn prijzen alleen lager vaststellen (franchiseovereenkomst, art. 5.1.2)."
+  }
+ },
+ {
+  "code": "Q-VEN-017",
+  "fr": {
+   "q": "Le franchisé doit appliquer les opérations promotionnelles du franchiseur qui touchent les prix, tant que leur durée totale reste sous quel seuil ?",
+   "choix": [
+    "Une semaine par an",
+    "Trois semaines par an",
+    "Un mois par an",
+    "Six semaines par an"
+   ],
+   "expl": "Le franchisé met en œuvre ces opérations dès lors que leur durée totale est inférieure à trois semaines par an ; au-delà, il peut refuser en le notifiant (contrat, art. 5.1.2)."
+  },
+  "nl": {
+   "q": "De Franchisenemer moet de promotieacties van de Franchisegever die de prijzen beïnvloeden toepassen, zolang hun totale duur onder welke drempel blijft?",
+   "choix": [
+    "Eén week per jaar",
+    "Drie weken per jaar",
+    "Eén maand per jaar",
+    "Zes weken per jaar"
+   ],
+   "expl": "De Franchisenemer voert die acties uit zodra hun totale duur minder dan drie weken per jaar bedraagt; daarboven mag hij weigeren mits kennisgeving (franchiseovereenkomst, art. 5.1.2)."
+  }
+ },
+ {
+  "code": "Q-VEN-018",
+  "fr": {
+   "q": "Le franchisé peut animer une page locale de son point de vente sur les réseaux sociaux, dans le respect de la Charte Graphique et des règles de communication du Réseau.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Vrai : le franchiseur gère les pages du Réseau ; le franchisé peut animer une page locale, dans le strict respect de la Charte Graphique et des règles du Réseau (contrat, art. 5.2.6)."
+  },
+  "nl": {
+   "q": "De Franchisenemer mag een lokale pagina van zijn Verkooppunt op de sociale media beheren, met inachtneming van het Grafisch Charter en de communicatieregels van het Netwerk.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Juist: de Franchisegever beheert de pagina's van het Netwerk; de Franchisenemer mag een lokale pagina beheren, met strikte inachtneming van het Grafisch Charter en de regels van het Netwerk (franchiseovereenkomst, art. 5.2.6)."
+  }
+ },
+ {
+  "code": "Q-FID-001",
+  "fr": {
+   "q": "Combien de points la carte à points rapporte-t-elle par euro dépensé ?",
+   "choix": [
+    "1 point par euro",
+    "2 points par euro",
+    "1 point tous les 2 euros",
+    "10 points par euro"
+   ],
+   "expl": "La carte à points rapporte 1 point par euro dépensé (programme de fidélité)."
+  },
+  "nl": {
+   "q": "Hoeveel punten levert de puntenkaart op per uitgegeven euro?",
+   "choix": [
+    "1 punt per euro",
+    "2 punten per euro",
+    "1 punt per 2 euro",
+    "10 punten per euro"
+   ],
+   "expl": "De puntenkaart levert 1 punt per uitgegeven euro op (getrouwheidsprogramma)."
+  }
+ },
+ {
+  "code": "Q-FID-002",
+  "fr": {
+   "q": "Combien de points faut-il cumuler pour recevoir un bon de 5 € ?",
+   "choix": [
+    "50 points",
+    "100 points",
+    "150 points",
+    "200 points"
+   ],
+   "expl": "Un bon de 5 € est remis tous les 100 points (programme de fidélité)."
+  },
+  "nl": {
+   "q": "Hoeveel punten moet u sparen om een waardebon van 5 € te krijgen?",
+   "choix": [
+    "50 punten",
+    "100 punten",
+    "150 punten",
+    "200 punten"
+   ],
+   "expl": "Per 100 punten wordt een waardebon van 5 € gegeven (getrouwheidsprogramma)."
+  }
+ },
+ {
+  "code": "Q-FID-003",
+  "fr": {
+   "q": "Quand la case Bingo de la semaine est-elle cochée pour un client ?",
+   "choix": [
+    "Dès 5 € d'achats sur la semaine",
+    "Dès 10 € d'achats du lundi au dimanche",
+    "Dès 20 € d'achats sur un seul ticket",
+    "À chaque passage, quel que soit le montant"
+   ],
+   "expl": "Une case par semaine, cochée dès 10 € d'achats du lundi au dimanche (programme de fidélité)."
+  },
+  "nl": {
+   "q": "Wanneer wordt het Bingovakje van de week voor een klant aangekruist?",
+   "choix": [
+    "Vanaf 5 € aankopen in de week",
+    "Vanaf 10 € aankopen van maandag tot zondag",
+    "Vanaf 20 € aankopen op één kasticket",
+    "Bij elk bezoek, ongeacht het bedrag"
+   ],
+   "expl": "Eén vakje per week, aangekruist vanaf 10 € aankopen van maandag tot zondag (getrouwheidsprogramma)."
+  }
+ },
+ {
+  "code": "Q-FID-004",
+  "fr": {
+   "q": "Combien de cases Bingo cochées donnent droit à un bon de 2 € ?",
+   "choix": [
+    "2 cases",
+    "3 cases",
+    "4 cases",
+    "5 cases"
+   ],
+   "expl": "La carte Bingo donne un bon de 2 € toutes les 3 cases cochées (programme de fidélité)."
+  },
+  "nl": {
+   "q": "Hoeveel aangekruiste Bingovakjes geven recht op een waardebon van 2 €?",
+   "choix": [
+    "2 vakjes",
+    "3 vakjes",
+    "4 vakjes",
+    "5 vakjes"
+   ],
+   "expl": "De Bingokaart geeft een waardebon van 2 € per 3 aangekruiste vakjes (getrouwheidsprogramma)."
+  }
+ },
+ {
+  "code": "Q-FID-005",
+  "fr": {
+   "q": "Une fois la case Bingo de la semaine cochée, les points de la carte à points comptent double.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Vrai : les points comptent double une fois la case Bingo de la semaine cochée (programme de fidélité)."
+  },
+  "nl": {
+   "q": "Zodra het Bingovakje van de week is aangekruist, tellen de punten van de puntenkaart dubbel.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Juist: de punten tellen dubbel zodra het Bingovakje van de week is aangekruist (getrouwheidsprogramma)."
+  }
+ },
+ {
+  "code": "Q-FID-006",
+  "fr": {
+   "q": "Carte Bingo de saison : quelles affirmations sont justes ?",
+   "choix": [
+    "Un super bon de 10 € est remis à 13 cases sur 13",
+    "Les bons sont valables 30 jours",
+    "Une même carte Bingo dure toute l'année",
+    "Chaque case cochée donne un bon de 2 €"
+   ],
+   "expl": "Super bon de 10 € à 13 cases sur 13, bons valables 30 jours, quatre cartes (saisons) par an ; le bon de 2 € vient toutes les 3 cases (programme de fidélité)."
+  },
+  "nl": {
+   "q": "Seizoensbingokaart: welke beweringen zijn juist?",
+   "choix": [
+    "Bij 13 vakjes op 13 wordt een superwaardebon van 10 € gegeven",
+    "De waardebonnen zijn 30 dagen geldig",
+    "Eenzelfde Bingokaart loopt het hele jaar",
+    "Elk aangekruist vakje geeft een waardebon van 2 €"
+   ],
+   "expl": "Superwaardebon van 10 € bij 13 vakjes op 13, waardebonnen 30 dagen geldig, vier kaarten (seizoenen) per jaar; de waardebon van 2 € komt er per 3 vakjes (getrouwheidsprogramma)."
+  }
+ },
+ {
+  "code": "Q-FID-007",
+  "fr": {
+   "q": "Un client paie dans votre magasin avec un avantage fidélité qu'il a gagné dans un autre magasin du réseau. Qui supporte le coût de cet avantage ?",
+   "choix": [
+    "Votre magasin, seul, sans compensation",
+    "Le magasin où l'avantage a été gagné",
+    "Le franchiseur, sur la redevance marketing",
+    "Les deux magasins, à parts égales"
+   ],
+   "expl": "Les avantages de la carte de fidélité valent dans tout le réseau ; le franchisé chez qui l'avantage est utilisé en supporte seul le coût, sans compensation (contrat, art. 5.1.2 e)."
+  },
+  "nl": {
+   "q": "Een klant betaalt in uw winkel met een getrouwheidsvoordeel dat hij in een andere winkel van het netwerk heeft verdiend. Wie draagt de kosten van dat voordeel?",
+   "choix": [
+    "Uw winkel, alleen, zonder compensatie",
+    "De winkel waar het voordeel werd verdiend",
+    "De Franchisegever, via de marketingbijdrage",
+    "Beide winkels, elk voor de helft"
+   ],
+   "expl": "De voordelen van de getrouwheidskaart gelden in het hele netwerk; de Franchisenemer bij wie het voordeel wordt gebruikt, draagt alleen de kosten ervan, zonder compensatie (franchiseovereenkomst, art. 5.1.2 e)."
+  }
+ },
+ {
+  "code": "Q-FID-008",
+  "fr": {
+   "q": "Pour la communication de lancement, qu'est-ce qui est compris dans le droit d'entrée ?",
+   "choix": [
+    "La conception du plan de communication de lancement et la première publicité",
+    "Tout le budget de la campagne d'ouverture",
+    "La communication locale de la première année",
+    "Rien : tout est à la charge du franchisé"
+   ],
+   "expl": "La conception du plan de communication de lancement et la première publicité de lancement, réalisées par le franchiseur, sont comprises dans la redevance forfaitaire initiale (contrat, art. 7.1)."
+  },
+  "nl": {
+   "q": "Wat is voor de lanceringscommunicatie inbegrepen in de instapvergoeding?",
+   "choix": [
+    "Het ontwerp van het communicatieplan voor de lancering en de eerste reclame",
+    "Het volledige budget van de openingscampagne",
+    "De lokale communicatie van het eerste jaar",
+    "Niets: alles is ten laste van de Franchisenemer"
+   ],
+   "expl": "Het ontwerp van het communicatieplan voor de lancering en de eerste lanceringsreclame, uitgevoerd door de Franchisegever, zijn inbegrepen in de initiële forfaitaire vergoeding (franchiseovereenkomst, art. 7.1)."
+  }
+ },
+ {
+  "code": "Q-FID-009",
+  "fr": {
+   "q": "Quel est le montant de la redevance de communication de lancement que le franchisé consacre en plus à sa campagne d'ouverture ?",
+   "choix": [
+    "1.500 € HT",
+    "3.000 € HT",
+    "5.000 € HT",
+    "15.000 € HT"
+   ],
+   "expl": "La redevance de communication de lancement est de 3.000 € HT ; elle s'ajoute à la conception du plan et à la première publicité, comprises (contrat, art. 26.4.1)."
+  },
+  "nl": {
+   "q": "Hoeveel bedraagt de bijdrage voor lanceringscommunicatie die de Franchisenemer bijkomend aan zijn openingscampagne besteedt?",
+   "choix": [
+    "1.500 € excl. btw",
+    "3.000 € excl. btw",
+    "5.000 € excl. btw",
+    "15.000 € excl. btw"
+   ],
+   "expl": "De bijdrage voor lanceringscommunicatie bedraagt 3.000 € excl. btw; ze komt bovenop het ontwerp van het plan en de eerste reclame, die inbegrepen zijn (franchiseovereenkomst, art. 26.4.1)."
+  }
+ },
+ {
+  "code": "Q-FID-010",
+  "fr": {
+   "q": "Le contrat oblige le franchisé à consacrer 1 % de son chiffre d'affaires mensuel à sa communication locale.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : le franchiseur recommande un budget de l'ordre de 1 % du chiffre d'affaires mensuel ; ce montant est indicatif et ne constitue pas une obligation (contrat, art. 26.4.2)."
+  },
+  "nl": {
+   "q": "De Overeenkomst verplicht de Franchisenemer om 1 % van zijn maandelijkse omzet aan zijn lokale communicatie te besteden.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de Franchisegever raadt een budget van ongeveer 1 % van de maandelijkse omzet aan; dat bedrag is indicatief en is geen verplichting (franchiseovereenkomst, art. 26.4.2)."
+  }
+ },
+ {
+  "code": "Q-FID-011",
+  "fr": {
+   "q": "Le franchisé soumet un projet de communication locale au franchiseur pour agrément. Après combien de temps sans réponse le projet est-il accepté ?",
+   "choix": [
+    "48 heures",
+    "8 jours",
+    "15 jours ouvrés",
+    "30 jours"
+   ],
+   "expl": "L'absence de réponse du franchiseur dans les 8 jours après réception du projet vaut acceptation (contrat, art. 7.2)."
+  },
+  "nl": {
+   "q": "De Franchisenemer legt een project voor lokale communicatie ter goedkeuring voor aan de Franchisegever. Na hoeveel tijd zonder antwoord is het project aanvaard?",
+   "choix": [
+    "48 uur",
+    "8 dagen",
+    "15 werkdagen",
+    "30 dagen"
+   ],
+   "expl": "Als de Franchisegever niet antwoordt binnen 8 dagen na ontvangst van het project, geldt dat als aanvaarding (franchiseovereenkomst, art. 7.2)."
+  }
+ },
+ {
+  "code": "Q-FID-012",
+  "fr": {
+   "q": "Qui effectue la communication numérique du point de vente (plateformes numériques, e-réputation) ?",
+   "choix": [
+    "Le franchisé, avec une agence de son choix",
+    "Le franchiseur, directement",
+    "Le consultant du réseau, lors de ses visites",
+    "Le fournisseur du système de caisse"
+   ],
+   "expl": "La communication numérique du point de vente est effectuée directement par le franchiseur ; le franchisé paie en contrepartie la redevance de communication numérique (contrat, art. 7.3)."
+  },
+  "nl": {
+   "q": "Wie verzorgt de digitale communicatie van het Verkooppunt (digitale platformen, online reputatie)?",
+   "choix": [
+    "De Franchisenemer, met een bureau naar keuze",
+    "De Franchisegever, rechtstreeks",
+    "De consultant van het netwerk, tijdens zijn bezoeken",
+    "De leverancier van het kassasysteem"
+   ],
+   "expl": "De digitale communicatie van het Verkooppunt wordt rechtstreeks door de Franchisegever verzorgd; de Franchisenemer betaalt daarvoor de bijdrage voor digitale communicatie (franchiseovereenkomst, art. 7.3)."
+  }
+ },
+ {
+  "code": "Q-FID-013",
+  "fr": {
+   "q": "Le franchiseur lance des opérations promotionnelles qui touchent les prix de vente. Jusqu'à quelle durée totale par an le franchisé doit-il les appliquer ?",
+   "choix": [
+    "Moins d'une semaine par an",
+    "Moins de trois semaines par an",
+    "Moins de six semaines par an",
+    "Toute l'année, sans limite"
+   ],
+   "expl": "Le franchisé met en œuvre les opérations promotionnelles du franchiseur qui influent sur les prix dès lors que leur durée totale est inférieure à trois semaines par an (contrat, art. 5.1.2 b)."
+  },
+  "nl": {
+   "q": "De Franchisegever start promotieacties die de verkoopprijzen beïnvloeden. Tot welke totale duur per jaar moet de Franchisenemer ze toepassen?",
+   "choix": [
+    "Minder dan één week per jaar",
+    "Minder dan drie weken per jaar",
+    "Minder dan zes weken per jaar",
+    "Het hele jaar, zonder limiet"
+   ],
+   "expl": "De Franchisenemer voert de promotieacties van de Franchisegever die de prijzen beïnvloeden uit zodra hun totale duur minder dan drie weken per jaar bedraagt (franchiseovereenkomst, art. 5.1.2 b)."
+  }
+ },
+ {
+  "code": "Q-FID-014",
+  "fr": {
+   "q": "Dans l'onglet Fidélité du dashboard, la part des tickets scannés reste dans le noir ou le rouge. Que faire ?",
+   "choix": [
+    "Changer les conditions des profils dans la vignette",
+    "Faire scanner la carte du client à chaque passage",
+    "Relancer « ↻ Relire » jusqu'à ce que la part monte",
+    "Rien : c'est normal pour un magasin"
+   ],
+   "expl": "Une part basse veut dire que l'onglet ne parle que d'une petite partie des clients : il faut faire scanner la carte du client à chaque passage (Manuel, onglet Fidélité)."
+  },
+  "nl": {
+   "q": "In het tabblad Getrouwheid van het dashboard blijft het aandeel gescande kastickets in het zwart of in het rood. Wat doet u?",
+   "choix": [
+    "De voorwaarden van de profielen in de tegel wijzigen",
+    "Bij elk bezoek de kaart van de klant laten scannen",
+    "« ↻ Opnieuw lezen » herhalen tot het aandeel stijgt",
+    "Niets: dat is normaal voor een winkel"
+   ],
+   "expl": "Een laag aandeel betekent dat het tabblad maar over een klein deel van de klanten iets zegt: laat bij elk bezoek de kaart van de klant scannen (Handboek, tabblad Getrouwheid)."
+  }
+ },
+ {
+  "code": "Q-FID-015",
+  "fr": {
+   "q": "Dans l'onglet Promotions, une promotion créée par votre magasin affiche un coefficient du lot de × 1,8, en rouge. Que faites-vous ?",
+   "choix": [
+    "Je la modifie directement dans l'onglet Promotions",
+    "Je la revois au cockpit, dans Promotions › Édition",
+    "Rien : le repère bloque déjà la promotion",
+    "Je la signale à la marque, qui la corrige"
+   ],
+   "expl": "Sous le repère × 2, la marge du lot est trop mince ; une promotion du magasin se revoit au cockpit (une promotion de la marque se signale à la marque). L'onglet est en lecture seule (Manuel, onglet Promotions)."
+  },
+  "nl": {
+   "q": "In het tabblad Promoties toont een promotie die door uw winkel werd aangemaakt een coëfficiënt van de bundel van × 1,8, in het rood. Wat doet u?",
+   "choix": [
+    "Ik wijzig ze rechtstreeks in het tabblad Promoties",
+    "Ik herbekijk ze in de cockpit, onder Promoties › Bewerken",
+    "Niets: het richtpunt blokkeert de promotie al",
+    "Ik meld ze aan het merk, dat ze corrigeert"
+   ],
+   "expl": "Onder het richtpunt × 2 is de marge van de bundel te klein; een promotie van de winkel wordt in de cockpit herbekeken (een promotie van het merk wordt aan het merk gemeld). Het tabblad is alleen-lezen (Handboek, tabblad Promoties)."
+  }
+ },
+ {
+  "code": "Q-GES-001",
+  "fr": {
+   "q": "Quel est l'investissement global de départ estimé pour une cellule de 180 m² ?",
+   "choix": [
+    "Entre 150.000 € et 200.000 € HT",
+    "Entre 240.000 € et 285.000 € HT",
+    "Entre 302.500 € et 338.300 € HT",
+    "Entre 400.000 € et 450.000 € HT"
+   ],
+   "expl": "Le DIP estime l'investissement global de départ entre 302.500 € et 338.300 € HT pour une cellule de 180 m² (DIP, chapitre II, A.2)."
+  },
+  "nl": {
+   "q": "Hoeveel bedraagt de geraamde globale startinvestering voor een winkelruimte van 180 m²?",
+   "choix": [
+    "Tussen 150.000 € en 200.000 € excl. btw",
+    "Tussen 240.000 € en 285.000 € excl. btw",
+    "Tussen 302.500 € en 338.300 € excl. btw",
+    "Tussen 400.000 € en 450.000 € excl. btw"
+   ],
+   "expl": "Het PID raamt de globale startinvestering tussen 302.500 € en 338.300 € excl. btw voor een winkelruimte van 180 m² (PID, hoofdstuk II, A.2)."
+  }
+ },
+ {
+  "code": "Q-GES-002",
+  "fr": {
+   "q": "En général, quel apport personnel la banque demande-t-elle ?",
+   "choix": [
+    "Environ 10 % du crédit sollicité",
+    "Environ 20 % du crédit sollicité",
+    "Environ 35 % du crédit sollicité",
+    "Environ 50 % du crédit sollicité"
+   ],
+   "expl": "En général, la banque demande un apport d'environ 20 % du crédit sollicité (250.000 € de crédit : environ 50.000 € d'apport) ; c'est indicatif et dépend du comité de crédit (DIP, chapitre II, A.2)."
+  },
+  "nl": {
+   "q": "Welke eigen inbreng vraagt de bank doorgaans?",
+   "choix": [
+    "Ongeveer 10 % van het aangevraagde krediet",
+    "Ongeveer 20 % van het aangevraagde krediet",
+    "Ongeveer 35 % van het aangevraagde krediet",
+    "Ongeveer 50 % van het aangevraagde krediet"
+   ],
+   "expl": "Doorgaans vraagt de bank een inbreng van ongeveer 20 % van het aangevraagde krediet (250.000 € krediet: ongeveer 50.000 € inbreng); dat is indicatief en hangt af van het kredietcomité (PID, hoofdstuk II, A.2)."
+  }
+ },
+ {
+  "code": "Q-GES-003",
+  "fr": {
+   "q": "La garantie locative et la ligne de crédit opérationnelle demandent généralement un apport personnel.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : ce sont des produits bancaires qui ne demandent généralement pas d'apport personnel, mais ils doivent être comptés dans l'investissement global (DIP, chapitre II, A.2)."
+  },
+  "nl": {
+   "q": "De huurwaarborg en de operationele kredietlijn vragen doorgaans een eigen inbreng.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: het zijn bankproducten die doorgaans geen eigen inbreng vragen, maar ze moeten wel in de globale investering worden meegerekend (PID, hoofdstuk II, A.2)."
+  }
+ },
+ {
+  "code": "Q-GES-004",
+  "fr": {
+   "q": "Quel montant de ligne de crédit opérationnelle le franchiseur conseille-t-il de négocier dès le départ ?",
+   "choix": [
+    "10.000 €",
+    "15.000 €",
+    "25.000 €",
+    "50.000 €"
+   ],
+   "expl": "Le franchiseur recommande de négocier dès le départ une ligne de crédit opérationnelle de 25.000 € (DIP, annexe 17, § 6)."
+  },
+  "nl": {
+   "q": "Welk bedrag aan operationele kredietlijn raadt de Franchisegever aan om van bij de start te onderhandelen?",
+   "choix": [
+    "10.000 €",
+    "15.000 €",
+    "25.000 €",
+    "50.000 €"
+   ],
+   "expl": "De Franchisegever raadt aan om van bij de start een operationele kredietlijn van 25.000 € te onderhandelen (PID, bijlage 17, § 6)."
+  }
+ },
+ {
+  "code": "Q-GES-005",
+  "fr": {
+   "q": "Parmi ces recommandations financières, lesquelles sont celles du franchiseur ?",
+   "choix": [
+    "Négocier un leasing pour un maximum d'appareils",
+    "Prévoir un besoin en fonds de roulement de 15.000 €",
+    "Prévoir une garantie locative d'environ 25.000 €",
+    "Financer le matériel de production sur fonds propres plutôt qu'en leasing"
+   ],
+   "expl": "L'annexe 17 recommande un leasing pour un maximum d'appareils, un BFR de 15.000 €, une ligne de crédit de 25.000 € et une garantie locative d'environ 10.000 € (DIP, annexe 17, § 6)."
+  },
+  "nl": {
+   "q": "Welke van deze financiële aanbevelingen zijn die van de Franchisegever?",
+   "choix": [
+    "Een leasing onderhandelen voor zoveel mogelijk toestellen",
+    "Een behoefte aan bedrijfskapitaal van 15.000 € voorzien",
+    "Een huurwaarborg van ongeveer 25.000 € voorzien",
+    "Het productiemateriaal met eigen middelen financieren in plaats van via leasing"
+   ],
+   "expl": "Bijlage 17 raadt aan: leasing voor zoveel mogelijk toestellen, een behoefte aan bedrijfskapitaal van 15.000 €, een kredietlijn van 25.000 € en een huurwaarborg van ongeveer 10.000 € (PID, bijlage 17, § 6)."
+  }
+ },
+ {
+  "code": "Q-GES-006",
+  "fr": {
+   "q": "Qui établit les comptes de résultat et le bilan prévisionnels du futur point de vente ?",
+   "choix": [
+    "Le franchiseur",
+    "Le candidat, avec son expert-comptable",
+    "La banque qui finance le projet",
+    "Le consultant du réseau"
+   ],
+   "expl": "Les comptes prévisionnels sont élaborés par le seul candidat avec son expert-comptable ; le business plan du franchiseur n'est ni une prévision ni une promesse (DIP, chapitre II, A.9 ; annexe 17, § 5)."
+  },
+  "nl": {
+   "q": "Wie stelt de prognoses van de resultatenrekening en de balans van het toekomstige Verkooppunt op?",
+   "choix": [
+    "De Franchisegever",
+    "De Kandidaat, met zijn accountant",
+    "De bank die het project financiert",
+    "De consultant van het netwerk"
+   ],
+   "expl": "De prognoses worden uitsluitend door de Kandidaat met zijn accountant opgesteld; het businessplan van de Franchisegever is noch een prognose noch een belofte (PID, hoofdstuk II, A.9; bijlage 17, § 5)."
+  }
+ },
+ {
+  "code": "Q-GES-007",
+  "fr": {
+   "q": "Quel jour la redevance de marque est-elle prélevée ?",
+   "choix": [
+    "Le 1er du mois considéré",
+    "Le 5 du mois suivant",
+    "Le 15 du mois suivant",
+    "Le dernier jour du mois considéré"
+   ],
+   "expl": "La redevance de marque est payée par prélèvement bancaire, à terme échu, le 15e jour du mois suivant le mois considéré (contrat, art. 8.2.1)."
+  },
+  "nl": {
+   "q": "Op welke dag wordt de merkvergoeding geïnd?",
+   "choix": [
+    "Op de 1e van de betrokken maand",
+    "Op de 5e van de volgende maand",
+    "Op de 15e van de volgende maand",
+    "Op de laatste dag van de betrokken maand"
+   ],
+   "expl": "De merkvergoeding wordt betaald via domiciliëring, na vervallen termijn, op de 15e dag van de maand die volgt op de betrokken maand (Overeenkomst, art. 8.2.1)."
+  }
+ },
+ {
+  "code": "Q-GES-008",
+  "fr": {
+   "q": "Ensemble, combien représentent les redevances de marque, d'assistance et marketing ?",
+   "choix": [
+    "4 % du chiffre d'affaires mensuel HT",
+    "5 % du chiffre d'affaires mensuel HT",
+    "6 % du chiffre d'affaires mensuel HT",
+    "7,5 % du chiffre d'affaires mensuel HT"
+   ],
+   "expl": "Marque 2 % + assistance 2 % + marketing 2 % du chiffre d'affaires mensuel, soit 6 % (contrat, art. 26.2)."
+  },
+  "nl": {
+   "q": "Hoeveel bedragen de merkvergoeding, de bijstandsvergoeding en de marketingbijdrage samen?",
+   "choix": [
+    "4 % van de maandelijkse omzet excl. btw",
+    "5 % van de maandelijkse omzet excl. btw",
+    "6 % van de maandelijkse omzet excl. btw",
+    "7,5 % van de maandelijkse omzet excl. btw"
+   ],
+   "expl": "Merk 2 % + bijstand 2 % + marketing 2 % van de maandelijkse omzet, samen 6 % (Overeenkomst, art. 26.2)."
+  }
+ },
+ {
+  "code": "Q-GES-009",
+  "fr": {
+   "q": "Comment les sommes forfaitaires du contrat (comme la redevance de caisse) sont-elles indexées ?",
+   "choix": [
+    "Chaque 1er janvier, à la hausse comme à la baisse",
+    "Chaque 1er janvier, à la hausse seulement",
+    "Tous les trois ans, à la hausse comme à la baisse",
+    "Jamais : elles restent fixes pendant tout le contrat"
+   ],
+   "expl": "Les sommes forfaitaires sont actualisées au 1er janvier de chaque année, à la hausse comme à la baisse, selon l'indice des prix à la consommation de STATBEL (contrat, art. 26.5)."
+  },
+  "nl": {
+   "q": "Hoe worden de forfaitaire bedragen van de Overeenkomst (zoals de vergoeding voor het kassasysteem) geïndexeerd?",
+   "choix": [
+    "Elk jaar op 1 januari, zowel opwaarts als neerwaarts",
+    "Elk jaar op 1 januari, alleen opwaarts",
+    "Om de drie jaar, zowel opwaarts als neerwaarts",
+    "Nooit: ze blijven vast gedurende de hele Overeenkomst"
+   ],
+   "expl": "De forfaitaire bedragen worden elk jaar op 1 januari aangepast, zowel opwaarts als neerwaarts, volgens de consumptieprijsindex van STATBEL (Overeenkomst, art. 26.5)."
+  }
+ },
+ {
+  "code": "Q-GES-010",
+  "fr": {
+   "q": "En cas de panne du logiciel, quand le franchisé communique-t-il son chiffre d'affaires mensuel au franchiseur ?",
+   "choix": [
+    "Le 1er du mois",
+    "Le 5 du mois",
+    "Le 15 du mois",
+    "À la clôture de l'exercice"
+   ],
+   "expl": "Si les informations ne remontent pas par le logiciel, le franchisé communique son chiffre d'affaires mensuel le 5 du mois ; à défaut, les redevances sont calculées sur le mois précédent puis régularisées (contrat, art. 5.2.7)."
+  },
+  "nl": {
+   "q": "Wanneer deelt de Franchisenemer bij een storing van de software zijn maandelijkse omzet mee aan de Franchisegever?",
+   "choix": [
+    "Op de 1e van de maand",
+    "Op de 5e van de maand",
+    "Op de 15e van de maand",
+    "Bij de afsluiting van het boekjaar"
+   ],
+   "expl": "Als de gegevens niet via de software doorkomen, deelt de Franchisenemer zijn maandelijkse omzet mee op de 5e van de maand; anders worden de vergoedingen berekend op de vorige maand en daarna geregulariseerd (Overeenkomst, art. 5.2.7)."
+  }
+ },
+ {
+  "code": "Q-GES-011",
+  "fr": {
+   "q": "Le franchisé est obligé de tenir toute sa comptabilité selon le modèle de pratique comptable du franchiseur.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : le franchisé reste libre d'organiser sa comptabilité ; le modèle (annexe 16) ne sert qu'à la communication d'informations au franchiseur (contrat, art. 5.2.7)."
+  },
+  "nl": {
+   "q": "De Franchisenemer is verplicht zijn volledige boekhouding te voeren volgens het model van boekhoudpraktijk van de Franchisegever.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de Franchisenemer blijft vrij om zijn boekhouding te organiseren; het model (bijlage 16) dient alleen voor het meedelen van informatie aan de Franchisegever (Overeenkomst, art. 5.2.7)."
+  }
+ },
+ {
+  "code": "Q-GES-012",
+  "fr": {
+   "q": "Dans quel délai après la clôture de l'exercice le franchisé transmet-il ses états financiers annuels au franchiseur ?",
+   "choix": [
+    "1 mois",
+    "3 mois",
+    "6 mois",
+    "12 mois"
+   ],
+   "expl": "Le bilan, le compte de résultat et les annexes, attestés par un expert-comptable, sont transmis dans les 3 mois suivant la clôture (contrat, art. 5.2.7 b)."
+  },
+  "nl": {
+   "q": "Binnen welke termijn na de afsluiting van het boekjaar bezorgt de Franchisenemer zijn jaarrekening aan de Franchisegever?",
+   "choix": [
+    "1 maand",
+    "3 maanden",
+    "6 maanden",
+    "12 maanden"
+   ],
+   "expl": "De balans, de resultatenrekening en de toelichting, gecertificeerd door een accountant, worden bezorgd binnen 3 maanden na de afsluiting (Overeenkomst, art. 5.2.7 b)."
+  }
+ },
+ {
+  "code": "Q-GES-013",
+  "fr": {
+   "q": "Dans l'onglet Semaine du dashboard, que mesure la tuile « Atteinte » ?",
+   "choix": [
+    "Le CA en % de l'objectif de toute la semaine",
+    "Le CA en % de l'attendu à ce jour",
+    "Le CA face à la même semaine de l'an dernier",
+    "Le rang du magasin dans le réseau"
+   ],
+   "expl": "« Atteinte » est le CA en % de l'attendu à ce jour (l'objectif réparti par jour), pas de l'objectif de toute la semaine (Manuel, onglet Semaine)."
+  },
+  "nl": {
+   "q": "Wat meet de tegel ‘Realisatie’ in het tabblad Week van het dashboard?",
+   "choix": [
+    "De omzet in % van de doelstelling voor de hele week",
+    "De omzet in % van wat tot vandaag verwacht wordt",
+    "De omzet tegenover dezelfde week vorig jaar",
+    "De rangschikking van de winkel in het netwerk"
+   ],
+   "expl": "‘Realisatie’ is de omzet in % van wat tot vandaag verwacht wordt (de doelstelling verdeeld per dag), niet van de doelstelling voor de hele week (Handboek, tabblad Week)."
+  }
+ },
+ {
+  "code": "Q-GES-014",
+  "fr": {
+   "q": "Selon la règle lue par le dashboard, quelle part du CA de la semaine les clients pro ne doivent-ils pas dépasser ?",
+   "choix": [
+    "25 %",
+    "35 %",
+    "40 %",
+    "50 %"
+   ],
+   "expl": "La règle plafonne le pro à 40 % du CA de la semaine : vert sous 35 %, orange de 35 à 40 %, rouge au-delà (Manuel, onglet Semaine)."
+  },
+  "nl": {
+   "q": "Welk deel van de weekomzet mogen de professionele klanten volgens de regel van het dashboard niet overschrijden?",
+   "choix": [
+    "25 %",
+    "35 %",
+    "40 %",
+    "50 %"
+   ],
+   "expl": "De regel beperkt het professionele aandeel tot 40 % van de weekomzet: groen onder 35 %, oranje van 35 tot 40 %, rood daarboven (Handboek, tabblad Week)."
+  }
+ },
+ {
+  "code": "Q-GES-015",
+  "fr": {
+   "q": "Une semaine sans invendus déclarés en caisse est une semaine sans pertes.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : rien de déclaré ne veut pas dire rien de jeté ; une poubelle non saisie fausse le résultat (Manuel, onglet Semaine)."
+  },
+  "nl": {
+   "q": "Een week zonder onverkochte producten aangegeven in de kassa is een week zonder verliezen.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: niets aangegeven betekent niet dat er niets is weggegooid; afval dat niet wordt ingevoerd, vertekent het resultaat (Handboek, tabblad Week)."
+  }
+ },
+ {
+  "code": "Q-GES-016",
+  "fr": {
+   "q": "Dans l'onglet Produits, la catégorie Viennoiserie affiche « = +7 % ». Que concluez-vous ?",
+   "choix": [
+    "Elle progresse nettement",
+    "Elle est stable : il faut au moins +8 % pour un ▲",
+    "Les chiffres du panel sont incomplets",
+    "La semaine en cours tire la moyenne vers le haut"
+   ],
+   "expl": "L'onglet compare les 6 dernières semaines closes aux 6 d'avant ; entre −8 % et +8 %, le verdict est « = stable » (Manuel, onglet Produits)."
+  },
+  "nl": {
+   "q": "In het tabblad Producten toont de categorie Koffiekoeken ‘= +7 %’. Wat besluit u?",
+   "choix": [
+    "Ze gaat duidelijk vooruit",
+    "Ze is stabiel: voor een ▲ is minstens +8 % nodig",
+    "De cijfers van het panel zijn onvolledig",
+    "De lopende week trekt het gemiddelde omhoog"
+   ],
+   "expl": "Het tabblad vergelijkt de laatste 6 afgesloten weken met de 6 weken daarvoor; tussen −8 % en +8 % luidt het oordeel ‘= stabiel’ (Handboek, tabblad Producten)."
+  }
+ },
+ {
+  "code": "Q-GES-017",
+  "fr": {
+   "q": "Pendant la revue du soir, une checklist n'est pas finie : deux tâches n'ont pas été faites, l'équipe a manqué de temps. Quelle raison choisissez-vous ?",
+   "choix": [
+    "« Fait, pas coché »",
+    "« Pas eu le temps »",
+    "Aucune : on passe à l'écran suivant",
+    "« Oublié »"
+   ],
+   "expl": "On donne la raison réelle ; « Fait, pas coché » compte la checklist comme faite et ne se choisit que si la tâche est vraiment faite (Manuel, la revue du soir)."
+  },
+  "nl": {
+   "q": "Tijdens het avondoverzicht is een checklist niet af: twee taken zijn niet gedaan, het team kwam tijd tekort. Welke reden kiest u?",
+   "choix": [
+    "‘Gedaan, niet aangevinkt’",
+    "‘Geen tijd gehad’",
+    "Geen: we gaan naar het volgende scherm",
+    "‘Vergeten’"
+   ],
+   "expl": "U geeft de werkelijke reden; ‘Gedaan, niet aangevinkt’ telt de checklist als gedaan en kiest u alleen als de taak echt gedaan is (Handboek, het avondoverzicht)."
+  }
+ },
+ {
+  "code": "Q-GES-018",
+  "fr": {
+   "q": "Lequel de ces points fait partie des cinq points obligatoires de la réunion d'équipe du lundi ?",
+   "choix": [
+    "La validation du planning de la semaine suivante",
+    "Le calcul des primes du mois",
+    "L'inventaire matière du magasin",
+    "La mise à jour des prix de vente"
+   ],
+   "expl": "Les cinq points : retours clients, problèmes opérationnels, idées d'amélioration, validation du planning de la semaine suivante, informations du franchiseur (Manuel, la gestion de la semaine)."
+  },
+  "nl": {
+   "q": "Welk van deze punten hoort bij de vijf verplichte punten van de teamvergadering op maandag?",
+   "choix": [
+    "De goedkeuring van de planning voor de volgende week",
+    "De berekening van de premies van de maand",
+    "De inventaris van de grondstoffen van de winkel",
+    "De bijwerking van de verkoopprijzen"
+   ],
+   "expl": "De vijf punten: feedback van klanten, operationele problemen, verbeterideeën, goedkeuring van de planning voor de volgende week, informatie van de Franchisegever (Handboek, het beheer van de week)."
+  }
+ },
+ {
+  "code": "Q-PER-001",
+  "fr": {
+   "q": "Le franchiseur est responsable des actes accomplis par les employés du franchisé.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : le franchisé est un commerçant indépendant ; le franchiseur n'encourt aucune responsabilité du fait des actes du franchisé ou de ses employés (contrat, art. 9)."
+  },
+  "nl": {
+   "q": "De Franchisegever is aansprakelijk voor de handelingen van de werknemers van de Franchisenemer.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de Franchisenemer is een zelfstandig handelaar; de Franchisegever draagt geen enkele aansprakelijkheid voor de handelingen van de Franchisenemer of van zijn werknemers (Overeenkomst, art. 9)."
+  }
+ },
+ {
+  "code": "Q-PER-002",
+  "fr": {
+   "q": "Quelle tenue le personnel du point de vente doit-il porter ?",
+   "choix": [
+    "Une tenue libre, propre et soignée",
+    "La tenue préconisée dans le Manuel opératoire, à l'exclusion de toute autre",
+    "Une tenue choisie par le franchisé selon la charte graphique",
+    "La tenue fournie par chaque fournisseur référencé"
+   ],
+   "expl": "Le franchisé veille à ce que son personnel porte la tenue préconisée dans le Manuel opératoire, à l'exclusion de toute autre (contrat, art. 5.2.3)."
+  },
+  "nl": {
+   "q": "Welke kledij moet het personeel van het Verkooppunt dragen?",
+   "choix": [
+    "Vrije kledij, net en verzorgd",
+    "De kledij die het Operationeel Handboek voorschrijft, met uitsluiting van elke andere",
+    "Kledij die de Franchisenemer kiest volgens het Grafisch Charter",
+    "De kledij die elke erkende leverancier levert"
+   ],
+   "expl": "De Franchisenemer ziet erop toe dat zijn personeel de kledij draagt die het Operationeel Handboek voorschrijft, met uitsluiting van elke andere (Overeenkomst, art. 5.2.3)."
+  }
+ },
+ {
+  "code": "Q-PER-003",
+  "fr": {
+   "q": "Comment la formation initiale du manager (Responsable du point de vente) est-elle payée ?",
+   "choix": [
+    "Elle est comprise dans le droit d'entrée",
+    "Elle est facturée par jour de formation",
+    "Elle est payée par la redevance d'assistance",
+    "Elle est à la charge du manager lui-même"
+   ],
+   "expl": "La formation initiale du franchisé et du/des Responsable(s) est comprise dans la redevance initiale forfaitaire (contrat, art. 4.1.1 et 26.3.1)."
+  },
+  "nl": {
+   "q": "Hoe wordt de initiële opleiding van de manager (Verantwoordelijke van het Verkooppunt) betaald?",
+   "choix": [
+    "Ze is inbegrepen in de instapvergoeding",
+    "Ze wordt per opleidingsdag gefactureerd",
+    "Ze wordt betaald via de bijstandsvergoeding",
+    "Ze is ten laste van de manager zelf"
+   ],
+   "expl": "De initiële opleiding van de Franchisenemer en van de Verantwoordelijke(n) is inbegrepen in de forfaitaire initiële vergoeding (Overeenkomst, art. 4.1.1 en 26.3.1)."
+  }
+ },
+ {
+  "code": "Q-PER-004",
+  "fr": {
+   "q": "L'exploitation du point de vente peut être confiée à une personne qui n'a pas suivi la formation initiale, si le franchisé reste joignable.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : l'exploitation du point de vente ne peut être confiée qu'à une personne ayant suivi la formation initiale (contrat, art. 4.1.1)."
+  },
+  "nl": {
+   "q": "De uitbating van het Verkooppunt mag worden toevertrouwd aan iemand die de initiële opleiding niet heeft gevolgd, als de Franchisenemer bereikbaar blijft.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de uitbating van het Verkooppunt mag alleen worden toevertrouwd aan iemand die de initiële opleiding heeft gevolgd (Overeenkomst, art. 4.1.1)."
+  }
+ },
+ {
+  "code": "Q-PER-005",
+  "fr": {
+   "q": "Combien de jours par an, au maximum, le franchisé s'engage-t-il à consacrer aux formations permanentes ?",
+   "choix": [
+    "3 jours",
+    "5 jours",
+    "10 jours",
+    "14 jours"
+   ],
+   "expl": "Le franchisé assiste aux formations permanentes à raison de 5 jours maximum par an ; leur coût est compris dans la redevance d'assistance (contrat, art. 4.1.2 et 26.3.2)."
+  },
+  "nl": {
+   "q": "Hoeveel dagen per jaar verbindt de Franchisenemer zich maximaal aan de permanente opleidingen te besteden?",
+   "choix": [
+    "3 dagen",
+    "5 dagen",
+    "10 dagen",
+    "14 dagen"
+   ],
+   "expl": "De Franchisenemer volgt de permanente opleidingen ten belope van maximaal 5 dagen per jaar; de kosten zijn inbegrepen in de bijstandsvergoeding (Overeenkomst, art. 4.1.2 en 26.3.2)."
+  }
+ },
+ {
+  "code": "Q-PER-006",
+  "fr": {
+   "q": "À quel rythme le Manuel conseille-t-il de faire le point individuel avec chaque collaborateur ?",
+   "choix": [
+    "Chaque jour, 5 à 10 minutes",
+    "Toutes les 1 à 2 semaines, 30 minutes",
+    "Une fois par mois, une heure",
+    "Deux fois par an seulement"
+   ],
+   "expl": "Le point individuel a lieu toutes les 1 à 2 semaines, 30 minutes : résultats, blocages, besoins. Le brief est quotidien, l'entretien de fond semestriel (Manuel, bonnes pratiques du dirigeant)."
+  },
+  "nl": {
+   "q": "Om de hoeveel tijd raadt het Handboek aan om een individueel gesprek met elke medewerker te houden?",
+   "choix": [
+    "Elke dag, 5 tot 10 minuten",
+    "Om de 1 à 2 weken, 30 minuten",
+    "Eens per maand, een uur",
+    "Slechts twee keer per jaar"
+   ],
+   "expl": "Het individuele gesprek vindt om de 1 à 2 weken plaats, 30 minuten: resultaten, knelpunten, behoeften. De briefing is dagelijks, het diepgaande gesprek halfjaarlijks (Handboek, goede praktijken van de bedrijfsleider)."
+  }
+ },
+ {
+  "code": "Q-PER-007",
+  "fr": {
+   "q": "Vous voulez confier à votre adjoint la baisse de la casse. Quelle façon de déléguer suit le Manuel ?",
+   "choix": [
+    "« Vérifie les invendus de temps en temps »",
+    "« La casse passe sous X % d'ici la fin du mois », avec un point de contrôle fixé tout de suite",
+    "« Occupe-toi de la casse, je te fais confiance, on verra plus tard »",
+    "« Fais exactement comme moi, étape par étape »"
+   ],
+   "expl": "On délègue un résultat, pas une tâche, et on fixe le point de contrôle au moment de la délégation : déléguer sans contrôler, c'est abandonner (Manuel, bonnes pratiques du dirigeant)."
+  },
+  "nl": {
+   "q": "U wilt het terugdringen van de derving aan uw adjunct toevertrouwen. Welke manier van delegeren volgt het Handboek?",
+   "choix": [
+    "‘Controleer af en toe de onverkochte producten’",
+    "‘De derving zakt tegen het einde van de maand onder X %’, met meteen een vast controlemoment",
+    "‘Zorg jij voor de derving, ik vertrouw je, we zien later wel’",
+    "‘Doe precies zoals ik, stap voor stap’"
+   ],
+   "expl": "U delegeert een resultaat, geen taak, en u legt het controlemoment vast op het ogenblik dat u delegeert: delegeren zonder te controleren is in de steek laten (Handboek, goede praktijken van de bedrijfsleider)."
+  }
+ },
+ {
+  "code": "Q-PER-008",
+  "fr": {
+   "q": "Selon le Manuel, à quelles conditions une prime ou un challenge motive-t-il vraiment l'équipe ?",
+   "choix": [
+    "La règle est simple et comprise par tous",
+    "La personne peut influencer directement le résultat par son travail",
+    "Le paiement est rapide et sans discussion",
+    "La prime récompense le volume, sans regarder la marge ni la casse"
+   ],
+   "expl": "Un incentive marche si la règle est simple, si la personne peut agir sur le résultat et si le paiement est rapide ; une prime au volume seul donne du volume, pas du résultat (Manuel, bonnes pratiques du dirigeant)."
+  },
+  "nl": {
+   "q": "Onder welke voorwaarden motiveert een premie of een challenge het team volgens het Handboek echt?",
+   "choix": [
+    "De regel is eenvoudig en voor iedereen duidelijk",
+    "De persoon kan het resultaat rechtstreeks beïnvloeden met zijn werk",
+    "De uitbetaling gebeurt snel en zonder discussie",
+    "De premie beloont het volume, zonder naar de marge of de derving te kijken"
+   ],
+   "expl": "Een incentive werkt als de regel eenvoudig is, als de persoon het resultaat kan beïnvloeden en als de uitbetaling snel gebeurt; een premie op volume alleen levert volume op, geen resultaat (Handboek, goede praktijken van de bedrijfsleider)."
+  }
+ },
+ {
+  "code": "Q-PER-009",
+  "fr": {
+   "q": "Dans l'onglet Primes du dashboard, comment le franchisé apparaît-il ?",
+   "choix": [
+    "Il touche les primes d'équipe comme les vendeuses",
+    "En gris, « franchisé · hors primes » : il n'a pas droit aux primes",
+    "Il n'apparaît pas du tout dans le tableau",
+    "Il compte double dans le calcul des primes d'équipe"
+   ],
+   "expl": "Un franchisé n'a pas droit aux primes : il reste dans le tableau en gris, « franchisé · hors primes », et n'est pas compté parmi les éligibles (Manuel, onglet Primes)."
+  },
+  "nl": {
+   "q": "Hoe verschijnt de Franchisenemer in het tabblad Premies van het dashboard?",
+   "choix": [
+    "Hij ontvangt de teampremies net als de verkoopsters",
+    "In het grijs, ‘franchisenemer · buiten premies’: hij heeft geen recht op premies",
+    "Hij verschijnt helemaal niet in de tabel",
+    "Hij telt dubbel mee in de berekening van de teampremies"
+   ],
+   "expl": "Een Franchisenemer heeft geen recht op premies: hij blijft in het grijs in de tabel staan, ‘franchisenemer · buiten premies’, en wordt niet bij de rechthebbenden geteld (Handboek, tabblad Premies)."
+  }
+ },
+ {
+  "code": "Q-PER-010",
+  "fr": {
+   "q": "Selon « Une franchise bien tenue », par combien de personnes formées chaque poste doit-il pouvoir être tenu ?",
+   "choix": [
+    "Une seule, la plus expérimentée",
+    "Au moins deux",
+    "Au moins trois",
+    "Toute l'équipe"
+   ],
+   "expl": "Chaque poste doit pouvoir être tenu par au moins deux personnes formées : un départ, une maladie ou des vacances ne doivent pas faire baisser le niveau (Manuel, une franchise bien tenue)."
+  },
+  "nl": {
+   "q": "Door hoeveel opgeleide personen moet elke post volgens ‘Een goed geleide franchise’ kunnen worden bemand?",
+   "choix": [
+    "Eén persoon, de meest ervarene",
+    "Minstens twee",
+    "Minstens drie",
+    "Het hele team"
+   ],
+   "expl": "Elke post moet door minstens twee opgeleide personen kunnen worden bemand: een vertrek, een ziekte of vakantie mag het niveau niet doen dalen (Handboek, een goed geleide franchise)."
+  }
+ },
+ {
+  "code": "Q-PER-011",
+  "fr": {
+   "q": "Pendant les moments calmes, jusqu'à quelle heure au plus tard cuit-on des baguettes supplémentaires si nécessaire ?",
+   "choix": [
+    "12 h",
+    "14 h 30",
+    "16 h",
+    "17 h"
+   ],
+   "expl": "La checklist des moments calmes fixe les baguettes supplémentaires au plus tard à 14 h 30 (les pains supplémentaires : au plus tard à 16 h)."
+  },
+  "nl": {
+   "q": "Tot uiterlijk hoe laat bakt u tijdens rustige momenten zo nodig extra baguettes?",
+   "choix": [
+    "12 uur",
+    "14.30 uur",
+    "16 uur",
+    "17 uur"
+   ],
+   "expl": "De checklist voor rustige momenten legt de extra baguettes vast op uiterlijk 14.30 uur (extra broden: uiterlijk 16 uur)."
+  }
+ },
+ {
+  "code": "Q-PER-012",
+  "fr": {
+   "q": "Au poste de cuisson, une sonnerie de pousse retentit pendant que vous faites une autre action. Que dit l'organisation du poste ?",
+   "choix": [
+    "Tout arrêter immédiatement pour la pousse",
+    "Terminer seulement l'action courte engagée, puis traiter la priorité",
+    "Finir toute la série en cours avant de regarder la pousse",
+    "Appeler le responsable avant de choisir"
+   ],
+   "expl": "Fin de programme, sonnerie de pousse ou commande urgente : on termine seulement l'action courte engagée, puis on traite la priorité (Standard 0.0.01)."
+  },
+  "nl": {
+   "q": "Aan de bakpost gaat het belsignaal van de rijskast af terwijl u met iets anders bezig bent. Wat zegt de organisatie van de post?",
+   "choix": [
+    "Meteen alles stoppen voor het rijzen",
+    "Alleen de korte handeling afmaken waaraan u bezig bent, en dan de prioriteit afhandelen",
+    "De hele lopende reeks afwerken voordat u naar het rijzen kijkt",
+    "De verantwoordelijke bellen voordat u kiest"
+   ],
+   "expl": "Einde van een programma, belsignaal van de rijskast of dringende bestelling: u maakt alleen de korte handeling af waaraan u bezig bent, en handelt dan de prioriteit af (Standaard 0.0.01)."
+  }
+ },
+ {
+  "code": "Q-PER-013",
+  "fr": {
+   "q": "Une checklist porte le code 3.4.01. Quelle zone et quel moment désigne-t-il ?",
+   "choix": [
+    "Traiteur, fermeture",
+    "Nettoyage, après-midi",
+    "Traiteur, après-midi",
+    "Boulangerie, fermeture"
+   ],
+   "expl": "1er chiffre = qui (1 Vente, 2 Boulangerie, 3 Traiteur, 4 Nettoyage, 5 Gestion), 2e = quand (.1 Ouverture, .2 Journée, .3 Après-midi, .4 Fermeture…) (Manuel, onglet Tâches)."
+  },
+  "nl": {
+   "q": "Een checklist draagt de code 3.4.01. Welke zone en welk moment duidt die aan?",
+   "choix": [
+    "Traiteur, sluiting",
+    "Schoonmaak, namiddag",
+    "Traiteur, namiddag",
+    "Bakkerij, sluiting"
+   ],
+   "expl": "1e cijfer = wie (1 Verkoop, 2 Bakkerij, 3 Traiteur, 4 Schoonmaak, 5 Beheer), 2e = wanneer (.1 Opening, .2 Dag, .3 Namiddag, .4 Sluiting…) (Handboek, tabblad Taken)."
+  }
+ },
+ {
+  "code": "Q-OUT-001",
+  "fr": {
+   "q": "Quel est le montant de la redevance mensuelle du système de caisse, du webshop et de leurs annexes ?",
+   "choix": [
+    "150 € HT par mois",
+    "350 € HT par mois",
+    "399 € HT par mois, indexable",
+    "499 € HT par mois, fixe"
+   ],
+   "expl": "La redevance du système de caisse, du webshop et de leurs annexes est de 399 € HT par mois, indexable chaque année (contrat, art. 8.2.4 et 26.2.4)."
+  },
+  "nl": {
+   "q": "Hoeveel bedraagt de maandelijkse vergoeding voor het kassasysteem, de webshop en hun toebehoren?",
+   "choix": [
+    "150 € excl. btw per maand",
+    "350 € excl. btw per maand",
+    "399 € excl. btw per maand, indexeerbaar",
+    "499 € excl. btw per maand, vast"
+   ],
+   "expl": "De vergoeding voor het kassasysteem, de webshop en hun toebehoren bedraagt 399 € excl. btw per maand, jaarlijks indexeerbaar (Overeenkomst, art. 8.2.4 en 26.2.4)."
+  }
+ },
+ {
+  "code": "Q-OUT-002",
+  "fr": {
+   "q": "Le monnayeur automatique CashDro est facultatif dans un point de vente du réseau.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : l'équipement d'un monnayeur CashDro est obligatoire ; sa redevance est de 150 € HT par mois, indexable (contrat, art. 8.2.5)."
+  },
+  "nl": {
+   "q": "De automatische muntautomaat CashDro is facultatief in een Verkooppunt van het netwerk.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: de uitrusting met een muntautomaat CashDro is verplicht; de vergoeding ervoor bedraagt 150 € excl. btw per maand, indexeerbaar (Overeenkomst, art. 8.2.5)."
+  }
+ },
+ {
+  "code": "Q-OUT-003",
+  "fr": {
+   "q": "Que fait le franchisé du logiciel et de ses bases de données à la fin du contrat ?",
+   "choix": [
+    "Il cesse immédiatement de les utiliser",
+    "Il peut les utiliser encore six mois",
+    "Il garde la base clients pour son nouveau commerce",
+    "Il les rachète au franchiseur"
+   ],
+   "expl": "Dès la cessation du contrat, le franchisé cesse immédiatement toute utilisation du logiciel et des bases de données qu'il gère (contrat, art. 15.3)."
+  },
+  "nl": {
+   "q": "Wat doet de Franchisenemer bij het einde van de Overeenkomst met de software en de databanken?",
+   "choix": [
+    "Hij stopt onmiddellijk met het gebruik ervan",
+    "Hij mag ze nog zes maanden gebruiken",
+    "Hij houdt het klantenbestand voor zijn nieuwe zaak",
+    "Hij koopt ze over van de Franchisegever"
+   ],
+   "expl": "Zodra de Overeenkomst eindigt, stopt de Franchisenemer onmiddellijk met elk gebruik van de software en van de databanken die hij beheert (Overeenkomst, art. 15.3)."
+  }
+ },
+ {
+  "code": "Q-OUT-004",
+  "fr": {
+   "q": "Vous venez d'encoder une précommande, mais vous ne la retrouvez pas. Que faites-vous ?",
+   "choix": [
+    "Je recrée tout de suite une seconde commande",
+    "Je vérifie d'abord le récapitulatif, puis j'enregistre à nouveau correctement, sans doublon",
+    "J'écris la commande sur papier et je laisse la caisse",
+    "J'ajoute les articles au ticket du client suivant"
+   ],
+   "expl": "Commande non visible : on vérifie d'abord le récapitulatif, puis on enregistre à nouveau correctement ; pas de commande en double (Standard 0.2.01)."
+  },
+  "nl": {
+   "q": "U hebt net een voorbestelling ingevoerd, maar u vindt ze niet terug. Wat doet u?",
+   "choix": [
+    "Ik maak meteen een tweede bestelling aan",
+    "Ik controleer eerst het overzicht en registreer dan opnieuw correct, zonder dubbele bestelling",
+    "Ik schrijf de bestelling op papier en laat de kassa voor wat ze is",
+    "Ik voeg de artikelen toe aan het kasticket van de volgende klant"
+   ],
+   "expl": "Bestelling niet zichtbaar: u controleert eerst het overzicht en registreert dan opnieuw correct; geen dubbele bestelling (Standaard 0.2.01)."
+  }
+ },
+ {
+  "code": "Q-OUT-005",
+  "fr": {
+   "q": "À quelle heure contrôle-t-on les invendus et met-on les paniers Too Good To Go en vente ?",
+   "choix": [
+    "16 h",
+    "17 h",
+    "17 h 30",
+    "18 h"
+   ],
+   "expl": "On commence à 17 h ; le retrait est réglé de 17 h 30 à 18 h (Standard 0.3.02)."
+  },
+  "nl": {
+   "q": "Hoe laat controleert u de onverkochte producten en zet u de Too Good To Go-pakketten te koop?",
+   "choix": [
+    "16 uur",
+    "17 uur",
+    "17.30 uur",
+    "18 uur"
+   ],
+   "expl": "U begint om 17 uur; het afhalen is vastgelegd van 17.30 tot 18 uur (Standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-OUT-006",
+  "fr": {
+   "q": "Les 4,99 € affichés dans l'app Too Good To Go sont la valeur du contenu du panier aux prix du magasin.",
+   "choix": [
+    "Vrai",
+    "Faux"
+   ],
+   "expl": "Faux : 4,99 € est le prix payé par le client dans l'app ; le contenu vaut 15 à 20 € aux prix normaux du magasin (Standard 0.3.02)."
+  },
+  "nl": {
+   "q": "De 4,99 € die in de app Too Good To Go wordt getoond, is de waarde van de inhoud van het pakket tegen de winkelprijzen.",
+   "choix": [
+    "Juist",
+    "Fout"
+   ],
+   "expl": "Fout: 4,99 € is de prijs die de klant in de app betaalt; de inhoud is 15 tot 20 € waard tegen de normale winkelprijzen (Standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-OUT-007",
+  "fr": {
+   "q": "Un client ne vient pas chercher son panier Too Good To Go. Que se passe-t-il après 18 h ?",
+   "choix": [
+    "On le réenregistre comme perte à la fermeture",
+    "Le membre du personnel peut emporter les produits ou les jeter : ils sont déjà enregistrés comme pertes",
+    "On le remet en vente le lendemain",
+    "On rembourse le client en caisse"
+   ],
+   "expl": "Après 18 h, le personnel peut emporter ou jeter les produits ; ils ont déjà été enregistrés une seule fois comme pertes, à la préparation du panier (Standard 0.3.02)."
+  },
+  "nl": {
+   "q": "Een klant komt zijn Too Good To Go-pakket niet ophalen. Wat gebeurt er na 18 uur?",
+   "choix": [
+    "Het wordt bij de sluiting opnieuw als verlies geregistreerd",
+    "Het personeelslid mag de producten meenemen of weggooien: ze zijn al als verlies geregistreerd",
+    "Het wordt de volgende dag opnieuw te koop gezet",
+    "De klant wordt aan de kassa terugbetaald"
+   ],
+   "expl": "Na 18 uur mag het personeel de producten meenemen of weggooien; ze zijn al één keer als verlies geregistreerd, bij het klaarmaken van het pakket (Standaard 0.3.02)."
+  }
+ },
+ {
+  "code": "Q-OUT-008",
+  "fr": {
+   "q": "Un chiffre du dashboard est faux. Que faites-vous ?",
+   "choix": [
+    "Je le corrige dans le dashboard",
+    "Je le corrige à la source (caisse, panel, planning), puis « ↻ Relire »",
+    "J'attends le lendemain, il se corrige seul",
+    "Je demande au consultant de le changer dans le dashboard"
+   ],
+   "expl": "Le dashboard ne corrige aucun chiffre : une erreur se corrige à la source, puis « ↻ Relire » (Manuel, le haut de l'écran du dashboard)."
+  },
+  "nl": {
+   "q": "Een cijfer in het dashboard klopt niet. Wat doet u?",
+   "choix": [
+    "Ik verbeter het in het dashboard",
+    "Ik verbeter het aan de bron (kassa, panel, planning) en klik dan op ‘↻ Opnieuw lezen’",
+    "Ik wacht tot morgen, het corrigeert zichzelf",
+    "Ik vraag de consultant om het in het dashboard te wijzigen"
+   ],
+   "expl": "Het dashboard verbetert geen enkel cijfer: een fout wordt aan de bron verbeterd, daarna ‘↻ Opnieuw lezen’ (Handboek, de bovenkant van het dashboardscherm)."
+  }
+ },
+ {
+  "code": "Q-OUT-009",
+  "fr": {
+   "q": "Depuis la fenêtre « Invendus et poubelle » du dashboard, quels gestes peut-on faire ?",
+   "choix": [
+    "Réclamer au fournisseur et faire une remarque à l'opérateur",
+    "Modifier les quantités jetées",
+    "Changer le prix du produit",
+    "Supprimer une saisie de poubelle"
+   ],
+   "expl": "Ce sont les deux seuls gestes qui écrivent depuis le dashboard : la réclamation part au fournisseur par le panel, la remarque rejoint les évaluations de l'opérateur (Manuel, onglet Opérationnel)."
+  },
+  "nl": {
+   "q": "Welke handelingen kunt u uitvoeren vanuit het venster ‘Onverkocht en afval’ van het dashboard?",
+   "choix": [
+    "Een klacht indienen bij de leverancier en een opmerking maken aan de operator",
+    "De weggegooide hoeveelheden wijzigen",
+    "De prijs van het product wijzigen",
+    "Een afvalregistratie verwijderen"
+   ],
+   "expl": "Dit zijn de enige twee handelingen die vanuit het dashboard iets wegschrijven: de klacht gaat via het panel naar de leverancier, de opmerking komt bij de evaluaties van de operator terecht (Handboek, tabblad Operationeel)."
+  }
+ },
+ {
+  "code": "Q-OUT-010",
+  "fr": {
+   "q": "L'Assistant du dashboard vous propose une priorité qui vous étonne. Que faire avant d'agir ?",
+   "choix": [
+    "Changer d'assistant pour obtenir d'autres chiffres",
+    "Vérifier le chiffre dans l'onglet du dashboard concerné",
+    "Appliquer la priorité : l'Assistant ne se trompe pas",
+    "Recharger la page pour une nouvelle réponse"
+   ],
+   "expl": "L'Assistant rédige à partir des chiffres du magasin : on vérifie le chiffre dans le dashboard avant d'agir. Changer d'assistant change le ton, jamais les chiffres (Manuel, l'Assistant)."
+  },
+  "nl": {
+   "q": "De Assistent van het dashboard stelt een prioriteit voor die u verbaast. Wat doet u voordat u handelt?",
+   "choix": [
+    "Van assistent wisselen om andere cijfers te krijgen",
+    "Het cijfer nakijken in het betrokken tabblad van het dashboard",
+    "De prioriteit toepassen: de Assistent vergist zich niet",
+    "De pagina herladen voor een nieuw antwoord"
+   ],
+   "expl": "De Assistent schrijft op basis van de cijfers van de winkel: u kijkt het cijfer na in het dashboard voordat u handelt. Van assistent wisselen verandert de toon, nooit de cijfers (Handboek, de Assistent)."
+  }
+ },
+ {
+  "code": "Q-OUT-011",
+  "fr": {
+   "q": "Au téléphone, la pastille de l'onglet « Exploitation » est rouge. Que veut-elle dire ?",
+   "choix": [
+    "Tous les chiffres de l'onglet sont à reprendre",
+    "Au moins un chiffre de l'onglet est à reprendre",
+    "L'onglet n'a pas encore été lu",
+    "La journée est sous l'objectif depuis le matin"
+   ],
+   "expl": "La pastille prend la couleur du pire des chiffres de l'onglet : un seul rouge suffit. Pas de pastille : rien n'est encore jugé (Manuel, le dashboard au téléphone)."
+  },
+  "nl": {
+   "q": "Op de telefoon is het bolletje van het tabblad ‘Exploitatie’ rood. Wat betekent dat?",
+   "choix": [
+    "Alle cijfers van het tabblad moeten worden opgevolgd",
+    "Minstens één cijfer van het tabblad moet worden opgevolgd",
+    "Het tabblad is nog niet gelezen",
+    "De dag zit sinds de ochtend onder de doelstelling"
+   ],
+   "expl": "Het bolletje neemt de kleur aan van het slechtste cijfer van het tabblad: één rood cijfer volstaat. Geen bolletje: er is nog niets beoordeeld (Handboek, het dashboard op de telefoon)."
+  }
+ },
+ {
+  "code": "Q-OUT-012",
+  "fr": {
+   "q": "Lors du contrôle sur la tablette, quelles informations restent internes et ne vont jamais dans le rapport du franchisé ?",
+   "choix": [
+    "La météo du franchisé",
+    "Ses finances",
+    "La note rapide de l'équipe en poste",
+    "L'évaluation rapide sur six axes"
+   ],
+   "expl": "La météo, les finances et la note de l'équipe sont internes ; l'évaluation rapide (radar et commentaires) part dans le rapport (Manuel, le contrôle sur la tablette)."
+  },
+  "nl": {
+   "q": "Welke informatie blijft bij de controle op de tablet intern en komt nooit in het rapport van de Franchisenemer?",
+   "choix": [
+    "Het ‘weerbericht’ van de Franchisenemer",
+    "Zijn financiën",
+    "De snelle beoordeling van het team van dienst",
+    "De snelle evaluatie op zes assen"
+   ],
+   "expl": "Het weerbericht, de financiën en de beoordeling van het team zijn intern; de snelle evaluatie (radar en opmerkingen) komt in het rapport (Handboek, de controle op de tablet)."
+  }
+ }
+]
