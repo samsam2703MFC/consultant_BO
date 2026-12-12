@@ -88,5 +88,10 @@ function sfRouteIntegration(string $method, string $path): ?array
     if ($method === 'GET' && preg_match('#^/integration/emplacement/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_emplacement_lire((int) $m[1]); }
     if ($method === 'GET' && preg_match('#^/integration/guide/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_guide_lire((int) $m[1]) ?? foRefus(404, 'Dossier inconnu'); }
     if ($method === 'GET' && preg_match('#^/integration/formateurs/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_formateurs_lire((int) $m[1]) ?? foRefus(404, 'Dossier inconnu'); }
+    if ($method === 'POST' && $reste === '/integration/passe') {
+        // Les rappels du countdown et des renouvellements : éteints (`actif`) tant que le CRM les fait encore. `force` : passer même avant 8 h.
+        $force = !empty($b()['force']);
+        return ['actif' => SuiviFranchise\setting('actif') === '1', 'countdown' => SuiviFranchise\cdn_passe($force), 'guides' => SuiviFranchise\gd_passe()];
+    }
     return foRefus(404, 'Route inconnue');
 }

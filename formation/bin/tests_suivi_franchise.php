@@ -545,7 +545,7 @@ $v('routes : Trooper — tout /formation/suivi-franchise fermé', substr_count($
 $px = '/formation/suivi-franchise/integration';
 $cas = [['POST', "$px/dossiers", 1], ['GET', "$px/dossiers/42", 1], ['PUT', "$px/dossiers/42", 1], ['DELETE', "$px/dossiers/42", 1], ['GET', "$px/emplacement/5", 1],
     ['GET', "$px/guide/42", 1], ['GET', "$px/formateurs/42", 1], ['GET', '/formation/suivi-franchise/countdown', 0], ['POST', '/formation/suivi-franchise/countdown', 0],
-    ['GET', "$px/dossiers/42/x", 0], ['PUT', "$px/dossiers", 0], ['POST', "$px/dossiers/42", 0], ['DELETE', "$px/guide/42", 0], ['GET', "$px/dossiers/abc", 0]];
+    ['GET', "$px/dossiers/42/x", 0], ['PUT', "$px/dossiers", 0], ['POST', "$px/dossiers/42", 0], ['DELETE', "$px/guide/42", 0], ['GET', "$px/dossiers/abc", 0], ['POST', "$px/passe", 1], ['GET', "$px/passe", 0], ['PUT', "$px/passe", 0], ['POST', "$px/passe/x", 0]];
 $code = 'require ' . var_export(__DIR__ . '/../../shared/src/erp_cles.php', true) . '; foreach (json_decode($argv[1], true) as [$m, $p, $a]) echo (erpRouteIntegration($m, $p) ? 1 : 0) === $a ? "." : "X$m $p
 ";';
 exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' ' . escapeshellarg(json_encode($cas)) . ' 2>&1', $eo);
@@ -692,6 +692,35 @@ $inc = sfRoute('GET', '/formation/suivi-franchise/inconnu');
 $v('routes : route inconnue ⇒ 404', http_response_code() === 404 && isset($inc['error']));
 http_response_code(200);
 $GLOBALS['ACCES_MODE'] = 'console'; $GLOBALS['ACCES_ID'] = null; $GLOBALS['JETON_OK'] = false; $GLOBALS['CORPS'] = [];
+
+// --- passe : la route du cron ------------------------------------------------------------------------------------------
+$GLOBALS['JETON_OK'] = true; http_response_code(200);
+$PS = '/formation/suivi-franchise/integration/passe';
+$GLOBALS['CORPS'] = ['force' => true];
+Db::exec('DELETE FROM for_cdn_notifs');
+unset($GLOBALS['REGL']['sf.actif']); unset($GLOBALS['REGL']['sf.cdn_passe_le']); unset($GLOBALS['REGL']['sf.guides_passe_le']);
+$r0 = sfRouteIntegration('POST', $PS);
+$v('passe : sans sf.actif ⇒ actif false, aucune notification', ($r0['actif'] ?? null) === false && $r0['countdown'] === ['actif' => false]
+    && $r0['guides'] === ['actif' => false] && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_notifs')['n'] === 0, json_encode($r0));
+$GLOBALS['JETON_OK'] = false;
+sfRouteIntegration('POST', $PS);
+$v('passe : sans jeton de service ⇒ 401', http_response_code() === 401);
+$GLOBALS['JETON_OK'] = true; http_response_code(200);
+$GLOBALS['REGL']['sf.actif'] = '1';
+$pj = Db::row('SELECT id FROM for_cdn_projets ORDER BY id LIMIT 1');
+$hier = date('Y-m-d', strtotime('-1 day'));
+Db::exec("UPDATE for_cdn_points SET statut = 'todo', date = NULL, date_manuelle = 0 WHERE projet_id = ?", [(int) $pj['id']]);
+$pt = Db::row('SELECT id FROM for_cdn_points WHERE projet_id = ? ORDER BY id LIMIT 1', [(int) $pj['id']]);
+Db::exec("UPDATE for_cdn_points SET date = ?, date_manuelle = 1, statut = 'todo', type = 'P' WHERE id = ?", [$hier, (int) $pt['id']]);
+$n0 = count(Smtp::$envoyes);
+$r1 = sfRouteIntegration('POST', $PS);
+$nRet = static fn (): int => (int) Db::row("SELECT COUNT(*) n FROM for_cdn_notifs WHERE kind = 'retard' AND point_id = ?", [(int) $pt['id']])['n'];
+$v('passe : actif ⇒ un point en retard = une notification, un e-mail à lead_mail_to', ($r1['actif'] ?? null) === true && ($r1['countdown']['passe'] ?? false) === true
+    && $nRet() === 1 && (Smtp::$envoyes[$n0]['a'] ?? '') === 'equipe@x.be', json_encode($r1));
+$n1 = count(Smtp::$envoyes);
+sfRouteIntegration('POST', $PS);
+$v('passe : rejouée ⇒ toujours une notification, aucun e-mail de plus', $nRet() === 1 && count(Smtp::$envoyes) === $n1);
+unset($GLOBALS['REGL']['sf.actif']);
 
 $nettoP();
 $GLOBALS['CORPS'] = null;

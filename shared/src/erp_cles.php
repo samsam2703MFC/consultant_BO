@@ -96,7 +96,7 @@ function erpRouteIntegration(string $method, string $path): bool
     if (str_starts_with($path, '/formation/suivi-franchise/integration/')) {
         $r = substr($path, strlen('/formation/suivi-franchise/integration'));
         return match ($method) {
-            'POST' => $r === '/dossiers',
+            'POST' => $r === '/dossiers' || $r === '/passe',
             'GET' => preg_match('#^/(dossiers|emplacement|guide|formateurs)/\d+$#', $r) === 1,
             'PUT', 'DELETE' => preg_match('#^/dossiers/\d+$#', $r) === 1,
             default => false,

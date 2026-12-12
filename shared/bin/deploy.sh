@@ -759,6 +759,7 @@ chmod +x "$TARGET_DIR/panel/bin/boite_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/helpdesk_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/ia_controles_cron.sh"
 chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
+chmod +x "$TARGET_DIR/formation/bin/suivi_franchise_cron.sh"
 # /etc/cron.d plutôt qu'un crontab édité à la main : le fichier se réécrit à
 # chaque livraison, sans jamais empiler de doublon. Minute 5 pour laisser
 # passer les tâches de l'heure pile.
@@ -794,6 +795,9 @@ chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
   # Examens théoriques : la relecture mensuelle des sources (chaque jour à 06:20 ; ne relit que si rien ne l'a été ce
   # mois-ci — formation/src/examens.php, exReleveAuto).
   echo "20 6 * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/formation/bin/examens_cron.sh >/dev/null 2>&1"
+  # Suivi franchisé : les rappels du countdown et des renouvellements (formation/src/suivi_franchise) ; rien tant que
+  # le réglage sf.actif n'est pas à 1 (le CRM les fait encore), et chaque passe garde sa cadence quotidienne.
+  echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/formation/bin/suivi_franchise_cron.sh >/dev/null 2>&1"
   # Visibilité Google : la relecture des fiches et des rangs, le lundi à 06:40, pour l'audit des boutiques.
   echo "40 6 * * 1 root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/marketing/bin/visibilite_cron.sh >/dev/null 2>&1"
   # Module RH / Dimona : chaque minute, la relecture des déclarations en attente (5 s, 15 s, 30 s… : le
