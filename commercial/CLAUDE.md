@@ -60,3 +60,4 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des domaines, clés, migration
 - **À brancher** (dit tel quel à l'écran) : le compte du bureau au webshop et sa tournée (API TF Buddy, avec Szymon), les
   cartes de fidélité office, les bons en caisse (Promotions du magasin).
 - **Tests** : `php commercial/bin/tests_commercial.php`, `php commercial/bin/tests_prospection_offres.php`.
+- **Accords de remise** (12/12/2026, vue `#accords`, rail « Accords de remise » avec sa pastille `compteAccords` lue dans `GET /commercial/alertes`) : le siège accorde ou refuse (motif obligatoire, le magasin le lit) les offres dont la remise dépasse le plafond du réseau, et règle ce plafond (`/commercial/accords`, `/commercial/accords/{id}`, `/commercial/accords/plafond`, `panel/src/offres_plafond.php`) ; capture : `node panel/docs/maquettes/commercial-repris-de-trooper/capturer-code.cjs accords` (port 8133).
