@@ -1317,9 +1317,16 @@ $GLOBALS['CRM_APPELS'] = []; $r = sfRoute('GET', "$u/fil");
 $msg = array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[0] === 'GET'))[0] ?? [];
 $v('fil : GET = réponse du CRM, du plus récent, non partiel', $r['filPartiel'] === false && $r['fil'][0]['source'] === 'crm' && $r['fil'][0]['sens'] === 'entrant' && $r['fil'][1]['texte'] === 'Appel avec la banque');
 $v('fil : GET messages = cand + depuis (date de signature), sans sauf', ($msg[1] ?? '') === 'messages?cand=501&depuis=2027-01-15');
-$GLOBALS['CRM_APPELS'] = []; $GLOBALS['CORPS'] = ['etape' => 0, 'k' => 'zz', 'fait' => true]; sfRoute('PUT', "$u/cases");
-$GLOBALS['CORPS'] = ['etape' => 99, 'apercu' => false]; $rg = sfRoute('POST', "$u/valider");
-$v('geste : aucun GET messages (la réponse n\'attend pas le CRM)', array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => str_starts_with($x[1], 'messages'))) === []);
+// gestes VALIDES (200) : aucun GET messages, fil partiel — case cochée (étape 1, case « f »), puis retour à l'étape 0
+Db::exec("UPDATE for_sf_dossiers SET statut = 'ouvert', motif = NULL, etape_idx = 1, etape_dates = NULL, jalons_etat = NULL WHERE id = ?", [$idKarim]);
+$GLOBALS['CRM_APPELS'] = []; http_response_code(200);
+$GLOBALS['CORPS'] = ['etape' => 1, 'k' => 'f', 'fait' => true]; $rc = sfRoute('PUT', "$u/cases"); $c1 = http_response_code();
+$GLOBALS['CORPS'] = ['vers' => 0]; $rg = sfRoute('POST', "$u/precedente"); $c2 = http_response_code();
+$v('geste : cases et précédente réussis, fil partiel', $c1 === 200 && $c2 === 200 && ($rc['filPartiel'] ?? null) === true && ($rg['filPartiel'] ?? null) === true && ($rg['dossier']['etapeIdx'] ?? -1) === 0, json_encode([$c1, $c2, $rg['error'] ?? '']));
+$v('geste : aucun GET messages (la réponse n\'attend pas le CRM)', array_values(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => str_starts_with($x[1], 'messages'))) === []
+    && count($GLOBALS['CRM_APPELS']) >= 1);   // le CRM a bien été appelé pour autre chose (la trace du fil)
+$GLOBALS['CRM_APPELS'] = [];
+Db::exec("UPDATE for_sf_dossiers SET statut = 'abouti', etape_idx = ? WHERE id = ?", [$derniere, $idKarim]);
 $GLOBALS['CRM_APPELS'] = []; http_response_code(200);
 $post = $postNote;
 $v('fil : la note est tracée au CRM', ($post['canal'] ?? '') === 'note' && ($post['cand'] ?? 0) === 501 && ($post['tags'] ?? []) === ['Note']);
