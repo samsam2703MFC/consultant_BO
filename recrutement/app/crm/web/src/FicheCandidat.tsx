@@ -92,13 +92,18 @@ export type DelaiEtape = {
 /** Un modèle de document relié à l'étape, générable pour ce candidat. */
 export type ModeleDoc = { id: number; nom: string; auto: boolean; annexes?: number }
 
+/** Les props de la fiche : App les calcule pour le dossier ouvert ; les assistants du parcours s'en servent (mêmes gestes). */
+export type FicheProps = Parameters<typeof FicheCandidat>[0]
+
 type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], generes, busy,
   onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onQuestionnairesLus, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue, resumeAppel, onFranchises,
+  retenir = null, qui, onAssistant, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue, resumeAppel, onFranchises,
 }: {
+  /** « ✦ Assistant » : ouvre l'assistant du dossier (candidat avant le DIP, candidat franchisé ensuite). */
+  onAssistant?: () => void
   /** Case « Appels aux franchisés » : ouvre la liste des franchisés proposés et leurs avis. */
   onFranchises?: () => void
   /** « Que s'est-il passé ? » → dicter le résumé : l'IA propose, le parent enregistre ce qui est gardé. */
@@ -331,6 +336,7 @@ export function FicheCandidat({
             </div>
           </div>
           {c.phone ? <a href={`tel:${c.phone}`} className="crm-fiche-act" style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
+          {onAssistant && <button onClick={onAssistant} className="crm-fiche-act" style={ic} title="Tout le parcours, étape par étape, avec les mêmes gestes que la fiche">✦ Assistant</button>}
           <button onClick={onEcrire} className="crm-fiche-act" style={ic}>✉ Écrire</button>
           <button onClick={onClose} aria-label="Fermer" className="crm-fiche-x" style={{ ...ic, padding: '0 11px' }}>✕</button>
         </div>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { isValidElement, cloneElement, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, docLabel, clamp, isSuccessClosure, stopStage,
@@ -14,7 +14,8 @@ import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type L
 import { TraductionsModele } from './Traductions'
 import { VueCarte, type Lieu } from './LieuxVues'
 import { ListeParcours } from './ParcoursListe'
-import { FicheCandidat, type CaseEtape, type ActionCase, type DelaiEtape } from './FicheCandidat'
+import { FicheCandidat, type CaseEtape, type ActionCase, type DelaiEtape, type FicheProps } from './FicheCandidat'
+import AssistantCandidat, { indexDip } from './AssistantCandidat'
 import { ReconcileBlock } from './ReconcileBlock'
 import { PhasesBlock } from './PhasesBlock'
 import { ImmersionTab } from './Immersion'
@@ -942,6 +943,8 @@ export default function App() {
       if (answersView) { setAnswersView(null); return }
       if (compose !== null) { setCompose(null); return }
       if (groupe) { setGroupe(null); return }
+      // Un assistant tient le dossier : Échap ferme la fiche montrée par-dessus, sinon c'est l'assistant qui la gère.
+      if (assistantEsc.current.nom) { if (assistantEsc.current.fiche) setFicheSurAssistant(false); return }
       if (s.openCand != null) {
         // Échap dans un champ de la fiche (note, rendez-vous…) quitte le champ,
         // pas la fiche : on perdait la saisie et le dossier d'un seul geste.
@@ -2533,6 +2536,17 @@ export default function App() {
   const [contratsOnglet, setContratsOnglet] = useState<'suivi' | 'conditions'>(() => (routeSection('contrats') || 'suivi') as 'suivi' | 'conditions')
   /** L'assistant franchisé ouvert (Contrats ou Franchisés) et sur qui ('' = sans candidat) : l'adresse le suit (`?candidat=`). */
   const [assistantDe, setAssistantDe] = useState<{ vue: string; nom: string } | null>(null)
+  /** Assistant candidat (du contact au DIP) ouvert sur ce candidat (client, 12 déc. 2026). */
+  const [assistantCand, setAssistantCand] = useState<string | null>(null)
+  /** La fiche affichée par-dessus un assistant (« Ouvrir la fiche ↗ ») ; son ✕ revient à l'assistant. */
+  const [ficheSurAssistant, setFicheSurAssistant] = useState(false)
+  /** Le dossier qu'un assistant tient ouvert : ses gestes sont ceux de la fiche de ce dossier (wizCand). */
+  const nomAssistant = assistantCand ?? (assistantDe?.nom || null)
+  /** Ouvert depuis la fiche : fermer l'assistant y ramène (le dossier reste ouvert). */
+  const assistantDepuisFiche = useRef(false)
+  /** Lu par le gestionnaire d'Échap (installé plus haut) : quel assistant tient le dossier, fiche montrée ou non. */
+  const assistantEsc = useRef<{ nom: string | null; fiche: boolean }>({ nom: null, fiche: false })
+  assistantEsc.current = { nom: nomAssistant, fiche: ficheSurAssistant }
   const assistantPour = (vue: string) => ({
     assistant: assistantDe?.vue === vue ? assistantDe.nom : null,
     onAssistant: (nom: string | null) => setAssistantDe((a) => (nom === null ? null : a && a.vue === vue && a.nom === nom ? a : { vue, nom })),
@@ -2540,6 +2554,10 @@ export default function App() {
     onRecommencer: user?.role === 'admin' ? (nom: string) => setRecommencer(nom) : undefined,
     onEffacer: user?.role === 'admin' ? (nom: string, email: string) => setEffacer({ nom, email: email.trim().toLowerCase() }) : undefined,
     onEtatCivil: etatCivilFiche,
+    // Les gestes de la fiche du dossier ouvert (mêmes fonctions) ; la fiche s'affiche par-dessus sur demande.
+    dossier: assistantDe?.vue === vue ? dossierAssistant() : null,
+    couvert: assistantCouvert,
+    onFiche: () => setFicheSurAssistant(true),
     // Date de signature réelle du DIP (DocuSign) : l'étape « DIP » de la fiche prend cette date si elle est
     // franchie — le délai de l'étape « Signature » (31 jours) part d'elle, comme dans l'assistant.
     onDateDip: (nom: string, jour: string) => {
@@ -2549,6 +2567,44 @@ export default function App() {
     },
   })
   useEffect(() => { setAssistantDe((a) => (a && a.vue !== s.view ? null : a)) }, [s.view])
+  // Un assistant tient SON dossier ouvert (la fiche n'est pas dessinée) : chaque geste de l'assistant est celui de la
+  // fiche de ce dossier — validation et aperçu de l'e-mail d'étape, Écrire, rendez-vous, questionnaires, documents.
+  useEffect(() => {
+    if (!nomAssistant) return
+    const idx = s.candidates.findIndex((x) => x.name === nomAssistant)
+    if (idx >= 0 && (wizCand == null || s.candidates[wizCand]?.name !== nomAssistant)) { ouvrirParcours(idx); setFicheSurAssistant(false) }
+  }, [nomAssistant])   // eslint-disable-line react-hooks/exhaustive-deps
+  const assistantAvant = useRef<string | null>(null)
+  useEffect(() => {
+    // L'assistant se ferme : son dossier aussi, sauf s'il venait de la fiche (on y revient).
+    if (assistantAvant.current && !nomAssistant) {
+      setFicheSurAssistant(false)
+      if (!assistantDepuisFiche.current) fermerParcours()
+      assistantDepuisFiche.current = false
+    }
+    assistantAvant.current = nomAssistant
+  }, [nomAssistant])   // eslint-disable-line react-hooks/exhaustive-deps
+  /** « ✦ Assistant » (fiche, barre de commande) : candidat avant l'étape DIP, candidat franchisé ensuite. */
+  const ouvrirAssistantDossier = (nom: string, depuisFiche = false) => {
+    const c = s.candidates.find((x) => x.name === nom)
+    if (!c) return
+    assistantDepuisFiche.current = depuisFiche
+    const di = indexDip(s.stages)
+    setFicheSurAssistant(false)
+    if (di < 0 || clamp(c.stageIdx, N) < di) { setAssistantDe(null); setAssistantCand(nom); return }
+    setAssistantCand(null)
+    if (s.view !== 'franchises' && s.view !== 'contrats') set({ view: 'franchises' })
+    setAssistantDe({ vue: s.view === 'contrats' ? 'contrats' : 'franchises', nom })
+  }
+  /** Les props de la fiche du dossier tenu par un assistant (null le temps qu'il s'ouvre). */
+  const dossierAssistant = (): FicheProps | null => {
+    if (!nomAssistant || wizCand == null || s.candidates[wizCand]?.name !== nomAssistant) return null
+    const el = ficheEl(false)
+    return isValidElement(el) ? (el.props as FicheProps) : null
+  }
+  /** Une fenêtre est ouverte par-dessus l'assistant : Échap et le clic sur le fond sont pour elle. */
+  const assistantCouvert = !!(stagePreview || compose !== null || rdvForm || resendIdx != null || renvoiForm || s.showClosure || ficheSurAssistant
+    || fvOuvert || genDossier || formFill || answersView || retenir || effacer || remiseDip || recommencer || groupe)
   /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
   const [conditionsCible, setConditionsCible] = useState<{ cle: string; portee: string; t: number } | null>(null)
   const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || (routeSection('parametres') === 'registre' && routeId('parametres') === 'dip-et-contrat' ? 'modeles' : '') || 'docs') as OngletRegistre)
@@ -3288,6 +3344,7 @@ export default function App() {
               stages={s.stages}
               phases={phases}
               qui={quiEtape}
+              onAssistant={() => ouvrirAssistantDossier(w.name, true)}
               immersionCount={candImmersions.length}
               agendaAction={(r) => actionAgenda(w.name, r)}
               immersion={(
@@ -5897,7 +5954,16 @@ export default function App() {
       {/* La fiche candidat — le seul endroit où l'on regarde ET où l'on agit.
           Elle remplace la modale du parcours : deux objets qui répondaient à la
           même question, c'était un de trop. */}
-      {!ficheInline && ficheEl(false)}
+      {!ficheInline && !nomAssistant && ficheEl(false)}
+      {/* Sous un assistant, la fiche n'apparaît que sur « Ouvrir la fiche ↗ » ; son ✕ ramène à l'assistant. */}
+      {nomAssistant && ficheSurAssistant && (() => { const el = ficheEl(false); return isValidElement(el) ? cloneElement(el as React.ReactElement<FicheProps>, { onClose: () => setFicheSurAssistant(false) }) : null })()}
+      {assistantCand && (
+        <AssistantCandidat candidates={s.candidates} stages={s.stages} nom={assistantCand} a={dossierAssistant()} couvert={assistantCouvert}
+          onCandidat={(n) => { setFicheSurAssistant(false); setAssistantCand(n) }}
+          onClose={() => setAssistantCand(null)}
+          onFiche={() => setFicheSurAssistant(true)}
+          onSuivant={(n) => ouvrirAssistantDossier(n, assistantDepuisFiche.current)} />
+      )}
       {/* RENDEZ-VOUS — LE formulaire, d'où qu'on l'ouvre (258 : au-dessus de la
           fiche, de l'aperçu d'e-mail et des réponses au questionnaire). */}
       {rdvForm && (() => {
