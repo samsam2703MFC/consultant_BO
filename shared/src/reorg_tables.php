@@ -182,6 +182,28 @@ const REORG_TABLES = [
         'troop_api' => 'ai_tro_api',
         'troop_dossier' => 'ai_tro_dossier',
     ],
+    // Suivi franchisé (12/12/2026) : le countdown, la formation, l'examen et les guides quittent le CRM (migration 008).
+    // Les anciens noms restent LUS par le CRM à travers des vues de compatibilité (créées par la migration).
+    'SF' => [   // Suivi franchisé
+        'crm_cdn_modele' => 'for_cdn_modele',
+        'crm_cdn_projets' => 'for_cdn_projets',
+        'crm_cdn_points' => 'for_cdn_points',
+        'crm_cdn_pieces' => 'for_cdn_pieces',
+        'crm_cdn_acces' => 'for_cdn_acces',
+        'crm_cdn_pin_essais' => 'for_cdn_pin_essais',
+        'crm_cdn_push' => 'for_cdn_push',
+        'crm_cdn_notifs' => 'for_cdn_notifs',
+        'crm_cdn_events' => 'for_cdn_events',
+        'crm_fmt_suivis' => 'for_fmt_suivis',
+        'crm_fmt_formateurs' => 'for_fmt_formateurs',
+        'crm_fmt_validations' => 'for_fmt_validations',
+        'crm_fmt_photos' => 'for_fmt_photos',
+        'crm_exam_ouverture' => 'for_exam_ouverture',
+        'crm_exam_passage' => 'for_exam_passage',
+        'crm_gd_equipe' => 'for_gd_equipe',
+        'crm_gd_recyclages' => 'for_gd_recyclages',
+        'crm_gd_rappels' => 'for_gd_rappels',
+    ],
 ];
 
 /** Tous les renommages, tous domaines : [ancien => nouveau]. */

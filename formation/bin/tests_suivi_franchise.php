@@ -155,5 +155,39 @@ $GLOBALS['IA_REP'] = ['traductions' => ['Vertaald']];
 $v('tr_text : par l\'IA puis gardé', tr_text($pdo, 'Nouveau', 'nl') === 'Vertaald' && tr_lookup($pdo, 'Nouveau', 'nl') !== null);
 $remise();
 
+// --- migration 008 : tables renommées, vues de compatibilité -------------------------------------------------------
+require_once __DIR__ . '/../../shared/src/migrations.php';
+require_once __DIR__ . '/../../shared/src/reorg_tables.php';
+$m008 = migrationCharger(__DIR__ . '/../../shared/db/migrations/008_suivi_franchise_tables.php');
+$ancien = (string) array_search('for_cdn_projets', REORG_TABLES['SF'], true);
+$nouveau = 'for_cdn_projets';
+$netto = static function () use ($ancien, $nouveau): void {
+    foreach (array_keys(REORG_TABLES['SF']) as $a) {
+        $y = Db::row('SELECT table_type AS y FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$a])['y'] ?? '';
+        if ($y === 'VIEW') { Db::exec("DROP VIEW `$a`"); } elseif ($y !== '') { Db::exec("DROP TABLE `$a`"); }
+    }
+    foreach (REORG_TABLES['SF'] as $n) { Db::exec("DROP TABLE IF EXISTS `$n`"); }
+};
+$type = static fn (string $t): string => (string) (Db::row('SELECT table_type AS y FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$t])['y'] ?? '');
+$netto();
+Db::exec("CREATE TABLE `$ancien` (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) UNIQUE, pin CHAR(6) UNIQUE, ouverture DATE NULL)");
+Db::exec("INSERT INTO `$ancien` (prospect, pin) VALUES ('A', '111111')");
+$b = ($m008['up'])();
+$v('migration : table renommée, 1 ligne', Db::row("SELECT COUNT(*) n FROM `$nouveau`")['n'] == 1 && $type($nouveau) === 'BASE TABLE');
+$v('migration : l\'ancien nom est une vue', $type($ancien) === 'VIEW' && $b['vues'] === [$ancien]);
+$v('migration : tables absentes passées et dites', count($b['absentes']) === 17);
+Db::exec("INSERT INTO `$ancien` (prospect, pin) VALUES ('B', '222222') ON DUPLICATE KEY UPDATE pin = VALUES(pin)");
+$v('migration : INSERT … ON DUPLICATE KEY UPDATE à travers la vue + LAST_INSERT_ID', (int) Db::row('SELECT LAST_INSERT_ID() id')['id'] > 0 && Db::row("SELECT COUNT(*) n FROM `$nouveau`")['n'] == 2);
+$e = null; try { Db::exec("CREATE TABLE IF NOT EXISTS `$ancien` (id INT)"); } catch (Throwable $x) { $e = $x; }
+$v('migration : CREATE TABLE IF NOT EXISTS sur la vue sans erreur', $e === null && $type($ancien) === 'VIEW');
+$v('migration : SHOW COLUMNS à travers la vue', in_array('pin', array_column(Db::rows("SHOW COLUMNS FROM `$ancien`"), 'Field'), true));
+$b2 = ($m008['up'])();
+$v('migration : rejouable, rien de neuf', $b2['vues'] === [] && $b2['renommees'] === [] && $type($ancien) === 'VIEW' && in_array($nouveau, $b2['deja'], true));
+$d = ($m008['down'])();
+$v('migration : down, vue retirée, table rendue avec ses lignes', $type($ancien) === 'BASE TABLE' && $type($nouveau) === '' && Db::row("SELECT COUNT(*) n FROM `$ancien`")['n'] == 2 && $d['vues_retirees'] === [$ancien]);
+$d2 = ($m008['down'])();
+$v('migration : down rejoué sans effet', $d2['vues_retirees'] === [] && $type($ancien) === 'BASE TABLE');
+$netto();
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);
