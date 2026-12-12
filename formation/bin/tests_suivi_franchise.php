@@ -1757,82 +1757,118 @@ SuiviFranchise\sf_migration_faite(true);
 
 // --- Plan 3, Task 2 — les adresses des API des deux applications, par le VRAI routeur (shared/public/router.php) ----------
 // /suivi-franchise/api/app/… et /suivi-franchise/api/formation-app/… : un serveur PHP (php -S) sur le routeur et l'API du
-// cockpit, branché sur la base du banc (sf_banc, installée et semée par formation/tools/suivi_franchise/banc.php ; lancé
-// ici s'il ne l'a jamais été). Le test y sème un countdown (son PIN), bascule sf.actif, puis remet tout comme avant.
-$nomBanc = 'sf_banc';
-$envBanc = ['COCKPIT_DB_HOST' => 'localhost', 'COCKPIT_DB_NAME' => $nomBanc, 'COCKPIT_DB_USER' => (string) getenv('SF_TEST_USER'),
-    'COCKPIT_DB_PASSWORD' => (string) getenv('SF_TEST_PASS')];
-$banc = null;
-try {
-    $banc = new PDO((string) preg_replace('/dbname=[^;]*/', 'dbname=' . $nomBanc, (string) getenv('SF_TEST_DSN')), (string) getenv('SF_TEST_USER'),
-        (string) getenv('SF_TEST_PASS'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-} catch (Throwable $e) { $banc = null; }
-$bancSeme = static function () use (&$banc): bool {
-    try { return $banc !== null && $banc->query("SELECT 1 FROM ceo_app_setting WHERE `key` = 'sf.banc'")->fetch() !== false; }
-    catch (Throwable $e) { return false; }
-};
-if ($banc !== null && !$bancSeme()) {
-    $pb = proc_open([PHP_BINARY, __DIR__ . '/../tools/suivi_franchise/banc.php'], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
-        $tb, dirname(__DIR__, 2), array_merge(getenv(), $envBanc));
-    if (is_resource($pb)) { proc_close($pb); }
-}
-if (!$bancSeme()) {
-    echo "  (ignoré : adresses des applications — la base du banc $nomBanc est absente ou n'a pas pu être semée par banc.php)\n";
-} else {
-    $actifAvant = $banc->query("SELECT value FROM ceo_app_setting WHERE `key` = 'sf.actif'")->fetch()['value'] ?? null;
-    $poserActif = static function (?string $brut) use ($banc): void {
-        if ($brut === null) { $banc->exec("DELETE FROM ceo_app_setting WHERE `key` = 'sf.actif'"); return; }
-        $banc->prepare("INSERT INTO ceo_app_setting (`key`, value) VALUES ('sf.actif', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)")->execute([$brut]);
-    };
-    $essaiAvant = (int) ($banc->query('SELECT COALESCE(MAX(id), 0) m FROM for_cdn_pin_essais')->fetch()['m'] ?? 0);
-    do { $pinBanc = sprintf('%06d', random_int(100000, 999999)); }
-    while ($banc->query("SELECT 1 FROM for_cdn_projets WHERE pin = '$pinBanc'")->fetch() !== false);
-    $banc->prepare('INSERT INTO for_cdn_projets (prospect, nom, pin, pin_le) VALUES (?, ?, ?, NOW())')->execute(['Test routeur ' . getmypid(), 'Test routeur', $pinBanc]);
-    $projetBanc = (int) $banc->lastInsertId();
-    $portR = 20000 + (getmypid() + 7) % 20000;
-    $srvR = proc_open([PHP_BINARY, '-S', "127.0.0.1:$portR", '-t', 'shared/public', 'shared/public/router.php'],
-        [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pr, dirname(__DIR__, 2), array_merge(getenv(), $envBanc));
-    for ($i = 0; $i < 50 && @fsockopen('127.0.0.1', $portR) === false; $i++) { usleep(100000); }
-    /** Un appel au serveur : [code, en-têtes]. */
-    $appel = static function (string $methode, string $uri, ?array $corps = null) use ($portR): array {
-        $ctx = stream_context_create(['http' => ['method' => $methode, 'ignore_errors' => true, 'timeout' => 60, 'follow_location' => 0,
-            'header' => "Content-Type: application/json\r\n", 'content' => $corps === null ? '' : json_encode($corps)]]);
-        @file_get_contents("http://127.0.0.1:$portR$uri", false, $ctx);
-        $h = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
-        return [preg_match('#^HTTP/\S+ (\d{3})#', (string) ($h[0] ?? ''), $mm) ? (int) $mm[1] : 0, $h];
-    };
-    $code = static fn (string $methode, string $uri): int => $appel($methode, $uri)[0];
-    $setCookie = static function (string $methode, string $uri, array $corps) use ($appel): string {
-        foreach ($appel($methode, $uri, $corps)[1] as $l) { if (stripos($l, 'Set-Cookie:') === 0) { return trim(substr($l, 11)); } }
-        return '';
-    };
-    try {
-        $poserActif('"0"');
-        $c0 = $code('GET', '/suivi-franchise/api/app/projet');
-        $v('app éteinte : /suivi-franchise/api/app/projet → 404', $c0 === 404, (string) $c0);
-        $c0f = $code('GET', '/suivi-franchise/api/formation-app/vue?t=x');
-        $v('formation-app éteinte : /suivi-franchise/api/formation-app/vue → 404', $c0f === 404, (string) $c0f);
-        $poserActif('"1"');
-        $c1 = $code('GET', '/suivi-franchise/api/app/projet');
-        $v('app sans session : 401', $c1 === 401, (string) $c1);
-        $c2 = $code('GET', '/suivi-franchise/api/formation-app/vue?t=x');
-        $v('formation-app sans jeton : 4xx JSON', in_array($c2, [400, 401, 403, 404], true), (string) $c2);
-        $sc = $setCookie('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinBanc]);
-        $v('connexion par PIN : cookie au chemin des applications', str_contains($sc, 'path=/suivi-franchise/api/app/'), $sc === '' ? '(aucun Set-Cookie)' : explode(';', $sc)[1] ?? '');
-        $c3 = $code('GET', '/suivi-franchise/api/autre');
-        $v('une autre adresse sous /suivi-franchise/api/ reste 404', $c3 === 404, (string) $c3);
-        $c4 = $code('GET', '/suivi-franchise/api/app');
-        $v('/suivi-franchise/api/app seul : 404 (aucune autre route du cockpit par cette adresse)', $c4 === 404, (string) $c4);
-    } finally {
-        proc_terminate($srvR); proc_close($srvR);
-        $poserActif($actifAvant);
-        foreach (['for_cdn_acces', 'for_cdn_events', 'for_cdn_push', 'for_cdn_notifs', 'for_cdn_points'] as $t) {
-            $banc->prepare("DELETE FROM `$t` WHERE projet_id = ?")->execute([$projetBanc]);
-        }
-        $banc->prepare('DELETE FROM for_cdn_projets WHERE id = ?')->execute([$projetBanc]);
-        $banc->prepare('DELETE FROM for_cdn_pin_essais WHERE id > ?')->execute([$essaiAvant]);
+// cockpit, branché sur la base de TEST (SF_TEST_DSN). Sa première requête y installe le cockpit ; le test y sème sf.actif
+// et un countdown (son PIN, par cdn_projet_creer), puis retire ce qu'il a créé : les lignes du countdown, les essais de PIN
+// de ses connexions, et les tables apparues pendant la section (l'installation du cockpit).
+$dsnTest = (string) getenv('SF_TEST_DSN');
+$partDsn = static function (string $cle) use ($dsnTest): string { return preg_match('/(?:^mysql:|;)' . $cle . '=([^;]*)/', $dsnTest, $mm) ? $mm[1] : ''; };
+$envTest = ['COCKPIT_DB_HOST' => $partDsn('host') ?: 'localhost', 'COCKPIT_DB_PORT' => $partDsn('port') ?: '3306', 'COCKPIT_DB_NAME' => $partDsn('dbname'),
+    'COCKPIT_DB_USER' => (string) getenv('SF_TEST_USER'), 'COCKPIT_DB_PASSWORD' => (string) getenv('SF_TEST_PASS')];
+$tablesDe = static fn (): array => array_column(Db::rows('SELECT table_name n, table_type y FROM information_schema.tables WHERE table_schema = DATABASE()'), 'y', 'n');
+$tablesAvant = $tablesDe();
+$projetR = 0; $essaisAvant = []; $srvR = null; $nettoyeR = false;
+$ipLocal = hash('sha256', 'cdn-ip:127.0.0.1');   // l'adresse que le serveur du test voit (cdn_pin_connexion)
+/** Retire un countdown du test et ses lignes. */
+$retirerProjet = static function (int $id) use ($tablesDe): void {
+    $existe = $tablesDe();
+    foreach (['for_cdn_acces', 'for_cdn_events', 'for_cdn_push', 'for_cdn_notifs', 'for_cdn_points'] as $t) {
+        if (isset($existe[$t])) { Db::exec("DELETE FROM `$t` WHERE projet_id = ?", [$id]); }
     }
+    if (isset($existe['for_cdn_projets'])) { Db::exec('DELETE FROM for_cdn_projets WHERE id = ?', [$id]); }
+};
+$nettoyerR = static function () use (&$srvR, &$projetR, &$essaisAvant, &$nettoyeR, $tablesAvant, $tablesDe, $ipLocal, $retirerProjet): void {
+    if ($nettoyeR) { return; }
+    $nettoyeR = true;
+    if (is_resource($srvR)) { proc_terminate($srvR); proc_close($srvR); }
+    if ($projetR > 0) { $retirerProjet($projetR); }
+    $existe = $tablesDe();
+    if (isset($existe['for_cdn_pin_essais'])) {   // les essais de PIN des connexions du test (absents avant elles)
+        foreach (Db::rows('SELECT id FROM for_cdn_pin_essais WHERE ip_hash = ?', [$ipLocal]) as $e) {
+            if (!isset($essaisAvant[(int) $e['id']])) { Db::exec('DELETE FROM for_cdn_pin_essais WHERE id = ?', [(int) $e['id']]); }
+        }
+    }
+    // Les tables apparues pendant la section (l'installation du cockpit) : vues d'abord, puis tables.
+    Db::exec('SET FOREIGN_KEY_CHECKS = 0');
+    foreach ([['VIEW', 'VIEW'], ['BASE TABLE', 'TABLE']] as [$genre, $mot]) {
+        foreach ($existe as $t => $y) { if ($y === $genre && !isset($tablesAvant[$t])) { Db::exec("DROP $mot IF EXISTS `$t`"); } }
+    }
+    Db::exec('SET FOREIGN_KEY_CHECKS = 1');
+};
+register_shutdown_function($nettoyerR);   // une erreur fatale de la section ne laisse ni serveur ni countdown
+// Un port libre : réservé par le système, relâché, repris par le serveur.
+$sockR = stream_socket_server('tcp://127.0.0.1:0');
+$portR = (int) substr((string) strrchr((string) stream_socket_get_name($sockR, false), ':'), 1);
+fclose($sockR);
+$srvR = proc_open([PHP_BINARY, '-S', "127.0.0.1:$portR", '-t', 'shared/public', 'shared/public/router.php'],
+    [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pr, dirname(__DIR__, 2), array_merge(getenv(), $envTest));
+$enLigne = false;
+for ($i = 0; $i < 100 && is_resource($srvR); $i++) { $sk = @fsockopen('127.0.0.1', $portR); if ($sk !== false) { fclose($sk); $enLigne = true; break; } usleep(100000); }
+/** Un appel au serveur : [code, en-têtes, corps]. */
+$appel = static function (string $methode, string $uri, ?array $corps = null) use ($portR): array {
+    $ctx = stream_context_create(['http' => ['method' => $methode, 'ignore_errors' => true, 'timeout' => 120, 'follow_location' => 0,
+        'header' => "Content-Type: application/json\r\n", 'content' => $corps === null ? '' : json_encode($corps)]]);
+    $b = @file_get_contents("http://127.0.0.1:$portR$uri", false, $ctx);
+    $h = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
+    return [preg_match('#^HTTP/\S+ (\d{3})#', (string) ($h[0] ?? ''), $mm) ? (int) $mm[1] : 0, $h, (string) $b];
+};
+$code = static fn (string $methode, string $uri): int => $appel($methode, $uri)[0];
+$setCookie = static function (string $methode, string $uri, array $corps) use ($appel): string {
+    foreach ($appel($methode, $uri, $corps)[1] as $l) { if (stripos($l, 'Set-Cookie:') === 0) { return trim(substr($l, 11)); } }
+    return '';
+};
+$v('adresses des applications : le serveur PHP du test démarre (routeur du cockpit, base de test)', $enLigne, "port $portR");
+// L'installation du cockpit dans la base de test (première requête, comme banc.php) : une réponse JSON.
+$inst = $enLigne ? $appel('GET', '/api/cockpit/acces/moi') : [0, [], ''];
+$installe = is_array(json_decode(trim($inst[2]), true)) && isset($tablesDe()['ceo_app_setting']);
+$v('adresses des applications : le cockpit s’installe dans la base de test', $installe, mb_substr($inst[2], 0, 200));
+if ($installe) {
+    $poserActif = static function (string $brut): void {
+        Db::exec("INSERT INTO ceo_app_setting (`key`, value) VALUES ('sf.actif', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [$brut]);
+    };
+    $v('adresses des applications : migration 008 passée dans la base de test', SuiviFranchise\sf_migration_faite(true));
+    // Les tables du suivi : créées par le serveur à sa première route publique (sf_schemas ; dans ce processus, les
+    // schémas sont déjà marqués faits par les sections précédentes).
+    $poserActif('"1"');
+    $appel('GET', '/suivi-franchise/api/app/projet');
+    foreach (Db::rows('SELECT id FROM for_cdn_projets WHERE prospect = ?', ['Test routeur']) as $vieux) { $retirerProjet((int) $vieux['id']); }   // reste d'une exécution interrompue
+    do { $pinVoulu = sprintf('%06d', random_int(100000, 999999)); } while (Db::row('SELECT 1 x FROM for_cdn_projets WHERE pin = ?', [$pinVoulu]) !== null);
+    $crR = SuiviFranchise\cdn_projet_creer('Test routeur', 'Test', ['pin' => $pinVoulu]);
+    $projetR = (int) ($crR['id'] ?? 0);
+    $pinBanc = (string) (Db::row('SELECT pin FROM for_cdn_projets WHERE id = ?', [$projetR])['pin'] ?? '');
+    $essaisAvant = array_fill_keys(array_map('intval', array_column(Db::rows('SELECT id FROM for_cdn_pin_essais'), 'id')), true);
+    $v('adresses des applications : countdown semé avec son PIN', $projetR > 0 && $pinBanc === $pinVoulu, json_encode($crR));
+
+    $poserActif('"0"');
+    $cD = $code('GET', '/api/cockpit/acces/moi');
+    $v('témoin : /api/cockpit/acces/moi répond 200 en direct', $cD === 200, (string) $cD);
+    $c0 = $code('GET', '/suivi-franchise/api/app/projet');
+    $v('app éteinte : /suivi-franchise/api/app/projet → 404', $c0 === 404, (string) $c0);
+    $c0f = $code('GET', '/suivi-franchise/api/formation-app/vue?t=x');
+    $v('formation-app éteinte : /suivi-franchise/api/formation-app/vue → 404', $c0f === 404, (string) $c0f);
+    $poserActif('"1"');
+    $c1 = $code('GET', '/suivi-franchise/api/app/projet');
+    $v('app sans session : 401', $c1 === 401, (string) $c1);
+    $c2 = $code('GET', '/suivi-franchise/api/formation-app/vue?t=x');
+    $v('formation-app sans jeton : 4xx JSON', in_array($c2, [400, 401, 403, 404], true), (string) $c2);
+    $sc = $setCookie('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinBanc]);
+    $v('connexion par PIN : cookie au chemin des applications', str_contains($sc, 'path=/suivi-franchise/api/app/'), $sc === '' ? '(aucun Set-Cookie)' : (explode(';', $sc)[1] ?? ''));
+    $c3 = $code('GET', '/suivi-franchise/api/autre');
+    $v('une autre adresse sous /suivi-franchise/api/ reste 404', $c3 === 404, (string) $c3);
+    $c4 = $code('GET', '/suivi-franchise/api/app');
+    $v('/suivi-franchise/api/app seul : 404 (aucune autre route du cockpit par cette adresse)', $c4 === 404, (string) $c4);
+    // Apache sert le chemin DÉCODÉ, barres obliques fusionnées : par un « a » encodé ou une barre doublée, la route du
+    // cockpit /acces/moi (le témoin, 200 en direct) n'est pas atteinte ; la réponse est celle de l'adresse de l'application
+    // écrite simplement (son contrôle de session : 401).
+    $cRef = $code('GET', '/suivi-franchise/api/app/x/api/cockpit/acces/moi');
+    $c5 = $code('GET', '/suivi-franchise/api/%61pp/x/api/cockpit/acces/moi');
+    $v('/suivi-franchise/api/%61pp/x/api/cockpit/<route> : traitée comme l’application, pas la route du cockpit', $c5 === $cRef && $cRef === 401, "$c5 / $cRef");
+    $c6 = $code('GET', '/suivi-franchise/api//app/x/api/cockpit/acces/moi');
+    $v('/suivi-franchise/api//app/x/api/cockpit/<route> : traitée comme l’application, pas la route du cockpit', $c6 === $cRef && $cRef === 401, "$c6 / $cRef");
 }
+$nettoyerR();
+$tablesApres = $tablesDe(); ksort($tablesApres); ksort($tablesAvant);
+$v('adresses des applications : la base de test rendue comme avant la section', $tablesApres === $tablesAvant,
+    json_encode(array_keys(array_diff_key($tablesApres, $tablesAvant))));
 
 echo "\n$ok ok, $ko KO\n";
 exit($ko === 0 ? 0 : 1);

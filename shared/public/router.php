@@ -20,9 +20,10 @@ $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 // et la Formation des candidats (formation-candidats/api/cockpit, 12/12/2026). Les deux applications du Suivi franchisé
 // (franchisé, formateurs : formation/public/suivi-franchise/app/ et formation/) appellent ../api/app/… et
 // ../api/formation-app/… : le même contrôleur (shared/public/api/index.php les ramène à /formation/suivi-franchise/…).
+// Comparées sur le chemin décodé, barres obliques fusionnées : celui qu'Apache rapproche de son AliasMatch.
 if (str_starts_with($uri, '/api/cockpit') || str_starts_with($uri, '/formation/api/cockpit') || str_starts_with($uri, '/commercial/api/cockpit')
     || str_starts_with($uri, '/suivi-franchise/api/cockpit') || str_starts_with($uri, '/formation-candidats/api/cockpit')
-    || preg_match('#^/suivi-franchise/api/(app|formation-app)(/|$)#', $uri)) {
+    || preg_match('#^/suivi-franchise/api/(app|formation-app)(/|$)#', (string) preg_replace('#/+#', '/', rawurldecode($uri)))) {
     require __DIR__ . '/api/index.php';
     return true;
 }

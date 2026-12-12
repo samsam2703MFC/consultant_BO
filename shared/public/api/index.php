@@ -247,7 +247,9 @@ $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/';
 $path = preg_replace('#^.*?/api/cockpit#', '', $uri) ?: '/';
 // Les deux applications du Suivi franchisé (12/12/2026, formation/public/suivi-franchise/app/ et formation/) appellent
 // ../api/app/… et ../api/formation-app/… : ces adresses sont les routes publiques du suivi (sfRoutePublique), et rien d'autre.
-$sfApp = (bool) preg_match('#^/suivi-franchise/api/(app|formation-app)(/.*)?$#', $uri, $mSfApp);
+// Comparées sur le chemin décodé, barres obliques fusionnées (celui qu'Apache rapproche de son AliasMatch) : « %61pp » ou
+// « //app » mènent ici aussi, jamais à une autre route du cockpit.
+$sfApp = (bool) preg_match('#^/suivi-franchise/api/(app|formation-app)(/.*)?$#', (string) preg_replace('#/+#', '/', rawurldecode($uri)), $mSfApp);
 if ($sfApp) { $path = '/formation/suivi-franchise/' . $mSfApp[1] . ($mSfApp[2] ?? ''); }
 $path = rtrim($path, '/') ?: '/';
 // Les API du portail Marketing sont rangées sous /marketing ; les anciennes adresses
