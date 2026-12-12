@@ -23,6 +23,16 @@ use Throwable;
  *                                           category, subcategory, season, shop_id, product_id, valid_until,
  *                                           moments, usages, cutout, source), rendus `thumbnail`, `web`,
  *                                           `poster` (≤ 4 Mio) ; fichier ≤ 40 Mio. Rend `{data: {id, duplicate}}`.
+ *                                           Avec `id`, sans fichier : modifie le classement.
+ *
+ * L'envoi en deux temps (12/12/2026, Sam : « corrige le versement du Marketing comme cet envoi ») : du 10 au
+ * 11/12/2026, tous les envois du Marketing ont été refusés en 422 `MEDIA_INVALID` ; le 12/12/2026, un envoi du
+ * cockpit (`consultant/bin/photo_webshop.php`, média n° 10) est passé du premier coup avec le fichier seul (sans
+ * rendus), `title`, `description`, `category` et un profil réduit à `category`, `product_id`, `usages`, en
+ * multipart construit par cURL. Le média se crée donc exactement ainsi (`CREATE_PROFILE`), puis le reste du
+ * classement (sous-catégorie, saison, boutique, échéance, moments, détourage, étiquettes) part par un second
+ * POST avec `id`. Refusé, ce classement est repris champ par champ : ce qui passe est gardé, ce qui est refusé
+ * est dit, et le média reste versé. Plus de `source` (TF Buddy la pose lui-même) ni de rendus (il les tire).
  *   GET  /api/v1/admin/media-library        la liste, ses étiquettes (`tags {id, name}`) et ses catégories.
  *   POST /api/v1/admin/media-library/tags   `{name ≤ 48}` → `{data: {id}}`.
  *   GET  /api/v1/media-library/{id}/preview `?variant=thumbnail|web|poster|crop` → `{data: {url}}`, signé 15 min.
@@ -37,11 +47,11 @@ use Throwable;
  *   boutique → son identifiant dans l'ERP ; produit → celui de l'article du catalogue (`sku_ref`
  *   « erp-N »), sinon la première étiquette produit ; étiquettes libres → étiquettes de TF Buddy
  *   (créées si elles manquent) ; détourée → `cutout`.
- *   Saison, moments, usages et source → les CODES de TF Buddy (`TFB_SEASONS`, `TFB_MOMENTS`, `TFB_USAGES`,
- *   `TFB_SOURCE`), pas ceux du Marketing. Son contrat n'en donne aucune liste ; ces codes sont ceux des
+ *   Saison, moments et usages → les CODES de TF Buddy (`TFB_SEASONS`, `TFB_MOMENTS`, `TFB_USAGES`), pas ceux
+ *   du Marketing. Son contrat n'en donne aucune liste ; ces codes sont ceux des
  *   références de son studio (`GET …/studio/references`, lues à l'essai du 10/12/2026 : saisons `spring,
  *   summer, autumn, winter, christmas, easter`, moments `morning, midday, afternoon`, usages `screens, social,
- *   catalogue, webshop, print`) et la source `upload` que portent ses médias. Une valeur du Marketing sans
+ *   catalogue, webshop, print`). Une valeur du Marketing sans
  *   code chez TF Buddy (Épiphanie, Saint-Valentin, Fête des mères, Saint-Nicolas) n'est pas inventée : elle
  *   part en étiquette libre, sous son libellé, et le compte rendu le dit. « Toute l'année » = pas de saison.
  */
@@ -49,9 +59,6 @@ final class MediaTfbService
 {
     /** La taille de fichier que TF Buddy accepte (413 au-delà, d'après son contrat). */
     public const TFB_FILE_MAX_BYTES = 40 * 1024 * 1024;
-
-    /** Un rendu (vignette, version web, couverture) : 4 Mio au plus. */
-    public const TFB_RENDITION_MAX_BYTES = 4 * 1024 * 1024;
 
     /**
      * Saison du Marketing → code de TF Buddy. Ses références (`GET …/studio/references`, lues le 10/12/2026) donnent
@@ -67,8 +74,8 @@ final class MediaTfbService
     /** Usage du Marketing → code de TF Buddy (ses références : `screens, social, catalogue, webshop, print`). */
     public const TFB_USAGES = ['ecrans' => 'screens', 'reseaux' => 'social', 'catalogue' => 'catalogue', 'webshop' => 'webshop', 'affiche' => 'print'];
 
-    /** La source d'un fichier déposé par quelqu'un (Marketing ou Social) ; `webshop` et `illustration` sont les autres chez TF Buddy. */
-    public const TFB_SOURCE = 'upload';
+    /** Les clés du profil envoyées avec le fichier, celles de l'envoi accepté du 12/12/2026 ; le reste part au classement. */
+    public const CREATE_PROFILE = ['category', 'product_id', 'usages'];
 
     /** Les variantes du lien stable. */
     public const VARIANTS = ['original', 'web', 'thumbnail'];
@@ -575,11 +582,10 @@ final class MediaTfbService
             'moments'     => array_values(array_unique($moments)),
             'usages'      => array_values(array_unique($usages)),
             'cutout'      => (int) $row['cutout'] === 1 ? 1 : 0,
-            'source'      => self::TFB_SOURCE,
         ], static fn ($v): bool => $v !== null && $v !== '' && $v !== []);
 
         // Un code que les médias de TF Buddy ne portent pas encore : dit, pour le vérifier chez lui après le premier envoi.
-        foreach (['season' => [$season], 'moments' => $profile['moments'] ?? [], 'usages' => $profile['usages'] ?? [], 'source' => [self::TFB_SOURCE]] as $field => $values) {
+        foreach (['season' => [$season], 'moments' => $profile['moments'] ?? [], 'usages' => $profile['usages'] ?? []] as $field => $values) {
             $seen = $remote[$field] ?? [];
             foreach ($seen === [] ? [] : $values as $value) {
                 if ($value !== null && !in_array($value, $seen, true)) {
@@ -597,24 +603,8 @@ final class MediaTfbService
         }
         $freeTags = array_values($freeTags);
 
-        // Les fichiers : l'original, et les rendus déjà tirés par le Marketing (vignette 480 px, web 2 048 px).
+        // Le fichier original seul : TF Buddy tire lui-même ses rendus (l'envoi accepté du 12/12/2026 n'en avait pas).
         $files = ['file' => self::file((string) $row['file_path'], (string) $row['mime'])];
-        if ($row['thumb_path'] !== null) {
-            $thumb = self::file((string) $row['thumb_path'], null);
-            $files['thumbnail'] = $thumb;
-            if ($row['kind'] === 'video') {
-                $files['poster'] = $thumb;
-            }
-        }
-        if ($row['web_path'] !== null) {
-            $files['web'] = self::file((string) $row['web_path'], null);
-        }
-        foreach (['thumbnail', 'web', 'poster'] as $rendition) {
-            if (isset($files[$rendition]) && ($files[$rendition]['bytes'] === null || $files[$rendition]['bytes'] > self::TFB_RENDITION_MAX_BYTES)) {
-                $notes[] = sprintf('rendu « %s » absent du serveur ou trop lourd (4 Mio) : TF Buddy le tirera lui-même', $rendition);
-                unset($files[$rendition]);
-            }
-        }
 
         $blocking = null;
         if ($files['file']['bytes'] === null) {
@@ -679,18 +669,16 @@ final class MediaTfbService
             return ['ok' => false, 'tfbId' => null, 'duplicate' => false, 'status' => null, 'message' => $plan['blocking']];
         }
 
-        $fields = [['title', $plan['title']], ['description', $plan['description']]];
+        // 1. Le média, comme l'envoi accepté du 12/12/2026 : fichier, titre, description, catégorie, profil réduit.
+        $create  = array_intersect_key($plan['profile'], array_flip(self::CREATE_PROFILE));
+        $classes = array_diff_key($plan['profile'], $create);
+        $fields  = [['title', $plan['title']], ['description', $plan['description']]];
         if ($plan['category'] !== '') {
             $fields[] = ['category', $plan['category']];
         }
-        $i = 0;
-        foreach ($plan['freeTags'] as $name) {
-            $tagId = $tagIds[self::tagKey($name)] ?? null;
-            if ($tagId !== null) {
-                $fields[] = ['tag_ids[' . $i++ . ']', (string) $tagId];
-            }
+        if ($create !== []) {
+            $fields[] = ['profile', self::json($create)];
         }
-        $fields[] = ['profile', (string) json_encode($plan['profile'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
 
         $files = [];
         foreach ($plan['files'] as $field => $file) {
@@ -714,18 +702,95 @@ final class MediaTfbService
         }
 
         $tfbId = (int) ($res['body']['data']['id'] ?? 0);
-        if ($res['status'] >= 200 && $res['status'] < 300 && $tfbId > 0) {
-            $duplicate = ($res['body']['data']['duplicate'] ?? false) === true;
-            $this->repository->markSent($id, $tfbId, $duplicate, $res['status']);
+        if ($res['status'] < 200 || $res['status'] >= 300 || $tfbId < 1) {
+            $message = sprintf('refusé (HTTP %d) : %s', $res['status'], self::reason($res['body']));
+            $this->repository->markFailed($id, $res['status'], $message);
 
-            return ['ok' => true, 'tfbId' => $tfbId, 'duplicate' => $duplicate, 'status' => $res['status'],
-                'message' => $duplicate ? 'TF Buddy avait déjà ce fichier : ses classements chez TF Buddy sont gardés tels quels' : 'versé'];
+            return ['ok' => false, 'tfbId' => null, 'duplicate' => false, 'status' => $res['status'], 'message' => $message];
+        }
+        $duplicate = ($res['body']['data']['duplicate'] ?? false) === true;
+        $this->repository->markSent($id, $tfbId, $duplicate, $res['status']);
+        if ($duplicate) {
+            return ['ok' => true, 'tfbId' => $tfbId, 'duplicate' => true, 'status' => $res['status'],
+                'message' => 'TF Buddy avait déjà ce fichier : ses classements chez TF Buddy sont gardés tels quels'];
         }
 
-        $message = sprintf('refusé (HTTP %d) : %s', $res['status'], self::reason($res['body']));
-        $this->repository->markFailed($id, $res['status'], $message);
+        // 2. Le reste du classement, par un second POST avec `id` ; refusé, repris champ par champ.
+        $tags = [];
+        foreach ($plan['freeTags'] as $name) {
+            $tagId = $tagIds[self::tagKey($name)] ?? null;
+            if ($tagId !== null) {
+                $tags[] = (int) $tagId;
+            }
+        }
+        $classement = $this->classify($tfbId, $plan, $create, $classes, $tags);
 
-        return ['ok' => false, 'tfbId' => null, 'duplicate' => false, 'status' => $res['status'], 'message' => $message];
+        return ['ok' => true, 'tfbId' => $tfbId, 'duplicate' => false, 'status' => $res['status'],
+            'message' => 'versé' . ($classement === '' ? '' : ' ; ' . $classement)];
+    }
+
+    /**
+     * Pose le classement d'un média déjà créé (`POST …/media-library` avec `id`, sans fichier). D'un coup d'abord ;
+     * refusé, chaque champ (et les étiquettes) part seul, ajouté à ce qui est déjà passé. Rend ce qu'il faut dire
+     * (vide : tout est passé). Ne lève pas : le média est versé, quoi qu'il arrive à son classement.
+     *
+     * @param array<string,mixed> $plan
+     * @param array<string,mixed> $create  le profil déjà envoyé avec le fichier
+     * @param array<string,mixed> $classes le reste du profil
+     * @param list<int>           $tags
+     */
+    private function classify(int $tfbId, array $plan, array $create, array $classes, array $tags): string
+    {
+        if ($classes === [] && $tags === []) {
+            return '';
+        }
+        $post = function (array $profile, array $tagList) use ($tfbId, $plan): array {
+            $fields = [['id', (string) $tfbId], ['title', $plan['title']], ['description', $plan['description']]];
+            if ($plan['category'] !== '') {
+                $fields[] = ['category', $plan['category']];
+            }
+            foreach (array_values($tagList) as $i => $tagId) {
+                $fields[] = ['tag_ids[' . $i . ']', (string) $tagId];
+            }
+            $fields[] = ['profile', self::json($profile)];
+            try {
+                $res = $this->erp->upload('/api/v1/admin/media-library', $fields, [], 60);
+            } catch (Throwable $e) {
+                return [false, mb_substr($e->getMessage(), 0, 200)];
+            }
+
+            return [$res['status'] >= 200 && $res['status'] < 300, sprintf('HTTP %d : %s', $res['status'], self::reason($res['body']))];
+        };
+
+        [$ok, $why] = $post($create + $classes, $tags);
+        if ($ok) {
+            return '';
+        }
+
+        $kept    = $create;
+        $refused = [];
+        foreach ($classes as $field => $value) {
+            [$ok, $why] = $post($kept + [$field => $value], []);
+            if ($ok) {
+                $kept[$field] = $value;
+            } else {
+                $refused[] = $field . ' (' . $why . ')';
+            }
+        }
+        if ($tags !== []) {
+            [$ok, $why] = $post($kept, $tags);
+            if (!$ok) {
+                $refused[] = 'étiquettes (' . $why . ')';
+            }
+        }
+
+        return $refused === [] ? '' : 'classement refusé par TF Buddy pour : ' . implode(' ; ', $refused);
+    }
+
+    /** Un profil en JSON, comme TF Buddy le lit. */
+    private static function json(array $profile): string
+    {
+        return (string) json_encode($profile, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**

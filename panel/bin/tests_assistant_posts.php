@@ -224,6 +224,60 @@ verifie('l’écran reçoit les posts prêts (fond, clé, source, aperçu) sans 
     && $r['prets'][0]['cle'] === 'fp-produit|p1|ruby' && $r['prets'][0]['image'] === $img && !isset($r['prets'][0]['interne']) && $r['reste'] === 5, json_encode($r));
 [$c1, $x1] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => []]);
 verifie('aucun produit coché : 422, rien ne part', $c1 === 422 && $APPELS === [], json_encode($x1));
+
+echo "Un autre produit : le webshop du magasin, les meilleures ventes, le chat (12/12/2026)\n";
+$REPONSE = static fn () => [200, ['sources' => [
+    ['id' => 'g-8', 'type' => 'gamme', 'titre' => 'Noël', 'produits' => [['id' => 'p1', 'nom' => 'Bûche Chocolat', 'prix' => '24,90']]],
+    ['id' => 'w-1a2b', 'type' => 'webshop', 'titre' => 'Viennoiserie', 'nombre' => 21, 'produits' => [['id' => 'p2', 'nom' => 'Croissant', 'rang' => 1], ['id' => 'p3', 'nom' => 'Couque au Beurre', 'rang' => 3],
+        ['id' => 'p4', 'nom' => 'Couque à la Crème', 'rang' => 5], ['id' => 'p5', 'nom' => 'Mini croissants', 'rang' => 'x']]],
+    ['id' => 'w-9f', 'type' => 'webshop', 'titre' => 'Boulangerie', 'nombre' => 26, 'produits' => [['id' => 'p6', 'nom' => 'Pain Demi-Gris', 'rang' => 2], ['id' => 'p7', 'nom' => 'Pain blanc', 'rang' => 4],
+        ['id' => 'p8', 'nom' => 'Pain de seigle', 'rang' => 6], ['id' => 'p9', 'nom' => 'Pain aux noix', 'rang' => 7]]]],
+    'meilleures' => ['p2', 'p6', 'p-inconnu', 'p3'], 'lus' => [], 'fonds' => [], 'variationsMax' => 3, 'pretsMax' => 12], '', true];
+[$code, $rw] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('les catégories du webshop passent (type webshop, nombre, rang de vente) ; les meilleures ventes, seulement des produits connus',
+    $code === 200 && array_column($rw['sources'], 'type') === ['gamme', 'webshop', 'webshop'] && $rw['sources'][1]['nombre'] === 21 && $rw['sources'][1]['produits'][0]['rang'] === 1
+    && $rw['sources'][1]['produits'][3]['rang'] === null && $rw['meilleures'] === ['p2', 'p6', 'p3'] && !isset($rw['sources'][0]['nombre']), json_encode($rw, JSON_UNESCAPED_UNICODE));
+$REPONSE = static fn () => [200, ['prets' => [], 'reste' => 0], '', true];
+[$code] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => [], 'gammes' => ['w-1a2b', 'w-1a2b', '<x>', 'w-2', 'w-3', 'w-4'], 'mises' => ['gamme']]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('toute une catégorie : sans produit coché, les catégories partent (lisibles, une fois, trois au plus)', $code === 200 && $c['produits'] === [] && $c['gammes'] === ['w-1a2b', 'w-2', 'w-3'], json_encode($c));
+$cp = agpComprendre($rw, ['les croissants', 'les couques', 'le pain', 'boulangerie', 'bûches', 'pizza', '  ']);
+$T = array_column($cp['termes'], null, 'terme');
+verifie('le chat : « croissants » = le Croissant (même nom), « couques » = les deux couques, « bûches » = la gamme ; rien d’inventé',
+    array_column($T['les croissants']['produits'], 'id') === ['p2'] && $T['les croissants']['statut'] === 'trouve' && array_column($T['les couques']['produits'], 'id') === ['p3', 'p4']
+    && array_column($T['bûches']['produits'], 'id') === ['p1'] && $cp['ids'] === ['p2', 'p3', 'p4', 'p1'] && $T['pizza']['statut'] === 'introuvable' && count($cp['termes']) === 6, json_encode($cp, JSON_UNESCAPED_UNICODE));
+verifie('le chat : « le pain » (quatre pains) : l’agent demande — les trois plus vendus et « Toute la catégorie Boulangerie » ; le nom d’une catégorie aussi',
+    $T['le pain']['statut'] === 'choix' && array_column($T['le pain']['produits'], 'id') === ['p6', 'p7', 'p8'] && ($T['le pain']['categorie']['id'] ?? '') === 'w-9f' && $T['le pain']['nombre'] === 4
+    && $T['boulangerie']['statut'] === 'choix' && ($T['boulangerie']['categorie']['titre'] ?? '') === 'Boulangerie', json_encode($T['le pain'], JSON_UNESCAPED_UNICODE));
+$rw2 = $rw; $rw2['sources'][1]['produits'][] = ['id' => 'p10', 'nom' => 'Pain au chocolat', 'rang' => 8]; $rw2['sources'][1]['produits'][] = ['id' => 'p11', 'nom' => 'Pain aux raisins', 'rang' => 9];
+$rw2['sources'][2]['produits'] = array_slice($rw2['sources'][2]['produits'], 0, 2);
+$cp2 = agpComprendre($rw2, ['pain']);
+verifie('le chat : « pain » partagé à égalité entre deux catégories (2 et 2) : l’agent demande, sans « Toute la catégorie » (ambigu)',
+    $cp2['termes'][0]['statut'] === 'choix' && $cp2['termes'][0]['categorie'] === null && $cp2['termes'][0]['nombre'] === 4, json_encode($cp2, JSON_UNESCAPED_UNICODE));
+$rw3 = $rw; $rw3['sources'][] = ['id' => 'w-pat', 'type' => 'webshop', 'titre' => 'Pâtisserie', 'nombre' => 2, 'produits' => [['id' => 'p12', 'nom' => 'Cannelloni ricotta', 'rang' => 9], ['id' => 'p13', 'nom' => 'Éclair au café', 'rang' => 10]]];
+$cp3 = agpComprendre($rw3, ['les canelonis', 'croisant', 'vienoiserie', 'pizza', 'pin', 'le pain']);
+$T3 = array_column($cp3['termes'], null, 'terme');
+verifie('le chat : un nom mal orthographié prend le produit proche (« canelonis » → Cannelloni, « croisant » → Croissant), dit `proche`',
+    $T3['les canelonis']['statut'] === 'trouve' && !empty($T3['les canelonis']['proche']) && array_column($T3['les canelonis']['produits'], 'id') === ['p12']
+    && array_column($T3['croisant']['produits'], 'id') === ['p2'] && !empty($T3['croisant']['proche']) && in_array('p12', $cp3['ids'], true), json_encode($cp3, JSON_UNESCAPED_UNICODE));
+verifie('le chat : une catégorie mal orthographiée (« vienoiserie ») : l’agent demande, avec la catégorie ; trop loin ou trop court : introuvable ; le bon nom n’est pas `proche`',
+    $T3['vienoiserie']['statut'] === 'choix' && ($T3['vienoiserie']['categorie']['id'] ?? '') === 'w-1a2b' && !empty($T3['vienoiserie']['proche'])
+    && $T3['pizza']['statut'] === 'introuvable' && $T3['pin']['statut'] === 'introuvable' && empty($T3['le pain']['proche']), json_encode($T3, JSON_UNESCAPED_UNICODE));
+verifie('deux mots proches : lettres doublées, une faute, deux dès 7 lettres ; un mot court doit être le même',
+    agpProche('canneloni', 'cannelloni') && agpProche('eclaire', 'eclair') && agpProche('bagette', 'baguette') && !agpProche('pin', 'pain') && !agpProche('tarte', 'carte ') && !agpProche('pizza', 'pain'));
+$rw4 = $rw3; $rw4['sources'][3]['produits'][] = ['id' => 'p14', 'nom' => 'Damier - 100 g.', 'rang' => null, 'sansPhoto' => true];
+$rw4['sources'][1]['produits'][2]['sansPhoto'] = true;   // la couque à la crème
+$cp4 = agpComprendre($rw4, ['damier', 'les couques', 'croissant']);
+$T4 = array_column($cp4['termes'], null, 'terme');
+verifie('sans photo (12/12/2026) : le damier n’est ni coché ni proposé, le terme le dit ; des deux couques, seule celle qui a une photo est cochée, l’autre est nommée',
+    $T4['damier']['statut'] === 'sansPhoto' && array_column($T4['damier']['produits'], 'nom') === ['Damier - 100 g.'] && $T4['les couques']['statut'] === 'trouve'
+    && array_column($T4['les couques']['produits'], 'id') === ['p3'] && ($T4['les couques']['sansPhoto'] ?? []) === ['Couque à la Crème']
+    && $cp4['ids'] === ['p3', 'p2'] && !in_array('p14', $cp4['ids'], true) && !in_array('p4', $cp4['ids'], true), json_encode($cp4, JSON_UNESCAPED_UNICODE));
+$REPONSE = static fn () => [200, ['sources' => [['id' => 'w-1', 'type' => 'webshop', 'titre' => 'Biscuiterie', 'produits' => [['id' => 'p14', 'nom' => 'Damier', 'sansPhoto' => true], ['id' => 'p15', 'nom' => 'Spéculoos', 'sansPhoto' => 'oui']]]],
+    'meilleures' => [], 'lus' => [], 'fonds' => [], 'variationsMax' => 3, 'pretsMax' => 12], '', true];
+[$code, $rw5] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('le relais passe `sansPhoto` (vrai seulement si le Marketing dit true)', $code === 200 && $rw5['sources'][0]['produits'][0]['sansPhoto'] === true && $rw5['sources'][0]['produits'][1]['sansPhoto'] === false, json_encode($rw5, JSON_UNESCAPED_UNICODE));
+verifie('les mots d’un nom : sans accents, au singulier, sans les petits mots', agpMots('Les Couques à la Crème') === ['couque', 'creme'] && agpMots('des pains') === ['pain']);
 $REPONSE = static fn () => [200, ['proposition' => ['jour' => $d(2), 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'cle' => 'fp-remise|p1|noir', 'image' => $img, 'erreurs' => []]], '', true];
 [$code, $r] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'jour' => $d(2),
     'texte' => 'libre', 'visual' => $img, 'fb' => 'oui']]);

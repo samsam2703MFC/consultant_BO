@@ -768,6 +768,15 @@ est rangé chez TF Buddy. Saisons : celles de TF Buddy ; les quatre fêtes sans 
 (migration 064). Le dépôt d'un fichier reste sur le serveur du Marketing (lot 2, après le refus `MEDIA_INVALID` du
 versement). Écart : un `200` binaire n'a pas d'enveloppe (comme le `302`).
 
+Versement corrigé (12/12/2026, Sam : « corrige le versement du Marketing comme cet envoi ») : du 10 au 11/12/2026, tout
+envoi du Marketing a été refusé en 422 `MEDIA_INVALID`, alors qu'un envoi du cockpit (`consultant/bin/photo_webshop.php`,
+média n° 10 chez TF Buddy) est passé du premier coup. Le versement part désormais comme lui : le fichier seul (plus de rendus
+`thumbnail` / `web` / `poster`), `title`, `description`, `category` et un profil réduit à `category`, `product_id`,
+`usages` (`MediaTfbService::CREATE_PROFILE`), dans un multipart construit par cURL (`CURLStringFile`, `ErpClient::upload`
+sans transport injecté) ; plus de `source`. Le reste du classement (sous-catégorie, saison, boutique, échéance, moments,
+détourage, étiquettes) part ensuite par `POST …/media-library` avec `id`, sans fichier ; refusé, il est repris champ par
+champ, ce qui passe est gardé, ce qui est refusé est dit dans le compte rendu, et le média reste versé.
+
 Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
 sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et
 étiquettes (transport aux formes du contrat de TF Buddy), le fichier versé ne repart pas, lien signé relu de la mémoire,

@@ -417,7 +417,7 @@ function agpTexte(mixed $v, int $max = 200): ?string
     return is_string($v) && trim($v) !== '' ? mb_substr(trim($v), 0, $max) : null;
 }
 
-/** La gamme en cours et les campagnes du réseau : [statut, corps]. Chaque produit réduit à ce que l'écran montre. */
+/** La gamme en cours, les campagnes du réseau et le webshop de la boutique (12/12/2026) : [statut, corps]. Chaque produit réduit à ce que l'écran montre. */
 function agpProduits(int $sid, ?callable $http = null): array
 {
     [$code, $j, $parti] = agpAppel('GET', '/integration/franchise/produits?shop=' . $sid, null, 45, $http);
@@ -430,15 +430,26 @@ function agpProduits(int $sid, ?callable $http = null): array
             if (!is_array($p) || agpTexte($p['id'] ?? null, 40) === null) { continue; }
             $photo = is_string($p['photo'] ?? null) && preg_match('#^https://[^\s"\'<>]+$#', $p['photo']) ? $p['photo'] : null;
             $ps[] = ['id' => agpTexte($p['id'], 40), 'nom' => agpTexte($p['nom'] ?? null) ?? '', 'nomNl' => agpTexte($p['nomNl'] ?? null), 'prix' => agpTexte($p['prix'] ?? null, 20), 'photo' => $photo,
+                // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026) : montré en gris, pas cochable ; un Marketing d'avant : jamais.
+                'sansPhoto' => ($p['sansPhoto'] ?? null) === true,
+                // Sa place dans les ventes de la boutique (un produit du webshop, 12/12/2026) ; null : pas vendu, ou pas dit.
+                'rang' => is_int($p['rang'] ?? null) && $p['rang'] > 0 ? $p['rang'] : null,
                 // Ses promotions du réseau (11/12/2026) ; un Marketing d'avant : aucune.
                 'promotions' => array_values(array_filter(array_map('agpPromo', is_array($p['promotions'] ?? null) ? array_slice($p['promotions'], 0, 10) : []))),
                 // Les menus de TF Buddy qu'il déclenche (11/12/2026) ; un Marketing d'avant : aucun.
                 'menus' => array_values(array_filter(array_map('agpMenu', is_array($p['menus'] ?? null) ? array_slice($p['menus'], 0, 10) : [])))];
         }
         if ($ps === []) { continue; }
-        $sources[] = ['id' => agpTexte($x['id'] ?? null, 60) ?? '', 'type' => ($x['type'] ?? '') === 'gamme' ? 'gamme' : 'campagne', 'titre' => agpTexte($x['titre'] ?? null) ?? '',
-            'du' => agpJour($x['du'] ?? null) ?: null, 'au' => agpJour($x['au'] ?? null) ?: null, 'detail' => agpTexte($x['detail'] ?? null), 'produits' => $ps];
+        // Une catégorie du webshop de la boutique (12/12/2026, « si c'est en webshop, c'est dans la gamme ») : `webshop`.
+        $type = in_array($x['type'] ?? '', ['gamme', 'webshop'], true) ? $x['type'] : 'campagne';
+        $sources[] = ['id' => agpTexte($x['id'] ?? null, 60) ?? '', 'type' => $type, 'titre' => agpTexte($x['titre'] ?? null) ?? '',
+            'du' => agpJour($x['du'] ?? null) ?: null, 'au' => agpJour($x['au'] ?? null) ?: null, 'detail' => agpTexte($x['detail'] ?? null), 'produits' => $ps]
+            + ($type === 'webshop' ? ['nombre' => max(count($ps), (int) ($x['nombre'] ?? 0))] : []);
     }
+    // Les meilleures ventes du webshop (ids des sources), les plus vendues d'abord ; un Marketing d'avant : aucune.
+    $connus = [];
+    foreach ($sources as $x) { foreach ($x['produits'] as $p) { $connus[$p['id']] = true; } }
+    $meilleures = array_values(array_slice(array_filter(is_array($j['meilleures'] ?? null) ? $j['meilleures'] : [], static fn ($v) => is_string($v) && isset($connus[$v])), 0, 12));
     $fonds = array_values(array_filter(array_map(static fn ($f) => is_array($f) && in_array($f['id'] ?? null, AGP_FONDS, true)
         ? ['id' => $f['id'], 'nom' => agpTexte($f['nom'] ?? null, 30) ?? $f['id'], 'couleur' => preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($f['couleur'] ?? '')) ? (string) $f['couleur'] : null] : null,
         (array) ($j['fonds'] ?? []))));
@@ -447,22 +458,147 @@ function agpProduits(int $sid, ?callable $http = null): array
     // Les mises en page offertes (« La gamme » seulement si le réseau ouvre son modèle) ; un Marketing d'avant : aucune.
     $mises = array_values(array_filter(array_map(static fn ($m) => is_array($m) && in_array($m['id'] ?? null, AGP_MISES, true)
         ? ['id' => $m['id'], 'nom' => agpTexte($m['nom'] ?? null, 30) ?? $m['id'], 'detail' => agpTexte($m['detail'] ?? null)] : null, (array) ($j['mises'] ?? []))));
-    return [200, ['sources' => $sources, 'lus' => $lus, 'fonds' => $fonds, 'mises' => $mises, 'variationsMax' => max(1, min(3, (int) ($j['variationsMax'] ?? 3))),
+    return [200, ['sources' => $sources, 'meilleures' => $meilleures, 'lus' => $lus, 'fonds' => $fonds, 'mises' => $mises, 'variationsMax' => max(1, min(3, (int) ($j['variationsMax'] ?? 3))),
         'pretsMax' => max(1, min(AGP_PRETS_MAX, (int) ($j['pretsMax'] ?? AGP_PRETS_MAX)))]];
+}
+
+/** Un nom sans accents ni majuscules, ses mots au singulier, sans les petits mots (« les couques » → [couque]). */
+function agpMots(string $t): array
+{
+    $t = mb_strtolower(trim($t));
+    $t = (string) (class_exists('Normalizer') ? preg_replace('/\p{Mn}/u', '', (string) Normalizer::normalize($t, Normalizer::FORM_D)) : strtr($t, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'ä' => 'a', 'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c']));
+    $mots = preg_split('/[^a-z0-9]+/', str_replace(['’', "'"], ' ', $t), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $petits = ['le', 'la', 'les', 'l', 'des', 'du', 'de', 'd', 'un', 'une', 'mes', 'nos', 'notre', 'mon', 'ma', 'ses', 'au', 'aux', 'et', 'a', 'en', 'sur', 'pour', 'het', 'de', 'een', 'van'];
+    $out = [];
+    foreach ($mots as $m) {
+        if (in_array($m, $petits, true)) { continue; }
+        if (mb_strlen($m) > 3 && preg_match('/(s|x)$/', $m)) { $m = substr($m, 0, -1); }
+        $out[] = $m;
+    }
+    return $out;
+}
+
+/**
+ * Deux mots proches à l'orthographe (12/12/2026, Sam : « canneloni », mal orthographié, n'était pas trouvé) : les lettres
+ * doublées ne comptent pas (« canneloni » = « cannelloni »), puis une faute de frappe sur un mot de 4 à 6 lettres, deux
+ * au-delà ; un mot plus court doit être le même. Le mot demandé peut aussi être le début du mot du produit, à une faute près.
+ */
+function agpProche(string $m, string $w): bool
+{
+    if ($m === $w) { return true; }
+    $a = (string) preg_replace('/(.)\1+/', '$1', $m); $b = (string) preg_replace('/(.)\1+/', '$1', $w);
+    if ($a === $b) { return true; }
+    $n = strlen($a);
+    if ($n < 4) { return false; }
+    $max = $n >= 7 ? 2 : 1;
+    if (levenshtein($a, $b) <= $max) { return true; }
+    return strlen($b) > $n && levenshtein($a, substr($b, 0, $n)) <= ($n >= 7 ? 1 : 0) && $n >= 5;
+}
+
+/**
+ * Les noms que l'agent a compris, rapprochés des produits du magasin (12/12/2026, maquette posts-autres-produits, après 3
+ * et 4) : rien n'est inventé, seuls les produits de la gamme, des campagnes et du webshop (`$d` : la réponse d'agpProduits)
+ * peuvent être cochés. Par nom : le produit au même nom, sinon ceux dont le nom contient tous ses mots — trois au plus :
+ * cochés ; plus : `choix` (les trois plus vendus, et la catégorie du webshop qui en porte le plus : « Tous les … ») ; une
+ * catégorie du webshop au même nom : `choix` aussi ; rien de tout cela : les produits (ou la catégorie) dont le nom est proche
+ * à l'orthographe (`agpProche`), marqués `proche` ; rien : `introuvable`. Un produit sans photo (`sansPhoto` du Marketing,
+ * 12/12/2026) n'est ni coché ni proposé : son nom passe dans `sansPhoto` du terme, ou le terme est `sansPhoto` s'ils le sont tous.
+ */
+function agpComprendre(array $d, array $noms): array
+{
+    $ps = []; $web = [];
+    foreach ((array) ($d['sources'] ?? []) as $x) {
+        if (($x['type'] ?? '') === 'webshop') { $web[] = $x; }
+        foreach ((array) ($x['produits'] ?? []) as $p) {
+            if (!isset($ps[$p['id']])) { $ps[$p['id']] = ['id' => $p['id'], 'nom' => (string) $p['nom'], 'photo' => $p['photo'] ?? null, 'rang' => $p['rang'] ?? null, 'sansPhoto' => !empty($p['sansPhoto']), 'mots' => agpMots((string) $p['nom'] . ' ' . (string) ($p['nomNl'] ?? ''))]; }
+            elseif ($ps[$p['id']]['rang'] === null && ($p['rang'] ?? null) !== null) { $ps[$p['id']]['rang'] = $p['rang']; }
+        }
+    }
+    $vue = static fn (array $p) => ['id' => $p['id'], 'nom' => $p['nom'], 'photo' => $p['photo']];
+    $parVente = static function (array $l): array { usort($l, static fn ($a, $b) => [$a['rang'] ?? PHP_INT_MAX, $a['nom']] <=> [$b['rang'] ?? PHP_INT_MAX, $b['nom']]); return $l; };
+    $contient = static function (array $mots, array $dans): bool {
+        foreach ($mots as $m) {
+            $ok = false;
+            foreach ($dans as $w) { if ($w === $m || (mb_strlen($m) >= 4 && str_starts_with($w, $m))) { $ok = true; break; } }
+            if (!$ok) { return false; }
+        }
+        return true;
+    };
+    $presque = static function (array $mots, array $dans): bool {
+        foreach ($mots as $m) {
+            $ok = false;
+            foreach ($dans as $w) { if (agpProche($m, $w)) { $ok = true; break; } }
+            if (!$ok) { return false; }
+        }
+        return true;
+    };
+    $termes = []; $ids = [];
+    foreach ($noms as $nom) {
+        $mots = agpMots($nom);
+        if ($mots === []) { continue; }
+        $cle = implode(' ', $mots);
+        $exact = array_values(array_filter($ps, static fn ($p) => implode(' ', agpMots($p['nom'])) === $cle));
+        $cat = null;
+        foreach ($web as $x) { if (implode(' ', agpMots((string) $x['titre'])) === $cle) { $cat = $x; break; } }
+        $trouves = $exact ?: $parVente(array_values(array_filter($ps, static fn ($p) => $contient($mots, $p['mots']))));
+        // Rien au même nom ni avec tous les mots : un nom proche à l'orthographe (« canneloni » → Cannelloni), dit comme tel.
+        $proche = false;
+        if ($trouves === [] && $cat === null) {
+            $trouves = $parVente(array_values(array_filter($ps, static fn ($p) => $presque($mots, $p['mots']))));
+            // comme pour le bon nom : le produit qui n'a que ces mots passe avant ceux qui en ont d'autres (« croisant » → Croissant)
+            $seul = array_values(array_filter($trouves, static fn ($p) => count(agpMots($p['nom'])) === count($mots)));
+            if ($seul !== []) { $trouves = $seul; }
+            if ($trouves === []) { foreach ($web as $x) { if ($presque($mots, agpMots((string) $x['titre'])) && count($mots) === count(agpMots((string) $x['titre']))) { $cat = $x; break; } } }
+            $proche = $trouves !== [] || $cat !== null;
+        }
+        if ($cat === null && count($trouves) > 3) {
+            // la catégorie du webshop qui porte le plus de ces produits : « Tous les … » ; à égalité, le nom est ambigu
+            // (« pain » : deux pains de la Boulangerie, deux pains au chocolat de la Viennoiserie) : pas de catégorie
+            $compte = [];
+            foreach ($web as $i => $x) { $compte[$i] = count(array_intersect(array_column($x['produits'], 'id'), array_column($trouves, 'id'))); }
+            $haut = $compte ? max($compte) : 0;
+            if ($haut >= 2 && count(array_keys($compte, $haut, true)) === 1) { $cat = $web[array_search($haut, $compte, true)]; }
+        }
+        $catV = $cat !== null ? ['id' => (string) $cat['id'], 'titre' => (string) $cat['titre'], 'nombre' => (int) ($cat['nombre'] ?? count($cat['produits']))] : null;
+        if ($trouves === [] && $cat !== null) { $trouves = $parVente(array_map(static fn ($p) => $ps[$p['id']], array_values(array_filter($cat['produits'], static fn ($p) => isset($ps[$p['id']]))))); }
+        if ($trouves === []) { $termes[] = ['terme' => $nom, 'statut' => 'introuvable', 'produits' => [], 'categorie' => null]; continue; }
+        // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026, maquette posts-sans-photo) : ni coché ni proposé,
+        // l'agent le dit ; tous sans photo : `sansPhoto`.
+        $sansP = array_values(array_filter($trouves, static fn ($p) => $p['sansPhoto']));
+        if ($sansP !== []) {
+            $avecP = array_values(array_filter($trouves, static fn ($p) => !$p['sansPhoto']));
+            if ($avecP === []) {
+                $termes[] = ['terme' => $nom, 'statut' => 'sansPhoto', 'produits' => array_map($vue, array_slice($sansP, 0, 3)), 'categorie' => null] + ($proche ? ['proche' => true] : []);
+                continue;
+            }
+            $dits = count($trouves) <= 3 ? array_map(static fn ($p) => $p['nom'], $sansP) : [];
+            $trouves = $avecP;
+        } else { $dits = []; }
+        if (count($trouves) <= 3 && ($exact || $cat === null)) {
+            $termes[] = ['terme' => $nom, 'statut' => 'trouve', 'produits' => array_map($vue, $trouves), 'categorie' => null] + ($proche ? ['proche' => true] : []) + ($dits ? ['sansPhoto' => $dits] : []);
+            foreach ($trouves as $p) { $ids[$p['id']] = true; }
+            continue;
+        }
+        $termes[] = ['terme' => $nom, 'statut' => 'choix', 'produits' => array_map($vue, array_slice($trouves, 0, 3)), 'categorie' => $catV, 'nombre' => count($trouves)] + ($proche ? ['proche' => true] : []) + ($dits ? ['sansPhoto' => $dits] : []);
+    }
+    return ['termes' => $termes, 'ids' => array_keys($ids)];
 }
 
 /** Des posts prêts pour les produits cochés : [statut, corps]. `exclure` : les clés déjà montrées (« Plus de variations »). */
 function agpPrets(int $sid, array $b, ?callable $http = null): array
 {
     $ids = array_values(array_unique(array_filter(array_map(static fn ($v) => is_string($v) && preg_match('/^[\w-]{1,40}$/', $v) ? $v : null, is_array($b['produits'] ?? null) ? $b['produits'] : []))));
-    if ($ids === []) { return [422, ['error' => 'Cochez au moins un produit.']]; }
+    // Toute une catégorie du webshop (12/12/2026) : un post « La gamme » avec ses trois plus vendus ; trois au plus.
+    $gammes = array_values(array_slice(array_unique(array_filter(array_map(static fn ($v) => is_string($v) && preg_match('/^[\w-]{1,60}$/', $v) ? $v : null,
+        is_array($b['gammes'] ?? null) ? $b['gammes'] : []))), 0, 3));
+    if ($ids === [] && $gammes === []) { return [422, ['error' => 'Cochez au moins un produit.']]; }
     if (count($ids) > AGP_PRETS_MAX) { return [422, ['error' => AGP_PRETS_MAX . ' produits au plus.']]; }
     // Une clé : modèle|produit (ceux de « La gamme » joints par +)|fond|mise en page[|p<n° de la promotion du réseau>].
     $exclure = array_values(array_filter(array_map(static fn ($v) => is_string($v) && preg_match('/^[\w-]{1,40}\|[\w+-]{0,130}\|[a-z]{1,12}(\|[a-z-]{1,12})?(\|p\d{1,12})?(\|m\d{1,12})?$/', $v) ? $v : null,
         array_slice(is_array($b['exclure'] ?? null) ? $b['exclure'] : [], 0, 200))));
     $mises = array_values(array_intersect(AGP_MISES, array_map('agpMise', is_array($b['mises'] ?? null) ? $b['mises'] : [])));
     $corps = ['shop' => (string) $sid, 'produits' => $ids, 'variations' => max(1, min(3, (int) ($b['variations'] ?? 2))), 'exclure' => $exclure]
-        + ($mises !== [] ? ['mises' => $mises] : [])
+        + ($mises !== [] ? ['mises' => $mises] : []) + ($gammes !== [] ? ['gammes' => $gammes] : [])
         // Sans prix pour tout le lot ; un post de plus avec la promotion du réseau du produit qui en a une (11/12/2026).
         + (($b['sansPrix'] ?? null) === true ? ['sansPrix' => true] : []) + (($b['promos'] ?? null) === true ? ['promos' => true] : [])
         // Un post de plus avec le menu de TF Buddy que le produit déclenche (11/12/2026) ; sans le mot : comme les promotions.
