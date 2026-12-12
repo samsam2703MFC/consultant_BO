@@ -1242,6 +1242,38 @@ $fn = Db::row("SELECT objet, texte, statut, etape_idx FROM for_sf_fil WHERE doss
 $v('retouché : il part tel quel, échec du serveur dit (envois et fil)', $r['dossier']['etapeIdx'] === 2 && $r['envois']['mail'] === 'echec' && $r['envois']['sms'] === 'non_traduit'
     && $mn['a'] === 'nele@x.be' && $mn['s'] === 'Testdag' && $fn['statut'] === 'echec' && $fn['texte'] === "Beste Nele,\n\nTot binnenkort.\n\n[Non parti : refusé]" && (int) $fn['etape_idx'] === 2 && $envois() === 3, json_encode([$r['envois'] ?? $r, $fn]));
 Smtp::$ok = true;
+// une étape bloquée (délai) ne compose rien : pas même une traduction demandée à l'IA
+Db::exec('UPDATE for_sf_etapes SET mail_objet = ?, mail_corps = ? WHERE position = 3', ['Ouverture', 'Bonjour {prenom}, ouverture.']);
+$GLOBALS['IA_CONF'] = true; $GLOBALS['IA_IN'] = null; $GLOBALS['IA_REP'] = ['traductions' => ['Opening']];
+$GLOBALS['CORPS'] = ['etape' => 2, 'apercu' => false, 'mail' => true]; $r = sfRoute('POST', "$un/valider");
+$v('bloqué (délai) : 422, rien composé (IA jamais appelée)', http_response_code() === 422 && str_starts_with((string) ($r['raison'] ?? ''), 'Délai') && $GLOBALS['IA_IN'] === null, json_encode($r)); http_response_code(200);
+$GLOBALS['IA_CONF'] = false; $GLOBALS['IA_IN'] = null;
+Db::exec('UPDATE for_sf_etapes SET mail_objet = NULL, mail_corps = NULL WHERE position = 3');
+// trous (Ruling 6) : un dossier sans countdown arrive à l'étape 2 (« {ouverture} » vide)
+Db::exec('UPDATE for_sf_etapes SET sms_corps = ? WHERE position = 2', ['Journée test le {ouverture}, {prenom}.']);
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, statut, etape_idx, jalons_etat, signe_le) VALUES (504, 'Sophie Martin', 'sophie@x.be', '0470 55 66 77', 'fr', 'Namur', 'ouvert', 1, ?, ?)",
+    ['{"1":{"f":{"at":"2027-01-02 09:00:00","par":"X"}}}', date('Y-m-d', strtotime($auj1 . ' -5 days'))]);
+$idSo = (int) Db::pdo()->lastInsertId();
+$us = '/formation/suivi-franchise/dossiers/' . $idSo;
+$filSo = static fn (): int => (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND canal <> 'note'", [$idSo])['n'];
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => true]; $r = sfRoute('POST', "$us/valider");
+$v('trous : l’aperçu les nomme (e-mail et SMS)', $r['envoi']['mail']['manques'] === ['ouverture'] && $r['envoi']['sms']['manques'] === ['ouverture'], json_encode($r['envoi'] ?? $r));
+$n0 = $envois();
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true]; $r = sfRoute('POST', "$us/valider");
+$v('trous : composé ⇒ manques, rien parti ni au fil, l’étape avance', $r['dossier']['etapeIdx'] === 2 && $r['envois'] === ['mail' => 'manques', 'sms' => 'manques'] && $envois() === $n0 && $filSo() === 0, json_encode($r['envois'] ?? $r));
+Db::exec('UPDATE for_sf_dossiers SET etape_idx = 1 WHERE id = ?', [$idSo]);
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true, 'objet' => 'Journée test', 'texte' => "Bonjour Sophie,\n\nDate : {ouverture}.", 'smsTexte' => 'Journée test le {ouverture}.'];
+$r = sfRoute('POST', "$us/valider");
+$ms = end(Smtp::$envoyes);
+$v('trous : retouché ⇒ part tel quel (e-mail et SMS)', $r['envois'] === ['mail' => 'envoye', 'sms' => 'envoye'] && $envois() === $n0 + 2 && $ms['s'] === 'Journée test'
+    && end($GLOBALS['SMS'])[1] === 'Journée test le {ouverture}.' && $filSo() === 2, json_encode($r['envois'] ?? $r));
+// numéro fixe ⇒ fixe
+Db::exec("UPDATE for_sf_dossiers SET etape_idx = 1, telephone = '02 123 45 67' WHERE id = ?", [$idSo]);
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'sms' => true, 'smsTexte' => 'Bonjour.']; $r = sfRoute('POST', "$us/valider");
+$v('numéro fixe : sms = fixe, rien parti', $r['envois']['sms'] === 'fixe' && $r['envois']['mail'] === 'non' && $envois() === $n0 + 2);
+Db::exec("UPDATE for_sf_dossiers SET etape_idx = 1, telephone = '12' WHERE id = ?", [$idSo]);
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'sms' => true, 'smsTexte' => 'Bonjour.']; $r = sfRoute('POST', "$us/valider");
+$v('numéro illisible : sms = fixe', $r['envois']['sms'] === 'fixe' && $envois() === $n0 + 2);
 // dernière étape : abouti + CRM
 SuiviFranchise\db()->exec("UPDATE for_sf_dossiers SET etape_idx = $derniere, jalons_etat = '{}' WHERE id = $idKarim");
 $GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => true]; $r = sfRoute('POST', "$u/valider");
@@ -1251,7 +1283,7 @@ $GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => false, 'mail' => true, 's
 $appels = $GLOBALS['CRM_APPELS'];
 $v('dernière : abouti et CRM prévenu', $r['dossier']['statut'] === 'abouti' && end($appels)[2]['statut'] === 'abouti', json_encode($appels));
 $v('dernière : appel dossier-statut, rien envoyé, note « Parcours abouti », date posée', end($appels)[1] === 'dossier-statut' && end($appels)[2] === ['cand' => 501, 'statut' => 'abouti', 'par' => $par]
-    && $r['crm'] === true && $r['envois'] === ['mail' => 'non', 'sms' => 'non'] && $envois() === 3 && $r['dossier']['etapeIdx'] === $derniere
+    && $r['crm'] === true && $r['envois'] === ['mail' => 'non', 'sms' => 'non'] && $envois() === 5 && $r['dossier']['etapeIdx'] === $derniere
     && (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND objet = 'Parcours abouti' AND sens = 'note'", [$idKarim])['n'] === 1
     && isset(SuiviFranchise\sf_json_objet(Db::row('SELECT etape_dates FROM for_sf_dossiers WHERE id = ?', [$idKarim])['etape_dates'])[(string) $derniere]));
 $GLOBALS['CORPS'] = ['etape' => $derniere, 'apercu' => false]; $r = sfRoute('POST', "$u/valider");

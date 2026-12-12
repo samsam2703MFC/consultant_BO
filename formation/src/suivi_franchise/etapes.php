@@ -709,8 +709,9 @@ function sf_etape_pieces(int $etapeId, string $lang): array
 /**
  * Ce qui part quand le dossier ARRIVE à l'étape `$vers` : {mail, sms}. Le gabarit est traduit AVANT d'y placer les
  * variables ; `traduit` = le dossier est en français, ou chaque gabarit (et le nom de l'étape s'il est cité) a sa version
- * dans la langue du dossier — sinon le texte rendu est le français et il ne part pas tel quel. `mail` null sans objet ou
- * sans corps à l'étape ou sans e-mail au dossier ; `sms` null sans texte ou sans téléphone.
+ * dans la langue du dossier — sinon le texte rendu est le français et il ne part pas tel quel. `manques` (e-mail et SMS) =
+ * les variables restées écrites. `mail` null sans objet ou sans corps à l'étape ou sans e-mail au dossier ; `sms` null sans
+ * texte ou sans téléphone.
  */
 function sf_composer(array $dossier, int $vers, bool $ia = true): array
 {
@@ -749,7 +750,7 @@ function sf_composer(array $dossier, int $vers, bool $ia = true): array
         $manques = [];
         $e164 = sf_e164($tel);
         $sms = ['a' => $e164 !== '' ? $e164 : $tel, 'texte' => sf_placer(tr_text($pdo, $smsFr, $lang, $ia, 'sms'), $vars, $manques), 'lang' => $lang,
-            'traduit' => $traduit([$smsFr]), 'mobile' => sf_mobile($e164)];
+            'traduit' => $traduit([$smsFr]), 'mobile' => sf_mobile($e164), 'manques' => array_keys($manques)];
     }
     return ['mail' => $mail, 'sms' => $sms];
 }
@@ -758,9 +759,11 @@ function sf_composer(array $dossier, int $vers, bool $ia = true): array
  * POST /dossiers/{id}/valider : `etape` = l'étape que l'écran croit courante (une autre ⇒ 409 `etape`, rien d'écrit ni
  * d'envoyé), refus 422 `bloque` + `raison` si l'étape ne se valide pas encore. `apercu` : ce qui partirait ; sinon, sous
  * verrou, la date de validation, l'étape suivante (ou « abouti » à la dernière), puis — après la validation — l'e-mail et
- * le SMS de l'étape suivante, chacun seulement s'il est demandé et possible (SMS : un mobile) ; un e-mail non traduit ne part
- * que retouché (objet ET texte fournis), un SMS non traduit que retouché (`smsTexte`). Rend la vue + `envois` {mail, sms :
- * envoye · echec · non · non_traduit} + `crm` (le CRM a suivi l'« abouti » ; vrai hors de la dernière étape : rien à lui dire).
+ * le SMS de l'étape suivante, chacun seulement s'il est demandé et possible (SMS : un mobile, sinon `fixe`). Un e-mail
+ * retouché = objet ET texte fournis, un SMS retouché = `smsTexte` fourni : il part tel quel. Un texte composé non traduit ne
+ * part pas (`non_traduit`), ni un texte composé qui a des trous (`manques` : rien au fil, l'étape avance quand même).
+ * Rend la vue + `envois` {mail, sms : envoye · echec · non · non_traduit · manques · fixe (SMS)} + `crm` (le CRM a suivi
+ * l'« abouti » ; vrai hors de la dernière étape : rien à lui dire).
  */
 function sf_geste_valider(int $id, array $b): array
 {
@@ -786,8 +789,10 @@ function sf_geste_valider(int $id, array $b): array
         if ($refus !== null) { return $refus; }
         return ['suivante' => $suivante !== null ? ['i' => $attendue + 1, 'nom' => $suivante['nom']] : null, 'envoi' => sf_composer($d0, $attendue + 1)];
     }
-    // Avant le verrou (une traduction peut prendre du temps) : une autre étape est refusée sans rien composer.
-    if ($attendue !== (int) $d0['etape_idx']) { return sf_refus(409, 'etape'); }
+    // Avant le verrou (une traduction peut prendre du temps) : une autre étape ou une étape bloquée est refusée sans rien
+    // composer ; le contrôle est rejoué sous le verrou.
+    $refus = $controle($d0);
+    if ($refus !== null) { return $refus; }
     $veutMail = !empty($b['mail']);
     $veutSms = !empty($b['sms']);
     $envoi = $suivante !== null && ($veutMail || $veutSms) ? sf_composer($d0, $attendue + 1) : ['mail' => null, 'sms' => null];
@@ -815,7 +820,9 @@ function sf_geste_valider(int $id, array $b): array
             $m = $envoi['mail'];
             if ($veutMail && $m !== null) {
                 $objet = $texteFourni('objet'); $texte = $texteFourni('texte');
-                if (!$m['traduit'] && ($objet === '' || $texte === '')) { $envois['mail'] = 'non_traduit'; }
+                $retouche = $objet !== '' && $texte !== '';
+                if (!$m['traduit'] && !$retouche) { $envois['mail'] = 'non_traduit'; }
+                elseif (!$retouche && $m['manques'] !== []) { $envois['mail'] = 'manques'; }
                 else {
                     $objet = $objet !== '' ? $objet : $m['objet'];
                     $texte = $texte !== '' ? $texte : $m['texte'];
@@ -833,9 +840,11 @@ function sf_geste_valider(int $id, array $b): array
                 }
             }
             $s = $envoi['sms'];
-            if ($veutSms && $s !== null && $s['mobile']) {
+            if ($veutSms && $s !== null && !$s['mobile']) { $envois['sms'] = 'fixe'; }
+            elseif ($veutSms && $s !== null) {
                 $texte = $texteFourni('smsTexte');
                 if (!$s['traduit'] && $texte === '') { $envois['sms'] = 'non_traduit'; }
+                elseif ($texte === '' && $s['manques'] !== []) { $envois['sms'] = 'manques'; }
                 else {
                     $texte = $texte !== '' ? $texte : $s['texte'];
                     $r = sms_api_send((string) $s['a'], $texte, false, true);
