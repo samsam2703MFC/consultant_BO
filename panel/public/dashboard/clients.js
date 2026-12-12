@@ -893,7 +893,7 @@
     return `<div class="pcl-tir-voile" data-act="bxd-fermer-fond"></div>
       <aside class="pcl-tir${entree()}" role="dialog" aria-modal="true" aria-label="${esc(nom)}">
         <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">${esc(nom)}</div>
-          <div class="pcl-fmeta">Publicité Meta${x.recu ? ' · reçue le ' + fD(x.recu.slice(0, 10)) + ' à ' + esc(x.recu.slice(11, 16)) : ''}${x.form ? ' · ' + esc(x.form) : ''}</div></div>
+          <div class="pcl-fmeta">Publicité Meta${x.form ? ' · ' + esc(x.form) : ''}</div></div>
           <button type="button" class="btn btn--sm btn--icon" data-act="bxd-fermer" aria-label="Fermer">${SVG(ICO.x)}</button></div>
         <div class="pcl-tir-corps">${corps}</div>
         <div class="pcl-tir-pied">${x.lien ? `<a class="btn btn--sm" href="${esc(x.lien)}" target="_blank" rel="noopener noreferrer">Ouvrir dans l’ERP</a>` : ''}<span class="pcl-sp"></span><button type="button" class="btn btn--ghost btn--sm" data-act="bxd-fermer">Fermer</button></div>
