@@ -49,3 +49,12 @@ foreach ($pdo->query("SELECT cle, COUNT(*) n, MAX(quand) q FROM erp_connexion_es
     echo sprintf("  numéro demandé %s · %d fois · dernière %s · %s\n", $masque($t), (int) $e['n'], date('H:i', (int) $e['q']),
         in_array($t, $tels, true) ? 'a un compte' : 'AUCUN compte à ce numéro');
 }
+// Un numéro demandé de même longueur qu'un compte : à quelles positions il diffère (rien d'autre n'est montré).
+foreach ($pdo->query("SELECT DISTINCT SUBSTRING_INDEX(SUBSTRING(cle, 3), '|', 1) t FROM erp_connexion_essais WHERE cle LIKE 't:%' AND quand > " . (time() - 86400))->fetchAll() as $e) {
+    foreach ($tels as $c) {
+        if ($e['t'] === $c || strlen($e['t']) !== strlen($c)) { continue; }
+        $pos = [];
+        for ($i = 0; $i < strlen($c); $i++) { if ($e['t'][$i] !== $c[$i]) { $pos[] = ($i + 1) . ' (compte ' . $c[$i] . ', demandé ' . $e['t'][$i] . ')'; } }
+        if (count($pos) <= 2) { echo '  écart avec le compte ' . $masque($c) . ' : caractère ' . implode(', ', $pos) . "\n"; }
+    }
+}
