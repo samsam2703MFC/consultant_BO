@@ -50,6 +50,31 @@ export async function getSession(): Promise<Session> {
   }
 }
 
+/**
+ * La connexion commune des consultants (12/12/2026) : le ticket d'une minute que le cockpit pose sur l'adresse
+ * (?erp_ticket=…) en ouvrant le Recrutement, échangé contre la session du CRM. Rend le consultant, ou null.
+ */
+export async function echangerTicket(ticket: string): Promise<CrmUser | { lier: string } | null> {
+  try {
+    const r = await fetch(`${BASE}/erp/ticket`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket }) })
+    // Un compte du CRM porte déjà cet e-mail : il se relie une fois, par son mot de passe (LoginGate, prop `lier`).
+    if (r.status === 409) { const d = await r.json().catch(() => null); return d?.email ? { lier: String(d.email) } : null }
+    if (!r.ok) return null
+    oublierRevision()
+    const d = await r.json()
+    return (d && d.user) || null
+  } catch { return null }
+}
+
+/** L'adresse de la page de connexion commune (cockpit), et si l'e-mail + mot de passe est encore accepté. */
+export async function lireConnexionCommune(): Promise<{ url: string | null; telephoneSeule: boolean }> {
+  try {
+    const r = await fetch(`${BASE}/connexion-commune`, { credentials: 'include' })
+    const d = r.ok ? await r.json() : null
+    return { url: typeof d?.url === 'string' ? d.url : null, telephoneSeule: !!d?.telephoneSeule }
+  } catch { return { url: null, telephoneSeule: false } }
+}
+
 /** Sign in with a consultant account. Returns the user on success, null otherwise. */
 export async function login(email: string, password: string): Promise<CrmUser | null> {
   try {
@@ -1395,6 +1420,8 @@ export type AiSettings = {
   /** Connexion Meta commune (table erp_cles) — jamais un secret. */
   /** Adresse du portail de formation (module Formation du Cockpit). */
   portailFormation?: string
+  /** Les portails du siège (12/12/2026) : la liste déroulante en tête du rail (Portails.tsx). */
+  portails?: { cle: string; nom: string; role: string; url: string | null }[]
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
     relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null
     /** Application Meta de Social & Ads ('' = pas de connexion complète) et celle gardée avant de la reprendre. */
