@@ -67,11 +67,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   Elles appellent `../api/app/…` et `../api/formation-app/…`, donc `/suivi-franchise/api/app/…` et
   `/suivi-franchise/api/formation-app/…` : le contrôleur de l'API (`shared/public/api/index.php`) les ramène à
   `/formation/suivi-franchise/app|formation-app/…`, les routes publiques du suivi (`sfRoutePublique`), et RIEN d'autre (une
-  autre route par ces adresses = 404) ; rien ne répond tant que `sf.actif` ≠ '1'. Apache : `AliasMatch` avant
+  autre route par ces adresses = 404) ; `sf.actif` ≠ '1' ⇒ 503 `{"error":"suivi_franchise_eteint"}`, JAMAIS 401 (l'application
+  efface le jeton du téléphone à la moindre 401). La même règle vaut pour l'adresse que vise le relais du CRM,
+  `/api/cockpit/formation/suivi-franchise/app|formation-app/…` (comparée décodée) : jamais le contrôle de session du
+  cockpit. Apache : `AliasMatch` avant
   `Alias /suivi-franchise/`, et `index.html` / `sw.js` des deux applications jamais en cache (`deploy.sh`). Le cookie du
   PIN (`cdn_app`) prend le chemin de l'adresse appelée (`/suivi-franchise/api/app/`). Deux adresses : le cockpit en
-  direct (`/suivi-franchise/app/`, `/suivi-franchise/formation/`), et — au plan 4, quand `sf.actif` et le relais du CRM
-  (`sf_apps_cockpit`) s'allument ensemble — les adresses du CRM (`/crm/app/`, `/crm/formation/`, `/crm/api/app/*`,
+  direct (`/suivi-franchise/app/`, `/suivi-franchise/formation/`), et — au plan 4, quand `sf.actif` puis le relais du CRM
+  (`sf_apps_cockpit`) s'allument (retour en arrière : dans l'ordre inverse) — les adresses du CRM (`/crm/app/`, `/crm/formation/`, `/crm/api/app/*`,
   `/crm/api/formation-app/*`), transmises au cockpit par ce relais.
 - **Formation des candidats** (12/12/2026, décision du propriétaire : à part du Suivi franchisé, et pas le Portail de
   formation `/formation/` — « pour ne pas le mélanger avec la formation ») : la page `public/formation-candidats/` servie à

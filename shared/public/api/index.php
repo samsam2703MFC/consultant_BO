@@ -432,9 +432,13 @@ try {
     }
 
     // Le suivi franchisé (12/12/2026) : les deux applications (franchisé par PIN, formateur par jeton), sans session ; rien de
-    // branché tant que sf.actif ≠ 1 (formation/src/suivi_franchise/routes.php). Par l'adresse des applications
-    // (/suivi-franchise/api/app|formation-app/…), une route qui n'y répond pas est un 404 : aucune autre route du cockpit.
-    if (str_starts_with($path, '/formation/suivi-franchise/') && (($pub = sfRoutePublique($method, $path)) !== null || $sfApp)) {
+    // branché tant que sf.actif ≠ 1 : 503 (formation/src/suivi_franchise/routes.php). Par l'adresse des applications
+    // (/suivi-franchise/api/app|formation-app/…) comme par celle que vise le relais du CRM
+    // (/api/cockpit/formation/suivi-franchise/app|formation-app/…, comparée décodée), une route qui n'y répond pas est un
+    // 404 : jamais le contrôle de session du cockpit (son 401 ferait effacer au téléphone le jeton du franchisé).
+    $sfAppChemin = $sfApp || preg_match('#^/formation/suivi-franchise/(app|formation-app)(/|$)#', (string) preg_replace('#/+#', '/', rawurldecode($path)));
+    $pub = str_starts_with($path, '/formation/suivi-franchise/') ? sfRoutePublique($method, $path) : null;
+    if ($pub !== null || $sfAppChemin) {
         if ($pub === null) { http_response_code(404); $pub = ['error' => 'Route inconnue']; }
         tempsServeur($tCharge, $tInstall);
         echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

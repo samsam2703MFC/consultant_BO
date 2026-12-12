@@ -11,7 +11,7 @@
  *
  * Contrôles (Playwright, Chromium, appareil « iPhone 13 », locale fr-BE) :
  *  - fichiers : les deux manifest.webmanifest (200, JSON, scope « ./ »), les deux sw.js (200, JavaScript), une adresse
- *    apps-assets/… absente (404, jamais une page HTML) ; API éteinte (sf.actif ≠ '1') ⇒ « applications éteintes (404) »,
+ *    apps-assets/… absente (404, jamais une page HTML) ; API éteinte (sf.actif ≠ '1') ⇒ « applications éteintes (503) »,
  *    aucune capture écrite ;
  *  - franchisé : #pin=<PIN> ⇒ connecté sans taper, #pin= retiré de l'adresse, la frise ; Frise · Agenda · Documents ;
  *    une annexe s'ouvre (200, application/pdf) ; Compétences (blocs par phase) ; Examen théorique ; Paramètres puis
@@ -87,8 +87,8 @@ async function fichiers(fautes) {
   // L'API d'abord : éteinte, plus rien ne vaut la peine d'être contrôlé (et aucune capture n'est écrite).
   const app = await fetch(`${SF}/api/app/projet`);
   const form = await fetch(`${SF}/api/formation-app/vue?t=0`);
-  if (app.status === 404 || form.status === 404) {
-    throw new Error(`applications éteintes (404) : /suivi-franchise/api/app/projet → ${app.status}, /suivi-franchise/api/formation-app/vue → ${form.status} (sf.actif ≠ '1' ? banc.php --actif=1)`);
+  if (app.status === 503 || form.status === 503) {
+    throw new Error(`applications éteintes (503) : /suivi-franchise/api/app/projet → ${app.status}, /suivi-franchise/api/formation-app/vue → ${form.status} (sf.actif ≠ '1' ? banc.php --actif=1)`);
   }
   if (app.status !== 401) fautes.push(`/api/app/projet sans session : ${app.status} au lieu de 401`);
   if (form.status !== 403) fautes.push(`/api/formation-app/vue sans jeton valable : ${form.status} au lieu de 403`);

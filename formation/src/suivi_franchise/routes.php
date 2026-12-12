@@ -6,7 +6,7 @@ declare(strict_types=1);
  * noms préfixés `sf` y vivent. Le code porté (espace de noms SuiviFranchise) n'est chargé qu'à la première route servie.
  *
  *   sfRoute              la session du cockpit (siège) : config, dossiers, étapes, agenda, countdown, formation, examens, guides, équipe, qui, reprise
- *   sfRoutePublique      les deux applications (franchisé, formateur) : sans session, seulement quand sf.actif = 1
+ *   sfRoutePublique      les deux applications (franchisé, formateur) : sans session, seulement quand sf.actif = 1 (sinon 503)
  *   sfRouteIntegration   le jeton de service (CRM) : passage de relais et lectures
  */
 
@@ -98,7 +98,9 @@ function sfRoutePublique(string $method, string $path): ?array
     $app = str_starts_with($reste, '/app/');
     $form = str_starts_with($reste, '/formation-app/');
     if (!$app && !$form) { return null; }
-    if ((string) setting('sf.actif', '') !== '1') { return null; }   // éteint : rien n'est branché publiquement
+    // Éteint : rien n'est branché, et la réponse est un 503, jamais un 401 — l'application efface le jeton gardé sur le
+    // téléphone à la moindre 401 (le franchisé devrait retaper son PIN) ; sur un 503 elle le garde et dit « réseau ».
+    if ((string) setting('sf.actif', '') !== '1') { http_response_code(503); return ['error' => 'suivi_franchise_eteint']; }
     sfCharger();
     if (!SuiviFranchise\sf_migration_faite()) { return sfMigrationEnAttente(); }
     try {

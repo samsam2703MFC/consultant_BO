@@ -748,7 +748,10 @@ $v('routes : autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers W
 // Publiques
 http_response_code(200);
 unset($GLOBALS['REGL']['sf.actif']);
-$v('routes : publiques éteintes (actif ≠ 1) ⇒ null', sfRoutePublique('POST', '/formation/suivi-franchise/app/connexion') === null && sfRoutePublique('GET', '/formation/suivi-franchise/formation-app/vue') === null);
+$rE1 = sfRoutePublique('POST', '/formation/suivi-franchise/app/connexion'); $cE1 = http_response_code(); http_response_code(200);
+$rE2 = sfRoutePublique('GET', '/formation/suivi-franchise/formation-app/vue'); $cE2 = http_response_code(); http_response_code(200);
+$v('routes : publiques éteintes (actif ≠ 1) ⇒ 503 suivi_franchise_eteint, jamais 401', $rE1 === ['error' => 'suivi_franchise_eteint'] && $cE1 === 503
+    && $rE2 === ['error' => 'suivi_franchise_eteint'] && $cE2 === 503, json_encode([$cE1, $rE1, $cE2, $rE2]));
 $GLOBALS['REGL']['sf.actif'] = '1';
 $GLOBALS['CORPS'] = ['t' => 'inexistant'];
 $pf = sfRoutePublique('GET', '/formation/suivi-franchise/formation-app/vue');
@@ -1885,10 +1888,19 @@ if ($installe) {
     $poserActif('"0"');
     $cD = $code('GET', '/api/cockpit/acces/moi');
     $v('témoin : /api/cockpit/acces/moi répond 200 en direct', $cD === 200, (string) $cD);
-    $c0 = $code('GET', '/suivi-franchise/api/app/projet');
-    $v('app éteinte : /suivi-franchise/api/app/projet → 404', $c0 === 404, (string) $c0);
-    $c0f = $code('GET', '/suivi-franchise/api/formation-app/vue?t=x');
-    $v('formation-app éteinte : /suivi-franchise/api/formation-app/vue → 404', $c0f === 404, (string) $c0f);
+    // Module éteint : 503 {"error":"suivi_franchise_eteint"}, jamais 401 (l'application efface son jeton à la moindre 401),
+    // par l'adresse des applications comme par celle que vise le relais du CRM (/api/cockpit/formation/suivi-franchise/…).
+    $eteint = static function (string $methode, string $uri) use ($appel): string {
+        [$c, , $b] = $appel($methode, $uri, $methode === 'POST' ? ['pin' => '000000'] : null);
+        return $c . ' ' . (string) (json_decode($b, true)['error'] ?? '');
+    };
+    foreach (['GET /suivi-franchise/api/app/projet', 'POST /suivi-franchise/api/app/connexion', 'GET /suivi-franchise/api/formation-app/vue?t=x',
+              'GET /api/cockpit/formation/suivi-franchise/app/projet', 'POST /api/cockpit/formation/suivi-franchise/app/connexion',
+              'GET /api/cockpit/formation/suivi-franchise/formation-app/vue?t=x', 'GET /api/cockpit/formation/suivi-franchise/app/notif'] as $req) {
+        [$m, $u] = explode(' ', $req, 2);
+        $rep = $eteint($m, $u);
+        $v("éteint : $req → 503 suivi_franchise_eteint (pas 401)", $rep === '503 suivi_franchise_eteint', $rep);
+    }
     $poserActif('"1"');
     $c1 = $code('GET', '/suivi-franchise/api/app/projet');
     $v('app sans session : 401', $c1 === 401, (string) $c1);
@@ -1922,6 +1934,20 @@ if ($installe) {
     $cF = $appel('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinFaux], "X-Forwarded-For: 198.51.100.10\r\nX-Service-Token: faux\r\n")[0];
     $v('XFF sans le bon jeton : compté à l’adresse vue (127.0.0.1), pas au client annoncé', $cF === 401 && $nLocal() === $avantForge + 1
         && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_pin_essais WHERE ip_hash = ?', [$ipsRelais[1]])['n'] === 1, (string) $cF);
+    // Par l'adresse du relais, module allumé : une route que l'application n'a pas est un 404 JSON, jamais le contrôle de
+    // session du cockpit (401 auth).
+    foreach (['/api/cockpit/formation/suivi-franchise/app',
+              '/api/cockpit/formation/suivi-franchise/formation-app', '/api/cockpit/formation/suivi-franchise/%61pp/projet',
+              '/api/cockpit/formation/suivi-franchise//app/projet'] as $u) {
+        $cR = $code('GET', $u);
+        $v("relais, allumé : GET $u → 404 (pas 401)", $cR === 404, (string) $cR);
+    }
+    // Sans session, l'application elle-même répond (son refus), jamais le contrôle de session du cockpit (« identite »).
+    foreach (['/api/cockpit/formation/suivi-franchise/app/projet', '/api/cockpit/formation/suivi-franchise/app/inconnue'] as $u) {
+        [$cRp, , $bRp] = $appel('GET', $u);
+        $eRp = (string) (json_decode($bRp, true)['error'] ?? '');
+        $v("relais, allumé : GET $u sans session → refus de l’application, pas du cockpit", $cRp === 401 && $eRp !== '' && !in_array($eRp, ['identite', 'auth'], true), "$cRp $eRp");
+    }
     $c3 = $code('GET', '/suivi-franchise/api/autre');
     $v('une autre adresse sous /suivi-franchise/api/ reste 404', $c3 === 404, (string) $c3);
     $c4 = $code('GET', '/suivi-franchise/api/app');
