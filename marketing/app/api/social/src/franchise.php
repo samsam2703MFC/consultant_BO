@@ -724,6 +724,7 @@ function sfPromotionsDe(string $shop, array $prod, array $toutes): array
     $out = [];
     foreach ($toutes as $x) {
         if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
+        if (in_array($pid, (array) ($x['exclus'] ?? []), true)) { continue; }  // TF Buddy l'exclut (12/12/2026 : le Cougnou Nature du 4+1)
         // Le cadeau est un autre produit (11/12/2026) : « 1 offert » n'est vrai que sur lui ; sur ce qu'on achète, rien.
         $cad = is_array($x['cadeau'] ?? null) ? $x['cadeau'] : null;
         if ($cad !== null && !in_array($pid, (array) ($cad['produits'] ?? []), true) && !($cid && in_array($cid, (array) ($cad['categories'] ?? []), true))) { continue; }

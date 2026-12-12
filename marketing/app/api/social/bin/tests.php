@@ -3510,6 +3510,30 @@ check('promotion dont le cadeau est un autre produit : proposée sur le produit 
     sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [$pdCad]) === [] && count(sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])) === 1
     && count(sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [['tous' => true, 'shops' => []] + $pnMeme])) === 1
     && (sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])[0]['mentionLieu'] ?? '') === 'Offre valable dans toutes les boutiques.');
+// Quarts offerts et produits exclus (12/12/2026, Sam : « Corriger les deux ») : la règle de TF Buddy telle que la sonde l'a lue
+// en ligne (#2 « 4 Quarts + 1 Gratuit », #40 quiches, #24 « Cougnou 4+1 » sans le Cougnou Nature).
+$quart = static fn (int $cat, string $nomCat, string $nom) => socPromotionNorm(['id' => 2, 'promotion_type' => 'BUY_X_GET_Y', 'name' => $nom, 'shop_scope_type' => 'ALL_SHOPS',
+    'trigger' => ['quantity' => 1, 'quantity_unit' => 'PIECE_FRACTION', 'category_ids' => [$cat], 'category_targets' => [['id_category' => $cat, 'portion_scope' => 'ANY']],
+        'categories' => [['id' => $cat, 'name' => $nomCat, 'portion_scope' => 'ANY']], 'excluded_product_ids' => []],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'category_ids' => [$cat], 'category_targets' => [['id_category' => $cat, 'portion_scope' => 'ONE_QUARTER']],
+        'categories' => [['id' => $cat, 'name' => $nomCat, 'portion_scope' => 'ONE_QUARTER']], 'excluded_product_ids' => []]]);
+$pnTarte = $quart(81125, 'Tartes – Ø 28 cm', '4 Quarts  +  1 Gratuit');
+$pnQuiche = $quart(14100, 'Quiches', '4/4 + 1/4 Gratuit - Quiches');
+check('un quart offert pour une pièce entière achetée : « 4/4 + 1/4 », plus « 1+1 » (tartes, quiches ; en néerlandais aussi)',
+    $pnTarte['court'] === '4/4 + 1/4' && $pnTarte['courtNl'] === '4/4 + 1/4' && $pnTarte['libelle'] === '1 tarte entière achetée = 1 quart offert (Tartes – Ø 28 cm)'
+    && $pnTarte['libelleNl'] === '1 hele taart gekocht = 1 kwart gratis (Tartes – Ø 28 cm)'
+    && $pnQuiche['libelle'] === '1 quiche entière achetée = 1 quart offert (Quiches)' && $pnQuiche['libelleNl'] === '1 hele quiche gekocht = 1 kwart gratis (Quiches)'
+    && socPromoPart(['category_targets' => [['portion_scope' => 'ANY']]]) === null && $pnMeme['court'] === '4+1',
+    json_encode([$pnTarte, $pnQuiche], JSON_UNESCAPED_UNICODE));
+$pnExcl = socPromotionNorm(['id' => 24, 'promotion_type' => 'BUY_X_GET_Y', 'name' => 'Cougnou 4+1', 'shop_scope_type' => 'ALL_SHOPS',
+    'trigger' => ['quantity' => 4, 'quantity_unit' => 'ITEM', 'category_ids' => [81126], 'categories' => [['id' => 81126, 'name' => 'Cougnou']], 'excluded_product_ids' => [6700139]],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'category_ids' => [81126], 'categories' => [['id' => 81126, 'name' => 'Cougnou']], 'excluded_product_ids' => [6700139]]]);
+check('un produit que TF Buddy exclut d’une promotion : jamais proposé (Cougnou Nature), les autres de la catégorie si ; la clé le distingue',
+    $pnExcl['exclus'] === [6700139] && $pnExcl['court'] === '4+1'
+    && sfPromotionsDe('4', ['apiId' => 6700139, 'categoryId' => 81126], [['shops' => []] + $pnExcl]) === []
+    && count(sfPromotionsDe('4', ['apiId' => 4100016, 'categoryId' => 81126], [['shops' => []] + $pnExcl])) === 1
+    && socPromoCle($pnExcl) !== socPromoCle(['exclus' => []] + $pnExcl),
+    json_encode($pnExcl, JSON_UNESCAPED_UNICODE));
 $tFr = '{offre} sur {produit} chez L’Atelier By {ville}, du {du} au {au} !'; $tNl = '{offre} op {produit} bij L’Atelier By {ville}, van {du} tot {au}!';
 check('la période d’un modèle au jour du post : à venir telle quelle ; commencée, « jusqu’au » ; sans fin, tue (français, néerlandais)',
     sfPeriodeTexte($tFr, '2026-12-14', '2026-12-20', '2026-12-14') === $tFr

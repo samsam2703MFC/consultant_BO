@@ -404,7 +404,7 @@ function socPromoCle(array $x): string
 {
     $tri = static function (array $l): array { $l = array_map('strval', $l); sort($l); return $l; };
     return json_encode([mb_strtolower(trim((string) ($x['nom'] ?? ''))), trim((string) ($x['libelle'] ?? '')), trim((string) ($x['court'] ?? '')),
-        $x['du'] ?? null, $x['au'] ?? null, !empty($x['tous']), $tri((array) ($x['shops'] ?? [])), $tri((array) ($x['produits'] ?? [])), $tri((array) ($x['categories'] ?? []))]);
+        $x['du'] ?? null, $x['au'] ?? null, !empty($x['tous']), $tri((array) ($x['shops'] ?? [])), $tri((array) ($x['produits'] ?? [])), $tri((array) ($x['categories'] ?? [])), $tri((array) ($x['exclus'] ?? []))]);
 }
 
 /** Une promotion dont TF Buddy ne donne pas l'offre : ni remise, ni prix, rien que son nom. */
@@ -417,6 +417,33 @@ function socPromoMuette(array $x): bool
  * Une promotion de l'API → {id, type, nom, libelle, court, libelleNl, courtNl, cadeau, du, au, tous, shops, produits,
  * categories}. `cadeau` : {produits, categories} du produit offert quand ce n'est pas celui qu'on achète, sinon null.
  */
+/**
+ * La part d'une pièce que vise un côté d'une promotion (12/12/2026, « 4/4 + 1/4 Gratuit - Quiches ») : 4 pour un quart
+ * (`portion_scope` ONE_QUARTER), 2 pour une moitié ; null pour une pièce entière ou n'importe quelle portion.
+ */
+function socPromoPart(array $cote): ?int
+{
+    $parts = [];
+    foreach (array_merge((array) ($cote['category_targets'] ?? []), (array) ($cote['product_targets'] ?? []), (array) ($cote['categories'] ?? []), (array) ($cote['products'] ?? [])) as $c) {
+        if (!is_array($c) || !isset($c['portion_scope'])) { continue; }
+        $sc = strtoupper((string) $c['portion_scope']);
+        $parts[] = str_contains($sc, 'QUARTER') ? 4 : (str_contains($sc, 'HALF') ? 2 : 0);
+    }
+    $parts = array_values(array_unique($parts));
+    return count($parts) === 1 && $parts[0] > 0 ? $parts[0] : null;
+}
+
+/** Ce qu'on achète en entier, dit d'après sa catégorie : une tarte, une quiche, sinon une pièce ([fr, nl, nl pluriel, fr féminin]). */
+function socPromoPiece(string $noms): array
+{
+    $n = mb_strtolower($noms);
+    return match (true) {
+        str_starts_with($n, 'tarte') => ['tarte', 'taart', 'taarten', true],
+        str_starts_with($n, 'quiche') => ['quiche', 'quiche', 'quiches', true],
+        default => ['pièce', 'stuk', 'stukken', true],
+    };
+}
+
 function socPromotionNorm(array $d): ?array
 {
     $type = strtoupper((string) ($d['promotion_type'] ?? ''));
@@ -429,7 +456,7 @@ function socPromotionNorm(array $d): ?array
     $produits = []; $categories = []; $libelle = (string) ($d['name'] ?? ''); $court = '';
     // Le néerlandais (11/12/2026, Sam : « Halle toujours tout en néerlandais ») : le libellé et la forme courte d'une boutique
     // flamande ; null, le même qu'en français.
-    $libelleNl = null; $courtNl = null; $cadeau = null;
+    $libelleNl = null; $courtNl = null; $cadeau = null; $exclus = [];
     if (str_contains($type, 'BUNDLE')) {
         $items = (array) ($d['items'] ?? []);
         $produits = $ids(array_column($items, 'id_product'));
@@ -467,6 +494,20 @@ function socPromotionNorm(array $d): ?array
             'PERCENTAGE_DISCOUNT', 'PERCENT' => $tq . ' ' . $noms($t) . ' acheté' . ($tq > 1 ? 's' : '') . ' → −' . rtrim(rtrim((string) $v, '0'), '.') . ' % sur ' . $rq . ($cible ?: ' de plus'),
             default => (string) ($d['name'] ?? ''),
         };
+        // Un quart offert pour une pièce entière achetée (12/12/2026, Sam : « Corriger les deux ») : « 4 Quarts + 1 Gratuit »,
+        // `trigger.quantity` 1 en PIECE_FRACTION et `reward` 1 en ONE_QUARTER. Pas « 1+1 », qui promettrait une tarte entière.
+        $part = socPromoPart($r);
+        if ($part !== null && socPromoPart($t) === null && strtoupper((string) ($r['type'] ?? '')) === 'FREE') {
+            [$pFr, $pNl, $pNlPl] = socPromoPiece($noms($t));
+            $qFr = $part === 4 ? 'quart' : 'demi'; $qNl = $part === 4 ? 'kwart' : 'helft';
+            $court = $memes ? ($tq * $part) . '/' . $part . ' + ' . $rq . '/' . $part : $rq . '/' . $part . ' offert';
+            $courtNl = $memes ? $court : $rq . '/' . $part . ' gratis';
+            $entiere = $tq . ' ' . $pFr . ($tq > 1 ? 's' : '') . ' entière' . ($tq > 1 ? 's' : '') . ' achetée' . ($tq > 1 ? 's' : '');
+            $libelle = $entiere . ' = ' . $rq . ' ' . $qFr . ($rq > 1 ? 's' : '') . ($memes ? '' : ' de ' . $noms($r)) . ' offert' . ($rq > 1 ? 's' : '') . ' (' . $noms($t) . ')';
+            $libelleNl = $tq . ' ' . ($pNl === 'stuk' ? 'heel' : 'hele') . ' ' . ($tq > 1 ? $pNlPl : $pNl) . ' gekocht = ' . $rq . ' ' . $qNl . ($memes ? '' : ' ' . $noms($r)) . ' gratis (' . $noms($t) . ')';
+        }
+        // Les produits que TF Buddy exclut (12/12/2026 : « Cougnou 4+1 » sans le Cougnou Nature) : jamais de post sur eux.
+        $exclus = $ids(array_merge((array) ($t['excluded_product_ids'] ?? []), (array) ($r['excluded_product_ids'] ?? [])));
     } elseif (str_contains($type, 'QUANTITY')) {
         $produits = $ids((array) ($d['eligible_product_ids'] ?? []));
         $categories = $ids((array) ($d['eligible_category_ids'] ?? []));
@@ -493,7 +534,7 @@ function socPromotionNorm(array $d): ?array
         'cadeau' => $cadeau, 'du' => $jour($d['valid_from'] ?? null), 'au' => $au,
         'tous' => strtoupper((string) ($d['shop_scope_type'] ?? '')) === 'ALL_SHOPS',
         'shops' => array_values(array_map('strval', array_filter((array) ($d['shop_ids'] ?? []), 'is_numeric'))),
-        'produits' => $produits, 'categories' => $categories];
+        'produits' => $produits, 'categories' => $categories, 'exclus' => $exclus];
 }
 
 /**
@@ -520,6 +561,7 @@ function socNavOffres(array $q): array
         $vues = [];
         foreach (socPromotions() as $x) {
             if (!array_intersect($x['produits'], $mesProduits) && !array_intersect($x['categories'], $mesCats)) { continue; }
+            if ($pid && in_array($pid, (array) ($x['exclus'] ?? []), true)) { continue; }  // TF Buddy l'exclut (12/12/2026)
             if (isset($vues[$k = socPromoCle($x)])) { continue; }  // une seule des promotions identiques
             $vues[$k] = true;
             $ici = $x['tous'] || $shop === '' || in_array($shop, $x['shops'], true);

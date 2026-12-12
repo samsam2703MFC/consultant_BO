@@ -257,8 +257,9 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
         if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) ($x['shops'] ?? [])), true)) { continue; }
         $du = socJour($x['du'] ?? null); $au = socJour($x['au'] ?? null);
         if (($au !== null && $au < $auj) || ($du !== null && $du > $limite)) { continue; }
-        $ps = array_values(array_filter($prix, static fn ($p) => in_array((int) ($p['apiId'] ?? 0), (array) $x['produits'], true)
-            || (!empty($p['categoryId']) && in_array((int) $p['categoryId'], (array) $x['categories'], true))));
+        $ps = array_values(array_filter($prix, static fn ($p) => !in_array((int) ($p['apiId'] ?? 0), (array) ($x['exclus'] ?? []), true)
+            && (in_array((int) ($p['apiId'] ?? 0), (array) $x['produits'], true)
+            || (!empty($p['categoryId']) && in_array((int) $p['categoryId'], (array) $x['categories'], true)))));
         if (!$ps) { continue; }
         // Une seule des promotions identiques ; une promotion sans offre lisible (rien que son nom) ne fait pas un post.
         if (isset($vues[$k = socPromoCle($x)])) { continue; }
