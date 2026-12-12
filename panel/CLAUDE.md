@@ -1144,3 +1144,4 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   les modules qui lisent eux-mêmes gardent leur « Relire ». Une lecture ajoutée à une page suit la règle si elle passe par
   `lireAux`. Tests : `php panel/bin/tests_relire_tout.php` ; les gestes : `node docs/maquettes/relire-tout/mesurer.cjs`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).
+- **Accords de remise des offres** (12/12/2026) : plafond du réseau (`offres_plafond_remise`, 15 par défaut) et accords du siège dans `panel/src/offres_plafond.php` (préfixe `opl`, table `panel_offre_accord`) ; le franchisé voit l'état dans « Avant d'envoyer » (Offres), le siège décide dans le portail Commercial (`#accords`) ; captures `capturer-code.cjs offres|accords`, `code-accords-siege.png`.

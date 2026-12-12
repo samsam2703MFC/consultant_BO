@@ -194,3 +194,12 @@ td.cell-edit:hover { background: var(--table-head); }
 @media (max-width: 1380px) { .pub { grid-template-columns: 280px minmax(0, 1fr); } .pub-post { grid-column: 1 / -1; } }
 @media (max-width: 1100px) { .campagne-etat { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .pub { grid-template-columns: 1fr; } .pub-videos { flex-wrap: wrap; } }
+
+/* Les accords de remise (12/12/2026) : l'état se dit par la couleur du texte, sans pastille. Un seul bouton bordeaux : « Enregistrer » le plafond. */
+.acc-plafond { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.acc-plafond input[name="plafond"] { width: 110px; }
+.acc-msg { min-height: 1.2em; margin: 0; align-self: center; font-size: 12.5px; }
+.acc-motif { width: 100%; min-width: 220px; padding: .45rem .6rem; font-size: 12.5px; }
+.acc-gestes { white-space: nowrap; }
+.acc-ok { color: var(--green); }
+.acc-ko { color: var(--danger); }

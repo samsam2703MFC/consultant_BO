@@ -8,10 +8,17 @@
  * Vendre › Offres, « Avant d'envoyer » et le plafond de remise (12/12/2026) : le même site, sur le port 8132
  *   php -S 127.0.0.1:8132 -t <site> <site>/router.php &
  * Les offres, leurs accords, le catalogue (coûts) et les clients sont un jeu FICTIF (routes interceptées) ; la demande d'accord
- * à la main est une route interceptée aussi, dont le corps envoyé est relevé. Captures : code-offre-formulaire.png, code-offre-attente.png. */
+ * à la main est une route interceptée aussi, dont le corps envoyé est relevé. Captures : code-offre-formulaire.png, code-offre-attente.png.
+ *
+ * Portail Commercial › Accords de remise, la décision du siège et le plafond du réseau (12/12/2026) : le même site, sur le port 8133
+ *   php -S 127.0.0.1:8133 -t <site> <site>/router.php &
+ *   node panel/docs/maquettes/commercial-repris-de-trooper/capturer-code.cjs accords
+ * La session du siège (/acces/moi), la configuration du portail, les alertes et les accords sont un jeu FICTIF (routes interceptées,
+ * le serveur jouant la décision en mémoire) ; tout le reste en GET part à la production, en lecture seule. Aucun POST ni PUT n'y
+ * part jamais. Capture : code-accords-siege.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path');
-const BASE = 'http://127.0.0.1:8131', BASE_OFFRES = 'http://127.0.0.1:8132', OUT = __dirname, PROD = 'http://185.180.206.46/consulant_bo/api/cockpit';
+const BASE = 'http://127.0.0.1:8131', BASE_OFFRES = 'http://127.0.0.1:8132', BASE_ACC = 'http://127.0.0.1:8133', OUT = __dirname, PROD = 'http://185.180.206.46/consulant_bo/api/cockpit';
 const URL_PAGE = BASE + '/dashboard/?shop=4&vue=bureaux&date=2026-12-12';
 let ko = 0;
 const verifie = (nom, ok, d) => { if (!ok) { ko++; } console.log((ok ? '  ok  ' : '  KO  ') + nom + (!ok && d ? ' : ' + d : '')); };
@@ -296,10 +303,128 @@ async function offres(b) {
   await ctx.close();
 }
 
+// --- Portail Commercial : les accords de remise (la décision du siège)
+const AC = (id, shop, magasin, offre_id, offre_nom, client_nom, total, pct, etat, motif, demande_le, decide_le, decide_par) =>
+  ({ id, shop, magasin, offre_id, offre_nom, client_nom, total, pct, etat, motif, demande_le, decide_le: decide_le || null, decide_par: decide_par || null });
+const ACC_ATTENTE = () => [
+  AC(31, '4', 'Atelier by - Halle', 501, 'Séminaire Lumen 18/12', 'Lumen Consulting', 428.5, 25, 'attente', null, '2026-12-10 09:20:00'),
+  AC(32, '2', 'Atelier by - Brique', 512, 'Petit-déjeuner Brique', 'Brique Exemple SRL', 212, 22, 'attente', null, '2026-12-11 14:05:00'),
+  AC(33, '4', 'Atelier by - Halle', 518, 'Goûter Santé Senne', 'Cabinet Senne Exemple', 96.4, 30, 'attente', null, '2026-12-12 08:40:00')];
+const ACC_DECIDES = () => [
+  AC(28, '4', 'Atelier by - Halle', 503, 'Lunch équipe Ekonom', 'Ekonom Exemple', 137.6, 20, 'accorde', null, '2026-12-08 11:00:00', '2026-12-08 15:10:00', 'Siège'),
+  AC(27, '2', 'Atelier by - Brique', 502, 'Café du lundi', 'Brique Exemple SRL', 88, 22, 'refuse', 'Remise trop forte pour ce volume : 20 % au plus.', '2026-12-09 10:00:00', '2026-12-10 08:30:00', 'Siège')];
+async function contexteAccords(b) {
+  const ctx = await b.newContext({ locale: 'fr-BE', timezoneId: 'Europe/Brussels', viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+  ctx.posts = []; ctx.puts = []; ctx.ecritures = []; ctx.attente = ACC_ATTENTE(); ctx.decides = ACC_DECIDES(); ctx.plafond = 15;
+  await ctx.route('**/api/cockpit/**', async r => {
+    const u = new URL(r.request().url()), pa = u.pathname.replace(/^.*\/api\/cockpit/, ''), m = r.request().method();
+    if (pa === '/acces/moi') { return r.fulfill({ json: { connecte: true, siege: true, role: 'siege', compte: { portails: ['commercial'] }, portails: [], cockpit: '/' } }); }
+    if (pa === '/commercial/config') {
+      return r.fulfill({ json: { magasins: [{ id: '4', nom: 'Halle', cps: ['1500'], zone: ['Halle'] }, { id: '2', nom: 'Brique', cps: ['1000'], zone: ['Bruxelles'] }], secteurs: [{ id: 'bureau', nom: 'Bureaux' }],
+        modeles: {}, reglages: {}, smtp: { configure: true, expediteur: 'hello@exemple.test' }, cockpit: '/', aBrancher: {} } });
+    }
+    if (pa === '/commercial/alertes') { return r.fulfill({ json: { leads: 3, bureaux: 2, accords: ctx.attente.length } }); }
+    if (pa === '/commercial/accords' && m === 'GET') { return r.fulfill({ json: { plafond: ctx.plafond, attente: ctx.attente, decides: ctx.decides } }); }
+    if (pa === '/commercial/accords/plafond' && m === 'PUT') {
+      const c = JSON.parse(r.request().postData() || '{}'); ctx.puts.push(c);
+      const v = Number(c.plafond);
+      if (!(v >= 0 && v <= 100)) { return r.fulfill({ status: 422, json: { error: 'Le plafond est un pourcentage de 0 à 100.' } }); }
+      ctx.plafond = v; return r.fulfill({ json: { ok: true, plafond: v } });
+    }
+    const dec = pa.match(/^\/commercial\/accords\/(\d+)$/);
+    if (dec && m === 'POST') {
+      const id = Number(dec[1]), c = JSON.parse(r.request().postData() || '{}'); ctx.posts.push(Object.assign({ id }, c));
+      if (id === 33) { return r.fulfill({ status: 409, json: { error: 'Cette demande est déjà décidée.' } }); }
+      const i = ctx.attente.findIndex(x => x.id === id);
+      if (i < 0) { return r.fulfill({ status: 404, json: { error: 'Demande introuvable.' } }); }
+      if (c.decision === 'refuse' && !String(c.motif || '').trim()) { return r.fulfill({ status: 422, json: { error: 'Un refus demande un motif.' } }); }
+      const x = Object.assign(ctx.attente.splice(i, 1)[0], { etat: c.decision, motif: c.decision === 'refuse' ? c.motif : null, decide_le: '2026-12-12 11:50:00', decide_par: 'Siège' });
+      ctx.decides.unshift(x); return r.fulfill({ json: { ok: true, accord: x } });
+    }
+    if (m !== 'GET') { ctx.ecritures.push(m + ' ' + pa); return r.fulfill({ status: 403, json: { error: 'capture : lecture seule' } }); }
+    try {
+      const res = await fetch(PROD + pa + u.search, { signal: AbortSignal.timeout(30000) });
+      return r.fulfill({ status: res.status, contentType: res.headers.get('content-type') || 'application/json', body: Buffer.from(await res.arrayBuffer()) });
+    } catch (e) { return r.fulfill({ status: 504, json: { error: 'capture : ' + e.message } }); }
+  });
+  return ctx;
+}
+async function accords(b) {
+  const ctx = await contexteAccords(b), p = await ctx.newPage(), err = [];
+  p.on('pageerror', e => err.push(e.message));
+  await p.goto(BASE_ACC + '/commercial/#accords');
+  await p.waitForSelector('[data-acc]', { timeout: 30000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  const rail = N(await p.$eval('a[href="#accords"]', e => e.textContent).catch(() => ''));
+  verifie('rail : l’entrée « Accords de remise »', rail.startsWith('Accords de remise'), rail);
+  verifie('… sa pastille égale le nombre de demandes en attente (3)', (await txt(p, 'a[href="#accords"] .count')).join() === '3', rail);
+  const l = N(await p.$eval('#page', e => e.textContent).catch(() => ''));
+  verifie('liste : 3 demandes, la plus ancienne d’abord', (await p.$$('[data-acc]')).length === 3 && (await p.$$eval('[data-acc]', E => E.map(e => e.dataset.acc)).then(a => a.join())) === '31,32,33');
+  const r1 = N(await p.$eval('[data-acc="31"]', e => e.textContent).catch(() => ''));
+  verifie('… magasin, offre, client', r1.includes('Halle') && r1.includes('Séminaire Lumen 18/12') && r1.includes('Lumen Consulting'), r1);
+  verifie('… total (428,50 €)', r1.includes('428,50') , r1);
+  verifie('… remise demandée « 25 % » (espace insécable)', (await p.$eval('[data-acc="31"] td:nth-child(4)', e => e.textContent)) === '25\u00A0%', r1);
+  verifie('… demandée le 10/12 à 09:20', r1.includes('10/12') && r1.includes('09:20'), r1);
+  verifie('… « Accorder » et « Refuser » sur chaque demande', (await p.$$('[data-a="accorder"]')).length === 3 && (await p.$$('[data-a="refuser"]')).length === 3 && N(await p.$eval('[data-a="refuser"][data-v="31"]', e => e.textContent)) === 'Refuser');
+  verifie('… « Refuser » désactivé sans motif', await p.$$eval('[data-a="refuser"]', E => E.every(e => e.disabled)));
+  verifie('… « Accorder » actif', await p.$$eval('[data-a="accorder"]', E => E.every(e => !e.disabled)));
+  verifie('… dit que le magasin lira le motif', N(l).includes('Le magasin lira ce motif'), l.slice(0, 300));
+  await p.fill('[data-accmotif="31"]', '   '); 
+  verifie('… un motif d’espaces ne l’active pas', await p.$eval('[data-a="refuser"][data-v="31"]', e => e.disabled));
+  await p.fill('[data-accmotif="31"]', 'Trop fort pour ce volume : 20 % au plus.');
+  verifie('… « Refuser » s’active avec un motif', await p.$eval('[data-a="refuser"][data-v="31"]', e => !e.disabled) && await p.$eval('[data-a="refuser"][data-v="32"]', e => e.disabled));
+  await p.fill('[data-accmotif="31"]', '');
+  verifie('… et se désactive quand le motif est vidé', await p.$eval('[data-a="refuser"][data-v="31"]', e => e.disabled));
+  // le plafond
+  verifie('plafond : le champ affiche 15', await p.$eval('[name="plafond"]', e => e.value === '15' && e.min === '0' && e.max === '100').catch(() => false));
+  await p.fill('[name="plafond"]', '120');
+  verifie('plafond : 120 est hors bornes, un message le dit et rien ne part', N(await p.$eval('.acc-msg', e => e.textContent).catch(() => '')) === 'Le plafond est un pourcentage de 0 à 100.' && ctx.puts.length === 0);
+  await p.click('[data-a="plafond"]'); await p.waitForTimeout(300);
+  verifie('… « Enregistrer » ne poste pas une valeur hors bornes', ctx.puts.length === 0);
+  await p.fill('[name="plafond"]', '-1');
+  verifie('… -1 aussi', N(await p.$eval('.acc-msg', e => e.textContent).catch(() => '')).includes('de 0 à 100'));
+  await p.fill('[name="plafond"]', '');
+  verifie('… un champ vide aussi', N(await p.$eval('.acc-msg', e => e.textContent).catch(() => '')).includes('de 0 à 100'));
+  await p.fill('[name="plafond"]', '18');
+  verifie('… 18 est valide : le message disparaît', (await p.$eval('.acc-msg', e => e.textContent.trim()).catch(() => 'x')) === '');
+  await p.click('[data-a="plafond"]'); await p.waitForTimeout(500);
+  verifie('… « Enregistrer » envoie le plafond 18', ctx.puts.length === 1 && ctx.puts[0].plafond === 18 && ctx.plafond === 18, JSON.stringify(ctx.puts));
+  // les décisions des 30 derniers jours
+  const d = await txt(p, '#acc-decides tbody tr');
+  verifie('décidées : 2 lignes sous la liste', d.length === 2 && (await p.evaluate(() => document.querySelector('#acc-decides').getBoundingClientRect().top > document.querySelector('[data-acc="33"]').getBoundingClientRect().bottom)), JSON.stringify(d));
+  verifie('… l’accord (en vert) et le refus (en rouge) avec son motif', d[0].includes('Ekonom') && d[0].includes('Accordé') && d[1].includes('Refusé') && d[1].includes('Remise trop forte pour ce volume : 20 % au plus.'), JSON.stringify(d));
+  verifie('… l’état se dit par la couleur du texte', await p.evaluate(() => { const a = document.querySelector('#acc-decides .acc-ok'), k = document.querySelector('#acc-decides .acc-ko'); return !!a && !!k && getComputedStyle(a).color !== getComputedStyle(k).color && getComputedStyle(a).backgroundColor === 'rgba(0, 0, 0, 0)'; }));
+  verifie('… 30 derniers jours, dit à l’écran', N(l).includes('30 derniers jours'));
+  verifie('un seul bouton principal', await p.evaluate(() => document.querySelectorAll('#page .btn--primary, #actions .btn--primary').length === 1));
+  verifie('aucun tiret cadratin', !(await p.$eval('#page', e => e.textContent)).includes('\u2014'));
+  await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+  await p.screenshot({ path: path.join(OUT, 'code-accords-siege.png') });
+  // refuser avec un motif
+  await p.fill('[data-accmotif="32"]', 'Marge trop faible.'); await p.click('[data-a="refuser"][data-v="32"]'); await p.waitForTimeout(700);
+  verifie('« Refuser » poste le refus et son motif', ctx.posts.length === 1 && ctx.posts[0].id === 32 && ctx.posts[0].decision === 'refuse' && ctx.posts[0].motif === 'Marge trop faible.', JSON.stringify(ctx.posts));
+  verifie('… la liste se rafraîchit (2 demandes) et la pastille passe à 2', (await p.$$('[data-acc]')).length === 2 && (await txt(p, 'a[href="#accords"] .count')).join() === '2');
+  verifie('… la décision passe en bas (3 lignes)', (await p.$$('#acc-decides tbody tr')).length === 3);
+  // accorder (la demande 31 se décide, le 33 répond 409)
+  await p.click('[data-a="accorder"][data-v="31"]'); await p.waitForTimeout(700);
+  verifie('« Accorder » poste l’accord', ctx.posts.length === 2 && ctx.posts[1].id === 31 && ctx.posts[1].decision === 'accorde', JSON.stringify(ctx.posts));
+  verifie('… pastille à 1', (await txt(p, 'a[href="#accords"] .count')).join() === '1');
+  await p.click('[data-a="accorder"][data-v="33"]'); await p.waitForTimeout(700);
+  verifie('un 409 s’affiche tel quel', (await p.$$eval('.toast', E => E.map(e => e.textContent))).includes('Cette demande est déjà décidée.'));
+  verifie('aucune écriture n’a atteint autre chose que les routes jouées', ctx.ecritures.length === 0, ctx.ecritures.join());
+  verifie('sans erreur de page', err.length === 0, err.join(' | '));
+  await ctx.close();
+  // plus rien en attente
+  const c2 = await contexteAccords(b); c2.attente = []; const q = await c2.newPage();
+  await q.goto(BASE_ACC + '/commercial/#accords'); await q.waitForSelector('#acc-decides', { timeout: 30000 }).catch(() => {}); await q.waitForTimeout(500);
+  verifie('rien en attente : une phrase, pas de pastille', N(await q.$eval('#page', e => e.textContent).catch(() => '')).includes('Aucune demande n’attend') && (await q.$$('a[href="#accords"] .count')).length === 0);
+  await c2.close();
+}
+
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost'] });
-  if (QUI !== 'offres') { await bureaux(b); }
-  if (QUI !== 'bureaux') { await offres(b); }
+  if (QUI === 'tout' || QUI === 'bureaux') { await bureaux(b); }
+  if (QUI === 'tout' || QUI === 'offres') { await offres(b); }
+  if (QUI === 'tout' || QUI === 'accords') { await accords(b); }
   await b.close();
   console.log(ko ? `\n${ko} KO` : '\ntout est vérifié');
   process.exit(ko ? 1 : 0);
