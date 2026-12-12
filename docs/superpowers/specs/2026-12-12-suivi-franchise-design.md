@@ -179,9 +179,13 @@ routes `/formation/suivi-franchise/…`. Rail (maquette 01) :
   que le cockpit connaît déjà (`user_membership(app='CONSULTANT') ⨝ user_profile`, `shared/src/endpoints.php`),
   dédoublonnés par e-mail (casse ignorée), sinon par nom. Elle sert partout où le CRM lisait `crm_users` : consultant
   référent d'un dossier (son e-mail et son téléphone dans l'application), « qui » d'un point du countdown et d'une
-  étape, formateurs proposés. *Mon choix (à valider)* : l'auteur d'une action = « Qui êtes-vous ? » une fois par
-  appareil, dans cette liste, retenu sur le poste et changeable dans le rail (« Pierre B. · changer ») ; chaque
-  écriture porte ce nom (`fait_par`, notes, journaux) ; sans choix, « Siège ». Ce n'est pas un contrôle d'accès.
+  étape, formateurs proposés. **Qui agit** (Sam, 12/12 : « en fonction de où il se logue, adresse du cockpit, on sait quelle est la
+  fonction ») : aucune question à l'écran ; l'identité et la fonction viennent de l'endroit d'où l'on arrive —
+  depuis le CRM (« Ouvrir dans le Suivi franchisé ↗ », lien signé par le CRM : compte connecté, HMAC du jeton de service,
+  durée courte, gardé ensuite dans la session du cockpit) → « Pierre B. · Recrutement & développement » ; depuis le
+  cockpit des consultants avec un compte de l'ERP → « Nadia K. · Consultante » ; depuis le portail Formation →
+  « … · Formation » ; sinon, mot de passe du siège seul → « Siège ». Chaque écriture porte « nom · fonction »
+  (`fait_par`, notes, journaux).
 - **E-mails et SMS d'étape** : les étapes d'après la signature gardent leurs envois au franchisé (objet, e-mail, SMS, NL
   / EN, annexes d'étape par langue), recopiés une fois dans `for_sf_etapes` avec leurs traductions, et envoyés par le
   cockpit au moment de « Valider l'étape », après un aperçu (comme au CRM). Les DOCUMENTS générés (Guide des formations,
