@@ -1080,6 +1080,17 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     <gamme> et vos meilleures ventes » et trois exemples au nom court (sans photo : jamais) — puis une ligne grise (posts, durée,
     prix, style). Plus de « But : ». Rien au serveur : `IAB.src` porte déjà les noms. Gestes au banc :
     `node docs/maquettes/modeles-lisibles/capturer-code.cjs <banc>`, capture `code-modeles.png`.
+  - **Les promotions en cours, leurs créneaux, les posts du mois** (12/12/2026, Sam : « le community manager doit lire les
+    créneaux, c'est obligatoire », « coder la maquette, rajouter nombre de posts sur le mois et la structure (max 12
+    posts) » ; maquette `docs/maquettes/cm-promos-creneaux-mois`) : le brief s'ouvre sur les promotions de TF Buddy qui
+    valent aujourd'hui (leurs jours et heures, `creneaux`/`jours`/`quand` d'`agpPromo`) et trois choix : un post sur
+    elles, des posts pour tout le mois, autre chose (le brief d'avant). « Tout le mois » (bloc `iabm*`) : quoi pousser,
+    quelles promotions (six au plus, elles gardent leurs jours), un rendez-vous chaque semaine, un événement (quoi, quand,
+    de, à, une phrase : le seul texte du franchisé qui va sur un visuel, relu au Marketing et validé par le réseau),
+    combien (1 à 12) ; puis « La structure du mois » : `POST /assistant/magasin/posts/mois {shop, brief, apercu}`
+    (`agpMois`, `agpBriefMois` ; `apercu: false` sans dessin, `true` avec les visuels), plan posé par règles au Marketing
+    (`agentmois.php` : quatre semaines depuis lundi prochain, un post de promotion seulement un jour où elle vaut). Un lot
+    programmé a 12 posts au plus (`AGP_MOIS_MAX`). Gestes au banc : `node docs/maquettes/cm-promos-creneaux-mois/capturer-code.cjs <banc> <rendus>`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.

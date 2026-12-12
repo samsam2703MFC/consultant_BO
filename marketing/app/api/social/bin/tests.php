@@ -895,8 +895,9 @@ $fr = static function (string $m, string $path, array $body = [], array $get = [
 };
 unset($_COOKIE[SF_COOKIE]);
 [$code, $b] = $fr('GET', '/franchise/admin');
-check('modèles franchisé livrés (5, « Avec Trooper » et « La gamme »), règles par défaut : pas de validation du réseau (décision du 04/12/2026)', $code === 200 && count($b['templates']) === 7
+check('modèles franchisé livrés (5, « Avec Trooper », « La gamme » et l’événement du community manager), règles par défaut : pas de validation du réseau (décision du 04/12/2026)', $code === 200 && count($b['templates']) === 8
     && count(array_filter($b['templates'], static fn ($t) => !empty($t['trooper']))) === 1 && count(array_filter($b['templates'], static fn ($t) => !empty($t['gamme']))) === 1
+    && count(array_filter($b['templates'], static fn ($t) => !empty($t['evenementCm']) && !empty($t['validation']))) === 1
     && $b['rules']['quotaSemaine'] === 3 && $b['rules']['validation'] === 'jamais');
 // La décision du 04/12/2026 (« pas de validation réseau si fait par Trooper ou par modèle »), appliquée UNE fois aux règles
 // déjà enregistrées ; le franchiseur peut ensuite la rouvrir.
@@ -3582,6 +3583,36 @@ check('le bandeau d’une promotion du réseau déjà commencée : « Jusqu’au
     socVaPeriode('2026-10-18', '2027-01-31', 'fr', '2026-12-14') === 'Jusqu’au dimanche 31 janvier' && socVaPeriode('2026-10-18', '2027-01-31', 'nl', '2026-12-14') === 'Tot zondag 31 januari'
     && str_starts_with(socVaPeriode('2026-12-14', '2026-12-20', 'fr', '2026-12-14'), 'Du lundi 14') && str_starts_with(socVaPeriode('2026-10-18', '2027-01-31', 'fr'), 'Du dimanche 18 octobre')
     && socVaPeriode(null, null, 'fr', '2026-12-14') === '');
+// Les créneaux d'une promotion (12/12/2026, maquette cm-promos-creneaux-mois) : `schedule` de TF Buddy, lu, dit, vérifié.
+$crPisto = socPromotionNorm(['id' => 23, 'promotion_type' => 'PERCENTAGE_DISCOUNT', 'name' => 'Pistolekes', 'discount_value' => 10, 'shop_scope_type' => 'SELECTED_SHOPS', 'shop_ids' => [4],
+    'valid_from' => '2026-10-18', 'valid_to' => '2027-10-18', 'trigger' => ['product_ids' => [1]],
+    'schedule' => [['day_of_week' => 6, 'time_from' => '06:00:00', 'time_to' => '18:00:00'], ['day_of_week' => 7, 'time_from' => '06:00:00', 'time_to' => '18:00:00']]]);
+check('les créneaux de TF Buddy : regroupés par heures ; les sept jours, toute la journée = sans créneau ; vide = tous les jours',
+    ($crPisto['creneaux'] ?? null) === [['jours' => [6, 7], 'de' => '06:00', 'a' => '18:00']]
+    && socPromoCreneaux([]) === [] && socPromoCreneaux(array_map(static fn ($j) => ['day_of_week' => $j, 'time_from' => '00:00:00', 'time_to' => '23:59:00'], range(1, 7))) === []
+    && socPromoCreneaux([['day_of_week' => 1, 'time_from' => '06:00:00', 'time_to' => '08:00:00'], ['day_of_week' => 5, 'time_from' => '06:00:00', 'time_to' => '12:00:00']])
+        === [['jours' => [1], 'de' => '06:00', 'a' => '08:00'], ['jours' => [5], 'de' => '06:00', 'a' => '12:00']]
+    && socPromoJoursSemaine(['creneaux' => []]) === [1, 2, 3, 4, 5, 6, 7] && socPromoJoursSemaine($crPisto) === [6, 7], json_encode($crPisto['creneaux'] ?? null));
+check('une promotion à créneau ne vaut que ses jours, dans ses dates ; le premier jour où elle vaut',
+    socPromoVautLe($crPisto, '2026-12-19') && socPromoVautLe($crPisto, '2026-12-20') && !socPromoVautLe($crPisto, '2026-12-17')
+    && !socPromoVautLe($crPisto, '2027-10-23') && socPromoPremierJour($crPisto, '2026-12-14', '2026-12-31') === '2026-12-19'
+    && socPromoPremierJour($crPisto, '2026-12-14', '2026-12-18') === null && socPromoVautLe(['du' => null, 'au' => null, 'creneaux' => []], '2026-12-17'));
+check('les créneaux en mots : jours et heures (fr, nl), « du lundi au vendredi », plusieurs créneaux',
+    socPromoCreneauTexte($crPisto, 'fr') === 'samedi et dimanche, de 6 h à 18 h' && socPromoCreneauTexte($crPisto, 'nl') === 'elke zaterdag en zondag, van 6 tot 18 u'
+    && socPromoCreneauTexte(['creneaux' => [['jours' => [1, 2, 3, 4, 5], 'de' => '06:30', 'a' => '11:00']]], 'fr') === 'du lundi au vendredi, de 6 h 30 à 11 h'
+    && socPromoCreneauTexte(['creneaux' => [['jours' => [1, 2, 3, 4, 5], 'de' => '06:30', 'a' => '11:00']]], 'nl') === 'van maandag tot vrijdag, van 6.30 tot 11 u'
+    && socPromoCreneauTexte(['creneaux' => []], 'fr') === 'tous les jours' && socPromoCreneauTexte($crPisto, 'fr', true) === 'samedi et dimanche'
+    && socPromoCreneauTexte(['creneaux' => [['jours' => [1], 'de' => '06:00', 'a' => '08:00'], ['jours' => [5], 'de' => '06:00', 'a' => '12:00']]], 'fr') === 'lundi, de 6 h à 8 h ; vendredi, de 6 h à 12 h',
+    socPromoCreneauTexte($crPisto, 'nl'));
+check('la mention du texte dit les créneaux avant les dates',
+    str_starts_with(sfMention($crPisto, 'Halle', 'fr'), 'Offre valable samedi et dimanche, de 6 h à 18 h, du ')
+    && str_starts_with(sfMention($crPisto, 'Halle', 'nl'), 'Aanbod geldig elke zaterdag en zondag, van 6 tot 18 u, van '), sfMention($crPisto, 'Halle', 'nl'));
+check('le bandeau d’une promotion à créneau : ses jours et ses heures, puis sa fin ; sans créneau, « Tous les jours · jusqu’au … » ; l’année au-delà de six mois',
+    socVaPeriodePromo($crPisto, 'nl', '2026-12-19') === 'Elke zaterdag en zondag · van 6 tot 18 u · tot maandag 18 oktober 2027'
+    && socVaPeriodePromo($crPisto, 'fr', '2026-12-19') === 'Chaque samedi et dimanche · de 6 h à 18 h · jusqu’au lundi 18 octobre 2027'
+    && socVaPeriodePromo(['du' => '2026-10-18', 'au' => '2027-01-31', 'creneaux' => []], 'fr', '2026-12-14') === 'Tous les jours · jusqu’au dimanche 31 janvier'
+    && socVaPeriodePromo(['du' => null, 'au' => null, 'creneaux' => []], 'fr', '2026-12-14') === '',
+    socVaPeriodePromo($crPisto, 'fr', '2026-12-19'));
 // Les noms lus dans TF Buddy, propres (12/12/2026) : « Cougnou - Sucre & Canelle » y porte quatre tabulations à la fin.
 check('un nom de TF Buddy : tabulations, insécables et espaces répétés → un espace, rien d’autre ne change',
     socNomTfb("Cougnou - Sucre & Canelle\t\t\t\t") === 'Cougnou - Sucre & Canelle' && socNomTfb(" Pain\u{00A0}\u{00A0}gris \n") === 'Pain gris'
@@ -4202,6 +4233,52 @@ $var4 = array_values(array_filter($pr4, static fn ($x) => ($x['promotion'] ?? nu
 check('le post en promotion prend un fond et une mise que les variations du produit n’ont pas : choisir la promotion sur l’une d’elles ne retombe pas sur lui',
     $code === 200 && count($var4) === 2 && count($pro4) === 1 && !in_array($fm($pro4[0]), array_map($fm, $var4), true),
     json_encode([$code, array_map(static fn ($x) => $x['cle'] ?? null, $pr4)], JSON_UNESCAPED_UNICODE));
+// Les posts du mois (12/12/2026, maquette consultant_BO panel/docs/maquettes/cm-promos-creneaux-mois, Sam : « Coder la
+// maquette, rajouter nombre de posts sur le mois et la structure (max 12 posts) ») : src/agentmois.php.
+echo "  les posts du mois : événement, rendez-vous, promotions à leurs jours, produits, 12 au plus\n";
+$mDeb = sfAbMoisDebut();
+$mEvJour = date('Y-m-d', strtotime($mDeb . ' +5 days'));
+$mRdv = (int) date('N', strtotime($mDeb . ' +3 days'));
+$mBrief = ['produits' => ['p1', 'p999'], 'promos' => [901], 'rdv' => ['jour' => $mRdv, 'promo' => 901],
+    'evenement' => ['quoi' => 'Dégustation de bûches', 'jour' => $mEvJour, 'de' => '10:00', 'a' => '16:00', 'phrase' => 'Venez goûter https://exemple.be nos bûches #noel @atelier'], 'total' => 40];
+[$code, $mo] = $fr('POST', '/integration/franchise/mois', ['shop' => '4', 'brief' => $mBrief, 'apercu' => false]);
+$mp = $mo['propositions'] ?? [];
+$mJours = array_column($mp, 'jour');
+$mEv = array_values(array_filter($mp, static fn ($x) => $x['genre'] === 'evenement'))[0] ?? [];
+$mParSem = array_count_values(array_map('sfLundi', $mJours));
+$mPlaces = array_column($mo['semaines'] ?? [], 'places', 'lundi');
+check('le mois : de lundi prochain, quatre semaines ; 12 posts au plus (40 demandés → 12) ; un post par jour, dans le quota de chaque semaine',
+    $code === 200 && ($mo['debut'] ?? '') === $mDeb && ($mo['fin'] ?? '') === date('Y-m-d', strtotime($mDeb . ' +27 days')) && count($mo['calendrier'] ?? []) === 28
+    && ($mo['demande'] ?? 0) === 12 && ($mo['max'] ?? 0) === 12 && count($mp) <= 12 && count($mp) >= 1 && count(array_unique($mJours)) === count($mJours)
+    && min($mJours) >= $mDeb && max($mJours) <= $mo['fin'] && array_filter($mParSem, static fn ($n, $l) => $n > ($mPlaces[$l] ?? 0), ARRAY_FILTER_USE_BOTH) === []
+    && ($mo['structure']['total'] ?? -1) === count($mp), json_encode([$code, $mo['error'] ?? null, $mJours, $mo['semaines'] ?? null, $mo['notes'] ?? null], JSON_UNESCAPED_UNICODE));
+check('le mois : l’événement au modèle du community manager, sa phrase composée au serveur (le jour et les heures en néerlandais pour Halle, ni lien, ni # ni @)',
+    ($mEv['modele'] ?? '') === 'fp-evenement-cm' && ($mEv['jour'] ?? '') <= $mEvJour && ($mEv['evenement']['quoi'] ?? '') === 'Dégustation de bûches'
+    && str_contains((string) ($mEv['texte'] ?? ''), 'Dégustation de bûches, ' . socVaJour($mEvJour, 'nl') . ', van 10 tot 16 u.')
+    && !preg_match('/https?:|#noel|@atelier/', (string) ($mEv['texte'] ?? '')) && ($mEv['erreurs'] ?? ['x']) === [] && ($mo['structure']['evenement'] ?? 0) === 1,
+    json_encode($mEv, JSON_UNESCAPED_UNICODE));
+$mPro = array_values(array_filter($mp, static fn ($x) => in_array($x['genre'], ['promotion', 'rdv'], true) && ($x['promotion']['id'] ?? 0) === 901));
+check('le mois : la promotion choisie (901) seulement aux jours où elle vaut ; le rendez-vous de la semaine à son jour ; le produit sans photo ou inconnu est dit',
+    $mPro !== [] && array_filter($mPro, static fn ($x) => $x['jour'] > $jT(12)) === []
+    && array_filter($mp, static fn ($x) => $x['genre'] === 'rdv' && (int) date('N', strtotime($x['jour'])) !== $mRdv) === []
+    && str_contains(implode(' ', $mo['notes'] ?? []), '« p999 »'), json_encode([array_map(static fn ($x) => [$x['jour'], $x['genre'], $x['libelle']], $mp), $mo['notes'] ?? null], JSON_UNESCAPED_UNICODE));
+check('le mois : sans aperçu, rien n’est dessiné ; la structure compte chaque genre', array_filter($mp, static fn ($x) => $x['image'] !== null) === []
+    && array_sum(array_intersect_key($mo['structure'] ?? [], array_flip(['evenement', 'rdv', 'promotion', 'produit']))) === count($mp));
+[$code, $mo2] = $fr('POST', '/integration/franchise/mois', ['shop' => '4', 'brief' => ['evenement' => $mBrief['evenement'], 'total' => 1]]);
+$mE2 = $mo2['propositions'][0] ?? [];
+check('le mois : l’événement dessiné (la façade), puis programmé par le clic : validé par le réseau, son texte tel que relu',
+    $code === 200 && count($mo2['propositions'] ?? []) === 1 && preg_match('#^data:image/jpeg;base64,#', (string) ($mE2['image'] ?? '')) === 1,
+    json_encode([$code, $mo2['error'] ?? null, array_diff_key($mE2, ['image' => 1])], JSON_UNESCAPED_UNICODE));
+[$code, $mPg] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [array_intersect_key($mE2, array_flip(['jour', 'heure', 'modele', 'evenement', 'fond', 'mise']))]]);
+$mPost = socItem('posts', (string) ($mPg['resultats'][0]['id'] ?? '-')) ?? [];
+check('le mois : l’événement programmé (« Chez L’Atelier By Halle : Dégustation de bûches, … ») ; « Créer un post » ne le propose pas',
+    $code === 200 && ($mPg['resultats'][0]['ok'] ?? false) === true && str_contains(json_encode($mPost, JSON_UNESCAPED_UNICODE), 'Dégustation de bûches')
+    && !in_array('fp-evenement-cm', array_column(socTroopModeles(), 'id'), true), json_encode([$code, $mPg], JSON_UNESCAPED_UNICODE));
+[$c1] = $fr('POST', '/integration/franchise/mois', ['shop' => '999', 'brief' => []]);
+[$c2] = $fr('GET', '/integration/franchise/mois', [], ['shop' => '4']);
+[$c3, $mo3] = $fr('POST', '/integration/franchise/mois', ['shop' => '4', 'brief' => ['total' => 3], 'apercu' => false]);
+check('le mois : boutique inconnue 404, GET 405 ; sans produit ni promotion, rien de proposé et c’est dit', $c1 === 404 && $c2 === 405 && $c3 === 200 && ($mo3['propositions'] ?? null) === []
+    && str_contains(implode(' ', $mo3['notes'] ?? []), 'Choisissez des produits'), json_encode([$c1, $c2, $c3, $mo3['notes'] ?? null], JSON_UNESCAPED_UNICODE));
 // Un post par promotion et par bundle (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-chaque-promo, Sam :
 // « si le produit a une ou des promotions ou des bundles, propose une visualisation de chaque ») : quatre au plus par
 // produit, la plus proche d'abord, chacune son fond et sa mise en page.
@@ -5300,7 +5377,7 @@ $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
 [$code, $b] = $fr('GET', '/integration/modeles');
 $mods = array_column($b['modeles'] ?? [], null, 'id');
 check('Troop : les modèles ouverts (sauf celui de Trooper), et ce que chacun demande (un modèle fait d’un post du réseau : sa phrase seulement)', $code === 200
-    && count($mods) === count(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && empty($m['gamme']))) && !isset($mods['fp-trooper']) && !isset($mods['fp-gamme'])
+    && count($mods) === count(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && !sfModeleDuDashboard($m))) && !isset($mods['fp-trooper']) && !isset($mods['fp-gamme']) && !isset($mods['fp-evenement-cm'])
     && ($mods['ftfixe']['champs'] ?? null) === ['pages', 'phrase'] && str_contains((string) ($mods['ftfixe']['visuel'] ?? ''), 'réseau') && $mods['fp-remise']['champs'] === ['pages', 'produit', 'remise', 'du', 'au', 'photo']
     && $mods['fp-remise']['remise'] === ['min' => 10, 'max' => 30] && $mods['fp-offre']['offres'] === ['4+1', '2+1', '1 acheté = 1 offert'] && $mods['fp-evenement']['phrase'] === 90
     && $mods['fp-remise']['periode'] === ['dureeMaxJours' => 14] && str_starts_with($mods['fp-vitrine']['photo'], 'obligatoire'), json_encode($mods['fp-remise'] ?? $b));

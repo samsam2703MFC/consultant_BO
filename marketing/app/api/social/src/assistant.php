@@ -251,7 +251,7 @@ function sfCmPrevus(string $shop, string $du, string $au): array
 function sfCmModeles(bool $avecGamme = false): array
 {
     $r = sfRegles();
-    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ($avecGamme || empty($m['gamme']))
+    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ($avecGamme || !sfModeleDuDashboard($m))
         && ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
         && ($m['photo'] ?? 'catalogue') !== 'upload'));
 }
@@ -310,7 +310,9 @@ function sfCmVersTroop(array $p): array
         // Un post avec une promotion qui offre un autre produit (12/12/2026, maquette promo-cadeau-produit) : sans la photo
         // du cadeau, sans la pastille — deux choix sous le post, allumés par défaut.
         'sans_cadeau' => !empty($p['sansCadeau'] ?? $p['sans_cadeau'] ?? false) ? true : null,
-        'sans_pastille' => !empty($p['sansPastille'] ?? $p['sans_pastille'] ?? false) ? true : null],
+        'sans_pastille' => !empty($p['sansPastille'] ?? $p['sans_pastille'] ?? false) ? true : null,
+        // L'événement du plan du mois (12/12/2026) : ses quatre champs, relus par sfCmEvenement.
+        'evenement' => is_array($p['evenement'] ?? null) ? array_intersect_key($p['evenement'], array_flip(['quoi', 'jour', 'de', 'a', 'phrase'])) : null],
         static fn ($v) => $v !== null && $v !== '');
 }
 
@@ -474,12 +476,17 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $n['promotion'] = ['id' => (int) ($api['id'] ?? 0), 'nom' => (string) ($api['nom'] ?? ''), 'court' => $court,
                 'courtNl' => (string) ($api['courtNl'] ?? '') !== '' ? (string) $api['courtNl'] : $court,
                 'libelle' => (string) ($api['libelle'] ?? ''), 'du' => $api['du'] ?? null, 'au' => $api['au'] ?? null,
+                // Ses créneaux (12/12/2026) : le bandeau et le texte les disent.
+                'creneaux' => (array) ($api['creneaux'] ?? []),
                 // Sur un produit acheté, le cadeau (sfPromoCoteAchat) : son nom, sa phrase, ses produits pour sa photo.
                 'cadeau' => is_array($api['cadeau'] ?? null) ? $api['cadeau'] : null];
             if ($prod === null) { $err[] = 'Une promotion du réseau porte sur un produit : prenez un modèle avec un produit.'; }
             if (in_array($kind, ['remise', 'prix'], true)) { $err[] = 'Ce modèle a sa propre remise : prenez un modèle sans remise pour une promotion du réseau.'; }
             if (!empty($api['au']) && (string) $api['au'] < $jour) { $err[] = 'La promotion « ' . $n['promotion']['nom'] . ' » se termine le ' . sfDate((string) $api['au']) . ', avant ce post.'; }
             if (!empty($api['du']) && (string) $api['du'] > $jour) { $err[] = 'La promotion « ' . $n['promotion']['nom'] . ' » ne commence que le ' . sfDate((string) $api['du']) . '.'; }
+            elseif ((empty($api['au']) || (string) $api['au'] >= $jour) && !socPromoVautLe($api, $jour)) {
+                $err[] = 'La promotion « ' . $n['promotion']['nom'] . ' » ne vaut que ' . socPromoCreneauTexte($api, 'fr') . ' : pas le ' . sfDate($jour) . '.';
+            }
         }
         if ($api !== null && $kind === 'offre') {
             $n['offre'] = $n['promotion']['court'];
@@ -514,6 +521,15 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             if ((strtotime($au) - strtotime($du)) / 86400 + 1 > $dmax) { $au = date('Y-m-d', strtotime($du . ' +' . ($dmax - 1) . ' days')); }
             if ($au < $jour) { $du = $jour; $au = date('Y-m-d', strtotime($jour . ' +' . (min(7, $dmax) - 1) . ' days')); }
             $n['du'] = $du; $n['au'] = $au;
+        }
+        // L'événement du community manager (12/12/2026, maquette cm-promos-creneaux-mois) : la phrase est composée ici
+        // depuis ses champs relus (sfCmEvenement), jamais prise telle quelle.
+        $n['evenement'] = null;
+        if (!empty($tpl['evenementCm'])) {
+            [$ev, $evErr] = sfCmEvenement($p['evenement'] ?? null, $jour, sfLangue($s));
+            $n['evenement'] = $ev;
+            $p['phrase'] = $ev['texte'] ?? '';
+            if ($evErr !== null) { $err[] = $evErr; }
         }
         // La phrase libre.
         if (($libre = (int) ($tpl['free'] ?? 0)) > 0) {
@@ -581,7 +597,7 @@ function sfCmBriefOffre(string $shop, array $brief, string $produit, string $jou
 {
     $promos = $memo['p'][$produit] ??= (sfAbPromos($shop, $produit) ?? []);
     $menus = $memo['m'][$produit] ??= (sfAbMenus($shop, $produit) ?? []);
-    $vaut = static fn ($x) => (empty($x['du']) || (string) $x['du'] <= $jour) && (empty($x['au']) || (string) $x['au'] >= $jour);
+    $vaut = static fn ($x) => socPromoVautLe($x, $jour);   // ses dates et ses créneaux (12/12/2026)
     $id = (int) ($brief['promoId'] ?? 0);
     switch ($brief['promo'] ?? 'non') {
         case 'promotion':
@@ -607,6 +623,62 @@ function sfSansPrix(string $t): string
     $t = (string) preg_replace('/[ \t]*(?:[:,–—-][ \t]*)?(?:(?<!\p{L})(?:à|a|pour|seulement|dès|aan|voor|slechts|maar|vanaf)[ \t]+)?\{prix(?:_promo)?\}[ \t]*(?:€|EUR\b|euros?\b)?/iu', ' ', $t);
     $t = (string) preg_replace('/(?<!\p{L})(?:prix|prijs)[ \t]*:[ \t]*(?=[.,;!?\n]|$)/iu', '', $t);
     return (string) preg_replace(['/[ \t]{2,}/u', '/[ \t]+([.,;])/u', '/([.,;:])[ \t]*[.,;]/u', '/^[ \t]+|[ \t]+$/mu'], [' ', '$1', '$1', ''], $t);
+}
+
+/* --- L'événement du plan du mois (12/12/2026) ------------------------------------------------------------------------
+ *
+ * Sam : « est-ce que tu as un événement spécial ? (input pour créer le visuel) » ; maquette consultant_BO
+ * panel/docs/maquettes/cm-promos-creneaux-mois, « Coder la maquette ». Le franchisé écrit quoi, le jour, les heures et une
+ * phrase ; le serveur les relit (ni lien, ni @, ni #, bornés), écrit le jour et les heures dans la langue de la boutique,
+ * et compose la phrase du post. Ce que le franchisé a écrit reste tel quel (pas de traduction). Le post est validé par le
+ * réseau (le modèle `fp-evenement-cm`).
+ */
+
+const SF_CM_EVENEMENT_QUOI = 60;
+const SF_CM_EVENEMENT_PHRASE = 120;
+
+/** Un texte du franchisé, propre : sans lien, ni compte, ni hashtag, sur une ligne, borné. */
+function sfCmTexteLibre(mixed $v, int $max): string
+{
+    $t = is_string($v) ? $v : '';
+    $t = (string) preg_replace(['#https?://\S+|www\.\S+#iu', '/[@\#]\w+/u', '/[\x00-\x1F\x7F]/u', '/\s+/u'], ['', '', ' ', ' '], $t);
+    return trim(mb_substr(trim($t), 0, $max));
+}
+
+/** Le jour et les heures d'un événement en mots : « samedi 19 décembre, de 10 h à 16 h », « zaterdag 19 december, van 10 tot 16 u ». */
+function sfCmEvenementQuand(array $ev, string $L): string
+{
+    $j = socVaJour((string) $ev['jour'], $L);
+    $de = (string) ($ev['de'] ?? ''); $a = (string) ($ev['a'] ?? '');
+    $h = match (true) {
+        $de !== '' && $a !== '' => $L === 'nl' ? 'van ' . socPromoHeure($de, 'nl') . ' tot ' . socPromoHeure($a, 'nl') . ' u' : 'de ' . socPromoHeure($de, 'fr') . ' à ' . socPromoHeure($a, 'fr'),
+        $de !== '' => $L === 'nl' ? 'vanaf ' . socPromoHeure($de, 'nl') . ' u' : 'dès ' . socPromoHeure($de, 'fr'),
+        default => '',
+    };
+    return $j . ($h !== '' ? ', ' . $h : '');
+}
+
+/**
+ * Les champs d'un événement relus : [{quoi, jour, de, a, phrase, quand, texte}, erreur ou null]. `$jourPost` : le jour du
+ * post (l'événement tombe ce jour-là ou après) ; `$L` : la langue de la boutique.
+ */
+function sfCmEvenement(mixed $v, string $jourPost, string $L): array
+{
+    $v = is_array($v) ? $v : [];
+    $quoi = sfCmTexteLibre($v['quoi'] ?? null, SF_CM_EVENEMENT_QUOI);
+    $jour = is_string($v['jour'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v['jour']) && date('Y-m-d', (int) strtotime($v['jour'])) === $v['jour'] ? $v['jour'] : '';
+    $heure = static fn ($x): string => is_string($x) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $x) ? $x : '';
+    $de = $heure($v['de'] ?? null); $a = $heure($v['a'] ?? null);
+    if ($de === '' || ($a !== '' && $a <= $de)) { $a = $de === '' ? '' : ($a > $de ? $a : ''); }
+    if ($de === '') { $a = ''; }
+    $phrase = sfCmTexteLibre($v['phrase'] ?? null, SF_CM_EVENEMENT_PHRASE);
+    if ($quoi === '') { return [null, 'Dites ce qu’est l’événement (une dégustation, une animation…).']; }
+    if ($jour === '') { return [null, 'Donnez le jour de l’événement.']; }
+    if ($jour < $jourPost) { return [null, 'L’événement du ' . sfDate($jour) . ' tombe avant ce post.']; }
+    $ev = ['quoi' => $quoi, 'jour' => $jour, 'de' => $de ?: null, 'a' => $a ?: null, 'phrase' => $phrase ?: null];
+    $ev['quand'] = sfCmEvenementQuand($ev, $L);
+    $ev['texte'] = sfPoint($quoi . ', ' . $ev['quand']) . ($phrase !== '' ? ' ' . sfPoint($phrase) : '');
+    return [$ev, null];
 }
 
 /**

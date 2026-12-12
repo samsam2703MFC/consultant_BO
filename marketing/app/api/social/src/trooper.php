@@ -273,7 +273,7 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
             'pourquoi' => 'Promotion du réseau valable chez vous ' . $quand . ' : ' . trim((string) $x['libelle']) . '.', 'du' => $du, 'au' => $au,
             'produits' => array_map('socTrProduit', array_slice(socTrTrier($ps), 0, 6)),
             'offre' => ['genre' => 'promotion', 'id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'libelle' => (string) $x['libelle'], 'court' => (string) ($x['court'] ?? ''),
-                'du' => $du, 'au' => $au, 'mention' => sfMention($x, $nomBoutique, 'fr'), 'mentionNl' => sfMention($x, $nomBoutique, 'nl')],
+                'du' => $du, 'au' => $au, 'creneaux' => (array) ($x['creneaux'] ?? []), 'mention' => sfMention($x, $nomBoutique, 'fr'), 'mentionNl' => sfMention($x, $nomBoutique, 'nl')],
             'gabarits' => ['produit-4x5', 'reseau', 'annonce-4x5'], 'postType' => 'Produit', 'score' => !$enCours ? 74 : ($fin !== null && $fin <= 10 ? 100 - $fin : 92)];
     }
     $n = count($out);

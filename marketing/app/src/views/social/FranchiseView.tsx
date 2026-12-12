@@ -69,6 +69,8 @@ interface Modele {
   trooper?: boolean
   /** « La gamme » (fp-gamme) : les posts prêts du dashboard seulement (api/social/src/agentboutique.php). */
   gamme?: boolean
+  /** L'événement du community manager (fp-evenement-cm) : le plan du mois du dashboard seulement (api/social/src/agentmois.php). */
+  evenementCm?: boolean
 }
 interface Exemple {
   product: Produit | null
@@ -135,6 +137,7 @@ function resume(tpl: Modele): string {
   const out: string[] = []
   if (tpl.trooper) return 'Trooper propose posts, visuels et textes · la boutique choisit'
   if (tpl.gamme) return 'deux ou trois produits d’une gamme ou d’une campagne · posts prêts du dashboard'
+  if (tpl.evenementCm) return 'l’événement écrit par le franchisé dans le brief du mois, sur la façade · plan du mois du dashboard'
   // Modèle créé depuis un post du réseau : visuel et texte figés, seule la date (et une phrase, si ouverte) change.
   if (tpl.visual?.style === 'fixe') return ['visuel du réseau', +(tpl.free ?? 0) > 0 ? `phrase de ${tpl.free} car. max` : 'date et heure seulement'].join(' · ')
   if (tpl.product === 'choix') out.push('produit de son catalogue')

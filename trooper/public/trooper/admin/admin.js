@@ -217,6 +217,65 @@
             <p class="aide" style="margin:10px 0 0">En live : une demande que Troop traite maintenant. Le budget est le montré (le réel est dans Budget).</p>`
             : '<p class="vide">Aucune boutique n\'a parlé à Troop ce mois-ci.</p>'}</div>`;
     },
+    // « Consommation » et « Bilan des agents » (12/12/2026, Sam : « la consommation en jetons et en euros de chaque agent,
+    // répartie dans chaque magasin, pour voir la rentabilité de chacun et qui utilise » ; « le bilan, c'est surtout qui
+    // utilise quoi » ; « un graphique des jetons sur les 12 dernières semaines glissantes, à ligne fine »). Lues à part
+    // (GET ?conso=1&periode=…, src/consommation.php), gardées par période.
+    consommation() {
+      const c = CO.lu(CO.p.consommation); if (!c) return '<h1>Consommation</h1><p class="vide">Chargement…</p>';
+      const enJ = CO.unite === 'jetons', v = x => enJ ? x.jetons : x.euros, f = x => enJ ? CO.jetons(x) : euros(x);
+      const cel = {}; c.conso.forEach(x => { (cel[x.agent] = cel[x.agent] || {})[x.magasin] = x; });
+      const ags = c.agents.filter(a => a.poste || cel[a.id]);
+      const mags = c.magasins, tot = { euros: 0, jetons: 0 }; c.conso.forEach(x => { tot.euros += x.euros; tot.jetons += x.jetons; });
+      const somme = (a, k) => Object.values(cel[a] || {}).reduce((n, x) => n + x[k], 0);
+      const col = m => c.conso.filter(x => x.magasin === m).reduce((n, x) => n + v(x), 0);
+      const ligne = a => { const xs = mags.map(m => (cel[a.id] || {})[m.cle]), max = Math.max(0, ...xs.map(x => x ? v(x) : 0));
+        return `<tr><td class="nw">${esc(a.nom)}</td>${xs.map(x => !x || !v(x) ? '<td class="d zero">—</td>' : `<td class="d${v(x) === max ? ' fort' : ''}" title="${esc(CO.jetons(x.jetons))} jetons · ${euros(x.euros)}">${f(v(x))}</td>`).join('')}
+          ${somme(a.id, 'euros') || somme(a.id, 'jetons') ? `<td class="d tot">${f(enJ ? somme(a.id, 'jetons') : somme(a.id, 'euros'))}</td>` : '<td class="d zero">—</td>'}<td class="d doux">${enJ ? euros(somme(a.id, 'euros')) : CO.jetons(somme(a.id, 'jetons'))}</td></tr>`; };
+      const pers = c.personnes;
+      return `<div class="co-tete"><h1>Consommation</h1>${CO.seg('consommation', ['mois', 'mois_dernier', '30j'])}
+          <div class="seg">${[['euros', '€'], ['jetons', 'Jetons']].map(([k, n]) => `<button data-cu="${k}" class="${CO.unite === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+        <p class="aide"><b class="noir">${euros(tot.euros)}</b> · ${CO.jetons(tot.jetons)} jetons · ${esc(c.periode.nom.toLowerCase())} — coût réel (Claude, voix ElevenLabs, pub des boutiques), hors coefficient montré aux magasins.</p>
+        <div class="carte defile"><h2>Par agent et par magasin</h2>
+          <table class="grille co-tab"><thead><tr><th>Agent</th>${mags.map(m => `<th class="d">${esc(m.nom)}</th>`).join('')}<th class="d">Total</th><th class="d">${enJ ? '€' : 'Jetons'}</th></tr></thead>
+          <tbody>${ags.map(ligne).join('')}</tbody>
+          <tfoot><tr><td>Total</td>${mags.map(m => `<td class="d">${col(m.cle) ? f(col(m.cle)) : '—'}</td>`).join('')}<td class="d">${f(enJ ? tot.jetons : tot.euros)}</td><td class="d doux">${enJ ? euros(tot.euros) : CO.jetons(tot.jetons)}</td></tr></tfoot></table>
+          <p class="aide" style="margin:10px 0 0">En gras, le magasin où l'agent coûte le plus. « Réseau » : ce qui ne vient pas d'un magasin seul (toi, un consultant de plusieurs magasins, les rapports et les missions). Survol d'une case : jetons et euros.</p></div>
+        <div class="carte defile"><h2>Qui l'utilise</h2>${pers.length ? `<table class="grille"><thead><tr><th>Personne</th><th>Profil</th><th>Magasins</th><th class="d">Questions</th><th class="d">Jetons</th><th class="d">Coût</th></tr></thead>
+          <tbody>${pers.map(p => `<tr><td>${esc(p.nom)}</td><td class="doux">${esc(CO.profil(p.profil))}</td><td class="doux">${p.magasins.length ? esc(p.magasins.join(' · ')) : '—'}</td>
+            <td class="d">${p.total || '—'}</td><td class="d">${CO.jetons(p.jetons)}</td><td class="d tot">${euros(p.euros)}</td></tr>`).join('')}</tbody></table>`
+          : '<p class="vide">Personne n\'a utilisé les agents sur cette période.</p>'}</div>`;
+    },
+    bilan() {
+      const c = CO.lu(CO.p.bilan); if (!c) return '<h1>Bilan des agents</h1><p class="vide">Chargement…</p>';
+      const sem = c.semaines, fins = sem.fins.map(d => d.slice(8, 10) + '/' + d.slice(5, 7));
+      const ags = c.agents.filter(a => a.poste || sem.agents[a.id] || c.personnes.some(p => p.questions[a.id]));
+      const cols = c.agents.filter(a => c.personnes.some(p => p.questions[a.id]));
+      const pers = c.personnes.filter(p => p.total);
+      const somme = sem.jetons.reduce((n, x) => n + x, 0), d4 = sem.jetons.slice(-4).reduce((n, x) => n + x, 0), a4 = sem.jetons.slice(-8, -4).reduce((n, x) => n + x, 0);
+      const ev = a4 ? Math.round((d4 - a4) / a4 * 100) : null;
+      const maxA = CO.rond(Math.max(1, ...ags.map(a => Math.max(...((sem.agents[a.id] || {}).jetons || [0])))));
+      const surtout = a => { const l = pers.filter(p => p.questions[a.id]).sort((x, y) => y.questions[a.id] - x.questions[a.id]).slice(0, 2);
+        return l.length ? 'Surtout : ' + l.map(p => `<span class="nw">${esc(CO.court(p.nom))} ${p.questions[a.id]}</span>`).join(' · ') : 'Personne sur la période'; };
+      return `<div class="co-tete"><h1>Bilan des agents</h1>${CO.seg('bilan', ['mois', 'mois_dernier', '90j'])}</div>
+        <p class="aide">Qui utilise quel agent, et ce que les agents consomment en jetons sur les ${sem.jetons.length} dernières semaines glissantes.</p>
+        <div class="carte defile"><h2>Qui utilise quoi</h2><p class="aide">Questions posées à chaque agent, par personne (${esc(c.periode.nom.toLowerCase())}) ; en gras, l'agent qu'elle sollicite le plus.</p>
+          ${pers.length ? `<table class="grille co-tab co-mat"><thead><tr><th>Personne</th>${cols.map(a => `<th class="d" title="${esc(a.nom)}">${esc(CO.COURT[a.id] || a.nom)}</th>`).join('')}<th class="d">Total</th><th class="d">Coût</th></tr></thead>
+            <tbody>${pers.map(p => { const max = Math.max(...cols.map(a => p.questions[a.id] || 0));
+              return `<tr><td>${esc(p.nom)}<small>${esc(CO.profil(p.profil))}${p.magasins.length ? ' · ' + esc(p.magasins.join(' · ')) : ''}</small></td>${cols.map(a => { const n = p.questions[a.id] || 0;
+                return n ? `<td class="d${n === max ? ' fort' : ''}">${n}</td>` : '<td class="d zero">—</td>'; }).join('')}<td class="d tot">${p.total}</td><td class="d tot">${euros(p.euros)}</td></tr>`; }).join('')}</tbody>
+            <tfoot><tr><td>Total</td>${cols.map(a => `<td class="d">${pers.reduce((n, p) => n + (p.questions[a.id] || 0), 0)}</td>`).join('')}<td class="d">${pers.reduce((n, p) => n + p.total, 0)}</td><td class="d">${euros(pers.reduce((n, p) => n + p.euros, 0))}</td></tr></tfoot></table>`
+            : '<p class="vide">Aucune question sur cette période.</p>'}</div>
+        <div class="carte"><h2>Jetons, ${sem.jetons.length} dernières semaines glissantes</h2>
+          <p class="aide">Tous les agents ; chaque point compte 7 jours, le dernier finit aujourd'hui. Sur ${sem.jetons.length} semaines : <b class="noir">${CO.jetons(somme)} jetons</b> (${euros(sem.euros.reduce((n, x) => n + x, 0))})${ev === null ? '' : ` · 4 dernières semaines ${ev >= 0 ? '+' : ''}${ev} % face aux 4 d'avant`}. Survol : les 7 jours et leur chiffre.</p>
+          ${CO.ligne(sem.jetons, fins, 1180, 230, CO.rond(Math.max(1, ...sem.jetons)), true, sem.euros)}</div>
+        <h2 class="co-sous">Par agent, à la même échelle</h2>
+        <div class="co-grille">${ags.map(a => { const s = sem.agents[a.id] || { jetons: sem.jetons.map(() => 0), euros: 0 };
+          return `<div class="carte co-agent"><div class="co-nom">${esc(a.nom)}</div>${CO.ligne(s.jetons, fins, 260, 120, maxA, false)}
+            <div class="co-pied"><span>${CO.jetons(s.jetons.reduce((n, x) => n + x, 0))} jetons</span><span class="doux">${euros(s.euros)}</span></div>
+            <div class="co-qui">${surtout(a)}</div></div>`; }).join('')}</div>
+        <p class="aide">Chaque petit graphique : les jetons de l'agent sur les ${sem.jetons.length} semaines, puis ce qu'il a coûté sur ces semaines. Les questions de l'Assistant IA du dashboard ne disent pas quel agent a répondu : elles ont leur ligne.</p>`;
+    },
     activite() {
       const a = S.activite || [];
       return `<h1>Activité</h1><p class="aide">Les dernières questions des consultants et des franchisés.</p>
@@ -226,6 +285,54 @@
     },
   };
 
+
+  // --- « Consommation » et « Bilan des agents » : la lecture (par période) et les morceaux
+  const CO = {
+    p: { consommation: 'mois', bilan: 'mois' }, unite: 'euros', cache: {}, enCours: {},
+    COURT: { 'assistant-direction': 'Direction', 'specialiste-marketing': 'Marketing', 'controle-qualite': 'Qualité', recruteur: 'R.H.', 'directeur-financier': 'Finance',
+      'community-manager': 'Community', 'specialiste-vente': 'Vente', 'assistant-technique': 'Technique', 'animateur-reseau': 'Animation', acheteur: 'Achat',
+      'responsable-production': 'Production', formateur: 'Formation', troop: 'Troop', magasins: 'Assistant IA' },
+    lu(periode) {
+      const c = CO.cache[periode];
+      if (!c || Date.now() - c.t > 120000) CO.charger(periode);
+      return c ? c.d : null;
+    },
+    async charger(periode) {
+      if (CO.enCours[periode]) return; CO.enCours[periode] = true;
+      try {
+        const r = await fetch('../api/admin.php?conso=1&periode=' + encodeURIComponent(periode), { headers: { Accept: 'application/json' } });
+        if (r.status === 401) { connexion(); return; }
+        if (!r.ok) { toast('Consommation : HTTP ' + r.status); return; }
+        CO.cache[periode] = { t: Date.now(), d: await r.json() };
+        if ((section === 'consommation' || section === 'bilan') && !posteId() && CO.p[section] === periode) $('#corps').innerHTML = SECTIONS[section]();
+      } catch (e) { /* le réseau reviendra à la prochaine ouverture */ } finally { CO.enCours[periode] = false; }
+    },
+    seg: (sec, cles) => `<div class="seg">${cles.map(k => `<button data-cp="${sec}:${k}" class="${CO.p[sec] === k ? 'on' : ''}">${{ mois: 'Ce mois', mois_dernier: 'Mois dernier', '30j': '30 jours', '90j': '90 jours' }[k]}</button>`).join('')}</div>`,
+    profil: p => p === 'boutiques' ? 'Magasins' : (S.acces.noms_profils[p] || p),
+    court: n => String(n).split(' ').slice(0, 2).join(' '),
+    jetons: (v, axe) => { v = +v || 0; const n = (x, d) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: d }).format(x);
+      return v >= 1e6 ? n(v / 1e6, axe ? 2 : 1) + ' M' : v >= 1e3 ? n(v / 1e3, 0) + ' k' : n(v, 0); },
+    rond(v) { const p = Math.pow(10, Math.floor(Math.log10(v * 1.1))); for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= v * 1.1) return k * p; return 10 * p; },
+    // Une ligne fine (1,5 px), un fond très léger, les 7 jours au survol ; le dernier point plein, avec son chiffre.
+    ligne(vals, fins, W, H, vmax, grand, eur) {
+      const gl = grand ? 46 : 36, top = 16, pb = 18, pw = W - gl - (grand ? 18 : 10), ph = H - pb - top, n = vals.length;
+      const X = k => gl + pw * k / Math.max(1, n - 1), Y = v => top + ph - ph * v / vmax, f = x => x.toFixed(1);
+      const bulle = k => `7 jours au ${fins[k]} : ${CO.jetons(vals[k])} jetons${eur ? ' · ' + euros(eur[k]) : ''}`;
+      const pts = vals.map((v, k) => f(X(k)) + ',' + f(Y(v))).join(' ');
+      return `<svg class="co-svg" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="img" aria-label="Jetons par semaine">
+        ${[0, vmax / 2, vmax].map(t => `<line x1="${gl}" x2="${gl + pw}" y1="${f(Y(t))}" y2="${f(Y(t))}" class="${t ? 'g' : 'g0'}"/><text x="${gl - 6}" y="${f(Y(t) + 3)}" text-anchor="end" class="ax">${t ? CO.jetons(t, true) : 0}</text>`).join('')}
+        <polygon points="${f(X(0))},${f(Y(0))} ${pts} ${f(X(n - 1))},${f(Y(0))}" class="aire"/><polyline points="${pts}" class="trait"/>
+        ${vals.map((v, k) => `${grand || k === n - 1 ? `<circle cx="${f(X(k))}" cy="${f(Y(v))}" r="${k === n - 1 ? 3 : 2}" class="${k === n - 1 ? 'pt der' : 'pt'}"/>` : ''}
+          <rect x="${f(X(k) - pw / (2 * Math.max(1, n - 1)))}" y="${top}" width="${f(pw / Math.max(1, n - 1))}" height="${ph}" class="zone"><title>${esc(bulle(k))}</title></rect>
+          ${grand || k === 0 || k === n - 1 ? `<text x="${f(X(k))}" y="${H - 4}" text-anchor="${grand ? 'middle' : k ? 'end' : 'start'}" class="ax">${fins[k]}</text>` : ''}`).join('')}
+        <text x="${f(X(n - 1))}" y="${f(Y(vals[n - 1]) - 8)}" text-anchor="end" class="ax fort">${CO.jetons(vals[n - 1])}</text></svg>`;
+    },
+  };
+  document.addEventListener('click', e => {
+    const p = e.target.closest('[data-cp]'), u = e.target.closest('[data-cu]');
+    if (p) { const [sec, k] = p.dataset.cp.split(':'); CO.p[sec] = k; if (section === sec) $('#corps').innerHTML = SECTIONS[sec](); }
+    if (u) { CO.unite = u.dataset.cu; if (section === 'consommation') $('#corps').innerHTML = SECTIONS.consommation(); }
+  });
 
   // --- « En direct » : les morceaux et la relecture
   let D = null, edMinuterie = null;

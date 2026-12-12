@@ -226,7 +226,7 @@ function socTroopModeles(): array
     foreach (sfModeles(true) as $t) {
         // Le modèle de Trooper n'a pas de visuel à dessiner par le serveur : il ne se prend pas de l'extérieur ; « La gamme »
         // (fp-gamme) ne sert qu'aux posts prêts du dashboard.
-        if (!empty($t['trooper']) || !empty($t['gamme'])) { continue; }
+        if (!empty($t['trooper']) || sfModeleDuDashboard($t)) { continue; }
         $kind = (string) ($t['promo']['kind'] ?? 'aucune');
         $fixe = ($t['visual']['style'] ?? '') === 'fixe';
         $out[] = ['id' => (string) $t['id'], 'nom' => (string) ($t['name'] ?? ''), 'description' => (string) ($t['description'] ?? ''), 'type' => (string) ($t['type'] ?? ''),

@@ -51,7 +51,7 @@ const SF_AB_APERCU = 540;   // la largeur de l'aperçu rendu au cockpit (le post
 
 function sfAbRoute(string $method, string $path): ?array
 {
-    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options|illustrations)$#', $path, $m)) { return null; }
+    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options|illustrations|mois)$#', $path, $m)) { return null; }
     socInstall();
     sfJetonServiceExige();
     $lecture = in_array($m[1], ['calendrier', 'produits', 'pub-options', 'illustrations'], true);
@@ -68,6 +68,8 @@ function sfAbRoute(string $method, string $path): ?array
         'apercus' => sfAbApercuPost($shop, $b),
         'pub-options' => sfAbPub($shop),
         'illustrations' => sfAbIllustrations($shop, (string) ($_GET['produit'] ?? '')),
+        // Les posts du mois (12/12/2026, src/agentmois.php).
+        'mois' => sfAbMois($shop, $b),
     }];
 }
 
@@ -306,7 +308,8 @@ function sfAbProgrammer(string $shop, array $b): array
 {
     $liste = array_values(array_filter((array) ($b['propositions'] ?? []), 'is_array'));
     if (!$liste) { throw new HttpError(422, 'Aucun post à programmer.'); }
-    if (count($liste) > SF_CM_POSTS_MAX) { throw new HttpError(422, SF_CM_POSTS_MAX . ' posts au plus.'); }
+    // Le lot du mois (12/12/2026, src/agentmois.php) : douze posts au plus.
+    if (count($liste) > SF_AB_MOIS_MAX) { throw new HttpError(422, SF_AB_MOIS_MAX . ' posts au plus.'); }
     $jours = array_map(static fn ($p) => (string) ($p['jour'] ?? ''), $liste);
     foreach ($jours as $j) { if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $j) || date('Y-m-d', (int) strtotime($j)) !== $j) { throw new HttpError(422, 'Jour invalide (AAAA-MM-JJ).'); } }
     if (count(array_unique($jours)) !== count($jours)) { throw new HttpError(422, 'Un post par jour : deux propositions portent le même jour.'); }
@@ -600,6 +603,8 @@ function sfAbProduits(string $shop): array
         $l = array_values(array_filter(sfPromotionsDe($shop, $parId[$id], $uniques), static fn ($x) => empty($x['au']) || (string) $x['au'] >= $auj));
         return array_map(static fn ($x) => ['id' => (int) $x['id'], 'type' => (string) $x['type'], 'nom' => (string) $x['nom'], 'court' => (string) ($x['court'] ?: $x['nom']),
             'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'portee' => (string) $x['portee'],
+            // Ses créneaux (12/12/2026, maquette cm-promos-creneaux-mois) : les jours (1 = lundi … 7) et les heures, et en mots.
+            'creneaux' => (array) ($x['creneaux'] ?? []), 'jours' => socPromoJoursSemaine($x), 'quand' => socPromoCreneauTexte($x, 'fr'),
             // Le cadeau d'une promotion dite sur un produit acheté (12/12/2026, maquette promo-cadeau-produit) : son nom, sa phrase.
             'cadeau' => is_array($x['cadeau'] ?? null) ? ['nom' => (string) $x['cadeau']['nom'], 'phrase' => (string) $x['cadeau']['phrase']] : null], $l);
     };
@@ -932,8 +937,9 @@ function sfAbPrets(string $shop, array $b): array
                 if ($liste === null) { $promosLues = false; }
                 $valent = [];
                 foreach ($liste ?? [] as $x) {
-                    $j = max($jour, (string) ($x['du'] ?: $jour));
-                    if ($j > $fin || (!empty($x['au']) && (string) $x['au'] < $j)) { continue; }
+                    // le premier jour où elle vaut, ses créneaux compris (12/12/2026)
+                    $j = socPromoPremierJour($x, $jour, $fin);
+                    if ($j === null) { continue; }
                     $valent[] = [$j, $x];
                 }
                 usort($valent, static fn ($a, $b) => strcmp($a[0], $b[0]));

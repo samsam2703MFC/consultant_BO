@@ -1386,6 +1386,7 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/posts/propositions') { return wr_assistant_posts_propositions(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/programmer') { return wr_assistant_posts_programmer(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/prets') { return wr_assistant_posts_prets(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/mois') { return wr_assistant_posts_mois(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/apercu') { return wr_assistant_posts_apercu(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/briefs') { return wr_assistant_posts_briefs(); }   // enregistrer ou supprimer un modèle de brief du magasin (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/voix') { return wr_assistant_voix(); }

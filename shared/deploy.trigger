@@ -723,3 +723,5 @@
 2026-12-12T16:57:53Z Visites, lot 3 : deux tablettes sur la même visite, la fin de l'une ne fait plus oublier l'autre et la transcription attend celle qui enregistre encore (Sam, « Corrige les deux tablettes sur la même visite », 12/12/2026)
 2026-12-12T17:08:51Z Connexion commune : un consultant déjà connecté qui ouvre le Marketing depuis le cockpit n'est plus redemandé (POST /acces/ticket, échange du ticket au jeton de service) (Sam, 12/12/2026)
 2026-12-12T17:18:48Z Assistant IA : « Tout ce qui est lié » toujours ouvert sous chaque produit des posts, l'année sur une date d'une autre année (Sam, 12/12/2026)
+2026-12-12T18:31:15Z Troop, back office : Consommation (jetons et euros de chaque agent, par magasin) et Bilan des agents (qui utilise quoi, jetons des 12 dernières semaines glissantes) (Sam, 12/12/2026)
+2026-12-12T18:34:52Z Assistant IA : le community manager s'ouvre sur les promotions en cours et leurs créneaux, et propose les posts du mois (5 questions, structure du mois, 12 posts au plus) (Sam, 12/12/2026)
