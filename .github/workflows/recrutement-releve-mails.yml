@@ -1,0 +1,32 @@
+name: Relever les e-mails
+
+# La relève de « ↻ Rafraîchir » lancée sur le serveur (tools/releve-mails.php, par stdin), puis le
+# diagnostic des réponses des agences (lecture seule). Nombres seulement.
+
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: recrutement
+
+jobs:
+  releve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Relever puis compter
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          source tools/ci/acces-ssh.sh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
+          echo "— Relève —"
+          $SSH 'php -f /dev/stdin' < tools/releve-mails.php
+          echo "— Boîte et base (lecture seule) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-agences-mails.php
