@@ -176,8 +176,11 @@ function connexionAllerCible(string $vers): string
     if ($cible === null || empty($cible['url'])) { return $page . '?choix=1'; }
     $url = (string) $cible['url'];
     connexionPdo()->prepare('UPDATE erp_comptes SET dernier_portail = ? WHERE id = ?')->execute([$vers, $id['compteId']]);
+    // Le Recrutement et le Marketing tiennent leur propre session : toujours un ticket. Les autres portails sont des pages
+    // du cockpit : sur le même hôte, le cookie erp_s suffit.
     $h = parse_url($url, PHP_URL_HOST);
-    if (!is_string($h) || strtolower($h) === preg_replace('/:\d+$/', '', erpc_hote())) { return $url; }
+    $memeHote = !is_string($h) || strtolower($h) === preg_replace('/:\d+$/', '', erpc_hote());
+    if ($memeHote && !in_array($vers, ['recrutement', 'marketing'], true)) { return $url; }
     $t = erpc_ticket_creer(connexionPdo(), $id['compteId'], (int) $id['compte']['session_expire']);
     return $url . (str_contains($url, '?') ? '&' : '?') . 'erp_ticket=' . $t;
 }
