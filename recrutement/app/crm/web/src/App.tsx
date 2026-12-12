@@ -3070,7 +3070,9 @@ export default function App() {
   /** Ce qui empêche de valider l'étape EN COURS du candidat ouvert : cases
    *  requises non cochées, délai pas écoulé. '' = rien. */
   // Guides → règles du parcours : journée test (bloc 10 validé) et ouverture (attestation, équipe formée).
-  const quoiGuides: 'examen' | 'ouverture' | null = mStage ? (/\bexamen\b|journ[ée]e test/i.test(mStage.name) ? 'examen' : /^\s*ouverture\b/i.test(mStage.name) ? 'ouverture' : null) : null
+  // La règle « formation » vaut pour la PREMIÈRE étape dont le nom contient le mot « formation » (gd_etape côté serveur).
+  const etapeFormation = s.stages.findIndex((st) => /\bformation\b/i.test(st.name))
+  const quoiGuides: 'examen' | 'formation' | 'ouverture' | null = mStage ? (/\bexamen\b|journ[ée]e test/i.test(mStage.name) ? 'examen' : /^\s*ouverture\b/i.test(mStage.name) ? 'ouverture' : cd && etapeFormation >= 0 && csidx === etapeFormation ? 'formation' : null) : null
   const nomGuides = cd && quoiGuides && !cd.closed ? cd.name : ''
   useEffect(() => {
     if (!nomGuides) { setEtatGuides(null); return }

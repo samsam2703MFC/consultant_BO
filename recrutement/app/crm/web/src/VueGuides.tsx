@@ -369,7 +369,7 @@ function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlas
     if (r.d?.ok) onMaj(); else onFlash(false, `Impossible : ${r.erreur}`)
   }
   const nomEtape = (i: number | null) => (i != null && stages[i] ? `Étape ${i + 1} « ${stages[i].name} »` : null)
-  const exam = nomEtape(v.etapes.examen), ouv = nomEtape(v.etapes.ouverture)
+  const exam = nomEtape(v.etapes.examen), ouv = nomEtape(v.etapes.ouverture), form = nomEtape(v.etapes.formation ?? null)
   const renouv = async (prospect: string, item: string, titre: string) => {
     if (!window.confirm(`Noter « ${titre} » renouvelée aujourd’hui pour ${prospect} ?`)) return
     const r = await noterRecyclage(prospect, item)
@@ -385,6 +385,7 @@ function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlas
           {[
             { k: 'examen' as const, txt: <><b style={{ fontWeight: 400 }}>{exam ?? 'Étape « Journée test & examen »'}</b> : la valider exige le bloc 10 « Mise en route · examen » validé et signé, ses compétences bloquantes réussies</>, manque: !exam },
             { k: 'theorique' as const, txt: <><b style={{ fontWeight: 400 }}>{exam ?? 'Étape « Journée test & examen »'}</b> : la valider exige aussi l’examen théorique réussi (questions du portail de formation, passé dans l’application du candidat)</>, manque: !exam },
+            { k: 'formation' as const, txt: <><b style={{ fontWeight: 400 }}>{form ?? 'Étape « Formation »'}</b> : la valider exige chaque bloc de formation d’avant l’ouverture validé et signé par son formateur, ses compétences bloquantes réussies</>, manque: !form },
             { k: 'ouverture' as const, txt: <><b style={{ fontWeight: 400 }}>{ouv ?? 'Étape « Ouverture »'}</b> : grisée tant que l’attestation de fin de formation n’est pas délivrée (toutes les compétences bloquantes réussies)</>, manque: !ouv },
             { k: 'equipe' as const, txt: <><b style={{ fontWeight: 400 }}>Équipe formée</b> : l’ouverture attend aussi que chaque collaborateur ait validé son plan de formation</>, manque: !ouv },
           ].map((x) => (
@@ -462,9 +463,14 @@ function Theorique({ d, onMaj, onFlash }: { d: GdDossier; onMaj: () => void; onF
 }
 
 /** La règle des étapes du parcours (fiche) : la raison qui grise « Valider l'étape », sinon null. */
-export function raisonGuides(etat: { regles: { examen: boolean; theorique?: boolean; ouverture: boolean; equipe: boolean }; examen: { valideLe: string; reussi: boolean }; theorique?: { ouvert: boolean; reussi: boolean; aRefaire: string[]; banque: boolean }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } } | null,
-  quoi: 'examen' | 'ouverture'): string | null {
+export function raisonGuides(etat: { regles: { examen: boolean; theorique?: boolean; formation?: boolean; ouverture: boolean; equipe: boolean }; examen: { valideLe: string; reussi: boolean }; theorique?: { ouvert: boolean; reussi: boolean; aRefaire: string[]; banque: boolean }; formation?: { requis: number; valides: number; manque: number[] }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } } | null,
+  quoi: 'examen' | 'formation' | 'ouverture'): string | null {
   if (!etat) return null
+  // Formation (client, 12 déc. 2026) : chaque bloc d'avant l'ouverture validé et signé par son formateur.
+  if (quoi === 'formation' && etat.regles.formation !== false && etat.formation && etat.formation.requis > 0 && etat.formation.valides < etat.formation.requis) {
+    const m = etat.formation.manque
+    return `Blocs de formation d’avant l’ouverture : ${etat.formation.valides}/${etat.formation.requis} validés${m.length ? ` (${m.length > 1 ? 'blocs' : 'bloc'} ${m.join(', ')} à valider et signer par le formateur)` : ''}.`
+  }
   if (quoi === 'examen' && etat.regles.examen) {
     if (!etat.examen.valideLe) return 'Le bloc 10 (mise en route · examen) n’est pas encore validé et signé par le formateur.'
     if (!etat.examen.reussi) return 'Une compétence bloquante du bloc 10 n’est pas réussie : examen à refaire.'

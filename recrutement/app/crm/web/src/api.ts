@@ -3164,7 +3164,7 @@ export type GdDossier = {
   formateurs: GdFormateur[]; formation: { complet: boolean; manque: string[]; valides: number }
   examen: { valideLe: string; reussi: boolean; rates: number }; theorique?: GdTheorique; equipe: GdEquipier[]
 }
-export type GdRegles = { examen: boolean; theorique?: boolean; ouverture: boolean; equipe: boolean }
+export type GdRegles = { examen: boolean; theorique?: boolean; formation?: boolean; ouverture: boolean; equipe: boolean }
 /** L'examen théorique (lib/examens.php) : ouvert par le consultant, essais, thèmes à refaire. */
 export type GdTheorique = { ouvert: boolean; reussi: boolean; reussiLe: string; aRefaire: string[]; essaisFaits: number; essais: number; banque: boolean }
 export type ExmPassage = { id: number; mode: 'entrainement' | 'final'; essai: number; theme: string | null; debut: string; fin: string | null; reussi: boolean | null
@@ -3174,11 +3174,11 @@ export const ouvrirExamen = (prospect: string, fermer = false) => agJson<{ ok: b
 export const essaiExamen = (prospect: string) => agJson<{ ok: boolean }>('/examens/essai', 'POST', { prospect })
 export type GdRenouv = { prospect: string; email: string; item: string; titre: string; bloc: number; mois: number; derniere: string; echeance: string; jours: number; formateur: string }
 export type GdVue = {
-  dossiers: GdDossier[]; regles: GdRegles; etapes: { dip: number | null; signature: number | null; examen: number | null; ouverture: number | null }
+  dossiers: GdDossier[]; regles: GdRegles; etapes: { dip: number | null; signature: number | null; examen: number | null; formation?: number | null; ouverture: number | null }
   guide: GdSection[]; guideSource?: GuidesSource; aTrancher: string[]; modele: string[]; renouvellements: GdRenouv[]
   qui: Record<GdQui, [string, string]>; profils: Record<FmtProfil, [string, string]>
 }
-export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boolean; rates: number }; theorique?: GdTheorique; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } }
+export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boolean; rates: number }; theorique?: GdTheorique; formation?: { requis: number; valides: number; manque: number[] }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } }
 export const lireGuides = () => agJson<GdVue>('/guides')
 export const lireEtatGuides = (prospect: string) => agJson<GdEtat>(`/guides/etat?prospect=${encodeURIComponent(prospect)}`)
 export const lireGuideHtml = async (prospect: string, lang: string) => {

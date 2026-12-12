@@ -10,7 +10,9 @@
  * Tables : crm_gd_equipe (les collaborateurs du franchisé et la validation de leur plan),
  * crm_gd_recyclages (renouvellements faits), crm_gd_rappels (rappels envoyés).
  * Réglages : guide_preouverture (sections et points, JSON ; absent = GD_SECTIONS_DEFAUT),
- * guides_regles {examen, ouverture, equipe} (les règles du parcours : toutes vraies par défaut).
+ * guides_regles {examen, theorique, formation, ouverture, equipe} (les règles du parcours : toutes vraies par défaut).
+ * « formation » (client, 12 déc. 2026 : « Bloquer la validation ») : l'étape « Formation » attend chaque bloc d'avant
+ * l'ouverture (un point de phase « pre ») validé et signé, ses points bloquants de cette phase réussis — gd_etat → formation.
  *
  * Depuis le lot 4b de la fusion « Manuel du réseau » (06/11/2026), les sections et points du Guide pré-ouverture
  * s'éditent dans le Cockpit › Formation (Manuel du réseau › Pré-ouverture) : gd_guide() les y lit ; le réglage local
@@ -101,7 +103,7 @@ const GD_SECTIONS_DEFAUT = [
     ]],
 ];
 
-const GD_REGLES_DEFAUT = ['examen' => true, 'theorique' => true, 'ouverture' => true, 'equipe' => true];
+const GD_REGLES_DEFAUT = ['examen' => true, 'theorique' => true, 'formation' => true, 'ouverture' => true, 'equipe' => true];
 
 function gd_schema(): void
 {
@@ -523,13 +525,27 @@ function gd_etat(string $prospect): array
         }
         $ex['reussi'] = $ok;
     }
+    // Les blocs d'avant l'ouverture (un point de phase « pre ») : validés et signés, leurs points bloquants « pre » réussis.
+    $fo = ['requis' => 0, 'valides' => 0, 'manque' => []];
+    foreach (fmt_blocs() as $b) {
+        $pre = array_values(array_filter($b['items'], fn ($it) => ($it['phase'] ?? 'pre') === 'pre'));
+        if (!$pre) continue;
+        $fo['requis']++;
+        $v = $vals[$b['n']] ?? null;
+        $ok = $v && (string) ($v['valide_le'] ?? '') !== '';
+        if ($ok) foreach ($pre as $it) {
+            $r = (array) ($v['items'][$it['id']] ?? []);
+            if (fmt_bloq_de($r, $it) && fmt_etat_point($r) !== 'acquis') { $ok = false; break; }
+        }
+        if ($ok) $fo['valides']++; else $fo['manque'][] = (int) $b['n'];
+    }
     $et = fmt_etat_formation($prospect, $vals);
     $eq = gd_equipe($prospect);
     $nv = count(array_filter($eq, fn ($x) => $x['valideLe'] !== ''));
     require_once __DIR__ . '/examens.php';
     $th = exm_etat($prospect);
     return ['regles' => gd_regles(), 'examen' => $ex, 'theorique' => ['ouvert' => $th['ouvert'], 'reussi' => $th['reussi'], 'reussiLe' => $th['reussiLe'], 'aRefaire' => $th['aRefaire'],
-        'essaisFaits' => $th['essaisFaits'], 'essais' => $th['essais'], 'banque' => $th['banque']], 'attestation' => ['complet' => $et['complet'], 'manque' => $et['manque']],
+        'essaisFaits' => $th['essaisFaits'], 'essais' => $th['essais'], 'banque' => $th['banque']], 'formation' => $fo, 'attestation' => ['complet' => $et['complet'], 'manque' => $et['manque']],
         'equipe' => ['n' => count($eq), 'valides' => $nv]];
 }
 
@@ -625,7 +641,7 @@ function gd_dossiers(): array
             'examen' => $etat['examen'], 'theorique' => $etat['theorique'], 'equipe' => gd_equipe($nom),
         ];
     }
-    return ['dossiers' => $out, 'regles' => gd_regles(), 'etapes' => ['dip' => $dip, 'signature' => $sig, 'examen' => gd_etape('/\bexamen\b|journ[ée]e test/i'), 'ouverture' => gd_etape('/^\s*ouverture\b/i')]];
+    return ['dossiers' => $out, 'regles' => gd_regles(), 'etapes' => ['dip' => $dip, 'signature' => $sig, 'examen' => gd_etape('/\bexamen\b|journ[ée]e test/i'), 'formation' => gd_etape('/\bformation\b/i'), 'ouverture' => gd_etape('/^\s*ouverture\b/i')]];
 }
 
 /* ---------------- pack de signature ---------------- */
