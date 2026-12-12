@@ -252,7 +252,7 @@ function amSchema(): array
     $txt = ['type' => 'string'];
     return [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts', 'affiche'],
+        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts', 'affiche', 'produits'],
         'properties' => [
             'titre' => $txt,
             'resume' => $txt,
@@ -282,6 +282,11 @@ function amSchema(): array
             // que l'affiche annonce. Il ne la dessine pas ici. « aucune » pour toute autre question.
             'affiche' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['format', 'demande'],
                 'properties' => ['format' => ['type' => 'string', 'enum' => ['aucune', 'a4', 'a3', 'a1']], 'demande' => $txt]],
+            // Les produits que le franchisé nomme pour ses posts (12/12/2026, maquette posts-autres-produits : « le dire à
+            // l'agent ») : ses mots, tels quels ; le serveur les cherche dans le webshop du magasin (agpComprendre), rien
+            // d'inventé. Le prix : « inchange » sauf s'il le demande. Vide pour toute autre question.
+            'produits' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['noms', 'prix'],
+                'properties' => ['noms' => ['type' => 'array', 'items' => $txt], 'prix' => ['type' => 'string', 'enum' => ['inchange', 'avec', 'sans']]]],
         ],
     ];
 }
@@ -1179,6 +1184,7 @@ function wr_assistant_magasin(): array
     if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur'], 'question' => $qid, 'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []); }
     $posts = amPostsDemandes($r['reponse'], $agent, $sid);
     $affiche = agaAnnonce($r['reponse'], $agent);
+    $produits = amProduitsDemandes($r['reponse'], $agent, $sid);
     $reponse = amReponseDe($r['reponse'], $agent);
     $reponse['sansReponse'] = !empty($reponse['sansReponse']);
     $reponse['visuels'] = aiaVisuels($demandes, $sid, $qid);
@@ -1186,10 +1192,11 @@ function wr_assistant_magasin(): array
     $avec = !empty($r['outils']) ? ' · outils : ' . implode(', ', array_unique($r['outils'])) : '';
     $qui = ($passe !== null ? $passe['de']['nom'] . ' → ' : '') . $agent['nom'];
     if (function_exists('journalAdd')) { journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (' . $qui . ') : « ' . mb_substr($q, 0, 120) . ' »' . $avec); }
-    // `passe`, `posts` (09/12/2026), `affiche` (10/12/2026) : des champs en plus ; un onglet du navigateur pas rechargé les ignore.
+    // `passe`, `posts` (09/12/2026), `affiche` (10/12/2026), `produits` (12/12/2026) : des champs en plus ; un onglet du
+    // navigateur pas rechargé les ignore.
     return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $agent['id'],
         'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []) + ($posts !== null ? ['posts' => $posts] : [])
-        + ($affiche !== null ? ['affiche' => $affiche] : []);
+        + ($affiche !== null ? ['affiche' => $affiche] : []) + ($produits !== null ? ['produits' => $produits] : []);
 }
 
 /**
@@ -1252,7 +1259,7 @@ function amReponseDe(array $reponse, array $agent): array
         $P[] = $p;
     }
     $reponse['priorites'] = $P;
-    unset($reponse['autrePoste'], $reponse['posts'], $reponse['affiche']);
+    unset($reponse['autrePoste'], $reponse['posts'], $reponse['affiche'], $reponse['produits']);
     return $reponse;
 }
 
@@ -1273,6 +1280,23 @@ function amPostsDemandes(array $reponse, array $agent, int $sid, ?callable $http
     $jours = agpJours($c['calendrier'], min($n, $c['postsMax']));
     return ['jours' => $jours, 'idee' => $idee, 'demandes' => $n,
         'raison' => $jours === [] ? 'Plus de place dans les trois semaines qui viennent : le quota de posts du réseau est atteint.' : (count($jours) < $n ? 'Il ne reste que ' . count($jours) . ' place(s) dans les trois semaines qui viennent.' : null)];
+}
+
+/**
+ * « Des posts sur les croissants et les couques, sans prix » (12/12/2026, maquette posts-autres-produits, après 3 et 4) :
+ * le community manager seul ; les noms qu'il a compris sont cherchés dans la gamme, les campagnes et le webshop du magasin
+ * (agpComprendre). null : rien de nommé, ou un autre agent.
+ */
+function amProduitsDemandes(array $reponse, array $agent, int $sid, ?callable $http = null): ?array
+{
+    if (($agent['id'] ?? '') !== 'community-manager' || !is_array($reponse['produits'] ?? null)) { return null; }
+    $noms = array_values(array_filter(array_map(static fn ($v) => is_string($v) ? mb_substr(trim($v), 0, 60) : '', array_slice((array) ($reponse['produits']['noms'] ?? []), 0, 8)), static fn ($v) => $v !== ''));
+    $prix = (string) ($reponse['produits']['prix'] ?? 'inchange');
+    if ($noms === []) { return null; }
+    [$code, $d] = agpProduits($sid, $http);
+    if ($code !== 200) { return ['lu' => false, 'raison' => (string) ($d['error'] ?? 'Les produits du magasin ne se lisent pas pour l’instant.'), 'termes' => [], 'ids' => [], 'gammes' => [],
+        'sansPrix' => $prix === 'sans' ? true : ($prix === 'avec' ? false : null)]; }
+    return ['lu' => true] + agpComprendre($d, $noms) + ['sansPrix' => $prix === 'sans' ? true : ($prix === 'avec' ? false : null)];
 }
 
 /** GET /assistant/coachs → les coachs réglés, leurs valeurs de départ, les axes et les niveaux ; le catalogue des KPI lus

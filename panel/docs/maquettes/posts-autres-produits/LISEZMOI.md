@@ -58,3 +58,29 @@ prix, variations, posts prêts, calendrier, « Programmer ».
 3. **Le réseau** : un produit hors gamme et campagne peut-il être mis en avant librement, ou faut-il la validation du
    réseau comme pour « Créer un post » ?
 4. **Le brief** (« Les produits ») : même ouverture (meilleures ventes, catégories, chercher) ?
+
+## Code (12/12/2026, Sam : « code liste, chat et brief et mets en ligne »)
+
+| Geste | Capture |
+|---|---|
+| La liste : la gamme cochée, « Un autre produit » ouvert, vos 6 meilleures ventes d'un clic, les catégories, chercher | `code-1-un-autre-produit.png` |
+| Une catégorie ouverte, les plus vendus d'abord ; « Toute la catégorie » = 1 post « La gamme » avec ses 3 plus vendus | `code-2-une-categorie.png` |
+| Le chat : « les croissants et les couques, sans prix » → cochés à droite, prix éteint, « Créer les 7 posts » | `code-3-par-le-chat.png` |
+| Le chat : « le pain » → l'agent demande (les trois plus vendus, « Toute la catégorie »), ce qui était coché reste | `code-4-l-agent-demande.png` |
+| Le brief : « Les produits » avec la gamme du moment, les meilleures ventes, une catégorie, « Choisissez pour moi » | `code-5-brief-produits.png` |
+
+- **Marketing** (`marketing/app/api/social/src/agentboutique.php`) : sources `webshop` (`sfAbWebshop`, groupes de
+  catégorie ; catalogue v5 avec `groupe`), ventes 28 jours (`sfAbVentes`, `/shops/{s}/statistics/sales/product-category-groups`,
+  gardées 6 h), `meilleures` (`sfAbMeilleures`), `gammes` à `…/prets` ; le brief sans produit prend aussi les meilleures ventes.
+- **Relais** (`panel/src/assistant_posts.php`) : `rang`, `nombre`, `meilleures` passent ; `gammes` part (lisibles, trois au
+  plus) ; `agpMots`, `agpComprendre` (à égalité entre deux catégories : pas de « Toute la catégorie »).
+- **Modèle** (`panel/src/assistant_magasin.php`, `assistant_agents.php`) : `produits {noms, prix}` à la fin d'`amSchema`,
+  `amProduitsDemandes` ; la consigne au community manager dans `agtCadre`.
+- **Écran** (`dashboard.js`, `dashboard.css`) : `ipvAutre`, `ipvChatBloc`, `ipvTout`, `ipvChercher`, `ipvChatAppliquer` ;
+  `iaProduitsRecu`, `iaProduitsFil`, `iaProduitChoisir` ; la question « Les produits » du brief (`iabIdsSource`, `.iab-sec`).
+- **Tests** : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php`, recette du Social
+  (`marketing/app/api/social/bin/tests.php`). Gestes au banc (le vrai `agpComprendre` sur les produits du banc) :
+
+      node panel/docs/maquettes/posts-autres-produits/capturer-code.cjs <banc>
+
+- **Pas encore vu en ligne** : le vrai Marketing et ses lectures de TF Buddy (ventes), le vrai modèle qui remplit `produits`.

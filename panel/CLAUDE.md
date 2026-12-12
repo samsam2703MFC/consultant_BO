@@ -1034,6 +1034,22 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     jours d'un menu ne se vérifient pas (route pas publique) ; son prix est relu à chaque aperçu. « Créer un post » des
     Réseaux sociaux garde sa remise tapée. Gestes au banc : `node docs/maquettes/posts-promos-tfb/capturer-code.cjs <banc>
     <rendus>`, captures `code-1..5-*.png`.
+    **Un autre produit : le webshop du magasin, par la liste, le chat et le brief** (12/12/2026, Sam : « si c'est en web
+    shop c'est dans la gamme », « code liste, chat et brief et mets en ligne » ; maquette `docs/maquettes/posts-autres-produits`) :
+    les produits **au webshop du magasin** se mettent en avant comme ceux de la gamme (pas de validation de plus ; les
+    règles de « Créer un post » restent). Le Marketing les rend en sources `type: webshop` (une par groupe de catégorie,
+    `nombre`, chaque produit son `rang` de vente sur 28 jours, lu par l'API de TF Buddy et gardé 6 h ; `meilleures` : les
+    plus vendus) et accepte `gammes` à `…/prets` (trois au plus : un post « La gamme » avec les 3 plus vendus d'une
+    catégorie entière). **La liste** : sous la gamme, « Un autre produit » (vos 6 meilleures ventes d'un clic, les
+    catégories, « Chercher un produit… », « Toute la catégorie » ; par défaut seuls la gamme et les campagnes sont cochés).
+    **Le chat** : le modèle remplit `produits {noms, prix: inchange|avec|sans}` (ajouté à la FIN d'`amSchema`, community
+    manager seulement) ; le serveur rapproche les noms des produits du magasin (`amProduitsDemandes`, `agpComprendre` :
+    même nom, sinon tous les mots, les plus vendus d'abord ; rien d'inventé) et rend `produits` : trouvés (cochés à droite,
+    « Demandés dans le chat »), à choisir (plus de trois : les trois plus vendus et « Toute la catégorie », sauf si deux
+    catégories sont à égalité) ou introuvables ; une réponse qui ne coche rien garde ce que le chat avait coché. **Le
+    brief** : « Les produits » a la même ouverture (la gamme du moment, vos meilleures ventes, une catégorie — ses 12 plus
+    vendus —, « Choisissez pour moi » : la gamme et les meilleures ventes ; ou l'écrire en bas : le chat l'ajoute au brief).
+    Gestes au banc : `node docs/maquettes/posts-autres-produits/capturer-code.cjs <banc>`, captures `code-1..5-*.png`.
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc
