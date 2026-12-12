@@ -123,7 +123,8 @@ function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro
         ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => $propre($rec, '/api')],
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => '/formation/'],
         ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $propre($cockpit)],
-        ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Troop et les agents des magasins',         'url' => $propre($tro) ?? '/trooper/'],
+        // Le back office de Troop (12/12/2026, Sam : « le back office de Agents doit être le back office par Trooper »).
+        ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Le back office de Troop et des agents',    'url' => ($propre($tro) ?? '/trooper/') . 'admin/'],
         // Le portail des commerciaux B2B (12/12/2026, Sam : « sa propre colonne » dans la matrice des accès).
         ['cle' => 'commercial',  'nom' => 'Commercial',  'role' => 'Les commerciaux B2B sur le terrain',       'url' => '/commercial/'],
     ];

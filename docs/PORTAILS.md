@@ -11,7 +11,7 @@ AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste dérou
 | Recrutement | `recrutement/` (le CRM ; son dépôt `atelier-espace-candidat` jusqu'au 12/12/2026) | `rec_api_url` d'`erp_cles` sans `/api` |
 | Formation | `formation/` (ce dépôt) | `/formation/` |
 | Pilotage | le cockpit (`consultant/`, `panel/`, `shared/`…) | `cockpitUrl` de la configuration |
-| Agents IA | `trooper/` (Troop, ses agents) | `tro_url` d'`erp_cles`, sinon `/trooper/` |
+| Agents IA | `trooper/` (le back office de Troop, 12/12/2026) | `tro_url` d'`erp_cles`, sinon `/trooper/`, + `admin/` |
 | Commercial | `commercial/` (ce dépôt) | `/commercial/` |
 
 - **Formation est un portail à part dans ce dépôt** : son code (`formation/`), ses tables (`for_`), sa page `/formation/` et
@@ -21,7 +21,11 @@ AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste dérou
 - **Le sélecteur** : `shared/public/assets/js/portails.js` + `css/portails.css`, copiés tels quels dans
   `formation/public/formation/` (Formation sert ses fichiers depuis son dossier) — `php shared/bin/tests_portails.php`
   vérifie les adresses (`accesPortailsDe`, `shared/src/acces.php`) et que les copies sont identiques. Le CRM a son
-  équivalent React (`Portails.tsx`), au même dessin. Pas encore posé : l'application Marketing (`marketing/app/`) et Troop.
+  équivalent React (`Portails.tsx`), au même dessin. Aussi copiés dans `trooper/public/trooper/admin/` (le back office de
+  Troop, API du cockpit `../../consulant_bo/api/cockpit`) ; le Commercial les charge par son alias `/commercial/assets/`. La
+  garde (`garde.js`) est copiée dans `formation/public/formation/` : `../assets/` ne mène nulle part sous `/formation/` (la page
+  restait ouverte, sans sélecteur). Pas encore posé : l'application Marketing (`marketing/app/`, servie par l'adresse IP,
+  pas encore branchée sur la connexion commune).
 - Le Recrutement vit dans ce dépôt depuis le 12/12/2026 (`recrutement/`, avec l'historique de son ancien dépôt), comme une
   application à part : il garde son API, ses tables `crm_`, sa livraison (`recrutement-deploy.yml`) et ses adresses.
 - Conception : `docs/superpowers/specs/2026-12-12-selecteur-portails-design.md`.

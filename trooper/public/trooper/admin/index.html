@@ -8,6 +8,7 @@
 <title>Troop · Back office</title>
 <link rel="icon" type="image/png" sizes="32x32" href="../troop-32.png">
 <link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="portails.css">
 </head>
 <body>
 <header class="barre">
@@ -16,6 +17,9 @@
 </header>
 <div class="cadre">
   <nav id="menu" class="menu rail" aria-label="Sections">
+    <!-- Le sélecteur des portails (12/12/2026) : le back office de Troop est le portail « Agents IA ». Les adresses viennent
+         de l'API du cockpit (/consulant_bo, le chemin que Troop lit déjà : TROOPER_COCKPIT_CHEMIN), session erp_s. -->
+    <div class="portails" data-portails="agents"></div>
     <span class="groupe">Qui</span>
     <button data-s="acces" class="on">Accès</button>
     <button data-s="personnes">Personnes</button>
@@ -36,6 +40,7 @@
   <main id="corps" class="corps"><p class="vide">Chargement…</p></main>
 </div>
 <div id="toast" class="toast" role="status"></div>
+<script src="portails.js" data-api="../../consulant_bo/api/cockpit"></script>
 <script src="admin.js" defer></script>
 </body>
 </html>

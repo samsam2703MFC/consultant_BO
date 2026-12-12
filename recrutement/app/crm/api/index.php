@@ -3793,7 +3793,7 @@ function crm_portails_de(string $cockpit, string $mar, string $tro): array
         ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => './'],
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => $origine ? $origine . '/formation/' : null],
         ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $pil],
-        ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Troop et les agents des magasins',         'url' => $propre($tro) ?? ($origine ? $origine . '/trooper/' : null)],
+        ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Le back office de Troop et des agents',         'url' => ($u = $propre($tro) ?? ($origine ? $origine . '/trooper/' : null)) ? $u . 'admin/' : null],   // le back office de Troop (12/12/2026)
         ['cle' => 'commercial',  'nom' => 'Commercial',  'role' => 'Les commerciaux B2B sur le terrain',       'url' => $origine ? $origine . '/commercial/' : null],
     ];
 }

@@ -95,7 +95,8 @@
       + '<button type="button" class="cx-lien" data-act="fermer" aria-label="Fermer">✕</button></div>'
       + (f.nouveau ? '' : '<p class="cx-sous" style="margin:6px 0 0">' + esc((ETATS[f.etat] || ETATS.actif)[0]) + ' · dernière connexion : ' + esc(quand(f.derniereConnexion)) + '</p>')
       + '<form data-form="fiche" novalidate><label>Prénom et nom</label><input type="text" name="nom" value="' + esc(f.nom) + '" autocomplete="off" required />'
-      + '<label>Téléphone (mobile)</label><div class="cx-tel"><span class="cx-pays"><small>BE</small> +32</span><input type="tel" name="telephone" value="' + esc(String(f.telephone || '').replace(/^\+32/, '')) + '" placeholder="470 12 34 56" required /></div>'
+      + '<label>Téléphone (mobile)</label><div class="cx-tel">' + listePays(paysDe(f.telephone) || '+32')
+      + '<input type="tel" name="telephone" value="' + esc(national(f.telephone)) + '" placeholder="470 12 34 56" required /></div>'
       + '<label>E-mail (facultatif)</label><input type="email" name="email" value="' + esc(f.email) + '" title="Relie le compte du CRM de même adresse." />'
       + '<label>Accès aux portails</label><div class="mx-grille">'
       + ps.map(function (p) { return opt(p.cle, p.nom, f.portails.indexOf(p.cle) >= 0, 'f-portail'); }).join('')
@@ -106,6 +107,20 @@
         + '<button type="button" class="btn btn--ghost btn--sm" data-act="sms"' + (f.actif ? '' : ' disabled') + '>Envoyer un SMS de connexion</button>')
       + '<button type="submit" class="btn btn--primary btn--sm"' + (S.occupe ? ' disabled' : '') + '>' + (f.nouveau ? 'Ajouter et envoyer le SMS' : 'Enregistrer') + '</button></div></div></form></div></div>';
   }
+
+  /** L'indicatif devant le champ (12/12/2026, Sam : « les numéros de téléphone sont +32 ou +48 »). */
+  var PAYS = [['+32', 'BE'], ['+48', 'PL']];
+  function listePays(choisi) {
+    return '<select class="cx-pays" name="pays" aria-label="Indicatif du pays">' + PAYS.map(function (p) {
+      return '<option value="' + p[0] + '"' + (p[0] === choisi ? ' selected' : '') + '>' + p[1] + ' ' + p[0] + '</option>';
+    }).join('') + '</select>';
+  }
+  function paysDe(t) {
+    var c = String(t || '').replace(/\s/g, '');
+    for (var i = 0; i < PAYS.length; i++) { if (c.indexOf(PAYS[i][0]) === 0) { return PAYS[i][0]; } }
+    return null;
+  }
+  function national(t) { var c = String(t || '').trim(); return paysDe(c) ? c.replace(/^\+\d{2}\s*/, '') : c; }
 
   function compteDe(id) { return S.d.comptes.filter(function (c) { return String(c.id) === String(id); })[0]; }
   function ecrire(chemin, corps, msg, methode) {
@@ -120,8 +135,9 @@
     var f = app.querySelector('form[data-form=fiche]');
     if (!f) { return; }
     S.fiche.nom = f.nom.value; S.fiche.email = f.email.value;
-    var t = f.telephone.value.trim();   // la case « +32 » est devant : « 470 12 34 56 » vaut +32…
-    S.fiche.telephone = /^(\+|0)/.test(t) || !t ? t : '+32' + t;
+    // L'indicatif choisi devant le champ (+32 ou +48) : « 470 12 34 56 » avec BE vaut +32… ; un « + » tapé garde le sien.
+    var t = f.telephone.value.trim(), pays = f.pays.value === '+48' ? '+48' : '+32';
+    S.fiche.telephone = !t || /^\+/.test(t) ? t : (/^00/.test(t) ? '+' + t.slice(2) : pays + t.replace(/^0/, ''));
   }
 
   app.addEventListener('input', function (e) { if (e.target.matches('[data-q]')) { S.q = e.target.value; rendre(); } });

@@ -5,6 +5,8 @@
 .cx-pays { flex: 0 0 86px; height: 42px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center;
   justify-content: center; font-size: 14px; color: var(--ink); gap: 6px; background: #fff; }
 .cx-pays small { color: var(--muted); font-size: 12px; }
+select.cx-pays { padding: 0 8px; cursor: pointer; font-family: inherit; text-align-last: center; }
+select.cx-pays:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 1px; }
 .cx-tel input { flex: 1; min-width: 0; height: 42px; font-size: 15px; letter-spacing: .03em; }
 .cx-btn { width: 100%; justify-content: center; height: 42px; margin-top: 18px; }
 .cx-note { font-size: 11.5px; color: var(--muted); margin-top: 16px; line-height: 1.5; }
