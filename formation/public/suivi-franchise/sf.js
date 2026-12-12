@@ -1,0 +1,323 @@
+/* Le Suivi franchisé (12/12/2026) — le noyau de la page /suivi-franchise/ : window.SF.
+ *
+ * Une page autonome du siège (garde.js, data-siege="1"), sans compilation ni framework, au design system du cockpit
+ * (ds.css, sf.css). Son API est à côté d'elle : api/cockpit/formation/suivi-franchise/… (formation/src/suivi_franchise/).
+ * Aucune adresse écrite ici : le CRM, le cockpit et le portail Formation sont lus dans GET /config.
+ *
+ * Démarrage : le jeton ?de= signé par le CRM est relayé à GET /qui (l'API pose alors le cookie sf_qui), puis retiré de
+ * l'adresse ; sans identité vérifiée ⇒ « Ouvrez le Suivi franchisé depuis le CRM. » ; puis GET /config : migration 008
+ * absente ⇒ « … attend la migration des tables (008). » ; sf.actif ≠ '1' ⇒ « … n'est pas encore en service. » (aucune
+ * autre route appelée) ; sinon le rail et l'écran de l'adresse (#vue?cle=val, défaut #dossiers).
+ *
+ * Chaque fichier d'écran (ecr-*.js, chargé après celui-ci) s'enregistre : SF.vue('dossiers', params => { … }).
+ * Un écran pose son en-tête (SF.entete), remplit #page, puis ses gestionnaires dans SF.ACT (boutons data-a="nom",
+ * listes data-c="nom" ; remis à zéro à chaque écran). data-a="aller" data-v="dossier?id=3" change d'écran.
+ */
+(function () {
+  'use strict';
+  const API = 'api/cockpit/formation/suivi-franchise';
+  const $ = id => document.getElementById(id);
+
+  /* --- utilitaires --------------------------------------------------------------------------------------------- */
+  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const ymd = d => /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+  /** AAAA-MM-JJ… → JJ/MM/AAAA (« — » sans date). */
+  const fD = d => { const m = ymd(d); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; };
+  /** AAAA-MM-JJ… → JJ/MM. */
+  const fDc = d => { const m = ymd(d); return m ? `${m[3]}/${m[2]}` : '—'; };
+  /** Jours d'aujourd'hui à la date (négatif = passée) ; null sans date. */
+  const jours = d => {
+    const m = ymd(d);
+    if (!m) return null;
+    const n = new Date();
+    return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+  };
+  /** « J-12 » avant la date, « J » le jour même, « J+3 » après. */
+  const fJ = d => { const n = jours(d); return n === null ? '—' : n > 0 ? 'J-' + n : n === 0 ? 'J' : 'J+' + (-n); };
+
+  /* --- l'API --------------------------------------------------------------------------------------------------- */
+  const PAGE_AU_LIEU = 'Le serveur a renvoyé une page au lieu des données (session expirée ou mauvaise adresse) : rechargez la page.';
+  // Les trois états de la page : une route qui les rend, une fois la page démarrée, remplace l'écran par l'état.
+  const ETATS = {
+    identite: 'Ouvrez le Suivi franchisé depuis le CRM.',
+    inactif: 'Le Suivi franchisé n’est pas encore en service.',
+    migration: 'Le Suivi franchisé attend la migration des tables (008).',
+  };
+  function erreur(message, status, code) { const e = new Error(message); e.status = status; e.code = code; return e; }
+
+  /** Appelle l'API ; rend le JSON, ou rejette une Error {status, code (le champ `error`), data}. */
+  function api(method, chemin, corps) {
+    const h = { Accept: 'application/json' };
+    if (corps !== undefined) h['Content-Type'] = 'application/json';
+    return fetch(API + chemin, { method, credentials: 'same-origin', headers: h, body: corps !== undefined ? JSON.stringify(corps) : undefined })
+      .catch(() => { throw erreur('Le cockpit ne répond pas : vérifiez la connexion, puis réessayez.', 0, 'reseau'); })
+      .then(r => r.text().then(t => {
+        let j = {};
+        if (t.trim()) {
+          try { j = JSON.parse(t); } catch (x) { throw erreur(/^\s*</.test(t) ? PAGE_AU_LIEU : 'Réponse illisible du serveur (HTTP ' + r.status + ').', r.status, 'illisible'); }
+        }
+        if (r.ok) return j;
+        const e = j && j.error;
+        const code = typeof e === 'string' ? e : (e && e.code) || '';
+        const m = ETATS[code] || j.message || (typeof e === 'string' ? e : e && e.message) || j.erreur || 'HTTP ' + r.status;
+        const err = erreur(m, r.status, code);
+        err.data = j;
+        if (PRET && ETATS[code]) etat(code);
+        throw err;
+      }));
+  }
+  /** L'adresse absolue d'un fichier servi par l'API (PDF, pièce). */
+  const url = chemin => new URL(API + chemin, location.href).href;
+
+  /* --- messages, fenêtres -------------------------------------------------------------------------------------- */
+  function toast(msg, ko) {
+    const d = document.createElement('div');
+    d.className = 'toast' + (ko ? ' ko' : '');
+    d.setAttribute('role', ko ? 'alert' : 'status');
+    d.textContent = msg;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), ko ? 7000 : 3500);
+  }
+
+  const PILE = [];   // les fenêtres ouvertes, la dernière au-dessus
+  /**
+   * Une fenêtre : {titre, corps (HTML, déjà échappé, ou un nœud), actions: [{txt, a, primaire?, danger?}], large?,
+   * surFermer?}. `a` = 'fermer', ou une fonction (fenêtre, bouton) ; si elle rend une promesse, le bouton attend.
+   * Rend {el, fermer}. Échap ferme la fenêtre du dessus seulement ; un clic sur le voile la ferme aussi.
+   */
+  function modale(o) {
+    const m = document.createElement('div');
+    m.className = 'modal';
+    const actions = o.actions && o.actions.length ? o.actions : [{ txt: 'Fermer', a: 'fermer' }];
+    m.innerHTML = `<div class="modal__box${o.large ? ' modal__box--large' : ''}" role="dialog" aria-modal="true">${o.titre ? `<h3>${esc(o.titre)}</h3>` : ''}`
+      + `<div class="modal__corps"></div><div class="modal__actions">${actions.map((x, i) =>
+        `<button type="button" class="btn${x.primaire ? ' btn--primary' : ''}${x.danger ? ' confirm__danger' : ''}" data-i="${i}">${esc(x.txt)}</button>`).join('')}</div></div>`;
+    const corps = m.querySelector('.modal__corps');
+    if (o.corps instanceof Node) corps.appendChild(o.corps); else corps.innerHTML = o.corps || '';
+    const f = { el: m, fermer };
+    function fermer() {
+      if (!m.isConnected) return;
+      m.remove();
+      const i = PILE.indexOf(f);
+      if (i >= 0) PILE.splice(i, 1);
+      if (o.surFermer) o.surFermer();
+    }
+    m.addEventListener('click', e => {
+      if (e.target === m) { fermer(); return; }
+      const b = e.target.closest('.modal__actions [data-i]');
+      if (!b || b.closest('.modal') !== m) return;
+      const x = actions[+b.dataset.i];
+      if (!x.a || x.a === 'fermer') { fermer(); return; }
+      const r = x.a(f, b);
+      if (r && typeof r.then === 'function') {
+        b.disabled = true; b.classList.add('is-busy');
+        r.then(() => {}, e2 => toast(e2.message || String(e2), true)).then(() => { b.disabled = false; b.classList.remove('is-busy'); });
+      }
+    });
+    document.body.appendChild(m);
+    PILE.push(f);
+    const focus = m.querySelector('input, select, textarea') || m.querySelector('.btn--primary, .confirm__danger') || m.querySelector('.btn');
+    if (focus) focus.focus();
+    return f;
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && PILE.length) { e.preventDefault(); PILE[PILE.length - 1].fermer(); }
+  });
+
+  /** Une question oui / non : rend une promesse vraie si l'on confirme. */
+  function confirmer(texte, o) {
+    o = o || {};
+    return new Promise(res => {
+      let oui = false;
+      modale({
+        corps: `<p class="sf-question">${esc(texte)}</p>`,
+        actions: [{ txt: 'Annuler', a: 'fermer' }, { txt: o.ok || 'Confirmer', primaire: !o.danger, danger: !!o.danger, a: f => { oui = true; f.fermer(); } }],
+        surFermer: () => res(oui),
+      });
+    });
+  }
+
+  /* --- en-tête, écrans, routage -------------------------------------------------------------------------------- */
+  function entete(kicker, titre, actionsHtml) {
+    $('kicker').textContent = kicker || '';
+    $('titre').textContent = titre || '';
+    $('actions').innerHTML = actionsHtml || '';
+    document.title = (titre || 'Suivi franchisé') + (titre && titre !== 'Suivi franchisé' ? ' — Suivi franchisé' : ' — L’Atelier By');
+  }
+
+  // Les écrans connus : [kicker, titre, entrée du rail]. Une vue inconnue ⇒ dossiers.
+  const ECRANS = {
+    dossiers: ['Ouvertures', 'Dossiers en ouverture', 'dossiers'],
+    dossier: ['Dossiers en ouverture', 'Le dossier', 'dossiers'],
+    taches: ['Ouvertures', 'Countdown et tâches', 'taches'],
+    agenda: ['Ouvertures', 'Agenda des ouvertures', 'agenda'],
+    formation: ['Formation', 'Candidats en formation', 'formation'],
+    formateurs: ['Formation', 'Formateurs', 'formateurs'],
+    application: ['Dossiers en ouverture', 'Régler l’application', 'dossiers'],
+    examens: ['Formation', 'Examens théoriques', 'examens'],
+    renouvellements: ['Formation', 'Renouvellements', 'renouvellements'],
+    equipes: ['Après l’ouverture', 'Équipes des magasins', 'equipes'],
+    reglages: ['Suivi franchisé', 'Réglages', 'reglages'],
+  };
+  const VUES = {};
+  let PRET = false;       // la page a démarré (identité, migration, service) : le routage est ouvert
+  let VUE = 'dossiers';
+  let QUI = null;
+  let COMPTEURS = {};
+
+  function vue(nom, fn) { VUES[nom] = fn; }
+  function aller(hash) {
+    const h = String(hash || '').replace(/^#/, '');
+    if (location.hash.replace(/^#/, '') === h) route(); else location.hash = h;
+  }
+  function erreurEcran(e) {
+    if (ETATS[e && e.code]) return;   // l'état a déjà remplacé l'écran
+    $('page').innerHTML = `<div class="card"><p class="error">${esc(e && e.message ? e.message : e)}</p></div>`;
+  }
+  function route() {
+    if (!PRET) return;
+    const [v0, qs] = location.hash.replace(/^#\/?/, '').split('?');
+    VUE = ECRANS[v0] ? v0 : 'dossiers';
+    rail();
+    SF.ACT = {};
+    const corps = document.querySelector('.app__body');
+    if (corps) corps.scrollTop = 0;
+    const [kicker, titre] = ECRANS[VUE];
+    const fn = VUES[VUE];
+    if (!fn) { entete(kicker, titre, ''); $('page').innerHTML = '<div class="vide">Écran à venir.</div>'; return; }
+    entete(kicker, titre, '');
+    $('page').innerHTML = '<div class="vide">Chargement…</div>';
+    try { const r = fn(new URLSearchParams(qs || '')); if (r && typeof r.catch === 'function') r.catch(erreurEcran); } catch (e) { erreurEcran(e); }
+  }
+
+  /* --- le rail ------------------------------------------------------------------------------------------------- */
+  const ICO = {
+    retour: '<path d="M10 4 4 8l6 4M4 8h9"/>',
+    dossier: '<path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z"/>',
+    horloge: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>',
+    agenda: '<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+    toque: '<path d="M1.5 6 8 3l6.5 3L8 9z"/><path d="M4.5 7.5V11c1 1 2.2 1.5 3.5 1.5s2.5-.5 3.5-1.5V7.5"/>',
+    personne: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
+    examen: '<path d="M4 2.5h6l2.5 2.5v8.5h-8.5z"/><path d="m6 9 1.5 1.5 3-3"/>',
+    boucle: '<path d="M12.5 6A4.5 4.5 0 0 0 4 5.2M3.5 10A4.5 4.5 0 0 0 12 10.8"/><path d="M4 2.5v2.8h2.8M12 13.5v-2.8H9.2"/>',
+    equipe: '<circle cx="6" cy="6" r="2"/><circle cx="11" cy="6.5" r="1.6"/><path d="M2.5 13c.4-2 1.8-3.2 3.5-3.2s3.1 1.2 3.5 3.2M9.5 10c1.6-.3 3.4.6 4 2.6"/>',
+    reglages: '<circle cx="8" cy="8" r="2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/>',
+    mallette: '<rect x="2.5" y="5" width="11" height="8" rx="1.2"/><path d="M6 5V3.5h4V5M2.5 8.5h11"/>',
+    livre: '<path d="M3 3h4a1.5 1.5 0 0 1 1 .4A1.5 1.5 0 0 1 9 3h4v9.5H9a1 1 0 0 0-1 1 1 1 0 0 0-1-1H3z"/><path d="M8 3.4v10"/>',
+  };
+  const ico = n => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+  const RAIL = [
+    ['Ouvertures', [['dossiers', 'dossier', 'Dossiers en ouverture'], ['taches', 'horloge', 'Countdown et tâches'], ['agenda', 'agenda', 'Agenda des ouvertures']]],
+    ['Formation', [['formation', 'toque', 'Candidats en formation'], ['formateurs', 'personne', 'Formateurs'], ['examens', 'examen', 'Examens théoriques'], ['renouvellements', 'boucle', 'Renouvellements']]],
+    ['Après l’ouverture', [['equipes', 'equipe', 'Équipes des magasins']]],
+  ];
+  // Le compteur de l'entrée (nombre bordeaux, sans pastille) et ce qu'il compte.
+  const COMPTE = {
+    dossiers: 'dossiers ouverts', taches: 'points du countdown en retard', examens: 'examens théoriques à ouvrir',
+    renouvellements: 'renouvellements dans les 30 jours',
+  };
+
+  function teteRail(cockpit) {
+    return `<div class="sidebar__head"><img class="sidebar__logo" src="img/logo.png" alt="L’Atelier By"><div class="sidebar__kicker">Suivi franchisé</div></div>`
+      + (cockpit ? `<div class="sidebar__back"><a href="${esc(cockpit)}"><span>${ico('retour')}Retour au cockpit</span></a></div>` : '');
+  }
+  function rail() {
+    const cfg = SF.CFG || {};
+    const actif = ECRANS[VUE][2];
+    const item = ([k, i, l]) => {
+      const n = +COMPTEURS[k] || 0;
+      return `<a class="sidebar__item${actif === k ? ' is-active' : ''}" href="#${k}"${actif === k ? ' aria-current="page"' : ''}>${ico(i)}<span>${esc(l)}</span>`
+        + (n > 0 && COMPTE[k] ? `<span class="count" title="${n} ${esc(COMPTE[k])}">${n}</span>` : '') + '</a>';
+    };
+    const ext = (href, i, l, absent) => href
+      ? `<a class="sidebar__item" href="${esc(href)}" target="_blank" rel="noopener">${ico(i)}<span>${esc(l)}</span></a>`
+      : `<span class="sidebar__item is-off" title="${esc(absent)}">${ico(i)}<span>${esc(l)}</span></span>`;
+    const q = QUI || cfg.qui || {};
+    const qui = [q.nom, q.fonction].filter(Boolean).join(' · ');
+    $('rail').innerHTML = teteRail(cfg.cockpit)
+      + `<nav class="sidebar__groups" aria-label="Suivi franchisé">${RAIL.map(([g, items]) =>
+        `<div class="sidebar__group"><div class="sidebar__group-label">${esc(g)}</div>${items.map(item).join('')}</div>`).join('')}`
+      + `<div class="sidebar__group sf-rail-pied">${item(['reglages', 'reglages', 'Réglages'])}`
+      + ext(cfg.crmUrl, 'mallette', 'CRM — recrutement ↗', 'L’adresse du CRM n’est pas encore connue du cockpit.')
+      + ext(cfg.portailFormation, 'livre', 'Portail Formation ↗', 'L’adresse du portail Formation est inconnue.') + '</div></nav>'
+      + (qui ? `<div class="sidebar__account"><span class="sidebar__account-who">${esc(qui)}</span></div>` : '');
+  }
+  /** Les compteurs du rail ({dossiers, taches, examens, renouvellements}, rendus par GET /dossiers). */
+  function compteurs(c) {
+    COMPTEURS = Object.assign({}, c || {});
+    if (PRET) rail();
+  }
+
+  /* --- les états (pas d'identité, module éteint, migration absente, panne) ------------------------------------- */
+  function etat(code, texte, lien) {
+    PRET = false;
+    SF.ACT = {};
+    while (PILE.length) PILE[PILE.length - 1].fermer();
+    const cockpit = (SF.CFG && SF.CFG.cockpit) || (window.ACCES && window.ACCES.cockpit) || '';
+    $('rail').innerHTML = teteRail(cockpit);
+    entete('', 'Suivi franchisé', '');
+    const t = texte || ETATS[code] || '';
+    $('page').innerHTML = `<div class="card sf-etat" data-etat="${esc(code)}"><p>${esc(t)}</p>${lien || ''}</div>`;
+  }
+  function etatIdentite() {
+    etat('identite');
+    // Le lien du CRM, si GET /config répond (il demande lui aussi une identité : en général, il n'y en a pas).
+    api('GET', '/config').then(c => {
+      if (c && c.crmUrl && !PRET) {
+        SF.CFG = c;
+        etat('identite', '', `<a class="btn" href="${esc(c.crmUrl)}" target="_blank" rel="noopener">CRM — recrutement ↗</a>`);
+      }
+    }, () => {});
+  }
+
+  /* --- démarrage ----------------------------------------------------------------------------------------------- */
+  function demarrer() {
+    const q = new URLSearchParams(location.search);
+    const de = q.get('de');
+    // Le jeton ne sert qu'une fois (l'API pose le cookie sf_qui) : il quitte l'adresse, l'écran (#…) reste.
+    const nettoyer = () => {
+      if (de === null) return;
+      q.delete('de');
+      const s = q.toString();
+      history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash);
+    };
+    api('GET', '/qui' + (de ? '?de=' + encodeURIComponent(de) : ''))
+      .then(qui => { nettoyer(); QUI = qui; return api('GET', '/config'); })
+      .then(cfg => {
+        SF.CFG = cfg;
+        if (!cfg.migration) return etat('migration');
+        if (!cfg.actif) return etat('inactif');
+        PRET = true;
+        route();
+        api('GET', '/dossiers?filtre=encours').then(r => compteurs(r.compteurs), () => {});
+      })
+      .catch(e => {
+        nettoyer();
+        if (e.code === 'identite') return etatIdentite();
+        if (ETATS[e.code]) return etat(e.code);
+        etat('panne', e.message, '<button type="button" class="btn" data-a="recharger">Recharger</button>');
+        SF.ACT = { recharger: () => location.reload() };
+      });
+  }
+
+  /* --- les gestes : délégation ------------------------------------------------------------------------------------ */
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-a]');
+    if (!el || el.closest('.modal')) return;
+    if (el.dataset.a === 'aller') { e.preventDefault(); aller(el.dataset.v); return; }
+    const f = SF.ACT[el.dataset.a];
+    if (f) { if (el.tagName === 'BUTTON') e.preventDefault(); f(el, e); }
+  });
+  document.addEventListener('change', e => {
+    const el = e.target.closest('[data-c]');
+    if (el && !el.closest('.modal') && SF.ACT[el.dataset.c]) SF.ACT[el.dataset.c](el, e);
+  });
+  window.addEventListener('hashchange', route);
+
+  const SF = window.SF = {
+    API, api, url, esc, fD, fDc, jours, fJ, toast, modale, confirmer, entete, vue, aller, compteurs,
+    ACT: {}, CFG: null,
+  };
+  // Les écrans (ecr-*.js) se chargent après ce fichier ; la page démarre quand tout est là et que la garde l'a montrée.
+  document.addEventListener('DOMContentLoaded', () => { (window.ACCES_PRET || Promise.resolve()).then(demarrer); });
+})();

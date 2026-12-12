@@ -35,6 +35,11 @@ RewriteRule ^api/cockpit(/.*)?$ api/index.php [L,QSA]
 # alias Apache posé par bin/deploy.sh). Le contrôleur lit tout ce qui suit /api/cockpit.
 RewriteRule ^formation/api/cockpit(/.*)?$ api/index.php [L,QSA]
 
+# Le Suivi franchisé (suivi-franchise/, 12/12/2026) se sert à la racine (/suivi-franchise/, alias de bin/deploy.sh, qui y
+# ramène aussi …/suivi-franchise/ du cockpit). Ouvert ici malgré tout : son API et la garde (assets/) à côté de lui.
+RewriteRule ^suivi-franchise/api/cockpit(/.*)?$ api/index.php [L,QSA]
+RewriteRule ^suivi-franchise/assets/(.+)$ assets/$1 [L]
+
 # (21/11/2026) La règle api/v1/marketing → api/marketing/index.php est retirée avec la copie de l'API du module
 # Marketing : l'assistant de campagne et son API vivent dans le Marketing (/marketing/), assistant/ n'est qu'un renvoi.
 # L'adresse répond 410 (Gone) plutôt que de tomber sur le repli SPA, qui rendrait le shell HTML avec un statut 200.
@@ -74,6 +79,11 @@ RewriteRule ^tablette(/|$) - [R=404,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^formation/ - [R=404,L]
+
+# Le Suivi franchisé : un fichier ABSENT rend un 404, jamais le shell du cockpit (même règle que formation/).
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^suivi-franchise/ - [R=404,L]
 
 # SPA : tout chemin qui n'est pas un fichier réel → index.html
 RewriteCond %{REQUEST_FILENAME} !-f

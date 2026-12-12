@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Le Suivi franchisé vit à /suivi-franchise/ (12/12/2026) : ouvert sous une autre adresse (le site du cockpit,
+       …/consulant_bo/suivi-franchise/), il y revient, le jeton ?de= et l'écran (#…) gardés. Avant la garde. -->
+  <script>(function () { var i = location.pathname.indexOf('/suivi-franchise/'); if (i > 0) location.replace(location.pathname.slice(i) + location.search + location.hash); })();</script>
+  <!-- La garde des pages du cockpit (shared/src/acces.php) : une page du siège, chargée à côté de la page par l'alias
+       /suivi-franchise/assets/ (shared/bin/deploy.sh). -->
+  <script src="assets/js/garde.js" data-api="api/cockpit" data-siege="1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi franchisé — L’Atelier By</title>
+  <link rel="icon" href="img/logo.png">
+  <link rel="stylesheet" href="ds.css">
+  <link rel="stylesheet" href="sf.css">
+</head>
+<body>
+  <div class="workspace">
+    <aside class="sidebar" id="rail"></aside>
+    <div class="workspace__main">
+      <header class="topbar"><div><p class="topbar__kicker" id="kicker"></p><h1 id="titre">Suivi franchisé</h1></div><div class="topbar__actions" id="actions"></div></header>
+      <div class="app__body"><div id="page"><div class="vide">Chargement…</div></div></div>
+    </div>
+  </div>
+  <!-- Le noyau (window.SF), puis les écrans, un fichier par groupe, chacun s'enregistre par SF.vue : ecr-dossiers.js,
+       ecr-dossier.js, ecr-countdown.js, ecr-formation.js, ecr-guides.js, ecr-reglages.js — dans cet ordre. La page
+       démarre une fois tout chargé (DOMContentLoaded) et la garde passée. -->
+  <script src="sf.js"></script>
+</body>
+</html>

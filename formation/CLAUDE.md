@@ -48,5 +48,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`bin/examens_cron.sh`, cron 06:20, une fois par mois) ; le CRM la lit (`GET /formation/examens/banque`, jeton de
   service) et fait passer l'examen dans l'application du candidat. Rien n'entre dans un examen sans validation ici.
   Contrat : `shared/docs/contrat-api.md` § Formation · Examens théoriques.
+- **Suivi franchisé** (12/12/2026, de la signature du contrat à l'ouverture) : le code serveur dans
+  `src/suivi_franchise/` (espace de noms `SuiviFranchise`, tables `for_sf_*`, `for_cdn_*`, `for_fmt_*`, `for_exam_*`,
+  `for_gd_*` ; routes branchées par `routes.php`), la page autonome `public/suivi-franchise/` servie à `/suivi-franchise/`
+  (alias Apache de `shared/bin/deploy.sh`, comme `/commercial/`) et son API à côté d'elle,
+  `/suivi-franchise/api/cockpit/formation/suivi-franchise/…` (garde du siège, identité signée par le CRM `?de=` puis
+  cookie `sf_qui`, rien tant que `sf.actif` ≠ '1'). JavaScript sans compilation : `sf.js` (le noyau `window.SF` : API,
+  rail, routage `#vue?cle=val`, états) puis un fichier par groupe d'écrans (`ecr-*.js`, `SF.vue(…)`). Banc local :
+  `formation/tools/suivi_franchise/banc.php` (sème une base de développement désignée par `COCKPIT_DB_*`, imprime
+  l'adresse signée) ; captures : `node formation/tools/suivi_franchise/captures.cjs` (Playwright, chaque écran de
+  `ECRANS`, PNG dans `docs/maquettes/suivi-franchise/captures/`). Tests serveur : `formation/bin/tests_suivi_franchise.php`
+  (base MySQL `SF_TEST_DSN`) et `php formation/bin/sf_port_verifier.php`.
 - **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`,
   `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).

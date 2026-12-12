@@ -1,0 +1,42 @@
+/* Suivi franchisé (12/12/2026) — ce que ds.css (le design system, chargé avant) n'a pas pour cette page.
+   Couleurs : les jetons de ds.css seulement ; rgba(141,29,44,.08) = la teinte de sélection du rail (ds.css §8.1),
+   rgba(24,18,20,.42) = le voile des fenêtres (ds.css .confirm). Aucune ombre, aucune pilule, aucune bande de bord. */
+
+/* --- le rail ----------------------------------------------------------------------------------------------------- */
+.sidebar svg { flex: 0 0 auto; width: 16px; height: 16px; }
+.sidebar__back a span { display: inline-flex; align-items: center; gap: 9px; }
+.sidebar__item .count { margin-left: auto; font-size: 11px; color: var(--accent); }   /* un nombre, sans pastille */
+.sidebar__item.is-off { color: var(--faint); cursor: default; }
+.sidebar__item.is-off:hover { background: none; }
+.sf-rail-pied { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* --- états, chargement ------------------------------------------------------------------------------------------- */
+.vide { padding: 22px; color: var(--muted); text-align: center; }
+.sf-etat { max-width: 520px; margin: 56px auto 0; text-align: center; font-size: 13px; }
+.sf-etat p { margin: 0 0 14px; }
+.sf-etat p:last-child { margin-bottom: 0; }
+
+/* --- messages (repris de commercial.css) ------------------------------------------------------------------------- */
+.toast { position: fixed; right: 24px; bottom: 24px; z-index: 50; max-width: 420px; padding: 12px 16px; border-radius: 10px;
+  background: var(--ink); color: #fff; font-size: 13px; }
+.toast.ko { background: var(--danger); }
+
+/* --- fenêtres (repris de commercial.css) ------------------------------------------------------------------------- */
+.modal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start; justify-content: center;
+  padding: 40px 24px; background: rgba(24, 18, 20, .42); overflow-y: auto; }
+.modal__box { width: min(560px, 100%); padding: 22px 24px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.modal__box--large { width: min(980px, 100%); }
+.modal__box h3 { margin: 0 0 14px; font-size: 16px; font-weight: 400; }
+.modal__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.sf-question { margin: 0; font-size: 13px; }
+
+/* --- lignes à colonnes fixes (une ligne par élément ; chaque badge dans sa colonne de largeur fixe) -------------- */
+.sf-tete, .sf-ligne { display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.sf-tete { height: 32px; background: var(--table-head); color: var(--muted); font-size: 10.5px; letter-spacing: .06em;
+  text-transform: uppercase; }
+.sf-ligne { min-height: 46px; border-top: 1px solid var(--row-line); font-size: 13px; }
+.sf-c { flex: 0 0 auto; min-width: 0; }          /* largeur posée par l'écran (style="width:…px") */
+.sf-c--reste { flex: 1 1 auto; min-width: 0; }   /* la colonne qui prend le reste */
+.sf-ligne.is-lien { cursor: pointer; }
+.sf-ligne.is-lien:hover { background: var(--table-head); }
+.sf-ligne.is-sel, .sf-ligne.is-sel:hover { background: rgba(141, 29, 44, .08); }   /* choisie : fond teinté, sans bord */

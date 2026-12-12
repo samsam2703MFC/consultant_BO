@@ -13,8 +13,9 @@
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
 // Le module Formation appelle l'API à côté de lui (formation/api/cockpit), comme sur le serveur.
-// Le portail Commercial aussi (commercial/api/cockpit, 19/11/2026).
-if (str_starts_with($uri, '/api/cockpit') || str_starts_with($uri, '/formation/api/cockpit') || str_starts_with($uri, '/commercial/api/cockpit')) {
+// Le portail Commercial aussi (commercial/api/cockpit, 19/11/2026), et le Suivi franchisé (suivi-franchise/api/cockpit, 12/12/2026).
+if (str_starts_with($uri, '/api/cockpit') || str_starts_with($uri, '/formation/api/cockpit') || str_starts_with($uri, '/commercial/api/cockpit')
+    || str_starts_with($uri, '/suivi-franchise/api/cockpit')) {
     require __DIR__ . '/api/index.php';
     return true;
 }
@@ -26,13 +27,15 @@ if (str_contains($uri, '/api/v1/erp/dimona')) {
 // Le site assemblé (réorganisation du 19/11/2026) : -t public, des liens vers le public/ de chaque domaine
 // (php shared/bin/assembler_public.php public). Sans lui, le dossier de ce routeur.
 $site = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__, '/');
-// Les fichiers communs du cockpit sous /commercial/assets/ (la Prospection du portail Commercial, 19/11/2026), comme
-// l'alias Apache de shared/bin/deploy.sh.
-if (str_starts_with($uri, '/commercial/assets/') && is_file($site . substr($uri, 11))) {
-    $types = ['css' => 'text/css', 'js' => 'text/javascript', 'png' => 'image/png', 'svg' => 'image/svg+xml', 'otf' => 'font/otf', 'ttf' => 'font/ttf', 'woff2' => 'font/woff2'];
-    header('Content-Type: ' . ($types[strtolower(pathinfo($uri, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));
-    readfile($site . substr($uri, 11));
-    return true;
+// Les fichiers communs du cockpit sous /commercial/assets/ (la Prospection du portail Commercial, 19/11/2026) et
+// /suivi-franchise/assets/ (la garde du Suivi franchisé, 12/12/2026), comme les alias Apache de shared/bin/deploy.sh.
+foreach (['/commercial', '/suivi-franchise'] as $portail) {
+    if (str_starts_with($uri, $portail . '/assets/') && is_file($site . substr($uri, strlen($portail)))) {
+        $types = ['css' => 'text/css', 'js' => 'text/javascript', 'png' => 'image/png', 'svg' => 'image/svg+xml', 'otf' => 'font/otf', 'ttf' => 'font/ttf', 'woff2' => 'font/woff2'];
+        header('Content-Type: ' . ($types[strtolower(pathinfo($uri, PATHINFO_EXTENSION))] ?? 'application/octet-stream'));
+        readfile($site . substr($uri, strlen($portail)));
+        return true;
+    }
 }
 if ($uri !== '/' && is_file($site . $uri)) {
     // Le serveur intégré ne connaît pas le type du manifeste d'une PWA.

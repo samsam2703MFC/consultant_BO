@@ -1,0 +1,245 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * Le banc du Suivi franchisé (12/12/2026) — outil de DÉVELOPPEMENT, jamais lancé sur le serveur : une base locale prête
+ * pour la page /suivi-franchise/ (formation/public/suivi-franchise/) et ses captures (captures.cjs, à côté).
+ *
+ *   COCKPIT_DB_HOST=localhost COCKPIT_DB_NAME=sf_banc COCKPIT_DB_USER=sf COCKPIT_DB_PASSWORD=sf \
+ *     php formation/tools/suivi_franchise/banc.php [--vider] [--actif=0|1] [--adresse=http://127.0.0.1:8080]
+ *
+ *   (sans option)   les migrations (008 comprise), l'installation du cockpit, les tables du suivi ; puis ce que le banc
+ *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature, 3 dossiers (un arrêté),
+ *                   leurs countdowns, un fil, deux formateurs ; sf.actif = '1'.
+ *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM et le jeton de service
+ *                   comme avant lui).
+ *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
+ *
+ * Imprime en dernière ligne l'adresse signée `<adresse>/suivi-franchise/?de=<jeton>` (Pierre B. · Recrutement &
+ * développement, 10 minutes : le jeton que sf_qui_verifie lit).
+ *
+ * Garde-fous : la base est celle de COCKPIT_DB_NAME (obligatoire), sur cette machine ; le banc refuse si la configuration
+ * du cockpit en désigne une autre (shared/config/config.php), et si la base porte des étapes ou des dossiers du suivi
+ * qu'il n'a pas semés. Ce qu'il sème est noté dans le réglage `sf.banc` : rien d'autre n'est jamais retiré.
+ */
+
+if (PHP_SAPI !== 'cli') { exit(1); }
+
+$racine = dirname(__DIR__, 3);
+$args = array_slice($argv, 1);
+$opt = static function (string $nom) use ($args): ?string {
+    foreach ($args as $a) { if (str_starts_with($a, "--$nom=")) { return substr($a, strlen($nom) + 3); } }
+    return null;
+};
+$vider = in_array('--vider', $args, true);
+$actifSeul = $opt('actif');
+$adresse = rtrim($opt('adresse') ?? 'http://127.0.0.1:8080', '/');
+$dire = static function (string $m): void { echo $m . "\n"; };
+$arret = static function (string $m): never { fwrite(STDERR, "banc : $m\n"); exit(1); };
+
+// --- la base désignée, et seulement elle --------------------------------------------------------------------------
+$nomBase = (string) getenv('COCKPIT_DB_NAME');
+if ($nomBase === '') { $arret('COCKPIT_DB_NAME est obligatoire (la base du banc, ex. sf_banc).'); }
+$hote = (string) (getenv('COCKPIT_DB_HOST') ?: '127.0.0.1');
+if (!in_array($hote, ['localhost', '127.0.0.1', '::1'], true)) { $arret("la base doit être sur cette machine (COCKPIT_DB_HOST = $hote)."); }
+if ($actifSeul !== null && !in_array($actifSeul, ['0', '1'], true)) { $arret('--actif vaut 0 ou 1.'); }
+
+require $racine . '/shared/src/Db.php';
+require $racine . '/shared/src/erp_cles.php';   // erpCle, erpCleEcrire, settingEcrire
+require $racine . '/shared/src/writes.php';     // journalAdd, body
+if (!function_exists('setting')) {
+    // La lecture d'un réglage du cockpit (shared/src/endpoints.php, sans ses dépendances).
+    function setting(string $key, mixed $default = null): mixed
+    {
+        $r = Db::row('SELECT value FROM ceo_app_setting WHERE `key` = ?', [$key]);
+        $v = $r === null ? null : json_decode((string) $r['value'], true);
+        return $v ?? $default;
+    }
+}
+try { $vraie = (string) Db::row('SELECT DATABASE() AS b')['b']; }
+catch (Throwable $e) { $arret('base injoignable : ' . $e->getMessage()); }
+if ($vraie !== $nomBase) { $arret("la configuration du cockpit désigne la base « $vraie », pas « $nomBase » (shared/config/config.php ?) : rien n'est touché."); }
+
+/** Lance un script PHP du dépôt avec l'environnement du banc ; rend [code, sortie]. */
+$lancer = static function (array $cmd, array $env = []) use ($racine): array {
+    $p = proc_open(array_merge([PHP_BINARY], $cmd), [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $t, $racine, array_merge(getenv(), $env));
+    if (!is_resource($p)) { return [1, 'impossible de lancer PHP']; }
+    $out = stream_get_contents($t[1]) . stream_get_contents($t[2]);
+    fclose($t[1]); fclose($t[2]);
+    return [proc_close($p), $out];
+};
+
+/** Pose un réglage ; vide = le retire (comme avant le banc). */
+$poser = static function (string $cle, string $valeur): void {
+    if ($valeur === '') { Db::exec('DELETE FROM ceo_app_setting WHERE `key` = ?', [$cle]); return; }
+    settingEcrire($cle, $valeur);
+};
+
+if ($actifSeul !== null) {
+    // Seulement sur une base que le banc a semée.
+    try { $seme = Db::row('SELECT 1 AS x FROM ceo_app_setting WHERE `key` = ?', ['sf.banc']) !== null; } catch (Throwable $e) { $seme = false; }
+    if (!$seme) { $arret("la base $nomBase n'a pas été semée par le banc : sf.actif n'est pas touché."); }
+    $poser('sf.actif', $actifSeul);
+    $dire("sf.actif = '$actifSeul' sur la base $nomBase.");
+    exit(0);
+}
+
+// --- la base : migrations (008 : les tables du suivi sous for_), installation du cockpit, tables du suivi ----------------
+[$rc, $out] = $lancer(['shared/bin/migrer.php', 'up']);
+if ($rc !== 0) { $arret("migrations en échec :\n$out"); }
+[$rc, $out] = $lancer(['shared/public/api/index.php'], ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/cockpit/acces/moi',
+    'SERVER_NAME' => 'localhost', 'HTTP_HOST' => 'localhost', 'REMOTE_ADDR' => '127.0.0.1']);
+if (!is_array(json_decode(trim($out), true))) { $arret("installation du cockpit en échec :\n" . mb_substr($out, 0, 800)); }
+require $racine . '/formation/src/suivi_franchise/routes.php';
+sfCharger();
+if (!SuiviFranchise\sf_migration_faite(true)) { $arret('la migration 008 n’est pas passée : d’anciennes tables du suivi (crm_…) sont encore là.'); }
+SuiviFranchise\sf_schemas();
+$pdo = Db::pdo();
+
+// --- ce que le banc a déjà semé ----------------------------------------------------------------------------------
+$note = setting('sf.banc');
+$note = is_array($note) ? $note : null;
+
+/** Retire ce que la note désigne ; rend le nombre de lignes retirées. */
+$retirer = static function (array $n) use ($pdo, $nomBase): int {
+    $tot = 0;
+    $dans = static function (string $table, string $col, array $vals) use ($pdo, &$tot): void {
+        if ($vals === []) { return; }
+        $st = $pdo->prepare("DELETE FROM `$table` WHERE `$col` IN (" . implode(',', array_fill(0, count($vals), '?')) . ')');
+        $st->execute(array_values($vals));
+        $tot += $st->rowCount();
+    };
+    $cols = $pdo->prepare("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = ? AND table_name LIKE 'for\\_%'
+        AND column_name IN ('prospect', 'projet_id', 'dossier_id', 'etape_id') AND table_name NOT IN ('for_sf_dossiers', 'for_cdn_projets', 'for_sf_etapes')");
+    $cols->execute([$nomBase]);
+    foreach ($cols->fetchAll(PDO::FETCH_NUM) as [$t, $c]) {
+        if ($c === 'prospect') { $dans($t, $c, $n['noms'] ?? []); }
+        elseif ($c === 'projet_id' && str_starts_with($t, 'for_cdn_')) { $dans($t, $c, $n['countdowns'] ?? []); }
+        elseif ($c === 'dossier_id' && (str_starts_with($t, 'for_sf_') || $t === 'for_fmt_designations')) { $dans($t, $c, $n['dossiers'] ?? []); }
+        elseif ($c === 'etape_id' && $t === 'for_sf_etape_fichiers') { $dans($t, $c, $n['etapes'] ?? []); }
+    }
+    $dans('for_cdn_projets', 'id', $n['countdowns'] ?? []);
+    $dans('for_sf_dossiers', 'id', $n['dossiers'] ?? []);
+    $dans('for_sf_etapes', 'id', $n['etapes'] ?? []);
+    $dans('for_fmt_formateurs', 'id', $n['formateurs'] ?? []);
+    return $tot;
+};
+
+if ($note !== null) {
+    $n = $retirer($note);
+    $dire("Retiré ce que le banc avait semé : $n lignes.");
+}
+if ($vider) {
+    if ($note !== null) {
+        $poser('sf.actif', (string) ($note['actifAvant'] ?? ''));
+        if (!empty($note['crmUrl'])) { $poser('sf.crm_public_url', ''); }
+        if (!empty($note['jeton'])) { erpCleEcrire('erp_jeton_service', '', true, 'Jeton de service (banc)'); }
+        $pdo->prepare('DELETE FROM ceo_app_setting WHERE `key` = ?')->execute(['sf.banc']);
+    }
+    $dire('Banc vidé' . ($note === null ? ' (rien à retirer).' : '.'));
+    exit(0);
+}
+
+// --- jamais par-dessus des données qui ne viennent pas du banc ----------------------------------------------------
+foreach (['for_sf_etapes' => 'des étapes', 'for_sf_dossiers' => 'des dossiers'] as $t => $quoi) {
+    if ((int) $pdo->query("SELECT COUNT(*) FROM $t")->fetchColumn() > 0) { $arret("la base porte déjà $quoi du suivi que le banc n'a pas semés : rien n'est semé."); }
+}
+
+// --- semer ------------------------------------------------------------------------------------------------------------
+$neuf = ['etapes' => [], 'dossiers' => [], 'countdowns' => [], 'formateurs' => [], 'noms' => [],
+    'actifAvant' => $note['actifAvant'] ?? (string) (setting('sf.actif') ?? ''), 'crmUrl' => $note['crmUrl'] ?? false, 'jeton' => $note['jeton'] ?? false];
+$jour = static fn (int $j): string => (new DateTimeImmutable('today', new DateTimeZone('Europe/Brussels')))->modify(($j >= 0 ? '+' : '') . $j . ' days')->format('Y-m-d');
+$maintenant = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
+$par = 'Pierre B. · Recrutement & développement';
+
+// Tout le semis d'un bloc : une panne au milieu ne laisse rien que la note `sf.banc` ne désignerait pas.
+erpClesSchema();   // son CREATE TABLE (même déjà faite) fermerait la transaction : avant elle
+$pdo->beginTransaction();
+// Le jeton de service : la signature de ?de= (sans lui, aucune identité ne se vérifie).
+if (erpCle('erp_jeton_service') === '') {
+    erpCleEcrire('erp_jeton_service', bin2hex(random_bytes(24)), true, 'Jeton de service (banc)');
+    erpCle('');   // relire les clés
+    $neuf['jeton'] = true;
+}
+// L'adresse du CRM (le lien « CRM — recrutement ↗ » du rail) : une adresse qui ne mène nulle part (.invalid), sans appel au CRM.
+if ((string) (setting('sf.crm_public_url') ?? '') === '') {
+    settingEcrire('sf.crm_public_url', 'https://crm.banc.invalid/');
+    $neuf['crmUrl'] = true;
+}
+
+$etape = $pdo->prepare('INSERT INTO for_sf_etapes (position, nom, couleur_phase, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, actif)
+    VALUES (?, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, 1)');
+$etapes = [
+    ['Montage financier', [['k' => 'banc_offre', 'label' => 'Offre de crédit remise', 'type' => 'remis', 'requis' => true],
+        ['k' => 'banc_statuts', 'label' => 'Statuts de la société remis', 'type' => 'remis', 'requis' => true]], null, null],
+    ['Formation', [], null, null],
+    ['Journée Test & Examen', [], 7, 'jours'],
+    ['Ouverture', [], null, null],
+];
+foreach ($etapes as $i => [$nom, $jalons, $delai, $unite]) {
+    $etape->execute([$i + 1, $nom, json_encode($jalons, JSON_UNESCAPED_UNICODE), $delai, $unite, json_encode(['Pierre B.'], JSON_UNESCAPED_UNICODE),
+        "Votre parcours : $nom", "Bonjour {prenom},\n\nVotre dossier passe à l’étape « $nom ».\n\nPierre"]);
+    $neuf['etapes'][] = (int) $pdo->lastInsertId();
+}
+
+// Trois dossiers : un au montage financier (une case sur deux), un à la journée test (délai de 7 jours qui court), un arrêté.
+$dossier = $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif, cree_le)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+$dossiers = [
+    [990001, 'Camille Banc', 'camille.banc@exemple.test', '+32 470 00 00 01', 'fr', 'Hannut', $jour(-58), 0, [],
+        ['0' => ['banc_offre' => ['at' => $maintenant, 'par' => $par]]], 'ouvert', null, 61],
+    [990002, 'Hugo Essai', 'hugo.essai@exemple.test', '+32 470 00 00 02', 'nl', 'Wavre', $jour(-120), 2, ['0' => $jour(-60), '1' => $jour(-3)],
+        [], 'ouvert', null, 19],
+    [990003, 'Léa Exemple', 'lea.exemple@exemple.test', '+32 470 00 00 03', 'fr', 'Dour', $jour(-90), 1, ['0' => $jour(-40)],
+        [], 'arrete', 'Projet abandonné par le candidat', null],
+];
+$projet = $pdo->prepare('INSERT INTO for_cdn_projets (prospect, nom, ouverture, consultant, created_by, pin, pin_le) VALUES (?, ?, ?, ?, ?, ?, ?)');
+$point = $pdo->prepare('INSERT INTO for_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, resp, statut, fait_le, fait_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+foreach ($dossiers as [$cand, $nom, $email, $tel, $lang, $ville, $signe, $idx, $dates, $jalons, $statut, $motif, $ouvreDans]) {
+    $dossier->execute([$cand, $nom, $email, $tel, $lang, $ville, 'Pierre B.', $signe, $idx, json_encode((object) $dates), json_encode((object) $jalons, JSON_UNESCAPED_UNICODE),
+        $statut, $motif, $jour(-30)]);
+    $neuf['dossiers'][] = (int) $pdo->lastInsertId();
+    $neuf['noms'][] = $nom;
+    if ($ouvreDans === null) { continue; }
+    do { $pin = (string) random_int(100000, 999999); } while ((int) $pdo->query("SELECT COUNT(*) FROM for_cdn_projets WHERE pin = '$pin'")->fetchColumn() > 0);
+    $projet->execute([$nom, "L’Atelier By $ville", $jour($ouvreDans), 'Pierre B.', 'banc', $pin, $maintenant]);
+    $pid = (int) $pdo->lastInsertId();
+    $neuf['countdowns'][] = $pid;
+    // Faits, en retard, à dater, à venir — et le jalon d'ouverture.
+    $points = [
+        ['D', 'Bail commercial signé', 'T', -25, 'ensemble', 'done'],
+        ['D', 'Compte bancaire professionnel', 'T', -20, 'franchise', 'done'],
+        ['A', 'Plans de l’aménagement validés', 'T', -6, 'atelier', 'todo'],
+        ['C', 'Page Facebook du magasin', 'T', -2, 'franchise', 'todo'],
+        ['A', 'Livraison du mobilier', 'T', null, 'atelier', 'todo'],
+        ['F', 'Formation hygiène (AFSCA)', 'T', 9, 'franchise', 'todo'],
+        ['C', 'Moment presse', 'R', $ouvreDans - 3, 'ensemble', 'todo'],
+        ['A', 'Ouverture', 'J', $ouvreDans, 'ensemble', 'todo'],
+    ];
+    foreach ($points as $k => [$ligne, $titre, $type, $dans, $resp, $st]) {
+        $point->execute([$pid, $k + 1, $k + 1, $ligne, $titre, $type, $dans === null ? null : $jour($dans), $dans === null ? null : $ouvreDans - $dans, $resp, $st,
+            $st === 'done' ? $jour($dans) . ' 10:00:00' : null, $st === 'done' ? $par : null]);
+    }
+}
+
+// Le fil du premier dossier : un e-mail parti, une réponse, une note.
+$fil = $pdo->prepare('INSERT INTO for_sf_fil (dossier_id, sens, canal, objet, texte, a, statut, par, cree_le, etape_idx) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+$d0 = $neuf['dossiers'][0];
+$fil->execute([$d0, 'sortant', 'email', 'Votre parcours : Montage financier', "Bonjour Camille,\n\nVotre dossier passe à l’étape « Montage financier ».\n\nPierre", 'camille.banc@exemple.test', 'envoye', $par, $jour(-5) . ' 09:12:00', 0]);
+$fil->execute([$d0, 'entrant', 'email', 'Re: Votre parcours : Montage financier', "Bonjour Pierre,\n\nL’offre de la banque est jointe.\n\nCamille", 'camille.banc@exemple.test', null, null, $jour(-2) . ' 18:40:00', null]);
+$fil->execute([$d0, 'note', 'note', null, 'Rendez-vous à la banque le 18, les statuts suivent.', null, null, $par, $jour(-1) . ' 11:05:00', 0]);
+
+// Deux formateurs (un nom déjà pris n'est pas recréé).
+$form = $pdo->prepare('INSERT IGNORE INTO for_fmt_formateurs (nom, email, token, cree_le) VALUES (?, ?, ?, ?)');
+foreach ([['Anne Formatrice', 'anne.formatrice@exemple.test'], ['Marc Formateur', 'marc.formateur@exemple.test']] as [$nom, $email]) {
+    $form->execute([$nom, $email, bin2hex(random_bytes(16)), $maintenant]);
+    if ($form->rowCount() > 0) { $neuf['formateurs'][] = (int) $pdo->lastInsertId(); }
+}
+
+settingEcrire('sf.banc', $neuf);
+settingEcrire('sf.actif', '1');
+$pdo->commit();
+$dire('Semé : ' . count($neuf['etapes']) . ' étapes, ' . count($neuf['dossiers']) . ' dossiers (un arrêté), ' . count($neuf['countdowns'])
+    . ' countdowns, 3 lignes de fil, ' . count($neuf['formateurs']) . " formateurs ; sf.actif = '1' (base $nomBase).");
+$dire($adresse . '/suivi-franchise/?de=' . rawurlencode(SuiviFranchise\sf_jeton_faire('Pierre B.', 'Recrutement & développement', time() + 600)));

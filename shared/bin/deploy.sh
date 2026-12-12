@@ -394,6 +394,14 @@ AliasMatch ^/commercial/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 # Avant « Alias /commercial/ ».
 Alias /commercial/assets/ ${TARGET_DIR}/public/assets/
 Alias /commercial/ ${TARGET_DIR}/public/commercial/
+# Le Suivi franchisé à la racine du serveur, comme /commercial/ (12/12/2026) : la page (public/suivi-franchise, du domaine
+# Formation) et son API juste à côté d'elle, par le même contrôleur ; la garde par /suivi-franchise/assets/. Ouvert sous
+# le site du cockpit (${ALIAS_PATH}/suivi-franchise/), il revient ici, le jeton ?de= gardé. API, puis assets, puis page.
+RedirectMatch 301 ^/suivi-franchise\$ /suivi-franchise/
+RedirectMatch 301 ^${ALIAS_PATH}/suivi-franchise(/.*)?\$ /suivi-franchise\$1
+AliasMatch ^/suivi-franchise/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+Alias /suivi-franchise/assets/ ${TARGET_DIR}/public/assets/
+Alias /suivi-franchise/ ${TARGET_DIR}/public/suivi-franchise/
 # La page du Franchisé Master (03/12/2026, consultant/src/masters.php) : /masterzone/, ouverte par le lien personnel
 # que le siège lui donne (sans mot de passe, comme audit/). Son API juste à côté (le même contrôleur), les fichiers
 # communs du cockpit (assets/ : la carte, le style, le design system) à côté d'elle, avant « Alias /masterzone/ ».
@@ -1122,6 +1130,10 @@ fm_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1
 fm_https=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://127.0.0.1/formation/" 2>/dev/null || echo 000)
 fm_api=$(curl -H "X-Recette: ${ACCES_RECETTE}" -s -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1/formation/api/cockpit/formation/referentiel?_cache=600" 2>/dev/null || echo 000)
 log "Formation : /formation/ → HTTP ${fm_page} (https ${fm_https}) ; API /formation/api/cockpit → HTTP ${fm_api} (200 attendu, 503 = compte panel à brancher)."
+# Le Suivi franchisé à la racine (12/12/2026) : la page seulement (ses routes demandent une identité signée par le CRM).
+sf_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/suivi-franchise/" 2>/dev/null || echo 000)
+log "Suivi franchisé : /suivi-franchise/ → HTTP ${sf_page} (200 attendu)."
+[[ "$sf_page" == "200" ]] || warn "Suivi franchisé : la page /suivi-franchise/ ne répond pas 200 — alias Apache à vérifier."
 # La gestion des tablettes des magasins : avec un code de gestion configuré, elle ne répond jamais sans lui (lot 6) ;
 # sans code configuré, elle est ouverte (décision du client du 06/11/2026).
 tb_gest=$(curl -H "X-Recette: ${ACCES_RECETTE}" -s -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1/formation/api/cockpit/formation/tablettes" 2>/dev/null || echo 000)
