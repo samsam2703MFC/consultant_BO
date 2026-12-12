@@ -5,12 +5,20 @@
  * Les tables du CRM relient la fiche par le NOM : le candidat est donc lu par son id, puis tout passe par son nom.
  */
 
-/** Date « AAAA-MM-JJ » d'une valeur de date lisible ; '' sinon. */
+/**
+ * Date « AAAA-MM-JJ » d'une valeur de date lisible ; '' sinon. Les dates du dossier DIP sont du TEXTE français
+ * (« 5 novembre 2026 », « 1er décembre 2025 », « 26/12/2025 ») : lues par legal_date_lue (jour / mois / année), comme
+ * le registre légal ; strtotime seulement en dernier (il lirait 01/02 comme le 2 janvier).
+ */
 function sf_jour(?string $v): string
 {
     $v = trim((string) $v);
     if ($v === '') return '';
     if (preg_match('/^(\d{4}-\d{2}-\d{2})/', $v, $m)) return $m[1];
+    if (!function_exists('legal_date_lue')) require_once __DIR__ . '/legal.php';
+    if (($l = legal_date_lue($v)) !== '' && preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', $l, $m)) {
+        return checkdate((int) $m[2], (int) $m[1], (int) $m[3]) ? "$m[3]-$m[2]-$m[1]" : '';
+    }
     $t = strtotime($v);
     return $t ? date('Y-m-d', $t) : '';
 }
@@ -145,9 +153,18 @@ function sf_fil(array $b): array
     foreach ((array) ($b['tags'] ?? []) as $t) { $t = trim(str_replace(',', ' ', (string) $t)); if ($t !== '' && !in_array($t, $tags, true)) $tags[] = $t; }
     $a = mb_substr(trim((string) ($b['a'] ?? '')), 0, 255);
     $par = mb_substr(trim((string) ($b['par'] ?? '')) ?: 'Suivi franchisé', 0, 160);
-    db()->prepare("INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, tags, created_by) VALUES (?, 'sortant', ?, ?, ?, ?, 'envoye', ?, ?)")
-        ->execute([$c['name'], $canal, $canal === 'note' ? null : ($a ?: null), mb_substr((string) ($b['objet'] ?? ''), 0, 255) ?: null, $texte, mb_substr(implode(',', $tags), 0, 255), $par]);
+    // L'issue réelle de l'envoi (le cockpit la dit) : un échec n'est jamais montré comme parti. Absent = « envoye ».
+    $statut = (string) ($b['statut'] ?? 'envoye');
+    if (!in_array($statut, ['envoye', 'echec', 'brouillon'], true)) out(['error' => 'statut'], 422);
+    db()->prepare("INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, tags, created_by) VALUES (?, 'sortant', ?, ?, ?, ?, ?, ?, ?)")
+        ->execute([$c['name'], $canal, $canal === 'note' ? null : ($a ?: null), mb_substr((string) ($b['objet'] ?? ''), 0, 255) ?: null, $texte, $statut, mb_substr(implode(',', $tags), 0, 255), $par]);
     $id = (int) db()->lastInsertId();
+    // Un SMS parti avec son id SMSAPI : l'accusé de réception (/sms/statut) se rattache à cette ligne.
+    $smsId = trim((string) ($b['smsId'] ?? ''));
+    if ($canal === 'sms' && $smsId !== '' && $statut === 'envoye') {
+        if (!function_exists('sms_suivi_poser')) require_once __DIR__ . '/sms.php';
+        sms_suivi_poser(db(), $id, ['sid' => $smsId, 'suivi' => true]);
+    }
     db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
     return ['ok' => true, 'id' => $id];
 }
