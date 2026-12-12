@@ -13845,6 +13845,13 @@ try {
         out(['error' => 'not_found'], 404);
     }
 
+    /* --- Suivi franchisé : les deux applications relayées au cockpit (lib/sf_relais.php). ÉTEINT d'office
+     * (réglage sf_apps_cockpit ≠ '1') : sf_relais() rend false et les routes ci-dessous répondent comme avant. --- */
+    if (str_starts_with($path, '/app/') || str_starts_with($path, '/formation-app/')) {
+        require_once __DIR__ . '/lib/sf_relais.php';
+        if (sf_relais($method, $path)) exit;
+    }
+
     /* --- App du franchisé (countdown d'ouverture) : jeton de l'accès, pas de session --- */
     if (str_starts_with($path, '/app/')) {
         require_once __DIR__ . '/lib/countdown.php';

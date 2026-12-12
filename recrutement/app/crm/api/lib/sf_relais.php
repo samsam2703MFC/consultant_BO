@@ -1,0 +1,165 @@
+<?php
+/**
+ * Relais du Suivi franchisé (plan 3, 12 déc. 2026) : les API des deux applications — celle du franchisé (/app/*)
+ * et celle des formateurs (/formation-app/*) — passent au cockpit, qui les porte désormais.
+ *
+ * ÉTEINT d'office : tant que le réglage `sf_apps_cockpit` n'est pas '1', sf_relais() rend false et le CRM répond
+ * lui-même, comme avant. Le plan 4 l'allume en même temps que `sf.actif` côté cockpit.
+ *
+ * Allumé : la requête part TOUJOURS par le serveur lui-même (127.0.0.1, même nom d'hôte, certificat vérifié en
+ * https) — le cockpit ne croit X-Forwarded-For que d'une requête locale qui porte le jeton de service : par
+ * l'adresse publique, tous les téléphones partageraient une seule limite d'essais de PIN. Le cookie `cdn_app`,
+ * l'adresse du client et les fichiers (PDF, photos) passent tels quels ; le Set-Cookie du cockpit est remis au
+ * chemin de l'API du CRM (le téléphone garde sa session). Cockpit injoignable : 502 JSON, en 20 s au plus.
+ * Journal : la méthode, le chemin (sans la requête) et le code — jamais une donnée personnelle.
+ */
+
+function sf_relais_actif(): bool
+{
+    return setting('sf_apps_cockpit') === '1';
+}
+
+/** La requête du CRM est-elle en https ? (la sienne : un X-Forwarded-Proto envoyé par le client ne compte pas) */
+function sf_relais_https(): bool
+{
+    return !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+}
+
+/**
+ * Set-Cookie du cockpit remis au CRM : Path = $chemin (posé s'il manquait), Domain du cockpit retiré (le navigateur
+ * refuserait un cookie d'un autre domaine), Secure posé en https et retiré en http ; le reste tel quel.
+ */
+function sf_relais_cookie(string $setCookie, string $chemin, bool $https): string
+{
+    $attrs = array_map('trim', explode(';', $setCookie));
+    $out = [array_shift($attrs)];
+    $avecPath = false;
+    foreach ($attrs as $a) {
+        if ($a === '') continue;
+        $i = strpos($a, '=');
+        $nom = trim($i === false ? $a : substr($a, 0, $i));
+        $min = strtolower($nom);
+        if ($min === 'path') { $out[] = $nom . '=' . $chemin; $avecPath = true; continue; }
+        if ($min === 'domain' || $min === 'secure') continue;
+        $out[] = $a;
+    }
+    if (!$avecPath) $out[] = 'Path=' . $chemin;
+    if ($https) $out[] = 'Secure';
+    return implode('; ', $out);
+}
+
+/**
+ * Où se connecter pour atteindre $url par le serveur lui-même — la règle de nl_http_get :
+ * https par nom = même adresse, résolue en 127.0.0.1 (certificat vérifié) ; http = 127.0.0.1 et l'en-tête Host
+ * d'origine ; déjà local = telle quelle ; https par adresse IP = pas de route locale vérifiable (erreur).
+ * → ['url' => cible, 'entetes' => en-têtes à ajouter, 'resoudre' => CURLOPT_RESOLVE, 'erreur' => ?string]
+ */
+function sf_relais_cible(string $url): array
+{
+    $p = parse_url($url);
+    $schema = strtolower((string) ($p['scheme'] ?? ''));
+    $hote = (string) ($p['host'] ?? '');
+    $r = ['url' => $url, 'entetes' => [], 'resoudre' => [], 'erreur' => null];
+    if (($schema !== 'http' && $schema !== 'https') || $hote === '') { $r['erreur'] = 'adresse du cockpit illisible'; return $r; }
+    if (in_array(trim($hote, '[]'), ['127.0.0.1', 'localhost', '::1'], true)) return $r;
+    $port = (int) ($p['port'] ?? ($schema === 'https' ? 443 : 80));
+    if ($schema === 'https') {
+        if (filter_var(trim($hote, '[]'), FILTER_VALIDATE_IP)) { $r['erreur'] = 'adresse IP en https'; return $r; }
+        $r['resoudre'] = [$hote . ':' . $port . ':127.0.0.1'];
+        return $r;
+    }
+    $r['url'] = (string) preg_replace('#^http://[^/]+#i', 'http://127.0.0.1:' . $port, $url);
+    $r['entetes'] = ['Host: ' . $hote . (isset($p['port']) ? ':' . $port : '')];
+    return $r;
+}
+
+/**
+ * Une requête au cockpit, par le serveur lui-même (sf_relais_cible), sans suivre les redirections ni passer par un
+ * proxy. → ['code' => int, 'entetes' => [nom en minuscules => [valeurs]], 'corps' => string, 'erreur' => ?string]
+ */
+function sf_relais_requete(string $method, string $url, array $entetes, string $corps, int $delai = 20): array
+{
+    $c = sf_relais_cible($url);
+    if ($c['erreur'] !== null) return ['code' => 0, 'entetes' => [], 'corps' => '', 'erreur' => $c['erreur']];
+    $entetes = array_values(array_filter($entetes, fn ($h) => stripos(ltrim((string) $h), 'host:') !== 0));
+    $h = [];
+    $ch = curl_init($c['url']);
+    $o = [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => min(5, $delai),
+        CURLOPT_PROXY => '', CURLOPT_NOPROXY => '*',
+        CURLOPT_HTTPHEADER => array_merge($entetes, $c['entetes'], ['Expect:']),
+        CURLOPT_HEADERFUNCTION => function ($ch, string $ligne) use (&$h): int {
+            if (preg_match('#^HTTP/#', $ligne)) $h = [];   // 100 Continue puis la vraie réponse : on ne garde que la dernière
+            elseif (($i = strpos($ligne, ':')) !== false) $h[strtolower(trim(substr($ligne, 0, $i)))][] = trim(substr($ligne, $i + 1));
+            return strlen($ligne);
+        },
+    ];
+    if ($c['resoudre']) $o[CURLOPT_RESOLVE] = $c['resoudre'];
+    if ($method === 'HEAD') $o[CURLOPT_NOBODY] = true;
+    elseif ($corps !== '' || in_array($method, ['POST', 'PUT', 'PATCH'], true)) $o[CURLOPT_POSTFIELDS] = $corps;   // POST vide : Content-Length: 0
+    curl_setopt_array($ch, $o);
+    $b = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = $b === false ? (curl_error($ch) ?: 'échec') : null;
+    curl_close($ch);
+    if ($err !== null) return ['code' => 0, 'entetes' => [], 'corps' => '', 'erreur' => $err];
+    return ['code' => $code, 'entetes' => $h, 'corps' => (string) $b, 'erreur' => null];
+}
+
+/** Chemin du cookie de l'app au CRM : celui de l'API (tout jusqu'à « /api », comme index.php le coupe) + « /app/ ». */
+function sf_relais_chemin_cookie(): string
+{
+    $uri = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    return (preg_match('#^(.*/api)#', $uri, $m) ? $m[1] : '') . '/app/';
+}
+
+/**
+ * Relaie /app/* et /formation-app/* au cockpit quand le relais est allumé : rend true (réponse envoyée), sinon false
+ * (le CRM répond lui-même). Le chemin est regardé d'abord (rien n'est lu pour une autre route), puis le réglage.
+ */
+function sf_relais(string $method, string $path): bool
+{
+    if (!str_starts_with($path, '/app/') && !str_starts_with($path, '/formation-app/')) return false;
+    if (!sf_relais_actif()) return false;
+
+    $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    $url = nl_cockpit_base() . '/formation/suivi-franchise' . $path . ($qs !== '' ? '?' . $qs : '');
+    $propre = fn ($v): string => str_replace(["\r", "\n"], '', trim((string) $v));
+
+    $entetes = [];
+    $type = $propre($_SERVER['CONTENT_TYPE'] ?? ($_SERVER['HTTP_CONTENT_TYPE'] ?? ''));
+    if ($type !== '') $entetes[] = 'Content-Type: ' . $type;
+    // Seul le cookie de l'app passe (jamais la session du CRM ni un autre cookie du domaine).
+    foreach (explode(';', (string) ($_SERVER['HTTP_COOKIE'] ?? '')) as $kv) {
+        if (preg_match('/^\s*cdn_app=(.*)$/s', $kv, $m)) { $entetes[] = 'Cookie: cdn_app=' . $propre($m[1]); break; }
+    }
+    $tok = $propre($_SERVER['HTTP_X_APP_TOKEN'] ?? '');
+    if ($tok !== '') $entetes[] = 'X-App-Token: ' . $tok;
+    // L'adresse vue par le CRM, une seule, nue : jamais celle qu'un client aurait mise dans son propre X-Forwarded-For.
+    $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''), '[] ');
+    if (filter_var($ip, FILTER_VALIDATE_IP)) $entetes[] = 'X-Forwarded-For: ' . $ip;
+    $entetes[] = 'X-Forwarded-Proto: ' . (sf_relais_https() ? 'https' : 'http');
+    try { $entetes[] = 'X-Service-Token: ' . cles_jeton_service(db()); }
+    catch (Throwable $e) { error_log('crm sf-relais: jeton de service illisible'); }
+
+    $r = sf_relais_requete($method, $url, $entetes, (string) file_get_contents('php://input'));
+    if ($r['erreur'] !== null || $r['code'] < 100) {
+        error_log('crm sf-relais: ' . $method . ' ' . $path . ' → 502 (' . $r['erreur'] . ')');
+        http_response_code(502);
+        header('Content-Type: application/json; charset=utf-8');
+        echo '{"error":"suivi_franchise_injoignable"}';
+        return true;
+    }
+
+    http_response_code($r['code']);
+    foreach (['content-type' => 'Content-Type', 'content-disposition' => 'Content-Disposition', 'cache-control' => 'Cache-Control'] as $k => $nom) {
+        if (isset($r['entetes'][$k][0])) header($nom . ': ' . $r['entetes'][$k][0]);
+    }
+    $chemin = sf_relais_chemin_cookie();
+    foreach ($r['entetes']['set-cookie'] ?? [] as $sc) header('Set-Cookie: ' . sf_relais_cookie($sc, $chemin, sf_relais_https()), false);
+    header('Content-Length: ' . strlen($r['corps']));
+    error_log('crm sf-relais: ' . $method . ' ' . $path . ' → ' . $r['code']);
+    echo $r['corps'];
+    return true;
+}
