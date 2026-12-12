@@ -576,6 +576,8 @@ function accesRoute(string $method, string $path): ?array
     if ($path === '/acces/codes') {
         $id = $ouvert && !(function_exists('connexionFermeture') && connexionFermeture()) ? ['role' => 'siege'] : accesIdentite();
         if (($id['role'] ?? '') !== 'siege') { http_response_code($id === null ? 401 : 403); return ['error' => 'Réservé au siège.']; }
+        // Connecté par téléphone : les codes des magasins sont au Pilotage (relecture du 12/12/2026).
+        if (($id['source'] ?? '') === 'telephone' && !in_array('pilotage', (array) ($id['portails'] ?? []), true)) { http_response_code(403); return ['error' => 'Réservé au Pilotage.']; }
         $codes = accesCodes();
         if ($method === 'GET') {
             $out = [];

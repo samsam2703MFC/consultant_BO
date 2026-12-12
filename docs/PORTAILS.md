@@ -36,7 +36,12 @@ par le numéro de téléphone et un SMS »)
   « Déconnecter partout », et l'interrupteur **« Retirer les anciennes connexions »** (grisé tant qu'aucun administrateur
   ne s'est connecté par SMS). Le dernier administrateur actif est protégé. Ouverte aussi par l'ancien mot de passe du
   siège tant que l'interrupteur est éteint. Premier administrateur : la matrice par l'ancien mot de passe, ou
-  `php shared/bin/connexion_admin.php "<mobile>" "<Nom>"` (seulement s'il n'y en a aucun).
+  `php shared/bin/connexion_admin.php "<mobile>" "<Nom>"` (seulement s'il n'y en a aucun ; `--force` en secours).
+  Secours si les SMS ne partent plus : `php shared/bin/connexion_admin.php --debloquer` rétablit les anciennes connexions.
+- **Relecture du 12/12/2026** : le lien du SMS ne suit jamais l'en-tête Host (cockpitUrl absolue, sinon `pil_api_url`) ;
+  essais comptés avant la comparaison ; freins par numéro ET adresse (un inconnu ne bloque pas un consultant), trois codes
+  vivants ; réponse avant le SMS (rien sur l'existence d'un compte) ; écritures `/acces/*` en JSON seulement ; codes des
+  magasins réservés au Pilotage ; fins en secondes (epoch : fuseaux PHP différents).
 - **Siège seulement** : dès qu'un administrateur actif existe, les pages (`data-siege="1"`, garde.js) et routes du siège
   demandent une identité du siège (session `erp_s` ou ancien mot de passe) ; les pages et routes des magasins restent
   ouvertes (mode « ouvert » du 13/11/2026). Un consultant n'ouvre que ses portails : `/formation/*` Formation,

@@ -8,16 +8,27 @@ declare(strict_types=1);
  * règle dans la matrice (/connexion/comptes/). Autre voie : l'ancien mot de passe du siège ouvre aussi la matrice.
  *
  *   php shared/bin/connexion_admin.php "+32 470 12 34 56" "Prénom Nom"
+ *   … --force        même si un administrateur existe déjà (secours : plus personne ne peut entrer)
+ *   php shared/bin/connexion_admin.php --debloquer   rétablit les anciennes connexions (telephone_seule = 0) : le mot de
+ *                    passe du siège et celui du CRM marchent de nouveau, par exemple quand les SMS ne partent plus.
  */
 
 require __DIR__ . '/../src/Db.php';
 require __DIR__ . '/../src/erp_connexion.php';
 
-[$tel, $nom] = [erpc_telephone((string) ($argv[1] ?? '')), trim((string) ($argv[2] ?? ''))];
+$args = array_values(array_filter(array_slice($argv, 1), static fn ($a) => !str_starts_with($a, '--')));
+$force = in_array('--force', $argv, true);
+if (in_array('--debloquer', $argv, true)) {
+    $pdo = Db::pdo();
+    erpc_reglage_ecrire($pdo, 'telephone_seule', '0', 'connexion_admin.php');
+    echo "Anciennes connexions rétablies (mot de passe du siège, e-mail du CRM).\n";
+    exit(0);
+}
+[$tel, $nom] = [erpc_telephone((string) ($args[0] ?? '')), trim((string) ($args[1] ?? ''))];
 if ($tel === '' || $nom === '') { fwrite(STDERR, "Usage : php shared/bin/connexion_admin.php <mobile> \"<Prénom Nom>\"\n"); exit(2); }
 $pdo = Db::pdo();
 erpc_schema($pdo);
-if (erpc_fermeture($pdo)) { fwrite(STDERR, "Un administrateur actif existe déjà : ajoutez les comptes dans la matrice (/connexion/comptes/).\n"); exit(1); }
+if (erpc_fermeture($pdo) && !$force) { fwrite(STDERR, "Un administrateur actif existe déjà : ajoutez les comptes dans la matrice (/connexion/comptes/), ou --force.\n"); exit(1); }
 $c = erpc_compte_par_tel($pdo, $tel);
 $tous = implode(',', ERPC_PORTAILS);
 if ($c) {

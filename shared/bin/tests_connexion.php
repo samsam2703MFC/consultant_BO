@@ -80,8 +80,28 @@ verifier('ticket : fin de session gardée', ($e['session_expire'] ?? 0) > time()
 verifier('ticket : un seul usage', erpc_ticket_echanger($pdo, $t), null);
 verifier('ticket inconnu', erpc_ticket_echanger($pdo, 'x'), null);
 $t2 = erpc_ticket_creer($pdo, (int) $p['id'], time() + 3600);
-$pdo->exec("UPDATE erp_tickets SET expire = '2000-01-01 00:00:00'");
+$pdo->exec('UPDATE erp_tickets SET expire = 946684800');
 verifier('ticket périmé', erpc_ticket_echanger($pdo, $t2), null);
+
+/* --- relecture : le ticket porte la session d'origine ; « déconnecter partout » la fait tomber --- */
+erpc_session_ouvrir($pdo, (int) $p['id'], time() + 3600);
+$so = erpc_session($pdo);
+$t3 = erpc_ticket_creer($pdo, (int) $p['id'], (int) $so['session_expire'], (int) $so['session_id']);
+$e3 = erpc_ticket_echanger($pdo, $t3);
+verifier('ticket : session d’origine', $e3['session_id'] ?? null, $so['session_id']);
+verifier('session d’origine vivante', erpc_session_existe($pdo, (int) $so['session_id']), true);
+erpc_sorties($pdo, (int) $p['id']);
+verifier('déconnecté partout : session d’origine morte', erpc_session_existe($pdo, (int) $so['session_id']), false);
+
+/* --- relecture : les fins ne dépendent pas du fuseau de PHP (cockpit, CRM et Troop peuvent différer) --- */
+$fuseau = date_default_timezone_get();
+date_default_timezone_set('UTC');
+$t4 = erpc_ticket_creer($pdo, (int) $p['id'], time() + 3600);
+erpc_session_ouvrir($pdo, (int) $p['id'], time() + 3600);
+date_default_timezone_set('Pacific/Kiritimati');   // +14 h
+verifier('ticket valable dans un autre fuseau', erpc_ticket_echanger($pdo, $t4)['compte']['id'] ?? null, $p['id']);
+verifier('session valable dans un autre fuseau', erpc_session($pdo)['id'] ?? null, $p['id']);
+date_default_timezone_set($fuseau);
 
 /* --- les réglages --- */
 verifier('téléphone seul : non par défaut', erpc_telephone_seule($pdo), false);

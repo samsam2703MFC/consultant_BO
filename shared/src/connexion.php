@@ -40,23 +40,31 @@ function connexionIp(): string { return substr((string) ($_SERVER['REMOTE_ADDR']
 function connexionEssais(string $cle, int $secondes): int
 {
     $st = connexionPdo()->prepare('SELECT COUNT(*) FROM erp_connexion_essais WHERE cle = ? AND quand > ?');
-    $st->execute([$cle, erpc_maintenant(time() - $secondes)]);
+    $st->execute([$cle, time() - $secondes]);
     return (int) $st->fetchColumn();
 }
 
 function connexionNoter(string $cle): void
 {
     $pdo = connexionPdo();
-    $pdo->prepare('INSERT INTO erp_connexion_essais (cle, quand) VALUES (?, ?)')->execute([$cle, erpc_maintenant()]);
-    if (random_int(1, 50) === 1) { $pdo->prepare('DELETE FROM erp_connexion_essais WHERE quand < ?')->execute([erpc_maintenant(time() - 172800)]); }
+    $pdo->prepare('INSERT INTO erp_connexion_essais (cle, quand) VALUES (?, ?)')->execute([$cle, time()]);
+    if (random_int(1, 50) === 1) { $pdo->prepare('DELETE FROM erp_connexion_essais WHERE quand < ?')->execute([time() - 172800]); }
 }
 
-/** L'adresse absolue de la page de connexion du cockpit (le lien du SMS). */
+/**
+ * L'adresse absolue de la page de connexion du cockpit, celle du lien du SMS : JAMAIS lue dans l'en-tête Host de la
+ * requête (relecture du 12/12/2026 : un Host forgé enverrait au consultant un lien vers un autre site, qui volerait le
+ * jeton). La configuration (cockpitUrl absolue), sinon l'adresse publiée du cockpit (pil_api_url d'erp_cles) ; l'hôte de
+ * la requête seulement en local (localhost, 127.0.0.1). '' : inconnue, et aucun SMS ne part.
+ */
 function connexionPage(): string
 {
     $c = function_exists('accesCockpit') ? (accesCockpit() ?? '/') : '/';
-    if (!preg_match('#^https?://#i', $c)) { $c = (erpc_https() ? 'https://' : 'http://') . erpc_hote() . $c; }
-    return rtrim($c, '/') . '/connexion/';
+    if (preg_match('#^https?://[^/\s"\'<>]+#i', $c)) { return rtrim($c, '/') . '/connexion/'; }
+    $pil = function_exists('erpCle') ? erpCle('pil_api_url') : '';
+    if (preg_match('#^(https://[a-z0-9.-]+(?::\d+)?(?:/[^\s"\'<>]*)?)/api/cockpit/?$#i', $pil, $m)) { return rtrim($m[1], '/') . '/connexion/'; }
+    if (preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/', erpc_hote())) { return 'http://' . erpc_hote() . rtrim($c, '/') . '/connexion/'; }
+    return '';
 }
 
 /** Le texte FIXE du SMS (spec). */
@@ -96,17 +104,40 @@ function connexionSmsEnvoyer(string $tel, string $texte): bool
     return true;
 }
 
+/** Envoie la réponse JSON et ferme la connexion ; le travail qui suit (le SMS) ne retarde pas la réponse. CLI : rien. */
+function connexionRepondreAvant(array $reponse): void
+{
+    if (PHP_SAPI === 'cli' || headers_sent()) { return; }
+    ignore_user_abort(true);
+    $j = json_encode($reponse, JSON_UNESCAPED_UNICODE);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Length: ' . strlen($j));
+    header('Connection: close');
+    echo $j;
+    while (ob_get_level() > 0) { ob_end_flush(); }
+    flush();
+    if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); }
+}
+
 /** Un nouveau code pour ce compte (les précédents meurent) ; le SMS part. Rend vrai si SMSAPI l'a pris. */
 function connexionEnvoyerCode(array $compte, string $retour = ''): bool
 {
+    $page = connexionPage();
+    if ($page === '') { error_log('connexion : SMS non envoyé — adresse du cockpit inconnue (cockpitUrl ou pil_api_url)'); return false; }
     $pdo = connexionPdo();
-    $pdo->prepare('UPDATE erp_connexion_codes SET utilise_le = ? WHERE compte_id = ? AND utilise_le IS NULL')->execute([erpc_maintenant(), $compte['id']]);
+    // Un nouveau SMS ne tue pas les précédents (un inconnu ne doit pas pouvoir couper le code d'un consultant) : trois
+    // codes vivants au plus, le plus ancien meurt.
+    $st = $pdo->prepare('SELECT id FROM erp_connexion_codes WHERE compte_id = ? AND utilise_le IS NULL AND expire > ? ORDER BY id DESC');
+    $st->execute([$compte['id'], time()]);
+    foreach (array_slice($st->fetchAll(PDO::FETCH_COLUMN), 2) as $vieux) {
+        $pdo->prepare('UPDATE erp_connexion_codes SET utilise_le = ? WHERE id = ?')->execute([erpc_maintenant(), (int) $vieux]);
+    }
     $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     $lien = erpc_aleatoire(16);
     $pdo->prepare('INSERT INTO erp_connexion_codes (compte_id, code_hash, lien_hash, expire, cree_le, ip, retour) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$compte['id'], hash('sha256', $code), hash('sha256', $lien), erpc_maintenant(time() + CONNEXION_CODE_TTL), erpc_maintenant(),
+        ->execute([$compte['id'], hash('sha256', $code), hash('sha256', $lien), time() + CONNEXION_CODE_TTL, erpc_maintenant(),
             connexionIp(), $retour !== '' ? substr($retour, 0, 500) : null]);
-    return connexionSmsEnvoyer((string) $compte['telephone'], connexionTexteSms($code, connexionPage() . '?l=' . $lien));
+    return connexionSmsEnvoyer((string) $compte['telephone'], connexionTexteSms($code, $page . '?l=' . $lien));
 }
 
 /** ?retour= : gardé seulement s'il est sur cet hôte (un chemin, ou une adresse https de cet hôte). */
@@ -157,7 +188,9 @@ function connexionPortailDe(string $path): string
 
 function connexionFermeture(): bool
 {
-    try { return erpc_fermeture(connexionPdo()); } catch (Throwable $e) { return false; }
+    static $memo = null;   // une lecture par requête (les tests, qui changent la base en cours de route, relisent)
+    if ($memo !== null && !isset($GLOBALS['connexion_pdo'])) { return $memo; }
+    try { return $memo = erpc_fermeture(connexionPdo()); } catch (Throwable $e) { return false; }
 }
 
 function connexionTelephoneSeule(): bool
@@ -181,7 +214,7 @@ function connexionAllerCible(string $vers): string
     $h = parse_url($url, PHP_URL_HOST);
     $memeHote = !is_string($h) || strtolower($h) === preg_replace('/:\d+$/', '', erpc_hote());
     if ($memeHote && !in_array($vers, ['recrutement', 'marketing'], true)) { return $url; }
-    $t = erpc_ticket_creer(connexionPdo(), $id['compteId'], (int) $id['compte']['session_expire']);
+    $t = erpc_ticket_creer(connexionPdo(), $id['compteId'], (int) $id['compte']['session_expire'], (int) $id['compte']['session_id']);
     return $url . (str_contains($url, '?') ? '&' : '?') . 'erp_ticket=' . $t;
 }
 
@@ -220,6 +253,12 @@ function connexionLireFiche(array $b, ?array $avant): array
 function connexionRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/acces/')) { return null; }
+    // Une écriture ne vient que des pages du cockpit, en JSON : un formulaire d'un autre site (CSRF, même un voisin
+    // *.atelierby.be à qui SameSite=Lax laisse passer le cookie) ne peut pas poser cet en-tête sans CORS.
+    if (in_array($method, ['POST', 'PUT', 'DELETE'], true) && !str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '')), 'application/json')) {
+        http_response_code(415);
+        return ['error' => 'Requête refusée (JSON attendu).'];
+    }
     $b = in_array($method, ['POST', 'PUT'], true) ? body() : [];
 
     if ($method === 'POST' && $path === '/acces/telephone') {
@@ -229,35 +268,44 @@ function connexionRoute(string $method, string $path): ?array
         if (connexionEssais($ip, 900) >= 20) { http_response_code(429); return ['error' => 'Trop de demandes depuis cet appareil. Réessayez dans un quart d’heure.']; }
         connexionNoter($ip);
         $reponse = ['ok' => true, 'message' => 'Si ce numéro a un accès, un SMS de connexion vient de partir.'];
-        $cle = 't:' . $tel;
-        if (connexionEssais($cle, 900) >= 3 || connexionEssais($cle, 86400) >= 10) { return $reponse; }   // freiné : rien ne part, rien n'est dit
-        connexionNoter($cle);
-        $compte = erpc_compte_par_tel(connexionPdo(), $tel);
-        if ($compte !== null && $compte['actif']) { connexionEnvoyerCode($compte, connexionRetour((string) ($b['retour'] ?? ''))); }
+        // Les freins par numéro ET par adresse : un inconnu ailleurs ne bloque pas les SMS du consultant ; 20 par jour
+        // et par numéro au plus, toutes adresses confondues (le coût des SMS).
+        $cle = 't:' . $tel . '|' . connexionIp();
+        $freine = connexionEssais($cle, 900) >= 3 || connexionEssais($cle, 86400) >= 10 || connexionEssais('tj:' . $tel, 86400) >= 20;
+        if (!$freine) { connexionNoter($cle); connexionNoter('tj:' . $tel); }
+        $compte = $freine ? null : erpc_compte_par_tel(connexionPdo(), $tel);
+        $retour = connexionRetour((string) ($b['retour'] ?? ''));
+        // La réponse part AVANT le SMS : sa durée ne dit pas si le numéro a un compte.
+        connexionRepondreAvant($reponse);
+        if ($compte !== null && $compte['actif']) { connexionEnvoyerCode($compte, $retour); }
+        if (PHP_SAPI !== 'cli') { exit; }
         return $reponse;
     }
 
     if ($method === 'POST' && $path === '/acces/code') {
         $ip = 'c:' . connexionIp();
         if (connexionEssais($ip, 900) >= 20) { http_response_code(429); return ['error' => 'Trop d’essais depuis cet appareil. Réessayez dans un quart d’heure.']; }
-        $compte = erpc_compte_par_tel(connexionPdo(), (string) ($b['telephone'] ?? ''));
+        $pdo = connexionPdo();
+        $compte = erpc_compte_par_tel($pdo, (string) ($b['telephone'] ?? ''));
         $code = preg_replace('/\D/', '', (string) ($b['code'] ?? '')) ?? '';
-        $ligne = null;
-        if ($compte !== null && $compte['actif']) {
-            $st = connexionPdo()->prepare('SELECT * FROM erp_connexion_codes WHERE compte_id = ? AND utilise_le IS NULL AND expire > ? ORDER BY id DESC LIMIT 1');
-            $st->execute([$compte['id'], erpc_maintenant()]);
-            $ligne = $st->fetch() ?: null;
-        }
-        if ($ligne !== null && strlen($code) === 6 && hash_equals((string) $ligne['code_hash'], hash('sha256', $code))) {
-            connexionPdo()->prepare('UPDATE erp_connexion_codes SET utilise_le = ? WHERE id = ?')->execute([erpc_maintenant(), $ligne['id']]);
-            return connexionOuvrir($compte, $ligne['retour'] ?? '');
-        }
         connexionNoter($ip);
-        if ($ligne !== null) {
-            $n = (int) $ligne['essais'] + 1;
-            connexionPdo()->prepare('UPDATE erp_connexion_codes SET essais = ?, utilise_le = ? WHERE id = ?')
-                ->execute([$n, $n >= CONNEXION_CODE_ESSAIS ? erpc_maintenant() : null, $ligne['id']]);
-            if ($n >= CONNEXION_CODE_ESSAIS) { http_response_code(401); return ['error' => 'Trop d’essais : ce code n’est plus valable. Demandez un nouveau SMS.', 'mort' => true]; }
+        if ($compte !== null && $compte['actif'] && strlen($code) === 6) {
+            // Chaque essai est compté AVANT de comparer, d'un seul UPDATE (relecture : des requêtes en parallèle lisaient
+            // toutes « 0 essai ») ; un code à 5 essais est mort, même juste. Le code juste n'ouvre qu'une session.
+            $st = $pdo->prepare('SELECT * FROM erp_connexion_codes WHERE compte_id = ? AND utilise_le IS NULL AND expire > ? ORDER BY id DESC');
+            $st->execute([$compte['id'], time()]);
+            foreach ($st->fetchAll() as $ligne) {
+                $u = $pdo->prepare('UPDATE erp_connexion_codes SET essais = essais + 1 WHERE id = ? AND utilise_le IS NULL AND essais < ?');
+                $u->execute([$ligne['id'], CONNEXION_CODE_ESSAIS]);
+                if ($u->rowCount() !== 1) { continue; }
+                if (hash_equals((string) $ligne['code_hash'], hash('sha256', $code))) {
+                    $c = $pdo->prepare('UPDATE erp_connexion_codes SET utilise_le = ? WHERE id = ? AND utilise_le IS NULL');
+                    $c->execute([erpc_maintenant(), $ligne['id']]);
+                    if ($c->rowCount() === 1) { return connexionOuvrir($compte, $ligne['retour'] ?? ''); }
+                }
+            }
+            $pdo->prepare('UPDATE erp_connexion_codes SET utilise_le = ? WHERE compte_id = ? AND utilise_le IS NULL AND essais >= ?')
+                ->execute([erpc_maintenant(), $compte['id'], CONNEXION_CODE_ESSAIS]);
         }
         usleep(isset($GLOBALS['connexion_pdo']) ? 0 : 400000);
         http_response_code(401);
@@ -270,7 +318,7 @@ function connexionRoute(string $method, string $path): ?array
         if (preg_match('/^[A-Za-z0-9_-]{16,40}$/', $l)) {
             $pdo = connexionPdo();
             $st = $pdo->prepare('UPDATE erp_connexion_codes SET utilise_le = ? WHERE lien_hash = ? AND utilise_le IS NULL AND expire > ?');
-            $st->execute([erpc_maintenant(), hash('sha256', $l), erpc_maintenant()]);
+            $st->execute([erpc_maintenant(), hash('sha256', $l), time()]);
             if ($st->rowCount() === 1) {
                 $st = $pdo->prepare('SELECT * FROM erp_connexion_codes WHERE lien_hash = ?');
                 $st->execute([hash('sha256', $l)]);
@@ -351,7 +399,7 @@ function connexionMatrice(string $method, string $path, array $b, string $qui): 
 
     if ($method === 'POST' && $sous === '/sms') {
         if (!$avant['actif']) { http_response_code(409); return ['error' => 'Ce compte est désactivé.']; }
-        $cle = 't:' . $avant['telephone'];
+        $cle = 'adm:' . $avant['telephone'];   // le compteur de l'administrateur, à part de celui des inconnus
         if (connexionEssais($cle, 900) >= 3) { http_response_code(429); return ['error' => 'Trois SMS sont déjà partis vers ce numéro ce dernier quart d’heure.']; }
         connexionNoter($cle);
         $ok = connexionEnvoyerCode($avant);

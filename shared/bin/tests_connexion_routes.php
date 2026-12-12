@@ -21,7 +21,8 @@ final class Db
 }
 function body(): array { return $GLOBALS['corps']; }
 function setting(string $k, mixed $d = null): mixed { return $d; }
-function erpCle(string $nom): string { return ['rec_api_url' => 'https://crm.exemple.be/crm/api'][$nom] ?? ''; }
+$GLOBALS['cles'] = ['rec_api_url' => 'https://crm.exemple.be/crm/api', 'pil_api_url' => 'https://cockpit.exemple.be/consulant_bo/api/cockpit'];
+function erpCle(string $nom): string { return $GLOBALS['cles'][$nom] ?? ''; }
 function authOk(): bool { return !empty($GLOBALS['ancien']); }
 function authEnabled(): bool { return false; }
 function authIsSetup(): bool { return true; }
@@ -36,6 +37,7 @@ $_SERVER['HTTP_HOST'] = 'cockpit.exemple.be';
 $_SERVER['HTTPS'] = 'on';
 $_SERVER['REMOTE_ADDR'] = '10.0.0.1';
 $_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['CONTENT_TYPE'] = 'application/json';
 
 $echecs = [];
 function verifier(string $nom, $obtenu, $attendu): void
@@ -87,13 +89,13 @@ verifier('4e envoi : aucun SMS', count($GLOBALS['sms']), $avant);
 // le dernier SMS est le bon code (les précédents sont morts)
 preg_match('/est (\d{3}) (\d{3})/', end($GLOBALS['sms'])[1], $m);
 $code = $m[1] . $m[2];
-verifier('ancien lien mort', appel('POST', '/acces/lien', ['l' => $lien])[0], 401);
+verifier('un SMS précédent reste valable (trois codes vivants)', appel('POST', '/acces/lien', ['l' => $lien])[0], 200);
 
 /* --- le code : 5 faux, puis le juste est refusé --- */
 $faux = $code === '000000' ? '111111' : '000000';
 for ($i = 0; $i < 4; $i++) { appel('POST', '/acces/code', ['telephone' => '0471234567', 'code' => $faux]); }
 [$c, $r] = appel('POST', '/acces/code', ['telephone' => '0471234567', 'code' => $faux]);
-verifier('5e faux : code mort', $r['mort'] ?? null, true);
+verifier('5e faux : même réponse qu’un code faux (rien sur l’existence du compte)', $r, ['error' => 'Code incorrect ou expiré.']);
 verifier('le juste après 5 faux : refusé', appel('POST', '/acces/code', ['telephone' => '0471234567', 'code' => $code])[0], 401);
 
 /* --- un nouveau code, juste : la session --- */
@@ -183,6 +185,50 @@ $pdo->exec("UPDATE erp_comptes SET derniere_connexion = NULL");
 erpc_reglage_ecrire($pdo, 'telephone_seule', '0', 'test');
 $_COOKIE = ['erp_s' => $cookieSam];
 verifier('téléphone seul sans SMS : 409', appel('PUT', '/acces/reglages', ['telephoneSeule' => true])[0], 409);
+
+/* --- relecture 1 : le lien du SMS ne suit jamais l'en-tête Host --- */
+$pdo->exec('DELETE FROM erp_connexion_essais');
+$_SERVER['HTTP_HOST'] = 'evil.example';
+$n = count($GLOBALS['sms']);
+appel('POST', '/acces/telephone', ['telephone' => '+32470111222']);
+verifier('Host forgé : lien vers le vrai cockpit', str_contains(end($GLOBALS['sms'])[1] ?? '', 'https://cockpit.exemple.be/consulant_bo/connexion/?l='), true);
+$GLOBALS['cles']['pil_api_url'] = '';
+$n = count($GLOBALS['sms']);
+$pdo->exec('DELETE FROM erp_connexion_essais');
+appel('POST', '/acces/telephone', ['telephone' => '+32470111222']);
+verifier('Host forgé, adresse inconnue : aucun SMS', count($GLOBALS['sms']), $n);
+$GLOBALS['cles']['pil_api_url'] = 'https://cockpit.exemple.be/consulant_bo/api/cockpit';
+$_SERVER['HTTP_HOST'] = 'cockpit.exemple.be';
+
+/* --- relecture 2 : un code arrivé à 5 essais est mort, même s'il est juste --- */
+$pdo->exec('DELETE FROM erp_connexion_essais');
+appel('POST', '/acces/telephone', ['telephone' => '+32470111222']);
+preg_match('/est (\d{3}) (\d{3})/', end($GLOBALS['sms'])[1], $m);
+$pdo->exec('UPDATE erp_connexion_codes SET essais = 5 WHERE utilise_le IS NULL');
+verifier('5 essais déjà comptés : le code juste est refusé', appel('POST', '/acces/code', ['telephone' => '+32470111222', 'code' => $m[1] . $m[2]])[0], 401);
+
+/* --- relecture 4 : un inconnu ne bloque pas les SMS d'un consultant depuis une autre adresse --- */
+$pdo->exec('DELETE FROM erp_connexion_essais');
+$_SERVER['REMOTE_ADDR'] = '10.9.9.9';
+for ($i = 0; $i < 3; $i++) { appel('POST', '/acces/telephone', ['telephone' => '+32470111222']); }
+preg_match('/est (\d{3}) (\d{3})/', end($GLOBALS['sms'])[1], $m);
+$codeAvant = $m[1] . $m[2];
+$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+$n = count($GLOBALS['sms']);
+appel('POST', '/acces/telephone', ['telephone' => '+32470111222']);
+verifier('autre adresse : le SMS du consultant part', count($GLOBALS['sms']), $n + 1);
+$_COOKIE = [];
+verifier('le code d’avant reste valable', appel('POST', '/acces/code', ['telephone' => '+32470111222', 'code' => $codeAvant])[0], 200);
+
+/* --- relecture 5 : les codes des magasins demandent le Pilotage --- */
+$pdo->exec("INSERT INTO erp_comptes (nom, telephone, portails, admin, actif, cree_le) VALUES ('Formatrice', '+32479000111', 'formation', 0, 1, '2026-12-12 08:00:00')");
+erpc_session_ouvrir($pdo, (int) erpc_compte_par_tel($pdo, '+32479000111')['id'], time() + 3600);
+verifier('codes des magasins : Formation seule refusée', appel('GET', '/acces/codes')[0], 403);
+
+/* --- relecture 8 : une écriture sans corps JSON est refusée (CSRF par formulaire) --- */
+$_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
+verifier('écriture sans JSON : 415', appel('POST', '/acces/telephone', ['telephone' => '+32470111222'])[0], 415);
+$_SERVER['CONTENT_TYPE'] = 'application/json';
 
 /* --- six portails dans accesPortailsDe --- */
 verifier('six portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
