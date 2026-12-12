@@ -28,6 +28,9 @@ $GLOBALS['ecritures'] = [];   // chaque écriture (hors CREATE TABLE et hors le 
 $GLOBALS['corps'] = [];
 $GLOBALS['reglages'] = [];
 $GLOBALS['lues'] = [];        // [sql, paramètres] de chaque Db::row
+$GLOBALS['leads'] = [];       // une file de leads pour les Db::row successifs de mar_md_lead (vide : $GLOBALS['row'])
+$GLOBALS['prise'] = null;     // le nombre de lignes de la prise du lead (null : 1 si le lead est encore « à attribuer »)
+$GLOBALS['prises'] = [];      // [sql, paramètres, lignes] de chaque prise
 
 final class Db
 {
@@ -42,7 +45,7 @@ final class Db
         $GLOBALS['lues'][] = [$q, $p];
         if (str_contains($q, 'FROM mar_md_form')) { return $GLOBALS['form']; }
         if (str_contains($q, 'FROM panel_bureau_dev')) { return $GLOBALS['demande']; }
-        if (str_contains($q, 'FROM mar_md_lead')) { return $GLOBALS['row']; }
+        if (str_contains($q, 'FROM mar_md_lead')) { return $GLOBALS['leads'] ? array_shift($GLOBALS['leads']) : $GLOBALS['row']; }
         return null;
     }
     public static function exec(string $q, array $p = []): int
@@ -51,6 +54,14 @@ final class Db
         // mdTables() range, une fois, le jeton de l'horloge de MétaDonnée s'il manque (ON DUPLICATE KEY UPDATE value =
         // value : rien ne change s'il existe). Permis par le plan (« mdTables seulement ») : ni lead, ni demande.
         if (str_starts_with($q, 'INSERT INTO ceo_app_setting') && ($p[0] ?? '') === 'mdJeton') { return 0; }
+        // La prise du lead (UPDATE … WHERE id = ? AND etat = 'a_attribuer') : comme MySQL, 0 ligne si le lead ne l'est plus,
+        // et rien d'écrit alors.
+        if (str_contains($q, "AND etat = 'a_attribuer'")) {
+            $n = $GLOBALS['prise'] ?? ((($GLOBALS['row']['etat'] ?? '') === 'a_attribuer') ? 1 : 0);
+            $GLOBALS['prises'][] = [$q, $p, $n];
+            if ($n > 0) { $GLOBALS['ecritures'][] = [$q, $p]; }
+            return $n;
+        }
         $GLOBALS['ecritures'][] = [$q, $p];
         return 1;
     }
@@ -58,6 +69,9 @@ final class Db
 function ep_stores(): array { return [['id' => 1, 'nom' => 'Gosselies'], ['id' => 2, 'nom' => 'Wavre']]; }
 function setting(string $k, mixed $d = null): mixed { return $GLOBALS['reglages'][$k] ?? $d; }
 function body(): array { return $GLOBALS['corps']; }
+
+// Un avertissement de PHP (« Array to string conversion »…) est un échec.
+set_error_handler(static function (int $no, string $msg, string $f, int $ligne): bool { ok("avertissement PHP : $msg ($f:$ligne)", false); return true; });
 
 require __DIR__ . '/../../marketing/src/metadonnee.php';   // charge aussi crm/meta_graph.php et shared/src/erp_cles.php
 require __DIR__ . '/../../panel/src/bureaux_dev.php';
@@ -128,12 +142,22 @@ ok('demande aux données vides : société vide', tbxDemande(['id' => 6, 'shop_i
 $GLOBALS['ecritures'] = []; $GLOBALS['lectures'] = [];
 $dem = ['id' => 3, 'shop_id' => '2', 'source' => 'questionnaire', 'statut' => 'a_valider', 'cree_le' => '2026-12-12 09:02:00', 'traite_le' => null,
         'donnees' => json_encode(['societe' => 'Studio Pixelle', 'prenom' => 'Lou', 'nom' => 'Martin', 'email' => 'p@x.be', 'tel' => '+32470111222', 'adresse' => 'Rue Haute 1', 'logo' => 'data:image/png;base64,AAAA'])];
-$GLOBALS['rows'] = [[$l, $env], [$dem]];
+// Ce que MySQL rend à la liste (tbxChampSql) : la société, le bureau et le code postal ; NULL pour des données illisibles.
+$demListe = ['id' => 3, 'shop_id' => '2', 'statut' => 'a_valider', 'cree_le' => '2026-12-12 09:02:00', 'traite_le' => null, 'd_societe' => 'Studio Pixelle', 'd_bureau' => 'Studio Pixelle', 'd_cp' => '1310'];
+$demIllisible = ['id' => 4, 'shop_id' => '1', 'statut' => 'cree', 'cree_le' => '2026-12-11 09:02:00', 'traite_le' => '2026-12-11 10:00:00', 'd_societe' => null, 'd_bureau' => null, 'd_cp' => null];
+$GLOBALS['rows'] = [[$l, $env], [$demListe, $demIllisible]];
 $r = tbxRoute('GET', '/trooper/bureaux');
 $j = json_encode($r, JSON_UNESCAPED_UNICODE);
 ok('liste : les quatre clés', array_keys($r) === ['lu', 'jours', 'leads', 'demandes']);
 ok('liste : lu en « AAAA-MM-JJ HH:MM:SS »', preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $r['lu']) === 1);
-ok('liste : leads et demandes, des listes', array_is_list($r['leads']) && array_is_list($r['demandes']) && count($r['leads']) === 2 && count($r['demandes']) === 1);
+ok('liste : leads et demandes, des listes', array_is_list($r['leads']) && array_is_list($r['demandes']) && count($r['leads']) === 2 && count($r['demandes']) === 2);
+ok('liste : la demande légère, des champs extraits', $r['demandes'][0] === ['source' => 'questionnaire', 'id' => 3, 'shopId' => '2', 'entreprise' => 'Studio Pixelle', 'cp' => '1310',
+    'statut' => 'a_valider', 'recu' => '2026-12-12 09:02:00', 'traite' => null]);
+ok('liste : données illisibles (NULL de MySQL), société vide', $r['demandes'][1]['entreprise'] === '' && $r['demandes'][1]['cp'] === '' && $r['demandes'][1]['traite'] === '2026-12-11 10:00:00');
+$sqlDem = $GLOBALS['lectures'][1][0];
+ok('liste : `donnees` jamais lue entière, seulement sous JSON_VALID et JSON_EXTRACT',
+    !str_contains(str_replace(['JSON_VALID(donnees)', 'JSON_EXTRACT(donnees, '], '', $sqlDem), 'donnees') && substr_count($sqlDem, 'JSON_VALID(donnees)') === 3);
+ok('liste : société, bureau et code postal extraits sous d_*', str_contains($sqlDem, "'$.societe')") && str_contains($sqlDem, 'AS d_societe') && str_contains($sqlDem, 'AS d_bureau') && str_contains($sqlDem, 'AS d_cp'));
 ok('liste : ni nom de contact, ni e-mail, ni téléphone, ni adresse, ni logo', !preg_match('/Wauters|c@x\.be|\+32470|p@x\.be|Martin|Lou|Rue Haute|base64/', $j));
 ok('liste : sources', $r['leads'][0]['source'] === 'meta' && $r['demandes'][0]['source'] === 'questionnaire');
 ok('liste : rien écrit', $GLOBALS['ecritures'] === []);
@@ -150,6 +174,8 @@ foreach (['500' => 90, '0' => 1, '7' => 7, 'abc' => 60, '' => 60, '-3' => 60] as
     $_GET['jours'] = (string) $q; $GLOBALS['rows'] = [[], []];
     ok("liste : jours=$q → $attendu", tbxRoute('GET', '/trooper/bureaux')['jours'] === $attendu);
 }
+$_GET['jours'] = ['x']; $GLOBALS['rows'] = [[], []];
+ok('liste : jours[]=x → 60, sans avertissement', tbxRoute('GET', '/trooper/bureaux')['jours'] === 60);
 unset($_GET['jours']);
 
 // --- le détail d'un lead ------------------------------------------------------------------------------------------
@@ -223,8 +249,32 @@ $GLOBALS['corps'] = ['shopId' => '2'];
 $r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
 $maj = array_values(array_filter($GLOBALS['ecritures'], static fn ($e) => str_starts_with($e[0], 'UPDATE mar_md_lead')));
 ok('PUT : relié, 200 et {ok: true}', ($r['ok'] ?? null) === true && http_response_code() === 200);
-ok('PUT : le magasin posé sur le lead', count($maj) === 1 && $maj[0][1] === ['2', 9]);
+ok('PUT : le lead pris d\'un coup, s\'il est encore à attribuer', str_contains($maj[0][0] ?? '', "SET shop_id = ?, shop_par = 'main', etat = 'a_envoyer', motif = NULL WHERE id = ? AND etat = 'a_attribuer'")
+    && $maj[0][1] === ['2', 9]);
+ok('PUT : puis wr_md_lead_put, le même magasin', count($maj) === 2 && $maj[1][1] === ['2', 9] && str_contains($maj[1][0], "shop_par = 'main'"));
+ok('PUT : le journal du cockpit', count(array_filter($GLOBALS['ecritures'], static fn ($e) => str_starts_with($e[0], 'INSERT INTO mar_md_journal'))) === 1);
 ok('PUT : envoi éteint, pas d\'envoi', !isset($r['envoi']));
+
+// La course : le lead pris par un autre entre la lecture de Trooper et ce PUT (la prise touche 0 ligne).
+http_response_code(200);
+$GLOBALS['ecritures'] = []; $GLOBALS['lues'] = [];
+$GLOBALS['row'] = $l; $GLOBALS['prise'] = 0;
+$GLOBALS['leads'] = [['id' => 9, 'etat' => 'a_envoyer', 'shop_id' => '1']];
+$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+ok('course : la prise touche 0 ligne, 409 deja_relie et le magasin qui l\'a', $r === ['error' => 'deja_relie', 'magasin' => 'Gosselies'] && http_response_code() === 409);
+ok('course : wr_md_lead_put pas appelé, rien écrit', $GLOBALS['ecritures'] === [] && count($GLOBALS['lues']) === 1 && !str_contains($GLOBALS['lues'][0][0], 'SELECT *'));
+// wr_md_lead_put refuse quand même (409 : le lead est dans l'ERP d'un autre magasin) : la réponse de Trooper.
+http_response_code(200);
+$GLOBALS['ecritures'] = []; $GLOBALS['prise'] = 1;
+$GLOBALS['leads'] = [['etat' => 'envoye', 'shop_id' => '1'] + $l, ['id' => 9, 'etat' => 'envoye', 'shop_id' => '1']];
+$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+ok('wr_md_lead_put en 409 : deja_relie et le magasin du lead', $r === ['error' => 'deja_relie', 'magasin' => 'Gosselies'] && http_response_code() === 409);
+ok('wr_md_lead_put en 409 : seule la prise écrite', count($GLOBALS['ecritures']) === 1 && str_contains($GLOBALS['ecritures'][0][0], "AND etat = 'a_attribuer'"));
+// Le lead effacé entre la prise et wr_md_lead_put : 404 introuvable.
+http_response_code(200);
+$GLOBALS['leads'] = []; $GLOBALS['row'] = null; $GLOBALS['prise'] = 1;
+ok('lead effacé après la prise : 404 introuvable', tbxRoute('PUT', '/trooper/bureaux/meta/9') === ['error' => 'introuvable'] && http_response_code() === 404);
+$GLOBALS['prise'] = null;
 
 // --- hors de ses routes -------------------------------------------------------------------------------------------
 ok('hors de /trooper/bureaux : null', tbxRoute('GET', '/trooper/routes') === null && tbxRoute('GET', '/trooper/bureauxx') === null && tbxRoute('GET', '/stores') === null);

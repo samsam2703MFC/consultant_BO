@@ -13,7 +13,8 @@ declare(strict_types=1);
  *                                                  ni e-mail, ni téléphone, ni adresse, ni lien « capacité » (jeton=).
  *   GET /trooper/bureaux/meta/{id}                 un lead, avec ses coordonnées et ses réponses ; 404 sinon
  *   GET /trooper/bureaux/questionnaire/{id}        une demande, avec ses coordonnées ; 404 sinon
- *   PUT /trooper/bureaux/meta/{id} {shopId}        relier un lead encore « à attribuer » à un magasin (wr_md_lead_put) :
+ *   PUT /trooper/bureaux/meta/{id} {shopId}        relier un lead encore « à attribuer » à un magasin (pris d'un seul
+ *                                                  coup, puis wr_md_lead_put, qui l'envoie à l'ERP si l'envoi est allumé) :
  *                                                  200 ; 422 {error: corps} si le corps n'est pas exactement {shopId},
  *                                                  422 {error: magasin inconnu} ; 404 ; 409 {error: deja_relie, magasin}
  *                                                  s'il ne l'est plus, sans rien changer.
@@ -90,13 +91,26 @@ function tbxLead(array $row, array $reg, int $t, array $mags): array
 }
 
 /**
+ * Un champ texte des données d'une demande, extrait par MySQL sous le nom `d_{champ}` : NULL si `donnees` n'est pas du
+ * JSON valide (JSON_EXTRACT n'est alors jamais évalué : IF ne calcule que sa branche), si le champ manque ou n'est ni
+ * une chaîne ni un nombre (vérifié sur MySQL 8.0 le 12/12/2026 : `{`, '', `5`, `[]`, null, liste). Ainsi une demande aux données illisibles paraît quand même, société vide.
+ */
+function tbxChampSql(string $champ): string
+{
+    $x = "JSON_EXTRACT(donnees, '$." . $champ . "')";
+    return "IF(JSON_VALID(donnees), IF(JSON_TYPE($x) IN ('STRING', 'INTEGER', 'UNSIGNED INTEGER', 'DOUBLE', 'DECIMAL'), JSON_UNQUOTE($x), NULL), NULL) AS d_$champ";
+}
+
+/**
  * Une demande du questionnaire pour la liste légère : `entreprise` est la société, sinon le bureau, sinon '' (données
  * vides ou illisibles comprises : la demande paraît quand même). `statut` : a_valider, cree, rejoint, refuse, hors_zone,
  * reprise (BDV_STATUTS).
  */
 function tbxDemande(array $row): array
 {
-    $d = tbxDonnees($row);
+    // La ligne entière (détail : `donnees`) ou celle de la liste (`d_societe`, `d_bureau`, `d_cp`, extraits par tbxChampSql).
+    $d = array_key_exists('donnees', $row) ? tbxDonnees($row)
+        : ['societe' => $row['d_societe'] ?? null, 'bureau' => $row['d_bureau'] ?? null, 'cp' => $row['d_cp'] ?? null];
     $societe = tbxTexte($d['societe'] ?? '');
     return [
         'source' => 'questionnaire', 'id' => (int) $row['id'], 'shopId' => tbxTexte($row['shop_id'] ?? ''),
@@ -110,7 +124,7 @@ function tbxListe(): array
 {
     mdTables();
     ensureBureauxDevTables();
-    $q = (string) ($_GET['jours'] ?? '');
+    $q = is_string($_GET['jours'] ?? null) ? $_GET['jours'] : '';   // ?jours[]=… : 60, sans avertissement
     $jours = ctype_digit($q) ? max(1, min(90, (int) $q)) : 60;
     $t = time();
     $depuis = date('Y-m-d H:i:s', $t - $jours * 86400);
@@ -119,7 +133,10 @@ function tbxListe(): array
     // Les seules colonnes de la liste : jamais les coordonnées, les réponses ni ce qui est parti dans l'ERP.
     $leads = Db::rows('SELECT id, shop_id, entreprise, cp, etat, motif, statut_erp, recu_le, envoye_le, vu_le, contacte_le, connecte_le, erp_id'
         . ' FROM mar_md_lead WHERE recu_le >= ? ORDER BY recu_le DESC LIMIT 2000', [$depuis]);
-    $demandes = Db::rows('SELECT id, shop_id, statut, cree_le, traite_le, donnees FROM panel_bureau_dev WHERE cree_le >= ? ORDER BY cree_le DESC LIMIT 2000', [$depuis]);
+    // Des données de la demande, seuls la société, le bureau et le code postal, extraits par MySQL : jamais `donnees`
+    // entier (MEDIUMTEXT, jusqu'à un logo de 300 Ko en base64), qui pourrait dépasser la mémoire sur 2000 demandes.
+    $demandes = Db::rows('SELECT id, shop_id, statut, cree_le, traite_le, ' . tbxChampSql('societe') . ', ' . tbxChampSql('bureau') . ', '
+        . tbxChampSql('cp') . ' FROM panel_bureau_dev WHERE cree_le >= ? ORDER BY cree_le DESC LIMIT 2000', [$depuis]);
     return ['lu' => date('Y-m-d H:i:s', $t), 'jours' => $jours,
         'leads' => array_values(array_map(static fn (array $l) => tbxLead($l, $reg, $t, $mags), $leads)),
         'demandes' => array_values(array_map('tbxDemande', $demandes))];
@@ -164,11 +181,24 @@ function tbxDemandeDetail(int $id): array
     ]];
 }
 
+/** Le refus d'un lead qui n'est plus « à attribuer » : 409 et le nom du magasin qui l'a ('' sans magasin) ; 404 s'il n'existe plus. */
+function tbxDejaRelie(int $id, array $mags): array
+{
+    $l = Db::row('SELECT id, etat, shop_id FROM mar_md_lead WHERE id = ?', [$id]);
+    if ($l === null) { http_response_code(404); return ['error' => 'introuvable']; }
+    $a = tbxTexte($l['shop_id'] ?? '');
+    http_response_code(409);
+    return ['error' => 'deja_relie', 'magasin' => $a !== '' ? (string) ($mags[$a]['nom'] ?? $a) : ''];
+}
+
 /**
  * PUT /trooper/bureaux/meta/{id} {shopId} : relier un lead encore « à attribuer » à un magasin. Le corps et le magasin
- * sont vérifiés avant tout ; le lead est relu ; s'il n'est plus « à attribuer » (relié au cockpit, ou attribué par un
- * mapping entre la lecture de Trooper et ce PUT) : 409 avec le magasin qui l'a, rien ne change. Sinon wr_md_lead_put,
- * comme le cockpit (le lead part à l'ERP si l'envoi est allumé) : 200 et ce qu'il rend.
+ * sont vérifiés avant tout. Le lead est pris d'un seul coup (UPDATE … WHERE etat = 'a_attribuer') : s'il ne l'est plus
+ * (relié au cockpit, ou attribué par un mapping entre la lecture de Trooper et ce PUT), rien ne change, 409 avec le magasin
+ * qui l'a. La prise pose déjà ce que wr_md_lead_put pose (magasin, « main », a_envoyer, plus de motif) ; wr_md_lead_put
+ * fait ensuite le reste, comme pour le cockpit : la même mise à jour (sans effet), le journal, et l'envoi à l'ERP si
+ * l'envoi est allumé. 200 et ce qu'il rend ; s'il refuse quand même (409 : le lead est parti dans l'ERP d'un autre
+ * magasin entre-temps), la réponse de Trooper : deja_relie et le magasin.
  */
 function tbxRelier(int $id): array
 {
@@ -178,14 +208,12 @@ function tbxRelier(int $id): array
     $s = $b['shopId'];
     if (!is_string($s) || $s === '' || !isset($mags[$s])) { http_response_code(422); return ['error' => 'magasin inconnu']; }
     mdTables();
-    $l = Db::row('SELECT id, etat, shop_id FROM mar_md_lead WHERE id = ?', [$id]);
-    if ($l === null) { http_response_code(404); return ['error' => 'introuvable']; }
-    if (($l['etat'] ?? '') !== 'a_attribuer') {
-        $a = tbxTexte($l['shop_id'] ?? '');
-        http_response_code(409);
-        return ['error' => 'deja_relie', 'magasin' => $a !== '' ? (string) ($mags[$a]['nom'] ?? $a) : ''];
-    }
+    $pris = Db::exec("UPDATE mar_md_lead SET shop_id = ?, shop_par = 'main', etat = 'a_envoyer', motif = NULL WHERE id = ? AND etat = 'a_attribuer'", [$s, $id]);
+    if ($pris === 0) { return tbxDejaRelie($id, $mags); }
+    http_response_code(200);   // le code que wr_md_lead_put laisse dit s'il a refusé
     $r = wr_md_lead_put($id);
+    if (http_response_code() === 409) { return tbxDejaRelie($id, $mags); }
+    if (http_response_code() === 404) { return ['error' => 'introuvable']; }
     if (($r['ok'] ?? false) === true) { http_response_code(200); }   // Trooper ne tient pour réussi que le 200
     return $r;
 }
