@@ -91,7 +91,7 @@ function socNavLire(string $shop): array
         foreach ((array) ($p['availability_periods'] ?? []) as $a) { if (!empty($a['id'])) { $gammes[] = (int) $a['id']; $parGamme[(int) $a['id']] = ($parGamme[(int) $a['id']] ?? 0) + 1; } }
         $prix = is_numeric($p['portion_price'] ?? null) ? round((float) $p['portion_price'], 2) : null;
         $web = is_numeric($p['webshop']['price_gross'] ?? null) ? round((float) $p['webshop']['price_gross'], 2) : null;
-        $produits[] = ['id' => (int) $p['id'], 'name' => trim((string) $p['name']), 'nameNl' => trim(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']),
+        $produits[] = ['id' => (int) $p['id'], 'name' => socNomTfb((string) $p['name']), 'nameNl' => socNomTfb(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']),
             'image' => socNavImage($p['webshop_image'] ?? null), 'cat' => $cid ?: null, 'groupe' => $gid ?: null,
             'prix' => $prix, 'prixWeb' => $web, 'gammes' => $gammes, 'formules' => !empty($p['has_menu_options'])];
     }
@@ -466,8 +466,8 @@ function socPromotionNorm(array $d): ?array
     $type = strtoupper((string) ($d['promotion_type'] ?? ''));
     $ids = static fn (array $l): array => array_values(array_unique(array_filter(array_map('intval', $l))));
     $noms = static function (array $cote): string {
-        $n = array_merge(array_map(static fn ($p) => trim((string) ($p['name'] ?? '')), (array) ($cote['products'] ?? [])),
-            array_map(static fn ($c) => trim((string) ($c['name'] ?? '')), (array) ($cote['categories'] ?? [])));
+        $n = array_merge(array_map(static fn ($p) => socNomTfb((string) ($p['name'] ?? '')), (array) ($cote['products'] ?? [])),
+            array_map(static fn ($c) => socNomTfb((string) ($c['name'] ?? '')), (array) ($cote['categories'] ?? [])));
         return implode(', ', array_filter($n));
     };
     $produits = []; $categories = []; $libelle = (string) ($d['name'] ?? ''); $court = '';
@@ -477,7 +477,7 @@ function socPromotionNorm(array $d): ?array
     if (str_contains($type, 'BUNDLE')) {
         $items = (array) ($d['items'] ?? []);
         $produits = $ids(array_column($items, 'id_product'));
-        $quoi = implode(' + ', array_map(static fn ($i) => rtrim(rtrim(number_format((float) ($i['quantity'] ?? 1), 2, ',', ''), '0'), ',') . ' × ' . trim((string) ($i['product_name'] ?? '')), $items));
+        $quoi = implode(' + ', array_map(static fn ($i) => rtrim(rtrim(number_format((float) ($i['quantity'] ?? 1), 2, ',', ''), '0'), ',') . ' × ' . socNomTfb((string) ($i['product_name'] ?? '')), $items));
         $libelle = 'Bundle : ' . $quoi . ' = ' . socEur($d['bundle_promotion']['bundle_price'] ?? $d['bundle_price'] ?? 0);
         $court = socEur($d['bundle_promotion']['bundle_price'] ?? $d['bundle_price'] ?? 0);
         $libelleNl = 'Bundel: ' . $quoi . ' = ' . $court;

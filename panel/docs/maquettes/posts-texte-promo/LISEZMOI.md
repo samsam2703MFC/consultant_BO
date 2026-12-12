@@ -58,3 +58,20 @@ Sam : « Oui, bandeau jusqu'au » (les quatre points, et le bandeau d'une promot
 
 `code-apres.png` (`node capturer-code.cjs`, page `code.html`) : les trois cas rendus par le vrai code (`code/rendre.php`,
 textes dans `code/textes.json`). Tests : `php marketing/app/api/social/bin/tests.php` (1085 ok, deux fois de suite).
+
+## Vérifié en ligne, puis les noms nettoyés (11 et 12/12/2026)
+
+La sonde en lecture seule (11/12/2026, 151 GET à TF Buddy, la base dans une transaction annulée, retirée ensuite) a relu
+27 posts en promotion dans les quatre boutiques : aucune anomalie. Elle a montré un nom de TF Buddy qui porte quatre
+tabulations à la fin, passées dans le texte. Sam : « Nettoyer les noms ».
+
+| | Le texte d'un post (Corbais, Cougnou 4+1) |
+|---|---|
+| Avant, lu en ligne | `4+1 sur Cougnou - Sucre & Canelle⇥⇥⇥⇥ chez L’Atelier By Corbais, jusqu’au 31/01 !` |
+| Après | `4+1 sur Cougnou - Sucre & Canelle chez L’Atelier By Corbais, jusqu’au 31/01 !` |
+
+`socNomTfb` (`marketing/app/api/social/src/tfb.php`) : tabulations, retours à la ligne, espaces insécables et espaces
+répétés d'un nom lu dans TF Buddy deviennent un seul espace, sans espace au bord ; rien d'autre ne change. Appliqué aux
+produits de la boutique (`sfCatalogueBrut`), au catalogue des écrans (`socApiCatalogue`), au catalogue du webshop et aux
+produits des promotions (`catalogue.php`) ; un catalogue gardé avant le nettoyage se lit propre (`socNomsTfb`), sans
+attendre ses 6 h. Rien n'est écrit dans TF Buddy : le nom y reste tel quel.
