@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>03 — Au CRM : la signature du contrat fait passer le dossier dans le Suivi franchisé</title>
+<link rel="stylesheet" href="/formation/public/formation/ds.css"><link rel="stylesheet" href="sf.css">
+<style>body{background:var(--paper)} .lay{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}
+.rail .avant{display:flex;flex-direction:column}</style></head>
+<body><div class="app" style="display:flex;min-height:100vh">
+<nav class="rail" style="width:280px">
+  <div class="logo">L’Atelier By</div><div style="font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:2px 6px 2px">Recrutement &amp; développement</div><div style="height:12px"></div>
+  <div class="g">Recrutement</div><a>Candidats</a><a>✦ Nouveaux</a><a>Localisations</a><a>Leads</a><a>Messagerie</a>
+  <div class="g">Développement</div><a>Étude de faisabilité</a><a>Emplacements</a><a>Réseau</a>
+  <div class="g">Légal</div><a>Contrats</a>
+  <div class="g ann" style="position:relative">Suivi candidat franchisé<span class="ann-n" style="left:-28px;top:-4px">3</span></div>
+  <a class="on">Candidats franchisés <span class="bd">4</span></a>
+  <a class="ext">Suivi franchisé ↗</a>
+  <div class="mut petit" style="margin:2px 10px 0;line-height:1.4">Application mobile, countdown, pack et examen : partis dans le Suivi franchisé.</div>
+</nav>
+<main class="main">
+  <div class="top"><div><div class="kk">Candidats franchisés › Assistant candidat franchisé</div><h1>Sophie Lemaire <span class="mut" style="font-size:16px">· Anderlues</span></h1></div><span class="sp"></span><span class="b">Ouvrir la fiche ↗</span><span class="b">✕</span></div>
+  <div class="lay">
+    <section class="carte pad">
+      <div class="h3">Le dossier, date par date</div>
+      <div class="frise">
+        <div class="fe"><span class="d">02/09</span><span class="rond ok">✓</span><span class="x">DIP et annexes <small>DIP-2026-0902-SL</small></span></div>
+        <div class="fe"><span class="d">05/09</span><span class="rond ok">✓</span><span class="x">Remise et DocuSign</span></div>
+        <div class="fe"><span class="d">06/10</span><span class="rond ok">✓</span><span class="x">Délai de 31 jours · bail</span></div>
+        <div class="fe"><span class="d">10/10</span><span class="rond ok">✓</span><span class="x">Contrat, associé, convention</span></div>
+        <div class="fe"><span class="d">14/10</span><span class="rond cur">5</span><span class="x">Signature <small>contrat signé déposé</small></span></div>
+        <div class="fe"><span class="d"></span><span class="rond" style="border-style:dashed">→</span><span class="x mut">La suite (montage financier → ouverture) dans le Suivi franchisé</span></div>
+      </div>
+    </section>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <section class="carte ann"><span class="ann-n" style="left:-10px;top:-10px">1</span>
+        <div class="pad" style="border-bottom:1px solid var(--line)"><div class="h3">Étape 5 sur 5 · Signature</div><div style="font-size:19px">Le contrat est signé</div></div>
+        <div class="pad">
+          <div class="trace"><span class="d">14/10</span><span class="x">Contrat signé (DocuSign) déposé <span class="st val">✓</span></span></div>
+          <div class="trace"><span class="d">14/10</span><span class="x">Étape « Signature » validée sur la fiche <span class="st val">✓</span></span></div>
+          <div class="note or" style="margin-top:12px">Le dossier <b style="font-weight:400">part dans le Suivi franchisé</b> : le franchisé, son emplacement, sa langue, son consultant, ses coordonnées et la date du contrat. Là-bas : countdown et application, formation, examen, jusqu’à l’ouverture.</div>
+          <div style="display:flex;gap:8px;margin-top:12px"><span class="b p g">Ouvrir dans le Suivi franchisé ↗</span><span class="b g">＋ Avenant</span></div>
+        </div>
+      </section>
+      <section class="carte pad ann"><span class="ann-n" style="left:-10px;top:-10px">2</span>
+        <div class="h3">Sur la fiche du CRM, une fois le contrat signé</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:17px">Sophie Lemaire</span><span class="tag">Anderlues</span><span class="tag" style="background:#E3EEE6;color:var(--green)">Suivi franchisé · Formation 11/14 · J-61 ↗</span></div>
+        <div class="petit mut" style="margin-top:8px">Le parcours du CRM s’arrête à « Signature ». Les étapes 10 à 14 se lisent ici (l’étape et la date d’ouverture, lues par l’API du Suivi franchisé), elles se font là-bas.</div>
+      </section>
+    </div>
+  </div>
+  <div class="legende"><b>Au CRM : le passage de relais</b>
+    <ol><li>Contrat signé (étape Signature validée, ou contrat DocuSign déposé) = le dossier est créé dans le Suivi franchisé, une fois, sans geste de plus. Les avenants restent au CRM (c’est un document du contrat).</li>
+    <li>La fiche du candidat montre où il en est dans le Suivi franchisé et y mène ; l’historique d’avant reste au CRM.</li>
+    <li>Le rail du CRM ne garde que « Candidats franchisés » (DIP → signature) et un lien vers le nouveau cockpit. Partent : Application mobile, Countdown (Paramètres), Pack et examen.</li></ol></div>
+</main></div></body></html>
