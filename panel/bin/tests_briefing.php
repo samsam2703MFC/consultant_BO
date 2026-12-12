@@ -154,6 +154,10 @@ verifie('mot : sans objectif de la semaine qui commence, pas de phrase', !str_co
     'objectifPct' => null, 'top' => null, 'objectifSuivant' => null])['detail'], 'on vise'));
 verifie('mot : la marge de la top vendeuse sans décimale', str_contains(brfMot(['trafic' => null, 'clients' => null, 'objectifPct' => null,
     'top' => ['prenom' => 'Julie', 'articles' => 1.6, 'marge' => 76.0], 'objectifSuivant' => null])['detail'], "1,60 article par ticket et 76 % de marge."));
+verifie('prénom : premier mot du nom', brfPrenomDe('Julie M.', 7) === 'Julie');
+verifie('prénom : sans nom → « Vendeuse », jamais le numéro', brfPrenomDe('', 141) === 'Vendeuse' && brfPrenomDe('Employé 141', 141) === 'Vendeuse');
+verifie('mot : une Top sans nom ne se cite pas', !str_contains(brfPartieMot(['vendeuses' => ['lignes' => [['prenom' => 'Vendeuse', 'articles' => 3.06,
+    'marge' => null, 'mot' => 'Top de la semaine', 'ton' => 'ok']]], 'trafic' => [], 'clients' => [], 'chiffres' => []])['detail'], 'Top vendeuse'));
 verifie('euros', brfEuros(8900) === "8\u{00A0}900 €");
 verifie('pourcent', brfPct(2.0) === '2,0 %');
 

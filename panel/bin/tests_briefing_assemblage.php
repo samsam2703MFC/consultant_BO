@@ -121,6 +121,7 @@ function venteEmployes(): array
     return [11 => ['nom' => 'Julie M.', 'shop' => '4'], 12 => ['nom' => 'Sofia B.', 'shop' => '4'], 13 => ['nom' => 'Mélanie', 'shop' => '4'],
         21 => ['nom' => 'Halle Vendeuse', 'shop' => '5']];
 }
+function venteEmployesConnus(array $ids): array { $GLOBALS['brf_test_connus'] = $ids; return venteEmployes(); }
 function reputationFiche(string $shopId): ?array
 {
     if ($GLOBALS['brf_test']['google_muet']) { return null; }
@@ -197,6 +198,8 @@ verifie('clients : avis ≤ 3 → presque', $cl['reponse'] === 'presque');
 $v = $b['vendeuses'];
 verifie('vendeuses : objectif et marge du magasin', $v['objectif'] === 1.5 && $v['margeMagasin'] !== null, json_encode($v));
 verifie('vendeuses : prénom, articles, marge, mot — rien d’autre', array_keys($v['lignes'][0]) === ['prenom', 'articles', 'marge', 'mot', 'ton'], json_encode($v['lignes'][0]));
+verifie('vendeuses : les noms inconnus sont relus au panel (venteEmployesConnus, vendeuses de la semaine)',
+    ($ids = $GLOBALS['brf_test_connus'] ?? null) !== null && !in_array(0, $ids, true) && in_array(11, $ids, true), json_encode($ids));
 verifie('vendeuses : prénom seul (premier mot)', $v['lignes'][0]['prenom'] === 'Julie' && !str_contains($json, 'Julie M.'));
 verifie('vendeuses : aucun euro', !preg_match('/"(vH|vCH|cC|ca)"/', json_encode($v)));
 verifie('vendeuses : la caisse sans vendeuse n’est pas une ligne', !in_array('', array_column($v['lignes'], 'prenom'), true)
