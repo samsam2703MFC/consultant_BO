@@ -212,6 +212,21 @@ function cles_liste(PDO $pdo): array
     return $out;
 }
 
+/** Le résumé pour un diagnostic : par portail, le nombre de secrets et d'identifiants, et les noms des clés communes —
+ * jamais une valeur. Lu par tools/diag-schema.php (les outils passent par cet accesseur, jamais par une requête). */
+function cles_resume(PDO $pdo): array
+{
+    cles_schema($pdo);
+    $out = [];
+    foreach ($pdo->query('SELECT cle, secret, portail FROM erp_cles ORDER BY portail, cle')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $p = (string) $r['portail'];
+        $out[$p] ??= ['secrets' => 0, 'identifiants' => 0, 'noms' => []];
+        $out[$p][(int) $r['secret'] === 1 ? 'secrets' : 'identifiants']++;
+        $out[$p]['noms'][] = (string) $r['cle'];
+    }
+    return $out;
+}
+
 function cles_table_existe(PDO $pdo, string $t): bool
 {
     try {

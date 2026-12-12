@@ -12,8 +12,12 @@ declare(strict_types=1);
  * Un accesseur par exécution — ils ne se chargent jamais ensemble :
  *   - le cockpit et ses domaines            : shared/src/erp_cles.php ;
  *   - l'API de l'application Marketing      : marketing/app/api/src/Support/Keys.php ;
- *   - l'API Social de l'application         : marketing/app/api/social/src/cles.php.
- * La migration qui crée la table (marketing/app/db/migrations/046_erp_cles.sql) en fait partie.
+ *   - l'API Social de l'application         : marketing/app/api/social/src/cles.php ;
+ *   - le Recrutement (CRM, dans le dépôt depuis le 12/12/2026) : lib/cles.php, COPIE IDENTIQUE par API
+ *     (recrutement/app/crm/api/lib/cles.php, recrutement/app/api/cles.php, recrutement/app/franchise/api/cles.php ;
+ *     recrutement/tools/check-traduction.sh). Ses outils de diagnostic passent par lui.
+ * La migration qui crée la table (marketing/app/db/migrations/046_erp_cles.sql) en fait partie, comme la structure
+ * de référence du CRM (recrutement/app/db/schema-reference.sql, générée par recrutement/tools/schema-reference.php).
  *
  * Ne comptent pas : les tests et leurs bancs (ils préparent la table pour vérifier les accesseurs), la documentation,
  * le hors-périmètre (pilotage-reseau/, reorg/). Les écarts connus avant ce test sont tolérés (DEJA) ; tout nouveau
@@ -25,10 +29,14 @@ const ACCESSEURS = [
     'marketing/app/api/src/Support/Keys.php',
     'marketing/app/api/social/src/cles.php',
     'marketing/app/db/migrations/046_erp_cles.sql',
+    'recrutement/app/crm/api/lib/cles.php',
+    'recrutement/app/api/cles.php',
+    'recrutement/app/franchise/api/cles.php',
+    'recrutement/app/db/schema-reference.sql',
 ];
 // Écart connu, relevé le 09/12/2026 et non corrigé ici : le cron des examens lit une clé par le client mysql.
 const DEJA = ['formation/bin/examens_cron.sh'];
-const DOMAINES = ['shared', 'marketing', 'formation', 'consultant', 'panel', 'commercial', 'trooper'];
+const DOMAINES = ['shared', 'marketing', 'formation', 'consultant', 'panel', 'commercial', 'trooper', 'recrutement'];
 const EXTENSIONS = ['php', 'js', 'mjs', 'ts', 'tsx', 'sh', 'py', 'sql'];
 // Une requête sur la table : FROM / INTO / UPDATE / JOIN erp_cles, ou CREATE / ALTER / DROP / RENAME / TRUNCATE TABLE
 // erp_cles (« la table erp_cles » d'un commentaire n'en est pas une).
