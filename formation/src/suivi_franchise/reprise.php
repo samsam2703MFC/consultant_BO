@@ -1,0 +1,168 @@
+<?php
+declare(strict_types=1);
+
+namespace SuiviFranchise;
+
+/**
+ * Suivi franchisé — la reprise unique des données du CRM (réglages, clés, étapes, dossiers, formateurs).
+ *
+ * Sûre pendant que le CRM tourne encore : elle LIT les tables du CRM (seul endroit du cockpit où c'est permis) et
+ * n'écrit que for_sf_*, for_fmt_designations, for_sf_traductions, les réglages « sf.* » et les clés frm d'erp_cles.
+ * Idempotente : rien n'est jamais écrasé (réglage, clé, étapes, dossier déjà repris, traduction).
+ */
+
+require_once __DIR__ . '/socle.php';
+
+const SF_REPRISE_REGLAGES = ['guides_regles', 'formation_poles', 'formation_repere', 'formation_blocs_heures', 'cdn_schema_v',
+    'cdn_modele_2026_10', 'cdn_bail_2026_10', 'cdn_societe_2026_12', 'formation_schema_v', 'guides_schema_v', 'docs_nl_2026_11'];
+
+/** Un JSON de la base en tableau, [] si illisible. */
+function sf_reprise_json($v): array
+{
+    $a = json_decode((string) $v, true);
+    return is_array($a) ? $a : [];
+}
+
+/** Garde les entrées d'index > $sig et les ré-indexe à partir de 0 (index - sig - 1). */
+function sf_reprise_apres(array $m, int $sig): array
+{
+    $o = [];
+    foreach ($m as $k => $x) { if (is_numeric($k) && (int) $k > $sig) { $o[(string) ((int) $k - $sig - 1)] = $x; } }
+    return $o;
+}
+
+/**
+ * @return array le bilan : reglages, cles, etapes, traductions, dossiers, deja, homonymes, sans_fiche, formateurs, erreurs
+ */
+function sf_reprise(bool $ecrire): array
+{
+    ensureSuiviFranchise();
+    $pdo = db();
+    $b = ['ecrit' => $ecrire, 'reglages' => 0, 'cles' => [], 'etapes' => 0, 'traductions' => 0, 'dossiers' => 0, 'deja' => 0,
+        'homonymes' => [], 'sans_fiche' => [], 'formateurs' => 0, 'erreurs' => []];
+    $q = static function (string $sql, array $p = []) use ($pdo): array { $s = $pdo->prepare($sql); $s->execute($p); return $s->fetchAll(\PDO::FETCH_ASSOC); };
+
+    try {
+        // 1. réglages
+        foreach ($q('SELECT skey, svalue FROM crm_settings WHERE skey IN (' . implode(',', array_fill(0, count(SF_REPRISE_REGLAGES), '?')) . ')', SF_REPRISE_REGLAGES) as $r) {
+            if ((string) $r['svalue'] === '' || setting((string) $r['skey']) !== null) { continue; }
+            if ($ecrire) { setting_put((string) $r['skey'], (string) $r['svalue']); }
+            $b['reglages']++;
+        }
+
+        // 2. clés : la paire VAPID et la clé du countdown, telles quelles, jamais par-dessus une valeur frm
+        $pub = $q("SELECT svalue FROM crm_settings WHERE skey = 'vapid_public'")[0]['svalue'] ?? '';
+        $rec = \erpClesLire(['vapid_private', 'cdn_cle'], 'rec') ?? [];
+        $cles = [['sf_vapid_public', (string) $pub, false], ['sf_vapid_private', (string) ($rec['vapid_private']['valeur'] ?? ''), true],
+            ['sf_cdn_cle', (string) ($rec['cdn_cle']['valeur'] ?? ''), true]];
+        foreach ($cles as [$nom, $val, $secret]) {
+            if ($val === '' || \erpCle($nom) !== '') { continue; }
+            if ($ecrire) { \erpCleEcrire($nom, $val, $secret, 'Suivi franchisé', 'frm'); }
+            $b['cles'][] = $nom;
+        }
+
+        // 3. étapes d'après la signature
+        $stages = $q('SELECT * FROM crm_stages ORDER BY position, id');
+        $sig = null;
+        foreach ($stages as $i => $s) { if (stripos((string) $s['name'], 'signature') !== false) { $sig = $i; break; } }
+        if ($sig === null) { $b['erreurs'][] = 'aucune étape « Signature » dans le CRM'; return sf_reprise_fin($b, $ecrire); }
+        $users = [];
+        foreach ($q('SELECT id, name FROM crm_users') as $u) { $users[(int) $u['id']] = (string) $u['name']; }
+        $dejaEtapes = (int) $q('SELECT COUNT(*) n FROM for_sf_etapes')[0]['n'] > 0;
+        foreach (array_slice($stages, $sig + 1, null, false) as $pos => $s) {
+            $b['etapes']++;
+            $textes = [(string) $s['name'], (string) $s['email_subject'], (string) $s['email_body'], (string) $s['sms_body']];
+            foreach ($textes as $fr) {
+                if (trim($fr) === '') { continue; }
+                foreach (['nl', 'en'] as $lang) {
+                    foreach ($q('SELECT txt, origin, updated_by, src FROM crm_translations WHERE src_hash = ? AND lang = ?', [tr_hash($fr), $lang]) as $t) {
+                        if (tr_lookup($pdo, $fr, $lang) !== null) { continue; }
+                        if ($ecrire) { tr_store($pdo, $fr, $lang, (string) $t['txt'], (string) $t['origin'], $t['updated_by'] !== null ? (string) $t['updated_by'] : null); }
+                        $b['traductions']++;
+                    }
+                }
+            }
+            if ($dejaEtapes || !$ecrire) { continue; }
+            $noms = [];
+            foreach (sf_reprise_json($s['owner_ids']) as $id) { if (isset($users[(int) $id])) { $noms[] = $users[(int) $id]; } }
+            $jal = json_decode((string) $s['jalons'], true);
+            $depuis = $s['delai_depuis'] !== null && (int) $s['delai_depuis'] > $sig ? (int) $s['delai_depuis'] - $sig - 1 : null;
+            $pdo->prepare('INSERT INTO for_sf_etapes (position, nom, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps)
+                           VALUES (?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$pos, $s['name'], is_array($jal) ? json_encode($jal, JSON_UNESCAPED_UNICODE) : null,
+                    $s['delai_min'], $s['delai_unite'], $depuis, json_encode($noms, JSON_UNESCAPED_UNICODE),
+                    $s['email_subject'], $s['email_body'], $s['sms_body']]);
+        }
+        if ($dejaEtapes) { $b['etapes'] = 0; }
+
+        // 4. dossiers : chaque projet du countdown non archivé + chaque candidat au-delà de la signature
+        $parNom = [];
+        foreach ($q('SELECT * FROM crm_candidates') as $c) { $parNom[(string) $c['name']][] = $c; }
+        $projets = [];
+        foreach ($q('SELECT * FROM for_cdn_projets WHERE archive = 0') as $p) { $projets[(string) $p['prospect']] = $p; }
+        $noms = $projets;
+        foreach ($parNom as $nom => $cs) {
+            foreach ($cs as $c) { if ((int) $c['stage_idx'] > $sig && !isset($noms[$nom])) { $noms[$nom] = null; } }
+        }
+        $villes = [];
+        $dossiers = [];
+        foreach ($noms as $nom => $p) {
+            $cs = $parNom[$nom] ?? [];
+            if (count($cs) > 1) { $b['homonymes'][] = (string) $nom; continue; }
+            if ($cs === []) { $b['sans_fiche'][] = (string) $nom; continue; }
+            $c = $cs[0];
+            $sd = sf_reprise_json($c['stage_dates']);
+            $signe = $sd[(string) $sig] ?? null;
+            if (($signe === null || $signe === '') && (int) $c['stage_idx'] > $sig && $c['stage_changed_at'] !== null) { $signe = substr((string) $c['stage_changed_at'], 0, 10); }
+            $signe = is_string($signe) && preg_match('/^\d{4}-\d{2}-\d{2}/', $signe) ? substr($signe, 0, 10) : null;
+            $opp = $p['opp_id'] ?? $c['opp_id'];
+            if ($opp !== null && !isset($villes[(int) $opp])) {
+                $villes[(int) $opp] = (string) ($q('SELECT city FROM crm_cd_opportunities WHERE id = ?', [(int) $opp])[0]['city'] ?? '');
+            }
+            $statut = (int) $c['closed'] === 1 ? (stripos((string) $c['closure_reason'], 'abouti') !== false ? 'abouti' : 'arrete') : 'ouvert';
+            $dates = sf_reprise_apres($sd, $sig);
+            $jal = sf_reprise_apres(sf_reprise_json($c['jalons_etat']), $sig);
+            $row = [(int) $c['id'], (string) $nom, $c['email'] ?: ($p['contact_email'] ?? null), $c['phone'] !== '' ? $c['phone'] : ($p['contact_tel'] ?? null),
+                (string) (($p['lang'] ?? '') ?: ($c['lang'] ?: 'fr')), $opp !== null ? (int) $opp : null, $opp !== null ? ($villes[(int) $opp] ?: null) : null,
+                $p['consultant'] ?? null, $signe, (int) $c['stage_idx'] > $sig ? (int) $c['stage_idx'] - $sig - 1 : -1,
+                json_encode((object) $dates, JSON_UNESCAPED_UNICODE), json_encode((object) $jal, JSON_UNESCAPED_UNICODE),
+                $statut, $statut === 'ouvert' ? null : ((string) $c['closure_reason'] ?: null)];
+            $dossiers[] = $row;
+        }
+        $b['dossiers'] = count($dossiers);
+        foreach ($dossiers as $row) {
+            $id = $q('SELECT id FROM for_sf_dossiers WHERE cand_id = ?', [$row[0]])[0]['id'] ?? null;
+            if ($id !== null) { $b['deja']++; $b['dossiers']--; }
+            elseif ($ecrire) {
+                $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif)
+                               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute($row);
+                $id = (int) $pdo->lastInsertId();
+            }
+            if ($id === null) { continue; }
+
+            // 5. formateurs désignés (formateur_<n>) avec l'e-mail de la fiche du formateur
+            foreach ($q("SELECT var_key, valeur FROM crm_doc_valeurs WHERE prospect = ? AND var_key LIKE 'formateur\\_%'", [$row[1]]) as $fv) {
+                if (!preg_match('/^formateur_(\d+)$/', (string) $fv['var_key'], $m) || trim((string) $fv['valeur']) === '') { continue; }
+                $nomF = trim((string) $fv['valeur']);
+                $mail = $q('SELECT email FROM for_fmt_formateurs WHERE nom = ?', [$nomF])[0]['email'] ?? null;
+                if ($ecrire) {
+                    $pdo->prepare('INSERT IGNORE INTO for_fmt_designations (dossier_id, bloc, nom, email) VALUES (?,?,?,?)')->execute([$id, (int) $m[1], $nomF, $mail]);
+                }
+                $b['formateurs']++;
+            }
+        }
+    } catch (\Throwable $e) {
+        $b['erreurs'][] = $e->getMessage();
+    }
+    return sf_reprise_fin($b, $ecrire);
+}
+
+/** Pose le bilan et, sans erreur, le drapeau (écriture seulement). */
+function sf_reprise_fin(array $b, bool $ecrire): array
+{
+    if ($ecrire) {
+        setting_put('reprise_2026_12_bilan', json_encode($b, JSON_UNESCAPED_UNICODE));
+        if ($b['erreurs'] === []) { setting_put('reprise_2026_12', date('c')); }
+    }
+    return $b;
+}

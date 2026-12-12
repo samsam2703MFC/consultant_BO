@@ -36,7 +36,12 @@ function journalAdd(string $a, string $k, ?string $p, string $m, ?string $ts = n
 function body(): array { return ['x' => 1]; }
 function erpCle(string $n): string { return $GLOBALS['CLES'][$n] ?? ''; }
 function erpCleEcrire(string $n, string $v, bool $secret, string $integ, string $portail = 'commun'): void { $GLOBALS['CLES'][$n] = $v; $GLOBALS['PORTAIL'][$n] = $portail; }
-function erpClesLire(array $noms, string $portail = 'commun'): ?array { return []; }
+function erpClesLire(array $noms, string $portail = 'commun'): ?array
+{
+    $o = [];
+    foreach ($noms as $n) { if (isset($GLOBALS['CLES_' . strtoupper($portail)][$n])) { $o[$n] = ['valeur' => $GLOBALS['CLES_' . strtoupper($portail)][$n], 'maj_le' => '']; } }
+    return $o;
+}
 final class Smtp
 {
     public static ?string $lastError = null; public static array $envoyes = []; public static bool $ok = true;
@@ -56,6 +61,7 @@ final class Anthropic
 require __DIR__ . '/../../shared/src/doc.php';
 require __DIR__ . '/../../shared/src/push.php';
 require __DIR__ . '/../src/suivi_franchise/socle.php';
+require __DIR__ . '/../src/suivi_franchise/reprise.php';
 
 use function SuiviFranchise\setting as sfSetting;
 use function SuiviFranchise\body as sfBody;
@@ -153,6 +159,65 @@ $GLOBALS['IA_REP'] = ['traductions' => ['un']];
 $v('tr_ai_lot : liste décalée = rien', tr_ai_lot($pdo, ['a', 'b'], 'nl') === [null, null]);
 $GLOBALS['IA_REP'] = ['traductions' => ['Vertaald']];
 $v('tr_text : par l\'IA puis gardé', tr_text($pdo, 'Nouveau', 'nl') === 'Vertaald' && tr_lookup($pdo, 'Nouveau', 'nl') !== null);
+$vider();
+
+// --- reprise unique ------------------------------------------------------------------------------------------------
+require_once __DIR__ . '/../../shared/src/reorg_tables.php';
+$cdnP = 'for_cdn_projets'; $fmtF = 'for_fmt_formateurs';
+$crm = ['crm_stages', 'crm_candidates', 'crm_users', 'crm_cd_opportunities', 'crm_doc_valeurs', 'crm_settings', 'crm_translations', $cdnP, $fmtF];
+$nettoR = function () use ($crm, $vider): void { foreach ($crm as $t) { Db::exec("DROP TABLE IF EXISTS `$t`"); } $vider(); };
+$nettoR();
+Db::exec("CREATE TABLE crm_stages (id INT AUTO_INCREMENT PRIMARY KEY, position INT, name VARCHAR(160), email_subject VARCHAR(200) DEFAULT '', email_body TEXT, sms_body TEXT, owner_ids VARCHAR(255), jalons TEXT, delai_min SMALLINT NULL, delai_unite VARCHAR(6) DEFAULT 'jours', delai_depuis SMALLINT NULL)");
+Db::exec("CREATE TABLE crm_candidates (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(160), email VARCHAR(190), phone VARCHAR(60) DEFAULT '', stage_idx INT DEFAULT 0, closed TINYINT DEFAULT 0, closure_reason VARCHAR(120) NULL, opp_id INT NULL, lang CHAR(2) DEFAULT 'fr', stage_changed_at DATETIME NULL, stage_dates TEXT, jalons_etat MEDIUMTEXT)");
+Db::exec("CREATE TABLE crm_users (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(120), email VARCHAR(190))");
+Db::exec("CREATE TABLE crm_cd_opportunities (id INT AUTO_INCREMENT PRIMARY KEY, city VARCHAR(80))");
+Db::exec("CREATE TABLE crm_doc_valeurs (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(160), var_key VARCHAR(60), valeur TEXT)");
+Db::exec("CREATE TABLE crm_settings (skey VARCHAR(64) PRIMARY KEY, svalue TEXT)");
+Db::exec("CREATE TABLE crm_translations (id INT AUTO_INCREMENT PRIMARY KEY, src_hash CHAR(40), lang CHAR(2), src MEDIUMTEXT, txt MEDIUMTEXT, origin VARCHAR(10) DEFAULT 'ia', updated_by VARCHAR(160) NULL, UNIQUE KEY uq (src_hash, lang))");
+Db::exec("CREATE TABLE `$cdnP` (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) UNIQUE, opp_id INT NULL, nom VARCHAR(190), ouverture DATE NULL, consultant VARCHAR(160) NULL, archive TINYINT DEFAULT 0, pin CHAR(6) NULL, lang CHAR(2) NULL, contact_email VARCHAR(190) NULL, contact_tel VARCHAR(40) NULL)");
+Db::exec("CREATE TABLE `$fmtF` (id INT AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(190) UNIQUE, email VARCHAR(190) NULL, token CHAR(32))");
+$noms = ['Dossier reçu', 'Premier contact', 'Entretien découverte', 'Prise de contact', 'Immersion', 'Analyse & validation', 'DIP', 'Bail', 'Signature du contract', 'Montage financier', 'Formation', 'Journée Test & Examen', 'Soft Opening', 'Ouverture'];
+Db::exec("INSERT INTO crm_users (id, name) VALUES (1, 'Pierre'), (2, 'Loïc')");
+foreach ($noms as $i => $n) {
+    Db::exec('INSERT INTO crm_stages (position, name, email_subject, email_body, sms_body, owner_ids, jalons, delai_min, delai_depuis) VALUES (?,?,?,?,?,?,?,?,?)',
+        [$i, $n, "Objet $n", "Corps $n", "SMS $n", $i === 10 ? '[1,2]' : '[]', $i === 10 ? '[{"k":"a","label":"A","type":"case","requis":true}]' : null, $i === 10 ? 2 : null, $i === 10 ? 9 : null]);
+}
+Db::exec("INSERT INTO crm_cd_opportunities (id, city) VALUES (5, 'Dour')");
+Db::exec("INSERT INTO crm_candidates (name, email, phone, stage_idx, opp_id, lang, stage_dates, jalons_etat) VALUES ('Marie Dupont', 'm1@x.be', '', 10, NULL, 'fr', NULL, NULL), ('Marie Dupont', 'm2@x.be', '', 11, NULL, 'fr', NULL, NULL)");
+Db::exec("INSERT INTO crm_candidates (name, email, phone, stage_idx, opp_id, lang, stage_dates, jalons_etat) VALUES ('Claire Test', 'c@x.be', '0470', 10, 5, 'nl', ?, ?)",
+    ['{"8":"2026-10-14","9":"2026-11-20"}', '{"3":{"x":{}},"9":{"k":{"at":"2026-11-20"}}}']);
+Db::exec("INSERT INTO `$cdnP` (prospect, opp_id, nom, consultant, pin) VALUES ('Marie Dupont', NULL, 'M', 'Pierre', '111111'), ('Claire Test', 5, 'C', 'Loïc', '222222')");
+Db::exec("INSERT INTO crm_doc_valeurs (prospect, var_key, valeur) VALUES ('Claire Test', 'formateur_7', 'Anne P.'), ('Claire Test', 'autre', 'x')");
+Db::exec("INSERT INTO `$fmtF` (nom, email, token) VALUES ('Anne P.', 'anne@x.be', 'tok')");
+Db::exec("INSERT INTO crm_settings (skey, svalue) VALUES ('vapid_public', 'PUB'), ('guides_regles', '{\"formation\":true}'), ('cdn_schema_v', '4')");
+Db::exec('INSERT INTO crm_translations (src_hash, lang, src, txt, origin) VALUES (?,?,?,?,?), (?,?,?,?,?)',
+    [tr_hash('Corps Formation'), 'nl', 'Corps Formation', 'Inhoud Opleiding', 'manuel', tr_hash('Formation'), 'en', 'Formation', 'Training', 'ia']);
+$GLOBALS['CLES_REC'] = ['vapid_private' => 'PRIV', 'cdn_cle' => 'K'];
+$GLOBALS['CLES'] = []; $GLOBALS['REGL'] = []; $GLOBALS['PORTAIL'] = [];
+$sim = SuiviFranchise\sf_reprise(false);
+$v('reprise simulation : 1 dossier, homonyme nommé', ($sim['dossiers'] ?? null) === 1 && ($sim['homonymes'] ?? null) === ['Marie Dupont']);
+$v('reprise simulation : rien écrit', Db::row('SELECT COUNT(*) n FROM for_sf_dossiers')['n'] == 0 && Db::row('SELECT COUNT(*) n FROM for_sf_etapes')['n'] == 0 && $GLOBALS['CLES'] === [] && $GLOBALS['REGL'] === []);
+$r = SuiviFranchise\sf_reprise(true);
+$e = Db::rows('SELECT * FROM for_sf_etapes ORDER BY position');
+$v('reprise : 5 étapes, la 1re Montage financier', count($e) === 5 && $e[0]['nom'] === 'Montage financier' && $e[4]['nom'] === 'Ouverture');
+$f = array_values(array_filter($e, fn ($x) => $x['nom'] === 'Formation'))[0] ?? [];
+$v('reprise : étape Formation (propriétaires, délai, textes)', ($f['owner_noms'] ?? '') === '["Pierre","Loïc"]' && (int) $f['delai_min'] === 2 && (int) $f['delai_depuis'] === 0 && $f['mail_corps'] === 'Corps Formation' && $f['sms_corps'] === 'SMS Formation' && str_contains((string) $f['jalons'], '"k":"a"'));
+$v('reprise : traductions NL / EN par empreinte', (tr_lookup(db(), 'Corps Formation', 'nl')['txt'] ?? '') === 'Inhoud Opleiding' && (tr_lookup(db(), 'Corps Formation', 'nl')['origin'] ?? '') === 'manuel' && (tr_lookup(db(), 'Formation', 'en')['txt'] ?? '') === 'Training');
+$d = Db::rows('SELECT * FROM for_sf_dossiers');
+$c = $d[0] ?? [];
+$v('reprise : un seul dossier (Claire)', count($d) === 1 && ($c['nom'] ?? '') === 'Claire Test' && ($r['homonymes'] ?? null) === ['Marie Dupont']);
+$v('reprise : étape, signature et identité', (int) $c['etape_idx'] === 1 && $c['signe_le'] === '2026-10-14' && $c['lang'] === 'nl' && $c['ville'] === 'Dour' && (int) $c['opp_id'] === 5 && $c['email'] === 'c@x.be' && $c['consultant'] === 'Loïc' && $c['statut'] === 'ouvert');
+$v('reprise : dates et cases ré-indexées', json_decode((string) $c['etape_dates'], true) === ['0' => '2026-11-20'] && json_decode((string) $c['jalons_etat'], true) === ['0' => ['k' => ['at' => '2026-11-20']]]);
+$dg = Db::rows('SELECT * FROM for_fmt_designations');
+$v('reprise : formateur désigné avec e-mail', count($dg) === 1 && (int) $dg[0]['bloc'] === 7 && $dg[0]['nom'] === 'Anne P.' && $dg[0]['email'] === 'anne@x.be' && (int) $dg[0]['dossier_id'] === (int) $c['id']);
+$v('reprise : clés frm copiées', ($GLOBALS['CLES']['sf_vapid_public'] ?? '') === 'PUB' && ($GLOBALS['CLES']['sf_vapid_private'] ?? '') === 'PRIV' && ($GLOBALS['CLES']['sf_cdn_cle'] ?? '') === 'K' && ($GLOBALS['PORTAIL']['sf_cdn_cle'] ?? '') === 'frm');
+$v('reprise : réglages recopiés, drapeau posé', ($GLOBALS['REGL']['sf.guides_regles'] ?? '') === '{"formation":true}' && ($GLOBALS['REGL']['sf.cdn_schema_v'] ?? '') === '4' && ($GLOBALS['REGL']['sf.reprise_2026_12'] ?? '') !== '' && isset($GLOBALS['REGL']['sf.reprise_2026_12_bilan']));
+$GLOBALS['CLES']['sf_vapid_public'] = 'AUTRE'; $GLOBALS['REGL']['sf.guides_regles'] = 'MIEN';
+SuiviFranchise\sf_reprise(true);
+$v('reprise rejouée : rien ne double', Db::row('SELECT COUNT(*) n FROM for_sf_etapes')['n'] == 5 && Db::row('SELECT COUNT(*) n FROM for_sf_dossiers')['n'] == 1 && Db::row('SELECT COUNT(*) n FROM for_fmt_designations')['n'] == 1);
+$v('reprise rejouée : clé frm et réglage existants jamais écrasés', $GLOBALS['CLES']['sf_vapid_public'] === 'AUTRE' && $GLOBALS['REGL']['sf.guides_regles'] === 'MIEN');
+$v('reprise : aucune table du CRM modifiée', Db::row('SELECT COUNT(*) n FROM crm_candidates')['n'] == 3 && Db::row('SELECT COUNT(*) n FROM crm_settings')['n'] == 3);
+$nettoR();
 $remise();
 
 // --- migration 008 : tables renommées, vues de compatibilité -------------------------------------------------------
