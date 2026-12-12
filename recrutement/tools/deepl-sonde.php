@@ -51,8 +51,42 @@ function cle_deepl(): array
     if (count($p) !== 4 || $p[0] !== 'm1') return ['', 'réglage chiffré dans un format inconnu'];
     [, $iv, $tag, $c] = array_map(fn($x) => base64_decode($x, true), $p);
     $plain = openssl_decrypt((string) $c, 'aes-256-gcm', hash_hmac('sha256', 'n-user-mailbox-v1', $secret, true), OPENSSL_RAW_DATA, (string) $iv, (string) $tag);
-    if ($plain === false || trim($plain) === '') return ['', 'réglage chiffré illisible avec le secret du serveur'];
+    if ($plain === false || trim($plain) === '') {
+        diag_dechiffrement($pdo, $env, $payload);
+        return ['', 'réglage chiffré illisible avec le secret du serveur'];
+    }
     return [trim($plain), 'ERP, réglage chiffré (Ustawienia › Stopki e-maili i tłumacz)'];
+}
+
+/** Pourquoi le réglage ne se lit pas — rien de secret n'est écrit : des longueurs, des nombres, des noms de fichiers. */
+function diag_dechiffrement(PDO $pdo, array $env, string $payload): void
+{
+    $essai = function (string $sec, string $pl): bool {
+        $p = explode(':', $pl, 4);
+        if (count($p) !== 4 || $p[0] !== 'm1' || $sec === '') return false;
+        [, $iv, $tag, $c] = array_map(fn($x) => base64_decode($x, true), $p);
+        return openssl_decrypt((string) $c, 'aes-256-gcm', hash_hmac('sha256', 'n-user-mailbox-v1', $sec, true), OPENSSL_RAW_DATA, (string) $iv, (string) $tag) !== false;
+    };
+    $brut = '';
+    foreach (preg_split('/\R/', (string) file_get_contents(ERP . '/.env')) as $l)
+        if (preg_match('/^\s*PRODUCTION_JWT_SECRET\s*=\s*(.*)$/', $l, $m)) $brut = trim($m[1]);
+    $sec = trim((string) ($env['PRODUCTION_JWT_SECRET'] ?? ''));
+    echo "Diagnostic : Dotenv " . (class_exists('Dotenv\\Dotenv') ? 'oui' : 'non') . ', secret lu ' . strlen($sec) . ' car., ligne brute ' . strlen($brut) . " car.\n";
+    $variantes = ['lu' => $sec, 'brut' => $brut, 'sans guillemets' => trim($brut, "\"' "), 'env du processus' => (string) (getenv('PRODUCTION_JWT_SECRET') ?: '')];
+    try {
+        $rows = $pdo->query("SELECT code, secret, updated_at FROM n_app_secret")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) { $rows = []; }
+    echo 'Réglages chiffrés dans n_app_secret : ' . count($rows) . "\n";
+    foreach ($rows as $r) {
+        $ok = [];
+        foreach ($variantes as $n => $v) if ($essai($v, (string) $r['secret'])) $ok[] = $n;
+        echo '  ' . $r['code'] . ' (' . $r['updated_at'] . ', ' . strlen((string) $r['secret']) . ' car.) : ' . ($ok ? 'lisible avec ' . implode(', ', $ok) : 'illisible') . "\n";
+    }
+    // Où d'autre le secret pourrait être posé (noms de fichiers seulement)
+    $out = [];
+    @exec('grep -rls PRODUCTION_JWT_SECRET /etc/php /etc/apache2 /etc/nginx /etc/systemd /etc/environment ' . escapeshellarg(ERP) . ' --include=*.conf --include=*.env --include=.env* --include=environment 2>/dev/null | head -20', $out);
+    echo 'Fichiers qui nomment PRODUCTION_JWT_SECRET : ' . ($out ? implode(', ', $out) : 'aucun hors .env') . "\n";
+    echo 'Base lue : ' . ($env['DB_NAME'] ?? '?') . "\n";
 }
 
 [$cle, $source] = cle_deepl();
