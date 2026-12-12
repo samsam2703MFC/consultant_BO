@@ -1,0 +1,42 @@
+/*
+ * Le sélecteur des portails (12/12/2026) — design system v2 (docs/DESIGN_SYSTEM.md) : bouton blanc à filet, coins 8 px,
+ * menu carte blanche à filet, coins 12 px ; l'actif teinté de bordeaux en 700 ; focus 2 px bordeaux ; aucune pilule.
+ * DEUX COPIES IDENTIQUES (shared/public/assets/css/ et formation/public/formation/) — shared/bin/tests_portails.php.
+ */
+.portails { position: relative; margin: 10px 12px 2px; font-family: var(--font-ui, inherit); }
+.portails[hidden] { display: none; }
+
+.portails__btn { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 7px 10px;
+  background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 8px; cursor: pointer; text-align: left;
+  font: inherit; color: var(--ink, #1c1a17); transition: border-color 0.15s; }
+.portails__btn:hover, .portails.is-open .portails__btn { border-color: var(--muted-2, #5c5852); }
+
+.portails__sigle { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: 6px; background: var(--chip, #EDE7DE); color: var(--muted-2, #5c5852); font-size: 11px; font-weight: 400;
+  letter-spacing: 0.02em; }
+.portails__sigle.is-active { background: var(--accent, #8D1D2C); color: #fff; font-weight: 700; }
+
+.portails__txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
+.portails__kicker { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint, #B8B2A8); font-weight: 400; }
+.portails__nom { font-size: 13px; font-weight: 400; color: var(--ink, #1c1a17); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.portails__chevron { flex: 0 0 auto; width: 14px; height: 14px; fill: none; stroke: var(--muted, #7a736a); stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.portails.is-open .portails__chevron { transform: rotate(180deg); }
+
+.portails__menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; width: max(100%, 310px); box-sizing: border-box; padding: 6px;
+  background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 12px; box-shadow: 0 10px 28px rgba(34, 34, 34, 0.10); }
+
+.portails__item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; text-decoration: none;
+  color: var(--muted-2, #5c5852); }
+a.portails__item:hover { background: var(--table-head, #FBF9F5); }
+.portails__item.is-active { background: rgba(141, 29, 44, 0.08); }
+.portails__item-nom { font-size: 13px; font-weight: 400; color: var(--ink, #1c1a17); }
+.portails__item.is-active .portails__item-nom { color: var(--accent, #8D1D2C); font-weight: 700; }
+.portails__role { font-size: 11.5px; color: var(--muted, #7a736a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portails__item.is-off { opacity: 0.5; cursor: default; }
+.portails__coche { flex: 0 0 auto; width: 15px; height: 15px; fill: none; stroke: var(--accent, #8D1D2C); stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.portails__vide { padding: 10px; font-size: 12px; color: var(--muted, #7a736a); }
+
+.portails__btn:focus-visible, .portails__item:focus-visible { outline: 2px solid var(--accent, #8D1D2C); outline-offset: 2px; }

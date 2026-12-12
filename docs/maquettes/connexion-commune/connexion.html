@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<link rel="stylesheet" href="ds.css"><link rel="stylesheet" href="portails.css">
+<style>
+  body { margin: 0; background: var(--paper); font-family: var(--font-ui, 'Gotham'), Helvetica, Arial, sans-serif; color: var(--ink); }
+  .ecran { display: none; min-height: 100vh; }
+  body[data-e="1"] #e1, body[data-e="2"] #e2, body[data-e="3"] #e3, body[data-e="4"] #e4, body[data-e="5"] #e5 { display: block; }
+  .centre { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; box-sizing: border-box; }
+  .carte { width: 420px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 34px 34px 28px; box-sizing: border-box; }
+  .logo { height: 30px; display: block; }
+  .kicker { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin: 12px 0 0; }
+  h1 { font-size: 22px; font-weight: 400; margin: 22px 0 6px; }
+  .sous { font-size: 13px; color: var(--muted); margin: 0 0 22px; line-height: 1.45; }
+  label { display: block; font-size: 12px; color: var(--muted-2); margin-bottom: 6px; }
+  .tel { display: flex; gap: 8px; }
+  .pays { flex: 0 0 86px; height: 42px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--ink); gap: 6px; }
+  .champ { flex: 1; height: 42px; border: 2px solid var(--accent); border-radius: 8px; display: flex; align-items: center; padding: 0 12px; font-size: 15px; box-sizing: border-box; letter-spacing: .03em; }
+  .btn-p { display: flex; justify-content: center; align-items: center; height: 42px; margin-top: 18px; background: var(--accent); color: #fff; border-radius: 8px; font-size: 14px; }
+  .btn-s { display: inline-flex; justify-content: center; align-items: center; height: 36px; padding: 0 14px; background: #fff; color: var(--muted-2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+  .note { font-size: 11.5px; color: var(--muted); margin-top: 16px; line-height: 1.5; }
+  .sep { height: 1px; background: var(--row-line); margin: 22px 0 16px; }
+  .portails-mini { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pm { font-size: 11px; color: var(--muted-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+  /* SMS */
+  .tel-ecran { width: 280px; border: 1px solid var(--line); border-radius: 26px; padding: 16px 14px 24px; background: #fff; }
+  .tel-haut { text-align: center; font-size: 11px; color: var(--muted); margin-bottom: 14px; }
+  .bulle { background: #EDE7DE; border-radius: 16px 16px 16px 4px; padding: 11px 13px; font-size: 13px; line-height: 1.45; }
+  .bulle a { color: #1B6FA8; text-decoration: underline; }
+  .code { display: flex; gap: 8px; margin: 4px 0 2px; }
+  .code span { width: 42px; height: 48px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .code span.f { border: 2px solid var(--accent); }
+  .compte { font-size: 12px; color: var(--muted); }
+  .ok { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; background: #EEF5F0; color: var(--green); font-size: 13px; margin-bottom: 18px; }
+  /* Choix du portail */
+  .grille { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .pc { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; }
+  .pc:hover, .pc.h { border-color: var(--muted-2); }
+  .pc .portails__sigle { width: 38px; height: 38px; font-size: 13px; }
+  .pc b { display: block; font-weight: 400; font-size: 15px; }
+  .pc small { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .pc .der { font-size: 11px; color: var(--faint); margin-top: 8px; }
+  /* Matrice */
+  .page { padding: 28px 36px; }
+  .titre { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+  .titre h2 { font-size: 22px; font-weight: 400; margin: 0; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .fil { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+  th { background: var(--table-head); font-weight: 400; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  th.c, td.c { text-align: center; width: 92px; }
+  td { white-space: nowrap; padding: 10px 12px; border-bottom: 1px solid var(--row-line); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  .qui b { font-weight: 400; display: block; }
+  .qui small { color: var(--muted); font-size: 11.5px; }
+  .av { width: 30px; height: 30px; border-radius: 50%; background: #EDE7DE; color: var(--muted-2); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; margin-right: 10px; vertical-align: middle; }
+  .case { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; }
+  .case.on { background: var(--accent); border-color: var(--accent); }
+  .case.on::after { content: ''; width: 10px; height: 6px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px,-1px); }
+  .badge { display: inline-block; width: 92px; text-align: center; font-size: 11px; padding: 3px 0; border-radius: 6px; }
+  .b-ok { background: #EEF5F0; color: var(--green); }
+  .b-att { background: var(--prize-soft); color: var(--prize-ink); }
+  .b-off { background: #EDE7DE; color: var(--muted-2); }
+  .der2 { color: var(--muted); font-size: 12px; width: 120px; }
+  .role { font-size: 11px; color: var(--accent); border: 1px solid rgba(141,29,44,.3); border-radius: 6px; padding: 2px 6px; margin-left: 6px; }
+  .bandeau { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 12.5px; color: var(--muted-2); margin-bottom: 14px; }
+  .filtres { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+  .f { font-size: 12.5px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--muted-2); }
+  .f.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .rail { position: fixed; left: 0; top: 0; bottom: 0; width: 246px; background: #fff; border-right: 1px solid var(--line); }
+  .avec-rail { margin-left: 246px; }
+  .ri { font-size: 13px; color: var(--muted-2); padding: 9px 10px; border-radius: 9px; margin: 0 12px; }
+  .ri.on { background: rgba(141,29,44,.08); color: var(--accent); font-weight: 700; }
+  .gl { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); padding: 18px 22px 8px; }
+</style></head>
+<body data-e="1">
+
+<!-- 1. Connexion : le numéro de téléphone -->
+<section class="ecran" id="e1"><div class="centre"><div class="carte">
+  <img class="logo" src="logo.png" alt="">
+  <div class="kicker">Connexion des consultants</div>
+  <h1>Se connecter</h1>
+  <p class="sous">Une seule connexion pour vos portails : Marketing, Recrutement, Formation, Pilotage et Agents IA.</p>
+  <label>Numéro de téléphone</label>
+  <div class="tel"><div class="pays"><span style="color:var(--muted);font-size:12px">BE</span> +32</div><div class="champ">470 12 34 56</div></div>
+  <div class="btn-p">Recevoir mon SMS de connexion</div>
+  <div class="sep"></div>
+  <div class="note">Le SMS contient un lien et un code à 6 chiffres. La connexion reste ouverte 24 heures sur cet appareil.</div>
+</div></div></section>
+
+<!-- 2. SMS envoyé : le code ou le lien -->
+<section class="ecran" id="e2"><div class="centre" style="gap:48px">
+  <div class="carte">
+    <img class="logo" src="logo.png" alt="">
+    <div class="kicker">Connexion des consultants</div>
+    <h1>Entrez le code reçu</h1>
+    <p class="sous">SMS envoyé au <b style="font-weight:400;color:var(--ink)">+32 470 •• •• 56</b>. Ou touchez simplement le lien du SMS.</p>
+    <div class="code"><span>4</span><span>8</span><span>1</span><span class="f">2</span><span></span><span></span></div>
+    <div class="btn-p">Se connecter</div>
+    <div style="display:flex;justify-content:space-between;margin-top:16px;align-items:center">
+      <span class="compte">Renvoyer le SMS dans 0:42</span><span class="btn-s">Changer de numéro</span>
+    </div>
+  </div>
+  <div class="tel-ecran">
+    <div class="tel-haut">AtelierBy · maintenant</div>
+    <div class="bulle">L'Atelier By : votre code de connexion est <b style="font-weight:700">481 207</b>. Ou ouvrez : <a>atelierby.be/c/K7Q2X9</a> — valable 24 h, ne le partagez pas.</div>
+  </div>
+</div></section>
+
+<!-- 3. Choisir son portail (seulement ceux auxquels on a accès) -->
+<section class="ecran" id="e3"><div class="centre"><div class="carte" style="width:620px">
+  <img class="logo" src="logo.png" alt="">
+  <div class="ok">✓ Connecté — Pierre Boseret · jusqu'à demain 14:32</div>
+  <h1 style="margin-top:4px">Bonjour Pierre, où allez-vous ?</h1>
+  <p class="sous">Vos portails. Vous pourrez passer de l'un à l'autre par le menu « Portail » en haut de chaque rail.</p>
+  <div class="grille">
+    <div class="pc h"><span class="portails__sigle is-active">R</span><div><b>Recrutement</b><small>Candidats, développement, contrats</small><div class="der">Dernière visite : aujourd'hui 09:12</div></div></div>
+    <div class="pc"><span class="portails__sigle">F</span><div><b>Formation</b><small>Formations, manuel du réseau, examens</small><div class="der">Hier</div></div></div>
+    <div class="pc"><span class="portails__sigle">P</span><div><b>Pilotage</b><small>Le cockpit du réseau</small><div class="der">Il y a 3 jours</div></div></div>
+    <div class="pc"><span class="portails__sigle">IA</span><div><b>Agents IA</b><small>Troop et les agents des magasins</small><div class="der">Jamais</div></div></div>
+  </div>
+  <div class="note">Marketing n'est pas proposé : Pierre n'y a pas accès. Un consultant qui n'a qu'un portail y entre directement.</div>
+</div></div></section>
+
+<!-- 4. La matrice des accès -->
+<section class="ecran" id="e4">
+  <nav class="rail">
+    <div style="padding:20px 16px 8px"><img src="logo.png" style="height:26px"></div>
+    <div style="padding:0 12px"><div class="portails"><button class="portails__btn"><span class="portails__sigle is-active">P</span><span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Pilotage</span></span><svg class="portails__chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div></div>
+    <div class="gl">Paramètres</div>
+    <div class="ri">Mon compte</div><div class="ri on">Consultants et accès</div><div class="ri">Magasins et codes</div><div class="ri">Clés d'intégration</div>
+  </nav>
+  <div class="page avec-rail">
+    <div class="fil">Paramètres › Consultants et accès</div>
+    <div class="titre"><h2>Consultants et accès aux portails</h2><div style="display:flex;gap:8px"><span class="btn-s">⬇ Exporter</span><span class="btn-p" style="margin:0;padding:0 16px;height:36px;font-size:13px">＋ Ajouter un consultant</span></div></div>
+    <div class="bandeau">Une case cochée = le consultant voit ce portail dans son menu et peut l'ouvrir. Sa connexion : son numéro de téléphone, un SMS valable 24 h.</div>
+    <div class="filtres"><span class="f on">Actifs · 6</span><span class="f">En attente · 1</span><span class="f">Désactivés · 2</span><span style="flex:1"></span><span class="f" style="width:220px;color:var(--faint)">Rechercher un consultant…</span></div>
+    <table>
+      <tr><th>Consultant</th><th style="width:150px">Téléphone</th><th class="c">Marketing</th><th class="c">Recrutement</th><th class="c">Formation</th><th class="c">Pilotage</th><th class="c">Agents IA</th><th style="width:120px">Dernière connexion</th><th style="width:100px">État</th></tr>
+      <tr><td class="qui"><span class="av">SV</span><b style="display:inline">Sam Verheyden</b><span class="role">Admin</span></td><td>+32 470 •• •• 01</td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="der2">aujourd'hui 08:40</td><td><span class="badge b-ok">Actif</span></td></tr>
+      <tr><td class="qui"><span class="av">PB</span><b style="display:inline">Pierre Boseret</b></td><td>+32 470 •• •• 56</td><td class="c"><span class="case"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="der2">aujourd'hui 09:12</td><td><span class="badge b-ok">Actif</span></td></tr>
+      <tr><td class="qui"><span class="av">LD</span><b style="display:inline">Loïc D.</b></td><td>+32 478 •• •• 21</td><td class="c"><span class="case"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case"></span></td><td class="c"><span class="case"></span></td><td class="c"><span class="case"></span></td><td class="der2">hier</td><td><span class="badge b-ok">Actif</span></td></tr>
+      <tr><td class="qui"><span class="av">CM</span><b style="display:inline">Consultante marketing</b></td><td>+32 491 •• •• 77</td><td class="c"><span class="case on"></span></td><td class="c"><span class="case"></span></td><td class="c"><span class="case"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case"></span></td><td class="der2">il y a 3 j</td><td><span class="badge b-ok">Actif</span></td></tr>
+      <tr><td class="qui"><span class="av">FO</span><b style="display:inline">Formateur siège</b></td><td>+32 486 •• •• 03</td><td class="c"><span class="case"></span></td><td class="c"><span class="case"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case"></span></td><td class="c"><span class="case"></span></td><td class="der2">—</td><td><span class="badge b-att">SMS envoyé</span></td></tr>
+      <tr><td class="qui"><span class="av">CQ</span><b style="display:inline">Consultant qualité</b></td><td>+32 475 •• •• 48</td><td class="c"><span class="case"></span></td><td class="c"><span class="case"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case on"></span></td><td class="c"><span class="case"></span></td><td class="der2">il y a 1 sem.</td><td><span class="badge b-ok">Actif</span></td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 5. Fiche d'un consultant -->
+<section class="ecran" id="e5"><div class="centre" style="background:rgba(28,26,23,.35)"><div class="carte" style="width:520px">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h1 style="margin:0">Pierre Boseret</h1><span style="color:var(--muted)">✕</span></div>
+  <p class="sous" style="margin-top:6px">Consultant · créé le 12/12/2026 par Sam</p>
+  <label>Prénom et nom</label><div class="champ" style="border:1px solid var(--line);margin-bottom:14px">Pierre Boseret</div>
+  <label>Téléphone (mobile)</label><div class="tel" style="margin-bottom:14px"><div class="pays"><span style="color:var(--muted);font-size:12px">BE</span> +32</div><div class="champ" style="border:1px solid var(--line)">470 12 34 56</div></div>
+  <label>E-mail (facultatif)</label><div class="champ" style="border:1px solid var(--line);margin-bottom:18px;color:var(--faint)">pierre@…</div>
+  <label>Accès aux portails</label>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+    <div class="pc" style="padding:10px;align-items:center"><span class="case"></span><span>Marketing</span></div>
+    <div class="pc" style="padding:10px;align-items:center"><span class="case on"></span><span>Recrutement</span></div>
+    <div class="pc" style="padding:10px;align-items:center"><span class="case on"></span><span>Formation</span></div>
+    <div class="pc" style="padding:10px;align-items:center"><span class="case on"></span><span>Pilotage</span></div>
+    <div class="pc" style="padding:10px;align-items:center"><span class="case on"></span><span>Agents IA</span></div>
+    <div class="pc" style="padding:10px;align-items:center"><span class="case"></span><span>Administrateur (gère les accès)</span></div>
+  </div>
+  <div class="sep"></div>
+  <div style="display:flex;gap:8px;justify-content:space-between"><span class="btn-s" style="color:var(--danger)">Désactiver</span><div style="display:flex;gap:8px"><span class="btn-s">Envoyer un SMS de connexion</span><span class="btn-p" style="margin:0;padding:0 16px;height:36px;font-size:13px">Enregistrer</span></div></div>
+</div></div></section>
+</body></html>

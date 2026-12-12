@@ -22,3 +22,7 @@ prêt dans `non_envoyes` : il s'écrit quand la centrale la produit.
 
 Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-soupes`, `confirmer` =
 `essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.
+
+Le 11/12/2026 (Sam) : les ingrédients du Bol de soupe sont « soupe du jour », le détail à demander en cuisine ou au
+comptoir (« Een kom van de soep van de dag… in de keuken of aan de toonbank » en néerlandais). Si l'ancien texte est
+déjà dans TF Buddy, l'envoi le saute : taper `REMPLACER` dans « remplacer ».

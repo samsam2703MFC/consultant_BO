@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Posts prêts : les promotions de TF Buddy seulement, et ses menus</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement. Les classes .ipv-*, .ia-post, .pp-* sont celles du dashboard en ligne (11/12/2026). */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif}
+  .scene{width:1060px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:24px 28px;position:relative}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0;font-size:14px}
+  .m{color:var(--muted,#7A7068)}
+  .note{font-size:12px;color:var(--muted,#7A7068);margin:12px 0 0;line-height:1.45}
+  .ia-posts.ipv-posts{margin-top:16px;grid-template-columns:repeat(3,1fr)}
+  .ia-post .pp-pro{color:var(--accent,#8D1D2C)}
+  .ia-post{position:relative}
+  .ia-post .pp-menu{position:absolute;z-index:5;left:10px;right:-60px;padding:0;background:#fff;border:1px solid var(--color-border-secondary,#D6CEC4);border-radius:8px;font-size:12px;line-height:1.4}
+  .pp-menu h5{margin:0;padding:10px 12px 6px;font-weight:400;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068)}
+  .pp-menu h5+.o{border-top:0}
+  .pp-menu .o{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--color-border-tertiary,#E6E0D8);background:none;padding:8px 12px;font:inherit;font-size:12.5px;color:var(--ink,#232220);cursor:pointer}
+  .pp-menu .o small{display:block;font-size:11.5px;color:var(--muted,#7A7068)}
+  .pp-menu .o.on{color:var(--accent,#8D1D2C)}
+  .pp-menu .vide{padding:2px 12px 8px;font-size:11.5px;color:var(--muted,#7A7068)}
+  .pp-menu p{margin:0;padding:8px 12px 10px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);font-size:11.5px;color:var(--muted,#7A7068)}
+  .pp-menu .sep{border-top:1px solid var(--color-border-secondary,#D6CEC4)}
+  /* Le brief : la question de la promotion. */
+  .brief{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:14px}
+  .brief .col h4{font-weight:400;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068);margin:0 0 10px}
+  .bul{background:var(--color-background-secondary,#F7F4EF);border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.45}
+  .os{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .os button{display:block;text-align:left;border:1px solid var(--color-border-tertiary,#E6E0D8);background:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;color:var(--ink,#232220)}
+  .os button small{display:block;font-size:11.5px;color:var(--muted,#7A7068)}
+  .os button.on{border:2px solid var(--accent,#8D1D2C);padding:7px 11px;color:var(--accent,#8D1D2C)}
+  .os button.off{color:var(--muted,#7A7068)}
+  .barre{text-decoration:line-through;text-decoration-thickness:1px;color:var(--muted,#7A7068)}
+  .avant img{width:100%;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px}
+  .cote{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:14px}
+  .cote figure{margin:0}.cote figcaption{font-size:12px;color:var(--muted,#7A7068);margin-top:6px}
+  .cote img{width:100%;border-radius:6px;border:1px solid var(--color-border-tertiary,#E6E0D8)}
+</style>
+</head>
+<body>
+<div class="scene" id="scene"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'avant';
+const R = n => `img/rendus/${n}.jpg`;
+const FONDS = [['creme', 'Crème', '#F5EFE4'], ['ruby', 'Ruby', '#8D1D2C'], ['abricot', 'Abricot', '#F2C9A0'], ['noir', 'Noir', '#232220']];
+/* Les schémas d'IPV_SCHEMAS (dashboard.js en ligne), dans l'ordre de l'écran. */
+const SCH = {
+  vitrine: '<rect x="5" y="4" width="20" height="2" rx="1"/><rect x="7" y="9" width="16" height="3" rx="1"/><rect x="8" y="15" width="14" height="10" rx="2" opacity=".45"/><circle cx="23" cy="15" r="3"/><rect x="9" y="29" width="12" height="2.5" rx="1" opacity=".6"/>',
+  plein: '<rect x="3" y="3" width="8" height="2" rx="1"/><rect x="3" y="7" width="24" height="17" rx="2" opacity=".45"/><circle cx="24" cy="22" r="3"/><rect x="3" y="27" width="20" height="3.5" rx="1"/><rect x="3" y="33" width="24" height="1" opacity=".6"/>',
+  prix: '<rect x="3" y="3" width="8" height="2" rx="1"/><rect x="3" y="8" width="16" height="3" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><rect x="12" y="21" width="16" height="12" rx="2" opacity=".45"/>',
+  'deux-tons': '<rect x="0" y="22" width="30" height="15" opacity=".25"/><rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="7" width="16" height="3" rx="1"/><rect x="9" y="12" width="12" height="17" rx="2" opacity=".45"/><rect x="10" y="31" width="10" height="3" rx="1"/>',
+  etiquette: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="7" y="8" width="16" height="14" rx="2" opacity=".45"/><rect x="3" y="24" width="24" height="9" rx="1.5" opacity=".3"/><rect x="5" y="27" width="11" height="3" rx="1"/><rect x="19" y="26.5" width="6" height="4" rx="1"/>',
+  selection: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="6" y="7" width="18" height="3" rx="1"/><rect x="3" y="15" width="7" height="7" rx="1" opacity=".45"/><rect x="11.5" y="15" width="7" height="7" rx="1" opacity=".45"/><rect x="20" y="15" width="7" height="7" rx="1" opacity=".45"/><rect x="9" y="30" width="12" height="2.5" rx="1" opacity=".6"/>',
+  promotion: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="4" y="8" width="22" height="8" rx="1"/><rect x="8" y="18" width="14" height="2" rx="1" opacity=".6"/><rect x="9" y="22" width="12" height="7" rx="2" opacity=".45"/><rect x="8" y="31" width="14" height="2.5" rx="1" opacity=".6"/>',
+  mot: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="4" y="9" width="22" height="3" rx="1"/><rect x="4" y="14" width="17" height="3" rx="1"/><rect x="4" y="19" width="10" height="1.5" rx=".7" opacity=".6"/><rect x="4" y="27" width="9" height="4" rx="1"/><rect x="17" y="24" width="10" height="8" rx="2" opacity=".45"/>',
+  rdv: '<rect x="5" y="3" width="20" height="2" rx="1"/><rect x="8" y="7" width="14" height="3" rx="1"/><rect x="8" y="11.5" width="14" height="1.5" rx=".7" opacity=".6"/><rect x="4" y="15" width="22" height="5" rx="1"/><rect x="10" y="22" width="10" height="7" rx="2" opacity=".45"/><rect x="9" y="31" width="12" height="2.5" rx="1" opacity=".6"/>',
+};
+const svg = id => `<svg viewBox="0 0 30 37" aria-hidden="true"><rect class="f" width="30" height="37" rx="3"/>${SCH[id]}</svg>`;
+const ONG = `<div class="db-ong" style="margin-bottom:14px"><button class="on">Sa réponse</button><button>À faire · 2</button><button>Son rapport</button><button>Réseaux sociaux</button></div>`;
+
+/* Une carte de post prêt. o : { img, mise, fond, prix, promo ('' | 'aucune' | libellé), menu, modele, texte, src, eteintes[] } */
+function carte(o) {
+  const mises = Object.keys(SCH);
+  const eteintes = o.eteintes || [];
+  const rangMise = `<div class="ipv-fonds ipv-mises"><small>Mise en page</small>${mises.map(m => `<button type="button" class="${m === o.mise ? 'on' : ''}${eteintes.includes(m) ? ' eteint' : ''}" style="${eteintes.includes(m) ? 'opacity:.35' : ''}">${svg(m)}</button>`).join('')}<button type="button" class="pp-prix${o.prix ? ' is-on' : ''}" role="switch" aria-checked="${!!o.prix}">Prix<span class="t"></span></button></div>`;
+  const promoBtn = o.promo === 'aucune'
+    ? `<button type="button" class="pp-promo" disabled title="Ni promotion ni menu dans TF Buddy pour ce produit">Sans promo</button>`
+    : `<button type="button" class="pp-promo${o.promo ? ' on' : ''}" aria-haspopup="listbox">${o.promo || 'Promo'} ▾</button>`;
+  const rangFond = `<div class="ipv-fonds"><small>Fond</small>${FONDS.map(([k, n, c]) => `<button type="button" class="${k === o.fond ? 'on' : ''}" title="${n}"><span style="background:${c}"></span></button>`).join('')}${promoBtn}</div>`;
+  return `<article class="ia-post"${o.menu ? ' style="overflow:visible;z-index:6"' : ''}><img alt="" src="${R(o.img)}">${rangMise}${rangFond}${o.menu || ''}<div>
+    <b><span class="m">pas encore au calendrier</span></b><span class="m">Modèle « ${o.modele} » · Facebook</span><p class="t">${o.texte}</p>
+    <p class="m i">${o.src}</p><span class="l"><button type="button">Retirer</button></span></div></article>`;
+}
+const EPI = 'Gamme « Épiphanie »';
+let h = '';
+
+if (V === 'avant') {
+  h = `<h2>Aujourd’hui · ce que Sam a vu le 11/12/2026</h2><p class="lede">Galette frangipane à Halle : deux des trois posts portent une promotion que TF Buddy n’a pas.</p>
+  <div class="avant" style="margin-top:14px"><img alt="" src="avant-posts-prets.png"></div>
+  <p class="note"><b>D’où elles viennent.</b> Les posts prêts tournent sur tous les modèles du réseau à produit (<code>sfAbPrets</code>). Deux d’entre eux portent leur <i>propre</i> promotion :
+  « Promotion en % » (<code>fp-remise</code>, une remise entre 5 et 30 %, d’où « −10 % ») et « Offre spéciale » (<code>fp-offre</code>, ses offres « 4+1 », « 2+1 »…). Le serveur prend la remise
+  la plus basse et la première offre (<code>sfCmNormaliser</code>) : la promotion est fabriquée, pas lue dans TF Buddy. Même chose au brief du community manager (« Oui, −15 % »), au modèle
+  « La promo de la semaine », dans le tiroir d’un post (« Votre promotion : − … % ») et dans les posts que l’IA propose.</p>`;
+}
+
+/* Après 1 : la même galette. Plus de modèle à promotion propre : les variations au modèle « Produit du jour ». */
+if (V === 'apres1') {
+  const T = 'Galette frangipane chez L’Atelier By Halle. Ouvert 7h00–19h00.', Tp = 'Galette frangipane : 20,50 € chez L’Atelier By Halle. Ouvert 7h00–19h00.';
+  h = `${ONG}<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page, le prix, un fond et une promotion d’un clic, puis placez-les au calendrier. (3 posts.)</p>
+  <div class="ia-posts ipv-posts">${[
+    { img: 'galette-etiquette-creme', mise: 'etiquette', fond: 'creme', prix: true, promo: 'aucune', modele: 'Produit du jour', texte: Tp, src: EPI, eteintes: ['promotion'] },
+    { img: 'galette-plein-ruby', mise: 'plein', fond: 'ruby', prix: true, promo: 'aucune', modele: 'Produit du jour', texte: Tp, src: EPI, eteintes: ['promotion'] },
+    { img: 'galette-vitrine-abricot', mise: 'vitrine', fond: 'abricot', prix: true, promo: 'aucune', modele: 'Produit du jour', texte: Tp, src: EPI, eteintes: ['promotion'] },
+  ].map(carte).join('')}</div>
+  <p class="note">La galette n’a ni promotion ni menu dans TF Buddy à Halle : les trois posts sont au modèle « Produit du jour », « Sans promo » grisé, et « La promotion » éteinte (rien à écrire en grand).
+  Les modèles qui ont leur propre remise (« Promotion en % », « Offre spéciale ») ne sont plus tirés pour les variations : ils ne servent plus qu’à porter une promotion de TF Buddy.
+  L’étiquette : le nom s’arrête avant le prix (aujourd’hui « FRANGIPANE GALETTE » passait sous « 20,50 € »).</p>`;
+}
+
+/* Après 2 : un sandwich déclencheur du « Menu Lunch » de TF Buddy, menu Promo ouvert. */
+if (V === 'apres2') {
+  const menu = `<div class="pp-menu" role="listbox">
+    <h5>Promotions TF Buddy · Brie, Pommes & Miel</h5>
+    <div class="vide">Aucune en ce moment à Halle.</div>
+    <h5 class="sep" style="padding-top:10px">Menus TF Buddy</h5>
+    <button type="button" class="o on">Menu Lunch · & Boisson — 7,80 €<small>le sandwich + une boisson (Coca-Cola, Coca-Cola Zero, IceTea), un dessert au choix · ce sandwich ouvre le menu</small></button>
+    <button type="button" class="o">Aucune promotion<small>le post montre le sandwich et son prix</small></button>
+    <p>Lus dans TF Buddy : les promotions qui visent ce produit ou sa catégorie et valent à Halle, et les menus dont ce produit est un déclencheur. Rien d’autre : une promotion se crée au réseau, pas ici.</p></div>`;
+  const Tm = 'Brie, Pommes & Miel en Menu Lunch : avec une boisson, 7,80 € chez L’Atelier By Halle. Dessert au choix. Ouvert 7h00–19h00.';
+  const SRC_M = `Gamme « Lunch »<br><span class="pp-pro">Menu TF Buddy « Menu Lunch · & Boisson » · 7,80 €</span>`;
+  h = `${ONG}<h2>Vos posts sont prêts</h2><p class="lede">Une mise en page, le prix, un fond et une promotion d’un clic, puis placez-les au calendrier. (3 posts.)</p>
+  <div class="ia-posts ipv-posts" style="min-height:930px">${[
+    { img: 'brie-vitrine-creme', mise: 'vitrine', fond: 'creme', prix: true, promo: '', modele: 'Produit du jour', texte: 'Brie, Pommes & Miel : 5,80 € chez L’Atelier By Halle. Ouvert 7h00–19h00.', src: 'Gamme « Lunch »', eteintes: ['promotion'] },
+    { img: 'brie-menu-promotion-ruby', mise: 'promotion', fond: 'ruby', prix: true, promo: 'Menu Lunch', menu, modele: 'Menu du réseau', texte: Tm, src: SRC_M },
+    { img: 'brie-menu-etiquette-abricot', mise: 'etiquette', fond: 'abricot', prix: true, promo: 'Menu Lunch', modele: 'Menu du réseau', texte: Tm, src: SRC_M },
+  ].map(carte).join('')}</div>
+  <p class="note">Le menu est le vrai : <code>GET /webshop/shops/4/products/2300013/menus</code> rend « Menu Lunch · & Boisson », prix de base + 2 €, soit 7,80 €, avec ses choix (boisson ; dessert facultatif).
+  Un menu n’est proposé que si le produit du post est un de ses déclencheurs (TF Buddy ne le rend que pour ceux-là) et seulement les jours où la boutique le vend (<code>product-menu-availability</code>).
+  Sur le visuel : le nom du menu en accroche, son prix en pastille ou en grand, ce qu’il comprend dessous.</p>`;
+}
+
+/* Après 3 : le brief et le tiroir : plus de remise tapée, seulement ce que TF Buddy a. */
+if (V === 'apres3') {
+  h = `${ONG}<h2>Le brief et le tiroir</h2><p class="lede">Une promotion se choisit dans TF Buddy, jamais se tape.</p>
+  <div class="brief">
+    <div class="col"><h4>Aujourd’hui</h4><div class="bul">Une promotion ?
+      <div class="os"><button class="on">Non</button></div><div class="m" style="font-size:12px;margin-top:8px">Oui, en % · au plus −30 %</div>
+      <div class="os" style="flex-direction:row;flex-wrap:wrap"><button>−5 %</button><button>−10 %</button><button>−15 %</button><button>−20 %</button></div>
+      <div class="m" style="font-size:12px;margin-top:8px">Oui, une offre</div><div class="os" style="flex-direction:row"><button>2+1</button><button>4+1</button></div></div>
+      <p class="note">Le franchisé invente sa remise : elle part sur le visuel et dans le texte, sans exister en caisse.</p></div>
+    <div class="col"><h4>Après</h4><div class="bul">Une promotion ? Je regarde dans TF Buddy ce qui vaut à Halle pour vos produits.
+      <div class="os"><button class="on">Non<small>les produits et leur prix</small></button>
+      <button>Menu Lunch · & Boisson — 7,80 €<small>menu · Brie, Pommes & Miel, Tomates & Mozzarella</small></button>
+      <button>2+1 sur le cougnou<small>promotion · du 14 au 20 déc. · toutes les boutiques</small></button>
+      <button class="off">Galette + cougnou, 21 €<small>bundle · commence le 2 janvier : après vos posts</small></button></div>
+      <div class="m" style="font-size:12px;margin-top:10px">Aucune dans TF Buddy : la question devient « Pas de promotion ni de menu en ce moment pour ces produits. »</div></div>
+      <p class="note">Le modèle de brief « La promo de la semaine » (−15 %) devient « Les promos du réseau » : il prend ce que TF Buddy a, et s’éteint s’il n’y a rien.
+      Les posts que l’IA propose : une remise ou une offre qui n’est pas dans TF Buddy est retirée par le serveur, jamais dessinée.</p></div>
+  </div>
+  <div class="brief" style="margin-top:22px">
+    <div class="col"><h4>Le tiroir d’un post · aujourd’hui</h4><div class="bul">Votre promotion<div class="os" style="flex-direction:row;align-items:center"><button>− 10 %</button><span class="m" style="font-size:12px">du 12/12 au 18/12</span></div></div></div>
+    <div class="col"><h4>Le tiroir d’un post · après</h4><div class="bul">Promotion<div class="os"><button class="on">Menu Lunch · & Boisson — 7,80 €<small>lu dans TF Buddy · ses jours et son prix viennent du serveur</small></button><button>Aucune promotion</button></div></div></div>
+  </div>
+  <p class="note">Les promotions de cette vue (2+1 cougnou, galette + cougnou) sont des exemples : d’ici, les promotions de TF Buddy ne se lisent pas (401, compte admin seulement). Le menu, lui, est réel.</p>`;
+}
+document.getElementById('scene').innerHTML = h;
+document.querySelectorAll('.pp-menu').forEach(m => { const b = m.parentNode.querySelector('.pp-promo'); m.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; });
+</script>
+</body>
+</html>

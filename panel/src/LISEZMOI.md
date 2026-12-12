@@ -159,6 +159,37 @@ l'API dit, route par route, le fichier et la fonction qui la servent.
   - *Couleurs* : les autres feuilles du dashboard (Mon équipe, Boîte, Coffre, Catalogue, Commandes, Offres, Formation, Se
     former, vidéos…) passent aux couleurs du design system ; le rendu ne change presque pas (prix barré, disponibilité et
     pied du catalogue à la charte, tiroir de la tournée au filet).
+- **Ce qui a changé le 11/12/2026, vu du magasin** :
+  - *Le brief des posts* (`assistant_briefs.php`, maquette `panel/docs/maquettes/assistant-cm-brief/`) : le community
+    manager demande ce que le franchisé veut, une question à la fois — le but, les produits (la gamme en cours et les
+    campagnes du réseau, « Choisissez pour moi »), avec ou sans prix, une promotion, combien et quand (1 à 3 semaines, 1 à
+    3 posts par semaine), le style (les mises en page en 4:5, « au choix de l'agent » par défaut). À droite, le brief se
+    remplit (« changer » sur chaque ligne) et le nombre de posts se calcule (rythme × semaines, borné par le quota) ; on
+    peut partir d'un modèle du réseau, d'une campagne ou de **Mes modèles** du magasin (12 au plus). « Proposer les N
+    posts » envoie le brief ; les propositions le rappellent, avec « Changer le brief ». Sous les posts prêts, « Dites-moi
+    plutôt ce que vous voulez : le brief › » l'ouvre ; une demande de posts faite à l'agent l'ouvre aussi. Un Marketing
+    sans brief : « mise à jour à déployer ».
+  - *Dix mises en page* (maquette `panel/docs/maquettes/posts-modeles/`) : La sélection, La promotion, Le mot du boulanger
+    et Le rendez-vous s'ajoutent aux six d'avant ; **L'étiquette remplace L'arche** (maquette `posts-prix-promos/`, B).
+  - *Rien d'inventé : les promotions et les menus de TF Buddy* (maquette `panel/docs/maquettes/posts-promos-tfb/`) : les
+    posts prêts ne tirent plus « Promotion en % » ni « Offre spéciale » ; une promotion vient de TF Buddy, ou il n'y en a
+    pas. Quand un produit déclenche un menu de TF Buddy : « 1 menu TF Buddy » sous le produit, un post de plus avec le menu
+    (même interrupteur que la promotion), et une section « Menus TF Buddy » dans « Promo ▾ » (« Sans promo » retire
+    promotion et menu). Le tiroir n'a plus de remise ni d'offre à taper : on choisit dans « Promotion ou menu de TF
+    Buddy ». Dans le brief, « Une promotion ? » liste ce que TF Buddy a pour les produits choisis (une promotion qui
+    commence après les posts est grisée ; rien : « Pas de promotion ni de menu en ce moment pour ces produits. »).
+    « Créer un post » des Réseaux sociaux garde sa remise tapée.
+  - *Le texte des posts en promotion* (maquette `panel/docs/maquettes/posts-texte-promo/`) : une promotion déjà commencée
+    dit « jusqu'au … » au texte et au bandeau du visuel ; une promotion sans dates dans TF Buddy n'a plus de période
+    inventée ; une promotion dont le cadeau est un autre produit (20 cougnous achetés, un sapin offert) n'est proposée que
+    sur le produit offert, aussi dans « Créer un post » ; une boutique dont la première langue est le néerlandais (Halle) a
+    le texte et la pastille en néerlandais, publiés en néerlandais seul.
+  - *Les visuels des posts* : plus de chevauchement avec un nom ou une offre longue — à L'étiquette, le nom prend la place
+    laissée par l'offre, une offre trop longue passe sur deux lignes ; au Prix et à La promotion, un prix ou un nom trop
+    long passe sur deux lignes au lieu de sortir du cadre ; à La sélection, trois lignes au plus par nom.
+  - *Mon catalogue › la vérification* : elle répond dans les 45 s même quand le Marketing doit relire les produits par
+    le compte de secours ; « La vérification n'a pas pu être faite. Le Marketing ne répond pas. » ne vient plus pour
+    cette raison.
 
 ## Les vidéos d'instruction (23/11/2026)
 

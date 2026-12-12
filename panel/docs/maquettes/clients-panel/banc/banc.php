@@ -13,6 +13,8 @@ declare(strict_types=1);
  *   à lancer à la main quand achats.js change (ce banc démarré avec BANC_ACCES=panel) ; il n'est pas dans les tests du déploiement.
  *   Les factures (03/12/2026, Les chiffres › Factures ; facRoute) : factures_sim.php, même principe ; GET /banc/factures-raz.
  *   Les produits (03/12/2026, Vendre › Produits ; pdtRoute) : produits_sim.php, même principe ; GET /banc/produits-raz.
+ *   La fiche technique de la modale produit (12/12/2026, pdtRoute) : produits_sim.php, `/products/{id}/technical-sheet/raw` et
+ *   `/subrecipes/{901|902}/technical-sheet/raw`, FICTIVES.
  *   Le prix de vente, un seul écrivain (03/12/2026, doublon 4) : Tarifs et « Adapter mon prix de vente » (POST /analyse/produits/prix).
  *   La production (03/12/2026, Production › Modèle de la semaine, Retours ; ptfRoute) : production_sim.php ; GET /banc/production-raz.
  *   La préparation (03/12/2026, Commandes › Préparation, Nouvelle commande ; prpRoute) : preparation_sim.php ; GET /banc/preparation-raz.

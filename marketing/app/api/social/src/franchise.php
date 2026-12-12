@@ -366,8 +366,9 @@ function sfCatalogueBrut(string $shop): array
 {
     $cle = 'tfb_cache_catalogue_' . preg_replace('/\W/', '', $shop);
     $c = socSetting($cle);
-    // v3 : les articles disent s'ils sont vendus sur le webshop (lien produit du webshop) ; v4 : avec leur photo du webshop.
-    if (is_array($c) && ($c['v'] ?? 1) === 4 && ($c['le'] ?? 0) > time() - 21600 && !empty($c['items'])) { return socNomsTfb($c['items']); }
+    // v3 : les articles disent s'ils sont vendus sur le webshop (lien produit du webshop) ; v4 : avec leur photo du webshop ;
+    // v5 (12/12/2026) : avec le groupe de leur catégorie (Viennoiserie, Boulangerie…), pour les posts sur un produit du webshop.
+    if (is_array($c) && ($c['v'] ?? 1) === 5 && ($c['le'] ?? 0) > time() - 21600 && !empty($c['items'])) { return socNomsTfb($c['items']); }
     try {
         $fr = Tfb::liste(Tfb::get('/shops/' . rawurlencode($shop) . '/products/available'));
         $nl = [];
@@ -383,9 +384,10 @@ function sfCatalogueBrut(string $shop): array
             if (empty($p['is_active']) || preg_match('/^B\.?2\.?B/i', $cat)) { continue; }
             $prix = is_numeric($p['portion_price'] ?? null) ? (float) $p['portion_price'] : (is_numeric($p['suggested_sale_price'] ?? null) ? (float) $p['suggested_sale_price'] : null);
             $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => socNomTfb((string) $p['name']), 'nameNl' => socNomTfb(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']),
-                'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '', 'img' => socIllus($cat, (string) $p['name']), 'photo' => $photos[(int) $p['id']] ?? null, 'gamme' => $cat];
+                'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '', 'img' => socIllus($cat, (string) $p['name']), 'photo' => $photos[(int) $p['id']] ?? null, 'gamme' => $cat,
+                'groupe' => trim((string) ($p['category']['groups'][0]['name'] ?? $p['category']['groups'][0]['base_name'] ?? ''))];
         }
-        if ($items) { socSettingPut($cle, ['v' => 4, 'le' => time(), 'items' => $items], false); return $items; }
+        if ($items) { socSettingPut($cle, ['v' => 5, 'le' => time(), 'items' => $items], false); return $items; }
     } catch (Throwable $e) { /* repli */ }
     if (is_array($c['items'] ?? null) && $c['items']) { return socNomsTfb($c['items']); }
     return array_values(array_map(static fn ($p) => array_intersect_key($p, array_flip(['id', 'name', 'nameNl', 'price', 'img', 'gamme'])),
@@ -873,7 +875,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         else {
             $o = sfOffres($shop, (string) $prod['id']);
             if (($b['offre']['genre'] ?? '') === 'formule') {
-                foreach ($o['formules'] as $x) { if ((string) $x['nom'] === (string) ($b['offre']['nom'] ?? '')) { $api = ['genre' => 'formule'] + $x; } }
+                // Par son numéro (posts prêts, 11/12/2026), sinon par son nom (« Créer un post »).
+                $fid = (int) ($b['offre']['id'] ?? 0);
+                foreach ($o['formules'] as $x) { if ($fid > 0 ? (int) ($x['id'] ?? 0) === $fid : (string) $x['nom'] === (string) ($b['offre']['nom'] ?? '')) { $api = ['genre' => 'formule'] + $x; } }
             } else {
                 foreach ($o['promotions'] as $x) { if ((int) $x['id'] === (int) ($b['offre']['id'] ?? 0)) { $api = ['genre' => 'promotion'] + $x; } }
             }
@@ -1095,8 +1099,11 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites);
         if (trim($texteNl) !== '') { $texteNl = sfAjouterPromo($texteNl, $api, 'nl', $datesDites); }
     } elseif ($api) {
-        $texte = sfAjouter(sfAjouter($texte, (string) $api['libelle']), (string) ($api['mention'] ?? ''));
-        if (trim($texteNl) !== '') { $texteNl = sfAjouter($texteNl, (string) ($api['mentionNl'] ?? '')); }
+        // Un menu sans prix (posts prêts, 11/12/2026) : son nom seul, sans le prix de la formule.
+        $libApi = $sansPrix && ($api['genre'] ?? '') === 'formule' ? (string) ($api['libelleSansPrix'] ?? $api['nom']) : (string) $api['libelle'];
+        $texte = sfAjouter(sfAjouter($texte, $libApi), (string) ($api['mention'] ?? ''));
+        // Le menu dans les deux langues : son nom est celui de TF Buddy (une boutique flamande publie en néerlandais seul).
+        if (trim($texteNl) !== '') { $texteNl = sfAjouter(($api['genre'] ?? '') === 'formule' ? sfAjouter($texteNl, $libApi) : $texteNl, (string) ($api['mentionNl'] ?? '')); }
     }
     // Une boutique flamande (sa première langue, le néerlandais) : les posts de l'Assistant IA partent en néerlandais seul
     // (11/12/2026, Sam : « Halle toujours tout en néerlandais »), quand le modèle a son texte néerlandais.

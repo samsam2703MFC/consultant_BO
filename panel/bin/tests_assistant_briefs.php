@@ -73,7 +73,7 @@ verifie('aucun modèle au départ', $code === 200 && $r === ['briefs' => []], js
     'brief' => ['but' => 'gamme', 'produits' => ['p1', '<b>'], 'prix' => false, 'semaines' => 2, 'rythme' => 3, 'styles' => ['selection', 'story'], 'secret' => 'x']]);
 $b = $r['briefs'][0] ?? [];
 verifie('enregistrer : le nom nettoyé, le brief relu (rien d’inconnu), la date', $code === 200 && count($r['briefs']) === 1 && $b['nom'] === 'Mes bûches de Noël'
-    && $b['brief'] === ['but' => 'gamme', 'produits' => ['p1'], 'prix' => false, 'promo' => 'non', 'remise' => null, 'offre' => null, 'semaines' => 2, 'rythme' => 3, 'styles' => ['selection']]
+    && $b['brief'] === ['but' => 'gamme', 'produits' => ['p1'], 'prix' => false, 'promo' => 'non', 'promoId' => null, 'promoNom' => null, 'remise' => null, 'offre' => null, 'semaines' => 2, 'rythme' => 3, 'styles' => ['selection']]
     && $b['le'] === '2026-12-10' && !str_contains(Db::$t[1]['brief'], 'secret'), json_encode($r));
 [$c1, $r1] = route('wr_assistant_posts_briefs', ['shop' => 4, 'action' => 'enregistrer', 'nom' => '   ', 'brief' => ['but' => 'venir']]);
 [$c2, $r2] = route('wr_assistant_posts_briefs', ['shop' => 4, 'action' => 'enregistrer', 'nom' => 'X', 'brief' => ['but' => 'tout']]);
