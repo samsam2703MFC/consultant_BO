@@ -67,6 +67,15 @@ défaut par une PR, puis avancer.
   `php shared/bin/trooper_jeton.php --bureaux`, affiché une fois, jamais journalisé, refusé s'il égale `trooper_jeton_service`).
   Il n'ouvre que `GET /stores`, `GET /trooper/bureaux`, `GET /trooper/bureaux/meta|questionnaire/{id}` et
   `PUT /trooper/bureaux/meta/{id}` (`trooperBureauxPermise`) ; le jeton de Trooper lit `GET /trooper/bureaux*`, jamais le `PUT`.
+  **Les routes Bureaux** (12/12/2026, `src/trooper_bureaux.php`, préfixe `tbx`) : `GET /trooper/bureaux?jours=N` (1 à 90,
+  60 par défaut) rend `{lu, jours, leads, demandes}`, deux listes JSON même vides, toutes boutiques : les leads Meta
+  (`mar_md_lead`) et les demandes du questionnaire (`panel_bureau_dev`), **sans** nom de contact, e-mail, téléphone,
+  adresse ni lien « capacité » ; `retard` y est l'échéance (« AAAA-MM-JJ HH:MM:SS ») où le lead est en retard. Le détail
+  (`…/meta/{id}`, `…/questionnaire/{id}`, 404 `introuvable`) porte les coordonnées. **Rien ne se crée** : ni questionnaire
+  (jamais `GET /dashboard/bureaux-dev`, qui en ouvre un), ni ligne, ni appel à TF Buddy. `PUT /trooper/bureaux/meta/{id}`
+  relie un lead **seulement s'il est `a_attribuer`** : corps exactement `{"shopId"}` (sinon 422 `corps`), magasin de
+  `/stores` (sinon 422 `magasin inconnu`), puis `wr_md_lead_put` et 200 ; déjà relié, 409 `{error: deja_relie, magasin}`
+  sans rien changer. Test : `php shared/bin/tests_trooper_bureaux.php`.
   **Jamais un lien « capacité » par son jeton** (R31) — un lien qui authentifie une personne ou permet d'écrire, sans
   autre identité : la route dont c'est l'objet est fermée (`TROOPER_LIENS` : `GET /suivi/lien`, `POST /dashboard/social/ouvrir`, un POST depuis le 05/12/2026) ;
   le champ d'une route de données est retiré de ce qu'il lit (`TROOPER_CHAMPS_RETIRES`, `trooperExpurger`, appliqué par le

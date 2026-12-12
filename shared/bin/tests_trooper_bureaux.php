@@ -1,0 +1,240 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * Tests des routes Bureaux de Trooper (shared/src/trooper_bureaux.php, 12/12/2026, lot 1 des bureaux) : sans base, sans
+ * réseau.
+ *
+ *   php shared/bin/tests_trooper_bureaux.php
+ *
+ * La liste légère (ni contact, ni e-mail, ni téléphone, ni lien « capacité », rien de créé : aucune ligne écrite, aucun
+ * questionnaire ouvert, aucun appel à TF Buddy), le détail d'un lead et d'une demande (404 sinon), et relier un lead
+ * « à attribuer » (corps exactement {shopId}, magasin connu, 409 « deja_relie » s'il ne l'est plus, 200 sinon).
+ *
+ * Les vrais modules sont chargés : marketing/src/metadonnee.php (et ce qu'il charge : crm/meta_graph.php, erp_cles.php)
+ * et panel/src/bureaux_dev.php. Seuls sont doublés la base (Db), les magasins (ep_stores, lue par mdMagasins), les
+ * réglages (setting) et le corps (body). Les fonctions réseau du panel (TF Buddy) ne sont PAS chargées : une route qui
+ * les appellerait arrêterait ce test (« Call to undefined function »).
+ */
+
+// --- doublures : base, magasins, réglages, corps -----------------------------------------------------------------
+$GLOBALS['rows'] = [];        // ce que rendent les Db::rows successifs (une file)
+$GLOBALS['lectures'] = [];    // [sql, paramètres] de chaque Db::rows
+$GLOBALS['row'] = null;       // le lead que rend Db::row (mar_md_lead)
+$GLOBALS['form'] = null;      // le formulaire (mar_md_form)
+$GLOBALS['demande'] = null;   // la demande (panel_bureau_dev)
+$GLOBALS['ecritures'] = [];   // chaque écriture (hors CREATE TABLE et hors le jeton d'horloge de mdTables, voir exec)
+$GLOBALS['corps'] = [];
+$GLOBALS['reglages'] = [];
+$GLOBALS['lues'] = [];        // [sql, paramètres] de chaque Db::row
+
+final class Db
+{
+    public static function config(): array { return []; }
+    public static function rows(string $q, array $p = []): array
+    {
+        $GLOBALS['lectures'][] = [$q, $p];
+        return array_shift($GLOBALS['rows']) ?? [];
+    }
+    public static function row(string $q, array $p = []): ?array
+    {
+        $GLOBALS['lues'][] = [$q, $p];
+        if (str_contains($q, 'FROM mar_md_form')) { return $GLOBALS['form']; }
+        if (str_contains($q, 'FROM panel_bureau_dev')) { return $GLOBALS['demande']; }
+        if (str_contains($q, 'FROM mar_md_lead')) { return $GLOBALS['row']; }
+        return null;
+    }
+    public static function exec(string $q, array $p = []): int
+    {
+        if (str_starts_with(ltrim($q), 'CREATE TABLE')) { return 0; }
+        // mdTables() range, une fois, le jeton de l'horloge de MétaDonnée s'il manque (ON DUPLICATE KEY UPDATE value =
+        // value : rien ne change s'il existe). Permis par le plan (« mdTables seulement ») : ni lead, ni demande.
+        if (str_starts_with($q, 'INSERT INTO ceo_app_setting') && ($p[0] ?? '') === 'mdJeton') { return 0; }
+        $GLOBALS['ecritures'][] = [$q, $p];
+        return 1;
+    }
+}
+function ep_stores(): array { return [['id' => 1, 'nom' => 'Gosselies'], ['id' => 2, 'nom' => 'Wavre']]; }
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['reglages'][$k] ?? $d; }
+function body(): array { return $GLOBALS['corps']; }
+
+require __DIR__ . '/../../marketing/src/metadonnee.php';   // charge aussi crm/meta_graph.php et shared/src/erp_cles.php
+require __DIR__ . '/../../panel/src/bureaux_dev.php';
+require __DIR__ . '/../src/trooper_bureaux.php';
+
+/** Les réglages par défaut de MétaDonnée (relanceH, escaladeH, lienLead…). */
+function mdReglagesDefautPourTest(): array { return mdReglagesDefaut(); }
+
+$reussis = 0; $echecs = 0;
+function ok(string $quoi, bool $vrai): void
+{
+    global $reussis, $echecs;
+    if ($vrai) { $reussis++; return; }
+    $echecs++; fwrite(STDERR, "ÉCHEC : $quoi\n");
+}
+
+// --- le brief -----------------------------------------------------------------------------------------------------
+$reg = ['erp' => ['lienLead' => 'https://erp.exemple/leads/{erp_id}'], 'sms' => ['relanceH' => 4]] + mdReglagesDefautPourTest();
+$l = ['id' => 9, 'shop_id' => null, 'entreprise' => 'Clinique Saint-Roch', 'contact' => 'Dr Wauters', 'email' => 'c@x.be', 'telephone' => '+32470', 'cp' => '1410',
+      'etat' => 'a_attribuer', 'motif' => 'aucun magasin pour le code postal 1410', 'statut_erp' => '', 'recu_le' => '2026-12-11 16:40:00', 'envoye_le' => null,
+      'vu_le' => null, 'contacte_le' => null, 'connecte_le' => null, 'erp_id' => null];
+$v = tbxLead($l, $reg, strtotime('2026-12-12 14:00'), []);
+ok('lead léger : ni contact, ni e-mail, ni téléphone', !array_intersect(array_keys($v), ['contact', 'email', 'telephone', 'adresse']));
+ok('lead léger : motif du cockpit', $v['motif'] === 'aucun magasin pour le code postal 1410' && $v['source'] === 'meta' && $v['shopId'] === null);
+$d = tbxDemande(['id' => 3, 'shop_id' => '2', 'statut' => 'a_valider', 'cree_le' => '2026-12-12 09:02:00', 'traite_le' => null,
+                 'donnees' => json_encode(['societe' => 'Studio Pixelle', 'email' => 'p@x.be', 'tel' => '0470', 'cp' => '1310', 'prenom' => 'Lou'])]);
+ok('demande légère', $d === ['source' => 'questionnaire', 'id' => 3, 'shopId' => '2', 'entreprise' => 'Studio Pixelle', 'cp' => '1310', 'statut' => 'a_valider', 'recu' => '2026-12-12 09:02:00', 'traite' => null]);
+ok('demande aux données illisibles : société vide', tbxDemande(['id' => 4, 'shop_id' => '2', 'statut' => 'cree', 'cree_le' => '2026-12-01 10:00:00', 'traite_le' => null, 'donnees' => '{'])['entreprise'] === '');
+$GLOBALS['rows'] = [/* mar_md_lead */ [$l], /* panel_bureau_dev */ []];
+$r = tbxRoute('GET', '/trooper/bureaux');
+ok('liste : jours 60 par défaut, rien de « jeton= »', $r['jours'] === 60 && !str_contains(json_encode($r), 'jeton='));
+ok('liste : aucun INSERT ni appel à TF Buddy', $GLOBALS['ecritures'] === []);
+// PUT
+$GLOBALS['corps'] = ['shopId' => '2', 'envoyer' => true];
+ok('PUT : une autre clé que shopId, 422', (tbxRoute('PUT', '/trooper/bureaux/meta/9')['error'] ?? '') === 'corps');
+foreach ([['shopId' => ''], ['shopId' => 2], ['shopId' => '999']] as $c) { $GLOBALS['corps'] = $c; ok('PUT : magasin inconnu, 422 ' . json_encode($c), (tbxRoute('PUT', '/trooper/bureaux/meta/9')['error'] ?? '') === 'magasin inconnu'); }
+$GLOBALS['row'] = ['etat' => 'envoye', 'shop_id' => '1'] + $l;
+$GLOBALS['corps'] = ['shopId' => '2'];
+$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+ok('PUT : déjà relié, 409 et le magasin qui l\'a', ($r['error'] ?? '') === 'deja_relie' && http_response_code() === 409);
+ok('PUT : rien écrit', $GLOBALS['ecritures'] === []);
+
+// --- en plus du brief : la forme d'un lead ------------------------------------------------------------------------
+$t = strtotime('2026-12-12 14:00');
+$mags = mdMagasins();
+ok('lead léger : les clés du contrat, dans l\'ordre', array_keys($v) === ['source', 'id', 'shopId', 'magasin', 'entreprise', 'cp', 'etat', 'motif', 'statut', 'recu',
+    'envoye', 'vu', 'contacte', 'connecte', 'retard', 'lien']);
+ok('lead léger : id entier, dates nulles, pas de lien', $v['id'] === 9 && $v['recu'] === '2026-12-11 16:40:00' && $v['envoye'] === null && $v['retard'] === null && $v['lien'] === null);
+$env = ['etat' => 'envoye', 'shop_id' => '2', 'motif' => 'vieux motif', 'statut_erp' => 'nouveau', 'envoye_le' => '2026-12-12 08:16:00', 'erp_id' => 'L/42'] + $l;
+$ve = tbxLead($env, $reg, $t, $mags);
+ok('lead envoyé : magasin du cockpit, shopId en chaîne', $ve['shopId'] === '2' && $ve['magasin'] === 'Wavre');
+ok('lead envoyé : motif vide hors « à attribuer »', $ve['motif'] === '');
+ok('lead envoyé : lien vers l\'ERP', $ve['lien'] === 'https://erp.exemple/leads/L%2F42');
+ok('lead pas vu : retard = l\'échéance (envoyé + relanceH)', $ve['retard'] === '2026-12-12 12:16:00');
+ok('lead vu : retard = envoyé + escaladeH', tbxLead(['statut_erp' => 'vu'] + $env, $reg, $t, $mags)['retard'] === '2026-12-13 08:16:00');
+ok('lead contacté : pas de retard', tbxLead(['statut_erp' => 'contacte'] + $env, $reg, $t, $mags)['retard'] === null);
+ok('lead d\'un magasin inconnu du cockpit : son numéro', tbxLead(['shop_id' => '77'] + $env, $reg, $t, $mags)['magasin'] === '77');
+ok('lead sans entreprise ni cp : chaînes vides', ($x = tbxLead(['entreprise' => null, 'cp' => null, 'statut_erp' => null] + $l, $reg, $t, $mags))['entreprise'] === '' && $x['cp'] === '' && $x['statut'] === '');
+
+// --- la forme d'une demande ---------------------------------------------------------------------------------------
+ok('demande : le bureau si pas de société', tbxDemande(['id' => 5, 'shop_id' => 1, 'statut' => 'cree', 'cree_le' => '2026-12-01 10:00:00', 'traite_le' => '2026-12-02 11:00:00',
+    'donnees' => json_encode(['bureau' => 'Siège Nord'])])['entreprise'] === 'Siège Nord');
+$d5 = tbxDemande(['id' => '5', 'shop_id' => 1, 'statut' => 'cree', 'cree_le' => '2026-12-01 10:00:00', 'traite_le' => '2026-12-02 11:00:00', 'donnees' => '5']);
+ok('demande aux données scalaires : société vide, id entier, shopId chaîne, traite', $d5['entreprise'] === '' && $d5['id'] === 5 && $d5['shopId'] === '1' && $d5['traite'] === '2026-12-02 11:00:00');
+ok('demande aux données vides : société vide', tbxDemande(['id' => 6, 'shop_id' => '2', 'statut' => 'a_valider', 'cree_le' => '2026-12-01 10:00:00', 'traite_le' => null, 'donnees' => ''])['entreprise'] === '');
+
+// --- la liste -----------------------------------------------------------------------------------------------------
+$GLOBALS['ecritures'] = []; $GLOBALS['lectures'] = [];
+$dem = ['id' => 3, 'shop_id' => '2', 'source' => 'questionnaire', 'statut' => 'a_valider', 'cree_le' => '2026-12-12 09:02:00', 'traite_le' => null,
+        'donnees' => json_encode(['societe' => 'Studio Pixelle', 'prenom' => 'Lou', 'nom' => 'Martin', 'email' => 'p@x.be', 'tel' => '+32470111222', 'adresse' => 'Rue Haute 1', 'logo' => 'data:image/png;base64,AAAA'])];
+$GLOBALS['rows'] = [[$l, $env], [$dem]];
+$r = tbxRoute('GET', '/trooper/bureaux');
+$j = json_encode($r, JSON_UNESCAPED_UNICODE);
+ok('liste : les quatre clés', array_keys($r) === ['lu', 'jours', 'leads', 'demandes']);
+ok('liste : lu en « AAAA-MM-JJ HH:MM:SS »', preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $r['lu']) === 1);
+ok('liste : leads et demandes, des listes', array_is_list($r['leads']) && array_is_list($r['demandes']) && count($r['leads']) === 2 && count($r['demandes']) === 1);
+ok('liste : ni nom de contact, ni e-mail, ni téléphone, ni adresse, ni logo', !preg_match('/Wauters|c@x\.be|\+32470|p@x\.be|Martin|Lou|Rue Haute|base64/', $j));
+ok('liste : sources', $r['leads'][0]['source'] === 'meta' && $r['demandes'][0]['source'] === 'questionnaire');
+ok('liste : rien écrit', $GLOBALS['ecritures'] === []);
+ok('liste : deux lectures, leads puis demandes, toutes boutiques', count($GLOBALS['lectures']) === 2 && str_contains($GLOBALS['lectures'][0][0], 'FROM mar_md_lead WHERE recu_le >= ?')
+    && str_contains($GLOBALS['lectures'][1][0], 'FROM panel_bureau_dev WHERE cree_le >= ?') && !str_contains($GLOBALS['lectures'][0][0] . $GLOBALS['lectures'][1][0], 'shop_id = ?'));
+ok('liste : la lecture des leads ne prend pas les coordonnées', !preg_match('/\b(contact|email|telephone|reponses_json|payload_json)\b|\*/', $GLOBALS['lectures'][0][0]));
+ok('liste : au plus 2000 de chaque', str_contains($GLOBALS['lectures'][0][0], 'LIMIT 2000') && str_contains($GLOBALS['lectures'][1][0], 'LIMIT 2000'));
+$depuis = strtotime((string) $GLOBALS['lectures'][0][1][0]);
+ok('liste : depuis 60 jours', abs(time() - 60 * 86400 - $depuis) <= 5 && $GLOBALS['lectures'][1][1][0] === $GLOBALS['lectures'][0][1][0]);
+$GLOBALS['rows'] = [[], []];
+$r = tbxRoute('GET', '/trooper/bureaux');
+ok('liste vide : deux listes JSON', json_encode([$r['leads'], $r['demandes']]) === '[[],[]]');
+foreach (['500' => 90, '0' => 1, '7' => 7, 'abc' => 60, '' => 60, '-3' => 60] as $q => $attendu) {
+    $_GET['jours'] = (string) $q; $GLOBALS['rows'] = [[], []];
+    ok("liste : jours=$q → $attendu", tbxRoute('GET', '/trooper/bureaux')['jours'] === $attendu);
+}
+unset($_GET['jours']);
+
+// --- le détail d'un lead ------------------------------------------------------------------------------------------
+$GLOBALS['ecritures'] = [];
+$GLOBALS['row'] = ['telephone' => '+32476123456'] + $env + ['form_id' => 'F1', 'campagne' => 'Bureaux, hiver', 'annonce' => 'Annonce A', 'sms_le' => '2026-12-12 08:17:00', 'sms_relances' => '1',
+    'reponses_json' => json_encode([['key' => 'n', 'label' => 'Combien de personnes ?', 'valeur' => '12'], ['key' => 'consentement', 'label' => 'Case de consentement', 'valeur' => 'oui'], 'x'])];
+$GLOBALS['form'] = ['form_id' => 'F1', 'nom' => 'Lunch au bureau, FR'];
+http_response_code(200);
+$r = tbxRoute('GET', '/trooper/bureaux/meta/9');
+ok('détail lead : lead et réponses', array_keys($r) === ['lead', 'reponses'] && $r['lead']['id'] === 9 && $r['lead']['source'] === 'meta');
+ok('détail lead : les coordonnées', $r['lead']['contact'] === 'Dr Wauters' && $r['lead']['email'] === 'c@x.be' && $r['lead']['telephone'] === '0476 12 34 56');
+ok('détail lead : formulaire, campagne, annonce, SMS', $r['lead']['form'] === 'Lunch au bureau, FR' && $r['lead']['campagne'] === 'Bureaux, hiver' && $r['lead']['annonce'] === 'Annonce A'
+    && $r['lead']['sms'] === '2026-12-12 08:17:00' && $r['lead']['smsRelances'] === 1);
+ok('détail lead : réponses {question, reponse}', $r['reponses'] === [['question' => 'Combien de personnes ?', 'reponse' => '12'], ['question' => 'Case de consentement', 'reponse' => 'oui']]);
+ok('détail lead : rien écrit', $GLOBALS['ecritures'] === [] && http_response_code() === 200);
+$GLOBALS['row'] = null;
+$r = tbxRoute('GET', '/trooper/bureaux/meta/404');
+ok('détail lead : 404 introuvable', $r === ['error' => 'introuvable'] && http_response_code() === 404);
+
+// --- le détail d'une demande --------------------------------------------------------------------------------------
+http_response_code(200);
+$GLOBALS['lues'] = [];
+$GLOBALS['demande'] = $dem;
+$GLOBALS['demande']['donnees'] = json_encode(['societe' => 'Studio Pixelle', 'prenom' => 'Lou', 'nom' => 'Martin', 'fonction' => 'Office manager', 'email' => 'p@x.be',
+    'tel' => '+32470111222', 'adresse' => 'Rue Haute 1', 'cp' => '1310', 'ville' => 'La Hulpe', 'personnes' => 18, 'jours' => [1, 3, 5], 'remarque' => 'Végétarien',
+    'logo' => 'data:image/png;base64,AAAA']);
+$r = tbxRoute('GET', '/trooper/bureaux/questionnaire/3');
+$x = $r['demande'] ?? [];
+ok('détail demande : la demande légère d\'abord', array_slice($x, 0, 8, true) === ['source' => 'questionnaire', 'id' => 3, 'shopId' => '2', 'entreprise' => 'Studio Pixelle', 'cp' => '1310',
+    'statut' => 'a_valider', 'recu' => '2026-12-12 09:02:00', 'traite' => null]);
+ok('détail demande : ses coordonnées', $x['personne'] === 'Lou Martin' && $x['fonction'] === 'Office manager' && $x['email'] === 'p@x.be' && $x['tel'] === '+32470111222'
+    && $x['adresse'] === 'Rue Haute 1' && $x['ville'] === 'La Hulpe' && $x['personnes'] === 18 && $x['remarque'] === 'Végétarien');
+ok('détail demande : les jours en toutes lettres', $x['jours'] === ['lundi', 'mercredi', 'vendredi']);
+ok('détail demande : ni logo ni données brutes', !str_contains(json_encode($r), 'base64') && !isset($x['d']) && !isset($x['donnees']));
+$GLOBALS['demande']['donnees'] = '{';
+$x = tbxRoute('GET', '/trooper/bureaux/questionnaire/3')['demande'] ?? [];
+ok('détail demande illisible : champs vides, sans erreur', $x['entreprise'] === '' && $x['personne'] === '' && $x['personnes'] === 0 && $x['jours'] === []);
+ok('détail demande : lue par son seul id (toutes boutiques)', ($GLOBALS['lues'][0][1] ?? null) === [3] && !str_contains($GLOBALS['lues'][0][0], 'shop_id'));
+$GLOBALS['demande'] = null;
+$r = tbxRoute('GET', '/trooper/bureaux/questionnaire/8');
+ok('détail demande : 404 introuvable', $r === ['error' => 'introuvable'] && http_response_code() === 404);
+ok('détail demande : rien écrit (aucun questionnaire ouvert)', $GLOBALS['ecritures'] === []);
+
+// --- relier -------------------------------------------------------------------------------------------------------
+http_response_code(200);
+$GLOBALS['ecritures'] = [];
+$GLOBALS['row'] = ['etat' => 'envoye', 'shop_id' => '1'] + $l;
+$GLOBALS['corps'] = ['shopId' => '2'];
+$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+ok('PUT : 409 exactement {error: deja_relie, magasin}', $r === ['error' => 'deja_relie', 'magasin' => 'Gosselies']);
+foreach ([[], ['shopid' => '2'], ['shopId' => '2', 'x' => 1], ['2']] as $c) {
+    http_response_code(200); $GLOBALS['corps'] = $c;
+    ok('PUT : corps ' . json_encode($c) . ' → 422 corps', tbxRoute('PUT', '/trooper/bureaux/meta/9') === ['error' => 'corps'] && http_response_code() === 422);
+}
+foreach ([['shopId' => ' 2'], ['shopId' => null], ['shopId' => ['2']], ['shopId' => true]] as $c) {
+    http_response_code(200); $GLOBALS['corps'] = $c;
+    ok('PUT : ' . json_encode($c) . ' → 422 magasin inconnu', tbxRoute('PUT', '/trooper/bureaux/meta/9') === ['error' => 'magasin inconnu'] && http_response_code() === 422);
+}
+ok('PUT refusés : rien écrit', $GLOBALS['ecritures'] === []);
+http_response_code(200);
+$GLOBALS['row'] = null; $GLOBALS['corps'] = ['shopId' => '2'];
+ok('PUT : lead absent, 404 introuvable', tbxRoute('PUT', '/trooper/bureaux/meta/12') === ['error' => 'introuvable'] && http_response_code() === 404);
+http_response_code(200);
+$GLOBALS['row'] = ['etat' => 'attente', 'shop_id' => null] + $l;
+$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+ok('PUT : lead en attente sans magasin, 409 magasin vide', $r === ['error' => 'deja_relie', 'magasin' => ''] && http_response_code() === 409 && $GLOBALS['ecritures'] === []);
+// Le lead encore à attribuer : relié par wr_md_lead_put (le vrai), 200.
+http_response_code(200);
+$GLOBALS['row'] = $l;
+$GLOBALS['corps'] = ['shopId' => '2'];
+$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+$maj = array_values(array_filter($GLOBALS['ecritures'], static fn ($e) => str_starts_with($e[0], 'UPDATE mar_md_lead')));
+ok('PUT : relié, 200 et {ok: true}', ($r['ok'] ?? null) === true && http_response_code() === 200);
+ok('PUT : le magasin posé sur le lead', count($maj) === 1 && $maj[0][1] === ['2', 9]);
+ok('PUT : envoi éteint, pas d\'envoi', !isset($r['envoi']));
+
+// --- hors de ses routes -------------------------------------------------------------------------------------------
+ok('hors de /trooper/bureaux : null', tbxRoute('GET', '/trooper/routes') === null && tbxRoute('GET', '/trooper/bureauxx') === null && tbxRoute('GET', '/stores') === null);
+http_response_code(200);
+ok('POST /trooper/bureaux : 404', tbxRoute('POST', '/trooper/bureaux') === ['error' => 'route inconnue'] && http_response_code() === 404);
+http_response_code(200);
+ok('GET /trooper/bureaux/meta/5/x : 404', tbxRoute('GET', '/trooper/bureaux/meta/5/x') === ['error' => 'route inconnue'] && http_response_code() === 404);
+http_response_code(200);
+ok('PUT /trooper/bureaux/questionnaire/5 : 404', tbxRoute('PUT', '/trooper/bureaux/questionnaire/5') === ['error' => 'route inconnue']);
+ok('id de 11 chiffres : 404', tbxRoute('GET', '/trooper/bureaux/meta/12345678901') === ['error' => 'route inconnue']);
+
+echo "$reussis réussis, $echecs échecs\n";
+exit($echecs ? 1 : 0);

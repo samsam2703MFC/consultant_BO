@@ -9,6 +9,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../../shared/src/Db.php';
 require_once __DIR__ . '/../../../shared/src/erp_cles.php';
 require __DIR__ . '/../../../shared/src/trooper_service.php';   // Le jeton de service de Trooper (X-Trooper-Jeton, 04/12/2026)
+require __DIR__ . '/../../../shared/src/trooper_bureaux.php';   // Les bureaux pour Trooper : liste légère, détail, relier un lead (12/12/2026)
 require __DIR__ . '/../../../shared/src/endpoints.php';
 require __DIR__ . '/../../../consultant/src/budget_crm.php';   // Répartition des charges alignée sur le CRM (07/11/2026)
 require __DIR__ . '/../../../shared/src/writes.php';
@@ -583,6 +584,8 @@ function route(string $method, string $path): mixed
     if (($c = tfbmRoute($method, $path)) !== null) { return $c; }
     // Les bureaux en développement (26/11/2026) : demandes, questionnaire du magasin, validation (panel/src/bureaux_dev.php, tables panel_bureau_*).
     if (($c = bdvRoute($method, $path)) !== null) { return $c; }
+    // Les bureaux pour Trooper (12/12/2026) : liste légère, détail, relier un lead « à attribuer », sans rien créer (shared/src/trooper_bureaux.php).
+    if (($c = tbxRoute($method, $path)) !== null) { return $c; }
     // Les SMS des formulaires bureaux (28/11/2026) : le réglage du magasin et du siège, l'essai (panel/src/sms_formulaires.php).
     if (($c = smsfRoute($method, $path)) !== null) { return $c; }
     // L'assistant › les modèles de graphiques d'un magasin (17/11/2026, src/franchise/assistant_ia.php, tables aia_).

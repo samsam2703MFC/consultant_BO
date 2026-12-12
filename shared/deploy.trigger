@@ -702,3 +702,4 @@
 2026-12-12T04:49:04Z Manuel opératoire : thèmes 25, 26, 27 publiés (codes 0.0.85 Vendre › Analyse, 0.0.86 le Formateur de Trooper, 0.0.87 Réseaux sociaux et le community manager)
 2026-12-12T05:00:43Z Dashboard magasin : 4e onglet « Fiche technique » de la modale produit, la fiche de l'application cuisine lue chez TF Buddy (produit et sous-recettes, quantités pour N pièces ; Sam, 12/12/2026)
 2026-12-12T12:29:46Z Produits : Cannelloni ricotta & épinards au webshop avec sa photo, et la photo dans la médiathèque de TF Buddy (consultant/bin/photo_webshop.php, action « Produits — photo du webshop et médiathèque » ; Sam, 12/12/2026)
+2026-12-12T13:26:48Z Trooper : jeton Bureaux et routes /trooper/bureaux du cockpit (liste légère sans coordonnées, détail d'un lead ou d'une demande, relier un lead « à attribuer » à un magasin ; rien n'est créé ; Sam, 12/12/2026)
