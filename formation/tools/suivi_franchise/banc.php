@@ -10,14 +10,14 @@ declare(strict_types=1);
  *     php formation/tools/suivi_franchise/banc.php [--vider] [--actif=0|1] [--adresse=http://127.0.0.1:8080]
  *
  *   (sans option)   les migrations (008 comprise), l'installation du cockpit, les tables du suivi ; puis ce que le banc
- *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature, 3 dossiers (un arrêté),
- *                   leurs countdowns, un fil, deux formateurs ; sf.actif = '1'.
+ *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature (e-mail et SMS), 3 dossiers
+ *                   (un arrêté), leurs countdowns, un fil, deux formateurs ; sf.actif = '1'.
  *   --vider         retire tout ce que le banc a semé (et remet sf.actif, l'adresse du CRM et le jeton de service
  *                   comme avant lui).
  *   --actif=0|1     pose seulement sf.actif (l'écran « pas encore en service » des captures).
  *
- * Imprime en dernière ligne l'adresse signée `<adresse>/suivi-franchise/?de=<jeton>` (Pierre B. · Recrutement &
- * développement, 10 minutes : le jeton que sf_qui_verifie lit).
+ * Imprime « Dossiers : {nom: id} » (les captures ouvrent #dossier?id=…), puis en dernière ligne l'adresse signée
+ * `<adresse>/suivi-franchise/?de=<jeton>` (Pierre B. · Recrutement & développement, 10 minutes : le jeton que sf_qui_verifie lit).
  *
  * Garde-fous : la base est celle de COCKPIT_DB_NAME (obligatoire), sur cette machine ; le banc refuse si la configuration
  * du cockpit en désigne une autre (shared/config/config.php), et si la base porte des étapes ou des dossiers du suivi
@@ -160,27 +160,30 @@ if ((string) (setting('sf.crm_public_url') ?? '') === '') {
     $neuf['crmUrl'] = true;
 }
 
-$etape = $pdo->prepare('INSERT INTO for_sf_etapes (position, nom, couleur_phase, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, actif)
-    VALUES (?, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, 1)');
+$etape = $pdo->prepare('INSERT INTO for_sf_etapes (position, nom, couleur_phase, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps, actif)
+    VALUES (?, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?, 1)');
 $etapes = [
     ['Montage financier', [['k' => 'banc_offre', 'label' => 'Offre de crédit remise', 'type' => 'remis', 'requis' => true],
         ['k' => 'banc_statuts', 'label' => 'Statuts de la société remis', 'type' => 'remis', 'requis' => true]], null, null],
     ['Formation', [], null, null],
-    ['Journée Test & Examen', [], 7, 'jours'],
+    ['Journée Test & Examen', [['k' => 'banc_present', 'label' => 'Présent à la journée test', 'type' => 'presence', 'requis' => false],
+        ['k' => 'banc_solde', 'label' => 'Solde du droit d’entrée versé', 'type' => 'montant', 'requis' => false],
+        ['k' => 'banc_retour', 'label' => 'Retour du formateur', 'type' => 'resume', 'requis' => false]], 7, 'jours'],
     ['Ouverture', [], null, null],
 ];
 foreach ($etapes as $i => [$nom, $jalons, $delai, $unite]) {
     $etape->execute([$i + 1, $nom, json_encode($jalons, JSON_UNESCAPED_UNICODE), $delai, $unite, json_encode(['Pierre B.'], JSON_UNESCAPED_UNICODE),
-        "Votre parcours : $nom", "Bonjour {prenom},\n\nVotre dossier passe à l’étape « $nom ».\n\nPierre"]);
+        "Votre parcours : $nom", "Bonjour {prenom},\n\nVotre dossier passe à l’étape « $nom ».\n\nPierre", "Bonjour {prenom}, votre dossier passe à l'étape $nom. Pierre"]);
     $neuf['etapes'][] = (int) $pdo->lastInsertId();
 }
 
-// Trois dossiers : un au montage financier (une case sur deux), un à la journée test (délai de 7 jours qui court), un arrêté.
+// Trois dossiers : un au montage financier (ses deux cases cochées : l'étape se valide — l'aperçu des captures), un à la
+// journée test (délai de 7 jours qui court : l'étape est bloquée), un arrêté (à l'étape Formation).
 $dossier = $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif, cree_le)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 $dossiers = [
     [990001, 'Camille Banc', 'camille.banc@exemple.test', '+32 470 00 00 01', 'fr', 'Hannut', $jour(-58), 0, [],
-        ['0' => ['banc_offre' => ['at' => $maintenant, 'par' => $par]]], 'ouvert', null, 61],
+        ['0' => ['banc_offre' => ['at' => $maintenant, 'par' => $par], 'banc_statuts' => ['at' => $maintenant, 'par' => $par]]], 'ouvert', null, 61],
     [990002, 'Hugo Essai', 'hugo.essai@exemple.test', '+32 470 00 00 02', 'nl', 'Wavre', $jour(-120), 2, ['0' => $jour(-60), '1' => $jour(-3)],
         [], 'ouvert', null, 19],
     [990003, 'Léa Exemple', 'lea.exemple@exemple.test', '+32 470 00 00 03', 'fr', 'Dour', $jour(-90), 1, ['0' => $jour(-40)],
@@ -228,10 +231,19 @@ foreach ([['Anne Formatrice', 'anne.formatrice@exemple.test'], ['Marc Formateur'
     $form->execute([$nom, $email, bin2hex(random_bytes(16)), $maintenant]);
     if ($form->rowCount() > 0) { $neuf['formateurs'][] = (int) $pdo->lastInsertId(); }
 }
+// Leurs blocs dans chaque dossier : 1 à 6 pour Anne, 7 à 11 pour Marc (« Formateurs de ce dossier »).
+$designer = $pdo->prepare('INSERT INTO for_fmt_designations (dossier_id, bloc, nom, email) VALUES (?, ?, ?, ?)');
+foreach ($neuf['dossiers'] as $did) {
+    for ($n = 1; $n <= 11; $n++) {
+        $designer->execute($n <= 6 ? [$did, $n, 'Anne Formatrice', 'anne.formatrice@exemple.test'] : [$did, $n, 'Marc Formateur', 'marc.formateur@exemple.test']);
+    }
+}
 
 settingEcrire('sf.banc', $neuf);
 settingEcrire('sf.actif', '1');
 $pdo->commit();
 $dire('Semé : ' . count($neuf['etapes']) . ' étapes, ' . count($neuf['dossiers']) . ' dossiers (un arrêté), ' . count($neuf['countdowns'])
-    . ' countdowns, 3 lignes de fil, ' . count($neuf['formateurs']) . " formateurs ; sf.actif = '1' (base $nomBase).");
+    . ' countdowns, 3 lignes de fil, ' . count($neuf['formateurs']) . " formateurs (désignés sur les blocs) ; sf.actif = '1' (base $nomBase).");
+// Les ids des dossiers semés, par nom (les captures ouvrent #dossier?id=…) ; l'adresse signée reste la DERNIÈRE ligne.
+$dire('Dossiers : ' . json_encode(array_combine($neuf['noms'], $neuf['dossiers']), JSON_UNESCAPED_UNICODE));
 $dire($adresse . '/suivi-franchise/?de=' . rawurlencode(SuiviFranchise\sf_jeton_faire('Pierre B.', 'Recrutement & développement', time() + 600)));

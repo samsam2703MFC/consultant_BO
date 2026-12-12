@@ -508,6 +508,15 @@ $v('porté : rétro-planning du dossier dans le suivi', (int) ($cl['retro']['id'
 $b5 = $cl ? (array_values(array_filter($cl['blocs'], fn ($b) => $b['n'] === 5))[0] ?? []) : [];
 $n5 = SuiviFranchise\fmt_noms('Claire Test')[5] ?? [];
 $v('porté : bloc 5 sans désignation = formateur du réseau (CRM)', ($b5['formateur'] ?? '') === 'Réseau R.' && ($n5['source'] ?? '') === 'reseau', json_encode($b5));
+// le lien envoyé au formateur : sa date dans le suivi (l'écran du dossier dit « lien envoyé le … »)
+$GLOBALS['CORPS'] = ['role' => 'f', 'nom' => 'Anne P.'];
+$ef = SuiviFranchise\formation_route('POST', '/formation/envoyer', ['name' => 'Test']);
+$fs = SuiviFranchise\formation_route('GET', '/formation/suivi', ['name' => 'Test']);
+$cl = array_values(array_filter($fs['candidats'] ?? [], fn ($c) => $c['nom'] === 'Claire Test'))[0] ?? null;
+$b7 = $cl ? (array_values(array_filter($cl['blocs'], fn ($b) => $b['n'] === 7))[0] ?? []) : [];
+$b5 = $cl ? (array_values(array_filter($cl['blocs'], fn ($b) => $b['n'] === 5))[0] ?? []) : [];
+$v('porté : suivi — la date du lien envoyé au formateur (envoyeLe), vide sinon', ($ef['ok'] ?? false) === true && preg_match('/^\d{4}-\d{2}-\d{2} /', (string) ($b7['envoyeLe'] ?? '')) === 1
+    && ($b5['envoyeLe'] ?? null) === '', json_encode([$b7['envoyeLe'] ?? null, $b5['envoyeLe'] ?? null]));
 $GLOBALS['CORPS'] = ['prospect' => 'Claire Test', 'bloc' => 3, 'nom' => 'Paul R.', 'email' => 'paul@x.be'];
 SuiviFranchise\formation_route('PUT', '/formation/formateur', ['name' => 'Test']);
 $dg = Db::row('SELECT nom, email FROM for_fmt_designations WHERE bloc = 3');
@@ -1076,6 +1085,20 @@ $cr = array_values(array_filter(SuiviFranchise\sf_cases($dk, 1, SuiviFranchise\s
 $nf = Db::row("SELECT texte, tags, etape_idx, sens FROM for_sf_fil WHERE dossier_id = ? AND tags LIKE '%resume:r%'", [$idKarim]);
 $v('résumé : une note au fil (resume:r, étape), la case lue du fil, pas d\'état mort', $etat2()['jalons_etat'] === null && $nf && $nf['texte'] === 'Stage — Très bien' && (int) $nf['etape_idx'] === 1 && $nf['sens'] === 'note' && ($cr['fait'] ?? false) === true && ($cr['mot'] ?? '') === 'Très bien');
 Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
+Db::exec('UPDATE for_sf_dossiers SET jalons_etat = NULL WHERE id = ?', [$idKarim]);
+// montant : la date du versement (jamais à venir) et le montant ; la date n'est lue que pour un montant
+$jalonsMr = (string) Db::row('SELECT jalons FROM for_sf_etapes WHERE position = 1')['jalons'];
+Db::exec('UPDATE for_sf_etapes SET jalons = ? WHERE position = 1', ['[{"k":"mt","label":"Droit d\'entrée","type":"montant","requis":false},{"k":"c","label":"Case","type":"case","requis":false}]']);
+$GLOBALS['CORPS'] = ['etape' => 1, 'k' => 'mt', 'fait' => true, 'at' => '2026-11-03', 'valeur' => '15 000 €']; sfRoute('PUT', "$u/cases");
+$em = json_decode((string) $etat2()['jalons_etat'], true)['1']['mt'] ?? [];
+$v('montant : la date du versement et le montant', http_response_code() === 200 && ($em['at'] ?? '') === '2026-11-03 12:00:00' && ($em['valeur'] ?? '') === '15 000 €', json_encode($em));
+$GLOBALS['CORPS'] = ['etape' => 1, 'k' => 'mt', 'fait' => true, 'at' => '2999-01-01']; $r = sfRoute('PUT', "$u/cases");
+$v('montant : une date à venir ⇒ 422 date, rien d\'écrit', http_response_code() === 422 && $r['error'] === 'date'
+    && (json_decode((string) $etat2()['jalons_etat'], true)['1']['mt']['at'] ?? '') === '2026-11-03 12:00:00'); http_response_code(200);
+$GLOBALS['CORPS'] = ['etape' => 1, 'k' => 'c', 'fait' => true, 'at' => '2026-11-03']; sfRoute('PUT', "$u/cases");
+$ec = json_decode((string) $etat2()['jalons_etat'], true)['1']['c'] ?? [];
+$v('case : la date fournie n\'est pas lue hors montant', str_starts_with((string) ($ec['at'] ?? ''), $auj1), json_encode($ec));
+Db::exec('UPDATE for_sf_etapes SET jalons = ? WHERE position = 1', [$jalonsMr]);
 Db::exec('UPDATE for_sf_dossiers SET jalons_etat = NULL WHERE id = ?', [$idKarim]);
 // dates
 Db::exec('UPDATE for_sf_dossiers SET etape_idx = 2, etape_dates = ? WHERE id = ?', ['{"0":"2027-02-01 09:00:00","1":"2027-03-01 09:00:00"}', $idKarim]);

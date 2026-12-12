@@ -504,7 +504,7 @@ function sf_geste(int $id, callable $f, bool $arrete = false): array
     return (sf_dossier_vue($id, false) ?? []) + (is_array($plus) ? $plus : []);
 }
 
-/** Cocher ou décocher une case de l'étape `etape`. */
+/** Cocher ou décocher une case de l'étape `etape` (`mot`, `valeur` ; un montant : `at` = AAAA-MM-JJ du versement). */
 function sf_geste_case(int $id, array $b): array
 {
     $etapes = sf_etapes();
@@ -516,7 +516,14 @@ function sf_geste_case(int $id, array $b): array
     $fait = !empty($b['fait']);
     $mot = trim((string) ($b['mot'] ?? ''));
     if ($fait && $jalon['type'] === 'resume' && $mot === '') { return sf_refus(422, 'mot'); }
-    return sf_geste($id, function (array $d) use ($i, $k, $jalon, $fait, $mot, $b): ?array {
+    // Un montant porte la date du versement (au CRM : « Saisir la date et le montant »), jamais à venir ; ailleurs, l'heure du geste.
+    $jour = '';
+    if ($fait && $jalon['type'] === 'montant' && isset($b['at']) && (string) $b['at'] !== '') {
+        $jour = (string) $b['at'];
+        $okJour = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $jour, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && $jour <= sf_auj();
+        if (!$okJour) { return sf_refus(422, 'date'); }
+    }
+    return sf_geste($id, function (array $d) use ($i, $k, $jalon, $fait, $mot, $b, $jour): ?array {
         $etat = sf_json_objet($d['jalons_etat']);
         $cases = sf_cases($d, $i, sf_fil_lignes([(int) $d['id']])[(int) $d['id']] ?? []);
         $actuelle = array_values(array_filter($cases, fn ($c) => $c['k'] === $k))[0] ?? null;
@@ -527,7 +534,7 @@ function sf_geste_case(int $id, array $b): array
             unset($etat[(string) $i][$k]);
             if (empty($etat[(string) $i])) { unset($etat[(string) $i]); }
         } else {
-            $ligne = ['at' => (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s'), 'par' => $par];
+            $ligne = ['at' => $jour !== '' ? $jour . ' 12:00:00' : (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s'), 'par' => $par];
             if ($mot !== '') { $ligne['mot'] = mb_substr($mot, 0, 500); }
             if (isset($b['valeur']) && is_scalar($b['valeur']) && trim((string) $b['valeur']) !== '') { $ligne['valeur'] = mb_substr(trim((string) $b['valeur']), 0, 200); }
             if ($jalon['type'] !== 'resume') { $etat[(string) $i][$k] = $ligne; }   // un résumé : la note du fil est la preuve

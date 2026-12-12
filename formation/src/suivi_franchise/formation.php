@@ -505,8 +505,9 @@ function fmt_etat_formation(string $prospect, ?array $vals = null, string $lang 
 function fmt_suivi(): array
 {
     $reseau = fmt_reseau();   // défaut du réseau : celui du CRM (voir fmt_noms)
+    gd_schema();   // la colonne envoye_le (posée par Guides) : la date du dernier lien envoyé au formateur
     $formateurs = [];
-    foreach (db()->query('SELECT id, nom, email, token FROM for_fmt_formateurs ORDER BY nom') as $f) $formateurs[mb_strtolower((string) $f['nom'])] = $f;
+    foreach (db()->query('SELECT id, nom, email, token, envoye_le FROM for_fmt_formateurs ORDER BY nom') as $f) $formateurs[mb_strtolower((string) $f['nom'])] = $f;
     $cands = [];
     ensureSuiviFranchise();
     $stages = db()->query('SELECT nom FROM for_sf_etapes ORDER BY position, id')->fetchAll(\PDO::FETCH_COLUMN);
@@ -540,7 +541,7 @@ function fmt_suivi(): array
             if ($v) $valides++;
             $blocs[] = [
                 'n' => $n, 'formateur' => $fn, 'source' => $noms[$n]['source'],
-                'email' => $f ? (string) ($f['email'] ?? '') : '', 'lien' => $f ? fmt_app_url('f', (string) $f['token']) : '',
+                'email' => $f ? (string) ($f['email'] ?? '') : '', 'lien' => $f ? fmt_app_url('f', (string) $f['token']) : '', 'envoyeLe' => (string) ($f['envoye_le'] ?? ''),
                 'valideLe' => $v ? (string) $v['valide_le'] : '', 'acquis' => $acq, 'total' => $tot, 'photos' => count($photos[$n] ?? []),
             ];
         }

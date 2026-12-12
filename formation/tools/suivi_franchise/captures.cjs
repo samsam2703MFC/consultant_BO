@@ -16,8 +16,11 @@
 'use strict';
 
 // Les écrans contrôlés (hash), complétés par chaque tâche d'écran. Le rail sur #dossiers est capturé à part (avant
-// que l'écran des dossiers n'existe, il y dit « Écran à venir. »).
-const ECRANS = ['#dossiers?filtre=tous', '#agenda'];
+// que l'écran des dossiers n'existe, il y dit « Écran à venir. »). « {Nom} » = l'id du dossier du banc qui porte ce nom
+// (ligne « Dossiers : » de banc.php) ; le fichier garde le nom. Camille : l'étape se valide (l'aperçu, &valider=1) ;
+// Hugo : bloquée (délai, règle d'examen) ; Léa : arrêtée, à l'étape Formation.
+const ECRANS = ['#dossiers?filtre=tous', '#agenda', '#dossier?id={Camille Banc}', '#dossier?id={Camille Banc}&valider=1',
+  '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}'];
 module.exports = { ECRANS };
 
 const path = require('path');
@@ -32,12 +35,23 @@ const ENV = Object.assign({}, process.env);
 if (!ENV.COCKPIT_DB_NAME) Object.assign(ENV, { COCKPIT_DB_HOST: 'localhost', COCKPIT_DB_NAME: 'sf_banc', COCKPIT_DB_USER: 'sf', COCKPIT_DB_PASSWORD: 'sf' });
 ENV.COCKPIT_URL = ENV.COCKPIT_URL || `${BASE}/`;   // « Retour au cockpit » : le cockpit du serveur de développement
 
-const nomFichier = h => h.replace(/^#/, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'accueil';
+const nomFichier = h => h.replace(/^#/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'accueil';
+let DOSSIERS = {};   // {nom: id} des dossiers semés par le banc
 
 function banc(...args) {
   const r = spawnSync('php', ['formation/tools/suivi_franchise/banc.php', ...args, `--adresse=${BASE}`], { cwd: RACINE, env: ENV, encoding: 'utf8' });
   if (r.status !== 0) throw new Error('banc.php ' + args.join(' ') + ' : ' + (r.stderr || r.stdout));
-  return r.stdout.trim().split('\n').pop();
+  const lignes = r.stdout.trim().split('\n');
+  const d = lignes.find(l => l.startsWith('Dossiers : '));
+  if (d) DOSSIERS = JSON.parse(d.slice('Dossiers : '.length));
+  return lignes.pop();
+}
+/** « {Nom} » → l'id du dossier du banc. */
+function resoudre(h) {
+  return h.replace(/\{([^}]+)\}/g, (x, nom) => {
+    if (!DOSSIERS[nom]) throw new Error(`${h} : le banc n'a pas semé le dossier « ${nom} »`);
+    return DOSSIERS[nom];
+  });
 }
 
 function attendreServeur(ms) {
@@ -106,8 +120,13 @@ async function main() {
 
     // 2. Chaque écran de ECRANS.
     for (const h of ECRANS) {
-      await page.goto(`${BASE}/suivi-franchise/${h}`, { waitUntil: 'networkidle' });
+      await page.goto(`${BASE}/suivi-franchise/${resoudre(h)}`, { waitUntil: 'networkidle' });
       await charge(page, h);
+      // L'aperçu de « Valider l'étape » s'ouvre de lui-même (&valider=1) : la fenêtre et son contenu.
+      if (/[?&]valider=1/.test(h)) {
+        await page.waitForSelector('.modal .sf-ap', { timeout: 5000 }).catch(() => fautes.push(`${h} : l’aperçu de « Valider l’étape » ne s’ouvre pas`));
+        await page.waitForTimeout(300);
+      }
       if (await page.getByText('Écran à venir.').count()) fautes.push(`${h} : « Écran à venir. »`);
       verifier(h);
       await page.screenshot({ path: path.join(SORTIE, nomFichier(h) + '.png'), fullPage: true });
