@@ -9,7 +9,8 @@
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> &
  *   php panel/docs/maquettes/posts-chaque-promo/banc/rendre.php marketing/app/api/social <rendus>
  *   MODE=avant|apres|code node panel/docs/maquettes/posts-tout-du-produit/capturer.cjs <banc> <rendus>
- *   code : le code en ligne (12/12/2026, « 1 oui 2 non 3 clic ») — « Tout ce qui est lié › », le choix d'une illustration, ce qui part.
+ *   code : le code en ligne — depuis le 12/12/2026 (maquette lie-toujours-ouvert, « Coder et mettre en ligne ») le bloc est
+ *   toujours ouvert sous chaque produit, sans bouton ; le choix d'une illustration, ce qui part.
  */
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -200,23 +201,25 @@ const LIE = `<div class="ipv-lie" style="flex-basis:100%;border:1px solid var(--
   verifie('avant : une seule ligne sous la bûche (la première promotion, le reste compté)', /2\+1 du réseau/.test(ligne) && /et 3 autres/.test(ligne) && /1 menu/.test(ligne), ligne);
   if (MODE === 'code') {
     const vus = p.vus;
-    const lien = p.locator('.ipv [data-ipvlie="p1"]').first();
-    verifie('code : « Tout ce qui est lié › » dans la carte de la bûche', (await tout(lien)) === 'Tout ce qui est lié ›');
-    await lien.click();
-    await p.waitForSelector('.ipv-lie .ipv-il', { timeout: 15000 });
-    const bloc = await tout(p.locator('.ipv-lie').first());
-    verifie('code : le clic ne décoche pas la bûche, le bloc s’ouvre dessous, les illustrations lues pour elle', await p.locator('.ipv [data-ipvpr="p1"]').first().isChecked()
-      && await p.locator('.ipv-lie').count() === 1 && /produit=p1/.test(vus.illus[0] || ''), vus.illus);
+    const cadre = p.locator('.ipv-prl:has([data-ipvpr="p1"])').first();
+    await cadre.locator('.ipv-lie .ipv-il').first().waitFor({ timeout: 15000 });
+    const bloc = await tout(cadre.locator('.ipv-lie'));
+    const nPr = await p.locator('.ipv .ipv-prl:not(.sans)').count(), nLie = await p.locator('.ipv .ipv-prl .ipv-lie').count();
+    verifie('code : plus de bouton ; sous chaque produit, son bloc, dans le même cadre ; la bûche reste cochée',
+      await p.locator('[data-ipvlie]').count() === 0 && nLie >= 1 && nLie <= nPr && await p.locator('.ipv [data-ipvpr="p1"]').first().isChecked(), { nPr, nLie });
+    await p.waitForTimeout(800);
+    verifie('code : les illustrations lues pour chaque produit montré, une fois chacun', vus.illus.some(u => /produit=p1/.test(u))
+      && new Set(vus.illus).size === vus.illus.length && vus.illus.length >= Math.min(nLie, 2), vus.illus);
     verifie('code : promotions (celle d’après les posts en gris), menus, gamme et campagne, illustrations, ce que cela donne en posts',
       /Promotions\s*2\+1/.test(bloc) && /Bûche \+ 2 cafés/.test(bloc) && /commence le .*après vos posts/.test(bloc) && /Menu Dessert/.test(bloc)
-      && /Gamme en cours « Fêtes de fin d’année »/.test(bloc) && /Campagne du réseau « Saint-Nicolas »/.test(bloc) && await p.locator('.ipv-lie .ipv-il').count() === 4
+      && /Gamme en cours « Fêtes de fin d’année »/.test(bloc) && /Campagne du réseau « Saint-Nicolas »/.test(bloc) && await cadre.locator('.ipv-lie .ipv-il').count() === 4
       && /En posts : 2 variations, \d posts? en promotion ou en menu/.test(bloc), bloc);
-    verifie('code : le gris dit la promotion d’après les posts', await p.locator('.ipv-lie dd .m', { hasText: 'après vos posts' }).count() === 1);
-    verifie('code : sans choix, celle d’office (la médiathèque de la boutique) est celle des posts', await p.locator('.ipv-il.on').getAttribute('data-cle') === 'mtk:11'
-      && /celle des posts/.test(await tout(p.locator('.ipv-il.on'))));
+    verifie('code : le gris dit la promotion d’après les posts', await cadre.locator('.ipv-lie dd .m', { hasText: 'après vos posts' }).count() === 1);
+    verifie('code : sans choix, celle d’office (la médiathèque de la boutique) est celle des posts', await cadre.locator('.ipv-il.on').getAttribute('data-cle') === 'mtk:11'
+      && /celle des posts/.test(await tout(cadre.locator('.ipv-il.on'))));
     await voir(p, '.ipv-src', 120); await photo(p, 'code-1-lie');
-    await p.locator('.ipv-il[data-cle="mtk:12"]').click();
-    verifie('code : un clic prend l’illustration (cadre et « celle des posts »)', await p.locator('.ipv-il.on').getAttribute('data-cle') === 'mtk:12' && await p.locator('.ipv-il.on').count() === 1);
+    await cadre.locator('.ipv-il[data-cle="mtk:12"]').click();
+    verifie('code : un clic prend l’illustration (cadre et « celle des posts »)', await cadre.locator('.ipv-il.on').getAttribute('data-cle') === 'mtk:12' && await cadre.locator('.ipv-il.on').count() === 1);
     await voir(p, '.ipv-src', 120); await photo(p, 'code-2-choisie');
     await p.locator('[data-ipvcreer]').click();
     await p.waitForSelector('.ipv-posts .ia-post', { timeout: 15000 });
@@ -225,12 +228,10 @@ const LIE = `<div class="ipv-lie" style="flex-basis:100%;border:1px solid var(--
     await p.locator('[data-ipvecran="produits"]').first().click();
     await p.waitForSelector('.ipv-lie .ipv-il', { timeout: 15000 });
     const avant = vus.apercu.length;
-    await p.locator('.ipv-il[data-cle="dessin"]').click();
+    await p.locator('.ipv-prl:has([data-ipvpr="p1"]) .ipv-il[data-cle="dessin"]').first().click();
     await p.waitForTimeout(600);
     const red = vus.apercu.slice(avant);
     verifie('code : changer d’illustration redessine les posts prêts de la bûche avec elle', red.length >= 2 && red.every(x => x.proposition.produit === 'p1' && x.proposition.illus === 'dessin'), red.map(x => x.proposition));
-    await p.locator('.ipv [data-ipvlie="p1"]').first().click();
-    verifie('code : « Refermer ‹ » referme le bloc', await p.locator('.ipv-lie').count() === 0);
     verifie('code : aucune erreur de page', p.err.length === 0, p.err);
     await b.close();
     console.log(KO.length ? `\n${KO.length} KO` : '\ntout est vert');

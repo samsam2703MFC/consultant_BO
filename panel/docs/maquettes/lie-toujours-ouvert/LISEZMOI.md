@@ -16,3 +16,14 @@ l'année : « au 5 décembre » pour une promotion qui finit le 5 décembre 2028
 2. Une date d'une autre année que l'année en cours porte son année : « du 1 décembre au 5 décembre 2028 ».
 
 Rien au serveur.
+
+## Code (12/12/2026, Sam : « Coder et mettre en ligne »)
+
+`panel/public/dashboard/dashboard.js` : `ipvPr` met la carte et son bloc (`ipvLie`) dans un même cadre (`.ipv-prl`),
+sans bouton ; un produit montré deux fois (le chat et sa gamme) n'a le bloc que la première fois (`IPV.lieVus`). Les
+illustrations de chaque produit montré se lisent à l'affichage, en file, trois à la fois, un seul redessin pour celles
+qui finissent ensemble (`ipvIllusFile`, `ipvIllusSuite`). `ipvAn` : l'année sur une date qui n'est pas de l'année en
+cours (`ipvLong`, `ipvCourt`). `dashboard.css` : `.ipv-prl`. Rien au serveur.
+
+Gestes au banc : `MODE=code node panel/docs/maquettes/posts-tout-du-produit/capturer.cjs <banc> <rendus>` (tout est vert),
+captures `posts-tout-du-produit/code-1-lie.png`, `code-2-choisie.png`.
