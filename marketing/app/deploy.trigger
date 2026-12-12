@@ -37,3 +37,5 @@
 2026-12-12T14:50:43Z Social : les promotions lues dans l'API de TF Buddy à chaque fois (plus de cache), toutes les pages de chaque liste, fiches lues 8 à la fois (Sam, 12/12/2026)
 2026-12-12T15:17:17Z Social : GET /integration/franchise/illustrations et le choix illus relu au dessin des posts ; promotions lues dans l'API TF Buddy à chaque fois, toutes les pages (Sam, 12/12/2026)
 2026-12-12T15:09:27Z Social : une promotion qui offre un quart se dit « 4/4 + 1/4 » (pastille, libellé FR et NL) ; un produit exclu par TF Buddy n'a plus la promotion (posts prêts, Créer un post, catalogue, Trooper) (Sam, 12/12/2026)
+2026-12-12T16:50:35Z Social : une promotion qui offre un autre produit se dit sur ce qu'on achète (« +1 baguette offerte »), la photo du cadeau détourée à côté du produit et la pastille en options (Sam, 12/12/2026)
+2026-12-12T17:08:51Z Marketing : le ticket du cockpit (?erp_ticket=) est échangé à l'ouverture, plus de téléphone ni de mot de passe redemandés à un consultant déjà connecté (Sam, 12/12/2026)

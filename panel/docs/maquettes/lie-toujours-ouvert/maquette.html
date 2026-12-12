@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Tout ce qui est lié, toujours ouvert</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement : la liste des produits de « Sa réponse » (community manager), chez Halle. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .scene{width:1180px;margin:24px auto;display:grid;grid-template-columns:560px 1fr;gap:18px;align-items:start}
+  .boite{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:18px 20px}
+  .tt{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+  .avant img{width:100%;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px}
+  .avant p{font-size:12.5px;line-height:1.5;margin:12px 0 0}
+  h2{font-weight:400;font-size:20px;margin:0 0 14px}
+  .t{margin:16px 0 8px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .t.ac{color:var(--accent)}
+  .m{color:var(--muted)}
+  .bloc{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;margin-bottom:12px;overflow:hidden}
+  .bloc.on{border-color:var(--accent)}
+  .pr{display:flex;gap:12px;align-items:flex-start;padding:10px 12px}
+  .bloc.on .pr{background:var(--accent-soft)}
+  .pr img{width:52px;height:52px;object-fit:cover;border-radius:6px}
+  .pr b{font-weight:500;display:block}
+  .pr .promo{color:var(--accent);font-size:12.5px;display:block;margin-top:2px}
+  .case{width:13px;height:13px;border:1px solid #9a948c;border-radius:3px;margin-top:20px;flex:none}
+  .bloc.on .case{background:var(--accent);border-color:var(--accent)}
+  .lie{padding:4px 16px 10px;border-top:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .lie .r{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:6px 0;align-items:baseline}
+  .lie .r b{font-weight:500}
+  .lie .r.c{align-items:center}
+  .lie .r small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .ill{display:flex;gap:8px}
+  .ill span{width:46px;height:46px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;overflow:hidden;background:#F5EFE4}
+  .ill span.ch{border:2px solid var(--accent)}
+  .ill img{width:100%;height:100%;object-fit:contain}
+  .neuf{background:rgba(232,180,40,.18);border-radius:3px;padding:0 3px}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="boite avant">
+    <h4 class="tt">Aujourd’hui</h4>
+    <img src="avant-capture-sam.png" alt="">
+    <p>Le bloc ne s’ouvre que d’un clic sur « Tout ce qui est lié › », un produit à la fois, et se referme par « Refermer ‹ ».
+      La date de fin s’écrit « au 5 décembre » : la promotion finit en 2028.</p>
+  </div>
+  <div class="boite">
+    <h4 class="tt">Proposé</h4>
+    <h2>Que mettent vos posts en avant ?</h2>
+    <h4 class="t ac">Demandés dans le chat</h4>
+    <div class="bloc on">
+      <div class="pr"><span class="case"></span><img src="../promo-cadeau-produit/img/cannelloni.webp" alt=""><div><b>Cannelloni - ricotta &amp; épinards</b>10,40 €
+        <span class="promo">+1 baguette offerte pour 2 achetés, du 1 décembre au 5 décembre <span class="neuf">2028</span></span></div></div>
+      <div class="lie">
+        <div class="r"><span class="m">Promotions</span><span><b>Cannellonis &amp; Baguette</b>, +1 baguette offerte pour 2 achetés<small>du 1 décembre au 5 décembre 2028 · le cadeau : Baguette Tradition 500 g.</small></span></div>
+        <div class="r"><span class="m">Menus</span><span>aucun</span></div>
+        <div class="r"><span class="m">Gamme et campagnes</span><span>Au webshop : « Plat préparé - chaud »</span></div>
+        <div class="r c"><span class="m">Illustrations</span><span class="ill"><span class="ch"><img src="../promo-cadeau-produit/img/cannelloni.webp" alt=""></span><span><img src="../promo-cadeau-produit/img/cannelloni-detouree.png" alt=""></span></span></div>
+        <div class="r"><span class="m">En posts</span><span>2 variations + 1 post avec la promotion</span></div>
+      </div>
+    </div>
+    <h4 class="t">La gamme en cours</h4>
+    <div class="bloc">
+      <div class="pr"><span class="case"></span><img src="../promo-cadeau-produit/img/baguette.webp" alt=""><div><b>Baguette Tradition 500 g.</b>2,60 €
+        <span class="promo">1 offert du réseau, du 1 décembre au 5 décembre 2028</span></div></div>
+      <div class="lie">
+        <div class="r"><span class="m">Promotions</span><span><b>Cannellonis &amp; Baguette</b>, 1 offerte<small>du 1 décembre au 5 décembre 2028 · offerte pour 2 cannellonis achetés</small></span></div>
+        <div class="r"><span class="m">Menus</span><span>aucun</span></div>
+        <div class="r"><span class="m">Gamme et campagnes</span><span>Gamme « Pains »</span></div>
+        <div class="r c"><span class="m">Illustrations</span><span class="ill"><span class="ch"><img src="../promo-cadeau-produit/img/baguette.webp" alt=""></span></span></div>
+        <div class="r"><span class="m">En posts</span><span class="m">pas coché</span></div>
+      </div>
+    </div>
+    <p class="m" style="font-size:12px;margin:4px 0 0">Plus de bouton : sous chaque produit, ce qui lui est lié, toujours visible. Les illustrations se lisent à l’ouverture de la liste.
+      Une date d’une autre année que l’année en cours porte son année.</p>
+  </div>
+</div>
+</body>
+</html>

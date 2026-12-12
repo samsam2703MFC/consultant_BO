@@ -50,7 +50,13 @@ export default function App() {
   // l'ERP, ou — en développement seulement — l'identité de développement.
   const [sessionKey, setSessionKey] = useState(0)
   const [loginOpen, setLoginOpen] = useState(false)
-  const session = useAsync(() => api.getSession(), [sessionKey])
+  // Venu du cockpit avec un ticket (?erp_ticket=…) : il est échangé avant la première lecture de la session.
+  const [passageRefuse, setPassageRefuse] = useState<string | null>(null)
+  const session = useAsync(async () => {
+    const refus = await api.ticketPassage
+    if (refus) setPassageRefuse(refus)
+    return api.getSession()
+  }, [sessionKey])
   const reload = () => setSessionKey((key) => key + 1)
 
   if (session.loading && !session.data) {
@@ -81,6 +87,7 @@ export default function App() {
   if (!current?.authenticated || loginOpen) {
     return (
       <LoginView
+        notice={passageRefuse}
         onDone={() => {
           setLoginOpen(false)
           reload()

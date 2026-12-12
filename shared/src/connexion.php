@@ -330,6 +330,20 @@ function connexionRoute(string $method, string $path): ?array
         return connexionOuvrir($compte, $ligne['retour'] ?? '');
     }
 
+    // L'échange du ticket par un portail qui tient sa propre session sur une autre base (l'application Marketing,
+    // 12/12/2026) : serveur à serveur, au jeton de service entre portails SEUL (jamais un navigateur). Le jeton est
+    // vérifié avant tout, puis le portail : ni l'un ni l'autre ne consomme le ticket. Rend le compte sans son téléphone,
+    // et la fin de la session d'origine, que la session du portail ne dépasse pas.
+    if ($method === 'POST' && $path === '/acces/ticket') {
+        if (!function_exists('erpJetonServiceOk') || !erpJetonServiceOk()) { http_response_code(401); return ['error' => 'jeton']; }
+        $portail = (string) ($b['portail'] ?? '');
+        if (!in_array($portail, ERPC_PORTAILS, true)) { http_response_code(422); return ['error' => 'portail inconnu']; }
+        $e = erpc_ticket_echanger(connexionPdo(), (string) ($b['ticket'] ?? ''));
+        if ($e === null) { http_response_code(401); return ['error' => 'ticket']; }
+        if (!erpc_permis($e['compte'], $portail)) { http_response_code(403); return ['error' => 'portail', 'message' => 'Vous n’avez pas accès à ce portail.']; }
+        return ['ok' => true, 'compteId' => $e['compte']['id'], 'nom' => (string) $e['compte']['nom'], 'sessionExpire' => $e['session_expire']];
+    }
+
     if ($method === 'GET' && $path === '/acces/aller') {
         $cible = connexionAllerCible((string) ($_GET['vers'] ?? ''));
         if (PHP_SAPI !== 'cli') { header('Location: ' . $cible, true, 302); header('Content-Type: text/plain; charset=utf-8'); echo 'Redirection'; exit; }

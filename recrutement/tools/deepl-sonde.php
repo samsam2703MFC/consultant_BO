@@ -89,23 +89,22 @@ function diag_dechiffrement(PDO $pdo, array $env, string $payload): void
     echo 'Base lue : ' . ($env['DB_NAME'] ?? '?') . "\n";
 }
 
-/** D'abord la table commune des clés du CRM (erp_cles) : toute ligne dont le nom parle de DeepL, valeur en clair. */
+/** D'abord la table commune des clés (erp_cles), par l'accesseur du CRM (lib/cles.php) : la ligne deepl_api_key. */
 function cle_erp_cles(): array
 {
     $api = getenv('CRM_API') ?: '/var/www/crm/public/api';
-    if (!is_file($api . '/db.php')) return ['', 'CRM introuvable'];
+    if (!is_file($api . '/db.php') || !is_file($api . '/lib/cles.php')) return ['', 'CRM introuvable'];
     require_once $api . '/db.php';
+    require_once $api . '/lib/cles.php';
     try {
-        $rows = db()->query("SELECT cle, valeur, portail, maj_le FROM erp_cles WHERE LOWER(cle) LIKE '%deepl%'")->fetchAll(PDO::FETCH_ASSOC);
+        $pdo = db();
+        $r = cles_ligne($pdo, 'deepl_api_key');
     } catch (Throwable $e) { return ['', 'erp_cles illisible (' . get_class($e) . ')']; }
-    echo 'erp_cles : ' . count($rows) . " ligne(s) DeepL\n";
-    foreach ($rows as $r) {
-        $v = trim((string) $r['valeur']);
-        $clair = $v !== '' && !preg_match('/^(m1|enc|v\d):/', $v);
-        echo '  ' . $r['cle'] . ' (' . $r['portail'] . ', ' . $r['maj_le'] . ') : ' . ($v === '' ? 'vide' : ($clair ? 'en clair' : 'chiffrée')) . "\n";
-        if ($clair) return [$v, 'erp_cles « ' . $r['cle'] . ' »'];
-    }
-    return ['', 'aucune clé DeepL en clair dans erp_cles'];
+    if ($r === null) return ['', 'aucune ligne deepl_api_key dans erp_cles'];
+    $v = trim((string) $r['valeur']);
+    $clair = $v !== '' && !preg_match('/^(m1|enc|v\d):/', $v);
+    echo '  deepl_api_key (' . $r['portail'] . ', ' . $r['maj_le'] . ') : ' . ($v === '' ? 'vide' : ($clair ? 'en clair' : 'chiffrée')) . "\n";
+    return $clair ? [$v, 'erp_cles « deepl_api_key »'] : ['', 'aucune clé DeepL en clair dans erp_cles'];
 }
 
 [$cle, $source] = cle_erp_cles();

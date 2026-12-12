@@ -1284,7 +1284,9 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   `frm`), `integration`, `maj_le`, `maj_par`. Le Marketing y range SES secrets chiffrés (`mar.{module}.{nom}`,
   portail `mar`, sa migration 046) ; le Cockpit y lit les clés communes et publie les siennes.
 - **`lib/cles.php`** — COPIE IDENTIQUE dans `app/crm/api/lib/`, `app/api/`, `app/franchise/api/`
-  (`tools/check-traduction.sh`). `CLES_NOMS` = les secrets (Meta `meta_app_secret`, `meta_page_token`,
+  (`tools/check-traduction.sh`). C'est le SEUL code du CRM qui écrit une requête sur `erp_cles` (12/12/2026 : les
+  outils `deepl-sonde.php`, `diag-schema.php` — par `cles_resume`, sans valeur — et `diag-tfbuddy.php` passent par lui ;
+  `php shared/bin/tests_cles_acces.php` le vérifie pour tout le dépôt, `recrutement/` compris). `CLES_NOMS` = les secrets (Meta `meta_app_secret`, `meta_page_token`,
   `meta_verify_token`, **`meta_system_token`** ; Publicités Meta ; `smtp_pass`, `imap_pass`, `smsapi_token`,
   `anthropic_api_key`, `scouting_google_key`, Google Agenda, DocuSign, **`tfbuddy_password`**, le jeton de
   service entre portails **`erp_jeton_service`**, les secrets internes `cron_token`, `nl_cle`, `cdn_cle`,
@@ -1748,6 +1750,15 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   chaîne (`avec` de la fenêtre Générer) ; l'étape est faite quand les OBLIGATOIRES sont
   générés ; un maillon relié à une autre étape s'affiche « à l'étape « … » » (il se
   génère depuis la fiche) ; frise : « si prêt », « si associé »… (`siCond`).
+
+## Suivi franchisé : routes d'intégration (12/12/2026)
+
+- Le Suivi franchisé du cockpit lit et écrit les fiches par `/v1/integration/recrutement/…` (`lib/suivi_franchise.php`, jeton de service `erp_jeton_service`, 401 sans lui, avant l'authentification) : `GET equipe` (comptes actifs, `crmUrl`, `leadMailTo`, représentant du franchiseur et formateurs du réseau des Conditions du contrat) · `GET dossier-documents?cand=<id>` ou `?cands=<id,id…>` (200 au plus ; `legal_suivi`, validation des étapes DIP / Signature, remise, pack de signature) · `GET messages?cand=&depuis=` (e-mails et SMS entrants, statut SMS) · `POST fil` (une ligne sortante étiquetée « Suivi franchisé ») · `POST dossier-statut` (`arrete` sans e-mail, `ouvert`, `abouti`, note au fil, `state_rev` + 1 sous verrou).
+- Tout se rattache à la fiche par son NOM : un homonyme donne 409 `homonyme` (`?cands=` : `{homonyme: true}`), jamais d'écriture sur un nom ambigu. Les lignes de `POST fil` sont sortantes : elles comptent comme « un e-mail est parti » pour la règle du 1er e-mail (sans effet après la signature). `messages` écarte les rebonds et retards.
+- `POST fil` reçoit l'issue réelle de l'envoi, `statut` (`envoye` · `echec` · `brouillon` ; absent = `envoye`, autre valeur = 422 — un échec n'est jamais montré comme parti), et pour un SMS parti son id SMSAPI `smsId` : la ligne prend `sms_id` + `sms_statut` « QUEUE » (`sms_suivi_poser`), et l'accusé `/sms/statut` s'y rattache. Limite connue jusqu'au plan 4 : le cockpit envoie ses SMS sans l'adresse d'accusé du CRM (`notify_url`, `sms_suivi_url`), l'accusé n'arrive donc pas encore. Dates des dossiers (`remise` = `date_signature_dip`, texte français « 5 novembre 2026 ») lues par `legal_date_lue` (`sf_jour`), illisible = ''.
+- Après la migration 008 du cockpit, `crm_cdn_*`, `crm_fmt_*`, `crm_exam_ouverture`, `crm_exam_passage`, `crm_gd_*` sont des VUES sur ses tables `for_*` (`SELECT *`, colonnes figées) jusqu'au plan 4 : ne JAMAIS faire d'`ALTER` sur ces noms depuis le CRM.
+- Le téléphone de l'équipe est rendu vide : `crm_users` n'en porte pas. Contrôle en lecture seule : `app/crm/api/tools/diag-integration-sf.php`.
+- Corrigé : `cdn_projet_creer` écrasait ses options `$o` par une requête quand le candidat avait un emplacement (fatal à la lecture de `nom`).
 
 ## Écrans (après la simplification d'octobre 2026)
 

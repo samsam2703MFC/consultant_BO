@@ -36,9 +36,10 @@ try { echo '  Fiches de même nom (groupes) : ' . $pdo->query("SELECT COUNT(*) F
 // Indépendance des portails (7 nov. 2026) : la table des clés commune, les reprises, les vues de compatibilité.
 echo "  Table des clés commune (erp_cles) :\n";
 try {
-    foreach ($pdo->query('SELECT portail, SUM(secret = 1) s, SUM(secret = 0) n FROM erp_cles GROUP BY portail ORDER BY portail') as $r) echo "    portail {$r['portail']} : {$r['s']} secret(s), {$r['n']} identifiant(s)\n";
-    $noms = $pdo->query("SELECT GROUP_CONCAT(cle ORDER BY cle) FROM erp_cles WHERE portail = 'commun'")->fetchColumn();
-    echo '    noms communs : ' . ($noms ?: '—') . "\n";
+    require_once "$api/lib/cles.php";   // l'accesseur des clés : jamais de requête directe sur la table
+    $res = cles_resume($pdo);
+    foreach ($res as $p => $r) echo "    portail $p : {$r['secrets']} secret(s), {$r['identifiants']} identifiant(s)\n";
+    echo '    noms communs : ' . (implode(',', $res['commun']['noms'] ?? []) ?: '—') . "\n";
 } catch (Throwable $e) { echo '    illisible : ' . $e->getMessage() . "\n"; }
 foreach (['cles_erp_2026_11', 'scouting_reprise_2026_11b', 'tfbuddy_reprise_2026_11', 'vues_retirer_2026_11', 'meta_forms_social'] as $k) {
     try {

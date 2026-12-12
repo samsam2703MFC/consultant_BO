@@ -38,7 +38,7 @@
     const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   })();
   // vue=trimestre (14/11/2026) : l'onglet Trimestre est dans l'Année, qui s'ouvre sur le trimestre de la date.
-  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
+  const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'briefing', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : AUJ_BXL,
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
     ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
@@ -227,6 +227,8 @@
     if (S.vue === 'qr') { rendre(); if (force && window.DashQr) { window.DashQr.relire(); } return; }
     if (S.vue === 'cartes') { rendre(); if (force && window.DashCartes) { window.DashCartes.relire(); } return; }
     // Vendre › Offres (15/11/2026) : le module lit et écrit lui-même (offres.js) ; « ↻ Relire » relit la liste.
+    // Les chiffres › Briefing du lundi (12/12/2026) : le module lit lui-même (briefing.js) ; « ↻ Relire » relit la semaine.
+    if (S.vue === 'briefing') { rendre(); if (force && window.DashBriefing) { window.DashBriefing.relire(); } return; }
     if (S.vue === 'offres') { rendre(); if (force && window.DashOffres) { window.DashOffres.relire(); } return; }
     // Vendre › Analyse (15/11/2026) : le module lit lui-même (analyse.js) ; « ↻ Relire » relit tout, sans le cache partagé.
     if (S.vue === 'analyse') { rendre(); if (force && window.DashAnalyse) { window.DashAnalyse.relire(); } return; }
@@ -6753,11 +6755,12 @@
     // gamme ») : le bloc ouvert, la catégorie ouverte (et toute montrée), la recherche, les catégories entières (« La gamme »
     // avec leurs trois plus vendus), et les produits demandés dans le chat (`chat` : {ids, sansPrix, attente}).
     autre: true, cat: null, catTout: false, q: '', qFocus: null, gammes: [], chat: null,
-    // Tout ce qui est lié au produit (12/12/2026, maquette docs/maquettes/posts-tout-du-produit, « 1 oui 2 non 3 clic ») : le
-    // produit ouvert (`lie`), ses illustrations lues au clic (`ill` : {etat, d, err}), l'illustration choisie (`illus`, une clé).
-    lie: null, ill: {}, illus: {} };
+    // Tout ce qui est lié au produit (12/12/2026, maquettes docs/maquettes/posts-tout-du-produit puis lie-toujours-ouvert : toujours
+    // ouvert sous chaque produit) : ses illustrations (`ill` : {etat, d, err}, lues à l'affichage, trois à la fois : `illFile`,
+    // `illEnCours`), l'illustration choisie (`illus`, une clé).
+    ill: {}, illus: {}, illFile: [], illEnCours: 0 };
   const IPV_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus'];
+  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus', 'sansCadeau', 'sansPastille'];
   /** Ce qui part d'un post : ses champs (IPV_CHAMPS) ; la promotion par son seul n°, « sans prix » seulement s'il est vrai.
    * Un post prêt montré à un autre jour que le premier ouvert (sa promotion commence plus tard) garde ce jour d'aperçu. */
   function ipvEnvoi(p) {
@@ -6769,6 +6772,8 @@
     if (o.menu && typeof o.menu === 'object') { o.menu = o.menu.id; }
     if (!o.menu) { delete o.menu; }
     if (o.sansPrix !== true) { delete o.sansPrix; }
+    // Le cadeau d'une promotion (12/12/2026, maquette promo-cadeau-produit) : ses deux choix, seulement éteints, et pour elle seule.
+    ['sansCadeau', 'sansPastille'].forEach(k => { if (o[k] !== true || !(p.promotion && p.promotion.cadeau)) { delete o[k]; } });
     if (!o.jour && p.jourApercu) { o.jour = p.jourApercu; }
     return o;
   }
@@ -6794,8 +6799,11 @@
   const ipvMises = () => (IPV.d && IPV.d.mises) || [];
   /** Les produits d'un post « La gamme », par leur nom. */
   const ipvNomsGamme = p => (p.produits || []).map(id => (ipvProduits()[id] || {}).nom || id).join(', ');
-  const ipvLong = j => { const d = iapD(j); return IPV_JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
-  const ipvCourt = j => { const d = iapD(j); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()]; };
+  // Une date d'une autre année que l'année en cours porte son année (12/12/2026, maquette docs/maquettes/lie-toujours-ouvert :
+  // « au 5 décembre » se lisait comme dans une semaine pour une promotion qui finit en 2028).
+  const ipvAn = d => d.getUTCFullYear() !== new Date().getFullYear() ? ' ' + d.getUTCFullYear() : '';
+  const ipvLong = j => { const d = iapD(j); return IPV_JOURS[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()] + ipvAn(d); };
+  const ipvCourt = j => { const d = iapD(j); return d.getUTCDate() + ' ' + MOIS[d.getUTCMonth()] + ipvAn(d); };
   const ipvEuros = v => (Math.abs(v - Math.round(v)) < 0.005 ? String(Math.round(v)) : v.toFixed(2).replace('.', ',')) + ' €';
   const ipvProduits = () => { const o = {}; ((IPV.d && IPV.d.sources) || []).forEach(s => s.produits.forEach(p => { if (!o[p.id]) { o[p.id] = Object.assign({ src: s }, p); } })); return o; };
   const ipvModele = id => ((IPV.cal && IPV.cal.modeles) || []).find(m => m.id === id) || null;
@@ -7023,6 +7031,18 @@
       return `<button type="button" class="${m.id === cur ? 'on' : ''}${eteint ? ' eteint' : ''}" data-ipvmise="${esc(m.id)}" data-ou="${esc(ou)}" title="${esc(m.nom + (eteint ? ' : demande le prix' : ''))}" aria-label="Mise en page ${esc(m.nom)}" aria-pressed="${m.id === cur}"${busy || eteint ? ' disabled' : ''}>${ipvSchema(m.id)}</button>`;
     }).join('')}${prix}</div>`;
   };
+  /**
+   * Le cadeau d'une promotion qui offre un autre produit (12/12/2026, maquette docs/maquettes/promo-cadeau-produit, Sam : « un
+   * choix en dessous du post, soigner le détourage, avec ou sans pastille en options ») : sous le post, « Le cadeau en photo »
+   * (s'il a une photo) et « Pastille », allumés par défaut ; un clic redessine le post. Sans pastille, le cadeau est dit sous le nom.
+   */
+  const ipvCadeauRang = (p, ou) => {
+    const c = p.promotion && p.promotion.cadeau;
+    if (!c) { return ''; }
+    const busy = IPV.redessin[ou] || IPV.fait;
+    const sw = (on, attr, txt, tit) => `<button type="button" class="pp-prix${on ? ' is-on' : ''}" role="switch" aria-checked="${on}" ${attr}="${esc(ou)}" title="${esc(tit)}"${busy ? ' disabled' : ''}>${txt}<span class="t"></span></button>`;
+    return `<div class="ipv-fonds ipv-cadeau"><small>${agTxt('Cadeau : ' + (c.nom || 'offert'))}</small>${c.photo ? sw(!p.sansCadeau, 'data-ipvcadeau', 'Le cadeau en photo', p.sansCadeau ? 'Le produit seul sur le visuel' : 'Le cadeau détouré à côté du produit') : ''}${sw(!p.sansPastille, 'data-ipvpastille', 'Pastille', p.sansPastille ? 'Sans pastille : le cadeau est dit sous le nom' : 'La pastille nomme le cadeau')}</div>`;
+  };
   /** Combien de posts prêts : les produits cochés × les variations, et un post « La gamme » si deux produits cochés sont d'une même source. */
   function ipvCompte() {
     const d = IPV.d || {}, n = IPV.coches.length, mises = IPV.mises || [];
@@ -7039,7 +7059,7 @@
     return { n, parProduit, gamme, promo, avecPromo, total: parProduit + gamme + promo };
   }
   function ipvEcranProduits() {
-    IPV.lieVu = false;
+    IPV.lieVus = new Set();
     if (IPV.etat === 'ko') { return `<h2>Que mettent vos posts en avant ?</h2><p class="ko">${esc(IPV.err)}</p><div class="ia-pied-posts"><span></span><span class="b"><button type="button" class="db-btn" data-ipvrelire="1">Relire</button></span></div>`; }
     if (IPV.etat !== 'pret' || !IPV.d) { return `<h2>Que mettent vos posts en avant ?</h2><p class="m">Je lis la gamme en cours et les campagnes du réseau…</p>`; }
     const d = IPV.d, nonLus = (d.lus || []).filter(l => !l.lu).map(l => `${l.nom} : ${l.detail || 'pas lues'}`);
@@ -7078,14 +7098,16 @@
     const on = IPV.coches.includes(p.id);
     const pp = p.promotions || [], x = pp[0];
     const mm = p.menus || [];
-    const promoL = x ? `<span class="pr-promo">${agTxt(`${x.court || x.nom} du réseau, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}${mm.length ? ` · ${mm.length} menu${iapS(mm.length)}` : ''}`)}</span>`
+    // Une promotion qui offre un autre produit (12/12/2026) : sa phrase (« +1 baguette offerte pour 2 achetés »), jamais « 1 offert ».
+    const promoL = x ? `<span class="pr-promo">${agTxt(`${x.cadeau && x.cadeau.phrase ? x.cadeau.phrase : (x.court || x.nom) + ' du réseau'}, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}${mm.length ? ` · ${mm.length} menu${iapS(mm.length)}` : ''}`)}</span>`
       : mm.length ? `<span class="pr-promo">${agTxt(`${mm.length} menu${iapS(mm.length)} TF Buddy`)}</span>` : '';
     // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026, maquette posts-sans-photo) : en gris, pas cochable.
-    if (p.sansPhoto) { return `<label class="ipv-pr sans" title="Ajoutez une photo dans la médiathèque de TF Buddy"><input type="checkbox" disabled><span>${agTxt(p.nom)}<small>pas de photo</small></span></label>`; }
-    // « Tout ce qui est lié › » (12/12/2026) : un bouton dans la carte (il ne coche rien), le bloc dessous, une fois par écran.
-    const ouvert = IPV.lie === p.id && !IPV.lieVu;
-    if (ouvert) { IPV.lieVu = true; }
-    return `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}${promoL}</small><button type="button" class="pr-lie" data-ipvlie="${esc(p.id)}" aria-expanded="${ouvert}">${ouvert ? 'Refermer ‹' : 'Tout ce qui est lié ›'}</button></span></label>${ouvert ? ipvLie(p) : ''}`;
+    if (p.sansPhoto) { return `<div class="ipv-prl sans"><label class="ipv-pr sans" title="Ajoutez une photo dans la médiathèque de TF Buddy"><input type="checkbox" disabled><span>${agTxt(p.nom)}<small>pas de photo</small></span></label></div>`; }
+    // Tout ce qui est lié, toujours ouvert sous la carte, dans le même cadre (12/12/2026, maquette lie-toujours-ouvert, Sam :
+    // « always open it ») ; un produit montré deux fois (le chat et sa gamme) ne l'a que la première fois.
+    const lie = !IPV.lieVus || !IPV.lieVus.has(p.id);
+    if (IPV.lieVus) { IPV.lieVus.add(p.id); }
+    return `<div class="ipv-prl${on ? ' on' : ''}"><label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}${promoL}</small></span></label>${lie ? ipvLie(p) : ''}</div>`;
   }
   /* --- Tout ce qui est lié au produit (12/12/2026, Sam : « il doit montrer tout ce qui est lié au produit (menu, promotion,
    * campagne, illustration) » ; maquette docs/maquettes/posts-tout-du-produit, « 1 oui 2 non 3 clic ») : sous la carte, d'un
@@ -7098,12 +7120,32 @@
     IPV.coches.forEach(id => { if (IPV.illus[id]) { o[id] = IPV.illus[id]; } });
     return Object.keys(o).length ? { illus: o } : {};
   }
-  function ipvLireIllus(id) {
+  /** Les illustrations d'un produit montré : mises en file (rien n'est lu pendant le dessin), trois lectures à la fois. */
+  function ipvIllusFile(id) {
+    if (IPV.ill[id] || IPV.illFile.includes(id)) { return; }
+    IPV.illFile.push(id);
+    setTimeout(ipvIllusSuite, 0);
+  }
+  function ipvIllusSuite() {
+    while (IPV.illEnCours < 3 && IPV.illFile.length) {
+      const id = IPV.illFile.shift();
+      if (IPV.ill[id]) { continue; }
+      ipvLireIllus(id, true);
+    }
+  }
+  let ipvIllusRendu = 0;
+  function ipvLireIllus(id, file) {
     const shop = IPV.shop;
-    IPV.ill[id] = { etat: 'lecture' }; ipvRendre();
+    IPV.ill[id] = { etat: 'lecture' }; IPV.illEnCours++;
+    if (!file) { ipvRendre(); }
     lire('/assistant/magasin/posts/illustrations?shop=' + encodeURIComponent(shop) + '&produit=' + encodeURIComponent(id))
       .then(d => { if (IPV.shop === shop) { IPV.ill[id] = { etat: 'pret', d }; } }, e => { if (IPV.shop === shop) { IPV.ill[id] = { etat: 'ko', err: e.message }; } })
-      .then(ipvRendre);
+      .then(() => {
+        IPV.illEnCours = Math.max(0, IPV.illEnCours - 1);
+        // Un seul redessin pour les lectures qui finissent ensemble.
+        clearTimeout(ipvIllusRendu); ipvIllusRendu = setTimeout(ipvRendre, 120);
+        ipvIllusSuite();
+      });
   }
   /** Une illustration choisie : gardée pour le produit, et les posts déjà prêts ou posés de ce produit redessinés avec elle. */
   function ipvIllusChoisir(id, cle) {
@@ -7121,6 +7163,7 @@
     const pp = (p.promotions || []).filter(x => !(x.au && x.au < auj));
     const promos = !lu('Promotions du réseau') ? '<span class="m">illisibles pour l’instant</span>' : !pp.length ? '<span class="m">aucune en ce moment</span>'
       : pp.map(x => x.du && x.du > fin ? `<span class="m">${agTxt(`${nomPromo(x)} : commence le ${ipvLong(x.du)}, après vos posts`)}</span>`
+        : x.cadeau ? `<b>${agTxt(x.nom || nomPromo(x))}</b>${agTxt(`, ${x.cadeau.phrase || x.court}, ${ipvPromoQuand(x)}`)}<span class="m">${agTxt(' · le cadeau : ' + (x.cadeau.nom || ''))}</span>`
         : `<b>${agTxt(nomPromo(x))}</b>${agTxt(`${x.court && /€/.test(x.court) ? `, ${x.court}` : ''}, ${ipvPromoQuand(x)}`)}`).join(' · ');
     const mm = p.menus || [];
     const menus = !lu('Menus TF Buddy') && !mm.length ? '<span class="m">illisibles pour l’instant</span>' : !mm.length ? '<span class="m">aucun</span>'
@@ -7128,6 +7171,7 @@
     // Où il est : la gamme en cours, les campagnes du réseau, sa catégorie du webshop (chaque source qui le porte).
     const ou = ((IPV.d && IPV.d.sources) || []).filter(s => s.produits.some(q => q.id === p.id)).map(s => s.type === 'gamme' ? `Gamme en cours « ${s.titre} »${s.au ? `, jusqu’au ${ipvLong(s.au)}` : ''}`
       : s.type === 'webshop' ? `Au webshop : « ${s.titre} »` : `Campagne du réseau « ${s.titre} »${s.du && s.au ? `, du ${ipvLong(s.du)} au ${ipvLong(s.au)}` : s.au ? `, jusqu’au ${ipvLong(s.au)}` : ''}`);
+    if (!IPV.ill[p.id]) { ipvIllusFile(p.id); }
     const I = IPV.ill[p.id] || { etat: 'lecture' };
     let illus;
     if (I.etat === 'ko') { illus = `<span class="ko">${esc(I.err || 'Les illustrations ne se lisent pas pour l’instant.')}</span> <button type="button" class="iab-lien" data-ipvillrelire="${esc(p.id)}">Relire</button>`; }
@@ -7142,7 +7186,7 @@
     }
     const nP = IPV.promos ? ipvPostsPromo(p.id) : [];
     const posts = `${IPV.nv} variation${iapS(IPV.nv)}${nP.length ? `, ${nP.length} post${iapS(nP.length)} en promotion ou en menu (${nP.join(', ')})` : ''}${IPV.coches.includes(p.id) ? '' : ' · s’il est coché'}`;
-    return `<div class="ipv-lie" role="region" aria-label="${esc('Lié à « ' + p.nom + ' »')}"><h5>${agTxt(`Lié à « ${p.nom} » dans TF Buddy`)}</h5><dl>
+    return `<div class="ipv-lie" role="region" aria-label="${esc('Lié à « ' + p.nom + ' » dans TF Buddy')}"><dl>
       <dt>Promotions</dt><dd>${promos}</dd><dt>Menus</dt><dd>${menus}</dd>
       <dt>Gamme et campagnes</dt><dd>${ou.length ? agTxt(ou.join(' · ')) : '<span class="m">—</span>'}</dd>
       <dt>Illustrations</dt><dd>${illus}</dd></dl>
@@ -7196,7 +7240,7 @@
   }
   function ipvCarte(p) {
     const ou = p.cle, canaux = iapCanaux(p.canaux), posees = ipvPoses().filter(j => IPV.pose[j].depuis === p.cle);
-    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}${IPV.menu === ou ? ' menu' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou, true)}${IPV.menu === ou ? ipvPromoMenu(p, ou) : ''}<div>
+    return `<article class="ia-post${IPV.redessin[ou] ? ' refait' : ''}${IPV.menu === ou ? ' menu' : ''}">${p.image ? `<img alt="" src="${esc(p.image)}">` : '<span class="v">Visuel pas composé</span>'}${ipvMiseRang(p, ou)}${ipvFonds(p, ou, true)}${ipvCadeauRang(p, ou)}${IPV.menu === ou ? ipvPromoMenu(p, ou) : ''}<div>
       <b>${posees.length ? agTxt('au calendrier : ' + posees.map(j => iapQuand(j)).join(', ')) : '<span class="m">pas encore au calendrier</span>'}</b>
       <span class="m">${agTxt('Modèle « ' + (p.modeleNom || p.modele) + ' »' + (p.sansPrix ? ' · sans prix' : '') + (canaux ? ' · ' + canaux : ''))}</span><p class="t">${esc(p.texte || p.titre || '')}</p>${(p.erreurs || []).map(e => `<p class="ko">${esc(e)}</p>`).join('')}
       ${p.source ? `<p class="m i">${agTxt(p.source.replace(/^./, c => c.toUpperCase()) + (p.mise === 'gamme' ? ' · ' + ipvNomsGamme(p) : ''))}${p.promotion ? `<br><span class="pp-pro">${agTxt('Promotion du réseau « ' + (p.promotion.nom || p.promotion.court) + ' » · ' + ipvPromoQuand(p.promotion))}</span>` : p.menu ? `<br><span class="pp-pro">${agTxt('Menu TF Buddy « ' + p.menu.nom + ' »' + (p.menu.court && !p.sansPrix ? ' · ' + p.menu.court : ''))}</span>` : ''}</p>` : ''}<span class="l"><button type="button" data-ipvretirer="${esc(ou)}"${posees.length ? ' disabled title="Retirez-le d’abord du calendrier"' : ''}>Retirer</button></span></div></article>`;
@@ -7271,7 +7315,7 @@
         <div class="sec"><h4>Produit · gamme en cours et campagnes du réseau</h4><select data-ipvchamp="produit"${busy ? ' disabled' : ''}>${prodOpts}</select>${pr ? '' : '<p class="regle ko">Ce produit n’est plus dans la gamme en cours ni dans une campagne.</p>'}</div>`}
         ${reseauH}
         <div class="sec"><h4>Texte</h4><p class="ipv-texte">${esc(P.texte || '')}</p><p class="regle">Le texte du modèle de la marque, rempli par le serveur. Le lien du webshop est ajouté.</p></div>
-        <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvMiseRang(P, j)}${ipvFonds(P, j)}</div>
+        <div class="sec"><h4>Visuel</h4><p class="ipv-v">La photo du webshop, détourée ; sans photo, l’illustration du catalogue</p>${ipvMiseRang(P, j)}${ipvFonds(P, j)}${ipvCadeauRang(P, j)}</div>
         <div class="sec"><h4>Quand et où</h4><div class="ligne"><span class="champ">${esc(iapQuand(j))}</span><input type="time" step="900" min="${esc(hMin)}" max="${esc(hMax)}" value="${esc(P.heure || '')}" data-ipvchamp="heure"${busy ? ' disabled' : ''}>
           <label><input type="checkbox" data-ipvcanal="fb"${P.fb ? ' checked' : ''}${can.fb && !dark ? '' : ' disabled'}> Facebook</label><label><input type="checkbox" data-ipvcanal="ig"${P.ig && !dark ? ' checked' : ''}${can.ig && !dark ? '' : ' disabled'}> Instagram</label></div>
           <p class="regle">${agTxt(`Entre ${hMin} et ${hMax} · ${r.quotaSemaine || 0} posts par semaine · ${r.delaiMinHeures || 0} h d’avance au moins.`)}</p></div>
@@ -7294,14 +7338,6 @@
     on('[data-ipvrelcal]', 'click', () => { IPV.msg = ''; ipvLireCalendrier(); });
     on('[data-ipvpr]', 'change', e => { const id = e.dataset.ipvpr; IPV.coches = e.checked ? IPV.coches.concat([id]).filter((x, i, a) => a.indexOf(x) === i) : IPV.coches.filter(x => x !== id); ipvRendre(); });
     on('[data-ipvnv]', 'click', e => { IPV.nv = +e.dataset.ipvnv; ipvRendre(); });
-    // Tout ce qui est lié au produit (12/12/2026) : le bouton est dans la carte, il ne coche rien.
-    b.querySelectorAll('[data-ipvlie]').forEach(e => e.addEventListener('click', ev => {
-      ev.preventDefault(); ev.stopPropagation();
-      const id = e.dataset.ipvlie;
-      IPV.lie = IPV.lie === id ? null : id;
-      if (IPV.lie && (!IPV.ill[id] || IPV.ill[id].etat === 'ko')) { ipvLireIllus(id); } else { ipvRendre(); }
-      const bt = document.querySelector(`[data-ipvlie="${CSS.escape(id)}"]`); if (bt) { bt.focus({ preventScroll: true }); }
-    }));
     on('[data-ipvillrelire]', 'click', e => ipvLireIllus(e.dataset.ipvillrelire));
     on('[data-ipvillus]', 'click', e => ipvIllusChoisir(e.dataset.ipvillus, e.dataset.cle));
     // Un autre produit (12/12/2026) : ouvrir le bloc, une catégorie, tout voir, chercher, toute une catégorie.
@@ -7337,6 +7373,8 @@
     on('select[data-ipvpromosel]', 'change', e => { const v = String(e.value || '0'); ipvPromoChoisir(IPV.tiroir, +v.slice(2) || 0, v.charAt(0) === 'm' ? 'menu' : 'promotion'); });
     on('[data-ipvprix]', 'click', e => { const ou = e.dataset.ipvprix, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansPrix: !P.sansPrix }); } });
     on('[data-ipvprixtous]', 'click', () => { IPV.sansPrix = !IPV.sansPrix; ipvRendre(); });
+    on('[data-ipvcadeau]', 'click', e => { const ou = e.dataset.ipvcadeau, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansCadeau: !P.sansCadeau }); } });
+    on('[data-ipvpastille]', 'click', e => { const ou = e.dataset.ipvpastille, P = IPV.pose[ou] || IPV.prets.find(p => p.cle === ou); if (P) { ipvRedessiner(ou, { sansPastille: !P.sansPastille }); } });
     on('[data-ipvpromos]', 'click', () => { IPV.promos = !IPV.promos; ipvRendre(); });
     on('[data-ipvpromomenu]', 'click', e => { IPV.menu = IPV.menu === e.dataset.ipvpromomenu ? null : e.dataset.ipvpromomenu; IPV.menuFocus = !!IPV.menu; ipvRendre(); });
     on('[data-ipvpromo]', 'click', e => ipvPromoChoisir(e.dataset.ou, +e.dataset.ipvpromo || 0));
@@ -7441,7 +7479,7 @@
     const prs = []; iabSources().forEach(s => s.produits.forEach(p => { if ((!ids || ids.includes(p.id)) && !prs.some(x => x.id === p.id)) { prs.push(p); } }));
     const P = new Map(), M = new Map();
     prs.forEach(pr => {
-      (pr.promotions || []).forEach(x => { if (!(x.au && x.au < auj) && !P.has(x.id)) { P.set(x.id, { genre: 'promotion', id: x.id, nom: x.nom || x.court || 'Promotion', sous: ['promotion', ipvPromoQuand(x), x.portee ? x.portee.charAt(0).toLowerCase() + x.portee.slice(1) : ''].filter(Boolean).join(' · '),
+      (pr.promotions || []).forEach(x => { if (!(x.au && x.au < auj) && !P.has(x.id)) { P.set(x.id, { genre: 'promotion', id: x.id, nom: x.nom || x.court || 'Promotion', quand: x.du && x.du > auj ? ipvPromoQuand(x) : x.au ? `jusqu’au ${ipvCourt(x.au)}` : '', sous: ['promotion', ipvPromoQuand(x), x.portee ? x.portee.charAt(0).toLowerCase() + x.portee.slice(1) : ''].filter(Boolean).join(' · '),
         hors: x.du && fin && x.du > fin ? `commence le ${ipvCourt(x.du)} : après vos posts` : '' }); } });
       (pr.menus || []).forEach(m => { const e = M.get(m.id) || { genre: 'menu', id: m.id, nom: m.nom, court: m.court || '', prs: [] }; e.prs.push(pr.nom); M.set(m.id, e); });
     });
@@ -7516,17 +7554,55 @@
     const mes = ((IAB.mes && IAB.mes.briefs) || []).map(m => ({ cle: 'm:' + m.id, id: m.id, nom: m.nom, brief: m.brief, le: m.le }));
     return { reseau, mes };
   }
+  /** De quoi parle un modèle (12/12/2026, Sam : « dire directement de quoi il s'agit : nom du menu, ce qu'il a demandé ou
+   * nom de promotion » ; maquette `modeles-lisibles`) : la promotion ou le menu de TF Buddy, la gamme, les produits, par
+   * leurs noms (ce que l'écran a déjà lu : `IAB.src`). Des lignes en HTML, chaque nom passé par agTxt. */
+  function iabQuoi(m) {
+    const b = m.brief;
+    if (b.but === 'evenement') { return [agTxt(iabMaj(iabButNom(b.but))) + ' <i>· sans produit</i>']; }
+    if (!IAB.src) { return [agTxt(iabMaj(iabProduitsTexte(b) || iabButNom(b.but)))]; }
+    const srcs = iabSources(), tous = {}, L = [];
+    srcs.forEach(s => s.produits.forEach(p => { if (!tous[p.id]) { tous[p.id] = p; } }));
+    const noms = (ps, n, suite) => ps.slice(0, n).map(p => agTxt(p.nom)).join(', ') + (ps.length > n ? (suite ? '…' : ` <i>+ ${ps.length - n}</i>`) : '');
+    const tfb = x => agTxt(x.nom) + (x.quand && x.quand !== 'en cours' ? ` <i>· ${agTxt(x.quand)}</i>` : '');
+    if (['promotion', 'menu'].includes(b.promo)) {
+      const x = iabTfb(b).find(t => t.genre === b.promo && +t.id === +b.promoId);
+      L.push(x ? tfb(x) : agTxt(b.promoNom || (b.promo === 'menu' ? 'Un menu de TF Buddy' : 'Une promotion de TF Buddy')));
+    } else if (['reseau', 'remise', 'offre'].includes(b.promo)) {
+      const t = iabTfb(b).filter(x => !x.hors);
+      t.slice(0, 2).forEach(x => L.push(tfb(x)));
+      if (t.length > 2) { L.push(`<i>et ${t.length - 2} autre${iapS(t.length - 2)} de TF Buddy</i>`); }
+    }
+    const ids = Array.isArray(b.produits) ? b.produits : [];
+    if (ids.length) {
+      const ps = ids.map(id => tous[id]).filter(Boolean);
+      const une = srcs.filter(s => s.type !== 'webshop' && ids.every(id => s.produits.some(p => p.id === id)));
+      if (!L.length && une.length === 1 && !String(m.nom || '').includes(une[0].titre)) { L.push(agTxt(une[0].titre)); }
+      L.push(ps.length ? noms(ps, 3) : ids.length + ' produit' + iapS(ids.length));
+    } else if (!L.length) {
+      // L'agent choisit : la gamme et les campagnes, puis les meilleures ventes (la règle du Marketing, sfCmBrief).
+      const fixes = srcs.filter(s => s.type !== 'webshop' && s.produits.length), meil = (IAB.src.meilleures || []).filter(id => tous[id]);
+      const ou = fixes.map(s => agTxt(s.titre)).join(' · ');
+      L.push('<i>Parmi</i> ' + (ou ? ou + (meil.length ? ' <i>et vos meilleures ventes</i>' : '') : 'vos meilleures ventes'));
+      // Des exemples au nom court (« Bûche Chocolat », pas « - 4/6 personnes ») ; un nom court déjà dit ne revient pas.
+      const pool = [...new Set(fixes.flatMap(s => s.produits.map(p => p.id)).concat(meil))].map(id => tous[id]).filter(p => p && !p.sansPhoto)
+        .map(p => ({ nom: String(p.nom).split(/\s[-–]\s/)[0].trim() })).filter((p, i, a) => p.nom && a.findIndex(q => q.nom === p.nom) === i);
+      if (pool.length) { L.push(noms(pool, 3, true)); }
+    }
+    return L;
+  }
   function iabCarte(m, mien) {
     const b = m.brief, n = iabN(b);
-    const L = [`But : ${iabButNom(b.but)}`, b.but === 'evenement' ? 'Sans produit' : (b.produits && b.produits.length ? b.produits.length + ' produit' + iapS(b.produits.length) + ' choisi' + iapS(b.produits.length) : 'Produits choisis par l’agent'),
-      `${iabPrixTexte(b)} · ${iabPromoCourt(b)}`, iabQuandTexte(b), b.styles && b.styles.length ? 'Style : ' + b.styles.map(iabStyleNom).join(', ') : ''].filter(Boolean);
+    const reg = [n == null ? '' : n ? `<strong>${iapPosts(n)}</strong>` : 'plus de place au quota', b.semaines ? (b.semaines === 1 ? 'cette semaine' : b.semaines + ' semaines') : '',
+      b.but === 'evenement' ? '' : iabPrixTexte(b).toLowerCase(), b.styles && b.styles.length ? esc(b.styles.map(iabStyleNom).join(', ')) : '',
+      mien && m.le ? `enregistré le ${esc(m.le.slice(8, 10) + '/' + m.le.slice(5, 7))}` : ''].filter(Boolean).join(' · ');
     const on = IAB.choix === m.cle && !m.ferme;
-    return `<button type="button" class="iab-m${on ? ' on' : ''}" data-iabchoix="${esc(m.cle)}" aria-pressed="${on}"${m.ferme ? ` disabled title="${esc(m.ferme)}"` : ''}><b>${agTxt(m.nom)}</b>${L.map(l => `<span>${agTxt(l)}</span>`).join('')}
-      <em>${m.ferme ? agTxt(m.ferme) : n == null ? '' : n ? `${iapPosts(n)} cette fois` : 'plus de place au quota'}${mien && m.le ? ` · enregistré le ${esc(m.le.slice(8, 10) + '/' + m.le.slice(5, 7))}` : ''}</em></button>${mien ? `<button type="button" class="iab-x" data-iabretirer="${esc(String(m.id))}" aria-label="${esc('Retirer « ' + m.nom + ' » de mes modèles')}">retirer</button>` : ''}`;
+    return `<button type="button" class="iab-m${on ? ' on' : ''}" data-iabchoix="${esc(m.cle)}" aria-pressed="${on}"${m.ferme ? ` disabled title="${esc(m.ferme)}"` : ''}><b>${agTxt(m.nom)}</b>${iabQuoi(m).map(l => `<span class="quoi">${l}</span>`).join('')}
+      <span class="reg">${m.ferme ? agTxt(m.ferme) : reg}</span></button>${mien ? `<button type="button" class="iab-x" data-iabretirer="${esc(String(m.id))}" aria-label="${esc('Retirer « ' + m.nom + ' » de mes modèles')}">retirer</button>` : ''}`;
   }
   function iabEcranModeles() {
     const { reseau, mes } = iabModeles(), tous = reseau.concat(mes), choisi = tous.find(m => m.cle === IAB.choix && !m.ferme);
-    return `<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; je ne vous demande que ce qui manque, puis vous changez ce que vous voulez avant que je propose.</p>
+    return `<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; vous changez ce que vous voulez avant que je propose.</p>
       <h4 class="iab-t">Les modèles du réseau</h4>${reseau.length ? `<div class="iab-ms">${reseau.map(m => `<div class="iab-mc">${iabCarte(m, false)}</div>`).join('')}</div>` : '<p class="m">Le réseau n’a pas de modèle de brief ouvert pour l’instant.</p>'}
       <h4 class="iab-t">Mes modèles</h4>${IAB.mes && IAB.mes.ko ? '<p class="ko">Vos modèles ne se lisent pas pour l’instant.</p>' : mes.length ? `<div class="iab-ms">${mes.map(m => `<div class="iab-mc">${iabCarte(m, true)}</div>`).join('')}</div>` : '<p class="m">Aucun pour l’instant : un brief que vous aimez s’enregistre ici.</p>'}
       <div class="ia-pied-posts"><span>${IAB.msg ? `<span class="ko">${esc(IAB.msg)}</span> ` : ''}Les modèles du réseau sont réglés par la marque.</span><span class="b"><button type="button" class="db-btn" data-iabquestions="1">Posez-moi les questions</button><button type="button" class="db-btn prim" data-iabdepuis="1"${choisi ? '' : ' disabled'}>${choisi ? agTxt('Partir de « ' + choisi.nom + ' »') : 'Choisissez un modèle'}</button></span></div>`;
@@ -10114,7 +10190,7 @@
     ['Livraison', [['tournees', 'Tournées', 'camion'], ['sites', 'Sites de livraison', 'epingle'], ['bureaux', 'Bureaux', 'immeuble'], ['membres', 'Clients des bureaux', 'personnes']]],
     // Caisse (03/12/2026, module 2 du transfert, maquette docs/maquettes/caisse/ validée : « ok fait tout ») : le menu Ventes
     // de TF Buddy — Tickets, Corrections, Contrôle (caisse.js) —, après Année.
-    ['Les chiffres', [['semaine', 'Semaine', 'cal'], ['mois', 'Mois', 'calEd'], ['annee', 'Année', 'perf'], ['rapports', 'Rapports', 'rapports'], ['caisse', 'Caisse', 'caisse'], ['factures', 'Factures', 'factures'], ['tresorerie', 'Trésorerie', 'fonds']]],
+    ['Les chiffres', [['briefing', 'Briefing du lundi', 'cal'], ['semaine', 'Semaine', 'cal'], ['mois', 'Mois', 'calEd'], ['annee', 'Année', 'perf'], ['rapports', 'Rapports', 'rapports'], ['caisse', 'Caisse', 'caisse'], ['factures', 'Factures', 'factures'], ['tresorerie', 'Trésorerie', 'fonds']]],
     // Offres (15/11/2026) : les offres de prix du magasin à ses clients, dans TF Buddy (offres.js).
     // Analyse (15/11/2026, « go E et F, A en entrée ») : le magasin, ses familles et ses produits, question par question (analyse.js).
     // Primes (24/11/2026, « mettre les primes dans l'icône Mon équipe, après le planning ») : plus dans Vendre ; un onglet
@@ -10903,10 +10979,10 @@
   }
   /** La date et ses boutons, comme dans la rangée d'onglets (les mêmes règles, par onglet). */
   function navPeriode() {
-    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'];
+    const sans = ['ops', 'semaine', 'mois', 'promos', 'offres', 'briefing', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'];
     return `${sans.includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
       ${sans.includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${!['promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
+      ${!['promos', 'offres', 'briefing', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'campagne', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}`;
   }
   /** La barre du haut du rail : le magasin et l'onglet, la date, Relire, la valeur en vignette, le coach et la revue du soir. */
   /** L'icône de « Relire » (15/11/2026, « soigner l'icône ») : un cercle ouvert et sa flèche, au trait des autres vignettes. */
@@ -11105,10 +11181,10 @@
     h += `<div class="db-hd"><img src="../assets/img/logo.png" alt=""><div><div class="db-titre">${esc(nomShop())}</div></div>
       <span style="flex:1"></span>${rvBouton(false)}<button class="db-btn" data-recharger="1">↻ Relire</button><button class="db-btn db-btn-fc" data-fcouvrir="1">Mon dossier de formation${fcAFaire() ? `<span class="n">${fcAFaire()}</span>` : ''}</button>${IA.questions && IA.questions.actif ? `<button class="db-btn-ia${S.vue === 'assistant' ? ' on' : ''}" data-iaouvrir="1">${iaIcone(17)}Assistant</button>` : ''}<button class="db-btn hd-btn" data-iaouvrir="d" title="Une demande au bureau : la poser, suivre la réponse">✉ Demande au bureau${hdOuvertes() ? ` <span class="hd-b">${hdOuvertes()}</span>` : ''}</button></div>`;
     h += `<div class="db-nav">
-      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['boutique', 'Boutique en ligne'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande'], ['qr', 'QR codes'], ['cartes', 'Cartes de visite'], ['assistance', 'Assistance']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
-      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
-      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'qr' && S.vue !== 'cartes' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && S.vue !== 'boutique' && S.vue !== 'assistance' && S.vue !== 'reglages' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
+      <div class="db-ong">${[['ops', 'Opérationnel'], ['commandes', 'Commandes'], ['production', 'Production'], ['tournees', 'Tournées'], ['sites', 'Sites de livraison'], ['bureaux', 'Bureaux'], ['membres', 'Clients des bureaux'], ['taches', 'Tâches'], ['actions', 'Plan d’action'], ['briefing', 'Briefing du lundi'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année'], ['rapports', 'Rapports'], ['caisse', 'Caisse'], ['factures', 'Factures'], ['tresorerie', 'Trésorerie'], ['produits', 'Produits'], ['analyse', 'Analyse'], ['promos', 'Promotions'], ['clients', 'Clients'], ['offres', 'Offres'], ['concurrence', 'Concurrence'], ['matieres', 'Matières'], ['cmdfour', 'Commandes fournisseurs'], ['stock', 'Stock et inventaires'], ['reclamation', 'Réclamations'], ['morts', 'Temps morts'], ['equipe', 'Mon équipe'], ['marketing', 'Mon marketing'], ['boutique', 'Boutique en ligne'], ['social', 'Réseaux sociaux'], ['fidelite', 'Fidélité'], ['catalogue', 'Mon catalogue'], ['bon', 'Bon de commande'], ['qr', 'QR codes'], ['cartes', 'Cartes de visite'], ['assistance', 'Assistance']].map(o => `<button data-vue="${o[0]}" class="${railOn(o[0]) ? 'on' : ''}">${o[1]}</button>`).join('')}</div>
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'briefing', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<span class="db-lab">${S.vue === 'jour' || S.vue === 'production' || S.vue === 'morts' || S.vue === 'taches' ? 'Date' : 'Année de'}</span>`}
+      ${['ops', 'semaine', 'mois', 'promos', 'offres', 'briefing', 'analyse', 'marketing', 'social', 'boite', 'mails', 'assistant', 'primes', 'concurrence', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'reclamation', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'reglages'].includes(S.vue) ? '' : `<button class="db-btn" data-pas="-1">‹</button><input class="db-sel" type="date" id="db-date" value="${S.date}" max="${AUJ}"><button class="db-btn" data-pas="1">›</button>`}
+      ${S.vue !== 'promos' && S.vue !== 'assistant' && S.vue !== 'offres' && S.vue !== 'briefing' && S.vue !== 'analyse' && S.vue !== 'marketing' && S.vue !== 'social' && S.vue !== 'primes' && S.vue !== 'concurrence' && S.vue !== 'produits' && S.vue !== 'fidelite' && S.vue !== 'catalogue' && S.vue !== 'bon' && S.vue !== 'qr' && S.vue !== 'cartes' && S.vue !== 'tresorerie' && S.vue !== 'frais' && S.vue !== 'coffre' && S.vue !== 'formation' && S.vue !== 'clients' && S.vue !== 'actions' && S.vue !== 'production' && S.vue !== 'reclamation' && !ACH_VUES.includes(S.vue) && S.vue !== 'caisse' && S.vue !== 'factures' && S.vue !== 'rapports' && S.vue !== 'boutique' && S.vue !== 'assistance' && S.vue !== 'reglages' && (S.vue === 'semaine' ? bornes()[1] < AUJ : (S.vue === 'mois' ? S.date.slice(0, 7) !== AUJ.slice(0, 7) : (S.vue === 'annee' ? annee() !== +AUJ.slice(0, 4) : S.date !== AUJ))) ? `<button class="db-btn" data-auj="1">${S.vue === 'semaine' ? 'Cette semaine' : (S.vue === 'mois' ? 'Ce mois-ci' : (S.vue === 'annee' ? 'Cette année' : 'Aujourd’hui'))}</button>` : ''}
       <span style="flex:1"></span>${valoPastille()}</div>${friseHtml()}`;
     }
     if (S.vue === 'actions' || S.vue === 'campagne') { h += rendActions(false); $.innerHTML = h; brancher(); monterActions(); return; }
@@ -11138,6 +11214,8 @@
     if (S.vue === 'qr') { h += '<div id="db-qr"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-qr'); if (p && window.DashQr) { p.replaceWith(window.DashQr.racine(S.shop, { apiBase: API })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des QR codes n’a pas été chargé.</div>'; } return; }
     // Marketing › Cartes de visite (10/12/2026, cartes.js) : la carte du magasin, son logo, la planche et le PDF de l’imprimeur.
     if (S.vue === 'cartes') { h += '<div id="db-cartes"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-cartes'); if (p && window.DashCartes) { p.replaceWith(window.DashCartes.racine(S.shop, { apiBase: API, aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module des cartes de visite n’a pas été chargé.</div>'; } return; }
+    // Briefing du lundi (12/12/2026) : l'élément du module, gardé d'un rendu à l'autre ; la feuille A4 s'imprime seule (briefing.css).
+    if (S.vue === 'briefing') { h += '<div id="db-briefing"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-briefing'); if (p && window.DashBriefing) { p.replaceWith(window.DashBriefing.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers })); } else if (p) { p.innerHTML = '<div class="db-err">Le module du briefing du lundi n’a pas été chargé.</div>'; } return; }
     // Offres : l'élément du module, gardé d'un rendu à l'autre comme Mon catalogue.
     if (S.vue === 'offres') { h += '<div id="db-offres"></div>'; $.innerHTML = h; brancher(); const p = document.getElementById('db-offres'); if (p && window.DashOffres) { p.replaceWith(window.DashOffres.racine(S.shop, { apiBase: API, nomShop: nomShop(), aller: allerVers, onCompte: n => { if (S.ofN !== n) { S.ofN = n; railMaj(avecRail()); } } })); if (S.intention) { const i = S.intention; S.intention = null; if (i.offre && window.DashOffres.nouvelle) { window.DashOffres.nouvelle(i.offre); } if (i.voir && window.DashOffres.voir) { window.DashOffres.voir(i.voir); } } } else if (p) { p.innerHTML = '<div class="db-err">Le module des offres n’a pas été chargé.</div>'; } return; }
     // Boîte mail : l'élément du module, gardé d'un rendu à l'autre ; ses allers-retours avec les Offres passent par allerVers.

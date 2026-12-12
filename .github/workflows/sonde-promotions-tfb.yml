@@ -1,0 +1,53 @@
+name: Sonde — promotions TF Buddy d'un produit (lecture seule)
+
+# Les promotions de TF Buddy d'un produit d'une boutique, et pourquoi le Marketing garde ou écarte chacune
+# (12/12/2026, Sam : « je suis sûr qu'il y a une promotion sur les cannellonis »). Le script
+# marketing/app/api/social/bin/sonde_promos_produit.php est envoyé par stdin et tourne sur la copie déployée de l'API
+# Social (/var/www/social), avec son compte TF Buddy. Que des GET de TF Buddy ; rien n'est écrit ni déployé.
+# Le résultat part en annotation (lisible par l'API depuis l'environnement de développement).
+
+on:
+  push:
+    branches: [claude/eager-planck-idjdw1]
+    paths: ['marketing/app/api/social/bin/sonde_promos_produit.php', '.github/workflows/sonde-promotions-tfb.yml']
+  workflow_dispatch:
+    inputs:
+      boutique:
+        description: 'Numéro de la boutique'
+        required: false
+        default: '4'
+      mot:
+        description: 'Un mot du nom du produit'
+        required: false
+        default: 'cannel'
+
+concurrency:
+  group: sonde-promotions-tfb
+  cancel-in-progress: true
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      BOUTIQUE: ${{ inputs.boutique || '4' }}
+      MOT: ${{ inputs.mot || 'cannel' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire les promotions (lecture seule)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          b=$(printf '%s' "$BOUTIQUE" | tr -cd '0-9'); m=$(printf '%s' "$MOT" | tr -cd '[:alnum:]')
+          set +e
+          rapport=$(sshpass -e ssh -p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+            "$SSH_USER@$SSH_HOST" "timeout 300 php -- /var/www/social '$b' '$m'" < marketing/app/api/social/bin/sonde_promos_produit.php 2>&1)
+          rc=$?
+          set -e
+          printf '%s\n' "$rapport"
+          { echo "## Promotions TF Buddy (code $rc)"; echo '```'; printf '%s\n' "$rapport"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          resume=$(printf '%s' "$rapport" | head -c 12000 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          echo "::notice title=Promotions TF Buddy::$resume"
+          exit $rc

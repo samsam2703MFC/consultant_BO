@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Une promotion qui offre un autre produit</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement : « Sa réponse » du community manager, la liste des produits et un post, chez Halle. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .scene{width:1180px;margin:24px auto;display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+  .boite{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:18px 20px}
+  h2{font-weight:400;font-size:20px;margin:0 0 14px}
+  .t{margin:16px 0 8px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .t.ac{color:var(--accent)}
+  .m{color:var(--muted)}
+  .pr{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:10px 12px;width:430px;background:#fff}
+  .pr.on{border-color:var(--accent);background:var(--accent-soft)}
+  .pr img{width:52px;height:52px;object-fit:cover;border-radius:6px}
+  .pr b{font-weight:500;display:block}
+  .pr .promo{color:var(--accent);font-size:12.5px;display:block;margin-top:2px}
+  .pr a{font-size:12px;color:var(--ink);text-decoration:underline;display:inline-block;margin-top:3px}
+  .case{width:13px;height:13px;border:1px solid #9a948c;border-radius:3px;margin-top:20px;flex:none}
+  .pr.on .case{background:var(--accent);border-color:var(--accent)}
+  .lie{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:12px 16px;margin-top:8px}
+  .lie .r{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:6px 0;align-items:baseline}
+  .lie .r b{font-weight:500}
+  .lie .r small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .neuf{background:rgba(232,180,40,.18);border-radius:3px;padding:0 3px}
+  /* Le post (4:5), comme le dessine le Marketing : les photos détourées (socVaDetourer), la pastille, le bandeau. */
+  .post{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:10px;padding:12px}
+  .vis{position:relative;aspect-ratio:4/5;background:#F5EFE4;border-radius:6px;overflow:hidden}
+  .vis .ph{position:absolute;left:6%;top:15%;width:88%}
+  .vis.cad .ph{left:2%;width:78%;top:13%}
+  .vis .cg{position:absolute;right:3%;top:43%;width:42%;transform:rotate(-18deg);display:none}
+  .vis.cad .cg{display:block}
+  .vis .pas{position:absolute;left:6%;top:6%;width:30%;aspect-ratio:1;border-radius:50%;background:var(--accent);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.05;font-size:13px}
+  .vis.pt .pas{display:flex}
+  .vis .pas strong{font-size:19px;font-weight:500}
+  .vis .ttl{position:absolute;left:6%;right:6%;bottom:12%;font-size:17px;line-height:1.15}
+  .vis .ttl small{display:block;font-size:12px;color:var(--accent);margin-top:3px}
+  .vis.pt .ttl small{display:none}
+  .vis .band{position:absolute;left:0;right:0;bottom:0;background:var(--accent);color:#fff;font-size:11px;padding:7px 10px}
+  .post .tx{margin-top:10px;font-size:12.5px;line-height:1.45;white-space:pre-line}
+  .post .lg{margin-top:6px;font-size:11.5px;color:var(--muted)}
+  .opts{margin-top:10px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);padding-top:8px}
+  .opt{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:12.5px}
+  .opt small{display:block;color:var(--muted);font-size:11.5px}
+  .sw{width:30px;height:17px;border-radius:9px;background:#CFC8BF;position:relative;flex:none}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+  .sw.on{background:var(--accent)} .sw.on::after{left:15px}
+  .neuf2{outline:2px solid rgba(232,180,40,.7);outline-offset:3px;border-radius:4px}
+  .quatre{width:1180px;margin:0 auto 24px;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:16px 20px}
+  .quatre .g{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .quatre .g > div > p{margin:8px 0 0;font-size:12.5px}
+  .quatre .g > div > p small{display:block;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="boite">
+    <h2>Que mettent vos posts en avant ?</h2>
+    <h4 class="t ac">Demandés dans le chat</h4>
+    <div class="pr on"><span class="case"></span><img src="img/cannelloni.webp" alt=""><div><b>Cannelloni - ricotta &amp; épinards</b>10,40 €
+      <span class="promo"><span class="neuf">2 cannellonis achetés = 1 Baguette Tradition offerte, jusqu’au 5 décembre 2028</span></span><a>Refermer ‹</a></div></div>
+    <div class="lie">
+      <h4 class="t" style="margin-top:0">Lié à « Cannelloni - ricotta &amp; épinards » dans TF Buddy</h4>
+      <div class="r"><span class="m">Promotions</span><span><span class="neuf"><b>Cannellonis &amp; Baguette</b> — 2 cannellonis achetés (au choix des trois) = 1 Baguette Tradition offerte</span>
+        <small>jusqu’au 5 décembre 2028 · votre boutique · le cadeau est la Baguette Tradition</small></span></div>
+      <div class="r"><span class="m">Menus</span><span>aucun</span></div>
+      <div class="r"><span class="m">Gamme et campagnes</span><span><b>Au webshop : « Plat préparé - chaud »</b></span></div>
+      <div class="r"><span class="m">En posts</span><span>2 variations <span class="neuf">+ 1 post avec la promotion</span> · un clic sur une illustration la prend pour les posts de ce produit</span></div>
+    </div>
+  </div>
+  <div class="post">
+    <div class="vis cad pt">
+      <img class="ph" src="img/cannelloni-detouree.png" alt="">
+      <img class="cg" src="img/baguette-detouree.png" alt="">
+      <div class="pas"><strong>+1</strong>stokbrood<br>gratis</div>
+      <div class="ttl">Cannelloni<br>ricotta &amp; spinazie<small>+1 stokbrood gratis bij 2 cannelloni</small></div>
+      <div class="band">Bij 2 cannelloni · tot 5 december 2028 · L’Atelier By Halle</div>
+    </div>
+    <div class="tx">Twee cannelloni gekocht? Dan krijgt u een Traditioneel Stokbrood gratis.
+Ricotta &amp; spinazie, kip &amp; dragon of gedroogde tomaten, geitenkaas &amp; courgette: kies maar.
+Tot 5 december 2028 bij L’Atelier By Halle.</div>
+    <div class="lg">Halle : publié en néerlandais (règle du 11/12/2026)</div>
+    <div class="opts neuf2">
+      <div class="opt"><span>Le cadeau en photo<small>la Baguette Tradition, détourée, à côté</small></span><span class="sw on"></span></div>
+      <div class="opt"><span>Pastille<small>« +1 stokbrood gratis »</small></span><span class="sw on"></span></div>
+    </div>
+  </div>
+</div>
+<div class="quatre">
+  <h4 class="t" style="margin-top:0">Ce que donnent les deux options, sous chaque post avec la promotion</h4>
+  <div class="g">
+    <div><div class="vis cad pt">
+      <img class="ph" src="img/cannelloni-detouree.png" alt="">
+      <img class="cg" src="img/baguette-detouree.png" alt="">
+      <div class="pas"><strong>+1</strong>stokbrood<br>gratis</div>
+      <div class="ttl">Cannelloni<br>ricotta &amp; spinazie<small>+1 stokbrood gratis bij 2 cannelloni</small></div>
+      <div class="band">Bij 2 cannelloni · tot 5 december 2028 · L’Atelier By Halle</div>
+    </div><p>Photo du cadeau et pastille<small>par défaut</small></p></div>
+    <div><div class="vis cad">
+      <img class="ph" src="img/cannelloni-detouree.png" alt="">
+      <img class="cg" src="img/baguette-detouree.png" alt="">
+      <div class="pas"><strong>+1</strong>stokbrood<br>gratis</div>
+      <div class="ttl">Cannelloni<br>ricotta &amp; spinazie<small>+1 stokbrood gratis bij 2 cannelloni</small></div>
+      <div class="band">Bij 2 cannelloni · tot 5 december 2028 · L’Atelier By Halle</div>
+    </div><p>Photo du cadeau, sans pastille<small>le cadeau est dit sous le nom</small></p></div>
+    <div><div class="vis pt">
+      <img class="ph" src="img/cannelloni-detouree.png" alt="">
+      <img class="cg" src="img/baguette-detouree.png" alt="">
+      <div class="pas"><strong>+1</strong>stokbrood<br>gratis</div>
+      <div class="ttl">Cannelloni<br>ricotta &amp; spinazie<small>+1 stokbrood gratis bij 2 cannelloni</small></div>
+      <div class="band">Bij 2 cannelloni · tot 5 december 2028 · L’Atelier By Halle</div>
+    </div><p>Pastille seule<small>le cannelloni seul, détouré</small></p></div>
+    <div><div class="vis ">
+      <img class="ph" src="img/cannelloni-detouree.png" alt="">
+      <img class="cg" src="img/baguette-detouree.png" alt="">
+      <div class="pas"><strong>+1</strong>stokbrood<br>gratis</div>
+      <div class="ttl">Cannelloni<br>ricotta &amp; spinazie<small>+1 stokbrood gratis bij 2 cannelloni</small></div>
+      <div class="band">Bij 2 cannelloni · tot 5 december 2028 · L’Atelier By Halle</div>
+    </div><p>Ni l’une ni l’autre<small>le cadeau sous le nom et au bandeau</small></p></div>
+  </div>
+</div>
+</body>
+</html>

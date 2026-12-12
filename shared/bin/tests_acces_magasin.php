@@ -14,6 +14,7 @@ declare(strict_types=1);
  * refusée ; un autre magasin reste refusé (403) ; le sien passe ; le siège passe.
  */
 
+ob_start(); // http_response_code() de la route du briefing, sans en-têtes déjà partis
 $GLOBALS['corps'] = [];
 final class Db
 {
@@ -35,6 +36,7 @@ function body(): array { return $GLOBALS['corps']; }
 function ep_stores(): array { return [['id' => 3, 'nom' => 'Gosselies', 'status' => 'ouvert'], ['id' => 4, 'nom' => 'Halle', 'status' => 'ouvert']]; }
 putenv('COCKPIT_ACCES=console');
 require __DIR__ . '/../src/acces.php';
+require __DIR__ . '/../../panel/src/briefing.php';   // le briefing du lundi : sa route exige ?shop= (sans lui, la garde ne vérifie rien)
 
 $exp = time() + 3600;
 $_COOKIE = ['cockpit_m' => "3.2.$exp." . hash_hmac('sha256', "m|3|2|$exp", SECRET_FICTIF)];
@@ -106,6 +108,19 @@ ok('GET /dashboard/marketing/note-google?shop=3 : passe', garde('GET', '/dashboa
 ok('la note d\'un autre magasin (?shop=4, ?shop=03, ?shops[]=4) : 403', $code(garde('GET', '/dashboard/marketing/note-google', ['shop' => '4'])) === 403
     && $code(garde('GET', '/dashboard/marketing/note-google', ['shop' => '03'])) === 403 && $code(garde('GET', '/dashboard/marketing/note-google', ['shop' => '3', 'shops' => ['4']])) === 403);
 ok('GET /marketing/avis, la réputation de tout le réseau : au siège (403)', $code(garde('GET', '/marketing/avis', [])) === 403 && $code(garde('GET', '/marketing/avis', ['shop' => '3'])) === 403);
+
+echo "\nLe briefing du lundi (12/12/2026) : le magasin de la session seulement, et la route exige ?shop=\n";
+ok('GET /dashboard/briefing?shop=3 : passe', garde('GET', '/dashboard/briefing', ['shop' => '3']) === null);
+ok('GET /dashboard/briefing?shop=4 (un autre magasin) : 403', $code(garde('GET', '/dashboard/briefing', ['shop' => '4'])) === 403);
+ok('POST /dashboard/briefing/defis {"shop":4} : 403', $code(garde('POST', '/dashboard/briefing/defis', [], '{"shop":4,"semaine":"2026-12-14","reponses":{}}')) === 403);
+ok('POST /dashboard/briefing/defis {"shop":3} : passe', garde('POST', '/dashboard/briefing/defis', [], '{"shop":3,"semaine":"2026-12-14","reponses":{}}') === null);
+$_GET = []; $_SERVER['REQUEST_METHOD'] = 'GET'; http_response_code(200);
+$rb = garde('GET', '/dashboard/briefing', []) === null ? brfRoute('GET', '/dashboard/briefing') : null;
+ok('GET /dashboard/briefing sans shop : la garde laisse passer, la route répond 400', is_array($rb) && isset($rb['error']) && http_response_code() === 400);
+$GLOBALS['corps'] = ['semaine' => '2026-12-14', 'reponses' => []]; $_SERVER['REQUEST_METHOD'] = 'POST'; http_response_code(200);
+$rb = brfRoute('POST', '/dashboard/briefing/defis');
+ok('POST /dashboard/briefing/defis sans shop : 400', is_array($rb) && isset($rb['error']) && http_response_code() === 400);
+http_response_code(200);
 
 echo "\nCe qui ne change pas\n";
 ok('écran du siège : 403', $code(garde('GET', '/helpdesk/cases', ['shop' => '3'])) === 403);

@@ -171,6 +171,9 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
         if ($id > 0) { $tickets[$id] = (int) ($t['id_employee'] ?? 0); }
     }
     $emp = [];
+    // La marge par vendeuse (briefing du lundi) : HT et coûts de recette lus une fois pour tout le jour.
+    $htMarge = function_exists('phHtProduit') ? phHtProduit($sid) : static fn ($id, float $v): float => $v / 1.06;
+    $coutsMarge = function_exists('coutsPanelMagasin') ? coutsPanelMagasin($sid) : [];
     // Les catégories (Queen of Tartes, Queen of Quiches, 06/10/2026) : les produits de chaque famille, par identifiant.
     // Les promos du panel (14/10/2026) : leurs produits, par identifiant ; leurs dates jouent au compte du mois.
     $idsDe = [];
@@ -189,13 +192,15 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
             // partiel paierait des primes fausses.
             if (!is_array($t)) { return null; }
             $e = (int) ($t['id_employee'] ?? $tickets[$id]);
-            if (!isset($emp[$e])) { $emp[$e] = ['l' => 0, 't' => 0, 'c' => 0, 'cc' => [], 'tq' => 0.0, 'q' => []]; }
+            if (!isset($emp[$e])) { $emp[$e] = ['l' => 0, 't' => 0, 'c' => 0, 'cc' => [], 'tq' => 0.0, 'q' => [], 'vH' => 0.0, 'vCH' => 0.0, 'cC' => 0.0]; }
             $emp[$e]['t']++;
             // La règle maison : le nombre de LIGNES du ticket, pas la somme
             // des quantités — la même mesure que la table locale.
             $lignes = (array) ($t['products'] ?? []);
             $n = count($lignes);
             $emp[$e]['l'] += $n;
+            $m = pvMargeLignes($lignes, $sid, $htMarge, $coutsMarge);
+            foreach (['vH', 'vCH', 'cC'] as $kM) { $emp[$e][$kM] += $m[$kM]; }
             // La VENTE CROISÉE (primes de l'app worker, 06/10/2026) : un ticket à deux lignes ou plus.
             if ($n >= 2) {
                 $emp[$e]['c']++;
@@ -214,23 +219,78 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
     }
     foreach ($emp as $e => $x) {
         $emp[$e]['tq'] = round($x['tq'], 2);
+        foreach (['vH', 'vCH', 'cC'] as $kM) { $emp[$e][$kM] = round($x[$kM], 2); }
         foreach ($x['q'] as $cleF => $v) { $emp[$e]['q'][$cleF] = round($v, 2); }
     }
     $cout += count($tickets);
+    $version = pvLignesVersionGravee($coutsMarge);
+    // Un recomptage forcé (une famille ajoutée) pendant une heure sans coûts de recette : la marge déjà gravée se
+    // garde, le jour ne redescend pas en version 3 — sinon il retomberait dans la relecture de la marge.
+    if ($force && $coutsMarge === [] && is_array($cache) && pvLignesVersion($cache) >= PV_LIGNES_VERSION) {
+        $garde = pvMargeGardee($emp, (array) ($cache['e'] ?? []));
+        if ($garde !== null) { $emp = $garde; $version = PV_LIGNES_VERSION; }
+    }
     // « f » : les familles comptées ce jour-là — une famille ajoutée plus tard se recompte (pvCroiseesComplement).
     Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        [$cle, json_encode(['quand' => time(), 'v' => PV_LIGNES_VERSION, 'f' => array_map('strval', array_keys($idsDe))] + ($catDe !== [] ? ['k' => 1] : []) + ['e' => $emp], JSON_UNESCAPED_UNICODE)]);
+        [$cle, json_encode(['quand' => time(), 'v' => $version, 'f' => array_map('strval', array_keys($idsDe))] + ($catDe !== [] ? ['k' => 1] : []) + ['e' => $emp], JSON_UNESCAPED_UNICODE)]);
     return $emp;
 }
 
-/** La version de la moisson : 1 = lignes et ventes croisées, 2 = + les pièces du concours, 3 = les pièces par famille (Queen of Tartes, Queen of Quiches). */
-const PV_LIGNES_VERSION = 3;
+/** La version de la moisson : 1 = lignes et ventes croisées, 2 = + les pièces du concours, 3 = les pièces par famille (Queen of Tartes, Queen of Quiches), 4 = + CA HT et coût de recette par vendeuse (marge du briefing du lundi). */
+const PV_LIGNES_VERSION = 4;
+
+/**
+ * La version gravée avec un jour : sans coûts de recette (panel muet, pas de cache) la marge du jour serait
+ * fausse à jamais, donc on grave la version d'avant la marge — le rattrapage budgété le recompte quand les coûts du
+ * magasin reviennent (pvCroiseesComplement l'attend sans le relire en boucle).
+ * Les lecteurs ne comparent qu'avec >= 1 ou >= 3 : un jour v3 sert toujours ses l/t/c/tq/q.
+ */
+function pvLignesVersionGravee(array $couts): int
+{
+    return $couts === [] ? PV_LIGNES_VERSION - 1 : PV_LIGNES_VERSION;
+}
+
+/**
+ * Le recompte d'un jour sans coûts de recette, avec la marge (vH, vCH, cC) que sa lecture d'avant avait gravée, vendeuse
+ * par vendeuse ; null si une vendeuse qui a des tickets n'a pas de marge gravée (elle n'existe pas : on ne l'invente pas).
+ * Les tickets d'un jour clos ne changent pas (une correction est un document à part) : la marge d'avant reste la bonne.
+ */
+function pvMargeGardee(array $emp, array $avant): ?array
+{
+    foreach ($emp as $e => $x) {
+        $a = $avant[$e] ?? null;
+        if (!is_array($a) || !array_key_exists('vH', $a)) {
+            if ((int) ($x['t'] ?? 0) > 0) { return null; }
+            continue;
+        }
+        foreach (['vH', 'vCH', 'cC'] as $k) { $emp[$e][$k] = round((float) ($a[$k] ?? 0), 2); }
+    }
+    return $emp;
+}
 
 /** La version d'un jour moissonné : celle gravée, sinon 1 s'il porte les ventes croisées, sinon 0. */
 function pvLignesVersion(array $entree): int
 {
     if (isset($entree['v'])) { return (int) $entree['v']; }
     return pvLignesAvecC((array) ($entree['e'] ?? [])) ? 1 : 0;
+}
+
+/**
+ * Le CA hors TVA et le coût de recette des lignes d'un ticket : « vH » = CA HT de toutes les lignes, « vCH » = CA HT
+ * des seules lignes dont le produit a un coût, « cC » = coût de ces lignes (coût unitaire × quantité). Une ligne sans
+ * coût compte dans « vH » mais pas dans la marge : on ne l'invente jamais.
+ */
+function pvMargeLignes(array $lignes, int $sid, callable $ht, array $couts): array
+{
+    $vH = 0.0; $vCH = 0.0; $cC = 0.0;
+    foreach ($lignes as $l) {
+        $pid = (int) ($l['id_product'] ?? 0);
+        $h = (float) $ht($pid, (float) ($l['total_gross_value_after_discount'] ?? 0));
+        $vH += $h;
+        $cu = $couts[$pid] ?? null;
+        if ($cu !== null && (float) $cu > 0) { $vCH += $h; $cC += (float) $cu * (float) ($l['quantity'] ?? 1); }
+    }
+    return ['vH' => $vH, 'cC' => $cC, 'vCH' => $vCH];
 }
 
 /**
@@ -321,19 +381,27 @@ function pvCroiseesComplement(int $budget): array
     if ($budget <= 0 || !PanelApi::configured()) { return ['joursFaits' => 0, 'joursRestants' => 0, 'etat' => 'sans budget']; }
     try { $shops = array_map(fn ($s) => (int) $s['id'], Db::rows('SELECT id FROM shops WHERE active = 1')); }
     catch (PDOException $e) { return ['joursFaits' => 0, 'joursRestants' => 0, 'etat' => 'magasins illisibles']; }
-    $cout = 0; $faits = 0; $restants = 0;
+    $cout = 0; $faits = 0; $restants = 0; $sansCouts = 0;
     $debut = pvLignesDebut() . '-01';
     $requises = function_exists('pvFamillesRequises') ? pvFamillesRequises() : [];
+    // Un magasin sans aucun coût de recette en ce moment : ses jours en retard pour la SEULE marge (version 3) se
+    // regraveraient en version 3 à chaque passage — en boucle, et sur le budget des recomptages des primes. Ils
+    // attendent que ses coûts reviennent.
+    $coutsVides = [];
+    foreach ($shops as $sid) { $coutsVides[$sid] = !function_exists('coutsPanelMagasin') || coutsPanelMagasin($sid) === []; }
     for ($j = date('Y-m-d', strtotime('-1 day')); $j >= $debut; $j = date('Y-m-d', strtotime($j . ' -1 day'))) {
         foreach ($shops as $sid) {
             $c = setting('pvL' . $sid . ':' . $j);
             if (!is_array($c) || !isset($c['e'])) { continue; }          // pas encore moissonné : la moisson s'en charge
-            if (pvLignesVersion($c) >= PV_LIGNES_VERSION && ($requises === [] || pvFamillesOk($c, $sid, $j, $requises))) { continue; }  // déjà à jour
+            $version = pvLignesVersion($c);
+            $famillesOk = $requises === [] || pvFamillesOk($c, $sid, $j, $requises);
+            if ($version >= PV_LIGNES_VERSION && $famillesOk) { continue; }  // déjà à jour
+            if ($version === PV_LIGNES_VERSION - 1 && $famillesOk && $coutsVides[$sid]) { $sansCouts++; continue; }
             if ($cout >= $budget) { $restants++; continue; }
             if (pvLignesJour($sid, $j, $cout, true) !== null) { $faits++; } else { $restants++; }
         }
     }
-    return ['joursFaits' => $faits, 'joursRestants' => $restants, 'tickets' => $cout,
+    return ['joursFaits' => $faits, 'joursRestants' => $restants, 'tickets' => $cout, 'margeSansCouts' => $sansCouts,
         'etat' => $restants === 0 ? 'à jour' : $restants . ' jour(s)-magasin à recompter'];
 }
 
