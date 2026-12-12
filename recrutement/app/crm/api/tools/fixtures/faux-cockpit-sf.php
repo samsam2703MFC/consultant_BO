@@ -45,6 +45,7 @@ echo json_encode([
     'proto' => $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? null,
     'jeton' => $_SERVER['HTTP_X_SERVICE_TOKEN'] ?? null,
     'autre' => $_SERVER['HTTP_X_AUTRE'] ?? null,
+    'ua' => $_SERVER['HTTP_USER_AGENT'] ?? null,
     'corps' => hash('sha256', $corps),
     'taille' => strlen($corps),
 ]);

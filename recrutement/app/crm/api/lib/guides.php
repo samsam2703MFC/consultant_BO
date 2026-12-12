@@ -736,6 +736,9 @@ function gd_renouvellements(): array
 /** Une fois par jour : rappel par e-mail au franchisé et à l'équipe 30 jours avant chaque échéance. */
 function gd_passe(): array
 {
+    // Le cockpit porte les applications (plan 4) : il fait la passe ; ici, rien — sinon chaque rappel part deux fois.
+    require_once __DIR__ . '/sf_relais.php';
+    if (sf_passes_au_cockpit()) return ['passe' => false, 'cockpit' => true];
     $auj = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d');
     if (setting('guides_passe_le') === $auj) return ['passe' => false];
     setting_put('guides_passe_le', $auj);

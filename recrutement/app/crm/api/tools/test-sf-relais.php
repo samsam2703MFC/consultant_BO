@@ -18,10 +18,10 @@ function cles_jeton_service(PDO $pdo): string { global $JETON; if ($JETON === 'l
 require __DIR__ . '/../lib/sf_relais.php';
 
 $reussis = 0; $rates = 0;
-function ok(string $nom, bool $v): void
+function ok(string $nom, bool $v, string $detail = ''): void
 {
     global $reussis, $rates;
-    if ($v) { $reussis++; echo "  ok   $nom\n"; } else { $rates++; echo "  RATÉ $nom\n"; }
+    if ($v) { $reussis++; echo "  ok   $nom\n"; } else { $rates++; echo "  RATÉ $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
 }
 function echo_de(array $r): array { return json_decode((string) $r['corps'], true) ?: []; }
 function port_libre(): int
@@ -146,6 +146,30 @@ $JETON = 'jeton-test';
 $avant = recues();
 ok('jeton lu : la requête part (contrôle)', muet('GET', '/app/projet')[0] === true && recues() === $avant + 1);
 
+echo "User-Agent\n";
+/** Ce que le faux cockpit a reçu, pour un appel du relais dans ce processus. */
+function recu_par_relais(string $m, string $p): array { return json_decode(muet($m, $p)[1], true) ?: []; }
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)';
+ok('User-Agent transmis tel quel', (recu_par_relais('GET', '/app/projet')['ua'] ?? null) === 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)');
+$_SERVER['HTTP_USER_AGENT'] = "Android\x01\x7F x" . str_repeat('é', 400);
+$ua = recu_par_relais('GET', '/app/projet')['ua'] ?? '';
+ok('User-Agent : caractères de contrôle retirés, 300 caractères au plus', str_starts_with($ua, 'Android x') && mb_strlen($ua, 'UTF-8') === 300 && !preg_match('/[\x00-\x1F\x7F]/', $ua), $ua === '' ? '' : (string) mb_strlen($ua, 'UTF-8'));
+$_SERVER['HTTP_USER_AGENT'] = "\x01\x02";
+ok('User-Agent vide après nettoyage : pas d’en-tête', array_key_exists('ua', $r0 = recu_par_relais('GET', '/app/projet')) && $r0['ua'] === null);
+unset($_SERVER['HTTP_USER_AGENT']);
+ok('sans User-Agent : pas d’en-tête (cURL n’en invente pas)', array_key_exists('ua', $r0 = recu_par_relais('GET', '/app/projet')) && $r0['ua'] === null);
+
+echo "Chemin du cookie\n";
+$cheminPour = function (string $uri): string { $_SERVER['REQUEST_URI'] = $uri; $c = sf_relais_chemin_cookie(); unset($_SERVER['REQUEST_URI']); return $c; };
+ok('chemin de l’API du CRM', $cheminPour('/crm/api/app/connexion') === '/crm/api/app/');
+ok('requête après « ? » ignorée', $cheminPour('/crm/api/app/connexion?x=/a;b') === '/crm/api/app/');
+ok('autre dossier d’installation gardé', $cheminPour('/atelier-crm/api/app/projet') === '/atelier-crm/api/app/');
+ok('« ;Domain=evil » dans l’adresse : chemin par défaut', $cheminPour('/crm/api/x;Domain=evil;Path=/;q=/api/app/connexion') === '/crm/api/app/');
+ok('virgule, espace, %, caractère de contrôle : chemin par défaut', $cheminPour('/crm,x/api/app/x') === '/crm/api/app/'
+   && $cheminPour('/crm x/api/app/x') === '/crm/api/app/' && $cheminPour('/crm%3B/api/app/x') === '/crm/api/app/'
+   && $cheminPour("/crm\x01/api/app/x") === '/crm/api/app/');
+ok('sans « /api » : « /app/ » (forme sûre, comme avant)', $cheminPour('/app/connexion') === '/app/');
+
 echo "sf_relais_requete\n";
 $r = sf_relais_requete('POST', "$base/formation/suivi-franchise/app/connexion", ['Content-Type: application/json', 'Cookie: cdn_app=abc'], '{"pin":"123456"}');
 ok('méthode, chemin, corps et cookie transmis', $r['code'] === 200 && echo_de($r)['methode'] === 'POST' && echo_de($r)['cookie'] === 'cdn_app=abc'
@@ -183,6 +207,12 @@ ok('corps transmis', ($e['corps'] ?? '') === hash('sha256', '{"pin":"123456"}'))
 $ck = $r['entetes']['set-cookie'] ?? [];
 ok('Set-Cookie au chemin /crm/api/app/ (http : sans Secure)', in_array('cdn_app=x; path=/crm/api/app/; HttpOnly', $ck, true));
 ok('second Set-Cookie : chemin du CRM, sans Domain ni Secure', in_array('autre=1; Path=/crm/api/app/', $ck, true));
+$r = http('POST', "http://127.0.0.1:$p2/crm/api/x;Domain=evil;Path=/;q=/api/app/connexion", ['Content-Type: application/json'], '{"pin":"1"}');
+$ck = $r['entetes']['set-cookie'] ?? [];
+ok('« ;Domain=evil » dans l’adresse : relayé, Set-Cookie au chemin par défaut, sans Domain', $r['code'] === 200
+   && in_array('cdn_app=x; path=/crm/api/app/; HttpOnly', $ck, true) && !preg_grep('/domain|evil/i', $ck), json_encode($ck));
+$r = http('GET', "$api/app/projet", ['User-Agent: Mozilla/5.0 (Linux; Android 15)']);
+ok('User-Agent du téléphone transmis de bout en bout', (echo_de($r)['ua'] ?? null) === 'Mozilla/5.0 (Linux; Android 15)');
 ok('Content-Type du cockpit', str_starts_with($r['entetes']['content-type'][0] ?? '', 'application/json'));
 
 $r = http('GET', "$api/app/pieces/7?k=a%2Fb&e=123&p=4");

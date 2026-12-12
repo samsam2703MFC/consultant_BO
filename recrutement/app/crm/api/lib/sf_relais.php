@@ -9,7 +9,7 @@
  * Allumé : la requête part TOUJOURS par le serveur lui-même (127.0.0.1, même nom d'hôte, certificat vérifié en
  * https) — le cockpit ne croit X-Forwarded-For que d'une requête locale qui porte le jeton de service : par
  * l'adresse publique, tous les téléphones partageraient une seule limite d'essais de PIN. Le cookie `cdn_app`,
- * l'adresse du client et les fichiers (PDF, photos) passent tels quels ; le Set-Cookie du cockpit est remis au
+ * l'adresse du client, le User-Agent et les fichiers (PDF, photos) passent tels quels ; le Set-Cookie du cockpit est remis au
  * chemin de l'API du CRM (le téléphone garde sa session). Cockpit injoignable : 502 JSON, en 20 s au plus.
  * Journal : la méthode, le chemin (sans la requête) et le code — jamais une donnée personnelle.
  */
@@ -17,6 +17,16 @@
 function sf_relais_actif(): bool
 {
     return setting('sf_apps_cockpit') === '1';
+}
+
+/**
+ * Le cockpit porte les deux applications (même réglage que le relais) : c'est LUI qui fait les passes quotidiennes
+ * (rappels J-7 / J-1 / matin, retards, renouvellements). cdn_passe() et gd_passe() du CRM rendent alors tout de
+ * suite — sinon chaque rappel partirait deux fois, un par côté.
+ */
+function sf_passes_au_cockpit(): bool
+{
+    return sf_relais_actif();
 }
 
 /** La requête du CRM est-elle en https ? (la sienne : un X-Forwarded-Proto envoyé par le client ne compte pas) */
@@ -108,11 +118,17 @@ function sf_relais_requete(string $method, string $url, array $entetes, string $
     return ['code' => $code, 'entetes' => $h, 'corps' => (string) $b, 'erreur' => null];
 }
 
-/** Chemin du cookie de l'app au CRM : celui de l'API (tout jusqu'à « /api », comme index.php le coupe) + « /app/ ». */
+/**
+ * Chemin du cookie de l'app au CRM : celui de l'API (tout jusqu'à « /api », comme index.php le coupe) + « /app/ ».
+ * L'en-tête Set-Cookie est écrit à la main (setcookie() refuserait « ; », « , », espace…) : un chemin qui n'est pas
+ * fait de lettres, chiffres, « / », « _ », « . », « - » (« /crm/api/x;Domain=…;q=/api/app/… ») ne sert jamais — il
+ * ajouterait des attributs au cookie du téléphone ; c'est alors « /crm/api/app/ ».
+ */
 function sf_relais_chemin_cookie(): string
 {
-    $uri = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
-    return (preg_match('#^(.*/api)#', $uri, $m) ? $m[1] : '') . '/app/';
+    $uri = explode('?', (string) ($_SERVER['REQUEST_URI'] ?? '/'), 2)[0];
+    $chemin = (preg_match('#^(.*/api)#', $uri, $m) ? $m[1] : '') . '/app/';
+    return preg_match('#^/[A-Za-z0-9/_.-]+$#D', $chemin) && str_ends_with($chemin, '/app/') ? $chemin : '/crm/api/app/';
 }
 
 /**
@@ -163,6 +179,10 @@ function sf_relais(string $method, string $path): bool
     }
     $tok = $propre($_SERVER['HTTP_X_APP_TOKEN'] ?? '');
     if ($tok !== '') $entetes[] = 'X-App-Token: ' . $tok;
+    // Le navigateur du téléphone : le cockpit en tire le nom de l'appareil (« iPhone / iPad », « Android »…) des
+    // appareils connectés. 300 caractères au plus, sans caractère de contrôle.
+    $ua = trim(mb_substr((string) preg_replace('/[\x00-\x1F\x7F]/', '', (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')), 0, 300, 'UTF-8'));
+    if ($ua !== '') $entetes[] = 'User-Agent: ' . $ua;
     // L'adresse vue par le CRM, une seule, nue : jamais celle qu'un client aurait mise dans son propre X-Forwarded-For.
     $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''), '[] ');
     if (filter_var($ip, FILTER_VALIDATE_IP)) $entetes[] = 'X-Forwarded-For: ' . $ip;

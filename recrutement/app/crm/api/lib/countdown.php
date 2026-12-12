@@ -1007,6 +1007,9 @@ function cdn_textes(string $lang): array
 /** Une fois par jour, à partir de 8 h (Bruxelles) : cron, première lecture du CRM ou ouverture de l'app. */
 function cdn_passe(bool $force = false): array
 {
+    // Le cockpit porte les applications (plan 4) : il fait la passe ; ici, rien (même forcée) — sinon tout part deux fois.
+    require_once __DIR__ . '/sf_relais.php';
+    if (sf_passes_au_cockpit()) return ['passe' => false, 'cockpit' => true];
     cdn_schema();
     $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
     $auj = $now->format('Y-m-d');
