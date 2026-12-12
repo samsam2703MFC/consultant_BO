@@ -451,6 +451,22 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   plus récente à l'Assistant IA du dashboard se lit dans `ai_tro_btq_depenses`, réf. `assistant:` — elle ne passe pas par
   Troop, son avancement n'est pas visible), la dernière phrase gardée, le budget MONTRÉ (le réel en infobulle). Une panne
   du suivi ne casse jamais le prompt (erreurs journalisées). Test : `php trooper/tests/direct.php`.
+- **Consommation et Bilan des agents** (12/12/2026, Sam : « la consommation en jetons et en euros de chaque agent, répartie
+  dans chaque magasin, pour voir la rentabilité de chacun et qui utilise », « le bilan, c'est surtout qui utilise quoi », « un
+  graphique des jetons sur les 12 dernières semaines glissantes, à ligne fine » ; maquette
+  `docs/maquettes/consommation-et-bilan-agents/`, « Oui code-le ») : back office → Suivi → **Consommation** (agents × magasins
+  + Réseau, en € ou en jetons ; qui l'utilise) et Les postes → **Bilan des agents** (qui utilise quoi : questions par
+  personne et par agent ; jetons des 12 semaines glissantes, puis un petit graphique par agent à la même échelle). Lu à part,
+  `GET api/admin.php?conso=1&periode=mois|mois_dernier|30j|90j` (`tr_conso_etat`, `src/consommation.php`), en LECTURE seule,
+  sans colonne nouvelle : chaque réponse gardée (`ai_tro_messages.conso`) est rattachée après coup, le passé compris — à
+  l'agent de la dernière question de sa conversation posée avant elle, au poste d'un rapport, au poste de la question d'où
+  part une mission (en remontant ses parents), au poste d'une révision ; « Créer un post », l'audit et les affiches des
+  boutiques : le community manager ; les manuels : le formateur ; sans poste : « Troop » ; au magasin de la boutique, sinon
+  au magasin d'une personne qui n'en a qu'un, sinon « Réseau ». Les dépenses déclarées des boutiques (`ai_tro_btq_depenses`
+  engagées) en euros sans jetons ; les questions de l'Assistant IA du dashboard ne disent pas quel agent a répondu : ligne
+  « Assistant IA des magasins ». Coût réel (`tr_cout_conso`, 1 € = 1 $), jamais le montré. Les questions de « qui utilise
+  quoi » : `ai_tro_questions` hors rapports et alertes ; les boutiques : leurs demandes écrites. Test :
+  `php trooper/tests/consommation.php`.
 - **Les graphiques** (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : outil `graphique`
   (barres, barres empilées, courbe, aire, camembert ; `tr_graphique_valider` : une valeur par étiquette, des nombres, 6
   séries et 60 étiquettes au plus, camembert à une série et 6 parts) ; rangé en action `graphique` (faite) avec la
