@@ -2739,6 +2739,30 @@
   + `/formation/` / `/trooper/` (`tro_url` d'erp_cles d'abord, ajoutée à `CLES_PARTAGEES`, trois copies de `cles.php`),
   Marketing = `mar_api_url` sans `/api`. Une adresse illisible ou pas en https = le portail grisé (« Adresse inconnue »).
 
+## Connexion commune des consultants : téléphone, SMS, matrice des accès (12 déc. 2026)
+
+- Sam : « un log in général pour tous les consultants, avec une matrice de quel consultant a accès à quel portail ; l'accès
+  sera le numéro de téléphone et on envoie un SMS de connexion » ; maquettes validées (« Coder les maquettes »), « Siège
+  seulement », Commercial = sa propre colonne. Spec et plan : `consultant_BO/docs/superpowers/specs|plans/2026-12-12-connexion-commune*`.
+- **Le service est dans le cockpit** (`shared/src/connexion.php`) : page `/connexion/` (numéro → SMS avec code à 6 chiffres
+  et lien, 15 min → « Bonjour <prénom>, où allez-vous ? », les seuls portails permis), matrice `/connexion/comptes/`
+  (six colonnes : Marketing · Recrutement · Formation · Pilotage · Agents IA · Commercial, Administrateur), session `erp_s`
+  de 24 h. Tables `erp_` communes : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
+  `erp_connexion_essais`, `erp_connexion_reglages` (`telephone_seule`).
+- **`lib/erp_connexion.php`** = COPIE IDENTIQUE de `consultant_BO/shared/src/erp_connexion.php` (`tools/check-traduction.sh`
+  compare quand `../consultant_bo` est là ; `CONSULTANT_BO=` sinon). Ne pas la modifier ici seule.
+- **CRM** : `POST /v1/integration/recrutement/sms-connexion` (jeton de service, avant l'authentification) — le SMS de
+  connexion part par SMSAPI d'ici (texte commençant par « L'Atelier By : votre code de connexion », sans copie de
+  supervision). `GET /connexion-commune` (publique) → l'adresse de la page du cockpit (https seulement), « Se connecter avec
+  mon téléphone » de `LoginGate.tsx` (l'e-mail devient secondaire). Le cockpit revient par `acces/aller?vers=recrutement`
+  avec `?erp_ticket=` (une minute, un usage), échangé au chargement (`echangerTicket`, `App.tsx`) par `POST /erp/ticket` :
+  compte `crm_users` relié par `erp_compte_id` (colonne ajoutée), sinon par l'e-mail que la MATRICE porte (écrit par un
+  administrateur) s'il n'est relié à personne, sinon créé consultant ; le rôle d'un compte existant ne change pas. Session
+  PHP + `crm_erp` / `crm_erp_expire` : `crm_erp_session_valide()` (dans `crm_current_user`) la fait tomber à la fin des
+  24 h, si le compte est désactivé ou perd « Recrutement ». `telephone_seule` = 1 : `/login` et `/password/reset`
+  refusés (403), une session ouverte par mot de passe tombe. `/settings` → `portails` filtrés par la matrice ; 6e portail
+  `commercial` (`/commercial/` du cockpit).
+
 ## Recrutement → Commerciaux : postes reliés à un formulaire Meta (18 nov. 2026)
 
 - Client : « adapter le CRM pour le recrutement des consultants commerciaux : poste lié à un forms Meta — un commercial

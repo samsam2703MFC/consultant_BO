@@ -43,3 +43,12 @@ for c in app/api/cles.php app/franchise/api/cles.php; do
   if ! cmp -s app/crm/api/lib/cles.php "$c"; then echo "DIVERGENCE : $c diffère de app/crm/api/lib/cles.php — recopiez-le." >&2; exit 1; fi
 done
 echo "cles.php : 3 copies identiques."
+# La connexion commune des consultants (12/12/2026) : copie identique de shared/src/erp_connexion.php du dépôt du cockpit
+# (consultant_BO), vérifiée quand il est cloné à côté (../consultant_bo ou CONSULTANT_BO=<chemin>).
+BO="${CONSULTANT_BO:-../consultant_bo}"
+if [ -f "$BO/shared/src/erp_connexion.php" ]; then
+  if ! cmp -s app/crm/api/lib/erp_connexion.php "$BO/shared/src/erp_connexion.php"; then echo "DIVERGENCE : app/crm/api/lib/erp_connexion.php diffère de $BO/shared/src/erp_connexion.php — recopiez-le." >&2; exit 1; fi
+  echo "erp_connexion.php : copie identique à celle du cockpit."
+else
+  echo "erp_connexion.php : dépôt du cockpit absent, comparaison sautée."
+fi

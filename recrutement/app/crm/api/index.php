@@ -19,6 +19,7 @@ require __DIR__ . '/db.php';
 require_once __DIR__ . '/lib/cles.php';
 require_once __DIR__ . '/lib/traduction.php';
 require_once __DIR__ . '/lib/sms.php';
+require_once __DIR__ . '/lib/erp_connexion.php';   // La connexion commune des consultants (12/12/2026) : copie identique de celle du cockpit
 require_once __DIR__ . '/lib/meta_graph.php';
 require_once __DIR__ . '/lib/formulaires.php';
 require_once __DIR__ . '/lib/projets.php';
@@ -92,6 +93,7 @@ function crm_find_user(string $email): ?array
 function crm_current_user(): ?array
 {
     if (empty($_SESSION['crm_user_id'])) return null;
+    if (!crm_erp_session_valide()) return null;
     $st = db()->prepare('SELECT id, email, name, role FROM crm_users WHERE id = ? AND active = 1 LIMIT 1');
     $st->execute([(int) $_SESSION['crm_user_id']]);
     $u = $st->fetch();
@@ -125,6 +127,52 @@ function crm_admin_si_aucun(array $u): array
     }
     if ($promu[$id]) $u['role'] = 'admin';
     return $u;
+}
+
+/**
+ * La connexion commune (12/12/2026, lib/erp_connexion.php) : une session ouverte par le ticket du cockpit finit avec la
+ * session d'origine (24 h), et tombe dès que le compte est désactivé ou perd la case « Recrutement » de la matrice.
+ * Une session ouverte par e-mail + mot de passe tombe quand la matrice a retiré les anciennes connexions.
+ */
+function crm_erp_session_valide(): bool
+{
+    static $memo = null;
+    if ($memo !== null) return $memo;
+    if (empty($_SESSION['crm_erp'])) {
+        try { return $memo = !erpc_telephone_seule(db()); } catch (Throwable $e) { return $memo = true; }
+    }
+    if ((int) ($_SESSION['crm_erp_expire'] ?? 0) <= time()) return $memo = false;
+    try { return $memo = erpc_permis(erpc_compte(db(), (int) $_SESSION['crm_erp']), 'recrutement'); } catch (Throwable $e) { return $memo = false; }
+}
+
+/**
+ * Le compte du CRM d'un consultant de la matrice : celui déjà relié (erp_compte_id), sinon celui de l'e-mail que la matrice
+ * porte (écrit par un administrateur, jamais par la personne) s'il n'est relié à personne, sinon un compte créé
+ * (consultant, mot de passe inutilisable). Le rôle d'un compte existant ne change pas.
+ */
+function crm_compte_de_erp(array $c): ?array
+{
+    crm_colonnes_garanties('crm_users', ['erp_compte_id' => 'ADD COLUMN erp_compte_id INT NULL']);
+    $st = db()->prepare('SELECT id, email, name, role, active FROM crm_users WHERE erp_compte_id = ? LIMIT 1');
+    $st->execute([(int) $c['id']]);
+    $u = $st->fetch();
+    if (!$u && filter_var((string) $c['email'], FILTER_VALIDATE_EMAIL)) {
+        $st = db()->prepare('SELECT id, email, name, role, active FROM crm_users WHERE email = ? AND erp_compte_id IS NULL LIMIT 1');
+        $st->execute([strtolower((string) $c['email'])]);
+        $u = $st->fetch();
+        if ($u) db()->prepare('UPDATE crm_users SET erp_compte_id = ? WHERE id = ?')->execute([(int) $c['id'], (int) $u['id']]);
+    }
+    if (!$u) {
+        $email = filter_var((string) $c['email'], FILTER_VALIDATE_EMAIL) && !crm_find_user(strtolower((string) $c['email']))
+            ? strtolower((string) $c['email']) : 'tel' . preg_replace('/\D/', '', (string) $c['telephone']) . '@connexion.atelierby.invalid';
+        db()->prepare("INSERT INTO crm_users (name, email, password_hash, role, active, erp_compte_id) VALUES (?, ?, ?, 'consultant', 1, ?)")
+            ->execute([(string) $c['nom'], $email, password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT), (int) $c['id']]);
+        $st = db()->prepare('SELECT id, email, name, role, active FROM crm_users WHERE id = ?');
+        $st->execute([(int) db()->lastInsertId()]);
+        $u = $st->fetch();
+        audit_log('compte_cree_connexion_commune', 'user', (string) $u['email'], ['nom' => (string) $c['nom']]);
+    }
+    return $u ?: null;
 }
 
 /** Append a row to the access journal. Best-effort — never breaks the request. */
@@ -3737,6 +3785,7 @@ function crm_portails_de(string $cockpit, string $mar, string $tro): array
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => $origine ? $origine . '/formation/' : null],
         ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $pil],
         ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Troop et les agents des magasins',         'url' => $propre($tro) ?? ($origine ? $origine . '/trooper/' : null)],
+        ['cle' => 'commercial',  'nom' => 'Commercial',  'role' => 'Les commerciaux B2B sur le terrain',       'url' => $origine ? $origine . '/commercial/' : null],
     ];
 }
 
@@ -4082,7 +4131,13 @@ function settings_public(): array
         // Les portails du siège (12/12/2026) : la liste déroulante en tête du rail (Portails.tsx).
         'portails'         => (function () {
             try { require_once __DIR__ . '/lib/newsletters.php'; $c = nl_cockpit_base(); } catch (Throwable $e) { $c = ''; }
-            return crm_portails_de($c, (string) setting('mar_api_url'), (string) setting('tro_url'));
+            $ps = crm_portails_de($c, (string) setting('mar_api_url'), (string) setting('tro_url'));
+            // Connecté par la connexion commune : seulement les portails cochés dans la matrice des accès.
+            if (!empty($_SESSION['crm_erp'])) {
+                try { $compte = erpc_compte(db(), (int) $_SESSION['crm_erp']); } catch (Throwable $e) { $compte = null; }
+                $ps = array_values(array_filter($ps, static fn ($p) => erpc_permis($compte, (string) $p['cle'])));
+            }
+            return $ps;
         })(),
         // Bilan du dernier rattrapage horaire (null = jamais passé).
         'metaCronResult'   => (function () {
@@ -13216,6 +13271,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 try {
     /* --- auth endpoints (no session required) --- */
     if ($method === 'POST' && $path === '/login') {
+        if (erpc_telephone_seule(db())) out(['error' => 'telephone_seule', 'message' => 'Connectez-vous avec votre téléphone.'], 403);
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
         $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
         $pw = is_array($body) ? (string) ($body['password'] ?? '') : '';
@@ -13245,6 +13301,31 @@ try {
         $_SESSION = [];
         session_destroy();
         out(['ok' => true]);
+    }
+    // La connexion commune (12/12/2026) : l'adresse de la page de connexion du cockpit, qui revient ici par un ticket.
+    if ($method === 'GET' && $path === '/connexion-commune') {
+        try { require_once __DIR__ . '/lib/newsletters.php'; $cb = (string) nl_cockpit_base(); } catch (Throwable $e) { $cb = ''; }
+        $pil = crm_portails_de($cb, '', '')[3]['url'] ?? null;
+        out(['url' => $pil ? $pil . 'connexion/?retour=' . rawurlencode($pil . 'api/cockpit/acces/aller?vers=recrutement') : null,
+            'telephoneSeule' => erpc_telephone_seule(db())]);
+    }
+    // Le ticket d'une minute du cockpit (« aller vers Recrutement ») : la session du CRM, de même fin que celle d'origine.
+    if ($method === 'POST' && $path === '/erp/ticket') {
+        $b = body();
+        $e = erpc_ticket_echanger(db(), (string) ($b['ticket'] ?? ''));
+        if ($e === null) out(['error' => 'ticket'], 401);
+        if (!erpc_permis($e['compte'], 'recrutement')) out(['error' => 'portail', 'message' => 'Vous n’avez pas accès au Recrutement.'], 403);
+        $u = crm_compte_de_erp($e['compte']);
+        if (!$u || (int) $u['active'] !== 1) out(['error' => 'compte_inactif', 'message' => 'Votre compte du CRM est désactivé.'], 403);
+        session_regenerate_id(true);
+        $_SESSION['crm_auth'] = true;
+        $_SESSION['crm_user_id'] = (int) $u['id'];
+        $_SESSION['crm_erp'] = (int) $e['compte']['id'];
+        $_SESSION['crm_erp_expire'] = (int) $e['session_expire'];
+        db()->prepare('UPDATE crm_users SET last_login_at = NOW() WHERE id = ?')->execute([(int) $u['id']]);
+        crm_log((int) $u['id'], (string) $u['email'], 'success');
+        audit_log('login', 'user', (string) $u['email'], ['source' => 'telephone'], ['id' => (int) $u['id'], 'name' => $u['name'], 'email' => $u['email']]);
+        out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
     }
     if ($method === 'GET' && $path === '/session') {
         $u = crm_authenticated() ? crm_current_user() : null;
@@ -13295,6 +13376,7 @@ try {
 
     /* --- Mot de passe oublié : étape 2, code + nouveau mot de passe ------- */
     if ($method === 'POST' && $path === '/password/reset') {
+        if (erpc_telephone_seule(db())) out(['error' => 'telephone_seule'], 403);
         ensure_password_reset_schema();
         $body = json_decode(file_get_contents('php://input') ?: 'null', true);
         $email = is_array($body) ? strtolower(trim((string) ($body['email'] ?? ''))) : '';
@@ -13558,6 +13640,17 @@ try {
     // Le Compte de résultat réseau (7 nov. 2026, client : « le CRM fait foi ; dans le Cockpit, c'est pour voir si le
     // franchisé est dans les clous ») : la structure ET les % du référentiel d'implantation (`impl_pnl`, sinon le défaut),
     // lus par Budget › Paramètres › Répartition des charges du Pilotage. Lecture seule, jeton de service.
+    // La connexion commune (12/12/2026) : le cockpit fait partir ici, par SMSAPI, le SMS de connexion d'un consultant.
+    // Jeton de service ; seulement un texte de connexion (jamais un autre SMS), sans copie de supervision.
+    if ($method === 'POST' && $path === '/v1/integration/recrutement/sms-connexion') {
+        if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
+        $b = body();
+        $tel = erpc_telephone((string) ($b['telephone'] ?? ''));
+        $texte = (string) ($b['texte'] ?? '');
+        if ($tel === '' || !str_starts_with($texte, "L'Atelier By : votre code de connexion") || mb_strlen($texte) > 300) out(['error' => 'refuse'], 422);
+        $r = sms_api_send($tel, $texte);
+        out(['ok' => !empty($r['ok']), 'error' => empty($r['ok']) ? (string) ($r['error'] ?? 'sms') : null], empty($r['ok']) ? 502 : 200);
+    }
     if ($method === 'GET' && $path === '/v1/integration/recrutement/compte-resultat') {
         if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
         ensure_crm_loc_schema();

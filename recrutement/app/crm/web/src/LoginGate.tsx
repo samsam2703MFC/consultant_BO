@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { login, requestPasswordCode, resetPassword, type CrmUser } from './api'
+import { useEffect, useState } from 'react'
+import { login, lireConnexionCommune, requestPasswordCode, resetPassword, type CrmUser } from './api'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
@@ -25,6 +25,9 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [info, setInfo] = useState('')
+  // La connexion commune des consultants (12/12/2026) : le téléphone et un SMS, par la page du cockpit, qui revient ici.
+  const [commune, setCommune] = useState<{ url: string | null; telephoneSeule: boolean } | null>(null)
+  useEffect(() => { lireConnexionCommune().then(setCommune) }, [])
 
   const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -83,14 +86,25 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
           <h1 style={{ fontWeight: 400, fontSize: '26px', letterSpacing: '-.02em', margin: '10px 0 0' }}>{title}</h1>
         </div>
 
-        {mode === 'login' && (
+        {mode === 'login' && commune?.url && (
+          <div style={{ ...card, marginBottom: 14 }}>
+            <a href={commune.url} style={{ ...cta, display: 'block', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}>Se connecter avec mon téléphone</a>
+            <div style={{ fontSize: '12px', color: '#7A736A', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>Un SMS, et vos portails : Recrutement, Formation, Pilotage…</div>
+          </div>
+        )}
+
+        {mode === 'login' && commune?.telephoneSeule && !commune.url && (
+          <div style={{ ...card, fontSize: '13px', color: '#B3261E' }}>La connexion par e-mail est retirée : l’adresse de la connexion commune est inconnue. Prévenez un administrateur.</div>
+        )}
+
+        {mode === 'login' && !commune?.telephoneSeule && (
           <form onSubmit={submitLogin} style={card}>
             <label htmlFor="crm-email" style={label}>E-mail</label>
             <input id="crm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" placeholder="vous@latelierby.be" style={{ ...input, marginBottom: 16 }} />
             <label htmlFor="crm-pw" style={label}>Mot de passe</label>
             <input id="crm-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" style={{ ...input, border: '1px solid ' + (err ? 'rgba(141,29,44,.5)' : 'rgba(34,34,34,.12)'), marginBottom: err ? 10 : 20 }} />
             {err && errLine}
-            <button type="submit" disabled={busy} style={cta}>{busy ? 'Connexion…' : 'Se connecter'}</button>
+            <button type="submit" disabled={busy} style={commune?.url ? { ...cta, background: '#fff', color: '#5C5852', border: '1px solid #E6E0D8' } : cta}>{busy ? 'Connexion…' : commune?.url ? 'Se connecter par e-mail' : 'Se connecter'}</button>
             <div style={{ textAlign: 'center', marginTop: 16 }}>
               <button type="button" onClick={() => switchMode('ask')} style={linkBtn}>Mot de passe oublié ?</button>
             </div>

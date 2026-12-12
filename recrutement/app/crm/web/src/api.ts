@@ -50,6 +50,29 @@ export async function getSession(): Promise<Session> {
   }
 }
 
+/**
+ * La connexion commune des consultants (12/12/2026) : le ticket d'une minute que le cockpit pose sur l'adresse
+ * (?erp_ticket=…) en ouvrant le Recrutement, échangé contre la session du CRM. Rend le consultant, ou null.
+ */
+export async function echangerTicket(ticket: string): Promise<CrmUser | null> {
+  try {
+    const r = await fetch(`${BASE}/erp/ticket`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket }) })
+    if (!r.ok) return null
+    oublierRevision()
+    const d = await r.json()
+    return (d && d.user) || null
+  } catch { return null }
+}
+
+/** L'adresse de la page de connexion commune (cockpit), et si l'e-mail + mot de passe est encore accepté. */
+export async function lireConnexionCommune(): Promise<{ url: string | null; telephoneSeule: boolean }> {
+  try {
+    const r = await fetch(`${BASE}/connexion-commune`, { credentials: 'include' })
+    const d = r.ok ? await r.json() : null
+    return { url: typeof d?.url === 'string' ? d.url : null, telephoneSeule: !!d?.telephoneSeule }
+  } catch { return { url: null, telephoneSeule: false } }
+}
+
 /** Sign in with a consultant account. Returns the user on success, null otherwise. */
 export async function login(email: string, password: string): Promise<CrmUser | null> {
   try {
