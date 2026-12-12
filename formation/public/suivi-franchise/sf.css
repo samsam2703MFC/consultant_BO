@@ -196,7 +196,7 @@ button.sf-chk:focus-visible, .sf-cs-x:focus-visible { outline: 2px solid var(--a
 .sf-cs-c { flex: 0 0 auto; display: flex; justify-content: flex-end; }
 .sf-cs-c--req { width: 58px; }
 .sf-cs-c--auto { width: 44px; }
-.sf-pil { padding: 1px 6px; border-radius: 4px; background: var(--chip); color: var(--muted-2); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.sf-pil { padding: 1px 6px; border-radius: 6px; background: var(--chip); color: var(--muted-2); font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .sf-pil--req { background: rgba(141, 29, 44, .08); color: var(--accent); }
 .sf-pil--auto { background: rgba(63, 122, 82, .12); color: var(--green); }
 .sf-cs-x { flex: 0 0 18px; width: 18px; padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; cursor: pointer; }
@@ -245,6 +245,7 @@ span.sf-cs-x { cursor: default; }
 .sf-ap-tete { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
 .sf-ap-chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .sf-ap-chk input { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--accent); }
+.sf-ap-al[hidden] { display: none; }
 .sf-ap-al { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; padding: 8px 10px; border-radius: 8px; background: var(--prize-soft); color: var(--prize-ink); font-size: 12px; }
 .sf-ap-objet { margin-bottom: 6px; font-size: 12.5px; }
 .sf-ap-rendu { display: block; width: 100%; height: 300px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }

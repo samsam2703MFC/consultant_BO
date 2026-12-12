@@ -16,7 +16,7 @@
   const $ = id => document.getElementById(id);
 
   let S = null;   // l'écran affiché : {id, v (la vue), fil, crmErreur, cd (le projet du countdown), cdErr, fo ({blocs, cand}), foErr,
-                  // compose (email · sms · note), br (le brouillon du fil), res (les résumés en saisie), filTout}
+                  // compose (email · sms · note), br (un brouillon du fil par canal), res (les résumés en saisie), filTout}
 
   /* --- petites règles ------------------------------------------------------------------------------------------- */
   /** Minuscules, sans accents. */
@@ -138,9 +138,12 @@
       const c = parN[b.n] || {};
       const pre = b.phase === 'pre';
       const fait = pre ? !manque.has(b.n) : !!c.valideLe;
-      const etat = fait ? 'is-ok' : pre ? 'is-aval' : '';
+      // or : validé par le formateur, mais pas encore compté (une compétence bloquante d'avant l'ouverture à revoir) ;
+      // un bloc pas encore touché reste neutre (la maquette).
+      const aval = !fait && pre && !!c.valideLe;
+      const etat = fait ? 'is-ok' : aval ? 'is-aval' : '';
       const titre = `Bloc ${b.n} · ${b.titre}` + (c.formateur ? ` · ${c.formateur}` : '')
-        + (c.valideLe ? ` · validé le ${SF.fD(c.valideLe)}` : pre ? ' · à valider avant l’ouverture' : '');
+        + (c.valideLe ? ` · validé le ${SF.fD(c.valideLe)}` + (aval ? ', compétence bloquante à revoir' : '') : pre ? ' · à valider avant l’ouverture' : '');
       return `<span class="sf-bloc ${etat}" title="${esc(titre)}">${b.n}</span>`;
     }).join('');
     return `<div class="sf-d-sec"><div class="sf-h3">Les blocs de formation <i>${esc(pluriel((fo.blocs || []).length, 'bloc', 'blocs'))}</i></div>`
@@ -248,15 +251,15 @@
     const b = (k, l, raison) => `<button type="button" class="btn btn--sm${S.compose === k ? ' is-on' : ''}" data-a="compose" data-k="${k}"${raison ? ` disabled title="${esc(raison)}"` : ''}>${l}</button>`;
     let form = '';
     if (S.compose === 'email') {
-      form = `<div class="sf-compose"><input type="text" id="sf-c-objet" placeholder="Objet" aria-label="Objet" maxlength="190" value="${esc(S.br.objet)}">`
-        + `<textarea id="sf-c-texte" rows="6" placeholder="Votre message à ${esc(d.email)}" aria-label="Message">${esc(S.br.texte)}</textarea>`
+      form = `<div class="sf-compose"><input type="text" id="sf-c-objet" placeholder="Objet" aria-label="Objet" maxlength="190" value="${esc(S.br.email.objet)}">`
+        + `<textarea id="sf-c-texte" rows="6" placeholder="Votre message à ${esc(d.email)}" aria-label="Message">${esc(S.br.email.texte)}</textarea>`
         + '<div class="sf-compose-b"><button type="button" class="btn btn--sm" data-a="compose" data-k="">Annuler</button><button type="button" class="btn btn--sm" data-a="envoyer">Envoyer l’e-mail</button></div></div>';
     } else if (S.compose === 'sms') {
-      form = `<div class="sf-compose"><textarea id="sf-c-texte" rows="4" placeholder="Votre SMS au ${esc(num)}" aria-label="SMS">${esc(S.br.texte)}</textarea>`
-        + `<div class="sf-compose-b"><span class="sf-petit sf-mut" id="sf-c-compte">${esc(compteSms(S.br.texte))}</span><span class="sf-d-esp"></span>`
+      form = `<div class="sf-compose"><textarea id="sf-c-texte" rows="4" placeholder="Votre SMS au ${esc(num)}" aria-label="SMS">${esc(S.br.sms.texte)}</textarea>`
+        + `<div class="sf-compose-b"><span class="sf-petit sf-mut" id="sf-c-compte">${esc(compteSms(S.br.sms.texte))}</span><span class="sf-d-esp"></span>`
         + '<button type="button" class="btn btn--sm" data-a="compose" data-k="">Annuler</button><button type="button" class="btn btn--sm" data-a="envoyer">Envoyer le SMS</button></div></div>';
     } else if (S.compose === 'note') {
-      form = `<div class="sf-compose"><textarea id="sf-c-texte" rows="3" placeholder="Une note pour l’équipe" aria-label="Note">${esc(S.br.texte)}</textarea>`
+      form = `<div class="sf-compose"><textarea id="sf-c-texte" rows="3" placeholder="Une note pour l’équipe" aria-label="Note">${esc(S.br.note.texte)}</textarea>`
         + '<div class="sf-compose-b"><button type="button" class="btn btn--sm" data-a="compose" data-k="">Annuler</button><button type="button" class="btn btn--sm" data-a="envoyer">Ajouter la note</button></div></div>';
     }
     return `<div class="sf-compose-bar">${b('email', 'E-mail', raisonMail)}${b('sms', 'SMS', raisonSms)}${b('note', 'Note', '')}</div>${form}`;
@@ -368,11 +371,22 @@
     if (!r.filPartiel) S.crmErreur = r.crmErreur || null;
   }
   /** Un refus d'un geste : le dossier a changé ⇒ relu ; sinon le message. */
+  // Les codes de refus du serveur, dits en clair.
+  const REFUS = {
+    vers: 'Cette étape ne précède pas l’étape en cours.', motif: 'Le motif de l’arrêt manque.', case: 'Cette case n’existe plus à cette étape.',
+    date: 'Date illisible ou à venir.', auto: 'Cette case se coche d’elle-même : elle ne se retire pas d’ici.', mot: 'Le résumé est vide.',
+    texte: 'Le message est vide.', mobile: 'Ce numéro ne reçoit pas de SMS.', email: 'Aucune adresse e-mail au dossier.', canal: 'Canal d’envoi inconnu.',
+    bloque: 'L’étape ne se valide pas encore.', arrete: 'Le parcours est arrêté.', abouti: 'Le parcours est abouti.', ouvert: 'Le parcours est déjà ouvert.',
+    etape: 'Le dossier a changé entre-temps.', introuvable: 'Ce dossier n’existe plus.', sans_smtp: 'L’e-mail n’est pas connecté : rien n’est parti.',
+    adresse: 'Adresse e-mail illisible.', formateur: 'Formateur inconnu.', bloc: 'Bloc inconnu.',
+  };
+  const dire = e => REFUS[e && e.code] || (e && e.message) || String(e);
   function refus(e) {
-    if (e.status === 409 && e.code === 'etape') { SF.toast('Le dossier a changé entre-temps : il est relu.', true); recharger(); return; }
-    if (e.status === 409 && (e.code === 'arrete' || e.code === 'abouti' || e.code === 'ouvert')) { SF.toast('Le dossier a changé entre-temps (' + e.code + ') : il est relu.', true); recharger(); return; }
-    if (e.status === 422 && e.code === 'bloque') { SF.toast(e.data && e.data.raison ? e.data.raison : 'L’étape ne se valide pas encore.', true); recharger(); return; }
-    SF.toast(e.message || String(e), true);
+    if (e.status === 409 && ['etape', 'arrete', 'abouti', 'ouvert'].includes(e.code)) {
+      SF.toast(e.code === 'etape' ? 'Le dossier a changé entre-temps : il est relu.' : REFUS[e.code] + ' Le dossier est relu.', true); recharger(); return;
+    }
+    if (e.status === 422 && e.code === 'bloque') { SF.toast(e.data && e.data.raison ? e.data.raison : REFUS.bloque, true); recharger(); return; }
+    SF.toast(dire(e), true);
   }
   /** Un geste sur l'étape (rend la vue) ; le bouton attend. */
   function geste(b, methode, chemin, corps, ok) {
@@ -496,7 +510,7 @@
     const m = r.envoi && r.envoi.mail;
     const s = r.envoi && r.envoi.sms;
     const suiv = r.suivante;
-    const E = { mailMod: false, smsMod: false };
+    const E = { mailMod: false, smsMod: false };   // « ✎ Modifier » ouvert (pas encore une retouche : il faut changer le texte)
     const langue = l => LANGUES[l] || l;
     const blocMail = () => {
       if (!suiv) return '';
@@ -508,6 +522,7 @@
       return `<section class="sf-ap-bloc"><div class="sf-ap-tete"><label class="sf-ap-chk"><input type="checkbox" id="ap-mail"> Envoyer l’e-mail</label>`
         + `<span class="sf-petit sf-mut">à ${esc(m.a)}</span><span class="sf-d-esp"></span><button type="button" class="linklike" id="ap-mail-mod">✎ Modifier</button></div>`
         + (alertes.length ? `<div class="sf-ap-al" id="ap-mail-al">${alertes.map(a => `<div>${a}</div>`).join('')}</div>` : '')
+        + '<div class="sf-ap-al" id="ap-mail-trous" hidden></div>'
         + `<div id="ap-mail-vue"><div class="sf-ap-objet"><span class="sf-mut">Objet :</span> ${esc(m.objet)}</div>`
         + `<iframe class="sf-ap-rendu" sandbox="" title="Rendu de l’e-mail" srcdoc="${esc(m.html || '')}"></iframe></div>`
         + `<div id="ap-mail-ed" hidden>${champ('ap-objet', 'Objet', `<input type="text" id="ap-objet" value="${esc(m.objet)}" maxlength="190">`)}`
@@ -524,6 +539,7 @@
       return `<section class="sf-ap-bloc"><div class="sf-ap-tete"><label class="sf-ap-chk"><input type="checkbox" id="ap-sms"> Envoyer le SMS</label>`
         + `<span class="sf-petit sf-mut">au ${esc(s.a)}</span><span class="sf-d-esp"></span>${s.mobile ? '<button type="button" class="linklike" id="ap-sms-mod">✎ Modifier</button>' : ''}</div>`
         + (alertes.length ? `<div class="sf-ap-al">${alertes.map(a => `<div>${a}</div>`).join('')}</div>` : '')
+        + '<div class="sf-ap-al" id="ap-sms-trous" hidden></div>'
         + `<div class="sf-bulle is-out sf-ap-sms" id="ap-sms-vue"><div class="sf-bulle-t">${esc(s.texte)}</div></div>`
         + `<div id="ap-sms-ed" hidden><textarea id="ap-smstexte" rows="4" aria-label="Texte du SMS">${esc(s.texte)}</textarea></div>`
         + `<div class="sf-petit sf-mut" id="ap-sms-compte">${esc(compteSms(s.texte))}</div></section>`;
@@ -531,22 +547,25 @@
     const corps = suiv
       ? `<div class="sf-ap"><p class="sf-petit sf-mut sf-ap-suite">Le dossier passe à l’étape ${suiv.i + 1} · « ${esc(suiv.nom)} ».</p>${blocMail()}${blocSms()}</div>`
       : '<div class="sf-ap"><p class="sf-question">Dernière étape : le parcours sera clôturé (abouti). Rien n’est envoyé.</p></div>';
-    const peutMail = () => !!m && (m.traduit || E.mailMod) && (!(m.manques || []).length || E.mailMod);
-    const peutSms = () => !!s && s.mobile && (s.traduit || E.smsMod) && (!(s.manques || []).length || E.smsMod);
+    // Une retouche = le texte diffère VRAIMENT du composé (la règle du serveur) : « ✎ Modifier » sans rien changer ne
+    // fait pas partir un e-mail non traduit ou à trous. Un texte retouché part tel quel (Ruling 6).
+    const val = (f, sel) => { const el = f.el.querySelector(sel); return el ? el.value.trim() : ''; };
+    const mailRetouche = f => E.mailMod && !!val(f, '#ap-objet') && !!val(f, '#ap-texte')
+      && (val(f, '#ap-objet') !== String(m.objet).trim() || val(f, '#ap-texte') !== String(m.texte).trim());
+    const smsRetouche = f => E.smsMod && !!val(f, '#ap-smstexte') && val(f, '#ap-smstexte') !== String(s.texte).trim();
+    // Avec « ✎ Modifier » ouvert, ce sont les champs qui partent : vides, rien ne part.
+    const peutMail = f => !!m && (E.mailMod ? !!val(f, '#ap-objet') && !!val(f, '#ap-texte') : true)
+      && ((m.traduit && !(m.manques || []).length) || mailRetouche(f));
+    const peutSms = f => !!s && s.mobile && (E.smsMod ? !!val(f, '#ap-smstexte') : true) && ((s.traduit && !(s.manques || []).length) || smsRetouche(f));
     const envoyerMail = f => !!f.el.querySelector('#ap-mail') && f.el.querySelector('#ap-mail').checked;
     const envoyerSms = f => !!f.el.querySelector('#ap-sms') && f.el.querySelector('#ap-sms').checked;
     const partir = (f, avec) => {
-      const corps2 = { etape: c.i, mail: avec && envoyerMail(f), sms: avec && envoyerSms(f) };
-      if (avec && corps2.mail && E.mailMod) {
-        corps2.objet = f.el.querySelector('#ap-objet').value.trim();
-        corps2.texte = f.el.querySelector('#ap-texte').value.trim();
-        if (!corps2.objet || !corps2.texte) { SF.toast('L’objet et le texte de l’e-mail sont exigés.', true); return; }
-      }
-      if (avec && corps2.sms && E.smsMod) {
-        corps2.smsTexte = f.el.querySelector('#ap-smstexte').value.trim();
-        if (!corps2.smsTexte) { SF.toast('Le texte du SMS est vide.', true); return; }
-      }
-      if (avec && !corps2.mail && !corps2.sms) { SF.toast('Rien n’est coché : utilisez « Valider sans envoi ».', true); return; }
+      const corps2 = { etape: c.i, mail: avec && envoyerMail(f) && peutMail(f), sms: avec && envoyerSms(f) && peutSms(f) };
+      if (corps2.mail && mailRetouche(f)) { corps2.objet = val(f, '#ap-objet'); corps2.texte = val(f, '#ap-texte'); }
+      if (corps2.sms && smsRetouche(f)) corps2.smsTexte = val(f, '#ap-smstexte');
+      if (avec && !corps2.mail && !corps2.sms) { SF.toast('Rien ne peut partir : utilisez « Valider sans envoi ».', true); return; }
+      // Pendant l'envoi, aucun autre bouton de la fenêtre (ni « Annuler », ni l'autre validation).
+      f.el.querySelectorAll('.modal__actions .btn').forEach(x => { x.disabled = true; });
       const gen = SF.gen();
       return SF.api('POST', apiId() + '/valider', corps2).then(res => {
         f.fermer();
@@ -564,22 +583,40 @@
     // Les cases : cochées quand l'envoi est possible, grisées sinon (la raison en title).
     const caseMail = f.el.querySelector('#ap-mail');
     const caseSms = f.el.querySelector('#ap-sms');
+    // Un « {…} » resté dans un texte retouché : dit, sans empêcher l'envoi.
+    const trous = t => [...new Set((String(t).match(/\{[a-z_]+\}/g) || []))];
+    const signaler = (sel, liste, quoi) => {
+      const el = f.el.querySelector(sel);
+      if (!el) return;
+      el.hidden = !liste.length;
+      el.innerHTML = liste.length ? `<div>${ICO_ALERTE}Variables restées entre accolades : ${esc(liste.join(', '))} — ${quoi} part tel quel.</div>` : '';
+    };
+    // Une case devient cochée quand l'envoi devient possible, décochée quand il ne l'est plus.
+    const regler = (box, peut, raison) => {
+      if (!box) return;
+      const avant = !box.disabled;
+      box.disabled = !peut;
+      if (!peut) box.checked = false; else if (!avant) box.checked = true;
+      box.closest('label').title = peut ? '' : raison;
+    };
     const etat = () => {
-      if (caseMail) { caseMail.disabled = !peutMail(); caseMail.closest('label').title = caseMail.disabled ? 'L’e-mail ne peut pas partir tel quel : modifiez-le.' : ''; }
-      if (caseSms) { caseSms.disabled = !peutSms(); caseSms.closest('label').title = caseSms.disabled ? (s && !s.mobile ? 'Numéro fixe.' : 'Le SMS ne peut pas partir tel quel : modifiez-le.') : ''; }
+      regler(caseMail, m && peutMail(f), 'L’e-mail ne peut pas partir tel quel : modifiez-le.');
+      regler(caseSms, s && peutSms(f), s && !s.mobile ? 'Numéro fixe.' : 'Le SMS ne peut pas partir tel quel : modifiez-le.');
+      if (m) signaler('#ap-mail-trous', mailRetouche(f) ? trous(val(f, '#ap-objet') + ' ' + val(f, '#ap-texte')) : [], 'l’e-mail');
+      if (s) signaler('#ap-sms-trous', smsRetouche(f) ? trous(val(f, '#ap-smstexte')) : [], 'le SMS');
       const prim = f.el.querySelector('.modal__actions .btn--primary');
       if (prim && suiv) prim.disabled = !(caseMail && caseMail.checked) && !(caseSms && caseSms.checked);
     };
-    if (caseMail) caseMail.checked = peutMail();
-    if (caseSms) caseSms.checked = peutSms();
+    if (caseMail) { caseMail.disabled = true; caseMail.checked = false; }
+    if (caseSms) { caseSms.disabled = true; caseSms.checked = false; }
     [caseMail, caseSms].forEach(x => x && x.addEventListener('change', etat));
+    ['#ap-objet', '#ap-texte', '#ap-smstexte'].forEach(sel => { const el = f.el.querySelector(sel); if (el) el.addEventListener('input', etat); });
     const modMail = f.el.querySelector('#ap-mail-mod');
     if (modMail) modMail.addEventListener('click', () => {
       E.mailMod = true;
       f.el.querySelector('#ap-mail-vue').hidden = true;
       f.el.querySelector('#ap-mail-ed').hidden = false;
       modMail.hidden = true;
-      caseMail.checked = true;
       etat();
       f.el.querySelector('#ap-texte').focus();
     });
@@ -589,7 +626,6 @@
       f.el.querySelector('#ap-sms-vue').hidden = true;
       f.el.querySelector('#ap-sms-ed').hidden = false;
       modSms.hidden = true;
-      caseSms.checked = true;
       etat();
       f.el.querySelector('#ap-smstexte').focus();
     });
@@ -613,8 +649,8 @@
 
   /* --- le fil : écrire ------------------------------------------------------------------------------------------- */
   function compose(b) {
+    if (!b.dataset.k && S.compose) S.br[S.compose] = { objet: '', texte: '' };   // « Annuler » : le brouillon de ce canal part
     S.compose = b.dataset.k || null;
-    if (!S.compose) S.br = { objet: '', texte: '' };   // « Annuler » : le brouillon part
     maj('fil');
     const t = $('sf-c-objet') || $('sf-c-texte');
     if (t) t.focus();
@@ -637,11 +673,11 @@
       if (!SF.encore(g)) return;
       appliquerFil(r);
       S.compose = null;
-      S.br = { objet: '', texte: '' };
+      S.br[corps.canal] = { objet: '', texte: '' };
       maj('fil');
       SF.toast(r.envoi === 'echec' ? (corps.canal === 'sms' ? 'SMS non parti : la raison est au fil.' : 'E-mail non parti : la raison est au fil.')
         : corps.canal === 'note' ? 'Note ajoutée.' : corps.canal === 'sms' ? 'SMS parti.' : 'E-mail parti.', r.envoi === 'echec');
-    }, e => { if (b.isConnected) { b.disabled = false; b.classList.remove('is-busy'); } SF.toast(e.code === 'mobile' ? 'Ce numéro ne reçoit pas de SMS.' : e.message, true); });
+    }, e => { if (b.isConnected) { b.disabled = false; b.classList.remove('is-busy'); } SF.toast(dire(e), true); });
   }
 
   /* --- l'application, les formateurs ------------------------------------------------------------------------------- */
@@ -684,7 +720,7 @@
           const dit = [mail ? 'e-mail : ' + (r.mail === 'ok' ? 'parti' : 'non parti (' + (r.mail || 'échec') + ')') : '', sms ? 'SMS : ' + (r.sms === 'ok' ? 'parti' : 'non parti (' + (r.sms || 'échec') + ')') : ''].filter(Boolean);
           SF.toast('Accès — ' + dit.join(' · ') + (r.avertissement ? ' · ' + r.avertissement : ''), (mail && r.mail !== 'ok') || (sms && r.sms !== 'ok'));
           relireFil();
-        });
+        }, e => { throw new Error(dire(e)); });
       } }],
     });
     return f;
@@ -699,7 +735,7 @@
       return lireFormation(st).then(() => { if (SF.encore(g)) maj('form'); });
     }, e => {
       if (b.isConnected) { b.disabled = false; b.classList.remove('is-busy'); }
-      SF.toast(e.code === 'sans_smtp' ? 'L’e-mail n’est pas connecté : le lien n’est pas parti.' : e.code === 'adresse' ? 'Adresse e-mail du formateur illisible.' : e.message, true);
+      SF.toast(e.code === 'sans_smtp' ? 'L’e-mail n’est pas connecté : le lien n’est pas parti.' : e.code === 'adresse' ? 'Adresse e-mail du formateur illisible.' : dire(e), true);
     });
   }
   function relireFil() {
@@ -726,9 +762,9 @@
     if (!S || !e.target.closest || !e.target.closest('.sf-d')) return;
     const t = e.target;
     if (t.dataset.resume) S.res[t.dataset.resume] = t.value;
-    else if (t.id === 'sf-c-objet') S.br.objet = t.value;
-    else if (t.id === 'sf-c-texte') {
-      S.br.texte = t.value;
+    else if (t.id === 'sf-c-objet' && S.compose) S.br[S.compose].objet = t.value;
+    else if (t.id === 'sf-c-texte' && S.compose) {
+      S.br[S.compose].texte = t.value;
       const c = $('sf-c-compte');
       if (c) c.textContent = compteSms(t.value);
     }
@@ -740,7 +776,7 @@
     const g = SF.gen();
     return SF.api('GET', '/dossiers/' + id).then(v => {
       if (!SF.encore(g)) return;
-      S = { id, v, fil: [], cd: null, cdErr: null, fo: null, foErr: null, compose: null, br: { objet: '', texte: '' }, res: {}, filTout: false, crmErreur: null };
+      S = { id, v, fil: [], cd: null, cdErr: null, fo: null, foErr: null, compose: null, br: { email: { objet: '', texte: '' }, sms: { objet: '', texte: '' }, note: { objet: '', texte: '' } }, res: {}, filTout: false, crmErreur: null };
       appliquer(v);
       return Promise.all([lireCountdown(S), lireFormation(S)]).then(() => {
         if (!SF.encore(g)) return;

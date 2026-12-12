@@ -1269,6 +1269,13 @@ $GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => true]; sfRoute('POST', "$u/valide
 $v('bloqué : l’aperçu aussi ⇒ 422', http_response_code() === 422); http_response_code(200);
 // NL, étape 1 cochée : un texte retouché part même sans traduction (et un échec du serveur d'e-mail est dit) ; le SMS sans texte retouché ne part pas
 $GLOBALS['CORPS'] = ['etape' => 1, 'k' => 'f', 'fait' => true]; sfRoute('PUT', "$un/cases");
+// « retouché » à l'identique (« ✎ Modifier » sans rien changer) : ce n'est pas une retouche ⇒ non traduit, rien ne part
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => true]; $apNl = sfRoute('POST', "$un/valider");
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true, 'objet' => $apNl['envoi']['mail']['objet'] . ' ', 'texte' => $apNl['envoi']['mail']['texte'] . "\n",
+    'smsTexte' => $apNl['envoi']['sms']['texte']]; $r = sfRoute('POST', "$un/valider");
+$v('NL : objet et texte identiques au composé ⇒ non traduit, rien parti', ($r['envois'] ?? null) === ['mail' => 'non_traduit', 'sms' => 'non_traduit'] && $envois() === 2
+    && (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND canal <> 'note'", [$idNl])['n'] === 0, json_encode($r['envois'] ?? $r));
+Db::exec('UPDATE for_sf_dossiers SET etape_idx = 1 WHERE id = ?', [$idNl]);
 Smtp::$ok = false;
 $GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true, 'objet' => 'Testdag', 'texte' => "Beste Nele,\n\nTot binnenkort."]; $r = sfRoute('POST', "$un/valider");
 $mn = end(Smtp::$envoyes);
@@ -1290,11 +1297,17 @@ Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, vil
 $idSo = (int) Db::pdo()->lastInsertId();
 $us = '/formation/suivi-franchise/dossiers/' . $idSo;
 $filSo = static fn (): int => (int) Db::row("SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND canal <> 'note'", [$idSo])['n'];
-$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => true]; $r = sfRoute('POST', "$us/valider");
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => true]; $r = sfRoute('POST', "$us/valider"); $apSo = $r;
 $v('trous : l’aperçu les nomme (e-mail et SMS)', $r['envoi']['mail']['manques'] === ['ouverture'] && $r['envoi']['sms']['manques'] === ['ouverture'], json_encode($r['envoi'] ?? $r));
 $n0 = $envois();
 $GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true]; $r = sfRoute('POST', "$us/valider");
 $v('trous : composé ⇒ manques, rien parti ni au fil, l’étape avance', $r['dossier']['etapeIdx'] === 2 && $r['envois'] === ['mail' => 'manques', 'sms' => 'manques'] && $envois() === $n0 && $filSo() === 0, json_encode($r['envois'] ?? $r));
+Db::exec('UPDATE for_sf_dossiers SET etape_idx = 1 WHERE id = ?', [$idSo]);
+$GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true, 'objet' => $apSo['envoi']['mail']['objet'], 'texte' => $apSo['envoi']['mail']['texte'],
+    'smsTexte' => ' ' . $apSo['envoi']['sms']['texte']];
+$r = sfRoute('POST', "$us/valider");
+$v('trous : objet, texte et SMS identiques au composé ⇒ manques, rien parti ni au fil', ($r['envois'] ?? null) === ['mail' => 'manques', 'sms' => 'manques'] && $envois() === $n0 && $filSo() === 0,
+    json_encode($r['envois'] ?? $r));
 Db::exec('UPDATE for_sf_dossiers SET etape_idx = 1 WHERE id = ?', [$idSo]);
 $GLOBALS['CORPS'] = ['etape' => 1, 'apercu' => false, 'mail' => true, 'sms' => true, 'objet' => 'Journée test', 'texte' => "Bonjour Sophie,\n\nDate : {ouverture}.", 'smsTexte' => 'Journée test le {ouverture}.'];
 $r = sfRoute('POST', "$us/valider");

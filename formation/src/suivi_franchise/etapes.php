@@ -766,7 +766,8 @@ function sf_composer(array $dossier, int $vers, bool $ia = true): array
  * d'envoyé), refus 422 `bloque` + `raison` si l'étape ne se valide pas encore. `apercu` : ce qui partirait ; sinon, sous
  * verrou, la date de validation, l'étape suivante (ou « abouti » à la dernière), puis — après la validation — l'e-mail et
  * le SMS de l'étape suivante, chacun seulement s'il est demandé et possible (SMS : un mobile, sinon `fixe`). Un e-mail
- * retouché = objet ET texte fournis, un SMS retouché = `smsTexte` fourni : il part tel quel. Un texte composé non traduit ne
+ * retouché = objet ET texte fournis dont l'un diffère du composé, un SMS retouché = `smsTexte` fourni et différent du
+ * composé : il part tel quel (un texte identique au composé n'est pas une retouche). Un texte composé non traduit ne
  * part pas (`non_traduit`), ni un texte composé qui a des trous (`manques` : rien au fil, l'étape avance quand même).
  * Rend la vue + `envois` {mail, sms : envoye · echec · non · non_traduit · manques · fixe (SMS)} + `crm` (le CRM a suivi
  * l'« abouti » ; vrai hors de la dernière étape : rien à lui dire).
@@ -826,7 +827,9 @@ function sf_geste_valider(int $id, array $b): array
             $m = $envoi['mail'];
             if ($veutMail && $m !== null) {
                 $objet = $texteFourni('objet'); $texte = $texteFourni('texte');
-                $retouche = $objet !== '' && $texte !== '';
+                // Retouché = objet ET texte fournis, et l'un des deux diffère vraiment du composé (« ✎ Modifier » sans rien
+                // changer n'est pas une retouche : un e-mail non traduit ou à trous ne part pas pour autant).
+                $retouche = $objet !== '' && $texte !== '' && ($objet !== trim((string) $m['objet']) || $texte !== trim((string) $m['texte']));
                 if (!$m['traduit'] && !$retouche) { $envois['mail'] = 'non_traduit'; }
                 elseif (!$retouche && $m['manques'] !== []) { $envois['mail'] = 'manques'; }
                 else {
@@ -849,6 +852,7 @@ function sf_geste_valider(int $id, array $b): array
             if ($veutSms && $s !== null && !$s['mobile']) { $envois['sms'] = 'fixe'; }
             elseif ($veutSms && $s !== null) {
                 $texte = $texteFourni('smsTexte');
+                if ($texte === trim((string) $s['texte'])) { $texte = ''; }   // identique au composé : pas une retouche
                 if (!$s['traduit'] && $texte === '') { $envois['sms'] = 'non_traduit'; }
                 elseif ($texte === '' && $s['manques'] !== []) { $envois['sms'] = 'manques'; }
                 else {
