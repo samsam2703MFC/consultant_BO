@@ -48,7 +48,13 @@ foreach ($CIBLES as $id => $code) {
     $parCode = Db::row('SELECT id, code, statut FROM for_sop WHERE code = ?', [$code]);
     if ($parId !== null || $parCode !== null) {
         $x = $parId ?? $parCode;
-        echo "  $code : déjà en base (id {$x['id']}, statut {$x['statut']}) — rien à faire\n";
+        echo "  $code : déjà en base (id {$x['id']}, statut {$x['statut']}) — rien à créer\n";
+        $s = Db::row('SELECT id, code, statut, version, version_revalider, maj_le, maj_par FROM for_sop WHERE id = ?', [$x['id']]);
+        echo '     ligne : ' . json_encode($s, JSON_UNESCAPED_UNICODE) . "\n";
+        foreach (Db::rows('SELECT version, LENGTH(contenu) AS l, publie_le, publie_par FROM for_sop_version WHERE sop_id = ? ORDER BY publie_le', [$x['id']]) as $v)
+            echo '     version : ' . json_encode($v, JSON_UNESCAPED_UNICODE) . "\n";
+        $t = exTexteSource('sop', $code);
+        echo '     source lue par le portail (exTexteSource) : ' . ($t === null ? 'AUCUNE' : mb_strlen($t) . ' caractères') . "\n";
         continue;
     }
     $c = foContenu($j);
