@@ -33,6 +33,12 @@ declare(strict_types=1);
  */
 
 const OPL_REGLAGE = 'offres_plafond_remise';
+
+/**
+ * Le PDF d'une offre bloquée ne part pas par e-mail (bmEnvoyer) : levée avec la raison (oplRefus). La boîte la rend en
+ * 409 (bmEnvoyerRoute) ; l'agent remet le pas à son état d'avant, ni annulé ni en échec (oaEnvoyerPas).
+ */
+final class OplOffreBloquee extends RuntimeException {}
 const OPL_DEFAUT = 15.0;
 /** L'écart en dessous duquel deux pourcentages (arrondis à deux décimales) sont égaux. */
 const OPL_MARGE = 0.005;
@@ -326,7 +332,7 @@ function wr_offres_accord(): array
     if (($e = ocDispo()) !== null) { return $e; }
     [$o, $code, $err] = ocMienne($shop, (int) ($b['id'] ?? 0));
     if ($o === null) { http_response_code($code); return ['error' => $err]; }
-    if ($o['etat'] !== 'cours') { http_response_code(422); return ['error' => 'L’offre n’est plus en cours : pas d’accord à demander.']; }
+    if ($o['etat'] !== 'cours') { http_response_code(422); return ['error' => "L’offre n’est plus en cours\u{A0}: pas d’accord à demander."]; }
     try {
         $plafond = oplPlafond();
         $pct = oplMaxRemise($o);
@@ -342,7 +348,7 @@ function wr_offres_accord(): array
     } catch (Throwable $e) {
         oplJournal('demande d’accord de l’offre n° ' . (int) $o['id'] . ' du magasin ' . $shop, $e);
         http_response_code(503);
-        return ['error' => 'Les accords ne se lisent pas pour le moment : la demande n’est pas partie.'];
+        return ['error' => "Les accords ne se lisent pas pour le moment\u{A0}: la demande n’est pas partie."];
     }
 }
 
@@ -403,9 +409,9 @@ function wr_opl_decider(int $id): array
 {
     $b = body();
     $decision = (string) ($b['decision'] ?? '');
-    if (!in_array($decision, ['accorde', 'refuse'], true)) { http_response_code(422); return ['error' => 'décision attendue : accorde ou refuse']; }
+    if (!in_array($decision, ['accorde', 'refuse'], true)) { http_response_code(422); return ['error' => "décision attendue\u{A0}: accorde ou refuse"]; }
     $motif = mb_substr(trim((string) ($b['motif'] ?? '')), 0, 500);
-    if ($decision === 'refuse' && $motif === '') { http_response_code(422); return ['error' => 'Dites pourquoi l’accord est refusé : le magasin lira ce motif.']; }
+    if ($decision === 'refuse' && $motif === '') { http_response_code(422); return ['error' => "Dites pourquoi l’accord est refusé\u{A0}: le magasin lira ce motif."]; }
     oplTables();
     $r = Db::row('SELECT * FROM panel_offre_accord WHERE id = ?', [$id]);
     if ($r === null) { http_response_code(404); return ['error' => 'demande d’accord introuvable']; }
@@ -416,7 +422,7 @@ function wr_opl_decider(int $id): array
         return ['error' => 'Cette demande est déjà décidée.'];
     }
     if (function_exists('journalAdd')) {
-        journalAdd($par, 'Offres', null, 'Accord de remise, offre n° ' . (int) $r['offre_id'] . ' du magasin ' . $r['shop_id'] . ' (' . oplPctTexte((float) $r['pct']) . ') : '
+        journalAdd($par, 'Offres', null, 'Accord de remise, offre n° ' . (int) $r['offre_id'] . ' du magasin ' . $r['shop_id'] . ' (' . oplPctTexte((float) $r['pct']) . ")\u{A0}: "
             . ($decision === 'accorde' ? 'accordé' : 'refusé, ' . $motif));
     }
     $n = Db::row('SELECT * FROM panel_offre_accord WHERE id = ?', [$id]);
@@ -430,7 +436,7 @@ function wr_opl_plafond(): array
     if (!is_numeric($v) || (float) $v < 0 || (float) $v > 100) { http_response_code(422); return ['error' => 'Le plafond est un pourcentage de 0 à 100.']; }
     $p = round((float) $v, 2);
     settingEcrire(OPL_REGLAGE, $p);
-    if (function_exists('journalAdd')) { journalAdd(oplDecideur(), 'Offres', null, 'Plafond de remise des offres : ' . oplPctTexte($p)); }
+    if (function_exists('journalAdd')) { journalAdd(oplDecideur(), 'Offres', null, "Plafond de remise des offres\u{A0}: " . oplPctTexte($p)); }
     return ['ok' => true, 'plafond' => $p];
 }
 

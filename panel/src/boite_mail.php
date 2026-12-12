@@ -668,6 +668,9 @@ function bmEnvoyer(string $shop, array $c, array $a, array $cc, string $objet, s
     if (!empty($opts['offre'])) {
         [$o, $code, $err] = ocMienne((int) $shop, (int) $opts['offre']);
         if ($o === null) { throw new RuntimeException('l’offre n° ' . (int) $opts['offre'] . ' ne se lit pas (' . $err . ')'); }
+        // Le PDF d'une offre qui attend l'accord du siège ne part pas (12/12/2026, src/offres_plafond.php) : la même garde
+        // que le PDF du dashboard et « Envoyer » de Troop.
+        if (function_exists('oplGarde') && ($g = oplGarde((int) $shop, $o)) !== null) { throw new OplOffreBloquee($g[1]); }
         $r = ErpApi::brut('/offers/' . (int) $opts['offre'] . '/document?lang=' . (in_array($opts['langue'] ?? 'fr', ['fr', 'nl', 'en'], true) ? ($opts['langue'] ?? 'fr') : 'fr'));
         if ($r['code'] !== 200 || !str_starts_with((string) $r['corps'], '%PDF')) { throw new RuntimeException('TF Buddy ne rend pas le PDF de l’offre n° ' . (int) $opts['offre'] . ' (il faut un client et au moins un produit)'); }
         $pieces[] = ['nom' => 'Offre n° ' . (int) $opts['offre'] . '.pdf', 'type' => 'application/pdf', 'contenu' => (string) $r['corps']];
@@ -714,7 +717,11 @@ function bmEnvoyerRoute(string $shop, array $c, array $b): array
         'coffre' => array_slice(array_map('intval', (array) ($b['coffre'] ?? [])), 0, 5)];
     if (is_array($b['reponse'] ?? null) && (int) ($b['reponse']['uid'] ?? 0) > 0) { $opts['reponse'] = $b['reponse']; }
     if (is_array($b['transfert'] ?? null) && (int) ($b['transfert']['uid'] ?? 0) > 0) { $opts['transfert'] = $b['transfert']; }
-    [$mid, $avert] = bmEnvoyer($shop, $c, $a, $cc, $objet, $texte, $opts);
+    try {
+        [$mid, $avert] = bmEnvoyer($shop, $c, $a, $cc, $objet, $texte, $opts);
+    } catch (OplOffreBloquee $e) {
+        return bmErreur(409, $e->getMessage());
+    }
     return ['ok' => true, 'messageId' => $mid, 'avertissement' => $avert];
 }
 

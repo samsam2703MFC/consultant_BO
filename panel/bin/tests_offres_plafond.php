@@ -151,6 +151,11 @@ final class Db
             $GLOBALS['suivi'][(int) $p[6]]['etat'] = $p[0];
             return 1;
         }
+        if ($q === 'UPDATE panel_offre_suivi SET etat = ?, maj_le = ? WHERE id = ? AND etat = ?') {
+            if (($GLOBALS['suivi'][(int) $p[2]]['etat'] ?? '') !== $p[3]) { return 0; }
+            $GLOBALS['suivi'][(int) $p[2]]['etat'] = $p[0];
+            return 1;
+        }
         if ($q === 'UPDATE panel_offre_suivi SET prevu_le = ?, maj_le = ? WHERE id = ? AND etat = ?') {
             if (($GLOBALS['suivi'][(int) $p[2]]['etat'] ?? '') !== $p[3]) { return 0; }
             $GLOBALS['suivi'][(int) $p[2]]['prevu_le'] = $p[0];
@@ -265,6 +270,34 @@ if (($argv[1] ?? '') === '--pdf') {
     exit(0);
 }
 
+// Un faux serveur SMTP, sur la machine (php tests_offres_plafond.php --smtp <fichier>) : il dit son port sur STDOUT, reçoit
+// UN e-mail (sans chiffrement, AUTH LOGIN accepté) et l'écrit dans le fichier. Rien ne sort de la machine.
+if (($argv[1] ?? '') === '--smtp') {
+    $srv = stream_socket_server('tcp://127.0.0.1:0', $eno, $estr);
+    $nom = (string) stream_socket_get_name($srv, false);
+    fwrite(STDOUT, substr($nom, (int) strrpos($nom, ':') + 1) . "\n");
+    fflush(STDOUT);
+    $cx = @stream_socket_accept($srv, 20);
+    if ($cx === false) { exit(1); }
+    $dire = static function (string $l) use ($cx): void { fwrite($cx, $l . "\r\n"); };
+    $dire('220 essai');
+    $data = false; $auth = 0; $recu = '';
+    while (($l = fgets($cx)) !== false) {
+        if ($data) {
+            if (rtrim($l, "\r\n") === '.') { $data = false; $dire('250 recu'); } else { $recu .= $l; }
+            continue;
+        }
+        if ($auth > 0) { $dire($auth === 1 ? '334 UGFzc3dvcmQ6' : '235 ok'); $auth = $auth === 1 ? 2 : 0; continue; }
+        $cmd = strtoupper(substr(trim($l), 0, 4));
+        if ($cmd === 'AUTH') { $auth = 1; $dire('334 VXNlcm5hbWU6'); }
+        elseif ($cmd === 'DATA') { $data = true; $dire('354 allez'); }
+        elseif ($cmd === 'QUIT') { $dire('221 au revoir'); break; }
+        else { $dire('250 ok'); }
+    }
+    file_put_contents((string) $argv[2], $recu);
+    exit(0);
+}
+
 $reussis = 0; $echecs = 0;
 function ok(string $quoi, bool $vrai, string $detail = ''): void
 {
@@ -272,7 +305,12 @@ function ok(string $quoi, bool $vrai, string $detail = ''): void
     if ($vrai) { $reussis++; return; }
     $echecs++; fwrite(STDERR, "ÉCHEC : $quoi" . ($detail !== '' ? " ($detail)" : '') . "\n");
 }
-set_error_handler(static function (int $no, string $msg, string $f, int $ligne): bool { ok("avertissement PHP : $msg ($f:$ligne)", false); return true; });
+// Un avertissement fait échouer le test, sauf celui qu'un « @ » tait (une connexion refusée, attendue, dans boite_protocole.php).
+set_error_handler(static function (int $no, string $msg, string $f, int $ligne): bool {
+    if ((error_reporting() & $no) === 0) { return true; }
+    ok("avertissement PHP : $msg ($f:$ligne)", false);
+    return true;
+});
 
 // Les journaux d'erreur (error_log) vont dans un fichier du test, lu là où une panne est attendue.
 $JOURNAL = tempnam(sys_get_temp_dir(), 'opl');
@@ -482,6 +520,38 @@ $r = oaEnvoyerDus('98', $c, $reg2, $offres, $now + 600);
 ok('accordée : la relance part au passage suivant', count(MdSms::$envoyes) === 2 && str_contains(MdSms::$envoyes[1][1], '601') && $GLOBALS['suivi'][20]['etat'] === 'envoye', json_encode($r));
 $GLOBALS['accords'][1]['etat'] = 'attente';
 
+/* --- l'e-mail de la boîte avec le PDF de l'offre -------------------------------------------------------------------- */
+
+// La boîte du magasin : un serveur d'envoi sur un port fermé (une tentative d'envoi lèverait une erreur), pas d'IMAP.
+$cFerme = $c + ['utilisateur' => 'gosselies@exemple.test', 'motDePasse' => 'x', 'imap' => bmServeur('127.0.0.1:1:aucune', ''), 'smtp' => bmServeur('127.0.0.1:1:aucune', '')];
+$mailOffre = ['a' => 'marc7601@exemple.test', 'objet' => 'Notre offre n° 601', 'texte' => 'Bonjour, voici notre offre.', 'offre' => 601];
+http_response_code(200);
+try { $r = bmEnvoyerRoute('98', $cFerme, $mailOffre); } catch (Throwable $e) { $r = ['exception' => $e->getMessage()]; }
+ok('un e-mail de la boîte avec le PDF d’une offre qui attend : 409, la même raison, aucun envoi tenté',
+    http_response_code() === 409 && ($r['error'] ?? '') === "L’offre attend l’accord du siège (remise de 25{$NB}%, plafond 15{$NB}%).", http_response_code() . ' ' . json_encode($r));
+http_response_code(200);
+$GLOBALS['accords'][1]['etat'] = 'accorde';
+$recuFichier = tempnam(sys_get_temp_dir(), 'oplsmtp');
+$proc = proc_open([PHP_BINARY, __FILE__, '--smtp', $recuFichier], [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $tubes);
+$port = (int) trim((string) fgets($tubes[1]));
+$cOuvert = ['smtp' => bmServeur('127.0.0.1:' . $port . ':aucune', '')] + $cFerme;
+try { $r = bmEnvoyerRoute('98', $cOuvert, $mailOffre); } catch (Throwable $e) { $r = ['exception' => $e->getMessage()]; }
+fclose($tubes[1]); fclose($tubes[2]); proc_close($proc);
+$recu = (string) file_get_contents($recuFichier);
+@unlink($recuFichier);
+ok('la même offre, accordée : l’e-mail part avec son PDF', ($r['ok'] ?? false) === true && http_response_code() === 200 && str_contains($recu, 'application/pdf')
+    && str_contains($recu, "filename*=UTF-8''Offre%20n%C2%B0%20601.pdf"), json_encode($r) . ' ' . strlen($recu));
+$GLOBALS['accords'][1]['etat'] = 'attente';
+
+// L'agent et la boîte disent la même chose : une relance par e-mail que la liste croyait libre (l'offre vient de passer au-
+// dessus du plafond) est arrêtée par bmEnvoyer, et reste prévue : ni annulée, ni en échec.
+$GLOBALS['suivi'] = []; MdSms::$envoyes = [];
+$GLOBALS['suivi'][30] = ['canal' => 'email', 'a' => 'marc7601@exemple.test', 'objet' => 'Notre offre n° 601'] + $pasRelance(30, 601);
+$listeAncienne = [$n(brute(601, 98, [[10, 38.0, 1, 10.0]])), $offres[1]];
+$r = oaEnvoyerDus('98', $cFerme, $reg2, $listeAncienne, $now);
+ok('relance par e-mail d’une offre qui attend, vue libre dans la liste : arrêtée par la boîte, toujours prévue', ($r['601:relance1'] ?? '') === 'attend l’accord du siège'
+    && $GLOBALS['suivi'][30]['etat'] === 'prevu', json_encode($r) . ' ' . $GLOBALS['suivi'][30]['etat']);
+
 /* --- le siège ------------------------------------------------------------------------------------------------------ */
 
 $vider();
@@ -499,7 +569,8 @@ ok('une ligne : magasin par son nom, offre, client, total, pourcentage, dates', 
     && $l['motif'] === null && $l['demande_le'] === '2026-12-12 09:00:00' && $l['decide_le'] === null && $l['decide_par'] === null, json_encode($l));
 $GLOBALS['corps'] = ['decision' => 'refuse', 'motif' => '  '];
 $r = smRoute('POST', '/commercial/accords/' . $a1);
-ok('refuser sans motif : 422', http_response_code() === 422 && $GLOBALS['accords'][$a1]['etat'] === 'attente');
+ok('refuser sans motif : 422 (U+00A0 avant « : »)', http_response_code() === 422 && $GLOBALS['accords'][$a1]['etat'] === 'attente'
+    && ($r['error'] ?? '') === "Dites pourquoi l’accord est refusé{$NB}: le magasin lira ce motif.");
 http_response_code(200);
 $GLOBALS['corps'] = ['decision' => 'peut-etre'];
 smRoute('POST', '/commercial/accords/' . $a1);
