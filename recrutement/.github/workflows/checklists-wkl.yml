@@ -1,0 +1,34 @@
+name: Formation — check-lists CHK-WKL
+
+# Check-lists CHK-WKL-004 et 005 du portail de formation : les questions d’examen repointées sur leurs nouveaux codes. Mode lu dans
+# tools/checklists-wkl.mode (simulation | repointer). Voir tools/checklists-wkl.php.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/gallant-galileo-18nd49]
+    paths: [tools/checklists-wkl.php, tools/checklists-wkl.mode, .github/workflows/checklists-wkl.yml]
+
+jobs:
+  checklists:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: "Check-lists CHK-WKL, création"
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          MODE=$(tr -dc 'a-z' < tools/checklists-wkl.mode)
+          { printf '<?php $MODE = "%s"; ?>' "$MODE"; cat tools/checklists-wkl.php; } \
+            | ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin"
