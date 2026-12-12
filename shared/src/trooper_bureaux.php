@@ -49,8 +49,10 @@ function tbxDonnees(array $row): array
 
 /**
  * L'échéance du retard d'un lead (« AAAA-MM-JJ HH:MM:SS ») : l'instant où il est (ou sera) en retard selon les règles du
- * cockpit (mdRetard) : envoyé à l'ERP et pas vu après relanceH heures, vu mais pas rappelé après escaladeH heures ; null
- * s'il ne peut pas l'être (pas envoyé, déjà contacté…). Trooper la compare à son heure : passée, le lead est en retard.
+ * cockpit, celles de mdRetard exactement : envoyé à l'ERP et pas vu, en retard après relanceH heures (« pas vu ») ou après
+ * escaladeH heures (« pas rappelé »), le premier des deux ; vu mais pas rappelé, après escaladeH heures ; null s'il ne
+ * peut pas l'être (pas envoyé, déjà contacté…). Trooper la compare à son heure : passée, le lead est en retard.
+ * mdRetard rend un libellé, pas une échéance : ses seuils sont repris ici, et le test les compare à lui.
  */
 function tbxRetard(array $l, array $reg): ?string
 {
@@ -59,7 +61,7 @@ function tbxRetard(array $l, array $reg): ?string
     if ($env === false) { return null; }
     $s = tbxTexte($l['statut_erp'] ?? '');
     $h = match ($s === '' ? 'nouveau' : $s) {
-        'nouveau' => (int) ($reg['sms']['relanceH'] ?? 2),
+        'nouveau' => min((int) ($reg['sms']['relanceH'] ?? 2), (int) ($reg['sms']['escaladeH'] ?? 24)),
         'vu' => (int) ($reg['sms']['escaladeH'] ?? 24),
         default => null,
     };
@@ -192,13 +194,18 @@ function tbxDejaRelie(int $id, array $mags): array
 }
 
 /**
- * PUT /trooper/bureaux/meta/{id} {shopId} : relier un lead encore « à attribuer » à un magasin. Le corps et le magasin
- * sont vérifiés avant tout. Le lead est pris d'un seul coup (UPDATE … WHERE etat = 'a_attribuer') : s'il ne l'est plus
- * (relié au cockpit, ou attribué par un mapping entre la lecture de Trooper et ce PUT), rien ne change, 409 avec le magasin
- * qui l'a. La prise pose déjà ce que wr_md_lead_put pose (magasin, « main », a_envoyer, plus de motif) ; wr_md_lead_put
- * fait ensuite le reste, comme pour le cockpit : la même mise à jour (sans effet), le journal, et l'envoi à l'ERP si
- * l'envoi est allumé. 200 et ce qu'il rend ; s'il refuse quand même (409 : le lead est parti dans l'ERP d'un autre
- * magasin entre-temps), la réponse de Trooper : deja_relie et le magasin.
+ * PUT /trooper/bureaux/meta/{id} {shopId} : relier un lead encore « à attribuer » à un magasin, comme le bouton
+ * « Attribuer » du cockpit. Le corps et le magasin sont vérifiés avant tout. Le lead est pris d'un seul coup
+ * (UPDATE … WHERE etat = 'a_attribuer') : s'il ne l'est plus (relié au cockpit, ou attribué par un mapping entre la
+ * lecture de Trooper et ce PUT), rien ne change, 409 avec le magasin qui l'a. La prise pose déjà ce que wr_md_lead_put
+ * pose (magasin, « main », a_envoyer, plus de motif) ; wr_md_lead_put fait ensuite le reste (la même mise à jour, sans
+ * effet, et le journal). Puis le lead part à l'ERP du magasin, TOUJOURS (12/12/2026) : le bouton du cockpit envoie
+ * `envoyer: true`, Trooper ne le peut pas (son corps est {shopId} seul) et c'est le serveur qui décide. wr_md_lead_put
+ * envoie déjà si l'envoi automatique est allumé (sa réponse porte alors `envoi`) ; sinon mdEnvoyer($id, true) ici : un
+ * seul envoi dans les deux cas. Un envoi refusé ou en erreur reste dans le lead (rejete, erreur) et dans `envoi`.
+ * 200 et {ok: true, envoi}. S'il refuse quand même (409 : le lead est parti dans l'ERP d'un autre magasin entre-temps) :
+ * deja_relie et le magasin. Une exception APRÈS la prise ne défait pas le lien : 200, `envoi.ok` faux, et l'exception
+ * au journal du module et dans le journal de PHP (son message seul, jamais une clé).
  */
 function tbxRelier(int $id): array
 {
@@ -210,12 +217,20 @@ function tbxRelier(int $id): array
     mdTables();
     $pris = Db::exec("UPDATE mar_md_lead SET shop_id = ?, shop_par = 'main', etat = 'a_envoyer', motif = NULL WHERE id = ? AND etat = 'a_attribuer'", [$s, $id]);
     if ($pris === 0) { return tbxDejaRelie($id, $mags); }
-    http_response_code(200);   // le code que wr_md_lead_put laisse dit s'il a refusé
-    $r = wr_md_lead_put($id);
-    if (http_response_code() === 409) { return tbxDejaRelie($id, $mags); }
-    if (http_response_code() === 404) { return ['error' => 'introuvable']; }
-    if (($r['ok'] ?? false) === true) { http_response_code(200); }   // Trooper ne tient pour réussi que le 200
-    return $r;
+    // Le lien est fait : ce qui suit ne le défait pas.
+    try {
+        http_response_code(200);   // le code que wr_md_lead_put laisse dit s'il a refusé
+        $r = wr_md_lead_put($id);
+        if (http_response_code() === 409) { return tbxDejaRelie($id, $mags); }
+        if (http_response_code() === 404) { return ['error' => 'introuvable']; }
+        if (!array_key_exists('envoi', $r)) { $r['envoi'] = mdEnvoyer($id, true); }   // l'envoi automatique éteint : l'envoyer ici
+    } catch (Throwable $e) {
+        error_log('[trooper bureaux] lead ' . $id . ' relié à ' . $s . ', envoi interrompu : ' . $e->getMessage());
+        mdJournal('erreur', 'Lead #' . $id . ' relié par Trooper à ' . $mags[$s]['nom'] . ', envoi interrompu : ' . $e->getMessage(), $id);
+        $r = ['ok' => true, 'envoi' => ['ok' => false, 'motif' => 'relié, mais l’envoi à l’ERP n’a pas abouti : à renvoyer depuis le cockpit']];
+    }
+    http_response_code(200);   // Trooper ne tient pour réussi que le 200 : le lien est fait
+    return ['ok' => true] + $r;
 }
 
 /** Les routes /trooper/bureaux… ; null hors d'elles. `{id}` : 1 à 10 chiffres. */

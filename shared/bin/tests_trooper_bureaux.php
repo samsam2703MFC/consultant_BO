@@ -45,7 +45,11 @@ final class Db
         $GLOBALS['lues'][] = [$q, $p];
         if (str_contains($q, 'FROM mar_md_form')) { return $GLOBALS['form']; }
         if (str_contains($q, 'FROM panel_bureau_dev')) { return $GLOBALS['demande']; }
-        if (str_contains($q, 'FROM mar_md_lead')) { return $GLOBALS['leads'] ? array_shift($GLOBALS['leads']) : $GLOBALS['row']; }
+        if (str_contains($q, 'FROM mar_md_lead')) {
+            $x = $GLOBALS['leads'] ? array_shift($GLOBALS['leads']) : $GLOBALS['row'];
+            if ($x === 'exception') { throw new PDOException('base perdue'); }   // une panne après la prise
+            return $x;
+        }
         return null;
     }
     public static function exec(string $q, array $p = []): int
@@ -127,6 +131,22 @@ ok('lead envoyé : motif vide hors « à attribuer »', $ve['motif'] === '');
 ok('lead envoyé : lien vers l\'ERP', $ve['lien'] === 'https://erp.exemple/leads/L%2F42');
 ok('lead pas vu : retard = l\'échéance (envoyé + relanceH)', $ve['retard'] === '2026-12-12 12:16:00');
 ok('lead vu : retard = envoyé + escaladeH', tbxLead(['statut_erp' => 'vu'] + $env, $reg, $t, $mags)['retard'] === '2026-12-13 08:16:00');
+$regBas = ['sms' => ['relanceH' => 6, 'escaladeH' => 3] + mdReglagesDefaut()['sms']] + mdReglagesDefaut();
+ok('lead pas vu, escaladeH < relanceH : le premier des deux seuils', tbxLead($env, $regBas, $t, $mags)['retard'] === '2026-12-12 11:16:00');
+// Le retard de Trooper (échéance passée) et celui du cockpit (mdRetard) disent la même chose, à toute heure.
+$pareil = true;
+foreach ([[2, 24], [4, 24], [6, 3], [5, 5], [0, 1]] as [$rh, $eh]) {
+    $rg = ['sms' => ['relanceH' => $rh, 'escaladeH' => $eh] + mdReglagesDefaut()['sms']] + mdReglagesDefaut();
+    foreach (['', 'nouveau', 'vu', 'contacte', 'bureau_cree', 'perdu'] as $st) {
+        $ld = ['statut_erp' => $st] + $env;
+        $ech = tbxLead($ld, $rg, $t, $mags)['retard'];
+        for ($min = 0; $min <= 30 * 60; $min += 7) {
+            $now = strtotime('2026-12-12 08:16:00') + $min * 60;
+            if ((mdRetard($ld, $rg, $now) !== null) !== ($ech !== null && strtotime($ech) < $now)) { $pareil = false; }
+        }
+    }
+}
+ok('retard : l\'échéance de Trooper suit mdRetard (seuils, statuts, heures)', $pareil);
 ok('lead contacté : pas de retard', tbxLead(['statut_erp' => 'contacte'] + $env, $reg, $t, $mags)['retard'] === null);
 ok('lead d\'un magasin inconnu du cockpit : son numéro', tbxLead(['shop_id' => '77'] + $env, $reg, $t, $mags)['magasin'] === '77');
 ok('lead sans entreprise ni cp : chaînes vides', ($x = tbxLead(['entreprise' => null, 'cp' => null, 'statut_erp' => null] + $l, $reg, $t, $mags))['entreprise'] === '' && $x['cp'] === '' && $x['statut'] === '');
@@ -242,18 +262,64 @@ http_response_code(200);
 $GLOBALS['row'] = ['etat' => 'attente', 'shop_id' => null] + $l;
 $r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
 ok('PUT : lead en attente sans magasin, 409 magasin vide', $r === ['error' => 'deja_relie', 'magasin' => ''] && http_response_code() === 409 && $GLOBALS['ecritures'] === []);
-// Le lead encore à attribuer : relié par wr_md_lead_put (le vrai), 200.
-http_response_code(200);
-$GLOBALS['row'] = $l;
-$GLOBALS['corps'] = ['shopId' => '2'];
-$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+// Le lead encore à attribuer : relié par wr_md_lead_put (le vrai) puis envoyé à l'ERP par mdEnvoyer (le vrai), 200.
+// Le formulaire suivi et mappé, le lead tel que la prise le laisse ; l'ERP doublé par MdErp::$transport, qui compte.
+$GLOBALS['form'] = ['form_id' => 'F1', 'nom' => 'Lunch au bureau, FR', 'page_nom' => '', 'suivi' => 1, 'affectation' => 'cp', 'shop_id' => null,
+    'mapping_le' => '2026-12-01 10:00:00', 'mapping_json' => json_encode(['entreprise' => 'company.name', 'tel' => 'contact.phone']), 'valeurs_json' => null];
+$pris9 = ['shop_id' => '2', 'shop_par' => 'main', 'etat' => 'a_envoyer', 'motif' => null, 'form_id' => 'F1', 'meta_lead_id' => 'm9', 'plateforme' => 'fb',
+    'campagne' => null, 'annonce' => null, 'essais' => 0, 'reponses_json' => json_encode([['key' => 'entreprise', 'label' => 'Entreprise', 'valeur' => 'Clinique Saint-Roch'],
+    ['key' => 'tel', 'label' => 'Téléphone', 'valeur' => '0470 12 34 56']])] + $l;
+$GLOBALS['appelsErp'] = [];
+MdErp::$transport = static function (string $m, string $chemin, ?array $corps): array {
+    $GLOBALS['appelsErp'][] = [$m, $chemin, $corps];
+    if (!empty($GLOBALS['erpPanne'])) { throw new RuntimeException('panel injoignable'); }
+    return [201, ['id' => 'L-77', 'status' => 'new']];
+};
+$relier = static function (bool $auto) use ($pris9): array {
+    http_response_code(200);
+    $GLOBALS['ecritures'] = []; $GLOBALS['appelsErp'] = [];
+    $GLOBALS['reglages']['mdReglages'] = ['erp' => ['envoiActif' => $auto]];
+    $GLOBALS['prise'] = 1; $GLOBALS['leads'] = [$pris9, $pris9];   // lu par wr_md_lead_put, puis par mdEnvoyer
+    $GLOBALS['corps'] = ['shopId' => '2'];
+    return tbxRoute('PUT', '/trooper/bureaux/meta/9');
+};
+$r = $relier(false);
 $maj = array_values(array_filter($GLOBALS['ecritures'], static fn ($e) => str_starts_with($e[0], 'UPDATE mar_md_lead')));
 ok('PUT : relié, 200 et {ok: true}', ($r['ok'] ?? null) === true && http_response_code() === 200);
 ok('PUT : le lead pris d\'un coup, s\'il est encore à attribuer', str_contains($maj[0][0] ?? '', "SET shop_id = ?, shop_par = 'main', etat = 'a_envoyer', motif = NULL WHERE id = ? AND etat = 'a_attribuer'")
     && $maj[0][1] === ['2', 9]);
-ok('PUT : puis wr_md_lead_put, le même magasin', count($maj) === 2 && $maj[1][1] === ['2', 9] && str_contains($maj[1][0], "shop_par = 'main'"));
-ok('PUT : le journal du cockpit', count(array_filter($GLOBALS['ecritures'], static fn ($e) => str_starts_with($e[0], 'INSERT INTO mar_md_journal'))) === 1);
-ok('PUT : envoi éteint, pas d\'envoi', !isset($r['envoi']));
+ok('PUT : puis wr_md_lead_put, le même magasin', ($maj[1][1] ?? null) === ['2', 9] && str_contains($maj[1][0], "shop_par = 'main'"));
+ok('PUT : le journal du cockpit', count(array_filter($GLOBALS['ecritures'], static fn ($e) => str_starts_with($e[0], 'INSERT INTO mar_md_journal'))) === 2);
+ok('PUT, envoi automatique éteint : le lead part quand même à l\'ERP, une fois', count($GLOBALS['appelsErp']) === 1 && $GLOBALS['appelsErp'][0][0] === 'POST'
+    && ($GLOBALS['appelsErp'][0][2]['meta_lead_id'] ?? '') === 'm9');
+ok('PUT, envoi automatique éteint : envoyé, et dit', ($r['envoi'] ?? null) === ['ok' => true, 'etat' => 'envoye', 'erpId' => 'L-77']
+    && count($maj) === 3 && ($maj[2][1][0] ?? '') === 'envoye');
+$r = $relier(true);
+ok('PUT, envoi automatique allumé : une seule fois à l\'ERP (par wr_md_lead_put)', count($GLOBALS['appelsErp']) === 1 && ($r['envoi']['ok'] ?? null) === true
+    && http_response_code() === 200);
+// Le corps reste {shopId} seul : `envoyer` est toujours refusé, c'est le serveur qui envoie.
+http_response_code(200); $GLOBALS['corps'] = ['shopId' => '2', 'envoyer' => true]; $GLOBALS['appelsErp'] = [];
+ok('PUT : `envoyer` toujours refusé, rien envoyé', tbxRoute('PUT', '/trooper/bureaux/meta/9') === ['error' => 'corps'] && $GLOBALS['appelsErp'] === []);
+// Une exception après la prise : le lien est fait, 200 et l'envoi dit manqué, au journal du module (jamais « rien n'a changé »).
+$log = ini_get('error_log'); ini_set('error_log', '/dev/null');
+$GLOBALS['erpPanne'] = true;
+$r = $relier(false);
+$GLOBALS['erpPanne'] = false;
+ini_set('error_log', (string) $log);
+$journal = array_values(array_filter($GLOBALS['ecritures'], static fn ($e) => str_starts_with($e[0], 'INSERT INTO mar_md_journal')));
+ok('envoi en exception : 200, ok, envoi manqué', http_response_code() === 200 && ($r['ok'] ?? null) === true && ($r['envoi']['ok'] ?? null) === false
+    && str_contains((string) ($r['envoi']['motif'] ?? ''), 'relié'));
+ok('envoi en exception : au journal du module, avec son message', str_contains((string) (end($journal)[1][2] ?? ''), 'envoi interrompu : panel injoignable'));
+ok('envoi en exception : le lead reste pris (a_envoyer)', str_contains($GLOBALS['ecritures'][0][0], "etat = 'a_envoyer'") && $GLOBALS['ecritures'][0][1] === ['2', 9]);
+// wr_md_lead_put lui-même en exception (la base, après la prise) : 200 de même.
+http_response_code(200); $GLOBALS['ecritures'] = []; $GLOBALS['appelsErp'] = [];
+$GLOBALS['prise'] = 1; $GLOBALS['leads'] = ['exception']; $GLOBALS['corps'] = ['shopId' => '2'];
+ini_set('error_log', '/dev/null');
+$r = tbxRoute('PUT', '/trooper/bureaux/meta/9');
+ini_set('error_log', (string) $log);
+ok('wr_md_lead_put en exception : 200, ok, envoi manqué, rien à l\'ERP', http_response_code() === 200 && ($r['ok'] ?? null) === true && ($r['envoi']['ok'] ?? null) === false
+    && $GLOBALS['appelsErp'] === []);
+$GLOBALS['reglages'] = []; $GLOBALS['prise'] = null; $GLOBALS['leads'] = [];
 
 // La course : le lead pris par un autre entre la lecture de Trooper et ce PUT (la prise touche 0 ligne).
 http_response_code(200);

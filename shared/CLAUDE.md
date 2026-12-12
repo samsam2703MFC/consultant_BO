@@ -86,9 +86,12 @@ défaut par une PR, puis avancer.
   `GET /dashboard/bureaux-dev`, qui en ouvre un), ni lead, ni demande, ni appel à TF Buddy (seul `mdTables()` range, une
   fois sur une base neuve, le jeton d'horloge `mdJeton`). `PUT /trooper/bureaux/meta/{id}` relie un lead **seulement s'il
   est `a_attribuer`** : corps exactement `{"shopId"}` (sinon 422 `corps`), magasin de `/stores` (sinon 422 `magasin
-  inconnu`), puis le lead est pris d'un seul coup (`UPDATE … WHERE etat = 'a_attribuer'`) et `wr_md_lead_put` fait le reste
-  (journal, et **envoi à l'ERP du magasin si `erp.envoiActif` est allumé**) : 200. Plus à attribuer (même pris entre-temps),
-  409 `{error: deja_relie, magasin}` sans rien changer. Test : `php shared/bin/tests_trooper_bureaux.php`.
+  inconnu`), puis le lead est pris d'un seul coup (`UPDATE … WHERE etat = 'a_attribuer'`), `wr_md_lead_put` fait le reste
+  (journal) et le lead **part toujours à l'ERP du magasin**, comme par le bouton « Attribuer » du cockpit (`envoyer: true`) :
+  par `wr_md_lead_put` si `erp.envoiActif` est allumé, sinon par `mdEnvoyer($id, true)`, une seule fois ; `envoyer` reste
+  refusé dans le corps, le serveur décide. 200 `{ok, envoi}`, même si une exception suit la prise (le lien est fait ;
+  `envoi.ok` faux, l'exception au journal). Plus à attribuer (même pris entre-temps), 409 `{error: deja_relie, magasin}`
+  sans rien changer. Test : `php shared/bin/tests_trooper_bureaux.php`.
 - On écrit en français : code commenté, messages de commit, interface. Les commits sont atomiques.
 - Une page autonome appelle son API à côté d'elle, en chemin relatif, et l'alias Apache la sert à la racine.
 - Un module qui ne sert qu'un domaine va dans ce domaine, pas ici.
