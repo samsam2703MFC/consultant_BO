@@ -27,6 +27,33 @@ function body(): array
     return \body();
 }
 
+/* ---- le client derrière le relais du CRM ------------------------------------------------------------------------- */
+
+/**
+ * Vrai quand la requête vient du relais du CRM : par la boucle locale (même serveur) ET avec le jeton de service. Seulement
+ * alors X-Forwarded-For et X-Forwarded-Proto sont crus ; envoyés directement par n'importe qui, ils sont ignorés.
+ */
+function sf_par_relais(): bool
+{
+    return in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true) && \erpJetonServiceOk();
+}
+
+/** L'adresse du client : REMOTE_ADDR, ou la première de X-Forwarded-For posée par le relais du CRM (une IP valide). */
+function sf_ip_client(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    if (!sf_par_relais()) { return $ip; }
+    $premiere = trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))[0]);
+    return filter_var($premiere, FILTER_VALIDATE_IP) !== false ? $premiere : $ip;
+}
+
+/** La requête du client est-elle en https : HTTPS du serveur, ou X-Forwarded-Proto posé par le relais du CRM. */
+function sf_https(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') { return true; }
+    return sf_par_relais() && strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))) === 'https';
+}
+
 /* ---- la migration 008 (tables crm_ → for_) ---------------------------------------------------------------------- */
 
 /** Une table du domaine demandée alors que la migration 008 n'est pas passée : les routes répondent 503 {error: migration}. */

@@ -938,7 +938,7 @@ function cdn_pin_neuf(int $projet, bool $deconnecter = true): string
 function cdn_pin_connexion(string $pin): array
 {
     $pdo = db();
-    $ip = hash('sha256', 'cdn-ip:' . (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $ip = hash('sha256', 'cdn-ip:' . sf_ip_client());   // derrière le relais du CRM : l'adresse du client
     $pdo->exec('DELETE FROM for_cdn_pin_essais WHERE created_at < (NOW() - INTERVAL 7 DAY)');
     $n = static function (string $where, array $v) use ($pdo): int { $st = $pdo->prepare("SELECT COUNT(*) FROM for_cdn_pin_essais WHERE ok = 0 AND $where"); $st->execute($v); return (int) $st->fetchColumn(); };
     if ($n('ip_hash = ? AND created_at > (NOW() - INTERVAL 15 MINUTE)', [$ip]) >= 5) out(['error' => 'essais', 'message' => 'Trop d\'essais : réessayez dans 15 minutes.'], 429);
@@ -1381,7 +1381,7 @@ function app_route(string $method, string $path): ?array
     cdn_schema();
     if ($method === 'POST' && $path === '/app/connexion') {
         $a = cdn_pin_connexion((string) (body()['pin'] ?? ''));
-        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $https = sf_https();
         $chemin = preg_replace('#/app/connexion$#', '/app/', (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
         setcookie('cdn_app', $a['tok'], ['expires' => time() + 400 * 86400, 'path' => $chemin, 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
         return ['ok' => true, 'token' => $a['tok']];

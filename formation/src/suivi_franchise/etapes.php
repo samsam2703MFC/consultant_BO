@@ -470,7 +470,7 @@ function sf_portail_formation(): string
 {
     $hote = (string) ($_SERVER['HTTP_HOST'] ?? '');
     if ($hote === '' || preg_match('/^[A-Za-z0-9.\-]+(:\d{1,5})?$/', $hote) !== 1) { return '/formation/'; }
-    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $https = sf_https();
     return ($https ? 'https' : 'http') . '://' . $hote . '/formation/';
 }
 

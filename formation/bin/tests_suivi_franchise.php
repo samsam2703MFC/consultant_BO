@@ -64,7 +64,13 @@ final class Anthropic
 function accesMode(): string { return $GLOBALS['ACCES_MODE'] ?? 'console'; }
 function accesIdentite(): ?array { return $GLOBALS['ACCES_ID'] ?? null; }
 function foRefus(int $code, string $msg): array { http_response_code($code); return ['error' => $msg]; }
-function erpJetonServiceOk(): bool { return !empty($GLOBALS['JETON_OK']); }
+/** Le jeton de service : JETON_OK le force quand il est posé, sinon la règle du cockpit (en-tête X-Service-Token, temps constant). */
+function erpJetonServiceOk(): bool
+{
+    if (array_key_exists('JETON_OK', $GLOBALS)) { return !empty($GLOBALS['JETON_OK']); }
+    $h = (string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? ''); $j = erpCle('erp_jeton_service');
+    return $h !== '' && $j !== '' && hash_equals($j, $h);
+}
 
 require __DIR__ . '/../../shared/src/doc.php';
 require __DIR__ . '/../../shared/src/push.php';
@@ -1755,6 +1761,42 @@ $v('m008 : table pleine recréée pendant la migration ⇒ arrêt, nommée, rien
 $netto();
 SuiviFranchise\sf_migration_faite(true);
 
+// --- Plan 3, Task 3 — l'adresse et le protocole du client derrière le relais du CRM ---------------------------------------
+// Le relais du CRM appelle le cockpit par la boucle locale, avec le jeton de service et X-Forwarded-For / -Proto. Ces
+// en-têtes ne sont crus qu'à ces deux conditions ; envoyés directement par n'importe qui, ils sont ignorés.
+/** Pose $_SERVER (et le jeton de service réel : JETON_OK retiré), appelle $f, restaure. */
+$avecServeur = static function (array $server, callable $f): mixed {
+    $avant = $_SERVER; $jetonAvant = $GLOBALS['JETON_OK'] ?? null; $avaitJeton = array_key_exists('JETON_OK', $GLOBALS);
+    $clesAvant = $GLOBALS['CLES']['erp_jeton_service'] ?? null;
+    unset($GLOBALS['JETON_OK']); $GLOBALS['CLES']['erp_jeton_service'] = 'jeton-relais';
+    foreach (['REMOTE_ADDR', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_FORWARDED_PROTO', 'HTTP_X_SERVICE_TOKEN', 'HTTPS'] as $k) { unset($_SERVER[$k]); }
+    $_SERVER = $server + $_SERVER;
+    try { return $f(); } finally {
+        $_SERVER = $avant;
+        if ($avaitJeton) { $GLOBALS['JETON_OK'] = $jetonAvant; }
+        if ($clesAvant === null) { unset($GLOBALS['CLES']['erp_jeton_service']); } else { $GLOBALS['CLES']['erp_jeton_service'] = $clesAvant; }
+    }
+};
+$sf_ip_avec = static fn (array $server): string => $avecServeur($server, static fn (): string => SuiviFranchise\sf_ip_client());
+$sf_https_avec = static fn (array $server): bool => $avecServeur($server, static fn (): bool => SuiviFranchise\sf_https());
+$jeton = 'jeton-relais';
+$v('IP directe', $sf_ip_avec(['REMOTE_ADDR' => '203.0.113.5']) === '203.0.113.5');
+$v('XFF forgé depuis Internet ignoré', $sf_ip_avec(['REMOTE_ADDR' => '203.0.113.5', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9']) === '203.0.113.5');
+$v('XFF forgé depuis Internet, même avec le jeton, ignoré', $sf_ip_avec(['REMOTE_ADDR' => '203.0.113.5', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9', 'HTTP_X_SERVICE_TOKEN' => $jeton]) === '203.0.113.5');
+$v('XFF en boucle locale sans jeton ignoré', $sf_ip_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9']) === '127.0.0.1');
+$v('XFF en boucle locale avec un faux jeton ignoré', $sf_ip_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9', 'HTTP_X_SERVICE_TOKEN' => 'faux']) === '127.0.0.1');
+$v('XFF du relais (boucle locale + jeton) retenu', $sf_ip_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '198.51.100.9, 10.0.0.1', 'HTTP_X_SERVICE_TOKEN' => $jeton]) === '198.51.100.9');
+$v('XFF du relais par ::1 retenu (IPv6)', $sf_ip_avec(['REMOTE_ADDR' => '::1', 'HTTP_X_FORWARDED_FOR' => '2001:db8::7', 'HTTP_X_SERVICE_TOKEN' => $jeton]) === '2001:db8::7');
+$v('XFF illisible : REMOTE_ADDR', $sf_ip_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => 'n-importe', 'HTTP_X_SERVICE_TOKEN' => $jeton]) === '127.0.0.1');
+$v('XFF vide : REMOTE_ADDR', $sf_ip_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_FOR' => '', 'HTTP_X_SERVICE_TOKEN' => $jeton]) === '127.0.0.1');
+$v('sans REMOTE_ADDR : chaîne vide', $sf_ip_avec([]) === '');
+$v('https : HTTPS du serveur', $sf_https_avec(['REMOTE_ADDR' => '203.0.113.5', 'HTTPS' => 'on']) === true);
+$v('https : HTTPS=off', $sf_https_avec(['REMOTE_ADDR' => '203.0.113.5', 'HTTPS' => 'off']) === false);
+$v('https : X-Forwarded-Proto forgé depuis Internet ignoré', $sf_https_avec(['REMOTE_ADDR' => '203.0.113.5', 'HTTP_X_FORWARDED_PROTO' => 'https']) === false);
+$v('https : X-Forwarded-Proto en boucle locale sans jeton ignoré', $sf_https_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'https']) === false);
+$v('https : X-Forwarded-Proto du relais retenu', $sf_https_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'HTTPS', 'HTTP_X_SERVICE_TOKEN' => $jeton]) === true);
+$v('https : X-Forwarded-Proto http du relais', $sf_https_avec(['REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'http', 'HTTP_X_SERVICE_TOKEN' => $jeton]) === false);
+
 // --- Plan 3, Task 2 — les adresses des API des deux applications, par le VRAI routeur (shared/public/router.php) ----------
 // /suivi-franchise/api/app/… et /suivi-franchise/api/formation-app/… : un serveur PHP (php -S) sur le routeur et l'API du
 // cockpit, branché sur la base de TEST (SF_TEST_DSN). Sa première requête y installe le cockpit ; le test y sème sf.actif
@@ -1766,8 +1808,9 @@ $envTest = ['COCKPIT_DB_HOST' => $partDsn('host') ?: 'localhost', 'COCKPIT_DB_PO
     'COCKPIT_DB_USER' => (string) getenv('SF_TEST_USER'), 'COCKPIT_DB_PASSWORD' => (string) getenv('SF_TEST_PASS')];
 $tablesDe = static fn (): array => array_column(Db::rows('SELECT table_name n, table_type y FROM information_schema.tables WHERE table_schema = DATABASE()'), 'y', 'n');
 $tablesAvant = $tablesDe();
-$projetR = 0; $essaisAvant = []; $srvR = null; $nettoyeR = false;
+$projetR = 0; $essaisAvant = []; $srvR = null; $nettoyeR = false; $jetonPose = false;
 $ipLocal = hash('sha256', 'cdn-ip:127.0.0.1');   // l'adresse que le serveur du test voit (cdn_pin_connexion)
+$ipsRelais = [hash('sha256', 'cdn-ip:198.51.100.9'), hash('sha256', 'cdn-ip:198.51.100.10')];   // les clients « derrière le relais »
 /** Retire un countdown du test et ses lignes. */
 $retirerProjet = static function (int $id) use ($tablesDe): void {
     $existe = $tablesDe();
@@ -1776,17 +1819,18 @@ $retirerProjet = static function (int $id) use ($tablesDe): void {
     }
     if (isset($existe['for_cdn_projets'])) { Db::exec('DELETE FROM for_cdn_projets WHERE id = ?', [$id]); }
 };
-$nettoyerR = static function () use (&$srvR, &$projetR, &$essaisAvant, &$nettoyeR, $tablesAvant, $tablesDe, $ipLocal, $retirerProjet): void {
+$nettoyerR = static function () use (&$srvR, &$projetR, &$essaisAvant, &$nettoyeR, &$jetonPose, $tablesAvant, $tablesDe, $ipLocal, $ipsRelais, $retirerProjet): void {
     if ($nettoyeR) { return; }
     $nettoyeR = true;
     if (is_resource($srvR)) { proc_terminate($srvR); proc_close($srvR); }
     if ($projetR > 0) { $retirerProjet($projetR); }
     $existe = $tablesDe();
     if (isset($existe['for_cdn_pin_essais'])) {   // les essais de PIN des connexions du test (absents avant elles)
-        foreach (Db::rows('SELECT id FROM for_cdn_pin_essais WHERE ip_hash = ?', [$ipLocal]) as $e) {
+        foreach (Db::rows('SELECT id FROM for_cdn_pin_essais WHERE ip_hash IN (?, ?, ?)', [$ipLocal, ...$ipsRelais]) as $e) {
             if (!isset($essaisAvant[(int) $e['id']])) { Db::exec('DELETE FROM for_cdn_pin_essais WHERE id = ?', [(int) $e['id']]); }
         }
     }
+    if ($jetonPose && isset($existe['erp_cles']) && isset($tablesAvant['erp_cles'])) { Db::exec("DELETE FROM erp_cles WHERE cle = 'erp_jeton_service'"); }
     // Les tables apparues pendant la section (l'installation du cockpit) : vues d'abord, puis tables.
     Db::exec('SET FOREIGN_KEY_CHECKS = 0');
     foreach ([['VIEW', 'VIEW'], ['BASE TABLE', 'TABLE']] as [$genre, $mot]) {
@@ -1804,9 +1848,9 @@ $srvR = proc_open([PHP_BINARY, '-S', "127.0.0.1:$portR", '-t', 'shared/public', 
 $enLigne = false;
 for ($i = 0; $i < 100 && is_resource($srvR); $i++) { $sk = @fsockopen('127.0.0.1', $portR); if ($sk !== false) { fclose($sk); $enLigne = true; break; } usleep(100000); }
 /** Un appel au serveur : [code, en-têtes, corps]. */
-$appel = static function (string $methode, string $uri, ?array $corps = null) use ($portR): array {
+$appel = static function (string $methode, string $uri, ?array $corps = null, string $entetes = '') use ($portR): array {
     $ctx = stream_context_create(['http' => ['method' => $methode, 'ignore_errors' => true, 'timeout' => 120, 'follow_location' => 0,
-        'header' => "Content-Type: application/json\r\n", 'content' => $corps === null ? '' : json_encode($corps)]]);
+        'header' => "Content-Type: application/json\r\n" . $entetes, 'content' => $corps === null ? '' : json_encode($corps)]]);
     $b = @file_get_contents("http://127.0.0.1:$portR$uri", false, $ctx);
     $h = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []);
     return [preg_match('#^HTTP/\S+ (\d{3})#', (string) ($h[0] ?? ''), $mm) ? (int) $mm[1] : 0, $h, (string) $b];
@@ -1852,6 +1896,32 @@ if ($installe) {
     $v('formation-app sans jeton : 4xx JSON', in_array($c2, [400, 401, 403, 404], true), (string) $c2);
     $sc = $setCookie('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinBanc]);
     $v('connexion par PIN : cookie au chemin des applications', str_contains($sc, 'path=/suivi-franchise/api/app/'), $sc === '' ? '(aucun Set-Cookie)' : (explode(';', $sc)[1] ?? ''));
+    // Limite des essais de PIN derrière le relais du CRM (boucle locale + jeton de service + X-Forwarded-For) : par client.
+    $jetonRelais = (string) (Db::row("SELECT valeur FROM erp_cles WHERE cle = 'erp_jeton_service'")['valeur'] ?? '');
+    if ($jetonRelais === '') {
+        Db::exec("CREATE TABLE IF NOT EXISTS erp_cles (cle VARCHAR(80) NOT NULL PRIMARY KEY, valeur MEDIUMTEXT NULL, secret TINYINT(1) NOT NULL DEFAULT 1,"
+            . " indice VARCHAR(12) NULL, portail VARCHAR(20) NOT NULL DEFAULT 'commun', integration VARCHAR(60) NULL, maj_le DATETIME NOT NULL,"
+            . ' maj_par VARCHAR(160) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        $jetonRelais = 'jeton-relais-' . bin2hex(random_bytes(6));
+        Db::exec("INSERT INTO erp_cles (cle, valeur, secret, portail, maj_le) VALUES ('erp_jeton_service', ?, 1, 'commun', NOW())", [$jetonRelais]);
+        $jetonPose = true;
+    }
+    $parRelais = static fn (string $ip): string => "X-Forwarded-For: $ip, 10.0.0.1\r\nX-Service-Token: $jetonRelais\r\n";
+    $pinFaux = '000000';   // jamais tiré (cdn_pin_neuf écarte les chiffres répétés)
+    $codes9 = [];
+    for ($i = 0; $i < 5; $i++) { $codes9[] = $appel('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinFaux], $parRelais('198.51.100.9'))[0]; }
+    $v('relais : 5 PIN faux de 198.51.100.9 → 401 chacun', $codes9 === [401, 401, 401, 401, 401], json_encode($codes9));
+    $c6e = $appel('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinFaux], $parRelais('198.51.100.9'))[0];
+    $v('relais : le 6e essai de 198.51.100.9 → 429', $c6e === 429, (string) $c6e);
+    $c10 = $appel('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinFaux], $parRelais('198.51.100.10'))[0];
+    $v('relais : 198.51.100.10 n’est pas bloqué par 198.51.100.9 (401, pas 429)', $c10 === 401, (string) $c10);
+    $n9 = (int) Db::row('SELECT COUNT(*) n FROM for_cdn_pin_essais WHERE ip_hash = ?', [$ipsRelais[0]])['n'];
+    $v('relais : les essais sont comptés à l’adresse du client', $n9 === 5, (string) $n9);
+    $nLocal = static fn (): int => (int) Db::row('SELECT COUNT(*) n FROM for_cdn_pin_essais WHERE ip_hash = ?', [$ipLocal])['n'];
+    $avantForge = $nLocal();
+    $cF = $appel('POST', '/suivi-franchise/api/app/connexion', ['pin' => $pinFaux], "X-Forwarded-For: 198.51.100.10\r\nX-Service-Token: faux\r\n")[0];
+    $v('XFF sans le bon jeton : compté à l’adresse vue (127.0.0.1), pas au client annoncé', $cF === 401 && $nLocal() === $avantForge + 1
+        && (int) Db::row('SELECT COUNT(*) n FROM for_cdn_pin_essais WHERE ip_hash = ?', [$ipsRelais[1]])['n'] === 1, (string) $cF);
     $c3 = $code('GET', '/suivi-franchise/api/autre');
     $v('une autre adresse sous /suivi-franchise/api/ reste 404', $c3 === 404, (string) $c3);
     $c4 = $code('GET', '/suivi-franchise/api/app');
