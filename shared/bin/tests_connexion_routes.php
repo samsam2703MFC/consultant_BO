@@ -1,0 +1,191 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/**
+ * Les routes de la connexion commune (shared/src/connexion.php) et la garde (shared/src/acces.php), sur SQLite en mémoire,
+ * SMS capturés (aucun envoi), mode « ouvert » comme en ligne.
+ *
+ *   php shared/bin/tests_connexion_routes.php
+ */
+
+$GLOBALS['corps'] = [];
+$GLOBALS['sms'] = [];
+$GLOBALS['mode'] = 'ouvert';
+final class Db
+{
+    public static function config(): array { return ['acces' => $GLOBALS['mode'], 'cockpitUrl' => '/consulant_bo/']; }
+    public static function exec(string $q, array $p = []): int { return 0; }
+    public static function row(string $q, array $p = []): ?array { return null; }
+    public static function rows(string $q, array $p = []): array { return []; }
+}
+function body(): array { return $GLOBALS['corps']; }
+function setting(string $k, mixed $d = null): mixed { return $d; }
+function erpCle(string $nom): string { return ['rec_api_url' => 'https://crm.exemple.be/crm/api'][$nom] ?? ''; }
+function authOk(): bool { return !empty($GLOBALS['ancien']); }
+function authEnabled(): bool { return false; }
+function authIsSetup(): bool { return true; }
+function ep_stores(): array { return []; }
+
+require __DIR__ . '/../src/acces.php';
+require __DIR__ . '/../src/connexion.php';
+
+$GLOBALS['connexion_pdo'] = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$GLOBALS['connexion_sms_test'] = static function (string $tel, string $texte): bool { $GLOBALS['sms'][] = [$tel, $texte]; return true; };
+$_SERVER['HTTP_HOST'] = 'cockpit.exemple.be';
+$_SERVER['HTTPS'] = 'on';
+$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+$_SERVER['REQUEST_METHOD'] = 'POST';
+
+$echecs = [];
+function verifier(string $nom, $obtenu, $attendu): void
+{
+    global $echecs;
+    if ($obtenu !== $attendu) { $echecs[] = $nom . ' — attendu ' . json_encode($attendu, JSON_UNESCAPED_UNICODE) . ', obtenu ' . json_encode($obtenu, JSON_UNESCAPED_UNICODE); }
+}
+function appel(string $m, string $p, array $corps = []): array
+{
+    $GLOBALS['corps'] = $corps;
+    http_response_code(200);
+    $r = accesRoute($m, $p) ?? ['__null' => true];
+    return [http_response_code(), $r];
+}
+function sansIdentite(): void { $_COOKIE = []; }   // un nouvel appareil
+function memoRaz(): void { /* accesIdentite garde son résultat : chaque test qui le lit recharge le processus ? non — voir garde() */ }
+
+$pdo = $GLOBALS['connexion_pdo'];
+erpc_schema($pdo);
+
+/* --- avant tout compte : rien ne change (ouvert) --- */
+verifier('ouvert sans admin : route du siège passe', accesRefus('GET', '/settings'), null);
+
+$pdo->exec("INSERT INTO erp_comptes (nom, telephone, email, portails, admin, actif, cree_le) VALUES
+    ('Pierre Boseret', '+32471234567', 'pierre@exemple.be', 'recrutement,formation', 0, 1, '2026-12-12 08:00:00'),
+    ('Sam Admin', '+32470111222', '', 'marketing,recrutement,formation,pilotage,agents,commercial', 1, 1, '2026-12-12 08:00:00')");
+
+/* --- l'envoi : même réponse, compte ou non --- */
+[$c1, $r1] = appel('POST', '/acces/telephone', ['telephone' => '0499 99 99 99']);
+[$c2, $r2] = appel('POST', '/acces/telephone', ['telephone' => '0471 23 45 67', 'retour' => '/formation/']);
+verifier('inconnu : 200', $c1, 200);
+verifier('même réponse', $r1, $r2);
+verifier('un seul SMS (le connu)', count($GLOBALS['sms']), 1);
+verifier('SMS au bon numéro', $GLOBALS['sms'][0][0] ?? null, '+32471234567');
+verifier('texte fixe', preg_match("/^L'Atelier By : votre code de connexion est \\d{3} \\d{3}\\. Ou ouvrez : https:\\/\\/cockpit\\.exemple\\.be\\/consulant_bo\\/connexion\\/\\?l=[A-Za-z0-9_-]+ — valable 15 min, ne le partagez pas\\.$/u", $GLOBALS['sms'][0][1] ?? ''), 1);
+verifier('numéro illisible : 422', appel('POST', '/acces/telephone', ['telephone' => 'x'])[0], 422);
+preg_match('/est (\d{3}) (\d{3})/', $GLOBALS['sms'][0][1], $m);
+$code = $m[1] . $m[2];
+preg_match('/\?l=([A-Za-z0-9_-]+)/', $GLOBALS['sms'][0][1], $m);
+$lien = $m[1];
+
+/* --- les freins : 3 SMS / 15 min par numéro --- */
+appel('POST', '/acces/telephone', ['telephone' => '+32471234567']);
+appel('POST', '/acces/telephone', ['telephone' => '+32471234567']);
+$avant = count($GLOBALS['sms']);
+[$c, $r] = appel('POST', '/acces/telephone', ['telephone' => '+32471234567']);
+verifier('4e envoi : même réponse', $r, $r2);
+verifier('4e envoi : aucun SMS', count($GLOBALS['sms']), $avant);
+// le dernier SMS est le bon code (les précédents sont morts)
+preg_match('/est (\d{3}) (\d{3})/', end($GLOBALS['sms'])[1], $m);
+$code = $m[1] . $m[2];
+verifier('ancien lien mort', appel('POST', '/acces/lien', ['l' => $lien])[0], 401);
+
+/* --- le code : 5 faux, puis le juste est refusé --- */
+$faux = $code === '000000' ? '111111' : '000000';
+for ($i = 0; $i < 4; $i++) { appel('POST', '/acces/code', ['telephone' => '0471234567', 'code' => $faux]); }
+[$c, $r] = appel('POST', '/acces/code', ['telephone' => '0471234567', 'code' => $faux]);
+verifier('5e faux : code mort', $r['mort'] ?? null, true);
+verifier('le juste après 5 faux : refusé', appel('POST', '/acces/code', ['telephone' => '0471234567', 'code' => $code])[0], 401);
+
+/* --- un nouveau code, juste : la session --- */
+$pdo->exec('DELETE FROM erp_connexion_essais');
+appel('POST', '/acces/telephone', ['telephone' => '+32471234567', 'retour' => '/formation/']);
+preg_match('/est (\d{3}) (\d{3})/', end($GLOBALS['sms'])[1], $m);
+sansIdentite();
+[$c, $r] = appel('POST', '/acces/code', ['telephone' => '+32 471 23 45 67', 'code' => $m[1] . ' ' . $m[2]]);
+verifier('code juste : 200', $c, 200);
+verifier('prénom', $r['prenom'] ?? null, 'Pierre');
+verifier('portails permis', array_column($r['portails'] ?? [], 'cle'), ['recrutement', 'formation']);
+verifier('retour gardé', $r['retour'] ?? null, '/formation/');
+verifier('cookie erp_s posé', isset($_COOKIE['erp_s']), true);
+verifier('code déjà servi', appel('POST', '/acces/code', ['telephone' => '+32471234567', 'code' => $m[1] . $m[2]])[0], 401);
+
+/* --- le lien : une seule fois --- */
+appel('POST', '/acces/telephone', ['telephone' => '+32470111222']);
+preg_match('/\?l=([A-Za-z0-9_-]+)/', end($GLOBALS['sms'])[1], $m);
+$cookiePierre = $_COOKIE['erp_s'];
+sansIdentite();
+verifier('lien : 200', appel('POST', '/acces/lien', ['l' => $m[1]])[0], 200);
+$cookieSam = $_COOKIE['erp_s'];
+verifier('lien deux fois : refusé', appel('POST', '/acces/lien', ['l' => $m[1]])[0], 401);
+
+/* --- les portails des routes --- */
+verifier('portail formation', connexionPortailDe('/formation/ref'), 'formation');
+verifier('portail commercial', connexionPortailDe('/commercial/rdv'), 'commercial');
+verifier('portail prospection', connexionPortailDe('/prospection/liste'), 'commercial');
+verifier('portail démarchage', connexionPortailDe('/scouting/demarchage'), 'commercial');
+verifier('portail pilotage', connexionPortailDe('/settings'), 'pilotage');
+
+/* --- la garde, mode ouvert + un administrateur : siège seulement --- */
+$_COOKIE = ['erp_s' => $cookiePierre];
+verifier('Pierre : Formation ouverte', accesRefusPortail(connexionIdentite(), '/formation/ref'), null);
+verifier('Pierre : Pilotage refusé (403)', accesRefusPortail(connexionIdentite(), '/settings')[0] ?? null, 403);
+$_COOKIE = ['erp_s' => $cookieSam];
+verifier('Sam : Pilotage ouvert', accesRefusPortail(connexionIdentite(), '/settings'), null);
+verifier('fermeture active', connexionFermeture(), true);
+
+/* --- aller vers un portail : ticket pour un autre hôte, jamais une adresse reçue --- */
+$_COOKIE = ['erp_s' => $cookiePierre];
+$u = connexionAllerCible('recrutement');
+verifier('aller : vers le CRM avec ticket', preg_match('#^https://crm\.exemple\.be/crm/\?erp_ticket=[A-Za-z0-9_-]+$#', $u), 1);
+verifier('aller : portail non permis → choix', connexionAllerCible('pilotage'), 'https://cockpit.exemple.be/consulant_bo/connexion/?choix=1');
+verifier('aller : même hôte sans ticket', connexionAllerCible('formation'), '/formation/');
+verifier('aller : portail inconnu → choix', connexionAllerCible('https://mal.example'), 'https://cockpit.exemple.be/consulant_bo/connexion/?choix=1');
+$_COOKIE = [];
+verifier('aller sans session → connexion', str_starts_with(connexionAllerCible('formation'), 'https://cockpit.exemple.be/consulant_bo/connexion/?retour='), true);
+
+/* --- la matrice --- */
+$_COOKIE = ['erp_s' => $cookiePierre];
+verifier('matrice : Pierre (pas admin) refusé', appel('GET', '/acces/comptes')[0], 403);
+$_COOKIE = [];
+verifier('matrice : personne refusé', appel('GET', '/acces/comptes')[0], 401);
+$GLOBALS['ancien'] = true;
+verifier('matrice : ancien mot de passe accepté', appel('GET', '/acces/comptes')[0], 200);
+$GLOBALS['ancien'] = false;
+$_COOKIE = ['erp_s' => $cookieSam];
+[$c, $r] = appel('GET', '/acces/comptes');
+verifier('matrice : Sam', $c, 200);
+verifier('matrice : 2 comptes', count($r['comptes'] ?? []), 2);
+verifier('matrice : six colonnes', array_column($r['portails'] ?? [], 'cle'), ERPC_PORTAILS);
+$sam = array_values(array_filter($r['comptes'], fn ($x) => $x['nom'] === 'Sam Admin'))[0];
+$pierre = array_values(array_filter($r['comptes'], fn ($x) => $x['nom'] === 'Pierre Boseret'))[0];
+verifier('dernier admin : se retirer refusé', appel('PUT', '/acces/comptes/' . $sam['id'], ['admin' => false])[0], 409);
+verifier('dernier admin : se désactiver refusé', appel('PUT', '/acces/comptes/' . $sam['id'], ['actif' => false])[0], 409);
+verifier('numéro en double refusé', appel('POST', '/acces/comptes', ['nom' => 'X', 'telephone' => '0471234567'])[0], 409);
+[$c, $r] = appel('POST', '/acces/comptes', ['nom' => 'Loïc', 'telephone' => '0475 55 66 77', 'portails' => ['commercial', 'rien']]);
+verifier('ajout', $c, 200);
+verifier('ajout : portails filtrés', erpc_compte($pdo, (int) $r['id'])['portails'], ['commercial']);
+verifier('case cochée', appel('PUT', '/acces/comptes/' . $pierre['id'], ['portails' => ['recrutement', 'formation', 'pilotage']])[0], 200);
+verifier('case : relue', erpc_compte($pdo, $pierre['id'])['portails'], ['recrutement', 'formation', 'pilotage']);
+// désactiver Pierre : ses sessions meurent
+appel('PUT', '/acces/comptes/' . $pierre['id'], ['actif' => false]);
+$_COOKIE = ['erp_s' => $cookiePierre];
+verifier('désactivé : plus de session', connexionIdentite(), null);
+$_COOKIE = ['erp_s' => $cookieSam];
+// interrupteur : Sam s'est connecté par SMS (lien) → permis
+verifier('téléphone seul : permis', appel('PUT', '/acces/reglages', ['telephoneSeule' => true])[1]['telephoneSeule'] ?? null, true);
+$GLOBALS['ancien'] = true;
+$_COOKIE = [];
+verifier('téléphone seul : ancien mot de passe refusé à la matrice', appel('GET', '/acces/comptes')[0], 401);
+$GLOBALS['ancien'] = false;
+
+/* --- l'interrupteur refusé sans administrateur connecté par SMS --- */
+$pdo->exec("UPDATE erp_comptes SET derniere_connexion = NULL");
+erpc_reglage_ecrire($pdo, 'telephone_seule', '0', 'test');
+$_COOKIE = ['erp_s' => $cookieSam];
+verifier('téléphone seul sans SMS : 409', appel('PUT', '/acces/reglages', ['telephoneSeule' => true])[0], 409);
+
+/* --- six portails dans accesPortailsDe --- */
+verifier('six portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
+
+if ($echecs) { fwrite(STDERR, "ÉCHECS :\n- " . implode("\n- ", $echecs) . "\n"); exit(1); }
+echo "OK — connexion commune (routes et garde)\n";

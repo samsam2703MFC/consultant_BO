@@ -24,6 +24,7 @@ require __DIR__ . '/../../../marketing/src/marketing_tables.php';
 require __DIR__ . '/../../../consultant/src/con_tables.php';
 require __DIR__ . '/../../../shared/src/auth.php';
 require __DIR__ . '/../../../shared/src/acces.php';   // L'accès : les comptes de la console franchisé (13/11/2026)
+require __DIR__ . '/../../../shared/src/connexion.php';   // La connexion commune par téléphone et SMS, la matrice des accès (12/12/2026)
 require __DIR__ . '/../../../shared/src/panel_api.php';
 require __DIR__ . '/../../../shared/src/erp_api.php';
 require __DIR__ . '/../../../shared/src/anthropic.php';

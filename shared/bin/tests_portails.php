@@ -24,19 +24,19 @@ function verifier(string $nom, $obtenu, $attendu): void
 $urls = fn(array $l) => array_combine(array_column($l, 'cle'), array_column($l, 'url'));
 
 $l = accesPortailsDe('/consulant_bo/', 'https://h.be/crm/api', 'https://h.be/marketing/api/');
-verifier('ordre', array_column($l, 'cle'), ['marketing', 'recrutement', 'formation', 'pilotage', 'agents']);
+verifier('ordre', array_column($l, 'cle'), ['marketing', 'recrutement', 'formation', 'pilotage', 'agents', 'commercial']);
 verifier('adresses', $urls($l), ['marketing' => 'https://h.be/marketing/', 'recrutement' => 'https://h.be/crm/',
-    'formation' => '/formation/', 'pilotage' => '/consulant_bo/', 'agents' => '/trooper/']);
-verifier('noms', array_column($l, 'nom'), ['Marketing', 'Recrutement', 'Formation', 'Pilotage', 'Agents IA']);
+    'formation' => '/formation/', 'pilotage' => '/consulant_bo/', 'agents' => '/trooper/', 'commercial' => '/commercial/']);
+verifier('noms', array_column($l, 'nom'), ['Marketing', 'Recrutement', 'Formation', 'Pilotage', 'Agents IA', 'Commercial']);
 verifier('Troop ailleurs', $urls(accesPortailsDe('/c/', '', '', 'https://troop.h.be'))['agents'], 'https://troop.h.be/');
 foreach ($l as $p) { verifier('rôle de ' . $p['cle'], is_string($p['role']) && $p['role'] !== '', true); }
 
 $l = accesPortailsDe(null, 'javascript:alert(1)', '');
-verifier('adresse refusée ou vide', $urls($l), ['marketing' => null, 'recrutement' => null, 'formation' => '/formation/', 'pilotage' => null, 'agents' => '/trooper/']);
+verifier('adresse refusée ou vide', $urls($l), ['marketing' => null, 'recrutement' => null, 'formation' => '/formation/', 'pilotage' => null, 'agents' => '/trooper/', 'commercial' => '/commercial/']);
 
 $l = accesPortailsDe('https://h.be/consulant_bo', 'https://h.be/crm', 'https://h.be/marketing"onclick=x/api');
 verifier('sans /api, guillemet refusé', $urls($l), ['marketing' => null, 'recrutement' => 'https://h.be/crm/',
-    'formation' => '/formation/', 'pilotage' => 'https://h.be/consulant_bo/', 'agents' => '/trooper/']);
+    'formation' => '/formation/', 'pilotage' => 'https://h.be/consulant_bo/', 'agents' => '/trooper/', 'commercial' => '/commercial/']);
 
 $racine = dirname(__DIR__, 2);
 foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/formation/portails.js'],

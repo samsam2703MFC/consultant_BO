@@ -33,6 +33,8 @@ function erpc_schema(PDO $pdo): void
     static $fait = [];
     $k = spl_object_id($pdo);
     if (isset($fait[$k])) { return; }
+    // Les tables sont là (créées ensemble) : une lecture, pas six CREATE à chaque requête.
+    try { $pdo->query('SELECT 1 FROM erp_connexion_reglages LIMIT 1'); $fait[$k] = true; return; } catch (Throwable $e) { /* à créer */ }
     $lite = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
     $id = $lite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY';
     $fin = $lite ? '' : ' DEFAULT CHARSET=utf8mb4';

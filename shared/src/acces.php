@@ -124,6 +124,8 @@ function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => '/formation/'],
         ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $propre($cockpit)],
         ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Troop et les agents des magasins',         'url' => $propre($tro) ?? '/trooper/'],
+        // Le portail des commerciaux B2B (12/12/2026, Sam : « sa propre colonne » dans la matrice des accès).
+        ['cle' => 'commercial',  'nom' => 'Commercial',  'role' => 'Les commerciaux B2B sur le terrain',       'url' => '/commercial/'],
     ];
 }
 
@@ -194,7 +196,10 @@ function accesIdentite(): ?array
 {
     static $memo = false;
     if ($memo !== false) { return $memo; }
-    if (authOk()) { return $memo = ['role' => 'siege', 'source' => 'motdepasse', 'nom' => 'Siège', 'shops' => null, 'bo' => null, 'csrf' => null]; }
+    // La connexion commune par téléphone (12/12/2026, src/connexion.php) passe d'abord ; l'ancien mot de passe du siège
+    // vaut tant que la matrice ne l'a pas retiré (« Retirer les anciennes connexions »).
+    if (function_exists('connexionIdentite') && ($tel = connexionIdentite()) !== null) { return $memo = $tel; }
+    if (authOk() && !(function_exists('connexionTelephoneSeule') && connexionTelephoneSeule())) { return $memo = ['role' => 'siege', 'source' => 'motdepasse', 'nom' => 'Siège', 'shops' => null, 'bo' => null, 'csrf' => null]; }
     if (($shop = accesMagasinConnecte()) !== null) {
         return $memo = ['role' => 'franchise', 'source' => 'code', 'nom' => accesNomMagasin($shop), 'shops' => [$shop], 'bo' => null, 'csrf' => null];
     }
@@ -434,11 +439,18 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
     if (function_exists('trooperRequete') && trooperRequete()) { return $service ? null : trooperFerme(); }
     if ($service || accesHorloge($path) || accesRecette()) { return null; }
     if (accesMode() === 'ouvert') {
+        // Siège seulement (12/12/2026) : dès qu'un administrateur de la connexion commune existe, les routes du siège
+        // demandent une session ; celles des magasins restent ouvertes, comme depuis le 13/11/2026.
+        if (function_exists('connexionFermeture') && connexionFermeture() && !accesRouteFranchise($path, $method)) {
+            $id = accesIdentite();
+            if (($id['role'] ?? '') !== 'siege') { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous avec votre téléphone.']]; }
+            return accesRefusPortail($id, $path);
+        }
         return authEnabled() && !authOk() ? [401, ['error' => 'auth', 'setup' => authIsSetup()]] : null;
     }
     $id = accesIdentite();
     if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous : mot de passe du siège ou code du magasin.']]; }
-    if ($id['role'] === 'siege') { return null; }
+    if ($id['role'] === 'siege') { return accesRefusPortail($id, $path); }
     if (!accesRouteFranchise($path, $method)) {
         return [403, ['error' => 'acces', 'message' => 'Cet écran est réservé au siège.']];
     }
@@ -456,6 +468,15 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
     return null;
 }
 
+/** Un consultant connecté par téléphone n'ouvre que les portails cochés dans la matrice (Formation, Commercial, Pilotage). */
+function accesRefusPortail(array $id, string $path): ?array
+{
+    if (($id['source'] ?? '') !== 'telephone' || !function_exists('connexionPortailDe')) { return null; }
+    $p = connexionPortailDe($path);
+    return in_array($p, (array) ($id['portails'] ?? []), true) ? null
+        : [403, ['error' => 'portail', 'portail' => $p, 'message' => 'Vous n’avez pas accès à ce portail.']];
+}
+
 /**
  * Les routes /acces/* (ouvertes : la page de connexion les appelle avant toute session) :
  *   GET  /acces/config     ce que la page propose (mot de passe du siège créé ?, magasins, console disponible ?)
@@ -471,6 +492,7 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
 function accesRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/acces/')) { return null; }
+    if (function_exists('connexionRoute') && ($r = connexionRoute($method, $path)) !== null) { return $r; }
     $ouvert = accesMode() === 'ouvert';
     if ($method === 'GET' && $path === '/acces/config') {
         $mags = [];
@@ -480,12 +502,22 @@ function accesRoute(string $method, string $path): ?array
     }
     if ($method === 'GET' && $path === '/acces/moi') {
         // `portails` (12/12/2026) : les portails (Marketing, Recrutement, Formation, Pilotage, Agents IA), pour le siège seulement (un magasin n'en a pas à choisir).
-        if ($ouvert) { return ['mode' => 'ouvert', 'connecte' => true, 'role' => 'siege', 'nom' => 'Banc', 'shops' => null, 'source' => 'ouvert', 'cockpit' => accesCockpit(), 'portails' => accesPortails()]; }
+        // `siege` (12/12/2026) : une identité du siège est là (téléphone ou ancien mot de passe) ; une page du siège
+        // (garde.js, data-siege="1") repart sinon vers la connexion — dès qu'un administrateur de la matrice existe.
+        // `portails` : ceux que la matrice permet à ce compte (tous pour l'ancien mot de passe du siège).
         $id = accesIdentite();
-        if ($id === null) { return ['mode' => 'console', 'connecte' => false, 'cockpit' => accesCockpit()]; }
-        return ['mode' => 'console', 'connecte' => true] + array_intersect_key($id, array_flip(['role', 'source', 'nom', 'shops', 'bo', 'csrf']))
-            + ['console' => $id['source'] === 'console' ? accesConsolePublique() : null, 'cockpit' => accesCockpit()]
-            + (($id['role'] ?? '') === 'siege' ? ['portails' => accesPortails()] : []);
+        $fermee = function_exists('connexionFermeture') && connexionFermeture();
+        $siege = ($id['role'] ?? '') === 'siege';
+        $tel = ($id['source'] ?? '') === 'telephone';
+        $plus = ['cockpit' => accesCockpit(), 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee),
+            'compte' => $tel ? ['nom' => $id['nom'], 'portails' => $id['portails'], 'admin' => $id['admin']] : null];
+        if ($siege || ($ouvert && !$fermee)) { $plus['portails'] = $tel ? connexionPortailsDe($id['compte']) : accesPortails(); }
+        if ($ouvert && !$siege && ($id['role'] ?? '') !== 'franchise') {
+            return ['mode' => 'ouvert', 'connecte' => true, 'role' => 'siege', 'nom' => 'Banc', 'shops' => null, 'source' => 'ouvert'] + $plus;
+        }
+        if ($id === null) { return ['mode' => 'console', 'connecte' => false] + $plus; }
+        return ['mode' => $ouvert ? 'ouvert' : 'console', 'connecte' => true] + array_intersect_key($id, array_flip(['role', 'source', 'nom', 'shops', 'bo', 'csrf']))
+            + ['console' => $id['source'] === 'console' ? accesConsolePublique() : null] + $plus;
     }
     $b = $method === 'POST' ? body() : [];
     if ($method === 'POST' && $path === '/acces/siege') {
@@ -535,11 +567,12 @@ function accesRoute(string $method, string $path): ?array
     if ($method === 'POST' && $path === '/acces/sortir') {
         accesOublier();
         authClear();
+        if (function_exists('connexionPdo')) { try { erpc_sortir(connexionPdo()); } catch (Throwable $e) { /* rien à fermer */ } }
         accesCookie(ACCES_COOKIE_MAGASIN, '', time() - 3600);
         return ['ok' => true];
     }
     if ($path === '/acces/codes') {
-        $id = $ouvert ? ['role' => 'siege'] : accesIdentite();
+        $id = $ouvert && !(function_exists('connexionFermeture') && connexionFermeture()) ? ['role' => 'siege'] : accesIdentite();
         if (($id['role'] ?? '') !== 'siege') { http_response_code($id === null ? 401 : 403); return ['error' => 'Réservé au siège.']; }
         $codes = accesCodes();
         if ($method === 'GET') {
