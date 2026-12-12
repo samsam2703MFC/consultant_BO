@@ -283,7 +283,8 @@ foreach ($plans as $id => [$row, $plan]) {
     if ($r['ok']) {
         $verses++;
         $doublons += $r['duplicate'] ? 1 : 0;
-        $out(sprintf('- n° %d → TF Buddy n° %d%s', $id, (int) $r['tfbId'], $r['duplicate'] ? ' (déjà chez TF Buddy : ses classements y sont gardés)' : ''));
+        $out(sprintf('- n° %d → TF Buddy n° %d%s', $id, (int) $r['tfbId'], $r['duplicate'] ? ' (déjà chez TF Buddy : ses classements y sont gardés)'
+            : ($r['message'] !== 'versé' ? ' — ' . mb_substr((string) preg_replace('/^versé ; /u', '', $r['message']), 0, 600) : '')));
     } else {
         $refuses++;
         $out(sprintf('- n° %d : %s', $id, $r['message']));

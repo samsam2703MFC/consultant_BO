@@ -156,10 +156,69 @@ function bancPdtBinaire(string $chem, bool $magasin): ?array
     return [200, bancAchPdf('Banc TF Buddy : ' . $chem), 'application/pdf'];
 }
 
+/**
+ * La fiche technique de l'application cuisine (12/12/2026, l'onglet « Fiche technique » de la modale produit),
+ * FICTIVE : `/products/{id}/technical-sheet/raw` (la même recette pour tout produit du banc, à son nom) et
+ * `/subrecipes/{901|902}/technical-sheet/raw`. La forme est celle que lit l'application cuisine.
+ */
+function bancPdtSousRecette(int $id): ?array
+{
+    $S = [
+        901 => ['name' => 'Sauce cocktail maison', 'yield_quantity' => '1000', 'unit_name' => 'g', 'allergens' => 'eggs,mustard',
+            'elements' => [['type' => 'ingredient', 'name' => 'Mayonnaise', 'recipe_quantity' => '700', 'unit_name' => 'g', 'allergens' => ['eggs', 'mustard']],
+                ['type' => 'ingredient', 'name' => 'Ketchup', 'recipe_quantity' => '250', 'unit_name' => 'g', 'allergens' => []],
+                ['type' => 'ingredient', 'name' => 'Cognac', 'recipe_quantity' => '30', 'unit_name' => 'g', 'allergens' => []],
+                ['type' => 'ingredient', 'name' => 'Paprika fumé', 'recipe_quantity' => '20', 'unit_name' => 'g', 'allergens' => []]],
+            'types' => [['name' => 'Préparation', 'duration_second' => 600]],
+            'steps' => ['Peser la mayonnaise et le ketchup dans un bac.', 'Ajouter le cognac et le paprika ; fouetter 1 min.', 'Filmer au contact, étiqueter, ranger entre 0 et 4 °C : 72 h au plus.'],
+            'shelf' => 4320, 'storage' => 'Frigo de préparation'],
+        902 => ['name' => 'Poulet rôti effiloché', 'yield_quantity' => '2', 'unit_name' => 'kg', 'allergens' => '',
+            'elements' => [['type' => 'ingredient', 'name' => 'Cuisses de poulet', 'recipe_quantity' => '3', 'unit_name' => 'kg', 'allergens' => []],
+                ['type' => 'ingredient', 'name' => 'Huile d’olive', 'recipe_quantity' => '0.05', 'unit_name' => 'kg', 'allergens' => []],
+                ['type' => 'ingredient', 'name' => 'Sel, poivre, thym', 'recipe_quantity' => '0.03', 'unit_name' => 'kg', 'allergens' => []]],
+            'types' => [['name' => 'Cuisson', 'duration_second' => 3000], ['name' => 'Refroidissement', 'duration_second' => 1800]],
+            'steps' => ['Assaisonner les cuisses, les huiler.', 'Rôtir 50 min à 180 °C, jusqu’à 75 °C à cœur.', 'Refroidir en cellule, désosser, effilocher à la main.', 'Bac filmé, étiqueté : 48 h entre 0 et 4 °C.'],
+            'shelf' => 2880, 'storage' => 'Cellule puis frigo'],
+    ];
+    return $S[$id] ?? null;
+}
+
+function bancPdtFicheTechnique(string $chem, array $parId): ?array
+{
+    $steps = static fn (array $L) => array_map(static fn ($t, $i) => ['step_number' => $i + 1, 'step_description' => $t], $L, array_keys($L));
+    if (preg_match('#^/subrecipes/(\d+)/technical-sheet/raw$#', $chem, $mm)) {
+        $x = bancPdtSousRecette((int) $mm[1]);
+        if ($x === null) { return [404, ['success' => false, 'description' => 'RECIPE_NOT_FOUND']]; }
+        return [200, ['success' => true, 'data' => ['object' => ['name' => $x['name'], 'shelf_life_minutes' => $x['shelf'], 'storage_name' => $x['storage'], 'storage_temperature' => 4,
+                'positioning_name' => 'Frigo de préparation', 'positioning_description' => 'étagère du haut', 'allergene' => $x['allergens']],
+            'recipe' => ['name' => $x['name'], 'yield_quantity' => $x['yield_quantity'], 'unit_name' => $x['unit_name'], 'elements' => $x['elements']],
+            'preparation' => ['types' => $x['types'], 'steps' => $steps($x['steps'])],
+            'competences' => [['name' => 'Préparation froide'], ['name' => 'Hygiène HACCP']], 'photos' => []]]];
+    }
+    if (!preg_match('#^/products/(\d+)/technical-sheet/raw$#', $chem, $mm)) { return null; }
+    $p = $parId[(int) $mm[1]] ?? null;
+    if ($p === null) { return [404, ['success' => false, 'description' => 'PRODUCT_NOT_FOUND']]; }
+    $sous = static function (int $id, string $q, string $u): array { $x = bancPdtSousRecette($id); return ['type' => 'sub-recipe', 'recipe_id' => $id, 'name' => $x['name'], 'recipe_quantity' => $q, 'unit_name' => $u, 'yield_quantity' => $x['yield_quantity'], 'elements' => $x['elements']]; };
+    return [200, ['success' => true, 'data' => [
+        'object' => ['id' => (int) $p['id'], 'name' => $p['name'], 'category_name' => $p['category_name'] ?? '', 'shelf_life_minutes' => 1440, 'shelf_life_category' => 'à partir du montage',
+            'single_weight' => 210, 'storage_name' => 'Vitrine réfrigérée', 'storage_temperature' => 4, 'positioning_name' => 'Vitrine froide', 'positioning_description' => 'étage du milieu',
+            'label_size' => '58x40', 'quantity_per_label' => 1, 'allergene' => 'cereals_gluten,sesame', 'reheating_time_minutes' => null],
+        'recipe' => ['name' => $p['name'], 'elements' => [
+            ['type' => 'ingredient', 'name' => 'Pain de mie complet', 'recipe_quantity' => '3', 'unit_name' => 'tranches', 'allergens' => ['cereals_gluten', 'sesame']],
+            $sous(902, '0.06', 'kg'), $sous(901, '25', 'g'),
+            ['type' => 'ingredient', 'name' => 'Tomate en tranches', 'recipe_quantity' => '30', 'unit_name' => 'g', 'allergens' => []],
+            ['type' => 'ingredient', 'name' => 'Salade iceberg', 'recipe_quantity' => '15', 'unit_name' => 'g', 'allergens' => []],
+            ['type' => 'ingredient', 'name' => 'Bacon grillé', 'recipe_quantity' => '20', 'unit_name' => 'g', 'allergens' => []]]],
+        'preparation' => ['types' => [['name' => 'Montage', 'duration_second' => 150]], 'steps' => $steps(['Toaster les trois tranches de pain.', 'Tartiner deux tranches de sauce cocktail (25 g en tout).',
+            'Monter : pain, poulet, tomate, pain, bacon, salade, pain.', 'Couper en deux triangles, piquer, glisser dans la boîte, coller l’étiquette.'])],
+        'package' => ['name' => 'Boîte club', 'materials' => [['name' => 'Boîte carton club', 'quantity' => 1, 'unit_name' => 'pce'], ['name' => 'Pique bois', 'quantity' => 2, 'unit_name' => 'pce']]],
+        'competences' => [['name' => 'Montage froid'], ['name' => 'Hygiène HACCP'], ['name' => 'Étiquetage et traçabilité']], 'photos' => []]]];
+}
+
 /** Le TF Buddy simulé du menu Produits : [code, corps] ou null si la route n'est pas la sienne. */
 function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?array
 {
-    if (!preg_match('#^/(shops/3/products(/|$)|shops/3/product-portions/|product-categories/used$|product-availability-periods$|panel/shops/3/inventory|recipes/\d+$|shops/3/recipes/)#', $chem)) { return null; }
+    if (!preg_match('#^/(shops/3/products(/|$)|shops/3/product-portions/|product-categories/used$|product-availability-periods$|panel/shops/3/inventory|recipes/\d+$|shops/3/recipes/|products/\d+/technical-sheet/raw$|subrecipes/\d+/technical-sheet/raw$)#', $chem)) { return null; }
     $S = bancPdtSource(); $E = bancPdtEtat();
     $parId = [];
     foreach ($S['produits'] as $p) { $parId[$p['id']] = bancPdtProduit($p, $E); }
@@ -167,6 +226,7 @@ function bancProduits(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         if (!$magasin) { return [403, ['status' => 'error', 'description' => 'FORBIDDEN', 'errors' => []]]; }
         bancPdtNote($m, $chem, $b);
     }
+    if ($m === 'GET' && ($x = bancPdtFicheTechnique($chem, $parId)) !== null) { return $x; }
     if ($m === 'GET' && $chem === '/shops/3/products/available') { return [200, array_values($parId)]; }
     if ($m === 'GET' && $chem === '/product-categories/used') { return [200, ['data' => $S['categories']]]; }
     if ($m === 'GET' && $chem === '/product-availability-periods') {

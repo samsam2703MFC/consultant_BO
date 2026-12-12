@@ -176,7 +176,7 @@ const rep = (p, cle, v) => p.locator(`[data-iabrep="${cle}"][data-v="${v}"]`).fi
     /1 menu TF Buddy/.test(await texte(p, 'label.ipv-pr:has([data-ipvpr="p4"]) .pr-promo')) && /2\+1 du réseau/.test(await texte(p, 'label.ipv-pr:has([data-ipvpr="p1"]) .pr-promo')),
     await texte(p, 'label.ipv-pr:has([data-ipvpr="p4"])'));
   verifie('« Un post avec la promotion ou le menu de TF Buddy » : 2 posts de plus, la bûche et le sandwich',
-    /promotion ou le menu de TF Buddy/.test(await texte(p, '.pp-ligne:has([data-ipvpromos])')) && /2 posts de plus : Bûche chocolat, Brie, Pommes & Miel/.test(await texte(p, '.pp-ligne:has([data-ipvpromos])')),
+    /promotion ou le menu de TF Buddy/.test(await texte(p, '.pp-ligne:has([data-ipvpromos])')) && /2 posts de plus : Bûche chocolat \(2\+1\), Brie, Pommes & Miel \(/.test(await texte(p, '.pp-ligne:has([data-ipvpromos])')),
     await texte(p, '.pp-ligne:has([data-ipvpromos])'));
   verifie('le compte : 3 produits × 2 = 6, plus 2 en promotion ou en menu : 8', /6 posts et 2 posts en promotion ou en menu : 8 posts prêts/.test(await texte(p, '.ipv-var')), await texte(p, '.ipv-var'));
   await voir(p, '.ipv-src', 120); await photo(p, 'code-1-etape-des-produits');

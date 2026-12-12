@@ -768,6 +768,15 @@ est rangé chez TF Buddy. Saisons : celles de TF Buddy ; les quatre fêtes sans 
 (migration 064). Le dépôt d'un fichier reste sur le serveur du Marketing (lot 2, après le refus `MEDIA_INVALID` du
 versement). Écart : un `200` binaire n'a pas d'enveloppe (comme le `302`).
 
+Versement corrigé (12/12/2026, Sam : « corrige le versement du Marketing comme cet envoi ») : du 10 au 11/12/2026, tout
+envoi du Marketing a été refusé en 422 `MEDIA_INVALID`, alors qu'un envoi du cockpit (`consultant/bin/photo_webshop.php`,
+média n° 10 chez TF Buddy) est passé du premier coup. Le versement part désormais comme lui : le fichier seul (plus de rendus
+`thumbnail` / `web` / `poster`), `title`, `description`, `category` et un profil réduit à `category`, `product_id`,
+`usages` (`MediaTfbService::CREATE_PROFILE`), dans un multipart construit par cURL (`CURLStringFile`, `ErpClient::upload`
+sans transport injecté) ; plus de `source`. Le reste du classement (sous-catégorie, saison, boutique, échéance, moments,
+détourage, étiquettes) part ensuite par `POST …/media-library` avec `id`, sans fichier ; refusé, il est repris champ par
+champ, ce qui passe est gardé, ce qui est refusé est dit dans le compte rendu, et le média reste versé.
+
 Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
 sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et
 étiquettes (transport aux formes du contrat de TF Buddy), le fichier versé ne repart pas, lien signé relu de la mémoire,
@@ -1502,6 +1511,7 @@ routes, de serveur à serveur, avec le jeton de service (`X-Service-Token` = `er
 | `POST /integration/franchise/prets` | `{shop, produits, variations 1..3, mises, exclure}` → `{prets, reste, jourApercu}` : sans IA, les modèles à produit du réseau × les fonds × les mises en page cochées (toutes par défaut), en diagonale, sans les clés exclues (`modele|produit|fond|mise`), 12 au plus, plus un post « La gamme » (`fp-gamme`, deux ou trois produits d'une même source, clé `fp-gamme|p1+p2|fond|gamme`) ; sans jour (relus au jour posé). Un produit hors de la gamme en cours et des campagnes : 422. **Avec ou sans prix, les promotions** (11/12/2026, maquette `panel/docs/maquettes/posts-prix-promos`) : `sansPrix` écarte la mise « Le prix » et retire le prix du visuel et du texte ; `promos` ajoute un post par produit qui a une promotion, au modèle à promotion (`fp-offre`), au premier jour ouvert où elle vaut (`jourApercu` du post, clé `…|p{id}`) ; `promotionsLues` |
 | `POST /integration/franchise/apercus` | `{shop, proposition}` → `{proposition}` : relue et redessinée (un fond, un jour, un réglage du tiroir) ; même contrôle du produit (422). Une proposition peut porter `sansPrix` et `promotion` (le numéro seul : le serveur relit la promotion, ses dates, sa mention ; finie, pas commencée au jour du post ou d'un autre produit : l'erreur est sur la proposition ; un modèle à remise ou à prix passe au modèle à promotion). La programmation (`posts`) fait la même relecture et pose l'offre de la promotion sur le post (`sfOffres`) |
 | `GET /integration/franchise/pub-options?shop=` | les options d'un dark post (`socPpOptions` de « Avec Trooper », sans « sans pub ») et le budget du mois de la boutique ; fermé : `ouvert: false` et la raison |
+| `GET /integration/franchise/illustrations?shop=&produit=` | (12/12/2026, maquette `panel/docs/maquettes/posts-tout-du-produit`) les illustrations d'un produit permis aux posts : `{produit, illustrations: [{cle, genre, nom, url, detoure}], auto, mediathequeLue}` — la photo du webshop (https), six images au plus de la Médiathèque de TF Buddy que la boutique peut prendre (la sienne d'abord ; lien signé 15 min), le dessin du catalogue (vignette PNG) ; `auto` : celle que les posts prennent sans choix. Hors du catalogue : 404 ; hors de la gamme, des campagnes et du webshop : 422. Une proposition (`prets` par produit, `apercus`, `posts`) peut porter `illus` (`webshop`, `dessin`, `mtk:<n°>`) : relue au dessin (`sfAbIllusPhoto`), sinon le choix d'office ; jamais une adresse |
 
 **Plus de promotion inventée, les menus de TF Buddy** (11/12/2026, maquette consultant_BO `panel/docs/maquettes/posts-promos-tfb`,
 Sam : « ne pas inventer de promotions », « seulement celles dispo dans TFB », « tu peux rajouter les menus si un des

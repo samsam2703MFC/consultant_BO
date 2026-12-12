@@ -224,6 +224,25 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   perte » ; sans `aPerte`, `pxpEcrire` répond 409. **Un comptage hors d'échelle** (décision 18, Stock) : au-delà de dix
   fois le stock lu (ou dès 100 pièces sans stock attendu), la case dit le nombre et l'écart en ocre (`compteDit`) et se
   décoche si le libellé change ; règle d'écran, le serveur ne change pas.
+- **La modale produit › Fiche technique** (`src/fiche_technique_tfb.php`, `public/dashboard/dashboard.js` `ficheTechnique`,
+  styles `#db-fiche .ft-*` ; 12/12/2026, Sam : « rajouter un onglet fiche technique basé sur celle de l'application
+  kitchen », maquette `docs/maquettes/modale-fiche-technique` validée) : un 4e onglet après « Recette & marge ». C'est la
+  fiche de l'application cuisine (TFB-Kitchen, TechnicalSheetRepository et RecipeWorkPlan), en lecture seule,
+  `GET /dashboard/produits/fiche-technique?shop=&id=` (`/products/{id}/technical-sheet/raw`) ou `&sr=`
+  (`/subrecipes/{id}/technical-sheet/raw`), puis la fiche de chaque sous-recette (12 au plus, de front) pour leur
+  mise en œuvre.
+  - **Ce qu'on voit** :
+    - la photo, en https sur l'hôte de TF Buddy seulement (`pdtPhotoUrl`) ;
+    - six repères de même taille (conservation, poids, stockage, emplacement, étiquette, réchauffage). Un repère vide le dit ;
+    - les allergènes de la fiche et de tous les éléments, sous-recettes comprises ;
+    - les préparations dans l'ordre du travail : chaque sous-recette avant ce qui l'emploie, la plus longue d'abord, puis la recette du produit. Chacune a sa recette et sa mise en œuvre. Les quantités sont données pour N pièces (− / +) ; le lot de base est ramené à ce qu'il faut ;
+    - les compétences et l'emballage.
+  - **Une sous-recette** s'ouvre dans l'onglet (« Fiche technique de la sous-recette › ») et se referme par « ‹ produit ». Le focus va au retour ou à l'onglet.
+  - **Au téléphone**, la barre des onglets défile jusqu'à l'onglet choisi.
+  - **Sans stockage** : rien n'est gardé ni écrit. Une fiche que TF Buddy ne rend pas le dit, avec « Relire ».
+  - **Banc** : `produits_sim.php` (`bancPdtFicheTechnique`, FICTIF).
+  - **Captures** : `docs/maquettes/modale-fiche-technique/code-*.png` (`capturer-code.cjs`).
+  - **Tests** : `php panel/bin/tests_fiche_technique.php`.
 - **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
   03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
   (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du
@@ -1015,6 +1034,22 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     jours d'un menu ne se vérifient pas (route pas publique) ; son prix est relu à chaque aperçu. « Créer un post » des
     Réseaux sociaux garde sa remise tapée. Gestes au banc : `node docs/maquettes/posts-promos-tfb/capturer-code.cjs <banc>
     <rendus>`, captures `code-1..5-*.png`.
+    **Un autre produit : le webshop du magasin, par la liste, le chat et le brief** (12/12/2026, Sam : « si c'est en web
+    shop c'est dans la gamme », « code liste, chat et brief et mets en ligne » ; maquette `docs/maquettes/posts-autres-produits`) :
+    les produits **au webshop du magasin** se mettent en avant comme ceux de la gamme (pas de validation de plus ; les
+    règles de « Créer un post » restent). Le Marketing les rend en sources `type: webshop` (une par groupe de catégorie,
+    `nombre`, chaque produit son `rang` de vente sur 28 jours, lu par l'API de TF Buddy et gardé 6 h ; `meilleures` : les
+    plus vendus) et accepte `gammes` à `…/prets` (trois au plus : un post « La gamme » avec les 3 plus vendus d'une
+    catégorie entière). **La liste** : sous la gamme, « Un autre produit » (vos 6 meilleures ventes d'un clic, les
+    catégories, « Chercher un produit… », « Toute la catégorie » ; par défaut seuls la gamme et les campagnes sont cochés).
+    **Le chat** : le modèle remplit `produits {noms, prix: inchange|avec|sans}` (ajouté à la FIN d'`amSchema`, community
+    manager seulement) ; le serveur rapproche les noms des produits du magasin (`amProduitsDemandes`, `agpComprendre` :
+    même nom, sinon tous les mots, les plus vendus d'abord ; rien d'inventé) et rend `produits` : trouvés (cochés à droite,
+    « Demandés dans le chat »), à choisir (plus de trois : les trois plus vendus et « Toute la catégorie », sauf si deux
+    catégories sont à égalité) ou introuvables ; une réponse qui ne coche rien garde ce que le chat avait coché. **Un nom mal orthographié** (12/12/2026, Sam : « canneloni » n'était pas trouvé) : rien au même nom ni avec tous les mots, le serveur prend les produits (ou la catégorie) au nom proche (`agpProche` : lettres doublées ignorées, une faute, deux dès 7 lettres ; un mot de moins de 4 lettres doit être le même), marqués `proche`, et le fil le dit (« « canneloni » : j’ai compris « Cannelloni ricotta », coché à droite », un clic le retire) ; « Chercher un produit… » suit la même règle (`ipvProche`). **Leurs promotions et leurs menus** (12/12/2026, Sam : « pas été récupérer tous les bundles ou promotions liés au produit ») : un produit du webshop dit, comme un produit de la gamme, ses promotions du réseau (bundles compris : **lues dans l'API des promotions de TF Buddy à chaque fois, et là seulement** — Sam, 12/12/2026 : « il faut à chaque fois et uniquement aller chercher dans l'API TF Buddy promotion » ; plus de cache, toutes les pages de chaque liste (`socPromoPages` : la 2e page de « X acheté → Y » manquait, et les Cannelloni de Halle avec elle), les fiches lues 8 à la fois (`Tfb::getPlusieurs`), une lecture par demande —, rapprochées de chaque produit) et ses menus (seuls les produits « avec menu » du webshop, 34 sur 249 à Halle ; gardés 6 h par boutique, 20 lectures au plus par ouverture : `sfAbMenusWebshop`) — dans la liste, le chat, le brief, et le post de plus « avec la promotion ou le menu ». **Tout ce qui est lié au produit** (12/12/2026, Sam : « il doit montrer tout ce qui est lié au produit (menu, promotion, campagne, illustration) », maquette `docs/maquettes/posts-tout-du-produit`, « 1 oui 2 non 3 clic ») : « Tout ce qui est lié › » dans la carte d'un produit ouvre dessous ses promotions (celle qui commence après les posts en gris), ses menus, la gamme et les campagnes où il est (dites, jamais postées), ses illustrations (la photo du webshop, la médiathèque de TF Buddy, le dessin du catalogue ; lues au clic, `GET /assistant/magasin/posts/illustrations`) et ce que cela donne en posts ; un clic sur une illustration la prend pour les posts de ce produit (`illus`, une clé relue par le Marketing, `sfAbIllusPhoto` : une image d'une autre boutique n'est jamais dessinée), les posts déjà prêts ou posés sont redessinés. **Un post par promotion** (12/12/2026, Sam : « si le produit a une ou des promotions ou des bundles, propose une visualisation de chaque », maquette `docs/maquettes/posts-chaque-promo`, « Coder et mettre en ligne » : menus aussi, quatre au plus) : chaque promotion et chaque bundle qui vaut au calendrier des posts (21 jours), la plus proche d'abord, puis chaque menu, a son post (son fond, sa mise en page, l'aperçu au premier jour où elle vaut) ; quatre au plus par produit (`SF_AB_PROMOS_PAR_PRODUIT` du Marketing, `ipvPostsPromo` de l'écran), les autres restent dans « Promo ▾ » ; l'écran les compte et les nomme (« 3 posts de plus : Bûche chocolat (2+1, Bûche + 2 cafés, −15 %) », un bundle par son nom). **Un produit sans photo** (12/12/2026, Sam : « code le sans photo et mets en ligne », maquette `docs/maquettes/posts-sans-photo`) : ni photo du webshop, ni dessin du catalogue (la bulle décorative ne compte pas), ni image dans la médiathèque de TF Buddy — le Marketing le marque `sansPhoto` (`sfAbSansPhoto`, la médiathèque gardée 6 h si elle a une photo, 5 min sinon) et ne lui fait pas de post ; dans le chat, l'agent le dit en une phrase (« Je n'ai pas de photo de « X »… Ajoutez une photo dans la médiathèque de TF Buddy, puis redemandez-le-moi. »), rien n'est coché ; dans la liste et le brief, il est en gris « pas de photo », pas cochable. **Le
+    brief** : « Les produits » a la même ouverture (la gamme du moment, vos meilleures ventes, une catégorie — ses 12 plus
+    vendus —, « Choisissez pour moi » : la gamme et les meilleures ventes ; ou l'écrire en bas : le chat l'ajoute au brief).
+    Gestes au banc : `node docs/maquettes/posts-autres-produits/capturer-code.cjs <banc>`, captures `code-1..6-*.png`.
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc
@@ -1038,6 +1073,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     des posts viennent d'abord de la Médiathèque de TF Buddy (Marketing, `mediateka.php`). Le texte libre n'est pas lu.
     Tests : `php panel/bin/tests_assistant_briefs.php` ; gestes au banc :
     `node docs/maquettes/assistant-cm-brief/capturer-code.cjs <banc> <rendus>`, captures `code-0..4-*.png`.
+    **Des modèles lisibles** (12/12/2026, Sam : « cette partie est illisible … dire directement de quoi il s'agit (nom du menu,
+    ce qu'il a demandé ou nom de promotion) » ; maquette `docs/maquettes/modeles-lisibles`, « Coder la maquette ») : chaque carte
+    de « Partir d'un modèle » dit d'abord, en noir, de quoi il s'agit (`iabQuoi`) — la promotion ou le menu de TF Buddy par son
+    nom (« jusqu'au … » une fois commencée), la gamme, les produits demandés par leur nom ; l'agent qui choisit : « Parmi
+    <gamme> et vos meilleures ventes » et trois exemples au nom court (sans photo : jamais) — puis une ligne grise (posts, durée,
+    prix, style). Plus de « But : ». Rien au serveur : `IAB.src` porte déjà les noms. Gestes au banc :
+    `node docs/maquettes/modeles-lisibles/capturer-code.cjs <banc>`, capture `code-modeles.png`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.

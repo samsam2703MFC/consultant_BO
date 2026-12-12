@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>L'Atelier By — Portail</title>
+<meta name="description" content="Portail L'Atelier By : espace candidat franchisé, page franchise et CRM de suivi." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238D1D2C'/%3E%3Ctext x='16' y='22' font-family='Georgia,serif' font-size='18' fill='%23fff' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E" />
+<style>
+  @font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Light.otf') format('opentype'); font-weight:300; font-display:swap; }
+  @font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular_New.otf') format('opentype'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Medium.otf') format('opentype'); font-weight:500; font-display:swap; }
+  @font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular.otf') format('opentype'); font-weight:600; font-display:swap; }
+  @font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Black.otf') format('opentype'); font-weight:700; font-display:swap; }
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:'Gotham',-apple-system,system-ui,sans-serif;color:#232220;background:#FCFBF8;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+  ::selection{background:#8D1D2C;color:#fff}
+  a{text-decoration:none;color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px;width:100%}
+  header{padding:20px 0;border-bottom:1px solid rgba(35,34,32,.07)}
+  .hrow{display:flex;align-items:center;gap:16px}
+  .hrow img{height:20px;width:auto;display:block}
+  .hsep{width:1px;height:20px;background:rgba(35,34,32,.14)}
+  .hlab{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#8A847C;font-weight:600}
+  main{flex:1;padding:70px 0 40px}
+  .kicker{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#8A847C;font-weight:600;margin:0 0 16px;display:flex;align-items:baseline;gap:11px}
+  .kicker b{color:#8D1D2C;font-weight:600}
+  h1{font-weight:400;font-size:clamp(32px,4.4vw,48px);line-height:1.08;letter-spacing:-.025em;margin:0 0 16px;max-width:20ch}
+  h1 span{color:#8D1D2C}
+  .lede{font-size:16.5px;line-height:1.6;color:#5C5950;margin:0 0 44px;max-width:56ch}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{position:relative;background:#fff;border:1px solid rgba(35,34,32,.1);border-radius:18px;padding:26px 24px;display:flex;flex-direction:column;gap:14px;overflow:hidden;transition:transform .25s,border-color .25s,box-shadow .25s;box-shadow:0 1px 2px rgba(28,59,46,.04)}
+  .card:hover{transform:translateY(-4px);border-color:rgba(35,34,32,.22);box-shadow:0 14px 34px -18px rgba(35,34,32,.4)}
+  .medal{width:48px;height:48px;border-radius:13px;background:#F9EEF0;display:flex;align-items:center;justify-content:center}
+  .tag{position:absolute;top:18px;right:18px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;padding:4px 10px;border-radius:999px}
+  .tag.pub{background:#E7F2EA;color:#1A6629}
+  .tag.int{background:#EFEDF6;color:#4B3F7A}
+  .ctitle{font-size:18px;font-weight:600;letter-spacing:-.01em;margin-top:2px}
+  .cdesc{font-size:13.5px;line-height:1.55;color:#7A756C;flex:1}
+  .cgo{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#8D1D2C;transition:gap .25s}
+  .card:hover .cgo{gap:13px}
+  footer{border-top:1px solid rgba(35,34,32,.08);padding:24px 0}
+  .frow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .quote{font-style:italic;font-size:14px}
+  .fmeta{font-size:11px;color:#B8B2A8;letter-spacing:.04em}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:48px 0 32px}}
+</style>
+</head>
+<body>
+  <header><div class="wrap hrow">
+    <img src="logo.png" alt="L'Atelier By" />
+    <span class="hsep"></span>
+    <span class="hlab">Portail</span>
+  </div></header>
+
+  <main><div class="wrap">
+    <p class="kicker"><b>L'Atelier By</b><span style="width:26px;height:1px;background:rgba(35,34,32,.25)"></span><span>Belgique · réseau de franchises</span></p>
+    <h1>Bienvenue sur le <span>portail L'Atelier By</span></h1>
+    <p class="lede">Trois espaces, une seule marque. Accédez à la page franchise, à l'espace candidat ou à l'outil interne de suivi du recrutement.</p>
+
+    <div class="grid">
+      <!-- Franchise Landing -->
+      <a class="card" href="franchise-landing/">
+        <span class="tag pub">Public</span>
+        <span class="medal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l1.5-4h13L20 9M4 9v10h16V9M4 9h16"/><path d="M9 19v-6h6v6"/></svg></span>
+        <div class="ctitle">Franchise</div>
+        <div class="cdesc">La page vitrine : réseau, offre, chiffres clés et formulaire de contact pour rejoindre les franchises L'Atelier By.</div>
+        <span class="cgo">Découvrir<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span>
+      </a>
+
+      <!-- Espace Candidat -->
+      <a class="card" href="espace-candidat/">
+        <span class="tag pub">Candidat</span>
+        <span class="medal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></span>
+        <div class="ctitle">Espace candidat</div>
+        <div class="cdesc">Le portail privé du candidat franchisé : parcours en 8 étapes, badges, vidéothèque, emplacements, documents et agenda.</div>
+        <span class="cgo">Se connecter<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span>
+      </a>
+
+      <!-- CRM -->
+      <a class="card" href="crm/">
+        <span class="tag int">Interne</span>
+        <span class="medal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11"/></svg></span>
+        <div class="ctitle">CRM Suivi Candidat</div>
+        <div class="cdesc">L'outil interne de recrutement : pipeline des candidats, suivi par localisation, étapes paramétrables et dossiers imprimables.</div>
+        <span class="cgo">Ouvrir l'outil<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></span>
+      </a>
+    </div>
+  </div></main>
+
+  <footer><div class="wrap frow">
+    <span class="quote">« Ceci n'est pas une boulangerie »</span>
+    <span class="fmeta">L'Atelier By · Portail · Belgique</span>
+  </div></footer>
+</body>
+</html>

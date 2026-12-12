@@ -394,7 +394,11 @@ final class ErpClient
 
         $url  = $this->url($path, []);
         $type = 'multipart/form-data; boundary=' . $boundary;
-        $send = fn (): array => $this->transmit($url, $this->headers($body, $type), 'POST', $body, $timeout);
+        // Sans transport injecté, cURL construit lui-même le multipart (CURLStringFile), comme l'envoi du cockpit que
+        // TF Buddy a accepté le 12/12/2026 ; le corps fait main ne sert plus qu'au transport des tests et au repli sans cURL.
+        $send = $this->transport === null && function_exists('curl_init') && class_exists(\CURLStringFile::class)
+            ? fn (): array => $this->transmitForm($url, $this->headers(null), $fields, $files, $timeout)
+            : fn (): array => $this->transmit($url, $this->headers($body, $type), 'POST', $body, $timeout);
 
         [$status, $raw] = $send();
         if ($status === 401 && $this->relogs()) {
@@ -602,6 +606,45 @@ final class ErpClient
         }
 
         throw new RuntimeException(sprintf('Connexion à l\'ERP refusée (HTTP %d) : vérifiez %s.', $status, $label));
+    }
+
+    /**
+     * Un POST multipart construit par cURL : chaque champ par son nom, chaque fichier en `CURLStringFile`.
+     *
+     * @param  list<string>                                                      $headers sans Content-Type (cURL pose le sien)
+     * @param  list<array{0:string, 1:string}>                                   $fields
+     * @param  array<string, array{content:string, mime:string, filename:string}> $files
+     * @return array{0:int, 1:string}
+     */
+    private function transmitForm(string $url, array $headers, array $fields, array $files, int $timeout): array
+    {
+        $post = [];
+        foreach ($fields as [$name, $value]) {
+            $post[$name] = $value;
+        }
+        foreach ($files as $name => $file) {
+            $post[$name] = new \CURLStringFile($file['content'], $file['filename'], $file['mime']);
+        }
+
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_CONNECTTIMEOUT => min($timeout, 30),
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $post,
+        ]);
+        $body   = curl_exec($handle);
+        $status = (int) curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
+        $error  = curl_error($handle);
+        curl_close($handle);
+
+        if ($body === false) {
+            throw new RuntimeException(sprintf('ERP injoignable : %s', $error === '' ? 'appel impossible' : $error));
+        }
+
+        return [$status, (string) $body];
     }
 
     /**

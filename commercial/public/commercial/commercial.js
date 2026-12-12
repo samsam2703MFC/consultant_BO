@@ -76,7 +76,8 @@
       : `<a class="sidebar__item ${vue === k ? 'is-active' : ''}" href="#${k}">${ico(i)}<span>${l}</span>${k === 'leads' && compteLeads ? `<span class="count" title="leads Meta à traiter" style="background:var(--accent);color:#fff">${compteLeads}</span>` : ''}${k === 'bureaux' && compteBureaux ? `<span class="count" title="bureaux à valider (compte webshop pas encore connecté)">${compteBureaux}</span>` : ''}</a>`;
     document.getElementById('rail').innerHTML = `
       <div class="sidebar__head"><img class="sidebar__logo" src="img/logo.png" alt="L’Atelier"><div class="sidebar__kicker">Module commercial</div></div>
-      <div class="sidebar__back"><a href="${esc(CFG.cockpit)}" style="text-decoration:none"><span>${ico('retour')}Retour au cockpit</span></a></div>
+      ${window.Portails ? window.Portails.html('commercial') /* le sélecteur des portails (12/12/2026), sinon le retour */
+        : `<div class="sidebar__back"><a href="${esc(CFG.cockpit)}" style="text-decoration:none"><span>${ico('retour')}Retour au cockpit</span></a></div>`}
       <div class="sidebar__brand">Réseau · ${CFG.magasins.length} magasins<span class="sub">${esc(CFG.magasins.map(m => m.nom).join(', '))}</span></div>
       <a class="sidebar__action ${vue === 'nouveau' ? 'is-active' : ''}" href="#nouveau" style="text-decoration:none">${ico('plus')}Nouveau bureau</a>
       <div class="sidebar__groups">${RAIL.map(([g, items]) => `<div class="sidebar__group"><div class="sidebar__group-label">${g}</div>${items.map(it).join('')}</div>`).join('')}</div>

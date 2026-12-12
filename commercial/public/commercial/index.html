@@ -7,7 +7,7 @@
   <script>(function () { var i = location.pathname.indexOf('/commercial/'); if (i > 0) location.replace(location.pathname.slice(i) + location.search + location.hash); })();</script>
   <!-- La garde des pages du cockpit (src/acces.php) : une page du siège. Chargée à côté de la page, par l'alias
        /commercial/assets/ (shared/bin/deploy.sh) : ../assets/ visait la racine du serveur, où elle n'est pas (19/11/2026). -->
-  <script src="assets/js/garde.js" data-api="api/cockpit" data-siege="1"></script>
+  <script src="assets/js/garde.js" data-api="api/cockpit" data-siege="1" data-portail="commercial"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>
     // Sur un téléphone, le portail s'ouvre directement sur le suivi de terrain (mobile/) ; « Version bureau » y revient
@@ -22,6 +22,8 @@
   <title>Commercial — L’Atelier By</title>
   <link rel="icon" href="img/logo.png">
   <link rel="stylesheet" href="commercial.css">
+  <!-- Le sélecteur des portails (12/12/2026) : les fichiers du cockpit, par l'alias /commercial/assets/. -->
+  <link rel="stylesheet" href="assets/css/portails.css">
 </head>
 <body>
   <div class="workspace">
@@ -31,6 +33,7 @@
       <div class="app__body"><div id="page"><div class="vide">Chargement…</div></div></div>
     </div>
   </div>
+  <script src="assets/js/portails.js" data-api="api/cockpit"></script>
   <script src="commercial.js"></script>
 </body>
 </html>

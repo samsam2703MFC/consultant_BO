@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
 require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03/12/2026)
+require_once __DIR__ . '/fiche_technique_tfb.php';   // l'onglet « Fiche technique » de la modale produit (12/12/2026)
 
 /**
  * Dashboard magasin › Vendre › PRODUITS, les onglets repris de TF Buddy (03/12/2026, module 4 du transfert ; Sam :
@@ -38,6 +39,8 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *   GET  /dashboard/produits/cout?shop=&id=            le coût d'un produit, élément par élément
  *   GET  /dashboard/produits/fiche?shop=&id=           la fiche du produit : attributs, compétences, photos, allergènes,
  *        coût HT et TTC (lot 4)
+ *   GET  /dashboard/produits/fiche-technique?shop=&id=|sr=  la fiche technique de l'application cuisine, d'un produit
+ *        ou d'une sous-recette, pour l'onglet « Fiche technique » de la modale produit (12/12/2026, fiche_technique_tfb.php)
  *   GET  /dashboard/produits/caisse?shop=              les produits vendables ou non aujourd'hui, et pourquoi
  *   GET  /dashboard/produits/caisse-detail?shop=&id=   les contrôles d'un produit (stock, prix, période…)
  *   GET  /dashboard/produits/periodes?shop=            les périodes de vente du réseau
@@ -1209,11 +1212,11 @@ function wr_produits(string $action): array
 function pdtRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/produits/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/produits/(tarifs|cout|fiche|caisse|caisse-detail|periodes|stock|mouvements|pertes|perte-produits)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/produits/(tarifs|cout|fiche|fiche-technique|caisse|caisse-detail|periodes|stock|mouvements|pertes|perte-produits)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) {
-            'tarifs' => ep_produits_tarifs($shop), 'cout' => ep_produits_cout($shop), 'fiche' => ep_produits_fiche($shop), 'caisse' => ep_produits_caisse($shop),
+            'tarifs' => ep_produits_tarifs($shop), 'cout' => ep_produits_cout($shop), 'fiche' => ep_produits_fiche($shop), 'fiche-technique' => ep_produits_fiche_technique($shop), 'caisse' => ep_produits_caisse($shop),
             'caisse-detail' => ep_produits_caisse_detail($shop), 'periodes' => ep_produits_periodes($shop), 'stock' => ep_produits_stock($shop),
             'mouvements' => ep_produits_mouvements($shop), 'pertes' => ep_produits_pertes($shop), 'perte-produits' => ep_produits_perte_produits($shop),
         };

@@ -6374,7 +6374,7 @@
     IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep'; IPV.ouvert = false; IAB.ouvert = false; // la réponse prend la place des posts prêts et du brief (gardés)
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
-      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; iaBudgetRecu(d.budget); })
+      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; t.produitsDem = d.produits || null; iaBudgetRecu(d.budget); })
       .catch(e => {
         // Une question tombée en erreur garde son numéro (elle peut partir au bureau) ; le budget épuisé ferme la question.
         const c = e.corps || {};
@@ -6383,7 +6383,7 @@
         t.passe = c.passe || null;
         iaBudgetRecu(c.budget);
       })
-      .finally(() => { t.attente = false; if (t.postsDem) { iaPostsRecu(t); } if (t.afficheDem) { iaAfficheRecu(t); } iaRendre(); });
+      .finally(() => { t.attente = false; if (t.produitsDem) { iaProduitsRecu(t); } if (t.postsDem) { iaPostsRecu(t); } if (t.afficheDem) { iaAfficheRecu(t); } iaRendre(); });
   }
   /* Une question sans réponse part au bureau, si le franchisé le veut (05/12/2026, Sam : « s'il n'y a pas de réponse à la
    * question, demander s'il faut la transmettre au helpdesk ; si oui, utiliser l'API en place » ; maquette
@@ -6551,6 +6551,94 @@
       .catch(e => { P.etat = 'ko'; P.err = e.message; P.sansBudget = e.statut === 402; })
       .then(() => { iaPostsMaj(t); iaBudgetLire(true); iaRendre(); });
   }
+  /* Les produits nommés dans le chat (12/12/2026, maquette docs/maquettes/posts-autres-produits, après 3 et 4) : le serveur a
+   * cherché les noms compris par l'agent dans la gamme, les campagnes et le webshop du magasin (agpComprendre) ; rien
+   * d'inventé. Ce qui est trouvé est coché à droite (« Demandés dans le chat » des posts prêts), ou ajouté au brief s'il
+   * attend les produits ; un nom à plusieurs produits : l'agent propose les trois plus vendus et « Tous les … ». */
+  function iaProduitsRecu(t) {
+    const p = t.produitsDem; t.produitsDem = null;
+    if (!p) { return; }
+    t.prod = Object.assign({ termes: [], ids: [] }, p);
+    if (estMobile() || !p.lu || !iaSurPage()) { return; }
+    t.postsDem = null;   // le brief ne s'ouvre pas par-dessus : la liste ou le brief reçoit les produits
+    if (IAB.ouvert && IAB.shop === S.shop && IAB.q === 'produits') {
+      const T = IAB.tmp || (IAB.tmp = { p: [] });
+      T.p = [...new Set(T.p.concat(p.ids || []))];
+      t.prod.dans = 'brief';
+      return;
+    }
+    t.prod.dans = 'liste';
+    const choix = (p.termes || []).filter(x => x.statut === 'choix').map(x => x.terme);
+    const c = { ids: p.ids || [], sansPrix: p.sansPrix, gammes: [], attente: choix.length ? `L’agent attend votre réponse : ${choix.map(x => '« ' + x + ' »').join(', ')}.` : '' };
+    IPV.ecran = 'produits';
+    ipvOuvrir();
+    if (IPV.d && IPV.etat === 'pret') { ipvChatAppliquer(c); ipvRendre(); } else { IPV.chat = { attendu: c, ids: [], gammes: [], attente: '' }; }
+  }
+  /** Le choix d'un produit (ou de toute une catégorie) proposé dans le fil. */
+  function iaProduitChoisir(i, id, tous) {
+    const t = IA.fil[+i], p = t && t.prod;
+    if (!p) { return; }
+    if (p.dans === 'brief') {
+      const T = IAB.tmp || (IAB.tmp = { p: [] });
+      const srcT = tous ? ((IAB.src && IAB.src.sources) || []).find(x => x.id === id) : null;
+      const ids = tous ? (srcT ? iabIdsSource(srcT) : []) : [id];
+      const tout = ids.every(x => T.p.includes(x));
+      T.p = tout ? T.p.filter(x => !ids.includes(x)) : [...new Set(T.p.concat(ids))];
+      iaRendre(); return;
+    }
+    if (!IPV.chat || !IPV.d) { return; }
+    if (tous) {
+      const on = IPV.gammes.includes(id);
+      IPV.gammes = on ? IPV.gammes.filter(x => x !== id) : IPV.gammes.concat([id]).slice(-3);
+      IPV.chat.gammes = on ? IPV.chat.gammes.filter(x => x !== id) : [...new Set(IPV.chat.gammes.concat([id]))];
+    } else {
+      const on = IPV.coches.includes(id);
+      IPV.coches = on ? IPV.coches.filter(x => x !== id) : IPV.coches.concat([id]);
+      if (!on && !IPV.chat.ids.includes(id)) { IPV.chat.ids = IPV.chat.ids.concat([id]); }
+    }
+    IPV.chat.attente = '';
+    iaRendre();
+  }
+  /** Ce que l'agent a compris, sous sa réponse : coché, à choisir, ou introuvable. */
+  function iaProduitsFil(t, i) {
+    const p = t.prod;
+    if (!p) { return ''; }
+    if (!p.lu) { return `<p class="tq-b lui"><span class="tq-err">${esc(p.raison || 'Les produits du magasin ne se lisent pas pour l’instant.')}</span></p>`; }
+    if (estMobile() || !p.dans) { return ''; }
+    const brief = p.dans === 'brief', T = (IAB.tmp && IAB.tmp.p) || [];
+    const sel = id => (brief ? T.includes(id) : IPV.coches.includes(id));
+    const img = x => (x.photo ? `<img alt="" src="${esc(x.photo)}">` : '');
+    const tr = (p.termes || []).filter(x => x.statut === 'trouve' && !x.proche).reduce((a, x) => a.concat(x.produits), []);
+    const bouton = x => `<button type="button" class="iab-o iapr${sel(x.id) ? ' on' : ''}" data-iaprpick="${esc(x.id)}" data-i="${i}" aria-pressed="${sel(x.id)}">${img(x)}${agTxt(x.nom)}</button>`;
+    let h = '';
+    if (tr.length) {
+      h += `<div class="tq-b lui iab-q">${brief ? 'Je les ajoute au brief :' : 'J’ai coché à droite :'}<span class="iab-os">${tr.map(bouton).join('')}</span>${p.sansPrix === true && !brief ? '<span class="m iab-m2">Prix éteint.</span>' : ''}</div>`;
+    }
+    // Un nom mal orthographié (« canneloni ») : le produit au nom proche, dit comme tel ; un clic le retire.
+    (p.termes || []).filter(x => x.statut === 'trouve' && x.proche).forEach(x => {
+      h += `<div class="tq-b lui iab-q">${agTxt(`« ${x.terme} » : j’ai compris ${x.produits.map(y => '« ' + y.nom + ' »').join(', ')}, ${brief ? 'ajouté au brief' : 'coché à droite'}.`)}<span class="iab-os">${x.produits.map(bouton).join('')}</span><span class="m iab-m2">Pas celui-là ? Un clic le retire.</span></div>`;
+    });
+    (p.termes || []).filter(x => x.statut === 'choix').forEach(x => {
+      const cat = x.categorie, tousOk = cat && (brief || ipvMises().some(m => m.id === 'gamme'));
+      const tousOn = cat && (brief ? iabIdsSource(((IAB.src && IAB.src.sources) || []).find(y => y.id === cat.id) || { produits: [] }).every(y => T.includes(y)) : IPV.gammes.includes(cat.id));
+      h += `<div class="tq-b lui iab-q">${agTxt(`« ${x.terme} »${x.proche ? (cat ? ` : j’ai compris « ${cat.titre} »,` : ' (orthographe proche) :') : ' :'} ${x.nombre || x.produits.length} produits répondent. Lesquels ?`)}<span class="iab-os">${x.produits.map(bouton).join('')}</span>
+        ${tousOk ? `<span class="iab-os"><button type="button" class="iab-o${tousOn ? ' on' : ''}" data-iaprtous="${esc(cat.id)}" data-i="${i}" aria-pressed="${!!tousOn}">${agTxt(brief ? `Toute la catégorie « ${cat.titre} »` : `Toute la catégorie « ${cat.titre} » : 1 post « La gamme »`)}<small>${agTxt(brief ? 'ses 12 plus vendus' : 'avec ses 3 plus vendus')}</small></button></span>` : ''}
+        <span class="m iab-m2">Les plus vendus ces 4 semaines d’abord.</span></div>`;
+    });
+    // Sans photo (12/12/2026, maquette posts-sans-photo) : une phrase, rien d'autre ; ni coché, ni post.
+    const sansP = (p.termes || []).reduce((a, x) => a.concat(x.statut === 'sansPhoto' ? x.produits.map(y => y.nom) : (x.sansPhoto || [])), []).filter((x, k, a) => a.indexOf(x) === k);
+    if (sansP.length) {
+      const noms = sansP.map(x => '« ' + x + ' »'), un = sansP.length === 1;
+      h += `<p class="tq-b lui">${agTxt(`Je n’ai pas de photo de ${noms.length > 1 ? noms.slice(0, -1).join(', ') + ' et ' + noms[noms.length - 1] : noms[0]}, ni dans la médiathèque ni sur le webshop : pas de post pour ${un ? 'lui' : 'eux'}. Ajoutez une photo dans la médiathèque de TF Buddy, puis redemandez-le-moi.`)}</p>`;
+    }
+    const intr = (p.termes || []).filter(x => x.statut === 'introuvable').map(x => '« ' + x.terme + ' »');
+    if (intr.length) { h += `<p class="tq-b lui">${agTxt(`Je ne trouve pas ${intr.join(', ')} dans la gamme, les campagnes ni sur votre webshop : cherchez-le à droite, « Un autre produit ».`)}</p>`; }
+    if (!brief && IPV.d && IPV.etat === 'pret' && (IPV.coches.length || IPV.gammes.length) && IA.fil[IA.fil.length - 1] === t) {
+      const n = ipvCompte().total;
+      h += `<p class="tq-b lui iab-q"><span class="iab-os"><button type="button" class="db-btn prim" data-iaprcreer="1"${n && !IPV.envoi ? '' : ' disabled'}>${n ? `Créer les ${n} post${iapS(n)}` : 'Créer les posts'}</button><button type="button" class="db-btn" data-iaprchanger="1">Changer</button></span></p>`;
+    }
+    return h;
+  }
   /** La réponse du modèle demande des posts (`posts` de POST /assistant/magasin) : l'agent les propose aussitôt, aux jours que le serveur a choisis. */
   function iaPostsRecu(t) {
     const p = t.postsDem; t.postsDem = null;
@@ -6662,9 +6750,16 @@
     pose: {}, choix: null, tiroir: null, avant: null, msg: '', envoi: false, res: null, fait: '', redessin: {},
     // Avec ou sans prix, et la promotion du réseau (11/12/2026, maquette docs/maquettes/posts-prix-promos, « Coder avec tes
     // choix ») : le prix est montré par défaut ; un post de plus par produit qui a une promotion ; le menu « Promo ▾ » ouvert.
-    sansPrix: false, promos: true, menu: null };
+    sansPrix: false, promos: true, menu: null,
+    // Un autre produit (12/12/2026, maquette docs/maquettes/posts-autres-produits ; Sam : « si c'est en webshop, c'est dans la
+    // gamme ») : le bloc ouvert, la catégorie ouverte (et toute montrée), la recherche, les catégories entières (« La gamme »
+    // avec leurs trois plus vendus), et les produits demandés dans le chat (`chat` : {ids, sansPrix, attente}).
+    autre: true, cat: null, catTout: false, q: '', qFocus: null, gammes: [], chat: null,
+    // Tout ce qui est lié au produit (12/12/2026, maquette docs/maquettes/posts-tout-du-produit, « 1 oui 2 non 3 clic ») : le
+    // produit ouvert (`lie`), ses illustrations lues au clic (`ill` : {etat, d, err}), l'illustration choisie (`illus`, une clé).
+    lie: null, ill: {}, illus: {} };
   const IPV_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu'];
+  const IPV_CHAMPS = ['jour', 'heure', 'modele', 'produit', 'remise', 'offre', 'du', 'au', 'fond', 'fb', 'ig', 'type', 'mise', 'produits', 'autres', 'sansPrix', 'promotion', 'menu', 'illus'];
   /** Ce qui part d'un post : ses champs (IPV_CHAMPS) ; la promotion par son seul n°, « sans prix » seulement s'il est vrai.
    * Un post prêt montré à un autre jour que le premier ouvert (sa promotion commence plus tard) garde ce jour d'aperçu. */
   function ipvEnvoi(p) {
@@ -6712,6 +6807,57 @@
   const ipvPromos = id => ((ipvProduits()[id] || {}).promotions) || [];
   /** Les menus de TF Buddy que le produit déclenche (11/12/2026, maquette posts-promos-tfb ; lus par le Marketing). */
   const ipvMenus = id => ((ipvProduits()[id] || {}).menus) || [];
+  /** Les posts « avec la promotion ou le menu » d'un produit (12/12/2026, maquette posts-chaque-promo) : chaque promotion qui
+   * vaut au calendrier des posts, la plus proche d'abord, puis chaque menu ; quatre au plus (le Marketing fait de même).
+   * Rend leurs noms : la forme courte (« 2+1 »), le nom d'un bundle (sa forme courte n'est qu'un prix). */
+  const IPV_PROMOS_MAX = 4;
+  function ipvPostsPromo(id) {
+    const auj = new Date().toISOString().slice(0, 10), J = ((IPV.cal && IPV.cal.calendrier && IPV.cal.calendrier.jours) || []).map(j => j && j.jour).filter(Boolean).sort();
+    // la fin du calendrier des posts ; pas encore lu (l'étape des produits) : ses 21 jours, comme le Marketing
+    const fin = J.length ? J[J.length - 1] : new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10), deb = x => (x.du && x.du > auj ? x.du : auj);
+    const p = ipvPromos(id).filter(x => !(x.au && x.au < auj) && !(x.du && x.du > fin)).sort((a, b) => (deb(a) < deb(b) ? -1 : deb(a) > deb(b) ? 1 : 0));
+    return p.map(x => (x.court && !/€/.test(x.court) ? x.court : x.nom || x.court || 'promotion')).concat(ipvMenus(id).map(m => m.nom || 'menu')).slice(0, IPV_PROMOS_MAX);
+  }
+  /** Les catégories du webshop de la boutique (12/12/2026), les plus vendues d'abord ; la gamme et les campagnes à part. */
+  const ipvWeb = () => ((IPV.d && IPV.d.sources) || []).filter(x => x.type === 'webshop');
+  const ipvFixes = () => ((IPV.d && IPV.d.sources) || []).filter(x => x.type !== 'webshop');
+  /** Un texte sans accents ni majuscules, pour chercher un produit. */
+  const ipvPlat = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  /** Les produits du webshop dont le nom contient chaque mot tapé (12 au plus), les plus vendus d'abord. */
+  function ipvChercher(q) {
+    const mots = ipvPlat(q).split(/\s+/).filter(Boolean), vus = {}, out = [];
+    if (!mots.length) { return out; }
+    ipvWeb().forEach(x => x.produits.forEach(p => { if (!vus[p.id] && mots.every(m => ipvPlat(p.nom + ' ' + (p.nomNl || '')).includes(m))) { vus[p.id] = true; out.push(p); } }));
+    // Rien : les noms proches à l'orthographe (« canneloni » → Cannelloni), la règle du serveur (agpProche).
+    if (!out.length) {
+      ipvWeb().forEach(x => x.produits.forEach(p => {
+        const ws = ipvPlat(p.nom + ' ' + (p.nomNl || '')).split(/[^a-z0-9]+/).filter(Boolean);
+        if (!vus[p.id] && mots.every(m => ws.some(w => ipvProche(m, w)))) { vus[p.id] = true; out.push(p); }
+      }));
+    }
+    return out.sort((a, b) => (a.rang || 1e9) - (b.rang || 1e9)).slice(0, 12);
+  }
+  /** Deux mots proches à l'orthographe : lettres doublées ignorées, une faute (deux dès 7 lettres) ; la règle d'agpProche. */
+  function ipvProche(m, w) {
+    if (m === w) { return true; }
+    const a = m.replace(/(.)\1+/g, '$1'), b = w.replace(/(.)\1+/g, '$1');
+    if (a === b) { return true; }
+    const n = a.length;
+    if (n < 4) { return false; }
+    const lev = (x, y) => { let l = Array.from({ length: y.length + 1 }, (_, j) => j); for (let i = 1; i <= x.length; i++) { const c = [i]; for (let j = 1; j <= y.length; j++) { c[j] = Math.min(l[j] + 1, c[j - 1] + 1, l[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); } l = c; } return l[y.length]; };
+    if (lev(a, b) <= (n >= 7 ? 2 : 1)) { return true; }
+    return n >= 5 && b.length > n && lev(a, b.slice(0, n)) <= (n >= 7 ? 1 : 0);
+  }
+  /** Les produits demandés dans le chat (12/12/2026) : cochés, et le prix éteint si l'agent l'a compris ainsi. */
+  function ipvChatAppliquer(c) {
+    const tous = ipvProduits(), ids = (c.ids || []).filter(id => tous[id] && !tous[id].sansPhoto), gammes = (c.gammes || []).filter(id => ipvWeb().some(x => x.id === id));
+    // Une réponse qui ne coche rien (l'agent demande « lesquels ? ») garde ce que le chat a déjà coché, et le montre.
+    const avant = IPV.chat || { ids: [], gammes: [], sansPrix: false }, neuf = ids.length || gammes.length;
+    IPV.chat = neuf ? { ids, sansPrix: !!c.sansPrix, attente: c.attente || '', gammes }
+      : { ids: avant.ids.filter(id => IPV.coches.includes(id)), gammes: avant.gammes.filter(id => IPV.gammes.includes(id)), sansPrix: c.sansPrix == null ? !!avant.sansPrix : !!c.sansPrix, attente: c.attente || '' };
+    if (neuf) { IPV.coches = ids; IPV.gammes = gammes; IPV.autre = false; }
+    if (c.sansPrix === true) { IPV.sansPrix = true; } else if (c.sansPrix === false) { IPV.sansPrix = false; }
+  }
   /** Les dates d'une promotion, en mots courts. */
   const ipvPromoQuand = x => x.du && x.au ? `du ${ipvCourt(x.du)} au ${ipvCourt(x.au)}` : x.au ? `jusqu’au ${ipvCourt(x.au)}` : x.du ? `dès le ${ipvCourt(x.du)}` : 'en cours';
   /** Pourquoi une promotion ne vaut pas le jour d'un post posé, ou ''. */
@@ -6722,7 +6868,8 @@
   const ipvRienEnGrand = p => p.sansPrix && p.remise == null && !p.offre && !p.promotion && !p.menu;
   function ipvOuvrir() {
     if (estMobile()) { return; }
-    if (IPV.shop !== S.shop) { Object.assign(IPV, { shop: S.shop, ecran: 'produits', d: null, coches: [], prets: [], reste: 0, exclure: [], cal: null, pub: null, pose: {}, choix: null, tiroir: null, res: null, fait: '', msg: '', menu: null }); }
+    if (IPV.shop !== S.shop) { Object.assign(IPV, { shop: S.shop, ecran: 'produits', d: null, coches: [], prets: [], reste: 0, exclure: [], cal: null, pub: null, pose: {}, choix: null, tiroir: null, res: null, fait: '', msg: '', menu: null,
+      autre: true, cat: null, catTout: false, q: '', gammes: [], chat: null, lie: null, ill: {}, illus: {} }); }
     if (IPV.fait) { Object.assign(IPV, { ecran: 'produits', prets: [], exclure: [], pose: {}, res: null, fait: '', msg: '' }); }
     IPV.ouvert = true; IAP.ouvert = false; IAB.ouvert = false;
     IA.agent = IAP_CM; IA.onglet = 'rep';
@@ -6738,9 +6885,12 @@
     lire('/assistant/magasin/posts/produits?shop=' + encodeURIComponent(shop)).then(d => {
       if (IPV.shop !== shop) { return; }
       IPV.d = d; IPV.etat = 'pret';
-      const tous = Object.keys(ipvProduits());
+      const P = ipvProduits(), tous = Object.keys(P).filter(id => !P[id].sansPhoto);
       IPV.coches = IPV.coches.filter(id => tous.includes(id));
-      if (!IPV.coches.length) { IPV.coches = tous.slice(0, 3); }
+      IPV.gammes = IPV.gammes.filter(id => ipvWeb().some(s => s.id === id));
+      // Cochés d'office : trois de la gamme et des campagnes ; jamais du webshop (le franchisé le choisit), sauf demandés dans le chat.
+      if (!IPV.coches.length && !IPV.gammes.length) { IPV.coches = (d.sources || []).filter(x => x.type !== 'webshop').reduce((a, x) => a.concat(x.produits.filter(p => !p.sansPhoto).map(p => p.id)), []).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3); }
+      if (IPV.chat && IPV.chat.attendu) { ipvChatAppliquer(IPV.chat.attendu); }
       IPV.nv = Math.min(IPV.nv, d.variationsMax || 3);
       // Les mises en page : toutes cochées la première fois ; ensuite celles laissées cochées, si elles sont encore offertes.
       const ms = (d.mises || []).map(m => m.id);
@@ -6757,11 +6907,13 @@
   }
   /** « Créer les posts » ou « Plus de variations » : des posts prêts, demandés au Marketing (sans IA). */
   function ipvCreer(plus) {
-    if (IPV.envoi || !IPV.coches.length) { return; }
+    if (IPV.envoi || (!IPV.coches.length && !IPV.gammes.length)) { return; }
     IPV.envoi = true; IPV.msg = ''; ipvRendre();
     if (!plus) { IPV.exclure = []; }
     ecrire('/assistant/magasin/posts/prets', Object.assign({ shop: IPV.shop, produits: IPV.coches, variations: IPV.nv, exclure: IPV.exclure.concat(IPV.prets.map(p => p.cle)) },
-      IPV.mises && IPV.mises.length ? { mises: IPV.mises } : {}, IPV.sansPrix ? { sansPrix: true } : {}, IPV.promos ? { promos: true, menus: true } : {}))
+      IPV.gammes.length ? { gammes: IPV.gammes } : {},
+      IPV.mises && IPV.mises.length ? { mises: IPV.mises } : {}, IPV.sansPrix ? { sansPrix: true } : {}, IPV.promos ? { promos: true, menus: true } : {},
+      ipvIllusCoches()))
       .then(d => {
         const neufs = d.prets || [];
         IPV.reste = d.reste || 0; IPV.menu = null; IPV.jourApercu = d.jourApercu || IPV.jourApercu || null;
@@ -6880,25 +7032,22 @@
     const utiles = mises.filter(m => m !== 'gamme' && !(IPV.sansPrix && m === 'prix'));
     const parMise = utiles.length > 0 || (mises.includes('prix') && !mises.includes('gamme'));
     const parProduit = parMise ? Math.min(n * IPV.nv, d.pretsMax || 12) : 0;
-    const gamme = mises.includes('gamme') && (d.sources || []).some(s => s.produits.filter(p => IPV.coches.includes(p.id)).length >= 2) ? 1 : 0;
-    // Un post de plus par produit coché qui a une promotion du réseau (11/12/2026), un de plus s'il déclenche un menu.
-    const avecPromo = IPV.coches.filter(id => ipvPromos(id).length || ipvMenus(id).length);
-    const promo = IPV.promos && parMise ? IPV.coches.filter(id => ipvPromos(id).length).length + IPV.coches.filter(id => ipvMenus(id).length).length : 0;
+    const gamme = (mises.includes('gamme') && (d.sources || []).some(s => s.produits.filter(p => IPV.coches.includes(p.id)).length >= 2) ? 1 : 0)
+      // toute une catégorie du webshop : un post « La gamme » chacune (12/12/2026)
+      + IPV.gammes.filter(id => ipvWeb().some(x => x.id === id && x.produits.length >= 2)).length;
+    // Un post de plus par promotion du réseau et par menu de chaque produit coché (12/12/2026), quatre au plus par produit.
+    const avecPromo = IPV.coches.filter(id => ipvPostsPromo(id).length);
+    const promo = IPV.promos && parMise ? avecPromo.reduce((t, id) => t + ipvPostsPromo(id).length, 0) : 0;
     return { n, parProduit, gamme, promo, avecPromo, total: parProduit + gamme + promo };
   }
   function ipvEcranProduits() {
+    IPV.lieVu = false;
     if (IPV.etat === 'ko') { return `<h2>Que mettent vos posts en avant ?</h2><p class="ko">${esc(IPV.err)}</p><div class="ia-pied-posts"><span></span><span class="b"><button type="button" class="db-btn" data-ipvrelire="1">Relire</button></span></div>`; }
     if (IPV.etat !== 'pret' || !IPV.d) { return `<h2>Que mettent vos posts en avant ?</h2><p class="m">Je lis la gamme en cours et les campagnes du réseau…</p>`; }
     const d = IPV.d, nonLus = (d.lus || []).filter(l => !l.lu).map(l => `${l.nom} : ${l.detail || 'pas lues'}`);
     const qd = s => s.type === 'gamme' ? (s.au ? `jusqu’au ${ipvLong(s.au)}` : '') : [s.du && s.au ? `du ${ipvLong(s.du)} au ${ipvLong(s.au)}` : s.au ? `jusqu’au ${ipvLong(s.au)}` : '', s.detail || ''].filter(Boolean).join(' · ');
-    const blocs = d.sources.map(s => `<div class="ipv-src"><h4>${s.type === 'gamme' ? 'Gamme en cours' : 'Campagne du réseau'} · ${agTxt(s.titre)}${qd(s) ? ` <small>${agTxt(qd(s))}</small>` : ''}</h4><div class="ipv-prs">${s.produits.map(p => {
-      const on = IPV.coches.includes(p.id);
-      const pp = p.promotions || [], x = pp[0];
-      const mm = p.menus || [];
-      const promoL = x ? `<span class="pr-promo">${agTxt(`${x.court || x.nom} du réseau, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}${mm.length ? ` · ${mm.length} menu${iapS(mm.length)}` : ''}`)}</span>`
-        : mm.length ? `<span class="pr-promo">${agTxt(`${mm.length} menu${iapS(mm.length)} TF Buddy`)}</span>` : '';
-      return `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}${promoL}</small></span></label>`;
-    }).join('')}</div></div>`).join('');
+    const fixes = ipvFixes(), web = ipvWeb();
+    const blocs = ipvChatBloc() + fixes.map(s => `<div class="ipv-src"><h4>${s.type === 'gamme' ? 'Gamme en cours' : 'Campagne du réseau'} · ${agTxt(s.titre)}${qd(s) ? ` <small>${agTxt(qd(s))}</small>` : ''}</h4><div class="ipv-prs">${s.produits.map(ipvPr).join('')}</div></div>`).join('') + ipvAutre();
     const { n, parProduit, gamme, promo, avecPromo, total } = ipvCompte();
     const ms = ipvMises();
     const misesH = ms.length ? `<div class="ipv-src"><h4>Mises en page <small>chaque variation en prend une autre</small></h4><div class="ipv-mps">${ms.map(m => {
@@ -6906,22 +7055,146 @@
       const det = m.id === 'gamme' ? 'Un post pour deux ou trois produits cochés d’une même gamme ou campagne.' : m.id === 'prix' && IPV.sansPrix ? 'Le prix en géant : laissé de côté sans prix.' : (m.detail || '');
       return `<label class="ipv-mp${on ? ' on' : ''}"><img alt="" src="img/posts-mises/${esc(m.id)}.jpg"><span><input type="checkbox" data-ipvmp="${esc(m.id)}"${on ? ' checked' : ''}> ${agTxt(m.nom)}</span><small>${agTxt(det)}</small></label>`;
     }).join('')}</div></div>` : '';
-    const dit = !n ? 'aucun produit coché' : !total ? 'aucune mise en page ne convient : cochez-en une autre'
+    const dit = !n && !IPV.gammes.length ? 'aucun produit coché' : !total ? 'aucune mise en page ne convient : cochez-en une autre'
       : !gamme && !promo ? `${n} produit${iapS(n)} : ${total} post${iapS(total)} prêt${iapS(total)}`
-      : [parProduit ? `${n} produit${iapS(n)} : ${parProduit} post${iapS(parProduit)}` : '', gamme ? '1 post « La gamme »' : '', promo ? `${promo} post${iapS(promo)} en promotion ou en menu` : '']
+      : [parProduit ? `${n} produit${iapS(n)} : ${parProduit} post${iapS(parProduit)}` : '', gamme ? `${gamme} post${iapS(gamme)} « La gamme »` : '', promo ? `${promo} post${iapS(promo)} en promotion ou en menu` : '']
         .filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' et $1') + ` : ${total} post${iapS(total)} prêt${iapS(total)}`;
     // Avec ou sans prix, pour tout le lot ; et un post avec la promotion du réseau (11/12/2026, maquette posts-prix-promos).
-    const noms = avecPromo.map(id => (ipvProduits()[id] || {}).nom || id);
-    const nPm = avecPromo.reduce((t, id) => t + (ipvPromos(id).length ? 1 : 0) + (ipvMenus(id).length ? 1 : 0), 0);
+    const noms = avecPromo.map(id => `${(ipvProduits()[id] || {}).nom || id} (${ipvPostsPromo(id).join(', ')})`);
+    const nPm = avecPromo.reduce((t, id) => t + ipvPostsPromo(id).length, 0);
     const lignes = `<div class="pp-ligne"><button type="button" class="pp-prix${IPV.sansPrix ? '' : ' is-on'}" role="switch" aria-checked="${!IPV.sansPrix}" data-ipvprixtous="1">Prix sur les visuels<span class="t"></span></button><span class="m">${agTxt(IPV.sansPrix ? '· ni sur les visuels ni dans les textes ; chaque post peut le remettre' : '· chaque post peut l’éteindre ensuite')}</span></div>
       <div class="pp-ligne"><button type="button" class="pp-prix${IPV.promos ? ' is-on' : ''}" role="switch" aria-checked="${IPV.promos}" data-ipvpromos="1">Un post avec la promotion ou le menu de TF Buddy, quand le produit en a un<span class="t"></span></button><span class="m">${agTxt(!noms.length ? '· aucun produit coché n’a ni promotion ni menu en ce moment' : !IPV.promos ? '· éteint' : `· ${nPm} post${iapS(nPm)} de plus : ${noms.join(', ')}`)}</span></div>`;
-    const vide = !d.sources.length ? `<p class="ipv-vide">Aucune gamme en cours ni campagne du réseau n’a de produit chez vous en ce moment : rien à mettre en avant ici. « Créer un post » des Réseaux sociaux reste ouvert.</p>` : '';
-    return `<h2>Que mettent vos posts en avant ?</h2><p class="lede">Les produits de la gamme en cours et des campagnes du réseau. Cochez ceux que vous voulez montrer.</p>
+    const vide = !d.sources.length ? `<p class="ipv-vide">Ni la gamme en cours, ni une campagne du réseau, ni votre webshop n’a de produit en ce moment : rien à mettre en avant ici. « Créer un post » des Réseaux sociaux reste ouvert.</p>`
+      : !fixes.length ? `<p class="ipv-vide">Aucune gamme en cours ni campagne du réseau n’a de produit chez vous en ce moment : choisissez dans votre webshop.</p>` : '';
+    const lede = IPV.chat && (IPV.chat.ids.length || IPV.chat.gammes.length || IPV.chat.attente) ? 'Ce que vous avez demandé, puis la gamme en cours, les campagnes du réseau et votre webshop.'
+      : 'Les produits de la gamme en cours, des campagnes du réseau et de votre webshop. Cochez ceux que vous voulez montrer.';
+    return `<h2>Que mettent vos posts en avant ?</h2><p class="lede">${lede}</p>
       ${blocs}${vide}${nonLus.length ? `<p class="ipv-nl">${agTxt(nonLus.join(' · '))}</p>` : ''}${d.sources.length ? misesH + lignes : ''}
       ${d.sources.length ? `<div class="ipv-var"><span>Variations par produit</span><div class="ipv-seg">${[1, 2, 3].slice(0, d.variationsMax || 3).map(v => `<button type="button" class="${v === IPV.nv ? 'on' : ''}" data-ipvnv="${v}" aria-pressed="${v === IPV.nv}">${v}</button>`).join('')}</div><span class="m">· ${agTxt(dit)}</span></div>` : ''}
       <p class="ipv-brief"><button type="button" class="iab-lien" data-iabouvrir="1">Dites-moi plutôt ce que vous voulez : le brief ›</button></p>
-      <div class="ia-pied-posts"><span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}Un autre produit n’a pas de post ici : il n’est ni dans la gamme en cours, ni dans une campagne du réseau.</span>
-        <span class="b">${d.sources.length ? '' : '<button type="button" class="db-btn" data-agaller="social:publier">Créer un post ›</button>'}${IPV.prets.length ? '<button type="button" class="db-btn" data-ipvecran="prets">Les posts prêts ›</button>' : ''}<button type="button" class="db-btn prim" data-ipvcreer="1"${n && total && !IPV.envoi ? '' : ' disabled'}>${IPV.envoi ? 'Je prépare…' : 'Créer les posts'}</button></span></div>`;
+      <div class="ia-pied-posts"><span>${IPV.msg ? `<span class="ko">${esc(IPV.msg)}</span> ` : ''}Textes et visuels : les modèles de la marque. Rien ne part avant « Programmer ».</span>
+        <span class="b">${d.sources.length ? '' : '<button type="button" class="db-btn" data-agaller="social:publier">Créer un post ›</button>'}${IPV.prets.length ? '<button type="button" class="db-btn" data-ipvecran="prets">Les posts prêts ›</button>' : ''}<button type="button" class="db-btn prim" data-ipvcreer="1"${(n || IPV.gammes.length) && total && !IPV.envoi ? '' : ' disabled'}>${IPV.envoi ? 'Je prépare…' : 'Créer les posts'}</button></span></div>`;
+  }
+  /** Un produit à cocher (sa photo du webshop, son prix, la promotion ou le menu de TF Buddy qu'il a). */
+  function ipvPr(p) {
+    const on = IPV.coches.includes(p.id);
+    const pp = p.promotions || [], x = pp[0];
+    const mm = p.menus || [];
+    const promoL = x ? `<span class="pr-promo">${agTxt(`${x.court || x.nom} du réseau, ${ipvPromoQuand(x)}${pp.length > 1 ? ` · et ${pp.length - 1} autre${iapS(pp.length - 1)}` : ''}${mm.length ? ` · ${mm.length} menu${iapS(mm.length)}` : ''}`)}</span>`
+      : mm.length ? `<span class="pr-promo">${agTxt(`${mm.length} menu${iapS(mm.length)} TF Buddy`)}</span>` : '';
+    // Sans photo, ni dans la médiathèque ni sur le webshop (12/12/2026, maquette posts-sans-photo) : en gris, pas cochable.
+    if (p.sansPhoto) { return `<label class="ipv-pr sans" title="Ajoutez une photo dans la médiathèque de TF Buddy"><input type="checkbox" disabled><span>${agTxt(p.nom)}<small>pas de photo</small></span></label>`; }
+    // « Tout ce qui est lié › » (12/12/2026) : un bouton dans la carte (il ne coche rien), le bloc dessous, une fois par écran.
+    const ouvert = IPV.lie === p.id && !IPV.lieVu;
+    if (ouvert) { IPV.lieVu = true; }
+    return `<label class="ipv-pr${on ? ' on' : ''}"><input type="checkbox" data-ipvpr="${esc(p.id)}"${on ? ' checked' : ''}>${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}<span>${agTxt(p.nom)}<small>${p.prix ? agTxt(p.prix + ' €') : ''}${promoL}</small><button type="button" class="pr-lie" data-ipvlie="${esc(p.id)}" aria-expanded="${ouvert}">${ouvert ? 'Refermer ‹' : 'Tout ce qui est lié ›'}</button></span></label>${ouvert ? ipvLie(p) : ''}`;
+  }
+  /* --- Tout ce qui est lié au produit (12/12/2026, Sam : « il doit montrer tout ce qui est lié au produit (menu, promotion,
+   * campagne, illustration) » ; maquette docs/maquettes/posts-tout-du-produit, « 1 oui 2 non 3 clic ») : sous la carte, d'un
+   * clic, ses promotions et ses menus de TF Buddy (déjà lus), la gamme et les campagnes où il est (une campagne est dite, pas
+   * postée), ses illustrations (lues au clic : photo du webshop, médiathèque de TF Buddy, dessin du catalogue) et ce que cela
+   * donne en posts. Un clic sur une illustration la prend pour les posts de ce produit (`illus`, une clé relue au Marketing) ;
+   * les posts déjà prêts ou posés de ce produit sont redessinés. Sobre : du texte, la couleur du texte, un cadre pour le choix. */
+  function ipvIllusCoches() {
+    const o = {};
+    IPV.coches.forEach(id => { if (IPV.illus[id]) { o[id] = IPV.illus[id]; } });
+    return Object.keys(o).length ? { illus: o } : {};
+  }
+  function ipvLireIllus(id) {
+    const shop = IPV.shop;
+    IPV.ill[id] = { etat: 'lecture' }; ipvRendre();
+    lire('/assistant/magasin/posts/illustrations?shop=' + encodeURIComponent(shop) + '&produit=' + encodeURIComponent(id))
+      .then(d => { if (IPV.shop === shop) { IPV.ill[id] = { etat: 'pret', d }; } }, e => { if (IPV.shop === shop) { IPV.ill[id] = { etat: 'ko', err: e.message }; } })
+      .then(ipvRendre);
+  }
+  /** Une illustration choisie : gardée pour le produit, et les posts déjà prêts ou posés de ce produit redessinés avec elle. */
+  function ipvIllusChoisir(id, cle) {
+    if (IPV.illus[id] === cle) { return; }
+    IPV.illus[id] = cle;
+    IPV.prets.filter(p => p.produit === id && !(p.produits || []).length).forEach(p => ipvRedessiner(p.cle, { illus: cle }));
+    ipvPoses().filter(j => IPV.pose[j].produit === id).forEach(j => ipvRedessiner(j, { illus: cle }));
+    ipvRendre();
+  }
+  function ipvLie(p) {
+    const auj = new Date().toISOString().slice(0, 10), J = ((IPV.cal && IPV.cal.calendrier && IPV.cal.calendrier.jours) || []).map(j => j && j.jour).filter(Boolean).sort();
+    const fin = J.length ? J[J.length - 1] : new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
+    const lu = nom => !((IPV.d && IPV.d.lus) || []).some(l => l.nom === nom && !l.lu);
+    const nomPromo = x => (x.court && !/€/.test(x.court) ? x.court : x.nom || x.court || 'promotion');
+    const pp = (p.promotions || []).filter(x => !(x.au && x.au < auj));
+    const promos = !lu('Promotions du réseau') ? '<span class="m">illisibles pour l’instant</span>' : !pp.length ? '<span class="m">aucune en ce moment</span>'
+      : pp.map(x => x.du && x.du > fin ? `<span class="m">${agTxt(`${nomPromo(x)} : commence le ${ipvLong(x.du)}, après vos posts`)}</span>`
+        : `<b>${agTxt(nomPromo(x))}</b>${agTxt(`${x.court && /€/.test(x.court) ? `, ${x.court}` : ''}, ${ipvPromoQuand(x)}`)}`).join(' · ');
+    const mm = p.menus || [];
+    const menus = !lu('Menus TF Buddy') && !mm.length ? '<span class="m">illisibles pour l’instant</span>' : !mm.length ? '<span class="m">aucun</span>'
+      : mm.map(m => `<b>${agTxt(m.nom || 'menu')}</b>${agTxt(`${m.court ? `, ${m.court}` : ''}${m.detail ? ` (${m.detail})` : ''}`)}`).join(' · ');
+    // Où il est : la gamme en cours, les campagnes du réseau, sa catégorie du webshop (chaque source qui le porte).
+    const ou = ((IPV.d && IPV.d.sources) || []).filter(s => s.produits.some(q => q.id === p.id)).map(s => s.type === 'gamme' ? `Gamme en cours « ${s.titre} »${s.au ? `, jusqu’au ${ipvLong(s.au)}` : ''}`
+      : s.type === 'webshop' ? `Au webshop : « ${s.titre} »` : `Campagne du réseau « ${s.titre} »${s.du && s.au ? `, du ${ipvLong(s.du)} au ${ipvLong(s.au)}` : s.au ? `, jusqu’au ${ipvLong(s.au)}` : ''}`);
+    const I = IPV.ill[p.id] || { etat: 'lecture' };
+    let illus;
+    if (I.etat === 'ko') { illus = `<span class="ko">${esc(I.err || 'Les illustrations ne se lisent pas pour l’instant.')}</span> <button type="button" class="iab-lien" data-ipvillrelire="${esc(p.id)}">Relire</button>`; }
+    else if (I.etat !== 'pret') { illus = '<span class="m">Je lis les illustrations…</span>'; }
+    else {
+      const L = I.d.illustrations || [], choisie = IPV.illus[p.id] || I.d.auto;
+      illus = (L.length ? `<span class="ipv-ils">${L.map(x => {
+        const on = x.cle === choisie;
+        return `<button type="button" class="ipv-il${on ? ' on' : ''}" data-ipvillus="${esc(p.id)}" data-cle="${esc(x.cle)}" aria-pressed="${on}" title="Prendre cette illustration pour les posts de ce produit"><img alt="" src="${esc(x.url)}"${x.detoure ? ' class="d"' : ''}><span>${agTxt(x.nom)}${on ? '<small>· celle des posts</small>' : ''}</span></button>`;
+      }).join('')}</span>` : '<span class="m">aucune</span>')
+        + (I.d.mediathequeLue === false ? '<span class="m"> · la médiathèque de TF Buddy ne se lit pas pour l’instant</span>' : '');
+    }
+    const nP = IPV.promos ? ipvPostsPromo(p.id) : [];
+    const posts = `${IPV.nv} variation${iapS(IPV.nv)}${nP.length ? `, ${nP.length} post${iapS(nP.length)} en promotion ou en menu (${nP.join(', ')})` : ''}${IPV.coches.includes(p.id) ? '' : ' · s’il est coché'}`;
+    return `<div class="ipv-lie" role="region" aria-label="${esc('Lié à « ' + p.nom + ' »')}"><h5>${agTxt(`Lié à « ${p.nom} » dans TF Buddy`)}</h5><dl>
+      <dt>Promotions</dt><dd>${promos}</dd><dt>Menus</dt><dd>${menus}</dd>
+      <dt>Gamme et campagnes</dt><dd>${ou.length ? agTxt(ou.join(' · ')) : '<span class="m">—</span>'}</dd>
+      <dt>Illustrations</dt><dd>${illus}</dd></dl>
+      <p class="m">${agTxt(`En posts : ${posts} · un clic sur une illustration la prend pour les posts de ce produit`)}</p></div>`;
+  }
+  /** Les produits demandés dans le chat (12/12/2026), en tête ; ou la question que l'agent attend. */
+  function ipvChatBloc() {
+    const c = IPV.chat;
+    if (!c || (!c.ids.length && !c.gammes.length && !c.attente)) { return ''; }
+    const tous = ipvProduits();
+    const cats = c.gammes.map(id => ipvWeb().find(x => x.id === id)).filter(Boolean);
+    return `<div class="ipv-src ipv-chat"><h4>Demandés dans le chat${c.sansPrix ? ' <small>sans prix</small>' : ''}</h4>${c.attente ? `<p class="m">${agTxt(c.attente)}</p>` : ''}
+      ${c.ids.length ? `<div class="ipv-prs">${c.ids.map(id => tous[id]).filter(Boolean).map(ipvPr).join('')}</div>` : ''}
+      ${cats.map(x => ipvTout(x)).join('')}</div>`;
+  }
+  /** « Toute la catégorie » : un post « La gamme » avec ses trois plus vendus (seulement si le réseau ouvre « La gamme »). */
+  function ipvTout(x) {
+    const ps = x.produits.filter(p => !p.sansPhoto);
+    if (!ipvMises().some(m => m.id === 'gamme') || ps.length < 2) { return ''; }
+    const on = IPV.gammes.includes(x.id), trois = ps.slice(0, 3).map(p => p.nom).join(', ');
+    return `<label class="ipv-tout${on ? ' on' : ''}"><input type="checkbox" data-ipvgamme="${esc(x.id)}"${on ? ' checked' : ''}><span>${agTxt('Toute la catégorie « ' + x.titre + ' »')}<small>${agTxt('1 post « La gamme » avec vos 3 plus vendus : ' + trois)}</small></span></label>`;
+  }
+  /** Un autre produit (12/12/2026) : vos meilleures ventes, une catégorie du webshop, ou chercher. */
+  function ipvAutre() {
+    const web = ipvWeb(), d = IPV.d || {};
+    if (!web.length) { return ''; }
+    if (!IPV.autre) { return `<div class="ipv-autre"><div class="ipv-src"><h4>Un autre produit</h4></div><p class="ipv-plie">Vos meilleures ventes, une catégorie ou chercher <button type="button" class="iab-lien" data-ipvautre="1">ouvrir ›</button></p></div>`; }
+    const tous = ipvProduits(), top = (d.meilleures || []).map(id => tous[id]).filter(Boolean).slice(0, 6);
+    const q = IPV.q.trim(), res = q.length >= 2 ? ipvChercher(q) : null;
+    const cat = !res && IPV.cat ? web.find(x => x.id === IPV.cat) : null;
+    let dessous = '';
+    if (res) { dessous = res.length ? `<div class="ipv-prs">${res.map(ipvPr).join('')}</div>` : `<p class="ipv-plie">${agTxt('Aucun produit du webshop ne s’appelle « ' + q + ' ».')}</p>`; }
+    else if (cat) {
+      const montres = IPV.catTout ? cat.produits : cat.produits.slice(0, 12), autres = cat.produits.length - montres.length;
+      dessous = `${ipvTout(cat)}<div class="ipv-prs">${montres.map(ipvPr).join('')}</div>${autres > 0 ? `<p class="ipv-plie">et ${autres} autre${iapS(autres)} <button type="button" class="iab-lien" data-ipvcattout="1">tout voir ›</button></p>` : ''}`;
+    }
+    // Les produits cochés qu'on ne voit pas ici (une autre catégorie, une recherche refermée).
+    const vus = {};
+    ipvFixes().concat(cat ? [cat] : []).forEach(x => x.produits.forEach(p => { vus[p.id] = true; }));
+    top.concat(res || []).forEach(p => { vus[p.id] = true; });
+    if (IPV.chat) { IPV.chat.ids.forEach(id => { vus[id] = true; }); }
+    const caches = IPV.coches.filter(id => !vus[id] && tous[id]);
+    return `<div class="ipv-autre"><div class="ipv-src"><h4>Un autre produit</h4></div>
+      ${top.length ? `<div class="ipv-src"><h4>Vos meilleures ventes <small>4 dernières semaines</small></h4><div class="ipv-prs">${top.map(ipvPr).join('')}</div></div>` : ''}
+      <div class="ipv-src"><h4>Ou une catégorie</h4>
+        <div class="ipv-cherche"><input type="search" data-ipvq="1" placeholder="Chercher un produit…" value="${esc(IPV.q)}" aria-label="Chercher un produit du webshop"></div>
+        <div class="ipv-cats">${web.map(x => `<button type="button" class="${!res && x.id === IPV.cat ? 'on' : ''}" data-ipvcat="${esc(x.id)}" aria-pressed="${!res && x.id === IPV.cat}">${agTxt(x.titre)}<small>${x.nombre || x.produits.length}</small></button>`).join('')}</div>
+        ${dessous ? `<div class="ipv-sous">${dessous}</div>` : ''}</div>
+      ${caches.length ? `<p class="ipv-plie">${agTxt('Aussi cochés : ' + caches.map(id => tous[id].nom).join(', '))}</p>` : ''}
+      <p class="ipv-plie">Les produits en vente sur votre webshop. Photo : celle du webshop.</p></div>`;
   }
   function ipvCarte(p) {
     const ou = p.cle, canaux = iapCanaux(p.canaux), posees = ipvPoses().filter(j => IPV.pose[j].depuis === p.cle);
@@ -7023,6 +7296,23 @@
     on('[data-ipvrelcal]', 'click', () => { IPV.msg = ''; ipvLireCalendrier(); });
     on('[data-ipvpr]', 'change', e => { const id = e.dataset.ipvpr; IPV.coches = e.checked ? IPV.coches.concat([id]).filter((x, i, a) => a.indexOf(x) === i) : IPV.coches.filter(x => x !== id); ipvRendre(); });
     on('[data-ipvnv]', 'click', e => { IPV.nv = +e.dataset.ipvnv; ipvRendre(); });
+    // Tout ce qui est lié au produit (12/12/2026) : le bouton est dans la carte, il ne coche rien.
+    b.querySelectorAll('[data-ipvlie]').forEach(e => e.addEventListener('click', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const id = e.dataset.ipvlie;
+      IPV.lie = IPV.lie === id ? null : id;
+      if (IPV.lie && (!IPV.ill[id] || IPV.ill[id].etat === 'ko')) { ipvLireIllus(id); } else { ipvRendre(); }
+      const bt = document.querySelector(`[data-ipvlie="${CSS.escape(id)}"]`); if (bt) { bt.focus({ preventScroll: true }); }
+    }));
+    on('[data-ipvillrelire]', 'click', e => ipvLireIllus(e.dataset.ipvillrelire));
+    on('[data-ipvillus]', 'click', e => ipvIllusChoisir(e.dataset.ipvillus, e.dataset.cle));
+    // Un autre produit (12/12/2026) : ouvrir le bloc, une catégorie, tout voir, chercher, toute une catégorie.
+    on('[data-ipvautre]', 'click', () => { IPV.autre = true; ipvRendre(); });
+    on('[data-ipvcat]', 'click', e => { const id = e.dataset.ipvcat; IPV.cat = IPV.cat === id && !IPV.q.trim() ? null : id; IPV.catTout = false; IPV.q = ''; ipvRendre(); });
+    on('[data-ipvcattout]', 'click', () => { IPV.catTout = true; ipvRendre(); });
+    on('[data-ipvgamme]', 'change', e => { const id = e.dataset.ipvgamme; IPV.gammes = e.checked ? IPV.gammes.concat([id]).filter((x, i, a) => a.indexOf(x) === i).slice(-3) : IPV.gammes.filter(x => x !== id); ipvRendre(); });
+    on('[data-ipvq]', 'input', e => { IPV.q = e.value; IPV.qFocus = [e.selectionStart, e.selectionEnd]; ipvRendre(); });
+    if (IPV.qFocus) { const q = b.querySelector('[data-ipvq]'); const f = IPV.qFocus; IPV.qFocus = null; if (q) { q.focus({ preventScroll: true }); try { q.setSelectionRange(f[0], f[1]); } catch (x) { /* type search */ } } }
     on('[data-ipvcreer]', 'click', () => ipvCreer(false));
     on('[data-ipvplus]', 'click', () => ipvCreer(true));
     on('[data-ipvecran]', 'click', e => { IPV.ecran = e.dataset.ipvecran; IPV.msg = ''; IPV.choix = null; if (IPV.ecran === 'cal' && !IPV.cal) { ipvLireCalendrier(); } ipvRendre(); });
@@ -7125,10 +7415,13 @@
     return { jours: tous, demandes: (b.rythme || 0) * (b.semaines || 0), semaines };
   }
   const iabN = b => (IAB.cal && b && b.but && b.semaines ? iabCalcul(IAB.cal, b, IAB.cal.postsMax).jours.length : null);
+  /** Les produits qu'une source met dans le brief d'un clic : tous ; d'une catégorie du webshop, ses 12 plus vendus. */
+  // Sans photo (12/12/2026) : jamais dans le brief.
+  const iabIdsSource = s => { const ps = s.produits.filter(p => !p.sansPhoto); return (s.type === 'webshop' ? ps.slice(0, 12) : ps).map(p => p.id); };
   function iabProduitsTexte(b) {
     if (b.but === 'evenement') { return 'Sans produit'; }
     if (!Array.isArray(b.produits)) { return ''; }
-    if (!b.produits.length) { return 'Choisis par l’agent : la gamme en cours et les campagnes du réseau'; }
+    if (!b.produits.length) { return (IAB.src && (IAB.src.meilleures || []).length) ? 'Choisis par l’agent : la gamme en cours, les campagnes du réseau et vos meilleures ventes' : 'Choisis par l’agent : la gamme en cours et les campagnes du réseau'; }
     const titres = iabSources().filter(s => s.produits.some(p => b.produits.includes(p.id))).map(s => s.titre);
     return (titres.length ? titres.join(' · ') + ' · ' : '') + b.produits.length + ' produit' + iapS(b.produits.length);
   }
@@ -7150,7 +7443,7 @@
     const prs = []; iabSources().forEach(s => s.produits.forEach(p => { if ((!ids || ids.includes(p.id)) && !prs.some(x => x.id === p.id)) { prs.push(p); } }));
     const P = new Map(), M = new Map();
     prs.forEach(pr => {
-      (pr.promotions || []).forEach(x => { if (!(x.au && x.au < auj) && !P.has(x.id)) { P.set(x.id, { genre: 'promotion', id: x.id, nom: x.nom || x.court || 'Promotion', sous: ['promotion', ipvPromoQuand(x), x.portee ? x.portee.charAt(0).toLowerCase() + x.portee.slice(1) : ''].filter(Boolean).join(' · '),
+      (pr.promotions || []).forEach(x => { if (!(x.au && x.au < auj) && !P.has(x.id)) { P.set(x.id, { genre: 'promotion', id: x.id, nom: x.nom || x.court || 'Promotion', quand: x.du && x.du > auj ? ipvPromoQuand(x) : x.au ? `jusqu’au ${ipvCourt(x.au)}` : '', sous: ['promotion', ipvPromoQuand(x), x.portee ? x.portee.charAt(0).toLowerCase() + x.portee.slice(1) : ''].filter(Boolean).join(' · '),
         hors: x.du && fin && x.du > fin ? `commence le ${ipvCourt(x.du)} : après vos posts` : '' }); } });
       (pr.menus || []).forEach(m => { const e = M.get(m.id) || { genre: 'menu', id: m.id, nom: m.nom, court: m.court || '', prs: [] }; e.prs.push(pr.nom); M.set(m.id, e); });
     });
@@ -7220,22 +7513,60 @@
     // « Les promos du réseau » (11/12/2026) prend ce que TF Buddy a : éteint quand il n'y a rien pour ses produits.
     const ferme = b => (['reseau', 'remise', 'offre'].includes(b.promo) && IAB.src && !iabTfb(b).some(x => !x.hors) ? 'Rien dans TF Buddy en ce moment : ni promotion ni menu pour ces produits' : '');
     const reseau = ((IAB.cal && IAB.cal.briefs) || []).filter(ok).map(m => ({ cle: 'r:' + m.id, nom: m.nom, brief: m.brief, ferme: ferme(m.brief) }));
-    iabSources().filter(s => s.type !== 'gamme' && s.produits.length).forEach(s => reseau.push({ cle: 's:' + s.id, nom: 'La campagne : ' + s.titre,
+    iabSources().filter(s => s.type === 'campagne' && s.produits.length).forEach(s => reseau.push({ cle: 's:' + s.id, nom: 'La campagne : ' + s.titre,
       brief: { but: 'gamme', produits: s.produits.map(p => p.id), prix: true, promo: 'non', semaines: 2, rythme: 2, styles: [] } }));
     const mes = ((IAB.mes && IAB.mes.briefs) || []).map(m => ({ cle: 'm:' + m.id, id: m.id, nom: m.nom, brief: m.brief, le: m.le }));
     return { reseau, mes };
   }
+  /** De quoi parle un modèle (12/12/2026, Sam : « dire directement de quoi il s'agit : nom du menu, ce qu'il a demandé ou
+   * nom de promotion » ; maquette `modeles-lisibles`) : la promotion ou le menu de TF Buddy, la gamme, les produits, par
+   * leurs noms (ce que l'écran a déjà lu : `IAB.src`). Des lignes en HTML, chaque nom passé par agTxt. */
+  function iabQuoi(m) {
+    const b = m.brief;
+    if (b.but === 'evenement') { return [agTxt(iabMaj(iabButNom(b.but))) + ' <i>· sans produit</i>']; }
+    if (!IAB.src) { return [agTxt(iabMaj(iabProduitsTexte(b) || iabButNom(b.but)))]; }
+    const srcs = iabSources(), tous = {}, L = [];
+    srcs.forEach(s => s.produits.forEach(p => { if (!tous[p.id]) { tous[p.id] = p; } }));
+    const noms = (ps, n, suite) => ps.slice(0, n).map(p => agTxt(p.nom)).join(', ') + (ps.length > n ? (suite ? '…' : ` <i>+ ${ps.length - n}</i>`) : '');
+    const tfb = x => agTxt(x.nom) + (x.quand && x.quand !== 'en cours' ? ` <i>· ${agTxt(x.quand)}</i>` : '');
+    if (['promotion', 'menu'].includes(b.promo)) {
+      const x = iabTfb(b).find(t => t.genre === b.promo && +t.id === +b.promoId);
+      L.push(x ? tfb(x) : agTxt(b.promoNom || (b.promo === 'menu' ? 'Un menu de TF Buddy' : 'Une promotion de TF Buddy')));
+    } else if (['reseau', 'remise', 'offre'].includes(b.promo)) {
+      const t = iabTfb(b).filter(x => !x.hors);
+      t.slice(0, 2).forEach(x => L.push(tfb(x)));
+      if (t.length > 2) { L.push(`<i>et ${t.length - 2} autre${iapS(t.length - 2)} de TF Buddy</i>`); }
+    }
+    const ids = Array.isArray(b.produits) ? b.produits : [];
+    if (ids.length) {
+      const ps = ids.map(id => tous[id]).filter(Boolean);
+      const une = srcs.filter(s => s.type !== 'webshop' && ids.every(id => s.produits.some(p => p.id === id)));
+      if (!L.length && une.length === 1 && !String(m.nom || '').includes(une[0].titre)) { L.push(agTxt(une[0].titre)); }
+      L.push(ps.length ? noms(ps, 3) : ids.length + ' produit' + iapS(ids.length));
+    } else if (!L.length) {
+      // L'agent choisit : la gamme et les campagnes, puis les meilleures ventes (la règle du Marketing, sfCmBrief).
+      const fixes = srcs.filter(s => s.type !== 'webshop' && s.produits.length), meil = (IAB.src.meilleures || []).filter(id => tous[id]);
+      const ou = fixes.map(s => agTxt(s.titre)).join(' · ');
+      L.push('<i>Parmi</i> ' + (ou ? ou + (meil.length ? ' <i>et vos meilleures ventes</i>' : '') : 'vos meilleures ventes'));
+      // Des exemples au nom court (« Bûche Chocolat », pas « - 4/6 personnes ») ; un nom court déjà dit ne revient pas.
+      const pool = [...new Set(fixes.flatMap(s => s.produits.map(p => p.id)).concat(meil))].map(id => tous[id]).filter(p => p && !p.sansPhoto)
+        .map(p => ({ nom: String(p.nom).split(/\s[-–]\s/)[0].trim() })).filter((p, i, a) => p.nom && a.findIndex(q => q.nom === p.nom) === i);
+      if (pool.length) { L.push(noms(pool, 3, true)); }
+    }
+    return L;
+  }
   function iabCarte(m, mien) {
     const b = m.brief, n = iabN(b);
-    const L = [`But : ${iabButNom(b.but)}`, b.but === 'evenement' ? 'Sans produit' : (b.produits && b.produits.length ? b.produits.length + ' produit' + iapS(b.produits.length) + ' choisi' + iapS(b.produits.length) : 'Produits choisis par l’agent'),
-      `${iabPrixTexte(b)} · ${iabPromoCourt(b)}`, iabQuandTexte(b), b.styles && b.styles.length ? 'Style : ' + b.styles.map(iabStyleNom).join(', ') : ''].filter(Boolean);
+    const reg = [n == null ? '' : n ? `<strong>${iapPosts(n)}</strong>` : 'plus de place au quota', b.semaines ? (b.semaines === 1 ? 'cette semaine' : b.semaines + ' semaines') : '',
+      b.but === 'evenement' ? '' : iabPrixTexte(b).toLowerCase(), b.styles && b.styles.length ? esc(b.styles.map(iabStyleNom).join(', ')) : '',
+      mien && m.le ? `enregistré le ${esc(m.le.slice(8, 10) + '/' + m.le.slice(5, 7))}` : ''].filter(Boolean).join(' · ');
     const on = IAB.choix === m.cle && !m.ferme;
-    return `<button type="button" class="iab-m${on ? ' on' : ''}" data-iabchoix="${esc(m.cle)}" aria-pressed="${on}"${m.ferme ? ` disabled title="${esc(m.ferme)}"` : ''}><b>${agTxt(m.nom)}</b>${L.map(l => `<span>${agTxt(l)}</span>`).join('')}
-      <em>${m.ferme ? agTxt(m.ferme) : n == null ? '' : n ? `${iapPosts(n)} cette fois` : 'plus de place au quota'}${mien && m.le ? ` · enregistré le ${esc(m.le.slice(8, 10) + '/' + m.le.slice(5, 7))}` : ''}</em></button>${mien ? `<button type="button" class="iab-x" data-iabretirer="${esc(String(m.id))}" aria-label="${esc('Retirer « ' + m.nom + ' » de mes modèles')}">retirer</button>` : ''}`;
+    return `<button type="button" class="iab-m${on ? ' on' : ''}" data-iabchoix="${esc(m.cle)}" aria-pressed="${on}"${m.ferme ? ` disabled title="${esc(m.ferme)}"` : ''}><b>${agTxt(m.nom)}</b>${iabQuoi(m).map(l => `<span class="quoi">${l}</span>`).join('')}
+      <span class="reg">${m.ferme ? agTxt(m.ferme) : reg}</span></button>${mien ? `<button type="button" class="iab-x" data-iabretirer="${esc(String(m.id))}" aria-label="${esc('Retirer « ' + m.nom + ' » de mes modèles')}">retirer</button>` : ''}`;
   }
   function iabEcranModeles() {
     const { reseau, mes } = iabModeles(), tous = reseau.concat(mes), choisi = tous.find(m => m.cle === IAB.choix && !m.ferme);
-    return `<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; je ne vous demande que ce qui manque, puis vous changez ce que vous voulez avant que je propose.</p>
+    return `<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; vous changez ce que vous voulez avant que je propose.</p>
       <h4 class="iab-t">Les modèles du réseau</h4>${reseau.length ? `<div class="iab-ms">${reseau.map(m => `<div class="iab-mc">${iabCarte(m, false)}</div>`).join('')}</div>` : '<p class="m">Le réseau n’a pas de modèle de brief ouvert pour l’instant.</p>'}
       <h4 class="iab-t">Mes modèles</h4>${IAB.mes && IAB.mes.ko ? '<p class="ko">Vos modèles ne se lisent pas pour l’instant.</p>' : mes.length ? `<div class="iab-ms">${mes.map(m => `<div class="iab-mc">${iabCarte(m, true)}</div>`).join('')}</div>` : '<p class="m">Aucun pour l’instant : un brief que vous aimez s’enregistre ici.</p>'}
       <div class="ia-pied-posts"><span>${IAB.msg ? `<span class="ko">${esc(IAB.msg)}</span> ` : ''}Les modèles du réseau sont réglés par la marque.</span><span class="b"><button type="button" class="db-btn" data-iabquestions="1">Posez-moi les questions</button><button type="button" class="db-btn prim" data-iabdepuis="1"${choisi ? '' : ' disabled'}>${choisi ? agTxt('Partir de « ' + choisi.nom + ' »') : 'Choisissez un modèle'}</button></span></div>`;
@@ -7293,12 +7624,28 @@
       return `<div class="tq-b lui iab-q">Avant de préparer quoi que ce soit : qu’est-ce que ces posts doivent faire pour vous ?<span class="iab-os">${B.map(x => o('but', x.id, iabMaj(x.nom), '', b.but === x.id, x.ouvert === false ? 'Le réseau n’a pas de modèle de post pour cela (le seul demande une photo déposée).' : '')).join('')}</span></div>`;
     }
     if (q === 'produits') {
+      // La même ouverture que la liste des posts prêts (12/12/2026, maquette posts-autres-produits, après 5) : la gamme du
+      // moment, les meilleures ventes d'un clic, une catégorie du webshop, « Choisissez pour moi », ou l'écrire en bas.
       const T = IAB.tmp || (IAB.tmp = { p: (b.produits || []).slice() }), src = iabSources();
-      const S2 = src.map(s => { const ids = s.produits.map(p => p.id), tout = ids.every(i => T.p.includes(i)), un = ids.some(i => T.p.includes(i));
-        return `<button type="button" class="iab-o${tout ? ' on' : un ? ' mi' : ''}" data-iabsrc="${esc(s.id)}" aria-pressed="${tout}">${agTxt(s.titre)}<small>${agTxt(s.produits.length + ' produit' + iapS(s.produits.length) + ' · ' + (s.type === 'gamme' ? 'gamme en cours' : 'campagne du réseau'))}</small></button>`; });
-      return `<div class="tq-b lui iab-q">Quels produits on met en avant ? Je prends dans la gamme en cours et les campagnes du réseau.<span class="iab-os">${S2.join('')}<button type="button" class="iab-o${T.p.length ? '' : ' on'}" data-iabsrc="" aria-pressed="${!T.p.length}">Choisissez pour moi<small>dans tout ce qui est permis</small></button></span>
-        ${src.length ? '' : `<span class="m iab-m2">${agTxt(IAB.src ? 'Aucune gamme en cours ni campagne du réseau n’a de produit chez vous en ce moment.' : 'La gamme en cours ne se lit pas pour l’instant.')}</span>`}
-        <span class="iab-ok"><span class="m">Plusieurs choix possibles.</span><button type="button" class="db-btn" data-iabprodok="1">C’est bon</button></span></div>`;
+      const fixes = src.filter(s => s.type !== 'webshop'), web = src.filter(s => s.type === 'webshop');
+      const tous = {}; src.forEach(s => s.produits.forEach(p => { if (!tous[p.id]) { tous[p.id] = p; } }));
+      const top = ((IAB.src && IAB.src.meilleures) || []).map(id => tous[id]).filter(Boolean).slice(0, 6);
+      const srcB = s => { const ids = iabIdsSource(s), tout = ids.length > 0 && ids.every(i => T.p.includes(i)), un = ids.some(i => T.p.includes(i));
+        const avec = s.produits.filter(p => !p.sansPhoto).length;
+        if (!ids.length) { return `<button type="button" class="iab-o" disabled title="Ajoutez une photo dans la médiathèque de TF Buddy">${agTxt(s.titre)}<small>pas de photo</small></button>`; }
+        const sous = s.type === 'webshop' ? (s.nombre || s.produits.length) + ' produits · ' + (ids.length < avec ? 'ses ' + ids.length + ' plus vendus' : avec < s.produits.length ? avec + ' avec photo' : 'au webshop')
+          : s.produits.length + ' produit' + iapS(s.produits.length) + ' · ' + (s.type === 'gamme' ? 'gamme en cours' : 'campagne du réseau');
+        return `<button type="button" class="iab-o${tout ? ' on' : un ? ' mi' : ''}" data-iabsrc="${esc(s.id)}" aria-pressed="${tout}">${agTxt(s.titre)}<small>${agTxt(sous)}</small></button>`; };
+      const prB = p => p.sansPhoto ? `<button type="button" class="iab-o iapr" disabled title="Ajoutez une photo dans la médiathèque de TF Buddy">${agTxt(p.nom)}<small>pas de photo</small></button>` : `<button type="button" class="iab-o iapr${T.p.includes(p.id) ? ' on' : ''}" data-iabpr="${esc(p.id)}" aria-pressed="${T.p.includes(p.id)}">${p.photo ? `<img alt="" src="${esc(p.photo)}">` : ''}${agTxt(p.nom)}</button>`;
+      const n = T.p.length;
+      return `<div class="tq-b lui iab-q">Quels produits on met en avant ?
+        ${fixes.length ? `<span class="m iab-sec">La gamme du moment</span><span class="iab-os">${fixes.map(srcB).join('')}</span>` : ''}
+        ${top.length ? `<span class="m iab-sec">Vos meilleures ventes</span><span class="iab-os">${top.map(prB).join('')}</span>` : ''}
+        ${web.length ? `<span class="m iab-sec">Une catégorie</span><span class="iab-os">${web.map(srcB).join('')}</span>` : ''}
+        <span class="iab-os"><button type="button" class="iab-o${n ? '' : ' on'}" data-iabsrc="" aria-pressed="${!n}">Choisissez pour moi<small>${top.length ? 'la gamme et vos meilleures ventes' : 'dans tout ce qui est permis'}</small></button></span>
+        ${src.length ? '' : `<span class="m iab-m2">${agTxt(IAB.src ? 'Ni la gamme en cours, ni une campagne du réseau, ni votre webshop n’a de produit en ce moment.' : 'La gamme en cours ne se lit pas pour l’instant.')}</span>`}
+        ${web.length ? '<span class="m iab-m2">Ou écrivez-le en bas : « les couques », « le pain ».</span>' : ''}
+        <span class="iab-ok"><span class="m">Plusieurs choix possibles.</span><button type="button" class="db-btn" data-iabprodok="1">${n ? `C’est bon · ${n} produit${iapS(n)}` : 'C’est bon'}</button></span></div>`;
     }
     if (q === 'prix') {
       return `<div class="tq-b lui iab-q">On affiche le prix sur le visuel et dans le texte ?<span class="iab-os">${o('prix', 1, 'Avec le prix', 'la pastille et le prix dans le texte', b.prix === true)}${o('prix', 0, 'Sans prix', 'le produit seul', b.prix === false)}</span></div>`;
@@ -7400,9 +7747,11 @@
     on('[data-iabsrc]', 'click', e => {
       const T = IAB.tmp || (IAB.tmp = { p: [] }), s = iabSources().find(x => x.id === e.dataset.iabsrc);
       if (!s) { T.p = []; }
-      else { const ids = s.produits.map(p => p.id); T.p = ids.every(i => T.p.includes(i)) ? T.p.filter(i => !ids.includes(i)) : [...new Set(T.p.concat(ids))]; }
+      else { const ids = iabIdsSource(s); T.p = ids.every(i => T.p.includes(i)) ? T.p.filter(i => !ids.includes(i)) : [...new Set(T.p.concat(ids))].slice(0, 40); }
       iaRendre();
     });
+    // Une meilleure vente d'un clic (12/12/2026).
+    on('[data-iabpr]', 'click', e => { const T = IAB.tmp || (IAB.tmp = { p: [] }), id = e.dataset.iabpr; T.p = T.p.includes(id) ? T.p.filter(x => x !== id) : T.p.concat([id]).slice(0, 40); iaRendre(); });
     on('[data-iabprodok]', 'click', () => {
       const maj = { produits: (IAB.tmp && IAB.tmp.p) || [] }, b = Object.assign({}, IAB.b, maj);
       // une promotion ou un menu de TF Buddy qui ne vaut plus pour ces produits : la question revient
@@ -8023,6 +8372,7 @@
       if (!t.r) { return; }
       const qui = t.modele ? 'Mes modèles' : iaNomTon(t), id = (t.agent && t.agent.id) || t.ton, autre = qui && (t.modele || !a || id !== a.id);
       h += `<div class="tq-b lui">${autre ? `<b class="tq-qui">${esc(qui)}</b>` : ''}${esc(t.r.resume)}${t.luLe ? `<i>répondu à ${esc(agHeure(t.luLe.slice(11, 16)))}</i>` : ''}${iaEcouter(t, i)}</div>`;
+      h += iaProduitsFil(t, i);
     });
     // le brief des posts : les questions du community manager, une à la fois (10/12/2026)
     if (iabVisible(a)) { h += iabFil(); }
@@ -8202,6 +8552,11 @@
       if (!estMobile() && IA.questions && IA.questions.actif) { iaPage(m); return; }
       IA.mode = m; iaRendre();
     }));
+    // Les produits nommés dans le chat (12/12/2026) : un choix, toute une catégorie, « Créer les N posts », « Changer ».
+    b.querySelectorAll('[data-iaprpick]').forEach(e => e.addEventListener('click', () => iaProduitChoisir(e.dataset.i, e.dataset.iaprpick, false)));
+    b.querySelectorAll('[data-iaprtous]').forEach(e => e.addEventListener('click', () => iaProduitChoisir(e.dataset.i, e.dataset.iaprtous, true)));
+    b.querySelectorAll('[data-iaprcreer]').forEach(e => e.addEventListener('click', () => ipvCreer(false)));
+    b.querySelectorAll('[data-iaprchanger]').forEach(e => e.addEventListener('click', () => { IPV.autre = true; IPV.ecran = 'produits'; ipvRendre(); const c = document.querySelector('.ipv-autre'); if (c && c.scrollIntoView) { c.scrollIntoView({ block: 'nearest' }); } }));
     // L'origine de la question part avec elle (gardée au cockpit, pour décider des agents spécialisés).
     b.querySelectorAll('[data-iaq]:not([data-iamode])').forEach(e => e.addEventListener('click', () => iaDemander(e.dataset.iaq, null, e.classList.contains('ia-tq') || e.classList.contains('tq-q') ? 'tuile' : 'liste')));
     // Un agent choisi : « À faire » s'ouvre (09/12/2026, Sam : « 2. à faire »).
@@ -11111,9 +11466,17 @@
     // Relue passées 10 secondes (10/10/2026) : une recette changée au panel se voit à la réouverture de la fiche.
     lireAux(k, '/analyse/produits/recette?pid=' + encodeURIComponent(F.pid) + '&shop=' + encodeURIComponent(S.shop) + (c ? '&cout=' + c : ''), !!(S.auxLu[k] && Date.now() - S.auxLu[k] > 10000));
   }
+  /* L'onglet « Fiche technique » (12/12/2026, maquette docs/maquettes/modale-fiche-technique) : la fiche de l'application
+   * cuisine, lue chez TF Buddy (/dashboard/produits/fiche-technique : `/products/{id}/technical-sheet/raw`, ou
+   * `/subrecipes/{id}/technical-sheet/raw` quand une sous-recette est ouverte dans l'onglet), en lecture seule. */
+  function cleFT() { const F = S.fiche; return F ? 'ft|' + S.shop + '|' + (F.ftSr ? 'sr' + F.ftSr : 'p' + F.pid) : null; }
+  function ficheLireFT(force) {
+    const F = S.fiche, k = cleFT(); if (!k) { return; }
+    lireAux(k, '/dashboard/produits/fiche-technique?shop=' + encodeURIComponent(S.shop) + (F.ftSr ? '&sr=' + encodeURIComponent(F.ftSr) : '&id=' + encodeURIComponent(F.pid)), !!force);
+  }
   function ficheOuvrir(b) {
     const n = v => v === '' || v == null ? null : +v;
-    S.fiche = { pid: b.dataset.fprod, nom: b.dataset.fnom, q: n(b.dataset.fq), v: n(b.dataset.fv), taux: n(b.dataset.ft), c: n(b.dataset.fc), p: n(b.dataset.fp), cat: b.dataset.fcat || '', onglet: 1, mois: 1, retour: document.activeElement };
+    S.fiche = { pid: b.dataset.fprod, nom: b.dataset.fnom, q: n(b.dataset.fq), v: n(b.dataset.fv), taux: n(b.dataset.ft), c: n(b.dataset.fc), p: n(b.dataset.fp), cat: b.dataset.fcat || '', onglet: 1, mois: 1, ftQ: 1, ftSr: null, retour: document.activeElement };
     ficheLire(); ficheLireRecette(); ficheRendre();
   }
   /* Les 12 semaines d'une catégorie ou d'un groupe (10/10/2026) : seulement la courbe, en euros ou en pièces,
@@ -11519,6 +11882,52 @@
     }
     return `<tr class="fi-rdet"><td colspan="4"><div class="fi-rdf">${corps}</div></td></tr>`;
   }
+  /** Une quantité de la fiche technique : 32 g ; 1,25 kg ; 0,5 pce. */
+  function ftQte(q, u) {
+    if (q == null || !isFinite(q)) { return '—'; }
+    const a = Math.abs(q), d = a >= 100 ? 0 : (a >= 10 ? 1 : (a >= 1 ? 2 : 3));
+    return Number(q.toFixed(d)).toLocaleString('fr-BE', { maximumFractionDigits: d }) + (u ? ' ' + u : '');
+  }
+  const ftMin = m => { if (m == null) { return ''; } const s = Math.round(m * 60), h = Math.floor(s / 3600), mn = Math.floor(s % 3600 / 60), sc = s % 60;
+    return h ? h + ' h' + (mn ? ' ' + String(mn).padStart(2, '0') : '') : (mn ? mn + ' min' + (sc ? ' ' + String(sc).padStart(2, '0') : '') : sc + ' s'); };
+  const ftTemps = T => (T || []).filter(t => t.nom || t.min).map(t => (t.nom ? t.nom.toLowerCase() + ' ' : '') + ftMin(t.min)).join(' · ');
+  /** Onglet 4 : la fiche technique (le produit, ou une de ses sous-recettes ouverte dans l'onglet). */
+  function ficheTechnique(F, d, err) {
+    const src = '<span class="fi-note">la fiche de l’application cuisine, lue chez TF Buddy · lecture seule : elle se change dans le panel</span>';
+    const barre = F.ftSr
+      ? `<div class="fi-barre"><button type="button" class="ft-retour" data-ftretour="1">‹ ${esc(F.nom)}</button>${src}</div>`
+      : `<div class="fi-barre"><div class="ft-qte" role="group" aria-label="Quantités pour"><span>Quantités pour</span><button type="button" data-ftq="-1" aria-label="une pièce de moins"${F.ftQ <= 1 ? ' disabled' : ''}>−</button><b aria-live="polite">${F.ftQ} pièce${F.ftQ > 1 ? 's' : ''}</b><button type="button" data-ftq="1" aria-label="une pièce de plus">+</button></div>${src}</div>`;
+    if (err && !d) { return barre + `<div class="fi-msg">Lecture impossible : ${esc(err)}</div>`; }
+    if (!d) { return barre + '<div class="fi-msg"><div class="db-sk" style="width:60%;margin:6px 0"></div><div class="db-sk" style="width:85%;height:180px;margin:10px 0"></div></div>'; }
+    if (d.ok === false || d.error) { return barre + `<div class="fi-msg">${esc(d.motif || d.error || 'TF Buddy ne rend pas cette fiche technique pour l’instant')} <button type="button" class="linklike" data-ftrelire="1">Relire</button></div>`; }
+    const sous = !!d.sous, N = sous ? 1 : F.ftQ, pc = N + ' pièce' + (N > 1 ? 's' : '');
+    const faits = d.faits || [], all = d.allergenes || [];
+    const photo = d.photo ? `<img src="${esc(d.photo)}" alt="${esc(d.nom || F.nom)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="vide">Pas de photo dans TF Buddy</span>';
+    const tete = sous ? `<div class="ft-titre ft-tsous"><span class="k">Sous-recette</span><h3>${esc(d.nom || F.ftSrNom || '')}</h3>${F.ftSrPar ? `<span class="fi-note">utilisée par ${esc(F.nom)} : préparation ${F.ftSrPar}</span>` : ''}</div>` : '';
+    const haut = `<div class="ft-haut"><figure class="ft-photo"><div class="img">${photo}</div><figcaption>${sous ? 'Photo de la sous-recette' : 'Photo du produit'}</figcaption></figure>
+      <div class="ft-droite"><div class="ft-faits ${faits.length % 3 === 0 ? 'c3' : 'c2'}">${faits.map(f => `<div class="ft-fait${f.vide ? ' vide' : ''}"><span class="k">${esc(f.k)}</span><b>${esc(f.v)}</b>${f.s ? `<small>${esc(f.s)}</small>` : ''}</div>`).join('')}</div>
+        <div class="ft-all"><span class="k">Allergènes</span><b${all.length ? '' : ' class="vide"'}>${all.length ? all.map(esc).join(' · ') : 'aucun indiqué dans la fiche'}</b><span class="fi-note">Vérifier les ingrédients avant de servir une personne allergique.</span></div></div></div>`;
+    const C = d.cartes || [];
+    const carte = c => {
+      const k = c.final ? (sous ? 'Lot de base' : 'Recette du produit') : 'Sous-recette';
+      const nom = c.final && sous ? (c.lot != null ? ftQte(c.lot, c.u) : esc(d.nom || '')) : esc(c.nom);
+      const tp = ftTemps(c.temps);
+      const note = c.final ? [sous ? '' : 'pour ' + pc, tp].filter(Boolean).join(' · ')
+        : [c.lot != null ? 'lot de base ' + ftQte(c.lot, c.u) : '', c.pour != null ? `<b>${ftQte(c.pour * N, c.u)}</b> à produire pour ${sous ? 'le lot' : pc}` : '', tp].filter(Boolean).join(' · ');
+      const lignes = (c.lignes || []).map(l => `<tr><td>${esc(l.nom)}${l.ref ? `<small>sous-recette, préparation ${l.ref}</small>` : (l.emballage ? '<small>emballage</small>' : '')}</td><td class="q">${ftQte(l.q == null ? null : l.q * N, l.u)}</td></tr>`).join('');
+      const pied = !c.final && c.pour != null ? `<tfoot><tr><td>Pour ${sous ? 'le lot' : pc}</td><td class="q">${ftQte(c.pour * N, c.u)}</td></tr></tfoot>` : (c.final && sous && c.lot != null ? `<tfoot><tr><td>Rendement</td><td class="q">${ftQte(c.lot, c.u)}</td></tr></tfoot>` : '');
+      const et = (c.etapes || []).length ? `<ol class="ft-et">${c.etapes.map((e, i) => `<li><b>${i + 1}</b><span>${esc(e)}</span></li>`).join('')}</ol>` : '<div class="fi-msg">Pas d’étape dans la fiche TF Buddy.</div>';
+      return `<section class="ft-carte"><div class="ft-ch"><span class="n">${c.n}</span><div class="t"><span class="k">${k}</span><h3>${nom}</h3></div>${note ? `<span class="fi-note">${note}</span>` : ''}</div>
+        <div class="ft-cdeux"><div><div class="ft-sh">Recette</div>${lignes ? `<table class="ft-rt"><tbody>${lignes}</tbody>${pied}</table>` : '<div class="fi-msg">Pas d’élément dans la recette.</div>'}</div><div><div class="ft-sh">Mise en œuvre</div>${et}</div></div>
+        ${!c.final && c.id ? `<button type="button" class="ft-lien" data-ftsr="${c.id}" data-ftsrnom="${esc(c.nom)}" data-ftsrpar="${c.utilisePar || ''}">Fiche technique de la sous-recette ›</button>` : ''}</section>`;
+    };
+    const titre = !sous ? `<div class="ft-titre"><h3>Quantités et mise en œuvre</h3><span class="fi-note">${C.length > 1 ? C.length + ' préparations, dans l’ordre du travail' : 'pour ' + pc}</span></div>` : '';
+    const E = d.emballage && (d.emballage.materiaux || []).length ? d.emballage.materiaux : [];
+    const comp = d.competences || [];
+    const pied = comp.length || (!sous && E.length) ? `<div class="ft-pied">${comp.length ? `<div><div class="ft-sh">Compétences requises</div><p>${comp.map(esc).join(' · ')}</p></div>` : '<div></div>'}
+      ${!sous && E.length ? `<div><div class="ft-sh">Emballage, pour ${pc}</div><p>${E.map(m => esc(m.nom) + (m.q != null ? ' × ' + ftQte(m.q * N, m.u && m.u !== 'pce' ? m.u : '') : '')).join(' · ')}</p></div>` : ''}</div>` : '';
+    return barre + tete + haut + titre + C.map(carte).join('') + pied;
+  }
   function ficheRendre() {
     let box = document.getElementById('db-fiche');
     if (!S.fiche) { if (box) { box.innerHTML = ''; } document.documentElement.classList.remove('db-fiche-ouverte'); return; }
@@ -11539,11 +11948,12 @@
     // L'élément qui a le focus dans la modale (le champ du prix, un onglet, un bouton) le retrouve après le redessin,
     // que le redessin vienne d'un clic ou du rafraîchissement périodique de la page.
     const act = document.activeElement, focSel = (() => { if (!act || !box.contains(act)) { return null; }
-      for (const k of ['fsiminput', 'fsimpas', 'fadapt', 'fperte', 'fong', 'fsim', 'fmois', 'fmat']) { if (act.dataset && act.dataset[k] != null) { return `[data-${k}="${act.dataset[k]}"]`; } }
+      for (const k of ['fsiminput', 'fsimpas', 'fadapt', 'fperte', 'fong', 'fsim', 'fmois', 'fmat', 'ftq', 'ftsr', 'ftretour']) { if (act.dataset && act.dataset[k] != null) { return `[data-${k}="${act.dataset[k]}"]`; } }
       return act.classList.contains('fi-x') ? '.fi-x' : null; })(), focPos = focSel === '[data-fsiminput="1"]' ? act.selectionStart : null;
     ficheEnRendu = true;
     let corps;
-    if (F.onglet === 3) { ficheLireRecette(); { const R0 = S.aux[cleRecette()], l0 = F.mat != null && R0 && Array.isArray(R0.lignes) ? R0.lignes[F.mat] : null; if (l0 && l0.id != null) { ficheLireMatiere(l0.id); } } corps = ficheRecette(F, d, S.aux[cleRecette()], S.err[cleRecette()]); }
+    if (F.onglet === 4) { ficheLireFT(); corps = ficheTechnique(F, S.aux[cleFT()], S.err[cleFT()]); }
+    else if (F.onglet === 3) { ficheLireRecette(); { const R0 = S.aux[cleRecette()], l0 = F.mat != null && R0 && Array.isArray(R0.lignes) ? R0.lignes[F.mat] : null; if (l0 && l0.id != null) { ficheLireMatiere(l0.id); } } corps = ficheRecette(F, d, S.aux[cleRecette()], S.err[cleRecette()]); }
     else if (err && !d) { corps = `<div class="fi-msg">Lecture impossible : ${esc(err)}</div>`; }
     else if (!d) { corps = '<div class="fi-msg"><div class="db-sk" style="width:60%;margin:6px 0"></div><div class="db-sk" style="width:85%;height:180px;margin:10px 0"></div></div>'; }
     else if (d.indispo) { corps = `<div class="fi-msg">${esc(d.motif || 'indisponible')}</div>`; }
@@ -11578,12 +11988,22 @@
     }
     box.innerHTML = `<div class="fi-voile" data-ffermer="1"></div><div class="fi-modale" role="dialog" aria-modal="true" aria-label="${esc(F.nom)}">
       <div class="fi-hd"><div class="t"><h2>${esc(F.nom)}</h2><div class="s">${esc(d && d.cat ? d.cat + ' · ' : '')}${esc(mag)}</div><div class="fi-chips">${chips}</div></div><button type="button" class="fi-x" data-ffermer="1" aria-label="fermer">✕</button></div>
-      <div class="fi-ong"><button type="button" data-fong="1" class="${F.onglet === 1 ? 'on' : ''}">Ventes · 12 semaines</button><button type="button" data-fong="2" class="${F.onglet === 2 ? 'on' : ''}">Prix face au réseau <small>volume × prix</small></button><button type="button" data-fong="3" class="${F.onglet === 3 ? 'on' : ''}">Recette & marge <small>coût, marge, coefficient</small></button></div>
+      <div class="fi-ong"><button type="button" data-fong="1" class="${F.onglet === 1 ? 'on' : ''}">Ventes · 12 semaines</button><button type="button" data-fong="2" class="${F.onglet === 2 ? 'on' : ''}">Prix face au réseau <small>volume × prix</small></button><button type="button" data-fong="3" class="${F.onglet === 3 ? 'on' : ''}">Recette & marge <small>coût, marge, coefficient</small></button><button type="button" data-fong="4" class="${F.onglet === 4 ? 'on' : ''}">Fiche technique <small>préparation, conservation</small></button></div>
       <div class="fi-bd">${corps}</div></div>`;
-    if (defil) { const nm = box.querySelector('.fi-modale'); if (nm) { nm.scrollTop = defil; } }
+    if (defil && !F.ftHaut) { const nm = box.querySelector('.fi-modale'); if (nm) { nm.scrollTop = defil; } }
+    // Une sous-recette ouverte ou refermée dans l'onglet : la fiche reprend en haut, le focus sur « ‹ retour » ou l'onglet.
+    if (F.ftHaut) { const h = F.ftHaut; F.ftHaut = null; const nm = box.querySelector('.fi-modale'); if (nm) { nm.scrollTop = 0; }
+      const cible = box.querySelector(h === 'sr' ? '[data-ftretour]' : '[data-fong="4"]'); if (cible) { try { cible.focus({ preventScroll: true }); } catch (e) { /* sans focus */ } } }
+    // Au téléphone, l'onglet choisi reste visible dans la barre des onglets qui défile.
+    { const on = box.querySelector('.fi-ong button.on'), ong = box.querySelector('.fi-ong'); if (on && ong && ong.scrollWidth > ong.clientWidth) { ong.scrollLeft = Math.max(0, on.offsetLeft - (ong.clientWidth - on.offsetWidth) / 2); } }
     box.querySelectorAll('[data-ffermer]').forEach(b => b.addEventListener('click', ficheFermer));
     ficheTips(box);
     box.querySelectorAll('[data-fong]').forEach(b => b.addEventListener('click', () => { S.fiche.onglet = +b.dataset.fong; S.fiche.tip = null; ficheRendre(); }));
+    // La fiche technique : les pièces, une sous-recette ouverte dans l'onglet, le retour au produit, relire.
+    box.querySelectorAll('[data-ftq]').forEach(b => b.addEventListener('click', () => { S.fiche.ftQ = Math.min(999, Math.max(1, (S.fiche.ftQ || 1) + +b.dataset.ftq)); ficheRendre(); }));
+    box.querySelectorAll('[data-ftsr]').forEach(b => b.addEventListener('click', () => { Object.assign(S.fiche, { ftSr: +b.dataset.ftsr, ftSrNom: b.dataset.ftsrnom || '', ftSrPar: +b.dataset.ftsrpar || null, ftHaut: 'sr' }); ficheLireFT(); ficheRendre(); }));
+    box.querySelectorAll('[data-ftretour]').forEach(b => b.addEventListener('click', () => { Object.assign(S.fiche, { ftSr: null, ftSrNom: '', ftSrPar: null, ftHaut: 'p' }); ficheRendre(); }));
+    box.querySelectorAll('[data-ftrelire]').forEach(b => b.addEventListener('click', () => { ficheLireFT(true); ficheRendre(); }));
     box.querySelectorAll('[data-fmois]').forEach(b => b.addEventListener('click', () => { S.fiche.mois = +b.dataset.fmois; ficheLire(); ficheRendre(); }));
     // Le prix de vente de l'onglet « Recette & marge » : tapé ou par pas de 5 centimes ; il recalcule la pièce.
     // Sans vente ce jour (fiche ouverte depuis Produits › Développement) : le prix HT du catalogue, comme ficheRecette ; jamais

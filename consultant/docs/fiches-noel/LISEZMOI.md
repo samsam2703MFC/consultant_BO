@@ -26,3 +26,7 @@ php consultant/bin/envoi_fiches_produits.php --appliquer     # écrit, puis reli
 
 Un texte déjà rempli autrement n'est jamais écrasé (sauf `--remplacer`) ; un produit dont le nom ne correspond plus
 au plan est sauté ; chaque écriture est relue. Tests du plan : `php consultant/bin/tests_fiches_produits.php`.
+
+11/12/2026 (Sam, « rajouter Passion avec Fruits de Bois ») : la Bûche Cheesecake individuelle (6700151) dit maintenant
+« à la passion et aux fruits des bois » (NL : « met passievrucht en bosvruchten »), comme la grande. Le texte étant
+déjà rempli, l'envoi se fait avec `remplacer` = `REMPLACER`.

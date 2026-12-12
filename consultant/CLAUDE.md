@@ -125,6 +125,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   fiche et dans le coût de chaque magasin. Lancé par `.github/workflows/adapter-sous-recette.yml` (essai, ECRIRE ; le champ
   « recettes » ne garde que certaines recettes du plan). Tests :
   `php consultant/bin/tests_adapter_sous_recette.php`.
+- **Créer un produit** (11/12/2026, Sam : « Croutons au Thym », petit 100 g à 1,90 €, grand 200 g à 3,50 €, Épicerie) :
+  `bin/creer_produit.php` crée dans TF Buddy, avec le compte admin du cockpit, les produits d'un plan (`docs/produits/*.json` :
+  produit modèle, catégorie, magasins, champs, et pour chaque produit nom, poids, prix TTC) : `POST /products` (réglages du
+  modèle, sans sa recette ; les textes de la fiche, `information_1` FR et `information_2` NL, portent la composition), puis le prix
+  de chaque magasin (`PATCH /shops/{s}/products/{id}` `{portion_price, sale_enabled: 1}`, jamais `max_portion_price`), tout relu.
+  Un produit du même nom n'est pas recréé ; ses textes du plan qui diffèrent (`information_1`, `information_2`, `allergene`) sont
+  mis à jour (`PATCH /products/{id}`, relu). `allergene` : le texte que la tablette lit en entier (« Céréales contenant du gluten »),
+  posé par le plan, jamais repris du modèle (Sam, « Poser le gluten », 11/12/2026). `POST /products` en production veut aussi
+  `nutriscore`, `allergene`, `expected_margin`… (sans eux : HTTP 500 `FAILED_INSERT_PRODUCT`). Lancé par
+  `.github/workflows/creer-produit.yml` (essai, ECRIRE). Tests : `php consultant/bin/tests_creer_produit.php`.
+- **Photo du webshop et médiathèque** (12/12/2026, Sam : « Canneloni ricotta epinard, à mettre online webshop et sur la
+  médiathèque », « rajoute aussi les info 1 et 2 si pas visible ») : `bin/photo_webshop.php` écrit dans TF Buddy, avec le compte
+  admin du cockpit, d'après un plan (`docs/produits/photos/*.json`, la photo à côté) : `information_1` / `information_2` s'ils sont
+  vides (jamais par-dessus), la photo (`POST /products/{id}/webshop-image` `{photo_base64}` ; le webshop range des WebP carrés de
+  1 000 px sur fond gris clair, TF Buddy recadre au centre ; une photo déjà là est gardée sans `--remplacer-photo`),
+  `webshop_active` 1, puis la photo versée dans la médiathèque (`POST /admin/media-library` en multipart ; sur un 422, un second
+  envoi fichier et titre seuls, réponses gardées entières pour le refus `MEDIA_INVALID`), tout relu. Lancé par
+  `.github/workflows/photo-webshop.yml` (essai, ECRIRE).
 - **Types de visite** (09/12/2026, lot 1, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
   le réglage `visitesTypes` porte pour chaque type `mode` (`sur_place`, `visio`, `au_choix`) et `rapportAuto` (sans effet avant
   le lot 3) ; `PUT /visites/cadre` accepte `copieDe`, garde la checklist et les tâches d'un type envoyé sans elles, refuse en 422

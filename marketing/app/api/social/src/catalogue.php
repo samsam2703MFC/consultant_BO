@@ -23,7 +23,7 @@ declare(strict_types=1);
  */
 
 const SOC_NAV_CACHE = 1800;     // catalogue d'une boutique : 30 min
-const SOC_PROMO_CACHE = 900;    // promotions : 15 min
+const SOC_PROMO_PAGES = 30;     // pages d'une liste de promotions lues au plus
 
 /** URL d'une image du webshop (`{url: …}`) ou rien. */
 function socNavImage(mixed $x): ?string
@@ -89,7 +89,7 @@ function socNavLire(string $shop): array
         foreach ((array) ($p['availability_periods'] ?? []) as $a) { if (!empty($a['id'])) { $gammes[] = (int) $a['id']; $parGamme[(int) $a['id']] = ($parGamme[(int) $a['id']] ?? 0) + 1; } }
         $prix = is_numeric($p['portion_price'] ?? null) ? round((float) $p['portion_price'], 2) : null;
         $web = is_numeric($p['webshop']['price_gross'] ?? null) ? round((float) $p['webshop']['price_gross'], 2) : null;
-        $produits[] = ['id' => (int) $p['id'], 'name' => trim((string) $p['name']), 'nameNl' => trim(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']),
+        $produits[] = ['id' => (int) $p['id'], 'name' => socNomTfb((string) $p['name']), 'nameNl' => socNomTfb(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']),
             'image' => socNavImage($p['webshop_image'] ?? null), 'cat' => $cid ?: null, 'groupe' => $gid ?: null,
             'prix' => $prix, 'prixWeb' => $web, 'gammes' => $gammes, 'formules' => !empty($p['has_menu_options'])];
     }
@@ -367,32 +367,71 @@ function socEur(mixed $v): string
 /**
  * Les promotions actives de l'API (bundles, X acheté → Y, quantité, remises programmées),
  * avec les produits et catégories qu'elles visent et un libellé lisible. Lecture admin.
+ *
+ * Lues dans TF Buddy À CHAQUE FOIS, et là seulement (12/12/2026, Sam : « il faut à chaque fois et uniquement aller
+ * chercher dans l'API TF Buddy promotion ») : ni cache gardé entre deux demandes, ni fiche gardée ; toutes les pages de
+ * chaque liste, puis la fiche de chaque promotion active, lues 8 à la fois. Dans une même demande (les posts prêts d'un
+ * lot, les posts d'un passage de la file), la lecture faite sert aux suivantes ; `$forcer` relit. Les essais
+ * (bin/tests.php) posent leurs promotions dans `$GLOBALS['socPromosFixe']` : jamais en ligne.
  */
 function socPromotions(bool $forcer = false): array
 {
-    $cache = socSetting('tfb_cache_promos');
-    if (!$forcer && is_array($cache) && ($cache['le'] ?? 0) > time() - SOC_PROMO_CACHE && is_array($cache['items'] ?? null)) { return $cache['items']; }
+    if (is_array($GLOBALS['socPromosFixe'] ?? null)) { return array_values((array) ($GLOBALS['socPromosFixe']['items'] ?? [])); }
+    if (!$forcer && is_array($GLOBALS['socPromosMemo'] ?? null)) { return $GLOBALS['socPromosMemo']; }
     if (!Tfb::configured('admin')) { return []; }
     $liste = []; $lus = 0; $derniere = null;
     foreach (['bundles', 'buy-x-get-y', 'quantity', 'scheduled-product-discount'] as $t) {
-        try { foreach (Tfb::liste(Tfb::get('/admin/promotions/' . $t . '?limit=100')) as $x) { if (is_array($x) && !empty($x['id'])) { $liste[(int) $x['id']] = $x; } } $lus++; }
+        try { foreach (socPromoPages($t) as $x) { $liste[(int) $x['id']] = $x; } $lus++; }
         catch (Throwable $e) { $derniere = $e; /* type indisponible */ }
     }
     // Aucune liste lue : TFBuddy ne répond pas (ne pas en conclure qu'il n'y a plus de promotion).
     if ($lus === 0) { throw new TfbError('promotions illisibles' . ($derniere ? ' : ' . $derniere->getMessage() : '')); }
-    $out = [];
+    $chemins = [];
     foreach ($liste as $id => $x) {
         if (strtoupper((string) ($x['status'] ?? '')) !== 'ACTIVE') { continue; }
+        $fin = substr((string) ($x['valid_to'] ?? ''), 0, 10);
+        if ($fin !== '' && $fin < date('Y-m-d')) { continue; }  // terminée, dit déjà par la liste
         $type = strtoupper((string) ($x['promotion_type'] ?? ''));
         $route = match (true) { str_contains($type, 'BUNDLE') => 'bundles', str_contains($type, 'BUY') => 'buy-x-get-y', str_contains($type, 'QUANTITY') => 'quantity', default => 'scheduled-product-discount' };
-        try { $d = Tfb::get('/admin/promotions/' . $route . '/' . $id); $d = is_array($d['data'] ?? null) ? $d['data'] : $d; }
-        catch (Throwable $e) { continue; }
+        $chemins[$id] = '/admin/promotions/' . $route . '/' . $id;
+    }
+    $fiches = Tfb::getPlusieurs(array_values($chemins));
+    $out = [];
+    foreach ($chemins as $id => $c) {
+        $d = $fiches[$c] ?? null;
+        $d = is_array($d['data'] ?? null) ? $d['data'] : $d;
         if (!is_array($d)) { continue; }
-        $n = socPromotionNorm($d + $x);
+        $n = socPromotionNorm($d + $liste[$id]);
         if ($n !== null) { $out[] = $n; }
     }
-    socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => $out], false);
-    return $out;
+    return $GLOBALS['socPromosMemo'] = $out;
+}
+
+/**
+ * Toutes les pages d'une liste de promotions de TF Buddy (12/12/2026, Sam : « je devrais avoir une promotion buy x get y
+ * liée à ce produit » — les Cannelloni de Halle). La liste « X acheté → Y » est paginée (`page`, `limit`, 25 par défaut) :
+ * seule la première page était lue, et les doublons (65 « Café » chez Halle) poussaient les autres plus loin. On suit les
+ * pages jusqu'à la dernière annoncée, sinon tant qu'une page apporte des numéros nouveaux (SOC_PROMO_PAGES au plus) ; une
+ * page suivante illisible garde ce qui est lu. La première illisible : l'erreur remonte (type indisponible).
+ */
+function socPromoPages(string $type): array
+{
+    $base = '/admin/promotions/' . $type . '?limit=100';
+    $c = Tfb::get($base);
+    $vus = [];
+    $prendre = static function ($corps) use (&$vus): int {
+        $n = 0;
+        foreach (Tfb::liste($corps) as $x) { if (is_array($x) && (int) ($x['id'] ?? 0) > 0 && !isset($vus[(int) $x['id']])) { $vus[(int) $x['id']] = $x; $n++; } }
+        return $n;
+    };
+    $prendre($c);
+    $der = is_array($c) ? (int) ($c['last_page'] ?? $c['meta']['last_page'] ?? $c['pagination']['last_page'] ?? $c['pagination']['total_pages'] ?? $c['meta']['total_pages'] ?? 0) : 0;
+    for ($p = 2; $p <= SOC_PROMO_PAGES && $vus !== []; $p++) {
+        if ($der > 0 && $p > $der) { break; }
+        try { if ($prendre(Tfb::get($base . '&page=' . $p)) === 0) { break; } }
+        catch (Throwable $e) { error_log('promotions ' . $type . ' page ' . $p . ' — ' . $e->getMessage()); break; }
+    }
+    return array_values($vus);
 }
 
 /**
@@ -404,7 +443,7 @@ function socPromoCle(array $x): string
 {
     $tri = static function (array $l): array { $l = array_map('strval', $l); sort($l); return $l; };
     return json_encode([mb_strtolower(trim((string) ($x['nom'] ?? ''))), trim((string) ($x['libelle'] ?? '')), trim((string) ($x['court'] ?? '')),
-        $x['du'] ?? null, $x['au'] ?? null, !empty($x['tous']), $tri((array) ($x['shops'] ?? [])), $tri((array) ($x['produits'] ?? [])), $tri((array) ($x['categories'] ?? []))]);
+        $x['du'] ?? null, $x['au'] ?? null, !empty($x['tous']), $tri((array) ($x['shops'] ?? [])), $tri((array) ($x['produits'] ?? [])), $tri((array) ($x['categories'] ?? [])), $tri((array) ($x['exclus'] ?? []))]);
 }
 
 /** Une promotion dont TF Buddy ne donne pas l'offre : ni remise, ni prix, rien que son nom. */
@@ -417,23 +456,50 @@ function socPromoMuette(array $x): bool
  * Une promotion de l'API → {id, type, nom, libelle, court, libelleNl, courtNl, cadeau, du, au, tous, shops, produits,
  * categories}. `cadeau` : {produits, categories} du produit offert quand ce n'est pas celui qu'on achète, sinon null.
  */
+/**
+ * La part d'une pièce que vise un côté d'une promotion (12/12/2026, « 4/4 + 1/4 Gratuit - Quiches ») : 4 pour un quart
+ * (`portion_scope` ONE_QUARTER), 2 pour une moitié ; null pour une pièce entière ou n'importe quelle portion.
+ */
+function socPromoPart(array $cote): ?int
+{
+    $parts = [];
+    foreach (array_merge((array) ($cote['category_targets'] ?? []), (array) ($cote['product_targets'] ?? []), (array) ($cote['categories'] ?? []), (array) ($cote['products'] ?? [])) as $c) {
+        if (!is_array($c) || !isset($c['portion_scope'])) { continue; }
+        $sc = strtoupper((string) $c['portion_scope']);
+        $parts[] = str_contains($sc, 'QUARTER') ? 4 : (str_contains($sc, 'HALF') ? 2 : 0);
+    }
+    $parts = array_values(array_unique($parts));
+    return count($parts) === 1 && $parts[0] > 0 ? $parts[0] : null;
+}
+
+/** Ce qu'on achète en entier, dit d'après sa catégorie : une tarte, une quiche, sinon une pièce ([fr, nl, nl pluriel, fr féminin]). */
+function socPromoPiece(string $noms): array
+{
+    $n = mb_strtolower($noms);
+    return match (true) {
+        str_starts_with($n, 'tarte') => ['tarte', 'taart', 'taarten', true],
+        str_starts_with($n, 'quiche') => ['quiche', 'quiche', 'quiches', true],
+        default => ['pièce', 'stuk', 'stukken', true],
+    };
+}
+
 function socPromotionNorm(array $d): ?array
 {
     $type = strtoupper((string) ($d['promotion_type'] ?? ''));
     $ids = static fn (array $l): array => array_values(array_unique(array_filter(array_map('intval', $l))));
     $noms = static function (array $cote): string {
-        $n = array_merge(array_map(static fn ($p) => trim((string) ($p['name'] ?? '')), (array) ($cote['products'] ?? [])),
-            array_map(static fn ($c) => trim((string) ($c['name'] ?? '')), (array) ($cote['categories'] ?? [])));
+        $n = array_merge(array_map(static fn ($p) => socNomTfb((string) ($p['name'] ?? '')), (array) ($cote['products'] ?? [])),
+            array_map(static fn ($c) => socNomTfb((string) ($c['name'] ?? '')), (array) ($cote['categories'] ?? [])));
         return implode(', ', array_filter($n));
     };
     $produits = []; $categories = []; $libelle = (string) ($d['name'] ?? ''); $court = '';
     // Le néerlandais (11/12/2026, Sam : « Halle toujours tout en néerlandais ») : le libellé et la forme courte d'une boutique
     // flamande ; null, le même qu'en français.
-    $libelleNl = null; $courtNl = null; $cadeau = null;
+    $libelleNl = null; $courtNl = null; $cadeau = null; $exclus = [];
     if (str_contains($type, 'BUNDLE')) {
         $items = (array) ($d['items'] ?? []);
         $produits = $ids(array_column($items, 'id_product'));
-        $quoi = implode(' + ', array_map(static fn ($i) => rtrim(rtrim(number_format((float) ($i['quantity'] ?? 1), 2, ',', ''), '0'), ',') . ' × ' . trim((string) ($i['product_name'] ?? '')), $items));
+        $quoi = implode(' + ', array_map(static fn ($i) => rtrim(rtrim(number_format((float) ($i['quantity'] ?? 1), 2, ',', ''), '0'), ',') . ' × ' . socNomTfb((string) ($i['product_name'] ?? '')), $items));
         $libelle = 'Bundle : ' . $quoi . ' = ' . socEur($d['bundle_promotion']['bundle_price'] ?? $d['bundle_price'] ?? 0);
         $court = socEur($d['bundle_promotion']['bundle_price'] ?? $d['bundle_price'] ?? 0);
         $libelleNl = 'Bundel: ' . $quoi . ' = ' . $court;
@@ -467,6 +533,20 @@ function socPromotionNorm(array $d): ?array
             'PERCENTAGE_DISCOUNT', 'PERCENT' => $tq . ' ' . $noms($t) . ' acheté' . ($tq > 1 ? 's' : '') . ' → −' . rtrim(rtrim((string) $v, '0'), '.') . ' % sur ' . $rq . ($cible ?: ' de plus'),
             default => (string) ($d['name'] ?? ''),
         };
+        // Un quart offert pour une pièce entière achetée (12/12/2026, Sam : « Corriger les deux ») : « 4 Quarts + 1 Gratuit »,
+        // `trigger.quantity` 1 en PIECE_FRACTION et `reward` 1 en ONE_QUARTER. Pas « 1+1 », qui promettrait une tarte entière.
+        $part = socPromoPart($r);
+        if ($part !== null && socPromoPart($t) === null && strtoupper((string) ($r['type'] ?? '')) === 'FREE') {
+            [$pFr, $pNl, $pNlPl] = socPromoPiece($noms($t));
+            $qFr = $part === 4 ? 'quart' : 'demi'; $qNl = $part === 4 ? 'kwart' : 'helft';
+            $court = $memes ? ($tq * $part) . '/' . $part . ' + ' . $rq . '/' . $part : $rq . '/' . $part . ' offert';
+            $courtNl = $memes ? $court : $rq . '/' . $part . ' gratis';
+            $entiere = $tq . ' ' . $pFr . ($tq > 1 ? 's' : '') . ' entière' . ($tq > 1 ? 's' : '') . ' achetée' . ($tq > 1 ? 's' : '');
+            $libelle = $entiere . ' = ' . $rq . ' ' . $qFr . ($rq > 1 ? 's' : '') . ($memes ? '' : ' de ' . $noms($r)) . ' offert' . ($rq > 1 ? 's' : '') . ' (' . $noms($t) . ')';
+            $libelleNl = $tq . ' ' . ($pNl === 'stuk' ? 'heel' : 'hele') . ' ' . ($tq > 1 ? $pNlPl : $pNl) . ' gekocht = ' . $rq . ' ' . $qNl . ($memes ? '' : ' ' . $noms($r)) . ' gratis (' . $noms($t) . ')';
+        }
+        // Les produits que TF Buddy exclut (12/12/2026 : « Cougnou 4+1 » sans le Cougnou Nature) : jamais de post sur eux.
+        $exclus = $ids(array_merge((array) ($t['excluded_product_ids'] ?? []), (array) ($r['excluded_product_ids'] ?? [])));
     } elseif (str_contains($type, 'QUANTITY')) {
         $produits = $ids((array) ($d['eligible_product_ids'] ?? []));
         $categories = $ids((array) ($d['eligible_category_ids'] ?? []));
@@ -493,7 +573,7 @@ function socPromotionNorm(array $d): ?array
         'cadeau' => $cadeau, 'du' => $jour($d['valid_from'] ?? null), 'au' => $au,
         'tous' => strtoupper((string) ($d['shop_scope_type'] ?? '')) === 'ALL_SHOPS',
         'shops' => array_values(array_map('strval', array_filter((array) ($d['shop_ids'] ?? []), 'is_numeric'))),
-        'produits' => $produits, 'categories' => $categories];
+        'produits' => $produits, 'categories' => $categories, 'exclus' => $exclus];
 }
 
 /**
@@ -520,6 +600,7 @@ function socNavOffres(array $q): array
         $vues = [];
         foreach (socPromotions() as $x) {
             if (!array_intersect($x['produits'], $mesProduits) && !array_intersect($x['categories'], $mesCats)) { continue; }
+            if ($pid && in_array($pid, (array) ($x['exclus'] ?? []), true)) { continue; }  // TF Buddy l'exclut (12/12/2026)
             if (isset($vues[$k = socPromoCle($x)])) { continue; }  // une seule des promotions identiques
             $vues[$k] = true;
             $ici = $x['tous'] || $shop === '' || in_array($shop, $x['shops'], true);

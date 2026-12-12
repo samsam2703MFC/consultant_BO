@@ -211,5 +211,27 @@ $essais = array_values(array_filter(array_map(fn($l) => json_decode($l, true)['u
 ok('déjà connu au back office : son type de compte est essayé d\'abord (un seul appel)', $essais === ['/api/v1/owner/auth/login'], json_encode($essais));
 ok('suspendu au back office : il ne peut plus se connecter', $c === 401 && str_contains((string) $j['erreur'], 'suspendu'));
 
+// La connexion commune des consultants (12/12/2026, shared/src/erp_connexion.php) : une session erp_s qui coche « Agents
+// IA » ouvre Troop sans connexion ERP ; sans la case, rien.
+$_COOKIE = [];
+$pdo = tr_pdo();
+erpc_schema($pdo);
+$pdo->exec("INSERT INTO erp_comptes (nom, telephone, portails, admin, actif, cree_le) VALUES ('Consultante Siège', '+32478999888', 'agents', 0, 1, '2026-12-12 08:00:00'), ('Sans agents', '+32478999777', 'formation', 0, 1, '2026-12-12 08:00:00')");
+$cc = erpc_compte_par_tel($pdo, '+32478999888');
+erpc_session_ouvrir($pdo, $cc['id'], time() + 3600);
+tr_moi_poser(null); unset($GLOBALS['TR_SESSION']);
+$moi = tr_session_ouvrir();
+ok('connexion commune : « Agents IA » coché → la personne de ce téléphone', ($moi['telephone'] ?? '') === '+32478999888' && ($moi['profil'] ?? '') === 'consultant', json_encode($moi));
+ok('connexion commune : créée au back office', (int) tr_val("SELECT COUNT(*) FROM ai_tro_personnes WHERE telephone = '+32478999888'") === 1);
+ok('connexion commune : pas de jeton ERP (outils ERP fermés)', tr_erp_jeton_moi() === '');
+$moi2 = tr_session_ouvrir();
+ok('connexion commune : pas de doublon au deuxième passage', (int) tr_val("SELECT COUNT(*) FROM ai_tro_personnes WHERE telephone = '+32478999888'") === 1 && ($moi2['id'] ?? 0) === ($moi['id'] ?? -1));
+$_COOKIE = [];
+$cs = erpc_compte_par_tel($pdo, '+32478999777');
+erpc_session_ouvrir($pdo, $cs['id'], time() + 3600);
+tr_moi_poser(null);
+ok('connexion commune : sans la case « Agents IA », rien', tr_session_ouvrir() === null);
+$_COOKIE = [];
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);
