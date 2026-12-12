@@ -5977,6 +5977,42 @@
   l'assistant se ferme (`setAssistantDe(null)`). Client, 31 oct. 2026 : « ici
   je dois avoir annuler le parcours et effacer le candidat ».
 
+## Deux assistants du parcours : candidat (contact → DIP) et candidat franchisé (DIP → ouverture) (12 déc. 2026)
+
+- Client : « ça doit être vraiment un assistant, lister tout le parcours » ; « 1 assistant du contact au DIP, 2e assistant
+  candidat franchisé du DIP à l'ouverture » ; « agir depuis l'assistant » ; « vérifie bien que toutes les actions — la
+  génération des mails, la génération du DIP, les liens — se font bien depuis l'assistant » ; « garder les codes couleur
+  pour les 2 périodes ». Maquette `docs/maquettes/assistants-parcours/` (A · B · C), conception
+  `docs/superpowers/specs/2026-12-12-assistants-parcours-design.md`.
+- **Aucun geste recopié** : un assistant tient SON dossier ouvert (`wizCand`, `nomAssistant` d'App) et lit les props que
+  App passe à la fiche (`dossierAssistant()` = `ficheEl(false).props`, type `FicheProps`). « Valider l'étape »
+  (`onEncore` → `advanceStage` → aperçu de l'e-mail d'étape, pièces, liens, questionnaire, SMS), « ↻ E-mail de
+  l'étape » (`onRenvoyer`), Écrire, rendez-vous, questionnaires (renvoyer, remplir, lire), cases (`CarteACocher`),
+  documents (`BlocModeles`), appel (`PanneauAppel`, sorti de la fiche), retenir, arrêter, rouvrir, étape précédente :
+  ceux de la fiche, mêmes blocages (`bloque`). La fiche n'est pas dessinée sous un assistant ; « Ouvrir la fiche ↗ »
+  la montre par-dessus (`ficheSurAssistant`, son ✕ ramène à l'assistant). Fermer un assistant ouvert depuis la fiche
+  y ramène (`assistantDepuisFiche`). Échap : les assistants écoutent en CAPTURE et ignorent la touche quand une fenêtre
+  est par-dessus (`assistantCouvert`), sinon ils ferment et font `preventDefault` (App n'y touche plus).
+- **Panneau d'étape commun** `PanneauEtape.tsx` (« Parcours · étape n sur N », qui, appel, e-mail et SMS, questionnaires,
+  cases, documents, pied). Étape consultée = `onVue` de la fiche (ses cases, questionnaires, e-mail).
+- **Assistant candidat** `AssistantCandidat.tsx` (z-index 230) : étapes avant la première « DIP » (`indexDip`) ; sans
+  DIP, tout le parcours. Ouvert par « ✦ Assistant » de l'en-tête de la fiche (`onAssistant` → `ouvrirAssistantDossier` :
+  candidat avant le DIP, franchisé ensuite — Candidats franchisés). Étape « immersion » : l'onglet Immersion de la fiche.
+  Dernière étape : « Valider l'étape et ouvrir l'assistant candidat franchisé ».
+- **Assistant candidat franchisé** (`AssistantContrat.tsx`, props `fiche`, `couvert`, `onFiche`, `phases`) : ses six
+  sections + une entrée par étape réelle APRÈS la Signature (`postes`). Chaque section se termine par le `PanneauEtape`
+  de l'étape réelle qu'elle couvre (`reelle`) : Remise → étape DIP · 31 jours → Bail (+ `PanneauBail`, le bail de
+  l'emplacement, `/baux`) · Signature → Signature ; Formation → `PanneauFormation` (blocs, formateurs, « ✉ Relancer »,
+  lien du candidat, rapport) ; Journée test & examen / Ouverture → `PanneauExamen` (bloc 10, « Ouvrir l'examen »
+  théorique, attestation, équipe) — `PanneauxFranchise.tsx`, routes existantes seulement.
+- **Couleurs des phases** dans les deux frises : liseré de 3 px et nom de la phase à son début (`phaseDe`, `data.ts`).
+- **Règle « Formation »** (client : « Bloquer la validation ») : `guides_regles.formation` (vraie par défaut, interrupteur
+  dans Pack et examen) — l'étape dont le nom contient le mot « formation » ne se valide pas tant que chaque bloc qui a un
+  point de phase « pre » n'est pas validé et signé, ses points bloquants « pre » réussis (`gd_etat` → `formation`,
+  `raisonGuides(…, 'formation')`, `quoiGuides` d'App). Elle vaut sur la fiche ET dans les assistants.
+- Contrat signé (DocuSign) déposé = signé pour l'assistant, countdown et application créés au dépôt (voir « Franchisés et
+  assistant franchisé »).
+
 ## Manuel du réseau lu depuis le Cockpit (06/11/2026)
 
 - Client : le Cockpit › Formation (dépôt consultant_BO, `/formation/`) devient l'ÉDITEUR UNIQUE des standards (SOP),

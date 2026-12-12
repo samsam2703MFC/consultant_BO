@@ -7,8 +7,8 @@
  * `PanneauEtape`. La dernière étape validée passe la main à l'assistant candidat franchisé.
  */
 import { useEffect, useMemo, useRef } from 'react'
-import type { Candidate, Stage } from './data'
-import { clamp, dateEtape } from './data'
+import type { Candidate, Phase, Stage } from './data'
+import { clamp, dateEtape, phaseDe } from './data'
 import type { FicheProps } from './FicheCandidat'
 import { PanneauEtape, btnEtape } from './PanneauEtape'
 
@@ -26,9 +26,11 @@ const initiales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(
 /** Index de la première étape « DIP » ; -1 sans étape DIP. */
 export const indexDip = (stages: Stage[]) => stages.findIndex((s) => /\bdip\b/.test(sansAccent(s.name)))
 
-export default function AssistantCandidat({ candidates, stages, nom, a, couvert, onCandidat, onClose, onFiche, onSuivant }: {
+export default function AssistantCandidat({ candidates, stages, phases = [], nom, a, couvert, onCandidat, onClose, onFiche, onSuivant }: {
   candidates: Candidate[]
   stages: Stage[]
+  /** Les phases du parcours : leurs couleurs bordent les étapes de la frise (client : « garder les codes couleur »). */
+  phases?: Phase[]
   /** Le candidat du dossier ouvert. */
   nom: string
   /** Les props de la fiche pour ce dossier (null le temps que le dossier s'ouvre). */
@@ -56,11 +58,13 @@ export default function AssistantCandidat({ candidates, stages, nom, a, couvert,
     const k = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || couvert) return
       const t = e.target as HTMLElement | null
+      e.preventDefault()
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return }
       onClose()
     }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
+    // En capture : lu AVANT que la fenêtre du dessus ne se ferme (sinon, l'état relu entre deux écouteurs la disait déjà fermée).
+    window.addEventListener('keydown', k, true)
+    return () => window.removeEventListener('keydown', k, true)
   }, [couvert, onClose])
 
   const frise = useRef<HTMLOListElement>(null)
@@ -74,8 +78,9 @@ export default function AssistantCandidat({ candidates, stages, nom, a, couvert,
     const courant = k === ici && !c.closed
     const date = k < ici ? jm(dateEtape(c, k)) : ''
     const actif = k === vue
+    const ph = phaseDe(phases, k)
     return (
-      <li key={k} aria-current={actif ? 'step' : undefined}>
+      <li key={k} aria-current={actif ? 'step' : undefined} style={ph && !compact ? { borderLeft: `3px solid ${ph.color}`, borderRadius: 2, paddingLeft: 3 } : undefined}>
         <button type="button" onClick={() => montrer(k)} className="crm-af-pas"
           style={{ display: 'grid', gridTemplateColumns: compact ? '22px auto' : '40px 22px 1fr', gap: 6, alignItems: 'start', width: '100%', textAlign: 'left', border: 'none', borderRadius: 9, padding: '7px 6px', background: actif ? '#F6EDEE' : 'transparent', cursor: 'pointer', fontFamily: FONT, color: '#1C1A17' }}>
           {!compact && <span style={{ fontSize: 11, color: MUT, paddingTop: 3 }}>{date}</span>}
@@ -116,6 +121,9 @@ export default function AssistantCandidat({ candidates, stages, nom, a, couvert,
             <div style={{ fontSize: 10.5, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '2px 6px 8px' }}>{di >= 0 ? 'Du contact au DIP' : 'Le parcours'}</div>
             <ol ref={frise} style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
               {etapes.flatMap((k) => [
+                phases.some((p) => p.start === k) ? (
+                  <li key={'ph' + k} aria-hidden="true" style={{ fontSize: 10, letterSpacing: '.08em', textTransform: 'uppercase', color: phaseDe(phases, k)!.color, margin: '10px 6px 2px' }}>{phaseDe(phases, k)!.name}</li>
+                ) : null,
                 c && k === ici && !c.closed ? (
                   <li key={'auj' + k} aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0' }}>
                     <span style={{ background: ACCENT, color: '#fff', borderRadius: 6, fontSize: 11, padding: '1px 7px' }}>Aujourd’hui</span>

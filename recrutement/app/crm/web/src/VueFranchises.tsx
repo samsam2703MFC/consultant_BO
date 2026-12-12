@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { lireCountdowns, lireLegalSuivi, majCdnPoint, type CdnProjetLigne, type CdnResp, type DocTemplate, type LegalSuivi } from './api'
 import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
 import { BadgeEtape } from './VueCandidats'
+import type { FicheProps } from './FicheCandidat'
 import AssistantContrat, { type DemandeGeneration } from './AssistantContrat'
 import { annexesDe, dateFr, finDelaiDip } from './GenererDossier'
 
@@ -51,7 +52,7 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, pack = false, onPack, packContenu }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, dossier, couvert, onFiche, pack = false, onPack, packContenu }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -73,6 +74,10 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   /** Nationalité / situation matrimoniale saisies dans l'assistant : écrites sur la fiche. */
   onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
   onDateDip?: (nom: string, jour: string) => void
+  /** Les props de la fiche du dossier ouvert par l'assistant (App) ; fenêtre ouverte par-dessus ; montrer la fiche. */
+  dossier?: FicheProps | null
+  couvert?: boolean
+  onFiche?: () => void
   /** « Pack et examen » affiché (l'ancien écran Guides : par dossier, examen et renouvellements) — tenu par App (#/guides). */
   pack?: boolean
   onPack?: (oui: boolean) => void
@@ -398,7 +403,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant} onCandidat={setAssistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash} onConditions={onConditions}
-          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip}
+          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip} fiche={dossier} couvert={couvert} onFiche={onFiche} phases={phases}
           onAvenant={(nom) => {
             const docs = suivi?.docs[nom] ?? {}
             const c = candidates.find((x) => x.name === nom)

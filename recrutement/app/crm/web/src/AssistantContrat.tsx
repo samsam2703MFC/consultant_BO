@@ -28,7 +28,10 @@ import {
   type BoutiquesReseau, type CdnProjet, type CdnProjetLigne, type CdnResp, type DocItem, type DocTemplate, type DocTermes, type LegalSuivi, type PieceLegaleCle,
 } from './api'
 import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
-import { aSigne, clamp, dateEtape, formuleDe, lieuDuNomDoc, type Candidate, type Stage } from './data'
+import { aSigne, clamp, dateEtape, formuleDe, lieuDuNomDoc, phaseDe, type Candidate, type Phase, type Stage } from './data'
+import type { FicheProps } from './FicheCandidat'
+import { PanneauEtape } from './PanneauEtape'
+import { PanneauBail, PanneauExamen, PanneauFormation } from './PanneauxFranchise'
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
 import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, effetDuDip, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
@@ -98,7 +101,7 @@ const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
 const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
 const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer, onEtatCivil, onDateDip }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer, onEtatCivil, onDateDip, fiche = null, couvert = false, onFiche, phases = [] }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -127,6 +130,15 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   /** Date de signature réelle du DIP (DocuSign) : la date de validation de l'étape « DIP » de la fiche suit
    *  (le délai de 31 jours de l'étape « Signature » part d'elle). jour = AAAA-MM-JJ. */
   onDateDip?: (nom: string, jour: string) => void
+  /** Les props de la fiche du dossier ouvert (App) : « Valider l'étape », l'aperçu de l'e-mail d'étape, Écrire,
+   *  rendez-vous, questionnaires, cases, documents — les gestes de la fiche, appelés d'ici (client, 12 déc. 2026). */
+  fiche?: FicheProps | null
+  /** Une fenêtre est ouverte par-dessus (aperçu d'e-mail, Générer, Écrire…) : Échap et le fond sont pour elle. */
+  couvert?: boolean
+  /** Afficher la fiche par-dessus l'assistant. */
+  onFiche?: () => void
+  /** Les phases du parcours : leurs couleurs bordent les étapes (client, 12 déc. 2026 : « garder les codes couleur »). */
+  phases?: Phase[]
 }) {
   const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
     .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial, sigIdx])
@@ -248,12 +260,26 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     )
   }
 
-  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && docsChaine, estSigne, !!cdn?.ouverture && !!cdn?.accesEnvoye]
+  // Après la signature : une entrée par étape réelle du parcours (Montage financier, Formation… Ouverture).
+  const postes = sigIdx >= 0 ? stages.slice(sigIdx + 1).map((st, k) => ({ st, idx: sigIdx + 1 + k })) : []
+  const PAS: string[] = [...ETAPES, ...postes.map((p) => p.st.name)]
+  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && docsChaine, estSigne, !!cdn?.ouverture && !!cdn?.accesEnvoye,
+    ...postes.map((p) => !!c && i > p.idx)]
   // Une étape dépassée (DIP → signature) est faite, même sans trace dans le CRM (dossier d'avant).
   for (let n = 0; n < 4; n++) if (!faits[n] && faits.slice(n + 1, 5).some(Boolean)) faits[n] = true
   const premierAFaire = Math.max(0, faits.findIndex((f) => !f))
   const [etape, setEtape] = useState<number | null>(null)
-  const vue = etape ?? (c ? (faits.every(Boolean) ? 5 : premierAFaire) : 0)
+  const vue = etape ?? (c ? (faits.every(Boolean) ? PAS.length - 1 : premierAFaire) : 0)
+  /** L'étape du parcours derrière la section affichée (null = la section n'en porte pas : génération du DIP, countdown). */
+  const bailIdx = dipIdx >= 0 && sigIdx > dipIdx + 1 ? dipIdx + 1 : -1
+  const reelle: number | null = vue === 1 ? (dipIdx >= 0 ? dipIdx : null) : vue === 2 ? (bailIdx >= 0 ? bailIdx : null)
+    : vue === 4 ? (sigIdx >= 0 ? sigIdx : null) : vue >= 6 ? (postes[vue - 6]?.idx ?? null) : null
+  /** La phase d'une section (sa couleur) : celle de l'étape réelle qu'elle couvre — le countdown, celle de la signature. */
+  const etapeSection = (n: number): number => n <= 1 ? dipIdx : n === 2 ? (bailIdx >= 0 ? bailIdx : dipIdx) : n <= 5 ? sigIdx : (postes[n - 6]?.idx ?? -1)
+  const phaseSection = (n: number) => { const k = etapeSection(n); return k >= 0 ? phaseDe(phases, k) : null }
+  const debutPhase = (n: number) => { const p = phaseSection(n); return !!p && (n === 0 || phaseSection(n - 1)?.name !== p.name) }
+  // La fiche du dossier « consulte » cette étape : ses cases, ses questionnaires et son e-mail sont ceux de l'étape.
+  useEffect(() => { if (fiche?.onVue) fiche.onVue(reelle == null || reelle === i ? null : reelle) }, [reelle, i, !!fiche])   // eslint-disable-line react-hooks/exhaustive-deps
   // Au téléphone le rail est une ligne qui défile : l'étape affichée reste visible.
   const rail = useRef<HTMLOListElement>(null)
   const friseRef = useRef<HTMLDivElement>(null)
@@ -264,10 +290,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
 
   // Échap ferme l'assistant (la fenêtre Générer, au-dessus, garde le sien).
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return } onClose() } }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !couvert) { e.preventDefault(); const t = e.target as HTMLElement | null; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return } onClose() } }
+    // En capture : lu AVANT que la fenêtre du dessus ne se ferme (aperçu d'e-mail, Écrire, fiche montrée par-dessus).
+    window.addEventListener('keydown', k, true)
+    return () => window.removeEventListener('keydown', k, true)
+  }, [onClose, couvert])
 
   const dip = templates.find((t) => t.code === 'dip' && t.active !== false)
   const nbAnnexes = dip ? annexesDe(dip, templates).length : 0
@@ -473,20 +500,23 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       case 2: return !fin ? 'part de la remise' : delaiPasse ? `Écoulé le ${jm(fin)}` : `J-${ecart(auj, fin)} · le ${jm(fin)}`
       case 3: return docs.contrat ? `Généré le ${jm(deIso(docs.contrat))}` : ['Contrat', ...avecApplic.map((m) => nomCourt(m.code).toLowerCase())].join(' + ')
       case 4: return estSigne ? (signeLe ? `Signé le ${jm(signeLe)}` : 'Signé') : dsContrat.length ? `DocuSign le ${jm(deIso(dernier(dsContrat).le))}` : 'DocuSign, puis signé'
-      default: return !cdn ? 'à créer à la signature' : cdn.ouverture ? `Ouverture le ${court(deIso(cdn.ouverture))}` : 'date d’ouverture à poser'
+      case 5: return !cdn ? 'à créer à la signature' : cdn.ouverture ? `Ouverture le ${court(deIso(cdn.ouverture))}` : 'date d’ouverture à poser'
+      default: { const p = postes[n - 6]; if (!p) return ''; const d = i > p.idx ? deIso(dateEtape(c, p.idx)) : null
+        return i > p.idx ? `Validée${d ? ` le ${jm(d)}` : ''}` : i === p.idx && !c.closed ? 'en cours' : 'à venir' }
     }
   }
   const pas = (n: number) => {
     const fait = c ? faits[n] : false
     const actif = vue === n
+    const ph = phaseSection(n)
     return (
-      <li key={n}>
+      <li key={n} style={ph ? { borderLeft: `3px solid ${ph.color}`, borderRadius: 2, paddingLeft: 3 } : undefined}>
         <button type="button" onClick={() => c && setEtape(n)} disabled={!c} className="crm-af-pas" aria-current={actif ? 'step' : undefined}
           style={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 10, border: 'none', background: actif ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '9px 10px', cursor: c ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
           <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400,
             background: fait ? '#E7F2EA' : actif ? ACCENT : '#EDE7DE', color: fait ? VERT : actif ? '#fff' : SEC }}>{fait ? '✓' : n + 1}</span>
           <span style={{ minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: 13, fontWeight: actif ? 400 : 400, color: '#1C1A17' }}>{ETAPES[n]}</span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: actif ? 400 : 400, color: '#1C1A17' }}>{PAS[n]}</span>
             <span className="crm-af-sous" style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{sousEtape(n)}</span>
           </span>
         </button>
@@ -494,7 +524,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     )
   }
   /* ---------- Frise datée (client : « quel document arrive à quel moment », frise 4) ---------- */
-  const cur = faits.every(Boolean) ? 6 : premierAFaire
+  const cur = faits.every(Boolean) ? PAS.length : premierAFaire
   const frise = useMemo<LigneFrise[]>(() => {
     if (!c) return []
     const etapeTon = (n: number): Ton => faits[n] ? 'f' : n === cur ? 'c' : 'v'
@@ -573,6 +603,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     }
     const reste = pts.filter((x) => x.statut !== 'done' && x.type !== 'J').length - pts.filter((x) => /bail commercial|permis socio/i.test(x.titre) && x.statut !== 'done').length
     if (proj && reste > 0) doc(5, null, `${reste} autres points du countdown`, 'v', 'à venir', I_PILE)
+    // Après la signature : les étapes réelles du parcours, datées à leur validation (la dernière = l'ouverture).
+    postes.forEach((p, k) => {
+      const d = i > p.idx ? deIso(dateEtape(c, p.idx)) : null
+      etape(6 + k, d, i > p.idx ? `validée${d ? ` le ${jm(d)}` : ''}` : i === p.idx && !c.closed ? 'en cours' : 'à venir')
+    })
     L.push({ t: 'fin', date: deIso(cdn?.ouverture) })
 
     // Aujourd'hui : avant l'étape en cours (après l'ouverture si elle est passée).
@@ -632,8 +667,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       case 'etape': {
         const s = l.ton === 'f' ? { bg: '#E7F2EA', fg: VERT, bord: '#E7F2EA' } : l.ton === 'c' ? { bg: ACCENT, fg: '#fff', bord: ACCENT } : { bg: '#fff', fg: SEC, bord: '#E6E0D8' }
         return col(
-          <span style={{ padding: '7px 0 4px' }}>
-            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 400 }}>{ETAPES[l.n]}</span>
+          <span style={{ padding: '7px 0 4px', ...(phaseSection(l.n) ? { borderLeft: `3px solid ${phaseSection(l.n)!.color}`, paddingLeft: 7 } : {}) }}>
+            {debutPhase(l.n) && <span style={{ display: 'block', fontSize: 10, letterSpacing: '.08em', textTransform: 'uppercase', color: phaseSection(l.n)!.color }}>{phaseSection(l.n)!.name}</span>}
+            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 400 }}>{PAS[l.n]}</span>
             <span style={{ display: 'block', fontSize: 11.5, color: l.ton === 'c' ? ACCENT : MUT }}>{l.sous}</span>
           </span>,
           <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: '50%', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 400, background: s.bg, color: s.fg, border: `1.5px solid ${s.bord}` }}>{l.ton === 'f' ? '✓' : l.n + 1}</span>,
@@ -677,7 +713,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const etat = (ok: boolean, txt: string) => <div style={{ fontSize: 13, fontWeight: 400, color: ok ? VERT : AMBRE }}>{ok ? '✓ ' : ''}{txt}</div>
   const tete = (n: number, titre: string, sous?: React.ReactNode) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={surtitre}>Étape {n + 1} sur {ETAPES.length}</span>
+      <span style={surtitre}>Étape {n + 1} sur {PAS.length}</span>
       <h2 style={{ margin: 0, fontSize: 21, fontWeight: 400 }}>{titre}</h2>
       {sous}
     </div>
@@ -709,7 +745,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
           {ensuite.map((x, k) => (
             <button key={k} type="button" onClick={() => setEtape(x.n)} style={{ textAlign: 'left', border: 'none', background: '#FBF9F5', borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontFamily: FONT, color: '#1C1A17' }}>
-              <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{x.date ? `Le ${jm(x.date)}` : ETAPES[x.n]}</span>
+              <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{x.date ? `Le ${jm(x.date)}` : PAS[x.n]}</span>
               <span style={{ display: 'block', fontSize: 12.5, fontWeight: 400 }}>{x.nom}</span>
             </button>
           ))}
@@ -749,7 +785,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
 
         <div className="crm-af-corps" style={{ display: 'flex', flex: '1 1 auto', minHeight: 0 }}>
           <div ref={friseRef} className="crm-af-frise" style={{ width: 360, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBF9F5', borderRight: `1px solid ${LIGNE}`, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-            {!c && <ol aria-label="Étapes du dossier" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>{ETAPES.map((_, n) => pas(n))}</ol>}
+            {!c && <ol aria-label="Étapes du dossier" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>{PAS.map((_, n) => pas(n))}</ol>}
             {c && (<>
               <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '12px 14px 8px', borderBottom: `1px solid ${LIGNE}` }}>
                 <span style={{ ...surtitre, fontSize: 10.5, flex: 1 }} title="Chaque étape et ses documents, à leur date ; un clic affiche l’étape">Le dossier, date par date</span>
@@ -775,7 +811,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
             </>)}
           </div>
           <ol ref={rail} aria-label="Étapes du dossier" className="crm-af-rail" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', width: 250, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBF9F5', borderRight: `1px solid ${LIGNE}`, display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
-            {ETAPES.map((_, n) => pas(n))}
+            {PAS.map((_, n) => pas(n))}
           </ol>
 
           <section className="crm-af-centre" style={{ flex: '1 1 auto', minWidth: 0, padding: '22px 26px', display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', boxSizing: 'border-box' }}>
@@ -998,7 +1034,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     : ctrDepose
                       ? <div style={{ fontSize: 13, color: VERT }}>✓ Contrat signé déposé le {court(deIso(ctrDepose.le))}{sigIdx >= 0 ? <span style={{ display: 'block', color: MUT, marginTop: 2 }}>Étape « {stages[sigIdx].name} » encore à valider sur la fiche</span> : null}</div>
                       : <div style={{ fontSize: 13, color: MUT }}>{sigIdx >= 0 ? `Étape « ${stages[sigIdx].name} » à valider` : 'Aucune étape « Signature » dans le parcours'}</div>}
-                  {!etapeSignee && <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
+                  {!etapeSignee && <button type="button" onClick={() => { if (fiche && onFiche) onFiche(); else if (sel) onOuvrir(sel.idx) }} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
                 </div>
               </div>
               <div style={{ ...carte, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -1098,6 +1134,21 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 </>)}
               </>)
             })()}
+            {/* L'étape RÉELLE du parcours derrière la section affichée : ses gestes de fiche (cases, e-mail d'étape,
+                questionnaires, documents, « Valider l'étape »). DIP + remise = l'étape DIP ; 31 jours = le Bail ;
+                contrat + signature = la Signature ; puis une entrée par étape après la signature. */}
+            {c && reelle != null && (
+              <div style={{ borderTop: vue >= 6 ? 'none' : `1px solid ${LIGNE}`, paddingTop: vue >= 6 ? 0 : 16 }}>
+                {!fiche ? <div style={{ fontSize: 13, color: MUT }}>Ouverture du dossier…</div> : (
+                  <PanneauEtape c={c} stages={stages} i={reelle} a={fiche} contact={vue >= 6}
+                    dedie={vue === 2 ? <PanneauBail c={c} />
+                      : vue >= 6 && /\bformation\b/i.test(stages[reelle]?.name ?? '') ? <PanneauFormation nom={c.name} onFlash={onFlash} />
+                      : vue >= 6 && /\bexamen\b|journ[ée]e test/i.test(stages[reelle]?.name ?? '') ? <PanneauExamen nom={c.name} onFlash={onFlash} />
+                      : vue >= 6 && /^\s*ouverture\b/i.test(stages[reelle]?.name ?? '') ? <PanneauExamen nom={c.name} ouverture onFlash={onFlash} />
+                      : undefined} />
+                )}
+              </div>
+            )}
             {zoneSensible('crm-af-zs-centre')}
           </section>
 

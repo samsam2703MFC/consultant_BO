@@ -466,6 +466,13 @@ export const phaseColor = (v: unknown): string => {
   return '#7A736A'
 }
 
+/** La phase d'une étape (index 0-based) : la dernière qui commence avant elle ; null sans phases. */
+export const phaseDe = (phases: Phase[], idx: number): Phase | null => {
+  let p: Phase | null = null
+  for (const x of phases) if (x.start <= idx) p = x
+  return p
+}
+
 /** Noir ou blanc sur la bande, selon ce qui se lit. */
 export const phaseInk = (bg: string): string => {
   const c = phaseColor(bg)

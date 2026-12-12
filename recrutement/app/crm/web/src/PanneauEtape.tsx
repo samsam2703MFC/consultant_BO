@@ -63,7 +63,7 @@ export function PanneauEtape({ c, stages, i, a, dedie, contact = true, finale }:
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
-        <div style={surtitreEtape}>Étape {i + 1} sur {N}{i < ici ? ' · franchie' : i > ici ? ' · à venir' : c.closed ? ' · parcours arrêté' : ' · en cours'}</div>
+        <div style={surtitreEtape}>Parcours · étape {i + 1} sur {N}{i < ici ? ' · franchie' : i > ici ? ' · à venir' : c.closed ? ' · parcours arrêté' : ' · en cours'}</div>
         <h3 style={{ margin: '2px 0 0', fontSize: 20, fontWeight: 400 }}>{st.name}</h3>
         {qui && <div style={{ fontSize: 12.5, color: SEC, marginTop: 2 }}>👤 {qui}</div>}
       </div>
@@ -126,7 +126,7 @@ export function PanneauEtape({ c, stages, i, a, dedie, contact = true, finale }:
           no={i + 1} nom={st.name} busy={busy} onRdv={a.onRdv} onRenvoyer={a.onRenvoyer} onEcrire={a.onEcrire} onFranchises={a.onFranchises} />
       )}
 
-      {((a.modeles ?? []).length > 0 || a.generes) && (
+      {(a.modeles ?? []).length > 0 && (
         <div style={carteEtape}>
           <div style={surtitreEtape}>Documents de l’étape</div>
           <BlocModeles modeles={a.modeles ?? []} onGenerer={a.onGenerer} busy={busy} />

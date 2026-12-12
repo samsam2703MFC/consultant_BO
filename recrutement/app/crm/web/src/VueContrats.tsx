@@ -29,6 +29,7 @@ import { lireLegalSuivi, type DocTemplate, type LegalSuivi } from './api'
 import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
 import { BadgeEtape } from './VueCandidats'
 import ConditionsContrat from './ConditionsContrat'
+import type { FicheProps } from './FicheCandidat'
 import AssistantContrat, { type DemandeGeneration } from './AssistantContrat'
 import { dateFr, finDelaiDip } from './GenererDossier'
 
@@ -54,7 +55,7 @@ type Ligne = {
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement, onRecommencer, onEffacer, onEtatCivil, onDateDip }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement, onRecommencer, onEffacer, onEtatCivil, onDateDip, dossier, couvert, onFiche }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
@@ -80,6 +81,10 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   /** Nationalité / situation matrimoniale saisies dans l'assistant : écrites sur la fiche. */
   onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
   onDateDip?: (nom: string, jour: string) => void
+  /** Les props de la fiche du dossier ouvert par l'assistant (App) ; fenêtre ouverte par-dessus ; montrer la fiche. */
+  dossier?: FicheProps | null
+  couvert?: boolean
+  onFiche?: () => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -210,7 +215,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash}
           onConditions={onConditions ? (k, p) => { setAssistant(null); onConditions(k, p) } : undefined}
-          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip} />
+          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip} fiche={dossier} couvert={couvert} onFiche={onFiche} phases={phases} />
       )}
     </div>
   )

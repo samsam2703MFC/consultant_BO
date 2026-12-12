@@ -917,6 +917,8 @@ export default function App() {
       // soit en train de faire — y compris depuis un champ de saisie.
       if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); setCmdOpen((v) => !v); return }
       if (e.key !== 'Escape' || acctOpen) return
+      // Déjà traité par un assistant (il écoute en capture et ferme le premier) : rien d'autre ne se ferme.
+      if (e.defaultPrevented) return
       // La barre de commande gère Échap elle-même (retour au candidat retenu).
       if (cmdOpen) return
       // L'aperçu de l'e-mail d'étape est la couche la plus haute (z-index 210) :
@@ -5960,7 +5962,7 @@ export default function App() {
       {/* Sous un assistant, la fiche n'apparaît que sur « Ouvrir la fiche ↗ » ; son ✕ ramène à l'assistant. */}
       {nomAssistant && ficheSurAssistant && (() => { const el = ficheEl(false); return isValidElement(el) ? cloneElement(el as React.ReactElement<FicheProps>, { onClose: () => setFicheSurAssistant(false) }) : null })()}
       {assistantCand && (
-        <AssistantCandidat candidates={s.candidates} stages={s.stages} nom={assistantCand} a={dossierAssistant()} couvert={assistantCouvert}
+        <AssistantCandidat candidates={s.candidates} stages={s.stages} phases={phases} nom={assistantCand} a={dossierAssistant()} couvert={assistantCouvert}
           onCandidat={(n) => { setFicheSurAssistant(false); setAssistantCand(n) }}
           onClose={() => setAssistantCand(null)}
           onFiche={() => setFicheSurAssistant(true)}
