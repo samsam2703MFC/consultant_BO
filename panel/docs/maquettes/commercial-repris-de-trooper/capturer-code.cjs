@@ -232,6 +232,8 @@ async function offres(b) {
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
   await p.locator('.of-f').screenshot({ path: path.join(OUT, 'code-offre-formulaire.png') });
   // la limite : 15 % ne dépasse pas ; en € / pièce, c'est le pourcentage de la ligne
+  verifie('formulaire : la colonne Remise ne déborde pas sur Total TTC', await p.evaluate(() => { const tr = document.querySelectorAll('.of-lignes tbody tr')[1], c = [...tr.children]; return [...c[3].querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= c[4].getBoundingClientRect().left + 0.5); }));
+  verifie('formulaire : chaque point de « Avant d’envoyer » est sur la ligne de son texte', await p.evaluate(() => [...document.querySelectorAll('.of-avant li')].every(li => Math.abs(li.querySelector('.of-pt').getBoundingClientRect().top - li.querySelector('.of-av-l').getBoundingClientRect().top) < 12)));
   await champ(p, '[data-ofl="1"][data-ofc="remiseValeur"]', '15');
   verifie('formulaire : 15 % pile ne dépasse pas le plafond', (await p.$$('.of-plaf')).length === 0 && N(await p.$eval('.of-avant', e => e.textContent)).includes('dans le plafond'));
   await champ(p, '[data-ofl="2"][data-ofc="remiseValeur"]', '1,5'); await p.selectOption('[data-ofl="2"][data-ofc="remiseType"]', '2'); await p.waitForTimeout(200);
@@ -253,6 +255,7 @@ async function offres(b) {
   verifie('… « Envoyer par e-mail » est désactivé', await p.evaluate(() => { const b = document.querySelector('[data-ofmail]'); return !!b && b.disabled && /attend l’accord/.test(b.title); }));
   verifie('… la raison se lit à l’écran', N(await p.$eval('#of-detail', e => e.textContent)).includes('L’offre attend l’accord du siège (remise de 25 %, plafond 15 %).'));
   verifie('… pas de bouton de demande tant qu’elle attend', !(await p.$('[data-ofaccord]')));
+  verifie('fiche : le point et le texte de chaque ligne d’« Avant d’envoyer » sont sur la même ligne', await p.evaluate(() => [...document.querySelectorAll('.of-avant li')].every(li => Math.abs(li.querySelector('.of-pt').getBoundingClientRect().top - li.querySelector('.of-av-l').getBoundingClientRect().top) < 12)));
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
   await p.locator('#of-detail .of-d-h, #of-detail .of-gestes, #of-detail .of-note, #of-detail .of-avant').first().scrollIntoViewIfNeeded().catch(() => {});
   await p.locator('.of').screenshot({ path: path.join(OUT, 'code-offre-attente.png') });
@@ -275,6 +278,8 @@ async function offres(b) {
   await p.click('[data-ofsel="505"]'); await p.waitForTimeout(300);
   verifie('fiche dont l’accord ne couvre plus : à redemander', N(await p.$eval('.of-avant', e => e.textContent)).includes('Remise de 30 %') && !!(await p.$('[data-ofaccord="505"]')));
   await p.click('[data-ofaccord="505"]'); await p.waitForTimeout(600);
+  verifie('… PDF désactivé : « La remise dépasse le plafond (remise de 30 %, plafond 15 %) : demandez l’accord du siège. »', await p.evaluate(() => { const b = document.querySelector('.of-gestes button[disabled][data-ofpdf]'); return !!b && (b.title || '').replace(/\s+/g, ' ') === 'La remise dépasse le plafond (remise de 30 %, plafond 15 %) : demandez l’accord du siège.'; }));
+  verifie('… le point et le texte sont sur la même ligne', await p.evaluate(() => [...document.querySelectorAll('.of-avant li')].every(li => Math.abs(li.querySelector('.of-pt').getBoundingClientRect().top - li.querySelector('.of-av-l').getBoundingClientRect().top) < 12)));
   verifie('… le texte du 409 s’affiche tel quel', (await p.$eval('#of-detail', e => e.textContent)).includes('Une demande d’accord attend déjà la décision du siège.'));
   verifie('aucun tiret cadratin dans « Avant d’envoyer » ni dans la raison du blocage', !(await p.$$eval('#of-detail .of-avant, #of-detail .of-note, #of-detail .of-gestes', E => E.map(e => e.textContent).join(' '))).includes('\u2014'));
   verifie('sans erreur de page', err.length === 0, err.join(' | '));

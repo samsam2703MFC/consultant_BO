@@ -430,6 +430,7 @@
     const a = o.accord;
     if (!a || !a.bloquee) { return ''; }
     const chiffres = '(remise de ' + pctT(a.pct) + ', plafond ' + pctT(st.plafond) + ')';
+    if (a.etat === 'a_demander') { return 'La remise dépasse le plafond ' + chiffres + NB + ': demandez l’accord du siège.'; }
     return a.etat === 'refuse' ? 'L’accord du siège a été refusé ' + chiffres + NB + ': baissez la remise ou demandez de nouveau.' : 'L’offre attend l’accord du siège ' + chiffres + '.';
   }
   /** Le client est-il complet pour une offre ? B2B : TVA et adresse ; particulier : e-mail ou téléphone. */
