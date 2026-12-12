@@ -700,3 +700,4 @@
 2026-12-12T03:58:36Z Manuels du 12/12 : rapport automatique des visites, brief, promotions et menus TF Buddy des posts (documentation seulement)
 2026-12-12T04:12:07Z SOP du dashboard magasin : article v1.18, SOP v1.12 (rien à encoder : posts du community manager hors champ ; état au 12/12, documentation seulement)
 2026-12-12T04:49:04Z Manuel opératoire : thèmes 25, 26, 27 publiés (codes 0.0.85 Vendre › Analyse, 0.0.86 le Formateur de Trooper, 0.0.87 Réseaux sociaux et le community manager)
+2026-12-12T05:00:43Z Dashboard magasin : 4e onglet « Fiche technique » de la modale produit, la fiche de l'application cuisine lue chez TF Buddy (produit et sous-recettes, quantités pour N pièces ; Sam, 12/12/2026)

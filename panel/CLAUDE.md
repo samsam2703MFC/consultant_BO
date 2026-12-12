@@ -224,6 +224,25 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   perte » ; sans `aPerte`, `pxpEcrire` répond 409. **Un comptage hors d'échelle** (décision 18, Stock) : au-delà de dix
   fois le stock lu (ou dès 100 pièces sans stock attendu), la case dit le nombre et l'écart en ocre (`compteDit`) et se
   décoche si le libellé change ; règle d'écran, le serveur ne change pas.
+- **La modale produit › Fiche technique** (`src/fiche_technique_tfb.php`, `public/dashboard/dashboard.js` `ficheTechnique`,
+  styles `#db-fiche .ft-*` ; 12/12/2026, Sam : « rajouter un onglet fiche technique basé sur celle de l'application
+  kitchen », maquette `docs/maquettes/modale-fiche-technique` validée) : un 4e onglet après « Recette & marge ». C'est la
+  fiche de l'application cuisine (TFB-Kitchen, TechnicalSheetRepository et RecipeWorkPlan), en lecture seule,
+  `GET /dashboard/produits/fiche-technique?shop=&id=` (`/products/{id}/technical-sheet/raw`) ou `&sr=`
+  (`/subrecipes/{id}/technical-sheet/raw`), puis la fiche de chaque sous-recette (12 au plus, de front) pour leur
+  mise en œuvre.
+  - **Ce qu'on voit** :
+    - la photo, en https sur l'hôte de TF Buddy seulement (`pdtPhotoUrl`) ;
+    - six repères de même taille (conservation, poids, stockage, emplacement, étiquette, réchauffage). Un repère vide le dit ;
+    - les allergènes de la fiche et de tous les éléments, sous-recettes comprises ;
+    - les préparations dans l'ordre du travail : chaque sous-recette avant ce qui l'emploie, la plus longue d'abord, puis la recette du produit. Chacune a sa recette et sa mise en œuvre. Les quantités sont données pour N pièces (− / +) ; le lot de base est ramené à ce qu'il faut ;
+    - les compétences et l'emballage.
+  - **Une sous-recette** s'ouvre dans l'onglet (« Fiche technique de la sous-recette › ») et se referme par « ‹ produit ». Le focus va au retour ou à l'onglet.
+  - **Au téléphone**, la barre des onglets défile jusqu'à l'onglet choisi.
+  - **Sans stockage** : rien n'est gardé ni écrit. Une fiche que TF Buddy ne rend pas le dit, avec « Relire ».
+  - **Banc** : `produits_sim.php` (`bancPdtFicheTechnique`, FICTIF).
+  - **Captures** : `docs/maquettes/modale-fiche-technique/code-*.png` (`capturer-code.cjs`).
+  - **Tests** : `php panel/bin/tests_fiche_technique.php`.
 - **Production : Modèle de la semaine, Retours** (`src/production_tfb.php`, `public/dashboard/production-tfb.js`,
   03/12/2026, module 5 du transfert, « fais tout » ; `docs/maquettes/production-tfb`) : deux onglets de la page Production
   (Paramètres · **Modèle de la semaine** · Plan · Clôture · **Retours** · Fours, `?pf=`), repris du menu Production du
