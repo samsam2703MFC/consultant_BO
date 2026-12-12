@@ -159,6 +159,9 @@ final class SessionController
             'login_ready'   => self::loginReady(),
             // Session ouverte en lecture seule (le robot des captures) : la régie ne s'y ouvre pas.
             'read_only'     => Identity::readOnly(),
+            // Le sélecteur des portails du rail (12/12/2026) : les portails permis au compte venu du cockpit, chacun avec
+            // son adresse (par l'« aller » du cockpit) ; vide pour une connexion par l'ERP, et le sélecteur ne se montre pas.
+            'portails'      => Identity::portails(),
         ]);
     }
 

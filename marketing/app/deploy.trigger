@@ -41,3 +41,4 @@
 2026-12-12T17:08:51Z Marketing : le ticket du cockpit (?erp_ticket=) est échangé à l'ouverture, plus de téléphone ni de mot de passe redemandés à un consultant déjà connecté (Sam, 12/12/2026)
 2026-12-12T18:34:52Z Social : les créneaux des promotions de TF Buddy (jours et heures) respectés et écrits au bandeau, l'année d'une date lointaine, le plan du mois (POST /integration/franchise/mois) et le visuel d'événement (Sam, 12/12/2026)
 2026-12-12T19:12:38Z Social : « La sélection » à phrase (phrases du réseau cm_phrases, relue, en tête du texte, « À valider » si du franchisé), jusqu'à quatre produits, la place de deux lignes toujours réservée (Sam, 12/12/2026)
+2026-12-12T19:03:52Z Marketing : le sélecteur des portails à la place de « Retour à l'ERP » (Sam, 12/12/2026)

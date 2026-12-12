@@ -24,8 +24,9 @@ AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste dérou
   équivalent React (`Portails.tsx`), au même dessin. Aussi copiés dans `trooper/public/trooper/admin/` (le back office de
   Troop, API du cockpit `../../consulant_bo/api/cockpit`) ; le Commercial les charge par son alias `/commercial/assets/`. La
   garde (`garde.js`) est copiée dans `formation/public/formation/` : `../assets/` ne mène nulle part sous `/formation/` (la page
-  restait ouverte, sans sélecteur). Pas encore posé : l'application Marketing (`marketing/app/`, servie par l'adresse IP,
-  pas encore branchée sur la connexion commune).
+  restait ouverte, sans sélecteur). L'application Marketing (`marketing/app/`, 12/12/2026, à la place de « Retour à l'ERP ») :
+  `src/components/Portails.tsx`, copie de celui du CRM ; sa liste vient de `portails` de `GET /api/v1/marketing/session`,
+  pour une session ouverte par le ticket du cockpit seulement (une connexion par l'ERP n'a pas de sélecteur).
 - Le Recrutement vit dans ce dépôt depuis le 12/12/2026 (`recrutement/`, avec l'historique de son ancien dépôt), comme une
   application à part : il garde son API, ses tables `crm_`, sa livraison (`recrutement-deploy.yml`) et ses adresses.
 - Conception : `docs/superpowers/specs/2026-12-12-selecteur-portails-design.md`.
@@ -58,6 +59,9 @@ par le numéro de téléphone et un SMS »)
   `?erp_ticket=`, le retire de l'adresse et le présente à son API (`POST /api/v1/marketing/session/ticket`), qui le passe
   au cockpit (`POST /acces/ticket`, jeton de service seul, portail `marketing` exigé) et pose sa session `mar_session`
   (jamais plus longue que la session d'origine) : les identifiants ne sont plus redemandés.
+  Le cockpit y rend aussi les portails permis au compte et l'adresse de son « aller » vue du navigateur (`cockpitUrl` +
+  `api/cockpit/acces/aller`) : la session du Marketing les garde (`p`, `a` du cookie signé) et chaque lien de son
+  sélecteur passe par cet « aller ».
 - **Tables `erp_`** (communes) : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
   `erp_connexion_essais`, `erp_connexion_reglages`. **`shared/src/erp_connexion.php`** = COPIE IDENTIQUE dans le CRM
   (`app/crm/api/lib/erp_connexion.php`). Le SMS part par le CRM (SMSAPI, `POST …/integration/recrutement/sms-connexion`).

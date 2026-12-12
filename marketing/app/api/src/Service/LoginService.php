@@ -77,7 +77,11 @@ final class LoginService
      * son nom et la fin de la session d'origine. Le compte n'est pas un compte de l'ERP : `user_id` reste 0, comme
      * lorsque le jeton de l'ERP ne porte pas d'identifiant.
      *
-     * @return array{user_id:int, role:string, shop_ids:list<int>, label:string, expires:int}
+     * Le Cockpit rend aussi les portails permis au compte et l'adresse de son « aller » (12/12/2026) : gardés dans la
+     * session, ils font le sélecteur des portails du rail (`Session::portails`). Une clé inconnue est écartée, une adresse
+     * illisible (ni « /… » ni http(s), ou porteuse d'un guillemet ou d'un chevron) vaut null.
+     *
+     * @return array{user_id:int, role:string, shop_ids:list<int>, label:string, expires:int, portails:list<string>, aller:?string}
      * @throws LoginError
      */
     public function openTicket(string $ticket): array
@@ -99,7 +103,11 @@ final class LoginService
         if ($status === 200 && ($data['ok'] ?? false) === true && $fin > time()) {
             $nom = trim((string) ($data['nom'] ?? ''));
 
-            return ['user_id' => 0, 'role' => 'BRAND_ADMIN', 'shop_ids' => [], 'label' => ($nom === '' ? 'Compte' : $nom) . ' · réseau', 'expires' => $fin];
+            $portails = array_values(array_intersect(Session::PORTAILS, is_array($data['portails'] ?? null) ? $data['portails'] : []));
+            $aller    = is_string($data['aller'] ?? null) ? Session::adresse($data['aller']) : null;
+
+            return ['user_id' => 0, 'role' => 'BRAND_ADMIN', 'shop_ids' => [], 'label' => ($nom === '' ? 'Compte' : $nom) . ' · réseau', 'expires' => $fin,
+                'portails' => $portails, 'aller' => $aller];
         }
 
         throw match ($status) {

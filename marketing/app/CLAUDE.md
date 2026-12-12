@@ -53,6 +53,12 @@ ceux de la racine du dépôt.
   préfixe **`mar_sig_`**. L'application ne lui parle que par HTTP : « Marketing en magasin » l'affiche dans un cadre
   (`VITE_SIGNAGE_BASE`, `/signage/` par défaut), et la régie lit la route de session du module
   (`/api/v1/marketing/session`) pour s'ouvrir sans second mot de passe — ne pas changer cette route sans la régie.
+- **Le sélecteur des portails** (12/12/2026, Sam : « manque drop list », maquette `docs/maquettes/selecteur-portails/`) :
+  à la place de « Retour à l'ERP » en tête du rail, `src/components/Portails.tsx` (copie de celui du Recrutement, même
+  CSS dans `src/styles/global.css`). Il n'apparaît que pour une session ouverte par le ticket du cockpit : le cockpit
+  rend avec le ticket les portails permis au compte et l'adresse de son « aller », la session les garde
+  (`Session::portails`), `GET …/session` les rend (`portails`, chaque lien par `…/acces/aller?vers=<portail>` du
+  cockpit, qui rouvre le portail sans reconnexion). Une connexion par l'ERP n'en a pas.
 - La suite `api/tests/smoke.php` doit passer deux fois de suite sur la même
   base : un test qui laisse une trace n'est vrai qu'une fois.
 
