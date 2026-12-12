@@ -415,3 +415,24 @@ $v('agenda : l’ouverture du mois', in_array('Karim Benali', array_column($r['o
 - [ ] **Step 2: Implement** `ecr-reglages.js` ; retirer « Écran à venir. » de `sf.js`.
 - [ ] **Step 3: Run** every check of Global Constraints, `node --check` on every `formation/public/suivi-franchise/*.js`, and `captures.cjs` — Expected: all PASS ; relire chaque PNG.
 - [ ] **Step 4: Commit** — `git commit -m "Suivi franchisé : réglages des étapes et règles, relecture de la page"`
+
+### Task 13: Le cockpit « Formation des candidats » (/formation-candidats/) — à faire AVANT la Task 12
+
+Décision du propriétaire (12/12/2026, en cours de plan) : « faire encore un dossier cockpit en plus qui serait la formation des candidats », « page à part, lien du portail », « pour ne pas le mélanger avec la formation », « formation sans les équipes ». La formation des candidats franchisés quitte le rail du Suivi franchisé et devient une page à part, à côté de lui, qui n'est pas le Portail de formation (`/formation/`).
+
+**Files:**
+- Create: `formation/public/formation-candidats/index.html` (+ `img/logo.png` s'il le faut ; les feuilles, le noyau et les écrans sont ceux de `formation/public/suivi-franchise/`, chargés en `../suivi-franchise/…`)
+- Modify: `formation/public/suivi-franchise/sf.js` (page configurable), `index.html` (sa configuration), les écrans qui pointent vers l'autre page, `shared/bin/deploy.sh`, `shared/public/router.php`, `shared/public/.htaccess`, `formation/tools/suivi_franchise/captures.cjs`, `formation/CLAUDE.md`
+
+**Interfaces:**
+- Chaque page déclare, AVANT `sf.js`, `window.SF_PAGE = {cle, kicker, titre, defaut, groupes:[{titre, ecrans:[vue…]}], liens:[{libelle, href, externe}], compteurs:[…]}` ; `sf.js` en tire son rail, sa liste d'écrans (une vue enregistrée par un fichier mais absente de la page n'est pas atteignable : vue inconnue ⇒ l'écran par défaut de la page), son titre de document et ses compteurs. Rien d'autre ne change dans le noyau (API, identité, états, garde).
+- **Suivi franchisé** (`/suivi-franchise/`) : Ouvertures (Dossiers en ouverture · Countdown et tâches · Agenda des ouvertures) · Après l’ouverture (Équipes des magasins) · Réglages ; liens : « Formation des candidats » (`../formation-candidats/`, même onglet), « CRM — recrutement ↗ », « Portail Formation ↗ ». « Régler l’application » (`#application?id=`) reste ici (c'est l'application du franchisé et son countdown). Compteurs : dossiers, taches.
+- **Formation des candidats** (`/formation-candidats/`, kicker « Formation des candidats ») : Formation (Candidats en formation · Formateurs · Examens théoriques · Renouvellements) ; liens : « Suivi franchisé » (`../suivi-franchise/`, même onglet), « CRM — recrutement ↗ », « Portail Formation ↗ ». Défaut : Candidats en formation. Compteurs : examens, renouvellements.
+- Liens d'une page vers un écran de l'autre : `../formation-candidats/#formateurs`, `../suivi-franchise/#dossier?id=N`, `../suivi-franchise/#application?id=N` (une aide du noyau `SF.lien(vue, params)` qui sait sur quelle page vit chaque vue, pour ne jamais écrire le chemin à la main dans un écran).
+- Même API (`api/cockpit/formation/suivi-franchise`, alias `/formation-candidats/api/cockpit` comme celui du Suivi franchisé), même identité (cookie `sf_qui`, chemin `/` : on passe d'une page à l'autre sans `?de=`), mêmes écrans d'état.
+- Apache (`deploy.sh`, à côté du bloc `/suivi-franchise/`, même forme : redirections, API, assets, page) ; recette `curl` de `/formation-candidats/` ⇒ 200 ; `router.php` et `.htaccess` comme pour `/suivi-franchise/`.
+
+- [ ] **Step 1: Étendre `captures.cjs`** aux deux pages (liste `{page, hashes}`) : `/formation-candidats/` avec `#formation`, `#formateurs`, `#examens`, `#examens?voir=…`, `#renouvellements` ; `/suivi-franchise/` garde les siens sans eux ; un fichier partagé chargé en 404 sous l'une des deux pages, ou un lien vers l'autre page qui mène à « Écran à venir. » / à l'écran par défaut, fait échouer. Ouvrir la seconde page SANS `?de=` après la première (cookie) doit marcher. Lancer — Expected: FAIL (page absente).
+- [ ] **Step 2: Implement** `SF_PAGE`, `SF.lien`, les deux configurations, la page, les liens croisés, Apache / routeur / `.htaccess`, CLAUDE.md.
+- [ ] **Step 3: Run** `node --check`, `bash -n shared/bin/deploy.sh`, les contrôles PHP, `captures.cjs` — Expected: PASS ; regarder les PNG des deux rails.
+- [ ] **Step 4: Commit** — `git commit -m "Suivi franchisé : le cockpit Formation des candidats, page à part"`
