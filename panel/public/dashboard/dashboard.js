@@ -7441,7 +7441,7 @@
     const prs = []; iabSources().forEach(s => s.produits.forEach(p => { if ((!ids || ids.includes(p.id)) && !prs.some(x => x.id === p.id)) { prs.push(p); } }));
     const P = new Map(), M = new Map();
     prs.forEach(pr => {
-      (pr.promotions || []).forEach(x => { if (!(x.au && x.au < auj) && !P.has(x.id)) { P.set(x.id, { genre: 'promotion', id: x.id, nom: x.nom || x.court || 'Promotion', sous: ['promotion', ipvPromoQuand(x), x.portee ? x.portee.charAt(0).toLowerCase() + x.portee.slice(1) : ''].filter(Boolean).join(' · '),
+      (pr.promotions || []).forEach(x => { if (!(x.au && x.au < auj) && !P.has(x.id)) { P.set(x.id, { genre: 'promotion', id: x.id, nom: x.nom || x.court || 'Promotion', quand: x.du && x.du > auj ? ipvPromoQuand(x) : x.au ? `jusqu’au ${ipvCourt(x.au)}` : '', sous: ['promotion', ipvPromoQuand(x), x.portee ? x.portee.charAt(0).toLowerCase() + x.portee.slice(1) : ''].filter(Boolean).join(' · '),
         hors: x.du && fin && x.du > fin ? `commence le ${ipvCourt(x.du)} : après vos posts` : '' }); } });
       (pr.menus || []).forEach(m => { const e = M.get(m.id) || { genre: 'menu', id: m.id, nom: m.nom, court: m.court || '', prs: [] }; e.prs.push(pr.nom); M.set(m.id, e); });
     });
@@ -7516,17 +7516,55 @@
     const mes = ((IAB.mes && IAB.mes.briefs) || []).map(m => ({ cle: 'm:' + m.id, id: m.id, nom: m.nom, brief: m.brief, le: m.le }));
     return { reseau, mes };
   }
+  /** De quoi parle un modèle (12/12/2026, Sam : « dire directement de quoi il s'agit : nom du menu, ce qu'il a demandé ou
+   * nom de promotion » ; maquette `modeles-lisibles`) : la promotion ou le menu de TF Buddy, la gamme, les produits, par
+   * leurs noms (ce que l'écran a déjà lu : `IAB.src`). Des lignes en HTML, chaque nom passé par agTxt. */
+  function iabQuoi(m) {
+    const b = m.brief;
+    if (b.but === 'evenement') { return [agTxt(iabMaj(iabButNom(b.but))) + ' <i>· sans produit</i>']; }
+    if (!IAB.src) { return [agTxt(iabMaj(iabProduitsTexte(b) || iabButNom(b.but)))]; }
+    const srcs = iabSources(), tous = {}, L = [];
+    srcs.forEach(s => s.produits.forEach(p => { if (!tous[p.id]) { tous[p.id] = p; } }));
+    const noms = (ps, n, suite) => ps.slice(0, n).map(p => agTxt(p.nom)).join(', ') + (ps.length > n ? (suite ? '…' : ` <i>+ ${ps.length - n}</i>`) : '');
+    const tfb = x => agTxt(x.nom) + (x.quand && x.quand !== 'en cours' ? ` <i>· ${agTxt(x.quand)}</i>` : '');
+    if (['promotion', 'menu'].includes(b.promo)) {
+      const x = iabTfb(b).find(t => t.genre === b.promo && +t.id === +b.promoId);
+      L.push(x ? tfb(x) : agTxt(b.promoNom || (b.promo === 'menu' ? 'Un menu de TF Buddy' : 'Une promotion de TF Buddy')));
+    } else if (['reseau', 'remise', 'offre'].includes(b.promo)) {
+      const t = iabTfb(b).filter(x => !x.hors);
+      t.slice(0, 2).forEach(x => L.push(tfb(x)));
+      if (t.length > 2) { L.push(`<i>et ${t.length - 2} autre${iapS(t.length - 2)} de TF Buddy</i>`); }
+    }
+    const ids = Array.isArray(b.produits) ? b.produits : [];
+    if (ids.length) {
+      const ps = ids.map(id => tous[id]).filter(Boolean);
+      const une = srcs.filter(s => s.type !== 'webshop' && ids.every(id => s.produits.some(p => p.id === id)));
+      if (!L.length && une.length === 1 && !String(m.nom || '').includes(une[0].titre)) { L.push(agTxt(une[0].titre)); }
+      L.push(ps.length ? noms(ps, 3) : ids.length + ' produit' + iapS(ids.length));
+    } else if (!L.length) {
+      // L'agent choisit : la gamme et les campagnes, puis les meilleures ventes (la règle du Marketing, sfCmBrief).
+      const fixes = srcs.filter(s => s.type !== 'webshop' && s.produits.length), meil = (IAB.src.meilleures || []).filter(id => tous[id]);
+      const ou = fixes.map(s => agTxt(s.titre)).join(' · ');
+      L.push('<i>Parmi</i> ' + (ou ? ou + (meil.length ? ' <i>et vos meilleures ventes</i>' : '') : 'vos meilleures ventes'));
+      // Des exemples au nom court (« Bûche Chocolat », pas « - 4/6 personnes ») ; un nom court déjà dit ne revient pas.
+      const pool = [...new Set(fixes.flatMap(s => s.produits.map(p => p.id)).concat(meil))].map(id => tous[id]).filter(p => p && !p.sansPhoto)
+        .map(p => ({ nom: String(p.nom).split(/\s[-–]\s/)[0].trim() })).filter((p, i, a) => p.nom && a.findIndex(q => q.nom === p.nom) === i);
+      if (pool.length) { L.push(noms(pool, 3, true)); }
+    }
+    return L;
+  }
   function iabCarte(m, mien) {
     const b = m.brief, n = iabN(b);
-    const L = [`But : ${iabButNom(b.but)}`, b.but === 'evenement' ? 'Sans produit' : (b.produits && b.produits.length ? b.produits.length + ' produit' + iapS(b.produits.length) + ' choisi' + iapS(b.produits.length) : 'Produits choisis par l’agent'),
-      `${iabPrixTexte(b)} · ${iabPromoCourt(b)}`, iabQuandTexte(b), b.styles && b.styles.length ? 'Style : ' + b.styles.map(iabStyleNom).join(', ') : ''].filter(Boolean);
+    const reg = [n == null ? '' : n ? `<strong>${iapPosts(n)}</strong>` : 'plus de place au quota', b.semaines ? (b.semaines === 1 ? 'cette semaine' : b.semaines + ' semaines') : '',
+      b.but === 'evenement' ? '' : iabPrixTexte(b).toLowerCase(), b.styles && b.styles.length ? esc(b.styles.map(iabStyleNom).join(', ')) : '',
+      mien && m.le ? `enregistré le ${esc(m.le.slice(8, 10) + '/' + m.le.slice(5, 7))}` : ''].filter(Boolean).join(' · ');
     const on = IAB.choix === m.cle && !m.ferme;
-    return `<button type="button" class="iab-m${on ? ' on' : ''}" data-iabchoix="${esc(m.cle)}" aria-pressed="${on}"${m.ferme ? ` disabled title="${esc(m.ferme)}"` : ''}><b>${agTxt(m.nom)}</b>${L.map(l => `<span>${agTxt(l)}</span>`).join('')}
-      <em>${m.ferme ? agTxt(m.ferme) : n == null ? '' : n ? `${iapPosts(n)} cette fois` : 'plus de place au quota'}${mien && m.le ? ` · enregistré le ${esc(m.le.slice(8, 10) + '/' + m.le.slice(5, 7))}` : ''}</em></button>${mien ? `<button type="button" class="iab-x" data-iabretirer="${esc(String(m.id))}" aria-label="${esc('Retirer « ' + m.nom + ' » de mes modèles')}">retirer</button>` : ''}`;
+    return `<button type="button" class="iab-m${on ? ' on' : ''}" data-iabchoix="${esc(m.cle)}" aria-pressed="${on}"${m.ferme ? ` disabled title="${esc(m.ferme)}"` : ''}><b>${agTxt(m.nom)}</b>${iabQuoi(m).map(l => `<span class="quoi">${l}</span>`).join('')}
+      <span class="reg">${m.ferme ? agTxt(m.ferme) : reg}</span></button>${mien ? `<button type="button" class="iab-x" data-iabretirer="${esc(String(m.id))}" aria-label="${esc('Retirer « ' + m.nom + ' » de mes modèles')}">retirer</button>` : ''}`;
   }
   function iabEcranModeles() {
     const { reseau, mes } = iabModeles(), tous = reseau.concat(mes), choisi = tous.find(m => m.cle === IAB.choix && !m.ferme);
-    return `<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; je ne vous demande que ce qui manque, puis vous changez ce que vous voulez avant que je propose.</p>
+    return `<h2>Partir d’un modèle</h2><p class="lede">Un clic remplit le brief ; vous changez ce que vous voulez avant que je propose.</p>
       <h4 class="iab-t">Les modèles du réseau</h4>${reseau.length ? `<div class="iab-ms">${reseau.map(m => `<div class="iab-mc">${iabCarte(m, false)}</div>`).join('')}</div>` : '<p class="m">Le réseau n’a pas de modèle de brief ouvert pour l’instant.</p>'}
       <h4 class="iab-t">Mes modèles</h4>${IAB.mes && IAB.mes.ko ? '<p class="ko">Vos modèles ne se lisent pas pour l’instant.</p>' : mes.length ? `<div class="iab-ms">${mes.map(m => `<div class="iab-mc">${iabCarte(m, true)}</div>`).join('')}</div>` : '<p class="m">Aucun pour l’instant : un brief que vous aimez s’enregistre ici.</p>'}
       <div class="ia-pied-posts"><span>${IAB.msg ? `<span class="ko">${esc(IAB.msg)}</span> ` : ''}Les modèles du réseau sont réglés par la marque.</span><span class="b"><button type="button" class="db-btn" data-iabquestions="1">Posez-moi les questions</button><button type="button" class="db-btn prim" data-iabdepuis="1"${choisi ? '' : ' disabled'}>${choisi ? agTxt('Partir de « ' + choisi.nom + ' »') : 'Choisissez un modèle'}</button></span></div>`;

@@ -34,3 +34,16 @@ Capturer : `node capturer.cjs` (écrit `avant.png`, `apres.png`).
 
 « Vos modèles ne se lisent pas pour l'instant » (capture de Sam) : la lecture de Mes modèles échoue à Halle ; à regarder
 séparément.
+
+## Code (12/12/2026)
+
+Sam : « Coder la maquette ».
+
+- `iabQuoi` (`dashboard.js`) : les lignes noires de la carte, depuis ce que l'écran a déjà lu (`IAB.src`) ; `iabCarte` : la
+  ligne grise (posts, durée, prix, style, « enregistré le » pour Mes modèles). `iabTfb` donne aussi `quand` d'une promotion
+  (« jusqu'au … » si elle a commencé). Styles `.iab-m .quoi`, `.iab-m .reg` (`dashboard.css`).
+- Écart avec la maquette : quand l'agent choisit, toutes les cartes disent la même source (« Parmi Noël & Nouvel An et vos
+  meilleures ventes ») et les mêmes exemples, au nom court (« Bûche Chocolat », sans « - 4/6 personnes ») : c'est la règle
+  du Marketing (`sfCmBrief`), le même choix pour tous les buts. Rien d'inventé par carte (« Un produit … raconté par le
+  boulanger » de la maquette n'est pas repris).
+- Gestes au banc : `node capturer-code.cjs <banc>` (voir l'en-tête), capture `code-modeles.png`.

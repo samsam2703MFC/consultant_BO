@@ -135,7 +135,7 @@ const rep = (p, cle, v) => p.locator(`[data-iabrep="${cle}"][data-v="${v}"]`).fi
   /* 0. Partir d'un modèle */
   verifie('à droite : les modèles du réseau, la campagne, Mes modèles (vide)', await p.locator('.iab-ms .iab-m').count() === 3 && /Aucun pour l’instant/.test(await texte(p, '.iab')), await texte(p, '.iab'));
   verifie('à gauche, l’agent demande : un modèle ou mes questions', /Partir d’un modèle/.test(await texte(p, '.iab-q')) && /Posez-moi les questions/.test(await texte(p, '.iab-q')));
-  verifie('chaque modèle dit combien de posts cette fois', /4 posts cette fois/.test(await texte(p, '.iab-m')), await texte(p, '.iab-m'));
+  verifie('chaque modèle dit combien de posts', /4 posts/.test(await texte(p, '.iab-m')), await texte(p, '.iab-m'));
   await voir(p, '#db-ia-page .tq-o'); await photo(p, 'code-0-modeles');
 
   /* 1. Les questions, une à la fois */
