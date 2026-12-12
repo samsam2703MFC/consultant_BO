@@ -225,12 +225,22 @@ function pvLignesJour(int $sid, string $jour, int &$cout, bool $force = false): 
     $cout += count($tickets);
     // « f » : les familles comptées ce jour-là — une famille ajoutée plus tard se recompte (pvCroiseesComplement).
     Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        [$cle, json_encode(['quand' => time(), 'v' => PV_LIGNES_VERSION, 'f' => array_map('strval', array_keys($idsDe))] + ($catDe !== [] ? ['k' => 1] : []) + ['e' => $emp], JSON_UNESCAPED_UNICODE)]);
+        [$cle, json_encode(['quand' => time(), 'v' => pvLignesVersionGravee($coutsMarge), 'f' => array_map('strval', array_keys($idsDe))] + ($catDe !== [] ? ['k' => 1] : []) + ['e' => $emp], JSON_UNESCAPED_UNICODE)]);
     return $emp;
 }
 
 /** La version de la moisson : 1 = lignes et ventes croisées, 2 = + les pièces du concours, 3 = les pièces par famille (Queen of Tartes, Queen of Quiches), 4 = + CA HT et coût de recette par vendeuse (marge du briefing du lundi). */
 const PV_LIGNES_VERSION = 4;
+
+/**
+ * La version gravée avec un jour : sans coûts de recette (panel muet, pas de cache) la marge du jour serait
+ * fausse à jamais, donc on grave la version d'avant la marge — le rattrapage budgété le recompte plus tard.
+ * Les lecteurs ne comparent qu'avec >= 1 ou >= 3 : un jour v3 sert toujours ses l/t/c/tq/q.
+ */
+function pvLignesVersionGravee(array $couts): int
+{
+    return $couts === [] ? PV_LIGNES_VERSION - 1 : PV_LIGNES_VERSION;
+}
 
 /** La version d'un jour moissonné : celle gravée, sinon 1 s'il porte les ventes croisées, sinon 0. */
 function pvLignesVersion(array $entree): int

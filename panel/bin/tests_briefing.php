@@ -40,6 +40,8 @@ verifie('marge lignes : CA HT chiffré', abs($r['vCH'] - 3.40) < 0.01);
 verifie('marge lignes : coût', abs($r['cC'] - 1.368) < 0.001);
 verifie('marge lignes : vide', pvMargeLignes([], 4, $ht, []) === ['vH' => 0.0, 'cC' => 0.0, 'vCH' => 0.0]);
 verifie('version du relevé', PV_LIGNES_VERSION === 4);
+verifie('coûts absents : version gravée = celle d\'avant la marge', pvLignesVersionGravee([]) === PV_LIGNES_VERSION - 1);
+verifie('coûts présents : version courante', pvLignesVersionGravee([1 => 0.5]) === PV_LIGNES_VERSION);
 
 echo "\n$ok ok, $ko ko\n";
 exit($ko === 0 ? 0 : 1);
