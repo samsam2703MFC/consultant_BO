@@ -19,6 +19,7 @@ final class Db
 function setting(string $k, mixed $d = null): mixed { return $d; }
 
 require __DIR__ . '/../../shared/src/panel_ventes.php';
+require __DIR__ . '/../src/briefing.php';
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -42,6 +43,35 @@ verifie('marge lignes : vide', pvMargeLignes([], 4, $ht, []) === ['vH' => 0.0, '
 verifie('version du relevé', PV_LIGNES_VERSION === 4);
 verifie('coûts absents : version gravée = celle d\'avant la marge', pvLignesVersionGravee([]) === PV_LIGNES_VERSION - 1);
 verifie('coûts présents : version courante', pvLignesVersionGravee([1 => 0.5]) === PV_LIGNES_VERSION);
+
+echo "\nLes règles du briefing\n";
+verifie('semaine close', brfSemaine('2026-12-09', '2026-12-09')['du'] === '2026-11-30');
+verifie('semaine d’une date passée', brfSemaine('2026-12-03', '2026-12-09') === brfSemaine('2026-12-01', '2026-12-09'));
+verifie('semaine suivante', brfSemaine('2026-12-03', '2026-12-09')['suivante']['du'] === '2026-12-07');
+verifie('12 semaines permises', count(brfSemainesPermises('2026-12-09')) === 12);
+$s = fn (array $t, array $n) => array_map(fn ($a, $b) => ['tickets' => $a, 'n1' => $b], $t, $n);
+verifie('trafic oui', brfReponseTrafic($s([10,11,9,12,11,12,12,13], [10,10,10,10,10,10,10,12])) === 'oui');
+verifie('trafic presque', brfReponseTrafic($s([9,9,9,9,9,9,9,13], [10,10,10,10,10,10,10,12])) === 'presque');
+verifie('trafic sans N-1', brfReponseTrafic($s([10,11], [null, null])) === null);
+verifie('clients oui', brfReponseClients(4.7, 3, 4.5) === 'oui');
+verifie('clients sans avis', brfReponseClients(null, null, 4.5) === null);
+verifie('clients avis 2 étoiles', brfReponseClients(4.6, 2, 4.5) === 'presque');
+verifie('vendeuses oui', brfReponseVendeuses(1.52, 1.50, 72.0, 71.0) === 'oui');
+verifie('vendeuses presque', brfReponseVendeuses(1.42, 1.50, 72.0, 71.0) === 'presque');
+$j = [[7 => ['t' => 160, 'l' => 253, 'vH' => 1000.0, 'vCH' => 1000.0, 'cC' => 240.0],
+       8 => ['t' => 150, 'l' => 207, 'vH' => 900.0, 'vCH' => 0.0, 'cC' => 0.0],
+       9 => ['t' => 12, 'l' => 30, 'vH' => 50.0, 'vCH' => 50.0, 'cC' => 10.0]]];
+$v = brfVendeuses($j, [7 => ['prenom' => 'Julie'], 8 => ['prenom' => 'Laura'], 9 => ['prenom' => 'Zoé']], 1.50, 72.0);
+verifie('vendeuse top', $v[0]['prenom'] === 'Julie' && $v[0]['mot'] === 'Top de la semaine' && $v[0]['marge'] === 76.0);
+verifie('vendeuse marge inconnue', $v[1]['marge'] === null && $v[1]['mot'] !== 'Proposer les produits ci-dessous');
+verifie('vendeuse marge inconnue : mot', $v[1]['mot'] === 'Encore 0,12 article !');
+verifie('vendeuse sous 20 tickets absente', count($v) === 2);
+verifie('top marge 2 par famille', count(brfTopMarge([['groupe' => 'Boulangerie · Pains', 'produits' => [
+    ['nom' => 'A', 'vH' => 10.0, 'mH' => 8.1], ['nom' => 'B', 'vH' => 10.0, 'mH' => 7.9], ['nom' => 'C', 'vH' => 10.0, 'mH' => 7.0]]]])['Boulangerie']) === 2);
+verifie('mot sans objectif', !str_contains(brfMot(['trafic' => 'oui', 'clients' => 'oui', 'vendeuses' => 'presque',
+    'objectifPct' => null, 'place' => null, 'top' => null, 'objectifSuivant' => null])['titre'], 'objectif'));
+verifie('euros', brfEuros(8900) === "8\u{00A0}900 €");
+verifie('pourcent', brfPct(2.0) === '2,0 %');
 
 echo "\n$ok ok, $ko ko\n";
 exit($ko === 0 ? 0 : 1);
