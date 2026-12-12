@@ -6605,15 +6605,20 @@
     const brief = p.dans === 'brief', T = (IAB.tmp && IAB.tmp.p) || [];
     const sel = id => (brief ? T.includes(id) : IPV.coches.includes(id));
     const img = x => (x.photo ? `<img alt="" src="${esc(x.photo)}">` : '');
-    const tr = (p.termes || []).filter(x => x.statut === 'trouve').reduce((a, x) => a.concat(x.produits), []);
+    const tr = (p.termes || []).filter(x => x.statut === 'trouve' && !x.proche).reduce((a, x) => a.concat(x.produits), []);
+    const bouton = x => `<button type="button" class="iab-o iapr${sel(x.id) ? ' on' : ''}" data-iaprpick="${esc(x.id)}" data-i="${i}" aria-pressed="${sel(x.id)}">${img(x)}${agTxt(x.nom)}</button>`;
     let h = '';
     if (tr.length) {
-      h += `<div class="tq-b lui iab-q">${brief ? 'Je les ajoute au brief :' : 'J’ai coché à droite :'}<span class="iab-os">${tr.map(x => `<button type="button" class="iab-o iapr${sel(x.id) ? ' on' : ''}" data-iaprpick="${esc(x.id)}" data-i="${i}" aria-pressed="${sel(x.id)}">${img(x)}${agTxt(x.nom)}</button>`).join('')}</span>${p.sansPrix === true && !brief ? '<span class="m iab-m2">Prix éteint.</span>' : ''}</div>`;
+      h += `<div class="tq-b lui iab-q">${brief ? 'Je les ajoute au brief :' : 'J’ai coché à droite :'}<span class="iab-os">${tr.map(bouton).join('')}</span>${p.sansPrix === true && !brief ? '<span class="m iab-m2">Prix éteint.</span>' : ''}</div>`;
     }
+    // Un nom mal orthographié (« canneloni ») : le produit au nom proche, dit comme tel ; un clic le retire.
+    (p.termes || []).filter(x => x.statut === 'trouve' && x.proche).forEach(x => {
+      h += `<div class="tq-b lui iab-q">${agTxt(`« ${x.terme} » : j’ai compris ${x.produits.map(y => '« ' + y.nom + ' »').join(', ')}, ${brief ? 'ajouté au brief' : 'coché à droite'}.`)}<span class="iab-os">${x.produits.map(bouton).join('')}</span><span class="m iab-m2">Pas celui-là ? Un clic le retire.</span></div>`;
+    });
     (p.termes || []).filter(x => x.statut === 'choix').forEach(x => {
       const cat = x.categorie, tousOk = cat && (brief || ipvMises().some(m => m.id === 'gamme'));
       const tousOn = cat && (brief ? (((IAB.src && IAB.src.sources) || []).find(y => y.id === cat.id) || { produits: [] }).produits.slice(0, 12).every(y => T.includes(y.id)) : IPV.gammes.includes(cat.id));
-      h += `<div class="tq-b lui iab-q">${agTxt(`« ${x.terme} » : ${x.nombre || x.produits.length} produits répondent. Lesquels ?`)}<span class="iab-os">${x.produits.map(y => `<button type="button" class="iab-o iapr${sel(y.id) ? ' on' : ''}" data-iaprpick="${esc(y.id)}" data-i="${i}" aria-pressed="${sel(y.id)}">${img(y)}${agTxt(y.nom)}</button>`).join('')}</span>
+      h += `<div class="tq-b lui iab-q">${agTxt(`« ${x.terme} »${x.proche ? (cat ? ` : j’ai compris « ${cat.titre} »,` : ' (orthographe proche) :') : ' :'} ${x.nombre || x.produits.length} produits répondent. Lesquels ?`)}<span class="iab-os">${x.produits.map(bouton).join('')}</span>
         ${tousOk ? `<span class="iab-os"><button type="button" class="iab-o${tousOn ? ' on' : ''}" data-iaprtous="${esc(cat.id)}" data-i="${i}" aria-pressed="${!!tousOn}">${agTxt(brief ? `Toute la catégorie « ${cat.titre} »` : `Toute la catégorie « ${cat.titre} » : 1 post « La gamme »`)}<small>${agTxt(brief ? 'ses 12 plus vendus' : 'avec ses 3 plus vendus')}</small></button></span>` : ''}
         <span class="m iab-m2">Les plus vendus ces 4 semaines d’abord.</span></div>`;
     });
@@ -6800,7 +6805,25 @@
     const mots = ipvPlat(q).split(/\s+/).filter(Boolean), vus = {}, out = [];
     if (!mots.length) { return out; }
     ipvWeb().forEach(x => x.produits.forEach(p => { if (!vus[p.id] && mots.every(m => ipvPlat(p.nom + ' ' + (p.nomNl || '')).includes(m))) { vus[p.id] = true; out.push(p); } }));
+    // Rien : les noms proches à l'orthographe (« canneloni » → Cannelloni), la règle du serveur (agpProche).
+    if (!out.length) {
+      ipvWeb().forEach(x => x.produits.forEach(p => {
+        const ws = ipvPlat(p.nom + ' ' + (p.nomNl || '')).split(/[^a-z0-9]+/).filter(Boolean);
+        if (!vus[p.id] && mots.every(m => ws.some(w => ipvProche(m, w)))) { vus[p.id] = true; out.push(p); }
+      }));
+    }
     return out.sort((a, b) => (a.rang || 1e9) - (b.rang || 1e9)).slice(0, 12);
+  }
+  /** Deux mots proches à l'orthographe : lettres doublées ignorées, une faute (deux dès 7 lettres) ; la règle d'agpProche. */
+  function ipvProche(m, w) {
+    if (m === w) { return true; }
+    const a = m.replace(/(.)\1+/g, '$1'), b = w.replace(/(.)\1+/g, '$1');
+    if (a === b) { return true; }
+    const n = a.length;
+    if (n < 4) { return false; }
+    const lev = (x, y) => { let l = Array.from({ length: y.length + 1 }, (_, j) => j); for (let i = 1; i <= x.length; i++) { const c = [i]; for (let j = 1; j <= y.length; j++) { c[j] = Math.min(l[j] + 1, c[j - 1] + 1, l[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); } l = c; } return l[y.length]; };
+    if (lev(a, b) <= (n >= 7 ? 2 : 1)) { return true; }
+    return n >= 5 && b.length > n && lev(a, b.slice(0, n)) <= (n >= 7 ? 1 : 0);
   }
   /** Les produits demandés dans le chat (12/12/2026) : cochés, et le prix éteint si l'agent l'a compris ainsi. */
   function ipvChatAppliquer(c) {

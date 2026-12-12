@@ -228,6 +228,29 @@ const poser = async (p, q) => { const champ = p.locator('#db-ia-page form[data-i
   verifie('un produit et une catégorie (ses plus vendus) : « C’est bon · 6 produits »', /C’est bon · 6 produits/.test(okB), okB);
   await voir(p, '#db-ia-page .tq-o', 70); await photo(p, 'code-5-brief-produits');
   verifie('aucune erreur de script (le brief)', p.err.length === 0, p.err);
+  await p.context().close();
+
+  /* 7. Un nom mal orthographié (12/12/2026, Sam : « canneloni ») : le produit au nom proche, dit et coché. */
+  const CAN = P('w18', 'Cannelloni ricotta', '4,20', 'sans-photo', 16); CAN.photo = null;
+  PATIS.push(CAN); PRODUITS.sources[3].nombre = PATIS.length; TOUS.w18 = Object.assign({ source: PRODUITS.sources[3] }, CAN);
+  p = await contexte(b);
+  await p.locator('#db-ia-page [data-agaller="fn:posts"]').first().click();
+  await p.waitForSelector('.ipv .ipv-pr', { timeout: 15000 });
+  p.jeu({ reponse: Object.assign({}, VIDE, { titre: 'Des posts sur vos cannellonis', resume: 'Je les ai cochés dans vos posts. Il reste à cliquer « Créer les posts ».' }), produits: comprendre(['canneloni'], 'inchange') });
+  await poser(p, 'Fais un post sur les canneloni');
+  await p.waitForSelector('.ipv-chat', { timeout: 15000 });
+  const f7 = await texte(p, '#db-ia-page .ag-d');
+  verifie('« canneloni » : « j’ai compris « Cannelloni ricotta », coché à droite », sans « Je ne trouve pas »', /« canneloni » : j’ai compris « Cannelloni ricotta », coché à droite\./.test(f7) && !/Je ne trouve pas/.test(f7), f7);
+  verifie('le cannelloni coché à droite', (await coches(p)).includes('w18'), await coches(p));
+  await p.locator('[data-iaprpick="w18"]').first().click();
+  verifie('un clic dans le fil le retire', !(await coches(p)).includes('w18'), await coches(p));
+  await p.locator('[data-iaprpick="w18"]').first().click();
+  await photo(p, 'code-6-nom-mal-orthographie');
+  await p.locator('[data-ipvautre]').first().click().catch(() => {});
+  await p.locator('[data-ipvq]').click(); await p.keyboard.type('caneloni', { delay: 40 });
+  const r7 = await p.evaluate(() => [...document.querySelectorAll('.ipv-sous [data-ipvpr]')].map(e => e.dataset.ipvpr));
+  verifie('« Chercher un produit… » : « caneloni » trouve le Cannelloni', r7.includes('w18'), r7);
+  verifie('aucune erreur de script (orthographe)', p.err.length === 0, p.err);
   await b.close();
   console.log(KO.length ? `\n${KO.length} KO` : '\ntout est vert');
   process.exit(KO.length ? 1 : 0);
