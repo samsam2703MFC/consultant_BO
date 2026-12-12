@@ -693,3 +693,4 @@
 2026-12-11T07:47:59Z Dashboard : la carte des posts prêts garde les lignes du texte (Sam, « Corriger aussi le texte des posts promo », 11/12/2026)
 2026-12-11T07:48:33Z Posts prêts et brief : plus de promotion inventée, seulement les promotions et les menus de TF Buddy (Sam, « Coder et mettre en ligne », 11/12/2026)
 2026-12-11T08:03:42Z Fiches soupes : ingrédients du Bol de soupe = « soupe du jour », le détail à demander en cuisine ou au comptoir (Sam, « dans les ingrédients de bol de soupe », 11/12/2026)
+2026-12-12T09:00:00Z Briefing du lundi : page « Les chiffres » imprimable sur une feuille A4 (trafic, clients, vendeuses, défis), route GET /dashboard/briefing, marge par vendeuse dans le ticket relevé (version 4, jours recomptés) (Sam, « briefing du lundi dans le dashboard franchisé », 12/12/2026)
