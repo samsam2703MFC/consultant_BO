@@ -63,6 +63,10 @@ défaut par une PR, puis avancer.
   (`accesRefus`) : ni cookie ni session ; faux ou vide, 401 ; route fermée à Trooper, 403. Les gestionnaires qui
   vérifient eux-mêmes le siège (examens, médiathèque, formation continue) l'acceptent sur ses routes, et ses écritures y
   sont signées « Trooper ».
+  **Le jeton Bureaux** (12/12/2026) : un second jeton, `trooper_jeton_bureaux` (même en-tête, tiré par
+  `php shared/bin/trooper_jeton.php --bureaux`, affiché une fois, jamais journalisé, refusé s'il égale `trooper_jeton_service`).
+  Il n'ouvre que `GET /stores`, `GET /trooper/bureaux`, `GET /trooper/bureaux/meta|questionnaire/{id}` et
+  `PUT /trooper/bureaux/meta/{id}` (`trooperBureauxPermise`) ; le jeton de Trooper lit `GET /trooper/bureaux*`, jamais le `PUT`.
   **Jamais un lien « capacité » par son jeton** (R31) — un lien qui authentifie une personne ou permet d'écrire, sans
   autre identité : la route dont c'est l'objet est fermée (`TROOPER_LIENS` : `GET /suivi/lien`, `POST /dashboard/social/ouvrir`, un POST depuis le 05/12/2026) ;
   le champ d'une route de données est retiré de ce qu'il lit (`TROOPER_CHAMPS_RETIRES`, `trooperExpurger`, appliqué par le

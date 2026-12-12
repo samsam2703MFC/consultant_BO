@@ -10,6 +10,9 @@ declare(strict_types=1);
  *
  *   php shared/bin/trooper_jeton.php                 le premier jeton (refusé si un jeton est déjà rangé)
  *   php shared/bin/trooper_jeton.php --remplacer     un nouveau jeton à la place de l'ancien
+ *   php shared/bin/trooper_jeton.php --bureaux       le jeton Bureaux (12/12/2026, clé `trooper_jeton_bureaux`, intégration
+ *                                                    « Trooper Bureaux ») ; avec --remplacer s'il en existe un. Jamais égal
+ *                                                    au jeton de Trooper : tiré au hasard, et refusé s'il l'égalait.
  *
  * Un jeton déjà rangé n'est remplacé qu'avec --remplacer (R32) : le remplacer coupe Trooper du cockpit, du Marketing et
  * du Social d'un coup (les trois API lisent cette clé), jusqu'à ce que le nouveau soit dans sa configuration ; l'ancien
@@ -24,16 +27,23 @@ require __DIR__ . '/../src/Db.php';
 require_once __DIR__ . '/../src/erp_cles.php';
 require_once __DIR__ . '/../src/trooper_service.php';
 
-if (($refus = trooperJetonRemplacementRefuse(erpCle('trooper_jeton_service'), array_slice($argv, 1))) !== null) {
+$args = array_slice($argv, 1);
+$bureaux = in_array('--bureaux', $args, true);
+$cle = $bureaux ? 'trooper_jeton_bureaux' : 'trooper_jeton_service';
+if (($refus = trooperJetonRemplacementRefuse(erpCle($cle), $args, $cle)) !== null) {
     fwrite(STDERR, $refus . "\n");
     exit(1);
 }
 $jeton = bin2hex(random_bytes(24));
-erpCleEcrire('trooper_jeton_service', $jeton, true, 'Trooper');
+if ($bureaux && hash_equals(erpCle('trooper_jeton_service'), $jeton)) {   // improbable, mais deux jetons égaux n'ouvriraient rien de plus
+    fwrite(STDERR, "Le jeton tiré égale celui de Trooper : refusé, rien n'est changé. Relancer la commande.\n");
+    exit(1);
+}
+erpCleEcrire($cle, $jeton, true, $bureaux ? 'Trooper Bureaux' : 'Trooper');
 // erpCleEcrire ne lève rien : le jeton n'est affiché que s'il se relit tel quel dans erp_cles.
-if (!hash_equals($jeton, erpCle('trooper_jeton_service'))) {
+if (!hash_equals($jeton, erpCle($cle))) {
     fwrite(STDERR, "Le jeton n'a pas pu être rangé dans erp_cles : l'ancien reste, rien n'est affiché.\n");
     exit(1);
 }
-echo "Jeton de service de Trooper (à reporter maintenant, il ne sera plus affiché) :\n$jeton\n";
+echo ($bureaux ? "Jeton Bureaux de Trooper" : "Jeton de service de Trooper") . " (à reporter maintenant, il ne sera plus affiché) :\n$jeton\n";
 exit(0);

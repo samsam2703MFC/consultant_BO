@@ -455,7 +455,8 @@ try {
         // identité. Pour Trooper, accesRefus ne regarde que $service : faux ou vide, 401 ; route fermée à Trooper, 403.
         // Le corps n'est lu que pour l'aperçu (php://input se relit : le gestionnaire relit le même avec body()).
         $corps = $trooper && $method === 'POST' && $path === '/rapports/apercu' ? body() : [];
-        $service = $trooper ? trooperJetonOk() && trooperRoutePermise($method, $path, $corps)
+        // Le jeton Bureaux (12/12/2026) : une liste fermée à part, trooperBureauxPermise ; la réponse est expurgée comme les autres.
+        $service = $trooper ? ((trooperJetonOk() && trooperRoutePermise($method, $path, $corps)) || (trooperJetonBureauxOk() && trooperBureauxPermise($method, $path)))
             : erpRouteIntegration($method, $path) && erpJetonServiceOk();
         // La session de la console franchisé (src/acces.php) : le siège ouvre tout, un franchisé ses magasins.
         if (($refus = accesRefus($method, $path, $service)) !== null) {
