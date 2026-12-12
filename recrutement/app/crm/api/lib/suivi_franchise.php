@@ -23,6 +23,14 @@ function sf_candidat(int $id): ?array
     return $st->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+/** Plusieurs fiches portent ce nom : tout ce qui s'y rattache (documents, fil, messages) serait ambigu. */
+function sf_homonyme(array $c): bool
+{
+    $st = db()->prepare('SELECT COUNT(*) FROM crm_candidates WHERE name = ?');
+    $st->execute([(string) $c['name']]);
+    return (int) $st->fetchColumn() > 1;
+}
+
 /** GET equipe */
 function sf_equipe(): array
 {
@@ -93,11 +101,12 @@ function sf_dossier_documents(array $q): array
     if (isset($q['cands'])) {
         $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $q['cands'])), fn ($i) => $i > 0))), 0, 200);
         $out = [];
-        foreach ($ids as $id) { $c = sf_candidat($id); $out[(string) $id] = $c ? sf_dossier($c, $suivi, $ctx) : (object) []; }
+        foreach ($ids as $id) { $c = sf_candidat($id); $out[(string) $id] = !$c ? (object) [] : (sf_homonyme($c) ? ['homonyme' => true] : sf_dossier($c, $suivi, $ctx)); }
         return $out;
     }
     $c = sf_candidat((int) ($q['cand'] ?? 0));
     if (!$c) out(['error' => 'introuvable'], 404);
+    if (sf_homonyme($c)) out(['error' => 'homonyme'], 409);
     return sf_dossier($c, $suivi, $ctx);
 }
 
@@ -106,10 +115,11 @@ function sf_messages(array $q): array
 {
     $c = sf_candidat((int) ($q['cand'] ?? 0));
     if (!$c) out(['error' => 'introuvable'], 404);
+    if (sf_homonyme($c)) out(['error' => 'homonyme'], 409);
     $depuis = sf_jour((string) ($q['depuis'] ?? '')) ?: '1970-01-01';
     $email = mb_strtolower(trim((string) $c['email']));
     $st = db()->prepare("SELECT id, channel, from_addr, to_addr, subject, body, created_at, sms_statut, sms_statut_at FROM crm_messages
-                          WHERE direction = 'entrant' AND hidden = 0 AND channel IN ('email','sms') AND created_at >= ?
+                          WHERE direction = 'entrant' AND hidden = 0 AND channel IN ('email','sms') AND created_at >= ? AND COALESCE(tags, '') NOT LIKE '%Rebond%' AND COALESCE(tags, '') NOT LIKE '%Retard%'
                             AND (prospect = ?" . ($email !== '' ? ' OR from_addr = ?' : '') . ') ORDER BY created_at, id');
     $st->execute($email !== '' ? [$depuis . ' 00:00:00', (string) $c['name'], $email] : [$depuis . ' 00:00:00', (string) $c['name']]);
     $out = [];
@@ -126,6 +136,7 @@ function sf_fil(array $b): array
 {
     $c = sf_candidat((int) ($b['cand'] ?? 0));
     if (!$c) out(['error' => 'introuvable'], 404);
+    if (sf_homonyme($c)) out(['error' => 'homonyme'], 409);
     $canal = (string) ($b['canal'] ?? '');
     if (!in_array($canal, ['email', 'sms', 'note'], true)) out(['error' => 'canal'], 422);
     $texte = (string) ($b['texte'] ?? '');
@@ -146,6 +157,7 @@ function sf_dossier_statut(array $b): array
 {
     $c = sf_candidat((int) ($b['cand'] ?? 0));
     if (!$c) out(['error' => 'introuvable'], 404);
+    if (sf_homonyme($c)) out(['error' => 'homonyme'], 409);
     $statut = (string) ($b['statut'] ?? '');
     if (!in_array($statut, ['arrete', 'ouvert', 'abouti'], true)) out(['error' => 'statut'], 422);
     $par = mb_substr(trim((string) ($b['par'] ?? '')) ?: 'Suivi franchisé', 0, 160);
@@ -159,6 +171,7 @@ function sf_dossier_statut(array $b): array
         $st = $pdo->prepare('SELECT closed, stage_idx, closed_stage_idx FROM crm_candidates WHERE id = ? FOR UPDATE');
         $st->execute([(int) $c['id']]);
         $cur = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$cur) { $pdo->rollBack(); out(['error' => 'introuvable'], 404); }
         $note = null;
         if ($statut === 'ouvert') {
             if ((int) $cur['closed'] === 1) {

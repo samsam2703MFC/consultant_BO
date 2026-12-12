@@ -1752,6 +1752,7 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
 ## Suivi franchisé : routes d'intégration (12/12/2026)
 
 - Le Suivi franchisé du cockpit lit et écrit les fiches par `/v1/integration/recrutement/…` (`lib/suivi_franchise.php`, jeton de service `erp_jeton_service`, 401 sans lui, avant l'authentification) : `GET equipe` (comptes actifs, `crmUrl`, `leadMailTo`, représentant du franchiseur et formateurs du réseau des Conditions du contrat) · `GET dossier-documents?cand=<id>` ou `?cands=<id,id…>` (200 au plus ; `legal_suivi`, validation des étapes DIP / Signature, remise, pack de signature) · `GET messages?cand=&depuis=` (e-mails et SMS entrants, statut SMS) · `POST fil` (une ligne sortante étiquetée « Suivi franchisé ») · `POST dossier-statut` (`arrete` sans e-mail, `ouvert`, `abouti`, note au fil, `state_rev` + 1 sous verrou).
+- Tout se rattache à la fiche par son NOM : un homonyme donne 409 `homonyme` (`?cands=` : `{homonyme: true}`), jamais d'écriture sur un nom ambigu. Les lignes de `POST fil` sont sortantes : elles comptent comme « un e-mail est parti » pour la règle du 1er e-mail (sans effet après la signature). `messages` écarte les rebonds et retards.
 - Le téléphone de l'équipe est rendu vide : `crm_users` n'en porte pas. Contrôle en lecture seule : `app/crm/api/tools/diag-integration-sf.php`.
 - Corrigé : `cdn_projet_creer` écrasait ses options `$o` par une requête quand le candidat avait un emplacement (fatal à la lecture de `nom`).
 

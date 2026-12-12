@@ -13700,7 +13700,8 @@ try {
         && (($method === 'GET' && in_array($mi[1], ['equipe', 'dossier-documents', 'messages'], true)) || ($method === 'POST' && in_array($mi[1], ['fil', 'dossier-statut'], true)))) {
         if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
         require_once __DIR__ . '/lib/suivi_franchise.php';
-        $corps = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: 'null', true) ?: []) : [];
+        $corps = [];
+        if ($method === 'POST') { $corps = json_decode(file_get_contents('php://input') ?: 'null', true); if (!is_array($corps) || ($corps && array_is_list($corps))) out(["error" => "corps"], 400); }
         out(match ($mi[1]) {
             'equipe' => sf_equipe(), 'dossier-documents' => sf_dossier_documents($_GET), 'messages' => sf_messages($_GET),
             'fil' => sf_fil($corps), default => sf_dossier_statut($corps),
