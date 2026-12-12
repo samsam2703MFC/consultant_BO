@@ -56,6 +56,39 @@ visio est toujours annoncée ; le lien de visio part dans l'ordre du jour, l'inv
   L'essai a conclu le 10/12/2026 (écritures ouvertes) ; les 8 types ont été passés le même jour (6 checklists
   « Visite · … », 81 tâches de visite).
 
+## Le rapport automatique (lot 3, 11/12/2026)
+
+Pour un type de visite réglé **Rapport automatique : Oui** (onglet Types de visite), et seulement avec l'accord du
+franchisé, la visite est enregistrée, transcrite (ElevenLabs Scribe v2), et l'IA propose un brouillon du rapport que le
+bureau relit avant tout envoi. Sans accord, la visite et le rapport sont ceux d'avant. Maquettes et captures du code :
+`consultant/docs/maquettes/types-visite/lot3/`.
+
+- **L'accord** : sur la tablette, à la place de « Visite pas encore démarrée », une carte demande l'accord (la case, le
+  nom de qui accepte, l'heure gardée) ; « Démarrer et enregistrer » ou « Démarrer sans enregistrer ». Sans la case et le
+  nom, les boutons restent grisés.
+- **Sur la tablette** : une bande d'enregistrement (la durée, les tranches envoyées et celles en attente de réseau,
+  Pause, Reprendre, Arrêter). Le son part par tranches d'une minute, gardées sur la tablette tant que le réseau manque.
+  Avec un enregistrement commencé, l'étape « Vu sur place et recommandation » devient facultative (le brouillon viendra
+  de l'enregistrement). Quitter la visite laisse une ligne « Enregistrement en cours » sur les autres écrans, avec
+  « Revenir à la visite › ». Micro refusé : la visite continue sans enregistrement, le constat reste à écrire. Terminer
+  la visite arrête l'enregistrement.
+- **En visio, au bureau** : la carte Visio donne le lien, l'accord, « Enregistrer l'appel » (le son de l'onglet et le
+  micro, Chrome et Edge, « Partager l'audio » coché) et, en repli, « Déposer un fichier audio » exporté de l'outil de
+  visio. Le fichier : 1 Go au plus (réglage `visitesAudioFichierMo`, sinon « fichier trop lourd : 1 Go au plus ») ; les
+  formats audio courants sont acceptés, aussi .aif, .aiff, .wma, .caf, .amr, .3gp, .mka. L'écran dit « reçu,
+  transcription en cours » seulement quand tout le fichier est arrivé ; sinon « le fichier n'est pas arrivé en entier :
+  déposez-le de nouveau ». Deux dépôts en même temps sur la même visite : le second remplace le premier, et l'écran du
+  premier le dit. L'ordre du jour d'une visio annonce l'enregistrement (paragraphe `{enregistrement}`, quatre langues).
+- **Étape 5, au bureau** : la transcription à côté du rapport ; chaque champ proposé par l'IA est marqué « · proposé »,
+  avec « Valider » et ses passages dans la transcription (un clic les surligne). Un champ déjà écrit par le consultant
+  garde son texte, la proposition est à côté (« Reprendre »). Corriger un champ proposé le valide ; le vider sans plus ne
+  le valide pas (la proposition reste à valider) ; le vider puis « Valider » le laisse vide, validé par la personne. Les
+  points proposés d'après l'enregistrement arrivent décochés.
+- **Le garde-fou de l'envoi** : rien ne part chez le franchisé (bouton, ni l'horloge des 48 h) tant qu'un champ proposé
+  n'est pas validé ou que la transcription est en cours ; l'envoi se débloque 24 h après la dernière tranche sans
+  brouillon, ou après deux échecs, avec « Pas de brouillon : à rédiger à la main » et la raison.
+- **L'audio** est effacé dès la transcription faite, au plus tard après 7 jours ; il est gardé hors du site.
+
 ## Annoncée ou inopinée
 
 Chaque type de visite le porte (Qui fait quoi) : régulière, production,
