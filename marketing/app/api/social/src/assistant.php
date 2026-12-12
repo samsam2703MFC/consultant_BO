@@ -600,8 +600,8 @@ function sfSansPrix(string $t): string
 }
 
 /**
- * Le brief envoyé par le dashboard, relu : le but, les produits (de la gamme en cours ou d'une campagne du réseau, rien
- * d'autre ; aucun nommé : tous ceux-là), avec ou sans prix, la promotion (non, une remise, une offre), les modèles de
+ * Le brief envoyé par le dashboard, relu : le but, les produits (de la gamme en cours, d'une campagne du réseau ou du
+ * webshop de la boutique, rien d'autre ; aucun nommé : la gamme, les campagnes et les meilleures ventes), avec ou sans prix, la promotion (non, une remise, une offre), les modèles de
  * dessin. Null : pas de brief. Un but inconnu, un produit hors des gammes et des campagnes : 422.
  */
 function sfCmBrief(string $shop, mixed $b): ?array
@@ -622,10 +622,20 @@ function sfCmBrief(string $shop, mixed $b): ?array
     $ids = array_slice(array_values(array_unique(array_map('strval', array_filter((array) ($b['produits'] ?? []), 'is_scalar')))), 0, SF_CM_BRIEF_PRODUITS_MAX);
     $produits = [];
     if ($but !== 'evenement') {
-        $permis = sfAbPermis(sfAbSources($shop)[0]);
-        if (!$permis) { throw new HttpError(422, 'Ni la gamme en cours ni une campagne du réseau n’a de produit dans votre boutique : rien à mettre en avant pour l’instant.'); }
-        foreach ($ids as $id) { if (!isset($permis[$id])) { throw new HttpError(422, 'Un produit du brief n’est ni dans la gamme en cours, ni dans une campagne du réseau.'); } }
-        $produits = $ids ?: array_slice(array_map('strval', array_keys($permis)), 0, SF_CM_BRIEF_PRODUITS_MAX);
+        $srcs = sfAbSources($shop)[0];
+        $permis = sfAbPermis($srcs);
+        if (!$permis) { throw new HttpError(422, 'Ni la gamme en cours, ni une campagne du réseau, ni le webshop n’a de produit dans votre boutique : rien à mettre en avant pour l’instant.'); }
+        foreach ($ids as $id) { if (!isset($permis[$id])) { throw new HttpError(422, 'Un produit du brief n’est ni dans la gamme en cours, ni dans une campagne du réseau, ni au webshop de la boutique.'); } }
+        // Aucun nommé (« Choisissez pour moi ») : la gamme et les campagnes, puis les meilleures ventes du webshop
+        // (12/12/2026), pas tout le webshop.
+        $produits = $ids;
+        if (!$produits) {
+            foreach ($srcs as $x) {
+                if ($x['type'] === 'webshop') { continue; }
+                foreach ($x['produits'] as $pr) { $produits[] = (string) $pr['id']; }
+            }
+            $produits = array_slice(array_values(array_unique(array_merge($produits, sfAbMeilleures($srcs)))), 0, SF_CM_BRIEF_PRODUITS_MAX);
+        }
     }
     // La promotion ou le menu nommé : relu dans TF Buddy pour les produits du brief (son nom vient de là, jamais de l'écran).
     $promoNom = null;

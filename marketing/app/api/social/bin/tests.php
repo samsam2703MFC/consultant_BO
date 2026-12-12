@@ -1281,8 +1281,11 @@ $abRep = [200, ['humeur' => $abHum, 'portrait' => '<svg/>', 'phrase' => 'Voilà 
 TroopCm::$transport = static function (array $corps) use (&$abAppels, &$abRep): array { $abAppels[] = $corps; return $abRep; };
 [$code, $abP] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abC, $abA, $abB], 'idee' => 'les fêtes']);
 $abPr = $abP['propositions'] ?? [];
+// Triés par date : C est dans une autre semaine que A et B, avant ou après selon le jour où la recette tourne (le 12/12/2026,
+// un samedi, la semaine en cours n'avait plus que le dimanche : C venait avant).
+$abTries = [$abA, $abB, $abC]; sort($abTries);
 check('ses propositions : la demande part à Troop pour CETTE boutique (id, nom), les jours triés, l’idée', $code === 200 && ($abAppels[0]['op'] ?? '') === 'proposer'
-    && ($abAppels[0]['boutique']['id'] ?? '') === '4' && $abAppels[0]['demande']['jours'] === [$abA, $abB, $abC] && $abAppels[0]['demande']['idee'] === 'les fêtes', json_encode([$code, $abP['error'] ?? null]));
+    && ($abAppels[0]['boutique']['id'] ?? '') === '4' && $abAppels[0]['demande']['jours'] === $abTries && $abAppels[0]['demande']['idee'] === 'les fêtes', json_encode([$code, $abP['error'] ?? null, $abAppels[0]['demande']['jours'] ?? null, $abTries]));
 check('relues : un post par jour, le modèle à texte libre écarté ; la remise (70 %) et l’offre inventées tombent, au modèle sans promotion (11/12/2026)', count($abPr) === 3 && $abPr[1]['remise'] === null
     && $abPr[1]['modele'] === 'fp-produit' && $abPr[2]['modele'] === 'fp-produit' && $abPr[2]['offre'] === null && $abPr[0]['erreurs'] === [] && !str_contains(json_encode($abPr), 'texte libre à -70'), json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $abPr)));
 $abImg = (string) base64_decode(substr((string) ($abPr[0]['image'] ?? ''), strlen('data:image/jpeg;base64,')));
@@ -3900,7 +3903,7 @@ check('posts prêts : les produits de la gamme en cours (périodes de TF Buddy),
     && !str_contains(json_encode($pv), '"img"'), json_encode([$code, $pv['sources'] ?? $pv, $pv['lus'] ?? null], JSON_UNESCAPED_UNICODE));
 [$c1, $x1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p999']]);
 [$c2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => []]);
-check('posts prêts : un produit hors de la gamme en cours et des campagnes, ou aucun produit : 422', $c1 === 422 && str_contains((string) $x1['error'], 'gamme en cours') && $c2 === 422, json_encode([$c1, $x1, $c2]));
+check('posts prêts : un produit hors de la gamme en cours, des campagnes et du webshop, ou aucun produit : 422', $c1 === 422 && str_contains((string) $x1['error'], 'gamme en cours') && $c2 === 422, json_encode([$c1, $x1, $c2]));
 [$code, $pp1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 2]);
 $pr1 = $pp1['prets'] ?? [];
 check('posts prêts : deux variations du produit, chacune un modèle, un fond et une mise en page différents, sans jour, avec son aperçu dessiné et le texte du modèle',
@@ -3977,6 +3980,33 @@ $nPosts = count(socItems('posts'));
 $sfGx = null; try { sfPostCreer('4', ['template' => 'fp-gamme', 'fb' => true, 'date' => $jT(4), 'time' => '11:00', 'visual' => $vaG], ['shops' => ['4'], 'name' => 'Gérant', 'via' => 'hote']); } catch (HttpError $e) { $sfGx = $e; }
 check('« La gamme » ne se crée pas depuis l’espace boutique (seulement par l’Assistant IA du dashboard)', $sfGx !== null && $sfGx->status === 422
     && str_contains($sfGx->getMessage(), 'Assistant IA') && count(socItems('posts')) === $nPosts);
+// Un autre produit : le webshop de la boutique (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-autres-produits ;
+// Sam : « si c'est en webshop, c'est dans la gamme »). Une source par groupe de catégorie, les plus vendus d'abord.
+$wsCat = static fn (int $id, string $nom, string $groupe, bool $web = true) => ['id' => 'p' . $id, 'apiId' => $id, 'webshop' => $web, 'categoryId' => 1, 'name' => $nom,
+    'nameNl' => $nom, 'price' => '3,10', 'img' => '', 'photo' => null, 'gamme' => $groupe, 'groupe' => $groupe];
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [
+    $wsCat(1, 'Brioche croustillante', 'Viennoiserie'), $wsCat(21, 'Pain gris', 'Boulangerie'), $wsCat(22, 'Baguette', 'Boulangerie'),
+    $wsCat(23, 'Pain de seigle', 'Boulangerie'), $wsCat(31, 'Croissant', 'Viennoiserie'), $wsCat(41, 'Carton pro', 'B2B', false)]], false);
+socSettingPut('tfb_cache_ventes28_4', ['le' => time(), 'ventes' => [21 => 300.0, 22 => 200.0, 31 => 100.0, 1 => 50.0]], false);
+[$code, $pw] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
+$pwW = array_values(array_filter($pw['sources'] ?? [], static fn ($x) => $x['type'] === 'webshop'));
+check('un autre produit : le webshop en sources par catégorie, la plus vendue d’abord, ses produits rangés par ventes ; hors webshop : absent ; les meilleures ventes',
+    $code === 200 && array_column($pwW, 'titre') === ['Boulangerie', 'Viennoiserie'] && array_column($pwW[0]['produits'], 'id') === ['p21', 'p22', 'p23']
+    && array_column($pwW[0]['produits'], 'rang') === [1, 2, null] && $pwW[0]['nombre'] === 3 && ($pw['meilleures'] ?? null) === ['p21', 'p22', 'p31', 'p1']
+    && !str_contains(json_encode($pwW), '"p41"') && str_starts_with((string) $pwW[0]['id'], 'w-') && in_array('Votre webshop', array_column($pw['lus'], 'nom'), true),
+    json_encode([$code, $pwW, $pw['meilleures'] ?? null], JSON_UNESCAPED_UNICODE));
+[$code, $pw1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p21'], 'variations' => 1]);
+[$c1, $x1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p41']]);
+check('un autre produit : un produit du webshop a ses posts prêts (« catégorie « Boulangerie » ») ; hors webshop : 422',
+    $code === 200 && count($pw1['prets'] ?? []) === 1 && ($pw1['prets'][0]['source'] ?? '') === 'catégorie « Boulangerie »' && $c1 === 422
+    && str_contains((string) $x1['error'], 'webshop'), json_encode([$code, array_map(static fn ($x) => array_diff_key($x, ['image' => 1]), $pw1['prets'] ?? []), $x1], JSON_UNESCAPED_UNICODE));
+[$code, $pw2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => [], 'gammes' => [$pwW[0]['id'], $pwW[0]['id']], 'mises' => ['gamme']]);
+[$c2, $x2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'gammes' => ['w-inconnue']]);
+check('toute une catégorie : un post « La gamme » avec ses trois plus vendus, une seule fois ; une catégorie inconnue : 422',
+    $code === 200 && count($pw2['prets'] ?? []) === 1 && ($pw2['prets'][0]['produits'] ?? null) === ['p21', 'p22', 'p23'] && $pw2['prets'][0]['mise'] === 'gamme'
+    && $pw2['prets'][0]['source'] === 'catégorie « Boulangerie »' && $c2 === 422, json_encode([$code, array_map(static fn ($x) => array_diff_key($x, ['image' => 1]), $pw2['prets'] ?? []), $x2], JSON_UNESCAPED_UNICODE));
+socSettingPut('tfb_cache_catalogue_4', null, false);
+socSettingPut('tfb_cache_ventes28_4', null, false);
 $pvJour = $jT(4);
 [$code, $pa] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => ['modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'jour' => $pvJour, 'heure' => '18:00']]);
 [$c1] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => ['modele' => 'fp-produit', 'produit' => 'p999', 'fond' => 'noir']]);
@@ -4086,7 +4116,7 @@ check('dark post à son heure : sa pub part, une créa neuve (pas un post de la 
 // les menus si un des déclencheurs est dans le produit sélectionné ») : le sandwich (12) déclenche « Sandwich + boisson ».
 echo "  les menus de TF Buddy sur les posts prêts\n";
 $mnCat = socSetting('tfb_cache_catalogue_4');
-socSettingPut('tfb_cache_catalogue_4', ['v' => 4, 'le' => time(), 'items' => [['id' => 'p12', 'apiId' => 12, 'webshop' => true, 'categoryId' => 23000, 'name' => 'Sandwich jambon',
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [['id' => 'p12', 'apiId' => 12, 'webshop' => true, 'categoryId' => 23000, 'name' => 'Sandwich jambon',
     'nameNl' => 'Broodje ham', 'price' => '4,90', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Traiteur'],
     ['id' => 'p11', 'apiId' => 11, 'webshop' => true, 'categoryId' => 32100, 'name' => 'Cookie chocolat', 'nameNl' => 'Chocoladekoek', 'price' => '2,80', 'img' => 'img/illus/products/cookies.png', 'photo' => null, 'gamme' => 'Biscuits']]], false);
 $mn = sfAbMenus('4', 'p12');
@@ -5069,8 +5099,8 @@ check('Troop : les modèles ouverts (sauf celui de Trooper), et ce que chacun de
 $catAvant = [socSetting('tfb_cache_catalogue_4'), socSetting('tfb_cache_catalogue_5')];
 $brioche = static fn (string $prix) => ['id' => 'p1', 'apiId' => 1, 'webshop' => true, 'categoryId' => 31000, 'name' => 'Brioche croustillante', 'nameNl' => 'Krokante brioche',
     'price' => $prix, 'img' => 'img/illus/products/croissant.png', 'photo' => 'https://cdn.r2.dev/webshop/vraie-brioche.png', 'gamme' => 'Viennoiseries'];
-socSettingPut('tfb_cache_catalogue_4', ['v' => 4, 'le' => time(), 'items' => [$brioche('4,20'), ['id' => 'p9', 'apiId' => 9, 'name' => 'Pain gris', 'nameNl' => 'Grijs brood', 'price' => '3,10', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Pains']]], false);
-socSettingPut('tfb_cache_catalogue_5', ['v' => 4, 'le' => time(), 'items' => [$brioche('4,50')]], false);
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [$brioche('4,20'), ['id' => 'p9', 'apiId' => 9, 'name' => 'Pain gris', 'nameNl' => 'Grijs brood', 'price' => '3,10', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Pains']]], false);
+socSettingPut('tfb_cache_catalogue_5', ['v' => 5, 'le' => time(), 'items' => [$brioche('4,50')]], false);
 // La photo du produit sur le webshop (R2) : une vraie image cette fois.
 $tfbAvantM = Tfb::$transport;
 $photoBrioche = imagecreatetruecolor(800, 600); imagefill($photoBrioche, 0, 0, imagecolorallocate($photoBrioche, 210, 160, 90)); ob_start(); imagepng($photoBrioche); $photoBriocheBin = (string) ob_get_clean();
