@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Le community manager fait passer le message du franchisé, dans le cadre</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement : Assistant IA › Community manager, chez Halle (le 16/12/2026). Données réelles de TF Buddy. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .pg{width:1320px;margin:22px auto;padding-bottom:20px}
+  h1{font-weight:400;font-size:22px;margin:0 0 4px}
+  .sous{color:var(--muted);margin:0 0 18px;line-height:1.5}
+  .et{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:26px 0 10px}
+  .duo{display:grid;grid-template-columns:430px 1fr;gap:18px;align-items:start}
+  .boite{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:16px 18px}
+  .ag{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+  .ag img{width:42px;height:42px}
+  .ag b{font-weight:500;display:block}.ag small{color:var(--muted)}
+  .bu{background:var(--color-background-secondary,#F7F4EF);border-radius:10px;padding:10px 12px;margin:0 0 8px;line-height:1.5}
+  .moi{background:var(--accent-soft);margin-left:40px}
+  .ch{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .ch span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:6px 10px;background:#fff}
+  .ch span.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .in{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:8px 10px;color:var(--muted);background:#fff;margin:4px 0 0}
+  table{border-collapse:collapse;width:100%}
+  th{font-weight:400;color:var(--muted);text-align:left;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8)}
+  td{padding:8px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8);vertical-align:top;line-height:1.45}
+  td b{font-weight:500}
+  .ok{color:#1E8E3E}.at{color:#B26A00}.ko{color:#B03048}.m{color:var(--muted)}
+  .neuf{background:rgba(232,180,40,.2);border-radius:3px;padding:0 3px}
+  .h4{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  .pied{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+  /* La carte d'une proposition */
+  .prop{display:grid;grid-template-columns:270px 1fr;gap:16px;align-items:start}
+  .txt{background:var(--color-background-secondary,#F7F4EF);border-radius:8px;padding:10px 12px;line-height:1.55;margin:0 0 8px}
+  .txt small{display:block;color:var(--muted);font-size:11px;margin-bottom:3px;letter-spacing:.06em;text-transform:uppercase}
+  .src{font-size:12px;line-height:1.6}
+  .src span{display:inline-block;min-width:160px;color:var(--muted)}
+  .btns{display:flex;gap:8px;margin-top:12px}
+  .btn{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:7px 12px;background:#fff}
+  .btn.pr{background:var(--accent);border-color:var(--accent);color:#fff}
+  /* Le visuel 4:5 : le titre réserve toujours deux lignes, la photo ne bouge pas. */
+  .v{position:relative;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#F5EFE4;border:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .v .lg{position:absolute;top:4%;left:0;right:0;text-align:center;letter-spacing:.3em;font-size:12px}
+  .v .lg small{display:block;font-size:6px;letter-spacing:.2em;color:var(--accent);margin-top:2px}
+  .v .t{position:absolute;top:12%;left:6%;right:6%;height:17%;display:flex;align-items:center;justify-content:center;text-align:center;font-family:'Vank',Impact,sans-serif;font-weight:700;color:var(--accent);font-size:21px;line-height:1.05;text-transform:uppercase}
+  .v img.ph{position:absolute;left:14%;width:72%;top:31%}
+  .v .pa{position:absolute;right:7%;top:30%;width:23%;aspect-ratio:1;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.05;box-sizing:border-box}
+  .v .pa small{display:block;font-size:7px}
+  .v .bd{position:absolute;left:10%;right:10%;bottom:10%;background:#F2C9A1;border-radius:4px;text-align:center;font-size:8.5px;letter-spacing:.08em;padding:6px 4px;color:#5a3412;text-transform:uppercase}
+  .v .ad{position:absolute;bottom:3.5%;left:4%;right:4%;text-align:center;font-size:6.5px;color:var(--muted)}
+  .v.vieux .t{font-size:19px}
+  .opt{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .bf{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;line-height:1.45}
+  .bf span:nth-child(odd){color:var(--muted)}
+  #avant,#apres1,#apres2,#optionb{padding:6px}
+</style>
+</head>
+<body>
+<div class="pg">
+  <h1>Le community manager fait passer le message du franchisé, et vérifie qu’il est dans le cadre</h1>
+  <p class="sous">Assistant IA › Community manager, Halle, mercredi 16 décembre 2026. La promotion, le produit, son prix et sa photo sont lus dans TF Buddy le 16/12 ;
+    la dégustation est la checklist du réseau « 1.2.03 · Période de Fêtes ». Le jaune marque ce qui change.</p>
+
+  <!-- ===================== AVANT ===================== -->
+  <div id="avant">
+  <div class="et" style="margin-top:0">Aujourd’hui (reconstitué d’après le code)</div>
+  <div class="duo">
+    <div class="boite">
+      <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H3-neutre.svg" alt=""><div><b>Community manager</b><small>Facebook, Instagram, avis Google</small></div></div>
+      <p class="bu moi">Fais un post sur la galette des rois : explique la promotion de précommande, et que les dégustations se font en magasin tout le mois de décembre.</p>
+      <p class="bu">Je te prépare un post sur la galette des rois.</p>
+      <div class="in">Écrivez à Community manager…</div>
+    </div>
+    <div class="boite">
+      <div class="h4">Sa proposition</div>
+      <div class="prop">
+        <div class="v vieux">
+          <div class="lg">L’ATELIER BY<small>HALLE</small></div>
+          <div class="t">Frangipane Galette</div>
+          <img class="ph" src="img/galette.webp" alt="">
+          <div class="pa">24,90 €</div>
+          <div class="ad">Auguste Demaeghtlaan 227, 1500 Halle</div>
+        </div>
+        <div>
+          <p class="txt"><small>Texte · modèle « Produit du jour »</small>Frangipane Galette: 24,90 € bij L’Atelier By Halle. Open 7u00–19u00.</p>
+          <table>
+            <tr><th>Ce que le franchisé voulait dire</th><th>Dans le post</th></tr>
+            <tr><td>La promotion de précommande</td><td class="ko">Absente</td></tr>
+            <tr><td>Les dégustations en magasin</td><td class="ko">Absentes</td></tr>
+          </table>
+          <p class="pied">Le message est réduit à un thème de quelques mots (« galette des rois »). Le texte est toujours celui du modèle,
+            et une promotion n’entre que par le brief : celle de TF Buddy n’est pas reprise. Une demande hors des règles est vidée sans rien dire.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- ===================== APRÈS 1 : le message vérifié ===================== -->
+  <div id="apres1">
+  <div class="et">Proposé · 1 · Il relit le message et dit ce qui est dans le cadre</div>
+  <div class="duo">
+    <div class="boite">
+      <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H2-content.svg" alt=""><div><b>Community manager</b><small>Facebook, Instagram, avis Google</small></div></div>
+      <p class="bu moi">Fais un post sur la galette des rois : explique la promotion de précommande, et que les dégustations se font en magasin tout le mois de décembre.</p>
+      <p class="bu"><span class="neuf">La précommande, c’est bon : −5 € sur la Galette Frangipane jusqu’au 20 décembre. Pour les dégustations, le réseau les prévoit le samedi et le dimanche à 11 h. J’écris lequel ?</span></p>
+      <div class="ch"><span class="neuf on">Chaque week-end à 11 h</span><span class="neuf">Tous les jours, je l’organise</span><span class="neuf">Sans les dégustations</span></div>
+      <div class="in">Écrivez à Community manager…</div>
+    </div>
+    <div class="boite">
+      <div class="h4"><span class="neuf">Ton message, vérifié</span></div>
+      <table>
+        <tr><th style="width:30%">Ce que tu veux dire</th><th>Ce que disent les données du réseau</th><th style="width:20%">Dans le post</th></tr>
+        <tr><td>Une promotion de précommande sur la galette</td>
+          <td>TF Buddy, promotion n° 85 « Pré Commande Galette des Rois » : −5,00 € sur la Galette Frangipane (24,90 €), du 01/11 au 20/12/2026, tous les jours de 6 h à 18 h, toutes les boutiques</td>
+          <td class="ok">Oui, avec sa fin : « avant le 20 décembre »</td></tr>
+        <tr><td>Les dégustations en magasin</td>
+          <td>Checklist du réseau « 1.2.03 · Période de Fêtes » : dégustation de galettes le samedi et le dimanche à 11 h, jusqu’au 31/01/2027</td>
+          <td class="at">À choisir : le réseau dit le week-end</td></tr>
+        <tr><td>« Tout le mois de décembre »</td>
+          <td>La promotion s’arrête le 20/12, dans 4 jours</td>
+          <td class="at">Pas pour la promotion</td></tr>
+      </table>
+      <p class="pied">Rien n’est écrit qui ne soit dans ces données : un prix, une remise, une date ou un créneau vient de TF Buddy ou du plan du réseau, jamais du message.
+        Hors du cadre, il le dit et propose ce qui existe (exemple : « −30 % sur la galette » → « il n’y a pas cette promotion ; la précommande fait −5 € »).</p>
+    </div>
+  </div>
+  </div>
+
+  <!-- ===================== APRÈS 2 : le post ===================== -->
+  <div id="apres2">
+  <div class="et">Proposé · 2 · Le post porte le message, dans la langue de la Page</div>
+  <div class="boite">
+    <div class="prop" style="grid-template-columns:300px 1fr">
+      <div class="v">
+        <div class="lg">L’ATELIER BY<small>HALLE</small></div>
+        <div class="t">Driekoningentaart :<br>bestel vooraf</div>
+        <img class="ph" src="img/galette.webp" alt="">
+        <div class="pa"><span>−5 €<small>tot 20/12</small></span></div>
+        <div class="bd">Proeverij elk weekend om 11 u</div>
+        <div class="ad">Aanbod geldig elke dag, van 6 tot 18 u, tot 20/12/2026, in alle winkels.</div>
+      </div>
+      <div>
+        <p class="txt"><small><span class="neuf">Texte écrit par Trooper</span> · néerlandais, la langue de la Page de Halle</small>
+          De driekoningentaart komt eraan! Bestel je Frangipane Galette vooraf vóór 20 december en krijg € 5 korting: € 19,90 in plaats van € 24,90.
+          Eerst proeven? Kom langs: elk weekend van december is er een proeverij in de winkel om 11 u.
+          Aanbod geldig elke dag, van 6 tot 18 u, tot 20/12/2026, in alle winkels.</p>
+        <p class="txt"><small>En français (pour vous relire)</small>
+          La galette des rois arrive ! Précommandez votre Galette Frangipane avant le 20 décembre et profitez de 5 € de réduction : 19,90 € au lieu de 24,90 €.
+          Envie de goûter d’abord ? Passez en boutique : dégustation chaque week-end de décembre à 11 h.
+          Offre valable tous les jours, de 6 h à 18 h, jusqu’au 20/12/2026, dans toutes les boutiques.</p>
+        <div class="src"><span class="neuf">D’où vient chaque fait</span><br>
+          <span>−5 €, 19,90 €</span>TF Buddy, promotion n° 85, sur le prix du catalogue (24,90 €)<br>
+          <span>avant le 20 décembre</span>TF Buddy, fin de la promotion n° 85 ; la mention est celle du réseau (créneau, boutiques)<br>
+          <span>chaque week-end à 11 h</span>checklist « 1.2.03 · Période de Fêtes », votre choix ci-dessus<br>
+          <span>photo</span>webshop, Galette Frangipane</div>
+        <p class="pied">Proposé jeudi 17/12 à 11:30 (au moins 24 h d’avance, dans les heures du réseau). Le texte de Trooper est relu par le serveur : un chiffre, un prix,
+          une date ou un créneau qui n’est pas dans les données ci-dessus le fait refuser ; ni lien, ni @, ni #.</p>
+        <div class="btns"><span class="btn pr">Programmer</span><span class="btn">Modifier</span><span class="btn">Autre idée</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- ===================== OPTION B : le message de la campagne ===================== -->
+  <div id="optionb">
+  <div class="et">Proposé · 3 · Ou le message vient de la campagne commerciale (au choix)</div>
+  <div class="opt">
+    <div class="boite">
+      <div class="h4">Cockpit › Marketing › une campagne <span class="neuf">· nouveau bloc « Le message »</span></div>
+      <div class="bf">
+        <span>Campagne</span><span>Galette des Rois 2027 (exemple)</span>
+        <span>Du … au</span><span>01/11/2026 → 31/01/2027</span>
+        <span>Produits</span><span>Galette Frangipane</span>
+        <span>Promotion de TF Buddy</span><span>n° 85 · Pré Commande Galette des Rois</span>
+        <span class="neuf">Ce qu’il faut dire</span><span>Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.</span>
+        <span class="neuf">Ce qu’il ne faut pas dire</span><span>Pas de date de retrait promise ; pas « fait maison ».</span>
+      </div>
+    </div>
+    <div class="boite">
+      <div class="h4">Ce que fait le community manager</div>
+      <p style="line-height:1.55;margin:0">Quand le magasin est dans la campagne, son message devient le cadre : le franchisé qui écrit « fais un post sur la galette » reçoit
+        un post qui dit ce message, et ce qu’il ajoute est relu contre lui (même tableau qu’en 1). Aujourd’hui Halle n’a aucune campagne commerciale en cours
+        (<code>GET /franchise/operations</code> : vide) : c’est pourquoi le 1 lit TF Buddy et la checklist du réseau.</p>
+    </div>
+  </div>
+  </div>
+</div>
+</body>
+</html>
