@@ -89,8 +89,8 @@ function sfBasculeEtat(): void
     echo '  migration 008 : ' . (SuiviFranchise\sf_migration_faite(true) ? 'faite' : 'PAS FAITE') . "\n";
     $allume = SuiviFranchise\setting('allume_le');
     echo '  premier allumage (sf.allume_le) : ' . ($allume !== null
-        ? $allume . ' — une reprise rejouée n’écrase plus les dossiers existants (elle n’ajoute que les manquants)'
-        : 'jamais — une reprise rejouée rafraîchit les dossiers depuis le CRM') . "\n";
+        ? $allume . ' — une reprise rejouée n’écrase plus les dossiers existants (elle n’ajoute que les manquants) ni les étapes et leurs annexes'
+        : 'jamais — une reprise rejouée rafraîchit étapes, annexes et dossiers depuis le CRM') . "\n";
     echo '  clés des notifications (sf_vapid_public / sf_vapid_private) : '
         . (erpCle('sf_vapid_public') !== '' && erpCle('sf_vapid_private') !== '' ? 'présentes' : 'ABSENTES (la reprise les recopie du CRM)') . "\n";
     foreach (['reprise_2026_12' => 'reprise', 'reprise_fichiers_2026_12' => 'reprise des fichiers'] as $cle => $nom) {
@@ -133,7 +133,7 @@ if ($mode === 'reprise-simulation' || $mode === 'reprise') {
     }
     echo '— Reprise' . ($ecrire ? '' : ' (simulation : rien n’est écrit)') . " —\n";
     sfBasculeBilan($b);
-    if (($b['allume_le'] ?? null) !== null) { echo '  (déjà allumé le ' . $b['allume_le'] . ' : ' . (int) ($b['gardes'] ?? 0) . " dossier(s) existant(s) gardé(s) tels quels, seuls les manquants sont ajoutés)\n"; }
+    if (($b['allume_le'] ?? null) !== null) { echo '  (déjà allumé le ' . $b['allume_le'] . ' : ' . (int) ($b['gardes'] ?? 0) . " dossier(s) existant(s) gardé(s) tels quels, seuls les manquants sont ajoutés ; étapes et annexes du cockpit gardées)\n"; }
     echo '— Reprise des fichiers d’étape' . ($ecrire ? '' : ' (simulation)') . " —\n";
     sfBasculeBilan($f);
     $code = ($b['erreurs'] ?? []) === [] && ($f['erreurs'] ?? []) === [] ? 0 : 1;

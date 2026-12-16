@@ -292,7 +292,16 @@ $avantD = Db::rows('SELECT bloc, nom FROM for_fmt_designations WHERE dossier_id 
 Db::exec("UPDATE crm_candidates SET stage_idx = 9, closed = 0, email = 'crm@x.be' WHERE name = 'Claire Test'");
 Db::exec("INSERT INTO crm_candidates (name, email, phone, stage_idx, opp_id, lang, stage_dates, jalons_etat) VALUES ('Nina Nouvelle', 'n@x.be', '', 11, NULL, 'fr', '{\"8\":\"2026-12-22\"}', NULL)");
 Db::exec("INSERT INTO crm_doc_valeurs (prospect, var_key, valeur) VALUES ('Nina Nouvelle', 'formateur_2', 'Anne P.')");
+// étapes retouchées au cockpit après l'allumage, et l'étape du CRM changée : une reprise rejouée ne les remplace plus
+Db::exec("UPDATE for_sf_etapes SET mail_objet = 'Écrit au cockpit', nom = 'Formation (cockpit)' WHERE nom = 'Formation'");
+Db::exec("UPDATE crm_stages SET email_subject = 'Objet du CRM' WHERE name = 'Formation'");
+$avantE = Db::rows('SELECT id, position, nom, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps, actif FROM for_sf_etapes ORDER BY id');
 $ra = SuiviFranchise\sf_reprise(true);
+$v('reprise après un premier allumage : étapes du cockpit gardées telles quelles (mêmes lignes, mêmes textes)',
+    Db::rows('SELECT id, position, nom, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps, actif FROM for_sf_etapes ORDER BY id') === $avantE
+    && ($ra['etapes'] ?? null) === 0 && ($ra['etapes_gardees'] ?? null) === true, json_encode($ra, JSON_UNESCAPED_UNICODE));
+Db::exec("UPDATE for_sf_etapes SET mail_objet = NULL, nom = 'Formation' WHERE nom = 'Formation (cockpit)'");
+Db::exec("UPDATE crm_stages SET email_subject = 'Objet Formation' WHERE name = 'Formation'");
 $v('reprise après un premier allumage : le dossier existant n’est pas écrasé (étape, dates, cases, statut, identité)',
     Db::row('SELECT etape_idx, etape_dates, jalons_etat, statut, motif, email FROM for_sf_dossiers WHERE id = ?', [$idC]) === $avantC, json_encode($ra, JSON_UNESCAPED_UNICODE));
 $v('reprise après un premier allumage : désignations du dossier existant gardées', Db::rows('SELECT bloc, nom FROM for_fmt_designations WHERE dossier_id = ? ORDER BY bloc', [$idC]) === $avantD);
@@ -1954,6 +1963,16 @@ SuiviFranchise\setting_put('actif', '0');
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
 $v('reprise annexes (éteint) : rafraîchie, rien ne double', $rf['deja'] === false && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 3
     && Db::row("SELECT data FROM for_sf_etape_fichiers WHERE nom = 'Guide.pdf'")['data'] === '%PDF-guide2');
+// premier allumage passé (sf.allume_le), éteint : les annexes retouchées au cockpit ne sont plus remplacées
+$GLOBALS['REGL']['sf.allume_le'] = '2026-12-20T10:00:00+01:00';
+Db::exec("UPDATE for_sf_etape_fichiers SET data = '%PDF-cockpit' WHERE nom = 'Guide.pdf'");
+Db::exec("UPDATE crm_stage_files SET data = '%PDF-guide3' WHERE name = 'Guide'");
+$avantF = Db::rows('SELECT id, etape_id, nom, mime, lang, data FROM for_sf_etape_fichiers ORDER BY id');
+$rf = SuiviFranchise\sf_reprise_fichiers(true);
+$v('reprise annexes après un premier allumage (éteint) : rien remplacé, le bilan le dit', $rf['deja'] === true && ($rf['allume_le'] ?? null) === '2026-12-20T10:00:00+01:00'
+    && Db::rows('SELECT id, etape_id, nom, mime, lang, data FROM for_sf_etape_fichiers ORDER BY id') === $avantF, json_encode($rf));
+unset($GLOBALS['REGL']['sf.allume_le']);
+Db::exec("UPDATE crm_stage_files SET data = '%PDF-guide2' WHERE name = 'Guide'");
 Db::exec("UPDATE for_sf_etapes SET nom = 'Formation bis' WHERE nom = 'Formation' AND actif = 1");
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
 $v('reprise annexes : étape de nom différent ⇒ nommée, rien rattaché à la mauvaise étape', in_array('Plan NL', $rf['sansEtape'], true) && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 2);

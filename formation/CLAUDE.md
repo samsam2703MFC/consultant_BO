@@ -98,7 +98,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   arrêter un dossier abouti = 409 `abouti`, arrêt sans motif = 422.
   · **Premier allumage** (`sf.allume_le`, posé une fois par `sf_activer`) : une reprise rejouée ensuite (après un retour en
   arrière, même éteinte) n'écrase plus aucun dossier existant (étape, dates, cases, statut, désignations) — elle n'ajoute
-  que les manquants (bilan `gardes`, `allume_le`) ; le mode `etat` de `bascule.php` le dit. Pendant un retour en arrière,
+  que les manquants (bilan `gardes`, `allume_le`), et ne remplace plus les étapes d'après la signature ni leurs annexes
+  (`for_sf_etapes`, `for_sf_etape_fichiers` : bilan `etapes_gardees`, fichiers `deja`) ; le mode `etat` de `bascule.php` le dit. Pendant un retour en arrière,
   les dossiers passés n'avancent pas au CRM (procédure, point 3).
   · **La bascule, côté cockpit** (plan 4, 16/12/2026) : ni bouton ni geste à la main — le workflow « Suivi franchisé —
   bascule (cockpit) » (`.github/workflows/suivi-franchise-bascule.yml`, Run workflow, entrée `mode`) envoie

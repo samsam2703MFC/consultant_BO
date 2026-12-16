@@ -119,7 +119,8 @@ gh run view --log "$(gh run list --workflow suivi-franchise-bascule.yml --limit 
 ## Allumage (dans un même créneau calme, après 9 h : les passes du jour sont faites)
 
 1. **Rejouer la reprise au cockpit** (`sf.actif` ≠ 1 : elle rafraîchit étapes, dates et formateurs depuis le CRM ; après
-   un premier allumage — `sf.allume_le`, voir « Retour en arrière » — elle n'ajoute que les dossiers manquants) : le
+   un premier allumage — `sf.allume_le`, voir « Retour en arrière » — elle n'ajoute que les dossiers manquants et garde
+   les étapes et leurs annexes du cockpit) : le
    workflow, mode `reprise`.
 
    Attendu : `ecrit : oui`, `erreurs : 0` (reprise et fichiers d'étape), `Reprise faite sans erreur.`, et dans l'état
@@ -202,7 +203,9 @@ ssh SERVEUR 'grep -hoE "crm sf-(relais|cockpit): [A-Z]+ [A-Za-z0-9/_-]+ → [0-9
    la fiche du CRM est arrêtée (sans e-mail), avec la note au fil. Rouvrir ou effacer le dossier de test ensuite.
 
 9. **« Arrêter » au CRM arrête le dossier du cockpit.** Sur une fiche passée (de test) : ⛔ Arrêter le parcours, « Arrêter
-   sans e-mail ». Attendu : dans le cockpit, le dossier est « arrêté » avec le motif et la note « Arrêt parcours » au fil ;
+   sans e-mail ». La fenêtre ne propose que « Arrêter » (avec ou sans e-mail) : ni « Le garder autrement », ni le motif
+   « Parcours abouti », ni « 🏁 Clôturer » sur la fiche — un dossier passé se clôture « abouti » au cockpit, à l'étape
+   Ouverture. Attendu : dans le cockpit, le dossier est « arrêté » avec le motif et la note « Arrêt parcours » au fil ;
    « Rouvrir le parcours » au CRM le rouvre au cockpit (note « Parcours rouvert »). Cockpit muet : le CRM refuse l'arrêt
    (message, rien n'est changé) — réessayer ensuite.
 
@@ -228,7 +231,10 @@ reçu deux fois : relever l'heure et le journal des deux côtés.
 Le premier allumage (`allumer`, par `sf_activer`) pose une fois pour toutes `sf.allume_le` (dit par le mode `etat` :
 `premier allumage (sf.allume_le) : <date>`). Dès lors, une reprise rejouée **n'écrase plus aucun dossier existant** au
 cockpit — ni son étape, ni ses dates, ni ses cases, ni son statut, ni ses formateurs désignés — : elle n'ajoute que les
-dossiers manquants (bilan : `gardes` = les dossiers laissés tels quels, `maj : 0`). Ce que le cockpit a fait sur un
+dossiers manquants (bilan : `gardes` = les dossiers laissés tels quels, `maj : 0`). Elle ne remplace plus non plus les
+**étapes d'après la signature ni leurs annexes** (`for_sf_etapes`, `for_sf_etape_fichiers`) : elles ont pu être réglées au
+cockpit (Réglages du Suivi franchisé) — bilan `etapes : 0`, `etapes_gardees : oui` ; fichiers d'étape `deja : oui`. Une
+étape ou une annexe changée au CRM pendant le retour en arrière n'est donc pas reprise : la refaire au cockpit. Ce que le cockpit a fait sur un
 dossier (étapes d'après la signature, cases, premier e-mail du suivi, arrêt) est donc GARDÉ pour une nouvelle bascule ; ce
 qui serait fait au CRM sur ces dossiers pendant le retour en arrière, en revanche, ne sera pas repris.
 
@@ -261,6 +267,7 @@ les vues `crm_cdn_*`).
    (éteint)`, partie 3 `503 … attendu tant que sf.actif ≠ 1`.
 
 **Nouvelle bascule** : reprendre au début de « Allumage ». La reprise rejouée (`reprise`, après `reprise-simulation`)
-garde les dossiers existants et n'ajoute que les manquants — le bilan le dit (`gardes`, `dossiers` = les ajoutés) ; puis
+garde les dossiers existants, les étapes et leurs annexes, et n'ajoute que les dossiers manquants — le bilan le dit
+(`gardes`, `dossiers` = les ajoutés, `etapes_gardees`, fichiers d'étape `deja`) ; puis
 `allumer` (`sf.allume_le` n'est pas changé) et « Basculer » au CRM, dont le rattrapage marque les fiches des dossiers
 ajoutés.
