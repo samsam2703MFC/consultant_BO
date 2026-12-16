@@ -24,6 +24,7 @@ require_once __DIR__ . '/lib/meta_graph.php';
 require_once __DIR__ . '/lib/formulaires.php';
 require_once __DIR__ . '/lib/projets.php';
 require_once __DIR__ . '/lib/newsletters.php';
+require_once __DIR__ . '/lib/dip_traduction.php';
 require_once __DIR__ . '/lib/docpdf.php';
 require_once __DIR__ . '/lib/chaine.php';
 $config = require __DIR__ . '/config.php';
@@ -2252,6 +2253,9 @@ function ensure_doc_templates_v2(): void
         // Langue d'un document généré (fr / nl) : celle de la version du modèle employée.
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_documents LIKE 'lang'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_documents ADD COLUMN lang CHAR(2) NULL');
+        // Traduction : un DIP (ou une pièce du dossier) généré comme TRADUCTION du français officiel (16/12/2026).
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_documents LIKE 'traduction'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_documents ADD COLUMN traduction TINYINT(1) NOT NULL DEFAULT 0');
         db()->exec('CREATE TABLE IF NOT EXISTS crm_doc_template_stages (
             id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             template_id INT UNSIGNED NOT NULL,
@@ -3726,7 +3730,7 @@ function documents_all(array $q): array
     if (!empty($q['prospect'])) { $where[] = 'd.prospect = ?'; $args[] = (string) $q['prospect']; }
     if (!empty($q['status'])) { $where[] = 'd.status = ?'; $args[] = (string) $q['status']; }
     ensure_doc_templates_v2();
-    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.source_kind, d.file_path, d.ai_at, d.created_by, d.created_at, d.lang, t.label AS type_label
+    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.source_kind, d.file_path, d.ai_at, d.created_by, d.created_at, d.lang, d.traduction, t.label AS type_label
             FROM crm_documents d LEFT JOIN crm_doc_types t ON t.id = d.type_id';
     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
     $sql .= ' ORDER BY d.created_at DESC, d.id DESC';
@@ -3745,6 +3749,7 @@ function documents_all(array $q): array
         'fileUrl'    => $r['file_path'] ?: null,
         'analyzed'   => !empty($r['ai_at']),
         'lang'       => stage_file_lang_clean($r['lang'] ?? ''),
+        'traduction' => !empty($r['traduction']),
         'createdBy'  => $r['created_by'],
         'createdAt'  => $r['created_at'],
     ], $st->fetchAll());
@@ -3770,6 +3775,7 @@ function document_get(int $id): ?array
         'fileUrl'    => $r['file_path'] ?: null,
         'mime'       => $r['mime'] ?: null,
         'lang'       => stage_file_lang_clean($r['lang'] ?? ''),
+        'traduction' => !empty($r['traduction']),
         'ai'         => empty($r['ai_at']) ? null : [
             'summary' => $r['ai_summary'],
             'fields'  => json_decode((string) ($r['ai_fields'] ?? '[]'), true) ?: [],
@@ -5477,7 +5483,7 @@ function document_save(array $b, ?string $user): int
     ensure_doc_templates_v2();
     // Langue du document (la version du modèle employée) : fr / nl, sinon rien.
     $lang = stage_file_lang_clean($b['lang'] ?? '');
-    db()->prepare('INSERT INTO crm_documents (type_id, template_id, name, prospect, stage_label, status, body, created_by, lang) VALUES (?,?,?,?,?,?,?,?,?)')
+    db()->prepare('INSERT INTO crm_documents (type_id, template_id, name, prospect, stage_label, status, body, created_by, lang, traduction) VALUES (?,?,?,?,?,?,?,?,?,?)')
         ->execute([
             $typeId,
             $tplId,
@@ -5488,6 +5494,7 @@ function document_save(array $b, ?string $user): int
             (string) ($b['body'] ?? ''),
             $user !== null ? mb_substr($user, 0, 160) : null,
             $lang !== '' ? $lang : null,
+            !empty($b['traduction']) ? 1 : 0,
         ]);
     return (int) db()->lastInsertId();
 }
@@ -8519,7 +8526,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     // de remise — colonne `piece`) sont des archives : jamais rejointes à un e-mail d'étape.
     static $aPiece = null;
     if ($aPiece === null) { try { $aPiece = (bool) db()->query("SHOW COLUMNS FROM crm_documents LIKE 'piece'")->fetch(); } catch (Throwable $e) { $aPiece = false; } }
-    $st = db()->prepare('SELECT id, name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ?' . ($aPiece ? ' AND piece IS NULL' : '') . ' ORDER BY id');
+    $st = db()->prepare('SELECT id, name, body, file_path, mime, template_id, traduction FROM crm_documents WHERE prospect = ? AND stage_label = ?' . ($aPiece ? ' AND piece IS NULL' : '') . ' ORDER BY id');
     $st->execute([$prospect, $stageLabel]);
     $tplSeen = [];   // annexes de modèle jointes une seule fois
     $vus = [];       // un même fichier (ex. certificats : annexe 2 du DIP ET annexe du contrat) ne part qu'une fois
@@ -8536,7 +8543,8 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     if ($codes === null) { $codes = []; try { foreach (db()->query('SELECT id, code FROM crm_doc_templates') as $t) $codes[(int) $t['id']] = (string) ($t['code'] ?? ''); } catch (Throwable $e) {} }
     // Un avenant : son numéro (« Avenant n° 2 », avant le premier « — ») — le nom porte aussi le candidat
     // et, depuis le 5 nov. 2026, la localisation.
-    $cleDoc = static fn (array $d): string => (int) $d['template_id'] . (($codes[(int) $d['template_id']] ?? '') === 'avenant-contrat' ? '|' . trim((string) preg_split('/\s+—\s+/u', (string) $d['name'])[0]) : '');
+    // La traduction NL du DIP (`traduction`) a sa propre clé : le dernier FR ET la dernière traduction partent (dip_traduction.php).
+    $cleDoc = static fn (array $d): string => dipt_cle_envoi((int) $d['template_id'], $codes[(int) $d['template_id']] ?? '', (string) $d['name'], !empty($d['traduction']));
     $dernier = [];
     foreach ($lignes as $d) {
         if (!empty($d['template_id']) && empty($d['file_path'])) $dernier[$cleDoc($d)] = (int) $d['id'];

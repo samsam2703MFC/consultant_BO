@@ -23,6 +23,8 @@
  * pied de page, répété par wkhtmltopdf sur chaque feuille).
  */
 
+require_once __DIR__ . '/dip_traduction.php';
+
 const DOCPDF_DELAI = 60;          // secondes par rendu (un DIP fait ~40 pages)
 // Version du rendu « papier » : elle entre dans l'empreinte du cache (crm_doc_pdf) — un
 // changement de docpdf_sauts / docpdf_garde / docpdf_papier rend à nouveau les PDF gardés.
@@ -154,11 +156,15 @@ function docpdf_paraphe(string $html): array
 /** La page de pied donnée à wkhtmltopdf : le paraphe (s'il y en a un) et « n / N ».
  *  $sansPremiere : le document s'ouvre sur une page de garde (DIP, `dip-couv`) — pas de cases de
  *  paraphe sur la page 1 (client, 5 nov. 2026 : « sans les signatures page de garde ») ; le n° reste. */
-function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0, bool $sansPremiere = false): string
+function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0, bool $sansPremiere = false, string $traduction = ''): string
 {
+    // $traduction : la ligne « Vertaling — … » d'un DIP traduit (dip_traduction.php), sur TOUTES les pages
+    // (la page de garde aussi, même quand le paraphe y est masqué), au-dessus du paraphe / « n / N ».
+    $ligne = $traduction !== '' ? '<div class="t">' . htmlspecialchars($traduction, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</div>' : '';
     return '<!doctype html><html><head><meta charset="utf-8"><style>'
         . 'html,body{margin:0;padding:0}body{padding:0 22mm 0 23.6mm;font:8pt/1.3 "DejaVu Sans",Arial,Helvetica,sans-serif;color:#555}'
         . '.l{display:table;width:100%}.c{display:table-cell;vertical-align:bottom}.n{text-align:right;color:#8A847C;font-size:7.5pt;white-space:nowrap;width:30mm}'
+        . '.t{font-size:7pt;line-height:1.3;color:#8A847C;margin:0 0 1mm}'
         . '.doc-paraphe p{margin:0 0 1.2mm;font-size:8pt;color:#555}'
         . '.doc-paraphe table{border-collapse:collapse;font-size:6.5pt}'
         . '.doc-paraphe th,.doc-paraphe td{border:.25mm solid #000;width:32mm;padding:.5mm 1mm;text-align:center;font-weight:400;color:#808080}'
@@ -167,7 +173,7 @@ function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0, bo
         . 'for(var i in q){var z=q[i].split("=",2);v[z[0]]=decodeURIComponent(z[1]||"")}'
         . 'var e=document.getElementById("pg");if(e)e.textContent=(v.page?(parseInt(v.page,10)+' . $decalage . '):"")+" / "+(' . ($total > 0 ? $total : '(v.topage||"")') . ');'
         . ($sansPremiere ? 'if(v.page==="1"){var p=document.getElementById("par");if(p)p.style.visibility="hidden"}' : '') . '}</script></head>'
-        . '<body onload="n()"><div class="l"><div class="c" id="par">' . $paraphe . '</div><div class="c n"><span id="pg"></span></div></div></body></html>';
+        . '<body onload="n()">' . $ligne . '<div class="l"><div class="c" id="par">' . $paraphe . '</div><div class="c n"><span id="pg"></span></div></div></body></html>';
 }
 
 /**
@@ -281,6 +287,7 @@ function docpdf_bords_opaques(string $css): string
 function docpdf_papier(string $html): array
 {
     [$paraphe, $html] = docpdf_paraphe($html);
+    [$traduction, $html] = dipt_pied($html);
     $html = docpdf_garde($html);
     // Les styles propres à Chromium (n° de page @page, pied fixe) : le pied de wkhtmltopdf les remplace.
     $html = (string) preg_replace('#<style id="doc-(numeros|paraphe)">.*?</style>#s', '', $html);
@@ -326,7 +333,24 @@ function docpdf_papier(string $html): array
     // Logo et polices intégrés APRÈS les variables : un « data:image/png;base64 » contient un
     // « ; » qui couperait la déclaration --logo.
     $html = docpdf_integrer($html);
-    return ['html' => $html, 'pied' => docpdf_pied_html($paraphe, 0, 0, docpdf_a_couverture($html)), 'paraphe' => $paraphe !== ''];
+    return ['html' => $html, 'pied' => docpdf_pied_html($paraphe, 0, 0, docpdf_a_couverture($html), $traduction), 'paraphe' => $paraphe !== ''];
+}
+
+/**
+ * Chromium (sans `--footer-html`) : la ligne de traduction du DIP (`<p class="doc-traduction-pied">`) se
+ * répète en bas de CHAQUE feuille, comme le paraphe — position fixe, juste au-dessus de lui s'il y en a un.
+ * Un seul marqueur par impression (le premier) ; sans marqueur, le HTML ne change pas.
+ */
+function docpdf_pied_traduction(string $html): string
+{
+    if (!str_contains($html, DIPT_PIED_CLASSE)) return $html;
+    $n = 0;
+    $re = '#<p\s[^>]*class="(?:[^"]*\s)?' . preg_quote(DIPT_PIED_CLASSE, '#') . '(?:\s[^"]*)?"[^>]*>.*?</p>#su';
+    $html = (string) preg_replace_callback($re, fn ($m) => $n++ ? '' : $m[0], $html);
+    $bas = str_contains($html, 'class="doc-paraphe"') ? '17mm' : '9mm';
+    $css = '<style id="doc-traduction">p.' . DIPT_PIED_CLASSE . '{margin:0;font:7pt/1.3 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#8A847C}'
+        . '@media print{p.' . DIPT_PIED_CLASSE . '{position:fixed;left:var(--doc-pad-x,22mm);right:var(--doc-pad-x,22mm);bottom:' . $bas . ';background:#fff}}</style>';
+    return stripos($html, '</head>') !== false ? (string) preg_replace('#</head>#i', $css . '</head>', $html, 1) : $css . $html;
 }
 
 /** Chromium : le document tel quel (il lit tout notre CSS : @page, n° de page, pied fixe). */
@@ -362,6 +386,7 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
     try {
         if ($m['type'] === 'chromium') {
             $un = count($docs) > 1 ? docpdf_fusionner($docs) : $docs[0];
+            $un = docpdf_pied_traduction($un);
             $f = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
             file_put_contents($f, docpdf_integrer($un));
             $tmp[] = $f;
@@ -383,12 +408,15 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
             $ref = 0;
             foreach ($docs as $i => $h) if (docpdf_paraphe($h)[0] !== '') { $ref = $i; break; }
             $couv = docpdf_a_couverture($docs[0]) && (int) ($num['decalage'] ?? 0) === 0;
+            // La ligne de traduction : celle du premier document qui en porte une (même pied pour tout le fichier).
+            $trad = '';
+            foreach ($docs as $h) if (($trad = dipt_pied($h)[0]) !== '') break;
             $pied = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
-            file_put_contents($pied, ($num || $ref > 0 || $couv)
-                ? docpdf_pied_html(docpdf_paraphe($docs[$ref])[0], (int) ($num['decalage'] ?? 0), (int) ($num['total'] ?? 0), $couv)
+            file_put_contents($pied, ($num || $ref > 0 || $couv || $trad !== '')
+                ? docpdf_pied_html(docpdf_paraphe($docs[$ref])[0], (int) ($num['decalage'] ?? 0), (int) ($num['total'] ?? 0), $couv, $trad)
                 : $pieds[0]);
             $tmp[] = $pied;
-            $bas = docpdf_paraphe($docs[$ref])[0] !== '' ? 32 : 14;
+            $bas = (docpdf_paraphe($docs[$ref])[0] !== '' ? 32 : 14) + ($trad !== '' ? 4 : 0);
             // Options globales, puis chaque page avec SES options (un pied par objet : wkhtmltopdf
             // ne reporte pas les options de page d'un objet à l'autre).
             $cmd = 'timeout ' . DOCPDF_DELAI . ' ' . escapeshellarg($m['bin'])
