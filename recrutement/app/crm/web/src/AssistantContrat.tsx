@@ -37,10 +37,12 @@ import { ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
 import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, effetDuDip, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
 import { DocumentsGeneres, dossiersDe, piecesDossier } from './DocumentsGeneres'
+import { dipOfficiel } from './dipTraduction'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
 export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean; /** « ↻ Mettre à jour » : générer seul si rien ne manque, puis le PDF. */ express?: boolean
-  /** Période 3 : la version adaptée du DIP remis (le verrou ne joue pas). */ revision?: boolean }
+  /** Période 3 : la version adaptée du DIP remis (le verrou ne joue pas). */ revision?: boolean
+  /** « Ajouter la traduction NL » : seule la passe NL du DIP (le FR est déjà classé). */ traductionSeule?: boolean }
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -188,7 +190,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const verrou = verrouDip(pcs)
   const [docsCand, setDocsCand] = useState<DocItem[]>([])
   useEffect(() => { setDocsCand([]); if (c) void listDocuments({ prospect: c.name }).then(setDocsCand) }, [c?.name, suivi])   // eslint-disable-line react-hooks/exhaustive-deps
-  const dossierDip = dossiersDe(docsCand, templates).find((d) => d.tpl?.code === 'dip') ?? null
+  const dossierDip = dipOfficiel(dossiersDe(docsCand, templates))
   // La chaîne des contrats (Registre légal) : ce qui se génère avec le contrat, à quelle condition.
   const [chaine, setChaine] = useState<MaillonChaine[] | null>(null)
   useEffect(() => { void lireChaine().then((d) => setChaine(d?.chaine ?? null)) }, [])
@@ -815,7 +817,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
             {c && vue === 0 && (<>
               {tete(0, 'DIP et ses annexes', etat(!!docs.dip, docs.dip ? `DIP généré le ${dateGen(docs.dip)}` : 'Le DIP n’est pas encore généré'))}
               <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['dip']} titre="Généré" maj={suivi}
-                onMettreAJour={verrou ? undefined : () => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true })} />
+                onMettreAJour={verrou ? undefined : () => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true })}
+                onTraduire={verrou || !suivi ? undefined : () => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true, traductionSeule: true })} />
               <div style={surtitre} title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
               <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
                 {conditions.map((x, n) => (

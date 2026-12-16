@@ -198,6 +198,16 @@ const printParaphe = (numeros: boolean) => '<style id="doc-paraphe">'
   + '.doc-page{padding-bottom:' + (numeros ? '24mm' : '34mm') + '!important}}'
   + '</style>'
 
+/** Pied « Vertaling » des documents traduits (DIP NL) : le paragraphe `.doc-traduction-pied` est masqué à l'écran
+ *  et se répète en bas de CHAQUE feuille à l'impression, à gauche, au-dessus du paraphe s'il y en a un et sans
+ *  toucher au n° de page (à droite). Injecté seulement si le contenu porte le marqueur. */
+const printTraduction = (numeros: boolean, paraphe: boolean) => '<style id="doc-traduction">'
+  + '.doc-traduction-pied{display:none}'
+  + '@media print{.doc-traduction-pied{display:block;position:fixed;left:var(--doc-pad-x,22mm);right:48mm;bottom:' + (paraphe ? (numeros ? '16mm' : '26mm') : (numeros ? '0' : '10mm')) + ';margin:0;background:#fff;'
+  + 'font:7.5pt/1.3 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#8A847C;text-align:left}'
+  + '.doc-page{padding-bottom:' + (paraphe ? (numeros ? '34mm' : '44mm') : (numeros ? '12mm' : '22mm')) + '!important}}'
+  + '</style>'
+
 /** URL absolue du logo (résout img/logo.png selon le contexte). */
 const logoUrl = (): string => {
   try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' }
@@ -225,6 +235,10 @@ export const applyLayout = (layout: string | null | undefined, content: string, 
     let n = 0
     content = content.replace(RE_PARAPHE, (m) => (n++ ? '' : m))
     l = /<\/head>/i.test(l) ? l.replace(/<\/head>/i, (h) => printParaphe(numeros) + h) : printParaphe(numeros) + l
+  }
+  if (content.includes('class="doc-traduction-pied"')) {
+    const st = printTraduction(numeros, content.includes('class="doc-paraphe"'))
+    l = /<\/head>/i.test(l) ? l.replace(/<\/head>/i, (h) => st + h) : st + l
   }
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
 }
