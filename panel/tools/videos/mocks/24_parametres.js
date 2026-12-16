@@ -3,7 +3,10 @@
  * lues par panel/public/dashboard/automatisations.js et par parLire (dashboard.js). La boîte est ouverte sur cet
  * appareil (00_commun.js). Le rappel la veille du retrait est allumé (les deux canaux, 17:00) ; demain, vendredi
  * 20 novembre, six commandes à retirer ; le journal des rappels des jours d'avant ; trois personnes dans l'équipe.
- * Les écritures (réglage, équipe) changent l'état en mémoire, l'essai répond comme le serveur. Tout est fictif. */
+ * Les écritures (réglage, équipe) changent l'état en mémoire, l'essai répond comme le serveur. Tout est fictif.
+ * L'export des ventes du jour (16/12/2026) : /dashboard/boite/export-ventes* aux formes de panel/src/export_ventes.php
+ * (evjLireEcran, evjValider, evjEssai, evjFichierRoute) ; éteint au départ, une adresse (« Moi ») ; hier, mercredi
+ * 18 novembre : 304 tickets, rapprochés du rapport de caisse ; rien n'est encore parti. Le fichier : quelques octets. */
 'use strict';
 
 const BOITE = 'magasin.demo@exemple.be', MAGASIN = 'Magasin démo', DEMAIN = '2026-11-20', DEMAIN_LIB = 'vendredi 20 novembre';
@@ -109,7 +112,55 @@ function equipe(b) {
   return Object.assign({ ok: true }, lire());
 }
 
+/* --- l'export des ventes du jour -------------------------------------------------------------------------- */
+const EX_HEURES = ['05:00', '06:00', '07:00', '08:00'], EX_FORMATS = { xlsx: 'Excel', xlsx_csv: 'Excel + CSV des lignes' };
+let EX = null;
+const exEtat = () => EX || (EX = { actif: false, heure: '06:00', format: 'xlsx', destinataires: [{ nom: 'Moi', adresse: 'franchise.demo@exemple.be' }] });
+/** evjLireEcran : le réglage, ses choix, l'aperçu de l'e-mail de ce matin (hier), le journal. */
+function exLire() {
+  const g = exEtat();
+  return { shop: '4', boite: BOITE, magasin: MAGASIN, reglage: { actif: g.actif, heure: g.heure, format: g.format, destinataires: g.destinataires.map(x => Object.assign({}, x)) },
+    heures: EX_HEURES, formats: EX_FORMATS,
+    onglets: ['Résumé', 'Tickets', 'Lignes', 'Par vendeuse', 'Par heure', 'Par produit', 'Par client', 'Mouvements de caisse'], destMax: 10,
+    apercu: { jour: '2026-11-18', lib: 'mercredi 18 novembre', lu: true, vide: false, motif: null,
+      objet: 'Vos ventes du mercredi 18 novembre · ' + MAGASIN, fichier: 'Ventes-Magasin-demo-2026-11-18.xlsx',
+      chiffres: { ca: 2184.6, evolution: 0.052, j7: 'mercredi 11', tickets: 304, panier: 7.19, heureForte: '12:00 – 13:00', z: 2184.6, ecart: 0, rapproche: true,
+        zPhrase: 'Rapproché du rapport de caisse du jour.' } },
+    journal: [] };
+}
+/** evjValider puis evjEcrire. */
+function exEcrire(b) {
+  const g = Object.assign({}, exEtat(), { destinataires: exEtat().destinataires.map(x => Object.assign({}, x)) });
+  if ('actif' in b) { g.actif = !!b.actif; }
+  if ('heure' in b) { if (!EX_HEURES.includes(b.heure)) { return erreur('L’heure d’envoi : ' + EX_HEURES.join(', ') + '.'); } g.heure = b.heure; }
+  if ('format' in b) { if (!EX_FORMATS[b.format]) { return erreur('Le fichier : Excel, ou Excel et le CSV des lignes.'); } g.format = b.format; }
+  if (b.action === 'ajouter') {
+    const nom = String(b.nom || '').trim().slice(0, 60), a = String(b.adresse || '').trim().toLowerCase();
+    if (!nom) { return erreur('Qui reçoit l’export (Moi, Mon associé…).'); }
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(a)) { return erreur('Une adresse e-mail valide.'); }
+    const x = g.destinataires.find(y => y.adresse === a);
+    if (x) { x.nom = nom; } else { if (g.destinataires.length >= 10) { return erreur('Dix adresses au plus.'); } g.destinataires.push({ nom, adresse: a }); }
+  } else if (b.action === 'retirer') {
+    const a = String(b.adresse || '').trim().toLowerCase(); g.destinataires = g.destinataires.filter(x => x.adresse !== a);
+  }
+  if (g.actif && !g.destinataires.length) { return erreur('Ajoutez d’abord une adresse : l’export part chaque matin aux adresses de « À qui ».'); }
+  EX = g;
+  return Object.assign({ ok: true }, exLire());
+}
+/** evjEssai : le jour donné, à la boîte du magasin. */
+function exEssai(b) {
+  const j = String(b.jour || '2026-11-18'), lib = { '2026-11-18': 'mercredi 18 novembre', '2026-11-17': 'mardi 17 novembre' }[j] || j;
+  return { ok: true, texte: 'Essai envoyé à ' + BOITE + ' : les ventes du ' + lib + '.' };
+}
+
 module.exports = function (m, p, q, c) {
+  if (p === '/dashboard/boite/export-ventes') { return m === 'POST' ? exEcrire(c || {}) : exLire(); }
+  if (p === '/dashboard/boite/export-ventes/essai' && m === 'POST') { return exEssai(c || {}); }
+  if (p === '/dashboard/boite/export-ventes/fichier' && m === 'GET') {
+    const j = q.get('jour') || '2026-11-18', csv = q.get('format') === 'csv';
+    return { __body: csv ? '\ufeffTicket;Heure;Produit\r\n' : 'PK', type: csv ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      headers: { 'Content-Disposition': 'attachment; filename="' + (csv ? 'Lignes' : 'Ventes') + '-Magasin-demo-' + j + (csv ? '.csv' : '.xlsx') + '"' } };
+  }
   if (p === '/dashboard/boite/automatisations') { return m === 'POST' ? ecrire(c || {}) : lire(); }
   if (p === '/dashboard/boite/automatisations/essai' && m === 'POST') { return essai(c || {}); }
   if (p === '/dashboard/boite/equipe' && m === 'POST') { return equipe(c || {}); }

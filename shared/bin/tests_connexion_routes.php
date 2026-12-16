@@ -261,6 +261,17 @@ $t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
 verifier('ticket : seulement les portails cochés', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[1]['portails'] ?? null, ['marketing', 'formation']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 
+/* --- l'hôte de la connexion (16/12/2026) : rendu par /acces/moi, la garde d'une page ouverte par l'IP y passe --- */
+verifier('origine : l’hôte du lien du SMS', connexionOrigine(), 'https://cockpit.exemple.be');
+verifier('origine : rendue par /acces/moi', appel('GET', '/acces/moi')[1]['origine'] ?? null, 'https://cockpit.exemple.be');
+$avant = $GLOBALS['cles']['pil_api_url'];
+$GLOBALS['cles']['pil_api_url'] = '';
+verifier('origine : inconnue, vide', connexionOrigine(), '');
+$GLOBALS['cles']['pil_api_url'] = $avant;
+foreach (['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js', 'shared/public/connexion/connexion.js'] as $f) {
+    verifier("$f : passe sur l'origine depuis une IP", str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/' . $f), 'function versOrigine('), true);
+}
+
 /* --- six portails dans accesPortailsDe --- */
 verifier('six portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
 

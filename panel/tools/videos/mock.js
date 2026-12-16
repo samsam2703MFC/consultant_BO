@@ -24,7 +24,7 @@ async function installer(ctx, opts = {}) {
       let rep; try { rep = mod(req.method(), p, u.searchParams, corps); } catch (e) { console.log('MOCK ERR', p, e.message); }
       if (rep !== undefined) {
         if (rep && rep.__status) { return r.fulfill({ status: rep.__status, json: rep.json || {} }); }
-        if (rep && rep.__body) { return r.fulfill({ status: 200, contentType: rep.type, body: rep.__body }); }
+        if (rep && rep.__body) { return r.fulfill({ status: 200, contentType: rep.type, headers: rep.headers || {}, body: rep.__body }); }
         return r.fulfill({ json: rep });
       }
     }
