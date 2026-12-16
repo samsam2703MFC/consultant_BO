@@ -33,3 +33,7 @@ pesto, le houmous, les falafels, le thon mayonnaise, le poulet effiloché et le 
 estragon n'est pas changé : sa recette dans l'ERP n'a pas d'estragon, mais du brocoli et des pistaches.
 
 Envoi : `plan` = `fiches-plats` puis `fiches-salades`, `remplacer` = `REMPLACER` (les textes sont déjà remplis).
+
+Le 16/12/2026 (plan 2026-12-16), Sam : « ça doit être une description commerciale du produit » (pas de mot technique comme
+« améliorant »). Les textes du webshop sont devenus deux phrases commerciales, sans liste d'ingrédients ; la liste tirée des
+recettes reste dans le plan (`ingredients_fr`, `ingredients_nl`), elle n'est pas envoyée. Envoi avec `remplacer` = `REMPLACER`.

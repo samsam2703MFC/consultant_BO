@@ -1,74 +1,96 @@
 {
- "version": "2026-12-11",
+ "version": "2026-12-16",
  "objet": "Quiches (catégorie « Quiches », 13 produits) : information_1 (FR) et information_2 (NL), avec les ingrédients de la recette",
  "decision": "Sam, 10/12/2026 : « fais pareil pour les quiches » ; information_1 = FR, information_2 = NL (04/12/2026) ; une phrase de description, une phrase d'ingrédients ; les quiches sont livrées par la cuisine centrale SLFood et cuites en boutique : ingrédients tirés de leur recette dans l'ERP (19 cm, ou 26 cm quand l'ERP n'a que celle-là), sans emballage ni eau",
  "produits": [
   {
    "id": 1410005,
    "nom": "Quiche Grecque",
-   "information_1": "Quiche grecque aux épinards, tomates, fromage de type feta et olives noires, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, épinards, tomates, fromage de type feta, olives noires, ail, thym, aneth, sel, poivre.",
-   "information_2": "Griekse quiche met spinazie, tomaten, kaas van het fetatype en zwarte olijven, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, spinazie, tomaten, kaas van het fetatype, zwarte olijven, look, tijm, dille, zout, peper."
+   "information_1": "Quiche grecque aux épinards, tomates, fromage de type feta et olives noires, parfumée à l'ail et au thym. Une quiche ensoleillée, cuite en boutique.",
+   "information_2": "Griekse quiche met spinazie, tomaten, kaas van het fetatype en zwarte olijven, op smaak gebracht met look en tijm. Een zonnige quiche, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, épinards, tomates, fromage de type feta, olives noires, ail, thym, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, spinazie, tomaten, kaas van het fetatype, zwarte olijven, look, tijm, dille, zout, peper."
   },
   {
    "id": 1410004,
    "nom": "Quiche Jambon & Chicons",
-   "information_1": "Quiche au jambon et aux chicons, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, chicons, jambon, aneth, sel, poivre.",
-   "information_2": "Quiche met ham en witloof, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, witloof, ham, dille, zout, peper."
+   "information_1": "Quiche au jambon et aux chicons, dans un appareil crémeux aux œufs. Une recette bien belge, cuite en boutique.",
+   "information_2": "Quiche met ham en witloof in een romige eiervulling. Een echt Belgisch recept, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, chicons, jambon, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, witloof, ham, dille, zout, peper."
   },
   {
    "id": 1410003,
    "nom": "Quiche Lorraine",
-   "information_1": "Quiche lorraine au jambon, fromage et poireaux, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, jambon, fromage, poireaux, aneth, sel, poivre.",
-   "information_2": "Quiche lorraine met ham, kaas en prei, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, ham, kaas, prei, dille, zout, peper."
+   "information_1": "Quiche lorraine au jambon, fromage et poireaux, dans un appareil crémeux aux œufs. L'incontournable, cuite en boutique.",
+   "information_2": "Quiche lorraine met ham, kaas en prei in een romige eiervulling. Een vaste waarde, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, jambon, fromage, poireaux, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, ham, kaas, prei, dille, zout, peper."
   },
   {
    "id": 1410012,
    "nom": "Quiche Montagnarde",
-   "information_1": "Quiche montagnarde aux pommes de terre, lard et fromage fumé, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, pommes de terre, lard, fromage fumé, concentré de champignons, aneth, sel, poivre.",
-   "information_2": "Quiche montagnarde met aardappelen, spek en gerookte kaas, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, aardappelen, spek, gerookte kaas, champignonconcentraat, dille, zout, peper."
+   "information_1": "Quiche montagnarde aux pommes de terre, lard et fromage fumé, avec une note de champignons. Généreuse et réconfortante, cuite en boutique.",
+   "information_2": "Bergquiche met aardappelen, spek en gerookte kaas, met een vleugje champignon. Rijkelijk en hartverwarmend, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, pommes de terre, lard, fromage fumé, concentré de champignons, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, aardappelen, spek, gerookte kaas, champignonconcentraat, dille, zout, peper."
   },
   {
    "id": 1410016,
    "nom": "Quiche Poulet & Gorgonzola",
-   "information_1": "Quiche au poulet et gorgonzola, avec épinards et brocoli, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, filet de poulet, épinards, gorgonzola, brocoli, aneth, sel, poivre.",
-   "information_2": "Quiche met kip en gorgonzola, met spinazie en broccoli, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kipfilet, spinazie, gorgonzola, broccoli, dille, zout, peper."
+   "information_1": "Quiche au poulet et au gorgonzola, avec épinards et brocoli. Fondante et gourmande, cuite en boutique.",
+   "information_2": "Quiche met kip en gorgonzola, met spinazie en broccoli. Smeuïg en lekker, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, filet de poulet, épinards, gorgonzola, brocoli, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kipfilet, spinazie, gorgonzola, broccoli, dille, zout, peper."
   },
   {
    "id": 1410015,
    "nom": "Quiche aux champignons",
-   "information_1": "Quiche aux champignons de Paris et oignons, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, champignons de Paris, oignons, aneth, sel, poivre.",
-   "information_2": "Quiche met champignons en uien, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, champignons, uien, dille, zout, peper."
+   "information_1": "Quiche aux champignons de Paris et aux oignons, dans un appareil crémeux aux œufs. Simple et savoureuse, cuite en boutique.",
+   "information_2": "Quiche met champignons en uien in een romige eiervulling. Eenvoudig en lekker, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, champignons de Paris, oignons, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, champignons, uien, dille, zout, peper."
   },
   {
    "id": 1410013,
    "nom": "Quiche boeufs & curry de légumes",
-   "information_1": "Quiche au bœuf et aux légumes au curry, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, bœuf, poivrons, courgettes, tomates, poires en conserve, oignons, curry, aneth, sel, poivre.",
-   "information_2": "Quiche met rundvlees en groenten in curry, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, rundvlees, paprika, courgette, tomaten, peren uit blik, uien, kerrie, dille, zout, peper."
+   "information_1": "Quiche au bœuf et aux légumes au curry (poivrons, courgettes, tomates), avec une touche fruitée de poire. Douce et épicée, cuite en boutique.",
+   "information_2": "Quiche met rundvlees en currygroenten (paprika, courgette, tomaat), met een fruitig toetsje peer. Zacht en kruidig, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, bœuf, poivrons, courgettes, tomates, poires en conserve, oignons, curry, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, rundvlees, paprika, courgette, tomaten, peren uit blik, uien, kerrie, dille, zout, peper."
   },
   {
    "id": 1410010,
    "nom": "Quiche feta, aubergines & citron",
-   "information_1": "Quiche aux aubergines, courgettes, fromage de type feta et zeste de citron, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, aubergines, courgettes, fromage de type feta, zeste de citron, aneth, sel, poivre.",
-   "information_2": "Quiche met aubergine, courgette, kaas van het fetatype en citroenrasp, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, aubergine, courgette, kaas van het fetatype, citroenrasp, dille, zout, peper."
+   "information_1": "Quiche aux aubergines et courgettes, au fromage de type feta et au zeste de citron. Acidulée et parfumée, cuite en boutique.",
+   "information_2": "Quiche met aubergine en courgette, kaas van het fetatype en citroenschil. Fris en geurig, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, aubergines, courgettes, fromage de type feta, zeste de citron, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, aubergine, courgette, kaas van het fetatype, citroenrasp, dille, zout, peper."
   },
   {
    "id": 1410008,
    "nom": "Tian de Legumes",
-   "information_1": "Quiche aux légumes, façon tian, de 19 cm, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, carottes, aubergines, courgettes, aneth, sel, poivre.",
-   "information_2": "Groentequiche op zijn tian, van 19 cm, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, wortelen, aubergine, courgette, dille, zout, peper."
+   "information_1": "Quiche aux légumes façon tian, avec carottes, aubergines et courgettes, de 19 cm. Une quiche colorée, cuite en boutique.",
+   "information_2": "Groentequiche op zijn tian, met wortelen, aubergine en courgette, van 19 cm. Een kleurrijke quiche, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, carottes, aubergines, courgettes, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, wortelen, aubergine, courgette, dille, zout, peper."
   },
   {
    "id": 1410007,
    "nom": "Quiche roquette, chèvre & miel",
-   "information_1": "Quiche au fromage de chèvre, roquette et miel, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, fromage de chèvre, roquette, miel, aneth, sel, poivre.",
-   "information_2": "Quiche met geitenkaas, rucola en honing, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, geitenkaas, rucola, honing, dille, zout, peper."
+   "information_1": "Quiche au fromage de chèvre, à la roquette et au miel. Une quiche sucrée-salée, cuite en boutique.",
+   "information_2": "Quiche met geitenkaas, rucola en honing. Een zoet-zoute quiche, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, fromage de chèvre, roquette, miel, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, geitenkaas, rucola, honing, dille, zout, peper."
   },
   {
    "id": 1410006,
    "nom": "Quiche saumon & épinards",
-   "information_1": "Quiche au saumon et aux épinards, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, épinards, saumon, brocoli, aneth, sel, poivre.",
-   "information_2": "Quiche met zalm en spinazie, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, spinazie, zalm, broccoli, dille, zout, peper.",
-   "source": "ERP n° 456 « Saumon & épinard – ⌀ 19 cm » (épinards ; la n° 752 n'en a pas)"
+   "information_1": "Quiche au saumon et aux épinards, avec une pointe de brocoli et d'aneth. Délicate et gourmande, cuite en boutique.",
+   "information_2": "Quiche met zalm en spinazie, met een vleugje broccoli en dille. Verfijnd en lekker, gebakken in de winkel.",
+   "source": "ERP n° 456 « Saumon & épinard – ⌀ 19 cm » (épinards ; la n° 752 n'en a pas)",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, épinards, saumon, brocoli, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, spinazie, zalm, broccoli, dille, zout, peper."
   }
  ],
  "non_envoyes": [
@@ -76,15 +98,19 @@
    "id": 1410001,
    "nom": "Quiche au Fromage Fumé, Tomate & Basilic",
    "raison": "Recette créée le 11/12/2026 (demande de Sam : « que des ingrédients naturels et de qualité »), voir ../recettes-centrale/LISEZMOI.md ; texte prêt, à écrire quand la cuisine centrale la produit (recette n° 368 + basilic frais).",
-   "information_1": "Quiche au fromage fumé, aux tomates cerises et au basilic frais, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, tomates cerises, fromage fumé, basilic, aneth, sel, poivre.",
-   "information_2": "Quiche met gerookte kaas, kerstomaatjes en verse basilicum, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kerstomaatjes, gerookte kaas, basilicum, dille, zout, peper."
+   "information_1": "Quiche au fromage fumé, aux tomates cerises et au basilic frais. Une quiche parfumée, cuite en boutique.",
+   "information_2": "Quiche met gerookte kaas, kerstomaatjes en verse basilicum. Een geurige quiche, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, tomates cerises, fromage fumé, basilic, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kerstomaatjes, gerookte kaas, basilicum, dille, zout, peper."
   },
   {
    "id": 1410011,
    "nom": "Quiche lardons, chèvre & tomates",
    "raison": "Recette créée le 11/12/2026 (demande de Sam : « que des ingrédients naturels et de qualité »), voir ../recettes-centrale/LISEZMOI.md ; texte prêt, à écrire quand la cuisine centrale la produit (pas de recette dans l'ERP).",
-   "information_1": "Quiche aux lardons fumés, au fromage de chèvre et aux tomates cerises, cuite en boutique. Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, tomates cerises, lardons fumés, fromage de chèvre, aneth, sel, poivre.",
-   "information_2": "Quiche met gerookt spek, geitenkaas en kerstomaatjes, gebakken in de winkel. Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kerstomaatjes, gerookte spekblokjes, geitenkaas, dille, zout, peper."
+   "information_1": "Quiche aux lardons fumés, au fromage de chèvre et aux tomates cerises. Gourmande et généreuse, cuite en boutique.",
+   "information_2": "Quiche met gerookt spek, geitenkaas en kerstomaatjes. Lekker en rijkelijk, gebakken in de winkel.",
+   "ingredients_fr": "Ingrédients : pâte (farine de blé, margarine), crème, œufs, lait, tomates cerises, lardons fumés, fromage de chèvre, aneth, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: deeg (tarwebloem, margarine), room, eieren, melk, kerstomaatjes, gerookte spekblokjes, geitenkaas, dille, zout, peper."
   }
  ]
 }

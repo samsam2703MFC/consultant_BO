@@ -728,3 +728,4 @@
 2026-12-12T19:12:38Z Assistant IA : sous un post « La sélection », la phrase du réseau ou adaptée (45 caractères, « À valider » si changée) et jusqu'à quatre produits (Sam, « Coder avec les recos », 12/12/2026)
 2026-12-12T19:16:40Z Bureaux et offres repris de Trooper : « Vos demandes de bureaux » en tête de Livraison › Bureaux ; plafond de remise du réseau (15 %) et accord du siège, « Avant d'envoyer » dans Vendre › Offres, vue « Accords de remise » au portail Commercial (Sam, « Mettre en ligne », 12/12/2026)
 2026-12-12T19:03:52Z Connexion commune : le ticket rend aussi les portails permis et l'« aller » du cockpit, pour le sélecteur des portails du Marketing (Sam, 12/12/2026)
+2026-12-16T19:05:43Z Fiches produits du webshop : 50 textes réécrits en descriptions commerciales, sans liste d'ingrédients ni mot technique (Sam, 16/12/2026)

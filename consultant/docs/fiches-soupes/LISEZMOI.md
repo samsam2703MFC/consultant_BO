@@ -26,3 +26,7 @@ Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow
 Le 11/12/2026 (Sam) : les ingrédients du Bol de soupe sont « soupe du jour », le détail à demander en cuisine ou au
 comptoir (« Een kom van de soep van de dag… in de keuken of aan de toonbank » en néerlandais). Si l'ancien texte est
 déjà dans TF Buddy, l'envoi le saute : taper `REMPLACER` dans « remplacer ».
+
+Le 16/12/2026 (plan 2026-12-16), Sam : « ça doit être une description commerciale du produit » (pas de mot technique comme
+« améliorant »). Les textes du webshop sont devenus deux phrases commerciales, sans liste d'ingrédients ; la liste tirée des
+recettes reste dans le plan (`ingredients_fr`, `ingredients_nl`), elle n'est pas envoyée. Envoi avec `remplacer` = `REMPLACER`.
