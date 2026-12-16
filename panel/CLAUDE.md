@@ -1145,7 +1145,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       Le cadre du Marketing les porte (`campagnes[].dire`, `eviter`, gardés par `agnCadreVue`) ; Troop écrit ce message
       pour une demande vague (« fais un post sur la galette », consigne de `agtCadre`) et relit ce que le franchisé ajoute
       contre lui ; ce qu'il ne faut pas dire est `hors`. L'écran dit « Le cadre : campagne « X » » au-dessus du tableau
-      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`).
+      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`). **Vu en ligne à Halle** (16/12/2026, « Vérifie en ligne la
+      voie 4 sur Halle » ; `tools/sonde_voie4.php`, `.github/workflows/sonde-voie4.yml`, lancée par une ligne ajoutée à
+      `tools/sonde_voie4.lancer` ; rien de programmé) : aucune campagne n'a encore de message, la sonde en ajoute une en
+      mémoire ; Trooper écrit son message pour « fais un post sur la galette », met « faite maison » hors du cadre.
+    - **La charte ne relit que les langues de la Page** (`agnCharteTexte($a, $page)`) : la sonde a montré qu'avec le
+      français « pour vous relire », la charte jugeait bilingue tout post d'une Page en néerlandais seul (Halle).
     - Le community manager remplit `message` (ajouté à la FIN d'`amSchema`, consigne dans `agtCadre` : les mots du
       franchisé, sans rien ajouter ni juger ; un autre agent : vide). `agnAnnonce` le rend sous `annonce {message}` (et
       retire alors les `posts` de la réponse) ; un nombre qui n'est pas dans la question fait reprendre la question telle

@@ -148,7 +148,7 @@ $point('… et pas écrit dans le post', !str_contains($t2, 'fait maison') && !s
 // 4. La charte du réseau, sans garder de verdict.
 if ($a !== null && !empty($a['complet'])) {
     $t0 = microtime(true);
-    $v = agnVerdict(bgControler(agnCharteTexte($a), [], $bq['nom'], [], false));
+    $v = agnVerdict(bgControler(agnCharteTexte($a, $cadre['langues']), [], $bq['nom'], [], false));
     printf("\n== 4. La charte du réseau (%.1f s, aucun verdict gardé) ==\n", microtime(true) - $t0);
     echo '  statut : ' . $v['statut'] . ' · version : ' . $v['version'] . ' · ' . $court($v['message'] ?? '', 300) . "\n";
     foreach ($v['ecarts'] as $e) { echo '    écart ' . $e['regle'] . ' : ' . $e['libelle'] . ' — ' . $e['constat'] . "\n"; }
