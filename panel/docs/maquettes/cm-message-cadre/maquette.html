@@ -53,7 +53,7 @@
   .opt{display:grid;grid-template-columns:1fr 1fr;gap:18px}
   .bf{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;line-height:1.45}
   .bf span:nth-child(odd){color:var(--muted)}
-  #avant,#apres1,#apres2,#arbitrage,#retour,#optionb{padding:6px}
+  #avant,#apres1,#apres2,#charte,#reglage,#optionb{padding:6px}
 </style>
 </head>
 <body>
@@ -143,12 +143,12 @@
       </div>
       <div>
         <p class="txt"><small><span class="neuf">Texte écrit par Trooper</span> · néerlandais, la langue de la Page de Halle</small>
-          De driekoningentaart komt eraan! Bestel je Frangipane Galette vooraf vóór 20 december en krijg € 5 korting: € 19,90 in plaats van € 24,90.
-          Eerst proeven? Kom langs: elk weekend van december is er een proeverij in de winkel om 11 u.
+          De driekoningentaart komt eraan! Bestel uw Frangipane Galette vooraf vóór 20 december en u krijgt € 5 korting: € 19,90 in plaats van € 24,90.
+          Eerst proeven? Kom gerust langs: elk weekend van december is er om 11 u een proeverij in onze winkel.
           Aanbod geldig elke dag, van 6 tot 18 u, tot 20/12/2026, in alle winkels.</p>
         <p class="txt"><small>En français (pour vous relire)</small>
           La galette des rois arrive ! Précommandez votre Galette Frangipane avant le 20 décembre et profitez de 5 € de réduction : 19,90 € au lieu de 24,90 €.
-          Envie de goûter d’abord ? Passez en boutique : dégustation chaque week-end de décembre à 11 h.
+          Envie de goûter d’abord ? Passez nous voir : dégustation chaque week-end de décembre à 11 h dans notre boutique.
           Offre valable tous les jours, de 6 h à 18 h, jusqu’au 20/12/2026, dans toutes les boutiques.</p>
         <div class="src"><span class="neuf">D’où vient chaque fait</span><br>
           <span>−5 €, 19,90 €</span>TF Buddy, promotion n° 85, sur le prix du catalogue (24,90 €)<br>
@@ -156,71 +156,66 @@
           <span>chaque week-end à 11 h</span>checklist « 1.2.03 · Période de Fêtes », votre choix ci-dessus<br>
           <span>photo</span>webshop, Galette Frangipane</div>
         <p class="pied">Proposé jeudi 17/12 à 11:30 (au moins 24 h d’avance, dans les heures du réseau). Le texte de Trooper est relu par le serveur : un chiffre, un prix,
-          une date ou un créneau qui n’est pas dans les données ci-dessus le fait refuser ; ni lien, ni @, ni #.</p>
-        <div class="btns"><span class="btn pr">Envoyer au réseau</span><span class="btn">Modifier</span><span class="btn">Autre idée</span></div>
+          une date ou un créneau qui n’est pas dans les données ci-dessus le fait refuser ; puis il passe la charte du réseau (ci-dessous).</p>
+        <div class="btns"><span class="btn pr">Programmer</span><span class="btn">Modifier</span><span class="btn">Autre idée</span></div>
       </div>
     </div>
   </div>
   </div>
 
-  <!-- ===================== ARBITRAGE : le siège tranche ===================== -->
-  <div id="arbitrage">
-  <div class="et">Proposé · 3 · Le siège arbitre : bon ou pas</div>
-  <div class="duo" style="grid-template-columns:1fr 380px">
+  <!-- ===================== LA CHARTE : le moteur IA relit le texte ===================== -->
+  <div id="charte">
+  <div class="et">Proposé · 3 · Avant de proposer, le texte passe la charte du réseau (pas d’arbitrage)</div>
+  <div class="duo">
     <div class="boite">
-      <div class="h4">Marketing › Réseaux sociaux › Calendrier · un post « À valider » <span class="neuf">· le message du magasin</span></div>
-      <div class="prop" style="grid-template-columns:200px 1fr">
-        <div class="v">
-          <div class="lg">L’ATELIER BY<small>HALLE</small></div>
-          <div class="t" style="font-size:15px">Driekoningentaart :<br>bestel vooraf</div>
-          <img class="ph" src="img/galette.webp" alt="">
-          <div class="pa" style="font-size:10px"><span>−5 €<small>tot 20/12</small></span></div>
-          <div class="bd" style="font-size:6px">Proeverij elke dag van december</div>
-        </div>
-        <div>
-          <div class="bf" style="grid-template-columns:150px 1fr;margin-bottom:10px">
-            <span>Boutique</span><span>Halle · jeudi 17/12 à 11:30 · Facebook</span>
-            <span class="neuf">Ce qu’il a demandé</span><span>« Fais un post sur la galette des rois : explique la promotion de précommande, et que les dégustations se font en magasin tout le mois de décembre. »</span>
-            <span>Texte de Trooper</span><span>De driekoningentaart komt eraan! Bestel je Frangipane Galette vooraf vóór 20 december en krijg € 5 korting … Elke dag van december is er een proeverij in de winkel.</span>
-          </div>
-          <table>
-            <tr><th style="width:34%"><span class="neuf">L’avis de Trooper</span></th><th>D’où</th><th style="width:26%">Verdict</th></tr>
-            <tr><td>−5 € avant le 20 décembre</td><td>TF Buddy, promotion n° 85</td><td class="ok">Vérifié</td></tr>
-            <tr><td>Dégustation tous les jours de décembre</td><td>Le réseau dit le week-end à 11 h ; le magasin dit l’organiser chaque jour</td><td class="at">Dit par le magasin, à trancher</td></tr>
-          </table>
-          <div class="btns"><span class="btn pr">Approuver</span><span class="btn neuf">Approuver avec le week-end</span><span class="btn">Corriger le texte</span><span class="btn">Refuser…</span></div>
-          <p class="pied">« Refuser… » demande un motif, au choix ou écrit (« promotion inexistante », « hors de la période », « ton de la marque », « événement non prévu »…). Le motif revient au franchisé et à Trooper, qui en tient compte pour la suite.</p>
-        </div>
-      </div>
-    </div>
-    <div class="boite">
-      <div class="h4"><span class="neuf">Réglage du réseau · « Le message du magasin »</span></div>
-      <table>
-        <tr><td><b>Toujours à valider</b><br><span class="m">Chaque post écrit sur un message du franchisé attend le siège.</span></td><td class="ok" style="width:70px">choisi</td></tr>
-        <tr><td>À valider s’il reste un point<br><span class="m">Tout vérifié : il part comme un post « Avec Trooper ». Un point dit par le magasin ou à choisir : il attend le siège.</span></td><td></td></tr>
-        <tr><td>Fermé<br><span class="m">Trooper ne fait que les modèles, comme aujourd’hui.</span></td><td></td></tr>
-      </table>
-      <p class="pied">Réglé au Marketing (Réseaux sociaux › Règles), lu par le magasin, jamais réglé par lui. Proposé : « Toujours à valider » pour commencer.</p>
-    </div>
-  </div>
-  </div>
-
-  <!-- ===================== RETOUR AU FRANCHISÉ ===================== -->
-  <div id="retour">
-  <div class="et">Proposé · 4 · Le franchisé voit l’arbitrage dans son agent</div>
-  <div class="opt">
-    <div class="boite">
-      <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H2-content.svg" alt=""><div><b>Community manager</b><small>Facebook, Instagram, avis Google</small></div></div>
-      <p class="bu">Envoyé au réseau, à valider : jeudi 17/12 à 11:30.</p>
-      <p class="bu"><span class="neuf">Le réseau l’a approuvé, avec les dégustations le week-end à 11 h. Il part jeudi à 11:30.</span></p>
-      <div class="ch"><span>Voir le post</span></div>
-    </div>
-    <div class="boite">
-      <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H4-pas-content.svg" alt=""><div><b>Community manager</b><small>Facebook, Instagram, avis Google</small></div></div>
-      <p class="bu"><span class="neuf">Le réseau a refusé ton post : « Événement non prévu : les dégustations sont le week-end. » Je le refais avec le week-end ?</span></p>
-      <div class="ch"><span class="neuf on">Refaire avec le motif</span><span class="neuf">Le retirer</span></div>
+      <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H3-neutre.svg" alt=""><div><b>Community manager</b><small>Facebook, Instagram, avis Google</small></div></div>
+      <p class="bu moi">Mets que c’est la meilleure galette de Belgique, et VENEZ VITE !!!</p>
+      <p class="bu"><span class="neuf">Je l’ai écrit autrement : la charte du réseau ne permet ni « la meilleure de Belgique » ni les cris. Le reste y est, le post peut partir.</span></p>
+      <div class="ch"><span class="neuf on">Voir ce qui a changé</span><span>Autre idée</span></div>
+      <p class="bu moi">Et ajoute qu’on est moins chers que le Delhaize.</p>
+      <p class="bu"><span class="neuf">Ça, je ne peux pas : la charte interdit de parler des concurrents et de leurs prix. Ce post ne part pas avec cette phrase.</span></p>
       <div class="in">Écrivez à Community manager…</div>
     </div>
+    <div class="boite">
+      <div class="h4"><span class="neuf">Relu contre la charte du réseau</span> · version du 16/12/2026</div>
+      <table>
+        <tr><th style="width:26%">Règle</th><th>Dans le premier jet (néerlandais, comme la Page)</th><th style="width:30%">Ce qu’il en fait</th></tr>
+        <tr><td>Pas de superlatif</td><td>« de beste driekoningentaart van België »</td><td class="at">Réécrit : « onze driekoningentaart »</td></tr>
+        <tr><td>Pas de cri</td><td>« KOM SNEL!!! »</td><td class="at">Réécrit : « Kom gerust langs. »</td></tr>
+        <tr><td>On vouvoie</td><td>« Bestel je … »</td><td class="at">Réécrit : « Bestel uw … »</td></tr>
+        <tr><td>Promotion et sa mention</td><td>−5 € tot 20/12, mention du réseau</td><td class="ok">Conforme</td></tr>
+        <tr><td>La marque, la langue</td><td>« L’Atelier By Halle », néerlandais</td><td class="ok">Conforme</td></tr>
+        <tr><td>Pas de concurrent</td><td>« goedkoper dan de Delhaize »</td><td class="ko">Bloquant : retiré, dit au franchisé</td></tr>
+      </table>
+      <p class="pied">Le moteur est celui du Marketing (Brand Guard : règles mécaniques, puis Claude sur la charte). <b>Conforme</b> : le post se programme.
+        <b>À corriger</b> : Trooper réécrit une fois avec les écarts, le texte est relu. Encore hors charte, ou <b>bloquant</b> : le post ne se programme pas, la raison est dite.
+        Personne au siège n’arbitre ; chaque verdict est gardé avec la version de la charte (Brand Guard › Contrôles).</p>
+    </div>
+  </div>
+  </div>
+
+  <!-- ===================== LA CHARTE AU MARKETING ===================== -->
+  <div id="reglage">
+  <div class="et">Proposé · 4 · La charte de communication, au Marketing (Paramètres › Brand Guard)</div>
+  <div class="boite">
+    <div class="h4">Cockpit › Marketing › Paramètres › Brand Guard · <span class="neuf">la charte de communication du réseau</span></div>
+    <table>
+      <tr><th style="width:14%">Famille</th><th style="width:22%">Règle</th><th>Ce qu’elle demande</th><th style="width:9%">Gravité</th><th style="width:7%">Active</th></tr>
+      <tr><td>La marque</td><td>Le nom écrit en entier</td><td>« L’Atelier By » suivi de la ville ; ni « Atelier » seul, ni capitales dans le texte</td><td class="at">majeur</td><td>oui</td></tr>
+      <tr><td></td><td>Palette et polices</td><td>Ruby, Crème, Abricot, Noir ; Vank, Gotham, Playwrite</td><td class="m">mineur</td><td>oui</td></tr>
+      <tr><td><span class="neuf">La voix</span></td><td>Ton artisanal, chaleureux</td><td>Donner envie par le produit, jamais par la pression ; ni dénigrement, ni polémique</td><td class="at">majeur</td><td>oui</td></tr>
+      <tr><td></td><td><span class="neuf">On vouvoie</span></td><td>« vous » en français, « u » en néerlandais ; la boutique dit « nous »</td><td class="at">majeur</td><td>oui</td></tr>
+      <tr><td></td><td>Pas de superlatif, pas de cri</td><td>« le meilleur », « n° 1 », capitales, « !!! »</td><td class="at">majeur</td><td>oui</td></tr>
+      <tr><td></td><td><span class="neuf">Pas de fausse urgence</span></td><td>« dernière chance » seulement à la vraie fin d’une offre de TF Buddy</td><td class="at">majeur</td><td>oui</td></tr>
+      <tr><td><span class="neuf">Le message</span></td><td><span class="neuf">Rien qu’on ne tient pas</span></td><td>« fait maison », « bio », « sans gluten », « local » seulement si la fiche TF Buddy le dit</td><td class="ko">bloquant</td><td>oui</td></tr>
+      <tr><td></td><td><span class="neuf">Pas de concurrent</span></td><td>ni nommé, ni sous-entendu (« moins cher qu’en grande surface »)</td><td class="ko">bloquant</td><td>oui</td></tr>
+      <tr><td></td><td><span class="neuf">Le rendez-vous de la boutique</span></td><td>un événement que le réseau ne prévoit pas se dit « chez nous », pas comme une action du réseau</td><td class="at">majeur</td><td>oui</td></tr>
+      <tr><td>Les offres</td><td>Promotion avec sa mention</td><td>sa période, ses jours et heures, les boutiques ; « jusqu’au … » une fois commencée</td><td class="ko">bloquant</td><td>oui</td></tr>
+      <tr><td>La forme</td><td>Ni lien, ni @, ni #</td><td>dans le texte d’un post du community manager</td><td class="at">majeur</td><td>oui</td></tr>
+      <tr><td colspan="5" class="m">… 29 règles en cinq familles : la marque, la voix, le message, les offres, la forme (<code>marketing/docs/charte-communication.md</code>).</td></tr>
+    </table>
+    <p class="pied">Aujourd’hui, Brand Guard porte une charte « de démonstration » de 18 règles. Celle-ci la remplace, avec les mêmes champs et le même moteur ; elle se
+      change ici, règle par règle (chaque changement fait une version). Le franchisé ne la règle jamais ; son community manager la lit.</p>
   </div>
   </div>
 

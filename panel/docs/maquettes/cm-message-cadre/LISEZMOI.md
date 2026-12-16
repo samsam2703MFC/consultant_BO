@@ -5,7 +5,9 @@ dégustations se font en magasin tout le mois de décembre » ; « quand dans l'
 de texte, l'agent doit pouvoir de façon cadrée transmettre le message dans le post, ou encore ceci doit être repris dans les
 data de la campagne commerciale » ; « en général je dois pouvoir donner au community manager (le franchisé) le message à faire
 passer, et le community manager doit vérifier si c'est dans le cadre » ; « il faut permettre à Trooper d'écrire le message
-que le franchisé veut donner, mais il faut aussi pouvoir arbitrer si c'est bon ou pas ».
+que le franchisé veut donner, mais il faut aussi pouvoir arbitrer si c'est bon ou pas », puis (16/12/2026, après la version avec arbitrage) : « pas
+d'arbitrage, faire seulement tourner le moteur IA pour voir si le ton et le message vont contre le branding et la charte
+de communication du réseau (à créer dans Marketing : crée déjà la base avec ce que tu sais) ».
 
 Rien n'est codé : maquette à valider (règle « avant / après, puis on valide »).
 
@@ -14,8 +16,8 @@ Rien n'est codé : maquette à valider (règle « avant / après, puis on valide
 | `avant.png` | Aujourd'hui, reconstitué d'après le code : le message devient un thème de quelques mots, le post garde le texte du modèle (« Produit du jour »). La promotion de précommande et les dégustations n'y sont pas. |
 | `apres-1-cadre.png` | Il relit le message, point par point, contre les données du réseau (« Ton message, vérifié ») et demande ce qui manque (les dégustations : le réseau dit le week-end à 11 h). |
 | `apres-2-post.png` | Le post : visuel 4:5 (titre sur deux lignes réservées, photo à sa place), texte écrit par Trooper en néerlandais (Halle), sa relecture en français, et d'où vient chaque fait. |
-| `apres-3-arbitrage.png` | Le siège arbitre (Marketing › Réseaux sociaux › Calendrier, un post « À valider ») : ce que le magasin a demandé, le texte de Trooper, l'avis de Trooper point par point ; « Approuver », « Approuver avec le week-end », « Corriger le texte », « Refuser… » avec un motif. À droite, le réglage du réseau « Le message du magasin ». |
-| `apres-4-franchise.png` | Le franchisé voit l'arbitrage dans son agent : « Envoyé au réseau, à valider », puis approuvé (et programmé) ou refusé avec le motif, et « Refaire avec le motif ». |
+| `apres-3-charte.png` | Avant d'être proposé, le texte de Trooper passe la charte du réseau (le moteur de Brand Guard) : ce qui est hors charte est réécrit (superlatif, cri, tutoiement) ou bloqué et dit (un concurrent). Pas d'arbitrage du siège. |
+| `apres-4-charte-marketing.png` | La charte de communication au Marketing du cockpit (Paramètres › Brand Guard) : cinq familles, une règle par ligne, sa gravité. |
 | `apres-5-campagne.png` | L'autre voie : un bloc « Le message » (ce qu'il faut dire, ce qu'il ne faut pas dire) sur la campagne commerciale, que le community manager prend comme cadre. |
 | `planche.png` | Tout, de haut en bas. |
 
@@ -42,13 +44,12 @@ Regénérer : `node capturer.cjs` (page locale, rien n'est lu en ligne).
    français pour relire). Les chiffres, prix, dates et créneaux ne viennent que des données vérifiées (champs remplis par le
    serveur, comme `{prix}` aujourd'hui) ; un nombre, un € ou une date qui n'en vient pas fait refuser le texte ; ni lien, ni
    @, ni #. La mention de la promotion est celle du réseau.
-3. **Le siège arbitre.** Un post écrit sur un message du franchisé arrive « À valider » au calendrier du siège, avec la
-   demande du magasin et l'avis de Trooper (vérifié · dit par le magasin, à trancher · hors du cadre). Le siège approuve,
-   approuve avec la version du réseau (un point « à choisir » remplacé par ce que dit le réseau, le texte réécrit par
-   Trooper), corrige le texte, ou refuse avec un motif choisi ou écrit (plus de fenêtre du navigateur). Le motif revient au
-   franchisé dans son agent, et Trooper le reprend s'il refait le post. Un réglage du réseau dit quand arbitrer : toujours
-   (proposé pour commencer), seulement s'il reste un point non vérifié, ou fermé (les modèles seuls, comme aujourd'hui).
-   Le magasin le lit, il ne le règle pas.
+3. **Pas d'arbitrage : le texte passe la charte.** Le texte écrit par Trooper (et celui d'un post « Avec Trooper ») est
+   jugé par le moteur de **Brand Guard**, qui existe déjà au Marketing du cockpit (`marketing/src/brand_guard.php` : règles
+   mécaniques, puis Claude sur la charte, puis la règle de décision appliquée par le code). Conforme : le post se programme.
+   À corriger : Trooper réécrit une fois avec les écarts, puis le texte est relu. Encore hors charte, ou bloquant : le
+   post ne se programme pas et le franchisé en lit la raison. Chaque verdict est gardé avec la version de la charte
+   (Brand Guard › Contrôles). Personne au siège n'intervient.
 4. **Ou le message vient de la campagne.** Un bloc « Le message » sur la campagne commerciale (cockpit › Marketing) : quand
    le magasin y est, ce message est le cadre, et ce que le franchisé ajoute est relu contre lui.
 
@@ -61,16 +62,18 @@ Regénérer : `node capturer.cjs` (page locale, rien n'est lu en ligne).
 - Cockpit (`panel/src/assistant_magasin.php`, `assistant_posts.php`, `dashboard.js`) : `posts.idee` garde le message entier
   (200 caractères aujourd'hui), le tableau « Ton message, vérifié », les choix ; la consigne `agtCadre` ne vide plus une
   demande hors des règles sans le dire.
-- Arbitrage (application Marketing, `src/views/social/CalendrierView.tsx` et l'API Social) : le tiroir d'un post « À
-  valider » montre la demande du magasin et l'avis de Trooper, gardés avec le post ; « Approuver avec la version du
-  réseau », « Corriger le texte », « Refuser… » avec des motifs (à la place de `window.prompt`) ; le réglage « Le message
-  du magasin » dans les Règles. Le retour (approuvé, refusé et son motif) est relu par le dashboard dans le calendrier.
+- La charte (`marketing/docs/charte-communication.md`, base créée le 16/12/2026) : 29 règles en cinq familles, au format
+  de Brand Guard. Elle entre dans `mar_bg_regle` comme une nouvelle version (la charte de démonstration de 18 règles,
+  `bgCharteDemo`, en sort), puis se change dans Paramètres › Brand Guard.
+- Le contrôle : le dashboard (cockpit) relit chaque proposition par `bgControler` (même processus, pas d'appel de plus),
+  avant de la montrer ; la réécriture « à corriger » repart à Troop avec les écarts. À voir : la clé Anthropic de Brand
+  Guard est celle du cockpit ; compter ou non ces relectures au budget IA du magasin.
 - Option 4 : le champ « Le message » de la campagne (Marketing, une migration `mar_`), lu par `socOperations`.
 
 ## À décider
 
 1. Voie 1 (le message vérifié dans le chat), voie 4 (le message de la campagne), ou les deux. Les deux sont proposées.
-2. Qui arbitre : « Toujours à valider » (proposé pour commencer), ou « À valider s'il reste un point » (tout vérifié : il
-   part seul) ? Le réglage permet de changer plus tard.
+2. La charte : les trois points « À décider » de `marketing/docs/charte-communication.md` (hashtags, vouvoiement,
+   gravités proposées).
 3. Les dégustations : le franchisé peut-il annoncer un événement que le réseau n'a pas prévu (« tous les jours, je
-   l'organise ») ? Proposé : oui, dit comme le sien, et le siège tranche (« Approuver avec le week-end » remet ce que dit le réseau).
+   l'organise ») ? Proposé : oui, dit comme celui de la boutique (« chez nous »), règle `message-evenement` de la charte.
