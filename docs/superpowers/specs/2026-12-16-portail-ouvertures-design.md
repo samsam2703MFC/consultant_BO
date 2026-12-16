@@ -9,7 +9,12 @@ matrice des accès ouvre l'un sans l'autre.
 Décisions de Sam dans la conversation :
 - un portail à part ;
 - **les compétences sont celles du franchisé avant l'ouverture** : elles vont dans Ouvertures ;
-- **l'approche 2** (ci-dessous) : un portail, un seul menu, les écrans existants gardés tels quels.
+- **l'approche 2** (ci-dessous) : un portail, un seul menu, les écrans existants gardés tels quels ;
+- **Compétences, partagées** : la liste des compétences du franchisé et le guide « formations et compétences » (`rfform`)
+  vont dans Ouvertures ; le lien compétences ↔ SOP (`sopcomp`) et les « compétences produit » du panel
+  (`#/rfcompetences/produit`) restent dans Formation (rédaction du manuel, équipes des magasins) ;
+- **la phase « Ouverture »** des formations (la période de lancement, 6 semaines, KPI et développement commercial) va
+  dans Ouvertures avec la pré-ouverture ; Formation garde la phase « continue ».
 
 ## Ce qui existe aujourd'hui
 - **Suivi franchisé** (`/suivi-franchise/`, `formation/public/suivi-franchise/`, noyau `sf.js`, `window.SF_PAGE`) :
@@ -34,15 +39,17 @@ Décisions de Sam dans la conversation :
 - Un seul menu sur chaque écran du portail :
   ```
   Ouvertures                    Dossiers en ouverture · Countdown et tâches · Agenda des ouvertures
-  Formation du franchisé        Candidats en formation · Formations pré-ouverture · Guide et démarches ·
-                                Compétences · Examens théoriques (banque et résultats) · Formateurs · Renouvellements
+  Formation du franchisé        Candidats en formation · Formations (pré-ouverture, ouverture) · Guide et démarches ·
+                                Compétences · Guide formations et compétences · Examens théoriques (banque et
+                                résultats) · Formateurs · Renouvellements
   Après l'ouverture             Équipes des magasins
   (pied)                        Réglages de l'application
   ```
 - Le portail Formation ne montre plus ces écrans :
   ```
-  Formation                     Accueil · Formations (ouverture, continue) · Formation continue · Postes · Données du panel
-  Opérationnel                  Ouverture · Journée de travail · Fermeture · La tablette · Rédaction des SOP
+  Formation                     Accueil · Formations (continue) · Formation continue · Postes · Données du panel
+  Opérationnel                  Ouverture · Journée de travail · Fermeture · La tablette · Rédaction des SOP ·
+                                Compétences ↔ SOP · Compétences produit
   Médiathèque                   (inchangé)
   Documents                     (inchangé)
   ```
@@ -81,7 +88,7 @@ Décisions de Sam dans la conversation :
 - **Anciennes adresses** : `/suivi-franchise/` (la page des consultants seulement) et `/formation-candidats/` renvoient vers
   `/ouvertures/` au même écran (`#…` gardé, `?de=` gardé) ; `/suivi-franchise/app/`, `/suivi-franchise/formation/` et
   `/suivi-franchise/api/…` ne bougent pas. Un ancien favori de Formation vers un écran pré-ouverture (`#/rfcompetences`,
-  `#/rfpre`, `#/rfexamens`, `#/rfformations/pre…`) mène au même écran sous `/ouvertures/formation/`.
+  `#/rfpre`, `#/rfexamens`, `#/rfform`, `#/rfformations/pre…`, `#/rfformations/ouv…`) mène au même écran sous `/ouvertures/formation/`.
 - **Liens croisés** : une compétence qui cite un poste ou une SOP, une SOP qui cite une compétence : le lien ouvre l'autre
   portail au bon écran.
 - **Matrice et droits** : `ouvertures` ajouté à `ERPC_PORTAILS` dans `shared/src/erp_connexion.php` ET dans sa copie
