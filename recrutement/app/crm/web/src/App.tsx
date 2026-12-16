@@ -420,6 +420,9 @@ const ROUTE_VUE = ROUTE_INITIALE ? vueDeRoute(ROUTE_INITIALE) : null
 const routeSection = (page: string) => (ROUTE_INITIALE && ROUTE_INITIALE.page === page ? ROUTE_INITIALE.section : '')
 const routeId = (page: string) => (ROUTE_INITIALE && ROUTE_INITIALE.page === page ? ROUTE_INITIALE.id : '')
 
+/** Une fiche passée au Suivi franchisé ne se clôture pas « abouti » au CRM : le cockpit le pose à l'étape Ouverture. */
+const ABOUTI_AU_COCKPIT = 'Ce dossier est suivi dans le Suivi franchisé (cockpit) : « Parcours abouti » s’y pose à l’étape Ouverture. Ici, seulement « Arrêter » (avec ou sans e-mail).'
+
 export default function App() {
   const [s, setS] = useState<State>({
     // On arrive sur le Parcours : l'Accueil a été retiré (« il ne sert à
@@ -1739,9 +1742,13 @@ export default function App() {
     showFlash(true, `Fiche de ${nom} complétée${o ? ` — ${oppName(o)}` : !v.zone ? ' — emplacement en attente' : ''}. Elle est ouverte : appelez, puis validez l'étape.`)
     return null
   }
+  /** Fiche passée au Suivi franchisé (interrupteur allumé) : son parcours se termine au cockpit. */
+  const passeAuSuivi = (c?: Candidate | null) => !!(sfActif && c?.suiviFranchiseLe)
   const fermerParcours = () => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setRemiseDip(null); setRecommencer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
+    // Passée au Suivi franchisé : « Parcours abouti » se pose au cockpit, à l'étape Ouverture — ici, seulement « Arrêter ».
+    if (kind === 'abouti' && passeAuSuivi(cd)) { showFlash(false, ABOUTI_AU_COCKPIT); return }
     setClosureKind(kind)
     set({ showClosure: true, closureNote: '', closureReason: kind === 'abouti' ? 'Parcours abouti — boutique ouverte' : '' })
   }
@@ -2319,6 +2326,7 @@ export default function App() {
     }
     // Basculé, une fiche passée au Suivi franchisé : son dossier du cockpit s'arrête D'ABORD (rappels, e-mails d'étape et
     // application s'arrêtent avec lui). Le cockpit refuse ou se tait : rien n'est changé ici, le message le dit.
+    if (passeAuSuivi(c) && (closureKind === 'abouti' || isSuccessClosure(reason))) { showFlash(false, ABOUTI_AU_COCKPIT); return }
     if (closureKind === 'stop' && sfActif && c?.suiviFranchiseLe && c.id) {
       const rs = await statutSuivi(c.id, 'arrete', note ? `${reason} — ${note}` : reason)
       if (!rs.ok) { showFlash(false, rs.message); return }
@@ -3874,7 +3882,8 @@ export default function App() {
               onRamener={sfActif && w.suiviFranchiseLe ? undefined : ramenerEtape}
               onFormule={choisirFormule}
               onStop={() => ouvrirArret('stop')}
-              onCloturer={() => ouvrirArret('abouti')}
+              // Passée au Suivi franchisé : « Parcours abouti » se pose au cockpit (étape Ouverture), jamais ici.
+              onCloturer={sfActif && w.suiviFranchiseLe ? undefined : () => ouvrirArret('abouti')}
               bloque={[blockedByReq ? `${missingReq + missingReqMods} élément${missingReq + missingReqMods > 1 ? 's' : ''} requis manquant${missingReq + missingReqMods > 1 ? 's' : ''} à cette étape (documents ou questionnaire).` : '', bloqueFeuille].filter(Boolean).join(' ')}
               /* La feuille du parcours : les cases de l'étape consultée et son délai. */
               cases={casesEtape(w, wi)}
@@ -6166,7 +6175,7 @@ export default function App() {
               <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
               {/* Arrêter, ou le garder autrement : deux issues à la même
                   question (« on ne le fait plus avancer »). Une seule fenêtre. */}
-              {closureKind === 'stop' && closureStep === 'why' && (
+              {closureKind === 'stop' && closureStep === 'why' && !passeAuSuivi(cd) && (
                 <div role="tablist" style={{ display: 'flex', gap: 4, background: '#EDE7DE', borderRadius: 12, padding: 4, marginBottom: 16 }}>
                   {([['arreter', '■ Arrêter', 'Le dossier rejoint les « Arrêtés » du Parcours, avec son motif.'], ['garder', '↻ Le garder autrement', 'Pas de parcours actif pour l’instant, sans couper le lien.']] as const).map(([k, lbl, aide]) => (
                     <button key={k} role="tab" aria-selected={arretMode === k} onClick={() => setArretMode(k)} title={aide}
@@ -6203,7 +6212,7 @@ export default function App() {
                   <label style={{ display: 'block', fontSize: '12px', color: '#7A736A', marginBottom: 6 }}>{closureKind === 'abouti' ? 'Motif *' : "Motif d'arrêt *"}</label>
                   <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
                     <option value="">— Choisir un motif —</option>
-                    {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
+                    {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).filter((r) => !(passeAuSuivi(cd) && isSuccessClosure(r))).map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                 </>
               ) : (
