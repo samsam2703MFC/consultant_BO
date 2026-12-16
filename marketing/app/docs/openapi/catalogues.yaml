@@ -1783,6 +1783,7 @@ components:
         gammeBlocks: { type: [array, 'null'], maxItems: 8, uniqueItems: true, items: { type: integer }, description: 'v1.23 — Les blocs, gammes du webshop dans l''ordre du catalogue ; null : retour aux pages libres (les pages restent). Trop de pages : 422 CATALOGUE_PAGES_OVERFLOW.' }
         gammesOk: { type: array, items: { type: integer }, description: 'v1.23 — Les gammes validées dans l''assistant, parmi `gammeBlocks` (sinon 422).' }
         presentations: { type: object, additionalProperties: { oneOf: [{ $ref: '#/components/schemas/Presentation' }, { type: 'null' }] }, description: 'v1.23 — Par identifiant de gamme : la présentation propre au catalogue (images que le catalogue peut prendre) ; null = retirée ; une clé absente reste.' }
+        gammesSansPresentation: { type: array, items: { type: integer }, description: '16/12/2026 — Les gammes dont la présentation est retirée du catalogue, parmi `gammeBlocks` (sinon 422) : elles gardent leurs pages, sans présentation ni page libre de parité ; une gamme sans autre page ne paraît plus. [] remet toutes les présentations.' }
     GammeColor: { type: string, enum: ['#8D1D2C', '#78554B', '#B0792A', '#3F7A52', '#222222', '#7A736A', '#F2C9A0', '#EAE4DC'], description: 'v1.23 — La palette des gammes (sapin, brique, or, rubis, ardoise, Pop-Up, prune, olive, gris).' }
     PresentationText:
       type: object
@@ -1947,6 +1948,7 @@ components:
         brandPagesOwn: { type: array, items: { type: string, enum: [cover, page2, penultimate, back] }, description: 'v1.10 — Les pages de la marque que ce catalogue a à lui ; les autres suivent la charte publiée.' }
         gammeBlocks: { type: [array, 'null'], items: { type: integer }, description: 'v1.23 — Les blocs dans leur ordre ; null : pages libres.' }
         gammesOk: { type: array, items: { type: integer }, description: 'v1.23 — Les gammes validées dans l''assistant.' }
+        gammesSansPresentation: { type: array, items: { type: integer }, description: '16/12/2026 — Les gammes dont la présentation est retirée (16/12/2026).' }
         presentations: { type: object, additionalProperties: { $ref: '#/components/schemas/Presentation' }, description: 'v1.23 — Par identifiant de gamme, la présentation propre au catalogue.' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

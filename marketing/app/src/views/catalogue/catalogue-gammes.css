@@ -70,6 +70,22 @@ body.gp-dragging, body.gp-dragging * { cursor: grabbing !important; user-select:
 .gp-grp__pp, .gp-strip__pp, .gp-blk__pp, .gp-blk__cpp { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
 .gp-hole { width: 120px; height: 170px; border: 1.5px dashed #c9bfb2; border-radius: 6px; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 12px; padding: 10px; line-height: 1.5; }
 .gp-th { display: grid; justify-items: center; gap: 3px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: 10.5px; color: var(--muted); }
+/* Retirer des pages, toujours par 2 (16/12/2026) : le × au survol, la page choisie voilée, la barre de confirmation. */
+.gp-thw { position: relative; display: inline-grid; justify-items: center; }
+.gp-thw__x { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; min-width: 0; padding: 0; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--muted-2); font: inherit; font-size: 13px; line-height: 1; display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+.gp-thw:hover .gp-thw__x, .gp-thw__x:focus-visible, .gp-thw.is-out .gp-thw__x { opacity: 1; }
+.gp-thw__x:hover { border-color: var(--accent); color: var(--accent); }
+.gp-thw.is-out .gp-thw__x { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gp-thw.is-out .gp-mini { opacity: 0.35; outline: 2px solid var(--accent); outline-offset: 1px; }
+.gp-thw__lab { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 10.5px; color: var(--accent); pointer-events: none; }
+@media (hover: none) { .gp-thw__x { opacity: 1; } }
+.gp-ret { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; background: rgba(141, 29, 44, 0.05); }
+.gp-ret.is-odd { border-color: var(--line); background: #fff; }
+.gp-ret__t { flex: 1 1 320px; display: grid; gap: 2px; font-size: 12.5px; }
+.gp-ret__t b { font-weight: 600; }
+.gp-ret__t small { font-size: 11.5px; color: var(--muted-2); }
+.gp-sans { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 4px; font-size: 12px; color: var(--muted-2); }
+.gp-sans > span { display: inline-flex; align-items: center; gap: 6px; }
 .gp-mini { display: block; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(40, 30, 20, 0.16); border-radius: 2px; }
 .gp-mini > span { display: block; }
 .gp-mini--blank { background: rgba(255, 255, 255, 0.5); box-shadow: none; border: 1px dashed #c9bfb2; }
