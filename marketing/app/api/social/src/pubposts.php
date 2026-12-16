@@ -219,10 +219,20 @@ function socPpOptions(string $shop, array $session, mixed $jours): array
         $n = (int) ($o['n'] ?? 0);
         if ($n < 1) { continue; }
         $options[] = ['n' => $n, 'nom' => (string) ($o['nom'] ?? ''), 'montant' => round((float) ($o['montre'] ?? 0), 2), 'jours' => (int) ($o['jours'] ?? 0),
-            'rayon' => (int) ($o['rayon'] ?? 0), 'portee' => $n > 1 && $ferme === null ? socPpPortee($s, (float) ($o['reel'] ?? 0), (int) ($o['jours'] ?? 0), (int) ($o['rayon'] ?? 0)) : null];
+            'rayon' => (int) ($o['rayon'] ?? 0), 'parJour' => round((float) ($o['par_jour'] ?? 0), 2),
+            'portee' => $n > 1 && $ferme === null ? socPpPortee($s, (float) ($o['reel'] ?? 0), (int) ($o['jours'] ?? 0), (int) ($o['rayon'] ?? 0)) : null];
     }
     $b = (array) ($d['budget'] ?? []);
-    return ['options' => $options, 'conseil' => $ferme === null ? (int) ($d['conseil'] ?? 1) : 1, 'ouvert' => $ferme === null, 'raison' => $ferme,
+    // 12/12/2026 : en euros payés à Meta, montant par jour × durée, à part du budget IA (maquette consultant_BO
+    // panel/docs/maquettes/pub-euros-meta). La grille dit à l'écran les montants, les durées et la pub du mois de la boutique.
+    $g = is_array($d['grille'] ?? null) ? $d['grille'] : null;
+    $mois = (array) ($g['mois'] ?? []);
+    $grille = $g === null ? null : ['montants' => array_map('floatval', (array) ($g['montants'] ?? [])), 'durees' => array_map('intval', (array) ($g['durees'] ?? [])),
+        'joursMax' => (int) ($g['jours_max'] ?? 7), 'jourMax' => round((float) ($g['jour_max'] ?? 0), 2), 'rayon' => (int) ($g['rayon'] ?? 0),
+        'conseil' => ['parJour' => round((float) ($g['conseil']['par_jour'] ?? 0), 2), 'jours' => (int) ($g['conseil']['jours'] ?? 0)],
+        'mois' => ['mois' => (string) ($mois['mois'] ?? date('Y-m')), 'plafond' => round((float) ($mois['plafond'] ?? 0), 2), 'engage' => round((float) ($mois['engage'] ?? 0), 2),
+            'reste' => round((float) ($mois['reste'] ?? 0), 2), 'posts' => (int) ($mois['posts'] ?? 0)]];
+    return ['options' => $options, 'conseil' => $ferme === null ? (int) ($d['conseil'] ?? 1) : 1, 'ouvert' => $ferme === null, 'raison' => $ferme, 'grille' => $grille,
         'budget' => ['mois' => (string) ($b['mois'] ?? date('Y-m')), 'montant' => round((float) ($b['budget'] ?? 0), 2), 'depense' => round((float) ($b['depense'] ?? 0), 2),
             'pct' => (int) ($b['pct'] ?? 0), 'epuise' => !empty($b['epuise'])]];
 }
@@ -267,7 +277,7 @@ function socPpEuros(float $v): string
 /** Engage la pub chez Troop (avant d'enregistrer le post) et la garde ici. */
 function socPpEngager(string $shop, string $postId, string $titre, array $pub, array $session): void
 {
-    socPpTroop('pub_engager', $shop, ['ref' => socPpRef($postId), 'montre' => $pub['montre'],
+    socPpTroop('pub_engager', $shop, ['ref' => socPpRef($postId), 'montre' => $pub['montre'], 'n' => $pub['n'],
         'libelle' => mb_substr('« ' . $titre . ' » · ' . $pub['nom'] . ', ' . $pub['jours'] . ' j', 0, 200)]);
     $now = date('Y-m-d H:i:s');
     Db::exec('INSERT INTO mar_sa_pub_post (post_id, shop_id, option_n, nom, montre, reel, jours, rayon, statut, par, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',

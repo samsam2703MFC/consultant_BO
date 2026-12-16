@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Le budget d'un dark post, en euros payés à Meta</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement : le bas du tiroir d'un post posé (Assistant IA › Community manager › calendrier). */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink,#232220)}
+  .tiroir{width:640px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;display:flex;flex-direction:column}
+  .tiroir header{display:flex;justify-content:space-between;align-items:baseline;padding:20px 24px 12px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .tiroir header b{font-weight:400;font-size:18px}.tiroir header span{font-size:12px;color:var(--muted,#7A7068)}
+  .corps{padding:16px 24px}
+  .coupe{font-size:11.5px;color:var(--muted,#7A7068);text-align:center;margin:0 0 14px;letter-spacing:.04em}
+  .sec{margin-bottom:16px}.sec h4{margin:0 0 6px;font-weight:400;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#7A7068)}
+  .ipv-ch{margin-bottom:12px}
+  .lab{font-size:12px;color:var(--muted,#7A7068);margin:10px 0 6px}
+  .cases{display:flex;gap:6px;flex-wrap:wrap}
+  .cases span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:7px 0;width:62px;min-height:44px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;text-align:center;font-size:13px;background:#fff}
+  .cases span.on{border-color:var(--accent,#8D1D2C);color:var(--accent,#8D1D2C);background:rgba(141,29,44,.05)}
+  .cases span.off{color:#BDB6AE;border-style:dashed}
+  .cases small{display:block;font-size:10.5px;color:var(--muted,#7A7068)}
+  .cases span.on small{color:var(--accent,#8D1D2C)}
+  .total{margin-top:12px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);padding-top:10px;display:flex;justify-content:space-between;align-items:baseline;font-size:13px}
+  .total b{font-weight:500;font-size:16px}
+  .total small{display:block;color:var(--muted,#7A7068);font-size:11.5px;margin-top:2px}
+  .mois{margin-top:12px;font-size:12.5px}
+  .mois .barre{height:4px;border-radius:2px;background:#EEE9E2;margin:6px 0 4px;position:relative;overflow:hidden}
+  .mois .barre i{position:absolute;left:0;top:0;bottom:0;background:var(--ink,#232220);border-radius:2px}
+  .mois .barre i.ce{background:var(--accent,#8D1D2C);opacity:.55}
+  .mois small{color:var(--muted,#7A7068);font-size:11.5px;line-height:1.45;display:block}
+  .regle{font-size:11.5px;color:var(--muted,#7A7068);line-height:1.45;margin:10px 0 0}
+  footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 24px;border-top:1px solid var(--color-border-tertiary,#E6E0D8)}
+  footer p{font-size:11.5px;color:var(--muted,#7A7068);margin:0;max-width:200px;line-height:1.4}
+  footer .b{display:flex;gap:8px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="tiroir">
+  <header><b>Le post du mardi 15 décembre</b><span>les règles du réseau s’appliquent</span></header>
+  <div class="corps">
+    <p class="coupe">… modèle, produit, promotion, texte, visuel (inchangés) …</p>
+    <div class="sec">
+      <h4>Quand et où</h4>
+      <div style="font-size:13px">mar. 15/12 · 11:00 · Facebook</div>
+    </div>
+    <div class="sec ipv-pub">
+      <h4>Post ou dark post</h4>
+      <div class="ipv-ch">
+        <button type="button">Post<small>sur votre Page et Instagram</small></button>
+        <button type="button" class="on">Dark post<small>une publicité seule, pas sur le mur</small></button>
+      </div>
+
+      <div class="lab">Par jour, payé à Meta</div>
+      <div class="cases">
+        <span>1 €</span><span>2 €</span><span class="on">3 €<small>conseillé</small></span><span>4 €</span><span>5 €</span>
+      </div>
+
+      <div class="lab">Pendant</div>
+      <div class="cases">
+        <span>3 jours</span><span class="on">5 jours</span><span class="off" title="La promotion finit le 20 décembre">7 jours</span>
+      </div>
+
+      <div class="total">
+        <div>3 € × 5 jours<small>du 15 au 19 décembre · 8 km autour du magasin · environ 3 100 personnes</small></div>
+        <b>15 €</b>
+      </div>
+
+      <div class="mois">
+        Budget pub de décembre : <b style="font-weight:500">reste 150 € sur 200 €</b>
+        <div class="barre"><i style="width:17.5%"></i><i class="ce" style="left:17.5%;width:7.5%"></i></div>
+        <small>35 € déjà engagés (3 dark posts), 15 € avec celui-ci. Plafonds du réseau : 5 € par jour et par post, 200&nbsp;€ par mois.</small>
+      </div>
+      <p class="regle">Euros payés à Meta, à part du budget IA. Diffusé par le compte publicitaire du réseau, à l’heure du post ; s’il ne part pas, le montant revient.</p>
+    </div>
+  </div>
+  <footer>
+    <p>Rien ne part ici : le post va au calendrier ; il est programmé avec les autres.</p>
+    <div class="b"><button class="db-btn">Retirer du calendrier</button><button class="db-btn">Annuler</button><button class="db-btn prim">Mettre au 15 décembre</button></div>
+  </footer>
+</div>
+</body>
+</html>

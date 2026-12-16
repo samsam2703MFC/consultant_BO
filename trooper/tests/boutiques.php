@@ -228,35 +228,58 @@ $rg2 = tr_btq_reglages('atelier-by');
 tr_reglage_ecrire('boutique.budget_mois', null); tr_reglage_ecrire('boutique.coef', null);
 ok('mise à jour : l\'ancien défaut enregistré passe à 500 / 5, un montant choisi reste', $rg['affiche'] == 500.0 && $rg['coef'] == 5.0 && $rg2['affiche'] == 150.0 && $rg2['coef'] == 2.0, json_encode([$rg, $rg2]));
 
-echo "La pub des posts et la rédaction de « Avec Trooper » (même budget)\n";
+echo "La pub des posts, en euros payés à Meta (12/12/2026 : son budget à part), et la rédaction de « Avec Trooper »\n";
 $halle = ['id' => '7', 'nom' => 'Halle', 'ville' => 'Halle'];
-$reste = 100.0; $sem = $reste / max(1, (int) ceil(((int) date('t') - (int) date('j') + 1) / 7));
-[$c, $pb] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 5]);
+[$c, $pb] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 7]);
 $o = array_column($pb['options'] ?? [], null, 'n');
-$m2 = floor($sem * 0.5 * 5 / 5) * 5; $m3 = floor($sem * 5 / 5) * 5;
-ok('trois budgets calculés : sans pub, la moitié d\'une semaine du reste, la semaine ; arrondis à 5 €, réel = montré ÷ 5', $c === 200
-    && ($o[1]['montre'] ?? -1) == 0 && ($o[2]['montre'] ?? 0) == $m2 && ($o[3]['montre'] ?? 0) == $m3 && ($o[2]['reel'] ?? 0) == round($m2 / 5, 2)
-    && ($o[2]['jours'] ?? 0) === 3 && ($o[3]['jours'] ?? 0) === 5 && ($o[2]['rayon'] ?? 0) === 8 && ($o[3]['rayon'] ?? 0) === 15 && ($pb['conseil'] ?? 0) === 2, json_encode($pb, JSON_UNESCAPED_UNICODE));
-[$c, $e1] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1', 'montre' => $m2, 'libelle' => 'Pub · Bûche Chocolat']);
-ok('la pub engagée compte dans le budget du mois (montré)', $c === 200 && ($e1['reel'] ?? 0) == round($m2 / 5, 2) && abs(($e1['budget']['depense'] ?? 0) - $m2) < 0.01, json_encode($e1, JSON_UNESCAPED_UNICODE));
-[$c, $e2] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1', 'montre' => $m2]);
-ok('la même référence ne se paie pas deux fois', $c === 200 && !empty($e2['deja']) && abs(($e2['budget']['depense'] ?? 0) - $m2) < 0.01);
-[$c, $e3] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-2', 'montre' => 600]);
-ok('au-delà de ce qui reste : 402, en mots', $c === 402 && str_contains((string) ($e3['erreur'] ?? ''), 'budget du mois'), json_encode($e3, JSON_UNESCAPED_UNICODE));
-[$c, $pb2] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 1]);
-ok('les jours suivent la fin de la promotion ; le reste diminue', $c === 200 && array_sum(array_column(array_slice($pb2['options'], 1), 'jours')) === count($pb2['options']) - 1
-    && ($pb2['options'][1]['montre'] ?? 0) <= $m2, json_encode($pb2, JSON_UNESCAPED_UNICODE));
+ok('montant par jour × durée : 1 à 5 € × 3, 5, 7 jours, en euros payés à Meta (montré = réel = le total)', $c === 200 && count($o) === 16
+    && ($o[1]['montre'] ?? -1) == 0 && ($o[30005]['montre'] ?? 0) == 15.0 && ($o[30005]['reel'] ?? 0) == 15.0 && ($o[30005]['jours'] ?? 0) === 5
+    && ($o[30005]['par_jour'] ?? 0) == 3.0 && ($o[30005]['rayon'] ?? 0) === 8 && ($o[50007]['montre'] ?? 0) == 35.0 && ($o[10003]['nom'] ?? '') === '1 € × 3 jours'
+    && max(array_column($pb['options'], 'par_jour')) == 5.0, json_encode($pb, JSON_UNESCAPED_UNICODE));
+ok('le conseil du réseau (3 € × 5 jours) et la grille pour l\'écran : montants, durées, mois (200 €)', ($pb['conseil'] ?? 0) === 30005
+    && ($pb['grille']['montants'] ?? []) == [1, 2, 3, 4, 5] && ($pb['grille']['durees'] ?? []) == [3, 5, 7] && ($pb['grille']['mois']['plafond'] ?? 0) == 200.0
+    && ($pb['grille']['mois']['reste'] ?? 0) == 200.0 && ($pb['grille']['jours_max'] ?? 0) === 7, json_encode($pb['grille'] ?? null, JSON_UNESCAPED_UNICODE));
+[$c, $pbj] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 4]);
+[$c2, $pbk] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 2]);
+ok('les durées suivent la fin de la promotion ; si aucune ne tient, la durée qui reste', $c === 200 && array_unique(array_column(array_slice($pbj['options'], 1), 'jours')) == [3]
+    && ($pbj['conseil'] ?? 0) === 30003 && $c2 === 200 && array_unique(array_column(array_slice($pbk['options'], 1), 'jours')) == [2], json_encode([$pbj['conseil'] ?? null, $pbk['options'] ?? null]));
+$avant = tr_btq_budget('atelier-by', '7')['depense'];
+[$c, $e1] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1', 'montre' => 15, 'n' => 30005, 'libelle' => 'Pub · Bûche Chocolat']);
+ok('la pub engagée compte au budget pub du mois, en euros réels, pas au budget IA', $c === 200 && ($e1['reel'] ?? 0) == 15.0 && ($e1['pub']['engage'] ?? 0) == 15.0
+    && ($e1['pub']['reste'] ?? 0) == 185.0 && ($e1['pub']['posts'] ?? 0) === 1 && abs(($e1['budget']['depense'] ?? -1) - $avant) < 0.01, json_encode($e1, JSON_UNESCAPED_UNICODE));
+[$c, $e2] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1', 'montre' => 15, 'n' => 30005]);
+ok('la même référence ne se paie pas deux fois', $c === 200 && !empty($e2['deja']) && ($e2['pub']['engage'] ?? 0) == 15.0);
+[$c, $e5] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-5', 'montre' => 18, 'n' => 60003]);
+ok('au-delà de 5 € par jour (le plafond du réseau) : 422, en mots, rien n\'est engagé', $c === 422 && str_contains((string) ($e5['erreur'] ?? ''), '5 € par jour')
+    && tr_btq_pub_mois('atelier-by', '7')['engage'] == 15.0, json_encode($e5, JSON_UNESCAPED_UNICODE));
+[$c, $e3] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-2', 'montre' => 186]);
+ok('au-delà de ce qui reste du mois (185 €) : 402, en mots', $c === 402 && str_contains((string) ($e3['erreur'] ?? ''), 'budget pub du mois'), json_encode($e3, JSON_UNESCAPED_UNICODE));
 [$c, $cs] = btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'tr-textes-1', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 4000, 'output_tokens' => 1500]]);
 $apres = (float) ($cs['budget']['depense'] ?? 0);
 btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'tr-textes-1', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 4000, 'output_tokens' => 1500]]);
-ok('les textes de « Avec Trooper » comptent aussi (au prix de Troop, une fois par appel)', $c === 200 && $apres > $m2 && abs(tr_btq_budget('atelier-by', '7')['depense'] - $apres) < 0.01, json_encode($cs));
+ok('les textes de « Avec Trooper » comptent au budget IA (au prix de Troop, une fois par appel)', $c === 200 && $apres > $avant && abs(tr_btq_budget('atelier-by', '7')['depense'] - $apres) < 0.01, json_encode($cs));
 [$c, $l] = btq(['op' => 'pub_liberer', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-1']);
-ok('une pub qui ne part pas est rendue au budget', $c === 200 && !empty($l['rendu']) && abs(($l['budget']['depense'] ?? 0) - ($apres - $m2)) < 0.02, json_encode($l));
-$bo = array_values(array_filter(tr_btq_budgets_du_mois(), fn($x) => $x['boutique'] === '7'))[0] ?? [];
-ok('le back office voit la boutique qui n\'a fait que de la pub, pub et rédaction à part', ($bo['nom'] ?? '') === 'Halle' && ($bo['reel_pub'] ?? -1) == 0.0 && ($bo['reel_ia'] ?? 0) > 0, json_encode($bo));
-[, $e4] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-3', 'montre' => 495]);
+ok('une pub qui ne part pas revient au budget pub du mois', $c === 200 && !empty($l['rendu']) && ($l['pub']['engage'] ?? -1) == 0.0 && ($l['pub']['rendu'] ?? 0) == 15.0
+    && abs(($l['budget']['depense'] ?? 0) - $apres) < 0.02, json_encode($l));
+// Une pub d'avant le 12/12/2026 (genre `pub`, au coefficient) reste au budget IA, et se rend comme avant.
+tr_q("INSERT INTO ai_tro_btq_depenses (client, boutique, nom, ref, genre, libelle, reel, statut, cree, maj) VALUES ('atelier-by', '7', 'Halle', 'post-ancien', 'pub', '', 3, 'engage', ?, ?)", [tr_maintenant(), tr_maintenant()]);
+$avecAncienne = tr_btq_budget('atelier-by', '7')['depense'];
+[$c, $l2] = btq(['op' => 'pub_liberer', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-ancien']);
+ok('une pub d\'avant (au budget IA) y compte encore, et se rend', abs($avecAncienne - $apres - 15) < 0.02 && $c === 200 && !empty($l2['rendu']) && abs(($l2['budget']['depense'] ?? 0) - $apres) < 0.02, json_encode([$avecAncienne, $apres, $l2]));
+$bo = array_values(array_filter(tr_btq_pub_du_mois(), fn($x) => $x['boutique'] === '7'))[0] ?? [];
+ok('le back office voit la pub du mois de la boutique : engagé, reste, rendu', ($bo['nom'] ?? '') === 'Halle' && ($bo['plafond'] ?? 0) == 200.0 && ($bo['rendu'] ?? 0) == 15.0, json_encode($bo));
+[, $e4] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-3', 'montre' => 190]);
 [$c, $pb3] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 7]);
-ok('budget presque vide : seulement « sans pub », conseillé', $c === 200 && count($pb3['options'] ?? []) === 1 && ($pb3['conseil'] ?? 0) === 1, json_encode([$e4, $pb3], JSON_UNESCAPED_UNICODE));
+ok('il reste 10 € : seules les options qui tiennent (jusqu\'à 10 €), le conseil : la plus grosse option dans ses bornes (2 € × 5 jours)', $c === 200 && max(array_column($pb3['options'], 'montre')) <= 10.0
+    && count($pb3['options']) > 1 && ($pb3['conseil'] ?? 0) === 20005, json_encode([$e4, $pb3['conseil'] ?? null, array_column($pb3['options'], 'montre')], JSON_UNESCAPED_UNICODE));
+tr_reglage_ecrire('pub.jour_max', '2'); tr_reglage_ecrire('pub.montants', '0.5, 1, 2, 3');
+[$c, $pb4] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 7]);
+tr_reglage_ecrire('pub.mois_max', '0');
+[$c5, $pb5] = btq(['op' => 'pub_budgets', 'client' => 'atelier-by', 'boutique' => $halle, 'jours_max' => 7]);
+[$c6, $e6] = btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $halle, 'ref' => 'post-tr-6', 'montre' => 3]);
+foreach (['jour_max', 'montants', 'mois_max'] as $k) tr_reglage_ecrire("pub.$k", null);
+ok('les réglages du réseau : un montant sous 1 € ou au-dessus du plafond par jour n\'est pas proposé ; 0 par mois ferme la pub', $c === 200 && ($pb4['grille']['montants'] ?? []) == [1, 2]
+    && $c5 === 200 && count($pb5['options'] ?? []) === 1 && ($pb5['conseil'] ?? 0) === 1 && $c6 === 402, json_encode([$pb4['grille'] ?? null, $e6], JSON_UNESCAPED_UNICODE));
 [$c, $bud] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $halle]);
 ok('le budget se lit seul, montré (jamais le coefficient)', $c === 200 && isset($bud['budget']['depense']) && !isset($bud['budget']['coef']) && !isset($bud['budget']['reel_depense']));
 // Les questions posées aux agents dans le dashboard du magasin (l'Assistant IA, 05/12/2026) : le même budget, et le détail par usage.
@@ -264,12 +287,12 @@ $wavre = ['id' => '9', 'nom' => 'Wavre', 'ville' => 'Wavre'];
 [$c, $q1] = btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'assistant:731', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 20000, 'output_tokens' => 2000], 'libelle' => 'Assistant IA · Acheteur']);
 btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'assistant:731', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 20000, 'output_tokens' => 2000]]);
 btq(['op' => 'conso', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'tr-textes-9', 'modele' => 'claude-opus-5-5', 'usage' => ['input_tokens' => 4000, 'output_tokens' => 1500]]);
-btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'post-w-1', 'montre' => 40]);
+btq(['op' => 'pub_engager', 'client' => 'atelier-by', 'boutique' => $wavre, 'ref' => 'post-w-1', 'montre' => 20, 'n' => 40005]);
 [$c2, $bd] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $wavre, 'detail' => true]);
 $dt = $bd['budget']['detail'] ?? [];
 ok('une question aux agents compte dans le budget de la boutique, une fois par référence', $c === 200 && ($q1['budget']['depense'] ?? 0) > 0
     && abs(($dt['questions'] ?? 0) - ($q1['budget']['depense'] ?? -1)) < 0.02, json_encode([$q1, $bd], JSON_UNESCAPED_UNICODE));
-ok('le détail par usage, montré : questions, textes, publicité ; leur somme est la dépense', $c2 === 200 && ($dt['questions'] ?? 0) > 0 && ($dt['textes'] ?? 0) > 0 && ($dt['pub'] ?? 0) == 40.0
+ok('le détail par usage, montré : questions, textes (la pub payée à Meta n\'y est plus) ; leur somme est la dépense', $c2 === 200 && ($dt['questions'] ?? 0) > 0 && ($dt['textes'] ?? 0) > 0 && ($dt['pub'] ?? -1) == 0.0
     && abs(array_sum($dt) - ($bd['budget']['depense'] ?? -1)) < 0.05 && !isset($bd['budget']['coef']) && !isset($bd['budget']['reel_depense']), json_encode($bd, JSON_UNESCAPED_UNICODE));
 [, $bs] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $wavre]);
 ok('sans le demander, pas de détail (le module Social garde sa réponse)', !isset($bs['budget']['detail']));

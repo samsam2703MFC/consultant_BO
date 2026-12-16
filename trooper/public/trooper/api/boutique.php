@@ -24,9 +24,10 @@
 // La voix et l'écoute sont payées au budget de la boutique (09/12/2026) ; budget épuisé : 402, type budget.
 // Le budget du mois de la boutique (500 € montrés, 100 € réels : ses conversations, la pub de ses posts, « Avec Trooper ») :
 //   POST {op: budget, client, boutique}                       → {budget}
-//   POST {op: pub_budgets, client, boutique, jours_max}       → {options [{n, nom, montre, reel, jours, rayon}], conseil, budget}
-//   POST {op: pub_engager, client, boutique, ref, montre, libelle} → {reel, budget} ; 402 si le budget ne la couvre pas
-//   POST {op: pub_liberer, client, boutique, ref}             → {rendu, budget}
+//   POST {op: pub_budgets, client, boutique, jours_max}       → {options [{n, nom, montre, reel, jours, rayon, par_jour}], conseil, budget, grille}
+//        (12/12/2026 : en euros payés à Meta, montant par jour × durée, à part du budget IA ; `grille` : montants, durées, mois)
+//   POST {op: pub_engager, client, boutique, ref, montre, n?, libelle} → {reel, budget, pub} ; 402 si le budget pub du mois ne la couvre pas
+//   POST {op: pub_liberer, client, boutique, ref}             → {rendu, budget, pub}
 //   POST {op: conso, client, boutique, ref, modele, usage}    → {budget} (la rédaction de « Avec Trooper »)
 // L'équipe d'une boutique (04/12/2026, src/equipe_boutique.php), appelée par le dashboard du magasin :
 //   POST {op: equipe, client, boutique {id, nom, autres}} → {agents: [{id, nom, portee, humeur, phrase, portrait, questions}]}
