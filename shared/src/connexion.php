@@ -67,6 +67,16 @@ function connexionPage(): string
     return '';
 }
 
+/**
+ * L'origine de la page de connexion (« https://atelierby.be »), rendue par /acces/moi (16/12/2026) : c'est sur cet hôte
+ * que le lien du SMS ouvre la session erp_s, un cookie de l'hôte. Une page du siège ouverte par l'adresse IP du serveur
+ * (garde.js) et la page de connexion (connexion.js) y passent au lieu de redemander la connexion. '' : inconnue.
+ */
+function connexionOrigine(): string
+{
+    return preg_match('#^(https?://[^/\s"\'<>]+)/#i', connexionPage(), $m) ? strtolower($m[1]) : '';
+}
+
 /** Le texte FIXE du SMS (spec). */
 function connexionTexteSms(string $code, string $lien): string
 {

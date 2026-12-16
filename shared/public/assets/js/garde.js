@@ -9,6 +9,10 @@
  * - une page du siège (data-siege="1" : le cockpit, les visites, le marketing…) renvoie un franchisé à son dashboard ;
  * - connexion commune (12/12/2026) : une page du siège sans identité du siège part vers la connexion ; data-portail
  *   (formation, commercial ; défaut pilotage) doit être coché pour le compte connecté par téléphone ;
+ * - une connexion pour tous les portails (16/12/2026, Sam : « je me connecte une fois, ensuite ça se fait de façon
+ *   automatique ») : la session est un cookie de l'hôte, ouverte sur celui du lien du SMS (`origine` de /acces/moi,
+ *   ex. atelierby.be). Une page du siège ouverte par l'adresse IP du serveur, sans session sur l'IP, passe sur cet hôte
+ *   (même chemin) au lieu de redemander la connexion : la session y est déjà, ou la connexion s'y fait une fois ;
  * - window.ACCES dit qui est connecté (role « siege » ou « franchise », nom, magasins) ; window.ACCES_PRET est une
  *   promesse rendue quand la page s'affiche (ACCES, ou null sans réseau), jamais quand elle repart ailleurs : une page
  *   qui l'attend ne lit rien sur un magasin qui n'est pas celui de la session (/production, 05/12/2026) ;
@@ -30,6 +34,16 @@
   var aCote = new URL('../../', moi ? moi.src : location.href).href;
   // Le cockpit : son adresse rendue par l'API, sinon à côté du script.
   function cockpit(j, chemin) { var c = aCote; try { if (j && j.cockpit) { c = new URL(j.cockpit, location.href).href; } } catch (e) { /* adresse illisible : à côté */ } return new URL(chemin, c).href; }
+  /** L'hôte est-il une adresse IP (IPv4, ou IPv6 entre crochets) ? */
+  function estIp(h) { return /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || /^\[.*\]$/.test(h); }
+  /** Passe la page sur l'hôte de la connexion (`origine` de /acces/moi) quand elle est ouverte par une adresse IP : vrai si elle part. */
+  function versOrigine(j) {
+    var o = '';
+    try { o = j && j.origine ? new URL(j.origine).origin : ''; } catch (e) { return false; }
+    if (!o || local || !estIp(location.hostname) || o === location.origin || estIp(new URL(o).hostname)) { return false; }
+    location.replace(o + location.pathname + location.search + location.hash);
+    return true;
+  }
   var racine = document.documentElement;
   racine.style.visibility = 'hidden';
   function montrer() { racine.style.visibility = ''; }
@@ -49,12 +63,14 @@
     .then(function (x) {
       var j = x.j || {};
       if (x.code === 503) { message(j.message || 'Le serveur ne répond pas. Réessayez dans un instant.'); pret(null); return; }
-      if (!j.connecte) { location.replace(cockpit(j, 'connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
       // La connexion commune (12/12/2026, src/connexion.php) : une page du siège demande une identité du siège dès que la
       // matrice des accès a un administrateur (`siege` faux) ; son portail (data-portail, sinon « pilotage ») doit être
       // permis au compte connecté par téléphone, sinon le choix du portail.
       var pageSiege = moi && moi.getAttribute('data-siege') === '1';
-      if (pageSiege && j.siege === false && j.role !== 'franchise') { location.replace(cockpit(j, 'connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
+      var sansSession = !j.connecte || (pageSiege && j.siege === false && j.role !== 'franchise');
+      // Ouverte par l'adresse IP du serveur, une page du siège sans session passe sur l'hôte de la connexion (16/12/2026).
+      if (sansSession && pageSiege && versOrigine(j)) { return; }
+      if (sansSession) { location.replace(cockpit(j, 'connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
       var portail = moi && (moi.getAttribute('data-portail') || (pageSiege ? 'pilotage' : ''));
       if (portail && j.compte && (j.compte.portails || []).indexOf(portail) < 0) { location.replace(cockpit(j, 'connexion/') + '?choix=1'); return; }
       window.ACCES = j;
