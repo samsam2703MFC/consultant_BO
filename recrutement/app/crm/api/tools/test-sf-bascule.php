@@ -281,6 +281,9 @@ $r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_
 [$c, $j] = http('PUT', "$api/suivi-franchise/bascule", $admin, ['actif' => true]);
 ok('allumage, cockpit prêt : accepté, avec le bilan du rattrapage', $c === 200 && ($j['ok'] ?? null) === true && ($j['actif'] ?? null) === true
    && is_int($j['rattrapage']['passes'] ?? null) && is_int($j['rattrapage']['echecs'] ?? null), "$c " . json_encode($j));
+// La base de cette entrée n'a pas les colonnes que lit le rattrapage (closed, stage_idx…) : il lève, l'allumage tient.
+ok('allumage, rattrapage qui lève : rattrapage.erreur dite, l’allumage tient', str_contains((string) ($j['rattrapage']['erreur'] ?? ''), 'rattrapage')
+   && ($reg()['sf_apps_cockpit'] ?? '') === '1', "$c " . json_encode($j, JSON_UNESCAPED_UNICODE));
 ok('allumage : sf_apps_cockpit = 1', ($reg()['sf_apps_cockpit'] ?? '') === '1');
 $a = $audits();
 ok('allumage : audit sf_bascule, par l’administrateur', count($a) === 1 && $a[0]['action'] === 'sf_bascule' && ($a[0]['detail']['actif'] ?? null) === true && $a[0]['par'] === 'Sam Admin', json_encode($a));
@@ -795,7 +798,7 @@ foreach ([[61, 'Éva Effacée', 'eva@test.be', 2, '2026-12-15 10:00:00'], [62, '
           [63, 'Gina Muette', 'gina@test.be', 2, '2026-12-15 10:00:00'], [64, 'Hugo Recommence', 'hugo@test.be', 2, '2026-12-15 10:00:00'],
           [65, 'Iris Remise', 'iris@test.be', 2, '2026-12-15 10:00:00'], [66, 'Jules Renomme', 'jules@test.be', 2, '2026-12-15 10:00:00'],
           [67, 'Karim Pas Passé', 'karim@test.be', 1, null], [68, 'Léa Éteint', 'lea@test.be', 2, '2026-12-15 10:00:00'],
-          [69, 'Mila Sans Marque', 'mila@test.be', 2, null]] as $f) {
+          [69, 'Mila Sans Marque', 'mila@test.be', 3, null]] as $f) {
     $fiche->execute($f);
     $DB->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, status) VALUES (?, 'sortant', 'note', 'Note', 'envoye')")->execute([$f[1]]);
     $DB->prepare('INSERT INTO crm_cdn_projets (prospect) VALUES (?)')->execute([$f[1]]);
@@ -830,7 +833,7 @@ $r = $appel('candidat_effacement', ['gina@test.be', '', true], $base);
 ok('effacement basculé, cockpit 503 : refusé, la fiche reste', ($r['error'] ?? '') === 'suivi_franchise_injoignable' && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 63') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 poser_etat($etatAvant);
 $r = $appel('candidat_effacement', ['mila@test.be', '', true], $mort);
-ok('effacement basculé, fiche SANS la marque, cockpit arrêté : refusé, la fiche reste', ($r['error'] ?? '') === 'suivi_franchise_injoignable'
+ok('effacement basculé, fiche au-delà de la Signature SANS la marque, cockpit arrêté : refusé, la fiche reste', ($r['error'] ?? '') === 'suivi_franchise_injoignable'
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 69') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 $n = count(recues());
 $r = $appel('candidat_effacement', ['mila@test.be', '', false], $base);
@@ -881,13 +884,18 @@ $r = $appel('candidat_renommer', ['Jules Renomme', 'Jules Nouveau', 'Jules', 'No
 ok('renommage basculé, cockpit 200 : renommé au CRM', ($r['ok'] ?? null) === true && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 66 AND name = 'Jules Nouveau'") === 1
    && $existe("SELECT COUNT(*) FROM crm_messages WHERE prospect = 'Jules Nouveau'") === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('renommage basculé : la formation n’est plus renommée par le CRM', $existe("SELECT COUNT(*) FROM crm_fmt_suivis WHERE prospect = 'Jules Renomme'") === 1, json_encode($demandes($n)));
-$r = $appel('candidat_renommer', ['Karim Pas Passé', 'Karim Bis', 'Karim', 'Bis'], $mort);
-ok('renommage basculé d’une fiche sans la marque, cockpit arrêté : refusé, nom inchangé', ($r['error'] ?? '') === 'suivi_franchise_injoignable'
-   && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 67 AND name = 'Karim Pas Passé'") === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 $n = count(recues());
-$r = $appel('candidat_renommer', ['Karim Pas Passé', 'Karim Bis', 'Karim', 'Bis'], $base);
-ok('renommage basculé d’une fiche sans la marque, cockpit 404 : PUT demandé, renommé au CRM', ($r['ok'] ?? null) === true && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 67 AND name = 'Karim Bis'") === 1
-   && $demandes($n) === ['PUT dossiers/67 {"nom":"Karim Bis"}'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
+$r = $appel('candidat_renommer', ['Karim Pas Passé', 'Karim Bis', 'Karim', 'Bis'], $mort);
+ok('renommage basculé d’une fiche pas signée, cockpit arrêté : renommée, rien demandé', ($r['ok'] ?? null) === true
+   && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 67 AND name = 'Karim Bis'") === 1 && $demandes($n) === [], json_encode($r, JSON_UNESCAPED_UNICODE));
+$DB->exec('UPDATE crm_candidates SET stage_idx = 3 WHERE id = 67');   // au-delà de la Signature, sans la marque (un dossier repris)
+$r = $appel('candidat_renommer', ['Karim Bis', 'Karim Ter', 'Karim', 'Ter'], $mort);
+ok('renommage basculé d’une fiche au-delà de la Signature sans la marque, cockpit arrêté : refusé, nom inchangé', ($r['error'] ?? '') === 'suivi_franchise_injoignable'
+   && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 67 AND name = 'Karim Bis'") === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+$n = count(recues());
+$r = $appel('candidat_renommer', ['Karim Bis', 'Karim Ter', 'Karim', 'Ter'], $base);
+ok('renommage basculé d’une fiche signée sans la marque, cockpit 404 : PUT demandé, renommée', ($r['ok'] ?? null) === true && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 67 AND name = 'Karim Ter'") === 1
+   && $demandes($n) === ['PUT dossiers/67 {"nom":"Karim Ter"}'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
 
 $DB->exec("REPLACE INTO crm_settings (skey, svalue) VALUES ('sf_apps_cockpit', '0')");
 $n = count(recues());

@@ -127,7 +127,10 @@ function sf_bascule_ecrire(bool $actif): array
     // est idempotent sur candId). Son échec ne défait jamais l'allumage : le rattrapage horaire reprendra.
     $rattrapage = ['passes' => 0, 'echecs' => 0];
     try { $rattrapage = sf_rattraper(); }
-    catch (Throwable $e) { error_log('crm sf-cockpit: rattrapage à l’allumage : ' . $e->getMessage()); }
+    catch (Throwable $e) {
+        error_log('crm sf-cockpit: rattrapage à l’allumage : ' . $e->getMessage());
+        $rattrapage['erreur'] = 'Le rattrapage n’a pas pu tourner (' . $e->getMessage() . ') : le rattrapage horaire le reprendra.';
+    }
     return ['ok' => true, 'actif' => true, 'rattrapage' => $rattrapage];
 }
 
@@ -310,16 +313,27 @@ function sf_fiche_passee(string $nom): ?int
 const SF_DOSSIER_COCKPIT = 'Dossier du Suivi franchisé (cockpit), s’il existe';
 
 /**
- * Basculé : les fiches `$ids` dont le CRM demande au cockpit de retirer ou de renommer le dossier — TOUTES, marquées
- * (suivi_franchise_le) ou non : un dossier repris par la reprise du cockpit n'a jamais reçu la marque au CRM ; le
- * cockpit répond 404 quand il n'en a pas. Éteint : [].
+ * Basculé : parmi les fiches `$ids`, celles qui PEUVENT avoir un dossier au cockpit — marquées (suivi_franchise_le) ou
+ * signées (sf_signe_le, la règle du passage de relais : un dossier repris par la reprise du cockpit est au-delà de la
+ * Signature au CRM, sans la marque). Le CRM demande au cockpit de retirer ou de renommer leur dossier (404 s'il n'en a
+ * pas) ; les autres ne lui demandent rien. Éteint, ou base illisible : [].
  * @return int[]
  */
-function sf_fiches_a_demander(array $ids): array
+function sf_fiches_a_demander(PDO $pdo, array $ids): array
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($i) => $i > 0)));
-    sort($ids);
-    return $ids && sf_bascule_active() ? $ids : [];
+    if (!$ids || !sf_bascule_active()) return [];
+    try {
+        $q = $pdo->prepare('SELECT id, name, stage_idx, stage_dates, suivi_franchise_le FROM crm_candidates WHERE id IN ('
+            . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+        $q->execute($ids);
+        $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) { return []; }
+    $out = [];
+    foreach ($rows as $c) {
+        if ($c['suivi_franchise_le'] !== null || sf_signe_le($pdo, $c) !== null) $out[] = (int) $c['id'];
+    }
+    return $out;
 }
 
 /** Ce qui a empêché le cockpit de répondre à une demande du CRM, en clair. */
@@ -331,7 +345,7 @@ function sf_cause_demande(array $r): string
 
 /**
  * Effacement RGPD, « Recommencer le parcours », « Remettre le dossier au DIP » basculés : le cockpit retire d'abord le
- * dossier de chaque fiche (sf_fiches_a_demander ; DELETE integration/dossiers/{cand}), AVANT que le CRM ne touche à rien. 200, ou 404
+ * dossier de chaque fiche qui peut en avoir un (sf_fiches_a_demander ; DELETE integration/dossiers/{cand}), AVANT que le CRM ne touche à rien. 200, ou 404
  * (pas de dossier) : null, le CRM continue. Autre chose (cockpit injoignable, jeton, 503…) : le refus 409
  * `suivi_franchise_injoignable`, rien n'est fait au CRM. Un nouvel essai termine le travail : le cockpit répond alors 404.
  * `$geste` : ce qui n'a pas été fait (« effacé », « recommencé », « remis au DIP »).
@@ -348,7 +362,7 @@ function sf_demander_retrait(array $candIds, string $geste): ?array
 }
 
 /**
- * Renommage basculé (chaque fiche de l'ancien nom, sf_fiches_a_demander) : le cockpit renomme d'abord son dossier (PUT integration/dossiers/{cand} {nom}).
+ * Renommage basculé (les fiches de l'ancien nom qui peuvent avoir un dossier, sf_fiches_a_demander) : le cockpit renomme d'abord son dossier (PUT integration/dossiers/{cand} {nom}).
  * 200, ou 404 (pas de dossier) : null, le CRM renomme. 409 `homonyme` : le refus 409 `homonyme`. Autre chose (cockpit
  * injoignable, 503 occupé…) : le refus 409 `suivi_franchise_injoignable`. Rien n'est renommé au CRM sur un refus.
  */

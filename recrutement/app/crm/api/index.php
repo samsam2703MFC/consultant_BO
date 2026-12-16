@@ -9546,10 +9546,11 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     }
     $cles = array_merge($nomsSurs, $emails);
     // Basculé (plan 4) : le countdown, la formation… d'un dossier signé vivent au Suivi franchisé du cockpit — le CRM n'y
-    // touche plus (crm_cdn_* / crm_fmt_* sont des vues sur ses tables) ; le cockpit retire le dossier de chaque fiche, s'il en a un.
+    // touche plus (crm_cdn_* / crm_fmt_* sont des vues sur ses tables) ; le cockpit retire le dossier de chaque fiche signée
+    // ou marquée, s'il en a un.
     require_once __DIR__ . '/lib/sf_cockpit.php';
     $bascule = sf_bascule_active();
-    $sfDossiers = sf_fiches_a_demander($ids);
+    $sfDossiers = sf_fiches_a_demander($pdo, $ids);
 
     // 2. Blocage : un emplacement attribué à ce candidat.
     $blocages = [];
@@ -9806,7 +9807,7 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
     // s'il en a un, le CRM ne lit plus crm_cdn_*.
     require_once __DIR__ . '/lib/sf_cockpit.php';
     $bascule = sf_bascule_active();
-    $sfDossier = sf_fiches_a_demander([(int) $fiches[0]['id']]) !== [];
+    $sfDossier = sf_fiches_a_demander($pdo, [(int) $fiches[0]['id']]) !== [];
     // Étape visée : celle qui suit le DIP (« après ») ou le DIP lui-même (« depuis »),
     // seulement si le dossier est plus loin.
     $cible = $tout ? $dip : min($dip + 1, max(0, count($etapes) - 1));
@@ -10067,7 +10068,7 @@ function candidat_recommencer(string $nom, bool $appliquer): array
     // plus ; le cockpit retire le dossier de la fiche s'il en a un.
     require_once __DIR__ . '/lib/sf_cockpit.php';
     $bascule = sf_bascule_active();
-    $sfDossier = sf_fiches_a_demander([$id]) !== [];
+    $sfDossier = sf_fiches_a_demander($pdo, [$id]) !== [];
 
     // Blocage : retenu pour un emplacement (l'emplacement est archivé à son nom).
     $blocages = [];
@@ -10260,7 +10261,7 @@ function candidat_renommer(string $old, string $new, string $first, string $last
         if ($bascule && $new !== $old) {
             $q = db()->prepare('SELECT id FROM crm_candidates WHERE name = ?');
             $q->execute([$old]);
-            $ids = sf_fiches_a_demander($q->fetchAll(PDO::FETCH_COLUMN));
+            $ids = sf_fiches_a_demander(db(), $q->fetchAll(PDO::FETCH_COLUMN));
             if ($ids && ($refus = sf_demander_renommage($ids, $new)) !== null) return $refus;
         }
         db()->prepare('UPDATE crm_candidates SET name = ?, first_name = ?, last_name = ? WHERE name = ?')
