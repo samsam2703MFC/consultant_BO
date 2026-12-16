@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Catalogue · pleine page pour toute la catégorie et informations produit — avant / après</title>
+<!--
+  Maquette du 16/12/2026 (Sam, sur la capture de l'étape 3 « Bûches » : « rajouter tous les produits de la catégorie
+  (1 / page) et rajouter avec un toggle les informations produits (oui ou non) et si oui 2 - 3 templates »).
+  Les styles de l'assistant sont les vrais (src/views/catalogue/catalogue-wizard.css) ; la page du catalogue est redessinée
+  ici à l'échelle (A5, 148 × 210 mm). Textes, poids, allergènes, conservation et photos : la fiche TF Buddy des trois
+  bûches (GET /shops/{s}/products/available?include=webshop, lue le 16/12/2026), rien d'inventé. Le prix est celui de la capture.
+-->
+<link rel="stylesheet" href="../../../src/views/catalogue/catalogue-wizard.css">
+<style>
+@font-face { font-family: 'Vank'; src: url('../../../public/fonts/GC_Vank.ttf'); }
+@font-face { font-family: 'Gotham'; src: url('../../../public/fonts/Gotham_Medium.otf'); font-weight: 400; }
+@font-face { font-family: 'Gotham'; src: url('../../../public/fonts/Gotham_Regular.otf'); font-weight: 700; }
+@font-face { font-family: 'GothamPrint'; src: url('../../../public/fonts/Gotham_Book.otf'); font-weight: 400; }
+@font-face { font-family: 'GothamPrint'; src: url('../../../public/fonts/Gotham_Medium.otf'); font-weight: 500; }
+@font-face { font-family: 'Playwrite'; src: url('../../../public/fonts/PlaywriteDEVA-Regular.ttf'); }
+:root { --ink:#1c1a17; --muted:#6e675e; --line:#e6e0d8; --paper:#faf7f2; --accent:#8D1D2C; --chip:#EDE7DE; --muted-2:#5c5852; --faint:#767067; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px; background: #F4F1EC; font-family: 'Gotham', system-ui, sans-serif; color: var(--ink); width: 1460px; }
+b { font-weight: 400; }
+.band { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+.block { margin-bottom: 34px; }
+.note { font-size: 12.5px; color: var(--muted-2); line-height: 1.5; margin: 10px 0 0; max-width: 1100px; }
+.avant img { width: 1100px; border: 1px solid var(--line); border-radius: 12px; display: block; }
+.wz { max-width: 1100px; }
+.wz-pan { gap: 14px; }
+
+/* La liste ouverte du sélecteur (dessinée à côté, fermée dans l'écran réel). */
+.pickrow { display: flex; gap: 14px; align-items: flex-start; }
+.menu { background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(34,34,34,.10); padding: 5px; font-size: 12.5px; width: 380px; }
+.menu div { padding: 6px 9px; border-radius: 7px; color: var(--muted-2); }
+.menu div.on { background: rgba(141,29,44,.08); color: var(--accent); font-weight: 700; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.new { color: var(--accent); }
+.wz-tiles.three { grid-template-columns: repeat(3, minmax(0, 150px)); }
+
+/* ---------------- la page du catalogue (A5) ---------------- */
+.sheet { --k: 1.33px; width: calc(148 * var(--k)); height: calc(210 * var(--k)); background: #F5EEE4; position: relative; overflow: hidden;
+  font-family: 'GothamPrint', sans-serif; color: #241C1A; display: flex; flex-direction: column; padding: calc(9 * var(--k)) calc(8 * var(--k)) calc(8 * var(--k)); flex: none; }
+.sheet .h { text-align: center; font-family: 'Vank', serif; color: #8D1D2C; text-transform: uppercase; font-size: calc(5.6 * var(--k)); letter-spacing: .02em; line-height: 1; display: flex; justify-content: center; align-items: center; gap: calc(1.6 * var(--k)); }
+.sheet .h img { height: calc(5.4 * var(--k)); opacity: .55; }
+.sheet .s { text-align: center; font-family: 'Playwrite', cursive; font-size: calc(3.6 * var(--k)); color: #241C1A; margin-top: calc(1.6 * var(--k)); }
+.sheet .body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: calc(2.6 * var(--k)); margin-top: calc(4 * var(--k)); }
+.ph { background: #E4E4E4; border-radius: calc(2.4 * var(--k)); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.ph img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.nm { font-family: 'Vank', serif; text-transform: uppercase; line-height: 1.02; letter-spacing: .02em; }
+.px { font-family: 'GothamPrint', sans-serif; font-weight: 500; color: #8D1D2C; }
+.facts { font-size: calc(2.5 * var(--k)); opacity: .8; }
+.ds { font-size: calc(2.75 * var(--k)); line-height: 1.42; }
+.lbl { font-weight: 500; font-size: calc(2.1 * var(--k)); letter-spacing: .14em; text-transform: uppercase; color: #8D1D2C; }
+.val { font-size: calc(2.6 * var(--k)); line-height: 1.35; }
+.rule { height: 0; border-top: calc(.3 * var(--k)) solid rgba(36,28,26,.18); }
+
+/* Aujourd'hui : la photo, le nom, poids et allergènes, le prix. */
+.t0 .ph { flex: 1 1 0; min-height: 0; }
+.t0 .txt { text-align: center; display: grid; gap: calc(1.4 * var(--k)); }
+.t0 .nm { font-size: calc(5.2 * var(--k)); }
+.t0 .px { font-size: calc(7 * var(--k)); }
+
+/* A · Sous la photo : la photo un peu moins haute, la description, puis trois repères en ligne. */
+.tA .ph { flex: 1 1 0; min-height: 0; }
+.tA .txt { text-align: center; display: grid; gap: calc(1.8 * var(--k)); justify-items: center; }
+.tA .nm { font-size: calc(5.2 * var(--k)); }
+.tA .ds { max-width: calc(116 * var(--k)); }
+.tA .row3 { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; padding-top: calc(2 * var(--k)); border-top: calc(.3 * var(--k)) solid rgba(36,28,26,.18); }
+.tA .row3 > div { display: grid; gap: calc(.8 * var(--k)); }
+.tA .row3 > div + div { border-left: calc(.3 * var(--k)) solid rgba(36,28,26,.18); }
+.tA .px { font-size: calc(7 * var(--k)); }
+
+/* B · Deux colonnes : la photo en haut ; dessous, à gauche le nom et la description, à droite le prix et les repères. */
+.tB .ph { flex: 1 1 0; min-height: 0; }
+.tB .cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: calc(4 * var(--k)); }
+.tB .left { display: grid; gap: calc(1.8 * var(--k)); align-content: start; }
+.tB .right { display: grid; gap: calc(1.6 * var(--k)); align-content: start; padding-left: calc(4 * var(--k)); border-left: calc(.3 * var(--k)) solid rgba(36,28,26,.18); }
+.tB .nm { font-size: calc(5 * var(--k)); }
+.tB .px { font-size: calc(7.5 * var(--k)); line-height: 1; }
+.tB .item { display: grid; gap: calc(.5 * var(--k)); }
+
+/* C · Fiche : la photo en haut, puis une carte blanche : nom et prix sur une ligne, description, petit tableau. */
+.tC .ph { flex: 1 1 0; min-height: 0; }
+.tC .card { position: relative; margin: calc(-12 * var(--k)) calc(4 * var(--k)) 0; box-shadow: 0 calc(.6 * var(--k)) calc(2.4 * var(--k)) rgba(36,28,26,.10); background: #fff; border-radius: calc(2.4 * var(--k)); padding: calc(3.4 * var(--k)) calc(3.8 * var(--k)); display: grid; gap: calc(2.2 * var(--k)); }
+.tC .top { display: flex; align-items: baseline; gap: calc(3 * var(--k)); }
+.tC .nm { font-size: calc(4.6 * var(--k)); flex: 1; }
+.tC .px { font-size: calc(6.4 * var(--k)); white-space: nowrap; }
+.tC table { border-collapse: collapse; width: 100%; }
+.tC td { font-size: calc(2.5 * var(--k)); padding: calc(1.1 * var(--k)) 0; border-top: calc(.3 * var(--k)) solid rgba(36,28,26,.12); vertical-align: top; }
+.tC td:first-child { width: 34%; font-weight: 500; font-size: calc(2 * var(--k)); letter-spacing: .14em; text-transform: uppercase; color: #8D1D2C; padding-top: calc(1.4 * var(--k)); }
+
+.pages { display: flex; gap: 22px; align-items: flex-start; }
+.pg { display: grid; gap: 8px; justify-items: center; }
+.pg > span { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.4; }
+.pg > span b { color: var(--accent); }
+.big .sheet { --k: 2.05px; }
+</style>
+</head>
+<body>
+
+<div class="block avant">
+  <div class="band">Avant</div>
+  <img src="avant-capture.png" alt="">
+  <p class="note">« Un produit seul sur une page » ne prend qu’un produit : les deux autres bûches partent en vignettes. La page ne montre que le nom, le poids, les allergènes en pictogrammes et le prix.</p>
+</div>
+
+<div class="block">
+  <div class="band">Après — l’étape 3, catégorie Bûches</div>
+  <div class="wz"><section class="wz-pan">
+    <div class="wz-kick">Étape 3 · Présentation — catégorie 2 sur 7</div>
+    <div class="wz-cattitle"><h2>Bûches</h2><span>3 produits choisis à l’étape 2</span></div>
+
+    <div class="wz-opt is-on">
+      <div class="wz-opt__t"><span><i class="wz-dot" style="background: var(--wz-p)"></i>Un produit seul sur une page, avec sa promotion</span><span class="wz-grow"></span>
+        <span class="wz-seg"><button>Non</button><button class="is-on">Oui</button></span></div>
+      <div class="pickrow">
+        <select class="wz-select" style="width: 340px"><option>Tous les produits de la catégorie · 1 par page</option></select>
+        <div class="menu">
+          <div>Le premier de la catégorie</div>
+          <div class="on">Tous les produits de la catégorie · 1 par page</div>
+          <hr>
+          <div>Bûche Cheesecake &amp; Fruits des Bois - Passion - 4/6 pers.</div>
+          <div>Bûche Chocolat - 4/6 personnes</div>
+          <div>Bûche Praliné &amp; Noisettes – 4/6 personnes</div>
+        </div>
+      </div>
+      <small>Les 3 bûches, chacune seule sur sa page, avec sa promotion quand elle en a une : 3 pages.</small>
+    </div>
+
+    <div class="wz-opt is-on">
+      <div class="wz-opt__t"><span><i class="wz-dot" style="background: var(--wz-p)"></i>Informations produit</span><span class="wz-grow"></span>
+        <span class="wz-seg"><button>Non</button><button class="is-on">Oui</button></span></div>
+      <div class="wz-tiles three">
+        <button class="wz-tile is-on"><svg width="40" height="52" viewBox="0 0 40 52"><rect x=".6" y=".6" width="38.8" height="50.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="5" y="5" width="30" height="22" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="10" y="30" width="20" height="3" rx="1" fill="currentColor"/><rect x="7" y="35.5" width="26" height="1.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="9" y="38.5" width="22" height="1.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="5" y="42.5" width="30" height=".8" fill="currentColor" opacity=".5"/><rect x="6" y="45" width="7" height="2" rx="1" fill="currentColor"/><rect x="16.5" y="45" width="7" height="2" rx="1" fill="currentColor"/><rect x="27" y="45" width="7" height="2" rx="1" fill="currentColor"/></svg><span>A · Sous la photo</span></button>
+        <button class="wz-tile"><svg width="40" height="52" viewBox="0 0 40 52"><rect x=".6" y=".6" width="38.8" height="50.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="5" y="5" width="30" height="22" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="5" y="31" width="14" height="3" rx="1" fill="currentColor"/><rect x="5" y="36.5" width="15" height="1.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="5" y="39.5" width="13" height="1.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="5" y="42.5" width="14" height="1.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="23" y="30" width=".8" height="17" fill="currentColor" opacity=".5"/><rect x="26" y="31" width="9" height="3.4" rx="1" fill="currentColor"/><rect x="26" y="37" width="8" height="1.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="26" y="40.5" width="8" height="1.6" rx=".8" fill="currentColor" opacity=".6"/><rect x="26" y="44" width="8" height="1.6" rx=".8" fill="currentColor" opacity=".6"/></svg><span>B · Deux colonnes</span></button>
+        <button class="wz-tile"><svg width="40" height="52" viewBox="0 0 40 52"><rect x=".6" y=".6" width="38.8" height="50.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="5" y="5" width="30" height="20" rx="2" fill="currentColor" fill-opacity=".18"/><rect x="4" y="27.5" width="32" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1"/><rect x="7" y="30.5" width="15" height="2.6" rx="1" fill="currentColor"/><rect x="27" y="30.5" width="6" height="2.6" rx="1" fill="currentColor"/><rect x="7" y="36" width="26" height=".7" fill="currentColor" opacity=".5"/><rect x="7" y="39.5" width="26" height=".7" fill="currentColor" opacity=".5"/><rect x="7" y="43" width="26" height=".7" fill="currentColor" opacity=".5"/></svg><span>C · Fiche</span></button>
+      </div>
+      <small>La description, le poids, les portions, les allergènes en toutes lettres et la conservation : la fiche de TF Buddy, rien à saisir.</small>
+    </div>
+
+    <div class="wz-aps" id="thumbs"></div>
+  </section></div>
+  <p class="note">« Et les 2 autres ? » disparaît : toutes les bûches ont leur page. Le gabarit, le titre et « Catégorie manuscrite » restent dessous, comme aujourd’hui. Une catégorie de 12 produits prendrait 12 pages : le compteur le dit, comme pour « 1 image ».</p>
+</div>
+
+<div class="block big">
+  <div class="band">Après — les trois présentations des informations (même bûche), et « Non » pour comparer</div>
+  <div class="pages" id="compare"></div>
+  <p class="note">Toutes les données viennent de la fiche TF Buddy : description (information_1, information_2 en néerlandais), poids (single_weight), allergènes (grouped_allergens), conservation (storage_temperature). Les portions sont lues dans le nom (« 4/6 personnes »). Une ligne vide chez TF Buddy n’est pas imprimée.</p>
+</div>
+
+<script>
+const R2 = 'https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/';
+const P = [
+  { name: 'Bûche Cheesecake & Fruits des Bois - Passion', sub: '4/6 personnes', img: R2 + '4100011/3553aabb43f567e7e2aa1817e26cf85a.webp',
+    desc: 'Bûche de Noël façon cheesecake aux fruits des bois et à la passion, finie en boutique. Fraîche et fondante, pour 4 à 6 personnes.',
+    weight: '500 g', al: 'Œufs, lait', keep: 'Au frais, 4 °C' },
+  { name: 'Bûche Chocolat', sub: '4/6 personnes', img: R2 + '4100007/fd0cb3b31a2b4b9de2ac0224d1cadbb8.webp',
+    desc: 'Bûche de Noël à la crème fraîche et au chocolat, finie en boutique. Le grand classique des fêtes, pour 4 à 6 personnes.',
+    weight: '500 g', al: 'Lait, fruits à coque, soja', keep: 'Au frais, 4 °C' },
+  { name: 'Bûche Praliné & Noisettes', sub: '4/6 personnes', img: R2 + '6700147/39f74ccd43d268621780784903684b9c.webp',
+    desc: 'Bûche de Noël au chocolat et au praliné, finie en boutique. Génoise, ganache montée et insert crémeux chocolat-praliné, pour 4 à 6 personnes.',
+    weight: '500 g', al: 'Lait, fruits à coque, soja', keep: 'Au frais, 4 °C' },
+];
+const price = '24,90 €';
+const head = '<div class="h"><img src="../../../public/img/cake-slice.png" alt="">Noël &amp; Nouvel An</div><div class="s">Bûches</div>';
+function page(p, t) {
+  const ph = `<div class="ph"><img src="${p.img}" alt=""></div>`;
+  let body;
+  if (t === '0') body = `${ph}<div class="txt"><div class="nm">${p.name} - ${p.sub}</div><div class="facts">${p.weight} · ${p.al}</div><div class="px">${price}</div></div>`;
+  if (t === 'A') body = `${ph}<div class="txt"><div class="nm">${p.name}</div><div class="ds">${p.desc}</div>
+      <div class="row3"><div><span class="lbl">Poids</span><span class="val">${p.weight} · ${p.sub}</span></div><div><span class="lbl">Allergènes</span><span class="val">${p.al}</span></div><div><span class="lbl">Conservation</span><span class="val">${p.keep}</span></div></div>
+      <div class="px">${price}</div></div>`;
+  if (t === 'B') body = `${ph}<div class="cols"><div class="left"><div class="nm">${p.name}</div><div class="ds">${p.desc}</div></div>
+      <div class="right"><div class="px">${price}</div>
+      <div class="item"><span class="lbl">Pour</span><span class="val">${p.sub} · ${p.weight}</span></div>
+      <div class="item"><span class="lbl">Allergènes</span><span class="val">${p.al}</span></div>
+      <div class="item"><span class="lbl">Conservation</span><span class="val">${p.keep}</span></div></div></div>`;
+  if (t === 'C') body = `${ph}<div class="card"><div class="top"><div class="nm">${p.name}</div><div class="px">${price}</div></div><div class="ds">${p.desc}</div>
+      <table><tr><td>Pour</td><td>${p.sub}</td></tr><tr><td>Poids</td><td>${p.weight}</td></tr><tr><td>Allergènes</td><td>${p.al}</td></tr><tr><td>Conservation</td><td>${p.keep}</td></tr></table></div>`;
+  return `<div class="sheet t${t}">${head}<div class="body">${body}</div></div>`;
+}
+document.getElementById('thumbs').innerHTML = P.map((p, i) =>
+  `<div class="pg">${page(p, 'A')}<span>page <b>${10 + i}</b> · pleine page</span></div>`).join('');
+document.getElementById('compare').innerHTML = [
+  ['0', 'Informations : Non', 'la page d’aujourd’hui'],
+  ['A', 'A · Sous la photo', 'trois repères en ligne'],
+  ['B', 'B · Deux colonnes', 'la description à gauche, le prix et les repères à droite'],
+  ['C', 'C · Fiche', 'une carte blanche sur le bas de la photo, un petit tableau'],
+].map(([t, title, hint]) => `<div class="pg">${page(P[2], t)}<span><b>${title}</b><br>${hint}</span></div>`).join('');
+</script>
+</body>
+</html>
