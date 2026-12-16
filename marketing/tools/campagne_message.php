@@ -66,7 +66,19 @@ if ($ordre['mode'] === 'lire') {
 }
 
 if ($ordre['mode'] === 'promotions') {
-    $r = marketingAppel('GET', '/erp-promotions?perPage=100');
+    // Lecture directe (même adresse, même jeton que marketingAppel) : son délai de 15 s ne suffit pas à tout lire.
+    $base = (string) (setting('marketingApi') ?: '/marketing/api/v1/marketing');
+    $url = preg_match('#^https?://#', $base) ? $base : 'http://127.0.0.1' . $base;
+    $jeton = trim((string) @file_get_contents((string) (setting('marketingServiceTokenFile') ?: '/var/www/private/marketing/service-token')));
+    $t0 = microtime(true);
+    $ch = curl_init($url . '/erp-promotions?perPage=100');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 110,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'X-Marketing-Service: ' . $jeton]]);
+    $brut = curl_exec($ch);
+    $j = json_decode((string) $brut, true);
+    $r = ['code' => (int) curl_getinfo($ch, CURLINFO_HTTP_CODE), 'erreur' => curl_error($ch) ?: null,
+        'corps' => is_array($j) ? ($j['data'] ?? null) : null, 'brut' => $j];
+    echo sprintf("  durée : %.1f s\n", microtime(true) - $t0);
     echo "== GET /erp-promotions : HTTP {$r['code']} " . ($r['erreur'] ?? '') . " ==\n";
     $meta = is_array($r['brut']['meta'] ?? null) ? $r['brut']['meta'] : [];
     echo '  configurée : ' . var_export($meta['configured'] ?? null, true) . ' · total ' . ($meta['pagination']['total'] ?? '?') . "\n";
