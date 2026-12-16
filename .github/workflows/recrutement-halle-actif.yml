@@ -1,0 +1,36 @@
+name: Halle — magasin actif
+
+# Sam, 16/12/2026 : retirer Halle des emplacements de la page franchise, le passer en actif
+# (recrutement/tools/halle-actif.php, envoyé par stdin). « simulation » ne change rien.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "simulation = lire · appliquer = écrire"
+        type: choice
+        default: simulation
+        options: [simulation, appliquer]
+
+defaults:
+  run:
+    working-directory: recrutement
+
+jobs:
+  halle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Halle actif
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          source tools/ci/acces-ssh.sh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          case "$MODE" in appliquer) M=appliquer ;; *) M=simulation ;; esac
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$M'" < tools/halle-actif.php
