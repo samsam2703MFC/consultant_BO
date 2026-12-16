@@ -406,6 +406,8 @@ final class WebshopCatalogueRepository
                     // Le poids d'une pièce et les allergènes de la recette (17/11/2026, obligatoires au catalogue imprimé).
                     'weightGrams'    => Allergens::weightGrams($row['single_weight'] ?? null, $name),
                     'allergens'      => Allergens::fromText(is_string($row['grouped_allergens'] ?? null) ? $row['grouped_allergens'] : null),
+                    // La température de conservation de la fiche (°C) : les informations d'une pleine page (16/12/2026).
+                    'storageCelsius' => is_numeric($row['storage_temperature'] ?? null) ? (int) round((float) $row['storage_temperature']) : null,
                     // La description sous la photo (04/12/2026) : courte et longue, en FR et en NL (`ProductDescription::pick`) ;
                     // sans version néerlandaise lue, rien en NL (jamais de français dans un catalogue néerlandais).
                     'description'    => [

@@ -38,6 +38,14 @@
     une_image: ['1 image', 'un produit en grand par page'], deux_images: ['2 images', 'deux en grand · photo d’ambiance si seul'],
     pleine: ['Pleine page', '1 produit et sa promo'], vedette: ['1 vedette + 4', 'la vedette en haut · 5'], presentation: ['Présentation', 'la gamme seule'], presentation_liste: ['Présentation + liste', 'la gamme · 8'],
   };
+  /** Les informations produit d'une pleine page (16/12/2026, Sam : « rajouter avec un toggle les informations produits (oui
+   * ou non) et si oui 2 - 3 templates » ; maquette marketing/app/docs/maquettes/catalogue-pleine-page-infos/) : les mêmes
+   * que le Marketing (INFO_TEMPLATE_LABELS, CataloguePages.tsx). */
+  const INFOS = {
+    A: ['Sous la photo', 'le nom, la description, trois repères en ligne, le prix'],
+    B: ['Deux colonnes', 'la description à gauche, le prix et les repères à droite'],
+    C: ['Fiche', 'une carte blanche sur le bas de la photo, un petit tableau'],
+  };
   /** Les variantes de gabarit (2-3 possibilités pour chaque mise en page), les mêmes que le Marketing. */
   const GABARITS = {
     produits: { A: ['Classique', 'fond papier, titre centré'], B: ['Bandeau', 'bandeau de couleur, titre à gauche'], C: ['Épuré', 'fond blanc, titre à gauche'] },
@@ -184,7 +192,8 @@
     S.choix = {}; (c.products || []).forEach(p => { S.choix[p.id] = p.on !== false; });
     S.pages = (c.pages || []).map(p => ({ layout: p.layout, category: p.category == null ? null : +p.category, template: p.template || 'A',
       gamme: p.gamme == null ? null : +p.gamme, text: p.text || '', textNl: p.textNl || '', filler: p.filler || null, fillerMediaId: p.fillerMediaId == null ? null : +p.fillerMediaId,
-      header: ENTETES[p.header] ? p.header : 'titre', script: p.script === true, ...(p.layout === 'pleine' && p.product != null ? { product: +p.product } : {}) }));
+      header: ENTETES[p.header] ? p.header : 'titre', script: p.script === true, ...(p.layout === 'pleine' && p.product != null ? { product: +p.product } : {}),
+      ...(p.layout === 'pleine' && INFOS[p.info] ? { info: p.info } : {}) }));
     S.format = c.format || 'A5';
     S.nbPages = NB_PAGES.includes(+c.pageCount) ? +c.pageCount : 8;
     S.langs = (c.langs && c.langs.length ? c.langs : ['fr']).slice();
@@ -218,6 +227,7 @@
     return S.pages.map(p => {
       const o = { layout: p.layout, category: estPres(p.layout) ? null : p.category };
       if (p.layout === 'pleine' && p.product != null) { o.product = +p.product; }   // le produit de la pleine page (Marketing v1.8)
+      if (p.layout === 'pleine' && INFOS[p.info]) { o.info = p.info; }   // ses informations produit (A · B · C, 16/12/2026)
       if (p.template && p.template !== 'A') { o.template = p.template; }
       if (p.gamme != null) { o.gamme = p.gamme; }
       if (estPres(p.layout)) {
@@ -463,7 +473,7 @@
       if (g == null) { S.msg = { type: 'inf', titre: 'Aucune gamme au webshop de ma boutique : pas de page de présentation possible.' }; rendre(S); return; }
       p.gamme = g; p.category = null; p.filler = null; p.fillerMediaId = null;
     }
-    if (l !== 'pleine') { delete p.product; }   // le produit choisi ne vaut que pour une pleine page (le Marketing le refuse ailleurs)
+    if (l !== 'pleine') { delete p.product; delete p.info; }   // le produit choisi et ses informations ne valent que pour une pleine page (le Marketing les refuse ailleurs)
     p.layout = l; S.modifie = true; rendre(S);
   }
   /** Les gammes proposées pour une page : celles du catalogue d'abord, puis les autres de ma boutique. */
@@ -670,6 +680,7 @@
     else if (a === 'mep') { S.mep = +v; S.zoomPage = null; S.msg = null; rendre(S); const t = S.el.querySelector('.mep'); if (t && t.getBoundingClientRect().top < 0) { t.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
     else if (a === 'mepLay') { mepPoser(S, +b.dataset.c, { layout: v }); }
     else if (a === 'mepPleine') { mepPoser(S, +b.dataset.c, { pleine: v === '1' }); }
+    else if (a === 'mepInfo') { mepPoser(S, +b.dataset.c, { info: v === '0' ? null : v === '1' ? (mepEtat(S, +b.dataset.c).info || 'A') : v }); }
     else if (a === 'mepGab' || a === 'mepScript') { mepPages(S, +b.dataset.c).forEach(i => { if (a === 'mepGab') { S.pages[i].template = v; } else { S.pages[i].script = v === '1'; } }); S.modifie = true; rendre(S); }
     else if (a === 'mepNb') { mepNbPages(S, +v); }
     else if (a === 'mepProdOn') { mepMontrer(S, +b.dataset.c, +v); }
@@ -738,7 +749,7 @@
     const t = ev.target;
     if (t.dataset.cm === 'pcat') { S.pages[+t.dataset.i].category = t.value === '' ? null : +t.value; S.modifie = true; rendre(S); }
     if (t.dataset.cm === 'pgamme') { S.pages[+t.dataset.i].gamme = t.value === '' ? null : +t.value; S.modifie = true; rendre(S); }
-    if (t.dataset.cm === 'mepProd') { mepPoser(S, +t.dataset.c, { pleine: true, produit: t.value === '' ? null : +t.value }); }
+    if (t.dataset.cm === 'mepProd') { mepPoser(S, +t.dataset.c, t.value === 'tous' ? { pleine: true, tous: true, produit: null } : { pleine: true, tous: false, produit: t.value === '' ? null : +t.value }); }
     if (t.dataset.cm === 'pprod') { const q = S.pages[+t.dataset.i]; if (t.value === '') { delete q.product; } else { q.product = +t.value; } S.modifie = true; rendre(S); }
     if (t.dataset.cm === 'ptexte' || t.dataset.cm === 'ptexteNl') { rendre(S); }
     if (t.dataset.cm === 'langs') { const l = t.value; S.langs = t.checked ? Array.from(new Set(S.langs.concat(l))) : S.langs.filter(x => x !== l); if (!S.langs.length) { S.langs = ['fr']; } S.modifie = true; rendre(S); }
@@ -965,7 +976,9 @@
     return [doc, m];
   }
   function pageLocale(S, p, ids, m, i) {
-    const fiche = id => { const x = produits(S).find(q => +q.id === +id); return x ? { name: x.name, priceCents: x.priceCents, oldPriceCents: x.oldPriceCents != null ? x.oldPriceCents : null, imageUrl: x.imageUrl || null, weightGrams: x.weightGrams != null ? x.weightGrams : null, allergens: x.allergens || [] } : null; };
+    const fiche = id => { const x = produits(S).find(q => +q.id === +id); return x ? { name: x.name, priceCents: x.priceCents, oldPriceCents: x.oldPriceCents != null ? x.oldPriceCents : null, imageUrl: x.imageUrl || null, weightGrams: x.weightGrams != null ? x.weightGrams : null, allergens: x.allergens || [],
+      // Les informations d'une pleine page (16/12/2026) : la description longue de la langue et la conservation de la fiche.
+      descriptionLong: (x.description && x.description[S.lang] && x.description[S.lang].long) || null, storageCelsius: x.storageCelsius != null ? +x.storageCelsius : null } : null; };
     const prods = ids.map(fiche).filter(Boolean);
     if (estPres(p.layout)) {
       const t = nomGamme(S, p.gamme), d = m['g:' + t] || {};
@@ -988,7 +1001,7 @@
     if (p.layout === 'pleine' && prods.length) { const o = offreDe(S, ids[0]); if (o) { prods.push(Object.assign({ kind: 'offer' }, o)); } }
     const titre = p.category == null ? (S.lang === 'nl' ? 'Onze selectie' : 'Notre sélection') : nomCat(S, p.category), d = m['c:' + titre] || {};
     const filler = p.filler === 'photo' ? { kind: 'photo', imageUrl: (S.mediaUrls || {})[p.fillerMediaId] || null } : p.filler === 'illustration' ? { kind: 'illustration', drawingUrl: d.f || d.d || null } : null;
-    return { kind: 'products', layout: p.layout, template: p.template || 'A', header: p.header || 'titre', script: !!p.script, title: titre,
+    return { kind: 'products', layout: p.layout, template: p.template || 'A', header: p.header || 'titre', script: !!p.script, title: titre, info: p.layout === 'pleine' && INFOS[p.info] ? p.info : null,
       gammeTitle: p.gamme != null ? nomGamme(S, p.gamme) : null, products: prods, filler, drawingUrl: d.d || null, familyDrawingUrl: d.f || null, gammeImageUrl: d.g || null };
   }
   function apercuPage(S, i, ids, largeur) {
@@ -1146,6 +1159,8 @@
     const idx = mepPages(S, c);
     const pl = idx.find(i => S.pages[i].layout === 'pleine'), autre = idx.find(i => S.pages[i].layout !== 'pleine');
     return { idx, pleine: pl != null, produit: pl != null && S.pages[pl].product != null ? +S.pages[pl].product : null, layout: autre != null ? S.pages[autre].layout : null,
+      // « Tous les produits de la catégorie · 1 par page » (16/12/2026) : plusieurs pleines pages ; leurs informations (A · B · C).
+      tous: idx.filter(i => S.pages[i].layout === 'pleine').length > 1, info: pl != null && INFOS[S.pages[pl].info] ? S.pages[pl].info : null,
       template: idx.length ? (S.pages[idx[0]].template || 'A') : null, script: idx.length ? !!S.pages[idx[0]].script : false };
   }
   /**
@@ -1156,7 +1171,7 @@
    */
   function mepPoser(S, c, reglage) {
     const e = mepEtat(S, c), n = mepCompte(S, c), cats = mepCats(S);
-    const r = Object.assign({ layout: e.layout && MEP_LAYOUTS.includes(e.layout) ? e.layout : 'grille', pleine: e.pleine, produit: e.produit }, reglage);
+    const r = Object.assign({ layout: e.layout && MEP_LAYOUTS.includes(e.layout) ? e.layout : 'grille', pleine: e.pleine, produit: e.produit, tous: e.tous, info: e.info }, reglage);
     const modele = e.idx.length ? S.pages[e.idx[0]] : ((S.pages || []).find(p => !estPres(p.layout) && p.category != null) || PAGE_VIDE());
     const tpl = e.template || modele.template || 'A', script = e.idx.length ? e.script : !!modele.script;
     const portes0 = remplir(S), libres0 = new Set((S.pages || []).filter((p, i) => mepLibre(S, i, portes0)));
@@ -1164,14 +1179,20 @@
     const anciennes = e.idx.map(i => S.pages[i]), prises = new Set();
     const reprise = l => { const q = anciennes.find(p => p.layout === l && !prises.has(p)) || anciennes.find(p => !prises.has(p)); if (q) { prises.add(q); } return q ? Object.assign({}, q) : PAGE_VIDE(); };
     const nouvelles = [];
-    if (r.pleine) {
+    const pleine = id => {
       const q = Object.assign(reprise('pleine'), { layout: 'pleine', category: +c, template: tpl, script, filler: null, fillerMediaId: null });
-      if (r.produit != null) { q.product = +r.produit; } else { delete q.product; }
-      nouvelles.push(q);
-    }
-    const reste = Math.max(0, n - (r.pleine ? 1 : 0));
+      if (id != null) { q.product = +id; } else { delete q.product; }
+      if (INFOS[r.info]) { q.info = r.info; } else { delete q.info; }
+      return q;
+    };
+    // Tous en pleine page : une page par produit montré, dans l'ordre de la catégorie ; plus d'« autres ».
+    const ch = new Set(choisis(S)), siens = produits(S).filter(x => ch.has(+x.id) && x.categoryId != null && +x.categoryId === +c).map(x => +x.id);
+    const tous = r.pleine && r.tous && siens.length > 0;
+    if (tous) { siens.forEach(id => nouvelles.push(pleine(id))); }
+    else if (r.pleine) { nouvelles.push(pleine(r.produit)); }
+    const reste = tous ? 0 : Math.max(0, n - (r.pleine ? 1 : 0));
     const k = reste ? Math.ceil(reste / LAYOUTS[r.layout].cap) : (r.pleine ? 0 : 1);
-    for (let j = 0; j < k; j++) { const q = Object.assign(reprise(r.layout), { layout: r.layout, category: +c, template: tpl, script }); delete q.product; nouvelles.push(q); }
+    for (let j = 0; j < k; j++) { const q = Object.assign(reprise(r.layout), { layout: r.layout, category: +c, template: tpl, script }); delete q.product; delete q.info; nouvelles.push(q); }
     const pages = (S.pages || []).filter((p, i) => !e.idx.includes(i));
     let ou = e.idx.length ? e.idx[0] : -1;
     if (ou < 0) {
@@ -1258,16 +1279,23 @@
     const ch = new Set(choisis(S)), liste = produits(S).filter(x => ch.has(+x.id) && x.categoryId != null && +x.categoryId === +c);
     const ip = e.idx.find(i => S.pages[i].layout === 'pleine'), vu = ip != null && portes.ids && portes.ids[ip] && portes.ids[ip][0] != null ? produits(S).find(x => +x.id === +portes.ids[ip][0]) : null;
     const o = vu ? offreDe(S, vu.id) : null;
-    return h + '<select class="cm-sel mep-sel" data-cm="mepProd" data-c="' + c + '" aria-label="Le produit de la pleine page"><option value=""' + (e.produit == null ? ' selected' : '') + '>Le premier de la catégorie</option>'
-      + liste.map(x => '<option value="' + x.id + '"' + (+e.produit === +x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>'
-      + '<div class="s">' + (vu ? '« ' + esc(vu.name) + ' » seul sur sa page · ' + (o ? 'avec sa promotion « ' + esc(o.name) + ' », imprimée dessous.' : 'pas de promotion cochée pour lui : la page montre son prix. Avec une offre (bundle, « 2+1 ») qui le contient, elle s’imprime dessous.') : 'Aucun produit choisi dans cette catégorie.') + '</div></div>';
+    return h + '<select class="cm-sel mep-sel" data-cm="mepProd" data-c="' + c + '" aria-label="Le produit de la pleine page"><option value=""' + (e.produit == null && !e.tous ? ' selected' : '') + '>Le premier de la catégorie</option>'
+      + (liste.length > 1 ? '<option value="tous"' + (e.tous ? ' selected' : '') + '>Tous les produits de la catégorie · 1 par page</option>' : '')
+      + liste.map(x => '<option value="' + x.id + '"' + (!e.tous && +e.produit === +x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>'
+      + '<div class="s">' + (e.tous ? 'Les ' + liste.length + ' produits, chacun seul sur sa page, avec sa promotion quand il en a une : ' + liste.length + ' pages.' : vu ? '« ' + esc(vu.name) + ' » seul sur sa page · ' + (o ? 'avec sa promotion « ' + esc(o.name) + ' », imprimée dessous.' : 'pas de promotion cochée pour lui : la page montre son prix. Avec une offre (bundle, « 2+1 ») qui le contient, elle s’imprime dessous.') : 'Aucun produit choisi dans cette catégorie.') + '</div></div>';
+  }
+  /** « Informations produit » des pleines pages : non · oui, et le gabarit (A sous la photo · B deux colonnes · C fiche). */
+  function mepInfo(S, c, e) {
+    return '<div class="mep-opt' + (e.info ? ' on' : '') + '"><div class="t"><span><span class="mep-pt mep-pt--r"></span>Informations produit</span><span class="sp"></span>' + mepSeg('mepInfo', c, [['0', 'Non'], ['1', 'Oui']], e.info ? '1' : '0') + '</div>'
+      + (e.info ? '<div class="mep-gabs">' + Object.keys(INFOS).map(t => '<button class="mep-gab' + (e.info === t ? ' on' : '') + '" data-cm="mepInfo" data-c="' + c + '" data-v="' + t + '" title="' + esc(INFOS[t][1]) + '"' + (S.occupe ? ' disabled' : '') + '>' + t + ' · ' + esc(INFOS[t][0]) + '</button>').join('') + '</div>' : '')
+      + '<div class="s">' + (e.info ? 'La description, le poids, les portions, les allergènes en toutes lettres et la conservation : la fiche de TF Buddy, rien à saisir.' : 'La page montre le nom, le poids, les allergènes et le prix.') + '</div></div>';
   }
   function mepCategorie(S, cats, rang, portes) {
     const c = cats[rang], total = cats.length, e = mepEtat(S, c), n = mepCompte(S, c), ids = portes.ids || [];
-    const reste = Math.max(0, n - (e.pleine ? 1 : 0));
+    const reste = e.tous ? 0 : Math.max(0, n - (e.pleine ? 1 : 0));
     let h = '<div class="mep-kick">Étape 3 · Présentation — catégorie ' + (rang + 1) + ' sur ' + total + '</div>'
       + '<div class="mep-tit"><h2>' + esc(nomCat(S, c)) + '</h2><span>' + n + ' produit' + (n > 1 ? 's' : '') + ' choisi' + (n > 1 ? 's' : '') + ' à l’étape 2</span></div>';
-    if (e.pleine) { h += mepPleine(S, c, e, portes); }
+    if (e.pleine) { h += mepPleine(S, c, e, portes) + mepInfo(S, c, e); }
     if (!e.pleine || reste > 0) {
       h += '<div class="mep-q">' + (e.pleine ? (reste > 1 ? 'Et les ' + reste + ' autres ?' : 'Et l’autre ?') : 'Comment présenter ' + (n > 1 ? 'ces ' + n + ' produits' : 'ce produit') + ' ?') + '</div>'
         + '<div class="mep-lays">' + MEP_LAYOUTS.map(l => {
@@ -1929,13 +1957,13 @@
   /** L'encre de la page en transparence, des rgba() calculés ici (décision 24b, 09/12/2026 : pas de color-mix, une
    * tablette d'avant 2023 perdrait la couleur) : `--i18` (le filet de la légende des allergènes, .cat-allegend, à la place
    * de color-mix(in srgb, var(--i) 18%, transparent)), `--i55` (le prix barré, .cat-old) et `--i72` (la disponibilité et
-   * le pied de page, .cat-avail, .cat-foot), rendus à la charte sur l'accord de Sam (10/12/2026, « yes »). La teinte de
-   * l'encre, son opacité × 0,18, 0,55, 0,72. Une encre qui n'est pas une couleur (5 ou 7 chiffres) ne pose rien. */
+   * le pied de page, .cat-avail, .cat-foot), rendus à la charte sur l'accord de Sam (10/12/2026, « yes ») ; `--i12` (les filets du
+   * tableau des informations produit, .cat-info__table, 16/12/2026). La teinte de l'encre, son opacité × 0,12, 0,18, 0,55, 0,72. Une encre qui n'est pas une couleur (5 ou 7 chiffres) ne pose rien. */
   const encreTransparences = h => {
     const x = h.slice(1), d = x.length <= 4 ? x.split('').map(c => c + c).join('') : x;
     if (d.length !== 6 && d.length !== 8) { return ''; }
     const n = [0, 2, 4].map(i => parseInt(d.slice(i, i + 2), 16)), a = d.length === 8 ? parseInt(d.slice(6), 16) / 255 : 1;
-    return [18, 55, 72].map(o => ';--i' + o + ':rgba(' + n.join(',') + ',' + +(o / 100 * a).toFixed(4) + ')').join('');
+    return [12, 18, 55, 72].map(o => ';--i' + o + ':rgba(' + n.join(',') + ',' + +(o / 100 * a).toFixed(4) + ')').join('');
   };
   const logo = doc => doc.charter && doc.charter.logoUrl ? doc.charter.logoUrl : '../assets/img/logo.png';
   /** Le logo sur le papier (couverture B) : celui de la charte, sinon le logo officiel en couleur. */
@@ -2124,6 +2152,53 @@
       + '<div class="cat-full__text"><div class="cat-name cat-full__name">' + esc(x.name) + '</div>' + descHtml(ctx, x, true) + faits(x, lang) + prixHtml(x, lang) + (x.promo && x.promo.period ? dispoHtml(x.promo.period) : '') + '</div>'
       + offs.map(o => '<div class="cat-full__offer"><div class="cat-full__also">' + (lang === 'nl' ? 'Ook in promotie' : 'Aussi en promotion') + '</div>' + offreCarte(o, lang, false, true, repli) + '</div>').join('') + '</div>';
   }
+  /** La conservation dite d'après la température de la fiche (rendu de `keepText`, CataloguePages.tsx). */
+  function conservation(t, lang) {
+    if (t == null || !isFinite(t)) { return null; }
+    const d = t + '\u00a0°C';
+    if (t <= -10) { return lang === 'nl' ? 'In de diepvries, ' + d : 'Au congélateur, ' + d; }
+    if (t <= 8) { return lang === 'nl' ? 'Gekoeld, ' + d : 'Au frais, ' + d; }
+    return lang === 'nl' ? 'Op kamertemperatuur' : 'À température ambiante';
+  }
+  /** Les allergènes en toutes lettres : « Lait, fruits à coque, soja » (rendu de `allergenWords`). */
+  function allergenesMots(codes, lang) {
+    const n = (codes || []).filter(c => ALLERGENES_NOMS[c]).map(c => ALLERGENES_NOMS[c][lang === 'nl' ? 1 : 0]);
+    return n.length ? n.map((x, i) => i ? x.charAt(0).toLocaleLowerCase(lang) + x.slice(1) : x).join(', ') : null;
+  }
+  /** Pleine page avec ses informations (rendu de `InfoPage`, CataloguePages.tsx, 16/12/2026) : A sous la photo · B deux
+   * colonnes · C fiche ; la description, le poids, les portions (le dernier segment du nom : « 4/6 personnes »), les
+   * allergènes et la conservation de la fiche TF Buddy ; une donnée absente ne s'imprime pas. */
+  function pageInfos(pr, lang, repli, tpl) {
+    const x = pr.find(q => q.kind !== 'offer'), offs = pr.filter(q => q.kind === 'offer');
+    if (!x) { return offs.map(o => offreCarte(o, lang, true, false, repli)).join(''); }
+    const L = lang === 'nl' ? { weight: 'Gewicht', for: 'Voor', al: 'Allergenen', keep: 'Bewaren', also: 'Ook in promotie' } : { weight: 'Poids', for: 'Pour', al: 'Allergènes', keep: 'Conservation', also: 'Aussi en promotion' };
+    const parts = String(x.name).split(/\s+[–—-]\s+/u), der = parts.length > 1 ? parts[parts.length - 1] : '';
+    const portions = der && /\d/.test(der) && /pers|part|pi[eè]ce|stuk|person/i.test(der) ? der : '';
+    const nom = portions ? parts.slice(0, -1).join(' – ') : x.name;
+    const texte = x.descriptionLong || x.description || null, poids = poidsTexte(x.weightGrams, lang);
+    const faitsI = [];
+    if (tpl === 'A') { const v = [portions, poids].filter(Boolean).join(' · '); if (v) { faitsI.push([portions ? L.for : L.weight, v]); } }
+    else {
+      if (portions) { faitsI.push([L.for, tpl === 'B' && poids ? portions + ' · ' + poids : portions]); }
+      if (poids && (tpl === 'C' || !portions)) { faitsI.push([L.weight, poids]); }
+    }
+    const al = allergenesMots(x.allergens, lang); if (al) { faitsI.push([L.al, al]); }
+    const k = conservation(x.storageCelsius, lang); if (k) { faitsI.push([L.keep, k]); }
+    const prix = '<div class="cat-info__price">' + prixHtml(x, lang) + (x.promo && x.promo.period ? dispoHtml(x.promo.period) : '') + '</div>';
+    const nomH = '<div class="cat-name cat-info__name">' + esc(nom) + '</div>', desc = texte ? '<p class="cat-info__desc">' + esc(texte) + '</p>' : '';
+    const item = f => '<div class="cat-info__item"><span class="cat-info__lbl">' + esc(f[0]) + '</span><span class="cat-info__val">' + esc(f[1]) + '</span></div>';
+    let corps;
+    if (tpl === 'A') {
+      corps = '<div class="cat-info__text">' + nomH + desc + (faitsI.length ? '<div class="cat-info__row" style="grid-template-columns:repeat(' + faitsI.length + ',minmax(0,1fr))">' + faitsI.map(f => '<div><span class="cat-info__lbl">' + esc(f[0]) + '</span><span class="cat-info__val">' + esc(f[1]) + '</span></div>').join('') + '</div>' : '') + prix + '</div>';
+    } else if (tpl === 'B') {
+      corps = '<div class="cat-info__cols"><div class="cat-info__left">' + nomH + desc + '</div><div class="cat-info__right">' + prix + faitsI.map(item).join('') + '</div></div>';
+    } else {
+      corps = '<div class="cat-info__card"><div class="cat-info__top">' + nomH + prix + '</div>' + desc
+        + (faitsI.length ? '<table class="cat-info__table"><tbody>' + faitsI.map(f => '<tr><td>' + esc(f[0]) + '</td><td>' + esc(f[1]) + '</td></tr>').join('') + '</tbody></table>' : '') + '</div>';
+    }
+    return '<div class="cat-full cat-info cat-info--' + esc(tpl) + '"><div class="cat-full__visual">' + (x.promo ? '<span class="cat-offer__badge cat-full__badge">' + esc(x.promo.label) + '</span>' : '') + photo(x, repli) + '</div>' + corps
+      + offs.map(o => '<div class="cat-full__offer"><div class="cat-full__also">' + L.also + '</div>' + offreCarte(o, lang, false, true, repli) + '</div>').join('') + '</div>';
+  }
   /** La disponibilité de la page en pied de page (rendu de `AvailabilityFooter`, composé par le Marketing). */
   const piedDispo = t => t ? '<div class="cat-foot">' + esc(t) + '</div>' : '';
   /** La place libre : la photo de la médiathèque, ou l'illustration (rendu de `Filler`, CataloguePages.tsx). */
@@ -2141,7 +2216,7 @@
     } else if (p.layout === 'liste') {
       b = liste(pr, lang, r, dc) + (f ? placeLibre(f, 'flex:1 1 0') : '');
     } else if (p.layout === 'pleine' || p.layout === 'une_image') {
-      b = pleinePage(pr, lang, r, dc);
+      b = p.layout === 'pleine' && INFOS[p.info] ? pageInfos(pr, lang, r, p.info) : pleinePage(pr, lang, r, dc);
     } else if (p.layout === 'deux_images') {
       // « 2 images » : deux produits en grand, l'un sous l'autre ; seul, la seconde moitié à la photo d'ambiance.
       b = '<div class="cat-grid cat-grid--duo">' + pr.map(x => carte(x, lang, true, r, dc)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
