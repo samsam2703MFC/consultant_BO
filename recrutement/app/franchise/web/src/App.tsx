@@ -366,9 +366,11 @@ export default function App() {
     if (!el || located.length === 0) return
     const map = L_.map(el, { scrollWheelZoom: false, attributionControl: true })
     mapRef.current = map
-    L_.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      maxZoom: 18,
+    // Tuiles OpenStreetMap (16/12/2026 : CARTO exige désormais une clé, la carte
+    // affichait « API KEY REQUIRED ») ; adoucies par .la-tuiles pour rester claires.
+    L_.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 18, className: 'la-tuiles',
     }).addTo(map)
     // Une couleur par famille : le réseau ouvert se distingue au premier coup
     // d'œil de ce qui reste à ouvrir — c'est toute la question que se pose un

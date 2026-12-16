@@ -707,8 +707,8 @@ function fl_corps_deja_suivi(array $v, string $accuse): string
 
 /** Formules proposées sur la page franchise (champ `formule` de POST /lead). */
 const FL_FORMULES = [
-    'franchise' => 'Franchise (avec apport)',
-    'location' => 'Location-gérance (parcours tremplin, sans apport)',
+    'franchise' => 'Franchise (apport et crédit d\'investissement)',
+    'location' => 'Location-gérance (parcours tremplin, 15.000 € d\'apport, sans crédit d\'investissement)',
     'indecis' => 'Ne sait pas encore (franchise ou location-gérance)',
 ];
 

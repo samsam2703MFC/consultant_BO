@@ -1050,6 +1050,8 @@ final class CatalogueService
             // l'assistant, la présentation propre à chaque gamme (ses réglages, l'adresse et la taille de ses images).
             'gammeBlocks'  => self::blocksOf($settings),
             'gammesOk'     => array_values(array_map('intval', $settings['gammesOk'] ?? [])),
+            // Les gammes dont la présentation est retirée (16/12/2026) : elles gardent leurs pages, sans présentation.
+            'gammesSansPresentation' => self::noHeadOf($settings),
             'presentations' => (object) array_map(fn (array $pres): array => $this->presOut($pres, $row), self::presentationsOf($settings)),
             // Les pages de la marque que ce catalogue a à lui (21/11/2026) ; les autres suivent la charte publiée.
             'brandPagesOwn' => self::ownSlots($settings),
@@ -1464,7 +1466,7 @@ final class CatalogueService
     public function update(array $current, array $input, ?int $scopeShopId, ?int $userId): array
     {
         $boutique = $current['owner'] === 'boutique';
-        $allowed = ['title', 'format', 'pageCount', 'pageCountFixed', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations'];
+        $allowed = ['title', 'format', 'pageCount', 'pageCountFixed', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations', 'gammesSansPresentation'];
         if (!$boutique) {
             $allowed[] = 'shopIds';
         }
@@ -1550,6 +1552,21 @@ final class CatalogueService
                 $settings['gammesOk'] = array_values(array_unique($ok));
             }
         }
+        // Les présentations retirées (16/12/2026, Sam : « je dois pouvoir effacer des pages (toujours par paire) ») : la
+        // gamme garde ses pages ; une gamme sans autre page ne paraît plus. La liste suit les blocs.
+        if (array_key_exists('gammesSansPresentation', $input)) {
+            $off = $input['gammesSansPresentation'];
+            $blocks = self::blocksOf($settings) ?? [];
+            if (!is_array($off) || !array_is_list($off) || array_filter($off, static fn ($g): bool => !is_int($g) || !in_array($g, $blocks, true)) !== []) {
+                $errors[] = ['field' => 'gammesSansPresentation', 'message' => 'Liste de gammes du catalogue (`gammeBlocks`).'];
+            } else {
+                $settings['gammesSansPresentation'] = array_values(array_unique($off));
+            }
+        }
+        $settings['gammesSansPresentation'] = array_values(array_intersect(array_map('intval', $settings['gammesSansPresentation'] ?? []), self::blocksOf($settings) ?? []));
+        if ($settings['gammesSansPresentation'] === []) {
+            unset($settings['gammesSansPresentation']);
+        }
         if (array_key_exists('presentations', $input)) {
             $raw = $input['presentations'];
             if (!is_array($raw) || ($raw !== [] && array_is_list($raw))) {
@@ -1608,7 +1625,9 @@ final class CatalogueService
             }
             $row['settings'] = $settings;
         }
-        if ($blocks !== null && (array_key_exists('products', $input) || array_key_exists('pages', $input) || array_key_exists('shopIds', $input) || array_key_exists('gammeBlocks', $input) || $resize)) {
+        $noHead = self::noHeadOf($settings);
+        $noHeadChanged = array_key_exists('gammesSansPresentation', $input);
+        if ($blocks !== null && (array_key_exists('products', $input) || array_key_exists('pages', $input) || array_key_exists('shopIds', $input) || array_key_exists('gammeBlocks', $input) || $resize || $noHeadChanged)) {
             // Gamme par gamme : les pages se rangent par blocs (hors gamme, puis chaque gamme, sa présentation à gauche).
             $read = $this->webshopProducts($this->shopsOf($row));
             $known = array_column($read['products'], null, 'id');
@@ -1624,12 +1643,12 @@ final class CatalogueService
             if (array_key_exists('pages', $input)) {
                 $sent = $this->pageRows($input['pages'], self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1], $row);
                 $laid = $sent === []
-                    ? self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $auto ? self::PAGE_COUNTS[0] : $pageCount, true, $names)
-                    : self::organise($sent, $blocks, $auto ? self::PAGE_COUNTS[0] : $pageCount, $auto || !array_key_exists('pageCount', $input), $names);
+                    ? self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $auto ? self::PAGE_COUNTS[0] : $pageCount, true, $names, $noHead)
+                    : self::organise($sent, $blocks, $auto ? self::PAGE_COUNTS[0] : $pageCount, $auto || !array_key_exists('pageCount', $input), $names, $noHead);
             } elseif (array_key_exists('products', $input) || array_key_exists('gammeBlocks', $input) || array_key_exists('shopIds', $input)) {
-                $laid = self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $auto ? self::PAGE_COUNTS[0] : $pageCount, $blocksBefore === null, $names);
+                $laid = self::autoBlocks($settings['products'], $known, $blocks, $settings['pages'], $auto ? self::PAGE_COUNTS[0] : $pageCount, $blocksBefore === null, $names, $noHead);
             } else {
-                $laid = self::organise($settings['pages'], $blocks, $pageCount, false, $names);
+                $laid = self::organise($settings['pages'], $blocks, $pageCount, $noHeadChanged && $auto, $names, $noHead);
             }
             $settings['pages'] = $laid['pages'];
             $settings['pageCount'] = $laid['pageCount'];
@@ -1663,7 +1682,7 @@ final class CatalogueService
         // Le nombre de pages suit ce qui est coché, à chaque changement de produits, de pages ou de gammes, et au retour
         // au calcul (`pageCountFixed: false`).
         $layoutChanged = array_key_exists('products', $input) || array_key_exists('pages', $input) || array_key_exists('shopIds', $input)
-            || array_key_exists('gammeBlocks', $input) || $fixedInput === false;
+            || array_key_exists('gammeBlocks', $input) || $fixedInput === false || $noHeadChanged;
         if ($auto && $layoutChanged) {
             if ($known === null) {
                 $read = $this->webshopProducts($this->shopsOf($row));
@@ -1674,7 +1693,7 @@ final class CatalogueService
                 }
             }
             try {
-                $sized = self::autoSize($settings['pages'], $settings['products'], $known, $blocks, $names, $categoryNames);
+                $sized = self::autoSize($settings['pages'], $settings['products'], $known, $blocks, $names, $categoryNames, $noHead);
             } catch (CatalogueError $e) {
                 // Un catalogue qui débordait déjà (créé d'une grande gamme) n'est pas bloqué : il reste à 16 pages tant
                 // qu'on décoche, et « Notre sélection » prend ce qui reste. Un changement qui le fait déborder est refusé.
@@ -2592,6 +2611,14 @@ final class CatalogueService
         return is_array($blocks) ? array_values(array_map('intval', $blocks)) : null;
     }
 
+    /** Les gammes des blocs dont la présentation est retirée (16/12/2026). @return list<int> */
+    public static function noHeadOf(array $settings): array
+    {
+        $off = is_array($settings['gammesSansPresentation'] ?? null) ? array_map('intval', $settings['gammesSansPresentation']) : [];
+
+        return array_values(array_intersect($off, self::blocksOf($settings) ?? []));
+    }
+
     /** Une page libre : ni catégorie, ni gamme, ni présentation, ni pleine page (une photo ou l'illustration la prend). */
     private static function isSpacer(array $page): bool
     {
@@ -2612,7 +2639,7 @@ final class CatalogueService
      * @param list<int> $blocks
      * @return array{pages: list<array<string,mixed>>, pageCount:int}
      */
-    public static function organise(array $pages, array $blocks, int $pageCount, bool $grow = true, array $names = []): array
+    public static function organise(array $pages, array $blocks, int $pageCount, bool $grow = true, array $names = [], array $noHead = []): array
     {
         $hors = [];
         $heads = array_fill_keys($blocks, null);
@@ -2627,6 +2654,9 @@ final class CatalogueService
                 }
                 unset($page['gamme']);
                 $g = null;
+            }
+            if ($presentation && in_array($g, $noHead, true)) {
+                continue; // présentation retirée : la gamme garde ses pages, sans elle
             }
             if ($presentation) {
                 if ($heads[$g] === null) {
@@ -2647,6 +2677,14 @@ final class CatalogueService
         $out = $hors;
         $plan = [];
         foreach ($blocks as $g) {
+            if (in_array($g, $noHead, true)) {
+                // Sans présentation : ni page de gauche à tenir, ni page libre de parité ; une gamme sans page ne paraît pas.
+                foreach ($rest[$g] as $page) {
+                    $out[] = $page;
+                }
+                $plan[] = [$g, count($rest[$g]), false, false];
+                continue;
+            }
             $free = (count($out) + 3) % 2 === 1;
             if ($free) {
                 $out[] = $spacers !== [] ? array_shift($spacers) : self::EMPTY_PAGE;
@@ -2655,7 +2693,7 @@ final class CatalogueService
             foreach ($rest[$g] as $page) {
                 $out[] = $page;
             }
-            $plan[] = [$g, count($rest[$g]), $free];
+            $plan[] = [$g, count($rest[$g]), $free, true];
         }
         $need = count($out) + self::BRAND_PAGES;
         $max = self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1];
@@ -2675,11 +2713,11 @@ final class CatalogueService
             $limit = $grow ? $max : $pageCount;
             $parity = [];
             $at = count($hors);
-            foreach ($plan as $k => [$g, $n, $free]) {
+            foreach ($plan as $k => [$g, $n, $free, $head]) {
                 if ($free) {
                     $parity[] = [$at, $k];
                 }
-                $at += ($free ? 1 : 0) + 1 + $n;
+                $at += ($free ? 1 : 0) + ($head ? 1 : 0) + $n;
             }
             if ($need - count($parity) <= $limit) {
                 $pageCount = max($pageCount, $limit === $max ? self::fitCount($need - count($parity), $pageCount) : $pageCount);
@@ -2701,8 +2739,11 @@ final class CatalogueService
             if ($hors !== []) {
                 $details[] = ['field' => 'gammeBlocks', 'message' => sprintf('Produits hors gamme : %d page%s.', count($hors), count($hors) > 1 ? 's' : '')];
             }
-            foreach ($plan as [$g, $n, $free]) {
-                $details[] = ['field' => 'gammeBlocks', 'message' => sprintf('%s : sa présentation et %d page%s de produits%s.', $names[$g] ?? 'Gamme ' . $g, $n, $n > 1 ? 's' : '',
+            foreach ($plan as [$g, $n, $free, $head]) {
+                if (!$head && $n === 0) {
+                    continue;
+                }
+                $details[] = ['field' => 'gammeBlocks', 'message' => sprintf('%s : %s%d page%s de produits%s.', $names[$g] ?? 'Gamme ' . $g, $head ? 'sa présentation et ' : '', $n, $n > 1 ? 's' : '',
                     $free ? ', plus une page libre pour mettre la présentation à gauche' : '')];
             }
             throw new CatalogueError('CATALOGUE_PAGES_OVERFLOW', sprintf(
@@ -2753,7 +2794,7 @@ final class CatalogueService
      * @param array<int,string> $categoryNames Le nom de chaque catégorie (les erreurs).
      * @return array{pages: list<array<string,mixed>>, pageCount:int}
      */
-    public static function autoSize(array $pages, array $products, array $known, ?array $blocks, array $names = [], array $categoryNames = []): array
+    public static function autoSize(array $pages, array $products, array $known, ?array $blocks, array $names = [], array $categoryNames = [], array $noHead = []): array
     {
         $min = self::PAGE_COUNTS[0];
         $max = self::PAGE_COUNTS[count(self::PAGE_COUNTS) - 1];
@@ -2768,7 +2809,7 @@ final class CatalogueService
             // Gamme par gamme : des produits sans place → les pages de leur (gamme, catégorie) se complètent.
             $filled = self::fill($pages, $chosen, $blocks);
             if ($filled['left'] > 0) {
-                $pages = self::autoBlocks($products, $known, $blocks, $pages, $min, false, $names)['pages'];
+                $pages = self::autoBlocks($products, $known, $blocks, $pages, $min, false, $names, $noHead)['pages'];
                 $filled = self::fill($pages, $chosen, $blocks);
             }
             $trim = [];
@@ -2779,10 +2820,10 @@ final class CatalogueService
                 }
                 $trim[] = $page;
             }
-            $laid = self::organise($trim, $blocks, $min, true, $names);
+            $laid = self::organise($trim, $blocks, $min, true, $names, $noHead);
             // Garde-fou : une page libre qui portait des produits (« Notre sélection ») ne part pas avec eux.
             if (self::fill($laid['pages'], $chosen, $blocks)['left'] > $filled['left']) {
-                return self::organise($pages, $blocks, $min, true, $names);
+                return self::organise($pages, $blocks, $min, true, $names, $noHead);
             }
 
             return $laid;
@@ -2866,7 +2907,7 @@ final class CatalogueService
      * @param list<array<string,mixed>> $pages Les pages d'avant.
      * @return array{pages: list<array<string,mixed>>, pageCount:int}
      */
-    public static function autoBlocks(array $products, array $known, array $blocks, array $pages, int $pageCount, bool $fresh, array $names = []): array
+    public static function autoBlocks(array $products, array $known, array $blocks, array $pages, int $pageCount, bool $fresh, array $names = [], array $noHead = []): array
     {
         $groups = [];
         foreach ($products as $item) {
@@ -2935,13 +2976,15 @@ final class CatalogueService
             }
             $candidate = $sections[0];
             foreach ($blocks as $g) {
-                $candidate[] = $heads[$g] ?? ['layout' => 'presentation', 'category' => null, 'gamme' => $g];
+                if (!in_array($g, $noHead, true)) {
+                    $candidate[] = $heads[$g] ?? ['layout' => 'presentation', 'category' => null, 'gamme' => $g];
+                }
                 foreach ($sections[$g] as $page) {
                     $candidate[] = $page;
                 }
             }
             try {
-                return self::organise(array_merge($candidate, $spacers), $blocks, $pageCount, true, $names);
+                return self::organise(array_merge($candidate, $spacers), $blocks, $pageCount, true, $names, $noHead);
             } catch (CatalogueError $e) {
                 if (!$fresh || $dense) {
                     throw $e;

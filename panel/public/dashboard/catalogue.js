@@ -306,12 +306,21 @@
   /** L'ordre des gammes que disent les pages (gamme par gamme) : celui de leurs présentations, puis celui de leurs pages
    * de catégories ; une gamme du catalogue sans page garde sa place relative, en fin. */
   function ordreGammes(S) {
-    const vu = [];
-    (S.pages || []).filter(p => estPres(p.layout) && p.gamme != null).concat((S.pages || []).filter(p => !estPres(p.layout) && p.gamme != null))
-      .forEach(p => { if (!vu.includes(+p.gamme)) { vu.push(+p.gamme); } });
-    const blocs = (S.cat && S.cat.gammeBlocks) || [];
-    return vu.filter(g => blocs.includes(g)).concat(blocs.filter(g => !vu.includes(+g)).map(Number));
+    // Le repère d'une gamme : sa présentation, sinon (présentation retirée, 16/12/2026) sa première page. Une gamme sans
+    // page garde sa place, devant la gamme qui la suivait.
+    const ancre = {};
+    (S.pages || []).forEach((p, i) => { if (p.gamme != null && estPres(p.layout) && !(+p.gamme in ancre)) { ancre[+p.gamme] = i; } });
+    (S.pages || []).forEach((p, i) => { if (p.gamme != null && !estPres(p.layout) && !(+p.gamme in ancre)) { ancre[+p.gamme] = i; } });
+    const blocs = ((S.cat && S.cat.gammeBlocks) || []).map(Number);
+    const cle = blocs.map((g, k) => {
+      if (g in ancre) { return [ancre[g], 0]; }
+      const suite = blocs.slice(k + 1).find(x => x in ancre);
+      return [suite == null ? 1e9 : ancre[suite], -1];
+    });
+    return blocs.map((g, k) => k).sort((a, b) => cle[a][0] - cle[b][0] || cle[a][1] - cle[b][1] || a - b).map(k => blocs[k]);
   }
+  /** Les gammes dont la présentation est retirée (Marketing, 16/12/2026) : elles gardent leurs pages, sans présentation. */
+  const sansPresentation = S => ((S.cat && S.cat.gammesSansPresentation) || []).map(Number);
   /** `gammeBlocks` à envoyer quand l'ordre des gammes a changé dans l'assistant (sinon rien : le Marketing garde le sien). */
   function blocsCorps(S) {
     if (!enBlocs(S)) { return null; }
@@ -683,6 +692,10 @@
     else if (a === 'mepInfo') { mepPoser(S, +b.dataset.c, { info: v === '0' ? null : v === '1' ? (mepEtat(S, +b.dataset.c).info || 'A') : v }); }
     else if (a === 'mepGab' || a === 'mepScript') { mepPages(S, +b.dataset.c).forEach(i => { if (a === 'mepGab') { S.pages[i].template = v; } else { S.pages[i].script = v === '1'; } }); S.modifie = true; rendre(S); }
     else if (a === 'mepNb') { mepNbPages(S, +v); }
+    else if (a === 'mepRet') { mepChoisirRetrait(S, +v); }
+    else if (a === 'mepRetNon') { S.retirer = null; rendre(S); }
+    else if (a === 'mepRetOui') { mepRetirer(S); }
+    else if (a === 'mepRemettre') { mepRemettre(S, +v); }
     else if (a === 'mepProdOn') { mepMontrer(S, +b.dataset.c, +v); }
     else if (a === 'fb') { feuilleter(S, +v); }
     else if (a === 'fbAller') { if (!S.fbAnim) { S.fb = +v; rendre(S); } }
@@ -1177,7 +1190,9 @@
     const portes0 = remplir(S), libres0 = new Set((S.pages || []).filter((p, i) => mepLibre(S, i, portes0)));
     // Les anciennes pages se reprennent (place libre, gamme…) : la pleine page pour la pleine page, les autres ensuite.
     const anciennes = e.idx.map(i => S.pages[i]), prises = new Set();
-    const reprise = l => { const q = anciennes.find(p => p.layout === l && !prises.has(p)) || anciennes.find(p => !prises.has(p)); if (q) { prises.add(q); } return q ? Object.assign({}, q) : PAGE_VIDE(); };
+    // Une page neuve prend la gamme de la catégorie (16/12/2026 : sans elle, le Marketing la rangeait « hors gamme », en tête).
+    const gamme = gammeCategorie(S, c, anciennes);
+    const reprise = l => { const q = anciennes.find(p => p.layout === l && !prises.has(p)) || anciennes.find(p => !prises.has(p)); if (q) { prises.add(q); } return q ? Object.assign({}, q) : Object.assign(PAGE_VIDE(), { gamme }); };
     const nouvelles = [];
     const pleine = id => {
       const q = Object.assign(reprise('pleine'), { layout: 'pleine', category: +c, template: tpl, script, filler: null, fillerMediaId: null });
@@ -1226,6 +1241,115 @@
     if (pages.length > nb - PAGES_MARQUE) { S.msg = { type: 'err', titre: 'À ' + nb + ' pages, des produits n’auraient plus de place : retirez des produits à l’étape 2, ou choisissez des mises en page plus denses.' }; rendre(S); return; }
     while (pages.length < nb - PAGES_MARQUE) { pages.push(PAGE_VIDE()); }
     S.pages = pages; S.nbPages = nb; S.modifie = true; S.msg = null; rendre(S);
+  }
+  /** La gamme des pages d'une catégorie : celle de ses pages, sinon (gamme par gamme) la première gamme du catalogue qui
+   * porte un de ses produits choisis ; sinon aucune. */
+  function gammeCategorie(S, c, anciennes) {
+    const q = (anciennes || []).find(p => p.gamme != null);
+    if (q) { return +q.gamme; }
+    if (!enBlocs(S)) { return null; }
+    const ch = new Set(choisis(S)), blocs = S.cat.gammeBlocks.map(Number);
+    const g = blocs.find(b => produits(S).some(x => ch.has(+x.id) && x.categoryId != null && +x.categoryId === +c && (x.gammes || []).map(Number).includes(b)));
+    return g == null ? null : g;
+  }
+  /**
+   * Les pleines pages restées sans gamme (« Tous les produits · 1 par page » du 16/12/2026 les créait ainsi, le Marketing
+   * les rangeait en tête) : elles reprennent la gamme des autres pages de leur catégorie et viennent à côté d'elles. Gamme
+   * par gamme seulement, et seulement si leur produit est de cette gamme ; « Validation » l'enregistre.
+   */
+  function reparerGammes(S) {
+    if (!enBlocs(S) || !S.prod || !S.pages || estRecu(S) || S.cat.status === 'imprime') { return; }
+    const blocs = S.cat.gammeBlocks.map(Number);
+    const bougees = new Set();
+    S.pages.slice().forEach(p => {
+      if (p.layout !== 'pleine' || p.gamme != null || p.category == null || p.product == null) { return; }
+      const x = produits(S).find(y => +y.id === +p.product);
+      const siennes = x ? (x.gammes || []).map(Number).filter(g => blocs.includes(g)) : [];
+      const soeur = S.pages.find(q => !bougees.has(q) && q !== p && !estPres(q.layout) && q.category != null && +q.category === +p.category && q.gamme != null && siennes.includes(+q.gamme));
+      if (!soeur) { return; }
+      bougees.add(p);
+      p.gamme = +soeur.gamme;
+      S.pages.splice(S.pages.indexOf(p), 1);
+      S.pages.splice(S.pages.indexOf(soeur), 0, p);
+    });
+    if (bougees.size) { S.modifie = true; }
+  }
+  /** Les pages choisies pour partir (les pages elles-mêmes : elles suivent un déplacement), dans l'ordre du catalogue. */
+  const aRetirer = S => (S.pages || []).map((p, i) => i).filter(i => (S.retirer || []).includes(S.pages[i]));
+  /** Une page à retirer : la croix d'une page (pas les 4 de la marque). Un second clic la rend. */
+  function mepChoisirRetrait(S, i) {
+    const p = S.pages[i]; if (!p) { return; }
+    const l = (S.retirer || []).filter(q => S.pages.includes(q));
+    S.retirer = l.includes(p) ? l.filter(q => q !== p) : l.concat([p]);
+    S.msg = null; rendre(S);
+  }
+  /** Ce que deviennent les pages choisies : les produits décochés (par catégorie), les gammes sans présentation. */
+  function retraitEffets(S, idx) {
+    const portes = remplir(S), ids = portes.ids || [], ch = new Set(choisis(S));
+    const parCat = {}, gammesSans = [], gammesParties = [];
+    idx.forEach(i => {
+      const p = S.pages[i];
+      if (estPres(p.layout)) {
+        if (enBlocs(S) && p.gamme != null) {
+          const autres = S.pages.some((q, j) => !idx.includes(j) && !estPres(q.layout) && q.gamme != null && +q.gamme === +p.gamme);
+          (autres ? gammesSans : gammesParties).push(+p.gamme);
+        }
+        return;
+      }
+      (ids[i] || []).forEach(id => { if (ch.has(+id)) { const k = p.category == null ? 'sel' : String(p.category); (parCat[k] = parCat[k] || new Set()).add(+id); } });
+    });
+    const decoches = new Set(); Object.keys(parCat).forEach(k => parCat[k].forEach(id => decoches.add(id)));
+    return { parCat, decoches, gammesSans, gammesParties };
+  }
+  /** Retire les pages choisies, par paire : leurs produits décochés, la présentation d'une gamme retirée (elle garde ses
+   * pages) ; enregistré tout de suite, le Marketing range et compte les pages. */
+  function mepRetirer(S) {
+    const idx = aRetirer(S), nb = S.nbPages;
+    if (!S.cat || !idx.length || idx.length % 2 || nb - idx.length < NB_PAGES[0]) { return; }
+    const ef = retraitEffets(S, idx);
+    ef.decoches.forEach(id => { S.choix[id] = false; });
+    const sans = Array.from(new Set(sansPresentation(S).concat(ef.gammesSans, ef.gammesParties)));
+    S.pages = S.pages.filter((p, i) => !idx.includes(i));
+    S.retirer = null;
+    const corps = { format: S.format, langs: S.langs.slice(), pages: pagesCorps(S), products: lignesProduits(S) };
+    if (S.cat.pageCountFixed) { corps.pageCount = nb - idx.length; }
+    if (enBlocs(S)) {
+      const blocs = blocsCorps(S); if (blocs) { corps.gammeBlocks = blocs; }
+      if (sans.length !== sansPresentation(S).length) { corps.gammesSansPresentation = sans; }
+    }
+    const p = appel('PUT', '/' + S.cat.id + qs(S), corps).then(j => { S.choixModifie = false; adopter(S, j.data); oublierDocs(S); S.liste = null; entrer(S); });
+    occupe(S, p, 'Retrait des pages').then(() => {
+      if (!S.msg) { S.msg = { type: 'ok', titre: idx.length + ' pages retirées : le catalogue a ' + S.nbPages + ' pages.' }; rendre(S); }
+    });
+  }
+  /** Remettre la présentation d'une gamme : enregistré tout de suite (le Marketing la reprend à gauche de ses pages). */
+  function mepRemettre(S, g) {
+    if (!S.cat) { return; }
+    const corps = { gammesSansPresentation: sansPresentation(S).filter(x => x !== +g) };
+    if (S.modifie) { Object.assign(corps, { format: S.format, langs: S.langs.slice(), pages: pagesCorps(S) }, blocsCorps(S) ? { gammeBlocks: blocsCorps(S) } : {}); }
+    if (S.choixModifie) { corps.products = lignesProduits(S); }
+    const p = appel('PUT', '/' + S.cat.id + qs(S), corps).then(j => { S.choixModifie = false; adopter(S, j.data); oublierDocs(S); S.liste = null; entrer(S); });
+    occupe(S, p, 'Présentation de « ' + nomGamme(S, g) + ' »');
+  }
+  /** La barre du retrait : ce qui part, ce que cela fait, et le bouton (éteint tant que le nombre de pages est impair). */
+  function mepBarreRetrait(S) {
+    const idx = aRetirer(S); if (!idx.length) { return ''; }
+    const nom = i => { const p = S.pages[i]; return estPres(p.layout) ? 'Présentation ' + nomGamme(S, p.gamme) : p.category == null ? (mepLibre(S, i, remplir(S)) ? 'page libre' : 'Notre sélection') : nomCat(S, p.category); };
+    const pages = idx.map(i => 'p. ' + (i + 3) + ' ' + nom(i)).join(', ');
+    const pair = idx.length % 2 === 0, apres = S.nbPages - idx.length, assez = apres >= NB_PAGES[0];
+    let tit, d = [];
+    if (!pair) { tit = idx.length + ' page' + (idx.length > 1 ? 's' : '') + ' choisie' + (idx.length > 1 ? 's' : '') + ' : ' + pages; d.push('Choisissez-en une ' + (idx.length > 1 ? 'de plus' : 'seconde') + ' : un catalogue s’imprime par 2 pages.'); }
+    else {
+      tit = idx.length + ' pages à retirer : ' + pages;
+      const ef = retraitEffets(S, idx);
+      d.push(assez ? 'Le catalogue passe de ' + S.nbPages + ' à ' + apres + ' pages.' : 'Un catalogue a ' + NB_PAGES[0] + ' pages au moins.');
+      Object.keys(ef.parCat).forEach(k => { const n = ef.parCat[k].size; d.push((k === 'sel' ? 'Notre sélection' : nomCat(S, +k)) + ' : ' + n + ' produit' + (n > 1 ? 's' : '') + ' décoché' + (n > 1 ? 's' : '') + '.'); });
+      ef.gammesSans.forEach(g => d.push(nomGamme(S, g) + ' garde ses pages, sans présentation.'));
+      ef.gammesParties.forEach(g => d.push(nomGamme(S, g) + ' n’a pas d’autre page : la gamme quitte le catalogue.'));
+    }
+    const ok = pair && assez && !S.occupe;
+    return '<div class="mep-ret' + (pair ? '' : ' impair') + '"><div class="txt"><b>' + esc(tit) + '</b><div class="d">' + esc(d.join(' ')) + '</div></div>'
+      + '<button class="cm-btn" data-cm="mepRetNon">Annuler</button><button class="cm-btn pri" data-cm="mepRetOui"' + (ok ? '' : ' disabled') + '>Retirer ces ' + (pair ? idx.length : 2) + ' pages</button></div>';
   }
   /** Les blocs de la mise en page finale : les pages qui se suivent d'une même catégorie (ou libres) font un bloc. */
   function mepBlocs(S, portes) {
@@ -1326,7 +1450,13 @@
       + '<div class="mep-bloc lock"><div class="h">' + CADENAS + ' Marque</div><div class="pp">' + marque(0, 1) + marque(1, 2) + '</div></div>'
       + blocs.map((b, k) => {
         const col = b.cle.charAt(0) === 'c' ? mepCouleur(S, b.p.category) : null;
-        const pp = Array.from({ length: b.n }, (x, j) => b.de + j).map(i => '<div class="mep-th">' + (b.libre && !S.pages[i].filler && !enBlocs(S) ? '<div class="mep-vide">Photo ou illustration de la gamme · ou −2 pages</div>' : apercuPage(S, i, ids[i] || [], 92)) + '</div>').join('');
+        const choisies = aRetirer(S);
+        const pp = Array.from({ length: b.n }, (x, j) => b.de + j).map(i => {
+          const ch = choisies.includes(i);
+          return '<div class="mep-th' + (ch ? ' retiree' : '') + '">' + (b.libre && !S.pages[i].filler && !enBlocs(S) ? '<div class="mep-vide">Photo ou illustration de la gamme · ou −2 pages</div>' : apercuPage(S, i, ids[i] || [], 92))
+            + (ch ? '<span class="mep-lab">retirée</span>' : '')
+            + '<button type="button" class="mep-x" data-cm="mepRet" data-v="' + i + '"' + (S.occupe ? ' disabled' : '') + ' aria-pressed="' + ch + '" aria-label="' + (ch ? 'Garder' : 'Retirer') + ' la page ' + (i + 3) + '" title="' + (ch ? 'Garder' : 'Retirer') + ' la page ' + (i + 3) + '">×</button></div>';
+        }).join('');
         const surPres = enBlocs(S) && estPres(b.p.layout) ? ' title="' + esc(TITRE_PRES_MARKETING) + '"' : '';
         return '<div class="mep-bloc' + (S.glisseBloc && S.glisseBloc.de === b.de ? ' glisse' : '') + (b.libre ? ' libre' : '') + '" data-bloc="' + b.de + '" data-n="' + b.n + '"' + surPres + '><div class="h">'
           + '<span class="mep-poi" draggable="true" data-blocdrag="' + b.de + '" data-n="' + b.n + '" title="Glisser pour déplacer" aria-label="Déplacer « ' + esc(nomBloc(b)) + ' »">⠿</span>' + (col ? mepPt(col) : '') + '<span class="nm">' + esc(nomBloc(b)) + '</span>'
@@ -1335,7 +1465,10 @@
           + '</div><div class="pp">' + pp + '</div></div>';
       }).join('')
       + '<div class="mep-bloc lock"><div class="h">' + CADENAS + ' Marque</div><div class="pp">' + marque(np - 2, nb - 1) + marque(np - 1, nb) + '</div></div></div>'
-      + '<div class="mep-note">⠿ prendre une catégorie : ses pages suivent ensemble (‹ › sans souris)' + (enBlocs(S) ? ' · une présentation emmène sa gamme : l’ordre des gammes change' : '') + ' · un clic sur une page l’ouvre en grand · les pages de la marque ne bougent pas.</div>';
+      + '<div class="mep-note">⠿ prendre une catégorie : ses pages suivent ensemble (‹ › sans souris)' + (enBlocs(S) ? ' · une présentation emmène sa gamme : l’ordre des gammes change' : '') + ' · un clic sur une page l’ouvre en grand · × retire une page, toujours par 2 · les pages de la marque ne bougent pas.</div>';
+    h += mepBarreRetrait(S);
+    const sansPres = enBlocs(S) ? S.cat.gammeBlocks.map(Number).filter(g => sansPresentation(S).includes(g)) : [];
+    if (sansPres.length) { h += '<div class="mep-sans">' + sansPres.map(g => '<span>' + esc(nomGamme(S, g)) + ' · sans présentation</span><button class="cm-btn" data-cm="mepRemettre" data-v="' + g + '"' + (S.occupe ? ' disabled' : '') + '>Remettre la présentation</button>').join('') + '</div>'; }
     // Ce qui n'a pas de place, dit (la règle du Marketing).
     const sansPage = catsChoisies(S).filter(c => c != null && !(S.pages || []).some(p => !estPres(p.layout) && p.category != null && +p.category === +c));
     if (sansPage.length) { h += '<div class="cm-msg inf">' + sansPage.map(c => '« ' + esc(nomCat(S, c)) + ' »').join(', ') + (sansPage.length > 1 ? ' n’ont' : ' n’a') + ' pas de page : ' + (sansPage.length > 1 ? 'leurs' : 'ses') + ' produits vont en « Notre sélection » s’il y en a une.</div>'; }
@@ -1388,6 +1521,7 @@
     S.modifie = true; rendre(S);
   }
   function rendreMep(S) {
+    reparerGammes(S);
     const cats = mepCats(S);
     if (S.mep == null || S.mep > cats.length) { S.mep = 0; }
     const portes = remplir(S), finale = S.mep >= cats.length;

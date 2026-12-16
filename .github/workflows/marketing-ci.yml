@@ -48,7 +48,8 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8
+        # Le miroir public d'Amazon de l'image officielle (16/12/2026 : Docker Hub refusait l'image aux machines de GitHub, 429).
+        image: public.ecr.aws/docker/library/mysql:8
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: marketing_test
@@ -1002,7 +1003,8 @@ jobs:
     timeout-minutes: 10
     services:
       mysql:
-        image: mysql:8.0
+        # Le miroir public d'Amazon de l'image officielle (16/12/2026 : Docker Hub refusait l'image aux machines de GitHub, 429).
+        image: public.ecr.aws/docker/library/mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: social_test
