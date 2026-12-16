@@ -16,12 +16,14 @@ declare(strict_types=1);
  *     par leur libellé exact, de l'offre de la campagne « depuis », avec leur référence du catalogue), la relit, puis
  *     SEULEMENT si elle est relue comme demandée, efface les campagnes listées (DELETE /campaigns/{id}, définitif).
  *     Une campagne du même nom déjà là n'est pas recréée (elle est reprise).
+ *   {"mode": "promotions"} — les promotions de TF Buddy telles que le Marketing les lit (GET /erp-promotions, lecture
+ *     seule), en JSON entre « ==JSON== » et « ==FIN== ».
  * Rien d'autre n'est écrit. Sortie 0 : fait ; 1 : refusé ou relu différent ; 2 : rien n'a pu être lu.
  */
 
 $dir = rtrim((string) ($argv[1] ?? '/var/www/consulant_bo'), '/');
 $ordre = json_decode((string) base64_decode((string) ($argv[2] ?? ''), true), true);
-if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
+if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer', 'promotions'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
 
 $index = "$dir/shared/public/api/index.php";
 if (!is_file($index)) { echo "ARRÊT : $index introuvable.\n"; exit(2); }
@@ -61,6 +63,21 @@ if ($ordre['mode'] === 'lire') {
         foreach ($r['corps'] as $c) { if (is_array($c)) { echo '    n° ' . ($c['id'] ?? '?') . ' « ' . $court($c['name'] ?? '', 100) . ' » · ' . ($c['status_code'] ?? '?') . ' · ' . ($c['starts_on'] ?? '') . ' → ' . ($c['ends_on'] ?? '') . "\n"; } }
     }
     exit(0);
+}
+
+if ($ordre['mode'] === 'promotions') {
+    $r = marketingAppel('GET', '/erp-promotions?perPage=100');
+    echo "== GET /erp-promotions : HTTP {$r['code']} " . ($r['erreur'] ?? '') . " ==\n";
+    $l = is_array($r['corps']) ? $r['corps'] : [];
+    foreach ($l as $p) {
+        if (!is_array($p)) { continue; }
+        $prods = array_map(static fn ($x) => ($x['name'] ?? '?') . ' [' . ($x['role'] ?? '') . ']', (array) ($p['products'] ?? []));
+        echo '  ' . ($p['family'] ?? '?') . ' ' . ($p['id'] ?? '?') . ' « ' . ($p['name'] ?? '') . ' » · ' . ($p['status'] ?? '') . ' · ' . ($p['validFrom'] ?? '—') . ' → ' . ($p['validTo'] ?? '—')
+            . ' · boutiques ' . ($p['shopScope'] ?? '?') . ' ' . implode(',', array_map(static fn ($x) => (string) ($x['name'] ?? $x['erpShopId'] ?? ''), (array) ($p['shops'] ?? [])))
+            . ' · ' . $court(implode(', ', $prods), 300) . "\n";
+    }
+    echo "==JSON==\n" . json_encode($l, JSON_UNESCAPED_UNICODE) . "\n==FIN==\n";
+    exit($r['code'] === 200 ? 0 : 2);
 }
 
 if ($ordre['mode'] === 'creer') {
