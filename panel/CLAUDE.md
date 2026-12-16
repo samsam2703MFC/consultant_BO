@@ -994,6 +994,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     pas d'événement), pas de texte libre, pas de story (le visuel est en 4:5). Gestes au banc : `node
     docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>` (visuels du vrai dessin, `banc/rendre_code.php`),
     captures `code-1..6-*.png`.
+    **Le dark post en euros payés à Meta** (12/12/2026, Sam : « max 5 euros par jour par post (avec un plafond de 200 euros par
+    mois) », « en euros payés à Meta » ; maquette `docs/maquettes/pub-euros-meta`, « Oui code la maquette ») : dans le tiroir, un
+    montant par jour et une durée (`ipvPubGrille`, cases `data-ipvpubj` / `data-ipvpubd` ; ceux du réseau, réglés chez Troop et lus
+    par `…/posts/pub` → `grille`), le total, puis « Budget pub de <mois> : reste X sur 200 € » et sa barre (déjà engagé, les autres
+    dark posts posés au calendrier, celui-ci) ; une case qui n'a pas d'option de Troop (au-delà de ce qui reste) est éteinte et dit
+    pourquoi. À part du budget IA : la jauge du magasin ne compte plus cette pub. Le magasin choisit dans les bornes, il ne les
+    règle pas. Un onglet pas rechargé (sans `grille`) garde la liste d'options. Gestes au banc : `node
+    docs/maquettes/pub-euros-meta/capturer-code.cjs <banc> <rendus>`, captures `code-5-dark.png`, `code-6-dark-petit.png`.
     **Les six mises en page** (10/12/2026, Sam : « Coder les six » ; maquette `docs/maquettes/posts-gabarits`) : Vitrine,
     Plein cadre, Le prix, Deux tons, La gamme, L'étiquette (L'arche jusqu'au 11/12/2026 ; `SOC_VA_MISES` du Marketing, `AGP_MISES` du relais). Cochées à
     l'étape des produits (toutes par défaut, `mises` de `…/posts/prets`), un schéma par mise en page sur chaque post et dans

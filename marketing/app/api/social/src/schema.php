@@ -283,10 +283,14 @@ function socInstall(): void
     // La pub d'un post de « Avec Trooper » (src/pubposts.php) : le budget choisi (montré et réel), engagé chez Troop à la
     // programmation, puis lancé chez Meta à la publication (la pub du module `ad_id`), ou rendu (statut, motif).
     Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_pub_post (id INT AUTO_INCREMENT PRIMARY KEY, post_id VARCHAR(64) NOT NULL, shop_id VARCHAR(16) NOT NULL,'
-        . 'option_n TINYINT NOT NULL, nom VARCHAR(40) NOT NULL, montre DECIMAL(10,2) NOT NULL, reel DECIMAL(10,2) NOT NULL, jours TINYINT NOT NULL,'
+        . 'option_n INT NOT NULL, nom VARCHAR(40) NOT NULL, montre DECIMAL(10,2) NOT NULL, reel DECIMAL(10,2) NOT NULL, jours TINYINT NOT NULL,'
         . 'rayon SMALLINT NOT NULL, devise VARCHAR(3) NULL, taux DECIMAL(12,6) NULL, montant_compte DECIMAL(12,2) NULL,'
         . 'statut VARCHAR(10) NOT NULL DEFAULT \'engagee\', ad_id VARCHAR(64) NULL, erreur VARCHAR(500) NULL, par VARCHAR(120) NULL,'
         . 'cree_le DATETIME NOT NULL, maj_le DATETIME NOT NULL, UNIQUE KEY uq_post (post_id), KEY idx_statut (statut, cree_le), KEY idx_shop (shop_id, cree_le))' . $t);
+    // 12/12/2026 : l'option d'une pub dit son montant par jour et sa durée (3 € × 5 jours : 30005, src/pubposts.php) ; TINYINT n'y tient plus.
+    if (strtolower((string) (Db::row("SELECT data_type AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mar_sa_pub_post' AND column_name = 'option_n'")['t'] ?? '')) === 'tinyint') {
+        Db::exec('ALTER TABLE mar_sa_pub_post MODIFY option_n INT NOT NULL');
+    }
 
     // Les posts publiés hors du module sur les Pages des boutiques (src/horsmodule.php) : capture, retrait prévu, sort,
     // et l'avis au Cockpit (fil du franchisé, e-mail de Trooper).

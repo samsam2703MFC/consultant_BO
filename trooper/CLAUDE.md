@@ -335,6 +335,21 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (`tr_btq_voix_agent`) : la voix d'un agent de l'Assistant IA du dashboard ; le serveur du dashboard n'envoie que la
   partie parlée d'une réponse qu'il a GARDÉE (jamais un texte du navigateur), 400 caractères au plus. `humeur` est celle du jour de l'agent qui a
   répondu (10/12/2026, Sam : « Humeur ») : 5 → `crie`, 1 à 4 → `parle`, la même règle que le community manager.
+- **La pub des posts, en euros payés à Meta** (12/12/2026, Sam : « max 5 euros par jour par post (avec un plafond de 200
+  euros par mois) », « en euros payés à Meta » ; maquette `panel/docs/maquettes/pub-euros-meta`, « Oui code la maquette ») :
+  la pub a son budget à elle, **à part du budget IA** (un budget IA de 500 € montrés = 100 € réels ne tenait pas 200 €).
+  Réglages du réseau (`TR_BTQ_PUB_DEFAUT`, `pub.<clé>`, un réglage `pub.<clé>.<client>` passe devant ; back office › Budget,
+  carte « La pub des posts, en euros payés à Meta », op `budget_pub` d'`api/admin.php`) : `jour_max` 5 €, `mois_max` 200 € par
+  boutique (0 : la pub est fermée), `montants` « 1, 2, 3, 4, 5 », `durees` « 3, 5, 7 » (14 jours au plus), `rayon` 8 km, le
+  conseil `conseil_jour` 3 € × `conseil_jours` 5. `pub_budgets {jours_max}` (`tr_btq_pub_budgets`) rend une option par montant
+  × durée qui tient dans ce qui reste du mois (`n` = centimes par jour × 100 + jours : 3 € × 5 jours = 30005 ; 1 = Sans pub ;
+  montré = réel = le total payé à Meta, `par_jour`), le conseil (celui du réseau s'il tient, sinon la plus grosse option sous
+  ses bornes) et `grille` (montants, durées, `jours_max`, `jour_max`, rayon, conseil, `mois` : `tr_btq_pub_mois`, plafond,
+  engagé, reste, dark posts). `pub_engager` (avec `n`) refuse une option au-dessus du plafond par jour (422) et au-delà de ce
+  qui reste du mois (402), et la range au genre **`meta`**, que le budget IA ne compte pas (`tr_btq_depenses_declarees`) ;
+  `pub_liberer` rend une pub `pub` ou `meta`. Les anciennes lignes `pub` restent au budget IA. Le back office › Budget montre,
+  boutique par boutique, la pub du mois (`tr_btq_pub_du_mois` : engagé, reste, dark posts, rendue). Le Marketing relaie
+  `grille` en camelCase (`socPpOptions`, `parJour`) et `mar_sa_pub_post.option_n` passe en INT. Test : `php trooper/tests/boutiques.php`.
 - **Les affiches des boutiques** (10/12/2026, Sam, devant l'Assistant IA de Corbais : « pourquoi il ne crée pas les visuels
   comme dans /trooper ? » ; maquette `panel/docs/maquettes/cm-visuels-reseaux`, « Oui code-le ») : `src/affiches_boutique.php`,
   ops `affiche {client, boutique: {id, nom, ville}, demande, format: a4|a3|a1, nouvelle?}` et `affiche_fichier {client,
