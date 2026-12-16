@@ -460,6 +460,7 @@ foreach (['crm_url' => 'adresse', 'inactif' => 'allumé'] as $err => $mot) {
     $maj_etat(['refus' => ['30' => [409, $err]]]);
     $r = sf_passer(30, 'Pierre Test');
     ok("cockpit 409 $err : un message en clair", ($r['erreur'] ?? '') === $err && str_contains((string) ($r['message'] ?? ''), $mot), json_encode($r, JSON_UNESCAPED_UNICODE));
+    ok("cockpit 409 $err (refus global) : rien n’est gardé pour la fiche", !isset(json_decode((string) ($REGLAGES['sf_rattrapage_refus'] ?? '{}'), true)['30']), (string) ($REGLAGES['sf_rattrapage_refus'] ?? ''));
 }
 $maj_etat(['refus' => ['26' => [409, 'homonyme'], '29' => [409, 'countdown_existant']]]);
 $REGLAGES['sf_rattrapage_refus'] = json_encode(['26' => 'homonyme', '29' => 'countdown_existant']);
@@ -485,6 +486,18 @@ $avantN = count(recues());
 $r = sf_rattraper();
 ok('rattrapage : 10 au plus par passage ; un 503 compte en échec', $r === ['passes' => 0, 'echecs' => 10] && count(recues()) - $avantN === 10, json_encode($r));
 ok('rattrapage : un 503 n’est pas gardé comme refus (retenté au passage suivant)', array_keys(json_decode((string) $REGLAGES['sf_rattrapage_refus'], true)) === [26, 28, 29], (string) $REGLAGES['sf_rattrapage_refus']);
+foreach (['inactif', 'crm_url'] as $err) {
+    $maj_etat(['refusTous' => [409, $err]]);
+    $refusAvant = $REGLAGES['sf_rattrapage_refus'];
+    $avantN = count(recues());
+    $r = sf_rattraper();
+    ok("rattrapage, cockpit 409 $err : le lot s’arrête à la première fiche", $r === ['passes' => 0, 'echecs' => 1] && count(recues()) - $avantN === 1, json_encode($r));
+    ok("rattrapage, cockpit 409 $err : rien n’est gardé", $REGLAGES['sf_rattrapage_refus'] === $refusAvant, (string) $REGLAGES['sf_rattrapage_refus']);
+}
+$BASE = $mort;
+$r = sf_rattraper();
+ok('rattrapage, cockpit arrêté : le lot s’arrête à la première fiche', $r === ['passes' => 0, 'echecs' => 1], json_encode($r));
+$BASE = $base;
 $maj_etat(['refusTous' => null, 'refus' => []]);
 
 $REGLAGES['sf_rattrapage_last'] = date('Y-m-d H:i:s', time() - 600);
@@ -493,6 +506,8 @@ ok('passage horaire : moins d’une heure après le dernier, rien', sf_rattrapag
 $REGLAGES['sf_rattrapage_last'] = date('Y-m-d H:i:s', time() - 3700);
 $r = sf_rattrapage_passe();
 ok('passage horaire : une heure après, le rattrapage tourne et se date', is_array($r) && $r['passes'] === 10 && strtotime((string) $REGLAGES['sf_rattrapage_last']) > time() - 60, json_encode($r));
+ok('cockpit qui accepte de nouveau : la fiche refusée en « inactif » passe', $marque(40) !== null);
+ok('le refus homonyme reste gardé, sa fiche n’a pas été demandée', isset(json_decode((string) $REGLAGES['sf_rattrapage_refus'], true)['26']) && $marque(26) === null);
 
 $r = sf_passer(26, 'Pierre Test');
 ok('bouton : un refus 409 se retente à la main ; réussi, la fiche sort des refus', ($r['ok'] ?? null) === true && $marque(26) !== null && !isset(json_decode((string) $REGLAGES['sf_rattrapage_refus'], true)['26']), (string) $REGLAGES['sf_rattrapage_refus']);

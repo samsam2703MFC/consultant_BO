@@ -205,6 +205,11 @@ function sf_valider_signature(PDO $pdo, int $candId): bool
     }
 }
 
+/** Les refus du cockpit propres à une fiche : gardés (sf_rattrapage_refus), retentés seulement par le bouton. */
+const SF_REFUS_FICHE = ['homonyme', 'countdown_existant'];
+/** Les refus qui ne tiennent pas à la fiche (réglage, cockpit muet, jeton) : ils arrêtent le lot du rattrapage. */
+const SF_REFUS_GLOBAUX = ['inactif', 'crm_url', 'injoignable', 'jeton'];
+
 /** Les refus 409 du cockpit gardés pour le rattrapage : {candId: erreur} (réglage `sf_rattrapage_refus`). */
 function sf_refus_lire(): array
 {
@@ -245,8 +250,9 @@ function sf_passer_message(string $erreur, int $code): string
  * candId). Basculé seulement ; fiche ouverte et signée (sf_signe_le). `$valider` (le bouton « Envoyer au Suivi
  * franchisé ») : une fiche dont l'étape courante est Signature et qui n'a pas encore sa date de validation la reçoit
  * d'abord (sf_valider_signature). Réussi : `suivi_franchise_le` posé (le premier passage garde sa date) et, à cette
- * première marque seulement, une note « Passé au Suivi franchisé » au fil et `state_rev` + 1 sous son verrou. Un refus 409 du cockpit est gardé (sf_rattrapage_refus) : le
- * rattrapage horaire ne le retente plus, seul le bouton le fait. Rien n'est envoyé au candidat.
+ * première marque seulement, une note « Passé au Suivi franchisé » au fil et `state_rev` + 1 sous son verrou. Un refus
+ * propre à la fiche (SF_REFUS_FICHE) est gardé (sf_rattrapage_refus) : le rattrapage horaire ne le retente plus, seul le
+ * bouton le fait ; un passage réussi l'efface. Rien n'est envoyé au candidat.
  * → ['ok' => true, 'id', 'pin', 'lien', 'cree'] ou ['ok' => false, 'code', 'erreur', 'message']
  */
 function sf_passer(int $candId, ?string $par = null, bool $valider = false): array
@@ -284,7 +290,9 @@ function sf_passer(int $candId, ?string $par = null, bool $valider = false): arr
     ], 15);
     if ($r['code'] === 0 || $r['code'] === 401) return $refus(502, $r['code'] === 401 ? 'jeton' : (string) $r['erreur']);
     if ($r['code'] >= 300) {
-        if ($r['code'] === 409) sf_refus_noter($candId, (string) $r['erreur']);
+        // Seuls les refus propres à la fiche sont gardés : un refus global (cockpit éteint, adresse du CRM inconnue) se
+        // lève de lui-même, la fiche reste à rattraper.
+        if (in_array($r['erreur'], SF_REFUS_FICHE, true)) sf_refus_noter($candId, (string) $r['erreur']);
         return $refus($r['code'], (string) $r['erreur']);
     }
     $j = $r['json'] ?? [];
@@ -317,8 +325,9 @@ function sf_passer(int $candId, ?string $par = null, bool $valider = false): arr
 }
 
 /**
- * Le rattrapage : les fiches ouvertes et signées pas encore passées, 10 au plus, sauf celles dont le dernier passage
- * a reçu un 409 (retentées seulement par le bouton). Éteint : rien. → {passes, echecs}
+ * Le rattrapage : les fiches ouvertes et signées pas encore passées, 10 au plus, sauf celles qu'un refus propre à la
+ * fiche a écartées (SF_REFUS_FICHE, retentées seulement par le bouton). Un refus global (SF_REFUS_GLOBAUX) arrête le
+ * lot : rien n'est gardé, les fiches restent pour le passage suivant. Éteint : rien. → {passes, echecs}
  */
 function sf_rattraper(): array
 {
@@ -341,6 +350,7 @@ function sf_rattraper(): array
         $n++;
         $r = sf_passer((int) $c['id']);
         $bilan[!empty($r['ok']) ? 'passes' : 'echecs']++;
+        if (in_array($r['erreur'] ?? '', SF_REFUS_GLOBAUX, true)) break;   // les suivantes recevraient le même refus
     }
     return $bilan;
 }
@@ -366,7 +376,8 @@ function sf_passer_contrat_depose(string $nom, ?string $par): ?array
         $q = db()->prepare('SELECT id FROM crm_candidates WHERE name = ?');
         $q->execute([$nom]);
         $ids = $q->fetchAll(PDO::FETCH_COLUMN);
-        if (count($ids) !== 1) {
+        if (count($ids) === 0) return ['ok' => false, 'code' => 404, 'erreur' => 'introuvable', 'message' => 'Fiche introuvable.'];
+        if (count($ids) > 1) {
             return ['ok' => false, 'code' => 409, 'erreur' => 'homonyme_crm', 'message' => 'Plusieurs fiches portent ce nom au CRM : envoyez le dossier depuis sa fiche.'];
         }
         return sf_passer((int) $ids[0], $par);
