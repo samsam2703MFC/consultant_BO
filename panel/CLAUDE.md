@@ -492,7 +492,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dit ce qui part et reste éteinte tant que le compte est impair (8 pages au moins). Une page de produits ou une pleine
   page décoche ses produits ; une présentation de gamme passe la gamme dans `gammesSansPresentation` (Marketing, 16/12/2026 :
   la gamme garde ses pages, sans présentation ; sans autre page, elle quitte le catalogue) ; « Remettre la présentation »
-  la rend. Le même geste dans l'assistant du Marketing. **Les pleines pages de « Tous les produits · 1 par page »** prennent
+  la rend. Le même geste dans l'assistant du Marketing. **Le vrai résultat** (16/12/2026, Sam : « j'avais déjà enregistré
+  en 14 pages … il a pas enregistré », puis « Coder avec les recos » ; maquette `docs/maquettes/catalogue-pages-libres`) :
+  la barre dit le nombre de pages que le Marketing calcule, sans rien enregistrer (`POST /dashboard/catalogues/{id}/apercu`
+  → `…/catalogues/{id}/previews`, v1.35 ; « reste à 16 pages » et « Retirer quand même » s'il ne raccourcit pas) ; une
+  gamme vidée perd sa présentation ; d'un catalogue au nombre calculé, « Passer à N pages › » (Validation, point
+  `pages-libres`) et le « N » de « Nombre de pages » ouvrent la mise en page avec la paire qui y mène (`chercherPaire`) —
+  le Marketing ignore un `pageCount` envoyé pour un nombre calculé. Banc : `node docs/maquettes/catalogue-pages-libres/banc/run.cjs …/s1.cjs`. **Les pleines pages de « Tous les produits · 1 par page »** prennent
   la gamme de leur catégorie (`gammeCategorie`) ; un catalogue déjà touché est remis d'aplomb à l'ouverture
   (`reparerGammes`), gardé à « Validation ».
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
