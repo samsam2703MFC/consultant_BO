@@ -26,6 +26,8 @@
  * ni signé ni « moins bien » (5, 6, 13) ; factures reportées comptées comme TF Buddy (7) ; une lecture refusée au compte
  * le dit (9) ; modes de remboursement en français (11) ; pertes inconnues en « — » (12) ; aujourd'hui est celui de
  * Bruxelles, pas celui du navigateur (14).
+ * Le Jour a aussi l'export complet du jour (16/12/2026, docs/maquettes/rapports-jour-export) : le même Excel que l'e-mail
+ * du matin (`jour-export`, téléchargé comme un CSV ; un jour passé seulement).
  * Rien ne s'écrit ; rien au rail ; rien au téléphone. Tout se lit dans TF Buddy (panel/src/rapports_tfb.php :
  * GET /dashboard/rapports/{jour, mois, objectifs, reseau, efficacite}, GET /dashboard/rapports/document?type=…). Les rapports de ventes
  * s'ouvrent sans le compte du magasin ; les objectifs le demandent (tfb-magasin.js). Les classes de mise en page sont
@@ -59,7 +61,7 @@
   const pl = (n, un, plusieurs) => Math.abs(n) > 1 ? plusieurs : un;
   const JOURS_MAX = 366;
   const ONGLETS = [['jour', 'Jour'], ['mois', 'Mois'], ['periode', 'Période'], ['marge', 'Ventes et marge'], ['efficacite', 'Efficacité'], ['objectifs', 'Objectifs'], ['reseau', 'Réseau']];
-  const CSV = ['jour-csv', 'jour-caisse', 'mois-csv', 'mois-caisse', 'periode-caisse', 'periode-eclate', 'marge-csv', 'objectifs-csv'];
+  const CSV = ['jour-csv', 'jour-export', 'jour-caisse', 'mois-csv', 'mois-caisse', 'periode-caisse', 'periode-eclate', 'marge-csv', 'objectifs-csv'];
   const NIV = { good: 'cai-ok', medium: 'cai-att', medium_bad: 'cai-att', bad: 'cai-ko', no_target: 'cai-faible', no_data: 'cai-faible' };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null, onChoix: null,
@@ -209,8 +211,13 @@
   /* ── Jour ───────────────────────────────────────────────────────────────────────────────────────────────────── */
   function pageJour() {
     const d = st.date, P = { date: d }, nom = fJ(d);
-    const fic = fichiers('Les rapports de TF Buddy, tels quels : le rapport du jour est celui de la caisse.',
-      btnF('jour-pdf', P, 'Rapport du jour (PDF)', 'Rapport du jour', true) + btnF('jour-csv', P, 'Ventes (CSV)', 'Ventes du jour') + btnF('jour-caisse', P, 'Flux de caisse (CSV)', 'Flux de caisse du jour')
+    // L'export complet du jour (16/12/2026, docs/maquettes/rapports-jour-export, Sam : « Coder avec les recos ») : le même
+    // Excel que l'e-mail du matin (export_ventes.php), sans la boîte mail ; un jour passé seulement, aujourd'hui il attend demain.
+    const auj = d >= AUJ();
+    const exp = `<button type="button" class="btn btn--ghost btn--sm${st.tele['jour-export'] ? ' is-busy' : ''}" data-act="fichier" data-type="jour-export" data-prm="${esc(JSON.stringify(P))}" data-titre="Export complet du jour" title="Résumé, tickets, lignes, par vendeuse, par heure, par produit, par client, mouvements de caisse"${auj || st.tele['jour-export'] ? ' disabled' : ''}>Export complet (Excel)</button>`;
+    const fic = fichiers(auj ? 'Les rapports de TF Buddy, tels quels. L’export complet de ce jour se télécharge demain : la journée n’est pas finie.'
+      : 'Les rapports de TF Buddy, tels quels, et l’export complet du jour (Excel, 8 onglets).',
+      btnF('jour-pdf', P, 'Rapport du jour (PDF)', 'Rapport du jour', true) + exp + btnF('jour-csv', P, 'Ventes (CSV)', 'Ventes du jour') + btnF('jour-caisse', P, 'Flux de caisse (CSV)', 'Flux de caisse du jour')
       + lienF('jour-pdf-ancien', P, 'ancien format', 'Rapport du jour, ancien format'));
     const [D, vide] = pret('j|' + d, 'le résumé du jour');
     if (!D) { return tete(choixJour()) + fic + vide; }

@@ -257,5 +257,25 @@ Db::$exec = []; $GLOBALS['envois'] = [];
 verifie('un jour sans vente : rien ne part, le journal le dit', evjTourner('3', $c, $g, $t0610) === 'aucune vente' && $GLOBALS['envois'] === [] && str_contains(Db::$exec[0][1][4] ?? '', 'aucune vente'));
 $GLOBALS['rep']['/shops/3/transactions?date=2026-12-15'] = $garde;
 
+// --- Rapports › Jour : l'export complet, sans la boîte (16/12/2026, docs/maquettes/rapports-jour-export) ----------------
+function accesNomMagasin(string $shop): string { return 'Atelier by Max & Sandra - Gosselies'; }
+verifie('le nom sans boîte : celui du cockpit, écrit comme la boîte', evjNomMagasin('3') === 'L’Atelier By Max & Sandra - Gosselies', evjNomMagasin('3'));
+unset($GLOBALS['rep']['/shops/3/transactions?date=2026-12-15']);
+$r = evjTelecharger(3, '2026-12-15', 'L’Atelier By Test', false);
+verifie('TF Buddy muet : 502 et le motif, rien n’est envoyé', $r[0] === 502 && str_contains($r[1], 'ne se lisent pas'), json_encode($r, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['/shops/3/transactions?date=2026-12-15'] = [200, ['data' => []]];
+$r = evjTelecharger(3, '2026-12-15', 'L’Atelier By Test', false);
+verifie('un jour sans vente : 404 « Aucune vente le … »', $r[0] === 404 && str_starts_with($r[1], 'Aucune vente le mardi 15 décembre'), json_encode($r, JSON_UNESCAPED_UNICODE));
+$GLOBALS['rep']['/shops/3/transactions?date=2026-12-15'] = $garde;
+$rpt = (string) file_get_contents(__DIR__ . '/../src/rapports_tfb.php');
+verifie('Rapports : le type jour-export, un jour passé (evjJourDemande, aujourd’hui de Bruxelles), sans la boîte',
+    (bool) preg_match('/\$type === \'jour-export\'.*?evjJourDemande\(\$_GET\[\'date\'\] \?\? \'\', rptAujourdhui\(\)\).*?evjTelecharger\(\$shop, \$jour, evjNomMagasin\(/s', $rpt)
+    && !preg_match('/jour-export.{0,600}bmCompte\(\$shop\)\s*===\s*null/s', $rpt));
+$js = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');
+verifie('l’écran : jour-export se télécharge comme un CSV (pas l’aperçu des PDF)', (bool) preg_match("/const CSV = \[[^\]]*'jour-export'/", $js));
+verifie('l’écran : « Export complet (Excel) » après le rapport du jour, éteint aujourd’hui',
+    str_contains($js, "btnF('jour-pdf', P, 'Rapport du jour (PDF)', 'Rapport du jour', true) + exp +") && str_contains($js, 'const auj = d >= AUJ();')
+    && str_contains($js, "\${auj || st.tele['jour-export'] ? ' disabled' : ''}>Export complet (Excel)</button>"));
+
 echo "\n$ok ok, $ko KO\n";
 exit($ko ? 1 : 0);

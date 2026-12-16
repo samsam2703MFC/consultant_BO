@@ -1,6 +1,7 @@
 # Rapports › Jour : l'export complet du jour (maquette)
 
-**Statut : à valider** (16/12/2026, Sam : « Fais la maquette du point 4, Rapports › Jour »). C'est le point 4 de la
+**Statut : validée et codée le 16/12/2026** (Sam : « Fais la maquette du point 4, Rapports › Jour », puis « Coder avec les recos » :
+les trois recommandations ci-dessous). Écran codé : `code-jour.png` (après un clic, le fichier téléchargé), `code-aujourdhui-jour.png`. C'est le point 4 de la
 maquette `../export-ventes-jour/` : le même fichier que l'e-mail du matin, à télécharger depuis Les chiffres › Rapports › Jour.
 
 Planche : `0-planche-avant-apres.png` (avant, après, aujourd'hui, et ce qui se télécharge).

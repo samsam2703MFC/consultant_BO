@@ -1,7 +1,7 @@
 # Maquette : l'export des ventes du jour, chaque matin par e-mail (16/12/2026)
 
 **Statut : validée et codée le 16/12/2026** (Sam : « Valider et coder »). Le point 4 (le même fichier dans Rapports ›
-Jour) n'était pas dessiné : il n'est pas fait.
+Jour) a sa maquette, `../rapports-jour-export/`, validée et codée le même jour.
 
 Demande transmise par Sam, le 16/12/2026 : « recevoir chaque jour, par e-mail, un export complet de l'analyse des ventes
 de la journée : mouvements et transactions, par clients, vendeuse, heure, produit et en euros… Format CSV ou Excel ? Fais-moi

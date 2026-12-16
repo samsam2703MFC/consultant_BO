@@ -1255,7 +1255,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   clients : nom et numéro, jamais e-mail ni téléphone ; les retraits d'espèces n'y sont pas (TF Buddy ne les rend pas).
   Le journal (`panel_boite_journal`, règle `export_ventes`, clé `export_ventes:<jour>`) est écrit AVANT l'envoi : jamais
   deux fois. Un jour sans vente : rien ne part, c'est dit. « Télécharger ce jour » et « Envoyer un essai » (à la boîte).
-  Le même fichier dans Rapports › Jour (point 4 de la maquette) : pas fait. Tests : `php panel/bin/tests_export_ventes.php`.
+  Tests : `php panel/bin/tests_export_ventes.php`.
+  **Le même fichier dans Rapports › Jour** (16/12/2026, point 4, maquette `docs/maquettes/rapports-jour-export`, Sam : « Coder
+  avec les recos ») : « Export complet (Excel) » après le rapport du jour, `GET /dashboard/rapports/document?type=jour-export&date=`
+  (`evjTelecharger`, `evjNomMagasin`) **sans le verrou de la boîte** ; un jour passé de l'année écoulée seulement (aujourd'hui :
+  éteint, « se télécharge demain ») ; l'Excel seul, pas le CSV des lignes. Gestes : `node docs/maquettes/rapports-jour-export/capturer.cjs code`.
   La vidéo (16/12/2026) : `tools/videos/scenarios/24-05-export.js` (6 chapitres, `param-export` en genre `nouveau`) ; la
   vidéo de la page (`24-03-page`) est retournée : ses sélecteurs écartent la section de l'export (`.au-g2:not(.ex)`).
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).

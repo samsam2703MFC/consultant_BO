@@ -80,8 +80,11 @@ def routes_php():
     for m in re.finditer(r"if \(\$method === '(\w+)' && preg_match\('#\^([^#]+)\$#', \$path, \$\w+\)\)\s*\{[^}]*?(\w+)\(", t):
         routes.append({'methodes': [m.group(1)], 'motif': m.group(2), 'handler': m.group(3)})
     # Les routeurs par préfixe : « str_starts_with($path, '/soir/') … rsRoute » et « ($c = cmRoute(…)) ».
-    for m in re.finditer(r"str_starts_with\(\$path, '([^']+)'\)\)\s*\{\s*return (\w+)\(", t):
-        prefixes.append({'prefixe': m.group(1), 'handler': m.group(2)})
+    # Une condition peut en enchaîner plusieurs (« … '/dashboard/boite') || str_starts_with($path, '/formation/…')) {
+    # return route( ») : chaque préfixe de la condition va au même routeur (16/12/2026 : la boîte avait disparu de l'index).
+    for m in re.finditer(r"if \(([^{};]*?)\)\s*\{\s*return (\w+)\(", t):
+        for pre in re.findall(r"str_starts_with\(\$path, '([^']+)'\)", m.group(1)):
+            prefixes.append({'prefixe': pre, 'handler': m.group(2)})
     for m in re.finditer(r"\(\$c = (\w+)\(\$method, \$path\)\) !== null", t):
         prefixes.append({'prefixe': None, 'handler': m.group(1)})
     return routes, prefixes

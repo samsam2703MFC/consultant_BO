@@ -28,6 +28,9 @@ declare(strict_types=1);
  *   POST /dashboard/boite/export-ventes {shop, actif?, heure?, format?, action?: ajouter|retirer, nom?, adresse?}
  *   POST /dashboard/boite/export-ventes/essai {shop, jour?}      le fichier d'un jour, à la boîte du magasin
  *   GET  /dashboard/boite/export-ventes/fichier?shop=&jour=&format=xlsx|csv   le fichier d'un jour, téléchargé
+ * Le même fichier, sans le verrou de la boîte, dans Les chiffres › Rapports › Jour (16/12/2026, point 4 de la maquette,
+ * docs/maquettes/rapports-jour-export, Sam : « Coder avec les recos ») : GET /dashboard/rapports/document?type=jour-export
+ * &date= (rapports_tfb.php), un jour passé seulement, l'Excel seul (evjTelecharger, evjNomMagasin).
  * L'horloge : amCron (bin/boite_cron.sh, toutes les 10 minutes) appelle evjTourner.
  *
  * Tests : php panel/bin/tests_export_ventes.php (sans base ni réseau).
@@ -642,18 +645,30 @@ function evjEssai(string $shop, array $c, array $b): array
     return ['ok' => true, 'texte' => 'Essai envoyé à ' . $c['adresse'] . ' : les ventes du ' . evjJourLib($jour) . '.'];
 }
 
-/** GET /dashboard/boite/export-ventes/fichier?jour=&format=xlsx|csv : le fichier d'un jour, téléchargé. */
-function evjFichierRoute(string $shop, array $c): array
+/**
+ * Le nom du magasin dans le fichier : celui de sa boîte (le même que l'e-mail du matin), sinon celui du cockpit, écrit
+ * « L’Atelier By … » comme bmCompte. Pour Rapports › Jour, où la boîte n'est pas demandée.
+ */
+function evjNomMagasin(string $shop): string
 {
-    $jour = evjJourDemande($_GET['jour'] ?? date('Y-m-d', strtotime('-1 day')), date('Y-m-d'));
-    if ($jour === null) { return bmErreur(422, 'Un jour passé, de l’année écoulée.'); }
-    $csv = ($_GET['format'] ?? '') === 'csv';
+    $c = function_exists('bmCompte') ? bmCompte($shop) : null;
+    if ($c !== null && $c['nom'] !== '') { return $c['nom']; }
+    $nom = function_exists('accesNomMagasin') ? (string) accesNomMagasin($shop) : '';
+    return trim((string) preg_replace('/^Atelier by\s*-?\s*/i', 'L’Atelier By ', $nom));
+}
+
+/**
+ * Le fichier d'un jour, envoyé au navigateur (puis exit), ou [code HTTP, message] si rien ne peut partir. Le même pour la
+ * route de la boîte et pour Rapports › Jour. $jour est déjà contrôlé (evjJourDemande).
+ */
+function evjTelecharger(int $shop, string $jour, string $magasin, bool $csv): array
+{
     @set_time_limit(180);
-    $L = evjLire((int) $shop, $jour);
-    if (!$L['ok']) { return bmErreur(502, ucfirst($L['motif']) . '.'); }
-    if (!empty($L['vide'])) { return bmErreur(404, 'Aucune vente le ' . evjJourLib($jour) . '.'); }
-    $nom = evjNomFichier($c['nom'], $jour, $csv ? 'csv' : 'xlsx');
-    $octets = $csv ? evjCsvLignes($L['d']) : xlsxClasseur(evjFeuilles($L['d'], $c['nom']));
+    $L = evjLire($shop, $jour);
+    if (!$L['ok']) { return [502, ucfirst($L['motif']) . '.']; }
+    if (!empty($L['vide'])) { return [404, 'Aucune vente le ' . evjJourLib($jour) . '.']; }
+    $nom = evjNomFichier($magasin, $jour, $csv ? 'csv' : 'xlsx');
+    $octets = $csv ? evjCsvLignes($L['d']) : xlsxClasseur(evjFeuilles($L['d'], $magasin));
     header('Content-Type: ' . ($csv ? 'text/csv; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
     header('Content-Length: ' . strlen($octets));
     header('X-Content-Type-Options: nosniff');
@@ -661,6 +676,15 @@ function evjFichierRoute(string $shop, array $c): array
     header('Content-Disposition: attachment; filename="' . ($csv ? 'Lignes-' . substr($nom, strlen('Ventes-')) : $nom) . '"');
     echo $octets;
     exit;
+}
+
+/** GET /dashboard/boite/export-ventes/fichier?jour=&format=xlsx|csv : le fichier d'un jour, téléchargé. */
+function evjFichierRoute(string $shop, array $c): array
+{
+    $jour = evjJourDemande($_GET['jour'] ?? date('Y-m-d', strtotime('-1 day')), date('Y-m-d'));
+    if ($jour === null) { return bmErreur(422, 'Un jour passé, de l’année écoulée.'); }
+    [$code, $msg] = evjTelecharger((int) $shop, $jour, $c['nom'], ($_GET['format'] ?? '') === 'csv');
+    return bmErreur($code, $msg);
 }
 
 /** L'horloge, pour amCron : au plus EVJ_PAR_PASSAGE exports construits par passage. */

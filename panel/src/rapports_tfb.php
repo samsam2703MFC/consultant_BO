@@ -838,6 +838,15 @@ function ep_rapports_document(): void
     if ($shop <= 0 || !preg_match('/^[a-z-]{3,24}$/', $type)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(300);   // un CSV : deux essais de RPT_DELAI_FICHIER au plus (le compte du magasin, puis le cockpit)
+    // L'export complet du jour (16/12/2026, docs/maquettes/rapports-jour-export) : le fichier de l'e-mail du matin
+    // (export_ventes.php), l'Excel seul, un jour passé de l'année écoulée ; sans le verrou de la boîte mail.
+    if ($type === 'jour-export') {
+        if (!function_exists('evjTelecharger')) { $json(503, 'L’export des ventes n’est pas chargé au cockpit.'); }
+        $jour = evjJourDemande($_GET['date'] ?? '', rptAujourdhui());
+        if ($jour === null) { $json(422, 'L’export complet se télécharge pour un jour passé, de l’année écoulée.'); }
+        [$code, $msg] = evjTelecharger($shop, $jour, evjNomMagasin((string) $shop), false);
+        $json($code, $msg);
+    }
     if ($type === 'objectifs' || $type === 'objectifs-csv') {
         $mois = rptMois($_GET['mois'] ?? '');
         if ($mois === null) { $json(400, 'un mois passé ou ce mois-ci, AAAA-MM'); }
