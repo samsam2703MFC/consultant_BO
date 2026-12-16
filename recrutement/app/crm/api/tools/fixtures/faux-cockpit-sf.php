@@ -3,7 +3,8 @@
  * Faux cockpit pour tools/test-sf-relais.php (routeur de `php -S`, jamais sous Apache).
  * Rend ce qu'il reçoit (méthode, chemin, en-têtes utiles, empreinte du corps) et, sur des chemins réservés :
  * un PDF et un JPEG (fichiers donnés par SF_FAUX_PDF / SF_FAUX_JPEG), un Set-Cookie au chemin du cockpit,
- * une redirection, une attente de 30 s.
+ * une redirection, une attente de 30 s, une attente de 2 s (`app/attente` : le verrou de session du CRM).
+ * Le PDF porte `X-Content-Type-Options: nosniff` (le relais doit le rendre).
  */
 if (PHP_SAPI !== 'cli-server') { http_response_code(404); exit; }
 
@@ -14,11 +15,13 @@ $corps = (string) file_get_contents('php://input');
 $p = '/formation/suivi-franchise';
 
 if ($chemin === '/lent') { sleep(30); echo 'trop tard'; exit; }
+if ($chemin === "$p/app/attente") { sleep(2); header('Content-Type: application/json'); echo '{"ok":true}'; exit; }
 if ($chemin === "$p/app/redir") { header('Location: https://ailleurs.example/'); http_response_code(302); exit; }
 if (preg_match('#^' . preg_quote($p, '#') . '/app/pieces/\d+$#', $chemin)) {
     header('Content-Type: application/pdf');
     header('Content-Disposition: inline; filename="annexe.pdf"');
     header('Cache-Control: private, max-age=60');
+    header('X-Content-Type-Options: nosniff');
     readfile((string) getenv('SF_FAUX_PDF'));
     exit;
 }

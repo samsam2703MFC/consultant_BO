@@ -16050,7 +16050,8 @@ try {
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
     }
 
-    /* --- Suivi franchisé (plan 4, lib/sf_cockpit.php) : état de la bascule, interrupteur (administrateur), lien signé, passage de relais --- */
+    /* --- Suivi franchisé (plan 4, lib/sf_cockpit.php) : état de la bascule, interrupteur (administrateur), lien signé, passage de relais,
+     * GET /suivi-franchise/diag (administrateur : ce que PHP voit de la requête — https, adresse, X-Forwarded-For) --- */
     if (str_starts_with($path, '/suivi-franchise/')) {
         require_once __DIR__ . '/lib/sf_cockpit.php';
         $r = sf_suivi_route($method, $path, crm_current_user() ?? [], $_GET, in_array($method, ['PUT', 'POST'], true) ? body() : []);

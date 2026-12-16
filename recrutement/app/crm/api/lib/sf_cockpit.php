@@ -650,6 +650,9 @@ function sf_dossier_pastille(int $candId): array
  *   GET /suivi-franchise/lien?cand=<id> → {url}
  *   GET /suivi-franchise/dossier?cand=<id> → la pastille de la fiche (sf_dossier_pastille)
  *   POST /suivi-franchise/passer {cand, valider?} → le résultat de sf_passer (code HTTP = `code` en échec)
+ *   GET /suivi-franchise/diag     → {https, remoteAddr, proxy} — administrateur seulement (403 sinon) : ce que PHP voit
+ *                                   de la requête (le contrôle d'avant la bascule : la production doit dire https vrai,
+ *                                   pas de proxy — sinon le relais n'enverrait pas la vraie adresse du téléphone)
  */
 function sf_suivi_route(string $method, string $path, array $user, array $q, array $corps): ?array
 {
@@ -661,6 +664,11 @@ function sf_suivi_route(string $method, string $path, array $user, array $q, arr
         if (($user['role'] ?? '') !== 'admin') return ['error' => 'forbidden', '_code' => 403];
         if (!is_bool($corps['actif'] ?? null)) return ['error' => 'actif', '_code' => 422];
         return sf_bascule_ecrire($corps['actif']);
+    }
+    if ($method === 'GET' && $path === '/suivi-franchise/diag') {
+        if (($user['role'] ?? '') !== 'admin') return ['error' => 'forbidden', '_code' => 403];
+        return ['https' => sf_relais_https(), 'remoteAddr' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+            'proxy' => trim((string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')) !== ''];
     }
     if ($method === 'GET' && $path === '/suivi-franchise/lien') {
         $cand = (string) ($q['cand'] ?? '0');

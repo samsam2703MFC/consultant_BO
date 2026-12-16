@@ -56,6 +56,7 @@ function http(string $method, string $url, array $entetes = [], string $corps = 
             return strlen($l);
         }]);
     if ($corps !== '') curl_setopt($ch, CURLOPT_POSTFIELDS, $corps);
+    if ($method === 'HEAD') curl_setopt($ch, CURLOPT_NOBODY, true);
     $b = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
@@ -159,6 +160,22 @@ ok('User-Agent vide après nettoyage : pas d’en-tête', array_key_exists('ua',
 unset($_SERVER['HTTP_USER_AGENT']);
 ok('sans User-Agent : pas d’en-tête (cURL n’en invente pas)', array_key_exists('ua', $r0 = recu_par_relais('GET', '/app/projet')) && $r0['ua'] === null);
 
+echo "Méthodes et délais\n";
+$avant = recues();
+foreach (['PUT', 'PATCH', 'OPTIONS', 'TRACE'] as $m) {
+    ok("$m : 405 JSON", muet($m, '/app/projet') === [true, '{"error":"methode"}']);
+}
+ok('… et rien n’est arrivé au cockpit', recues() === $avant);
+ok('journal du refus : « PUT /app/projet → 405 »', str_contains((string) file_get_contents("$dossier/journal-relais.log"), 'crm sf-relais: PUT /app/projet → 405'));
+ok('GET, POST, DELETE, HEAD : relayés', muet('GET', '/app/projet')[0] === true && muet('POST', '/app/deconnexion')[0] === true
+   && muet('DELETE', '/formation-app/photo')[0] === true && muet('HEAD', '/app/projet')[0] === true && recues() === $avant + 4);
+ok('HEAD : rien d’écrit (pas de corps)', muet('HEAD', '/app/projet') === [true, '']);
+ok('délai long (45 s) pour /app/projet', sf_relais_delai('/app/projet') === 45);
+ok('délai long (45 s) pour /formation-app/rapport et /formation-app/attestation', sf_relais_delai('/formation-app/rapport') === 45
+   && sf_relais_delai('/formation-app/attestation') === 45);
+ok('20 s ailleurs (pièces, vue, connexion, examen)', sf_relais_delai('/app/pieces/7') === 20 && sf_relais_delai('/formation-app/vue') === 20
+   && sf_relais_delai('/app/connexion') === 20 && sf_relais_delai('/app/examen/terminer') === 20 && sf_relais_delai('/app/projet/1') === 20);
+
 echo "Chemin du cookie\n";
 $cheminPour = function (string $uri): string { $_SERVER['REQUEST_URI'] = $uri; $c = sf_relais_chemin_cookie(); unset($_SERVER['REQUEST_URI']); return $c; };
 ok('chemin de l’API du CRM', $cheminPour('/crm/api/app/connexion') === '/crm/api/app/');
@@ -188,7 +205,9 @@ ok('cockpit muet : erreur en moins de 3 s', $m['erreur'] !== null && microtime(t
 
 echo "De bout en bout (entrée du CRM → relais → faux cockpit)\n";
 $p2 = port_libre();
-$crm = lancer($p2, __DIR__ . '/fixtures/crm-relais-entree.php', ['SF_FAUX_COCKPIT_BASE' => "http://cockpit.test:$p1"]);
+mkdir("$dossier/sessions");
+$crm = lancer($p2, __DIR__ . '/fixtures/crm-relais-entree.php', ['SF_FAUX_COCKPIT_BASE' => "http://cockpit.test:$p1",
+    'SF_FAUX_SESSIONS' => "$dossier/sessions", 'PHP_CLI_SERVER_WORKERS' => '4']);
 $api = "http://127.0.0.1:$p2/crm/api";
 
 $r = http('POST', "$api/app/connexion", ['Content-Type: application/json', 'Cookie: crm_sid=zzz; cdn_app=abc; autre=2',
@@ -243,6 +262,41 @@ ok('… et rien n’est arrivé au cockpit', recues() === $avant);
 $r = http('GET', "$api/candidates");
 ok('chemin hors relais : 404 de l’entrée de test (rien de relayé)', $r['code'] === 404 && $r['corps'] === '');
 
+$r = http('GET', "$api/app/pieces/7?k=a&e=b");
+ok('X-Content-Type-Options du cockpit transmis (nosniff)', ($r['entetes']['x-content-type-options'][0] ?? '') === 'nosniff');
+$r = http('GET', "$api/app/projet");
+ok('… pas inventé quand le cockpit ne l’envoie pas', !isset($r['entetes']['x-content-type-options']));
+$r = http('HEAD', "$api/app/projet");
+ok('HEAD : 200, sans corps ni Content-Length', $r['code'] === 200 && $r['corps'] === '' && !isset($r['entetes']['content-length']),
+   json_encode($r['entetes']['content-length'] ?? null));
+ok('HEAD : Content-Type du cockpit rendu', str_starts_with($r['entetes']['content-type'][0] ?? '', 'application/json'));
+$avant = recues();
+$r = http('PUT', "$api/app/projet", ['Content-Type: application/json'], '{}');
+ok('PUT : 405 JSON, Allow: GET, POST, DELETE, HEAD', $r['code'] === 405 && $r['corps'] === '{"error":"methode"}'
+   && ($r['entetes']['allow'][0] ?? '') === 'GET, POST, DELETE, HEAD');
+ok('… et rien n’est arrivé au cockpit', recues() === $avant);
+
+// La session du CRM n'est pas gardée verrouillée pendant le relais : une autre requête du même navigateur (même
+// cookie crm_sid) passe tout de suite, pendant que le cockpit met 2 s à répondre.
+$cookie = 'Cookie: crm_sid=sfrelais' . bin2hex(random_bytes(6));
+$mh = curl_multi_init();
+$lent = curl_init("$api/app/attente");
+$vite = curl_init("$api/session");
+foreach ([$lent, $vite] as $c) curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_HTTPHEADER => [$cookie]]);
+curl_multi_add_handle($mh, $lent);
+$t0 = microtime(true);
+$ajoute = false;
+do {
+    curl_multi_exec($mh, $actifs);
+    if (!$ajoute && microtime(true) - $t0 > 0.4) { curl_multi_add_handle($mh, $vite); $ajoute = true; $actifs = 1; }
+    curl_multi_select($mh, 0.05);
+} while ($actifs > 0 || !$ajoute);
+ok('relais lent (2 s) : la session du CRM est libérée tout de suite (une autre requête passe en moins d’1 s)',
+   curl_multi_getcontent($vite) === 'ok' && curl_getinfo($vite, CURLINFO_TOTAL_TIME) < 1.0 && curl_getinfo($lent, CURLINFO_TOTAL_TIME) >= 1.9,
+   sprintf('lent %.2f s, autre %.2f s', curl_getinfo($lent, CURLINFO_TOTAL_TIME), curl_getinfo($vite, CURLINFO_TOTAL_TIME)));
+foreach ([$lent, $vite] as $c) { curl_multi_remove_handle($mh, $c); curl_close($c); }
+curl_multi_close($mh);
+
 arreter($cockpit);
 $t = microtime(true);
 $r = http('GET', "$api/app/projet");
@@ -251,6 +305,8 @@ ok('cockpit arrêté : 502 JSON', $r['code'] === 502 && $r['corps'] === '{"error
 ok('… et vite (< 20 s)', microtime(true) - $t < 20);
 arreter($crm);
 
+array_map('unlink', glob("$dossier/sessions/*"));
+rmdir("$dossier/sessions");
 array_map('unlink', glob("$dossier/*"));
 rmdir($dossier);
 echo "\n$reussis réussis, $rates ratés\n";

@@ -356,6 +356,17 @@ ok('dossier, cockpit muet dans les 60 s : la réponse gardée', $c === 200 && ($
 ok('dossier, cockpit muet et rien de gardé : 502 suivi_franchise_injoignable', $c === 502 && ($j['error'] ?? '') === 'suivi_franchise_injoignable', "$c " . json_encode($j));
 $r = $reg(); $r['sf_apps_cockpit'] = '0'; file_put_contents($reglages, json_encode($r));
 
+// Ce que PHP voit de la requête (le contrôle d'avant la bascule) : https, l'adresse du client, un X-Forwarded-For.
+$avant = count(recues());
+[$c, $j] = http('GET', "$api/suivi-franchise/diag");
+ok('GET diag sans être administrateur : 403', $c === 403 && ($j['error'] ?? '') === 'forbidden', "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/diag", $admin);
+ok('GET diag (administrateur) : https faux, adresse vue, pas de proxy', $c === 200 && $j === ['https' => false, 'remoteAddr' => '127.0.0.1', 'proxy' => false], "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/diag", array_merge($admin, ['X-Forwarded-For: 203.0.113.9']));
+ok('GET diag, X-Forwarded-For reçu : proxy vrai, l’adresse reste celle de PHP', $c === 200 && $j === ['https' => false, 'remoteAddr' => '127.0.0.1', 'proxy' => true], "$c " . json_encode($j));
+ok('GET diag : rien demandé au cockpit', count(recues()) === $avant);
+ok('GET diag : seulement en GET', http('POST', "$api/suivi-franchise/diag", $admin, [])[0] === 404);
+
 [$c, $j] = http('GET', "$api/suivi-franchise/inconnue");
 ok('route inconnue : pas pour sf_suivi_route', $c === 404 && ($j['error'] ?? '') === 'not_found', "$c " . json_encode($j));
 ok('sf_suivi_route : hors de /suivi-franchise/, null', sf_suivi_route('GET', '/settings', [], [], []) === null);
@@ -991,6 +1002,39 @@ $r = $appel('candidat_recommencer', ['Gina Neuve', true], $mort);
 ok('éteint : recommencer comme avant, même cockpit arrêté (suivi_franchise_le gardé)', ($r['applique'] ?? null) === true
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 63 AND suivi_franchise_le IS NOT NULL') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('éteint : aucune requête au cockpit', $demandes($n) === [], json_encode($demandes($n)));
+echo "Diagnostic de la bascule (tools/diag-sf-bascule.php, la vraie API en bibliothèque)\n";
+$diag = function (string $cockpit) use ($dbu, $dbp, $mm, $dossier): string {
+    $env = ['CRM_API_DIR' => realpath(__DIR__ . '/..'), 'DB_HOST' => getenv('SF_CRM_HOST') ?: '127.0.0.1', 'DB_PORT' => getenv('SF_CRM_PORT') ?: '3306',
+        'DB_NAME' => $mm[1] ?? 'crm_test', 'DB_USER' => $dbu, 'DB_PASS' => $dbp, 'COCKPIT_BASE' => $cockpit] + getenv();
+    $p = proc_open([PHP_BINARY, '-d', 'error_log=' . "$dossier/journal-diag.log", __DIR__ . '/diag-sf-bascule.php'],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $t, null, $env);
+    fclose($t[0]);
+    $sortie = (string) stream_get_contents($t[1]); stream_get_contents($t[2]);
+    fclose($t[1]); fclose($t[2]); proc_close($p);
+    return $sortie;
+};
+$DB->exec("REPLACE INTO crm_settings (skey, svalue) VALUES ('sf_apps_cockpit', '1')");
+poser_etat(['actif' => false, 'migration' => true]);
+$sortie = $diag($base);
+ok('diagnostic : six parties', preg_match_all('/^— \d\. /m', $sortie) === 6, $sortie);
+ok('diagnostic : adresse du cockpit lue, route du relais ok', str_contains($sortie, 'Adresse employée par le CRM : http par adresse IP (127.0.0.1)') && str_contains($sortie, 'Route du relais : ok'), $sortie);
+ok('diagnostic, cockpit éteint : état lu, app/projet 503 attendu', str_contains($sortie, 'sf.actif : non · migration 008 : faite')
+   && str_contains($sortie, 'Code 503 « suivi_franchise_eteint » — attendu tant que sf.actif ≠ 1'), $sortie);
+ok('diagnostic : l’interrupteur du CRM', str_contains($sortie, 'sf_apps_cockpit : 1 (basculé'), $sortie);
+ok('diagnostic : les fiches signées comptées', (bool) preg_match('/PAS encore passées : \d+/', $sortie) && str_contains($sortie, 'déjà passées (suivi_franchise_le) :'), $sortie);
+ok('diagnostic : les limites de PHP', str_contains($sortie, 'post_max_size=') && str_contains($sortie, 'max_execution_time='), $sortie);
+poser_etat(['actif' => true, 'migration' => true]);
+$allume = $diag($base);
+ok('diagnostic, cockpit allumé : app/projet 401 « acces » attendu', str_contains($allume, 'Code 401 « acces » — attendu une fois sf.actif = 1'), $allume);
+$muet = $diag($mort);
+ok('diagnostic, cockpit arrêté : dit sans s’arrêter', str_contains($muet, 'le cockpit ne répond pas') && str_contains($muet, 'Injoignable — le relais rendrait 502')
+   && str_contains($muet, '— 6. '), $muet);
+$fuites = [];
+foreach ($DB->query("SELECT name, email FROM crm_candidates")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+    foreach ([(string) $c['name'], (string) ($c['email'] ?? '')] as $v) if (trim($v) !== '' && str_contains($sortie . $allume . $muet, $v)) $fuites[] = $v;
+}
+ok('diagnostic : aucun nom, aucune adresse e-mail, pas le jeton', $fuites === [] && !str_contains($sortie . $allume . $muet, 'jeton-test')
+   && !preg_match('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/i', $sortie . $allume . $muet), json_encode($fuites, JSON_UNESCAPED_UNICODE));
 $DB->exec("DELETE FROM crm_settings WHERE skey = 'sf_apps_cockpit'");
 $DB->exec('DELETE FROM crm_candidates WHERE id BETWEEN 61 AND 72');
 foreach (['erp_cles', 'crm_audit_log', 'crm_erased'] as $t) $DB->exec("DROP TABLE IF EXISTS $t");
