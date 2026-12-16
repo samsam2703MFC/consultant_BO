@@ -68,6 +68,11 @@ if ($ordre['mode'] === 'lire') {
 if ($ordre['mode'] === 'promotions') {
     $r = marketingAppel('GET', '/erp-promotions?perPage=100');
     echo "== GET /erp-promotions : HTTP {$r['code']} " . ($r['erreur'] ?? '') . " ==\n";
+    $meta = is_array($r['brut']['meta'] ?? null) ? $r['brut']['meta'] : [];
+    echo '  configurée : ' . var_export($meta['configured'] ?? null, true) . ' · total ' . ($meta['pagination']['total'] ?? '?') . "\n";
+    foreach ((array) ($meta['sources'] ?? []) as $fam => $src) {
+        echo "  source $fam : " . (!empty($src['ok']) ? 'ok' : 'refusée') . ' · ' . ($src['count'] ?? 0) . ' lues' . (($src['error'] ?? null) ? ' · ' . $court($src['error'], 300) : '') . "\n";
+    }
     $l = is_array($r['corps']) ? $r['corps'] : [];
     foreach ($l as $p) {
         if (!is_array($p)) { continue; }
