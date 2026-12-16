@@ -24,7 +24,8 @@
  *      Sans moteur (clé Anthropic absente ou en panne) : « pas relu », rien ne se programme. Personne au siège n'arbitre ;
  *      chaque verdict est gardé avec la version de la charte (Brand Guard › Contrôles, source « avant »). Les relectures de
  *      la charte sont payées par la clé du cockpit, pas au budget du magasin.
- *   4. L'aperçu du visuel, dessiné par le Marketing (étape `apercu` : le produit et la promotion relus, le modèle du réseau).
+ *   4. L'aperçu du visuel, dessiné par le Marketing (étape `apercu` : le produit et la promotion relus, le modèle du réseau ;
+ *      la phrase et le bandeau gardés, dessinés dans les trois mises en page, `images`, 16/12/2026).
  *      Sans produit : pas de visuel, donc pas de post (dit).
  *   L'annonce est gardée avec la question (colonnes `annonce`, `annonce_le`, ajoutées au premier appel) : une seconde demande
  *   la rend sans repayer. Réservée pendant l'écriture (`annonce_res`, AGN_RESERVE secondes).
@@ -39,6 +40,18 @@ const AGN_DELAI = 200;         // secondes laissées à Troop (trois essais au p
 const AGN_EN_COURS = '?';
 const AGN_MESSAGE_MAX = 800;
 const AGN_STATUTS = ['ok', 'magasin', 'choisir', 'hors'];
+const AGN_MISES = ['vitrine', 'mot', 'rdv'];   // les trois mises en page de la phrase sur l'image (Marketing, SF_AN_MISES), la Vitrine par défaut
+
+/** Les mises en page dessinées par le Marketing : les trois connues, des images seulement ; [] d'un Marketing d'avant. */
+function agnImages(mixed $images): array
+{
+    $out = [];
+    foreach (AGN_MISES as $m) {
+        $v = is_array($images) ? ($images[$m] ?? null) : null;
+        if (is_string($v) && str_starts_with($v, 'data:image/')) { $out[$m] = $v; }
+    }
+    return isset($out['vitrine']) ? $out : [];
+}
 
 /** Les nombres d'un texte (« 5,00 » → 5), pour comparer un message à la question du franchisé. */
 function agnNombres(string $t): array
@@ -268,7 +281,8 @@ function agnEcran(array $a, int $qid, ?array $prog = null): array
         'titre' => $a['titre'] ?? '', 'bandeau' => $a['bandeau'] ?? '', 'textes' => $a['textes'] ?? [], 'langues' => $a['langues'] ?? ['fr'],
         'page' => $a['page'] ?? ['fr'], 'complet' => !empty($a['complet']), 'choix' => $a['choix'] ?? [], 'image' => $a['image'] ?? '',
         'jour' => $a['jour'] ?? '', 'canaux' => $a['canaux'] ?? ['fb' => false, 'ig' => false], 'charte' => $a['charte'] ?? null,
-        'reecriture' => $a['reecriture'] ?? '', 'programmable' => $raison === '', 'raison' => $raison, 'programme' => $prog, 'cadre' => $a['cadre'] ?? []];
+        'reecriture' => $a['reecriture'] ?? '', 'programmable' => $raison === '', 'raison' => $raison, 'programme' => $prog, 'cadre' => $a['cadre'] ?? [],
+        'images' => agnImages($a['images'] ?? null)];
 }
 
 /**
@@ -357,14 +371,16 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
                 'regles' => function_exists('bgRegles') ? count(bgRegles()) : 0];
             // 4. L'aperçu du visuel, par le Marketing.
             if ($etat['produit'] !== '') {
+                // La phrase et le bandeau GARDÉS (écrits par Trooper, relus par la charte) : le Marketing les dessine dans les trois mises en page.
                 [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'apercu', 'produit' => $etat['produit'],
-                    'promotion' => $etat['promotion']], 60);
+                    'promotion' => $etat['promotion'], 'titre' => (string) ($etat['titre'] ?? ''), 'bandeau' => (string) ($etat['bandeau'] ?? '')], 90);
                 $img = $code === 200 && is_array($j) && is_string($j['image'] ?? null) && str_starts_with($j['image'], 'data:image/') ? $j['image'] : '';
                 $etat['image'] = $img;
+                $etat['images'] = $img !== '' ? agnImages($j['images'] ?? null) : [];
                 $etat['jour'] = $img !== '' ? agpJour($j['jour'] ?? null) : '';
                 if (is_array($j['canaux'] ?? null)) { $etat['canaux'] = ['fb' => !empty($j['canaux']['fb']), 'ig' => !empty($j['canaux']['ig'])]; }
                 if ($img === '') { $etat['apercuErreur'] = $code === 200 ? 'Le visuel n’a pas pu être dessiné.' : agpRefus($code, $j, $parti, false)[1]['error']; }
-                elseif (is_array($j['erreurs'] ?? null) && $j['erreurs'] !== []) { $etat['apercuErreur'] = mb_substr(implode(' ', array_map('strval', $j['erreurs'])), 0, 300); $etat['image'] = ''; }
+                elseif (is_array($j['erreurs'] ?? null) && $j['erreurs'] !== []) { $etat['apercuErreur'] = mb_substr(implode(' ', array_map('strval', $j['erreurs'])), 0, 300); $etat['image'] = ''; $etat['images'] = []; }
             }
         }
         Db::exec('UPDATE panel_aia_question SET annonce = ?, annonce_le = NOW() WHERE id = ? AND shop_id = ?', [json_encode($etat, JSON_UNESCAPED_UNICODE), $qid, $sid]);
@@ -379,8 +395,10 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
 }
 
 /**
- * POST /assistant/magasin/annonce/programmer {shop, question, jour} → {programme} ; {programme, deja: true}.
- * Le clic du franchisé. `$marketing` (tests) : à la place d'agpAppel.
+ * POST /assistant/magasin/annonce/programmer {shop, question, jour, mise?} → {programme} ; {programme, deja: true}.
+ * Le clic du franchisé. `mise` : une des trois mises en page dessinées à l'aperçu (la Vitrine sans elle) ; une annonce
+ * gardée sans mises en page (un Marketing d'avant, ou écrite avant) part comme avant, sans mise. `$marketing` (tests) :
+ * à la place d'agpAppel.
  */
 function wr_assistant_annonce_programmer(?callable $marketing = null): array
 {
@@ -389,6 +407,8 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     $sid = agvEntier($b['shop'] ?? null); $qid = agvEntier($b['question'] ?? null); $jour = agpJour($b['jour'] ?? null);
     if ($sid <= 0 || $qid <= 0) { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
     if ($jour === '') { http_response_code(422); return ['error' => 'Choisissez un jour.']; }
+    $mise = ($b['mise'] ?? null) === null || $b['mise'] === '' ? 'vitrine' : $b['mise'];
+    if (!in_array($mise, AGN_MISES, true)) { http_response_code(422); return ['error' => 'Mise en page : Vitrine, Le mot du boulanger ou Le rendez-vous.']; }
     try {
         agnTable();
         $q = Db::row('SELECT id, shop_id, annonce, annonce_prog FROM panel_aia_question WHERE id = ? AND shop_id = ?', [$qid, $sid]);
@@ -397,6 +417,11 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     if ($a === null) { http_response_code(404); return ['error' => 'Aucun message écrit pour cette question.']; }
     if (($prog = agnProgVue($q['annonce_prog'] ?? null)) !== null) { return ['programme' => $prog, 'deja' => true]; }
     if (($raison = agnPasProgrammable($a)) !== '') { http_response_code(409); return ['error' => $raison]; }
+    $images = agnImages($a['images'] ?? null);
+    if ($images === [] && $mise !== 'vitrine' || $images !== [] && !isset($images[$mise])) {
+        http_response_code(422); return ['error' => 'Cette mise en page n’a pas été dessinée : relancez le message pour voir les trois.'];
+    }
+    $avecMise = $images !== [];   // la phrase n'est dessinée que dans les mises en page montrées à l'aperçu
     $pris = Db::exec('UPDATE panel_aia_question SET annonce_prog = ?, annonce_prog_le = NOW() WHERE id = ? AND shop_id = ? AND (annonce_prog IS NULL OR annonce_prog = \'\' OR (annonce_prog = ? AND annonce_prog_le < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND))',
         [AGN_EN_COURS, $qid, $sid, AGN_EN_COURS]);
     if ($pris !== 1) {
@@ -405,8 +430,9 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     }
     $liberer = static fn () => Db::exec('UPDATE panel_aia_question SET annonce_prog = NULL, annonce_prog_le = NULL WHERE id = ? AND shop_id = ? AND annonce_prog = ?', [$qid, $sid, AGN_EN_COURS]);
     [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'programmer', 'cle' => 'annonce:' . $qid, 'jour' => $jour,
-        'produit' => $a['produit'], 'promotion' => $a['promotion'], 'titre' => $a['titre'], 'texte' => array_intersect_key($a['textes'], array_flip($a['page'] ?? ['fr'])),
-        'charte' => ['statut' => $a['charte']['statut'], 'version' => $a['charte']['version']]], 60);
+        'produit' => $a['produit'], 'promotion' => $a['promotion'], 'titre' => $a['titre'], 'bandeau' => (string) ($a['bandeau'] ?? ''),
+        'texte' => array_intersect_key($a['textes'], array_flip($a['page'] ?? ['fr'])),
+        'charte' => ['statut' => $a['charte']['statut'], 'version' => $a['charte']['version']]] + ($avecMise ? ['mise' => $mise] : []), 60);
     if ($code !== 200 || !is_array($j) || empty($j['ok']) || agpJour($j['jour'] ?? null) === '') {
         [$st, $corps] = agpRefus($code === 200 ? 500 : $code, $j, $parti, true);
         if ($st !== 504) { $liberer(); }   // un refus net libère ; une issue incertaine garde la réservation
@@ -416,11 +442,11 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     $sem = agpSemaines([$j['semaine'] ?? null]);
     $prog = ['jour' => (string) $j['jour'], 'heure' => mb_substr((string) ($j['heure'] ?? ''), 0, 5), 'statut' => mb_substr((string) ($j['statut'] ?? ''), 0, 40),
         'titre' => mb_substr((string) ($j['titre'] ?? ''), 0, 200), 'canaux' => ['fb' => !empty($j['canaux']['fb']), 'ig' => !empty($j['canaux']['ig'])],
-        'semaine' => $sem[0] ?? null, 'deja' => !empty($j['deja'])];
+        'semaine' => $sem[0] ?? null, 'deja' => !empty($j['deja'])] + ($avecMise ? ['mise' => $mise] : []);
     Db::exec('UPDATE panel_aia_question SET annonce_prog = ?, annonce_prog_le = NOW() WHERE id = ? AND shop_id = ?', [json_encode($prog, JSON_UNESCAPED_UNICODE), $qid, $sid]);
     if (function_exists('journalAdd')) {
         journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (Community manager) : message « ' . $a['titre'] . ' » ' . ($prog['deja'] ? 'déjà programmé' : 'programmé par le franchisé')
-            . ' — ' . $prog['jour'] . ' ' . $prog['heure'] . ' (' . $prog['statut'] . ', charte ' . $a['charte']['version'] . ')');
+            . ' — ' . $prog['jour'] . ' ' . $prog['heure'] . ' (' . $prog['statut'] . ', charte ' . $a['charte']['version'] . ($avecMise ? ', mise en page ' . $mise : '') . ')');
     }
     return ['programme' => $prog];
 }

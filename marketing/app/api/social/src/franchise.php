@@ -1175,7 +1175,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         $tr = is_array($b['trooper'] ?? null) ? $b['trooper'] : [];
         $infoTr = ['proposition' => substr((string) preg_replace('/[^\w\-:.]/', '', (string) ($tr['proposition'] ?? '')), 0, 40),
             'type' => substr((string) preg_replace('/[^\w\-]/', '', (string) ($tr['type'] ?? '')), 0, 30),
-            'gabarit' => substr((string) preg_replace('/[^\w\-:]/', '', (string) ($tr['gabarit'] ?? '')), 0, 40)];
+            'gabarit' => substr((string) preg_replace('/[^\w\-:]/', '', (string) ($tr['gabarit'] ?? '')), 0, 40)]
+            // La mise en page d'un message du magasin (16/12/2026, agentannonce.php) : vitrine, mot ou rdv.
+            + (in_array($tr['mise'] ?? null, ['vitrine', 'mot', 'rdv'], true) ? ['mise' => (string) $tr['mise']] : []);
     }
 
     if ($err) { throw new HttpError(422, implode(' ', array_unique($err))); }

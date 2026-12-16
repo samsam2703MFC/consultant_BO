@@ -8232,7 +8232,13 @@
    * (Brand Guard) le relit. Sous la réponse : « Ton message, vérifié » (un tableau, la couleur du texte seule), les choix à
    * faire (un clic : le RANG d'une option, jamais un texte), puis le post (visuel, texte de la Page, le français pour
    * relire), « Relu contre la charte du réseau » et le calendrier. « Programmer ce post » est le clic du franchisé :
-   * POST /assistant/magasin/annonce/programmer {shop, question, jour}. Seul le bloc se redessine (`.ia-ann-c`). */
+   * POST /assistant/magasin/annonce/programmer {shop, question, jour, mise}. Seul le bloc se redessine (`.ia-ann-c`).
+   * La phrase de l'image (16/12/2026, maquette `docs/maquettes/cm-message-visuel`) : le Marketing la dessine dans trois
+   * mises en page (`images`) ; un clic en choisit une (la Vitrine par défaut), et « Programmer ce post · <nom> » la fait
+   * redessiner au Marketing : rien du navigateur n'entre dans l'image. Sans `images` (un Marketing d'avant), un visuel. */
+  const IAN_MISES = [['vitrine', 'Vitrine', 'La phrase en titre, la photo et le prix à leur place.'],
+    ['mot', 'Le mot du boulanger', 'La phrase en grand, signée par l’équipe ; le produit en petit.'],
+    ['rdv', 'Le rendez-vous', 'La phrase, le jour, les heures du magasin en grand.']];
   const IAN_STATUT = { ok: ['ok', 'Oui'], magasin: ['ok', 'Oui, « chez nous »'], choisir: ['at', 'À choisir'], hors: ['ko', 'Hors du cadre : pas écrit'] };
   const IAN_LANGUE = { fr: 'français', nl: 'néerlandais' };
   function iaAnnonceRecu(t) {
@@ -8253,6 +8259,7 @@
         A.a = d.annonce; A.etat = 'pret'; A.sel = {};
         A.prog = d.annonce && d.annonce.programme; if (A.prog) { A.etat = 'fait'; A.jour = A.prog.jour; }
         if (!A.jour) { A.jour = iaAnnJourDefaut(A.a); }
+        A.mise = (A.prog && A.prog.mise) || (iaAnnImages(A.a)[A.mise] ? A.mise : 'vitrine');
         if (d.budget) { iaBudgetRecu(d.budget); } else if (!d.deja) { iaBudgetLire(true); }
         iaAnnRendre(t);
       })
@@ -8276,7 +8283,7 @@
     if (!A || A.etat !== 'pret' || !A.a || !A.a.programmable || !A.jour) { return; }
     A.etat = 'envoi'; A.err = '';
     iaAnnRendre(t);
-    ecrire('/assistant/magasin/annonce/programmer', { shop: A.shop, question: t.qid, jour: A.jour })
+    ecrire('/assistant/magasin/annonce/programmer', Object.assign({ shop: A.shop, question: t.qid, jour: A.jour }, iaAnnTrois(A.a) ? { mise: A.mise || 'vitrine' } : {}))
       .then(d => { if (t.ann !== A) { return; } A.prog = d.programme; A.etat = 'fait'; iaAnnRendre(t); })
       .catch(e => {
         if (t.ann !== A) { return; }
@@ -8285,6 +8292,18 @@
         if (!c.incertain) { iaAfpCalendrier(true); }
         iaAnnRendre(t);
       });
+  }
+  /** Les mises en page dessinées ({vitrine, mot, rdv}) ; {} d'un Marketing d'avant ou d'une annonce gardée avant. */
+  function iaAnnImages(a) { return (a && a.images && typeof a.images === 'object' && !Array.isArray(a.images)) ? a.images : {}; }
+  function iaAnnTrois(a) { return !!iaAnnImages(a).vitrine; }
+  function iaAnnNomMise(m) { const x = IAN_MISES.find(y => y[0] === m); return x ? x[1] : 'Vitrine'; }
+  /** Les trois mises en page, côte à côte : un clic choisit (la bordure de l'accent), figées une fois le post parti. */
+  function iaAnnMises(a, A, fige) {
+    const I = iaAnnImages(a);
+    return `<div class="ia-ann-g3" role="group" aria-label="La mise en page du post">${IAN_MISES.filter(m => I[m[0]]).map(([k, nom, dit]) => {
+      const on = (A.mise || 'vitrine') === k;
+      return `<button type="button" class="ia-ann-mi${on ? ' on' : ''}" data-iaannmise="${k}" aria-pressed="${on}"${fige ? ' disabled' : ''}><img src="${esc(I[k])}" width="540" height="675" alt="${esc(nom + ' : « ' + (a.titre || '') + ' », 4:5')}"><b>${esc(nom)}${on ? ' · choisie' : ''}</b><small>${esc(dit)}</small></button>`;
+    }).join('')}</div>`;
   }
   function iaAnnVerifie(a) {
     const L = a.affirmations || [];
@@ -8309,7 +8328,8 @@
     if (C.statut === 'non_relu') { return `<h4>Relu contre la charte du réseau</h4><p class="ia-aff-ko">La charte du réseau n’a pas pu relire ce texte pour l’instant (son moteur ne répond pas) : le post ne se programme pas.</p>`; }
     const issue = l => (l.issue === 'reecrit' ? ['at', 'Réécrit' + (l.correction ? ' : ' + esc(l.correction) : '')] : l.issue === 'bloquant' ? ['ko', 'Bloquant : le post ne part pas'] : ['ko', 'Encore hors charte']);
     const lignes = (C.lignes || []).map(l => { const [c, t] = issue(l); return `<tr><td>${esc(l.libelle || l.regle)}</td><td>${esc(l.constat || '')}</td><td class="${c}">${t}</td></tr>`; }).join('');
-    const reste = C.statut === 'conforme' ? `<tr><td>${C.lignes && C.lignes.length ? 'Les autres règles' : 'Toutes les règles' + (C.regles ? ' (' + C.regles + ')' : '')}</td><td></td><td class="ok">Conforme</td></tr>` : '';
+    const phrase = C.statut === 'conforme' && iaAnnTrois(a) && a.titre ? `<tr><td>La phrase de l’image</td><td>«\u00a0${esc(a.titre)}\u00a0»</td><td class="ok">Conforme</td></tr>` : '';
+    const reste = phrase + (C.statut === 'conforme' ? `<tr><td>${C.lignes && C.lignes.length ? 'Les autres règles' : 'Toutes les règles' + (C.regles ? ' (' + C.regles + ')' : '')}</td><td></td><td class="ok">Conforme</td></tr>` : '');
     return `<h4>Relu contre la charte du réseau<span>${v.slice(3)}</span></h4><table class="ia-ann-t"><tr><th style="width:26%">Règle</th><th>Dans le ${C.reecrit ? 'premier jet' : 'texte'}</th><th style="width:30%">Ce qu’il en fait</th></tr>${lignes}${reste}</table>
       ${a.reecriture ? `<p class="ia-aff-ko">${esc(a.reecriture)}</p>` : ''}
       <p class="m">Le moteur est celui de Brand Guard, au Marketing. Conforme : le post se programme. À corriger : Trooper réécrit une fois, le texte est relu. Encore hors charte, ou bloquant : il ne part pas. Personne au siège n’arbitre.</p>`;
@@ -8349,18 +8369,24 @@
       + (page.includes('fr') ? '' : `<p class="ia-ann-x"><small>En français (pour vous relire)</small>${esc((a.textes || {}).fr || '')}</p>`);
     const img = a.image ? `<div class="ia-afp-v"><img src="${esc(a.image)}" width="540" height="675" alt="${esc('Le post « ' + (a.titre || '') + ' », 4:5')}"></div>`
       : `<div class="ia-afp-v ia-ann-sans"><span>Pas de visuel</span></div>`;
-    h += `<h4>Le post<span>au format des réseaux · ${esc(canaux)}</span></h4><div class="ia-afp-g">${img}<div class="ia-afp-d">${textes}${iaAnnCal(A, fige || !a.programmable)}</div></div>${iaAnnCharte(a)}`;
+    const trois = iaAnnTrois(a), nomMise = trois ? ' · ' + iaAnnNomMise(A.mise) : '';
+    if (trois) {
+      h += `<h4>Le post · choisissez la mise en page<span>au format des réseaux · ${esc(canaux)}</span></h4>${a.titre ? `<p class="m">Votre phrase sur l’image : «\u00a0${esc(a.titre)}\u00a0»</p>` : ''}
+        ${iaAnnMises(a, A, fige)}<div class="ia-ann-g2"><div class="ia-afp-d">${textes}${iaAnnCharte(a)}</div>${iaAnnCal(A, fige || !a.programmable)}</div>`;
+    } else {
+      h += `<h4>Le post<span>au format des réseaux · ${esc(canaux)}</span></h4><div class="ia-afp-g">${img}<div class="ia-afp-d">${textes}${iaAnnCal(A, fige || !a.programmable)}</div></div>${iaAnnCharte(a)}`;
+    }
     let pied;
     if (A.etat === 'fait' && A.prog) {
       const g = A.prog, aValider = g.statut === 'À valider', S2 = g.semaine, quand = `${iaAfpLong(g.jour)} à ${esc(g.heure || '')} · ${esc(iaAfpCanaux(g.canaux))}`;
-      pied = `<div><span class="ia-afp-ok${aValider ? ' av' : ''}">${aValider ? 'Envoyé au réseau, à valider : ' : 'Programmé '}${quand}</span>${S2 && S2.quota ? `<span class="m">Compté dans le quota de la semaine : ${iapPosts(S2.utilises)} sur ${S2.quota}.</span>` : ''}</div>
+      pied = `<div><span class="ia-afp-ok${aValider ? ' av' : ''}">${aValider ? 'Envoyé au réseau, à valider : ' : 'Programmé '}${quand}${g.mise ? ' · ' + esc(iaAnnNomMise(g.mise)) : ''}</span>${S2 && S2.quota ? `<span class="m">Compté dans le quota de la semaine : ${iapPosts(S2.utilises)} sur ${S2.quota}.</span>` : ''}</div>
         <span class="bb"><button type="button" class="ia-afp-lien" data-iaannrx="1">Voir dans Réseaux sociaux ›</button></span>`;
     } else if (A.etat === 'incertain') {
       pied = `<span class="ia-aff-ko">${esc(A.err)}</span><span class="bb"><button type="button" class="ia-afp-lien" data-iaannrx="1">Voir dans Réseaux sociaux ›</button></span>`;
     } else {
       const msg = A.err ? `<span class="ia-aff-ko">${esc(A.err)}</span>` : !a.programmable ? `<span class="ia-aff-ko">${esc(a.raison || '')}</span>`
         : A.etat === 'envoi' ? '<span class="ia-afp-att">Je programme le post au Marketing…</span>' : '<span class="m">Écrit par Trooper, relu contre les données et la charte du réseau. Rien ne part sans votre clic.</span>';
-      pied = `${msg}<span class="bb"><button type="button" class="db-btn prim" data-iaanngo2="1"${A.etat === 'pret' && a.programmable && A.jour ? '' : ' disabled'}>Programmer ce post</button></span>`;
+      pied = `${msg}<span class="bb"><button type="button" class="db-btn prim" data-iaanngo2="1"${A.etat === 'pret' && a.programmable && A.jour ? '' : ' disabled'}>Programmer ce post${esc(nomMise)}</button></span>`;
     }
     return h + `<div class="ia-afp-b">${pied}</div></div>`;
   }
@@ -8384,6 +8410,11 @@
     c.querySelectorAll('[data-iaannre]').forEach(e => e.addEventListener('click', () => { A.essais = 0; iaAnnonceEcrire(t, null); }));
     c.querySelectorAll('[data-iaannj]').forEach(e => e.addEventListener('click', () => { if (A.etat === 'pret') { A.jour = e.dataset.iaannj; A.err = ''; iaAnnRendre(t); } }));
     c.querySelectorAll('[data-iaanngo2]').forEach(e => e.addEventListener('click', () => iaAnnProgrammer(t)));
+    c.querySelectorAll('[data-iaannmise]').forEach(e => e.addEventListener('click', () => {
+      if (A.etat !== 'pret' || !iaAnnImages(A.a)[e.dataset.iaannmise]) { return; }
+      A.mise = e.dataset.iaannmise; A.err = ''; iaAnnRendre(t);
+      const b = c.querySelector(`[data-iaannmise="${A.mise}"]`); if (b) { b.focus(); }
+    }));
     c.querySelectorAll('[data-iaannrx]').forEach(e => e.addEventListener('click', () => {
       IA.agent = IAP_CM; IA.onglet = 'rx'; iaRendre();
       const o = document.querySelector('.tq-r');

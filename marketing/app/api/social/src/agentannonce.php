@@ -16,8 +16,12 @@ declare(strict_types=1);
  *     réseau valables chez lui aujourd'hui ou dans 14 jours (TF Buddy, leurs dates, leurs créneaux, leur mention), les
  *     produits (ceux des promotions, de la gamme en cours, des campagnes, et du webshop dont le nom est dans le message, au
  *     prix de la boutique), les campagnes du réseau, la fiche du magasin (adresse, heures), ses langues.
- *   etape « apercu » {produit, promotion} : le visuel du post, dessiné ici (le dessin de Trooper, 4:5), réduit.
- *   etape « programmer » {cle « annonce:<n°> », jour, produit, promotion, titre, texte {fr, nl}, charte {statut, version}} :
+ *   etape « apercu » {produit, promotion, titre?, bandeau?} : le visuel du post, dessiné ici (le dessin de Trooper, 4:5),
+ *     réduit. Avec `titre` (la phrase que Trooper a écrite pour l'image, 16/12/2026) : la phrase et le bandeau sont relus
+ *     (sfAnVisuelTexte) et dessinés dans les trois mises en page de SF_AN_MISES, rendues dans `images` (`image` : la Vitrine).
+ *   etape « programmer » {cle « annonce:<n°> », jour, produit, promotion, titre, bandeau?, mise?, texte {fr, nl}, charte {statut, version}} :
+ *     avec `mise` (une de SF_AN_MISES), la phrase et le bandeau sont dessinés dans cette mise en page ; sans elle (un cockpit
+ *     d'avant), le visuel d'avant.
  *     le post, au modèle de Trooper (« Avec Trooper »), par la route des franchisés (sfPostCreer : quota, heures, validation
  *     du réseau). Refusé si la charte du réseau ne l'a pas dit conforme. Les textes sont RELUS ici : ni lien, ni @, ni #, et
  *     chaque montant (€, %) doit être dans les faits relus à l'instant ; la promotion doit valoir ce jour-là. Le visuel est
@@ -31,6 +35,10 @@ const SF_AN_PRODUITS_MAX = 60;   // produits donnés à Trooper au plus
 const SF_AN_MESSAGE_MAX = 800;   // le message du gérant
 const SF_AN_TEXTE_MAX = 700;     // un texte du post
 const SF_AN_TITRE_MAX = 60;
+const SF_AN_BANDEAU_MAX = 40;
+// Les mises en page d'un message (16/12/2026, maquette consultant_BO panel/docs/maquettes/cm-message-visuel) : la même
+// phrase, trois dessins, la Vitrine d'abord.
+const SF_AN_MISES = ['vitrine', 'mot', 'rdv'];
 
 function sfAnnonce(string $shop, array $b): array
 {
@@ -126,14 +134,42 @@ function sfAnRelire(string $shop, array $b): array
     return [$prod, $promo];
 }
 
-/** La proposition dessinée d'une annonce (le dessin des posts prêts : un modèle du réseau, la vitrine, le Crème). */
-function sfAnProposition(string $shop, ?array $prod, ?array $promo, string $jour): array
+/**
+ * La proposition dessinée d'une annonce (le dessin des posts prêts : un modèle du réseau, la mise en page et son fond
+ * conseillé, la Vitrine sur le Crème par défaut). `$annonce` : {titre, bandeau} relus, la phrase de l'image.
+ */
+function sfAnProposition(string $shop, ?array $prod, ?array $promo, string $jour, string $mise = 'vitrine', ?array $annonce = null): array
 {
     if ($prod === null) { throw new HttpError(422, 'Le post d’une annonce montre un produit : sans produit, il n’y a pas de visuel.'); }
     $m = sfAbModeleSans() ?? throw new HttpError(422, 'Le réseau n’ouvre aucun modèle de post sur un produit.');
     $n = sfAbPrete($shop, ['modele' => (string) $m['id'], 'produit' => (string) $prod['id'], 'promotion' => $promo !== null ? (int) $promo['id'] : null,
-        'fond' => 'creme', 'mise' => 'vitrine'], $jour, sfAbModeles()) ?? throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le réseau.');
+        'fond' => socVaMiseFond($mise), 'mise' => $mise], $jour, sfAbModeles(), [], $annonce) ?? throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le réseau.');
     return $n;
+}
+
+/**
+ * La phrase de l'image et son bandeau, relus (16/12/2026) : du texte, les espaces réduits, 60 et 40 caractères au plus,
+ * ni prix (€, %), ni lien, ni compte (@), ni hashtag (#) — le prix est dit par la pastille. Rend [titre, bandeau].
+ */
+function sfAnVisuelTexte(mixed $titre, mixed $bandeau): array
+{
+    $net = static fn (mixed $v): string => trim((string) preg_replace('/\s+/u', ' ', is_string($v) ? $v : ''));
+    [$t, $b] = [$net($titre), $net($bandeau)];
+    if (mb_strlen($t) > SF_AN_TITRE_MAX) { throw new HttpError(422, 'La phrase de l’image fait plus de ' . SF_AN_TITRE_MAX . ' caractères.'); }
+    if (mb_strlen($b) > SF_AN_BANDEAU_MAX) { throw new HttpError(422, 'Le bandeau de l’image fait plus de ' . SF_AN_BANDEAU_MAX . ' caractères.'); }
+    foreach ([$t, $b] as $x) {
+        if (preg_match('/€|%|\beuros?\b/iu', $x)) { throw new HttpError(422, 'La phrase de l’image ne dit pas de prix : la pastille le dit.'); }
+        if (preg_match('#https?://|www\.|@\w|\#\w#iu', $x)) { throw new HttpError(422, 'La phrase de l’image : pas de lien, de compte (@) ni de hashtag.'); }
+    }
+    return [$t, $b];
+}
+
+/** La mise en page demandée : une de SF_AN_MISES (la Vitrine sans rien), sinon 422. */
+function sfAnMise(mixed $mise): string
+{
+    if ($mise === null || $mise === '') { return 'vitrine'; }
+    if (!is_string($mise) || !in_array($mise, SF_AN_MISES, true)) { throw new HttpError(422, 'mise : vitrine, mot ou rdv.'); }
+    return $mise;
 }
 
 function sfAnApercu(string $shop, array $b): array
@@ -142,8 +178,20 @@ function sfAnApercu(string $shop, array $b): array
     $jour = (string) ($b['jour'] ?? '');
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $jour)) { $jour = sfAbJourProvisoire($shop); }
     if ($promo !== null && !empty($promo['du']) && $promo['du'] > $jour) { $jour = (string) $promo['du']; }
-    $n = sfAnProposition($shop, $prod, $promo, $jour);
-    return ['image' => $n['image'], 'erreurs' => $n['erreurs'], 'jour' => $jour, 'canaux' => sfAbAffichesEtat($shop)['canaux']];
+    // La phrase de l'image (16/12/2026) : relue, puis dessinée dans les trois mises en page.
+    [$titre, $bandeau] = sfAnVisuelTexte($b['titre'] ?? null, $b['bandeau'] ?? null);
+    $annonce = $titre !== '' ? ['titre' => $titre, 'bandeau' => $bandeau] : null;
+    $n = sfAnProposition($shop, $prod, $promo, $jour, 'vitrine', $annonce);
+    $r = ['image' => $n['image'], 'erreurs' => $n['erreurs'], 'jour' => $jour, 'canaux' => sfAbAffichesEtat($shop)['canaux']];
+    if ($annonce === null || $n['erreurs'] !== [] || !is_string($n['image'])) { return $r; }
+    $tpl = sfAbModeles()[$n['modele']];
+    $images = ['vitrine' => $n['image']];
+    foreach (array_slice(SF_AN_MISES, 1) as $mise) {
+        try { $images[$mise] = sfAbApercu(sfAbVisuel($shop, $tpl, ['mise' => $mise, 'fond' => socVaMiseFond($mise)] + $n)); }
+        catch (Throwable $e) { error_log('agentannonce : aperçu ' . $mise . ' — ' . $e->getMessage()); }
+    }
+    $images = array_filter($images, static fn ($x) => is_string($x) && str_starts_with($x, 'data:image/'));
+    return $r + ['images' => $images, 'mises' => array_keys($images)];
 }
 
 /** Les nombres d'un texte (« 5,00 », « 30 », « 2+1 » → 5, 30, 2, 1), pour comparer un montant aux faits. */
@@ -202,7 +250,11 @@ function sfAnProgrammer(string $shop, array $b): array
     $charte = is_array($b['charte'] ?? null) ? $b['charte'] : [];
     if (($charte['statut'] ?? '') !== 'conforme') { throw new HttpError(409, 'La charte du réseau n’a pas dit ce texte conforme : il ne part pas.'); }
     [$prod, $promo] = sfAnRelire($shop, $b);
-    $n = sfAnProposition($shop, $prod, $promo, $jour);
+    // La mise en page choisie et la phrase de l'image (16/12/2026) ; sans `mise`, un cockpit d'avant : le visuel d'avant.
+    $avecMise = array_key_exists('mise', $b);
+    $mise = sfAnMise($b['mise'] ?? null);
+    [$phrase, $bandeau] = sfAnVisuelTexte($b['titre'] ?? null, $b['bandeau'] ?? null);
+    $n = sfAnProposition($shop, $prod, $promo, $jour, $mise, $avecMise && $phrase !== '' ? ['titre' => $phrase, 'bandeau' => $bandeau] : null);
     if ($n['erreurs']) { throw new HttpError(422, implode(' ', $n['erreurs'])); }
     // Les montants permis : ceux de la promotion (libellé, forme courte, mention) et le prix du produit.
     // Et ceux du message des campagnes du réseau où est la boutique (« ce qu'il faut dire », relu ici, jamais du corps).
@@ -222,7 +274,7 @@ function sfAnProgrammer(string $shop, array $b): array
         'visual' => $visuel, 'texte' => $fr, 'texteNl' => $nl, 'titre' => $titre, 'product' => (string) $prod['id'],
         'offre' => $promo !== null ? ['genre' => 'promotion', 'id' => (int) $promo['id']] : null,
         'postType' => 'Produit', 'link' => 'webshop',
-        'trooper' => ['proposition' => $cle, 'type' => 'annonce', 'gabarit' => 'annonce', 'charte' => (string) ($charte['version'] ?? '')],
+        'trooper' => ['proposition' => $cle, 'type' => 'annonce', 'gabarit' => 'annonce', 'charte' => (string) ($charte['version'] ?? '')] + ($avecMise ? ['mise' => $mise] : []),
     ], ['via' => 'assistant']);
     return ['ok' => true, 'deja' => false, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'jour' => $jour, 'heure' => (string) $p['time'],
         'titre' => (string) $p['title'], 'canaux' => $etat['canaux'], 'semaine' => sfAbSemaines($shop, [sfLundi($jour)])[0]];
