@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-16T19:55:57Z",
+ "genere": "2026-12-16T20:35:54Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1099,7 +1099,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:792",
+     "source": "panel/src/rapports_tfb.php:831",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     },
     {
@@ -1269,7 +1269,7 @@
     "GET"
    ],
    "fichiers": [
-    "automatisations.js:39",
+    "automatisations.js:52",
     "boite.js:1065",
     "boite.js:110",
     "dashboard.js:11319"
@@ -1319,8 +1319,8 @@
     "POST"
    ],
    "fichiers": [
-    "automatisations.js:45",
-    "automatisations.js:54",
+    "automatisations.js:58",
+    "automatisations.js:67",
     "dashboard.js:11322",
     "dashboard.js:11407"
    ],
@@ -1344,7 +1344,7 @@
     "POST"
    ],
    "fichiers": [
-    "automatisations.js:64"
+    "automatisations.js:77"
    ],
    "magasin": true,
    "routes": [
@@ -1387,13 +1387,79 @@
     "POST"
    ],
    "fichiers": [
-    "automatisations.js:73"
+    "automatisations.js:133"
    ],
    "magasin": true,
    "routes": [
     {
      "methodes": [
       "POST"
+     ],
+     "chemin": "/dashboard/boite…",
+     "handler": "route",
+     "source": "?",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boite/export-ventes",
+   "methodes": [
+    "GET",
+    "POST"
+   ],
+   "fichiers": [
+    "automatisations.js:85",
+    "automatisations.js:95"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET",
+      "POST"
+     ],
+     "chemin": "/dashboard/boite…",
+     "handler": "route",
+     "source": "?",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boite/export-ventes/essai",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "automatisations.js:126"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/boite…",
+     "handler": "route",
+     "source": "?",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boite/export-ventes/fichier",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "automatisations.js:107"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
      ],
      "chemin": "/dashboard/boite…",
      "handler": "route",
@@ -3526,7 +3592,7 @@
     "GET"
    ],
    "fichiers": [
-    "rapports.js:102"
+    "rapports.js:103"
    ],
    "magasin": true,
    "routes": [
@@ -3536,7 +3602,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:792",
+     "source": "panel/src/rapports_tfb.php:831",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     }
    ]
@@ -5106,7 +5172,7 @@
     "GET"
    ],
    "fichiers": [
-    "catalogue.js:160"
+    "catalogue.js:168"
    ],
    "magasin": false,
    "routes": [

@@ -1,6 +1,7 @@
 # Maquette : l'export des ventes du jour, chaque matin par e-mail (16/12/2026)
 
-**Statut : maquette, à valider avant le code.**
+**Statut : validée et codée le 16/12/2026** (Sam : « Valider et coder »). Le point 4 (le même fichier dans Rapports ›
+Jour) n'était pas dessiné : il n'est pas fait.
 
 Demande transmise par Sam, le 16/12/2026 : « recevoir chaque jour, par e-mail, un export complet de l'analyse des ventes
 de la journée : mouvements et transactions, par clients, vendeuse, heure, produit et en euros… Format CSV ou Excel ? Fais-moi
@@ -72,3 +73,14 @@ python3 panel/docs/maquettes/export-ventes-jour/generer_excel.py      # le fichi
 python3 panel/docs/maquettes/export-ventes-jour/planche_excel.py      # excel.html
 node panel/docs/maquettes/export-ventes-jour/capturer.cjs avant|apres|excel|planche
 ```
+
+## Code (16/12/2026)
+
+- Serveur : `panel/src/export_ventes.php` (préfixe `evj`) et `panel/src/xlsx.php` (le classeur écrit à la main,
+  ZipArchive) ; routes `GET|POST /dashboard/boite/export-ventes`, `POST …/essai`, `GET …/fichier?jour=&format=xlsx|csv`
+  (boîte reliée et ouverte, comme la boîte) ; l'horloge `bmCron` → `amCron` → `evjHorloge` (deux fichiers au plus par
+  passage, de 05:00 à midi ; TF Buddy muet : réessai jusqu'à 11:30, puis « échec » dans Ce qui est parti).
+- Écran : `panel/public/dashboard/automatisations.js` (la ligne, la section) et `automatisations.css` (`.ex-*`).
+- Tests : `php panel/bin/tests_export_ventes.php`. Capture : `node panel/docs/maquettes/export-ventes-jour/capturer.cjs code`
+  → `code-automatisations.png` (la route répondue par la capture, FICTIVE).
+- Pas encore vu en ligne : le vrai TF Buddy, la vraie boîte.

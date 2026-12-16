@@ -2,7 +2,8 @@
  * (site assemblé servi en local) ; la boîte et ses automatisations sont des réponses FICTIVES posées ici (rien n'est lu
  * ni écrit en ligne). L'« après » pose sur la page d'aujourd'hui ce que le code ajoutera.
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8098 -t <site> <site>/router.php &
- *   node panel/docs/maquettes/export-ventes-jour/capturer.cjs avant|apres|excel|planche
+ *   node panel/docs/maquettes/export-ventes-jour/capturer.cjs avant|apres|excel|planche|code
+ * code : l'écran codé (automatisations.js), la route /dashboard/boite/export-ventes répondue ici (FICTIVE) → code-automatisations.png.
  * excel : la planche des onglets (excel.html, faite par planche_excel.py depuis le vrai fichier d'exemple). */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path');
@@ -23,6 +24,17 @@ const AUTOS = {
     journal: [{ le: '2026-12-15 17:00:12', canal: 'email', commande: 2079, erreur: null }, { le: '2026-12-15 17:00:13', canal: 'sms', commande: 2079, erreur: null }],
   },
 };
+const R = JSON.parse(require('fs').readFileSync(path.join(OUT, 'resume.json'), 'utf8'));
+const EXPORT = { shop: 3, boite: BOITE, magasin: 'L’Atelier By Gosselies',
+  reglage: { actif: true, heure: '06:00', format: 'xlsx', destinataires: [{ nom: 'Moi', adresse: 'franchise@exemple.be' }, { nom: 'Mon associé', adresse: 'associe@exemple.be' }] },
+  heures: ['05:00', '06:00', '07:00', '08:00'], formats: { xlsx: 'Excel', xlsx_csv: 'Excel + CSV des lignes' },
+  onglets: ['Résumé', 'Tickets', 'Lignes', 'Par vendeuse', 'Par heure', 'Par produit', 'Par client', 'Mouvements de caisse'], destMax: 10,
+  apercu: { jour: '2026-12-15', lib: 'mardi 15 décembre', lu: true, vide: false, motif: null, objet: 'Vos ventes du mardi 15 décembre · L’Atelier By Gosselies', fichier: R.fichier,
+    chiffres: { ca: R.ca, evolution: R.evolution, j7: 'mardi 8', tickets: R.tickets, panier: R.panier, heureForte: R.heureForte + ':00 – ' + (+R.heureForte + 1) + ':00', z: R.ca, ecart: 0, rapproche: true,
+      zPhrase: 'Rapproché du rapport de caisse du jour.' } },
+  journal: [{ le: '2026-12-16 06:00:04', jour: '2026-12-15', objet: 'Vos ventes du mardi 15 décembre', a: '2 adresses', erreur: null },
+    { le: '2026-12-15 06:00:05', jour: '2026-12-14', objet: 'Vos ventes du lundi 14 décembre', a: '2 adresses', erreur: null },
+    { le: '2026-12-14 06:00:03', jour: '2026-12-13', objet: 'aucune vente le dimanche 13 décembre', a: '2 adresses', erreur: null }] };
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: QUOI === 'planche' ? 1 : 2, locale: 'fr-BE' });
@@ -32,6 +44,7 @@ const AUTOS = {
     if (pa === '/acces/moi') { return r.fulfill({ json: { mode: 'ouvert', connecte: true, role: 'siege', nom: 'Banc', shops: null, source: 'ouvert', cockpit: '/', fermeture: false, siege: true, compte: null } }); }
     if (pa === '/dashboard/boite') { return r.fulfill({ json: { reliee: true, ouverte: true, adresse: BOITE } }); }
     if (pa === '/dashboard/boite/automatisations') { return r.fulfill({ json: AUTOS }); }
+    if (pa === '/dashboard/boite/export-ventes') { return r.fulfill({ json: EXPORT }); }
     return r.fulfill({ json: {} });
   });
   const p = await ctx.newPage();
@@ -57,6 +70,7 @@ const AUTOS = {
     await p.addScriptTag({ path: path.join(OUT, 'apres.js') });
     await p.waitForTimeout(300);
   }
+  if (QUOI === 'code') { await p.waitForSelector('.au .ex', { timeout: 30000 }); await p.waitForTimeout(300); }
   const zone = await p.$('.au');
   await zone.screenshot({ path: path.join(OUT, QUOI + '-automatisations.png') });
   console.log('✓', QUOI + '-automatisations.png');
