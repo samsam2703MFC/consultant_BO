@@ -80,6 +80,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   direct (`/suivi-franchise/app/`, `/suivi-franchise/formation/`), et — au plan 4, quand `sf.actif` puis le relais du CRM
   (`sf_apps_cockpit`) s'allument (retour en arrière : dans l'ordre inverse) — les adresses du CRM (`/crm/app/`, `/crm/formation/`, `/crm/api/app/*`,
   `/crm/api/formation-app/*`), transmises au cockpit par ce relais.
+  · **Routes ajoutées pour la bascule du CRM** (plan 4, 16/12/2026 ; procédure `docs/BASCULE-SUIVI-FRANCHISE.md`,
+  contrat `shared/docs/contrat-api.md` § Formation · Suivi franchisé — routes d'intégration) : `GET integration/etat`
+  (jeton de service, servi éteint et avant la migration, sans lire de table `for_*` : `{actif, migration, crmUrl}`, admis
+  dans la liste blanche `erpRouteIntegration`) ; `POST dossiers/{id}/premier-mail` (session du siège : le premier e-mail du
+  suivi, aperçu puis envoi, l'étape n'avance pas ; 409 `premier_deja` une fois parti ; seuls les dossiers reçus par le
+  passage de relais — `for_sf_dossiers.recu_le` — portent la carte) ; `id` (le n° du dossier) dans `GET
+  integration/dossiers/{cand}` et `consultant {nom, email, telephone}` dans `GET integration/guide/{cand}` ; `DELETE
+  integration/dossiers/{cand}?nom=<nom>` (l'effacement RGPD du CRM : sans dossier pour ce candidat, les lignes rangées
+  sous ce nom sont effacées et la réponse est `{ok, sansDossier: true}`, 409 `homonyme` si un dossier porte ce nom ; sans
+  `?nom=`, 404 comme avant).
 - **Formation des candidats** (12/12/2026, décision du propriétaire : à part du Suivi franchisé, et pas le Portail de
   formation `/formation/` — « pour ne pas le mélanger avec la formation ») : la page `public/formation-candidats/` servie à
   `/formation-candidats/` (alias Apache à côté de celui de `/suivi-franchise/`, même API à côté d'elle, même identité :
