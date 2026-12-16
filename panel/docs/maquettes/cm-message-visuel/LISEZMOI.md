@@ -60,3 +60,24 @@ Regénérer : `php panel/docs/maquettes/cm-message-visuel/banc/rendre.php market
 
 - Le mot du boulanger et le rendez-vous ne montrent pas le prix (ces mises en page n'ont pas de pastille). C'est voulu
   ainsi aujourd'hui ; à dire si le prix doit y être.
+  Tranché par Sam (16/12/2026, « Coder la maquette ») : sans prix, comme la maquette.
+
+## Code (16/12/2026)
+
+- **Marketing** : `socVaAnnonce` (`visuel_affiche.php`) met la phrase dans la mise en page (Vitrine et Rendez-vous : en
+  titre, la place de deux lignes gardée, `SOC_VA_DEUX_LIGNES` ; Le mot du boulanger : en grand, `socVaMotLignes` ne laisse
+  jamais « » » seul) ; `agentannonce.php` : `apercu` rend `images` {vitrine, mot, rdv} et `mises` quand il reçoit la phrase,
+  `programmer` reçoit `mise` (422 hors des trois) et `bandeau`, et relit la phrase et le bandeau (`sfAnVisuelTexte` :
+  60 / 40 caractères, ni prix, ni €, ni %, ni lien, ni @, ni #). Sans `mise` (un cockpit d'avant) : rien ne change.
+- **Trooper** : la consigne dit que le titre du visuel est la phrase écrite sur l'image, sans prix, dans la langue de la Page.
+- **Cockpit** : l'aperçu envoie la phrase et le bandeau gardés (90 s) et garde `images` en liste blanche (`agnImages`) ;
+  `programmer` reçoit `mise` (Vitrine sans elle ; 422 avant toute réservation pour une mise inconnue ou pas dessinée).
+  Une annonce sans `images` (un Marketing d'avant, ou gardée avant) part comme avant, sans `mise`.
+- **Écran** : les trois côte à côte, un clic choisit (bordure de l'accent, « · choisie »), « Programmer ce post · <nom> »,
+  la ligne « La phrase de l'image » de la charte, la mise en page dite une fois programmé, figée ensuite.
+
+Banc : `php banc/rendre_code.php marketing/app/api/social <rendus>` (les trois visuels du vrai moteur, et la phrase d'une
+ligne : la photo à la même place), puis, le site assemblé servi sur 127.0.0.1:8099,
+`node capturer-code.cjs <rendus>` : 19 gestes, captures `code-1-trois.png`, `code-2-mot.png`, `code-3-programme.png`,
+`code-4-avant.png` (un Marketing d'avant). Tests : `php panel/bin/tests_assistant_annonce.php` (55),
+`marketing/app/api/social/bin/tests.php` (MySQL), `php trooper/tests/boutiques.php`. Pas encore vu en ligne.

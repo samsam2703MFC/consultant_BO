@@ -1187,6 +1187,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       par la clé Anthropic du cockpit, pas comptée au magasin. Une conversation rouverte de l'historique ne remontre pas
       le bloc. Tests : `php panel/bin/tests_assistant_annonce.php`. Pas encore vu en ligne : le vrai Troop, le vrai
       Marketing, Meta.
+    - **La phrase sur l'image, trois mises en page** (16/12/2026, Sam : « le message que je mets dans le chat doit se
+      retrouver sur le visuel », « 3 templates de choix pour la validation finale », puis « Coder la maquette » ; maquette
+      `docs/maquettes/cm-message-visuel`, spec et plan `docs/superpowers/{specs,plans}/2026-12-16-cm-message-visuel*`) : le
+      titre du visuel de Trooper est la phrase écrite SUR l'image (60 caractères, deux lignes au plus, sans prix), relue par
+      la charte (« La phrase de l'image · Conforme »). L'aperçu envoie au Marketing la phrase et le bandeau GARDÉS (90 s) ;
+      il rend `images` {vitrine, mot, rdv}, gardées en liste blanche (`agnImages` : ces trois clés, `data:image/` seulement).
+      L'écran montre les trois côte à côte (Vitrine choisie par défaut, bordure de l'accent), « Programmer ce post · <nom> »
+      envoie `mise` (`AGN_MISES`, 422 hors des trois ou pour une mise pas dessinée, avant toute réservation) et `bandeau` ;
+      le Marketing redessine (rien du navigateur n'entre dans l'image) ; la mise est gardée dans `annonce_prog`. Un Marketing
+      d'avant (pas d'`images`), ou une annonce gardée avant : un visuel, et la programmation part sans `mise`, comme avant.
+      Gestes au banc : `node docs/maquettes/cm-message-visuel/capturer-code.cjs <rendus>` (rendus du vrai moteur :
+      `banc/rendre_code.php`), captures `code-1..4-*.png`. Pas encore vu en ligne.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
