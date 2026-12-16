@@ -15,7 +15,9 @@
  *     sf_emplacement_lire) ;
  *   - DELETE dossiers/{n} et PUT dossiers/{n} {nom} : ce que le CRM demande (sf_dossier_supprimer, sf_dossier_maj) — un
  *     dossier de `existants` [candId…] : DELETE le retire, 200 {ok} ; PUT rend 200 {ok, id} ; inconnu : 404 introuvable ;
- *     refus imposés par `refusDemande` {candId: [code, erreur]} (PUT et DELETE) ;
+ *     refus imposés par `refusDemande` {candId: [code, erreur]} (PUT et DELETE) ; DELETE inconnu avec `?nom=` (l'effacement
+ *     RGPD, sf_par_nom_supprimer) : 409 homonyme si `nomsDossiers` [nom…] le porte, sinon noté dans `effacesParNom` et
+ *     200 {ok, sansDossier} ;
  *   - echo : rend ce qu'il a reçu ; lent : attend 3 s.
  * Chaque requête reçue est notée, une ligne JSON, dans SF_FAUX_JOURNAL.
  */
@@ -99,11 +101,17 @@ if (($methode === 'DELETE' || $methode === 'PUT') && preg_match('#^/dossiers/(\d
     $e = is_array($e) ? $e : [];
     $ex = array_map('strval', $e['existants'] ?? []);
     $connu = in_array($m[1], $ex, true);
+    $nom = trim((string) ($_GET['nom'] ?? ''));
+    $sortie = null;
     if ($connu && $methode === 'DELETE') {
         $e['existants'] = array_values(array_diff($ex, [$m[1]]));
-        ftruncate($f, 0); rewind($f); fwrite($f, json_encode($e)); fflush($f);
+    } elseif (!$connu && $methode === 'DELETE' && $nom !== '') {
+        if (in_array($nom, $e['nomsDossiers'] ?? [], true)) $sortie = [409, ['error' => 'homonyme']];
+        else { $e['effacesParNom'][] = $nom; $sortie = [200, ['ok' => true, 'sansDossier' => true]]; }
     }
+    ftruncate($f, 0); rewind($f); fwrite($f, json_encode($e)); fflush($f);
     flock($f, LOCK_UN); fclose($f);
+    if ($sortie !== null) { http_response_code($sortie[0]); echo json_encode($sortie[1]); exit; }
     if (!$connu) { http_response_code(404); echo '{"error":"introuvable"}'; exit; }
     echo json_encode($methode === 'PUT' ? ['ok' => true, 'id' => 100 + (int) $m[1]] : ['ok' => true]);
     exit;

@@ -752,14 +752,15 @@ $appel = function (string $fn, array $args, string $cockpit) use ($dbu, $dbp, $m
 };
 /** Les demandes (PUT / DELETE dossiers/{n}) reçues par le faux cockpit depuis $depuis. */
 $demandes = fn (int $depuis): array => array_values(array_filter(array_map(fn ($r) => in_array($r['methode'] ?? '', ['PUT', 'DELETE'], true)
-    && preg_match('#/integration/(dossiers/\d+)$#', (string) ($r['uri'] ?? ''), $m) ? $r['methode'] . ' ' . $m[1] . ($r['methode'] === 'PUT' ? ' ' . $r['corps'] : '') : null,
+    && preg_match('#/integration/(dossiers/\d+)(?:\?(.*))?$#', (string) ($r['uri'] ?? ''), $m) ? $r['methode'] . ' ' . $m[1] . (($m[2] ?? '') !== '' ? ' ' . rawurldecode($m[2]) : '')
+    . ($r['methode'] === 'PUT' ? ' ' . $r['corps'] : '') : null,
     array_slice(recues(), $depuis))));
 $existe = function (string $sql, array $p = []) use ($DB): int { $q = $DB->prepare($sql); $q->execute($p); return (int) $q->fetchColumn(); };
 foreach (['waiting TINYINT(1) NOT NULL DEFAULT 0', "updated_label VARCHAR(160) NOT NULL DEFAULT ''", 'closure_note TEXT NULL', 'closed_date VARCHAR(40) NULL',
           'closed_stage_idx INT NULL', "closed_by VARCHAR(160) NOT NULL DEFAULT ''", "lead_status VARCHAR(60) NOT NULL DEFAULT ''", 'notes_text TEXT NULL',
           'stage_changed_at DATETIME NULL', 'last_activity_at DATETIME NULL', 'lead_at DATETIME NULL', 'auto_archived TINYINT(1) NOT NULL DEFAULT 0',
           "person_status VARCHAR(20) NOT NULL DEFAULT ''", 'converted_at DATETIME NULL', "converted_by VARCHAR(160) NOT NULL DEFAULT ''",
-          "first_name VARCHAR(120) NOT NULL DEFAULT ''", "last_name VARCHAR(120) NOT NULL DEFAULT ''"] as $col) {
+          "first_name VARCHAR(120) NOT NULL DEFAULT ''", "last_name VARCHAR(120) NOT NULL DEFAULT ''", 'jalons_etat TEXT NULL'] as $col) {
     try { $DB->exec("ALTER TABLE crm_candidates ADD COLUMN $col"); } catch (Throwable $e) { /* déjà là */ }
 }
 $DB->exec('DROP TABLE IF EXISTS erp_cles');
@@ -798,14 +799,17 @@ foreach ([[61, 'Éva Effacée', 'eva@test.be', 2, '2026-12-15 10:00:00'], [62, '
           [63, 'Gina Muette', 'gina@test.be', 2, '2026-12-15 10:00:00'], [64, 'Hugo Recommence', 'hugo@test.be', 2, '2026-12-15 10:00:00'],
           [65, 'Iris Remise', 'iris@test.be', 2, '2026-12-15 10:00:00'], [66, 'Jules Renomme', 'jules@test.be', 2, '2026-12-15 10:00:00'],
           [67, 'Karim Pas Passé', 'karim@test.be', 1, null], [68, 'Léa Éteint', 'lea@test.be', 2, '2026-12-15 10:00:00'],
-          [69, 'Mila Sans Marque', 'mila@test.be', 3, null]] as $f) {
+          [69, 'Mila Sans Marque', 'mila@test.be', 3, null], [71, 'Olga Formation', 'olga@test.be', 1, null], [72, 'Paul Homonyme', 'paul@test.be', 1, null]] as $f) {
     $fiche->execute($f);
     $DB->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, status) VALUES (?, 'sortant', 'note', 'Note', 'envoye')")->execute([$f[1]]);
     $DB->prepare('INSERT INTO crm_cdn_projets (prospect) VALUES (?)')->execute([$f[1]]);
     $DB->prepare('INSERT INTO crm_fmt_suivis (prospect) VALUES (?)')->execute([$f[1]]);
 }
 $DB->exec("REPLACE INTO crm_settings (skey, svalue) VALUES ('sf_apps_cockpit', '1')");
-poser_etat(['actif' => true, 'migration' => true, 'existants' => ['61', '64', '65', '66', '69']]);
+poser_etat(['actif' => true, 'migration' => true, 'existants' => ['61', '64', '65', '66', '69'], 'nomsDossiers' => ['Paul Homonyme']]);
+// Iris : au-delà de la Signature, avec ses dates et ses cases (la remise au DIP les ramène côté serveur).
+$DB->exec("UPDATE crm_candidates SET stage_idx = 3, stage_dates = '{\"1\":\"2026-11-01 10:00:00\",\"2\":\"2026-12-01 10:00:00\"}',
+    jalons_etat = '{\"0\":{\"a\":{\"at\":\"2026-10-01\"}},\"2\":{\"b\":{\"at\":\"2026-12-01\"}}}' WHERE id = 65");
 
 $n = count(recues());
 $r = $appel('candidat_effacement', ['eva@test.be', '', false], $base);
@@ -815,13 +819,13 @@ ok('effacement basculé, simulation : rien demandé au cockpit', $demandes($n) =
 $r = $appel('candidat_effacement', ['eva@test.be', '', true], $base);
 ok('effacement basculé, cockpit 200 : appliqué', ($r['ok'] ?? null) === true && ($r['applique'] ?? null) === true, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('effacement basculé, cockpit 200 : la fiche part', $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 61') === 0);
-ok('effacement basculé : une requête DELETE dossiers/61 reçue', $demandes($n) === ['DELETE dossiers/61'], json_encode($demandes($n)));
+ok('effacement basculé : une requête DELETE dossiers/61 ?nom= reçue', $demandes($n) === ['DELETE dossiers/61 nom=Éva Effacée'], json_encode($demandes($n)));
 ok('effacement basculé : le CRM ne touche plus au countdown ni à la formation', $existe("SELECT COUNT(*) FROM crm_cdn_projets WHERE prospect = 'Éva Effacée'") === 1
    && $existe("SELECT COUNT(*) FROM crm_fmt_suivis WHERE prospect = 'Éva Effacée'") === 1);
 $n = count(recues());
 $r = $appel('candidat_effacement', ['fred@test.be', '', true], $base);
 ok('effacement basculé, cockpit 404 (pas de dossier) : la fiche part', ($r['applique'] ?? null) === true && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 62') === 0
-   && $demandes($n) === ['DELETE dossiers/62'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
+   && $demandes($n) === ['DELETE dossiers/62 nom=Fred Sans Dossier'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
 $r = $appel('candidat_effacement', ['gina@test.be', '', true], $mort);
 ok('effacement basculé, cockpit arrêté : refusé, suivi_franchise_injoignable', ($r['ok'] ?? null) === false && ($r['error'] ?? '') === 'suivi_franchise_injoignable'
    && ($r['applique'] ?? null) === false && str_contains((string) ($r['message'] ?? ''), 'Suivi franchisé'), json_encode($r, JSON_UNESCAPED_UNICODE));
@@ -841,7 +845,21 @@ ok('effacement basculé, fiche sans la marque, simulation : « …, s’il exist
    json_encode($r['efface'] ?? [], JSON_UNESCAPED_UNICODE));
 $r = $appel('candidat_effacement', ['mila@test.be', '', true], $base);
 ok('effacement basculé, fiche sans la marque, cockpit 200 : DELETE dossiers/69 reçu, la fiche part', ($r['applique'] ?? null) === true
-   && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 69') === 0 && $demandes($n) === ['DELETE dossiers/69'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
+   && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 69') === 0 && $demandes($n) === ['DELETE dossiers/69 nom=Mila Sans Marque'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
+// Une fiche PAS signée avec un suivi de formation ajouté à la main (rangé par son nom au cockpit) : l'effacement RGPD
+// demande toujours, avec ?nom= — le cockpit efface ce qu'il range sous ce nom.
+$n = count(recues());
+$r = $appel('candidat_effacement', ['olga@test.be', '', false], $base);
+ok('effacement basculé, fiche pas signée, simulation : le dossier du cockpit nommé, rien demandé', ($r['efface'][SF_DOSSIER_COCKPIT] ?? 0) === 1 && $demandes($n) === [], json_encode($r['efface'] ?? [], JSON_UNESCAPED_UNICODE));
+$r = $appel('candidat_effacement', ['olga@test.be', '', true], $mort);
+ok('effacement basculé, fiche pas signée, cockpit arrêté : refusé, la fiche reste', ($r['error'] ?? '') === 'suivi_franchise_injoignable' && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 71') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+$r = $appel('candidat_effacement', ['olga@test.be', '', true], $base);
+ok('effacement basculé, fiche pas signée avec une formation : DELETE dossiers/71 ?nom=, effacée en entier (cockpit et CRM)', ($r['applique'] ?? null) === true
+   && $demandes($n) === ['DELETE dossiers/71 nom=Olga Formation'] && in_array('Olga Formation', json_decode((string) file_get_contents($etat), true)['effacesParNom'] ?? [], true)
+   && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 71') === 0, json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
+$r = $appel('candidat_effacement', ['paul@test.be', '', true], $base);
+ok('effacement basculé, nom porté par le dossier d’une autre fiche au cockpit : 409, rien d’effacé', ($r['error'] ?? '') === 'suivi_franchise_injoignable'
+   && str_contains((string) ($r['message'] ?? ''), 'Paul Homonyme') && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 72') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 
 $n = count(recues());
 $r = $appel('candidat_recommencer', ['Hugo Recommence', false], $base);
@@ -867,6 +885,14 @@ $r = $appel('candidat_remise_dip', ['Iris Remise', true, true], $base);
 ok('remise au DIP basculée, cockpit 200 : appliquée, suivi_franchise_le vidé', ($r['applique'] ?? null) === true && ($r['ok'] ?? null) === true
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 65 AND suivi_franchise_le IS NULL') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('remise au DIP basculée : DELETE dossiers/65, countdown du CRM pas touché', $demandes($n) === ['DELETE dossiers/65'] && $existe("SELECT COUNT(*) FROM crm_cdn_projets WHERE prospect = 'Iris Remise'") === 1, json_encode($demandes($n)));
+$i = $DB->query('SELECT stage_idx, stage_dates, jalons_etat FROM crm_candidates WHERE id = 65')->fetch();
+ok('remise au DIP basculée : étape ramenée au DIP, dates et cases des étapes suivantes retirées, côté serveur', (int) $i['stage_idx'] === 1
+   && json_decode((string) $i['stage_dates'], true) === [] && array_keys(json_decode((string) $i['jalons_etat'], true)) === [0], json_encode($i));
+$n = count(recues());
+sf_rattraper();
+$passes = array_map(fn ($x) => (int) (json_decode((string) $x['corps'], true)['candId'] ?? 0), array_filter(array_slice(recues(), $n),
+    fn ($x) => ($x['methode'] ?? '') === 'POST' && str_ends_with((string) ($x['uri'] ?? ''), '/integration/dossiers')));
+ok('après la remise au DIP et le recommencement, le rattrapage ne repasse ni Iris ni Hugo', !in_array(65, $passes, true) && !in_array(64, $passes, true), json_encode($passes));
 
 $n = count(recues());
 poser_etat(json_decode((string) file_get_contents($etat), true) + ['refusDemande' => ['66' => [409, 'homonyme']]]);
@@ -897,6 +923,17 @@ $r = $appel('candidat_renommer', ['Karim Bis', 'Karim Ter', 'Karim', 'Ter'], $ba
 ok('renommage basculé d’une fiche signée sans la marque, cockpit 404 : PUT demandé, renommée', ($r['ok'] ?? null) === true && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 67 AND name = 'Karim Ter'") === 1
    && $demandes($n) === ['PUT dossiers/67 {"nom":"Karim Ter"}'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
 
+// La fiche ne se relit pas (colonne lue par sf_fiches_a_demander absente) : refusé, jamais le cockpit passé en silence.
+$DB->exec('ALTER TABLE crm_candidates DROP COLUMN stage_dates');
+$n = count(recues());
+foreach ([['candidat_recommencer', ['Gina Muette', true]], ['candidat_remise_dip', ['Gina Muette', true, true]], ['candidat_renommer', ['Gina Muette', 'Gina Lecture', '', '']]] as [$fn, $args]) {
+    $r = $appel($fn, $args, $base);
+    ok("$fn basculé, fiche illisible : 409 suivi_franchise_lecture, rien fait", ($r['error'] ?? '') === 'suivi_franchise_lecture' && ($r['message'] ?? '') !== ''
+       && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 63 AND name = 'Gina Muette' AND stage_idx = 2 AND suivi_franchise_le IS NOT NULL") === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+}
+ok('fiche illisible : rien demandé au cockpit', $demandes($n) === [], json_encode($demandes($n)));
+$DB->exec('ALTER TABLE crm_candidates ADD COLUMN stage_dates TEXT NULL');
+
 $DB->exec("REPLACE INTO crm_settings (skey, svalue) VALUES ('sf_apps_cockpit', '0')");
 $n = count(recues());
 $r = $appel('candidat_effacement', ['lea@test.be', '', false], $base);
@@ -915,7 +952,7 @@ ok('éteint : recommencer comme avant, même cockpit arrêté (suivi_franchise_l
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 63 AND suivi_franchise_le IS NOT NULL') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('éteint : aucune requête au cockpit', $demandes($n) === [], json_encode($demandes($n)));
 $DB->exec("DELETE FROM crm_settings WHERE skey = 'sf_apps_cockpit'");
-$DB->exec('DELETE FROM crm_candidates WHERE id BETWEEN 61 AND 68');
+$DB->exec('DELETE FROM crm_candidates WHERE id BETWEEN 61 AND 72');
 foreach (['erp_cles', 'crm_audit_log', 'crm_erased'] as $t) $DB->exec("DROP TABLE IF EXISTS $t");
 // Les vues aux anciens noms que pose db() de la vraie API (prefixe_crm.php) : crm_test ne garde que ses tables.
 foreach ($DB->query("SHOW FULL TABLES WHERE Table_type = 'VIEW'")->fetchAll(PDO::FETCH_NUM) as $v) $DB->exec('DROP VIEW IF EXISTS `' . str_replace('`', '', (string) $v[0]) . '`');

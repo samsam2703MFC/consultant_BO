@@ -9545,12 +9545,15 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
         if ((int) $st->fetchColumn() > 0) $partages[] = $n; else $nomsSurs[] = $n;
     }
     $cles = array_merge($nomsSurs, $emails);
-    // Basculé (plan 4) : le countdown, la formation… d'un dossier signé vivent au Suivi franchisé du cockpit — le CRM n'y
-    // touche plus (crm_cdn_* / crm_fmt_* sont des vues sur ses tables) ; le cockpit retire le dossier de chaque fiche signée
-    // ou marquée, s'il en a un.
+    // Basculé (plan 4) : le countdown, la formation… vivent au Suivi franchisé du cockpit — le CRM n'y touche plus
+    // (crm_cdn_* / crm_fmt_* sont des vues sur ses tables). L'effacement RGPD demande au cockpit pour CHAQUE fiche, signée
+    // ou non (une formation ajoutée à la main vit sous le nom d'une fiche pas signée) : avec `?nom=` quand le nom ne
+    // désigne qu'elle, le cockpit efface aussi ce qu'il range sous ce nom sans dossier.
     require_once __DIR__ . '/lib/sf_cockpit.php';
     $bascule = sf_bascule_active();
-    $sfDossiers = sf_fiches_a_demander($pdo, $ids);
+    $sfDossiers = $bascule ? $ids : [];
+    $sfNoms = [];
+    foreach ($fiches as $f) if (in_array(trim((string) $f['name']), $nomsSurs, true)) $sfNoms[(int) $f['id']] = trim((string) $f['name']);
 
     // 2. Blocage : un emplacement attribué à ce candidat.
     $blocages = [];
@@ -9693,7 +9696,7 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
             'efface' => $resume, 'manuel' => $manuel, 'error' => $blocages ? 'blocked' : null];
     }
     // Le cockpit d'abord : refusé, rien n'est effacé au CRM ; accepté, un échec du CRM se termine au nouvel essai.
-    if ($sfDossiers && ($refus = sf_demander_retrait($sfDossiers, 'effacé')) !== null) {
+    if ($sfDossiers && ($refus = sf_demander_retrait($sfDossiers, 'effacé', $sfNoms)) !== null) {
         unset($refus['_code']);
         return $refus + ['applique' => false, 'candidat' => $qui, 'blocages' => [], 'efface' => $resume, 'manuel' => $manuel];
     }
@@ -9807,7 +9810,9 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
     // s'il en a un, le CRM ne lit plus crm_cdn_*.
     require_once __DIR__ . '/lib/sf_cockpit.php';
     $bascule = sf_bascule_active();
-    $sfDossier = sf_fiches_a_demander($pdo, [(int) $fiches[0]['id']]) !== [];
+    $sfLus = sf_fiches_a_demander($pdo, [(int) $fiches[0]['id']]);
+    if ($sfLus === null) { $r = SF_REFUS_LECTURE; unset($r['_code']); return $r; }   // jamais le cockpit passé en silence
+    $sfDossier = $sfLus !== [];
     // Étape visée : celle qui suit le DIP (« après ») ou le DIP lui-même (« depuis »),
     // seulement si le dossier est plus loin.
     $cible = $tout ? $dip : min($dip + 1, max(0, count($etapes) - 1));
@@ -9953,8 +9958,11 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
             require_once __DIR__ . '/lib/countdown.php';
             cdn_projet_supprimer($cdn['id']);
         }
-        // Le dossier du cockpit est retiré (ou n'existait pas) : la fiche n'est plus passée (elle le sera de nouveau à la Signature).
-        if ($sfDossier) $pdo->prepare('UPDATE crm_candidates SET suivi_franchise_le = NULL WHERE id = ?')->execute([(int) $fiches[0]['id']]);
+        // Le dossier du cockpit est retiré (ou n'existait pas) : la fiche n'est plus passée (elle le sera de nouveau à la
+        // Signature). Son étape et ses dates sont ramenées ICI, dans la même transaction — sinon le rattrapage (une fiche
+        // au-delà de la Signature, sans marque) repasserait le dossier au cockpit avant que l'écran n'enregistre l'étape.
+        // L'écran pose ensuite les mêmes valeurs (debutRemise).
+        if ($sfDossier) remise_dip_fiche($pdo, (int) $fiches[0]['id'], $cible, $tout ? $dip : $dip + 1);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -9969,6 +9977,32 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
     }
     audit_log('candidate_reset_dip', 'candidate', $nom, ['mode' => $tout ? 'depuis' : 'apres', 'documents' => count($partent), 'valeurs' => count($valeursPartent), 'countdown' => $cdn ? 1 : 0, 'docusign' => count($ds)]);
     return ['applique' => true] + $bilan;
+}
+
+/**
+ * « Remettre au DIP » basculé (candidat_remise_dip, dans sa transaction) : la marque du Suivi franchisé retirée, l'étape
+ * ramenée à `$cible` si le dossier est plus loin, les dates d'étape et les cases cochées des étapes ≥ `$debut` retirées.
+ */
+function remise_dip_fiche(PDO $pdo, int $id, int $cible, int $debut): void
+{
+    $q = $pdo->prepare('SELECT * FROM crm_candidates WHERE id = ? FOR UPDATE');
+    $q->execute([$id]);
+    $f = $q->fetch(PDO::FETCH_ASSOC) ?: [];
+    $set = ['suivi_franchise_le = NULL']; $val = [];
+    foreach (['stage_dates', 'jalons_etat'] as $c) {
+        if (!isset($f[$c])) continue;
+        $a = json_decode((string) $f[$c], true);
+        if (!is_array($a)) continue;
+        foreach (array_keys($a) as $k) if ((int) $k >= $debut) unset($a[$k]);
+        $set[] = "$c = ?"; $val[] = json_encode((object) $a, JSON_UNESCAPED_UNICODE);
+    }
+    if ((int) ($f['stage_idx'] ?? 0) > $cible) {
+        $set[] = 'stage_idx = ?'; $val[] = $cible;
+        if (array_key_exists('stage_changed_at', $f)) $set[] = 'stage_changed_at = NOW()';
+        if (array_key_exists('waiting', $f)) $set[] = 'waiting = 0';
+    }
+    $val[] = $id;
+    $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($val);
 }
 
 /**
@@ -10068,7 +10102,9 @@ function candidat_recommencer(string $nom, bool $appliquer): array
     // plus ; le cockpit retire le dossier de la fiche s'il en a un.
     require_once __DIR__ . '/lib/sf_cockpit.php';
     $bascule = sf_bascule_active();
-    $sfDossier = sf_fiches_a_demander($pdo, [$id]) !== [];
+    $sfLus = sf_fiches_a_demander($pdo, [$id]);
+    if ($sfLus === null) { $r = SF_REFUS_LECTURE; unset($r['_code']); return $r; }   // jamais le cockpit passé en silence
+    $sfDossier = $sfLus !== [];
 
     // Blocage : retenu pour un emplacement (l'emplacement est archivé à son nom).
     $blocages = [];
@@ -10216,7 +10252,8 @@ function candidat_recommencer(string $nom, bool $appliquer): array
         // La trace au fil : la seule chose qu'il garde.
         $msg = 'Le dossier était à l’étape ' . ((int) $fiche['stage_idx'] + 1) . ($bilan['nomEtape'] !== '' ? ' · ' . $bilan['nomEtape'] : '')
             . ((int) $fiche['closed'] === 1 ? ' (parcours arrêté)' : '') . ' ; il repart à l’étape 1' . ($bilan['etape1'] !== '' ? ' · ' . $bilan['etape1'] : '') . '. '
-            . ($resume ? 'Effacés : ' . implode(', ', array_map(fn ($k, $n) => "$k ($n)", array_keys($resume), $resume)) . '. ' : '')
+            . (($rf = array_diff_key($resume, [SF_DOSSIER_COCKPIT => 1])) ? 'Effacés : ' . implode(', ', array_map(fn ($k, $n) => "$k ($n)", array_keys($rf), $rf)) . '. ' : '')
+            . ($sfDossier ? 'Son dossier du Suivi franchisé (cockpit) est retiré, s’il existait. ' : '')
             . ($par !== '' ? "Par $par. " : '') . "Rien n'a été envoyé au candidat.";
         $cols = ['prospect', 'direction', 'channel', 'subject', 'body', 'status'];
         $vals = [$nom, 'sortant', 'note', 'Parcours recommencé — tout effacé', $msg, 'envoye'];
@@ -10262,6 +10299,7 @@ function candidat_renommer(string $old, string $new, string $first, string $last
             $q = db()->prepare('SELECT id FROM crm_candidates WHERE name = ?');
             $q->execute([$old]);
             $ids = sf_fiches_a_demander(db(), $q->fetchAll(PDO::FETCH_COLUMN));
+            if ($ids === null) return SF_REFUS_LECTURE;   // jamais le cockpit passé en silence
             if ($ids && ($refus = sf_demander_renommage($ids, $new)) !== null) return $refus;
         }
         db()->prepare('UPDATE crm_candidates SET name = ?, first_name = ?, last_name = ? WHERE name = ?')
@@ -15331,7 +15369,7 @@ try {
         ensure_crm_marketing_schema();
         $b = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: 'null', true) ?: []) : $_GET;
         $r = candidat_effacement((string) ($b['email'] ?? ''), (string) ($b['name'] ?? ''), $method === 'POST');
-        $code = $r['ok'] ? 200 : (($r['error'] ?? '') === 'not_found' ? 404 : (in_array($r['error'] ?? '', ['blocked', 'suivi_franchise_injoignable'], true) ? 409 : 500));
+        $code = $r['ok'] ? 200 : (($r['error'] ?? '') === 'not_found' ? 404 : (in_array($r['error'] ?? '', ['blocked', 'suivi_franchise_injoignable', 'suivi_franchise_lecture'], true) ? 409 : 500));
         out($r, $method === 'GET' && ($r['error'] ?? '') === 'blocked' ? 200 : $code);
     }
 

@@ -31,9 +31,10 @@ function sf_bascule_active(): bool
  * code 0 « corps », rien ne part. Cockpit injoignable (ou trop lent) :
  * code 0 « injoignable ». Une réponse HTTP : son code, son JSON (null s'il n'en est pas un), et `erreur` = null pour
  * un 2xx, sinon le champ `error` de la réponse (« http » à défaut).
+ * `$requete` : paramètres d'adresse (« ?nom=… »), jamais écrits au journal.
  * @return array{code: int, json: ?array, erreur: ?string}
  */
-function sf_cockpit(string $method, string $chemin, ?array $corps = null, int $delai = 8): array
+function sf_cockpit(string $method, string $chemin, ?array $corps = null, int $delai = 8, array $requete = []): array
 {
     if (!preg_match('#^[a-z-]+(/\d+)?$#D', $chemin)) throw new InvalidArgumentException('chemin du cockpit refusé');
     try { $jeton = trim((string) cles_jeton_service(db())); } catch (Throwable $e) { $jeton = ''; }
@@ -47,7 +48,8 @@ function sf_cockpit(string $method, string $chemin, ?array $corps = null, int $d
         // Un corps que json_encode ne sait pas écrire (texte hors UTF-8, NAN…) ne part pas : jamais un corps vide.
         if ($brut === false) return ['code' => 0, 'json' => null, 'erreur' => 'corps'];
     }
-    $url = rtrim(nl_cockpit_base(), '/') . '/formation/suivi-franchise/integration/' . $chemin;
+    $url = rtrim(nl_cockpit_base(), '/') . '/formation/suivi-franchise/integration/' . $chemin
+        . ($requete ? '?' . http_build_query($requete, '', '&', PHP_QUERY_RFC3986) : '');
     $r = sf_relais_requete(strtoupper($method), $url, $entetes, $brut, max(1, $delai));
     if ($r['erreur'] !== null || $r['code'] < 100) {
         error_log('crm sf-cockpit: ' . strtoupper($method) . ' ' . $chemin . ' → injoignable (' . (string) $r['erreur'] . ')');
@@ -129,7 +131,7 @@ function sf_bascule_ecrire(bool $actif): array
     try { $rattrapage = sf_rattraper(); }
     catch (Throwable $e) {
         error_log('crm sf-cockpit: rattrapage à l’allumage : ' . $e->getMessage());
-        $rattrapage['erreur'] = 'Le rattrapage n’a pas pu tourner (' . $e->getMessage() . ') : le rattrapage horaire le reprendra.';
+        $rattrapage['erreur'] = 'Le rattrapage n’a pas pu tourner : le rattrapage horaire le reprendra.';
     }
     return ['ok' => true, 'actif' => true, 'rattrapage' => $rattrapage];
 }
@@ -316,10 +318,11 @@ const SF_DOSSIER_COCKPIT = 'Dossier du Suivi franchisé (cockpit), s’il existe
  * Basculé : parmi les fiches `$ids`, celles qui PEUVENT avoir un dossier au cockpit — marquées (suivi_franchise_le) ou
  * signées (sf_signe_le, la règle du passage de relais : un dossier repris par la reprise du cockpit est au-delà de la
  * Signature au CRM, sans la marque). Le CRM demande au cockpit de retirer ou de renommer leur dossier (404 s'il n'en a
- * pas) ; les autres ne lui demandent rien. Éteint, ou base illisible : [].
- * @return int[]
+ * pas) ; les autres ne lui demandent rien. Éteint : []. Lecture impossible : null — l'appelant refuse le geste
+ * (SF_REFUS_LECTURE), il ne passe jamais le cockpit en silence. (L'effacement RGPD, lui, demande pour toute fiche.)
+ * @return int[]|null
  */
-function sf_fiches_a_demander(PDO $pdo, array $ids): array
+function sf_fiches_a_demander(PDO $pdo, array $ids): ?array
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($i) => $i > 0)));
     if (!$ids || !sf_bascule_active()) return [];
@@ -328,13 +331,20 @@ function sf_fiches_a_demander(PDO $pdo, array $ids): array
             . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
         $q->execute($ids);
         $rows = $q->fetchAll(PDO::FETCH_ASSOC);
-    } catch (Throwable $e) { return []; }
+    } catch (Throwable $e) {
+        error_log('crm sf-cockpit: fiches illisibles : ' . $e->getMessage());
+        return null;
+    }
     $out = [];
     foreach ($rows as $c) {
         if ($c['suivi_franchise_le'] !== null || sf_signe_le($pdo, $c) !== null) $out[] = (int) $c['id'];
     }
     return $out;
 }
+
+/** Le refus d'un geste quand la fiche n'a pas pu être relue (sf_fiches_a_demander → null) : rien n'est fait. */
+const SF_REFUS_LECTURE = ['ok' => false, 'error' => 'suivi_franchise_lecture', '_code' => 409,
+    'message' => 'La fiche n’a pas pu être relue pour le Suivi franchisé : rien n’a été fait. Réessayez dans quelques minutes.'];
 
 /** Ce qui a empêché le cockpit de répondre à une demande du CRM, en clair. */
 function sf_cause_demande(array $r): string
@@ -348,13 +358,20 @@ function sf_cause_demande(array $r): string
  * dossier de chaque fiche qui peut en avoir un (sf_fiches_a_demander ; DELETE integration/dossiers/{cand}), AVANT que le CRM ne touche à rien. 200, ou 404
  * (pas de dossier) : null, le CRM continue. Autre chose (cockpit injoignable, jeton, 503…) : le refus 409
  * `suivi_franchise_injoignable`, rien n'est fait au CRM. Un nouvel essai termine le travail : le cockpit répond alors 404.
- * `$geste` : ce qui n'a pas été fait (« effacé », « recommencé », « remis au DIP »).
+ * `$geste` : ce qui n'a pas été fait (« effacé », « recommencé », « remis au DIP »). `$noms` {cand: nom} (effacement RGPD) :
+ * `?nom=` — sans dossier, le cockpit efface aussi ce qu'il range sous ce nom (suivi de formation ajouté à la main…) ;
+ * 409 `homonyme` si un dossier d'une autre fiche porte ce nom (rien n'est effacé).
  */
-function sf_demander_retrait(array $candIds, string $geste): ?array
+function sf_demander_retrait(array $candIds, string $geste, array $noms = []): ?array
 {
     foreach ($candIds as $id) {
-        $r = sf_cockpit('DELETE', 'dossiers/' . (int) $id, null, 15);
+        $nom = trim((string) ($noms[$id] ?? ''));
+        $r = sf_cockpit('DELETE', 'dossiers/' . (int) $id, null, 15, $nom !== '' ? ['nom' => $nom] : []);
         if ($r['code'] === 200 || $r['code'] === 404) continue;
+        if ($r['code'] === 409 && $r['erreur'] === 'homonyme') {
+            return ['ok' => false, 'error' => 'suivi_franchise_injoignable', '_code' => 409,
+                'message' => "Le dossier d’une autre fiche porte le nom « $nom » au Suivi franchisé : rien n’a été $geste. Renommez l’une des deux fiches, puis réessayez."];
+        }
         return ['ok' => false, 'error' => 'suivi_franchise_injoignable', '_code' => 409,
             'message' => "Le Suivi franchisé (cockpit) n’a pas retiré le dossier de ce candidat (" . sf_cause_demande($r) . ") : rien n’a été $geste au CRM. Réessayez dans quelques minutes."];
     }

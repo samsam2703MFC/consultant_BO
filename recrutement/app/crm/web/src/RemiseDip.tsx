@@ -138,7 +138,7 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
             {bloc("Countdown d'ouverture et code PIN", b.countdown ? 1 : 0, b.countdown
               ? `${b.countdown.nom} · ${b.countdown.points} points${b.countdown.appareils ? ` · ${b.countdown.appareils} appareil${b.countdown.appareils > 1 ? 's' : ''} déconnecté${b.countdown.appareils > 1 ? 's' : ''}` : ''}`
               : undefined)}
-            {bloc('Dossier du Suivi franchisé (cockpit)', b.suiviFranchise ? 1 : 0)}
+            {bloc('Dossier du Suivi franchisé (cockpit), s’il existe', b.suiviFranchise ? 1 : 0)}
             {bloc('Envois DocuSign notés au fil', b.docusign.length, b.docusign.length ? b.docusign.join(' · ') : undefined)}
             {bloc("Dates de validation d'étape", nbDates)}
             {bloc('Cases cochées des étapes', nbCases)}
