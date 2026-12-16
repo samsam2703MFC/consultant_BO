@@ -129,6 +129,7 @@ echo "L'aperçu du bon resté sans réponse (09/12/2026, maquette bon-apercu-san
 verifie('l’aperçu n’est pas une écriture', cmEcrit('POST', '/order-form/previews') === false);
 verifie('le PUT du bon, un POST de catalogue, un DELETE : des écritures', cmEcrit('PUT', '/order-form') && cmEcrit('POST', '/catalogues') && cmEcrit('DELETE', '/catalogues/4'));
 verifie('un GET n’est pas une écriture', cmEcrit('GET', '/order-form') === false);
+verifie('l’aperçu d’un catalogue (Marketing v1.35) n’est pas une écriture ; son PUT, si', cmEcrit('POST', '/catalogues/18/previews') === false && cmEcrit('PUT', '/catalogues/18'));
 verifie('aperçu parti, sans réponse : « n’a pas répondu à temps », pas d’enregistrement évoqué',
     cmSansReponse('POST', '/order-form/previews', true) === ['DEPENDENCY_UNAVAILABLE', 'Le Marketing n’a pas répondu à temps.']);
 [$c, $m] = cmSansReponse('PUT', '/order-form', true);

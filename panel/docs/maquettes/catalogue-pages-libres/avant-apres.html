@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mon catalogue · les pages libres et « Passer à 14 pages »</title>
+<style>
+  :root{--bo:#8D1D2C;--ink:#1C1A17;--mut:#7a746c;--line:#E6DFD5;--fond:#F4EFE8;--soft:rgba(141,29,44,.05);--ocre:#9A6A12;--vert:#2E6B3F}
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 32px 36px;background:#fff;font:13px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);width:1500px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sous{color:var(--mut);margin:0 0 18px}
+  h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:24px 0 10px;font-weight:600}
+  .deux{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  .col h3{font-size:14px;margin:0 0 8px}
+  .col h3 span{font-weight:400;color:var(--mut);font-size:12px}
+  .avant img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+  .note{color:var(--mut);font-size:12px;margin:8px 0 0}
+  .note b{color:var(--ink);font-weight:600}
+  /* La bande des pages : une case par page, la marque en pointillés. */
+  .bande{display:flex;gap:4px;flex-wrap:nowrap;margin:6px 0 2px}
+  .pg{width:40px;height:56px;border-radius:3px;border:1px solid #d8d0c4;background:#fff;font-size:8.5px;line-height:1.15;padding:3px;color:#5d574f;position:relative;overflow:hidden}
+  .pg i{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-style:normal;font-size:9px;color:var(--mut)}
+  .pg.m{border-style:dashed;background:transparent;color:#a9a195}
+  .pg.pres{background:var(--fond);font-weight:600;color:var(--ink)}
+  .pg.libre{background:repeating-linear-gradient(135deg,#fff 0 5px,#f3efe9 5px 10px);color:var(--ocre)}
+  .pg.sel{outline:2px solid var(--bo);outline-offset:1px}
+  .pg.sel::after{content:"×";position:absolute;right:2px;top:1px;color:var(--bo);font-weight:700;font-size:11px}
+  .lg{font-size:11px;color:var(--mut);margin-bottom:12px}
+  /* Un point de « Je vérifie avant d'imprimer » */
+  .pt{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;background:#fff}
+  .pt .r{width:20px;height:20px;border-radius:50%;background:#FBF1DE;color:var(--ocre);display:grid;place-items:center;font-weight:700;font-size:12px}
+  .pt b{display:block;font-size:13.5px;margin-bottom:2px}
+  .pt .d{color:#4d4842;font-size:12.5px}
+  .bt{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 12px;font:inherit;font-size:12.5px;color:var(--ink);white-space:nowrap}
+  .btn.pri{background:var(--bo);border-color:var(--bo);color:#fff}
+  /* La barre du retrait */
+  .barre{margin:10px 0 0;border:1px solid var(--bo);background:var(--soft);border-radius:9px;padding:11px 14px;display:flex;align-items:center;gap:12px}
+  .barre .txt{flex:1}
+  .barre .txt b{font-weight:600}
+  .barre .d{color:#4d4842;font-size:12px;margin-top:3px}
+  .barre .d .o{color:var(--ocre)}
+  .barre .d .v{color:var(--vert)}
+  .barre.faux{border-color:var(--line);background:#fff}
+  .fleche{color:var(--mut);font-size:12px;margin:10px 0 4px}
+  .faux-res{color:var(--bo);font-size:12px;margin-top:6px}
+  .q{margin-top:20px;border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .q div{font-size:12.5px}
+  .q b{display:block;margin-bottom:3px}
+  .q .reco{color:var(--vert)}
+</style></head><body>
+<h1>Mon catalogue · les pages libres, « Passer à 14 pages » et le vrai résultat du retrait</h1>
+<p class="sous">« Fêtes de fin d'année » d'Atelier by Berlo - Corbais (catalogue 18), relu en ligne le 16/12/2026 à 22:51 dans une transaction annulée : rien n'a été enregistré.</p>
+
+<h2>1 · Validation : « Page 11 sans produit », « Page 14 sans produit »</h2>
+<div class="deux">
+  <div class="col avant">
+    <h3>Avant <span>· ce que vous avez vu</span></h3>
+    <img src="avant-validation.png" alt="">
+    <p class="note"><b>« Passer à 14 pages » ne fait rien.</b> Le nombre de pages de ce catalogue est calculé : le Marketing ignore le 14 envoyé et rend 16 pages, sans rien dire. Relu en ligne : 16 → 16.</p>
+    <div class="bande">
+      <div class="pg m">Couv.<i>1</i></div><div class="pg m">Marque<i>2</i></div>
+      <div class="pg">Pain tradition<i>3</i></div><div class="pg">Fromages<i>4</i></div><div class="pg">Plateau sandwich<i>5</i></div>
+      <div class="pg">Noël<i>6</i></div><div class="pg">Noël<i>7</i></div><div class="pg">Noël<i>8</i></div><div class="pg">Noël<i>9</i></div><div class="pg">Noël<i>10</i></div>
+      <div class="pg libre">libre<i>11</i></div><div class="pg pres">Prés. Épiphanie<i>12</i></div><div class="pg">Épiphanie<i>13</i></div><div class="pg libre">libre<i>14</i></div>
+      <div class="pg m">Marque<i>15</i></div><div class="pg m">Dos<i>16</i></div>
+    </div>
+    <div class="lg">La page 11 est là pour que la présentation d'Épiphanie tombe à gauche (page paire). La page 14 complète le nombre pair.</div>
+  </div>
+  <div class="col">
+    <h3>Après <span>· un seul point, qui dit pourquoi, et un bouton qui marche</span></h3>
+    <div class="pt">
+      <div class="r">!</div>
+      <div><b>2 pages libres : 11 et 14</b>
+        <div class="d">La page 11 garde la présentation d'Épiphanie à gauche ; la page 14 complète le nombre pair. Pour passer à 14 pages, la présentation d'Épiphanie part avec la page 11 : Épiphanie garde sa page.</div></div>
+      <div class="bt"><button class="btn">Passer à 14 pages ›</button><button class="btn">Imprimer ainsi</button></div>
+    </div>
+    <div class="fleche">« Passer à 14 pages › » ouvre la mise en page, ces deux pages déjà choisies :</div>
+    <div class="bande">
+      <div class="pg m">Couv.<i>1</i></div><div class="pg m">Marque<i>2</i></div>
+      <div class="pg">Pain tradition<i>3</i></div><div class="pg">Fromages<i>4</i></div><div class="pg">Plateau sandwich<i>5</i></div>
+      <div class="pg">Noël<i>6</i></div><div class="pg">Noël<i>7</i></div><div class="pg">Noël<i>8</i></div><div class="pg">Noël<i>9</i></div><div class="pg">Noël<i>10</i></div>
+      <div class="pg libre sel">libre<i>11</i></div><div class="pg pres sel">Prés. Épiphanie<i>12</i></div><div class="pg">Épiphanie<i>13</i></div><div class="pg libre">libre<i>14</i></div>
+      <div class="pg m">Marque<i>15</i></div><div class="pg m">Dos<i>16</i></div>
+    </div>
+    <div class="barre">
+      <div class="txt"><b>2 pages à retirer : p. 11 page libre, p. 12 Présentation Épiphanie</b>
+        <div class="d">Le catalogue passe de 16 à <b>14 pages</b>. Épiphanie garde sa page, sans présentation. Il reste 1 page libre (p. 12).</div></div>
+      <button class="btn">Annuler</button><button class="btn pri">Retirer ces 2 pages</button>
+    </div>
+    <div class="fleche">Résultat relu en ligne (annulé) : 16 → 14 pages.</div>
+    <div class="bande">
+      <div class="pg m">Couv.<i>1</i></div><div class="pg m">Marque<i>2</i></div>
+      <div class="pg">Pain tradition<i>3</i></div><div class="pg">Fromages<i>4</i></div><div class="pg">Plateau sandwich<i>5</i></div>
+      <div class="pg">Noël<i>6</i></div><div class="pg">Noël<i>7</i></div><div class="pg">Noël<i>8</i></div><div class="pg">Noël<i>9</i></div><div class="pg">Noël<i>10</i></div>
+      <div class="pg">Épiphanie<i>11</i></div><div class="pg libre">libre<i>12</i></div>
+      <div class="pg m">Marque<i>13</i></div><div class="pg m">Dos<i>14</i></div>
+    </div>
+  </div>
+</div>
+
+<h2>2 · La barre du retrait dit le vrai résultat avant « Retirer »</h2>
+<div class="deux">
+  <div class="col">
+    <h3>Avant <span>· p. 3 et p. 13 choisies</span></h3>
+    <div class="bande">
+      <div class="pg m">Couv.<i>1</i></div><div class="pg m">Marque<i>2</i></div>
+      <div class="pg sel">Pain tradition<i>3</i></div><div class="pg">Fromages<i>4</i></div><div class="pg">Plateau sandwich<i>5</i></div>
+      <div class="pg">Noël<i>6</i></div><div class="pg">Noël<i>7</i></div><div class="pg">Noël<i>8</i></div><div class="pg">Noël<i>9</i></div><div class="pg">Noël<i>10</i></div>
+      <div class="pg libre">libre<i>11</i></div><div class="pg pres">Prés. Épiphanie<i>12</i></div><div class="pg sel">Épiphanie<i>13</i></div><div class="pg libre">libre<i>14</i></div>
+      <div class="pg m">Marque<i>15</i></div><div class="pg m">Dos<i>16</i></div>
+    </div>
+    <div class="barre">
+      <div class="txt"><b>2 pages à retirer : p. 3 Pain tradition, p. 13 Épiphanie</b>
+        <div class="d">Le catalogue passe de 16 à 14 pages. Pain tradition : produits décochés. Épiphanie : produits décochés.</div></div>
+      <button class="btn">Annuler</button><button class="btn pri">Retirer ces 2 pages</button>
+    </div>
+    <div class="faux-res">Le chiffre est faux : l'écran soustrait 2, le Marketing recompose les pages libres. Ici il resterait une présentation d'Épiphanie sans aucun produit. Halle, relu en ligne : deux pages retirées de part et d'autre d'une présentation, 14 → 14 pages et 2 pages libres de plus.</div>
+  </div>
+  <div class="col">
+    <h3>Après <span>· le Marketing calcule le résultat (un aperçu, rien d'enregistré), la barre le dit</span></h3>
+    <div class="bande">
+      <div class="pg m">Couv.<i>1</i></div><div class="pg m">Marque<i>2</i></div>
+      <div class="pg sel">Pain tradition<i>3</i></div><div class="pg">Fromages<i>4</i></div><div class="pg">Plateau sandwich<i>5</i></div>
+      <div class="pg">Noël<i>6</i></div><div class="pg">Noël<i>7</i></div><div class="pg">Noël<i>8</i></div><div class="pg">Noël<i>9</i></div><div class="pg">Noël<i>10</i></div>
+      <div class="pg libre">libre<i>11</i></div><div class="pg pres">Prés. Épiphanie<i>12</i></div><div class="pg sel">Épiphanie<i>13</i></div><div class="pg libre">libre<i>14</i></div>
+      <div class="pg m">Marque<i>15</i></div><div class="pg m">Dos<i>16</i></div>
+    </div>
+    <div class="barre">
+      <div class="txt"><b>2 pages à retirer : p. 3 Pain tradition, p. 13 Épiphanie</b>
+        <div class="d">Le catalogue passe de 16 à <b>12 pages</b>. Pain tradition et Épiphanie : produits décochés. <span class="o">Épiphanie n'a plus de page : sa présentation part aussi, et la page libre 11 n'est plus utile.</span> Il reste 1 page libre (p. 10).</div></div>
+      <button class="btn">Annuler</button><button class="btn pri">Retirer ces 2 pages</button>
+    </div>
+    <div class="barre" style="margin-top:14px">
+      <div class="txt"><b>Autre cas : 2 pages qui ne raccourcissent pas le catalogue</b>
+        <div class="d"><span class="o">Le catalogue reste au même nombre de pages : 2 pages libres s’ajoutent pour garder les présentations à gauche.</span> Pour passer à 14 pages, retirez deux pages d'une même gamme.</div></div>
+      <button class="btn">Annuler</button><button class="btn">Retirer quand même</button>
+    </div>
+  </div>
+</div>
+
+<div class="q">
+  <div><b>1. « Passer à 14 pages » ouvre la mise en page avec la paire qui y mène</b>Jamais de bouton qui ne fait rien : s'il n'y a pas de paire possible, le point ne propose pas « Passer à 14 pages ». <span class="reco">Reco : oui.</span></div>
+  <div><b>2. Une gamme sans page perd sa présentation</b>Elle passe dans les gammes sans présentation, « Remettre la présentation » reste possible tant qu'elle a une page. <span class="reco">Reco : oui.</span></div>
+  <div><b>3. Le même geste dans l'assistant du Marketing</b>Même aperçu du serveur, mêmes phrases, dans la barre de « Mise en page finale ». <span class="reco">Reco : oui.</span></div>
+</div>
+</body></html>

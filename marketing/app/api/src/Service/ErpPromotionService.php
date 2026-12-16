@@ -39,8 +39,9 @@ final class ErpPromotionService
         $rows = [];
         $sources = [];
 
+        $hasAccount = $this->repository->hasAccount();
         foreach ($families as $family) {
-            if (!ErpClient::isConfigured()) {
+            if (!$hasAccount) {
                 $sources[$family] = ['ok' => false, 'count' => 0, 'error' => ErpClient::missingConfiguration()];
                 continue;
             }
@@ -63,6 +64,12 @@ final class ErpPromotionService
             <=> [$rank[$b['family']], $b['status'] !== 'ACTIVE', -$b['priority'], $b['name']]);
 
         return ['rows' => $rows, 'sources' => $sources];
+    }
+
+    /** Vrai si un compte est là pour lire les promotions (celui du module ou celui de Social). */
+    public function hasAccount(): bool
+    {
+        return $this->repository->hasAccount();
     }
 
     /**

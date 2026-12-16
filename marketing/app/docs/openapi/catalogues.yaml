@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.34.0
+  version: 1.35.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -521,6 +521,29 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /api/v1/marketing/catalogues/{id}/previews:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Catalogues (marque)]
+      summary: L'aperçu d'une modification (v1.35) — le catalogue tel qu'il serait, rien n'est écrit
+      description: |
+        16/12/2026 (Sam : « Maquette avec la reco », maquette consultant_BO `panel/docs/maquettes/catalogue-pages-libres`) :
+        le corps d'un `PUT …/catalogues/{id}`, le même calcul (rangement par gammes, pages libres de parité, nombre de
+        pages calculé), les mêmes refus (422, 404) ; la réponse est le catalogue tel qu'il serait, rien n'est enregistré.
+        Sert à dire le vrai nombre de pages avant de retirer des pages.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CatalogueUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /api/v1/marketing/catalogues/{id}/document:
     parameters: [{ $ref: '#/components/parameters/id' }]
     get:
@@ -902,6 +925,23 @@ paths:
         '204': { description: Supprimé. }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/previews:
+    parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Catalogues (boutique, entre portails)]
+      summary: L'aperçu d'une modification (v1.35) — le corps d'un PUT, le catalogue tel qu'il serait, rien n'est écrit (404 pour celui d'une autre boutique)
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShopCatalogueUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/Catalogue' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
 
   /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/document:
     parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
