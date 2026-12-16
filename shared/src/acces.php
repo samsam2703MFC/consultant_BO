@@ -532,8 +532,7 @@ function accesRoute(string $method, string $path): ?array
         $fermee = function_exists('connexionFermeture') && connexionFermeture();
         $siege = ($id['role'] ?? '') === 'siege';
         $tel = ($id['source'] ?? '') === 'telephone';
-        // `origine` (16/12/2026) : l'hôte de la page de connexion, où le lien du SMS ouvre la session (connexionOrigine).
-        $plus = ['cockpit' => accesCockpit(), 'origine' => function_exists('connexionOrigine') ? connexionOrigine() : '', 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee),
+        $plus = ['cockpit' => accesCockpit(), 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee),
             'compte' => $tel ? ['nom' => $id['nom'], 'portails' => $id['portails'], 'admin' => $id['admin']] : null];
         if ($siege || ($ouvert && !$fermee)) { $plus['portails'] = $tel ? connexionPortailsDe($id['compte']) : accesPortails(); }
         if ($ouvert && !$siege && ($id['role'] ?? '') !== 'franchise') {
