@@ -18,12 +18,14 @@ declare(strict_types=1);
  *     Une campagne du même nom déjà là n'est pas recréée (elle est reprise).
  *   {"mode": "promotions"} — les promotions de TF Buddy telles que le Marketing les lit (GET /erp-promotions, lecture
  *     seule), en JSON entre « ==JSON== » et « ==FIN== ».
+ *   {"mode": "brut", "chemins": ["/campaigns/26/draft", …]} — des lectures (GET seulement, chemins du module), la
+ *     réponse de chacune entre « ==BRUT <chemin>== » et « ==FIN== » (pour les maquettes).
  * Rien d'autre n'est écrit. Sortie 0 : fait ; 1 : refusé ou relu différent ; 2 : rien n'a pu être lu.
  */
 
 $dir = rtrim((string) ($argv[1] ?? '/var/www/consulant_bo'), '/');
 $ordre = json_decode((string) base64_decode((string) ($argv[2] ?? ''), true), true);
-if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer', 'promotions'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
+if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer', 'promotions', 'brut'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
 
 $index = "$dir/shared/public/api/index.php";
 if (!is_file($index)) { echo "ARRÊT : $index introuvable.\n"; exit(2); }
@@ -61,6 +63,15 @@ if ($ordre['mode'] === 'lire') {
     if ($liste === []) {
         echo "  Aucune. Toutes les campagnes :\n";
         foreach ($r['corps'] as $c) { if (is_array($c)) { echo '    n° ' . ($c['id'] ?? '?') . ' « ' . $court($c['name'] ?? '', 100) . ' » · ' . ($c['status_code'] ?? '?') . ' · ' . ($c['starts_on'] ?? '') . ' → ' . ($c['ends_on'] ?? '') . "\n"; } }
+    }
+    exit(0);
+}
+
+if ($ordre['mode'] === 'brut') {
+    foreach ((array) ($ordre['chemins'] ?? []) as $chemin) {
+        if (!is_string($chemin) || !preg_match('#^/[a-z0-9/_\-?=&]+$#i', $chemin)) { echo "chemin refusé\n"; continue; }
+        $r = marketingAppel('GET', $chemin);
+        echo "==BRUT $chemin {$r['code']}==\n" . json_encode($r['brut'] ?? null, JSON_UNESCAPED_UNICODE) . "\n==FIN==\n";
     }
     exit(0);
 }
