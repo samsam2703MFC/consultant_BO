@@ -102,6 +102,9 @@ export type SuiviFiche = {
   etapeSig: number
   /** Passé au Suivi franchisé (suiviFranchiseLe posé). */
   passe: boolean
+  /** Pas encore passé mais signé selon la règle du serveur (pièce DocuSign comprise) : « Envoyer » se propose même avant
+   *  l'étape Signature — un passage automatique raté se relance à la main. */
+  signe: boolean
   /** Le dossier au cockpit (la pastille) ; null = en lecture ou illisible. */
   dossier: DossierSuivi | null
   /** Le passage de relais part (le cockpit peut mettre 15 s à répondre). */
@@ -120,7 +123,7 @@ export type SuiviFiche = {
 export function gesteSuivi(s: SuiviFiche | undefined, ici: number, clos: boolean): { ouvrir: boolean; valider: boolean; libelle: string; message: string } | null {
   if (!s || clos || s.etapeSig < 0) return null
   if (s.passe) return { ouvrir: true, valider: false, libelle: 'Ouvrir dans le Suivi franchisé ↗', message: '' }
-  if (ici < s.etapeSig) return null
+  if (ici < s.etapeSig && !s.signe) return null
   return {
     ouvrir: false, valider: ici === s.etapeSig,
     libelle: s.enCours ? 'Envoi au Suivi franchisé…' : s.erreur ? '↻ Réessayer l’envoi au Suivi franchisé' : '→ Envoyer au Suivi franchisé',

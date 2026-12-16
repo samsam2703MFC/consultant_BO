@@ -2128,6 +2128,7 @@ export default function App() {
    */
   const ramenerEtape = (k: number) => {
     if (!cd || cd.closed) return
+    if (sfActif && cd.suiviFranchiseLe) { showFlash(false, `${cd.name} est dans le Suivi franchisé : pour revenir en arrière, « Remettre le dossier au DIP » (fiche → Profil), qui retire aussi le dossier du cockpit.`); return }
     const c = cd
     const de = clamp(c.stageIdx, N)
     if (k < 0 || k >= de || !s.stages[k]) return
@@ -3328,9 +3329,10 @@ export default function App() {
     if (!sfActif || !s.candidates.some((c) => c.id == null)) return
     void getState(true).then((d) => { if (d && d !== STATE_UNCHANGED) applyServerState(d) })
   }, [sfActif])   // eslint-disable-line react-hooks/exhaustive-deps
-  // La pastille de la fiche ouverte : son dossier au cockpit (le serveur le garde 60 s).
+  // La fiche ouverte : passée, son dossier au cockpit (la pastille, gardé 60 s par le serveur) ; pas encore, si elle est
+  // signée selon la règle du serveur (« Envoyer au Suivi franchisé » se propose alors).
   const ficheSf = wizCand != null ? s.candidates[wizCand] : null
-  const ficheSfId = sfActif && ficheSf?.suiviFranchiseLe && ficheSf.id ? ficheSf.id : 0
+  const ficheSfId = sfActif && ficheSf?.id ? ficheSf.id : 0
   useEffect(() => {
     if (!ficheSfId || ficheSfId in sfDossiers) return
     let vivant = true
@@ -3437,7 +3439,7 @@ export default function App() {
               inline={inline}
               c={w}
               suivi={sfActif ? {
-                etapeSig: etapeSigIdx, passe: !!w.suiviFranchiseLe, dossier: (w.id && sfDossiers[w.id]) || null,
+                etapeSig: etapeSigIdx, passe: !!w.suiviFranchiseLe, signe: !!(w.id && sfDossiers[w.id]?.signe), dossier: (w.id && sfDossiers[w.id]) || null,
                 enCours: !!sfEnvoi[w.name]?.enCours, erreur: sfEnvoi[w.name]?.erreur ?? '',
                 onEnvoyer: (valider) => { void envoyerAuSuivi(w, valider) }, onOuvrir: () => { void ouvrirSuivi(w.suiviFranchiseLe ? w.id ?? 0 : 0) },
                 relire: () => { void relireApresSuivi(w) },
@@ -3839,7 +3841,8 @@ export default function App() {
                  la fiche montre l'étape suivante, on recommence. La fermer
                  laissait réapparaître l'ancien tiroir resté ouvert dessous. */
               onEncore={() => { void advanceStage() }}
-              onRamener={ramenerEtape}
+              // Passé au Suivi franchisé : plus de retour d'étape (le cockpit garderait le dossier) — « Remettre au DIP » le retire aussi.
+              onRamener={sfActif && w.suiviFranchiseLe ? undefined : ramenerEtape}
               onFormule={choisirFormule}
               onStop={() => ouvrirArret('stop')}
               onCloturer={() => ouvrirArret('abouti')}

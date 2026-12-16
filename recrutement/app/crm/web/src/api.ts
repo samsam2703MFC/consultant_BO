@@ -2122,8 +2122,9 @@ export async function passerSuivi(candId: number, valider: boolean): Promise<{ o
     return { ok: false, erreur: String(d?.erreur || d?.error || 'http_' + r.status), message: typeof d?.message === 'string' && d.message ? d.message : `Le Suivi franchisé n’a pas répondu (HTTP ${r.status}) : rien n’a été passé.` }
   } catch { return { ok: false, erreur: 'reseau', message: 'Le serveur ne répond pas : rien n’a été passé, réessayez.' } }
 }
-/** La pastille d'une fiche passée : son dossier au cockpit (gardé 60 s par le serveur). null = lecture impossible. */
-export type DossierSuivi = { passe: boolean; id?: number | null; etape?: number; etapeNom?: string; total?: number | null; ouverture?: string | null; joursRestants?: number | null; statut?: string }
+/** La pastille d'une fiche passée : son dossier au cockpit (gardé 60 s par le serveur). Pas encore passée : `signe` = la
+ *  règle du passage de relais (pièce DocuSign comprise) — la fiche propose « Envoyer ». null = lecture impossible. */
+export type DossierSuivi = { passe: boolean; signe?: boolean; id?: number | null; etape?: number; etapeNom?: string; total?: number | null; ouverture?: string | null; joursRestants?: number | null; statut?: string }
 export async function lireDossierSuivi(candId: number): Promise<DossierSuivi | null> {
   try {
     const r = await apiFetch('/suivi-franchise/dossier?cand=' + encodeURIComponent(String(candId)))

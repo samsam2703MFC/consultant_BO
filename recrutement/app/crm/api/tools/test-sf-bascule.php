@@ -298,7 +298,9 @@ ok('retour au CRM sans être administrateur : 403', $c === 403 && count($audits(
 $r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_encode($r));
 
 $pdo = new PDO("sqlite:$sqlite");
-$pdo->exec("INSERT INTO crm_candidates (id, name, suivi_franchise_le) VALUES (8, 'Id Illisible', '2026-12-15 10:00:00'), (9, 'Id Nul', '2026-12-15 10:00:00')");
+// Les colonnes que lit la pastille (`signe`, sf_signe_le) — après le cas « rattrapage qui lève », qui en a besoin absentes.
+foreach (['stage_idx INTEGER NOT NULL DEFAULT 0', 'stage_dates TEXT NULL', 'closed INTEGER NOT NULL DEFAULT 0'] as $col) $pdo->exec("ALTER TABLE crm_candidates ADD COLUMN $col");
+$pdo->exec("INSERT INTO crm_candidates (id, name, suivi_franchise_le) VALUES (8, 'Id Illisible', '2026-12-15 10:00:00'), (9, 'Id Nul', '2026-12-15 10:00:00'), (10, 'Marqué Sans Dossier', '2026-12-15 10:00:00')");
 $pdo = null;
 // La réponse du vrai cockpit (sf_dossier_lire) : id, etape, etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien.
 $dossier6 = ['id' => 42, 'etape' => 2, 'etapeNom' => 'Bail', 'etapeIdx' => 1, 'total' => 4, 'ouverture' => '2027-03-01', 'joursRestants' => 75, 'statut' => 'ouvert', 'lien' => 'https://crm.test/app/#pin=123456'];
@@ -329,7 +331,7 @@ $r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglage
 ok('lien, cockpit injoignable : la page des dossiers', $c === 200 && !str_contains((string) ($j['url'] ?? ''), '#'), "$c " . json_encode($j));
 // La pastille de la fiche (GET /suivi-franchise/dossier?cand=) : le dossier au cockpit, gardé 60 s ; éteint, rien demandé.
 $r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_encode($r));
-foreach ([5, 6, 7] as $n) @unlink(sys_get_temp_dir() . '/atelierby-sf-dossier-' . substr(sha1(realpath(__DIR__ . '/../lib') . '|' . $n), 0, 24) . '.json');   // un passage précédent
+foreach ([5, 6, 7, 10] as $n) @unlink(sys_get_temp_dir() . '/atelierby-sf-dossier-' . substr(sha1(realpath(__DIR__ . '/../lib') . '|' . $n), 0, 24) . '.json');   // un passage précédent
 $avant = count(recues());
 [$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
 ok('dossier, éteint : {passe: false}, rien demandé au cockpit', $c === 200 && $j === ['passe' => false] && count(recues()) === $avant, "$c " . json_encode($j));
@@ -340,8 +342,13 @@ ok('dossier, cand illisible : 422', $c === 422, "$c " . json_encode($j));
 ok('dossier basculé : l’étape, le total, l’ouverture et J-n du cockpit', $c === 200 && $j === ['passe' => true, 'id' => 42, 'etape' => 2, 'etapeNom' => 'Bail', 'total' => 4,
     'ouverture' => '2027-03-01', 'joursRestants' => 75, 'statut' => 'ouvert'], "$c " . json_encode($j));
 ok('dossier : jamais le lien de l’application (PIN) dans la réponse', !isset($j['lien']));
+$avant = count(recues());
 [$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=5");
-ok('dossier, le cockpit n’en a pas (404) : {passe: false}', $c === 200 && $j === ['passe' => false], "$c " . json_encode($j));
+ok('dossier, fiche pas marquée : {passe: false, signe}, rien demandé au cockpit', $c === 200 && $j === ['passe' => false, 'signe' => false] && count(recues()) === $avant, "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=10");
+ok('dossier, fiche marquée que le cockpit n’a pas (404) : {passe: false, signe}', $c === 200 && $j === ['passe' => false, 'signe' => false] && count(recues()) === $avant + 1, "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=99");
+ok('dossier, fiche inconnue : 404', $c === 404 && ($j['error'] ?? '') === 'introuvable', "$c " . json_encode($j));
 $r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglages, json_encode($r));
 [$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
 ok('dossier, cockpit muet dans les 60 s : la réponse gardée', $c === 200 && ($j['etapeNom'] ?? '') === 'Bail', "$c " . json_encode($j));
@@ -430,6 +437,15 @@ $dates33 = fn (): array => json_decode((string) $DB->query('SELECT stage_dates F
 ok('éteint, avec valider : rien n’est posé', ($r['erreur'] ?? '') === 'eteint' && !isset($dates33()['2']), json_encode($dates33()));
 
 $REGLAGES['sf_apps_cockpit'] = '1';
+// La pastille d'une fiche pas encore passée : `signe` = la règle du passage (date de Signature, étape au-delà, pièce
+// DocuSign) — la fiche propose alors « Envoyer au Suivi franchisé » ; rien n'est demandé au cockpit.
+$avantN = count(recues());
+$sg = fn (int $id) => sf_dossier_pastille($id);
+ok('pastille, étape au-delà de Signature : signe vrai', $sg(21) === ['passe' => false, 'signe' => true], json_encode($sg(21)));
+ok('pastille, contrat signé (DocuSign) déposé, étape avant : signe vrai', $sg(23) === ['passe' => false, 'signe' => true], json_encode($sg(23)));
+ok('pastille, à la Signature sans date ni pièce : signe faux', $sg(24) === ['passe' => false, 'signe' => false], json_encode($sg(24)));
+ok('pastille, dossier arrêté : signe faux', $sg(25) === ['passe' => false, 'signe' => false], json_encode($sg(25)));
+ok('pastille, fiche pas marquée : rien demandé au cockpit', count(recues()) === $avantN);
 $rev0 = $rev();
 $r = sf_passer(21, 'Pierre Test');
 $p = $passages();

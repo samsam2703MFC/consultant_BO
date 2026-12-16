@@ -595,32 +595,51 @@ function sf_passer_contrat_depose(string $nom, ?string $par): ?array
 }
 
 /**
- * La pastille d'une fiche (« Suivi franchisé · <étape> · J-n ») : le dossier au cockpit (GET integration/dossiers/{cand}),
- * gardé 60 s dans le dossier temporaire (une fiche se rouvre souvent ; clé = cette installation du CRM et la fiche). Éteint : {passe: false}, rien n'est demandé.
- * 404 du cockpit (pas de dossier) : {passe: false}, gardé aussi. Cockpit muet ou réponse illisible : rien de gardé,
- * 502 `suivi_franchise_injoignable` (la pastille reste sans détail). Jamais le lien de l'application (il porte le PIN) :
- * seulement le n°, l'étape, le total, l'ouverture, J-n et le statut.
+ * La pastille d'une fiche (« Suivi franchisé · <étape> · J-n ») et, pour une fiche pas encore passée, si elle est signée
+ * (`signe`, la règle du passage de relais sf_signe_le, pièce DocuSign comprise : la fiche propose alors « Envoyer au Suivi
+ * franchisé », un passage automatique raté se relance à la main). Éteint : {passe: false}, rien n'est lu.
+ * Fiche pas marquée (suivi_franchise_le vide) : {passe: false, signe}, sans rien demander au cockpit. Fiche marquée : le
+ * dossier au cockpit (GET integration/dossiers/{cand}), gardé 60 s dans le dossier temporaire (une fiche se rouvre
+ * souvent ; clé = cette installation du CRM et la fiche) ; 404 (pas de dossier) : {passe: false, signe}, gardé aussi.
+ * Cockpit muet ou réponse illisible : rien de gardé, 502 `suivi_franchise_injoignable`. Jamais le lien de l'application
+ * (il porte le PIN) : seulement le n°, l'étape, le total, l'ouverture, J-n et le statut. Fiche inconnue : 404.
  */
 function sf_dossier_pastille(int $candId): array
 {
     if (!sf_bascule_active()) return ['passe' => false];
+    $pdo = db();
+    try {
+        $q = $pdo->prepare('SELECT id, name, stage_idx, stage_dates, closed, suivi_franchise_le FROM crm_candidates WHERE id = ?');
+        $q->execute([$candId]);
+        $c = $q->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('crm sf-cockpit: pastille, lecture : ' . $e->getMessage());
+        return ['error' => 'lecture', '_code' => 500];
+    }
+    if (!$c) return ['error' => 'introuvable', '_code' => 404];
+    $signe = fn (): bool => (int) $c['closed'] === 0 && sf_signe_le($pdo, $c) !== null;
+    if ($c['suivi_franchise_le'] === null || $c['suivi_franchise_le'] === '') return ['passe' => false, 'signe' => $signe()];
     $fichier = rtrim(sys_get_temp_dir(), '/') . '/atelierby-sf-dossier-' . substr(sha1(__DIR__ . '|' . $candId), 0, 24) . '.json';
     $garde = @json_decode((string) @file_get_contents($fichier), true);
-    if (is_array($garde) && is_array($garde['r'] ?? null) && time() - (int) ($garde['at'] ?? 0) < 60) return $garde['r'];
-    $r = sf_cockpit('GET', 'dossiers/' . $candId);
-    if ($r['code'] === 404) $out = ['passe' => false];
-    elseif ($r['code'] === 200 && is_array($r['json']) && is_int($r['json']['etape'] ?? null)) {
-        $j = $r['json'];
-        $ouv = is_string($j['ouverture'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['ouverture']) ? $j['ouverture'] : null;
-        $out = ['passe' => true, 'id' => is_int($j['id'] ?? null) ? $j['id'] : null, 'etape' => $j['etape'],
-            'etapeNom' => is_string($j['etapeNom'] ?? null) ? $j['etapeNom'] : '', 'total' => is_int($j['total'] ?? null) ? $j['total'] : null,
-            'ouverture' => $ouv, 'joursRestants' => is_int($j['joursRestants'] ?? null) ? $j['joursRestants'] : null,
-            'statut' => is_string($j['statut'] ?? null) ? $j['statut'] : ''];
+    if (is_array($garde) && is_array($garde['r'] ?? null) && time() - (int) ($garde['at'] ?? 0) < 60) {
+        $out = $garde['r'];
     } else {
-        return ['error' => 'suivi_franchise_injoignable', '_code' => 502];
+        $r = sf_cockpit('GET', 'dossiers/' . $candId);
+        if ($r['code'] === 404) $out = ['passe' => false];
+        elseif ($r['code'] === 200 && is_array($r['json']) && is_int($r['json']['etape'] ?? null)) {
+            $j = $r['json'];
+            $ouv = is_string($j['ouverture'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['ouverture']) ? $j['ouverture'] : null;
+            $out = ['passe' => true, 'id' => is_int($j['id'] ?? null) ? $j['id'] : null, 'etape' => $j['etape'],
+                'etapeNom' => is_string($j['etapeNom'] ?? null) ? $j['etapeNom'] : '', 'total' => is_int($j['total'] ?? null) ? $j['total'] : null,
+                'ouverture' => $ouv, 'joursRestants' => is_int($j['joursRestants'] ?? null) ? $j['joursRestants'] : null,
+                'statut' => is_string($j['statut'] ?? null) ? $j['statut'] : ''];
+        } else {
+            return ['error' => 'suivi_franchise_injoignable', '_code' => 502];
+        }
+        @file_put_contents($fichier, (string) json_encode(['at' => time(), 'r' => $out], JSON_UNESCAPED_UNICODE), LOCK_EX);
     }
-    @file_put_contents($fichier, (string) json_encode(['at' => time(), 'r' => $out], JSON_UNESCAPED_UNICODE), LOCK_EX);
-    return $out;
+    // `signe` se relit à chaque fois (une pièce déposée entre-temps), il n'est jamais gardé.
+    return ($out['passe'] ?? false) === true ? $out : ['passe' => false, 'signe' => $signe()];
 }
 
 /**
