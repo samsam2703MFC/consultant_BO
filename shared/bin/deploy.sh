@@ -398,6 +398,37 @@ AliasMatch ^/commercial/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 # Avant « Alias /commercial/ ».
 Alias /commercial/assets/ ${TARGET_DIR}/public/assets/
 Alias /commercial/ ${TARGET_DIR}/public/commercial/
+# Le Suivi franchisé à la racine du serveur, comme /commercial/ (12/12/2026) : la page (public/suivi-franchise, du domaine
+# Formation) et son API juste à côté d'elle, par le même contrôleur ; la garde par /suivi-franchise/assets/. Ouvert sous
+# le site du cockpit (${ALIAS_PATH}/suivi-franchise/), il revient ici, le jeton ?de= gardé. API, puis assets, puis page.
+RedirectMatch 301 ^/suivi-franchise\$ /suivi-franchise/
+RedirectMatch 301 ^${ALIAS_PATH}/suivi-franchise(/.*)?\$ /suivi-franchise\$1
+AliasMatch ^/suivi-franchise/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+# Les deux applications du Suivi franchisé (plan 3, 12/12/2026 : /suivi-franchise/app/ du franchisé,
+# /suivi-franchise/formation/ des formateurs, construites et commitées sous formation/public/suivi-franchise/) appellent
+# ../api/app/… et ../api/formation-app/… : le même contrôleur, qui les ramène aux routes publiques du suivi (rien ne
+# répond tant que sf.actif ≠ 1). Avant « Alias /suivi-franchise/ ».
+AliasMatch ^/suivi-franchise/api/(app|formation-app)(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+Alias /suivi-franchise/assets/ ${TARGET_DIR}/public/assets/
+Alias /suivi-franchise/ ${TARGET_DIR}/public/suivi-franchise/
+# La coquille des deux applications (index.html) et leur service worker ne se gardent JAMAIS en cache : ils citent les
+# fichiers construits (apps-assets/, au nom changé à chaque construction) — périmés, un téléphone garderait l'ancien code.
+<IfModule mod_headers.c>
+<LocationMatch "^/suivi-franchise/(app|formation)/(index\.html|sw\.js)?\$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Pragma "no-cache"
+    Header set Expires "0"
+</LocationMatch>
+</IfModule>
+# La Formation des candidats à la racine, à côté du Suivi franchisé (12/12/2026, décision du propriétaire : à part du
+# Portail de formation /formation/) : la page (public/formation-candidats, du domaine Formation), qui charge le noyau et
+# les écrans du Suivi franchisé (../suivi-franchise/), et la même API à côté d'elle ; la garde par
+# /formation-candidats/assets/. Ouverte sous le site du cockpit, elle revient ici. API, puis assets, puis page.
+RedirectMatch 301 ^/formation-candidats\$ /formation-candidats/
+RedirectMatch 301 ^${ALIAS_PATH}/formation-candidats(/.*)?\$ /formation-candidats\$1
+AliasMatch ^/formation-candidats/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+Alias /formation-candidats/assets/ ${TARGET_DIR}/public/assets/
+Alias /formation-candidats/ ${TARGET_DIR}/public/formation-candidats/
 # La page du Franchisé Master (03/12/2026, consultant/src/masters.php) : /masterzone/, ouverte par le lien personnel
 # que le siège lui donne (sans mot de passe, comme audit/). Son API juste à côté (le même contrôleur), les fichiers
 # communs du cockpit (assets/ : la carte, le style, le design system) à côté d'elle, avant « Alias /masterzone/ ».
@@ -763,6 +794,7 @@ chmod +x "$TARGET_DIR/panel/bin/boite_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/helpdesk_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/ia_controles_cron.sh"
 chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
+chmod +x "$TARGET_DIR/formation/bin/suivi_franchise_cron.sh"
 # /etc/cron.d plutôt qu'un crontab édité à la main : le fichier se réécrit à
 # chaque livraison, sans jamais empiler de doublon. Minute 5 pour laisser
 # passer les tâches de l'heure pile.
@@ -798,6 +830,9 @@ chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
   # Examens théoriques : la relecture mensuelle des sources (chaque jour à 06:20 ; ne relit que si rien ne l'a été ce
   # mois-ci — formation/src/examens.php, exReleveAuto).
   echo "20 6 * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/formation/bin/examens_cron.sh >/dev/null 2>&1"
+  # Suivi franchisé : les rappels du countdown et des renouvellements (formation/src/suivi_franchise) ; rien tant que
+  # le réglage sf.actif n'est pas à 1 (le CRM les fait encore), et chaque passe garde sa cadence quotidienne.
+  echo "*/5 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/formation/bin/suivi_franchise_cron.sh >/dev/null 2>&1"
   # Visibilité Google : la relecture des fiches et des rangs, le lundi à 06:40, pour l'audit des boutiques.
   echo "40 6 * * 1 root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/marketing/bin/visibilite_cron.sh >/dev/null 2>&1"
   # Module RH / Dimona : chaque minute, la relecture des déclarations en attente (5 s, 15 s, 30 s… : le
@@ -1122,6 +1157,15 @@ fm_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1
 fm_https=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://127.0.0.1/formation/" 2>/dev/null || echo 000)
 fm_api=$(curl -H "X-Recette: ${ACCES_RECETTE}" -s -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1/formation/api/cockpit/formation/referentiel?_cache=600" 2>/dev/null || echo 000)
 log "Formation : /formation/ → HTTP ${fm_page} (https ${fm_https}) ; API /formation/api/cockpit → HTTP ${fm_api} (200 attendu, 503 = compte panel à brancher)."
+# Le Suivi franchisé à la racine (12/12/2026) : la page seulement (ses routes demandent une identité signée par le CRM).
+sf_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/suivi-franchise/" 2>/dev/null || echo 000)
+log "Suivi franchisé : /suivi-franchise/ → HTTP ${sf_page} (200 attendu)."
+[[ "$sf_page" == "200" ]] || warn "Suivi franchisé : la page /suivi-franchise/ ne répond pas 200 — alias Apache à vérifier."
+# La Formation des candidats à la racine (12/12/2026) : la page, et le noyau du Suivi franchisé qu'elle charge à côté.
+fc_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/formation-candidats/" 2>/dev/null || echo 000)
+fc_noyau=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/suivi-franchise/sf.js" 2>/dev/null || echo 000)
+log "Formation des candidats : /formation-candidats/ → HTTP ${fc_page} ; son noyau /suivi-franchise/sf.js → HTTP ${fc_noyau} (200 attendus)."
+[[ "$fc_page" == "200" && "$fc_noyau" == "200" ]] || warn "Formation des candidats : la page /formation-candidats/ ou le noyau /suivi-franchise/sf.js ne répond pas 200 — alias Apache à vérifier."
 # La gestion des tablettes des magasins : avec un code de gestion configuré, elle ne répond jamais sans lui (lot 6) ;
 # sans code configuré, elle est ouverte (décision du client du 06/11/2026).
 tb_gest=$(curl -H "X-Recette: ${ACCES_RECETTE}" -s -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1/formation/api/cockpit/formation/tablettes" 2>/dev/null || echo 000)

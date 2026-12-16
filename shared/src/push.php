@@ -153,7 +153,15 @@ function pushChiffrer(string $texte, string $p256dh, string $authSecret): ?strin
  */
 function pushEnvoyer(array $ab, array $charge): array
 {
-    $vapid = pushVapid();
+    return pushEnvoyerAvec($ab, $charge, pushVapid());
+}
+
+/**
+ * Le même envoi avec un couple VAPID donné (['pem' => …, 'publique' => …]) : le suivi franchisé a le sien
+ * (formation/src/suivi_franchise), les abonnements de ses téléphones sont liés à SA clé publique.
+ */
+function pushEnvoyerAvec(array $ab, array $charge, ?array $vapid): array
+{
     if ($vapid === null) { return [0, 'clés VAPID indisponibles']; }
     $u = parse_url((string) $ab['endpoint']);
     if (!isset($u['scheme'], $u['host'])) { return [0, 'endpoint illisible']; }

@@ -496,17 +496,22 @@ function fmt_nom_propre(string $s): string
     return preg_match('/^[.…\s_-]*$/u', $s) ? '' : mb_substr($s, 0, 190);
 }
 
-/** Le formateur de chaque bloc pour ce candidat : retenu > réseau ; [n => ['nom', 'source']]. */
+/** Le formateur de chaque bloc pour ce candidat : cockpit (basculé, dossier passé) > retenu > réseau ; [n => ['nom', 'source']]. */
 function fmt_noms(string $prospect, ?array $reseau = null): array
 {
     $reseau ??= (array) (doc_termes_lire()['reseau'] ?? []);
     $val = doc_valeurs_lire($prospect);
+    // Basculé (plan 4) : le formateur désigné au Suivi franchisé du cockpit l'emporte sur la valeur retenue au CRM.
+    require_once __DIR__ . '/sf_cockpit.php';
+    $cockpit = sf_formateurs_valeurs($prospect);
     $out = [];
     foreach (fmt_blocs() as $b) {
         $k = 'formateur_' . $b['n'];
+        $c = fmt_nom_propre((string) ($cockpit[$k] ?? ''));
         $r = fmt_nom_propre((string) ($val[$k] ?? ''));
         $d = fmt_nom_propre((string) ($reseau[$k] ?? ''));
-        $out[$b['n']] = $r !== '' ? ['nom' => $r, 'source' => 'candidat'] : ($d !== '' ? ['nom' => $d, 'source' => 'reseau'] : ['nom' => '', 'source' => '']);
+        $out[$b['n']] = $c !== '' ? ['nom' => $c, 'source' => 'cockpit']
+            : ($r !== '' ? ['nom' => $r, 'source' => 'candidat'] : ($d !== '' ? ['nom' => $d, 'source' => 'reseau'] : ['nom' => '', 'source' => '']));
     }
     return $out;
 }

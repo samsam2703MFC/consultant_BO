@@ -85,7 +85,7 @@ jobs:
           # public/assistant et public/tablette : bundles Vite minifiés (modules
           # ES), déjà validés par leur compilation — `node --check` les lirait
           # comme des scripts CommonJS et les refuserait à tort.
-          for f in $(find */public -name '*.js' -not -path 'marketing/public/assistant/*' -not -path 'panel/public/tablette/*'); do
+          for f in $(find */public -name '*.js' -not -path 'marketing/public/assistant/*' -not -path 'panel/public/tablette/*' -not -path 'formation/public/suivi-franchise/apps-assets/*'); do
             node --check "$f" >/dev/null 2>&1 || { echo "::error file=$f::syntaxe JS invalide"; fail=1; }
           done
           [ "$fail" = "0" ] && echo "Syntaxe vérifiée : shell, PHP, JavaScript"
