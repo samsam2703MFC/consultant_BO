@@ -4900,6 +4900,58 @@ check('erp-promotions : ni compte du module ni compte reçu, rien n\'est appelé
     ($sansCompte['body']['meta']['configured'] ?? null) === false && ($sansCompte['body']['data'] ?? null) === []
     && ($sansCompte['body']['meta']['sources']['bundle']['ok'] ?? null) === false, json_encode($sansCompte['body']['meta'] ?? null));
 
+// --- Les promotions de TF Buddy reliées à une campagne (16/12/2026, migration 066) -------------------------------
+// On relie des promotions qui existent : chacune est relue chez TF Buddy (sa fiche), son nom et son résumé copiés.
+$liens = static fn (\Marketing\Support\ErpClient $client): \Marketing\Controller\CampaignController => new \Marketing\Controller\CampaignController(
+    erpPromotions: new \Marketing\Service\CampaignErpPromotionService(new \Marketing\Service\ErpPromotionService(new \Marketing\Repository\ErpPromotionRepository($client)))
+);
+$relier = static function (array $body, bool $tfbuddy = true) use ($liens, $transportPromos, $avecErp, $newId): array {
+    $essai = static function (\Marketing\Support\ErpClient $client) use ($liens, $body, $newId): array {
+        try {
+            return $liens($client)->update((new Request('PATCH', '/api/v1/marketing/campaigns/' . $newId, [], $body))->withParams(['id' => (string) $newId]));
+        } catch (\RuntimeException $e) {
+            return ['status' => 422, 'body' => ['message' => $e->getMessage()]];
+        }
+    };
+
+    return $tfbuddy ? $avecErp($transportPromos, static fn () => $essai(new \Marketing\Support\ErpClient($transportPromos))) : $essai(new \Marketing\Support\ErpClient(static fn (): array => [500, '']));
+};
+$reliees = static fn (): array => (new \Marketing\Repository\CampaignRepository())->find(AuthContext::current(), $newId)['erp_promotions'] ?? null;
+
+$appelsErp = [];
+$response = $relier(['erp_promotions' => [['family' => 'bundle', 'erpId' => 1], ['family' => 'quantity', 'erpId' => 2]]]);
+$lus = $reliees();
+check('promotions reliées : 200, nom et résumé copiés de TF Buddy, dans l\'ordre envoyé', $response['status'] === 200
+    && array_column($lus ?? [], 'erpId') === [1, 2] && ($lus[0]['name'] ?? '') === 'Breakfast bundle'
+    && str_contains((string) ($lus[0]['summary'] ?? ''), 'le lot à 12,90 €') && str_contains((string) ($lus[0]['summary'] ?? ''), 'tout le réseau')
+    && str_contains((string) ($lus[1]['summary'] ?? ''), '3 pour 2'), json_encode([$response, $lus], JSON_UNESCAPED_UNICODE));
+check('promotions reliées : seules leurs fiches sont relues, pas toutes les listes',
+    in_array('GET https://erp.test/api/v1/admin/promotions/bundles/1', $appelsErp, true)
+    && count(array_filter($appelsErp, static fn ($a) => str_contains($a, '?'))) === 0, json_encode($appelsErp));
+check('promotions reliées : la fiche de reprise de l\'assistant les porte',
+    array_column((new \Marketing\Repository\CampaignRepository())->draft(AuthContext::current(), $newId)['erp_promotions'] ?? [], 'erpId') === [1, 2]);
+
+$response = $relier(['erp_promotions' => [['family' => 'bundle', 'erpId' => 99, 'name' => 'Disparue']]]);
+check('promotion inconnue de TF Buddy : 422, rien ne bouge', $response['status'] === 422
+    && str_contains((string) ($response['body']['message'] ?? ''), 'inconnue de TF Buddy') && array_column($reliees() ?? [], 'erpId') === [1, 2],
+    json_encode($response, JSON_UNESCAPED_UNICODE));
+foreach ([['family' => 'remise', 'erpId' => 1], ['family' => 'bundle', 'erpId' => 0], 'bundle-1'] as $mauvais) {
+    $response = $relier(['erp_promotions' => [$mauvais]]);
+    check('promotion reliée mal formée : 422 — ' . json_encode($mauvais), $response['status'] === 422 && array_column($reliees() ?? [], 'erpId') === [1, 2]);
+}
+$response = $relier(['name' => 'Campagne assistant']);
+check('un envoi sans erp_promotions ne touche pas aux promotions reliées', $response['status'] === 200 && array_column($reliees() ?? [], 'erpId') === [1, 2]);
+$response = $relier(['erp_promotions' => [['family' => 'quantity', 'erpId' => 2], ['family' => 'bundle', 'erpId' => 1]]], false);
+check('TF Buddy muet : les promotions déjà reliées gardent leur copie (nouvel ordre)', $response['status'] === 200
+    && array_column($reliees() ?? [], 'erpId') === [2, 1] && (($reliees() ?? [])[1]['name'] ?? '') === 'Breakfast bundle',
+    json_encode([$response, $reliees()], JSON_UNESCAPED_UNICODE));
+$response = $relier(['erp_promotions' => [['family' => 'bundle', 'erpId' => 7]]], false);
+check('TF Buddy muet : une promotion nouvelle sans nom est refusée', $response['status'] === 422 && count($reliees() ?? []) === 2);
+$response = $relier(['erp_promotions' => []]);
+check('délier : une liste vide retire les liens (rien n\'est écrit chez TF Buddy)', $response['status'] === 200 && $reliees() === []
+    && count(array_filter($appelsErp, static fn ($a) => !str_starts_with($a, 'GET '))) === 0, json_encode($appelsErp));
+$relier(['erp_promotions' => [['family' => 'bundle', 'erpId' => 1]]]);
+
 // Le périmètre : un franchisé voit le réseau et ses boutiques, pas celles des autres.
 $pdo->exec('UPDATE mar_shop SET erp_shop_id = 4 WHERE id = 1');
 $pdo->exec('UPDATE mar_shop SET erp_shop_id = 9 WHERE id = 2');

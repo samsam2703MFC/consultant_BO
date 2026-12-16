@@ -12,6 +12,7 @@ import TrackingStep from './TrackingStep'
 import { HUBS, HubAttached, HubHeader, HubStepper, HubSummary, LaunchBoard, SocialChannels, Traceability, hubIndexOf } from './Hub'
 import PricingStep from './PricingStep'
 import PhotosStep from './PhotosStep'
+import OfferErpPromotions from './OfferErpPromotions'
 import { VoucherResults, VouchersStep, useCampaignVouchers } from './VouchersStep'
 import { ContentStep, SupportsGrid, SupportsMilestones, TargetExtras } from './Supports'
 import ProspectList from './ProspectList'
@@ -181,6 +182,8 @@ export interface Draft {
   offer_title: string
   offer_mechanic: string
   offer_items: OfferElement[]
+  /** Les promotions de TF Buddy reliées (066) : on relie celles qui existent, rien ne s'écrit chez TF Buddy. */
+  erp_promotions: api.LinkedErpPromotion[]
 
   /**
    * Palette de la campagne. Champ vide = suit la palette par défaut, qui vient
@@ -345,6 +348,7 @@ function emptyDraft(refs: References, role: Role): Draft {
     offer_title: '',
     offer_mechanic: '',
     offer_items: [],
+    erp_promotions: [],
 
     color_primary_hex: '',
     color_secondary_hex: '',
@@ -766,7 +770,7 @@ export default function CampaignBuilder({
       {campaignId !== null && statutServeur !== 'draft' ? (
         <p className="hub-banner">
           Campagne déjà lancée : l’assistant enregistre son nom, son type, ses dates, sa cible, son ton,
-          son budget, son suivi, ses couleurs et la vitrine. Les boutiques, l’offre, les objectifs, les
+          son budget, son suivi, ses couleurs, la vitrine et les promotions de TF Buddy reliées. Les boutiques, l’offre, les objectifs, les
           canaux, le visuel, le questionnaire et le rétroplanning engagés ne se réécrivent pas ici.
         </p>
       ) : null}
@@ -927,6 +931,7 @@ export default function CampaignBuilder({
 function colonnesSeules(payload: CampaignDraft): Partial<CampaignDraft> {
   const {
     name, type_id, client_target, tone, starts_on, ends_on, budget_amount, objective_coef_pct, agency_note, cm_say, cm_avoid,
+    erp_promotions,
     show_web_shop, create_crm_leads, b2b_offices_only,
     tracking_action_id, tracking_scope, tracking_target, tracking_baseline,
     color_primary_hex, color_secondary_hex, color_accent_hex, color_ink_hex,
@@ -934,6 +939,8 @@ function colonnesSeules(payload: CampaignDraft): Partial<CampaignDraft> {
 
   return {
     name, type_id, client_target, tone, starts_on, ends_on, budget_amount, objective_coef_pct, agency_note, cm_say, cm_avoid,
+    // Relier une promotion de TF Buddy n'engage rien de ce qu'un franchisé a posé : vaut aussi pour une campagne lancée.
+    erp_promotions,
     show_web_shop, create_crm_leads, b2b_offices_only,
     tracking_action_id, tracking_scope, tracking_target, tracking_baseline,
     color_primary_hex, color_secondary_hex, color_accent_hex, color_ink_hex,
@@ -1003,6 +1010,7 @@ function fromState(state: api.CampaignDraftState, refs: References, role: Role):
     offer_template_id: state.offer?.template_id ?? null,
     offer_title: state.offer?.title ?? '',
     offer_mechanic: state.offer?.mechanic_text ?? '',
+    erp_promotions: state.erp_promotions ?? [],
     offer_items: (state.offer?.items ?? []).map((item) => ({
       offer_item_id: item.offer_item_id ?? null,
       label: item.label,
@@ -1215,6 +1223,7 @@ function toPayload(draft: Draft, brandId: number | 'all', stepKey?: string): Cam
     agency_note: draft.agency_note.trim() || null,
     cm_say: draft.cm_say.trim() || null,
     cm_avoid: draft.cm_avoid.trim() || null,
+    erp_promotions: draft.erp_promotions.map(({ family, erpId, name }) => ({ family, erpId, name })),
     b2b_webshop_enabled: draft.b2b_webshop_enabled,
     show_web_shop: draft.show_web_shop,
     image_url: draft.image_url.trim() || null,
@@ -2320,6 +2329,16 @@ function OfferStep({ draft, patch }: StepProps) {
             </div>
           )}
         </section>
+
+        <OfferErpPromotions
+          offerItemIds={[...checkedIds]}
+          catalog={catalogItems}
+          linked={draft.erp_promotions}
+          startsOn={draft.starts_on}
+          endsOn={draft.ends_on}
+          shopIds={draft.shop_ids}
+          onChange={(next) => patch({ erp_promotions: next })}
+        />
       </div>
 
       <div className="offer-summary">
@@ -2330,6 +2349,9 @@ function OfferStep({ draft, patch }: StepProps) {
           {activeFamilies.size} catégorie{activeFamilies.size > 1 ? 's' : ''}
           {' · '}
           {checkedIds.size} produit{checkedIds.size > 1 ? 's' : ''}
+          {draft.erp_promotions.length > 0
+            ? ` · ${draft.erp_promotions.length} promotion${draft.erp_promotions.length > 1 ? 's' : ''} de TF Buddy`
+            : ''}
         </span>
         <button type="button" className="btn btn--danger btn--sm offer-summary__reset" onClick={resetOffer}>
           Réinitialiser

@@ -1617,6 +1617,44 @@ select:disabled {
   border-bottom: none;
 }
 
+/* Étape Offre, « 4 · Promotions de TF Buddy » (16/12/2026) : une promotion sur trois lignes — son nom, sa mécanique,
+   ses boutiques. Pas de badge : ce qui empêche ou manque se dit en couleur. */
+.erp-link {
+  align-items: flex-start;
+}
+.erp-link.is-blocked {
+  opacity: 0.55;
+  cursor: default;
+}
+.erp-link .product-row__box {
+  margin-top: 1px;
+}
+.erp-link__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.erp-link__detail {
+  font-size: 11px;
+}
+.erp-link__warn {
+  font-size: 11px;
+  color: var(--accent);
+}
+.erp-link__intro {
+  margin: 2px 0 8px;
+  font-size: 12px;
+}
+.erp-link__search {
+  margin-top: 10px;
+  width: 320px;
+  max-width: 100%;
+}
+.erp-link__count {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
 .product-row__family {
   margin-left: auto;
   font-size: 10.5px;
@@ -2915,6 +2953,11 @@ table select,
 
 .brief-cm dt {
   color: var(--muted);
+}
+
+/* Une promotion reliée par groupe <div> (dl > div) : la grille garde ses deux colonnes. */
+.brief-cm > div {
+  display: contents;
 }
 
 .brief-cm dd {

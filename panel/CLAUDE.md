@@ -1156,7 +1156,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       Le cadre du Marketing les porte (`campagnes[].dire`, `eviter`, gardés par `agnCadreVue`) ; Troop écrit ce message
       pour une demande vague (« fais un post sur la galette », consigne de `agtCadre`) et relit ce que le franchisé ajoute
       contre lui ; ce qu'il ne faut pas dire est `hors`. L'écran dit « Le cadre : campagne « X » » au-dessus du tableau
-      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`). **Vu en ligne à Halle** (16/12/2026, « Vérifie en ligne la
+      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`). Les promotions de TF Buddy reliées à la campagne (16/12/2026,
+      `campagnes[].promotions [{nom, detail}]`, six au plus) passent aussi à Troop et s'y disent (« Promotion de TF Buddy : … »). **Vu en ligne à Halle** (16/12/2026, « Vérifie en ligne la
       voie 4 sur Halle » ; `tools/sonde_voie4.php`, `.github/workflows/sonde-voie4.yml`, lancée par une ligne ajoutée à
       `tools/sonde_voie4.lancer` ; rien de programmé) : aucune campagne n'a encore de message, la sonde en ajoute une en
       mémoire ; Trooper écrit son message pour « fais un post sur la galette », met « faite maison » hors du cadre.

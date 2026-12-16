@@ -308,7 +308,9 @@ function socTrOperations(string $shop, array $cat, string $auj, int $max = 6): a
             'pourquoi' => 'Opération du réseau ' . $quand . ($desc !== '' ? ' : ' . $desc : '') . '.', 'description' => mb_substr($desc, 0, 300),
             'du' => ($c['start'] ?? null) ?: null, 'au' => ($c['end'] ?? null) ?: null, 'produits' => array_map('socTrProduit', array_slice(socTrTrier(array_values($ps)), 0, $max)),
             'gabarits' => ['annonce-4x5', 'reseau', 'produit-4x5'], 'postType' => 'Événement local', 'score' => $st === 'en cours' ? 85 : 70,
-            'dire' => (string) ($c['say'] ?? ''), 'eviter' => (string) ($c['avoid'] ?? ''), 'enCours' => $st === 'en cours'];
+            'dire' => (string) ($c['say'] ?? ''), 'eviter' => (string) ($c['avoid'] ?? ''), 'enCours' => $st === 'en cours',
+            // Les promotions de TF Buddy reliées à la campagne (migration 066) : {id, famille, nom, detail}.
+            'promotions' => array_values(array_filter((array) ($c['promotions'] ?? []), 'is_array'))];
     }
     $n = count($out);
     return [$out, ['nom' => 'Opérations du réseau', 'lu' => true, 'detail' => $n ? $n . ' chez vous' : 'aucune chez vous en ce moment']];

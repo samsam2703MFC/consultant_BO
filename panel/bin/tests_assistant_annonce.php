@@ -302,5 +302,17 @@ verifie('l’écran dit le cadre : la seule campagne qui a un message', ($r['ann
     json_encode($r['annonce']['cadre'] ?? null, JSON_UNESCAPED_UNICODE));
 verifie('la consigne : une demande d’un post sur un sujet est un message, celui de la campagne sera écrit', str_contains($cm, 'fais un post sur la galette') && str_contains($cm, 'si une campagne du réseau a un message pour le magasin'));
 
+echo "Les promotions de TF Buddy reliées à une campagne\n";
+question(30, 2, 'fais un post sur la galette');
+$tr = []; $mk = []; $lus = [];
+$promoG = ['nom' => 'Pré Commande Galette des Rois', 'detail' => '−5 €, automatique en caisse, tous les jours 6 h–18 h, du 01/11/2026 au 20/12/2026, tout le réseau'];
+$cadreP = ['campagnes' => [['nom' => 'Galette 2027', 'quand' => 'en cours', 'promotions' => [$promoG + ['pirate' => 'x'], ['nom' => ''], 'x']]]] + CADRE;
+$BODY = ['shop' => 2, 'question' => 30];
+$r = wr_assistant_annonce(troop([[200, ecrit('Précommandez : −5 €.', 'Bestel vooraf: −5 €.')]], $tr), marketing($mk, $cadreP), charte($lus));
+verifie('Troop reçoit les promotions reliées à la campagne, en liste blanche (une sans nom écartée)',
+    ($tr[0]['faits']['campagnes'][0]['promotions'] ?? null) === [$promoG], json_encode($tr[0]['faits']['campagnes'] ?? null, JSON_UNESCAPED_UNICODE));
+verifie('l’écran dit la campagne au cadre par ses promotions, même sans message', ($r['annonce']['cadre'] ?? null) === [['nom' => 'Galette 2027', 'dire' => '', 'eviter' => '', 'promotions' => [$promoG]]],
+    json_encode($r['annonce']['cadre'] ?? null, JSON_UNESCAPED_UNICODE));
+
 echo "\n$ok ok, $ko échec(s)\n";
 exit($ko > 0 ? 1 : 0);

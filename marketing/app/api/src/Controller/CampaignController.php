@@ -7,6 +7,7 @@ namespace Marketing\Controller;
 use Marketing\Repository\CampaignRepository;
 use Marketing\Repository\PrintRepository;
 use Marketing\Repository\ProspectRepository;
+use Marketing\Service\CampaignErpPromotionService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\Request;
 use Marketing\Support\Response;
@@ -18,6 +19,8 @@ final class CampaignController
         private readonly CampaignRepository $campaigns = new CampaignRepository(),
         private readonly ProspectRepository $prospects = new ProspectRepository(),
         private readonly PrintRepository $print = new PrintRepository(),
+        // Les promotions de TF Buddy reliées (066) : retrouvées chez TF Buddy avant d'être enregistrées.
+        private readonly CampaignErpPromotionService $erpPromotions = new CampaignErpPromotionService(),
     ) {
     }
 
@@ -76,7 +79,7 @@ final class CampaignController
         $payload = $request->only([
             'brand_id', 'type_id', 'parent_campaign_id', 'name', 'scope', 'client_target', 'tone',
             'status_code', 'draft_step', 'starts_on', 'ends_on', 'budget_amount', 'objective_coef_pct',
-            'agency_note', 'cm_say', 'cm_avoid', 'b2b_webshop_enabled', 'show_web_shop', 'pos_survey_enabled', 'pos_questions',
+            'agency_note', 'cm_say', 'cm_avoid', 'erp_promotions', 'b2b_webshop_enabled', 'show_web_shop', 'pos_survey_enabled', 'pos_questions',
             'owner_user_id', 'create_crm_leads', 'b2b_offices_only', 'tracking_action_id', 'tracking_scope', 'tracking_target', 'tracking_baseline',
             'image_url', 'focal_point_y', 'image_fit', 'shop_ids', 'shop_targets', 'shop_item_targets', 'channels', 'lever_targets',
             'color_primary_hex', 'color_secondary_hex', 'color_accent_hex', 'color_ink_hex',
@@ -89,6 +92,9 @@ final class CampaignController
         ]);
 
         $auth = AuthContext::current();
+        if (array_key_exists('erp_promotions', $payload)) {
+            $payload['erp_promotions'] = $this->erpPromotions->resolve($auth, $payload['erp_promotions']);
+        }
         $id   = $this->campaigns->createWithRelations($auth, $payload);
 
         // La génération vient après le commit, et non dans la transaction de
@@ -144,7 +150,7 @@ final class CampaignController
         $payload = $request->only([
             'type_id', 'name', 'scope', 'client_target', 'tone', 'status_code', 'draft_step',
             'starts_on', 'ends_on', 'budget_amount', 'objective_coef_pct',
-            'agency_note', 'cm_say', 'cm_avoid', 'b2b_webshop_enabled', 'show_web_shop', 'pos_survey_enabled', 'pos_questions',
+            'agency_note', 'cm_say', 'cm_avoid', 'erp_promotions', 'b2b_webshop_enabled', 'show_web_shop', 'pos_survey_enabled', 'pos_questions',
             'create_crm_leads', 'b2b_offices_only', 'tracking_action_id', 'tracking_scope', 'tracking_target', 'tracking_baseline', 'image_url', 'focal_point_y', 'image_fit', 'shop_ids', 'shop_targets', 'shop_item_targets', 'channels',
             'color_primary_hex', 'color_secondary_hex', 'color_accent_hex', 'color_ink_hex',
             'lever_targets', 'sector_ids', 'agency_ask_ids', 'b2b_option_ids',
@@ -154,6 +160,8 @@ final class CampaignController
             'staff_bonus_extra_pct', 'staff_bonus_extra_amount', 'staff_bonus_cap_amount', 'staff_bonus_form', 'staff_bonus_paid_on',
             'margin_pct_default',
         ]);
+
+        $payload = $this->withErpPromotions($id, $payload);
 
         return $this->campaigns->updateWithRelations(AuthContext::current(), $id, $payload)
             ? Response::mutated('Brouillon enregistré.')
@@ -169,7 +177,7 @@ final class CampaignController
 
         $payload = $request->only([
             'type_id', 'name', 'scope', 'client_target', 'tone', 'status_code',
-            'starts_on', 'ends_on', 'budget_amount', 'objective_coef_pct', 'agency_note', 'cm_say', 'cm_avoid',
+            'starts_on', 'ends_on', 'budget_amount', 'objective_coef_pct', 'agency_note', 'cm_say', 'cm_avoid', 'erp_promotions',
             'b2b_webshop_enabled', 'show_web_shop', 'pos_survey_enabled', 'spent_amount', 'approval_status',
             'create_crm_leads', 'b2b_offices_only', 'tracking_action_id', 'tracking_scope', 'tracking_target', 'tracking_baseline', 'image_url',
             // Les couleurs sont des colonnes de la campagne : l'assistant les enregistre aussi sur
@@ -177,9 +185,36 @@ final class CampaignController
             'color_primary_hex', 'color_secondary_hex', 'color_accent_hex', 'color_ink_hex',
         ]);
 
+        $payload = $this->withErpPromotions($id, $payload);
+
         return $this->campaigns->update(AuthContext::current(), $id, $payload)
             ? Response::mutated('Campagne mise à jour.')
             : Response::notFound('Campagne introuvable.');
+    }
+
+    /**
+     * Les promotions de TF Buddy envoyées, retrouvées chez lui (nom et résumé copiés). Absentes de l'envoi : rien ne
+     * bouge. Les liens déjà là servent de copie si TF Buddy ne répond pas.
+     *
+     * @param  array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    private function withErpPromotions(int $id, array $payload): array
+    {
+        if (!array_key_exists('erp_promotions', $payload)) {
+            return $payload;
+        }
+        $auth = AuthContext::current();
+        $current = $this->campaigns->find($auth, $id);
+        if ($current === null) {
+            // Le dépôt répondra « introuvable » : rien à résoudre chez TF Buddy.
+            unset($payload['erp_promotions']);
+
+            return $payload;
+        }
+        $payload['erp_promotions'] = $this->erpPromotions->resolve($auth, $payload['erp_promotions'], $current['erp_promotions'] ?? []);
+
+        return $payload;
     }
 
     /**

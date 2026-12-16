@@ -696,7 +696,11 @@ BoMarketing::$transport = static function (string $url) use (&$boAppels): array 
             'levers' => [['label' => 'CA additionnel', 'target_value' => 1000, 'target_unit' => 'EUR']], 'channels' => [['label' => 'Meta Ads']],
             'offer' => ['title' => 'Offre automne', 'mechanic_text' => '-20 % sur la gamme', 'items' => [['label' => 'Brioche croustillante']]],
             // Le message pour le community manager des magasins (Marketing, migration 065).
-            'cm_say' => '  Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.  ', 'cm_avoid' => 'Pas de date de retrait promise ; pas « fait maison ».'])];
+            'cm_say' => '  Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.  ', 'cm_avoid' => 'Pas de date de retrait promise ; pas « fait maison ».',
+            // Les promotions de TF Buddy reliées à la campagne (Marketing, migration 066) : nom et résumé copiés au lien.
+            'erp_promotions' => [['family' => 'scheduledDiscount', 'erpId' => 85, 'name' => 'Pré Commande Galette des Rois',
+                'summary' => '−5 €, automatique en caisse, tous les jours 6 h–18 h, du 01/11/2026 au 20/12/2026, tout le réseau'],
+                ['family' => 'quantity', 'erpId' => 114, 'name' => ''], 'pirate']])];
     }
     if ($p === 'campaigns/2') { return [200, json_encode($GLOBALS['BO_CAMPAGNES'][1] + ['shops' => [], 'levers' => [], 'offer' => null])]; }
     return [404, '{}'];
@@ -1444,9 +1448,13 @@ $anCa = array_values(array_filter((array) ($anC['campagnes'] ?? []), static fn (
 check('le cadre porte le message de la campagne pour le community manager : ce qu’il faut dire, ce qu’il ne faut pas dire (voie 4)',
     ($anCa['dire'] ?? '') === 'Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.' && str_contains((string) ($anCa['eviter'] ?? ''), 'fait maison')
     && ($anCa['enCours'] ?? null) === true, json_encode($anC['campagnes'] ?? null));
+check('le cadre porte les promotions de TF Buddy reliées à la campagne (nom et résumé ; une sans nom écartée)',
+    ($anCa['promotions'] ?? null) === [['nom' => 'Pré Commande Galette des Rois', 'detail' => '−5 €, automatique en caisse, tous les jours 6 h–18 h, du 01/11/2026 au 20/12/2026, tout le réseau']],
+    json_encode($anCa['promotions'] ?? null, JSON_UNESCAPED_UNICODE));
 $anPermis = sfAnNombres(sfAnCampagnesDire('4'));
 check('les montants du message de la campagne sont permis au post ; un autre, non', sfAnTexteRefus('Précommandez : −5 € sur la galette.', $anPermis) === null
     && sfAnTexteRefus('Galette à −30 % !', $anPermis) !== null && sfAnCampagnesDire('999') === '', json_encode($anPermis));
+check('les heures et les dates des promotions reliées sont permises au post', sfAnTexteRefus('Galette −5 € jusqu’au 20/12, de 6 h à 18 h.', $anPermis) === null, json_encode($anPermis));
 [$code, $anA] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9201]);
 check('l’aperçu du post : le visuel dessiné ici (le produit et sa promotion), réduit', $code === 200 && str_starts_with((string) ($anA['image'] ?? ''), 'data:image/') && $anA['erreurs'] === [],
     json_encode([$code, array_diff_key($anA, ['image' => 1])]));

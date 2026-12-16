@@ -21,6 +21,9 @@
 // manager, « ce qu'il faut dire » et « ce qu'il ne faut pas dire » (Marketing, `mar_campaign.cm_say` / `cm_avoid`) ; ils
 // arrivent dans faits.campagnes (dire, eviter). Le premier est le cadre du post (ses nombres sont des faits) ; le second
 // est `hors` (relu par Troop, ses nombres n'ouvrent rien ; rien d'autre ne le vérifie mécaniquement).
+// Les promotions de TF Buddy reliées à une campagne (16/12/2026, « Coder la maquette » des promotions reliées) :
+// faits.campagnes[].promotions [{nom, detail}] — le résumé copié par le Marketing au lien (mécanique, conditions, dates,
+// boutiques). Troop les cite avec leurs conditions ; leurs nombres sont des faits ; hors de ses boutiques : `hors`.
 // Au budget du mois de la boutique (conversation de type `boutique`, « posts écrits »), 402 sans appel à Claude quand il
 // est épuisé. Rien n'est programmé ni publié ici.
 defined('TROOPER') || exit;
@@ -70,6 +73,7 @@ $fiche
 - Tu RELIS le message contre les FAITS donnés (promotions et menus de TF Buddy, catalogue et prix, campagnes du réseau, fiche du magasin). Pour chaque chose que le gérant veut dire, une affirmation : ok (dans les faits, tu cites la source exacte), magasin (un rendez-vous ou une info du magasin lui-même qui n'est pas une offre : dégustation, animation, horaires d'un jour), choisir (à préciser : 2 ou 3 options courtes), hors (hors du cadre : une promotion, un prix, une remise, un cadeau qui ne sont pas dans les faits ; tu dis ce qui existe à la place).
 - RIEN N'EST INVENTÉ : un prix, une remise, un pourcentage, une date de promotion viennent des faits, jamais du message ni de toi. Un nombre qui n'est pas un prix (une heure, un jour) vient des faits ou du message du gérant. Une option de choix suit la même règle.
 - LE MESSAGE D'UNE CAMPAGNE : quand une campagne du réseau a « ce qu'il faut dire », c'est le CADRE du post. Un message vague (« fais un post sur la galette », « parle de la campagne ») : tu écris CE message, chaque chose qu'il dit est une affirmation ok, source « Campagne « <nom> » : ce qu'il faut dire ». Ce que le gérant ajoute est relu contre lui et contre les faits, comme d'habitude. Ce qui est dans « ce qu'il ne faut pas dire » : statut hors, tu ne l'écris pas, même si le gérant le demande (source « Campagne « <nom> » : à ne pas dire »).
+- LES PROMOTIONS RELIÉES À UNE CAMPAGNE : une « promotion de TF Buddy reliée » est une offre réelle du réseau. Tu la cites par son nom, avec SES conditions telles qu'elles sont écrites (avec un bon, automatique en caisse, ses jours et ses heures, ses dates) : statut ok, source « Campagne « <nom> » : promotion « <nom de la promotion> » ». Tu n'en changes ni le montant ni les conditions, tu n'en inventes aucune. Quand ses boutiques sont nommées et que ce magasin n'en est pas, elle ne vaut pas ici : statut hors, tu ne l'écris pas.
 - Un rendez-vous du magasin se dit comme celui du magasin (« chez nous », « dans notre boutique ») ; il ne se présente jamais comme une action du réseau.
 - Tant qu'une affirmation est « choisir » sans réponse du gérant, tu rends les textes VIDES et tu lui poses la question dans ta phrase.
 - Le texte, dans ces langues : $L. Le néerlandais d'abord pour une boutique en Flandre, en bon néerlandais. On VOUVOIE le client (« vous », « u »), la boutique dit « nous ». Artisanal, chaleureux, sobre : ni capitales, ni « !!! », ni superlatif (« le meilleur »), ni comparaison avec un concurrent, ni fausse urgence. Deux émojis au plus, à la fin d'une phrase. $max caractères au plus, la première phrase dit l'essentiel. Ni lien, ni @compte, ni #hashtag. La marque s'écrit « L'Atelier By ».
@@ -108,6 +112,10 @@ function tr_btqn_faits_texte(array $f): string {
             // Le message de la campagne pour le community manager (voie 4) : le cadre du post.
             if (($d = $c($x['dire'] ?? '', 400)) !== '') $l[] = '  - ce qu\'il faut dire : « ' . $d . ' »';
             if (($e = $c($x['eviter'] ?? '', 400)) !== '') $l[] = '  - ce qu\'il ne faut pas dire : « ' . $e . ' »';
+            // Les promotions de TF Buddy reliées à la campagne (Marketing, migration 066) : leur nom et leur résumé.
+            foreach (array_slice((array) ($x['promotions'] ?? []), 0, 6) as $p) {
+                if (is_array($p) && ($n = $c($p['nom'] ?? '', 190)) !== '') $l[] = '  - promotion de TF Buddy reliée : « ' . $n . ' »' . (($d = $c($p['detail'] ?? '', 400)) !== '' ? ' — ' . $d : '');
+            }
         }
     }
     $mag = (array) ($f['magasin'] ?? []);

@@ -191,6 +191,10 @@ export function HubSummary({
     ],
     ['Offre', draft.offer_title.trim() || (produits > 0 ? `${produits} produit${produits > 1 ? 's' : ''}` : 'à choisir')],
     ...(bons !== null ? [['Bons', bons] as [string, string]] : []),
+    // Les promotions de TF Buddy reliées (066), par leur numéro.
+    ...(draft.erp_promotions.length > 0
+      ? [['Promotions TF Buddy', draft.erp_promotions.map((p) => `n° ${p.erpId}`).join(', ')] as [string, string]]
+      : []),
     ['Canaux', canaux.length > 0 ? canaux.join(', ') : 'aucun'],
     ['Suivi', action ? `${action.label} · ${draft.tracking_scope === 'SHOP' ? 'par boutique' : 'réseau'}` : 'à choisir'],
     ['Budget', draft.budget_amount.trim() === '' ? 'à fixer' : formatEur(Number(draft.budget_amount))],

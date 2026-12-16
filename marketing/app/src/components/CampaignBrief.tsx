@@ -269,6 +269,21 @@ export default function CampaignBrief({ campaign }: { campaign: CampaignDetail }
         </>
       ) : null}
 
+      {(campaign.erp_promotions ?? []).length > 0 ? (
+        <>
+          {/* Les promotions de TF Buddy reliées (066) : la copie faite au moment de relier, rien n'est relu ici. */}
+          <h3 className="section-label">Promotions de TF Buddy</h3>
+          <dl className="brief-cm">
+            {(campaign.erp_promotions ?? []).map((p) => (
+              <div key={`${p.family}-${p.erpId}`}>
+                <dt>« {p.name} » · n° {p.erpId}</dt>
+                <dd>{p.summary ?? 'Résumé non lu : TF Buddy ne répondait pas quand elle a été reliée.'}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      ) : null}
+
       {campaign.retroplanning.length > 0 ? (
         <>
           <h3 className="section-label">Rétroplanning</h3>

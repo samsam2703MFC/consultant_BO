@@ -475,6 +475,23 @@ ok('ce qu\'il faut dire ouvre ses nombres ; ce qu\'il ne faut pas dire n\'en ouv
     return $a['complet'] ? true : 'incomplet';
 })() === true);
 
+echo "Les promotions de TF Buddy reliées à une campagne (16/12/2026)\n";
+$faitsP = $faitsG + ['campagnes' => [['nom' => 'Galette 2027', 'quand' => 'en cours', 'promotions' => [
+    ['nom' => 'Pré Commande Galette des Rois', 'detail' => '−5 €, automatique en caisse, tous les jours 6 h–18 h, du 01/11/2026 au 20/12/2026, tout le réseau'],
+    ['nom' => 'Galette Frangipane', 'detail' => '1 pour un prix fixe, avec un bon, sans dates, à Corbais, Gosselies, Halle, Sombreffe']]]]];
+ok('les faits donnés à Troop portent les promotions reliées, nom et résumé', str_contains(tr_btqn_faits_texte($faitsP), 'promotion de TF Buddy reliée : « Pré Commande Galette des Rois » — −5 €, automatique en caisse')
+    && str_contains(tr_btqn_faits_texte($faitsP), '« Galette Frangipane » — 1 pour un prix fixe, avec un bon'));
+ok('le prompt dit de citer la promotion avec ses conditions, et hors de ses boutiques de ne pas l\'écrire',
+    str_contains(tr_btqn_systeme('atelier-by', 'Corbais', '', ['fr']), 'LES PROMOTIONS RELIÉES À UNE CAMPAGNE')
+    && str_contains(tr_btqn_systeme('atelier-by', 'Corbais', '', ['fr']), 'elle ne vaut pas ici : statut hors'));
+ok('les nombres d\'une promotion reliée sont des faits ; un autre montant non', (function () use ($faitsP) {
+    $bon = ['phrase' => 'ok', 'affirmations' => [['dit' => 'précommande', 'statut' => 'ok', 'source' => 'Campagne « Galette 2027 » : promotion « Pré Commande Galette des Rois »']], 'titre' => 'La galette'];
+    $a = tr_btqn_valider($bon + ['textes' => ['fr' => 'Précommandez votre galette : −5 € en caisse, de 6 h à 18 h, jusqu’au 20/12.']], $faitsP, 'fais un post sur la galette', ['fr']);
+    try { tr_btqn_valider($bon + ['textes' => ['fr' => 'Galette à −7 € !']], $faitsP, 'fais un post sur la galette', ['fr']); return 'passé : −7 €'; }
+    catch (InvalidArgumentException $e) { if (!str_contains($e->getMessage(), 'pas dans les faits')) return $e->getMessage(); }
+    return $a['complet'] ? true : 'incomplet';
+})() === true);
+
 tr_reglage_ecrire('boutique.budget_mois.atelier-by', '0.01');
 $avant = count($claude());
 [$c, $j] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'encore une', 'format' => 'a4']);

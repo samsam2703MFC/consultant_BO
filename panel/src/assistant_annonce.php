@@ -109,7 +109,14 @@ function agnCadreVue(mixed $j): ?array
     foreach (array_slice((array) ($j['campagnes'] ?? []), 0, 12) as $c) {
         // Le message de la campagne pour le community manager (voie 4) : ce qu'il faut dire, ce qu'il ne faut pas dire.
         if (is_array($c) && $s($c['nom'] ?? '', 160) !== '') {
-            $camps[] = ['nom' => $s($c['nom'], 160), 'quand' => $s($c['quand'] ?? '', 200), 'dire' => $s($c['dire'] ?? '', 400), 'eviter' => $s($c['eviter'] ?? '', 400)];
+            $ligne = ['nom' => $s($c['nom'], 160), 'quand' => $s($c['quand'] ?? '', 200), 'dire' => $s($c['dire'] ?? '', 400), 'eviter' => $s($c['eviter'] ?? '', 400)];
+            // Les promotions de TF Buddy reliées à la campagne (Marketing, migration 066) : nom et résumé, six au plus.
+            $promos = [];
+            foreach (array_slice((array) ($c['promotions'] ?? []), 0, 6) as $p) {
+                if (is_array($p) && $s($p['nom'] ?? '', 190) !== '') { $promos[] = ['nom' => $s($p['nom'], 190), 'detail' => $s($p['detail'] ?? '', 400)]; }
+            }
+            if ($promos) { $ligne['promotions'] = $promos; }
+            $camps[] = $ligne;
         }
     }
     $mg = is_array($j['magasin'] ?? null) ? $j['magasin'] : [];
@@ -248,13 +255,15 @@ function agnPasProgrammable(array $a): string
     return '';
 }
 
-/** Les campagnes du magasin qui ont un message pour le community manager : le cadre du post (voie 4), dit à l'écran. */
+/** Les campagnes du magasin qui ont un message pour le community manager ou des promotions de TF Buddy reliées : le cadre du post (voie 4), dit à l'écran. */
 function agnCadreCampagnes(array $campagnes): array
 {
     $out = [];
     foreach ($campagnes as $c) {
-        if (is_array($c) && (($c['dire'] ?? '') !== '' || ($c['eviter'] ?? '') !== '')) {
-            $out[] = ['nom' => (string) $c['nom'], 'dire' => (string) ($c['dire'] ?? ''), 'eviter' => (string) ($c['eviter'] ?? '')];
+        if (is_array($c) && (($c['dire'] ?? '') !== '' || ($c['eviter'] ?? '') !== '' || !empty($c['promotions']))) {
+            $l = ['nom' => (string) $c['nom'], 'dire' => (string) ($c['dire'] ?? ''), 'eviter' => (string) ($c['eviter'] ?? '')];
+            if (!empty($c['promotions'])) { $l['promotions'] = $c['promotions']; }
+            $out[] = $l;
         }
     }
     return array_slice($out, 0, 3);
