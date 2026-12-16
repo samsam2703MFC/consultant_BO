@@ -124,6 +124,8 @@ function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro
         ['cle' => 'marketing',   'nom' => 'Marketing',   'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => $propre($mar, '/api')],
         ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => $propre($rec, '/api')],
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => '/formation/'],
+        // La pré-ouverture, sortie de Formation (16/12/2026) : suivi, candidats, formations pré-ouverture, compétences.
+        ['cle' => 'ouvertures',  'nom' => 'Ouvertures',  'role' => 'Suivi des ouvertures, formation du franchisé', 'url' => '/ouvertures/'],
         ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $propre($cockpit)],
         // Le back office de Troop (12/12/2026, Sam : « le back office de Agents doit être le back office par Trooper »).
         ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Le back office de Troop et des agents',    'url' => ($propre($tro) ?? '/trooper/') . 'admin/'],
@@ -479,7 +481,9 @@ function accesRefusPortail(array $id, string $path): ?array
 {
     if (($id['source'] ?? '') !== 'telephone' || !function_exists('connexionPortailDe')) { return null; }
     $p = connexionPortailDe($path);
-    return in_array($p, (array) ($id['portails'] ?? []), true) ? null
+    $ps = (array) ($id['portails'] ?? []);
+    // Ouvertures lit les écrans pré-ouverture de Formation (référentiel, examens, formations) : la route reste « formation ».
+    return in_array($p, $ps, true) || ($p === 'formation' && in_array('ouvertures', $ps, true)) ? null
         : [403, ['error' => 'portail', 'portail' => $p, 'message' => 'Vous n’avez pas accès à ce portail.']];
 }
 
