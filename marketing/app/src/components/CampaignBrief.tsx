@@ -249,6 +249,26 @@ export default function CampaignBrief({ campaign }: { campaign: CampaignDetail }
         </>
       ) : null}
 
+      {campaign.cm_say || campaign.cm_avoid ? (
+        <>
+          <h3 className="section-label">Pour le community manager des magasins</h3>
+          <dl className="brief-cm">
+            {campaign.cm_say ? (
+              <>
+                <dt>Ce qu’il faut dire</dt>
+                <dd>{campaign.cm_say}</dd>
+              </>
+            ) : null}
+            {campaign.cm_avoid ? (
+              <>
+                <dt>Ce qu’il ne faut pas dire</dt>
+                <dd>{campaign.cm_avoid}</dd>
+              </>
+            ) : null}
+          </dl>
+        </>
+      ) : null}
+
       {campaign.retroplanning.length > 0 ? (
         <>
           <h3 className="section-label">Rétroplanning</h3>

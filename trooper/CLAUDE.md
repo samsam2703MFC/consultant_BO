@@ -382,6 +382,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   une promotion hors des faits (`tr_btqn_valider`), trois essais (502 ensuite). `corriger {textes, ecarts}` : la réécriture
   demandée par la charte du réseau (Brand Guard), une fois. Au budget du mois de la boutique (« posts écrits »), 402 sans
   appel à Claude quand il est épuisé. Rien n'est programmé ni publié ici. Test : `php trooper/tests/boutiques.php`.
+  **Le message d'une campagne** (voie 4, 16/12/2026, « Coder la voie 4 ») : `faits.campagnes[]` porte `dire` et `eviter`
+  (le message de la campagne pour le community manager, Marketing) ; « ce qu'il faut dire » est le cadre du post (une
+  demande vague l'écrit, ses nombres sont des faits), « ce qu'il ne faut pas dire » est `hors` et n'ouvre aucun nombre
+  (`tr_btqn_valider` le retire des faits avant de compter).
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

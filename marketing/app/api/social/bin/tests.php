@@ -694,7 +694,9 @@ BoMarketing::$transport = static function (string $url) use (&$boAppels): array 
     if ($p === 'campaigns/1') {
         return [200, json_encode($GLOBALS['BO_CAMPAGNES'][0] + ['shops' => [['shop_id' => 10, 'local_budget_amount' => 200.0], ['shop_id' => 11, 'local_budget_amount' => 200.0], ['shop_id' => 12]],
             'levers' => [['label' => 'CA additionnel', 'target_value' => 1000, 'target_unit' => 'EUR']], 'channels' => [['label' => 'Meta Ads']],
-            'offer' => ['title' => 'Offre automne', 'mechanic_text' => '-20 % sur la gamme', 'items' => [['label' => 'Brioche croustillante']]]])];
+            'offer' => ['title' => 'Offre automne', 'mechanic_text' => '-20 % sur la gamme', 'items' => [['label' => 'Brioche croustillante']]],
+            // Le message pour le community manager des magasins (Marketing, migration 065).
+            'cm_say' => '  Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.  ', 'cm_avoid' => 'Pas de date de retrait promise ; pas « fait maison ».'])];
     }
     if ($p === 'campaigns/2') { return [200, json_encode($GLOBALS['BO_CAMPAGNES'][1] + ['shops' => [], 'levers' => [], 'offer' => null])]; }
     return [404, '{}'];
@@ -1438,6 +1440,13 @@ check('le cadre du magasin : la promotion de TF Buddy (sa fin, ses produits), se
     $code === 200 && $anProd !== null && ($anPr['id'] ?? '') === '9201' && in_array((string) $anProd['id'], (array) ($anPr['produits'] ?? []), true)
     && str_contains((string) ($anPr['quand'] ?? ''), 'jusqu’au') && in_array((string) $anProd['id'], array_column($anC['produits'] ?? [], 'id'), true)
     && ($anC['magasin']['nom'] ?? '') !== '' && $anC['langues'] !== [] && ($anC['ouvert'] ?? null) === true, json_encode([$code, $anC]));
+$anCa = array_values(array_filter((array) ($anC['campagnes'] ?? []), static fn ($c) => ($c['nom'] ?? '') === 'Automne'))[0] ?? [];
+check('le cadre porte le message de la campagne pour le community manager : ce qu’il faut dire, ce qu’il ne faut pas dire (voie 4)',
+    ($anCa['dire'] ?? '') === 'Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.' && str_contains((string) ($anCa['eviter'] ?? ''), 'fait maison')
+    && ($anCa['enCours'] ?? null) === true, json_encode($anC['campagnes'] ?? null));
+$anPermis = sfAnNombres(sfAnCampagnesDire('4'));
+check('les montants du message de la campagne sont permis au post ; un autre, non', sfAnTexteRefus('Précommandez : −5 € sur la galette.', $anPermis) === null
+    && sfAnTexteRefus('Galette à −30 % !', $anPermis) !== null && sfAnCampagnesDire('999') === '', json_encode($anPermis));
 [$code, $anA] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9201]);
 check('l’aperçu du post : le visuel dessiné ici (le produit et sa promotion), réduit', $code === 200 && str_starts_with((string) ($anA['image'] ?? ''), 'data:image/') && $anA['erreurs'] === [],
     json_encode([$code, array_diff_key($anA, ['image' => 1])]));

@@ -2905,6 +2905,22 @@ table select,
 }
 
 /* Fiche de cadrage d'une campagne */
+/* Le message pour le community manager des magasins (065) : deux lignes, libellé à gauche. */
+.brief-cm {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) 1fr;
+  gap: 0.4rem 1.2rem;
+  margin: 0;
+}
+
+.brief-cm dt {
+  color: var(--muted);
+}
+
+.brief-cm dd {
+  margin: 0;
+}
+
 .brief > * {
   margin-top: 1rem;
 }
