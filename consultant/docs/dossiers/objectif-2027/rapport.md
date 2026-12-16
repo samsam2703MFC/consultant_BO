@@ -137,6 +137,7 @@ Les objectifs chiffrés :
 | Références vendues moins d'une fois par jour | 163 | coupées ou chiffrées |
 | Produits au même prix dans tous les magasins | 1 sur 5 | question ouverte (voir « Les prix ») |
 | Supports à la charte graphique (catalogue, mails, cartes de visite, écrans, réseaux sociaux) | à faire | 100 %, avant fin juin |
+| Robots de cuisson en magasin | aucun | les premiers intégrés, avant fin 2027 |
 
 - Food cost HTVA : 42 % en 2027, puis 40 % en 2028 et 38 % en 2029. Passer de 43,8 % à 42 % représente environ 63 000 € de marge en plus par an ; à 40 %, environ 133 000 € ; à 38 %, environ 202 000 €.
 - Les tâches non obligatoires comptent aussi : elles structurent le travail de l'équipe au quotidien.
@@ -147,11 +148,12 @@ Les objectifs chiffrés :
 
 Les produits de 2027 :
 
-- Le gâteau à la portion, à la place de l'assortiment de pâtisserie.
+- Le gâteau à la part, à la place de l'assortiment de pâtisserie.
 - La focaccia al taglio, vendue à la découpe.
 - Le sandwich saisonnier du mois, le même dans tous les magasins.
 - Le pain livré cru et cuit en magasin, pour du pain chaud toute la journée.
 - Madeleines, melocake, financiers et biscuits retravaillés, livrés crus et cuits en magasin.
+- Les premiers robots de cuisson intégrés en magasin, avant fin 2027.
 - Une gamme de boissons développée, avec le thé glacé.
 - Les glaces produites par le réseau, à la place de l'achat à un fournisseur, pour faire plus de marge.
 - La tartissière à monter en magasin, en 18 cm.
