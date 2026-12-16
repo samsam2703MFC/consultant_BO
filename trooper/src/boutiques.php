@@ -87,8 +87,9 @@ function tr_btq_depense_conversations(string $client, string $boutique, string $
 
 /** Les dépenses déclarées par le module Social depuis une date (pubs engagées, rédaction), en euros réels ; `$genre` : l'une seule. */
 function tr_btq_depenses_declarees(string $client, string $boutique, string $depuis, ?string $genre = null): float {
+    // Sans genre : le budget IA, sans la pub payée à Meta (genre `meta`, son budget à part depuis le 12/12/2026).
     $v = tr_val("SELECT COALESCE(SUM(reel), 0) FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? AND statut = 'engage' AND cree >= ?"
-        . ($genre !== null ? ' AND genre = ?' : ''), $genre !== null ? [$client, $boutique, $depuis, $genre] : [$client, $boutique, $depuis]);
+        . ($genre !== null ? ' AND genre = ?' : " AND genre <> 'meta'"), $genre !== null ? [$client, $boutique, $depuis, $genre] : [$client, $boutique, $depuis]);
     return round((float) $v, 4);
 }
 
@@ -595,9 +596,62 @@ function tr_btq_ecoute(array $in): array {
 
 /* --- la pub des posts et la rédaction de « Avec Trooper » (04/12/2026) -------------------------------------------- */
 
-const TR_BTQ_PUB_MIN_JOUR = 1.0;   // euros réels par jour au moins : en deçà, Meta ne diffuse presque pas
-/** Les budgets proposés au-delà de « sans pub » : numéro, nom, part de la semaine, jours, rayon (km). */
-const TR_BTQ_PUB = [[2, 'Coup de pouce', 0.5, 3, 8], [3, 'Temps fort', 1.0, 7, 15]];
+const TR_BTQ_PUB_MIN_JOUR = 1.0;   // euros par jour au moins : en deçà, Meta ne diffuse presque pas
+
+/*
+ * La pub des posts, en euros payés à Meta (12/12/2026, Sam : « choisir des budgets plus petits pour les boosts ?
+ * typiquement max 5 euros par jour par post (avec un plafond de 200 euros par mois) », « en euros payés à Meta » ;
+ * maquette panel/docs/maquettes/pub-euros-meta, « Oui code la maquette »). Un budget à part du budget IA de la boutique :
+ * des euros réels, sans coefficient, montrés tels quels. La boutique choisit un montant par jour et une durée parmi ceux
+ * du réseau (back office › Budget) ; elle lit les plafonds, elle ne les règle pas. Les pubs engagées avant ce jour
+ * (genre `pub`, au coefficient) restent au budget IA ; les nouvelles sont du genre `meta`.
+ */
+const TR_BTQ_GENRE_META = 'meta';
+const TR_BTQ_PUB_DEFAUT = ['jour_max' => '5', 'mois_max' => '200', 'montants' => '1, 2, 3, 4, 5', 'durees' => '3, 5, 7', 'rayon' => '8',
+    'conseil_jour' => '3', 'conseil_jours' => '5'];
+const TR_BTQ_PUB_JOURS_MAX = 14;
+
+/** Les réglages de la pub des posts d'un client (`pub.<clé>.<client>` passe devant `pub.<clé>`). */
+function tr_btq_pub_reglages(string $client): array {
+    $v = [];
+    foreach (TR_BTQ_PUB_DEFAUT as $k => $d) $v[$k] = trim((string) (tr_reglage("pub.$k.$client", '') ?: tr_reglage("pub.$k", $d)));
+    $nb = static fn(string $s): float => (float) str_replace(',', '.', $s);
+    $liste = static fn(string $s): array => preg_split('/[\s;,]+/', $s, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $jourMax = max(0.0, round($nb($v['jour_max']), 2));
+    $montants = [];
+    foreach ($liste($v['montants']) as $x) {
+        $m = round((float) $x, 2);
+        if ($m >= TR_BTQ_PUB_MIN_JOUR && $m <= $jourMax) $montants[(string) $m] = $m;
+    }
+    sort($montants);
+    $durees = [];
+    foreach ($liste($v['durees']) as $x) {
+        $j = (int) $x;
+        if ($j >= 1 && $j <= TR_BTQ_PUB_JOURS_MAX) $durees[$j] = $j;
+    }
+    sort($durees);
+    return ['jour_max' => $jourMax, 'mois_max' => max(0.0, round($nb($v['mois_max']), 2)), 'montants' => array_values($montants),
+        'durees' => array_values($durees), 'rayon' => max(1, min(50, (int) $nb($v['rayon']))),
+        'conseil_jour' => round($nb($v['conseil_jour']), 2), 'conseil_jours' => max(1, (int) $nb($v['conseil_jours']))];
+}
+
+/** Le numéro d'une option : le montant par jour en centimes × 100 + les jours (3 € × 5 jours : 30005). Toujours > 1. */
+function tr_btq_pub_n(float $parJour, int $jours): int {
+    return (int) round($parJour * 100) * 100 + $jours;
+}
+
+/** La pub du mois d'une boutique, en euros payés à Meta : plafond, engagé, reste, dark posts, rendu. */
+function tr_btq_pub_mois(string $client, string $boutique): array {
+    $r = tr_btq_pub_reglages($client);
+    $depuis = date('Y-m-01 00:00:00');
+    $engage = tr_btq_depenses_declarees($client, $boutique, $depuis, TR_BTQ_GENRE_META);
+    $n = (int) tr_val("SELECT COUNT(*) FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? AND genre = ? AND statut = 'engage' AND cree >= ?",
+        [$client, $boutique, TR_BTQ_GENRE_META, $depuis]);
+    $rendu = (float) tr_val("SELECT COALESCE(SUM(reel), 0) FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? AND genre = ? AND statut = 'rendu' AND cree >= ?",
+        [$client, $boutique, TR_BTQ_GENRE_META, $depuis]);
+    return ['mois' => date('Y-m'), 'plafond' => $r['mois_max'], 'engage' => round($engage, 2), 'reste' => max(0.0, round($r['mois_max'] - $engage, 2)),
+        'posts' => $n, 'rendu' => round($rendu, 2)];
+}
 
 /** Le client, la boutique (id) et son nom, lus d'une demande du module Social. */
 function tr_btq_qui(array $in): array {
@@ -605,67 +659,101 @@ function tr_btq_qui(array $in): array {
     return [tr_btq_client((string) ($in['client'] ?? '')), tr_btq_boutique((string) ($b['id'] ?? '')), mb_substr(trim((string) ($b['nom'] ?? '')), 0, 120)];
 }
 
-/** Ce qui reste à une boutique ce mois-ci, en euros réels. */
+/** Ce qui reste à une boutique ce mois-ci, en euros réels (le budget IA). */
 function tr_btq_reste_reel(string $client, string $boutique): float {
     return max(0.0, round(tr_btq_reglages($client)['reel'] - tr_btq_depense($client, $boutique, date('Y-m-01 00:00:00')), 2));
 }
 
 /**
- * Les budgets de pub que Trooper propose pour un post (Sam, 04/12/2026 : « montants calculés par Trooper ») : 1 · sans
- * pub ; 2 · coup de pouce, la moitié de ce qui revient à une semaine du reste du mois ; 3 · temps fort, la semaine
- * entière. Montrés arrondis à 5 € en dessous ; jours bornés par `jours_max` (la fin de la promotion, de la gamme : le
- * module Social la connaît) et par 1 € réel par jour au moins. Une option qui ne tient pas disparaît ; deux options
- * égales n'en font qu'une. Le réel accompagne chaque option pour le module Social (il crée la pub), jamais pour l'écran.
+ * Les budgets de pub d'un post (12/12/2026) : 1 · sans pub, puis chaque montant par jour × chaque durée du réseau, en
+ * euros payés à Meta (`montre` = `reel` = le total). Une durée au-delà de `jours_max` (la fin de la promotion, que le module
+ * Social connaît) n'est pas proposée ; si aucune ne tient, `jours_max` lui-même. Une option au-delà de ce qui reste du mois
+ * disparaît. `grille` dit à l'écran les montants, les durées (proposées ou non), le conseil et le mois ; `conseil` est le
+ * numéro du conseil du réseau, sinon de l'option la plus proche en dessous.
  */
 function tr_btq_pub_budgets(array $in): array {
     [$client, $boutique] = tr_btq_qui($in);
-    $r = tr_btq_reglages($client);
-    $reste = tr_btq_reste_reel($client, $boutique);
-    $joursMax = max(1, min(14, (int) ($in['jours_max'] ?? 7)));
-    $finMois = (int) date('t') - (int) date('j') + 1;
-    $semaine = $reste / max(1, (int) ceil($finMois / 7));
-    $options = [['n' => 1, 'nom' => 'Sans pub', 'montre' => 0.0, 'reel' => 0.0, 'jours' => 0, 'rayon' => 0]];
-    foreach (TR_BTQ_PUB as [$n, $nom, $part, $jours, $rayon]) {
-        $montre = floor($semaine * $part * $r['coef'] / 5) * 5;
-        $reel = round($montre / $r['coef'], 2);
-        $jours = min($jours, $joursMax, (int) floor($reel / TR_BTQ_PUB_MIN_JOUR));
-        if ($montre <= 0 || $jours < 1 || $reel > $reste) continue;
-        if (($d = end($options)) && $d['montre'] == $montre) continue;
-        $options[] = ['n' => $n, 'nom' => $nom, 'montre' => $montre, 'reel' => $reel, 'jours' => $jours, 'rayon' => $rayon];
+    $r = tr_btq_pub_reglages($client);
+    $mois = tr_btq_pub_mois($client, $boutique);
+    $joursMax = max(1, min(TR_BTQ_PUB_JOURS_MAX, (int) ($in['jours_max'] ?? 7)));
+    $durees = array_values(array_filter($r['durees'], static fn($j) => $j <= $joursMax));
+    if (!$durees && $r['durees']) $durees = [$joursMax];
+    $options = [['n' => 1, 'nom' => 'Sans pub', 'montre' => 0.0, 'reel' => 0.0, 'jours' => 0, 'rayon' => 0, 'par_jour' => 0.0]];
+    foreach ($r['montants'] as $m) {
+        foreach ($durees as $j) {
+            $total = round($m * $j, 2);
+            if ($r['mois_max'] <= 0 || $total > $mois['reste'] + 0.001) continue;
+            $options[] = ['n' => tr_btq_pub_n($m, $j), 'nom' => tr_btq_euros($m) . ' × ' . $j . ' jour' . ($j > 1 ? 's' : ''), 'montre' => $total, 'reel' => $total,
+                'jours' => $j, 'rayon' => $r['rayon'], 'par_jour' => $m];
+        }
     }
-    return ['options' => $options, 'conseil' => count($options) > 1 ? 2 : 1, 'budget' => tr_btq_budget($client, $boutique)];
+    $conseil = 1;
+    $voulu = tr_btq_pub_n($r['conseil_jour'], min($r['conseil_jours'], $joursMax));
+    $meilleur = -1.0;
+    foreach (array_slice($options, 1) as $o) {
+        if ($o['n'] === $voulu) { $conseil = $o['n']; break; }
+        // sinon : la plus grosse option qui ne dépasse pas le conseil (par jour, puis en total)
+        if ($o['par_jour'] <= $r['conseil_jour'] && $o['jours'] <= $r['conseil_jours'] && $o['montre'] > $meilleur) { $meilleur = $o['montre']; $conseil = $o['n']; }
+    }
+    if ($conseil === 1 && count($options) > 1) $conseil = $options[1]['n'];
+    return ['options' => $options, 'conseil' => $conseil, 'budget' => tr_btq_budget($client, $boutique),
+        'grille' => ['montants' => $r['montants'], 'durees' => $r['durees'], 'jours_max' => $joursMax, 'jour_max' => $r['jour_max'], 'rayon' => $r['rayon'],
+            'conseil' => ['par_jour' => $r['conseil_jour'], 'jours' => $r['conseil_jours']], 'mois' => $mois]];
+}
+
+/** Un montant à la belge : « 3 € », « 2,50 € ». */
+function tr_btq_euros(float $v): string {
+    return (abs($v - round($v)) < 0.005 ? number_format($v, 0, ',', '.') : number_format($v, 2, ',', '.')) . ' €';
 }
 
 /**
- * Engage la pub d'un post (le module Social, à la programmation) : `ref` (le post), `montre` (l'option choisie), `libelle`.
- * Le réel se compte au coefficient du client ; plus que ce qui reste : 402. Une seconde demande sur la même référence
- * rend la première (pas de double dépense).
+ * Engage la pub d'un post (le module Social, à la programmation) : `ref` (le post), `montre` (le total de l'option, en
+ * euros payés à Meta), `n` (l'option, si le module le dit), `libelle`. Au budget pub du mois (genre `meta`), jamais au
+ * budget IA. Plus que ce qui reste du mois : 402 ; une option au-delà du plafond par jour : 422. Une seconde demande sur
+ * la même référence rend la première (pas de double dépense).
  */
 function tr_btq_pub_engager(array $in): array {
     [$client, $boutique, $nom] = tr_btq_qui($in);
     $ref = trim((string) ($in['ref'] ?? ''));
     if (!preg_match('/^[\w.:-]{1,80}$/', $ref)) throw new InvalidArgumentException('ref : la référence du post');
     $deja = tr_un('SELECT * FROM ai_tro_btq_depenses WHERE client = ? AND ref = ?', [$client, $ref]);
-    if ($deja && $deja['statut'] === 'engage') return ['reel' => round((float) $deja['reel'], 2), 'deja' => true, 'budget' => tr_btq_budget($client, $boutique)];
+    if ($deja && $deja['statut'] === 'engage') return ['reel' => round((float) $deja['reel'], 2), 'deja' => true, 'budget' => tr_btq_budget($client, $boutique),
+        'pub' => tr_btq_pub_mois($client, $boutique)];
     $montre = round((float) ($in['montre'] ?? 0), 2);
     if ($montre <= 0) throw new InvalidArgumentException('montre : le montant de la pub');
-    $reel = round($montre / tr_btq_reglages($client)['coef'], 2);
-    if ($reel > tr_btq_reste_reel($client, $boutique)) throw new TrRefusApi('Le budget du mois de ta boutique ne couvre plus cette pub. Choisis un budget plus petit, ou publie sans pub.', 402, 'budget');
+    $r = tr_btq_pub_reglages($client);
+    if (isset($in['n']) && (int) $in['n'] > 1) {
+        $n = (int) $in['n'];
+        $parJour = intdiv($n, 100) / 100; $jours = $n % 100;
+        if ($jours < 1 || $parJour < TR_BTQ_PUB_MIN_JOUR || $parJour > $r['jour_max'] + 0.001 || abs($parJour * $jours - $montre) > 0.005)
+            throw new InvalidArgumentException('Ce budget dépasse ' . tr_btq_euros($r['jour_max']) . ' par jour, le plafond du réseau : choisissez-en un plus petit.');
+    }
+    if ($r['mois_max'] <= 0) throw new TrRefusApi('La pub des posts est fermée par le réseau ce mois-ci : publiez sans pub.', 402, 'budget');
+    if ($montre > tr_btq_pub_mois($client, $boutique)['reste'] + 0.001)
+        throw new TrRefusApi('Le budget pub du mois de ta boutique ne couvre plus cette pub. Choisis un budget plus petit, ou publie sans pub.', 402, 'budget');
     $libelle = mb_substr(trim((string) ($in['libelle'] ?? '')), 0, 200);
     $now = tr_maintenant();
-    if ($deja) tr_q("UPDATE ai_tro_btq_depenses SET reel = ?, statut = 'engage', libelle = ?, nom = ?, cree = ?, maj = ? WHERE id = ?", [$reel, $libelle, $nom, $now, $now, $deja['id']]);
+    if ($deja) tr_q("UPDATE ai_tro_btq_depenses SET reel = ?, statut = 'engage', genre = ?, libelle = ?, nom = ?, cree = ?, maj = ? WHERE id = ?",
+        [$montre, TR_BTQ_GENRE_META, $libelle, $nom, $now, $now, $deja['id']]);
     else tr_q("INSERT INTO ai_tro_btq_depenses (client, boutique, nom, ref, genre, libelle, reel, statut, cree, maj) VALUES (?,?,?,?,?,?,?,'engage',?,?)",
-        [$client, $boutique, $nom, $ref, 'pub', $libelle, $reel, $now, $now]);
-    return ['reel' => $reel, 'deja' => false, 'budget' => tr_btq_budget($client, $boutique)];
+        [$client, $boutique, $nom, $ref, TR_BTQ_GENRE_META, $libelle, $montre, $now, $now]);
+    return ['reel' => $montre, 'deja' => false, 'budget' => tr_btq_budget($client, $boutique), 'pub' => tr_btq_pub_mois($client, $boutique)];
 }
 
-/** Rend la pub d'un post au budget (post retiré avant de partir, pub refusée par Meta) : `ref`. */
+/** Rend la pub d'un post (post retiré avant de partir, pub refusée par Meta) : `ref`. Une pub d'avant le 12/12 revient au budget IA. */
 function tr_btq_pub_liberer(array $in): array {
     [$client, $boutique] = tr_btq_qui($in);
     $ref = trim((string) ($in['ref'] ?? ''));
-    $n = tr_q("UPDATE ai_tro_btq_depenses SET statut = 'rendu', maj = ? WHERE client = ? AND boutique = ? AND ref = ? AND genre = 'pub' AND statut = 'engage'",
-        [tr_maintenant(), $client, $boutique, $ref])->rowCount();
-    return ['rendu' => $n > 0, 'budget' => tr_btq_budget($client, $boutique)];
+    $n = tr_q("UPDATE ai_tro_btq_depenses SET statut = 'rendu', maj = ? WHERE client = ? AND boutique = ? AND ref = ? AND genre IN ('pub', ?) AND statut = 'engage'",
+        [tr_maintenant(), $client, $boutique, $ref, TR_BTQ_GENRE_META])->rowCount();
+    return ['rendu' => $n > 0, 'budget' => tr_btq_budget($client, $boutique), 'pub' => tr_btq_pub_mois($client, $boutique)];
+}
+
+/** Les boutiques qui ont engagé de la pub ce mois-ci, ou qui parlent au community manager (back office › Budget). */
+function tr_btq_pub_du_mois(): array {
+    $out = [];
+    foreach (tr_btq_budgets_du_mois() as $b) $out[] = ['client' => $b['client'], 'boutique' => $b['boutique'], 'nom' => $b['nom']] + tr_btq_pub_mois($b['client'], $b['boutique']);
+    return $out;
 }
 
 /**

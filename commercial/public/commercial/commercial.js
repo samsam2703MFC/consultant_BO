@@ -9,7 +9,7 @@
   const nf = (n, d) => Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const fE = n => n == null ? '—' : nf(Math.round(n), 0) + ' €';
   const fE2 = n => n == null ? '—' : nf(n, 2) + ' €';
-  const fP = n => n == null ? '—' : nf(n, n % 1 ? 1 : 0) + ' %';
+  const fP = n => n == null ? '—' : nf(n, n % 1 ? 1 : 0) + ' %';
   const fD = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '—';
   const fDc = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '—';
   const page = document.getElementById('page');
@@ -323,7 +323,7 @@
           <div><div style="font-size:18px;font-weight:700">${m.contacte}</div><span class="muted">contactés</span></div>
           <div><div style="font-size:18px;font-weight:700">${m.cree}</div><span class="muted">créés</span></div>
           <div><div style="font-size:18px;font-weight:700;color:var(--green)">${m.connecte}</div><span class="muted">connectés</span></div></div>
-        <div class="small muted" style="margin-top:8px">${m.perdu} perdus · ${m.leads ? Math.round(m.connecte / m.leads * 100) : 0} % connectés</div></a>`).join('');
+        <div class="small muted" style="margin-top:8px">${m.perdu} perdus · ${m.leads ? Math.round(m.connecte / m.leads * 100) : 0} % connectés</div></a>`).join('');
       const filtres = [['', 'Tous', d.comptes.tous], ['a_traiter', 'À traiter', d.comptes.a_traiter], ['contacte', 'Contactés', d.comptes.contacte], ['cree', 'Bureaux créés', d.comptes.cree], ['connecte', 'Connectés', d.comptes.connecte], ['perdu', 'Perdus', d.comptes.perdu]]
         .map(([k, l, n]) => `<a class="filter ${fam === k ? 'is-on' : ''}" href="${url({ famille: k })}" style="text-decoration:none">${l}<em>${n}</em></a>`).join('');
       const pf = p => `<span style="display:inline-flex;width:18px;height:18px;border-radius:5px;align-items:center;justify-content:center;font-size:9px;color:#fff;background:${p === 'ig' ? 'var(--mc-ig)' : 'var(--mc-fb)'}">${p === 'ig' ? 'IG' : 'f'}</span>`;
@@ -470,7 +470,7 @@
         <label><span class="field-label">Tournée</span><input name="tournee" placeholder="mardi et jeudi, avant 11:30 — fixée à la réunion du mois"></label>
         <div class="plein small muted" data-zone></div>
         <h2 class="plein" style="margin-top:8px">Bon et carte office</h2>
-        <label><span class="field-label"><input type="checkbox" name="bonOn" checked style="width:auto"> Bon de bienvenue</span><input name="bonAvantage" value="−10 % sur la 1re commande"></label>
+        <label><span class="field-label"><input type="checkbox" name="bonOn" checked style="width:auto"> Bon de bienvenue</span><input name="bonAvantage" value="−10 % sur la 1re commande"></label>
         <label><span class="field-label">Valable (jours)</span><input name="bonJours" type="number" min="1" value="30"></label>
         <label class="plein"><span class="field-label"><input type="checkbox" name="carteOffice" style="width:auto"> Carte de fidélité office</span><span class="small muted">${esc(CFG.aBrancher.cartes)}</span></label>
         <label class="plein"><span class="field-label">Note</span><textarea name="note"></textarea></label>
@@ -711,7 +711,7 @@
       page.innerHTML = `
         <div class="kpi-row"><div class="kpi"><div class="kpi__value">${d.mois.n}</div><div class="kpi__label">Échantillons ce mois</div></div>
           <div class="kpi"><div class="kpi__value">${fE2(d.mois.cout)}</div><div class="kpi__label">Coût matière</div><div class="kpi__note">saisi à la commande</div></div>
-          <div class="kpi"><div class="kpi__value">${d.mois.convertis}</div><div class="kpi__label">Convertis</div><div class="kpi__note">${d.mois.n ? Math.round(d.mois.convertis / d.mois.n * 100) : 0} % des échantillons du mois</div></div></div>
+          <div class="kpi"><div class="kpi__value">${d.mois.convertis}</div><div class="kpi__label">Convertis</div><div class="kpi__note">${d.mois.n ? Math.round(d.mois.convertis / d.mois.n * 100) : 0} % des échantillons du mois</div></div></div>
         <div class="info">${esc(CFG.aBrancher.echantillon)}</div>
         <div class="grid" style="grid-template-columns: 1fr 1.45fr">
           <form class="card form" id="fe" onsubmit="return false">
@@ -811,7 +811,7 @@
     api('GET', '/gains?mois=' + mois).then(d => {
       const r = d.regles.defaut;
       const maxH = Math.max(1, ...d.historique.map(h => h.du));
-      const histo = d.historique.map(h => `<div><span style="color:var(--ink)">${fE(h.du)}</span>${h.complement ? `<i class="plancher" style="height:${Math.round(h.complement / maxH * 90)}px;margin-bottom:0;border-radius:4px 4px 0 0"></i>` : ''}<i style="height:${Math.round(h.gain / maxH * 90)}px;${h.complement ? 'border-radius:0' : ''}"></i>${esc(nomMois(h.mois).replace(/ \d{4}$/, ''))}<span class="sub">${h.atteinte == null ? '' : 'obj. ' + nf(h.atteinte, 0) + ' %'}${h.roi == null ? '' : ' · ROI ' + nf(h.roi, 0) + ' %'}</span></div>`).join('');
+      const histo = d.historique.map(h => `<div><span style="color:var(--ink)">${fE(h.du)}</span>${h.complement ? `<i class="plancher" style="height:${Math.round(h.complement / maxH * 90)}px;margin-bottom:0;border-radius:4px 4px 0 0"></i>` : ''}<i style="height:${Math.round(h.gain / maxH * 90)}px;${h.complement ? 'border-radius:0' : ''}"></i>${esc(nomMois(h.mois).replace(/ \d{4}$/, ''))}<span class="sub">${h.atteinte == null ? '' : 'obj. ' + nf(h.atteinte, 0) + ' %'}${h.roi == null ? '' : ' · ROI ' + nf(h.roi, 0) + ' %'}</span></div>`).join('');
       const ouvert = Number(q.get('client') || 0);
       const lignes = d.clients.length ? d.clients.map(c => `<tr class="row-link" data-a="detail" data-v="${c.id}"><td>${esc(c.entreprise)}<span class="sub">${esc(c.secteurNom || 'sans secteur')} · ${esc(c.magasin)}</span></td>
         <td class="ink2">${c.premiere ? fD(c.premiere) : '—'}<span class="sub">${c.finDepart ? 'taux de départ jusqu’au ' + fD(c.finDepart) : 'pas encore de commande'}</span></td>
@@ -820,7 +820,7 @@
         + (c.id === ouvert ? `<tr class="detail"><td colspan="6"><table class="mini"><tbody>${c.commandes.length ? c.commandes.map(k => `<tr><td>${fD(k.j)} ${esc(k.h)}</td><td class="num">${fE2(k.ttc)} TTC</td><td class="num">${fE2(k.ht)} HT</td><td>${PHASE[k.phase]}${k.payeur ? ' · ' + (k.payeur === 'franchise' ? 'payé par le franchisé' : 'payé par la marque') : ''}</td><td class="num">${fP(k.taux)}</td><td class="num">${fE2(k.gain)}</td></tr>`).join('') : '<tr><td class="muted">Aucune commande ce mois.</td></tr>'}</tbody></table></td></tr>` : '')).join('')
         : '<tr><td class="vide" colspan="6">Aucun client rattaché à son compte du panel : ses commandes ne peuvent pas encore compter.</td></tr>';
       const parSec = d.parSecteur.map(s => `<tr><td>${esc(s.nom)}</td><td class="num">${s.clients}</td><td class="num">${fE2(s.ht)}</td><td class="num">${fE2(s.gain)}</td></tr>`).join('');
-      const roiTxt = d.roi == null ? '—' : (d.roi > 0 ? '+' : '') + nf(d.roi, 0) + ' %';
+      const roiTxt = d.roi == null ? '—' : (d.roi > 0 ? '+' : '') + nf(d.roi, 0) + ' %';
       const barre = Math.min(100, d.atteinte || 0);
       const fr = d.franchises || [];
       page.innerHTML = `
@@ -833,9 +833,9 @@
         <div class="kpi-row">
           <div class="kpi" style="flex:1.6"><div class="kpi__value" style="color:${d.objectifAtteint ? 'var(--green)' : 'var(--ink)'}">${fE(d.ht)} <span style="font-size:13px;font-weight:400;color:var(--muted)">/ ${fE(d.objectif)}</span></div><div class="kpi__label">Objectif : CA HT apporté par ses clients</div>
             <div style="height:6px;border-radius:3px;background:var(--chip);margin-top:8px;overflow:hidden"><i style="display:block;height:6px;width:${barre}%;background:${d.objectifAtteint ? 'var(--green)' : 'var(--prize)'}"></i></div>
-            <div class="kpi__note">${d.atteinte == null ? 'pas d’objectif réglé' : nf(d.atteinte, 0) + ' %' + (d.manque ? ' · il manque ' + fE(d.manque) : ' · atteint')} · ${d.nouveauxDuMois} nouveau${d.nouveauxDuMois > 1 ? 'x' : ''} client${d.nouveauxDuMois > 1 ? 's' : ''} ce mois (${fE(d.htNouveauxDuMois)})</div></div>
+            <div class="kpi__note">${d.atteinte == null ? 'pas d’objectif réglé' : nf(d.atteinte, 0) + ' %' + (d.manque ? ' · il manque ' + fE(d.manque) : ' · atteint')} · ${d.nouveauxDuMois} nouveau${d.nouveauxDuMois > 1 ? 'x' : ''} client${d.nouveauxDuMois > 1 ? 's' : ''} ce mois (${fE(d.htNouveauxDuMois)})</div></div>
           <div class="kpi"><div class="kpi__value">${fE(d.coutTotal)}</div><div class="kpi__label">Coût pour la marque</div><div class="kpi__note">${d.cout ? fE(d.cout) + ' de coût mensuel + ' + fE2(d.aLaChargeMarque) : 'coût mensuel à régler (Paramètres)'}</div></div>
-          <div class="kpi"><div class="kpi__value" style="color:${d.roi == null ? 'var(--ink)' : d.roi >= 0 ? 'var(--green)' : 'var(--stop)'}">${roiTxt}</div><div class="kpi__label">ROI du commercial</div><div class="kpi__note">${d.roi == null ? 'réglez son coût mensuel' : 'retour ' + fE(d.retour) + (d.marge ? ' (marge ' + nf(d.marge, 0) + ' %)' : ' (CA HT)') + ' · ×' + nf(d.multiple, 2)}</div></div>
+          <div class="kpi"><div class="kpi__value" style="color:${d.roi == null ? 'var(--ink)' : d.roi >= 0 ? 'var(--green)' : 'var(--stop)'}">${roiTxt}</div><div class="kpi__label">ROI du commercial</div><div class="kpi__note">${d.roi == null ? 'réglez son coût mensuel' : 'retour ' + fE(d.retour) + (d.marge ? ' (marge ' + nf(d.marge, 0) + ' %)' : ' (CA HT)') + ' · ×' + nf(d.multiple, 2)}</div></div>
         </div>
         <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px"><div style="padding:16px 18px 6px;display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">À prélever aux franchisés avec les royalties de ${esc(nomMois(mois))} <span class="aside" style="float:none;margin-left:8px">commission commerciale B2B, HT</span></h2>${fr.length ? btn('Exporter (CSV)', 'exportCommissions', 'btn--sm') : ''}</div>
           <table><tbody>${fr.length ? fr.map(x => `<tr><td>${esc(x.magasin)}</td><td class="ink2">${esc(d.clients.filter(c => String(c.shopId) === String(x.shopId) && c.gainFranchise > 0).map(c => c.entreprise + ' (' + fE2(c.gainFranchise) + ')').join(', '))}</td><td class="num">${fE2(x.montant)}</td></tr>`).join('')
@@ -948,7 +948,7 @@
       page.innerHTML = `
         <div class="card" style="margin-bottom:16px"><h2>Plafond de remise du réseau</h2>
           <p class="small muted" style="margin:6px 0 10px">Au-delà, l’offre d’un magasin attend votre accord avant de partir chez le client.</p>
-          <div class="acc-plafond"><label><span class="field-label">Plafond (0 à 100)</span><input type="number" name="plafond" min="0" max="100" step="any" value="${esc(d.plafond)}" inputmode="decimal"> <span class="ink2">%</span></label>
+          <div class="acc-plafond"><label><span class="field-label">Plafond (0 à 100)</span><input type="number" name="plafond" min="0" max="100" step="any" value="${esc(d.plafond)}" inputmode="decimal"> <span class="ink2">%</span></label>
             ${btn('Enregistrer', 'plafond', 'btn--primary')}<span class="acc-msg erreur" role="alert"></span></div>
           <p class="small muted acc-plafond-note">Baisser le plafond bloque aussi les offres en cours au-dessus\u00A0: leurs relances attendent votre accord.</p></div>
         <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px"><div style="padding:16px 18px 6px"><h2>À décider <span class="aside">${d.attente.length ? d.attente.length + ' en attente, la plus ancienne d’abord' : ''}</span></h2>

@@ -6,7 +6,7 @@ import type { EtatFranchise, Modele, SaisiePost } from '../../lib/franchise/stor
 import { datesPeriode, finPeriode } from '../../lib/franchise/store'
 import { ErreurFranchise, lireTrooper, lireVues, photoLocale, trooperLien, trooperPub, trooperTextes } from '../../lib/franchise/api'
 import { CHAMPS_DIAPO, FAMILLES, GABARITS_BILAN, carrouselPossible, carrouselPropose, diaposCarrousel, gabaritServeur, gabaritsPour, pdfA4, rendre, rendreCarrousel, telecharger } from '../../lib/franchise/trooper'
-import type { BudgetsPub, ChampDiapo, DiapoTr, DonneesVisuel, Famille, LienPartage, ProduitTr, Proposition, Propositions, TextesTr, TextesVisuel } from '../../lib/franchise/trooper'
+import type { BudgetsPub, ChampDiapo, GrillePub, OptionPub, DiapoTr, DonneesVisuel, Famille, LienPartage, ProduitTr, Proposition, Propositions, TextesTr, TextesVisuel } from '../../lib/franchise/trooper'
 import { GABARITS_BILAN as MODELES_BILAN } from '../social/montage'
 import type { DiapoBilan, GabaritBilan } from '../social/montage'
 
@@ -174,6 +174,95 @@ const CHAMPS_VISUEL: [keyof TextesVisuel, string, number][] = [
   ['encadre', 'Encadré', 48],
   ['fin', 'Mot de la fin', 40],
 ]
+
+/**
+ * La pub d'un post en euros payés à Meta (12/12/2026, maquette consultant_BO panel/docs/maquettes/pub-euros-meta) :
+ * un montant par jour × une durée, le total, puis ce qui reste du budget pub du mois de la boutique. Une case qui
+ * dépasse ce qui reste (Troop ne la propose pas) est éteinte, avec sa raison.
+ */
+function GrillePubVue({ grille: g, choix, conseil, raison, pubDe, choisir, habituel }: {
+  grille: GrillePub
+  choix: OptionPub | null
+  conseil: number
+  raison: string
+  pubDe: (parJour: number, jours: number) => OptionPub | null
+  choisir: (parJour: number | null, jours: number | null) => void
+  habituel: { personnes: number; posts: number } | null
+}) {
+  const nomMois = (MOIS[Number(g.mois.mois.slice(5, 7)) - 1] ?? g.mois.mois).toLowerCase()
+  const de = (m: string) => (/^[aeiouy]/i.test(m) ? `d’${m}` : `de ${m}`)
+  const pj = choix?.parJour ?? (choix ? choix.montant / Math.max(1, choix.jours) : null)
+  const joursChoix = choix?.jours ?? null
+  const durees = g.durees.filter((j) => j <= g.joursMax)
+  const dureesVues = durees.length ? durees : [g.joursMax]
+  const ceMontant = choix ? choix.montant : 0
+  const apres = Math.max(0, g.mois.reste - ceMontant)
+  const pct = (v: number) => (g.mois.plafond > 0 ? Math.min(100, Math.max(0, (v / g.mois.plafond) * 100)) : 0)
+  const conseilPj = conseil > 1 ? Math.floor(conseil / 100) / 100 : null
+  const fin = joursChoix ? new Date(Date.now() + (joursChoix - 1) * 86400000) : null
+  return (
+    <div className="bpg">
+      <div className="bpg__lab">Par jour</div>
+      <div className="bpg__cases">
+        <button type="button" className={`bpg__case${!choix ? ' is-on' : ''}`} aria-pressed={!choix} onClick={() => choisir(null, null)}>
+          <b>Sans pub</b>
+          <span>{habituel ? `environ ${nombre(habituel.personnes)} personnes` : 'vos abonnés'}</span>
+        </button>
+        {g.montants.map((m) => {
+          const ok = !raison && dureesVues.some((j) => pubDe(m, j))
+          const on = pj !== null && Math.abs(pj - m) < 0.005
+          return (
+            <button key={m} type="button" className={`bpg__case${on ? ' is-on' : ''}`} aria-pressed={on} disabled={!ok}
+              title={ok ? undefined : raison || `Dépasse ce qui reste du budget pub ${de(nomMois)}`} onClick={() => choisir(m, null)}>
+              <b>{euros(m)}</b>
+              <span>{conseilPj !== null && Math.abs(conseilPj - m) < 0.005 ? 'conseillé' : 'par jour'}</span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="bpg__lab">Pendant</div>
+      <div className="bpg__cases">
+        {dureesVues.map((j) => {
+          const ok = pj !== null && !!pubDe(pj, j)
+          const on = joursChoix === j
+          return (
+            <button key={j} type="button" className={`bpg__case bpg__case--j${on ? ' is-on' : ''}`} aria-pressed={on} disabled={!ok}
+              title={pj === null ? 'Choisissez d’abord un montant par jour' : ok ? undefined : `Dépasse ce qui reste du budget pub ${de(nomMois)}`}
+              onClick={() => pj !== null && choisir(pj, j)}>
+              <b>{j} jours</b>
+            </button>
+          )
+        })}
+      </div>
+      {g.durees.some((j) => j > g.joursMax) ? <span className="muted fpub__petit">Pas plus de {g.joursMax} jour{g.joursMax > 1 ? 's' : ''} : la promotion du post finit avant.</span> : null}
+      {choix ? (
+        <div className="bpg__tot">
+          <b>{euros(choix.montant)}</b> payés à Meta · {euros(pj ?? 0)} × {choix.jours} jours
+          {fin ? `, jusqu’au ${fin.getDate()} ${MOIS[fin.getMonth()].toLowerCase()}` : ''} · {choix.rayon} km autour de la boutique · Facebook
+          {choix.portee != null ? <span>environ {nombre(choix.portee)} personnes, estimation de Meta</span> : null}
+        </div>
+      ) : null}
+      {raison ? <span className="muted fpub__petit">{raison}</span> : null}
+      <div className="bpg__mois">
+        <div className="bpg__mois-t">
+          <span>Budget pub {de(nomMois)}</span>
+          <span>
+            reste <b className={apres < 10 ? 'is-bas' : ''}>{euros(apres)}</b> sur {euros(g.mois.plafond)}
+          </span>
+        </div>
+        <div className="bpg__barre" aria-hidden="true">
+          <i style={{ width: `${pct(g.mois.engage)}%` }} />
+          <i className="is-ce" style={{ width: `${pct(ceMontant)}%` }} />
+        </div>
+        <div className="bpg__mois-d">
+          {euros(g.mois.engage)} déjà engagés{g.mois.posts ? ` (${g.mois.posts} post${g.mois.posts > 1 ? 's' : ''})` : ''}
+          {choix ? `, ${euros(choix.montant)} avec celui-ci` : ''}. Plafonds du réseau : {euros(g.jourMax)} par jour et par post, {euros(g.mois.plafond)} par mois.
+        </div>
+      </div>
+      <div className="bpg__regle">Euros payés à Meta, à part du budget IA de Trooper. Si le post ne part pas, le montant revient au budget pub.</div>
+    </div>
+  )
+}
 
 export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCalendrier }: TrooperPostProps) {
   const r = etat.rules
@@ -486,10 +575,28 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
           ? 'La pub sponsorise le post Facebook de votre Page : cochez Facebook.'
           : format === 'story'
             ? 'Une story seule ne se sponsorise pas : choisissez un post.'
-            : pubs.budget.epuise
-              ? 'Le budget du mois de Trooper est épuisé pour votre boutique.'
-              : ''
+            : pubs.grille
+              ? pubs.grille.mois.plafond <= 0
+                ? 'La pub des posts est fermée par le réseau ce mois-ci.'
+                : !pubs.options.some((o) => o.n > 1)
+                  ? `Le budget pub du mois est utilisé : il reste ${euros(pubs.grille.mois.reste)}.`
+                  : ''
+              : pubs.budget.epuise
+                ? 'Le budget du mois de Trooper est épuisé pour votre boutique.'
+                : ''
   const choixPub = (!raisonPub && pubs?.options.find((o) => o.n > 1 && o.n === (pubN || pubs.conseil))) || null
+  // La grille (12/12/2026) : un montant par jour × une durée ; l'option est celle de Troop, n = centimes par jour × 100 + jours.
+  const nPub = (parJour: number, jours: number) => Math.round(parJour * 100) * 100 + jours
+  const pubDe = (parJour: number, jours: number) => pubs?.options.find((o) => o.n === nPub(parJour, jours)) || null
+  const choisirPub = (parJour: number | null, jours: number | null) => {
+    const g = pubs?.grille
+    if (!g) return
+    if (parJour === null) return setPubN(1)
+    const j = jours ?? choixPub?.jours ?? g.conseil.jours
+    // la durée gardée si l'option existe ; sinon la plus longue qui tient
+    const o = pubDe(parJour, j) || [...g.durees].reverse().map((d) => pubDe(parJour, d)).find(Boolean) || null
+    if (o) setPubN(o.n)
+  }
   async function preparerSerie() {
     if (!prop) return
     const n = ++demande.current
@@ -1472,7 +1579,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
               ) : null}
             </Bloc>
           ) : null}
-          <Bloc titre="Budget pub" aide="Trooper calcule les budgets selon ce qui reste du budget du mois de la boutique. La pub démarre quand le post est publié, sur le compte publicitaire du réseau ; si le post ne part pas, le montant revient au budget.">
+          <Bloc titre="Budget pub" aide={pubs?.grille ? 'Un montant par jour et une durée, en euros payés à Meta, dans le budget pub du mois de la boutique (à part du budget IA). La pub démarre quand le post est publié, sur le compte publicitaire du réseau ; si le post ne part pas, le montant revient au budget.' : 'Trooper calcule les budgets selon ce qui reste du budget du mois de la boutique. La pub démarre quand le post est publié, sur le compte publicitaire du réseau ; si le post ne part pas, le montant revient au budget.'}>
             {errPub ? (
               <span className="fpub__petit is-ko">
                 {errPub}{' '}
@@ -1482,6 +1589,16 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
               </span>
             ) : !pubs ? (
               <span className="muted fpub__petit">Trooper calcule les budgets…</span>
+            ) : pubs.grille ? (
+              <GrillePubVue
+                grille={pubs.grille}
+                choix={choixPub}
+                conseil={raisonPub ? 1 : pubs.conseil}
+                raison={raisonPub}
+                pubDe={pubDe}
+                choisir={choisirPub}
+                habituel={habituel}
+              />
             ) : (
               <>
                 <div className="bp__grille">

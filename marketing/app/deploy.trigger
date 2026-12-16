@@ -42,4 +42,5 @@
 2026-12-12T18:34:52Z Social : les créneaux des promotions de TF Buddy (jours et heures) respectés et écrits au bandeau, l'année d'une date lointaine, le plan du mois (POST /integration/franchise/mois) et le visuel d'événement (Sam, 12/12/2026)
 2026-12-12T19:12:38Z Social : « La sélection » à phrase (phrases du réseau cm_phrases, relue, en tête du texte, « À valider » si du franchisé), jusqu'à quatre produits, la place de deux lignes toujours réservée (Sam, 12/12/2026)
 2026-12-12T19:03:52Z Marketing : le sélecteur des portails à la place de « Retour à l'ERP » (Sam, 12/12/2026)
+2026-12-16T19:21:51Z Social : la grille de la pub (montant par jour × durée, budget du mois) relayée de Troop, option_n en INT ; l'espace boutique choisit montant et durée (Sam, 16/12/2026)
 2026-12-16T19:25:11Z Social : une sélection de deux produits reste à deux (le serveur ne complète que si rien n'est choisi), vu en ligne à Halle (Sam, 16/12/2026)
