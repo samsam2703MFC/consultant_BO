@@ -36,7 +36,7 @@ import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
 import { tplStageLinks } from './DocSettings'
-import GenererDossier, { annexesDe, type PatchFiche } from './GenererDossier'
+import GenererDossier, { annexesDe, verrouDip, type PatchFiche } from './GenererDossier'
 import Appointments from './Appointments'
 import { Indicateurs } from './Dashboard'
 import GuideCenter from './Guide'
@@ -80,7 +80,7 @@ import { VueProvinces } from './VueProvinces'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
-import { lireEtatGuides, type GdEtat } from './api'
+import { lireEtatGuides, lireLegalSuivi, type GdEtat } from './api'
 import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto, type PremierMailEnvoi } from './api'
 import { creerCountdown, lireCountdowns } from './api'
 import Consultants from './Consultants'
@@ -579,9 +579,17 @@ export default function App() {
   const [genBusy, setGenBusy] = useState(false)
   // Génération dans sa fenêtre : un modèle qui a des annexes (le DIP), ou
   // dont une variable reste à saisir — « Générer » ne peut plus échouer en silence.
-  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean; avec?: number[]; initiales?: Record<string, string>; sansDeja?: boolean; express?: boolean; revision?: boolean } | null>(null)
+  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean; avec?: number[]; initiales?: Record<string, string>; sansDeja?: boolean; express?: boolean; revision?: boolean; traductionSeule?: boolean } | null>(null)
   // Légal → Contrats : relit son suivi après chaque génération lancée depuis lui (assistant, avenant).
   const [contratsRev, setContratsRev] = useState(0)
+  // Fiche ouverte : le DIP est-il remis (DIP signé ou scan de remise déposé) ? Alors « Ajouter la traduction NL » n'est plus offert.
+  const nomFiche = wizCand != null ? s.candidates[wizCand]?.name ?? '' : ''
+  const [verrouFiche, setVerrouFiche] = useState<{ nom: string; v: { libelle: string; le: string } | null } | null>(null)
+  useEffect(() => {
+    let vivant = true
+    if (nomFiche) void lireLegalSuivi().then(({ d }) => { if (vivant) setVerrouFiche({ nom: nomFiche, v: verrouDip(d?.pieces?.[nomFiche]) }) })
+    return () => { vivant = false }
+  }, [nomFiche, contratsRev])
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => rubriqueDe(routeSection('parametres') || 'parcours', routeId('parametres')))
@@ -3192,7 +3200,7 @@ export default function App() {
     const t = parCode(d.code)
     if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents → Modèles).`); return }
     const avec = (d.avec ?? []).map(parCode).filter((x): x is DocTemplate => !!x).map((x) => x.id)
-    setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja, express: d.express, revision: d.revision })
+    setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja, express: d.express, revision: d.revision, traductionSeule: d.traductionSeule })
   }
   /** Position de l'étape « Signature » (même règle que `proj_etape_signature`, lib/projets.php). */
   const etapeSignature = useMemo(() => {
@@ -3639,7 +3647,9 @@ export default function App() {
                 .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape'), annexes: annexesDe(t, templates).length }))
                 : []}
               generes={<DocumentsGeneres prospect={w.name} lieu={lieuDuNomDoc(oppDe(w)?.city, w.zone)} templates={templates} titre="Générés pour ce candidat" maj={`${contratsRev}-${genBusy}`}
-                onMettreAJour={(d) => demanderGeneration({ code: 'dip', cand: w.name, etape: d.principal.stageLabel || (s.stages.find((st) => /\bdip\b/i.test(st.name))?.name ?? ''), express: true })} />}
+                onMettreAJour={(d) => demanderGeneration({ code: 'dip', cand: w.name, etape: d.principal.stageLabel || (s.stages.find((st) => /\bdip\b/i.test(st.name))?.name ?? ''), express: true })}
+                /* Seulement quand le verrou est lu ET nul : pas de traduction après la remise (le serveur refuse aussi). */
+                onTraduire={verrouFiche?.nom === w.name && verrouFiche.v === null ? (d) => demanderGeneration({ code: 'dip', cand: w.name, etape: d.principal.stageLabel || (s.stages.find((st) => /\bdip\b/i.test(st.name))?.name ?? ''), express: true, traductionSeule: true }) : undefined} />}
               onGenerer={(id, signer) => {
                 const t = templates.find((x) => x.id === id)
                 if (!t || !wst) return
@@ -5256,20 +5266,23 @@ export default function App() {
           <GenererDossier modele={t} tous={templates} candidats={[]} fixe={c} etapes={s.stages.map((st) => st.name)} etape={genDossier.etape}
             user={user?.name ?? ''} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
             signer={genDossier.signer} avec={(genDossier.avec ?? []).map((id) => templates.find((x) => x.id === id)).filter((x): x is DocTemplate => !!x)}
-            initiales={genDossier.initiales} sansDeja={genDossier.sansDeja} express={genDossier.express} revision={genDossier.revision}
+            initiales={genDossier.initiales} sansDeja={genDossier.sansDeja} express={genDossier.express} revision={genDossier.revision} traductionSeule={genDossier.traductionSeule}
             // Annexe 4 du DIP : le serveur joint l'étude de l'emplacement RATTACHÉ (opp_id).
             etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), pre: !!o.marketPre, full: !!o.marketFull, cert: !!o.marketCert } : null }}
             onClose={() => setGenDossier(null)}
             onConditions={allerConditions}
             onFiche={completerFiche}
             onEmplacement={allerEmplacement}
-            onDone={async (ids) => {
-              const signer = genDossier.signer
+            onDone={async (ids, _prospect, traduits) => {
+              // Une traduction seule ne part jamais à DocuSign : seul le DIP français est envoyé à signer.
+              const signer = genDossier.signer && !genDossier.traductionSeule
               setGenDossier(null)
               setContratsRev((r) => r + 1)
               marquerActivite(c.name)
               const n = ids.length
               const quoi = genDossier.avec?.length ? 'document' : 'annexe'
+              // Avec la traduction : on le dit (signer = FR + NL a part, le message d'envoi DocuSign suit alors).
+              if (traduits && !signer) { showFlash(true, genDossier.traductionSeule ? `Traduction NL générée — ${n} document${n > 1 ? 's' : ''} (${c.name}).` : `DIP FR + traduction NL générés — ${n} document${n > 1 ? 's' : ''} (${c.name}).`); return }
               if (genDossier.express) { showFlash(true, `« ${t.name} » mis à jour avec la fiche de ${c.name}${n > 1 ? ` (${n} documents)` : ''}.`); return }
               if (!signer) { showFlash(true, `« ${t.name} »${n > 1 ? ` et ${n - 1} ${quoi}${n > 2 ? 's' : ''}` : ''} généré${n > 1 ? 's' : ''} pour ${c.name} (onglet Documents).`); return }
               if (!c.email) { showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }

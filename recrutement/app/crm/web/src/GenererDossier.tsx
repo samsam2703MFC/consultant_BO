@@ -281,7 +281,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   traductionSeule?: boolean
   zIndex?: number
   onClose: () => void
-  onDone: (ids: number[], prospect: string) => void
+  /** `traduits` : la traduction NL fait partie des `ids` (FR puis NL, ou NL seul). */
+  onDone: (ids: number[], prospect: string, traduits?: boolean) => void
   /** Une condition du contrat manque ou se modifie : ouvrir Légal → Contrats → Conditions
    *  du contrat sur cette clé (portée « reseau » ou « opp:<id> »). */
   onConditions?: (cle: string, portee: string) => void
@@ -311,6 +312,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [erreurNl, setErreurNl] = useState('')
   /** Documents déjà classés pendant ce geste (FR, puis NL) : fermer en route les rend quand même. */
   const idsClasses = useRef<number[]>([])
+  /** Combien de documents de la traduction NL sont classés (dit à `onDone` si les `ids` en contiennent). */
+  const nbNlClasses = useRef(0)
   /** Le dossier FR de la passe 1 (ordre du PDF) : téléchargé avec le NL en express / version adaptée. */
   const pdfFr = useRef<{ ids: number[]; nom: string } | null>(null)
   /** Les documents sans version néerlandaise : en NL, ils partent en français (dit). */
@@ -912,6 +915,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (busy || bloque || verrou || !prospect.trim() || photosEnLecture) return
     setBusy(true)
     idsClasses.current = []
+    nbNlClasses.current = 0
     pdfFr.current = null
     // Ce qui a été saisi est retenu pour ce candidat (le contrat, plus tard, reprend les mêmes termes).
     // Une variable lue sur la fiche (téléphone…) mais tapée ici parce que la fiche était vide
@@ -1024,11 +1028,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         const restes: number[] = []
         for (const x of ids) if (!(await deleteDocument(x))) restes.push(x)
         idsClasses.current = idsClasses.current.filter((x) => !ids.includes(x) || restes.includes(x))
+        nbNlClasses.current = restes.length
         setBusy(false)
         echecNl(`échec de l’enregistrement de « ${nomModele(d, 'nl')} »${restes.length ? ` (${restes.length} document${restes.length > 1 ? 's' : ''} NL déjà classé${restes.length > 1 ? 's' : ''} n’ont pas pu être retirés : onglet Documents)` : ''}`)
         return
       }
       ids.push(id)
+      nbNlClasses.current += 1
       idsClasses.current = [...idsClasses.current, id]
     }
     const ko: string[] = []
@@ -1051,12 +1057,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       return
     }
     // `onDone` : les ids FR puis NL, dans l'ordre d'enregistrement.
-    onDone(idsClasses.current, prospect)
+    onDone(idsClasses.current, prospect, nbNlClasses.current > 0)
   }
   /** Le bouton « Générer » (et le mode express). DIP : la passe 1 est TOUJOURS en français — un aperçu en NL repasse
    *  d'abord en FR et attend que tout s'y relise ; la traduction seule ne fait que la passe NL. */
   const lancer = () => {
-    if (estDip && traductionSeule) { idsClasses.current = []; pdfFr.current = null; demarrerNl(); return }
+    if (estDip && traductionSeule) { idsClasses.current = []; nbNlClasses.current = 0; pdfFr.current = null; demarrerNl(); return }
     if (estDip && langDoc !== 'fr') { setLangDoc('fr'); setPhase('attente-fr'); return }
     void generer()
   }
@@ -1124,7 +1130,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Fermer en route (FR classé, NL en attente ou en échec) : ce qui est classé l'est, la fiche le relit.
   // tout ce qui suit la passe FR : attente, relecture, enregistrement ou échec du NL
   const frClasseEnRoute = phase !== 'idle' && phase !== 'attente-fr' && idsClasses.current.length > 0
-  const fermer = () => { if (fini) onDone(fini.ids, prospect); else if (frClasseEnRoute) onDone(idsClasses.current, prospect); else onClose() }
+  const fermer = () => { if (fini) onDone(fini.ids, prospect, nbNlClasses.current > 0); else if (frClasseEnRoute) onDone(idsClasses.current, prospect, nbNlClasses.current > 0); else onClose() }
   const imprimerTout = () => {
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
     printAsPdf(avecLieu(`${nomModele(modele, version(modele).lang)}${prospect ? ' — ' + prospect : ''}`, lieuDoc), applyLayout(layout, docs.map(contenu).join(saut), version(modele).lang))

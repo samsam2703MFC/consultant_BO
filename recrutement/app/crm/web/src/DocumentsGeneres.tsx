@@ -119,7 +119,7 @@ export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onC
     setCharge(null)
     if (err) window.alert('PDF impossible : ' + err)
   }
-  const titre = (d: DocItem, i: number) => (i < (dossier.avant ?? 0) ? 'Page de garde' : d.id === dossier.principal.id ? (dossier.tpl?.code === 'dip' ? 'DIP' : 'Document') : dossier.nos[d.id] != null ? `Annexe ${dossier.nos[d.id]}` : d.name.replace(/\s+—\s+[^—]+$/, ''))
+  const titre = (d: DocItem, i: number) => (i < (dossier.avant ?? 0) ? 'Page de garde' : d.id === dossier.principal.id ? (dossier.tpl?.code === 'dip' ? (estTraduction(dossier.principal) ? 'Traduction NL' : 'DIP') : 'Document') : dossier.nos[d.id] != null ? `Annexe ${dossier.nos[d.id]}` : d.name.replace(/\s+—\s+[^—]+$/, ''))
   const courant = docs[Math.min(onglet, docs.length - 1)]
   const nom = nomPdfDossier(dossier, prospect, lieu)
   return (
@@ -162,9 +162,11 @@ export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onC
 /** La liste des documents générés d'un candidat (filtrée par codes de modèle), avec « Lire » et « PDF ».
  *  `maj` relit la liste (après une génération). `onMettreAJour` : « ↻ Mettre à jour » sur le DERNIER DIP
  *  (le régénérer avec la fiche d'aujourd'hui puis le télécharger) — absent quand le DIP est verrouillé. */
-export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre, maj, zIndex, vide, onMettreAJour }: {
+export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre, maj, zIndex, vide, onMettreAJour, onTraduire }: {
   prospect: string; lieu?: string; templates: DocTemplate[]; codes?: string[]; titre?: string; maj?: unknown; zIndex?: number; vide?: string
   onMettreAJour?: (d: DossierGenere) => void
+  /** « Ajouter la traduction NL » : seulement sur le DIP officiel sans traduction — absent quand le DIP est remis. */
+  onTraduire?: (d: DossierGenere) => void
 }) {
   const [docs, setDocs] = useState<DocItem[] | null>(null)
   const [lu, setLu] = useState<DossierGenere | null>(null)
@@ -191,6 +193,7 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
   const montres = tout ? dossiers : dossiers.slice(0, 4)
   // le dernier DIP officiel (français) généré ; une traduction n'est jamais « le dernier DIP »
   const dernierDip = dipOfficiel(dossiers)
+  const sansTraduction = !!dernierDip && !traductionDe(dossiers, dernierDip)
   return (
     <div>
       {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 400, marginBottom: 8 }}>{titre}</div>}
@@ -207,6 +210,10 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
               {onMettreAJour && d === dernierDip && (
                 <button onClick={() => onMettreAJour(d)} style={bouton()}
                   title="Régénérer le DIP et ses annexes avec la fiche d’aujourd’hui (date de naissance, adresse…), puis télécharger le PDF — possible tant que le DIP signé (DocuSign) n’est pas déposé">↻ Mettre à jour</button>
+              )}
+              {onTraduire && d === dernierDip && sansTraduction && (
+                <button onClick={() => onTraduire(d)} style={{ ...bouton(), background: '#fff', border: '1px solid #e6e0d8' }}
+                  title="Génère le dossier en néerlandais, marqué traduction ; le DIP français reste l’officiel">Ajouter la traduction NL</button>
               )}
               <button onClick={() => setLu(d)} style={bouton()}>👁 Lire</button>
               <button disabled={charge === d.principal.id} onClick={async () => {
