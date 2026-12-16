@@ -37,8 +37,29 @@ final class ErpPromotionRepository
     private const LIMIT = 100;
     private const MAX_PAGES = 20;
 
-    public function __construct(private readonly ErpClient $erp = new ErpClient())
+    /** Le client de l'ERP, résolu à la première lecture (`client()`). */
+    private ?ErpClient $erp;
+
+    /**
+     * Sans client reçu : celui du compte réseau (`ErpClient::network()`), soit le compte du module
+     * (MAR_ERP_API_*), soit le compte admin TFBuddy de Social — comme les médias et les catalogues.
+     * Constat du 16/12/2026 : en production, seul celui de Social est là, et /erp-promotions rendait vide.
+     */
+    public function __construct(?ErpClient $erp = null)
     {
+        $this->erp = $erp;
+    }
+
+    /** Le client : celui reçu, sinon celui du compte réseau, sinon un client sans compte (qui n'appelle rien). */
+    private function client(): ErpClient
+    {
+        return $this->erp ??= ErpClient::network() ?? new ErpClient();
+    }
+
+    /** Vrai si un compte est là pour lire les promotions (celui du module ou celui de Social). */
+    public function hasAccount(): bool
+    {
+        return $this->client()->hasAccount();
     }
 
     /**
@@ -52,7 +73,7 @@ final class ErpPromotionRepository
         $rows = [];
 
         for ($page = 1; $page <= self::MAX_PAGES; $page++) {
-            $payload = $this->erp->get($path, ['page' => $page, 'limit' => self::LIMIT]);
+            $payload = $this->client()->get($path, ['page' => $page, 'limit' => self::LIMIT]);
             $items   = ErpClient::rows($payload, ['items']);
             array_push($rows, ...$items);
 
@@ -74,7 +95,7 @@ final class ErpPromotionRepository
                 continue;
             }
 
-            $full = ErpClient::rows($this->erp->get($path . '/' . rawurlencode((string) $row['id'])));
+            $full = ErpClient::rows($this->client()->get($path . '/' . rawurlencode((string) $row['id'])));
             if ($full !== []) {
                 $rows[$i] = array_merge($row, $full[0]);
             }
