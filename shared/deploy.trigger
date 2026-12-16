@@ -735,3 +735,4 @@
 2026-12-16T19:21:51Z Pub des posts en euros payés à Meta : 1 à 5 € par jour × 3, 5 ou 7 jours, 200 € par magasin et par mois, à part du budget IA (dashboard, back office de Troop) (Sam, 16/12/2026)
 2026-12-16T19:24:57Z Portail Commercial : espace insécable avant « % » partout (accords de remise, plafond, tableaux de bord) (Sam, « corrige l'espace avant le % au portail », 16/12/2026)
 2026-12-16T19:36:48Z Fiches produits du webshop : textes FR / NL de 145 autres produits (plan fiches-webshop), descriptions simples tirées des recettes (Sam, 16/12/2026)
+2026-12-16T20:00:10Z Rapports › Mois : le signe des différés du CSV des ventes remis, plus de lien « ancien format » (Sam, 16/12/2026)
