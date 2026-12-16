@@ -1,1 +1,15 @@
-{"mode": "lire", "cherche": "."}
+{
+  "mode": "creer",
+  "campagne": {
+    "name": "Galette des rois",
+    "scope": "RESEAU",
+    "client_target": "b2c",
+    "status_code": "planned",
+    "starts_on": "2027-01-01",
+    "ends_on": "2027-01-15",
+    "cm_say": "Frangipane au beurre, frangipane maison à la poudre d'amande, pâte feuilletée."
+  },
+  "produits": ["Galette Frangipane"],
+  "depuis": 24,
+  "effacer": [24, 25, 23, 22, 21, 20, 19, 18]
+}

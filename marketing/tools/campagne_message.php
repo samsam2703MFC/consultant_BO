@@ -11,12 +11,17 @@ declare(strict_types=1);
  *   {"mode": "lire", "cherche": "galette|rois"}            — les campagnes dont le nom correspond, et leur message ;
  *   {"mode": "ecrire", "id": 24, "dire": "…", "eviter": "…"} — PATCH /campaigns/{id} des seuls champs donnés
  *                                                             (cm_say, cm_avoid), relu avant et après.
+ *   {"mode": "creer", "campagne": {…}, "produits": ["Galette Frangipane"], "depuis": 24, "effacer": [24, …]}
+ *     — crée la campagne (POST /campaigns, toutes les boutiques du Marketing reliées ; les produits de l'offre repris,
+ *     par leur libellé exact, de l'offre de la campagne « depuis », avec leur référence du catalogue), la relit, puis
+ *     SEULEMENT si elle est relue comme demandée, efface les campagnes listées (DELETE /campaigns/{id}, définitif).
+ *     Une campagne du même nom déjà là n'est pas recréée (elle est reprise).
  * Rien d'autre n'est écrit. Sortie 0 : fait ; 1 : refusé ou relu différent ; 2 : rien n'a pu être lu.
  */
 
 $dir = rtrim((string) ($argv[1] ?? '/var/www/consulant_bo'), '/');
 $ordre = json_decode((string) base64_decode((string) ($argv[2] ?? ''), true), true);
-if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
+if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
 
 $index = "$dir/shared/public/api/index.php";
 if (!is_file($index)) { echo "ARRÊT : $index introuvable.\n"; exit(2); }
@@ -56,6 +61,63 @@ if ($ordre['mode'] === 'lire') {
         foreach ($r['corps'] as $c) { if (is_array($c)) { echo '    n° ' . ($c['id'] ?? '?') . ' « ' . $court($c['name'] ?? '', 100) . ' » · ' . ($c['status_code'] ?? '?') . ' · ' . ($c['starts_on'] ?? '') . ' → ' . ($c['ends_on'] ?? '') . "\n"; } }
     }
     exit(0);
+}
+
+if ($ordre['mode'] === 'creer') {
+    $cp = is_array($ordre['campagne'] ?? null) ? $ordre['campagne'] : [];
+    $nom = trim((string) ($cp['name'] ?? ''));
+    if ($nom === '') { echo "ARRÊT : la campagne n'a pas de nom.\n"; exit(2); }
+    $r = marketingAppel('GET', '/campaigns');
+    if ($r['code'] !== 200 || !is_array($r['corps'])) { echo "ARRÊT : liste HTTP {$r['code']}\n"; exit(2); }
+    $deja = null;
+    foreach ($r['corps'] as $c) { if (is_array($c) && mb_strtolower(trim((string) ($c['name'] ?? ''))) === mb_strtolower($nom)) { $deja = (int) $c['id']; } }
+
+    if ($deja === null) {
+        // L'offre : les produits demandés, pris dans l'offre d'une campagne qui les a, avec leur référence du catalogue.
+        $src = marketingAppel('GET', '/campaigns/' . (int) ($ordre['depuis'] ?? 0));
+        $items = [];
+        $dispo = is_array($src['corps']['offer']['items'] ?? null) ? $src['corps']['offer']['items'] : [];
+        foreach ((array) ($ordre['produits'] ?? []) as $p) {
+            $trouve = null;
+            foreach ($dispo as $i) { if (is_array($i) && mb_strtolower(trim((string) ($i['label'] ?? ''))) === mb_strtolower(trim((string) $p))) { $trouve = $i; break; } }
+            if ($trouve === null) { echo "ARRÊT : « $p » n'est pas dans l'offre de la campagne n° " . (int) ($ordre['depuis'] ?? 0) . ".\n"; exit(2); }
+            $items[] = ['label' => (string) $trouve['label'], 'offer_item_id' => (int) ($trouve['offer_item_id'] ?? 0) ?: null];
+            echo '  produit : « ' . $trouve['label'] . ' » · référence ' . ($trouve['offer_item_id'] ?? '—') . "\n";
+        }
+        $d = marketingAppel('GET', '/campaigns/' . (int) ($ordre['depuis'] ?? 0) . '/draft');
+        foreach (['type_id', 'tone'] as $k) { if (!array_key_exists($k, $cp) && is_array($d['corps']) && ($d['corps'][$k] ?? null) !== null) { $cp[$k] = $d['corps'][$k]; } }
+        // Toutes les boutiques du Marketing qui sont des magasins de l'ERP.
+        $sh = marketingAppel('GET', '/shops');
+        $ids = [];
+        foreach ((array) ($sh['corps'] ?? []) as $s) { if (is_array($s) && preg_match('/^erp-\d+$/', (string) ($s['code'] ?? ''))) { $ids[] = (int) $s['id']; echo '  boutique : ' . ($s['name'] ?? '?') . ' (' . $s['code'] . ")\n"; } }
+        if ($ids === []) { echo "ARRÊT : aucune boutique lue au Marketing (HTTP {$sh['code']}).\n"; exit(2); }
+        $cp['shop_ids'] = $ids;
+        if ($items !== []) { $cp['offer'] = ['title' => $nom, 'items' => $items]; }
+        $c = marketingAppel('POST', '/campaigns', $cp);
+        echo "\n== POST /campaigns : HTTP {$c['code']} " . ($c['erreur'] ?? '') . ' ' . json_encode($c['corps'], JSON_UNESCAPED_UNICODE) . " ==\n";
+        $deja = (int) ($c['corps']['inserted_id'] ?? 0);
+        if ($deja <= 0) { echo "ARRÊT : la campagne n'est pas créée ; rien n'est effacé.\n"; exit(1); }
+    } else {
+        echo "La campagne « $nom » existe déjà : n° $deja (reprise, pas recréée).\n";
+    }
+    echo "\n== La campagne ==\n";
+    $f = $fiche($deja);
+    $bon = $f !== null && ($f['starts_on'] ?? '') === ($cp['starts_on'] ?? '') && ($f['ends_on'] ?? '') === ($cp['ends_on'] ?? '')
+        && $court($f['cm_say'] ?? '') === $court($cp['cm_say'] ?? '') && ($f['status_code'] ?? '') === ($cp['status_code'] ?? '');
+    if (!$bon) { echo "\n✗ La campagne n'est pas relue comme demandée : rien n'est effacé.\n"; exit(1); }
+    echo "\n== Effacer ==\n";
+    $ok = true;
+    foreach ((array) ($ordre['effacer'] ?? []) as $x) {
+        $x = (int) $x;
+        if ($x <= 0 || $x === $deja) { continue; }
+        $e = marketingAppel('DELETE', '/campaigns/' . $x);
+        echo "  n° $x : HTTP {$e['code']} " . ($e['erreur'] ?? '') . ' ' . json_encode($e['corps'], JSON_UNESCAPED_UNICODE) . "\n";
+        if ($e['code'] < 200 || $e['code'] >= 300) { $ok = false; }
+    }
+    $r = marketingAppel('GET', '/campaigns');
+    echo "\n== Reste au Marketing ==\n";
+    foreach ((array) $r['corps'] as $c) { if (is_array($c)) { echo '  n° ' . $c['id'] . ' « ' . $c['name'] . ' » · ' . $c['status_code'] . ' · ' . $c['starts_on'] . ' → ' . $c['ends_on'] . "\n"; } }
+    exit($ok ? 0 : 1);
 }
 
 $id = (int) ($ordre['id'] ?? 0);
