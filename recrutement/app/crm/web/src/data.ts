@@ -188,6 +188,8 @@ export type Candidate = {
   /** Ses réponses au questionnaire ouvertes par l'équipe ('' = jamais ; serveur,
    *  lecture seule — POST /forms/lu) : un questionnaire rempli avant n'est plus « à lire ». */
   questLuAt?: string
+  /** Passé au Suivi franchisé du cockpit le ('' = pas encore ; serveur, lecture seule — plan 4). */
+  suiviFranchiseLe?: string
   /** Dernier SMS jamais remis sur son téléphone (accusé de l'opérateur ; serveur, lecture seule). */
   smsNonDelivre?: { statut: string; at: string; to: string } | null
   autoArchived?: boolean

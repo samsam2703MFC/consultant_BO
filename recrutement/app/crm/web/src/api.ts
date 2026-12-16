@@ -1424,6 +1424,8 @@ export type AiSettings = {
   /** Connexion Meta commune (table erp_cles) — jamais un secret. */
   /** Adresse du portail de formation (module Formation du Cockpit). */
   portailFormation?: string
+  /** Suivi franchisé (plan 4) : la bascule vers le cockpit est-elle faite, et l'adresse de sa page. */
+  suiviFranchise?: { actif: boolean; page: string }
   /** Les portails du siège (12/12/2026) : la liste déroulante en tête du rail (Portails.tsx). */
   portails?: { cle: string; nom: string; role: string; url: string | null }[]
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
@@ -2069,6 +2071,37 @@ export async function lireTfbuddy(force = false): Promise<TfbReferentiel | null>
     if (!r.ok) return null
     const d = await r.json().catch(() => null)
     return d && typeof d === 'object' ? { ...d, competences: d.competences ?? [], formations: d.formations ?? [] } : null
+  } catch { return null }
+}
+
+/** Suivi franchisé (plan 4) : la bascule du CRM vers le cockpit et l'état du cockpit (GET integration/etat). */
+export type EtatSuivi = { actif: boolean; cockpit: { joignable: boolean; actif: boolean; migration: boolean } }
+/** null = lecture impossible. */
+export async function lireEtatSuivi(): Promise<EtatSuivi | null> {
+  try {
+    const r = await apiFetch('/suivi-franchise/etat')
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' && d.cockpit ? { actif: !!d.actif, cockpit: { joignable: !!d.cockpit.joignable, actif: !!d.cockpit.actif, migration: !!d.cockpit.migration } } : null
+  } catch { return null }
+}
+/** Bascule (administrateur). Refusée (`cockpit`) tant que le cockpit n'est pas allumé et migré : `message` dit pourquoi. */
+export async function basculerSuivi(actif: boolean): Promise<{ ok: true; actif: boolean } | { ok: false; error: string; message?: string }> {
+  try {
+    const r = await apiFetch('/suivi-franchise/bascule', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actif }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true, actif: !!d.actif }
+    return { ok: false, error: String(d?.error || 'http_' + r.status), message: typeof d?.message === 'string' ? d.message : undefined }
+  } catch { return { ok: false, error: 'reseau' } }
+}
+/** Lien signé (5 minutes) vers le dossier d'une fiche au Suivi franchisé ; candId 0 = la page des dossiers.
+ *  null = pas encore passé (`pas_passe`) ou lecture impossible. */
+export async function lienSuivi(candId: number): Promise<string | null> {
+  try {
+    const r = await apiFetch('/suivi-franchise/lien?cand=' + encodeURIComponent(String(candId)))
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return typeof d?.url === 'string' && d.url ? d.url : null
   } catch { return null }
 }
 

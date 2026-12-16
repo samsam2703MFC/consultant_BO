@@ -4157,6 +4157,11 @@ function settings_public(): array
         // Le portail de formation (client, 6 nov. 2026 : Guides, Manuel du réseau et Tablettes sortent du CRM) :
         // aujourd'hui le module Formation du Cockpit, demain le portail `formations/` (docs/PORTAILS.md du Cockpit).
         'portailFormation' => (function () { try { require_once __DIR__ . '/lib/manuel.php'; return mo_guide_base(); } catch (Throwable $e) { return ''; } })(),
+        // Suivi franchisé (plan 4) : la bascule vers le cockpit (réglage sf_apps_cockpit) et l'adresse de sa page.
+        'suiviFranchise' => (function () {
+            try { require_once __DIR__ . '/lib/sf_cockpit.php'; return ['actif' => sf_bascule_active(), 'page' => sf_page_cockpit()]; }
+            catch (Throwable $e) { return ['actif' => false, 'page' => '']; }
+        })(),
         // Les portails du siège (12/12/2026) : la liste déroulante en tête du rail (Portails.tsx).
         'portails'         => (function () {
             try { require_once __DIR__ . '/lib/newsletters.php'; $c = nl_cockpit_base(); } catch (Throwable $e) { $c = ''; }
@@ -9366,6 +9371,9 @@ function ensure_crm_marketing_schema(): void
         // membre de l'équipe a ouvert ses réponses. Un questionnaire rempli
         // AVANT cette date n'est plus « à lire ». Serveur seul (POST /forms/lu).
         'quest_lu_le'    => 'ADD COLUMN quest_lu_le DATETIME NULL',
+        // Passé au Suivi franchisé du cockpit (plan 4, lib/sf_cockpit.php) : la date du premier passage de relais
+        // réussi. Serveur seul, jamais dans write_state ; lu en `suiviFranchiseLe`.
+        'suivi_franchise_le' => 'ADD COLUMN suivi_franchise_le DATETIME NULL',
     ];
     crm_colonnes_garanties('crm_candidates', $cols);
     if (setting('idx_cand_opp') !== '1') {
@@ -15944,6 +15952,13 @@ try {
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
     }
 
+    /* --- Suivi franchisé (plan 4, lib/sf_cockpit.php) : état de la bascule, interrupteur (administrateur), lien signé --- */
+    if (str_starts_with($path, '/suivi-franchise/')) {
+        require_once __DIR__ . '/lib/sf_cockpit.php';
+        $r = sf_suivi_route($method, $path, crm_current_user() ?? [], $_GET, $method === 'PUT' ? body() : []);
+        if ($r !== null) { $c = (int) ($r['_code'] ?? 200); unset($r['_code']); out($r, $c); }
+    }
+
     /* --- Développement → Countdown d'ouverture (projets signés, modèle, accès de l'app) --- */
     if (str_starts_with($path, '/countdown')) {
         require_once __DIR__ . '/lib/countdown.php';
@@ -18317,6 +18332,8 @@ function read_state(): array
             'reactiveMotif'  => (string) ($c['reactive_motif'] ?? ''),
             // Réponses au questionnaire ouvertes par l'équipe ('' = jamais) — lu, jamais écrit (POST /forms/lu).
             'questLuAt'      => (string) ($c['quest_lu_le'] ?? ''),
+            // Passé au Suivi franchisé du cockpit le ('' = pas encore) — lu, jamais écrit (lib/sf_cockpit.php).
+            'suiviFranchiseLe' => (string) ($c['suivi_franchise_le'] ?? ''),
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
             'fvAppels'       => $fvAppels[(string) $c['name']] ?? null,
