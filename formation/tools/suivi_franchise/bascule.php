@@ -13,7 +13,8 @@ declare(strict_types=1);
  *                       posés aujourd'hui (par sorte : j7, j1, matin, retard) ;
  *   reprise-simulation  sf_reprise(false) + sf_reprise_fichiers(false) : le bilan, rien n'est écrit ;
  *   reprise             la même chose en écrivant (le drapeau sf.reprise_2026_12 n'est posé que sans erreur) ;
- *   allumer             sf_activer() (sf.actif = '1'), refusé tant que la reprise n'a jamais abouti sans erreur ; puis l'état ;
+ *   allumer             sf_activer() (sf.actif = '1'), refusé (et dit pourquoi) sans les deux drapeaux de la reprise
+ *                       (reprise, fichiers) ET leurs deux derniers bilans sans erreur ; puis l'état ;
  *   eteindre            sf.actif = '0' ; puis l'état.
  * Un mode inconnu ne fait rien. Jamais une donnée personnelle dans la sortie (des nombres et des états : pas un nom,
  * pas une adresse ; une erreur n'est dite que par son code SQLSTATE). Sortie 0 = fait ; 1 = refusé ou en erreur ;
@@ -60,6 +61,25 @@ function sfBasculeBilan(array $b, string $retrait = '  '): void
     echo $retrait . 'erreurs : ' . count($err) . ($err ? ' (' . implode(' · ', array_map(fn ($e) => sfBasculeErreur((string) $e), $err)) . ')' : '') . "\n";
 }
 
+/**
+ * Ce qui manque pour allumer (vide = rien) : les DEUX drapeaux (reprise, reprise des fichiers) ET les DEUX DERNIERS bilans
+ * sans erreur. Une reprise ratée ne retire jamais un drapeau posé par un succès plus ancien (sf_reprise_fin) : seul le
+ * dernier bilan dit si la dernière reprise a abouti.
+ */
+function sfBasculeManqueReprise(): array
+{
+    $manque = [];
+    foreach (['reprise_2026_12' => 'la reprise', 'reprise_fichiers_2026_12' => 'la reprise des fichiers'] as $cle => $nom) {
+        if (SuiviFranchise\setting($cle) === null) { $manque[] = "drapeau sf.$cle absent ($nom n’a jamais abouti sans erreur)"; }
+        $bilan = json_decode((string) SuiviFranchise\setting($cle . '_bilan'), true);
+        if (!is_array($bilan)) { $manque[] = "dernier bilan sf.{$cle}_bilan absent ou illisible"; }
+        elseif (($bilan['erreurs'] ?? null) !== []) {
+            $manque[] = "dernier bilan sf.{$cle}_bilan en erreur (" . (is_array($bilan['erreurs'] ?? null) ? count($bilan['erreurs']) : '?') . ' erreur(s) : ' . ($cle === 'reprise_2026_12' ? 'la dernière reprise' : 'la dernière reprise des fichiers') . ' a échoué)';
+        }
+    }
+    return $manque;
+}
+
 /** L'état du Suivi franchisé, en lecture seule. */
 function sfBasculeEtat(): void
 {
@@ -70,8 +90,10 @@ function sfBasculeEtat(): void
         . (erpCle('sf_vapid_public') !== '' && erpCle('sf_vapid_private') !== '' ? 'présentes' : 'ABSENTES (la reprise les recopie du CRM)') . "\n";
     foreach (['reprise_2026_12' => 'reprise', 'reprise_fichiers_2026_12' => 'reprise des fichiers'] as $cle => $nom) {
         $fait = SuiviFranchise\setting($cle);
-        echo "  $nom : " . ($fait !== null ? 'faite sans erreur le ' . $fait : 'jamais faite sans erreur') . "\n";
         $bilan = json_decode((string) SuiviFranchise\setting($cle . '_bilan'), true);
+        $rate = is_array($bilan) && ($bilan['erreurs'] ?? null) !== [];
+        echo "  $nom : " . ($fait !== null ? 'faite sans erreur le ' . $fait : 'jamais faite sans erreur')
+            . ($rate ? ' — la DERNIÈRE a échoué (allumer refusé)' : '') . "\n";
         if (is_array($bilan)) { echo "    dernier bilan :\n"; sfBasculeBilan($bilan, '      '); }
     }
     try {
@@ -111,8 +133,9 @@ if ($mode === 'reprise-simulation' || $mode === 'reprise') {
     $code = ($b['erreurs'] ?? []) === [] && ($f['erreurs'] ?? []) === [] ? 0 : 1;
     if ($ecrire) { echo $code === 0 ? "Reprise faite sans erreur.\n" : "Reprise en erreur : le drapeau n’est pas posé, ne pas allumer.\n"; }
 } elseif ($mode === 'allumer') {
-    if (SuiviFranchise\setting('reprise_2026_12') === null) {
-        echo "Refusé : la reprise n’a jamais abouti sans erreur (drapeau sf.reprise_2026_12 absent). Lancez le mode « reprise » d’abord. Rien n’est allumé.\n";
+    $manque = sfBasculeManqueReprise();
+    if ($manque !== []) {
+        echo "Refusé, rien n’est allumé : " . implode(' ; ', $manque) . ". Lancez le mode « reprise » jusqu’à un bilan sans erreur.\n";
         $code = 1;
     } else {
         $r = SuiviFranchise\sf_activer();

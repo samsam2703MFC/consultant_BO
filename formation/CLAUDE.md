@@ -96,8 +96,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `/var/www/consulant_bo`). Modes : `etat` (défaut, lecture seule : `sf.actif`, migration 008, clés VAPID, bilan de la
   dernière reprise en nombres, dossiers par statut, passes quotidiennes du cockpit et rappels posés aujourd'hui) ·
   `reprise-simulation` (`sf_reprise(false)` + `sf_reprise_fichiers(false)`) · `reprise` (les mêmes en écrivant) ·
-  `allumer` (`sf_activer()`, refusé tant que le drapeau `sf.reprise_2026_12` manque — la reprise n'a jamais abouti sans
-  erreur —, puis l'état relu) · `eteindre` (`sf.actif` = '0', puis l'état). Le script refuse de tourner hors CLI, un mode
+  `allumer` (`sf_activer()`, refusé — et il dit ce qui manque — sans les deux drapeaux `sf.reprise_2026_12` et
+  `sf.reprise_fichiers_2026_12` ET les deux DERNIERS bilans (`…_bilan`) sans erreur : une reprise ratée ne retire pas le
+  drapeau d'un succès plus ancien ; puis l'état relu) · `eteindre` (`sf.actif` = '0', puis l'état). Le script refuse de tourner hors CLI, un mode
   inconnu ne fait rien (sortie 2), un refus ou une erreur sort en 1 ; la sortie n'a que des nombres et des états (une
   erreur par son code SQLSTATE, jamais son texte, qui peut porter une valeur de ligne). Ordre et contrôles :
   `docs/BASCULE-SUIVI-FRANCHISE.md`.

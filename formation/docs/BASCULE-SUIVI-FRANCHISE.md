@@ -133,8 +133,10 @@ gh run view --log "$(gh run list --workflow suivi-franchise-bascule.yml --limit 
    ```
 
    Attendu : `Allumé : sf.actif = 1.` et l'état relu (`sf.actif : 1 (allumé)`), puis
-   `{"error":"acces","message":"Saisissez votre code PIN."} 401`. Refus (en rouge, rien n'est allumé) : `la reprise n'a
-   jamais abouti sans erreur` = l'étape 1 n'a pas abouti ; `Refusé par sf_activer : il manque vapid` = la paire de clés des
+   `{"error":"acces","message":"Saisissez votre code PIN."} 401`. Refus (en rouge, rien n'est allumé, la raison nommée) : un
+   drapeau de reprise absent ou le DERNIER bilan de la reprise (ou des fichiers) en erreur = l'étape 1 n'a pas abouti la
+   dernière fois (une reprise ratée ne retire pas le drapeau d'un succès plus ancien : relancez `reprise` jusqu'à un bilan
+   sans erreur) ; `Refusé par sf_activer : il manque vapid` = la paire de clés des
    notifications manque (la reprise la recopie du CRM).
 
 3. **Basculer le CRM.** Connecté au CRM comme administrateur : Paramètres › Connexions › Données du réseau › Suivi
