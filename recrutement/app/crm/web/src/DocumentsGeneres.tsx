@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { estPageGarde, getDocument, listDocuments, rangAnnexe, telechargerPdf, type DocItem, type DocTemplate } from './api'
 import { FitPreview, printAsPdf } from './Documents'
 import { avecLieu } from './data'
+import { dipOfficiel, estTraduction, memeVersion, traductionDe } from './dipTraduction'
 
 /* Les documents GÉNÉRÉS pour un candidat, à lire et imprimer là où on les fabrique
  * (client, 31 oct. 2026 : « où je peux lire ou avoir le DIP une fois généré ? » — il ne se
@@ -34,12 +35,13 @@ export function dossiersDe(docs: DocItem[], templates: DocTemplate[]): DossierGe
   const dossiers = new Map<number, DossierGenere>(principaux.map((p) => [p.id, { principal: p, annexes: [], tpl: p.templateId != null ? tpl.get(p.templateId) ?? null : null, nos: {} }]))
   const seules: DocItem[] = []
   // Chaque annexe rejoint le document principal de son modèle généré JUSTE AVANT elle (même
-  // étape, dix minutes au plus) : deux DIP générés coup sur coup gardent chacun les leurs.
+  // étape, dix minutes au plus, même langue et même marque traduction : le DIP FR et sa traduction NL
+  // gardent chacun leurs annexes) : deux DIP générés coup sur coup gardent chacun les leurs.
   for (const a of generes) {
     const pid = parent(a)
     if (!pid) continue
     const ta = temps(a.createdAt)
-    const cands = principaux.filter((p) => p.templateId === pid && (p.stageLabel ?? '') === (a.stageLabel ?? '') && Math.abs(ta - temps(p.createdAt)) <= 600_000)
+    const cands = principaux.filter((p) => p.templateId === pid && (p.stageLabel ?? '') === (a.stageLabel ?? '') && memeVersion(p, a) && Math.abs(ta - temps(p.createdAt)) <= 600_000)
     const avant = cands.filter((p) => temps(p.createdAt) <= ta + 1000).sort((x, y) => temps(y.createdAt) - temps(x.createdAt) || y.id - x.id)[0]
     const proche = avant ?? cands.sort((x, y) => Math.abs(ta - temps(x.createdAt)) - Math.abs(ta - temps(y.createdAt)))[0]
     const d = proche ? dossiers.get(proche.id) : undefined
@@ -60,7 +62,7 @@ export function dossiersDe(docs: DocItem[], templates: DocTemplate[]): DossierGe
 const nomDossier = (d: DossierGenere, prospect = '') => {
   const t = d.tpl
   const i = prospect ? d.principal.name.lastIndexOf(` — ${prospect}`) : -1
-  const nom = t?.code === 'dip' ? 'DIP' : i > 0 ? d.principal.name.slice(0, i) : d.principal.name.replace(/\s+—\s+[^—]+$/, '')
+  const nom = t?.code === 'dip' ? (estTraduction(d.principal) ? 'Traduction NL' : 'DIP') : i > 0 ? d.principal.name.slice(0, i) : d.principal.name.replace(/\s+—\s+[^—]+$/, '')
   return d.annexes.length ? `${nom} + ${d.annexes.length} annexe${d.annexes.length > 1 ? 's' : ''}` : nom
 }
 /** La localisation écrite dans le nom du document (« … — Claire Test — Tubize »), '' pour un ancien. */
@@ -176,13 +178,19 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
   }, [prospect, maj])
   const dossiers = useMemo(() => {
     const l = dossiersDe(docs ?? [], templates)
-    return codes ? l.filter((d) => d.tpl?.code && codes.includes(d.tpl.code)) : l
+    const f = codes ? l.filter((d) => d.tpl?.code && codes.includes(d.tpl.code)) : l
+    // La traduction NL du dernier DIP officiel se range juste sous lui.
+    const fr = dipOfficiel(f), nl = fr ? traductionDe(f, fr) : null
+    if (!fr || !nl) return f
+    const reste = f.filter((d) => d !== nl)
+    reste.splice(reste.indexOf(fr) + 1, 0, nl)
+    return reste
   }, [docs, templates, codes])
   if (docs === null) return null
   if (!dossiers.length) return vide ? <div style={{ fontSize: 12.5, color: MUT }}>{vide}</div> : null
   const montres = tout ? dossiers : dossiers.slice(0, 4)
-  // le dernier DIP généré (la liste va du plus récent au plus ancien)
-  const dernierDip = dossiers.find((d) => d.tpl?.code === 'dip')
+  // le dernier DIP officiel (français) généré ; une traduction n'est jamais « le dernier DIP »
+  const dernierDip = dipOfficiel(dossiers)
   return (
     <div>
       {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 400, marginBottom: 8 }}>{titre}</div>}
