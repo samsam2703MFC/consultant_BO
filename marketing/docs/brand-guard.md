@@ -21,6 +21,13 @@ Meta : le module ne publie ni ne supprime jamais rien.
 Le contrôle « avant » est aussi appelé automatiquement par `POST /facebook/posts`
 et `POST /facebook/posts/{id}/controle` (le module de demandes existant).
 
+**La charte** est, depuis le 16/12/2026, la charte de communication du réseau v1 (29 règles, `bgCharte()`, détail et
+décisions dans `marketing/docs/charte-communication.md`) ; la charte de démonstration (`bgCharteDemo`) ne sert plus qu'à
+reconnaître, une fois, une base qui la porte encore (`bgCharteMonter`). **Le community manager du dashboard** fait juger
+chaque texte qu'il écrit pour le message d'un magasin (`bgControler(…, mecanique: false)` : la charte seule, ses faits sont
+vérifiés au serveur avant), depuis `panel/src/assistant_annonce.php` : conforme, le post peut se programmer ; à corriger,
+Trooper le réécrit une fois avec les écarts ; bloqué, il ne part pas. Personne au siège n'arbitre.
+
 ## Secrets — config.php ou variables d'environnement, jamais la base
 
 Le plus simple sur le serveur : le bloc `meta` de `shared/config/config.php` (hors

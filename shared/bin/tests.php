@@ -155,7 +155,7 @@ verifie('sans pièce jointe : full_picture', $p['images'] === ['https://cdn/full
 
 // --- 6. la charte : version et texte -------------------------------------------------------
 echo "Charte\n";
-$regles = array_map(static fn ($r) => ['code' => $r[0], 'famille' => $r[1], 'libelle' => $r[2], 'description' => $r[3], 'gravite' => $r[4], 'actif' => true], bgCharteDemo());
+$regles = array_map(static fn ($r) => ['code' => $r[0], 'famille' => $r[1], 'libelle' => $r[2], 'description' => $r[3], 'gravite' => $r[4], 'actif' => true], bgCharte());
 $v1 = bgCharteVersion($regles);
 $regles2 = $regles; $regles2[0]['gravite'] = 'bloquant';
 verifie('la version change quand une règle change', $v1 !== bgCharteVersion($regles2) && strlen($v1) === 12);
@@ -163,8 +163,27 @@ verifie('la version ne dépend pas de l’ordre des champs inertes', $v1 === bgC
 $sys = bgSystem($regles);
 verifie('le prompt cite chaque code de règle', !array_filter($regles, static fn ($r) => !str_contains($sys, '[' . $r['code'] . ']')));
 verifie('le prompt porte la règle de décision', str_contains($sys, 'bloque') && str_contains($sys, 'a_corriger'));
-verifie('la charte de démo a des bloquants, des majeurs et des mineurs',
+verifie('la charte a des bloquants, des majeurs et des mineurs',
     count(array_unique(array_column($regles, 'gravite'))) === 3);
+verifie('la charte de communication v1 : 29 règles, codes uniques', count($regles) === 29
+    && count(array_unique(array_column($regles, 'code'))) === 29);
+verifie('la charte v1 : ni hashtag demandé, le vouvoiement, la concurrence bloquante',
+    !str_contains(json_encode(bgCharte(), JSON_UNESCAPED_UNICODE), '#latelierby')
+    && in_array('voix-vous', array_column($regles, 'code'), true)
+    && array_column($regles, 'gravite', 'code')['message-concurrence'] === 'bloquant');
+// Le passage de la démonstration à la v1 : une règle réécrite reste à qui l'a réécrite.
+$demoL = array_map(static fn ($r) => ['code' => $r[0], 'famille' => $r[1], 'libelle' => $r[2], 'description' => $r[3], 'gravite' => $r[4], 'actif' => 1, 'rang' => 0], bgCharteDemo());
+foreach ($demoL as $i => $l) { if ($l['code'] === 'marque-logo') { $demoL[$i]['description'] = 'Notre logo, réécrit.'; } }
+$plan = bgChartePlan($demoL);
+$codesMaj = array_column($plan['maj'], 0);
+verifie('v1 : une règle de la démo inchangée se met à jour', in_array('marque-nom', $codesMaj, true), json_encode($codesMaj));
+verifie('v1 : une règle réécrite est gardée', !in_array('marque-logo', $codesMaj, true) && in_array('marque-logo', $plan['gardees'], true));
+verifie('v1 : le hashtag et l’orthographe de la démo s’éteignent',
+    in_array('redac-hashtag', $plan['eteindre'], true) && in_array('redac-ortho', $plan['eteindre'], true), json_encode($plan['eteindre']));
+verifie('v1 : les règles nouvelles s’ajoutent', in_array('voix-vous', array_column($plan['ajout'], 0), true)
+    && count($plan['maj']) + count($plan['ajout']) + 1 === 29);
+verifie('v1 : sur une base déjà passée, rien ne bouge', ($p2 = bgChartePlan(array_map(static fn ($r) => ['code' => $r[0], 'famille' => $r[1],
+    'libelle' => $r[2], 'description' => $r[3], 'gravite' => $r[4], 'actif' => 1, 'rang' => 0], bgCharte())))['ajout'] === [] && $p2['eteindre'] === []);
 
 // --- 7. le calendrier du cron ---------------------------------------------------------------
 echo "Calendrier du cron\n";

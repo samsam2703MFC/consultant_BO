@@ -1120,6 +1120,35 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     **Vu en ligne à Halle** (16/12/2026, Sam : « Vérifie en ligne sur Halle avec un vrai post ») : aperçus rendus sur le serveur,
     rien de programmé (`.github/workflows/sonde-phrase-selection.yml`, `marketing/app/api/social/bin/sonde_phrase_selection.php`,
     les visuels en artefact). Le Marketing ne complète une sélection que si le franchisé n'a choisi aucun autre produit.
+  - **Le message du magasin, écrit par Trooper dans le cadre** (16/12/2026, Sam : « je dois pouvoir donner au community
+    manager le message à faire passer, et il doit vérifier si c'est dans le cadre », « pas d'arbitrage, faire seulement
+    tourner le moteur IA » contre la charte du réseau, puis « Valider et coder » ; maquette `docs/maquettes/cm-message-cadre`,
+    voie 1 ; la voie 4, le message de la campagne, n'est pas codée) : `src/assistant_annonce.php` (préfixe `agn`).
+    - Le community manager remplit `message` (ajouté à la FIN d'`amSchema`, consigne dans `agtCadre` : les mots du
+      franchisé, sans rien ajouter ni juger ; un autre agent : vide). `agnAnnonce` le rend sous `annonce {message}` (et
+      retire alors les `posts` de la réponse) ; un nombre qui n'est pas dans la question fait reprendre la question telle
+      quelle (`agnMessage`).
+    - `POST /assistant/magasin/annonce {shop, question, choix?}` : la question GARDÉE est relue (rien du navigateur) ; le
+      cadre se lit au Marketing (`/integration/franchise/annonces`, `etape: cadre`), Troop relit le message contre les
+      données et l'écrit (op `annonce`, `trooper/src/annonces_boutique.php`) ; si le texte est complet, la charte du réseau
+      le relit (Brand Guard, `bgControler`, verdict gardé `avant` avec la version de la charte) : « à corriger », Trooper
+      réécrit UNE fois avec les écarts et c'est relu ; bloquant ou encore hors charte : pas programmable ; le moteur hors
+      Claude : « non relu », pas programmable. Personne au siège n'arbitre. Puis l'aperçu du Marketing (`etape: apercu`,
+      le visuel 4:5 ; sans produit : pas de visuel, pas de post). Gardé avec la question (`panel_aia_question.annonce`,
+      `annonce_le`, `annonce_res`, ajoutées au premier appel) : jamais payé deux fois, réservé pendant l'écriture (409,
+      repris après 6 min). Les choix : le RANG d'une option gardée (`choix {cle: rang}`), jamais un texte.
+    - `POST /assistant/magasin/annonce/programmer {shop, question, jour}` : le clic du franchisé ; seulement « conforme »,
+      complet et avec visuel ; le Marketing (`etape: programmer`, clé `annonce:<n°>`) reçoit les seuls textes des langues
+      de la Page, et relit tout (il fait foi). Gardé dans `annonce_prog`, `annonce_prog_le` ; sans réponse : 504 « issue
+      incertaine », la réservation reste.
+    - L'écran (`iaAnnonce*`, `iaAnn*` de `dashboard.js`, `.ia-ann-*` de `dashboard.css`) sous la réponse : « Ton message,
+      vérifié » (Oui en vert, À choisir en or avec ses options, Hors du cadre en bordeaux), le post (visuel, « Texte écrit
+      par Trooper · néerlandais, la langue de la Page », « En français (pour vous relire) »), « Relu contre la charte du
+      réseau · version … » (Réécrit en or, Conforme en vert, Bloquant en bordeaux), le calendrier des posts, « Programmer
+      ce post ». Au téléphone : « à l'ordinateur ». Au budget IA du mois (Troop) ; la relecture de Brand Guard est payée
+      par la clé Anthropic du cockpit, pas comptée au magasin. Une conversation rouverte de l'historique ne remontre pas
+      le bloc. Tests : `php panel/bin/tests_assistant_annonce.php`. Pas encore vu en ligne : le vrai Troop, le vrai
+      Marketing, Meta.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.

@@ -372,6 +372,16 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `rendre_affiche`), trois essais. La même affiche et les mêmes langues : la composition gardée, sans repayer (`deja`).
   Action `affiche_post` ; le PNG par `affiche_fichier` avec `f=post`. Le post n'est jamais programmé par Troop : le
   dashboard le remet au Marketing au clic du franchisé (`panel/CLAUDE.md`). Faux Claude : « le faiseur de POSTS D'AFFICHE ».
+- **Le message d'un magasin** (16/12/2026, Sam : « il faut permettre à Trooper d'écrire le message que le franchisé veut
+  donner », puis « Valider et coder » ; maquette `panel/docs/maquettes/cm-message-cadre`) : `src/annonces_boutique.php`, op
+  `annonce {client, boutique: {id, nom, ville}, langues, message, faits, choix?, corriger?}` de `api/boutique.php`, appelée par
+  le dashboard (`panel/src/assistant_annonce.php`). Troop RELIT le message contre les faits que le Marketing a lus (promotions,
+  catalogue et prix de TF Buddy, campagnes du réseau, fiche du magasin) : chaque chose dite est `ok`, `magasin` (« chez
+  nous »), `choisir` (deux ou trois options) ou `hors` (pas écrite), puis il écrit titre, bandeau et textes (rôle
+  `btq_annonce`, outil de fin `rendre_annonce`). Le serveur refuse un montant, un nombre, un lien, un @, un #, un produit ou
+  une promotion hors des faits (`tr_btqn_valider`), trois essais (502 ensuite). `corriger {textes, ecarts}` : la réécriture
+  demandée par la charte du réseau (Brand Guard), une fois. Au budget du mois de la boutique (« posts écrits »), 402 sans
+  appel à Claude quand il est épuisé. Rien n'est programmé ni publié ici. Test : `php trooper/tests/boutiques.php`.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

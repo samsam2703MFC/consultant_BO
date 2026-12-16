@@ -46,6 +46,7 @@ require_once __DIR__ . '/coach_objectifs.php';
 require_once __DIR__ . '/assistant_agents.php';
 require_once __DIR__ . '/assistant_rapports.php';   // le rapport propre au magasin de quatre agents, lu au clic (05/12/2026)
 require_once __DIR__ . '/assistant_posts.php';      // le community manager prépare et programme des posts, par le Marketing (09/12/2026)
+require_once __DIR__ . '/assistant_annonce.php';    // le message du magasin, écrit par Trooper et relu par la charte du réseau (16/12/2026)
 // Le stock théorique des matières et les commandes à réceptionner, pour l'acheteur (04/12/2026).
 require_once __DIR__ . '/stock_theorique.php';
 require_once __DIR__ . '/appels_offres.php';
@@ -252,7 +253,7 @@ function amSchema(): array
     $txt = ['type' => 'string'];
     return [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts', 'affiche', 'produits'],
+        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts', 'affiche', 'produits', 'message'],
         'properties' => [
             'titre' => $txt,
             'resume' => $txt,
@@ -287,6 +288,10 @@ function amSchema(): array
             // d'inventé. Le prix : « inchange » sauf s'il le demande. Vide pour toute autre question.
             'produits' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['noms', 'prix'],
                 'properties' => ['noms' => ['type' => 'array', 'items' => $txt], 'prix' => ['type' => 'string', 'enum' => ['inchange', 'avec', 'sans']]]],
+            // Le message que le franchisé veut faire passer dans un post (16/12/2026, src/assistant_annonce.php) : ce qu'il veut
+            // dire, ses mots, rien d'ajouté. Trooper le relit contre les données du réseau, l'écrit, la charte du réseau le
+            // relit. Vide pour toute autre question.
+            'message' => $txt,
         ],
     ];
 }
@@ -1185,6 +1190,8 @@ function wr_assistant_magasin(): array
     $posts = amPostsDemandes($r['reponse'], $agent, $sid);
     $affiche = agaAnnonce($r['reponse'], $agent);
     $produits = amProduitsDemandes($r['reponse'], $agent, $sid);
+    $annonce = agnAnnonce($r['reponse'], $agent, $q);
+    if ($annonce !== null) { $posts = null; }   // un message, un post : écrit par Trooper, pas un lot des modèles
     $reponse = amReponseDe($r['reponse'], $agent);
     $reponse['sansReponse'] = !empty($reponse['sansReponse']);
     $reponse['visuels'] = aiaVisuels($demandes, $sid, $qid);
@@ -1196,7 +1203,8 @@ function wr_assistant_magasin(): array
     // navigateur pas rechargé les ignore.
     return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $agent['id'],
         'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []) + ($posts !== null ? ['posts' => $posts] : [])
-        + ($affiche !== null ? ['affiche' => $affiche] : []) + ($produits !== null ? ['produits' => $produits] : []);
+        + ($affiche !== null ? ['affiche' => $affiche] : []) + ($produits !== null ? ['produits' => $produits] : [])
+        + ($annonce !== null ? ['annonce' => $annonce] : []);   // `annonce` (16/12/2026) : le message du magasin à écrire
 }
 
 /**
@@ -1259,7 +1267,7 @@ function amReponseDe(array $reponse, array $agent): array
         $P[] = $p;
     }
     $reponse['priorites'] = $P;
-    unset($reponse['autrePoste'], $reponse['posts'], $reponse['affiche'], $reponse['produits']);
+    unset($reponse['autrePoste'], $reponse['posts'], $reponse['affiche'], $reponse['produits'], $reponse['message']);
     return $reponse;
 }
 

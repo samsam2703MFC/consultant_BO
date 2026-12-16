@@ -412,6 +412,54 @@ ok('les textes contrôlés comme au Marketing', (function () {
     return tr_btqa_textes([['fr' => 'a', 'nl' => 'x'], ['fr' => 'b'], ['fr' => 'c']], ['fr']) === [['fr' => 'a'], ['fr' => 'b'], ['fr' => 'c']];
 })());
 
+echo "Le message d'un magasin, écrit dans le cadre (16/12/2026)\n";
+$faitsG = ['produits' => [['id' => 'g1', 'nom' => 'Galette Frangipane', 'prix' => '24,90']],
+    'promotions' => [['id' => '85', 'nom' => 'Pré Commande Galette des Rois', 'libelle' => '−5,00 € : 19,90 € au lieu de 24,90 €', 'quand' => 'du 01/11 au 20/12/2026, tous les jours de 6 h à 18 h']],
+    'magasin' => ['adresse' => 'Rue de la Station 1, Corbais', 'heures' => 'lundi au samedi 6 h – 18 h']];
+$msgG = 'Fais un post sur la galette des rois : la promotion de précommande, et les dégustations en magasin tout le mois de décembre.';
+$avant = count($claude());
+[$c, $an] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => $msgG, 'faits' => $faitsG]);
+$der = array_slice($claude(), $avant);
+ok('relu : la promotion ok, les dégustations à choisir, pas encore de texte', $c === 200 && ($an['complet'] ?? true) === false && ($an['textes'] ?? null) === []
+    && ($an['affirmations'][0]['statut'] ?? '') === 'ok' && ($an['affirmations'][1]['statut'] ?? '') === 'choisir' && count($an['affirmations'][1]['options'] ?? []) === 3
+    && ($an['affirmations'][1]['cle'] ?? '') === 'a2', json_encode($an, JSON_UNESCAPED_UNICODE));
+ok('son seul outil : rendre_annonce ; les faits et le message dans la demande', array_column($der[0]['body']['tools'] ?? [], 'name') === ['rendre_annonce']
+    && str_contains(json_encode($der[0]['body']['messages'][0] ?? [], JSON_UNESCAPED_UNICODE), 'Pré Commande Galette des Rois')
+    && str_contains((string) ($der[0]['body']['system'][0]['text'] ?? ''), 'VOUVOIE'));
+$cv = tr_un('SELECT type, close FROM ai_tro_conversations WHERE id = ?', [(int) ($an['conversation'] ?? 0)]);
+ok('sa conversation : type boutique (au budget du mois), fermée', ($cv['type'] ?? '') === 'boutique' && (int) ($cv['close'] ?? 0) === 1);
+[$c, $an2] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['nl', 'fr'], 'message' => $msgG, 'faits' => $faitsG,
+    'choix' => ['a2' => 'Chaque samedi et dimanche de décembre']]);
+ok('avec le choix : le texte en néerlandais et en français, les dégustations « chez nous »', $c === 200 && ($an2['complet'] ?? false) === true
+    && str_contains($an2['textes']['fr'] ?? '', 'chez nous') && str_contains($an2['textes']['nl'] ?? '', '19,90') && ($an2['affirmations'][1]['statut'] ?? '') === 'magasin'
+    && ($an2['promotion'] ?? '') === '85' && ($an2['produit'] ?? '') === 'g1', json_encode($an2, JSON_UNESCAPED_UNICODE));
+$avant = count($claude());
+[$c, $an3] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => $msgG . ' MARQUEUR_PRIX', 'faits' => $faitsG,
+    'choix' => ['a2' => 'Chaque samedi et dimanche de décembre']]);
+$der = array_slice($claude(), $avant);
+ok('un « −30 % » hors des faits : refusé, la raison repart à Troop, puis le bon texte', $c === 200 && !str_contains($an3['textes']['fr'] ?? '', '30')
+    && str_contains(json_encode(end($der)['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE), "n'est pas dans les faits"), json_encode($an3, JSON_UNESCAPED_UNICODE));
+[$c, $an4] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => $msgG, 'faits' => $faitsG,
+    'choix' => ['a2' => 'Chaque samedi et dimanche de décembre'], 'corriger' => ['textes' => ['fr' => 'VENEZ VITE !!!'], 'ecarts' => [['regle' => 'voix-cri', 'libelle' => 'Pas de cri', 'constat' => 'en capitales', 'correction' => 'en minuscules']]]]);
+ok('les écarts de la charte : le texte réécrit', $c === 200 && str_starts_with($an4['textes']['fr'] ?? '', 'RÉÉCRIT'), json_encode($an4, JSON_UNESCAPED_UNICODE));
+[$c] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => '', 'faits' => $faitsG]);
+ok('sans message : 422', $c === 422);
+ok('la vérification du serveur, sans Claude', (function () use ($faitsG, $msgG) {
+    $bon = ['phrase' => 'ok', 'affirmations' => [['dit' => 'promo', 'statut' => 'ok', 'source' => 'TF Buddy']], 'titre' => 'La galette', 'textes' => ['fr' => 'Précommandez avant le 20 décembre : 19,90 €.']];
+    $cas = [[['textes' => ['fr' => 'Galette à 9,90 € !']], 'pas dans les faits'], [['textes' => ['fr' => 'Venez à 15 h.']], 'ni dans le message'],
+        [['textes' => ['fr' => 'Voir www.atelierby.be']], 'ni lien'], [['textes' => ['fr' => 'Bon #galette']], 'ni lien'], [['produit' => 'zz'], 'produit'],
+        [['promotion' => '99'], 'promotion'], [['titre' => str_repeat('x', 61)], 'titre'], [['textes' => ['fr' => str_repeat('x', 701)]], '700'],
+        [['affirmations' => [['dit' => 'x', 'statut' => 'peut-être', 'source' => '']]], 'statut'],
+        [['affirmations' => [['dit' => 'x', 'statut' => 'choisir', 'source' => '', 'options' => ['à 15 h', 'non']]]], 'ni dans le message']];
+    foreach ($cas as [$change, $attendu]) {
+        try { tr_btqn_valider(array_merge($bon, $change), $faitsG, $msgG, ['fr']); return "passé : $attendu"; }
+        catch (InvalidArgumentException $e) { if (!str_contains($e->getMessage(), $attendu)) return $e->getMessage() . " ≠ $attendu"; }
+    }
+    $a = tr_btqn_valider($bon + ['produit' => 'g1'], $faitsG, $msgG . ' à 11 h', ['fr']);
+    $b = tr_btqn_valider(array_merge($bon, ['textes' => ['fr' => 'Dégustation chez nous à 11 h, samedi.']]), $faitsG, $msgG . ' à 11 h', ['fr']);
+    return $a['complet'] && $a['produit'] === 'g1' && $b['textes']['fr'] !== '' ? true : 'faux';
+})() === true);
+
 tr_reglage_ecrire('boutique.budget_mois.atelier-by', '0.01');
 $avant = count($claude());
 [$c, $j] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'encore une', 'format' => 'a4']);

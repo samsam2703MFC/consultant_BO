@@ -173,6 +173,53 @@ paths:
         '404': { $ref: '#/components/responses/Erreur' }
         '422': { $ref: '#/components/responses/Erreur' }
 
+  /integration/franchise/annonces:
+    post:
+      summary: Le message d'un magasin, écrit par Trooper dans le cadre (16/12/2026)
+      description: |
+        Le franchisé dit à son community manager ce qu'il veut faire passer ; le cockpit (panel/src/assistant_annonce.php)
+        en fait un post en trois étapes, au jeton de service. `cadre` {message} : ce que Trooper peut dire pour cette
+        boutique, lu ici — promotions du réseau valables chez elle aujourd'hui ou dans 14 jours (TF Buddy : fin, créneaux,
+        mention, produits), produits au prix de la boutique (ceux des promotions, de la gamme, des campagnes, et du
+        catalogue dont le nom est dans le message, 60 au plus), campagnes du réseau, fiche (adresse, heures), langues,
+        `ouvert` et `canaux` d'« Avec Trooper ». `apercu` {produit, promotion, jour?} : le visuel 4:5 dessiné ici (le
+        dessin des posts prêts, un modèle du réseau sur un produit), réduit. `programmer` {cle « annonce:<n°> », jour,
+        produit, promotion?, titre, texte {fr, nl}, charte {statut, version}} : refusé (409) si la charte du réseau
+        (Brand Guard, au cockpit) ne l'a pas dit `conforme` ; les textes relus (ni lien, ni @, ni #, 700 caractères ;
+        chaque montant en € ou en % doit être dans la promotion ou le prix du produit, sinon 422) ; le produit et la
+        promotion relus (la promotion doit valoir ce jour-là) ; le visuel redessiné ici ; le post part par « Avec
+        Trooper » (`fp-trooper`) et `sfPostCreer` (toutes les règles de l'espace). Sans produit, pas de visuel : 422.
+        Idempotence : par la clé (`deja: true`, le post déjà programmé).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop, etape]
+              properties:
+                shop: { type: string }
+                etape: { type: string, enum: [cadre, apercu, programmer] }
+                message: { type: string, maxLength: 800 }
+                produit: { type: string, description: 'Id du catalogue de la boutique (p…).' }
+                promotion: { type: integer, description: Numéro de la promotion chez TF Buddy. }
+                cle: { type: string, pattern: '^annonce:\d{1,12}$', description: Le numéro de la question gardée au cockpit. }
+                jour: { type: string, format: date }
+                titre: { type: string, maxLength: 60 }
+                texte:
+                  type: object
+                  properties: { fr: { type: string, maxLength: 700 }, nl: { type: string, maxLength: 700 } }
+                charte:
+                  type: object
+                  properties: { statut: { type: string, enum: [conforme, a_corriger, bloque] }, version: { type: string } }
+      responses:
+        '200': { description: 'cadre : {langues, ouvert, canaux, magasin, promotions, produits, campagnes, lu} ; apercu : {image, erreurs, jour, canaux} ; programmer : {ok, deja, id, statut, jour, heure, titre, canaux, semaine}.' }
+        '401': { $ref: '#/components/responses/Erreur' }
+        '403': { $ref: '#/components/responses/Erreur' }
+        '404': { $ref: '#/components/responses/Erreur' }
+        '409': { $ref: '#/components/responses/Erreur' }
+        '422': { $ref: '#/components/responses/Erreur' }
+
   /integration/franchise/affiches:
     post:
       summary: Programmer le post d'une affiche de Troop (« En faire un post », 10/12/2026)
