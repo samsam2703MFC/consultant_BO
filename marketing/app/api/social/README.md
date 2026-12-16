@@ -70,6 +70,10 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   **« En faire un post »** (10/12/2026) : `POST /integration/franchise/affiches` programme le post d'une affiche de Troop
   (déclinée en 1080 × 1350, le texte choisi par le franchisé parmi ceux de Troop) par « Avec Trooper » ; fermé par le
   réseau : 403, et `affiches.ouvert` du calendrier le dit.
+  **Le message du magasin** (16/12/2026, maquette consultant_BO `panel/docs/maquettes/cm-message-cadre`) :
+  `POST /integration/franchise/annonces` (`src/agentannonce.php`) — `cadre` (ce que Trooper peut dire : promotions de TF Buddy,
+  produits, campagnes, fiche), `apercu` (le visuel dessiné ici), `programmer` (refusé sans la charte du réseau « conforme »,
+  textes et montants relus, visuel redessiné, « Avec Trooper », une clé un post).
   **Les posts prêts** (10/12/2026, maquette consultant_BO `panel/docs/maquettes/posts-variations`, « Code A as drawn ») :
   `GET /integration/franchise/produits` (la gamme en cours et les campagnes du réseau, rien d'autre), `POST …/prets` (sans
   IA : modèle × fond, « Plus de variations » par `exclure`), `POST …/apercus` (un post redessiné), `GET …/pub-options` (le

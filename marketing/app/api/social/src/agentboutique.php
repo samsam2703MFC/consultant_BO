@@ -51,7 +51,7 @@ const SF_AB_APERCU = 540;   // la largeur de l'aperçu rendu au cockpit (le post
 
 function sfAbRoute(string $method, string $path): ?array
 {
-    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options|illustrations|mois)$#', $path, $m)) { return null; }
+    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options|illustrations|mois|annonces)$#', $path, $m)) { return null; }
     socInstall();
     sfJetonServiceExige();
     $lecture = in_array($m[1], ['calendrier', 'produits', 'pub-options', 'illustrations'], true);
@@ -70,6 +70,8 @@ function sfAbRoute(string $method, string $path): ?array
         'illustrations' => sfAbIllustrations($shop, (string) ($_GET['produit'] ?? '')),
         // Les posts du mois (12/12/2026, src/agentmois.php).
         'mois' => sfAbMois($shop, $b),
+        // Le message du magasin, écrit par Trooper dans le cadre (16/12/2026, src/agentannonce.php).
+        'annonces' => sfAnnonce($shop, $b),
     }];
 }
 
