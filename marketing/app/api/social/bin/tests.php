@@ -4396,6 +4396,30 @@ check('aperçu d’une sélection à phrase changée : la phrase relue ouvre le 
     $code === 200 && ($phN['mise'] ?? '') === 'selection' && ($phN['phraseSelection'] ?? '') === 'Lekker warm deze winter' && ($phN['phraseLibre'] ?? null) === true
     && str_starts_with((string) ($phN['texte'] ?? ''), "Lekker warm deze winter\n") && count($phN['autres'] ?? []) === min(3, count($phIds)) && count($phIds) >= 1 && !empty($phN['image']),
     json_encode([$code, $phIds, array_diff_key($phN, ['image' => 1])], JSON_UNESCAPED_UNICODE));
+// Le texte d'une sélection (16/12/2026, Sam : « Coder A avec les recos », maquette consultant_BO panel/docs/maquettes/posts-texte-selection) :
+// tous ses produits, une ligne chacun, le prix au bout ; sans prix, les noms seuls ; le texte du réseau s'il en a un.
+$phNomNl = ($phBase['nameNl'] ?? '') !== '' ? $phBase['nameNl'] : $phBase['name'];
+$phLignes = implode("\n", array_map(static fn ($n) => '– ' . $n . ': ' . $phBase['price'] . ' €', [$phNomNl, 'Cookie 1', 'Cookie 2', 'Cookie 3']));
+check('aperçu d’une sélection : la phrase, « Vandaag in de etalage bij L’Atelier By … : », une ligne par produit avec son prix, puis les horaires',
+    preg_match('/^Lekker warm deze winter\nVandaag in de etalage bij L’Atelier By [^\n]+:\n' . preg_quote($phLignes, '/') . '\n(Open .+\.)?$/u', (string) ($phN['texte'] ?? '')) === 1,
+    (string) ($phN['texte'] ?? ''));
+[$code, $phS] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['sansPrix' => true]]);
+$phSt = (string) ($phS['proposition']['texte'] ?? '');
+check('aperçu d’une sélection sans prix : les quatre noms, aucun prix', $code === 200 && !str_contains($phSt, '€') && str_contains($phSt, "\n– Cookie 1\n– Cookie 2\n– Cookie 3")
+    && str_contains($phSt, '– ' . $phNomNl . "\n"), $phSt);
+[$code, $phV] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['mise' => 'vitrine'])]);
+check('un post qui n’est pas une sélection garde le texte de son modèle (un produit)', $code === 200 && !str_contains((string) ($phV['proposition']['texte'] ?? ''), 'Cookie'),
+    (string) ($phV['proposition']['texte'] ?? ''));
+$phTpl = socItem('ftemplates', 'fp-produit');
+socItemPut('ftemplates', array_replace($phTpl, ['textSelectionNl' => "Onze toppers in {ville}:\n{liste}"]));
+[$code, $phR2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp]);
+socItemPut('ftemplates', array_replace($phTpl, ['textSelectionNl' => '']));
+[$code3, $phR3] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp]);
+socItemPut('ftemplates', $phTpl);
+check('le réseau réécrit le texte d’une sélection au Marketing (textSelectionNl) ; vide, celui par défaut',
+    $code === 200 && str_contains((string) ($phR2['proposition']['texte'] ?? ''), "Onze toppers in ") && str_contains((string) ($phR2['proposition']['texte'] ?? ''), "\n– Cookie 3: ")
+    && $code3 === 200 && str_contains((string) ($phR3['proposition']['texte'] ?? ''), 'Vandaag in de etalage bij'),
+    json_encode([$phR2['proposition']['texte'] ?? null, $phR3['proposition']['texte'] ?? null], JSON_UNESCAPED_UNICODE));
 [$code, $phE] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['phraseSelection' => '3 + 1 gratis']]);
 check('une phrase avec une remise tapée : dite sous le post, il ne part pas', $code === 200 && str_contains(implode(' ', $phE['proposition']['erreurs'] ?? []), 'TF Buddy'), json_encode([$code, $phE['proposition']['erreurs'] ?? null], JSON_UNESCAPED_UNICODE));
 [$code, $ph2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['autres' => ['p52']])]);
@@ -4411,6 +4435,10 @@ check('programmer : la phrase changée fait passer le post « À valider », cel
     $code === 200 && $phK['programmes'] === 2 && ($phP1['status'] ?? '') === 'À valider' && ($phP2['status'] ?? '') === 'Programmé'
     && str_starts_with((string) ($phP1['textNl'] ?? ''), "Lekker warm deze winter\n") && str_starts_with((string) ($phP2['textNl'] ?? ''), "Warm en huisgemaakt\n") && count(socItems('posts')) === $nPosts + 2,
     json_encode([$code, $phK, $phP1['status'] ?? null, $phP2['status'] ?? null], JSON_UNESCAPED_UNICODE));
+check('programmer une sélection : le texte publié cite ses quatre produits, le même que l’aperçu',
+    str_contains((string) ($phP1['textNl'] ?? ''), "Vandaag in de etalage bij L’Atelier By {ville}:\n" . $phLignes . "\nOpen {horaires}.")
+    && socFill((string) ($phP1['textNl'] ?? ''), socShop('4'), null, 'nl') === (string) ($phN['texte'] ?? ''),
+    json_encode([$phP1['textNl'] ?? null, $phN['texte'] ?? null], JSON_UNESCAPED_UNICODE));
 foreach ([$phP1, $phP2] as $x) { if ($x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); } }
 $nPosts = count(socItems('posts'));
 [$code, $phC] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => $jT(5), 'heure' => '11:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'phraseSelection' => 'Lekker warm']]]);
@@ -4418,8 +4446,9 @@ $phPc = socItem('posts', (string) ($phC['resultats'][0]['id'] ?? '-'));
 check('une phrase sur un post qui n’est pas une sélection : ignorée (ni texte, ni validation)', $code === 200 && $phC['programmes'] === 1
     && !str_contains((string) ($phPc['textNl'] ?? '') . ($phPc['text'] ?? ''), 'Lekker'), json_encode([$code, $phC], JSON_UNESCAPED_UNICODE));
 if ($phPc) { socItemDelete('posts', (string) $phPc['id']); socUnqueue((string) $phPc['id']); }
-$phFr = sfPostCreer('4', ['template' => 'fp-produit', 'product' => 'p1', 'date' => $jT(7), 'time' => '11:00', 'fb' => true, 'ig' => false, 'visual' => 'data:image/png;base64,iVBORw0KGgo=', 'phraseSelection' => 'Lekker warm'], []);
-check('« Créer un post » ne prend pas de phrase de sélection (seul l’Assistant IA la relit)', !str_contains((string) ($phFr['textNl'] ?? '') . ($phFr['text'] ?? ''), 'Lekker'));
+$phFr = sfPostCreer('4', ['template' => 'fp-produit', 'product' => 'p1', 'date' => $jT(7), 'time' => '11:00', 'fb' => true, 'ig' => false, 'visual' => 'data:image/png;base64,iVBORw0KGgo=', 'phraseSelection' => 'Lekker warm', 'autres' => $phIds], []);
+check('« Créer un post » ne prend ni phrase ni autres produits de sélection (seul l’Assistant IA les relit)', !str_contains((string) ($phFr['textNl'] ?? '') . ($phFr['text'] ?? ''), 'Lekker')
+    && !str_contains((string) ($phFr['textNl'] ?? '') . ($phFr['text'] ?? ''), 'Cookie'));
 if ($phFr) { socItemDelete('posts', (string) $phFr['id']); socUnqueue((string) $phFr['id']); }
 socSettingPut('tfb_cache_catalogue_4', null, false);
 [$code, $po] = $fr('GET', '/integration/franchise/pub-options', [], ['shop' => '4']);

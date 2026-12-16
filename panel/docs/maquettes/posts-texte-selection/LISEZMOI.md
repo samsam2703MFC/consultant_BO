@@ -30,3 +30,20 @@ Le visuel ne change pas. La phrase garde sa place en tête du texte et sa règle
 2. La ligne d'avant la liste, l'accroche du modèle, la même pour toutes les phrases ?
 3. Les noms tels que TF Buddy les donne (« - 4/6 personen » compris), ou coupés avant le tiret ?
 4. Le réseau peut réécrire ce texte au Marketing (deux champs de plus sur « Produit du jour ») ?
+
+## Code (16/12/2026)
+
+Sam : « Coder A avec les recos ». Les réponses retenues : 1 A ; 2 oui, l'accroche « Aujourd'hui en vitrine » / « Vandaag
+in de etalage » pour toutes les phrases ; 3 les noms tels que TF Buddy les donne ; 4 oui.
+
+- `marketing/app/api/social/src/assistant.php` : `sfCmTexteSelection` (une ligne par produit, « – nom : prix € », « – naam:
+  prijs € » en néerlandais, le nom seul sans prix), le texte par défaut `SF_CM_TEXTE_SELECTION`, celui du réseau par
+  `sfCmModeleSelection` (`textSelection`, `textSelectionNl` du modèle ; `{liste}` absente : la liste à la fin). L'aperçu
+  (`sfCmNormaliser`) l'utilise pour un post « La sélection » qui a d'autres produits.
+- `agentboutique.php` (`sfAbProgrammer`) passe les autres produits à `sfPostCreer` (`autres`), qui les relit au catalogue et
+  publie le même texte (Assistant IA seul ; « Créer un post » les ignore).
+- L'écran du réseau (Marketing › Social › Espace franchisé, `FranchiseView.tsx`) : « Sélection FR » et « Sélection NL » sous
+  les textes des modèles à produit ; vides, le texte par défaut.
+- La phrase ouvre toujours le texte, la règle « À valider » ne change pas, le visuel non plus.
+- Recette : `php marketing/app/api/social/bin/tests.php` (aperçu, sans prix, texte du réseau, post programmé = aperçu,
+  « Créer un post »).
