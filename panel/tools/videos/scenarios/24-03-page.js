@@ -1,6 +1,7 @@
 /* Paramètres › Mails et automatisations, la page complète (?vue=mails, ou « Ouvrir la page complète » dans la fenêtre de
  * la roue), et ses fonctions en chapitres (26/11/2026) :
- *   onglet    param-page              le résumé et « À corriger », la liste des envois, l'équipe, le rappel (quand, par où, l'e-mail, le
+ *   onglet    param-page              le résumé et « À corriger », la liste des envois, l'équipe, l'export (sa vidéo :
+ *                                     24-05-export), le rappel (quand, par où, l'e-mail, le
  *                                     SMS), son aperçu, les commandes de demain, ce qui est parti
  *   fonction  param-recent            « Pas de rappel pour une commande passée moins de 24 h avant le retrait »
  *   fonction  param-email             l'objet et le texte de l'e-mail, ses variables ; l'aperçu suit ; « Enregistrer »
@@ -18,8 +19,8 @@ module.exports = async function () {
   const f = await Film.ouvrir('24-03-page', { vue: 'mails', serie: 'Paramètres', parent: 'mails-automatisations', sources: P.SOURCES,
     // Le réglage des 24 h est éteint au départ : la fonction « Écarter les commandes passées au dernier moment » l'allume.
     avant: async p => { await P.marge(p); await P.depart({ plus: p => P.poster(p, '/dashboard/boite/automatisations', { auto: 'rappel_retrait', recent: false }) })(p); } });
-  const quand = '.au-g2 .au-col:first-child > .db-card:nth-child(1)';
-  const demain = '.au-g2 .au-col:nth-child(2) > .db-card:nth-child(2)';
+  const quand = '.au-g2:not(.ex) .au-col:first-child > .db-card:nth-child(1)';
+  const demain = '.au-g2:not(.ex) .au-col:nth-child(2) > .db-card:nth-child(2)';
   const enregistrer = async () => {
     await f.cliquer('[data-au="enregistrer"]', { apres: 1200 });
     await f.montrer('.au-flash', 'Enregistré');
@@ -39,22 +40,24 @@ module.exports = async function () {
   await f.montrer('.au-res-l2', 'À corriger');
   await f.dire('<b>À corriger</b> : une commande de demain sans e-mail ni téléphone. Le bouton mène à sa carte.', 4600);
   await f.montrer('.au-liste', 'Les automatisations');
-  await f.dire('Les envois du magasin : le <b>rappel la veille du retrait</b>, pour les clients ; la <b>fiche d’une promotion</b>, pour l’équipe.', 5800);
+  await f.dire('Les envois du magasin : l’<b>export des ventes du jour</b>, pour vous ; le <b>rappel la veille du retrait</b>, pour les clients ; la <b>fiche d’une promotion</b>, pour l’équipe.', 6800);
   await f.montrerTout('.au-liste tr.gris', 'À venir');
   await f.dire('En gris, à venir : le dossier comptable du mois, « Commande prête ».', 4000);
   await f.montrer('.au-liste [data-au="auto-boite"]', 'Messages automatiques');
   await f.dire('L’accusé de réception et la relance d’une offre se règlent dans la <b>Boîte mail</b>.', 4400);
   await f.montrer('.au-eq', 'L’équipe');
   await f.dire('<b>L’équipe</b> : qui reçoit la fiche PDF d’un bundle lancé. Ni marge ni coefficient.', 4600);
+  await f.montrer('.au-g2.ex', 'L’export des ventes');
+  await f.dire('Puis l’<b>export des ventes du jour</b> : il a sa vidéo.', 3400);
   await f.montrer(quand, 'Le rappel');
   await f.dire('Puis le <b>rappel</b> en détail : quand, par où, le texte de l’e-mail et du SMS.', 4400);
-  await f.montrer('.au-g2 .au-col:nth-child(2) > .db-card:nth-child(1)', 'Aperçu');
+  await f.montrer('.au-g2:not(.ex) .au-col:nth-child(2) > .db-card:nth-child(1)', 'Aperçu');
   await f.dire('À droite, l’<b>aperçu</b>, rempli avec la première commande de demain.', 3800);
   await f.montrer(demain, 'Demain');
   await f.dire('<b>Demain</b>, vendredi 20 novembre : chaque commande, son canal, son état.', 4200);
-  await f.montrer('.au-g2 .au-col:nth-child(2) > .db-card:nth-child(3)', 'Ce qui est parti');
+  await f.montrer('.au-g2:not(.ex) .au-col:nth-child(2) > .db-card:nth-child(3)', 'Ce qui est parti');
   await f.dire('<b>Ce qui est parti</b> : les 30 derniers rappels. Chacun ne part qu’une fois.', 4200);
-  await f.montrer('.au-actions', 'Enregistrer');
+  await f.montrer('.au-g2:not(.ex) .au-actions', 'Enregistrer');
   await f.dire('Ici, un changement attend « <b>Enregistrer</b> » ; l’interrupteur de la liste, lui, agit tout de suite.', 5000);
   await f.cacher(300); await f.taire(200);
 
@@ -90,7 +93,7 @@ module.exports = async function () {
   await f.pause(500);
   await f.montrer('.au-vars', 'Les variables');
   await f.dire('Les <b>variables</b> se remplissent pour chaque client : le prénom, le jour, l’heure, ce qui reste à payer…', 5000);
-  await f.montrer('.au-mail', 'Aperçu');
+  await f.montrer('.au-g2:not(.ex) .au-mail', 'Aperçu');
   await f.dire('L’<b>aperçu</b> suit : « Votre commande n° 2187, demain à 08:30 ».', 4000);
   await f.cacher(150); await f.taire(150);
   await enregistrer();
@@ -108,7 +111,7 @@ module.exports = async function () {
   await f.p.keyboard.press('Control+End');
   await f.taper(' À demain !', 90);
   await f.pause(600);
-  await f.montrer('.au-g2 .au-col:first-child > .db-card:has([data-au-f="sms"]) .ct', 'Le compteur');
+  await f.montrer('.au-g2:not(.ex) .au-col:first-child > .db-card:has([data-au-f="sms"]) .ct', 'Le compteur');
   await f.dire('Le <b>compteur</b> : les signes, et le nombre de SMS. Au-delà de 160 signes, il en part plusieurs.', 5000);
   await f.cacher(150); await f.taire(150);
   await enregistrer();
@@ -119,7 +122,7 @@ module.exports = async function () {
   await f.fonction({ id: 'param-essai', titre: 'Envoyer un essai',
     resume: 'Votre GSM, puis « Envoyer un essai » : l’e-mail part à la boîte du magasin, le SMS au GSM donné. Rien n’est gardé.',
     points: ['Votre GSM', '« Envoyer un essai »'] });
-  await f.montrer('.au-actions', 'Envoyer un essai');
+  await f.montrer('.au-g2:not(.ex) .au-actions', 'Envoyer un essai');
   await f.dire('Avant de laisser partir : un <b>essai</b>, avec la première commande de demain.', 3800);
   await f.cacher(150); await f.taire(150);
   await f.cliquer('[data-au-tel]', { apres: 200 });
