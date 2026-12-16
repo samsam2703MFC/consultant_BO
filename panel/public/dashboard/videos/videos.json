@@ -7351,9 +7351,9 @@
       ],
       "fichier": "24-03-page.mp4",
       "debut": 0,
-      "fin": 59.65,
+      "fin": 70.24,
       "affiche": "param-page.jpg",
-      "duree": "1 min",
+      "duree": "1 min 10",
       "sources": [
         "panel/public/dashboard/dashboard.js",
         "panel/public/dashboard/parametres.css",
@@ -7361,8 +7361,8 @@
         "panel/public/dashboard/automatisations.css",
         "panel/src/automatisations.php"
       ],
-      "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
-      "tourne_le": "2026-11-26"
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "param-recent",
@@ -7376,8 +7376,8 @@
         "mails"
       ],
       "fichier": "24-03-page.mp4",
-      "debut": 59.65,
-      "fin": 94.07,
+      "debut": 70.24,
+      "fin": 104.63,
       "affiche": "param-recent.jpg",
       "duree": "34 s",
       "sources": [
@@ -7387,8 +7387,8 @@
         "panel/public/dashboard/automatisations.css",
         "panel/src/automatisations.php"
       ],
-      "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
-      "tourne_le": "2026-11-26"
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "param-email",
@@ -7402,8 +7402,8 @@
         "mails"
       ],
       "fichier": "24-03-page.mp4",
-      "debut": 94.07,
-      "fin": 125.48,
+      "debut": 104.63,
+      "fin": 135.98,
       "affiche": "param-email.jpg",
       "duree": "31 s",
       "sources": [
@@ -7413,8 +7413,8 @@
         "panel/public/dashboard/automatisations.css",
         "panel/src/automatisations.php"
       ],
-      "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
-      "tourne_le": "2026-11-26"
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "param-sms",
@@ -7428,8 +7428,8 @@
         "mails"
       ],
       "fichier": "24-03-page.mp4",
-      "debut": 125.48,
-      "fin": 149.55,
+      "debut": 135.98,
+      "fin": 160.02,
       "affiche": "param-sms.jpg",
       "duree": "24 s",
       "sources": [
@@ -7439,8 +7439,8 @@
         "panel/public/dashboard/automatisations.css",
         "panel/src/automatisations.php"
       ],
-      "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
-      "tourne_le": "2026-11-26"
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "param-essai",
@@ -7454,8 +7454,8 @@
         "mails"
       ],
       "fichier": "24-03-page.mp4",
-      "debut": 149.55,
-      "fin": 168.94,
+      "debut": 160.02,
+      "fin": 179.47,
       "affiche": "param-essai.jpg",
       "duree": "19 s",
       "sources": [
@@ -7465,8 +7465,8 @@
         "panel/public/dashboard/automatisations.css",
         "panel/src/automatisations.php"
       ],
-      "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
-      "tourne_le": "2026-11-26"
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "param-equipe-ajouter",
@@ -7480,8 +7480,8 @@
         "mails"
       ],
       "fichier": "24-03-page.mp4",
-      "debut": 168.94,
-      "fin": 193.7,
+      "debut": 179.47,
+      "fin": 204.49,
       "affiche": "param-equipe-ajouter.jpg",
       "duree": "25 s",
       "sources": [
@@ -7491,8 +7491,8 @@
         "panel/public/dashboard/automatisations.css",
         "panel/src/automatisations.php"
       ],
-      "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
-      "tourne_le": "2026-11-26"
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "param-equipe-retirer",
@@ -7506,8 +7506,8 @@
         "mails"
       ],
       "fichier": "24-03-page.mp4",
-      "debut": 193.7,
-      "fin": 213.79,
+      "debut": 204.49,
+      "fin": 224.75,
       "affiche": "param-equipe-retirer.jpg",
       "duree": "20 s",
       "sources": [
@@ -7517,8 +7517,8 @@
         "panel/public/dashboard/automatisations.css",
         "panel/src/automatisations.php"
       ],
-      "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
-      "tourne_le": "2026-11-26"
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "param-porte",
@@ -7545,6 +7545,168 @@
       ],
       "tourne_sur": "c2deeb1a03f0b84931f04ae3a4416d702b193db9",
       "tourne_le": "2026-11-26"
+    },
+    {
+      "id": "param-export",
+      "genre": "nouveau",
+      "depuis": "2026-12-16",
+      "niveau": "onglet",
+      "parent": "mails-automatisations",
+      "titre": "L’export des ventes du jour",
+      "resume": "Chaque matin, la journée de la veille part de la boîte du magasin, en Excel, aux adresses que vous mettez : tickets, articles, vendeuses, heures, produits, clients, mouvements de caisse, en euros.",
+      "vues": [
+        "mails"
+      ],
+      "fichier": "24-05-export.mp4",
+      "debut": 0,
+      "fin": 44.92,
+      "affiche": "param-export.jpg",
+      "duree": "45 s",
+      "sources": [
+        "panel/public/dashboard/dashboard.js",
+        "panel/public/dashboard/parametres.css",
+        "panel/public/dashboard/automatisations.js",
+        "panel/public/dashboard/automatisations.css",
+        "panel/src/automatisations.php",
+        "panel/src/export_ventes.php"
+      ],
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
+    },
+    {
+      "id": "param-export-adresse",
+      "genre": "tuto",
+      "depuis": "2026-12-16",
+      "niveau": "fonction",
+      "parent": "param-export",
+      "titre": "Ajouter une adresse à l’export",
+      "resume": "« À qui » : qui (Moi, Mon associé…), l’adresse e-mail, puis « Ajouter » : c’est enregistré tout de suite. Dix adresses au plus ; « Retirer » au bout d’une ligne.",
+      "vues": [
+        "mails"
+      ],
+      "fichier": "24-05-export.mp4",
+      "debut": 44.92,
+      "fin": 69.97,
+      "affiche": "param-export-adresse.jpg",
+      "duree": "25 s",
+      "sources": [
+        "panel/public/dashboard/dashboard.js",
+        "panel/public/dashboard/parametres.css",
+        "panel/public/dashboard/automatisations.js",
+        "panel/public/dashboard/automatisations.css",
+        "panel/src/automatisations.php",
+        "panel/src/export_ventes.php"
+      ],
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
+    },
+    {
+      "id": "param-export-allumer",
+      "genre": "tuto",
+      "depuis": "2026-12-16",
+      "niveau": "fonction",
+      "parent": "param-export",
+      "titre": "Allumer l’export des ventes",
+      "resume": "L’interrupteur de la ligne « Export des ventes du jour », dans la liste des envois : c’est enregistré tout de suite. Il faut au moins une adresse.",
+      "vues": [
+        "mails"
+      ],
+      "fichier": "24-05-export.mp4",
+      "debut": 69.97,
+      "fin": 91.87,
+      "affiche": "param-export-allumer.jpg",
+      "duree": "22 s",
+      "sources": [
+        "panel/public/dashboard/dashboard.js",
+        "panel/public/dashboard/parametres.css",
+        "panel/public/dashboard/automatisations.js",
+        "panel/public/dashboard/automatisations.css",
+        "panel/src/automatisations.php",
+        "panel/src/export_ventes.php"
+      ],
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
+    },
+    {
+      "id": "param-export-reglage",
+      "genre": "tuto",
+      "depuis": "2026-12-16",
+      "niveau": "fonction",
+      "parent": "param-export",
+      "titre": "Choisir l’heure et le fichier",
+      "resume": "L’heure, entre 05:00 et 08:00, et le fichier : Excel, ou Excel et le CSV des lignes (pour un autre logiciel). Puis « Enregistrer ».",
+      "vues": [
+        "mails"
+      ],
+      "fichier": "24-05-export.mp4",
+      "debut": 91.87,
+      "fin": 125.24,
+      "affiche": "param-export-reglage.jpg",
+      "duree": "33 s",
+      "sources": [
+        "panel/public/dashboard/dashboard.js",
+        "panel/public/dashboard/parametres.css",
+        "panel/public/dashboard/automatisations.js",
+        "panel/public/dashboard/automatisations.css",
+        "panel/src/automatisations.php",
+        "panel/src/export_ventes.php"
+      ],
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
+    },
+    {
+      "id": "param-export-telecharger",
+      "genre": "tuto",
+      "depuis": "2026-12-16",
+      "niveau": "fonction",
+      "parent": "param-export",
+      "titre": "Télécharger le fichier d’un jour",
+      "resume": "Un jour passé (jj/mm/aaaa, dans l’année écoulée), puis « Télécharger ce jour » : le même fichier que celui du matin, lu dans TF Buddy à la demande.",
+      "vues": [
+        "mails"
+      ],
+      "fichier": "24-05-export.mp4",
+      "debut": 125.24,
+      "fin": 145.81,
+      "affiche": "param-export-telecharger.jpg",
+      "duree": "21 s",
+      "sources": [
+        "panel/public/dashboard/dashboard.js",
+        "panel/public/dashboard/parametres.css",
+        "panel/public/dashboard/automatisations.js",
+        "panel/public/dashboard/automatisations.css",
+        "panel/src/automatisations.php",
+        "panel/src/export_ventes.php"
+      ],
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
+    },
+    {
+      "id": "param-export-essai",
+      "genre": "tuto",
+      "depuis": "2026-12-16",
+      "niveau": "fonction",
+      "parent": "param-export",
+      "titre": "Envoyer un essai de l’export",
+      "resume": "« Envoyer un essai » : l’e-mail du jour choisi part à la boîte du magasin, avec son fichier, marqué « Essai ». Rien n’est noté dans « Ce qui est parti ».",
+      "vues": [
+        "mails"
+      ],
+      "fichier": "24-05-export.mp4",
+      "debut": 145.81,
+      "fin": 163.55,
+      "affiche": "param-export-essai.jpg",
+      "duree": "18 s",
+      "sources": [
+        "panel/public/dashboard/dashboard.js",
+        "panel/public/dashboard/parametres.css",
+        "panel/public/dashboard/automatisations.js",
+        "panel/public/dashboard/automatisations.css",
+        "panel/src/automatisations.php",
+        "panel/src/export_ventes.php"
+      ],
+      "tourne_sur": "4f8c9d3d79bfb9b51c0e3456f35531fadd853097",
+      "tourne_le": "2026-12-16"
     },
     {
       "id": "commandes",
