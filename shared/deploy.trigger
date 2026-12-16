@@ -742,3 +742,4 @@
 2026-12-16T20:49:44Z Catalogue : retirer des pages par 2 à la mise en page (dashboard), présentation de gamme retirable, pleines pages « 1 par page » remises dans leur gamme (Sam, « Coder avec les recos », 16/12/2026)
 2026-12-16T20:58:04Z Export des ventes du jour : chaque matin, l'Excel de la veille (8 onglets, option CSV des lignes) par e-mail depuis la boîte du magasin, Paramètres › Mails et automatisations (Sam, « Valider et coder », 16/12/2026)
 2026-12-16T20:35:56Z Voie 4 : le message de la campagne (ce qu'il faut dire, ce qu'il ne faut pas dire) devient le cadre du message du magasin à l'Assistant IA (Sam, « Coder la voie 4 », 16/12/2026)
+2026-12-16T21:11:06Z Vidéo de l'export des ventes du jour dans la médiathèque (6 chapitres, annoncée en nouveauté) ; vidéo de la page Mails et automatisations retournée (Sam, « faire la vidéo pour la médiathèque », 16/12/2026)
