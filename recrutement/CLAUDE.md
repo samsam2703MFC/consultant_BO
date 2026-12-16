@@ -4781,9 +4781,10 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
 - **« Ajouter la traduction NL »** (`DocumentsGeneres`, `AssistantContrat`, `App`) : seulement sur un DIP FR généré
   ET pas encore remis (`dip_verrou` nul) ; jamais après la remise, ni sur un ancien DIP NL officiel (langue ≠ fr).
 - **Relu le 16/12/2026** : Chromium (rendu `docpdf_rendre`, 17 pages : la ligne sur chaque page, couverture comprise,
-  au-dessus du paraphe, « n / N » intact). **Reste à relire** : le rendu **wkhtmltopdf** (le moteur de production,
-  absent du conteneur de développement) après mise en ligne — workflow `recrutement-relire-pdf.yml` ou
-  `tools/diag-docpdf.php` ; et le **libellé des mentions à valider avec l'avocat**.
+  au-dessus du paraphe, « n / N » intact) ; puis **wkhtmltopdf 0.12.6.1 (with patched qt)**, le moteur de production,
+  installé dans le conteneur pour l'occasion (DIP 6 pages + annexe 2 pages : la ligne sur les 8 pages, au-dessus du
+  paraphe, « n / N » intact, rien de coupé). **Reste** : un essai FR + NL de bout en bout sur le serveur (workflow
+  `recrutement-relire-pdf.yml` ou `tools/diag-docpdf.php`) et le **libellé des mentions à valider avec l'avocat**.
 
 ## Lire un document généré (31 oct. 2026)
 
