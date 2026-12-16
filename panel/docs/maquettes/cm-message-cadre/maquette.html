@@ -53,7 +53,7 @@
   .opt{display:grid;grid-template-columns:1fr 1fr;gap:18px}
   .bf{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;line-height:1.45}
   .bf span:nth-child(odd){color:var(--muted)}
-  #avant,#apres1,#apres2,#optionb{padding:6px}
+  #avant,#apres1,#apres2,#arbitrage,#retour,#optionb{padding:6px}
 </style>
 </head>
 <body>
@@ -157,15 +157,76 @@
           <span>photo</span>webshop, Galette Frangipane</div>
         <p class="pied">Proposé jeudi 17/12 à 11:30 (au moins 24 h d’avance, dans les heures du réseau). Le texte de Trooper est relu par le serveur : un chiffre, un prix,
           une date ou un créneau qui n’est pas dans les données ci-dessus le fait refuser ; ni lien, ni @, ni #.</p>
-        <div class="btns"><span class="btn pr">Programmer</span><span class="btn">Modifier</span><span class="btn">Autre idée</span></div>
+        <div class="btns"><span class="btn pr">Envoyer au réseau</span><span class="btn">Modifier</span><span class="btn">Autre idée</span></div>
       </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- ===================== ARBITRAGE : le siège tranche ===================== -->
+  <div id="arbitrage">
+  <div class="et">Proposé · 3 · Le siège arbitre : bon ou pas</div>
+  <div class="duo" style="grid-template-columns:1fr 380px">
+    <div class="boite">
+      <div class="h4">Marketing › Réseaux sociaux › Calendrier · un post « À valider » <span class="neuf">· le message du magasin</span></div>
+      <div class="prop" style="grid-template-columns:200px 1fr">
+        <div class="v">
+          <div class="lg">L’ATELIER BY<small>HALLE</small></div>
+          <div class="t" style="font-size:15px">Driekoningentaart :<br>bestel vooraf</div>
+          <img class="ph" src="img/galette.webp" alt="">
+          <div class="pa" style="font-size:10px"><span>−5 €<small>tot 20/12</small></span></div>
+          <div class="bd" style="font-size:6px">Proeverij elke dag van december</div>
+        </div>
+        <div>
+          <div class="bf" style="grid-template-columns:150px 1fr;margin-bottom:10px">
+            <span>Boutique</span><span>Halle · jeudi 17/12 à 11:30 · Facebook</span>
+            <span class="neuf">Ce qu’il a demandé</span><span>« Fais un post sur la galette des rois : explique la promotion de précommande, et que les dégustations se font en magasin tout le mois de décembre. »</span>
+            <span>Texte de Trooper</span><span>De driekoningentaart komt eraan! Bestel je Frangipane Galette vooraf vóór 20 december en krijg € 5 korting … Elke dag van december is er een proeverij in de winkel.</span>
+          </div>
+          <table>
+            <tr><th style="width:34%"><span class="neuf">L’avis de Trooper</span></th><th>D’où</th><th style="width:26%">Verdict</th></tr>
+            <tr><td>−5 € avant le 20 décembre</td><td>TF Buddy, promotion n° 85</td><td class="ok">Vérifié</td></tr>
+            <tr><td>Dégustation tous les jours de décembre</td><td>Le réseau dit le week-end à 11 h ; le magasin dit l’organiser chaque jour</td><td class="at">Dit par le magasin, à trancher</td></tr>
+          </table>
+          <div class="btns"><span class="btn pr">Approuver</span><span class="btn neuf">Approuver avec le week-end</span><span class="btn">Corriger le texte</span><span class="btn">Refuser…</span></div>
+          <p class="pied">« Refuser… » demande un motif, au choix ou écrit (« promotion inexistante », « hors de la période », « ton de la marque », « événement non prévu »…). Le motif revient au franchisé et à Trooper, qui en tient compte pour la suite.</p>
+        </div>
+      </div>
+    </div>
+    <div class="boite">
+      <div class="h4"><span class="neuf">Réglage du réseau · « Le message du magasin »</span></div>
+      <table>
+        <tr><td><b>Toujours à valider</b><br><span class="m">Chaque post écrit sur un message du franchisé attend le siège.</span></td><td class="ok" style="width:70px">choisi</td></tr>
+        <tr><td>À valider s’il reste un point<br><span class="m">Tout vérifié : il part comme un post « Avec Trooper ». Un point dit par le magasin ou à choisir : il attend le siège.</span></td><td></td></tr>
+        <tr><td>Fermé<br><span class="m">Trooper ne fait que les modèles, comme aujourd’hui.</span></td><td></td></tr>
+      </table>
+      <p class="pied">Réglé au Marketing (Réseaux sociaux › Règles), lu par le magasin, jamais réglé par lui. Proposé : « Toujours à valider » pour commencer.</p>
+    </div>
+  </div>
+  </div>
+
+  <!-- ===================== RETOUR AU FRANCHISÉ ===================== -->
+  <div id="retour">
+  <div class="et">Proposé · 4 · Le franchisé voit l’arbitrage dans son agent</div>
+  <div class="opt">
+    <div class="boite">
+      <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H2-content.svg" alt=""><div><b>Community manager</b><small>Facebook, Instagram, avis Google</small></div></div>
+      <p class="bu">Envoyé au réseau, à valider : jeudi 17/12 à 11:30.</p>
+      <p class="bu"><span class="neuf">Le réseau l’a approuvé, avec les dégustations le week-end à 11 h. Il part jeudi à 11:30.</span></p>
+      <div class="ch"><span>Voir le post</span></div>
+    </div>
+    <div class="boite">
+      <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H4-pas-content.svg" alt=""><div><b>Community manager</b><small>Facebook, Instagram, avis Google</small></div></div>
+      <p class="bu"><span class="neuf">Le réseau a refusé ton post : « Événement non prévu : les dégustations sont le week-end. » Je le refais avec le week-end ?</span></p>
+      <div class="ch"><span class="neuf on">Refaire avec le motif</span><span class="neuf">Le retirer</span></div>
+      <div class="in">Écrivez à Community manager…</div>
     </div>
   </div>
   </div>
 
   <!-- ===================== OPTION B : le message de la campagne ===================== -->
   <div id="optionb">
-  <div class="et">Proposé · 3 · Ou le message vient de la campagne commerciale (au choix)</div>
+  <div class="et">Proposé · 5 · Ou le message vient de la campagne commerciale (au choix)</div>
   <div class="opt">
     <div class="boite">
       <div class="h4">Cockpit › Marketing › une campagne <span class="neuf">· nouveau bloc « Le message »</span></div>
