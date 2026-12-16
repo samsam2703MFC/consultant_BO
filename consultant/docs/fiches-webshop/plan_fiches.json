@@ -1,0 +1,1174 @@
+{
+ "version": "2026-12-16",
+ "objet": "Les autres produits du webshop (175 sans texte au 16/12/2026) : information_1 (FR) et information_2 (NL)",
+ "decision": "Sam, 16/12/2026 : « fais pareil pour les autres produits du webshop » ; une description simple et gourmande, sans être exagérée, sans liste d'ingrédients ni mot technique, sans « cuit » ni « fini en boutique » ; rien d'inventé : tirée de la recette TF Buddy, ou de celle de la cuisine centrale pour ses produits",
+ "produits": [
+  {
+   "id": 6700237,
+   "nom": "Abricot",
+   "information_1": "Tarte aux abricots sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Abrikozentaart op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 533 → ERP 655"
+  },
+  {
+   "id": 6700238,
+   "nom": "Abricot & Cerise",
+   "information_1": "Tarte aux abricots et aux cerises sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Taart met abrikozen en kersen op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 534 → ERP 653"
+  },
+  {
+   "id": 6700239,
+   "nom": "Abricot & Rhubarbe",
+   "information_1": "Tarte aux abricots et à la rhubarbe sur une pâte levée, avec des amandes. Une tarte de 28 cm.",
+   "information_2": "Taart met abrikozen en rabarber op gerezen deeg, met amandelen. Een taart van 28 cm.",
+   "source": "TF 535 → ERP 715"
+  },
+  {
+   "id": 6700279,
+   "nom": "Bréslienne",
+   "information_1": "Tarte flan à la brésilienne : un flan aux œufs et au lait sur une pâte sucrée, avec de la crème fraîche et des éclats de noisettes caramélisées. Une tarte de 28 cm.",
+   "information_2": "Vlaaitaart op zijn Braziliaans: een vla van eieren en melk op zoet deeg, met verse room en stukjes gekarameliseerde hazelnoot. Een taart van 28 cm.",
+   "source": "TF 609 (fond pâte grasse ERP 212, appareil à flan, crème fraîche sucrée, brésilienne noisettes)"
+  },
+  {
+   "id": 6700231,
+   "nom": "Brookie",
+   "information_1": "Brookie : un brownie au chocolat noir et une pâte à cookie, avec noix de pécan et noisettes. Format de 28 cm.",
+   "information_2": "Brookie: een brownie van pure chocolade en koekjesdeeg, met pecannoten en hazelnoten. Formaat van 28 cm.",
+   "source": "TF 526 → ERP 619"
+  },
+  {
+   "id": 6700230,
+   "nom": "Brownies",
+   "information_1": "Brownie au chocolat noir. Format de 28 cm.",
+   "information_2": "Brownie van pure chocolade. Formaat van 28 cm.",
+   "source": "TF 527 → ERP 618"
+  },
+  {
+   "id": 6700234,
+   "nom": "Cerise",
+   "information_1": "Tarte aux cerises sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Kersentaart op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 530 → ERP 629"
+  },
+  {
+   "id": 6700280,
+   "nom": "Flan Breton",
+   "information_1": "Flan breton : un flan aux œufs et au lait sur une pâte sucrée. Une tarte de 28 cm.",
+   "information_2": "Bretoense vlaai: een vla van eieren en melk op zoet deeg. Een taart van 28 cm.",
+   "source": "TF 608 (fond pâte grasse ERP 212, appareil à flan : lait, œufs, sucre)"
+  },
+  {
+   "id": 6700285,
+   "nom": "Frangipane",
+   "information_1": "Tarte à la frangipane, une crème d'amandes moelleuse sur une pâte sucrée. Une tarte de 28 cm.",
+   "information_2": "Frangipanetaart: een smeuïge amandelcrème op zoet deeg. Een taart van 28 cm.",
+   "source": "TF 605 → ERP 650"
+  },
+  {
+   "id": 6700240,
+   "nom": "Frangipane & Abricots",
+   "information_1": "Tarte à la frangipane et aux abricots, sur une pâte sucrée. Une tarte de 28 cm.",
+   "information_2": "Frangipanetaart met abrikozen op zoet deeg. Een taart van 28 cm.",
+   "source": "TF 536 → ERP 776"
+  },
+  {
+   "id": 6700241,
+   "nom": "Frangipane & Poire",
+   "information_1": "Tarte à la frangipane et aux poires, sur une pâte sucrée. Une tarte de 28 cm.",
+   "information_2": "Frangipanetaart met peren op zoet deeg. Een taart van 28 cm.",
+   "source": "TF 601 → ERP 772"
+  },
+  {
+   "id": 6700284,
+   "nom": "Frangipane & Pommes",
+   "information_1": "Tarte à la frangipane et aux pommes, sur une pâte sucrée. Une tarte de 28 cm.",
+   "information_2": "Frangipanetaart met appel op zoet deeg. Een taart van 28 cm.",
+   "source": "TF 606 → ERP 774"
+  },
+  {
+   "id": 6700233,
+   "nom": "Fromage",
+   "information_1": "Tarte au fromage blanc, crémeuse, sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Romige kaastaart met verse kaas op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 529 → ERP 617"
+  },
+  {
+   "id": 6700242,
+   "nom": "Groseille",
+   "information_1": "Tarte aux groseilles vertes, parfumée à la cannelle, sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Taart met kruisbessen, op smaak gebracht met kaneel, op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 537 → ERP 627 « Groseille verte – ⌀ 28 cm » (agrest = groseilles à maquereau)"
+  },
+  {
+   "id": 6700243,
+   "nom": "Moelleux au chocolat",
+   "information_1": "Moelleux au chocolat noir, en tarte. Une tarte de 28 cm.",
+   "information_2": "Smeuïge taart van pure chocolade. Een taart van 28 cm.",
+   "source": "TF 538 (Moelleux Chocolat - 28, central) ; ERP : pas de 28 cm, la 22 cm n° 287 et « Intense – 28 » n° 800 sont toutes deux au chocolat noir"
+  },
+  {
+   "id": 6700283,
+   "nom": "Plusieurs Fruits",
+   "information_1": "Tarte aux fruits : poires, abricots et cerises, sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Fruittaart met peren, abrikozen en kersen op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 607 → ERP 767"
+  },
+  {
+   "id": 6700244,
+   "nom": "Poires & Chocolat",
+   "information_1": "Tarte aux poires et au chocolat, sur une crème pâtissière et une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Taart met peren en chocolade, op banketbakkersroom en gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 539 → ERP 491"
+  },
+  {
+   "id": 6700229,
+   "nom": "Pommes Amandes",
+   "information_1": "Tarte aux pommes et aux amandes, sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Taart met appel en amandelen op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 525 → ERP 638"
+  },
+  {
+   "id": 6700232,
+   "nom": "Pommes Parisienne",
+   "information_1": "Tarte parisienne aux pommes : des pommes et une crème pâtissière sous une couche moelleuse aux amandes. Une tarte de 28 cm.",
+   "information_2": "Parisiennetaart met appel: appel en banketbakkersroom onder een smeuïge laag met amandelen. Een taart van 28 cm.",
+   "source": "TF 528 → ERP 642"
+  },
+  {
+   "id": 6700228,
+   "nom": "Pommes Tranches",
+   "information_1": "Tarte aux pommes en tranches sur une crème pâtissière. Une tarte de 28 cm.",
+   "information_2": "Taart met appelschijfjes op banketbakkersroom. Een taart van 28 cm.",
+   "source": "TF 524 → ERP 631"
+  },
+  {
+   "id": 6700235,
+   "nom": "Rhubarbe",
+   "information_1": "Tarte à la rhubarbe sur une pâte levée, avec des amandes. Une tarte de 28 cm.",
+   "information_2": "Rabarbertaart op gerezen deeg, met amandelen. Een taart van 28 cm.",
+   "source": "TF 531 → ERP 624"
+  },
+  {
+   "id": 6700245,
+   "nom": "Rhubarbe & Fraises",
+   "information_1": "Tarte à la rhubarbe et aux fraises sur une pâte levée. Une tarte de 28 cm.",
+   "information_2": "Taart met rabarber en aardbeien op gerezen deeg. Een taart van 28 cm.",
+   "source": "TF 540 → ERP 769"
+  },
+  {
+   "id": 6700248,
+   "nom": "Rhubarbe Parisienne",
+   "information_1": "Tarte parisienne à la rhubarbe, sous une couche moelleuse aux amandes. Une tarte de 28 cm.",
+   "information_2": "Parisiennetaart met rabarber, onder een smeuïge laag met amandelen. Een taart van 28 cm.",
+   "source": "TF 544 → ERP 816"
+  },
+  {
+   "id": 1121004,
+   "nom": "Tarte Banane",
+   "information_1": "Tarte aux bananes sur une crème pâtissière, avec de la crème fraîche.",
+   "information_2": "Bananentaart op banketbakkersroom, met verse room.",
+   "source": "TF 16 (Fond Crème 20 ⌀ = ERP 67, bananes, crème fraîche sucrée, abricotage)"
+  },
+  {
+   "id": 1121003,
+   "nom": "Tarte TuttiFrutti",
+   "information_1": "Tarte aux fruits frais sur une crème pâtissière : ananas, fraises, groseilles, kiwis et melon, avec de la crème fraîche.",
+   "information_2": "Taart met vers fruit op banketbakkersroom: ananas, aardbeien, aalbessen, kiwi en meloen, met verse room.",
+   "source": "TF 15 (Fond Crème 20 ⌀ = ERP 67)"
+  },
+  {
+   "id": 1122001,
+   "nom": "Croûte aux fruits",
+   "information_1": "Croûte aux fruits frais : un sablé breton garni de crème pâtissière à la crème fraîche, d'ananas, de fraises, de kiwis et de melon.",
+   "information_2": "Fruitkorst: een Bretoense zandkoek met banketbakkersroom en verse room, ananas, aardbeien, kiwi en meloen.",
+   "source": "TF 199 (sablé breton central, crème chibouste = crème pâtissière ERP 95 + crème fraîche sucrée) ; « Grenaille » de la recette pas citée"
+  },
+  {
+   "id": 1122003,
+   "nom": "Croûte Banane",
+   "information_1": "Croûte aux bananes : un sablé breton garni de crème pâtissière à la crème fraîche et de bananes.",
+   "information_2": "Bananenkorst: een Bretoense zandkoek met banketbakkersroom, verse room en banaan.",
+   "source": "TF 344"
+  },
+  {
+   "id": 1122007,
+   "nom": "Croûte Framboise",
+   "information_1": "Croûte aux framboises : un sablé breton garni de crème pâtissière à la crème fraîche et de framboises.",
+   "information_2": "Frambozenkorst: een Bretoense zandkoek met banketbakkersroom, verse room en frambozen.",
+   "source": "TF 352"
+  },
+  {
+   "id": 1122004,
+   "nom": "Croûtes aux fraises individuelle",
+   "information_1": "Croûte individuelle aux fraises : un sablé garni de crème pâtissière à la crème fraîche et de fraises. Pour une personne.",
+   "information_2": "Individuele aardbeienkorst: een zandkoek met banketbakkersroom, verse room en aardbeien. Voor één persoon.",
+   "source": "TF 345 (Sablé Plougastel individuel ERP 479)"
+  },
+  {
+   "id": 1110105,
+   "nom": "Citron Meringué - 120⌀",
+   "information_1": "Tarte au citron meringuée : une crème au citron sur un fond sablé, sous une meringue. De 12 cm.",
+   "information_2": "Citroentaart met meringue: citroenroom op een zandtaartbodem, onder een laagje meringue. 12 cm.",
+   "source": "TF 4 → ERP 147"
+  },
+  {
+   "id": 1110103,
+   "nom": "Fromage & Spéculoos - 120⌀",
+   "information_1": "Gâteau au fromage frais sur un fond de spéculoos. De 12 cm.",
+   "information_2": "Kaastaart met verse kaas op een speculoosbodem. 12 cm.",
+   "source": "TF 351 → ERP 133"
+  },
+  {
+   "id": 1110104,
+   "nom": "Mousse Chocolat & Caramel - 120⌀",
+   "information_1": "Mousse au chocolat noir et caramel sur un fond sablé. De 12 cm.",
+   "information_2": "Mousse van pure chocolade en karamel op een zandtaartbodem. 12 cm.",
+   "source": "TF 3 → ERP 685"
+  },
+  {
+   "id": 1110106,
+   "nom": "Passion Sauvage - 120⌀",
+   "information_1": "Tarte à la crème de fruit de la passion, sur un fond sablé, sous une meringue. De 12 cm.",
+   "information_2": "Taart met passievruchtroom op een zandtaartbodem, onder een laagje meringue. 12 cm.",
+   "source": "TF 5 → ERP 216"
+  },
+  {
+   "id": 1110208,
+   "nom": "Citron Meringué",
+   "information_1": "Tarte au citron meringuée : une crème au citron sur un fond sablé, sous une meringue.",
+   "information_2": "Citroentaart met meringue: citroenroom op een zandtaartbodem, onder een laagje meringue.",
+   "source": "TF 12 → ERP 145 (20 ⌀)"
+  },
+  {
+   "id": 1110203,
+   "nom": "Fromage & Spéculoos",
+   "information_1": "Gâteau au fromage frais sur un fond de spéculoos.",
+   "information_2": "Kaastaart met verse kaas op een speculoosbodem.",
+   "source": "TF 8 → ERP 135 (20 ⌀)"
+  },
+  {
+   "id": 1110207,
+   "nom": "Mousse chocolat & caramel beurre salé",
+   "information_1": "Mousse au chocolat noir et caramel au beurre salé, sur un fond sablé.",
+   "information_2": "Mousse van pure chocolade en karamel met gezouten boter, op een zandtaartbodem.",
+   "source": "TF 11 → ERP 157 « Caramel beurre salé & Chocolat - 20⌀ »"
+  },
+  {
+   "id": 1110202,
+   "nom": "Passion Sauvage",
+   "information_1": "Tarte à la crème de fruit de la passion, sur un fond sablé, sous une meringue.",
+   "information_2": "Taart met passievruchtroom op een zandtaartbodem, onder een laagje meringue.",
+   "source": "TF 7 → ERP 215 (20 ⌀)"
+  },
+  {
+   "id": 6700124,
+   "nom": "TartoCake - Cerise & Pistache",
+   "information_1": "TartoCake aux cerises et à la pistache, avec des amandes. De 22 cm.",
+   "information_2": "TartoCake met kersen en pistache, met amandelen. 22 cm.",
+   "source": "TF 447 → ERP 657"
+  },
+  {
+   "id": 1520002,
+   "nom": "Duo Chocolat - 180⌀",
+   "information_1": "Entremets aux deux mousses, chocolat noir et chocolat au lait, sur un biscuit. De 18 cm de diamètre.",
+   "information_2": "Entremets met twee mousses, pure chocolade en melkchocolade, op een biscuit. 18 cm doorsnede.",
+   "source": "TF 108 (central) ; ERP 680 Duo chocolat ⌀ 19 cm / 678 ⌀ 12 cm"
+  },
+  {
+   "id": 1520001,
+   "nom": "Duo Framboise & Passion - 180⌀",
+   "information_1": "Entremets aux deux mousses, framboise et fruit de la passion, sur un biscuit. De 18 cm de diamètre.",
+   "information_2": "Entremets met twee mousses, framboos en passievrucht, op een biscuit. 18 cm doorsnede.",
+   "source": "TF 107 (central) ; ERP 691 / 687"
+  },
+  {
+   "id": 1520005,
+   "nom": "Framboise & Chocolat - 180⌀",
+   "information_1": "Entremets à la mousse framboise et au chocolat noir, sur un biscuit. De 18 cm de diamètre.",
+   "information_2": "Entremets met frambozenmousse en pure chocolade, op een biscuit. 18 cm doorsnede.",
+   "source": "TF 111 (central) ; ERP 821 Framboise & chocolat ⌀ 18 cm"
+  },
+  {
+   "id": 1520007,
+   "nom": "Saint-Honoré - Classique",
+   "information_1": "Saint-Honoré aux choux, avec une crème chiboust à la crème fraîche et à la crème pâtissière, nappé de chocolat.",
+   "information_2": "Saint-Honoré met soesjes, chiboustroom van verse room en banketbakkersroom, met een laagje chocolade.",
+   "source": "TF 291 (choux central ERP 62, crème chibouste = crème fraîche sucrée + crème pâtissière ERP 95, fondant chocolat)"
+  },
+  {
+   "id": 1510004,
+   "nom": "Entremet 120Ø -  Duo Chocolat",
+   "information_1": "Entremets aux deux mousses, chocolat noir et chocolat au lait, sur un biscuit. Pour 4 à 6 personnes.",
+   "information_2": "Entremets met twee mousses, pure chocolade en melkchocolade, op een biscuit. Voor 4 tot 6 personen.",
+   "source": "TF 94 (central) ; ERP 678 Duo chocolat ⌀ 12 cm"
+  },
+  {
+   "id": 1510003,
+   "nom": "Entremet 120Ø -  Duo Framboise & Passion",
+   "information_1": "Entremets aux deux mousses, framboise et fruit de la passion, sur un biscuit. Pour 4 à 6 personnes.",
+   "information_2": "Entremets met twee mousses, framboos en passievrucht, op een biscuit. Voor 4 tot 6 personen.",
+   "source": "TF 93 (central) ; ERP 687 ⌀ 12 cm"
+  },
+  {
+   "id": 1510015,
+   "nom": "Entremet 120Ø - Bombe Chocolat",
+   "information_1": "Bombe à la mousse au chocolat noir sur un biscuit, nappée de ganache et parsemée de noisettes caramélisées. Pour 4 à 6 personnes.",
+   "information_2": "Bombe met mousse van pure chocolade op een biscuit, met ganache en gekarameliseerde hazelnoten. Voor 4 tot 6 personen.",
+   "source": "TF 103 (bombe central ERP 191, ganache Callebaut 811 + crème, brésilienne noisettes)"
+  },
+  {
+   "id": 1510016,
+   "nom": "Entremet 120Ø - Bombe Citron",
+   "information_1": "Bombe à la crème au citron sur un biscuit. Pour 4 à 6 personnes.",
+   "information_2": "Bombe met citroencrème op een biscuit. Voor 4 tot 6 personen.",
+   "source": "TF 104 (central) ; ERP 187"
+  },
+  {
+   "id": 1530011,
+   "nom": "Duo Chocolat Ind.",
+   "information_1": "Entremets individuel aux deux mousses, chocolat noir et chocolat au lait, sur un biscuit.",
+   "information_2": "Individueel entremets met twee mousses, pure chocolade en melkchocolade, op een biscuit.",
+   "source": "TF 121 (central) ; ERP 745"
+  },
+  {
+   "id": 1530012,
+   "nom": "Duo Framboise & Passion Ind.",
+   "information_1": "Entremets individuel aux deux mousses, framboise et fruit de la passion, sur un biscuit.",
+   "information_2": "Individueel entremets met twee mousses, framboos en passievrucht, op een biscuit.",
+   "source": "TF 122 (central) ; ERP 727"
+  },
+  {
+   "id": 1530001,
+   "nom": "Javanais Ind.",
+   "information_1": "Javanais individuel : biscuit aux amandes et crème au beurre au café.",
+   "information_2": "Individuele javanais: amandelbiscuit met koffieboterroom.",
+   "source": "TF 113 (central) ; ERP 802 (massepain, beurre, café, cacao, blancs d'œufs)"
+  },
+  {
+   "id": 1530006,
+   "nom": "Merveilleux",
+   "information_1": "Meringue enrobée de crème fouettée et de copeaux de chocolat.",
+   "information_2": "Meringue omhuld met slagroom en chocoladeschilfers.",
+   "source": "TF 118 (central) ; ERP 104"
+  },
+  {
+   "id": 1530002,
+   "nom": "Misérable Ind.",
+   "information_1": "Misérable individuel : biscuit aux amandes et crème au beurre.",
+   "information_2": "Individuele misérable: amandelbiscuit met boterroom.",
+   "source": "TF 114 (central) ; ERP 743"
+  },
+  {
+   "id": 3220002,
+   "nom": "Financier au Chocolat",
+   "information_1": "Financier aux amandes et au beurre, au chocolat noir.",
+   "information_2": "Financier met amandelen, boter en pure chocolade.",
+   "source": "TF 185 (central) ; ERP 109"
+  },
+  {
+   "id": 3220003,
+   "nom": "Financier aux Amandes",
+   "information_1": "Financier aux amandes et au beurre, avec une touche de miel.",
+   "information_2": "Financier met amandelen en boter, met een vleugje honing.",
+   "source": "TF 186 (central) ; ERP 696"
+  },
+  {
+   "id": 3220004,
+   "nom": "Tendresse au Chocolat",
+   "information_1": "Petit gâteau moelleux aux amandes et au chocolat noir.",
+   "information_2": "Zacht cakeje met amandelen en pure chocolade.",
+   "source": "TF 187 (central) ; ERP 475"
+  },
+  {
+   "id": 3220001,
+   "nom": "Tendresse aux Framboises",
+   "information_1": "Petit gâteau moelleux aux amandes, avec une gelée de framboise.",
+   "information_2": "Zacht cakeje met amandelen en frambozengelei.",
+   "source": "TF 184 (central) ; ERP 477"
+  },
+  {
+   "id": 1540001,
+   "nom": "éclair chocolat",
+   "information_1": "Éclair garni de crème pâtissière à la vanille, glacé au chocolat.",
+   "information_2": "Eclair gevuld met vanillebanketbakkersroom, met een chocoladeglazuur.",
+   "source": "TF 220 (éclair central ERP 60, crème pâtissière ERP 95, fondant chocolat)"
+  },
+  {
+   "id": 1561110,
+   "nom": "Cake Chocolat - 300 g.",
+   "information_1": "Cake moelleux au cacao, au beurre et au yaourt.",
+   "information_2": "Zachte cake met cacao, boter en yoghurt.",
+   "source": "TF 434 (central) ; ERP 81 Cake chocolat 350"
+  },
+  {
+   "id": 1561001,
+   "nom": "Cake au citron",
+   "information_1": "Cake moelleux au yaourt et au beurre, parfumé au citron.",
+   "information_2": "Zachte cake met yoghurt en boter, op smaak gebracht met citroen.",
+   "source": "TF 405 (central) ; ERP 661 Cake citron (même recette que le cake nature 73)"
+  },
+  {
+   "id": 1561106,
+   "nom": "Cake Marbré - 300 g.",
+   "information_1": "Cake marbré au cacao, au beurre et au yaourt.",
+   "information_2": "Gemarmerde cake met cacao, boter en yoghurt.",
+   "source": "TF 433 (central) ; ERP 76"
+  },
+  {
+   "id": 1561104,
+   "nom": "Cake Nature - 300 g.",
+   "information_1": "Cake moelleux au yaourt et au beurre, avec une pointe de citron et d'orange.",
+   "information_2": "Zachte cake met yoghurt en boter, met een vleugje citroen en sinaasappel.",
+   "source": "TF 436 (central) ; ERP 73"
+  },
+  {
+   "id": 3210006,
+   "nom": "Cookie Avoine Raisins et Noisette",
+   "information_1": "Cookie aux flocons d'avoine, raisins secs et noisettes, à la cannelle.",
+   "information_2": "Cookie met havervlokken, rozijnen en hazelnoten, met kaneel.",
+   "source": "TF 403 (central) ; ERP 419"
+  },
+  {
+   "id": 3210001,
+   "nom": "Cookie chocolat blanc",
+   "information_1": "Cookie au cacao et aux morceaux de chocolat blanc.",
+   "information_2": "Cookie met cacao en stukjes witte chocolade.",
+   "source": "TF 179 (central) ; ERP 226"
+  },
+  {
+   "id": 3210004,
+   "nom": "Cookie chocolat au lait",
+   "information_1": "Cookie au cacao et aux morceaux de chocolat au lait.",
+   "information_2": "Cookie met cacao en stukjes melkchocolade.",
+   "source": "TF 182 (central) ; ERP 230"
+  },
+  {
+   "id": 3210002,
+   "nom": "Cookie chocolat noir",
+   "information_1": "Cookie au cacao et aux morceaux de chocolat noir.",
+   "information_2": "Cookie met cacao en stukjes pure chocolade.",
+   "source": "TF 180 (central) ; ERP 232"
+  },
+  {
+   "id": 3210003,
+   "nom": "Cookie double chocolat",
+   "information_1": "Cookie double chocolat, pâte au cacao et morceaux de chocolat noir.",
+   "information_2": "Dubbele chocoladecookie, deeg met cacao en stukjes pure chocolade.",
+   "source": "TF 181 (central) ; ERP 228 (même recette que le cookie chocolat noir 232)"
+  },
+  {
+   "id": 6700127,
+   "nom": "Cookie Noix & Caramel",
+   "information_1": "Cookie aux noix de pécan et noisettes, avec un caramel au beurre.",
+   "information_2": "Cookie met pecannoten en hazelnoten, met boterkaramel.",
+   "source": "TF 449 (central Cookie Caramel & Noix de Pecan) ; ERP 566"
+  },
+  {
+   "id": 5200003,
+   "nom": "Brownies",
+   "information_1": "Brownie au chocolat noir et au beurre.",
+   "information_2": "Brownie met pure chocolade en boter.",
+   "source": "TF 599 (central Brownies ⌀ 28) ; ERP 618"
+  },
+  {
+   "id": 1200005,
+   "nom": "Pain fermier seigle & levain",
+   "information_1": "Pain fermier à la farine de blé et de seigle, au levain. Un pain de 600 g.",
+   "information_2": "Boerenbrood met tarwe- en roggebloem, op zuurdesem. Een brood van 600 g.",
+   "source": "TF 55 (central) → ERP 325"
+  },
+  {
+   "id": 1200002,
+   "nom": "Pain 10 Céréales",
+   "information_1": "Pain aux dix céréales, avec des graines de tournesol et de lin. Un pain de 600 g.",
+   "information_2": "Tiengranenbrood met zonnebloempitten en lijnzaad. Een brood van 600 g.",
+   "source": "TF 53 (central) → ERP 17"
+  },
+  {
+   "id": 1200001,
+   "nom": "Pain Demi-Gris",
+   "information_1": "Pain demi-gris à la farine de blé et aux céréales. Un pain de 600 g.",
+   "information_2": "Halfgrijs brood met tarwebloem en granen. Een brood van 600 g.",
+   "source": "TF 52 (central) → ERP 259"
+  },
+  {
+   "id": 1200006,
+   "nom": "Pavé Seigle & Froment",
+   "information_1": "Pavé au seigle et au froment, avec de la farine complète, des graines de courge et de tournesol et des flocons d'avoine.",
+   "information_2": "Pavé met rogge en tarwe, met volkorenbloem, pompoen- en zonnebloempitten en havervlokken.",
+   "source": "TF 56 (central) → ERP 236"
+  },
+  {
+   "id": 1210010,
+   "nom": "Ciabatta",
+   "information_1": "Ciabatta à la farine de blé et à l'huile d'olive.",
+   "information_2": "Ciabatta met tarwebloem en olijfolie.",
+   "source": "TF 386 (central) → ERP 270"
+  },
+  {
+   "id": 1210002,
+   "nom": "Focaccia - Aromates",
+   "information_1": "Focaccia à l'huile d'olive, parsemée de thym et de sel marin.",
+   "information_2": "Focaccia met olijfolie, bestrooid met tijm en zeezout.",
+   "source": "TF 58 (central) → ERP 266"
+  },
+  {
+   "id": 6700129,
+   "nom": "Focaccia - Olives",
+   "information_1": "Focaccia à l'huile d'olive, garnie d'olives vertes et noires.",
+   "information_2": "Focaccia met olijfolie, belegd met groene en zwarte olijven.",
+   "source": "TF 452 (central) → ERP 327"
+  },
+  {
+   "id": 6700128,
+   "nom": "Focaccia - Pesto Rosso",
+   "information_1": "Focaccia à l'huile d'olive et au pesto rosso.",
+   "information_2": "Focaccia met olijfolie en pesto rosso.",
+   "source": "TF 450 (central) → ERP 268"
+  },
+  {
+   "id": 1210001,
+   "nom": "Pain au Noix & Sésame",
+   "information_1": "Pain aux noix et au sésame, avec des raisins secs et des graines de tournesol, à la farine de blé et de seigle.",
+   "information_2": "Brood met walnoten en sesamzaad, met rozijnen en zonnebloempitten, op tarwe- en roggebloem.",
+   "source": "TF 57 (central) → ERP 251"
+  },
+  {
+   "id": 1210005,
+   "nom": "Pain Tradition - 4 Céréales",
+   "information_1": "Pain tradition à la farine de blé, aux graines de courge, de sésame, de tournesol et de lin.",
+   "information_2": "Traditiebrood met tarwebloem, met pompoenpitten, sesamzaad, zonnebloempitten en lijnzaad.",
+   "source": "TF 61 (central) → ERP 243"
+  },
+  {
+   "id": 1210003,
+   "nom": "Pain Tradition - Noisettes ",
+   "information_1": "Pain tradition aux noisettes, à la farine de blé. Un pain de 350 g.",
+   "information_2": "Traditiebrood met hazelnoten, op tarwebloem. Een brood van 350 g.",
+   "source": "TF 59 (central) → ERP 246"
+  },
+  {
+   "id": 1210011,
+   "nom": "Pain Tradition - Noix et Raisins",
+   "information_1": "Pain tradition aux noix et aux raisins secs, à la farine de blé.",
+   "information_2": "Traditiebrood met walnoten en rozijnen, op tarwebloem.",
+   "source": "TF 265 (central) → ERP 248"
+  },
+  {
+   "id": 1210004,
+   "nom": "Pain Tradition - Oignons et Lardons ",
+   "information_1": "Pain tradition aux lardons et aux oignons, à la farine de blé. Un pain de 350 g.",
+   "information_2": "Traditiebrood met spekblokjes en ui, op tarwebloem. Een brood van 350 g.",
+   "source": "TF 60 (central) → ERP 241"
+  },
+  {
+   "id": 1210006,
+   "nom": "Pain aux olives",
+   "information_1": "Pain tradition aux olives vertes et noires, à la farine de blé.",
+   "information_2": "Traditiebrood met groene en zwarte olijven, op tarwebloem.",
+   "source": "TF 62 (central) → ERP 239"
+  },
+  {
+   "id": 1300003,
+   "nom": "Baguette Tradition",
+   "information_1": "Baguette tradition à la farine de blé.",
+   "information_2": "Traditiebaguette met tarwebloem.",
+   "source": "TF 68 (central) → ERP 5"
+  },
+  {
+   "id": 1300019,
+   "nom": "Brioche 400g.",
+   "information_1": "Brioche moelleuse aux œufs. Une brioche de 400 g.",
+   "information_2": "Zachte brioche met eieren. Een brioche van 400 g.",
+   "source": "TF 398 (central) → ERP 281"
+  },
+  {
+   "id": 1300006,
+   "nom": "Brioche tressée au chocolat",
+   "information_1": "Brioche tressée aux œufs, garnie de crème pâtissière et de morceaux de chocolat.",
+   "information_2": "Gevlochten brioche met eieren, gevuld met banketbakkersroom en stukjes chocolade.",
+   "source": "TF 499 (central) → ERP 570"
+  },
+  {
+   "id": 1300005,
+   "nom": "Brioche tressée au sucre perlé",
+   "information_1": "Brioche tressée aux œufs, garnie de crème pâtissière et de sucre perlé.",
+   "information_2": "Gevlochten brioche met eieren, gevuld met banketbakkersroom en parelsuiker.",
+   "source": "TF 400 (central) → ERP 568"
+  },
+  {
+   "id": 6700171,
+   "nom": "Brioche tressée Raisin",
+   "information_1": "Brioche tressée aux œufs, garnie de crème pâtissière et de raisins secs.",
+   "information_2": "Gevlochten brioche met eieren, gevuld met banketbakkersroom en rozijnen.",
+   "source": "TF 500 (central) → ERP 602"
+  },
+  {
+   "id": 1300007,
+   "nom": "Cramique",
+   "information_1": "Brioche aux œufs et aux raisins secs.",
+   "information_2": "Brioche met eieren en rozijnen.",
+   "source": "TF 71 (central) → ERP 273"
+  },
+  {
+   "id": 1300008,
+   "nom": "Craquelin",
+   "information_1": "Brioche aux œufs, garnie de sucre.",
+   "information_2": "Brioche met eieren, gevuld met suiker.",
+   "source": "TF 72 (central) → ERP 275"
+  },
+  {
+   "id": 1300001,
+   "nom": "Pistolet à l'Ancienne",
+   "information_1": "Petit pain à la farine de blé. Vendu à la pièce.",
+   "information_2": "Klein broodje met tarwebloem. Per stuk verkocht.",
+   "source": "TF 67 (central) → ERP 263"
+  },
+  {
+   "id": 1300012,
+   "nom": "Sandwich",
+   "information_1": "Petit pain doux aux œufs et au lait. Vendu à la pièce.",
+   "information_2": "Zacht broodje met eieren en melk. Per stuk verkocht.",
+   "source": "TF 75 (central) → ERP 13"
+  },
+  {
+   "id": 1610008,
+   "nom": "Baulus",
+   "information_1": "Viennoiserie feuilletée garnie de crème pâtissière et de raisins secs.",
+   "information_2": "Bladerdeeggebak gevuld met banketbakkersroom en rozijnen.",
+   "source": "TF 153 (central) → ERP 343"
+  },
+  {
+   "id": 6700170,
+   "nom": "Couque au Beurre",
+   "information_1": "Couque feuilletée au beurre. Une couque de 90 g.",
+   "information_2": "Boterkoek van gelaagd deeg. Een koek van 90 g.",
+   "source": "TF 498 (central) → ERP 633"
+  },
+  {
+   "id": 1610006,
+   "nom": "Croissant",
+   "information_1": "Croissant feuilleté au beurre, à la farine de blé.",
+   "information_2": "Croissant van gelaagd deeg met boter, op tarwebloem.",
+   "source": "TF 151 (central) → ERP 307"
+  },
+  {
+   "id": 1610001,
+   "nom": "Croissant Amandes",
+   "information_1": "Croissant fourré à la crème d'amandes et parsemé d'amandes.",
+   "information_2": "Croissant gevuld met amandelroom en bestrooid met amandelen.",
+   "source": "TF 146 (central) → ERP 337"
+  },
+  {
+   "id": 1610011,
+   "nom": "Crookie",
+   "information_1": "Croissant garni d'une pâte à cookie au chocolat.",
+   "information_2": "Croissant met een laag koekjesdeeg met chocolade.",
+   "source": "TF 404 (central) → ERP 425"
+  },
+  {
+   "id": 1610007,
+   "nom": "Gosette Pomme",
+   "information_1": "Chausson feuilleté garni de pommes.",
+   "information_2": "Appelflap van gelaagd deeg, gevuld met appel.",
+   "source": "TF 152 (central) → ERP 447/449"
+  },
+  {
+   "id": 1610005,
+   "nom": "Huit",
+   "information_1": "Viennoiserie feuilletée en forme de huit, garnie de crème pâtissière.",
+   "information_2": "Bladerdeeggebak in de vorm van een acht, gevuld met banketbakkersroom.",
+   "source": "TF 150 (central) → ERP 347"
+  },
+  {
+   "id": 1610004,
+   "nom": "Pain au Chocolat",
+   "information_1": "Pain au chocolat feuilleté, garni de bâtons de chocolat.",
+   "information_2": "Chocoladebroodje van gelaagd deeg, gevuld met chocoladestaafjes.",
+   "source": "TF 149 (central) → ERP 303"
+  },
+  {
+   "id": 1610009,
+   "nom": "Pain au Chocolat Nappé",
+   "information_1": "Pain au chocolat feuilleté, nappé de fondant au chocolat.",
+   "information_2": "Chocoladebroodje van gelaagd deeg, overgoten met chocoladefondant.",
+   "source": "TF 300 (central) → ERP 303 + fondant chocolat (TF)"
+  },
+  {
+   "id": 6700172,
+   "nom": "Pain au chocolat nappé & crème",
+   "information_1": "Pain au chocolat feuilleté, garni de crème pâtissière à la vanille et nappé de fondant au chocolat.",
+   "information_2": "Chocoladebroodje van gelaagd deeg, gevuld met vanillebanketbakkersroom en overgoten met chocoladefondant.",
+   "source": "TF 501 (central) → ERP 303 + crème pâtissière 95 + fondant chocolat (TF)"
+  },
+  {
+   "id": 1610002,
+   "nom": "Suisse",
+   "information_1": "Viennoiserie feuilletée garnie de crème pâtissière et de raisins secs.",
+   "information_2": "Bladerdeeggebak gevuld met banketbakkersroom en rozijnen.",
+   "source": "TF 147 (central) → ERP 339"
+  },
+  {
+   "id": 1610003,
+   "nom": "Tortillon",
+   "information_1": "Viennoiserie feuilletée et torsadée.",
+   "information_2": "Gedraaid gebak van gelaagd deeg.",
+   "source": "TF 148 (central) → ERP 381"
+  },
+  {
+   "id": 1620002,
+   "nom": "Mini - Baulus",
+   "information_1": "Mini viennoiserie feuilletée garnie de crème pâtissière et de raisins secs.",
+   "information_2": "Mini-bladerdeeggebak gevuld met banketbakkersroom en rozijnen.",
+   "source": "TF 154 (central) → ERP 345"
+  },
+  {
+   "id": 1620003,
+   "nom": "Mini - Chocolat",
+   "information_1": "Mini pain au chocolat feuilleté, garni de bâtons de chocolat.",
+   "information_2": "Mini-chocoladebroodje van gelaagd deeg, gevuld met chocoladestaafjes.",
+   "source": "TF 155 (central) → ERP 305"
+  },
+  {
+   "id": 1620010,
+   "nom": "Mini - Chocolat Nappé",
+   "information_1": "Mini pain au chocolat feuilleté, nappé de fondant au chocolat.",
+   "information_2": "Mini-chocoladebroodje van gelaagd deeg, overgoten met chocoladefondant.",
+   "source": "TF 219 (central) → ERP 305 + fondant chocolat (TF)"
+  },
+  {
+   "id": 1620005,
+   "nom": "Mini croissant",
+   "information_1": "Mini croissant feuilleté au beurre.",
+   "information_2": "Mini-croissant van gelaagd deeg met boter.",
+   "source": "TF 157 (central) → ERP 309"
+  },
+  {
+   "id": 1620007,
+   "nom": "Mini couque frangipane",
+   "information_1": "Mini couque feuilletée garnie de frangipane aux amandes.",
+   "information_2": "Mini-koek van gelaagd deeg, gevuld met amandelfrangipane.",
+   "source": "TF 159 (central) → ERP 333"
+  },
+  {
+   "id": 1620001,
+   "nom": "Mini huit",
+   "information_1": "Mini viennoiserie feuilletée en forme de huit, garnie de crème pâtissière.",
+   "information_2": "Mini-bladerdeeggebak in de vorm van een acht, gevuld met banketbakkersroom.",
+   "source": "TF 201 (central) → ERP 341"
+  },
+  {
+   "id": 1620006,
+   "nom": "Mini - Pomme",
+   "information_1": "Mini viennoiserie feuilletée garnie de pommes et d'amandes.",
+   "information_2": "Mini-bladerdeeggebak gevuld met appel en amandelen.",
+   "source": "TF 158 (central) → ERP 451"
+  },
+  {
+   "id": 1620004,
+   "nom": "Mini - Rhubarbe",
+   "information_1": "Mini viennoiserie feuilletée garnie de rhubarbe et d'amandes.",
+   "information_2": "Mini-bladerdeeggebak gevuld met rabarber en amandelen.",
+   "source": "TF 156 (central) → ERP 335"
+  },
+  {
+   "id": 6700092,
+   "nom": "Bouteille Coca-Cola 50cl",
+   "information_1": "Coca-Cola en bouteille de 50 cl.",
+   "information_2": "Coca-Cola in een fles van 50 cl.",
+   "source": "TF Buddy 575 (Coca-Cola)"
+  },
+  {
+   "id": 6700093,
+   "nom": "Bouteille Coca-Cola Zero 50cl",
+   "information_1": "Coca-Cola Zero, sans sucres, en bouteille de 50 cl.",
+   "information_2": "Coca-Cola Zero, zonder suiker, in een fles van 50 cl.",
+   "source": "TF Buddy 576 (Coca-Cola Zero)"
+  },
+  {
+   "id": 6700095,
+   "nom": "Bouteille Fanta 50cl",
+   "information_1": "Fanta orange en bouteille de 50 cl.",
+   "information_2": "Fanta orange in een fles van 50 cl.",
+   "source": "TF Buddy 577 (Fanta orange)"
+  },
+  {
+   "id": 6700094,
+   "nom": "Bouteille Sprite 50cl",
+   "information_1": "Sprite en bouteille de 50 cl.",
+   "information_2": "Sprite in een fles van 50 cl.",
+   "source": "TF Buddy 578 (Sprite)"
+  },
+  {
+   "id": 3400028,
+   "nom": "Cécémel",
+   "information_1": "Cécémel, la boisson au lait chocolatée.",
+   "information_2": "Cécémel, chocolademelk.",
+   "source": "TF Buddy 348 (Cécémel)"
+  },
+  {
+   "id": 3400001,
+   "nom": "Coca-Cola",
+   "information_1": "Coca-Cola, boisson gazeuse au cola.",
+   "information_2": "Coca-Cola, frisdrank met colasmaak.",
+   "source": "TF Buddy 190 (Coca-Cola)"
+  },
+  {
+   "id": 3400002,
+   "nom": "Coca-Cola Zero",
+   "information_1": "Coca-Cola Zero, boisson gazeuse au cola sans sucres.",
+   "information_2": "Coca-Cola Zero, frisdrank met colasmaak zonder suiker.",
+   "source": "TF Buddy 191 (Coca-Cola Zero)"
+  },
+  {
+   "id": 3400003,
+   "nom": "Eau Pétillante",
+   "information_1": "Eau minérale pétillante Chaudfontaine.",
+   "information_2": "Bruisend mineraalwater van Chaudfontaine.",
+   "source": "TF Buddy 210 (Eau pétillante Chaudfontaine)"
+  },
+  {
+   "id": 3400004,
+   "nom": "Eau Plate",
+   "information_1": "Eau minérale plate Chaudfontaine.",
+   "information_2": "Plat mineraalwater van Chaudfontaine.",
+   "source": "TF Buddy 209 (Eau plate Chaudfontaine)"
+  },
+  {
+   "id": 3400012,
+   "nom": "Fanta",
+   "information_1": "Fanta orange, boisson gazeuse à l'orange.",
+   "information_2": "Fanta orange, frisdrank met sinaasappelsmaak.",
+   "source": "TF Buddy 208 (Fanta orange)"
+  },
+  {
+   "id": 3400014,
+   "nom": "IceTea",
+   "information_1": "IceTea, thé glacé pétillant.",
+   "information_2": "IceTea, bruisende ijsthee.",
+   "source": "TF Buddy 224 (IceTea pétillant)"
+  },
+  {
+   "id": 3400029,
+   "nom": "Red Bull ",
+   "information_1": "Red Bull, boisson énergisante.",
+   "information_2": "Red Bull, energiedrank.",
+   "source": "TF Buddy 356 (RedBull)"
+  },
+  {
+   "id": 6700271,
+   "nom": "Amandes grillées & salées - Lait",
+   "information_1": "Amandes grillées et salées, enrobées de chocolat au lait.",
+   "information_2": "Geroosterde en gezouten amandelen, omhuld met melkchocolade.",
+   "source": "TF Buddy 587 (Amandes grillées & salées - enrobées Choc Lait, CDT)"
+  },
+  {
+   "id": 6700272,
+   "nom": "Amandes grillées & salées - Noir",
+   "information_1": "Amandes grillées et salées, enrobées de chocolat noir.",
+   "information_2": "Geroosterde en gezouten amandelen, omhuld met pure chocolade.",
+   "source": "TF Buddy 588 (… enrobées Choc Noir, CDT)"
+  },
+  {
+   "id": 6700276,
+   "nom": "Cuiller Chocolat chaud Nature",
+   "information_1": "Cuillère de chocolat à faire fondre dans du lait chaud, pour un chocolat chaud nature.",
+   "information_2": "Chocoladelepel om in warme melk te laten smelten, voor een warme chocolademelk naturel.",
+   "source": "TF Buddy 593 (Cuiller Chocolat chaud Nature, CDT)"
+  },
+  {
+   "id": 6700263,
+   "nom": "Melocake – Boîte de 10 ",
+   "information_1": "Assortiment de Melocakes, en boîte de 10.",
+   "information_2": "Assortiment Melocakes, in een doos van 10.",
+   "source": "TF Buddy 551 (Melocake Mixte – Boîte de 10)"
+  },
+  {
+   "id": 6700264,
+   "nom": "Melocake – Boîte de 6",
+   "information_1": "Assortiment de Melocakes, en boîte de 6.",
+   "information_2": "Assortiment Melocakes, in een doos van 6.",
+   "source": "TF Buddy 553 (Melocake Mixte – Boîte de 6)"
+  },
+  {
+   "id": 6700268,
+   "nom": "Melocake Blanc",
+   "information_1": "Melocakes au chocolat blanc, en boîte de 3.",
+   "information_2": "Melocakes met witte chocolade, in een doosje van 3.",
+   "source": "TF Buddy 559 (Melocake Blanc – Boîte de 3)"
+  },
+  {
+   "id": 6700269,
+   "nom": "Melocake Caramel Salé",
+   "information_1": "Melocakes au caramel beurre salé, en boîte de 3.",
+   "information_2": "Melocakes met karamel en gezouten boter, in een doosje van 3.",
+   "source": "TF Buddy 560 (Melocake Caramel Beurre Salé – Boîte de 3)"
+  },
+  {
+   "id": 6700262,
+   "nom": "Melocake Lait",
+   "information_1": "Melocakes au chocolat au lait, en boîte de 3.",
+   "information_2": "Melocakes met melkchocolade, in een doosje van 3.",
+   "source": "TF Buddy 552 (Melocake Lait – Boîte de 3)"
+  },
+  {
+   "id": 6700265,
+   "nom": "Melocake Noir",
+   "information_1": "Melocakes au chocolat noir, en boîte de 3.",
+   "information_2": "Melocakes met pure chocolade, in een doosje van 3.",
+   "source": "TF Buddy 561 (Melocake Noir – Boîte de 3)"
+  },
+  {
+   "id": 6700267,
+   "nom": "Melocake Pistache",
+   "information_1": "Melocakes à la pistache, en boîte de 3.",
+   "information_2": "Melocakes met pistache, in een doosje van 3.",
+   "source": "TF Buddy 558 (Melocake Pistache – Boîte de 3)"
+  },
+  {
+   "id": 6700266,
+   "nom": "Melocake Spéculoos",
+   "information_1": "Melocakes au spéculoos, en boîte de 3.",
+   "information_2": "Melocakes met speculoos, in een doosje van 3.",
+   "source": "TF Buddy 557 (Melocake Spéculoos – Boîte de 3)"
+  },
+  {
+   "id": 6700273,
+   "nom": "Noisettes du Piémont IGP – Lait",
+   "information_1": "Noisettes du Piémont IGP au chocolat au lait.",
+   "information_2": "Hazelnoten uit Piëmont (BGA) met melkchocolade.",
+   "source": "TF Buddy 589 (Noisettes du Piémont IGP – Chocolat au Lait, CDT)"
+  },
+  {
+   "id": 6700274,
+   "nom": "Noisettes du Piémont IGP – Noir",
+   "information_1": "Noisettes du Piémont IGP au chocolat noir.",
+   "information_2": "Hazelnoten uit Piëmont (BGA) met pure chocolade.",
+   "source": "TF Buddy 590 (… Chocolat Noir, CDT)"
+  },
+  {
+   "id": 6700275,
+   "nom": "Nounours Guimauve Chocolat Lait",
+   "information_1": "Nounours en guimauve au chocolat au lait.",
+   "information_2": "Marshmallowbeertje met melkchocolade.",
+   "source": "TF Buddy 592 (Nounours Guimauve Chocolat Lait, CDT)"
+  },
+  {
+   "id": 6700077,
+   "nom": "Saint Nicolas - Blanc",
+   "information_1": "Saint-Nicolas en chocolat blanc, de 15 cm.",
+   "information_2": "Sinterklaas van witte chocolade, 15 cm.",
+   "source": "TF Buddy 603 (St Nicolas 150 mm Chocolat Blanc, CDT)"
+  },
+  {
+   "id": 4100017,
+   "nom": "Saint Nicolas - Lait",
+   "information_1": "Saint-Nicolas en chocolat au lait, de 15 cm.",
+   "information_2": "Sinterklaas van melkchocolade, 15 cm.",
+   "source": "TF Buddy 470 (St Nicolas 150 mm Chocolat Lait, CDT)"
+  },
+  {
+   "id": 4100019,
+   "nom": "Saint Nicolas - Noir",
+   "information_1": "Saint-Nicolas en chocolat noir, de 15 cm.",
+   "information_2": "Sinterklaas van pure chocolade, 15 cm.",
+   "source": "TF Buddy 602 (St Nicolas 150 mm Chocolat Noir, CDT)"
+  },
+  {
+   "id": 6700137,
+   "nom": "Granola - Banane & Chocolat",
+   "information_1": "Granola aux flocons d'avoine, à la banane séchée, au chocolat noir et aux amandes.",
+   "information_2": "Granola van havervlokken met gedroogde banaan, pure chocolade en amandelen.",
+   "source": "TF Buddy 457 (central SLFood) ; ERP n° 591 Granola – chocolat & banane"
+  },
+  {
+   "id": 6700135,
+   "nom": "Granola - Noisette & Chocolat",
+   "information_1": "Granola aux flocons d'avoine, aux noisettes, au chocolat noir et au cacao.",
+   "information_2": "Granola van havervlokken met hazelnoten, pure chocolade en cacao.",
+   "source": "TF Buddy 459 (central SLFood) ; ERP n° 586 Granola – chocolat & noisette"
+  },
+  {
+   "id": 6700134,
+   "nom": "Granola - Noisette & Miel",
+   "information_1": "Granola aux flocons d'avoine, aux noisettes et au miel, avec raisins secs, graines de courge et une pointe de cannelle.",
+   "information_2": "Granola van havervlokken met hazelnoten en honing, rozijnen, pompoenpitten en een vleugje kaneel.",
+   "source": "TF Buddy 460 (central SLFood) ; ERP n° 594 Granola – noisettes & raisins (nom différent dans l'ERP)"
+  },
+  {
+   "id": 2130022,
+   "nom": "Couvert en bois - BIO",
+   "information_1": "Couvert en bois (BIO), à ajouter à votre commande.",
+   "information_2": "Houten bestek (BIO), om bij uw bestelling te voegen.",
+   "source": "TF Buddy 361 (Couvert en Bois)"
+  },
+  {
+   "id": 2130024,
+   "nom": "Sauce pour Salade - Huile d'Olive & Balsamique",
+   "information_1": "Sauce pour salade à l'huile d'olive et au vinaigre balsamique, en petit pot.",
+   "information_2": "Slasaus met olijfolie en balsamicoazijn, in een potje.",
+   "source": "TF Buddy 363 (huile d'olive 20 g, vinaigre balsamique 10 g, pot)"
+  },
+  {
+   "id": 2130025,
+   "nom": "Sauce pour Salade - Sauce Yahourt et Fines Herbes",
+   "information_1": "Sauce pour salade au yaourt et à la ciboulette, en petit pot.",
+   "information_2": "Slasaus met yoghurt en bieslook, in een potje.",
+   "source": "TF Buddy 366 (sauce yaourt & fines herbes : yaourt, mayonnaise maison, ciboulette, vinaigre balsamique blanc)"
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 6700282,
+   "nom": "Flan Brésilienne",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700281,
+   "nom": "Flan Framboise",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700286,
+   "nom": "Frangipane & Cerises",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 1122006,
+   "nom": "Croûtes aux bananes individuelle",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 1122005,
+   "nom": "Croûtes Tutti individuelle",
+   "raison": "La recette TF Buddy (n° 523) n'a que le sablé individuel : pas de fruits ni de crème."
+  },
+  {
+   "id": 1121005,
+   "nom": "Tarte Banane - Fraises",
+   "raison": "La recette TF Buddy (n° 17) n'a que le fond crème : ni bananes ni fraises."
+  },
+  {
+   "id": 6700246,
+   "nom": "Riz",
+   "raison": "La recette de l'ERP (Riz – ⌀ 28 cm, n° 614) n'a pas de riz : recette à compléter."
+  },
+  {
+   "id": 6700247,
+   "nom": "Riz Croustillant ",
+   "raison": "La recette de l'ERP (Riz croustillant – ⌀ 28 cm, n° 726) n'a pas de riz : recette à compléter."
+  },
+  {
+   "id": 1110107,
+   "nom": "Fromage Citron & Coulis Framboise - 120⌀",
+   "raison": "La recette TF Buddy (n° 6) est « Fromage & Fruits Rouges Meringués (12⌀) », sans fournisseur, et l'ERP n'a pas de 12 cm : nom et recette ne correspondent pas."
+  },
+  {
+   "id": 1110205,
+   "nom": "Fromage citronné & coulis de framboises",
+   "raison": "Le nom dit « citronné », mais la recette de l'ERP (n° 675, Fromage & coulis framboise – 20 cm) n'a pas de citron."
+  },
+  {
+   "id": 1140003,
+   "nom": "TartoCake - Pommes & Groseilles",
+   "raison": "La recette TF Buddy (n° 25) est le « Cake Yaourt Pommes - 19⌀ » (ERP n° 78 : pommes, yaourt), sans groseilles."
+  },
+  {
+   "id": 4100020,
+   "nom": "Spéculoos Saint-Nicolas - 100g.",
+   "raison": "Pas de recette dans TF Buddy."
+  },
+  {
+   "id": 6700083,
+   "nom": "Fromage & Spéculoos",
+   "raison": "La recette TF Buddy n° 428 « Fromage & Spéculoos » contient « Abricot - 22⌀ » : recette à corriger."
+  },
+  {
+   "id": 5200001,
+   "nom": "Pommes & Amandes",
+   "raison": "La recette TF Buddy n° 341 « Part de tarte » contient « Brownies - 22⌀ » : ne correspond pas à « Pommes & Amandes »."
+  },
+  {
+   "id": 1561102,
+   "nom": "Cake Pomme & Pralin - 300 g.",
+   "raison": "La pièce centrale « Cake Pomme & Pralin - 300 g. » n'a pas de fiche dans l'ERP ; la plus proche (n° 83 « Cake Pomme 350 ») n'a pas de pralin."
+  },
+  {
+   "id": 6700167,
+   "nom": "BananaBread & Chocolat",
+   "raison": "Doute : la pièce centrale « BananaBread - 300 g. » a deux recettes possibles dans l'ERP : n° 600 « Banana bread – 400 g » (bananes, chocolat noir, noix, babeurre, citron, cannelle) et n° 384 « BananaBread Chocolat - 100 g. » (sans banane). Texte proposé si la n° 600 est la bonne : « Banana bread à la banane, au chocolat noir et aux noix, parfumé à la cannelle. »"
+  },
+  {
+   "id": 1510006,
+   "nom": "Entremet 120Ø - Chambord",
+   "raison": "Pas de recette du Chambord dans l'ERP de la centrale ; la recette TF Buddy n'est que la pièce centrale."
+  },
+  {
+   "id": 1510017,
+   "nom": "Entremet 120Ø - Foret Noire",
+   "raison": "Pas de recette de la Forêt Noire dans l'ERP de la centrale ; la recette TF Buddy n'est que la pièce centrale."
+  },
+  {
+   "id": 1530004,
+   "nom": "Foret Noire Ind.",
+   "raison": "Pas de recette de la Forêt Noire individuelle dans l'ERP de la centrale (pièce centrale sans fournisseur dans TF Buddy)."
+  },
+  {
+   "id": 1200003,
+   "nom": "Pain Doré",
+   "raison": "Recette TF 54 « Pain Doré 600 g. » ; la seule recette ERP rapprochée est 8 « Blanc Cru - 600 g. » (pain blanc), aucune recette ERP nommée « Doré » : nom/recette à confirmer (pain blanc ou autre ?)."
+  },
+  {
+   "id": 1210009,
+   "nom": "Blanc (Pauvre en Gluten) - 600 g.",
+   "raison": "Le nom promet « pauvre en gluten » mais la recette ERP 284 est à la farine de blé T50 ordinaire, sans élément réduit en gluten ; impossible d'écrire une allégation gluten. Poids incohérent aussi (nom 600 g, fiche 350 g)."
+  },
+  {
+   "id": 1300023,
+   "nom": "Baguette Poivre & Sel ",
+   "raison": "La recette ERP 513 « Baguette poivre & sel » est identique à la baguette tradition (farine T65, levure, sel) : pas de poivre dans la recette."
+  },
+  {
+   "id": 1300018,
+   "nom": "Cinnamon rolls",
+   "raison": "Deux recettes ERP possibles qui ne décrivent pas le même produit : 178 « Kanel 90 g » (gâteau pomme-yaourt-cannelle) et 862 « Cynamonki » (pâte roulée cannelle-cassonade) ; et la sous-recette TF « Cream cheese pour cinnamon » ne contient que beurre et sucre (pas de fromage). À trancher."
+  },
+  {
+   "id": 1610010,
+   "nom": "Couque à la Crème",
+   "raison": "La recette TF 286 « Croissant Crème » ne contient qu'un croissant, sans crème : le nom « Couque à la Crème » ne correspond pas à la recette."
+  },
+  {
+   "id": 3400023,
+   "nom": "IceTea Green",
+   "raison": "La recette TF Buddy n° 204 s'appelle « IceTea Pêche » et ne contient qu'« IceTea pétillant » : pas de thé vert, nom et recette ne concordent pas."
+  },
+  {
+   "id": 3400031,
+   "nom": "Fristi",
+   "raison": "La recette TF Buddy n° 368 est « FuseTea - Pêche » (matière FuseTea - Peche), pas du Fristi : recette à corriger."
+  },
+  {
+   "id": 6700138,
+   "nom": "Granola - Citron & Bleuet",
+   "raison": "La granola de la centrale (ERP n° 592 et composition n° 588) est « citron & prunes » : pas de bleuets (myrtilles) ; nom ou recette à corriger."
+  },
+  {
+   "id": 6700136,
+   "nom": "Granola - Pommes & Canelle",
+   "raison": "La granola « pommes & cannelle » de la centrale (ERP n° 593, composition n° 580) n'a pas de pommes (noix, avoine, miel, huile de coco, graines de courge, cannelle) ; recette à corriger."
+  },
+  {
+   "id": 2130023,
+   "nom": "Sauce pour Salade - Vinaigrette ",
+   "raison": "La recette TF Buddy n° 594 « Sauce pour Salade - Vinaigrette » contient 1 g de sauce bolognaise : recette erronée."
+  },
+  {
+   "id": 2200006,
+   "nom": "Salaisons, pomme de terre & condiments",
+   "raison": "Pas de recette dans TF Buddy (id_recipe vide)."
+  }
+ ]
+}
