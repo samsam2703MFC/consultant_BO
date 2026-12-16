@@ -254,6 +254,12 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   `<select>` natif — bouton au style des champs, carte blanche, ↑ ↓ / Entrée / Échap ; champ caché `zone` = le NOM EXACT
   (le serveur le compare tel quel). Affichage par `libelleLieu` (sans « L'Atelier By » ni ville répétée : « Vlaams-Brabant —
   L'Atelier By — Vlaams-Brabant » → « Vlaams-Brabant »), aussi dans la liste des emplacements et les bulles de la carte.
+- **Rangés par province** (Sam, 16/12/2026 : « organiser par province, ensuite les zones ») : `/zones` rend `prov` et
+  `toute` (`fl_lieu_province` : code postal, sinon le libellé « Province de … », « Oost-Vlaanderen ») ; `parProvince` /
+  `libelleDansProvince` (`ListeEmplacements.tsx`) : en-tête par province, « Toute la province » (« Toute la région » pour
+  Bruxelles) d'abord, puis les villes. Même rangement dans la liste du formulaire. Chiffres clés : seulement « 15.000 € de
+  droit d'entrée, pour les deux formules ». Franchise : salaire libre, 25 % du CA pour les rémunérations ; location-gérance :
+  5.000 € brut minimum, bénéfice 8 à 12 %, rachat à prix déterminé dès la 3e année. Carte : tuiles OpenStreetMap (CARTO exige une clé).
 
 ## Rail → « Questionnaires » remplis à lire (12 nov. 2026)
 
