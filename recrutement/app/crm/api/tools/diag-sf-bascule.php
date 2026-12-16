@@ -104,6 +104,8 @@ echo '  sf_apps_cockpit : ' . ($sw === null ? 'absent (éteint)' : ($sw === '1' 
 $der = setting('sf_rattrapage_last');
 echo '  Dernier rattrapage horaire : ' . ($der !== null ? $der : 'jamais') . "\n";
 // Le rattrapage horaire tourne dans crm_passes : par le cron (/cron/fetch) s'il est installé, sinon par « ↻ Rafraîchir ».
+// Basculé, le CRM ne fait plus ses passes du countdown et des guides : ces dates restent au jour de la bascule.
+echo '  Passes quotidiennes du CRM : countdown ' . (setting('cdn_passe_le') ?? 'jamais') . ' · guides ' . (setting('guides_passe_le') ?? 'jamais') . "\n";
 echo '  Passes du CRM : cron ' . (setting('cron_last_run') ?? 'jamais') . ' · « ↻ Rafraîchir » ' . (setting('passes_last_run') ?? 'jamais') . "\n";
 
 echo "— 5. Fiches signées —\n";

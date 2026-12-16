@@ -90,6 +90,17 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   integration/dossiers/{cand}?nom=<nom>` (l'effacement RGPD du CRM : sans dossier pour ce candidat, les lignes rangées
   sous ce nom sont effacées et la réponse est `{ok, sansDossier: true}`, 409 `homonyme` si un dossier porte ce nom ; sans
   `?nom=`, 404 comme avant).
+  · **La bascule, côté cockpit** (plan 4, 16/12/2026) : ni bouton ni geste à la main — le workflow « Suivi franchisé —
+  bascule (cockpit) » (`.github/workflows/suivi-franchise-bascule.yml`, Run workflow, entrée `mode`) envoie
+  `tools/suivi_franchise/bascule.php` au serveur sur stdin et le lance dans le cockpit déployé (`php -- <mode>`, depuis
+  `/var/www/consulant_bo`). Modes : `etat` (défaut, lecture seule : `sf.actif`, migration 008, clés VAPID, bilan de la
+  dernière reprise en nombres, dossiers par statut, passes quotidiennes du cockpit et rappels posés aujourd'hui) ·
+  `reprise-simulation` (`sf_reprise(false)` + `sf_reprise_fichiers(false)`) · `reprise` (les mêmes en écrivant) ·
+  `allumer` (`sf_activer()`, refusé tant que le drapeau `sf.reprise_2026_12` manque — la reprise n'a jamais abouti sans
+  erreur —, puis l'état relu) · `eteindre` (`sf.actif` = '0', puis l'état). Le script refuse de tourner hors CLI, un mode
+  inconnu ne fait rien (sortie 2), un refus ou une erreur sort en 1 ; la sortie n'a que des nombres et des états (une
+  erreur par son code SQLSTATE, jamais son texte, qui peut porter une valeur de ligne). Ordre et contrôles :
+  `docs/BASCULE-SUIVI-FRANCHISE.md`.
 - **Formation des candidats** (12/12/2026, décision du propriétaire : à part du Suivi franchisé, et pas le Portail de
   formation `/formation/` — « pour ne pas le mélanger avec la formation ») : la page `public/formation-candidats/` servie à
   `/formation-candidats/` (alias Apache à côté de celui de `/suivi-franchise/`, même API à côté d'elle, même identité :

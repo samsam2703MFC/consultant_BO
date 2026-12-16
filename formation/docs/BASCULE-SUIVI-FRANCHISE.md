@@ -21,6 +21,17 @@ Dans les commandes ci-dessous, `SERVEUR` = `root@185.180.206.46` (le serveur du 
 `<adresse du CRM>` = l'adresse publique du CRM (`crm_public_url`, celle que vous ouvrez dans le navigateur, qui finit
 par `/crm`).
 
+Le côté cockpit se fait par le workflow **« Suivi franchisé — bascule (cockpit) »**
+(`.github/workflows/suivi-franchise-bascule.yml`, Actions › Run workflow, ou
+`gh workflow run suivi-franchise-bascule.yml -f mode=<mode>`), qui envoie `formation/tools/suivi_franchise/bascule.php`
+au serveur et le lance dans le cockpit déployé. Modes : `etat` (lecture seule, le défaut), `reprise-simulation`,
+`reprise`, `allumer`, `eteindre`. Son journal ne porte que des nombres et des états (jamais un nom ni une adresse ; une
+erreur est dite par son code SQLSTATE) ; il finit en rouge quand le geste est refusé ou en erreur. Le lire :
+
+```
+gh run view --log "$(gh run list --workflow suivi-franchise-bascule.yml --limit 1 --json databaseId -q '.[0].databaseId')"
+```
+
 ## Avant (n'importe quel jour : rien ne change pour personne)
 
 1. **Le CRM et le cockpit sont en ligne.** Ils le sont depuis le 16/12/2026, tout éteint (plans 1 à 3, plan 4 tâches 1
@@ -95,55 +106,36 @@ par `/crm`).
    devant le CRM, `remoteAddr` serait la sienne et tous les téléphones partageraient une seule limite d'essais de PIN —
    ARRÊTER et décider avant d'aller plus loin.
 
-6. **La reprise, en simulation** (elle n'écrit rien) :
+6. **L'état du cockpit, puis la reprise en simulation** (rien n'est écrit) : le workflow, mode `etat`, puis mode
+   `reprise-simulation`.
 
-   ```
-   ssh SERVEUR 'cd /var/www/consulant_bo && php' <<'PHP'
-   <?php
-   require 'shared/src/Db.php'; require 'shared/src/erp_cles.php'; require 'shared/src/writes.php'; require 'shared/src/endpoints.php';
-   require 'formation/src/suivi_franchise/routes.php'; sfCharger(); SuiviFranchise\sf_schemas();
-   $b = SuiviFranchise\sf_reprise(false) + ['fichiers' => SuiviFranchise\sf_reprise_fichiers(false)];
-   echo json_encode($b, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), "\n";
-   PHP
-   ```
-
-   Attendu : `"ecrit": false`, `"erreurs": []`. Les `homonymes` (deux fiches du même nom au CRM) ne sont jamais
-   rattachés : renommez l'une des deux fiches avant l'allumage. Les `sans_fiche` sont des countdowns sans fiche au CRM :
-   à trancher dans le Suivi franchisé après l'allumage.
+   Attendu, `etat` : `sf.actif : absent (éteint)` (ou `0`), `migration 008 : faite`, `clés des notifications … :
+   présentes` (sinon la reprise les recopiera du CRM), et le nombre de dossiers déjà repris par statut.
+   `reprise-simulation` : `ecrit : non`, `erreurs : 0` pour la reprise ET pour les fichiers d'étape. Le nombre
+   d'`homonymes` (deux fiches du même nom au CRM, jamais rattachées) doit être 0 : sinon, renommez l'une des deux fiches
+   avant l'allumage. Les `sans_fiche` sont des countdowns sans fiche au CRM : à trancher dans le Suivi franchisé après
+   l'allumage.
 
 ## Allumage (dans un même créneau calme, après 9 h : les passes du jour sont faites)
 
-1. **Rejouer la reprise au cockpit** (`sf.actif` ≠ 1 : elle rafraîchit étapes, dates et formateurs depuis le CRM).
-   La page Réglages du Suivi franchisé n'a pas de bouton de reprise : elle se rejoue par cette commande.
+1. **Rejouer la reprise au cockpit** (`sf.actif` ≠ 1 : elle rafraîchit étapes, dates et formateurs depuis le CRM) : le
+   workflow, mode `reprise`.
+
+   Attendu : `ecrit : oui`, `erreurs : 0` (reprise et fichiers d'étape), `Reprise faite sans erreur.`, et dans l'état
+   `reprise : faite sans erreur le …`. Une erreur (le workflow finit en rouge, `Reprise en erreur : le drapeau n'est pas
+   posé, ne pas allumer.`) : ne pas aller plus loin — le drapeau `sf.reprise_2026_12` n'est posé que sans erreur.
+
+2. **Allumer le Suivi franchisé au cockpit** (`sf.actif` = 1, par son seul chemin, `sf_activer`) : le workflow, mode
+   `allumer`. Puis :
 
    ```
-   ssh SERVEUR 'cd /var/www/consulant_bo && php' <<'PHP'
-   <?php
-   require 'shared/src/Db.php'; require 'shared/src/erp_cles.php'; require 'shared/src/writes.php'; require 'shared/src/endpoints.php';
-   require 'formation/src/suivi_franchise/routes.php'; sfCharger(); SuiviFranchise\sf_schemas();
-   $b = SuiviFranchise\sf_reprise(true) + ['fichiers' => SuiviFranchise\sf_reprise_fichiers(true)];
-   echo json_encode($b, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), "\n";
-   PHP
-   ```
-
-   Attendu : `"ecrit": true`, `"erreurs": []`, et `fichiers` sans erreur. Une erreur : ne pas aller plus loin (le
-   drapeau `sf.reprise_2026_12` n'est posé que sans erreur, et `sf_activer` le demande).
-
-2. **Allumer le Suivi franchisé au cockpit** (`sf.actif` = 1, par son seul chemin, `sf_activer`) :
-
-   ```
-   ssh SERVEUR 'cd /var/www/consulant_bo && php' <<'PHP'
-   <?php
-   require 'shared/src/Db.php'; require 'shared/src/erp_cles.php'; require 'shared/src/writes.php'; require 'shared/src/endpoints.php';
-   require 'formation/src/suivi_franchise/routes.php'; sfCharger();
-   echo json_encode(SuiviFranchise\sf_activer(), JSON_UNESCAPED_UNICODE), "\n";
-   PHP
    ssh SERVEUR 'curl -s -w " %{http_code}\n" http://127.0.0.1/suivi-franchise/api/app/projet'
    ```
 
-   Attendu : `{"ok":true}`, puis `{"error":"acces","message":"Saisissez votre code PIN."} 401`. Refus
-   `{"ok":false,"error":"conditions","manque":[…]}` : `reprise` = l'étape 1 n'a pas abouti ; `vapid` = la paire de clés
-   des notifications manque (la reprise la recopie du CRM).
+   Attendu : `Allumé : sf.actif = 1.` et l'état relu (`sf.actif : 1 (allumé)`), puis
+   `{"error":"acces","message":"Saisissez votre code PIN."} 401`. Refus (en rouge, rien n'est allumé) : `la reprise n'a
+   jamais abouti sans erreur` = l'étape 1 n'a pas abouti ; `Refusé par sf_activer : il manque vapid` = la paire de clés des
+   notifications manque (la reprise la recopie du CRM).
 
 3. **Basculer le CRM.** Connecté au CRM comme administrateur : Paramètres › Connexions › Données du réseau › Suivi
    franchisé › « Basculer », puis confirmer.
@@ -171,8 +163,10 @@ ssh SERVEUR 'grep -hoE "crm sf-(relais|cockpit): [A-Z]+ [A-Za-z0-9/_-]+ → [0-9
    200`. Si le PIN est demandé : noter l'heure et regarder le journal (401 du cockpit, 502 = cockpit injoignable).
 
 2. **Une notification de test arrive.** Sur un dossier de test dont l'application est installée sur votre téléphone
-   (notifications acceptées) : Suivi franchisé › Countdown du dossier › ajouter un point daté de demain. Puis forcer
-   une passe du cockpit (les rappels déjà envoyés aujourd'hui ne repartent pas : `for_cdn_notifs`) :
+   (notifications acceptées) : Suivi franchisé › Countdown du dossier › ajouter un point daté de demain. Puis forcer une
+   passe du cockpit. C'est une **passe forcée** : elle ne fait pas qu'un essai, elle envoie tous les rappels qui sont dus
+   à cet instant (J-7, J-1, du matin, retards) — ceux déjà partis aujourd'hui ne repartent pas (`for_cdn_notifs`), mais
+   un rappel dû et pas encore parti part pour de vrai, à son franchisé. La lancer après la passe du jour (après 9 h) :
 
    ```
    ssh SERVEUR 'J=$(php -r "require \"/var/www/consulant_bo/shared/src/Db.php\"; require \"/var/www/consulant_bo/shared/src/erp_cles.php\"; echo trim(erpCle(\"erp_jeton_service\"));"); curl -s -X POST -H "X-Service-Token: $J" -H "Content-Type: application/json" -d "{\"force\":true}" http://127.0.0.1/consulant_bo/api/cockpit/formation/suivi-franchise/integration/passe'
@@ -206,45 +200,23 @@ ssh SERVEUR 'grep -hoE "crm sf-(relais|cockpit): [A-Z]+ [A-Za-z0-9/_-]+ → [0-9
 
 ## Le lendemain
 
-Les rappels J-7, J-1 et du matin partent UNE fois, et du cockpit seulement :
+Les rappels J-7, J-1 et du matin partent UNE fois, et du cockpit seulement : le workflow, mode `etat`, puis le
+diagnostic du CRM (« Avant », point 4).
 
-```
-ssh SERVEUR 'cd /var/www/consulant_bo && php' <<'PHP'
-<?php
-require 'shared/src/Db.php';
-foreach (['sf.cdn_passe_le', 'sf.cdn_passe_bilan', 'sf.guides_passe_le'] as $k) {
-    echo "cockpit $k : " . (Db::row('SELECT value FROM ceo_app_setting WHERE `key` = ?', [$k])['value'] ?? 'absent') . "\n";
-}
-foreach (['cdn_passe_le', 'guides_passe_le'] as $k) {
-    echo "CRM $k : " . (Db::row('SELECT svalue FROM crm_settings WHERE skey = ?', [$k])['svalue'] ?? 'absent') . "\n";
-}
-foreach (Db::rows('SELECT kind, COUNT(*) AS n FROM for_cdn_notifs WHERE created_at >= CURDATE() GROUP BY kind') as $r) {
-    echo "notifications posées aujourd'hui, {$r['kind']} : {$r['n']}\n";
-}
-PHP
-```
-
-Attendu : côté cockpit, `sf.cdn_passe_le` et `sf.guides_passe_le` à la date du jour, et le bilan de la passe (push,
-retards) ; côté CRM, `cdn_passe_le` et `guides_passe_le` restés au jour de la bascule (le CRM basculé ne passe plus :
-`cdn_passe()` et `gd_passe()` rendent `{passe: false, cockpit: true}`). Chaque rappel n'existe qu'une fois dans
-`for_cdn_notifs` (clé unique : point, sorte — `j7`, `j1`, `matin`, `retard` — et date du point) ; un franchisé qui dit l'avoir reçu deux fois : relever
-l'heure et le journal des deux côtés.
+Attendu : dans l'état du cockpit, `passe du countdown` et `passe des renouvellements (guides)` à la date du jour, le bilan
+de la passe (`push`, `retards`, `mails`) et les `rappels posés aujourd'hui` par sorte (`j7`, `j1`, `matin`, `retard`) ;
+dans le diagnostic du CRM, partie 4, `Passes quotidiennes du CRM : countdown … · guides …` restées au jour de la bascule
+(le CRM basculé ne passe plus : `cdn_passe()` et `gd_passe()` rendent `{passe: false, cockpit: true}`). Chaque rappel
+n'existe qu'une fois dans `for_cdn_notifs` (clé unique : point, sorte et date du point) ; un franchisé qui dit l'avoir
+reçu deux fois : relever l'heure et le journal des deux côtés.
 
 ## Retour en arrière (dans l'ordre inverse)
 
 Avant de revenir : **relever les dossiers avancés dans le cockpit**. Le CRM les garde sur « Signature » : leurs étapes
 d'après la signature, le premier e-mail du suivi et l'arrêt ne vivent qu'au cockpit. Les points du countdown, eux,
-restent visibles au CRM (mêmes tables, par les vues `crm_cdn_*`).
-
-```
-ssh SERVEUR 'cd /var/www/consulant_bo && php' <<'PHP'
-<?php
-require 'shared/src/Db.php';
-foreach (Db::rows("SELECT cand_id, nom, etape_idx, statut FROM for_sf_dossiers WHERE etape_idx > 0 OR statut <> 'ouvert' ORDER BY nom") as $r) {
-    echo "{$r['cand_id']}\t{$r['nom']}\tétape {$r['etape_idx']}\t{$r['statut']}\n";
-}
-PHP
-```
+restent visibles au CRM (mêmes tables, par les vues `crm_cdn_*`). Combien : le workflow, mode `etat` (`dossiers : ouvert
+N (dont M au-delà de la première étape) · arrete … · abouti …`). Lesquels : la page du Suivi franchisé, Dossiers (l'étape
+et le statut de chacun) — noter les noms là, jamais dans un journal.
 
 1. **Revenir au CRM.** Connecté au CRM comme administrateur : Paramètres › Connexions › Données du réseau › Suivi
    franchisé › « Revenir au CRM », puis confirmer. Toujours accepté, même cockpit injoignable. Attendu : le CRM
@@ -252,21 +224,14 @@ PHP
    la signature ; plus aucun appel au cockpit (le journal `crm sf-cockpit:` s'arrête) ; `/crm/api/app/*` répond par le
    CRM lui-même.
 
-2. **Éteindre le Suivi franchisé au cockpit** (`sf.actif` = 0) :
+2. **Éteindre le Suivi franchisé au cockpit** (`sf.actif` = 0) : le workflow, mode `eteindre`. Puis :
 
    ```
-   ssh SERVEUR 'cd /var/www/consulant_bo && php' <<'PHP'
-   <?php
-   require 'shared/src/Db.php'; require 'shared/src/erp_cles.php'; require 'shared/src/writes.php'; require 'shared/src/endpoints.php';
-   require 'formation/src/suivi_franchise/routes.php'; sfCharger();
-   SuiviFranchise\setting_put('actif', '0');
-   echo 'sf.actif = ' . SuiviFranchise\setting('actif') . "\n";
-   PHP
    ssh SERVEUR 'curl -s -w " %{http_code}\n" http://127.0.0.1/suivi-franchise/api/app/projet'
    ```
 
-   Attendu : `sf.actif = 0`, puis `{"error":"suivi_franchise_eteint"} 503`. Les passes du cockpit s'arrêtent (la route
-   `integration/passe` rend `actif: false`).
+   Attendu : `Éteint : sf.actif = 0.` et l'état relu (`sf.actif : 0 (éteint)`), puis `{"error":"suivi_franchise_eteint"}
+   503`. Les passes du cockpit s'arrêtent (la route `integration/passe` rend `actif: false`).
 
 3. Reporter à la main, sur chaque fiche relevée, ce qui s'est passé au cockpit (étape, arrêt) ; puis relancer le
    diagnostic : partie 4 `sf_apps_cockpit : 0 (éteint)`, partie 3 `503 … attendu tant que sf.actif ≠ 1`.
