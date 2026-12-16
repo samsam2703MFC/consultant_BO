@@ -9,7 +9,8 @@
  *   - POST dossiers : le passage de relais (sf_dossier_recevoir) — 409 inactif cockpit éteint, 422 candidat, refus imposés
  *     par le fichier d'état (`refus` {candId: [code, erreur]}, `refusTous` [code, erreur]) ; sinon le dossier est créé
  *     une fois (`recus`), puis rendu à l'identique, `cree` faux ;
- *   - GET guide/{n}, formateurs/{n} : `guides` / `formateurs` du fichier d'état, sinon 404 ; GET emplacement/{n} :
+ *   - GET guide/{n}, formateurs/{n} : `guides` / `formateurs` du fichier d'état, sinon 404 (un guide porte points, lien,
+ *     pin, ouverture et consultant {nom, email, telephone}, comme le vrai) ; GET emplacement/{n} :
  *     `emplacements`, sinon {ouverture: null, countdownId: null} — comme le vrai (sf_guide_lire, sf_formateurs_lire,
  *     sf_emplacement_lire) ;
  *   - echo : rend ce qu'il a reçu ; lent : attend 3 s.

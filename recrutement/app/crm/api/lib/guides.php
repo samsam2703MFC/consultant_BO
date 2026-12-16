@@ -248,7 +248,7 @@ function gd_a_trancher(): array
 /**
  * Le countdown d'un candidat : projet {pin, ouverture, consultant, lien?} + points (ou null). Basculé (plan 4) : le
  * dossier du Suivi franchisé au cockpit (GET integration/guide/{cand}, sf_guide_dossier), pour la fiche passée de ce
- * nom — son lien direct, son PIN, son ouverture et ses points ; pas passée ou cockpit muet : null.
+ * nom — son lien direct, son PIN, son ouverture, son consultant et ses points ; pas passée ou cockpit muet : null.
  */
 function gd_countdown(string $prospect): ?array
 {
@@ -256,7 +256,7 @@ function gd_countdown(string $prospect): ?array
     if (sf_bascule_active()) {
         $id = sf_fiche_passee($prospect);
         $g = $id !== null ? sf_guide_dossier($id) : null;
-        return $g === null ? null : ['projet' => ['pin' => $g['pin'], 'ouverture' => $g['ouverture'], 'consultant' => '', 'lien' => $g['lien']], 'points' => $g['points']];
+        return $g === null ? null : ['projet' => ['pin' => $g['pin'], 'ouverture' => $g['ouverture'], 'consultant' => $g['consultant']['nom'], 'lien' => $g['lien']], 'points' => $g['points']];
     }
     // éteint seulement : le countdown du CRM (crm_cdn_*).
     require_once __DIR__ . '/countdown.php';

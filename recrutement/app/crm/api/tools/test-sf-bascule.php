@@ -613,7 +613,8 @@ $guide21 = ['points' => [
         ['id' => 1, 'n' => 1, 'ligne' => 'D', 'titre' => 'Bail commercial signé au cockpit', 'type' => 'T', 'date' => '2026-11-01', 'resp' => 'ensemble', 'statut' => 'done', 'faitLe' => '2026-11-02 10:00:00'],
         ['id' => 2, 'n' => 2, 'ligne' => 'A', 'titre' => 'Point futur au cockpit', 'type' => 'T', 'date' => '2027-02-01', 'resp' => 'franchise', 'statut' => 'todo', 'faitLe' => null],
         ['id' => 3, 'n' => 3, 'ligne' => 'A', 'titre' => 'Point pas nécessaire', 'type' => 'T', 'date' => '2027-01-15', 'resp' => 'franchise', 'statut' => 'na', 'faitLe' => null]],
-    'lien' => 'https://crm.test/crm/app/#pin=400021', 'pin' => '400021', 'ouverture' => '2027-03-01'];
+    'lien' => 'https://crm.test/crm/app/#pin=400021', 'pin' => '400021', 'ouverture' => '2027-03-01',
+    'consultant' => ['nom' => 'Sam Cockpit', 'email' => 'sam@atelierby.be', 'telephone' => '']];
 $maj_etat(['guides' => ['21' => $guide21], 'formateurs' => ['21' => ['blocs' => ['1' => 'Zoé Formatrice', '3' => 'Marc Cockpit']]],
     'emplacements' => ['4' => ['ouverture' => '2027-03-01', 'countdownId' => 921]]]);
 $REGLAGES['sf_apps_cockpit'] = '1';
@@ -621,7 +622,8 @@ sf_lectures_oublier();
 
 $g = sf_guide_dossier(21);
 ok('sf_guide_dossier : points, lien, pin, ouverture du cockpit', is_array($g) && $g['pin'] === '400021' && $g['lien'] === 'https://crm.test/crm/app/#pin=400021'
-   && $g['ouverture'] === '2027-03-01' && count($g['points']) === 3, json_encode($g));
+   && $g['ouverture'] === '2027-03-01' && count($g['points']) === 3
+   && $g['consultant'] === ['nom' => 'Sam Cockpit', 'email' => 'sam@atelierby.be', 'telephone' => ''], json_encode($g));
 $n = count($lectures());
 ok('sf_guide_dossier : mémorisé pour la requête (une seule lecture)', sf_guide_dossier(21) === $g && count($lectures()) === $n && $lectures() === ['guide/21'], json_encode($lectures()));
 ok('sf_guide_dossier : pas de dossier au cockpit (404) → null', sf_guide_dossier(24) === null);
@@ -640,6 +642,7 @@ ok('gd_html basculé : le QR du lien direct du cockpit', str_contains($h['retrop
 ok('gd_html basculé : les points du dossier au cockpit (sans les « pas nécessaire »)', str_contains($h['retroplanning'], 'Bail commercial signé au cockpit')
    && str_contains($h['retroplanning'], 'Point futur au cockpit') && str_contains($h['retroplanning'], '01/02/2027') && !str_contains($h['retroplanning'], 'Point pas nécessaire'), $h['retroplanning']);
 ok('gd_html basculé : l’ouverture du cockpit', str_contains($h['preouverture'], 'Ouverture prévue :</strong> 1er mars 2027') && str_contains($h['calendrier'], '01/03/2027 (J)'), mb_substr($h['preouverture'], 0, 300));
+ok('gd_html basculé : la ligne « Votre consultant » du dossier au cockpit', str_contains($h['preouverture'], '<td>Votre consultant</td><td>Sam Cockpit</td>'), $h['preouverture']);
 ok('gd_html basculé : les formateurs du cockpit dans les contacts', str_contains($h['preouverture'], 'Zoé Formatrice') && !str_contains($h['preouverture'], 'Ancien Formateur'));
 ok('gd_html basculé : aucune table crm_cdn_* ni crm_fmt_* lue ni créée', $tables('crm_cdn_%') === [] && $tables('crm_fmt_%') === [], json_encode([$tables('crm_cdn_%'), $tables('crm_fmt_%')]));
 $n = count($lectures());

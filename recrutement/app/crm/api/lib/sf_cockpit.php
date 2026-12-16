@@ -241,9 +241,11 @@ function sf_lire(string $chemin): ?array
 }
 
 /**
- * Le guide d'un dossier au cockpit (GET integration/guide/{cand}, sf_guide_lire) : {points, lien, pin, ouverture} —
- * les points du countdown (sans les « pas nécessaire »), le lien direct de l'application et son PIN, l'ouverture
- * (AAAA-MM-JJ ou null). null : pas de dossier (404), réponse illisible ou cockpit injoignable. Gardé pour la requête.
+ * Le guide d'un dossier au cockpit (GET integration/guide/{cand}, sf_guide_lire) : {points, lien, pin, ouverture,
+ * consultant} — les points du countdown (sans les « pas nécessaire »), le lien direct de l'application et son PIN,
+ * l'ouverture (AAAA-MM-JJ ou null), le consultant du dossier {nom, email, telephone} ('' quand il manque, ou quand un
+ * cockpit d'avant ne le rend pas). null : pas de dossier (404), réponse illisible ou cockpit injoignable. Gardé pour
+ * la requête.
  */
 function sf_guide_dossier(int $candId): ?array
 {
@@ -251,7 +253,10 @@ function sf_guide_dossier(int $candId): ?array
     $j = sf_lire('guide/' . $candId);
     if ($j === null || !is_array($j['points'] ?? null) || !is_string($j['lien'] ?? null) || !is_string($j['pin'] ?? null)) return null;
     $ouv = is_string($j['ouverture'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['ouverture']) ? $j['ouverture'] : null;
-    return ['points' => array_values(array_filter($j['points'], 'is_array')), 'lien' => $j['lien'], 'pin' => $j['pin'], 'ouverture' => $ouv];
+    $cs = is_array($j['consultant'] ?? null) ? $j['consultant'] : [];
+    $txt = fn (string $k): string => is_string($cs[$k] ?? null) ? trim($cs[$k]) : '';
+    return ['points' => array_values(array_filter($j['points'], 'is_array')), 'lien' => $j['lien'], 'pin' => $j['pin'], 'ouverture' => $ouv,
+        'consultant' => ['nom' => $txt('nom'), 'email' => $txt('email'), 'telephone' => $txt('telephone')]];
 }
 
 /**
