@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>CSV du mois, avant / après</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/css/global.css">
+<style>
+body{margin:0;padding:28px 32px;background:#F9F6F1;font-family:Gotham,system-ui,sans-serif;color:#1d1d1b;width:1180px}
+h2{font-size:17px;font-weight:500;margin:0 0 4px} p{margin:0 0 14px;color:#6b6b6b;font-size:13px}
+.bloc{background:#fff;border:1px solid #e6e1d8;border-radius:10px;padding:16px 18px;margin-bottom:22px}
+table{border-collapse:collapse;width:100%;font-size:13px} th{font:500 11px/1.2 monospace;color:#6b6b6b;text-align:right;padding:6px 8px;border-bottom:1px solid #e6e1d8}
+th:first-child,td:first-child{text-align:left} td{padding:7px 8px;text-align:right;font-variant-numeric:tabular-nums;border-bottom:1px solid #f1ede6}
+.k{color:#8D1D2C;font-weight:500}.v{color:#2E6B3F;font-weight:500}.g{color:#8a8a8a}
+tr.t td{border-top:1px solid #e6e1d8;font-weight:500}
+</style></head><body>
+<h2>Ventes (CSV) du mois · avant</h2><p>Le fichier de TF Buddy tel qu'il part aujourd'hui. Montants FICTIFS, même forme que le vrai fichier.</p>
+<div class="bloc"><table id="avant"></table></div>
+<h2>Ventes (CSV) du mois · après</h2><p>Le même fichier, mêmes colonnes et mêmes noms : seule la colonne des paiements différés de chaque jour reprend son signe, comme le PDF et le total du bas. La dernière colonne n'est que dans cette maquette, pas dans le fichier.</p>
+<div class="bloc"><table id="apres"></table></div>
+<script>
+const L=[['2026-11-01',1520.00,0,1310.00,210.00,0,0],['2026-11-02',2040.50,380.50,1250.00,370.00,40.00,380.50],['2026-11-03',1985.25,560.25,1120.00,265.00,40.00,560.25],['2026-11-05',1600.00,110.00,1100.00,330.00,50.00,120.00]];
+const f=n=>n.toFixed(2).replace('.',',');
+function t(id,apres){let h='<tr><th>ticket_date</th><th>total_gross</th><th>total_invoice_gross</th><th>total_card_gross</th><th>total_cash_gross</th><th>total_sumup_gross</th><th>total_deferral_gross</th><th>contrôle : paiements + différés</th></tr>';
+ let S=[0,0,0,0,0,0];
+ for(const r of L){const d=apres?r[6]:-r[6];const tot=r[3]+r[4]+r[5]+d;const ok=Math.abs(tot-r[1])<.005;
+  h+=`<tr><td>${r[0]}</td><td>${f(r[1])}</td><td>${f(r[2])}</td><td>${f(r[3])}</td><td>${f(r[4])}</td><td>${f(r[5])}</td><td class="${r[6]?(apres?'v':'k'):'g'}">${f(d)}</td><td class="${ok?'v':'k'}">${f(tot)} ${ok?'= total':'≠ '+f(r[1])}</td></tr>`;}
+ h+=`<tr class="t"><td colspan="6">MONTHLY SUMMARY · total_deferral_gross</td><td class="v">1 060,75</td><td class="g">déjà positif, inchangé</td></tr>`;
+ document.getElementById(id).innerHTML=h;}
+t('avant',false);t('apres',true);
+</script></body></html>
