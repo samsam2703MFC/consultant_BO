@@ -364,7 +364,10 @@ function sf_frise(array $d, array $etapes, ?array $cd): array
     return array_map(fn ($l) => array_diff_key($l, ['_k' => 1, '_r' => 1, '_s' => 1]), $lignes);
 }
 
-/** Le dossier, pour l'écran « Le dossier » : identité, étapes, étape courante, countdown, guides, frise (fil : plus tard). */
+/**
+ * Le dossier, pour l'écran « Le dossier » : identité, étapes, étape courante, countdown, guides, frise, `premierMail`
+ * {aEnvoyer, etape : le nom de l'étape 0} (sf_premier_mail_a_envoyer), puis le fil.
+ */
 function sf_dossier_vue(int $id, bool $crm = true): ?array
 {
     ensureSuiviFranchise();
@@ -388,6 +391,7 @@ function sf_dossier_vue(int $id, bool $crm = true): ?array
         'countdown' => $cd,
         'guides' => $guides,
         'frise' => sf_frise($d, $etapes, $cd),
+        'premierMail' => ['aEnvoyer' => sf_premier_mail_a_envoyer($d, $fil), 'etape' => (string) ($etapes[0]['nom'] ?? '')],
     ] + sf_fil_lire($d, $crm);
 }
 
@@ -833,53 +837,123 @@ function sf_geste_valider(int $id, array $b): array
             }];
         }
         db()->prepare('UPDATE for_sf_dossiers SET etape_idx = ?, etape_dates = ? WHERE id = ?')->execute([$attendue + 1, json_encode($dates), (int) $d['id']]);
-        return ['apres' => function () use ($nom, $attendue, $suivante, $envoi, $veutMail, $veutSms, $b, $par): array {
-            $vers = $attendue + 1;
-            $tags = [(string) $suivante['nom']];
-            $texteFourni = static fn (string $k): string => isset($b[$k]) && is_string($b[$k]) ? trim($b[$k]) : '';
-            $envois = ['mail' => 'non', 'sms' => 'non'];
-            $m = $envoi['mail'];
-            if ($veutMail && $m !== null) {
-                $objet = $texteFourni('objet'); $texte = $texteFourni('texte');
-                // Retouché = objet ET texte fournis, et l'un des deux diffère vraiment du composé (« ✎ Modifier » sans rien
-                // changer n'est pas une retouche : un e-mail non traduit ou à trous ne part pas pour autant).
-                $retouche = $objet !== '' && $texte !== '' && ($objet !== trim((string) $m['objet']) || $texte !== trim((string) $m['texte']));
-                if (!$m['traduit'] && !$retouche) { $envois['mail'] = 'non_traduit'; }
-                elseif (!$retouche && $m['manques'] !== []) { $envois['mail'] = 'manques'; }
-                else {
-                    $objet = $objet !== '' ? $objet : $m['objet'];
-                    $texte = $texte !== '' ? $texte : $m['texte'];
-                    $pieces = [];
-                    $ids = array_column($m['pieces'], 'id');
-                    if ($ids !== []) {
-                        $st = db()->prepare('SELECT nom, mime, data FROM for_sf_etape_fichiers WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
-                        $st->execute($ids);
-                        foreach ($st->fetchAll(\PDO::FETCH_ASSOC) as $f) { $pieces[] = ['filename' => (string) $f['nom'], 'mime' => (string) $f['mime'], 'data' => (string) $f['data']]; }
-                    }
-                    $err = null;
-                    $ok = smtp_send((string) $m['a'], $objet, $texte, $err, $pieces, mail_html_for($texte, (string) $m['lang']));
-                    $envois['mail'] = $ok ? 'envoye' : 'echec';
-                    sf_fil($nom, 'email', $objet, $texte . ($ok ? '' : "\n\n[Non parti : " . (string) $err . ']'), (string) $m['a'], $envois['mail'], $par, 'sortant', $tags, '', $vers);
-                }
-            }
-            $s = $envoi['sms'];
-            if ($veutSms && $s !== null && !$s['mobile']) { $envois['sms'] = 'fixe'; }
-            elseif ($veutSms && $s !== null) {
-                $texte = $texteFourni('smsTexte');
-                if ($texte === trim((string) $s['texte'])) { $texte = ''; }   // identique au composé : pas une retouche
-                if (!$s['traduit'] && $texte === '') { $envois['sms'] = 'non_traduit'; }
-                elseif ($texte === '' && $s['manques'] !== []) { $envois['sms'] = 'manques'; }
-                else {
-                    $texte = $texte !== '' ? $texte : $s['texte'];
-                    $r = sms_api_send((string) $s['a'], $texte, false, true);
-                    $envois['sms'] = !empty($r['ok']) ? 'envoye' : 'echec';
-                    sf_fil($nom, 'sms', 'SMS', $texte . (!empty($r['ok']) ? '' : "\n\n[Non parti : " . (string) ($r['error'] ?? '') . ']'), (string) $s['a'], $envois['sms'], $par, 'sortant', $tags,
-                        (string) ($r['sid'] ?? ''), $vers);
-                }
-            }
-            return ['envois' => $envois, 'crm' => true];
-        }];
+        return ['apres' => fn (): array => ['envois' => sf_envoyer_etape($nom, $attendue + 1, (string) $suivante['nom'], $envoi, $veutMail, $veutSms, $b, $par), 'crm' => true]];
     });
+}
+
+/**
+ * L'envoi de l'e-mail et du SMS d'une étape (la composition `$envoi` de sf_composer pour l'étape `$vers`), chacun seulement
+ * s'il est demandé et possible (SMS : un mobile, sinon `fixe`) ; trace au fil (`etape_idx` = `$vers`, étiquette = le nom
+ * de l'étape). Un e-mail retouché = `objet` ET `texte` de `$b` fournis dont l'un diffère du composé, un SMS retouché =
+ * `smsTexte` fourni et différent du composé : il part tel quel. Un texte composé non traduit ne part pas (`non_traduit`),
+ * ni un texte composé qui a des trous (`manques`). Rend {mail, sms : envoye · echec · non · non_traduit · manques · fixe}.
+ * Le chemin commun de « Valider l'étape » et du premier e-mail du suivi.
+ */
+function sf_envoyer_etape(string $nom, int $vers, string $etapeNom, array $envoi, bool $veutMail, bool $veutSms, array $b, string $par): array
+{
+    $tags = [$etapeNom];
+    $texteFourni = static fn (string $k): string => isset($b[$k]) && is_string($b[$k]) ? trim($b[$k]) : '';
+    $envois = ['mail' => 'non', 'sms' => 'non'];
+    $m = $envoi['mail'] ?? null;
+    if ($veutMail && $m !== null) {
+        $objet = $texteFourni('objet'); $texte = $texteFourni('texte');
+        // Retouché = objet ET texte fournis, et l'un des deux diffère vraiment du composé (« ✎ Modifier » sans rien
+        // changer n'est pas une retouche : un e-mail non traduit ou à trous ne part pas pour autant).
+        $retouche = $objet !== '' && $texte !== '' && ($objet !== trim((string) $m['objet']) || $texte !== trim((string) $m['texte']));
+        if (!$m['traduit'] && !$retouche) { $envois['mail'] = 'non_traduit'; }
+        elseif (!$retouche && $m['manques'] !== []) { $envois['mail'] = 'manques'; }
+        else {
+            $objet = $objet !== '' ? $objet : $m['objet'];
+            $texte = $texte !== '' ? $texte : $m['texte'];
+            $pieces = [];
+            $ids = array_column($m['pieces'], 'id');
+            if ($ids !== []) {
+                $st = db()->prepare('SELECT nom, mime, data FROM for_sf_etape_fichiers WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+                $st->execute($ids);
+                foreach ($st->fetchAll(\PDO::FETCH_ASSOC) as $f) { $pieces[] = ['filename' => (string) $f['nom'], 'mime' => (string) $f['mime'], 'data' => (string) $f['data']]; }
+            }
+            $err = null;
+            $ok = smtp_send((string) $m['a'], $objet, $texte, $err, $pieces, mail_html_for($texte, (string) $m['lang']));
+            $envois['mail'] = $ok ? 'envoye' : 'echec';
+            sf_fil($nom, 'email', $objet, $texte . ($ok ? '' : "\n\n[Non parti : " . (string) $err . ']'), (string) $m['a'], $envois['mail'], $par, 'sortant', $tags, '', $vers);
+        }
+    }
+    $s = $envoi['sms'] ?? null;
+    if ($veutSms && $s !== null && !$s['mobile']) { $envois['sms'] = 'fixe'; }
+    elseif ($veutSms && $s !== null) {
+        $texte = $texteFourni('smsTexte');
+        if ($texte === trim((string) $s['texte'])) { $texte = ''; }   // identique au composé : pas une retouche
+        if (!$s['traduit'] && $texte === '') { $envois['sms'] = 'non_traduit'; }
+        elseif ($texte === '' && $s['manques'] !== []) { $envois['sms'] = 'manques'; }
+        else {
+            $texte = $texte !== '' ? $texte : $s['texte'];
+            $r = sms_api_send((string) $s['a'], $texte, false, true);
+            $envois['sms'] = !empty($r['ok']) ? 'envoye' : 'echec';
+            sf_fil($nom, 'sms', 'SMS', $texte . (!empty($r['ok']) ? '' : "\n\n[Non parti : " . (string) ($r['error'] ?? '') . ']'), (string) $s['a'], $envois['sms'], $par, 'sortant', $tags,
+                (string) ($r['sid'] ?? ''), $vers);
+        }
+    }
+    return $envois;
+}
+
+/* ---- le premier e-mail du suivi (l'étape 0, celle où arrive le dossier passé par le CRM) ---------------------------------- */
+
+/**
+ * Le premier e-mail du suivi reste-t-il à envoyer ? Le dossier est à l'étape 0, ouvert, et aucune ligne SORTANTE du fil
+ * d'`etape_idx` 0 n'est partie (`envoye`) — un échec ne compte pas. `$fil` = les lignes du dossier (sf_fil_lignes).
+ */
+function sf_premier_mail_a_envoyer(array $d, array $fil): bool
+{
+    if ((int) $d['etape_idx'] !== 0 || (string) $d['statut'] !== 'ouvert') { return false; }
+    foreach ($fil as $l) {
+        if ((string) ($l['sens'] ?? '') === 'sortant' && isset($l['etape_idx']) && $l['etape_idx'] !== null && (int) $l['etape_idx'] === 0
+            && (string) ($l['statut'] ?? '') === 'envoye') { return false; }
+    }
+    return true;
+}
+
+/**
+ * POST /dossiers/{id}/premier-mail {apercu?, email?, sms?, objet?, corps?, smsTexte?} : l'e-mail et le SMS de l'étape 0
+ * (sf_composer), qui n'avancent PAS l'étape. `apercu` : la composition ; sinon l'envoi (le chemin de « Valider l'étape »,
+ * sf_envoyer_etape ; `corps` = le texte retouché), puis la vue + `envois`. Refus : dossier inconnu 404, arrêté ou abouti
+ * 409 `arrete` / `abouti`, plus à l'étape 0 ou premier envoi déjà parti 409 `deja`, rien de demandé 422 `canal`. Un seul
+ * envoi à la fois par dossier (verrou nommé ; tenu ailleurs : 503 `occupe`), la règle relue sous le verrou.
+ */
+function sf_geste_premier_mail(int $id, array $b): array
+{
+    ensureSuiviFranchise();
+    $lire = static function () use ($id): ?array {
+        $st = db()->prepare('SELECT * FROM for_sf_dossiers WHERE id = ?');
+        $st->execute([$id]);
+        $d = $st->fetch(\PDO::FETCH_ASSOC);
+        return $d ?: null;
+    };
+    $controle = static function (?array $d) use ($id): ?array {
+        if ($d === null) { return sf_refus(404, 'introuvable'); }
+        if ($d['statut'] !== 'ouvert') { return sf_refus(409, (string) $d['statut']); }
+        return sf_premier_mail_a_envoyer($d, sf_fil_lignes([$id])[$id] ?? []) ? null : sf_refus(409, 'deja');
+    };
+    $d0 = $lire();
+    $refus = $controle($d0);
+    if ($refus !== null) { return $refus; }
+    if (!empty($b['apercu'])) { return sf_composer($d0, 0); }
+    $veutMail = !empty($b['email']);
+    $veutSms = !empty($b['sms']);
+    if (!$veutMail && !$veutSms) { return sf_refus(422, 'canal'); }
+    $envoi = sf_composer($d0, 0);   // avant le verrou : une traduction peut prendre du temps
+    $pdo = db();
+    $verrou = 'sf_premier_mail:' . $id;
+    $st = $pdo->prepare('SELECT GET_LOCK(?, ?)');
+    $st->execute([$verrou, sf_verrou_delai()]);
+    if ((int) $st->fetchColumn() !== 1) { return sf_refus(503, 'occupe'); }
+    try {
+        $d = $lire();
+        $refus = $controle($d);
+        if ($refus !== null) { return $refus; }
+        $retouche = ['objet' => $b['objet'] ?? null, 'texte' => $b['corps'] ?? null, 'smsTexte' => $b['smsTexte'] ?? null];
+        $envois = sf_envoyer_etape((string) $d['nom'], 0, (string) (sf_etapes()[0]['nom'] ?? ''), $envoi, $veutMail, $veutSms, $retouche, sf_par());
+    } finally { $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$verrou]); }
+    return (sf_dossier_vue($id, false) ?? []) + ['envois' => $envois];
 }
 
 /** Les routes des dossiers (le chemin peut porter sa requête : « /dossiers?filtre=encours »). */
@@ -894,6 +968,7 @@ function sf_dossiers_route(string $method, string $reste, array $user): ?array
         if ($method === 'POST') { return sf_fil_ecrire((int) $m[1], \body()); }
         return null;
     }
+    if ($method === 'POST' && preg_match('#^/dossiers/(\d+)/premier-mail$#', $chemin, $m) === 1) { return sf_geste_premier_mail((int) $m[1], \body()); }
     if (preg_match('#^/dossiers/(\d+)/(cases|dates|precedente|arreter|rouvrir|valider)$#', $chemin, $m) === 1) {
         $id = (int) $m[1];
         $b = \body();

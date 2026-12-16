@@ -176,6 +176,7 @@
     bloque: 'L’étape ne se valide pas encore.', arrete: 'Le parcours est arrêté.', abouti: 'Le parcours est abouti.', ouvert: 'Le parcours est déjà ouvert.',
     etape: 'Le dossier a changé entre-temps.', introuvable: 'Ce dossier n’existe plus.', sans_smtp: 'L’e-mail n’est pas connecté : rien n’est parti.',
     adresse: 'Adresse e-mail illisible.', formateur: 'Formateur inconnu.', bloc: 'Bloc inconnu.',
+    deja: 'Le premier e-mail du suivi est déjà parti.', occupe: 'Un autre envoi est en cours pour ce dossier : réessayez.',
   };
   const dire = (e, autres) => (autres && autres[e && e.code]) || REFUS[e && e.code] || (e && e.message) || String(e);
   /** L'adresse absolue d'un fichier servi par l'API (PDF, pièce). */

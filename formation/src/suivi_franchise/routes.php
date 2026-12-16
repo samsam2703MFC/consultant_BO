@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  *   sfRoute              la session du cockpit (siège) : config, dossiers, étapes, agenda, countdown, formation, examens, guides, équipe, qui, reprise
  *   sfRoutePublique      les deux applications (franchisé, formateur) : sans session, seulement quand sf.actif = 1 (sinon 503)
- *   sfRouteIntegration   le jeton de service (CRM) : passage de relais et lectures
+ *   sfRouteIntegration   le jeton de service (CRM) : état d'intégration, passage de relais et lectures
  */
 
 const SF_PREFIXE = '/formation/suivi-franchise';
@@ -116,6 +116,10 @@ function sfRouteIntegration(string $method, string $path): ?array
     if ($reste === null || !str_starts_with($reste, '/integration/')) { return null; }
     if (!erpJetonServiceOk()) { http_response_code(401); return ['error' => 'jeton de service']; }
     sfCharger();
+    // L'état d'intégration (le précontrôle du CRM avant la bascule) : servi éteint et avant la migration, sans lire aucune table for_*.
+    if ($method === 'GET' && $reste === '/integration/etat') {
+        return ['actif' => SuiviFranchise\setting('actif') === '1', 'migration' => SuiviFranchise\sf_migration_faite(), 'crmUrl' => SuiviFranchise\sf_crm_url()];
+    }
     $b = static fn (): array => body();
     if ($method === 'POST' && $reste === '/integration/passe') {
         // Les rappels du countdown et des renouvellements : éteints (`actif`) tant que le CRM les fait encore. `force` : passer même avant 8 h.
