@@ -139,12 +139,17 @@ function agnTroopVue(mixed $j, array $langues): ?array
 }
 
 /** Le texte que la charte relit : le titre et le bandeau du visuel, puis le texte du post dans chaque langue. */
-function agnCharteTexte(array $a): string
+function agnCharteTexte(array $a, array $page = []): string
 {
     $L = ['fr' => 'Texte en français', 'nl' => 'Texte en néerlandais'];
     $t = ['Titre du visuel : ' . $a['titre']];
     if ($a['bandeau'] !== '') { $t[] = 'Bandeau du visuel : ' . $a['bandeau']; }
-    foreach ($a['textes'] as $l => $x) { $t[] = ($L[$l] ?? $l) . " :\n" . $x; }
+    // Seules les langues de la Page partent : le français « pour vous relire » d'une Page en néerlandais n'est pas publié,
+    // et la charte jugeait le post bilingue (vu en ligne à Halle le 16/12/2026).
+    foreach ($a['textes'] as $l => $x) {
+        if ($page !== [] && !in_array($l, $page, true)) { continue; }
+        $t[] = ($L[$l] ?? $l) . " :\n" . $x;
+    }
     return implode("\n\n", $t);
 }
 
@@ -185,9 +190,9 @@ function agnVerdict(array $v): array
  * La charte du réseau, avec une réécriture au plus : [verdict final, verdict du premier jet ou null, annonce (réécrite ou
  * non), raison d'une réécriture manquée ('' sinon), budget de Troop de la réécriture ou null].
  */
-function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appel, callable $charte): array
+function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appel, callable $charte, array $page = []): array
 {
-    $v1 = agnVerdict($charte(agnCharteTexte($a), $nom, $sid));
+    $v1 = agnVerdict($charte(agnCharteTexte($a, $page), $nom, $sid));
     if ($v1['statut'] !== 'a_corriger') { return [$v1, null, $a, '', null]; }
     try { [$code, $j] = $appel($corps + ['corriger' => ['textes' => $a['textes'], 'ecarts' => $v1['ecarts']]], AGN_DELAI); }
     catch (Throwable $e) { [$code, $j] = [0, null]; }
@@ -196,7 +201,7 @@ function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appe
         $raison = (int) $code === 402 ? 'Le budget IA du mois est épuisé : le texte n’a pas pu être réécrit.' : 'Le texte n’a pas pu être réécrit pour la charte.';
         return [$v1, null, $a, $raison, null];
     }
-    $v2 = agnVerdict($charte(agnCharteTexte($b), $nom, $sid));
+    $v2 = agnVerdict($charte(agnCharteTexte($b, $page), $nom, $sid));
     return [$v2, $v1, $b, '', is_array($j) ? ($j['budget'] ?? null) : null];
 }
 
@@ -344,7 +349,7 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
 
         if ($a['complet']) {
             // 3. La charte du réseau, une réécriture au plus.
-            [$v, $v1, $a2, $raison, $b2] = agnCharte($a, $corps, $sid, $bq['nom'], $appel, $charte);
+            [$v, $v1, $a2, $raison, $b2] = agnCharte($a, $corps, $sid, $bq['nom'], $appel, $charte, $page);
             if ($v1 !== null) { $etat = array_merge($etat, array_intersect_key($a2, array_flip(['titre', 'bandeau', 'textes', 'produit', 'promotion']))); $budget = $b2 ?? $budget; }
             $etat['reecriture'] = $raison;
             $etat['charte'] = ['statut' => $v['statut'], 'score' => $v['score'], 'message' => $v['message'], 'version' => $v['version'],
