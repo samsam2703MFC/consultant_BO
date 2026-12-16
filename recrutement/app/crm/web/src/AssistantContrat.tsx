@@ -163,7 +163,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // Le countdown du candidat (s'il existe) : la liste pour l'état, le détail pour l'étape 6.
   const [cdns, setCdns] = useState<CdnProjetLigne[] | null>(null)
   const [cdnTick, setCdnTick] = useState(0)
-  useEffect(() => { if (suiviSu !== false) { setCdns([]); return } void lireCountdowns().then((r) => setCdns(r.d?.projets ?? [])) }, [cdnTick, suiviSu])
+  useEffect(() => { if (suiviSu === null) return; if (suiviSu) { setCdns([]); return } void lireCountdowns().then((r) => setCdns(r.d?.projets ?? [])) }, [cdnTick, suiviSu])
   const cdn = (c && cdns?.find((p) => p.prospect === c.name)) || null
   const [proj, setProj] = useState<CdnProjet | null>(null)
   useEffect(() => { setProj(null); if (cdn) void lireCountdown(cdn.id).then((r) => { if (r.d) setProj(r.d) }) }, [cdn?.id])   // eslint-disable-line react-hooks/exhaustive-deps

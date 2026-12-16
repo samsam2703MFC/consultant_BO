@@ -3303,10 +3303,16 @@ export default function App() {
   )
   /** Après un passage de relais (fait ici ou par le serveur au dépôt du contrat signé) : l'état relu (state_rev a avancé :
    *  la date de Signature, la marque, la note au fil), la pastille relue, le suivi légal relu. */
+  /** Oublie ce qu'on sait du dossier d'une fiche au Suivi franchisé : si la fiche est ouverte, l'effet plus bas le relit
+   *  aussitôt (la pastille, `signe`). */
+  const oublierDossierSuivi = (id: number | undefined) => {
+    if (!id) return
+    setSfDossiers((m) => { if (!(id in m)) return m; const x = { ...m }; delete x[id]; return x })
+  }
   const relireApresSuivi = async (c: Candidate) => {
     const d = await getState()
     if (d && d !== STATE_UNCHANGED) applyServerState(d)
-    if (c.id) setSfDossiers((m) => { const x = { ...m }; delete x[c.id as number]; return x })
+    oublierDossierSuivi(c.id)
     rafraichirFil(c.name)
     setContratsRev((v) => v + 1)
   }
@@ -3330,15 +3336,19 @@ export default function App() {
     void getState(true).then((d) => { if (d && d !== STATE_UNCHANGED) applyServerState(d) })
   }, [sfActif])   // eslint-disable-line react-hooks/exhaustive-deps
   // La fiche ouverte : passée, son dossier au cockpit (la pastille, gardé 60 s par le serveur) ; pas encore, si elle est
-  // signée selon la règle du serveur (« Envoyer au Suivi franchisé » se propose alors).
+  // signée selon la règle du serveur (« Envoyer au Suivi franchisé » se propose alors). Relu à chaque ouverture de la
+  // fiche, et dès que son entrée est oubliée (`oublierDossierSuivi` : après un passage, une remise au DIP, un
+  // recommencement, le dépôt du contrat signé). Une lecture ratée (null) est retentée à la prochaine ouverture.
   const ficheSf = wizCand != null ? s.candidates[wizCand] : null
   const ficheSfId = sfActif && ficheSf?.id ? ficheSf.id : 0
+  useEffect(() => { oublierDossierSuivi(ficheSfId) }, [ficheSfId])   // eslint-disable-line react-hooks/exhaustive-deps
+  const ficheSfLue = ficheSfId ? ficheSfId in sfDossiers : false
   useEffect(() => {
-    if (!ficheSfId || ficheSfId in sfDossiers) return
+    if (!ficheSfId || ficheSfLue) return
     let vivant = true
     void lireDossierSuivi(ficheSfId).then((d) => { if (vivant) setSfDossiers((m) => ({ ...m, [ficheSfId]: d })) })
     return () => { vivant = false }
-  }, [ficheSfId])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ficheSfId, ficheSfLue])
   const navGroupes: GroupeNav[] = [
     { k: 'recrutement', titre: 'Recrutement', entrees: navEntrees },
     { k: 'developpement', titre: 'Développement', entrees: [
@@ -5260,6 +5270,7 @@ export default function App() {
             // fiche — son fil, ses rendez-vous et ses documents se rechargent.
             const nom = recommencer
             setRecommencer(null)
+            oublierDossierSuivi(s.candidates.find((x) => x.name === nom)?.id)
             fermerParcours()
             setAssistantDe(null); setAssistantCand(null)   // ouvert depuis un assistant : le dossier n'est plus au DIP
             setContratsRev((v) => v + 1)
@@ -5287,6 +5298,7 @@ export default function App() {
               const avant = clamp(c.stageIdx, N)
               const recule = r.cible != null && avant > r.cible
               setRemiseDip(null)
+              oublierDossierSuivi(c.id)
               set((st) => ({ candidates: st.candidates.map((x) => {
                 if (x.name !== nom) return x
                 const dates = { ...(x.stageDates ?? {}) }

@@ -153,7 +153,7 @@ export default function SettingsHub({ settings, onSaved, rubrique: tab, sous = '
       {tab === 'signature' && <DocusignBlock settings={settings} onSaved={onSaved} />}
       {tab === 'ia' && <AiBlock settings={settings} onSaved={onSaved} />}
       {tab === 'donnees' && (sous === 'tfbuddy' ? <TfbuddyBlock /> : sous === 'scouting' ? <ScoutingBlock />
-        : sous === 'suivi' ? (isAdmin ? <SuiviFranchiseBlock settings={settings} onSaved={onSaved} onOuvrir={onOuvrirSuivi} /> : null) : <CockpitBlock />)}
+        : sous === 'suivi' ? (isAdmin ? <SuiviFranchiseBlock settings={settings} onSaved={onSaved} onOuvrir={onOuvrirSuivi} /> : <p style={{ fontSize: 13, color: '#7A736A', margin: 0 }}>Réservé à un administrateur.</p>) : <CockpitBlock />)}
       {tab === 'cles' && isAdmin && <ClesBlock />}
       {tab === 'contacts' && (sous === 'notifications' ? <NotificationsBlock settings={settings} /> : <ContactsBlock settings={settings} onSaved={onSaved} />)}
       {/* Parcours : ses deux blocs de règles (les étapes elles-mêmes vivent dans App). */}

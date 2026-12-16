@@ -93,7 +93,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   const [relire, setRelire] = useState(0)
   useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev, relire])
   const basculeSuivi = suiviSu === true
-  useEffect(() => { if (suiviSu !== false) { setCdns([]); return } void lireCountdowns().then((r) => { setCdns(r.d?.projets ?? []); if (!r.d) setErreur((e) => e || r.erreur) }) }, [rev, relire, suiviSu])
+  useEffect(() => { if (suiviSu === null) return; if (suiviSu) { setCdns([]); return } void lireCountdowns().then((r) => { setCdns(r.d?.projets ?? []); if (!r.d) setErreur((e) => e || r.erreur) }) }, [rev, relire, suiviSu])
 
   const [modeChoisi, setMode] = useState<Mode>(() => { try { return localStorage.getItem('atelierby.crm.franchisesVue') === 'countdown' ? 'countdown' : 'etapes' } catch { return 'etapes' } })
   const mode: Mode = basculeSuivi ? 'etapes' : modeChoisi
