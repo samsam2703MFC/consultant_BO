@@ -240,7 +240,7 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   (`src/fonts/*.woff2`), Gotham Book en 400, pas de 600 ; boutons rectangles de 10 px (`.fo-btn`), sélecteur de langue
   segmenté (`.fo-seg`), aucune pilule, aucun liseré de couleur. En-tête blanc avec « Recevoir le dossier ».
 - **`Formules.tsx`** : le héros (« Ouvrez votre boulangerie. » · « Avec un apport, ou sans. ») et les deux onglets
-  (`role="tablist"`, flèches ← →) — Franchise « Dès 15.000 € » · Location-gérance « 0 € d'apport » (parcours tremplin) —
+  (`role="tablist"`, flèches ← →) — Franchise « Dès 15.000 € » · Location-gérance « Sans crédit » (15.000 € d'apport aussi) (parcours tremplin ; Sam, 16/12/2026 : « location-gérance aussi 15.000 € d'apport, mais pas de crédit d'investissement ») —
   avec trois étapes et quatre chiffres chacun ; `Comparaison` (section `#comparer`, avant le contact) ; `ChoixFormule`
   (comparaison ET formulaire, même état). **Montants montrés : l'apport, le salaire (5.000 € brut au minimum) et le
   bénéfice (8 à 12 % du CA) SEULEMENT** — jamais ce que le franchisé verse au réseau, l'épargne ni le rachat (règle de

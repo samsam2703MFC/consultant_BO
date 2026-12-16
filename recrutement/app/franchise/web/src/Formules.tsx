@@ -1,5 +1,6 @@
 // Haut de page et comparaison des deux formules : franchise (avec apport) et
-// location-gérance (parcours tremplin, sans apport). Maquette validée par Sam
+// location-gérance (parcours tremplin : 15.000 € d'apport, sans crédit
+// d'investissement — Sam, 16/12/2026). Maquette validée par Sam
 // le 16/12/2026 (design system de la landing, ds.css).
 //
 // Montants montrés au candidat : l'apport, le salaire et la part du bénéfice
@@ -27,8 +28,8 @@ export function Formules({ lang, L, onDossier, onComparer }: { lang: Lang; L: L_
   const [onglet, setOnglet] = useState<'franchise' | 'location'>('franchise')
   const salaire = euros(5000, lang)
   const onglets = [
-    { id: 'franchise' as const, ic: <Cle />, t1: L('fo.tab1', 'Franchise'), t2: L('fo.tab1.sub', "Vous avez un apport : le magasin est à vous dès l'ouverture."), badge: L('fo.tab1.badge', 'Dès {m}').replace('{m}', euros(15000, lang)) },
-    { id: 'location' as const, ic: <Pousse />, t1: L('fo.tab2', 'Location-gérance'), t2: L('fo.tab2.sub', "Sans apport : vous l'exploitez 3 ans, puis il devient le vôtre."), badge: L('fo.tab2.badge', "{m} d'apport").replace('{m}', euros(0, lang)) },
+    { id: 'franchise' as const, ic: <Cle />, t1: L('fo.tab1', 'Franchise'), t2: L('fo.tab1.sub', "Avec un crédit bancaire : le magasin est à vous dès l'ouverture."), badge: L('fo.tab1.badge', 'Dès {m}').replace('{m}', euros(15000, lang)) },
+    { id: 'location' as const, ic: <Pousse />, t1: L('fo.tab2', 'Location-gérance'), t2: L('fo.tab2.sub', "Sans crédit d'investissement : vous l'exploitez, et pouvez le racheter dès la 3e année."), badge: L('fo.tab2.badge', 'Sans crédit') },
   ]
   // Flèches gauche / droite entre les onglets (rôle tablist).
   const clavier = (e: React.KeyboardEvent) => {
@@ -46,20 +47,20 @@ export function Formules({ lang, L, onDossier, onComparer }: { lang: Lang; L: L_
       [L('fo.f.s3q', "Dès l'ouverture"), L('fo.f.s3w', 'Votre boulangerie'), L('fo.f.s3d', 'Un garant sur place pour le lancement, puis un suivi permanent.')],
     ]
     : [
-      [L('fo.l.s1q', 'Avant'), L('fo.l.s1w', 'Le réseau finance'), L('fo.l.s1d', "Le magasin, les travaux, le matériel et le droit d'entrée. Vous n'apportez rien.")],
+      [L('fo.l.s1q', 'Avant'), L('fo.l.s1w', 'Le réseau finance'), L('fo.l.s1d', "Le magasin, les travaux et le matériel. Vous apportez {m}, sans crédit d'investissement.").replace('{m}', euros(15000, lang))],
       [L('fo.l.s2q', 'Années 1 à 3'), L('fo.l.s2w', 'Vous exploitez et vous épargnez'), L('fo.l.s2d', 'En location-gérance. Chaque semaine, vous mettez de côté sur un compte bloqué à votre nom.')],
-      [L('fo.l.s3q', "Dès l'année 4"), L('fo.l.s3w', 'Le magasin devient le vôtre'), L('fo.l.s3d', 'Vous le rachetez, sans intérêt. Votre épargne vous revient ensuite.')],
+      [L('fo.l.s3q', 'Dès la 3e année'), L('fo.l.s3w', 'Vous pouvez le racheter'), L('fo.l.s3d', 'À un prix déterminé d’avance.')],
     ]
   const figs = fr
     ? [
       [L('fo.fig.apport', 'Apport'), L('fo.f.apport', 'Dès {m}').replace('{m}', euros(15000, lang)), L('fo.f.apport.s', 'Avec notre système de prêt subordonné*.'), false],
       [L('fo.fig.magasin', 'Le magasin'), L('fo.fig.avous', 'À vous'), L('fo.f.magasin.s', "Dès l'ouverture."), false],
-      [L('fo.fig.salaire', 'Votre salaire'), L('fo.fig.salaire.v', '{m} brut').replace('{m}', salaire), L('fo.f.salaire.s', 'Au minimum, chaque mois.'), false],
+      [L('fo.fig.salaire', 'Votre salaire'), L('fo.f.salaire.v', 'Libre'), L('fo.f.salaire.s', 'Vous le fixez vous-même.'), false],
       [L('fo.fig.benef', 'En plus, le bénéfice'), L('fo.fig.benef.v', '8 à 12 %'), L('fo.fig.benef.s', "de votre chiffre d'affaires, en général."), true],
     ] as const
     : [
-      [L('fo.fig.apport', 'Apport'), euros(0, lang), L('fo.l.apport.s', 'Le réseau avance tout.'), false],
-      [L('fo.fig.magasin', 'Le magasin'), L('fo.fig.avous', 'À vous'), L('fo.l.magasin.s', 'Après trois ans.'), false],
+      [L('fo.fig.apport', 'Apport'), euros(15000, lang), L('fo.l.apport.s', "Sans crédit d'investissement."), false],
+      [L('fo.fig.magasin', 'Le magasin'), L('fo.l.magasin.v', 'Rachat possible'), L('fo.l.magasin.s', 'À un prix déterminé, dès la 3e année.'), false],
       [L('fo.fig.salaire', 'Votre salaire'), L('fo.fig.salaire.v', '{m} brut').replace('{m}', salaire), L('fo.l.salaire.s', 'Au minimum, dès le premier mois.'), false],
       [L('fo.fig.benef', 'En plus, le bénéfice'), L('fo.fig.benef.v', '8 à 12 %'), L('fo.fig.benef.s', "de votre chiffre d'affaires, en général."), true],
     ] as const
@@ -70,7 +71,7 @@ export function Formules({ lang, L, onDossier, onComparer }: { lang: Lang; L: L_
         <div className="la-rev in">
           <div className="fo-kick">{L('fo.kick', 'Franchise · Belgique')}</div>
           <h1 className="fo-h1">{L('fo.h1a', 'Ouvrez votre')} <em>{L('fo.h1b', 'boulangerie.')}</em></h1>
-          <p className="fo-script">{L('fo.script', 'Avec un apport, ou sans.')}</p>
+          <p className="fo-script">{L('fo.script', 'Avec un crédit, ou sans.')}</p>
           <p className="fo-lead">{L('fo.lead', "Deux formules pour rejoindre L'Atelier By. Le même concept, la même formation, le même accompagnement : seule la façon de démarrer change.")}</p>
         </div>
         <div className="fo-visu la-rev in" aria-hidden><img src="img/brioche.png" alt="" /></div>
@@ -92,10 +93,10 @@ export function Formules({ lang, L, onDossier, onComparer }: { lang: Lang; L: L_
         <div id="fo-panel" key={onglet} className="fo-panel" role="tabpanel" aria-labelledby={`fo-tab-${onglet}`}>
           <div>
             <div className="fo-kick">{fr ? L('fo.f.kick', 'La franchise') : L('fo.l.kick', 'Le parcours tremplin')}</div>
-            <h2>{fr ? L('fo.f.h2', 'Propriétaire dès le premier jour.') : L('fo.l.h2', 'Sans apport, et pourtant chez vous.')}</h2>
+            <h2>{fr ? L('fo.f.h2', 'Propriétaire dès le premier jour.') : L('fo.l.h2', 'Sans crédit, et pourtant chez vous.')}</h2>
             <p className="intro">{fr
               ? L('fo.f.p', "Vous créez votre société, vous apportez une partie du financement et la banque fait le reste. Nous trouvons l'emplacement, nous vous formons et nous restons à vos côtés après l'ouverture.")
-              : L('fo.l.p', 'Le réseau trouve et finance votre magasin. Vous l’exploitez avec votre propre société, vous bâtissez votre apport, puis vous le rachetez.')}</p>
+              : L('fo.l.p', 'Le réseau trouve et finance votre magasin, sans crédit d’investissement à votre nom. Vous l’exploitez avec votre propre société, puis vous le rachetez.')}</p>
             <div className="fo-steps">
               {etapes.map(([q, w, d], i) => (
                 <div key={i} className="fo-st">
@@ -149,15 +150,15 @@ export function Comparaison({ lang, L, formule, onFormule, onDossier }: { lang: 
   const lignes: [string, string, string][] = [
     [L('fo.c.apport', 'Apport au départ'),
       L('fo.c.apport.f', '<b>Dès {m}</b> avec notre système de prêt subordonné').replace('{m}', euros(15000, lang)),
-      L('fo.c.apport.l', '<b>{m}</b> : le réseau avance tout').replace('{m}', euros(0, lang))],
-    [L('fo.c.avous', 'Le magasin est à vous'), L('fo.c.avous.f', "Dès l'ouverture"), L('fo.c.avous.l', 'Après trois ans de location-gérance')],
-    [L('fo.c.finance', 'Qui finance le magasin'), L('fo.c.finance.f', 'Vous, avec la banque'), L('fo.c.finance.l', 'Le réseau, puis vous le rachetez sans intérêt')],
-    [L('fo.c.construit', 'Votre apport se construit'), L('fo.c.construit.f', 'Avant de démarrer'), L('fo.c.construit.l', 'En épargnant chaque semaine pendant trois ans')],
+      L('fo.c.apport.l', '<b>{m}</b>, sans crédit d’investissement').replace('{m}', euros(15000, lang))],
+    [L('fo.c.avous', 'Le magasin est à vous'), L('fo.c.avous.f', "Dès l'ouverture"), L('fo.c.avous.l', 'Rachat possible dès la 3e année, à un prix déterminé d’avance')],
+    [L('fo.c.finance', 'Qui finance le magasin'), L('fo.c.finance.f', 'Vous, avec la banque'), L('fo.c.finance.l', 'Le réseau, puis vous pouvez le racheter')],
+    [L('fo.c.salaire', 'Votre salaire'), L('fo.c.salaire.f', '<b>Libre</b> : vous le fixez vous-même'), L('fo.c.salaire.l', '<b>{m} brut</b> au minimum par mois, dès le premier mois').replace('{m}', euros(5000, lang))],
+    [L('fo.c.construit', 'Le rachat'), L('fo.c.construit.f', 'Aucun : le magasin est déjà à vous'), L('fo.c.construit.l', 'Préparé en épargnant chaque semaine pendant trois ans')],
   ]
   const communes: [string, string, boolean][] = [
-    [L('fo.c.salaire', 'Votre salaire'), L('fo.c.salaire.v', '<b>{m} brut</b> au minimum par mois, dès le premier mois, dans les deux formules').replace('{m}', euros(5000, lang)), false],
     [L('fo.c.benef', 'Le bénéfice'), L('fo.c.benef.v', "Il vous revient : en général <b>8 à 12 %</b> de votre chiffre d'affaires"), false],
-    [L('fo.c.suivi', 'Formation et suivi'), L('fo.c.suivi.v', 'Six semaines de formation, garant au lancement, suivi permanent : les mêmes'), true],
+    [L('fo.c.suivi', 'Formation et suivi'), L('fo.c.suivi.v', 'Six semaines de formation, garant au lancement, suivi permanent'), true],
   ]
   // Textes à nous (dictionnaires relus), jamais saisis par un visiteur : le
   // seul balisage permis est <b>.
@@ -167,13 +168,13 @@ export function Comparaison({ lang, L, formule, onFormule, onDossier }: { lang: 
       <div className="la-rev">
         <div className="fo-kick">{L('fo.c.kick', 'Comparer')}</div>
         <h2>{L('fo.c.h2', 'Deux façons de démarrer.')}</h2>
-        <p className="fo-lead">{L('fo.c.lead', 'Le métier, la formation et l’accompagnement sont les mêmes. Ce qui change : votre apport, et le moment où le magasin devient le vôtre.')}</p>
+        <p className="fo-lead">{L('fo.c.lead', 'Le métier, la formation et l’accompagnement sont les mêmes. Ce qui change : le crédit d’investissement, et le moment où le magasin devient le vôtre.')}</p>
       </div>
       <div className="fo-tbl la-rev" role="table" aria-label={L('fo.c.h2', 'Deux façons de démarrer.')}>
         <div className="fo-row hd" role="row">
           <div className="k" role="columnheader" />
-          <div className="c" role="columnheader"><span className="fo-kick">{L('fo.c.avec', 'Avec apport')}</span><span className="t1">{L('fo.tab1', 'Franchise')}</span></div>
-          <div className="c alt" role="columnheader"><span className="fo-kick">{L('fo.c.sans', 'Sans apport')}</span><span className="t1">{L('fo.tab2', 'Location-gérance')}</span></div>
+          <div className="c" role="columnheader"><span className="fo-kick">{L('fo.c.avec', 'Avec crédit bancaire')}</span><span className="t1">{L('fo.tab1', 'Franchise')}</span></div>
+          <div className="c alt" role="columnheader"><span className="fo-kick">{L('fo.c.sans', 'Sans crédit d’investissement')}</span><span className="t1">{L('fo.tab2', 'Location-gérance')}</span></div>
         </div>
         {lignes.map(([k, a, b]) => (
           <div key={k} className="fo-row" role="row">
@@ -190,8 +191,8 @@ export function Comparaison({ lang, L, formule, onFormule, onDossier }: { lang: 
         ))}
         <div className="fo-row" role="row">
           <div className="k" role="rowheader">{L('fo.c.qui', 'Pour qui')}</div>
-          <div className="c" role="cell">{L('fo.c.qui.f', 'Vous avez déjà une épargne et voulez être chez vous tout de suite')}</div>
-          <div className="c alt" role="cell">{L('fo.c.qui.l', "Vous voulez entreprendre, mais vous n'avez pas encore d'apport")}</div>
+          <div className="c" role="cell">{L('fo.c.qui.f', 'Vous avez un apport, la banque vous suit et vous voulez être chez vous tout de suite')}</div>
+          <div className="c alt" role="cell">{L('fo.c.qui.l', 'Vous avez un apport, mais pas de crédit d’investissement')}</div>
         </div>
       </div>
       <div className="fo-ctas la-rev">

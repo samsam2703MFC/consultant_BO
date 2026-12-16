@@ -190,3 +190,4 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #8D1D2C
 .fo-lb-opt.sel .t{color:#8D1D2C}
 .fo-lb-opt.own{margin-top:4px;border-top:1px solid rgba(34,34,34,.10);border-radius:0 0 10px 10px;padding-top:12px}
 @media (max-width:760px){.fo-lb .txt .t,.fo-lb .txt.ph{font-size:16px}}
+.la-tuiles{filter:grayscale(.85) sepia(.12) brightness(1.06) contrast(.92)}
