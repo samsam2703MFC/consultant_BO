@@ -789,11 +789,13 @@ function sfAbRelireMenu(string $shop, array $e, string $produit, int $menu): arr
  * Une proposition relue, son aperçu dessiné, ses canaux. Null : le modèle n'est pas (ou plus) ouvert. `$sources` : les
  * gammes et campagnes lues (sfAbSources), pour « La gamme » — ses produits doivent être d'une même source, qui la titre.
  */
-function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sources = []): ?array
+function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sources = [], ?array $annonce = null): ?array
 {
     [$e, $errPromo] = sfAbRelire($shop, $p, $jour);
     $n = sfCmNormaliser($shop, [$e], [$jour], null, true)[0] ?? null;
     if ($n === null) { return null; }
+    // Le message d'un magasin (16/12/2026, agentannonce.php) : sa phrase et son bandeau, déjà relus, vont au dessin.
+    if ($annonce !== null) { $n['annonce'] = $annonce; }
     if ($errPromo !== null) { $n['erreurs'][] = $errPromo; }
     $n['illus'] = empty($n['produits']) ? sfAbIllusCle($p['illus'] ?? null) : null;
     if (is_array($n['promotion']['cadeau'] ?? null)) { $n['promotion']['cadeau']['photo'] = sfAbCadeauPhoto($shop, $n['promotion']['cadeau']); }

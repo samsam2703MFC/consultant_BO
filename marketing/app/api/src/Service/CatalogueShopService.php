@@ -218,8 +218,22 @@ final class CatalogueShopService
         $items = [];
         $marks = [];
 
+        // Gamme par gamme, les pages libres (ni catégorie ni gamme) ne sont pas des oublis : un seul point qui dit pourquoi
+        // chacune est là (16/12/2026, maquette consultant_BO `panel/docs/maquettes/catalogue-pages-libres`).
+        $libres = self::pagesLibres($pages, (array) ($row['settings']['pages'] ?? []), CatalogueService::blocksOf($row['settings'] ?? []) !== null);
+        if ($libres !== null) {
+            $items[] = self::point('pages-libres', 'alerte', $libres['title'], $libres['text'] . ($brand || count($pages) <= 8 ? ''
+                : sprintf(' « Passer à %d pages » choisit les pages à retirer.', count($pages) - 2)),
+                $libres['pages'][0], $brand ? ['ouvrir-page'] : ['moins-de-pages', 'imprimer-ainsi'], ['pages' => $libres['pages']]);
+            foreach ($libres['pages'] as $no) {
+                $marks[$no] = 'alerte';
+            }
+        }
         foreach ($pages as $index => $page) {
             $no = $index + 1;
+            if ($libres !== null && in_array($no, $libres['pages'], true)) {
+                continue;
+            }
             if (($page['kind'] ?? '') === 'products' && ($page['products'] ?? []) === []) {
                 $items[] = self::point('page-vide-' . $no, 'alerte', sprintf('Page %d sans produit', $no),
                     sprintf('Elle s’imprimera vide. Ajoutez des produits, changez sa catégorie, ou passez à %d pages.', max(8, count($pages) - 2)),
@@ -470,6 +484,53 @@ final class CatalogueShopService
     // ---------------------------------------------------------------------------------------------
 
     /** @param list<string> $actions */
+    /**
+     * Les pages libres d'un catalogue rangé par gammes, et pourquoi chacune est là : `{pages, title, text}`, ou null.
+     * Une page libre devant une présentation la met à gauche ; celle de la fin complète le nombre pair.
+     *
+     * @param list<array<string,mixed>> $docPages les pages du document (les 2 premières sont de la marque)
+     * @param array<int,mixed>          $inner    les pages intérieures du réglage
+     * @return array{pages: list<int>, title: string, text: string}|null
+     */
+    public static function pagesLibres(array $docPages, array $inner, bool $blocs): ?array
+    {
+        if (!$blocs) {
+            return null;
+        }
+        $inner = array_values($inner);
+        $nos = [];
+        $raisons = [];
+        foreach ($docPages as $index => $page) {
+            $sp = $inner[$index - 2] ?? null;
+            if (($page['kind'] ?? '') !== 'products' || ($page['products'] ?? []) !== [] || !is_array($sp)
+                || ($sp['category'] ?? null) !== null || ($sp['gamme'] ?? null) !== null || in_array($sp['layout'] ?? '', CatalogueService::PRESENTATIONS, true)) {
+                continue;
+            }
+            $no = $index + 1;
+            $nos[] = $no;
+            $suivante = $docPages[$index + 1] ?? [];
+            if (($suivante['kind'] ?? '') === 'presentation') {
+                $nom = trim((string) ($suivante['title'] ?? ''));
+                $raisons[] = sprintf('la page %d garde la présentation %s à gauche', $no, $nom !== '' ? 'de « ' . $nom . ' »' : 'de la gamme suivante');
+            } elseif ($index + 1 >= count($docPages) - 2) {
+                $raisons[] = sprintf('la page %d complète le nombre pair', $no);
+            } else {
+                $raisons[] = sprintf('la page %d n’a rien à porter', $no);
+            }
+        }
+        if ($nos === []) {
+            return null;
+        }
+        $liste = count($nos) === 1 ? (string) $nos[0] : implode(', ', array_slice($nos, 0, -1)) . ' et ' . end($nos);
+        $texte = implode(' ; ', $raisons) . '.';
+
+        return [
+            'pages' => $nos,
+            'title' => sprintf('%d page%s libre%s : %s', count($nos), count($nos) > 1 ? 's' : '', count($nos) > 1 ? 's' : '', $liste),
+            'text'  => mb_strtoupper(mb_substr($texte, 0, 1)) . mb_substr($texte, 1),
+        ];
+    }
+
     private static function point(string $code, string $level, string $title, string $text, ?int $page, array $actions, array $extra = []): array
     {
         return ['code' => $code, 'level' => $level, 'title' => $title, 'text' => $text, 'page' => $page, 'actions' => $actions] + $extra;

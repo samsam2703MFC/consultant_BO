@@ -128,6 +128,20 @@ final class CatalogueController
         return self::guard(fn (): array => Envelope::ok($this->service->update($row, $request->body, null, self::userId())));
     }
 
+    /** `POST …/catalogues/{id}/previews` : le corps d'un `PUT`, le catalogue tel qu'il serait — rien n'est écrit. */
+    public function preview(Request $request): array
+    {
+        if (($denied = self::deny()) !== null) {
+            return $denied;
+        }
+        $row = $this->found($request);
+        if (isset($row['body'])) {
+            return $row;
+        }
+
+        return self::guard(fn (): array => Envelope::ok($this->service->update($row, $request->body, null, self::userId(), true)));
+    }
+
     /** `DELETE …/catalogues/{id}` — 204, et 404 au second appel. */
     public function destroy(Request $request): array
     {

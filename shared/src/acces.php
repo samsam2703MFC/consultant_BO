@@ -124,6 +124,8 @@ function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro
         ['cle' => 'marketing',   'nom' => 'Marketing',   'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => $propre($mar, '/api')],
         ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => $propre($rec, '/api')],
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => '/formation/'],
+        // La pré-ouverture, sortie de Formation (16/12/2026) : suivi, candidats, formations pré-ouverture, compétences.
+        ['cle' => 'ouvertures',  'nom' => 'Ouvertures',  'role' => 'Suivi des ouvertures, formation du franchisé', 'url' => '/ouvertures/'],
         ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $propre($cockpit)],
         // Le back office de Troop (12/12/2026, Sam : « le back office de Agents doit être le back office par Trooper »).
         ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Le back office de Troop et des agents',    'url' => ($propre($tro) ?? '/trooper/') . 'admin/'],
@@ -450,13 +452,13 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
         if (function_exists('connexionFermeture') && connexionFermeture() && !accesRouteFranchise($path, $method)) {
             $id = accesIdentite();
             if (($id['role'] ?? '') !== 'siege') { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous avec votre téléphone.']]; }
-            return accesRefusPortail($id, $path);
+            return accesRefusPortail($id, $path, $method);
         }
         return authEnabled() && !authOk() ? [401, ['error' => 'auth', 'setup' => authIsSetup()]] : null;
     }
     $id = accesIdentite();
     if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous : mot de passe du siège ou code du magasin.']]; }
-    if ($id['role'] === 'siege') { return accesRefusPortail($id, $path); }
+    if ($id['role'] === 'siege') { return accesRefusPortail($id, $path, $method); }
     if (!accesRouteFranchise($path, $method)) {
         return [403, ['error' => 'acces', 'message' => 'Cet écran est réservé au siège.']];
     }
@@ -475,12 +477,25 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
 }
 
 /** Un consultant connecté par téléphone n'ouvre que les portails cochés dans la matrice (Formation, Commercial, Pilotage). */
-function accesRefusPortail(array $id, string $path): ?array
+function accesRefusPortail(array $id, string $path, string $method = 'GET'): ?array
 {
     if (($id['source'] ?? '') !== 'telephone' || !function_exists('connexionPortailDe')) { return null; }
     $p = connexionPortailDe($path);
-    return in_array($p, (array) ($id['portails'] ?? []), true) ? null
-        : [403, ['error' => 'portail', 'portail' => $p, 'message' => 'Vous n’avez pas accès à ce portail.']];
+    $ps = (array) ($id['portails'] ?? []);
+    if (in_array($p, $ps, true)) { return null; }
+    // Ouvertures (16/12/2026) se sert des écrans pré-ouverture de l'application de Formation : il lit tout /formation/,
+    // mais n'écrit que ce que ces écrans écrivent (référentiel, examens, compétences) — ni le manuel, ni les SOP, ni les
+    // tablettes, ni la médiathèque, ni les imports du référentiel, qui restent à Formation.
+    if ($p === 'formation' && in_array('ouvertures', $ps, true)
+        && (in_array(strtoupper($method), ['GET', 'HEAD'], true) || accesEcritureOuvertures($path))) { return null; }
+    return [403, ['error' => 'portail', 'portail' => $p, 'message' => 'Vous n’avez pas accès à ce portail.']];
+}
+
+/** Les écritures de /formation/ permises au portail Ouvertures : celles des écrans pré-ouverture. */
+function accesEcritureOuvertures(string $path): bool
+{
+    if (preg_match('#^/formation/ref/importer#', $path)) { return false; }
+    return preg_match('#^/formation/(ref|examens|competences?)(/|$)#', $path) === 1;
 }
 
 /**
@@ -517,8 +532,7 @@ function accesRoute(string $method, string $path): ?array
         $fermee = function_exists('connexionFermeture') && connexionFermeture();
         $siege = ($id['role'] ?? '') === 'siege';
         $tel = ($id['source'] ?? '') === 'telephone';
-        // `origine` (16/12/2026) : l'hôte de la page de connexion, où le lien du SMS ouvre la session (connexionOrigine).
-        $plus = ['cockpit' => accesCockpit(), 'origine' => function_exists('connexionOrigine') ? connexionOrigine() : '', 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee),
+        $plus = ['cockpit' => accesCockpit(), 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee),
             'compte' => $tel ? ['nom' => $id['nom'], 'portails' => $id['portails'], 'admin' => $id['admin']] : null];
         if ($siege || ($ouvert && !$fermee)) { $plus['portails'] = $tel ? connexionPortailsDe($id['compte']) : accesPortails(); }
         if ($ouvert && !$siege && ($id['role'] ?? '') !== 'franchise') {

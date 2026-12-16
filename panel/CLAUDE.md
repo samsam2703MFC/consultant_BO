@@ -492,7 +492,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dit ce qui part et reste éteinte tant que le compte est impair (8 pages au moins). Une page de produits ou une pleine
   page décoche ses produits ; une présentation de gamme passe la gamme dans `gammesSansPresentation` (Marketing, 16/12/2026 :
   la gamme garde ses pages, sans présentation ; sans autre page, elle quitte le catalogue) ; « Remettre la présentation »
-  la rend. Le même geste dans l'assistant du Marketing. **Les pleines pages de « Tous les produits · 1 par page »** prennent
+  la rend. Le même geste dans l'assistant du Marketing. **Le vrai résultat** (16/12/2026, Sam : « j'avais déjà enregistré
+  en 14 pages … il a pas enregistré », puis « Coder avec les recos » ; maquette `docs/maquettes/catalogue-pages-libres`) :
+  la barre dit le nombre de pages que le Marketing calcule, sans rien enregistrer (`POST /dashboard/catalogues/{id}/apercu`
+  → `…/catalogues/{id}/previews`, v1.35 ; « reste à 16 pages » et « Retirer quand même » s'il ne raccourcit pas) ; une
+  gamme vidée perd sa présentation ; d'un catalogue au nombre calculé, « Passer à N pages › » (Validation, point
+  `pages-libres`) et le « N » de « Nombre de pages » ouvrent la mise en page avec la paire qui y mène (`chercherPaire`) —
+  le Marketing ignore un `pageCount` envoyé pour un nombre calculé. **Le livret sur mon imprimante** (16/12/2026, Sam : « cannot have white blank in the printing », « Coder A avec les recos » ; `docs/maquettes/catalogue-livret-14-pages`) : se plie par 4 pages ; à 10 ou 14 pages, l'étape 5 le dit (`livretBlancs`), propose « Passer à N−2 pages › » ou « Chez un imprimeur » et ne télécharge pas le livret ; la page d'impression du Marketing n'imprime plus de page blanche. Banc : `node docs/maquettes/catalogue-pages-libres/banc/run.cjs …/s1.cjs`. **Les pleines pages de « Tous les produits · 1 par page »** prennent
   la gamme de leur catégorie (`gammeCategorie`) ; un catalogue déjà touché est remis d'aplomb à l'ouverture
   (`reparerGammes`), gardé à « Validation ».
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
@@ -1150,7 +1156,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       Le cadre du Marketing les porte (`campagnes[].dire`, `eviter`, gardés par `agnCadreVue`) ; Troop écrit ce message
       pour une demande vague (« fais un post sur la galette », consigne de `agtCadre`) et relit ce que le franchisé ajoute
       contre lui ; ce qu'il ne faut pas dire est `hors`. L'écran dit « Le cadre : campagne « X » » au-dessus du tableau
-      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`).
+      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`). **Vu en ligne à Halle** (16/12/2026, « Vérifie en ligne la
+      voie 4 sur Halle » ; `tools/sonde_voie4.php`, `.github/workflows/sonde-voie4.yml`, lancée par une ligne ajoutée à
+      `tools/sonde_voie4.lancer` ; rien de programmé) : aucune campagne n'a encore de message, la sonde en ajoute une en
+      mémoire ; Trooper écrit son message pour « fais un post sur la galette », met « faite maison » hors du cadre.
+    - **La charte ne relit que les langues de la Page** (`agnCharteTexte($a, $page)`) : la sonde a montré qu'avec le
+      français « pour vous relire », la charte jugeait bilingue tout post d'une Page en néerlandais seul (Halle).
     - Le community manager remplit `message` (ajouté à la FIN d'`amSchema`, consigne dans `agtCadre` : les mots du
       franchisé, sans rien ajouter ni juger ; un autre agent : vide). `agnAnnonce` le rend sous `annonce {message}` (et
       retire alors les `posts` de la réponse) ; un nombre qui n'est pas dans la question fait reprendre la question telle
@@ -1176,6 +1187,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       par la clé Anthropic du cockpit, pas comptée au magasin. Une conversation rouverte de l'historique ne remontre pas
       le bloc. Tests : `php panel/bin/tests_assistant_annonce.php`. Pas encore vu en ligne : le vrai Troop, le vrai
       Marketing, Meta.
+    - **La phrase sur l'image, trois mises en page** (16/12/2026, Sam : « le message que je mets dans le chat doit se
+      retrouver sur le visuel », « 3 templates de choix pour la validation finale », puis « Coder la maquette » ; maquette
+      `docs/maquettes/cm-message-visuel`, spec et plan `docs/superpowers/{specs,plans}/2026-12-16-cm-message-visuel*`) : le
+      titre du visuel de Trooper est la phrase écrite SUR l'image (60 caractères, deux lignes au plus, sans prix), relue par
+      la charte (« La phrase de l'image · Conforme »). L'aperçu envoie au Marketing la phrase et le bandeau GARDÉS (90 s) ;
+      il rend `images` {vitrine, mot, rdv}, gardées en liste blanche (`agnImages` : ces trois clés, `data:image/` seulement).
+      L'écran montre les trois côte à côte (Vitrine choisie par défaut, bordure de l'accent), « Programmer ce post · <nom> »
+      envoie `mise` (`AGN_MISES`, 422 hors des trois ou pour une mise pas dessinée, avant toute réservation) et `bandeau` ;
+      le Marketing redessine (rien du navigateur n'entre dans l'image) ; la mise est gardée dans `annonce_prog`. Un Marketing
+      d'avant (pas d'`images`), ou une annonce gardée avant : un visuel, et la programmation part sans `mise`, comme avant.
+      Gestes au banc : `node docs/maquettes/cm-message-visuel/capturer-code.cjs <rendus>` (rendus du vrai moteur :
+      `banc/rendre_code.php`), captures `code-1..4-*.png`. Pas encore vu en ligne.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.

@@ -8,8 +8,8 @@ import { createPortal } from 'react-dom'
 
 export type Portail = { cle: string; nom: string; role: string; url: string | null }
 
-const SIGLES: Record<string, string> = { marketing: 'M', recrutement: 'R', formation: 'F', pilotage: 'P', agents: 'IA', commercial: 'C' }
-const NOMS: Record<string, string> = { marketing: 'Marketing', recrutement: 'Recrutement', formation: 'Formation', pilotage: 'Pilotage', agents: 'Agents IA', commercial: 'Commercial' }
+const SIGLES: Record<string, string> = { marketing: 'M', recrutement: 'R', formation: 'F', ouvertures: 'O', pilotage: 'P', agents: 'IA', commercial: 'C' }
+const NOMS: Record<string, string> = { marketing: 'Marketing', recrutement: 'Recrutement', formation: 'Formation', ouvertures: 'Ouvertures', pilotage: 'Pilotage', agents: 'Agents IA', commercial: 'Commercial' }
 
 function Sigle({ cle, actif }: { cle: string; actif?: boolean }) {
   return <span className={'portails__sigle' + (actif ? ' is-active' : '')} aria-hidden>{SIGLES[cle] || '·'}</span>

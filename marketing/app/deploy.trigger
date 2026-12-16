@@ -49,3 +49,8 @@
 2026-12-16T20:49:44Z Catalogue : gammesSansPresentation (présentation retirée, la gamme garde ses pages) et retrait de pages par 2 dans l'assistant (Sam, « Coder avec les recos », 16/12/2026)
 2026-12-16T20:35:56Z Campagne : « Pour le community manager des magasins » (cm_say, cm_avoid, migration 065) et leur passage au cadre du message du magasin du Social (Sam, « Coder la voie 4 », 16/12/2026)
 2026-12-16T20:34:10Z Social : le texte d'un post « La sélection » cite tous ses produits, une ligne chacun (Sam, 16/12/2026 : « Coder A avec les recos »)
+2026-12-16T22:19:00Z Catalogue : aperçu sans enregistrer (POST …/catalogues/{id}/previews, v1.35), point « pages-libres » de la Validation, le même aperçu dans l'assistant (Sam, « Coder avec les recos », 16/12/2026)
+2026-12-16T22:22:32Z Marketing : les promotions de TF Buddy se lisent par le compte de Social quand le module n'a pas le sien (en ligne, /erp-promotions rendait vide : MAR_ERP_API_BASE absent) (Sam, « Mettre en ligne », 16/12/2026)
+2026-12-16T22:41:24Z Sélecteur des portails : Ouvertures (sigle O), le 7e portail du cockpit (Sam, « Mettre en ligne », 16/12/2026)
+2026-12-16T22:50:52Z Page d'impression : un livret qui n'est pas un multiple de 4 pages n'est plus complété de pages blanches, la page le dit (Sam, « Coder A avec les recos », 16/12/2026)
+2026-12-16T23:03:34Z Social : l'annonce d'un magasin dessine sa phrase dans trois mises en page (apercu → images, programmer → mise, bandeau), relues (60 / 40 caractères, ni prix ni lien) (Sam, « Mettre en ligne », 16/12/2026)

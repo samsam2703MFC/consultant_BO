@@ -102,13 +102,16 @@ function troop(array $reponses, array &$recu): callable
     };
 }
 /** Un faux Marketing : le cadre, l'aperçu, la programmation ; il garde les demandes reçues. */
-function marketing(array &$recu, array $cadre = CADRE, ?array $prog = null): callable
+function marketing(array &$recu, array $cadre = CADRE, ?array $prog = null, bool $images = true): callable
 {
-    return static function (string $methode, string $chemin, ?array $corps = null, int $delai = 25) use (&$recu, $cadre, $prog): array {
-        $recu[] = ['m' => $methode, 'c' => $chemin] + ($corps ?? []);
+    return static function (string $methode, string $chemin, ?array $corps = null, int $delai = 25) use (&$recu, $cadre, $prog, $images): array {
+        $recu[] = ['m' => $methode, 'c' => $chemin, '_delai' => $delai] + ($corps ?? []);
+        // Un Marketing d'aujourd'hui dessine la phrase dans les trois mises en page quand il la reçoit ; un d'avant, une image.
+        $trois = $images && ($corps['titre'] ?? '') !== '' ? ['images' => ['vitrine' => 'data:image/png;base64,QUJD', 'mot' => 'data:image/png;base64,TU9U',
+            'rdv' => 'data:image/png;base64,UkRW', 'pirate' => 'data:image/png;base64,UElS', 'lien' => 'https://ailleurs.example/x.png'], 'mises' => ['vitrine', 'mot', 'rdv']] : [];
         return match ($corps['etape'] ?? '') {
             'cadre' => [200, $cadre, false],
-            'apercu' => [200, ['image' => 'data:image/png;base64,QUJD', 'erreurs' => [], 'jour' => '2026-12-18', 'canaux' => ['fb' => true, 'ig' => false]], false],
+            'apercu' => [200, ['image' => 'data:image/png;base64,QUJD', 'erreurs' => [], 'jour' => '2026-12-18', 'canaux' => ['fb' => true, 'ig' => false]] + $trois, false],
             'programmer' => $prog ?? [200, ['ok' => true, 'deja' => false, 'id' => '77', 'statut' => 'Programmé', 'jour' => $corps['jour'], 'heure' => '11:30', 'titre' => $corps['titre'],
                 'canaux' => ['fb' => true, 'ig' => true], 'semaine' => ['lundi' => '2026-12-14', 'quota' => 3, 'utilises' => 2]], true],
             default => [422, ['error' => 'etape'], false],
@@ -121,7 +124,7 @@ function charte(array &$lus, string $moteur = 'claude'): callable
     return static function (string $texte, string $nom, int $sid) use (&$lus, $moteur): array {
         $lus[] = $texte;
         $e = [];
-        if (str_contains($texte, 'meilleure')) { $e[] = ['regle' => 'superlatif', 'libelle' => 'Pas de superlatif', 'famille' => 'ton', 'gravite' => 'majeur', 'constat' => '« la meilleure galette »', 'correction' => '« notre galette »', 'statut' => 'ouvert', 'moteur' => 'claude']; }
+        if (str_contains($texte, 'meilleure') || str_contains($texte, 'De beste')) { $e[] = ['regle' => 'superlatif', 'libelle' => 'Pas de superlatif', 'famille' => 'ton', 'gravite' => 'majeur', 'constat' => '« la meilleure galette »', 'correction' => '« notre galette »', 'statut' => 'ouvert', 'moteur' => 'claude']; }
         if (str_contains($texte, 'Delhaize')) { $e[] = ['regle' => 'concurrent', 'libelle' => 'Pas de concurrent', 'famille' => 'message', 'gravite' => 'bloquant', 'constat' => '« moins cher que le Delhaize »', 'correction' => '', 'statut' => 'ouvert', 'moteur' => 'claude']; }
         $st = $e === [] ? 'conforme' : (array_filter($e, static fn ($x) => $x['gravite'] === 'bloquant') ? 'bloque' : 'a_corriger');
         return ['statut' => $moteur === 'claude' ? $st : 'conforme', 'score' => $e === [] ? 96 : 60, 'ecarts' => $moteur === 'claude' ? $e : [], 'message' => '', 'charteVersion' => 'communication-v1',
@@ -183,7 +186,11 @@ verifie('Troop reçoit le choix comme le TEXTE de l’option gardée', ($tr[0]['
 verifie('à corriger : Troop réécrit avec ses textes et les écarts de la charte', isset($tr[1]['corriger']) && $tr[1]['corriger']['ecarts'][0]['regle'] === 'superlatif'
     && str_contains($tr[1]['corriger']['textes']['fr'], 'meilleure') && $tr[1]['choix'] === ['a2' => 'Tous les jours, je l’organise']);
 verifie('la charte relit le titre, le bandeau et chaque texte, deux fois (premier jet, réécrit)', count($lus) === 2 && str_contains($lus[0], 'Titre du visuel : Driekoningentaart')
-    && str_contains($lus[0], 'Texte en néerlandais :') && str_contains($lus[1], 'Notre galette'));
+    && str_contains($lus[0], 'Texte en néerlandais :') && str_contains($lus[1], 'Onze driekoningentaart'));
+verifie('… dans les langues de la Page seules : le français pour relire n’est pas jugé (Halle, néerlandais seul, vu en ligne le 16/12/2026)',
+    !str_contains($lus[0] . $lus[1], 'Texte en français') && !str_contains($lus[0] . $lus[1], 'Précommandez'));
+verifie('une Page en français et en néerlandais : la charte relit les deux', str_contains(agnCharteTexte($premier, ['nl', 'fr']), 'Texte en français :')
+    && str_contains(agnCharteTexte($premier, ['nl', 'fr']), 'Texte en néerlandais :'));
 $a = $r['annonce'] ?? [];
 verifie('l’écran reçoit le texte réécrit, la charte conforme, et le tableau : « Réécrit »', ($a['textes']['fr'] ?? '') === $second['textes']['fr'] && $a['charte']['statut'] === 'conforme'
     && $a['charte']['premier'] === 'a_corriger' && $a['charte']['reecrit'] === true && $a['charte']['lignes'][0]['issue'] === 'reecrit' && $a['charte']['version'] === 'communication-v1', json_encode($a['charte'] ?? null, JSON_UNESCAPED_UNICODE));
@@ -191,6 +198,11 @@ $ap = end($mk);
 verifie('l’aperçu est dessiné au Marketing : le produit et la promotion de Troop', ($ap['etape'] ?? '') === 'apercu' && $ap['produit'] === '301' && $ap['promotion'] === '85'
     && $a['image'] === 'data:image/png;base64,QUJD' && $a['jour'] === '2026-12-18');
 verifie('le post peut se programmer', $a['programmable'] === true && $a['raison'] === '' && $a['complet'] === true);
+verifie('l’aperçu reçoit la phrase et le bandeau GARDÉS (ceux de Trooper, relus par la charte), et 90 s pour trois dessins',
+    ($ap['titre'] ?? null) === 'Driekoningentaart: bestel vooraf' && ($ap['bandeau'] ?? null) === 'Tot 20/12' && ($ap['_delai'] ?? 0) === 90, json_encode($ap, JSON_UNESCAPED_UNICODE));
+verifie('les trois mises en page sont gardées et montrées, rien d’autre (ni une clé inconnue, ni une adresse)',
+    ($a['images'] ?? null) === ['vitrine' => 'data:image/png;base64,QUJD', 'mot' => 'data:image/png;base64,TU9U', 'rdv' => 'data:image/png;base64,UkRW']
+    && agnVue(Db::$q[20]['annonce'])['images']['mot'] === 'data:image/png;base64,TU9U', json_encode($a['images'] ?? null));
 verifie('le journal dit la charte après réécriture', str_contains(implode(' ', $JOURNAL), 'charte : conforme après réécriture'));
 
 echo "La programmation, au clic\n";
@@ -206,6 +218,8 @@ verifie('le Marketing reçoit la clé annonce:<n°>, le jour, le produit, la pro
     ($p['etape'] ?? '') === 'programmer' && $p['cle'] === 'annonce:20' && $p['jour'] === '2026-12-18' && $p['produit'] === '301' && $p['promotion'] === '85'
     && $p['charte'] === ['statut' => 'conforme', 'version' => 'communication-v1'], json_encode($p, JSON_UNESCAPED_UNICODE));
 verifie('… et les textes GARDÉS de la Page seule (le français pour relire ne part pas)', ($p['texte'] ?? null) === ['nl' => $second['textes']['nl']]);
+verifie('sans mise choisie : la Vitrine, avec le bandeau gardé ; la mise est gardée avec la programmation',
+    ($p['mise'] ?? null) === 'vitrine' && ($p['bandeau'] ?? null) === 'Tot 20/12' && (agnProgVue(Db::$q[20]['annonce_prog'])['mise'] ?? null) === 'vitrine', json_encode($p, JSON_UNESCAPED_UNICODE));
 verifie('l’écran reçoit la programmation, gardée', http_response_code() === 200 && $r['programme']['heure'] === '11:30' && $r['programme']['statut'] === 'Programmé'
     && agnProgVue(Db::$q[20]['annonce_prog'])['jour'] === '2026-12-18');
 $mk = [];
@@ -214,6 +228,47 @@ verifie('un second clic rend la même, sans repartir au Marketing', $mk === [] &
 $BODY = ['shop' => 2, 'question' => 20, 'choix' => ['a2' => 0]];
 $r = wr_assistant_annonce(troop([], $tr), marketing($mk), charte($lus));
 verifie('programmé, le message ne change plus : 409', http_response_code() === 409);
+
+echo "La mise en page choisie\n";
+question(30, 2, 'La galette en précommande');
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 30];
+wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk), charte($lus));
+$mk = [];
+$BODY = ['shop' => 2, 'question' => 30, 'jour' => '2026-12-18', 'mise' => 'selection'];
+http_response_code(200);
+$r = wr_assistant_annonce_programmer(marketing($mk));
+verifie('une mise en page hors des trois : 422, rien ne part, rien n’est réservé', http_response_code() === 422 && $mk === [] && Db::$q[30]['annonce_prog'] === null);
+$BODY = ['shop' => 2, 'question' => 30, 'jour' => '2026-12-18', 'mise' => 'mot'];
+http_response_code(200);
+$r = wr_assistant_annonce_programmer(marketing($mk));
+verifie('« Le mot du boulanger » choisi : le Marketing le reçoit, il est gardé', http_response_code() === 200 && ($mk[0]['mise'] ?? null) === 'mot'
+    && ($r['programme']['mise'] ?? null) === 'mot', json_encode($mk[0] ?? null, JSON_UNESCAPED_UNICODE));
+question(31, 2, 'La galette en précommande');
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 31];
+$r = wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk, CADRE, null, false), charte($lus));
+verifie('un Marketing d’avant (une image, pas de mises en page) : l’écran reçoit l’image seule, programmable comme avant',
+    ($r['annonce']['images'] ?? null) === [] && $r['annonce']['image'] === 'data:image/png;base64,QUJD' && $r['annonce']['programmable'] === true);
+$mk = [];
+$BODY = ['shop' => 2, 'question' => 31, 'jour' => '2026-12-18', 'mise' => 'mot'];
+http_response_code(200);
+$r = wr_assistant_annonce_programmer(marketing($mk));
+verifie('… une mise en page qui n’a pas été dessinée : 422, rien ne part', http_response_code() === 422 && $mk === []);
+$BODY = ['shop' => 2, 'question' => 31, 'jour' => '2026-12-18'];
+http_response_code(200);
+$r = wr_assistant_annonce_programmer(marketing($mk));
+verifie('… sans mise : le post part comme avant, sans mise ni phrase dessinée', http_response_code() === 200 && !array_key_exists('mise', $mk[0] ?? [])
+    && !array_key_exists('mise', $r['programme'] ?? []), json_encode($mk[0] ?? null, JSON_UNESCAPED_UNICODE));
+question(32, 2, 'La galette en précommande');
+Db::$q[32]['annonce'] = json_encode(['affirmations' => [], 'complet' => true, 'titre' => 'X', 'bandeau' => '', 'textes' => ['nl' => 'Onze taart.'], 'page' => ['nl'],
+    'produit' => '301', 'promotion' => '', 'image' => 'data:image/png;base64,QUJD', 'charte' => ['statut' => 'conforme', 'version' => 'communication-v1']], JSON_UNESCAPED_UNICODE);
+$mk = [];
+$BODY = ['shop' => 2, 'question' => 32, 'jour' => '2026-12-18'];
+http_response_code(200);
+$r = wr_assistant_annonce_programmer(marketing($mk));
+verifie('une annonce gardée avant les mises en page (ni images ni bandeau) se programme comme avant', http_response_code() === 200 && !array_key_exists('mise', $mk[0] ?? [])
+    && ($mk[0]['bandeau'] ?? '') === '', json_encode($r, JSON_UNESCAPED_UNICODE));
 
 echo "La charte qui bloque, ou qui ne lit pas\n";
 question(21, 2, 'La galette, moins chère que le Delhaize');

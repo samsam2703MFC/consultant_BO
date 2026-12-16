@@ -12,6 +12,17 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   rail commence par le sélecteur des portails (Marketing · Recrutement · Formation · Pilotage · Agents IA, siège seulement),
   `portails.js` / `portails.css` de ce dossier = COPIES IDENTIQUES de `shared/public/assets/` (`php shared/bin/tests_portails.php`).
   La page de connexion dit « Portail Formation » quand on vient d'ici. Détail : `docs/PORTAILS.md`.
+- **Le portail Ouvertures** (16/12/2026, Sam : « ne pas mélanger la formation pré-ouverture et la formation SOP ») : la
+  pré-ouverture sort du portail Formation. `public/ouvertures/` servi à `/ouvertures/` (le Suivi franchisé et la Formation
+  des candidats réunis : `SF_PAGE.cle = 'ouvertures'`, toutes les vues de `sf.js` y vivent) et l'application de Formation
+  servie une seconde fois à `/ouvertures/formation/` (mode « ouvertures », `window.FormationPortail.mode`). Le menu commun
+  ET la règle « à quel portail appartient cet écran » : `public/formation/ouvertures.js` (`MENU`, `portailDeRoute`,
+  `phasesDe`) ; ne pas écrire ces entrées ailleurs. Le rail de `/formation/` n'a plus Formations, Examens théoriques ni
+  Compétences ; « Compétences ↔ SOP » et « Compétences produit » sont sous Opérationnel. `public/suivi-franchise/index.html`
+  et `public/formation-candidats/index.html` ne sont plus que des renvois vers `/ouvertures/` (les applications et l'API
+  de `/suivi-franchise/` restent). Garde : `data-portail-chemin="/ouvertures/=ouvertures"`. Tests :
+  `node formation/bin/tests_portail_ouvertures.cjs`, `php formation/bin/tests_sf_qui.php`. Détail : `docs/PORTAILS.md`.
+  L'outil de captures du suivi (`tools/suivi_franchise/captures.cjs`) vise encore les deux anciennes pages : à refaire.
 - **Lu par les autres domaines** : `GET /formation/ref`, `/formation/v25`, `/formation/referentiel`,
   `/formation/procedure` (jeton de service pour les autres portails).
 - **Le catalogue lu par un magasin** (05/12/2026 ; le dashboard y mène : Formations et suivi › Manuels à feuilleter) : quand

@@ -7,7 +7,6 @@ namespace Marketing\Controller;
 use Marketing\Repository\ErpPromotionRepository;
 use Marketing\Service\ErpPromotionService;
 use Marketing\Support\AuthContext;
-use Marketing\Support\ErpClient;
 use Marketing\Support\Request;
 use Marketing\Support\Response;
 
@@ -72,7 +71,8 @@ final class ErpPromotionController
                 ],
                 // Ce que chaque famille a donné — ou pourquoi elle n'a rien donné.
                 'sources'    => $result['sources'],
-                'configured' => ErpClient::isConfigured(),
+                // Un compte où lire : celui du module (MAR_ERP_API_*) ou, à défaut, celui de Social.
+                'configured' => $this->service->hasAccount(),
             ],
         ]);
     }

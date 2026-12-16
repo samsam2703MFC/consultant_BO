@@ -27,11 +27,12 @@ final class Session
      * Les portails du siège, dans l'ordre du cockpit (`ERPC_PORTAILS`, `accesPortailsDe` de shared/), avec ce que le
      * sélecteur du rail en montre (12/12/2026, Sam : « manque drop list »).
      */
-    public const PORTAILS = ['marketing', 'recrutement', 'formation', 'pilotage', 'agents', 'commercial'];
+    public const PORTAILS = ['marketing', 'recrutement', 'formation', 'ouvertures', 'pilotage', 'agents', 'commercial'];
     private const PORTAILS_NOMS = [
         'marketing'   => ['Marketing', 'Campagnes, réseaux sociaux, catalogues'],
         'recrutement' => ['Recrutement', 'Candidats, développement, contrats'],
         'formation'   => ['Formation', 'Formations, manuel du réseau, examens'],
+        'ouvertures'  => ['Ouvertures', 'Suivi des ouvertures, formation du franchisé'],
         'pilotage'    => ['Pilotage', 'Le cockpit du réseau'],
         'agents'      => ['Agents IA', 'Le back office de Troop et des agents'],
         'commercial'  => ['Commercial', 'Les commerciaux B2B sur le terrain'],

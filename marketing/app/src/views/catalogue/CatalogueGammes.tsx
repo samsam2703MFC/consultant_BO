@@ -720,7 +720,6 @@ function PresentationEditor(
       dirty.current = true
       setPres(gamme?.presentation ?? api.presentationDefault())
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Enregistré tout seul, 0,6 s après la dernière modification.
@@ -728,7 +727,6 @@ function PresentationEditor(
     if (!dirty.current) return
     const t = window.setTimeout(() => p.change({ presentations: { [String(g)]: api.presentationInput(pres) } }), 600)
     return () => window.clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pres])
   const edit = (fn: (x: CataloguePresentation) => CataloguePresentation) => {
     dirty.current = true
@@ -1257,7 +1255,7 @@ function FinalView(
   // les pages choisies (index des pages intérieures), oubliées dès que les pages changent.
   const [out, setOut] = useState<number[]>([])
   useEffect(() => setOut([]), [cat.pages])
-  const sansPres = blocks.filter((g) => (cat.gammesSansPresentation ?? []).includes(g))
+  const sansPres = blocks.filter((g) => (cat.gammesSansPresentation ?? []).includes(g) && cat.pages.some((q) => !isPresentation(q.layout) && q.gamme === g))
   const toggleOut = (i: number) => setOut((l) => (l.includes(i) ? l.filter((x) => x !== i) : [...l, i].sort((a, b) => a - b)))
   /** Ce que deviennent les pages choisies : les produits décochés (par catégorie), les gammes sans présentation. */
   const effects = useMemo(() => {
@@ -1290,20 +1288,62 @@ function FinalView(
     if (isPresentation(page.layout)) return `Présentation ${page.gamme != null ? p.nameOf(page.gamme) : ''}`.trim()
     return isSpacer(page) ? 'page libre' : p.catName(page.category)
   }
-  const after = n - out.length
-  const canRemove = out.length > 0 && out.length % 2 === 0 && after >= PAGE_COUNTS[0] && !busy
-
-  function removePages() {
-    if (!canRemove) return
+  // Une gamme dont toutes les pages partent perd aussi sa présentation (16/12/2026, « Coder avec les recos » : sinon
+  // elle resterait seule).
+  const emptied = useMemo(() => {
+    if (out.length % 2) return []
+    const gone: number[] = []
+    cat.pages.forEach((page, i) => {
+      if (!isPresentation(page.layout) || page.gamme == null || out.includes(i)) return
+      const ofGamme = (q: CataloguePageRow) => !isPresentation(q.layout) && q.gamme === page.gamme
+      if (cat.pages.some((q, j) => out.includes(j) && ofGamme(q)) && !cat.pages.some((q, j) => !out.includes(j) && ofGamme(q))) gone.push(i)
+    })
+    return gone
+  }, [out, cat.pages])
+  const enough = n - out.length >= PAGE_COUNTS[0]
+  /** Le changement que « Retirer » enregistre : le même part d'abord en aperçu. */
+  const removal = useMemo((): api.CatalogueUpdate | null => {
+    if (!out.length || out.length % 2 || !enough) return null
     const off = new Set<number>()
     effects.perCat.forEach((ids) => ids.forEach((id) => off.add(id)))
-    const sans = [...new Set([...(cat.gammesSansPresentation ?? []), ...effects.keeps, ...effects.leaves])]
-    p.change({
-      pages: toSend(cat.pages.filter((_, i) => !out.includes(i))),
+    const leaving = [...out, ...emptied]
+    const sans = [...new Set([
+      ...(cat.gammesSansPresentation ?? []),
+      ...effects.keeps,
+      ...effects.leaves,
+      ...emptied.map((i) => cat.pages[i].gamme as number),
+    ])]
+    return {
+      pages: toSend(cat.pages.filter((_, i) => !leaving.includes(i))),
       ...(off.size ? { products: cat.products.map((x) => (off.has(x.id) ? { ...x, on: false } : x)) } : {}),
-      ...(cat.pageCountFixed ? { pageCount: after as CataloguePageCount } : {}),
+      ...(cat.pageCountFixed ? { pageCount: (n - out.length) as CataloguePageCount } : {}),
       ...(sans.length !== (cat.gammesSansPresentation ?? []).length ? { gammesSansPresentation: sans } : {}),
-    })
+    }
+  }, [out, emptied, enough, effects, cat, n])
+  // L'aperçu du Marketing : le vrai nombre de pages après le retrait, rien n'est enregistré.
+  const removalKey = removal ? JSON.stringify(removal) : ''
+  const [preview, setPreview] = useState<{ key: string; state: 'wait' | 'ok' | 'err'; cat?: api.Catalogue } | null>(null)
+  useEffect(() => {
+    if (!removal) return
+    let live = true
+    setPreview({ key: removalKey, state: 'wait' })
+    api.previewCatalogue(cat.id, removal).then(
+      (c) => { if (live) setPreview({ key: removalKey, state: 'ok', cat: c }) },
+      () => { if (live) setPreview({ key: removalKey, state: 'err' }) },
+    )
+    return () => { live = false }
+  }, [removalKey, cat.id])
+  const shown = preview && preview.key === removalKey ? preview : null
+  const after = shown?.state === 'ok' && shown.cat ? shown.cat.pageCount : null
+  const freeAfter = shown?.state === 'ok' && shown.cat ? shown.cat.pages.map((q, i) => (isSpacer(q) && !q.filler ? i + 3 : 0)).filter(Boolean) : []
+  const freeBefore = cat.pages.filter((q) => isSpacer(q) && !q.filler).length
+  const freeOut = out.filter((i) => isSpacer(cat.pages[i]) && !cat.pages[i].filler).length
+  const shorter = after !== null && after < n
+  const canRemove = removal !== null && shown !== null && shown.state !== 'wait' && !busy
+
+  function removePages() {
+    if (!canRemove || !removal) return
+    p.change(removal)
     setOut([])
   }
 
@@ -1448,21 +1488,51 @@ function FinalView(
                 {out.map((i) => `p. ${i + 3} ${pageName(i)}`).join(', ')}
               </b>
               <small>
-                {out.length % 2
-                  ? `Choisissez-en une ${out.length > 1 ? 'de plus' : 'seconde'} : un catalogue s’imprime par 2 pages.`
-                  : [
-                      after >= PAGE_COUNTS[0] ? `Le catalogue passe de ${n} à ${after} pages.` : `Un catalogue a ${PAGE_COUNTS[0]} pages au moins.`,
+                {out.length % 2 ? (
+                  `Choisissez-en une ${out.length > 1 ? 'de plus' : 'seconde'} : un catalogue s’imprime par 2 pages.`
+                ) : !enough ? (
+                  `Un catalogue a ${PAGE_COUNTS[0]} pages au moins.`
+                ) : (
+                  <>
+                    {shown?.state === 'err' ? 'Le nombre de pages n’a pas pu être calculé : il se compte à l’enregistrement. ' : null}
+                    {!shown || shown.state === 'wait' ? 'Calcul du nombre de pages… ' : null}
+                    {shorter ? (
+                      <>
+                        Le catalogue passe de {n} à <b>{after} pages</b>.{' '}
+                      </>
+                    ) : null}
+                    {after !== null && !shorter ? (
+                      <>
+                        <span className="gp-ret__o">
+                          {(() => {
+                            const added = freeAfter.length - Math.max(0, freeBefore - freeOut)
+                            return `Le catalogue reste à ${n} pages${added > 0 ? ` : ${added} page${added > 1 ? 's' : ''} libre${added > 1 ? 's' : ''} s’ajout${added > 1 ? 'ent' : 'e'} pour garder les présentations à gauche.` : '.'}`
+                          })()}
+                        </span>{' '}
+                        Pour passer à {n - 2} pages, choisissez deux autres pages.{' '}
+                      </>
+                    ) : null}
+                    {[
                       ...[...effects.perCat].map(([c, ids]) => `${c == null ? 'Notre sélection' : p.catName(c)} : ${ids.size} produit${ids.size > 1 ? 's' : ''} décoché${ids.size > 1 ? 's' : ''}.`),
                       ...effects.keeps.map((g) => `${p.nameOf(g)} garde ses pages, sans présentation.`),
                       ...effects.leaves.map((g) => `${p.nameOf(g)} n’a pas d’autre page : la gamme quitte le catalogue.`),
                     ].join(' ')}
+                    {emptied.map((i) => (
+                      <span key={i} className="gp-ret__o">
+                        {' '}
+                        {p.nameOf(cat.pages[i].gamme as number)} n’a plus de page : sa présentation part aussi.
+                      </span>
+                    ))}
+                    {freeAfter.length ? ` Il reste ${freeAfter.length} page${freeAfter.length > 1 ? 's' : ''} libre${freeAfter.length > 1 ? 's' : ''} (p. ${freeAfter.join(', ')}).` : null}
+                  </>
+                )}
               </small>
             </div>
             <button type="button" className="btn" onClick={() => setOut([])}>
               Annuler
             </button>
-            <button type="button" className="btn btn--primary" disabled={!canRemove} onClick={removePages}>
-              Retirer ces {out.length % 2 ? 2 : out.length} pages
+            <button type="button" className={`btn${after !== null && !shorter ? '' : ' btn--primary'}`} disabled={!canRemove} onClick={removePages}>
+              {after !== null && !shorter ? 'Retirer quand même' : `Retirer ces ${out.length % 2 ? 2 : out.length} pages`}
             </button>
           </div>
         ) : null}

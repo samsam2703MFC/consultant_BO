@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/global.css"><link rel="stylesheet" href="/cat.css">
+<style>body{margin:16px;background:#fff;width:1240px}</style></head><body><div id="o"></div>
+<script src="/cat.js"></script>
+<script>
+// Banc : données d'essai (noms des catégories de la capture de Sam, produits d'essai). Rien ne part.
+const P=(id,name,cat,g)=>({id,name,categoryId:cat,priceCents:1990,imageUrl:null,gammes:g});
+const prods=[P(1,'Baguette tradition',12100,[]),P(2,'Pain de campagne',12100,[]),P(3,'Plateau fromages',22000,[]),P(4,'Plateau sandwich',56100,[]),
+ P(5,'Coffret de fêtes',81126,[8]),P(4101,'Bûche chocolat',41000,[8]),P(4102,'Bûche praliné',41000,[8]),P(4103,'Bûche framboise',41000,[8]),
+ P(3201,'Plateau apéritif',32000,[8]),P(4001,'Galette frangipane',40000,[10])];
+const cat={"id": 18, "owner": "boutique", "status": "brouillon", "title": "Fêtes de fin d'année", "format": "A5", "langs": ["fr"], "pageCount": 16, "pageCountFixed": false, "gammeBlocks": [9, 8, 10], "gammesSansPresentation": [8, 9], "offers": [], "pages": [{"layout": "liste", "category": 12100, "gamme": null, "template": "A", "header": "titre", "script": false}, {"layout": "mosaique", "category": 22000, "gamme": null, "template": "A", "header": "titre", "script": false}, {"layout": "liste", "category": 56100, "gamme": null, "template": "A", "header": "titre", "script": false}, {"layout": "vedette", "category": 81126, "gamme": 8, "template": "A", "header": "titre", "script": false}, {"layout": "pleine", "category": 41000, "gamme": 8, "product": 4101, "template": "A", "header": "titre", "script": false}, {"layout": "pleine", "category": 41000, "gamme": 8, "product": 4102, "template": "A", "header": "titre", "script": false}, {"layout": "pleine", "category": 41000, "gamme": 8, "product": 4103, "template": "A", "header": "titre", "script": false}, {"layout": "une_image", "category": 32000, "gamme": 8, "product": 3201, "template": "A", "header": "titre", "script": false}, {"layout": "grille", "category": null, "template": "A", "header": "titre", "script": false}, {"layout": "presentation", "category": null, "gamme": 10, "template": "A", "header": "titre", "script": false}, {"layout": "pleine", "category": 40000, "gamme": 10, "product": 4001, "template": "A", "header": "titre", "script": false}, {"layout": "grille", "category": null, "template": "A", "header": "titre", "script": false}]};
+cat.products=prods.map(p=>({id:p.id,on:true}));
+const t=window.__t, S=t.etat('2');
+S.prod={products:prods,categories:[[12100,'Pain tradition'],[22000,'Fromages & salaisons'],[56100,'Plateau sandwich'],[81126,'Noël · coffrets'],[41000,'Bûches'],[32000,'Apéritif'],[40000,'Galettes']].map(([id,name])=>({id,name})),
+ gammes:[{id:9,name:'Saint-Nicolas'},{id:8,name:'Noël & Nouvel An'},{id:10,name:'Épiphanie'}],offers:[]};
+S.liste=[];t.adopter(S,cat);S.etape=+(new URLSearchParams(location.search).get('e')||4);S.mep=t.mepCats(S).length;S.vue='assistant';S.creation=false;
+document.getElementById('o').appendChild(S.el);if(S.etape===4)t.chargerVerif(S);t.rendre(S);
+window.__S=S;
+</script></body></html>

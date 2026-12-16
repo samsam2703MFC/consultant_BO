@@ -243,7 +243,7 @@ function cmCorps(array $champs): array
  */
 function cmEcrit(string $method, string $cible): bool
 {
-    return $method !== 'GET' && $cible !== '/order-form/previews';
+    return $method !== 'GET' && $cible !== '/order-form/previews' && !preg_match('#^/catalogues/\d+/previews$#', $cible);
 }
 
 /**
@@ -338,6 +338,11 @@ function cmRoute(string $method, string $path): ?array
     } elseif (preg_match('#^/(\d{1,10})$#', $suite, $m) && in_array($method, ['GET', 'PUT', 'DELETE'], true)) {
         $cible = '/catalogues/' . $m[1];
         if ($method === 'PUT') { $corps = cmCorps(CM_CHAMPS_MODIFIER); }
+    } elseif (preg_match('#^/(\d{1,10})/apercu$#', $suite, $m) && $method === 'POST') {
+        // L'aperçu d'une modification (Marketing v1.35, 16/12/2026, maquette `docs/maquettes/catalogue-pages-libres`) : le
+        // corps d'un PUT, le catalogue tel qu'il serait (le vrai nombre de pages d'un retrait), rien n'est enregistré.
+        $cible = '/catalogues/' . $m[1] . '/previews';
+        $corps = cmCorps(CM_CHAMPS_MODIFIER);
     } elseif (preg_match('#^/(\d{1,10})/document$#', $suite, $m) && $method === 'GET') {
         $cible = '/catalogues/' . $m[1] . '/document';
         $requete = ['lang' => ($_GET['lang'] ?? 'fr') === 'nl' ? 'nl' : 'fr'];

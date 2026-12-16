@@ -93,6 +93,12 @@ final class ErpClient
         return new self($transport, ['base' => $base, 'phone' => $phone, 'password' => $password]);
     }
 
+    /** Vrai si ce client a un compte où lire : le sien (celui de Social) ou celui du module (MAR_ERP_API_BASE). */
+    public function hasAccount(): bool
+    {
+        return $this->account !== null || self::isConfigured();
+    }
+
     /** Le compte dont ce client se sert, en mots (jamais d'identifiant). */
     public function accountLabel(): string
     {

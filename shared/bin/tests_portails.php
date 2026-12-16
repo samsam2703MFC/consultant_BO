@@ -24,19 +24,19 @@ function verifier(string $nom, $obtenu, $attendu): void
 $urls = fn(array $l) => array_combine(array_column($l, 'cle'), array_column($l, 'url'));
 
 $l = accesPortailsDe('/consulant_bo/', 'https://h.be/crm/api', 'https://h.be/marketing/api/');
-verifier('ordre', array_column($l, 'cle'), ['marketing', 'recrutement', 'formation', 'pilotage', 'agents', 'commercial']);
+verifier('ordre', array_column($l, 'cle'), ['marketing', 'recrutement', 'formation', 'ouvertures', 'pilotage', 'agents', 'commercial']);
 verifier('adresses', $urls($l), ['marketing' => 'https://h.be/marketing/', 'recrutement' => 'https://h.be/crm/',
-    'formation' => '/formation/', 'pilotage' => '/consulant_bo/', 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
-verifier('noms', array_column($l, 'nom'), ['Marketing', 'Recrutement', 'Formation', 'Pilotage', 'Agents IA', 'Commercial']);
+    'formation' => '/formation/', 'ouvertures' => '/ouvertures/', 'pilotage' => '/consulant_bo/', 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
+verifier('noms', array_column($l, 'nom'), ['Marketing', 'Recrutement', 'Formation', 'Ouvertures', 'Pilotage', 'Agents IA', 'Commercial']);
 verifier('Troop ailleurs', $urls(accesPortailsDe('/c/', '', '', 'https://troop.h.be'))['agents'], 'https://troop.h.be/admin/');
 foreach ($l as $p) { verifier('rôle de ' . $p['cle'], is_string($p['role']) && $p['role'] !== '', true); }
 
 $l = accesPortailsDe(null, 'javascript:alert(1)', '');
-verifier('adresse refusée ou vide', $urls($l), ['marketing' => null, 'recrutement' => null, 'formation' => '/formation/', 'pilotage' => null, 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
+verifier('adresse refusée ou vide', $urls($l), ['marketing' => null, 'recrutement' => null, 'formation' => '/formation/', 'ouvertures' => '/ouvertures/', 'pilotage' => null, 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
 
 $l = accesPortailsDe('https://h.be/consulant_bo', 'https://h.be/crm', 'https://h.be/marketing"onclick=x/api');
 verifier('sans /api, guillemet refusé', $urls($l), ['marketing' => null, 'recrutement' => 'https://h.be/crm/',
-    'formation' => '/formation/', 'pilotage' => 'https://h.be/consulant_bo/', 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
+    'formation' => '/formation/', 'ouvertures' => '/ouvertures/', 'pilotage' => 'https://h.be/consulant_bo/', 'agents' => '/trooper/admin/', 'commercial' => '/commercial/']);
 
 // Une adresse interne (127.0.0.1, localhost : l'API du Marketing appelée de serveur à serveur) n'est jamais donnée au
 // navigateur (12/12/2026 : le portail Marketing menait à http://127.0.0.1/marketing/).
