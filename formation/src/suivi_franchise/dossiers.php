@@ -91,7 +91,7 @@ function sf_dossier_recevoir_verrouille(array $c, int $candId, string $nom): arr
     if ($d === null) {
         if (sf_dossier($nom) !== null) { return ['code' => 409, 'error' => 'homonyme']; }   // tout se range par le NOM : jamais deux dossiers du même nom
         try {
-            $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, statut) VALUES (?,?,?,?,?,?,?,?,?,0,\'ouvert\')')
+            $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, statut, recu_le) VALUES (?,?,?,?,?,?,?,?,?,0,\'ouvert\',NOW())')
                 ->execute([$candId, mb_substr($nom, 0, 160), mb_substr(trim((string) ($c['email'] ?? '')), 0, 190) ?: null,
                     mb_substr(trim((string) ($c['telephone'] ?? '')), 0, 60) ?: null, $lang, $oppId, mb_substr(trim((string) ($c['ville'] ?? '')), 0, 120) ?: null,
                     $consultant ?: null, sf_date_ok($c['signeLe'] ?? null) ?? cdn_auj()]);

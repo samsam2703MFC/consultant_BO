@@ -371,7 +371,7 @@
   const REFUS = SF.REFUS;
   const dire = e => SF.dire(e);
   function refus(e) {
-    if (e.status === 409 && ['etape', 'arrete', 'abouti', 'ouvert', 'deja'].includes(e.code)) {
+    if (e.status === 409 && ['etape', 'arrete', 'abouti', 'ouvert', 'premier_deja'].includes(e.code)) {
       SF.toast(e.code === 'etape' ? 'Le dossier a changé entre-temps : il est relu.' : REFUS[e.code] + ' Le dossier est relu.', true); recharger(); return;
     }
     if (e.status === 422 && e.code === 'bloque') { SF.toast(e.data && e.data.raison ? e.data.raison : REFUS.bloque, true); recharger(); return; }

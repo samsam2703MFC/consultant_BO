@@ -899,14 +899,16 @@ function sf_envoyer_etape(string $nom, int $vers, string $etapeNom, array $envoi
 /* ---- le premier e-mail du suivi (l'étape 0, celle où arrive le dossier passé par le CRM) ---------------------------------- */
 
 /**
- * Le premier e-mail du suivi reste-t-il à envoyer ? Le dossier est à l'étape 0, ouvert, et aucune ligne SORTANTE du fil
- * d'`etape_idx` 0 n'est partie (`envoye`) — un échec ne compte pas. `$fil` = les lignes du dossier (sf_fil_lignes).
+ * Le premier e-mail du suivi reste-t-il à envoyer ? Le dossier a été REÇU par le passage de relais (`recu_le` posé : un
+ * dossier repris du CRM par la reprise unique a déjà reçu au CRM l'e-mail de son étape, jamais deux fois), il est à
+ * l'étape 0, ouvert, et aucune ligne SORTANTE du fil d'`etape_idx` 0 n'est partie (`envoye`) — un échec ne compte pas.
+ * `$fil` = les lignes du dossier (sf_fil_lignes).
  */
 function sf_premier_mail_a_envoyer(array $d, array $fil): bool
 {
-    if ((int) $d['etape_idx'] !== 0 || (string) $d['statut'] !== 'ouvert') { return false; }
+    if (($d['recu_le'] ?? null) === null || (int) $d['etape_idx'] !== 0 || (string) $d['statut'] !== 'ouvert') { return false; }
     foreach ($fil as $l) {
-        if ((string) ($l['sens'] ?? '') === 'sortant' && isset($l['etape_idx']) && $l['etape_idx'] !== null && (int) $l['etape_idx'] === 0
+        if ((string) ($l['sens'] ?? '') === 'sortant' && isset($l['etape_idx']) && (int) $l['etape_idx'] === 0
             && (string) ($l['statut'] ?? '') === 'envoye') { return false; }
     }
     return true;
@@ -916,8 +918,9 @@ function sf_premier_mail_a_envoyer(array $d, array $fil): bool
  * POST /dossiers/{id}/premier-mail {apercu?, email?, sms?, objet?, corps?, smsTexte?} : l'e-mail et le SMS de l'étape 0
  * (sf_composer), qui n'avancent PAS l'étape. `apercu` : la composition ; sinon l'envoi (le chemin de « Valider l'étape »,
  * sf_envoyer_etape ; `corps` = le texte retouché), puis la vue + `envois`. Refus : dossier inconnu 404, arrêté ou abouti
- * 409 `arrete` / `abouti`, plus à l'étape 0 ou premier envoi déjà parti 409 `deja`, rien de demandé 422 `canal`. Un seul
- * envoi à la fois par dossier (verrou nommé ; tenu ailleurs : 503 `occupe`), la règle relue sous le verrou.
+ * 409 `arrete` / `abouti`, dossier repris (pas reçu par le passage de relais), plus à l'étape 0 ou premier envoi déjà parti
+ * 409 `premier_deja`, rien de demandé 422 `canal`. Un seul envoi à la fois par dossier (verrou nommé ; tenu ailleurs :
+ * 503 `occupe`), la règle relue sous le verrou.
  */
 function sf_geste_premier_mail(int $id, array $b): array
 {
@@ -931,7 +934,7 @@ function sf_geste_premier_mail(int $id, array $b): array
     $controle = static function (?array $d) use ($id): ?array {
         if ($d === null) { return sf_refus(404, 'introuvable'); }
         if ($d['statut'] !== 'ouvert') { return sf_refus(409, (string) $d['statut']); }
-        return sf_premier_mail_a_envoyer($d, sf_fil_lignes([$id])[$id] ?? []) ? null : sf_refus(409, 'deja');
+        return sf_premier_mail_a_envoyer($d, sf_fil_lignes([$id])[$id] ?? []) ? null : sf_refus(409, 'premier_deja');
     };
     $d0 = $lire();
     $refus = $controle($d0);

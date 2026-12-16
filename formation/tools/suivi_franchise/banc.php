@@ -263,8 +263,9 @@ $pdo->prepare('INSERT INTO for_sf_etape_fichiers (etape_id, nom, mime, lang, dat
 // Quatre dossiers : un au montage financier (ses deux cases cochées : l'étape se valide — l'aperçu des captures), un à la
 // journée test (délai de 7 jours qui court : l'étape est bloquée), un arrêté (à l'étape Formation), un tout juste passé par
 // le CRM (étape 0, rien au fil, pas encore de countdown : la carte « Premier e-mail du suivi »).
-$dossier = $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif, cree_le)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+// Tous reçus par le passage de relais (recu_le posé) : un dossier repris du CRM n'a pas la carte du premier e-mail.
+$dossier = $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif, cree_le, recu_le)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
 $dossiers = [
     [990001, 'Camille Banc', 'camille.banc@exemple.test', '+32 470 00 00 01', 'fr', 'Hannut', $jour(-58), 0, [],
         ['0' => ['bancoffre' => ['at' => $maintenant, 'par' => $par], 'bancstatuts' => ['at' => $maintenant, 'par' => $par]]], 'ouvert', null, 61],
