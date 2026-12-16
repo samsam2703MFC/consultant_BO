@@ -1450,6 +1450,25 @@ check('les montants du message de la campagne sont permis au post ; un autre, no
 [$code, $anA] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9201]);
 check('l’aperçu du post : le visuel dessiné ici (le produit et sa promotion), réduit', $code === 200 && str_starts_with((string) ($anA['image'] ?? ''), 'data:image/') && $anA['erreurs'] === [],
     json_encode([$code, array_diff_key($anA, ['image' => 1])]));
+// La phrase de l'image dans trois mises en page (16/12/2026, maquette consultant_BO panel/docs/maquettes/cm-message-visuel).
+$anPh = ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9201, 'titre' => 'Nos galettes sont là dès vendredi', 'bandeau' => 'Dès vendredi'];
+[$code, $anA3] = $fr('POST', '/integration/franchise/annonces', $anPh);
+$anIm = (array) ($anA3['images'] ?? []);
+check('avec la phrase de Trooper : trois aperçus (Vitrine, Le mot du boulanger, Le rendez-vous), la Vitrine en premier ; sans elle, une seule image',
+    $code === 200 && array_keys($anIm) === ['vitrine', 'mot', 'rdv'] && count(array_filter($anIm, static fn ($x) => str_starts_with((string) $x, 'data:image/'))) === 3
+    && ($anA3['image'] ?? '') === $anIm['vitrine'] && ($anA3['mises'] ?? null) === ['vitrine', 'mot', 'rdv'] && $anIm['vitrine'] !== $anIm['mot']
+    && !isset($anA['images']), json_encode([$code, array_keys($anIm), $anA3['mises'] ?? null, $anA3['erreurs'] ?? null]));
+[$c1, $x1] = $fr('POST', '/integration/franchise/annonces', ['titre' => 'Nos galettes à 5 €'] + $anPh);
+[$c2] = $fr('POST', '/integration/franchise/annonces', ['bandeau' => 'www.atelierby.be'] + $anPh);
+[$c3] = $fr('POST', '/integration/franchise/annonces', ['titre' => str_repeat('galette ', 8)] + $anPh);
+[$c4] = $fr('POST', '/integration/franchise/annonces', ['bandeau' => '#galette'] + $anPh);
+check('la phrase de l’image relue : ni prix, ni lien, ni hashtag, 60 caractères (422)', $c1 === 422 && str_contains((string) ($x1['error'] ?? ''), 'image') && $c2 === 422 && $c3 === 422 && $c4 === 422,
+    json_encode([$c1, $x1['error'] ?? null, $c2, $c3, $c4]));
+check('Le mot du boulanger : « » » ne reste jamais seul sur sa ligne', socVaMotLignes('Nos bûches sont en magasin dès vendredi', 76, 860) !== []
+    && end(socVaMotLignes('Nos bûches sont en magasin dès vendredi', 76, 860)) !== '»' && end(socVaMotLignes('Nos bûches sont en magasin dès vendredi', 76, 860)) !== '',
+    json_encode(socVaMotLignes('Nos bûches sont en magasin dès vendredi', 76, 860)));
+check('le nom court du produit, pour l’accroche : avant « - »', socVaNomCourt('Bûche Chocolat - 4/6 personnes') === 'Bûche Chocolat' && socVaNomCourt('Galette Frangipane') === 'Galette Frangipane'
+    && socVaNomCourt('Bûche – Praliné') === 'Bûche', socVaNomCourt('Bûche Chocolat - 4/6 personnes'));
 [$c1] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => 'p999999']);
 [$c2] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9999]);
 [$c3] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'rien']);
@@ -1465,15 +1484,18 @@ $n0 = count($abPosts());
 [$c3, $x3] = $fr('POST', '/integration/franchise/annonces', ['texte' => ['fr' => 'Voir https://exemple.test', 'nl' => 'Zie https://exemple.test']] + $anCorps);
 [$c4] = $fr('POST', '/integration/franchise/annonces', ['cle' => 'affiche:77'] + $anCorps);
 [$c5] = $fr('POST', '/integration/franchise/annonces', ['promotion' => 9999] + $anCorps);
-check('refusés, rien n’est créé : la charte du réseau ne l’a pas dit conforme (409), un montant qui n’est pas dans les faits, un lien, une clé illisible, une promotion inconnue (422)',
+[$c6] = $fr('POST', '/integration/franchise/annonces', ['mise' => 'selection'] + $anCorps);
+[$c7] = $fr('POST', '/integration/franchise/annonces', ['titre' => 'La galette à −30 %'] + $anCorps);
+check('refusés, rien n’est créé : la charte du réseau ne l’a pas dit conforme (409), un montant qui n’est pas dans les faits, un lien, une clé illisible, une promotion inconnue, une mise en page hors des trois, un prix dans la phrase de l’image (422)',
     $c1 === 409 && $c2 === 422 && str_contains((string) $x2['error'], '30') && $c3 === 422 && str_contains((string) $x3['error'], 'lien') && $c4 === 422 && $c5 === 422
-    && count($abPosts()) === $n0, json_encode([$c1, $c2, $x2['error'] ?? null, $c3, $c4, $c5]));
-[$code, $anR] = $fr('POST', '/integration/franchise/annonces', $anCorps + ['visual' => 'data:image/png;base64,AAAA', 'shops' => ['5'], 'template' => 'fp-produit']);
+    && $c6 === 422 && $c7 === 422 && count($abPosts()) === $n0, json_encode([$c1, $c2, $x2['error'] ?? null, $c3, $c4, $c5, $c6, $c7]));
+[$code, $anR] = $fr('POST', '/integration/franchise/annonces', $anCorps + ['mise' => 'mot', 'bandeau' => 'Dès vendredi', 'visual' => 'data:image/png;base64,AAAA', 'shops' => ['5'], 'template' => 'fp-produit']);
 $anP = $code === 200 ? socItem('posts', (string) $anR['id']) : null;
 check('programmé : un post « Avec Trooper » de la boutique, son produit, sa promotion de TF Buddy, le texte de Trooper, la clé de l’annonce',
     $code === 200 && $anR['deja'] === false && $anP !== null && $anP['template'] === 'fp-trooper' && $anP['shops'] === ['4'] && ($anP['product'] ?? '') === (string) $anProd['id']
     && ($anP['fields']['offre'] ?? '') === 'promotion:9201' && ($anP['trooper']['proposition'] ?? '') === 'annonce:77' && ($anP['trooper']['type'] ?? '') === 'annonce'
-    && $anP['title'] === 'La galette en précommande' && (str_contains((string) $anP['text'], 'galette') || str_contains((string) $anP['text'], 'Bestel')),
+    && $anP['title'] === 'La galette en précommande' && (str_contains((string) $anP['text'], 'galette') || str_contains((string) $anP['text'], 'Bestel'))
+    && ($anP['trooper']['mise'] ?? '') === 'mot',
     json_encode([$code, $anR, $anP ? array_diff_key($anP, ['img' => 1, 'media' => 1]) : null]));
 $anFich = $anP ? (string) @file_get_contents(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $anP['img'], strlen('uploads/'))) : '';
 check('le visuel est dessiné ici, pas celui envoyé', $anFich !== '' && (getimagesizefromstring($anFich)[0] ?? 0) >= 1000, substr((string) ($anP['img'] ?? ''), 0, 60));
@@ -5406,6 +5428,18 @@ $va1 = $vaSel('Warm', 3); $va2 = $vaSel('Bestel nu uw bûche voor de feestdagen'
 check('la sélection : la phrase en Vank sous son accroche ; les photos à la même taille et à la même place qu’elle tienne sur une ligne ou deux ; jusqu’à quatre produits',
     str_contains($va1, '>WARM<') && str_contains($va1, '>Vandaag in de etalage<') && str_contains($va2, '>FEESTDAGEN<') && !str_contains($va1, 'NOTRE SÉLECTION')
     && count($vaImgs($va1)) === 4 && $vaImgs($va1) === $vaImgs($va2) && count($vaImgs($va4)) === 5, json_encode([$vaImgs($va1), $vaImgs($va2)]));
+// Le message d'un magasin (16/12/2026, maquette consultant_BO panel/docs/maquettes/cm-message-visuel) : la phrase de Trooper sur
+// l'image, et la photo à la place d'une phrase sur deux lignes, qu'elle en tienne une ou deux (Vitrine, Rendez-vous).
+$vaAn = static fn (string $ph, string $mise, string $fond) => socVaSvg(socVaAnnonce($vaPx + $vaAvec, ['titre' => $ph, 'bandeau' => 'Dès vendredi'], $vaCookie, $vaShop, 'fr', $mise),
+    socVaLogo($fond), $fond, $mise);
+$vaAnV1 = $vaAn('Warm', 'vitrine', 'creme'); $vaAnV2 = $vaAn('Nos cookies sont en magasin dès vendredi', 'vitrine', 'creme');
+$vaAnR1 = $vaAn('Warm', 'rdv', 'noir'); $vaAnR2 = $vaAn('Nos cookies sont en magasin dès vendredi', 'rdv', 'noir');
+$vaAnM = $vaAn('Nos cookies sont là', 'mot', 'abricot');
+check('le message du magasin sur l’image : la phrase en titre (Vitrine, Rendez-vous), en grand (Le mot du boulanger), le bandeau ; la photo à la même place sur une ligne ou deux',
+    str_contains($vaAnV1, '>WARM<') && str_contains($vaAnV2, '>NOS COOKIES SONT EN MAGASIN<') && str_contains(mb_strtoupper($vaAnV1), 'DÈS VENDREDI')
+    && str_contains($vaAnR1, '>DÈS VENDREDI<') && str_contains($vaAnM, '« Nos cookies sont') && str_contains($vaAnM, 'là »')
+    && $vaImgs($vaAnV1) === $vaImgs($vaAnV2) && $vaImgs($vaAnR1) === $vaImgs($vaAnR2) && count($vaImgs($vaAnV1)) >= 2,
+    json_encode([$vaImgs($vaAnV1), $vaImgs($vaAnV2), $vaImgs($vaAnR1), $vaImgs($vaAnR2)]));
 check('sans prix : ni pastille ni « € » sur le dessin (vitrine, mot, rendez-vous) ; la remise reste, sans le prix barré',
     $vaSp['pastille'] === '' && $vaSp['sous'] === '' && $vaPx['pastille'] === '2,80 €' && $vaRsp['pastille'] === '-20 %' && $vaRsp['grand'] === '-20 %' && $vaRsp['sous'] === ''
     && !str_contains($vaS['vitrine'] . $vaS['mot'] . $vaS['rdv'], '€'), json_encode([$vaSp['pastille'], $vaRsp]));
