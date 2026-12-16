@@ -1,0 +1,61 @@
+name: Sonde — la voie 4 sur une boutique (rien n'est programmé)
+
+# La voie 4 sur une vraie boutique (16/12/2026, Sam : « Vérifie en ligne la voie 4 sur Halle »). Le script
+# panel/tools/sonde_voie4.php est envoyé par stdin et tourne sur le cockpit déployé (/var/www/consulant_bo) : le cadre du
+# vrai Marketing, le vrai Trooper (op annonce), la charte du réseau (sans verdict gardé), l'aperçu du Marketing. L'étape
+# « programmer » n'est jamais appelée. Le rapport part en résumé, l'aperçu en artefact.
+
+on:
+  push:
+    branches: [claude/keen-dijkstra-uanxt7]
+    paths: ['panel/tools/sonde_voie4.lancer']   # une ligne ajoutée lance la sonde (après la livraison du cockpit)
+  workflow_dispatch:
+    inputs:
+      boutique:
+        description: 'Numéro de la boutique'
+        required: false
+        default: '4'
+
+concurrency:
+  group: sonde-voie4
+  cancel-in-progress: true
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      BOUTIQUE: ${{ inputs.boutique || '4' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: La voie 4 sur la boutique (rien n'est programmé)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          b=$(printf '%s' "$BOUTIQUE" | tr -cd '0-9')
+          set +e
+          sshpass -e ssh -p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+            "$SSH_USER@$SSH_HOST" "cd /var/www/consulant_bo && timeout 500 runuser -u www-data -- php -- /var/www/consulant_bo '$b'" < panel/tools/sonde_voie4.php > sortie.txt 2>&1
+          rc=$?
+          set -e
+          mkdir -p rendus
+          python3 - <<'PY'
+          import base64, re
+          txt = open('sortie.txt', encoding='utf-8', errors='replace').read()
+          for nom, uri in re.findall(r'==IMAGE ([\w-]+)==\n(data:image/\w+;base64,[A-Za-z0-9+/=]+)\n==FIN==', txt):
+              ext = uri[11:uri.index(';')].replace('jpeg', 'jpg')
+              open(f'rendus/{nom}.{ext}', 'wb').write(base64.b64decode(uri.split(',', 1)[1]))
+          open('rapport.txt', 'w', encoding='utf-8').write(re.sub(r'==IMAGE [\w-]+==\n.*?\n==FIN==\n', '', txt, flags=re.S))
+          PY
+          cp rapport.txt rendus/
+          cat rapport.txt; ls -la rendus
+          { echo "## La voie 4 (code $rc)"; echo '```'; cat rapport.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rendus-voie4
+          path: rendus/
+          retention-days: 7
