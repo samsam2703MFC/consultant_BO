@@ -460,6 +460,21 @@ ok('la vérification du serveur, sans Claude', (function () use ($faitsG, $msgG)
     return $a['complet'] && $a['produit'] === 'g1' && $b['textes']['fr'] !== '' ? true : 'faux';
 })() === true);
 
+echo "Le message d'une campagne, cadre du post (voie 4, 16/12/2026)\n";
+$faitsC = $faitsG + ['campagnes' => [['nom' => 'Galette 2027', 'quand' => 'en cours jusqu’au 20/12',
+    'dire' => 'Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.', 'eviter' => 'Pas de −10 % ; pas « fait maison ».']]];
+ok('les faits donnés à Troop portent ce qu\'il faut dire et ce qu\'il ne faut pas dire', str_contains(tr_btqn_faits_texte($faitsC), "ce qu'il faut dire : « Précommandez")
+    && str_contains(tr_btqn_faits_texte($faitsC), "ce qu'il ne faut pas dire : « Pas de −10 %"));
+ok('le prompt dit que le message de la campagne est le cadre, et que ce qu\'il ne faut pas dire est hors', str_contains(tr_btqn_systeme('atelier-by', 'Corbais', '', ['fr']), 'LE MESSAGE D\'UNE CAMPAGNE')
+    && str_contains(tr_btqn_systeme('atelier-by', 'Corbais', '', ['fr']), 'statut hors, tu ne l\'écris pas'));
+ok('ce qu\'il faut dire ouvre ses nombres ; ce qu\'il ne faut pas dire n\'en ouvre aucun', (function () use ($faitsC) {
+    $bon = ['phrase' => 'ok', 'affirmations' => [['dit' => 'précommande', 'statut' => 'ok', 'source' => 'Campagne « Galette 2027 » : ce qu\'il faut dire']], 'titre' => 'La galette'];
+    $a = tr_btqn_valider($bon + ['textes' => ['fr' => 'Précommandez avant le 20/12 : −5 €. Dégustation le week-end à 11 h.']], $faitsC, 'fais un post sur la galette', ['fr']);
+    try { tr_btqn_valider($bon + ['textes' => ['fr' => 'Galette à −10 % !']], $faitsC, 'fais un post sur la galette', ['fr']); return 'passé : −10 %'; }
+    catch (InvalidArgumentException $e) { if (!str_contains($e->getMessage(), 'pas dans les faits')) return $e->getMessage(); }
+    return $a['complet'] ? true : 'incomplet';
+})() === true);
+
 tr_reglage_ecrire('boutique.budget_mois.atelier-by', '0.01');
 $avant = count($claude());
 [$c, $j] = btq(['op' => 'affiche', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'encore une', 'format' => 'a4']);

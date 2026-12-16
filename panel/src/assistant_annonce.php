@@ -107,7 +107,10 @@ function agnCadreVue(mixed $j): ?array
     }
     $camps = [];
     foreach (array_slice((array) ($j['campagnes'] ?? []), 0, 12) as $c) {
-        if (is_array($c) && $s($c['nom'] ?? '', 160) !== '') { $camps[] = ['nom' => $s($c['nom'], 160), 'quand' => $s($c['quand'] ?? '', 200)]; }
+        // Le message de la campagne pour le community manager (voie 4) : ce qu'il faut dire, ce qu'il ne faut pas dire.
+        if (is_array($c) && $s($c['nom'] ?? '', 160) !== '') {
+            $camps[] = ['nom' => $s($c['nom'], 160), 'quand' => $s($c['quand'] ?? '', 200), 'dire' => $s($c['dire'] ?? '', 400), 'eviter' => $s($c['eviter'] ?? '', 400)];
+        }
     }
     $mg = is_array($j['magasin'] ?? null) ? $j['magasin'] : [];
     return ['langues' => array_values(array_intersect(['nl', 'fr'], array_map('strval', (array) ($j['langues'] ?? ['fr'])))) ?: ['fr'],
@@ -240,6 +243,18 @@ function agnPasProgrammable(array $a): string
     return '';
 }
 
+/** Les campagnes du magasin qui ont un message pour le community manager : le cadre du post (voie 4), dit à l'écran. */
+function agnCadreCampagnes(array $campagnes): array
+{
+    $out = [];
+    foreach ($campagnes as $c) {
+        if (is_array($c) && (($c['dire'] ?? '') !== '' || ($c['eviter'] ?? '') !== '')) {
+            $out[] = ['nom' => (string) $c['nom'], 'dire' => (string) ($c['dire'] ?? ''), 'eviter' => (string) ($c['eviter'] ?? '')];
+        }
+    }
+    return array_slice($out, 0, 3);
+}
+
 /** Ce que l'écran reçoit d'une annonce gardée. */
 function agnEcran(array $a, int $qid, ?array $prog = null): array
 {
@@ -248,7 +263,7 @@ function agnEcran(array $a, int $qid, ?array $prog = null): array
         'titre' => $a['titre'] ?? '', 'bandeau' => $a['bandeau'] ?? '', 'textes' => $a['textes'] ?? [], 'langues' => $a['langues'] ?? ['fr'],
         'page' => $a['page'] ?? ['fr'], 'complet' => !empty($a['complet']), 'choix' => $a['choix'] ?? [], 'image' => $a['image'] ?? '',
         'jour' => $a['jour'] ?? '', 'canaux' => $a['canaux'] ?? ['fb' => false, 'ig' => false], 'charte' => $a['charte'] ?? null,
-        'reecriture' => $a['reecriture'] ?? '', 'programmable' => $raison === '', 'raison' => $raison, 'programme' => $prog];
+        'reecriture' => $a['reecriture'] ?? '', 'programmable' => $raison === '', 'raison' => $raison, 'programme' => $prog, 'cadre' => $a['cadre'] ?? []];
 }
 
 /**
@@ -325,7 +340,7 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
         }
         $budget = $j['budget'] ?? null;
         $etat = $a + ['message' => $message, 'langues' => $langues, 'page' => $page, 'choix' => $choix, 'canaux' => $cadre['canaux'],
-            'charte' => null, 'reecriture' => '', 'image' => '', 'jour' => '', 'apercuErreur' => ''];
+            'charte' => null, 'reecriture' => '', 'image' => '', 'jour' => '', 'apercuErreur' => '', 'cadre' => agnCadreCampagnes($cadre['campagnes'])];
 
         if ($a['complet']) {
             // 3. La charte du réseau, une réécriture au plus.

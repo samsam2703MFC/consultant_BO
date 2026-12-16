@@ -1123,7 +1123,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   - **Le message du magasin, écrit par Trooper dans le cadre** (16/12/2026, Sam : « je dois pouvoir donner au community
     manager le message à faire passer, et il doit vérifier si c'est dans le cadre », « pas d'arbitrage, faire seulement
     tourner le moteur IA » contre la charte du réseau, puis « Valider et coder » ; maquette `docs/maquettes/cm-message-cadre`,
-    voie 1 ; la voie 4, le message de la campagne, n'est pas codée) : `src/assistant_annonce.php` (préfixe `agn`).
+    voie 1 ; puis « Coder la voie 4 », le message de la campagne) : `src/assistant_annonce.php` (préfixe `agn`).
+    - **Le message de la campagne** (voie 4) : une campagne du Marketing dit, pour le community manager des magasins,
+      « Ce qu'il faut dire » et « Ce qu'il ne faut pas dire » (étape « Message & déclinaisons » du builder, migration 065).
+      Le cadre du Marketing les porte (`campagnes[].dire`, `eviter`, gardés par `agnCadreVue`) ; Troop écrit ce message
+      pour une demande vague (« fais un post sur la galette », consigne de `agtCadre`) et relit ce que le franchisé ajoute
+      contre lui ; ce qu'il ne faut pas dire est `hors`. L'écran dit « Le cadre : campagne « X » » au-dessus du tableau
+      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`).
     - Le community manager remplit `message` (ajouté à la FIN d'`amSchema`, consigne dans `agtCadre` : les mots du
       franchisé, sans rien ajouter ni juger ; un autre agent : vide). `agnAnnonce` le rend sous `annonce {message}` (et
       retire alors les `posts` de la réponse) ; un nombre qui n'est pas dans la question fait reprendre la question telle

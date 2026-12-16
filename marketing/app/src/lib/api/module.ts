@@ -489,6 +489,9 @@ export interface CampaignDetail extends Campaign {
   tracking_baseline?: TrackingBaseline | null
   objective_coef_pct: number | null
   agency_note: string | null
+  /** Le message pour le community manager des magasins (065) : ce qu’il faut dire, ce qu’il ne faut pas dire. */
+  cm_say?: string | null
+  cm_avoid?: string | null
   b2b_webshop_enabled: number | boolean
   /** La campagne paraît-elle en vitrine de la boutique en ligne. */
   show_web_shop: number | boolean
@@ -631,6 +634,8 @@ export interface CampaignDraft {
   /** Objectif exprimé en écart au N-1 : « N-1 + 12 % ». */
   objective_coef_pct?: number | null
   agency_note?: string | null
+  cm_say?: string | null
+  cm_avoid?: string | null
   b2b_webshop_enabled?: boolean
   /** Absent = non publiée : montrer en vitrine se demande explicitement. */
   show_web_shop?: boolean
