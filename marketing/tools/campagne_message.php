@@ -37,6 +37,10 @@ $fiche = static function (int $id) use ($court): ?array {
     foreach (['tone' => 'ton', 'agency_note' => 'note', 'client_target' => 'cible'] as $k => $l) {
         if (($c[$k] ?? '') !== '' && !is_array($c[$k])) { echo "    $l : " . $court($c[$k], 300) . "\n"; }
     }
+    $items = is_array($c['offer']['items'] ?? null) ? $c['offer']['items'] : [];
+    $noms = array_map(static fn ($i) => is_array($i) ? $court($i['label'] ?? $i['catalog_name'] ?? '', 60) : '', $items);
+    echo '    offre : ' . ($noms !== [] ? implode(', ', array_slice(array_filter($noms), 0, 15)) : '(aucun produit)') . "\n";
+    echo '    boutiques : ' . (is_array($c['shops'] ?? null) ? count($c['shops']) : '?') . "\n";
     return $c;
 };
 
