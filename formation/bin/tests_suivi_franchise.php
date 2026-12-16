@@ -707,6 +707,13 @@ $em = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/emplacem
 $v('routes : GET emplacement ⇒ ouverture + countdownId', ($em['ouverture'] ?? null) === '2027-03-01' && ($em['countdownId'] ?? 0) === $r1['countdownId']);
 $gu = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/guide/42');
 $v('routes : GET guide ⇒ points, lien, PIN, ouverture', count($gu['points'] ?? []) > 0 && $gu['pin'] === $r1['pin'] && $gu['lien'] === $r1['lien'] && $gu['ouverture'] === '2027-03-01');
+$prG = Db::row('SELECT consultant, contact_email, contact_tel FROM for_cdn_projets WHERE id = ?', [$r1['countdownId']]);
+$v('routes : GET guide ⇒ le consultant du dossier {nom, email, telephone}', ($gu['consultant'] ?? null) === ['nom' => 'Pierre',
+    'email' => (string) ($prG['contact_email'] ?? ''), 'telephone' => (string) ($prG['contact_tel'] ?? '')] && (string) $prG['consultant'] === 'Pierre', json_encode([$gu['consultant'] ?? null, $prG]));
+Db::exec("UPDATE for_cdn_projets SET contact_email = 'pierre@atelierby.be', contact_tel = NULL WHERE id = ?", [$r1['countdownId']]);
+$gu2 = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/guide/42');
+$v('routes : GET guide ⇒ contact affiché du countdown, \'\' quand il manque', ($gu2['consultant'] ?? null) === ['nom' => 'Pierre', 'email' => 'pierre@atelierby.be', 'telephone' => ''], json_encode($gu2['consultant'] ?? null));
+Db::exec('UPDATE for_cdn_projets SET contact_email = ?, contact_tel = ? WHERE id = ?', [$prG['contact_email'], $prG['contact_tel'], $r1['countdownId']]);
 Db::exec("INSERT INTO for_fmt_designations (dossier_id, bloc, nom) VALUES (?, 3, 'Anne P.')", [$r1['id']]);
 $fo = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/formateurs/42');
 $v('routes : GET formateurs ⇒ {blocs:{3: nom}}', json_encode($fo) === '{"blocs":{"3":"Anne P."}}', json_encode($fo));

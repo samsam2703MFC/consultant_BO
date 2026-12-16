@@ -251,7 +251,11 @@ function sf_emplacement_lire(int $oppId): array
     return ['ouverture' => $r ? ($r['ouverture'] ?: null) : null, 'countdownId' => $r ? (int) $r['id'] : null];
 }
 
-/** Guide pré-ouverture du CRM : les points du countdown du dossier (sans les « pas nécessaire »), le lien et le PIN. */
+/**
+ * Guide pré-ouverture du CRM : les points du countdown du dossier (sans les « pas nécessaire »), le lien, le PIN,
+ * l'ouverture et le consultant du dossier ({nom, email, telephone} : le consultant du countdown et son contact affiché,
+ * '' quand il manque) — la ligne « Votre consultant » du guide imprimé.
+ */
 function sf_guide_lire(int $candId): ?array
 {
     sf_schemas();
@@ -260,7 +264,8 @@ function sf_guide_lire(int $candId): ?array
     $o = $cd ? cdn_projet_out((int) $cd['id']) : null;
     if ($o === null) { return null; }
     return ['points' => array_values(array_filter($o['points'], static fn ($p) => ($p['statut'] ?? '') !== 'na')),
-        'lien' => (string) $o['lienDirect'], 'pin' => (string) $o['pin'], 'ouverture' => $o['projet']['ouverture']];
+        'lien' => (string) $o['lienDirect'], 'pin' => (string) $o['pin'], 'ouverture' => $o['projet']['ouverture'],
+        'consultant' => ['nom' => (string) $o['projet']['consultant'], 'email' => (string) $o['projet']['contactEmail'], 'telephone' => (string) $o['projet']['contactTel']]];
 }
 
 /** Guide des formations du CRM : le formateur désigné de chaque bloc du dossier. */
