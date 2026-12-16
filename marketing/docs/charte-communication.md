@@ -7,9 +7,14 @@ contre le branding et la charte de communication du réseau (à créer dans Mark
 (`marketing/src/brand_guard.php`, écran Paramètres › Brand Guard, table `mar_bg_regle`, `POST /marketing/brand-guard/checks`).
 Sa charte d'aujourd'hui est une charte « de démonstration » de 18 règles (`bgCharteDemo`), « en attendant le vrai brand book ».
 Cette base la remplace : mêmes champs (code, famille, libellé, description, gravité), même moteur, même règle de décision
-(un bloquant ⇒ bloqué, un majeur ⇒ à corriger, sinon conforme). Rien n'est encore écrit en base : elle y entre après
-validation de la maquette `panel/docs/maquettes/cm-message-cadre/`, comme une nouvelle version de la charte, puis se
-change règle par règle dans Paramètres › Brand Guard (chaque changement fait une version ; un verdict garde la sienne).
+(un bloquant ⇒ bloqué, un majeur ⇒ à corriger, sinon conforme). **Elle est en base depuis le 16/12/2026** (Sam : « Valider et
+coder », maquette `panel/docs/maquettes/cm-message-cadre/`) : `bgCharte()` la pose dans une base vide ; une base qui porte
+la démonstration passe une fois à la v1 (`bgCharteMonter`, réglage `brandGuardCharte` = `communication-v1`) — les règles
+restées telles que la démonstration les avait posées sont reprises ou éteintes (`redac-hashtag`, `redac-ortho`,
+`legal-*`, `redac-*`, `visuel-*`, `diffusion-*`), une règle réécrite dans Paramètres › Brand Guard est gardée telle quelle
+(le journal la nomme), les règles nouvelles s'ajoutent. Elle se change ensuite règle par règle dans Paramètres › Brand
+Guard (chaque changement fait une version ; un verdict garde la sienne). Le contrôle mécanique `hashtag-marque` de
+`fbcontrole.php` est éteint par défaut, et « L'Atelier By » comme « L'Atelier by » y sont la marque.
 
 **Ce que la charte juge, et ce qu'elle ne juge pas.** Elle juge le TON et le MESSAGE (la marque, la voix, ce qu'on promet,
 la forme). Les FAITS (une promotion, un prix, une date, un créneau, un événement du réseau) ne sont pas jugés par l'IA : le
@@ -74,11 +79,9 @@ hors des données est refusé sans appel au modèle.
 | `forme-longueur` | 700 caractères au plus ; la première phrase dit l'essentiel (elle est la seule lue avant « Voir plus »). | mineur | CM (textes de Troop, 700 caractères) ; Proposé pour la première phrase |
 | `forme-heures` | Les heures, l'adresse et les dates citées sont celles de la fiche de la boutique. | majeur | BG (`diffusion-horaires`) ; vérifié par le serveur |
 
-## À décider
+## Décidé (16/12/2026, Sam : « Valider et coder »)
 
-1. **Les hashtags.** La charte de démonstration de Brand Guard demande `#latelierby` et celui de la boutique
-   (`redac-hashtag`, mineur) ; le community manager les interdit (`forme-liens`). Proposé : la règle du community manager
-   (aucun #), et `redac-hashtag` retirée.
-2. **Le vouvoiement** (`voix-vous`, majeur) : les phrases du réseau vouvoient. Si certaines Pages tutoient leurs clients,
-   le dire : la règle se règle par langue.
-3. **Les gravités « Proposé »** : à relire, une par une, dans Paramètres › Brand Guard.
+1. **Les hashtags** : aucun (`forme-liens`) ; `redac-hashtag` est éteinte, `hashtag-marque` aussi.
+2. **Le vouvoiement** (`voix-vous`, majeur) : partout, « vous » et « u ».
+3. **Les gravités** : celles des tableaux ci-dessus ; elles se relisent dans Paramètres › Brand Guard.
+4. **Un rendez-vous de la boutique** se dit « chez nous » (`message-evenement`).
