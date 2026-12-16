@@ -482,7 +482,10 @@ function socVaSvg(array $d, ?array $logo, string $fond = 'creme', string $mise =
     $y = 214.0;
     $acc = trim((string) ($d['accroche'] ?? ''));
     if ($acc !== '' && ($t = socVaTaille('script', $acc, 34, 24, 860)) !== null) { $o[] = socVaTexte('Playwrite DE VA Light', $t, $p['accent'], 262, $acc); $y = 282; }
+    $yT = $y;
     $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y, $p['accent']);
+    // La phrase d'un message du magasin (16/12/2026) : toujours la place de deux lignes, la photo ne bouge pas.
+    if (!empty($d['titreDeux'])) { $y = max($y, $yT + SOC_VA_DEUX_LIGNES); }
     $sous = trim((string) ($d['sous'] ?? ''));
     if ($sous !== '') {
         $t = socVaTaille('sans', $sous, 30, 22, 880) ?? 22.0;
@@ -699,13 +702,64 @@ function socVaSvgPromotion(array $d, ?array $logo, array $p): string
  * Sans cadre, sur Abricot par défaut. La phrase est celle du modèle (`visual.quote` / `quoteNl`), sinon une phrase de la
  * marque (SOC_VA_TEXTES, `mots`) : jamais un texte d'un modèle d'IA.
  */
+/** La hauteur d'un titre sur deux lignes (socVaTitre : 76 + 86 + 16). */
+const SOC_VA_DEUX_LIGNES = 178.0;
+
+/**
+ * Les lignes du mot du boulanger, entre guillemets ; « » » ne reste jamais seul sur sa ligne (16/12/2026, maquette
+ * consultant_BO panel/docs/maquettes/cm-message-visuel) : le dernier mot descend avec lui.
+ */
+function socVaMotLignes(string $mot, float $taille, float $largeur, int $max = 9): array
+{
+    $l = socVisLignes('script', $taille, '« ' . trim($mot) . ' »', $largeur, $max);
+    $n = count($l);
+    if ($n > 1 && $l[$n - 1] === '»' && ($k = mb_strrpos($l[$n - 2], ' ')) !== false) {
+        $l[$n - 1] = mb_substr($l[$n - 2], $k + 1) . ' »';
+        $l[$n - 2] = mb_substr($l[$n - 2], 0, $k);
+    }
+    return $l;
+}
+
+/** Le nom court d'un produit, pour une accroche : la partie avant « - », « – » ou « — » (« Bûche Chocolat - 4/6 personnes »). */
+function socVaNomCourt(string $nom): string
+{
+    $c = trim((string) preg_split('/\s[-–—]\s/u', trim($nom), 2)[0]);
+    return $c !== '' ? $c : trim($nom);
+}
+
+/**
+ * Le message d'un magasin (16/12/2026, maquette consultant_BO panel/docs/maquettes/cm-message-visuel, Sam : « il faut que le
+ * message que je mets dans le chat box se retrouve dans le visuel ») : la phrase que Trooper a écrite pour l'image (relue
+ * par le Marketing et par la charte du réseau) et son bandeau, dans la mise en page choisie. Vitrine et Rendez-vous : la
+ * phrase en titre (la place de deux lignes gardée), le nom court du produit en accroche ; la Vitrine dit le bandeau (et les
+ * heures s'il reste la place), le Rendez-vous le prend pour son jour ; Le mot du boulanger : la phrase en grand, le produit
+ * en petit. `$annonce` : {titre, bandeau}.
+ */
+function socVaAnnonce(array $d, array $annonce, ?array $prod, array $shop, string $L, string $mise): array
+{
+    $phrase = trim((string) ($annonce['titre'] ?? ''));
+    if ($phrase === '' || $prod === null) { return $d; }
+    $bandeau = trim((string) ($annonce['bandeau'] ?? ''));
+    $court = socVaNomCourt((string) ($L === 'nl' && !empty($prod['nameNl']) ? $prod['nameNl'] : ($prod['name'] ?? '')));
+    if ($mise === 'mot') { return ['mot' => $phrase, 'titre' => $court] + $d; }
+    $d = ['accroche' => $court, 'titre' => $phrase, 'titreDeux' => true, 'sous' => ''] + $d;
+    if ($mise === 'rdv') { return $bandeau !== '' ? ['periode' => $bandeau] + $d : $d; }
+    if ($bandeau !== '') {
+        $x = SOC_VA_TEXTES[$L] ?? SOC_VA_TEXTES['fr'];
+        $heures = trim((string) ($L === 'nl' && ($shop['hoursNl'] ?? '') !== '' ? $shop['hoursNl'] : ($shop['hours'] ?? '')));
+        $avec = $bandeau . ' · ' . $x['ouvert'] . ' ' . $heures;
+        $d['bandeau'] = $heures !== '' && socVaLargeur('sans', 22, mb_strtoupper($avec), 1.3) <= 860 ? $avec : $bandeau;
+    }
+    return $d;
+}
+
 function socVaSvgMot(array $d, ?array $logo, array $p): string
 {
     $defs = []; $o = [];
     socVaTete($o, $d, $logo, $p, false);
-    $mot = '« ' . trim((string) ($d['mot'] ?? '')) . ' »';
-    $t = 76; $lignes = socVisLignes('script', $t, $mot, 860, 9);
-    while (count($lignes) > 4 && $t > 52) { $t -= 6; $lignes = socVisLignes('script', $t, $mot, 860, 5); }
+    $mot = trim((string) ($d['mot'] ?? ''));
+    $t = 76; $lignes = socVaMotLignes($mot, $t, 860, 9);
+    while (count($lignes) > 4 && $t > 52) { $t -= 6; $lignes = socVaMotLignes($mot, $t, 860, 5); }
     $y = 300.0;
     foreach ($lignes as $i => $l) { $o[] = socVaTexteG('Playwrite DE VA Light', $t, $p['accent'], 110, $y + $t + $i * $t * 1.38, $l); }
     $y += $t + (count($lignes) - 1) * $t * 1.38 + 70;
@@ -732,7 +786,9 @@ function socVaSvgRdv(array $d, ?array $logo, array $p): string
     $L = (string) ($d['lang'] ?? 'fr');
     $x = SOC_VA_TEXTES[$L] ?? SOC_VA_TEXTES['fr'];
     $y = socVaAccroche($o, (string) ($d['accroche'] ?? ''), $p);
+    $yT = $y;
     $y = socVaTitre($o, (string) ($d['titre'] ?? ''), $y, $p['encre']);
+    if (!empty($d['titreDeux'])) { $y = max($y, $yT + SOC_VA_DEUX_LIGNES); }
     $quand = trim((string) (($d['periode'] ?? '') !== '' ? $d['periode'] : (($d['jour'] ?? '') !== '' ? socVaJour((string) $d['jour'], $L) : '')));
     if ($quand !== '') {
         $q = mb_strtoupper($quand);
@@ -1145,6 +1201,8 @@ function socVaPost(array $shop, array $tpl, ?array $prod, array $n, string $L, ?
     }
     $d = socVaDonnees($shop, $tpl, $prod, $n, $L);
     if ($prod !== null && $photo !== null) { $d = socVaImageDe($photo) + $d; }
+    // Le message d'un magasin (16/12/2026) : la phrase de Trooper sur l'image, dans la mise en page choisie.
+    if (is_array($n['annonce'] ?? null)) { $d = socVaAnnonce($d, $n['annonce'], $prod, $shop, $L, $mise); }
     // La photo du cadeau d'une promotion (12/12/2026, maquette promo-cadeau-produit), détourée, à côté du produit.
     if ($prod !== null && $cadeau !== null && !empty($d['produit'])) {
         $im = socVaImageDe($cadeau);

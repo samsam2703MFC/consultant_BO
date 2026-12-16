@@ -24,7 +24,7 @@ import { BadgeLangue } from './langueLieu'
 import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 import { CarteLead, type NoteLead } from './noteLead'
-import { smsStatutVue, libelleSmsStatut, type PropositionAppel } from './api'
+import { smsStatutVue, libelleSmsStatut, type DossierSuivi, type PropositionAppel } from './api'
 import ResumeAppel, { type ChoixAppel, type IssueAppel } from './ResumeAppel'
 
 const ACCENT = '#8D1D2C'
@@ -93,6 +93,64 @@ export type DelaiEtape = {
 export type ModeleDoc = { id: number; nom: string; auto: boolean; annexes?: number }
 
 /** Les props de la fiche : App les calcule pour le dossier ouvert ; les assistants du parcours s'en servent (mêmes gestes). */
+/**
+ * Suivi franchisé basculé (plan 4) : le CRM s'arrête à l'étape « Signature », le suivi jusqu'à l'ouverture se fait au
+ * cockpit. Absent = éteint : la fiche est celle d'avant.
+ */
+export type SuiviFiche = {
+  /** L'étape « Signature » du parcours (-1 : aucune). */
+  etapeSig: number
+  /** Passé au Suivi franchisé (suiviFranchiseLe posé). */
+  passe: boolean
+  /** Pas encore passé mais signé selon la règle du serveur (pièce DocuSign comprise) : « Envoyer » se propose même avant
+   *  l'étape Signature — un passage automatique raté se relance à la main. */
+  signe: boolean
+  /** Le dossier au cockpit (la pastille) ; null = en lecture ou illisible. */
+  dossier: DossierSuivi | null
+  /** Le passage de relais part (le cockpit peut mettre 15 s à répondre). */
+  enCours: boolean
+  /** Le dernier refus du passage ('' = aucun). */
+  erreur: string
+  /** « Envoyer au Suivi franchisé » ; `valider` = la validation de l'étape « Signature ». */
+  onEnvoyer: (valider: boolean) => void
+  /** Ouvre le dossier au cockpit (lien signé, nouvel onglet). */
+  onOuvrir: () => void
+  /** Relire l'état après un passage fait par le serveur (dépôt du contrat signé). */
+  relire: () => void
+}
+
+/** Ce que la barre du bas propose à la place de « Valider l'étape » une fois basculé ; null = la barre d'avant. */
+export function gesteSuivi(s: SuiviFiche | undefined, ici: number, clos: boolean): { ouvrir: boolean; valider: boolean; libelle: string; message: string } | null {
+  if (!s || clos || s.etapeSig < 0) return null
+  if (s.passe) return { ouvrir: true, valider: false, libelle: 'Ouvrir dans le Suivi franchisé ↗', message: '' }
+  if (ici < s.etapeSig && !s.signe) return null
+  return {
+    ouvrir: false, valider: ici === s.etapeSig,
+    libelle: s.enCours ? 'Envoi au Suivi franchisé…' : s.erreur ? '↻ Réessayer l’envoi au Suivi franchisé' : '→ Envoyer au Suivi franchisé',
+    message: s.enCours ? 'Envoi au Suivi franchisé… (jusqu’à 15 s)' : s.erreur ? `Pas encore dans le Suivi franchisé · ${s.erreur}` : '',
+  }
+}
+
+/** « J-12 » / « aujourd'hui » / « J+3 » : les jours jusqu'à l'ouverture. */
+const joursOuverture = (n: number | null | undefined) => n == null ? '' : n > 0 ? `J-${n}` : n === 0 ? 'aujourd’hui' : `J+${-n}`
+
+/** La pastille « Suivi franchisé · <étape> · J-n ↗ » de la fiche passée (236 px au plus, à côté de la formule ; dans le
+ *  volet étroit de l'écran Candidats, sous le nom). Un clic ouvre le dossier. */
+export function PastilleSuivi({ s }: { s: SuiviFiche }) {
+  const d = s.dossier
+  const bits = ['Suivi franchisé', d?.passe ? d.etapeNom || (d.etape ? `étape ${d.etape}` : '') : '', d?.passe ? joursOuverture(d.joursRestants) : ''].filter(Boolean)
+  const ouv = d?.ouverture ? d.ouverture.split('-').reverse().join('/') : ''
+  const titre = d?.passe
+    ? `Dans le Suivi franchisé (cockpit) — étape ${d.etape ?? '?'}${d.total ? ` sur ${d.total}` : ''}${ouv ? ` · ouverture le ${ouv}` : ' · ouverture à dater'} — ouvrir le dossier`
+    : 'Dans le Suivi franchisé (cockpit) — ouvrir le dossier'
+  return (
+    <button type="button" onClick={s.onOuvrir} title={titre} className="crm-fiche-suivi"
+      style={{ flex: '0 1 236px', minWidth: 96, maxWidth: 236, boxSizing: 'border-box', textAlign: 'left', fontSize: '11px', fontWeight: 400, color: '#3f7a52', background: '#EEF5F0', border: '1px solid rgba(63,122,82,.28)', borderRadius: 6, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer', fontFamily: FONT }}>
+      {bits.join(' · ')} ↗
+    </button>
+  )
+}
+
 export type FicheProps = Parameters<typeof FicheCandidat>[0]
 
 type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
@@ -100,8 +158,10 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], generes, busy,
   onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onQuestionnairesLus, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui, onAssistant, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue, resumeAppel, onFranchises,
+  retenir = null, qui, onAssistant, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue, resumeAppel, onFranchises, suivi,
 }: {
+  /** Suivi franchisé basculé : la pastille, « Envoyer au Suivi franchisé » à la Signature. Absent = éteint. */
+  suivi?: SuiviFiche
   /** « ✦ Assistant » : ouvre l'assistant du dossier (candidat avant le DIP, candidat franchisé ensuite). */
   onAssistant?: () => void
   /** Case « Appels aux franchisés » : ouvre la liste des franchisés proposés et leurs avis. */
@@ -241,6 +301,8 @@ export function FicheCandidat({
   const etape = stages[vueIdx]
   const suivante = ici + 1 < N ? stages[ici + 1] : null
   const clos = !!c.closed
+  // Basculé : à la Signature (et après), le geste du jour part au Suivi franchisé ; passé, on l'y ouvre.
+  const gs = gesteSuivi(suivi, ici, clos)
   const abouti = isSuccessClosure(c.closureReason)
   const manquants = docs.filter((d) => d.requis && !d.recu).length
 
@@ -314,6 +376,7 @@ export function FicheCandidat({
               {lieuLangue && lieuLangue.nom && <span style={{ flex: '0 0 auto' }}><BadgeLangue cp={lieuLangue.cp} nom={lieuLangue.nom} /></span>}
               {/* La formule pour devenir franchisé : le choix et son explication (pas de chiffres). */}
               <span style={{ flex: '0 0 auto' }}><ChoixFormule valeur={c.formule} onChange={(f) => onFormule?.(f)} desactive={!onFormule} /></span>
+              {suivi?.passe && !inline && <PastilleSuivi s={suivi} />}
               {c.leadStatus && !clos && (
                 <span title="Statut du dossier — se change par « Arrêter le parcours » → « Le garder autrement »."
                   style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 400, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 8, padding: '3px 10px', whiteSpace: 'nowrap' }}>
@@ -321,9 +384,18 @@ export function FicheCandidat({
                 </span>
               )}
             </div>
+            {/* Dans le volet étroit de l'écran Candidats, la pastille du Suivi franchisé passe sous le nom (sinon elle l'écrase). */}
+            {suivi?.passe && inline ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3, minWidth: 0 }}>
+                <PastilleSuivi s={suivi} />
+                <span className="crm-fiche-sous" style={{ fontSize: '12px', color: '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                  {c.createdAt ? `Dossier ouvert le ${jour(c.createdAt)}` : ''}</span>
+              </div>
+            ) : (
             <div className="crm-fiche-sous" style={{ fontSize: '12px', color: '#7A736A', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {[c.createdAt ? `Dossier ouvert le ${jour(c.createdAt)}` : '', (c.source || '').trim()].filter(Boolean).join(' · ') || ' '}
             </div>
+            )}
           </div>
           {c.phone ? <a href={`tel:${c.phone}`} className="crm-fiche-act" style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
           {onAssistant && <button onClick={onAssistant} className="crm-fiche-act" style={ic} title="Tout le parcours, étape par étape, avec les mêmes gestes que la fiche">✦ Assistant</button>}
@@ -753,7 +825,19 @@ export function FicheCandidat({
                 )}
                 {/* Le geste du jour : valider l'étape, ou — à la dernière —
                     clôturer le dossier. Un seul bouton plein, toujours à gauche. */}
-                {suivante ? (
+                {gs ? (
+                  gs.ouvrir ? (
+                    <button onClick={suivi!.onOuvrir} className="crm-fb-valider" title="Le dossier se suit jusqu’à l’ouverture dans le Suivi franchisé (cockpit)"
+                      style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, background: ACCENT, color: '#fff', cursor: 'pointer', fontFamily: FONT }}>
+                      {gs.libelle}
+                    </button>
+                  ) : (
+                    <button onClick={() => suivi!.onEnvoyer(gs.valider)} disabled={busy || suivi!.enCours || (gs.valider && !!bloque)} title={(gs.valider && bloque) || 'Le contrat est signé : le dossier passe au Suivi franchisé du cockpit (rien n’est envoyé au candidat)'} className="crm-fb-valider"
+                      style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, background: (gs.valider && bloque) || suivi!.enCours ? '#B8B2A8' : ACCENT, color: '#fff', cursor: busy || suivi!.enCours || (gs.valider && bloque) ? 'default' : 'pointer', fontFamily: FONT }}>
+                      {gs.libelle}
+                    </button>
+                  )
+                ) : suivante ? (
                   <button onClick={onEncore} disabled={busy || !!bloque} title={bloque || undefined} className="crm-fb-valider"
                     style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, background: bloque ? '#B8B2A8' : ACCENT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
                     ✓ Valider l'étape {ici + 1} → {suivante.name}
@@ -775,8 +859,9 @@ export function FicheCandidat({
                 {retenir && retenir.deja && (
                   <span style={{ fontSize: '12px', fontWeight: 400, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
                 )}
-                <span className="crm-fb-msg" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#7A736A' }}>
-                  {bloque
+                <span className="crm-fb-msg" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: gs?.message && suivi?.erreur ? ACCENT : bloque || manquants > 0 ? AMBRE : '#7A736A' }}>
+                  {gs?.message
+                    || (gs && !gs.valider ? '' : bloque)
                     || (manquants > 0
                       ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`
                       : '')}

@@ -54,7 +54,7 @@
         <label class="l2"><span>Objectif</span><input class="input" data-fcm-n="objectif" value="${esc(L.nouv.objectif)}" placeholder="ce que l’équipe saura faire"></label></div>
         <p class="fcm-n">Un nouveau produit demande 14 jours de photo qualité en magasin (réglable sur la fiche). Le contenu (étapes, photos, vidéo, quiz) s’écrit ensuite dans l’éditeur du Manuel.</p>
         <div class="fcm-bts"><button class="btn btn--primary" data-fcm="creer"${L.occupe ? ' disabled' : ''}>Créer (brouillon)</button><button class="btn" data-fcm="annuler">Annuler</button></div></section>` : '';
-    return `${msg()}<div class="fcm-types"><div class="fcm-type"><b>${T.initiale || 0}</b><div><span>Formation initiale</span><small>FO de pré-ouverture et d’ouverture, inchangées</small></div><a class="fcm-lien" href="#/rfformations">Formations ›</a></div>
+    return `${msg()}<div class="fcm-types"><div class="fcm-type"><b>${T.initiale || 0}</b><div><span>Formation initiale</span><small>FO de pré-ouverture et d’ouverture, inchangées</small></div><a class="fcm-lien" href="#/rfformations/pre">Formations ›</a></div>
         <div class="fcm-type on"><b>${T.continue || 0}</b><div><span>Formation continue</span><small>${T.recyclages || 0} recyclages FO · ${T.contenus || 0} contenus · ${T.lesDeux || 0} FO dans les deux</small></div></div></div>
       <div class="fcm-cats"><button class="fcm-cat${!L.cat ? ' on' : ''}" data-fcm="cat" data-v=""><b>${D.formations.length}</b><span>Toutes</span></button>${D.categories.map(c => `<button class="fcm-cat${L.cat === c.cle ? ' on' : ''}" data-fcm="cat" data-v="${c.cle}"><b>${c.n}</b><span class="fcm-tag ${CAT[c.cle]}"><i></i>${esc(c.nom)}</span></button>`).join('')}</div>
       ${nouv}

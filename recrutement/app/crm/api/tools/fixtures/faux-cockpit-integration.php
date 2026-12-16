@@ -18,6 +18,8 @@
  *     refus imposés par `refusDemande` {candId: [code, erreur]} (PUT et DELETE) ; DELETE inconnu avec `?nom=` (l'effacement
  *     RGPD, sf_par_nom_supprimer) : 409 homonyme si `nomsDossiers` [nom…] le porte, sinon noté dans `effacesParNom` et
  *     200 {ok, sansDossier} ;
+ *   - GET /formation/suivi-franchise/app/projet (la route publique de l'application, sans session) : 503
+ *     suivi_franchise_eteint tant que `actif` est faux, 401 acces ensuite — comme le vrai (sfRoutePublique, app_route) ;
  *   - echo : rend ce qu'il a reçu ; lent : attend 3 s.
  * Chaque requête reçue est notée, une ligne JSON, dans SF_FAUX_JOURNAL.
  */
@@ -39,6 +41,11 @@ $recu = [
 if (($j = getenv('SF_FAUX_JOURNAL')) !== false && $j !== '') file_put_contents($j, json_encode($recu, JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
 
 header('Content-Type: application/json; charset=utf-8');
+if ($chemin === '/formation/suivi-franchise/app/projet') {
+    $e = json_decode((string) @file_get_contents((string) getenv('SF_FAUX_ETAT')), true);
+    if (!(is_array($e) && ($e['actif'] ?? false))) { http_response_code(503); echo '{"error":"suivi_franchise_eteint"}'; exit; }
+    http_response_code(401); echo '{"error":"acces","message":"Saisissez votre code PIN."}'; exit;
+}
 $p = '/formation/suivi-franchise/integration';
 if (!str_starts_with($chemin, "$p/")) { http_response_code(404); echo '{"error":"Route inconnue"}'; exit; }
 $jeton = (string) ($_SERVER['HTTP_X_SERVICE_TOKEN'] ?? '');

@@ -10,6 +10,7 @@ AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste dérou
 | Marketing | `marketing/app/` (ce dépôt) | `mar_api_url` d'`erp_cles` sans `/api` (sinon `marketingApi` de la configuration) |
 | Recrutement | `recrutement/` (le CRM ; son dépôt `atelier-espace-candidat` jusqu'au 12/12/2026) | `rec_api_url` d'`erp_cles` sans `/api` |
 | Formation | `formation/` (ce dépôt) | `/formation/` |
+| Ouvertures | `formation/` (ce dépôt ; ajouté le 16/12/2026) | `/ouvertures/` |
 | Pilotage | le cockpit (`consultant/`, `panel/`, `shared/`…) | `cockpitUrl` de la configuration |
 | Agents IA | `trooper/` (le back office de Troop, 12/12/2026) | `tro_url` d'`erp_cles`, sinon `/trooper/`, + `admin/` |
 | Commercial | `commercial/` (ce dépôt) | `/commercial/` |
@@ -27,6 +28,22 @@ AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste dérou
   restait ouverte, sans sélecteur). L'application Marketing (`marketing/app/`, 12/12/2026, à la place de « Retour à l'ERP ») :
   `src/components/Portails.tsx`, copie de celui du CRM ; sa liste vient de `portails` de `GET /api/v1/marketing/session`,
   pour une session ouverte par le ticket du cockpit seulement (une connexion par l'ERP n'a pas de sélecteur).
+- **Ouvertures est un portail à part depuis le 16/12/2026** (Sam : « un portail à part pour ne pas mélanger la formation
+  pré-ouverture — rétro, Gantt, app, suivi, compétences — et la formation SOP, manuel opératoire »). Deux moteurs sous une
+  adresse, un seul menu : la page `/ouvertures/` (`formation/public/ouvertures/`, le noyau `sf.js` et les écrans du Suivi
+  franchisé et de la Formation des candidats) et l'application de Formation servie une seconde fois sous
+  `/ouvertures/formation/` (mêmes fichiers, mode « ouvertures » : Formations pré-ouverture et ouverture, Guide et
+  démarches, Compétences du franchisé, Guide formations et compétences, Banque de questions). Le menu est défini une fois,
+  `formation/public/formation/ouvertures.js` (`MENU`, `portailDeRoute`), lu par les deux ; un écran de l'autre portail
+  (un favori `/formation/#/rfcompetences/C-012`) s'ouvre à l'adresse de l'autre. `/suivi-franchise/` et
+  `/formation-candidats/` (leurs pages) y renvoient, `?de=` et écran gardés ; leurs applications (`/suivi-franchise/app/`,
+  `/suivi-franchise/formation/`) et leur API ne bougent pas. La matrice a une colonne Ouvertures : la route
+  `/formation/suivi-franchise/…` lui appartient, et un compte Ouvertures lit les autres routes de `/formation/`. Le jour de
+  la séparation, chaque compte qui avait Formation a reçu Ouvertures (une fois, réglage `ouvertures_seme`,
+  `connexionOuverturesSemer`). Le compte connecté signe dans le suivi (« Nom · Ouvertures »), avant l'identité gardée du
+  CRM. Spec et plan : `docs/superpowers/specs|plans/2026-12-16-portail-ouvertures*` ; maquettes
+  `docs/maquettes/portail-ouvertures/`. Tests : `node formation/bin/tests_portail_ouvertures.cjs`,
+  `php formation/bin/tests_sf_qui.php`, `php shared/bin/tests_connexion_routes.php`.
 - Le Recrutement vit dans ce dépôt depuis le 12/12/2026 (`recrutement/`, avec l'historique de son ancien dépôt), comme une
   application à part : il garde son API, ses tables `crm_`, sa livraison (`recrutement-deploy.yml`) et ses adresses.
 - Conception : `docs/superpowers/specs/2026-12-12-selecteur-portails-design.md`.
@@ -62,12 +79,6 @@ par le numéro de téléphone et un SMS »)
   Le cockpit y rend aussi les portails permis au compte et l'adresse de son « aller » vue du navigateur (`cockpitUrl` +
   `api/cockpit/acces/aller`) : la session du Marketing les garde (`p`, `a` du cookie signé) et chaque lien de son
   sélecteur passe par cet « aller ».
-- **Une seule adresse pour la session** (16/12/2026, Sam : « je me connecte une fois, ensuite entre cockpits ça se fait
-  de façon automatique ») : `erp_s` est un cookie de l'hôte, et le lien du SMS l'ouvre sur l'hôte publié du cockpit
-  (`pil_api_url`, un nom de domaine : atelierby.be). Une page du siège ouverte par l'adresse IP du serveur, sans session
-  sur l'IP, passe sur cet hôte au même chemin (`garde.js`, `origine` de `/acces/moi`, `connexionOrigine()`), et la page
-  de connexion aussi (`?retour=` suivant) : avant, Formation par l'IP redemandait la connexion faite sur atelierby.be.
-  Les pages des magasins (sans `data-siege`) restent sur l'adresse où elles sont ouvertes.
 - **Tables `erp_`** (communes) : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
   `erp_connexion_essais`, `erp_connexion_reglages`. **`shared/src/erp_connexion.php`** = COPIE IDENTIQUE dans le CRM
   (`app/crm/api/lib/erp_connexion.php`). Le SMS part par le CRM (SMSAPI, `POST …/integration/recrutement/sms-connexion`).

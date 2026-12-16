@@ -19,11 +19,13 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-atraiter' | 'goto-nouveaux' | 'goto-questionnaires' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-expansion' | 'goto-retours' | 'goto-commerciaux' | 'goto-agences' | 'goto-biens' | 'goto-reseau' | 'goto-countdown' | 'goto-appmobile' | 'goto-guides' | 'goto-portail' | 'goto-franchises' | 'goto-contrats' | 'goto-marque' | 'copier-lien'
+  | 'goto-atraiter' | 'goto-nouveaux' | 'goto-questionnaires' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-expansion' | 'goto-retours' | 'goto-commerciaux' | 'goto-agences' | 'goto-biens' | 'goto-reseau' | 'goto-countdown' | 'goto-appmobile' | 'goto-guides' | 'goto-suivi' | 'goto-portail' | 'goto-franchises' | 'goto-contrats' | 'goto-marque' | 'copier-lien'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
-export default function CommandBar({ open, onClose, candidates, stages, reminders, onRun }: {
+export default function CommandBar({ open, onClose, candidates, stages, reminders, onRun, suiviFranchise = false }: {
+  /** Suivi franchisé basculé : Countdown, Application mobile et Pack et examen cèdent la place à « Suivi franchisé ↗ ». */
+  suiviFranchise?: boolean
   open: boolean
   onClose: () => void
   candidates: Candidate[]
@@ -82,10 +84,13 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-biens', label: 'Biens proposés', icon: '🏬', hint: 'Tous les locaux des agences : proposé, à étudier, visité, retenu' },
     { kind: 'goto-reseau', label: 'Réseau', icon: '🗺', hint: 'Magasins ouverts, en ouverture, en recherche : carte, CA par année — annexe 6 du DIP' },
     { kind: 'goto-franchises', label: 'Candidats franchisés', icon: '👥', hint: 'Où en est chaque candidat franchisé : DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et l’assistant' },
-    { kind: 'goto-countdown', label: 'Countdown', icon: '⏳', hint: 'Le compte à rebours de chaque ouverture : points, dates, app du franchisé' },
+    ...(suiviFranchise
+      ? [{ kind: 'goto-suivi', label: 'Suivi franchisé ↗', icon: '🏁', hint: 'Les dossiers signés jusqu’à l’ouverture : countdown, application, formation, examen (nouvel onglet)' } as Command]
+      : [{ kind: 'goto-countdown', label: 'Countdown', icon: '⏳', hint: 'Le compte à rebours de chaque ouverture : points, dates, app du franchisé' } as Command]),
     { kind: 'goto-portail', label: 'Portail de formation ↗', icon: '📘', hint: 'Manuel du réseau, tablettes des magasins, Guide pré-ouverture, Formations et compétences (nouvel onglet)' },
-    { kind: 'goto-appmobile', label: 'Application mobile', icon: '📱', hint: 'Formation des candidats : liens et QR codes des formateurs, avancement, rapport PDF' },
-    { kind: 'goto-guides', label: 'Pack et examen', icon: '📘', hint: 'Candidats franchisés : qui fait quoi par dossier, pack de signature, formateurs, équipe, examen et renouvellements' },
+    ...(suiviFranchise ? [] : [
+      { kind: 'goto-appmobile', label: 'Application mobile', icon: '📱', hint: 'Formation des candidats : liens et QR codes des formateurs, avancement, rapport PDF' } as Command,
+      { kind: 'goto-guides', label: 'Pack et examen', icon: '📘', hint: 'Candidats franchisés : qui fait quoi par dossier, pack de signature, formateurs, équipe, examen et renouvellements' } as Command]),
     { kind: 'goto-contrats', label: 'Contrats', icon: '✍', hint: 'DIP remis, délai légal, contrat généré, envoyé, signé — conditions du contrat' },
     { kind: 'goto-marque', label: 'Registre légal', icon: '🛡', hint: 'Documents de la marque : certificats, société, bilans, assurances, RGPD — expirations' },
     { kind: 'copier-lien', label: 'Copier le lien de cet écran', icon: '🔗', hint: 'L’adresse de l’écran, de l’onglet et de la fiche ouverte (#/…)' },
@@ -94,7 +99,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },
     { kind: 'goto-locations', label: 'Carte des emplacements', icon: '📍' },
     { kind: 'goto-analyse', label: 'Analyse', icon: '📊' },
-  ], [reminders])
+  ], [reminders, suiviFranchise])
 
   // Deux modes : recherche (candidats + destinations), ou actions sur le
   // candidat retenu. Le second n'existe qu'une fois quelqu'un choisi.

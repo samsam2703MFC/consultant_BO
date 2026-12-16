@@ -9,6 +9,9 @@ namespace SuiviFranchise;
  * Sûre pendant que le CRM tourne encore : elle LIT les tables du CRM (seul endroit du cockpit où c'est permis) et
  * n'écrit que for_sf_*, for_fmt_designations, for_sf_traductions, les réglages « sf.* » et les clés frm d'erp_cles.
  * Idempotente : rien n'est jamais écrasé (réglage, clé, étapes, dossier déjà repris, traduction).
+ * Tant que le suivi n'a JAMAIS été allumé, une reprise rejouée rafraîchit les dossiers depuis le CRM ; une fois allumé
+ * (sf.allume_le), elle n'ajoute que les dossiers manquants (bilan `gardes`) et garde les étapes et leurs annexes telles
+ * qu'elles sont au cockpit (bilan `etapes_gardees`, `sf_reprise_fichiers` → `deja`).
  */
 
 require_once __DIR__ . '/socle.php';
@@ -38,7 +41,10 @@ function sf_reprise(bool $ecrire): array
 {
     ensureSuiviFranchise();
     $pdo = db();
-    $b = ['ecrit' => $ecrire, 'reglages' => 0, 'cles' => [], 'cles_deja' => [], 'delais_vers_signature' => [], 'maj' => 0, 'etapes' => 0, 'traductions' => 0, 'dossiers' => 0, 'deja' => 0,
+    // Le Suivi déjà allumé une fois (sf.allume_le, posé par sf_activer) : ses dossiers ont pu avancer au cockpit — une reprise
+    // rejouée (après un retour en arrière) ne les écrase plus, elle n'ajoute que les manquants (`gardes` = ceux laissés tels quels).
+    $allumeLe = setting('allume_le');
+    $b = ['ecrit' => $ecrire, 'allume_le' => $allumeLe, 'reglages' => 0, 'cles' => [], 'cles_deja' => [], 'delais_vers_signature' => [], 'maj' => 0, 'gardes' => 0, 'etapes' => 0, 'traductions' => 0, 'dossiers' => 0, 'deja' => 0,
         'homonymes' => [], 'sans_fiche' => [], 'formateurs' => 0, 'erreurs' => []];
     $q = static function (string $sql, array $p = []) use ($pdo): array { $s = $pdo->prepare($sql); $s->execute($p); return $s->fetchAll(\PDO::FETCH_ASSOC); };
 
@@ -77,11 +83,14 @@ function sf_reprise(bool $ecrire): array
         if ($sig === null) { $b['erreurs'][] = 'aucune étape « Signature » dans le CRM'; return sf_reprise_fin($b, $ecrire); }
         $users = [];
         foreach ($q('SELECT id, name FROM crm_users') as $u) { $users[(int) $u['id']] = (string) $u['name']; }
-        // Tant que le suivi n'est pas actif, le CRM fait foi : une reprise rejouée rafraîchit étapes et dossiers.
+        // Tant que le suivi n'a jamais été allumé, le CRM fait foi : une reprise rejouée rafraîchit étapes et dossiers. Une fois
+        // actif, ou allumé une fois (sf.allume_le), les étapes ont pu être réglées au cockpit : elles sont gardées telles quelles.
         $actif = setting('actif') === '1';
-        $dejaEtapes = $actif && (int) $q('SELECT COUNT(*) n FROM for_sf_etapes')[0]['n'] > 0;
+        $garderEtapes = $actif || $allumeLe !== null;
+        $dejaEtapes = $garderEtapes && (int) $q('SELECT COUNT(*) n FROM for_sf_etapes')[0]['n'] > 0;
+        $b['etapes_gardees'] = $dejaEtapes;
         // Les étapes sont remplacées d'un bloc : retirées puis reposées dans UNE transaction (jamais une liste vide ou à moitié).
-        if (!$actif && $ecrire) { $pdo->beginTransaction(); $pdo->exec('DELETE FROM for_sf_etapes'); }
+        if (!$garderEtapes && $ecrire) { $pdo->beginTransaction(); $pdo->exec('DELETE FROM for_sf_etapes'); }
         // Toutes les traductions NL / EN du CRM (relues ou non : origine, texte source et auteur gardés), clé = l'empreinte
         // du français, la même des deux côtés. Jamais par-dessus une traduction déjà là ; tant que le suivi n'est pas actif,
         // une reprise rejouée ajoute celles apparues depuis ; une fois actif, seulement à la toute première reprise.
@@ -163,6 +172,8 @@ function sf_reprise(bool $ecrire): array
             $id = $q('SELECT id FROM for_sf_dossiers WHERE cand_id = ?', [$row[0]])[0]['id'] ?? null;
             if ($id !== null) {
                 $b['deja']++; $b['dossiers']--;
+                // Allumé une fois : le dossier existant est celui du cockpit (étape, dates, cases, statut, désignations) — gardé.
+                if ($allumeLe !== null) { $b['gardes']++; continue; }
                 if ($ecrire && setting('actif') !== '1') {
                     $pdo->prepare('UPDATE for_sf_dossiers SET nom=?, email=?, telephone=?, lang=?, opp_id=?, ville=?, consultant=?, signe_le=?, etape_idx=?,
                                    etape_dates=?, jalons_etat=?, statut=?, motif=? WHERE id=?')->execute([...array_slice($row, 1), $id]);
@@ -219,8 +230,9 @@ function sf_reprise_signature(array $stages): ?int
  * la colonne `data`, sinon le fichier `file_path` du dossier des annexes du CRM (CRM_UPLOADS_DIR) ; absent ⇒ `absents`.
  * Le type est lu à la signature du contenu (PDF, JPEG, PNG : la règle d'un dépôt du cockpit, sf_fichier_type), jamais
  * repris du CRM (le fichier est servi `inline` sous ce type) ; un autre contenu n'est pas copié ⇒ `refuses`.
- * Tant que le suivi n'est pas actif, le CRM fait foi : les annexes sont remplacées d'un bloc à chaque reprise (les étapes
- * l'ont été aussi) ; une fois actif, une seule fois (drapeau `sf.reprise_fichiers_2026_12`).
+ * Tant que le suivi n'a jamais été allumé, le CRM fait foi : les annexes sont remplacées d'un bloc à chaque reprise (les
+ * étapes l'ont été aussi) ; une fois actif, ou allumé une fois (sf.allume_le), une seule fois (drapeau
+ * `sf.reprise_fichiers_2026_12`) : une reprise rejouée après un retour en arrière les garde (bilan `deja`, `allume_le`).
  *
  * @return array le bilan : ecrit, deja, fichiers, absents, refuses, sansEtape, erreurs
  */
@@ -229,8 +241,10 @@ function sf_reprise_fichiers(bool $ecrire): array
     ensureSuiviFranchise();
     require_once __DIR__ . '/reglages.php';   // sf_fichier_type
     $pdo = db();
-    $b = ['ecrit' => $ecrire, 'deja' => false, 'fichiers' => 0, 'absents' => [], 'refuses' => [], 'sansEtape' => [], 'erreurs' => []];
-    $actif = setting('actif') === '1';
+    $allumeLe = setting('allume_le');
+    $b = ['ecrit' => $ecrire, 'allume_le' => $allumeLe, 'deja' => false, 'fichiers' => 0, 'absents' => [], 'refuses' => [], 'sansEtape' => [], 'erreurs' => []];
+    // Actif, ou allumé une fois (sf.allume_le) : les annexes ont pu être réglées au cockpit, jamais remplacées après la 1re reprise.
+    $actif = setting('actif') === '1' || $allumeLe !== null;
     if ($actif && setting('reprise_fichiers_2026_12') !== null) { $b['deja'] = true; return $b; }
     $q = static function (string $sql, array $p = []) use ($pdo): array { $s = $pdo->prepare($sql); $s->execute($p); return $s->fetchAll(\PDO::FETCH_ASSOC); };
     try {

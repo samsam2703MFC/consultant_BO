@@ -103,7 +103,11 @@ const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
 const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
 const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer, onEtatCivil, onDateDip, fiche = null, couvert = false, onFiche, phases = [] }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer, onEtatCivil, onDateDip, fiche = null, couvert = false, onFiche, phases = [], basculeSuivi: suiviSu = false }: {
+  /** Suivi franchisé basculé (plan 4) : l'assistant s'arrête à la Signature — le countdown, l'application et la suite
+   *  vivent au Suivi franchisé du cockpit (le passage de relais et l'ouverture passent par `fiche.suivi`). null = pas
+   *  encore su (réglages en lecture) : rien n'est lu au countdown en attendant. */
+  basculeSuivi?: boolean | null
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -152,11 +156,21 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   useEffect(() => { void lireDocTermes().then(setTermes) }, [])
   useEffect(() => { let v = true; if (!nom) { setVals({}); return } void lireDocValeurs(nom).then((x) => { if (v) setVals(x) }); return () => { v = false } }, [nom, suivi])
   const flash = (ok: boolean, m: string) => onFlash?.(ok, m)
+  const basculeSuivi = suiviSu === true
+  // Basculé : le passage de relais et l'ouverture du dossier au cockpit (les gestes de la fiche de ce dossier).
+  const sf = basculeSuivi && fiche?.c.name === nom ? fiche.suivi ?? null : null
 
   // Le countdown du candidat (s'il existe) : la liste pour l'état, le détail pour l'étape 6.
   const [cdns, setCdns] = useState<CdnProjetLigne[] | null>(null)
   const [cdnTick, setCdnTick] = useState(0)
-  useEffect(() => { void lireCountdowns().then((r) => setCdns(r.d?.projets ?? [])) }, [cdnTick])
+  // Éteint (ou réglages pas encore lus), les countdowns se lisent tout de suite, comme avant la bascule ; basculé, ils vivent au
+  // Suivi franchisé : pas lus, et un résultat déjà en route est ignoré.
+  const basculeRef = useRef(basculeSuivi)
+  basculeRef.current = basculeSuivi
+  useEffect(() => {
+    if (basculeSuivi) { setCdns([]); return }
+    void lireCountdowns().then((r) => { if (!basculeRef.current) setCdns(r.d?.projets ?? []) })
+  }, [cdnTick, basculeSuivi])
   const cdn = (c && cdns?.find((p) => p.prospect === c.name)) || null
   const [proj, setProj] = useState<CdnProjet | null>(null)
   useEffect(() => { setProj(null); if (cdn) void lireCountdown(cdn.id).then((r) => { if (r.d) setProj(r.d) }) }, [cdn?.id])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -221,6 +235,13 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     setDepot(r.ok ? null : { cle, msg: r.erreur })
     if (!r.ok) return
     onFlash?.(true, `« ${r.nom} » déposé dans les documents de ${c.name}.`)
+    // Basculé : le serveur a passé le dossier au Suivi franchisé (ou dit pourquoi pas) ; pas de countdown ici.
+    if (basculeSuivi) {
+      if (r.suivi) onFlash?.(r.suivi.ok, r.suivi.ok ? `${c.name} est passé(e) au Suivi franchisé : le suivi jusqu’à l’ouverture se fait désormais là.` : (r.suivi.message || 'Pas encore dans le Suivi franchisé : réessayez depuis la fiche.'))
+      sf?.relire()
+      onMaj?.()
+      return
+    }
     // Contrat signé déposé : le countdown et l'application (PIN) se créent dans la foulée, comme à la validation de
     // l'étape « Signature » sur la fiche (idempotent : un dossier qui en a déjà un le garde).
     if (cle === 'contrat-docusign' && !cdn) {
@@ -253,7 +274,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           ? <div style={{ fontSize: 13, fontWeight: 400, color: VERT, overflowWrap: 'anywhere' }}>✓ <a href={p.url} target="_blank" rel="noreferrer" style={{ color: VERT }}>{p.nom}</a> · {court(deIso(p.le))}</div>
           : <div style={{ fontSize: 13, color: MUT }}>Pas encore déposé</div>}
         <label style={{ ...btn(false, depot?.cle !== cle), display: 'inline-block', marginTop: 8, padding: '6px 11px', fontSize: 12 }}>
-          {depot?.cle === cle && !depot.msg ? 'Dépôt…' : p ? '↻ Remplacer' : '⬆ Déposer le fichier'}
+          {depot?.cle === cle && !depot.msg ? (basculeSuivi && cle === 'contrat-docusign' ? 'Envoi au Suivi franchisé…' : 'Dépôt…') : p ? '↻ Remplacer' : '⬆ Déposer le fichier'}
           <input type="file" accept={accept} style={{ display: 'none' }} disabled={depot?.cle === cle && !depot.msg}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void deposer(cle, f) }} />
         </label>
@@ -263,9 +284,10 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   }
 
   // Après la signature : une entrée par étape réelle du parcours (Montage financier, Formation… Ouverture).
-  const postes = sigIdx >= 0 ? stages.slice(sigIdx + 1).map((st, k) => ({ st, idx: sigIdx + 1 + k })) : []
-  const PAS: string[] = [...ETAPES, ...postes.map((p) => p.st.name)]
-  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && docsChaine, estSigne, !!cdn?.ouverture && !!cdn?.accesEnvoye,
+  // Basculé : l'assistant s'arrête à la Signature (la suite est au Suivi franchisé du cockpit).
+  const postes = sigIdx >= 0 && !basculeSuivi ? stages.slice(sigIdx + 1).map((st, k) => ({ st, idx: sigIdx + 1 + k })) : []
+  const PAS: string[] = [...(basculeSuivi ? ETAPES.slice(0, 5) : ETAPES), ...postes.map((p) => p.st.name)]
+  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && docsChaine, estSigne, ...(basculeSuivi ? [] : [!!cdn?.ouverture && !!cdn?.accesEnvoye]),
     ...postes.map((p) => !!c && i > p.idx)]
   // Une étape dépassée (DIP → signature) est faite, même sans trace dans le CRM (dossier d'avant).
   for (let n = 0; n < 4; n++) if (!faits[n] && faits.slice(n + 1, 5).some(Boolean)) faits[n] = true
@@ -584,28 +606,35 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     }
     if (docs.avenants) doc(4, deIso(docs.avenantLe), `${docs.avenants} avenant${docs.avenants > 1 ? 's' : ''}`, 'f', '✓')
     else doc(4, null, 'Avenants', 's', 'si besoin')
-    // 6. Countdown et PIN, puis les points datés qui comptent (bail, permis)
-    const dCree = deIso(cdn?.creeLe)
-    etape(5, dCree, !cdn ? 'créé à la signature' : cdn.ouverture ? `ouverture le ${jm(deIso(cdn.ouverture))}` : 'date d’ouverture à poser')
-    docStd(5, dCree, 'Countdown créé', !!cdn, I_DOC, 'à créer')
-    docStd(5, deIso(cdn?.accesEnvoye), 'Accès à l’app (e-mail, SMS)', !!cdn?.accesEnvoye, I_TEL, 'à envoyer')
-    const pts = proj?.points ?? []
-    for (const [re, nom, j] of [[/bail commercial/i, 'Bail commercial signé', 120], [/permis socio/i, 'Permis socio-économique', 90]] as [RegExp, string, number][]) {
-      const p = pts.find((x) => re.test(x.titre))
-      const d = deIso(p?.date)
-      const titre = `${nom} · J-${p?.jAvant ?? j}`
-      if (p?.statut === 'done') doc(5, d, titre, 'f', '✓', I_PLUME)
-      else if (d && d < auj) doc(5, d, titre, 'a', 'en retard', I_PLUME)
-      else doc(5, d, titre, 'v', 'à venir', I_PLUME)
+    // Basculé : la suite (countdown, application, ouverture) vit au Suivi franchisé du cockpit — la frise s'arrête au
+    // passage de relais.
+    if (basculeSuivi) {
+      const passe = !!c.suiviFranchiseLe
+      doc(4, passe ? deIso(c.suiviFranchiseLe) : null, 'Passé au Suivi franchisé', passe ? 'f' : estSigne ? 'c' : 'v', passe ? '✓' : estSigne ? 'à envoyer' : 'à la signature', I_ENVOI)
+    } else {
+      // 6. Countdown et PIN, puis les points datés qui comptent (bail, permis)
+      const dCree = deIso(cdn?.creeLe)
+      etape(5, dCree, !cdn ? 'créé à la signature' : cdn.ouverture ? `ouverture le ${jm(deIso(cdn.ouverture))}` : 'date d’ouverture à poser')
+      docStd(5, dCree, 'Countdown créé', !!cdn, I_DOC, 'à créer')
+      docStd(5, deIso(cdn?.accesEnvoye), 'Accès à l’app (e-mail, SMS)', !!cdn?.accesEnvoye, I_TEL, 'à envoyer')
+      const pts = proj?.points ?? []
+      for (const [re, nom, j] of [[/bail commercial/i, 'Bail commercial signé', 120], [/permis socio/i, 'Permis socio-économique', 90]] as [RegExp, string, number][]) {
+        const p = pts.find((x) => re.test(x.titre))
+        const d = deIso(p?.date)
+        const titre = `${nom} · J-${p?.jAvant ?? j}`
+        if (p?.statut === 'done') doc(5, d, titre, 'f', '✓', I_PLUME)
+        else if (d && d < auj) doc(5, d, titre, 'a', 'en retard', I_PLUME)
+        else doc(5, d, titre, 'v', 'à venir', I_PLUME)
+      }
+      const reste = pts.filter((x) => x.statut !== 'done' && x.type !== 'J').length - pts.filter((x) => /bail commercial|permis socio/i.test(x.titre) && x.statut !== 'done').length
+      if (proj && reste > 0) doc(5, null, `${reste} autres points du countdown`, 'v', 'à venir', I_PILE)
+      // Après la signature : les étapes réelles du parcours, datées à leur validation (la dernière = l'ouverture).
+      postes.forEach((p, k) => {
+        const d = i > p.idx ? deIso(dateEtape(c, p.idx)) : null
+        etape(6 + k, d, i > p.idx ? `validée${d ? ` le ${jm(d)}` : ''}` : i === p.idx && !c.closed ? 'en cours' : 'à venir')
+      })
+      L.push({ t: 'fin', date: deIso(cdn?.ouverture) })
     }
-    const reste = pts.filter((x) => x.statut !== 'done' && x.type !== 'J').length - pts.filter((x) => /bail commercial|permis socio/i.test(x.titre) && x.statut !== 'done').length
-    if (proj && reste > 0) doc(5, null, `${reste} autres points du countdown`, 'v', 'à venir', I_PILE)
-    // Après la signature : les étapes réelles du parcours, datées à leur validation (la dernière = l'ouverture).
-    postes.forEach((p, k) => {
-      const d = i > p.idx ? deIso(dateEtape(c, p.idx)) : null
-      etape(6 + k, d, i > p.idx ? `validée${d ? ` le ${jm(d)}` : ''}` : i === p.idx && !c.closed ? 'en cours' : 'à venir')
-    })
-    L.push({ t: 'fin', date: deIso(cdn?.ouverture) })
 
     // Aujourd'hui : avant l'étape en cours (après l'ouverture si elle est passée).
     const out: LigneFrise[] = []
@@ -635,7 +664,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       avecMois.push(l)
     }
     return avecMois
-  }, [c, docs, ds, remise, fin, delaiPasse, estSigne, signeLe, associeOui, pret, cdn, proj, cur, nbAnnexes, chaine, vals, docsCand])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c, docs, ds, remise, fin, delaiPasse, estSigne, signeLe, associeOui, pret, cdn, proj, cur, nbAnnexes, chaine, vals, docsCand, basculeSuivi])   // eslint-disable-line react-hooks/exhaustive-deps
   // Et ensuite : les trois prochains documents après l'étape en cours.
   const ensuite = frise.filter((l): l is Extract<LigneFrise, { t: 'doc' }> => l.t === 'doc' && l.n > cur && l.ton !== 'f' && l.ton !== 's').slice(0, 3)
   const ligneFrise = (l: LigneFrise, k: number, avant: boolean, montrerDate = true) => {
@@ -1032,8 +1061,18 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     : ctrDepose
                       ? <div style={{ fontSize: 13, color: VERT }}>✓ Contrat signé déposé le {court(deIso(ctrDepose.le))}{sigIdx >= 0 ? <span style={{ display: 'block', color: MUT, marginTop: 2 }}>Étape « {stages[sigIdx].name} » encore à valider sur la fiche</span> : null}</div>
                       : <div style={{ fontSize: 13, color: MUT }}>{sigIdx >= 0 ? `Étape « ${stages[sigIdx].name} » à valider` : 'Aucune étape « Signature » dans le parcours'}</div>}
-                  {!etapeSignee && <button type="button" onClick={() => { if (fiche && onFiche) onFiche(); else if (sel) onOuvrir(sel.idx) }} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
+                  {!etapeSignee && !basculeSuivi && <button type="button" onClick={() => { if (fiche && onFiche) onFiche(); else if (sel) onOuvrir(sel.idx) }} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
                 </div>
+                {/* Basculé : où en est le passage de relais (le geste lui-même est en bas, « Envoyer au Suivi franchisé »). */}
+                {basculeSuivi && (
+                  <div style={carte}>
+                    <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Après la signature, le dossier se suit jusqu’à l’ouverture dans le Suivi franchisé du cockpit (countdown, application, formation)">Suivi franchisé</div>
+                    {c.suiviFranchiseLe
+                      ? <div style={{ fontSize: 13, color: VERT }}>✓ Passé le {court(deIso(c.suiviFranchiseLe))}</div>
+                      : sf?.enCours ? <div style={{ fontSize: 13, color: MUT }}>Envoi au Suivi franchisé…</div>
+                      : <div style={{ fontSize: 13, color: sf?.erreur ? ACCENT : MUT }}>{sf?.erreur ? `Pas encore dans le Suivi franchisé · ${sf.erreur}` : 'Pas encore dans le Suivi franchisé'}</div>}
+                  </div>
+                )}
               </div>
               <div style={{ ...carte, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>
@@ -1044,7 +1083,12 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   onClick={() => onAvenant(c.name)}>＋ Nouvel avenant</button>
               </div>
               <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['avenant-contrat']} titre="Avenants générés" maj={suivi} />
-              {pied(<button type="button" onClick={() => setEtape(5)} style={btn(true)}>Countdown et PIN →</button>)}
+              {basculeSuivi
+                ? pied(c.suiviFranchiseLe ? <>
+                    <span style={{ fontSize: 13, color: VERT }}>✓ Le contrat est signé</span>
+                    <button type="button" onClick={() => sf?.onOuvrir()} disabled={!sf} style={btn(false, !!sf)} title="Countdown, application, formation et ouverture : dans le Suivi franchisé du cockpit (nouvel onglet)">Ouvrir dans le Suivi franchisé ↗</button>
+                  </> : null)
+                : pied(<button type="button" onClick={() => setEtape(5)} style={btn(true)}>Countdown et PIN →</button>)}
             </>)}
 
             {c && vue === 5 && (() => {

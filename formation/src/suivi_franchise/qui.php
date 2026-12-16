@@ -133,6 +133,11 @@ function sf_cookie_poser(string $nom, string $fonction): void
  */
 function sf_qui_verifie(): ?array
 {
+    // Le portail Ouvertures (16/12/2026) : la personne connectée par la connexion commune (erp_s) signe elle-même, avant
+    // l'identité gardée du CRM (?de=, cookie sf_qui) — sinon un ancien cookie signerait à la place du compte connecté.
+    if (function_exists('connexionIdentite') && ($c = \connexionIdentite()) !== null && trim((string) ($c['nom'] ?? '')) !== '') {
+        return ['nom' => trim((string) $c['nom']), 'fonction' => 'Ouvertures'];
+    }
     if (is_string($_GET['de'] ?? null) && ($d = sf_jeton_lire($_GET['de'], SF_DE_MAX)) !== null) {
         sf_cookie_poser($d['nom'], $d['fonction']);
         return $d;

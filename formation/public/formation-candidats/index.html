@@ -2,50 +2,13 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <!-- La Formation des candidats vit à /formation-candidats/ (12/12/2026) : ouverte sous une autre adresse (le site du
-       cockpit, …/consulant_bo/formation-candidats/), elle y revient, l'écran (#…) gardé. Avant la garde. -->
-  <script>(function () { var i = location.pathname.indexOf('/formation-candidats/'); if (i > 0) location.replace(location.pathname.slice(i) + location.search + location.hash); })();</script>
-  <!-- La garde des pages du cockpit (shared/src/acces.php) : une page du siège, chargée à côté de la page par l'alias
-       /formation-candidats/assets/ (shared/bin/deploy.sh). -->
-  <script src="assets/js/garde.js" data-api="api/cockpit" data-siege="1"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Formation des candidats — L’Atelier By</title>
-  <!-- Les feuilles, le logo, le noyau et les écrans sont ceux du Suivi franchisé (../suivi-franchise/) : une seule copie. -->
-  <link rel="icon" href="../suivi-franchise/img/logo.png">
-  <link rel="stylesheet" href="../suivi-franchise/ds.css">
-  <link rel="stylesheet" href="../suivi-franchise/sf.css">
+  <!-- La Formation des candidats est entré dans le portail Ouvertures (16/12/2026) : cette adresse (favoris, liens ?de= du CRM) y mène,
+       le jeton ?de= et l'écran (#…) gardés. Les applications (app/, formation/) et l'API à côté de cette page restent. -->
+  <script>location.replace('/ouvertures/' + location.search + location.hash);</script>
+  <meta name="robots" content="noindex">
+  <title>Ouvertures — L’Atelier By</title>
 </head>
 <body>
-  <div class="workspace">
-    <aside class="sidebar" id="rail"></aside>
-    <div class="workspace__main">
-      <header class="topbar"><div><p class="topbar__kicker" id="kicker"></p><h1 id="titre">Formation des candidats</h1></div><div class="topbar__actions" id="actions"></div></header>
-      <div class="app__body"><div id="page"><div class="vide">Chargement…</div></div></div>
-    </div>
-  </div>
-  <!-- La page (12/12/2026, décision du 12/12 : « pour ne pas le mélanger avec la formation », le Portail de formation
-       /formation/) : la formation des candidats franchisés, à part du Suivi franchisé (../suivi-franchise/), même API
-       (api/cockpit/formation/suivi-franchise, à côté de cette page), même identité (cookie sf_qui), même noyau. -->
-  <script>
-    window.SF_PAGE = {
-      cle: 'formation-candidats', kicker: 'Formation des candidats', titre: 'Formation des candidats',
-      designation: 'la Formation des candidats', defaut: 'formation',
-      groupes: [
-        { titre: 'Formation', ecrans: ['formation', 'formateurs', 'examens', 'renouvellements'] },
-      ],
-      liens: [
-        { libelle: 'Suivi franchisé', href: '../suivi-franchise/', ico: 'dossier' },
-        { libelle: 'CRM — recrutement ↗', cfg: 'crmUrl', externe: true, ico: 'mallette', absent: 'L’adresse du CRM n’est pas encore connue du cockpit.' },
-        { libelle: 'Portail Formation ↗', cfg: 'portailFormation', externe: true, ico: 'livre', absent: 'L’adresse du portail Formation est inconnue.' },
-      ],
-      compteurs: ['examens', 'renouvellements'],
-    };
-  </script>
-  <!-- Le noyau, puis les écrans de la formation (ecr-formation.js et ses QR codes, ecr-guides.js) ; les vues de ces
-       fichiers qui vivent au Suivi franchisé (Régler l’application, Équipes des magasins) n'y sont pas atteignables. -->
-  <script src="../suivi-franchise/sf.js"></script>
-  <script src="../suivi-franchise/vendor/qrcode.js"></script>
-  <script src="../suivi-franchise/ecr-formation.js"></script>
-  <script src="../suivi-franchise/ecr-guides.js"></script>
+  <p><a href="/ouvertures/">Le portail Ouvertures</a></p>
 </body>
 </html>
