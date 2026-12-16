@@ -1,0 +1,64 @@
+name: Sonde — Retirer des pages d'un catalogue (rien n'est gardé)
+
+# « Vérifie en ligne sur un vrai catalogue » (Sam, 16/12/2026). Le script marketing/app/api/bin/sonde-retrait-pages.php
+# est envoyé par stdin et tourne sur l'API déployée du Marketing : il joue le vrai `CatalogueService::update()` sur un
+# vrai catalogue, dans une transaction ANNULÉE, et vérifie que la ligne du catalogue est identique avant et après.
+# Il vérifie aussi que le code servi est le nouveau (API, écran du Marketing, dashboard).
+
+on:
+  push:
+    branches: [claude/blissful-ritchie-dnnhtw]
+    paths: ['marketing/app/api/bin/sonde-retrait-pages.php', '.github/workflows/sonde-retrait-pages.yml']
+  workflow_dispatch:
+    inputs:
+      catalogue:
+        description: 'Numéro du catalogue (vide : le plus récent d’une boutique avec deux présentations)'
+        required: false
+        default: ''
+
+concurrency:
+  group: sonde-retrait-pages
+  cancel-in-progress: true
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      DEPLOY_DIR: ${{ vars.DEPLOY_DIR || vars.DEPLOY_PATH || '/var/www/html/marketing' }}
+      CATALOGUE: ${{ inputs.catalogue || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Jouer le retrait sur un vrai catalogue (annulé)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          c=$(printf '%s' "$CATALOGUE" | tr -cd '0-9')
+          ARGS=''; [ -n "$c" ] && ARGS="--id=$c"
+          S="sshpass -e ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $SSH_USER@$SSH_HOST"
+          set +e
+          {
+            echo '== Code servi =='
+            $S "
+              f='$DEPLOY_DIR/api/src/Service/CatalogueService.php'; printf '  API du Marketing (noHeadOf) : '; grep -c 'function noHeadOf' \"\$f\" 2>/dev/null || echo 0
+              printf '  Écran du Marketing (gp-ret) : '; grep -l 'gp-ret' $DEPLOY_DIR/assets/*.js $DEPLOY_DIR/assets/*.css 2>/dev/null | wc -l
+              for d in /var/www/consulant_bo/public/dashboard /var/www/consulant_bo/panel/public/dashboard; do
+                [ -f \"\$d/catalogue.js\" ] && { printf \"  Dashboard \$d/catalogue.js (mepRetirer, reparerGammes) : \"; grep -c 'function mepRetirer\|function reparerGammes' \"\$d/catalogue.js\"; }
+              done
+            "
+            echo
+            $S "
+              cd '$DEPLOY_DIR' || exit 90
+              P=''; for c in php php8.3 php8.2; do command -v \$c >/dev/null 2>&1 || continue; \$c -m 2>/dev/null | grep -qi pdo_mysql && { P=\$c; break; }; done
+              MAR_API_DIR='$DEPLOY_DIR/api' timeout 400 \$P -- $ARGS
+            " < marketing/app/api/bin/sonde-retrait-pages.php
+          } > rapport.txt 2>&1
+          rc=$?
+          set -e
+          cat rapport.txt
+          { echo "## Retirer des pages — vrai catalogue (code $rc)"; echo '```'; cat rapport.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          resume=$(head -c 12000 rapport.txt | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          echo "::notice title=Retirer des pages::$resume"
+          exit $rc
