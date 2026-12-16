@@ -1,0 +1,13 @@
+/* La maquette seulement : quelques réglages des blocs posés par apres.js (le code les mettra dans automatisations.css). */
+.au-t td.ex-txt { color: var(--ink-2, #555); font-size: 13px; line-height: 1.5; }
+.ex .au-row { flex-wrap: wrap; }
+.ex-ong { margin: 12px 0 4px; font-size: 14px; line-height: 1.6; }
+.ex .au-actions { flex-wrap: wrap; }
+.ex-dl { display: inline-flex; gap: 8px; margin-right: auto; }
+.ex-ch { border-collapse: collapse; margin: 12px 0 14px; width: 100%; }
+.ex-ch td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line, #e7e1d6); font-variant-numeric: tabular-nums; }
+.ex-ch td:nth-child(2) { font-weight: 600; text-align: right; white-space: nowrap; }
+.ex-ch td:nth-child(3) { font-size: 13px; }
+.ex-z { color: var(--green, #2e7d4f); font-size: 13px; }
+.ex-pj { margin: 0 16px 14px; padding: 9px 12px; border: 1px solid var(--line, #e7e1d6); border-radius: 6px; font-size: 13px; color: var(--ink-2, #555); }
+.ex-date { width: 120px; }

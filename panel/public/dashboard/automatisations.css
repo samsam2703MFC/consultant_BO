@@ -86,3 +86,15 @@
 .au-eq .au-t td{padding:8px 16px}
 .au-eq-f{display:flex;gap:8px;padding:12px 16px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
 .au-eq-f .bx-in{flex:1;min-width:180px}
+/* L'export des ventes du jour (16/12/2026, maquette docs/maquettes/export-ventes-jour) : la ligne de la liste et sa section. */
+.au-t td.ex-txt{color:var(--muted-2);font-size:13px;line-height:1.5}
+.ex .au-row{flex-wrap:wrap}
+.ex-ong{margin:12px 0 4px;font-size:14px;line-height:1.6}
+.ex-dl{display:inline-flex;gap:8px;margin-right:auto}
+.ex-date{width:120px}
+.ex-ch{border-collapse:collapse;margin:12px 0 14px;width:100%}
+.ex-ch td{padding:5px 12px 5px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.ex-ch td:nth-child(2){font-weight:600;text-align:right;white-space:nowrap}
+.ex-ch td:nth-child(3){font-size:13px}
+.ex-z{font-size:13px}
+.ex-pj{margin:0 16px 14px;padding:9px 12px;border:1px solid var(--line);border-radius:6px;font-size:13px;color:var(--muted-2)}
