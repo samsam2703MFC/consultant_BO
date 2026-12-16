@@ -24,10 +24,11 @@
 // Les écrans contrôlés, page par page (hash), complétés par chaque tâche d'écran. Le rail de chaque page est capturé à
 // part. « {Nom} » = l'id du dossier du banc qui porte ce nom (ligne « Dossiers : » de banc.php) ; le fichier garde le nom.
 // Camille : l'étape se valide (l'aperçu, &valider=1) ; Hugo : bloquée (délai, règle d'examen) ; Léa : arrêtée, à l'étape
-// Formation. « {cd:Nom} » = l'id du countdown du dossier de ce nom (ligne « Countdowns : » de banc.php).
+// Formation ; Nora : tout juste passée (la carte du premier e-mail du suivi, son aperçu par &premier=1). « {cd:Nom} » = l'id
+// du countdown du dossier de ce nom (ligne « Countdowns : » de banc.php).
 const ECRANS = [
   { page: '/suivi-franchise/', hashes: ['#dossiers?filtre=tous', '#agenda', '#dossier?id={Camille Banc}', '#dossier?id={Camille Banc}&valider=1',
-    '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}', '#taches', '#taches?id={cd:Camille Banc}', '#taches?modele=1',
+    '#dossier?id={Hugo Essai}', '#dossier?id={Léa Exemple}', '#dossier?id={Nora Nouvelle}', '#dossier?id={Nora Nouvelle}&premier=1', '#taches', '#taches?id={cd:Camille Banc}', '#taches?modele=1',
     '#application?id={Camille Banc}', '#equipes', '#reglages?onglet=etapes', '#reglages?onglet=etapes&etape=1',
     '#reglages?onglet=regles'] },
   { page: '/formation-candidats/', hashes: ['#formation', '#formateurs', '#examens', '#examens?voir={Camille Banc}', '#renouvellements'] },
@@ -195,6 +196,20 @@ async function main() {
         // L'aperçu de « Valider l'étape » s'ouvre de lui-même (&valider=1) : la fenêtre et son contenu.
         if (/[?&]valider=1/.test(h)) {
           await page.waitForSelector('.modal .sf-ap', { timeout: 5000 }).catch(() => fautes.push(`${h} : l’aperçu de « Valider l’étape » ne s’ouvre pas`));
+          await page.waitForTimeout(300);
+        }
+        // Le premier e-mail du suivi (Nora, à l'étape 0, rien au fil) : la carte, puis son aperçu (&premier=1).
+        if (h === '#dossier?id={Nora Nouvelle}' && !(await page.locator('#sf-d-premier:not([hidden]) [data-a="premier"]').count())) {
+          fautes.push(`${h} : la carte « Premier e-mail du suivi » ne s’affiche pas`);
+        }
+        if (h === '#dossier?id={Nora Nouvelle}' && await page.locator('#sf-d-etape [data-a="valider"].btn--primary').count()) {
+          fautes.push(`${h} : « Valider l’étape » reste bordeaux à côté de la carte du premier e-mail`);
+        }
+        if (h === '#dossier?id={Camille Banc}' && !(await page.locator('#sf-d-etape [data-a="valider"].btn--primary').count())) {
+          fautes.push(`${h} : « Valider l’étape » n’est pas bordeaux sans la carte du premier e-mail`);
+        }
+        if (/[?&]premier=1/.test(h)) {
+          await page.waitForSelector('.modal .sf-ap', { timeout: 5000 }).catch(() => fautes.push(`${h} : l’aperçu du premier e-mail ne s’ouvre pas`));
           await page.waitForTimeout(300);
         }
         await ecranAffiche(page, chemin + h, vueDe(h), fautes);

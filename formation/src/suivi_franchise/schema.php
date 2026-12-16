@@ -34,11 +34,17 @@ function ensureSuiviFranchise(bool $refaire = false): void
         jalons_etat JSON NULL,
         statut ENUM(\'ouvert\',\'arrete\',\'abouti\') NOT NULL DEFAULT \'ouvert\',
         motif VARCHAR(255) NULL,
+        recu_le DATETIME NULL,     /* reçu par le passage de relais du CRM (NULL : repris par la reprise unique) */
         cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         maj_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         UNIQUE KEY u_cand (cand_id),
         KEY k_nom (nom)
     )' . $moteur);
+    // Plan 4 (16/12/2026) : `recu_le`, posé à la réception d'un dossier par le passage de relais (le premier e-mail du suivi
+    // n'est proposé qu'à ces dossiers-là). Une base d'avant la reçoit ici.
+    if (Db::rows("SHOW COLUMNS FROM for_sf_dossiers LIKE 'recu_le'") === []) {
+        try { Db::exec('ALTER TABLE for_sf_dossiers ADD COLUMN recu_le DATETIME NULL AFTER motif'); } catch (\Throwable $e) { /* posée entre-temps */ }
+    }
     // Le fil du dossier : e-mails, SMS et notes.
     Db::exec('CREATE TABLE IF NOT EXISTS for_sf_fil (
         id INT AUTO_INCREMENT PRIMARY KEY,

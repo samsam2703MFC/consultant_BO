@@ -5,9 +5,11 @@
  *
  * Lectures : GET /dossiers/{id} (la vue, le fil lu au CRM) ; puis GET /countdown/projets/{id} (PIN, lien, appareils, points)
  * et GET /formation/suivi (les blocs et formateurs du dossier, par son NOM). Gestes : PUT …/cases, PUT …/dates,
- * POST …/precedente|arreter|rouvrir|valider, POST …/fil, POST /countdown/projets/{id}/acces, POST /formation/envoyer.
+ * POST …/precedente|arreter|rouvrir|valider|premier-mail, POST …/fil, POST /countdown/projets/{id}/acces, POST /formation/envoyer.
+ * Le premier e-mail du suivi (l'étape 0, `premierMail.aEnvoyer` de la vue) : une carte au-dessus de l'étape, l'aperçu de
+ * « Valider l'étape » (mêmes canaux, texte modifiable), sans avancer l'étape.
  * Un geste rend la vue SANS les réponses du CRM (filPartiel) : les lignes « crm: » déjà affichées sont gardées.
- * &valider=1 : l'aperçu de « Valider l'étape » s'ouvre à l'arrivée (les captures).
+ * &valider=1 : l'aperçu de « Valider l'étape » s'ouvre à l'arrivée (les captures) ; &premier=1 : celui du premier e-mail.
  */
 (function () {
   'use strict';
@@ -198,10 +200,19 @@
       html += '<div class="sf-d-sec sf-d-pied">'
         + (c.blocage ? `<div class="sf-d-raison">${esc(c.blocage)}</div>` : '')
         + `<button type="button" class="btn" data-a="precedente"${c.i === 0 ? ' disabled title="Le dossier est à la première étape."' : ''}>↩ Étape précédente</button><span class="sf-d-esp"></span>`
-        + `<button type="button" class="btn btn--primary" data-a="valider"${c.blocage ? ` disabled title="${esc(c.blocage)}"` : ''}>Valider l’étape</button>`
+        // Tant que la carte du premier e-mail est affichée, « Aperçu et envoi » est la seule action bordeaux.
+        + `<button type="button" class="btn${v.premierMail && v.premierMail.aEnvoyer ? '' : ' btn--primary'}" data-a="valider"${c.blocage ? ` disabled title="${esc(c.blocage)}"` : ''}>Valider l’étape</button>`
         + '<button type="button" class="btn" data-a="arreter">Arrêter</button></div>';
     }
     return html;
+  }
+
+  /** Le premier e-mail du suivi, tant qu'il n'est pas parti ('' sinon : la carte est cachée). */
+  function cartePremier() {
+    const p = S.v.premierMail;
+    if (!p || !p.aEnvoyer) return '';
+    return `<div class="sf-d-sec sf-d-sec--tete sf-d-pied"><div class="sf-h3">Premier e-mail du suivi — « ${esc(p.etape)} »</div><span class="sf-d-esp"></span>`
+      + '<button type="button" class="btn btn--primary" data-a="premier">Aperçu et envoi</button></div>';
   }
 
   /* --- le fil ---------------------------------------------------------------------------------------------------- */
@@ -330,13 +341,17 @@
   }
 
   /* --- le rendu -------------------------------------------------------------------------------------------------- */
-  const CARTES = { frise, etape: carteEtape, fil: carteFil, app: carteApp, cd: carteCountdown, form: carteFormateurs };
-  function maj(...noms) { noms.forEach(n => { const el = $('sf-d-' + n); if (el) el.innerHTML = CARTES[n](); }); }
+  const CARTES = { frise, premier: cartePremier, etape: carteEtape, fil: carteFil, app: carteApp, cd: carteCountdown, form: carteFormateurs };
+  // La carte du premier e-mail suit l'étape (elle se cache une fois l'e-mail parti).
+  function maj(...noms) {
+    if (noms.includes('etape') && !noms.includes('premier')) noms.push('premier');
+    noms.forEach(n => { const el = $('sf-d-' + n); if (el) { el.innerHTML = CARTES[n](); el.hidden = el.innerHTML === ''; } });
+  }
   function rendre() {
     entete();
-    const carte = (n, cls) => `<section class="card sf-d-carte${cls ? ' ' + cls : ''}" id="sf-d-${n}">${CARTES[n]()}</section>`;
+    const carte = (n, cls) => { const h = CARTES[n](); return `<section class="card sf-d-carte${cls ? ' ' + cls : ''}" id="sf-d-${n}"${h ? '' : ' hidden'}>${h}</section>`; };
     $('page').innerHTML = `<div class="sf-d"><div class="sf-d-grille">${carte('frise', 'sf-d-pad')}`
-      + `<div class="sf-d-col">${carte('etape', 'sf-d-etape')}${carte('fil', 'sf-d-pad')}</div>`
+      + `<div class="sf-d-col">${carte('premier')}${carte('etape', 'sf-d-etape')}${carte('fil', 'sf-d-pad')}</div>`
       + `<div class="sf-d-col">${carte('app', 'sf-d-pad')}${carte('cd', 'sf-d-pad')}${carte('form', 'sf-d-pad')}</div></div></div>`;
   }
   /** La vue rendue par un geste : le fil du cockpit, plus les réponses du CRM déjà lues (filPartiel). */
@@ -356,7 +371,7 @@
   const REFUS = SF.REFUS;
   const dire = e => SF.dire(e);
   function refus(e) {
-    if (e.status === 409 && ['etape', 'arrete', 'abouti', 'ouvert'].includes(e.code)) {
+    if (e.status === 409 && ['etape', 'arrete', 'abouti', 'ouvert', 'premier_deja'].includes(e.code)) {
       SF.toast(e.code === 'etape' ? 'Le dossier a changé entre-temps : il est relu.' : REFUS[e.code] + ' Le dossier est relu.', true); recharger(); return;
     }
     if (e.status === 422 && e.code === 'bloque') { SF.toast(e.data && e.data.raison ? e.data.raison : REFUS.bloque, true); recharger(); return; }
@@ -479,7 +494,22 @@
       refus(e);
     });
   }
-  function apercu(c, r) {
+  /** Le premier e-mail du suivi : l'aperçu (la composition de l'étape 0), puis l'envoi par la même fenêtre. */
+  function premier(b) {
+    const p = S.v.premierMail;
+    if (b) { b.disabled = true; b.classList.add('is-busy'); }
+    const g = SF.gen();
+    const rendre2 = () => { if (b && b.isConnected) { b.disabled = false; b.classList.remove('is-busy'); } };
+    return SF.api('POST', apiId() + '/premier-mail', { apercu: true }).then(r => {
+      rendre2();
+      if (SF.encore(g)) apercu({ i: 0, nom: p.etape }, { suivante: { i: 0, nom: p.etape }, envoi: r }, true);
+    }, e => { rendre2(); if (SF.encore(g)) refus(e); });
+  }
+  /**
+   * La fenêtre d'aperçu : « Valider l'étape » (ce que reçoit le dossier en arrivant à l'étape suivante), ou, `premierMail`
+   * vrai, le premier e-mail du suivi (l'étape 0, rien n'est validé).
+   */
+  function apercu(c, r, premierMail) {
     const d = S.v.dossier;
     const m = r.envoi && r.envoi.mail;
     const s = r.envoi && r.envoi.sms;
@@ -519,7 +549,7 @@
         + `<div id="ap-sms-ed" hidden><textarea id="ap-smstexte" rows="4" aria-label="Texte du SMS">${esc(s.texte)}</textarea></div>`
         + `<div class="sf-petit sf-mut" id="ap-sms-compte">${esc(compteSms(s.texte))}</div></section>`;
     };
-    const corps = suiv
+    const corps = premierMail ? `<div class="sf-ap">${blocMail()}${blocSms()}</div>` : suiv
       ? `<div class="sf-ap"><p class="sf-petit sf-mut sf-ap-suite">Le dossier passe à l’étape ${suiv.i + 1} · « ${esc(suiv.nom)} ».</p>${blocMail()}${blocSms()}</div>`
       : '<div class="sf-ap"><p class="sf-question">Dernière étape : le parcours sera clôturé (abouti). Rien n’est envoyé.</p></div>';
     // Une retouche = le texte diffère VRAIMENT du composé (la règle du serveur) : « ✎ Modifier » sans rien changer ne
@@ -538,23 +568,26 @@
       const corps2 = { etape: c.i, mail: avec && envoyerMail(f) && peutMail(f), sms: avec && envoyerSms(f) && peutSms(f) };
       if (corps2.mail && mailRetouche(f)) { corps2.objet = val(f, '#ap-objet'); corps2.texte = val(f, '#ap-texte'); }
       if (corps2.sms && smsRetouche(f)) corps2.smsTexte = val(f, '#ap-smstexte');
-      if (avec && !corps2.mail && !corps2.sms) { SF.toast('Rien ne peut partir : utilisez « Valider sans envoi ».', true); return; }
+      if (avec && !corps2.mail && !corps2.sms) { SF.toast(premierMail ? 'Rien ne peut partir.' : 'Rien ne peut partir : utilisez « Valider sans envoi ».', true); return; }
+      // Le premier e-mail : la route a ses propres noms (email, corps) et ne porte pas d'étape.
+      const chemin = premierMail ? '/premier-mail' : '/valider';
+      const envoye = premierMail ? { email: corps2.mail, sms: corps2.sms, objet: corps2.objet, corps: corps2.texte, smsTexte: corps2.smsTexte } : corps2;
       // Pendant l'envoi, aucun autre bouton de la fenêtre (ni « Annuler », ni l'autre validation).
       f.el.querySelectorAll('.modal__actions .btn').forEach(x => { x.disabled = true; });
       const gen = SF.gen();
-      return SF.api('POST', apiId() + '/valider', corps2).then(res => {
+      return SF.api('POST', apiId() + chemin, envoye).then(res => {
         f.fermer();
         if (!SF.encore(gen)) return;
         appliquer(res);
         entete();
         maj('frise', 'etape', 'fil');
-        bilan(res, corps2);
+        bilan(res, corps2, premierMail);
       }, e => { f.fermer(); refus(e); });
     };
-    const actions = suiv
+    const actions = premierMail ? [{ txt: 'Annuler', a: 'fermer' }, { txt: 'Envoyer', primaire: true, a: f => partir(f, true) }] : suiv
       ? [{ txt: 'Annuler', a: 'fermer' }, { txt: 'Valider sans envoi', a: f => partir(f, false) }, { txt: 'Valider et envoyer', primaire: true, a: f => partir(f, true) }]
       : [{ txt: 'Annuler', a: 'fermer' }, { txt: 'Valider l’étape', primaire: true, a: f => partir(f, false) }];
-    const f = SF.modale({ titre: `Valider « ${c.nom} »`, corps, large: true, actions });
+    const f = SF.modale({ titre: premierMail ? `Premier e-mail du suivi — « ${c.nom} »` : `Valider « ${c.nom} »`, corps, large: true, actions });
     // Les cases : cochées quand l'envoi est possible, grisées sinon (la raison en title).
     const caseMail = f.el.querySelector('#ap-mail');
     const caseSms = f.el.querySelector('#ap-sms');
@@ -612,14 +645,15 @@
     mail: { envoye: 'e-mail parti', echec: 'e-mail non parti (échec, dit au fil)', non_traduit: 'e-mail non parti : pas de version dans sa langue', manques: 'e-mail non parti : variables vides' },
     sms: { envoye: 'SMS parti', echec: 'SMS non parti (échec, dit au fil)', non_traduit: 'SMS non parti : pas de version dans sa langue', manques: 'SMS non parti : variables vides', fixe: 'SMS non parti : numéro fixe' },
   };
-  function bilan(r, demande) {
+  function bilan(r, demande, premierMail) {
     const e = r.envois || {};
     const parts = [];
     if (demande.mail && DIT.mail[e.mail]) parts.push(DIT.mail[e.mail]);
     if (demande.sms && DIT.sms[e.sms]) parts.push(DIT.sms[e.sms]);
     if (r.crm === false) parts.push('le CRM n’a pas suivi la clôture');
     const ko = (demande.mail && e.mail !== 'envoye') || (demande.sms && e.sms !== 'envoye') || r.crm === false;
-    SF.toast((r.dossier && r.dossier.statut === 'abouti' ? 'Parcours abouti' : 'Étape validée') + (parts.length ? ' — ' + parts.join(' · ') : '') + '.', ko);
+    const quoi = premierMail ? 'Premier e-mail du suivi' : r.dossier && r.dossier.statut === 'abouti' ? 'Parcours abouti' : 'Étape validée';
+    SF.toast(quoi + (parts.length ? ' — ' + parts.join(' · ') : '') + '.', ko);
   }
 
   /* --- le fil : écrire ------------------------------------------------------------------------------------------- */
@@ -747,11 +781,14 @@
       return Promise.all([lireCountdown(S), lireFormation(S)]).then(() => {
         if (!SF.encore(g)) return;
         rendre();
-        SF.ACT = { cocher, decocher, presence, resume, montant, depart, precedente, arreter, rouvrir, valider, compose, ecrire, envoyer, copier, acces, formateur,
+        SF.ACT = { cocher, decocher, presence, resume, montant, depart, precedente, arreter, rouvrir, valider, premier, compose, ecrire, envoyer, copier, acces, formateur,
           filTout: () => { S.filTout = true; maj('fil'); } };
         if (params.get('valider') === '1' && v.courante && v.dossier.statut === 'ouvert') {
           history.replaceState(history.state, '', '#dossier?id=' + id);
           valider(document.querySelector('[data-a="valider"]'));
+        } else if (params.get('premier') === '1' && v.premierMail && v.premierMail.aEnvoyer) {
+          history.replaceState(history.state, '', '#dossier?id=' + id);
+          premier(document.querySelector('[data-a="premier"]'));
         }
       });
     }, e => {

@@ -226,6 +226,7 @@ $v('reprise : paire VAPID écrite ensemble', ($GLOBALS['PORTAIL']['sf_vapid_priv
 $d = Db::rows('SELECT * FROM for_sf_dossiers');
 $c = $d[0] ?? [];
 $v('reprise : un seul dossier (Claire)', count($d) === 1 && ($c['nom'] ?? '') === 'Claire Test' && ($r['homonymes'] ?? null) === ['Marie Dupont']);
+$v('reprise : dossier repris, pas reçu par le passage de relais (recu_le NULL)', array_key_exists('recu_le', $c) && $c['recu_le'] === null);
 $v('reprise : étape, signature et identité', (int) $c['etape_idx'] === 1 && $c['signe_le'] === '2026-10-14' && $c['lang'] === 'nl' && $c['ville'] === 'Dour' && (int) $c['opp_id'] === 5 && $c['email'] === 'c@x.be' && $c['consultant'] === 'Loïc' && $c['statut'] === 'ouvert');
 $v('reprise : dates et cases ré-indexées', json_decode((string) $c['etape_dates'], true) === ['0' => '2026-11-20'] && json_decode((string) $c['jalons_etat'], true) === ['0' => ['k' => ['at' => '2026-11-20']]]);
 $dg = Db::rows('SELECT * FROM for_fmt_designations');
@@ -628,7 +629,7 @@ $v('routes : Trooper — tout /formation/suivi-franchise fermé', substr_count($
 $px = '/formation/suivi-franchise/integration';
 $cas = [['POST', "$px/dossiers", 1], ['GET', "$px/dossiers/42", 1], ['PUT', "$px/dossiers/42", 1], ['DELETE', "$px/dossiers/42", 1], ['GET', "$px/emplacement/5", 1],
     ['GET', "$px/guide/42", 1], ['GET', "$px/formateurs/42", 1], ['GET', '/formation/suivi-franchise/countdown', 0], ['POST', '/formation/suivi-franchise/countdown', 0],
-    ['GET', "$px/dossiers/42/x", 0], ['PUT', "$px/dossiers", 0], ['POST', "$px/dossiers/42", 0], ['DELETE', "$px/guide/42", 0], ['GET', "$px/dossiers/abc", 0], ['POST', "$px/passe", 1], ['GET', "$px/passe", 0], ['PUT', "$px/passe", 0], ['POST', "$px/passe/x", 0]];
+    ['GET', "$px/dossiers/42/x", 0], ['PUT', "$px/dossiers", 0], ['POST', "$px/dossiers/42", 0], ['DELETE', "$px/guide/42", 0], ['GET', "$px/dossiers/abc", 0], ['POST', "$px/passe", 1], ['GET', "$px/passe", 0], ['PUT', "$px/passe", 0], ['POST', "$px/passe/x", 0], ['GET', "$px/etat", 1], ['POST', "$px/etat", 0], ['GET', "$px/etat/x", 0]];
 $code = 'require ' . var_export(__DIR__ . '/../../shared/src/erp_cles.php', true) . '; foreach (json_decode($argv[1], true) as [$m, $p, $a]) echo (erpRouteIntegration($m, $p) ? 1 : 0) === $a ? "." : "X$m $p
 ";';
 exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' ' . escapeshellarg(json_encode($cas)) . ' 2>&1', $eo);
@@ -654,9 +655,14 @@ $d = Db::row('SELECT * FROM for_sf_dossiers WHERE cand_id = 42');
 $v('routes : dossier créé (etape 0, ouvert, signe_le), PIN, lien', ($r1['cree'] ?? null) === true && http_response_code() === 200 && $d !== null && (int) $d['etape_idx'] === 0
     && $d['statut'] === 'ouvert' && $d['signe_le'] === '2026-12-01' && (int) $d['id'] === $r1['id'] && preg_match('/^\d{6}$/', (string) $r1['pin']) === 1
     && $r1['lien'] === 'https://crm.test/app/#pin=' . $r1['pin'] && $r1['countdownId'] > 0, json_encode($r1));
+$v('routes : dossier reçu ⇒ recu_le posé (maintenant)', $d['recu_le'] !== null && abs(strtotime((string) $d['recu_le']) - (int) Db::row('SELECT UNIX_TIMESTAMP(NOW()) t')['t']) < 60, (string) $d['recu_le']);
 $cdn = Db::row('SELECT * FROM for_cdn_projets WHERE prospect = ?', ['Karim Benali']);
 $v('routes : countdown relié (emplacement, ouverture, langue)', $cdn !== null && (int) $cdn['opp_id'] === 5 && $cdn['ouverture'] === '2027-03-01' && $cdn['lang'] === 'nl' && (int) $cdn['id'] === $r1['countdownId']);
+Db::exec("UPDATE for_sf_dossiers SET recu_le = '2026-01-02 03:04:05' WHERE cand_id = 42");
 $r2 = sfRouteIntegration('POST', $I);
+$v('routes : rejeu ⇒ recu_le inchangé', Db::row('SELECT recu_le FROM for_sf_dossiers WHERE cand_id = 42')['recu_le'] === '2026-01-02 03:04:05');
+$vr = SuiviFranchise\sf_dossier_vue((int) $r1['id'], false);
+$v('routes : dossier reçu à l’étape 0, rien au fil ⇒ premier e-mail à envoyer', ($vr['premierMail']['aEnvoyer'] ?? null) === true, json_encode($vr['premierMail'] ?? null));
 $v('routes : rejeu (même candId) ⇒ même dossier, cree false, même PIN, un seul countdown',
     ($r2['cree'] ?? null) === false && $r2['id'] === $r1['id'] && $r2['pin'] === $r1['pin'] && $r2['countdownId'] === $r1['countdownId']
     && (int) Db::row("SELECT COUNT(*) n FROM for_sf_dossiers WHERE cand_id = 42")['n'] === 1 && (int) Db::row("SELECT COUNT(*) n FROM for_cdn_projets WHERE prospect = 'Karim Benali'")['n'] === 1);
@@ -691,6 +697,8 @@ $g = sfRouteIntegration('GET', $I . '/42');
 $nEt = (int) Db::row('SELECT COUNT(*) n FROM for_sf_etapes WHERE actif = 1')['n'];
 $v('routes : GET dossier ⇒ étape 0 « Montage financier », total, ouverture', ($g['etapeIdx'] ?? -1) === 0 && ($g['etapeNom'] ?? '') === 'Montage financier' && $g['etape'] === 1
     && $g['total'] === $nEt && $nEt > 0 && $g['ouverture'] === '2027-03-01' && is_int($g['joursRestants']) && $g['statut'] === 'ouvert' && $g['lien'] === $r1['lien'], json_encode($g));
+$v('routes : GET dossier ⇒ son id (celui du passage de relais, pour le lien #dossier?id= du CRM)', is_int($g['id'] ?? null) && $g['id'] === $r1['id']
+    && $g['id'] === (int) Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 42')['id'], json_encode($g));
 http_response_code(200); sfRouteIntegration('GET', $I . '/999');
 $v('routes : GET dossier inconnu ⇒ 404', http_response_code() === 404);
 // Les lectures du CRM
@@ -699,6 +707,13 @@ $em = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/emplacem
 $v('routes : GET emplacement ⇒ ouverture + countdownId', ($em['ouverture'] ?? null) === '2027-03-01' && ($em['countdownId'] ?? 0) === $r1['countdownId']);
 $gu = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/guide/42');
 $v('routes : GET guide ⇒ points, lien, PIN, ouverture', count($gu['points'] ?? []) > 0 && $gu['pin'] === $r1['pin'] && $gu['lien'] === $r1['lien'] && $gu['ouverture'] === '2027-03-01');
+$prG = Db::row('SELECT consultant, contact_email, contact_tel FROM for_cdn_projets WHERE id = ?', [$r1['countdownId']]);
+$v('routes : GET guide ⇒ le consultant du dossier {nom, email, telephone}', ($gu['consultant'] ?? null) === ['nom' => 'Pierre',
+    'email' => (string) ($prG['contact_email'] ?? ''), 'telephone' => (string) ($prG['contact_tel'] ?? '')] && (string) $prG['consultant'] === 'Pierre', json_encode([$gu['consultant'] ?? null, $prG]));
+Db::exec("UPDATE for_cdn_projets SET contact_email = 'pierre@atelierby.be', contact_tel = NULL WHERE id = ?", [$r1['countdownId']]);
+$gu2 = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/guide/42');
+$v('routes : GET guide ⇒ contact affiché du countdown, \'\' quand il manque', ($gu2['consultant'] ?? null) === ['nom' => 'Pierre', 'email' => 'pierre@atelierby.be', 'telephone' => ''], json_encode($gu2['consultant'] ?? null));
+Db::exec('UPDATE for_cdn_projets SET contact_email = ?, contact_tel = ? WHERE id = ?', [$prG['contact_email'], $prG['contact_tel'], $r1['countdownId']]);
 Db::exec("INSERT INTO for_fmt_designations (dossier_id, bloc, nom) VALUES (?, 3, 'Anne P.')", [$r1['id']]);
 $fo = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/formateurs/42');
 $v('routes : GET formateurs ⇒ {blocs:{3: nom}}', json_encode($fo) === '{"blocs":{"3":"Anne P."}}', json_encode($fo));
@@ -744,6 +759,33 @@ foreach (['for_fmt_designations', 'for_sf_fil'] as $t) { if ((int) Db::row("SELE
 $v('routes : DELETE efface le dossier et tout ce qui s\'y rattache', ($del['ok'] ?? false) === true && $reste === [] && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 42') === null, json_encode($reste));
 http_response_code(200); sfRouteIntegration('DELETE', $I . '/42');
 $v('routes : DELETE d\'un dossier inconnu ⇒ 404', http_response_code() === 404);
+// Effacement RGPD du CRM (?nom=) : une fiche sans dossier, mais avec des lignes rangées par son nom (formation ajoutée à la main, countdown).
+$nmS = 'Olga Sans Dossier';
+Db::exec("INSERT INTO for_cdn_projets (prospect, nom) VALUES (?, 'L’Atelier By Olga')", [$nmS]);
+$cdS = (int) Db::row('SELECT id FROM for_cdn_projets WHERE prospect = ?', [$nmS])['id'];
+Db::exec("INSERT INTO for_cdn_points (projet_id, titre) VALUES (?, 'Point Olga')", [$cdS]);
+Db::exec('INSERT INTO for_fmt_suivis (prospect, token, cree_le) VALUES (?, ?, NOW())', [$nmS, str_repeat('c', 32)]);
+Db::exec("INSERT INTO for_fmt_validations (prospect, bloc, formateur, valide_le) VALUES (?, 2, 'Anne P.', NOW())", [$nmS]);
+Db::exec('INSERT INTO for_exam_ouverture (prospect, ouvert_le) VALUES (?, NOW())', [$nmS]);
+$resteS = static function () use ($nmS, $cdS): array {
+    $r = [];
+    foreach (SuiviFranchise\SF_TABLES_PAR_NOM as [$t, $col]) { if ((int) Db::row("SELECT COUNT(*) n FROM $t WHERE $col = ?", [$nmS])['n'] > 0) { $r[] = $t; } }
+    if ((int) Db::row('SELECT COUNT(*) n FROM for_cdn_points WHERE projet_id = ?', [$cdS])['n'] > 0) { $r[] = 'for_cdn_points'; }
+    return $r;
+};
+http_response_code(200); unset($_GET['nom']);
+sfRouteIntegration('DELETE', $I . '/77');
+$v('routes : DELETE sans dossier ni ?nom= ⇒ 404, rien effacé', http_response_code() === 404 && count($resteS()) === 5, json_encode($resteS()));
+http_response_code(200); $_GET['nom'] = 'Claire Test';
+sfRouteIntegration('DELETE', $I . '/77');
+$v('routes : DELETE ?nom= d\'un nom porté par le dossier d\'une AUTRE fiche ⇒ 409 homonyme, rien effacé', http_response_code() === 409
+    && Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
+http_response_code(200); $_GET['nom'] = $nmS;
+$delS = sfRouteIntegration('DELETE', $I . '/77');
+unset($_GET['nom']);
+$v('routes : DELETE ?nom= sans dossier ⇒ {ok, sansDossier}, les lignes rangées par le nom et le countdown effacés', http_response_code() === 200
+    && $delS === ['ok' => true, 'sansDossier' => true] && $resteS() === [], json_encode([$delS, $resteS()]));
+$v('routes : DELETE ?nom= : les autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
 $v('routes : autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
 // Publiques
 http_response_code(200);
@@ -1400,6 +1442,115 @@ Db::exec('DELETE FROM for_sf_etape_fichiers');
 Db::exec('UPDATE for_sf_etapes SET mail_objet = NULL, mail_corps = NULL, sms_corps = NULL');
 unset($GLOBALS['IA_CONF'], $GLOBALS['REGL']['sf.guides_regles'], $GLOBALS['REGL']['sf.crm_public_url']);
 
+// --- Plan 4, Task 1 — l'état d'intégration (précontrôle du CRM) et le premier e-mail du suivi --------------------------------
+// une base d'avant le plan 4 (sans recu_le) reçoit la colonne
+Db::exec('ALTER TABLE for_sf_dossiers DROP COLUMN recu_le');
+ensureSuiviFranchise(true);
+$v('schéma : recu_le ajoutée à une base d’avant (DATETIME NULL)', (Db::rows("SHOW COLUMNS FROM for_sf_dossiers LIKE 'recu_le'")[0]['Null'] ?? '') === 'YES');
+ensureSuiviFranchise(true);
+$v('schéma : rejoué sans erreur, une seule colonne recu_le', count(Db::rows("SHOW COLUMNS FROM for_sf_dossiers LIKE 'recu_le'")) === 1);
+$ET = '/formation/suivi-franchise/integration/etat';
+$GLOBALS['JETON_OK'] = false; http_response_code(200);
+$r = sfRouteIntegration('GET', $ET);
+$v('état : sans jeton de service ⇒ 401', http_response_code() === 401 && isset($r['error'])); http_response_code(200);
+$GLOBALS['JETON_OK'] = true; $GLOBALS['REGL']['sf.crm_public_url'] = 'https://crm.test';
+$actifAvant = $GLOBALS['REGL']['sf.actif'] ?? null;
+SuiviFranchise\setting_put('actif', '0');
+$r = sfRouteIntegration('GET', $ET);
+$v('état : éteint ⇒ {actif: false, migration: true, crmUrl}', http_response_code() === 200 && $r === ['actif' => false, 'migration' => true, 'crmUrl' => 'https://crm.test'], json_encode($r));
+SuiviFranchise\setting_put('actif', '1');
+$r = sfRouteIntegration('GET', $ET);
+$v('état : allumé ⇒ actif true', http_response_code() === 200 && ($r['actif'] ?? null) === true && ($r['migration'] ?? null) === true, json_encode($r));
+sfRouteIntegration('POST', $ET);
+$v('état : POST ⇒ 404', http_response_code() === 404); http_response_code(200);
+if ($actifAvant === null) { unset($GLOBALS['REGL']['sf.actif']); } else { $GLOBALS['REGL']['sf.actif'] = $actifAvant; }
+// le premier e-mail du suivi : la composition de l'étape 0, envoyée une seule fois
+$GLOBALS['IA_CONF'] = false; $GLOBALS['IA_IN'] = null;
+$GLOBALS['CRM_APPELS'] = []; $GLOBALS['SF_CRM_FAUX'] = static function (string $m, string $res, ?array $c) { $GLOBALS['CRM_APPELS'][] = [$m, $res, $c]; return ['ok' => true]; };
+$GLOBALS['SMS'] = []; $GLOBALS['SMS_REP'] = ['ok' => true, 'a' => '+32470112233', 'erreur' => null, 'via' => 'smsapi', 'id' => 'S91']; Smtp::$ok = true;
+$nom0 = (string) Db::row('SELECT nom FROM for_sf_etapes WHERE position = 0')['nom'];
+Db::exec('UPDATE for_sf_etapes SET mail_objet = ?, mail_corps = ?, sms_corps = ? WHERE position = 0', ['Bienvenue dans le suivi', "Bonjour {prenom},\n\nBienvenue.", 'Bonjour {prenom}, bienvenue.']);
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, statut, etape_idx, signe_le) VALUES (601, 'Lucie Premier', 'lucie@x.be', '0470 11 22 33', 'fr', 'Mons', 'ouvert', 0, ?)", [$auj1]);  // reçu : recu_le posé plus bas
+$idLu = (int) Db::pdo()->lastInsertId();
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, statut, etape_idx, signe_le) VALUES (602, 'Lotte Eerste', 'lotte@x.be', '0470 44 55 66', 'nl', 'Gent', 'ouvert', 0, ?)", [$auj1]);
+$idLo = (int) Db::pdo()->lastInsertId();
+Db::exec('UPDATE for_sf_dossiers SET recu_le = NOW() WHERE id IN (?, ?)', [$idLu, $idLo]);
+// un dossier repris (reprise unique, recu_le NULL) à l'étape 0, rien au fil : l'e-mail de son étape est parti du CRM
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, statut, etape_idx, etape_dates, jalons_etat, signe_le) VALUES (604, 'Rémi Repris', 'remi@x.be', '0470 77 88 99', 'fr', 'Liège', 'ouvert', 0, NULL, NULL, ?)", [$auj1]);
+$idRe = (int) Db::pdo()->lastInsertId();
+$ul = '/formation/suivi-franchise/dossiers/' . $idLu;
+$ulo = '/formation/suivi-franchise/dossiers/' . $idLo;
+$nEnv0 = count(Smtp::$envoyes) + count($GLOBALS['SMS']);
+$nEnv = static fn (): int => count(Smtp::$envoyes) + count($GLOBALS['SMS']) - $nEnv0;
+$filLu = static fn (): array => Db::rows('SELECT canal, statut, sens, etape_idx, tags, objet FROM for_sf_fil WHERE dossier_id = ? ORDER BY id', [$idLu]);
+$vre = sfRoute('GET', "/formation/suivi-franchise/dossiers/$idRe");
+$GLOBALS['CORPS'] = ['email' => true]; $rre = sfRoute('POST', "/formation/suivi-franchise/dossiers/$idRe/premier-mail");
+$v('premier : dossier repris (recu_le NULL) ⇒ pas de carte, 409 premier_deja, rien parti', ($vre['premierMail']['aEnvoyer'] ?? null) === false && http_response_code() === 409
+    && ($rre['error'] ?? '') === 'premier_deja' && $nEnv() === 0, json_encode([$vre['premierMail'] ?? null, $rre]));
+$GLOBALS['CORPS'] = ['apercu' => true]; sfRoute('POST', "/formation/suivi-franchise/dossiers/$idRe/premier-mail");
+$v('premier : dossier repris ⇒ l’aperçu aussi 409', http_response_code() === 409); http_response_code(200);
+$vu = sfRoute('GET', $ul);
+$v('premier : la vue dit « à envoyer » et nomme l’étape 0', ($vu['premierMail'] ?? null) === ['aEnvoyer' => true, 'etape' => $nom0], json_encode($vu['premierMail'] ?? null));
+$GLOBALS['CORPS'] = ['apercu' => true]; $r = sfRoute('POST', "$ul/premier-mail");
+$v('premier : aperçu = la composition de l’étape 0, en français, rien parti ni au fil', http_response_code() === 200 && ($r['mail']['objet'] ?? '') === 'Bienvenue dans le suivi'
+    && str_starts_with((string) ($r['mail']['texte'] ?? ''), 'Bonjour Lucie,') && $r['mail']['lang'] === 'fr' && $r['mail']['traduit'] === true && $r['sms']['texte'] === 'Bonjour Lucie, bienvenue.'
+    && $nEnv() === 0 && $filLu() === [], json_encode($r));
+SuiviFranchise\tr_store(Db::pdo(), 'Bienvenue dans le suivi', 'nl', 'Welkom in de opvolging', 'manuel');
+SuiviFranchise\tr_store(Db::pdo(), "Bonjour {prenom},\n\nBienvenue.", 'nl', "Beste {prenom},\n\nWelkom.", 'manuel');
+$GLOBALS['CORPS'] = ['apercu' => true]; $r = sfRoute('POST', "$ulo/premier-mail");
+$v('premier : aperçu dans la langue du dossier (néerlandais)', ($r['mail']['objet'] ?? '') === 'Welkom in de opvolging' && str_starts_with((string) $r['mail']['texte'], 'Beste Lotte,')
+    && $r['mail']['lang'] === 'nl' && $r['mail']['traduit'] === true && $r['sms']['traduit'] === false, json_encode($r));
+Db::exec('DELETE FROM for_sf_traductions WHERE h IN (?, ?)', [SuiviFranchise\tr_hash('Bienvenue dans le suivi'), SuiviFranchise\tr_hash("Bonjour {prenom},\n\nBienvenue.")]);
+$GLOBALS['CORPS'] = []; sfRoute('POST', "$ul/premier-mail");
+$v('premier : ni e-mail ni SMS demandé ⇒ 422 canal, rien parti', http_response_code() === 422 && $nEnv() === 0); http_response_code(200);
+// un échec du serveur d'e-mail : dit au fil, et le premier e-mail reste à envoyer
+Smtp::$ok = false;
+$GLOBALS['CORPS'] = ['email' => true]; $r = sfRoute('POST', "$ul/premier-mail");
+$v('premier : échec du serveur d’e-mail ⇒ echec, au fil, encore à envoyer', ($r['envois']['mail'] ?? '') === 'echec' && ($r['premierMail']['aEnvoyer'] ?? null) === true
+    && array_column($filLu(), 'statut') === ['echec'] && $nEnv() === 1, json_encode($r['envois'] ?? $r));
+Smtp::$ok = true;
+$GLOBALS['CRM_APPELS'] = [];
+$GLOBALS['CORPS'] = ['email' => true]; $r = sfRoute('POST', "$ul/premier-mail");
+$fl = $filLu();
+$mL = end(Smtp::$envoyes);
+$v('premier : e-mail parti, au fil (étape 0, e-mail, sortant, étiquette de l’étape), le dossier reste à l’étape 0', http_response_code() === 200 && ($r['envois'] ?? null) === ['mail' => 'envoye', 'sms' => 'non']
+    && ($r['dossier']['etapeIdx'] ?? -1) === 0 && $mL['a'] === 'lucie@x.be' && $mL['s'] === 'Bienvenue dans le suivi' && $nEnv() === 2
+    && count($fl) === 2 && $fl[1]['canal'] === 'email' && $fl[1]['statut'] === 'envoye' && $fl[1]['sens'] === 'sortant' && (int) $fl[1]['etape_idx'] === 0 && $fl[1]['tags'] === $nom0
+    && (int) Db::row('SELECT etape_idx FROM for_sf_dossiers WHERE id = ?', [$idLu])['etape_idx'] === 0, json_encode([$r['envois'] ?? $r, $fl]));
+$v('premier : la vue ne le propose plus ; le CRM a reçu la trace', ($r['premierMail'] ?? null) === ['aEnvoyer' => false, 'etape' => $nom0]
+    && count(array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[1] === 'fil' && $x[2]['canal'] === 'email' && $x[2]['statut'] === 'envoye')) === 1);
+$GLOBALS['CORPS'] = ['email' => true]; $r = sfRoute('POST', "$ul/premier-mail");
+$v('premier : un second envoi ⇒ 409 premier_deja, rien de plus', http_response_code() === 409 && ($r['error'] ?? '') === 'premier_deja' && $nEnv() === 2 && count($filLu()) === 2); http_response_code(200);
+$GLOBALS['CORPS'] = ['apercu' => true]; $r = sfRoute('POST', "$ul/premier-mail");
+$v('premier : l’aperçu aussi ⇒ 409 premier_deja', http_response_code() === 409 && ($r['error'] ?? '') === 'premier_deja'); http_response_code(200);
+// un e-mail non traduit ne part pas tel quel ; retouché (objet ET corps), il part ; le SMS aussi
+$GLOBALS['CORPS'] = ['email' => true, 'sms' => true]; $r = sfRoute('POST', "$ulo/premier-mail");
+$v('premier NL sans traduction : rien ne part, encore à envoyer', ($r['envois'] ?? null) === ['mail' => 'non_traduit', 'sms' => 'non_traduit'] && $r['premierMail']['aEnvoyer'] === true && $nEnv() === 2,
+    json_encode($r['envois'] ?? $r));
+$GLOBALS['CORPS'] = ['email' => true, 'sms' => true, 'objet' => 'Welkom', 'corps' => "Beste Lotte,\n\nWelkom.", 'smsTexte' => 'Beste Lotte, welkom.']; $r = sfRoute('POST', "$ulo/premier-mail");
+$mLo = end(Smtp::$envoyes);
+$v('premier NL retouché : e-mail et SMS partent tels quels, au fil d’étape 0', ($r['envois'] ?? null) === ['mail' => 'envoye', 'sms' => 'envoye'] && $mLo['s'] === 'Welkom'
+    && end($GLOBALS['SMS'])[1] === 'Beste Lotte, welkom.' && (int) Db::row('SELECT COUNT(*) n FROM for_sf_fil WHERE dossier_id = ? AND etape_idx = 0 AND statut = \'envoye\'', [$idLo])['n'] === 2
+    && $r['premierMail']['aEnvoyer'] === false, json_encode($r['envois'] ?? $r));
+// pas à l'étape 0 ⇒ deja ; arrêté ⇒ 409 arrete ; inconnu ⇒ 404
+Db::exec("INSERT INTO for_sf_dossiers (cand_id, nom, email, lang, statut, etape_idx, recu_le) VALUES (603, 'Paul Deux', 'paul@x.be', 'fr', 'ouvert', 1, NOW())");
+$idP = (int) Db::pdo()->lastInsertId();
+$GLOBALS['CORPS'] = ['email' => true]; $r = sfRoute('POST', "/formation/suivi-franchise/dossiers/$idP/premier-mail");
+$vp = sfRoute('GET', "/formation/suivi-franchise/dossiers/$idP");
+$v('premier : dossier à l’étape 1 ⇒ 409 premier_deja, la vue ne le propose pas', ($r['error'] ?? '') === 'premier_deja' && ($vp['premierMail']['aEnvoyer'] ?? null) === false && $nEnv() === 4, json_encode($r));
+http_response_code(200);
+Db::exec("UPDATE for_sf_dossiers SET statut = 'arrete', etape_idx = 0 WHERE id = ?", [$idP]);
+$GLOBALS['CORPS'] = ['email' => true]; $r = sfRoute('POST', "/formation/suivi-franchise/dossiers/$idP/premier-mail");
+$vp = sfRoute('GET', "/formation/suivi-franchise/dossiers/$idP");
+$v('premier : dossier arrêté ⇒ 409 arrete, la vue ne le propose pas', ($r['error'] ?? '') === 'arrete' && ($vp['premierMail']['aEnvoyer'] ?? null) === false); http_response_code(200);
+$GLOBALS['CORPS'] = ['email' => true]; sfRoute('POST', '/formation/suivi-franchise/dossiers/999999/premier-mail');
+$v('premier : dossier inconnu ⇒ 404', http_response_code() === 404); http_response_code(200);
+$v('premier : l’IA n’a jamais été appelée', $GLOBALS['IA_IN'] === null);
+foreach ([$idLu, $idLo, $idP, $idRe] as $x) { Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$x]); Db::exec('DELETE FROM for_sf_dossiers WHERE id = ?', [$x]); }
+Db::exec('UPDATE for_sf_etapes SET mail_objet = NULL, mail_corps = NULL, sms_corps = NULL WHERE position = 0');
+$GLOBALS['SF_CRM_FAUX'] = static fn () => null;
+unset($GLOBALS['IA_CONF'], $GLOBALS['REGL']['sf.crm_public_url']); $GLOBALS['CORPS'] = null;
+
 // --- Task 4 — le fil des échanges ---------------------------------------------------------------------------------------------
 $mien = static fn (array $r): array => array_values(array_filter($r['fil'], fn ($l) => $l['source'] === 'cockpit'))[0];   // la ligne la plus récente du cockpit (celle du CRM est datée 2099)
 Db::exec('DELETE FROM for_sf_fil WHERE dossier_id = ?', [$idKarim]);
@@ -1725,6 +1876,8 @@ $GLOBALS['ACCES_MODE'] = 'ouvert'; $GLOBALS['REGL']['sf.actif'] = '1'; $_COOKIE[
 $rm = sfRoute('GET', '/formation/suivi-franchise/countdown');
 $c1m = http_response_code(); http_response_code(200);
 $GLOBALS['JETON_OK'] = true; $rm2 = sfRouteIntegration('GET', $I . '/42'); $c2m = http_response_code(); http_response_code(200);
+$rmE = sfRouteIntegration('GET', '/formation/suivi-franchise/integration/etat'); $c4m = http_response_code(); http_response_code(200);
+$v('attente : l’état d’intégration répond quand même (migration false)', $c4m === 200 && ($rmE['migration'] ?? null) === false && ($rmE['actif'] ?? null) === true, json_encode($rmE));
 $rm3 = sfRoutePublique('GET', '/formation/suivi-franchise/formation-app/vue'); $c3m = http_response_code(); http_response_code(200);
 $v('attente : session, intégration et publiques ⇒ 503 migration', $c1m === 503 && ($rm['error'] ?? '') === 'migration' && $c2m === 503 && ($rm2['error'] ?? '') === 'migration'
     && $c3m === 503 && ($rm3['error'] ?? '') === 'migration' && $type('for_cdn_projets') === '');

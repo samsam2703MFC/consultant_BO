@@ -11,7 +11,8 @@ declare(strict_types=1);
  *
  *   (sans option)   les migrations (008 comprise), l'installation du cockpit, les tables du suivi ; puis ce que le banc
  *                   avait semé est retiré et semé à nouveau : 4 étapes d'après la signature (e-mail et SMS ; une
- *                   annexe en français au montage financier), 3 dossiers (un arrêté), leurs countdowns, un fil, deux
+ *                   annexe en français au montage financier), 4 dossiers (un arrêté ; un tout juste passé, sans countdown,
+ *                   dont le premier e-mail du suivi est à envoyer), leurs countdowns, un fil, deux
  *                   formateurs, le bloc 1 de Camille validé (Candidats en formation) ; ses blocs 6 et 11 validés il
  *                   y a un an (Renouvellements : dépassés, dans les 30 jours, plus tard), son examen théorique ouvert
  *                   et raté deux fois sur un thème du banc (« BANC », deux questions validées : Examens théoriques),
@@ -259,10 +260,12 @@ foreach ($etapes as $i => [$nom, $jalons, $delai, $unite]) {
 $pdo->prepare('INSERT INTO for_sf_etape_fichiers (etape_id, nom, mime, lang, data) VALUES (?, ?, ?, ?, ?)')
     ->execute([$neuf['etapes'][0], 'Liste des pièces du dossier bancaire.pdf', 'application/pdf', 'fr', "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"]);
 
-// Trois dossiers : un au montage financier (ses deux cases cochées : l'étape se valide — l'aperçu des captures), un à la
-// journée test (délai de 7 jours qui court : l'étape est bloquée), un arrêté (à l'étape Formation).
-$dossier = $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif, cree_le)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+// Quatre dossiers : un au montage financier (ses deux cases cochées : l'étape se valide — l'aperçu des captures), un à la
+// journée test (délai de 7 jours qui court : l'étape est bloquée), un arrêté (à l'étape Formation), un tout juste passé par
+// le CRM (étape 0, rien au fil, pas encore de countdown : la carte « Premier e-mail du suivi »).
+// Tous reçus par le passage de relais (recu_le posé) : un dossier repris du CRM n'a pas la carte du premier e-mail.
+$dossier = $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, ville, consultant, signe_le, etape_idx, etape_dates, jalons_etat, statut, motif, cree_le, recu_le)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
 $dossiers = [
     [990001, 'Camille Banc', 'camille.banc@exemple.test', '+32 470 00 00 01', 'fr', 'Hannut', $jour(-58), 0, [],
         ['0' => ['bancoffre' => ['at' => $maintenant, 'par' => $par], 'bancstatuts' => ['at' => $maintenant, 'par' => $par]]], 'ouvert', null, 61],
@@ -270,6 +273,7 @@ $dossiers = [
         [], 'ouvert', null, 19],
     [990003, 'Léa Exemple', 'lea.exemple@exemple.test', '+32 470 00 00 03', 'fr', 'Dour', $jour(-90), 1, ['0' => $jour(-40)],
         [], 'arrete', 'Projet abandonné par le candidat', null],
+    [990004, 'Nora Nouvelle', 'nora.nouvelle@exemple.test', '+32 470 00 00 04', 'fr', 'Namur', $jour(-1), 0, [], [], 'ouvert', null, null],
 ];
 $projet = $pdo->prepare('INSERT INTO for_cdn_projets (prospect, nom, ouverture, consultant, created_by, pin, pin_le) VALUES (?, ?, ?, ?, ?, ?, ?)');
 $point = $pdo->prepare('INSERT INTO for_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, resp, statut, fait_le, fait_par) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');

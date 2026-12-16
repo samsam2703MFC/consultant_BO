@@ -91,7 +91,7 @@ function sf_dossier_recevoir_verrouille(array $c, int $candId, string $nom): arr
     if ($d === null) {
         if (sf_dossier($nom) !== null) { return ['code' => 409, 'error' => 'homonyme']; }   // tout se range par le NOM : jamais deux dossiers du même nom
         try {
-            $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, statut) VALUES (?,?,?,?,?,?,?,?,?,0,\'ouvert\')')
+            $pdo->prepare('INSERT INTO for_sf_dossiers (cand_id, nom, email, telephone, lang, opp_id, ville, consultant, signe_le, etape_idx, statut, recu_le) VALUES (?,?,?,?,?,?,?,?,?,0,\'ouvert\',NOW())')
                 ->execute([$candId, mb_substr($nom, 0, 160), mb_substr(trim((string) ($c['email'] ?? '')), 0, 190) ?: null,
                     mb_substr(trim((string) ($c['telephone'] ?? '')), 0, 60) ?: null, $lang, $oppId, mb_substr(trim((string) ($c['ville'] ?? '')), 0, 120) ?: null,
                     $consultant ?: null, sf_date_ok($c['signeLe'] ?? null) ?? cdn_auj()]);
@@ -133,7 +133,7 @@ function sf_dossier_recevoir_verrouille(array $c, int $candId, string $nom): arr
     return ['id' => (int) $d['id'], 'cree' => $cree, 'pin' => (string) $cd['pin'], 'lien' => cdn_lien_direct((string) $cd['pin']), 'countdownId' => (int) $cd['id']];
 }
 
-/** {etape (n°, depuis 1), etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien}, ou null. */
+/** {id (le dossier, pour #dossier?id= du CRM), etape (n°, depuis 1), etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien}, ou null. */
 function sf_dossier_lire(int $candId): ?array
 {
     sf_schemas();
@@ -147,7 +147,7 @@ function sf_dossier_lire(int $candId): ?array
     if ($ouv) {
         $jours = (int) (new \DateTimeImmutable(cdn_auj()))->diff(new \DateTimeImmutable((string) $ouv))->format('%r%a');
     }
-    return ['etape' => $idx + 1, 'etapeNom' => $noms[$idx] ?? '', 'etapeIdx' => $idx, 'total' => count($noms), 'ouverture' => $ouv ?: null,
+    return ['id' => (int) $d['id'], 'etape' => $idx + 1, 'etapeNom' => $noms[$idx] ?? '', 'etapeIdx' => $idx, 'total' => count($noms), 'ouverture' => $ouv ?: null,
         'joursRestants' => $jours, 'statut' => (string) $d['statut'], 'lien' => $cd ? cdn_lien_direct((string) $cd['pin']) : ''];
 }
 
@@ -219,12 +219,22 @@ function sf_dossier_maj_ecrire(array $d, array $set, array $val, string $ancien,
     return ['ok' => true, 'id' => (int) $d['id']];
 }
 
-/** Efface le dossier et tout ce qui s'y rattache, en une transaction. */
-function sf_dossier_supprimer(int $candId): array
+/**
+ * Efface le dossier et tout ce qui s'y rattache, en une transaction.
+ * Sans dossier pour cette fiche, `$nom` donné (l'effacement RGPD du CRM, `?nom=`) : une fiche pas encore signée peut avoir
+ * des lignes rangées par son NOM (un suivi de formation ajouté à la main, un countdown) — elles sont effacées, et la
+ * réponse dit `sansDossier`. Un dossier d'une AUTRE fiche porte ce nom : 409 `homonyme`, rien n'est effacé. Sans `$nom` :
+ * 404 `introuvable`, comme avant.
+ */
+function sf_dossier_supprimer(int $candId, ?string $nom = null): array
 {
     sf_schemas();
     $d = sf_dossier_par_cand($candId);
-    if ($d === null) { return ['code' => 404, 'error' => 'introuvable']; }
+    if ($d === null) {
+        $nom = trim((string) $nom);
+        if ($nom === '') { return ['code' => 404, 'error' => 'introuvable']; }
+        return sf_par_nom_supprimer($candId, $nom);
+    }
     $pdo = db();
     $nom = (string) $d['nom']; $id = (int) $d['id'];
     $pdo->beginTransaction();
@@ -241,6 +251,24 @@ function sf_dossier_supprimer(int $candId): array
     return ['ok' => true];
 }
 
+/** sf_dossier_supprimer sans dossier : les lignes rangées sous `$nom` (countdown compris), si aucun dossier ne porte ce nom. */
+function sf_par_nom_supprimer(int $candId, string $nom): array
+{
+    $pdo = db();
+    $st = $pdo->prepare('SELECT COUNT(*) FROM for_sf_dossiers WHERE nom = ?');
+    $st->execute([$nom]);
+    if ((int) $st->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+    $pdo->beginTransaction();
+    try {
+        $cd = sf_countdown_de($nom);
+        if ($cd !== null) { cdn_projet_supprimer((int) $cd['id']); }
+        foreach (SF_TABLES_PAR_NOM as [$t, $col]) { $pdo->prepare("DELETE FROM $t WHERE $col = ?")->execute([$nom]); }
+        $pdo->commit();
+    } catch (\Throwable $e) { $pdo->rollBack(); throw $e; }
+    audit_log('dossier_efface', 'dossier', $nom, ['cand' => $candId, 'sansDossier' => true]);
+    return ['ok' => true, 'sansDossier' => true];
+}
+
 /** Réseau : l'ouverture et le countdown de l'emplacement (le plus récent dossier non archivé). */
 function sf_emplacement_lire(int $oppId): array
 {
@@ -251,7 +279,11 @@ function sf_emplacement_lire(int $oppId): array
     return ['ouverture' => $r ? ($r['ouverture'] ?: null) : null, 'countdownId' => $r ? (int) $r['id'] : null];
 }
 
-/** Guide pré-ouverture du CRM : les points du countdown du dossier (sans les « pas nécessaire »), le lien et le PIN. */
+/**
+ * Guide pré-ouverture du CRM : les points du countdown du dossier (sans les « pas nécessaire »), le lien, le PIN,
+ * l'ouverture et le consultant du dossier ({nom, email, telephone} : le consultant du countdown et son contact affiché,
+ * '' quand il manque) — la ligne « Votre consultant » du guide imprimé.
+ */
 function sf_guide_lire(int $candId): ?array
 {
     sf_schemas();
@@ -260,7 +292,8 @@ function sf_guide_lire(int $candId): ?array
     $o = $cd ? cdn_projet_out((int) $cd['id']) : null;
     if ($o === null) { return null; }
     return ['points' => array_values(array_filter($o['points'], static fn ($p) => ($p['statut'] ?? '') !== 'na')),
-        'lien' => (string) $o['lienDirect'], 'pin' => (string) $o['pin'], 'ouverture' => $o['projet']['ouverture']];
+        'lien' => (string) $o['lienDirect'], 'pin' => (string) $o['pin'], 'ouverture' => $o['projet']['ouverture'],
+        'consultant' => ['nom' => (string) $o['projet']['consultant'], 'email' => (string) $o['projet']['contactEmail'], 'telephone' => (string) $o['projet']['contactTel']]];
 }
 
 /** Guide des formations du CRM : le formateur désigné de chaque bloc du dossier. */
