@@ -452,13 +452,13 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
         if (function_exists('connexionFermeture') && connexionFermeture() && !accesRouteFranchise($path, $method)) {
             $id = accesIdentite();
             if (($id['role'] ?? '') !== 'siege') { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous avec votre téléphone.']]; }
-            return accesRefusPortail($id, $path);
+            return accesRefusPortail($id, $path, $method);
         }
         return authEnabled() && !authOk() ? [401, ['error' => 'auth', 'setup' => authIsSetup()]] : null;
     }
     $id = accesIdentite();
     if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous : mot de passe du siège ou code du magasin.']]; }
-    if ($id['role'] === 'siege') { return accesRefusPortail($id, $path); }
+    if ($id['role'] === 'siege') { return accesRefusPortail($id, $path, $method); }
     if (!accesRouteFranchise($path, $method)) {
         return [403, ['error' => 'acces', 'message' => 'Cet écran est réservé au siège.']];
     }
@@ -477,14 +477,25 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
 }
 
 /** Un consultant connecté par téléphone n'ouvre que les portails cochés dans la matrice (Formation, Commercial, Pilotage). */
-function accesRefusPortail(array $id, string $path): ?array
+function accesRefusPortail(array $id, string $path, string $method = 'GET'): ?array
 {
     if (($id['source'] ?? '') !== 'telephone' || !function_exists('connexionPortailDe')) { return null; }
     $p = connexionPortailDe($path);
     $ps = (array) ($id['portails'] ?? []);
-    // Ouvertures lit les écrans pré-ouverture de Formation (référentiel, examens, formations) : la route reste « formation ».
-    return in_array($p, $ps, true) || ($p === 'formation' && in_array('ouvertures', $ps, true)) ? null
-        : [403, ['error' => 'portail', 'portail' => $p, 'message' => 'Vous n’avez pas accès à ce portail.']];
+    if (in_array($p, $ps, true)) { return null; }
+    // Ouvertures (16/12/2026) se sert des écrans pré-ouverture de l'application de Formation : il lit tout /formation/,
+    // mais n'écrit que ce que ces écrans écrivent (référentiel, examens, compétences) — ni le manuel, ni les SOP, ni les
+    // tablettes, ni la médiathèque, ni les imports du référentiel, qui restent à Formation.
+    if ($p === 'formation' && in_array('ouvertures', $ps, true)
+        && (in_array(strtoupper($method), ['GET', 'HEAD'], true) || accesEcritureOuvertures($path))) { return null; }
+    return [403, ['error' => 'portail', 'portail' => $p, 'message' => 'Vous n’avez pas accès à ce portail.']];
+}
+
+/** Les écritures de /formation/ permises au portail Ouvertures : celles des écrans pré-ouverture. */
+function accesEcritureOuvertures(string $path): bool
+{
+    if (preg_match('#^/formation/ref/importer#', $path)) { return false; }
+    return preg_match('#^/formation/(ref|examens|competences?)(/|$)#', $path) === 1;
 }
 
 /**

@@ -293,6 +293,15 @@ verifier('Ouvertures seul : lit le référentiel de Formation', accesRefusPortai
 verifier('Ouvertures seul : lit les examens', accesRefusPortail(connexionIdentite(), '/formation/examens/banque'), null);
 verifier('Ouvertures seul : le suivi', accesRefusPortail(connexionIdentite(), '/formation/suivi-franchise/dossiers'), null);
 verifier('Ouvertures seul : Pilotage refusé', accesRefusPortail(connexionIdentite(), '/settings')[0] ?? null, 403);
+// Les écritures : seulement celles des écrans pré-ouverture (référentiel, examens, compétences), jamais le manuel ni les tablettes.
+verifier('Ouvertures seul : lit les SOP', accesRefusPortail(connexionIdentite(), '/formation/sop/liste', 'GET'), null);
+verifier('Ouvertures seul : écrit la phase d’une formation', accesRefusPortail(connexionIdentite(), '/formation/ref/formations/FO-01', 'PUT'), null);
+verifier('Ouvertures seul : écrit une question d’examen', accesRefusPortail(connexionIdentite(), '/formation/examens/questions/3', 'PATCH'), null);
+verifier('Ouvertures seul : écrit une compétence', accesRefusPortail(connexionIdentite(), '/formation/competences/12', 'POST'), null);
+verifier('Ouvertures seul : n’écrit pas une SOP', accesRefusPortail(connexionIdentite(), '/formation/sop/fiche/7', 'PUT')[0] ?? null, 403);
+verifier('Ouvertures seul : n’écrit pas les tablettes', accesRefusPortail(connexionIdentite(), '/formation/tablettes/2', 'DELETE')[0] ?? null, 403);
+verifier('Ouvertures seul : n’importe pas le référentiel', accesRefusPortail(connexionIdentite(), '/formation/ref/importer-panel', 'POST')[0] ?? null, 403);
+verifier('Ouvertures seul : le suivi, en écriture', accesRefusPortail(connexionIdentite(), '/formation/suivi-franchise/dossiers/3', 'PUT'), null);
 $_COOKIE = [];
 erpc_session_ouvrir($pdo, $fanny['id'], $finO);
 $r = accesRefusPortail(connexionIdentite(), '/formation/suivi-franchise/dossiers');

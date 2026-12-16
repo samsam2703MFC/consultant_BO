@@ -62,4 +62,11 @@ ok('ordre du menu', () => {
 });
 ok('chaque entrée : sf ou fo', () => { for (const e of entrees) { assert.ok(!!e.sf !== !!e.fo, e.libelle); } });
 
+// Les liens d'un écran de Formation vers la formation initiale mènent à une phase d'Ouvertures, jamais à « #/rfformations »
+// seul (dans Formation, il ne montre que la formation continue).
+ok('formation initiale : lien vers une phase', () => {
+  const c = fs.readFileSync(path.join(racine, 'formation/public/formation/continue.js'), 'utf8');
+  assert.ok(!/href="#\/rfformations"/.test(c), 'continue.js : #/rfformations sans phase');
+});
+
 console.log('OK — portail Ouvertures (' + n + ' vérifications)');
