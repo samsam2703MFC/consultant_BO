@@ -1,0 +1,421 @@
+<?php
+/**
+ * L'Assistant IA : le message du magasin, écrit par le community manager dans le cadre du réseau (16/12/2026).
+ *
+ * Sam : « je dois pouvoir donner au community manager le message à faire passer, et le community manager doit vérifier si
+ * c'est dans le cadre », « il faut permettre à Trooper d'écrire le message que le franchisé veut donner », puis « pas
+ * d'arbitrage, faire seulement tourner le moteur IA pour voir si le ton et le message vont contre le branding et la charte
+ * de communication du réseau », et « Valider et coder » (maquette docs/maquettes/cm-message-cadre, voies 1 et 4 ; la
+ * charte : marketing/docs/charte-communication.md).
+ *
+ * - L'agent dit lui-même qu'un message est à faire passer : le champ `message` de sa réponse (amSchema, community manager
+ *   seul ; ce que le franchisé veut dire, ses mots). L'écran reçoit `annonce: {message}` et le fait écrire aussitôt.
+ * - POST /assistant/magasin/annonce {shop, question, choix?: {a2: <rang de l'option>}} : la question GARDÉE du magasin
+ *   (panel_aia_question) est relue ici — aucun texte ne vient du navigateur, un choix n'est que le rang d'une option gardée.
+ *   1. Le cadre, lu au Marketing (`POST /integration/franchise/annonces`, étape `cadre`, de serveur à serveur) : les
+ *      promotions de TF Buddy, le catalogue, les campagnes du réseau, la fiche du magasin, les langues de la Page, « Avec
+ *      Trooper » ouvert ou non (fermé : 403, rien ne part chez Troop).
+ *   2. Troop relit le message contre ce cadre et écrit le post (op `annonce` de trooper/public/trooper/api/boutique.php) :
+ *      pour chaque chose dite, ok, « chez nous » (un rendez-vous du magasin), à choisir (2 ou 3 options) ou hors du cadre.
+ *      Au budget IA du mois de la boutique ; épuisé : 402.
+ *   3. Le texte complet passe la CHARTE DU RÉSEAU, par le moteur de Brand Guard (`bgControler(…, mecanique: false)`,
+ *      marketing/src/brand_guard.php) : conforme, le post peut se programmer ; à corriger, Troop le réécrit UNE fois avec
+ *      les écarts, puis il est relu ; encore hors charte, ou bloquant : il ne se programme pas et le franchisé lit la raison.
+ *      Sans moteur (clé Anthropic absente ou en panne) : « pas relu », rien ne se programme. Personne au siège n'arbitre ;
+ *      chaque verdict est gardé avec la version de la charte (Brand Guard › Contrôles, source « avant »). Les relectures de
+ *      la charte sont payées par la clé du cockpit, pas au budget du magasin.
+ *   4. L'aperçu du visuel, dessiné par le Marketing (étape `apercu` : le produit et la promotion relus, le modèle du réseau).
+ *      Sans produit : pas de visuel, donc pas de post (dit).
+ *   L'annonce est gardée avec la question (colonnes `annonce`, `annonce_le`, ajoutées au premier appel) : une seconde demande
+ *   la rend sans repayer. Réservée pendant l'écriture (`annonce_res`, AGN_RESERVE secondes).
+ * - POST /assistant/magasin/annonce/programmer {shop, question, jour} : LE CLIC DU FRANCHISÉ — l'agent ne programme jamais
+ *   seul. Rien ne part sans la charte « conforme » (409). Le Marketing (étape `programmer`, clé `annonce:<n° de la question>`)
+ *   relit tout, redessine le visuel et programme par « Avec Trooper » ; jamais deux posts pour une annonce. Gardé dans
+ *   `annonce_prog`, `annonce_prog_le` ; sans réponse : 504 « issue incertaine », la réservation reste six minutes.
+ */
+
+const AGN_RESERVE = 360;       // secondes : une écriture qui n'a pas répondu après six minutes est perdue
+const AGN_DELAI = 200;         // secondes laissées à Troop (trois essais au plus)
+const AGN_EN_COURS = '?';
+const AGN_MESSAGE_MAX = 800;
+const AGN_STATUTS = ['ok', 'magasin', 'choisir', 'hors'];
+
+/** Les nombres d'un texte (« 5,00 » → 5), pour comparer un message à la question du franchisé. */
+function agnNombres(string $t): array
+{
+    preg_match_all('/\d+(?:[.,]\d+)?/', $t, $m);
+    return array_values(array_unique(array_map(static fn ($x) => rtrim(rtrim(str_replace(',', '.', $x), '0'), '.') ?: '0', $m[0])));
+}
+
+/**
+ * Le message à faire passer, tel que le modèle l'a relevé (`message` de sa réponse) ; null s'il n'y en a pas. Un nombre que
+ * le franchisé n'a pas écrit dans sa question n'entre pas : le message est alors sa question elle-même.
+ */
+function agnMessage(mixed $reponse, string $question): ?string
+{
+    $m = is_array($reponse) && is_string($reponse['message'] ?? null) ? $reponse['message'] : '';
+    $m = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $m)), 0, AGN_MESSAGE_MAX);
+    if ($m === '') { return null; }
+    if (array_diff(agnNombres($m), agnNombres($question)) !== []) {
+        $q = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $question)), 0, AGN_MESSAGE_MAX);
+        return $q !== '' ? $q : null;
+    }
+    return $m;
+}
+
+/** Ce que l'écran reçoit dans la réponse d'une question : le message à écrire, pour le community manager seul. */
+function agnAnnonce(array $reponse, array $agent, string $question): ?array
+{
+    if (($agent['id'] ?? '') !== 'community-manager') { return null; }
+    $m = agnMessage($reponse, $question);
+    return $m !== null ? ['message' => $m] : null;
+}
+
+/** Les colonnes de l'annonce gardée, ajoutées à la table d'avant. */
+function agnTable(): void
+{
+    static $fait = false;
+    if ($fait) { return; }
+    aiaSchema();
+    if (Db::rows("SHOW COLUMNS FROM panel_aia_question LIKE 'annonce'") === []) {
+        Db::exec('ALTER TABLE panel_aia_question ADD COLUMN annonce MEDIUMTEXT NULL, ADD COLUMN annonce_le DATETIME NULL, ADD COLUMN annonce_res DATETIME NULL, ADD COLUMN annonce_prog TEXT NULL, ADD COLUMN annonce_prog_le DATETIME NULL');
+    }
+    $fait = true;
+}
+
+/** Une demande au Marketing, de serveur à serveur : [code, corps, parti] (agpAppel, src/assistant_posts.php). */
+function agnMarketing(): callable
+{
+    return static fn (string $methode, string $chemin, ?array $corps = null, int $delai = 25): array => agpAppel($methode, $chemin, $corps, $delai);
+}
+
+/** Le cadre lu au Marketing (liste blanche) ; null s'il est illisible. */
+function agnCadreVue(mixed $j): ?array
+{
+    if (!is_array($j) || !is_array($j['produits'] ?? null) || !is_array($j['promotions'] ?? null)) { return null; }
+    $s = static fn ($v, int $n) => mb_substr(trim(is_scalar($v) ? (string) $v : ''), 0, $n);
+    $promos = [];
+    foreach (array_slice($j['promotions'], 0, 30) as $p) {
+        if (!is_array($p) || $s($p['id'] ?? '', 20) === '') { continue; }
+        $promos[] = ['id' => $s($p['id'], 20), 'nom' => $s($p['nom'] ?? '', 160), 'libelle' => $s($p['libelle'] ?? '', 300), 'quand' => $s($p['quand'] ?? '', 300),
+            'mention' => $s($p['mention'] ?? '', 400), 'produits' => array_slice(array_map(static fn ($x) => mb_substr((string) $x, 0, 20), array_filter((array) ($p['produits'] ?? []), 'is_scalar')), 0, 40)];
+    }
+    $prods = [];
+    foreach (array_slice($j['produits'], 0, 60) as $p) {
+        if (!is_array($p) || $s($p['id'] ?? '', 20) === '') { continue; }
+        $prods[] = ['id' => $s($p['id'], 20), 'nom' => $s($p['nom'] ?? '', 160), 'prix' => $s($p['prix'] ?? '', 20)];
+    }
+    $camps = [];
+    foreach (array_slice((array) ($j['campagnes'] ?? []), 0, 12) as $c) {
+        // Le message de la campagne pour le community manager (voie 4) : ce qu'il faut dire, ce qu'il ne faut pas dire.
+        if (is_array($c) && $s($c['nom'] ?? '', 160) !== '') {
+            $camps[] = ['nom' => $s($c['nom'], 160), 'quand' => $s($c['quand'] ?? '', 200), 'dire' => $s($c['dire'] ?? '', 400), 'eviter' => $s($c['eviter'] ?? '', 400)];
+        }
+    }
+    $mg = is_array($j['magasin'] ?? null) ? $j['magasin'] : [];
+    return ['langues' => array_values(array_intersect(['nl', 'fr'], array_map('strval', (array) ($j['langues'] ?? ['fr'])))) ?: ['fr'],
+        'ouvert' => !empty($j['ouvert']), 'canaux' => ['fb' => !empty($j['canaux']['fb']), 'ig' => !empty($j['canaux']['ig'])],
+        'magasin' => ['nom' => $s($mg['nom'] ?? '', 160), 'adresse' => $s($mg['adresse'] ?? '', 300), 'heures' => $s($mg['heures'] ?? '', 300)],
+        'promotions' => $promos, 'produits' => $prods, 'campagnes' => $camps,
+        'lu' => ['promotions' => !empty($j['lu']['promotions'] ?? true), 'campagnes' => !empty($j['lu']['campagnes'] ?? true)]];
+}
+
+/** Ce que Troop a rendu (liste blanche, après la vérification de Troop) ; null s'il est illisible. */
+function agnTroopVue(mixed $j, array $langues): ?array
+{
+    if (!is_array($j) || !is_array($j['affirmations'] ?? null) || $j['affirmations'] === []) { return null; }
+    $s = static fn ($v, int $n) => mb_substr(trim(is_string($v) ? $v : ''), 0, $n);
+    $aff = [];
+    foreach (array_slice(array_values($j['affirmations']), 0, 8) as $i => $a) {
+        if (!is_array($a) || !in_array($a['statut'] ?? '', AGN_STATUTS, true)) { return null; }
+        $aff[] = ['cle' => 'a' . ($i + 1), 'dit' => $s($a['dit'] ?? '', 160), 'statut' => (string) $a['statut'], 'source' => $s($a['source'] ?? '', 300),
+            'options' => $a['statut'] === 'choisir' ? array_slice(array_values(array_filter(array_map(static fn ($o) => mb_substr(trim(is_string($o) ? $o : ''), 0, 80), (array) ($a['options'] ?? [])), 'strlen')), 0, 3) : []];
+    }
+    $textes = [];
+    foreach ($langues as $l) { $t = $s($j['textes'][$l] ?? '', 700); if ($t !== '') { $textes[$l] = $t; } }
+    $complet = !empty($j['complet']) && count($textes) === count($langues);
+    return ['phrase' => $s($j['phrase'] ?? '', 400), 'affirmations' => $aff, 'titre' => $s($j['titre'] ?? '', 60), 'bandeau' => $s($j['bandeau'] ?? '', 40),
+        'produit' => $s((string) ($j['produit'] ?? ''), 20), 'promotion' => $s((string) ($j['promotion'] ?? ''), 20), 'textes' => $complet ? $textes : [], 'complet' => $complet];
+}
+
+/** Le texte que la charte relit : le titre et le bandeau du visuel, puis le texte du post dans chaque langue. */
+function agnCharteTexte(array $a): string
+{
+    $L = ['fr' => 'Texte en français', 'nl' => 'Texte en néerlandais'];
+    $t = ['Titre du visuel : ' . $a['titre']];
+    if ($a['bandeau'] !== '') { $t[] = 'Bandeau du visuel : ' . $a['bandeau']; }
+    foreach ($a['textes'] as $l => $x) { $t[] = ($L[$l] ?? $l) . " :\n" . $x; }
+    return implode("\n\n", $t);
+}
+
+/**
+ * La relecture par la charte du réseau, par défaut : le moteur de Brand Guard, la charte seule (les faits sont vérifiés par
+ * Troop et le Marketing), le verdict gardé (Brand Guard › Contrôles, source « avant ») quand le moteur IA a lu.
+ */
+function agnCharteDefaut(): callable
+{
+    return static function (string $texte, string $boutique, int $sid): array {
+        if (!function_exists('bgControler')) { return ['statut' => 'conforme', 'score' => 0, 'ecarts' => [], 'message' => '', 'charteVersion' => '', 'moteur' => 'aucun', 'modele' => null, 'erreur' => 'Brand Guard absent']; }
+        $v = bgControler($texte, [], $boutique, [], false);
+        if (($v['moteur'] ?? '') === 'claude' && function_exists('bgEnregistrer')) {
+            try { bgEnregistrer($v, ['shopId' => $sid, 'boutique' => $boutique, 'source' => 'avant', 'texte' => $texte]); }
+            catch (Throwable $e) { error_log('assistant_annonce : verdict non gardé — ' . $e->getMessage()); }
+        }
+        return $v;
+    };
+}
+
+/** Un verdict de la charte, réduit à ce qui est gardé. Sans le moteur IA, le texte n'est « pas relu ». */
+function agnVerdict(array $v): array
+{
+    $relu = ($v['moteur'] ?? '') === 'claude';
+    $ecarts = [];
+    foreach (array_slice(is_array($v['ecarts'] ?? null) ? $v['ecarts'] : [], 0, 12) as $e) {
+        if (!is_array($e) || ($e['statut'] ?? 'ouvert') === 'ignore') { continue; }
+        $ecarts[] = ['regle' => mb_substr((string) ($e['regle'] ?? ''), 0, 60), 'libelle' => mb_substr((string) ($e['libelle'] ?? ''), 0, 160),
+            'gravite' => in_array($e['gravite'] ?? '', ['mineur', 'majeur', 'bloquant'], true) ? $e['gravite'] : 'mineur',
+            'constat' => mb_substr((string) ($e['constat'] ?? ''), 0, 400), 'correction' => mb_substr((string) ($e['correction'] ?? ''), 0, 400)];
+    }
+    return ['statut' => $relu ? (in_array($v['statut'] ?? '', ['conforme', 'a_corriger', 'bloque'], true) ? $v['statut'] : 'bloque') : 'non_relu',
+        'score' => (int) ($v['score'] ?? 0), 'message' => mb_substr(trim((string) ($v['message'] ?? '')), 0, 400), 'ecarts' => $relu ? $ecarts : [],
+        'version' => mb_substr((string) ($v['charteVersion'] ?? ''), 0, 40)];
+}
+
+/**
+ * La charte du réseau, avec une réécriture au plus : [verdict final, verdict du premier jet ou null, annonce (réécrite ou
+ * non), raison d'une réécriture manquée ('' sinon), budget de Troop de la réécriture ou null].
+ */
+function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appel, callable $charte): array
+{
+    $v1 = agnVerdict($charte(agnCharteTexte($a), $nom, $sid));
+    if ($v1['statut'] !== 'a_corriger') { return [$v1, null, $a, '', null]; }
+    try { [$code, $j] = $appel($corps + ['corriger' => ['textes' => $a['textes'], 'ecarts' => $v1['ecarts']]], AGN_DELAI); }
+    catch (Throwable $e) { [$code, $j] = [0, null]; }
+    $b = (int) $code === 200 ? agnTroopVue($j, $corps['langues']) : null;
+    if ($b === null || !$b['complet']) {
+        $raison = (int) $code === 402 ? 'Le budget IA du mois est épuisé : le texte n’a pas pu être réécrit.' : 'Le texte n’a pas pu être réécrit pour la charte.';
+        return [$v1, null, $a, $raison, null];
+    }
+    $v2 = agnVerdict($charte(agnCharteTexte($b), $nom, $sid));
+    return [$v2, $v1, $b, '', is_array($j) ? ($j['budget'] ?? null) : null];
+}
+
+/** Les lignes du tableau « Relu contre la charte » : chaque écart du premier jet et ce qu'il est devenu. */
+function agnCharteLignes(array $final, ?array $premier): array
+{
+    $L = [];
+    $restent = [];
+    foreach ($final['ecarts'] as $e) { $restent[$e['regle']] = $e; }
+    foreach ($premier !== null ? $premier['ecarts'] : [] as $e) {
+        $r = $restent[$e['regle']] ?? null;
+        $L[] = ['regle' => $e['regle'], 'libelle' => $e['libelle'], 'constat' => $e['constat'], 'issue' => $r === null ? 'reecrit' : $r['gravite'], 'correction' => $e['correction']];
+        unset($restent[$e['regle']]);
+    }
+    foreach ($restent as $e) { $L[] = ['regle' => $e['regle'], 'libelle' => $e['libelle'], 'constat' => $e['constat'], 'issue' => $e['gravite'], 'correction' => $e['correction']]; }
+    return $L;
+}
+
+/** L'annonce gardée (un JSON) ; null si rien n'est gardé. */
+function agnVue(mixed $s): ?array
+{
+    $j = is_string($s) && $s !== '' ? json_decode($s, true) : null;
+    return is_array($j) && is_array($j['affirmations'] ?? null) ? $j : null;
+}
+
+/** La programmation gardée ; null si rien n'est fait (vide, ou la réservation « ? »). */
+function agnProgVue(mixed $s): ?array
+{
+    $j = is_string($s) && $s !== AGN_EN_COURS ? json_decode($s, true) : null;
+    return is_array($j) && agpJour($j['jour'] ?? null) !== '' ? $j : null;
+}
+
+/** Le post peut-il se programmer ? '' si oui, sinon la raison dite au franchisé. */
+function agnPasProgrammable(array $a): string
+{
+    if (empty($a['complet'])) { return 'Choisissez d’abord ce qui reste à préciser.'; }
+    $st = $a['charte']['statut'] ?? '';
+    if ($st === 'non_relu') { return 'La charte du réseau n’a pas pu relire le texte pour l’instant : il ne se programme pas. Réessayez plus tard.'; }
+    if ($st === 'bloque') { return 'Hors de la charte du réseau sur un point bloquant : ce post ne part pas.'; }
+    if ($st === 'a_corriger') { return 'Encore hors de la charte du réseau après réécriture : ce post ne part pas. Dites-le autrement.'; }
+    if ($st !== 'conforme') { return 'La charte du réseau n’a pas relu ce texte.'; }
+    if (($a['produit'] ?? '') === '') { return 'Le post d’un message montre un produit : sans produit, il n’y a pas de visuel, donc pas de post.'; }
+    if (($a['image'] ?? '') === '') { return $a['apercuErreur'] ?? 'Le visuel n’a pas pu être dessiné.'; }
+    return '';
+}
+
+/** Les campagnes du magasin qui ont un message pour le community manager : le cadre du post (voie 4), dit à l'écran. */
+function agnCadreCampagnes(array $campagnes): array
+{
+    $out = [];
+    foreach ($campagnes as $c) {
+        if (is_array($c) && (($c['dire'] ?? '') !== '' || ($c['eviter'] ?? '') !== '')) {
+            $out[] = ['nom' => (string) $c['nom'], 'dire' => (string) ($c['dire'] ?? ''), 'eviter' => (string) ($c['eviter'] ?? '')];
+        }
+    }
+    return array_slice($out, 0, 3);
+}
+
+/** Ce que l'écran reçoit d'une annonce gardée. */
+function agnEcran(array $a, int $qid, ?array $prog = null): array
+{
+    $raison = agnPasProgrammable($a);
+    return ['question' => $qid, 'message' => $a['message'] ?? '', 'phrase' => $a['phrase'] ?? '', 'affirmations' => $a['affirmations'] ?? [],
+        'titre' => $a['titre'] ?? '', 'bandeau' => $a['bandeau'] ?? '', 'textes' => $a['textes'] ?? [], 'langues' => $a['langues'] ?? ['fr'],
+        'page' => $a['page'] ?? ['fr'], 'complet' => !empty($a['complet']), 'choix' => $a['choix'] ?? [], 'image' => $a['image'] ?? '',
+        'jour' => $a['jour'] ?? '', 'canaux' => $a['canaux'] ?? ['fb' => false, 'ig' => false], 'charte' => $a['charte'] ?? null,
+        'reecriture' => $a['reecriture'] ?? '', 'programmable' => $raison === '', 'raison' => $raison, 'programme' => $prog, 'cadre' => $a['cadre'] ?? []];
+}
+
+/**
+ * POST /assistant/magasin/annonce {shop, question, choix?} → {annonce, budget} ; {annonce, deja: true} si rien n'est à
+ * refaire. `$appel` (Troop), `$marketing` et `$charte` (tests) : à la place d'agtTroopAppel, d'agpAppel et de Brand Guard.
+ */
+function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = null, ?callable $charte = null): array
+{
+    $appel ??= 'agtTroopAppel';
+    $marketing ??= agnMarketing();
+    $charte ??= agnCharteDefaut();
+    $b = body();
+    $sid = agvEntier($b['shop'] ?? null); $qid = agvEntier($b['question'] ?? null);
+    if ($sid <= 0 || $qid <= 0) { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
+    try {
+        agnTable();
+        $q = Db::row('SELECT id, shop_id, coach, question, reponse, annonce, annonce_prog FROM panel_aia_question WHERE id = ? AND shop_id = ?', [$qid, $sid]);
+    } catch (Throwable $e) { error_log('assistant_annonce : ' . $e->getMessage()); http_response_code(503); return ['error' => 'La question n’a pas pu être relue. Réessayez.']; }
+    $message = $q !== null && ($q['coach'] ?? '') === agtCleGardee('community-manager') ? agnMessage(json_decode((string) ($q['reponse'] ?? ''), true), (string) ($q['question'] ?? '')) : null;
+    if ($message === null) { http_response_code(404); return ['error' => 'Aucun message à écrire pour cette question.']; }
+    $garde = agnVue($q['annonce'] ?? null);
+    $prog = agnProgVue($q['annonce_prog'] ?? null);
+
+    // Les choix : le rang d'une option GARDÉE, jamais un texte du navigateur.
+    $choixDemandes = is_array($b['choix'] ?? null) ? $b['choix'] : [];
+    if ($choixDemandes === []) {
+        if ($garde !== null) { return ['annonce' => agnEcran($garde, $qid, $prog), 'deja' => true]; }
+    } else {
+        if ($garde === null) { http_response_code(422); return ['error' => 'Rien à choisir pour cette question.']; }
+        if ($prog !== null || ($q['annonce_prog'] ?? null) === AGN_EN_COURS) { http_response_code(409); return ['error' => 'Ce post est déjà programmé : il ne change plus.']; }
+    }
+    $choix = is_array($garde['choix'] ?? null) ? $garde['choix'] : [];
+    foreach ($choixDemandes as $cle => $rang) {
+        $a = null;
+        foreach ($garde['affirmations'] ?? [] as $x) { if (($x['cle'] ?? '') === (string) $cle) { $a = $x; break; } }
+        $r = (is_int($rang) || (is_string($rang) && ctype_digit($rang))) ? (int) $rang : -1;
+        if ($a === null || ($a['statut'] ?? '') !== 'choisir' || !isset($a['options'][$r])) { http_response_code(422); return ['error' => 'Ce choix n’est pas l’une des options proposées.']; }
+        $choix[(string) $cle] = (string) $a['options'][$r];
+    }
+
+    // La réservation, avant tout appel : deux clics, deux onglets, une seule écriture payée.
+    $pris = Db::exec('UPDATE panel_aia_question SET annonce_res = NOW() WHERE id = ? AND shop_id = ? AND (annonce_res IS NULL OR annonce_res < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND)', [$qid, $sid]);
+    if ($pris !== 1) { http_response_code(409); return ['error' => 'Le community manager écrit déjà ce message : il arrive.', 'enCours' => true]; }
+    $liberer = static fn () => Db::exec('UPDATE panel_aia_question SET annonce_res = NULL WHERE id = ? AND shop_id = ?', [$qid, $sid]);
+    @set_time_limit(AGN_DELAI * 2 + 90);
+
+    try {
+        // 1. Le cadre, au Marketing.
+        [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'cadre', 'message' => $message], 40);
+        $cadre = $code === 200 ? agnCadreVue($j) : null;
+        if ($cadre === null) {
+            if ($code === 404 && $j === null) { http_response_code(502); return ['error' => 'Le Marketing ne sait pas encore lire le cadre d’un message (mise à jour à déployer).']; }
+            [$st, $c] = agpRefus($code === 200 ? 500 : $code, $j, $parti, false);
+            http_response_code($st); return $c;
+        }
+        if (!$cadre['ouvert']) { http_response_code(403); return ['error' => '« Avec Trooper » est fermé par le réseau : le message ne part pas en post.', 'ferme' => true]; }
+
+        // 2. Troop relit et écrit. Les langues de la Page, et le français pour relire.
+        $page = $cadre['langues'];
+        $langues = array_values(array_unique(array_merge($page, ['fr'])));
+        $bq = agtBoutique($sid);
+        $corps = ['op' => 'annonce', 'client' => AGT_CLIENT, 'boutique' => ['id' => $bq['id'], 'nom' => $bq['nom'], 'ville' => $bq['court']], 'langues' => $langues,
+            'message' => $message, 'faits' => ['promotions' => $cadre['promotions'], 'produits' => $cadre['produits'], 'campagnes' => $cadre['campagnes'], 'magasin' => $cadre['magasin']]]
+            + ($choix !== [] ? ['choix' => $choix] : []);
+        try { [$code, $j] = $appel($corps, AGN_DELAI); }
+        catch (Throwable $e) { [$code, $j] = [0, null]; }
+        $a = (int) $code === 200 ? agnTroopVue($j, $langues) : null;
+        if ($a === null) {
+            if ((int) $code === 402) { return agvRelais($sid, 402, $j, $appel, static fn (array $j): array => []); }
+            if ((int) $code === 0) { http_response_code(503); return ['error' => 'Le community manager n’a pas fini à temps : réessayez dans un instant.']; }
+            http_response_code(502);
+            $msg = trim((string) ($j['erreur'] ?? ''));
+            return ['error' => $msg !== '' && (int) $code === 502 ? $msg : 'Le message n’a pas pu être écrit. Réessayez.'];
+        }
+        $budget = $j['budget'] ?? null;
+        $etat = $a + ['message' => $message, 'langues' => $langues, 'page' => $page, 'choix' => $choix, 'canaux' => $cadre['canaux'],
+            'charte' => null, 'reecriture' => '', 'image' => '', 'jour' => '', 'apercuErreur' => '', 'cadre' => agnCadreCampagnes($cadre['campagnes'])];
+
+        if ($a['complet']) {
+            // 3. La charte du réseau, une réécriture au plus.
+            [$v, $v1, $a2, $raison, $b2] = agnCharte($a, $corps, $sid, $bq['nom'], $appel, $charte);
+            if ($v1 !== null) { $etat = array_merge($etat, array_intersect_key($a2, array_flip(['titre', 'bandeau', 'textes', 'produit', 'promotion']))); $budget = $b2 ?? $budget; }
+            $etat['reecriture'] = $raison;
+            $etat['charte'] = ['statut' => $v['statut'], 'score' => $v['score'], 'message' => $v['message'], 'version' => $v['version'],
+                'premier' => $v1 !== null ? $v1['statut'] : $v['statut'], 'reecrit' => $v1 !== null, 'lignes' => agnCharteLignes($v, $v1),
+                'regles' => function_exists('bgRegles') ? count(bgRegles()) : 0];
+            // 4. L'aperçu du visuel, par le Marketing.
+            if ($etat['produit'] !== '') {
+                [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'apercu', 'produit' => $etat['produit'],
+                    'promotion' => $etat['promotion']], 60);
+                $img = $code === 200 && is_array($j) && is_string($j['image'] ?? null) && str_starts_with($j['image'], 'data:image/') ? $j['image'] : '';
+                $etat['image'] = $img;
+                $etat['jour'] = $img !== '' ? agpJour($j['jour'] ?? null) : '';
+                if (is_array($j['canaux'] ?? null)) { $etat['canaux'] = ['fb' => !empty($j['canaux']['fb']), 'ig' => !empty($j['canaux']['ig'])]; }
+                if ($img === '') { $etat['apercuErreur'] = $code === 200 ? 'Le visuel n’a pas pu être dessiné.' : agpRefus($code, $j, $parti, false)[1]['error']; }
+                elseif (is_array($j['erreurs'] ?? null) && $j['erreurs'] !== []) { $etat['apercuErreur'] = mb_substr(implode(' ', array_map('strval', $j['erreurs'])), 0, 300); $etat['image'] = ''; }
+            }
+        }
+        Db::exec('UPDATE panel_aia_question SET annonce = ?, annonce_le = NOW() WHERE id = ? AND shop_id = ?', [json_encode($etat, JSON_UNESCAPED_UNICODE), $qid, $sid]);
+        if (function_exists('journalAdd')) {
+            journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (Community manager) : message écrit dans le cadre (question ' . $qid . ')'
+                . ($etat['charte'] !== null ? ' — charte : ' . $etat['charte']['statut'] . ($etat['charte']['reecrit'] ? ' après réécriture' : '') : ' — à préciser'));
+        }
+        return ['annonce' => agnEcran($etat, $qid), 'budget' => agtBudgetDe($budget)];
+    } finally {
+        $liberer();
+    }
+}
+
+/**
+ * POST /assistant/magasin/annonce/programmer {shop, question, jour} → {programme} ; {programme, deja: true}.
+ * Le clic du franchisé. `$marketing` (tests) : à la place d'agpAppel.
+ */
+function wr_assistant_annonce_programmer(?callable $marketing = null): array
+{
+    $marketing ??= agnMarketing();
+    $b = body();
+    $sid = agvEntier($b['shop'] ?? null); $qid = agvEntier($b['question'] ?? null); $jour = agpJour($b['jour'] ?? null);
+    if ($sid <= 0 || $qid <= 0) { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
+    if ($jour === '') { http_response_code(422); return ['error' => 'Choisissez un jour.']; }
+    try {
+        agnTable();
+        $q = Db::row('SELECT id, shop_id, annonce, annonce_prog FROM panel_aia_question WHERE id = ? AND shop_id = ?', [$qid, $sid]);
+    } catch (Throwable $e) { error_log('assistant_annonce : ' . $e->getMessage()); http_response_code(503); return ['error' => 'La question n’a pas pu être relue. Réessayez.']; }
+    $a = $q !== null ? agnVue($q['annonce'] ?? null) : null;
+    if ($a === null) { http_response_code(404); return ['error' => 'Aucun message écrit pour cette question.']; }
+    if (($prog = agnProgVue($q['annonce_prog'] ?? null)) !== null) { return ['programme' => $prog, 'deja' => true]; }
+    if (($raison = agnPasProgrammable($a)) !== '') { http_response_code(409); return ['error' => $raison]; }
+    $pris = Db::exec('UPDATE panel_aia_question SET annonce_prog = ?, annonce_prog_le = NOW() WHERE id = ? AND shop_id = ? AND (annonce_prog IS NULL OR annonce_prog = \'\' OR (annonce_prog = ? AND annonce_prog_le < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND))',
+        [AGN_EN_COURS, $qid, $sid, AGN_EN_COURS]);
+    if ($pris !== 1) {
+        http_response_code(409);
+        return ['error' => 'Ce post est déjà parti, ou son envoi est resté sans réponse : issue incertaine. Regardez le calendrier des Réseaux sociaux avant de recommencer.', 'incertain' => true];
+    }
+    $liberer = static fn () => Db::exec('UPDATE panel_aia_question SET annonce_prog = NULL, annonce_prog_le = NULL WHERE id = ? AND shop_id = ? AND annonce_prog = ?', [$qid, $sid, AGN_EN_COURS]);
+    [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'programmer', 'cle' => 'annonce:' . $qid, 'jour' => $jour,
+        'produit' => $a['produit'], 'promotion' => $a['promotion'], 'titre' => $a['titre'], 'texte' => array_intersect_key($a['textes'], array_flip($a['page'] ?? ['fr'])),
+        'charte' => ['statut' => $a['charte']['statut'], 'version' => $a['charte']['version']]], 60);
+    if ($code !== 200 || !is_array($j) || empty($j['ok']) || agpJour($j['jour'] ?? null) === '') {
+        [$st, $corps] = agpRefus($code === 200 ? 500 : $code, $j, $parti, true);
+        if ($st !== 504) { $liberer(); }   // un refus net libère ; une issue incertaine garde la réservation
+        http_response_code($st);
+        return $corps;
+    }
+    $sem = agpSemaines([$j['semaine'] ?? null]);
+    $prog = ['jour' => (string) $j['jour'], 'heure' => mb_substr((string) ($j['heure'] ?? ''), 0, 5), 'statut' => mb_substr((string) ($j['statut'] ?? ''), 0, 40),
+        'titre' => mb_substr((string) ($j['titre'] ?? ''), 0, 200), 'canaux' => ['fb' => !empty($j['canaux']['fb']), 'ig' => !empty($j['canaux']['ig'])],
+        'semaine' => $sem[0] ?? null, 'deja' => !empty($j['deja'])];
+    Db::exec('UPDATE panel_aia_question SET annonce_prog = ?, annonce_prog_le = NOW() WHERE id = ? AND shop_id = ?', [json_encode($prog, JSON_UNESCAPED_UNICODE), $qid, $sid]);
+    if (function_exists('journalAdd')) {
+        journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (Community manager) : message « ' . $a['titre'] . ' » ' . ($prog['deja'] ? 'déjà programmé' : 'programmé par le franchisé')
+            . ' — ' . $prog['jour'] . ' ' . $prog['heure'] . ' (' . $prog['statut'] . ', charte ' . $a['charte']['version'] . ')');
+    }
+    return ['programme' => $prog];
+}

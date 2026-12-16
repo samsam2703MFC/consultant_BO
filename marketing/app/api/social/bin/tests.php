@@ -31,6 +31,10 @@ $pdo = new PDO($dsn, getenv('SOCIAL_TEST_USER') ?: 'root', getenv('SOCIAL_TEST_P
 Db::use($pdo);
 
 $ok = 0; $ko = 0;
+/** Les promotions des essais (12/12/2026 : plus de cache des promotions, lues dans TF Buddy à chaque fois) : posées ici, lues par socPromotions. */
+function promosFixe(?array $c): void { $GLOBALS['socPromosFixe'] = $c; $GLOBALS['socPromosMemo'] = null; }
+function promosFixeLu(): ?array { return $GLOBALS['socPromosFixe'] ?? null; }
+
 function check(string $nom, bool $cond, string $detail = ''): void
 {
     global $ok, $ko;
@@ -322,8 +326,14 @@ Tfb::$transport = static function (string $m, string $url, array $h, ?string $bo
             19 => ['id' => 19, 'name' => 'Terminée', 'promotion_type' => 'BUY_X_GET_Y', 'status' => 'ACTIVE', 'valid_to' => '2020-01-01 00:00:00', 'shop_scope_type' => 'ALL_SHOPS',
                 'trigger' => ['quantity' => 1, 'product_ids' => [11]], 'reward' => ['quantity' => 1, 'product_ids' => [11], 'type' => 'FREE']],
         ];
-        if (!empty($mm[2])) { return isset($det[(int) $mm[2]]) ? [200, json_encode(['data' => $det[(int) $mm[2]]])] : [404, '{}']; }
-        $liste = match ($mm[1]) { 'bundles' => [15], 'buy-x-get-y' => [17, 18, 19, 15], default => [] };
+        // La page 2 de « X acheté → Y » (12/12/2026, les Cannelloni de Halle : une promotion au-delà de la première page).
+        $det[20] = ['id' => 20, 'name' => 'Cannelloni 2+1', 'promotion_type' => 'BUY_X_GET_Y', 'status' => 'ACTIVE', 'shop_scope_type' => 'SELECTED_SHOPS', 'shop_ids' => [4],
+            'trigger' => ['quantity' => 2, 'product_ids' => [2110006], 'products' => [['name' => 'Cannelloni - ricotta & épinards']]],
+            'reward' => ['quantity' => 1, 'product_ids' => [2110006], 'products' => [['name' => 'Cannelloni - ricotta & épinards']], 'type' => 'FREE']];
+        if (!empty($mm[2])) { $GLOBALS['tfbPromoFiches'] = ($GLOBALS['tfbPromoFiches'] ?? 0) + 1; return isset($det[(int) $mm[2]]) ? [200, json_encode(['data' => $det[(int) $mm[2]]])] : [404, '{}']; }
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $qp);
+        $page = (int) ($qp['page'] ?? 1);
+        $liste = match ($mm[1]) { 'bundles' => [15], 'buy-x-get-y' => $page === 1 ? [17, 18, 19, 15] : ($page === 2 ? [20] : []), default => [] };
         return [200, json_encode(['items' => array_map(static fn ($i) => array_intersect_key($det[$i], array_flip(['id', 'name', 'promotion_type', 'status'])), $liste), 'pagination' => ['page' => 1]])];
     }
     if ($p === '/api/v1/shops') { return [200, json_encode(['data' => [['id' => 4, 'name' => 'Halle', 'active' => true], ['id' => 5, 'name' => 'Wavre', 'active' => true]]])]; }
@@ -684,7 +694,9 @@ BoMarketing::$transport = static function (string $url) use (&$boAppels): array 
     if ($p === 'campaigns/1') {
         return [200, json_encode($GLOBALS['BO_CAMPAGNES'][0] + ['shops' => [['shop_id' => 10, 'local_budget_amount' => 200.0], ['shop_id' => 11, 'local_budget_amount' => 200.0], ['shop_id' => 12]],
             'levers' => [['label' => 'CA additionnel', 'target_value' => 1000, 'target_unit' => 'EUR']], 'channels' => [['label' => 'Meta Ads']],
-            'offer' => ['title' => 'Offre automne', 'mechanic_text' => '-20 % sur la gamme', 'items' => [['label' => 'Brioche croustillante']]]])];
+            'offer' => ['title' => 'Offre automne', 'mechanic_text' => '-20 % sur la gamme', 'items' => [['label' => 'Brioche croustillante']]],
+            // Le message pour le community manager des magasins (Marketing, migration 065).
+            'cm_say' => '  Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.  ', 'cm_avoid' => 'Pas de date de retrait promise ; pas « fait maison ».'])];
     }
     if ($p === 'campaigns/2') { return [200, json_encode($GLOBALS['BO_CAMPAGNES'][1] + ['shops' => [], 'levers' => [], 'offer' => null])]; }
     return [404, '{}'];
@@ -885,8 +897,9 @@ $fr = static function (string $m, string $path, array $body = [], array $get = [
 };
 unset($_COOKIE[SF_COOKIE]);
 [$code, $b] = $fr('GET', '/franchise/admin');
-check('modèles franchisé livrés (5, « Avec Trooper » et « La gamme »), règles par défaut : pas de validation du réseau (décision du 04/12/2026)', $code === 200 && count($b['templates']) === 7
+check('modèles franchisé livrés (5, « Avec Trooper », « La gamme » et l’événement du community manager), règles par défaut : pas de validation du réseau (décision du 04/12/2026)', $code === 200 && count($b['templates']) === 8
     && count(array_filter($b['templates'], static fn ($t) => !empty($t['trooper']))) === 1 && count(array_filter($b['templates'], static fn ($t) => !empty($t['gamme']))) === 1
+    && count(array_filter($b['templates'], static fn ($t) => !empty($t['evenementCm']) && !empty($t['validation']))) === 1
     && $b['rules']['quotaSemaine'] === 3 && $b['rules']['validation'] === 'jamais');
 // La décision du 04/12/2026 (« pas de validation réseau si fait par Trooper ou par modèle »), appliquée UNE fois aux règles
 // déjà enregistrées ; le franchiseur peut ensuite la rouvrir.
@@ -1268,7 +1281,8 @@ $abParSem = [];
 foreach ($abOuverts as $j) { if (!isset($abPris[$j])) { $abParSem[sfLundi($j)][] = $j; } }
 $abA = null; $abB = null; $abC = null;
 foreach ($abParSem as $l => $js) { if ($abA === null && count($js) >= 2 && ($abCal['calendrier']['places'][$l] ?? 0) >= 2) { [$abA, $abB] = $js; $abSemA = $l; } }
-foreach ($abParSem as $l => $js) { if ($abA !== null && $l !== $abSemA && ($abCal['calendrier']['places'][$l] ?? 0) >= 1) { $abC = $js[0]; break; } }
+// Une semaine APRÈS celle des deux premiers (12/12/2026 : un samedi, le seul jour ouvert de la semaine en cours, demain, passait avant eux).
+foreach ($abParSem as $l => $js) { if ($abA !== null && $l > $abSemA && ($abCal['calendrier']['places'][$l] ?? 0) >= 1) { $abC = $js[0]; break; } }
 check('trois jours ouverts pour l’essai (deux dans une semaine, un dans une autre)', $abA !== null && $abC !== null, json_encode([$abParSem, $abCal['calendrier']['places']]));
 $abHum = ['n' => 3, 'nom' => 'neutre', 'libelle' => 'neutre', 'ton' => '', 'mesure' => true];
 $abAppels = [];
@@ -1281,8 +1295,11 @@ $abRep = [200, ['humeur' => $abHum, 'portrait' => '<svg/>', 'phrase' => 'Voilà 
 TroopCm::$transport = static function (array $corps) use (&$abAppels, &$abRep): array { $abAppels[] = $corps; return $abRep; };
 [$code, $abP] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abC, $abA, $abB], 'idee' => 'les fêtes']);
 $abPr = $abP['propositions'] ?? [];
+// Triés par date : C est dans une autre semaine que A et B, avant ou après selon le jour où la recette tourne (le 12/12/2026,
+// un samedi, la semaine en cours n'avait plus que le dimanche : C venait avant).
+$abTries = [$abA, $abB, $abC]; sort($abTries);
 check('ses propositions : la demande part à Troop pour CETTE boutique (id, nom), les jours triés, l’idée', $code === 200 && ($abAppels[0]['op'] ?? '') === 'proposer'
-    && ($abAppels[0]['boutique']['id'] ?? '') === '4' && $abAppels[0]['demande']['jours'] === [$abA, $abB, $abC] && $abAppels[0]['demande']['idee'] === 'les fêtes', json_encode([$code, $abP['error'] ?? null]));
+    && ($abAppels[0]['boutique']['id'] ?? '') === '4' && $abAppels[0]['demande']['jours'] === $abTries && $abAppels[0]['demande']['idee'] === 'les fêtes', json_encode([$code, $abP['error'] ?? null, $abAppels[0]['demande']['jours'] ?? null, $abTries]));
 check('relues : un post par jour, le modèle à texte libre écarté ; la remise (70 %) et l’offre inventées tombent, au modèle sans promotion (11/12/2026)', count($abPr) === 3 && $abPr[1]['remise'] === null
     && $abPr[1]['modele'] === 'fp-produit' && $abPr[2]['modele'] === 'fp-produit' && $abPr[2]['offre'] === null && $abPr[0]['erreurs'] === [] && !str_contains(json_encode($abPr), 'texte libre à -70'), json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $abPr)));
 $abImg = (string) base64_decode(substr((string) ($abPr[0]['image'] ?? ''), strlen('data:image/jpeg;base64,')));
@@ -1372,7 +1389,8 @@ $afImg = static function (int $l, int $h, string $type = 'png'): string {
     return 'data:image/' . ($type === 'png' ? 'png' : 'jpeg') . ';base64,' . base64_encode($o);
 };
 $afJour = '';
-foreach ($afCal['calendrier']['jours'] as $j) { if ($j['ouvert'] && !in_array($j['jour'], [$abA, $abB, $abC, $j5], true)) { $afJour = $j['jour']; break; } }
+// Au moins après-demain : demain à 11:00 peut tomber dans le délai du réseau (24 h) et partir à une autre heure (12/12/2026).
+foreach ($afCal['calendrier']['jours'] as $j) { if ($j['ouvert'] && $j['jour'] > date('Y-m-d', strtotime('+1 day')) && !in_array($j['jour'], [$abA, $abB, $abC, $j5], true)) { $afJour = $j['jour']; break; } }
 $afTexte = ['fr' => 'Nos bûches de fêtes sont arrivées : commandez la vôtre avant le 22 décembre.', 'nl' => 'Onze kerststammen zijn er: bestel de jouwe vóór 22 december.'];
 $afCorps = ['shop' => '4', 'cle' => 'affiche:4242', 'jour' => $afJour, 'visuel' => $afImg(1080, 1350), 'texte' => $afTexte, 'titre' => 'Bûches de fêtes'];
 $n0 = count($abPosts());
@@ -1410,6 +1428,58 @@ socItemPut('ftemplates', array_merge($afTpl, ['active' => false]));
 socItemPut('ftemplates', $afTpl);
 check('« Avec Trooper » fermé par le réseau : le calendrier le dit (le bouton disparaît), la route répond 403', ($afCal2['affiches']['ouvert'] ?? null) === false && $c1 === 403
     && str_contains((string) $x1['error'], 'fermé'), json_encode([$afCal2['affiches'] ?? null, $c1]));
+echo "  Le message du magasin, écrit par Trooper dans le cadre (16/12/2026)\n";
+// consultant_BO panel/src/assistant_annonce.php : le cadre lu ici, Trooper écrit, la charte du réseau relit, puis ici.
+$anProd = array_values(array_filter(sfCatalogue('4'), static fn ($p) => !empty($p['apiId'])))[0] ?? null;
+$anPromosAvant = promosFixeLu();
+promosFixe(['le' => time(), 'items' => [['id' => 9201, 'type' => 'remise', 'nom' => 'Précommande', 'libelle' => '−0,50 € en précommande', 'court' => '−0,50 €',
+    'du' => null, 'au' => date('Y-m-d', strtotime('+20 days')), 'tous' => true, 'shops' => [], 'produits' => [(int) ($anProd['apiId'] ?? 0)], 'categories' => []]]]);
+[$code, $anC] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'cadre', 'message' => 'La promo de précommande, et des dégustations en magasin tout le mois.']);
+$anPr = $anC['promotions'][0] ?? [];
+check('le cadre du magasin : la promotion de TF Buddy (sa fin, ses produits), ses produits au prix de la boutique, la fiche du magasin, ses langues',
+    $code === 200 && $anProd !== null && ($anPr['id'] ?? '') === '9201' && in_array((string) $anProd['id'], (array) ($anPr['produits'] ?? []), true)
+    && str_contains((string) ($anPr['quand'] ?? ''), 'jusqu’au') && in_array((string) $anProd['id'], array_column($anC['produits'] ?? [], 'id'), true)
+    && ($anC['magasin']['nom'] ?? '') !== '' && $anC['langues'] !== [] && ($anC['ouvert'] ?? null) === true, json_encode([$code, $anC]));
+$anCa = array_values(array_filter((array) ($anC['campagnes'] ?? []), static fn ($c) => ($c['nom'] ?? '') === 'Automne'))[0] ?? [];
+check('le cadre porte le message de la campagne pour le community manager : ce qu’il faut dire, ce qu’il ne faut pas dire (voie 4)',
+    ($anCa['dire'] ?? '') === 'Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h.' && str_contains((string) ($anCa['eviter'] ?? ''), 'fait maison')
+    && ($anCa['enCours'] ?? null) === true, json_encode($anC['campagnes'] ?? null));
+$anPermis = sfAnNombres(sfAnCampagnesDire('4'));
+check('les montants du message de la campagne sont permis au post ; un autre, non', sfAnTexteRefus('Précommandez : −5 € sur la galette.', $anPermis) === null
+    && sfAnTexteRefus('Galette à −30 % !', $anPermis) !== null && sfAnCampagnesDire('999') === '', json_encode($anPermis));
+[$code, $anA] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9201]);
+check('l’aperçu du post : le visuel dessiné ici (le produit et sa promotion), réduit', $code === 200 && str_starts_with((string) ($anA['image'] ?? ''), 'data:image/') && $anA['erreurs'] === [],
+    json_encode([$code, array_diff_key($anA, ['image' => 1])]));
+[$c1] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => 'p999999']);
+[$c2] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9999]);
+[$c3] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'rien']);
+check('un produit hors du catalogue, une promotion inconnue, une étape illisible : 422', $c1 === 422 && $c2 === 422 && $c3 === 422, json_encode([$c1, $c2, $c3]));
+$anJour = '';
+foreach ($afCal['calendrier']['jours'] as $j) { if ($j['ouvert'] && $j['jour'] > date('Y-m-d', strtotime('+1 day')) && $j['jour'] !== $afJour) { $anJour = $j['jour']; break; } }
+$anTexte = ['fr' => 'Précommandez votre galette : −0,50 € jusqu’au 20 décembre. Dégustations chez nous tout le mois.', 'nl' => 'Bestel vooraf: −0,50 € tot 20 december. Proeverijen bij ons de hele maand.'];
+$anCorps = ['shop' => '4', 'etape' => 'programmer', 'cle' => 'annonce:77', 'jour' => $anJour, 'produit' => (string) $anProd['id'], 'promotion' => 9201,
+    'titre' => 'La galette en précommande', 'texte' => $anTexte, 'charte' => ['statut' => 'conforme', 'version' => 'v1']];
+$n0 = count($abPosts());
+[$c1, $x1] = $fr('POST', '/integration/franchise/annonces', ['charte' => ['statut' => 'a_corriger']] + $anCorps);
+[$c2, $x2] = $fr('POST', '/integration/franchise/annonces', ['texte' => ['fr' => 'Galette à −30 % !', 'nl' => 'Galette −30 %!']] + $anCorps);
+[$c3, $x3] = $fr('POST', '/integration/franchise/annonces', ['texte' => ['fr' => 'Voir https://exemple.test', 'nl' => 'Zie https://exemple.test']] + $anCorps);
+[$c4] = $fr('POST', '/integration/franchise/annonces', ['cle' => 'affiche:77'] + $anCorps);
+[$c5] = $fr('POST', '/integration/franchise/annonces', ['promotion' => 9999] + $anCorps);
+check('refusés, rien n’est créé : la charte du réseau ne l’a pas dit conforme (409), un montant qui n’est pas dans les faits, un lien, une clé illisible, une promotion inconnue (422)',
+    $c1 === 409 && $c2 === 422 && str_contains((string) $x2['error'], '30') && $c3 === 422 && str_contains((string) $x3['error'], 'lien') && $c4 === 422 && $c5 === 422
+    && count($abPosts()) === $n0, json_encode([$c1, $c2, $x2['error'] ?? null, $c3, $c4, $c5]));
+[$code, $anR] = $fr('POST', '/integration/franchise/annonces', $anCorps + ['visual' => 'data:image/png;base64,AAAA', 'shops' => ['5'], 'template' => 'fp-produit']);
+$anP = $code === 200 ? socItem('posts', (string) $anR['id']) : null;
+check('programmé : un post « Avec Trooper » de la boutique, son produit, sa promotion de TF Buddy, le texte de Trooper, la clé de l’annonce',
+    $code === 200 && $anR['deja'] === false && $anP !== null && $anP['template'] === 'fp-trooper' && $anP['shops'] === ['4'] && ($anP['product'] ?? '') === (string) $anProd['id']
+    && ($anP['fields']['offre'] ?? '') === 'promotion:9201' && ($anP['trooper']['proposition'] ?? '') === 'annonce:77' && ($anP['trooper']['type'] ?? '') === 'annonce'
+    && $anP['title'] === 'La galette en précommande' && (str_contains((string) $anP['text'], 'galette') || str_contains((string) $anP['text'], 'Bestel')),
+    json_encode([$code, $anR, $anP ? array_diff_key($anP, ['img' => 1, 'media' => 1]) : null]));
+$anFich = $anP ? (string) @file_get_contents(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $anP['img'], strlen('uploads/'))) : '';
+check('le visuel est dessiné ici, pas celui envoyé', $anFich !== '' && (getimagesizefromstring($anFich)[0] ?? 0) >= 1000, substr((string) ($anP['img'] ?? ''), 0, 60));
+[$code, $anR2] = $fr('POST', '/integration/franchise/annonces', $anCorps);
+check('rejouée : « déjà programmé », le même post, aucun de plus', $code === 200 && $anR2['deja'] === true && $anR2['id'] === $anR['id'] && count($abPosts()) === $n0 + 1, json_encode([$code, $anR2]));
+promosFixe($anPromosAvant);
 foreach ($abPosts() as $p) { socItemDelete('posts', (string) $p['id']); socUnqueue((string) $p['id']); }
 Db::exec("DELETE FROM mar_sa_activite WHERE qui LIKE 'Franchisé (Assistant IA) · %'");
 TroopCm::$transport = null;
@@ -2066,7 +2136,7 @@ Db::exec("DELETE FROM mar_sa_boutique WHERE shop_id LIKE 'pg%'");
 socSettingPut('meta_portefeuille', $pfAvant);
 
 echo "Créer un post : catalogue du webshop (catégorie → sous-catégorie → produit), prix d'une boutique, promotions\n";
-socSettingPut('tfb_cache_nav', null, false); socSettingPut('tfb_cache_promos', null, false);
+socSettingPut('tfb_cache_nav', null, false); promosFixe(null);
 $nav = socNavCatalogue('');
 $cat = array_column($nav['categories'], null, 'id'); $grp = array_column($nav['groupes'], null, 'id'); $pr = array_column($nav['produits'], null, 'id');
 check('catégories (groupes) → sous-catégories → produits actifs, avec les illustrations du webshop', count($nav['groupes']) === 2 && count($nav['categories']) === 2 && count($nav['produits']) === 2
@@ -2081,6 +2151,14 @@ $o = socNavOffres(['shop' => '4', 'produit' => '11']);
 check('produit : promotion liée par sa catégorie, avec libellé et portée (ici : pas à Halle)', count($o['promotions']) === 1 && $o['promotions'][0]['id'] === 17 && $o['promotions'][0]['ici'] === false
     && $o['promotions'][0]['libelle'] === '2 Cookies achetés → −1,40 € sur 1 de plus' && $o['promotions'][0]['court'] === '−1,40 €' && $o['promotions'][0]['portee'] === 'Wavre', json_encode($o));
 check('promotions inactives ou terminées : écartées', !in_array(18, array_column($o['promotions'], 'id'), true) && !in_array(19, array_column($o['promotions'], 'id'), true));
+$GLOBALS['tfbPromoFiches'] = 0;
+$tp20 = array_column(socPromotions(true), null, 'id'); $fiches1 = $GLOBALS['tfbPromoFiches'];
+$tp20m = socPromotions(); $fiches2 = $GLOBALS['tfbPromoFiches'] - $fiches1;
+$tp20b = socPromotions(true); $fiches3 = $GLOBALS['tfbPromoFiches'] - $fiches1;
+check('promotions : toutes les pages de la liste « X acheté → Y » (la 2e porte les Cannelloni 2+1 de Halle), lues dans TF Buddy à chaque fois (rien de gardé), une seule fois par demande',
+    ($tp20[20]['court'] ?? '') === '2+1' && ($tp20[20]['produits'] ?? []) === [2110006] && ($tp20[20]['shops'] ?? []) === ['4'] && isset($tp20[17], $tp20[15])
+    && $fiches1 >= 3 && $fiches2 === 0 && $fiches3 === $fiches1 && count($tp20b) === count($tp20) && count($tp20m) === count($tp20)
+    && socSetting('tfb_cache_promos') === null && socSetting('tfb_cache_promos_fiches') === null, json_encode([array_keys($tp20), $fiches1, $fiches2, $fiches3]));
 $o2 = socNavOffres(['shop' => '4', 'produit' => '12']);
 check('bundle du produit et ses formules (prix de la boutique + supplément)', ($o2['promotions'][0]['libelle'] ?? '') === 'Bundle : 1 × Sandwich jambon = 5,90 €' && $o2['promotions'][0]['ici'] === true
     && count($o2['formules']) === 1 && $o2['formules'][0]['prix'] === 6.4 && str_contains($o2['formules'][0]['libelle'], ': 6,40 €') && $o2['formules'][0]['id'] === 4
@@ -2113,7 +2191,7 @@ check('publication arrêtée : prix changé, rien n’est envoyé à Meta', ($li
     && !array_filter($appels, static fn ($a) => $a[0] === 'POST'), json_encode($lig));
 $tfbAvant = Tfb::$transport;
 Tfb::$transport = static fn () => [503, '{}'];
-socSettingPut('tfb_cache_promos', null, false); $navAvant = socSetting('tfb_cache_nav'); socSettingPut('tfb_cache_nav', null, false);
+promosFixe(null); $navAvant = socSetting('tfb_cache_nav'); socSettingPut('tfb_cache_nav', null, false);
 $e = socVerifierOffres(['shops' => ['4'], 'catalogue' => $cookie, 'offre' => ['genre' => 'promotion', 'id' => 15]], null, $inj);
 check('TFBuddy injoignable : rien n’est affirmé (pas de blocage), l’écran le sait', $e === [] && $inj === true);
 Tfb::$transport = $tfbAvant; socSettingPut('tfb_cache_nav', $navAvant, false);
@@ -3131,7 +3209,7 @@ Db::exec("DELETE FROM mar_sa_message WHERE conversation_id IN ('cv1','cv2','cv3'
 
 echo "Idées de posts : promotions sans post, opérations, gammes, heures creuses (BO)\n";
 $auj = date('Y-m-d'); $j = static fn (int $n) => date('Y-m-d', strtotime($auj . ' ' . ($n >= 0 ? '+' : '') . $n . ' days'));
-socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => [
+promosFixe(['le' => time(), 'items' => [
     ['id' => 901, 'type' => 'offre', 'nom' => 'Cookies 4+1', 'libelle' => '4+1 sur les cookies', 'court' => '4+1', 'du' => $j(-3), 'au' => $j(4), 'tous' => false, 'shops' => ['4'], 'produits' => [3200006], 'categories' => []],
     ['id' => 902, 'type' => 'remise', 'nom' => 'Déjà annoncée', 'libelle' => '−10 %', 'court' => '−10 %', 'du' => null, 'au' => null, 'tous' => true, 'shops' => [], 'produits' => [], 'categories' => []],
     ['id' => 903, 'type' => 'bundle', 'nom' => 'Noël', 'libelle' => 'Coffret', 'court' => '', 'du' => $j(40), 'au' => $j(60), 'tous' => true, 'shops' => [], 'produits' => [], 'categories' => []]]], false);
@@ -3169,7 +3247,7 @@ check('heures creuses (BO) : la boutique, un jour du creux, 2 h avant ; boutique
     && str_contains($cx['detail'], '2 995 €') && !isset($id['creux-999']) && !isset($id['creux-5']) && count($creuxAppels) === 2 && str_contains($creuxAppels[1], '_cache=900'), json_encode([$cx, $creuxAppels]));
 socRoute('GET', '/idees');
 check('heures creuses gardées 6 h (pas de nouvel appel au BO)', count($creuxAppels) === 2 && $b['muettes'] === []);
-socSettingPut('creux_cache', null, false); socSettingPut('tfb_cache_promos', null, false);
+socSettingPut('creux_cache', null, false); promosFixe(null);
 BoMarketing::$transport = static fn (string $url) => str_contains($url, '/api/cockpit/creux') ? [401, '{"error":"auth"}'] : $boAvant($url);
 $tfbAvant2 = Tfb::$transport; Tfb::$transport = static fn () => [503, ''];
 [$code, $b] = socRoute('GET', '/idees');
@@ -3307,7 +3385,7 @@ $regAvant = sfRegles();
 sfReglesPut(array_merge($regAvant, ['actif' => true, 'quotaSemaine' => 50, 'validation' => 'modele', 'jours' => [0, 1, 2, 3, 4, 5, 6], 'heureMin' => '07:00', 'heureMax' => '20:00']));
 $jj = static fn (int $n) => date('Y-m-d', strtotime(($n >= 0 ? '+' : '') . $n . ' days'));
 socSettingPut('tfb_cache_catalogue_4', null, false);
-socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => [
+promosFixe(['le' => time(), 'items' => [
     ['id' => 950, 'type' => 'offre', 'nom' => 'Brioches 4+1', 'libelle' => '4 + 1 offert (Brioche croustillante)', 'court' => '4+1', 'du' => $jj(-1), 'au' => $jj(20), 'tous' => false, 'shops' => ['4', '5'], 'produits' => [1], 'categories' => []],
     ['id' => 951, 'type' => 'bundle', 'nom' => 'Duo brioche', 'libelle' => 'Bundle : 2 × Brioche croustillante = 9,90 €', 'court' => '9,90 €', 'du' => null, 'au' => null, 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
     ['id' => 952, 'type' => 'offre', 'nom' => 'Wavre seulement', 'libelle' => '2+1 à Wavre', 'court' => '2+1', 'du' => null, 'au' => null, 'tous' => false, 'shops' => ['5'], 'produits' => [1], 'categories' => []],
@@ -3349,10 +3427,10 @@ $offreRefus = static function (array $patch, string $attendu) use ($fr, $vis, $d
 check('promotion d’une autre boutique (ou inconnue) : refusée', $offreRefus(['offre' => ['genre' => 'promotion', 'id' => 952]], 'plus valable dans votre boutique') && $offreRefus(['offre' => ['genre' => 'promotion', 'id' => 777]], 'plus valable'));
 check('promotion qui commence après la publication : refusée', $offreRefus(['offre' => ['genre' => 'promotion', 'id' => 954]], 'ne commence que le'));
 check('modèle à remise : garde la sienne (promotion du réseau refusée)', $offreRefus(['template' => 'fp-remise', 'discount' => 20, 'from' => $d3, 'to' => $jj(5), 'offre' => ['genre' => 'promotion', 'id' => 951]], 'sa propre remise'));
-$cacheP = socSetting('tfb_cache_promos'); $cacheP['items'] = array_values(array_filter($cacheP['items'], static fn ($x) => $x['id'] !== 950)); socSettingPut('tfb_cache_promos', $cacheP, false);
+$cacheP = promosFixeLu(); $cacheP['items'] = array_values(array_filter($cacheP['items'], static fn ($x) => $x['id'] !== 950)); promosFixe($cacheP);
 check('promotion arrêtée dans TFBuddy avant la publication : la publication s’arrête', (bool) array_filter(socVerifierOffres($po2, '4'), static fn ($e) => str_contains($e, 'n’est plus active')));
 foreach ([$po, $po2] as $x) { if ($x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); } }
-socSettingPut('tfb_cache_promos', null, false); socSettingPut('tfb_cache_catalogue_4', null, false);
+promosFixe(null); socSettingPut('tfb_cache_catalogue_4', null, false);
 sfReglesPut($regAvant);
 unset($_COOKIE[SF_COOKIE]);
 
@@ -3431,7 +3509,7 @@ echo "Trooper, le community manager, dans « Créer un post » : propositions, t
 // 04/12/2026, Sam : « Trooper par défaut, sources gammes, périodes, promotions… tous les visuels des gabarits acceptés, affiche A4
 // en sortie possible, les posts peuvent être différents » ; puis « pouvoir lui partager des liens Instagram ou Facebook ».
 $regT = sfRegles(); $igT = socSetting('instagram_unique'); $cleT = socSetting('anthropic_api_key'); $iaModT = socSetting('ia_modele');
-$promosT = socSetting('tfb_cache_promos'); $appIdT = socSetting('meta_app_id'); $appSecT = socSetting('meta_app_secret');
+$promosT = promosFixeLu(); $appIdT = socSetting('meta_app_id'); $appSecT = socSetting('meta_app_secret');
 $tfbT = Tfb::$transport; $iaT = SocIa::$transport; $metaT = Meta::$transport;
 $langsT = socShop('4')['langs'] ?? ['fr'];
 socShopPut('4', ['langs' => ['nl', 'fr']]);
@@ -3470,7 +3548,7 @@ Tfb::$transport = static function (string $m, string $url, array $h, ?string $bo
     if ($p === '/api/v1/shops/4/statistics/sales/kpis') { return [200, json_encode(['tickets' => 5890])]; }
     return $tfbT($m, $url, $h, $body);
 };
-socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => [
+promosFixe(['le' => time(), 'items' => [
     ['id' => 901, 'type' => 'BUY_X_GET_Y', 'nom' => '2 brioches + 1', 'libelle' => '2 brioches achetées, la 3e offerte', 'court' => '2+1', 'du' => $jT(0), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
     ['id' => 902, 'type' => 'BUY_X_GET_Y', 'nom' => 'Wavre seule', 'libelle' => 'x', 'court' => 'x', 'du' => null, 'au' => null, 'tous' => false, 'shops' => [5], 'produits' => [1], 'categories' => []],
     ['id' => 903, 'type' => 'BUY_X_GET_Y', 'nom' => 'Trop loin', 'libelle' => 'x', 'court' => 'x', 'du' => $jT(30), 'au' => $jT(40), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
@@ -3501,10 +3579,51 @@ check('promotion dont le cadeau est un autre produit : le cadeau retenu, « 1 gr
     && (socPromotionNorm(['id' => 7, 'promotion_type' => 'QUANTITY', 'name' => 'Café', 'quantity_promotion' => ['mechanism_type' => 'BUY_X_GET_Y', 'bundle_quantity' => 3, 'free_quantity' => 1]])['courtNl'] ?? '') === '3 voor 2',
     json_encode([$pnCad, $pnMeme], JSON_UNESCAPED_UNICODE));
 $pdCad = ['tous' => true, 'shops' => []] + $pnCad;
-check('promotion dont le cadeau est un autre produit : proposée sur le produit offert seulement, pas sur ce qu’on achète',
-    sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [$pdCad]) === [] && count(sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])) === 1
+// Le cadeau est un autre produit (12/12/2026, maquette consultant_BO panel/docs/maquettes/promo-cadeau-produit) : la
+// promotion se dit aussi sur ce qu'on achète, le cadeau nommé (« +1 sapin offert »), jamais « 1 offert » seul.
+$pdAchat = sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [$pdCad])[0] ?? [];
+$pdOffert = sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])[0] ?? [];
+check('promotion dont le cadeau est un autre produit : dite aussi sur ce qu’on achète, le cadeau nommé ; sur le cadeau, comme avant',
+    ($pdAchat['court'] ?? '') === '+1 sapin offert' && ($pdAchat['courtNl'] ?? '') === '+1 sapin gratis' && ($pdAchat['cadeau']['produits'] ?? null) === [11]
+    && ($pdAchat['cadeau']['phrase'] ?? '') === '+1 sapin offert pour 20 achetés' && ($pdAchat['cadeau']['conditionNl'] ?? '') === 'bij aankoop van 20'
+    && ($pdOffert['court'] ?? '') === '1 offert' && array_key_exists('cadeau', $pdOffert) && $pdOffert['cadeau'] === null
+    && socPromoNomCourt('Baguette Tradition 500 g.', 'fr') === 'baguette' && socPromoNomCourt('Traditioneel Stokbrood 500 g.', 'nl') === 'stokbrood'
+    && socPromoFeminin('baguette') && !socPromoFeminin('sapin') && !socPromoFeminin('cake'),
+    json_encode([$pdAchat, $pdOffert], JSON_UNESCAPED_UNICODE));
+$pnBag = socPromotionNorm(['id' => 119, 'promotion_type' => 'BUY_X_GET_Y', 'name' => 'Cannellonis & Baguette', 'trigger' => ['quantity' => 2, 'product_ids' => [20, 21], 'products' => [['name' => 'Cannelloni A'], ['name' => 'Cannelloni B']]],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'product_ids' => [22], 'products' => [['name' => 'Baguette Tradition 500 g.']]]]);
+$pdBag = sfPromotionsDe('4', ['apiId' => 20, 'categoryId' => 0], [['tous' => true, 'shops' => []] + $pnBag])[0] ?? [];
+check('le cadeau au féminin : « +1 baguette offerte », et le libellé accordé',
+    ($pdBag['court'] ?? '') === '+1 baguette offerte' && str_ends_with((string) ($pdBag['libelle'] ?? ''), '1 Baguette Tradition 500 g. offerte'),
+    json_encode($pdBag, JSON_UNESCAPED_UNICODE));
+check('promotion dont le cadeau est un autre produit : sur le cadeau aussi (sa mention), le même produit comme avant',
+    count(sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])) === 1
     && count(sfPromotionsDe('4', ['apiId' => 10, 'categoryId' => 0], [['tous' => true, 'shops' => []] + $pnMeme])) === 1
     && (sfPromotionsDe('4', ['apiId' => 11, 'categoryId' => 0], [$pdCad])[0]['mentionLieu'] ?? '') === 'Offre valable dans toutes les boutiques.');
+// Quarts offerts et produits exclus (12/12/2026, Sam : « Corriger les deux ») : la règle de TF Buddy telle que la sonde l'a lue
+// en ligne (#2 « 4 Quarts + 1 Gratuit », #40 quiches, #24 « Cougnou 4+1 » sans le Cougnou Nature).
+$quart = static fn (int $cat, string $nomCat, string $nom) => socPromotionNorm(['id' => 2, 'promotion_type' => 'BUY_X_GET_Y', 'name' => $nom, 'shop_scope_type' => 'ALL_SHOPS',
+    'trigger' => ['quantity' => 1, 'quantity_unit' => 'PIECE_FRACTION', 'category_ids' => [$cat], 'category_targets' => [['id_category' => $cat, 'portion_scope' => 'ANY']],
+        'categories' => [['id' => $cat, 'name' => $nomCat, 'portion_scope' => 'ANY']], 'excluded_product_ids' => []],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'category_ids' => [$cat], 'category_targets' => [['id_category' => $cat, 'portion_scope' => 'ONE_QUARTER']],
+        'categories' => [['id' => $cat, 'name' => $nomCat, 'portion_scope' => 'ONE_QUARTER']], 'excluded_product_ids' => []]]);
+$pnTarte = $quart(81125, 'Tartes – Ø 28 cm', '4 Quarts  +  1 Gratuit');
+$pnQuiche = $quart(14100, 'Quiches', '4/4 + 1/4 Gratuit - Quiches');
+check('un quart offert pour une pièce entière achetée : « 4/4 + 1/4 », plus « 1+1 » (tartes, quiches ; en néerlandais aussi)',
+    $pnTarte['court'] === '4/4 + 1/4' && $pnTarte['courtNl'] === '4/4 + 1/4' && $pnTarte['libelle'] === '1 tarte entière achetée = 1 quart offert (Tartes – Ø 28 cm)'
+    && $pnTarte['libelleNl'] === '1 hele taart gekocht = 1 kwart gratis (Tartes – Ø 28 cm)'
+    && $pnQuiche['libelle'] === '1 quiche entière achetée = 1 quart offert (Quiches)' && $pnQuiche['libelleNl'] === '1 hele quiche gekocht = 1 kwart gratis (Quiches)'
+    && socPromoPart(['category_targets' => [['portion_scope' => 'ANY']]]) === null && $pnMeme['court'] === '4+1',
+    json_encode([$pnTarte, $pnQuiche], JSON_UNESCAPED_UNICODE));
+$pnExcl = socPromotionNorm(['id' => 24, 'promotion_type' => 'BUY_X_GET_Y', 'name' => 'Cougnou 4+1', 'shop_scope_type' => 'ALL_SHOPS',
+    'trigger' => ['quantity' => 4, 'quantity_unit' => 'ITEM', 'category_ids' => [81126], 'categories' => [['id' => 81126, 'name' => 'Cougnou']], 'excluded_product_ids' => [6700139]],
+    'reward' => ['type' => 'FREE', 'quantity' => 1, 'category_ids' => [81126], 'categories' => [['id' => 81126, 'name' => 'Cougnou']], 'excluded_product_ids' => [6700139]]]);
+check('un produit que TF Buddy exclut d’une promotion : jamais proposé (Cougnou Nature), les autres de la catégorie si ; la clé le distingue',
+    $pnExcl['exclus'] === [6700139] && $pnExcl['court'] === '4+1'
+    && sfPromotionsDe('4', ['apiId' => 6700139, 'categoryId' => 81126], [['shops' => []] + $pnExcl]) === []
+    && count(sfPromotionsDe('4', ['apiId' => 4100016, 'categoryId' => 81126], [['shops' => []] + $pnExcl])) === 1
+    && socPromoCle($pnExcl) !== socPromoCle(['exclus' => []] + $pnExcl),
+    json_encode($pnExcl, JSON_UNESCAPED_UNICODE));
 $tFr = '{offre} sur {produit} chez L’Atelier By {ville}, du {du} au {au} !'; $tNl = '{offre} op {produit} bij L’Atelier By {ville}, van {du} tot {au}!';
 check('la période d’un modèle au jour du post : à venir telle quelle ; commencée, « jusqu’au » ; sans fin, tue (français, néerlandais)',
     sfPeriodeTexte($tFr, '2026-12-14', '2026-12-20', '2026-12-14') === $tFr
@@ -3518,6 +3637,47 @@ check('le bandeau d’une promotion du réseau déjà commencée : « Jusqu’au
     socVaPeriode('2026-10-18', '2027-01-31', 'fr', '2026-12-14') === 'Jusqu’au dimanche 31 janvier' && socVaPeriode('2026-10-18', '2027-01-31', 'nl', '2026-12-14') === 'Tot zondag 31 januari'
     && str_starts_with(socVaPeriode('2026-12-14', '2026-12-20', 'fr', '2026-12-14'), 'Du lundi 14') && str_starts_with(socVaPeriode('2026-10-18', '2027-01-31', 'fr'), 'Du dimanche 18 octobre')
     && socVaPeriode(null, null, 'fr', '2026-12-14') === '');
+// Les créneaux d'une promotion (12/12/2026, maquette cm-promos-creneaux-mois) : `schedule` de TF Buddy, lu, dit, vérifié.
+$crPisto = socPromotionNorm(['id' => 23, 'promotion_type' => 'PERCENTAGE_DISCOUNT', 'name' => 'Pistolekes', 'discount_value' => 10, 'shop_scope_type' => 'SELECTED_SHOPS', 'shop_ids' => [4],
+    'valid_from' => '2026-10-18', 'valid_to' => '2027-10-18', 'trigger' => ['product_ids' => [1]],
+    'schedule' => [['day_of_week' => 6, 'time_from' => '06:00:00', 'time_to' => '18:00:00'], ['day_of_week' => 7, 'time_from' => '06:00:00', 'time_to' => '18:00:00']]]);
+check('les créneaux de TF Buddy : regroupés par heures ; les sept jours, toute la journée = sans créneau ; vide = tous les jours',
+    ($crPisto['creneaux'] ?? null) === [['jours' => [6, 7], 'de' => '06:00', 'a' => '18:00']]
+    && socPromoCreneaux([]) === [] && socPromoCreneaux(array_map(static fn ($j) => ['day_of_week' => $j, 'time_from' => '00:00:00', 'time_to' => '23:59:00'], range(1, 7))) === []
+    && socPromoCreneaux([['day_of_week' => 1, 'time_from' => '06:00:00', 'time_to' => '08:00:00'], ['day_of_week' => 5, 'time_from' => '06:00:00', 'time_to' => '12:00:00']])
+        === [['jours' => [1], 'de' => '06:00', 'a' => '08:00'], ['jours' => [5], 'de' => '06:00', 'a' => '12:00']]
+    && socPromoJoursSemaine(['creneaux' => []]) === [1, 2, 3, 4, 5, 6, 7] && socPromoJoursSemaine($crPisto) === [6, 7], json_encode($crPisto['creneaux'] ?? null));
+check('une promotion à créneau ne vaut que ses jours, dans ses dates ; le premier jour où elle vaut',
+    socPromoVautLe($crPisto, '2026-12-19') && socPromoVautLe($crPisto, '2026-12-20') && !socPromoVautLe($crPisto, '2026-12-17')
+    && !socPromoVautLe($crPisto, '2027-10-23') && socPromoPremierJour($crPisto, '2026-12-14', '2026-12-31') === '2026-12-19'
+    && socPromoPremierJour($crPisto, '2026-12-14', '2026-12-18') === null && socPromoVautLe(['du' => null, 'au' => null, 'creneaux' => []], '2026-12-17'));
+check('les créneaux en mots : jours et heures (fr, nl), « du lundi au vendredi », plusieurs créneaux',
+    socPromoCreneauTexte($crPisto, 'fr') === 'samedi et dimanche, de 6 h à 18 h' && socPromoCreneauTexte($crPisto, 'nl') === 'elke zaterdag en zondag, van 6 tot 18 u'
+    && socPromoCreneauTexte(['creneaux' => [['jours' => [1, 2, 3, 4, 5], 'de' => '06:30', 'a' => '11:00']]], 'fr') === 'du lundi au vendredi, de 6 h 30 à 11 h'
+    && socPromoCreneauTexte(['creneaux' => [['jours' => [1, 2, 3, 4, 5], 'de' => '06:30', 'a' => '11:00']]], 'nl') === 'van maandag tot vrijdag, van 6.30 tot 11 u'
+    && socPromoCreneauTexte(['creneaux' => []], 'fr') === 'tous les jours' && socPromoCreneauTexte($crPisto, 'fr', true) === 'samedi et dimanche'
+    && socPromoCreneauTexte(['creneaux' => [['jours' => [1], 'de' => '06:00', 'a' => '08:00'], ['jours' => [5], 'de' => '06:00', 'a' => '12:00']]], 'fr') === 'lundi, de 6 h à 8 h ; vendredi, de 6 h à 12 h',
+    socPromoCreneauTexte($crPisto, 'nl'));
+check('la mention du texte dit les créneaux avant les dates',
+    str_starts_with(sfMention($crPisto, 'Halle', 'fr'), 'Offre valable samedi et dimanche, de 6 h à 18 h, du ')
+    && str_starts_with(sfMention($crPisto, 'Halle', 'nl'), 'Aanbod geldig elke zaterdag en zondag, van 6 tot 18 u, van '), sfMention($crPisto, 'Halle', 'nl'));
+check('le bandeau d’une promotion à créneau : ses jours et ses heures, puis sa fin ; sans créneau, « Tous les jours · jusqu’au … » ; l’année au-delà de six mois',
+    socVaPeriodePromo($crPisto, 'nl', '2026-12-19') === 'Elke zaterdag en zondag · van 6 tot 18 u · tot maandag 18 oktober 2027'
+    && socVaPeriodePromo($crPisto, 'fr', '2026-12-19') === 'Chaque samedi et dimanche · de 6 h à 18 h · jusqu’au lundi 18 octobre 2027'
+    && socVaPeriodePromo(['du' => '2026-10-18', 'au' => '2027-01-31', 'creneaux' => []], 'fr', '2026-12-14') === 'Tous les jours · jusqu’au dimanche 31 janvier'
+    && socVaPeriodePromo(['du' => null, 'au' => null, 'creneaux' => []], 'fr', '2026-12-14') === '',
+    socVaPeriodePromo($crPisto, 'fr', '2026-12-19'));
+// Les noms lus dans TF Buddy, propres (12/12/2026) : « Cougnou - Sucre & Canelle » y porte quatre tabulations à la fin.
+check('un nom de TF Buddy : tabulations, insécables et espaces répétés → un espace, rien d’autre ne change',
+    socNomTfb("Cougnou - Sucre & Canelle\t\t\t\t") === 'Cougnou - Sucre & Canelle' && socNomTfb(" Pain\u{00A0}\u{00A0}gris \n") === 'Pain gris'
+    && socNomTfb('Tartes – Ø 28 cm') === 'Tartes – Ø 28 cm' && socNomTfb(null) === '');
+$cacheNoms = socSetting('tfb_cache_catalogue_4');
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [['id' => 'p4100016', 'apiId' => 4100016, 'name' => "Cougnou - Sucre & Canelle\t\t\t\t",
+    'nameNl' => "Cougnou - Suiker  & Kaneel\t", 'price' => '2,90', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Cougnous']]], false);
+$nomsLus = sfCatalogueBrut('4')[0] ?? [];
+socSettingPut('tfb_cache_catalogue_4', $cacheNoms, false);
+check('un catalogue gardé avant le nettoyage se lit propre (pas besoin d’attendre les 6 h)',
+    ($nomsLus['name'] ?? '') === 'Cougnou - Sucre & Canelle' && ($nomsLus['nameNl'] ?? '') === 'Cougnou - Suiker & Kaneel' && ($nomsLus['price'] ?? '') === '2,90');
 $ids = array_column($tp['propositions'] ?? [], 'id');
 $parId = array_column($tp['propositions'] ?? [], null, 'id');
 check('propositions : la gamme qui finit dans 5 jours d’abord, la promotion du réseau valable chez Halle, la caisse du mois dernier', $code === 200
@@ -3556,12 +3716,12 @@ $peuT = socTrChoisir([$pT('pr-1', 'promotion', 92), $pT('pr-2', 'promotion', 92)
 check('propositions : sans assez d’autres idées, les promotions suivantes reprennent les places (jamais moins de 8 quand il y en a)',
     count($seulesT) === 8 && end($seulesT)['id'] === 'g-1' && count(array_filter($seulesT, static fn ($x) => $x['type'] === 'promotion')) === 7
     && array_column($peuT, 'id') === ['pr-1', 'pr-2', 'g-1'], json_encode([array_column($seulesT, 'id'), array_column($peuT, 'id')]));
-$cachePromosT = socSetting('tfb_cache_promos');
+$cachePromosT = promosFixeLu();
 $promoT = static fn (int $id, ?string $du, ?string $au) => ['id' => $id, 'type' => 'BUY_X_GET_Y', 'nom' => 'Promo ' . $id, 'libelle' => 'offre ' . $id, 'court' => '1+1',
     'du' => $du, 'au' => $au, 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []];
-socSettingPut('tfb_cache_promos', ['le' => time(), 'items' => [$promoT(911, $jT(-2), $jT(3)), $promoT(912, null, null), $promoT(913, $jT(2), $jT(9)), $promoT(914, $jT(-1), $jT(11))]], false);
+promosFixe(['le' => time(), 'items' => [$promoT(911, $jT(-2), $jT(3)), $promoT(912, null, null), $promoT(913, $jT(2), $jT(9)), $promoT(914, $jT(-1), $jT(11))]]);
 [$prT] = socTrPromotionsBoutique('4', sfCatalogueBrut('4'), date('Y-m-d'), 'Halle');
-socSettingPut('tfb_cache_promos', $cachePromosT, false);
+promosFixe($cachePromosT);
 check('promotion : celle qui finit dans 3 jours monte comme une gamme qui finit (97) ; dans 11 jours ou sans fin, 92 ; à venir, 74',
     array_column($prT, 'score', 'id') === ['pr-911' => 97, 'pr-912' => 92, 'pr-913' => 74, 'pr-914' => 92], json_encode(array_column($prT, 'score', 'id')));
 
@@ -3755,7 +3915,10 @@ TroopCm::$transport = static function (array $c) use (&$ppTroop, &$ppReste, &$pp
         case 'pub_budgets':
             return [200, ['options' => [['n' => 1, 'nom' => 'Sans pub', 'montre' => 0, 'reel' => 0, 'jours' => 0, 'rayon' => 0],
                 ['n' => 2, 'nom' => 'Coup de pouce', 'montre' => 15, 'reel' => 3, 'jours' => min(3, $jm), 'rayon' => 8],
-                ['n' => 3, 'nom' => 'Temps fort', 'montre' => 40, 'reel' => 8, 'jours' => min(7, $jm), 'rayon' => 15]], 'conseil' => 2, 'budget' => $budget]];
+                ['n' => 3, 'nom' => 'Temps fort', 'montre' => 40, 'reel' => 8, 'jours' => min(7, $jm), 'rayon' => 15]], 'conseil' => 2, 'budget' => $budget,
+                // 12/12/2026 : la grille des euros payés à Meta (montant par jour × durée), relayée telle quelle à l'écran
+                'grille' => ['montants' => [1, 2, 3, 4, 5], 'durees' => [3, 5, 7], 'jours_max' => $jm, 'jour_max' => 5, 'rayon' => 8,
+                    'conseil' => ['par_jour' => 3, 'jours' => 5], 'mois' => ['mois' => date('Y-m'), 'plafond' => 200, 'engage' => 35, 'reste' => 165, 'posts' => 3, 'rendu' => 0]]]];
         case 'pub_engager':
             if (isset($ppEngagees[$c['ref']])) { return [200, ['reel' => $ppEngagees[$c['ref']], 'deja' => true, 'budget' => $budget]]; }
             $reel = (float) $c['montre'] / 5;
@@ -3798,6 +3961,9 @@ check('pub : trois budgets de Trooper (montrés), jours bornés par l’écran, 
     && array_column($po['options'] ?? [], 'montant') === [0.0, 15.0, 40.0] && array_column($po['options'], 'jours') === [0, 3, 5] && array_column($po['options'], 'rayon') === [0, 8, 15]
     && $po['conseil'] === 2 && $po['ouvert'] === true && $po['raison'] === null && $po['budget']['montant'] == 500
     && ($pb['op'] ?? '') === 'pub_budgets' && ($pb['jours_max'] ?? 0) === 5 && ($pb['boutique']['id'] ?? '') === '4' && ($pb['client'] ?? '') === 'atelier-by', json_encode([$code, $po, $pb]));
+check('pub : la grille de Troop (euros payés à Meta) relayée en camelCase : montants, durées, conseil, la pub du mois', ($po['grille']['montants'] ?? null) === [1.0, 2.0, 3.0, 4.0, 5.0]
+    && ($po['grille']['durees'] ?? null) === [3, 5, 7] && ($po['grille']['joursMax'] ?? 0) === 5 && ($po['grille']['conseil']['parJour'] ?? 0) == 3
+    && ($po['grille']['mois']['reste'] ?? 0) == 165 && ($po['grille']['mois']['plafond'] ?? 0) == 200 && array_key_exists('parJour', $po['options'][1] ?? []), json_encode($po['grille'] ?? null));
 check('pub : la portée que Meta estime (courbe du compte du réseau, au montant converti en złotys au cours de la BCE, par jour), jamais le réel', 
     array_column($po['options'], 'portee') === [null, 1275, 3400] && !str_contains(json_encode($po), 'reel')
     && count(array_filter($ppMeta, static fn ($x) => str_ends_with($x[1], '/delivery_estimate') && ($x[2]['optimization_goal'] ?? '') === 'REACH')) === 2
@@ -3829,7 +3995,7 @@ $ppL = Db::row('SELECT * FROM mar_sa_pub_post WHERE post_id = ?', [$ppId]);
 $eng = array_values(array_filter($ppTroop, static fn ($x) => $x['op'] === 'pub_engager'));
 check('pub : programmée avec le post, engagée chez Troop (la référence du post, le montant montré), gardée ici (le réel du serveur) ; l’écran ne voit que le montré',
     $code === 200 && ($b['post']['pub']['nom'] ?? '') === 'Coup de pouce' && $b['post']['pub']['montant'] == 15 && $b['post']['pub']['statut'] === 'engagee'
-    && !str_contains(json_encode($b), 'reel') && ($eng[0]['ref'] ?? '') === 'pub.' . $ppId && $eng[0]['montre'] == 15
+    && !str_contains(json_encode($b), 'reel') && ($eng[0]['ref'] ?? '') === 'pub.' . $ppId && $eng[0]['montre'] == 15 && ($eng[0]['n'] ?? 0) === 2
     && $ppL !== null && (float) $ppL['reel'] === 3.0 && (int) $ppL['jours'] === 3 && (int) $ppL['rayon'] === 8 && $ppL['statut'] === 'engagee' && $ppReste == 97.0
     && (socItem('posts', $ppId)['pub']['montant'] ?? 0) == 15, json_encode([$code, $b['post']['pub'] ?? $b, $eng, $ppL]));
 $ppReste = 2.0;
@@ -3900,7 +4066,7 @@ check('posts prêts : les produits de la gamme en cours (périodes de TF Buddy),
     && !str_contains(json_encode($pv), '"img"'), json_encode([$code, $pv['sources'] ?? $pv, $pv['lus'] ?? null], JSON_UNESCAPED_UNICODE));
 [$c1, $x1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p999']]);
 [$c2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => []]);
-check('posts prêts : un produit hors de la gamme en cours et des campagnes, ou aucun produit : 422', $c1 === 422 && str_contains((string) $x1['error'], 'gamme en cours') && $c2 === 422, json_encode([$c1, $x1, $c2]));
+check('posts prêts : un produit hors de la gamme en cours, des campagnes et du webshop, ou aucun produit : 422', $c1 === 422 && str_contains((string) $x1['error'], 'gamme en cours') && $c2 === 422, json_encode([$c1, $x1, $c2]));
 [$code, $pp1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 2]);
 $pr1 = $pp1['prets'] ?? [];
 check('posts prêts : deux variations du produit, chacune un modèle, un fond et une mise en page différents, sans jour, avec son aperçu dessiné et le texte du modèle',
@@ -3930,6 +4096,56 @@ check('posts prêts : « La promotion » avec les promotions de TF Buddy : le se
     json_encode(array_column($ppP2['prets'] ?? [], 'cle')));
 [$code, $ppg] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 1, 'mises' => ['gamme']]);
 check('posts prêts : « La gamme » seule et un seul produit coché : aucun post (il en faut deux d’une même gamme ou campagne)', $code === 200 && ($ppg['prets'] ?? null) === [], json_encode($ppg));
+// Tout ce qui est lié au produit (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-tout-du-produit, « 1 oui 2 non
+// 3 clic ») : ses illustrations lues au clic ; un clic en prend une pour les posts de ce produit, relue au dessin.
+echo "  tout ce qui est lié au produit : les illustrations, le choix relu au dessin\n";
+check('illustrations : une clé est webshop, dessin ou mtk:<n°> ; le reste ne passe pas',
+    sfAbIllusCle('webshop') === 'webshop' && sfAbIllusCle('dessin') === 'dessin' && sfAbIllusCle('mtk:42') === 'mtk:42'
+    && sfAbIllusCle('mtk:0') === null && sfAbIllusCle('mtk:x') === null && sfAbIllusCle('https://ailleurs/x.png') === null && sfAbIllusCle(['webshop']) === null && sfAbIllusCle(null) === null);
+$ilProd = array_values(array_filter(sfCatalogue('4'), static fn ($p) => $p['id'] === 'p1'))[0] ?? [];
+$ilGd = imagecreatetruecolor(60, 80); imagefill($ilGd, 0, 0, imagecolorallocate($ilGd, 90, 40, 20)); ob_start(); imagepng($ilGd); $ilPng = (string) ob_get_clean(); imagedestroy($ilGd);
+$ilAppels = []; $ilAvant = Tfb::$transport;
+$GLOBALS['SOC_MTK_LISTE'] = static fn (int $id): array => ['data' => ['items' => [
+    ['id' => 71, 'product_id' => $id, 'mime_type' => 'image/png', 'shop_id' => null, 'cutout' => 1, 'usages' => ['social'], 'created_at' => '2026-12-01'],
+    ['id' => 72, 'product_id' => $id, 'mime_type' => 'image/png', 'shop_id' => 4, 'cutout' => 0, 'created_at' => '2026-11-01'],
+    ['id' => 73, 'product_id' => $id, 'mime_type' => 'image/png', 'shop_id' => 5, 'cutout' => 1],                 // celle d'une autre boutique
+    ['id' => 74, 'product_id' => $id, 'mime_type' => 'image/png', 'valid_until' => '2020-01-01']]]];              // plus valable
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$ilAppels, $ilAvant, $ilPng): array {
+    $p = (string) parse_url($url, PHP_URL_PATH);
+    if (preg_match('#/media-library/(\d+)/preview$#', $p, $mm)) { $ilAppels[] = 'lien ' . $mm[1]; return [200, json_encode(['data' => ['url' => 'https://mtk.r2.dev/il' . $mm[1] . '.png']])]; }
+    if (str_contains($url, 'mtk.r2.dev')) { $ilAppels[] = 'octets ' . basename($p); return [200, $ilPng]; }
+    return $ilAvant($m, $url, $h, $body);
+};
+socMtkOublier();
+[$code, $il] = $fr('GET', '/integration/franchise/illustrations', [], ['shop' => '4', 'produit' => 'p1']);
+$ilCles = array_column($il['illustrations'] ?? [], 'cle');
+check('illustrations : la Médiathèque de la boutique d’abord, puis celle du réseau ; jamais celle d’une autre boutique ni une périmée ; le choix d’office est dit ; liens https, aucun octet lu',
+    $code === 200 && ($il['produit'] ?? '') === 'p1' && array_values(array_filter($ilCles, static fn ($c) => str_starts_with($c, 'mtk:'))) === ['mtk:72', 'mtk:71']
+    && ($il['auto'] ?? '') === 'mtk:72' && ($il['mediathequeLue'] ?? null) === true
+    && !array_filter($il['illustrations'], static fn ($x) => !preg_match('#^(https://|data:image/png;base64,)#', (string) $x['url']))
+    && !array_filter($ilAppels, static fn ($a) => str_starts_with($a, 'octets')),
+    json_encode([$code, array_map(static fn ($x) => array_diff_key($x, ['url' => 1]), $il['illustrations'] ?? []), $il['auto'] ?? null, $ilAppels, $il['error'] ?? null], JSON_UNESCAPED_UNICODE));
+$ilWeb = in_array('webshop', $ilCles, true) === str_starts_with((string) ($ilProd['photo'] ?? ''), 'https://');
+$ilDes = in_array('dessin', $ilCles, true) === (($ilProd['img'] ?? '') !== '' && ($ilProd['img'] ?? '') !== SF_AB_ILLUS_VIDE);
+check('illustrations : la photo du webshop si elle est en https, le dessin du catalogue s’il dessine le produit (pas la bulle), en vignette PNG', $ilWeb && $ilDes
+    && !array_filter($il['illustrations'] ?? [], static fn ($x) => $x['cle'] === 'dessin' && !str_starts_with((string) $x['url'], 'data:image/png')), json_encode([$ilCles, $ilProd['photo'] ?? null, $ilProd['img'] ?? null]));
+[$c1] = $fr('GET', '/integration/franchise/illustrations', [], ['shop' => '4', 'produit' => 'p999']);
+[$c2] = $fr('GET', '/integration/franchise/illustrations', [], ['shop' => '4', 'produit' => '../x']);
+[$c3] = $fr('POST', '/integration/franchise/illustrations', ['shop' => '4', 'produit' => 'p1']);
+check('illustrations : un produit hors du catalogue 404, un nom illisible 422, en lecture seulement (GET)', $c1 === 404 && $c2 === 422 && $c3 === 405, json_encode([$c1, $c2, $c3]));
+$ilAppels = []; socMtkOublier();
+[$code, $ilP] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 1, 'mises' => ['vitrine'], 'illus' => ['p1' => 'mtk:71', 'p999' => 'mtk:72']]);
+check('illustrations : le choix part avec les posts prêts du produit et se dessine (l’image 71 lue, pas celle d’office)', $code === 200 && count($ilP['prets'] ?? []) === 1
+    && ($ilP['prets'][0]['illus'] ?? null) === 'mtk:71' && in_array('octets il71.png', $ilAppels, true) && !in_array('octets il72.png', $ilAppels, true),
+    json_encode([$code, $ilAppels, $ilP['error'] ?? null]));
+$ilAppels = []; socMtkOublier();
+[$code, $ilA] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_intersect_key($ilP['prets'][0] ?? [], array_flip(['modele', 'produit', 'fond', 'mise'])) + ['illus' => 'mtk:73']]);
+check('illustrations : une image d’une autre boutique n’est jamais dessinée — le choix d’office la remplace, sans erreur', $code === 200 && ($ilA['proposition']['illus'] ?? null) === 'mtk:73'
+    && !in_array('octets il73.png', $ilAppels, true) && in_array('octets il72.png', $ilAppels, true) && ($ilA['proposition']['erreurs'] ?? null) === [], json_encode([$code, $ilAppels, $ilA['error'] ?? null]));
+$ilAppels = []; socMtkOublier();
+[$code, $ilA2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_intersect_key($ilP['prets'][0] ?? [], array_flip(['modele', 'produit', 'fond', 'mise'])) + ['illus' => 'https://ailleurs/x.png']]);
+check('illustrations : une adresse venue de l’écran n’est pas une clé — ignorée', $code === 200 && array_key_exists('illus', $ilA2['proposition'] ?? []) && $ilA2['proposition']['illus'] === null && !array_filter($ilAppels, static fn ($a) => str_contains($a, 'ailleurs')), json_encode([$code, $ilAppels]));
+Tfb::$transport = $ilAvant; $GLOBALS['SOC_MTK_LISTE'] = null; socMtkOublier();
 $vaTpls = array_column(sfModeles(true), null, 'id');
 $vaHalle = ['id' => '4', 'name' => 'Halle', 'address' => 'Basiliekstraat 12, 1500 Halle', 'phone' => '', 'hours' => 'de 7 h à 18 h', 'hoursNl' => 'van 7 u tot 18 u'];
 $vaPh = ['img' => socVisImage('img/illus/products/cookies.png'), 'cut' => true];
@@ -3977,6 +4193,48 @@ $nPosts = count(socItems('posts'));
 $sfGx = null; try { sfPostCreer('4', ['template' => 'fp-gamme', 'fb' => true, 'date' => $jT(4), 'time' => '11:00', 'visual' => $vaG], ['shops' => ['4'], 'name' => 'Gérant', 'via' => 'hote']); } catch (HttpError $e) { $sfGx = $e; }
 check('« La gamme » ne se crée pas depuis l’espace boutique (seulement par l’Assistant IA du dashboard)', $sfGx !== null && $sfGx->status === 422
     && str_contains($sfGx->getMessage(), 'Assistant IA') && count(socItems('posts')) === $nPosts);
+// Un autre produit : le webshop de la boutique (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-autres-produits ;
+// Sam : « si c'est en webshop, c'est dans la gamme »). Une source par groupe de catégorie, les plus vendus d'abord.
+$wsCat = static fn (int $id, string $nom, string $groupe, bool $web = true) => ['id' => 'p' . $id, 'apiId' => $id, 'webshop' => $web, 'categoryId' => 1, 'name' => $nom,
+    'nameNl' => $nom, 'price' => '3,10', 'img' => '', 'photo' => null, 'gamme' => $groupe, 'groupe' => $groupe];
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [
+    $wsCat(1, 'Brioche croustillante', 'Viennoiserie'), $wsCat(21, 'Pain gris', 'Boulangerie'), $wsCat(22, 'Baguette', 'Boulangerie'),
+    $wsCat(23, 'Pain de seigle', 'Boulangerie'), $wsCat(31, 'Croissant', 'Viennoiserie'), $wsCat(41, 'Carton pro', 'B2B', false), $wsCat(12, 'Sandwich club', 'Viennoiserie')]], false);
+socSettingPut('tfb_cache_menusweb_4', null, false);
+socSettingPut('tfb_cache_ventes28_4', ['le' => time(), 'ventes' => [21 => 300.0, 22 => 200.0, 31 => 100.0, 1 => 50.0]], false);
+[$code, $pw] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
+$pwW = array_values(array_filter($pw['sources'] ?? [], static fn ($x) => $x['type'] === 'webshop'));
+check('un autre produit : le webshop en sources par catégorie, la plus vendue d’abord, ses produits rangés par ventes ; hors webshop : absent ; les meilleures ventes',
+    $code === 200 && array_column($pwW, 'titre') === ['Boulangerie', 'Viennoiserie'] && array_column($pwW[0]['produits'], 'id') === ['p21', 'p22', 'p23']
+    && array_column($pwW[0]['produits'], 'rang') === [1, 2, null] && $pwW[0]['nombre'] === 3 && ($pw['meilleures'] ?? null) === ['p21', 'p22', 'p31', 'p1']
+    && !str_contains(json_encode($pwW), '"p41"') && str_starts_with((string) $pwW[0]['id'], 'w-') && in_array('Votre webshop', array_column($pw['lus'], 'nom'), true),
+    json_encode([$code, $pwW, $pw['meilleures'] ?? null], JSON_UNESCAPED_UNICODE));
+// Les promotions (bundles compris) et les menus des produits du webshop (12/12/2026, Sam : « pas été récupérer tous les
+// bundles ou promotions liés au produit ») : dans la liste, comme ceux de la gamme ; les menus gardés par boutique.
+$pwP = array_column(array_merge(...array_map(static fn ($x) => $x['produits'], $pwW)), null, 'id');
+$pwM = socSetting('tfb_cache_menusweb_4');
+check('un autre produit : un produit du webshop dit ses promotions du réseau (bundles compris) et ses menus de TF Buddy, les menus gardés par boutique',
+    array_column($pwP['p1']['promotions'] ?? [], 'id') === [901, 903] && array_column($pwP['p12']['menus'] ?? [], 'id') === [4]
+    && ($pwP['p21']['menus'] ?? null) === [] && is_array($pwM['p'][12]['m'] ?? null),
+    json_encode([$pwP['p1'] ?? null, $pwP['p12'] ?? null, $pwM], JSON_UNESCAPED_UNICODE));
+$pwG = $pwM; $pwG['p'][12]['m'] = [['id' => 77, 'nom' => 'Menu gardé', 'court' => '', 'detail' => '']];
+socSettingPut('tfb_cache_menusweb_4', $pwG, false);
+[, $pwB] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
+$pwB12 = array_column(array_merge(...array_map(static fn ($x) => $x['produits'], array_filter($pwB['sources'] ?? [], static fn ($x) => $x['type'] === 'webshop'))), null, 'id')['p12'] ?? [];
+check('un autre produit : les menus gardés ne se relisent pas avant 6 h', array_column($pwB12['menus'] ?? [], 'id') === [77], json_encode($pwB12, JSON_UNESCAPED_UNICODE));
+socSettingPut('tfb_cache_menusweb_4', null, false);
+[$code, $pw1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p21'], 'variations' => 1]);
+[$c1, $x1] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p41']]);
+check('un autre produit : un produit du webshop a ses posts prêts (« catégorie « Boulangerie » ») ; hors webshop : 422',
+    $code === 200 && count($pw1['prets'] ?? []) === 1 && ($pw1['prets'][0]['source'] ?? '') === 'catégorie « Boulangerie »' && $c1 === 422
+    && str_contains((string) $x1['error'], 'webshop'), json_encode([$code, array_map(static fn ($x) => array_diff_key($x, ['image' => 1]), $pw1['prets'] ?? []), $x1], JSON_UNESCAPED_UNICODE));
+[$code, $pw2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => [], 'gammes' => [$pwW[0]['id'], $pwW[0]['id']], 'mises' => ['gamme']]);
+[$c2, $x2] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'gammes' => ['w-inconnue']]);
+check('toute une catégorie : un post « La gamme » avec ses trois plus vendus, une seule fois ; une catégorie inconnue : 422',
+    $code === 200 && count($pw2['prets'] ?? []) === 1 && ($pw2['prets'][0]['produits'] ?? null) === ['p21', 'p22', 'p23'] && $pw2['prets'][0]['mise'] === 'gamme'
+    && $pw2['prets'][0]['source'] === 'catégorie « Boulangerie »' && $c2 === 422, json_encode([$code, array_map(static fn ($x) => array_diff_key($x, ['image' => 1]), $pw2['prets'] ?? []), $x2], JSON_UNESCAPED_UNICODE));
+socSettingPut('tfb_cache_catalogue_4', null, false);
+socSettingPut('tfb_cache_ventes28_4', null, false);
 $pvJour = $jT(4);
 [$code, $pa] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => ['modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'jour' => $pvJour, 'heure' => '18:00']]);
 [$c1] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => ['modele' => 'fp-produit', 'produit' => 'p999', 'fond' => 'noir']]);
@@ -4035,6 +4293,78 @@ $var4 = array_values(array_filter($pr4, static fn ($x) => ($x['promotion'] ?? nu
 check('le post en promotion prend un fond et une mise que les variations du produit n’ont pas : choisir la promotion sur l’une d’elles ne retombe pas sur lui',
     $code === 200 && count($var4) === 2 && count($pro4) === 1 && !in_array($fm($pro4[0]), array_map($fm, $var4), true),
     json_encode([$code, array_map(static fn ($x) => $x['cle'] ?? null, $pr4)], JSON_UNESCAPED_UNICODE));
+// Les posts du mois (12/12/2026, maquette consultant_BO panel/docs/maquettes/cm-promos-creneaux-mois, Sam : « Coder la
+// maquette, rajouter nombre de posts sur le mois et la structure (max 12 posts) ») : src/agentmois.php.
+echo "  les posts du mois : événement, rendez-vous, promotions à leurs jours, produits, 12 au plus\n";
+$mDeb = sfAbMoisDebut();
+$mEvJour = date('Y-m-d', strtotime($mDeb . ' +5 days'));
+$mRdv = (int) date('N', strtotime($mDeb . ' +3 days'));
+$mBrief = ['produits' => ['p1', 'p999'], 'promos' => [901], 'rdv' => ['jour' => $mRdv, 'promo' => 901],
+    'evenement' => ['quoi' => 'Dégustation de bûches', 'jour' => $mEvJour, 'de' => '10:00', 'a' => '16:00', 'phrase' => 'Venez goûter https://exemple.be nos bûches #noel @atelier'], 'total' => 40];
+[$code, $mo] = $fr('POST', '/integration/franchise/mois', ['shop' => '4', 'brief' => $mBrief, 'apercu' => false]);
+$mp = $mo['propositions'] ?? [];
+$mJours = array_column($mp, 'jour');
+$mEv = array_values(array_filter($mp, static fn ($x) => $x['genre'] === 'evenement'))[0] ?? [];
+$mParSem = array_count_values(array_map('sfLundi', $mJours));
+$mPlaces = array_column($mo['semaines'] ?? [], 'places', 'lundi');
+check('le mois : de lundi prochain, quatre semaines ; 12 posts au plus (40 demandés → 12) ; un post par jour, dans le quota de chaque semaine',
+    $code === 200 && ($mo['debut'] ?? '') === $mDeb && ($mo['fin'] ?? '') === date('Y-m-d', strtotime($mDeb . ' +27 days')) && count($mo['calendrier'] ?? []) === 28
+    && ($mo['demande'] ?? 0) === 12 && ($mo['max'] ?? 0) === 12 && count($mp) <= 12 && count($mp) >= 1 && count(array_unique($mJours)) === count($mJours)
+    && min($mJours) >= $mDeb && max($mJours) <= $mo['fin'] && array_filter($mParSem, static fn ($n, $l) => $n > ($mPlaces[$l] ?? 0), ARRAY_FILTER_USE_BOTH) === []
+    && ($mo['structure']['total'] ?? -1) === count($mp), json_encode([$code, $mo['error'] ?? null, $mJours, $mo['semaines'] ?? null, $mo['notes'] ?? null], JSON_UNESCAPED_UNICODE));
+check('le mois : l’événement au modèle du community manager, sa phrase composée au serveur (le jour et les heures en néerlandais pour Halle, ni lien, ni # ni @)',
+    ($mEv['modele'] ?? '') === 'fp-evenement-cm' && ($mEv['jour'] ?? '') <= $mEvJour && ($mEv['evenement']['quoi'] ?? '') === 'Dégustation de bûches'
+    && str_contains((string) ($mEv['texte'] ?? ''), 'Dégustation de bûches, ' . socVaJour($mEvJour, 'nl') . ', van 10 tot 16 u.')
+    && !preg_match('/https?:|#noel|@atelier/', (string) ($mEv['texte'] ?? '')) && ($mEv['erreurs'] ?? ['x']) === [] && ($mo['structure']['evenement'] ?? 0) === 1,
+    json_encode($mEv, JSON_UNESCAPED_UNICODE));
+$mPro = array_values(array_filter($mp, static fn ($x) => in_array($x['genre'], ['promotion', 'rdv'], true) && ($x['promotion']['id'] ?? 0) === 901));
+check('le mois : la promotion choisie (901) seulement aux jours où elle vaut ; le rendez-vous de la semaine à son jour ; le produit sans photo ou inconnu est dit',
+    $mPro !== [] && array_filter($mPro, static fn ($x) => $x['jour'] > $jT(12)) === []
+    && array_filter($mp, static fn ($x) => $x['genre'] === 'rdv' && (int) date('N', strtotime($x['jour'])) !== $mRdv) === []
+    && str_contains(implode(' ', $mo['notes'] ?? []), '« p999 »'), json_encode([array_map(static fn ($x) => [$x['jour'], $x['genre'], $x['libelle']], $mp), $mo['notes'] ?? null], JSON_UNESCAPED_UNICODE));
+check('le mois : sans aperçu, rien n’est dessiné ; la structure compte chaque genre', array_filter($mp, static fn ($x) => $x['image'] !== null) === []
+    && array_sum(array_intersect_key($mo['structure'] ?? [], array_flip(['evenement', 'rdv', 'promotion', 'produit']))) === count($mp));
+[$code, $mo2] = $fr('POST', '/integration/franchise/mois', ['shop' => '4', 'brief' => ['evenement' => $mBrief['evenement'], 'total' => 1]]);
+$mE2 = $mo2['propositions'][0] ?? [];
+check('le mois : l’événement dessiné (la façade), puis programmé par le clic : validé par le réseau, son texte tel que relu',
+    $code === 200 && count($mo2['propositions'] ?? []) === 1 && preg_match('#^data:image/jpeg;base64,#', (string) ($mE2['image'] ?? '')) === 1,
+    json_encode([$code, $mo2['error'] ?? null, array_diff_key($mE2, ['image' => 1])], JSON_UNESCAPED_UNICODE));
+[$code, $mPg] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [array_intersect_key($mE2, array_flip(['jour', 'heure', 'modele', 'evenement', 'fond', 'mise']))]]);
+$mPost = socItem('posts', (string) ($mPg['resultats'][0]['id'] ?? '-')) ?? [];
+check('le mois : l’événement programmé (« Chez L’Atelier By Halle : Dégustation de bûches, … ») ; « Créer un post » ne le propose pas',
+    $code === 200 && ($mPg['resultats'][0]['ok'] ?? false) === true && str_contains(json_encode($mPost, JSON_UNESCAPED_UNICODE), 'Dégustation de bûches')
+    && !in_array('fp-evenement-cm', array_column(socTroopModeles(), 'id'), true), json_encode([$code, $mPg], JSON_UNESCAPED_UNICODE));
+[$c1] = $fr('POST', '/integration/franchise/mois', ['shop' => '999', 'brief' => []]);
+[$c2] = $fr('GET', '/integration/franchise/mois', [], ['shop' => '4']);
+[$c3, $mo3] = $fr('POST', '/integration/franchise/mois', ['shop' => '4', 'brief' => ['total' => 3], 'apercu' => false]);
+check('le mois : boutique inconnue 404, GET 405 ; sans produit ni promotion, rien de proposé et c’est dit', $c1 === 404 && $c2 === 405 && $c3 === 200 && ($mo3['propositions'] ?? null) === []
+    && str_contains(implode(' ', $mo3['notes'] ?? []), 'Choisissez des produits'), json_encode([$c1, $c2, $c3, $mo3['notes'] ?? null], JSON_UNESCAPED_UNICODE));
+// Un post par promotion et par bundle (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-chaque-promo, Sam :
+// « si le produit a une ou des promotions ou des bundles, propose une visualisation de chaque ») : quatre au plus par
+// produit, la plus proche d'abord, chacune son fond et sa mise en page.
+$cacheCp = promosFixeLu();
+$cp = $cacheCp; $cp['items'] = array_merge($cp['items'], [
+    ['id' => 907, 'type' => 'BUNDLE', 'nom' => 'Brioche + 2 cafés', 'libelle' => 'Une brioche et deux cafés pour 9 €', 'court' => '9,00 €', 'du' => $jT(5), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
+    ['id' => 908, 'type' => 'SCHEDULED_DISCOUNT', 'nom' => 'Brioche le week-end', 'libelle' => '−15 % le week-end', 'court' => '−15 %', 'du' => $jT(2), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
+    ['id' => 909, 'type' => 'BUY_X_GET_Y', 'nom' => 'Brioches 5+1', 'libelle' => '5 brioches achetées, la 6e offerte', 'court' => '5+1', 'du' => $jT(8), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []],
+    ['id' => 910, 'type' => 'QUANTITY', 'nom' => 'Brioches 3 pour 2', 'libelle' => '3 brioches pour le prix de 2', 'court' => '3 pour 2', 'du' => $jT(10), 'au' => $jT(12), 'tous' => true, 'shops' => [], 'produits' => [1], 'categories' => []]]);
+promosFixe($cp);
+[$code, $pp5] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 1, 'promos' => true]);
+$pr5 = $pp5['prets'] ?? [];
+$pro5 = array_values(array_filter($pr5, static fn ($x) => ($x['promotion'] ?? null) !== null));
+check('un post par promotion et par bundle du produit : quatre au plus, la plus proche d’abord (2+1, −15 %, le bundle, 5+1 ; « 3 pour 2 » reste dans « Promo ▾ »), chacun son fond et sa mise en page, la clé dit sa promotion, l’aperçu au premier jour où elle vaut',
+    $code === 200 && array_map(static fn ($x) => (int) $x['promotion']['id'], $pro5) === [901, 908, 907, 909]
+    && count(array_unique(array_map($fm, $pro5))) === 4 && !array_intersect(array_map($fm, $pro5), array_map($fm, array_filter($pr5, static fn ($x) => ($x['promotion'] ?? null) === null)))
+    && str_ends_with((string) $pro5[2]['cle'], '|p907') && ($pro5[1]['jourApercu'] ?? '') === $jT(2) && ($pro5[3]['jourApercu'] ?? '') === $jT(8),
+    json_encode([$code, array_map(static fn ($x) => [$x['cle'] ?? null, $x['jourApercu'] ?? null], $pr5), $pp5['error'] ?? null], JSON_UNESCAPED_UNICODE));
+$excl5 = (string) $pro5[1]['cle'];
+[$code, $pp6] = $fr('POST', '/integration/franchise/prets', ['shop' => '4', 'produits' => ['p1'], 'variations' => 1, 'promos' => true, 'exclure' => [$excl5]]);
+$pro6 = array_values(array_filter($pp6['prets'] ?? [], static fn ($x) => ($x['promotion'] ?? null) !== null));
+check('un post de promotion retiré n’est pas remplacé par la suivante, et les autres gardent leur fond et leur mise en page',
+    $code === 200 && array_map(static fn ($x) => (int) $x['promotion']['id'], $pro6) === [901, 907, 909]
+    && array_map(static fn ($x) => $x['cle'], $pro6) === array_values(array_filter(array_map(static fn ($x) => $x['cle'], $pro5), static fn ($c) => $c !== $excl5)),
+    json_encode(array_map(static fn ($x) => $x['cle'] ?? null, $pp6['prets'] ?? [])));
+promosFixe($cacheCp);
 $nPosts = count(socItems('posts'));
 [$code, $pkp] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => $jT(5), 'heure' => '15:30', 'ig' => false, 'modele' => 'fp-produit', 'produit' => 'p1',
     'fond' => 'abricot', 'mise' => 'etiquette', 'sansPrix' => true, 'promotion' => 901]]]);
@@ -4048,6 +4378,88 @@ check('programmer sans prix avec la promotion du réseau : relue encore par la r
 check('programmer avec une promotion d’une autre boutique : refusé pour lui seul, rien de créé', $code === 200 && $pkp2['programmes'] === 0
     && str_contains((string) $pkp2['resultats'][0]['erreur'], 'ne vaut plus') && count(socItems('posts')) === $nPosts + 1, json_encode($pkp2, JSON_UNESCAPED_UNICODE));
 if ($pkpP) { socItemDelete('posts', (string) $pkpP['id']); socUnqueue((string) $pkpP['id']); }
+// La phrase d'une sélection (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits) : une phrase du
+// réseau (son accroche avec elle), sinon celle du franchisé, relue, qui fait passer le post « À valider ».
+$phD = sfCmPhrase(null, 'nl', '2026-12-14'); $phR = sfCmPhrase('  warm en HUISGEMAAKT ', 'nl', '2026-12-14'); $phL = sfCmPhrase('Lekker warm deze winter', 'nl', '2026-12-14');
+check('la phrase d’une sélection : la première du réseau d’office, une du réseau reconnue (casse, espaces) avec son accroche, celle du franchisé libre',
+    $phD === ['Onze selectie', '', false, null] && $phR === ['Warm en huisgemaakt', 'Vandaag in de etalage', false, null] && $phL === ['Lekker warm deze winter', '', true, null]
+    && sfCmPhrase('Chaud et fait maison', 'fr', '2026-12-14')[1] === 'Aujourd’hui en vitrine', json_encode([$phD, $phR, $phL], JSON_UNESCAPED_UNICODE));
+check('la phrase du franchisé : ni prix, ni remise, ni date (chiffre, €, %), ni lien, ni @, 45 caractères au plus',
+    sfCmPhrase('2 + 1 gratis', 'nl', '2026-12-14')[3] !== null && sfCmPhrase('Tout à 5 €', 'fr', '2026-12-14')[3] !== null && sfCmPhrase('-20 % sur tout', 'fr', '2026-12-14')[3] !== null
+    && sfCmPhrase('Suivez @atelier', 'fr', '2026-12-14')[3] !== null && sfCmPhrase('voir www.x.be', 'fr', '2026-12-14')[3] !== null
+    && sfCmPhrase(str_repeat('a', 46), 'fr', '2026-12-14')[3] !== null && sfCmPhrase(str_repeat('a', 45), 'fr', '2026-12-14')[3] === null);
+check('les phrases de décembre ne valent qu’en décembre', in_array('buche', array_column(sfCmPhrases('fr', '2026-12-14'), 'id'), true)
+    && !in_array('buche', array_column(sfCmPhrases('fr', '2027-01-10'), 'id'), true) && array_column(sfCmPhrases('nl', '2027-01-10'), 'texte')[0] === 'Onze selectie'
+    && sfCmPhrases('fr', '2027-01-10')[1]['fr'] === '');
+// Quatre produits avec une photo (le catalogue des essais n'a que p1 en photo) : trois copies de p1, le temps de ces essais.
+$phBase = sfCatalogue('4')[0];
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => array_merge([$phBase], array_map(static fn ($k) => ['id' => 'p5' . $k, 'apiId' => 50 + $k, 'name' => 'Cookie ' . $k, 'nameNl' => 'Cookie ' . $k] + $phBase, [1, 2, 3]))], false);
+$phIds = ['p51', 'p52', 'p53'];
+[$code, $phPr] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
+check('les produits des posts prêts disent les phrases de la boutique (en néerlandais à Halle), leur longueur et les autres produits d’une sélection',
+    $code === 200 && ($phPr['phrases'][0]['texte'] ?? '') === 'Onze selectie' && ($phPr['phrases'][1]['fr'] ?? '') === 'Chaud et fait maison' && ($phPr['phraseMax'] ?? 0) === 45 && ($phPr['autresMax'] ?? 0) === 3, json_encode([$code, $phPr['phrases'] ?? null], JSON_UNESCAPED_UNICODE));
+$phProp = ['modele' => 'fp-produit', 'produit' => 'p1', 'fond' => 'creme', 'mise' => 'selection', 'autres' => array_slice($phIds, 0, 3), 'jour' => $jT(5), 'heure' => '11:00'];
+[$code, $phA] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['phraseSelection' => 'Lekker warm deze winter']]);
+$phN = $phA['proposition'] ?? [];
+check('aperçu d’une sélection à phrase changée : la phrase relue ouvre le texte, « À valider » dit par phraseLibre, jusqu’à trois autres produits choisis',
+    $code === 200 && ($phN['mise'] ?? '') === 'selection' && ($phN['phraseSelection'] ?? '') === 'Lekker warm deze winter' && ($phN['phraseLibre'] ?? null) === true
+    && str_starts_with((string) ($phN['texte'] ?? ''), "Lekker warm deze winter\n") && count($phN['autres'] ?? []) === min(3, count($phIds)) && count($phIds) >= 1 && !empty($phN['image']),
+    json_encode([$code, $phIds, array_diff_key($phN, ['image' => 1])], JSON_UNESCAPED_UNICODE));
+// Le texte d'une sélection (16/12/2026, Sam : « Coder A avec les recos », maquette consultant_BO panel/docs/maquettes/posts-texte-selection) :
+// tous ses produits, une ligne chacun, le prix au bout ; sans prix, les noms seuls ; le texte du réseau s'il en a un.
+$phNomNl = ($phBase['nameNl'] ?? '') !== '' ? $phBase['nameNl'] : $phBase['name'];
+$phLignes = implode("\n", array_map(static fn ($n) => '– ' . $n . ': ' . $phBase['price'] . ' €', [$phNomNl, 'Cookie 1', 'Cookie 2', 'Cookie 3']));
+check('aperçu d’une sélection : la phrase, « Vandaag in de etalage bij L’Atelier By … : », une ligne par produit avec son prix, puis les horaires',
+    preg_match('/^Lekker warm deze winter\nVandaag in de etalage bij L’Atelier By [^\n]+:\n' . preg_quote($phLignes, '/') . '\n(Open .+\.)?$/u', (string) ($phN['texte'] ?? '')) === 1,
+    (string) ($phN['texte'] ?? ''));
+[$code, $phS] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['sansPrix' => true]]);
+$phSt = (string) ($phS['proposition']['texte'] ?? '');
+check('aperçu d’une sélection sans prix : les quatre noms, aucun prix', $code === 200 && !str_contains($phSt, '€') && str_contains($phSt, "\n– Cookie 1\n– Cookie 2\n– Cookie 3")
+    && str_contains($phSt, '– ' . $phNomNl . "\n"), $phSt);
+[$code, $phV] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['mise' => 'vitrine'])]);
+check('un post qui n’est pas une sélection garde le texte de son modèle (un produit)', $code === 200 && !str_contains((string) ($phV['proposition']['texte'] ?? ''), 'Cookie'),
+    (string) ($phV['proposition']['texte'] ?? ''));
+$phTpl = socItem('ftemplates', 'fp-produit');
+socItemPut('ftemplates', array_replace($phTpl, ['textSelectionNl' => "Onze toppers in {ville}:\n{liste}"]));
+[$code, $phR2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp]);
+socItemPut('ftemplates', array_replace($phTpl, ['textSelectionNl' => '']));
+[$code3, $phR3] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp]);
+socItemPut('ftemplates', $phTpl);
+check('le réseau réécrit le texte d’une sélection au Marketing (textSelectionNl) ; vide, celui par défaut',
+    $code === 200 && str_contains((string) ($phR2['proposition']['texte'] ?? ''), "Onze toppers in ") && str_contains((string) ($phR2['proposition']['texte'] ?? ''), "\n– Cookie 3: ")
+    && $code3 === 200 && str_contains((string) ($phR3['proposition']['texte'] ?? ''), 'Vandaag in de etalage bij'),
+    json_encode([$phR2['proposition']['texte'] ?? null, $phR3['proposition']['texte'] ?? null], JSON_UNESCAPED_UNICODE));
+[$code, $phE] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['phraseSelection' => '3 + 1 gratis']]);
+check('une phrase avec une remise tapée : dite sous le post, il ne part pas', $code === 200 && str_contains(implode(' ', $phE['proposition']['erreurs'] ?? []), 'TF Buddy'), json_encode([$code, $phE['proposition']['erreurs'] ?? null], JSON_UNESCAPED_UNICODE));
+[$code, $ph2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['autres' => ['p52']])]);
+[$code0, $ph0] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['autres' => []])]);
+check('une sélection de deux produits reste à deux (vu en ligne le 16/12/2026) ; sans autre produit choisi, le serveur en ajoute de la même gamme',
+    $code === 200 && ($ph2['proposition']['autres'] ?? null) === ['p52'] && $code0 === 200 && count($ph0['proposition']['autres'] ?? []) === 2,
+    json_encode([$code, $ph2['proposition']['autres'] ?? null, $code0, $ph0['proposition']['autres'] ?? null]));
+$nPosts = count(socItems('posts'));
+[$code, $phK] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$phProp + ['phraseSelection' => 'Lekker warm deze winter'],
+    array_replace($phProp, ['jour' => $jT(6)]) + ['phraseSelection' => 'Warm en huisgemaakt']]]);
+$phP1 = socItem('posts', (string) ($phK['resultats'][0]['id'] ?? '-')); $phP2 = socItem('posts', (string) ($phK['resultats'][1]['id'] ?? '-'));
+check('programmer : la phrase changée fait passer le post « À valider », celle du réseau le laisse aux règles du modèle ; chacune ouvre le texte publié (néerlandais)',
+    $code === 200 && $phK['programmes'] === 2 && ($phP1['status'] ?? '') === 'À valider' && ($phP2['status'] ?? '') === 'Programmé'
+    && str_starts_with((string) ($phP1['textNl'] ?? ''), "Lekker warm deze winter\n") && str_starts_with((string) ($phP2['textNl'] ?? ''), "Warm en huisgemaakt\n") && count(socItems('posts')) === $nPosts + 2,
+    json_encode([$code, $phK, $phP1['status'] ?? null, $phP2['status'] ?? null], JSON_UNESCAPED_UNICODE));
+check('programmer une sélection : le texte publié cite ses quatre produits, le même que l’aperçu',
+    str_contains((string) ($phP1['textNl'] ?? ''), "Vandaag in de etalage bij L’Atelier By {ville}:\n" . $phLignes . "\nOpen {horaires}.")
+    && socFill((string) ($phP1['textNl'] ?? ''), socShop('4'), null, 'nl') === (string) ($phN['texte'] ?? ''),
+    json_encode([$phP1['textNl'] ?? null, $phN['texte'] ?? null], JSON_UNESCAPED_UNICODE));
+foreach ([$phP1, $phP2] as $x) { if ($x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); } }
+$nPosts = count(socItems('posts'));
+[$code, $phC] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => $jT(5), 'heure' => '11:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'phraseSelection' => 'Lekker warm']]]);
+$phPc = socItem('posts', (string) ($phC['resultats'][0]['id'] ?? '-'));
+check('une phrase sur un post qui n’est pas une sélection : ignorée (ni texte, ni validation)', $code === 200 && $phC['programmes'] === 1
+    && !str_contains((string) ($phPc['textNl'] ?? '') . ($phPc['text'] ?? ''), 'Lekker'), json_encode([$code, $phC], JSON_UNESCAPED_UNICODE));
+if ($phPc) { socItemDelete('posts', (string) $phPc['id']); socUnqueue((string) $phPc['id']); }
+$phFr = sfPostCreer('4', ['template' => 'fp-produit', 'product' => 'p1', 'date' => $jT(7), 'time' => '11:00', 'fb' => true, 'ig' => false, 'visual' => 'data:image/png;base64,iVBORw0KGgo=', 'phraseSelection' => 'Lekker warm', 'autres' => $phIds], []);
+check('« Créer un post » ne prend ni phrase ni autres produits de sélection (seul l’Assistant IA les relit)', !str_contains((string) ($phFr['textNl'] ?? '') . ($phFr['text'] ?? ''), 'Lekker')
+    && !str_contains((string) ($phFr['textNl'] ?? '') . ($phFr['text'] ?? ''), 'Cookie'));
+if ($phFr) { socItemDelete('posts', (string) $phFr['id']); socUnqueue((string) $phFr['id']); }
+socSettingPut('tfb_cache_catalogue_4', null, false);
 [$code, $po] = $fr('GET', '/integration/franchise/pub-options', [], ['shop' => '4']);
 check('les budgets d’un dark post : ceux de Troop, sans « Sans pub », sans le réel', $code === 200 && $po['ouvert'] === true && array_column($po['options'], 'n') === [2, 3]
     && array_column($po['options'], 'montant') === [15.0, 40.0] && !str_contains(json_encode($po), 'reel'), json_encode([$code, $po]));
@@ -4086,7 +4498,7 @@ check('dark post à son heure : sa pub part, une créa neuve (pas un post de la 
 // les menus si un des déclencheurs est dans le produit sélectionné ») : le sandwich (12) déclenche « Sandwich + boisson ».
 echo "  les menus de TF Buddy sur les posts prêts\n";
 $mnCat = socSetting('tfb_cache_catalogue_4');
-socSettingPut('tfb_cache_catalogue_4', ['v' => 4, 'le' => time(), 'items' => [['id' => 'p12', 'apiId' => 12, 'webshop' => true, 'categoryId' => 23000, 'name' => 'Sandwich jambon',
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [['id' => 'p12', 'apiId' => 12, 'webshop' => true, 'categoryId' => 23000, 'name' => 'Sandwich jambon',
     'nameNl' => 'Broodje ham', 'price' => '4,90', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Traiteur'],
     ['id' => 'p11', 'apiId' => 11, 'webshop' => true, 'categoryId' => 32100, 'name' => 'Cookie chocolat', 'nameNl' => 'Chocoladekoek', 'price' => '2,80', 'img' => 'img/illus/products/cookies.png', 'photo' => null, 'gamme' => 'Biscuits']]], false);
 $mn = sfAbMenus('4', 'p12');
@@ -4109,6 +4521,15 @@ $mnSvg = socVaSvg($mnD + ['produit' => $vaPh['img'], 'produitDetoure' => true, '
 check('le visuel du menu : son nom en accroche, son prix en pastille et en très grand, ce qu’il comprend dessous ; sans prix, son nom en très grand',
     $mnD['accroche'] === 'Sandwich + boisson · Avec boisson' && $mnD['pastille'] === '6,40 €' && $mnD['promoGrand'] === '6,40 €' && $mnD['sous'] === 'Boisson · Dessert'
     && $mnD0['pastille'] === '' && $mnD0['promoGrand'] !== '' && !str_contains($mnD0['promoGrand'], '€') && str_contains($mnSvg, '6,40 €'), json_encode([$mnD['accroche'], $mnD['pastille'], $mnD0['promoGrand']], JSON_UNESCAPED_UNICODE));
+// Le cadeau d'une promotion, avec ou sans pastille (12/12/2026, panel/docs/maquettes/promo-cadeau-produit).
+$cdN = ['promotion' => ['id' => 119, 'court' => '+1 baguette offerte', 'courtNl' => '+1 stokbrood gratis', 'cadeau' => ['nom' => 'Baguette', 'phrase' => '+1 baguette offerte pour 2 achetés',
+    'phraseNl' => '+1 stokbrood gratis bij aankoop van 2', 'condition' => 'pour 2 achetés', 'conditionNl' => 'bij aankoop van 2']]];
+$cdD = socVaDonnees($vaHalle, $vaTpls['fp-produit'], ['name' => 'Cannelloni', 'price' => '10,40'], $cdN, 'nl');
+$cdD0 = socVaDonnees($vaHalle, $vaTpls['fp-produit'], ['name' => 'Cannelloni', 'price' => '10,40'], ['sansPastille' => true] + $cdN, 'nl');
+$cdSvg = socVaSvg($cdD + ['produit' => $vaPh['img'], 'produitDetoure' => true, 'produitTrait' => true, 'cadeau' => ['img' => $vaPh['img'], 'detoure' => true, 'trait' => true]], socVaLogo('creme'), 'creme', 'vitrine');
+check('promotion qui offre un autre produit : la pastille nomme le cadeau, la condition sous le titre ; sans pastille, le cadeau sous le titre ; la photo du cadeau à côté, inclinée',
+    $cdD['pastille'] === '+1 stokbrood gratis' && str_starts_with($cdD['sous'], 'Bij aankoop van 2') && $cdD0['pastille'] === '' && $cdD0['sous'] === '+1 stokbrood gratis bij aankoop van 2'
+    && str_contains($cdSvg, 'rotate(-16') && !str_contains(socVaSvg($cdD + ['produit' => $vaPh['img'], 'produitDetoure' => true], socVaLogo('creme'), 'creme', 'vitrine'), 'rotate(-16'), json_encode([$cdD['pastille'], $cdD['sous'], $cdD0['sous']], JSON_UNESCAPED_UNICODE));
 // L'étiquette : un nom long s'arrête avant le prix en grand (11/12/2026).
 $mnEt = socVaSvg(socVaDonnees($vaHalle, $vaTpls['fp-produit'], ['name' => 'Galette frangipane pur beurre des rois', 'price' => '24,50'], [], 'fr') + ['produit' => $vaPh['img'], 'produitDetoure' => true, 'produitTrait' => true], socVaLogo('creme'), 'creme', 'etiquette');
 check('L’étiquette : le nom passe sur plusieurs lignes à gauche du prix, sans le recouvrir', str_contains($mnEt, '24,50 €') && substr_count($mnEt, 'GALETTE') === 1
@@ -4255,7 +4676,7 @@ foreach (['taux_bce', 'pub_post_devise', 'pub_post_estimations'] as $k) { socSet
 foreach (array_merge([$pt, $pc], $serieT, $serieV, $serieC) as $x) { if ($x) { Db::exec('DELETE FROM mar_sa_publication WHERE content_id = ?', [$x['id']]); socItemDelete('posts', (string) $x['id']); } }
 Tfb::$transport = $tfbT; SocIa::$transport = $iaT; Meta::$transport = $metaT; SocTrWeb::$transport = null;
 sfReglesPut($regT); socSettingPut('instagram_unique', $igT, false); socShopPut('4', ['langs' => $langsT]);
-socSettingPut('anthropic_api_key', $cleT, true); socSettingPut('ia_modele', $iaModT, false); socSettingPut('tfb_cache_promos', $promosT, false);
+socSettingPut('anthropic_api_key', $cleT, true); socSettingPut('ia_modele', $iaModT, false); promosFixe($promosT);
 socSettingPut('meta_app_id', $appIdT, false); socSettingPut('meta_app_secret', $appSecT, true);
 foreach (['tfb_cache_catalogue_4', 'trooper_propositions_4', 'trooper_liens_4'] as $k) { socSettingPut($k, null, false); }
 unset($_COOKIE[SF_COOKIE]);
@@ -4976,6 +5397,15 @@ check('quatre mises en page de plus (11/12), chacune la sienne (1080 × 1350) : 
     && str_contains($vaS['promotion'], '>-20 %<') && str_contains($vaS['promotion'], '<rect width="1080" height="1350" fill="#8D1D2C"/>')
     && str_contains($vaS['mot'], '« ') && str_contains($vaS['mot'], 'L’ÉQUIPE DE HALLE') && str_contains(mb_strtoupper($vaS['rdv']), 'SAMEDI 19 DÉCEMBRE') && str_contains($vaS['rdv'], '7:00 – 18:00')
     && str_contains($vaS['vitrine'], 'width="1020" height="1290"'), json_encode(array_map(static fn ($x) => strlen($x), $vaS)));
+// La phrase de la sélection (12/12/2026, maquette posts-phrase-produits) : à la typo du titre, et la place des photos est
+// toujours celle d'une phrase sur deux lignes (Sam : « les photos ont la même taille que s'il y avait deux lignes »).
+$vaSel = static fn (string $ph, int $n) => socVaSvg($vaPx + $vaAvec + ['phraseSel' => $ph, 'accrocheSel' => 'Vandaag in de etalage', 'selection' => array_fill(0, $n, ['titre' => 'Cookie', 'prix' => '', 'img' => $vaImg, 'detoure' => true, 'trait' => false])],
+    socVaLogo('creme'), 'creme', 'selection');
+$vaImgs = static fn (string $svg) => preg_match_all('/<image x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/', $svg, $m) ? array_map(null, $m[1], $m[2], $m[3], $m[4]) : [];
+$va1 = $vaSel('Warm', 3); $va2 = $vaSel('Bestel nu uw bûche voor de feestdagen', 3); $va4 = $vaSel('Warm', 4);
+check('la sélection : la phrase en Vank sous son accroche ; les photos à la même taille et à la même place qu’elle tienne sur une ligne ou deux ; jusqu’à quatre produits',
+    str_contains($va1, '>WARM<') && str_contains($va1, '>Vandaag in de etalage<') && str_contains($va2, '>FEESTDAGEN<') && !str_contains($va1, 'NOTRE SÉLECTION')
+    && count($vaImgs($va1)) === 4 && $vaImgs($va1) === $vaImgs($va2) && count($vaImgs($va4)) === 5, json_encode([$vaImgs($va1), $vaImgs($va2)]));
 check('sans prix : ni pastille ni « € » sur le dessin (vitrine, mot, rendez-vous) ; la remise reste, sans le prix barré',
     $vaSp['pastille'] === '' && $vaSp['sous'] === '' && $vaPx['pastille'] === '2,80 €' && $vaRsp['pastille'] === '-20 %' && $vaRsp['grand'] === '-20 %' && $vaRsp['sous'] === ''
     && !str_contains($vaS['vitrine'] . $vaS['mot'] . $vaS['rdv'], '€'), json_encode([$vaSp['pastille'], $vaRsp]));
@@ -5027,6 +5457,43 @@ check('Médiathèque muette, ou une gamme (pas un produit) : rien — le post pr
 Tfb::$transport = $mtkAvant; socMtkOublier();
 check('Médiathèque : en lecture seulement (jamais /admin/media-library depuis un post)', !str_contains((string) file_get_contents(__DIR__ . '/../src/mediateka.php'), "Tfb::get('/admin")
     && !preg_match('#(post|put|patch|delete)[^\n]*media-library#i', (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(__DIR__ . '/../src/mediateka.php'))));
+// Un produit sans photo (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-sans-photo, « Aussi liste et brief ») :
+// ni photo du webshop, ni illustration qui le dessine (la bulle de repli ne compte pas), ni image de la Médiathèque.
+echo "  un produit sans photo : ni webshop, ni illustration, ni Médiathèque\n";
+$spAppels = []; $spPanne = false;
+$GLOBALS['SOC_MTK_LISTE'] = static function (int $id) use (&$spAppels, &$spPanne): array {
+    $spAppels[] = $id;
+    if ($spPanne) { throw new RuntimeException('muette'); }
+    return ['data' => ['items' => match ($id) {
+        31 => [['id' => 501, 'product_id' => 31, 'mime_type' => 'image/jpeg', 'shop_id' => null]],
+        32 => [['id' => 502, 'product_id' => 32, 'mime_type' => 'image/jpeg', 'shop_id' => 5]],          // celle d'une autre boutique
+        33 => [['id' => 503, 'product_id' => 33, 'mime_type' => 'image/jpeg', 'valid_until' => '2020-01-01']], // plus valable
+        default => [],
+    }]];
+};
+socMtkOublier(); socSettingPut('tfb_cache_mtkphoto_77', null, false);
+$spSrc = [['id' => 'w-x', 'type' => 'webshop', 'produits' => [
+    ['id' => 'p30', 'apiId' => 30, 'photo' => 'https://r2.example/p30.webp', 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p31', 'apiId' => 31, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p32', 'apiId' => 32, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p33', 'apiId' => 33, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p34', 'apiId' => 34, 'photo' => null, 'img' => 'img/illus/products/cookies.png'],
+    ['id' => 'p35', 'apiId' => 35, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE],
+    ['id' => 'p36', 'apiId' => null, 'photo' => null, 'img' => SF_AB_ILLUS_VIDE]]]];
+$sp = sfAbSansPhoto('77', $spSrc);
+check('sans photo : la photo du webshop, l’illustration qui dessine le produit, l’image de la Médiathèque comptent ; pas la bulle, ni l’image d’une autre boutique, ni une périmée ; sans n° de TF Buddy : pas lu, pas retiré',
+    array_keys($sp) === ['p32', 'p33', 'p35'] && $spAppels === [31, 32, 33, 35], json_encode([$sp, $spAppels]));
+$spAppels = []; socMtkOublier();
+$sp2 = sfAbSansPhoto('77', $spSrc);
+check('sans photo : gardé par boutique (pas de seconde lecture tout de suite)', array_keys($sp2) === ['p32', 'p33', 'p35'] && $spAppels === [], json_encode([$sp2, $spAppels]));
+$spG = socSetting('tfb_cache_mtkphoto_77');
+$spG['p'][35]['le'] = time() - SF_AB_PHOTO_NON - 1; $spG['p'][31]['le'] = time() - SF_AB_PHOTO_NON - 1;
+socSettingPut('tfb_cache_mtkphoto_77', $spG, false); socMtkOublier();
+sfAbSansPhoto('77', $spSrc);
+check('sans photo : relu après 5 min (une photo ajoutée se voit vite) ; une photo trouvée, gardée 6 h', $spAppels === [35], json_encode($spAppels));
+socSettingPut('tfb_cache_mtkphoto_77', null, false); socMtkOublier(); $spPanne = true; $spAppels = [];
+check('sans photo : la Médiathèque muette ne retire rien (pas lu n’est pas « aucune »)', sfAbSansPhoto('77', $spSrc) === [] && socMtkLue(31) === null && socMtkListe(31) === [], json_encode($spAppels));
+$GLOBALS['SOC_MTK_LISTE'] = null; socMtkOublier(); socSettingPut('tfb_cache_mtkphoto_77', null, false);
 $vaUrls = [];
 $vaFacadePng = $vaPng(static function ($im, $w, $h) { imagefill($im, 0, 0, imagecolorallocate($im, 255, 255, 255)); imagerectangle($im, 30, 30, 170, 120, imagecolorallocate($im, 141, 29, 44)); });
 SocVaLanding::$transport = static function (string $url) use (&$vaUrls, $vaFacadePng): array {
@@ -5061,7 +5528,7 @@ $_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
 [$code, $b] = $fr('GET', '/integration/modeles');
 $mods = array_column($b['modeles'] ?? [], null, 'id');
 check('Troop : les modèles ouverts (sauf celui de Trooper), et ce que chacun demande (un modèle fait d’un post du réseau : sa phrase seulement)', $code === 200
-    && count($mods) === count(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && empty($m['gamme']))) && !isset($mods['fp-trooper']) && !isset($mods['fp-gamme'])
+    && count($mods) === count(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && !sfModeleDuDashboard($m))) && !isset($mods['fp-trooper']) && !isset($mods['fp-gamme']) && !isset($mods['fp-evenement-cm'])
     && ($mods['ftfixe']['champs'] ?? null) === ['pages', 'phrase'] && str_contains((string) ($mods['ftfixe']['visuel'] ?? ''), 'réseau') && $mods['fp-remise']['champs'] === ['pages', 'produit', 'remise', 'du', 'au', 'photo']
     && $mods['fp-remise']['remise'] === ['min' => 10, 'max' => 30] && $mods['fp-offre']['offres'] === ['4+1', '2+1', '1 acheté = 1 offert'] && $mods['fp-evenement']['phrase'] === 90
     && $mods['fp-remise']['periode'] === ['dureeMaxJours' => 14] && str_starts_with($mods['fp-vitrine']['photo'], 'obligatoire'), json_encode($mods['fp-remise'] ?? $b));
@@ -5069,8 +5536,8 @@ check('Troop : les modèles ouverts (sauf celui de Trooper), et ce que chacun de
 $catAvant = [socSetting('tfb_cache_catalogue_4'), socSetting('tfb_cache_catalogue_5')];
 $brioche = static fn (string $prix) => ['id' => 'p1', 'apiId' => 1, 'webshop' => true, 'categoryId' => 31000, 'name' => 'Brioche croustillante', 'nameNl' => 'Krokante brioche',
     'price' => $prix, 'img' => 'img/illus/products/croissant.png', 'photo' => 'https://cdn.r2.dev/webshop/vraie-brioche.png', 'gamme' => 'Viennoiseries'];
-socSettingPut('tfb_cache_catalogue_4', ['v' => 4, 'le' => time(), 'items' => [$brioche('4,20'), ['id' => 'p9', 'apiId' => 9, 'name' => 'Pain gris', 'nameNl' => 'Grijs brood', 'price' => '3,10', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Pains']]], false);
-socSettingPut('tfb_cache_catalogue_5', ['v' => 4, 'le' => time(), 'items' => [$brioche('4,50')]], false);
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => [$brioche('4,20'), ['id' => 'p9', 'apiId' => 9, 'name' => 'Pain gris', 'nameNl' => 'Grijs brood', 'price' => '3,10', 'img' => 'img/illus/products/bread-1.png', 'photo' => null, 'gamme' => 'Pains']]], false);
+socSettingPut('tfb_cache_catalogue_5', ['v' => 5, 'le' => time(), 'items' => [$brioche('4,50')]], false);
 // La photo du produit sur le webshop (R2) : une vraie image cette fois.
 $tfbAvantM = Tfb::$transport;
 $photoBrioche = imagecreatetruecolor(800, 600); imagefill($photoBrioche, 0, 0, imagecolorallocate($photoBrioche, 210, 160, 90)); ob_start(); imagepng($photoBrioche); $photoBriocheBin = (string) ob_get_clean();

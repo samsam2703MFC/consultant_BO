@@ -78,6 +78,37 @@ final class SessionController
         return $response;
     }
 
+    /**
+     * `POST …/session/ticket` : `{ "ticket" }` — le passage depuis le cockpit (12/12/2026). Le consultant déjà connecté
+     * par la connexion commune (téléphone + code) arrive avec `?erp_ticket=…` ; le front le présente ici, et la session
+     * du module s'ouvre sans redemander ses identifiants. Refusé, rien n'est posé et l'écran de connexion reste.
+     */
+    public function ticket(Request $request): array
+    {
+        $ticket = $request->input('ticket');
+        if (!is_string($ticket)) {
+            return Response::error('Ticket requis.', 422);
+        }
+
+        try {
+            $identity = $this->login->openTicket($ticket);
+        } catch (LoginError $refus) {
+            return Response::error($refus->getMessage(), $refus->status);
+        }
+
+        $response = Response::data([
+            'authenticated' => true,
+            'via'           => 'erp',
+            'role'          => $identity['role'],
+            'shop_ids'      => $identity['shop_ids'],
+            'label'         => $identity['label'],
+            'read_only'     => false,
+        ]);
+        $response['headers'] = [Session::header(Session::seal($identity), Session::isHttps($_SERVER))];
+
+        return $response;
+    }
+
     /** `DELETE …/session` : ferme la session (efface le cookie). Sans session, ne fait rien. */
     public function close(Request $request): array
     {
@@ -128,6 +159,9 @@ final class SessionController
             'login_ready'   => self::loginReady(),
             // Session ouverte en lecture seule (le robot des captures) : la régie ne s'y ouvre pas.
             'read_only'     => Identity::readOnly(),
+            // Le sélecteur des portails du rail (12/12/2026) : les portails permis au compte venu du cockpit, chacun avec
+            // son adresse (par l'« aller » du cockpit) ; vide pour une connexion par l'ERP, et le sélecteur ne se montre pas.
+            'portails'      => Identity::portails(),
         ]);
     }
 

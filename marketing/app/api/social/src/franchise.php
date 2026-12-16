@@ -149,6 +149,8 @@ function sfModelesDefaut(): array
         ['id' => 'fp-produit', 'order' => 1, 'name' => 'Produit du jour', 'description' => 'Mettre un produit de votre vitrine en avant, à son prix.', 'active' => true,
             'type' => 'Produit', 'fb' => true, 'ig' => true, 'validation' => false, 'title' => '{produit}',
             'text' => '{produit} : {prix} € chez L’Atelier By {ville}. Ouvert {horaires}.', 'textNl' => '{produit}: {prix} € bij L’Atelier By {ville}. Open {horaires}.',
+            // Le texte d'un post « La sélection » (16/12/2026, sfCmTexteSelection) : {liste}, une ligne par produit.
+            'textSelection' => SF_CM_TEXTE_SELECTION['fr'], 'textSelectionNl' => SF_CM_TEXTE_SELECTION['nl'],
             'product' => 'choix', 'promo' => ['kind' => 'aucune'], 'period' => false, 'free' => 0, 'photo' => 'choix',
             'visual' => ['style' => 'epure', 'eyebrow' => 'Aujourd’hui en vitrine', 'eyebrowNl' => 'Vandaag in de etalage']],
         ['id' => 'fp-remise', 'order' => 2, 'name' => 'Promotion en %', 'description' => 'Une remise sur un produit, pour une durée limitée.', 'active' => true,
@@ -193,6 +195,33 @@ function sfSeed(): void
         if (socItem('ftemplates', 'fp-gamme') === null) { socItemPut('ftemplates', sfModeleGamme()); }
         socSettingPut('franchise_gamme', date('Y-m-d H:i:s'), false);
     }
+    if (socSetting('franchise_evenement_cm') === null) {
+        if (socItem('ftemplates', 'fp-evenement-cm') === null) { socItemPut('ftemplates', sfModeleEvenementCm()); }
+        socSettingPut('franchise_evenement_cm', date('Y-m-d H:i:s'), false);
+    }
+}
+
+/**
+ * L'événement du community manager (12/12/2026, Sam : « est-ce que tu as un événement spécial ? (input pour créer le
+ * visuel) », maquette consultant_BO panel/docs/maquettes/cm-promos-creneaux-mois, « Coder la maquette ») : ce que le
+ * franchisé écrit dans le brief du mois (quoi, le jour, les heures, une phrase), relu au serveur (ni lien, ni @, ni #),
+ * dessiné sur la façade de sa boutique (src/visuel_affiche.php). Seulement par le plan du mois du dashboard
+ * (src/agentmois.php) ; toujours validé par le réseau. Le franchiseur peut le fermer ou le réécrire.
+ */
+function sfModeleEvenementCm(): array
+{
+    return ['id' => 'fp-evenement-cm', 'order' => 7, 'evenementCm' => true, 'name' => 'Événement (community manager)',
+        'description' => 'L’événement que le franchisé écrit dans le brief du mois (dashboard), sur la façade de sa boutique ; validé par le réseau.',
+        'active' => true, 'type' => 'Événement local', 'fb' => true, 'ig' => true, 'validation' => true, 'title' => 'Événement à {ville}',
+        'text' => 'Chez L’Atelier By {ville} : {libre}', 'textNl' => 'Bij L’Atelier By {ville}: {libre}',
+        'product' => 'aucun', 'promo' => ['kind' => 'aucune'], 'period' => false, 'free' => 220, 'photo' => 'catalogue',
+        'visual' => ['style' => 'noir', 'eyebrow' => 'En boutique', 'eyebrowNl' => 'In de winkel']];
+}
+
+/** Un modèle qui ne se prend que dans l'Assistant IA du dashboard : « La gamme », l'événement du community manager. */
+function sfModeleDuDashboard(array $m): bool
+{
+    return !empty($m['gamme']) || !empty($m['evenementCm']);
 }
 
 /**
@@ -366,8 +395,9 @@ function sfCatalogueBrut(string $shop): array
 {
     $cle = 'tfb_cache_catalogue_' . preg_replace('/\W/', '', $shop);
     $c = socSetting($cle);
-    // v3 : les articles disent s'ils sont vendus sur le webshop (lien produit du webshop) ; v4 : avec leur photo du webshop.
-    if (is_array($c) && ($c['v'] ?? 1) === 4 && ($c['le'] ?? 0) > time() - 21600 && !empty($c['items'])) { return $c['items']; }
+    // v3 : les articles disent s'ils sont vendus sur le webshop (lien produit du webshop) ; v4 : avec leur photo du webshop ;
+    // v5 (12/12/2026) : avec le groupe de leur catégorie (Viennoiserie, Boulangerie…), pour les posts sur un produit du webshop.
+    if (is_array($c) && ($c['v'] ?? 1) === 5 && ($c['le'] ?? 0) > time() - 21600 && !empty($c['items'])) { return socNomsTfb($c['items']); }
     try {
         $fr = Tfb::liste(Tfb::get('/shops/' . rawurlencode($shop) . '/products/available'));
         $nl = [];
@@ -382,12 +412,13 @@ function sfCatalogueBrut(string $shop): array
             $cat = (string) ($p['category_name'] ?? '');
             if (empty($p['is_active']) || preg_match('/^B\.?2\.?B/i', $cat)) { continue; }
             $prix = is_numeric($p['portion_price'] ?? null) ? (float) $p['portion_price'] : (is_numeric($p['suggested_sale_price'] ?? null) ? (float) $p['suggested_sale_price'] : null);
-            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => (string) $p['name'], 'nameNl' => ($nl[(string) $p['id']] ?? '') ?: (string) $p['name'],
-                'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '', 'img' => socIllus($cat, (string) $p['name']), 'photo' => $photos[(int) $p['id']] ?? null, 'gamme' => $cat];
+            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => socNomTfb((string) $p['name']), 'nameNl' => socNomTfb(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']),
+                'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '', 'img' => socIllus($cat, (string) $p['name']), 'photo' => $photos[(int) $p['id']] ?? null, 'gamme' => $cat,
+                'groupe' => trim((string) ($p['category']['groups'][0]['name'] ?? $p['category']['groups'][0]['base_name'] ?? ''))];
         }
-        if ($items) { socSettingPut($cle, ['v' => 4, 'le' => time(), 'items' => $items], false); return $items; }
+        if ($items) { socSettingPut($cle, ['v' => 5, 'le' => time(), 'items' => $items], false); return $items; }
     } catch (Throwable $e) { /* repli */ }
-    if (is_array($c['items'] ?? null) && $c['items']) { return $c['items']; }
+    if (is_array($c['items'] ?? null) && $c['items']) { return socNomsTfb($c['items']); }
     return array_values(array_map(static fn ($p) => array_intersect_key($p, array_flip(['id', 'name', 'nameNl', 'price', 'img', 'gamme'])),
         array_filter(socCatalogue(), static fn ($p) => ($p['kind'] ?? 'produit') === 'produit')));
 }
@@ -659,7 +690,7 @@ function sfEtat(string $shop, array $session): array
         'me' => ['name' => (string) ($session['name'] ?? ''), 'via' => (string) ($session['via'] ?? ''), 'shops' => array_map(static fn ($b) => ['id' => $b['id'], 'name' => $b['name']], $boutiques)],
         'shop' => ['id' => $s['id'], 'name' => $s['name'], 'langs' => $s['langs'], 'hours' => $s['hours'], 'hoursNl' => $s['hoursNl'], 'address' => $s['address'],
             'page' => $s['page'], 'ig' => $s['ig'], 'fb' => $s['fb'], 'igs' => $s['igs']],
-        'rules' => array_replace($r, ['ig' => $r['ig'] && !socIgUnique()]), 'templates' => array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['gamme']))), 'posts' => $posts, 'campaigns' => $camps, 'catalogue' => sfCatalogue($shop),
+        'rules' => array_replace($r, ['ig' => $r['ig'] && !socIgUnique()]), 'templates' => array_values(array_filter(sfModeles(true), static fn ($m) => !sfModeleDuDashboard($m))), 'posts' => $posts, 'campaigns' => $camps, 'catalogue' => sfCatalogue($shop),
         'quota' => ['week' => sfLundi(date('Y-m-d')), 'used' => sfQuotaUtilise($shop, date('Y-m-d')), 'max' => $r['quotaSemaine']],
         'instagramUnique' => socIgUnique(),
         // Les modèles de visuel et d'étiquette du réseau (enregistrés dans « Créer un post » du franchiseur) : l'éditeur
@@ -722,13 +753,19 @@ function sfPromotionsDe(string $shop, array $prod, array $toutes): array
     $out = [];
     foreach ($toutes as $x) {
         if (!in_array($pid, $x['produits'], true) && !($cid && in_array($cid, $x['categories'], true))) { continue; }
-        // Le cadeau est un autre produit (11/12/2026) : « 1 offert » n'est vrai que sur lui ; sur ce qu'on achète, rien.
-        $cad = is_array($x['cadeau'] ?? null) ? $x['cadeau'] : null;
-        if ($cad !== null && !in_array($pid, (array) ($cad['produits'] ?? []), true) && !($cid && in_array($cid, (array) ($cad['categories'] ?? []), true))) { continue; }
+        if (in_array($pid, (array) ($x['exclus'] ?? []), true)) { continue; }  // TF Buddy l'exclut (12/12/2026 : le Cougnou Nature du 4+1)
         if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) $x['shops']), true)) { continue; }  // pas dans cette boutique
+        // Le cadeau est un autre produit (12/12/2026, maquette consultant_BO panel/docs/maquettes/promo-cadeau-produit, Sam :
+        // « Coder et mettre en ligne » ; elle ne se disait que sur le cadeau depuis le 11/12) : sur ce qu'on achète, la
+        // promotion se dit aussi, le cadeau toujours nommé (« +1 baguette offerte », jamais « 1 offert » seul).
+        $cad = is_array($x['cadeau'] ?? null) ? $x['cadeau'] : null;
+        $achat = $cad !== null && !in_array($pid, (array) ($cad['produits'] ?? []), true) && !($cid && in_array($cid, (array) ($cad['categories'] ?? []), true));
+        if ($achat) { $x = sfPromoCoteAchat($shop, $x, $cad); }
         $autres = count(array_diff(array_map('strval', (array) $x['shops']), [$shop]));
         $out[] = ['id' => (int) $x['id'], 'type' => $x['type'], 'nom' => $x['nom'], 'libelle' => $x['libelle'], 'court' => $x['court'],
-            'du' => $x['du'], 'au' => $x['au'], 'tous' => !empty($x['tous']),
+            // Sur un produit acheté : le cadeau (ses produits chez TF Buddy, son nom, sa phrase sous le titre du visuel).
+            'cadeau' => $achat ? $x['_cadeau'] : null,
+            'du' => $x['du'], 'au' => $x['au'], 'creneaux' => (array) ($x['creneaux'] ?? []), 'tous' => !empty($x['tous']),
             'portee' => !empty($x['tous']) ? 'Toutes les boutiques' : 'Votre boutique' . ($autres ? ' et ' . $autres . ' autre' . ($autres > 1 ? 's' : '') : ''),
             'mention' => sfMention($x, $nom, 'fr'), 'mentionNl' => sfMention($x, $nom, 'nl'),
             // Le néerlandais (11/12/2026), et la mention sans ses dates, pour un texte qui les dit déjà.
@@ -738,17 +775,66 @@ function sfPromotionsDe(string $shop, array $prod, array $toutes): array
     return $out;
 }
 
+/**
+ * Une promotion dont le cadeau est un autre produit, dite sur un produit qu'on achète (12/12/2026, maquette
+ * promo-cadeau-produit) : sa forme courte nomme le cadeau (« +1 baguette offerte », « +1 stokbrood gratis » ; « baguette à
+ * 1,00 € » ; « −50 % sur baguette »), son libellé aussi, en néerlandais avec les noms néerlandais du catalogue de la
+ * boutique. `_cadeau` : {produits (n° TF Buddy), nom, nomNl, phrase, phraseNl} — la phrase dit la condition sous le titre
+ * du visuel quand il n'a pas de pastille (« +1 baguette offerte pour 2 achetés »).
+ */
+function sfPromoCoteAchat(string $shop, array $x, array $cad): array
+{
+    static $cats = [];
+    $cats[$shop] ??= (static function () use ($shop): array { $m = []; foreach (sfCatalogueBrut($shop) as $p) { if (!empty($p['apiId'])) { $m[(int) $p['apiId']] = $p; } } return $m; })();
+    $cat = $cats[$shop];
+    $ids = array_values(array_map('intval', (array) ($cad['produits'] ?? [])));
+    $p1 = isset($ids[0]) ? ($cat[$ids[0]] ?? null) : null;
+    $nomFr = $p1 !== null ? (string) $p1['name'] : trim(explode(',', (string) ($cad['noms'] ?? ''))[0]);
+    $nomNl = $p1 !== null ? (string) (($p1['nameNl'] ?? '') ?: $p1['name']) : $nomFr;
+    $q = max(1, (int) ($cad['quantite'] ?? 1)); $tq = max(1, (int) ($cad['achat'] ?? 1));
+    $cFr = socPromoNomCourt($nomFr, 'fr'); $cNl = socPromoNomCourt($nomNl, 'nl');
+    $fem = socPromoFeminin($cFr);
+    $pl = $q > 1 ? 's' : '';
+    $v = $cad['valeur'] ?? null;
+    $part = (int) ($cad['part'] ?? 0);
+    [$court, $courtNl] = match ((string) ($cad['genre'] ?? '')) {
+        'FREE' => $part > 0
+            ? ['+' . $q . '/' . $part . ' de ' . $cFr . ' offert', '+' . $q . '/' . $part . ' ' . $cNl . ' gratis']
+            : ['+' . $q . ' ' . $cFr . $pl . ' offert' . ($fem ? 'e' : '') . $pl, '+' . $q . ' ' . $cNl . ' gratis'],
+        'FIXED_PRICE' => [$cFr . ' à ' . socEur($v), $cNl . ' aan ' . socEur($v)],
+        'FIXED_AMOUNT_DISCOUNT' => ['−' . socEur($v) . ' sur ' . $cFr, '−' . socEur($v) . ' op ' . $cNl],
+        'PERCENTAGE_DISCOUNT', 'PERCENT' => ['−' . rtrim(rtrim((string) $v, '0'), '.') . ' % sur ' . $cFr, '−' . rtrim(rtrim((string) $v, '0'), '.') . ' % op ' . $cNl],
+        default => [(string) $x['court'], (string) ($x['courtNl'] ?? $x['court'])],
+    };
+    $x['court'] = $court; $x['courtNl'] = $courtNl;
+    // Le libellé : l'accord du cadeau (« 1 Baguette Tradition 500 g. offerte ») ; en néerlandais, les noms de la boutique.
+    if ((string) ($cad['genre'] ?? '') === 'FREE' && $part === 0) {
+        if ($fem) { $x['libelle'] = (string) preg_replace('/ offert(s?)$/u', ' offerte$1', (string) $x['libelle']); }
+        $declencheurs = array_values(array_diff(array_map('intval', (array) ($x['produits'] ?? [])), $ids));
+        $nomsNl = array_values(array_filter(array_map(static fn ($id) => isset($cat[$id]) ? (string) (($cat[$id]['nameNl'] ?? '') ?: $cat[$id]['name']) : '', $declencheurs)));
+        if ($nomsNl && count($nomsNl) === count($declencheurs)) {
+            $x['libelleNl'] = $tq . ' ' . implode(', ', $nomsNl) . ' gekocht = ' . $q . ' ' . $nomNl . ' gratis';
+        }
+    }
+    $x['_cadeau'] = ['produits' => $ids, 'nom' => $nomFr, 'nomNl' => $nomNl,
+        'phrase' => $court . ' pour ' . $tq . ' acheté' . ($tq > 1 ? 's' : ''), 'phraseNl' => $courtNl . ' bij aankoop van ' . $tq,
+        'condition' => 'pour ' . $tq . ' acheté' . ($tq > 1 ? 's' : ''), 'conditionNl' => 'bij aankoop van ' . $tq];
+    return $x;
+}
+
 /** La mention d'une promotion pour le post de la boutique : ses dates (si l'API en a) et où elle vaut. */
 function sfMention(array $x, string $boutique, string $L): string
 {
     $d = static fn (?string $iso): string => $iso ? date('d/m/Y', strtotime($iso)) : '';
     $du = $x['du'] ?? null; $au = $x['au'] ?? null;
+    // Ses créneaux (12/12/2026, maquette cm-promos-creneaux-mois) : « le samedi et le dimanche, de 6 h à 18 h ».
+    $cr = !empty($x['creneaux']) ? socPromoCreneauTexte($x, $L) : '';
     if ($L === 'nl') {
         $q = $du && $au ? 'van ' . $d($du) . ' tot ' . $d($au) : ($au ? 'tot ' . $d($au) : ($du ? 'vanaf ' . $d($du) : ''));
-        return 'Aanbod geldig ' . implode(', ', array_filter([$q, !empty($x['tous']) ? 'in alle winkels' : 'in ' . $boutique])) . '.';
+        return 'Aanbod geldig ' . implode(', ', array_filter([$cr, $q, !empty($x['tous']) ? 'in alle winkels' : 'in ' . $boutique])) . '.';
     }
     $q = $du && $au ? 'du ' . $d($du) . ' au ' . $d($au) : ($au ? 'jusqu’au ' . $d($au) : ($du ? 'à partir du ' . $d($du) : ''));
-    return 'Offre valable ' . implode(', ', array_filter([$q, !empty($x['tous']) ? 'dans toutes les boutiques' : 'à ' . $boutique])) . '.';
+    return 'Offre valable ' . implode(', ', array_filter([$cr, $q, !empty($x['tous']) ? 'dans toutes les boutiques' : 'à ' . $boutique])) . '.';
 }
 
 /**
@@ -817,7 +903,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     foreach (sfModeles(true) as $m) { if ((string) $m['id'] === (string) ($b['template'] ?? '')) { $tpl = $m; } }
     if ($tpl === null) { throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le franchiseur.'); }
     // « La gamme » (fp-gamme) : seulement par les posts prêts du dashboard, qui relisent ses produits et dessinent son visuel.
-    if (!empty($tpl['gamme']) && ($session['via'] ?? '') !== 'assistant') { throw new HttpError(422, 'Ce modèle se prépare dans l’Assistant IA du dashboard.'); }
+    if (sfModeleDuDashboard($tpl) && ($session['via'] ?? '') !== 'assistant') { throw new HttpError(422, 'Ce modèle se prépare dans l’Assistant IA du dashboard.'); }
     // Le modèle de Trooper (src/trooper.php) : textes et produit viennent de l'écran de Trooper, vérifiés ici comme le reste.
     $troop = !empty($tpl['trooper']);
     // Un dark post de la boutique (src/pubposts.php) : décidé par la route de l'Assistant IA (session, jamais le corps).
@@ -857,6 +943,20 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         foreach (sfCatalogueBrut($shop) as $p) { if ((string) $p['id'] === (string) $b['product']) { $prod = $p; } }
         if ($prod === null) { $err[] = 'Ce produit n’est plus dans votre catalogue : rechargez la page.'; }
     }
+    // Les autres produits d'une sélection (16/12/2026, maquette consultant_BO panel/docs/maquettes/posts-texte-selection) : par
+    // l'Assistant IA seul (sfAbProgrammer), relus au catalogue ; le texte publié les cite tous (sfCmTexteSelection).
+    $selection = null;
+    if (($session['via'] ?? '') === 'assistant' && !$troop && $prod !== null && is_array($b['autres'] ?? null) && $b['autres'] !== []) {
+        $catSel = [];
+        foreach (sfCatalogue($shop) as $p) { $catSel[(string) $p['id']] = $p; }
+        $selection = [$prod];
+        foreach (array_slice(array_values(array_unique(array_map('strval', array_filter($b['autres'], 'is_scalar')))), 0, SF_CM_AUTRES_MAX) as $id) {
+            if ($id === (string) $prod['id']) { continue; }
+            if (!isset($catSel[$id])) { $err[] = 'Un produit de la sélection n’est plus dans votre catalogue : rechargez la page.'; break; }
+            $selection[] = $catSel[$id];
+        }
+        if (count($selection) < 2) { $selection = null; }
+    }
     $prixNum = $prod && $prod['price'] !== '' ? (float) str_replace(',', '.', (string) $prod['price']) : null;
     $kind = (string) ($tpl['promo']['kind'] ?? 'aucune');
     // Sans prix (le brief du community manager, 10/12/2026) : le texte du modèle perd « {prix} € » (sfSansPrix) ; un modèle
@@ -883,6 +983,8 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
             elseif ($t !== false && ($api['genre'] ?? '') === 'promotion') {
                 if (!empty($api['au']) && $api['au'] < $date) { $err[] = 'La promotion « ' . $api['nom'] . ' » se termine le ' . sfDate($api['au']) . ', avant la publication.'; }
                 if (!empty($api['du']) && $api['du'] > $date) { $err[] = 'La promotion « ' . $api['nom'] . ' » ne commence que le ' . sfDate($api['du']) . ' : publiez à partir de cette date.'; }
+                // Ses créneaux (12/12/2026) : un post un jour où elle ne vaut pas tromperait le client.
+                elseif (!socPromoVautLe($api, $date)) { $err[] = 'La promotion « ' . $api['nom'] . ' » ne vaut que ' . socPromoCreneauTexte($api, 'fr') . ' : publiez un de ces jours-là.'; }
             }
         }
     }
@@ -995,7 +1097,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
                 if ($tk > time() + $r['horizonJours'] * 86400) { $err[] = 'Le ' . $quand . ' est au-delà de ' . $r['horizonJours'] . ' jours : répétez-le moins de fois.'; break; }
                 if (!in_array((int) date('w', $tk), $r['jours'], true)) { $err[] = 'Le ' . $quand . ' (' . SF_JOURS[(int) date('w', $tk)] . ') n’est pas ouvert à la publication.'; }
                 if (sfQuotaUtilise($shop, $d) + $parSemaine[sfLundi($d)] > $r['quotaSemaine']) { $err[] = 'Quota atteint la semaine du ' . sfDate(sfLundi($d)) . ' : ' . $r['quotaSemaine'] . ' post(s) par semaine.'; }
-                if ($api && ($api['genre'] ?? '') === 'promotion' && ((!empty($api['au']) && $api['au'] < $d) || (!empty($api['du']) && $api['du'] > $d))) {
+                if ($api && ($api['genre'] ?? '') === 'promotion' && !socPromoVautLe($api, $d)) {
                     $err[] = 'La promotion « ' . $api['nom'] . ' » ne vaut pas le ' . $quand . ' : répétez-la moins de fois.';
                 }
             }
@@ -1092,6 +1194,11 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $pt = static fn (string $t): string => $estPromo && !empty($tpl['period']) ? sfPeriodeTexte($t, $du, $au, $date) : $t;
     if ($estPromo && $kind === 'offre') { $varsNl['offre'] = (string) ($api['courtNl'] ?? '') !== '' ? (string) $api['courtNl'] : $court; }
     $texte = sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars); $texteNl = sfRemplir($pt($sp((string) ($tpl['textNl'] ?? ''))), $varsNl);
+    // Une sélection : tous ses produits, une ligne chacun, comme l'aperçu (sfCmNormaliser) ; le néerlandais si le modèle en a un.
+    if ($selection !== null) {
+        $texte = sfCmTexteSelection($tpl, $selection, $sansPrix, 'fr', $vars);
+        if (trim($texteNl) !== '') { $texteNl = sfCmTexteSelection($tpl, $selection, $sansPrix, 'nl', $varsNl); }
+    }
     $datesDites = !empty($tpl['period']) && preg_match('/\{(?:du|au)\}/', (string) ($tpl['text'] ?? '') . (string) ($tpl['textNl'] ?? '')) === 1;
     if ($estPromo) {
         $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites);
@@ -1113,7 +1220,18 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         return [$fr !== '' ? $fr : $nl, $nl];
     };
     if ($troop) { [$texte, $texteNl] = $trTexte($trTextes[0]); }
-    $statut = $r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) ? 'À valider' : 'Programmé';
+    // La phrase d'une sélection (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits) : relue par
+    // l'Assistant IA (sfCmPhrase) et lui seul — « Créer un post » ne la reçoit pas.
+    $assistant = ($session['via'] ?? '') === 'assistant' && !$troop;
+    $phraseSel = $assistant && is_string($b['phraseSelection'] ?? null) ? sfCmPhraseNette((string) $b['phraseSelection']) : '';
+    // La phrase est dans la langue de la boutique : elle ouvre le texte de cette langue (l'autre s'il est seul).
+    if ($phraseSel !== '') {
+        if (sfLangue($s) === 'nl' && trim($texteNl) !== '') { $texteNl = sfCmAvecPhrase($texteNl, $phraseSel); }
+        elseif (trim($texte) !== '') { $texte = sfCmAvecPhrase($texte, $phraseSel); }
+        else { $texteNl = sfCmAvecPhrase($texteNl, $phraseSel); }
+    }
+    // Une phrase changée par le franchisé (`valider`, posé par sfAbProgrammer) : le post passe « À valider ».
+    $statut = $r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) || ($assistant && !empty($session['valider'])) ? 'À valider' : 'Programmé';
     // « assistant » : le lot proposé par le community manager du dashboard magasin, programmé par le franchisé (src/agentboutique.php).
     $auteur = match ((string) ($session['via'] ?? '')) { 'apercu' => 'Franchiseur (aperçu) · ', 'assistant' => 'Franchisé (Assistant IA) · ', default => 'Franchisé · ' } . $s['name'];
     $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],
@@ -1131,7 +1249,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         'promo' => $promo, 'product' => $prod['id'] ?? null, 'darkBoutique' => $dark ?: null,
         'offre' => $api === null ? null : ($api['genre'] === 'formule'
             ? ['genre' => 'formule', 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'prix' => $api['prix'] ?? null, 'shop' => $shop]
-            : ['genre' => 'promotion', 'id' => (int) $api['id'], 'type' => $api['type'], 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'du' => $api['du'], 'au' => $api['au'], 'tous' => $api['tous'], 'portee' => $api['portee']]), 'spread' => 0, 'campaign' => ((string) ($tpl['campaign'] ?? '')) ?: null, 'link' => $lien,
+            : ['genre' => 'promotion', 'id' => (int) $api['id'], 'type' => $api['type'], 'nom' => $api['nom'], 'libelle' => $api['libelle'], 'du' => $api['du'], 'au' => $api['au'], 'creneaux' => (array) ($api['creneaux'] ?? []), 'tous' => $api['tous'], 'portee' => $api['portee']]), 'spread' => 0, 'campaign' => ((string) ($tpl['campaign'] ?? '')) ?: null, 'link' => $lien,
         'fields' => ['product' => $prod['id'] ?? null, 'offre' => $api ? ($api['genre'] === 'formule' ? 'formule:' . $api['nom'] : 'promotion:' . $api['id']) : null, 'discount' => $b['discount'] ?? null, 'offer' => $b['offer'] ?? null, 'promoPrice' => $b['promoPrice'] ?? null,
             'from' => $du, 'to' => $au, 'free' => $libre, 'photo' => $photo !== '' ? $photo : null] + ($sansPrix ? ['sansPrix' => true] : [])];
     // La pub : engagée chez Troop AVANT d'enregistrer le post (au-delà du budget du mois, 402 et rien n'est programmé).

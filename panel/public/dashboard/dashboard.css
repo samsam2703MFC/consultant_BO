@@ -3256,6 +3256,20 @@ body.ia-ouvert{overflow:hidden}
 .ia-afp-ok{font-size:13px;color:var(--green)}.ia-afp-ok.av{color:var(--prize-ink)}.ia-afp-ok + .m{display:block;margin-top:2px}
 .ia-afp-lien{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .ia-afp-att{font-size:13px;color:var(--prize-ink)}
+/* Le message du magasin (16/12/2026, maquette cm-message-cadre) : un tableau, l'état par la couleur du texte seule. */
+.ia-ann-p{font-size:14px;color:var(--ink);margin:0 0 12px}
+.ia-ann-t{width:100%;border-collapse:collapse;border:0;border-radius:0;margin:0 0 8px;font-size:12.5px}
+.ia-ann-t th{text-align:left;font-weight:400;font-size:11.5px;color:var(--muted);padding:5px 10px 5px 0;border-bottom:1px solid var(--line)}
+.ia-ann-t td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink);line-height:1.4}
+.ia-ann-t td.ok{color:var(--green)}.ia-ann-t td.at{color:var(--prize-ink)}.ia-ann-t td.ko{color:var(--stop)}
+.ia-afp > .m,.ia-ann-c .ia-afp > p.m{font-size:12px;color:var(--muted);margin:4px 0 16px}
+.ia-ann-cd{margin:0 0 10px;font-size:12.5px;line-height:1.5;color:var(--ink)}.ia-ann-cd span{display:block;font-size:11.5px;color:var(--muted)}
+.ia-ann-ch{margin:0 0 14px}.ia-ann-ch p{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-size:13px}
+.ia-ann-ch span{color:var(--prize-ink)}
+.ia-ann-x{margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--ink);white-space:pre-line}
+.ia-ann-x small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px;white-space:normal}
+.ia-ann-sans{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+.ia-afp h4{margin-top:4px}
 @media (max-width:900px){.ia-afp-g{grid-template-columns:1fr}.ia-afp-v{max-width:240px}}
 .ia-rep > .db-err + .ia-hd,.ia-bulle > .db-err + .ia-hd{border-top:0;padding-top:0;margin-top:0}
 .ia-bulle .ia-hd{flex-wrap:wrap}
@@ -3304,6 +3318,7 @@ body.ia-ouvert{overflow:hidden}
 .ipv-pr.on{border-color:var(--accent);background:var(--accent-soft)}
 .ipv-pr input{accent-color:var(--accent)}.ipv-pr img{width:54px;height:54px;object-fit:contain}
 .ipv-pr span{display:flex;flex-direction:column}.ipv-pr small{color:var(--muted);font-size:12px}
+.ipv-pr.sans{cursor:default;color:var(--muted)}.ipv-pr.sans input{opacity:.5}
 .ipv-vide{margin:16px 0 0;color:var(--muted)}.ipv-nl{margin:12px 0 0;font-size:12px;color:var(--prize-ink)}
 .ipv-var{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap}
 .ipv-seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -3327,9 +3342,13 @@ body.ia-ouvert{overflow:hidden}
 .iab-t{margin:16px 0 8px;font-weight:400;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .iab-ms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .iab-mc{display:flex;flex-direction:column;gap:4px}
-.iab-m{display:flex;flex-direction:column;gap:2px;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:10px 12px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink);text-align:left;cursor:pointer;height:100%}
-.iab-m b{font-weight:500;font-size:13px;margin-bottom:4px}.iab-m span{color:var(--muted)}.iab-m em{font-style:normal;margin-top:6px;color:var(--ink)}
+.iab-m{display:flex;flex-direction:column;gap:0;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:12px 14px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink);text-align:left;cursor:pointer;height:100%}
+.iab-m b{font-weight:500;font-size:14px;margin-bottom:6px}.iab-m span{color:var(--muted)}.iab-m em{font-style:normal;margin-top:6px;color:var(--ink)}
 .iab-m.on{border-color:var(--accent);background:var(--accent-soft)}
+/* De quoi parle un modèle, en noir ; le reste sur une ligne grise en bas (12/12/2026, maquette modeles-lisibles). */
+.iab-m .quoi{color:var(--ink);font-size:13px;line-height:1.4}.iab-m .quoi + .quoi{margin-top:3px}.iab-m .quoi i{font-style:normal;color:var(--muted)}
+.iab-m .quoi:last-of-type{margin-bottom:10px}
+.iab-m .reg{margin-top:auto;padding-top:7px;border-top:1px solid var(--color-border-tertiary);color:var(--muted);font-size:12px}.iab-m .reg strong{font-weight:500;color:var(--ink)}
 .iab-x,.iab-ch,.iab-lien{border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer;align-self:flex-start}
 .iab-tb{width:100%;border-collapse:collapse;margin-top:12px}
 .iab-tb th,.iab-tb td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--color-border-tertiary);font-size:13px;vertical-align:top}
@@ -3341,7 +3360,47 @@ body.ia-ouvert{overflow:hidden}
 .iab-sem{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:var(--muted)}.iab-sem b{color:var(--ink);font-weight:500}
 .iab-nom{display:inline-flex;gap:6px;align-items:center}.iab-nom input{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px;width:180px}
 .ipv-brief{margin:14px 0 0}
+/* Un autre produit (12/12/2026, maquette posts-autres-produits) : les meilleures ventes, une catégorie du webshop, chercher ;
+   et les produits demandés dans le chat. Sobre : rectangles arrondis, l'état par la bordure et la couleur du texte. */
+.ipv-autre{margin-top:22px;border-top:1px solid var(--color-border-tertiary);padding-top:6px}
+.ipv-plie{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+.ipv-cherche{margin:0 0 10px}
+.ipv-cherche input{width:340px;max-width:100%;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:8px 12px;font:inherit;font-size:13px;background:var(--color-surface);color:var(--ink)}
+.ipv-cherche input:focus{outline:none;border-color:var(--accent)}
+.ipv-cats{display:flex;flex-wrap:wrap;gap:6px}
+.ipv-cats button{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:6px 11px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink);cursor:pointer}
+.ipv-cats button small{color:var(--muted);margin-left:5px;font-size:11.5px}
+.ipv-cats button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ipv-sous{margin-top:12px}
+.ipv-tout{display:flex;align-items:center;gap:10px;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:10px 12px;font-size:13px;margin:0 0 10px;background:var(--color-surface);cursor:pointer}
+.ipv-tout.on{border-color:var(--accent);background:var(--accent-soft)}
+.ipv-tout input{accent-color:var(--accent)}
+.ipv-tout span{display:flex;flex-direction:column}.ipv-tout small{color:var(--muted);font-size:12px}
+.ipv-chat h4{color:var(--accent)}.ipv-chat .m{margin:0 0 8px;font-size:13px}
+.iab-o.iapr{flex-direction:row;align-items:center;gap:6px}.iab-o.iapr img{width:26px;height:26px;object-fit:contain}
+.iab-sec{display:block;margin:6px 0 0;font-size:12px}
 .ia-posts-n.iab-rappel{color:var(--muted)}
+/* Les promotions en cours et les posts du mois (12/12/2026, maquette cm-promos-creneaux-mois) : le tableau des promotions
+   (le jour d'une promotion qui ne vaut pas tous les jours en bordeaux), les champs de l'événement, et la structure du mois
+   (quatre semaines ; chaque post par un point de 8 px de son genre, sans badge ni bande de couleur). */
+.iab-pt{width:100%;border-collapse:collapse;margin-top:12px}
+.iab-pt th,.iab-pt td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--color-border-tertiary);font-size:13px;vertical-align:top}
+.iab-pt th{font-weight:400;color:var(--muted);font-size:12px}.iab-pt td b{font-weight:500}.iab-pt td.q{color:var(--accent)}
+.iabm-f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.iabm-f input{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;background:var(--color-surface);color:var(--ink)}
+.iabm-f input:focus{outline:none;border-color:var(--accent)}
+.iabm-h{display:flex;gap:8px;flex-wrap:wrap}.iabm-h .iabm-f:first-child{flex:1 1 140px}
+.iabm-n .iab-o{min-width:34px;align-items:center}
+.iabm-g{margin-right:12px;white-space:nowrap}
+.iabm-g::before,.iabm-cal .p::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;background:var(--muted)}
+.g-evenement::before{background:var(--accent)!important}.g-rdv::before{background:var(--prize)!important}.g-promotion::before{background:var(--green)!important}
+.iabm-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:14px}
+.iabm-cal .jn{font-size:11px;color:var(--muted);text-align:center}
+.iabm-cal .c{min-height:64px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:4px 6px;font-size:11.5px;display:flex;flex-direction:column;gap:3px;background:var(--color-surface)}
+.iabm-cal .c i{font-style:normal;color:var(--muted)}
+.iabm-cal .c.f{background:var(--color-background-secondary)}
+.iabm-cal .p{line-height:1.3;color:var(--ink)}
+.iabm-notes{margin:12px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted)}.iabm-notes li{margin:0 0 3px}
 .ipv-fonds{display:flex;align-items:center;gap:6px;padding:8px 12px 0}
 .ipv-fonds small{font-size:11.5px;color:var(--muted);margin-right:4px}
 .ipv-fonds button{border:1px solid var(--color-border-tertiary);border-radius:6px;padding:2px;background:var(--color-surface);cursor:pointer;line-height:0}
@@ -3370,7 +3429,41 @@ body.ia-ouvert{overflow:hidden}
 .pp-prix.is-on .t::after{transform:translateX(10px)}
 .pp-prix:not(.is-on){color:var(--muted)}.pp-prix:disabled{cursor:default;opacity:.6}
 .ipv-fonds .pp-prix:focus-visible,.ipv-fonds .pp-promo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Le cadeau d'une promotion (12/12/2026, maquette docs/maquettes/promo-cadeau-produit) : « Le cadeau en photo » et « Pastille »,
+   deux interrupteurs au bout d'une rangée sous le post, le nom du cadeau devant en gris. */
+.ipv-cadeau .pp-prix{display:flex;align-items:center;gap:4px;border:0;background:none;padding:0;font:inherit;font-size:11px;color:var(--ink);cursor:pointer;line-height:1;margin-left:12px}
+.ipv-cadeau .pp-prix:first-of-type{margin-left:auto}.ipv-cadeau .pp-prix:not(.is-on){color:var(--muted)}
+.ipv-cadeau small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ipv-mises button.eteint{opacity:.35;cursor:default}
+/* La phrase d'une sélection (12/12/2026, maquette docs/maquettes/posts-phrase-produits, « Coder avec les recos ») : sous les
+   fonds, « La phrase » et « Phrases du réseau ▾ » (une liste dans la carte, bordée, sans ombre ; la choisie en bordeaux), la
+   case de deux lignes et son compte ; une phrase du franchisé le dit en or foncé (le post passera « À valider »), sans badge.
+   Puis « Les produits · n sur 4 », leurs noms et « changer » : un bouton par produit, le pris en liseré bordeaux. */
+.ipv-ph{padding:8px 12px 0;font-size:12px}
+.ipv-ph .h{display:flex;align-items:center;gap:8px}
+.ipv-ph .h small{font-size:11.5px;color:var(--muted)}
+.ia-post .ipv-ph div,.ipv-tiroir .ipv-ph div{padding:0;line-height:1.35}
+.ipv-ph .h small{white-space:nowrap}
+.ipv-ph .h{flex-wrap:wrap;row-gap:4px}.ipv-ph .h.p{margin-top:8px}
+.ia-post .ipv-ph .noms,.ipv-tiroir .ipv-ph .noms{margin:3px 0 0;font-size:12px;color:var(--ink);line-height:1.35}
+.ipv-ph-b{margin-left:auto;border:1px solid var(--accent);border-radius:6px;background:var(--color-surface);color:var(--accent);font:inherit;font-size:11.5px;padding:4px 8px;cursor:pointer;white-space:nowrap;line-height:1.2}
+.ipv-ph-b.lien{border:0;padding:0;color:var(--ink);text-decoration:underline}
+.ipv-ph-b:disabled{cursor:default;opacity:.6}
+.ipv-ph-b:focus-visible,.ipv-ph-menu .o:focus-visible,.ipv-ph-choix button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ipv-ph textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:13px;line-height:1.35;border:1px solid var(--color-border-secondary);border-radius:6px;padding:6px 8px;resize:none;height:48px;color:var(--ink);background:var(--color-surface)}
+.ipv-ph textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.ipv-ph .n{display:flex;justify-content:space-between;gap:8px;margin-top:3px;font-size:11px;color:var(--muted)}.ipv-ph .n span:last-child{white-space:nowrap}
+.ipv-ph .n .libre{color:var(--prize-ink)}
+.ipv-ph-menu{margin-top:6px;border:1px solid var(--color-border-secondary);border-radius:8px;background:var(--color-surface);max-height:260px;overflow:auto}
+.ipv-ph-menu .g{display:block;padding:8px 10px 3px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ipv-ph-menu .o{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 10px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer}
+.ipv-ph-menu .o:hover{background:var(--color-background-secondary)}
+.ipv-ph-menu .o b{font-weight:500;display:block}.ipv-ph-menu .o small{display:block;font-size:11px;color:var(--muted)}
+.ipv-ph-menu .o.on b{color:var(--accent)}
+.ipv-ph-choix{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.ipv-ph-choix button{border:1px solid var(--color-border-tertiary);border-radius:6px;background:var(--color-surface);font:inherit;font-size:11.5px;color:var(--muted);padding:4px 8px;cursor:pointer}
+.ipv-ph-choix button.on{border-color:var(--accent);color:var(--accent)}
+.ipv-ph-choix button:disabled{cursor:default;opacity:.6}
 .ipv-fonds .pp-promo{margin-left:auto;height:28px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:0 6px;font:inherit;font-size:11px;background:var(--color-surface);color:var(--muted);cursor:pointer;line-height:1;white-space:nowrap}
 .ipv-fonds .pp-promo.on{border:2px solid var(--accent);padding:0 5px;color:var(--accent)}
 .ipv-fonds .pp-promo:disabled{cursor:default;opacity:.7}
@@ -3384,6 +3477,25 @@ body.ia-ouvert{overflow:hidden}
 .pp-menu .o.on{color:var(--accent)}.pp-menu .o.off{color:var(--muted);cursor:default}
 .ia-post .pp-menu p{margin:0;padding:8px 12px 10px;border-top:1px solid var(--color-border-tertiary);font-size:11.5px;color:var(--muted)}
 .ipv-pr small .pr-promo{display:block;color:var(--accent)}
+/* Tout ce qui est lié au produit (12/12/2026, maquette posts-tout-du-produit) : un lien dans la carte, le bloc dessous. */
+/* Tout ce qui est lié, toujours ouvert (12/12/2026, maquette docs/maquettes/lie-toujours-ouvert) : la carte et son bloc dans un
+   même cadre, sur toute la largeur ; coché, le cadre en bordeaux et la carte sur le fond doux. */
+.ipv-prl{flex-basis:100%;border:1px solid var(--color-border-tertiary);border-radius:8px;overflow:hidden;background:var(--color-surface)}
+.ipv-prl.on{border-color:var(--accent)}
+.ipv-prl > .ipv-pr{border:0;border-radius:0;width:100%;box-sizing:border-box}
+.ipv-prl > .ipv-lie{border:0;border-top:1px solid var(--color-border-tertiary);border-radius:0}
+.ipv-lie{flex-basis:100%;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:12px 16px;background:var(--color-surface);font-size:13px;line-height:1.55}
+.ipv-lie h5{margin:0 0 6px;font-size:11px;font-weight:400;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ipv-lie dl{display:grid;grid-template-columns:170px 1fr;gap:6px 14px;margin:0;align-items:baseline}
+.ipv-lie dt{color:var(--muted)}.ipv-lie dd{margin:0}.ipv-lie b{font-weight:500;color:var(--accent)}
+.ipv-lie .m{color:var(--muted)}.ipv-lie p.m{margin:8px 0 0}.ipv-lie .ko{color:var(--stop)}
+.ipv-ils{display:flex;flex-wrap:wrap;gap:8px 14px}
+.ipv-il{display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.ipv-il img{width:46px;height:46px;object-fit:cover;border:1px solid var(--color-border-tertiary);border-radius:6px;background:var(--color-surface)}
+.ipv-il img.d{object-fit:contain}
+.ipv-il.on img{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ipv-il small{color:var(--muted);font-size:12px;margin-left:4px}
+.ipv-il:hover img,.ipv-il:focus-visible img{border-color:var(--accent)}
 .pp-ligne{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:13px}
 .pp-ligne .pp-prix{gap:8px;margin-left:0;font-size:13px;color:var(--ink)}.pp-ligne .pp-prix:not(.is-on){color:var(--ink)}
 .pp-ligne .pp-prix .t{width:28px;height:16px}.pp-ligne .pp-prix .t::after{width:12px;height:12px}.pp-ligne .pp-prix.is-on .t::after{transform:translateX(12px)}
@@ -3418,6 +3530,7 @@ button.ipv-j:hover:not(:disabled){border-color:var(--color-border-secondary)}
 .ipv-tiroir .apercu p{font-size:11.5px;color:var(--muted);margin:8px 0 0;line-height:1.4}
 .ipv-tiroir .sec{margin-bottom:14px}.ipv-tiroir .sec h4{margin:0 0 6px;font-weight:400;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .ipv-tiroir .ipv-fonds{padding:6px 0 0}
+.ipv-tiroir .ipv-ph{padding:10px 0 0}
 .ipv-tiroir select,.ipv-tiroir input[type=number],.ipv-tiroir input[type=date],.ipv-tiroir input[type=time]{height:32px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:0 8px;font:inherit;font-size:12.5px;background:var(--color-surface);color:var(--ink)}
 .ipv-tiroir .corps > div{min-width:0}.ipv-tiroir select{width:100%;max-width:100%}.ipv-tiroir .ligne select{width:auto;flex:1}.ipv-tiroir input[type=number]{width:64px}
 .ipv-tiroir .ligne{display:flex;gap:8px;align-items:center;font-size:12.5px;flex-wrap:wrap}
@@ -3433,6 +3546,22 @@ button.ipv-j:hover:not(:disabled){border-color:var(--color-border-secondary)}
 .ipv-opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .ipv-opts label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:7px 9px;font-size:12.5px;cursor:pointer}
 .ipv-opts label.on{border-color:var(--accent);background:var(--accent-soft)}
+/* La pub d'un dark post en euros payés à Meta (12/12/2026, maquette pub-euros-meta) : des cases, le total, le mois. */
+.ipv-pub .lab{font-size:12px;color:var(--muted);margin:10px 0 6px}
+.ipv-cases{display:flex;flex-wrap:wrap;gap:6px}
+.ipv-cases button{min-width:62px;min-height:40px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:5px 8px;font:inherit;font-size:13px;background:var(--color-surface);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ipv-cases button small{font-size:10.5px;color:var(--muted)}
+.ipv-cases button.on,.ipv-cases button.on small{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ipv-cases button:disabled{cursor:default;color:var(--muted);border-style:dashed}
+.ipv-tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--color-border-tertiary);font-size:13px}
+.ipv-tot b{font-weight:500;font-size:16px;white-space:nowrap}
+.ipv-tot small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.ipv-mois{margin-top:12px;font-size:12.5px}
+.ipv-mois b{font-weight:500}
+.ipv-mois .barre{position:relative;height:4px;border-radius:2px;background:var(--color-background-secondary);margin:6px 0 4px;overflow:hidden}
+.ipv-mois .barre i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:2px}
+.ipv-mois .barre i.ce{background:var(--accent)}
+.ipv-mois small{display:block;color:var(--muted);font-size:11.5px;line-height:1.45}
 .ipv-tiroir footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 24px;border-top:1px solid var(--color-border-tertiary);font-size:12px;color:var(--muted)}
 .ipv-tiroir footer .b{display:flex;gap:8px;flex:none}
 @media (max-width:1100px){.ipv-tiroir .corps{grid-template-columns:1fr}.ipv-j{min-height:96px}.ipv-posts{grid-template-columns:repeat(2,minmax(0,1fr))}}

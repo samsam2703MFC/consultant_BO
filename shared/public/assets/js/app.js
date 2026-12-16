@@ -1542,8 +1542,7 @@ class App {
         // Le portail Commercial (19/11/2026) : servi à la racine, /commercial/ ; sur un téléphone, il s'ouvre sur le suivi de terrain.
         ['ext:/commercial/', 'Commercial ↗', 0],
         ['ext:employee/auth', 'Application employé ↗', 0],
-        // Le Manuel du réseau est une page du module : une seule entrée.
-        ['ext:formation/', 'Formation ↗', 0],
+        // Formation est un portail (12/12/2026) : il s'ouvre par le sélecteur des portails en tête du rail.
         // Le catalogue des manuels (19/11/2026, Sam) : feuilleter chaque manuel, l'imprimer en PDF, son QR code, le dépliant.
         ['ext:formation/catalogue/', 'Catalogue des manuels ↗', 0]]]];
     const navSt = (active, indent) => 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:none;cursor:pointer;font-family:var(--font-ui);font-size:' + (indent ? '12.5px' : '13px') + ';padding:' + (indent ? '7px 10px 7px 24px' : '8px 10px') + ';border-radius:8px;font-weight:400;' + (active ? 'background:rgba(141,29,44,0.08);color:var(--color-primary);font-weight:400' : 'background:transparent;color:var(--color-text' + (indent ? '-muted' : '') + ')');

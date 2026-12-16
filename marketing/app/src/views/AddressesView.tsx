@@ -189,14 +189,14 @@ export default function AddressesView() {
               ))}
               <tr>
                 <td>
-                  <b>Retour à l’ERP</b>
-                  <div className="muted">Le lien en haut du menu</div>
+                  <b>Sélecteur des portails</b>
+                  <div className="muted">En haut du menu, pour un compte venu du cockpit</div>
                 </td>
                 <td>
-                  <span className="tag-warn">À raccorder</span> <span className="muted">aucune adresse : le lien est inactif</span>
+                  <span className="muted">par l’« aller » du cockpit, donné avec le passage</span>
                 </td>
                 <td>
-                  <span className="muted">—</span>
+                  <code>cockpitUrl</code> <span className="muted">(cockpit)</span>
                 </td>
               </tr>
             </tbody>

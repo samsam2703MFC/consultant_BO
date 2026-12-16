@@ -635,6 +635,39 @@ export function ContentStep({ refs, draft, patch, shops }: { refs: References; d
         </p>
       )}
 
+      {/* Le cadre des posts que les magasins de la campagne demandent à leur community manager (Assistant IA du
+          dashboard) : Trooper écrit dans ce cadre, la charte du réseau relit. Rien ne s'imprime (16/12/2026, 065). */}
+      <h3 className="section-label">
+        Pour le community manager des magasins
+        <span className="section-label__aside">le cadre des posts que les magasins de la campagne lui demandent</span>
+      </h3>
+      <div className="content__fields">
+        <label className="field field--block">
+          Ce qu’il faut dire
+          <textarea
+            rows={2}
+            maxLength={400}
+            value={draft.cm_say}
+            placeholder="Précommandez avant le 20/12 : −5 €. Dégustation en boutique le week-end à 11 h."
+            onChange={(e) => patch({ cm_say: e.target.value })}
+          />
+        </label>
+        <label className="field field--block">
+          Ce qu’il ne faut pas dire
+          <textarea
+            rows={2}
+            maxLength={400}
+            value={draft.cm_avoid}
+            placeholder="Pas de date de retrait promise ; pas « fait maison »."
+            onChange={(e) => patch({ cm_avoid: e.target.value })}
+          />
+        </label>
+      </div>
+      <p className="muted wizard__hint">
+        En français : Trooper écrit le post dans la langue de la Page du magasin, puis la charte du réseau le relit. Ce
+        que le franchisé ajoute est relu contre ce cadre ; ce qu’il ne faut pas dire n’est pas écrit.
+      </p>
+
       <h3 className="section-label">
         Déclinaisons
         <span className="section-label__aside">chaque support se produit ensuite dans son écran</span>

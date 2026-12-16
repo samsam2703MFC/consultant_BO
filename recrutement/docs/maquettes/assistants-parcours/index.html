@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette · Assistants du parcours</title>
+<style>
+:root{--ink:#1c1a17;--m2:#5c5852;--m:#7a736a;--f:#B8B2A8;--paper:#faf7f2;--pan:#FBF9F5;--chip:#EDE7DE;--line:#e6e0d8;--bx:#8D1D2C;--bxp:#F6EDEE;--vert:#3f7a52;--vp:#E3EFE6;--or:#B0792A;--orp:#F6E7CE;--ord:#7A5207;--rouge:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.45 -apple-system,"Segoe UI",Inter,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:22px;font-weight:400;margin:0 0 4px}.sous{color:var(--m);margin:0 0 6px}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--bx);font-weight:700;margin:36px 0 6px}
+.note{color:var(--m);margin:0 0 12px;max-width:900px}
+.ecran{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tete{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.av{width:36px;height:36px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--m2);font-size:12px;flex:0 0 auto}
+.tete .n{font-size:16px}.tete .s{font-size:12px;color:var(--m)}.sp{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;color:var(--m2);font-size:12.5px;white-space:nowrap;display:inline-block}
+.btn.p{background:var(--bx);border-color:var(--bx);color:#fff}.btn.off{opacity:.45}
+.b{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11.5px;background:var(--chip);color:var(--m2);white-space:nowrap}
+.b.v{background:var(--vp);color:var(--vert)}.b.o{background:var(--orp);color:var(--ord)}.b.x{background:var(--bxp);color:var(--bx)}.b.pt{background:#fff;border:1px dashed var(--f);color:var(--m)}
+.corps{display:grid;grid-template-columns:300px 1fr;min-height:600px}
+.frise{background:var(--pan);border-right:1px solid var(--line);padding:14px 12px;overflow:auto}
+.ft{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--m);margin:2px 0 8px}
+.phase{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--f);margin:12px 0 4px 4px}
+.et{display:grid;grid-template-columns:40px 22px 1fr;gap:6px;align-items:start;padding:6px 4px;border-radius:9px}
+.et.cur{background:var(--bxp)}
+.et .d{font-size:11px;color:var(--m);padding-top:2px}
+.rd{width:20px;height:20px;border-radius:50%;font-size:10.5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;color:var(--m)}
+.rd.f{background:var(--vp);border-color:var(--vp);color:var(--vert)}.rd.c{background:var(--bx);border-color:var(--bx);color:#fff}
+.et .t{font-size:13px}.et .q{font-size:11.5px;color:var(--m)}.et .q.x{color:var(--bx)}
+.mini{display:grid;grid-template-columns:1fr 70px;gap:6px;align-items:center;margin:4px 0 0;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:12px}
+.mini .b{width:70px;text-align:center;padding:1px 0;font-size:11px}
+.auj{display:flex;align-items:center;gap:8px;margin:8px 0}.auj span{background:var(--bx);color:#fff;border-radius:6px;font-size:11px;padding:1px 7px}.auj i{flex:1;border-top:1px solid var(--f)}
+.droite{padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+.sur{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--m)}
+.titre{font-size:20px;margin:0;font-weight:400}
+.qui{font-size:12.5px;color:var(--m2)}
+.carte{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.carte h3{margin:0 0 8px;font-size:12px;font-weight:400;color:var(--m)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.case{display:grid;grid-template-columns:22px 1fr 96px 150px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.case:first-of-type{border-top:none}
+.cb{width:16px;height:16px;border:1px solid var(--f);border-radius:4px;background:#fff}.cb.on{background:var(--vert);border-color:var(--vert)}
+.case .b{width:96px;text-align:center}.case .m{font-size:11.5px;color:var(--m);text-align:right}
+.lig{display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.lig:first-of-type{border-top:none}.lig .b{width:110px;text-align:center}
+.pied{margin-top:auto;display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:14px;flex-wrap:wrap}
+.raison{font-size:12px;color:var(--bx)}
+.ann{background:#FFFDF6;border:1px solid #EAD9B5;border-radius:10px;padding:10px 12px;color:var(--ord);font-size:12.5px;margin:10px 0 0}
+.ann b{font-weight:700}
+.pont{display:flex;gap:14px;align-items:center;background:var(--vp);border-radius:12px;padding:12px 14px;color:var(--vert)}
+.barre{height:6px;background:var(--chip);border-radius:3px;overflow:hidden}.barre i{display:block;height:100%;background:var(--vert)}
+</style></head><body><div class="wrap">
+
+<h1>Deux assistants pour tout le parcours</h1>
+<p class="sous">Maquette — données fictives. Les étapes sont celles du parcours réel (Paramètres → Étapes) : un renommage suit tout seul.</p>
+<p class="note">① <b>Assistant candidat</b> : du premier contact jusqu’au DIP (étapes 1 à 6). ② <b>Assistant candidat franchisé</b> : du DIP à l’ouverture (étapes 7 à 14, l’actuel assistant franchisé agrandi).
+Même disposition pour les deux : à gauche la frise datée (comme aujourd’hui), à droite l’étape affichée avec ses cases « À cocher », ses envois, ses rendez-vous et ses documents. « Valider l’étape » appelle <b>la même validation que la fiche</b> (mêmes blocages, même aperçu de l’e-mail d’étape) : un seul geste, deux endroits pour le faire.</p>
+
+<!-- ================= ÉCRAN A ================= -->
+<h2>A · Assistant candidat — étape « Premier contact »</h2>
+<p class="note">Ouvert depuis la liste des candidats et depuis la fiche (« ✦ Assistant »). Ce qui s’est passé à l’étape 1 est daté à gauche ; à droite, tout ce qu’il faut pour l’étape en cours.</p>
+<div class="ecran">
+  <div class="tete">
+    <div class="av">MD</div>
+    <div><div class="n">Marie Dupont</div><div class="s">Assistant candidat · Wavre — Rue du Commerce</div></div>
+    <span class="b">📍 Wavre</span><span class="b">FR</span><span class="b o">Nouveau</span>
+    <span class="sp"></span>
+    <span class="btn">Ouvrir la fiche ↗</span><span class="btn">Marie Dupont · Wavre ▾</span><span class="btn">✕</span>
+  </div>
+  <div class="corps">
+    <div class="frise">
+      <div class="ft">Du contact au DIP</div>
+      <div class="phase">Précontrat</div>
+      <div class="et"><span class="d">02/12</span><span class="rd f">✓</span><div><div class="t">Dossier reçu</div><div class="q">Facebook · formulaire « Wavre »</div>
+        <div class="mini"><span>1er e-mail + SMS</span><span class="b v">✓ 02/12</span></div>
+        <div class="mini"><span>Questionnaire</span><span class="b v">✓ 04/12</span></div></div></div>
+      <div class="auj"><span>Aujourd’hui</span><i></i></div>
+      <div class="et cur"><span class="d">12/12</span><span class="rd c">2</span><div><div class="t">Premier contact</div><div class="q x">appel à faire</div>
+        <div class="mini"><span>Appel consigné</span><span class="b x">à faire</span></div>
+        <div class="mini"><span>Appels aux franchisés</span><span class="b pt">à envoyer</span></div></div></div>
+      <div class="et"><span class="d"></span><span class="rd">3</span><div><div class="t">Entretien découverte</div><div class="q">rendez-vous à fixer</div></div></div>
+      <div class="et"><span class="d"></span><span class="rd">4</span><div><div class="t">Prise de contact · immersion</div><div class="q">date à fixer</div></div></div>
+      <div class="et"><span class="d"></span><span class="rd">5</span><div><div class="t">Immersion</div><div class="q">accompagnants, avis</div></div></div>
+      <div class="et"><span class="d"></span><span class="rd">6</span><div><div class="t">Analyse &amp; validation</div><div class="q">finances + capacité terrain</div></div></div>
+      <div class="et"><span class="d"></span><span class="rd">→</span><div><div class="t">DIP</div><div class="q">passe à l’assistant candidat franchisé</div></div></div>
+    </div>
+    <div class="droite">
+      <div><div class="sur">Étape 2 sur 6</div><h3 class="titre">Premier contact</h3><div class="qui">👤 Pierre · questionnaire rempli le 04/12 — « joignable mer. 13/12 matin »</div></div>
+      <div class="g3">
+        <div class="carte"><h3>📞 Appel</h3><div style="font-size:15px">+32 470 12 34 56</div>
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="btn p">📞 Appeler</span><span class="btn">🎙 Dicter le résumé</span></div></div>
+        <div class="carte"><h3>✉ Écrire</h3><div class="qui">Dernier e-mail : 02/12 « Votre projet de boulangerie… »</div>
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="btn">✉ E-mail</span><span class="btn">💬 SMS</span></div></div>
+        <div class="carte"><h3>📝 Questionnaire</h3><div class="qui">Rempli le 04/12 · fonds propres 40–80 k€</div>
+          <div style="margin-top:8px"><span class="btn">Voir les réponses</span></div></div>
+      </div>
+      <div class="carte"><h3>À cocher — Premier contact</h3>
+        <div class="case"><span class="cb"></span><span>Checklist remplie</span><span class="b">à la main</span><span class="m">—</span></div>
+        <div class="case"><span class="cb"></span><span>Il nous a rappelés</span><span class="b">à la main</span><span class="m">—</span></div>
+        <div class="case"><span class="cb"></span><span>Appels aux franchisés (2)</span><span class="b x">REQUIS</span><span class="m"><span class="btn" style="padding:3px 8px">Franchisés à appeler ›</span></span></div>
+      </div>
+      <div class="carte"><h3>Prochaine étape · Entretien découverte</h3>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="qui">Rendez-vous à fixer — l’e-mail de l’étape 3 l’annoncera</span><span class="sp"></span><span class="btn">📅 Fixer le rendez-vous</span></div></div>
+      <div class="pied">
+        <span class="btn">↩ Étape précédente</span>
+        <span class="btn p off">Valider l’étape →</span>
+        <span class="raison">Il manque : Appels aux franchisés (requis)</span>
+        <span class="sp"></span><span class="btn">★ Retenir</span><span class="btn">⛔ Arrêter le parcours</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ÉCRAN B ================= -->
+<h2>B · Assistant candidat — fin du parcours : « Analyse &amp; validation » → passage au DIP</h2>
+<p class="note">La dernière étape de l’assistant candidat. Une fois validée, le bouton passe la main à l’assistant candidat franchisé (étape DIP), sans retourner à la liste.</p>
+<div class="ecran">
+  <div class="tete">
+    <div class="av">MD</div>
+    <div><div class="n">Marie Dupont</div><div class="s">Assistant candidat · Wavre — Rue du Commerce</div></div>
+    <span class="b">📍 Wavre</span><span class="b v">Formule 1</span><span class="sp"></span><span class="btn">Ouvrir la fiche ↗</span><span class="btn">✕</span>
+  </div>
+  <div class="corps" style="min-height:420px">
+    <div class="frise">
+      <div class="ft">Du contact au DIP</div>
+      <div class="et"><span class="d">02/12</span><span class="rd f">✓</span><div class="t">Dossier reçu</div></div>
+      <div class="et"><span class="d">13/12</span><span class="rd f">✓</span><div class="t">Premier contact</div></div>
+      <div class="et"><span class="d">20/12</span><span class="rd f">✓</span><div><div class="t">Entretien découverte</div><div class="q">rdv du 19/12 · présent</div></div></div>
+      <div class="et"><span class="d">22/12</span><span class="rd f">✓</span><div class="t">Prise de contact · immersion</div></div>
+      <div class="et"><span class="d">08/01</span><span class="rd f">✓</span><div><div class="t">Immersion</div><div class="q">Corbais · 2 avis GO</div></div></div>
+      <div class="auj"><span>Aujourd’hui</span><i></i></div>
+      <div class="et cur"><span class="d">12/01</span><span class="rd c">6</span><div><div class="t">Analyse &amp; validation</div><div class="q x">à valider</div></div></div>
+    </div>
+    <div class="droite">
+      <div><div class="sur">Étape 6 sur 6</div><h3 class="titre">Analyse &amp; validation</h3><div class="qui">👤 Pierre · Sam</div></div>
+      <div class="g2">
+        <div class="carte"><h3>Immersion · avis des accompagnants</h3>
+          <div class="lig"><span>Julie (Corbais)</span><span class="b v">GO · 41/50</span></div>
+          <div class="lig"><span>Marc (Gosselies)</span><span class="b v">GO · 38/50</span></div></div>
+        <div class="carte"><h3>À cocher — Analyse &amp; validation</h3>
+          <div class="case"><span class="cb on"></span><span>Finances validées</span><span class="b x">REQUIS</span><span class="m">Pierre · 11/01</span></div>
+          <div class="case"><span class="cb on"></span><span>Capacité terrain</span><span class="b x">REQUIS</span><span class="m">Sam · 12/01</span></div>
+          <div class="case"><span class="cb on"></span><span>RDV conjoint</span><span class="b">auto</span><span class="m">10/01</span></div></div>
+      </div>
+      <div class="pont">✓ Tout est prêt pour le DIP.<span class="sp"></span><span class="btn p">Valider l’étape et ouvrir l’assistant candidat franchisé →</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ÉCRAN C ================= -->
+<h2>C · Assistant candidat franchisé — du DIP à l’ouverture (étape « Formation »)</h2>
+<p class="note">L’assistant franchisé actuel, prolongé : après la signature viennent Bail, Montage financier, Formation, Journée test &amp; examen, Soft opening, Ouverture — chacune avec son panneau. Les étapes DIP → countdown gardent ce qu’elles ont aujourd’hui (repliées ici).</p>
+<div class="ecran">
+  <div class="tete">
+    <div class="av">CB</div>
+    <div><div class="n">Claire Test</div><div class="s">Assistant candidat franchisé · Dour — Rue de la Grande Veine</div></div>
+    <span class="b">📍 Dour</span><span class="b v">Formule 1</span><span class="b v">✓ Signé le 12/12</span><span class="b">Ouverture J-25</span>
+    <span class="sp"></span><span class="btn">Ouvrir la fiche ↗</span><span class="btn">✕</span>
+  </div>
+  <div class="corps">
+    <div class="frise">
+      <div class="ft">Du DIP à l’ouverture</div>
+      <div class="phase">Contrat</div>
+      <div class="et"><span class="d">06/11</span><span class="rd f">✓</span><div><div class="t">DIP</div><div class="q">remis · 31 jours ✓</div></div></div>
+      <div class="et"><span class="d">28/11</span><span class="rd f">✓</span><div><div class="t">Bail</div><div class="q">signé · permis ✓</div></div></div>
+      <div class="et"><span class="d">12/12</span><span class="rd f">✓</span><div><div class="t">Signature du contrat</div><div class="q">countdown + PIN créés</div></div></div>
+      <div class="phase">Formation</div>
+      <div class="et"><span class="d">18/12</span><span class="rd f">✓</span><div><div class="t">Montage financier</div>
+        <div class="mini"><span>Documents société</span><span class="b v">6 / 6</span></div></div></div>
+      <div class="auj"><span>Aujourd’hui</span><i></i></div>
+      <div class="et cur"><span class="d">12/01</span><span class="rd c">11</span><div><div class="t">Formation</div><div class="q x">7 / 10 blocs validés</div>
+        <div class="mini"><span>Bloc 8 · Vente</span><span class="b x">à valider</span></div>
+        <div class="mini"><span>Bloc 9 · Stage</span><span class="b pt">à venir</span></div></div></div>
+      <div class="et"><span class="d"></span><span class="rd">12</span><div><div class="t">Journée test &amp; examen</div><div class="q">bloc 10 · examen théorique</div></div></div>
+      <div class="et"><span class="d"></span><span class="rd">13</span><div><div class="t">Soft opening</div><div class="q">20/01</div></div></div>
+      <div class="et"><span class="d">06/02</span><span class="rd" style="border-color:var(--bx);color:var(--bx)">⚑</span><div><div class="t" style="color:var(--bx)">Ouverture</div><div class="q">vendredi 6 février · J-25</div></div></div>
+    </div>
+    <div class="droite">
+      <div><div class="sur">Étape 11 sur 14</div><h3 class="titre">Formation</h3><div class="qui">👤 Pierre · formateurs désignés par bloc</div></div>
+      <div class="carte"><h3>Blocs de formation · 7 / 10 validés</h3>
+        <div class="barre"><i style="width:70%"></i></div>
+        <div class="lig"><span>6 · Production — Julie</span><span class="b v">✓ 05/01</span></div>
+        <div class="lig"><span>7 · Hygiène — Julie</span><span class="b v">✓ 08/01</span></div>
+        <div class="lig"><span>8 · Vente — Marc · lien envoyé 09/01</span><span class="b x">à valider</span></div>
+        <div class="lig"><span>9 · Stage en boutique — <i style="color:var(--m)">formateur à désigner</i></span><span class="b o">à désigner</span></div>
+        <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><span class="btn">✉ Relancer Marc</span><span class="btn">Désigner un formateur</span><span class="btn">Rapport PDF</span></div></div>
+      <div class="g2">
+        <div class="carte"><h3>Application du franchisé</h3><div class="qui">PIN 354 921 · 2 appareils · accès envoyé le 12/12</div>
+          <div style="margin-top:8px;display:flex;gap:6px"><span class="btn">QR code</span><span class="btn">Countdown ›</span></div></div>
+        <div class="carte"><h3>Countdown · cette étape</h3>
+          <div class="lig"><span>Commande de la marchandise de départ</span><span class="b o">J-14</span></div>
+          <div class="lig"><span>Recrutement de l’équipe</span><span class="b x">en retard</span></div></div>
+      </div>
+      <div class="carte"><h3>À cocher — Formation</h3>
+        <div class="case"><span class="cb on"></span><span>Documents de la société remis (6)</span><span class="b x">REQUIS</span><span class="m">18/12</span></div>
+        <div class="case"><span class="cb"></span><span>Blocs avant l’ouverture validés</span><span class="b">auto</span><span class="m">7 / 9</span></div></div>
+      <div class="pied">
+        <span class="btn">↩ Étape précédente</span>
+        <span class="btn p off">Valider l’étape →</span>
+        <span class="raison">Il manque : blocs 8 et 9 validés</span>
+        <span class="sp"></span><span class="btn">⛔ Arrêter le parcours</span>
+      </div>
+      <div class="ann">Les autres panneaux de cet assistant : <b>Bail</b> (clauses et permis du countdown, échéances) · <b>Montage financier</b> (les 6 documents de la société, apport) · <b>Journée test &amp; examen</b> (bloc 10, examen théorique : ouvrir, essais, résultat) · <b>Soft opening</b> (date, points du countdown) · <b>Ouverture</b> (attestation de fin de formation, équipe formée, date d’ouverture).</div>
+    </div>
+  </div>
+</div>
+
+</div></body></html>

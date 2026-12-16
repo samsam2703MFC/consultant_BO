@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marketing\Service;
 
+use Marketing\Support\CockpitClient;
 use Marketing\Support\ErpClient;
 use Marketing\Support\Session;
 use RuntimeException;
@@ -65,6 +66,54 @@ final class LoginService
             // 403 : pas d'appartenance admin ; 409 : l'ERP ne sait pas laquelle retenir.
             403, 409 => new LoginError('Le module Marketing sert au pilotage de la marque : il s\'ouvre avec un compte réseau de l\'ERP. Ce compte n\'en est pas un.', 403),
             default => new LoginError(sprintf('L\'ERP a répondu %d à la connexion.', $admin['status']), 502),
+        };
+    }
+
+    /**
+     * Le ticket d'une minute du cockpit (« aller vers Marketing » après la connexion commune par SMS, 12/12/2026).
+     *
+     * Le module ne lit pas les tables de la connexion commune : il présente le ticket au Cockpit
+     * (`POST /acces/ticket`, jeton de service), qui le consomme, vérifie que le compte a le portail Marketing et rend
+     * son nom et la fin de la session d'origine. Le compte n'est pas un compte de l'ERP : `user_id` reste 0, comme
+     * lorsque le jeton de l'ERP ne porte pas d'identifiant.
+     *
+     * Le Cockpit rend aussi les portails permis au compte et l'adresse de son « aller » (12/12/2026) : gardés dans la
+     * session, ils font le sélecteur des portails du rail (`Session::portails`). Une clé inconnue est écartée, une adresse
+     * illisible (ni « /… » ni http(s), ou porteuse d'un guillemet ou d'un chevron) vaut null.
+     *
+     * @return array{user_id:int, role:string, shop_ids:list<int>, label:string, expires:int, portails:list<string>, aller:?string}
+     * @throws LoginError
+     */
+    public function openTicket(string $ticket): array
+    {
+        if (preg_match('/^[A-Za-z0-9_-]{20,64}$/', $ticket) !== 1) {
+            throw new LoginError('Le passage depuis le cockpit est illisible : connectez-vous.', 422);
+        }
+        if (Session::secret() === null) {
+            throw new LoginError('MAR_SESSION_SECRET n\'est pas renseigné sur ce serveur : la session ne peut pas être signée.', 503);
+        }
+
+        try {
+            [$status, $data] = CockpitClient::post('/acces/ticket', ['ticket' => $ticket, 'portail' => 'marketing']);
+        } catch (RuntimeException $echec) {
+            throw new LoginError($echec->getMessage(), 502);
+        }
+
+        $fin = (int) ($data['sessionExpire'] ?? 0);
+        if ($status === 200 && ($data['ok'] ?? false) === true && $fin > time()) {
+            $nom = trim((string) ($data['nom'] ?? ''));
+
+            $portails = array_values(array_intersect(Session::PORTAILS, is_array($data['portails'] ?? null) ? $data['portails'] : []));
+            $aller    = is_string($data['aller'] ?? null) ? Session::adresse($data['aller']) : null;
+
+            return ['user_id' => 0, 'role' => 'BRAND_ADMIN', 'shop_ids' => [], 'label' => ($nom === '' ? 'Compte' : $nom) . ' · réseau', 'expires' => $fin,
+                'portails' => $portails, 'aller' => $aller];
+        }
+
+        throw match ($status) {
+            401, 200 => new LoginError('Le passage depuis le cockpit n\'est plus valable (une minute, un seul usage) : rouvrez le Marketing depuis le cockpit.', 401),
+            403      => new LoginError('Votre compte n\'a pas accès au Marketing : demandez-le à un administrateur (matrice des accès).', 403),
+            default  => new LoginError(sprintf('Le Cockpit a répondu %d au passage.', $status), 502),
         };
     }
 

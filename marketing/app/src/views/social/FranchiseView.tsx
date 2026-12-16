@@ -57,6 +57,9 @@ interface Modele {
   title?: string
   text?: string
   textNl?: string
+  /** Le texte d'un post « La sélection » (16/12/2026, api/social/src/assistant.php sfCmTexteSelection) : vide, celui par défaut. */
+  textSelection?: string
+  textSelectionNl?: string
   product?: string
   promo?: Promo
   period?: boolean
@@ -69,7 +72,15 @@ interface Modele {
   trooper?: boolean
   /** « La gamme » (fp-gamme) : les posts prêts du dashboard seulement (api/social/src/agentboutique.php). */
   gamme?: boolean
+  /** L'événement du community manager (fp-evenement-cm) : le plan du mois du dashboard seulement (api/social/src/agentmois.php). */
+  evenementCm?: boolean
 }
+/** Le texte d'une sélection quand le modèle n'en a pas (SF_CM_TEXTE_SELECTION de api/social/src/assistant.php). */
+const SELECTION_DEFAUT = {
+  fr: 'Aujourd’hui en vitrine chez L’Atelier By {ville} :\n{liste}\nOuvert {horaires}.',
+  nl: 'Vandaag in de etalage bij L’Atelier By {ville}:\n{liste}\nOpen {horaires}.',
+}
+
 interface Exemple {
   product: Produit | null
   discount: number | ''
@@ -135,6 +146,7 @@ function resume(tpl: Modele): string {
   const out: string[] = []
   if (tpl.trooper) return 'Trooper propose posts, visuels et textes · la boutique choisit'
   if (tpl.gamme) return 'deux ou trois produits d’une gamme ou d’une campagne · posts prêts du dashboard'
+  if (tpl.evenementCm) return 'l’événement écrit par le franchisé dans le brief du mois, sur la façade · plan du mois du dashboard'
   // Modèle créé depuis un post du réseau : visuel et texte figés, seule la date (et une phrase, si ouverte) change.
   if (tpl.visual?.style === 'fixe') return ['visuel du réseau', +(tpl.free ?? 0) > 0 ? `phrase de ${tpl.free} car. max` : 'date et heure seulement'].join(' · ')
   if (tpl.product === 'choix') out.push('produit de son catalogue')
@@ -1068,6 +1080,22 @@ function Editeur({
             Texte NL (boutiques néerlandophones)
             <textarea rows={3} value={e.textNl ?? ''} onChange={(ev) => E({ textNl: ev.target.value })} />
           </label>
+          {e.product === 'choix' && !e.trooper && !e.gamme && (
+            <>
+              <span className="muted franchise__aide">
+                Texte d’un post « La sélection » (plusieurs produits, Assistant IA du dashboard) · <code className="franchise__vars">{'{liste}'}</code> : une ligne par
+                produit, son prix au bout si le post a ses prix. Vide : le texte par défaut. La phrase de la sélection l’ouvre toujours.
+              </span>
+              <label className="franchise__champ">
+                Sélection FR
+                <textarea rows={3} value={e.textSelection ?? ''} placeholder={SELECTION_DEFAUT.fr} onChange={(ev) => E({ textSelection: ev.target.value })} />
+              </label>
+              <label className="franchise__champ">
+                Sélection NL
+                <textarea rows={3} value={e.textSelectionNl ?? ''} placeholder={SELECTION_DEFAUT.nl} onChange={(ev) => E({ textSelectionNl: ev.target.value })} />
+              </label>
+            </>
+          )}
         </div>
 
         <div className="franchise__bloc franchise__bloc--filet">

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Partir d'un modèle, lisible</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement : l'onglet « Sa réponse » du community manager, à la largeur de l'écran de Sam. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink)}
+  .boite{width:1010px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:16px 18px}
+  .onglets{display:flex;gap:4px;background:var(--color-background-secondary,#F7F4EF);padding:4px;border-radius:8px;width:max-content;margin-bottom:14px}
+  .onglets span{padding:7px 14px;border-radius:6px;font-size:13px;color:var(--muted)}
+  .onglets span.on{background:#fff;color:var(--ink)}
+  h2{font-weight:400;font-size:21px;margin:0 0 4px}
+  .lede{margin:0 0 6px;font-size:13px;color:var(--muted)}
+  .m{color:var(--muted)}.ko{color:var(--stop)}
+  .db-btn{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;background:#fff;padding:7px 12px;font:inherit;font-size:12.5px}
+  .db-btn.prim{background:var(--accent);border-color:var(--accent);color:#fff;opacity:.55}
+
+  /* --- Proposé : ce que le modèle met en avant, nommé ; le reste sur une ligne grise. --- */
+  .apres .iab-m{gap:0;padding:12px 14px}
+  .apres .iab-m b{font-size:14px;margin-bottom:6px}
+  .apres .iab-m .quoi{color:var(--ink);font-size:13px;line-height:1.4}
+  .apres .iab-m .quoi + .quoi{margin-top:3px}.apres .iab-m .quoi:last-of-type{margin-bottom:10px}
+  .apres .iab-m .quoi i{font-style:normal;color:var(--muted)}
+  .apres .iab-m .reg{margin-top:auto;padding-top:7px;border-top:1px solid var(--color-border-tertiary,#E6E0D8);color:var(--muted);font-size:12px}
+  .apres .iab-m .reg strong{font-weight:500;color:var(--ink)}
+  .apres .iab-m[disabled]{opacity:.55;cursor:default}
+</style>
+</head>
+<body>
+<script>
+const v = new URLSearchParams(location.search).get('v') || 'apres';
+const tete = `<div class="onglets"><span class="on">Sa réponse</span><span>À faire · 3</span><span>Réseaux sociaux</span></div>
+  <h2>Partir d’un modèle</h2>`;
+const pied = `<div class="ia-pied-posts"><span>Les modèles du réseau sont réglés par la marque.</span><span class="b"><button class="db-btn">Posez-moi les questions</button><button class="db-btn prim">Choisissez un modèle</button></span></div>`;
+
+/* Aujourd'hui (le code en ligne, iabCarte) : les réglages du brief, ligne par ligne. */
+const avant = [
+  ['Le week-end en magasin', ['But : faire venir du monde en magasin', 'Produits choisis par l’agent', 'Sans prix · sans promotion', '2 semaines · 2 par semaine'], '3 posts cette fois'],
+  ['Les promos du réseau', ['But : faire connaître une promotion', 'Produits choisis par l’agent', 'Avec le prix · Oui : celles de TF Buddy, au jour de chaque post', 'Cette semaine · 3 par semaine'], '1 post cette fois'],
+  ['La gamme du moment', ['But : montrer la gamme du moment', 'Produits choisis par l’agent', 'Avec le prix · sans promotion', '2 semaines · 2 par semaine'], '3 posts cette fois'],
+  ['Les jours calmes', ['But : remplir les jours calmes', 'Produits choisis par l’agent', 'Sans prix · sans promotion', '3 semaines · 2 par semaine'], '5 posts cette fois'],
+  ['Le mot du boulanger', ['But : vendre plus d’un produit', 'Produits choisis par l’agent', 'Sans prix · sans promotion', '2 semaines · 1 par semaine', 'Style : Plein cadre, Le mot du boulanger'], '2 posts cette fois'],
+];
+
+/* Proposé : d'abord DE QUOI il s'agit (promotion, menu, gamme, produits : leurs noms, lus dans TF Buddy) ; puis une ligne grise. */
+const apres = [
+  ['Le week-end en magasin', ['<i>Parmi</i> Noël &amp; Nouvel An <i>et vos meilleures ventes</i>', 'Bûche Chocolat, Cougnou, Galette Frangipane…'], '<strong>3 posts</strong> · 2 semaines · sans prix'],
+  ['Les promos du réseau', ['2+1 sur les Cougnous <i>· jusqu’au 6 janvier</i>', 'Menu Petit-déjeuner — Cougnou + café, 4,50 €'], '<strong>1 post</strong> · cette semaine · avec le prix'],
+  ['La gamme du moment', ['Noël &amp; Nouvel An', 'Bûche Chocolat, Bûche Praliné &amp; Noisettes, Galette Frangipane <i>+ 21</i>'], '<strong>3 posts</strong> · 2 semaines · avec le prix'],
+  ['Les jours calmes', ['<i>Parmi</i> vos meilleures ventes', 'Cannelloni ricotta &amp; épinards, Cougnou, Bûche Chocolat…'], '<strong>5 posts</strong> · 3 semaines · sans prix'],
+  ['Le mot du boulanger', ['Un produit de Noël &amp; Nouvel An, raconté par le boulanger', 'Bûche Praliné &amp; Noisettes <i>ou</i> Galette Frangipane'], '<strong>2 posts</strong> · 2 semaines · sans prix · Plein cadre'],
+];
+const mesApres = [
+  ['Mes cannellonis', ['Cannelloni ricotta &amp; épinards, Cannelloni poulet &amp; estragon'], '<strong>2 posts</strong> · 2 semaines · avec le prix'],
+];
+
+const carteAvant = ([n, L, e]) => `<div class="iab-mc"><button class="iab-m"><b>${n}</b>${L.map(l => `<span>${l}</span>`).join('')}<em>${e}</em></button></div>`;
+const carteApres = ([n, Q, r]) => `<div class="iab-mc"><button class="iab-m"><b>${n}</b>${Q.map(q => `<span class="quoi">${q}</span>`).join('')}<span class="reg">${r}</span></button></div>`;
+
+document.body.innerHTML = v === 'avant'
+  ? `<div class="boite">${tete}<p class="lede">Un clic remplit le brief ; je ne vous demande que ce qui manque, puis vous changez ce que vous voulez avant que je propose.</p>
+     <h4 class="iab-t">Les modèles du réseau</h4><div class="iab-ms">${avant.map(carteAvant).join('')}</div>
+     <h4 class="iab-t">Mes modèles</h4><p class="ko">Vos modèles ne se lisent pas pour l’instant.</p>${pied}</div>`
+  : `<div class="boite apres">${tete}<p class="lede">Un clic remplit le brief ; vous changez ce que vous voulez avant que je propose.</p>
+     <h4 class="iab-t">Les modèles du réseau</h4><div class="iab-ms">${apres.map(carteApres).join('')}</div>
+     <h4 class="iab-t">Mes modèles</h4><div class="iab-ms">${mesApres.map(carteApres).join('')}</div>${pied}</div>`;
+</script>
+</body>
+</html>

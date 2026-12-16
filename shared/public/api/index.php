@@ -9,6 +9,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../../shared/src/Db.php';
 require_once __DIR__ . '/../../../shared/src/erp_cles.php';
 require __DIR__ . '/../../../shared/src/trooper_service.php';   // Le jeton de service de Trooper (X-Trooper-Jeton, 04/12/2026)
+require __DIR__ . '/../../../shared/src/trooper_bureaux.php';   // Les bureaux pour Trooper : liste légère, détail, relier un lead (12/12/2026)
 require __DIR__ . '/../../../shared/src/endpoints.php';
 require __DIR__ . '/../../../consultant/src/budget_crm.php';   // Répartition des charges alignée sur le CRM (07/11/2026)
 require __DIR__ . '/../../../shared/src/writes.php';
@@ -24,6 +25,7 @@ require __DIR__ . '/../../../marketing/src/marketing_tables.php';
 require __DIR__ . '/../../../consultant/src/con_tables.php';
 require __DIR__ . '/../../../shared/src/auth.php';
 require __DIR__ . '/../../../shared/src/acces.php';   // L'accès : les comptes de la console franchisé (13/11/2026)
+require __DIR__ . '/../../../shared/src/connexion.php';   // La connexion commune par téléphone et SMS, la matrice des accès (12/12/2026)
 require __DIR__ . '/../../../shared/src/panel_api.php';
 require __DIR__ . '/../../../shared/src/erp_api.php';
 require __DIR__ . '/../../../shared/src/anthropic.php';
@@ -189,12 +191,14 @@ require __DIR__ . '/../../../shared/src/checklists_codes.php';   // la nomenclat
 require __DIR__ . '/../../../panel/src/revue_soir.php';         // la revue du soir : réglage et sondes (08/11/2026)
 require __DIR__ . '/../../../panel/src/catalogues_magasin.php'; // Mon catalogue du dashboard magasin, relayé au Marketing (14/11/2026)
 require __DIR__ . '/../../../panel/src/offres_client.php';     // Vendre › Offres : les offres de prix aux clients, par l'API de TF Buddy (15/11/2026)
+require __DIR__ . '/../../../panel/src/offres_plafond.php';    // Vendre › Offres : le plafond de remise du réseau et l'accord du siège (12/12/2026, table panel_offre_accord)
 require __DIR__ . '/../../../panel/src/dashboard_marketing.php'; // Marketing › Mon marketing : le hub du marketing d'un magasin (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_version.php';  // La version du dashboard : l'empreinte de son code, pour proposer de recharger (05/12/2026)
 require __DIR__ . '/../../../panel/src/qr_magasin.php';        // Marketing › QR codes : le webshop, Maps et l'avis Google du magasin (03/12/2026)
 require __DIR__ . '/../../../panel/src/offres_newsletter.php';  // Vendre › Offres › Newsletter : le module newsletter, au rôle du magasin (15/11/2026)
 require __DIR__ . '/../../../panel/src/boite_mail.php';         // Boîte mail du magasin : IMAP/SMTP de sa boîte OVH, modèles, messages automatiques (15/11/2026)
 require __DIR__ . '/../../../panel/src/dashboard_analyse.php';  // Vendre › Analyse : le magasin face au réseau sans nom, mois par mois, jour par jour (15/11/2026)
+require __DIR__ . '/../../../panel/src/briefing.php';           // Les chiffres › Briefing du lundi : la semaine close sur une feuille A4, et les défis de la semaine (12/12/2026)
 require __DIR__ . '/../../../panel/src/equipe.php';             // Mon équipe : la carte des responsabilités, le planning et son budget d'heures (23/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_chiffre.php';     // Mon équipe : le chiffre N-1 de l'assistant de la semaine (29/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_fiche.php';       // Mon équipe › la fiche d'une personne : identité, contrat, taux, évaluations, ventes (24/11/2026)
@@ -221,12 +225,14 @@ require __DIR__ . '/../../../panel/src/assistance_tfb.php';            // Se for
 require __DIR__ . '/../../../panel/src/assistant_bureau.php';          // L'Assistant IA : une question sans réponse part au bureau (05/12/2026)
 require __DIR__ . '/../../../panel/src/assistant_voix.php';            // L'Assistant IA : la voix de l'agent et l'écoute, relayées à Troop (09/12/2026)
 require __DIR__ . '/../../../panel/src/assistant_affiche.php';         // L'Assistant IA : le community manager compose des affiches A4, A3, A1, par Troop (10/12/2026)
+require_once __DIR__ . '/../../../panel/src/assistant_annonce.php';         // L'Assistant IA : le message du magasin, écrit par Trooper dans le cadre, relu par la charte du réseau (16/12/2026)
 require __DIR__ . '/../../../panel/src/redevances_tfb.php';            // Trésorerie › Redevances : les factures de redevances du franchiseur, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/reglages_tfb.php';              // La roue › Réglages TF Buddy : appareils, étiquettes, vente, modèles, profil, abonnement (03/12/2026)
 require __DIR__ . '/../../../panel/src/barre_tfb.php';                 // La barre du haut : Rechercher et Notifications, dans TF Buddy (03/12/2026, module 14 du transfert)
 require __DIR__ . '/../../../panel/src/clients_nettoyage.php';        // Vendre › Clients › « Nettoyer la base » : la mise en forme des noms dans TF Buddy, annulable (28/11/2026)
 require __DIR__ . '/../../../panel/src/sms_formulaires.php';            // Les SMS des formulaires bureaux au franchisé et au siège (28/11/2026)
 require __DIR__ . '/../../../panel/src/bureaux_dev.php';                // Bureaux en développement : le questionnaire public du magasin, les demandes à valider (26/11/2026)             // Vendre › Clients : le module Klienci de TF Buddy, par les comptes du cockpit (25/11/2026)
+require __DIR__ . '/../../../panel/src/bureaux_demandes.php';        // Livraison › Bureaux : « Vos demandes de bureaux », leads Meta et questionnaire du magasin (12/12/2026)
 require __DIR__ . '/../../../commercial/src/commercial.php';        // Le portail Commercial : bureaux, offres, échantillons, B2B (19/11/2026, tables sm_)
 require __DIR__ . '/../../../commercial/src/commercial_gains.php';  // … et les gains du commercial (commissions par secteur, plancher)
 require __DIR__ . '/../../../commercial/src/commercial_semaine.php'; // … la semaine du commercial et l'app de terrain (rendez-vous, comptes rendus, suites)
@@ -476,7 +482,8 @@ try {
         // identité. Pour Trooper, accesRefus ne regarde que $service : faux ou vide, 401 ; route fermée à Trooper, 403.
         // Le corps n'est lu que pour l'aperçu (php://input se relit : le gestionnaire relit le même avec body()).
         $corps = $trooper && $method === 'POST' && $path === '/rapports/apercu' ? body() : [];
-        $service = $trooper ? trooperJetonOk() && trooperRoutePermise($method, $path, $corps)
+        // Le jeton Bureaux (12/12/2026) : une liste fermée à part, trooperBureauxPermise ; la réponse est expurgée comme les autres.
+        $service = $trooper ? ((trooperJetonOk() && trooperRoutePermise($method, $path, $corps)) || (trooperJetonBureauxOk() && trooperBureauxPermise($method, $path)))
             : erpRouteIntegration($method, $path) && erpJetonServiceOk();
         // La session de la console franchisé (src/acces.php) : le siège ouvre tout, un franchisé ses magasins.
         if (($refus = accesRefus($method, $path, $service)) !== null) {
@@ -565,6 +572,8 @@ function route(string $method, string $path): mixed
     if (($c = bmRoute($method, $path)) !== null) { return $c; }
     // Vendre › Analyse (15/11/2026) : les lectures propres aux pages Analyse (src/franchise/dashboard_analyse.php).
     if (($c = daRoute($method, $path)) !== null) { return $c; }
+    // Les chiffres › Briefing du lundi (12/12/2026) : la semaine close d'un magasin et ses défis (panel/src/briefing.php, table panel_briefing_reponse).
+    if (($c = brfRoute($method, $path)) !== null) { return $c; }
     // Mon équipe (23/11/2026) : la carte des responsabilités, le planogramme des horaires, le budget d'heures (panel/src/equipe.php).
     if (($c = eqpRoute($method, $path)) !== null) { return $c; }
     // Commandes (24/11/2026) : les commandes du jour par canal, les tournées et leurs bureaux (panel/src/commandes_tournees.php, tables panel_tournee*).
@@ -607,6 +616,12 @@ function route(string $method, string $path): mixed
     if (($c = tfbmRoute($method, $path)) !== null) { return $c; }
     // Les bureaux en développement (26/11/2026) : demandes, questionnaire du magasin, validation (panel/src/bureaux_dev.php, tables panel_bureau_*).
     if (($c = bdvRoute($method, $path)) !== null) { return $c; }
+    // Vos demandes de bureaux (12/12/2026) : leads Meta et questionnaire du magasin, lecture seule (panel/src/bureaux_demandes.php).
+    if (($c = bxdRoute($method, $path)) !== null) { return $c; }
+    // Le plafond de remise des offres (12/12/2026) : l'accord du siège, demandé par le magasin (panel/src/offres_plafond.php).
+    if (($c = oplRoute($method, $path)) !== null) { return $c; }
+    // Les bureaux pour Trooper (12/12/2026) : liste légère, détail, relier un lead « à attribuer », sans rien créer (shared/src/trooper_bureaux.php).
+    if (($c = tbxRoute($method, $path)) !== null) { return $c; }
     // Les SMS des formulaires bureaux (28/11/2026) : le réglage du magasin et du siège, l'essai (panel/src/sms_formulaires.php).
     if (($c = smsfRoute($method, $path)) !== null) { return $c; }
     // L'assistant › les modèles de graphiques d'un magasin (17/11/2026, src/franchise/assistant_ia.php, tables aia_).
@@ -1053,6 +1068,7 @@ function route(string $method, string $path): mixed
             // Les posts prêts (10/12/2026) : la gamme en cours et les campagnes du réseau, les budgets d'un dark post.
             $path === '/assistant/magasin/posts/produits' => ep_assistant_posts_produits(),
             $path === '/assistant/magasin/posts/pub'      => ep_assistant_posts_pub(),
+            $path === '/assistant/magasin/posts/illustrations' => ep_assistant_posts_illustrations(),
             // « Mes modèles » de brief du magasin (10/12/2026) : le but, les produits, le prix, la promotion, le rythme, le style.
             $path === '/assistant/magasin/posts/briefs'   => ep_assistant_posts_briefs(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
@@ -1396,12 +1412,15 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/posts/propositions') { return wr_assistant_posts_propositions(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/programmer') { return wr_assistant_posts_programmer(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/prets') { return wr_assistant_posts_prets(); }
+    if ($method === 'POST' && $path === '/assistant/magasin/posts/mois') { return wr_assistant_posts_mois(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/apercu') { return wr_assistant_posts_apercu(); }
     if ($method === 'POST' && $path === '/assistant/magasin/posts/briefs') { return wr_assistant_posts_briefs(); }   // enregistrer ou supprimer un modèle de brief du magasin (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/voix') { return wr_assistant_voix(); }
     if ($method === 'POST' && $path === '/assistant/magasin/affiche') { return wr_assistant_affiche(); }   // le community manager compose une affiche, par Troop (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/post') { return wr_assistant_affiche_post(); }   // « En faire un post » : Troop décline l'affiche en 4:5 et écrit trois textes (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/programmer') { return wr_assistant_affiche_programmer(); }   // … et le clic du franchisé la programme, par le Marketing
+    if ($method === 'POST' && $path === '/assistant/magasin/annonce') { return wr_assistant_annonce(); }   // le message du magasin : cadre lu au Marketing, écrit par Troop, relu par la charte du réseau (16/12/2026)
+    if ($method === 'POST' && $path === '/assistant/magasin/annonce/programmer') { return wr_assistant_annonce_programmer(); }   // … et le clic du franchisé le programme, par le Marketing
     if ($method === 'POST' && $path === '/assistant/magasin/ecoute') { return wr_assistant_ecoute(); }
     if ($method === 'POST' && $path === '/assistant/coachs') { return wr_assistant_coachs(); }
     if ($method === 'POST' && $path === '/marketing/newsletter/campagnes') { return wr_newsletter_campagne_post(); }

@@ -18,9 +18,11 @@ require_once __DIR__ . '/../../shared/src/tva_ligne.php';   // le CA HT d'une li
  *   1. Une entrée « Rapports » dans Les chiffres, après Année ; cinq onglets : Jour · Mois · Période · Ventes et marge ·
  *      Objectifs. Pas de nombre au rail ; rien au téléphone (les fichiers s'y ouvrent depuis le bureau).
  *   2. Les fichiers sont ceux de TF Buddy, tels quels : ce sont les rapports officiels (le rapport du jour est le Z) ; le
- *      cockpit ne les recompose pas. Le PDF du jour et du mois au nouveau format d'abord, l'ancien format à côté ; les CSV
+ *      cockpit ne les recompose pas. Le PDF du jour au nouveau format d'abord, l'ancien format à côté (au mois, plus de
+ *      lien vers l'ancien depuis le 16/12/2026 : TF Buddy y rend le même document ; `mois-pdf-ancien` reste servi) ; les CSV
  *      (ventes, flux de caisse, flux de caisse éclaté), le PDF et le CSV ventes et marge, le PDF des factures reportées.
- *      Le flux de caisse du mois, que le panel ne propose pas, est ajouté. Exception (04/12/2026) : les pages
+ *      Le flux de caisse du mois, que le panel ne propose pas, est ajouté. Exception (16/12/2026) : le CSV des ventes du
+ *      mois sort avec le signe de ses différés remis (rptCsvMoisSigne). Exception (04/12/2026) : les pages
  *      « Document de transfert » du PDF du mois et des factures reportées, informatives, refaites au gabarit
  *      (rapport_transferts.php), à chiffres identiques ; sinon le PDF part tel quel. Exception (05/12/2026, Sam : « refaire
  *      l'ux et fix les datas ») : « Ventes et marge » est composé au gabarit depuis les ventes par produit
@@ -788,6 +790,43 @@ function rptCsvDe(int $code, $raw, string $type = ''): ?string
     return str_starts_with($raw, '%PDF') || stripos($type, 'html') !== false ? null : $raw;
 }
 
+/**
+ * Le CSV des ventes du mois, le signe des différés remis (16/12/2026, Sam : « corriger au dashboard » ;
+ * `panel/docs/maquettes/rapport-mois-csv`). TF Buddy écrit `total_deferral_gross` en négatif sur les lignes des jours,
+ * alors que son PDF et le bloc « MONTHLY SUMMARY » du même fichier le disent positif. Une ligne de jour dont les différés
+ * sont négatifs les reprend en positif SEULEMENT si les paiements + les différés retombent alors sur `total_gross` au
+ * centime ; sinon elle part telle quelle. Rien d'autre ne change : l'en-tête, les autres colonnes, le format des nombres,
+ * les fins de ligne, le bloc du mois. Le jour où TF Buddy corrige son fichier, plus rien n'est touché.
+ */
+function rptCsvMoisSigne(string $csv): string
+{
+    $L = explode("\n", $csv);
+    $tete = explode(';', rtrim(preg_replace('/^\xEF\xBB\xBF/', '', $L[0]), "\r"));
+    $col = array_flip($tete);
+    if (!isset($col['ticket_date'], $col['total_gross'], $col['total_deferral_gross'])) { return $csv; }
+    $horsPaiement = ['ticket_date', 'total_vat_6_perc_gross', 'total_vat_21_perc_gross', 'total_invoice_gross', 'total_gross', 'total_deferral_gross'];
+    $paiements = array_values(array_filter($tete, static fn($c) => str_ends_with($c, '_gross') && !in_array($c, $horsPaiement, true)));
+    if ($paiements === []) { return $csv; }
+    $nb = static function (string $s): ?int {   // en centimes ; null si ce n'est pas un montant
+        $s = str_replace([' ', "\u{00A0}", "\u{202F}"], '', $s);
+        return preg_match('/^-?\d+(?:,\d{1,2})?$/', $s) ? (int) round((float) str_replace(',', '.', $s) * 100) : null;
+    };
+    for ($i = 1, $n = count($L); $i < $n; $i++) {
+        $cr = str_ends_with($L[$i], "\r") ? "\r" : '';
+        $c = explode(';', rtrim($L[$i], "\r"));
+        if (count($c) !== count($tete) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $c[$col['ticket_date']])) { continue; }
+        $dif = $nb($c[$col['total_deferral_gross']]);
+        $tot = $nb($c[$col['total_gross']]);
+        if ($dif === null || $tot === null || $dif >= 0) { continue; }
+        $pay = 0;
+        foreach ($paiements as $p) { $v = $nb($c[$col[$p]]); if ($v === null) { continue 2; } $pay += $v; }
+        if ($pay - $dif !== $tot) { continue; }   // le signe inversé ne retombe pas sur le total : on ne touche pas
+        $c[$col['total_deferral_gross']] = ltrim(trim($c[$col['total_deferral_gross']]), '-');
+        $L[$i] = implode(';', $c) . $cr;
+    }
+    return implode("\n", $L);
+}
+
 /** GET /dashboard/rapports/document?type=…&date= | mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés. */
 function ep_rapports_document(): void
 {
@@ -829,6 +868,7 @@ function ep_rapports_document(): void
     if ($format === 'pdf') { dmOriginal($chemin, $nom, in_array($type, ['mois-pdf', 'reports-sortantes', 'reports-entrantes'], true) ? 'rtrRefaire' : null); }
     [$csv, $echec] = rptCsvLu($chemin);
     if ($csv === null) { $json($echec[0], $echec[1]); }
+    if ($type === 'mois-csv') { $csv = rptCsvMoisSigne($csv); }   // le signe des différés (16/12/2026)
     rptSortieCsv($csv, $nom);
 }
 

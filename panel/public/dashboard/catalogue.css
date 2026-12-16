@@ -792,7 +792,7 @@ button.cm-pas{cursor:pointer}
 .mep-seg button{border:0;background:none;font-size:12px;padding:4px 12px;border-radius:7px;color:var(--muted-2);cursor:pointer}
 .mep-seg button.on{background:#fff;color:var(--color-text);box-shadow:var(--shadow-seg)}
 .mep-seg button:disabled{opacity:.4;cursor:default}
-.mep-sel{width:100%}
+.mep-sel{width:auto;max-width:100%}
 .mep-gabs{display:flex;gap:6px}
 .mep-gab{flex:1;border:1px solid var(--color-border-tertiary);border-radius:8px;padding:6px 5px;background:#fff;font-size:11.5px;color:var(--color-text-muted);cursor:pointer}
 .mep-gab.on{border-color:var(--color-primary);color:var(--color-primary)}
@@ -828,6 +828,24 @@ button.cm-pas{cursor:pointer}
 .mep-th{display:grid;gap:3px;justify-items:center}
 .mep-th>span{font-size:10.5px;color:var(--color-text-muted)}
 .mep-th .cm-ap{padding:0;border:0;background:none;cursor:zoom-in}
+/* Retirer une page, toujours par paire (16/12/2026) : une croix au survol (au doigt, toujours là), la page choisie en
+   liseré bordeaux et voilée, puis la barre qui dit ce qui part. */
+.mep-th{position:relative}
+.mep-x{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:5px;border:1px solid var(--color-border-tertiary);background:#fff;color:var(--muted-2);font-size:13px;line-height:1;display:grid;place-items:center;padding:0;cursor:pointer;opacity:0;transition:opacity .12s}
+.mep-th:hover .mep-x,.mep-th:focus-within .mep-x,.mep-th.retiree .mep-x{opacity:1}
+.mep-x:hover{border-color:var(--color-text-muted);color:var(--color-text)}
+.mep-x:disabled{cursor:default}
+@media (hover:none){.mep-x{opacity:1}}
+.mep-th.retiree .cm-ap{outline:2px solid var(--color-primary);outline-offset:2px;border-radius:3px}
+.mep-th.retiree .cm-feuille{opacity:.35}
+.mep-th.retiree .mep-x{background:var(--color-primary);border-color:var(--color-primary);color:#fff}
+.mep-th>.mep-lab{position:absolute;left:0;right:0;top:52px;text-align:center;font-size:11px;color:var(--color-primary);pointer-events:none}
+.mep-ret{display:flex;align-items:center;gap:12px;margin:12px 0 0;border:1px solid var(--color-primary);background:var(--accent-soft);border-radius:12px;padding:11px 14px}
+.mep-ret.impair{border-color:var(--color-border-tertiary);background:#fff}
+.mep-ret .txt{flex:1;min-width:0}
+.mep-ret .txt b{font-weight:500;font-size:12.5px}
+.mep-ret .d{font-size:12px;color:var(--color-text-muted);margin-top:2px;line-height:1.45}
+.mep-sans{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0 0;font-size:12px;color:var(--color-text-muted)}
 .mep-vide{width:92px;height:130px;border:1.5px dashed var(--faint);border-radius:4px;display:grid;place-items:center;text-align:center;font-size:10.5px;color:var(--color-text-muted);padding:8px;background:var(--table-head)}
 .mep-vide--m{display:block;padding:0}
 @media (max-width:1280px){.mep-corps{grid-template-columns:minmax(0,1fr)}.mep-lays{grid-template-columns:repeat(2,minmax(0,1fr))}.mep-opts{grid-template-columns:1fr}}
@@ -1197,3 +1215,49 @@ button.cm-pas{cursor:pointer}
 /* La question avant Supprimer, Adapter, Nouveau lien, dans la page (05/12/2026, audit complet, part 8, D5). */
 .cm-conf{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .cm-conf-b{display:inline-flex;gap:8px;margin-left:auto}
+
+/* Informations produit d'une pleine page (16/12/2026) : les règles de catalogue-pages.css du Marketing, recopiées ;
+   les filets en --i12 et --i18 (posés par catalogue.js, pas de color-mix), l'ombre de la fiche au jeton --shadow-float. */
+/* pleine page : les informations produit (16/12/2026, maquette catalogue-pleine-page-infos) ----------
+   A sous la photo · B deux colonnes · C fiche. La photo prend la place que le texte laisse ; libellés à la couleur
+   principale, valeurs à l'encre ; aucun cadre de couleur. */
+.cat-info { gap: calc(var(--u) * 3.4mm); }
+.cat-info .cat-info__name { font-size: calc(var(--u) * 6.4mm); line-height: 1.02; }
+.cat-info__desc { font-size: calc(var(--u) * 3.1mm); line-height: 1.42; color: var(--i); text-transform: none; letter-spacing: 0; }
+.cat-info__lbl { display: block; font-weight: 500; font-size: calc(var(--u) * 2.3mm); letter-spacing: 0.14em; text-transform: uppercase; color: var(--p); }
+.cat-info__val { display: block; font-size: calc(var(--u) * 2.9mm); line-height: 1.35; color: var(--i); }
+.cat-info__price { display: grid; gap: calc(var(--u) * 1mm); justify-items: center; }
+.cat-info__price .cat-price { font-size: calc(var(--u) * 8.4mm); }
+.cat-info__price .cat-old { font-size: calc(var(--u) * 5mm); }
+.cat-info__price .cat-avail { font-size: calc(var(--u) * 3.2mm); }
+.cat-info__rule, .cat-info__row { border-top: 0.3mm solid var(--i18); }
+
+/* A · sous la photo */
+.cat-info__text { flex: 0 0 auto; display: grid; gap: calc(var(--u) * 2.2mm); justify-items: center; text-align: center; }
+.cat-info--A .cat-info__desc { max-width: calc(var(--u) * 118mm); }
+.cat-info__row { display: grid; width: 100%; padding-top: calc(var(--u) * 2.4mm); }
+.cat-info__row > div { display: grid; gap: calc(var(--u) * 0.8mm); align-content: start; padding: 0 calc(var(--u) * 1.6mm); }
+.cat-info__row > div + div { border-left: 0.3mm solid var(--i18); }
+
+/* B · deux colonnes */
+.cat-info__cols { flex: 0 0 auto; display: grid; grid-template-columns: 1.25fr 1fr; gap: calc(var(--u) * 5mm); }
+.cat-info__left { display: grid; gap: calc(var(--u) * 2.2mm); align-content: start; }
+.cat-info__right { display: grid; gap: calc(var(--u) * 2mm); align-content: start; padding-left: calc(var(--u) * 5mm); border-left: 0.3mm solid var(--i18); }
+.cat-info--B .cat-info__name { font-size: calc(var(--u) * 6mm); }
+.cat-info--B .cat-info__price { justify-items: start; }
+.cat-info--B .cat-prices { justify-content: flex-start; }
+.cat-info__item { display: grid; gap: calc(var(--u) * 0.6mm); }
+
+/* C · fiche : une carte blanche posée sur le bas de la photo */
+.cat-info--C { gap: 0; }
+.cat-info__card { position: relative; z-index: 1; flex: 0 0 auto; display: grid; gap: calc(var(--u) * 2.4mm); margin: calc(var(--u) * -14mm) calc(var(--u) * 5mm) 0;
+  padding: calc(var(--u) * 4mm) calc(var(--u) * 4.6mm); background: #fff; border-radius: calc(var(--u) * 3mm); box-shadow: var(--shadow-float); }
+.cat-info__top { display: flex; align-items: baseline; gap: calc(var(--u) * 3mm); }
+.cat-info--C .cat-info__name { flex: 1 1 auto; font-size: calc(var(--u) * 5.6mm); }
+.cat-info--C .cat-info__price { justify-items: end; }
+.cat-info--C .cat-info__price .cat-price { font-size: calc(var(--u) * 7.4mm); }
+.cat-info__table { width: 100%; border-collapse: collapse; }
+.cat-info__table td { padding: calc(var(--u) * 1.3mm) 0; border-top: 0.3mm solid var(--i12); vertical-align: top;
+  font-size: calc(var(--u) * 2.9mm); line-height: 1.35; color: var(--i); }
+.cat-info__table td:first-child { width: 34%; padding-top: calc(var(--u) * 1.7mm); font-weight: 500; font-size: calc(var(--u) * 2.3mm); letter-spacing: 0.14em; text-transform: uppercase; color: var(--p); }
+.cat-info--C ~ .cat-full__offer, .cat-info--C .cat-full__offer { margin-top: calc(var(--u) * 3mm); }

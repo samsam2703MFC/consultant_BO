@@ -289,8 +289,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   tout » ; `docs/maquettes/rapports-tfb`) : une entrée de Les chiffres, après Année, avec cinq onglets repris du menu
   « Analyses et rapports » du panel TF Buddy — **Jour** et **Mois** (le résumé des corrections : avant, créées, annulées,
   effet net, après, en brut, TVA et net, et par mode de remboursement ; au mois, les corrections faites plus tard et les
-  factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté, les CSV des ventes et du flux
-  de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
+  factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté au Jour seulement, les CSV des
+  ventes et du flux de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
   et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
   niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels,
   sauf une exception. Les pages « Document de transfert » qu'il ajoute à la fin du PDF du mois sont refaites au gabarit,
@@ -311,6 +311,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
+  **Le rapport du mois relu** (16/12/2026, Sam : « les colonnes et les calculs », puis « ok code-le » ; maquette
+  `docs/maquettes/rapport-mois-csv`) : le PDF tombe juste partout. Dans le CSV des ventes du mois, TF Buddy écrit
+  `total_deferral_gross` en négatif sur chaque jour (son PDF et le bloc `MONTHLY SUMMARY` le disent positif) :
+  `rptCsvMoisSigne` le remet en positif, ligne par ligne, seulement si paiements + différés retombent alors sur
+  `total_gross` au centime ; rien d'autre ne change (codes anglais et bloc du mois tels quels, choix de Sam). Plus de lien
+  « ancien format » au Mois (le même document) ; `mois-pdf-ancien` reste servi pour un onglet pas rechargé. Laissés tels
+  quels : les deux « ventes directes » (PDF et CSV), `total_sales_with_invoice_*` à 0.
   **Efficacité au Z** (décision 08 de l'audit complet, 05/12/2026) : le CA de chaque mois est le Z du monthly-summary
   (`rptMoisVentes`), sans lui `total_sales` ; panier = CA ÷ tickets, TVA de TF Buddy au prorata.
 - **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,
@@ -479,6 +486,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   oui ») : la ligne « Description » sous le titre, un interrupteur (avec par défaut) gardé avec le bon (`descriptions`, que
   `CM_CHAMPS_BON` laisse passer) ; le même au bon d'un catalogue (Mon catalogue › étape 5, `&desc=0` de la page d'impression,
   un choix d'impression comme la langue, pas gardé ; le bouton « Bon de commande à mes prix » de la carte reste avec).
+- **Mon catalogue › Mise en page : retirer des pages par 2** (16/12/2026, Sam : « je dois pouvoir effacer des pages
+  (toujours par paire) », puis « Coder avec les recos » ; maquette `docs/maquettes/catalogue-retirer-pages`) : une croix
+  sur chaque page sauf les quatre de la marque (`mepFinale`, `mepRetirer` de `public/dashboard/catalogue.js`) ; la barre
+  dit ce qui part et reste éteinte tant que le compte est impair (8 pages au moins). Une page de produits ou une pleine
+  page décoche ses produits ; une présentation de gamme passe la gamme dans `gammesSansPresentation` (Marketing, 16/12/2026 :
+  la gamme garde ses pages, sans présentation ; sans autre page, elle quitte le catalogue) ; « Remettre la présentation »
+  la rend. Le même geste dans l'assistant du Marketing. **Les pleines pages de « Tous les produits · 1 par page »** prennent
+  la gamme de leur catégorie (`gammeCategorie`) ; un catalogue déjà touché est remis d'aplomb à l'ouverture
+  (`reparerGammes`), gardé à « Validation ».
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
   `docs/maquettes/qr-codes-marketing` validée : « A, une langue, le siège ne prend pas ») : au bout du groupe Marketing, trois
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »
@@ -994,6 +1010,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     pas d'événement), pas de texte libre, pas de story (le visuel est en 4:5). Gestes au banc : `node
     docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>` (visuels du vrai dessin, `banc/rendre_code.php`),
     captures `code-1..6-*.png`.
+    **Le dark post en euros payés à Meta** (12/12/2026, Sam : « max 5 euros par jour par post (avec un plafond de 200 euros par
+    mois) », « en euros payés à Meta » ; maquette `docs/maquettes/pub-euros-meta`, « Oui code la maquette ») : dans le tiroir, un
+    montant par jour et une durée (`ipvPubGrille`, cases `data-ipvpubj` / `data-ipvpubd` ; ceux du réseau, réglés chez Troop et lus
+    par `…/posts/pub` → `grille`), le total, puis « Budget pub de <mois> : reste X sur 200 € » et sa barre (déjà engagé, les autres
+    dark posts posés au calendrier, celui-ci) ; une case qui n'a pas d'option de Troop (au-delà de ce qui reste) est éteinte et dit
+    pourquoi. À part du budget IA : la jauge du magasin ne compte plus cette pub. Le magasin choisit dans les bornes, il ne les
+    règle pas. Un onglet pas rechargé (sans `grille`) garde la liste d'options. Gestes au banc : `node
+    docs/maquettes/pub-euros-meta/capturer-code.cjs <banc> <rendus>`, captures `code-5-dark.png`, `code-6-dark-petit.png`.
     **Les six mises en page** (10/12/2026, Sam : « Coder les six » ; maquette `docs/maquettes/posts-gabarits`) : Vitrine,
     Plein cadre, Le prix, Deux tons, La gamme, L'étiquette (L'arche jusqu'au 11/12/2026 ; `SOC_VA_MISES` du Marketing, `AGP_MISES` du relais). Cochées à
     l'étape des produits (toutes par défaut, `mises` de `…/posts/prets`), un schéma par mise en page sur chaque post et dans
@@ -1034,6 +1058,22 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     jours d'un menu ne se vérifient pas (route pas publique) ; son prix est relu à chaque aperçu. « Créer un post » des
     Réseaux sociaux garde sa remise tapée. Gestes au banc : `node docs/maquettes/posts-promos-tfb/capturer-code.cjs <banc>
     <rendus>`, captures `code-1..5-*.png`.
+    **Un autre produit : le webshop du magasin, par la liste, le chat et le brief** (12/12/2026, Sam : « si c'est en web
+    shop c'est dans la gamme », « code liste, chat et brief et mets en ligne » ; maquette `docs/maquettes/posts-autres-produits`) :
+    les produits **au webshop du magasin** se mettent en avant comme ceux de la gamme (pas de validation de plus ; les
+    règles de « Créer un post » restent). Le Marketing les rend en sources `type: webshop` (une par groupe de catégorie,
+    `nombre`, chaque produit son `rang` de vente sur 28 jours, lu par l'API de TF Buddy et gardé 6 h ; `meilleures` : les
+    plus vendus) et accepte `gammes` à `…/prets` (trois au plus : un post « La gamme » avec les 3 plus vendus d'une
+    catégorie entière). **La liste** : sous la gamme, « Un autre produit » (vos 6 meilleures ventes d'un clic, les
+    catégories, « Chercher un produit… », « Toute la catégorie » ; par défaut seuls la gamme et les campagnes sont cochés).
+    **Le chat** : le modèle remplit `produits {noms, prix: inchange|avec|sans}` (ajouté à la FIN d'`amSchema`, community
+    manager seulement) ; le serveur rapproche les noms des produits du magasin (`amProduitsDemandes`, `agpComprendre` :
+    même nom, sinon tous les mots, les plus vendus d'abord ; rien d'inventé) et rend `produits` : trouvés (cochés à droite,
+    « Demandés dans le chat »), à choisir (plus de trois : les trois plus vendus et « Toute la catégorie », sauf si deux
+    catégories sont à égalité) ou introuvables ; une réponse qui ne coche rien garde ce que le chat avait coché. **Un nom mal orthographié** (12/12/2026, Sam : « canneloni » n'était pas trouvé) : rien au même nom ni avec tous les mots, le serveur prend les produits (ou la catégorie) au nom proche (`agpProche` : lettres doublées ignorées, une faute, deux dès 7 lettres ; un mot de moins de 4 lettres doit être le même), marqués `proche`, et le fil le dit (« « canneloni » : j’ai compris « Cannelloni ricotta », coché à droite », un clic le retire) ; « Chercher un produit… » suit la même règle (`ipvProche`). **Leurs promotions et leurs menus** (12/12/2026, Sam : « pas été récupérer tous les bundles ou promotions liés au produit ») : un produit du webshop dit, comme un produit de la gamme, ses promotions du réseau (bundles compris : **lues dans l'API des promotions de TF Buddy à chaque fois, et là seulement** — Sam, 12/12/2026 : « il faut à chaque fois et uniquement aller chercher dans l'API TF Buddy promotion » ; plus de cache, toutes les pages de chaque liste (`socPromoPages` : la 2e page de « X acheté → Y » manquait, et les Cannelloni de Halle avec elle), les fiches lues 8 à la fois (`Tfb::getPlusieurs`), une lecture par demande —, rapprochées de chaque produit) et ses menus (seuls les produits « avec menu » du webshop, 34 sur 249 à Halle ; gardés 6 h par boutique, 20 lectures au plus par ouverture : `sfAbMenusWebshop`) — dans la liste, le chat, le brief, et le post de plus « avec la promotion ou le menu ». **Tout ce qui est lié au produit** (12/12/2026, Sam : « il doit montrer tout ce qui est lié au produit (menu, promotion, campagne, illustration) », maquette `docs/maquettes/posts-tout-du-produit`, « 1 oui 2 non 3 clic ») : sous la carte de chaque produit, dans le même cadre et **toujours ouvert** (12/12/2026, Sam : « always open it », maquette `docs/maquettes/lie-toujours-ouvert`, « Coder et mettre en ligne » : plus de bouton « Tout ce qui est lié › » ; les illustrations de chaque produit montré se lisent à l'affichage, trois à la fois, `ipvIllusFile` ; une date d'une autre année que l'année en cours porte son année, `ipvAn`), ses promotions (celle qui commence après les posts en gris), ses menus, la gamme et les campagnes où il est (dites, jamais postées), ses illustrations (la photo du webshop, la médiathèque de TF Buddy, le dessin du catalogue ; `GET /assistant/magasin/posts/illustrations`) et ce que cela donne en posts ; un clic sur une illustration la prend pour les posts de ce produit (`illus`, une clé relue par le Marketing, `sfAbIllusPhoto` : une image d'une autre boutique n'est jamais dessinée), les posts déjà prêts ou posés sont redessinés. **Un post par promotion** (12/12/2026, Sam : « si le produit a une ou des promotions ou des bundles, propose une visualisation de chaque », maquette `docs/maquettes/posts-chaque-promo`, « Coder et mettre en ligne » : menus aussi, quatre au plus) : chaque promotion et chaque bundle qui vaut au calendrier des posts (21 jours), la plus proche d'abord, puis chaque menu, a son post (son fond, sa mise en page, l'aperçu au premier jour où elle vaut) ; quatre au plus par produit (`SF_AB_PROMOS_PAR_PRODUIT` du Marketing, `ipvPostsPromo` de l'écran), les autres restent dans « Promo ▾ » ; l'écran les compte et les nomme (« 3 posts de plus : Bûche chocolat (2+1, Bûche + 2 cafés, −15 %) », un bundle par son nom). **Un produit sans photo** (12/12/2026, Sam : « code le sans photo et mets en ligne », maquette `docs/maquettes/posts-sans-photo`) : ni photo du webshop, ni dessin du catalogue (la bulle décorative ne compte pas), ni image dans la médiathèque de TF Buddy — le Marketing le marque `sansPhoto` (`sfAbSansPhoto`, la médiathèque gardée 6 h si elle a une photo, 5 min sinon) et ne lui fait pas de post ; dans le chat, l'agent le dit en une phrase (« Je n'ai pas de photo de « X »… Ajoutez une photo dans la médiathèque de TF Buddy, puis redemandez-le-moi. »), rien n'est coché ; dans la liste et le brief, il est en gris « pas de photo », pas cochable. **Une promotion qui offre un autre produit** (12/12/2026, Sam : « gros bug … il y a une promotion sur les cannellonis », puis « un choix en dessous du post … soigner le détourage, avec ou sans pastille en options », maquette `docs/maquettes/promo-cadeau-produit`, « Coder et mettre en ligne ») : « 2 cannellonis achetés = 1 baguette offerte » se dit désormais AUSSI sur ce qu'on achète (la règle du 11/12 ne la gardait que sur le cadeau) : « +1 baguette offerte », « +1 stokbrood gratis » à Halle, jamais « 1 offert » seul ; la carte du produit et « Tout ce qui est lié » disent la phrase et le cadeau. Sous chaque post qui a une telle promotion, une rangée (`ipvCadeauRang`, aussi dans le tiroir) : « Le cadeau en photo » (le cadeau détouré à côté du produit, s'il a une photo) et « Pastille », allumés par défaut, un clic redessine (`sansCadeau`, `sansPastille` dans `AGP_CHAMPS`, vrais seulement) ; sans pastille, le cadeau est dit sous le nom. Le reste au Marketing (`sfPromoCoteAchat`, `socVaAvecCadeau`). Rendus du vrai dessin : `code-rendus.jpg`. **Le
+    brief** : « Les produits » a la même ouverture (la gamme du moment, vos meilleures ventes, une catégorie — ses 12 plus
+    vendus —, « Choisissez pour moi » : la gamme et les meilleures ventes ; ou l'écrire en bas : le chat l'ajoute au brief).
+    Gestes au banc : `node docs/maquettes/posts-autres-produits/capturer-code.cjs <banc>`, captures `code-1..6-*.png`.
   - **Le brief des posts** (10/12/2026, Sam : « ça doit être un vrai community manager qui demande via l'assistant ce que
     le franchisé veut, quel est le but », « on devrait aussi pouvoir avoir quelques templates » ; maquettes
     `docs/maquettes/assistant-cm-brief` et `posts-modeles`, « Code avec les recos », « Six modèles en 4:5 ») : le bloc
@@ -1057,6 +1097,85 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     des posts viennent d'abord de la Médiathèque de TF Buddy (Marketing, `mediateka.php`). Le texte libre n'est pas lu.
     Tests : `php panel/bin/tests_assistant_briefs.php` ; gestes au banc :
     `node docs/maquettes/assistant-cm-brief/capturer-code.cjs <banc> <rendus>`, captures `code-0..4-*.png`.
+    **Des modèles lisibles** (12/12/2026, Sam : « cette partie est illisible … dire directement de quoi il s'agit (nom du menu,
+    ce qu'il a demandé ou nom de promotion) » ; maquette `docs/maquettes/modeles-lisibles`, « Coder la maquette ») : chaque carte
+    de « Partir d'un modèle » dit d'abord, en noir, de quoi il s'agit (`iabQuoi`) — la promotion ou le menu de TF Buddy par son
+    nom (« jusqu'au … » une fois commencée), la gamme, les produits demandés par leur nom ; l'agent qui choisit : « Parmi
+    <gamme> et vos meilleures ventes » et trois exemples au nom court (sans photo : jamais) — puis une ligne grise (posts, durée,
+    prix, style). Plus de « But : ». Rien au serveur : `IAB.src` porte déjà les noms. Gestes au banc :
+    `node docs/maquettes/modeles-lisibles/capturer-code.cjs <banc>`, capture `code-modeles.png`.
+  - **Les promotions en cours, leurs créneaux, les posts du mois** (12/12/2026, Sam : « le community manager doit lire les
+    créneaux, c'est obligatoire », « coder la maquette, rajouter nombre de posts sur le mois et la structure (max 12
+    posts) » ; maquette `docs/maquettes/cm-promos-creneaux-mois`) : le brief s'ouvre sur les promotions de TF Buddy qui
+    valent aujourd'hui (leurs jours et heures, `creneaux`/`jours`/`quand` d'`agpPromo`) et trois choix : un post sur
+    elles, des posts pour tout le mois, autre chose (le brief d'avant). « Tout le mois » (bloc `iabm*`) : quoi pousser,
+    quelles promotions (six au plus, elles gardent leurs jours), un rendez-vous chaque semaine, un événement (quoi, quand,
+    de, à, une phrase : le seul texte du franchisé qui va sur un visuel, relu au Marketing et validé par le réseau),
+    combien (1 à 12) ; puis « La structure du mois » : `POST /assistant/magasin/posts/mois {shop, brief, apercu}`
+    (`agpMois`, `agpBriefMois` ; `apercu: false` sans dessin, `true` avec les visuels), plan posé par règles au Marketing
+    (`agentmois.php` : quatre semaines depuis lundi prochain, un post de promotion seulement un jour où elle vaut). Un lot
+    programmé a 12 posts au plus (`AGP_MOIS_MAX`). Gestes au banc : `node docs/maquettes/cm-promos-creneaux-mois/capturer-code.cjs <banc> <rendus>`.
+  - **La sélection : plusieurs produits et une phrase** (12/12/2026, Sam : « un template mise en avant de plusieurs produits
+    avec une phrase qu'on peut choisir (garder la typo) », puis « Coder avec les recos » ; maquette
+    `docs/maquettes/posts-phrase-produits`). Sous un post « La sélection », dans la carte et dans le tiroir (`ipvPhraseRang`) :
+    - « Phrases du réseau ▾ ». Ce sont les phrases du Marketing (`sfCmPhrases`, le réglage `cm_phrases`), dans la langue de
+      la boutique, avec la française dessous à Halle.
+    - Une case de 45 caractères que le franchisé adapte. Elle part quand on quitte la case ou sur Entrée, et le Marketing
+      relit tout (`sfCmPhrase`) : ni chiffre, ni €, ni %, ni lien ; une phrase refusée reste dans la case.
+    - « Les produits · n sur 4 » et « changer » : trois autres produits au plus (`SF_CM_AUTRES_MAX`, `autresMax` des
+      produits).
+
+    La phrase est dessinée à la typo du titre, sous son accroche. Sa place est toujours celle de deux lignes : les photos ne
+    bougent pas (Sam : « faire toujours en sorte que les photos aient la même taille que s'il y avait deux lignes »). Elle
+    ouvre aussi le texte du post.
+
+    **Une phrase du réseau part comme avant ; une phrase changée fait passer le post « À valider »** (`phraseLibre`, dit en
+    or foncé sous la case). C'est le second texte du franchisé sur un visuel, après la phrase d'un événement du plan du
+    mois. Seule `phraseSelection` passe le relais (`AGP_CHAMPS`, `agpPhrase`). Un Marketing d'avant n'a pas de phrases :
+    pas de case. Gestes au banc : `node docs/maquettes/posts-phrase-produits/capturer-code.cjs <rendus>`, captures `code-*.png`.
+    **Vu en ligne à Halle** (16/12/2026, Sam : « Vérifie en ligne sur Halle avec un vrai post ») : aperçus rendus sur le serveur,
+    rien de programmé (`.github/workflows/sonde-phrase-selection.yml`, `marketing/app/api/social/bin/sonde_phrase_selection.php`,
+    les visuels en artefact). Le Marketing ne complète une sélection que si le franchisé n'a choisi aucun autre produit.
+    **Le texte cite tous les produits** (16/12/2026, Sam : « Coder A avec les recos » ; maquette `docs/maquettes/posts-texte-selection`) :
+    la phrase, « Vandaag in de etalage bij L'Atelier By {ville}: » (« Aujourd'hui en vitrine chez … : »), une ligne par produit
+    (« – nom: prix € », le nom de TF Buddy tel quel ; « Prix » éteint : les noms seuls), puis les heures. Au Marketing
+    (`sfCmTexteSelection`), le même à l'aperçu et à la programmation ; le réseau le réécrit (« Sélection FR / NL » des modèles).
+    Rien au cockpit.
+  - **Le message du magasin, écrit par Trooper dans le cadre** (16/12/2026, Sam : « je dois pouvoir donner au community
+    manager le message à faire passer, et il doit vérifier si c'est dans le cadre », « pas d'arbitrage, faire seulement
+    tourner le moteur IA » contre la charte du réseau, puis « Valider et coder » ; maquette `docs/maquettes/cm-message-cadre`,
+    voie 1 ; puis « Coder la voie 4 », le message de la campagne) : `src/assistant_annonce.php` (préfixe `agn`).
+    - **Le message de la campagne** (voie 4) : une campagne du Marketing dit, pour le community manager des magasins,
+      « Ce qu'il faut dire » et « Ce qu'il ne faut pas dire » (étape « Message & déclinaisons » du builder, migration 065).
+      Le cadre du Marketing les porte (`campagnes[].dire`, `eviter`, gardés par `agnCadreVue`) ; Troop écrit ce message
+      pour une demande vague (« fais un post sur la galette », consigne de `agtCadre`) et relit ce que le franchisé ajoute
+      contre lui ; ce qu'il ne faut pas dire est `hors`. L'écran dit « Le cadre : campagne « X » » au-dessus du tableau
+      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`).
+    - Le community manager remplit `message` (ajouté à la FIN d'`amSchema`, consigne dans `agtCadre` : les mots du
+      franchisé, sans rien ajouter ni juger ; un autre agent : vide). `agnAnnonce` le rend sous `annonce {message}` (et
+      retire alors les `posts` de la réponse) ; un nombre qui n'est pas dans la question fait reprendre la question telle
+      quelle (`agnMessage`).
+    - `POST /assistant/magasin/annonce {shop, question, choix?}` : la question GARDÉE est relue (rien du navigateur) ; le
+      cadre se lit au Marketing (`/integration/franchise/annonces`, `etape: cadre`), Troop relit le message contre les
+      données et l'écrit (op `annonce`, `trooper/src/annonces_boutique.php`) ; si le texte est complet, la charte du réseau
+      le relit (Brand Guard, `bgControler`, verdict gardé `avant` avec la version de la charte) : « à corriger », Trooper
+      réécrit UNE fois avec les écarts et c'est relu ; bloquant ou encore hors charte : pas programmable ; le moteur hors
+      Claude : « non relu », pas programmable. Personne au siège n'arbitre. Puis l'aperçu du Marketing (`etape: apercu`,
+      le visuel 4:5 ; sans produit : pas de visuel, pas de post). Gardé avec la question (`panel_aia_question.annonce`,
+      `annonce_le`, `annonce_res`, ajoutées au premier appel) : jamais payé deux fois, réservé pendant l'écriture (409,
+      repris après 6 min). Les choix : le RANG d'une option gardée (`choix {cle: rang}`), jamais un texte.
+    - `POST /assistant/magasin/annonce/programmer {shop, question, jour}` : le clic du franchisé ; seulement « conforme »,
+      complet et avec visuel ; le Marketing (`etape: programmer`, clé `annonce:<n°>`) reçoit les seuls textes des langues
+      de la Page, et relit tout (il fait foi). Gardé dans `annonce_prog`, `annonce_prog_le` ; sans réponse : 504 « issue
+      incertaine », la réservation reste.
+    - L'écran (`iaAnnonce*`, `iaAnn*` de `dashboard.js`, `.ia-ann-*` de `dashboard.css`) sous la réponse : « Ton message,
+      vérifié » (Oui en vert, À choisir en or avec ses options, Hors du cadre en bordeaux), le post (visuel, « Texte écrit
+      par Trooper · néerlandais, la langue de la Page », « En français (pour vous relire) »), « Relu contre la charte du
+      réseau · version … » (Réécrit en or, Conforme en vert, Bloquant en bordeaux), le calendrier des posts, « Programmer
+      ce post ». Au téléphone : « à l'ordinateur ». Au budget IA du mois (Troop) ; la relecture de Brand Guard est payée
+      par la clé Anthropic du cockpit, pas comptée au magasin. Une conversation rouverte de l'historique ne remontre pas
+      le bloc. Tests : `php panel/bin/tests_assistant_annonce.php`. Pas encore vu en ligne : le vrai Troop, le vrai
+      Marketing, Meta.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
@@ -1127,4 +1246,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`S.vieux`) et se relit à leur ouverture, sans vider l'écran. La relecture automatique (deux minutes) ne change pas ;
   les modules qui lisent eux-mêmes gardent leur « Relire ». Une lecture ajoutée à une page suit la règle si elle passe par
   `lireAux`. Tests : `php panel/bin/tests_relire_tout.php` ; les gestes : `node docs/maquettes/relire-tout/mesurer.cjs`.
+- **L'export des ventes du jour** (`src/export_ventes.php`, `src/xlsx.php`, Paramètres › Mails et automatisations, 16/12/2026,
+  demande d'un franchisé relayée par Sam, maquette `docs/maquettes/export-ventes-jour`, « Valider et coder ») : chaque matin
+  (05:00 à 08:00, 06:00 par défaut), la journée de la veille part de la boîte du magasin, en un e-mail, aux adresses que le
+  magasin a mises (10 au plus) : un Excel de huit onglets (Résumé, Tickets, Lignes, Par vendeuse, Par heure, Par produit,
+  Par client, Mouvements de caisse), en option le CSV des lignes (`;`, virgule décimale). Tout est lu dans TF Buddy par son
+  API (tickets du jour et leurs articles, rapport de caisse Z, J−7, employés, corrections), rien n'est gardé ; les
+  clients : nom et numéro, jamais e-mail ni téléphone ; les retraits d'espèces n'y sont pas (TF Buddy ne les rend pas).
+  Le journal (`panel_boite_journal`, règle `export_ventes`, clé `export_ventes:<jour>`) est écrit AVANT l'envoi : jamais
+  deux fois. Un jour sans vente : rien ne part, c'est dit. « Télécharger ce jour » et « Envoyer un essai » (à la boîte).
+  Le même fichier dans Rapports › Jour (point 4 de la maquette) : pas fait. Tests : `php panel/bin/tests_export_ventes.php`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).
+- **Briefing du lundi** (12/12/2026, Sam : « briefing du lundi dans le dashboard franchisé ») : page du rail « Les chiffres », une feuille A4 sur la semaine close (trafic, clients, vendeuses, défis) — `src/briefing.php` (préfixe `brf`, `GET /dashboard/briefing`, `POST /dashboard/briefing/defis`, table `panel_briefing_reponse`, réglage `brfQuestions`), `public/dashboard/briefing.js` + `briefing.css`. Marge par vendeuse (%, jamais en euros) dans le ticket relevé : `pvMargeLignes` (`shared/src/panel_ventes.php`), `PV_LIGNES_VERSION` 4, un jour compté sans coûts garde la version 3 et est recompté quand les coûts du magasin reviennent (pvCroiseesComplement saute ces jours tant que `coutsPanelMagasin` est vide ; un recomptage forcé sans coûts garde la marge gravée, jamais de recul en v3). Un jour de tickets sans marge (`brfSommeReleve` → `sansMarge`) rend la partie vendeuses `partiel` (`margeJoursManquants`) : gardée dix minutes. Poubelles en % = le `invendusPct` de la vue Semaine (CA hors TVA, `brfPoubellesPct`). Sans objectif d'articles, la semaine d'avant sert d'objectif ; sans l'une ni l'autre, pas de réponse. Place : un magasin sans `source` la semaine-là ne compte pas. Tests : `php panel/bin/tests_briefing.php`, `tests_briefing_assemblage.php`.
+- **Accords de remise des offres** (12/12/2026) : plafond du réseau (`offres_plafond_remise`, 15 par défaut) et accords du siège dans `panel/src/offres_plafond.php` (préfixe `opl`, table `panel_offre_accord`) ; le franchisé voit l'état dans « Avant d'envoyer » (Offres), le siège décide dans le portail Commercial (`#accords`) ; captures `capturer-code.cjs offres|accords`, `code-accords-siege.png`.

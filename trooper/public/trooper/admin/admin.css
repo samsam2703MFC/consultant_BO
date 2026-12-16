@@ -419,3 +419,39 @@ html.cadre .toast { top: calc(var(--vue-haut, 0px) + var(--vue-h, 100vh) - 64px)
 .ed-mini span { width: 14px; height: 6px; border-radius: 2px; background: #e9e3da; }
 .ed-mini span.fait { background: #8a837a; } .ed-mini span.ici { background: var(--rubis); }
 @media (max-width: 760px) { .ed-q { grid-template-columns: 36px 1fr; } .ed-q .chrono { grid-column: 2; text-align: left; } .ed-etapes { flex-wrap: wrap; } .ed-mission { padding-left: 0; grid-template-columns: 1fr 80px 44px; } }
+
+/* « Consommation » et « Bilan des agents » (12/12/2026) : des tableaux compacts, seule la couleur du texte parle ;
+   des graphiques à ligne fine, une seule teinte (le rubis). */
+.co-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.co-tete h1 { margin-right: auto; }
+.seg { display: inline-flex; border: 1px solid var(--trait2); border-radius: var(--r); overflow: hidden; }
+.seg button { border: 0; background: var(--carte); padding: 6px 12px; font: 500 13px 'Gotham', sans-serif; color: var(--doux); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--trait); }
+.seg button.on { background: rgba(141,29,44,.08); color: var(--rubis); font-weight: 600; }
+.noir { color: var(--texte); }
+.co-tab td.d, .co-tab th.d { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.co-tab td.nw { white-space: nowrap; }
+.co-tab td.fort { font-weight: 700; color: var(--texte); }
+.co-tab td.zero { color: #c9c3ba; }
+.co-tab td.tot { font-weight: 600; }
+.co-tab td.doux, .grille td.doux { color: var(--doux); }
+.co-tab tfoot td { font-weight: 700; border-top: 1px solid var(--trait2); border-bottom: 0; }
+.co-mat th, .co-mat td { padding: 6px 5px; font-size: 12.5px; }
+.co-mat th.d { font-size: 11px; }
+.co-sous { font-size: 15px; margin: 6px 0 10px; }
+.co-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.co-agent { margin: 0; padding: 10px 12px; display: flex; flex-direction: column; }
+.co-nom { font: 600 13px 'Gotham', sans-serif; min-height: 34px; }
+.co-pied { display: flex; justify-content: space-between; font-size: 12.5px; margin-top: 4px; }
+.co-pied .doux { color: var(--doux); }
+.co-qui { font-size: 11.5px; color: var(--doux); border-top: 1px solid var(--trait); margin-top: 6px; padding-top: 5px; }
+.co-qui .nw { white-space: nowrap; }
+.co-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.co-svg .g { stroke: rgba(34,34,34,.07); } .co-svg .g0 { stroke: rgba(34,34,34,.18); }
+.co-svg .ax { font: 500 9px 'Gotham', sans-serif; fill: var(--doux); } .co-svg .ax.fort { fill: var(--texte); font-weight: 700; }
+.co-svg .aire { fill: var(--rubis); opacity: .06; }
+.co-svg .trait { fill: none; stroke: var(--rubis); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.co-svg .pt { fill: #fff; stroke: var(--rubis); stroke-width: 1.2; } .co-svg .pt.der { fill: var(--rubis); }
+.co-svg .zone { fill: transparent; } .co-svg .zone:hover { fill: rgba(141,29,44,.05); }
+@media (max-width: 1100px) { .co-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .co-grille { grid-template-columns: 1fr; } }

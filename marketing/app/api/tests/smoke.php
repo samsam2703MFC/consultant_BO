@@ -589,6 +589,9 @@ $response  = call($router, 'POST', '/api/v1/marketing/campaigns', [], [
     'tone'               => 'gourmand',
     'objective_coef_pct' => 12,
     'agency_note'        => 'Prévoir un shooting en boutique.',
+    // Le message pour le community manager des magasins (065) : relu au serveur (une ligne, espaces de bout retirés).
+    'cm_say'             => "  Précommandez avant le 20/12 : −5 €.\r  ",
+    'cm_avoid'           => 'Pas « fait maison ».',
     'b2b_webshop_enabled'=> true,
     'show_web_shop'      => true,
     'sector_ids'      => array_column($refs['b2bSectors'], 'id'),
@@ -754,6 +757,11 @@ $campaignRow = $pdo->query(sprintf(
 check('le ton éditorial est enregistré', ($campaignRow['tone'] ?? '') === 'gourmand');
 check('l\'objectif en écart au N-1 est enregistré', (float) ($campaignRow['objective_coef_pct'] ?? 0) === 12.0);
 check('la note de brief est enregistrée', ($campaignRow['agency_note'] ?? '') !== '');
+if (Database::hasColumn('mar_campaign', 'cm_say')) {
+    $cm = $pdo->query(sprintf('SELECT cm_say, cm_avoid FROM mar_campaign WHERE id = %d', $newId))->fetch();
+    check('ce qu’il faut dire au community manager est enregistré, nettoyé', ($cm['cm_say'] ?? '') === 'Précommandez avant le 20/12 : −5 €.');
+    check('ce qu’il ne faut pas dire est enregistré', ($cm['cm_avoid'] ?? '') === 'Pas « fait maison ».');
+}
 check('le web-shop B2B est activé', (int) ($campaignRow['b2b_webshop_enabled'] ?? 0) === 1);
 // La vitrine grand public est une autre décision que la commande en ligne des
 // professionnels : les deux drapeaux existent côte à côte et ne se déduisent
@@ -1855,6 +1863,7 @@ foreach ([
     'cible client'     => fn (): bool => ($detail['client_target'] ?? '') === 'b2b',
     'écart au N-1'     => fn (): bool => (float) ($detail['objective_coef_pct'] ?? 0) === 12.0,
     'note de brief'    => fn (): bool => ($detail['agency_note'] ?? '') !== '',
+    'message du community manager' => fn (): bool => ($detail['cm_say'] ?? '') !== '' && ($detail['cm_avoid'] ?? '') !== '',
     'demandes agence'  => fn (): bool => count($detail['agency_asks'] ?? []) === 2,
     'options B2B'      => fn (): bool => count($detail['b2b_options'] ?? []) === 1,
     'tenues'           => fn (): bool => count($detail['uniforms'] ?? []) === 1,
@@ -4138,14 +4147,14 @@ if (function_exists('imagecreatetruecolor')) {
     sort($usages);
     $libres = $plan['freeTags'] ?? [];
     sort($libres);
-    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres, fichiers',
+    check('versement : ce qui part pour une photo — titre, libellé de catégorie, moments et usages en codes de TF Buddy, boutique et produit de l\'ERP, étiquettes libres, le fichier seul, sans source',
         count($attente) === 1 && ($plan['title'] ?? '') === 'Croissant' && ($plan['category'] ?? '') === 'Pâtisseries'
             && ($profil['category'] ?? '') === 'Pâtisseries' && ($profil['moments'] ?? null) === ['morning'] && $usages === ['catalogue', 'screens']
-            && !isset($profil['season']) && ($profil['valid_until'] ?? '') === '2099-12-31' && ($profil['source'] ?? '') === 'upload' && ($profil['cutout'] ?? -1) === 0
+            && !isset($profil['season']) && ($profil['valid_until'] ?? '') === '2099-12-31' && !isset($profil['source']) && ($profil['cutout'] ?? -1) === 0
             && ($profil['product_id'] ?? null) === $produitAttendu
             && ($erpBoutique === null || $erpBoutique === false ? !isset($profil['shop_id']) : ($profil['shop_id'] ?? null) === (int) $erpBoutique)
             && $libres === ['fait-maison', 'vitrine'] && array_key_exists('blocking', $plan) && $plan['blocking'] === null
-            && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && isset($plan['files']['thumbnail'])
+            && ($plan['files']['file']['bytes'] ?? 0) === strlen($photo) && array_keys($plan['files']) === ['file']
             && str_contains((string) ($plan['description'] ?? ''), 'n° ' . (int) $idPhoto),
         json_encode([$plan['title'] ?? null, $profil, $libres, $plan['notes'] ?? null, $plan['blocking'] ?? null]));
     // Les saisons : les quatre de TF Buddy par leur code, une fête en étiquette ; une valeur qu'il ne porte pas encore est dite.
@@ -4190,22 +4199,55 @@ if (function_exists('imagecreatetruecolor')) {
         return ['ids' => $ids, 'r1' => $r1, 'apres' => $svc->pending((int) $attente[0]['id'], 5), 'lien' => $svc->link((string) $attente[0]['sha256'], 'web'),
             'lien2' => $svc->link((string) $attente[0]['sha256'], 'web')];
     });
-    $envoi = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')))[0] ?? ['payload' => '', 'headers' => []];
+    $auMedia = array_values(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/api/v1/admin/media-library')));
+    $envoi = $auMedia[0] ?? ['payload' => '', 'headers' => []];
+    $classe = $auMedia[1] ?? ['payload' => '', 'headers' => []];
     $type = implode("\n", $envoi['headers']);
-    check('versement : une seule étiquette créée (l\'autre existait), un envoi multipart avec titre, étiquettes, profil JSON et fichiers',
+    // 12/12/2026 : le média se crée comme l'envoi accepté (fichier, titre, catégorie, profil category/product_id/usages),
+    // puis son classement part par un second POST avec `id`, sans fichier.
+    check('versement en deux temps : création avec le fichier seul et le profil réduit, puis classement par id (étiquettes, moments, détourage), une seule étiquette créée',
         ($resultat['ids'] ?? []) !== [] && count(array_filter($envois, static fn (array $e): bool => str_ends_with($e['url'], '/tags'))) === 1
-            && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
+            && count($auMedia) === 2 && str_contains($type, 'Content-Type: multipart/form-data; boundary=')
             && str_contains($envoi['payload'], 'name="title"' . "\r\n\r\n" . 'Croissant' . "\r\n")
-            && str_contains($envoi['payload'], 'name="tag_ids[0]"') && str_contains($envoi['payload'], 'name="tag_ids[1]"')
-            && str_contains($envoi['payload'], '"moments":["morning"]') && str_contains($envoi['payload'], '"source":"upload"') && str_contains($envoi['payload'], 'name="file"; filename="')
-            && str_contains($envoi['payload'], $photo) && str_contains($envoi['payload'], 'name="thumbnail"; filename="'),
-        json_encode([$resultat['ids'] ?? null, count($envois)]));
+            && str_contains($envoi['payload'], 'name="file"; filename="') && str_contains($envoi['payload'], $photo)
+            && str_contains($envoi['payload'], '"usages":[') && !str_contains($envoi['payload'], 'name="thumbnail"')
+            && !str_contains($envoi['payload'], 'name="tag_ids') && !str_contains($envoi['payload'], '"moments"') && !str_contains($envoi['payload'], '"source"')
+            && str_contains($classe['payload'], 'name="id"' . "\r\n\r\n" . '5123' . "\r\n") && !str_contains($classe['payload'], 'filename="')
+            && str_contains($classe['payload'], 'name="tag_ids[0]"') && str_contains($classe['payload'], 'name="tag_ids[1]"')
+            && str_contains($classe['payload'], '"moments":["morning"]') && str_contains($classe['payload'], '"cutout":0')
+            && ($resultat['r1']['message'] ?? '') === 'versé',
+        json_encode([$resultat['ids'] ?? null, count($envois), $resultat['r1']['message'] ?? null]));
     check('versement : le numéro de TF Buddy est gardé, le fichier ne repart plus, et le lien stable mène au lien signé (relu de la mémoire)',
         ($resultat['r1']['ok'] ?? false) === true && ($resultat['r1']['tfbId'] ?? 0) === 5123 && ($resultat['apres'] ?? [1]) === []
             && (int) $pdo->query('SELECT tfb_id FROM mar_media_tfb WHERE media_id = ' . (int) $idPhoto)->fetchColumn() === 5123
             && str_starts_with((string) ($resultat['lien'] ?? ''), 'https://r2.tfbuddy.test/signe') && ($resultat['lien2'] ?? '') === ($resultat['lien'] ?? '-')
             && count(array_filter($envois, static fn (array $e): bool => str_contains($e['url'], '/preview'))) === 1,
         json_encode([$resultat['r1'] ?? null, $resultat['lien'] ?? null]));
+    // Classement refusé (TF Buddy n'accepte pas les moments) : repris champ par champ, le reste passe, le média reste versé.
+    $tri = [];
+    $refuseMoments = static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$tri): array {
+        if ($method === 'POST' && str_ends_with($url, '/api/v1/admin/media-library')) {
+            $tri[] = (string) $payload;
+            if (str_contains((string) $payload, 'name="id"') && str_contains((string) $payload, '"moments"')) {
+                return [422, '{"status":"error","code":"MEDIA_INVALID"}'];
+            }
+
+            return [200, '{"data":{"id":5123,"duplicate":false}}'];
+        }
+
+        return [404, '{"error":"not found"}'];
+    };
+    $r2 = $avecErp($refuseMoments, static function (\Marketing\Support\ErpClient $client) use ($attente, $plan, $resultat): array {
+        $svc = new MediaTfbService(new MediaTfbRepository(), new \Marketing\Repository\MediaRepository(), $client);
+
+        return $svc->send($attente[0], $plan, $resultat['ids'] ?? []);
+    });
+    check('versement : classement refusé repris champ par champ — moments dits refusés, les autres champs et les étiquettes passent, le média reste versé',
+        ($r2['ok'] ?? false) === true && ($r2['tfbId'] ?? 0) === 5123
+            && str_contains((string) ($r2['message'] ?? ''), 'moments (HTTP 422') && str_contains((string) ($r2['message'] ?? ''), 'MEDIA_INVALID')
+            && !str_contains((string) ($r2['message'] ?? ''), 'étiquettes') && !str_contains((string) ($r2['message'] ?? ''), 'cutout (')
+            && count(array_filter($tri, static fn (string $p): bool => str_contains($p, 'name="tag_ids[0]"') && !str_contains($p, '"moments"'))) === 1,
+        json_encode([$r2, count($tri)], JSON_UNESCAPED_UNICODE));
     // Le compte de Social en repli (production, 10/12/2026 : MAR_ERP_API_BASE absent) : connexion à SON adresse, jeton présenté.
     $vus = [];
     $viaSocial = new \Marketing\Support\ErpClient(static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$vus): array {
@@ -4974,6 +5016,87 @@ $sansSecret = $seConnecter(static fn (string $appel): array => $accepte($jwt));
 check('connexion : sans MAR_SESSION_SECRET → 503, l\'ERP n\'est pas appelé', $sansSecret['status'] === 503 && $appelsErp === [], json_encode([$sansSecret['status'], $appelsErp]));
 \Marketing\Support\Env::set('MAR_SESSION_SECRET', str_repeat('s', 40));
 
+// Le passage depuis le cockpit (12/12/2026) : le consultant connecté par la connexion commune (téléphone + code) arrive
+// avec ?erp_ticket=… ; le module présente le ticket au Cockpit (POST /acces/ticket, jeton de service) et pose sa session
+// sans redemander d'identifiants. Le Cockpit n'est pas là pendant la recette : son transport est remplacé.
+$clesPassageAvant = $pdo->query("SELECT cle, valeur FROM erp_cles WHERE cle IN ('pil_api_url', 'erp_jeton_service')")->fetchAll(PDO::FETCH_KEY_PAIR);
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('pil_api_url', 'https://cockpit.recette.invalid/consulant_bo/api/cockpit', 0, 'commun', 'Adresses des portails', NOW())");
+$pdo->exec("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES ('erp_jeton_service', 'JETON-SERVICE-PASSAGE-TEST', 1, 'commun', 'Interne', NOW())");
+$appelsPassage = [];
+$cockpitPassage = static fn (): array => [500, ''];
+\Marketing\Support\CockpitClient::setTransport(static function (string $url, array $headers, int $delai, string $methode = 'GET', ?string $corps = null) use (&$appelsPassage, &$cockpitPassage): array {
+    $appelsPassage[] = [$methode, $url, $headers, json_decode((string) $corps, true)];
+    return $cockpitPassage();
+});
+$ticketRecette = str_repeat('T', 32);
+$passer = static function (array $corps) use ($router, &$appelsPassage): array {
+    $appelsPassage = [];
+    return call($router, 'POST', '/api/v1/marketing/session/ticket', [], $corps);
+};
+
+$finOrigine = time() + 600;
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true, 'compteId' => 2, 'nom' => 'Sam Admin', 'sessionExpire' => $finOrigine])];
+$passage = $passer(['ticket' => $ticketRecette]);
+$cookiePassage = (string) $cookieDe($passage);
+$ouvertPassage = \Marketing\Support\Session::open($cookiePassage);
+check('passage : le ticket du cockpit ouvre le module sans identifiants, cookie signé, session réseau',
+    $passage['status'] === 200 && $cookiePassage !== '' && ($ouvertPassage['role'] ?? '') === 'BRAND_ADMIN'
+        && ($ouvertPassage['label'] ?? '') === 'Sam Admin · réseau' && ($ouvertPassage['read_only'] ?? true) === false,
+    json_encode([$passage['status'], $passage['body'] ?? null, $ouvertPassage]));
+check('passage : le ticket part au Cockpit, en POST, au jeton de service, pour le portail Marketing',
+    count($appelsPassage) === 1 && $appelsPassage[0][0] === 'POST'
+        && $appelsPassage[0][1] === 'https://cockpit.recette.invalid/consulant_bo/api/cockpit/acces/ticket'
+        && in_array('X-Service-Token: JETON-SERVICE-PASSAGE-TEST', $appelsPassage[0][2], true)
+        && $appelsPassage[0][3] === ['ticket' => $ticketRecette, 'portail' => 'marketing'],
+    json_encode(array_map(static fn (array $a): array => [$a[0], $a[1], $a[3]], $appelsPassage)));
+check('passage : la session du module ne dure pas plus que celle d\'origine',
+    ($ouvertPassage['expires'] ?? PHP_INT_MAX) <= $finOrigine, (string) ($ouvertPassage['expires'] ?? 'aucune'));
+
+// Le sélecteur des portails (12/12/2026, Sam : « manque drop list ») : le Cockpit rend les portails permis au compte et
+// l'adresse de son « aller » ; la session les garde, GET /session les rend avec leur adresse.
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true, 'compteId' => 2, 'nom' => 'Sam Admin', 'sessionExpire' => $finOrigine,
+    'portails' => ['marketing', 'formation', 'inconnu', 'agents'], 'aller' => '/consulant_bo/api/cockpit/acces/aller'])];
+$cookiePortails = (string) $cookieDe($passer(['ticket' => $ticketRecette]));
+\Marketing\Support\Identity::resolve([], ['mar_session' => $cookiePortails]);
+$sessionPortails = call($router, 'GET', '/api/v1/marketing/session');
+check('portails : les portails permis, dans l\'ordre du cockpit, chacun par l\'« aller » du cockpit (une clé inconnue écartée)',
+    ($sessionPortails['body']['portails'] ?? null) === [
+        ['cle' => 'marketing', 'nom' => 'Marketing', 'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => './'],
+        ['cle' => 'formation', 'nom' => 'Formation', 'role' => 'Formations, manuel du réseau, examens', 'url' => '/consulant_bo/api/cockpit/acces/aller?vers=formation'],
+        ['cle' => 'agents', 'nom' => 'Agents IA', 'role' => 'Le back office de Troop et des agents', 'url' => '/consulant_bo/api/cockpit/acces/aller?vers=agents'],
+    ],
+    json_encode($sessionPortails['body']['portails'] ?? null));
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true, 'compteId' => 2, 'nom' => 'Sam Admin', 'sessionExpire' => $finOrigine,
+    'portails' => ['marketing', 'pilotage'], 'aller' => 'javascript:alert(1)"'])];
+\Marketing\Support\Identity::resolve([], ['mar_session' => (string) $cookieDe($passer(['ticket' => $ticketRecette]))]);
+check('portails : une adresse d\'« aller » illisible n\'est jamais donnée, le portail est grisé (url null)',
+    array_column(call($router, 'GET', '/api/v1/marketing/session')['body']['portails'] ?? [], 'url', 'cle') === ['marketing' => './', 'pilotage' => null]);
+\Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]);
+check('portails : une connexion par l\'ERP n\'a pas de sélecteur (liste vide)',
+    (call($router, 'GET', '/api/v1/marketing/session')['body']['portails'] ?? null) === []);
+\Marketing\Support\Identity::resolve([], []);
+
+foreach ([401 => 'ticket échu ou déjà servi', 403 => 'Marketing non permis'] as $code => $cas) {
+    $cockpitPassage = static fn (): array => [$code, (string) json_encode(['error' => 'refus'])];
+    $refusPassage = $passer(['ticket' => $ticketRecette]);
+    check('passage : ' . $cas . ' → ' . $code . ', sans cookie', $refusPassage['status'] === $code && $cookieDe($refusPassage) === null,
+        json_encode([$refusPassage['status'], $refusPassage['body'] ?? null]));
+}
+$cockpitPassage = static function (): array { throw new RuntimeException('Cockpit injoignable : recette'); };
+$muet = $passer(['ticket' => $ticketRecette]);
+check('passage : Cockpit injoignable → 502, sans cookie', $muet['status'] === 502 && $cookieDe($muet) === null, json_encode([$muet['status'], $muet['body'] ?? null]));
+$illisible = $passer(['ticket' => 'pas un ticket !']);
+check('passage : ticket illisible → 422 sans appeler le Cockpit', $illisible['status'] === 422 && $appelsPassage === [], json_encode([$illisible['status'], count($appelsPassage)]));
+$sansTicket = $passer([]);
+check('passage : sans ticket → 422 sans appeler le Cockpit', $sansTicket['status'] === 422 && $appelsPassage === [], json_encode([$sansTicket['status'], count($appelsPassage)]));
+
+\Marketing\Support\CockpitClient::setTransport(null);
+$pdo->exec("DELETE FROM erp_cles WHERE cle IN ('pil_api_url', 'erp_jeton_service')");
+foreach ($clesPassageAvant as $cle => $valeur) {
+    $pdo->prepare("REPLACE INTO erp_cles (cle, valeur, secret, portail, integration, maj_le) VALUES (?, ?, ?, 'commun', 'Interne', NOW())")
+        ->execute([$cle, $valeur, $cle === 'erp_jeton_service' ? 1 : 0]);
+}
+
 // L'identité de chaque requête : jeton de service, puis cookie, puis identité de développement.
 $source = \Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]);
 check('identité : le cookie d\'un compte réseau donne le réseau',
@@ -5632,7 +5755,7 @@ $tfbCat = static function (string $url, array $entetes = [], int $delai = 5, str
     if ($p === '/api/v1/shops/9104/products/available' && str_contains($url, 'alias_type=webshop')) {
         return [200, (string) json_encode([
             // Les ingrédients du webshop (04/12/2026), comme TFBuddy les rend : préfixés, espaces doublés, « g.. » ; en NL avec `lang_code=nl`.
-            array_replace_recursive($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650,
+            array_replace_recursive($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650, 'storage_temperature' => 4,
                 'webshop' => ['ingredients' => $nl ? 'Ingrediënten: Hazelnootbiscuit,  pralinécrème, krokante stukjes – 650 g..' : 'Ingrédients:  Biscuit noisette, crème pralinée,  éclats croustillants - 650 g..', 'information_1' => '', 'information_2' => null]]),
             // Un texte qui ne redit que le nom (accents et casse ignorés) : vide, rien ne s'imprime.
             array_replace_recursive($produit(12, 'Bûche glacée vanille', 'IJsstronk vanille', $buches, '29.90', '31.50'), ['webshop' => ['ingredients' => $nl ? '' : 'Ingrédients: BUCHE GLACEE VANILLE - 1 kg.']]),
@@ -7737,6 +7860,20 @@ check('gamme par gamme : refusés (422) — gamme inconnue, liste invalide, doub
         && ($refusBlocs[6]['body']['error']['code'] ?? '') === 'CATALOGUE_PAGES_OVERFLOW' && count($refusBlocs[6]['body']['error']['details'] ?? []) === 2
         && (call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idGam)['body']['data']['pageCount'] ?? 0) === 12,
     json_encode(array_map(static fn (array $r): mixed => $r['body'], $refusBlocs), JSON_UNESCAPED_UNICODE));
+// Retirer la présentation d'une gamme (16/12/2026, Sam : « je dois pouvoir effacer des pages (toujours par paire) ») :
+// la gamme garde ses pages, sans présentation ni page libre de parité ; [] la remet ; une gamme hors des blocs : 422.
+$formeG = static fn (array $r): array => array_map(static fn (array $p): string => $p['layout'] . ':' . ($p['category'] ?? '-') . ':' . ($p['gamme'] ?? '-'), $r['body']['data']['pages'] ?? []);
+$sansPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammesSansPresentation' => [16]]);
+$sansPresRelu = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idGam);
+$avecPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammesSansPresentation' => []]);
+$sansPresRefus = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammesSansPresentation' => [99]]);
+check('gamme par gamme : la présentation de Saint-Nicolas retirée — ses pages restent, sans elle ; relue ; [] la remet ; une gamme hors des blocs refusée (422)',
+    $sansPres['status'] === 200 && ($sansPres['body']['data']['gammesSansPresentation'] ?? null) === [16]
+        && !in_array('presentation:-:16', $formeG($sansPres), true) && in_array('grille:600:16', $formeG($sansPres), true) && in_array('presentation:-:14', $formeG($sansPres), true)
+        && ($sansPresRelu['body']['data']['gammesSansPresentation'] ?? null) === [16] && $formeG($sansPresRelu) === $formeG($sansPres)
+        && $avecPres['status'] === 200 && ($avecPres['body']['data']['gammesSansPresentation'] ?? null) === [] && in_array('presentation:-:16', $formeG($avecPres), true)
+        && $sansPresRefus['status'] === 422 && ($sansPresRefus['body']['error']['details'][0]['field'] ?? '') === 'gammesSansPresentation',
+    json_encode([$formeG($sansPres), $sansPres['body']['data']['gammesSansPresentation'] ?? $sansPres['body'], $formeG($avecPres), $sansPresRefus['body']], JSON_UNESCAPED_UNICODE));
 // « Répartir automatiquement » suit l'ordre des blocs ; la présentation de chaque gamme est gardée.
 $auto = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['pages' => []]);
 $retourLibre = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammeBlocks' => null]);
@@ -7796,6 +7933,18 @@ check('gamme par gamme : Noël → Saint-Nicolas → Épiphanie après 5 pages h
         && count(array_filter($ordreClient['pages'], static fn (array $p): bool => ($p['category'] ?? null) !== null)) === 9
         && $rejoue !== null && $rejoue['pages'] === $ordreClient['pages'] && $rejoue['pageCount'] === 16,
     json_encode([$ordreErreur, $presentations, $ordreClient['pages'] ?? null]));
+// Les règles : une présentation retirée ne se recrée pas et ne demande pas de page libre de parité ; une gamme sans autre
+// page ne paraît plus ; `autoBlocks` ne la recrée pas non plus.
+$sansSN = $CS::organise(array_merge($horsCinq, $gammesClient), [14, 16, 20], 16, true, [], [16]);
+$seuleSN = $CS::organise([['layout' => 'presentation', 'category' => null, 'gamme' => 14], ['layout' => 'grille', 'category' => 500, 'gamme' => 14], ['layout' => 'presentation', 'category' => null, 'gamme' => 30]], [14, 30], 8, true, [], [30]);
+$planSans = $CS::autoBlocks($lignesG, $connusG, [5, 6], [], 8, true, [], [6]);
+$formeP = static fn (array $l): array => array_map(static fn (array $p): string => $p['layout'] . ':' . ($p['category'] ?? '-') . ':' . ($p['gamme'] ?? '-'), $l['pages']);
+check('gamme par gamme (règles) : présentation retirée — Saint-Nicolas garde sa page sans présentation ni page libre ; une gamme sans autre page disparaît ; autoBlocks ne la recrée pas',
+    $formeP($sansSN) === ['grille:830:-', 'grille:830:-', 'grille:840:-', 'grille:850:-', 'grille:860:-', 'presentation:-:14', 'grille:500:14', 'grille:600:14', 'grille:810:16', 'presentation:-:20', 'grille:800:20', 'grille:-:-']
+        && $sansSN['pageCount'] === 16
+        && $formeP($seuleSN) === ['grille:-:-', 'presentation:-:14', 'grille:500:14', 'grille:-:-'] && $seuleSN['pageCount'] === 8
+        && !in_array('presentation:-:6', $formeP($planSans), true) && in_array('grille:90:6', $formeP($planSans), true) && in_array('presentation:-:5', $formeP($planSans), true),
+    json_encode([$formeP($sansSN), $formeP($seuleSN), $formeP($planSans)]));
 check('gamme par gamme : sans blocs, `fill` garde la règle d’avant (une page de catégorie prend ses produits malgré sa gamme)',
     array_map(static fn (array $items): array => array_column($items, 'id'), $CS::fill([['layout' => 'grille', 'category' => 80, 'gamme' => 6]], array_values($connusG))['items']) === [[4, 3]],
     json_encode($CS::fill([['layout' => 'grille', 'category' => 80, 'gamme' => 6]], array_values($connusG))));
@@ -8042,6 +8191,30 @@ check('pleine page : refusés (422, champ nommé) — un produit sur une autre m
         && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusPleine) === ['pages[0].product', 'pages[0].product', 'pages[0].product']
         && (call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPleine)['body']['data']['pages'][0]['product'] ?? null) === 12,
     json_encode(array_map(static fn (array $r): mixed => $r['body'], $refusPleine), JSON_UNESCAPED_UNICODE));
+// Tous les produits d'une catégorie, un par page, et les informations produit (16/12/2026, Sam ; maquette
+// docs/maquettes/catalogue-pleine-page-infos/) : deux pleines pages de la même catégorie, la première avec ses informations (B).
+$pagesInfo = [['layout' => 'pleine', 'category' => 500, 'product' => 11, 'info' => 'B'], ['layout' => 'pleine', 'category' => 500, 'product' => 12], ['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => null]];
+$majInfo = call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => $pagesInfo]);
+$docInfo = call($promoRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPleine . '/document');
+$pIn = $docInfo['body']['data']['pages'] ?? [];
+$infoProd = $pIn[2]['products'][0] ?? [];
+check('pleines pages : un produit par page (11 puis 12), la première avec ses informations « B » — conservation, poids, allergènes et description de la fiche ; la seconde sans',
+    $majInfo['status'] === 200 && ($majInfo['body']['data']['pages'] ?? null) === $pagesInfo
+        && ($pIn[2]['info'] ?? null) === 'B' && ($infoProd['id'] ?? null) === 11 && ($infoProd['storageCelsius'] ?? null) === 4 && ($infoProd['weightGrams'] ?? null) === 650
+        && ($infoProd['allergens'] ?? []) !== [] && array_key_exists('descriptionLong', $infoProd)
+        && array_key_exists('info', $pIn[3] ?? []) && $pIn[3]['info'] === null && array_column($pIn[3]['products'] ?? [], 'id')[0] === 12
+        && array_key_exists('info', $pIn[4] ?? []) && $pIn[4]['info'] === null,
+    json_encode([$majInfo['body'], $pIn[2] ?? null, $pIn[3] ?? null], JSON_UNESCAPED_UNICODE));
+$refusInfo = [
+    call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => [['layout' => 'grille', 'category' => 500, 'info' => 'A']]]),
+    call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => [['layout' => 'pleine', 'category' => 500, 'info' => 'D']]]),
+    call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => [['layout' => 'pleine', 'category' => 500, 'info' => true]]]),
+];
+check('informations produit : refusées (422, champ nommé) sur une autre mise en page qu’une pleine page, ou hors A · B · C ; rien n’est écrit',
+    array_map(static fn (array $r): int => $r['status'], $refusInfo) === [422, 422, 422]
+        && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusInfo) === ['pages[0].info', 'pages[0].info', 'pages[0].info']
+        && (call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPleine)['body']['data']['pages'][0]['info'] ?? null) === 'B',
+    json_encode(array_map(static fn (array $r): mixed => $r['body'], $refusInfo), JSON_UNESCAPED_UNICODE));
 call($catRouter, 'DELETE', '/api/v1/marketing/catalogues/' . $idPleine);
 
 $docPromoB = call($promoRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPromo . '/document', ['shopId' => (string) $catB, 'lang' => 'nl']);

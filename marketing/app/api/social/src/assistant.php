@@ -251,7 +251,7 @@ function sfCmPrevus(string $shop, string $du, string $au): array
 function sfCmModeles(bool $avecGamme = false): array
 {
     $r = sfRegles();
-    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ($avecGamme || empty($m['gamme']))
+    return array_values(array_filter(sfModeles(true), static fn ($m) => empty($m['trooper']) && ($avecGamme || !sfModeleDuDashboard($m))
         && ((!empty($m['fb']) && $r['fb']) || (!empty($m['ig']) && $r['ig'] && !socIgUnique()))
         && ($m['photo'] ?? 'catalogue') !== 'upload'));
 }
@@ -305,8 +305,16 @@ function sfCmVersTroop(array $p): array
         // le prix retiré (11/12/2026) : relus par sfCmNormaliser.
         'mise' => is_string($p['mise'] ?? $p['style'] ?? null) ? (string) ($p['mise'] ?? $p['style']) : null,
         'produits' => is_array($p['produits'] ?? null) ? array_values(array_map('strval', array_filter($p['produits'], 'is_scalar'))) : null,
-        'autres' => is_array($p['autres'] ?? null) && $p['autres'] ? array_slice(array_values(array_map('strval', array_filter($p['autres'], 'is_scalar'))), 0, 2) : null,
-        'sans_prix' => !empty($p['sansPrix'] ?? $p['sans_prix'] ?? false) ? true : null],
+        'autres' => is_array($p['autres'] ?? null) && $p['autres'] ? array_slice(array_values(array_map('strval', array_filter($p['autres'], 'is_scalar'))), 0, 3) : null,
+        // La phrase d'une sélection (12/12/2026, maquette posts-phrase-produits) : relue par sfCmPhrase, jamais prise telle quelle.
+        'phrase_selection' => is_string($p['phraseSelection'] ?? $p['phrase_selection'] ?? null) ? mb_substr(trim((string) ($p['phraseSelection'] ?? $p['phrase_selection'])), 0, 120) : null,
+        'sans_prix' => !empty($p['sansPrix'] ?? $p['sans_prix'] ?? false) ? true : null,
+        // Un post avec une promotion qui offre un autre produit (12/12/2026, maquette promo-cadeau-produit) : sans la photo
+        // du cadeau, sans la pastille — deux choix sous le post, allumés par défaut.
+        'sans_cadeau' => !empty($p['sansCadeau'] ?? $p['sans_cadeau'] ?? false) ? true : null,
+        'sans_pastille' => !empty($p['sansPastille'] ?? $p['sans_pastille'] ?? false) ? true : null,
+        // L'événement du plan du mois (12/12/2026) : ses quatre champs, relus par sfCmEvenement.
+        'evenement' => is_array($p['evenement'] ?? null) ? array_intersect_key($p['evenement'], array_flip(['quoi', 'jour', 'de', 'a', 'phrase'])) : null],
         static fn ($v) => $v !== null && $v !== '');
 }
 
@@ -418,7 +426,10 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             // SOC_VA_MISES, relue plus bas (sfCmStyle) ; « gamme » est celle du modèle « La gamme », et de lui seul.
             'mise' => 'vitrine', 'produits' => null, 'autres' => [], 'sansPrix' => $sansPrix, 'promotion' => null,
             // Le menu de TF Buddy que le produit déclenche (11/12/2026, maquette posts-promos-tfb) : relu par l'appelant.
-            'menu' => null];
+            'menu' => null,
+            // Le cadeau d'une promotion (12/12/2026, maquette promo-cadeau-produit) : sa photo et la pastille, deux choix ;
+            // ils ne valent que pour un post dont la promotion offre un autre produit (sinon faux, plus bas).
+            'sansCadeau' => !empty($p['sans_cadeau'] ?? $p['sansCadeau'] ?? false), 'sansPastille' => !empty($p['sans_pastille'] ?? $p['sansPastille'] ?? false)];
         if (!empty($tpl['gamme'])) {
             // « La gamme » : deux ou trois produits du catalogue (le cockpit les a pris dans une même gamme ou campagne,
             // l'appelant le relit : sfAbGammeSource).
@@ -466,11 +477,18 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $court = (string) ($api['court'] ?? '') !== '' ? (string) $api['court'] : (string) ($api['nom'] ?? '');
             $n['promotion'] = ['id' => (int) ($api['id'] ?? 0), 'nom' => (string) ($api['nom'] ?? ''), 'court' => $court,
                 'courtNl' => (string) ($api['courtNl'] ?? '') !== '' ? (string) $api['courtNl'] : $court,
-                'libelle' => (string) ($api['libelle'] ?? ''), 'du' => $api['du'] ?? null, 'au' => $api['au'] ?? null];
+                'libelle' => (string) ($api['libelle'] ?? ''), 'du' => $api['du'] ?? null, 'au' => $api['au'] ?? null,
+                // Ses créneaux (12/12/2026) : le bandeau et le texte les disent.
+                'creneaux' => (array) ($api['creneaux'] ?? []),
+                // Sur un produit acheté, le cadeau (sfPromoCoteAchat) : son nom, sa phrase, ses produits pour sa photo.
+                'cadeau' => is_array($api['cadeau'] ?? null) ? $api['cadeau'] : null];
             if ($prod === null) { $err[] = 'Une promotion du réseau porte sur un produit : prenez un modèle avec un produit.'; }
             if (in_array($kind, ['remise', 'prix'], true)) { $err[] = 'Ce modèle a sa propre remise : prenez un modèle sans remise pour une promotion du réseau.'; }
             if (!empty($api['au']) && (string) $api['au'] < $jour) { $err[] = 'La promotion « ' . $n['promotion']['nom'] . ' » se termine le ' . sfDate((string) $api['au']) . ', avant ce post.'; }
             if (!empty($api['du']) && (string) $api['du'] > $jour) { $err[] = 'La promotion « ' . $n['promotion']['nom'] . ' » ne commence que le ' . sfDate((string) $api['du']) . '.'; }
+            elseif ((empty($api['au']) || (string) $api['au'] >= $jour) && !socPromoVautLe($api, $jour)) {
+                $err[] = 'La promotion « ' . $n['promotion']['nom'] . ' » ne vaut que ' . socPromoCreneauTexte($api, 'fr') . ' : pas le ' . sfDate($jour) . '.';
+            }
         }
         if ($api !== null && $kind === 'offre') {
             $n['offre'] = $n['promotion']['court'];
@@ -506,6 +524,15 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             if ($au < $jour) { $du = $jour; $au = date('Y-m-d', strtotime($jour . ' +' . (min(7, $dmax) - 1) . ' days')); }
             $n['du'] = $du; $n['au'] = $au;
         }
+        // L'événement du community manager (12/12/2026, maquette cm-promos-creneaux-mois) : la phrase est composée ici
+        // depuis ses champs relus (sfCmEvenement), jamais prise telle quelle.
+        $n['evenement'] = null;
+        if (!empty($tpl['evenementCm'])) {
+            [$ev, $evErr] = sfCmEvenement($p['evenement'] ?? null, $jour, sfLangue($s));
+            $n['evenement'] = $ev;
+            $p['phrase'] = $ev['texte'] ?? '';
+            if ($evErr !== null) { $err[] = $evErr; }
+        }
         // La phrase libre.
         if (($libre = (int) ($tpl['free'] ?? 0)) > 0) {
             $f = trim((string) preg_replace(['#https?://\S+|www\.\S+#iu', '/[@\#]\w+/u', '/\s+/u'], ['', '', ' '], (string) ($p['phrase'] ?? '')));
@@ -518,7 +545,16 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $n['mise'] = sfCmStyle($p['mise'] ?? $p['style'] ?? null, $brief, $prod !== null, $n['remise'] !== null || $n['offre'] !== null || $n['prixPromo'] !== null || $n['promotion'] !== null || $n['menu'] !== null, $autres !== [], $rang, $sansPrix);
             $n['autres'] = $n['mise'] === 'selection' ? $autres : [];
         }
+        // La phrase d'une sélection (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits) : une des
+        // phrases du réseau (son accroche avec elle), sinon celle du franchisé, relue (ni lien, ni @, ni #, ni chiffre, ni €,
+        // ni %), qui fait passer le post « À valider » (`phraseLibre`) ; sans phrase, la première du réseau.
+        $n['phraseSelection'] = null; $n['accrocheSelection'] = null; $n['phraseLibre'] = false;
+        if ($n['mise'] === 'selection') {
+            [$n['phraseSelection'], $n['accrocheSelection'], $n['phraseLibre'], $phErr] = sfCmPhrase($p['phrase_selection'] ?? null, sfLangue($s), $jour);
+            if ($phErr !== null) { $err[] = $phErr; }
+        }
         $n['fond'] = is_string($p['fond'] ?? null) && isset(SOC_VA_FONDS[$p['fond']]) ? (string) $p['fond'] : socVaMiseFond($n['mise']);
+        if (empty($n['promotion']['cadeau'])) { $n['sansCadeau'] = false; $n['sansPastille'] = false; }
         // Le texte et le titre, tels qu'ils seront publiés (en français) ; sans prix, le prix du modèle retiré.
         $vars = ['produit' => $prod['name'] ?? '', 'prix' => $sansPrix ? '' : ($prod['price'] ?? ''), 'remise' => $n['remise'] ?? '', 'offre' => $n['offre'] ?? '',
             'prix_promo' => $n['prixPromo'] !== null ? number_format((float) $n['prixPromo'], 2, ',', '') : '', 'du' => $n['du'] ? sfDate($n['du']) : '', 'au' => $n['au'] ? sfDate($n['au']) : '',
@@ -530,7 +566,10 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         // du texte — la mention sans ses dates quand le texte les dit déjà. Le même que sfPostCreer publiera.
         $pt = static fn (string $t): string => $api !== null && !empty($tpl['period']) ? sfPeriodeTexte($t, $n['du'], $n['au'], $jour) : $t;
         $datesDites = !empty($tpl['period']) && preg_match('/\{(?:du|au)\}/', (string) ($tpl['text'] ?? '') . (string) ($tpl['textNl'] ?? '')) === 1;
-        $texte = sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars);
+        // Une sélection (16/12/2026, maquette posts-texte-selection) : tous ses produits, une ligne chacun (sfCmTexteSelection).
+        $sel = $n['mise'] === 'selection' && $prod !== null && ($n['autres'] ?? []) !== []
+            ? array_merge([$prod], array_values(array_filter(array_map(static fn ($id) => $cat[(string) $id] ?? null, $n['autres'])))) : null;
+        $texte = $sel !== null ? sfCmTexteSelection($tpl, $sel, $sansPrix, 'fr', $vars) : sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars);
         if ($api !== null) { $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites); }
         // Le menu (11/12/2026) : son libellé, comme à la publication (sfPostCreer) ; sans prix, son nom seul.
         if ($menu !== null && $n['menu'] !== null) { $texte = sfAjouter($texte, $sansPrix ? (string) ($menu['libelleSansPrix'] ?? $menu['nom'] ?? '') : (string) ($menu['libelle'] ?? '')); }
@@ -540,11 +579,13 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         if (sfLangue($s) === 'nl' && trim((string) ($tpl['textNl'] ?? '')) !== '') {
             $offreNl = $n['promotion'] !== null ? (string) $n['promotion']['courtNl'] : (defined('SOC_VA_OFFRES_NL') ? (SOC_VA_OFFRES_NL[(string) ($n['offre'] ?? '')] ?? ($n['offre'] ?? '')) : ($n['offre'] ?? ''));
             $varsNl = array_replace($vars, ['produit' => ($prod['nameNl'] ?? '') !== '' ? $prod['nameNl'] : ($prod['name'] ?? ''), 'offre' => $n['offre'] !== null ? $offreNl : '']);
-            $nl = sfRemplir($pt($sp((string) $tpl['textNl'])), $varsNl);
+            $nl = $sel !== null ? sfCmTexteSelection($tpl, $sel, $sansPrix, 'nl', $varsNl) : sfRemplir($pt($sp((string) $tpl['textNl'])), $varsNl);
             if ($api !== null) { $nl = sfAjouterPromo($nl, $api, 'nl', $datesDites); }
             if ($menu !== null && $n['menu'] !== null) { $nl = sfAjouter($nl, $sansPrix ? (string) ($menu['libelleSansPrix'] ?? $menu['nom'] ?? '') : (string) ($menu['libelle'] ?? '')); }
             $n['texte'] = (string) preg_replace('/\{[a-z_:0-9]+\}/', '', socFill($nl, $s, $prod, 'nl'));
         }
+        // La phrase d'une sélection ouvre le texte (12/12/2026), comme sfPostCreer le publiera.
+        if ($n['phraseSelection'] !== null && $n['phraseSelection'] !== '') { $n['texte'] = sfCmAvecPhrase($n['texte'], $n['phraseSelection']); }
         $n['erreurs'] = $err;
         $out[$jour] = $n;
         $rang++;
@@ -571,7 +612,7 @@ function sfCmBriefOffre(string $shop, array $brief, string $produit, string $jou
 {
     $promos = $memo['p'][$produit] ??= (sfAbPromos($shop, $produit) ?? []);
     $menus = $memo['m'][$produit] ??= (sfAbMenus($shop, $produit) ?? []);
-    $vaut = static fn ($x) => (empty($x['du']) || (string) $x['du'] <= $jour) && (empty($x['au']) || (string) $x['au'] >= $jour);
+    $vaut = static fn ($x) => socPromoVautLe($x, $jour);   // ses dates et ses créneaux (12/12/2026)
     $id = (int) ($brief['promoId'] ?? 0);
     switch ($brief['promo'] ?? 'non') {
         case 'promotion':
@@ -599,9 +640,65 @@ function sfSansPrix(string $t): string
     return (string) preg_replace(['/[ \t]{2,}/u', '/[ \t]+([.,;])/u', '/([.,;:])[ \t]*[.,;]/u', '/^[ \t]+|[ \t]+$/mu'], [' ', '$1', '$1', ''], $t);
 }
 
+/* --- L'événement du plan du mois (12/12/2026) ------------------------------------------------------------------------
+ *
+ * Sam : « est-ce que tu as un événement spécial ? (input pour créer le visuel) » ; maquette consultant_BO
+ * panel/docs/maquettes/cm-promos-creneaux-mois, « Coder la maquette ». Le franchisé écrit quoi, le jour, les heures et une
+ * phrase ; le serveur les relit (ni lien, ni @, ni #, bornés), écrit le jour et les heures dans la langue de la boutique,
+ * et compose la phrase du post. Ce que le franchisé a écrit reste tel quel (pas de traduction). Le post est validé par le
+ * réseau (le modèle `fp-evenement-cm`).
+ */
+
+const SF_CM_EVENEMENT_QUOI = 60;
+const SF_CM_EVENEMENT_PHRASE = 120;
+
+/** Un texte du franchisé, propre : sans lien, ni compte, ni hashtag, sur une ligne, borné. */
+function sfCmTexteLibre(mixed $v, int $max): string
+{
+    $t = is_string($v) ? $v : '';
+    $t = (string) preg_replace(['#https?://\S+|www\.\S+#iu', '/[@\#]\w+/u', '/[\x00-\x1F\x7F]/u', '/\s+/u'], ['', '', ' ', ' '], $t);
+    return trim(mb_substr(trim($t), 0, $max));
+}
+
+/** Le jour et les heures d'un événement en mots : « samedi 19 décembre, de 10 h à 16 h », « zaterdag 19 december, van 10 tot 16 u ». */
+function sfCmEvenementQuand(array $ev, string $L): string
+{
+    $j = socVaJour((string) $ev['jour'], $L);
+    $de = (string) ($ev['de'] ?? ''); $a = (string) ($ev['a'] ?? '');
+    $h = match (true) {
+        $de !== '' && $a !== '' => $L === 'nl' ? 'van ' . socPromoHeure($de, 'nl') . ' tot ' . socPromoHeure($a, 'nl') . ' u' : 'de ' . socPromoHeure($de, 'fr') . ' à ' . socPromoHeure($a, 'fr'),
+        $de !== '' => $L === 'nl' ? 'vanaf ' . socPromoHeure($de, 'nl') . ' u' : 'dès ' . socPromoHeure($de, 'fr'),
+        default => '',
+    };
+    return $j . ($h !== '' ? ', ' . $h : '');
+}
+
 /**
- * Le brief envoyé par le dashboard, relu : le but, les produits (de la gamme en cours ou d'une campagne du réseau, rien
- * d'autre ; aucun nommé : tous ceux-là), avec ou sans prix, la promotion (non, une remise, une offre), les modèles de
+ * Les champs d'un événement relus : [{quoi, jour, de, a, phrase, quand, texte}, erreur ou null]. `$jourPost` : le jour du
+ * post (l'événement tombe ce jour-là ou après) ; `$L` : la langue de la boutique.
+ */
+function sfCmEvenement(mixed $v, string $jourPost, string $L): array
+{
+    $v = is_array($v) ? $v : [];
+    $quoi = sfCmTexteLibre($v['quoi'] ?? null, SF_CM_EVENEMENT_QUOI);
+    $jour = is_string($v['jour'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v['jour']) && date('Y-m-d', (int) strtotime($v['jour'])) === $v['jour'] ? $v['jour'] : '';
+    $heure = static fn ($x): string => is_string($x) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $x) ? $x : '';
+    $de = $heure($v['de'] ?? null); $a = $heure($v['a'] ?? null);
+    if ($de === '' || ($a !== '' && $a <= $de)) { $a = $de === '' ? '' : ($a > $de ? $a : ''); }
+    if ($de === '') { $a = ''; }
+    $phrase = sfCmTexteLibre($v['phrase'] ?? null, SF_CM_EVENEMENT_PHRASE);
+    if ($quoi === '') { return [null, 'Dites ce qu’est l’événement (une dégustation, une animation…).']; }
+    if ($jour === '') { return [null, 'Donnez le jour de l’événement.']; }
+    if ($jour < $jourPost) { return [null, 'L’événement du ' . sfDate($jour) . ' tombe avant ce post.']; }
+    $ev = ['quoi' => $quoi, 'jour' => $jour, 'de' => $de ?: null, 'a' => $a ?: null, 'phrase' => $phrase ?: null];
+    $ev['quand'] = sfCmEvenementQuand($ev, $L);
+    $ev['texte'] = sfPoint($quoi . ', ' . $ev['quand']) . ($phrase !== '' ? ' ' . sfPoint($phrase) : '');
+    return [$ev, null];
+}
+
+/**
+ * Le brief envoyé par le dashboard, relu : le but, les produits (de la gamme en cours, d'une campagne du réseau ou du
+ * webshop de la boutique, rien d'autre ; aucun nommé : la gamme, les campagnes et les meilleures ventes), avec ou sans prix, la promotion (non, une remise, une offre), les modèles de
  * dessin. Null : pas de brief. Un but inconnu, un produit hors des gammes et des campagnes : 422.
  */
 function sfCmBrief(string $shop, mixed $b): ?array
@@ -622,10 +719,23 @@ function sfCmBrief(string $shop, mixed $b): ?array
     $ids = array_slice(array_values(array_unique(array_map('strval', array_filter((array) ($b['produits'] ?? []), 'is_scalar')))), 0, SF_CM_BRIEF_PRODUITS_MAX);
     $produits = [];
     if ($but !== 'evenement') {
-        $permis = sfAbPermis(sfAbSources($shop)[0]);
-        if (!$permis) { throw new HttpError(422, 'Ni la gamme en cours ni une campagne du réseau n’a de produit dans votre boutique : rien à mettre en avant pour l’instant.'); }
-        foreach ($ids as $id) { if (!isset($permis[$id])) { throw new HttpError(422, 'Un produit du brief n’est ni dans la gamme en cours, ni dans une campagne du réseau.'); } }
-        $produits = $ids ?: array_slice(array_map('strval', array_keys($permis)), 0, SF_CM_BRIEF_PRODUITS_MAX);
+        $srcs = sfAbSources($shop)[0];
+        $permis = sfAbPermis($srcs);
+        if (!$permis) { throw new HttpError(422, 'Ni la gamme en cours, ni une campagne du réseau, ni le webshop n’a de produit dans votre boutique : rien à mettre en avant pour l’instant.'); }
+        foreach ($ids as $id) { if (!isset($permis[$id])) { throw new HttpError(422, 'Un produit du brief n’est ni dans la gamme en cours, ni dans une campagne du réseau, ni au webshop de la boutique.'); } }
+        // Un produit sans photo (12/12/2026) : pas dans le brief (le post aurait un vide au milieu).
+        $sans = sfAbSansPhoto($shop, $srcs);
+        foreach ($ids as $id) { if (isset($sans[$id])) { throw new HttpError(422, 'Un produit du brief n’a pas de photo, ni dans la médiathèque ni sur le webshop : ajoutez-en une dans la médiathèque de TF Buddy, ou retirez-le du brief.'); } }
+        // Aucun nommé (« Choisissez pour moi ») : la gamme et les campagnes, puis les meilleures ventes du webshop
+        // (12/12/2026), pas tout le webshop.
+        $produits = $ids;
+        if (!$produits) {
+            foreach ($srcs as $x) {
+                if ($x['type'] === 'webshop') { continue; }
+                foreach ($x['produits'] as $pr) { $produits[] = (string) $pr['id']; }
+            }
+            $produits = array_slice(array_values(array_filter(array_unique(array_merge($produits, sfAbMeilleures($srcs))), static fn ($id) => !isset($sans[$id]))), 0, SF_CM_BRIEF_PRODUITS_MAX);
+        }
     }
     // La promotion ou le menu nommé : relu dans TF Buddy pour les produits du brief (son nom vient de là, jamais de l'écran).
     $promoNom = null;
@@ -713,17 +823,143 @@ function sfCmMisesBrief(): array
 function sfCmAutres(array $cat, array $prod, array $voulus, ?array $permis): array
 {
     $gamme = (string) ($prod['gamme'] ?? '');
-    $ok = static fn (string $id): bool => isset($cat[$id]) && $id !== (string) $prod['id'] && ($permis === null || in_array($id, $permis, true))
-        && (!empty($cat[$id]['photo']) || !empty($cat[$id]['img'])) && ($gamme === '' || (string) ($cat[$id]['gamme'] ?? '') === $gamme);
-    $out = array_values(array_filter(array_map('strval', array_filter($voulus, 'is_scalar')), $ok));
-    if ($gamme !== '') {
+    // Ceux que le franchisé choisit (12/12/2026, maquette posts-phrase-produits : jusqu'à trois, de son webshop) : du catalogue,
+    // avec une photo ; ceux que le serveur ajoute : de la même gamme, deux au plus, et seulement si le franchisé n'en a choisi
+    // aucun (16/12/2026, vu en ligne à Halle : une sélection de deux produits revenait avec un troisième qu'il avait retiré).
+    $choisi = static fn (string $id): bool => isset($cat[$id]) && $id !== (string) $prod['id'] && ($permis === null || in_array($id, $permis, true))
+        && (!empty($cat[$id]['photo']) || !empty($cat[$id]['img']));
+    $ok = static fn (string $id): bool => $choisi($id) && ($gamme === '' || (string) ($cat[$id]['gamme'] ?? '') === $gamme);
+    $out = array_values(array_filter(array_map('strval', array_filter($voulus, 'is_scalar')), $choisi));
+    if ($gamme !== '' && $out === []) {
         foreach ($permis ?? array_keys($cat) as $id) {
             if (count($out) >= 2) { break; }
             $id = (string) $id;
             if (!in_array($id, $out, true) && $ok($id)) { $out[] = $id; }
         }
     }
-    return array_slice(array_values(array_unique($out)), 0, 2);
+    return array_slice(array_values(array_unique($out)), 0, SF_CM_AUTRES_MAX);
+}
+
+/* --- La phrase d'une sélection (12/12/2026) ------------------------------------------------------------------------------
+ *
+ * Sam : « un template mise en avant de plusieurs produits avec une phrase qu'on peut choisir (garder la typo), mettre un
+ * texte type dans une text box que le franchisé peut adapter », puis « Coder avec les recos » (maquette consultant_BO
+ * panel/docs/maquettes/posts-phrase-produits) : la phrase de « La sélection » se choisit parmi celles du réseau (réglage
+ * `cm_phrases`, sinon SF_CM_PHRASES_DEFAUT), chacune avec son accroche manuscrite ; le franchisé peut l'adapter, et un
+ * post à phrase changée passe « À valider » par le réseau (comme la phrase d'un événement du plan du mois).
+ */
+
+const SF_CM_AUTRES_MAX = 3;       // les autres produits d'une sélection (quatre produits en tout)
+const SF_CM_PHRASE_MAX = 45;      // deux lignes du titre en Vank
+const SF_CM_PHRASES_MAX = 20;
+/** Les phrases de la maquette : la première est celle d'office (« Notre sélection », l'accroche est alors la gamme). */
+const SF_CM_PHRASES_DEFAUT = [
+    ['id' => 'selection', 'groupe' => 'Toute l’année', 'fr' => 'Notre sélection', 'nl' => 'Onze selectie', 'accrocheFr' => '', 'accrocheNl' => ''],
+    ['id' => 'maison', 'groupe' => 'Toute l’année', 'fr' => 'Chaud et fait maison', 'nl' => 'Warm en huisgemaakt', 'accrocheFr' => 'Aujourd’hui en vitrine', 'accrocheNl' => 'Vandaag in de etalage'],
+    ['id' => 'ontbijt', 'groupe' => 'Toute l’année', 'fr' => 'Un bon petit-déjeuner commence ici', 'nl' => 'Een goed ontbijt begint hier', 'accrocheFr' => 'Chaque matin, tout frais', 'accrocheNl' => 'Elke ochtend vers'],
+    ['id' => 'duo', 'groupe' => 'Toute l’année', 'fr' => 'Notre duo du week-end', 'nl' => 'Ons weekendduo', 'accrocheFr' => 'Ce week-end', 'accrocheNl' => 'Dit weekend'],
+    ['id' => 'four', 'groupe' => 'Toute l’année', 'fr' => 'Tout frais de notre four', 'nl' => 'Vers uit onze oven', 'accrocheFr' => 'Aujourd’hui en vitrine', 'accrocheNl' => 'Vandaag in de etalage'],
+    ['id' => 'buche', 'groupe' => 'Décembre', 'mois' => 12, 'fr' => 'Commandez votre bûche pour les fêtes', 'nl' => 'Bestel nu uw bûche voor de feestdagen', 'accrocheFr' => 'Noël chez L’Atelier', 'accrocheNl' => 'Kerst bij L’Atelier'],
+    ['id' => 'noel', 'groupe' => 'Décembre', 'mois' => 12, 'fr' => 'Noël chez L’Atelier', 'nl' => 'Kerst bij L’Atelier', 'accrocheFr' => 'Joyeuses fêtes', 'accrocheNl' => 'Fijne feestdagen'],
+];
+
+/** Les phrases du réseau pour une langue et un jour (celles d'un mois ne valent que ce mois-là) : [{id, groupe, texte, accroche}]. */
+function sfCmPhrases(string $L, string $jour): array
+{
+    $l = socSetting('cm_phrases');
+    $l = is_array($l) && $l ? $l : SF_CM_PHRASES_DEFAUT;
+    $mois = (int) date('n', (int) (strtotime($jour) ?: time()));
+    $out = [];
+    foreach (array_slice(array_values(array_filter($l, 'is_array')), 0, SF_CM_PHRASES_MAX) as $i => $x) {
+        if (!empty($x['mois']) && (int) $x['mois'] !== $mois) { continue; }
+        $t = sfCmPhraseNette((string) ($x[$L] ?? '') ?: (string) ($x['fr'] ?? ''));
+        if ($t === '' || mb_strlen($t) > SF_CM_PHRASE_MAX) { continue; }
+        $acc = sfCmPhraseNette((string) ($x[$L === 'nl' ? 'accrocheNl' : 'accrocheFr'] ?? ''));
+        $out[] = ['id' => mb_substr((string) ($x['id'] ?? ('p' . $i)), 0, 40), 'groupe' => mb_substr((string) ($x['groupe'] ?? ''), 0, 40), 'texte' => $t, 'accroche' => mb_substr($acc, 0, 60),
+            // à une boutique flamande, la phrase française dessous (la maquette), pour le franchisé qui lit le français
+            'fr' => $L === 'nl' ? mb_substr(sfCmPhraseNette((string) ($x['fr'] ?? '')), 0, 60) : ''];
+    }
+    return $out;
+}
+
+/** Une phrase sur une ligne : espaces réduits, sans caractère de contrôle. */
+function sfCmPhraseNette(string $t): string
+{
+    return trim((string) preg_replace(['/[\x00-\x1F\x7F]+/u', '/\s+/u'], [' ', ' '], $t));
+}
+
+/** Deux phrases égales à la casse et aux espaces près. */
+function sfCmPhraseCle(string $t): string
+{
+    return mb_strtolower(sfCmPhraseNette(str_replace('\'', '’', $t)));
+}
+
+/**
+ * La phrase d'une sélection, relue : [texte, accroche, libre, erreur]. Une phrase du réseau garde son accroche ; celle du
+ * franchisé est libre (le post passe « À valider ») : 45 caractères au plus, ni lien, ni @, ni #, ni chiffre, ni €, ni %
+ * (le prix, la remise et les dates viennent de TF Buddy). Sans phrase : la première du réseau.
+ */
+function sfCmPhrase(mixed $voulu, string $L, string $jour): array
+{
+    $liste = sfCmPhrases($L, $jour);
+    $t = is_string($voulu) ? sfCmPhraseNette($voulu) : '';
+    if ($t === '') {
+        $p = $liste[0] ?? null;
+        return $p !== null ? [$p['texte'], $p['accroche'], false, null] : [SOC_VA_TEXTES[$L]['selection'] ?? 'Notre sélection', '', false, null];
+    }
+    foreach ($liste as $p) { if (sfCmPhraseCle($p['texte']) === sfCmPhraseCle($t)) { return [$p['texte'], $p['accroche'], false, null]; } }
+    if (mb_strlen($t) > SF_CM_PHRASE_MAX) { return [mb_substr($t, 0, SF_CM_PHRASE_MAX), '', true, 'La phrase fait ' . SF_CM_PHRASE_MAX . ' caractères au plus (deux lignes du titre).']; }
+    if (preg_match('#https?://|www\.|@\w|\#\w#iu', $t)) { return [$t, '', true, 'Pas de lien, de compte (@) ni de hashtag dans la phrase.']; }
+    if (preg_match('/[0-9€%]/u', $t)) { return [$t, '', true, 'Pas de prix, de remise ni de date dans la phrase : ils viennent de TF Buddy.']; }
+    return [$t, '', true, null];
+}
+
+/** Le texte d'un post ouvert par la phrase de sa sélection (une ligne à elle) ; déjà en tête, tel quel. */
+function sfCmAvecPhrase(string $texte, string $phrase): string
+{
+    $phrase = sfCmPhraseNette($phrase);
+    if ($phrase === '' || str_starts_with(sfCmPhraseCle($texte), sfCmPhraseCle($phrase))) { return $texte; }
+    return $phrase . "\n" . ltrim($texte);
+}
+
+/* --- Le texte d'une sélection (16/12/2026) -------------------------------------------------------------------------------
+ *
+ * Sam : « Coder A avec les recos » (maquette consultant_BO panel/docs/maquettes/posts-texte-selection) : le texte d'un post
+ * « La sélection » cite tous ses produits, une ligne chacun, son prix au bout quand « Prix » est allumé ; les noms sont
+ * ceux de TF Buddy, tels quels. Le réseau réécrit ce texte au Marketing comme les autres (`textSelection`,
+ * `textSelectionNl` du modèle) ; sans lui, celui de la maquette. La phrase de la sélection l'ouvre toujours (sfCmAvecPhrase).
+ * Le même pour l'aperçu (sfCmNormaliser) et pour la publication (sfPostCreer).
+ */
+const SF_CM_TEXTE_SELECTION = [
+    'fr' => "Aujourd’hui en vitrine chez L’Atelier By {ville} :\n{liste}\nOuvert {horaires}.",
+    'nl' => "Vandaag in de etalage bij L’Atelier By {ville}:\n{liste}\nOpen {horaires}.",
+];
+
+/** Le texte de sélection d'un modèle dans une langue : celui du réseau s'il en a un, sinon celui de la maquette. */
+function sfCmModeleSelection(array $tpl, string $L): string
+{
+    $t = trim((string) ($tpl[$L === 'nl' ? 'textSelectionNl' : 'textSelection'] ?? ''));
+    return $t !== '' ? $t : SF_CM_TEXTE_SELECTION[$L === 'nl' ? 'nl' : 'fr'];
+}
+
+/**
+ * Le texte d'une sélection : `$produits` du catalogue, le produit du post d'abord. Une ligne par produit, « – nom : prix € »
+ * (« – naam: prijs € » en néerlandais), le nom seul sans prix. `{liste}` absente du texte du réseau : la liste à la fin.
+ * Les autres variables ({produit}, {prix}…) et celles de la boutique ({ville}, {horaires}) restent celles d'un modèle.
+ */
+function sfCmTexteSelection(array $tpl, array $produits, bool $sansPrix, string $L, array $vars): string
+{
+    $lignes = [];
+    foreach ($produits as $p) {
+        $nom = trim((string) ($L === 'nl' && ($p['nameNl'] ?? '') !== '' ? $p['nameNl'] : ($p['name'] ?? '')));
+        if ($nom === '') { continue; }
+        $prix = $sansPrix ? '' : trim((string) ($p['price'] ?? ''));
+        $lignes[] = '– ' . $nom . ($prix !== '' ? ($L === 'nl' ? ': ' : ' : ') . $prix . ' €' : '');
+    }
+    $t = sfCmModeleSelection($tpl, $L);
+    if (!str_contains($t, '{liste}')) { $t = rtrim($t) . "\n{liste}"; }
+    $t = sfRemplir($sansPrix ? sfSansPrix($t) : $t, $vars);
+    return str_replace('{liste}', implode("\n", $lignes), $t);
 }
 
 /** Les modèles de brief du réseau (réglage `cm_briefs`, réglé au Marketing ; sinon ceux de la maquette), relus. */

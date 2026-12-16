@@ -21,6 +21,7 @@ function tr_outils_envoyes(string $role): array {
     if ($role === 'boutique') return tr_outils('boutique');   // le community manager des boutiques (src/boutiques.php)
     if ($role === 'btq_affiche') return tr_btqa_outils();     // ses affiches (src/affiches_boutique.php) : ses cinq outils, rien d'autre
     if ($role === TR_BTQA_POST_ROLE) return tr_btqa_post_outils();   // le post d'une affiche (même fichier) : ses cinq outils
+    if ($role === TR_BTQN_ROLE) return tr_btqn_outils();     // le message d'un magasin (src/annonces_boutique.php) : son seul outil
     return tr_outils_permis($role === 'formateur' ? tr_outils('formateur') : array_merge(tr_outils($role), tr_outils_serveur()));
 }
 
@@ -331,7 +332,7 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
         $corps = tr_corps($conv, $role, $msgs, $ctx['effort'] ?? null);
         $dernierBattement = time();
         $dir = $ctx['direct'] ?? null; $ecrit = false;   // « En direct » au back office (src/direct.php)
-        tr_direct_maj($dir, ['etape_nom' => in_array($role, ['boutique', 'btq_affiche', TR_BTQA_POST_ROLE], true) ? 'Claude' : 'Claude réfléchit', 'maintenant' => 'Claude réfléchit', 'detail' => '', 'tour' => $i + 1, 'max' => $max]);
+        tr_direct_maj($dir, ['etape_nom' => in_array($role, ['boutique', 'btq_affiche', TR_BTQA_POST_ROLE, TR_BTQN_ROLE], true) ? 'Claude' : 'Claude réfléchit', 'maintenant' => 'Claude réfléchit', 'detail' => '', 'tour' => $i + 1, 'max' => $max]);
         try {
             $msg = tr_claude_flux($corps, function (string $t, stdClass $e) use ($emit, &$res, $ctx, &$dernierBattement, $dir, &$ecrit) {
                 if ($dir && !$ecrit && $t === 'content_block_start' && in_array($e->content_block->type ?? '', ['text', 'tool_use'], true)) {

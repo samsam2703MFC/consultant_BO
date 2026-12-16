@@ -101,6 +101,37 @@ final class Tfb
         throw new TfbError('GET ' . $path . ' → 401', 401);
     }
 
+    /**
+     * Plusieurs GET authentifiés, $parallele à la fois (12/12/2026 : les fiches des promotions, lues à chaque fois) :
+     * [chemin => JSON décodé, ou null si illisible]. Un 401 renouvelle le jeton et relit ce chemin seul (get).
+     */
+    public static function getPlusieurs(array $chemins, string $realm = 'admin', int $parallele = 8): array
+    {
+        $out = [];
+        if (self::$transport || !function_exists('curl_multi_init')) {
+            foreach ($chemins as $c) { try { $out[$c] = self::get($c, $realm); } catch (Throwable $e) { $out[$c] = null; } }
+            return $out;
+        }
+        $h = ['Accept: application/json', 'Authorization: Bearer ' . self::jeton($realm)];
+        foreach (array_chunk(array_values($chemins), max(1, $parallele)) as $lot) {
+            $mh = curl_multi_init(); $chs = [];
+            foreach ($lot as $c) {
+                $ch = curl_init(self::base() . '/' . ltrim($c, '/'));
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => $h]);
+                curl_multi_add_handle($mh, $ch); $chs[$c] = $ch;
+            }
+            do { $st = curl_multi_exec($mh, $actifs); if ($actifs) { curl_multi_select($mh, 1.0); } } while ($actifs && $st === CURLM_OK);
+            foreach ($chs as $c => $ch) {
+                $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); $b = (string) curl_multi_getcontent($ch);
+                curl_multi_remove_handle($mh, $ch); curl_close($ch);
+                if ($code === 401) { try { $out[$c] = self::get($c, $realm); } catch (Throwable $e) { $out[$c] = null; } continue; }
+                $out[$c] = $code >= 200 && $code < 300 ? json_decode($b, true) : null;
+            }
+            curl_multi_close($mh);
+        }
+        return $out;
+    }
+
     /** Une liste, qu'elle arrive nue ou dans {data: […]} / {items: […]}. */
     public static function liste(mixed $j): array
     {
@@ -194,6 +225,26 @@ function socApiShopNorm(array $s, string $source): array
 
 /* --- catalogue ------------------------------------------------------------------------ */
 
+/**
+ * Un nom lu dans TF Buddy, propre (12/12/2026, Sam : « Nettoyer les noms ») : tabulations, retours à la ligne, espaces
+ * insécables et espaces répétés deviennent un seul espace, sans espace au début ni à la fin. « Sucre & Canelle\t\t\t\t »
+ * se lit « Sucre & Canelle ». Rien d'autre ne change (ni casse, ni accents, ni ponctuation).
+ */
+function socNomTfb(?string $s): string
+{
+    return trim((string) preg_replace('/[\h\v]+/u', ' ', (string) $s));
+}
+
+/** Les noms d'une liste du catalogue rendus propres (aussi ceux d'un cache écrit avant le nettoyage). */
+function socNomsTfb(array $items): array
+{
+    return array_map(static function ($x) {
+        if (!is_array($x)) { return $x; }
+        foreach (['name', 'nameNl'] as $k) { if (isset($x[$k]) && is_string($x[$k])) { $x[$k] = socNomTfb($x[$k]); } }
+        return $x;
+    }, $items);
+}
+
 /** Une illustration du design system d'après la catégorie (l'API ne fournit pas de photo). */
 function socIllus(string $cat, string $nom = ''): string
 {
@@ -223,7 +274,7 @@ function socApiCatalogue(bool $forcer = false): array
 {
     $cache = socSetting('tfb_cache_catalogue');
     // v4 : les produits disent s'ils sont vendus sur le webshop et leur catégorie (liens du webshop) ; un prix nul n'est pas un prix.
-    if (!$forcer && is_array($cache) && ($cache['v'] ?? 1) === 4 && ($cache['le'] ?? 0) > time() - 21600 && !empty($cache['items'])) { return $cache['items']; }
+    if (!$forcer && is_array($cache) && ($cache['v'] ?? 1) === 4 && ($cache['le'] ?? 0) > time() - 21600 && !empty($cache['items'])) { return socNomsTfb($cache['items']); }
     try {
         $shop = (string) (socApiShops()[0]['id'] ?? '');
         if ($shop === '') { throw new TfbError('aucune boutique'); }
@@ -242,8 +293,8 @@ function socApiCatalogue(bool $forcer = false): array
             $cat = (string) ($p['category_name'] ?? '');
             if (empty($p['is_active']) || preg_match('/^B\.?2\.?B/i', $cat)) { continue; }
             $prix = is_numeric($p['portion_price'] ?? null) ? (float) $p['portion_price'] : (is_numeric($p['suggested_sale_price'] ?? null) ? (float) $p['suggested_sale_price'] : null);
-            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'kind' => 'produit', 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => (string) $p['name'],
-                'nameNl' => ($nl[(string) $p['id']] ?? '') ?: (string) $p['name'], 'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '',
+            $items[] = ['id' => 'p' . $p['id'], 'apiId' => (int) $p['id'], 'kind' => 'produit', 'webshop' => !empty($p['webshop_active']), 'categoryId' => (int) ($p['id_category'] ?? 0), 'name' => socNomTfb((string) $p['name']),
+                'nameNl' => socNomTfb(($nl[(string) $p['id']] ?? '') ?: (string) $p['name']), 'price' => $prix !== null && $prix > 0 ? number_format($prix, 2, ',', '') : '',
                 'img' => socIllus($cat, (string) $p['name']), 'gamme' => $cat];
         }
         if (!$items) { throw new TfbError('catalogue vide'); }

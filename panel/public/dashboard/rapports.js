@@ -6,7 +6,8 @@
  *     04/12/2026, bloquant 3) : là où le rapport ne les donne pas, la colonne dit « — » et une ligne dit pourquoi ;
  *   - MOIS : le même résumé pour le mois, en brut seul (le rapport du mois met 10 à 20 s à se lire), les corrections
  *     faites plus tard sur les ventes de ce mois, les factures reportées sur un autre mois (sortantes, entrantes, chacune
- *     son PDF) ; le rapport du mois, ses CSV ;
+ *     son PDF) ; le rapport du mois, ses CSV (celui des ventes, le signe de ses différés remis au serveur ; plus d'ancien
+ *     format, le même document, 16/12/2026) ;
  *   - PÉRIODE : du… au…, le flux de caisse et sa répartition (CSV) ;
  *   - VENTES ET MARGE : du… au…, le résumé (CA HT, coût matière, marge, marge %, le CA au coût inconnu) et les
  *     catégories ; le PDF et le CSV composés depuis les ventes par produit, l'original de TF Buddy à côté (05/12/2026,
@@ -222,9 +223,10 @@
   /* ── Mois ───────────────────────────────────────────────────────────────────────────────────────────────────── */
   function pageMois() {
     const m = st.mois, P = { mois: m }, nom = fM(m);
-    const fic = fichiers('Les rapports de TF Buddy, tels quels. Le flux de caisse du mois s’ajoute à ceux du panel.',
-      btnF('mois-pdf', P, 'Rapport du mois (PDF)', 'Rapport du mois', true) + btnF('mois-csv', P, 'Ventes (CSV)', 'Ventes du mois') + btnF('mois-caisse', P, 'Flux de caisse (CSV)', 'Flux de caisse du mois')
-      + lienF('mois-pdf-ancien', P, 'ancien format', 'Rapport du mois, ancien format'));
+    // Plus d'« ancien format » : TF Buddy y rend le même document que le nouveau ; le CSV des ventes a le signe de ses
+    // différés remis au serveur, d'où « tels quels » retiré (16/12/2026, docs/maquettes/rapport-mois-csv).
+    const fic = fichiers('Les rapports de TF Buddy. Le flux de caisse du mois s’ajoute à ceux du panel.',
+      btnF('mois-pdf', P, 'Rapport du mois (PDF)', 'Rapport du mois', true) + btnF('mois-csv', P, 'Ventes (CSV)', 'Ventes du mois') + btnF('mois-caisse', P, 'Flux de caisse (CSV)', 'Flux de caisse du mois'));
     const [D, vide] = pret('m|' + m, 'le résumé du mois');
     if (!D) { return tete(choixMois('mois', m)) + fic + vide; }
     const C = D.corrections;

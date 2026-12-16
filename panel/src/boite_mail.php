@@ -42,6 +42,8 @@ declare(strict_types=1);
  *   GET|POST /dashboard/boite/automatisations, POST …/automatisations/essai   Paramètres › Mails et automatisations
  *        (src/franchise/automatisations.php : le rappel la veille du retrait, par e-mail et SMS)
  *   POST /dashboard/boite/equipe {shop, action, nom, adresse, id}   l'équipe qui reçoit les fiches des promotions (17/11/2026)
+ *   GET|POST /dashboard/boite/export-ventes, POST …/export-ventes/essai, GET …/export-ventes/fichier   l'export des ventes
+ *        du jour au franchisé, chaque matin en Excel (src/export_ventes.php, 16/12/2026)
  *   GET|POST /dashboard/boite/offres-suivi, GET …/offres-suivi/fil   le Spécialiste vente de Troop dans Vendre › Offres
  *        (src/offres_agent.php, 04/12/2026 : l'envoi des offres, les relances par SMS et e-mail, les réponses préparées)
  *   GET|POST /dashboard/boite/rappels-suivi, GET …/rappels-suivi/fil  le Directeur financier de Troop dans Factures
@@ -53,6 +55,7 @@ require_once __DIR__ . '/automatisations.php';
 require_once __DIR__ . '/boite_ia.php';         // les modes IA : briefing, pilote automatique, radar (21/11/2026)   // Paramètres › Mails et automatisations (16/11/2026) : ses routes sont celles de la boîte
 require_once __DIR__ . '/offres_agent.php';     // le Spécialiste vente de Troop dans Vendre › Offres : envoi, relances, réponses (04/12/2026)
 require_once __DIR__ . '/rappels_agent.php';    // le Directeur financier de Troop dans Factures : les rappels des factures échues (09/12/2026)
+require_once __DIR__ . '/export_ventes.php';    // l'export des ventes du jour, chaque matin en Excel, au franchisé (16/12/2026)
 
 const BM_PREFIXE = '/dashboard/boite';
 const BM_IMAP_OVH = 'ssl0.ovh.net:993:ssl';
@@ -220,6 +223,9 @@ function bmRoute(string $method, string $path): ?array
         if ($sous === '/automatisations') { return $method === 'POST' ? amEcrire($shop, $c, $b) : amLire($shop, $c); }
         if ($method === 'POST' && $sous === '/automatisations/essai') { return amEssai($shop, $c, $b); }
         if ($method === 'POST' && $sous === '/equipe') { return amEquipeEcrire($shop, $c, $b); }
+        if ($sous === '/export-ventes') { return $method === 'POST' ? evjEcrire($shop, $c, $b) : evjLireEcran($shop, $c); }
+        if ($method === 'POST' && $sous === '/export-ventes/essai') { return evjEssai($shop, $c, $b); }
+        if ($method === 'GET' && $sous === '/export-ventes/fichier') { return evjFichierRoute($shop, $c); }
         if (str_starts_with($sous, '/offres-suivi') && ($r = oaRoute($method, $sous, $shop, $c, $b)) !== null) { return $r; }
         if (str_starts_with($sous, '/rappels-suivi') && ($r = rpRoute($method, $sous, $shop, $c, $b)) !== null) { return $r; }
     } catch (BmRefus $e) {
@@ -668,6 +674,9 @@ function bmEnvoyer(string $shop, array $c, array $a, array $cc, string $objet, s
     if (!empty($opts['offre'])) {
         [$o, $code, $err] = ocMienne((int) $shop, (int) $opts['offre']);
         if ($o === null) { throw new RuntimeException('l’offre n° ' . (int) $opts['offre'] . ' ne se lit pas (' . $err . ')'); }
+        // Le PDF d'une offre qui attend l'accord du siège ne part pas (12/12/2026, src/offres_plafond.php) : la même garde
+        // que le PDF du dashboard et « Envoyer » de Troop.
+        if (function_exists('oplGarde') && ($g = oplGarde((int) $shop, $o)) !== null) { throw new OplOffreBloquee($g[1]); }
         $r = ErpApi::brut('/offers/' . (int) $opts['offre'] . '/document?lang=' . (in_array($opts['langue'] ?? 'fr', ['fr', 'nl', 'en'], true) ? ($opts['langue'] ?? 'fr') : 'fr'));
         if ($r['code'] !== 200 || !str_starts_with((string) $r['corps'], '%PDF')) { throw new RuntimeException('TF Buddy ne rend pas le PDF de l’offre n° ' . (int) $opts['offre'] . ' (il faut un client et au moins un produit)'); }
         $pieces[] = ['nom' => 'Offre n° ' . (int) $opts['offre'] . '.pdf', 'type' => 'application/pdf', 'contenu' => (string) $r['corps']];
@@ -714,7 +723,11 @@ function bmEnvoyerRoute(string $shop, array $c, array $b): array
         'coffre' => array_slice(array_map('intval', (array) ($b['coffre'] ?? [])), 0, 5)];
     if (is_array($b['reponse'] ?? null) && (int) ($b['reponse']['uid'] ?? 0) > 0) { $opts['reponse'] = $b['reponse']; }
     if (is_array($b['transfert'] ?? null) && (int) ($b['transfert']['uid'] ?? 0) > 0) { $opts['transfert'] = $b['transfert']; }
-    [$mid, $avert] = bmEnvoyer($shop, $c, $a, $cc, $objet, $texte, $opts);
+    try {
+        [$mid, $avert] = bmEnvoyer($shop, $c, $a, $cc, $objet, $texte, $opts);
+    } catch (OplOffreBloquee $e) {
+        return bmErreur(409, $e->getMessage());
+    }
     return ['ok' => true, 'messageId' => $mid, 'avertissement' => $avert];
 }
 
@@ -847,7 +860,7 @@ function bmCron(): array
         try { $rapport['pilote:' . $shop] = bmPiloteTourner($shop, $c); }
         catch (Throwable $e) { $rapport['pilote:' . $shop] = 'erreur : ' . $e->getMessage(); }
     }
-    // Les automatisations du magasin (Paramètres › Mails et automatisations) : le rappel la veille du retrait.
+    // Les automatisations du magasin (Paramètres › Mails et automatisations) : le rappel la veille du retrait, l'export des ventes du jour.
     try { $rapport['automatisations'] = amCron(); } catch (Throwable $e) { $rapport['automatisations'] = 'erreur : ' . $e->getMessage(); }
     // Le Spécialiste vente dans Vendre › Offres (src/offres_agent.php) : chaque magasin qui l'a allumé.
     try { $rapport['offres-suivi'] = oaCron(); } catch (Throwable $e) { $rapport['offres-suivi'] = 'erreur : ' . $e->getMessage(); }

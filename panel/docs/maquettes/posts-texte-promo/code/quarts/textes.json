@@ -1,0 +1,12 @@
+{
+    "corbais": {
+        "langue": "fr",
+        "pastille": "4/4 + 1/4",
+        "texte": "4/4 + 1/4 sur Frangipane & Poire chez L’Atelier By Corbais !\n1 tarte entière achetée = 1 quart offert (Tartes – Ø 28 cm).\nOffre valable dans toutes les boutiques."
+    },
+    "halle": {
+        "langue": "nl",
+        "pastille": "4/4 + 1/4",
+        "texte": "4/4 + 1/4 op Frangipane & Peer bij L’Atelier By Halle!\n1 hele taart gekocht = 1 kwart gratis (Tartes – Ø 28 cm).\nAanbod geldig in alle winkels."
+    }
+}

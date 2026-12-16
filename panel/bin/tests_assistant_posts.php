@@ -172,10 +172,10 @@ verifie('le journal du cockpit dit le magasin, l’agent et ce qui est parti (le
     && !str_contains($JOURNAL[0], $d(7)), json_encode($JOURNAL));
 [$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => []]);
 [$c2] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => [$lot[1], ['jour' => '2026-02-31', 'modele' => 'fp-produit']]]);
-[$c3] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => array_map(static fn ($n) => ['jour' => $d($n), 'modele' => 'fp-produit'], range(0, 9))]);
+[$c3] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => array_map(static fn ($n) => ['jour' => $d($n), 'modele' => 'fp-produit'], range(0, 12))]);
 [$c4] = route('wr_assistant_posts_programmer', ['shop' => 0, 'propositions' => $lot]);
 [$c5] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => 'tout']);
-verifie('un lot vide, une proposition illisible (rien ne part, même les autres), plus de neuf, sans magasin : 422', $code === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && $c5 === 422 && $APPELS === [], json_encode([$code, $c2, $c3, $c4, $c5]));
+verifie('un lot vide, une proposition illisible (rien ne part, même les autres), plus de douze (le plan du mois, 12/12/2026), sans magasin : 422', $code === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && $c5 === 422 && $APPELS === [], json_encode([$code, $c2, $c3, $c4, $c5]));
 $JOURNAL = [];
 $REPONSE = static fn () => [0, null, '', true];
 [$code, $r] = route('wr_assistant_posts_programmer', ['shop' => 4, 'propositions' => $lot]);
@@ -211,6 +211,17 @@ verifie('les produits : la demande au Marketing pour le magasin de la requête ;
     $code === 200 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/produits?shop=4' && $APPELS[0]['methode'] === 'GET' && count($r['sources']) === 1
     && $r['sources'][0]['type'] === 'gamme' && array_column($r['sources'][0]['produits'], 'id') === ['p1', 'p2'] && $r['sources'][0]['produits'][0]['photo'] === 'https://r2.test/p1.jpg'
     && $r['sources'][0]['produits'][1]['photo'] === null && !isset($r['sources'][0]['produits'][0]['img']) && array_column($r['fonds'], 'id') === ['creme'], json_encode($r));
+verifie('les produits d’un Marketing d’avant : aucune phrase, 45 caractères, deux autres produits', $r['phrases'] === [] && $r['phraseMax'] === 45 && $r['autresMax'] === 2, json_encode($r));
+$APPELS = [];
+$REPONSE = static fn () => [200, ['sources' => [], 'phrases' => [['id' => 'maison', 'groupe' => 'g', 'texte' => "Chaud et\nfait maison", 'accroche' => 'Aujourd’hui en vitrine', 'x' => 1],
+    ['id' => 'vide', 'texte' => '  '], 'cassé'], 'phraseMax' => 45, 'autresMax' => 3], '', true];
+[, $rph] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('les phrases de « La sélection » passent, chacune sur une ligne ; une phrase vide ou illisible écartée ; trois autres produits',
+    $rph['phrases'] === [['id' => 'maison', 'groupe' => 'g', 'texte' => 'Chaud et fait maison', 'accroche' => 'Aujourd’hui en vitrine']] && $rph['autresMax'] === 3, json_encode($rph));
+$vph = agpVue(['modele' => 'fp-produit', 'mise' => 'selection', 'phraseSelection' => "<b>x</b>\n" . str_repeat('a', 80), 'accrocheSelection' => 7, 'phraseLibre' => 'oui']);
+verifie('la vue d’une sélection : la phrase bornée, une accroche illisible nulle, « libre » vrai seulement s’il l’est',
+    mb_strlen($vph['phraseSelection']) === 60 && $vph['accrocheSelection'] === null && $vph['phraseLibre'] === false, json_encode($vph));
+$APPELS = [];
 [$c1] = route('ep_assistant_posts_produits', [], ['shop' => 'x']);
 verifie('les produits sans magasin lisible : 422', $c1 === 422 && $APPELS === []);
 $img = 'data:image/jpeg;base64,QUJD';
@@ -224,6 +235,60 @@ verifie('l’écran reçoit les posts prêts (fond, clé, source, aperçu) sans 
     && $r['prets'][0]['cle'] === 'fp-produit|p1|ruby' && $r['prets'][0]['image'] === $img && !isset($r['prets'][0]['interne']) && $r['reste'] === 5, json_encode($r));
 [$c1, $x1] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => []]);
 verifie('aucun produit coché : 422, rien ne part', $c1 === 422 && $APPELS === [], json_encode($x1));
+
+echo "Un autre produit : le webshop du magasin, les meilleures ventes, le chat (12/12/2026)\n";
+$REPONSE = static fn () => [200, ['sources' => [
+    ['id' => 'g-8', 'type' => 'gamme', 'titre' => 'Noël', 'produits' => [['id' => 'p1', 'nom' => 'Bûche Chocolat', 'prix' => '24,90']]],
+    ['id' => 'w-1a2b', 'type' => 'webshop', 'titre' => 'Viennoiserie', 'nombre' => 21, 'produits' => [['id' => 'p2', 'nom' => 'Croissant', 'rang' => 1], ['id' => 'p3', 'nom' => 'Couque au Beurre', 'rang' => 3],
+        ['id' => 'p4', 'nom' => 'Couque à la Crème', 'rang' => 5], ['id' => 'p5', 'nom' => 'Mini croissants', 'rang' => 'x']]],
+    ['id' => 'w-9f', 'type' => 'webshop', 'titre' => 'Boulangerie', 'nombre' => 26, 'produits' => [['id' => 'p6', 'nom' => 'Pain Demi-Gris', 'rang' => 2], ['id' => 'p7', 'nom' => 'Pain blanc', 'rang' => 4],
+        ['id' => 'p8', 'nom' => 'Pain de seigle', 'rang' => 6], ['id' => 'p9', 'nom' => 'Pain aux noix', 'rang' => 7]]]],
+    'meilleures' => ['p2', 'p6', 'p-inconnu', 'p3'], 'lus' => [], 'fonds' => [], 'variationsMax' => 3, 'pretsMax' => 12], '', true];
+[$code, $rw] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('les catégories du webshop passent (type webshop, nombre, rang de vente) ; les meilleures ventes, seulement des produits connus',
+    $code === 200 && array_column($rw['sources'], 'type') === ['gamme', 'webshop', 'webshop'] && $rw['sources'][1]['nombre'] === 21 && $rw['sources'][1]['produits'][0]['rang'] === 1
+    && $rw['sources'][1]['produits'][3]['rang'] === null && $rw['meilleures'] === ['p2', 'p6', 'p3'] && !isset($rw['sources'][0]['nombre']), json_encode($rw, JSON_UNESCAPED_UNICODE));
+$REPONSE = static fn () => [200, ['prets' => [], 'reste' => 0], '', true];
+[$code] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => [], 'gammes' => ['w-1a2b', 'w-1a2b', '<x>', 'w-2', 'w-3', 'w-4'], 'mises' => ['gamme']]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('toute une catégorie : sans produit coché, les catégories partent (lisibles, une fois, trois au plus)', $code === 200 && $c['produits'] === [] && $c['gammes'] === ['w-1a2b', 'w-2', 'w-3'], json_encode($c));
+$cp = agpComprendre($rw, ['les croissants', 'les couques', 'le pain', 'boulangerie', 'bûches', 'pizza', '  ']);
+$T = array_column($cp['termes'], null, 'terme');
+verifie('le chat : « croissants » = le Croissant (même nom), « couques » = les deux couques, « bûches » = la gamme ; rien d’inventé',
+    array_column($T['les croissants']['produits'], 'id') === ['p2'] && $T['les croissants']['statut'] === 'trouve' && array_column($T['les couques']['produits'], 'id') === ['p3', 'p4']
+    && array_column($T['bûches']['produits'], 'id') === ['p1'] && $cp['ids'] === ['p2', 'p3', 'p4', 'p1'] && $T['pizza']['statut'] === 'introuvable' && count($cp['termes']) === 6, json_encode($cp, JSON_UNESCAPED_UNICODE));
+verifie('le chat : « le pain » (quatre pains) : l’agent demande — les trois plus vendus et « Toute la catégorie Boulangerie » ; le nom d’une catégorie aussi',
+    $T['le pain']['statut'] === 'choix' && array_column($T['le pain']['produits'], 'id') === ['p6', 'p7', 'p8'] && ($T['le pain']['categorie']['id'] ?? '') === 'w-9f' && $T['le pain']['nombre'] === 4
+    && $T['boulangerie']['statut'] === 'choix' && ($T['boulangerie']['categorie']['titre'] ?? '') === 'Boulangerie', json_encode($T['le pain'], JSON_UNESCAPED_UNICODE));
+$rw2 = $rw; $rw2['sources'][1]['produits'][] = ['id' => 'p10', 'nom' => 'Pain au chocolat', 'rang' => 8]; $rw2['sources'][1]['produits'][] = ['id' => 'p11', 'nom' => 'Pain aux raisins', 'rang' => 9];
+$rw2['sources'][2]['produits'] = array_slice($rw2['sources'][2]['produits'], 0, 2);
+$cp2 = agpComprendre($rw2, ['pain']);
+verifie('le chat : « pain » partagé à égalité entre deux catégories (2 et 2) : l’agent demande, sans « Toute la catégorie » (ambigu)',
+    $cp2['termes'][0]['statut'] === 'choix' && $cp2['termes'][0]['categorie'] === null && $cp2['termes'][0]['nombre'] === 4, json_encode($cp2, JSON_UNESCAPED_UNICODE));
+$rw3 = $rw; $rw3['sources'][] = ['id' => 'w-pat', 'type' => 'webshop', 'titre' => 'Pâtisserie', 'nombre' => 2, 'produits' => [['id' => 'p12', 'nom' => 'Cannelloni ricotta', 'rang' => 9], ['id' => 'p13', 'nom' => 'Éclair au café', 'rang' => 10]]];
+$cp3 = agpComprendre($rw3, ['les canelonis', 'croisant', 'vienoiserie', 'pizza', 'pin', 'le pain']);
+$T3 = array_column($cp3['termes'], null, 'terme');
+verifie('le chat : un nom mal orthographié prend le produit proche (« canelonis » → Cannelloni, « croisant » → Croissant), dit `proche`',
+    $T3['les canelonis']['statut'] === 'trouve' && !empty($T3['les canelonis']['proche']) && array_column($T3['les canelonis']['produits'], 'id') === ['p12']
+    && array_column($T3['croisant']['produits'], 'id') === ['p2'] && !empty($T3['croisant']['proche']) && in_array('p12', $cp3['ids'], true), json_encode($cp3, JSON_UNESCAPED_UNICODE));
+verifie('le chat : une catégorie mal orthographiée (« vienoiserie ») : l’agent demande, avec la catégorie ; trop loin ou trop court : introuvable ; le bon nom n’est pas `proche`',
+    $T3['vienoiserie']['statut'] === 'choix' && ($T3['vienoiserie']['categorie']['id'] ?? '') === 'w-1a2b' && !empty($T3['vienoiserie']['proche'])
+    && $T3['pizza']['statut'] === 'introuvable' && $T3['pin']['statut'] === 'introuvable' && empty($T3['le pain']['proche']), json_encode($T3, JSON_UNESCAPED_UNICODE));
+verifie('deux mots proches : lettres doublées, une faute, deux dès 7 lettres ; un mot court doit être le même',
+    agpProche('canneloni', 'cannelloni') && agpProche('eclaire', 'eclair') && agpProche('bagette', 'baguette') && !agpProche('pin', 'pain') && !agpProche('tarte', 'carte ') && !agpProche('pizza', 'pain'));
+$rw4 = $rw3; $rw4['sources'][3]['produits'][] = ['id' => 'p14', 'nom' => 'Damier - 100 g.', 'rang' => null, 'sansPhoto' => true];
+$rw4['sources'][1]['produits'][2]['sansPhoto'] = true;   // la couque à la crème
+$cp4 = agpComprendre($rw4, ['damier', 'les couques', 'croissant']);
+$T4 = array_column($cp4['termes'], null, 'terme');
+verifie('sans photo (12/12/2026) : le damier n’est ni coché ni proposé, le terme le dit ; des deux couques, seule celle qui a une photo est cochée, l’autre est nommée',
+    $T4['damier']['statut'] === 'sansPhoto' && array_column($T4['damier']['produits'], 'nom') === ['Damier - 100 g.'] && $T4['les couques']['statut'] === 'trouve'
+    && array_column($T4['les couques']['produits'], 'id') === ['p3'] && ($T4['les couques']['sansPhoto'] ?? []) === ['Couque à la Crème']
+    && $cp4['ids'] === ['p3', 'p2'] && !in_array('p14', $cp4['ids'], true) && !in_array('p4', $cp4['ids'], true), json_encode($cp4, JSON_UNESCAPED_UNICODE));
+$REPONSE = static fn () => [200, ['sources' => [['id' => 'w-1', 'type' => 'webshop', 'titre' => 'Biscuiterie', 'produits' => [['id' => 'p14', 'nom' => 'Damier', 'sansPhoto' => true], ['id' => 'p15', 'nom' => 'Spéculoos', 'sansPhoto' => 'oui']]]],
+    'meilleures' => [], 'lus' => [], 'fonds' => [], 'variationsMax' => 3, 'pretsMax' => 12], '', true];
+[$code, $rw5] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('le relais passe `sansPhoto` (vrai seulement si le Marketing dit true)', $code === 200 && $rw5['sources'][0]['produits'][0]['sansPhoto'] === true && $rw5['sources'][0]['produits'][1]['sansPhoto'] === false, json_encode($rw5, JSON_UNESCAPED_UNICODE));
+verifie('les mots d’un nom : sans accents, au singulier, sans les petits mots', agpMots('Les Couques à la Crème') === ['couque', 'creme'] && agpMots('des pains') === ['pain']);
 $REPONSE = static fn () => [200, ['proposition' => ['jour' => $d(2), 'modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'cle' => 'fp-remise|p1|noir', 'image' => $img, 'erreurs' => []]], '', true];
 [$code, $r] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-remise', 'produit' => 'p1', 'remise' => 20, 'fond' => 'noir', 'jour' => $d(2),
     'texte' => 'libre', 'visual' => $img, 'fb' => 'oui']]);
@@ -327,10 +392,26 @@ verifie('« Une autre idée » avec le brief : il part, sans lire le calendrier 
     && $c['brief']['but'] === 'vendre' && $c['propositions'][0]['mise'] === 'mot' && $c['propositions'][0]['sansPrix'] === true && $c['propositions'][0]['autres'] === ['p3'], json_encode($c));
 $REPONSE = static fn () => [200, ['resultats' => [], 'programmes' => 0, 'semaines' => []], '', true];
 [$code] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'story', 'sansPrix' => 'oui', 'autres' => 'p2'],
-    ['jour' => $d(3), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'selection', 'sansPrix' => true, 'autres' => ['p2', 'p3', 'p4']]]]);
+    ['jour' => $d(3), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'selection', 'sansPrix' => true, 'autres' => ['p2', 'p3', 'p4', 'p5'],
+        'phraseSelection' => "  Warm en\nhuisgemaakt  "],
+    ['jour' => $d(4), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'selection', 'phraseSelection' => ['x']]]]);
 $c = $APPELS[0]['corps']['propositions'] ?? [];
-verifie('à la programmation : un style inconnu, un « sans prix » qui n’est pas vrai, des autres illisibles ne partent pas ; deux autres produits au plus',
-    !isset($c[0]['mise']) && !isset($c[0]['sansPrix']) && !isset($c[0]['autres']) && $c[1]['mise'] === 'selection' && $c[1]['sansPrix'] === true && $c[1]['autres'] === ['p2', 'p3'], json_encode($c));
+verifie('à la programmation : un style inconnu, un « sans prix » qui n’est pas vrai, des autres illisibles ne partent pas ; trois autres produits au plus (12/12/2026)',
+    !isset($c[0]['mise']) && !isset($c[0]['sansPrix']) && !isset($c[0]['autres']) && $c[1]['mise'] === 'selection' && $c[1]['sansPrix'] === true && $c[1]['autres'] === ['p2', 'p3', 'p4'], json_encode($c));
+verifie('la phrase d’une sélection passe sur une ligne, sans espaces autour ; une phrase qui n’est pas un texte ne part pas',
+    $c[1]['phraseSelection'] === 'Warm en huisgemaakt' && !isset($c[2]['phraseSelection']), json_encode($c));
+
+echo "Le cadeau d'une promotion : deux choix, seulement éteints (12/12/2026)\n";
+$APPELS = [];
+$REPONSE = static fn () => [200, ['posts' => [], 'semaines' => []], '', true];
+[$code] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'modele' => 'fp-produit', 'produit' => 'p1', 'sansCadeau' => 'oui', 'sansPastille' => false],
+    ['jour' => $d(3), 'modele' => 'fp-produit', 'produit' => 'p1', 'sansCadeau' => true, 'sansPastille' => true]]]);
+$c = $APPELS[0]['corps']['propositions'] ?? [];
+verifie('« sans cadeau » et « sans pastille » ne partent que vrais',
+    !isset($c[0]['sansCadeau']) && !isset($c[0]['sansPastille']) && ($c[1]['sansCadeau'] ?? null) === true && ($c[1]['sansPastille'] ?? null) === true, json_encode($c));
+$pr = agpPromo(['id' => 119, 'nom' => 'Cannellonis & Baguette', 'court' => '+1 baguette offerte', 'cadeau' => ['nom' => 'Baguette Tradition', 'phrase' => '+1 baguette offerte pour 2 achetés', 'photo' => true, 'produits' => [9]]]);
+verifie('la promotion passe au navigateur avec son cadeau : le nom, la phrase, s’il a une photo — rien d’autre',
+    $pr['cadeau'] === ['nom' => 'Baguette Tradition', 'phrase' => '+1 baguette offerte pour 2 achetés', 'photo' => true] && agpPromo(['id' => 3])['cadeau'] === null, json_encode($pr));
 
 echo "Les six mises en page et « La gamme » (10/12/2026)\n";
 $REPONSE = static fn () => [200, ['sources' => [['id' => 'g-8', 'type' => 'gamme', 'titre' => 'Noël', 'produits' => [['id' => 'p1', 'nom' => 'Bûche']]]], 'lus' => [], 'fonds' => [],
@@ -394,6 +475,75 @@ $REPONSE = static fn () => [200, ['resultats' => [], 'programmes' => 0, 'semaine
 route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'heure' => '15:30', 'modele' => 'fp-produit', 'produit' => 'p1', 'sansPrix' => true, 'promotion' => 901]]]);
 $c = $APPELS[0]['corps']['propositions'][0] ?? [];
 verifie('programmer : sans prix et le n° de la promotion partent avec le post (le Marketing les relit)', $c['sansPrix'] === true && $c['promotion'] === 901, json_encode($c));
+
+echo "Tout ce qui est lié au produit : les illustrations (12/12/2026)\n";
+$REPONSE = static fn ($u, $m, $c) => [200, ['produit' => 'p1', 'auto' => 'mtk:72', 'mediathequeLue' => true, 'illustrations' => [
+    ['cle' => 'webshop', 'genre' => 'webshop', 'nom' => 'photo du webshop', 'url' => 'https://r2.example/p1.webp'],
+    ['cle' => 'mtk:72', 'genre' => 'mediatheque', 'nom' => 'médiathèque, la vôtre', 'url' => 'https://tfb.example/m72?sig=1', 'detoure' => false],
+    ['cle' => 'mtk:73', 'genre' => 'mediatheque', 'nom' => 'piège', 'url' => 'javascript:alert(1)'],
+    ['cle' => 'https://ailleurs/x.png', 'genre' => 'webshop', 'nom' => 'piège', 'url' => 'https://ailleurs/x.png'],
+    ['cle' => 'dessin', 'genre' => 'dessin', 'nom' => 'dessin du catalogue', 'url' => 'data:image/png;base64,iVBORw0KGgo=', 'detoure' => true]]], '', false];
+[$code, $r] = route('ep_assistant_posts_illustrations', [], ['shop' => '4', 'produit' => 'p1']);
+verifie('illustrations : lues au Marketing pour ce magasin et ce produit (GET) ; seules des clés connues et des images https ou data: reviennent',
+    $code === 200 && ($APPELS[0]['methode'] ?? '') === 'GET' && str_ends_with($APPELS[0]['url'] ?? '', '/integration/franchise/illustrations?shop=4&produit=p1')
+    && array_column($r['illustrations'], 'cle') === ['webshop', 'mtk:72', 'dessin'] && $r['auto'] === 'mtk:72' && $r['mediathequeLue'] === true, json_encode([$APPELS, $r]));
+[$c1] = route('ep_assistant_posts_illustrations', [], ['shop' => '4', 'produit' => '../x']);
+[$c2] = route('ep_assistant_posts_illustrations', [], ['shop' => 'x', 'produit' => 'p1']);
+verifie('illustrations : un produit illisible ou sans magasin : 422, rien ne part', $c1 === 422 && $c2 === 422 && $APPELS === []);
+$REPONSE = static fn ($u, $m, $c) => [200, ['prets' => [['modele' => 'fp-produit', 'produit' => 'p1', 'cle' => 'k', 'illus' => 'mtk:71'], ['modele' => 'fp-produit', 'produit' => 'p1', 'cle' => 'k2', 'illus' => 'https://x']]], '', false];
+[$code, $r] = route('wr_assistant_posts_prets', ['shop' => '4', 'produits' => ['p1'], 'illus' => ['p1' => 'mtk:71', 'p2' => 'dessin', 'p3' => 'https://ailleurs/x.png']]);
+verifie('illustrations : le choix part avec les posts prêts, pour un produit coché seulement, une clé seulement ; il revient sur chaque post',
+    $code === 200 && ($APPELS[0]['corps']['illus'] ?? null) === ['p1' => 'mtk:71'] && $r['prets'][0]['illus'] === 'mtk:71' && $r['prets'][1]['illus'] === null, json_encode([$APPELS[0]['corps'] ?? null, $r]));
+$REPONSE = static fn ($u, $m, $c) => [200, ['proposition' => ['modele' => 'fp-produit', 'produit' => 'p1', 'illus' => 'dessin']], '', false];
+[$code, $r] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-produit', 'produit' => 'p1', 'illus' => 'dessin']]);
+[$code2] = route('wr_assistant_posts_apercu', ['shop' => '4', 'proposition' => ['modele' => 'fp-produit', 'produit' => 'p1', 'illus' => 'https://ailleurs/x.png']]);
+verifie('illustrations : un aperçu porte sa clé ; une adresse à la place ne part pas', $code === 200 && $r['proposition']['illus'] === 'dessin' && !array_key_exists('illus', $APPELS[0]['corps']['proposition'] ?? []),
+    json_encode($APPELS));
+verifie('illustrations : la route est branchée', str_contains((string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php'), "'/assistant/magasin/posts/illustrations'"));
+
+echo "Les promotions en cours, leurs créneaux, les posts du mois (12/12/2026)\n";
+$pc = agpPromo(['id' => 23, 'nom' => 'Pistolekes', 'creneaux' => [['jours' => [6, 7], 'de' => '06:00', 'a' => '18:00'], ['jours' => [9], 'de' => '06:00', 'a' => '18:00'], ['jours' => [1], 'de' => '6h', 'a' => '18:00']],
+    'jours' => [6, 7, 'x', 8], 'quand' => 'elke zaterdag en zondag, van 6 tot 18 u']);
+verifie('une promotion porte ses créneaux lisibles seulement, ses jours (1 à 7) et ses mots ; sans créneau : tous les jours',
+    $pc['creneaux'] === [['jours' => [6, 7], 'de' => '06:00', 'a' => '18:00']] && $pc['jours'] === [6, 7] && $pc['quand'] === 'elke zaterdag en zondag, van 6 tot 18 u'
+    && agpPromo(['id' => 119])['jours'] === [1, 2, 3, 4, 5, 6, 7] && agpPromo(['id' => 119])['creneaux'] === [], json_encode($pc));
+$ev = agpEvenement(['quoi' => 'Portes ouvertes', 'jour' => '2026-12-19', 'de' => '10:00', 'a' => '25:00', 'phrase' => 'Dégustation', 'url' => 'x']);
+verifie('un événement : ses cinq champs, une heure illisible retirée ; sans quoi ou sans jour : rien',
+    $ev === ['quoi' => 'Portes ouvertes', 'jour' => '2026-12-19', 'de' => '10:00', 'a' => null, 'phrase' => 'Dégustation']
+    && agpEvenement(['jour' => '2026-12-19']) === null && agpEvenement(['quoi' => 'X', 'jour' => '2026-02-31']) === null && agpEvenement('x') === null, json_encode($ev));
+$bm = agpBriefMois(['produits' => ['p1', 'p1', '../x', 'p2'], 'choisir' => 'oui', 'promos' => [23, 23, -1, '9', 119, 1, 2, 3, 4, 5], 'rdv' => ['jour' => 4, 'promo' => 119, 'produit' => 'p3'],
+    'evenement' => ['quoi' => 'Portes ouvertes', 'jour' => '2026-12-19'], 'total' => 40, 'prix' => false, 'texte' => 'libre', 'shop' => 9]);
+verifie('le brief du mois relu : produits lisibles une fois, promotions (n° > 0, six au plus), rendez-vous d’un jour 1 à 7, 12 posts au plus, rien d’autre',
+    $bm['produits'] === ['p1', 'p2'] && $bm['choisir'] === false && $bm['promos'] === [23, 119, 1, 2, 3, 4] && $bm['rdv'] === ['jour' => 4, 'promo' => 119, 'produit' => 'p3']
+    && $bm['evenement']['quoi'] === 'Portes ouvertes' && $bm['total'] === 12 && $bm['prix'] === false
+    && array_keys($bm) === ['produits', 'choisir', 'promos', 'rdv', 'evenement', 'total', 'prix'], json_encode($bm));
+$b0 = agpBriefMois(['rdv' => ['jour' => 8], 'total' => 0]);
+verifie('un rendez-vous hors de la semaine et pas d’événement : retirés ; au moins un post', !array_key_exists('rdv', $b0) && !array_key_exists('evenement', $b0) && $b0['total'] === 1, json_encode($b0));
+$moisRep = ['debut' => $d(0), 'fin' => $d(27), 'calendrier' => [['jour' => $d(0), 'ouvert' => true, 'prevus' => 1], ['jour' => $d(6), 'ouvert' => false, 'raison' => 'Fermé le dimanche'], ['jour' => 'x']],
+    'semaines' => [['lundi' => $d(0), 'quota' => 3, 'places' => 2, 'posts' => 2]], 'demande' => 8, 'places' => 9,
+    'propositions' => [['jour' => $d(5), 'modele' => 'fp-evenement-cm', 'genre' => 'evenement', 'libelle' => 'Portes ouvertes', 'evenement' => ['quoi' => 'Portes ouvertes', 'jour' => $d(5)], 'secret' => 'x'],
+        ['jour' => $d(3), 'modele' => 'fp-offre', 'genre' => 'rdv', 'libelle' => 'Chaque jeudi', 'promotion' => 119], ['jour' => $d(1), 'modele' => 'fp-produit', 'genre' => 'produit']],
+    'notes' => ['Le dimanche est fermé.', 42], 'produits' => [['id' => 'p1', 'nom' => 'Brioche'], ['nom' => 'sans id']]];
+$REPONSE = static fn () => [200, $moisRep, '', true];
+[$code, $r] = route('wr_assistant_posts_mois', ['shop' => '4', 'brief' => ['total' => 8, 'texte' => 'libre'], 'apercu' => false]);
+$c = $APPELS[0]['corps'] ?? [];
+verifie('le plan du mois part au Marketing pour le magasin de la requête, le brief relu, sans aperçu : attente courte',
+    $code === 200 && count($APPELS) === 1 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/mois' && $APPELS[0]['methode'] === 'POST'
+    && $c['shop'] === '4' && $c['apercu'] === false && !array_key_exists('texte', $c['brief']) && $c['brief']['total'] === 8 && $APPELS[0]['delai'] === 60, json_encode($APPELS[0] ?? null));
+verifie('l’écran reçoit le calendrier lisible, les semaines, la structure comptée au cockpit, les notes et les produits ; rien d’autre d’une proposition',
+    count($r['calendrier']) === 2 && $r['calendrier'][1]['ouvert'] === false && $r['calendrier'][1]['raison'] === 'Fermé le dimanche'
+    && $r['semaines'] === [['lundi' => $d(0), 'quota' => 3, 'places' => 2, 'posts' => 2]] && $r['max'] === 12 && $r['demande'] === 8 && $r['places'] === 9
+    && $r['structure'] === ['total' => 3, 'evenement' => 1, 'rdv' => 1, 'promotion' => 0, 'produit' => 1]
+    && $r['propositions'][0]['genre'] === 'evenement' && $r['propositions'][0]['libelle'] === 'Portes ouvertes' && !array_key_exists('secret', $r['propositions'][0])
+    && $r['notes'] === ['Le dimanche est fermé.'] && $r['produits'] === [['id' => 'p1', 'nom' => 'Brioche']], json_encode($r, JSON_UNESCAPED_UNICODE));
+route('wr_assistant_posts_mois', ['shop' => 4, 'brief' => []]);
+verifie('avec les visuels : l’attente longue (150 s)', ($APPELS[0]['delai'] ?? 0) === 150 && ($APPELS[0]['corps']['apercu'] ?? null) === true);
+$REPONSE = static fn () => [404, ['error' => 'Route inconnue'], '', true];
+[$c1] = route('wr_assistant_posts_mois', ['shop' => 4, 'brief' => []]);
+[$c2] = route('wr_assistant_posts_mois', ['shop' => 0, 'brief' => []]);
+verifie('un Marketing sans la route : son refus (404, l’écran dit « mise à jour à déployer ») ; sans magasin : 422, rien ne part', $c1 === 404 && $c2 === 422 && $APPELS === []);
+verifie('la route du mois est branchée', str_contains((string) file_get_contents(__DIR__ . '/../../shared/public/api/index.php'), "'/assistant/magasin/posts/mois'"));
+verifie('un post d’événement repart avec son événement (AGP_CHAMPS) ; jamais de texte libre', in_array('evenement', AGP_CHAMPS, true) && !in_array('texte', AGP_CHAMPS, true));
 
 echo "Rien n’est gardé au cockpit\n";
 $src = (string) file_get_contents(__DIR__ . '/../src/assistant_posts.php');

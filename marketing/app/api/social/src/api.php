@@ -25,6 +25,8 @@ require_once __DIR__ . '/darkposts.php';
 require_once __DIR__ . '/franchise.php';
 require_once __DIR__ . '/assistant.php';
 require_once __DIR__ . '/agentboutique.php';
+require_once __DIR__ . '/agentmois.php';
+require_once __DIR__ . '/agentannonce.php';
 require_once __DIR__ . '/auditgoogle.php';
 require_once __DIR__ . '/metacampagnes.php';
 require_once __DIR__ . '/calendriers.php';

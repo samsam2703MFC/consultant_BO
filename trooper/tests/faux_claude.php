@@ -141,6 +141,29 @@ if (str_contains($sys, 'Tu es le Formateur')) {
     }
     $texte("Je n'ai rien trouvé là-dessus dans le Manuel.\n[[choix: Une vidéo | Le Manuel]]"); $fin('end_turn'); exit;
 }
+// Le message d'un magasin (16/12/2026, src/annonces_boutique.php) : la galette et ses dégustations. Sans choix, les
+// dégustations sont « à choisir » et les textes vides ; avec le choix, le texte complet (nl et fr). MARQUEUR_PRIX dans le
+// message : le premier texte annonce « −30 % » (pas dans les faits : le serveur le refuse, Troop corrige). « La charte du
+// réseau a relu » : le texte réécrit dit « RÉÉCRIT ».
+if (str_contains($sys, "l'écrivain du MESSAGE DU MAGASIN")) {
+    $demandes = [];
+    foreach ($msgs as $m) if ($m['role'] === 'user') foreach ((array) $m['content'] as $b) if (($b['type'] ?? '') === 'text') $demandes[] = (string) $b['text'];
+    $tous = implode("\n", $demandes);
+    $der = (string) end($demandes);
+    $choisi = preg_match('/- a2 : « ([^»]+) »/u', $tous, $mc) ? trim($mc[1]) : null;
+    $nl = (bool) preg_match('/Langues de la Page : [^.]*nl/u', $tous);
+    $aff = [['dit' => 'Une promotion de précommande sur la galette', 'statut' => 'ok', 'source' => 'TF Buddy, promotion n° 85 : −5,00 € sur la Galette Frangipane, jusqu\'au 20/12'],
+        $choisi === null ? ['dit' => 'Les dégustations en magasin', 'statut' => 'choisir', 'source' => 'dit par le magasin', 'options' => ['Chaque samedi et dimanche de décembre', 'Tous les jours de décembre', 'Sans les dégustations']]
+            : ['dit' => 'Les dégustations en magasin', 'statut' => 'magasin', 'source' => 'dit par le magasin : « ' . $choisi . ' »']];
+    $fr = 'La galette des rois arrive ! Précommandez votre Galette Frangipane avant le 20 décembre : 19,90 € au lieu de 24,90 €. Envie de goûter ? Passez nous voir, dégustation chez nous ' . mb_strtolower((string) $choisi) . '. 👑';
+    if (str_contains($tous, 'MARQUEUR_PRIX') && !str_contains($der, 'Le serveur refuse')) $fr = 'Galette à −30 % chez nous ! 👑';
+    if (str_contains($tous, 'La charte du réseau a relu')) $fr = 'RÉÉCRIT ' . $fr;
+    $textes = $choisi === null ? [] : ['fr' => $fr] + ($nl ? ['nl' => 'De driekoningentaart komt eraan! Bestel uw Frangipane vóór 20 december: € 19,90 in plaats van € 24,90. Proeven? Kom gerust langs. 👑'] : []);
+    $outil('rendre_annonce', ['phrase' => $choisi === null ? 'La précommande, c\'est bon. Pour les dégustations, j\'écris lequel ?' : 'Voilà ton post.',
+        'affirmations' => $aff, 'titre' => 'La galette des rois arrive', 'bandeau' => $choisi === null ? '' : 'Précommande jusqu\'au 20/12',
+        'produit' => 'g1', 'promotion' => '85', 'textes' => $textes]);
+    $fin('tool_use'); exit;
+}
 // Les affiches d'une boutique (10/12/2026, src/affiches_boutique.php) : le design system, un outil hors de son rôle (refusé
 // par le serveur), un essai, puis rendre_affiche. MARQUEUR_POLICE : la première affiche rendue est hors design system.
 if (str_contains($sys, "le faiseur d'AFFICHES")) {

@@ -1,0 +1,1164 @@
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Thin.otf') format('opentype'); font-weight:100; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Extra_Light.otf') format('opentype'); font-weight:200; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Light.otf') format('opentype'); font-weight:300; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular_New.otf') format('opentype'); font-weight:400; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Medium.otf') format('opentype'); font-weight:500; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Regular.otf') format('opentype'); font-weight:600; font-style:normal; font-display:swap; }
+@font-face { font-family:'Gotham'; src:url('./fonts/Gotham_Black.otf') format('opentype'); font-weight:700; font-style:normal; font-display:swap; }
+
+/* Police de l'interface = design system du module Marketing (client, 6 nov. 2026 :
+   « tout le CRM au Marketing ») : Gotham, DEUX fichiers seulement, déclarés
+   exactement comme le Marketing (DESIGN_SYSTEM.md v2, décisions du 06/11/2026) —
+   400 = Gotham_Medium (le trait du texte), 700 = Gotham_Regular (trait appuyé :
+   les seuls accents permis — entrée active du rail, valeurs d'indicateurs). Pas
+   de 500 / 600 : « pas de gras », tout le texte est en 400. Famille à part
+   ('Gotham UI') pour ne pas toucher la famille 'Gotham' des documents imprimés
+   (dossier d'implantation, e-mails), qui garde ses sept graisses ci-dessus. */
+@font-face { font-family:'Gotham UI'; src:url('./fonts/Gotham_Medium.otf') format('opentype'); font-weight:400; font-display:swap; }
+@font-face { font-family:'Gotham UI'; src:url('./fonts/Gotham_Regular.otf') format('opentype'); font-weight:700; font-display:swap; }
+/* Emojis et pictogrammes MONOCHROMES (client, oct. 2026 : « éviter les icônes
+   et emojis en couleur, garder un style épuré type Apple ») : Noto Emoji
+   (OFL, au trait, prend la couleur du texte) rangé DANS la famille 'Gotham UI' par
+   unicode-range — toute pile qui commence par 'Gotham UI' en profite. MÊMES graisses que Gotham UI
+   (400 et 700, une déclaration chacune) : avec une plage 100 900, Chromium les rangeait dans un autre
+   groupe et ne les chargeait jamais — les emoji du téléphone, en couleur, s'affichaient (9 nov. 2026). Deux
+   morceaux : ceux du CRM (léger, ~85 Ko) et tous les autres (chargé seulement
+   si un texte saisi en contient). Les flèches restent au texte. Un emoji suivi
+   de U+FE0F repasse en couleur : ne jamais l'écrire (retiré du code, `mono()`
+   pour les icônes venues de la base). Regénérer : tools/emoji-mono.py. */
+@font-face { font-family:'Gotham UI'; src:url('./fonts/NotoEmoji-autres.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; unicode-range: U+2139, U+231A-231B, U+2328, U+23CF, U+23E9-23EF, U+23F2, U+23F9-23FA, U+24C2, U+25AA-25AB, U+25FB-25FE, U+2600-2604, U+260E, U+2611, U+2614, U+2618, U+261D, U+2620, U+2622-2623, U+2626, U+262A, U+262E-262F, U+2638-263A, U+2640, U+2642, U+2648-2653, U+265F-2660, U+2663, U+2665-2666, U+2668, U+267B, U+267E-267F, U+2692-2695, U+2697, U+269B-269C, U+26A1, U+26A7, U+26B0-26B1, U+26BD-26BE, U+26C4-26C5, U+26C8, U+26CE-26CF, U+26D1, U+26D3, U+26E9-26EA, U+26F0-26F5, U+26F7-26FA, U+26FD, U+2702, U+2708, U+270A, U+270C, U+2712, U+271D, U+2721, U+2733-2734, U+2744, U+2747, U+274E, U+2763-2764, U+2795-2797, U+27B0, U+27BF, U+2B1B-2B1C, U+2B55, U+3030, U+303D, U+3297, U+3299, U+FE0E, U+1F004, U+1F0CF, U+1F170-1F171, U+1F17E-1F17F, U+1F18E, U+1F191-1F19A, U+1F1E6-1F1FF, U+1F201-1F202, U+1F21A, U+1F22F, U+1F232-1F23A, U+1F250-1F251, U+1F300-1F30F, U+1F311-1F321, U+1F324-1F35D, U+1F35F-1F36F, U+1F371-1F381, U+1F383-1F388, U+1F38A-1F392, U+1F396-1F397, U+1F399-1F39B, U+1F39E-1F3A7, U+1F3A9-1F3AB, U+1F3AD-1F3AE, U+1F3B0-1F3C0, U+1F3C2-1F3D6, U+1F3D9-1F3DF, U+1F3E3-1F3E5, U+1F3E7-1F3E9, U+1F3EB, U+1F3ED-1F3F0, U+1F3F3-1F3F5, U+1F3F8-1F3FA, U+1F400-1F440, U+1F442-1F448, U+1F44A, U+1F44C, U+1F450-1F463, U+1F466-1F467, U+1F46A-1F47F, U+1F481-1F4A0, U+1F4A2-1F4AB, U+1F4AD-1F4B5, U+1F4B7-1F4BA, U+1F4BC-1F4BD, U+1F4BF-1F4C0, U+1F4C3, U+1F4C6-1F4C7, U+1F4C9, U+1F4CF, U+1F4D2-1F4D4, U+1F4D6, U+1F4DA-1F4DB, U+1F4DF-1F4E1, U+1F4EA-1F4EB, U+1F4ED, U+1F4EF, U+1F4F3-1F4F4, U+1F4F6, U+1F4F8-1F4FD, U+1F4FF-1F50B, U+1F50F, U+1F515-1F516, U+1F518-1F524, U+1F526-1F533, U+1F536-1F53D, U+1F549-1F54E, U+1F550-1F567, U+1F56F-1F570, U+1F573-1F57A, U+1F587, U+1F58A, U+1F58C-1F58D, U+1F590, U+1F595-1F596, U+1F5A4-1F5A5, U+1F5B1-1F5B2, U+1F5DD-1F5DE, U+1F5E1, U+1F5E8, U+1F5EF, U+1F5F3, U+1F5FB-1F5FF, U+1F601-1F609, U+1F60B-1F641, U+1F643-1F647, U+1F649-1F64A, U+1F64C-1F64E, U+1F681-1F6A7, U+1F6A9-1F6C5, U+1F6CB-1F6D0, U+1F6D2, U+1F6D5-1F6D7, U+1F6DC-1F6E0, U+1F6E2-1F6E5, U+1F6E9, U+1F6EB-1F6EC, U+1F6F0, U+1F6F3-1F6FC, U+1F7E3-1F7EB, U+1F7F0, U+1F90C-1F913, U+1F915, U+1F917-1F91C, U+1F91E-1F93A, U+1F93C-1F945, U+1F947-1F94F, U+1F951-1F955, U+1F957-1F9D0, U+1F9D2-1F9E8, U+1F9EA-1F9FD, U+1F9FF, U+1FA70-1FA7C, U+1FA80-1FA88, U+1FA90-1FA9B, U+1FA9D-1FABD, U+1FABF-1FAC5, U+1FACE-1FADB, U+1FAE0-1FAE8, U+1FAF0-1FAF8, U+E0030-E0039, U+E0061-E007A, U+E007F, U+FE4E5-FE4EE, U+FE82C, U+FE82E-FE837; }
+@font-face { font-family:'Gotham UI'; src:url('./fonts/NotoEmoji-autres.woff2') format('woff2'); font-weight:700; font-style:normal; font-display:swap; unicode-range: U+2139, U+231A-231B, U+2328, U+23CF, U+23E9-23EF, U+23F2, U+23F9-23FA, U+24C2, U+25AA-25AB, U+25FB-25FE, U+2600-2604, U+260E, U+2611, U+2614, U+2618, U+261D, U+2620, U+2622-2623, U+2626, U+262A, U+262E-262F, U+2638-263A, U+2640, U+2642, U+2648-2653, U+265F-2660, U+2663, U+2665-2666, U+2668, U+267B, U+267E-267F, U+2692-2695, U+2697, U+269B-269C, U+26A1, U+26A7, U+26B0-26B1, U+26BD-26BE, U+26C4-26C5, U+26C8, U+26CE-26CF, U+26D1, U+26D3, U+26E9-26EA, U+26F0-26F5, U+26F7-26FA, U+26FD, U+2702, U+2708, U+270A, U+270C, U+2712, U+271D, U+2721, U+2733-2734, U+2744, U+2747, U+274E, U+2763-2764, U+2795-2797, U+27B0, U+27BF, U+2B1B-2B1C, U+2B55, U+3030, U+303D, U+3297, U+3299, U+FE0E, U+1F004, U+1F0CF, U+1F170-1F171, U+1F17E-1F17F, U+1F18E, U+1F191-1F19A, U+1F1E6-1F1FF, U+1F201-1F202, U+1F21A, U+1F22F, U+1F232-1F23A, U+1F250-1F251, U+1F300-1F30F, U+1F311-1F321, U+1F324-1F35D, U+1F35F-1F36F, U+1F371-1F381, U+1F383-1F388, U+1F38A-1F392, U+1F396-1F397, U+1F399-1F39B, U+1F39E-1F3A7, U+1F3A9-1F3AB, U+1F3AD-1F3AE, U+1F3B0-1F3C0, U+1F3C2-1F3D6, U+1F3D9-1F3DF, U+1F3E3-1F3E5, U+1F3E7-1F3E9, U+1F3EB, U+1F3ED-1F3F0, U+1F3F3-1F3F5, U+1F3F8-1F3FA, U+1F400-1F440, U+1F442-1F448, U+1F44A, U+1F44C, U+1F450-1F463, U+1F466-1F467, U+1F46A-1F47F, U+1F481-1F4A0, U+1F4A2-1F4AB, U+1F4AD-1F4B5, U+1F4B7-1F4BA, U+1F4BC-1F4BD, U+1F4BF-1F4C0, U+1F4C3, U+1F4C6-1F4C7, U+1F4C9, U+1F4CF, U+1F4D2-1F4D4, U+1F4D6, U+1F4DA-1F4DB, U+1F4DF-1F4E1, U+1F4EA-1F4EB, U+1F4ED, U+1F4EF, U+1F4F3-1F4F4, U+1F4F6, U+1F4F8-1F4FD, U+1F4FF-1F50B, U+1F50F, U+1F515-1F516, U+1F518-1F524, U+1F526-1F533, U+1F536-1F53D, U+1F549-1F54E, U+1F550-1F567, U+1F56F-1F570, U+1F573-1F57A, U+1F587, U+1F58A, U+1F58C-1F58D, U+1F590, U+1F595-1F596, U+1F5A4-1F5A5, U+1F5B1-1F5B2, U+1F5DD-1F5DE, U+1F5E1, U+1F5E8, U+1F5EF, U+1F5F3, U+1F5FB-1F5FF, U+1F601-1F609, U+1F60B-1F641, U+1F643-1F647, U+1F649-1F64A, U+1F64C-1F64E, U+1F681-1F6A7, U+1F6A9-1F6C5, U+1F6CB-1F6D0, U+1F6D2, U+1F6D5-1F6D7, U+1F6DC-1F6E0, U+1F6E2-1F6E5, U+1F6E9, U+1F6EB-1F6EC, U+1F6F0, U+1F6F3-1F6FC, U+1F7E3-1F7EB, U+1F7F0, U+1F90C-1F913, U+1F915, U+1F917-1F91C, U+1F91E-1F93A, U+1F93C-1F945, U+1F947-1F94F, U+1F951-1F955, U+1F957-1F9D0, U+1F9D2-1F9E8, U+1F9EA-1F9FD, U+1F9FF, U+1FA70-1FA7C, U+1FA80-1FA88, U+1FA90-1FA9B, U+1FA9D-1FABD, U+1FABF-1FAC5, U+1FACE-1FADB, U+1FAE0-1FAE8, U+1FAF0-1FAF8, U+E0030-E0039, U+E0061-E007A, U+E007F, U+FE4E5-FE4EE, U+FE82C, U+FE82E-FE837; }
+@font-face { font-family:'Gotham UI'; src:url('./fonts/NotoEmoji-crm.woff2') format('woff2'); font-weight:400; font-style:normal; font-display:swap; unicode-range: U+200D, U+20E3, U+23F0-23F1, U+23F3, U+23F8, U+2615, U+2696, U+2699, U+26A0, U+26AA-26AB, U+26D4, U+2705, U+2709, U+270B, U+270D, U+270F, U+2714, U+2716, U+2728, U+274C, U+2753-2755, U+2757, U+2B50, U+FE0F, U+1F310, U+1F35E, U+1F370, U+1F382, U+1F389, U+1F393, U+1F3A8, U+1F3AC, U+1F3AF, U+1F3C1, U+1F3D7-1F3D8, U+1F3E0-1F3E2, U+1F3E6, U+1F3EA, U+1F3EC, U+1F3F7, U+1F3FB-1F3FF, U+1F441, U+1F449, U+1F44B, U+1F44D-1F44F, U+1F464-1F465, U+1F468-1F469, U+1F480, U+1F4A1, U+1F4AC, U+1F4B6, U+1F4BB, U+1F4BE, U+1F4C1-1F4C2, U+1F4C4-1F4C5, U+1F4C8, U+1F4CA-1F4CE, U+1F4D0-1F4D1, U+1F4D5, U+1F4D7-1F4D9, U+1F4DC-1F4DE, U+1F4E2-1F4E9, U+1F4EC, U+1F4EE, U+1F4F0-1F4F2, U+1F4F5, U+1F4F7, U+1F50C-1F50E, U+1F510-1F514, U+1F517, U+1F525, U+1F534-1F535, U+1F58B, U+1F5A8, U+1F5BC, U+1F5C2-1F5C4, U+1F5D1-1F5D3, U+1F5DC, U+1F5E3, U+1F5FA, U+1F600, U+1F60A, U+1F642, U+1F648, U+1F64B, U+1F64F, U+1F680, U+1F6A8, U+1F6D1, U+1F6E1, U+1F7E0-1F7E2, U+1F914, U+1F916, U+1F91D, U+1F950, U+1F956, U+1F9D1, U+1F9E9, U+1F9FE, U+1FA9C; }
+@font-face { font-family:'Gotham UI'; src:url('./fonts/NotoEmoji-crm.woff2') format('woff2'); font-weight:700; font-style:normal; font-display:swap; unicode-range: U+200D, U+20E3, U+23F0-23F1, U+23F3, U+23F8, U+2615, U+2696, U+2699, U+26A0, U+26AA-26AB, U+26D4, U+2705, U+2709, U+270B, U+270D, U+270F, U+2714, U+2716, U+2728, U+274C, U+2753-2755, U+2757, U+2B50, U+FE0F, U+1F310, U+1F35E, U+1F370, U+1F382, U+1F389, U+1F393, U+1F3A8, U+1F3AC, U+1F3AF, U+1F3C1, U+1F3D7-1F3D8, U+1F3E0-1F3E2, U+1F3E6, U+1F3EA, U+1F3EC, U+1F3F7, U+1F3FB-1F3FF, U+1F441, U+1F449, U+1F44B, U+1F44D-1F44F, U+1F464-1F465, U+1F468-1F469, U+1F480, U+1F4A1, U+1F4AC, U+1F4B6, U+1F4BB, U+1F4BE, U+1F4C1-1F4C2, U+1F4C4-1F4C5, U+1F4C8, U+1F4CA-1F4CE, U+1F4D0-1F4D1, U+1F4D5, U+1F4D7-1F4D9, U+1F4DC-1F4DE, U+1F4E2-1F4E9, U+1F4EC, U+1F4EE, U+1F4F0-1F4F2, U+1F4F5, U+1F4F7, U+1F50C-1F50E, U+1F510-1F514, U+1F517, U+1F525, U+1F534-1F535, U+1F58B, U+1F5A8, U+1F5BC, U+1F5C2-1F5C4, U+1F5D1-1F5D3, U+1F5DC, U+1F5E3, U+1F5FA, U+1F600, U+1F60A, U+1F642, U+1F648, U+1F64B, U+1F64F, U+1F680, U+1F6A8, U+1F6D1, U+1F6E1, U+1F7E0-1F7E2, U+1F914, U+1F916, U+1F91D, U+1F950, U+1F956, U+1F9D1, U+1F9E9, U+1F9FE, U+1FA9C; }
+/* ===================================================================
+   Design system du module Marketing (client, 6 nov. 2026 : « tout le CRM au
+   Marketing ») — jetons recopiés tels quels. Les écrans du CRM portent encore
+   leurs couleurs en ligne : elles ont été remplacées par ces valeurs (gris
+   chauds) ; une nouvelle couleur s'écrit avec ces jetons.
+   =================================================================== */
+:root {
+  --ink: #1c1a17; --muted-2: #5c5852; --muted: #7a736a; --faint: #B8B2A8;
+  --paper: #faf7f2; --table-head: #FBF9F5; --total-line: #F8F4EE; --chip: #EDE7DE; --line: #e6e0d8;
+  --row-line: rgba(34, 34, 34, 0.06);
+  --accent: #8D1D2C;
+  --danger: #b3261e; --green: #3f7a52; --prize: #B0792A; --prize-soft: #F6E7CE; --prize-ink: #7A5207;
+  --stop: #A32014; --stop-soft: #F7E0DC;
+  color-scheme: light;
+}
+/* Boutons secondaires : le CRM les dessinait gris clair (fond #EDE7DE, filet
+   transparent) ; le design system veut le bouton blanc à filet (.btn), qui
+   fonce au survol. Une règle pour tous, sans réécrire chaque écran. */
+button[style*="background: rgb(237, 231, 222)"], a[style*="background: rgb(237, 231, 222)"], label[style*="background: rgb(237, 231, 222)"] {
+  background: #fff !important; border: 1px solid #e6e0d8 !important;
+}
+button[style*="background: rgb(237, 231, 222)"]:hover:not(:disabled), a[style*="background: rgb(237, 231, 222)"]:hover, label[style*="background: rgb(237, 231, 222)"]:hover { border-color: #5c5852 !important; }
+/* Mode incorporé (?embed=1 dans un cadre du Marketing, main.tsx) : pas de second rail. */
+.is-embedded .crm-nav, .is-embedded .crm-tabbar { display: none !important; }
+/* Focus clavier visible partout (contour bordeaux 2 px). */
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 1px; }
+/* Titres d'écran : 400 (Gotham Regular, le trait appuyé du système). */
+.crm-app h1 { font-weight: 400 !important; letter-spacing: -0.01em; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: #FAF7F2; }
+/* Police de marque sur body : tout ce qui se monte hors du conteneur de
+   l'app (portails React, modales, overlays) en hérite d'office — plus de
+   retombée sur la police système. */
+body { font-family: 'Gotham UI', -apple-system, system-ui, sans-serif; font-variant-emoji: text; color: #1C1A17; -webkit-font-smoothing: antialiased; }
+#root { min-height: 100vh; overflow-x: hidden; }
+img { max-width: 100%; }
+::selection { background: #8D1D2C; color: #fff; }
+button, input, select, textarea { font-family: inherit; }
+
+@keyframes crmUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes crmSlide { from { transform: translateX(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+.crm-row:hover { background: #FBF9F5 !important; }
+/* Candidat hors course (parcours arrêté) : la ligne entière passe en rouge —
+   fond teinté, filet bordeaux à gauche, nom en bordeaux. */
+
+/* Indicateur e-mail (apricot) sur une ligne candidat — survol un peu plus soutenu. */
+
+.crm-card:hover { border-color: #5c5852 !important; }
+.crm-gear:hover { background: #8D1D2C !important; color: #fff !important; border-color: #8D1D2C !important; }
+.crm-gear:hover svg { stroke: #fff !important; }
+.crm-cta:hover { filter: brightness(1.08); }
+.crm-add:hover { border-color: #8D1D2C !important; color: #8D1D2C !important; background: #fff !important; }
+.crm-trash:hover { background: #F9EEF0 !important; }
+.crm-trash:hover svg { stroke: #8D1D2C !important; }
+.crm-in:focus { border-color: #8D1D2C !important; background: #fff !important; }
+.crm-tab:hover { color: #1C1A17 !important; }
+.crm-menuitem:hover { background: #EDE7DE !important; }
+
+@media (max-width: 620px) { .crm-contacts-grid { grid-template-columns: 1fr !important; } }
+
+/* ---- Responsive (mobile & tablette) ---- */
+.crm-main { padding: 38px 28px 90px; }
+@media (max-width: 640px) { .crm-main { padding: 20px 14px 78px !important; } }
+/* Messagerie : la barre latérale passe au-dessus du fil sur petit écran. */
+@media (max-width: 820px) { .crm-msg-grid { grid-template-columns: 1fr !important; } }
+
+/* ---- Messagerie façon boîte mail : rail | liste/lecture | fil ---- */
+.crm-mail-grid { display: grid; grid-template-columns: minmax(198px, 240px) minmax(0, 1fr) minmax(238px, 296px); gap: 16px; align-items: start; }
+@media (max-width: 1180px) { .crm-mail-grid { grid-template-columns: minmax(190px, 224px) minmax(0, 1fr); } .crm-mail-thread { display: none; } }
+@media (max-width: 820px) { .crm-mail-grid { grid-template-columns: 1fr; } }
+.crm-mailrow { transition: background .12s ease; }
+.crm-mailrow:hover { background: #EDE7DE !important; }
+.crm-mailrow .crm-rowact { opacity: 0; transition: opacity .15s; }
+.crm-mailrow:hover .crm-rowact, .crm-mailrow:focus .crm-rowact { opacity: 1; }
+@media (max-width: 1000px) { .crm-mailrow-who { flex-basis: 108px !important; } }
+@media (max-width: 640px) {
+  .crm-mailrow { gap: 8px !important; padding: 10px 10px !important; }
+  .crm-mailrow-who { display: none !important; }
+  .crm-mail-open { padding: 14px 14px 16px !important; }
+}
+@media (hover: none) { .crm-mailrow .crm-rowact { opacity: 1; } }
+/* Fenêtre de rédaction flottante (bas droite), pleine largeur sur téléphone. */
+.crm-compose-win { position: fixed; right: 22px; bottom: 0; width: min(470px, calc(100vw - 24px)); z-index: 170; background: #fff; border: 1px solid rgba(34,34,34,.16); border-bottom: none; border-radius: 12px 14px 0 0; box-shadow: 0 -10px 44px rgba(0,0,0,.22); overflow: hidden; animation: crmUp .22s ease; }
+@media (max-width: 560px) { .crm-compose-win { right: 0; left: 0; width: 100%; border-radius: 12px 12px 0 0; } }
+/* Grilles de formulaire : une colonne sous 560px. */
+@media (max-width: 560px) { .crm-rgrid { grid-template-columns: 1fr !important; } }
+/* En-tête : réduire les marges sur mobile. */
+
+/* Titre d'e-mail replié : demi-largeur (aligné gauche/droite), pleine largeur en étroit. */
+
+/* Recherche globale : passe en pleine largeur sous l'en-tête sur mobile. */
+
+/* Modales Documents : quasi pleine largeur + padding réduit sur mobile. */
+@media (max-width: 640px) {
+  .crm-modal-card { max-width: 94vw !important; padding: 18px 16px !important; }
+  
+}
+/* Modale « Générer » : formulaire à gauche, aperçu qui remplit la hauteur à droite. */
+.crm-gen-grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; flex: 1 1 auto; min-height: 0; }
+@media (max-width: 820px) {
+  .crm-gen-grid { grid-template-columns: minmax(0, 1fr) !important; overflow-y: auto; }
+  .crm-gen-preview { min-height: 56vh !important; }
+  /* Fenêtre du DIP : le formulaire garde sa hauteur, la fenêtre défile. */
+  .crm-gen-form { overflow: visible !important; min-height: auto !important; }
+}
+/* Onglets de navigation : défilement fluide au doigt. */
+
+/* ---- Vue téléphone : sections façon appli mobile ---- */
+@media (max-width: 820px) {
+  /* Bouton flottant « Note rapide » (visible sur mobile/tablette). */
+  .crm-fab { display: inline-flex !important; }
+}
+@media (max-width: 640px) {
+  /* Candidats : lignes → cartes empilées (nom + étape pleine largeur + statut). */
+
+  /* Priorité et statut sur la même ligne, à droite du nom. */
+
+  /* Emplacements : cartes empilées, actions sur leur propre ligne (cibles tactiles). */
+  .crm-emp-row { flex-wrap: wrap !important; }
+  .crm-emp-actions { flex: 1 1 100% !important; justify-content: flex-end !important; padding-top: 2px; }
+  .crm-emp-actions button { padding: 9px 14px !important; }
+  .crm-emp-nom { white-space: normal !important; overflow-wrap: anywhere; }
+  .crm-emp-txt { flex: 1 1 calc(100% - 80px) !important; }
+  .crm-emp-nature { width: auto !important; flex: 1 1 auto !important; }
+  /* La note rapide s'ouvre en « bottom sheet » collée en bas. */
+  .crm-sheet { width: 100vw !important; }
+}
+/* Messagerie : la liste déroulante des dossiers ne sert qu'en dessous de 820 px. */
+.crm-msg-dossier-mob { display: none; }
+@media (max-width: 820px) {
+  /* Messagerie : UNE liste déroulante (dossiers, étiquettes, prospects) à la place des colonnes
+     qui défilaient de côté — coupées et illisibles au téléphone (client, 9 nov. 2026). */
+  .crm-msg-side { border-radius: 12px; }
+  .crm-msg-dossier-mob { display: block; }
+  .crm-msg-side-scroll { display: none !important; }
+}
+@media (max-width: 760px) {
+  /* Messagerie : « Auto : 10 s » (un réglage) et « Relever » (doublon d'Actualiser) restent au bureau. */
+  .crm-msg-auto, .crm-msg-relever { display: none !important; }
+}
+
+/* ---- Téléphone : Messagerie / Archives / avatar / Paramètres en typo compacte ---- */
+@media (max-width: 640px) {
+  /* Titres et intro des modules compacts. */
+  .crm-compact h1 { font-size: 22px !important; }
+  .crm-compact > div:first-child p { font-size: 12.5px !important; line-height: 1.5 !important; }
+  /* Dossiers latéraux : items plus petits. */
+  .crm-msg-side-scroll button { font-size: 12px !important; padding: 7px 10px !important; }
+  /* En-tête de bulle e-mail : padding et titre resserrés. */
+
+  /* Corps de message + composeur. */
+
+  /* Archives : cartes candidats et documents resserrés. */
+  
+  /* Avatar + menu du compte : plus compacts. */
+
+  /* Paramètres : sections et champs compacts. */
+  .crm-section > div[role="button"] { padding: 12px 14px !important; gap: 10px !important; }
+  .crm-section > div[role="button"] > span:first-child { font-size: 17px !important; }
+  .crm-section input, .crm-section textarea, .crm-section select { font-size: 13px !important; }
+  .crm-section > div:last-child { padding-left: 14px !important; padding-right: 14px !important; }
+  /* Messagerie : boutons d'en-tête (Relever / E-mail) compacts. */
+  .crm-msg-actions { gap: 6px !important; }
+  .crm-msg-actions button { font-size: 12px !important; padding: 7px 11px !important; }
+  /* Composeur : chips de mode (E-mail / Note interne / Envoyé / Reçu) compactes. */
+  
+  /* Archives : ligne de correspondance empilée (date + candidat, puis objet pleine largeur). */
+
+  /* Bouton flottant un peu plus petit sur téléphone. */
+  .crm-fab { width: 48px !important; height: 48px !important; right: 14px !important; bottom: 16px !important; }
+}
+@media (max-width: 640px) { .crm-main { padding-left: 12px !important; padding-right: 12px !important; } }
+@media (max-width: 560px) { .crm-loc-grid { grid-template-columns: 1fr !important; } }
+
+/* En-tête d'un lieu : texte long sur ordinateur (« 3 nouveaux », « ✉ Écrire
+   aux 3 »), court sur téléphone (« +3 », « ✉ 3 ») — sinon le nom du lieu
+   disparaissait derrière les compteurs. */
+.crm-pl-court { display: none; }
+/* Grille du lieu : le numéro dans la case ne sert qu'au téléphone, où
+   l'en-tête de colonnes (phases + numéros) est masqué. */
+.crm-pl-sqn { display: none; }
+/* Liste du Parcours (ParcoursListe.tsx) : une ligne par candidat, colonnes
+   fixes — à faire 84 · formulaire 80 · fraîcheur 70 · étape · parcours 252
+   (les trois phases) · immobile 56 · rappel 118. Sous 900 px l'en-tête de
+   colonnes disparaît et la ligne se replie : nom, motif, questionnaire et
+   fraîcheur en haut (toujours dans leurs colonnes fixes, donc alignés d'une
+   ligne à l'autre) ; l'étape, l'immobilité et le rappel dessous ; les trois
+   phases en dernier, pleine largeur (client : « je dois voir les 3 »).
+   (900 px avant la colonne « 1er e-mail ».) */
+@media (max-width: 1000px) {
+  .crm-pl-tete { display: none !important; }
+  .crm-pl-gtete { display: none !important; }
+  .crm-pl-sqn { display: inline; }
+  .crm-pl-row { flex-wrap: wrap; row-gap: 6px; column-gap: 10px !important; padding: 10px 14px !important; }
+  .crm-pl-nom { flex: 1 1 calc(100% - 170px) !important; }
+  .crm-pl-etape { flex: 1 1 calc(100% - 190px) !important; }
+  .crm-pl-barre { order: 9; flex: 1 1 100% !important; width: auto !important; }
+  .crm-pl-imm { width: 44px !important; }
+  .crm-pl-vide { display: none !important; }
+  .crm-pl-court { display: inline; }
+  .crm-pl-long { display: none; }
+  .crm-pl-groupe { gap: 8px !important; padding: 10px 12px !important; }
+  .crm-pl-gnouv { width: 36px !important; }
+  .crm-pl-gform { width: 42px !important; }
+  .crm-pl-gecr { width: 46px !important; }
+}
+@media (max-width: 640px) {
+  .crm-pl-gbarre { display: none !important; }
+}
+/* Entre 1000 et 1200 px (portable) : la colonne « 1er e-mail » (oct. 2026)
+   ne laissait plus que trois lettres au nom. Ligne compacte : écarts de
+   10 px, grille de 196 px (cases de 12 px), nom de l'étape au survol du
+   badge « 3/14 » — le candidat garde sa place. */
+@media (min-width: 1001px) and (max-width: 1199px) {
+  .crm-pl-row, .crm-pl-tete, .crm-pl-gtete { gap: 10px !important; }
+  .crm-pl-barre { width: 196px !important; }
+  .crm-pl-etape { flex: 0 0 46px !important; }
+  .crm-pl-etnom { display: none !important; }
+  .crm-pl-imm { width: 44px !important; }
+  .crm-pl-gbadges { width: 348px !important; }
+}
+/* Paramètres → Étapes : « qui s'en occupe » en colonne fixe sur ordinateur,
+   parmi les pastilles de la carte sur téléphone (la colonne y prendrait la
+   place du nom de l'étape). */
+.crm-etape-qui-m { display: none; }
+@media (max-width: 760px) {
+  .crm-etape-qui { display: none !important; }
+  .crm-etape-qui-m { display: inline-flex; }
+}
+/* Écran Leads, même repli que le Parcours. Ligne du journal : date 78 ·
+   plateforme 84 · formulaire 160 · campagne 140 · emplacement 140 · statut
+   104 = près de 800 px de colonnes fixes ; à 860 px il ne restait qu'une
+   soixantaine de pixels au nom, à l'e-mail et au téléphone, et le statut
+   tombait seul à la ligne. Sous 900 px : date, personne et statut en haut,
+   plateforme, formulaire, campagne et emplacement dessous, décalés sous la
+   personne (84 + 10) — toujours dans leurs colonnes fixes. Formulaire et
+   campagne disparaissent sous 720 px (.crm-hidecol). Sur un téléphone, la
+   personne n'avait plus qu'une centaine de pixels (numéro coupé, raison
+   d'un « sans e-mail » sur vingt lignes) : date et statut en haut, la
+   personne pleine largeur, plateforme et emplacement dessous. Ligne de
+   formulaire à valider : le nom passe au-dessus de ses réglages. */
+@media (max-width: 900px) {
+  .crm-lrow { flex-wrap: wrap; row-gap: 6px !important; }
+  .crm-lrow-cols { order: 1; flex: 1 1 100% !important; padding-left: 94px; }
+  .crm-frow { flex-wrap: wrap; row-gap: 8px !important; }
+  .crm-frow-nom { flex: 1 1 100% !important; }
+  /* Réponses et emplacement d'un lead déplié : pleine largeur, sans le
+     décalage sous la personne (84 + 10 + 12) qui n'a plus de sens ici. */
+  .crm-lrow-detail { padding-left: 12px !important; }
+  /* L'en-tête des colonnes n'a plus de sens quand la ligne se replie. */
+  .crm-lrow-tete { display: none !important; }
+}
+@media (max-width: 640px) {
+  .crm-lrow-qui { order: 1; flex: 1 1 100% !important; }
+  .crm-lrow-statut { margin-left: auto; }
+  .crm-lrow-cols { order: 2; padding-left: 0; flex-wrap: wrap; row-gap: 4px !important; }
+}
+
+.crm-print { display: none; }
+@media print {
+  html, body { background: #fff !important; }
+  .crm-app { display: none !important; }
+  /* La fiche candidat et ses fenêtres vivent HORS de .crm-app, en position
+     fixe : sans cette ligne, « Imprimer » depuis la fiche imprimait la fiche
+     par-dessus le document, sur chaque page. Tout ce qui est posé à la racine
+     de l'application s'éteint ; seule la zone d'impression reste. */
+  #root:has(> .crm-app) > *:not(.crm-print) { display: none !important; }
+  .crm-print { display: block !important; }
+  @page { margin: 16mm; }
+}
+
+/* Fil d'activité par étape : la flèche pivote quand la section est ouverte,
+   et le marqueur natif de <summary> est masqué. */
+.crm-app details > summary::-webkit-details-marker { display: none; }
+
+/* Analyse — grille de 6 tuiles : 2 par ligne, 1 colonne en mobile. */
+.crm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .crm-tiles { grid-template-columns: 1fr; } }
+.crm-tile { transition: transform .18s ease, box-shadow .22s ease, border-color .2s ease; }
+.crm-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,.12); border-color: rgba(141,29,44,.3) !important; }
+.crm-tile:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 2px; }
+/* Squelette de chargement des tuiles. */
+@keyframes crmShimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
+.crm-skel { background: linear-gradient(90deg, #EDE7DE 25%, #FBF9F5 50%, #EDE7DE 75%); background-size: 800px 100%; animation: crmShimmer 1.3s infinite linear; border-radius: 8px; }
+
+/* Badge de fraîcheur du Parcours — rectangle aux coins arrondis, de la
+   largeur de sa colonne (client, oct. 2026 : « refaire les badges en
+   rectangle avec coin arrondi »). « Nouveau » en abricot plein ; sinon les
+   jours depuis la dernière étape validée, couleur = palier. */
+.crm-fresh { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 20px; box-sizing: border-box; border-radius: 6px; font-size: 10.5px; font-weight: 400; white-space: nowrap; overflow: hidden; padding: 0 4px; }
+.crm-fresh--new { background: #E38A3C; color: #fff; }
+.crm-fresh--t0  { background: #EDE7DE; color: #7A736A; }   /* « tout va bien », toujours visible */
+.crm-fresh--t2  { background: #E6E0D8; color: #5C5852; }
+.crm-fresh--t4  { background: #FBEBD9; color: #A4520F; }   /* ambre pâle : l'abricot plein est réservé à « Nouveau » */
+.crm-fresh--t7  { background: #8D1D2C; color: #fff; }
+.crm-fresh--t10 { background: #1C1A17; color: #fff; }
+
+/* « Candidats par localisation » : 3 tuiles par ligne (~30 % plus larges que
+   l'ancien auto-fill 320 px), 2 puis 1 colonne sur écrans étroits. */
+.crm-loc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+@media (max-width: 1100px) { .crm-loc-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 720px)  { .crm-loc-grid { grid-template-columns: 1fr; } }
+
+/* Document de suivi (🖨 du panneau d'étape) : sauts de page maîtrisés. */
+@media print {
+  .crm-sv .sv-h { break-after: avoid; page-break-after: avoid; }
+  .crm-sv .sv-item { break-inside: avoid; page-break-inside: avoid; }
+}
+
+/* Document de suivi : typographie d'impression soignée. */
+@media print {
+  .crm-sv { font-family: 'Gotham UI', -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .crm-sv p, .crm-sv div { orphans: 3; widows: 3; }
+}
+
+/* Paramètres → Documents : éditeur de code (coloration façon IDE sombre). */
+.crm-code .tg { color: #8FBF9F; }
+.crm-code .cm { color: #8a867d; font-style: italic; }
+.crm-code .vr { color: #F0A8B2; background: rgba(141, 29, 44, .35); border-radius: 3px; }
+
+/* Écran d'édition d'un modèle : éditeur + panneau variables (1 colonne en étroit). */
+.crm-docs-edgrid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .crm-docs-edgrid { grid-template-columns: 1fr; } }
+
+/* Panneau d'étape : visionneuse de document (actions à gauche, A4 à droite). */
+
+/* ————— Dossier d'implantation (bouton « Enregistrer en PDF ») —————
+   Aperçu à l'écran dans une surcouche sombre, A4 sous la boîte d'impression.
+   Le PDF est produit par le navigateur (destination « Enregistrer au format
+   PDF ») : le texte reste du texte — sélectionnable, cherchable, net —
+   là où une conversion en image donnerait une page floue et lourde. */
+.dos-wrap { position: fixed; inset: 0; z-index: 200; background: #55534E; overflow: auto; -webkit-overflow-scrolling: touch; }
+.dos-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: #1C1A17; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,.12); }
+
+/* Langue du dossier : état de la traduction, puis le panneau de relecture
+   des libellés saisis (TraductionsModele). Écran seulement. */
+.dos-tr { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #34322E; color: rgba(255,255,255,.82);
+  font-size: 11.5px; line-height: 1.5; padding: 8px 20px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.dos-relire { max-width: 860px; margin: 12px auto 0; background: #fff; border-radius: 12px; padding: 4px 14px 14px; max-height: 60vh; overflow: auto; }
+.dos-doc { padding: 16px 12px 40px; }
+/* La géométrie de l'aperçu est CELLE de l'impression : 210×297 mm moins les
+   16 mm de marge de @page, soit une zone utile de 178×265 mm des deux côtés.
+   Sans cette égalité, une page qui tient à l'écran déborde sur le papier. */
+/* Le catalogue est la seule page dont la longueur dépend des données : elle
+   grandit et se répartit sur autant de feuilles qu'il faut, footer compris. */
+.dos-page--flow { height: auto !important; min-height: 297mm; }
+.dos-page { width: 210mm; height: 297mm; box-sizing: border-box; background: #fff; margin: 0 auto 16px;
+  padding: 16mm; box-shadow: 0 10px 30px rgba(0,0,0,.32); display: flex; flex-direction: column; }
+@media (max-width: 900px) { .dos-page { width: 100%; height: auto; padding: 18px 16px; } .dos-page--annexe { height: 140vw; } }
+
+@media print {
+  /* La surcouche EST la page imprimée : l'application et les autres zones
+     d'impression (.crm-print des écrans candidat) sortent du document. */
+  /* Tout ce qui est rendu à côté de #root (l'assistant du dossier d'implantation, une fenêtre ouverte en portail) sort
+     aussi : seul le dossier s'imprime. */
+  body.dos-open > *:not(.dos-wrap), body.dos-open .dos-bar, body.dos-open .dos-tr, body.dos-open .dos-relire { display: none !important; }
+  body.dos-open .dos-wrap { position: static; overflow: visible; background: #fff; }
+  body.dos-open .dos-doc { padding: 0; }
+  /* Sans marge navigateur (@page { margin: 0 }, posée par DossierImpl le temps
+     de l'aperçu) : le navigateur n'a plus de bande où imprimer l'adresse, la
+     date et le titre. La marge de 16 mm devient le padding de la page —
+     même zone utile de 178 × 265 mm qu'à l'écran. */
+  body.dos-open .dos-page { width: 210mm; height: 297mm; margin: 0; padding: 16mm; box-sizing: border-box; box-shadow: none;
+    break-after: page; page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.dos-open .dos-page--flow { min-height: 297mm; }
+  /* Une page d'annexe est une image : elle ne doit jamais se couper en deux. */
+  body.dos-open .dos-page--annexe { break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+  body.dos-open .dos-page:last-child { break-after: auto; page-break-after: auto; }
+  body.dos-open { background: #fff !important; }
+}
+
+/* ===================================================================
+   Refonte « visuel 3 » (client, oct. 2026) : menu latéral (clair depuis le
+   style A « Apple clair », logo de la marque), liste au
+   milieu, détail à droite. Navigation.tsx (menu), VueCandidats / VueLieux.
+   =================================================================== */
+.crm-shell { display: flex; align-items: stretch; min-height: 100vh; }
+.crm-corps { flex: 1 1 auto; min-width: 0; }
+/* Rail = celui du module Marketing (design system, client, 6 nov. 2026) : blanc,
+   280 px (élargi le 6 nov. 2026, client : « élargir le rail de gauche »), filet
+   #e6e0d8, entrées 13 px en 400 accolées, l'active teintée de bordeaux en 700 ; en tête les écrans favoris en ronds (rail A). */
+.crm-nav { position: sticky; top: 0; height: 100vh; width: 280px; flex: 0 0 280px; box-sizing: border-box; background: #fff; color: #1C1A17; border-right: 1px solid #E6E0D8; display: flex; flex-direction: column; padding: 0 0 14px; z-index: 50; overflow-y: auto; }
+.crm-nav-tete { padding: 22px 20px 8px; }
+.crm-nav-marque { display: flex; flex-direction: column; margin-bottom: 14px; }
+.crm-nav-logo { display: block; height: 26px; width: auto; max-width: 100%; }
+.crm-nav-sous { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: #8D1D2C; font-weight: 400; margin-top: 9px; }
+.crm-nav-rafraichir { align-self: flex-start; margin-top: 12px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #E6E0D8; border-radius: 8px; background: #fff; color: #5C5852; font: inherit; font-size: 12px; cursor: pointer; }
+.crm-nav-rafraichir:hover:not(:disabled) { border-color: #5C5852; color: #1C1A17; }
+.crm-nav-rafraichir:disabled { cursor: default; color: #7A736A; }
+.crm-nav-rafraichir:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 1px; }
+/* téléphone : l'icône seule, sinon la recherche recouvre le libellé */
+@media (max-width: 760px) { .crm-nav-rafraichir { padding: 0 8px; flex: 0 0 auto; } .crm-nav-rafraichir-txt { display: none; } }
+@keyframes crm-tourne { to { transform: rotate(360deg); } }
+.crm-tourne { animation: crm-tourne .9s linear infinite; }
+.crm-nav-cherche input { width: 100%; box-sizing: border-box; height: 34px; border: 1px solid #E6E0D8; background: #fff; color: #1C1A17; border-radius: 8px; padding: 0 11px; font-size: 13px; font-family: inherit; outline: none; }
+.crm-nav-cherche input:focus-visible, .crm-nav-cherche input:focus { outline: 2px solid #8D1D2C; outline-offset: 1px; }
+.crm-nav-cherche input::placeholder { color: #7A736A; }
+/* Rail A : les écrans les plus ouverts en ronds, trois par ligne. */
+.crm-nav-favs { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 12px; padding: 12px 10px 4px; }
+.crm-nav-fav { display: flex; flex-direction: column; align-items: center; gap: 5px; border: none; background: none; padding: 2px 0; cursor: pointer; font: inherit; color: #5C5852; min-width: 0; }
+.crm-nav-rond { position: relative; width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 1px solid #E6E0D8; display: flex; align-items: center; justify-content: center; color: #5C5852; transition: border-color .15s, background .15s; }
+.crm-nav-fav:hover .crm-nav-rond { border-color: #5C5852; }
+.crm-nav-fav-on .crm-nav-rond, .crm-nav-fav-on:hover .crm-nav-rond { background: #8D1D2C; border-color: #8D1D2C; color: #fff; }
+.crm-nav-fav-or .crm-nav-rond { background: #F6E7CE; border-color: #F6E7CE; color: #7A5207; }
+.crm-nav-fav-or.crm-nav-fav-on .crm-nav-rond { background: #B0792A; border-color: #B0792A; color: #fff; }
+/* « Questionnaires » remplis à lire (client, nov. 2026) : le vert du badge « 📝 Nouveau », comme Nouveaux est doré. */
+.crm-nav-fav-vert .crm-nav-rond { background: #E5F0E7; border-color: #E5F0E7; color: #1A6629; }
+.crm-nav-fav-vert .crm-nav-rbadge { background: #1A6629; }
+.crm-nav-fav-vert.crm-nav-fav-on .crm-nav-rond, .crm-nav-fav-vert.crm-nav-fav-on:hover .crm-nav-rond { background: #1A6629; border-color: #1A6629; color: #fff; }
+.crm-nav-fav-vert.crm-nav-fav-on .crm-nav-flbl { color: #1A6629; }
+.crm-nav-fav:focus-visible { outline: none; }
+.crm-nav-fav:focus-visible .crm-nav-rond { outline: 2px solid #8D1D2C; outline-offset: 2px; }
+.crm-nav-rbadge { position: absolute; top: -5px; right: -8px; min-width: 19px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 6px; background: #8D1D2C; color: #fff; font-size: 10.5px; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+.crm-nav-fav-or .crm-nav-rbadge { background: #B0792A; }
+.crm-nav-fav-on .crm-nav-rbadge { background: #1C1A17; }
+.crm-nav-flbl { font-size: 11px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.crm-nav-fav-on .crm-nav-flbl { color: #8D1D2C; font-weight: 700; }
+/* Trois actions rapides (bouton .btn--sm du design system). */
+.crm-nav-actions { display: flex; gap: 6px; padding: 10px 12px 2px; }
+.crm-nav-act { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 30px; padding: 5px 7px; border: 1px solid #E6E0D8; border-radius: 8px; background: #fff; color: #1C1A17; font-family: inherit; font-size: 12px; font-weight: 400; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+.crm-nav-act svg { flex: 0 0 auto; }
+.crm-nav-act:hover { border-color: #5C5852; }
+.crm-nav-act:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 2px; }
+.crm-nav-liste { display: flex; flex-direction: column; flex: 1 1 auto; padding: 2px 14px 0; }
+.crm-nav-it { display: flex; align-items: center; gap: 9px; width: 100%; border: none; background: transparent; color: #5C5852; font: inherit; font-size: 13px; font-weight: 400; padding: 9px 10px; border-radius: 9px; cursor: pointer; text-align: left; white-space: nowrap; transition: background .15s; }
+.crm-nav-it svg { color: inherit; }
+.crm-nav-it:hover { background: #FAF7F2; }
+.crm-nav-on, .crm-nav-on:hover { background: rgba(141,29,44,.08); color: #8D1D2C; font-weight: 700; }
+/* « Pas de gras » (DESIGN_SYSTEM.md v2) : <b> et <strong> au trait normal, sauf dans
+   ce qui part ou s'imprime (aperçu de newsletter, dossier, documents). */
+#root b, #root strong { font-weight: 400; }
+#root .crm-nl-canvas b, #root .crm-nl-canvas strong, #root .dos-doc b, #root .dos-doc strong, #root .doc-page b, #root .doc-page strong { font-weight: 700; }
+.crm-nav-on svg { color: #8D1D2C; }
+.crm-nav-it:focus-visible, .crm-nav-gtitre:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 2px; }
+.crm-nav-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Compteur dans le rail : un nombre en 11 px bordeaux poussé à droite, sans pastille pleine. */
+.crm-nav-compte { flex: 0 0 auto; margin-left: auto; font-size: 11px; font-weight: 400; color: #8D1D2C; letter-spacing: 0; text-transform: none; }
+
+.crm-nav-sep { flex: 1 1 auto; min-height: 14px; }
+/* Les menus du rail : un libellé en capitales (10 px, .14em) qui replie. */
+.crm-nav-groupe { display: flex; flex-direction: column; margin-top: 14px; }
+.crm-nav-gtitre { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: transparent; color: #B8B2A8; font: inherit; font-size: 10px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; padding: 4px 10px 8px; cursor: pointer; text-align: left; border-radius: 8px; }
+.crm-nav-gtitre > span:first-child { flex: 1 1 auto; }
+.crm-nav-gtitre:hover { color: #5C5852; }
+.crm-nav-gfl { font-size: 12px; width: 10px; text-align: center; letter-spacing: 0; }
+.crm-plus-titre { font-size: 10px; font-weight: 400; letter-spacing: .14em; text-transform: uppercase; color: #B8B2A8; margin: 8px 4px 6px; }
+/* Le compte, en cartouche (bloc compte du Marketing). */
+.crm-nav-pied { display: flex; align-items: center; gap: 9px; margin: 14px 20px 0; padding: 10px 12px; border: 1px solid #E6E0D8; border-radius: 10px; font-size: 12px; }
+/* Trois volets : la liste et le détail défilent chacun pour soi, la page non. */
+.crm-volets { display: flex; height: 100vh; min-height: 0; }
+.crm-vliste { width: 372px; flex: 0 0 372px; border-right: 1px solid rgba(34,34,34,.1); background: #fff; display: flex; flex-direction: column; min-height: 0; }
+.crm-vliste-corps { flex: 1 1 auto; overflow-y: auto; min-height: 0; }
+.crm-vdetail { flex: 1 1 auto; min-width: 0; overflow-y: auto; background: #FBF9F5; }
+.crm-vdetail-fiche { overflow: hidden; display: flex; flex-direction: column; }
+.crm-vit { display: flex; align-items: center; gap: 10px; width: 100%; border: none; border-bottom: 1px solid rgba(34,34,34,.07); background: #fff; padding: 8px 14px; text-align: left; cursor: pointer; font: inherit; color: #1C1A17; }
+.crm-vit:hover { background: #FBF9F5; }
+.crm-vit-on, .crm-vit-on:hover { background: #F6EDEE; }
+.crm-vsep { padding: 7px 14px 5px; font-size: 10px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: #7A736A; background: #FBF9F5; border-bottom: 1px solid rgba(34,34,34,.07); display: flex; gap: 8px; align-items: center; }
+.crm-vsep-btn { width: 100%; border: none; border-bottom: 1px solid rgba(34,34,34,.07); font-family: inherit; cursor: pointer; text-align: left; }
+.crm-vsep-btn:hover { color: #1C1A17; background: #EDE7DE; }
+.crm-vretour { display: none; }
+/* Sous 1000 px : le menu redevient une barre en haut (entrées sur une ligne
+   qui défile), la liste prend toute la largeur ; la fiche s'ouvre en modale
+   et le détail d'un lieu remplace la liste (bouton « ‹ Retour »). */
+@media (max-width: 1000px) {
+  .crm-shell { display: block; }
+  .crm-nav { position: sticky; top: 0; height: auto; width: 100%; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-right: none; border-bottom: 1px solid #E6E0D8; }
+  .crm-nav-tete { display: flex; align-items: center; gap: 10px; padding: 0; flex: 1 1 100%; }
+  .crm-nav-marque { margin: 0; }
+  .crm-nav-sous { display: none; }
+  .crm-nav-marque { flex-direction: row; align-items: center; gap: 8px; }
+  .crm-nav-rafraichir { margin-top: 0; }
+  .crm-nav-cherche { flex: 1 1 auto; }
+  .crm-nav-liste { flex-direction: row; overflow-x: auto; overflow-y: hidden; flex: 1 1 0; min-width: 0; gap: 4px; scrollbar-width: none; }
+  .crm-nav-liste::-webkit-scrollbar { height: 0; }
+  .crm-nav-it { width: auto; padding: 7px 10px; font-size: 12.5px; }
+  .crm-nav-sep { display: none; }
+  .crm-nav-favs, .crm-nav-actions { display: none; }
+  .crm-nav { overflow: visible; }
+  .crm-nav-logo { height: 22px; }
+  .crm-nav-liste { padding: 0; }
+  .crm-nav-groupe { margin-top: 0; }
+  /* tablette : les deux menus sur la même ligne qui défile, leur titre en séparateur */
+  .crm-nav-groupe { flex-direction: row; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .crm-nav-groupe + .crm-nav-groupe { margin: 0 0 0 6px; padding-left: 8px; border-left: 1px solid #E6E0D8; }
+  .crm-nav-gtitre { width: auto; padding: 4px 6px; font-size: 9.5px; flex: 0 0 auto; }
+  .crm-nav-pied { border: none; margin: 0; padding: 0; flex: 0 0 auto; }
+  .crm-nav-qui { display: none; }
+  .crm-volets { height: auto; display: block; }
+  .crm-vliste { width: auto; border-right: none; }
+  .crm-vliste-corps { overflow: visible; }
+  .crm-vdetail { overflow: visible; }
+  .crm-vdetail-large { display: none; }
+  .crm-volets-detail .crm-vliste { display: none; }
+  .crm-volets-detail .crm-vdetail { display: block; }
+  /* Sans lieu choisi, le détail du premier lieu ne s'ajoute pas sous la liste. */
+  .crm-volets:not(.crm-volets-detail) > .crm-vdetail { display: none; }
+  .crm-vretour { display: inline-flex; }
+}
+
+/* ===================================================================
+   Grand écran (client, oct. 2026 : « optimaliser toutes les pages pour
+   desktop view »). Chaque écran a sa largeur utile (`LARGEUR_VUE`, App.tsx) ;
+   ici, ce qui se réorganise en colonnes quand la place le permet.
+   =================================================================== */
+/* Vue d'ensemble des candidats et détail d'un lieu : cartes en grille. */
+.crm-ens { max-width: 1560px; }
+
+.crm-lieu-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.crm-lieu-droite { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Six indicateurs de l'Analyse : trois par ligne. */
+@media (min-width: 1500px) { .crm-tiles-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Messagerie : la colonne des noms et le fil s'élargissent. */
+@media (min-width: 1500px) {
+  .crm-mail-grid { grid-template-columns: 236px minmax(0, 1fr) minmax(340px, .8fr); }
+  .crm-mailrow-who { flex-basis: 190px !important; }
+}
+/* Écran haut : les listes de la Messagerie prennent la hauteur de la
+   fenêtre au lieu de s'arrêter à 560-620 px. */
+@media (min-width: 1181px) and (min-height: 820px) {
+  .crm-mail-list { max-height: calc(100vh - 250px) !important; }
+  .crm-msg-side-scroll { max-height: calc(100vh - 270px) !important; }
+  .crm-mail-thread-scroll { max-height: calc(100vh - 240px) !important; }
+  .crm-mail-open { max-height: calc(100vh - 260px) !important; }
+}
+@media (min-width: 1700px) {
+  /* La liste des candidats / des lieux : les phrases « quoi faire » ne se coupent plus. */
+  .crm-vliste { width: 420px; flex-basis: 420px; }
+  /* Commencer ici · l'entonnoir · les lieux, côte à côte. */
+
+  /* Détail d'un lieu : gestes · candidats · le lieu lui-même. */
+  .crm-lieu-droite { display: contents; }
+}
+
+/* Onglet doré « Nouveaux » du menu (client, oct. 2026 : « un onglet gold avec
+   les nouveaux — ceux à qui on doit envoyer le premier mail »). */
+.crm-nav-or { color: #7A5207; }
+.crm-nav-or svg { color: #B0792A; }
+.crm-nav-or:hover { background: #F6E7CE; }
+.crm-nav-or .crm-nav-compte { color: #B0792A; }
+.crm-nav-or.crm-nav-on, .crm-nav-or.crm-nav-on:hover { background: #F6E7CE; color: #7A5207; }
+.crm-nav-or.crm-nav-on svg { color: #7A5207; }
+.crm-nav-vert { color: #1A6629; }
+.crm-nav-vert svg { color: #1A6629; }
+.crm-nav-vert:hover { background: #E5F0E7; }
+.crm-nav-vert .crm-nav-compte { color: #1A6629; }
+.crm-nav-vert.crm-nav-on, .crm-nav-vert.crm-nav-on:hover { background: #E5F0E7; color: #1A6629; }
+
+/* ---- « 📁 Fichiers » : projets · contenu · aperçu (Fichiers.tsx) ---- */
+.crm-fich { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
+.crm-fich-arbre { background: #fff; border: 1px solid rgba(34,34,34,.1); border-radius: 12px; padding: 12px 8px; position: sticky; top: 12px; max-height: calc(100vh - 40px); overflow-y: auto; }
+.crm-fich-choix { display: none; }
+.crm-fich-vis { width: 150px; }
+.crm-fich-apercu { background: #fff; border: 1px solid rgba(34,34,34,.1); border-radius: 12px; padding: 14px 16px; grid-column: 2; }
+@media (min-width: 1380px) {
+  .crm-fich:has(.crm-fich-apercu) { grid-template-columns: 230px minmax(0, 1fr) 320px; }
+  .crm-fich-apercu { grid-column: auto; position: sticky; top: 12px; }
+}
+@media (max-width: 900px) {
+  .crm-fich { grid-template-columns: minmax(0, 1fr); }
+  .crm-fich-arbre { display: none; }
+  .crm-fich-choix { display: block; width: 100%; }
+  .crm-fich-apercu { grid-column: auto; }
+  .crm-fich-c-et, .crm-fich-c-date { display: none; }
+  .crm-fich-dossiers { grid-template-columns: 1fr 1fr !important; }
+  .crm-fich-vis { width: 112px; }
+}
+
+/* ---- Newsletters (Newsletters.tsx, NewsletterEditeur.tsx) ---- */
+.crm-nl-ligne:hover { background: #FBF9F5; }
+.crm-nl-type:hover { background: #FBF9F5; }
+.crm-nl-pal-it:hover { border-color: rgba(141, 29, 44, .35) !important; }
+.crm-nl-blk { position: relative; border: 1.5px dashed transparent; border-radius: 8px; padding: 4px 9px; margin: 0 -11px 2px; cursor: pointer; }
+.crm-nl-blk:hover { border-color: rgba(141, 29, 44, .22); }
+.crm-nl-blk.on { border: 1.5px solid #8D1D2C; }
+.crm-nl-blk.glisse { opacity: .35; }
+.crm-nl-blk img { max-width: 100%; }
+.crm-nl-poignee { position: absolute; left: -22px; top: 8px; color: #8D1D2C; font-weight: 400; cursor: grab; }
+.crm-nl-drop { height: 3px; background: #8D1D2C; border-radius: 2px; margin: 6px 0; }
+@media (max-width: 1100px) {
+  .crm-nl-ed { flex-direction: column; align-items: stretch !important; }
+  .crm-nl-pal { width: auto !important; display: flex; flex-wrap: wrap; gap: 6px; }
+  .crm-nl-pal > div { width: 100%; }
+  .crm-nl-pal .crm-nl-pal-it { width: auto !important; margin-bottom: 0 !important; }
+  .crm-nl-props { width: auto !important; border-left: none !important; padding-left: 0 !important; align-self: stretch; }
+}
+@media (max-width: 600px) {
+  .crm-nl-canvas { padding: 10px !important; }
+  .crm-nl-mail { padding: 20px 18px 16px !important; }
+}
+@media (max-width: 900px) {
+  .crm-nl-cal { flex-direction: column; gap: 18px !important; align-items: stretch !important; }
+  .crm-nl-cal > * { width: auto !important; }
+  .crm-nl-cote { width: auto !important; }
+  .crm-nl-quand { display: none; }
+  .crm-nl-tete { display: none !important; }
+  /* Téléphone : le mois en colonne étroite, le titre de l'édition sur plusieurs lignes (il était coupé en « Quoi … »). */
+  .crm-nl-mois { width: 64px !important; }
+  .crm-nl-titre { white-space: normal !important; line-height: 1.3; }
+  .crm-nl-statut { width: 74px !important; white-space: normal; line-height: 1.2; }
+  .crm-nl-type { flex-wrap: wrap; row-gap: 2px; padding: 8px 0; }
+}
+
+/* ===================================================================
+   Téléphone (≤ 760 px ; client, oct. 2026 : « retravailler toutes les vues
+   mobiles si je veux l'utiliser sur mon téléphone »). Le CRM se tient comme
+   une application : en haut le logo et la recherche, les écrans dans une
+   barre d'onglets EN BAS (`NavLaterale`, `.crm-ong*`), le reste dans « Plus ».
+   Installable sur l'écran d'accueil (manifest.webmanifest).
+   =================================================================== */
+.crm-tabbar, .crm-plus { display: none; }
+@media (max-width: 760px) {
+  .crm-nav { flex-wrap: nowrap; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+  .crm-nav-tete { flex: 1 1 auto; min-width: 0; }
+  .crm-nav-liste, .crm-nav-pied { display: none; }
+  .crm-nav-logo { height: 20px; }
+  .crm-nav-cherche input { font-size: 16px; padding: 7px 10px; }
+  .crm-corps { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .crm-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 161; background: rgba(250,250,252,.92); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid #E6E0D8; padding: 4px 4px env(safe-area-inset-bottom); }
+  .crm-ong { flex: 1 1 0; min-width: 0; border: none; background: transparent; font: inherit; color: #7A736A; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .crm-ong-on { color: #8D1D2C; }
+  .crm-ong-or { color: #B8862B; }
+  .crm-ong-or.crm-ong-on { color: #8A5F12; }
+  .crm-ong-vert { color: #1A6629; }
+  .crm-ong-ic { position: relative; display: inline-flex; }
+  .crm-ong-ic svg { width: 22px; height: 22px; }
+  .crm-ong-lbl { font-size: 10.5px; font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crm-ong-badge { position: absolute; top: -5px; left: 14px; min-width: 17px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 6px; background: #8D1D2C; color: #fff; font-size: 9.5px; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
+  .crm-ong-or .crm-ong-badge { background: #C9A227; color: #fff; }
+  .crm-plus { display: block; position: fixed; inset: 0; z-index: 160; background: rgba(0,0,0,.32); }
+  .crm-plus-feuille { position: absolute; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); background: #fff; border-radius: 12px 16px 0 0; padding: 14px 12px 10px; box-shadow: 0 -10px 30px rgba(0,0,0,.16); animation: crmUp .18s ease; max-height: calc(100vh - 140px); overflow-y: auto; }
+  .crm-plus-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .crm-plus-it { border: none; background: #EDE7DE; border-radius: 12px; font: inherit; font-size: 12px; font-weight: 400; color: #1C1A17; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px 10px; cursor: pointer; text-align: center; }
+  .crm-plus-it .crm-ong-ic svg { width: 22px; height: 22px; color: #8D1D2C; }
+  .crm-plus-on { background: #F6EDEE; color: #1C1A17; font-weight: 400; }
+  .crm-plus-pied { display: flex; align-items: center; gap: 10px; border-top: 1px solid rgba(34,34,34,.08); margin-top: 12px; padding: 10px 4px 2px; }
+  .crm-plus-sortir { flex: 0 0 auto; border: none; background: #EDE7DE; border-radius: 8px; font: inherit; font-size: 12.5px; font-weight: 400; color: #8D1D2C; padding: 8px 12px; cursor: pointer; }
+  /* Le bouton flottant « Note rapide » et les messages passent au-dessus de la barre. */
+  .crm-fab { bottom: calc(76px + env(safe-area-inset-bottom)) !important; right: 14px !important; width: 50px !important; height: 50px !important; }
+  .crm-flash { bottom: calc(76px + env(safe-area-inset-bottom)) !important; left: 12px !important; right: 12px !important; transform: none !important; max-width: none !important; }
+  /* Champs : 16 px, sinon iOS zoome à chaque saisie. */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; }
+}
+
+/* Libellés courts au téléphone (« ⛔ Arrêter » au lieu de « ⛔ Arrêter le parcours »). */
+.crm-m-court { display: none; }
+/* La fiche candidat au téléphone : plein écran, une seule colonne qui défile
+   (coordonnées, « À cocher », prochaine étape, puis les onglets collés en haut),
+   « Valider l'étape » sur toute la largeur, les autres gestes en une ligne. */
+@media (max-width: 760px) {
+  .crm-m-long { display: none !important; }
+  .crm-m-court { display: inline !important; }
+  .crm-fiche-fond { padding: 0 !important; }
+  .crm-fiche-carte { width: 100vw !important; height: 100% !important; border-radius: 0 !important; }
+  .crm-fiche-tete { flex-wrap: wrap; padding: calc(10px + env(safe-area-inset-top)) 14px 10px !important; gap: 8px 10px !important; }
+  .crm-fiche-av { width: 34px !important; height: 34px !important; font-size: 12px !important; }
+  .crm-fiche-qui { flex: 1 1 calc(100% - 100px) !important; }
+  .crm-fiche-nomligne { flex-wrap: wrap; row-gap: 5px !important; gap: 6px !important; }
+  .crm-fiche-nom { flex: 1 1 100%; font-size: 17px !important; }
+  .crm-fiche-lieu { max-width: 100% !important; }
+  .crm-fiche-sous { display: none; }
+  .crm-fiche-x { order: 2; }
+  .crm-fiche-act { order: 3; flex: 1 1 40%; justify-content: center; height: 38px !important; }
+  .crm-fiche-rail { flex-direction: column; align-items: stretch !important; gap: 6px !important; padding: 10px 14px !important; }
+  .crm-fiche-etape { text-align: left !important; max-width: none !important; }
+  .crm-rail-date { display: none !important; }
+  .crm-fiche-cols { display: block !important; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .crm-fiche-gauche { border-right: none !important; border-bottom: 1px solid rgba(34,34,34,.1); padding: 14px !important; overflow: visible !important; }
+  .crm-fiche-droite { display: block !important; }
+  .crm-fiche-onglets { position: sticky; top: 0; z-index: 2; overflow-x: auto; padding: 0 6px !important; scrollbar-width: none; }
+  .crm-fiche-onglets::-webkit-scrollbar { height: 0; }
+  .crm-fiche-contenu { overflow: visible !important; padding: 14px !important; }
+  .crm-fiche-bas { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important; gap: 8px !important; }
+  .crm-fb-msg { order: -1; flex: 1 1 100% !important; }
+  .crm-fb-msg:empty { display: none; }
+  .crm-fb-valider { flex: 1 1 100%; padding: 13px 14px !important; }
+  .crm-fb-sec { order: 1; flex: 1 1 0 !important; min-width: 0; padding: 10px 8px !important; font-size: 12.5px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 0 !important; }
+}
+/* Leads → Réponses & tri au téléphone : chaque ligne devient une carte —
+   case · nom · tri proposé · formule, puis lieu, étape, arrivée, statut, puis
+   les réponses en badges ; les cases vides ne prennent pas de place. */
+@media (max-width: 760px) {
+  .crm-rt-table { min-width: 0 !important; }
+  .crm-rt-tete > .crm-rt-x { display: none; }
+  .crm-rt-ligne { flex-wrap: wrap; gap: 6px 8px !important; padding: 10px 4px !important; }
+  .crm-rt-ligne > * { order: 7; }
+  .crm-rt-ligne > :first-child { order: 1; }
+  .crm-rt-nom { order: 2 !important; flex: 1 1 calc(100% - 230px) !important; min-width: 0 !important; }
+  .crm-rt-tri { order: 3 !important; }
+  .crm-rt-form { order: 4 !important; }
+  .crm-rt-lieu { order: 5 !important; width: auto !important; flex: 0 1 auto !important; max-width: 180px; }
+  .crm-rt-info { order: 6 !important; }
+  .crm-rt-vide { display: none !important; }
+}
+/* Newsletters → Destinataires au téléphone : une carte par adresse — case,
+   nom, 🗑 ; l'e-mail ; lieu · étape · langue · arrivée ; l'état et la bascule. */
+@media (max-width: 760px) {
+  .crm-nll-table { min-width: 0 !important; }
+  .crm-nll-tete > .crm-nll-x { display: none; }
+  .crm-nll-ligne { flex-wrap: wrap; gap: 5px 10px !important; padding: 10px 4px !important; }
+  .crm-nll-ligne > :first-child { order: 1; }
+  .crm-nll-nom { order: 2; flex: 1 1 calc(100% - 90px) !important; min-width: 0 !important; }
+  .crm-nll-sup { order: 3; }
+  .crm-nll-mail { order: 4; flex: 1 1 100% !important; width: auto !important; }
+  .crm-nll-info { order: 5; width: auto !important; }
+  .crm-nll-lieu { max-width: 170px; }
+  .crm-nll-etat { order: 6; width: auto !important; }
+  .crm-nll-bascule { order: 7; width: auto !important; margin-left: auto; }
+}
+/* Newsletters → Types au téléphone : le nom en entier, récurrence et public dessous. */
+@media (max-width: 760px) {
+  .crm-nl-type { gap: 2px 10px !important; padding: 10px 0 !important; }
+  .crm-nl-t-nom { order: 1; flex: 1 1 calc(100% - 170px) !important; white-space: normal !important; }
+  .crm-nl-t-n { order: 2; }
+  .crm-nl-t-info { order: 3; flex: 1 1 100% !important; padding-left: 50px; white-space: normal !important; font-size: 12.5px; }
+}
+/* Rendez-vous au téléphone : l'heure et le titre en haut, le lieu et les
+   gestes sur la ligne du dessous (ils écrasaient le titre mot par mot). */
+@media (max-width: 760px) {
+  .crm-rdv-ligne { flex-wrap: wrap; gap: 8px 12px !important; }
+  .crm-rdv-h { min-width: 54px !important; padding-right: 10px !important; }
+  .crm-rdv-info { flex: 1 1 calc(100% - 90px) !important; }
+  .crm-rdv-sous { white-space: normal !important; }
+  .crm-rdv-lieu { order: 3; width: auto !important; flex: 1 1 auto !important; text-align: left !important; min-width: 0; }
+  .crm-rdv-act { order: 4; margin-left: auto; }
+}
+/* Documents au téléphone : le nom en entier, pastilles et gestes dessous. */
+@media (max-width: 760px) {
+  .crm-doc-ligne { flex-wrap: wrap; gap: 8px !important; padding: 12px 14px !important; }
+  .crm-doc-nom { flex: 1 1 100% !important; }
+  .crm-doc-act { margin-left: auto; }
+}
+@media (max-width: 760px) {
+  .crm-sonde:not(.crm-sonde-ouvert) .crm-sonde-long { display: none; }
+}
+/* Grandes fenêtres au téléphone (aperçu d'e-mail d'étape, Écrire, envoi
+   groupé, rendez-vous, réponses, nouveau candidat…) : en plein écran, comme
+   une page d'application — la carte est le dernier enfant du fond. */
+@media (max-width: 760px) {
+  .crm-plein-fond { padding: 0 !important; align-items: stretch !important; }
+  .crm-plein-fond > :last-child { width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; border-radius: 0 !important; box-sizing: border-box; overflow-y: auto; padding-top: calc(16px + env(safe-area-inset-top)) !important; padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* Réponses d'un lead Meta (fiche, Leads, « Compléter la fiche ») : au
+   téléphone la question passe au-dessus de sa réponse (`GrilleReponses`). */
+@media (max-width: 760px) {
+  .crm-lead-grille { grid-template-columns: 1fr !important; row-gap: 1px !important; }
+  .crm-lead-grille .crm-lead-r { margin-bottom: 8px; }
+  .crm-lead-grille .crm-lead-r:last-child { margin-bottom: 0; }
+}
+
+/* Envoi groupé du 1er e-mail / « Renvoyer l'étape 1 », au téléphone : le nom
+   (et la raison d'un dossier non coché) sur toute la première ligne, le SMS et
+   l'état dessous — les colonnes fixes gardent leur largeur. */
+@media (max-width: 760px) {
+  .crm-pmg-ligne { flex-wrap: wrap; row-gap: 6px; }
+  .crm-pmg-nom { flex: 1 1 calc(100% - 70px) !important; }
+  .crm-pmg-sms { margin-left: 24px; }
+  .crm-pmg-meta { flex-wrap: wrap; row-gap: 5px; }
+}
+
+/* Zone de chalandise (Éditer l'emplacement, ZoneChalandise.tsx) */
+.leaflet-tooltip.crm-zone-cpl { background: transparent; border: none; box-shadow: none; padding: 0; font: 400 10.5px ui-monospace, Menlo, monospace; color: #6E1422; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff; }
+.leaflet-tooltip.crm-zone-lab { background: transparent; border: none; box-shadow: none; padding: 0; font: 400 12px 'Gotham UI', system-ui, sans-serif; color: #5C5852; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.leaflet-tooltip.crm-zone-lieu { color: #8D1D2C; }
+.leaflet-tooltip.crm-zone-cpl::before, .leaflet-tooltip.crm-zone-lab::before { display: none; }
+.crm-zone-sug:hover:not(:disabled) { background: #EDE7DE !important; }
+.crm-empl-cols { display: grid; grid-template-columns: minmax(0, 372px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .crm-empl-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .crm-zone-pr, .crm-zone-or { display: none !important; }
+  .crm-zone-carte { height: 320px !important; }
+  .crm-zone { padding: 12px !important; }
+}
+
+/* Assistant « Nouvel emplacement » (NouvelEmplacement.tsx) */
+@media (max-width: 1100px) { .crm-ne-apercu { display: none !important; } }
+@media (max-width: 900px) { .crm-ne-et-l { display: none !important; } }
+@media (max-width: 760px) {
+  .crm-ne-lieu, .crm-ne-2 { grid-template-columns: minmax(0, 1fr) !important; }
+  .crm-ne-cond { flex-wrap: wrap; }
+  .crm-ne-cond > span:first-child { flex: 1 1 100% !important; }
+  .crm-ne-etapes { gap: 4px !important; }
+}
+
+/* --- Développement → Agences (VueAgences.tsx) ---------------------------------
+   Au téléphone, une ligne de bien / de contact se replie : le nom d'abord, les
+   colonnes fixes dessous (elles restent alignées entre elles). */
+@media (max-width: 760px) {
+  .crm-ag-bien, .crm-ag-contact { flex-wrap: wrap; row-gap: 6px; }
+  .crm-ag-bien > span:nth-child(2), .crm-ag-contact > span:first-child { flex: 1 1 calc(100% - 120px) !important; }
+  .crm-ag-mail { width: auto !important; flex: 1 1 100% !important; order: 5; }
+  .crm-ag-tel { order: 6; }
+  .crm-ag-actions { flex: 1 1 100% !important; flex-wrap: wrap; }
+}
+
+/* --- Développement → Biens proposés, Légal → Contrats et Documents de la marque ---
+   Bureau : colonnes fixes (règle des badges alignés). Tablette : deux colonnes
+   de biens. Téléphone : une colonne ; les lignes des tableaux deviennent des
+   cartes, chaque date garde son libellé (data-l). */
+@media (max-width: 1100px) { .crm-bn-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 760px) {
+  .crm-bn-cols { grid-template-columns: minmax(0, 1fr) !important; }
+  .crm-ct-tete, .crm-lg-tete { display: none !important; }
+  .crm-ct-ligne, .crm-lg-ligne { flex-wrap: wrap; row-gap: 5px; }
+  .crm-ct-nom, .crm-lg-nom { flex: 1 1 calc(100% - 140px) !important; }
+  .crm-ct-c, .crm-lg-c { width: auto !important; flex: 0 0 auto !important; font-size: 11.5px; }
+  .crm-ct-c::before, .crm-lg-c::before { content: attr(data-l) " "; color: #7A736A; font-weight: 400; }
+  .crm-ct-c { flex-basis: calc(50% - 6px) !important; }
+  .crm-lg-annexe { width: auto !important; flex: 1 1 100% !important; }
+  .crm-lg-annexe select { width: 116px !important; }
+  .crm-lg-annexe::before { content: attr(data-l); font-size: 11.5px; color: #7A736A; margin-right: 2px; }
+  .crm-lg-actions { width: auto !important; flex: 1 1 100% !important; justify-content: flex-start !important; }
+}
+
+/* --- Registre légal → DIP et contrat (ModelesLegaux) : deux cartes au bureau,
+   une sous 1100 px ; au téléphone les lignes passent à la ligne, sans en-tête. */
+
+@media (max-width: 760px) {
+  .crm-ml-tete { display: none !important; }
+  .crm-ml-ligne { flex-wrap: wrap; row-gap: 4px; }
+  .crm-ml-ligne > :nth-child(2) { flex: 1 1 calc(100% - 90px) !important; }
+  .crm-ml-c { width: auto !important; flex: 0 1 auto !important; white-space: normal !important; }
+  .crm-ml-c[data-l]::before { content: attr(data-l) " "; color: #7A736A; }
+}
+/* Chaîne des contrats (ModelesLegaux → Chaine) : sous 1100 px la ligne d'un maillon
+   passe à la ligne (nom, puis déclencheur et condition, puis obligatoire et état),
+   sans en-tête de colonnes ; le détail tient sur une colonne. */
+@media (max-width: 1100px) {
+  .crm-ch-tete { display: none !important; }
+  .crm-ch-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .crm-ch-nom { flex: 1 1 calc(100% - 140px) !important; }
+  .crm-ch-dec, .crm-ch-cond { flex: 1 1 220px !important; width: auto !important; }
+  .crm-ch-detail { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* Assistant franchisé (AssistantContrat.tsx) : la frise datée (étapes et documents, mois
+   par mois) à gauche, l'étape à droite. Au téléphone la frise laisse la place au rail
+   compact des six étapes, une ligne qui défile au-dessus de l'étape ; la fenêtre passe en
+   plein écran et défile d'un bloc. */
+@media (min-width: 761px) { .crm-af-rail { display: none !important; } .crm-af-zs-centre { display: none !important; } }
+@media (max-width: 1100px) and (min-width: 761px) { .crm-af-frise { width: 300px !important; } }
+@media (max-width: 760px) {
+  .crm-af { padding: 0 !important; }
+  .crm-af-tete { padding: calc(10px + env(safe-area-inset-top)) 14px 10px !important; }
+  .crm-af-tete select { width: 100% !important; order: 9; }
+  .crm-af-frise { display: none !important; }
+  .crm-af-corps { flex-direction: column !important; min-height: auto !important; }
+  .crm-af-rail { width: 100% !important; flex-direction: row !important; overflow-x: auto !important; border-right: 0 !important; border-bottom: 1px solid rgba(34,34,34,.1); padding: 8px !important; }
+  .crm-af-rail > li { flex: 0 0 auto; }
+  .crm-af-pas { width: auto !important; }
+  .crm-af-sous { display: none !important; }
+  .crm-af-centre { padding: 16px 14px calc(20px + env(safe-area-inset-bottom)) !important; overflow: visible !important; }
+  .crm-af-point { flex-wrap: wrap; row-gap: 3px; }
+  .crm-af-point > span:nth-child(3) { flex: 1 1 calc(100% - 120px) !important; order: 3; }
+  .crm-ac-cond { flex-wrap: wrap; row-gap: 2px; }
+  .crm-ac-cond > span:nth-child(1) { flex: 1 1 calc(100% - 80px) !important; }
+  .crm-ac-cond > span:nth-child(2) { width: auto !important; flex: 1 1 100% !important; order: 3; }
+}
+
+/* Suivi Candidat Franchisé → Franchisés (VueFranchises.tsx) : sept colonnes FIXES au
+   bureau ; la grille défile à l'horizontale entre 761 et 1300 px ; au téléphone chaque
+   ligne devient une carte, chaque case garde son libellé (data-l). Grille défilante jusqu'à
+   1400 px depuis la colonne « ⛔ Arrêter ». */
+@media (max-width: 1400px) and (min-width: 761px) {
+  .crm-fr-grille { overflow-x: auto !important; }
+  .crm-fr-tete, .crm-fr-ligne { min-width: 1280px; }
+}
+@media (max-width: 760px) {
+  .crm-fr-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .crm-fr-tuiles > button { padding: 9px 11px !important; }
+  .crm-fr-tete { display: none !important; }
+  .crm-fr-ligne { flex-wrap: wrap; row-gap: 6px; }
+  .crm-fr-nom { flex: 1 1 calc(100% - 60px) !important; }
+  .crm-fr-c { width: calc(50% - 6px) !important; flex: 0 0 auto !important; }
+  .crm-fr-c::before { content: attr(data-l); font-size: 10.5px; color: #7A736A; }
+  .crm-fr-action { flex: 1 1 calc(100% - 90px) !important; }
+  .crm-fr-cdn > span { flex-basis: auto !important; }
+  .crm-fr-tache { flex-wrap: wrap; row-gap: 3px; }
+  .crm-fr-tache > span:nth-child(4) { flex: 1 1 calc(100% - 30px) !important; order: 5; white-space: normal !important; }
+}
+
+/* ---- Développement → Countdown (VueCountdown.tsx) ---- */
+@media (max-width: 1100px) {
+  .crm-cdn-corps { grid-template-columns: minmax(0, 1fr) !important; }
+  .crm-cdn-detail { position: fixed !important; inset: 0; z-index: 250; border-radius: 0 !important; max-height: none !important; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 20px) !important; }
+}
+@media (max-width: 1000px) {
+  .crm-cdn { grid-template-columns: minmax(0, 1fr) !important; }
+  .crm-cdn-resume > div { flex: 1 1 45%; border-right: 0 !important; border-bottom: 1px solid rgba(34,34,34,.1); }
+}
+
+/* Agences → Envoi : destinataires et e-mail côte à côte, empilés sur petit écran */
+@media (max-width: 900px) {
+  .crm-envag { grid-template-columns: 1fr !important; overflow: auto !important; }
+  .crm-envag > div:first-child { max-height: 55vh; border-right: none !important; }
+}
+
+/* Assistant expansion (Développement) : sous 1000 px le rail passe au-dessus, les deux colonnes s'empilent. */
+@media (max-width: 1000px) {
+  .crm-exp { grid-template-columns: minmax(0, 1fr) !important; }
+  .crm-exp-rail { position: static !important; }
+  .crm-exp-2col { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* Paramètres (parametres.ts) : familles dépliables, rubriques, sous-menus (client, 6 nov. 2026 : « élargir et reconstruire
+   le menu Paramètres avec des sous-menus »). Menu de 280 px, la rubrique à droite. */
+.crm-param { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 30px; align-items: start; }
+.crm-param-nav { position: sticky; top: 14px; border-right: 1px solid #E6E0D8; padding-right: 16px; max-height: calc(100vh - 28px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.crm-param-fam + .crm-param-fam { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(34,34,34,.06); }
+.crm-param-famt { display: flex; align-items: center; width: 100%; border: none; background: none; cursor: pointer; text-align: left;
+  font-family: inherit; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #7A736A; font-weight: 400; padding: 4px 10px 6px; }
+.crm-param-famt span:first-child { flex: 1; min-width: 0; }
+.crm-param-chev { color: #B8B2A8; font-size: 11px; flex: 0 0 auto; }
+.crm-param-it { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none; background: none; cursor: pointer;
+  font-family: inherit; font-size: 13.5px; color: #1C1A17; padding: 8px 10px; border-radius: 8px; }
+.crm-param-it:hover { background: #EDE7DE; }
+.crm-param-it.on { background: #F6EDEE; color: #8D1D2C; font-weight: 400; }
+.crm-param-it span:first-child { flex: 1; min-width: 0; }
+.crm-param-dot { width: 8px; height: 8px; border-radius: 50%; background: #8D1D2C; flex: 0 0 auto; }
+.crm-param-n { color: #8D1D2C; font-size: 12px; font-variant-numeric: tabular-nums; flex: 0 0 auto; }
+.crm-param-sous { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 12px; padding-left: 10px; border-left: 1px solid #E6E0D8; }
+.crm-param-sit { display: block; width: 100%; text-align: left; border: none; background: none; cursor: pointer; font-family: inherit;
+  font-size: 12.5px; color: #5C5852; padding: 6px 10px; border-radius: 8px; }
+.crm-param-sit:hover { background: #EDE7DE; }
+.crm-param-sit.on { color: #8D1D2C; background: #F6EDEE; font-weight: 400; }
+.crm-param-corps { min-width: 0; }
+.crm-param-mob { display: none; }
+@media (max-width: 1000px) {
+  /* Tablette et téléphone : le menu devient une liste des rubriques et une ligne de sous-menus. */
+  .crm-param { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .crm-param > * { min-width: 0; }
+  .crm-param-nav { display: none; }
+  .crm-param-mob { display: flex; flex-direction: column; gap: 8px; }
+  .crm-param-mob select { width: 100%; box-sizing: border-box; border: 1px solid #E6E0D8; background: #fff; border-radius: 8px;
+    padding: 10px 12px; font: inherit; font-size: 16px; color: #1C1A17; }
+  .crm-param-mob .crm-param-sous { flex-direction: row; margin: 0; padding: 0 0 2px; border-left: none; gap: 6px; overflow-x: auto; }
+  .crm-param-mob .crm-param-sit { width: auto; white-space: nowrap; flex: 0 0 auto; border: 1px solid #E6E0D8; background: #fff; }
+  .crm-param-mob .crm-param-sit.on { border-color: #8D1D2C; }
+}
+
+/* Assistant « Créer l'application » (Application mobile) : l'aperçu passe sous le formulaire */
+@media (max-width: 1000px) {
+  .crm-aa-corps { flex-direction: column; }
+  .crm-aa-droite { width: auto !important; border-left: 0 !important; border-top: 1px solid #E6E0D8; }
+}
+@media (max-width: 760px) {
+  .crm-aa-g { grid-template-columns: 1fr !important; }
+  .crm-aa-sous, .crm-aa-et { display: none; }
+  .crm-aa-rail { justify-content: space-between; }
+  .crm-aa-rail button { flex: 0 0 auto !important; }
+  .crm-aa-cree col:last-child, .crm-aa-cree td:last-child { display: none; }
+  .crm-aa-cree td { white-space: normal !important; }
+}
+
+/* Réseau → Échéances des baux au téléphone (9 nov. 2026) : chaque bail en carte — magasin et « à faire » en haut,
+   la frise sur toute la largeur, puis la prochaine échéance et le loyer. */
+@media (max-width: 760px) {
+  .crm-bx-table { min-width: 0 !important; }
+  .crm-bx-tete { display: none !important; }
+  .crm-bx-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .crm-bx-nom { order: 1; width: auto !important; flex: 1 1 0 !important; }
+  .crm-bx-faire { order: 2; width: 170px !important; }
+  .crm-bx-faire > span:first-child { width: 150px !important; white-space: normal !important; }
+  .crm-bx-frise { order: 3; flex: 0 0 100% !important; min-width: 0 !important; padding: 0 10px !important; box-sizing: border-box; }
+  .crm-bx-proch { order: 4; width: auto !important; flex: 1 1 0 !important; }
+  .crm-bx-loyer { order: 5; }
+}
+
+/* Paramètres → Parcours → « Qui fait quoi » au téléphone : le nom et le nombre sur une ligne, les étapes dessous. */
+@media (max-width: 760px) {
+  .crm-qfq-ligne { flex-wrap: wrap; row-gap: 6px; }
+  .crm-qfq-nom { width: auto !important; flex: 1 1 0 !important; min-width: 0; }
+  .crm-qfq-puces { flex: 0 0 100% !important; }
+}
+
+/* Suivi candidat franchisé → Application mobile au téléphone (9 nov. 2026) : chaque candidat en carte — nom, puis
+   rétro-planning et QR, avancement, formateurs et documents ; chaque bloc déplié en carte aussi. */
+@media (max-width: 760px) {
+  .crm-am-filtre { width: 100% !important; }
+  .crm-am-table { min-width: 0 !important; }
+  .crm-am-tete, .crm-am-vide { display: none !important; }
+  .crm-am-ligne, .crm-am-bloc, .crm-am-sa { flex-wrap: wrap; row-gap: 8px; }
+  .crm-am-nom, .crm-am-bnom { flex: 0 0 100% !important; }
+  .crm-am-avance { flex: 1 1 100% !important; width: auto !important; }
+  .crm-am-actions { width: auto !important; flex: 1 1 auto !important; justify-content: flex-start !important; }
+  .crm-am-detail { margin-left: 0 !important; margin-right: 0 !important; }
+  .crm-am-champ { flex: 1 1 140px !important; width: auto !important; }
+  .crm-am-valid { width: auto !important; flex: 1 1 auto !important; }
+  .crm-am-sa > span:first-child { flex: 0 0 100% !important; }
+}
+
+/* Développement → Réseau au téléphone (9 nov. 2026) : la carte garde une taille lisible (elle défile de côté) et la
+   colonne Magasin reste en place quand le tableau défile. */
+@media (max-width: 760px) {
+  .crm-res-carte { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .crm-res-carte > svg { min-width: 760px; }
+  .crm-res-mag { position: sticky; left: 0; z-index: 1; background: #fff; min-width: 130px !important; max-width: 150px; box-shadow: 1px 0 0 #EDE7DE; }
+}
+
+/* Biens proposés → Annonces trouvées au téléphone (11 nov. 2026) : les champs de « Créer la fiche du bien » sur une colonne. */
+@media (max-width: 760px) {
+  .crm-ann-champs { grid-template-columns: 1fr !important; }
+  .crm-ann-grille { grid-template-columns: 1fr !important; }
+  /* une annonce = une carte : le carrousel en haut, le texte, les colonnes, puis les boutons */
+  .crm-ann-row { flex-wrap: wrap; padding: 12px !important; gap: 10px !important; }
+  .crm-ann-car { flex: 1 1 100% !important; width: 100% !important; }
+  .crm-ann-droite { flex: 1 1 100% !important; }
+  .crm-ann-info { flex: 1 1 100% !important; }
+  .crm-ann-cols { flex: 1 1 100% !important; flex-wrap: wrap; gap: 10px !important; }
+  .crm-ann-col { flex: 1 1 40% !important; width: auto !important; }
+  .crm-ann-act { flex: 1 1 100% !important; width: auto !important; flex-direction: row !important; flex-wrap: wrap; }
+  .crm-ann-act > * { flex: 1 1 auto; }
+  .crm-ann-prov { flex-wrap: wrap; gap: 6px 10px !important; }
+  .crm-ann-pnom { flex: 1 1 70% !important; }
+  .crm-ann-pcrit, .crm-ann-parr { flex: 0 0 auto !important; }
+  .crm-ann-arr { padding-left: 14px !important; flex-wrap: wrap; }
+  .crm-ann-arrsc { flex: 1 1 100%; }
+  .crm-ann-fl { flex-wrap: wrap; }
+  .crm-ann-zero { display: none !important; }
+  .crm-ann-fll { flex: 1 1 100% !important; padding-top: 0 !important; }
+}
+
+/* Localisations → Par province (11 nov. 2026) : au téléphone la ligne passe sur deux lignes — le nom, puis les colonnes. */
+@media (max-width: 760px) {
+  .crm-lp { padding: 14px 12px 32px !important; }
+  .crm-lp-th { display: none !important; }
+  .crm-lp-tr { flex-wrap: wrap; row-gap: 4px; padding-top: 7px !important; padding-bottom: 7px !important; }
+  .crm-lp-nm { flex: 1 1 100% !important; }
+  .crm-lp-note { display: none; }
+  .crm-lp-btn { width: auto !important; margin-left: auto; }
+  .crm-lp-c { width: auto !important; text-align: left !important; font-size: 12px; }
+  .crm-lp-nb::after { content: ' ' attr(data-l); color: #7A736A; }
+  .crm-lp-zero, .crm-lp-ag { display: none !important; }
+  .crm-lp-sc { gap: 8px !important; }
+  .crm-lp-sc > span { width: auto !important; }
+  .crm-lp-cand { flex-wrap: wrap; padding-left: 14px !important; }
+}
+
+/* Emplacements → newsletter aux candidats (11 nov. 2026) : au téléphone la fenêtre s'empile (réglages, destinataires,
+   puis l'aperçu) ; la colonne Localité des destinataires se retire. */
+@media (max-width: 900px) {
+  .crm-nle-corps { flex-direction: column; }
+  .crm-nle-d { flex: 1 1 auto !important; border-left: none !important; border-top: 1px solid #E6E0D8; border-bottom-left-radius: 12px; }
+  .crm-nle-zone { flex-wrap: wrap; }
+  .crm-nle-zone > span:first-child { flex: 1 1 100% !important; }
+}
+@media (max-width: 760px) {
+  .crm-nle-loc { display: none !important; }
+  .crm-nle-th span:nth-child(3) { display: none; }
+}
+
+/* Assistant nouveaux emplacements (11 nov. 2026) : au téléphone, en-têtes de colonnes masqués, lignes repliées. */
+@media (max-width: 760px) {
+  .crm-aem-th { display: none !important; }
+  .crm-aem-tr, .crm-aem-tr > div { flex-wrap: wrap; }
+  .crm-aem-src { display: none !important; }
+  .crm-aem-pied > * { flex: 1 1 auto; }
+}
+
+/* « Questionnaires » du rail : au téléphone, la question passe au-dessus de la réponse. */
+@media (max-width: 760px) {
+  .crm-qv-ligne { flex-direction: column; gap: 3px !important; }
+  .crm-qv-q { width: auto !important; font-size: 12px; }
+}
+
+/* Recrutement → Commerciaux : sous 1100 px la fiche REMPLACE la liste (« ‹ Toutes les candidatures ») ;
+   les blocs de la fiche et la feuille de mission passent en une colonne. */
+@media (max-width: 1300px) { .crm-rc-deux { grid-template-columns: 1fr !important; } }
+@media (max-width: 1100px) {
+  .crm-rc-corps { grid-template-columns: 1fr !important; }
+  .crm-rc-corps:not(.crm-rc-ouvert) .crm-rc-fiche { display: none; }
+  .crm-rc-corps.crm-rc-ouvert .crm-rc-liste { display: none; }
+  .crm-rc-retour { display: inline-block !important; }
+}
+@media (max-width: 900px) { .crm-rc-mission { grid-template-columns: 1fr !important; } }
+
+/* Commerciaux → « E-mail à … » : le formulaire à gauche, l'e-mail rendu et le questionnaire à droite (19 nov. 2026). */
+.crm-rc-mailcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.crm-rc-apercu { position: sticky; top: 0; }
+@media (max-width: 900px) {
+  .crm-rc-mailcols { grid-template-columns: minmax(0, 1fr); }
+  .crm-rc-apercu { position: static; }
+}
+
+/*
+ * Le sélecteur des portails (12/12/2026, Portails.tsx) — MÊMES règles que portails.css du Cockpit (dépôt consultant_BO) ;
+ * design system v2 (docs/DESIGN_SYSTEM.md) : bouton blanc à filet, coins 8 px,
+ * menu carte blanche à filet, coins 12 px ; l'actif teinté de bordeaux en 700 ; focus 2 px bordeaux ; aucune pilule.
+ */
+.portails { position: relative; margin: 0; font-family: var(--font-ui, inherit); }
+.portails[hidden] { display: none; }
+
+.portails__btn { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 7px 10px;
+  background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 8px; cursor: pointer; text-align: left;
+  font: inherit; color: var(--ink, #1c1a17); transition: border-color 0.15s; }
+.portails__btn:hover, .portails.is-open .portails__btn { border-color: var(--muted-2, #5c5852); }
+
+.portails__sigle { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: 6px; background: var(--chip, #EDE7DE); color: var(--muted-2, #5c5852); font-size: 11px; font-weight: 400;
+  letter-spacing: 0.02em; }
+.portails__sigle.is-active { background: var(--accent, #8D1D2C); color: #fff; font-weight: 700; }
+
+.portails__txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
+.portails__kicker { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint, #B8B2A8); font-weight: 400; }
+.portails__nom { font-size: 13px; font-weight: 400; color: var(--ink, #1c1a17); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.portails__chevron { flex: 0 0 auto; width: 14px; height: 14px; fill: none; stroke: var(--muted, #7a736a); stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.portails.is-open .portails__chevron { transform: rotate(180deg); }
+
+.portails__menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; width: max(100%, 310px); box-sizing: border-box; padding: 6px;
+  background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 12px; box-shadow: 0 10px 28px rgba(34, 34, 34, 0.10); }
+
+.portails__item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; text-decoration: none;
+  color: var(--muted-2, #5c5852); }
+a.portails__item:hover { background: var(--table-head, #FBF9F5); }
+.portails__item.is-active { background: rgba(141, 29, 44, 0.08); }
+.portails__item-nom { font-size: 13px; font-weight: 400; color: var(--ink, #1c1a17); }
+.portails__item.is-active .portails__item-nom { color: var(--accent, #8D1D2C); font-weight: 700; }
+.portails__role { font-size: 11.5px; color: var(--muted, #7a736a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portails__item.is-off { opacity: 0.5; cursor: default; }
+.portails__coche { flex: 0 0 auto; width: 15px; height: 15px; fill: none; stroke: var(--accent, #8D1D2C); stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.portails__vide { padding: 10px; font-size: 12px; color: var(--muted, #7a736a); }
+
+.portails__btn:focus-visible, .portails__item:focus-visible { outline: 2px solid var(--accent, #8D1D2C); outline-offset: 2px; }
+.crm-nav-portails { margin: -4px 0 12px; }
+@media (max-width: 1000px) { .crm-nav-portails { display: none; } }

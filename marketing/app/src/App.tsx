@@ -4,6 +4,7 @@ import { useAsync } from './lib/useAsync'
 import { ESPACE_BOUTIQUE, SOCIAL_NATIVES, tabRoute, tabsFor, titleFor } from './lib/navigation'
 import type { Role, Route } from './lib/navigation'
 import Sidebar from './components/Sidebar'
+import type { Portail } from './components/Portails'
 import DashboardView from './views/DashboardView'
 import CampaignsView from './views/CampaignsView'
 import CalendarView from './views/CalendarView'
@@ -50,7 +51,13 @@ export default function App() {
   // l'ERP, ou — en développement seulement — l'identité de développement.
   const [sessionKey, setSessionKey] = useState(0)
   const [loginOpen, setLoginOpen] = useState(false)
-  const session = useAsync(() => api.getSession(), [sessionKey])
+  // Venu du cockpit avec un ticket (?erp_ticket=…) : il est échangé avant la première lecture de la session.
+  const [passageRefuse, setPassageRefuse] = useState<string | null>(null)
+  const session = useAsync(async () => {
+    const refus = await api.ticketPassage
+    if (refus) setPassageRefuse(refus)
+    return api.getSession()
+  }, [sessionKey])
   const reload = () => setSessionKey((key) => key + 1)
 
   if (session.loading && !session.data) {
@@ -81,6 +88,7 @@ export default function App() {
   if (!current?.authenticated || loginOpen) {
     return (
       <LoginView
+        notice={passageRefuse}
         onDone={() => {
           setLoginOpen(false)
           reload()
@@ -98,7 +106,7 @@ export default function App() {
     }
   }
 
-  return <Workspace account={{ via: current.via ?? null, label: current.label ?? null }} onLogin={() => setLoginOpen(true)} onLogout={logout} />
+  return <Workspace account={{ via: current.via ?? null, label: current.label ?? null, portails: current.portails ?? [] }} onLogin={() => setLoginOpen(true)} onLogout={logout} />
 }
 
 /**
@@ -215,6 +223,8 @@ function resolveBrand(brands: api.Brand[], requested: number): api.Brand | undef
 interface Account {
   via: 'erp' | 'dev' | 'service' | null
   label: string | null
+  /** Le sélecteur des portails du rail (vide : pas de sélecteur). */
+  portails: Portail[]
 }
 
 /** Une page de l'espace boutique : une application à part (/marketing/franchise/<page>), la boutique suit. */

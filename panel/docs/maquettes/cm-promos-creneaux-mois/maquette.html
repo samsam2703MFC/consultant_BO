@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Le community manager : promotions en cours, leurs créneaux, les posts du mois</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement : l'Assistant IA › Community manager, chez Halle (le 12/12/2026). Données réelles de TF Buddy. */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .pg{width:1320px;margin:22px auto}
+  h1{font-weight:400;font-size:22px;margin:0 0 4px}
+  .sous{color:var(--muted);margin:0 0 18px}
+  .et{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:26px 0 10px}
+  .duo{display:grid;grid-template-columns:420px 1fr;gap:18px;align-items:start}
+  .boite{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:16px 18px}
+  .ag{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+  .ag img{width:42px;height:42px}
+  .ag b{font-weight:500;display:block}.ag small{color:var(--muted)}
+  .bu{background:var(--color-background-secondary,#F7F4EF);border-radius:10px;padding:10px 12px;margin:0 0 8px;line-height:1.5}
+  .moi{background:var(--accent-soft);margin-left:40px}
+  .ch{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .ch span{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:6px 10px;background:#fff}
+  .ch span.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .in{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:8px 10px;color:var(--muted);background:#fff;margin:4px 0 8px}
+  .in.r{color:var(--ink)}
+  .lbl{font-size:12px;color:var(--muted);margin:6px 0 2px}
+  table{border-collapse:collapse;width:100%}
+  th{font-weight:400;color:var(--muted);text-align:left;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8)}
+  td{padding:8px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8);vertical-align:top;line-height:1.45}
+  td b{font-weight:500}
+  .ac{color:var(--accent)}.m{color:var(--muted)}
+  .neuf{background:rgba(232,180,40,.2);border-radius:3px;padding:0 3px}
+  .h4{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  .bf{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;line-height:1.45}
+  .bf span:nth-child(odd){color:var(--muted)}
+  /* Le calendrier du mois */
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cal .jn{font-size:11.5px;color:var(--muted);text-align:center}
+  .cal .c{min-height:74px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:5px 6px;background:#fff;font-size:11.5px;line-height:1.3}
+  .cal .c i{font-style:normal;color:var(--muted);display:block;margin-bottom:3px}
+  .cal .c.f{background:#F3F0EB;color:var(--muted)}
+  .cal .p{display:block;border-radius:4px;padding:3px 5px;margin-top:3px;background:var(--accent-soft);color:var(--accent)}
+  .cal .p.ev{background:rgba(240,160,90,.25);color:#7a3d10}
+  .cal .p.pr{background:#EFEAE2;color:var(--ink)}
+  /* Les visuels (4:5) */
+  .vis3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+  .v{position:relative;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#F5EFE4;border:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .v .lg{position:absolute;top:4%;left:0;right:0;text-align:center;letter-spacing:.3em;font-size:15px}
+  .v .lg small{display:block;font-size:7px;letter-spacing:.2em;color:var(--accent);margin-top:2px}
+  .v .t{position:absolute;top:15%;left:6%;right:6%;text-align:center;font-family:'Vank',Impact,sans-serif;font-weight:700;color:var(--accent);font-size:26px;line-height:1.05;text-transform:uppercase}
+  .v .s{position:absolute;top:27%;left:8%;right:8%;text-align:center;font-size:12px}
+  .v img.ph{position:absolute;left:12%;width:76%;top:34%}
+  .v img.g{position:absolute;right:4%;width:36%;top:52%;transform:rotate(-16deg)}
+  .v .pa{position:absolute;right:6%;top:30%;width:25%;aspect-ratio:1;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.1;padding:4px;box-sizing:border-box}
+  .v .bd{position:absolute;left:12%;right:12%;bottom:9%;background:#F2C9A1;border-radius:4px;text-align:center;font-size:10.5px;letter-spacing:.08em;padding:7px 4px;color:#5a3412;text-transform:uppercase}
+  .v .ad{position:absolute;bottom:3%;left:0;right:0;text-align:center;font-size:9px;color:var(--muted)}
+  .cap{font-size:12px;margin-top:6px;line-height:1.4}
+  .cap small{display:block;color:var(--muted)}
+  .avant img{width:100%;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px}
+</style>
+</head>
+<body>
+<div class="pg">
+  <h1>Le community manager propose, demande, et respecte les créneaux des promotions</h1>
+  <p class="sous">Halle, samedi 12 décembre 2026. Les promotions et leurs créneaux sont ceux de TF Buddy (<code>schedule</code> : jour et heures), lus à chaque fois. Le jaune marque ce qui change.</p>
+
+  <div class="duo">
+    <div class="boite avant"><div class="h4">Aujourd’hui</div><img src="avant-brief.png" alt="">
+      <p class="m" style="margin:8px 0 0;line-height:1.5">Le brief part du but, l’agent ne propose rien de lui-même. Les créneaux des promotions ne sont pas lus : un post d’une promotion du week-end peut tomber un mardi, et le visuel ne dit pas « le samedi et le dimanche ». La date de fin s’écrit sans l’année (« tot 5 december » pour 2028).</p></div>
+    <div>
+      <div class="et" style="margin-top:0">1 · En ouvrant le community manager, il propose</div>
+      <div class="duo" style="grid-template-columns:400px 1fr">
+        <div class="boite">
+          <div class="ag"><img src="../../../../trooper/public/trooper/metiers/trooper_M04-direction_MET-26_community-manager_H3-neutre.svg" alt="" onerror="this.style.display='none'"><div><b>Community manager</b><small>Facebook, Instagram</small></div></div>
+          <p class="bu"><span class="neuf">Deux promotions valent en ce moment chez vous.</span> Je vous prépare un post dessus, ou des posts pour tout le mois ?</p>
+          <div class="ch"><span class="neuf">Un post sur les promotions en cours</span><span class="neuf">Des posts pour tout le mois</span><span>Autre chose…</span></div>
+          <div class="in">Écrivez à Community manager…</div>
+        </div>
+        <div class="boite">
+          <div class="h4">Les promotions en cours chez vous <span class="m" style="text-transform:none;letter-spacing:0">· lues dans TF Buddy</span></div>
+          <table>
+            <tr><th>Promotion</th><th>Ce qu’elle offre</th><th>Quand</th><th>Jusqu’au</th></tr>
+            <tr><td><b>Cannellonis &amp; Baguette</b></td><td>+1 baguette offerte pour 2 cannellonis achetés</td><td><span class="neuf">tous les jours</span></td><td>5 décembre <span class="neuf">2028</span></td></tr>
+            <tr><td><b>Pistolekes en Sandwichke van de weekend</b></td><td>5 offerts pour 15 pistolets ou sandwichs achetés</td><td><span class="neuf ac">samedi et dimanche, de 6 h à 18 h</span></td><td>18 octobre <span class="neuf">2027</span></td></tr>
+          </table>
+          <p class="m" style="margin:8px 0 0">Seules celles qui valent aujourd’hui dans votre boutique. Une promotion qui ne vaut qu’à certains jours ne se poste que ces jours-là.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="et">2 · « Des posts pour tout le mois » : il pose ses questions, une à la fois</div>
+  <div class="duo">
+    <div class="boite">
+      <p class="bu">Qu’est-ce que vous voulez pousser ce mois-ci ?</p>
+      <div class="ch"><span class="on">La gamme de Noël</span><span>Vos meilleures ventes</span><span class="on">Cannelloni</span><span>Choisissez pour moi</span></div>
+      <p class="bu"><span class="neuf">Des promotions à mettre en avant ?</span> Elles gardent leurs jours.</p>
+      <div class="ch"><span class="on">Cannellonis &amp; Baguette · tous les jours</span><span class="on">Pistolekes van de weekend · sam. et dim.</span><span>Aucune</span></div>
+      <p class="bu"><span class="neuf">Un rendez-vous fixe chaque semaine ?</span> Par exemple « tous les jeudis, les cannellonis ».</p>
+      <div class="ch"><span>lun</span><span>mar</span><span>mer</span><span class="on">jeu</span><span>ven</span><span>sam</span><span>dim</span><span>Non</span></div>
+      <div class="in r">Tous les jeudis : Cannellonis &amp; Baguette</div>
+      <p class="bu"><span class="neuf">Un événement spécial ?</span> Ce que vous écrivez ici va sur le visuel.</p>
+      <div class="lbl">Quoi</div><div class="in r">Dégustation de bûches</div>
+      <div class="lbl">Quand</div><div class="in r">samedi 19 décembre, de 10 h à 16 h</div>
+      <div class="lbl">Une phrase (facultatif)</div><div class="in r">Venez goûter nos quatre bûches de Noël</div>
+      <p class="bu">Combien de posts par semaine ?</p>
+      <div class="ch"><span>1</span><span>2</span><span class="on">3</span></div>
+    </div>
+    <div>
+      <div class="boite">
+        <div class="h4">Votre brief</div>
+        <div class="bf">
+          <span>Pour</span><span>tout le mois · du lundi 14 décembre au dimanche 10 janvier</span>
+          <span>À pousser</span><span>la gamme de Noël, les cannellonis</span>
+          <span>Promotions</span><span class="neuf">Cannellonis &amp; Baguette (tous les jours) · Pistolekes van de weekend (samedi et dimanche, 6 h – 18 h)</span>
+          <span>Rendez-vous</span><span class="neuf">tous les jeudis : Cannellonis &amp; Baguette</span>
+          <span>Événement</span><span class="neuf">Dégustation de bûches, samedi 19 décembre, 10 h – 16 h : un post le jour même</span>
+          <span>Rythme</span><span>3 par semaine · 12 posts (quota : 12 places)</span>
+        </div>
+      </div>
+      <div class="boite" style="margin-top:14px">
+        <div class="h4">Les posts du mois</div>
+        <div class="cal">
+          <div class="jn">lun</div><div class="jn">mar</div><div class="jn">mer</div><div class="jn">jeu</div><div class="jn">ven</div><div class="jn">sam</div><div class="jn">dim</div>
+          <div class="c"><i>14</i><span class="p pr">Bûche chocolat</span></div><div class="c"><i>15</i></div><div class="c"><i>16</i></div><div class="c"><i>17</i><span class="p neuf">Cannellonis + baguette</span></div><div class="c"><i>18</i></div><div class="c"><i>19</i><span class="p ev">Dégustation aujourd’hui</span></div><div class="c"><i>20</i></div>
+          <div class="c"><i>21</i></div><div class="c"><i>22</i><span class="p pr">Bûche pralinée</span></div><div class="c"><i>23</i></div><div class="c"><i>24</i><span class="p neuf">Cannellonis + baguette</span></div><div class="c f"><i>25</i>fermé</div><div class="c"><i>26</i><span class="p neuf">Pistolets du week-end</span></div><div class="c"><i>27</i></div>
+          <div class="c"><i>28</i><span class="p pr">Galette</span></div><div class="c"><i>29</i></div><div class="c"><i>30</i></div><div class="c"><i>31</i><span class="p neuf">Cannellonis + baguette</span></div><div class="c f"><i>1</i>fermé</div><div class="c"><i>2</i><span class="p neuf">Pistolets du week-end</span></div><div class="c"><i>3</i></div>
+          <div class="c"><i>4</i></div><div class="c"><i>5</i><span class="p pr">Galette</span></div><div class="c"><i>6</i></div><div class="c"><i>7</i><span class="p neuf">Cannellonis + baguette</span></div><div class="c"><i>8</i></div><div class="c"><i>9</i><span class="p neuf">Pistolets du week-end</span></div><div class="c"><i>10</i></div>
+        </div>
+        <p class="m" style="margin:8px 0 0;line-height:1.5">Je peux annoncer la dégustation la veille (vendredi 18) si vous me donnez une place de plus que le quota. <span class="neuf">Les pistolets du week-end ne tombent que le samedi ou le dimanche</span> ; ils ne sont pas proposés en semaine.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="et">3 · Sur les visuels : le créneau et l’année (Halle : en néerlandais)</div>
+  <div class="vis3">
+    <div><div class="v"><div class="lg">L’ATELIER<small>HALLE</small></div><div class="t">Pistolets &amp; sandwiches</div><div class="s">Bij aankoop van 15</div>
+      <img class="ph" src="img/pistolet.webp" alt=""><div class="pa">+5<br>gratis</div><div class="bd"><span class="neuf">Elke zaterdag en zondag · van 6 tot 18 u</span></div><div class="ad">Basiliekstraat · 1500 Halle</div></div>
+      <p class="cap">Pistolekes van de weekend<small>Le créneau en bandeau, à la place de la seule date de fin.</small></p></div>
+    <div><div class="v"><div class="lg">L’ATELIER<small>HALLE</small></div><div class="t">Cannelloni ricotta &amp; spinazie</div><div class="s">Bij aankoop van 2 · 10,40 € per stuk</div>
+      <img class="ph" src="img/cannelloni-detouree.png" alt="" style="width:62%;left:6%"><img class="g" src="img/baguette-detouree.png" alt=""><div class="pa">+1 stokbrood gratis</div><div class="bd">Elke dag · tot 5 december <span class="neuf">2028</span></div><div class="ad">Basiliekstraat · 1500 Halle</div></div>
+      <p class="cap">Cannellonis &amp; Baguette, le jeudi<small>Tous les jours : « Elke dag » ; l’année sur une date d’une autre année.</small></p></div>
+    <div><div class="v" style="background:#8D1D2C"><div class="lg" style="color:#fff">L’ATELIER<small style="color:#F2C9A1">HALLE</small></div><div class="t" style="color:#fff"><span class="neuf" style="color:#fff">Proeverij van kerststronken</span></div><div class="s" style="color:#F2C9A1"><span class="neuf">Kom onze vier kerststronken proeven</span></div>
+      <img class="ph" src="img/buche-chocolat.webp" alt="" style="top:38%"><div class="bd"><span class="neuf">Zaterdag 19 december · van 10 tot 16 u</span></div><div class="ad" style="color:#F2C9A1">Basiliekstraat · 1500 Halle</div></div>
+      <p class="cap">L’événement, à partir de ce que le franchisé a écrit<small>Le titre, la phrase et le moment viennent de ses trois champs (traduits pour Halle), relus avant le post.</small></p></div>
+  </div>
+</div>
+</body>
+</html>

@@ -335,6 +335,21 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (`tr_btq_voix_agent`) : la voix d'un agent de l'Assistant IA du dashboard ; le serveur du dashboard n'envoie que la
   partie parlée d'une réponse qu'il a GARDÉE (jamais un texte du navigateur), 400 caractères au plus. `humeur` est celle du jour de l'agent qui a
   répondu (10/12/2026, Sam : « Humeur ») : 5 → `crie`, 1 à 4 → `parle`, la même règle que le community manager.
+- **La pub des posts, en euros payés à Meta** (12/12/2026, Sam : « max 5 euros par jour par post (avec un plafond de 200
+  euros par mois) », « en euros payés à Meta » ; maquette `panel/docs/maquettes/pub-euros-meta`, « Oui code la maquette ») :
+  la pub a son budget à elle, **à part du budget IA** (un budget IA de 500 € montrés = 100 € réels ne tenait pas 200 €).
+  Réglages du réseau (`TR_BTQ_PUB_DEFAUT`, `pub.<clé>`, un réglage `pub.<clé>.<client>` passe devant ; back office › Budget,
+  carte « La pub des posts, en euros payés à Meta », op `budget_pub` d'`api/admin.php`) : `jour_max` 5 €, `mois_max` 200 € par
+  boutique (0 : la pub est fermée), `montants` « 1, 2, 3, 4, 5 », `durees` « 3, 5, 7 » (14 jours au plus), `rayon` 8 km, le
+  conseil `conseil_jour` 3 € × `conseil_jours` 5. `pub_budgets {jours_max}` (`tr_btq_pub_budgets`) rend une option par montant
+  × durée qui tient dans ce qui reste du mois (`n` = centimes par jour × 100 + jours : 3 € × 5 jours = 30005 ; 1 = Sans pub ;
+  montré = réel = le total payé à Meta, `par_jour`), le conseil (celui du réseau s'il tient, sinon la plus grosse option sous
+  ses bornes) et `grille` (montants, durées, `jours_max`, `jour_max`, rayon, conseil, `mois` : `tr_btq_pub_mois`, plafond,
+  engagé, reste, dark posts). `pub_engager` (avec `n`) refuse une option au-dessus du plafond par jour (422) et au-delà de ce
+  qui reste du mois (402), et la range au genre **`meta`**, que le budget IA ne compte pas (`tr_btq_depenses_declarees`) ;
+  `pub_liberer` rend une pub `pub` ou `meta`. Les anciennes lignes `pub` restent au budget IA. Le back office › Budget montre,
+  boutique par boutique, la pub du mois (`tr_btq_pub_du_mois` : engagé, reste, dark posts, rendue). Le Marketing relaie
+  `grille` en camelCase (`socPpOptions`, `parJour`) et `mar_sa_pub_post.option_n` passe en INT. Test : `php trooper/tests/boutiques.php`.
 - **Les affiches des boutiques** (10/12/2026, Sam, devant l'Assistant IA de Corbais : « pourquoi il ne crée pas les visuels
   comme dans /trooper ? » ; maquette `panel/docs/maquettes/cm-visuels-reseaux`, « Oui code-le ») : `src/affiches_boutique.php`,
   ops `affiche {client, boutique: {id, nom, ville}, demande, format: a4|a3|a1, nouvelle?}` et `affiche_fichier {client,
@@ -357,6 +372,20 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `rendre_affiche`), trois essais. La même affiche et les mêmes langues : la composition gardée, sans repayer (`deja`).
   Action `affiche_post` ; le PNG par `affiche_fichier` avec `f=post`. Le post n'est jamais programmé par Troop : le
   dashboard le remet au Marketing au clic du franchisé (`panel/CLAUDE.md`). Faux Claude : « le faiseur de POSTS D'AFFICHE ».
+- **Le message d'un magasin** (16/12/2026, Sam : « il faut permettre à Trooper d'écrire le message que le franchisé veut
+  donner », puis « Valider et coder » ; maquette `panel/docs/maquettes/cm-message-cadre`) : `src/annonces_boutique.php`, op
+  `annonce {client, boutique: {id, nom, ville}, langues, message, faits, choix?, corriger?}` de `api/boutique.php`, appelée par
+  le dashboard (`panel/src/assistant_annonce.php`). Troop RELIT le message contre les faits que le Marketing a lus (promotions,
+  catalogue et prix de TF Buddy, campagnes du réseau, fiche du magasin) : chaque chose dite est `ok`, `magasin` (« chez
+  nous »), `choisir` (deux ou trois options) ou `hors` (pas écrite), puis il écrit titre, bandeau et textes (rôle
+  `btq_annonce`, outil de fin `rendre_annonce`). Le serveur refuse un montant, un nombre, un lien, un @, un #, un produit ou
+  une promotion hors des faits (`tr_btqn_valider`), trois essais (502 ensuite). `corriger {textes, ecarts}` : la réécriture
+  demandée par la charte du réseau (Brand Guard), une fois. Au budget du mois de la boutique (« posts écrits »), 402 sans
+  appel à Claude quand il est épuisé. Rien n'est programmé ni publié ici. Test : `php trooper/tests/boutiques.php`.
+  **Le message d'une campagne** (voie 4, 16/12/2026, « Coder la voie 4 ») : `faits.campagnes[]` porte `dire` et `eviter`
+  (le message de la campagne pour le community manager, Marketing) ; « ce qu'il faut dire » est le cadre du post (une
+  demande vague l'écrit, ses nombres sont des faits), « ce qu'il ne faut pas dire » est `hors` et n'ouvre aucun nombre
+  (`tr_btqn_valider` le retire des faits avant de compter).
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
@@ -451,6 +480,22 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   plus récente à l'Assistant IA du dashboard se lit dans `ai_tro_btq_depenses`, réf. `assistant:` — elle ne passe pas par
   Troop, son avancement n'est pas visible), la dernière phrase gardée, le budget MONTRÉ (le réel en infobulle). Une panne
   du suivi ne casse jamais le prompt (erreurs journalisées). Test : `php trooper/tests/direct.php`.
+- **Consommation et Bilan des agents** (12/12/2026, Sam : « la consommation en jetons et en euros de chaque agent, répartie
+  dans chaque magasin, pour voir la rentabilité de chacun et qui utilise », « le bilan, c'est surtout qui utilise quoi », « un
+  graphique des jetons sur les 12 dernières semaines glissantes, à ligne fine » ; maquette
+  `docs/maquettes/consommation-et-bilan-agents/`, « Oui code-le ») : back office → Suivi → **Consommation** (agents × magasins
+  + Réseau, en € ou en jetons ; qui l'utilise) et Les postes → **Bilan des agents** (qui utilise quoi : questions par
+  personne et par agent ; jetons des 12 semaines glissantes, puis un petit graphique par agent à la même échelle). Lu à part,
+  `GET api/admin.php?conso=1&periode=mois|mois_dernier|30j|90j` (`tr_conso_etat`, `src/consommation.php`), en LECTURE seule,
+  sans colonne nouvelle : chaque réponse gardée (`ai_tro_messages.conso`) est rattachée après coup, le passé compris — à
+  l'agent de la dernière question de sa conversation posée avant elle, au poste d'un rapport, au poste de la question d'où
+  part une mission (en remontant ses parents), au poste d'une révision ; « Créer un post », l'audit et les affiches des
+  boutiques : le community manager ; les manuels : le formateur ; sans poste : « Troop » ; au magasin de la boutique, sinon
+  au magasin d'une personne qui n'en a qu'un, sinon « Réseau ». Les dépenses déclarées des boutiques (`ai_tro_btq_depenses`
+  engagées) en euros sans jetons ; les questions de l'Assistant IA du dashboard ne disent pas quel agent a répondu : ligne
+  « Assistant IA des magasins ». Coût réel (`tr_cout_conso`, 1 € = 1 $), jamais le montré. Les questions de « qui utilise
+  quoi » : `ai_tro_questions` hors rapports et alertes ; les boutiques : leurs demandes écrites. Test :
+  `php trooper/tests/consommation.php`.
 - **Les graphiques** (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : outil `graphique`
   (barres, barres empilées, courbe, aire, camembert ; `tr_graphique_valider` : une valeur par étiquette, des nombres, 6
   séries et 60 étiquettes au plus, camembert à une série et 6 parts) ; rangé en action `graphique` (faite) avec la

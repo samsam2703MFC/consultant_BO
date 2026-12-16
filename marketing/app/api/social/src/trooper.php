@@ -257,8 +257,9 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
         if (empty($x['tous']) && !in_array($shop, array_map('strval', (array) ($x['shops'] ?? [])), true)) { continue; }
         $du = socJour($x['du'] ?? null); $au = socJour($x['au'] ?? null);
         if (($au !== null && $au < $auj) || ($du !== null && $du > $limite)) { continue; }
-        $ps = array_values(array_filter($prix, static fn ($p) => in_array((int) ($p['apiId'] ?? 0), (array) $x['produits'], true)
-            || (!empty($p['categoryId']) && in_array((int) $p['categoryId'], (array) $x['categories'], true))));
+        $ps = array_values(array_filter($prix, static fn ($p) => !in_array((int) ($p['apiId'] ?? 0), (array) ($x['exclus'] ?? []), true)
+            && (in_array((int) ($p['apiId'] ?? 0), (array) $x['produits'], true)
+            || (!empty($p['categoryId']) && in_array((int) $p['categoryId'], (array) $x['categories'], true)))));
         if (!$ps) { continue; }
         // Une seule des promotions identiques ; une promotion sans offre lisible (rien que son nom) ne fait pas un post.
         if (isset($vues[$k = socPromoCle($x)])) { continue; }
@@ -272,7 +273,7 @@ function socTrPromotionsBoutique(string $shop, array $cat, string $auj, string $
             'pourquoi' => 'Promotion du réseau valable chez vous ' . $quand . ' : ' . trim((string) $x['libelle']) . '.', 'du' => $du, 'au' => $au,
             'produits' => array_map('socTrProduit', array_slice(socTrTrier($ps), 0, 6)),
             'offre' => ['genre' => 'promotion', 'id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'libelle' => (string) $x['libelle'], 'court' => (string) ($x['court'] ?? ''),
-                'du' => $du, 'au' => $au, 'mention' => sfMention($x, $nomBoutique, 'fr'), 'mentionNl' => sfMention($x, $nomBoutique, 'nl')],
+                'du' => $du, 'au' => $au, 'creneaux' => (array) ($x['creneaux'] ?? []), 'mention' => sfMention($x, $nomBoutique, 'fr'), 'mentionNl' => sfMention($x, $nomBoutique, 'nl')],
             'gabarits' => ['produit-4x5', 'reseau', 'annonce-4x5'], 'postType' => 'Produit', 'score' => !$enCours ? 74 : ($fin !== null && $fin <= 10 ? 100 - $fin : 92)];
     }
     $n = count($out);
@@ -306,7 +307,8 @@ function socTrOperations(string $shop, array $cat, string $auj, int $max = 6): a
         $out[] = ['id' => 'op-' . preg_replace('/[^\w-]/', '', (string) $c['id']), 'type' => 'operation', 'titre' => (string) $c['name'], 'source' => 'Opérations du réseau',
             'pourquoi' => 'Opération du réseau ' . $quand . ($desc !== '' ? ' : ' . $desc : '') . '.', 'description' => mb_substr($desc, 0, 300),
             'du' => ($c['start'] ?? null) ?: null, 'au' => ($c['end'] ?? null) ?: null, 'produits' => array_map('socTrProduit', array_slice(socTrTrier(array_values($ps)), 0, $max)),
-            'gabarits' => ['annonce-4x5', 'reseau', 'produit-4x5'], 'postType' => 'Événement local', 'score' => $st === 'en cours' ? 85 : 70];
+            'gabarits' => ['annonce-4x5', 'reseau', 'produit-4x5'], 'postType' => 'Événement local', 'score' => $st === 'en cours' ? 85 : 70,
+            'dire' => (string) ($c['say'] ?? ''), 'eviter' => (string) ($c['avoid'] ?? ''), 'enCours' => $st === 'en cours'];
     }
     $n = count($out);
     return [$out, ['nom' => 'Opérations du réseau', 'lu' => true, 'detail' => $n ? $n . ' chez vous' : 'aucune chez vous en ce moment']];

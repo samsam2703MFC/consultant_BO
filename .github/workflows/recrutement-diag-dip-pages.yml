@@ -1,0 +1,28 @@
+name: Contrôle page par page du dernier DIP (lecture seule)
+
+# Assemble le dernier DIP généré comme au téléchargement et dessine chaque page (tools/diag-dip-pages.php,
+# par stdin) : fichiers joints un par un, réparations, contrôle final. Rien n'est écrit en base.
+
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: recrutement
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôle
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          source tools/ci/acces-ssh.sh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" 'php /dev/stdin' < tools/diag-dip-pages.php

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Médiathèque : les photos liées aux campagnes, aux promotions et aux gammes</title>
+<link rel="stylesheet" href="../mediatheque/maquette.css">
+<style>
+  /* Maquette seulement (12/12/2026). Photos : le webshop réel ; campagnes, promotions et gammes : noms réels du réseau. */
+  .pg{width:1440px;padding:22px 26px 30px}
+  .et{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:26px 0 10px}
+  .sous{color:var(--muted-2);margin:4px 0 14px;line-height:1.5;max-width:1100px}
+  .trio{display:grid;grid-template-columns:230px 1fr 420px;gap:14px;align-items:start}
+  .nav a{display:flex;justify-content:space-between;padding:6px 10px;border-radius:7px;color:var(--ink);text-decoration:none;font-size:12.5px}
+  .nav a.on{background:#F6E9EA;color:var(--accent)}
+  .nav a small{color:var(--muted)}
+  .nav .k{margin:12px 10px 4px}
+  .nav hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+  .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .tile .ph img{object-fit:cover}
+  /* Les étiquettes : des rectangles aux coins arrondis, un trait de couleur par famille (comme aujourd'hui), pas de pastille. */
+  .r{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:11px;background:#fff;white-space:nowrap}
+  .r i{width:7px;height:7px;border-radius:2px;display:inline-block}
+  .r.add{color:var(--muted);border-style:dashed}
+  .r.x:after{content:'×';color:var(--muted);margin-left:2px}
+  .f-cpg i{background:var(--accent)} .f-pro i{background:var(--green)} .f-gam i{background:var(--prize)} .f-pdt i{background:#3b6ea5} .f-mom i{background:#c9853c} .f-usa i{background:#7a5aa8} .f-lib i{background:var(--faint)}
+  .neuf{background:rgba(232,180,40,.22);border-radius:3px;padding:0 3px}
+  .fiche .ph{aspect-ratio:4/3;background:#F3F1EE;border-radius:8px;overflow:hidden;display:grid;place-items:center}
+  .fiche .ph img{height:100%}
+  .fiche h3{font-weight:400;font-size:15px;margin:10px 0 2px}
+  .fam .c{gap:5px}
+  .dit{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .cp{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  .strip{display:flex;gap:8px;margin:10px 0}
+  .strip .ph{width:96px;height:96px;border-radius:8px;overflow:hidden;background:#F3F1EE}
+  .strip .ph img{width:100%;height:100%;object-fit:cover}
+  table{border-collapse:collapse;width:100%}
+  th{font-weight:400;color:var(--muted);text-align:left;font-size:11.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:8px;border-bottom:1px solid #F0EBE4;vertical-align:top;line-height:1.45;font-size:12.5px}
+  ol{margin:6px 0 0 18px;padding:0;line-height:1.7}
+  .q{border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px 16px;line-height:1.6}
+  .q b{font-weight:400;color:var(--accent)}
+</style>
+</head>
+<body><div class="pg">
+<div class="k">Maquette · 12/12/2026</div>
+<h1>Médiathèque : les photos liées aux campagnes, aux promotions et aux gammes</h1>
+<p class="sous">Sam : « il faut aussi avoir accès à la médiathèque et aux tags qui relient les photos aux campagnes et autres (mets ça en place dans
+le Marketing) ». Aujourd’hui, une photo ne connaît que son produit ; une campagne ne garde que l’adresse de son image ; et une photo rangée
+chez TF Buddy ne se change pas d’ici. <span class="neuf">En jaune</span> : ce qui s’ajoute.</p>
+
+<div class="et">1 · Médiathèque (vue réseau) : ouverte sur une campagne, la fiche d’une photo</div>
+<div class="trio">
+  <div class="card nav">
+    <a>Toutes <small>31</small></a><a>Non classées <small>9</small></a><a>Viennoiseries <small>6</small></a><a>Pains <small>4</small></a><a>Traiteur <small>5</small></a><a>Cougnou <small>3</small></a>
+    <hr>
+    <div class="k"><span class="neuf">Liée à une campagne</span></div>
+    <a class="on">Noël &amp; Nouvel An <small>6</small></a><a>Fête des mères <small>0</small></a>
+    <div class="k"><span class="neuf">Promotion de TF Buddy</span></div>
+    <a>Cannellonis &amp; Baguette <small>2</small></a><a>Pistolekes van de weekend <small>1</small></a>
+    <div class="k"><span class="neuf">Gamme</span></div>
+    <a>Noël &amp; Nouvel An <small>5</small></a><a>Hiver <small>3</small></a>
+    <hr><a><span>☐ Fichiers retirés</span><small>4</small></a>
+  </div>
+  <div>
+    <div class="bar" style="margin-bottom:10px"><div class="search">Rechercher une photo, un produit, une campagne…</div><span class="btn">Lier à une campagne…</span></div>
+    <div class="hint" style="margin-bottom:8px">Campagne « Noël &amp; Nouvel An » · du 1<sup>er</sup> décembre au 6 janvier · 6 photos liées</div>
+    <div class="grid4">
+      <div class="tile on"><div class="ph"><img src="img/cannelloni.jpg"></div><div class="n">Cannelloni ricotta &amp; épinards</div><div class="t"><span class="r f-cpg"><i></i>Noël &amp; Nouvel An</span><span class="r f-pro"><i></i>Cannellonis &amp; Baguette</span></div></div>
+      <div class="tile"><div class="ph"><img src="img/buche-chocolat.jpg"></div><div class="n">Bûche Chocolat 4/6 p.</div><div class="t"><span class="r f-cpg"><i></i>Noël &amp; Nouvel An</span><span class="r f-gam"><i></i>Gamme Noël</span></div></div>
+      <div class="tile"><div class="ph"><img src="img/4100001.jpg"></div><div class="n">Cougnou - Sucre</div><div class="t"><span class="r f-cpg"><i></i>Noël &amp; Nouvel An</span><span class="r f-gam"><i></i>Gamme Noël</span></div></div>
+      <div class="tile"><div class="ph"><img src="img/1300006.jpg"></div><div class="n">Brioche tressée au chocolat</div><div class="t"><span class="r f-cpg"><i></i>Noël &amp; Nouvel An</span></div></div>
+      <div class="tile"><div class="ph"><img src="img/1300003.jpg"></div><div class="n">Baguette Tradition</div><div class="t"><span class="r f-cpg"><i></i>Noël &amp; Nouvel An</span><span class="r f-pro"><i></i>Cannellonis &amp; Baguette</span></div></div>
+      <div class="tile"><div class="ph"><img src="img/1300018.jpg"></div><div class="n">Cinnamon rolls</div><div class="t"><span class="r f-cpg"><i></i>Noël &amp; Nouvel An</span><span class="r f-gam"><i></i>Gamme Hiver</span></div></div>
+    </div>
+  </div>
+  <div class="card fiche">
+    <div style="display:flex;justify-content:space-between"><span class="k">Fiche</span><span class="hint">Fermer</span></div>
+    <div class="ph" style="margin-top:8px"><img src="img/cannelloni.jpg"></div>
+    <h3>Cannelloni ricotta &amp; épinards</h3>
+    <div class="hint">Rangée dans la médiathèque de TF Buddy · <span class="neuf">ses liens se changent d’ici et y sont écrits</span></div>
+    <div style="margin-top:8px">
+      <div class="fam"><div class="l"><i style="background:#c9853c"></i>Moment</div><div class="c"><span class="r f-mom"><i></i>Midi</span></div></div>
+      <div class="fam"><div class="l"><i style="background:#3b6ea5"></i>Produit</div><div class="c"><span class="r f-pdt"><i></i>Cannelloni - ricotta &amp; épinards</span></div></div>
+      <div class="fam"><div class="l"><i style="background:#7a5aa8"></i>Usage</div><div class="c"><span class="r f-usa"><i></i>Réseaux</span><span class="r f-usa"><i></i>Webshop</span></div></div>
+      <div class="fam"><div class="l"><i style="background:var(--accent)"></i><span class="neuf">Campagnes</span></div><div class="c"><span class="r f-cpg x"><i></i>Noël &amp; Nouvel An</span><span class="r add">+ lier une campagne</span></div></div>
+      <div class="fam"><div class="l"><i style="background:var(--green)"></i><span class="neuf">Promotions</span></div><div class="c"><span class="r f-pro x"><i></i>Cannellonis &amp; Baguette</span><span class="r add">+ lier une promotion de TF Buddy</span></div></div>
+      <div class="fam"><div class="l"><i style="background:var(--prize)"></i><span class="neuf">Gammes</span></div><div class="c"><span class="r add">+ lier une gamme</span></div></div>
+      <div class="fam"><div class="l"><i style="background:var(--faint)"></i>Étiquettes</div><div class="c"><span class="r f-lib"><i></i>#plat-chaud</span><span class="r add">+ ajouter</span></div></div>
+    </div>
+    <div class="dit">Utilisée par : <b style="font-weight:400">le visuel de la campagne Noël &amp; Nouvel An</b>, 3 posts programmés (Halle, Gosselies).</div>
+  </div>
+</div>
+
+<div class="et">2 · Une campagne › ses photos ; la photo des posts</div>
+<div class="cp">
+  <div class="card">
+    <div class="k">Campagne</div><h1 style="font-size:18px">Noël &amp; Nouvel An</h1>
+    <div class="hint">du 1<sup>er</sup> décembre 2026 au 6 janvier 2027 · 4 boutiques</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px"><b style="font-weight:400"><span class="neuf">Les photos de la campagne · 6</span></b><span><span class="btn">Ouvrir dans la médiathèque</span> <span class="btn">Lier une photo…</span></span></div>
+    <div class="strip"><div class="ph"><img src="img/cannelloni.jpg"></div><div class="ph"><img src="img/buche-chocolat.jpg"></div><div class="ph"><img src="img/4100001.jpg"></div><div class="ph"><img src="img/1300006.jpg"></div><div class="ph"><img src="img/1300003.jpg"></div><div class="ph"><img src="img/1300018.jpg"></div></div>
+    <div class="hint">Le visuel de la campagne se choisit parmi elles d’abord (« Choisir dans la médiathèque » s’ouvre sur la campagne) ; une photo choisie ailleurs y est liée d’office.</div>
+  </div>
+  <div class="card">
+    <div class="k">Ce que font les posts des boutiques (community manager, Créer un post)</div>
+    <div class="hint" style="margin:6px 0 4px">La photo d’un post, dans cet ordre — aujourd’hui, seulement 3 et 4 :</div>
+    <ol>
+      <li><span class="neuf">la photo liée à la <b style="font-weight:400">promotion</b> du post</span> (Cannellonis &amp; Baguette) ;</li>
+      <li><span class="neuf">la photo liée à la <b style="font-weight:400">campagne</b> en cours dans la boutique</span> (Noël &amp; Nouvel An) ;</li>
+      <li>la photo du produit dans la médiathèque de TF Buddy (celle de la boutique, « Réseaux », détourée ou non selon la mise en page) ;</li>
+      <li>la photo du webshop.</li>
+    </ol>
+    <div class="hint" style="margin-top:8px">Toujours une photo du produit du post, de la boutique ou du réseau, encore valable : un lien ne fait que la préférer.
+    « Tout ce qui est lié » du dashboard montre aussi les photos de la campagne et de la promotion.</div>
+  </div>
+</div>
+
+<div class="et">3 · Où vivent les liens</div>
+<div class="card">
+  <table>
+    <thead><tr><th style="width:200px">Lien</th><th>Écrit où</th><th>Lu par</th></tr></thead>
+    <tbody>
+      <tr><td>Campagne du Marketing</td><td>une étiquette de TF Buddy « Campagne · Noël &amp; Nouvel An » (<code>POST /admin/media-library/tags</code>, puis <code>tag_ids</code> de la photo), créée à la première photo liée, renommée avec la campagne</td><td>la Médiathèque, la campagne, le Social (<code>GET /media-library?tag=</code>), Trooper</td></tr>
+      <tr><td>Promotion de TF Buddy</td><td>une étiquette « Promotion · n° 119 Cannellonis &amp; Baguette »</td><td>idem ; le post d’une promotion</td></tr>
+      <tr><td>Gamme du réseau</td><td>une étiquette « Gamme · Noël &amp; Nouvel An »</td><td>idem</td></tr>
+      <tr><td>Produit, moment, usage, saison</td><td>inchangés (champs de TF Buddy)</td><td>inchangés</td></tr>
+    </tbody>
+  </table>
+  <div class="hint" style="margin-top:8px">TF Buddy reste la médiathèque qui fait foi : le Marketing n’en garde qu’une copie relue toutes les dix minutes. Écrire une étiquette
+  d’ici demande le compte « admin » de TF Buddy du Marketing (déjà celui du versement). Rien n’est supprimé dans TF Buddy : délier retire l’étiquette de la photo.</div>
+</div>
+
+<div class="et">À décider</div>
+<div class="q">
+  <b>1.</b> Les liens écrits comme étiquettes de TF Buddy (proposé : une seule médiathèque, lue par tous), ou gardés au Marketing seulement ?<br>
+  <b>2.</b> Les liens : campagnes, promotions de TF Buddy, gammes. Faut-il aussi les <b>événements</b> (le visuel d’un événement du mois) ou les <b>boutiques</b> ?<br>
+  <b>3.</b> Les fiches rangées chez TF Buddy deviennent modifiables d’ici pour leurs liens et étiquettes (proposé), le reste (fichier, produit) reste chez TF Buddy ?<br>
+  <b>4.</b> Qui : le réseau seul (proposé) ; les franchisés ne voient les liens qu’à travers leurs posts ?
+</div>
+</div></body></html>

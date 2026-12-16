@@ -654,3 +654,47 @@
 .cat-list--desc .cat-row > .cat-desc { grid-column: 2 / 5; grid-row: 2; align-self: start; margin-top: calc(var(--u) * 0.5mm); min-width: 0; }
 .cat-list--desc .cat-row > .cat-name, .cat-list--desc .cat-row > .cat-facts, .cat-list--desc .cat-row > i, .cat-list--desc .cat-row > .cat-prices { grid-row: 1; align-self: end; }
 .cat-head-grande.cat-inner--liste .cat-list--desc .cat-row > .cat-desc { grid-column: 2 / 4; }
+
+/* ---------- pleine page : les informations produit (16/12/2026, maquette catalogue-pleine-page-infos) ----------
+   A sous la photo · B deux colonnes · C fiche. La photo prend la place que le texte laisse ; libellés à la couleur
+   principale, valeurs à l'encre ; aucun cadre de couleur. */
+.cat-info { gap: calc(var(--u) * 3.4mm); }
+.cat-info .cat-info__name { font-size: calc(var(--u) * 6.4mm); line-height: 1.02; }
+.cat-info__desc { font-size: calc(var(--u) * 3.1mm); line-height: 1.42; color: var(--i); text-transform: none; letter-spacing: 0; }
+.cat-info__lbl { display: block; font-weight: 500; font-size: calc(var(--u) * 2.3mm); letter-spacing: 0.14em; text-transform: uppercase; color: var(--p); }
+.cat-info__val { display: block; font-size: calc(var(--u) * 2.9mm); line-height: 1.35; color: var(--i); }
+.cat-info__price { display: grid; gap: calc(var(--u) * 1mm); justify-items: center; }
+.cat-info__price .cat-price { font-size: calc(var(--u) * 8.4mm); }
+.cat-info__price .cat-old { font-size: calc(var(--u) * 5mm); }
+.cat-info__price .cat-avail { font-size: calc(var(--u) * 3.2mm); }
+.cat-info__rule, .cat-info__row { border-top: 0.3mm solid color-mix(in srgb, var(--i) 18%, transparent); }
+
+/* A · sous la photo */
+.cat-info__text { flex: 0 0 auto; display: grid; gap: calc(var(--u) * 2.2mm); justify-items: center; text-align: center; }
+.cat-info--A .cat-info__desc { max-width: calc(var(--u) * 118mm); }
+.cat-info__row { display: grid; width: 100%; padding-top: calc(var(--u) * 2.4mm); }
+.cat-info__row > div { display: grid; gap: calc(var(--u) * 0.8mm); align-content: start; padding: 0 calc(var(--u) * 1.6mm); }
+.cat-info__row > div + div { border-left: 0.3mm solid color-mix(in srgb, var(--i) 18%, transparent); }
+
+/* B · deux colonnes */
+.cat-info__cols { flex: 0 0 auto; display: grid; grid-template-columns: 1.25fr 1fr; gap: calc(var(--u) * 5mm); }
+.cat-info__left { display: grid; gap: calc(var(--u) * 2.2mm); align-content: start; }
+.cat-info__right { display: grid; gap: calc(var(--u) * 2mm); align-content: start; padding-left: calc(var(--u) * 5mm); border-left: 0.3mm solid color-mix(in srgb, var(--i) 18%, transparent); }
+.cat-info--B .cat-info__name { font-size: calc(var(--u) * 6mm); }
+.cat-info--B .cat-info__price { justify-items: start; }
+.cat-info--B .cat-prices { justify-content: flex-start; }
+.cat-info__item { display: grid; gap: calc(var(--u) * 0.6mm); }
+
+/* C · fiche : une carte blanche posée sur le bas de la photo */
+.cat-info--C { gap: 0; }
+.cat-info__card { position: relative; z-index: 1; flex: 0 0 auto; display: grid; gap: calc(var(--u) * 2.4mm); margin: calc(var(--u) * -14mm) calc(var(--u) * 5mm) 0;
+  padding: calc(var(--u) * 4mm) calc(var(--u) * 4.6mm); background: #fff; border-radius: calc(var(--u) * 3mm); box-shadow: 0 calc(var(--u) * 0.8mm) calc(var(--u) * 3mm) rgba(36, 28, 26, 0.10); }
+.cat-info__top { display: flex; align-items: baseline; gap: calc(var(--u) * 3mm); }
+.cat-info--C .cat-info__name { flex: 1 1 auto; font-size: calc(var(--u) * 5.6mm); }
+.cat-info--C .cat-info__price { justify-items: end; }
+.cat-info--C .cat-info__price .cat-price { font-size: calc(var(--u) * 7.4mm); }
+.cat-info__table { width: 100%; border-collapse: collapse; }
+.cat-info__table td { padding: calc(var(--u) * 1.3mm) 0; border-top: 0.3mm solid color-mix(in srgb, var(--i) 12%, transparent); vertical-align: top;
+  font-size: calc(var(--u) * 2.9mm); line-height: 1.35; color: var(--i); }
+.cat-info__table td:first-child { width: 34%; padding-top: calc(var(--u) * 1.7mm); font-weight: 500; font-size: calc(var(--u) * 2.3mm); letter-spacing: 0.14em; text-transform: uppercase; color: var(--p); }
+.cat-info--C ~ .cat-full__offer, .cat-info--C .cat-full__offer { margin-top: calc(var(--u) * 3mm); }

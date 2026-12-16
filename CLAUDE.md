@@ -13,6 +13,7 @@ Le portail Commercial (`commercial/`, `sm_`, servi à `/commercial/`) s'y est aj
 | Commercial (portail du commercial B2B, ajouté le 19/11/2026) | `commercial/` | `sm_` |
 | Trooper, l'assistant vocal du PDG (ajouté le 28/11/2026) | `trooper/` | `ai_tro_` (`troop_` jusqu'au 29/11/2026, migration 007) |
 | Signage, la régie d'affichage des écrans des magasins (ajouté le 09/12/2026) | `signage/` | `mar_sig_` (base SQLite de la régie, pas la base de l'ERP) |
+| Recrutement, le CRM (ajouté le 12/12/2026) | `recrutement/` | `crm_` |
 | Partagé | `shared/` | noms conservés (`ceo_shop`, `ceo_app_setting`, `ceo_journal_entry`, `erp_cles`…) |
 | Hors périmètre | `pilotage-reseau/` | copie de l'ERP (`pilotage-reseau/apps/production`, base `erp`), module RH (`hr_dimona_*`) |
 
@@ -26,6 +27,16 @@ Le portail Commercial (`commercial/`, `sm_`, servi à `/commercial/`) s'y est aj
   dans `signage/` (Node.js ≥ 22.5, base SQLite, tables `mar_sig_` inchangées), avec son historique. Ce n'est pas du
   PHP et il n'entre pas dans le site assemblé : service `signage` du serveur, `/var/www/signage`, adresses `/signage`
   et `/film`. Lire `signage/CLAUDE.md`.
+- **Le Recrutement** (le CRM, « Recrutement & Développement ») avait son dépôt, samsam2703MFC/atelier-espace-candidat ;
+  il vit dans `recrutement/` depuis le 12/12/2026 (demande de Sam), avec son historique. Comme l'application Marketing,
+  c'est une application à part (Vite, React, son API PHP : `app/crm`, `app/api`, `app/franchise`, `app/pwa_rec_own`) :
+  elle ne charge pas `shared/`, n'entre pas dans le site assemblé et le cockpit ne l'emporte pas. Sa livraison :
+  `.github/workflows/recrutement-deploy.yml`, depuis la branche de déploiement dès que `recrutement/**` y change (cibles
+  inchangées : `/var/www/crm`, `/var/www/espace-candidat`, `/var/www/franchise-landing`, `/var/www/pwa_rec_own`) ; ses
+  autres workflows sont les `recrutement-*.yml`. Lire `recrutement/CLAUDE.md` avant d'y travailler.
+  `recrutement/app/crm/api/lib/erp_connexion.php` reste la COPIE IDENTIQUE de `shared/src/erp_connexion.php`
+  (`php shared/bin/tests_connexion.php`, `recrutement/tools/check-traduction.sh`). Ses clés : `erp_cles` par son accesseur
+  `lib/cles.php` seul (copie identique par API ; ses outils de diagnostic aussi), vérifié par `tests_cles_acces.php`.
 - **Tables** : une table, un domaine, `{préfixe}_{entité}` en snake_case. Ce qui sert à plusieurs domaines va dans
   `shared/` (code) et garde son nom (tables). Renommer une table : une migration `shared/db/migrations/NNN_*.php`
   (`up` / `down`, un `RENAME TABLE`, jamais de `DROP`), le registre `shared/src/reorg_tables.php`, et

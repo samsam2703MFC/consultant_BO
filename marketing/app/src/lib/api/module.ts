@@ -91,6 +91,11 @@ export interface Session {
   label?: string | null
   /** La connexion par l'ERP peut s'ouvrir sur ce serveur (adresse de l'ERP et secret de session présents). */
   login_ready?: boolean
+  /**
+   * Les portails du siège permis au compte venu du cockpit (12/12/2026), chacun par l'« aller » du cockpit ; une adresse
+   * inconnue vaut null (portail grisé). Vide pour une connexion par l'ERP : le rail ne montre pas de sélecteur.
+   */
+  portails?: Array<{ cle: string; nom: string; role: string; url: string | null }>
 }
 
 export function getSession(): Promise<Session> {
@@ -104,6 +109,35 @@ export function getSession(): Promise<Session> {
 export function openSession(phone: string, password: string): Promise<Session> {
   return request<Session>(`${BASE}/session`, { method: 'POST', body: { phone, password }, anonymous: true })
 }
+
+/**
+ * Le passage depuis le cockpit (12/12/2026) : le consultant déjà connecté par la connexion commune (téléphone + code)
+ * arrive avec `?erp_ticket=…`, un ticket d'une minute et d'un seul usage. Le module le présente au cockpit et pose sa
+ * propre session : les identifiants ne sont pas redemandés.
+ */
+export function exchangeTicket(ticket: string): Promise<Session> {
+  return request<Session>(`${BASE}/session/ticket`, { method: 'POST', body: { ticket }, anonymous: true })
+}
+
+/**
+ * Le ticket de l'adresse, s'il y en a un : retiré de l'adresse (il ne sert qu'une fois, et ne doit rester ni dans
+ * l'historique ni dans un favori), puis échangé. Lancé une seule fois, au chargement du module. Rend la raison du refus,
+ * ou null (pas de ticket, ou session ouverte).
+ */
+export const ticketPassage: Promise<string | null> = (async () => {
+  if (typeof window === 'undefined') return null
+  const url = new URL(window.location.href)
+  const ticket = url.searchParams.get('erp_ticket')
+  if (!ticket) return null
+  url.searchParams.delete('erp_ticket')
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  try {
+    await exchangeTicket(ticket)
+    return null
+  } catch (cause) {
+    return cause instanceof Error ? cause.message : String(cause)
+  }
+})()
 
 export function closeSession(): Promise<{ message: string }> {
   return request(`${BASE}/session`, { method: 'DELETE', anonymous: true })
@@ -455,6 +489,9 @@ export interface CampaignDetail extends Campaign {
   tracking_baseline?: TrackingBaseline | null
   objective_coef_pct: number | null
   agency_note: string | null
+  /** Le message pour le community manager des magasins (065) : ce qu’il faut dire, ce qu’il ne faut pas dire. */
+  cm_say?: string | null
+  cm_avoid?: string | null
   b2b_webshop_enabled: number | boolean
   /** La campagne paraît-elle en vitrine de la boutique en ligne. */
   show_web_shop: number | boolean
@@ -597,6 +634,8 @@ export interface CampaignDraft {
   /** Objectif exprimé en écart au N-1 : « N-1 + 12 % ». */
   objective_coef_pct?: number | null
   agency_note?: string | null
+  cm_say?: string | null
+  cm_avoid?: string | null
   b2b_webshop_enabled?: boolean
   /** Absent = non publiée : montrer en vitrine se demande explicitement. */
   show_web_shop?: boolean
@@ -3084,7 +3123,13 @@ export interface CataloguePageRow {
   script?: boolean
   /** La description sous les photos (v1.30, 04/12/2026) ; absent = celle de la mise en page (activée). */
   desc?: CatalogueDescSettings
+  /** Pleine page : les informations produit (16/12/2026) — A sous la photo · B deux colonnes · C fiche ; absent = sans. */
+  info?: CatalogueInfoTemplate | null
 }
+
+/** Les gabarits des informations produit d'une pleine page (16/12/2026, maquette catalogue-pleine-page-infos). */
+export type CatalogueInfoTemplate = 'A' | 'B' | 'C'
+export const CATALOGUE_INFO_TEMPLATES: CatalogueInfoTemplate[] = ['A', 'B', 'C']
 
 /**
  * Le réglage de la description sous les photos d'une page (v1.30, maquette D6) : chaque champ absent prend la valeur de
@@ -3177,6 +3222,8 @@ export interface Catalogue {
   gammesOk?: number[]
   /** La présentation propre au catalogue, par identifiant de gamme (v1.23). */
   presentations?: Record<string, CataloguePresentation>
+  /** Les gammes dont la présentation est retirée (16/12/2026) : elles gardent leurs pages, sans présentation. */
+  gammesSansPresentation?: number[]
   createdAt: string
   updatedAt: string
 }
@@ -3217,6 +3264,8 @@ export type CatalogueUpdate = Partial<Pick<Catalogue, 'title' | 'format' | 'page
   gammeBlocks?: number[] | null
   gammesOk?: number[]
   presentations?: Record<string, CataloguePresentationInput | null>
+  /** Les gammes dont la présentation est retirée, parmi les blocs (16/12/2026) ; [] les remet toutes. */
+  gammesSansPresentation?: number[]
   /** Le modèle d'un leaflet ou d'un dépliant (v1.18). */
   brochureTemplate?: string
   /** Ses textes récrits : une langue envoyée remplace la sienne (v1.18). */
@@ -3356,6 +3405,8 @@ export interface CatalogueDocProduct {
   description?: string | null
   /** La description longue de la langue, même quand la page l'éteint (v1.31) : celle du bon de commande. */
   descriptionLong?: string | null
+  /** La température de conservation de la fiche TF Buddy (°C), pour les informations d'une pleine page ; null : pas saisie. */
+  storageCelsius?: number | null
 }
 
 /** Une case d'une page de produits : un produit, ou la vignette d'une promotion. */
@@ -3428,6 +3479,8 @@ export type CatalogueDocPage =
       products: CatalogueDocItem[]
       /** La description sous les photos (v1.30) : lignes, taille, couleur, police — celles de la page ou de sa mise en page. */
       desc?: CatalogueDocDesc
+      /** Pleine page : ses informations produit (16/12/2026) ; null ou absent = sans. */
+      info?: CatalogueInfoTemplate | null
       /** La disponibilité des produits de la page, en une ligne de pied de page ; null : rien de connu ou éteinte. */
       availabilityFooter?: string | null
       /** Gamme par gamme (v1.23) : une page libre voulue — toute la page à la photo ou à l'illustration, sans titre. */

@@ -60,6 +60,7 @@ entière, pour attraper une colonne ajoutée plus tard.
 | GET | `…/session` **@public** | — | objet — dit seulement si l'appelant est authentifié, et par quelle voie (`via`) |
 | POST | `…/session` **@public** | — | `{ phone, password, read_only? }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé (`read_only: true` : session en lecture seule, 10/12/2026) |
 | DELETE | `…/session` **@public** | — | ferme la session (efface le cookie) ; sans session, ne fait rien |
+| POST | `…/session/ticket` **@public** | — | `{ ticket }` → le passage depuis le cockpit (12/12/2026) : le ticket d'une minute de la connexion commune (`?erp_ticket=`) est présenté au Cockpit (`POST /acces/ticket`, jeton de service), qui vérifie le portail Marketing ; pose le même cookie signé, qui ne dure pas plus que la session d'origine. 401 ticket échu ou servi, 403 portail non permis, 422 illisible |
 | GET | `…/references` | — | objet de listes (référentiels du module) |
 | GET | `…/shops` | tenant | tableau — chaque boutique porte `erp_shop_id` (identifiant TFBuddy, `null` si non relié) |
 | GET | `…/brands` | — | tableau |
@@ -233,7 +234,7 @@ campagne par ces routes, avec le jeton de service (`X-Marketing-Service`), et pl
   actions non-CRUD au sens du §4.3. `generate` est bien en `POST` avec le verbe
   en dernier segment ; `order` devrait être `POST …/campaign-types/reordonner`
   pour respecter la lettre du §4.3.
-- `GET`, `POST` et `DELETE …/session` sont les seules routes publiques, et
+- `GET`, `POST` et `DELETE …/session`, et `POST …/session/ticket` (12/12/2026), sont les seules routes publiques, et
   c'est explicite dans la déclaration (dernier argument `true`). Aucune ne rend
   de donnée métier. `GET` dit si l'appelant est authentifié, sous quel rôle, et
   par quelle voie : `via` = `erp` (connexion), `service` (autre module), `trooper` (le socle Trooper, lecture seule) ou `dev`
@@ -767,6 +768,15 @@ RESOURCE_CONFLICT`, aucune étiquette n'y est proposée. `counts.tfbuddy` et le 
 est rangé chez TF Buddy. Saisons : celles de TF Buddy ; les quatre fêtes sans code y sont des étiquettes libres
 (migration 064). Le dépôt d'un fichier reste sur le serveur du Marketing (lot 2, après le refus `MEDIA_INVALID` du
 versement). Écart : un `200` binaire n'a pas d'enveloppe (comme le `302`).
+
+Versement corrigé (12/12/2026, Sam : « corrige le versement du Marketing comme cet envoi ») : du 10 au 11/12/2026, tout
+envoi du Marketing a été refusé en 422 `MEDIA_INVALID`, alors qu'un envoi du cockpit (`consultant/bin/photo_webshop.php`,
+média n° 10 chez TF Buddy) est passé du premier coup. Le versement part désormais comme lui : le fichier seul (plus de rendus
+`thumbnail` / `web` / `poster`), `title`, `description`, `category` et un profil réduit à `category`, `product_id`,
+`usages` (`MediaTfbService::CREATE_PROFILE`), dans un multipart construit par cURL (`CURLStringFile`, `ErpClient::upload`
+sans transport injecté) ; plus de `source`. Le reste du classement (sous-catégorie, saison, boutique, échéance, moments,
+détourage, étiquettes) part ensuite par `POST …/media-library` avec `id`, sans fichier ; refusé, il est repris champ par
+champ, ce qui passe est gardé, ce qui est refusé est dit dans le compte rendu, et le média reste versé.
 
 Tests (`api/tests/smoke.php`, même section) : `stableUrls`, 302 vers le fichier du serveur (original, web, vignette)
 sans identité, 404 (empreinte inconnue ou mal formée), 422 (variante), correspondance des champs, envoi multipart et
@@ -1354,7 +1364,7 @@ catégories en face ; une page libre s'intercale quand le compte ne tombe pas ju
 |---|---|---|
 | GET | `/api/v1/marketing/catalogue-gammes` | les gammes du webshop : `color` (réglée, sinon celle de la palette des gammes, `colorSet` faux), `presentation` (le modèle, null sinon). Toutes en une page, pagination rendue pour la forme |
 | PUT | `/api/v1/marketing/catalogue-gammes/{id}` | `{color?, presentation?}` : couleur de la palette (`GammeColor`) ou null ; modèle de présentation (images du réseau) ou null. 404 gamme inconnue, 422 nommé (rien n'est écrit) |
-| PUT | `/api/v1/marketing/catalogues/{id}` | en plus : `gammeBlocks` (liste ordonnée de gammes, null = pages libres), `gammesOk` (gammes validées dans l'assistant), `presentations` (`{gamme: Presentation | null}`). Trop de pages : 422 `CATALOGUE_PAGES_OVERFLOW`, un détail par bloc |
+| PUT | `/api/v1/marketing/catalogues/{id}` | en plus : `gammeBlocks` (liste ordonnée de gammes, null = pages libres), `gammesOk` (gammes validées dans l'assistant), `presentations` (`{gamme: Presentation | null}`), `gammesSansPresentation` (16/12/2026 : les gammes dont la présentation est retirée, parmi les blocs ; elles gardent leurs pages). Trop de pages : 422 `CATALOGUE_PAGES_OVERFLOW`, un détail par bloc |
 
 Règles (`CatalogueService`) : `organise` (rangement par blocs, pages libres intercalées, croissance par 2, refus
 au-delà de 16), `autoBlocks` (pages refaites depuis les produits, en gardant la mise en page de chaque (gamme,
@@ -1498,10 +1508,12 @@ routes, de serveur à serveur, avec le jeton de service (`X-Service-Token` = `er
 | `POST /integration/franchise/propositions` | `{shop, genre: proposer, jours, idee?}` ou `{shop, genre: autre, propositions, jour}` → `{propositions, phrase, semaines}` : celles du community manager de Troop (`sfCmProposer`), relues (`sfCmNormaliser`), chacune avec `canaux` `{fb, ig}`, le `texte` du modèle rempli et `image`, l'aperçu dessiné par le serveur (4:5 au dessin de Trooper depuis le 10/12/2026, JPEG `data:` de 540 × 675 px ; `null` si elle porte une erreur). Rien n'est créé. Budget IA de la boutique épuisé chez Troop : 402 |
 | `POST /integration/franchise/posts` | `{shop, propositions}` (1 à 9, un jour chacune) → `{resultats: [{jour, ok, deja, id, statut, heure, titre, erreur}], programmes, semaines}`. Chaque proposition est relue, le texte est celui du modèle, le visuel est dessiné par le serveur (1080 × 1350, `src/visuel_affiche.php`), et le post part par `sfPostCreer` : toutes les règles de l'espace (délai, heures, jours, quota de la semaine, validation). Auteur au journal : « Franchisé (Assistant IA) · {boutique} » |
 | `POST /integration/franchise/affiches` | (10/12/2026, « En faire un post ») `{shop, cle: affiche:<n°>, jour, visuel, texte {fr, nl}, titre}` → `{ok, deja, id, statut, jour, heure, titre, canaux, semaine}`. Le post d'une affiche de Troop, déclinée en 1080 × 1350 chez Troop (le visuel est contrôlé ici : PNG ou JPEG, 1080 × 1350) ; le texte est celui que le franchisé a choisi parmi ceux de Troop. Il part par « Avec Trooper » (`fp-trooper`) et `sfPostCreer` : toutes les règles de l'espace, le lien du webshop. « Avec Trooper » fermé : 403 ; le calendrier le dit (`affiches` `{ouvert, langues, canaux, heure}`). Rejouée, même clé : `deja: true` |
+| `POST /integration/franchise/annonces` | (16/12/2026, le message du magasin écrit par Trooper dans le cadre) `{shop, etape: cadre|apercu|programmer, …}`. `cadre` : promotions du réseau valables (TF Buddy), produits au prix de la boutique, campagnes, fiche, langues — ce que Trooper peut dire. `apercu` : le visuel 4:5 d'un produit et de sa promotion, dessiné ici. `programmer` `{cle: annonce:<n°>, jour, produit, promotion, titre, texte {fr, nl}, charte {statut, version}}` : 409 sans charte `conforme` (Brand Guard, au cockpit) ; textes relus (ni lien, ni @, ni # ; un montant € ou % hors de la promotion et du prix : 422) ; visuel redessiné ici ; `fp-trooper` par `sfPostCreer`. Rejouée, même clé : `deja: true` |
 | `GET /integration/franchise/produits?shop=` | (10/12/2026, « Code A as drawn », les posts prêts) les produits que les posts prêts peuvent mettre en avant : la gamme en cours (`socTrGammes`) et les campagnes du réseau (`socTrOperations`), six par source, `lus` (chaque source lue ou pas), les quatre `fonds`, les `mises` en page (six ; « La gamme » si le réseau ouvre `fp-gamme`), `variationsMax` (3), `pretsMax` (12) ; chaque produit porte ses `promotions` du réseau (11/12/2026 : celles du produit ou de sa catégorie, valables dans la boutique, pas finies ; lues dans TF Buddy par le cache des promotions, sans doublon ni promotion muette ; `lus` dit « Promotions du réseau »). Rien n'est écrit |
 | `POST /integration/franchise/prets` | `{shop, produits, variations 1..3, mises, exclure}` → `{prets, reste, jourApercu}` : sans IA, les modèles à produit du réseau × les fonds × les mises en page cochées (toutes par défaut), en diagonale, sans les clés exclues (`modele|produit|fond|mise`), 12 au plus, plus un post « La gamme » (`fp-gamme`, deux ou trois produits d'une même source, clé `fp-gamme|p1+p2|fond|gamme`) ; sans jour (relus au jour posé). Un produit hors de la gamme en cours et des campagnes : 422. **Avec ou sans prix, les promotions** (11/12/2026, maquette `panel/docs/maquettes/posts-prix-promos`) : `sansPrix` écarte la mise « Le prix » et retire le prix du visuel et du texte ; `promos` ajoute un post par produit qui a une promotion, au modèle à promotion (`fp-offre`), au premier jour ouvert où elle vaut (`jourApercu` du post, clé `…|p{id}`) ; `promotionsLues` |
 | `POST /integration/franchise/apercus` | `{shop, proposition}` → `{proposition}` : relue et redessinée (un fond, un jour, un réglage du tiroir) ; même contrôle du produit (422). Une proposition peut porter `sansPrix` et `promotion` (le numéro seul : le serveur relit la promotion, ses dates, sa mention ; finie, pas commencée au jour du post ou d'un autre produit : l'erreur est sur la proposition ; un modèle à remise ou à prix passe au modèle à promotion). La programmation (`posts`) fait la même relecture et pose l'offre de la promotion sur le post (`sfOffres`) |
 | `GET /integration/franchise/pub-options?shop=` | les options d'un dark post (`socPpOptions` de « Avec Trooper », sans « sans pub ») et le budget du mois de la boutique ; fermé : `ouvert: false` et la raison |
+| `GET /integration/franchise/illustrations?shop=&produit=` | (12/12/2026, maquette `panel/docs/maquettes/posts-tout-du-produit`) les illustrations d'un produit permis aux posts : `{produit, illustrations: [{cle, genre, nom, url, detoure}], auto, mediathequeLue}` — la photo du webshop (https), six images au plus de la Médiathèque de TF Buddy que la boutique peut prendre (la sienne d'abord ; lien signé 15 min), le dessin du catalogue (vignette PNG) ; `auto` : celle que les posts prennent sans choix. Hors du catalogue : 404 ; hors de la gamme, des campagnes et du webshop : 422. Une proposition (`prets` par produit, `apercus`, `posts`) peut porter `illus` (`webshop`, `dessin`, `mtk:<n°>`) : relue au dessin (`sfAbIllusPhoto`), sinon le choix d'office ; jamais une adresse |
 
 **Plus de promotion inventée, les menus de TF Buddy** (11/12/2026, maquette consultant_BO `panel/docs/maquettes/posts-promos-tfb`,
 Sam : « ne pas inventer de promotions », « seulement celles dispo dans TFB », « tu peux rajouter les menus si un des

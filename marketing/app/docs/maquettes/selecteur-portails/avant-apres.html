@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Sélecteur des portails — avant / après</title><style>
+:root{--line:#e6e0d8;--ink:#1c1a17;--muted:#7a736a;--muted-2:#5c5852;--faint:#B8B2A8;--chip:#EDE7DE;--accent:#8D1D2C;--table-head:#FBF9F5}
+body{margin:0;padding:24px;background:#F4F1EC;font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:400;margin:0 0 10px}
+.row{display:flex;gap:28px;align-items:flex-start}
+.col{flex:0 0 auto}
+.avant img{width:300px;height:440px;object-fit:cover;object-position:0 0;border:1px solid var(--line);border-radius:12px}
+.side{width:246px;height:440px;background:#fff;border:1px solid var(--line);border-radius:12px;box-sizing:border-box;padding:20px 0 0;position:relative}
+.logo{height:26px;display:block;margin:0 16px}
+.kicker{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:9px 16px 0}
+.grp{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:18px 24px 6px}
+.item{font-size:13px;padding:7px 12px;margin:0 12px;border-radius:8px;color:var(--ink)}
+.item.on{background:rgba(141,29,44,.08);color:var(--accent);font-weight:700}
+p.note{font-size:12.5px;color:var(--muted-2);max-width:300px;margin:10px 0 0;line-height:1.45}
+/*
+ * Le sélecteur des portails (12/12/2026) — design system v2 (docs/DESIGN_SYSTEM.md) : bouton blanc à filet, coins 8 px,
+ * menu carte blanche à filet, coins 12 px ; l'actif teinté de bordeaux en 700 ; focus 2 px bordeaux ; aucune pilule.
+ * DEUX COPIES IDENTIQUES (shared/public/assets/css/ et formation/public/formation/) — shared/bin/tests_portails.php.
+ */
+.portails { position: relative; margin: 10px 12px 2px; font-family: var(--font-ui, inherit); }
+.portails[hidden] { display: none; }
+
+.portails__btn { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 7px 10px;
+  background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 8px; cursor: pointer; text-align: left;
+  font: inherit; color: var(--ink, #1c1a17); transition: border-color 0.15s; }
+.portails__btn:hover, .portails.is-open .portails__btn { border-color: var(--muted-2, #5c5852); }
+
+.portails__sigle { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: 6px; background: var(--chip, #EDE7DE); color: var(--muted-2, #5c5852); font-size: 11px; font-weight: 400;
+  letter-spacing: 0.02em; }
+.portails__sigle.is-active { background: var(--accent, #8D1D2C); color: #fff; font-weight: 700; }
+
+.portails__txt { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.25; }
+.portails__kicker { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint, #B8B2A8); font-weight: 400; }
+.portails__nom { font-size: 13px; font-weight: 400; color: var(--ink, #1c1a17); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.portails__chevron { flex: 0 0 auto; width: 14px; height: 14px; fill: none; stroke: var(--muted, #7a736a); stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.portails.is-open .portails__chevron { transform: rotate(180deg); }
+
+.portails__menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; width: max(100%, 310px); box-sizing: border-box; padding: 6px;
+  background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 12px; box-shadow: 0 10px 28px rgba(34, 34, 34, 0.10); }
+
+.portails__item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; text-decoration: none;
+  color: var(--muted-2, #5c5852); }
+a.portails__item:hover { background: var(--table-head, #FBF9F5); }
+.portails__item.is-active { background: rgba(141, 29, 44, 0.08); }
+.portails__item-nom { font-size: 13px; font-weight: 400; color: var(--ink, #1c1a17); }
+.portails__item.is-active .portails__item-nom { color: var(--accent, #8D1D2C); font-weight: 700; }
+.portails__role { font-size: 11.5px; color: var(--muted, #7a736a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portails__item.is-off { opacity: 0.5; cursor: default; }
+.portails__coche { flex: 0 0 auto; width: 15px; height: 15px; fill: none; stroke: var(--accent, #8D1D2C); stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.portails__vide { padding: 10px; font-size: 12px; color: var(--muted, #7a736a); }
+
+.portails__btn:focus-visible, .portails__item:focus-visible { outline: 2px solid var(--accent, #8D1D2C); outline-offset: 2px; }
+
+</style></head><body><div class="row">
+<div class="col avant"><h2>Avant</h2><img src="avant-capture.png"><p class="note">« Retour à l’ERP » ne mène nulle part.</p></div>
+<div class="col"><h2>Après — fermé</h2><div class="side"><img src="../../../public/img/logo.png" class="logo"><div class="kicker">Module Marketing</div>
+<div class="portails"><button type="button" class="portails__btn"><span class="portails__sigle is-active">M</span><span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Marketing</span></span><svg class="portails__chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+<div class="grp">Pilotage</div><div class="item on">Tableau de bord</div><div class="item">Calendrier marketing</div><div class="item">Médiathèque</div><div class="grp">Campagnes</div><div class="item">Campagnes</div><div class="item">Offres</div><div class="item">Imprimés</div></div><p class="note">Le même sélecteur que le cockpit, la Formation et le Recrutement.</p></div>
+<div class="col"><h2>Après — ouvert</h2><div class="side"><img src="../../../public/img/logo.png" class="logo"><div class="kicker">Module Marketing</div>
+<div class="portails is-open"><button type="button" class="portails__btn"><span class="portails__sigle is-active">M</span><span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Marketing</span></span><svg class="portails__chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><div class="portails__menu"><a class="portails__item is-active" href="#"><span class="portails__sigle is-active">M</span><span class="portails__txt"><span class="portails__item-nom">Marketing</span><span class="portails__role">Campagnes, réseaux sociaux, catalogues</span></span><svg class="portails__coche" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></a><a class="portails__item" href="#"><span class="portails__sigle">R</span><span class="portails__txt"><span class="portails__item-nom">Recrutement</span><span class="portails__role">Candidats, développement, contrats</span></span></a><a class="portails__item" href="#"><span class="portails__sigle">F</span><span class="portails__txt"><span class="portails__item-nom">Formation</span><span class="portails__role">Formations, manuel du réseau, examens</span></span></a><a class="portails__item" href="#"><span class="portails__sigle">P</span><span class="portails__txt"><span class="portails__item-nom">Pilotage</span><span class="portails__role">Le cockpit du réseau</span></span></a><a class="portails__item" href="#"><span class="portails__sigle">IA</span><span class="portails__txt"><span class="portails__item-nom">Agents IA</span><span class="portails__role">Le back office de Troop et des agents</span></span></a><a class="portails__item" href="#"><span class="portails__sigle">C</span><span class="portails__txt"><span class="portails__item-nom">Commercial</span><span class="portails__role">Les commerciaux B2B sur le terrain</span></span></a></div></div>
+<div class="grp">Pilotage</div><div class="item on">Tableau de bord</div><div class="item">Calendrier marketing</div><div class="item">Médiathèque</div><div class="grp">Campagnes</div><div class="item">Campagnes</div><div class="item">Offres</div><div class="item">Imprimés</div></div><p class="note">Seuls les portails permis au consultant ; un clic passe par le cockpit, sans se reconnecter.</p></div>
+</div></body></html>

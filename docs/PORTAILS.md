@@ -1,5 +1,74 @@
 # Les quatre domaines — registre de la réorganisation
 
+## Les portails vus du siège (12/12/2026, Sam)
+
+Sam : « on a donc Marketing · Recrutement · Formation · Pilotage », puis « rajoute un portail spécifique pour les Agents
+AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste déroulante en tête de chaque rail (« Portail ▾ ») :
+
+| Portail | Où | Adresse (rendue par `/acces/moi` → `portails`, siège seulement) |
+|---|---|---|
+| Marketing | `marketing/app/` (ce dépôt) | `mar_api_url` d'`erp_cles` sans `/api` (sinon `marketingApi` de la configuration) |
+| Recrutement | `recrutement/` (le CRM ; son dépôt `atelier-espace-candidat` jusqu'au 12/12/2026) | `rec_api_url` d'`erp_cles` sans `/api` |
+| Formation | `formation/` (ce dépôt) | `/formation/` |
+| Pilotage | le cockpit (`consultant/`, `panel/`, `shared/`…) | `cockpitUrl` de la configuration |
+| Agents IA | `trooper/` (le back office de Troop, 12/12/2026) | `tro_url` d'`erp_cles`, sinon `/trooper/`, + `admin/` |
+| Commercial | `commercial/` (ce dépôt) | `/commercial/` |
+
+- **Formation est un portail à part dans ce dépôt** : son code (`formation/`), ses tables (`for_`), sa page `/formation/` et
+  son rail ; il garde le routeur de l'API du cockpit (`/formation/api/cockpit/…`), sa connexion (siège seulement) et sa mise
+  en ligne. Le « Retour au cockpit » de son rail et l'entrée « Formation ↗ » du groupe Applications du cockpit sont
+  remplacés par le sélecteur.
+- **Le sélecteur** : `shared/public/assets/js/portails.js` + `css/portails.css`, copiés tels quels dans
+  `formation/public/formation/` (Formation sert ses fichiers depuis son dossier) — `php shared/bin/tests_portails.php`
+  vérifie les adresses (`accesPortailsDe`, `shared/src/acces.php`) et que les copies sont identiques. Le CRM a son
+  équivalent React (`Portails.tsx`), au même dessin. Aussi copiés dans `trooper/public/trooper/admin/` (le back office de
+  Troop, API du cockpit `../../consulant_bo/api/cockpit`) ; le Commercial les charge par son alias `/commercial/assets/`. La
+  garde (`garde.js`) est copiée dans `formation/public/formation/` : `../assets/` ne mène nulle part sous `/formation/` (la page
+  restait ouverte, sans sélecteur). L'application Marketing (`marketing/app/`, 12/12/2026, à la place de « Retour à l'ERP ») :
+  `src/components/Portails.tsx`, copie de celui du CRM ; sa liste vient de `portails` de `GET /api/v1/marketing/session`,
+  pour une session ouverte par le ticket du cockpit seulement (une connexion par l'ERP n'a pas de sélecteur).
+- Le Recrutement vit dans ce dépôt depuis le 12/12/2026 (`recrutement/`, avec l'historique de son ancien dépôt), comme une
+  application à part : il garde son API, ses tables `crm_`, sa livraison (`recrutement-deploy.yml`) et ses adresses.
+- Conception : `docs/superpowers/specs/2026-12-12-selecteur-portails-design.md`.
+
+### La connexion commune (12/12/2026, Sam : « un log in général pour tous les consultants, une matrice des accès ; l'accès
+par le numéro de téléphone et un SMS »)
+
+- **Une page** `/connexion/` (volet Siège) : le mobile → un SMS (code à 6 chiffres et lien, 15 min, FIXE : « L'Atelier By :
+  votre code de connexion est … ») → la session `erp_s` (24 h, cookie de l'hôte) → « Bonjour <prénom>, où allez-vous ? »
+  (les seuls portails cochés ; un seul = on y va). Le lien du SMS est POSTÉ par la page (un antivirus ne le consomme pas).
+- **La matrice** `/connexion/comptes/` : chaque consultant × Marketing · Recrutement · Formation · Pilotage · Agents IA ·
+  Commercial, Administrateur, état (Actif · SMS envoyé · Désactivé), fiche, « Envoyer un SMS de connexion »,
+  « Déconnecter partout », et l'interrupteur **« Retirer les anciennes connexions »** (grisé tant qu'aucun administrateur
+  ne s'est connecté par SMS). Le dernier administrateur actif est protégé. Ouverte aussi par l'ancien mot de passe du
+  siège tant que l'interrupteur est éteint. Premier administrateur : la matrice par l'ancien mot de passe, ou
+  `php shared/bin/connexion_admin.php "<mobile>" "<Nom>"` (seulement s'il n'y en a aucun ; `--force` en secours).
+  Secours si les SMS ne partent plus : `php shared/bin/connexion_admin.php --debloquer` rétablit les anciennes connexions.
+  Depuis GitHub : action « Connexion commune — administrateur » (`etat` en lecture seule, `CREER`, `debloquer`).
+- **Relecture du 12/12/2026** : le lien du SMS ne suit jamais l'en-tête Host (cockpitUrl absolue, sinon `pil_api_url`) ;
+  essais comptés avant la comparaison ; freins par numéro ET adresse (un inconnu ne bloque pas un consultant), trois codes
+  vivants ; réponse avant le SMS (rien sur l'existence d'un compte) ; écritures `/acces/*` en JSON seulement ; codes des
+  magasins réservés au Pilotage ; fins en secondes (epoch : fuseaux PHP différents).
+- **Siège seulement** : dès qu'un administrateur actif existe, les pages (`data-siege="1"`, garde.js) et routes du siège
+  demandent une identité du siège (session `erp_s` ou ancien mot de passe) ; les pages et routes des magasins restent
+  ouvertes (mode « ouvert » du 13/11/2026). Un consultant n'ouvre que ses portails : `/formation/*` Formation,
+  `/commercial/*` `/prospection/*` `/scouting/demarchage` Commercial, le reste Pilotage (`data-portail` des pages).
+- **D'un hôte à l'autre** : le menu « Portail » passe par `api/cockpit/acces/aller?vers=<portail>` — un ticket d'une
+  minute (`?erp_ticket=`) pour le Recrutement et le Marketing (leurs propres sessions) ou un autre hôte ; le CRM l'échange
+  (`POST /erp/ticket`). Troop lit `erp_s` lui-même (même hôte). L'application Marketing (12/12/2026) : son écran lit
+  `?erp_ticket=`, le retire de l'adresse et le présente à son API (`POST /api/v1/marketing/session/ticket`), qui le passe
+  au cockpit (`POST /acces/ticket`, jeton de service seul, portail `marketing` exigé) et pose sa session `mar_session`
+  (jamais plus longue que la session d'origine) : les identifiants ne sont plus redemandés.
+  Le cockpit y rend aussi les portails permis au compte et l'adresse de son « aller » vue du navigateur (`cockpitUrl` +
+  `api/cockpit/acces/aller`) : la session du Marketing les garde (`p`, `a` du cookie signé) et chaque lien de son
+  sélecteur passe par cet « aller ».
+- **Tables `erp_`** (communes) : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
+  `erp_connexion_essais`, `erp_connexion_reglages`. **`shared/src/erp_connexion.php`** = COPIE IDENTIQUE dans le CRM
+  (`app/crm/api/lib/erp_connexion.php`). Le SMS part par le CRM (SMSAPI, `POST …/integration/recrutement/sms-connexion`).
+- Spec et plan : `docs/superpowers/specs|plans/2026-12-12-connexion-commune*` ; maquettes `docs/maquettes/connexion-commune/`.
+  Tests : `php shared/bin/tests_connexion.php`, `php shared/bin/tests_connexion_routes.php`, `php trooper/tests/acces.php`.
+
+
 ## Décision du 19/11/2026 (elle remplace celle du 06/11, gardée plus bas pour l'historique)
 
 Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `consultant_BO` :
@@ -155,8 +224,8 @@ pour vivre avec l'ERP), le site public `landing` (`lp_`, **à décider**), et le
 3. **Migrations** : `db/migrations/`, rejouables deux fois ; une vue n'a qu'une définition, dans un
    fichier `_vues`. Pendant une bascule de nom, une vue `ancien_nom` → `nouveau_nom` garde l'ancien
    code en vie ; elle est supprimée quand plus rien ne la lit.
-4. **Connexion commune** : identifiants de l'ERP, cookie de session signé partagé par les quatre
-   portails ; jeton de service entre portails. Même rail, même design system
+4. **Connexion commune** : faite le 12/12/2026 — le téléphone et un SMS, une matrice des accès (voir « La connexion
+   commune » en tête) ; jeton de service entre portails. Même rail, même design system
    (`docs/DESIGN_SYSTEM.md`).
 5. **Kit d'export** : chaque dépôt a un `bin/export.sh` qui sort ses tables `préfixe_%` (structure et
    données), ses migrations et la liste des réglages et clés à reporter. Installé dans l'ERP, il

@@ -135,6 +135,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   posé par le plan, jamais repris du modèle (Sam, « Poser le gluten », 11/12/2026). `POST /products` en production veut aussi
   `nutriscore`, `allergene`, `expected_margin`… (sans eux : HTTP 500 `FAILED_INSERT_PRODUCT`). Lancé par
   `.github/workflows/creer-produit.yml` (essai, ECRIRE). Tests : `php consultant/bin/tests_creer_produit.php`.
+- **Photo du webshop et médiathèque** (12/12/2026, Sam : « Canneloni ricotta epinard, à mettre online webshop et sur la
+  médiathèque », « rajoute aussi les info 1 et 2 si pas visible ») : `bin/photo_webshop.php` écrit dans TF Buddy, avec le compte
+  admin du cockpit, d'après un plan (`docs/produits/photos/*.json`, la photo à côté) : `information_1` / `information_2` s'ils sont
+  vides (jamais par-dessus), la photo (`POST /products/{id}/webshop-image` `{photo_base64}` ; le webshop range des WebP carrés de
+  1 000 px sur fond gris clair, TF Buddy recadre au centre ; une photo déjà là est gardée sans `--remplacer-photo`),
+  `webshop_active` 1, puis la photo versée dans la médiathèque (`POST /admin/media-library` en multipart ; sur un 422, un second
+  envoi fichier et titre seuls, réponses gardées entières pour le refus `MEDIA_INVALID`), tout relu. Lancé par
+  `.github/workflows/photo-webshop.yml` (essai, ECRIRE).
 - **Types de visite** (09/12/2026, lot 1, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
   le réglage `visitesTypes` porte pour chaque type `mode` (`sur_place`, `visio`, `au_choix`) et `rapportAuto` (sans effet avant
   le lot 3) ; `PUT /visites/cadre` accepte `copieDe`, garde la checklist et les tâches d'un type envoyé sans elles, refuse en 422
@@ -181,7 +189,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   d'envoyer) tant qu'un champ proposé n'est pas validé ou que la transcription est en cours, débloqué 24 h après la dernière
   tranche sans brouillon ou après 2 échecs journalisés ; un champ déjà rempli par le consultant n'est jamais écrasé ; corriger un
   champ proposé le valide, le vider non (il garde la proposition, revue finale), sauf vidé puis « Valider » : il reste vide, validé par la personne (11/12/2026) ; un fichier déposé en pleine visite n'est
-  transcrit qu'à sa fin (ou 12 h après le dépôt) ; les segments de la tablette portent une part tirée au sort (`s1k2x9`) ; la note du panel laisse de côté les champs proposés ; hors tablette (`visites/`), le constat n'est
+  transcrit qu'à sa fin (ou 12 h après le dépôt) ; les segments de la tablette portent une part tirée au sort (`s1k2x9`) ; deux tablettes sur la même visite : la fin de chacune s'ajoute à celle de l'autre, et un segment reçu sans sa fin fait attendre la transcription (12/12/2026) ; la note du panel laisse de côté les champs proposés ; hors tablette (`visites/`), le constat n'est
   facultatif que lorsque le serveur a des tranches. Écrans : tablette `public/assets/js/visites-enreg.js` (`Enregistreur` : carte
   d'accord, bande d'enregistrement, tranches gardées dans IndexedDB, ligne sur les autres écrans), visio au bureau (partage de
   l'onglet + micro, fichier déposé, `{enregistrement}` dans l'ordre du jour), étape 5 (transcription à côté du rapport,

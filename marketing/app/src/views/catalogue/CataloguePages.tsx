@@ -14,11 +14,13 @@ import type {
   CatalogueDocument,
   CatalogueFormat,
   CatalogueHeader,
+  CatalogueInfoTemplate,
   CatalogueLang,
   CatalogueLayout,
   CatalogueTemplate,
 } from '../../lib/api/module'
 import { qrPath } from '../../lib/qr'
+import { splitLabel } from '../../lib/brochure'
 import { fontFaces } from '../brochure/Pages'
 import { familyImage, seasonImage } from '../builder/illustrations'
 import CATALOGUE_CSS from './catalogue-pages.css?inline'
@@ -612,7 +614,7 @@ function Products({ page, lang }: { page: Extract<CatalogueDocPage, { kind: 'pro
             </div>
           </>
         ) : page.layout === 'pleine' || page.layout === 'une_image' ? (
-          <FullPage items={page.products} lang={lang} family={famOf(page)} desc={desc} />
+          <FullPage items={page.products} lang={lang} family={famOf(page)} desc={desc} info={page.layout === 'pleine' ? (page.info ?? null) : null} />
         ) : page.layout === 'deux_images' ? (
           // « 2 images » (28/11/2026) : deux produits en grand, l'un sous l'autre, la photo une fois à gauche, une fois à
           // droite ; seul, le produit laisse la seconde moitié à la photo d'ambiance (la place libre).
@@ -648,10 +650,11 @@ function Products({ page, lang }: { page: Extract<CatalogueDocPage, { kind: 'pro
  * exemple ») : le produit en grand — photo, nom, poids et allergènes, prix (barré par sa remise, son badge et sa
  * période) — et, dessous, la promotion qui le contient (bundle, « 2+1 ») que l'API a placée avec lui.
  */
-function FullPage({ items, lang, family, desc = null }: { items: CatalogueDocItem[]; lang: CatalogueLang; family: Fam; desc?: DescCtx }) {
+function FullPage({ items, lang, family, desc = null, info = null }: { items: CatalogueDocItem[]; lang: CatalogueLang; family: Fam; desc?: DescCtx; info?: CatalogueInfoTemplate | null }) {
   const product = items.find((item): item is CatalogueDocProduct => !isDocOffer(item)) ?? null
   const offers = items.filter(isDocOffer)
   if (!product) return <>{offers.map((offer) => <OfferCard key={offer.id} offer={offer} lang={lang} family={family} big />)}</>
+  if (info) return <InfoPage product={product} offers={offers} lang={lang} family={family} template={info} />
   return (
     <div className={`cat-full${product.oldPriceCents != null ? ' cat-full--promo' : ''}`}>
       <div className="cat-full__visual">
@@ -668,6 +671,140 @@ function FullPage({ items, lang, family, desc = null }: { items: CatalogueDocIte
       {offers.map((offer) => (
         <div className="cat-full__offer" key={offer.id}>
           <div className="cat-full__also">{lang === 'nl' ? 'Ook in promotie' : 'Aussi en promotion'}</div>
+          <OfferCard offer={offer} lang={lang} family={family} row />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Les gabarits des informations produit d'une pleine page (16/12/2026), pour les choix de l'éditeur et de l'assistant. */
+export const INFO_TEMPLATE_LABELS: Record<CatalogueInfoTemplate, { label: string; hint: string }> = {
+  A: { label: 'Sous la photo', hint: 'le nom, la description, trois repères en ligne, le prix' },
+  B: { label: 'Deux colonnes', hint: 'la description à gauche, le prix et les repères à droite' },
+  C: { label: 'Fiche', hint: 'une carte blanche sur le bas de la photo, un petit tableau' },
+}
+
+/** Les libellés des informations produit, dans la langue de la version. */
+const INFO_TEXTS = {
+  fr: { weight: 'Poids', for: 'Pour', allergens: 'Allergènes', keep: 'Conservation', also: 'Aussi en promotion' },
+  nl: { weight: 'Gewicht', for: 'Voor', allergens: 'Allergenen', keep: 'Bewaren', also: 'Ook in promotie' },
+} as const
+
+/** La conservation dite d'après la température de la fiche : au frais, au congélateur, ou à température ambiante. */
+export function keepText(celsius: number | null | undefined, lang: CatalogueLang): string | null {
+  if (celsius == null) return null
+  const t = `${celsius}\u00a0°C`
+  if (celsius <= -10) return lang === 'nl' ? `In de diepvries, ${t}` : `Au congélateur, ${t}`
+  if (celsius <= 8) return lang === 'nl' ? `Gekoeld, ${t}` : `Au frais, ${t}`
+  return lang === 'nl' ? 'Op kamertemperatuur' : 'À température ambiante'
+}
+
+/** Les allergènes en toutes lettres : « Lait, fruits à coque, soja ». */
+export function allergenWords(codes: string[] | undefined, lang: CatalogueLang): string | null {
+  const names = (codes ?? []).filter((c): c is AllergenCode => c in ALLERGEN_NAMES).map((c) => ALLERGEN_NAMES[c][lang])
+  if (!names.length) return null
+  return names.map((n, i) => (i ? n.charAt(0).toLocaleLowerCase(lang) + n.slice(1) : n)).join(', ')
+}
+
+/**
+ * Les informations d'un produit en pleine page (16/12/2026, Sam : « rajouter avec un toggle les informations produits (oui
+ * ou non) et si oui 2 - 3 templates » ; maquette docs/maquettes/catalogue-pleine-page-infos/, les trois gardées) :
+ * A sous la photo (trois repères en ligne) · B deux colonnes (la description à gauche, le prix et les repères à droite) ·
+ * C fiche (une carte blanche sur le bas de la photo, un petit tableau). Tout vient de la fiche TF Buddy : la description
+ * longue, le poids, les portions (le dernier segment chiffré du nom, « 4/6 personnes »), les allergènes, la conservation.
+ * Une donnée absente ne s'imprime pas. La promotion qui contient le produit reste dessous.
+ */
+function InfoPage({ product, offers, lang, family, template }: { product: CatalogueDocProduct; offers: CatalogueDocOffer[]; lang: CatalogueLang; family: Fam; template: CatalogueInfoTemplate }) {
+  const L = INFO_TEXTS[lang]
+  // Les portions : le dernier segment du nom quand il compte des personnes ou des parts (« 4/6 personnes ») ; un poids
+  // (« 400 g. ») ou un parfum reste dans le nom.
+  const split = splitLabel(product.name)
+  const portions = split.sub && /pers|part|pi[eè]ce|stuk|person/i.test(split.sub) ? split.sub : ''
+  const name = portions ? split.name : product.name
+  const sub = portions
+  const text = product.descriptionLong ?? product.description ?? null
+  const weight = formatWeight(product.weightGrams, lang)
+  const facts: Array<[string, string]> = []
+  if (template === 'A') {
+    const size = [weight, sub].filter(Boolean).join(' · ')
+    if (size) facts.push([sub ? L.for : L.weight, sub ? [sub, weight].filter(Boolean).join(' · ') : size])
+  } else {
+    if (sub) facts.push([L.for, template === 'B' && weight ? `${sub} · ${weight}` : sub])
+    if (weight && (template === 'C' || !sub)) facts.push([L.weight, weight])
+  }
+  const al = allergenWords(product.allergens, lang)
+  if (al) facts.push([L.allergens, al])
+  const keep = keepText(product.storageCelsius, lang)
+  if (keep) facts.push([L.keep, keep])
+  const price = (
+    <div className="cat-info__price">
+      <Price product={product} lang={lang} />
+      {product.promo?.period ? <span className="cat-avail">{product.promo.period}</span> : null}
+    </div>
+  )
+  return (
+    <div className={`cat-full cat-info cat-info--${template}`}>
+      <div className="cat-full__visual">
+        {product.promo ? <span className="cat-offer__badge cat-full__badge">{product.promo.label}</span> : null}
+        <Photo product={product} family={family} className="cat-full__photo" />
+      </div>
+      {template === 'A' ? (
+        <div className="cat-info__text">
+          <div className="cat-name cat-info__name">{name}</div>
+          {text ? <p className="cat-info__desc">{text}</p> : null}
+          {facts.length ? (
+            <div className="cat-info__row" style={{ gridTemplateColumns: `repeat(${facts.length}, minmax(0, 1fr))` }}>
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <span className="cat-info__lbl">{label}</span>
+                  <span className="cat-info__val">{value}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {price}
+        </div>
+      ) : template === 'B' ? (
+        <div className="cat-info__cols">
+          <div className="cat-info__left">
+            <div className="cat-name cat-info__name">{name}</div>
+            {text ? <p className="cat-info__desc">{text}</p> : null}
+          </div>
+          <div className="cat-info__right">
+            {price}
+            {facts.map(([label, value]) => (
+              <div className="cat-info__item" key={label}>
+                <span className="cat-info__lbl">{label}</span>
+                <span className="cat-info__val">{value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="cat-info__card">
+          <div className="cat-info__top">
+            <div className="cat-name cat-info__name">{name}</div>
+            {price}
+          </div>
+          {text ? <p className="cat-info__desc">{text}</p> : null}
+          {facts.length ? (
+            <table className="cat-info__table">
+              <tbody>
+                {facts.map(([label, value]) => (
+                  <tr key={label}>
+                    <td>{label}</td>
+                    <td>{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
+        </div>
+      )}
+      {offers.map((offer) => (
+        <div className="cat-full__offer" key={offer.id}>
+          <div className="cat-full__also">{L.also}</div>
           <OfferCard offer={offer} lang={lang} family={family} row />
         </div>
       ))}
