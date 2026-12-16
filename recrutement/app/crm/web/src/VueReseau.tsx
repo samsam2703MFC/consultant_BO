@@ -20,7 +20,7 @@ const CLE_ZONES = 'atelierby.crm.reseauZones'
 const lire = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const ecrire = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* poste sans stockage */ } }
 
-export default function VueReseau(p: { onglet: 'tableau' | 'baux'; onOnglet: (o: 'tableau' | 'baux') => void; onEmplacement: (oppId: number) => void; onNouvelEmplacement: (v: { city: string; postalCode: string; storeId: string }) => void; onCountdown: (id: number) => void; onFlash: (ok: boolean, t: string) => void }) {
+export default function VueReseau(p: { onglet: 'tableau' | 'baux'; onOnglet: (o: 'tableau' | 'baux') => void; onEmplacement: (oppId: number) => void; onNouvelEmplacement: (v: { city: string; postalCode: string; storeId: string }) => void; onCountdown: (id: number, candidat?: string) => void; /** Basculé : le countdown vit au Suivi franchisé du cockpit (son n°, celui du cockpit). */ basculeSuivi?: boolean; onFlash: (ok: boolean, t: string) => void }) {
   const [d, setD] = useState<Reseau | null | 'erreur'>(null)
   const [contours, setContours] = useState<Contour[] | null>(null)
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
@@ -205,7 +205,7 @@ export default function VueReseau(p: { onglet: 'tableau' | 'baux'; onOnglet: (o:
               {st === 'prospection'
                 ? (o.candidats ? `${o.candidats} candidat${o.candidats > 1 ? 's' : ''} · étape ${o.etape}/${r.nbEtapes}` : 'Aucun candidat') + (o.candidat ? ` · retenu : ${o.candidat}` : '')
                 : (st === 'signe' ? (o.kind === 'dip' ? 'DIP signé · ' : 'Contrat signé · ') : '') + (o.ouverture ? `Ouverture prévue le ${o.ouverture.slice(8, 10)}/${o.ouverture.slice(5, 7)}/${o.ouverture.slice(0, 4)}` : o.countdownId ? 'Ouverture à dater' : 'Countdown à créer') + (o.candidat ? ` · ${o.candidat}` : '')}
-              {o.countdownId && <button type="button" onClick={(e) => { e.stopPropagation(); p.onCountdown(o.countdownId as number) }} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit' }}>Countdown ›</button>}</div></>,
+              {o.countdownId && <button type="button" onClick={(e) => { e.stopPropagation(); p.onCountdown(o.countdownId as number, o.candidat || undefined) }} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit' }}>{p.basculeSuivi ? 'Suivi franchisé ↗' : 'Countdown ›'}</button>}</div></>,
             <>{expl(o.proprietaire || (st === 'prospection' ? '' : o.candidat), o.contactEmail)}{cp(o.cp, o.ville, st)}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
               <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>{penet(o.oppId, o.cp, o.ville, o.clients ?? null)}{etatVal(o)}</>,
             () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : Type, code postal, CA potentiel, validation')), lieuxDe(r, st).length))}

@@ -1,0 +1,35 @@
+name: Diagnostic de la bascule du Suivi franchisé (lecture seule)
+
+# Avant d'allumer le Suivi franchisé au CRM (formation/docs/BASCULE-SUIVI-FRANCHISE.md) : l'adresse du cockpit et la
+# route du relais, l'état d'intégration du cockpit, la réponse de l'application sans session (503 éteint, 401 allumé),
+# l'interrupteur du CRM, les fiches signées pas encore passées, les limites de PHP.
+# recrutement/app/crm/api/tools/diag-sf-bascule.php part par stdin, ne fait que lire et n'affiche ni nom ni adresse.
+
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: recrutement
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire (aucune écriture)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          source tools/ci/acces-ssh.sh
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
+          $SSH 'php -f /dev/stdin' < app/crm/api/tools/diag-sf-bascule.php
+          echo "— Apache : configuration et adresse du Suivi franchisé —"
+          $SSH 'apache2ctl -t 2>&1 | tail -1; echo "  /suivi-franchise/api/app/projet sans session : $(curl -s -o /dev/null -w "%{http_code}" --max-time 10 http://127.0.0.1/suivi-franchise/api/app/projet 2>/dev/null || echo 000) (503 tant que sf.actif ≠ 1, 401 ensuite)"' || true
+          echo "— Relais du CRM dans les journaux courants (méthode, chemin, code) —"
+          $SSH 'grep -hoE "crm sf-(relais|cockpit): [A-Z]+ [A-Za-z0-9/_-]+ → [0-9a-z]+" /var/log/apache2/*error*.log 2>/dev/null | tail -12; echo "  total : $(grep -h "crm sf-relais:" /var/log/apache2/*error*.log 2>/dev/null | wc -l) relais"' || true

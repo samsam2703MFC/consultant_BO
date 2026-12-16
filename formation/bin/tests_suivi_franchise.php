@@ -34,7 +34,12 @@ final class Db
 $GLOBALS['REGL'] = []; $GLOBALS['CLES'] = []; $GLOBALS['JOURNAL'] = [];
 function setting(string $k, mixed $d = null): mixed { return $GLOBALS['REGL'][$k] ?? $d; }
 function settingEcrire(string $k, mixed $v): void { $GLOBALS['REGL'][$k] = $v; }
-function journalAdd(string $a, string $k, ?string $p, string $m, ?string $ts = null): void { $GLOBALS['JOURNAL'][] = [$a, $k, $p, $m]; }
+function journalAdd(string $a, string $k, ?string $p, string $m, ?string $ts = null): void
+{
+    $GLOBALS['JOURNAL'][] = [$a, $k, $p, $m];
+    // Le vrai journal (ceo_journal_entry) quand un test le demande : l'effacement RGPD le pseudonymise.
+    if (!empty($GLOBALS['JOURNAL_DB'])) { Db::exec('INSERT INTO ceo_journal_entry (happened_at, actor, kind, project, message) VALUES (NOW(),?,?,?,?)', [$a, $k, $p ?? '—', $m]); }
+}
 function body(): array { return $GLOBALS['CORPS'] ?? ['x' => 1]; }
 function erpCle(string $n): string { return $GLOBALS['CLES'][$n] ?? ''; }
 function erpCleEcrire(string $n, string $v, bool $secret, string $integ, string $portail = 'commun'): void { $GLOBALS['CLES'][$n] = $v; $GLOBALS['PORTAIL'][$n] = $portail; }
@@ -273,6 +278,40 @@ SuiviFranchise\sf_reprise(true);
 $v('reprise rejouée : rien ne double', Db::row('SELECT COUNT(*) n FROM for_sf_etapes')['n'] == 5 && Db::row('SELECT COUNT(*) n FROM for_sf_dossiers')['n'] == 1 && Db::row('SELECT COUNT(*) n FROM for_fmt_designations')['n'] == 1);
 $v('reprise rejouée : clé frm et réglage existants jamais écrasés', $GLOBALS['CLES']['sf_vapid_public'] === 'AUTRE' && $GLOBALS['REGL']['sf.guides_regles'] === 'MIEN');
 $v('reprise : aucune table du CRM modifiée', Db::row('SELECT COUNT(*) n FROM crm_candidates')['n'] == 3 && Db::row('SELECT COUNT(*) n FROM crm_settings')['n'] == 3);
+// Le Suivi déjà allumé une fois (sf.allume_le, posé par sf_activer), puis éteint (retour en arrière) : une reprise rejouée
+// n'écrase plus un dossier existant — ni étape, ni dates, ni cases, ni statut, ni désignations — elle n'ajoute que les manquants.
+unset($GLOBALS['REGL']['sf.actif']);
+$GLOBALS['REGL']['sf.allume_le'] = '2026-12-20T10:00:00+01:00';
+$idC = (int) Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'")['id'];
+Db::exec("UPDATE for_sf_dossiers SET etape_idx = 4, etape_dates = '{\"0\":\"2026-12-21\",\"3\":\"2027-01-05\"}', jalons_etat = '{\"4\":{\"z\":{\"at\":\"2027-01-06\"}}}',
+    statut = 'arrete', motif = 'Arrêté au cockpit', email = 'cockpit@x.be' WHERE id = ?", [$idC]);
+Db::exec("UPDATE for_fmt_designations SET nom = 'Désigné Cockpit' WHERE dossier_id = ?", [$idC]);
+Db::exec("INSERT INTO for_fmt_designations (dossier_id, bloc, nom) VALUES (?, 9, 'Ajouté Cockpit')", [$idC]);
+$avantC = Db::row('SELECT etape_idx, etape_dates, jalons_etat, statut, motif, email FROM for_sf_dossiers WHERE id = ?', [$idC]);
+$avantD = Db::rows('SELECT bloc, nom FROM for_fmt_designations WHERE dossier_id = ? ORDER BY bloc', [$idC]);
+Db::exec("UPDATE crm_candidates SET stage_idx = 9, closed = 0, email = 'crm@x.be' WHERE name = 'Claire Test'");
+Db::exec("INSERT INTO crm_candidates (name, email, phone, stage_idx, opp_id, lang, stage_dates, jalons_etat) VALUES ('Nina Nouvelle', 'n@x.be', '', 11, NULL, 'fr', '{\"8\":\"2026-12-22\"}', NULL)");
+Db::exec("INSERT INTO crm_doc_valeurs (prospect, var_key, valeur) VALUES ('Nina Nouvelle', 'formateur_2', 'Anne P.')");
+// étapes retouchées au cockpit après l'allumage, et l'étape du CRM changée : une reprise rejouée ne les remplace plus
+Db::exec("UPDATE for_sf_etapes SET mail_objet = 'Écrit au cockpit', nom = 'Formation (cockpit)' WHERE nom = 'Formation'");
+Db::exec("UPDATE crm_stages SET email_subject = 'Objet du CRM' WHERE name = 'Formation'");
+$avantE = Db::rows('SELECT id, position, nom, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps, actif FROM for_sf_etapes ORDER BY id');
+$ra = SuiviFranchise\sf_reprise(true);
+$v('reprise après un premier allumage : étapes du cockpit gardées telles quelles (mêmes lignes, mêmes textes)',
+    Db::rows('SELECT id, position, nom, jalons, delai_min, delai_unite, delai_depuis, owner_noms, mail_objet, mail_corps, sms_corps, actif FROM for_sf_etapes ORDER BY id') === $avantE
+    && ($ra['etapes'] ?? null) === 0 && ($ra['etapes_gardees'] ?? null) === true, json_encode($ra, JSON_UNESCAPED_UNICODE));
+Db::exec("UPDATE for_sf_etapes SET mail_objet = NULL, nom = 'Formation' WHERE nom = 'Formation (cockpit)'");
+Db::exec("UPDATE crm_stages SET email_subject = 'Objet Formation' WHERE name = 'Formation'");
+$v('reprise après un premier allumage : le dossier existant n’est pas écrasé (étape, dates, cases, statut, identité)',
+    Db::row('SELECT etape_idx, etape_dates, jalons_etat, statut, motif, email FROM for_sf_dossiers WHERE id = ?', [$idC]) === $avantC, json_encode($ra, JSON_UNESCAPED_UNICODE));
+$v('reprise après un premier allumage : désignations du dossier existant gardées', Db::rows('SELECT bloc, nom FROM for_fmt_designations WHERE dossier_id = ? ORDER BY bloc', [$idC]) === $avantD);
+$nn = Db::row("SELECT * FROM for_sf_dossiers WHERE nom = 'Nina Nouvelle'");
+$v('reprise après un premier allumage : le dossier manquant est ajouté, avec ses désignations', $nn !== null && (int) $nn['etape_idx'] === 2 && $nn['statut'] === 'ouvert'
+    && Db::row('SELECT nom FROM for_fmt_designations WHERE dossier_id = ? AND bloc = 2', [(int) $nn['id']])['nom'] === 'Anne P.');
+$v('reprise après un premier allumage : le bilan le dit (allume_le, gardés, aucune mise à jour)', ($ra['allume_le'] ?? null) === '2026-12-20T10:00:00+01:00'
+    && ($ra['gardes'] ?? null) === 1 && ($ra['maj'] ?? null) === 0 && ($ra['dossiers'] ?? null) === 1 && ($ra['erreurs'] ?? null) === [], json_encode($ra, JSON_UNESCAPED_UNICODE));
+unset($GLOBALS['REGL']['sf.allume_le']);
+Db::exec("DELETE FROM crm_doc_valeurs WHERE prospect = 'Nina Nouvelle'"); Db::exec("DELETE FROM crm_candidates WHERE name = 'Nina Nouvelle'");
 $nettoR();
 $remise();
 
@@ -787,6 +826,84 @@ $v('routes : DELETE ?nom= sans dossier ⇒ {ok, sansDossier}, les lignes rangée
     && $delS === ['ok' => true, 'sansDossier' => true] && $resteS() === [], json_encode([$delS, $resteS()]));
 $v('routes : DELETE ?nom= : les autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
 $v('routes : autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
+// Effacement RGPD (?rgpd=1) : le dossier part ET le journal du cockpit est pseudonymisé (le nom, l'ancien nom d'un
+// renommage) ; la trace de l'effacement ne porte pas le nom. Sans rgpd (remise au DIP, recommencer) : le journal ne bouge pas.
+Db::exec('CREATE TABLE IF NOT EXISTS ceo_journal_entry (id INT AUTO_INCREMENT PRIMARY KEY, happened_at DATETIME NOT NULL, actor VARCHAR(120) NOT NULL,
+    kind VARCHAR(120) NOT NULL, project VARCHAR(190) NOT NULL, message TEXT NOT NULL)');
+Db::exec('TRUNCATE TABLE ceo_journal_entry');
+$GLOBALS['JOURNAL_DB'] = true;
+Db::exec("INSERT INTO ceo_journal_entry (happened_at, actor, kind, project, message) VALUES (NOW(), 'CEO', 'Action', 'Autre projet', 'rien à voir')");
+$GLOBALS['CORPS'] = ['candId' => 44, 'nom' => 'Rita Rgpd', 'email' => 'rita@x.be']; http_response_code(200);
+sfRouteIntegration('POST', $I);
+$GLOBALS['CORPS'] = ['nom' => 'Rita Rgpd-Neuve']; http_response_code(200);
+sfRouteIntegration('PUT', $I . '/44');
+$GLOBALS['CORPS'] = ['candId' => 45, 'nom' => 'Sam Garde', 'email' => 'sam@x.be']; http_response_code(200);
+sfRouteIntegration('POST', $I);
+$porte = static fn (string $n): int => (int) Db::row('SELECT COUNT(*) n FROM ceo_journal_entry WHERE project = ? OR message LIKE ?', [$n, '%' . $n . '%'])['n'];
+$v('rgpd : le journal porte le nom avant (reçu, renommé)', $porte('Rita Rgpd') >= 2 && $porte('Rita Rgpd-Neuve') >= 1, (string) $porte('Rita Rgpd'));
+$nSam = $porte('Sam Garde');
+$GLOBALS['CORPS'] = []; http_response_code(200);
+$_GET['nom'] = 'Rita Rgpd-Neuve'; $_GET['rgpd'] = '1';
+$dr = sfRouteIntegration('DELETE', $I . '/44');
+unset($_GET['nom'], $_GET['rgpd']);
+$v('rgpd : le dossier est effacé', http_response_code() === 200 && ($dr['ok'] ?? false) === true && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 44') === null, json_encode($dr));
+$v('rgpd : plus aucune entrée du journal ne porte le nom ni l’ancien nom', $porte('Rita Rgpd') === 0 && $porte('Rita') === 0,
+    json_encode(Db::rows("SELECT project, message FROM ceo_journal_entry WHERE message LIKE '%Rita%' OR project LIKE '%Rita%'"), JSON_UNESCAPED_UNICODE));
+$tr = Db::row("SELECT project, message FROM ceo_journal_entry WHERE message LIKE 'dossier_efface%' ORDER BY id DESC LIMIT 1");
+$v('rgpd : la trace de l’effacement existe, sans le nom', $tr !== null && $tr['project'] === 'candidat effacé' && !str_contains((string) $tr['message'], 'Rita'), json_encode($tr, JSON_UNESCAPED_UNICODE));
+$v('rgpd : les entrées pseudonymisées disent « candidat effacé »', (int) Db::row("SELECT COUNT(*) n FROM ceo_journal_entry WHERE project = 'candidat effacé'")['n'] >= 3);
+$v('rgpd : les autres entrées intactes (autre dossier, autre projet)', $porte('Sam Garde') === $nSam && $nSam >= 1
+    && (int) Db::row("SELECT COUNT(*) n FROM ceo_journal_entry WHERE project = 'Autre projet' AND message = 'rien à voir'")['n'] === 1);
+$avantJ = Db::rows('SELECT id, project, message FROM ceo_journal_entry ORDER BY id');
+http_response_code(200);
+$ds = sfRouteIntegration('DELETE', $I . '/45');
+$apresJ = Db::rows('SELECT id, project, message FROM ceo_journal_entry ORDER BY id');
+$v('sans rgpd : le dossier part, le journal d’avant ne bouge pas (sa trace porte le nom, comme avant)', ($ds['ok'] ?? false) === true
+    && array_slice($apresJ, 0, count($avantJ)) === $avantJ && count($apresJ) === count($avantJ) + 1 && end($apresJ)['project'] === 'Sam Garde', json_encode(end($apresJ), JSON_UNESCAPED_UNICODE));
+// RGPD sans dossier (?nom=, lignes rangées par le nom) : le journal du nom est aussi pseudonymisé.
+Db::exec("INSERT INTO ceo_journal_entry (happened_at, actor, kind, project, message) VALUES (NOW(), 'suivi-franchise', 'formation_ajout', 'Tina Seule', 'formation_ajout · formation · {\"prospect\":\"Tina Seule\"}')");
+Db::exec('INSERT INTO for_fmt_suivis (prospect, token, cree_le) VALUES (?, ?, NOW())', ['Tina Seule', str_repeat('t', 32)]);
+http_response_code(200); $_GET['nom'] = 'Tina Seule'; $_GET['rgpd'] = '1';
+$dt = sfRouteIntegration('DELETE', $I . '/46');
+unset($_GET['nom'], $_GET['rgpd']);
+$v('rgpd sans dossier : lignes effacées et journal pseudonymisé', ($dt['sansDossier'] ?? false) === true && $porte('Tina Seule') === 0
+    && (int) Db::row("SELECT COUNT(*) n FROM for_fmt_suivis WHERE prospect = 'Tina Seule'")['n'] === 0, json_encode($dt));
+unset($GLOBALS['JOURNAL_DB']);
+Db::exec('DROP TABLE IF EXISTS ceo_journal_entry');
+// « Arrêter » / « Rouvrir » une fiche passée, depuis le CRM (PUT {statut, motif, par}) : le dossier suit, une note au fil
+// du cockpit, et RIEN ne repart au CRM (pas de boucle : c'est lui qui le demande).
+$GLOBALS['CORPS'] = ['candId' => 47, 'nom' => 'Ugo Arret', 'email' => 'ugo@x.be']; http_response_code(200);
+$ru = sfRouteIntegration('POST', $I);
+$GLOBALS['CRM_APPELS'] = [];
+$statutDe = static fn (): array => Db::row('SELECT statut, motif FROM for_sf_dossiers WHERE cand_id = 47');
+$filDe = static fn (): array => array_column(Db::rows('SELECT objet FROM for_sf_fil WHERE dossier_id = ? ORDER BY id', [(int) $ru['id']]), 'objet');
+$GLOBALS['CORPS'] = ['statut' => 'arrete']; http_response_code(200);
+sfRouteIntegration('PUT', $I . '/47');
+$v('statut : arrêt sans motif ⇒ 422, rien changé', http_response_code() === 422 && $statutDe()['statut'] === 'ouvert');
+$GLOBALS['CORPS'] = ['statut' => 'gele', 'motif' => 'x']; http_response_code(200);
+sfRouteIntegration('PUT', $I . '/47');
+$v('statut : valeur inconnue ⇒ 422', http_response_code() === 422 && $statutDe()['statut'] === 'ouvert');
+$GLOBALS['CORPS'] = ['statut' => 'arrete', 'motif' => 'Projet abandonné', 'par' => 'Pierre (CRM)']; http_response_code(200);
+$pa = sfRouteIntegration('PUT', $I . '/47');
+$v('statut : arrêté depuis le CRM (statut, motif, note au fil)', http_response_code() === 200 && ($pa['ok'] ?? false) === true && ($pa['change'] ?? null) === true
+    && $statutDe() === ['statut' => 'arrete', 'motif' => 'Projet abandonné'] && in_array('Arrêt parcours', $filDe(), true), json_encode([$pa, $statutDe(), $filDe()], JSON_UNESCAPED_UNICODE));
+$v('statut : rien ne repart au CRM (pas de boucle)', array_filter($GLOBALS['CRM_APPELS'], fn ($x) => $x[1] === 'dossier-statut' || $x[1] === 'fil') === [], json_encode($GLOBALS['CRM_APPELS']));
+http_response_code(200);
+$pa2 = sfRouteIntegration('PUT', $I . '/47');
+$v('statut : rejoué ⇒ 200, rien de plus (pas de seconde note)', http_response_code() === 200 && ($pa2['change'] ?? null) === false && count(array_keys($filDe(), 'Arrêt parcours', true)) === 1);
+$GLOBALS['CORPS'] = ['statut' => 'ouvert', 'par' => 'Pierre (CRM)']; http_response_code(200);
+$po = sfRouteIntegration('PUT', $I . '/47');
+$v('statut : rouvert depuis le CRM (motif retiré, note au fil)', http_response_code() === 200 && ($po['change'] ?? null) === true && $statutDe() === ['statut' => 'ouvert', 'motif' => null]
+    && in_array('Parcours rouvert', $filDe(), true) && $GLOBALS['CRM_APPELS'] === [], json_encode([$po, $statutDe()]));
+Db::exec("UPDATE for_sf_dossiers SET statut = 'abouti' WHERE cand_id = 47");
+$GLOBALS['CORPS'] = ['statut' => 'arrete', 'motif' => 'x']; http_response_code(200);
+$pb = sfRouteIntegration('PUT', $I . '/47');
+$v('statut : arrêter un dossier abouti ⇒ 409 abouti, rien changé', http_response_code() === 409 && ($pb['error'] ?? '') === 'abouti' && $statutDe()['statut'] === 'abouti');
+http_response_code(200); $GLOBALS['CORPS'] = ['statut' => 'arrete', 'motif' => 'x'];
+sfRouteIntegration('PUT', $I . '/948');
+$v('statut : dossier inconnu ⇒ 404', http_response_code() === 404);
+$GLOBALS['CORPS'] = []; http_response_code(200);
+sfRouteIntegration('DELETE', $I . '/47');
 // Publiques
 http_response_code(200);
 unset($GLOBALS['REGL']['sf.actif']);
@@ -978,6 +1095,10 @@ $v('activer : refusé avec une moitié de paire VAPID', $a['ok'] === false && $a
 $GLOBALS['CLES']['sf_vapid_private'] = 'K';
 $a = SuiviFranchise\sf_activer();
 $v('activer : reprise faite et paire VAPID ⇒ sf.actif = 1', $a === ['ok' => true] && ($GLOBALS['REGL']['sf.actif'] ?? '') === '1');
+$v('activer : sf.allume_le posé au premier allumage', is_string($GLOBALS['REGL']['sf.allume_le'] ?? null) && strtotime($GLOBALS['REGL']['sf.allume_le']) > time() - 60);
+$GLOBALS['REGL']['sf.allume_le'] = '2026-12-20T10:00:00+01:00'; $GLOBALS['REGL']['sf.actif'] = '0';
+SuiviFranchise\sf_activer();
+$v('activer : sf.allume_le gardé aux allumages suivants', $GLOBALS['REGL']['sf.allume_le'] === '2026-12-20T10:00:00+01:00' && $GLOBALS['REGL']['sf.actif'] === '1');
 $GLOBALS['REGL'] = $sauveR; $GLOBALS['CLES'] = $sauveC;
 // Le client du CRM : un refus (4xx) rend son corps et `_http` ; un 5xx = muet (null).
 unset($GLOBALS['SF_CRM_FAUX']);
@@ -1842,6 +1963,16 @@ SuiviFranchise\setting_put('actif', '0');
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
 $v('reprise annexes (éteint) : rafraîchie, rien ne double', $rf['deja'] === false && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 3
     && Db::row("SELECT data FROM for_sf_etape_fichiers WHERE nom = 'Guide.pdf'")['data'] === '%PDF-guide2');
+// premier allumage passé (sf.allume_le), éteint : les annexes retouchées au cockpit ne sont plus remplacées
+$GLOBALS['REGL']['sf.allume_le'] = '2026-12-20T10:00:00+01:00';
+Db::exec("UPDATE for_sf_etape_fichiers SET data = '%PDF-cockpit' WHERE nom = 'Guide.pdf'");
+Db::exec("UPDATE crm_stage_files SET data = '%PDF-guide3' WHERE name = 'Guide'");
+$avantF = Db::rows('SELECT id, etape_id, nom, mime, lang, data FROM for_sf_etape_fichiers ORDER BY id');
+$rf = SuiviFranchise\sf_reprise_fichiers(true);
+$v('reprise annexes après un premier allumage (éteint) : rien remplacé, le bilan le dit', $rf['deja'] === true && ($rf['allume_le'] ?? null) === '2026-12-20T10:00:00+01:00'
+    && Db::rows('SELECT id, etape_id, nom, mime, lang, data FROM for_sf_etape_fichiers ORDER BY id') === $avantF, json_encode($rf));
+unset($GLOBALS['REGL']['sf.allume_le']);
+Db::exec("UPDATE crm_stage_files SET data = '%PDF-guide2' WHERE name = 'Guide'");
 Db::exec("UPDATE for_sf_etapes SET nom = 'Formation bis' WHERE nom = 'Formation' AND actif = 1");
 $rf = SuiviFranchise\sf_reprise_fichiers(true);
 $v('reprise annexes : étape de nom différent ⇒ nommée, rien rattaché à la mauvaise étape', in_array('Plan NL', $rf['sansEtape'], true) && (int) Db::row('SELECT COUNT(*) n FROM for_sf_etape_fichiers')['n'] === 2);

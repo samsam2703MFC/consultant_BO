@@ -102,6 +102,8 @@ function sf_activer(): array
     if (\erpCle('sf_vapid_public') === '' || \erpCle('sf_vapid_private') === '') { $manque[] = 'vapid'; }
     if ($manque !== []) { return ['ok' => false, 'error' => 'conditions', 'manque' => $manque]; }
     setting_put('actif', '1');
+    // Le premier allumage, une fois pour toutes : une reprise rejouée ensuite (retour en arrière) n'écrase plus les dossiers.
+    if (setting('allume_le') === null) { setting_put('allume_le', date('c')); }
     audit_log('suivi_active', 'suivi', '', ['par' => 'sf_activer']);
     return ['ok' => true];
 }

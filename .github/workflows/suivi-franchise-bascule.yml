@@ -1,0 +1,68 @@
+name: Suivi franchisé — bascule (cockpit)
+
+# La bascule du Suivi franchisé, côté cockpit (plan 4, 16/12/2026 ; procédure : formation/docs/BASCULE-SUIVI-FRANCHISE.md).
+# Envoie formation/tools/suivi_franchise/bascule.php sur stdin au serveur et le lance dans le cockpit déployé.
+# À la main seulement (Actions › ce workflow › Run workflow), mode :
+#   etat                lecture seule : sf.actif, migration 008, la dernière reprise (bilan en nombres), les dossiers ;
+#   reprise-simulation  la reprise du CRM sans rien écrire ;
+#   reprise             la reprise du CRM (rejouée tant que sf.actif ≠ 1 : elle rafraîchit étapes, dates, formateurs) ;
+#   allumer             sf.actif = 1 (sf_activer), refusé tant que la reprise n'a jamais abouti sans erreur ;
+#   eteindre            sf.actif = 0 (retour en arrière : APRÈS « Revenir au CRM » dans le CRM).
+# Le journal n'a que des nombres et des états : jamais un nom ni une adresse.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "etat (lecture seule), reprise-simulation, reprise, allumer ou eteindre"
+        required: true
+        default: "etat"
+        type: choice
+        options: [etat, reprise-simulation, reprise, allumer, eteindre]
+
+concurrency:
+  group: suivi-franchise-bascule
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  bascule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Contrôler la syntaxe du script
+        run: php -l formation/tools/suivi_franchise/bascule.php
+
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 1 : refusé ou en erreur (dit dans le journal) ; sortie 2 : rien n'est fait.
+      - name: Bascule — ${{ github.event.inputs.mode }}
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          MODE: ${{ github.event.inputs.mode }}
+        run: |
+          case "${MODE}" in
+            etat|reprise-simulation|reprise|allumer|eteindre) ;;
+            *) echo "Mode inconnu : rien n'est fait."; exit 2 ;;
+          esac
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "cd '${TARGET_DIR}' && timeout 600 php -- '${MODE}'" < formation/tools/suivi_franchise/bascule.php

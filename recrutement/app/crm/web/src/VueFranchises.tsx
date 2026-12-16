@@ -16,7 +16,7 @@
  * app installée ou PIN pas envoyé) et ses tâches proches — en retard, puis les 14
  * prochains jours — à cocher d'ici (la même coche que l'écran Countdown et l'app).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { lireCountdowns, lireLegalSuivi, majCdnPoint, type CdnProjetLigne, type CdnResp, type DocTemplate, type LegalSuivi } from './api'
 import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
 import { BadgeEtape } from './VueCandidats'
@@ -52,7 +52,11 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, dossier, couvert, onFiche, pack = false, onPack, packContenu }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, dossier, couvert, onFiche, pack = false, onPack, packContenu, basculeSuivi: suiviSu = false }: {
+  /** Suivi franchisé basculé (plan 4) : « Countdown et tâches » et « Pack et examen » vivent au cockpit ; la colonne Countdown
+   *  dit si le dossier y est passé ; l'assistant s'arrête à la Signature. null = pas encore su (réglages en lecture) :
+   *  rien n'est lu au countdown en attendant. */
+  basculeSuivi?: boolean | null
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -88,9 +92,20 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   const [cdns, setCdns] = useState<CdnProjetLigne[] | null>(null)
   const [relire, setRelire] = useState(0)
   useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev, relire])
-  useEffect(() => { void lireCountdowns().then((r) => { setCdns(r.d?.projets ?? []); if (!r.d) setErreur((e) => e || r.erreur) }) }, [rev, relire])
+  const basculeSuivi = suiviSu === true
+  // Éteint (ou réglages pas encore lus), les countdowns se lisent tout de suite, comme avant la bascule ; basculé, ils vivent
+  // au Suivi franchisé : pas lus, et un résultat déjà en route est ignoré.
+  const basculeRef = useRef(basculeSuivi)
+  basculeRef.current = basculeSuivi
+  useEffect(() => {
+    if (basculeSuivi) { setCdns([]); return }
+    void lireCountdowns().then((r) => { if (basculeRef.current) return; setCdns(r.d?.projets ?? []); if (!r.d) setErreur((e) => e || r.erreur) })
+  }, [rev, relire, basculeSuivi])
 
-  const [mode, setMode] = useState<Mode>(() => { try { return localStorage.getItem('atelierby.crm.franchisesVue') === 'countdown' ? 'countdown' : 'etapes' } catch { return 'etapes' } })
+  const [modeChoisi, setMode] = useState<Mode>(() => { try { return localStorage.getItem('atelierby.crm.franchisesVue') === 'countdown' ? 'countdown' : 'etapes' } catch { return 'etapes' } })
+  const mode: Mode = basculeSuivi ? 'etapes' : modeChoisi
+  // Basculé, la 6e colonne dit le passage au Suivi franchisé (le countdown vit au cockpit).
+  const colonnes: readonly string[] = basculeSuivi ? COLONNES.map((l) => (l === 'Countdown' ? 'Suivi' : l)) : COLONNES
   const choisirMode = (m: Mode) => { setMode(m); try { localStorage.setItem('atelierby.crm.franchisesVue', m) } catch { /* poste sans stockage */ } }
   const [perimetre, setPerimetre] = useState<Perimetre>('encours')
   const [palier, setPalier] = useState<string | null>(null)
@@ -161,8 +176,10 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       // 5. Signé
       cels.push(estSigne ? { k: 'f', txt: signe ? jm(signe) : '✓', tip: signe ? `Signé le ${court(signe)}` : 'Parcours abouti' }
         : contrat && !c.closed ? { k: 'c', txt: 'à signer', sous: dsContrat.length ? `DocuSign ${jm(jour(dsContrat[dsContrat.length - 1].le))}` : undefined } : { k: '', txt: '' })
-      // 6. Countdown (date d'ouverture, accès à l'app envoyé)
-      cels.push(cdn ? (!cdn.ouverture ? { k: 'a', txt: 'Ouverture', sous: 'à dater', tip: 'Countdown créé, date d’ouverture à poser' }
+      // 6. Countdown (date d'ouverture, accès à l'app envoyé) — basculé : passé au Suivi franchisé du cockpit, ou pas encore.
+      if (basculeSuivi) cels.push(c.suiviFranchiseLe ? { k: 'f', txt: jm(jour(c.suiviFranchiseLe)) || '✓', sous: 'Suivi', tip: 'Passé au Suivi franchisé (cockpit) : countdown, application et ouverture s’y suivent' }
+        : estSigne && !ouvert ? { k: 'c', txt: 'à envoyer', sous: 'Suivi', tip: 'Contrat signé : à envoyer au Suivi franchisé (fiche → « Envoyer au Suivi franchisé »)' } : { k: '', txt: '' })
+      else cels.push(cdn ? (!cdn.ouverture ? { k: 'a', txt: 'Ouverture', sous: 'à dater', tip: 'Countdown créé, date d’ouverture à poser' }
         : !cdn.accesEnvoye ? { k: 'a', txt: 'PIN', sous: 'pas envoyé', tip: 'L’accès à l’app (adresse et code PIN) n’a pas encore été envoyé au franchisé' }
         : { k: 'f', txt: jm(jour(cdn.creeLe)) || '✓', sous: cdn.appareils ? `app · ${cdn.appareils}` : 'PIN envoyé', tip: `Accès envoyé le ${court(jour(cdn.accesEnvoye))}` })
         : estSigne && !ouvert ? { k: 'c', txt: 'à créer' } : { k: '', txt: '' })
@@ -181,8 +198,10 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         case 2: action = 'Délai légal en cours'; quand = fin ? `signature possible le ${jm(fin)} · J-${ecart(auj, fin)}` : 'date de remise à enregistrer'; break
         case 3: action = contrat ? 'Générer la convention de prêt et le pacte' : `Générer le contrat${pret ? ' + prêt' : ''}`; quand = fin ? `signature possible depuis le ${jm(fin)}` : ''; break
         case 4: action = 'Faire signer le contrat'; quand = dsContrat.length ? `signé (DocuSign) déposé le ${jm(jour(dsContrat[dsContrat.length - 1].le))}` : contrat ? `contrat généré le ${jm(contrat)}` : ''; break
-        case 5: action = !cdn ? 'Créer le countdown' : !cdn.ouverture ? 'Poser la date d’ouverture' : 'Envoyer l’accès à l’app (PIN)'; quand = !cdn ? (signe ? `signé le ${jm(signe)}` : '') : cdn.ouverture ? `ouverture le ${jm(ouv)}` : `countdown créé le ${jm(jour(cdn.creeLe))}`; break
-        case 6: action = cdn && cdn.retard > 0 ? `${cdn.retard} point${cdn.retard > 1 ? 's' : ''} du countdown en retard` : cdn?.prochain ? cdn.prochain.titre : 'Ouverture à venir'
+        case 5: if (basculeSuivi) { action = 'Envoyer au Suivi franchisé'; quand = signe ? `signé le ${jm(signe)}` : ''; break }
+          action = !cdn ? 'Créer le countdown' : !cdn.ouverture ? 'Poser la date d’ouverture' : 'Envoyer l’accès à l’app (PIN)'; quand = !cdn ? (signe ? `signé le ${jm(signe)}` : '') : cdn.ouverture ? `ouverture le ${jm(ouv)}` : `countdown créé le ${jm(jour(cdn.creeLe))}`; break
+        case 6: if (basculeSuivi) { action = 'Dans le Suivi franchisé'; quand = ''; break }
+          action = cdn && cdn.retard > 0 ? `${cdn.retard} point${cdn.retard > 1 ? 's' : ''} du countdown en retard` : cdn?.prochain ? cdn.prochain.titre : 'Ouverture à venir'
           quand = cdn?.prochain && !(cdn.retard > 0) ? `le ${jm(jour(cdn.prochain.date))}` : ouv ? `ouverture le ${jm(ouv)} · J-${ecart(auj, ouv)}` : ''; break
         default: action = 'Boutique ouverte'; quand = ouv ? `depuis le ${court(ouv)}` : ''
       }
@@ -190,7 +209,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       out.push({ c, idx, i, cels, prochain: prochain < 0 ? 7 : prochain, action, quand, ouvert, arrete, cdn, pret, dsAttente, fin })
     })
     return out.sort((a, b) => a.prochain - b.prochain || a.c.name.localeCompare(b.c.name, 'fr'))
-  }, [candidates, suivi, cdns, stages, dipIdx, sigIdx, N, nbAnnexes])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [candidates, suivi, cdns, stages, dipIdx, sigIdx, N, nbAnnexes, basculeSuivi])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const dansPerimetre = (l: Ligne, p: Perimetre) => p === 'tous' ? true : p === 'ouverts' ? l.ouvert : !l.ouvert && !l.arrete
   const t = sansAccent(cherche.trim())
@@ -209,8 +228,8 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
     { k: 'dip', l: 'DIP à générer ou remettre', ps: [0, 1], detail: (ls) => { const n = ls.filter((x) => x.dsAttente).length; return n ? `dont ${n} DocuSign en attente` : '' } },
     { k: 'delai', l: 'Délai légal en cours', ps: [2], detail: (ls) => { const d = ls.map((x) => x.fin).filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime())[0]; return d ? `prochaine signature le ${jm(d)}` : '' } },
     { k: 'contrat', l: 'Contrats à générer ou signer', ps: [3, 4], detail: (ls) => { const n = ls.filter((x) => x.pret).length; return n ? `${n} avec prêt de la marque` : '' } },
-    { k: 'cdn', l: 'Countdown à lancer', ps: [5], detail: (ls) => { const n = ls.filter((x) => x.cdn && x.cdn.ouverture && !x.cdn.accesEnvoye).length; return n ? `${n} PIN pas envoyé` : '' } },
-    { k: 'ouv', l: 'Ouvertures à venir', ps: [6], detail: (ls) => { const d = ls.map((x) => jour(x.cdn?.ouverture)).filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime())[0]; return d ? `la prochaine le ${jm(d)}` : '' } },
+    { k: 'cdn', l: basculeSuivi ? 'À envoyer au Suivi franchisé' : 'Countdown à lancer', ps: [5], detail: (ls) => { const n = ls.filter((x) => x.cdn && x.cdn.ouverture && !x.cdn.accesEnvoye).length; return n ? `${n} PIN pas envoyé` : '' } },
+    { k: 'ouv', l: basculeSuivi ? 'Dans le Suivi franchisé' : 'Ouvertures à venir', ps: [6], detail: (ls) => { const d = ls.map((x) => jour(x.cdn?.ouverture)).filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime())[0]; return d ? `la prochaine le ${jm(d)}` : '' } },
   ]
   const palierActif = PALIERS.find((p) => p.k === palier) ?? null
   const vues = palierActif ? prochaines(palierActif.ps) : base
@@ -241,7 +260,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400, flex: '1 1 auto' }} title="Chaque candidat franchisé, du DIP à l’ouverture de sa boutique">Candidats franchisés</h1>
-        <div role="group" aria-label="Afficher" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
+        {!basculeSuivi && <div role="group" aria-label="Afficher" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
           {([['etapes', 'Étapes du dossier'], ['countdown', 'Countdown et tâches']] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={!pack && mode === k} onClick={() => { choisirMode(k); if (pack) onPack?.(false) }}
               style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: !pack && mode === k ? '#fff' : 'transparent', fontWeight: 400, color: '#1C1A17' }}>{l}</button>
@@ -249,7 +268,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
           {onPack && <button type="button" aria-pressed={pack} onClick={() => onPack(true)}
             title="Par dossier : qui fait quoi après le DIP et le contrat, pack de signature, formateurs, équipe — puis examen et renouvellements"
             style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: pack ? '#fff' : 'transparent', fontWeight: 400, color: '#1C1A17' }}>Pack et examen</button>}
-        </div>
+        </div>}
         <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher…" title="Un nom, un lieu" aria-label="Rechercher un candidat franchisé"
           style={{ width: 230, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
         <button type="button" onClick={() => setAssistant('')} style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 400, fontFamily: 'inherit', cursor: 'pointer', background: ACCENT, color: '#fff' }}
@@ -278,7 +297,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
           <div className="crm-fr-tete" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 400, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
             <span style={{ flex: '1 1 180px', minWidth: 0 }}>Candidat franchisé · lieu</span>
             <span style={{ width: 44, flex: '0 0 auto' }}>Étape</span>
-            {COLONNES.map((l, n) => <span key={l} style={{ ...COL, whiteSpace: 'nowrap', letterSpacing: '.03em' }}>{n + 1} · {l}</span>)}
+            {colonnes.map((l, n) => <span key={l} style={{ ...COL, whiteSpace: 'nowrap', letterSpacing: '.03em' }}>{n + 1} · {l}</span>)}
             <span style={{ flex: '1 1 200px', minWidth: 0 }}>Prochaine action</span>
             {onArreter && <span style={COLA} />}
             <span style={COLF} />
@@ -298,7 +317,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
                 </span>
               </span>
               <BadgeEtape i={l.i} N={N} phases={phases} gris={l.arrete} />
-              {l.cels.map((x, n) => <Case key={n} x={x} libelle={COLONNES[n]} />)}
+              {l.cels.map((x, n) => <Case key={n} x={x} libelle={colonnes[n]} />)}
               <span className="crm-fr-action" style={{ flex: '1 1 200px', minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 400, color: l.arrete ? MUT : '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={l.action}>{l.action}</span>
                 {l.quand && <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.quand}</span>}
@@ -403,7 +422,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant} onCandidat={setAssistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash} onConditions={onConditions}
-          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip} fiche={dossier} couvert={couvert} onFiche={onFiche} phases={phases}
+          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip} fiche={dossier} couvert={couvert} onFiche={onFiche} phases={phases} basculeSuivi={suiviSu}
           onAvenant={(nom) => {
             const docs = suivi?.docs[nom] ?? {}
             const c = candidates.find((x) => x.name === nom)

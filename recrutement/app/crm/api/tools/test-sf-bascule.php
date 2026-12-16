@@ -298,7 +298,9 @@ ok('retour au CRM sans être administrateur : 403', $c === 403 && count($audits(
 $r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_encode($r));
 
 $pdo = new PDO("sqlite:$sqlite");
-$pdo->exec("INSERT INTO crm_candidates (id, name, suivi_franchise_le) VALUES (8, 'Id Illisible', '2026-12-15 10:00:00'), (9, 'Id Nul', '2026-12-15 10:00:00')");
+// Les colonnes que lit la pastille (`signe`, sf_signe_le) — après le cas « rattrapage qui lève », qui en a besoin absentes.
+foreach (['stage_idx INTEGER NOT NULL DEFAULT 0', 'stage_dates TEXT NULL', 'closed INTEGER NOT NULL DEFAULT 0'] as $col) $pdo->exec("ALTER TABLE crm_candidates ADD COLUMN $col");
+$pdo->exec("INSERT INTO crm_candidates (id, name, suivi_franchise_le) VALUES (8, 'Id Illisible', '2026-12-15 10:00:00'), (9, 'Id Nul', '2026-12-15 10:00:00'), (10, 'Marqué Sans Dossier', '2026-12-15 10:00:00')");
 $pdo = null;
 // La réponse du vrai cockpit (sf_dossier_lire) : id, etape, etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien.
 $dossier6 = ['id' => 42, 'etape' => 2, 'etapeNom' => 'Bail', 'etapeIdx' => 1, 'total' => 4, 'ouverture' => '2027-03-01', 'joursRestants' => 75, 'statut' => 'ouvert', 'lien' => 'https://crm.test/app/#pin=123456'];
@@ -327,6 +329,44 @@ ok('lien, le cockpit ne donne pas le n° du dossier : la page des dossiers', $c 
 $r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglages, json_encode($r));
 [$c, $j] = http('GET', "$api/suivi-franchise/lien?cand=6");
 ok('lien, cockpit injoignable : la page des dossiers', $c === 200 && !str_contains((string) ($j['url'] ?? ''), '#'), "$c " . json_encode($j));
+// La pastille de la fiche (GET /suivi-franchise/dossier?cand=) : le dossier au cockpit, gardé 60 s ; éteint, rien demandé.
+$r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_encode($r));
+foreach ([5, 6, 7, 10] as $n) @unlink(sys_get_temp_dir() . '/atelierby-sf-dossier-' . substr(sha1(realpath(__DIR__ . '/../lib') . '|' . $n), 0, 24) . '.json');   // un passage précédent
+$avant = count(recues());
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
+ok('dossier, éteint : {passe: false}, rien demandé au cockpit', $c === 200 && $j === ['passe' => false] && count(recues()) === $avant, "$c " . json_encode($j));
+$r = $reg(); $r['sf_apps_cockpit'] = '1'; file_put_contents($reglages, json_encode($r));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=abc");
+ok('dossier, cand illisible : 422', $c === 422, "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
+ok('dossier basculé : l’étape, le total, l’ouverture et J-n du cockpit', $c === 200 && $j === ['passe' => true, 'id' => 42, 'etape' => 2, 'etapeNom' => 'Bail', 'total' => 4,
+    'ouverture' => '2027-03-01', 'joursRestants' => 75, 'statut' => 'ouvert'], "$c " . json_encode($j));
+ok('dossier : jamais le lien de l’application (PIN) dans la réponse', !isset($j['lien']));
+$avant = count(recues());
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=5");
+ok('dossier, fiche pas marquée : {passe: false, signe}, rien demandé au cockpit', $c === 200 && $j === ['passe' => false, 'signe' => false] && count(recues()) === $avant, "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=10");
+ok('dossier, fiche marquée que le cockpit n’a pas (404) : {passe: false, signe}', $c === 200 && $j === ['passe' => false, 'signe' => false] && count(recues()) === $avant + 1, "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=99");
+ok('dossier, fiche inconnue : 404', $c === 404 && ($j['error'] ?? '') === 'introuvable', "$c " . json_encode($j));
+$r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglages, json_encode($r));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
+ok('dossier, cockpit muet dans les 60 s : la réponse gardée', $c === 200 && ($j['etapeNom'] ?? '') === 'Bail', "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=7");
+ok('dossier, cockpit muet et rien de gardé : 502 suivi_franchise_injoignable', $c === 502 && ($j['error'] ?? '') === 'suivi_franchise_injoignable', "$c " . json_encode($j));
+$r = $reg(); $r['sf_apps_cockpit'] = '0'; file_put_contents($reglages, json_encode($r));
+
+// Ce que PHP voit de la requête (le contrôle d'avant la bascule) : https, l'adresse du client, un X-Forwarded-For.
+$avant = count(recues());
+[$c, $j] = http('GET', "$api/suivi-franchise/diag");
+ok('GET diag sans être administrateur : 403', $c === 403 && ($j['error'] ?? '') === 'forbidden', "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/diag", $admin);
+ok('GET diag (administrateur) : https faux, adresse vue, pas de proxy', $c === 200 && $j === ['https' => false, 'remoteAddr' => '127.0.0.1', 'proxy' => false], "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/diag", array_merge($admin, ['X-Forwarded-For: 203.0.113.9']));
+ok('GET diag, X-Forwarded-For reçu : proxy vrai, l’adresse reste celle de PHP', $c === 200 && $j === ['https' => false, 'remoteAddr' => '127.0.0.1', 'proxy' => true], "$c " . json_encode($j));
+ok('GET diag : rien demandé au cockpit', count(recues()) === $avant);
+ok('GET diag : seulement en GET', http('POST', "$api/suivi-franchise/diag", $admin, [])[0] === 404);
+
 [$c, $j] = http('GET', "$api/suivi-franchise/inconnue");
 ok('route inconnue : pas pour sf_suivi_route', $c === 404 && ($j['error'] ?? '') === 'not_found', "$c " . json_encode($j));
 ok('sf_suivi_route : hors de /suivi-franchise/, null', sf_suivi_route('GET', '/settings', [], [], []) === null);
@@ -408,6 +448,15 @@ $dates33 = fn (): array => json_decode((string) $DB->query('SELECT stage_dates F
 ok('éteint, avec valider : rien n’est posé', ($r['erreur'] ?? '') === 'eteint' && !isset($dates33()['2']), json_encode($dates33()));
 
 $REGLAGES['sf_apps_cockpit'] = '1';
+// La pastille d'une fiche pas encore passée : `signe` = la règle du passage (date de Signature, étape au-delà, pièce
+// DocuSign) — la fiche propose alors « Envoyer au Suivi franchisé » ; rien n'est demandé au cockpit.
+$avantN = count(recues());
+$sg = fn (int $id) => sf_dossier_pastille($id);
+ok('pastille, étape au-delà de Signature : signe vrai', $sg(21) === ['passe' => false, 'signe' => true], json_encode($sg(21)));
+ok('pastille, contrat signé (DocuSign) déposé, étape avant : signe vrai', $sg(23) === ['passe' => false, 'signe' => true], json_encode($sg(23)));
+ok('pastille, à la Signature sans date ni pièce : signe faux', $sg(24) === ['passe' => false, 'signe' => false], json_encode($sg(24)));
+ok('pastille, dossier arrêté : signe faux', $sg(25) === ['passe' => false, 'signe' => false], json_encode($sg(25)));
+ok('pastille, fiche pas marquée : rien demandé au cockpit', count(recues()) === $avantN);
 $rev0 = $rev();
 $r = sf_passer(21, 'Pierre Test');
 $p = $passages();
@@ -440,6 +489,12 @@ ok('contrat signé (DocuSign) déposé : passé, signeLe = date de la pièce', (
 $r = sf_passer(27, 'Pierre Test');
 $c27 = $passages()[27][0] ?? [];
 ok('dossier d’avant (étape passée, aucune date) : signeLe = aujourd’hui', ($r['ok'] ?? null) === true && ($c27['signeLe'] ?? '') === date('Y-m-d') && ($c27['lang'] ?? '') === 'en', json_encode([$r, $c27]));
+ok('note : la date de signature citée quand elle vient de la fiche (Signature validée)', str_contains((string) ($notes('Anne Valide')[0]['body'] ?? ''), 'contrat signé le 10/12/2026'),
+   json_encode($notes('Anne Valide'), JSON_UNESCAPED_UNICODE));
+ok('note : la date de signature citée quand elle vient de la pièce DocuSign', str_contains((string) ($notes('Chloé Pièce')[0]['body'] ?? ''), 'contrat signé le 14/12/2026'),
+   json_encode($notes('Chloé Pièce'), JSON_UNESCAPED_UNICODE));
+ok('note : dossier d’avant (date par défaut) — « Passé au Suivi franchisé », sans date de signature', ($notes('Ancien Dossier')[0]['subject'] ?? '') === 'Passé au Suivi franchisé'
+   && !str_contains((string) ($notes('Ancien Dossier')[0]['body'] ?? ''), 'contrat signé'), json_encode($notes('Ancien Dossier'), JSON_UNESCAPED_UNICODE));
 
 $avantN = count(recues());
 $r = sf_passer(33, 'Pierre Test');
@@ -596,6 +651,51 @@ ok('route éteinte : 409 « eteint », aucune requête', $c === 409 && ($j['erre
 arreter($crm2);
 $jl = (string) @file_get_contents("$dossier/journal-crm.log");
 ok('journal : « POST dossiers → 200 », sans nom ni e-mail', str_contains($jl, 'crm sf-cockpit: POST dossiers → 200') && !str_contains($jl, 'Anne') && !str_contains($jl, '@test.be'), $jl);
+echo "Arrêter / Rouvrir une fiche passée (POST /suivi-franchise/statut)\n";
+/** Les PUT dossiers/{n} reçus par le faux cockpit depuis $depuis : [chemin, corps décodé]. */
+$puts = fn (int $depuis): array => array_values(array_map(fn ($x) => [preg_replace('#^.*/integration/#', '', (string) $x['uri']), json_decode((string) $x['corps'], true)],
+    array_filter(array_slice(recues(), $depuis), fn ($x) => ($x['methode'] ?? '') === 'PUT')));
+$maj_etat(['existants' => ['21']]);
+$REGLAGES['sf_apps_cockpit'] = '0';
+$n = count(recues());
+$r = sf_statut_fiche(21, 'arrete', 'Projet abandonné', 'Pierre Test');
+ok('statut éteint : rien demandé, le CRM arrête comme avant', $r === ['ok' => true, 'cockpit' => false] && count(recues()) === $n, json_encode($r));
+$REGLAGES['sf_apps_cockpit'] = '1';
+$r = sf_statut_fiche(24, 'arrete', 'Projet abandonné', 'Pierre Test');
+ok('statut basculé, fiche pas passée : rien demandé', $r === ['ok' => true, 'cockpit' => false] && count(recues()) === $n, json_encode($r));
+$r = sf_statut_fiche(21, 'gele', 'x', 'Pierre Test');
+ok('statut inconnu : 422, rien demandé', ($r['_code'] ?? 0) === 422 && ($r['error'] ?? '') === 'statut' && count(recues()) === $n, json_encode($r));
+$r = sf_statut_fiche(21, 'arrete', '  ', 'Pierre Test');
+ok('arrêt sans motif : 422, rien demandé', ($r['_code'] ?? 0) === 422 && ($r['error'] ?? '') === 'motif' && count(recues()) === $n, json_encode($r));
+$r = sf_statut_fiche(21, 'arrete', 'Projet abandonné', 'Pierre Test');
+ok('arrêt d’une fiche passée : PUT dossiers/21 {statut, motif, par}, ok', $r === ['ok' => true, 'cockpit' => true]
+   && $puts($n) === [['dossiers/21', ['statut' => 'arrete', 'motif' => 'Projet abandonné', 'par' => 'Pierre Test']]], json_encode([$r, $puts($n)], JSON_UNESCAPED_UNICODE));
+$n = count(recues());
+$r = sf_statut_fiche(21, 'ouvert', '', 'Pierre Test');
+ok('réouverture : PUT dossiers/21 {statut: ouvert}', $r === ['ok' => true, 'cockpit' => true] && ($puts($n)[0][1]['statut'] ?? '') === 'ouvert', json_encode([$r, $puts($n)]));
+$maj_etat(['existants' => []]);
+$r = sf_statut_fiche(21, 'arrete', 'Projet abandonné', 'Pierre Test');
+ok('cockpit 404 (pas de dossier) : on continue', $r === ['ok' => true, 'cockpit' => false], json_encode($r));
+$maj_etat(['existants' => ['21'], 'refusDemande' => ['21' => [409, 'abouti']]]);
+$r = sf_statut_fiche(21, 'arrete', 'Projet abandonné', 'Pierre Test');
+ok('cockpit 409 abouti : refusé, le message le dit', ($r['ok'] ?? null) === false && ($r['_code'] ?? 0) === 409 && ($r['error'] ?? '') === 'suivi_franchise_injoignable'
+   && str_contains((string) ($r['message'] ?? ''), 'clôturé'), json_encode($r, JSON_UNESCAPED_UNICODE));
+$e = json_decode((string) file_get_contents($etat), true); unset($e['refusDemande']); poser_etat($e);
+base($mort);
+$r = sf_statut_fiche(21, 'arrete', 'Projet abandonné', 'Pierre Test');
+ok('cockpit arrêté : refusé (409), « rien n’a été changé »', ($r['ok'] ?? null) === false && ($r['_code'] ?? 0) === 409 && ($r['error'] ?? '') === 'suivi_franchise_injoignable'
+   && str_contains((string) ($r['message'] ?? ''), 'ne répond pas') && str_contains((string) ($r['message'] ?? ''), 'rien n’a été changé'), json_encode($r, JSON_UNESCAPED_UNICODE));
+base($base);
+$r = sf_suivi_route('POST', '/suivi-franchise/statut', ['name' => 'Lucie Route', 'role' => 'consultant'], [], ['cand' => 21, 'statut' => 'arrete', 'motif' => 'Autre lieu']);
+$n2 = $puts(max(0, count(recues()) - 1));
+ok('route POST /suivi-franchise/statut : au nom du compte connecté', ($r['ok'] ?? null) === true && ($n2[0][1]['par'] ?? '') === 'Lucie Route' && ($n2[0][1]['motif'] ?? '') === 'Autre lieu',
+   json_encode([$r, $n2], JSON_UNESCAPED_UNICODE));
+$r = sf_suivi_route('POST', '/suivi-franchise/statut', ['name' => 'Lucie Route'], [], ['cand' => 'x', 'statut' => 'arrete', 'motif' => 'a']);
+ok('route : cand illisible → 422', ($r['_code'] ?? 0) === 422);
+$r = sf_suivi_route('POST', '/suivi-franchise/statut', ['name' => 'Lucie Route'], [], ['cand' => 9999, 'statut' => 'arrete', 'motif' => 'a']);
+ok('route : fiche inconnue → 404', ($r['_code'] ?? 0) === 404, json_encode($r));
+$maj_etat(['existants' => []]);
+
 echo "Lire chez le cockpit\n";
 /** Les tables présentes dans crm_test. */
 $tables = fn (string $like): array => $DB->query("SHOW TABLES LIKE '$like'")->fetchAll(PDO::FETCH_COLUMN);
@@ -821,13 +921,13 @@ ok('effacement basculé, simulation : rien demandé au cockpit', $demandes($n) =
 $r = $appel('candidat_effacement', ['eva@test.be', '', true], $base);
 ok('effacement basculé, cockpit 200 : appliqué', ($r['ok'] ?? null) === true && ($r['applique'] ?? null) === true, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('effacement basculé, cockpit 200 : la fiche part', $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 61') === 0);
-ok('effacement basculé : une requête DELETE dossiers/61 ?nom= reçue', $demandes($n) === ['DELETE dossiers/61 nom=Éva Effacée'], json_encode($demandes($n)));
+ok('effacement basculé : une requête DELETE dossiers/61 ?nom=&rgpd=1 reçue', $demandes($n) === ['DELETE dossiers/61 nom=Éva Effacée&rgpd=1'], json_encode($demandes($n)));
 ok('effacement basculé : le CRM ne touche plus au countdown ni à la formation', $existe("SELECT COUNT(*) FROM crm_cdn_projets WHERE prospect = 'Éva Effacée'") === 1
    && $existe("SELECT COUNT(*) FROM crm_fmt_suivis WHERE prospect = 'Éva Effacée'") === 1);
 $n = count(recues());
 $r = $appel('candidat_effacement', ['fred@test.be', '', true], $base);
 ok('effacement basculé, cockpit 404 (pas de dossier) : la fiche part', ($r['applique'] ?? null) === true && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 62') === 0
-   && $demandes($n) === ['DELETE dossiers/62 nom=Fred Sans Dossier'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
+   && $demandes($n) === ['DELETE dossiers/62 nom=Fred Sans Dossier&rgpd=1'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
 $r = $appel('candidat_effacement', ['gina@test.be', '', true], $mort);
 ok('effacement basculé, cockpit arrêté : refusé, suivi_franchise_injoignable', ($r['ok'] ?? null) === false && ($r['error'] ?? '') === 'suivi_franchise_injoignable'
    && ($r['applique'] ?? null) === false && str_contains((string) ($r['message'] ?? ''), 'Suivi franchisé'), json_encode($r, JSON_UNESCAPED_UNICODE));
@@ -847,7 +947,7 @@ ok('effacement basculé, fiche sans la marque, simulation : « …, s’il exist
    json_encode($r['efface'] ?? [], JSON_UNESCAPED_UNICODE));
 $r = $appel('candidat_effacement', ['mila@test.be', '', true], $base);
 ok('effacement basculé, fiche sans la marque, cockpit 200 : DELETE dossiers/69 reçu, la fiche part', ($r['applique'] ?? null) === true
-   && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 69') === 0 && $demandes($n) === ['DELETE dossiers/69 nom=Mila Sans Marque'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
+   && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 69') === 0 && $demandes($n) === ['DELETE dossiers/69 nom=Mila Sans Marque&rgpd=1'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
 // Une fiche PAS signée avec un suivi de formation ajouté à la main (rangé par son nom au cockpit) : l'effacement RGPD
 // demande toujours, avec ?nom= — le cockpit efface ce qu'il range sous ce nom.
 $n = count(recues());
@@ -857,7 +957,7 @@ $r = $appel('candidat_effacement', ['olga@test.be', '', true], $mort);
 ok('effacement basculé, fiche pas signée, cockpit arrêté : refusé, la fiche reste', ($r['error'] ?? '') === 'suivi_franchise_injoignable' && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 71') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 $r = $appel('candidat_effacement', ['olga@test.be', '', true], $base);
 ok('effacement basculé, fiche pas signée avec une formation : DELETE dossiers/71 ?nom=, effacée en entier (cockpit et CRM)', ($r['applique'] ?? null) === true
-   && $demandes($n) === ['DELETE dossiers/71 nom=Olga Formation'] && in_array('Olga Formation', json_decode((string) file_get_contents($etat), true)['effacesParNom'] ?? [], true)
+   && $demandes($n) === ['DELETE dossiers/71 nom=Olga Formation&rgpd=1'] && in_array('Olga Formation', json_decode((string) file_get_contents($etat), true)['effacesParNom'] ?? [], true)
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 71') === 0, json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
 $r = $appel('candidat_effacement', ['paul@test.be', '', true], $base);
 ok('effacement basculé, nom porté par le dossier d’une autre fiche au cockpit : 409, rien d’effacé', ($r['error'] ?? '') === 'suivi_franchise_injoignable'
@@ -883,9 +983,13 @@ ok('remise au DIP basculée, simulation : le dossier du cockpit listé, rien dem
 $r = $appel('candidat_remise_dip', ['Gina Muette', true, true], $mort);
 ok('remise au DIP basculée, cockpit arrêté : 409 suivi_franchise_injoignable, rien de changé', ($r['error'] ?? '') === 'suivi_franchise_injoignable' && ($r['ok'] ?? null) === false
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 63 AND suivi_franchise_le IS NOT NULL') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+$revRemise = (int) $DB->query("SELECT svalue FROM crm_settings WHERE skey = 'state_rev'")->fetchColumn();
 $r = $appel('candidat_remise_dip', ['Iris Remise', true, true], $base);
 ok('remise au DIP basculée, cockpit 200 : appliquée, suivi_franchise_le vidé', ($r['applique'] ?? null) === true && ($r['ok'] ?? null) === true
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 65 AND suivi_franchise_le IS NULL') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
+$revApres = (int) $DB->query("SELECT svalue FROM crm_settings WHERE skey = 'state_rev'")->fetchColumn();
+ok('remise au DIP basculée : state_rev + 1 dans la transaction, la révision rendue (un autre onglet ne réécrit pas l’ancienne étape)',
+   $revApres === $revRemise + 1 && ($r['rev'] ?? null) === $revApres, $revRemise . ' → ' . $revApres . ' · ' . json_encode($r['rev'] ?? null));
 ok('remise au DIP basculée : DELETE dossiers/65, countdown du CRM pas touché', $demandes($n) === ['DELETE dossiers/65'] && $existe("SELECT COUNT(*) FROM crm_cdn_projets WHERE prospect = 'Iris Remise'") === 1, json_encode($demandes($n)));
 $i = $DB->query('SELECT stage_idx, stage_dates, jalons_etat FROM crm_candidates WHERE id = 65')->fetch();
 ok('remise au DIP basculée : étape ramenée au DIP, dates et cases des étapes suivantes retirées, côté serveur', (int) $i['stage_idx'] === 1
@@ -925,6 +1029,15 @@ $r = $appel('candidat_renommer', ['Karim Bis', 'Karim Ter', 'Karim', 'Ter'], $ba
 ok('renommage basculé d’une fiche signée sans la marque, cockpit 404 : PUT demandé, renommée', ($r['ok'] ?? null) === true && $existe("SELECT COUNT(*) FROM crm_candidates WHERE id = 67 AND name = 'Karim Ter'") === 1
    && $demandes($n) === ['PUT dossiers/67 {"nom":"Karim Ter"}'], json_encode([$r, $demandes($n)], JSON_UNESCAPED_UNICODE));
 
+// Le chemin inverse : le cockpit arrête un dossier (POST dossier-statut, lib/suivi_franchise.php) — la fiche se ferme au CRM,
+// et rien ne repart au cockpit (pas de boucle).
+$DB->exec("INSERT INTO crm_candidates (id, name, email, stage_idx, suivi_franchise_le) VALUES (74, 'Noé Retour', 'noe@test.be', 2, '2026-12-15 10:00:00')");
+$n = count(recues());
+$r = $appel('sf_dossier_statut', [['cand' => 74, 'statut' => 'arrete', 'motif' => 'Arrêté au cockpit', 'par' => 'Siège']], $base);
+ok('dossier-statut (cockpit → CRM) basculé : la fiche est fermée, aucune requête au cockpit', ($r['ok'] ?? null) === true && ($r['change'] ?? null) === true
+   && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 74 AND closed = 1') === 1 && count(recues()) === $n, json_encode([$r, array_slice(recues(), $n)], JSON_UNESCAPED_UNICODE));
+$DB->exec('DELETE FROM crm_candidates WHERE id = 74');
+
 // La fiche ne se relit pas (colonne lue par sf_fiches_a_demander absente) : refusé, jamais le cockpit passé en silence.
 $DB->exec('ALTER TABLE crm_candidates DROP COLUMN stage_dates');
 $n = count(recues());
@@ -941,9 +1054,19 @@ $n = count(recues());
 $r = $appel('candidat_effacement', ['lea@test.be', '', false], $base);
 ok('éteint, simulation : pas de dossier du cockpit, le countdown du CRM listé comme avant', !isset($r['efface'][SF_DOSSIER_COCKPIT])
    && ($r['efface']["Countdown d'ouverture et code PIN de l'app"] ?? 0) === 1, json_encode($r['efface'] ?? [], JSON_UNESCAPED_UNICODE));
+ok('éteint, simulation : rien demandé au cockpit', $demandes($n) === [], json_encode($demandes($n)));
 $r = $appel('candidat_effacement', ['lea@test.be', '', true], $base);
 ok('éteint : effacement comme avant (fiche, countdown et formation du CRM partent)', ($r['applique'] ?? null) === true && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 68') === 0
    && $existe("SELECT COUNT(*) FROM crm_cdn_projets WHERE prospect = 'Léa Éteint'") === 0 && $existe("SELECT COUNT(*) FROM crm_fmt_suivis WHERE prospect = 'Léa Éteint'") === 0, json_encode($r, JSON_UNESCAPED_UNICODE));
+ok('éteint, cockpit 200 : l’effacement RGPD demande aussi au cockpit (DELETE ?nom=&rgpd=1)', $demandes($n) === ['DELETE dossiers/68 nom=Léa Éteint&rgpd=1'], json_encode($demandes($n)));
+ok('éteint, cockpit 200 : rien à faire à la main pour le cockpit', !preg_grep('/Suivi franchisé \(cockpit\)/u', $r['manuel'] ?? []), json_encode($r['manuel'] ?? [], JSON_UNESCAPED_UNICODE));
+$DB->exec("INSERT INTO crm_candidates (id, name, email, stage_idx) VALUES (73, 'Mona Muette', 'mona@test.be', 2)");
+$r = $appel('candidat_effacement', ['mona@test.be', '', true], $mort);
+ok('éteint, cockpit arrêté : la fiche est effacée au CRM quand même', ($r['applique'] ?? null) === true && ($r['ok'] ?? null) === true && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 73') === 0,
+   json_encode($r, JSON_UNESCAPED_UNICODE));
+ok('éteint, cockpit arrêté : « Dossier du Suivi franchisé (cockpit) » à faire à la main', (bool) preg_grep('/^Dossier du Suivi franchisé \(cockpit\)/u', $r['manuel'] ?? []),
+   json_encode($r['manuel'] ?? [], JSON_UNESCAPED_UNICODE));
+$n = count(recues());
 $r = $appel('candidat_remise_dip', ['Gina Muette', true, false], $base);
 ok('éteint, remise au DIP : pas de dossier du cockpit, le countdown du CRM lu comme avant', ($r['suiviFranchise'] ?? null) === false
    && ($r['countdown']['id'] ?? 0) > 0, json_encode($r, JSON_UNESCAPED_UNICODE));
@@ -953,8 +1076,41 @@ $r = $appel('candidat_recommencer', ['Gina Neuve', true], $mort);
 ok('éteint : recommencer comme avant, même cockpit arrêté (suivi_franchise_le gardé)', ($r['applique'] ?? null) === true
    && $existe('SELECT COUNT(*) FROM crm_candidates WHERE id = 63 AND suivi_franchise_le IS NOT NULL') === 1, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('éteint : aucune requête au cockpit', $demandes($n) === [], json_encode($demandes($n)));
+echo "Diagnostic de la bascule (tools/diag-sf-bascule.php, la vraie API en bibliothèque)\n";
+$diag = function (string $cockpit) use ($dbu, $dbp, $mm, $dossier): string {
+    $env = ['CRM_API_DIR' => realpath(__DIR__ . '/..'), 'DB_HOST' => getenv('SF_CRM_HOST') ?: '127.0.0.1', 'DB_PORT' => getenv('SF_CRM_PORT') ?: '3306',
+        'DB_NAME' => $mm[1] ?? 'crm_test', 'DB_USER' => $dbu, 'DB_PASS' => $dbp, 'COCKPIT_BASE' => $cockpit] + getenv();
+    $p = proc_open([PHP_BINARY, '-d', 'error_log=' . "$dossier/journal-diag.log", __DIR__ . '/diag-sf-bascule.php'],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $t, null, $env);
+    fclose($t[0]);
+    $sortie = (string) stream_get_contents($t[1]); stream_get_contents($t[2]);
+    fclose($t[1]); fclose($t[2]); proc_close($p);
+    return $sortie;
+};
+$DB->exec("REPLACE INTO crm_settings (skey, svalue) VALUES ('sf_apps_cockpit', '1')");
+poser_etat(['actif' => false, 'migration' => true]);
+$sortie = $diag($base);
+ok('diagnostic : six parties', preg_match_all('/^— \d\. /m', $sortie) === 6, $sortie);
+ok('diagnostic : adresse du cockpit lue, route du relais ok', str_contains($sortie, 'Adresse employée par le CRM : http par adresse IP (127.0.0.1)') && str_contains($sortie, 'Route du relais : ok'), $sortie);
+ok('diagnostic, cockpit éteint : état lu, app/projet 503 attendu', str_contains($sortie, 'sf.actif : non · migration 008 : faite')
+   && str_contains($sortie, 'Code 503 « suivi_franchise_eteint » — attendu tant que sf.actif ≠ 1'), $sortie);
+ok('diagnostic : l’interrupteur du CRM', str_contains($sortie, 'sf_apps_cockpit : 1 (basculé'), $sortie);
+ok('diagnostic : les fiches signées comptées', (bool) preg_match('/PAS encore passées : \d+/', $sortie) && str_contains($sortie, 'déjà passées (suivi_franchise_le) :'), $sortie);
+ok('diagnostic : les limites de PHP', str_contains($sortie, 'post_max_size=') && str_contains($sortie, 'max_execution_time='), $sortie);
+poser_etat(['actif' => true, 'migration' => true]);
+$allume = $diag($base);
+ok('diagnostic, cockpit allumé : app/projet 401 « acces » attendu', str_contains($allume, 'Code 401 « acces » — attendu une fois sf.actif = 1'), $allume);
+$muet = $diag($mort);
+ok('diagnostic, cockpit arrêté : dit sans s’arrêter', str_contains($muet, 'le cockpit ne répond pas') && str_contains($muet, 'Injoignable — le relais rendrait 502')
+   && str_contains($muet, '— 6. '), $muet);
+$fuites = [];
+foreach ($DB->query("SELECT name, email FROM crm_candidates")->fetchAll(PDO::FETCH_ASSOC) as $c) {
+    foreach ([(string) $c['name'], (string) ($c['email'] ?? '')] as $v) if (trim($v) !== '' && str_contains($sortie . $allume . $muet, $v)) $fuites[] = $v;
+}
+ok('diagnostic : aucun nom, aucune adresse e-mail, pas le jeton', $fuites === [] && !str_contains($sortie . $allume . $muet, 'jeton-test')
+   && !preg_match('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/i', $sortie . $allume . $muet), json_encode($fuites, JSON_UNESCAPED_UNICODE));
 $DB->exec("DELETE FROM crm_settings WHERE skey = 'sf_apps_cockpit'");
-$DB->exec('DELETE FROM crm_candidates WHERE id BETWEEN 61 AND 72');
+$DB->exec('DELETE FROM crm_candidates WHERE id BETWEEN 61 AND 74');
 foreach (['erp_cles', 'crm_audit_log', 'crm_erased'] as $t) $DB->exec("DROP TABLE IF EXISTS $t");
 // Les vues aux anciens noms que pose db() de la vraie API (prefixe_crm.php) : crm_test ne garde que ses tables.
 foreach ($DB->query("SHOW FULL TABLES WHERE Table_type = 'VIEW'")->fetchAll(PDO::FETCH_NUM) as $v) $DB->exec('DROP VIEW IF EXISTS `' . str_replace('`', '', (string) $v[0]) . '`');
