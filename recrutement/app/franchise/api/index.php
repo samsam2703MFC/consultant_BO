@@ -705,6 +705,13 @@ function fl_corps_deja_suivi(array $v, string $accuse): string
     return implode("\n", $l);
 }
 
+/** Formules proposées sur la page franchise (champ `formule` de POST /lead). */
+const FL_FORMULES = [
+    'franchise' => 'Franchise (avec apport)',
+    'location' => 'Location-gérance (parcours tremplin, sans apport)',
+    'indecis' => 'Ne sait pas encore (franchise ou location-gérance)',
+];
+
 const LEAD_ACK_SUBJECT = "Votre demande d'information — L'Atelier By";
 const LEAD_ACK_BODY = "Bonjour {prenom},\n\n"
     . "Nous avons bien reçu votre demande concernant la franchise L'Atelier By, et nous vous en remercions.\n\n"
@@ -2623,10 +2630,19 @@ if ($first === '' || $last === '' || !filter_var($email, FILTER_VALIDATE_EMAIL))
     out(['error' => 'invalid', 'message' => fl_t('invalid', $lang)], 422);
 }
 
+// Formule choisie sur la page (16/12/2026) : franchise avec apport, location-gérance
+// (parcours tremplin, sans apport) ou pas encore décidé. Une valeur inconnue est ignorée.
+// Elle n'est PAS posée comme « formule » 1·2·3 de la fiche (choix de l'équipe) : elle
+// arrive en tête du message et en note sur la fiche, pour l'appel.
+$formule = FL_FORMULES[(string) ($b['formule'] ?? '')] ?? '';
+$messageLead = trim((string) ($b['message'] ?? ''));
+if ($formule !== '') $messageLead = 'Formule souhaitée : ' . $formule . ($messageLead !== '' ? "\n\n" . $messageLead : '');
+
 $r = fl_enregistrer_lead(db(), [
     'first' => $first, 'last' => $last, 'email' => $email,
     'phone' => trim((string) ($b['phone'] ?? '')),
-    'message' => trim((string) ($b['message'] ?? '')),
+    'message' => $messageLead,
+    'note' => $formule !== '' ? 'Formule souhaitée (page franchise) : ' . $formule : '',
     'zone' => trim((string) ($b['zone'] ?? '')),
     'zoneWish' => mb_substr(trim((string) ($b['zoneWish'] ?? '')), 0, 160),
     'lang' => $lang, 'langExplicit' => !empty($b['langExplicit']),
