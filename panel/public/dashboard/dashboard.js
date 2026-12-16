@@ -6374,7 +6374,7 @@
     IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep'; IPV.ouvert = false; IAB.ouvert = false; // la réponse prend la place des posts prêts et du brief (gardés)
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
-      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; t.produitsDem = d.produits || null; iaBudgetRecu(d.budget); })
+      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; t.produitsDem = d.produits || null; t.annonceDem = d.annonce || null; iaBudgetRecu(d.budget); })
       .catch(e => {
         // Une question tombée en erreur garde son numéro (elle peut partir au bureau) ; le budget épuisé ferme la question.
         const c = e.corps || {};
@@ -6383,7 +6383,7 @@
         t.passe = c.passe || null;
         iaBudgetRecu(c.budget);
       })
-      .finally(() => { t.attente = false; if (t.produitsDem) { iaProduitsRecu(t); } if (t.postsDem) { iaPostsRecu(t); } if (t.afficheDem) { iaAfficheRecu(t); } iaRendre(); });
+      .finally(() => { t.attente = false; if (t.produitsDem) { iaProduitsRecu(t); } if (t.postsDem) { iaPostsRecu(t); } if (t.afficheDem) { iaAfficheRecu(t); } if (t.annonceDem) { iaAnnonceRecu(t); } iaRendre(); });
   }
   /* Une question sans réponse part au bureau, si le franchisé le veut (05/12/2026, Sam : « s'il n'y a pas de réponse à la
    * question, demander s'il faut la transmettre au helpdesk ; si oui, utiliser l'API en place » ; maquette
@@ -8171,6 +8171,171 @@
   }
   /** Qui a passé la question (09/12/2026, « les agents doivent rester dans leur spécialisation, sinon transfert vers un
    * autre agent ») : le premier agent, sa phrase, son poste ; l'agent qui répond est nommé en bordeaux. */
+  /* --- Le message du magasin, écrit par Trooper dans le cadre (16/12/2026, Sam : « je dois pouvoir donner au community
+   * manager le message à faire passer », « pas d'arbitrage, faire seulement tourner le moteur IA » ; maquette
+   * panel/docs/maquettes/cm-message-cadre, « Valider et coder ») ----------------------------------------------------------
+   * La réponse du modèle dit qu'un message est à faire passer (`annonce: {message}` de POST /assistant/magasin, community
+   * manager seul) ; l'écran le fait écrire aussitôt : POST /assistant/magasin/annonce {shop, question} — le serveur relit la
+   * question gardée, lit le cadre au Marketing, Troop relit le message contre les données et l'écrit, la charte du réseau
+   * (Brand Guard) le relit. Sous la réponse : « Ton message, vérifié » (un tableau, la couleur du texte seule), les choix à
+   * faire (un clic : le RANG d'une option, jamais un texte), puis le post (visuel, texte de la Page, le français pour
+   * relire), « Relu contre la charte du réseau » et le calendrier. « Programmer ce post » est le clic du franchisé :
+   * POST /assistant/magasin/annonce/programmer {shop, question, jour}. Seul le bloc se redessine (`.ia-ann-c`). */
+  const IAN_STATUT = { ok: ['ok', 'Oui'], magasin: ['ok', 'Oui, « chez nous »'], choisir: ['at', 'À choisir'], hors: ['ko', 'Hors du cadre : pas écrit'] };
+  const IAN_LANGUE = { fr: 'français', nl: 'néerlandais' };
+  function iaAnnonceRecu(t) {
+    const d = t.annonceDem; t.annonceDem = null;
+    if (!d || !t.qid) { return; }
+    if (estMobile()) { t.ann = { etat: 'rien', msg: 'J’écris les messages du magasin à l’ordinateur : ouvrez-y l’Assistant IA.' }; return; }
+    t.ann = { etat: 'attente', shop: S.shop, essais: 0, sel: {} };
+    iaAfpCalendrier(false);
+    iaAnnonceEcrire(t, null);
+  }
+  function iaAnnonceEcrire(t, choix) {
+    const A = t.ann;
+    if (!A) { return; }
+    A.etat = 'attente'; A.err = '';
+    ecrire('/assistant/magasin/annonce', Object.assign({ shop: A.shop, question: t.qid }, choix ? { choix } : {}))
+      .then(d => {
+        if (t.ann !== A) { return; }
+        A.a = d.annonce; A.etat = 'pret'; A.sel = {};
+        A.prog = d.annonce && d.annonce.programme; if (A.prog) { A.etat = 'fait'; A.jour = A.prog.jour; }
+        if (!A.jour) { A.jour = iaAnnJourDefaut(A.a); }
+        if (d.budget) { iaBudgetRecu(d.budget); } else if (!d.deja) { iaBudgetLire(true); }
+        iaAnnRendre(t);
+      })
+      .catch(e => {
+        if (t.ann !== A) { return; }
+        const c = e.corps || {};
+        if (e.statut === 409 && c.enCours && A.essais++ < 36) { setTimeout(() => { if (t.ann === A) { iaAnnonceEcrire(t, choix); } }, 10000); return; }
+        A.etat = A.a ? 'pret' : 'ko'; A.err = e.message; A.sansBudget = e.statut === 402; A.ferme = e.statut === 403 && !!c.ferme;
+        iaBudgetRecu(c.budget); iaAnnRendre(t);
+      });
+    iaAnnRendre(t);
+  }
+  /** Le jour proposé : celui de l'aperçu (la promotion déjà commencée) s'il est ouvert au calendrier, sinon le premier jour libre. */
+  function iaAnnJourDefaut(a) {
+    const J = (IAAP.d && IAAP.d.calendrier && IAAP.d.calendrier.jours) || [];
+    const j = a && a.jour && J.find(x => x.jour >= a.jour && x.ouvert);
+    return (j && j.jour) || iaAfpJourDefaut();
+  }
+  function iaAnnProgrammer(t) {
+    const A = t.ann;
+    if (!A || A.etat !== 'pret' || !A.a || !A.a.programmable || !A.jour) { return; }
+    A.etat = 'envoi'; A.err = '';
+    iaAnnRendre(t);
+    ecrire('/assistant/magasin/annonce/programmer', { shop: A.shop, question: t.qid, jour: A.jour })
+      .then(d => { if (t.ann !== A) { return; } A.prog = d.programme; A.etat = 'fait'; iaAnnRendre(t); })
+      .catch(e => {
+        if (t.ann !== A) { return; }
+        const c = e.corps || {};
+        A.etat = c.incertain ? 'incertain' : 'pret'; A.err = e.message;
+        if (!c.incertain) { iaAfpCalendrier(true); }
+        iaAnnRendre(t);
+      });
+  }
+  function iaAnnVerifie(a) {
+    const L = a.affirmations || [];
+    const lignes = L.map(x => { const [c, mot] = IAN_STATUT[x.statut] || ['', x.statut]; const choisi = (a.choix || {})[x.cle];
+      return `<tr><td>${esc(x.dit)}</td><td>${esc(x.source || '')}</td><td class="${choisi ? 'ok' : c}">${choisi ? 'Votre choix : « ' + esc(choisi) + ' »' : mot}</td></tr>`; }).join('');
+    return `<h4>Ton message, vérifié</h4><table class="ia-ann-t"><tr><th style="width:30%">Ce que tu veux dire</th><th>Ce que disent les données du réseau</th><th style="width:22%">Dans le post</th></tr>${lignes}</table>
+      <p class="m">Rien n’est écrit qui ne soit dans ces données : un prix, une remise ou une date vient de TF Buddy ou du réseau, jamais du message. Hors du cadre, il ne l’écrit pas.</p>`;
+  }
+  function iaAnnChoix(t, A) {
+    const a = A.a, ouverts = (a.affirmations || []).filter(x => x.statut === 'choisir' && x.options && x.options.length && !(a.choix || {})[x.cle]);
+    if (!ouverts.length || a.complet) { return ''; }
+    const att = A.etat === 'attente';
+    return `<div class="ia-ann-ch">${ouverts.map(x => `<p><span>${esc(x.dit)} :</span>${x.options.map((o, k) => `<button type="button" class="db-btn${A.sel[x.cle] === k ? ' prim' : ''}" data-iaannch="${esc(x.cle)}" data-k="${k}" aria-pressed="${A.sel[x.cle] === k}"${att || iaFerme() ? ' disabled' : ''}>${esc(o)}</button>`).join('')}</p>`).join('')}
+      ${ouverts.length > 1 ? `<p><button type="button" class="db-btn prim" data-iaanngo="1"${ouverts.every(x => A.sel[x.cle] != null) && !att ? '' : ' disabled'}>Écrire le post</button></p>` : ''}</div>`;
+  }
+  function iaAnnCharte(a) {
+    const C = a.charte;
+    if (!C) { return ''; }
+    const v = C.version ? ' · version ' + esc(C.version) : '';
+    if (C.statut === 'non_relu') { return `<h4>Relu contre la charte du réseau</h4><p class="ia-aff-ko">La charte du réseau n’a pas pu relire ce texte pour l’instant (son moteur ne répond pas) : le post ne se programme pas.</p>`; }
+    const issue = l => (l.issue === 'reecrit' ? ['at', 'Réécrit' + (l.correction ? ' : ' + esc(l.correction) : '')] : l.issue === 'bloquant' ? ['ko', 'Bloquant : le post ne part pas'] : ['ko', 'Encore hors charte']);
+    const lignes = (C.lignes || []).map(l => { const [c, t] = issue(l); return `<tr><td>${esc(l.libelle || l.regle)}</td><td>${esc(l.constat || '')}</td><td class="${c}">${t}</td></tr>`; }).join('');
+    const reste = C.statut === 'conforme' ? `<tr><td>${C.lignes && C.lignes.length ? 'Les autres règles' : 'Toutes les règles' + (C.regles ? ' (' + C.regles + ')' : '')}</td><td></td><td class="ok">Conforme</td></tr>` : '';
+    return `<h4>Relu contre la charte du réseau<span>${v.slice(3)}</span></h4><table class="ia-ann-t"><tr><th style="width:26%">Règle</th><th>Dans le ${C.reecrit ? 'premier jet' : 'texte'}</th><th style="width:30%">Ce qu’il en fait</th></tr>${lignes}${reste}</table>
+      ${a.reecriture ? `<p class="ia-aff-ko">${esc(a.reecriture)}</p>` : ''}
+      <p class="m">Le moteur est celui de Brand Guard, au Marketing. Conforme : le post se programme. À corriger : Trooper réécrit une fois, le texte est relu. Encore hors charte, ou bloquant : il ne part pas. Personne au siège n’arbitre.</p>`;
+  }
+  function iaAnnCal(A, fige) {
+    const d = IAAP.d || {}, C = d.calendrier || {}, J = C.jours || [], cases = [];
+    if (!J.length) { return `<p class="m">${esc(IAAP.etat === 'ko' ? (IAAP.err || 'Le calendrier ne se lit pas.') : 'Je lis le calendrier des posts…')}</p>`; }
+    for (let k = (iapD(J[0].jour).getUTCDay() + 6) % 7; k > 0; k--) { const x = iapD(J[0].jour); x.setUTCDate(x.getUTCDate() - k); cases.push(`<button type="button" class="x" disabled>${x.getUTCDate()}</button>`); }
+    J.forEach(j => {
+      const on = j.jour === A.jour, num = iapD(j.jour).getUTCDate(), dit = iapJour(j.jour);
+      cases.push(j.ouvert ? `<button type="button" class="${on ? 'on' : (j.prevus > 0 ? 'p' : '')}" data-iaannj="${esc(j.jour)}" aria-pressed="${on}" aria-label="${esc(dit + (j.prevus > 0 ? ', ' + iapPosts(j.prevus) + ' déjà prévu' + iapS(j.prevus) : ''))}"${fige ? ' disabled' : ''}>${num}</button>`
+        : `<button type="button" class="x" disabled aria-label="${esc(dit + ', ' + (j.raison || 'fermé'))}" title="${esc(j.raison || 'fermé')}">${num}</button>`);
+    });
+    const ligne = A.jour ? `${iaAfpMaj(iaAfpLong(A.jour))} ${iaAfpHeure(A.jour)}` : 'Choisissez un jour.';
+    return `<div class="ia-afp-r"><h5>Quel jour ?</h5><div class="ia-cal">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(j => `<span>${j}</span>`).join('')}${cases.join('')}</div>
+      <p class="m">${ligne}<br>L’heure, les réseaux et la validation sont ceux des règles du réseau.</p></div>`;
+  }
+  function iaAnnonceBloc(t, i) {
+    const A = t && t.ann;
+    if (!A) { return ''; }
+    if (A.etat === 'rien') { return `<div class="ia-afp"><p class="ia-aff-m">${esc(A.msg)}</p></div>`; }
+    return `<div class="ia-ann-c" data-iaannc="${i}">${iaAnnBloc(t)}</div>`;
+  }
+  function iaAnnBloc(t) {
+    const A = t.ann, a = A.a;
+    if (!a) {
+      if (A.etat === 'attente') { return `<div class="ia-afp"><p class="ia-afp-att">Je relis votre message contre les données du réseau (promotions, catalogue, campagnes), puis je l’écris…</p></div>`; }
+      return `<div class="ia-afp"><div class="ia-afp-b"><span class="ia-aff-ko">${esc(A.err || 'Le message n’a pas pu être écrit.')}</span><span class="bb">${A.sansBudget || A.ferme ? '' : '<button type="button" class="db-btn" data-iaannre="1">Réessayer</button>'}</span></div></div>`;
+    }
+    const fige = A.etat !== 'pret';
+    let h = `<div class="ia-afp">${a.phrase ? `<p class="ia-ann-p">${esc(a.phrase)}</p>` : ''}${iaAnnVerifie(a)}${iaAnnChoix(t, A)}`;
+    if (A.etat === 'attente') { h += '<p class="ia-afp-att">J’écris le post avec votre choix…</p>'; }
+    if (A.err && !a.complet) { h += `<p class="ia-aff-ko">${esc(A.err)}</p>`; }
+    if (!a.complet) { return h + '</div>'; }
+    const page = a.page || ['fr'], canaux = iaAfpCanaux(A.prog ? A.prog.canaux : a.canaux);
+    const textes = page.map(l => `<p class="ia-ann-x"><small>Texte écrit par Trooper · ${IAN_LANGUE[l] || l}${page.length === 1 && l !== 'fr' ? ', la langue de la Page' : ''}</small>${esc((a.textes || {})[l] || '')}</p>`).join('')
+      + (page.includes('fr') ? '' : `<p class="ia-ann-x"><small>En français (pour vous relire)</small>${esc((a.textes || {}).fr || '')}</p>`);
+    const img = a.image ? `<div class="ia-afp-v"><img src="${esc(a.image)}" width="540" height="675" alt="${esc('Le post « ' + (a.titre || '') + ' », 4:5')}"></div>`
+      : `<div class="ia-afp-v ia-ann-sans"><span>Pas de visuel</span></div>`;
+    h += `<h4>Le post<span>au format des réseaux · ${esc(canaux)}</span></h4><div class="ia-afp-g">${img}<div class="ia-afp-d">${textes}${iaAnnCal(A, fige || !a.programmable)}</div></div>${iaAnnCharte(a)}`;
+    let pied;
+    if (A.etat === 'fait' && A.prog) {
+      const g = A.prog, aValider = g.statut === 'À valider', S2 = g.semaine, quand = `${iaAfpLong(g.jour)} à ${esc(g.heure || '')} · ${esc(iaAfpCanaux(g.canaux))}`;
+      pied = `<div><span class="ia-afp-ok${aValider ? ' av' : ''}">${aValider ? 'Envoyé au réseau, à valider : ' : 'Programmé '}${quand}</span>${S2 && S2.quota ? `<span class="m">Compté dans le quota de la semaine : ${iapPosts(S2.utilises)} sur ${S2.quota}.</span>` : ''}</div>
+        <span class="bb"><button type="button" class="ia-afp-lien" data-iaannrx="1">Voir dans Réseaux sociaux ›</button></span>`;
+    } else if (A.etat === 'incertain') {
+      pied = `<span class="ia-aff-ko">${esc(A.err)}</span><span class="bb"><button type="button" class="ia-afp-lien" data-iaannrx="1">Voir dans Réseaux sociaux ›</button></span>`;
+    } else {
+      const msg = A.err ? `<span class="ia-aff-ko">${esc(A.err)}</span>` : !a.programmable ? `<span class="ia-aff-ko">${esc(a.raison || '')}</span>`
+        : A.etat === 'envoi' ? '<span class="ia-afp-att">Je programme le post au Marketing…</span>' : '<span class="m">Écrit par Trooper, relu contre les données et la charte du réseau. Rien ne part sans votre clic.</span>';
+      pied = `${msg}<span class="bb"><button type="button" class="db-btn prim" data-iaanngo2="1"${A.etat === 'pret' && a.programmable && A.jour ? '' : ' disabled'}>Programmer ce post</button></span>`;
+    }
+    return h + `<div class="ia-afp-b">${pied}</div></div>`;
+  }
+  function iaAnnRendre(t) {
+    const i = IA.fil.indexOf(t);
+    const c = document.querySelectorAll(`[data-iaannc="${i}"]`);
+    if (!c.length) { iaRendre(); return; }
+    c.forEach(x => { x.innerHTML = iaAnnBloc(t); iaAnnLier(x); });
+  }
+  function iaAnnonceLier(b) { b.querySelectorAll('[data-iaannc]').forEach(iaAnnLier); }
+  function iaAnnLier(c) {
+    const t = IA.fil[+c.dataset.iaannc], A = t && t.ann;
+    if (!A) { return; }
+    const ouverts = () => ((A.a && A.a.affirmations) || []).filter(x => x.statut === 'choisir' && x.options && x.options.length && !((A.a.choix || {})[x.cle]));
+    c.querySelectorAll('[data-iaannch]').forEach(e => e.addEventListener('click', () => {
+      if (A.etat !== 'pret') { return; }
+      A.sel[e.dataset.iaannch] = +e.dataset.k;
+      if (ouverts().length === 1) { iaAnnonceEcrire(t, { [e.dataset.iaannch]: +e.dataset.k }); } else { iaAnnRendre(t); }
+    }));
+    c.querySelectorAll('[data-iaanngo]').forEach(e => e.addEventListener('click', () => { if (A.etat === 'pret') { iaAnnonceEcrire(t, Object.assign({}, A.sel)); } }));
+    c.querySelectorAll('[data-iaannre]').forEach(e => e.addEventListener('click', () => { A.essais = 0; iaAnnonceEcrire(t, null); }));
+    c.querySelectorAll('[data-iaannj]').forEach(e => e.addEventListener('click', () => { if (A.etat === 'pret') { A.jour = e.dataset.iaannj; A.err = ''; iaAnnRendre(t); } }));
+    c.querySelectorAll('[data-iaanngo2]').forEach(e => e.addEventListener('click', () => iaAnnProgrammer(t)));
+    c.querySelectorAll('[data-iaannrx]').forEach(e => e.addEventListener('click', () => {
+      IA.agent = IAP_CM; IA.onglet = 'rx'; iaRendre();
+      const o = document.querySelector('.tq-r');
+      if (o && o.scrollIntoView) { o.scrollIntoView({ block: 'start' }); }
+    }));
+  }
   /* --- Les affiches du community manager (10/12/2026, Sam : « pourquoi il ne crée pas les visuels comme dans /trooper ? » ;
    * maquette panel/docs/maquettes/cm-visuels-reseaux, « Oui code-le ») ------------------------------------------------------
    * La réponse du modèle dit qu'une affiche est demandée (`affiche: {format, demande}` de POST /assistant/magasin, community
@@ -8245,7 +8410,7 @@
       if (!d || !d.lu || !d.calendrier) { IAAP.etat = 'ko'; IAAP.err = (d && d.erreur) || 'Le calendrier du magasin ne se lit pas pour l’instant.'; return; }
       IAAP.d = d; IAAP.etat = 'pret';
     }, e => { if (IAAP.shop === shop) { IAAP.etat = 'ko'; IAAP.err = e.message; } }).then(() => {
-      IA.fil.forEach(t => { const P = t.aff && t.aff.post; if (P && !P.jour) { P.jour = iaAfpJourDefaut(); } });
+      IA.fil.forEach(t => { const P = t.aff && t.aff.post; if (P && !P.jour) { P.jour = iaAfpJourDefaut(); } if (t.ann && t.ann.a && !t.ann.jour) { t.ann.jour = iaAnnJourDefaut(t.ann.a); } });
       iaRendre();
     });
   }
@@ -8662,7 +8827,7 @@
     const r = dern.r, qui = dern.modele ? 'Mes modèles' : (iaNomTon(dern) ? iaNomTon(dern) + (dern.agent && dern.agent.devine ? ' vous répond' : '') : '');
     return `<section class="ia-rep">${iaPasse(dern)}<div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + k)}${iaPrios(r, false)}${iaSources(r)}${iaFin(r)}
-      ${iaPostsBloc(dern, k)}${iaAfficheBloc(dern, k)}${iaSuites(r)}${iaBureau(dern, k)}
+      ${iaPostsBloc(dern, k)}${iaAnnonceBloc(dern, k)}${iaAfficheBloc(dern, k)}${iaSuites(r)}${iaBureau(dern, k)}
       <div class="ia-pied"><span>${dern.local ? 'Rien ne part sans votre accord ; chaque post suit les règles du réseau.' : 'Rédigé par l’agent à partir des chiffres du magasin et du manuel. Vérifiez avant d’agir.'}</span><span class="ia-pied-bt">${iaBoutonPdf(k, 'db-btn')}${conv ? '<button class="db-btn" data-iamode="a">Continuer en conversation ›</button>' : ''}</span></div></section>`;
   }
   /* --- L'agent à gauche, son travail à droite (09/12/2026, Sam : « 1/3 le agent troop, 2/3 résultat de ses travaux »,
@@ -8848,7 +9013,7 @@
       if (t.attente) { return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 64, true)}</span><div class="ia-bulle ia"><p class="ia-att">${esc(iaNomTon(t) || 'L’agent concerné')} ${iaLit(t)}</p></div></div>`; }
       if (t.err) { return h + `<div class="ia-bulle ia">${iaPasse(t)}<p class="db-err">${esc(t.err)}</p>${iaBureau(t, i)}</div>`; }
       const r = t.r;
-      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaPasse(t)}${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaPostsBloc(t, i)}${iaAfficheBloc(t, i)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
+      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaPasse(t)}${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaPostsBloc(t, i)}${iaAnnonceBloc(t, i)}${iaAfficheBloc(t, i)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
     return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’agent à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
@@ -8973,6 +9138,7 @@
     b.querySelectorAll('.ipv-c').forEach(ipvLier);
     iabLier(b);
     iaAfficheLier(b);
+    iaAnnonceLier(b);
     b.querySelectorAll('[data-iaaller]').forEach(e => e.addEventListener('click', () => iaAller(e.dataset.iaaller)));
     b.querySelectorAll('[data-iavue]').forEach(e => e.addEventListener('click', () => { IA.vues[e.dataset.iavue] = e.dataset.v; iaRendre(); }));
     b.querySelectorAll('[data-iacsv]').forEach(e => e.addEventListener('click', () => { const v = IA.reg[e.dataset.iacsv]; if (v) { iaCsv(v); } }));

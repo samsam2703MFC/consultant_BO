@@ -77,3 +77,19 @@ Regénérer : `node capturer.cjs` (page locale, rien n'est lu en ligne).
    gravités proposées).
 3. Les dégustations : le franchisé peut-il annoncer un événement que le réseau n'a pas prévu (« tous les jours, je
    l'organise ») ? Proposé : oui, dit comme celui de la boutique (« chez nous »), règle `message-evenement` de la charte.
+
+## Décidé et codé (16/12/2026, Sam : « Valider et coder »)
+
+- **Voie 1 codée** : le message dit dans le chat, vérifié, écrit, relu, programmé au clic. La **voie 4** (le champ « Le
+  message » de la campagne) n'est pas codée.
+- La charte : sans hashtags, vouvoiement, gravités comme proposées, un événement du magasin dit « chez nous »
+  (`marketing/docs/charte-communication.md`, « Décidé »).
+- Le code :
+  - Brand Guard, charte v1 : `marketing/src/brand_guard.php` ;
+  - Troop, op `annonce` : `trooper/src/annonces_boutique.php` ;
+  - le Marketing, étapes cadre, aperçu, programmer : `marketing/app/api/social/src/agentannonce.php` ;
+  - le relais et la charte au dashboard : `panel/src/assistant_annonce.php` ;
+  - l'écran : `iaAnnonce*` de `panel/public/dashboard/dashboard.js`.
+  Détail : `panel/CLAUDE.md`, « Le message du magasin ».
+- Pas encore : la relecture de Brand Guard au budget du magasin (payée par la clé du cockpit) ; un post sans produit
+  (pas de visuel, donc pas de post) ; vu en ligne avec le vrai Troop, le vrai Marketing et Meta.
