@@ -129,6 +129,7 @@ foreach ($rows as $r) {
         $r['shop'] ? ' (' . $r['shop'] . ')' : '', $r['status'], (int) ($s['pageCount'] ?? 0), json_encode($blocks), count($presDe),
         CatalogueService::noHeadOf($s) !== [] ? ' · sans présentation ' . json_encode(CatalogueService::noHeadOf($s)) : '',
         $touchees > 0 ? " · ⚠ $touchees pleine(s) page(s) hors de leur gamme (remise d'aplomb à l'ouverture du dashboard)" : '');
+    echo '      ' . $court($pages) . "\n";
     $eligible = $r['status'] !== 'imprime' && count($presDe) >= 2;
     if ($cible === null && $eligible && ($choisi === null ? $r['owner'] === 'boutique' : (int) $r['id'] === $choisi)) {
         $cible = $c;
@@ -234,18 +235,33 @@ foreach ($avant['pages'] as $i => $p) {
         $parCat[$p['category'] . ':' . ($p['gamme'] ?? '-')][] = $i;
     }
 }
-$seules = array_values(array_filter($parCat, static fn ($l) => count($l) === 1));
-echo "\n== B. Retirer deux pages de produits ==\n";
-if (count($seules) < 2) {
-    echo "  (pas deux catégories d'une seule page : cas sauté)\n";
-} else {
-    $i1 = $seules[0][0];
-    $i2 = $seules[1][0];
+$seules = array_values(array_map(static fn ($l) => $l[0], array_filter($parCat, static fn ($l) => count($l) === 1)));
+/** Le nombre de présentations avant une page : retirer deux pages sans présentation entre elles ne change pas la parité. */
+$avantPres = static function (int $i) use ($avant, $pres): int {
+    return count(array_filter(array_slice($avant['pages'], 0, $i), static fn ($p) => $pres($p)));
+};
+$memeBloc = null;
+$aCheval = null;
+foreach ($seules as $a) {
+    foreach ($seules as $b) {
+        if ($b <= $a) {
+            continue;
+        }
+        $entre = $avantPres($b) - $avantPres($a);
+        if ($entre === 0 && $memeBloc === null) {
+            $memeBloc = [$a, $b];
+        }
+        if ($entre > 0 && $aCheval === null) {
+            $aCheval = [$a, $b];
+        }
+    }
+}
+$casB = static function (string $titre, array $paire, bool $doitMaigrir) use ($svc, $repo, $id, $scope, $avant, $envoi, $court, $ok, $jouer, $empreinte, $e0, $pres): void {
+    [$i1, $i2] = $paire;
     $c1 = (int) $avant['pages'][$i1]['category'];
     $c2 = (int) $avant['pages'][$i2]['category'];
-    echo '  pages ' . ($i1 + 3) . " (catégorie $c1) et " . ($i2 + 3) . " (catégorie $c2)\n";
-    $jouer(function () use ($svc, $repo, $id, $scope, $avant, $envoi, $i1, $i2, $c1, $c2, $court, $ok): void {
-        // Les produits cochés de ces deux catégories : ceux que le dashboard décoche (la page les porte tous).
+    echo "\n== $titre : pages " . ($i1 + 3) . " (catégorie $c1) et " . ($i2 + 3) . " (catégorie $c2) ==\n";
+    $jouer(function () use ($svc, $repo, $id, $scope, $avant, $envoi, $i1, $i2, $c1, $c2, $court, $ok, $doitMaigrir, $pres): void {
         $doc = $svc->document((array) $repo->find($id, $scope), $scope, 'fr');
         $ids = [];
         foreach ([$i1, $i2] as $i) {
@@ -261,15 +277,33 @@ if (count($seules) < 2) {
         $reste = array_filter($avant['pages'], static fn ($p, $i) => $i !== $i1 && $i !== $i2, ARRAY_FILTER_USE_BOTH);
         $apres = $svc->update((array) $repo->find($id, $scope), $envoi($cat, $reste), $scope, null);
         echo '  après : ' . $court($apres['pages']) . "\n";
-        $ok($apres['pageCount'] === $avant['pageCount'] - 2 || $avant['pageCountFixed'], "nombre de pages : {$avant['pageCount']} → {$apres['pageCount']}");
-        $encore = array_filter($apres['pages'], static fn ($p) => in_array((int) ($p['category'] ?? 0), [$c1, $c2], true));
-        $ok($encore === [], "plus de page pour les catégories $c1 et $c2");
+        $libresAvant = count(array_filter($avant['pages'], static fn ($p) => !$pres($p) && ($p['layout'] ?? '') !== 'pleine' && ($p['category'] ?? null) === null && ($p['gamme'] ?? null) === null));
+        $libresApres = count(array_filter($apres['pages'], static fn ($p) => !$pres($p) && ($p['layout'] ?? '') !== 'pleine' && ($p['category'] ?? null) === null && ($p['gamme'] ?? null) === null));
+        if ($doitMaigrir) {
+            $ok($apres['pageCount'] === $avant['pageCount'] - 2, "nombre de pages : {$avant['pageCount']} → {$apres['pageCount']}");
+        } else {
+            echo "  CONSTAT : nombre de pages {$avant['pageCount']} → {$apres['pageCount']} ; pages libres $libresAvant → $libresApres (ajoutées pour garder chaque présentation à gauche)\n";
+        }
+        $ok(array_filter($apres['pages'], static fn ($p) => in_array((int) ($p['category'] ?? 0), [$c1, $c2], true)) === [], "plus de page pour les catégories $c1 et $c2");
         $on = array_column(array_filter($apres['products'], static fn ($r) => $r['on']), 'id');
         $ok(array_intersect($on, array_keys($ids)) === [], 'leurs produits sont décochés');
         $avantOn = array_column(array_filter($avant['products'], static fn ($r) => $r['on']), 'id');
         $ok(count($on) === count($avantOn) - count(array_intersect($avantOn, array_keys($ids))), 'les autres produits restent cochés (' . count($on) . ')');
+        foreach ($apres['pages'] as $i => $p) {
+            if ($pres($p) && ($i + 3) % 2 === 1) {
+                echo "  · la présentation de la gamme {$p['gamme']} est en page " . ($i + 3) . " (à droite)\n";
+            }
+        }
     });
     $ok($empreinte($id) === $e0, 'annulé : la ligne du catalogue est identique à avant');
+};
+if ($memeBloc !== null) {
+    $casB('B1. Deux pages de produits sans présentation entre elles', $memeBloc, true);
+} else {
+    echo "\n== B1 : pas deux pages d'une seule catégorie sans présentation entre elles : sauté ==\n";
+}
+if ($aCheval !== null) {
+    $casB('B2. Deux pages de produits de part et d’autre d’une présentation', $aCheval, false);
 }
 
 echo "\n" . ($ko === 0 ? 'TOUT PASSE' : "$ko ÉCHEC(S)") . "\n";
