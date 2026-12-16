@@ -30,3 +30,6 @@ au plan est sauté ; chaque écriture est relue. Tests du plan : `php consultant
 11/12/2026 (Sam, « rajouter Passion avec Fruits de Bois ») : la Bûche Cheesecake individuelle (6700151) dit maintenant
 « à la passion et aux fruits des bois » (NL : « met passievrucht en bosvruchten »), comme la grande. Le texte étant
 déjà rempli, l'envoi se fait avec `remplacer` = `REMPLACER`.
+
+Le même jour : plus de « cuit », « fini » ni « réchauffé » en boutique dans les textes (Sam, « éviter les cuit en boutique et fini en boutique »).
+Toujours le 16/12/2026 : pas de texte pompeux, une description simple et gourmande sans exagérer (Sam).

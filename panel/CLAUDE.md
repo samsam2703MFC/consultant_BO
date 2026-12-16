@@ -994,6 +994,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     pas d'événement), pas de texte libre, pas de story (le visuel est en 4:5). Gestes au banc : `node
     docs/maquettes/posts-variations/capturer-code.cjs <banc> <rendus>` (visuels du vrai dessin, `banc/rendre_code.php`),
     captures `code-1..6-*.png`.
+    **Le dark post en euros payés à Meta** (12/12/2026, Sam : « max 5 euros par jour par post (avec un plafond de 200 euros par
+    mois) », « en euros payés à Meta » ; maquette `docs/maquettes/pub-euros-meta`, « Oui code la maquette ») : dans le tiroir, un
+    montant par jour et une durée (`ipvPubGrille`, cases `data-ipvpubj` / `data-ipvpubd` ; ceux du réseau, réglés chez Troop et lus
+    par `…/posts/pub` → `grille`), le total, puis « Budget pub de <mois> : reste X sur 200 € » et sa barre (déjà engagé, les autres
+    dark posts posés au calendrier, celui-ci) ; une case qui n'a pas d'option de Troop (au-delà de ce qui reste) est éteinte et dit
+    pourquoi. À part du budget IA : la jauge du magasin ne compte plus cette pub. Le magasin choisit dans les bornes, il ne les
+    règle pas. Un onglet pas rechargé (sans `grille`) garde la liste d'options. Gestes au banc : `node
+    docs/maquettes/pub-euros-meta/capturer-code.cjs <banc> <rendus>`, captures `code-5-dark.png`, `code-6-dark-petit.png`.
     **Les six mises en page** (10/12/2026, Sam : « Coder les six » ; maquette `docs/maquettes/posts-gabarits`) : Vitrine,
     Plein cadre, Le prix, Deux tons, La gamme, L'étiquette (L'arche jusqu'au 11/12/2026 ; `SOC_VA_MISES` du Marketing, `AGP_MISES` du relais). Cochées à
     l'étape des produits (toutes par défaut, `mises` de `…/posts/prets`), un schéma par mise en page sur chaque post et dans
@@ -1109,6 +1117,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     or foncé sous la case). C'est le second texte du franchisé sur un visuel, après la phrase d'un événement du plan du
     mois. Seule `phraseSelection` passe le relais (`AGP_CHAMPS`, `agpPhrase`). Un Marketing d'avant n'a pas de phrases :
     pas de case. Gestes au banc : `node docs/maquettes/posts-phrase-produits/capturer-code.cjs <rendus>`, captures `code-*.png`.
+    **Vu en ligne à Halle** (16/12/2026, Sam : « Vérifie en ligne sur Halle avec un vrai post ») : aperçus rendus sur le serveur,
+    rien de programmé (`.github/workflows/sonde-phrase-selection.yml`, `marketing/app/api/social/bin/sonde_phrase_selection.php`,
+    les visuels en artefact). Le Marketing ne complète une sélection que si le franchisé n'a choisi aucun autre produit.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
