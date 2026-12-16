@@ -1023,6 +1023,8 @@ export type DocItem = {
   sourceKind?: 'genere' | 'televerse'; fileUrl?: string | null; analyzed?: boolean
   /** langue du document généré (fr / nl), '' inconnue (documents d'avant) */
   lang?: string
+  /** traduction du DIP officiel français (le DIP NL généré avec la case « traduction ») */
+  traduction?: boolean
   createdBy: string | null; createdAt: string
 }
 export type DocFull = DocItem & { body: string; mime?: string | null; ai?: DocAI | null }
@@ -1091,6 +1093,8 @@ export async function getDocument(id: number): Promise<DocFull | null> {
 export async function saveDocument(data: {
   templateId?: number | null; typeId?: number | null; name: string
   prospect?: string | null; stageLabel?: string | null; status?: DocStatus; body: string; lang?: string
+  /** Traduction du DIP officiel français : marque le document (jamais le DIP officiel). */
+  traduction?: boolean
   /** Version adaptée du DIP (période 3) : permise après la remise, tant que le contrat signé n'est pas déposé. */
   revision?: boolean
 }): Promise<number | null> {
