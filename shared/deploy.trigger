@@ -749,3 +749,4 @@
 2026-12-16T22:19:00Z Mon catalogue : le vrai résultat du retrait de pages (aperçu du Marketing v1.35), « Passer à 14 pages » qui choisit la paire, une gamme vidée perd sa présentation (Sam, « Coder avec les recos », 16/12/2026)
 2026-12-16T22:22:32Z Marketing : les promotions de TF Buddy se lisent par le compte de Social quand le module n'a pas le sien (en ligne, /erp-promotions rendait vide : MAR_ERP_API_BASE absent) (Sam, « Mettre en ligne », 16/12/2026)
 2026-12-16T22:41:24Z Portail Ouvertures : la pré-ouverture (suivi, candidats, formations pré-ouverture et ouverture, guide, compétences, examens) sort du portail Formation, /ouvertures/ ; matrice à sept portails (Sam, « Mettre en ligne », 16/12/2026)
+2026-12-16T22:50:52Z Mon catalogue : le livret sur mon imprimante à 10 ou 14 pages le dit à l'étape 5 (« Passer à 12 pages › », « Chez un imprimeur »), plus de pages blanches (Sam, « Coder A avec les recos », 16/12/2026)
