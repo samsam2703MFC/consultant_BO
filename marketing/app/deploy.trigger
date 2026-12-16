@@ -44,3 +44,5 @@
 2026-12-12T19:03:52Z Marketing : le sélecteur des portails à la place de « Retour à l'ERP » (Sam, 12/12/2026)
 2026-12-16T19:21:51Z Social : la grille de la pub (montant par jour × durée, budget du mois) relayée de Troop, option_n en INT ; l'espace boutique choisit montant et durée (Sam, 16/12/2026)
 2026-12-16T19:25:11Z Social : une sélection de deux produits reste à deux (le serveur ne complète que si rien n'est choisi), vu en ligne à Halle (Sam, 16/12/2026)
+2026-12-16T19:56:43Z Social : le message du magasin (POST /integration/franchise/annonces : cadre, aperçu, programmation refusée sans la charte du réseau) (Sam, « Valider et coder », 16/12/2026)
+2026-12-16T19:56:40Z Catalogue : champ info des pleines pages (A, B, C), conservation lue dans le webshop, toute une catégorie en pleines pages, assistant et éditeur (Sam, « Garder les trois », 16/12/2026)

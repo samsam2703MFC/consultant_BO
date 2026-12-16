@@ -230,6 +230,27 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   formule ». `choisirFormule` (`App.tsx`) l'enregistre et pose une note au fil
   (étiquette « Formule » : la nouvelle, l'ancienne, qui).
 
+## Page franchise : deux formules, franchise et location-gérance (16 déc. 2026)
+
+- Sam : « adapter la page franchise avec le même design system que la landing ; une page avec deux onglets stylés,
+  franchise et location-gérance » ; maquette validée (« all good you can code it »), choix a : le formulaire garde le
+  choix de formule, l'onglet Franchise est ouvert à l'arrivée.
+- **Design system de la landing** (`ds.css` du dépôt landing) sur toute la page : page `#EAE4DC`, cartes blanches,
+  fond secondaire `#F4EFE8`, texte `#222` / `#666`, titres en **Vank**, accent manuscrit **Playwrite DEVA**
+  (`src/fonts/*.woff2`), Gotham Book en 400, pas de 600 ; boutons rectangles de 10 px (`.fo-btn`), sélecteur de langue
+  segmenté (`.fo-seg`), aucune pilule, aucun liseré de couleur. En-tête blanc avec « Recevoir le dossier ».
+- **`Formules.tsx`** : le héros (« Ouvrez votre boulangerie. » · « Avec un apport, ou sans. ») et les deux onglets
+  (`role="tablist"`, flèches ← →) — Franchise « Dès 15.000 € » · Location-gérance « 0 € d'apport » (parcours tremplin) —
+  avec trois étapes et quatre chiffres chacun ; `Comparaison` (section `#comparer`, avant le contact) ; `ChoixFormule`
+  (comparaison ET formulaire, même état). **Montants montrés : l'apport, le salaire (5.000 € brut au minimum) et le
+  bénéfice (8 à 12 % du CA) SEULEMENT** — jamais ce que le franchisé verse au réseau, l'épargne ni le rachat (règle de
+  Sam pour les documents du tremplin). Textes FR dans le JSX, NL (« huur-uitbating », « springplanktraject ») et EN
+  dans `i18n.ts` (clés `fo.*`).
+- **Formulaire** : champ « Formule souhaitée » (`formule` = franchise · location · indecis) ; un bouton « Recevoir le
+  dossier … » d'un onglet la coche. API franchise `POST /lead` : `FL_FORMULES` → « Formule souhaitée : … » en tête du
+  message (e-mail à l'équipe, `crm_fl_leads.message`) et en note sur la fiche. Ce n'est PAS la formule 1·2·3 de la
+  fiche (choix de l'équipe).
+
 ## Rail → « Questionnaires » remplis à lire (12 nov. 2026)
 
 - Client : « lorsqu'un candidat a rempli son questionnaire, je dois le voir dans le rail, comme quand on a des nouveaux

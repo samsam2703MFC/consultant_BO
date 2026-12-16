@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { PageCountAuto } from './PageCountAuto'
 import type { CSSProperties, DragEvent as ReactDragEvent, ReactNode } from 'react'
 import * as api from '../../lib/api/module'
-import type { Catalogue, CatalogueDocument, CatalogueHeader, CatalogueLang, CatalogueLayout, CataloguePageCount, CatalogueTemplate } from '../../lib/api/module'
+import type { Catalogue, CatalogueDocument, CatalogueHeader, CatalogueInfoTemplate, CatalogueLang, CatalogueLayout, CataloguePageCount, CatalogueTemplate } from '../../lib/api/module'
 import { DescriptionBlock } from './DescriptionBlock'
-import { CatalogueSheet, FORMAT_MM, HEADER_LABELS, LAYOUT_LABELS, TEMPLATE_LABELS, catalogueCss, formatCents, isPresentation } from './CataloguePages'
+import { CatalogueSheet, FORMAT_MM, HEADER_LABELS, INFO_TEMPLATE_LABELS, LAYOUT_LABELS, TEMPLATE_LABELS, catalogueCss, formatCents, isPresentation } from './CataloguePages'
 import type { CatalogueSheetMode } from './CataloguePages'
-import { HeaderIcon, LayoutIcon, TemplateIcon } from './CatalogueIcons'
+import { HeaderIcon, InfoIcon, LayoutIcon, TemplateIcon } from './CatalogueIcons'
 import './catalogue-wizard.css'
 // Après la feuille de l'assistant : celle de « Gamme par gamme » la précise (mêmes poids de sélecteurs).
 import StepGammes, { initialBlocks } from './CatalogueGammes'
@@ -75,7 +75,11 @@ export function categoryState(pages: api.CataloguePageRow[], c: number) {
   return {
     idx,
     pleine: full !== undefined,
+    // « Tous les produits de la catégorie · 1 par page » (16/12/2026) : plusieurs pleines pages, une par produit.
+    tous: idx.filter((i) => pages[i].layout === 'pleine').length > 1,
     produit: full !== undefined ? (pages[full].product ?? null) : null,
+    // Les informations produit des pleines pages (A · B · C) ; null = sans.
+    info: full !== undefined ? (pages[full].info ?? null) : null,
     layout: other !== undefined ? pages[other].layout : null,
     template: (first?.template ?? 'A') as CatalogueTemplate,
     script: !!first?.script,
@@ -86,7 +90,11 @@ export function categoryState(pages: api.CataloguePageRow[], c: number) {
 export interface CategorySettings {
   layout?: CatalogueLayout
   pleine?: boolean
+  /** Tous les produits de la catégorie en pleine page, un par page (16/12/2026). */
+  tous?: boolean
   produit?: number | null
+  /** Les informations produit des pleines pages : A · B · C, null = sans (16/12/2026). */
+  info?: CatalogueInfoTemplate | null
   template?: CatalogueTemplate
   script?: boolean
   header?: CatalogueHeader
@@ -99,7 +107,7 @@ export interface CategorySettings {
  * 2 pages de plus (16 au plus), comme le Marketing quand une catégorie arrive. `free` : les pages libres d'avant.
  */
 export function layoutCategory(
-  input: { pages: api.CataloguePageRow[]; pageCount: number; cats: number[]; count: number; free: Set<api.CataloguePageRow> },
+  input: { pages: api.CataloguePageRow[]; pageCount: number; cats: number[]; count: number; free: Set<api.CataloguePageRow>; ids?: number[] },
   c: number,
   wanted: CategorySettings,
 ): { pages: api.CataloguePageRow[]; pageCount: CataloguePageCount; grew: boolean } | { error: string } {
@@ -108,7 +116,9 @@ export function layoutCategory(
   const r = {
     layout: wanted.layout ?? (e.layout && MEP_LAYOUTS.includes(e.layout) ? e.layout : 'grille'),
     pleine: wanted.pleine ?? e.pleine,
+    tous: wanted.tous ?? (wanted.produit != null ? false : e.tous),
     produit: wanted.produit !== undefined ? wanted.produit : e.produit,
+    info: wanted.info !== undefined ? wanted.info : e.info,
     template: wanted.template ?? e.template,
     script: wanted.script ?? e.script,
     header: wanted.header ?? e.header,
@@ -122,17 +132,24 @@ export function layoutCategory(
     return found ? { ...found } : blankPage()
   }
   const fresh: api.CataloguePageRow[] = []
-  if (r.pleine) {
+  const fullPage = (product: number | null): api.CataloguePageRow => {
     const page: api.CataloguePageRow = { ...reuse('pleine'), layout: 'pleine', category: c, template: r.template, script: r.script, header: r.header, filler: null, fillerMediaId: null }
-    if (r.produit !== null) page.product = r.produit
+    if (product !== null) page.product = product
     else delete page.product
-    fresh.push(page)
+    if (r.info) page.info = r.info
+    else delete page.info
+    return page
   }
-  const rest = Math.max(0, count - (r.pleine ? 1 : 0))
+  // Tous en pleine page : une page par produit montré, dans l'ordre de la catégorie ; plus d'« autres ».
+  const all = r.pleine && r.tous && (input.ids?.length ?? 0) > 0
+  if (all) for (const id of input.ids ?? []) fresh.push(fullPage(id))
+  else if (r.pleine) fresh.push(fullPage(r.produit))
+  const rest = all ? 0 : Math.max(0, count - (r.pleine ? 1 : 0))
   const needed = rest ? Math.ceil(rest / LAYOUT_LABELS[r.layout].capacity) : r.pleine ? 0 : 1
   for (let j = 0; j < needed; j++) {
     const page: api.CataloguePageRow = { ...reuse(r.layout), layout: r.layout, category: c, template: r.template, script: r.script, header: r.header }
     delete page.product
+    delete page.info
     fresh.push(page)
   }
   const pages = before.filter((_, i) => !e.idx.includes(i))
@@ -514,7 +531,8 @@ function StepPresentation(p: WizardProps) {
 
   function apply(c: number, wanted: CategorySettings, products?: api.CatalogueProductRow[]) {
     const ids = products ? new Set(products.filter((r) => r.on).map((r) => r.id)) : checkedIds
-    const result = layoutCategory({ pages, pageCount: cat.pageCount, cats, count: countOf(c, ids), free: freeSet }, c, wanted)
+    const shownIds = p.products.filter((x) => x.categoryId === c && ids.has(x.id)).map((x) => x.id)
+    const result = layoutCategory({ pages, pageCount: cat.pageCount, cats, count: countOf(c, ids), free: freeSet, ids: shownIds }, c, wanted)
     if ('error' in result) {
       setNotice({ kind: 'error', text: `« ${catName(c)} » : ${result.error}` })
       return
@@ -638,7 +656,7 @@ function StepPresentation(p: WizardProps) {
   function categoryView(c: number) {
     const e = categoryState(pages, c)
     const n = countOf(c)
-    const rest = Math.max(0, n - (e.pleine ? 1 : 0))
+    const rest = e.tous ? 0 : Math.max(0, n - (e.pleine ? 1 : 0))
     const list = p.products.filter((x) => x.categoryId === c)
     const shown = list.filter((x) => checkedIds.has(x.id))
     const fullDoc = e.idx.find((i) => pages[i].layout === 'pleine')
@@ -677,20 +695,61 @@ function StepPresentation(p: WizardProps) {
             </div>
             {e.pleine ? (
               <>
-                <select className="wz-select" value={e.produit ?? ''} disabled={busy} onChange={(event) => apply(c, { produit: event.target.value ? Number(event.target.value) : null })} aria-label="Le produit de la pleine page">
+                <select
+                  className="wz-select"
+                  value={e.tous ? 'tous' : (e.produit ?? '')}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const v = event.target.value
+                    apply(c, v === 'tous' ? { tous: true, produit: null } : { tous: false, produit: v ? Number(v) : null })
+                  }}
+                  aria-label="Le produit de la pleine page"
+                >
                   <option value="">Le premier de la catégorie</option>
+                  {shown.length > 1 ? <option value="tous">Tous les produits de la catégorie · 1 par page</option> : null}
                   {shown.map((x) => (
                     <option key={x.id} value={x.id}>
                       {lang === 'nl' ? x.nameNl || x.name : x.name}
                     </option>
                   ))}
                 </select>
-                <small>{fullName ? `« ${fullName} » seul sur sa page, son poids, ses allergènes, son prix (barré par sa remise) et l’offre qui le contient.` : 'Le produit en grand, avec sa promotion quand il en a une.'}</small>
+                <small>
+                  {e.tous
+                    ? `Les ${shown.length} produits, chacun seul sur sa page, avec sa promotion quand il en a une : ${shown.length} pages.`
+                    : fullName
+                      ? `« ${fullName} » seul sur sa page, son poids, ses allergènes, son prix (barré par sa remise) et l’offre qui le contient.`
+                      : 'Le produit en grand, avec sa promotion quand il en a une.'}
+                </small>
               </>
             ) : (
               <small>Une page de plus, avant les autres : le produit en grand, son poids, ses allergènes, son prix barré par sa remise et l’offre qui le contient.</small>
             )}
           </div>
+          {e.pleine ? (
+            <div className={`wz-opt${e.info ? ' is-on' : ''}`}>
+              <div className="wz-opt__t">
+                <span>
+                  <i className="wz-dot" style={{ background: 'var(--wz-p)' }} />
+                  Informations produit
+                </span>
+                <span className="wz-grow" />
+                <Seg label="Informations produit" value={e.info !== null} options={[[false, 'Non'], [true, 'Oui']]} disabled={busy} onChange={(v) => apply(c, { info: v ? (e.info ?? 'A') : null })} />
+              </div>
+              {e.info ? (
+                <div className="wz-tiles wz-tiles--info">
+                  {api.CATALOGUE_INFO_TEMPLATES.map((t) => (
+                    <button key={t} type="button" className={`wz-tile${e.info === t ? ' is-on' : ''}`} disabled={busy} onClick={() => apply(c, { info: t })} title={INFO_TEMPLATE_LABELS[t].hint}>
+                      <InfoIcon template={t} />
+                      <span>
+                        {t} · {INFO_TEMPLATE_LABELS[t].label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <small>{e.info ? 'La description, le poids, les portions, les allergènes en toutes lettres et la conservation : la fiche de TF Buddy, rien à saisir.' : 'La page montre le nom, le poids, les allergènes et le prix.'}</small>
+            </div>
+          ) : null}
           {!e.pleine || rest > 0 ? (
             <>
               <div className="wz-q">{e.pleine ? (rest > 1 ? `Et les ${rest} autres ?` : 'Et l’autre ?') : `Comment présenter ${n > 1 ? `ces ${n} produits` : 'ce produit'} ?`}</div>
