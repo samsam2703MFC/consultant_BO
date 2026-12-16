@@ -46,3 +46,4 @@
 2026-12-16T19:25:11Z Social : une sélection de deux produits reste à deux (le serveur ne complète que si rien n'est choisi), vu en ligne à Halle (Sam, 16/12/2026)
 2026-12-16T19:56:43Z Social : le message du magasin (POST /integration/franchise/annonces : cadre, aperçu, programmation refusée sans la charte du réseau) (Sam, « Valider et coder », 16/12/2026)
 2026-12-16T19:56:40Z Catalogue : champ info des pleines pages (A, B, C), conservation lue dans le webshop, toute une catégorie en pleines pages, assistant et éditeur (Sam, « Garder les trois », 16/12/2026)
+2026-12-16T20:49:44Z Catalogue : gammesSansPresentation (présentation retirée, la gamme garde ses pages) et retrait de pages par 2 dans l'assistant (Sam, « Coder avec les recos », 16/12/2026)
