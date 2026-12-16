@@ -4347,6 +4347,11 @@ check('aperçu d’une sélection à phrase changée : la phrase relue ouvre le 
     json_encode([$code, $phIds, array_diff_key($phN, ['image' => 1])], JSON_UNESCAPED_UNICODE));
 [$code, $phE] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['phraseSelection' => '3 + 1 gratis']]);
 check('une phrase avec une remise tapée : dite sous le post, il ne part pas', $code === 200 && str_contains(implode(' ', $phE['proposition']['erreurs'] ?? []), 'TF Buddy'), json_encode([$code, $phE['proposition']['erreurs'] ?? null], JSON_UNESCAPED_UNICODE));
+[$code, $ph2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['autres' => ['p52']])]);
+[$code0, $ph0] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['autres' => []])]);
+check('une sélection de deux produits reste à deux (vu en ligne le 16/12/2026) ; sans autre produit choisi, le serveur en ajoute de la même gamme',
+    $code === 200 && ($ph2['proposition']['autres'] ?? null) === ['p52'] && $code0 === 200 && count($ph0['proposition']['autres'] ?? []) === 2,
+    json_encode([$code, $ph2['proposition']['autres'] ?? null, $code0, $ph0['proposition']['autres'] ?? null]));
 $nPosts = count(socItems('posts'));
 [$code, $phK] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$phProp + ['phraseSelection' => 'Lekker warm deze winter'],
     array_replace($phProp, ['jour' => $jT(6)]) + ['phraseSelection' => 'Warm en huisgemaakt']]]);
