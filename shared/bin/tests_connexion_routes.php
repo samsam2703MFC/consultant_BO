@@ -251,10 +251,14 @@ $_SERVER['HTTP_X_SERVICE_TOKEN'] = str_repeat('j', 40);
 verifier('ticket : portail inconnu, 422', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'rien'])[0], 422);
 [$c, $r] = appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing']);
 verifier('ticket : échangé (ni le jeton faux ni le portail inconnu ne l’ont consommé)', $c, 200);
-verifier('ticket : le compte, sans son téléphone', $r, ['ok' => true, 'compteId' => $samCompte['id'], 'nom' => 'Sam Admin', 'sessionExpire' => $fin]);
+verifier('ticket : le compte, sans son téléphone, ses portails et l’« aller » du cockpit', $r, ['ok' => true, 'compteId' => $samCompte['id'], 'nom' => 'Sam Admin', 'sessionExpire' => $fin,
+    'portails' => array_values(array_filter(ERPC_PORTAILS, static fn ($k) => erpc_permis($samCompte, $k))), 'aller' => '/consulant_bo/api/cockpit/acces/aller']);
 verifier('ticket : un seul usage', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 401);
 $t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
 verifier('ticket : Marketing non permis, 403', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 403);
+$pdo->exec("UPDATE erp_comptes SET portails = 'marketing,formation' WHERE telephone = '+32479000111'");
+$t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
+verifier('ticket : seulement les portails cochés', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[1]['portails'] ?? null, ['marketing', 'formation']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 
 /* --- six portails dans accesPortailsDe --- */

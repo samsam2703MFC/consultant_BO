@@ -1,0 +1,52 @@
+# Suivi des demandes de bureaux : Trooper contre L'Atelier (tableau de bord et portail Commercial)
+
+Lecture seule des deux dépôts, le 12/12/2026. Tout ce qui n'a pas été vu dans le code est marqué « non vérifié ».
+Abréviations : TB = tableau de bord magasin (panel/public/dashboard), PC = portail Commercial (commercial/), MD = MétaDonnée
+(marketing/src/metadonnee.php et marketing/public/assets/js/metadonnee.js, le cockpit du siège).
+
+## 1. Résumé en 5 lignes
+
+1. Trooper ne crée aucune donnée : il relit toutes les 15 min la liste légère du cockpit (`/trooper/bureaux?jours=60`) et la remontre ; le cockpit fait déjà les zones, l'ERP, les SMS et les relances.
+2. Son vrai apport est de présentation : une seule liste franchisé « À traiter / En cours / En ligne » qui mêle leads Meta et questionnaire, avec 4 étapes en traits et « pas vue depuis 26 h » en orange.
+3. Dans le TB, le franchisé voit seulement les demandes du questionnaire (Livraison › Bureaux) ; ses leads Meta ne sont pas dans le TB (vérifié : aucun appel à MétaDonnée dans livraison.js ni clients.js), il les suit dans l'ERP et par SMS.
+4. Pour le siège, L'Atelier en fait déjà plus (MD : relances SMS, escalade par e-mail, attribution manuelle et par plages de code postal, journal ; PC : leads Meta par magasin, rail avec pastilles) ; Trooper n'ajoute que la suggestion « magasin le plus proche » et un « Relier » en un geste.
+5. Le seul écart net hors présentation : les langues (Trooper fr, pl, en, nl ; le TB est en français seul, le PC en français avec des e-mails fr et nl).
+
+## 2. Ce que Trooper a en plus
+
+| Fonction | Ce que fait Trooper (fichier) | Ce que fait L'Atelier aujourd'hui (fichier) | Intérêt | Où ça irait | Effort | Dépendance |
+|---|---|---|---|---|---|---|
+| Une liste unique du franchisé, Meta + questionnaire, en 3 groupes (À traiter, En cours, En ligne 30 j) | `pages/bureaux.php`, `bureaux_atelier.php` (`tr_bx_groupes`), regroupement dans `agenci_bureaux.php` (`wsm_ai_bureaux_groupe`) | TB : bloc « Bureaux en développement » = questionnaire seul, « À valider » puis « traitées » (clients.js `blocDev`) ; leads Meta absents du TB, vus dans l'ERP et par SMS. PC : « Leads Meta » filtré par famille, mais pour le siège (portail commercial) | Haut | TB, en tête de Livraison › Bureaux | M | Une route du cockpit limitée à un magasin pour la session franchisé (non vérifié : le TB lit-il déjà `/metadonnee/leads?shop=` ? la route existe, son accès franchisé n'a pas été vu) |
+| Trois compteurs : « à traiter, dont N en retard », « en cours », « en ligne depuis 30 jours » | `pages/bureaux.php` (blocs `kpis`) | MD : KPI « Vus en moins de 2 h », « En retard » (metadonnee.js, `r.retard`) côté siège ; rien côté franchisé dans le TB | Haut | TB (Livraison › Bureaux) ; le PC a déjà « à traiter » par magasin | S | Même source que la ligne précédente |
+| 4 étapes en traits : Reçue, Contactée, Bureau créé, En ligne | `bureaux_atelier.php` (`tr_bx_pas`), `wsm_ai_bureaux_etape` | MD : deux points par lead (vu, contacté) et pastille de statut (pas vu, vu à rappeler, contacté, bureau créé, bureau connecté, perdu), metadonnee.js l.557-558 ; PC : une étiquette par famille (`FAM`) | Moyen | TB et PC (liste Leads Meta) | S | Aucune, données déjà dans `/metadonnee/leads` |
+| « Pas vue depuis 26 h » en orange, sur chaque lead non ouvert | `tr_bx_li` (`en_retard` vient de `retard_at`) | MD : pastille « pas vu · durée » (metadonnee.js l.576) ; cockpit : seuils réglables relanceH 2 h et escaladeH 24 h (metadonnee.php l.202) ; Trooper reprend les mêmes seuils (`tbxRetard`) | Faible côté siège, moyen côté TB | TB | S | Aucune |
+| Phrase de Troop : « 2 demandes attendent : X depuis 26 h, Y depuis 40 min » | `pages/bureaux.php` (`$bulle`) | Rien de équivalent dans le TB ; MD envoie un SMS au gérant à chaque lead et une relance | Moyen | TB | S | Aucune |
+| Fiche d'une demande avec ses 4 dates, la publicité d'origine, le nombre de relances SMS | `pages/bureau.php` | MD : fiche lead avec fil, journal (relance, escalade, sms), bouton « Relancer le franchisé par SMS » (metadonnee.js l.612, 735) : plus riche | Faible | (déjà là) | néant | néant |
+| Relier un lead « à attribuer » avec suggestion « magasin au code postal numériquement le plus proche » et motif du cockpit | `pages/bureau.php`, `wsm_ai_bureaux_suggestion`, `wsm_ai_bureaux_relier` | MD : liste déroulante « à attribuer » puis `PUT /metadonnee/leads/{id}` avec envoi à l'ERP (metadonnee.js l.733) ; plages de CP par formulaire (l.344, 500) ; PC : `smMagasinPourCp` attribue par code postal. Pas de suggestion de proximité vue | Moyen | MD (écran Leads) et PC | S | Aucune ; attention : une proximité numérique de code postal n'est pas une distance, à valider avec le PDG |
+| Vue siège « par magasin » : reçues, pas vues, en retard, en ligne (30 j) | `wsm_ai_bureaux_siege`, tableau dans `pages/bureaux.php` | PC : cartes par magasin (leads, à traiter, contacté, créé, connecté, perdu, % connectés) ; MD : tableau des magasins avec leads, vus en 2 h, retard (l.668) | Faible | (équivalent existant) | néant | néant |
+| Pastille et ligne « À faire » à l'Accueil | `catalogue_atelier.php` l.62-66, `accueil.php` l.32 | PC : pastilles du rail, leads à traiter et bureaux à valider (`ep_sm_alertes`) ; plus SMS, relances, e-mail d'escalade | Faible | néant | néant | néant |
+| Langues fr, nl, pl, en sur l'écran des bureaux, vérifiées sur iPhone 13 en pl et nl | `docs/trooper-bureaux/LISEZMOI.md`, dictionnaire `agenci_lang` | TB : français seul (le LISEZMOI de Trooper le dit : « le dashboard du cockpit n'existe qu'en français ») ; PC : interface en français, `SM_LANGUES = fr, nl` seulement pour les e-mails (commercial.php l.28) ; polonais : aucune trace dans le TB, le PC ni le cockpit (grep) | Moyen si des franchisés ne lisent pas le français (non vérifié : lesquels) | TB (Livraison › Bureaux) puis PC | L pour tout le TB, M pour le seul écran Bureaux | Une couche de traduction dans le TB, qui n'en a pas (non vérifié si une existe ailleurs) |
+| Indicateur de fraîcheur : « lu il y a 12 min », orange au-delà de 30 min, prochaine lecture | `tr_bx_lu`, `tr_bx_prochaine` | Sans objet : le TB et le PC lisent en direct | Faible | néant | néant | Propre à l'architecture de Trooper (relève de 15 min) |
+| Les limites écrites à l'écran (« ne garde pas les coordonnées », « n'utilise pas Claude ») | `pages/bureaux.php` (carte « Ses limites ») | Aucune carte équivalente | Faible | néant | néant | néant |
+
+Délais : Trooper relit 60 jours (le cockpit accepte de 1 à 90, `trooper_bureaux.php` l.130) et montre « En ligne » sur 30 jours (`wsm_ai_bureaux_groupe`, `30 * 86400`). L'Atelier : PC propose 7, 30, 90 jours (cockpit jusqu'à 365), MD chiffre sur 30 jours. Le seuil du « retard » n'est pas à Trooper : il vient du cockpit (relanceH, escaladeH). Il n'y a donc pas d'avantage de délai côté Trooper. Pas de relance propre à Trooper : il n'écrit à personne et affiche seulement le nombre de relances SMS du cockpit.
+
+## 3. Ce que L'Atelier a en plus (en bref)
+
+- Le questionnaire : le franchisé le **valide** (« Valider », création du bureau dans TF Buddy) ; Trooper le lit seulement (spec, non-buts).
+- Le **hors zone** complet dans le TB : filtre par statut TF Buddy (Nouvelle, En analyse, Contacté, Clôturée), recherche, distance en km, « Créer le bureau », « Renvoyer », notification e-mail ; Trooper n'a qu'un bloc en lecture seule.
+- L'**onboarding** réel : « Ajouter un bureau », fiche du bureau, sites, tournées, personnes (livraison.js, clients.js) ; Trooper renvoie vers le TB.
+- Les **relances** : SMS au gérant à chaque lead, relance après 2 h (jusqu'à 2 fois), e-mail d'escalade au consultant après 24 h, bouton « Relancer le franchisé par SMS », modèles de messages (MD).
+- L'**attribution** automatique par plages de code postal par formulaire et par magasin, le journal complet, la correction des leads rejetés, le rattrapage de l'historique (90 jours chez Meta).
+- Le **formulaire Meta « Lunch au bureau »** créé par l'API, la vidéo, le texte de la publicité, l'aperçu (PC, `commercial_meta.php`), le générateur de lien et de QR du questionnaire (clients.js).
+- Le PC : l'assistant « Nouveau bureau », bons de bienvenue, offres, catalogues, échantillons, gains, « Ma semaine » et l'application mobile de terrain (`commercial_semaine.php`).
+- Des chiffres que Trooper n'a pas : taux de leads vus en moins de 2 h, % de connectés, commandes des bureaux.
+- Aucune dépendance à une relève : l'état est en direct.
+
+## 4. Ce que je recommande (1 à 3 ajouts)
+
+1. **Une liste « Mes demandes » en tête de Livraison › Bureaux (TB) : à traiter, en cours, en ligne 30 j, avec les trois compteurs.** Elle réunit les leads Meta et les demandes du questionnaire, aujourd'hui éclatés entre l'ERP, les SMS et le bloc « Bureaux en développement » ; c'est le seul vrai trou du franchisé, et les données existent déjà dans le cockpit. Effort M, la condition est l'accès franchisé à la route (non vérifié).
+2. **Les 4 étapes en traits et « pas vue depuis X » dans la liste Leads Meta du PC et de MD.** Peu coûteux (S) et plus lisible que les deux points actuels ; reprend les statuts existants sans rien changer au cockpit.
+3. **Une suggestion du magasin le plus proche pour les leads « à attribuer » (MD, Leads).** Elle ne fait que préremplir la liste déroulante et réduit les leads qui attendent ; à décider avec le PDG si la proximité numérique du code postal est acceptable, sinon utiliser la distance réelle. Les langues (nl ou pl) ne sont recommandées que si le PDG confirme des franchisés qui ne lisent pas le français : alors commencer par le seul écran Bureaux.
+
+Fichiers lus : /home/user/WSB/generique/trooper/pages/{bureaux,bureau}.php, /home/user/WSB/generique/trooper/bureaux_atelier.php, /home/user/WSB/generique/backoffice/php-api/agenci_bureaux.php, /home/user/WSB/docs/trooper-bureaux/LISEZMOI.md, /home/user/WSB/docs/superpowers/specs/2026-12-12-trooper-bureaux-design.md, /home/user/consultant_bo/shared/src/trooper_bureaux.php, /home/user/consultant_bo/panel/public/dashboard/{livraison,clients}.js, /home/user/consultant_bo/commercial/{CLAUDE.md,src/commercial.php,public/commercial/commercial.js}, /home/user/consultant_bo/marketing/{src/metadonnee.php,public/assets/js/metadonnee.js}. Non lus : commercial_semaine.php (survol seulement via CLAUDE.md), les maquettes PNG, le CSS de Trooper, l'accès franchisé aux routes MD.

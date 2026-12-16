@@ -1,5 +1,6 @@
 import { menuRoute, navFor } from '../lib/navigation'
 import type { Role, Route } from '../lib/navigation'
+import { Portails, type Portail } from './Portails'
 
 interface SidebarProps {
   role: Role
@@ -8,7 +9,7 @@ interface SidebarProps {
   brandName: string | null
   onNavigate: (route: Route) => void
   /** D'où vient l'identité, et qui est connecté. */
-  account?: { via: 'erp' | 'dev' | 'service' | null; label: string | null }
+  account?: { via: 'erp' | 'dev' | 'service' | null; label: string | null; portails?: Portail[] }
   onLogin?: () => void
   onLogout?: () => void
 }
@@ -52,12 +53,13 @@ export default function Sidebar({ role, route, brandName, onNavigate, account, o
         <div className="sidebar__kicker">Module Marketing</div>
       </div>
 
-      <div className="sidebar__back">
-        <a href="#" onClick={(event) => event.preventDefault()}>
-          <Icon path="M19 12H5M12 19l-7-7 7-7" />
-          Retour à l’ERP
-        </a>
-      </div>
+      {/* Le sélecteur des portails (12/12/2026, Sam : « manque drop list ») à la place de « Retour à l'ERP », qui ne menait
+          nulle part : seulement pour un compte venu du cockpit par la connexion commune, avec ses portails permis. */}
+      {account?.portails?.length ? (
+        <div className="sidebar__portails">
+          <Portails courant="marketing" liste={account.portails} />
+        </div>
+      ) : null}
 
       {/* L'enseigne se lit, elle ne se choisit pas : elle vient de l'ERP par
           l'adresse (`?brand=1`). Elle reste affichée parce qu'on travaille sur

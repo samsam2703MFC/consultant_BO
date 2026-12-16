@@ -5043,6 +5043,30 @@ check('passage : le ticket part au Cockpit, en POST, au jeton de service, pour l
 check('passage : la session du module ne dure pas plus que celle d\'origine',
     ($ouvertPassage['expires'] ?? PHP_INT_MAX) <= $finOrigine, (string) ($ouvertPassage['expires'] ?? 'aucune'));
 
+// Le sélecteur des portails (12/12/2026, Sam : « manque drop list ») : le Cockpit rend les portails permis au compte et
+// l'adresse de son « aller » ; la session les garde, GET /session les rend avec leur adresse.
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true, 'compteId' => 2, 'nom' => 'Sam Admin', 'sessionExpire' => $finOrigine,
+    'portails' => ['marketing', 'formation', 'inconnu', 'agents'], 'aller' => '/consulant_bo/api/cockpit/acces/aller'])];
+$cookiePortails = (string) $cookieDe($passer(['ticket' => $ticketRecette]));
+\Marketing\Support\Identity::resolve([], ['mar_session' => $cookiePortails]);
+$sessionPortails = call($router, 'GET', '/api/v1/marketing/session');
+check('portails : les portails permis, dans l\'ordre du cockpit, chacun par l\'« aller » du cockpit (une clé inconnue écartée)',
+    ($sessionPortails['body']['portails'] ?? null) === [
+        ['cle' => 'marketing', 'nom' => 'Marketing', 'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => './'],
+        ['cle' => 'formation', 'nom' => 'Formation', 'role' => 'Formations, manuel du réseau, examens', 'url' => '/consulant_bo/api/cockpit/acces/aller?vers=formation'],
+        ['cle' => 'agents', 'nom' => 'Agents IA', 'role' => 'Le back office de Troop et des agents', 'url' => '/consulant_bo/api/cockpit/acces/aller?vers=agents'],
+    ],
+    json_encode($sessionPortails['body']['portails'] ?? null));
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true, 'compteId' => 2, 'nom' => 'Sam Admin', 'sessionExpire' => $finOrigine,
+    'portails' => ['marketing', 'pilotage'], 'aller' => 'javascript:alert(1)"'])];
+\Marketing\Support\Identity::resolve([], ['mar_session' => (string) $cookieDe($passer(['ticket' => $ticketRecette]))]);
+check('portails : une adresse d\'« aller » illisible n\'est jamais donnée, le portail est grisé (url null)',
+    array_column(call($router, 'GET', '/api/v1/marketing/session')['body']['portails'] ?? [], 'url', 'cle') === ['marketing' => './', 'pilotage' => null]);
+\Marketing\Support\Identity::resolve([], ['mar_session' => $cookieReseau]);
+check('portails : une connexion par l\'ERP n\'a pas de sélecteur (liste vide)',
+    (call($router, 'GET', '/api/v1/marketing/session')['body']['portails'] ?? null) === []);
+\Marketing\Support\Identity::resolve([], []);
+
 foreach ([401 => 'ticket échu ou déjà servi', 403 => 'Marketing non permis'] as $code => $cas) {
     $cockpitPassage = static fn (): array => [$code, (string) json_encode(['error' => 'refus'])];
     $refusPassage = $passer(['ticket' => $ticketRecette]);

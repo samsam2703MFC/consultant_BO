@@ -1199,7 +1199,18 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         return [$fr !== '' ? $fr : $nl, $nl];
     };
     if ($troop) { [$texte, $texteNl] = $trTexte($trTextes[0]); }
-    $statut = $r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) ? 'À valider' : 'Programmé';
+    // La phrase d'une sélection (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits) : relue par
+    // l'Assistant IA (sfCmPhrase) et lui seul — « Créer un post » ne la reçoit pas.
+    $assistant = ($session['via'] ?? '') === 'assistant' && !$troop;
+    $phraseSel = $assistant && is_string($b['phraseSelection'] ?? null) ? sfCmPhraseNette((string) $b['phraseSelection']) : '';
+    // La phrase est dans la langue de la boutique : elle ouvre le texte de cette langue (l'autre s'il est seul).
+    if ($phraseSel !== '') {
+        if (sfLangue($s) === 'nl' && trim($texteNl) !== '') { $texteNl = sfCmAvecPhrase($texteNl, $phraseSel); }
+        elseif (trim($texte) !== '') { $texte = sfCmAvecPhrase($texte, $phraseSel); }
+        else { $texteNl = sfCmAvecPhrase($texteNl, $phraseSel); }
+    }
+    // Une phrase changée par le franchisé (`valider`, posé par sfAbProgrammer) : le post passe « À valider ».
+    $statut = $r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) || ($assistant && !empty($session['valider'])) ? 'À valider' : 'Programmé';
     // « assistant » : le lot proposé par le community manager du dashboard magasin, programmé par le franchisé (src/agentboutique.php).
     $auteur = match ((string) ($session['via'] ?? '')) { 'apercu' => 'Franchiseur (aperçu) · ', 'assistant' => 'Franchisé (Assistant IA) · ', default => 'Franchisé · ' } . $s['name'];
     $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],

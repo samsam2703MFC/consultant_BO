@@ -1099,6 +1099,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     (`agpMois`, `agpBriefMois` ; `apercu: false` sans dessin, `true` avec les visuels), plan posé par règles au Marketing
     (`agentmois.php` : quatre semaines depuis lundi prochain, un post de promotion seulement un jour où elle vaut). Un lot
     programmé a 12 posts au plus (`AGP_MOIS_MAX`). Gestes au banc : `node docs/maquettes/cm-promos-creneaux-mois/capturer-code.cjs <banc> <rendus>`.
+  - **La sélection : plusieurs produits et une phrase** (12/12/2026, Sam : « un template mise en avant de plusieurs produits
+    avec une phrase qu'on peut choisir (garder la typo) », puis « Coder avec les recos » ; maquette
+    `docs/maquettes/posts-phrase-produits`). Sous un post « La sélection », dans la carte et dans le tiroir (`ipvPhraseRang`) :
+    - « Phrases du réseau ▾ ». Ce sont les phrases du Marketing (`sfCmPhrases`, le réglage `cm_phrases`), dans la langue de
+      la boutique, avec la française dessous à Halle.
+    - Une case de 45 caractères que le franchisé adapte. Elle part quand on quitte la case ou sur Entrée, et le Marketing
+      relit tout (`sfCmPhrase`) : ni chiffre, ni €, ni %, ni lien ; une phrase refusée reste dans la case.
+    - « Les produits · n sur 4 » et « changer » : trois autres produits au plus (`SF_CM_AUTRES_MAX`, `autresMax` des
+      produits).
+
+    La phrase est dessinée à la typo du titre, sous son accroche. Sa place est toujours celle de deux lignes : les photos ne
+    bougent pas (Sam : « faire toujours en sorte que les photos aient la même taille que s'il y avait deux lignes »). Elle
+    ouvre aussi le texte du post.
+
+    **Une phrase du réseau part comme avant ; une phrase changée fait passer le post « À valider »** (`phraseLibre`, dit en
+    or foncé sous la case). C'est le second texte du franchisé sur un visuel, après la phrase d'un événement du plan du
+    mois. Seule `phraseSelection` passe le relais (`AGP_CHAMPS`, `agpPhrase`). Un Marketing d'avant n'a pas de phrases :
+    pas de case. Gestes au banc : `node docs/maquettes/posts-phrase-produits/capturer-code.cjs <rendus>`, captures `code-*.png`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
@@ -1171,3 +1189,4 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `lireAux`. Tests : `php panel/bin/tests_relire_tout.php` ; les gestes : `node docs/maquettes/relire-tout/mesurer.cjs`.
 - **Tests** : `php panel/bin/tests_*.php` (assistant, bundles, boîte mail, trésorerie, primes, profil, vidéos…).
 - **Briefing du lundi** (12/12/2026, Sam : « briefing du lundi dans le dashboard franchisé ») : page du rail « Les chiffres », une feuille A4 sur la semaine close (trafic, clients, vendeuses, défis) — `src/briefing.php` (préfixe `brf`, `GET /dashboard/briefing`, `POST /dashboard/briefing/defis`, table `panel_briefing_reponse`, réglage `brfQuestions`), `public/dashboard/briefing.js` + `briefing.css`. Marge par vendeuse (%, jamais en euros) dans le ticket relevé : `pvMargeLignes` (`shared/src/panel_ventes.php`), `PV_LIGNES_VERSION` 4, un jour compté sans coûts garde la version 3 et est recompté quand les coûts du magasin reviennent (pvCroiseesComplement saute ces jours tant que `coutsPanelMagasin` est vide ; un recomptage forcé sans coûts garde la marge gravée, jamais de recul en v3). Un jour de tickets sans marge (`brfSommeReleve` → `sansMarge`) rend la partie vendeuses `partiel` (`margeJoursManquants`) : gardée dix minutes. Poubelles en % = le `invendusPct` de la vue Semaine (CA hors TVA, `brfPoubellesPct`). Sans objectif d'articles, la semaine d'avant sert d'objectif ; sans l'une ni l'autre, pas de réponse. Place : un magasin sans `source` la semaine-là ne compte pas. Tests : `php panel/bin/tests_briefing.php`, `tests_briefing_assemblage.php`.
+- **Accords de remise des offres** (12/12/2026) : plafond du réseau (`offres_plafond_remise`, 15 par défaut) et accords du siège dans `panel/src/offres_plafond.php` (préfixe `opl`, table `panel_offre_accord`) ; le franchisé voit l'état dans « Avant d'envoyer » (Offres), le siège décide dans le portail Commercial (`#accords`) ; captures `capturer-code.cjs offres|accords`, `code-accords-siege.png`.

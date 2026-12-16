@@ -183,7 +183,7 @@
     if (st.mode === 'tournee') { rendre(); return Promise.resolve(); }
     if (st.onglet === 'b2c') { lireFidelite(frais); return lireParticuliers(frais); }
     if (st.onglet === 'b2b') { if (!st.b.d && !st.b.lecture) { lireBureaux(); } return lireEntreprises(frais); }
-    if (st.onglet === 'bur') { st.b.det = {}; if (frais) { st.b.tour = null; } lireDev(); return lireBureaux(); }
+    if (st.onglet === 'bur') { st.b.det = {}; if (frais) { st.b.tour = null; } lireBxd(); lireDev(); return lireBureaux(); }
     return lireAnalyse();
   }
 
@@ -689,9 +689,9 @@
    *  ce que voient vos clients, les demandes hors zone), l'assistant « Ajouter un bureau », la fiche d'un bureau. */
   function vueBureauxLiv() {
     const B = st.b, d = B.d;
-    const tir = B.w ? vueAssistant() : B.devSel ? tiroirDemande() : d && d.ok ? tiroirBureau(d.data.bureaux) : '';
+    const tir = B.w ? vueAssistant() : B.devSel ? tiroirDemande() : B.bxdSel ? tiroirLead() : d && d.ok ? tiroirBureau(d.data.bureaux) : '';
     const err = B.sel && !B.w && !B.devSel && d && !d.ok ? refus(d, 'Les bureaux du magasin') : B.sel && B.err && !d ? `<div class="pcl-vide error card">${esc(B.err)}</div>` : '';
-    return blocDev() + err + tir;
+    return blocDem() + blocDev() + err + tir;
   }
   const detDe = ch => st.b.det[st.b.sel + ch];
   const detCorps = (ch, f) => { const x = detDe(ch); if (!x || x.lecture) { lireDet(ch); return attente('Lecture…'); } if (!x.ok) { return `<div class="pcl-aide error">${esc(x.texte || x.motif || 'illisible')}</div>`; } return f(x.data || {}); };
@@ -809,6 +809,109 @@
         <div class="pcl-aide">Chaque inscription crée le compte webshop de la personne${promo ? ', son bon' : ''} et la société dans TF Buddy ; si le bureau de sa société existe déjà, elle le rejoint aussitôt. Sinon, le bureau attend ici votre validation.</div></div></div>
       ${blocLien()}${blocTournees()}${A.length ? tab(A) : ''}${T.length ? `<div class="pcl-pied"><button type="button" class="linklike" data-act="dev-traitees">${B.devTraitees ? 'masquer' : 'voir'} les ${T.length} demande${T.length > 1 ? 's' : ''} traitée${T.length > 1 ? 's' : ''}</button></div>${B.devTraitees ? tab(T) : ''}` : ''}${blocHorsZone()}</section>`;
   }
+  /* ── Vos demandes de bureaux (12/12/2026, repris de l'agent Commercial de Trooper) ───────────────────────────────
+   * GET /dashboard/bureaux-demandes → {comptes, phrase, groupes: {a_traiter, en_cours, en_ligne}, erreurs?} : les leads Meta et
+   * les demandes du formulaire en une liste ; chaque ligne : source (meta | questionnaire), id, entreprise, cp, recu, etape
+   * (0 perdue ou refusée, 1 reçue, 2 contactée, 3 bureau créé, 4 en ligne), sous {texte, retard}, lien (leads). « Ouvrir » :
+   * un lead s'ouvre dans un tiroir (GET …/meta/{id}), une demande du formulaire dans le tiroir qui existe déjà. Lu à chaque
+   * lecture de la page Bureaux, relu avec « relire ». */
+  function lireBxd() {
+    const B = st.b, shop = st.shop;
+    B.bxd = { shop, lecture: true, d: B.bxd && B.bxd.shop === shop ? B.bxd.d : null, err: null };
+    return lire('/dashboard/bureaux-demandes').then(d => { if (B.bxd && B.bxd.shop === shop) { B.bxd = { shop, d, err: null }; } })
+      .catch(e => { if (B.bxd && B.bxd.shop === shop) { B.bxd = { shop, d: null, err: e.message }; } }).finally(rendre);
+  }
+  const BXD_ETAPES = ['Perdue', 'Reçue', 'Contactée', 'Bureau créé', 'En ligne'];
+  const BXD_GROUPES = [['a_traiter', 'À traiter'], ['en_cours', 'En cours'], ['en_ligne', 'En ligne depuis 30 jours']];
+  /** « 12/12, 9 h 40 » depuis « AAAA-MM-JJ HH:MM:SS » (heure du serveur). */
+  const bxdQuand = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + ', ' + (+s.slice(11, 13)) + ' h ' + s.slice(14, 16) : '';
+  /** Les quatre traits d'une ligne : verts jusqu'à l'étape atteinte ; en retard, le trait attendu est en --prize. */
+  function bxdTraits(x) {
+    const n = Math.max(0, Math.min(4, x.etape | 0)), r = x.retard && n >= 1 && n < 4;
+    return `<span class="pcl-dem-pas" aria-hidden="true">${[0, 1, 2, 3].map(i => `<i class="${i < n ? 'f' : i === n && r ? 'r' : ''}"></i>`).join('')}</span>`;
+  }
+  function bxdLigne(x) {
+    const meta = x.source === 'meta', s = x.sous || {}, perdue = !x.etape;
+    const lib = perdue ? (meta ? 'Perdue' : 'Refusée') : BXD_ETAPES[x.etape] || '';
+    return `<tr data-bxd="${esc(x.source)}:${x.id}"><td>${esc(x.entreprise || 'Sans nom')}${x.cp ? `<small>${esc(x.cp)}</small>` : ''}</td>
+      <td class="pcl-dem-src">${meta ? 'Publicité Meta' : 'Formulaire'}</td><td>${esc(bxdQuand(x.recu))}</td>
+      <td class="${perdue ? 'pcl-dem-off' : ''}">${bxdTraits(x)}${esc(lib)}${s.texte ? `<small class="pcl-dem-sous${s.retard ? ' att' : ''}">${esc(s.texte)}</small>` : ''}</td>
+      <td class="a"><button type="button" class="btn btn--sm" data-act="bxd-ouvrir" data-src="${esc(x.source)}" data-id="${x.id}">Ouvrir</button></td></tr>`;
+  }
+  /** « dont 1 pas vue depuis 26 h » : le plus ancien retard, dit avec le texte du serveur. */
+  function bxdRetard(D) {
+    const n = D.comptes.retard | 0;
+    if (n < 1) { return ''; }
+    const L = (D.groupes.a_traiter || []).filter(x => x.retard).sort((a, b) => String(a.recu).localeCompare(String(b.recu)));
+    const m = L.length ? /depuis (.+)$/.exec((L[0].sous || {}).texte || '') : null;
+    return `dont ${n} pas ${n > 1 ? 'vues' : 'vue'}${m ? ' depuis ' + esc(m[1]) : ''}`;
+  }
+  function blocDem() {
+    const X = st.b.bxd;
+    if (!X) { return ''; }
+    if (X.err) { return note('Les demandes ne se lisent pas : ' + esc(X.err), 'pcl-note-doux pcl-dem-err'); }
+    const D = X.d;
+    if (!D || !D.comptes) { return ''; }
+    const G = D.groupes || {}, c = D.comptes, vide = BXD_GROUPES.every(([k]) => !(G[k] || []).length);
+    const retard = bxdRetard(D);
+    const corps = vide ? '<p class="pcl-dem-vide">Aucune demande de bureau depuis 60 jours.</p>'
+      : BXD_GROUPES.filter(([k]) => (G[k] || []).length).map(([k, l]) => `<div class="pcl-dem-grp">${l}</div><table class="pcl-dem-t"><colgroup><col class="c1"><col class="c2"><col class="c3"><col><col class="c5"></colgroup><tbody>${G[k].map(bxdLigne).join('')}</tbody></table>`).join('');
+    return `<section class="card pcl-carte pcl-dem" aria-label="Vos demandes de bureaux"><div class="pcl-dev-tete"><div><div class="pcl-dev-titre">Vos demandes de bureaux</div>
+        <div class="pcl-aide">Les publicités « Lunch au bureau » et le formulaire d’inscription, au même endroit.</div></div></div>
+      ${(D.erreurs || []).includes('leads') ? note('Les leads Meta ne se lisent pas pour le moment : seules les demandes du formulaire sont affichées.', 'pcl-note-doux pcl-dem-err-leads') : ''}
+      <div class="pcl-dem-k"><div><b>${nf(c.a_traiter)}</b><span>à traiter</span>${retard ? `<small class="att">${retard}</small>` : ''}</div>
+        <div><b>${nf(c.en_cours)}</b><span>en cours</span><small>contactées, bureau créé, en attente de la mise en ligne</small></div>
+        <div><b>${nf(c.en_ligne)}</b><span>en ligne depuis 30 jours</span></div></div>
+      ${D.phrase ? `<p class="pcl-dem-troop"><i>Troop · Spécialiste vente</i>${esc(D.phrase)}</p>` : ''}${corps}</section>`;
+  }
+  /** Ouvrir une demande : un lead dans son tiroir (lu), une demande du formulaire dans le tiroir existant. */
+  function ouvrirDemande(src, id) {
+    const B = st.b;
+    B.sel = null; B.devMsg = null; B.entre = true;
+    if (src === 'meta') {
+      B.devSel = null; B.bxdSel = { id, lecture: true };
+      rendre();
+      lire('/dashboard/bureaux-demandes/meta/' + id).then(d => { if (B.bxdSel && B.bxdSel.id === id) { B.bxdSel = { id, d: d.lead }; } })
+        .catch(e => { if (B.bxdSel && B.bxdSel.id === id) { B.bxdSel = { id, err: e.code === 404 ? 'Cette demande est introuvable\u00A0: elle n’est plus à ce magasin.' : e.message }; } }).finally(rendre);
+      return;
+    }
+    B.bxdSel = null; B.devSel = id; rendre();
+    if (B.d && B.d.ok) { lireOptions().then(rendre); }
+  }
+  /** « Ouvrir » d'une demande du questionnaire que la liste des bureaux en développement ne donne pas (pas encore lue, en
+   *  échec, ou plus dedans) : le tiroir le dit en une ligne discrète, au lieu de ne rien ouvrir. */
+  function tiroirDemandeAbsente() {
+    const B = st.b;
+    const note = !B.dev && !B.devErr ? attente('Lecture du questionnaire…') : `<div class="pcl-aide">${B.dev ? 'Cette demande n’est plus dans le questionnaire.' : 'Le questionnaire ne se lit pas pour le moment.'}</div>`;
+    return `<div class="pcl-tir-voile" data-act="dev-fermer-fond"></div>
+      <aside class="pcl-tir${entree()}" role="dialog" aria-modal="true" aria-label="Demande du questionnaire">
+        <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">Demande du questionnaire</div></div>
+          <button type="button" class="btn btn--sm btn--icon" data-act="dev-fermer" aria-label="Fermer">${SVG(ICO.x)}</button></div>
+        <div class="pcl-tir-corps">${note}</div>
+        <div class="pcl-tir-pied"><span class="pcl-sp"></span><button type="button" class="btn btn--ghost btn--sm" data-act="dev-fermer">Fermer</button></div>
+      </aside>`;
+  }
+  /** Le tiroir d'un lead Meta : l'entreprise, la personne à rappeler, ses réponses, le lien vers l'ERP. */
+  function tiroirLead() {
+    const S = st.b.bxdSel;
+    if (!S) { return ''; }
+    const x = S.d || {}, nom = x.entreprise || 'Demande';
+    const tel = x.telephone ? `<a href="tel:${esc(String(x.telephone).replace(/[^\d+]/g, ''))}">${esc(x.telephone)}</a>` : '';
+    const mail = x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : '';
+    const rep = (x.reponses || []).filter(r => r.question || r.reponse);
+    const corps = S.lecture ? attente('Lecture de la demande…') : S.err ? `<div class="pcl-aide error">${esc(S.err)}</div>`
+      : `<div class="pcl-tir-2"><section class="pcl-tir-sec"><h4>La personne</h4>${ligneF('Entreprise', esc(x.entreprise)) + ligneF('Nom', esc(x.contact)) + ligneF('Téléphone', tel) + ligneF('E-mail', mail)
+          + ligneF('Code postal', esc(x.cp)) + ligneF('Reçue le', esc(bxdQuand(x.recu)))}</section>
+        <section class="pcl-tir-sec"><h4>Ses réponses</h4>${rep.length ? rep.map(r => ligneF(r.question, esc(r.reponse))).join('') : '<div class="pcl-aide">Aucune réponse au formulaire.</div>'}</section></div>`;
+    return `<div class="pcl-tir-voile" data-act="bxd-fermer-fond"></div>
+      <aside class="pcl-tir${entree()}" role="dialog" aria-modal="true" aria-label="${esc(nom)}">
+        <div class="pcl-tir-tete"><div><div class="pcl-tir-nom">${esc(nom)}</div>
+          <div class="pcl-fmeta">Publicité Meta${x.form ? ' · ' + esc(x.form) : ''}</div></div>
+          <button type="button" class="btn btn--sm btn--icon" data-act="bxd-fermer" aria-label="Fermer">${SVG(ICO.x)}</button></div>
+        <div class="pcl-tir-corps">${corps}</div>
+        <div class="pcl-tir-pied">${x.lien ? `<a class="btn btn--sm" href="${esc(x.lien)}" target="_blank" rel="noopener noreferrer">Ouvrir dans l’ERP</a>` : ''}<span class="pcl-sp"></span><button type="button" class="btn btn--ghost btn--sm" data-act="bxd-fermer">Fermer</button></div>
+      </aside>`;
+  }
   /** Ce que voient vos clients (27/11/2026, Sam : « la base sont les tournées webshop ») : les tournées que le webshop
    *  publie pour ce magasin. Les deux pages Livraison au bureau (celle d'atelierby.be, celle du webshop) n'affichent
    *  qu'elles : jours, créneau et heure limite viennent de TF Buddy, sans aucun chiffre écrit ailleurs. */
@@ -907,7 +1010,7 @@
   /** Le tiroir d'une demande : ce qu'elle a créé dans TF Buddy, et la validation (le bureau créé, la personne reliée). */
   function tiroirDemande() {
     const B = st.b, D = B.dev, x = D && D.demandes.find(y => y.id === B.devSel);
-    if (!x) { return ''; }
+    if (!x) { return tiroirDemandeAbsente(); }
     const d = x.d || {};
     const o = B.options || {}, R = [['', 'Aucune tournée pour l’instant'], ...(o.routes || []).map(r => [r.id, r.name + (r.start_time ? ' (' + String(r.start_time).slice(0, 5) + ')' : '')])];
     const sec = (titre, corps) => `<section class="pcl-tir-sec"><h4>${titre}</h4>${corps}</section>`;
@@ -1839,6 +1942,7 @@
     const act = a.dataset.act, id = a.dataset.id ? +a.dataset.id : null, v = a.dataset.v;
     if (act === 'fermer-fond') { if (ev.target === a && !(st.mo && ((st.mo.prog && !st.mo.fin) || st.mo.type === 't-tournee'))) { st.mo = null; rendre(); } return; }
     if (act === 'b-fermer-fond') { if (ev.target === a) { st.b.sel = null; st.b.pdf = null; rendre(); } return; }
+    if (act === 'bxd-fermer-fond') { if (ev.target === a) { st.b.bxdSel = null; rendre(); } return; }
     if (act === 'dev-fermer-fond') { if (ev.target === a) { st.b.devSel = null; st.b.devMsg = null; rendre(); } return; }
     if (a.tagName === 'TR' && ev.target.closest('button')) { return; }
     ev.preventDefault();
@@ -1990,6 +2094,8 @@
       case 'hz-renvoyer': B.hzBusy = a.dataset.cle; B.hzMsg = null; rendre();
         envoyer('/dashboard/bureaux-dev/renvoyer', { id }).then(() => { B.hzMsg = { texte: 'Demande remise à TF Buddy.' }; return lireDev(); })
           .catch(e => { B.hzMsg = { err: e.message }; }).finally(() => { B.hzBusy = null; rendre(); }); break;
+      case 'bxd-ouvrir': ouvrirDemande(a.dataset.src, id); break;
+      case 'bxd-fermer': B.bxdSel = null; rendre(); break;
       case 'dev-sel': B.devSel = id; B.entre = true; B.devMsg = null; B.sel = null; rendre(); if (B.d && B.d.ok) { lireOptions().then(rendre); } break;
       case 'dev-fermer': B.devSel = null; B.devMsg = null; rendre(); break;
       case 'dev-bureau': B.devSel = null; B.sel = id; B.entre = true; rendre(); break;
@@ -2087,7 +2193,7 @@
     if (ev.key !== 'Escape' || !st.el || !document.body.contains(st.el)) { return; }
     if (st.mo && st.mo.prog && !st.mo.fin) { return; }   // un nettoyage en cours ne se ferme pas d'un geste
     if (st.mo && st.mo.type === 't-tournee' && st.mo.etape > 1) { return; }   // ni une tournée saisie sur plusieurs étapes (la croix la ferme)
-    if (st.mo) { st.mo = null; rendre(); } else if (st.onglet === 'b2c' && st.f.sel) { st.f.sel = null; rendre(); } else if (st.onglet === 'bur' && st.b.devSel && !st.b.w) { st.b.devSel = null; st.b.devMsg = null; rendre(); } else if (st.onglet === 'bur' && st.b.sel && !st.b.w) { st.b.sel = null; st.b.pdf = null; rendre(); }
+    if (st.mo) { st.mo = null; rendre(); } else if (st.onglet === 'b2c' && st.f.sel) { st.f.sel = null; rendre(); } else if (st.onglet === 'bur' && st.b.bxdSel && !st.b.w) { st.b.bxdSel = null; rendre(); } else if (st.onglet === 'bur' && st.b.devSel && !st.b.w) { st.b.devSel = null; st.b.devMsg = null; rendre(); } else if (st.onglet === 'bur' && st.b.sel && !st.b.w) { st.b.sel = null; st.b.pdf = null; rendre(); }
   });
 
   /** Vendre › Clients : l'onglet gardé, ou Entreprises B2B (« bur », l'ancien onglet Bureaux, n'en est plus un). */
@@ -2104,7 +2210,7 @@
         st.p = { q: '', filtre: '', compte: '', d: null, err: null, lecture: false, sel: null, fiche: null, ficheErr: null };
         st.f = { shop: null, d: null, err: null, lecture: false, vue: st.f.vue, sel: null, tk: {} };
         st.e = { d: null, err: null, lecture: false, q: '', score: '', ca: '', freq: '', incompl: false, sel: null, fiche: null, ficheErr: null, tri: null, cmd: {}, cmdOuv: null };
-        st.b = { d: null, err: null, lecture: false, q: '', statut: '', sel: null, ong: 'livraison', det: {}, options: null, w: null, pdf: null, dev: null, devErr: null, devSel: null, devMsg: null, devBusy: false, devTraitees: false };
+        st.b = { d: null, err: null, lecture: false, q: '', statut: '', sel: null, ong: 'livraison', det: {}, options: null, w: null, pdf: null, dev: null, devErr: null, bxd: null, bxdSel: null, devSel: null, devMsg: null, devBusy: false, devTraitees: false };
         st.a = { annee: auj.getFullYear(), mois: auj.getMonth() + 1, d: null, err: null, lecture: false, metrique: 'ventes', anG: null, dG: null };
         st.el = document.createElement('div'); st.el.className = 'pcl';
         st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', clavierFrise);
@@ -2112,7 +2218,7 @@
       st.mode = mode;
       if (mode === 'bureaux') { st.onglet = 'bur'; } else if (mode === 'complet' && (neuf || st.onglet === 'bur' || avant !== 'complet')) { st.onglet = ongletGarde(o); }
       // Changer de page ferme les fenêtres et l'assistant de l'autre page (pas la fiche d'un bureau ouverte depuis Livraison).
-      if (!neuf && mode !== avant) { st.mo = null; if (mode !== 'bureaux') { st.b.w = null; st.b.devSel = null; } }
+      if (!neuf && mode !== avant) { st.mo = null; if (mode !== 'bureaux') { st.b.w = null; st.b.devSel = null; st.b.bxdSel = null; } }
       if (neuf || mode !== avant) { rendre(); charger(); } else { rendre(); }
       // Un client trouvé par la recherche de la barre du haut (module 14, 03/12/2026) : Particuliers, sa fiche ouverte.
       if (mode === 'complet' && o.client && /^\d+$/.test(String(o.client))) { st.onglet = 'b2c'; lireFiche(st.p, +o.client); }

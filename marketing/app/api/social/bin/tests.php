@@ -4324,6 +4324,54 @@ check('programmer sans prix avec la promotion du réseau : relue encore par la r
 check('programmer avec une promotion d’une autre boutique : refusé pour lui seul, rien de créé', $code === 200 && $pkp2['programmes'] === 0
     && str_contains((string) $pkp2['resultats'][0]['erreur'], 'ne vaut plus') && count(socItems('posts')) === $nPosts + 1, json_encode($pkp2, JSON_UNESCAPED_UNICODE));
 if ($pkpP) { socItemDelete('posts', (string) $pkpP['id']); socUnqueue((string) $pkpP['id']); }
+// La phrase d'une sélection (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits) : une phrase du
+// réseau (son accroche avec elle), sinon celle du franchisé, relue, qui fait passer le post « À valider ».
+$phD = sfCmPhrase(null, 'nl', '2026-12-14'); $phR = sfCmPhrase('  warm en HUISGEMAAKT ', 'nl', '2026-12-14'); $phL = sfCmPhrase('Lekker warm deze winter', 'nl', '2026-12-14');
+check('la phrase d’une sélection : la première du réseau d’office, une du réseau reconnue (casse, espaces) avec son accroche, celle du franchisé libre',
+    $phD === ['Onze selectie', '', false, null] && $phR === ['Warm en huisgemaakt', 'Vandaag in de etalage', false, null] && $phL === ['Lekker warm deze winter', '', true, null]
+    && sfCmPhrase('Chaud et fait maison', 'fr', '2026-12-14')[1] === 'Aujourd’hui en vitrine', json_encode([$phD, $phR, $phL], JSON_UNESCAPED_UNICODE));
+check('la phrase du franchisé : ni prix, ni remise, ni date (chiffre, €, %), ni lien, ni @, 45 caractères au plus',
+    sfCmPhrase('2 + 1 gratis', 'nl', '2026-12-14')[3] !== null && sfCmPhrase('Tout à 5 €', 'fr', '2026-12-14')[3] !== null && sfCmPhrase('-20 % sur tout', 'fr', '2026-12-14')[3] !== null
+    && sfCmPhrase('Suivez @atelier', 'fr', '2026-12-14')[3] !== null && sfCmPhrase('voir www.x.be', 'fr', '2026-12-14')[3] !== null
+    && sfCmPhrase(str_repeat('a', 46), 'fr', '2026-12-14')[3] !== null && sfCmPhrase(str_repeat('a', 45), 'fr', '2026-12-14')[3] === null);
+check('les phrases de décembre ne valent qu’en décembre', in_array('buche', array_column(sfCmPhrases('fr', '2026-12-14'), 'id'), true)
+    && !in_array('buche', array_column(sfCmPhrases('fr', '2027-01-10'), 'id'), true) && array_column(sfCmPhrases('nl', '2027-01-10'), 'texte')[0] === 'Onze selectie'
+    && sfCmPhrases('fr', '2027-01-10')[1]['fr'] === '');
+// Quatre produits avec une photo (le catalogue des essais n'a que p1 en photo) : trois copies de p1, le temps de ces essais.
+$phBase = sfCatalogue('4')[0];
+socSettingPut('tfb_cache_catalogue_4', ['v' => 5, 'le' => time(), 'items' => array_merge([$phBase], array_map(static fn ($k) => ['id' => 'p5' . $k, 'apiId' => 50 + $k, 'name' => 'Cookie ' . $k, 'nameNl' => 'Cookie ' . $k] + $phBase, [1, 2, 3]))], false);
+$phIds = ['p51', 'p52', 'p53'];
+[$code, $phPr] = $fr('GET', '/integration/franchise/produits', [], ['shop' => '4']);
+check('les produits des posts prêts disent les phrases de la boutique (en néerlandais à Halle), leur longueur et les autres produits d’une sélection',
+    $code === 200 && ($phPr['phrases'][0]['texte'] ?? '') === 'Onze selectie' && ($phPr['phrases'][1]['fr'] ?? '') === 'Chaud et fait maison' && ($phPr['phraseMax'] ?? 0) === 45 && ($phPr['autresMax'] ?? 0) === 3, json_encode([$code, $phPr['phrases'] ?? null], JSON_UNESCAPED_UNICODE));
+$phProp = ['modele' => 'fp-produit', 'produit' => 'p1', 'fond' => 'creme', 'mise' => 'selection', 'autres' => array_slice($phIds, 0, 3), 'jour' => $jT(5), 'heure' => '11:00'];
+[$code, $phA] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['phraseSelection' => 'Lekker warm deze winter']]);
+$phN = $phA['proposition'] ?? [];
+check('aperçu d’une sélection à phrase changée : la phrase relue ouvre le texte, « À valider » dit par phraseLibre, jusqu’à trois autres produits choisis',
+    $code === 200 && ($phN['mise'] ?? '') === 'selection' && ($phN['phraseSelection'] ?? '') === 'Lekker warm deze winter' && ($phN['phraseLibre'] ?? null) === true
+    && str_starts_with((string) ($phN['texte'] ?? ''), "Lekker warm deze winter\n") && count($phN['autres'] ?? []) === min(3, count($phIds)) && count($phIds) >= 1 && !empty($phN['image']),
+    json_encode([$code, $phIds, array_diff_key($phN, ['image' => 1])], JSON_UNESCAPED_UNICODE));
+[$code, $phE] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['phraseSelection' => '3 + 1 gratis']]);
+check('une phrase avec une remise tapée : dite sous le post, il ne part pas', $code === 200 && str_contains(implode(' ', $phE['proposition']['erreurs'] ?? []), 'TF Buddy'), json_encode([$code, $phE['proposition']['erreurs'] ?? null], JSON_UNESCAPED_UNICODE));
+$nPosts = count(socItems('posts'));
+[$code, $phK] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$phProp + ['phraseSelection' => 'Lekker warm deze winter'],
+    array_replace($phProp, ['jour' => $jT(6)]) + ['phraseSelection' => 'Warm en huisgemaakt']]]);
+$phP1 = socItem('posts', (string) ($phK['resultats'][0]['id'] ?? '-')); $phP2 = socItem('posts', (string) ($phK['resultats'][1]['id'] ?? '-'));
+check('programmer : la phrase changée fait passer le post « À valider », celle du réseau le laisse aux règles du modèle ; chacune ouvre le texte publié (néerlandais)',
+    $code === 200 && $phK['programmes'] === 2 && ($phP1['status'] ?? '') === 'À valider' && ($phP2['status'] ?? '') === 'Programmé'
+    && str_starts_with((string) ($phP1['textNl'] ?? ''), "Lekker warm deze winter\n") && str_starts_with((string) ($phP2['textNl'] ?? ''), "Warm en huisgemaakt\n") && count(socItems('posts')) === $nPosts + 2,
+    json_encode([$code, $phK, $phP1['status'] ?? null, $phP2['status'] ?? null], JSON_UNESCAPED_UNICODE));
+foreach ([$phP1, $phP2] as $x) { if ($x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); } }
+$nPosts = count(socItems('posts'));
+[$code, $phC] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [['jour' => $jT(5), 'heure' => '11:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'phraseSelection' => 'Lekker warm']]]);
+$phPc = socItem('posts', (string) ($phC['resultats'][0]['id'] ?? '-'));
+check('une phrase sur un post qui n’est pas une sélection : ignorée (ni texte, ni validation)', $code === 200 && $phC['programmes'] === 1
+    && !str_contains((string) ($phPc['textNl'] ?? '') . ($phPc['text'] ?? ''), 'Lekker'), json_encode([$code, $phC], JSON_UNESCAPED_UNICODE));
+if ($phPc) { socItemDelete('posts', (string) $phPc['id']); socUnqueue((string) $phPc['id']); }
+$phFr = sfPostCreer('4', ['template' => 'fp-produit', 'product' => 'p1', 'date' => $jT(7), 'time' => '11:00', 'fb' => true, 'ig' => false, 'visual' => 'data:image/png;base64,iVBORw0KGgo=', 'phraseSelection' => 'Lekker warm'], []);
+check('« Créer un post » ne prend pas de phrase de sélection (seul l’Assistant IA la relit)', !str_contains((string) ($phFr['textNl'] ?? '') . ($phFr['text'] ?? ''), 'Lekker'));
+if ($phFr) { socItemDelete('posts', (string) $phFr['id']); socUnqueue((string) $phFr['id']); }
+socSettingPut('tfb_cache_catalogue_4', null, false);
 [$code, $po] = $fr('GET', '/integration/franchise/pub-options', [], ['shop' => '4']);
 check('les budgets d’un dark post : ceux de Troop, sans « Sans pub », sans le réel', $code === 200 && $po['ouvert'] === true && array_column($po['options'], 'n') === [2, 3]
     && array_column($po['options'], 'montant') === [15.0, 40.0] && !str_contains(json_encode($po), 'reel'), json_encode([$code, $po]));
@@ -5261,6 +5309,15 @@ check('quatre mises en page de plus (11/12), chacune la sienne (1080 × 1350) : 
     && str_contains($vaS['promotion'], '>-20 %<') && str_contains($vaS['promotion'], '<rect width="1080" height="1350" fill="#8D1D2C"/>')
     && str_contains($vaS['mot'], '« ') && str_contains($vaS['mot'], 'L’ÉQUIPE DE HALLE') && str_contains(mb_strtoupper($vaS['rdv']), 'SAMEDI 19 DÉCEMBRE') && str_contains($vaS['rdv'], '7:00 – 18:00')
     && str_contains($vaS['vitrine'], 'width="1020" height="1290"'), json_encode(array_map(static fn ($x) => strlen($x), $vaS)));
+// La phrase de la sélection (12/12/2026, maquette posts-phrase-produits) : à la typo du titre, et la place des photos est
+// toujours celle d'une phrase sur deux lignes (Sam : « les photos ont la même taille que s'il y avait deux lignes »).
+$vaSel = static fn (string $ph, int $n) => socVaSvg($vaPx + $vaAvec + ['phraseSel' => $ph, 'accrocheSel' => 'Vandaag in de etalage', 'selection' => array_fill(0, $n, ['titre' => 'Cookie', 'prix' => '', 'img' => $vaImg, 'detoure' => true, 'trait' => false])],
+    socVaLogo('creme'), 'creme', 'selection');
+$vaImgs = static fn (string $svg) => preg_match_all('/<image x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/', $svg, $m) ? array_map(null, $m[1], $m[2], $m[3], $m[4]) : [];
+$va1 = $vaSel('Warm', 3); $va2 = $vaSel('Bestel nu uw bûche voor de feestdagen', 3); $va4 = $vaSel('Warm', 4);
+check('la sélection : la phrase en Vank sous son accroche ; les photos à la même taille et à la même place qu’elle tienne sur une ligne ou deux ; jusqu’à quatre produits',
+    str_contains($va1, '>WARM<') && str_contains($va1, '>Vandaag in de etalage<') && str_contains($va2, '>FEESTDAGEN<') && !str_contains($va1, 'NOTRE SÉLECTION')
+    && count($vaImgs($va1)) === 4 && $vaImgs($va1) === $vaImgs($va2) && count($vaImgs($va4)) === 5, json_encode([$vaImgs($va1), $vaImgs($va2)]));
 check('sans prix : ni pastille ni « € » sur le dessin (vitrine, mot, rendez-vous) ; la remise reste, sans le prix barré',
     $vaSp['pastille'] === '' && $vaSp['sous'] === '' && $vaPx['pastille'] === '2,80 €' && $vaRsp['pastille'] === '-20 %' && $vaRsp['grand'] === '-20 %' && $vaRsp['sous'] === ''
     && !str_contains($vaS['vitrine'] . $vaS['mot'] . $vaS['rdv'], '€'), json_encode([$vaSp['pastille'], $vaRsp]));

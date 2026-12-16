@@ -211,6 +211,17 @@ verifie('les produits : la demande au Marketing pour le magasin de la requête ;
     $code === 200 && $APPELS[0]['url'] === $ADRESSE . '/integration/franchise/produits?shop=4' && $APPELS[0]['methode'] === 'GET' && count($r['sources']) === 1
     && $r['sources'][0]['type'] === 'gamme' && array_column($r['sources'][0]['produits'], 'id') === ['p1', 'p2'] && $r['sources'][0]['produits'][0]['photo'] === 'https://r2.test/p1.jpg'
     && $r['sources'][0]['produits'][1]['photo'] === null && !isset($r['sources'][0]['produits'][0]['img']) && array_column($r['fonds'], 'id') === ['creme'], json_encode($r));
+verifie('les produits d’un Marketing d’avant : aucune phrase, 45 caractères, deux autres produits', $r['phrases'] === [] && $r['phraseMax'] === 45 && $r['autresMax'] === 2, json_encode($r));
+$APPELS = [];
+$REPONSE = static fn () => [200, ['sources' => [], 'phrases' => [['id' => 'maison', 'groupe' => 'g', 'texte' => "Chaud et\nfait maison", 'accroche' => 'Aujourd’hui en vitrine', 'x' => 1],
+    ['id' => 'vide', 'texte' => '  '], 'cassé'], 'phraseMax' => 45, 'autresMax' => 3], '', true];
+[, $rph] = route('ep_assistant_posts_produits', [], ['shop' => '4']);
+verifie('les phrases de « La sélection » passent, chacune sur une ligne ; une phrase vide ou illisible écartée ; trois autres produits',
+    $rph['phrases'] === [['id' => 'maison', 'groupe' => 'g', 'texte' => 'Chaud et fait maison', 'accroche' => 'Aujourd’hui en vitrine']] && $rph['autresMax'] === 3, json_encode($rph));
+$vph = agpVue(['modele' => 'fp-produit', 'mise' => 'selection', 'phraseSelection' => "<b>x</b>\n" . str_repeat('a', 80), 'accrocheSelection' => 7, 'phraseLibre' => 'oui']);
+verifie('la vue d’une sélection : la phrase bornée, une accroche illisible nulle, « libre » vrai seulement s’il l’est',
+    mb_strlen($vph['phraseSelection']) === 60 && $vph['accrocheSelection'] === null && $vph['phraseLibre'] === false, json_encode($vph));
+$APPELS = [];
 [$c1] = route('ep_assistant_posts_produits', [], ['shop' => 'x']);
 verifie('les produits sans magasin lisible : 422', $c1 === 422 && $APPELS === []);
 $img = 'data:image/jpeg;base64,QUJD';
@@ -381,10 +392,14 @@ verifie('« Une autre idée » avec le brief : il part, sans lire le calendrier 
     && $c['brief']['but'] === 'vendre' && $c['propositions'][0]['mise'] === 'mot' && $c['propositions'][0]['sansPrix'] === true && $c['propositions'][0]['autres'] === ['p3'], json_encode($c));
 $REPONSE = static fn () => [200, ['resultats' => [], 'programmes' => 0, 'semaines' => []], '', true];
 [$code] = route('wr_assistant_posts_programmer', ['shop' => '4', 'propositions' => [['jour' => $d(2), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'story', 'sansPrix' => 'oui', 'autres' => 'p2'],
-    ['jour' => $d(3), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'selection', 'sansPrix' => true, 'autres' => ['p2', 'p3', 'p4']]]]);
+    ['jour' => $d(3), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'selection', 'sansPrix' => true, 'autres' => ['p2', 'p3', 'p4', 'p5'],
+        'phraseSelection' => "  Warm en\nhuisgemaakt  "],
+    ['jour' => $d(4), 'modele' => 'fp-produit', 'produit' => 'p1', 'mise' => 'selection', 'phraseSelection' => ['x']]]]);
 $c = $APPELS[0]['corps']['propositions'] ?? [];
-verifie('à la programmation : un style inconnu, un « sans prix » qui n’est pas vrai, des autres illisibles ne partent pas ; deux autres produits au plus',
-    !isset($c[0]['mise']) && !isset($c[0]['sansPrix']) && !isset($c[0]['autres']) && $c[1]['mise'] === 'selection' && $c[1]['sansPrix'] === true && $c[1]['autres'] === ['p2', 'p3'], json_encode($c));
+verifie('à la programmation : un style inconnu, un « sans prix » qui n’est pas vrai, des autres illisibles ne partent pas ; trois autres produits au plus (12/12/2026)',
+    !isset($c[0]['mise']) && !isset($c[0]['sansPrix']) && !isset($c[0]['autres']) && $c[1]['mise'] === 'selection' && $c[1]['sansPrix'] === true && $c[1]['autres'] === ['p2', 'p3', 'p4'], json_encode($c));
+verifie('la phrase d’une sélection passe sur une ligne, sans espaces autour ; une phrase qui n’est pas un texte ne part pas',
+    $c[1]['phraseSelection'] === 'Warm en huisgemaakt' && !isset($c[2]['phraseSelection']), json_encode($c));
 
 echo "Le cadeau d'une promotion : deux choix, seulement éteints (12/12/2026)\n";
 $APPELS = [];
