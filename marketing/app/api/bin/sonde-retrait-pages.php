@@ -130,7 +130,7 @@ foreach ($rows as $r) {
         CatalogueService::noHeadOf($s) !== [] ? ' · sans présentation ' . json_encode(CatalogueService::noHeadOf($s)) : '',
         $touchees > 0 ? " · ⚠ $touchees pleine(s) page(s) hors de leur gamme (remise d'aplomb à l'ouverture du dashboard)" : '');
     echo '      ' . $court($pages) . "\n";
-    $eligible = $r['status'] !== 'imprime' && count($presDe) >= 2;
+    $eligible = $r['status'] !== 'imprime' && ($choisi !== null || count($presDe) >= 2);
     if ($cible === null && $eligible && ($choisi === null ? $r['owner'] === 'boutique' : (int) $r['id'] === $choisi)) {
         $cible = $c;
     }
@@ -185,6 +185,47 @@ $jouer = static function (callable $cas) use ($pdo): void {
     }
 };
 
+// --- C. « Passer à N−2 pages » de Validation : ce que fait le bouton (PUT { pageCount }) -----------------
+$moins = $avant['pageCount'] - 2;
+if ($moins >= 8) {
+    echo "\n== C. « Passer à $moins pages » (le bouton de Validation : { pageCount: $moins }) ==\n";
+    $jouer(function () use ($svc, $repo, $id, $scope, $avant, $moins, $court): void {
+        $apres = $svc->update((array) $repo->find($id, $scope), ['pageCount' => $moins], $scope, null);
+        echo "  CONSTAT : nombre de pages {$avant['pageCount']} → {$apres['pageCount']}" . ($apres['pageCount'] === $avant['pageCount'] ? ' (inchangé, sans erreur)' : '') . "\n";
+        echo '  après : ' . $court($apres['pages']) . "\n";
+    });
+    $ok($empreinte($id) === $e0, 'annulé : la ligne du catalogue est identique à avant');
+}
+// --- D. La reco : la dernière présentation retirée aussi (la gamme garde ses pages) ---------------------
+$restantes = [];
+foreach ($avant['pages'] as $p) {
+    if ($pres($p) && isset($p['gamme'])) {
+        $restantes[] = (int) $p['gamme'];
+    }
+}
+if (count($restantes) === 1) {
+    $gD = $restantes[0];
+    echo "\n== D. Retirer la présentation de la gamme $gD et la page libre qui la précède (une paire) ==\n";
+    $jouer(function () use ($svc, $repo, $id, $scope, $avant, $envoi, $pres, $gD, $court): void {
+        $reste = $avant['pages'];
+        foreach ($reste as $i => $p) {
+            if ($pres($p) && (int) ($p['gamme'] ?? 0) === $gD) {
+                unset($reste[$i]);
+                $j = $i - 1;
+                if (isset($reste[$j]) && ($reste[$j]['category'] ?? null) === null && ($reste[$j]['gamme'] ?? null) === null && !$pres($reste[$j])) {
+                    unset($reste[$j]);
+                }
+                break;
+            }
+        }
+        $sans = array_values(array_unique(array_merge($avant['gammesSansPresentation'] ?? [], [$gD])));
+        $apres = $svc->update((array) $repo->find($id, $scope), $envoi($avant, $reste, ['gammesSansPresentation' => $sans]), $scope, null);
+        echo "  CONSTAT : nombre de pages {$avant['pageCount']} → {$apres['pageCount']}\n";
+        echo '  après : ' . $court($apres['pages']) . "\n";
+    });
+    $ok($empreinte($id) === $e0, 'annulé : la ligne du catalogue est identique à avant');
+}
+
 // --- A. Deux présentations retirées, puis la première remise ----------------------------------------
 $gpres = [];
 foreach ($avant['pages'] as $p) {
@@ -192,6 +233,9 @@ foreach ($avant['pages'] as $p) {
         $gpres[] = (int) $p['gamme'];
     }
 }
+if (count($gpres) < 2) {
+    echo "\n== A : moins de deux présentations : sauté ==\n";
+} else {
 [$g1, $g2] = array_slice($gpres, 0, 2);
 echo "\n== A. Retirer les présentations des gammes $g1 et $g2 (une paire) ==\n";
 $jouer(function () use ($svc, $repo, $id, $scope, $avant, $envoi, $pres, $g1, $g2, $court, $ok, $sans, $cle): void {
@@ -227,6 +271,7 @@ $jouer(function () use ($svc, $repo, $id, $scope, $avant, $envoi, $pres, $g1, $g
     $ok($remis['gammesSansPresentation'] === [$g2], 'gammesSansPresentation : ' . json_encode($remis['gammesSansPresentation']));
 });
 $ok($empreinte($id) === $e0, 'annulé : la ligne du catalogue est identique à avant');
+}
 
 // --- B. Deux pages de produits : deux catégories qui tiennent chacune sur une page -----------------
 $parCat = [];
