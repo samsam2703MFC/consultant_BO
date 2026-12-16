@@ -7860,6 +7860,20 @@ check('gamme par gamme : refusés (422) — gamme inconnue, liste invalide, doub
         && ($refusBlocs[6]['body']['error']['code'] ?? '') === 'CATALOGUE_PAGES_OVERFLOW' && count($refusBlocs[6]['body']['error']['details'] ?? []) === 2
         && (call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idGam)['body']['data']['pageCount'] ?? 0) === 12,
     json_encode(array_map(static fn (array $r): mixed => $r['body'], $refusBlocs), JSON_UNESCAPED_UNICODE));
+// Retirer la présentation d'une gamme (16/12/2026, Sam : « je dois pouvoir effacer des pages (toujours par paire) ») :
+// la gamme garde ses pages, sans présentation ni page libre de parité ; [] la remet ; une gamme hors des blocs : 422.
+$formeG = static fn (array $r): array => array_map(static fn (array $p): string => $p['layout'] . ':' . ($p['category'] ?? '-') . ':' . ($p['gamme'] ?? '-'), $r['body']['data']['pages'] ?? []);
+$sansPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammesSansPresentation' => [16]]);
+$sansPresRelu = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idGam);
+$avecPres = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammesSansPresentation' => []]);
+$sansPresRefus = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammesSansPresentation' => [99]]);
+check('gamme par gamme : la présentation de Saint-Nicolas retirée — ses pages restent, sans elle ; relue ; [] la remet ; une gamme hors des blocs refusée (422)',
+    $sansPres['status'] === 200 && ($sansPres['body']['data']['gammesSansPresentation'] ?? null) === [16]
+        && !in_array('presentation:-:16', $formeG($sansPres), true) && in_array('grille:600:16', $formeG($sansPres), true) && in_array('presentation:-:14', $formeG($sansPres), true)
+        && ($sansPresRelu['body']['data']['gammesSansPresentation'] ?? null) === [16] && $formeG($sansPresRelu) === $formeG($sansPres)
+        && $avecPres['status'] === 200 && ($avecPres['body']['data']['gammesSansPresentation'] ?? null) === [] && in_array('presentation:-:16', $formeG($avecPres), true)
+        && $sansPresRefus['status'] === 422 && ($sansPresRefus['body']['error']['details'][0]['field'] ?? '') === 'gammesSansPresentation',
+    json_encode([$formeG($sansPres), $sansPres['body']['data']['gammesSansPresentation'] ?? $sansPres['body'], $formeG($avecPres), $sansPresRefus['body']], JSON_UNESCAPED_UNICODE));
 // « Répartir automatiquement » suit l'ordre des blocs ; la présentation de chaque gamme est gardée.
 $auto = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['pages' => []]);
 $retourLibre = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammeBlocks' => null]);
@@ -7919,6 +7933,18 @@ check('gamme par gamme : Noël → Saint-Nicolas → Épiphanie après 5 pages h
         && count(array_filter($ordreClient['pages'], static fn (array $p): bool => ($p['category'] ?? null) !== null)) === 9
         && $rejoue !== null && $rejoue['pages'] === $ordreClient['pages'] && $rejoue['pageCount'] === 16,
     json_encode([$ordreErreur, $presentations, $ordreClient['pages'] ?? null]));
+// Les règles : une présentation retirée ne se recrée pas et ne demande pas de page libre de parité ; une gamme sans autre
+// page ne paraît plus ; `autoBlocks` ne la recrée pas non plus.
+$sansSN = $CS::organise(array_merge($horsCinq, $gammesClient), [14, 16, 20], 16, true, [], [16]);
+$seuleSN = $CS::organise([['layout' => 'presentation', 'category' => null, 'gamme' => 14], ['layout' => 'grille', 'category' => 500, 'gamme' => 14], ['layout' => 'presentation', 'category' => null, 'gamme' => 30]], [14, 30], 8, true, [], [30]);
+$planSans = $CS::autoBlocks($lignesG, $connusG, [5, 6], [], 8, true, [], [6]);
+$formeP = static fn (array $l): array => array_map(static fn (array $p): string => $p['layout'] . ':' . ($p['category'] ?? '-') . ':' . ($p['gamme'] ?? '-'), $l['pages']);
+check('gamme par gamme (règles) : présentation retirée — Saint-Nicolas garde sa page sans présentation ni page libre ; une gamme sans autre page disparaît ; autoBlocks ne la recrée pas',
+    $formeP($sansSN) === ['grille:830:-', 'grille:830:-', 'grille:840:-', 'grille:850:-', 'grille:860:-', 'presentation:-:14', 'grille:500:14', 'grille:600:14', 'grille:810:16', 'presentation:-:20', 'grille:800:20', 'grille:-:-']
+        && $sansSN['pageCount'] === 16
+        && $formeP($seuleSN) === ['grille:-:-', 'presentation:-:14', 'grille:500:14', 'grille:-:-'] && $seuleSN['pageCount'] === 8
+        && !in_array('presentation:-:6', $formeP($planSans), true) && in_array('grille:90:6', $formeP($planSans), true) && in_array('presentation:-:5', $formeP($planSans), true),
+    json_encode([$formeP($sansSN), $formeP($seuleSN), $formeP($planSans)]));
 check('gamme par gamme : sans blocs, `fill` garde la règle d’avant (une page de catégorie prend ses produits malgré sa gamme)',
     array_map(static fn (array $items): array => array_column($items, 'id'), $CS::fill([['layout' => 'grille', 'category' => 80, 'gamme' => 6]], array_values($connusG))['items']) === [[4, 3]],
     json_encode($CS::fill([['layout' => 'grille', 'category' => 80, 'gamme' => 6]], array_values($connusG))));

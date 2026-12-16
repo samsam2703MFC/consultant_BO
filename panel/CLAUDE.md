@@ -486,6 +486,15 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   oui ») : la ligne « Description » sous le titre, un interrupteur (avec par défaut) gardé avec le bon (`descriptions`, que
   `CM_CHAMPS_BON` laisse passer) ; le même au bon d'un catalogue (Mon catalogue › étape 5, `&desc=0` de la page d'impression,
   un choix d'impression comme la langue, pas gardé ; le bouton « Bon de commande à mes prix » de la carte reste avec).
+- **Mon catalogue › Mise en page : retirer des pages par 2** (16/12/2026, Sam : « je dois pouvoir effacer des pages
+  (toujours par paire) », puis « Coder avec les recos » ; maquette `docs/maquettes/catalogue-retirer-pages`) : une croix
+  sur chaque page sauf les quatre de la marque (`mepFinale`, `mepRetirer` de `public/dashboard/catalogue.js`) ; la barre
+  dit ce qui part et reste éteinte tant que le compte est impair (8 pages au moins). Une page de produits ou une pleine
+  page décoche ses produits ; une présentation de gamme passe la gamme dans `gammesSansPresentation` (Marketing, 16/12/2026 :
+  la gamme garde ses pages, sans présentation ; sans autre page, elle quitte le catalogue) ; « Remettre la présentation »
+  la rend. Le même geste dans l'assistant du Marketing. **Les pleines pages de « Tous les produits · 1 par page »** prennent
+  la gamme de leur catégorie (`gammeCategorie`) ; un catalogue déjà touché est remis d'aplomb à l'ouverture
+  (`reparerGammes`), gardé à « Validation ».
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
   `docs/maquettes/qr-codes-marketing` validée : « A, une langue, le siège ne prend pas ») : au bout du groupe Marketing, trois
   cartes — **Webshop** (`…/?shop={id}`), **Google Maps** (la fiche Google du magasin) et **Avis Google** (« Laisser un avis »

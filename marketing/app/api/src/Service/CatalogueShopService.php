@@ -169,6 +169,7 @@ final class CatalogueShopService
             ]
             // Gamme par gamme (27/11/2026) : la copie garde les blocs, les gammes validées et les présentations.
             + (CatalogueService::blocksOf($settings) !== null ? ['gammeBlocks' => CatalogueService::blocksOf($settings), 'gammesOk' => array_values($settings['gammesOk'] ?? [])] : [])
+            + (CatalogueService::noHeadOf($settings) !== [] ? ['gammesSansPresentation' => CatalogueService::noHeadOf($settings)] : [])
             + (is_array($settings['presentations'] ?? null) && $settings['presentations'] !== [] ? ['presentations' => $settings['presentations']] : []),
         ];
         // Les pages de la marque propres au catalogue copié le suivent : la boutique ne les modifie pas.

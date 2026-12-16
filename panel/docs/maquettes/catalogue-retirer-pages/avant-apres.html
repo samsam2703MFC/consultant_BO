@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mon catalogue · retirer des pages par paire</title>
+<style>
+  :root{--bo:#8D1D2C;--ink:#1C1A17;--mut:#7a746c;--line:#E6DFD5;--fond:#F4EFE8;--soft:rgba(141,29,44,.06)}
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 32px 40px;background:#fff;font:13px/1.4 Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);width:1500px}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:.01em}
+  .sous{color:var(--mut);margin:0 0 22px}
+  h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:26px 0 10px;font-weight:600}
+  .avant img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+  .kick{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin:0 0 4px}
+  .tit{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+  .tit b{font-size:22px;color:var(--bo);letter-spacing:.04em;font-weight:500}
+  .tit span{color:var(--mut);font-size:12.5px}
+  .fin{background:var(--fond);border-radius:10px;padding:14px;display:flex;flex-wrap:wrap;gap:14px}
+  .bloc{background:#fff;border-radius:9px;padding:10px 10px 12px;border:1px solid transparent}
+  .bloc.lock{background:transparent;border:1px dashed #cfc6b9}
+  .h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin-bottom:8px;white-space:nowrap}
+  .h .poi{color:#b9b1a6;font-weight:400}
+  .h .pt{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .h .pg{color:var(--mut);font-weight:400;font-size:11px}
+  .h .mv{width:20px;height:20px;border:1px solid var(--line);border-radius:5px;display:inline-grid;place-items:center;font-size:11px;color:#555;font-weight:400}
+  .pp{display:flex;gap:8px}
+  .th{position:relative;width:88px}
+  .th img{width:88px;height:128px;display:block;border-radius:2px;box-shadow:0 0 0 1px rgba(28,26,23,.08)}
+  .th .no{display:block;text-align:center;font-size:11px;color:var(--mut);margin-top:4px}
+  /* La croix « Retirer la page » : un rectangle aux coins arrondis, au survol de la vignette. */
+  .x{position:absolute;right:4px;top:4px;width:20px;height:20px;border-radius:5px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;line-height:1;color:#555}
+  .survol .x{border-color:#bdb4a8;color:var(--ink)}
+  .bulle{position:absolute;left:-4px;top:110px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 7px;font-size:11px;white-space:nowrap;color:var(--ink)}
+  .choisie img{opacity:.35}
+  .choisie{outline:2px solid var(--bo);outline-offset:2px;border-radius:3px}
+  .choisie .x{background:var(--bo);border-color:var(--bo);color:#fff}
+  .choisie .lab{position:absolute;left:0;right:0;top:52px;text-align:center;font-size:11px;font-weight:600;color:var(--bo)}
+  /* La barre de confirmation, entre la mise en page et « Nombre de pages ». */
+  .barre{margin:12px 0 0;border:1px solid var(--bo);background:var(--soft);border-radius:9px;padding:11px 14px;display:flex;align-items:center;gap:14px}
+  .barre .txt{flex:1}
+  .barre .txt b{font-weight:600}
+  .barre .txt .d{color:var(--mut);font-size:12px;margin-top:2px}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 12px;font:inherit;font-size:12.5px;color:var(--ink)}
+  .btn.pri{background:var(--bo);border-color:var(--bo);color:#fff}
+  .btn.off{background:#e8e2d9;border-color:#e8e2d9;color:#9a948c}
+  .barre.impair{border-color:var(--line);background:#fff}
+  .ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .ch{border:1px solid var(--line);border-radius:7px;padding:5px 9px;font-size:12px;background:#fff;white-space:nowrap}
+  .ch i{font-style:normal;color:var(--mut)}
+  .ch.bo{color:var(--bo);border-color:#d9b9bd}
+  .fl{color:var(--mut)}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  td,th{text-align:left;padding:7px 10px;border-top:1px solid var(--line);vertical-align:top}
+  th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;border-top:0}
+  .q{border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin-top:10px}
+  .q b{display:block;margin-bottom:6px}
+  .q .o{margin:3px 0 0 14px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+</style></head><body>
+
+<h1>Mon catalogue · retirer des pages, toujours par paire</h1>
+<p class="sous">Étape 3 · la mise en page finale. Demande de Sam, 16/12/2026 : « je dois pouvoir effacer des pages (toujours par paire) ».</p>
+
+<h2>Avant · aujourd'hui</h2>
+<div class="avant"><img src="avant-capture.png" alt=""></div>
+<p class="fl" style="margin:8px 0 0">Seul « Nombre de pages » réduit le catalogue, et seulement par la fin, s'il y reste des pages libres. Ici il n'y en a aucune : impossible de choisir quelles pages partent.</p>
+
+<h2>Après · une croix sur chaque page, puis « Retirer ces 2 pages »</h2>
+<div class="kick">Étape 3 · Présentation — la mise en page finale</div>
+<div class="tit"><b>MON CATALOGUE</b><span>16 pages A5 · je glisse une catégorie pour changer l'ordre, ses pages la suivent</span></div>
+<div class="fin">
+  <div class="bloc lock"><div class="h">🔒 Marque</div><div class="pp"><div class="th"><img src="v/m1.png"><span class="no">1</span></div><div class="th"><img src="v/m2.png"><span class="no">2</span></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#8D1D2C"></span>Pain Tradition <span class="pg">p. 3</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p3.png"></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#7A4E8C"></span>Fromages &amp; Salaisons <span class="pg">p. 4</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p4.png"></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#7A4E8C"></span>Plateau Sandwich <span class="pg">p. 5</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p5.png"></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#B0792A"></span>Bûches <span class="pg">p. 6-7</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p6.png"></div><div class="th"><img src="v/p7.png"></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span>Présentation · Saint-Ni… <span class="pg">p. 8</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th choisie"><img src="v/p8.png"><span class="x">×</span><span class="lab">retirée</span></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span>Présentation · Noël &amp; N… <span class="pg">p. 9</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th choisie"><img src="v/p9.png"><span class="x">×</span><span class="lab">retirée</span></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#3f7a52"></span>Cougnou <span class="pg">p. 10</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p10.png"></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#B0792A"></span>Bûches <span class="pg">p. 11</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p11.png"></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#9a948c"></span>Biscuiterie <span class="pg">p. 12</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th survol"><img src="v/p12.png"><span class="x">×</span><span class="bulle">Retirer la page 12</span></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span>Présentation · Épiphanie <span class="pg">p. 13</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p13.png"></div></div></div>
+  <div class="bloc"><div class="h"><span class="poi">⠿</span><span class="pt" style="background:#2F5D8A"></span>Galettes <span class="pg">p. 14</span><span class="mv">‹</span><span class="mv">›</span></div><div class="pp"><div class="th"><img src="v/p14.png"></div></div></div>
+  <div class="bloc lock"><div class="h">🔒 Marque</div><div class="pp"><div class="th"><img src="v/m15.png"><span class="no">15</span></div><div class="th"><img src="v/m16.png"><span class="no">16</span></div></div></div>
+</div>
+
+<div class="barre">
+  <div class="txt"><b>2 pages à retirer : p. 8 Présentation Saint-Nicolas, p. 9 Présentation Noël &amp; Nouvel An</b>
+    <div class="d">Le catalogue passe de 16 à 14 pages. Saint-Nicolas n'a pas d'autre page : la gamme quitte le catalogue. Noël &amp; Nouvel An garde ses pages, sans présentation.</div></div>
+  <button class="btn">Annuler</button><button class="btn pri">Retirer ces 2 pages</button>
+</div>
+<div class="barre impair" style="margin-top:8px">
+  <div class="txt"><b>1 page choisie : p. 8 Présentation Saint-Nicolas</b>
+    <div class="d">Choisissez-en une seconde : un catalogue s'imprime par 2 pages.</div></div>
+  <button class="btn">Annuler</button><button class="btn off">Retirer ces 2 pages</button>
+</div>
+<p class="fl" style="margin:8px 0 0">La croix apparaît au survol de chaque page (au doigt : toujours visible) ; jamais sur les 4 pages de la marque. Un second clic sur une page choisie la rend. 8 pages au moins.</p>
+
+<div class="cols">
+<div>
+<h2>Ce que devient une page retirée</h2>
+<table>
+  <tr><th>Page</th><th>Ce qui se passe</th></tr>
+  <tr><td>Page de produits (Cougnou, Biscuiterie…)</td><td>Ses produits sont décochés (étape 2). Les recocher les remet, sur une page.</td></tr>
+  <tr><td>Pleine page (une bûche)</td><td>Son produit est décoché.</td></tr>
+  <tr><td>Page libre (photo, illustration)</td><td>Elle part, rien d'autre ne change.</td></tr>
+  <tr><td>Présentation d'une gamme</td><td>Question 1.</td></tr>
+  <tr><td>Pages de la marque (1, 2, 15, 16)</td><td>Jamais.</td></tr>
+</table>
+<p class="fl">La barre dit tout avant le clic : les produits décochés par nom et par nombre (« Cougnou : 6 produits décochés »).</p>
+</div>
+<div>
+<h2>Aussi corrigé · les bûches séparées</h2>
+<p style="margin:0 0 8px">Sur votre capture, les Bûches sont en p. 6-7 <i>et</i> en p. 11. Défaut de la livraison de ce soir : « Tous les produits · 1 par page » crée deux pages neuves sans la gamme de la catégorie, et le Marketing les range « hors gamme », en tête.</p>
+<div class="ligne" style="margin-bottom:8px"><span class="fl" style="width:46px">Avant</span><span class="ch">Plateau p. 5</span><span class="ch bo">Bûches p. 6-7</span><span class="ch">Saint-Nicolas p. 8</span><span class="ch">Noël p. 9</span><span class="ch">Cougnou p. 10</span><span class="ch bo">Bûches p. 11</span><span class="ch">Biscuiterie p. 12</span></div>
+<div class="ligne"><span class="fl" style="width:46px">Après</span><span class="ch">Plateau p. 5</span><span class="ch">Saint-Nicolas p. 6</span><span class="ch">Noël p. 7</span><span class="ch">Cougnou p. 8</span><span class="ch bo">Bûches p. 9-11</span><span class="ch">Biscuiterie p. 12</span></div>
+<p class="fl">Les pages neuves d'une catégorie prennent la gamme de ses autres pages ; un catalogue déjà touché (le vôtre) est remis d'aplomb à son ouverture. Même correction dans l'assistant du Marketing.</p>
+</div>
+</div>
+
+<h2>À décider</h2>
+<div class="q"><b>1. Retirer la présentation d'une gamme</b>
+  <div class="o">A · <b style="display:inline">la présentation seule part</b> ; la gamme garde ses pages de produits (une gamme sans autre page quitte le catalogue). <i>Recommandé.</i></div>
+  <div class="o">B · toute la gamme part : sa présentation, ses pages, ses produits décochés.</div></div>
+<div class="q"><b>2. Où</b>
+  <div class="o">A · dans le dashboard (Mon catalogue) et dans l'assistant du Marketing. <i>Recommandé.</i></div>
+  <div class="o">B · dans le dashboard seulement.</div></div>
+</body></html>
