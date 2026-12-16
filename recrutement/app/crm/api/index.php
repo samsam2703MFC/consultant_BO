@@ -3812,6 +3812,7 @@ function crm_portails_de(string $cockpit, string $mar, string $tro): array
         ['cle' => 'marketing',   'nom' => 'Marketing',   'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => $propre($mar, '/api')],
         ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => './'],
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => $origine ? $origine . '/formation/' : null],
+        ['cle' => 'ouvertures',  'nom' => 'Ouvertures',  'role' => 'Suivi des ouvertures, formation du franchisé', 'url' => $origine ? $origine . '/ouvertures/' : null],   // 16/12/2026
         ['cle' => 'pilotage',    'nom' => 'Pilotage',    'role' => 'Le cockpit du réseau',                     'url' => $pil],
         ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Le back office de Troop et des agents',         'url' => ($u = $propre($tro) ?? ($origine ? $origine . '/trooper/' : null)) ? $u . 'admin/' : null],   // le back office de Troop (12/12/2026)
         ['cle' => 'commercial',  'nom' => 'Commercial',  'role' => 'Les commerciaux B2B sur le terrain',       'url' => $origine ? $origine . '/commercial/' : null],

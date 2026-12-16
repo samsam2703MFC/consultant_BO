@@ -20,13 +20,37 @@ const CONNEXION_CODE_TTL = 900;   // 15 min
 const CONNEXION_CODE_ESSAIS = 5;
 const CONNEXION_SMS_DEBUT = "L'Atelier By : votre code de connexion";
 const CONNEXION_NOMS = ['marketing' => 'Marketing', 'recrutement' => 'Recrutement', 'formation' => 'Formation',
-    'pilotage' => 'Pilotage', 'agents' => 'Agents IA', 'commercial' => 'Commercial'];
+    'ouvertures' => 'Ouvertures', 'pilotage' => 'Pilotage', 'agents' => 'Agents IA', 'commercial' => 'Commercial'];
 
 function connexionPdo(): PDO
 {
     $pdo = $GLOBALS['connexion_pdo'] ?? Db::pdo();
     erpc_schema($pdo);
+    static $seme = false;   // une fois par requête
+    if (!$seme) { $seme = true; try { connexionOuverturesSemer($pdo); } catch (Throwable $e) { /* le semis ne bloque rien */ } }
     return $pdo;
+}
+
+/**
+ * Le portail Ouvertures (16/12/2026) sort de Formation : une seule fois (réglage `ouvertures_seme`), chaque compte qui a
+ * Formation reçoit aussi Ouvertures, pour que personne ne perde la pré-ouverture le jour de la séparation. Ensuite la
+ * matrice décide seule : un Ouvertures retiré n'est jamais rendu. Rend le nombre de comptes complétés.
+ */
+function connexionOuverturesSemer(PDO $pdo): int
+{
+    if (erpc_reglage($pdo, 'ouvertures_seme') === '1') { return 0; }
+    $n = 0;
+    foreach ($pdo->query('SELECT id, portails FROM erp_comptes')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $p = explode(',', (string) $r['portails']);
+        if (!in_array('formation', $p, true) || in_array('ouvertures', $p, true)) { continue; }
+        $p[] = 'ouvertures';
+        $p = array_values(array_unique(array_merge(array_intersect(ERPC_PORTAILS, $p), array_diff($p, ERPC_PORTAILS))));
+        $pdo->prepare('UPDATE erp_comptes SET portails = ? WHERE id = ?')->execute([implode(',', array_filter($p, 'strlen')), (int) $r['id']]);
+        $n++;
+    }
+    erpc_reglage_ecrire($pdo, 'ouvertures_seme', '1', 'Système');
+    connexionJournal('Système', "Portail Ouvertures : ouvert aux comptes de Formation ($n)");
+    return $n;
 }
 
 function connexionJournal(string $qui, string $msg): void
@@ -190,6 +214,8 @@ function connexionIdentite(): ?array
 /** Le portail d'une route de l'API du cockpit. */
 function connexionPortailDe(string $path): string
 {
+    // Le suivi des ouvertures (16/12/2026) : son API vit sous /formation/suivi-franchise, son portail est Ouvertures.
+    if ($path === '/formation/suivi-franchise' || str_starts_with($path, '/formation/suivi-franchise/')) { return 'ouvertures'; }
     if ($path === '/formation' || str_starts_with($path, '/formation/')) { return 'formation'; }
     foreach (['/commercial', '/prospection'] as $p) { if ($path === $p || str_starts_with($path, $p . '/')) { return 'commercial'; } }
     if ($path === '/scouting/demarchage') { return 'commercial'; }

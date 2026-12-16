@@ -134,7 +134,7 @@ function erpPublierAdresse(): void
  * connexion et le portail Pilotage n'y sont pas (12/12/2026 : le lien du SMS de connexion menait à une page 404) —, elle
  * n'est donc jamais publiée, ni suivie quand une ancienne publication la porte encore.
  */
-const ERP_ALIAS_PORTAILS = ['formation', 'commercial', 'trooper', 'marketing', 'signage', 'panel'];
+const ERP_ALIAS_PORTAILS = ['formation', 'ouvertures', 'commercial', 'trooper', 'marketing', 'signage', 'panel'];
 
 function erpAdresseDePortail(string $url): bool
 {

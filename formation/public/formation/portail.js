@@ -29,8 +29,14 @@
   // sops : la liste des SOP (GET /formation/sop/liste), pour le menu Opérationnel.
   const P = { ref: null, err: null, charge: false, occupe: null, msg: null, cor: null, corErr: null, corCharge: false, sops: null, sopsErr: null, sopsCharge: false };
   const esc = s => C.esc(s);
-  const K = 'Portail de formation';
+  // Deux portails, les mêmes fichiers (16/12/2026) : /formation/ (le manuel, la formation continue) et
+  // /ouvertures/formation/ (la pré-ouverture et la période de lancement), menu commun d'Ouvertures dans ouvertures.js.
+  const OUV = window.FormationOuvertures || null;
+  const MODE = OUV && OUV.estOuvertures(location.pathname) ? 'ouvertures' : 'formation';
+  const K = MODE === 'ouvertures' ? 'Portail des ouvertures' : 'Portail de formation';
   const PH = ['pre', 'ouv', 'con'];
+  // Les phases montrées dans l'écran Formations de CE portail (les postes gardent leurs trois colonnes).
+  const PH_ICI = OUV ? OUV.phasesDe(MODE) : PH;
   const GROUPES_POSTES = [['Production', ['P1', 'P5']], ['Vente', ['P3', 'P4']], ['Traiteur', ['P2', 'P6']], ['Encadrement', ['P7', 'P8']],
     ['Franchisé', ['P9', 'P10', 'P11', 'P12']]];
   const FAMILLES_COMP = [['C-VENTE', 'Vente'], ['C-PROD', 'Production'], ['C-TRAITEUR', 'Traiteur'], ['C-SANDWICH', 'Sandwicherie'],
@@ -93,14 +99,14 @@
   function ecranFormations() {
     if (!ix()) { return attente('Formations'); }
     const a = C.S.route.a, R = X.R;
-    const ph = PH.includes(a[0]) ? a[0] : 'pre';
+    const ph = PH_ICI.includes(a[0]) ? a[0] : PH_ICI[0];
     const demarches = ph === 'pre' && a[1] === 'demarches';
     const sel = !demarches && a[1] && X.fo[a[1]] ? X.fo[a[1]] : null;
     const cnt = k => R.formations.filter(f => f.phases.includes(k)).length;
     const nPts = (R.preouverture && R.preouverture.sections || []).reduce((s, x) => s + (x.points || []).length, 0);
     const sous = { pre: `${nPts} démarches`, ouv: 'période de lancement · 6 semaines', con: 'recyclages et progression' };
     let h = chaine('rfformations') + message();
-    h += `<div class="pt-phases">${PH.map(k => `<a class="pt-phase${k === ph ? ' is-on' : ''}" href="#/rfformations/${k}" title="${esc((X.phase[k].description || {}).fr || '')}">
+    h += `<div class="pt-phases">${PH_ICI.map(k => `<a class="pt-phase${k === ph ? ' is-on' : ''}" href="#/rfformations/${k}" title="${esc((X.phase[k].description || {}).fr || '')}">
       <span class="pt-phase__n">${cnt(k)}</span><span><span class="pt-phase__t">${esc(nomPh(k))}</span><span class="pt-phase__s">${esc(sous[k])}</span></span></a>`).join('')}</div>`;
     if (ph === 'pre') {
       h += `<div class="page-tabs" role="tablist"><a class="page-tabs__tab${demarches ? '' : ' is-on'}" href="#/rfformations/pre">Formations · ${cnt('pre')}</a>
@@ -225,8 +231,9 @@
     const produit = a[0] === 'produit';
     const sel = !produit && a[0] ? X.comp[a[0]] : null;
     const nProd = ((C.S.ref && C.S.ref.competencesProduit) || []).length;
-    let h = chaine('rfcompetences') + message() + `<div class="page-tabs" role="tablist"><a class="page-tabs__tab${produit ? '' : ' is-on'}" href="#/rfcompetences">Compétences du réseau · ${R.competences.length}</a>
-      <a class="page-tabs__tab${produit ? ' is-on' : ''}" href="#/rfcompetences/produit">Compétences produit${nProd ? ' · ' + nProd : ''}</a></div>`;
+    // « Compétences produit » vit dans Formation (Opérationnel) : l'onglet n'est pas montré dans Ouvertures.
+    let h = chaine('rfcompetences') + message() + (MODE === 'ouvertures' ? '' : `<div class="page-tabs" role="tablist"><a class="page-tabs__tab${produit ? '' : ' is-on'}" href="#/rfcompetences">Compétences du réseau · ${R.competences.length}</a>
+      <a class="page-tabs__tab${produit ? ' is-on' : ''}" href="#/rfcompetences/produit">Compétences produit${nProd ? ' · ' + nProd : ''}</a></div>`);
     if (produit) { return { titre: 'Compétences', kicker: K, corps: h + vueProduit(), large: true }; }
     h += `<div class="pt-lay"><div>${listeCompetences(sel)}</div><div>${sel ? ficheCompetence(sel) : resumeCompetences()}</div></div>`;
     return { titre: 'Compétences', kicker: K, corps: h, large: true };
@@ -471,8 +478,8 @@
       { k: 'fo', nom: 'Formations', mot: 'Apprendre', coul: '#8D1D2C', fd: '#FFFFFF', en: '#8D1D2C', ct: true, n: nb(R ? (R.formations || []).length : null, 'formation', 'formations'), lien: '#/rfformations',
         quoi: 'Un parcours pour acquérir les compétences d’un poste.',
         qui: 'Chaque poste, de l’opérateur au franchisé : chaque formation dit pour quel poste elle est obligatoire ou recommandée.',
-        quand: 'À une phase : avant l’ouverture, pendant les 6 semaines de lancement, puis en formation continue (recyclages).',
-        ou: 'Ce portail, menu Formation : Formations, Postes, Compétences.',
+        quand: 'En formation continue (recyclages) ; avant l’ouverture et pendant les 6 semaines de lancement : portail Ouvertures.',
+        ou: 'Ce portail, menu Formation : Formation continue, Postes ; le portail Ouvertures pour la formation du franchisé.',
         comment: 'Un formateur ou le business coach la donne ; elle renvoie aux articles du manuel et aux SOP à lire et à faire.',
         pourquoi: 'Pour que chacun sache faire son métier selon les standards du réseau.',
         valide: 'Quand ses compétences sont acquises, elles sont cochées au panel pour la personne.',
@@ -618,6 +625,18 @@
     'operationnel/tablette': 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
   });
   FS.icones.accueil = 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10';
+  // Les entrées d'Ouvertures servies par la page du suivi (« ext:../#vue ») et les écrans pré-ouverture (16/12/2026).
+  Object.assign(FS.icones, {
+    '../#dossiers': 'M3 6h6l2 2h10v11H3z', '../#taches': 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+    '../#agenda': 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', '../#formation': 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
+    '../#examens': 'M6 3h9l4 4v14H6zM9 14l2 2 4-4', '../#formateurs': 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
+    '../#renouvellements': 'M20 9a8 8 0 0 0-14.5-2M4 15a8 8 0 0 0 14.5 2M5 3v4h4M19 21v-4h-4',
+    '../#equipes': 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 10a2.5 2.5 0 1 0 0-5M2 20c.6-3 3-5 6-5s5.4 2 6 5M15 15c3 0 5.4 1.8 6 5',
+    '../#reglages': 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+    'rfformations/pre/demarches': 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+    rfform: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5z',
+    rfexamens: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 1-1 1.7V15M12 18v.5M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z',
+  });
   FS.icones.rfdonnees = 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6';
   const initAvant = FS.init, apresAvant = FS.apres;
   FS.init = function (ctx, root) { initAvant.call(FS, ctx, root); C = ctx; brancher(root); };
@@ -633,18 +652,29 @@
    * Le rail du portail (lu par formation.js) : [libellé du groupe, entrées, numéroté ?] ; une entrée = [écran, libellé,
    * écrans où elle reste allumée]. Les écrans d'avant restent à leur adresse, rangés sous Réglages › Données du panel.
    */
+  /** Le rail d'Ouvertures, depuis son menu : un écran d'ici [écran, libellé, allumé sur, sous-adresse], une vue du suivi
+   *  « ext:../#vue » (la page /ouvertures/, à côté). */
+  function railOuvertures() {
+    return OUV.MENU.map(g => [g.titre, g.entrees.map(e => e.fo ? [e.fo, e.libelle, e.allume || [], e.sous] : ['ext:../#' + e.sf, e.libelle, []]), false]);
+  }
+
   window.FormationPortail = {
-    defaut: 'accueil',
+    defaut: MODE === 'ouvertures' ? 'rfformations' : 'accueil',
+    mode: MODE,
     relire: () => charger(true),
     titres: { accueil: 'Accueil', rfformations: 'Formations', rfcontinue: 'Formation continue', rfexamens: 'Examens théoriques', rfmetiers: 'Postes', rfcompetences: 'Compétences', rfdonnees: 'Données du panel', operationnel: 'Opérationnel', sopnouvelle: 'Nouvelle SOP', mediatheque: 'Médiathèque' },
     // Deux menus (06/11/2026, client : « tout ce qui est formation reste dans Formation, tout ce qui est opérationnel, et les
     // deux menus du rail »). Une entrée = [écran, libellé, écrans où elle reste allumée, sous-adresse facultative].
-    rail: [
-      ['Formation', [['accueil', 'Accueil', []], ['rfformations', 'Formations', ['rfpre']], ['rfcontinue', 'Formation continue', []], ['rfexamens', 'Examens théoriques', []], ['rfmetiers', 'Postes', []], ['rfcompetences', 'Compétences', ['rfform', 'sopcomp']],
+    // Le portail Ouvertures (16/12/2026) : son rail vient de son menu (ouvertures.js) ; Formations (pré-ouverture et
+    // lancement), Examens théoriques et Compétences du franchisé y sont partis. « Formation continue » s'allume aussi sur
+    // les formations continues (#/rfformations/con).
+    rail: MODE === 'ouvertures' ? railOuvertures() : [
+      ['Formation', [['accueil', 'Accueil', []], ['rfcontinue', 'Formation continue', ['rfformations']], ['rfmetiers', 'Postes', []],
         ['rfdonnees', 'Données du panel', ['tableau', 'postes', 'competences', 'formations', 'procedures', 'ressources', 'produit', 'api']]], false],
       ['Opérationnel', [['operationnel', 'Ouverture', [], 'ouverture'], ['operationnel', 'Journée de travail', [], 'journee'], ['operationnel', 'Fermeture', [], 'fermeture'],
         ['operationnel', 'La tablette', [], 'tablette'],
-        ['sopred', 'Rédaction des SOP', ['sop', 'sopnouvelle', 'rfclasseur', 'rfphase', 'rfposte', 'manuel']]], false],
+        ['sopred', 'Rédaction des SOP', ['sop', 'sopnouvelle', 'rfclasseur', 'rfphase', 'rfposte', 'manuel']],
+        ['sopcomp', 'Compétences ↔ SOP', []], ['rfcompetences', 'Compétences produit', [], 'produit']], false],
       // La médiathèque (26/11/2026, Sam : « vidéo d'utilisation du dashboard, vidéo de production… faire une section spéciale
       // dans le rail de formation ») : gérer les vidéos filmées (mediatheque.js), puis chaque collection dans le catalogue.
       ['Médiathèque', [['mediatheque', 'Gérer les vidéos', []], ['ext:catalogue/#/videos', 'Toute la médiathèque ↗', []],
