@@ -21,5 +21,19 @@ $egal('sans marqueur', dipt_pied('<p>x</p>'), ['', '<p>x</p>']);
 
 $egal('autre classe', dipt_pied('<p class="doc-traduction-pied-x">y</p>'), ['', '<p class="doc-traduction-pied-x">y</p>']);
 
+// Le moteur PDF (docpdf.php se charge sans base) : la ligne de pied, et le marqueur retiré du corps.
+require_once __DIR__ . '/../app/crm/api/lib/docpdf.php';
+$pied = docpdf_pied_html('', 0, 0, false, $phrase);
+$egal('pied wk : la ligne', str_contains($pied, '<div class="t">' . htmlspecialchars($phrase, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '</div>'), true);
+$egal('pied wk : sans traduction, pas de ligne', str_contains(docpdf_pied_html('', 0, 0, false), '<div class="t">'), false);
+$doc = '<html><head><style>p{margin:0}</style></head><body><h1>PID</h1><p class="doc-traduction-pied">' . $phrase . '</p><p>corps</p></body></html>';
+$pap = docpdf_papier($doc);
+$egal('papier : marqueur retiré du corps', str_contains($pap['html'], DIPT_PIED_CLASSE), false);
+$egal('papier : ligne dans le pied', str_contains($pap['pied'], htmlspecialchars($phrase, ENT_QUOTES | ENT_HTML5, 'UTF-8')), true);
+$chr = docpdf_pied_traduction($doc . '<p class="doc-traduction-pied">second</p>');
+$egal('chromium : un seul marqueur', substr_count($chr, '<p class="doc-traduction-pied">'), 1);
+$egal('chromium : style fixe', str_contains($chr, 'position:fixed'), true);
+$egal('chromium : sans marqueur inchangé', docpdf_pied_traduction('<p>x</p>'), '<p>x</p>');
+
 if ($echecs) { fwrite(STDERR, "$echecs échec(s)\n"); exit(1); }
 echo "OK\n";

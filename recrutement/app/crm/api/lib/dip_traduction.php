@@ -11,6 +11,9 @@
 /** La classe du paragraphe-marqueur du pied (la ligne « Vertaling — … » répétée sur chaque page). */
 const DIPT_PIED_CLASSE = 'doc-traduction-pied';
 
+/** Le motif du paragraphe-marqueur (groupe 1 : son contenu) — la seule définition, partagée avec docpdf.php. */
+const DIPT_PIED_RE = '#<p\s[^>]*class="(?:[^"]*\s)?' . DIPT_PIED_CLASSE . '(?:\s[^"]*)?"[^>]*>(.*?)</p>#su';
+
 /**
  * La clé sous laquelle `stage_document_attachments` range un document de l'étape : le modèle (et
  * le n° d'un avenant, « Avenant n° 2 »), suivi de « |t » pour une traduction — le dernier document
@@ -30,7 +33,7 @@ function dipt_cle_envoi(int $templateId, string $code, string $name, bool $tradu
  */
 function dipt_pied(string $html): array
 {
-    $re = '#<p\s[^>]*class="(?:[^"]*\s)?' . preg_quote(DIPT_PIED_CLASSE, '#') . '(?:\s[^"]*)?"[^>]*>(.*?)</p>#su';
+    $re = DIPT_PIED_RE;
     if (!preg_match($re, $html, $m)) return ['', $html];
     $texte = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
     return [$texte, (string) preg_replace($re, '', $html)];

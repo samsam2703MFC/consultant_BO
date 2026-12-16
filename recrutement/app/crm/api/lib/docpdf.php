@@ -345,9 +345,8 @@ function docpdf_pied_traduction(string $html): string
 {
     if (!str_contains($html, DIPT_PIED_CLASSE)) return $html;
     $n = 0;
-    $re = '#<p\s[^>]*class="(?:[^"]*\s)?' . preg_quote(DIPT_PIED_CLASSE, '#') . '(?:\s[^"]*)?"[^>]*>.*?</p>#su';
-    $html = (string) preg_replace_callback($re, fn ($m) => $n++ ? '' : $m[0], $html);
-    $bas = str_contains($html, 'class="doc-paraphe"') ? '17mm' : '9mm';
+    $html = (string) preg_replace_callback(DIPT_PIED_RE, function ($m) use (&$n) { return $n++ ? "" : $m[0]; }, $html);
+    $bas = str_contains($html, 'class="doc-paraphe"') ? '19mm' : '9mm';
     $css = '<style id="doc-traduction">p.' . DIPT_PIED_CLASSE . '{margin:0;font:7pt/1.3 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#8A847C}'
         . '@media print{p.' . DIPT_PIED_CLASSE . '{position:fixed;left:var(--doc-pad-x,22mm);right:var(--doc-pad-x,22mm);bottom:' . $bas . ';background:#fff}}</style>';
     return stripos($html, '</head>') !== false ? (string) preg_replace('#</head>#i', $css . '</head>', $html, 1) : $css . $html;

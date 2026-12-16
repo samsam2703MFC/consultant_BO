@@ -758,6 +758,8 @@ function legal_suivi(): array
 {
     $docs = [];
     try {
+        // La colonne `traduction` est créée par ensure_doc_templates_v2() (index.php) : sans elle, juste après un déploiement, la requête échouerait et le suivi sortirait vide.
+        if (function_exists('ensure_doc_templates_v2')) ensure_doc_templates_v2();
         // DIP, contrat, contrat d'associé, convention de prêt, pacte d'actionnaires : date du
         // dernier généré ; avenants : leur nombre (un avenant régénéré garde son nom
         // « Avenant n° N — … » : compté une fois).
