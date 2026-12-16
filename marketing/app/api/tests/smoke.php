@@ -4872,6 +4872,34 @@ foreach ([['family' => 'remise'], ['tri' => 'nom'], ['page' => 0]] as $mauvais) 
 $premiere = json_encode($lirePromos()['body']['data'] ?? null);
 check('erp-promotions : deux lectures, la même réponse', $premiere === json_encode($lirePromos()['body']['data'] ?? null));
 
+// Production (16/12/2026) : MAR_ERP_API_BASE absent, le compte admin TFBuddy de Social est là. Les promotions se lisent
+// par lui (connexion à son adresse, son jeton), comme les médias et les catalogues — avant, la liste rendait vide.
+$vusSocial = [];
+$clientSocial = new \Marketing\Support\ErpClient(static function (string $url, array $headers, int $timeout, string $method = 'GET', ?string $payload = null) use (&$vusSocial, $transportPromos): array {
+    $vusSocial[] = $method . ' ' . $url;
+    if (str_ends_with($url, '/api/v1/admin/auth/login')) {
+        return [200, '{"data":{"access_token":"jeton-social"}}'];
+    }
+
+    return $transportPromos(str_replace('https://tfb.test', 'https://erp.test', $url), $headers, $timeout, $method, $payload);
+}, ['base' => 'https://tfb.test', 'phone' => '+32000000000', 'password' => 'secret']);
+$controleurSocial = new \Marketing\Controller\ErpPromotionController(new \Marketing\Service\ErpPromotionService(
+    new \Marketing\Repository\ErpPromotionRepository($clientSocial)
+));
+$response = $controleurSocial->index(new Request('GET', '/api/v1/marketing/erp-promotions', []));
+check('erp-promotions : sans MAR_ERP_API_BASE, lues par le compte de Social',
+    \Marketing\Support\ErpClient::isConfigured() === false && $response['status'] === 200
+    && ($response['body']['meta']['configured'] ?? null) === true
+    && array_column($response['body']['data'] ?? [], 'id') === ['bundle-1', 'quantity-2']
+    && ($vusSocial[0] ?? '') === 'POST https://tfb.test/api/v1/admin/auth/login'
+    && in_array('GET https://tfb.test/api/v1/admin/promotions/bundles/1', $vusSocial, true), json_encode([$response['body']['meta'] ?? null, $vusSocial]));
+$sansCompte = (new \Marketing\Controller\ErpPromotionController(new \Marketing\Service\ErpPromotionService(
+    new \Marketing\Repository\ErpPromotionRepository(new \Marketing\Support\ErpClient(static fn (): array => [500, '']))
+)))->index(new Request('GET', '/api/v1/marketing/erp-promotions', []));
+check('erp-promotions : ni compte du module ni compte reçu, rien n\'est appelé et c\'est dit',
+    ($sansCompte['body']['meta']['configured'] ?? null) === false && ($sansCompte['body']['data'] ?? null) === []
+    && ($sansCompte['body']['meta']['sources']['bundle']['ok'] ?? null) === false, json_encode($sansCompte['body']['meta'] ?? null));
+
 // Le périmètre : un franchisé voit le réseau et ses boutiques, pas celles des autres.
 $pdo->exec('UPDATE mar_shop SET erp_shop_id = 4 WHERE id = 1');
 $pdo->exec('UPDATE mar_shop SET erp_shop_id = 9 WHERE id = 2');

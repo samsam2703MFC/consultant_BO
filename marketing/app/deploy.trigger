@@ -50,3 +50,4 @@
 2026-12-16T20:35:56Z Campagne : « Pour le community manager des magasins » (cm_say, cm_avoid, migration 065) et leur passage au cadre du message du magasin du Social (Sam, « Coder la voie 4 », 16/12/2026)
 2026-12-16T20:34:10Z Social : le texte d'un post « La sélection » cite tous ses produits, une ligne chacun (Sam, 16/12/2026 : « Coder A avec les recos »)
 2026-12-16T22:19:00Z Catalogue : aperçu sans enregistrer (POST …/catalogues/{id}/previews, v1.35), point « pages-libres » de la Validation, le même aperçu dans l'assistant (Sam, « Coder avec les recos », 16/12/2026)
+2026-12-16T22:22:32Z Marketing : les promotions de TF Buddy se lisent par le compte de Social quand le module n'a pas le sien (en ligne, /erp-promotions rendait vide : MAR_ERP_API_BASE absent) (Sam, « Mettre en ligne », 16/12/2026)

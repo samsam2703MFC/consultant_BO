@@ -747,3 +747,4 @@
 2026-12-16T21:25:07Z Suivi franchisé (plans 1 à 3, plan 4 tâches 1 à 5) : module, tables for_ (migration 008, vues de compatibilité), écrans, applications et relais du CRM — tout éteint (sf.actif, sf_apps_cockpit)
 2026-12-16T21:38:09Z Annonce d'un magasin : la charte du réseau ne relit que les langues de la Page (vu en ligne à Halle, Page en néerlandais seul : le français « pour vous relire » faisait juger le post bilingue) (Sam, « Mettre en ligne », 16/12/2026)
 2026-12-16T22:19:00Z Mon catalogue : le vrai résultat du retrait de pages (aperçu du Marketing v1.35), « Passer à 14 pages » qui choisit la paire, une gamme vidée perd sa présentation (Sam, « Coder avec les recos », 16/12/2026)
+2026-12-16T22:22:32Z Marketing : les promotions de TF Buddy se lisent par le compte de Social quand le module n'a pas le sien (en ligne, /erp-promotions rendait vide : MAR_ERP_API_BASE absent) (Sam, « Mettre en ligne », 16/12/2026)

@@ -600,7 +600,10 @@ chaque promotion) et `/api/v1/admin/voucher-campaigns` (complètes dans la liste
 - Réponse : `{ success, data[], meta: { requestId, pagination, sources, configured } }`.
   `sources.{famille}` = `{ ok, count, error }` : une famille refusée par l'ERP
   (droit manquant, ERP injoignable) est dite, sans empêcher les autres.
-  `configured` est faux sans `MAR_ERP_API_BASE` — rien n'est alors tenté.
+  `configured` dit qu'un compte est là pour lire : celui du module (`MAR_ERP_API_*`) ou, à
+  défaut, le compte admin TFBuddy de Social (`ErpClient::network()`, comme les médias et les
+  catalogues ; 16/12/2026 : en production seul celui de Social existe, et la liste rendait
+  vide). Sans l'un ni l'autre, il est faux et rien n'est tenté.
 - Une promotion : `id` (« famille-idERP »), `family`, `erpId`, `name`,
   `description`, `status` (`DRAFT | ACTIVE | INACTIVE`), `activationMode`,
   `priority`, `shopScope` (`all | selected`), `shops[] {erpShopId, name}`,

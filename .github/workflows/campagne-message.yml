@@ -1,0 +1,37 @@
+name: Marketing — le message d'une campagne pour le community manager
+
+# Lit ou écrit, au Marketing en ligne, le message d'une campagne pour le community manager des magasins (cm_say,
+# cm_avoid ; voie 4). L'ordre est marketing/tools/campagne_message.json ; le script marketing/tools/campagne_message.php
+# tourne sur le cockpit déployé, par son client du Marketing. Rien d'autre n'est écrit.
+
+on:
+  push:
+    branches: [claude/keen-dijkstra-uanxt7]
+    paths: ['marketing/tools/campagne_message.json']
+
+concurrency:
+  group: campagne-message
+  cancel-in-progress: false
+
+jobs:
+  message:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: L'ordre, au Marketing en ligne
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          o=$(base64 -w0 marketing/tools/campagne_message.json)
+          set +e
+          sshpass -e ssh -p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+            "$SSH_USER@$SSH_HOST" "cd /var/www/consulant_bo && timeout 120 runuser -u www-data -- php -- /var/www/consulant_bo '$o'" < marketing/tools/campagne_message.php > sortie.txt 2>&1
+          rc=$?
+          set -e
+          cat sortie.txt
+          { echo "## Le message de la campagne (code $rc)"; echo '```'; cat sortie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
