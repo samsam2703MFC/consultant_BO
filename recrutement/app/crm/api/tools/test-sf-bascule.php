@@ -763,10 +763,12 @@ foreach (['waiting TINYINT(1) NOT NULL DEFAULT 0', "updated_label VARCHAR(160) N
           "first_name VARCHAR(120) NOT NULL DEFAULT ''", "last_name VARCHAR(120) NOT NULL DEFAULT ''", 'jalons_etat TEXT NULL'] as $col) {
     try { $DB->exec("ALTER TABLE crm_candidates ADD COLUMN $col"); } catch (Throwable $e) { /* déjà là */ }
 }
-$DB->exec('DROP TABLE IF EXISTS erp_cles');
-$DB->exec("CREATE TABLE erp_cles (cle VARCHAR(80) NOT NULL PRIMARY KEY, valeur MEDIUMTEXT NULL, secret TINYINT(1) NOT NULL DEFAULT 1, indice VARCHAR(12) NULL,
-    portail VARCHAR(20) NOT NULL DEFAULT 'commun', integration VARCHAR(60) NULL, maj_le DATETIME NOT NULL, maj_par VARCHAR(160) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$DB->exec("INSERT INTO erp_cles (cle, valeur, maj_le) VALUES ('erp_jeton_service', 'jeton-test', NOW())");
+// Le jeton de service passe par l'accesseur de lib/cles.php (le schéma est créé par cles_schema).
+// (cles.php est doublée ici par des bouchons : un processus à part charge la vraie et écrit le jeton.)
+$graine = 'require ' . var_export(__DIR__ . '/../lib/cles.php', true) . '; $p = new PDO(' . var_export($dsn, true) . ', ' . var_export($dbu, true) . ', ' . var_export($dbp, true)
+    . ', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); exit(cles_ecrire($p, "erp_jeton_service", "jeton-test", "test") ? 0 : 1);';
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($graine) . ' 2>&1', $sortieGraine, $codeGraine);
+if ($codeGraine !== 0) ok('jeton de service posé par l\'accesseur cles_ecrire', false, implode(' ', $sortieGraine));
 // Le countdown et la formation tels que les voit le CRM (les vues crm_cdn_* / crm_fmt_* sur les tables du cockpit).
 $vider();
 $DB->exec("CREATE TABLE crm_cdn_projets (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) NOT NULL, nom VARCHAR(190) NOT NULL DEFAULT '', ouverture DATE NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
