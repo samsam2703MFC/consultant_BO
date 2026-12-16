@@ -8526,6 +8526,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     // de remise — colonne `piece`) sont des archives : jamais rejointes à un e-mail d'étape.
     static $aPiece = null;
     if ($aPiece === null) { try { $aPiece = (bool) db()->query("SHOW COLUMNS FROM crm_documents LIKE 'piece'")->fetch(); } catch (Throwable $e) { $aPiece = false; } }
+    try { ensure_doc_templates_v2(); } catch (Throwable $e) { /* jamais bloquant */ }
     $st = db()->prepare('SELECT id, name, body, file_path, mime, template_id, traduction FROM crm_documents WHERE prospect = ? AND stage_label = ?' . ($aPiece ? ' AND piece IS NULL' : '') . ' ORDER BY id');
     $st->execute([$prospect, $stageLabel]);
     $tplSeen = [];   // annexes de modèle jointes une seule fois
@@ -8549,6 +8550,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     foreach ($lignes as $d) {
         if (!empty($d['template_id']) && empty($d['file_path'])) $dernier[$cleDoc($d)] = (int) $d['id'];
     }
+    $dernier = dipt_garder_traductions($dernier);
     // Les pièces d'un modèle (certificats, bilans… FR / NL) dans la langue du candidat.
     $langCand = candidate_lang($prospect);
     foreach ($lignes as $d) {

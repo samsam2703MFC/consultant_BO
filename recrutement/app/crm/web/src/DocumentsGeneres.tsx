@@ -193,7 +193,8 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
   const montres = tout ? dossiers : dossiers.slice(0, 4)
   // le dernier DIP officiel (français) généré ; une traduction n'est jamais « le dernier DIP »
   const dernierDip = dipOfficiel(dossiers)
-  const sansTraduction = !!dernierDip && !traductionDe(dossiers, dernierDip)
+  // pas sur un ancien DIP NL officiel (sans DIP français) : la traduction est celle d'un DIP français
+  const sansTraduction = !!dernierDip && (dernierDip.principal.lang || 'fr') === 'fr' && !traductionDe(dossiers, dernierDip)
   return (
     <div>
       {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 400, marginBottom: 8 }}>{titre}</div>}

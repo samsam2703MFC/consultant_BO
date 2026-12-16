@@ -5274,7 +5274,7 @@ export default function App() {
             onConditions={allerConditions}
             onFiche={completerFiche}
             onEmplacement={allerEmplacement}
-            onDone={async (ids, _prospect, traduits) => {
+            onDone={async (ids, _prospect, traduits, nlManquante) => {
               // Une traduction seule ne part jamais à DocuSign : seul le DIP français est envoyé à signer.
               const signer = genDossier.signer && !genDossier.traductionSeule
               setGenDossier(null)
@@ -5282,6 +5282,8 @@ export default function App() {
               marquerActivite(c.name)
               const n = ids.length
               const quoi = genDossier.avec?.length ? 'document' : 'annexe'
+              // La case était cochée mais la traduction n'a pas été faite : on le dit à la place du message ordinaire.
+              if (nlManquante && !signer) { showFlash(false, `DIP FR généré — ${n} document${n > 1 ? 's' : ''} (${c.name}) — traduction NL non générée : « Ajouter la traduction NL » sur la fiche.`); return }
               // Avec la traduction : on le dit (signer = FR + NL a part, le message d'envoi DocuSign suit alors).
               if (traduits && !signer) { showFlash(true, genDossier.traductionSeule ? `Traduction NL générée — ${n} document${n > 1 ? 's' : ''} (${c.name}).` : `DIP FR + traduction NL générés — ${n} document${n > 1 ? 's' : ''} (${c.name}).`); return }
               if (genDossier.express) { showFlash(true, `« ${t.name} » mis à jour avec la fiche de ${c.name}${n > 1 ? ` (${n} documents)` : ''}.`); return }

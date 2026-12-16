@@ -27,6 +27,24 @@ function dipt_cle_envoi(int $templateId, string $code, string $name, bool $tradu
 }
 
 /**
+ * Parmi les derniers documents par clé (`clé => id`), écarte les traductions (« …|t ») plus anciennes que le
+ * dernier document FR de leur clé de base : un FR régénéré sans traduction ne repart pas avec l'ancienne.
+ * Sans FR pour la clé de base, la traduction part.
+ * @param array<string,int> $dernier
+ * @return array<string,int>
+ */
+function dipt_garder_traductions(array $dernier): array
+{
+    foreach ($dernier as $cle => $id) {
+        $cle = (string) $cle;
+        if (!str_ends_with($cle, '|t')) continue;
+        $fr = $dernier[substr($cle, 0, -2)] ?? null;
+        if ($fr !== null && $id < $fr) unset($dernier[$cle]);
+    }
+    return $dernier;
+}
+
+/**
  * Le pied de traduction d'un HTML : [texte, HTML sans le marqueur]. Le texte est celui du premier
  * `<p class="doc-traduction-pied">…</p>` (balises retirées, entités décodées) ; sans marqueur,
  * ['', $html].

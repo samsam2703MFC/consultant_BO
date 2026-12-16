@@ -17,6 +17,8 @@ test('memeVersion : même marque et même langue', () => {
   assert.equal(memeVersion({ lang: 'nl' }, { lang: 'nl', traduction: true }), false)
   assert.equal(memeVersion({ lang: '' }, { lang: 'fr' }), true)
   assert.equal(memeVersion({}, { lang: 'fr', traduction: false }), true)
+  // Ancien DIP NL (avant le 12/12/2026) : principal NL, annexe enregistrée en 'fr', aucune marque → ensemble
+  assert.equal(memeVersion({ lang: 'nl' }, { lang: 'fr' }), true)
 })
 
 test('dipOfficiel : le premier DIP non traduit', () => {

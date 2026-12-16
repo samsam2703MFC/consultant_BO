@@ -4748,13 +4748,14 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
 
 - Client : « lors de la génération du DIP, l'option rajouter le DIP en néerlandais avec la note (ceci est la
   traduction de notre DIP original et officiel) » — une case à cocher qui ajoute tout le dossier en néerlandais à
-  un dossier en plus. Décisions de Sam : « FR toujours officiel », ajout possible « avant la remise » seulement.
-  Plan : `docs/superpowers/specs/2026-12-16-dip-traduction-nl-design.md`.
+  un dossier en français. Décisions de Sam : « FR toujours officiel », ajout possible « avant la remise » seulement.
+  Plan et spécification : `recrutement/docs/superpowers/specs/2026-12-16-dip-traduction-nl-design.md`.
 - **La case** « Ajouter le DIP en néerlandais (traduction) » (`GenererDossier.tsx`) : cochée d'office si la fiche est
-  en NL, décochée sinon, retenue d'une fois à l'autre. Deux passes : le dossier FR (l'officiel) est généré et classé
+  en NL, décochée sinon (valeur initiale = la langue de la fiche, jamais retenue d'une fois à l'autre). Deux passes : le dossier FR (l'officiel) est généré et classé
   d'abord, puis le dossier NL, chaque document marqué traduction. Si des textes NL sont restés en français, une
   **pause de relecture** s'intercale avant la 2e passe. FR enregistré mais NL en échec ou fenêtre fermée : le FR
-  reste classé, le message le dit, « Ajouter la traduction NL » relance le NL seul (`traductionSeule`).
+  reste classé, la fiche le dit (« traduction NL non générée », y compris PDF du FR en échec ou fenêtre fermée en route ;
+  en express / version adaptée, le PDF du FR se télécharge quand même), « Ajouter la traduction NL » relance le NL seul (`traductionSeule`).
 - **La marque** : colonne `crm_documents.traduction` (TINYINT, 0 par défaut, créée par `ensure_doc_templates_v2()`).
   Les DIP NL générés AVANT ce changement (`traduction = 0`) ne sont ni renommés ni requalifiés. Logique pure côté
   écran : `web/src/dipTraduction.ts` (essais : `node --test --experimental-strip-types tests/*.test.ts`) ; côté
@@ -4763,9 +4764,11 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
 - **Qui ignore la traduction** (elle ne prend jamais la place du FR) : DocuSign (`ids[0]` = toujours le FR), l'assistant
   contrat (`dossierDip`), `dernierDip` / `dipOfficiel`, `legal_suivi` (dates du FR ; il appelle
   `ensure_doc_templates_v2()` avant sa requête), le verrou `dip_verrou`. Les annexes rejoignent le DIP de LEUR
-  langue/marque (jamais l'autre, même à moins de 10 minutes).
+  marque traduction (jamais l'autre, même à moins de 10 minutes) ; la langue ne compte pas, les annexes d'un DIP NL
+  d'avant le 12/12/2026 étant enregistrées en `fr`.
 - **E-mail de l'étape DIP** : `stage_document_attachments` envoie le dernier DIP FR ET la dernière traduction
-  (clé `dipt_cle_envoi` = modèle + « |t »). Plafond de 18 Mo : les pièces sont lues par id croissant, celles de la
+  (clé `dipt_cle_envoi` = modèle + « |t ») ; une traduction plus ancienne que le dernier FR de sa clé ne part pas
+  (`dipt_garder_traductions`) ; `ensure_doc_templates_v2()` est appelé avant la requête. Plafond de 18 Mo : les pièces sont lues par id croissant, celles de la
   traduction (générée après) sautent donc en premier.
 - **La mention** (texte fixe, jamais d'IA) : un encadré NL en tête du DIP (et sur la page de garde, avant la mention
   confidentielle ; le DIP adapté porte les DEUX mentions) + un paragraphe-marqueur `<p class="doc-traduction-pied">`
@@ -4776,7 +4779,7 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   dans le HTML, l'empreinte du cache PDF change d'elle-même. Pièces déposées du Registre légal (PDF joints) : pas
   de ligne « Vertaling ».
 - **« Ajouter la traduction NL »** (`DocumentsGeneres`, `AssistantContrat`, `App`) : seulement sur un DIP FR généré
-  ET pas encore remis (`dip_verrou` nul) ; jamais après la remise.
+  ET pas encore remis (`dip_verrou` nul) ; jamais après la remise, ni sur un ancien DIP NL officiel (langue ≠ fr).
 - **Relu le 16/12/2026** : Chromium (rendu `docpdf_rendre`, 17 pages : la ligne sur chaque page, couverture comprise,
   au-dessus du paraphe, « n / N » intact). **Reste à relire** : le rendu **wkhtmltopdf** (le moteur de production,
   absent du conteneur de développement) après mise en ligne — workflow `recrutement-relire-pdf.yml` ou

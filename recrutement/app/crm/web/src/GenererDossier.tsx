@@ -281,8 +281,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   traductionSeule?: boolean
   zIndex?: number
   onClose: () => void
-  /** `traduits` : la traduction NL fait partie des `ids` (FR puis NL, ou NL seul). */
-  onDone: (ids: number[], prospect: string, traduits?: boolean) => void
+  /** `traduits` : la traduction NL fait partie des `ids` (FR puis NL, ou NL seul). `nlManquante` : la case était cochée
+   *  mais la traduction NL n'a pas été faite (fenêtre fermée en route, PDF du français en échec). */
+  onDone: (ids: number[], prospect: string, traduits?: boolean, nlManquante?: boolean) => void
   /** Une condition du contrat manque ou se modifie : ouvrir Légal → Contrats → Conditions
    *  du contrat sur cette clé (portée « reseau » ou « opp:<id> »). */
   onConditions?: (cle: string, portee: string) => void
@@ -996,7 +997,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       void telechargerExpress(fin)
       return
     }
-    onDone(ids, prospect)
+    onDone(ids, prospect, false, estDip && avecNl)
   }
 
   /** Passe 2 du DIP : la fenêtre passe en NL et attend que tout s'y relise (`pretAGenerer`), puis `passeNl`. */
@@ -1054,6 +1055,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       const fin = { ids: idsClasses.current, pdfs: [...(pdfFr.current ? [pdfFr.current] : []), nl] }
       setFini(fin)
       void telechargerExpress(fin, dejaFr ? fin.pdfs.length - 1 : 0)
+      return
+    }
+    // PDF de la traduction en échec (dit plus haut) : le dossier FR se télécharge quand même, la traduction reste classée.
+    if ((express || revision) && ko.length && pdfFr.current && !fini) {
+      const fin = { ids: idsClasses.current, pdfs: [pdfFr.current] }
+      setFini(fin)
+      void telechargerExpress(fin)
       return
     }
     // `onDone` : les ids FR puis NL, dans l'ordre d'enregistrement.
@@ -1130,7 +1138,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Fermer en route (FR classé, NL en attente ou en échec) : ce qui est classé l'est, la fiche le relit.
   // tout ce qui suit la passe FR : attente, relecture, enregistrement ou échec du NL
   const frClasseEnRoute = phase !== 'idle' && phase !== 'attente-fr' && idsClasses.current.length > 0
-  const fermer = () => { if (fini) onDone(fini.ids, prospect, nbNlClasses.current > 0); else if (frClasseEnRoute) onDone(idsClasses.current, prospect, nbNlClasses.current > 0); else onClose() }
+  // la case était cochée et aucun document NL n'est classé : la fiche le dit (« Ajouter la traduction NL »)
+  const nlManquante = estDip && avecNl && !traductionSeule && nbNlClasses.current === 0
+  const fermer = () => { if (fini) onDone(fini.ids, prospect, nbNlClasses.current > 0, nlManquante); else if (frClasseEnRoute) onDone(idsClasses.current, prospect, nbNlClasses.current > 0, nlManquante); else onClose() }
   const imprimerTout = () => {
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
     printAsPdf(avecLieu(`${nomModele(modele, version(modele).lang)}${prospect ? ' — ' + prospect : ''}`, lieuDoc), applyLayout(layout, docs.map(contenu).join(saut), version(modele).lang))

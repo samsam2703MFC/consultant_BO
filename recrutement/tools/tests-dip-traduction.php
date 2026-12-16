@@ -14,6 +14,10 @@ $egal('cle traduction', dipt_cle_envoi(12, 'dip', 'PID — Jan (vertaling)', tru
 $egal('cle avenant', dipt_cle_envoi(40, 'avenant-contrat', 'Avenant n° 2 — Jan — Dour', false), '40|Avenant n° 2');
 $egal('cle avenant traduit', dipt_cle_envoi(40, 'avenant-contrat', 'Avenant n° 2 — Jan — Dour', true), '40|Avenant n° 2|t');
 
+$egal('garder : traduction plus ancienne que le FR écartée', dipt_garder_traductions(['12' => 20, '12|t' => 10]), ['12' => 20]);
+$egal('garder : traduction plus récente gardée', dipt_garder_traductions(['12' => 10, '12|t' => 20]), ['12' => 10, '12|t' => 20]);
+$egal('garder : sans FR la traduction part', dipt_garder_traductions(['12|t' => 10, '7' => 3]), ['12|t' => 10, '7' => 3]);
+
 $phrase = 'Vertaling — alleen de Franse versie van het PID is officieel.';
 $egal('pied extrait', dipt_pied('<p>x</p><p class="doc-traduction-pied">' . $phrase . '</p>'), [$phrase, '<p>x</p>']);
 $egal('pied entites et balises', dipt_pied('<p>x</p><p class="a doc-traduction-pied" style="y"><b>Vertaling</b> &amp; co</p>'), ['Vertaling & co', '<p>x</p>']);

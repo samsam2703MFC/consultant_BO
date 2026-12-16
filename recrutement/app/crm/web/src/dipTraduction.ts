@@ -7,9 +7,9 @@ export const estTraduction = (d: { traduction?: boolean }): boolean => d.traduct
 
 type Version = { lang?: string; traduction?: boolean }
 
-/** Même version du DIP : même marque traduction ET même langue (« » vaut français). */
-export const memeVersion = (a: Version, b: Version): boolean =>
-  estTraduction(a) === estTraduction(b) && (a.lang || 'fr') === (b.lang || 'fr')
+/** Même version du DIP : même marque traduction. La langue ne compte pas : les annexes d'un DIP NL d'avant le 12/12/2026
+ *  sont enregistrées en `fr` (pas de corps NL) mais restent avec leur principal NL. */
+export const memeVersion = (a: Version, b: Version): boolean => estTraduction(a) === estTraduction(b)
 
 type Dossier = { principal: { traduction?: boolean; createdAt?: string }; tpl?: { code?: string } | null }
 
