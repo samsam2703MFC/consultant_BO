@@ -1364,7 +1364,7 @@ catégories en face ; une page libre s'intercale quand le compte ne tombe pas ju
 |---|---|---|
 | GET | `/api/v1/marketing/catalogue-gammes` | les gammes du webshop : `color` (réglée, sinon celle de la palette des gammes, `colorSet` faux), `presentation` (le modèle, null sinon). Toutes en une page, pagination rendue pour la forme |
 | PUT | `/api/v1/marketing/catalogue-gammes/{id}` | `{color?, presentation?}` : couleur de la palette (`GammeColor`) ou null ; modèle de présentation (images du réseau) ou null. 404 gamme inconnue, 422 nommé (rien n'est écrit) |
-| PUT | `/api/v1/marketing/catalogues/{id}` | en plus : `gammeBlocks` (liste ordonnée de gammes, null = pages libres), `gammesOk` (gammes validées dans l'assistant), `presentations` (`{gamme: Presentation | null}`). Trop de pages : 422 `CATALOGUE_PAGES_OVERFLOW`, un détail par bloc |
+| PUT | `/api/v1/marketing/catalogues/{id}` | en plus : `gammeBlocks` (liste ordonnée de gammes, null = pages libres), `gammesOk` (gammes validées dans l'assistant), `presentations` (`{gamme: Presentation | null}`), `gammesSansPresentation` (16/12/2026 : les gammes dont la présentation est retirée, parmi les blocs ; elles gardent leurs pages). Trop de pages : 422 `CATALOGUE_PAGES_OVERFLOW`, un détail par bloc |
 
 Règles (`CatalogueService`) : `organise` (rangement par blocs, pages libres intercalées, croissance par 2, refus
 au-delà de 16), `autoBlocks` (pages refaites depuis les produits, en gardant la mise en page de chaque (gamme,

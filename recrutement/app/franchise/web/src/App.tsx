@@ -3,6 +3,7 @@ import L_ from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { EN, LANGS, detectLang, pick, rememberedLang, rememberLang, tr, type Lang } from './i18n'
 import { ChoixFormule, Comparaison, Formules, type Formule } from './Formules'
+import { ListeEmplacements, libelleLieu } from './ListeEmplacements'
 
 const RUBY = '#8D1D2C'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
@@ -365,9 +366,11 @@ export default function App() {
     if (!el || located.length === 0) return
     const map = L_.map(el, { scrollWheelZoom: false, attributionControl: true })
     mapRef.current = map
-    L_.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-      maxZoom: 18,
+    // Tuiles OpenStreetMap (16/12/2026 : CARTO exige désormais une clé, la carte
+    // affichait « API KEY REQUIRED ») ; adoucies par .la-tuiles pour rester claires.
+    L_.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 18, className: 'la-tuiles',
     }).addTo(map)
     // Une couleur par famille : le réseau ouvert se distingue au premier coup
     // d'œil de ce qui reste à ouvrir — c'est toute la question que se pose un
@@ -379,7 +382,7 @@ export default function App() {
       iconSize: [34, 34], iconAnchor: [17, 32], popupAnchor: [0, -30],
     })
     located.forEach((z) => {
-      const nom = z.lieu ? `${z.ville} — ${z.lieu}` : z.ville
+      const nom = libelleLieu(z.lieu ? `${z.ville} — ${z.lieu}` : z.ville)
       const el2 = document.createElement('div')
       el2.style.cssText = 'font-family:Gotham,system-ui,sans-serif;min-width:180px'
       el2.innerHTML = `<div style="font-size:13.5px;font-weight:500;color:#222222">${nom}</div>`
@@ -855,7 +858,7 @@ export default function App() {
                       <button key={z.name} type="button" className="la-spot" onClick={(e) => { setZoneChoice(z.name); nav('contact')(e) }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', font: 'inherit', background: '#FFFFFF', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '11px 14px', cursor: 'pointer', transition: 'border-color .2s,background .2s' }}>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
                         <span style={{ minWidth: 0 }}>
-                          <span style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#222222' }}>{z.name}</span>
+                          <span style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#222222' }}>{libelleLieu(z.name)}</span>
                           {z.meta && <span style={{ display: 'block', fontSize: '12px', color: '#666666', marginTop: 2 }}>{z.meta}</span>}
                         </span>
                       </button>
@@ -906,21 +909,8 @@ export default function App() {
             <Field label={L('fo.form.label', 'Formule souhaitée')} mb as="div">
               <ChoixFormule L={L} valeur={formule} onChange={setFormule} nom="formule" />
             </Field>
-            <Field label={L('form.zone', 'Emplacement souhaité')} mb>
-              <span style={{ position: 'relative', display: 'block' }}>
-                <select name="zone" value={zoneChoice} onChange={(e) => setZoneChoice(e.target.value)} style={selectStyle}>
-                  <option value="">{L('form.zone.ph', 'Choisissez un emplacement…')}</option>
-                  {zones.length > 0 && (
-                    <optgroup label={L('form.zone.group', 'Emplacements disponibles')}>
-                      {zones.map((z) => <option key={z.name} value={z.name}>{z.meta ? `${z.name} · ${z.meta}` : z.name}</option>)}
-                    </optgroup>
-                  )}
-                  <option value={OWN_SPOT}>{L('form.zone.own', "L'emplacement de mon choix")}</option>
-                </select>
-                <span style={{ position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', color: '#666666' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
-                </span>
-              </span>
+            <Field label={L('form.zone', 'Emplacement souhaité')} mb as="div">
+              <ListeEmplacements L={L} zones={zones} valeur={zoneChoice} onChange={setZoneChoice} propre={OWN_SPOT} />
             </Field>
             {zoneChoice === OWN_SPOT && (
               <Field label={L('form.zone.wish', 'Votre commune ou quartier')} mb>
@@ -1029,7 +1019,6 @@ const ctaStyle: React.CSSProperties = { display: 'inline-flex', alignItems: 'cen
 const h2Style: React.CSSProperties = { fontFamily: "'Vank','Gotham',serif", fontWeight: 400, fontSize: 'clamp(32px,4vw,48px)', lineHeight: 1.08, margin: '0 0 14px', maxWidth: '22ch' }
 const ledeStyle: React.CSSProperties = { fontSize: '17px', fontWeight: 300, lineHeight: 1.6, color: '#222222', margin: 0, maxWidth: '56ch' }
 const inputStyle: React.CSSProperties = { fontFamily: "'Gotham'", fontSize: '15px', color: '#222222', background: '#FFFFFF', border: '1px solid rgba(34,34,34,.18)', borderRadius: 12, padding: '0 15px', minHeight: 48, width: '100%', transition: 'border-color .2s,box-shadow .2s', boxSizing: 'border-box' }
-const selectStyle: React.CSSProperties = { ...inputStyle, display: 'block', paddingRight: 40, cursor: 'pointer', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }
 const zoneHead: React.CSSProperties = { fontSize: '12px', fontWeight: 500, letterSpacing: '.12em', textTransform: 'uppercase', color: RUBY, margin: '0 0 16px' }
 const socStyle: React.CSSProperties = { width: 42, height: 42, borderRadius: '50%', border: '1px solid rgba(255,255,255,.2)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .25s,border-color .25s,color .25s' }
 

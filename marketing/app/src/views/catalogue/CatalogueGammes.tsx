@@ -1253,6 +1253,59 @@ function FinalView(
   const inner = n - BRAND_PAGES
   const used = cat.pages.filter((x) => !isSpacer(x)).length
   const grps = groups(cat.pages, blocks)
+  // Retirer des pages, toujours par paire (16/12/2026, Sam : « je dois pouvoir effacer des pages (toujours par paire) ») :
+  // les pages choisies (index des pages intérieures), oubliées dès que les pages changent.
+  const [out, setOut] = useState<number[]>([])
+  useEffect(() => setOut([]), [cat.pages])
+  const sansPres = blocks.filter((g) => (cat.gammesSansPresentation ?? []).includes(g))
+  const toggleOut = (i: number) => setOut((l) => (l.includes(i) ? l.filter((x) => x !== i) : [...l, i].sort((a, b) => a - b)))
+  /** Ce que deviennent les pages choisies : les produits décochés (par catégorie), les gammes sans présentation. */
+  const effects = useMemo(() => {
+    const perCat = new Map<number | null, Set<number>>()
+    const keeps: number[] = []
+    const leaves: number[] = []
+    const on = new Set(cat.products.filter((x) => x.on).map((x) => x.id))
+    for (const i of out) {
+      const page = cat.pages[i]
+      if (!page) continue
+      if (isPresentation(page.layout)) {
+        if (page.gamme == null) continue
+        const others = cat.pages.some((q, j) => !out.includes(j) && !isPresentation(q.layout) && q.gamme === page.gamme)
+        ;(others ? keeps : leaves).push(page.gamme)
+        continue
+      }
+      const dp = doc?.pages[i + 2]
+      if (!dp || dp.kind !== 'products') continue
+      for (const item of dp.products) {
+        if (item.kind === 'offer' || !on.has(item.id)) continue
+        const set = perCat.get(page.category) ?? new Set<number>()
+        set.add(item.id)
+        perCat.set(page.category, set)
+      }
+    }
+    return { perCat, keeps, leaves }
+  }, [out, cat.pages, cat.products, doc])
+  const pageName = (i: number): string => {
+    const page = cat.pages[i]
+    if (isPresentation(page.layout)) return `Présentation ${page.gamme != null ? p.nameOf(page.gamme) : ''}`.trim()
+    return isSpacer(page) ? 'page libre' : p.catName(page.category)
+  }
+  const after = n - out.length
+  const canRemove = out.length > 0 && out.length % 2 === 0 && after >= PAGE_COUNTS[0] && !busy
+
+  function removePages() {
+    if (!canRemove) return
+    const off = new Set<number>()
+    effects.perCat.forEach((ids) => ids.forEach((id) => off.add(id)))
+    const sans = [...new Set([...(cat.gammesSansPresentation ?? []), ...effects.keeps, ...effects.leaves])]
+    p.change({
+      pages: toSend(cat.pages.filter((_, i) => !out.includes(i))),
+      ...(off.size ? { products: cat.products.map((x) => (off.has(x.id) ? { ...x, on: false } : x)) } : {}),
+      ...(cat.pageCountFixed ? { pageCount: after as CataloguePageCount } : {}),
+      ...(sans.length !== (cat.gammesSansPresentation ?? []).length ? { gammesSansPresentation: sans } : {}),
+    })
+    setOut([])
+  }
 
   function setCount(nb: CataloguePageCount) {
     if (nb - BRAND_PAGES < used) {
@@ -1264,15 +1317,32 @@ function FinalView(
   }
 
   const W = 74
-  const pageThumb = (i: number, extra?: ReactNode) => (
-    <button key={i} type="button" className="gp-th" onClick={() => p.onZoom(i + 2)} onDoubleClick={() => p.openDetail(i)} title="Un clic : en grand · double-clic : ses réglages">
-      {doc ? <Mini doc={doc} index={i + 2} width={W} /> : null}
-      <span>
-        {i + 3}
-        {extra}
+  const pageThumb = (i: number, extra?: ReactNode) => {
+    const chosen = out.includes(i)
+    return (
+      <span key={i} className={`gp-thw${chosen ? ' is-out' : ''}`}>
+        <button type="button" className="gp-th" onClick={() => p.onZoom(i + 2)} onDoubleClick={() => p.openDetail(i)} title="Un clic : en grand · double-clic : ses réglages">
+          {doc ? <Mini doc={doc} index={i + 2} width={W} /> : null}
+          <span>
+            {i + 3}
+            {extra}
+          </span>
+        </button>
+        {chosen ? <span className="gp-thw__lab">retirée</span> : null}
+        <button
+          type="button"
+          className="gp-thw__x"
+          disabled={busy}
+          aria-pressed={chosen}
+          aria-label={`${chosen ? 'Garder' : 'Retirer'} la page ${i + 3}`}
+          title={`${chosen ? 'Garder' : 'Retirer'} la page ${i + 3}`}
+          onClick={() => toggleOut(i)}
+        >
+          ×
+        </button>
       </span>
-    </button>
-  )
+    )
+  }
   const brand = (a: number, b: number, label: string) => (
     <div className="gp-blk is-locked">
       <div className="gp-blk__h">🔒 {label}</div>
@@ -1368,6 +1438,44 @@ function FinalView(
               )
             })}
             {brand(n - 2, n - 1, 'Marque')}
+          </div>
+        ) : null}
+        {out.length ? (
+          <div className={`gp-ret${out.length % 2 ? ' is-odd' : ''}`}>
+            <div className="gp-ret__t">
+              <b>
+                {out.length % 2 ? `${out.length} page${out.length > 1 ? 's' : ''} choisie${out.length > 1 ? 's' : ''}` : `${out.length} pages à retirer`} :{' '}
+                {out.map((i) => `p. ${i + 3} ${pageName(i)}`).join(', ')}
+              </b>
+              <small>
+                {out.length % 2
+                  ? `Choisissez-en une ${out.length > 1 ? 'de plus' : 'seconde'} : un catalogue s’imprime par 2 pages.`
+                  : [
+                      after >= PAGE_COUNTS[0] ? `Le catalogue passe de ${n} à ${after} pages.` : `Un catalogue a ${PAGE_COUNTS[0]} pages au moins.`,
+                      ...[...effects.perCat].map(([c, ids]) => `${c == null ? 'Notre sélection' : p.catName(c)} : ${ids.size} produit${ids.size > 1 ? 's' : ''} décoché${ids.size > 1 ? 's' : ''}.`),
+                      ...effects.keeps.map((g) => `${p.nameOf(g)} garde ses pages, sans présentation.`),
+                      ...effects.leaves.map((g) => `${p.nameOf(g)} n’a pas d’autre page : la gamme quitte le catalogue.`),
+                    ].join(' ')}
+              </small>
+            </div>
+            <button type="button" className="btn" onClick={() => setOut([])}>
+              Annuler
+            </button>
+            <button type="button" className="btn btn--primary" disabled={!canRemove} onClick={removePages}>
+              Retirer ces {out.length % 2 ? 2 : out.length} pages
+            </button>
+          </div>
+        ) : null}
+        {sansPres.length ? (
+          <div className="gp-sans">
+            {sansPres.map((g) => (
+              <span key={g}>
+                {p.nameOf(g)} · sans présentation{' '}
+                <button type="button" className="btn btn--sm" disabled={busy} onClick={() => p.change({ gammesSansPresentation: (cat.gammesSansPresentation ?? []).filter((x) => x !== g) })}>
+                  Remettre la présentation
+                </button>
+              </span>
+            ))}
           </div>
         ) : null}
         <div className="gp-lab">Le catalogue ouvert · doubles pages</div>

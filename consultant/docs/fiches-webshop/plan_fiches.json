@@ -404,7 +404,7 @@
   },
   {
    "id": 1561001,
-   "nom": "Cake au citron",
+   "nom": "Cake Citron - 350 g.",
    "information_1": "Cake moelleux au yaourt et au beurre, parfumé au citron.",
    "information_2": "Zachte cake met yoghurt en boter, op smaak gebracht met citroen.",
    "source": "TF 405 (central) ; ERP 661 Cake citron (même recette que le cake nature 73)"
@@ -439,7 +439,7 @@
   },
   {
    "id": 3210004,
-   "nom": "Cookie chocolat au lait",
+   "nom": "Cookie Chocolat Lait",
    "information_1": "Cookie au cacao et aux morceaux de chocolat au lait.",
    "information_2": "Cookie met cacao en stukjes melkchocolade.",
    "source": "TF 182 (central) ; ERP 230"
@@ -474,7 +474,7 @@
   },
   {
    "id": 1200005,
-   "nom": "Pain fermier seigle & levain",
+   "nom": "Fermier Seigle & Levain",
    "information_1": "Pain fermier à la farine de blé et de seigle, au levain. Un pain de 600 g.",
    "information_2": "Boerenbrood met tarwe- en roggebloem, op zuurdesem. Een brood van 600 g.",
    "source": "TF 55 (central) → ERP 325"
@@ -565,14 +565,14 @@
   },
   {
    "id": 1210006,
-   "nom": "Pain aux olives",
+   "nom": "Pain Tradition - Olives",
    "information_1": "Pain tradition aux olives vertes et noires, à la farine de blé.",
    "information_2": "Traditiebrood met groene en zwarte olijven, op tarwebloem.",
    "source": "TF 62 (central) → ERP 239"
   },
   {
    "id": 1300003,
-   "nom": "Baguette Tradition",
+   "nom": "Baguette Tradition 500 g.",
    "information_1": "Baguette tradition à la farine de blé.",
    "information_2": "Traditiebaguette met tarwebloem.",
    "source": "TF 68 (central) → ERP 5"
@@ -740,21 +740,21 @@
   },
   {
    "id": 1620005,
-   "nom": "Mini croissant",
+   "nom": "Mini - Croissant",
    "information_1": "Mini croissant feuilleté au beurre.",
    "information_2": "Mini-croissant van gelaagd deeg met boter.",
    "source": "TF 157 (central) → ERP 309"
   },
   {
    "id": 1620007,
-   "nom": "Mini couque frangipane",
+   "nom": "Mini - Frangipane",
    "information_1": "Mini couque feuilletée garnie de frangipane aux amandes.",
    "information_2": "Mini-koek van gelaagd deeg, gevuld met amandelfrangipane.",
    "source": "TF 159 (central) → ERP 333"
   },
   {
    "id": 1620001,
-   "nom": "Mini huit",
+   "nom": "Mini - Huit",
    "information_1": "Mini viennoiserie feuilletée en forme de huit, garnie de crème pâtissière.",
    "information_2": "Mini-bladerdeeggebak in de vorm van een acht, gevuld met banketbakkersroom.",
    "source": "TF 201 (central) → ERP 341"
