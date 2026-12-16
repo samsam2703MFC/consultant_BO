@@ -219,12 +219,22 @@ function sf_dossier_maj_ecrire(array $d, array $set, array $val, string $ancien,
     return ['ok' => true, 'id' => (int) $d['id']];
 }
 
-/** Efface le dossier et tout ce qui s'y rattache, en une transaction. */
-function sf_dossier_supprimer(int $candId): array
+/**
+ * Efface le dossier et tout ce qui s'y rattache, en une transaction.
+ * Sans dossier pour cette fiche, `$nom` donné (l'effacement RGPD du CRM, `?nom=`) : une fiche pas encore signée peut avoir
+ * des lignes rangées par son NOM (un suivi de formation ajouté à la main, un countdown) — elles sont effacées, et la
+ * réponse dit `sansDossier`. Un dossier d'une AUTRE fiche porte ce nom : 409 `homonyme`, rien n'est effacé. Sans `$nom` :
+ * 404 `introuvable`, comme avant.
+ */
+function sf_dossier_supprimer(int $candId, ?string $nom = null): array
 {
     sf_schemas();
     $d = sf_dossier_par_cand($candId);
-    if ($d === null) { return ['code' => 404, 'error' => 'introuvable']; }
+    if ($d === null) {
+        $nom = trim((string) $nom);
+        if ($nom === '') { return ['code' => 404, 'error' => 'introuvable']; }
+        return sf_par_nom_supprimer($candId, $nom);
+    }
     $pdo = db();
     $nom = (string) $d['nom']; $id = (int) $d['id'];
     $pdo->beginTransaction();
@@ -239,6 +249,24 @@ function sf_dossier_supprimer(int $candId): array
     } catch (\Throwable $e) { $pdo->rollBack(); throw $e; }
     audit_log('dossier_efface', 'dossier', $nom, ['cand' => $candId]);
     return ['ok' => true];
+}
+
+/** sf_dossier_supprimer sans dossier : les lignes rangées sous `$nom` (countdown compris), si aucun dossier ne porte ce nom. */
+function sf_par_nom_supprimer(int $candId, string $nom): array
+{
+    $pdo = db();
+    $st = $pdo->prepare('SELECT COUNT(*) FROM for_sf_dossiers WHERE nom = ?');
+    $st->execute([$nom]);
+    if ((int) $st->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+    $pdo->beginTransaction();
+    try {
+        $cd = sf_countdown_de($nom);
+        if ($cd !== null) { cdn_projet_supprimer((int) $cd['id']); }
+        foreach (SF_TABLES_PAR_NOM as [$t, $col]) { $pdo->prepare("DELETE FROM $t WHERE $col = ?")->execute([$nom]); }
+        $pdo->commit();
+    } catch (\Throwable $e) { $pdo->rollBack(); throw $e; }
+    audit_log('dossier_efface', 'dossier', $nom, ['cand' => $candId, 'sansDossier' => true]);
+    return ['ok' => true, 'sansDossier' => true];
 }
 
 /** Réseau : l'ouverture et le countdown de l'emplacement (le plus récent dossier non archivé). */

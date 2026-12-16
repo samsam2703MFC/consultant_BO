@@ -142,7 +142,8 @@ function sfRouteIntegrationServie(string $method, string $reste, Closure $b): ?a
         $cand = (int) $m[1];
         if ($method === 'GET') { return SuiviFranchise\sf_dossier_lire($cand) ?? foRefus(404, 'Dossier inconnu'); }
         if ($method === 'PUT') { return sfSortie(SuiviFranchise\sf_dossier_maj($cand, $b()), 'code'); }
-        if ($method === 'DELETE') { return sfSortie(SuiviFranchise\sf_dossier_supprimer($cand), 'code'); }
+        // ?nom= : l'effacement RGPD du CRM (les lignes rangées par le nom d'une fiche sans dossier).
+        if ($method === 'DELETE') { return sfSortie(SuiviFranchise\sf_dossier_supprimer($cand, isset($_GET['nom']) ? (string) $_GET['nom'] : null), 'code'); }
     }
     if ($method === 'GET' && preg_match('#^/integration/emplacement/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_emplacement_lire((int) $m[1]); }
     if ($method === 'GET' && preg_match('#^/integration/guide/(\d+)$#', $reste, $m)) { return SuiviFranchise\sf_guide_lire((int) $m[1]) ?? foRefus(404, 'Dossier inconnu'); }

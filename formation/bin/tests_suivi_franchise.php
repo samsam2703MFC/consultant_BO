@@ -759,6 +759,33 @@ foreach (['for_fmt_designations', 'for_sf_fil'] as $t) { if ((int) Db::row("SELE
 $v('routes : DELETE efface le dossier et tout ce qui s\'y rattache', ($del['ok'] ?? false) === true && $reste === [] && Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 42') === null, json_encode($reste));
 http_response_code(200); sfRouteIntegration('DELETE', $I . '/42');
 $v('routes : DELETE d\'un dossier inconnu ⇒ 404', http_response_code() === 404);
+// Effacement RGPD du CRM (?nom=) : une fiche sans dossier, mais avec des lignes rangées par son nom (formation ajoutée à la main, countdown).
+$nmS = 'Olga Sans Dossier';
+Db::exec("INSERT INTO for_cdn_projets (prospect, nom) VALUES (?, 'L’Atelier By Olga')", [$nmS]);
+$cdS = (int) Db::row('SELECT id FROM for_cdn_projets WHERE prospect = ?', [$nmS])['id'];
+Db::exec("INSERT INTO for_cdn_points (projet_id, titre) VALUES (?, 'Point Olga')", [$cdS]);
+Db::exec('INSERT INTO for_fmt_suivis (prospect, token, cree_le) VALUES (?, ?, NOW())', [$nmS, str_repeat('c', 32)]);
+Db::exec("INSERT INTO for_fmt_validations (prospect, bloc, formateur, valide_le) VALUES (?, 2, 'Anne P.', NOW())", [$nmS]);
+Db::exec('INSERT INTO for_exam_ouverture (prospect, ouvert_le) VALUES (?, NOW())', [$nmS]);
+$resteS = static function () use ($nmS, $cdS): array {
+    $r = [];
+    foreach (SuiviFranchise\SF_TABLES_PAR_NOM as [$t, $col]) { if ((int) Db::row("SELECT COUNT(*) n FROM $t WHERE $col = ?", [$nmS])['n'] > 0) { $r[] = $t; } }
+    if ((int) Db::row('SELECT COUNT(*) n FROM for_cdn_points WHERE projet_id = ?', [$cdS])['n'] > 0) { $r[] = 'for_cdn_points'; }
+    return $r;
+};
+http_response_code(200); unset($_GET['nom']);
+sfRouteIntegration('DELETE', $I . '/77');
+$v('routes : DELETE sans dossier ni ?nom= ⇒ 404, rien effacé', http_response_code() === 404 && count($resteS()) === 5, json_encode($resteS()));
+http_response_code(200); $_GET['nom'] = 'Claire Test';
+sfRouteIntegration('DELETE', $I . '/77');
+$v('routes : DELETE ?nom= d\'un nom porté par le dossier d\'une AUTRE fiche ⇒ 409 homonyme, rien effacé', http_response_code() === 409
+    && Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
+http_response_code(200); $_GET['nom'] = $nmS;
+$delS = sfRouteIntegration('DELETE', $I . '/77');
+unset($_GET['nom']);
+$v('routes : DELETE ?nom= sans dossier ⇒ {ok, sansDossier}, les lignes rangées par le nom et le countdown effacés', http_response_code() === 200
+    && $delS === ['ok' => true, 'sansDossier' => true] && $resteS() === [], json_encode([$delS, $resteS()]));
+$v('routes : DELETE ?nom= : les autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
 $v('routes : autres dossiers intacts', Db::row("SELECT id FROM for_sf_dossiers WHERE nom = 'Claire Test'") !== null);
 // Publiques
 http_response_code(200);
