@@ -3,7 +3,7 @@ import L_ from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { EN, LANGS, detectLang, pick, rememberedLang, rememberLang, tr, type Lang } from './i18n'
 import { ChoixFormule, Comparaison, Formules, type Formule } from './Formules'
-import { ListeEmplacements, libelleLieu } from './ListeEmplacements'
+import { ListeEmplacements, libelleDansProvince, libelleLieu, parProvince } from './ListeEmplacements'
 
 const RUBY = '#8D1D2C'
 const API = (import.meta.env.VITE_API_BASE as string) || './api'
@@ -11,7 +11,7 @@ type Account = { email: string; status: 'created' | 'existing' | 'pending'; port
 
 // Emplacements proposés dans le formulaire — publiés depuis le CRM (GET /zones),
 // à partir des opportunités disponibles du portail.
-type Zone = { name: string; meta: string; lat?: number | null; lng?: number | null }
+type Zone = { name: string; meta: string; lat?: number | null; lng?: number | null; prov?: string; toute?: boolean }
 /** Point de la carte du réseau : magasin ouvert, ouverture prochaine, ou
  *  emplacement encore en recherche. Servi par GET /map. */
 type MapPoint = { ville: string; lieu: string; meta: string; famille: 'ouvert' | 'bientot' | 'recherche'; lat: number; lng: number }
@@ -84,16 +84,13 @@ const DEFAULT_OFFER: OfferItem[] = [
   { t: 'Contrat éthique et transparent', b: 'Conforme à la Fédération Belge et Européenne de la Franchise.', tNl: 'Ethisch en transparant contract', bNl: 'Conform de Belgische en Europese Franchisefederatie.', tEn: EN['offre.c7t'], bEn: EN['offre.c7b'] },
   { t: 'Suivi marketing par des agences de qualité', b: 'Un accompagnement marketing assuré par des agences partenaires reconnues, au service de votre boutique.', tNl: 'Marketingopvolging door kwaliteitsbureaus', bNl: 'Marketingbegeleiding door erkende partnerbureaus, ten dienste van uw winkel.', tEn: EN['offre.c8t'], bEn: EN['offre.c8b'] },
 ]
+// Sam, 16/12/2026 : seulement le droit d'entrée, le même pour les deux formules (plus de royalties,
+// de durée ni de « pour démarrer »).
 const DEFAULT_NUMBERS: NumbersContent = {
   items: [
-    { value: 5, suffix: ' %', label: 'de royalties', labelNl: "royalty's", labelEn: EN['chiffres.n1'] },
-    { value: 20000, suffix: ' €', label: "de droit d'entrée", labelNl: 'instapvergoeding', labelEn: EN['chiffres.n2'] },
-    { value: 9, suffix: ' ans', suffixNl: ' jaar', suffixEn: ' years', label: 'de durée de contrat', labelNl: 'contractduur', labelEn: EN['chiffres.n3'] },
-    { value: 15000, suffix: ' €', label: 'pour démarrer votre boutique*', labelNl: 'om uw winkel te starten*', labelEn: EN['chiffres.n4'] },
+    { value: 15000, suffix: ' €', label: "de droit d'entrée, pour les deux formules", labelNl: 'instapvergoeding, voor beide formules', labelEn: EN['chiffres.n2'] },
   ],
-  note: '*grâce à notre système de prêts subordonnés, sous conditions et selon dossier (apport standard : 100 000 €).',
-  noteNl: '*dankzij ons systeem van achtergestelde leningen, onder voorwaarden en afhankelijk van het dossier (standaardinbreng: 100.000 €).',
-  noteEn: EN['chiffres.note'],
+  note: '', noteNl: '', noteEn: '',
 }
 const DEFAULT_TEAM: TeamGroup[] = [
   { label: 'Notre équipe', labelNl: 'Ons team', labelEn: EN['equipe.g1'], members: [
@@ -854,14 +851,19 @@ export default function App() {
                 <>
                   <div style={zoneHead}>{L('zones.spots', 'Emplacements disponibles')}</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 22 }}>
-                    {zones.map((z) => (
-                      <button key={z.name} type="button" className="la-spot" onClick={(e) => { setZoneChoice(z.name); nav('contact')(e) }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', font: 'inherit', background: '#FFFFFF', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '11px 14px', cursor: 'pointer', transition: 'border-color .2s,background .2s' }}>
+                    {parProvince(zones, lang, L).map((g) => (
+                      <div key={g.cle || 'autres'} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div className="fo-kick" style={{ margin: '8px 0 2px' }}>{g.nom}</div>
+                        {g.zones.map((z) => (
+                      <button key={z.name} type="button" className="la-spot" onClick={(e) => { setZoneChoice(z.name); nav('contact')(e) }} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', font: 'inherit', background: z.toute ? '#F4EFE8' : '#FFFFFF', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '11px 14px', cursor: 'pointer', transition: 'border-color .2s,background .2s' }}>
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={RUBY} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="M21 10c0 7-9 12-9 12s-9-5-9-12a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
                         <span style={{ minWidth: 0 }}>
-                          <span style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#222222' }}>{libelleLieu(z.name)}</span>
-                          {z.meta && <span style={{ display: 'block', fontSize: '12px', color: '#666666', marginTop: 2 }}>{z.meta}</span>}
+                          <span style={{ display: 'block', fontSize: '14px', fontWeight: 500, color: '#222222' }}>{libelleDansProvince(z, L)}</span>
+                          {z.meta && !z.toute && <span style={{ display: 'block', fontSize: '12px', color: '#666666', marginTop: 2 }}>{z.meta}</span>}
                         </span>
                       </button>
+                        ))}
+                      </div>
                     ))}
                   </div>
                 </>
@@ -910,7 +912,7 @@ export default function App() {
               <ChoixFormule L={L} valeur={formule} onChange={setFormule} nom="formule" />
             </Field>
             <Field label={L('form.zone', 'Emplacement souhaité')} mb as="div">
-              <ListeEmplacements L={L} zones={zones} valeur={zoneChoice} onChange={setZoneChoice} propre={OWN_SPOT} />
+              <ListeEmplacements L={L} lang={lang} zones={zones} valeur={zoneChoice} onChange={setZoneChoice} propre={OWN_SPOT} />
             </Field>
             {zoneChoice === OWN_SPOT && (
               <Field label={L('form.zone.wish', 'Votre commune ou quartier')} mb>
