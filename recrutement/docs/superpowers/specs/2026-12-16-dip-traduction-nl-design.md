@@ -46,8 +46,11 @@ néerlandophone reçoit en plus, pour sa lecture, une traduction intégrale qui 
    - « (vertaling) » dans son nom.
 4. Le DIP **officiel** = toujours le dossier FR. L'assistant franchisé, DocuSign, le suivi des contrats et la liste des
    documents du candidat prennent le FR, jamais la traduction.
-5. Un bouton **« Ajouter la traduction NL »** sur un dossier DIP FR déjà généré (y compris un DIP déjà remis) : il
-   produit le dossier NL à l'identique, sans regénérer ni toucher au FR.
+5. Un bouton **« Ajouter la traduction NL »** sur un dossier DIP FR déjà généré **et pas encore remis** (décision du
+   client, 16/12/2026 : « avant la remise ») : il produit le dossier NL sans regénérer ni toucher au FR. Une fois le DIP
+   remis (verrou), le bouton n'apparaît plus : la traduction se décide en cochant la case au moment de générer. Raison :
+   le rendu repart des données du jour (annexe 6, zone, budget) ; après la remise, il pourrait ne plus correspondre au
+   français reçu par le candidat.
 
 ## Non-buts
 
@@ -105,8 +108,6 @@ demandé : à garder ou retirer selon l'avocat.
 - Case cochée d'office pour une fiche NL, décochée sinon ; le choix n'est pas retenu d'une fois à l'autre.
 - Pour un DIP, le sélecteur FR | NL ne choisit plus la langue du document enregistré : il ne sert qu'à l'aperçu. Les
   autres modèles gardent leur comportement actuel.
-- Version adaptée (période 3) : la case existe aussi ; le dossier NL porte alors les deux mentions (version adaptée et
-  traduction).
 - Nom d'un document NL : son nom NL habituel suivi de « (vertaling) ».
 - **E-mail de l'étape DIP au candidat** : le dossier FR part toujours ; la traduction NL part AUSSI quand elle existe,
   sans jamais remplacer le FR. Aujourd'hui `stage_document_attachments` (`api/index.php`) ne joint que le dernier
@@ -118,7 +119,9 @@ demandé : à garder ou retirer selon l'avocat.
 - **Mode express** (« ↻ Mettre à jour » de l'assistant franchisé) : la case y vaut aussi ; deux PDF se téléchargent,
   le FR d'abord ; si la passe NL attend ou échoue, la fenêtre reste ouverte avec le FR déjà classé et « Ajouter la
   traduction NL ».
-- Version adaptée existante : « Ajouter la traduction NL » traduit le dernier FR (l'adapté s'il existe).
+- **Version adaptée** (période 3, DIP déjà remis) : elle se génère avec la case, comme à la première génération ; le
+  dossier NL adapté porte les deux mentions. C'est la seule génération NL possible après la remise, et elle se fait
+  dans le même geste que le FR adapté (mêmes données du jour pour les deux).
 
 ## Comment (orientation pour le constructeur)
 
@@ -140,9 +143,9 @@ demandé : à garder ou retirer selon l'avocat.
   `DocumentsGeneres.tsx` (`dernierDip`), `legal_suivi` (DIP généré), le PDF chargé pour DocuSign, le verrou
   (`dip_verrou` ne doit pas être déclenché par la traduction) — exclure `traduction = 1`. La liste des documents du
   candidat montre le dossier NL sous le FR, étiqueté « Traduction NL ».
-- **Ajouter la traduction NL plus tard** : ouvre « Générer » sur le DIP en NL avec les valeurs retenues du candidat
-  (`lireDocValeurs`), passe outre le verrou comme la version adaptée (le serveur l'accepte seulement si `traduction` est
-  vrai et la langue `nl`), ne génère que le NL.
+- **Ajouter la traduction NL plus tard** (DIP pas encore remis seulement) : ouvre « Générer » sur le DIP en NL avec les
+  valeurs retenues du candidat (`lireDocValeurs`), ne génère que le NL. Le verrou s'applique comme pour le FR : DIP
+  remis = refusé (409 `dip_verrou`), à l'écran comme au serveur.
 - Textes fixes dans le code (FR / NL), relus, comme `mentionRevision`.
 - Mettre à jour `recrutement/CLAUDE.md` (section DIP) une fois livré.
 
