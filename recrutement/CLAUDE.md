@@ -4769,6 +4769,48 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   seule fois dans la liste (`docs`, un document « avec » déjà annexe n'est pas doublé). Testé sur base locale
   (même certificat sur l'annexe 2 et le contrat : 1 fois dans l'e-mail et le PDF ; DIP régénéré : 4 pièces).
 
+## DIP : le français est toujours l'officiel, le néerlandais s'y ajoute en traduction (16 déc. 2026)
+
+- Client : « lors de la génération du DIP, l'option rajouter le DIP en néerlandais avec la note (ceci est la
+  traduction de notre DIP original et officiel) » — une case à cocher qui ajoute tout le dossier en néerlandais à
+  un dossier en français. Décisions de Sam : « FR toujours officiel », ajout possible « avant la remise » seulement.
+  Plan et spécification : `recrutement/docs/superpowers/specs/2026-12-16-dip-traduction-nl-design.md`.
+- **La case** « Ajouter le DIP en néerlandais (traduction) » (`GenererDossier.tsx`) : cochée d'office si la fiche est
+  en NL, décochée sinon (valeur initiale = la langue de la fiche, jamais retenue d'une fois à l'autre). Deux passes : le dossier FR (l'officiel) est généré et classé
+  d'abord, puis le dossier NL, chaque document marqué traduction. Si des textes NL sont restés en français, une
+  **pause de relecture** s'intercale avant la 2e passe. FR enregistré mais NL en échec ou fenêtre fermée : le FR
+  reste classé, la fiche le dit (« traduction NL non générée », y compris PDF du FR en échec ou fenêtre fermée en route ;
+  en express / version adaptée, le PDF du FR se télécharge quand même), « Ajouter la traduction NL » relance le NL seul (`traductionSeule`).
+- **La marque** : colonne `crm_documents.traduction` (TINYINT, 0 par défaut, créée par `ensure_doc_templates_v2()`).
+  Les DIP NL générés AVANT ce changement (`traduction = 0`) ne sont ni renommés ni requalifiés. Logique pure côté
+  écran : `web/src/dipTraduction.ts` (essais : `node --test --experimental-strip-types tests/*.test.ts`) ; côté
+  serveur : `api/lib/dip_traduction.php` (essais : `php recrutement/tools/tests-dip-traduction.php`). Noms : le nom NL
+  habituel + « (vertaling) » ; PDF du dossier « … - DIP (vertaling) ».
+- **Qui ignore la traduction** (elle ne prend jamais la place du FR) : DocuSign (`ids[0]` = toujours le FR), l'assistant
+  contrat (`dossierDip`), `dernierDip` / `dipOfficiel`, `legal_suivi` (dates du FR ; il appelle
+  `ensure_doc_templates_v2()` avant sa requête), le verrou `dip_verrou`. Les annexes rejoignent le DIP de LEUR
+  marque traduction (jamais l'autre, même à moins de 10 minutes) ; la langue ne compte pas, les annexes d'un DIP NL
+  d'avant le 12/12/2026 étant enregistrées en `fr`.
+- **E-mail de l'étape DIP** : `stage_document_attachments` envoie le dernier DIP FR ET la dernière traduction
+  (clé `dipt_cle_envoi` = modèle + « |t ») ; une traduction plus ancienne que le dernier FR de sa clé ne part pas
+  (`dipt_garder_traductions`) ; `ensure_doc_templates_v2()` est appelé avant la requête. Plafond de 18 Mo : les pièces sont lues par id croissant, celles de la
+  traduction (générée après) sautent donc en premier.
+- **La mention** (texte fixe, jamais d'IA) : un encadré NL en tête du DIP (et sur la page de garde, avant la mention
+  confidentielle ; le DIP adapté porte les DEUX mentions) + un paragraphe-marqueur `<p class="doc-traduction-pied">`
+  « Vertaling — alleen de Franse versie van het PID is officieel. » imprimé en pied de CHAQUE page. Serveur :
+  `docpdf.php` extrait le marqueur (`DIPT_PIED_RE`, `dipt_pied`) → ligne du `--footer-html` de wkhtmltopdf
+  (`docpdf_pied_html(..., $traduction)`, marge basse +4 mm) ; Chromium : style fixe (`docpdf_pied_traduction`, 19 mm
+  au-dessus du bas avec paraphe). Impression du navigateur : `printTraduction` dans `docmerge.ts`. La mention vivant
+  dans le HTML, l'empreinte du cache PDF change d'elle-même. Pièces déposées du Registre légal (PDF joints) : pas
+  de ligne « Vertaling ».
+- **« Ajouter la traduction NL »** (`DocumentsGeneres`, `AssistantContrat`, `App`) : seulement sur un DIP FR généré
+  ET pas encore remis (`dip_verrou` nul) ; jamais après la remise, ni sur un ancien DIP NL officiel (langue ≠ fr).
+- **Relu le 16/12/2026** : Chromium (rendu `docpdf_rendre`, 17 pages : la ligne sur chaque page, couverture comprise,
+  au-dessus du paraphe, « n / N » intact) ; puis **wkhtmltopdf 0.12.6.1 (with patched qt)**, le moteur de production,
+  installé dans le conteneur pour l'occasion (DIP 6 pages + annexe 2 pages : la ligne sur les 8 pages, au-dessus du
+  paraphe, « n / N » intact, rien de coupé). **Reste** : un essai FR + NL de bout en bout sur le serveur (workflow
+  `recrutement-relire-pdf.yml` ou `tools/diag-docpdf.php`) et le **libellé des mentions à valider avec l'avocat**.
+
 ## Lire un document généré (31 oct. 2026)
 
 - Client : « où je peux lire ou avoir le DIP une fois généré ? » — il ne se lisait
