@@ -172,6 +172,39 @@ function sf_signe_le(PDO $pdo, array $c): ?string
     return $valide ?? $piece ?? date('Y-m-d');
 }
 
+/**
+ * La validation de l'étape « Signature » posée par le serveur (bouton « Envoyer au Suivi franchisé » : basculé, l'étape
+ * courante reste sur Signature) : si l'étape courante d'une fiche ouverte EST Signature et que `stage_dates` n'a pas
+ * encore sa date, elle reçoit maintenant (AAAA-MM-JJ HH:MM:SS, le format des dates d'étape), sous le verrou de
+ * write_state (state_rev FOR UPDATE, + 1). Rien à poser : true. Écriture impossible : false.
+ */
+function sf_valider_signature(PDO $pdo, int $candId): bool
+{
+    $sig = proj_etape_signature($pdo);
+    if ($sig === null) return true;
+    try {
+        $pdo->beginTransaction();
+        $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+        $lock->execute(['state_rev']);
+        $q = $pdo->prepare('SELECT stage_idx, closed, stage_dates FROM crm_candidates WHERE id = ? FOR UPDATE');
+        $q->execute([$candId]);
+        $c = $q->fetch(PDO::FETCH_ASSOC);
+        $dates = $c ? json_decode((string) ($c['stage_dates'] ?? ''), true) : null;
+        $dates = is_array($dates) ? $dates : [];
+        if ($c && (int) $c['closed'] === 0 && (int) $c['stage_idx'] === $sig && trim((string) ($dates[(string) $sig] ?? '')) === '') {
+            $dates[(string) $sig] = date('Y-m-d H:i:s');
+            $pdo->prepare('UPDATE crm_candidates SET stage_dates = ? WHERE id = ?')->execute([json_encode((object) $dates), $candId]);
+            $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
+        }
+        $pdo->commit();
+        return true;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('crm sf-cockpit: validation de Signature : ' . $e->getMessage());
+        return false;
+    }
+}
+
 /** Les refus 409 du cockpit gardés pour le rattrapage : {candId: erreur} (réglage `sf_rattrapage_refus`). */
 function sf_refus_lire(): array
 {
@@ -209,19 +242,21 @@ function sf_passer_message(string $erreur, int $code): string
 
 /**
  * Le passage de relais d'une fiche signée au Suivi franchisé du cockpit (POST integration/dossiers, idempotent sur
- * candId). Basculé seulement ; fiche ouverte et signée (sf_signe_le). Réussi : `suivi_franchise_le` posé (le premier
- * passage garde sa date), une note « Passé au Suivi franchisé » au fil quand le cockpit vient de CRÉER le dossier, et
- * `state_rev` + 1 sous son verrou quand la fiche change. Un refus 409 du cockpit est gardé (sf_rattrapage_refus) : le
+ * candId). Basculé seulement ; fiche ouverte et signée (sf_signe_le). `$valider` (le bouton « Envoyer au Suivi
+ * franchisé ») : une fiche dont l'étape courante est Signature et qui n'a pas encore sa date de validation la reçoit
+ * d'abord (sf_valider_signature). Réussi : `suivi_franchise_le` posé (le premier passage garde sa date) et, à cette
+ * première marque seulement, une note « Passé au Suivi franchisé » au fil et `state_rev` + 1 sous son verrou. Un refus 409 du cockpit est gardé (sf_rattrapage_refus) : le
  * rattrapage horaire ne le retente plus, seul le bouton le fait. Rien n'est envoyé au candidat.
  * → ['ok' => true, 'id', 'pin', 'lien', 'cree'] ou ['ok' => false, 'code', 'erreur', 'message']
  */
-function sf_passer(int $candId, ?string $par = null): array
+function sf_passer(int $candId, ?string $par = null, bool $valider = false): array
 {
     $refus = fn (int $code, string $erreur): array => ['ok' => false, 'code' => $code, 'erreur' => $erreur, 'message' => sf_passer_message($erreur, $code)];
     if (!sf_bascule_active()) {
         return ['ok' => false, 'code' => 409, 'erreur' => 'eteint', 'message' => 'Le Suivi franchisé n’est pas basculé au CRM : rien n’a été passé.'];
     }
     $pdo = db();
+    if ($valider && !sf_valider_signature($pdo, $candId)) return $refus(500, 'ecriture');
     try {
         $q = $pdo->prepare('SELECT c.id, c.name, c.email, c.phone, c.lang, c.zone, c.opp_id, c.stage_idx, c.closed, c.stage_dates, o.city
                               FROM crm_candidates c LEFT JOIN crm_cd_opportunities o ON o.id = c.opp_id WHERE c.id = ?');
@@ -263,14 +298,15 @@ function sf_passer(int $candId, ?string $par = null): array
         $maj = $pdo->prepare('UPDATE crm_candidates SET suivi_franchise_le = NOW() WHERE id = ? AND suivi_franchise_le IS NULL');
         $maj->execute([$candId]);
         $change = $maj->rowCount() > 0;
-        if ($cree) {
+        // La note suit la PREMIÈRE marque de la fiche, pas `cree` du cockpit : un rejeu après une écriture ratée ici
+        // (le cockpit répond alors `cree` faux) l'écrit quand même, une fois.
+        if ($change) {
             $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
                            VALUES (?, 'sortant', 'note', 'Passé au Suivi franchisé', ?, 'envoye', 'Suivi franchisé', ?)")
                 ->execute([(string) $c['name'], 'Dossier passé au Suivi franchisé du cockpit le ' . date('d/m/Y') . ' (contrat signé le '
                     . date('d/m/Y', (int) strtotime($signeLe)) . ') : le suivi jusqu’à l’ouverture se fait désormais là.', $qui !== '' ? mb_substr($qui, 0, 160) : 'Suivi franchisé']);
-            $change = true;
+            $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
         }
-        if ($change) $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -346,7 +382,7 @@ function sf_passer_contrat_depose(string $nom, ?string $par): ?array
  *   GET /suivi-franchise/etat     → {actif, cockpit: {joignable, actif, migration}}
  *   PUT /suivi-franchise/bascule  {actif: bool} — administrateur seulement (403 sinon)
  *   GET /suivi-franchise/lien?cand=<id> → {url}
- *   POST /suivi-franchise/passer {cand} → le résultat de sf_passer (code HTTP = `code` en échec)
+ *   POST /suivi-franchise/passer {cand, valider?} → le résultat de sf_passer (code HTTP = `code` en échec)
  */
 function sf_suivi_route(string $method, string $path, array $user, array $q, array $corps): ?array
 {
@@ -367,7 +403,7 @@ function sf_suivi_route(string $method, string $path, array $user, array $q, arr
     if ($method === 'POST' && $path === '/suivi-franchise/passer') {
         $cand = $corps['cand'] ?? null;
         if (!(is_int($cand) && $cand > 0) && !(is_string($cand) && preg_match('/^\d{1,10}$/D', $cand))) return ['error' => 'cand', '_code' => 422];
-        $r = sf_passer((int) $cand, isset($user['name']) && $user['name'] !== '' ? (string) $user['name'] : null);
+        $r = sf_passer((int) $cand, isset($user['name']) && $user['name'] !== '' ? (string) $user['name'] : null, ($corps['valider'] ?? false) === true);
         return empty($r['ok']) ? $r + ['_code' => (int) $r['code']] : $r;
     }
     return null;

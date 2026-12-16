@@ -345,6 +345,9 @@ foreach ([
     [30, 'Rattrapé Test', null, '', 'fr', '', null, 3, 0, null],
     [31, 'Gaëlle Docusign', null, '', 'fr', 'Dour', null, 2, 0, null],
     [32, 'Hugo Docusign', null, '', 'fr', 'Dour', null, 2, 0, null],
+    [33, 'Inès Valider', null, '', 'fr', 'Dour', null, 2, 0, '{"1":"2026-11-03 10:00:00"}'],
+    [34, 'Jules Rejeu', null, '', 'fr', 'Dour', null, 3, 0, null],
+    [35, 'Karim Route', null, '', 'fr', 'Dour', null, 2, 0, null],
 ] as $f) $fiche->execute($f);
 $DB->exec("INSERT INTO crm_documents (name, prospect, piece, created_at) VALUES ('Chloé Pièce DIP - Contrat - DocuSign', 'Chloé Pièce', 'contrat-docusign', '2026-12-14 15:20:00')");
 $rev = fn (): int => (int) $DB->query("SELECT svalue FROM crm_settings WHERE skey = 'state_rev'")->fetchColumn();
@@ -360,7 +363,8 @@ $passages = function (): array {
     return $out;
 };
 $maj_etat = function (array $patch) use ($etat): void { $e = json_decode((string) file_get_contents($etat), true) ?: []; file_put_contents($etat, json_encode(array_replace($e, $patch))); };
-file_put_contents($etat, json_encode(['actif' => true, 'migration' => true]));
+// Jules Rejeu : le cockpit a déjà son dossier (un premier passage dont l'écriture au CRM a raté) — il répondra `cree` faux.
+file_put_contents($etat, json_encode(['actif' => true, 'migration' => true, 'recus' => ['34' => ['id' => 134, 'pin' => '400034', 'countdownId' => 934]]]));
 $BASE = $base;
 $JETON = 'jeton-test';
 $REGLAGES = ['crm_public_url' => 'https://crm.test/crm'];
@@ -370,6 +374,10 @@ $r = sf_passer(21, 'Pierre Test');
 ok('éteint : « eteint », rien ne part', ($r['ok'] ?? null) === false && ($r['erreur'] ?? '') === 'eteint' && $passages() === [] && $marque(21) === null, json_encode($r));
 ok('éteint : sf_rattraper ne fait rien', sf_rattraper() === ['passes' => 0, 'echecs' => 0] && $passages() === []);
 ok('éteint : le passage horaire ne fait rien', sf_rattrapage_passe() === null && !isset($REGLAGES['sf_rattrapage_last']) && $passages() === []);
+
+$r = sf_passer(33, 'Pierre Test', true);
+$dates33 = fn (): array => json_decode((string) $DB->query('SELECT stage_dates FROM crm_candidates WHERE id = 33')->fetchColumn(), true) ?: [];
+ok('éteint, avec valider : rien n’est posé', ($r['erreur'] ?? '') === 'eteint' && !isset($dates33()['2']), json_encode($dates33()));
 
 $REGLAGES['sf_apps_cockpit'] = '1';
 $rev0 = $rev();
@@ -404,6 +412,30 @@ ok('contrat signé (DocuSign) déposé : passé, signeLe = date de la pièce', (
 $r = sf_passer(27, 'Pierre Test');
 $c27 = $passages()[27][0] ?? [];
 ok('dossier d’avant (étape passée, aucune date) : signeLe = aujourd’hui', ($r['ok'] ?? null) === true && ($c27['signeLe'] ?? '') === date('Y-m-d') && ($c27['lang'] ?? '') === 'en', json_encode([$r, $c27]));
+
+$avantN = count(recues());
+$r = sf_passer(33, 'Pierre Test');
+ok('étape courante Signature, ni date ni pièce, sans valider : 409 pas_signe, rien ne part', ($r['erreur'] ?? '') === 'pas_signe' && ($r['code'] ?? 0) === 409
+   && !isset($dates33()['2']) && count(recues()) === $avantN, json_encode($r));
+$revV = $rev();
+$r = sf_passer(33, 'Pierre Test', true);
+$c33 = $passages()[33][0] ?? [];
+ok('avec valider : la date de Signature posée (aujourd’hui), puis passé', ($r['ok'] ?? null) === true && str_starts_with((string) ($dates33()['2'] ?? ''), date('Y-m-d'))
+   && ($dates33()['1'] ?? '') === '2026-11-03 10:00:00' && ($c33['signeLe'] ?? '') === date('Y-m-d') && $marque(33) !== null, json_encode([$r, $dates33()]));
+ok('avec valider : state_rev + 2 (la date, puis la marque), une note', $rev() === $revV + 2 && count($notes('Inès Valider')) === 1, $revV . ' → ' . $rev());
+$d33 = $dates33()['2'];
+sleep(1);
+sf_passer(33, 'Pierre Test', true);
+ok('avec valider, date déjà posée : gardée', $dates33()['2'] === $d33);
+$r = sf_passer(21, 'Pierre Test', true);
+ok('avec valider, étape au-delà de Signature : aucune date ajoutée', ($r['ok'] ?? null) === true
+   && json_decode((string) $DB->query('SELECT stage_dates FROM crm_candidates WHERE id = 21')->fetchColumn(), true) === ['1' => '2026-11-02 10:00:00', '2' => '2026-12-10 12:00:00']);
+
+$r = sf_passer(34, 'Pierre Test');
+ok('rejeu après une écriture ratée au CRM (cockpit : cree faux) : marqué, la note écrite une fois', ($r['ok'] ?? null) === true && $r['cree'] === false && $r['id'] === 134
+   && $marque(34) !== null && count($notes('Jules Rejeu')) === 1, json_encode([$r, $notes('Jules Rejeu')]));
+sf_passer(34, 'Pierre Test');
+ok('rejeu suivant : pas de seconde note', count($notes('Jules Rejeu')) === 1);
 
 $avant = count(recues());
 foreach ([24 => 'pas signée', 25 => 'arrêtée'] as $id => $quoi) {
@@ -507,6 +539,11 @@ $c32 = end($passages()[32]) ?: [];
 ok('route : 200 et le dossier passé, au nom du compte connecté', $c === 200 && ($j['ok'] ?? null) === true && ($j['id'] ?? 0) === 132 && ($c32['consultant'] ?? '') === 'Lucie Route' && $marque(32) !== null, "$c " . json_encode($j));
 [$c, $j] = http('POST', "$api2/suivi-franchise/passer", [], ['cand' => 24]);
 ok('route : fiche pas signée → 409 pas_signe', $c === 409 && ($j['erreur'] ?? '') === 'pas_signe', "$c " . json_encode($j));
+[$c, $j] = http('POST', "$api2/suivi-franchise/passer", [], ['cand' => 35]);
+ok('route : étape Signature sans date, sans valider → 409 pas_signe', $c === 409 && ($j['erreur'] ?? '') === 'pas_signe', "$c " . json_encode($j));
+[$c, $j] = http('POST', "$api2/suivi-franchise/passer", [], ['cand' => 35, 'valider' => true]);
+$d35 = json_decode((string) $DB->query('SELECT stage_dates FROM crm_candidates WHERE id = 35')->fetchColumn(), true) ?: [];
+ok('route : valider → date de Signature posée, dossier passé', $c === 200 && ($j['ok'] ?? null) === true && str_starts_with((string) ($d35['2'] ?? ''), date('Y-m-d')) && $marque(35) !== null, "$c " . json_encode([$j, $d35]));
 [$c, $j] = http('POST', "$api2/suivi-franchise/passer", [], ['cand' => 'x']);
 ok('route : cand illisible → 422', $c === 422, "$c " . json_encode($j));
 file_put_contents($reglages2, json_encode(['cockpit_api' => "$base/api/cockpit", 'sf_apps_cockpit' => '0']));
