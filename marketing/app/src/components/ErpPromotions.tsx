@@ -35,6 +35,8 @@ export function mechanicLabel(p: ErpPromotion): string {
   }
 
   if (p.family === 'quantity') {
+    // « 1 pour un prix fixe » (n° 114, Galette Frangipane) : TF Buddy ne dit pas le prix dans sa fiche.
+    if (m.mechanism === 'BUY_N_FOR_FIXED_PRICE' && (m.quantity ?? 0) > 0) return `${m.quantity} pour un prix fixe`
     const n = m.quantity ?? 0
     const f = m.freeQuantity ?? 0
     if (n > 0 && f > 0 && f < n) return `${n} pour le prix de ${n - f}`

@@ -37,6 +37,9 @@ final class ErpPromotionRepository
     private const LIMIT = 100;
     private const MAX_PAGES = 20;
 
+    /** Fiches lues ensemble chez TF Buddy. */
+    private const PARALLEL = 20;
+
     /** Le client de l'ERP, résolu à la première lecture (`client()`). */
     private ?ErpClient $erp;
 
@@ -90,18 +93,58 @@ final class ErpPromotionRepository
             return $rows;
         }
 
+        // Les fiches, par paquets lus ENSEMBLE (16/12/2026) : lues une par une, les 176 promotions du réseau
+        // prenaient 28 secondes. Toujours en direct, sans cache (comme les catalogues) ; une fiche illisible
+        // laisse la ligne de la liste, sans sa composition.
+        $requests = [];
         foreach ($rows as $i => $row) {
-            if (!isset($row['id'])) {
-                continue;
+            if (isset($row['id'])) {
+                $requests[$i] = [$path . '/' . rawurlencode((string) $row['id']), []];
             }
-
-            $full = ErpClient::rows($this->client()->get($path . '/' . rawurlencode((string) $row['id'])));
-            if ($full !== []) {
-                $rows[$i] = array_merge($row, $full[0]);
+        }
+        foreach (array_chunk($requests, self::PARALLEL, true) as $chunk) {
+            foreach ($this->client()->getMany($chunk) as $i => $payload) {
+                if ($payload instanceof \Throwable) {
+                    continue;
+                }
+                $full = ErpClient::rows($payload);
+                if ($full !== []) {
+                    $rows[$i] = array_merge($rows[$i], $full[0]);
+                }
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * UNE promotion, telle que l'ERP la rend (sa fiche), ou null s'il ne la connaît pas (404). Les campagnes de bons
+     * n'ont pas de fiche à part : elles se cherchent dans leur liste. Toute autre erreur de l'ERP est levée.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function one(string $family, int $id): ?array
+    {
+        [$path, $detail] = self::FAMILIES[$family];
+        if (!$detail) {
+            foreach ($this->family($family) as $row) {
+                if ((int) ($row['id'] ?? 0) === $id) {
+                    return $row;
+                }
+            }
+
+            return null;
+        }
+        try {
+            $full = ErpClient::rows($this->client()->get($path . '/' . $id));
+        } catch (\RuntimeException $e) {
+            if (str_starts_with($e->getMessage(), 'Chemin inconnu')) {
+                return null;
+            }
+            throw $e;
+        }
+
+        return $full[0] ?? null;
     }
 
     /**

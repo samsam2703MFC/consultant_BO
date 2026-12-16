@@ -54,3 +54,4 @@
 2026-12-16T22:41:24Z Sélecteur des portails : Ouvertures (sigle O), le 7e portail du cockpit (Sam, « Mettre en ligne », 16/12/2026)
 2026-12-16T22:50:52Z Page d'impression : un livret qui n'est pas un multiple de 4 pages n'est plus complété de pages blanches, la page le dit (Sam, « Coder A avec les recos », 16/12/2026)
 2026-12-16T23:03:34Z Social : l'annonce d'un magasin dessine sa phrase dans trois mises en page (apercu → images, programmer → mise, bandeau), relues (60 / 40 caractères, ni prix ni lien) (Sam, « Mettre en ligne », 16/12/2026)
+2026-12-16T23:14:28Z Campagnes : relier les promotions de TF Buddy (étape Offre, migration 066), lues en parallèle sans cache ; le Social, le dashboard et Trooper les citent avec leurs conditions (Sam, « Coder la maquette », « Mettre en ligne », 16/12/2026)

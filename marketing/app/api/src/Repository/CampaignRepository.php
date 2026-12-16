@@ -202,6 +202,8 @@ final class CampaignRepository
         $row['pos_questions'] = $this->posQuestions($id);
         $row['assets']       = $this->assets($id);
         $row['render_formats'] = $this->renderFormats($id);
+        // Les promotions de TF Buddy reliées (066) : le suivi, le Social et Trooper les lisent ici.
+        $row['erp_promotions'] = $this->erpPromotions($id);
 
         return $row;
     }
@@ -445,6 +447,7 @@ final class CampaignRepository
         $statement->execute($valeurs);
         $id = (int) $connection->lastInsertId();
         $this->writeCmMessage($id, $data);
+        $this->writeErpPromotions($id, $data);
 
         return $id;
     }
@@ -471,6 +474,66 @@ final class CampaignRepository
         }
         if ($sets !== []) {
             Database::connection()->prepare(sprintf('UPDATE mar_campaign SET %s WHERE id = :id', implode(', ', $sets)))->execute($bindings);
+        }
+    }
+
+    /** Les promotions de TF Buddy qu'une campagne relie, au plus (066). */
+    public const ERP_PROMOTIONS_MAX = 20;
+
+    /**
+     * Les promotions de TF Buddy reliées à la campagne (16/12/2026, migration 066), dans l'ordre où elles ont été
+     * reliées. Leur nom et leur résumé sont ceux copiés au moment de relier : rien n'est relu chez TF Buddy ici.
+     *
+     * @return list<array{family:string, erpId:int, name:string, summary:?string}>
+     */
+    private function erpPromotions(int $campaignId): array
+    {
+        if (!Database::hasColumn('mar_campaign_erp_promotion', 'erp_promotion_id')) {
+            return [];
+        }
+        $statement = Database::connection()->prepare(
+            'SELECT family, erp_promotion_id, name, summary FROM mar_campaign_erp_promotion
+              WHERE campaign_id = :id ORDER BY sort_order, linked_at, erp_promotion_id'
+        );
+        $statement->execute(['id' => $campaignId]);
+
+        return array_map(static fn (array $row): array => [
+            'family'  => (string) $row['family'],
+            'erpId'   => (int) $row['erp_promotion_id'],
+            'name'    => (string) $row['name'],
+            'summary' => $row['summary'] !== null ? (string) $row['summary'] : null,
+        ], $statement->fetchAll());
+    }
+
+    /**
+     * Les promotions reliées, REMPLACÉES par celles envoyées (`erp_promotions`, déjà résolues chez TF Buddy par
+     * `CampaignErpPromotionService`) ; un envoi sans la clé ne touche à rien. Écrites à part, comme le message pour le
+     * community manager : une base sans la table (066) enregistre encore la campagne. Valent pour une campagne lancée
+     * aussi : relier une promotion n'engage rien de ce qu'un franchisé a posé.
+     *
+     * @param array<string,mixed> $data
+     */
+    private function writeErpPromotions(int $id, array $data): void
+    {
+        if (!array_key_exists('erp_promotions', $data) || !Database::hasColumn('mar_campaign_erp_promotion', 'erp_promotion_id')) {
+            return;
+        }
+        $rows = is_array($data['erp_promotions']) ? array_values($data['erp_promotions']) : [];
+        $connection = Database::connection();
+        $connection->prepare('DELETE FROM mar_campaign_erp_promotion WHERE campaign_id = :id')->execute(['id' => $id]);
+        $insert = $connection->prepare(
+            'INSERT INTO mar_campaign_erp_promotion (campaign_id, family, erp_promotion_id, name, summary, sort_order)
+             VALUES (:campaign_id, :family, :erp_id, :name, :summary, :sort_order)'
+        );
+        foreach (array_slice($rows, 0, self::ERP_PROMOTIONS_MAX) as $order => $row) {
+            $insert->execute([
+                'campaign_id' => $id,
+                'family'      => (string) $row['family'],
+                'erp_id'      => (int) $row['erpId'],
+                'name'        => mb_substr((string) $row['name'], 0, 190),
+                'summary'     => isset($row['summary']) && $row['summary'] !== '' ? mb_substr((string) $row['summary'], 0, 400) : null,
+                'sort_order'  => $order,
+            ]);
         }
     }
 
@@ -1972,6 +2035,7 @@ final class CampaignRepository
         }
 
         $this->writeCmMessage($id, $data);
+        $this->writeErpPromotions($id, $data);
 
         if ($assignments === []) {
             return true;
@@ -2165,6 +2229,7 @@ final class CampaignRepository
             'offer'         => $this->offer($id),
             'client_types'  => $this->clientTypes($id),
             'messages'      => $this->messages($id),
+            'erp_promotions' => $this->erpPromotions($id),
         ];
     }
 

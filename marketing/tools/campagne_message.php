@@ -18,12 +18,14 @@ declare(strict_types=1);
  *     Une campagne du même nom déjà là n'est pas recréée (elle est reprise).
  *   {"mode": "promotions"} — les promotions de TF Buddy telles que le Marketing les lit (GET /erp-promotions, lecture
  *     seule), en JSON entre « ==JSON== » et « ==FIN== ».
+ *   {"mode": "brut", "chemins": ["/campaigns/26/draft", …]} — des lectures (GET seulement, chemins du module), la
+ *     réponse de chacune entre « ==BRUT <chemin>== » et « ==FIN== » (pour les maquettes).
  * Rien d'autre n'est écrit. Sortie 0 : fait ; 1 : refusé ou relu différent ; 2 : rien n'a pu être lu.
  */
 
 $dir = rtrim((string) ($argv[1] ?? '/var/www/consulant_bo'), '/');
 $ordre = json_decode((string) base64_decode((string) ($argv[2] ?? ''), true), true);
-if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer', 'promotions'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
+if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer', 'promotions', 'brut'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
 
 $index = "$dir/shared/public/api/index.php";
 if (!is_file($index)) { echo "ARRÊT : $index introuvable.\n"; exit(2); }
@@ -65,8 +67,29 @@ if ($ordre['mode'] === 'lire') {
     exit(0);
 }
 
+if ($ordre['mode'] === 'brut') {
+    foreach ((array) ($ordre['chemins'] ?? []) as $chemin) {
+        if (!is_string($chemin) || !preg_match('#^/[a-z0-9/_\-?=&]+$#i', $chemin)) { echo "chemin refusé\n"; continue; }
+        $r = marketingAppel('GET', $chemin);
+        echo "==BRUT $chemin {$r['code']}==\n" . json_encode($r['brut'] ?? null, JSON_UNESCAPED_UNICODE) . "\n==FIN==\n";
+    }
+    exit(0);
+}
+
 if ($ordre['mode'] === 'promotions') {
-    $r = marketingAppel('GET', '/erp-promotions?perPage=100');
+    // Lecture directe (même adresse, même jeton que marketingAppel) : son délai de 15 s ne suffit pas à tout lire.
+    $base = (string) (setting('marketingApi') ?: '/marketing/api/v1/marketing');
+    $url = preg_match('#^https?://#', $base) ? $base : 'http://127.0.0.1' . $base;
+    $jeton = trim((string) @file_get_contents((string) (setting('marketingServiceTokenFile') ?: '/var/www/private/marketing/service-token')));
+    $t0 = microtime(true);
+    $ch = curl_init($url . '/erp-promotions?perPage=100');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 110,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'X-Marketing-Service: ' . $jeton]]);
+    $brut = curl_exec($ch);
+    $j = json_decode((string) $brut, true);
+    $r = ['code' => (int) curl_getinfo($ch, CURLINFO_HTTP_CODE), 'erreur' => curl_error($ch) ?: null,
+        'corps' => is_array($j) ? ($j['data'] ?? null) : null, 'brut' => $j];
+    echo sprintf("  durée : %.1f s\n", microtime(true) - $t0);
     echo "== GET /erp-promotions : HTTP {$r['code']} " . ($r['erreur'] ?? '') . " ==\n";
     $meta = is_array($r['brut']['meta'] ?? null) ? $r['brut']['meta'] : [];
     echo '  configurée : ' . var_export($meta['configured'] ?? null, true) . ' · total ' . ($meta['pagination']['total'] ?? '?') . "\n";
