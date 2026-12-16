@@ -737,3 +737,4 @@
 2026-12-16T19:36:48Z Fiches produits du webshop : textes FR / NL de 145 autres produits (plan fiches-webshop), descriptions simples tirées des recettes (Sam, 16/12/2026)
 2026-12-16T19:56:43Z Assistant IA : le message du magasin, écrit par Trooper (op annonce), relu contre la charte de communication du réseau v1 (Brand Guard, une réécriture au plus), programmé au clic du franchisé (Sam, « Valider et coder », 16/12/2026)
 2026-12-16T20:00:10Z Rapports › Mois : le signe des différés du CSV des ventes remis, plus de lien « ancien format » (Sam, 16/12/2026)
+2026-12-16T19:56:40Z Catalogue : « Tous les produits de la catégorie · 1 par page » et « Informations produit » (A sous la photo, B deux colonnes, C fiche) à l'étape 3 de Mon catalogue (Sam, « Garder les trois », 16/12/2026)

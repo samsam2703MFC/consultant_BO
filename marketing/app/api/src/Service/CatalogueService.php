@@ -75,7 +75,15 @@ final class CatalogueService
     public const PRESENTATION_TEXT_MAX = 400;
 
     /** Les champs d'une page intérieure. */
-    private const PAGE_KEYS = ['layout', 'category', 'product', 'template', 'gamme', 'text', 'textNl', 'filler', 'fillerMediaId', 'header', 'script', 'desc'];
+    private const PAGE_KEYS = ['layout', 'category', 'product', 'template', 'gamme', 'text', 'textNl', 'filler', 'fillerMediaId', 'header', 'script', 'desc', 'info'];
+
+    /**
+     * Les informations produit d'une pleine page (16/12/2026, Sam : « rajouter avec un toggle les informations produits
+     * (oui ou non) et si oui 2 - 3 templates » ; maquette docs/maquettes/catalogue-pleine-page-infos/) : absent = non (la
+     * page d'avant) ; A sous la photo · B deux colonnes · C fiche. La description, le poids, les portions, les allergènes
+     * et la conservation : la fiche de TF Buddy, rien de saisi.
+     */
+    public const INFO_TEMPLATES = ['A', 'B', 'C'];
 
     /**
      * La description sous les photos (04/12/2026, client : « dans le Marketing, affiche les ingrédients en attendant » ;
@@ -339,9 +347,11 @@ final class CatalogueService
                         'availability' => ['periods' => $product['periods'] ?? [], 'leadHours' => $product['leadHours'] ?? null],
                         'weightGrams' => $product['weightGrams'] ?? null,
                         'allergens'  => $product['allergens'] ?? [],
+                        'storageCelsius' => $product['storageCelsius'] ?? null,
                         'description' => self::NO_DESCRIPTION,
                     ];
                 }
+                $byId[$id]['storageCelsius'] ??= $product['storageCelsius'] ?? null;
                 // La description (04/12/2026) : celle de la fiche du réseau, la première boutique qui la dit, langue par langue.
                 foreach (['fr', 'nl'] as $dl) {
                     foreach (['short', 'long'] as $dk) {
@@ -1791,6 +1801,14 @@ final class CatalogueService
                 $errors[] = ['field' => $field . '.product', 'message' => 'Seulement avec la mise en page « pleine » (un seul produit sur la page).'];
                 $product = null;
             }
+            $info = $page['info'] ?? null;
+            if ($info !== null && (!is_string($info) || !in_array($info, self::INFO_TEMPLATES, true))) {
+                $errors[] = ['field' => $field . '.info', 'message' => 'Informations produit : ' . implode(', ', self::INFO_TEMPLATES) . ', ou null (sans).'];
+                $info = null;
+            } elseif ($info !== null && $layout !== 'pleine') {
+                $errors[] = ['field' => $field . '.info', 'message' => 'Seulement avec la mise en page « pleine » (un seul produit sur la page).'];
+                $info = null;
+            }
             $template = $page['template'] ?? null;
             if ($template !== null && (!is_string($template) || !in_array($template, self::TEMPLATES, true))) {
                 $errors[] = ['field' => $field . '.template', 'message' => 'Gabarit : ' . implode(', ', self::TEMPLATES) . '.'];
@@ -1877,6 +1895,9 @@ final class CatalogueService
             }
             if ($desc !== null && $desc !== []) {
                 $clean['desc'] = $desc;
+            }
+            if ($info !== null) {
+                $clean['info'] = $info;
             }
             $out[] = $clean;
         }
@@ -4810,6 +4831,8 @@ final class CatalogueService
                 'promo'         => null,
                 'currency'      => 'EUR',
                 'availability'  => ($row['settings']['showAvailability'] ?? true) ? self::availabilityText($product['availability'] ?? [], self::gammeIdsOf($row), $lang) : null,
+                // La température de conservation de la fiche (°C), pour les informations d'une pleine page (16/12/2026).
+                'storageCelsius' => $product['storageCelsius'] ?? null,
                 // Obligatoires au catalogue imprimé (17/11/2026) : le poids d'une pièce, les allergènes de la recette.
                 'weightGrams'   => $product['weightGrams'] ?? null,
                 'allergens'     => $product['allergens'] ?? [],
@@ -5103,6 +5126,8 @@ final class CatalogueService
                 'filler'     => $filler,
                 // La description sous les photos (04/12/2026) : réglée pour la page (sinon celle de la mise en page).
                 'desc'       => $pdesc = self::descResolve($page['desc'] ?? null, (string) $page['layout'], count($items)),
+                // Les informations produit d'une pleine page (16/12/2026) : A · B · C, null = sans.
+                'info'       => $page['layout'] === 'pleine' && in_array($page['info'] ?? null, self::INFO_TEMPLATES, true) ? $page['info'] : null,
                 'products'   => $described($items, (string) $page['layout'], $pdesc),
                 // La disponibilité en pied de page (client, 14/11/2026 : « la disponibilité en dessous de page en
                 // footer, par catégorie ») : une ligne pour la page, plus sous le prix de chaque vignette.

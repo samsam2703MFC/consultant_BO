@@ -18,7 +18,7 @@ import type {
 import { TfBuddyError } from '../../lib/api/http'
 import { useAsync } from '../../lib/useAsync'
 import { openPrintWindow } from '../../lib/print'
-import { CatalogueSheet, FORMAT_MM, HEADER_LABELS, LAYOUT_LABELS, TEMPLATE_LABELS, catalogueCss, formatCents, isPresentation, sheetSize } from './CataloguePages'
+import { CatalogueSheet, FORMAT_MM, HEADER_LABELS, INFO_TEMPLATE_LABELS, LAYOUT_LABELS, TEMPLATE_LABELS, catalogueCss, formatCents, isPresentation, sheetSize } from './CataloguePages'
 import type { CatalogueSheetMode } from './CataloguePages'
 import './catalogue.css'
 import CharterAssistant from './CharterAssistant'
@@ -1027,7 +1027,7 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
       setPage(index, { layout, gamme, category: null, filler: null, fillerMediaId: null })
     } else {
       // Le produit choisi n'a de sens que pour une pleine page (le serveur le refuse ailleurs).
-      setPage(index, { layout, text: undefined, textNl: undefined, product: layout === 'pleine' ? page.product : undefined })
+      setPage(index, { layout, text: undefined, textNl: undefined, product: layout === 'pleine' ? page.product : undefined, info: layout === 'pleine' ? page.info : undefined })
     }
   }
   const [fillerPicking, setFillerPicking] = useState(false)
@@ -1697,6 +1697,19 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
                         {lang === 'nl' ? product.nameNl : product.name}
                       </option>
                     ))}
+                </select>
+              </label>
+            ) : null}
+            {selectedPage && selectedPage.layout === 'pleine' ? (
+              <label className="catv-field">
+                <span title="La description, le poids, les portions, les allergènes et la conservation de la fiche TF Buddy, sous la photo">Informations produit</span>
+                <select value={selectedPage.info ?? ''} onChange={(event) => setPage(selected as number, { info: event.target.value ? (event.target.value as api.CatalogueInfoTemplate) : undefined })}>
+                  <option value="">Non (nom, poids, allergènes, prix)</option>
+                  {api.CATALOGUE_INFO_TEMPLATES.map((t) => (
+                    <option key={t} value={t}>
+                      {t} · {INFO_TEMPLATE_LABELS[t].label} — {INFO_TEMPLATE_LABELS[t].hint}
+                    </option>
+                  ))}
                 </select>
               </label>
             ) : null}

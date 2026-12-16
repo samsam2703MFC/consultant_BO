@@ -1,4 +1,4 @@
-import type { CatalogueLayout, CatalogueTemplate } from '../../lib/api/module'
+import type { CatalogueInfoTemplate, CatalogueLayout, CatalogueTemplate } from '../../lib/api/module'
 import { isPresentation } from './CataloguePages'
 import type * as api from '../../lib/api/module'
 
@@ -104,3 +104,48 @@ export function LayoutIcon({ layout }: { layout: CatalogueLayout }) {
   )
 }
 
+
+/** Vignette d'un gabarit des informations produit (16/12/2026) : A sous la photo · B deux colonnes · C fiche. */
+export function InfoIcon({ template }: { template: CatalogueInfoTemplate }) {
+  const ink = 'currentColor'
+  const line = (x: number, y: number, w: number, strong = false) => <rect x={x} y={y} width={w} height={strong ? 3 : 1.6} rx={strong ? 1 : 0.8} fill={ink} opacity={strong ? 1 : 0.6} />
+  return (
+    <svg width="40" height="52" viewBox="0 0 40 52" aria-hidden="true">
+      <rect x="0.6" y="0.6" width="38.8" height="50.8" rx="2" fill="none" stroke={ink} strokeWidth="1.2" />
+      <rect x="5" y="5" width="30" height={template === 'C' ? 20 : 22} rx="2" fill={ink} fillOpacity="0.18" />
+      {template === 'A' ? (
+        <>
+          {line(10, 30, 20, true)}
+          {line(7, 35.5, 26)}
+          {line(9, 38.5, 22)}
+          <rect x="5" y="42.5" width="30" height="0.8" fill={ink} opacity="0.5" />
+          {line(6, 45, 7, true)}
+          {line(16.5, 45, 7, true)}
+          {line(27, 45, 7, true)}
+        </>
+      ) : template === 'B' ? (
+        <>
+          {line(5, 31, 14, true)}
+          {line(5, 36.5, 15)}
+          {line(5, 39.5, 13)}
+          {line(5, 42.5, 14)}
+          <rect x="23" y="30" width="0.8" height="17" fill={ink} opacity="0.5" />
+          <rect x="26" y="31" width="9" height="3.4" rx="1" fill={ink} />
+          {line(26, 37, 8)}
+          {line(26, 40.5, 8)}
+          {line(26, 44, 8)}
+        </>
+      ) : (
+        <>
+          <rect x="4" y="21.5" width="32" height="26" rx="2" fill="#fff" stroke={ink} strokeWidth="1" />
+          {line(7, 24.5, 15, true)}
+          <rect x="27" y="24.5" width="6" height="2.6" rx="1" fill={ink} />
+          {line(7, 30, 26)}
+          <rect x="7" y="35" width="26" height="0.7" fill={ink} opacity="0.5" />
+          <rect x="7" y="38.5" width="26" height="0.7" fill={ink} opacity="0.5" />
+          <rect x="7" y="42" width="26" height="0.7" fill={ink} opacity="0.5" />
+        </>
+      )}
+    </svg>
+  )
+}
