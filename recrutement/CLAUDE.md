@@ -250,6 +250,10 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   dossier … » d'un onglet la coche. API franchise `POST /lead` : `FL_FORMULES` → « Formule souhaitée : … » en tête du
   message (e-mail à l'équipe, `crm_fl_leads.message`) et en note sur la fiche. Ce n'est PAS la formule 1·2·3 de la
   fiche (choix de l'équipe).
+- **« Emplacement souhaité »** (16/12/2026, Sam : « la listbox ne rend pas bien ») : `ListeEmplacements.tsx` remplace le
+  `<select>` natif — bouton au style des champs, carte blanche, ↑ ↓ / Entrée / Échap ; champ caché `zone` = le NOM EXACT
+  (le serveur le compare tel quel). Affichage par `libelleLieu` (sans « L'Atelier By » ni ville répétée : « Vlaams-Brabant —
+  L'Atelier By — Vlaams-Brabant » → « Vlaams-Brabant »), aussi dans la liste des emplacements et les bulles de la carte.
 
 ## Rail → « Questionnaires » remplis à lire (12 nov. 2026)
 
