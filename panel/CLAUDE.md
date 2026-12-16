@@ -289,8 +289,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   tout » ; `docs/maquettes/rapports-tfb`) : une entrée de Les chiffres, après Année, avec cinq onglets repris du menu
   « Analyses et rapports » du panel TF Buddy — **Jour** et **Mois** (le résumé des corrections : avant, créées, annulées,
   effet net, après, en brut, TVA et net, et par mode de remboursement ; au mois, les corrections faites plus tard et les
-  factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté, les CSV des ventes et du flux
-  de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
+  factures reportées sur un autre mois ; le rapport PDF au nouveau format, l'ancien à côté au Jour seulement, les CSV des
+  ventes et du flux de caisse, celui du mois ajouté), **Période** (le flux de caisse et sa répartition, CSV), **Ventes et marge** (PDF, CSV)
   et **Objectifs** (chaque mesure, ce qui dépend du magasin et ce que le réseau fixe : le réalisé, les trois seuils, le
   niveau, le mois d'avant, la tendance, qui l'a fixé ; PDF composé, CSV). Les fichiers sont ceux de TF Buddy, tels quels,
   sauf une exception. Les pages « Document de transfert » qu'il ajoute à la fin du PDF du mois sont refaites au gabarit,
@@ -311,6 +311,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   du magasin ; les rapports de ventes, non. Pas de nombre au rail ; pas au téléphone. Banc :
   `docs/maquettes/clients-panel/banc/rapports_sim.php` ; captures `docs/maquettes/rapports-tfb/code-*.png`. Tests :
   `php panel/bin/tests_rapports.php`.
+  **Le rapport du mois relu** (16/12/2026, Sam : « les colonnes et les calculs », puis « ok code-le » ; maquette
+  `docs/maquettes/rapport-mois-csv`) : le PDF tombe juste partout. Dans le CSV des ventes du mois, TF Buddy écrit
+  `total_deferral_gross` en négatif sur chaque jour (son PDF et le bloc `MONTHLY SUMMARY` le disent positif) :
+  `rptCsvMoisSigne` le remet en positif, ligne par ligne, seulement si paiements + différés retombent alors sur
+  `total_gross` au centime ; rien d'autre ne change (codes anglais et bloc du mois tels quels, choix de Sam). Plus de lien
+  « ancien format » au Mois (le même document) ; `mois-pdf-ancien` reste servi pour un onglet pas rechargé. Laissés tels
+  quels : les deux « ventes directes » (PDF et CSV), `total_sales_with_invoice_*` à 0.
   **Efficacité au Z** (décision 08 de l'audit complet, 05/12/2026) : le CA de chaque mois est le Z du monthly-summary
   (`rptMoisVentes`), sans lui `total_sales` ; panier = CA ÷ tickets, TVA de TF Buddy au prorata.
 - **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,

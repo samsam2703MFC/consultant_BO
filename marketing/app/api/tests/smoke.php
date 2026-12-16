@@ -5755,7 +5755,7 @@ $tfbCat = static function (string $url, array $entetes = [], int $delai = 5, str
     if ($p === '/api/v1/shops/9104/products/available' && str_contains($url, 'alias_type=webshop')) {
         return [200, (string) json_encode([
             // Les ingrédients du webshop (04/12/2026), comme TFBuddy les rend : préfixés, espaces doublés, « g.. » ; en NL avec `lang_code=nl`.
-            array_replace_recursive($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650,
+            array_replace_recursive($produit(11, 'Bûche praliné', 'Pralinéstronk', $buches, '32.90', '32.90'), ['grouped_allergens' => 'Céréales contenant du gluten, Œufs, Lait, Fruits à coque', 'single_weight' => 650, 'storage_temperature' => 4,
                 'webshop' => ['ingredients' => $nl ? 'Ingrediënten: Hazelnootbiscuit,  pralinécrème, krokante stukjes – 650 g..' : 'Ingrédients:  Biscuit noisette, crème pralinée,  éclats croustillants - 650 g..', 'information_1' => '', 'information_2' => null]]),
             // Un texte qui ne redit que le nom (accents et casse ignorés) : vide, rien ne s'imprime.
             array_replace_recursive($produit(12, 'Bûche glacée vanille', 'IJsstronk vanille', $buches, '29.90', '31.50'), ['webshop' => ['ingredients' => $nl ? '' : 'Ingrédients: BUCHE GLACEE VANILLE - 1 kg.']]),
@@ -8165,6 +8165,30 @@ check('pleine page : refusés (422, champ nommé) — un produit sur une autre m
         && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusPleine) === ['pages[0].product', 'pages[0].product', 'pages[0].product']
         && (call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPleine)['body']['data']['pages'][0]['product'] ?? null) === 12,
     json_encode(array_map(static fn (array $r): mixed => $r['body'], $refusPleine), JSON_UNESCAPED_UNICODE));
+// Tous les produits d'une catégorie, un par page, et les informations produit (16/12/2026, Sam ; maquette
+// docs/maquettes/catalogue-pleine-page-infos/) : deux pleines pages de la même catégorie, la première avec ses informations (B).
+$pagesInfo = [['layout' => 'pleine', 'category' => 500, 'product' => 11, 'info' => 'B'], ['layout' => 'pleine', 'category' => 500, 'product' => 12], ['layout' => 'grille', 'category' => 600], ['layout' => 'grille', 'category' => null]];
+$majInfo = call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => $pagesInfo]);
+$docInfo = call($promoRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPleine . '/document');
+$pIn = $docInfo['body']['data']['pages'] ?? [];
+$infoProd = $pIn[2]['products'][0] ?? [];
+check('pleines pages : un produit par page (11 puis 12), la première avec ses informations « B » — conservation, poids, allergènes et description de la fiche ; la seconde sans',
+    $majInfo['status'] === 200 && ($majInfo['body']['data']['pages'] ?? null) === $pagesInfo
+        && ($pIn[2]['info'] ?? null) === 'B' && ($infoProd['id'] ?? null) === 11 && ($infoProd['storageCelsius'] ?? null) === 4 && ($infoProd['weightGrams'] ?? null) === 650
+        && ($infoProd['allergens'] ?? []) !== [] && array_key_exists('descriptionLong', $infoProd)
+        && array_key_exists('info', $pIn[3] ?? []) && $pIn[3]['info'] === null && array_column($pIn[3]['products'] ?? [], 'id')[0] === 12
+        && array_key_exists('info', $pIn[4] ?? []) && $pIn[4]['info'] === null,
+    json_encode([$majInfo['body'], $pIn[2] ?? null, $pIn[3] ?? null], JSON_UNESCAPED_UNICODE));
+$refusInfo = [
+    call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => [['layout' => 'grille', 'category' => 500, 'info' => 'A']]]),
+    call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => [['layout' => 'pleine', 'category' => 500, 'info' => 'D']]]),
+    call($promoRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idPleine, [], ['pages' => [['layout' => 'pleine', 'category' => 500, 'info' => true]]]),
+];
+check('informations produit : refusées (422, champ nommé) sur une autre mise en page qu’une pleine page, ou hors A · B · C ; rien n’est écrit',
+    array_map(static fn (array $r): int => $r['status'], $refusInfo) === [422, 422, 422]
+        && array_map(static fn (array $r): string => (string) ($r['body']['error']['details'][0]['field'] ?? ''), $refusInfo) === ['pages[0].info', 'pages[0].info', 'pages[0].info']
+        && (call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPleine)['body']['data']['pages'][0]['info'] ?? null) === 'B',
+    json_encode(array_map(static fn (array $r): mixed => $r['body'], $refusInfo), JSON_UNESCAPED_UNICODE));
 call($catRouter, 'DELETE', '/api/v1/marketing/catalogues/' . $idPleine);
 
 $docPromoB = call($promoRouter, 'GET', '/api/v1/marketing/catalogues/' . $idPromo . '/document', ['shopId' => (string) $catB, 'lang' => 'nl']);

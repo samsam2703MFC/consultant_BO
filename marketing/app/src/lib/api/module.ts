@@ -3123,7 +3123,13 @@ export interface CataloguePageRow {
   script?: boolean
   /** La description sous les photos (v1.30, 04/12/2026) ; absent = celle de la mise en page (activée). */
   desc?: CatalogueDescSettings
+  /** Pleine page : les informations produit (16/12/2026) — A sous la photo · B deux colonnes · C fiche ; absent = sans. */
+  info?: CatalogueInfoTemplate | null
 }
+
+/** Les gabarits des informations produit d'une pleine page (16/12/2026, maquette catalogue-pleine-page-infos). */
+export type CatalogueInfoTemplate = 'A' | 'B' | 'C'
+export const CATALOGUE_INFO_TEMPLATES: CatalogueInfoTemplate[] = ['A', 'B', 'C']
 
 /**
  * Le réglage de la description sous les photos d'une page (v1.30, maquette D6) : chaque champ absent prend la valeur de
@@ -3395,6 +3401,8 @@ export interface CatalogueDocProduct {
   description?: string | null
   /** La description longue de la langue, même quand la page l'éteint (v1.31) : celle du bon de commande. */
   descriptionLong?: string | null
+  /** La température de conservation de la fiche TF Buddy (°C), pour les informations d'une pleine page ; null : pas saisie. */
+  storageCelsius?: number | null
 }
 
 /** Une case d'une page de produits : un produit, ou la vignette d'une promotion. */
@@ -3467,6 +3475,8 @@ export type CatalogueDocPage =
       products: CatalogueDocItem[]
       /** La description sous les photos (v1.30) : lignes, taille, couleur, police — celles de la page ou de sa mise en page. */
       desc?: CatalogueDocDesc
+      /** Pleine page : ses informations produit (16/12/2026) ; null ou absent = sans. */
+      info?: CatalogueInfoTemplate | null
       /** La disponibilité des produits de la page, en une ligne de pied de page ; null : rien de connu ou éteinte. */
       availabilityFooter?: string | null
       /** Gamme par gamme (v1.23) : une page libre voulue — toute la page à la photo ou à l'illustration, sans titre. */

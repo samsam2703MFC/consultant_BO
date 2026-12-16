@@ -275,3 +275,4 @@
 .wz-desc__sw.is-on { box-shadow: 0 0 0 2px var(--ink); }
 .wz-desc__sw:disabled { opacity: 0.5; cursor: default; }
 .wz-desc__src { color: var(--muted); line-height: 1.45; }
+.wz-tiles--info { grid-template-columns: repeat(3, minmax(0, 150px)); }
