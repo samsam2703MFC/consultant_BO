@@ -606,6 +606,8 @@ export type RemiseDip = {
   docusign: string[]; reste: string[]
   /** Basculé : la fiche est passée au Suivi franchisé, le cockpit retire son dossier (countdown, formation…). */
   suiviFranchise?: boolean
+  /** Basculée et appliquée : la révision d'état avancée par le serveur (adoptée par remiseDipAppel). */
+  rev?: number
 }
 async function remiseDipAppel(method: 'GET' | 'POST', name: string, tout: boolean): Promise<RemiseDip> {
   const vide: RemiseDip = { ok: false, documents: [], valeurs: [], countdown: null, docusign: [], reste: [] }
@@ -616,6 +618,9 @@ async function remiseDipAppel(method: 'GET' | 'POST', name: string, tout: boolea
     const d = await r.json().catch(() => null)
     if (!d) return { ...vide, error: `HTTP ${r.status}`, message: r.status === 403 ? 'Réservé à un administrateur.' : `Réponse inattendue du serveur (HTTP ${r.status}).` }
     if (d.error === 'forbidden') return { ...vide, error: 'forbidden', message: 'Réservé à un administrateur.' }
+    // Basculée, la remise a avancé la révision (la fiche est réécrite côté serveur) : on l'adopte, sinon la sauvegarde
+    // suivante de CET onglet serait refusée (409).
+    if (typeof d.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
     return { ...vide, ...d, documents: d.documents ?? [], valeurs: d.valeurs ?? [], countdown: d.countdown ?? null, docusign: d.docusign ?? [], reste: d.reste ?? [] }
   } catch { return { ...vide, error: 'network', message: 'Connexion impossible.' } }
 }
@@ -2121,6 +2126,18 @@ export async function passerSuivi(candId: number, valider: boolean): Promise<{ o
     if (r.ok && d?.ok) return { ok: true, id: Number(d.id), cree: !!d.cree }
     return { ok: false, erreur: String(d?.erreur || d?.error || 'http_' + r.status), message: typeof d?.message === 'string' && d.message ? d.message : `Le Suivi franchisé n’a pas répondu (HTTP ${r.status}) : rien n’a été passé.` }
   } catch { return { ok: false, erreur: 'reseau', message: 'Le serveur ne répond pas : rien n’a été passé, réessayez.' } }
+}
+/** « Arrêter » / « Rouvrir » une fiche PASSÉE au Suivi franchisé : le dossier du cockpit suit, AVANT que la fiche ne change
+ *  (POST /suivi-franchise/statut). Éteint ou fiche pas passée : rien n'est demandé ({ok: true}). Refus (cockpit muet,
+ *  dossier abouti…) : `message` dit pourquoi, et l'écran ne change rien. */
+export async function statutSuivi(candId: number, statut: 'arrete' | 'ouvert', motif: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const r = await apiFetch('/suivi-franchise/statut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cand: candId, statut, motif }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true }
+    const quoi = statut === 'arrete' ? 'arrêté' : 'rouvert'
+    return { ok: false, message: typeof d?.message === 'string' && d.message ? d.message : `Le Suivi franchisé n’a pas répondu (HTTP ${r.status}) : le parcours n’a pas été ${quoi}.` }
+  } catch { return { ok: false, message: `Le serveur ne répond pas : le parcours n’a pas été ${statut === 'arrete' ? 'arrêté' : 'rouvert'}, réessayez.` } }
 }
 /** La pastille d'une fiche passée : son dossier au cockpit (gardé 60 s par le serveur). Pas encore passée : `signe` = la
  *  règle du passage de relais (pièce DocuSign comprise) — la fiche propose « Envoyer ». null = lecture impossible. */

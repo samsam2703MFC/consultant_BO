@@ -9696,7 +9696,8 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
             'efface' => $resume, 'manuel' => $manuel, 'error' => $blocages ? 'blocked' : null];
     }
     // Le cockpit d'abord : refusé, rien n'est effacé au CRM ; accepté, un échec du CRM se termine au nouvel essai.
-    if ($sfDossiers && ($refus = sf_demander_retrait($sfDossiers, 'effacé', $sfNoms)) !== null) {
+    // `rgpd=1` : le cockpit pseudonymise aussi son journal (la trace de l'effacement ne porte pas le nom).
+    if ($sfDossiers && ($refus = sf_demander_retrait($sfDossiers, 'effacé', $sfNoms, true)) !== null) {
         unset($refus['_code']);
         return $refus + ['applique' => false, 'candidat' => $qui, 'blocages' => [], 'efface' => $resume, 'manuel' => $manuel];
     }
@@ -9758,6 +9759,9 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     }
     foreach ($evenements as [$eid, $cal]) { try { gcal_delete($eid, $cal); } catch (Throwable $e) { /* best-effort */ } }
     foreach ($fichiers as $f) { if (is_file($f)) @unlink($f); }
+    // Éteint, le cockpit peut garder une copie (reprise faite, retour en arrière) : on lui demande d'effacer, au mieux —
+    // jamais un blocage (éteint, le CRM est la source) ; s'il n'a pas pu, c'est dit dans ce qui reste à faire à la main.
+    if (!$bascule && !sf_effacer_eteint($ids, $sfNoms)) $manuel[] = SF_DOSSIER_COCKPIT_MANUEL;
     // Les listes d'envoi des newsletters gardaient son adresse.
     foreach ($emails as $e) nl_effacer_adresse($pdo, (string) $e);
     // Les événements « ⏰ rappels » du jour listaient son nom : on les réécrit.
@@ -9941,6 +9945,12 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
 
     $pdo->beginTransaction();
     try {
+        // Basculée, la fiche est réécrite sous le verrou de write_state (remise_dip_fiche) : on le prend d'abord, dans
+        // l'ordre de write_state (la révision, puis les fiches).
+        if ($sfDossier) {
+            $pdo->exec("INSERT IGNORE INTO crm_settings (skey, svalue) VALUES ('state_rev', '0')");
+            $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE')->execute(['state_rev']);
+        }
         if ($partent) {
             $ids = array_map(fn ($d) => $d['id'], $partent);
             $pdo->prepare('DELETE FROM crm_documents WHERE prospect = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')->execute(array_merge([$nom], $ids));
@@ -9962,7 +9972,7 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
         // Signature). Son étape et ses dates sont ramenées ICI, dans la même transaction — sinon le rattrapage (une fiche
         // au-delà de la Signature, sans marque) repasserait le dossier au cockpit avant que l'écran n'enregistre l'étape.
         // L'écran pose ensuite les mêmes valeurs (debutRemise).
-        if ($sfDossier) remise_dip_fiche($pdo, (int) $fiches[0]['id'], $cible, $tout ? $dip : $dip + 1);
+        $revRemise = $sfDossier ? remise_dip_fiche($pdo, (int) $fiches[0]['id'], $cible, $tout ? $dip : $dip + 1) : null;
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -9976,15 +9986,22 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
         if (is_file($f)) @unlink($f);
     }
     audit_log('candidate_reset_dip', 'candidate', $nom, ['mode' => $tout ? 'depuis' : 'apres', 'documents' => count($partent), 'valeurs' => count($valeursPartent), 'countdown' => $cdn ? 1 : 0, 'docusign' => count($ds)]);
-    return ['applique' => true] + $bilan;
+    // Basculée, la révision a avancé (remise_dip_fiche) : l'écran l'adopte, sinon sa sauvegarde suivante serait refusée.
+    return ['applique' => true] + ($revRemise !== null ? ['rev' => $revRemise] : []) + $bilan;
 }
 
 /**
  * « Remettre au DIP » basculé (candidat_remise_dip, dans sa transaction) : la marque du Suivi franchisé retirée, l'étape
- * ramenée à `$cible` si le dossier est plus loin, les dates d'étape et les cases cochées des étapes ≥ `$debut` retirées.
+ * ramenée à `$cible` si le dossier est plus loin, les dates d'étape et les cases cochées des étapes ≥ `$debut` retirées —
+ * sous le verrou de write_state (state_rev FOR UPDATE, + 1) : un autre onglet ouvert avec l'ancien état ne peut plus
+ * réécrire l'ancienne étape et la date de Signature (le rattrapage repasserait alors la fiche). → la nouvelle révision.
  */
-function remise_dip_fiche(PDO $pdo, int $id, int $cible, int $debut): void
+function remise_dip_fiche(PDO $pdo, int $id, int $cible, int $debut): int
 {
+    $pdo->exec("INSERT IGNORE INTO crm_settings (skey, svalue) VALUES ('state_rev', '0')");
+    $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+    $lock->execute(['state_rev']);
+    $rev = (int) ($lock->fetchColumn() ?: 0) + 1;
     $q = $pdo->prepare('SELECT * FROM crm_candidates WHERE id = ? FOR UPDATE');
     $q->execute([$id]);
     $f = $q->fetch(PDO::FETCH_ASSOC) ?: [];
@@ -10003,6 +10020,8 @@ function remise_dip_fiche(PDO $pdo, int $id, int $cible, int $debut): void
     }
     $val[] = $id;
     $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($val);
+    $pdo->prepare('UPDATE crm_settings SET svalue = ? WHERE skey = ?')->execute([(string) $rev, 'state_rev']);
+    return $rev;
 }
 
 /**

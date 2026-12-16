@@ -97,16 +97,22 @@ ok('allumé : sf_relais_actif() vrai', sf_relais_actif() === true);
 ok('autre chemin : rien', muet('GET', '/candidates') === [false, '']);
 ok('« /app » seul : rien', muet('GET', '/app') === [false, '']);
 ok('« /application/x » : rien', muet('GET', '/application/x') === [false, '']);
+// Allumé, une requête FORGÉE (chemin de l'app de forme douteuse, requête avec espace ou « # ») reçoit 400 : elle ne retombe
+// jamais dans les routes /app/* du CRM lui-même (qui écrivent, par les vues crm_cdn_*, dans les tables du cockpit). Le code
+// HTTP et la session se vérifient plus bas, par l'entrée de test (en ligne de commande, les en-têtes sont déjà partis).
 foreach (['/app/../../X', '/app/%2e%2e/X', '/app//x', '/formation-app/./vue', '/app/projet/..', '/app/pro jet', "/app/projet\n",
           '/formation-app/vue.php', '/app/api/app/x%2F..'] as $douteux) {
-    ok("chemin douteux « " . addcslashes($douteux, "\n") . " » : rien", muet('GET', $douteux) === [false, '']);
+    ok("chemin douteux « " . addcslashes($douteux, "\n") . " » : refusé (400 JSON), pas les routes du CRM", muet('GET', $douteux) === [true, '{"error":"chemin"}']);
 }
 ok('hors chemin : l’adresse du cockpit n’est pas lue', $APPELS_BASE === 0);
 $_SERVER['QUERY_STRING'] = 'a=1#/../../x';
-ok('requête avec « # » : rien', muet('GET', '/app/projet') === [false, '']);
+ok('requête avec « # » : refusée (400)', muet('GET', '/app/projet') === [true, '{"error":"chemin"}']);
 $_SERVER['QUERY_STRING'] = 'a=1 b';
-ok('requête avec espace : rien', muet('GET', '/app/projet') === [false, '']);
+ok('requête avec espace : refusée (400)', muet('GET', '/app/projet') === [true, '{"error":"chemin"}']);
 unset($_SERVER['QUERY_STRING']);
+$REGLAGES['sf_apps_cockpit'] = '0';
+ok('éteint, chemin douteux : rien (le CRM répond lui-même, comme avant)', muet('GET', '/app/../../X') === [false, '']);
+$REGLAGES['sf_apps_cockpit'] = '1';
 ok('routes réelles acceptées', sf_relais_chemin_ok('/app/pieces/7') && sf_relais_chemin_ok('/app/examen/commencer')
    && sf_relais_chemin_ok('/formation-app/vue') && sf_relais_chemin_ok('/app/points/12') && !sf_relais_chemin_ok('/app'));
 
@@ -256,9 +262,12 @@ $avant = recues();
 foreach (["/crm/api/q/q/q/api/app/../../../X", "/crm/api/app/../../../X", "/crm/api/app/%2e%2e/%2e%2e/X", "/crm/api/app//x",
           "/crm/api/formation-app/./vue?t=a", "/crm/api/zz/api/formation-app/../../stores?a=1"] as $brut) {
     $r = http('GET', "http://127.0.0.1:$p2$brut");
-    ok("adresse brute « $brut » : pas relayée (404 de l’entrée)", $r['code'] === 404 && $r['corps'] === '');
+    ok("adresse brute « $brut » : pas relayée, 400 (jamais les routes /app/* du CRM), contrôlée la session encore ouverte",
+       $r['code'] === 400 && $r['corps'] === '{"error":"chemin"}' && ($r['entetes']['x-test-session'][0] ?? '') === 'ouverte', $r['code'] . ' ' . $r['corps'] . ' ' . json_encode($r['entetes']['x-test-session'] ?? null));
 }
 ok('… et rien n’est arrivé au cockpit', recues() === $avant);
+$r = http('GET', "$api/app/projet");
+ok('relayée : la session est libérée avant l’attente du cockpit (témoin de l’entrée)', $r['code'] === 200 && ($r['entetes']['x-test-session'][0] ?? '') === 'fermee', json_encode($r['entetes']['x-test-session'] ?? null));
 $r = http('GET', "$api/candidates");
 ok('chemin hors relais : 404 de l’entrée de test (rien de relayé)', $r['code'] === 404 && $r['corps'] === '');
 

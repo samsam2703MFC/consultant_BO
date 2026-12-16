@@ -16,7 +16,7 @@
  * app installée ou PIN pas envoyé) et ses tâches proches — en retard, puis les 14
  * prochains jours — à cocher d'ici (la même coche que l'écran Countdown et l'app).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { lireCountdowns, lireLegalSuivi, majCdnPoint, type CdnProjetLigne, type CdnResp, type DocTemplate, type LegalSuivi } from './api'
 import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
 import { BadgeEtape } from './VueCandidats'
@@ -93,7 +93,14 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   const [relire, setRelire] = useState(0)
   useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev, relire])
   const basculeSuivi = suiviSu === true
-  useEffect(() => { if (suiviSu === null) return; if (suiviSu) { setCdns([]); return } void lireCountdowns().then((r) => { setCdns(r.d?.projets ?? []); if (!r.d) setErreur((e) => e || r.erreur) }) }, [rev, relire, suiviSu])
+  // Éteint (ou réglages pas encore lus), les countdowns se lisent tout de suite, comme avant la bascule ; basculé, ils vivent
+  // au Suivi franchisé : pas lus, et un résultat déjà en route est ignoré.
+  const basculeRef = useRef(basculeSuivi)
+  basculeRef.current = basculeSuivi
+  useEffect(() => {
+    if (basculeSuivi) { setCdns([]); return }
+    void lireCountdowns().then((r) => { if (basculeRef.current) return; setCdns(r.d?.projets ?? []); if (!r.d) setErreur((e) => e || r.erreur) })
+  }, [rev, relire, basculeSuivi])
 
   const [modeChoisi, setMode] = useState<Mode>(() => { try { return localStorage.getItem('atelierby.crm.franchisesVue') === 'countdown' ? 'countdown' : 'etapes' } catch { return 'etapes' } })
   const mode: Mode = basculeSuivi ? 'etapes' : modeChoisi

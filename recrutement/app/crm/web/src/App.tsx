@@ -82,7 +82,7 @@ import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
 import { lireEtatGuides, lireLegalSuivi, type GdEtat } from './api'
 import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto, type PremierMailEnvoi } from './api'
-import { creerCountdown, lireCountdowns, lienSuivi, passerSuivi, lireDossierSuivi, type DossierSuivi } from './api'
+import { creerCountdown, lireCountdowns, lienSuivi, passerSuivi, statutSuivi, lireDossierSuivi, type DossierSuivi } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
@@ -830,8 +830,16 @@ export default function App() {
   const lireExpAValider = () => { void retoursLieux().then((r) => { if (r.d) setExpAValider(r.d.lieux.reduce((t, l) => t + l.aValider + l.nonTraitees, 0)) }) }
   useEffect(() => { if (user) lireExpAValider() }, [user])
   useEffect(() => { if (user) void rcCompte().then(setRcATraiter) }, [user])
-  // Basculé, le countdown vit au Suivi franchisé du cockpit : plus lu ici (pastille des Paramètres à 0).
-  useEffect(() => { if (user && settings && !settings.suiviFranchise?.actif) void lireCountdowns().then((r) => { if (r.d) setCdnRetard(r.d.retard) }); else setCdnRetard(0) }, [user, !!settings, settings?.suiviFranchise?.actif])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Éteint, la lecture du countdown part tout de suite (comme avant la bascule), sans attendre les réglages ; basculé (le
+  // countdown vit au Suivi franchisé du cockpit), elle n'est pas faite et un résultat déjà en route est ignoré (pastille à 0).
+  const cdnBascule = settings?.suiviFranchise?.actif === true
+  const cdnBasculeRef = useRef(cdnBascule)
+  cdnBasculeRef.current = cdnBascule
+  useEffect(() => {
+    if (!user) return
+    if (cdnBascule) { setCdnRetard(0); return }
+    void lireCountdowns().then((r) => { if (r.d && !cdnBasculeRef.current) setCdnRetard(r.d.retard) })
+  }, [user, cdnBascule])
 
   // Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : l'Étude de faisabilité
   // sur ce point — ouvert en nouvel onglet depuis l'assistant d'un emplacement.
@@ -2308,6 +2316,12 @@ export default function App() {
     if (mailPossible && stopMail && stopEnFrancais) {
       showFlash(false, `Le texte est encore en français : réécrivez-le en ${nomLangue(cd?.lang)} (ou décochez l'e-mail).`)
       return
+    }
+    // Basculé, une fiche passée au Suivi franchisé : son dossier du cockpit s'arrête D'ABORD (rappels, e-mails d'étape et
+    // application s'arrêtent avec lui). Le cockpit refuse ou se tait : rien n'est changé ici, le message le dit.
+    if (closureKind === 'stop' && sfActif && c?.suiviFranchiseLe && c.id) {
+      const rs = await statutSuivi(c.id, 'arrete', note ? `${reason} — ${note}` : reason)
+      if (!rs.ok) { showFlash(false, rs.message); return }
     }
     // On fige l'étape exacte où le candidat s'arrête + l'auteur de l'action (audit).
     patchCand((x) => {
@@ -3841,6 +3855,11 @@ export default function App() {
               vue={ficheVue}
               onVue={setFicheVue}
               onRouvrir={async () => {
+                // Basculé, une fiche passée : le dossier du Suivi franchisé se rouvre d'abord ; refusé, rien n'est rouvert ici.
+                if (sfActif && w.suiviFranchiseLe && w.id) {
+                  const rs = await statutSuivi(w.id, 'ouvert', '')
+                  if (!rs.ok) { showFlash(false, rs.message); return }
+                }
                 // Le serveur sait où le candidat s'était arrêté ; on ne le
                 // devine pas ici. Un échec est dit, pas avalé.
                 const n = await followupReactivate([w.name])

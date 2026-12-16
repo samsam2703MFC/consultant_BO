@@ -163,7 +163,14 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // Le countdown du candidat (s'il existe) : la liste pour l'état, le détail pour l'étape 6.
   const [cdns, setCdns] = useState<CdnProjetLigne[] | null>(null)
   const [cdnTick, setCdnTick] = useState(0)
-  useEffect(() => { if (suiviSu === null) return; if (suiviSu) { setCdns([]); return } void lireCountdowns().then((r) => setCdns(r.d?.projets ?? [])) }, [cdnTick, suiviSu])
+  // Éteint (ou réglages pas encore lus), les countdowns se lisent tout de suite, comme avant la bascule ; basculé, ils vivent au
+  // Suivi franchisé : pas lus, et un résultat déjà en route est ignoré.
+  const basculeRef = useRef(basculeSuivi)
+  basculeRef.current = basculeSuivi
+  useEffect(() => {
+    if (basculeSuivi) { setCdns([]); return }
+    void lireCountdowns().then((r) => { if (!basculeRef.current) setCdns(r.d?.projets ?? []) })
+  }, [cdnTick, basculeSuivi])
   const cdn = (c && cdns?.find((p) => p.prospect === c.name)) || null
   const [proj, setProj] = useState<CdnProjet | null>(null)
   useEffect(() => { setProj(null); if (cdn) void lireCountdown(cdn.id).then((r) => { if (r.d) setProj(r.d) }) }, [cdn?.id])   // eslint-disable-line react-hooks/exhaustive-deps

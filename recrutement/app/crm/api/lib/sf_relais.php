@@ -12,8 +12,9 @@
  * l'adresse du client, le User-Agent et les fichiers (PDF, photos) passent tels quels ; le Set-Cookie du cockpit est remis au
  * chemin de l'API du CRM (le téléphone garde sa session). Cockpit injoignable : 502 JSON, en 20 s au plus (45 s pour
  * les trois routes qui fabriquent un PDF ou un gros dossier, sf_relais_delai).
- * Renforcé au plan 4 : seules GET, POST, DELETE et HEAD passent (405 sinon, rien ne part) ; la session du CRM est
- * libérée dès que le relais est retenu (un relais lent ne bloque pas les autres requêtes du même navigateur) ;
+ * Renforcé au plan 4 : seules GET, POST, DELETE et HEAD passent (405 sinon, rien ne part) ; une requête de forme douteuse
+ * reçoit 400 (jamais les routes /app/* du CRM) ; la session du CRM est libérée dès que le relais est retenu, après ce
+ * contrôle (un relais lent ne bloque pas les autres requêtes du même navigateur) ;
  * `X-Content-Type-Options` du cockpit est rendu ; en HEAD, ni corps ni Content-Length.
  * Journal : la méthode, le chemin (sans la requête) et le code — jamais une donnée personnelle.
  */
@@ -171,13 +172,25 @@ function sf_relais_injoignable(string $method, string $path, string $raison): bo
 
 /**
  * Relaie /app/* et /formation-app/* au cockpit quand le relais est allumé : rend true (réponse envoyée), sinon false
- * (le CRM répond lui-même). Le chemin est regardé d'abord (forme stricte : rien n'est lu pour une autre route ni
- * pour un chemin douteux), puis le réglage.
+ * (le CRM répond lui-même). Le préfixe est regardé d'abord (rien n'est lu pour une autre route), puis le réglage : éteint,
+ * le CRM répond à tout, comme avant. Allumé, la forme stricte du chemin (sf_relais_chemin_ok) et de la requête est contrôlée
+ * AVANT de libérer la session : une requête forgée reçoit 400 `chemin` — elle ne retombe jamais dans les routes /app/* du
+ * CRM lui-même (qui liraient et écriraient, par les vues crm_cdn_*, les tables du cockpit sans passer par lui).
  */
 function sf_relais(string $method, string $path): bool
 {
-    if (!sf_relais_chemin_ok($path)) return false;
+    if (!preg_match('#^/(?:app|formation-app)/#', $path)) return false;
     if (!sf_relais_actif()) return false;
+    $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    // La requête vient après « ? » : elle ne peut pas changer le chemin ; on refuse quand même ce qui n'a rien à y
+    // faire (espace, caractère de contrôle, « # » qui couperait l'adresse).
+    if (!sf_relais_chemin_ok($path) || preg_match('/[^\x21-\x7E]|#/', $qs)) {
+        error_log('crm sf-relais: ' . $method . ' (chemin refusé) → 400');
+        http_response_code(400);
+        header('Content-Type: application/json; charset=utf-8');
+        echo '{"error":"chemin"}';
+        return true;
+    }
     // Retenu : la session du CRM (crm_sid, ouverte par index.php) n'a rien à faire ici — sans cela, elle resterait
     // verrouillée pendant toute l'attente du cockpit et bloquerait les autres requêtes du même navigateur.
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
@@ -190,10 +203,6 @@ function sf_relais(string $method, string $path): bool
         return true;
     }
 
-    $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
-    // La requête vient après « ? » : elle ne peut pas changer le chemin ; on refuse quand même ce qui n'a rien à y
-    // faire (espace, caractère de contrôle, « # » qui couperait l'adresse) — le CRM répond alors lui-même.
-    if (preg_match('/[^\x21-\x7E]|#/', $qs)) return false;
     $url = nl_cockpit_base() . '/formation/suivi-franchise' . $path . ($qs !== '' ? '?' . $qs : '');
     $propre = fn ($v): string => str_replace(["\r", "\n"], '', trim((string) $v));
 
