@@ -46,3 +46,4 @@
 2026-12-16T19:25:11Z Social : une sélection de deux produits reste à deux (le serveur ne complète que si rien n'est choisi), vu en ligne à Halle (Sam, 16/12/2026)
 2026-12-16T19:56:43Z Social : le message du magasin (POST /integration/franchise/annonces : cadre, aperçu, programmation refusée sans la charte du réseau) (Sam, « Valider et coder », 16/12/2026)
 2026-12-16T19:56:40Z Catalogue : champ info des pleines pages (A, B, C), conservation lue dans le webshop, toute une catégorie en pleines pages, assistant et éditeur (Sam, « Garder les trois », 16/12/2026)
+2026-12-16T20:35:56Z Campagne : « Pour le community manager des magasins » (cm_say, cm_avoid, migration 065) et leur passage au cadre du message du magasin du Social (Sam, « Coder la voie 4 », 16/12/2026)
