@@ -150,6 +150,19 @@ export interface OptionPub {
   rayon: number
   /** Les personnes touchées, selon l'estimation de Meta pour la boutique (null : sans pub, ou pas d'estimation). */
   portee: number | null
+  /** Le montant par jour, en euros payés à Meta (12/12/2026 ; absent d'un serveur plus ancien). */
+  parJour?: number
+}
+/** La grille de la pub (12/12/2026) : un montant par jour × une durée, au budget pub du mois de la boutique, à part du budget IA. */
+export interface GrillePub {
+  montants: number[]
+  durees: number[]
+  /** La durée au plus pour ce post (la fin de la promotion) : une durée plus longue n'est pas proposée. */
+  joursMax: number
+  jourMax: number
+  rayon: number
+  conseil: { parJour: number; jours: number }
+  mois: { mois: string; plafond: number; engage: number; reste: number; posts: number }
 }
 export interface BudgetsPub {
   options: OptionPub[]
@@ -158,6 +171,8 @@ export interface BudgetsPub {
   ouvert: boolean
   raison: string | null
   budget: { mois: string; montant: number; depense: number; pct: number; epuise: boolean }
+  /** null : un Troop d'avant le 12/12/2026, les options sont des cartes. */
+  grille?: GrillePub | null
 }
 
 // ---------------------------------------------------------------------------

@@ -732,3 +732,4 @@
 2026-12-16T19:08:25Z Fiches produits : plus de « cuit » ni « fini en boutique », plats et salades hors webshop en descriptions commerciales (Sam, 16/12/2026)
 2026-12-16T19:13:26Z Fiches produits : textes simples et gourmands, sans formules pompeuses (Sam, 16/12/2026)
 2026-12-16T19:16:46Z Fiches produits : cougnous sans « en forme d'Enfant Jésus » (Sam, 16/12/2026)
+2026-12-16T19:21:51Z Pub des posts en euros payés à Meta : 1 à 5 € par jour × 3, 5 ou 7 jours, 200 € par magasin et par mois, à part du budget IA (dashboard, back office de Troop) (Sam, 16/12/2026)

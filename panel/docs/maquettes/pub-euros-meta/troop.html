@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Back office de Troop › Budget : la pub des posts</title>
+<link rel="stylesheet" href="../../../../trooper/public/trooper/admin/admin.css">
+<style>
+  body{padding:18px}
+  .page{max-width:980px;margin:0 auto}
+  .ligne .champ{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--doux)}
+  .ligne .champ input{width:150px;border:1px solid var(--trait2);border-radius:var(--r);padding:6px 8px;background:#fff;color:var(--texte)}
+  .ligne .champ input.large{width:200px}
+  table.grille{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
+  .grille td.n,.grille th.n{text-align:right}
+  .rouge{color:#a33}
+  .neuf{outline:2px dashed rgba(141,29,44,.35);outline-offset:6px;border-radius:12px}
+  .avant [data-apres],.apres [data-avant]{display:none}
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Budget</h1>
+  <h2 style="margin-top:22px">Community manager des boutiques</h2>
+  <p class="aide" data-avant>Dans « Créer un post » de chaque boutique. Par boutique et par mois, ses conversations, la pub de ses posts et les textes de « Avec Trooper » : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (500 € montrés, coefficient 5 : 100 € au plus).</p>
+  <p class="aide" data-apres>Dans « Créer un post » de chaque boutique. Par boutique et par mois, ses conversations, les textes de « Avec Trooper », la voix et les affiches : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (500 € montrés, coefficient 5 : 100 € au plus). La pub des posts a son budget, plus bas.</p>
+  <div class="carte"><div class="ligne">
+    <label class="champ">Montré par boutique (€/mois, 0 = fermé)<input value="500"></label>
+    <label class="champ">Coefficient (montré ÷ réel)<input value="5"></label>
+    <label class="champ">Voix ElevenLabs (€ réels par 1 000 caractères)<input value="0.3"></label>
+    <label class="champ">Écoute Scribe (€ réels par minute)<input value="0.01"></label>
+    <button class="btn fonce">Enregistrer</button></div>
+    <table class="grille"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th data-avant>Dont pub</th><th>Dont voix</th></tr></thead><tbody>
+      <tr><td>Halle <small class="aide">atelierby</small></td><td>140 € <small>sur 500 €</small></td><td>28 € <small>sur 100 €</small></td><td data-avant>15 €</td><td>2,10 €</td></tr>
+      <tr><td>Gosselies <small class="aide">atelierby</small></td><td>95 € <small>sur 500 €</small></td><td>19 € <small>sur 100 €</small></td><td data-avant>0 €</td><td>0,40 €</td></tr>
+    </tbody></table>
+  </div>
+
+  <div data-apres class="neuf">
+    <h2 style="margin-top:22px">La pub des posts, en euros payés à Meta</h2>
+    <p class="aide">Les dark posts des boutiques (Assistant IA › Community manager, « Créer un post »). Des euros réels, payés à Meta par le compte publicitaire du réseau : pas de coefficient, et à part du budget ci-dessus. La boutique choisit un montant par jour et une durée parmi ceux-ci ; elle lit les plafonds, elle ne les règle pas.</p>
+    <div class="carte"><div class="ligne">
+      <label class="champ">Par post et par jour, au plus (€)<input value="5"></label>
+      <label class="champ">Par boutique et par mois, au plus (€)<input value="200"></label>
+      <label class="champ">Montants par jour proposés (€)<input class="large" value="1, 2, 3, 4, 5"></label>
+      <label class="champ">Durées proposées (jours)<input value="3, 5, 7"></label>
+      <label class="champ">Rayon (km)<input value="8"></label>
+      <label class="champ">Conseillé<input value="3 € × 5 jours"></label>
+      <button class="btn fonce">Enregistrer</button></div>
+      <p class="aide" style="margin:10px 0 0">1 € par jour au moins : en deçà, Meta ne diffuse presque pas. Une durée s'arrête à la fin de la promotion du post. Un plafond baissé ne touche pas une pub déjà engagée.</p>
+      <table class="grille"><thead><tr><th>Boutique</th><th class="n">Pub engagée en décembre</th><th class="n">Reste</th><th class="n">Dark posts</th><th class="n">Rendue (pas partie, refusée)</th></tr></thead><tbody>
+        <tr><td>Halle <small class="aide">atelierby</small></td><td class="n">50 € <small>sur 200 €</small></td><td class="n">150 €</td><td class="n">4</td><td class="n">0 €</td></tr>
+        <tr><td>Corbais <small class="aide">atelierby</small></td><td class="n rouge">195 € <small>sur 200 €</small></td><td class="n rouge">5 €</td><td class="n">14</td><td class="n">10 €</td></tr>
+        <tr><td>Gosselies <small class="aide">atelierby</small></td><td class="n">0 € <small>sur 200 €</small></td><td class="n">200 €</td><td class="n">0</td><td class="n">0 €</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+</div>
+<script>document.body.className = new URLSearchParams(location.search).get('v') === 'avant' ? 'avant' : 'apres';</script>
+</body>
+</html>
