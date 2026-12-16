@@ -730,6 +730,7 @@
         telecharger(S, [S.lang], '&affiche=' + S.affiche.taille + '&l=' + encodeURIComponent(S.lien.token) + (S.affiche.titre.trim() ? '&titre=' + encodeURIComponent(S.affiche.titre.trim()) : ''), 'L’affiche');
       } else {
         const livret = S.imp.mode === 'livret';
+        if (livret && livretBlancs(S)) { return; }
         telecharger(S, langs, livret ? (S.cat.format === 'A5' ? '&mode=livret' : '&mode=proof') : '&mode=printer', livret ? 'Le livret à imprimer' : 'Le PDF imprimeur');
       }
     }
@@ -1868,17 +1869,30 @@
     if ((S.quoi || 'catalogue') === 'bon') { return rendreQuoi(S) + rendreBon(S); }
     return rendreQuoi(S) + rendreExportCatalogue(S);
   }
+  /**
+   * Les pages qui resteraient blanches dans le livret A5 sur mon imprimante : un livret plié se fait par 4 pages, 10 ou 14
+   * pages en laisseraient 2 (16/12/2026, Sam : « cannot have white blank in the printing » ; maquette
+   * `docs/maquettes/catalogue-livret-14-pages`, A). Le livret ne se télécharge pas ; la page d'impression le refuse aussi.
+   */
+  function livretBlancs(S) {
+    const c = S.cat, n = c ? +c.pageCount : 0;
+    return c && S.imp.mode === 'livret' && c.format === 'A5' && n ? (4 - (n % 4)) % 4 : 0;
+  }
   function rendreExportCatalogue(S) {
     const c = S.cat, k = c.owner + c.id + '|' + S.lang, doc = S.doc[k], v = verifDe(S);
     const ouverts = v ? v.items.filter(it => !it.seen && it.level !== 'ok') : [];
-    const livret = S.imp.mode === 'livret';
+    const livret = S.imp.mode === 'livret', blancs = livretBlancs(S);
     const langs = S.imp.langue === 'fr+nl' ? ['FR', 'NL'] : [String(S.imp.langue || 'fr').toUpperCase()];
     const imp = c.print && c.print.quantity ? c.print : (c.status === 'imprime' && c.printQty ? { quantity: c.printQty } : null);
     let h = rendreFeuilleter(S, doc, k) + '<div class="cm-corps"><div class="cm-col">';
     h += '<section class="cm-pan"><div class="h"><span class="k">Comment je l’imprime ?</span></div><div class="cm-modes">'
       + '<button class="cm-mode' + (!livret ? ' on' : '') + '" data-cm="impmode" data-v="imprimeur"><span class="il il-imp" aria-hidden="true"><i></i><i></i></span><b>Chez un imprimeur</b><ul><li>PDF imprimeur : fond perdu 3 mm, traits de coupe</li><li>pages dans l’ordre, couleurs pour l’impression</li><li>à envoyer à mon imprimeur</li></ul></button>'
       + '<button class="cm-mode' + (livret ? ' on' : '') + '" data-cm="impmode" data-v="livret"><span class="il il-livret" aria-hidden="true"><i></i><i></i></span><b>Sur mon imprimante</b><ul><li>feuilles A4 recto verso, 2 pages par face</li><li>plier au milieu : un livret A5</li><li>pour une petite quantité</li></ul></button>'
-      + '</div>' + (livret && c.format !== 'A5' ? '<div class="cm-msg inf" style="margin-top:10px">Le livret plié se fait avec un catalogue A5 : en A4, le PDF garde une page par feuille.</div>' : '') + '</section>';
+      + '</div>' + (livret && c.format !== 'A5' ? '<div class="cm-msg inf" style="margin-top:10px">Le livret plié se fait avec un catalogue A5 : en A4, le PDF garde une page par feuille.</div>' : '')
+      + (blancs ? '<div class="cm-livret-blanc"><p><span class="o">' + esc('Un livret plié se fait par 4 pages : à ' + c.pageCount + ' pages, ' + blancs + ' pages resteraient blanches.') + '</span> '
+        + esc(estRecu(S) ? 'Imprimez-le chez un imprimeur.' : 'Passez à ' + (c.pageCount - 2) + ' pages, ou imprimez chez un imprimeur.') + '</p><div class="cm-lig">'
+        + (estRecu(S) ? '' : '<button class="cm-btn pri" data-cm="geste" data-v="moins-de-pages"' + (S.occupe ? ' disabled' : '') + '>Passer à ' + (c.pageCount - 2) + ' pages ›</button>')
+        + '<button class="cm-btn" data-cm="impmode" data-v="imprimeur">Chez un imprimeur</button></div></div>' : '') + '</section>';
     h += '<section class="cm-pan"><div class="h"><span class="k">Mon impression</span></div><div class="cm-imp3">'
       + '<div><span class="lb">Format</span><div class="cm-seg">' + ['A5', 'A4'].map(f => '<button data-cm="impfmt" data-v="' + f + '" class="' + (c.format === f ? 'on' : '') + '"' + (estRecu(S) && c.format !== f ? ' disabled title="Le format du catalogue de la marque"' : '') + '>' + f + '</button>').join('') + '</div></div>'
       + '<div><span class="lb">Langue</span><div class="cm-seg">' + [['fr', 'FR'], ['nl', 'NL'], ['fr+nl', 'FR + NL']].map(l => '<button data-cm="implang" data-v="' + l[0] + '" class="' + (S.imp.langue === l[0] ? 'on' : '') + '">' + l[1] + '</button>').join('') + '</div></div>'
@@ -1890,7 +1904,7 @@
       + '<dt>Pour</dt><dd>' + (livret ? 'mon imprimante · livret A4 recto verso, plié' : 'imprimeur · fond perdu 3 mm, traits de coupe') + '</dd>'
       + '<dt>Prix</dt><dd>ceux du webshop de ma boutique, lus maintenant</dd></dl>'
       + (ouverts.length ? '<div class="cm-msg warn">' + ouverts.length + ' point' + (ouverts.length > 1 ? 's' : '') + ' resté' + (ouverts.length > 1 ? 's' : '') + ' ouvert' + (ouverts.length > 1 ? 's' : '') + ' : ' + Array.from(new Set(ouverts.map(it => it.title.toLowerCase()))).slice(0, 3).map(esc).join(' · ') + '. <button class="cm-lien" data-cm="etape" data-v="4">Revenir à la validation</button></div>' : '')
-      + '<button class="cm-btn pri cm-large" data-cm="pdf" data-v="imprimeur"' + (S.occupe ? ' disabled' : '') + '>' + (livret ? 'Télécharger le livret à imprimer' : 'Télécharger le PDF imprimeur') + '</button>'
+      + '<button class="cm-btn pri cm-large" data-cm="pdf" data-v="imprimeur"' + (S.occupe || blancs ? ' disabled' : '') + '>' + (livret ? 'Télécharger le livret à imprimer' : 'Télécharger le PDF imprimeur') + '</button>'
       + '<div class="cm-lig cm-marq"><span>Quand c’est imprimé :</span><button class="cm-btn" data-cm="imprime"' + (S.occupe ? ' disabled' : '') + '>Marquer imprimé · ' + esc(S.imp.qte || '0') + ' ex.</button></div>'
       + (imp ? '<div class="cm-cpt">Déjà noté : imprimé · ' + imp.quantity + ' ex.' + (imp.printedAt ? ' le ' + esc(date(imp.printedAt)) : '') + '</div>' : '')
       + '</aside></div>';
