@@ -23,7 +23,8 @@ function sf_bascule_active(): bool
 /**
  * Une route d'intégration du cockpit : `<nl_cockpit_base>/formation/suivi-franchise/integration/<chemin>`.
  * `$chemin` = « etat », « dossiers », « dossiers/12 »… (^[a-z-]+(/\d+)?$), sinon InvalidArgumentException — rien ne
- * part. Jeton de service illisible ou vide : code 0 « jeton », rien ne part. Cockpit injoignable (ou trop lent) :
+ * part. Jeton de service illisible ou vide : code 0 « jeton », rien ne part. Corps que json_encode ne sait pas écrire :
+ * code 0 « corps », rien ne part. Cockpit injoignable (ou trop lent) :
  * code 0 « injoignable ». Une réponse HTTP : son code, son JSON (null s'il n'en est pas un), et `erreur` = null pour
  * un 2xx, sinon le champ `error` de la réponse (« http » à défaut).
  * @return array{code: int, json: ?array, erreur: ?string}
@@ -38,7 +39,9 @@ function sf_cockpit(string $method, string $chemin, ?array $corps = null, int $d
     $brut = '';
     if ($corps !== null) {
         $entetes[] = 'Content-Type: application/json; charset=utf-8';
-        $brut = (string) json_encode($corps, JSON_UNESCAPED_UNICODE);
+        $brut = json_encode($corps, JSON_UNESCAPED_UNICODE);
+        // Un corps que json_encode ne sait pas écrire (texte hors UTF-8, NAN…) ne part pas : jamais un corps vide.
+        if ($brut === false) return ['code' => 0, 'json' => null, 'erreur' => 'corps'];
     }
     $url = rtrim(nl_cockpit_base(), '/') . '/formation/suivi-franchise/integration/' . $chemin;
     $r = sf_relais_requete(strtoupper($method), $url, $entetes, $brut, max(1, $delai));
@@ -78,12 +81,24 @@ function sf_lien_dossier(int $dossierId, string $nom): string
     return $dossierId > 0 ? $url . '#dossier?id=' . $dossierId : $url;
 }
 
-/** L'état d'intégration du cockpit : {joignable, actif, migration} (GET integration/etat, servi même éteint). */
+/**
+ * L'état d'intégration du cockpit (GET integration/etat, servi même éteint) : {joignable, actif, migration, code, erreur}
+ * — `code` et `erreur` ceux de sf_cockpit (code 0 « injoignable » / « jeton », 401 « jeton de service »…).
+ */
 function sf_etat_cockpit(): array
 {
     $r = sf_cockpit('GET', 'etat');
     $j = $r['code'] === 200 ? $r['json'] : null;
-    return ['joignable' => $j !== null, 'actif' => ($j['actif'] ?? null) === true, 'migration' => ($j['migration'] ?? null) === true];
+    return ['joignable' => $j !== null, 'actif' => ($j['actif'] ?? null) === true, 'migration' => ($j['migration'] ?? null) === true,
+        'code' => $r['code'], 'erreur' => $r['erreur']];
+}
+
+/** Pourquoi le cockpit n'a pas rendu son état : la cause en clair (jeton, silence, code HTTP). */
+function sf_cause_etat(array $e): string
+{
+    if ($e['code'] === 401 || ($e['code'] === 0 && $e['erreur'] === 'jeton')) return 'jeton de service refusé par le cockpit';
+    if ($e['code'] === 0) return 'le cockpit ne répond pas';
+    return 'le Suivi franchisé du cockpit a répondu ' . $e['code'] . ($e['code'] === 200 ? ' sans état lisible' : '');
 }
 
 /**
@@ -95,7 +110,7 @@ function sf_bascule_ecrire(bool $actif): array
 {
     if ($actif) {
         $e = sf_etat_cockpit();
-        $raison = !$e['joignable'] ? 'Le Suivi franchisé du cockpit ne répond pas : rien n’a été basculé.'
+        $raison = !$e['joignable'] ? 'Rien n’a été basculé : ' . sf_cause_etat($e) . '.'
             : (!$e['migration'] ? 'La migration du Suivi franchisé n’est pas faite au cockpit : rejouez la reprise d’abord.'
             : (!$e['actif'] ? 'Le Suivi franchisé n’est pas allumé au cockpit (sf.actif) : allumez-le d’abord.' : ''));
         if ($raison !== '') return ['error' => 'cockpit', 'message' => $raison, '_code' => 409];
@@ -130,11 +145,208 @@ function sf_lien_fiche(int $candId, string $nom): array
 }
 
 /**
+ * La date de signature d'une fiche (AAAA-MM-JJ), ou null si elle n'a pas signé. Signée = l'étape « Signature » validée
+ * (étape courante au-delà, ou sa date de validation posée sur la fiche — basculé, l'étape courante reste sur Signature)
+ * OU le contrat signé (DocuSign) déposé. La date : celle de la validation de Signature, sinon celle de la pièce, sinon
+ * aujourd'hui (dossier d'avant les dates d'étape). La fiche ouverte est vérifiée par l'appelant.
+ * `$c` : id, name, stage_idx, stage_dates.
+ */
+function sf_signe_le(PDO $pdo, array $c): ?string
+{
+    $sig = proj_etape_signature($pdo);
+    $jour = fn ($v): ?string => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}/', $v) && strtotime(substr($v, 0, 10)) ? substr($v, 0, 10) : null;
+    $valide = null;
+    $passe = false;
+    if ($sig !== null && (int) $c['stage_idx'] >= $sig) {
+        $dates = json_decode((string) ($c['stage_dates'] ?? ''), true);
+        $valide = is_array($dates) ? $jour($dates[(string) $sig] ?? null) : null;
+        $passe = (int) $c['stage_idx'] > $sig;
+    }
+    $piece = null;
+    try {
+        $q = $pdo->prepare("SELECT MAX(created_at) FROM crm_documents WHERE prospect = ? AND piece = 'contrat-docusign'");
+        $q->execute([(string) $c['name']]);
+        $piece = $jour($q->fetchColumn());
+    } catch (Throwable $e) { /* colonne `piece` absente : aucune pièce */ }
+    if ($valide === null && !$passe && $piece === null) return null;
+    return $valide ?? $piece ?? date('Y-m-d');
+}
+
+/** Les refus 409 du cockpit gardés pour le rattrapage : {candId: erreur} (réglage `sf_rattrapage_refus`). */
+function sf_refus_lire(): array
+{
+    $r = json_decode((string) setting('sf_rattrapage_refus'), true);
+    return is_array($r) ? $r : [];
+}
+
+function sf_refus_noter(int $candId, ?string $erreur): void
+{
+    $r = sf_refus_lire();
+    $avant = $r[(string) $candId] ?? null;
+    if ($avant === $erreur) return;
+    if ($erreur === null) unset($r[(string) $candId]); else $r[(string) $candId] = $erreur;
+    try { setting_put('sf_rattrapage_refus', (string) json_encode((object) $r, JSON_UNESCAPED_UNICODE)); }
+    catch (Throwable $e) { error_log('crm sf-cockpit: refus non gardé : ' . $e->getMessage()); }
+}
+
+/** Le message en clair d'un passage de relais refusé (erreur du cockpit ou du CRM). */
+function sf_passer_message(string $erreur, int $code): string
+{
+    return [
+        'homonyme' => 'Deux dossiers portent ce nom dans le Suivi franchisé : rien n’a été passé. Renommez la fiche (ou l’autre dossier au cockpit), puis réessayez.',
+        'countdown_existant' => 'Un countdown porte déjà ce nom au cockpit, sans dossier : rien n’a été passé. Tranchez-le dans le Suivi franchisé (le rattacher ou le retirer), puis réessayez.',
+        'crm_url' => 'Le cockpit ne connaît pas encore l’adresse publique du CRM : ouvrez le CRM par son adresse https, puis réessayez.',
+        'inactif' => 'Le Suivi franchisé n’est pas allumé au cockpit (sf.actif) : rien n’a été passé.',
+        'occupe' => 'Le Suivi franchisé est occupé avec ce nom : réessayez dans un instant.',
+        'candidat' => 'Le cockpit a refusé la fiche (numéro ou nom manquant) : rien n’a été passé.',
+        'injoignable' => 'Le Suivi franchisé du cockpit ne répond pas : le dossier n’est pas encore passé, réessayez plus tard.',
+        'jeton' => 'Jeton de service refusé par le cockpit : le dossier n’est pas encore passé.',
+        'corps' => 'Les données de la fiche sont illisibles (caractères invalides) : corrigez la fiche, puis réessayez.',
+        'reponse' => 'Le Suivi franchisé a répondu sans le dossier attendu : réessayez plus tard.',
+        'ecriture' => 'Le dossier est passé au Suivi franchisé, mais la fiche n’a pas pu être marquée : réessayez.',
+    ][$erreur] ?? ('Le Suivi franchisé a refusé le passage (code ' . $code . ') : rien n’a été passé.');
+}
+
+/**
+ * Le passage de relais d'une fiche signée au Suivi franchisé du cockpit (POST integration/dossiers, idempotent sur
+ * candId). Basculé seulement ; fiche ouverte et signée (sf_signe_le). Réussi : `suivi_franchise_le` posé (le premier
+ * passage garde sa date), une note « Passé au Suivi franchisé » au fil quand le cockpit vient de CRÉER le dossier, et
+ * `state_rev` + 1 sous son verrou quand la fiche change. Un refus 409 du cockpit est gardé (sf_rattrapage_refus) : le
+ * rattrapage horaire ne le retente plus, seul le bouton le fait. Rien n'est envoyé au candidat.
+ * → ['ok' => true, 'id', 'pin', 'lien', 'cree'] ou ['ok' => false, 'code', 'erreur', 'message']
+ */
+function sf_passer(int $candId, ?string $par = null): array
+{
+    $refus = fn (int $code, string $erreur): array => ['ok' => false, 'code' => $code, 'erreur' => $erreur, 'message' => sf_passer_message($erreur, $code)];
+    if (!sf_bascule_active()) {
+        return ['ok' => false, 'code' => 409, 'erreur' => 'eteint', 'message' => 'Le Suivi franchisé n’est pas basculé au CRM : rien n’a été passé.'];
+    }
+    $pdo = db();
+    try {
+        $q = $pdo->prepare('SELECT c.id, c.name, c.email, c.phone, c.lang, c.zone, c.opp_id, c.stage_idx, c.closed, c.stage_dates, o.city
+                              FROM crm_candidates c LEFT JOIN crm_cd_opportunities o ON o.id = c.opp_id WHERE c.id = ?');
+        $q->execute([$candId]);
+        $c = $q->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('crm sf-cockpit: passer, lecture : ' . $e->getMessage());
+        return ['ok' => false, 'code' => 500, 'erreur' => 'lecture', 'message' => 'La fiche n’a pas pu être lue.'];
+    }
+    if (!$c) return ['ok' => false, 'code' => 404, 'erreur' => 'introuvable', 'message' => 'Fiche introuvable.'];
+    $signeLe = (int) $c['closed'] === 1 ? null : sf_signe_le($pdo, $c);
+    if ($signeLe === null) {
+        return ['ok' => false, 'code' => 409, 'erreur' => 'pas_signe', 'message' => (int) $c['closed'] === 1
+            ? 'Le parcours est arrêté : rouvrez-le avant de l’envoyer au Suivi franchisé.'
+            : 'Le contrat n’est pas encore signé (étape « Signature » à valider, ou contrat signé à déposer).'];
+    }
+    $qui = $par ?? (function_exists('crm_current_user') ? (string) (crm_current_user()['name'] ?? '') : '');
+    $ville = trim((string) ($c['city'] ?? ''));
+    if ($ville === '') $ville = trim((string) (preg_split('/\s+[—–-]\s+/u', (string) $c['zone'])[0] ?? ''));
+    if (mb_strtolower($ville) === 'en attente') $ville = '';
+    $r = sf_cockpit('POST', 'dossiers', [
+        'candId' => (int) $c['id'], 'nom' => (string) $c['name'], 'email' => (string) ($c['email'] ?? ''), 'telephone' => (string) $c['phone'],
+        'lang' => (string) $c['lang'], 'oppId' => $c['opp_id'] !== null ? (int) $c['opp_id'] : null, 'ville' => $ville, 'consultant' => $qui,
+        'signeLe' => $signeLe, 'crmUrl' => rtrim(trim((string) setting('crm_public_url')), '/'),
+    ], 15);
+    if ($r['code'] === 0 || $r['code'] === 401) return $refus(502, $r['code'] === 401 ? 'jeton' : (string) $r['erreur']);
+    if ($r['code'] >= 300) {
+        if ($r['code'] === 409) sf_refus_noter($candId, (string) $r['erreur']);
+        return $refus($r['code'], (string) $r['erreur']);
+    }
+    $j = $r['json'] ?? [];
+    if (!is_int($j['id'] ?? null) || !is_string($j['pin'] ?? null) || $j['pin'] === '') return $refus(502, 'reponse');
+    $cree = ($j['cree'] ?? false) === true;
+    sf_refus_noter($candId, null);
+    try {
+        $pdo->beginTransaction();
+        $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+        $lock->execute(['state_rev']);
+        $maj = $pdo->prepare('UPDATE crm_candidates SET suivi_franchise_le = NOW() WHERE id = ? AND suivi_franchise_le IS NULL');
+        $maj->execute([$candId]);
+        $change = $maj->rowCount() > 0;
+        if ($cree) {
+            $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
+                           VALUES (?, 'sortant', 'note', 'Passé au Suivi franchisé', ?, 'envoye', 'Suivi franchisé', ?)")
+                ->execute([(string) $c['name'], 'Dossier passé au Suivi franchisé du cockpit le ' . date('d/m/Y') . ' (contrat signé le '
+                    . date('d/m/Y', (int) strtotime($signeLe)) . ') : le suivi jusqu’à l’ouverture se fait désormais là.', $qui !== '' ? mb_substr($qui, 0, 160) : 'Suivi franchisé']);
+            $change = true;
+        }
+        if ($change) $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('crm sf-cockpit: passer, écriture : ' . $e->getMessage());
+        return $refus(500, 'ecriture');
+    }
+    return ['ok' => true, 'id' => (int) $j['id'], 'pin' => (string) $j['pin'], 'lien' => (string) ($j['lien'] ?? ''), 'cree' => $cree];
+}
+
+/**
+ * Le rattrapage : les fiches ouvertes et signées pas encore passées, 10 au plus, sauf celles dont le dernier passage
+ * a reçu un 409 (retentées seulement par le bouton). Éteint : rien. → {passes, echecs}
+ */
+function sf_rattraper(): array
+{
+    $bilan = ['passes' => 0, 'echecs' => 0];
+    if (!sf_bascule_active()) return $bilan;
+    $pdo = db();
+    $sig = proj_etape_signature($pdo);
+    $etape = $sig !== null ? 'c.stage_idx >= ' . (int) $sig : '0 = 1';
+    $sql = "SELECT c.id, c.name, c.stage_idx, c.stage_dates FROM crm_candidates c WHERE c.closed = 0 AND c.suivi_franchise_le IS NULL AND ($etape%s) ORDER BY c.id";
+    try {
+        $rows = $pdo->query(sprintf($sql, " OR EXISTS (SELECT 1 FROM crm_documents d WHERE d.prospect = c.name AND d.piece = 'contrat-docusign')"))->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        $rows = $pdo->query(sprintf($sql, ''))->fetchAll(PDO::FETCH_ASSOC);   // colonne `piece` absente
+    }
+    $refus = sf_refus_lire();
+    $n = 0;
+    foreach ($rows as $c) {
+        if ($n >= 10) break;
+        if (isset($refus[(string) $c['id']]) || sf_signe_le($pdo, $c) === null) continue;
+        $n++;
+        $r = sf_passer((int) $c['id']);
+        $bilan[!empty($r['ok']) ? 'passes' : 'echecs']++;
+    }
+    return $bilan;
+}
+
+/** Le rattrapage, une fois par heure au plus (crm_passes : cron et « ↻ Rafraîchir »). Basculé seulement. */
+function sf_rattrapage_passe(): ?array
+{
+    if (!sf_bascule_active()) return null;
+    $der = strtotime((string) setting('sf_rattrapage_last')) ?: 0;
+    if (time() - $der < 3600) return null;
+    setting_put('sf_rattrapage_last', date('Y-m-d H:i:s'));
+    return sf_rattraper();
+}
+
+/**
+ * Le contrat signé (DocuSign) vient d'être déposé pour `$nom` : basculé, la fiche passe au Suivi franchisé. Jamais
+ * d'exception — l'échec du passage ne fait pas échouer le dépôt (le rattrapage horaire le reprend). Éteint : null.
+ */
+function sf_passer_contrat_depose(string $nom, ?string $par): ?array
+{
+    try {
+        if (!sf_bascule_active()) return null;
+        $q = db()->prepare('SELECT id FROM crm_candidates WHERE name = ?');
+        $q->execute([$nom]);
+        $ids = $q->fetchAll(PDO::FETCH_COLUMN);
+        if (count($ids) !== 1) {
+            return ['ok' => false, 'code' => 409, 'erreur' => 'homonyme_crm', 'message' => 'Plusieurs fiches portent ce nom au CRM : envoyez le dossier depuis sa fiche.'];
+        }
+        return sf_passer((int) $ids[0], $par);
+    } catch (Throwable $e) {
+        error_log('crm sf-cockpit: passage au dépôt : ' . $e->getMessage());
+        return ['ok' => false, 'code' => 500, 'erreur' => 'interne', 'message' => 'Le dossier n’a pas pu être envoyé au Suivi franchisé : réessayez depuis la fiche.'];
+    }
+}
+
+/**
  * Routes /suivi-franchise/* du CRM (session exigée par index.php). Rend null hors de ces routes ; sinon la réponse,
  * son code dans `_code` (200 à défaut).
  *   GET /suivi-franchise/etat     → {actif, cockpit: {joignable, actif, migration}}
  *   PUT /suivi-franchise/bascule  {actif: bool} — administrateur seulement (403 sinon)
  *   GET /suivi-franchise/lien?cand=<id> → {url}
+ *   POST /suivi-franchise/passer {cand} → le résultat de sf_passer (code HTTP = `code` en échec)
  */
 function sf_suivi_route(string $method, string $path, array $user, array $q, array $corps): ?array
 {
@@ -151,6 +363,12 @@ function sf_suivi_route(string $method, string $path, array $user, array $q, arr
         $cand = (string) ($q['cand'] ?? '0');
         if (!preg_match('/^\d{1,10}$/D', $cand)) return ['error' => 'cand', '_code' => 422];
         return sf_lien_fiche((int) $cand, (string) ($user['name'] ?? ''));
+    }
+    if ($method === 'POST' && $path === '/suivi-franchise/passer') {
+        $cand = $corps['cand'] ?? null;
+        if (!(is_int($cand) && $cand > 0) && !(is_string($cand) && preg_match('/^\d{1,10}$/D', $cand))) return ['error' => 'cand', '_code' => 422];
+        $r = sf_passer((int) $cand, isset($user['name']) && $user['name'] !== '' ? (string) $user['name'] : null);
+        return empty($r['ok']) ? $r + ['_code' => (int) $r['code']] : $r;
     }
     return null;
 }

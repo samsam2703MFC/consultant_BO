@@ -13162,6 +13162,8 @@ function crm_passes(bool $cron, string $cronNow): array
     try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
     // Annonces des sites des agences : un site pas relu depuis 24 h, une fois par heure au plus.
     try { require_once __DIR__ . '/lib/annonces.php'; ann_passe(); } catch (Throwable $e) { error_log('ann_passe: ' . $e->getMessage()); }
+    // Suivi franchisé basculé : les fiches signées pas encore passées au cockpit, une fois par heure au plus (10 par passage).
+    try { require_once __DIR__ . '/lib/sf_cockpit.php'; sf_rattrapage_passe(); } catch (Throwable $e) { error_log('sf_rattrapage: ' . $e->getMessage()); }
     // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
     // responsable. Relances INTERNES uniquement, jamais au candidat.
     $immersion = null;
@@ -15952,10 +15954,10 @@ try {
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
     }
 
-    /* --- Suivi franchisé (plan 4, lib/sf_cockpit.php) : état de la bascule, interrupteur (administrateur), lien signé --- */
+    /* --- Suivi franchisé (plan 4, lib/sf_cockpit.php) : état de la bascule, interrupteur (administrateur), lien signé, passage de relais --- */
     if (str_starts_with($path, '/suivi-franchise/')) {
         require_once __DIR__ . '/lib/sf_cockpit.php';
-        $r = sf_suivi_route($method, $path, crm_current_user() ?? [], $_GET, $method === 'PUT' ? body() : []);
+        $r = sf_suivi_route($method, $path, crm_current_user() ?? [], $_GET, in_array($method, ['PUT', 'POST'], true) ? body() : []);
         if ($r !== null) { $c = (int) ($r['_code'] ?? 200); unset($r['_code']); out($r, $c); }
     }
 

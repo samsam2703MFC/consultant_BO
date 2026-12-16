@@ -911,7 +911,14 @@ function legal_piece_deposer(?string $user): array
         ->execute([$libNom, $nom, $etape !== '' ? $etape : null, '/crm/uploads/documents/' . $fichier, $mime, $user !== null ? mb_substr($user, 0, 160) : null, $piece]);
     $docId = (int) db()->lastInsertId();
     audit_log('legal_piece', 'document', $libNom, ['piece' => $piece]);
-    return ['ok' => true, 'id' => $docId, 'nom' => "$libNom.$vrai"];
+    // Suivi franchisé basculé (plan 4) : le contrat signé fait passer le dossier au cockpit. Un échec ne fait pas
+    // échouer le dépôt (le rattrapage horaire reprend la fiche) ; il est rendu dans `suivi`.
+    $suivi = null;
+    if ($piece === 'contrat-docusign') {
+        require_once __DIR__ . '/sf_cockpit.php';
+        $suivi = sf_passer_contrat_depose($nom, $user);
+    }
+    return ['ok' => true, 'id' => $docId, 'nom' => "$libNom.$vrai"] + ($suivi !== null ? ['suivi' => $suivi] : []);
 }
 
 /**

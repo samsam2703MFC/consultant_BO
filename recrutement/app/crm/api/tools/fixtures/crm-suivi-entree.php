@@ -1,8 +1,8 @@
 <?php
 /**
  * Entrée de l'API du CRM réduite aux routes /suivi-franchise/* (lib/sf_cockpit.php), pour tools/test-sf-bascule.php
- * (routeur de `php -S`, jamais sous Apache). Sans MySQL : réglages dans un fichier JSON (SF_FAUX_REGLAGES), fiches
- * dans une base SQLite (SF_FAUX_DB), journal d'audit dans SF_FAUX_AUDIT. Le compte connecté est donné par les
+ * (routeur de `php -S`, jamais sous Apache). Réglages dans un fichier JSON (SF_FAUX_REGLAGES), fiches dans une base
+ * SQLite (SF_FAUX_DB) ou MariaDB (SF_FAUX_DSN, SF_FAUX_DB_USER, SF_FAUX_DB_PASS), journal d'audit dans SF_FAUX_AUDIT. Le compte connecté est donné par les
  * en-têtes X-Test-Nom / X-Test-Role (banc d'essai seulement).
  */
 if (PHP_SAPI !== 'cli-server') { http_response_code(404); exit; }
@@ -24,7 +24,12 @@ function nl_cockpit_base(): string { return rtrim((string) setting('cockpit_api'
 function db(): PDO
 {
     static $p = null;
-    if ($p === null) { $p = new PDO('sqlite:' . getenv('SF_FAUX_DB')); $p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC); }
+    if ($p === null) {
+        // SF_FAUX_DSN (MariaDB crm_test, le passage de relais), sinon la base SQLite SF_FAUX_DB.
+        $dsn = (string) getenv('SF_FAUX_DSN');
+        $p = $dsn !== '' ? new PDO($dsn, (string) getenv('SF_FAUX_DB_USER'), (string) getenv('SF_FAUX_DB_PASS')) : new PDO('sqlite:' . getenv('SF_FAUX_DB'));
+        $p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    }
     return $p;
 }
 function cles_jeton_service(PDO $pdo): string { return (string) getenv('SF_FAUX_JETON'); }
@@ -38,6 +43,7 @@ function crm_current_user(): ?array
     return ['id' => 1, 'name' => (string) ($_SERVER['HTTP_X_TEST_NOM'] ?? 'Pierre Test'), 'role' => (string) ($_SERVER['HTTP_X_TEST_ROLE'] ?? 'consultant')];
 }
 require __DIR__ . '/../../lib/sf_cockpit.php';
+require __DIR__ . '/../../lib/projets.php';
 
 header('Content-Type: application/json; charset=utf-8');
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';

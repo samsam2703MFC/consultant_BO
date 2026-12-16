@@ -6,6 +6,9 @@
  *   - GET etat : {actif, migration, crmUrl}, servi même éteint (état lu dans le fichier SF_FAUX_ETAT) ;
  *   - GET dossiers/{n} : le dossier du fichier d'état, sinon 404 — comme le vrai (sf_dossier_lire), il porte son
  *     `id` ; un dossier sans `id` dans le fichier imite un cockpit d'avant (le CRM retombe sur la page des dossiers) ;
+ *   - POST dossiers : le passage de relais (sf_dossier_recevoir) — 409 inactif cockpit éteint, 422 candidat, refus imposés
+ *     par le fichier d'état (`refus` {candId: [code, erreur]}, `refusTous` [code, erreur]) ; sinon le dossier est créé
+ *     une fois (`recus`), puis rendu à l'identique, `cree` faux ;
  *   - echo : rend ce qu'il a reçu ; lent : attend 3 s.
  * Chaque requête reçue est notée, une ligne JSON, dans SF_FAUX_JOURNAL.
  */
@@ -44,6 +47,27 @@ if ($methode === 'GET' && preg_match('#^/dossiers/(\d+)$#', $reste, $m)) {
     $d = $etat['dossiers'][$m[1]] ?? null;
     if (!is_array($d)) { http_response_code(404); echo '{"error":"Dossier inconnu"}'; exit; }
     echo json_encode($d, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($methode === 'POST' && $reste === '/dossiers') {
+    // Le passage de relais (sf_dossier_recevoir) : refus imposés par le fichier d'état (`refus` : {candId: [code, erreur]},
+    // ou `refusTous` : [code, erreur]), sinon le dossier est créé une fois puis rendu à l'identique (idempotent sur candId).
+    $c = json_decode($corps, true);
+    $cand = is_array($c) ? (int) ($c['candId'] ?? 0) : 0;
+    if (!($etat['actif'] ?? false)) { http_response_code(409); echo '{"error":"inactif"}'; exit; }
+    if ($cand <= 0 || trim((string) ($c['nom'] ?? '')) === '') { http_response_code(422); echo '{"error":"candidat"}'; exit; }
+    $refus = $etat['refus'][(string) $cand] ?? ($etat['refusTous'] ?? null);
+    if (is_array($refus)) { http_response_code((int) $refus[0]); echo json_encode(['error' => $refus[1]]); exit; }
+    $f = fopen((string) getenv('SF_FAUX_ETAT'), 'c+');
+    flock($f, LOCK_EX);
+    $e = json_decode((string) stream_get_contents($f), true);
+    $e = is_array($e) ? $e : [];
+    $cree = !isset($e['recus'][(string) $cand]);
+    if ($cree) $e['recus'][(string) $cand] = ['id' => 100 + $cand, 'pin' => sprintf('%06d', 400000 + $cand), 'countdownId' => 900 + $cand];
+    ftruncate($f, 0); rewind($f); fwrite($f, json_encode($e)); fflush($f);
+    flock($f, LOCK_UN); fclose($f);
+    $d = $e['recus'][(string) $cand];
+    echo json_encode(['id' => $d['id'], 'cree' => $cree, 'pin' => $d['pin'], 'lien' => 'https://crm.test/crm/app/#pin=' . $d['pin'], 'countdownId' => $d['countdownId']]);
     exit;
 }
 if ($reste === '/echo') { echo json_encode($recu, JSON_UNESCAPED_UNICODE); exit; }

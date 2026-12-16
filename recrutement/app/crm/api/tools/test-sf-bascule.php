@@ -1,10 +1,13 @@
 <?php
 /**
- * Tests de la bascule du Suivi franchisé (lib/sf_cockpit.php) — sans MySQL, sans Apache.
+ * Tests de la bascule du Suivi franchisé (lib/sf_cockpit.php), sans Apache.
  *   php app/crm/api/tools/test-sf-bascule.php
- * Lance deux `php -S` sur des ports libres : un faux cockpit (fixtures/faux-cockpit-integration.php, qui imite les
+ * Lance des `php -S` sur des ports libres : un faux cockpit (fixtures/faux-cockpit-integration.php, qui imite les
  * routes d'intégration) et l'entrée du CRM réduite aux routes /suivi-franchise/* (fixtures/crm-suivi-entree.php).
  * Le client du cockpit (sf_cockpit), la page et le lien signé sont aussi testés ici même, avec des doublures.
+ * Le passage de relais (sf_passer, sf_rattraper, dépôt du contrat signé) se teste sur une base MariaDB locale
+ * `crm_test` (SF_CRM_DSN, SF_CRM_USER, SF_CRM_PASS ; défaut : socket /run/mysqld, utilisateur sf/sf — `GRANT ALL ON
+ * crm_test.* TO 'sf'@'localhost'`) : le test y recrée les seules tables qu'il lit.
  */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
@@ -16,10 +19,15 @@ $AUDIT = [];
 function setting(string $k): ?string { global $REGLAGES; return $REGLAGES[$k] ?? null; }
 function setting_put(string $k, string $v): void { global $REGLAGES; $REGLAGES[$k] = $v; }
 function nl_cockpit_base(): string { global $BASE; return $BASE; }
-function db(): PDO { static $p = null; return $p ??= new PDO('sqlite::memory:'); }
+$DB = null;               // la base des tests du passage de relais (MariaDB crm_test), sinon une base vide en mémoire
+$USER = null;             // le compte « connecté » (crm_current_user)
+function db(): PDO { global $DB; return $DB ??= new PDO('sqlite::memory:'); }
+function crm_current_user(): ?array { global $USER; return $USER; }
 function cles_jeton_service(PDO $pdo): string { global $JETON; if ($JETON === 'lève') throw new RuntimeException('base'); return $JETON; }
 function audit_log(string $action, string $entityType = '', string $entityRef = '', $detail = null, ?array $actor = null): void { global $AUDIT; $AUDIT[] = $action; }
 require __DIR__ . '/../lib/sf_cockpit.php';
+require __DIR__ . '/../lib/projets.php';
+require __DIR__ . '/../lib/legal.php';
 
 $reussis = 0; $rates = 0;
 function ok(string $nom, bool $v, string $detail = ''): void
@@ -142,6 +150,11 @@ foreach (['', 'lève'] as $j) {
 }
 $JETON = 'jeton-test';
 ok('jeton vide : rien n’est parti', count(recues()) === $avant);
+foreach (['texte illisible (UTF-8 invalide)' => ['nom' => "Jos\xB1"], 'nombre impossible (NAN)' => ['n' => NAN]] as $quoi => $corps) {
+    $r = sf_cockpit('POST', 'echo', $corps, 15);
+    ok("corps $quoi : code 0 « corps »", $r === ['code' => 0, 'json' => null, 'erreur' => 'corps'], json_encode($r, JSON_PARTIAL_OUTPUT_ON_ERROR));
+}
+ok('corps que json_encode n’écrit pas : rien n’est parti', count(recues()) === $avant);
 
 $BASE = $mort;
 $t = microtime(true);
@@ -176,6 +189,29 @@ $JETON = '';
 ok('lien sans jeton de service : la page, sans ?de=', sf_lien_dossier(3, 'Jean Test') === 'https://pilotage.example/suivi-franchise/#dossier?id=3', sf_lien_dossier(3, 'Jean Test'));
 $JETON = 'jeton-test';
 
+echo "Refus d'allumage : la cause\n";
+$BASE = $base;
+$e = sf_etat_cockpit();
+ok('état : le code et l’erreur du cockpit', $e === ['joignable' => true, 'actif' => false, 'migration' => false, 'code' => 200, 'erreur' => null], json_encode($e));
+$JETON = 'autre';
+$e = sf_etat_cockpit();
+ok('état, jeton refusé : code 401', $e['joignable'] === false && $e['code'] === 401 && $e['erreur'] === 'jeton de service', json_encode($e));
+$r = sf_bascule_ecrire(true);
+ok('allumage, jeton refusé (401) : la cause dite', ($r['_code'] ?? 0) === 409 && str_contains((string) ($r['message'] ?? ''), 'jeton de service refusé par le cockpit'), json_encode($r));
+$JETON = 'lève';
+$r = sf_bascule_ecrire(true);
+ok('allumage, jeton illisible : la même cause', ($r['_code'] ?? 0) === 409 && str_contains((string) ($r['message'] ?? ''), 'jeton de service refusé par le cockpit'), json_encode($r));
+$JETON = 'jeton-test';
+$BASE = $mort;
+$r = sf_bascule_ecrire(true);
+ok('allumage, code 0 : « le cockpit ne répond pas »', ($r['_code'] ?? 0) === 409 && str_contains((string) ($r['message'] ?? ''), 'le cockpit ne répond pas'), json_encode($r));
+$BASE = "$base/ailleurs";
+$e = sf_etat_cockpit();
+$r = sf_bascule_ecrire(true);
+ok('allumage, cockpit qui répond 404 : le code HTTP dit', $e['code'] === 404 && ($r['_code'] ?? 0) === 409 && str_contains((string) ($r['message'] ?? ''), '404'), json_encode([$e, $r]));
+ok('refus d’allumage : rien d’écrit', !isset($REGLAGES['sf_apps_cockpit']) && $AUDIT === [], json_encode([$REGLAGES, $AUDIT]));
+$BASE = $base;
+
 echo "Routes du CRM\n";
 $sqlite = "$dossier/crm.sqlite";
 $pdo = new PDO("sqlite:$sqlite");
@@ -195,7 +231,7 @@ $audits = function () use ($audit): array { clearstatcache(); return array_map(f
 $cockpitApi = "$base/api/cockpit";
 
 [$c, $j] = http('GET', "$api/suivi-franchise/etat");
-ok('GET etat (éteint) : actif faux, l’état du cockpit', $c === 200 && $j === ['actif' => false, 'cockpit' => ['joignable' => true, 'actif' => false, 'migration' => false]], "$c " . json_encode($j));
+ok('GET etat (éteint) : actif faux, l’état du cockpit', $c === 200 && $j === ['actif' => false, 'cockpit' => ['joignable' => true, 'actif' => false, 'migration' => false, 'code' => 200, 'erreur' => null]], "$c " . json_encode($j));
 $avant = count(recues());
 [$c, $j] = http('PUT', "$api/suivi-franchise/bascule", [], ['actif' => true]);
 ok('PUT bascule sans être administrateur : 403', $c === 403 && ($j['error'] ?? '') === 'forbidden', "$c " . json_encode($j));
@@ -215,7 +251,7 @@ $r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglage
 [$c, $j] = http('PUT', "$api/suivi-franchise/bascule", $admin, ['actif' => true]);
 ok('allumage, cockpit injoignable : 409 qui le dit', $c === 409 && ($j['error'] ?? '') === 'cockpit' && str_contains((string) ($j['message'] ?? ''), 'ne répond pas'), "$c " . json_encode($j));
 [$c, $j] = http('GET', "$api/suivi-franchise/etat");
-ok('GET etat, cockpit injoignable : joignable faux', $c === 200 && $j === ['actif' => false, 'cockpit' => ['joignable' => false, 'actif' => false, 'migration' => false]], "$c " . json_encode($j));
+ok('GET etat, cockpit injoignable : joignable faux, code 0 « injoignable »', $c === 200 && $j === ['actif' => false, 'cockpit' => ['joignable' => false, 'actif' => false, 'migration' => false, 'code' => 0, 'erreur' => 'injoignable']], "$c " . json_encode($j));
 ok('refus : interrupteur jamais écrit, rien au journal d’audit', !isset($reg()['sf_apps_cockpit']) && $audits() === [], json_encode([$reg(), $audits()]));
 $r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_encode($r));
 [$c, $j] = http('PUT', "$api/suivi-franchise/bascule", $admin, ['actif' => true]);
@@ -267,6 +303,224 @@ ok('lien, cockpit injoignable : la page des dossiers', $c === 200 && !str_contai
 ok('route inconnue : pas pour sf_suivi_route', $c === 404 && ($j['error'] ?? '') === 'not_found', "$c " . json_encode($j));
 ok('sf_suivi_route : hors de /suivi-franchise/, null', sf_suivi_route('GET', '/settings', [], [], []) === null);
 arreter($crm);
+
+echo "Passage de relais (MariaDB crm_test)\n";
+$dsn = getenv('SF_CRM_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=crm_test;charset=utf8mb4';
+$dbu = getenv('SF_CRM_USER') ?: 'sf';
+$dbp = getenv('SF_CRM_PASS') ?: 'sf';
+try {
+    $DB = new PDO($dsn, $dbu, $dbp, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+} catch (Throwable $e) {
+    ok('base crm_test joignable (GRANT ALL ON crm_test.* TO sf, ou SF_CRM_DSN)', false, $e->getMessage());
+    throw new RuntimeException('base crm_test injoignable');
+}
+foreach (['crm_settings', 'crm_stages', 'crm_candidates', 'crm_cd_opportunities', 'crm_documents', 'crm_messages', 'crm_doc_valeurs'] as $t) $DB->exec("DROP TABLE IF EXISTS $t");
+$DB->exec('CREATE TABLE crm_settings (skey VARCHAR(80) PRIMARY KEY, svalue TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+$DB->exec('CREATE TABLE crm_stages (id INT AUTO_INCREMENT PRIMARY KEY, position INT NOT NULL, name VARCHAR(160) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+$DB->exec("CREATE TABLE crm_candidates (id INT UNSIGNED PRIMARY KEY, name VARCHAR(160) NOT NULL, email VARCHAR(190) NULL, phone VARCHAR(60) NOT NULL DEFAULT '',
+    lang VARCHAR(2) NOT NULL DEFAULT 'fr', zone VARCHAR(160) NOT NULL DEFAULT '', opp_id INT UNSIGNED NULL, stage_idx INT UNSIGNED NOT NULL DEFAULT 0,
+    closed TINYINT(1) NOT NULL DEFAULT 0, closure_reason VARCHAR(120) NULL, stage_dates TEXT NULL, suivi_franchise_le DATETIME NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$DB->exec('CREATE TABLE crm_cd_opportunities (id INT UNSIGNED PRIMARY KEY, city VARCHAR(120) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+$DB->exec("CREATE TABLE crm_documents (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255) NOT NULL, prospect VARCHAR(160) NULL, stage_label VARCHAR(160) NULL,
+    status VARCHAR(20) NULL, body MEDIUMTEXT NULL, file_path VARCHAR(255) NULL, mime VARCHAR(100) NULL, source_kind VARCHAR(20) NULL, created_by VARCHAR(160) NULL,
+    piece VARCHAR(40) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$DB->exec("CREATE TABLE crm_messages (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(160) NULL, direction VARCHAR(10) NOT NULL, channel VARCHAR(10) NOT NULL,
+    subject VARCHAR(255) NULL, body TEXT NULL, status VARCHAR(20) NULL, tags VARCHAR(255) NULL, created_by VARCHAR(160) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$DB->exec('CREATE TABLE crm_doc_valeurs (prospect VARCHAR(160) NOT NULL, var_key VARCHAR(80) NOT NULL, valeur TEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+$DB->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_rev', '40')");
+$DB->exec("INSERT INTO crm_stages (position, name) VALUES (0, 'Dossier reçu'), (1, 'DIP'), (2, 'Signature du contract'), (3, 'Formation')");
+$DB->exec("INSERT INTO crm_cd_opportunities (id, city) VALUES (4, 'Tubize')");
+$fiche = $DB->prepare('INSERT INTO crm_candidates (id, name, email, phone, lang, zone, opp_id, stage_idx, closed, stage_dates) VALUES (?,?,?,?,?,?,?,?,?,?)');
+foreach ([
+    [21, 'Anne Valide', 'anne@test.be', '+32 470 00 00 21', 'nl', 'Tubize', 4, 3, 0, '{"1":"2026-11-02 10:00:00","2":"2026-12-10 12:00:00"}'],
+    [22, 'Bruno Date', 'bruno@test.be', '', 'fr', 'Hannut — Place X', null, 2, 0, '{"2":"2026-12-12 09:30:00"}'],
+    [23, 'Chloé Pièce', null, '', 'fr', 'Hannut — rue des Champs', null, 2, 0, null],
+    [24, 'Denis Pas Signé', 'denis@test.be', '', 'fr', 'Dour', null, 2, 0, '{"1":"2026-11-01 10:00:00"}'],
+    [25, 'Émile Arrêté', 'emile@test.be', '', 'fr', 'Dour', null, 3, 1, '{"2":"2026-12-01 10:00:00"}'],
+    [26, 'Homonyme Test', null, '', 'fr', '', null, 3, 0, null],
+    [27, 'Ancien Dossier', null, '', 'en', '', null, 3, 0, null],
+    [28, 'Déjà Refusé', null, '', 'fr', '', null, 3, 0, null],
+    [29, 'Countdown Existant', null, '', 'fr', '', null, 3, 0, null],
+    [30, 'Rattrapé Test', null, '', 'fr', '', null, 3, 0, null],
+    [31, 'Gaëlle Docusign', null, '', 'fr', 'Dour', null, 2, 0, null],
+    [32, 'Hugo Docusign', null, '', 'fr', 'Dour', null, 2, 0, null],
+] as $f) $fiche->execute($f);
+$DB->exec("INSERT INTO crm_documents (name, prospect, piece, created_at) VALUES ('Chloé Pièce DIP - Contrat - DocuSign', 'Chloé Pièce', 'contrat-docusign', '2026-12-14 15:20:00')");
+$rev = fn (): int => (int) $DB->query("SELECT svalue FROM crm_settings WHERE skey = 'state_rev'")->fetchColumn();
+$marque = function (int $id) use ($DB): ?string { $q = $DB->prepare('SELECT suivi_franchise_le FROM crm_candidates WHERE id = ?'); $q->execute([$id]); $v = $q->fetchColumn(); return $v === false ? null : $v; };
+$notes = function (string $nom) use ($DB): array { $q = $DB->prepare("SELECT subject, body, tags, created_by, direction, channel FROM crm_messages WHERE prospect = ? AND tags = 'Suivi franchisé'"); $q->execute([$nom]); return $q->fetchAll(); };
+/** Les passages de relais reçus par le faux cockpit : [candId => [corps décodés…]]. */
+$passages = function (): array {
+    $out = [];
+    foreach (recues() as $r) if (($r['methode'] ?? '') === 'POST' && str_ends_with((string) ($r['uri'] ?? ''), '/integration/dossiers')) {
+        $c = json_decode((string) $r['corps'], true);
+        $out[(int) ($c['candId'] ?? 0)][] = $c + ['_jeton' => $r['jeton']];
+    }
+    return $out;
+};
+$maj_etat = function (array $patch) use ($etat): void { $e = json_decode((string) file_get_contents($etat), true) ?: []; file_put_contents($etat, json_encode(array_replace($e, $patch))); };
+file_put_contents($etat, json_encode(['actif' => true, 'migration' => true]));
+$BASE = $base;
+$JETON = 'jeton-test';
+$REGLAGES = ['crm_public_url' => 'https://crm.test/crm'];
+$USER = ['id' => 3, 'name' => 'Sam Connecté', 'role' => 'consultant'];
+
+$r = sf_passer(21, 'Pierre Test');
+ok('éteint : « eteint », rien ne part', ($r['ok'] ?? null) === false && ($r['erreur'] ?? '') === 'eteint' && $passages() === [] && $marque(21) === null, json_encode($r));
+ok('éteint : sf_rattraper ne fait rien', sf_rattraper() === ['passes' => 0, 'echecs' => 0] && $passages() === []);
+ok('éteint : le passage horaire ne fait rien', sf_rattrapage_passe() === null && !isset($REGLAGES['sf_rattrapage_last']) && $passages() === []);
+
+$REGLAGES['sf_apps_cockpit'] = '1';
+$rev0 = $rev();
+$r = sf_passer(21, 'Pierre Test');
+$p = $passages();
+ok('basculé, signée : ok, id, pin, lien, créé', ($r['ok'] ?? null) === true && $r['id'] === 121 && $r['pin'] === '400021' && $r['lien'] === 'https://crm.test/crm/app/#pin=400021' && $r['cree'] === true, json_encode($r));
+$corps21 = $p[21][0] ?? [];
+$jeton21 = $corps21['_jeton'] ?? null;
+unset($corps21['_jeton']);
+ok('corps reçu par le cockpit : les champs du passage, rien d’autre', $corps21 === ['candId' => 21, 'nom' => 'Anne Valide', 'email' => 'anne@test.be', 'telephone' => '+32 470 00 00 21',
+    'lang' => 'nl', 'oppId' => 4, 'ville' => 'Tubize', 'consultant' => 'Pierre Test', 'signeLe' => '2026-12-10', 'crmUrl' => 'https://crm.test/crm'], json_encode($corps21, JSON_UNESCAPED_UNICODE));
+ok('passage : avec le jeton de service', $jeton21 === 'jeton-test');
+ok('passage : suivi_franchise_le posé', $marque(21) !== null && strtotime((string) $marque(21)) > time() - 120, (string) $marque(21));
+$n = $notes('Anne Valide');
+ok('passage : une note « Passé au Suivi franchisé » au fil, par Pierre Test', count($n) === 1 && $n[0]['subject'] === 'Passé au Suivi franchisé' && $n[0]['created_by'] === 'Pierre Test'
+   && $n[0]['channel'] === 'note' && $n[0]['direction'] === 'sortant', json_encode($n, JSON_UNESCAPED_UNICODE));
+ok('passage : state_rev + 1', $rev() === $rev0 + 1, $rev0 . ' → ' . $rev());
+$le21 = $marque(21);
+sleep(1);
+$r = sf_passer(21, 'Pierre Test');
+ok('rejoué : même id et pin, cree faux', ($r['ok'] ?? null) === true && $r['id'] === 121 && $r['pin'] === '400021' && $r['cree'] === false, json_encode($r));
+ok('rejoué : pas de seconde note, date gardée, state_rev inchangé', count($notes('Anne Valide')) === 1 && $marque(21) === $le21 && $rev() === $rev0 + 1);
+
+$r = sf_passer(22);
+$c22 = $passages()[22][0] ?? [];
+ok('Signature validée sur la fiche (date posée, étape inchangée) : passé', ($r['ok'] ?? null) === true && ($c22['signeLe'] ?? '') === '2026-12-12', json_encode([$r, $c22]));
+ok('sans $par : le compte connecté, la ville du lieu saisi, oppId nul', ($c22['consultant'] ?? '') === 'Sam Connecté' && ($c22['ville'] ?? '') === 'Hannut' && array_key_exists('oppId', $c22) && $c22['oppId'] === null
+   && ($notes('Bruno Date')[0]['created_by'] ?? '') === 'Sam Connecté', json_encode($c22, JSON_UNESCAPED_UNICODE));
+$r = sf_passer(23, 'Pierre Test');
+$c23 = $passages()[23][0] ?? [];
+ok('contrat signé (DocuSign) déposé : passé, signeLe = date de la pièce', ($r['ok'] ?? null) === true && ($c23['signeLe'] ?? '') === '2026-12-14', json_encode([$r, $c23]));
+$r = sf_passer(27, 'Pierre Test');
+$c27 = $passages()[27][0] ?? [];
+ok('dossier d’avant (étape passée, aucune date) : signeLe = aujourd’hui', ($r['ok'] ?? null) === true && ($c27['signeLe'] ?? '') === date('Y-m-d') && ($c27['lang'] ?? '') === 'en', json_encode([$r, $c27]));
+
+$avant = count(recues());
+foreach ([24 => 'pas signée', 25 => 'arrêtée'] as $id => $quoi) {
+    $r = sf_passer($id, 'Pierre Test');
+    ok("fiche $quoi : 409 pas_signe, rien ne part", ($r['ok'] ?? null) === false && ($r['code'] ?? 0) === 409 && ($r['erreur'] ?? '') === 'pas_signe' && ($r['message'] ?? '') !== '' && $marque($id) === null, json_encode($r));
+}
+$r = sf_passer(999, 'Pierre Test');
+ok('fiche inconnue : 404', ($r['ok'] ?? null) === false && ($r['code'] ?? 0) === 404, json_encode($r));
+ok('refus du CRM : aucune requête au cockpit', count(recues()) === $avant);
+
+$maj_etat(['refus' => ['26' => [409, 'homonyme'], '29' => [409, 'countdown_existant']]]);
+$rev1 = $rev();
+$r = sf_passer(26, 'Pierre Test');
+ok('cockpit 409 homonyme : le message en clair', ($r['ok'] ?? null) === false && ($r['code'] ?? 0) === 409 && ($r['erreur'] ?? '') === 'homonyme'
+   && str_starts_with((string) ($r['message'] ?? ''), 'Deux dossiers portent ce nom dans le Suivi franchisé'), json_encode($r, JSON_UNESCAPED_UNICODE));
+ok('homonyme : pas de marque, pas de note, state_rev inchangé', $marque(26) === null && $notes('Homonyme Test') === [] && $rev() === $rev1);
+$r = sf_passer(29, 'Pierre Test');
+ok('cockpit 409 countdown_existant : le message le dit', ($r['erreur'] ?? '') === 'countdown_existant' && str_contains((string) ($r['message'] ?? ''), 'countdown') && $marque(29) === null, json_encode($r, JSON_UNESCAPED_UNICODE));
+$refus = json_decode((string) ($REGLAGES['sf_rattrapage_refus'] ?? ''), true);
+ok('refus 409 gardés dans sf_rattrapage_refus', $refus === ['26' => 'homonyme', '29' => 'countdown_existant'], (string) ($REGLAGES['sf_rattrapage_refus'] ?? ''));
+foreach (['crm_url' => 'adresse', 'inactif' => 'allumé'] as $err => $mot) {
+    $maj_etat(['refus' => ['30' => [409, $err]]]);
+    $r = sf_passer(30, 'Pierre Test');
+    ok("cockpit 409 $err : un message en clair", ($r['erreur'] ?? '') === $err && str_contains((string) ($r['message'] ?? ''), $mot), json_encode($r, JSON_UNESCAPED_UNICODE));
+}
+$maj_etat(['refus' => ['26' => [409, 'homonyme'], '29' => [409, 'countdown_existant']]]);
+$REGLAGES['sf_rattrapage_refus'] = json_encode(['26' => 'homonyme', '29' => 'countdown_existant']);
+$BASE = $mort;
+$r = sf_passer(30, 'Pierre Test');
+ok('cockpit arrêté : « injoignable », pas de marque', ($r['ok'] ?? null) === false && ($r['erreur'] ?? '') === 'injoignable' && ($r['code'] ?? 0) === 502
+   && str_contains((string) ($r['message'] ?? ''), 'ne répond pas') && $marque(30) === null, json_encode($r, JSON_UNESCAPED_UNICODE));
+ok('cockpit arrêté : pas gardé comme refus', !isset(json_decode((string) $REGLAGES['sf_rattrapage_refus'], true)['30']));
+$BASE = $base;
+
+echo "Rattrapage\n";
+$REGLAGES['sf_rattrapage_refus'] = json_encode(['26' => 'homonyme', '28' => 'homonyme', '29' => 'countdown_existant']);
+$avantP = $passages();
+$r = sf_rattraper();
+$apres = $passages();
+$nouveaux = array_keys(array_filter($apres, fn ($l, $k) => count($l) > count($avantP[$k] ?? []), ARRAY_FILTER_USE_BOTH));
+sort($nouveaux);
+ok('rattrapage : la fiche signée passe, les refus 409 et les non signées sont laissés', $r === ['passes' => 1, 'echecs' => 0] && $nouveaux === [30], json_encode([$r, $nouveaux]));
+ok('rattrapage : 30 marqué, 26 / 28 / 29 pas demandés', $marque(30) !== null && $marque(28) === null && !isset($apres[28]) && count($apres[26] ?? []) === count($avantP[26] ?? []), json_encode(array_keys($apres)));
+for ($i = 40; $i < 52; $i++) $DB->exec("INSERT INTO crm_candidates (id, name, stage_idx) VALUES ($i, 'Lot $i', 3)");
+$maj_etat(['refusTous' => [503, 'occupe']]);
+$avantN = count(recues());
+$r = sf_rattraper();
+ok('rattrapage : 10 au plus par passage ; un 503 compte en échec', $r === ['passes' => 0, 'echecs' => 10] && count(recues()) - $avantN === 10, json_encode($r));
+ok('rattrapage : un 503 n’est pas gardé comme refus (retenté au passage suivant)', array_keys(json_decode((string) $REGLAGES['sf_rattrapage_refus'], true)) === [26, 28, 29], (string) $REGLAGES['sf_rattrapage_refus']);
+$maj_etat(['refusTous' => null, 'refus' => []]);
+
+$REGLAGES['sf_rattrapage_last'] = date('Y-m-d H:i:s', time() - 600);
+$avantN = count(recues());
+ok('passage horaire : moins d’une heure après le dernier, rien', sf_rattrapage_passe() === null && count(recues()) === $avantN);
+$REGLAGES['sf_rattrapage_last'] = date('Y-m-d H:i:s', time() - 3700);
+$r = sf_rattrapage_passe();
+ok('passage horaire : une heure après, le rattrapage tourne et se date', is_array($r) && $r['passes'] === 10 && strtotime((string) $REGLAGES['sf_rattrapage_last']) > time() - 60, json_encode($r));
+
+$r = sf_passer(26, 'Pierre Test');
+ok('bouton : un refus 409 se retente à la main ; réussi, la fiche sort des refus', ($r['ok'] ?? null) === true && $marque(26) !== null && !isset(json_decode((string) $REGLAGES['sf_rattrapage_refus'], true)['26']), (string) $REGLAGES['sf_rattrapage_refus']);
+
+echo "Contrat signé (DocuSign) déposé\n";
+$uploads = __DIR__ . '/../../uploads';
+$uploadsAvant = [is_dir($uploads), is_dir("$uploads/documents")];
+foreach (['legal_schema_v' => '4', 'legal_docs_2026_10' => 'x', 'legal_contrat_2026_10' => 'x', 'legal_serie_2026_11' => 'x', 'legal_serie_17_20_2026_11' => 'x',
+          'legal_serie_19_2026_12' => 'x', 'legal_serie_20_2026_12' => 'x', 'legal_annexe5_2026_11' => 'x', 'legal_krs_2026_11' => 'x'] as $k => $v) $REGLAGES[$k] = $v;
+/** Dépose un contrat signé (un seul morceau) au nom de $nom, comme l'écran (legal_piece_deposer). */
+$deposer = function (string $nom) use ($dossier): array {
+    $f = "$dossier/contrat.pdf";
+    file_put_contents($f, "%PDF-1.4\n% contrat\n%%EOF\n");
+    $_POST = ['prospect' => $nom, 'piece' => 'contrat-docusign', 'id' => bin2hex(random_bytes(16)), 'n' => '0', 'total' => '1', 'taille' => (string) filesize($f)];
+    $_FILES = ['morceau' => ['tmp_name' => $f, 'error' => UPLOAD_ERR_OK]];
+    return legal_piece_deposer('Pierre Test');
+};
+$REGLAGES['sf_apps_cockpit'] = '0';
+$avantN = count(recues());
+$r = $deposer('Gaëlle Docusign');
+ok('éteint : le dépôt réussit, rien ne part au cockpit', ($r['ok'] ?? null) === true && !isset($r['suivi']) && count(recues()) === $avantN && $marque(31) === null, json_encode($r));
+$REGLAGES['sf_apps_cockpit'] = '1';
+$r = $deposer('Gaëlle Docusign');
+$c31 = end($passages()[31]) ?: [];
+ok('basculé : le dépôt passe le dossier au Suivi franchisé', ($r['ok'] ?? null) === true && ($r['suivi']['ok'] ?? null) === true && $marque(31) !== null
+   && ($c31['consultant'] ?? '') === 'Pierre Test' && ($c31['signeLe'] ?? '') === date('Y-m-d'), json_encode([$r, $c31]));
+$BASE = $mort;
+$r = $deposer('Hugo Docusign');
+ok('basculé, cockpit arrêté : le dépôt réussit quand même, dossier pas marqué', ($r['ok'] ?? null) === true && ($r['suivi']['ok'] ?? null) === false && $marque(32) === null, json_encode($r));
+$BASE = $base;
+$q = $DB->query("SELECT COUNT(*) FROM crm_documents WHERE piece = 'contrat-docusign' AND prospect IN ('Gaëlle Docusign', 'Hugo Docusign')");
+ok('les trois pièces sont enregistrées', (int) $q->fetchColumn() === 3);
+$_POST = []; $_FILES = [];
+
+echo "Route POST /suivi-franchise/passer\n";
+$reglages2 = "$dossier/reglages2.json";
+file_put_contents($reglages2, json_encode(['cockpit_api' => "$base/api/cockpit", 'crm_public_url' => 'https://crm.test/crm', 'sf_apps_cockpit' => '1']));
+$pe2 = port_libre();
+$crm2 = lancer($pe2, __DIR__ . '/fixtures/crm-suivi-entree.php', ['SF_FAUX_JETON' => 'jeton-test', 'SF_FAUX_REGLAGES' => $reglages2, 'SF_FAUX_AUDIT' => $audit,
+    'SF_FAUX_DSN' => $dsn, 'SF_FAUX_DB_USER' => $dbu, 'SF_FAUX_DB_PASS' => $dbp]);
+$api2 = "http://127.0.0.1:$pe2/crm/api";
+[$c, $j] = http('POST', "$api2/suivi-franchise/passer", ['X-Test-Nom: Lucie Route'], ['cand' => 32]);
+$c32 = end($passages()[32]) ?: [];
+ok('route : 200 et le dossier passé, au nom du compte connecté', $c === 200 && ($j['ok'] ?? null) === true && ($j['id'] ?? 0) === 132 && ($c32['consultant'] ?? '') === 'Lucie Route' && $marque(32) !== null, "$c " . json_encode($j));
+[$c, $j] = http('POST', "$api2/suivi-franchise/passer", [], ['cand' => 24]);
+ok('route : fiche pas signée → 409 pas_signe', $c === 409 && ($j['erreur'] ?? '') === 'pas_signe', "$c " . json_encode($j));
+[$c, $j] = http('POST', "$api2/suivi-franchise/passer", [], ['cand' => 'x']);
+ok('route : cand illisible → 422', $c === 422, "$c " . json_encode($j));
+file_put_contents($reglages2, json_encode(['cockpit_api' => "$base/api/cockpit", 'sf_apps_cockpit' => '0']));
+$avantN = count(recues());
+[$c, $j] = http('POST', "$api2/suivi-franchise/passer", [], ['cand' => 21]);
+ok('route éteinte : 409 « eteint », aucune requête', $c === 409 && ($j['erreur'] ?? '') === 'eteint' && count(recues()) === $avantN, "$c " . json_encode($j));
+arreter($crm2);
+$jl = (string) @file_get_contents("$dossier/journal-crm.log");
+ok('journal : « POST dossiers → 200 », sans nom ni e-mail', str_contains($jl, 'crm sf-cockpit: POST dossiers → 200') && !str_contains($jl, 'Anne') && !str_contains($jl, '@test.be'), $jl);
+foreach ($DB->query("SELECT file_path FROM crm_documents WHERE piece = 'contrat-docusign' AND file_path LIKE '/crm/uploads/documents/%'")->fetchAll(PDO::FETCH_COLUMN) as $p) {
+    @unlink("$uploads/documents/" . basename((string) $p));
+}
+if (!$uploadsAvant[1]) @rmdir("$uploads/documents");   // créés par ce test seulement
+if (!$uploadsAvant[0]) @rmdir($uploads);
 } finally {
     arreter($cockpit);
     array_map('unlink', glob("$dossier/*") ?: []);
