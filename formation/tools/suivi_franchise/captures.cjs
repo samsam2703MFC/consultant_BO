@@ -202,6 +202,12 @@ async function main() {
         if (h === '#dossier?id={Nora Nouvelle}' && !(await page.locator('#sf-d-premier:not([hidden]) [data-a="premier"]').count())) {
           fautes.push(`${h} : la carte « Premier e-mail du suivi » ne s’affiche pas`);
         }
+        if (h === '#dossier?id={Nora Nouvelle}' && await page.locator('#sf-d-etape [data-a="valider"].btn--primary').count()) {
+          fautes.push(`${h} : « Valider l’étape » reste bordeaux à côté de la carte du premier e-mail`);
+        }
+        if (h === '#dossier?id={Camille Banc}' && !(await page.locator('#sf-d-etape [data-a="valider"].btn--primary').count())) {
+          fautes.push(`${h} : « Valider l’étape » n’est pas bordeaux sans la carte du premier e-mail`);
+        }
         if (/[?&]premier=1/.test(h)) {
           await page.waitForSelector('.modal .sf-ap', { timeout: 5000 }).catch(() => fautes.push(`${h} : l’aperçu du premier e-mail ne s’ouvre pas`));
           await page.waitForTimeout(300);

@@ -200,7 +200,8 @@
       html += '<div class="sf-d-sec sf-d-pied">'
         + (c.blocage ? `<div class="sf-d-raison">${esc(c.blocage)}</div>` : '')
         + `<button type="button" class="btn" data-a="precedente"${c.i === 0 ? ' disabled title="Le dossier est à la première étape."' : ''}>↩ Étape précédente</button><span class="sf-d-esp"></span>`
-        + `<button type="button" class="btn btn--primary" data-a="valider"${c.blocage ? ` disabled title="${esc(c.blocage)}"` : ''}>Valider l’étape</button>`
+        // Tant que la carte du premier e-mail est affichée, « Aperçu et envoi » est la seule action bordeaux.
+        + `<button type="button" class="btn${v.premierMail && v.premierMail.aEnvoyer ? '' : ' btn--primary'}" data-a="valider"${c.blocage ? ` disabled title="${esc(c.blocage)}"` : ''}>Valider l’étape</button>`
         + '<button type="button" class="btn" data-a="arreter">Arrêter</button></div>';
     }
     return html;
