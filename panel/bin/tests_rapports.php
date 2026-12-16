@@ -199,6 +199,29 @@ verifie('en base64 dans du JSON', rptCsvDe(200, json_encode(['data' => base64_en
 verifie('un PDF n’est pas un CSV', rptCsvDe(200, '%PDF-1.4 ...', 'application/pdf') === null && rptCsvDe(200, json_encode(['data' => base64_encode('%PDF-1.4')]), 'application/json') === null);
 verifie('une page HTML ou une erreur : non', rptCsvDe(200, '<html>login</html>', 'text/html') === null && rptCsvDe(404, 'a;b', 'text/csv') === null && rptCsvDe(200, '', 'text/csv') === null);
 
+echo "Le CSV des ventes du mois : le signe des différés (16/12/2026)\n";
+// Montants FICTIFS, les colonnes du fichier de TF Buddy. Le 02 : carte 300 + espèces 50 + différés 120 = 470.
+$tete = "\u{FEFF}ticket_date;total_vat_6_perc_gross;total_vat_21_perc_gross;total_invoice_gross;total_gross;total_deferral_gross;total_card_gross;total_webshop_gross;total_sodexo_gross;total_monizze_gross;total_payonic_gross;total_sumup_gross;total_cash_gross;total_bank_transfer_gross";
+$bloc = "\r\n\r\n\"MONTHLY SUMMARY\"\r\ntotal_gross;1020,50\r\ntotal_deferral_gross;-5,00\r\n";
+$mc = $tete . "\r\n2026-11-01;400,00;0,00;0,00;400,00;0,00;350,00;0,00;0,00;0,00;0,00;0,00;50,00;0,00"
+    . "\r\n2026-11-02;465,00;5,00;120,00;470,00;-120,00;300,00;0,00;0,00;0,00;0,00;0,00;50,00;0,00"
+    . "\r\n2026-11-03;150,50;0,00;0,00;150,50;-30,25;100,00;0,00;0,00;0,00;0,00;0,00;10,25;0,00" . $bloc;
+$mcs = rptCsvMoisSigne($mc);
+$lg = explode("\r\n", $mcs);
+verifie('le jour qui retombe sur son total : différés en positif', $lg[2] === '2026-11-02;465,00;5,00;120,00;470,00;120,00;300,00;0,00;0,00;0,00;0,00;0,00;50,00;0,00');
+verifie('un jour sans différés : inchangé', $lg[1] === '2026-11-01;400,00;0,00;0,00;400,00;0,00;350,00;0,00;0,00;0,00;0,00;0,00;50,00;0,00');
+verifie('un jour qui ne retomberait pas sur son total : tel quel', $lg[3] === '2026-11-03;150,50;0,00;0,00;150,50;-30,25;100,00;0,00;0,00;0,00;0,00;0,00;10,25;0,00');
+verifie('l’en-tête (BOM compris), les fins de ligne et le bloc du mois : identiques', str_starts_with($mcs, $tete . "\r\n") && str_ends_with($mcs, $bloc) && strlen($mcs) === strlen($mc) - 1);
+verifie('TF Buddy corrigé : rien ne change', rptCsvMoisSigne($mcs) === $mcs);
+verifie('un autre fichier (pas de colonne des différés) : tel quel', rptCsvMoisSigne("a;b\r\n1;-2\r\n") === "a;b\r\n1;-2\r\n");
+verifie('les fins de ligne \\n seules aussi', rptCsvMoisSigne(str_replace("\r\n", "\n", $mc)) === str_replace("\r\n", "\n", $mcs));
+verifie('un montant illisible : la ligne telle quelle', rptCsvMoisSigne($tete . "\n2026-11-02;465,00;5,00;120,00;470,00;-120,00;x;0,00;0,00;0,00;0,00;0,00;50,00;0,00\n") === $tete . "\n2026-11-02;465,00;5,00;120,00;470,00;-120,00;x;0,00;0,00;0,00;0,00;0,00;50,00;0,00\n");
+$srcRap = (string) file_get_contents(__DIR__ . '/../src/rapports_tfb.php');
+verifie('le document mois-csv passe par la correction, et lui seul', substr_count($srcRap, 'rptCsvMoisSigne($csv)') === 1 && str_contains($srcRap, "if (\$type === 'mois-csv') { \$csv = rptCsvMoisSigne(\$csv); }"));
+$jsRap = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');
+verifie('l’onglet Mois n’a plus d’« ancien format » (le Jour le garde)', !str_contains($jsRap, "'mois-pdf-ancien'") && str_contains($jsRap, "'jour-pdf-ancien'"));
+verifie('mois-pdf-ancien reste servi (un onglet pas rechargé)', str_starts_with($f('mois-pdf-ancien', ['mois' => '2026-11'])[0], '/shops/3/reports/sales/monthly?month_year='));
+
 echo "Les valeurs, le CSV et le document des objectifs\n";
 $nb = "\u{00A0}";   // l'espace insécable des documents (05/12/2026, audit complet, part 4, D2)
 verifie('montant : 2 décimales sous 1000 €', rptVal(11.5, 'amount') === '11,50 €' && rptVal(61213.0, 'amount') === '61' . $nb . '213 €');

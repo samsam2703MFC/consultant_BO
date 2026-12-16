@@ -35,10 +35,21 @@ mois de TF Buddy (Les chiffres › Rapports › Mois) a été relu colonne par c
 
 ## Ce que le code fera, une fois validé
 
-- `rptCsvDe` (`panel/src/rapports_tfb.php`), pour `mois-csv` seulement : sur chaque ligne de jour dont
+- Une fonction de `panel/src/rapports_tfb.php`, pour `mois-csv` seulement : sur chaque ligne de jour dont
   `total_deferral_gross` est négatif, le signe est inversé **si et seulement si** paiements + différés retombent alors sur
   `total_gross` au centime ; sinon la ligne part telle quelle. Le bloc `MONTHLY SUMMARY` ne change pas. Le jour où TF Buddy
   corrige son fichier, rien ne change plus.
 - `rapports.js` : le lien `mois-pdf-ancien` retiré de l'onglet Mois, la phrase changée. Le type reste servi par le
   serveur pour un onglet pas rechargé. L'onglet Jour garde son « ancien format ».
 - Un test dans `php panel/bin/tests_rapports.php`.
+
+## Code (16/12/2026, Sam : « ok code-le »)
+
+- `rptCsvMoisSigne` (`panel/src/rapports_tfb.php`), appelé pour `mois-csv` seulement. Essayé sur le vrai fichier d'un
+  mois (hors dépôt) : les 21 jours aux différés négatifs passent en positif, chacun retombe sur son total, la somme des
+  jours égale le total du bloc du mois, le bloc et l'en-tête (BOM compris) sont identiques à l'octet, un second passage
+  ne change rien.
+- `rapports.js` : le lien `mois-pdf-ancien` retiré, la phrase changée. `code-mois.png` (`capturer.cjs code`) est
+  identique au pixel près à `apres-mois.png`.
+- Tests : `php panel/bin/tests_rapports.php` (le jour corrigé, le jour qui ne retombe pas, l'en-tête et le bloc, un
+  fichier déjà juste, un montant illisible, `mois-pdf-ancien` toujours servi).
