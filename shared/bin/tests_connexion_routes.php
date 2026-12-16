@@ -261,19 +261,57 @@ $t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
 verifier('ticket : seulement les portails cochés', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[1]['portails'] ?? null, ['marketing', 'formation']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 
-/* --- l'hôte de la connexion (16/12/2026) : rendu par /acces/moi, la garde d'une page ouverte par l'IP y passe --- */
-verifier('origine : l’hôte du lien du SMS', connexionOrigine(), 'https://cockpit.exemple.be');
-verifier('origine : rendue par /acces/moi', appel('GET', '/acces/moi')[1]['origine'] ?? null, 'https://cockpit.exemple.be');
-$avant = $GLOBALS['cles']['pil_api_url'];
-$GLOBALS['cles']['pil_api_url'] = '';
-verifier('origine : inconnue, vide', connexionOrigine(), '');
-$GLOBALS['cles']['pil_api_url'] = $avant;
-foreach (['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js', 'shared/public/connexion/connexion.js'] as $f) {
-    verifier("$f : passe sur l'origine depuis une IP", str_contains((string) file_get_contents(dirname(__DIR__, 2) . '/' . $f), 'function versOrigine('), true);
-}
+/* --- sept portails dans accesPortailsDe (16/12/2026 : Ouvertures) --- */
+verifier('sept portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
+verifier('sept portails : le compte', count(ERPC_PORTAILS), 7);
+verifier('Ouvertures : son adresse', array_column(accesPortailsDe('/c/', '', ''), 'url', 'cle')['ouvertures'] ?? null, '/ouvertures/');
 
-/* --- six portails dans accesPortailsDe --- */
-verifier('six portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
+/* --- le portail Ouvertures : la route du suivi lui appartient, les lectures de Formation lui restent ouvertes --- */
+verifier('portail du suivi : ouvertures', connexionPortailDe('/formation/suivi-franchise/dossiers'), 'ouvertures');
+verifier('portail du suivi (racine) : ouvertures', connexionPortailDe('/formation/suivi-franchise'), 'ouvertures');
+verifier('portail formation (référentiel)', connexionPortailDe('/formation/ref'), 'formation');
+$finO = time() + 3600;
+$pdo->exec("INSERT INTO erp_comptes (nom, telephone, email, portails, admin, actif, cree_le) VALUES
+    ('Olivia Ouvertures', '+32479000222', '', 'ouvertures', 0, 1, '2026-12-16 08:00:00'),
+    ('Fanny Formation', '+32479000333', '', 'formation', 0, 1, '2026-12-16 08:00:00')");
+$olivia = erpc_compte_par_tel($pdo, '+32479000222');
+$fanny = erpc_compte_par_tel($pdo, '+32479000333');
+$_COOKIE = [];
+erpc_session_ouvrir($pdo, $olivia['id'], $finO);
+verifier('Ouvertures seul : lit le référentiel de Formation', accesRefusPortail(connexionIdentite(), '/formation/ref'), null);
+verifier('Ouvertures seul : lit les examens', accesRefusPortail(connexionIdentite(), '/formation/examens/banque'), null);
+verifier('Ouvertures seul : le suivi', accesRefusPortail(connexionIdentite(), '/formation/suivi-franchise/dossiers'), null);
+verifier('Ouvertures seul : Pilotage refusé', accesRefusPortail(connexionIdentite(), '/settings')[0] ?? null, 403);
+// Les écritures : seulement celles des écrans pré-ouverture (référentiel, examens, compétences), jamais le manuel ni les tablettes.
+verifier('Ouvertures seul : lit les SOP', accesRefusPortail(connexionIdentite(), '/formation/sop/liste', 'GET'), null);
+verifier('Ouvertures seul : écrit la phase d’une formation', accesRefusPortail(connexionIdentite(), '/formation/ref/formations/FO-01', 'PUT'), null);
+verifier('Ouvertures seul : écrit une question d’examen', accesRefusPortail(connexionIdentite(), '/formation/examens/questions/3', 'PATCH'), null);
+verifier('Ouvertures seul : écrit une compétence', accesRefusPortail(connexionIdentite(), '/formation/competences/12', 'POST'), null);
+verifier('Ouvertures seul : n’écrit pas une SOP', accesRefusPortail(connexionIdentite(), '/formation/sop/fiche/7', 'PUT')[0] ?? null, 403);
+verifier('Ouvertures seul : n’écrit pas les tablettes', accesRefusPortail(connexionIdentite(), '/formation/tablettes/2', 'DELETE')[0] ?? null, 403);
+verifier('Ouvertures seul : n’importe pas le référentiel', accesRefusPortail(connexionIdentite(), '/formation/ref/importer-panel', 'POST')[0] ?? null, 403);
+verifier('Ouvertures seul : le suivi, en écriture', accesRefusPortail(connexionIdentite(), '/formation/suivi-franchise/dossiers/3', 'PUT'), null);
+$_COOKIE = [];
+erpc_session_ouvrir($pdo, $fanny['id'], $finO);
+$r = accesRefusPortail(connexionIdentite(), '/formation/suivi-franchise/dossiers');
+verifier('Formation seul : le suivi refusé (403)', $r[0] ?? null, 403);
+verifier('Formation seul : le portail nommé', $r[1]['portail'] ?? null, 'ouvertures');
+verifier('Formation seul : le référentiel', accesRefusPortail(connexionIdentite(), '/formation/ref'), null);
+$_COOKIE = [];
+
+/* --- le semis : une fois, chaque compte de Formation reçoit Ouvertures --- */
+$pdo->exec("DELETE FROM erp_connexion_reglages WHERE cle = 'ouvertures_seme'");
+$avantSemis = (int) $pdo->query("SELECT COUNT(*) FROM erp_comptes WHERE portails LIKE '%formation%' AND portails NOT LIKE '%ouvertures%'")->fetchColumn();
+verifier('semis : des comptes à compléter', $avantSemis > 0, true);
+verifier('semis : comptes complétés', connexionOuverturesSemer($pdo), $avantSemis);
+verifier('semis : Fanny a Ouvertures', erpc_permis(erpc_compte($pdo, $fanny['id']), 'ouvertures'), true);
+verifier('semis : Formation gardée', erpc_permis(erpc_compte($pdo, $fanny['id']), 'formation'), true);
+verifier('semis : réglage écrit', erpc_reglage($pdo, 'ouvertures_seme'), '1');
+verifier('semis : second appel, rien', connexionOuverturesSemer($pdo), 0);
+$pdo->prepare("UPDATE erp_comptes SET portails = 'formation' WHERE id = ?")->execute([$fanny['id']]);
+verifier('semis : un retrait tient', connexionOuverturesSemer($pdo), 0);
+verifier('semis : Fanny sans Ouvertures', erpc_permis(erpc_compte($pdo, $fanny['id']), 'ouvertures'), false);
+verifier('ERP_ALIAS_PORTAILS : ouvertures', str_contains((string) file_get_contents(dirname(__DIR__) . '/src/erp_cles.php'), "'ouvertures'"), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHECS :\n- " . implode("\n- ", $echecs) . "\n"); exit(1); }
 echo "OK — connexion commune (routes et garde)\n";

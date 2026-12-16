@@ -172,14 +172,26 @@ function PrintPage() {
 
 /**
  * Sur mon imprimante (livret A4) : chaque feuille A4 paysage porte deux pages A5, recto et verso, dans l'ordre d'un
- * livret piqué : imprimé recto verso (bord court), plié au milieu, les pages se suivent. Un nombre de pages qui n'est
- * pas un multiple de 4 est complété de pages blanches à la fin, avant la dernière.
+ * livret piqué : imprimé recto verso (bord court), plié au milieu, les pages se suivent. Un livret se fait par 4 pages :
+ * à 10 ou 14 pages, il n'est pas imprimé (16/12/2026, Sam : « cannot have white blank in the printing » ; il était
+ * complété de 2 pages blanches avant la dernière). La page le dit à la place des feuilles.
  */
+function bookletBlank(pageCount: number): number {
+  return (4 - (pageCount % 4)) % 4
+}
+
 function Booklet({ doc }: { doc: CatalogueDocument }) {
-  const pages: Array<number | null> = doc.pages.map((_, i) => i)
-  while (pages.length % 4 !== 0) pages.splice(pages.length - 1, 0, null)
+  const count = doc.pages.length
+  if (bookletBlank(count)) {
+    return (
+      <p className="cat-print__msg">
+        {`Un livret plié se fait par 4 pages : à ${count} pages, ${bookletBlank(count)} pages resteraient blanches. Passez à ${count - 2} pages, ou imprimez chez un imprimeur.`}
+      </p>
+    )
+  }
+  const pages: number[] = doc.pages.map((_, i) => i)
   const n = pages.length
-  const faces: Array<[number | null, number | null]> = []
+  const faces: Array<[number, number]> = []
   for (let i = 0; i < n / 4; i++) {
     faces.push([pages[n - 1 - 2 * i], pages[2 * i]])
     faces.push([pages[2 * i + 1], pages[n - 2 - 2 * i]])
@@ -198,13 +210,11 @@ function Booklet({ doc }: { doc: CatalogueDocument }) {
         <div key={f} className="cat-livret">
           {face.map((index, side) => (
             <div key={side} className="cat-livret__half">
-              {index !== null ? (
-                <div className="cat-sheet" style={{ width: `${a5.w}mm`, height: `${a5.h}mm` }}>
-                  <div className="cat-sheet__face" style={{ left: '-3mm', top: '-3mm' }}>
-                    <CataloguePage doc={doc} index={index} />
-                  </div>
+              <div className="cat-sheet" style={{ width: `${a5.w}mm`, height: `${a5.h}mm` }}>
+                <div className="cat-sheet__face" style={{ left: '-3mm', top: '-3mm' }}>
+                  <CataloguePage doc={doc} index={index} />
                 </div>
-              ) : null}
+              </div>
             </div>
           ))}
         </div>

@@ -256,8 +256,35 @@
     }
     var ecran = TITRES[parts[0]] ? parts[0] : (S.tablette ? 'rfclasseur' : (PORTAIL ? PORTAIL.defaut : 'tableau'));
     S.route = { ecran: ecran, a: parts.slice(1) };
+    autrePortail();
+  }
+
+  /**
+   * Deux portails, les mêmes fichiers (16/12/2026) : /formation/ et /ouvertures/formation/. Un écran qui appartient à
+   * l'autre (un ancien favori, un lien d'une fiche) s'ouvre à l'adresse de l'autre, même #/… (ouvertures.js dit qui).
+   * Ni la tablette ni une page incorporée ne changent de portail.
+   */
+  function autrePortail() {
+    var O = window.FormationOuvertures;
+    if (!O || !PORTAIL || !PORTAIL.mode || S.tablette || EMBED) return;
+    var vers = O.portailDeRoute(S.route.ecran, S.route.a, PORTAIL.mode);
+    if (vers === PORTAIL.mode) return;
+    var p = location.pathname;
+    var chemin = vers === 'ouvertures'
+      ? p.replace(/\/formation\//, '/ouvertures/formation/')
+      : p.replace(/\/ouvertures\/formation\//, '/formation/');
+    if (chemin !== p) location.replace(chemin + location.search + location.hash);
   }
   function arg(i) { var v = S.route.a[i]; return v != null && /^\d+$/.test(v) ? +v : null; }
+
+  function sousAllumee(it) {
+    if (it[3].indexOf('/') < 0) return S.route.ecran === it[0] && (S.route.a[0] || 'journee') === it[3];
+    var n = it[3].split('/').length;
+    return (S.route.ecran === it[0] && S.route.a.slice(0, n).join('/') === it[3]) || it[2].indexOf(S.route.ecran) >= 0;
+  }
+  function soeurAllumee(it) {
+    return PORTAIL.rail.some(function (g) { return g[1].some(function (x) { return x !== it && x[0] === it[0] && x[3] && sousAllumee(x); }); });
+  }
 
   /** Le rail du portail : groupes, entrées numérotées dans l'ordre de lecture, entrée allumée sur ses écrans voisins. */
   function groupesPortail() {
@@ -265,10 +292,12 @@
       return '<div class="sidebar__group"><div class="sidebar__group-label">' + esc(g[0]) + '</div>' +
         g[1].map(function (it, i) {
           // it[3] : une sous-adresse (#/operationnel/ouverture) ; l'entrée s'allume sur elle seule (sans sous-adresse : la journée).
+          // Une sous-adresse de plusieurs parties (« pre/demarches », 16/12/2026) se compare au début de l'adresse ; l'entrée
+          // du même écran sans sous-adresse ne s'allume pas quand une entrée sœur avec sous-adresse est allumée.
           // Une entrée « ext:… » (19/11/2026) : une page à part du module (le catalogue des manuels), lien direct, jamais allumée.
           var ext = it[0].indexOf('ext:') === 0;
           var cible = ext ? it[0].slice(4) : it[0] + (it[3] ? '/' + it[3] : '');
-          var on = !ext && (it[3] ? S.route.ecran === it[0] && (S.route.a[0] || 'journee') === it[3] : (S.route.ecran === it[0] || it[2].indexOf(S.route.ecran) >= 0));
+          var on = !ext && (it[3] ? sousAllumee(it) : (S.route.ecran === it[0] || it[2].indexOf(S.route.ecran) >= 0) && !soeurAllumee(it));
           var signe = g[2] ? '<span class="sidebar__num" aria-hidden="true">' + (i + 1) + '</span>' : icone(ICONES[cible] || ICONES[it[0]] || ICONES.manuel);
           return '<a href="' + (ext ? cible : '#/' + cible) + '" class="sidebar__item' + (g[2] ? ' sidebar__item--num' : '') + (on ? ' is-active' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + signe + esc(it[1]) + '</a>';
         }).join('') + '</div>';
@@ -284,9 +313,9 @@
         }).join('') + '</div>';
     }).join('');
     return '<nav class="sidebar" aria-label="Navigation principale">' +
-      '<div class="sidebar__head"><img src="img/logo.png" alt="L\'Atelier By" class="sidebar__logo" /><div class="sidebar__kicker">' + (PORTAIL ? 'Portail de formation' : 'Module Formation') + '</div></div>' +
+      '<div class="sidebar__head"><img src="img/logo.png" alt="L\'Atelier By" class="sidebar__logo" /><div class="sidebar__kicker">' + (!PORTAIL ? 'Module Formation' : PORTAIL.mode === 'ouvertures' ? 'Portail des ouvertures' : 'Portail de formation') + '</div></div>' +
       // Le sélecteur des portails (12/12/2026, portails.js) à la place de « Retour au cockpit » ; sans lui, le retour reste.
-      (window.Portails ? window.Portails.html('formation') :
+      (window.Portails ? window.Portails.html(PORTAIL && PORTAIL.mode === 'ouvertures' ? 'ouvertures' : 'formation') :
         '<div class="sidebar__back"><a href="' + COCKPIT + '">' + icone('M19 12H5M12 19l-7-7 7-7') + 'Retour au cockpit</a></div>') +
       '<div class="sidebar__groups">' + groupes + '</div></nav>';
   }
@@ -1956,7 +1985,7 @@
     else v = ECRANS[e]();
     root.innerHTML = coquille(v);
     garderEmbed(root);
-    document.title = v.titre + ' — Formation · L\'Atelier by';
+    document.title = v.titre + ' — ' + (PORTAIL && PORTAIL.mode === 'ouvertures' ? 'Ouvertures' : 'Formation') + ' · L\'Atelier by';
 
     var corps = document.getElementById('corps');
     if (corps && defil) corps.scrollTop = defil;

@@ -23,7 +23,7 @@ declare(strict_types=1);
  * forcément le même fuseau PHP ; les dates lisibles (cree_le, derniere_connexion…) restent des DATETIME.
  */
 
-const ERPC_PORTAILS = ['marketing', 'recrutement', 'formation', 'pilotage', 'agents', 'commercial'];
+const ERPC_PORTAILS = ['marketing', 'recrutement', 'formation', 'ouvertures', 'pilotage', 'agents', 'commercial'];
 const ERPC_COOKIE = 'erp_s';
 const ERPC_SESSION = 86400;   // 24 h
 const ERPC_TICKET = 60;       // 1 min

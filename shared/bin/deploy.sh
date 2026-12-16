@@ -429,6 +429,18 @@ RedirectMatch 301 ^${ALIAS_PATH}/formation-candidats(/.*)?\$ /formation-candidat
 AliasMatch ^/formation-candidats/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 Alias /formation-candidats/assets/ ${TARGET_DIR}/public/assets/
 Alias /formation-candidats/ ${TARGET_DIR}/public/formation-candidats/
+# Le portail Ouvertures à la racine (16/12/2026, Sam : « un portail à part pour ne pas mélanger la formation pré-ouverture
+# et la formation SOP ») : la page (public/ouvertures : le noyau et les écrans du Suivi franchisé), et l'application de
+# Formation servie une seconde fois sous /ouvertures/formation/ (les mêmes fichiers, en mode « ouvertures »), chacune avec
+# l'API à côté d'elle. /suivi-franchise/ et /formation-candidats/ y renvoient (leur page) ; leurs applications et leur API
+# ne bougent pas. Ouvert sous le site du cockpit, il revient ici. API, puis assets, puis /ouvertures/formation/, puis page.
+RedirectMatch 301 ^/ouvertures\$ /ouvertures/
+RedirectMatch 301 ^${ALIAS_PATH}/ouvertures(/.*)?\$ /ouvertures\$1
+AliasMatch ^/ouvertures/formation/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+AliasMatch ^/ouvertures/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+Alias /ouvertures/assets/ ${TARGET_DIR}/public/assets/
+Alias /ouvertures/formation/ ${TARGET_DIR}/public/formation/
+Alias /ouvertures/ ${TARGET_DIR}/public/ouvertures/
 # La page du Franchisé Master (03/12/2026, consultant/src/masters.php) : /masterzone/, ouverte par le lien personnel
 # que le siège lui donne (sans mot de passe, comme audit/). Son API juste à côté (le même contrôleur), les fichiers
 # communs du cockpit (assets/ : la carte, le style, le design system) à côté d'elle, avant « Alias /masterzone/ ».
@@ -1162,6 +1174,11 @@ sf_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1
 log "Suivi franchisé : /suivi-franchise/ → HTTP ${sf_page} (200 attendu)."
 [[ "$sf_page" == "200" ]] || warn "Suivi franchisé : la page /suivi-franchise/ ne répond pas 200 — alias Apache à vérifier."
 # La Formation des candidats à la racine (12/12/2026) : la page, et le noyau du Suivi franchisé qu'elle charge à côté.
+# Le portail Ouvertures (16/12/2026) : sa page et l'application de Formation sous lui.
+ou_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/ouvertures/" 2>/dev/null || echo 000)
+ou_fo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/ouvertures/formation/ouvertures.js" 2>/dev/null || echo 000)
+log "Ouvertures : /ouvertures/ → HTTP ${ou_page} ; /ouvertures/formation/ouvertures.js → HTTP ${ou_fo} (200 attendus)."
+[[ "$ou_page" == "200" && "$ou_fo" == "200" ]] || warn "Ouvertures : /ouvertures/ ou /ouvertures/formation/ ne répond pas 200 — alias Apache à vérifier."
 fc_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/formation-candidats/" 2>/dev/null || echo 000)
 fc_noyau=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/suivi-franchise/sf.js" 2>/dev/null || echo 000)
 log "Formation des candidats : /formation-candidats/ → HTTP ${fc_page} ; son noyau /suivi-franchise/sf.js → HTTP ${fc_noyau} (200 attendus)."

@@ -5,7 +5,11 @@
  * Aucune adresse écrite ici : le CRM, le cockpit et le portail Formation sont lus dans GET /config.
  *
  * Deux pages partagent ce noyau et les fichiers d'écran (12/12/2026) : le Suivi franchisé (/suivi-franchise/) et la
- * Formation des candidats (/formation-candidats/, qui les charge en ../suivi-franchise/…). Chaque page déclare AVANT ce
+ * Formation des candidats (/formation-candidats/, qui les charge en ../suivi-franchise/…). Le 16/12/2026, elles se
+ * réunissent dans le portail Ouvertures (/ouvertures/, menu commun : formation/public/formation/ouvertures.js) ; les
+ * deux anciennes adresses y renvoient, et toutes les vues vivent sur cette page. Une entrée d'un groupe est une vue
+ * (« dossiers »), une vue avec son libellé ({vue, libelle}) ou un lien ({libelle, href, ico} : un écran de
+ * l'application de Formation, /ouvertures/formation/#/…). Chaque page déclare AVANT ce
  * fichier window.SF_PAGE = {cle (le dossier de la page), kicker (le rail), titre (le document), designation (« le Suivi
  * franchisé » : l'écran d'identité, « Ouvrez … depuis le CRM. »), defaut (la vue d'arrivée),
  * groupes: [{titre, ecrans: [vue…]}] (un groupe sans titre = le pied du rail), liens: [{libelle, href | cfg (une adresse
@@ -263,7 +267,8 @@
 
   // Les écrans connus : [kicker, titre (aussi le libellé du rail), entrée du rail, page où il vit]. Les écrans de CETTE
   // page : ceux dont l'entrée du rail est dans ses groupes (SF_PAGE) ; une vue inconnue ou d'ailleurs ⇒ SF_PAGE.defaut.
-  const SUIVI = 'suivi-franchise', FORMATION = 'formation-candidats';
+  // Toutes les vues vivent au portail Ouvertures (16/12/2026) : les anciennes pages n'y sont plus que des renvois.
+  const SUIVI = 'ouvertures', FORMATION = 'ouvertures';
   const ECRANS = {
     dossiers: ['Ouvertures', 'Dossiers en ouverture', 'dossiers', SUIVI],
     dossier: ['Dossiers en ouverture', 'Le dossier', 'dossiers', SUIVI],
@@ -277,7 +282,9 @@
     equipes: ['Après l’ouverture', 'Équipes des magasins', 'equipes', SUIVI],
     reglages: ['Suivi franchisé', 'Réglages', 'reglages', SUIVI],
   };
-  const RAIL_VUES = PAGE.groupes.reduce((t, g) => t.concat(g.ecrans || []), []).filter(v => ECRANS[v]);
+  // Une entrée de groupe : « vue », {vue, libelle} ou {libelle, href, ico} (un lien, jamais une vue d'ici).
+  const vueDe = x => typeof x === 'string' ? x : x && x.vue;
+  const RAIL_VUES = PAGE.groupes.reduce((t, g) => t.concat(g.ecrans || []), []).map(vueDe).filter(v => ECRANS[v]);
   const ICI_VUES = new Set(Object.keys(ECRANS).filter(v => RAIL_VUES.includes(ECRANS[v][2])));
   const DEFAUT = ICI_VUES.has(PAGE.defaut) ? PAGE.defaut : RAIL_VUES[0] || 'dossiers';
   /** L'adresse d'un écran : « #vue?cle=val » sur cette page, « ../<page>/#vue?cle=val » sur l'autre. `params` : un objet
@@ -364,6 +371,9 @@
     reglages: '<circle cx="8" cy="8" r="2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/>',
     mallette: '<rect x="2.5" y="5" width="11" height="8" rx="1.2"/><path d="M6 5V3.5h4V5M2.5 8.5h11"/>',
     livre: '<path d="M3 3h4a1.5 1.5 0 0 1 1 .4A1.5 1.5 0 0 1 9 3h4v9.5H9a1 1 0 0 0-1 1 1 1 0 0 0-1-1H3z"/><path d="M8 3.4v10"/>',
+    competence: '<path d="m5.5 7.5 2 2 4-4"/><path d="M13 8v4.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1H10"/>',
+    guide: '<path d="M3 12.5A1.5 1.5 0 0 1 4.5 11H13V2H4.5A1.5 1.5 0 0 0 3 3.5z"/><path d="M3 12.5A1.5 1.5 0 0 0 4.5 14H13v-3"/>',
+    question: '<circle cx="8" cy="8" r="5.5"/><path d="M6.4 6.3a1.7 1.7 0 1 1 2.3 1.6c-.4.2-.7.5-.7 1V9.5M8 11.2v.3"/>',
   };
   const ico = n => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
   // Le tracé de chaque entrée du rail (son libellé : le titre de l'écran, ECRANS).
@@ -379,14 +389,15 @@
 
   function teteRail(cockpit) {
     return `<div class="sidebar__head"><img class="sidebar__logo" src="${esc(ICI + 'img/logo.png')}" alt="L’Atelier By"><div class="sidebar__kicker">${esc(PAGE.kicker)}</div></div>`
-      + (cockpit ? `<div class="sidebar__back"><a href="${esc(cockpit)}"><span>${ico('retour')}Retour au cockpit</span></a></div>` : '');
+      // Le sélecteur des portails (assets/js/portails.js) à la place du retour au cockpit, quand la page le charge.
+      + (PAGE.portail && window.Portails ? window.Portails.html(PAGE.portail) : cockpit ? `<div class="sidebar__back"><a href="${esc(cockpit)}"><span>${ico('retour')}Retour au cockpit</span></a></div>` : '');
   }
   function rail() {
     const cfg = SF.CFG || {};
     const actif = ECRANS[VUE][2];
-    const item = k => {
+    const item = (k, libelle) => {
       const n = PAGE.compteurs.includes(k) ? +COMPTEURS[k] || 0 : 0;
-      return `<a class="sidebar__item${actif === k ? ' is-active' : ''}" href="#${k}"${actif === k ? ' aria-current="page"' : ''}>${ico(ICO_VUE[k] || 'dossier')}<span>${esc(ECRANS[k][1])}</span>`
+      return `<a class="sidebar__item${actif === k ? ' is-active' : ''}" href="#${k}"${actif === k ? ' aria-current="page"' : ''}>${ico(ICO_VUE[k] || 'dossier')}<span>${esc(libelle || ECRANS[k][1])}</span>`
         + (n > 0 && COMPTE[k] ? `<span class="count" title="${n} ${esc(COMPTE[k])}">${n}</span>` : '') + '</a>';
     };
     // Un lien du pied : une autre page (même onglet) ou une adresse de GET /config (nouvel onglet ; absente : grisé, la raison au survol).
@@ -396,13 +407,14 @@
         ? `<a class="sidebar__item" href="${esc(href)}"${l.externe ? ' target="_blank" rel="noopener"' : ''}>${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></a>`
         : `<span class="sidebar__item is-off" title="${esc(l.absent || '')}">${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></span>`;
     };
-    const vues = g => (g.ecrans || []).filter(v => ECRANS[v]);
+    const entree = x => typeof x === 'object' && x && x.href ? lienRail(x) : ECRANS[vueDe(x)] ? item(vueDe(x), x && x.libelle) : '';
+    const vues = g => (g.ecrans || []).map(entree);
     const q = QUI || cfg.qui || {};
     const qui = [q.nom, q.fonction].filter(Boolean).join(' · ');
     $('rail').innerHTML = teteRail(cfg.cockpit)
       + `<nav class="sidebar__groups" aria-label="${esc(PAGE.titre)}">${PAGE.groupes.filter(g => g.titre).map(g =>
-        `<div class="sidebar__group"><div class="sidebar__group-label">${esc(g.titre)}</div>${vues(g).map(item).join('')}</div>`).join('')}`
-      + `<div class="sidebar__group sf-rail-pied">${PAGE.groupes.filter(g => !g.titre).map(g => vues(g).map(item).join('')).join('')}`
+        `<div class="sidebar__group"><div class="sidebar__group-label">${esc(g.titre)}</div>${vues(g).join('')}</div>`).join('')}`
+      + `<div class="sidebar__group sf-rail-pied">${PAGE.groupes.filter(g => !g.titre).map(g => vues(g).join('')).join('')}`
       + (PAGE.liens || []).map(lienRail).join('') + '</div></nav>'
       + (qui ? `<div class="sidebar__account"><span class="sidebar__account-who">${esc(qui)}</span></div>` : '');
   }
@@ -431,7 +443,13 @@
     SF.ACT = {};
     while (PILE.length) PILE[PILE.length - 1].fermer();
     const cockpit = (SF.CFG && SF.CFG.cockpit) || (window.ACCES && window.ACCES.cockpit) || '';
-    $('rail').innerHTML = teteRail(cockpit);
+    // Un portail (Ouvertures, 16/12/2026) garde dans son rail les liens vers ses autres écrans (l'application de
+    // Formation) : le suivi éteint ou sans identité, la pré-ouverture reste atteignable.
+    const liens = PAGE.portail ? PAGE.groupes.map(g => [g.titre, (g.ecrans || []).filter(x => x && typeof x === 'object' && x.href)])
+      .filter(g => g[1].length) : [];
+    $('rail').innerHTML = teteRail(cockpit) + (liens.length ? `<nav class="sidebar__groups" aria-label="${esc(PAGE.titre)}">${liens.map(([t, xs]) =>
+      `<div class="sidebar__group">${t ? `<div class="sidebar__group-label">${esc(t)}</div>` : ''}${xs.map(l =>
+        `<a class="sidebar__item" href="${esc(l.href)}">${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></a>`).join('')}</div>`).join('')}</nav>` : '');
     entete('', PAGE.titre, '');
     const t = texte || ETATS[code] || '';
     $('page').innerHTML = `<div class="card sf-etat" data-etat="${esc(code)}"><p>${esc(t)}</p>${lien || ''}</div>`;
