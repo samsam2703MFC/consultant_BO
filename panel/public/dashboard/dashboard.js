@@ -7337,6 +7337,51 @@
     return `<h2>Au calendrier</h2><p class="lede">Cliquez un jour, puis choisissez le post : ses réglages s’ouvrent.</p>
       <div class="ipv-cal">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(j => `<span class="jt">${j}</span>`).join('')}${cases.join('')}</div>${choix}<div class="ia-pied-posts">${pied}</div>`;
   }
+  /* La pub d'un dark post en euros payés à Meta (12/12/2026, Sam : « max 5 euros par jour par post (avec un plafond de 200 euros
+   * par mois) », « en euros payés à Meta » ; maquette docs/maquettes/pub-euros-meta, « Oui code la maquette ») : un montant par jour
+   * et une durée parmi ceux du réseau (lus chez Troop par le Marketing, `grille`), le total, puis le budget pub du mois, à part du
+   * budget IA. Les options restent la vérité : une case qui n'en a pas est éteinte. Un onglet d'avant (sans `grille`) garde la liste. */
+  const ipvPubOpts = pub => (pub.options || []).filter(o => o.n > 1 && o.parJour > 0);
+  function ipvPubVers(pub, parJour, jours) {
+    const o = ipvPubOpts(pub);
+    return o.find(x => x.parJour === parJour && x.jours === jours)
+      || o.filter(x => x.parJour === parJour).sort((a, b) => b.jours - a.jours)[0]
+      || o.filter(x => x.jours === jours && x.parJour <= parJour).sort((a, b) => b.parJour - a.parJour)[0] || null;
+  }
+  function ipvPubGrille(pub, P, j, busy) {
+    const g = pub.grille, opts = ipvPubOpts(pub), o = (P.pub && opts.find(x => x.n === P.pub.n)) || null;
+    const durees = [...new Set([...(g.durees || []), ...opts.map(x => x.jours)])].sort((a, b) => a - b);
+    const montants = [...new Set([...(g.montants || []), ...opts.map(x => x.parJour)])].sort((a, b) => a - b);
+    const cases = (vals, cur, ok, dit, attr) => `<div class="ipv-cases">${vals.map(v => {
+      const on = v === cur, possible = !busy && ok(v);
+      return `<button type="button" class="${on ? 'on' : ''}" ${attr}="${v}" aria-pressed="${on}"${possible ? '' : ` disabled title="${esc(dit(v))}"`}>${dit.lab(v)}</button>`;
+    }).join('')}</div>`;
+    const lm = v => esc(ipvEuros(v)) + (g.conseil && v === g.conseil.parJour ? '<small>conseillé</small>' : '');
+    const dm = { lab: v => `${v} jour${v > 1 ? 's' : ''}` };
+    const ditM = Object.assign(v => v > (g.jourMax || 0) ? 'Au-dessus du plafond du réseau par jour' : 'Au-delà du budget pub du mois', { lab: lm });
+    const ditD = Object.assign(v => v > (g.joursMax || 7) ? 'La promotion du post finit avant' : 'Au-delà du budget pub du mois', dm);
+    const mois = g.mois || {}, m = (mois.mois || '').split('-'), moisNom = m.length === 2 ? MOIS[+m[1] - 1] : 'ce mois';
+    // les autres dark posts posés au calendrier, pas encore programmés : ils prendront aussi sur le mois
+    const autres = Object.entries(IPV.pose).filter(([k, x]) => k !== j && x.type === 'dark' && x.pub).reduce((t, [, x]) => t + (+x.pub.montant || 0), 0);
+    const ce = o ? o.montant : 0, plafond = mois.plafond || 0, engage = mois.engage || 0, reste = Math.max(0, (mois.reste || 0) - autres - ce);
+    const pct = v => plafond > 0 ? Math.max(0, Math.min(100, v / plafond * 100)) : 0;
+    let tot = '<div class="ipv-tot"><div>Choisissez un montant et une durée.</div></div>';
+    if (o) {
+      const d1 = iapD(j), d2 = new Date(d1.getTime() + (o.jours - 1) * 86400000);
+      const quand = o.jours === 1 ? `le ${d1.getUTCDate()} ${MOIS[d1.getUTCMonth()]}` : d1.getUTCMonth() === d2.getUTCMonth()
+        ? `du ${d1.getUTCDate()} au ${d2.getUTCDate()} ${MOIS[d2.getUTCMonth()]}` : `du ${d1.getUTCDate()} ${MOIS[d1.getUTCMonth()]} au ${d2.getUTCDate()} ${MOIS[d2.getUTCMonth()]}`;
+      tot = `<div class="ipv-tot"><div>${esc(ipvEuros(o.parJour))} × ${o.jours} jour${o.jours > 1 ? 's' : ''}<small>${agTxt(`${quand} · ${o.rayon} km autour du magasin${o.portee ? ' · environ ' + o.portee.toLocaleString('fr-BE') + ' personnes' : ''}`)}</small></div><b>${esc(ipvEuros(o.montant))}</b></div>`;
+    }
+    const deja = [engage ? `${ipvEuros(engage)} déjà engagés (${mois.posts || 0} dark post${(mois.posts || 0) > 1 ? 's' : ''})` : 'Rien d’engagé ce mois-ci',
+      autres ? `${ipvEuros(autres)} posés au calendrier` : '', ce ? `${ipvEuros(ce)} avec celui-ci` : ''].filter(Boolean).join(', ');
+    return `<div class="lab">Par jour, payé à Meta</div>${cases(montants, o && o.parJour, v => opts.some(x => x.parJour === v), ditM, 'data-ipvpubj')}
+      <div class="lab">Pendant</div>${cases(durees, o && o.jours, v => opts.some(x => x.jours === v && (!o || x.parJour === o.parJour)), ditD, 'data-ipvpubd')}
+      ${tot}
+      <div class="ipv-mois">Budget pub de ${esc(moisNom)} : <b>reste ${esc(ipvEuros(reste))} sur ${esc(ipvEuros(plafond))}</b>
+        <div class="barre"><i style="width:${pct(engage + autres).toFixed(1)}%"></i><i class="ce" style="left:${pct(engage + autres).toFixed(1)}%;width:${pct(ce).toFixed(1)}%"></i></div>
+        <small>${agTxt(`${deja}. Plafonds du réseau : ${ipvEuros(g.jourMax || 0)} par jour et par post, ${ipvEuros(plafond)} par mois.`)}</small></div>
+      <p class="regle">${agTxt('Euros payés à Meta, à part du budget IA. Diffusé sur Facebook par le compte publicitaire du réseau, à l’heure du post ; s’il ne part pas, le montant revient.')}</p>`;
+  }
   function ipvTiroir() {
     const j = IPV.tiroir, P = j && IPV.pose[j];
     if (!P || !IPV.cal) { return ''; }
@@ -7353,7 +7398,7 @@
     const pub = IPV.pub || { ouvert: false, options: [] }, dark = P.type === 'dark', can = P.canaux || {};
     const reste = pub.budget ? Math.max(0, (pub.budget.montant || 0) - (pub.budget.depense || 0)) : null;
     const darkH = `<div class="sec ipv-pub"><h4>Post ou dark post</h4><div class="ipv-ch"><button type="button" class="${dark ? '' : 'on'}" data-ipvtype="post" aria-pressed="${!dark}"${busy ? ' disabled' : ''}>Post<small>sur votre Page${can.ig ? ' et Instagram' : ''}</small></button><button type="button" class="${dark ? 'on' : ''}" data-ipvtype="dark" aria-pressed="${dark}"${pub.ouvert && can.fb && !busy ? '' : ' disabled'}${pub.ouvert ? '' : ` title="${esc(pub.raison || 'fermé')}"`}>Dark post<small>une publicité seule, pas sur le mur</small></button></div>
-      ${dark ? `<div class="ipv-opts">${pub.options.map(o => `<label class="${P.pub && P.pub.n === o.n ? 'on' : ''}"><input type="radio" name="ipvpub" data-ipvpub="${o.n}"${P.pub && P.pub.n === o.n ? ' checked' : ''}><span>${agTxt(o.nom)} · ${ipvEuros(o.montant)}<small>${agTxt(`${o.jours} jours · ${o.rayon} km autour du magasin${o.portee ? ' · environ ' + o.portee.toLocaleString('fr-BE') + ' personnes' : ''}`)}</small></span></label>`).join('')}</div>
+      ${dark && pub.grille ? ipvPubGrille(pub, P, j, busy) : dark ? `<div class="ipv-opts">${pub.options.map(o => `<label class="${P.pub && P.pub.n === o.n ? 'on' : ''}"><input type="radio" name="ipvpub" data-ipvpub="${o.n}"${P.pub && P.pub.n === o.n ? ' checked' : ''}><span>${agTxt(o.nom)} · ${ipvEuros(o.montant)}<small>${agTxt(`${o.jours} jours · ${o.rayon} km autour du magasin${o.portee ? ' · environ ' + o.portee.toLocaleString('fr-BE') + ' personnes' : ''}`)}</small></span></label>`).join('')}</div>
         <p class="regle">${agTxt(`Pris au budget IA du mois de la boutique${reste != null ? ' : il reste ' + ipvEuros(reste) : ''}. Diffusé sur Facebook par le compte publicitaire du réseau, à l’heure du post ; s’il ne part pas, le montant revient.`)}</p>`
       : `<p class="regle">${agTxt(pub.ouvert ? 'Un dark post est une publicité Facebook qui n’apparaît pas sur votre Page.' : 'Dark post fermé : ' + (pub.raison || 'le budget pub ne se lit pas.'))}</p>`}</div>`;
     const prodOpts = Object.values(prods).map(p => `<option value="${esc(p.id)}"${p.id === P.produit ? ' selected' : ''}>${esc(p.nom + (p.prix ? ' · ' + p.prix + ' €' : '') + ' · ' + (p.src.type === 'gamme' ? 'gamme' : 'campagne') + ' « ' + p.src.titre + ' »')}</option>`).join('');
@@ -7464,6 +7509,13 @@
     }
     on('[data-ipvcanal]', 'change', e => { const P = IPV.pose[IPV.tiroir]; if (P) { P[e.dataset.ipvcanal] = e.checked; ipvRendre(); } });
     on('[data-ipvtype]', 'click', e => { const P = IPV.pose[IPV.tiroir]; if (!P) { return; } P.type = e.dataset.ipvtype; if (P.type === 'dark') { P.fb = true; P.ig = false; const o = (IPV.pub && IPV.pub.options) || []; if (!P.pub && o.length) { const c = o.find(x => x.n === IPV.pub.conseil) || o[0]; P.pub = { n: c.n, montant: c.montant }; } } else { P.pub = null; P.ig = !!(P.canaux && P.canaux.ig); } ipvRendre(); });
+    // La grille en euros payés à Meta : un montant par jour garde la durée si elle tient, une durée garde le montant (sinon le plus proche).
+    on('[data-ipvpubj],[data-ipvpubd]', 'click', e => {
+      const P = IPV.pose[IPV.tiroir]; if (!P || !IPV.pub) { return; }
+      const cur = (P.pub && ipvPubOpts(IPV.pub).find(x => x.n === P.pub.n)) || ipvPubOpts(IPV.pub).find(x => x.n === IPV.pub.conseil) || {};
+      const o = e.dataset.ipvpubj ? ipvPubVers(IPV.pub, +e.dataset.ipvpubj, cur.jours) : ipvPubVers(IPV.pub, cur.parJour || 0, +e.dataset.ipvpubd);
+      if (o) { P.pub = { n: o.n, montant: o.montant }; ipvRendre(); }
+    });
     on('[data-ipvpub]', 'change', e => { const P = IPV.pose[IPV.tiroir], o = ((IPV.pub && IPV.pub.options) || []).find(x => x.n === +e.dataset.ipvpub); if (P && o) { P.pub = { n: o.n, montant: o.montant }; ipvRendre(); } });
     on('[data-ipvprog]', 'click', () => ipvProgrammer());
     on('[data-iabouvrir]', 'click', () => iabOuvrir({ neuf: !IAB.b.but }));

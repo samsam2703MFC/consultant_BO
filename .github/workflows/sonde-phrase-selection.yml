@@ -1,0 +1,63 @@
+name: Sonde — La sélection avec une phrase (lecture seule)
+
+# « La sélection » avec une phrase, sur les vrais produits d'une boutique (16/12/2026, Sam : « Vérifie en ligne sur Halle
+# avec un vrai post »). Le script marketing/app/api/social/bin/sonde_phrase_selection.php est envoyé par stdin et tourne
+# sur la copie déployée de l'API Social (/var/www/social) : `produits` et `apercus`, comme le cockpit ; rien n'est
+# programmé ni publié. Le rapport part en résumé, les visuels rendus en artefact.
+
+on:
+  push:
+    branches: [claude/youthful-ritchie-qg4dlu]
+    paths: ['marketing/app/api/social/bin/sonde_phrase_selection.php', '.github/workflows/sonde-phrase-selection.yml']
+  workflow_dispatch:
+    inputs:
+      boutique:
+        description: 'Numéro de la boutique'
+        required: false
+        default: '4'
+
+concurrency:
+  group: sonde-phrase-selection
+  cancel-in-progress: true
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      BOUTIQUE: ${{ inputs.boutique || '4' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rendre les aperçus (lecture seule)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          b=$(printf '%s' "$BOUTIQUE" | tr -cd '0-9')
+          set +e
+          sshpass -e ssh -p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+            "$SSH_USER@$SSH_HOST" "timeout 400 php -- /var/www/social '$b'" < marketing/app/api/social/bin/sonde_phrase_selection.php > sortie.txt 2>&1
+          rc=$?
+          set -e
+          mkdir -p rendus
+          python3 - <<'PY'
+          import base64, re
+          txt = open('sortie.txt', encoding='utf-8', errors='replace').read()
+          for nom, uri in re.findall(r'==IMAGE ([\w-]+)==\n(data:image/\w+;base64,[A-Za-z0-9+/=]+)\n==FIN==', txt):
+              ext = uri[11:uri.index(';')].replace('jpeg', 'jpg')
+              open(f'rendus/{nom}.{ext}', 'wb').write(base64.b64decode(uri.split(',', 1)[1]))
+          open('rapport.txt', 'w', encoding='utf-8').write(re.sub(r'==IMAGE [\w-]+==\n.*?\n==FIN==\n', '', txt, flags=re.S))
+          PY
+          cp rapport.txt rendus/
+          cat rapport.txt; ls -la rendus
+          { echo "## La sélection avec une phrase (code $rc)"; echo '```'; cat rapport.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          resume=$(head -c 12000 rapport.txt | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          echo "::notice title=La sélection avec une phrase::$resume"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rendus-selection
+          path: rendus/
+          retention-days: 7

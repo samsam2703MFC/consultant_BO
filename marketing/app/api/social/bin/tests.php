@@ -3861,7 +3861,10 @@ TroopCm::$transport = static function (array $c) use (&$ppTroop, &$ppReste, &$pp
         case 'pub_budgets':
             return [200, ['options' => [['n' => 1, 'nom' => 'Sans pub', 'montre' => 0, 'reel' => 0, 'jours' => 0, 'rayon' => 0],
                 ['n' => 2, 'nom' => 'Coup de pouce', 'montre' => 15, 'reel' => 3, 'jours' => min(3, $jm), 'rayon' => 8],
-                ['n' => 3, 'nom' => 'Temps fort', 'montre' => 40, 'reel' => 8, 'jours' => min(7, $jm), 'rayon' => 15]], 'conseil' => 2, 'budget' => $budget]];
+                ['n' => 3, 'nom' => 'Temps fort', 'montre' => 40, 'reel' => 8, 'jours' => min(7, $jm), 'rayon' => 15]], 'conseil' => 2, 'budget' => $budget,
+                // 12/12/2026 : la grille des euros payés à Meta (montant par jour × durée), relayée telle quelle à l'écran
+                'grille' => ['montants' => [1, 2, 3, 4, 5], 'durees' => [3, 5, 7], 'jours_max' => $jm, 'jour_max' => 5, 'rayon' => 8,
+                    'conseil' => ['par_jour' => 3, 'jours' => 5], 'mois' => ['mois' => date('Y-m'), 'plafond' => 200, 'engage' => 35, 'reste' => 165, 'posts' => 3, 'rendu' => 0]]]];
         case 'pub_engager':
             if (isset($ppEngagees[$c['ref']])) { return [200, ['reel' => $ppEngagees[$c['ref']], 'deja' => true, 'budget' => $budget]]; }
             $reel = (float) $c['montre'] / 5;
@@ -3904,6 +3907,9 @@ check('pub : trois budgets de Trooper (montrés), jours bornés par l’écran, 
     && array_column($po['options'] ?? [], 'montant') === [0.0, 15.0, 40.0] && array_column($po['options'], 'jours') === [0, 3, 5] && array_column($po['options'], 'rayon') === [0, 8, 15]
     && $po['conseil'] === 2 && $po['ouvert'] === true && $po['raison'] === null && $po['budget']['montant'] == 500
     && ($pb['op'] ?? '') === 'pub_budgets' && ($pb['jours_max'] ?? 0) === 5 && ($pb['boutique']['id'] ?? '') === '4' && ($pb['client'] ?? '') === 'atelier-by', json_encode([$code, $po, $pb]));
+check('pub : la grille de Troop (euros payés à Meta) relayée en camelCase : montants, durées, conseil, la pub du mois', ($po['grille']['montants'] ?? null) === [1.0, 2.0, 3.0, 4.0, 5.0]
+    && ($po['grille']['durees'] ?? null) === [3, 5, 7] && ($po['grille']['joursMax'] ?? 0) === 5 && ($po['grille']['conseil']['parJour'] ?? 0) == 3
+    && ($po['grille']['mois']['reste'] ?? 0) == 165 && ($po['grille']['mois']['plafond'] ?? 0) == 200 && array_key_exists('parJour', $po['options'][1] ?? []), json_encode($po['grille'] ?? null));
 check('pub : la portée que Meta estime (courbe du compte du réseau, au montant converti en złotys au cours de la BCE, par jour), jamais le réel', 
     array_column($po['options'], 'portee') === [null, 1275, 3400] && !str_contains(json_encode($po), 'reel')
     && count(array_filter($ppMeta, static fn ($x) => str_ends_with($x[1], '/delivery_estimate') && ($x[2]['optimization_goal'] ?? '') === 'REACH')) === 2
@@ -3935,7 +3941,7 @@ $ppL = Db::row('SELECT * FROM mar_sa_pub_post WHERE post_id = ?', [$ppId]);
 $eng = array_values(array_filter($ppTroop, static fn ($x) => $x['op'] === 'pub_engager'));
 check('pub : programmée avec le post, engagée chez Troop (la référence du post, le montant montré), gardée ici (le réel du serveur) ; l’écran ne voit que le montré',
     $code === 200 && ($b['post']['pub']['nom'] ?? '') === 'Coup de pouce' && $b['post']['pub']['montant'] == 15 && $b['post']['pub']['statut'] === 'engagee'
-    && !str_contains(json_encode($b), 'reel') && ($eng[0]['ref'] ?? '') === 'pub.' . $ppId && $eng[0]['montre'] == 15
+    && !str_contains(json_encode($b), 'reel') && ($eng[0]['ref'] ?? '') === 'pub.' . $ppId && $eng[0]['montre'] == 15 && ($eng[0]['n'] ?? 0) === 2
     && $ppL !== null && (float) $ppL['reel'] === 3.0 && (int) $ppL['jours'] === 3 && (int) $ppL['rayon'] === 8 && $ppL['statut'] === 'engagee' && $ppReste == 97.0
     && (socItem('posts', $ppId)['pub']['montant'] ?? 0) == 15, json_encode([$code, $b['post']['pub'] ?? $b, $eng, $ppL]));
 $ppReste = 2.0;
@@ -4347,6 +4353,11 @@ check('aperçu d’une sélection à phrase changée : la phrase relue ouvre le 
     json_encode([$code, $phIds, array_diff_key($phN, ['image' => 1])], JSON_UNESCAPED_UNICODE));
 [$code, $phE] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => $phProp + ['phraseSelection' => '3 + 1 gratis']]);
 check('une phrase avec une remise tapée : dite sous le post, il ne part pas', $code === 200 && str_contains(implode(' ', $phE['proposition']['erreurs'] ?? []), 'TF Buddy'), json_encode([$code, $phE['proposition']['erreurs'] ?? null], JSON_UNESCAPED_UNICODE));
+[$code, $ph2] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['autres' => ['p52']])]);
+[$code0, $ph0] = $fr('POST', '/integration/franchise/apercus', ['shop' => '4', 'proposition' => array_replace($phProp, ['autres' => []])]);
+check('une sélection de deux produits reste à deux (vu en ligne le 16/12/2026) ; sans autre produit choisi, le serveur en ajoute de la même gamme',
+    $code === 200 && ($ph2['proposition']['autres'] ?? null) === ['p52'] && $code0 === 200 && count($ph0['proposition']['autres'] ?? []) === 2,
+    json_encode([$code, $ph2['proposition']['autres'] ?? null, $code0, $ph0['proposition']['autres'] ?? null]));
 $nPosts = count(socItems('posts'));
 [$code, $phK] = $fr('POST', '/integration/franchise/posts', ['shop' => '4', 'propositions' => [$phProp + ['phraseSelection' => 'Lekker warm deze winter'],
     array_replace($phProp, ['jour' => $jT(6)]) + ['phraseSelection' => 'Warm en huisgemaakt']]]);

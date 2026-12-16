@@ -120,7 +120,7 @@
           <label class="champ">Tout le réseau ensemble, tablettes comprises (€/jour, 0 = fermé)<input type="number" min="0" step="0.5" id="b-fo-reseau" value="${esc((b.formateur || {}).reseau)}"></label>
           <button class="btn fonce" id="b-fo-ok">Enregistrer</button></div></div>
         <h2 style="margin-top:22px">Community manager des boutiques</h2>
-        <p class="aide">Dans « Créer un post » de chaque boutique. Par boutique et par mois, ses conversations, la pub de ses posts et les textes de « Avec Trooper » : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (500 € montrés, coefficient 5 : 100 € au plus).</p>
+        <p class="aide">Dans « Créer un post » de chaque boutique. Par boutique et par mois, ses conversations, les textes de « Avec Trooper », la voix et les affiches : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (500 € montrés, coefficient 5 : 100 € au plus). La pub des posts a son budget, plus bas.</p>
         <div class="carte"><div class="ligne">
           <label class="champ">Montré par boutique (€/mois, 0 = fermé)<input type="number" min="0" step="1" id="b-btq" value="${esc(b.boutique_mois)}"></label>
           <label class="champ">Coefficient (montré ÷ réel)<input type="number" min="1" step="0.1" id="b-coef" value="${esc(b.boutique_coef)}"></label>
@@ -128,8 +128,23 @@
           <label class="champ">Écoute Scribe (€ réels par minute)<input type="number" min="0" step="0.0001" id="b-prix-ecoute" value="${esc(b.boutique_prix_ecoute)}"></label>
           <button class="btn fonce" id="b-ok2">Enregistrer</button></div>
           <p class="aide" style="margin:10px 0 0">La voix et l'écoute (le community manager, les agents de l'Assistant IA du dashboard) sont payées au budget de la boutique, aux prix de la facture d'ElevenLabs, multipliés par le coefficient comme le reste. Budget épuisé : la voix et le micro se taisent, l'écrit reste.</p>
-          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th title="Engagé pour la pub des posts, compris dans le coût réel">Dont pub</th><th title="La voix et l'écoute d'ElevenLabs, comprises dans le coût réel">Dont voix</th></tr></thead><tbody>${b.boutiques.map((x) =>
-            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td><td>${euros(x.reel_pub || 0)}</td><td>${euros(x.reel_voix || 0)}</td></tr>`).join('')}</tbody></table>`
+          ${(b.boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Montré</th><th>Coût réel</th><th title="La voix et l'écoute d'ElevenLabs, comprises dans le coût réel">Dont voix</th></tr></thead><tbody>${b.boutiques.map((x) =>
+            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.epuise ? ' style="color:#a33"' : ''}>${euros(x.depense)} <small>sur ${euros(x.budget)}</small></td><td>${euros(x.reel_depense)} <small>sur ${euros(x.reel_budget)}</small></td><td>${euros(x.reel_voix || 0)}</td></tr>`).join('')}</tbody></table>`
+            : '<p class="aide" style="margin:10px 0 0">Aucune boutique ce mois-ci.</p>'}</div>
+        <h2 style="margin-top:22px">La pub des posts, en euros payés à Meta</h2>
+        <p class="aide">Les dark posts des boutiques (Assistant IA › Community manager, « Créer un post »). Des euros réels, payés à Meta par le compte publicitaire du réseau : pas de coefficient, et à part du budget ci-dessus. La boutique choisit un montant par jour et une durée parmi ceux-ci ; elle lit les plafonds, elle ne les règle pas.</p>
+        <div class="carte"><div class="ligne">
+          <label class="champ">Par post et par jour, au plus (€)<input type="number" min="0" step="0.5" id="p-jour" value="${esc((b.pub || {}).jour_max)}"></label>
+          <label class="champ">Par boutique et par mois, au plus (€, 0 = fermé)<input type="number" min="0" step="10" id="p-mois" value="${esc((b.pub || {}).mois_max)}"></label>
+          <label class="champ">Montants par jour proposés (€)<input id="p-montants" value="${esc((b.pub || {}).montants)}"></label>
+          <label class="champ">Durées proposées (jours)<input id="p-durees" value="${esc((b.pub || {}).durees)}"></label>
+          <label class="champ">Rayon (km)<input type="number" min="1" max="50" step="1" id="p-rayon" value="${esc((b.pub || {}).rayon)}"></label>
+          <label class="champ">Conseillé (€ par jour)<input type="number" min="1" step="0.5" id="p-cj" value="${esc((b.pub || {}).conseil_jour)}"></label>
+          <label class="champ">Conseillé (jours)<input type="number" min="1" max="14" step="1" id="p-cn" value="${esc((b.pub || {}).conseil_jours)}"></label>
+          <button class="btn fonce" id="p-ok">Enregistrer</button></div>
+          <p class="aide" style="margin:10px 0 0">Montants et durées séparés par des virgules (2.50 pour 2,50 €). 1 € par jour au moins : en deçà, Meta ne diffuse presque pas ; un montant au-dessus du plafond par jour n'est pas proposé. Une durée s'arrête à la fin de la promotion du post. Un plafond baissé ne touche pas une pub déjà engagée.</p>
+          ${(b.pub_boutiques || []).length ? `<table class="grille" style="margin-top:12px"><thead><tr><th>Boutique</th><th>Pub engagée ce mois</th><th>Reste</th><th>Dark posts</th><th title="Pas partie, retirée ou refusée par Meta : revenue au budget">Rendue</th></tr></thead><tbody>${b.pub_boutiques.map((x) =>
+            `<tr><td>${esc(x.nom || x.boutique)} <small class="aide">${esc(x.client)}</small></td><td${x.reste < 10 ? ' style="color:#a33"' : ''}>${euros(x.engage)} <small>sur ${euros(x.plafond)}</small></td><td${x.reste < 10 ? ' style="color:#a33"' : ''}>${euros(x.reste)}</td><td>${esc(x.posts)}</td><td>${euros(x.rendu)}</td></tr>`).join('')}</tbody></table>`
             : '<p class="aide" style="margin:10px 0 0">Aucune boutique ce mois-ci.</p>'}</div>`;
     },
     postes() {
@@ -1112,6 +1127,8 @@
       $('#b-ok').onclick = () => enregistrer({ op: 'budget', pdg: $('#b-pdg').value, audit: $('#b-audit').value, reseau: $('#b-reseau').value });
       $('#b-fo-ok').onclick = () => enregistrer({ op: 'budget', formateur_personne: $('#b-fo-personne').value, formateur_tablette: $('#b-fo-tablette').value, formateur_reseau: $('#b-fo-reseau').value });
       $('#b-ok2').onclick = () => enregistrer({ op: 'budget', boutique_mois: $('#b-btq').value, boutique_coef: $('#b-coef').value, boutique_prix_voix: $('#b-prix-voix').value, boutique_prix_ecoute: $('#b-prix-ecoute').value });
+      $('#p-ok').onclick = () => enregistrer({ op: 'budget_pub', jour_max: $('#p-jour').value, mois_max: $('#p-mois').value, montants: $('#p-montants').value, durees: $('#p-durees').value,
+        rayon: $('#p-rayon').value, conseil_jour: $('#p-cj').value, conseil_jours: $('#p-cn').value });
     }
     if (section === 'postes') $('#f-auto').onchange = e => enregistrer({ op: 'formation_auto', auto: e.target.checked }, e.target.checked ? 'Les leçons de tes corrections s\'appliquent tout de suite.' : 'Les leçons attendent ta validation.');
     if (section === 'postes' || pid) c.querySelectorAll('[data-poste-ok]').forEach(b => { b.onclick = () => {

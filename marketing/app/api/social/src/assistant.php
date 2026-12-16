@@ -821,12 +821,13 @@ function sfCmAutres(array $cat, array $prod, array $voulus, ?array $permis): arr
 {
     $gamme = (string) ($prod['gamme'] ?? '');
     // Ceux que le franchisé choisit (12/12/2026, maquette posts-phrase-produits : jusqu'à trois, de son webshop) : du catalogue,
-    // avec une photo ; ceux que le serveur ajoute : de la même gamme, deux au plus.
+    // avec une photo ; ceux que le serveur ajoute : de la même gamme, deux au plus, et seulement si le franchisé n'en a choisi
+    // aucun (16/12/2026, vu en ligne à Halle : une sélection de deux produits revenait avec un troisième qu'il avait retiré).
     $choisi = static fn (string $id): bool => isset($cat[$id]) && $id !== (string) $prod['id'] && ($permis === null || in_array($id, $permis, true))
         && (!empty($cat[$id]['photo']) || !empty($cat[$id]['img']));
     $ok = static fn (string $id): bool => $choisi($id) && ($gamme === '' || (string) ($cat[$id]['gamme'] ?? '') === $gamme);
     $out = array_values(array_filter(array_map('strval', array_filter($voulus, 'is_scalar')), $choisi));
-    if ($gamme !== '') {
+    if ($gamme !== '' && $out === []) {
         foreach ($permis ?? array_keys($cat) as $id) {
             if (count($out) >= 2) { break; }
             $id = (string) $id;
