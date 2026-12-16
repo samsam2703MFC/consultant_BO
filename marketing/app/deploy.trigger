@@ -53,3 +53,4 @@
 2026-12-16T22:22:32Z Marketing : les promotions de TF Buddy se lisent par le compte de Social quand le module n'a pas le sien (en ligne, /erp-promotions rendait vide : MAR_ERP_API_BASE absent) (Sam, « Mettre en ligne », 16/12/2026)
 2026-12-16T22:41:24Z Sélecteur des portails : Ouvertures (sigle O), le 7e portail du cockpit (Sam, « Mettre en ligne », 16/12/2026)
 2026-12-16T22:50:52Z Page d'impression : un livret qui n'est pas un multiple de 4 pages n'est plus complété de pages blanches, la page le dit (Sam, « Coder A avec les recos », 16/12/2026)
+2026-12-16T23:03:34Z Social : l'annonce d'un magasin dessine sa phrase dans trois mises en page (apercu → images, programmer → mise, bandeau), relues (60 / 40 caractères, ni prix ni lien) (Sam, « Mettre en ligne », 16/12/2026)
