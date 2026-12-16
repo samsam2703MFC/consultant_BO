@@ -233,7 +233,13 @@ ok('retour au CRM : sf_apps_cockpit = 0, audit', ($reg()['sf_apps_cockpit'] ?? '
 ok('retour au CRM sans être administrateur : 403', $c === 403 && count($audits()) === 2);
 $r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_encode($r));
 
-poser_etat(['actif' => true, 'migration' => true, 'dossiers' => ['6' => ['id' => 42, 'etape' => 2, 'etapeNom' => 'Bail'], '7' => ['etape' => 1, 'etapeNom' => 'Accueil']]]);
+$pdo = new PDO("sqlite:$sqlite");
+$pdo->exec("INSERT INTO crm_candidates (id, name, suivi_franchise_le) VALUES (8, 'Id Illisible', '2026-12-15 10:00:00'), (9, 'Id Nul', '2026-12-15 10:00:00')");
+$pdo = null;
+// La réponse du vrai cockpit (sf_dossier_lire) : id, etape, etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien.
+$dossier6 = ['id' => 42, 'etape' => 2, 'etapeNom' => 'Bail', 'etapeIdx' => 1, 'total' => 4, 'ouverture' => '2027-03-01', 'joursRestants' => 75, 'statut' => 'ouvert', 'lien' => 'https://crm.test/app/#pin=123456'];
+poser_etat(['actif' => true, 'migration' => true, 'dossiers' => ['6' => $dossier6, '7' => ['etape' => 1, 'etapeNom' => 'Accueil'],
+    '8' => ['id' => '42'] + $dossier6, '9' => ['id' => 0] + $dossier6]]);
 $page = 'http://127.0.0.1:' . $pc . '/suivi-franchise/';
 [$c, $j] = http('GET', "$api/suivi-franchise/lien?cand=0", ['X-Test-Nom: Pierre Test']);
 $u = (string) ($j['url'] ?? '');
@@ -245,6 +251,13 @@ ok('lien d’une fiche pas passée : 404 pas_passe', $c === 404 && ($j['error'] 
 ok('lien d’une fiche inconnue : 404', $c === 404, "$c " . json_encode($j));
 [$c, $j] = http('GET', "$api/suivi-franchise/lien?cand=6");
 ok('lien d’une fiche passée : son dossier au cockpit', $c === 200 && str_starts_with((string) ($j['url'] ?? ''), $page . '?de=') && str_ends_with((string) ($j['url'] ?? ''), '#dossier?id=42'), "$c " . json_encode($j));
+$d = recues(); $der = end($d) ?: [];
+ok('lien : le n° du dossier demandé au cockpit (GET dossiers/6, jeton de service)', ($der['uri'] ?? '') === '/api/cockpit/formation/suivi-franchise/integration/dossiers/6'
+   && ($der['jeton'] ?? null) === 'jeton-test', json_encode($der));
+foreach (['8' => 'en texte', '9' => 'nul'] as $cand => $quoi) {
+    [$c, $j] = http('GET', "$api/suivi-franchise/lien?cand=$cand");
+    ok("lien, id $quoi : la page des dossiers", $c === 200 && str_starts_with((string) ($j['url'] ?? ''), $page . '?de=') && !str_contains((string) ($j['url'] ?? ''), '#'), "$c " . json_encode($j));
+}
 [$c, $j] = http('GET', "$api/suivi-franchise/lien?cand=7");
 ok('lien, le cockpit ne donne pas le n° du dossier : la page des dossiers', $c === 200 && !str_contains((string) ($j['url'] ?? ''), '#'), "$c " . json_encode($j));
 $r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglages, json_encode($r));

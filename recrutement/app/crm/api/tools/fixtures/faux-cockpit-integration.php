@@ -4,7 +4,8 @@
  * d'intégration du Suivi franchisé (`/formation/suivi-franchise/integration/*`).
  *   - sans le bon jeton (SF_FAUX_JETON) : 401 {"error":"jeton de service"}, comme le vrai ;
  *   - GET etat : {actif, migration, crmUrl}, servi même éteint (état lu dans le fichier SF_FAUX_ETAT) ;
- *   - GET dossiers/{n} : le dossier du fichier d'état, sinon 404 ;
+ *   - GET dossiers/{n} : le dossier du fichier d'état, sinon 404 — comme le vrai (sf_dossier_lire), il porte son
+ *     `id` ; un dossier sans `id` dans le fichier imite un cockpit d'avant (le CRM retombe sur la page des dossiers) ;
  *   - echo : rend ce qu'il a reçu ; lent : attend 3 s.
  * Chaque requête reçue est notée, une ligne JSON, dans SF_FAUX_JOURNAL.
  */
