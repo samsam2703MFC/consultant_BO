@@ -62,6 +62,12 @@ par le numéro de téléphone et un SMS »)
   Le cockpit y rend aussi les portails permis au compte et l'adresse de son « aller » vue du navigateur (`cockpitUrl` +
   `api/cockpit/acces/aller`) : la session du Marketing les garde (`p`, `a` du cookie signé) et chaque lien de son
   sélecteur passe par cet « aller ».
+- **Une seule adresse pour la session** (16/12/2026, Sam : « je me connecte une fois, ensuite entre cockpits ça se fait
+  de façon automatique ») : `erp_s` est un cookie de l'hôte, et le lien du SMS l'ouvre sur l'hôte publié du cockpit
+  (`pil_api_url`, un nom de domaine : atelierby.be). Une page du siège ouverte par l'adresse IP du serveur, sans session
+  sur l'IP, passe sur cet hôte au même chemin (`garde.js`, `origine` de `/acces/moi`, `connexionOrigine()`), et la page
+  de connexion aussi (`?retour=` suivant) : avant, Formation par l'IP redemandait la connexion faite sur atelierby.be.
+  Les pages des magasins (sans `data-siege`) restent sur l'adresse où elles sont ouvertes.
 - **Tables `erp_`** (communes) : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
   `erp_connexion_essais`, `erp_connexion_reglages`. **`shared/src/erp_connexion.php`** = COPIE IDENTIQUE dans le CRM
   (`app/crm/api/lib/erp_connexion.php`). Le SMS part par le CRM (SMSAPI, `POST …/integration/recrutement/sms-connexion`).

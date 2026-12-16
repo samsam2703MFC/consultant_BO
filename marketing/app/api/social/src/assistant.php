@@ -566,7 +566,10 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         // du texte — la mention sans ses dates quand le texte les dit déjà. Le même que sfPostCreer publiera.
         $pt = static fn (string $t): string => $api !== null && !empty($tpl['period']) ? sfPeriodeTexte($t, $n['du'], $n['au'], $jour) : $t;
         $datesDites = !empty($tpl['period']) && preg_match('/\{(?:du|au)\}/', (string) ($tpl['text'] ?? '') . (string) ($tpl['textNl'] ?? '')) === 1;
-        $texte = sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars);
+        // Une sélection (16/12/2026, maquette posts-texte-selection) : tous ses produits, une ligne chacun (sfCmTexteSelection).
+        $sel = $n['mise'] === 'selection' && $prod !== null && ($n['autres'] ?? []) !== []
+            ? array_merge([$prod], array_values(array_filter(array_map(static fn ($id) => $cat[(string) $id] ?? null, $n['autres'])))) : null;
+        $texte = $sel !== null ? sfCmTexteSelection($tpl, $sel, $sansPrix, 'fr', $vars) : sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars);
         if ($api !== null) { $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites); }
         // Le menu (11/12/2026) : son libellé, comme à la publication (sfPostCreer) ; sans prix, son nom seul.
         if ($menu !== null && $n['menu'] !== null) { $texte = sfAjouter($texte, $sansPrix ? (string) ($menu['libelleSansPrix'] ?? $menu['nom'] ?? '') : (string) ($menu['libelle'] ?? '')); }
@@ -576,7 +579,7 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         if (sfLangue($s) === 'nl' && trim((string) ($tpl['textNl'] ?? '')) !== '') {
             $offreNl = $n['promotion'] !== null ? (string) $n['promotion']['courtNl'] : (defined('SOC_VA_OFFRES_NL') ? (SOC_VA_OFFRES_NL[(string) ($n['offre'] ?? '')] ?? ($n['offre'] ?? '')) : ($n['offre'] ?? ''));
             $varsNl = array_replace($vars, ['produit' => ($prod['nameNl'] ?? '') !== '' ? $prod['nameNl'] : ($prod['name'] ?? ''), 'offre' => $n['offre'] !== null ? $offreNl : '']);
-            $nl = sfRemplir($pt($sp((string) $tpl['textNl'])), $varsNl);
+            $nl = $sel !== null ? sfCmTexteSelection($tpl, $sel, $sansPrix, 'nl', $varsNl) : sfRemplir($pt($sp((string) $tpl['textNl'])), $varsNl);
             if ($api !== null) { $nl = sfAjouterPromo($nl, $api, 'nl', $datesDites); }
             if ($menu !== null && $n['menu'] !== null) { $nl = sfAjouter($nl, $sansPrix ? (string) ($menu['libelleSansPrix'] ?? $menu['nom'] ?? '') : (string) ($menu['libelle'] ?? '')); }
             $n['texte'] = (string) preg_replace('/\{[a-z_:0-9]+\}/', '', socFill($nl, $s, $prod, 'nl'));
@@ -917,6 +920,46 @@ function sfCmAvecPhrase(string $texte, string $phrase): string
     $phrase = sfCmPhraseNette($phrase);
     if ($phrase === '' || str_starts_with(sfCmPhraseCle($texte), sfCmPhraseCle($phrase))) { return $texte; }
     return $phrase . "\n" . ltrim($texte);
+}
+
+/* --- Le texte d'une sélection (16/12/2026) -------------------------------------------------------------------------------
+ *
+ * Sam : « Coder A avec les recos » (maquette consultant_BO panel/docs/maquettes/posts-texte-selection) : le texte d'un post
+ * « La sélection » cite tous ses produits, une ligne chacun, son prix au bout quand « Prix » est allumé ; les noms sont
+ * ceux de TF Buddy, tels quels. Le réseau réécrit ce texte au Marketing comme les autres (`textSelection`,
+ * `textSelectionNl` du modèle) ; sans lui, celui de la maquette. La phrase de la sélection l'ouvre toujours (sfCmAvecPhrase).
+ * Le même pour l'aperçu (sfCmNormaliser) et pour la publication (sfPostCreer).
+ */
+const SF_CM_TEXTE_SELECTION = [
+    'fr' => "Aujourd’hui en vitrine chez L’Atelier By {ville} :\n{liste}\nOuvert {horaires}.",
+    'nl' => "Vandaag in de etalage bij L’Atelier By {ville}:\n{liste}\nOpen {horaires}.",
+];
+
+/** Le texte de sélection d'un modèle dans une langue : celui du réseau s'il en a un, sinon celui de la maquette. */
+function sfCmModeleSelection(array $tpl, string $L): string
+{
+    $t = trim((string) ($tpl[$L === 'nl' ? 'textSelectionNl' : 'textSelection'] ?? ''));
+    return $t !== '' ? $t : SF_CM_TEXTE_SELECTION[$L === 'nl' ? 'nl' : 'fr'];
+}
+
+/**
+ * Le texte d'une sélection : `$produits` du catalogue, le produit du post d'abord. Une ligne par produit, « – nom : prix € »
+ * (« – naam: prijs € » en néerlandais), le nom seul sans prix. `{liste}` absente du texte du réseau : la liste à la fin.
+ * Les autres variables ({produit}, {prix}…) et celles de la boutique ({ville}, {horaires}) restent celles d'un modèle.
+ */
+function sfCmTexteSelection(array $tpl, array $produits, bool $sansPrix, string $L, array $vars): string
+{
+    $lignes = [];
+    foreach ($produits as $p) {
+        $nom = trim((string) ($L === 'nl' && ($p['nameNl'] ?? '') !== '' ? $p['nameNl'] : ($p['name'] ?? '')));
+        if ($nom === '') { continue; }
+        $prix = $sansPrix ? '' : trim((string) ($p['price'] ?? ''));
+        $lignes[] = '– ' . $nom . ($prix !== '' ? ($L === 'nl' ? ': ' : ' : ') . $prix . ' €' : '');
+    }
+    $t = sfCmModeleSelection($tpl, $L);
+    if (!str_contains($t, '{liste}')) { $t = rtrim($t) . "\n{liste}"; }
+    $t = sfRemplir($sansPrix ? sfSansPrix($t) : $t, $vars);
+    return str_replace('{liste}', implode("\n", $lignes), $t);
 }
 
 /** Les modèles de brief du réseau (réglage `cm_briefs`, réglé au Marketing ; sinon ceux de la maquette), relus. */

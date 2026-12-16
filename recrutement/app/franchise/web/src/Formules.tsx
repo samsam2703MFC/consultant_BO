@@ -56,7 +56,7 @@ export function Formules({ lang, L, onDossier, onComparer }: { lang: Lang; L: L_
       [L('fo.fig.apport', 'Apport'), L('fo.f.apport', 'Dès {m}').replace('{m}', euros(15000, lang)), L('fo.f.apport.s', 'Avec notre système de prêt subordonné*.'), false],
       [L('fo.fig.magasin', 'Le magasin'), L('fo.fig.avous', 'À vous'), L('fo.f.magasin.s', "Dès l'ouverture."), false],
       [L('fo.fig.salaire', 'Votre salaire'), L('fo.f.salaire.v', 'Libre'), L('fo.f.salaire.s', 'Vous le fixez vous-même.'), false],
-      [L('fo.fig.benef', 'En plus, le bénéfice'), L('fo.fig.benef.v', '8 à 12 %'), L('fo.fig.benef.s', "de votre chiffre d'affaires, en général."), true],
+      [L('fo.f.remu', 'Pour les rémunérations'), L('fo.f.remu.v', '25 %'), L('fo.f.remu.s', "de votre chiffre d'affaires, pour le staff et le gérant."), true],
     ] as const
     : [
       [L('fo.fig.apport', 'Apport'), euros(15000, lang), L('fo.l.apport.s', "Sans crédit d'investissement."), false],
@@ -154,10 +154,10 @@ export function Comparaison({ lang, L, formule, onFormule, onDossier }: { lang: 
     [L('fo.c.avous', 'Le magasin est à vous'), L('fo.c.avous.f', "Dès l'ouverture"), L('fo.c.avous.l', 'Rachat possible dès la 3e année, à un prix déterminé d’avance')],
     [L('fo.c.finance', 'Qui finance le magasin'), L('fo.c.finance.f', 'Vous, avec la banque'), L('fo.c.finance.l', 'Le réseau, puis vous pouvez le racheter')],
     [L('fo.c.salaire', 'Votre salaire'), L('fo.c.salaire.f', '<b>Libre</b> : vous le fixez vous-même'), L('fo.c.salaire.l', '<b>{m} brut</b> au minimum par mois, dès le premier mois').replace('{m}', euros(5000, lang))],
-    [L('fo.c.construit', 'Le rachat'), L('fo.c.construit.f', 'Aucun : le magasin est déjà à vous'), L('fo.c.construit.l', 'Préparé en épargnant chaque semaine pendant trois ans')],
+    [L('fo.c.benef', 'Ce qui vous revient'), L('fo.c.benef.f', "<b>25 %</b> de votre chiffre d'affaires disponibles pour les rémunérations (staff et gérant)"), L('fo.c.benef.l', "Le bénéfice : en général <b>8 à 12 %</b> de votre chiffre d'affaires")],
+    [L('fo.c.construit', 'Le rachat'), L('fo.c.construit.f', 'Aucun : le magasin est déjà à vous'), L('fo.c.construit.l', 'Facultatif : préparé en épargnant chaque semaine pendant trois ans, puis financé sur six ans par un crédit bancaire')],
   ]
   const communes: [string, string, boolean][] = [
-    [L('fo.c.benef', 'Le bénéfice'), L('fo.c.benef.v', "Il vous revient : en général <b>8 à 12 %</b> de votre chiffre d'affaires"), false],
     [L('fo.c.suivi', 'Formation et suivi'), L('fo.c.suivi.v', 'Six semaines de formation, garant au lancement, suivi permanent'), true],
   ]
   // Textes à nous (dictionnaires relus), jamais saisis par un visiteur : le

@@ -58,7 +58,7 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
   const nbCases = b && b.ok ? Object.entries(jalons ?? {}).filter(([k, v]) => Number(k) >= debut && v && Object.keys(v).length).reduce((n, [, v]) => n + Object.keys(v).length, 0) : 0
   const nbDates = b && b.ok ? Object.keys(dates ?? {}).filter((k) => Number(k) >= debut).length : 0
   const etapeRecule = !!b && b.ok && b.cible != null && stageIdx > b.cible
-  const rien = !!b && b.ok && !b.documents.length && !b.valeurs.length && !b.countdown && !b.docusign.length && !etapeRecule && !nbCases && !nbDates
+  const rien = !!b && b.ok && !b.documents.length && !b.valeurs.length && !b.countdown && !b.suiviFranchise && !b.docusign.length && !etapeRecule && !nbCases && !nbDates
   const norm = (v: string) => v.trim().replace(/\s+/g, ' ').toLowerCase()
   const confirme = norm(saisie) === norm(nom)
   const clos = !!sim?.closed
@@ -138,6 +138,7 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
             {bloc("Countdown d'ouverture et code PIN", b.countdown ? 1 : 0, b.countdown
               ? `${b.countdown.nom} · ${b.countdown.points} points${b.countdown.appareils ? ` · ${b.countdown.appareils} appareil${b.countdown.appareils > 1 ? 's' : ''} déconnecté${b.countdown.appareils > 1 ? 's' : ''}` : ''}`
               : undefined)}
+            {bloc('Dossier du Suivi franchisé (cockpit), s’il existe', b.suiviFranchise ? 1 : 0)}
             {bloc('Envois DocuSign notés au fil', b.docusign.length, b.docusign.length ? b.docusign.join(' · ') : undefined)}
             {bloc("Dates de validation d'étape", nbDates)}
             {bloc('Cases cochées des étapes', nbCases)}

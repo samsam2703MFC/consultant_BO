@@ -117,9 +117,10 @@ function proj_etape_signature(PDO $pdo): ?int
 
 /**
  * Le candidat a-t-il signé ? Oui une fois l'étape « Signature » VALIDÉE (son
- * étape courante est au-delà), ou parcours abouti (boutique ouverte). Un
+ * étape courante est au-delà), ou dossier passé au Suivi franchisé (plan 4 :
+ * il reste sur l'étape « Signature »), ou parcours abouti (boutique ouverte). Un
  * dossier arrêté sans aboutir : non. Pas d'étape « Signature » : personne.
- * `$c` : ligne crm_candidates (stage_idx, closed, closure_reason).
+ * `$c` : ligne crm_candidates (stage_idx, closed, closure_reason, suivi_franchise_le).
  */
 function proj_a_signe(PDO $pdo, ?array $c): bool
 {
@@ -127,6 +128,8 @@ function proj_a_signe(PDO $pdo, ?array $c): bool
     $sig = proj_etape_signature($pdo);
     if ($sig === null) return false;
     if ((int) ($c['closed'] ?? 0) === 1) return preg_match('/abouti|ouverte/i', (string) ($c['closure_reason'] ?? '')) === 1;
+    // Passée au Suivi franchisé du cockpit (plan 4) : signée, même restée sur l'étape « Signature ».
+    if (trim((string) ($c['suivi_franchise_le'] ?? '')) !== '') return true;
     return (int) ($c['stage_idx'] ?? 0) > $sig;
 }
 

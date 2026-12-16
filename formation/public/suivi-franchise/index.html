@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- Le Suivi franchisé vit à /suivi-franchise/ (12/12/2026) : ouvert sous une autre adresse (le site du cockpit,
+       …/consulant_bo/suivi-franchise/), il y revient, le jeton ?de= et l'écran (#…) gardés. Avant la garde. -->
+  <script>(function () { var i = location.pathname.indexOf('/suivi-franchise/'); if (i > 0) location.replace(location.pathname.slice(i) + location.search + location.hash); })();</script>
+  <!-- La garde des pages du cockpit (shared/src/acces.php) : une page du siège, chargée à côté de la page par l'alias
+       /suivi-franchise/assets/ (shared/bin/deploy.sh). -->
+  <script src="assets/js/garde.js" data-api="api/cockpit" data-siege="1"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi franchisé — L’Atelier By</title>
+  <link rel="icon" href="img/logo.png">
+  <link rel="stylesheet" href="ds.css">
+  <link rel="stylesheet" href="sf.css">
+</head>
+<body>
+  <div class="workspace">
+    <aside class="sidebar" id="rail"></aside>
+    <div class="workspace__main">
+      <header class="topbar"><div><p class="topbar__kicker" id="kicker"></p><h1 id="titre">Suivi franchisé</h1></div><div class="topbar__actions" id="actions"></div></header>
+      <div class="app__body"><div id="page"><div class="vide">Chargement…</div></div></div>
+    </div>
+  </div>
+  <!-- La page (12/12/2026) : son rail, ses écrans, ses liens, ses compteurs (sf.js, window.SF_PAGE). La formation des
+       candidats (Candidats en formation, Formateurs, Examens théoriques, Renouvellements) est une page à part,
+       ../formation-candidats/, qui partage ce noyau et ces écrans ; « Régler l’application » reste ici (l'application
+       du franchisé et son countdown). -->
+  <script>
+    window.SF_PAGE = {
+      cle: 'suivi-franchise', kicker: 'Suivi franchisé', titre: 'Suivi franchisé', designation: 'le Suivi franchisé', defaut: 'dossiers',
+      groupes: [
+        { titre: 'Ouvertures', ecrans: ['dossiers', 'taches', 'agenda'] },
+        { titre: 'Après l’ouverture', ecrans: ['equipes'] },
+        { titre: '', ecrans: ['reglages'] },
+      ],
+      liens: [
+        { libelle: 'Formation des candidats', href: '../formation-candidats/', ico: 'toque' },
+        { libelle: 'CRM — recrutement ↗', cfg: 'crmUrl', externe: true, ico: 'mallette', absent: 'L’adresse du CRM n’est pas encore connue du cockpit.' },
+        { libelle: 'Portail Formation ↗', cfg: 'portailFormation', externe: true, ico: 'livre', absent: 'L’adresse du portail Formation est inconnue.' },
+      ],
+      compteurs: ['dossiers', 'taches'],
+    };
+  </script>
+  <!-- Le noyau (window.SF), puis les écrans, un fichier par groupe, chacun s'enregistre par SF.vue : ecr-dossiers.js,
+       ecr-dossier.js, ecr-countdown.js, ecr-formation.js, ecr-guides.js, ecr-reglages.js — dans cet ordre. La page
+       démarre une fois tout chargé (DOMContentLoaded) et la garde passée. -->
+  <script src="sf.js"></script>
+  <script src="ecr-dossiers.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="ecr-dossier.js"></script>
+  <script src="ecr-countdown.js"></script>
+  <script src="ecr-formation.js"></script>
+  <script src="ecr-guides.js"></script>
+  <script src="ecr-reglages.js"></script>
+</body>
+</html>

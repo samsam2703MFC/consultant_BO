@@ -52,5 +52,43 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`bin/examens_cron.sh`, cron 06:20, une fois par mois) ; le CRM la lit (`GET /formation/examens/banque`, jeton de
   service) et fait passer l'examen dans l'application du candidat. Rien n'entre dans un examen sans validation ici.
   Contrat : `shared/docs/contrat-api.md` § Formation · Examens théoriques.
+- **Suivi franchisé** (12/12/2026, de la signature du contrat à l'ouverture) : le code serveur dans
+  `src/suivi_franchise/` (espace de noms `SuiviFranchise`, tables `for_sf_*`, `for_cdn_*`, `for_fmt_*`, `for_exam_*`,
+  `for_gd_*` ; routes branchées par `routes.php`), la page autonome `public/suivi-franchise/` servie à `/suivi-franchise/`
+  (alias Apache de `shared/bin/deploy.sh`, comme `/commercial/`) et son API à côté d'elle,
+  `/suivi-franchise/api/cockpit/formation/suivi-franchise/…` (garde du siège, identité signée par le CRM `?de=` puis
+  cookie `sf_qui`, rien tant que `sf.actif` ≠ '1'). JavaScript sans compilation : `sf.js` (le noyau `window.SF` : API,
+  rail, routage `#vue?cle=val`, états) puis un fichier par groupe d'écrans (`ecr-*.js`, `SF.vue(…)`). Banc local :
+  `formation/tools/suivi_franchise/banc.php` (sème une base de développement désignée par `COCKPIT_DB_*`, imprime
+  l'adresse signée) ; captures : `node formation/tools/suivi_franchise/captures.cjs` (Playwright, chaque écran de
+  `ECRANS`, page par page, PNG dans `docs/maquettes/suivi-franchise/captures/`). Tests serveur :
+  `formation/bin/tests_suivi_franchise.php` (base MySQL `SF_TEST_DSN`) et `php formation/bin/sf_port_verifier.php`.
+  · **Les deux applications** (plan 3, 12/12/2026) : celle du franchisé (rétro-agenda, compétences, examen ; PIN) et celle
+  des formateurs (jeton `#f=` / candidat `#c=`), recopiées TELLES QUELLES du CRM dans le projet Vite
+  `apps/suivi-franchise/` (sources, `package-lock.json`). Le construit est COMMITÉ dans `public/suivi-franchise/app/`,
+  `public/suivi-franchise/formation/` et `public/suivi-franchise/apps-assets/` (pas de Node au déploiement) :
+  `apps/suivi-franchise/construire.sh` reconstruit, `verifier.sh` refuse un construit qui ne correspond pas aux sources.
+  Elles appellent `../api/app/…` et `../api/formation-app/…`, donc `/suivi-franchise/api/app/…` et
+  `/suivi-franchise/api/formation-app/…` : le contrôleur de l'API (`shared/public/api/index.php`) les ramène à
+  `/formation/suivi-franchise/app|formation-app/…`, les routes publiques du suivi (`sfRoutePublique`), et RIEN d'autre (une
+  autre route par ces adresses = 404) ; `sf.actif` ≠ '1' ⇒ 503 `{"error":"suivi_franchise_eteint"}`, JAMAIS 401 (l'application
+  efface le jeton du téléphone à la moindre 401). La même règle vaut pour l'adresse que vise le relais du CRM,
+  `/api/cockpit/formation/suivi-franchise/app|formation-app/…` (comparée décodée) : jamais le contrôle de session du
+  cockpit. Apache : `AliasMatch` avant
+  `Alias /suivi-franchise/`, et `index.html` / `sw.js` des deux applications jamais en cache (`deploy.sh`). Le cookie du
+  PIN (`cdn_app`) prend le chemin de l'adresse appelée (`/suivi-franchise/api/app/`). Deux adresses : le cockpit en
+  direct (`/suivi-franchise/app/`, `/suivi-franchise/formation/`), et — au plan 4, quand `sf.actif` puis le relais du CRM
+  (`sf_apps_cockpit`) s'allument (retour en arrière : dans l'ordre inverse) — les adresses du CRM (`/crm/app/`, `/crm/formation/`, `/crm/api/app/*`,
+  `/crm/api/formation-app/*`), transmises au cockpit par ce relais.
+- **Formation des candidats** (12/12/2026, décision du propriétaire : à part du Suivi franchisé, et pas le Portail de
+  formation `/formation/` — « pour ne pas le mélanger avec la formation ») : la page `public/formation-candidats/` servie à
+  `/formation-candidats/` (alias Apache à côté de celui de `/suivi-franchise/`, même API à côté d'elle, même identité :
+  cookie `sf_qui`, chemin `/`). Elle n'a que son `index.html` : feuilles, logo, noyau et écrans sont ceux du Suivi
+  franchisé, chargés en `../suivi-franchise/…`. Rail : Candidats en formation · Formateurs · Examens théoriques ·
+  Renouvellements ; « Régler l'application » et Équipes des magasins restent au Suivi franchisé. Chaque page déclare
+  `window.SF_PAGE` (son rail, ses écrans, ses liens, ses compteurs) avant `sf.js` ; un écran pointe vers un autre par
+  `SF.lien(vue, params)` (`#vue?…` sur la même page, `../<page>/#vue?…` sur l'autre : le noyau sait où vit chaque vue,
+  `ECRANS` de `sf.js`), jamais un chemin écrit à la main ; une vue de l'autre page ouverte ici (un ancien favori) y mène
+  (`location.replace`). Des changements non enregistrés (`SF.retenir`) protègent aussi la sortie de la page (beforeunload).
 - **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`,
   `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).

@@ -217,10 +217,29 @@ function reseau_vue(bool $frais = false): array
             if ((float) $r['ca'] > 0) $caPlan[(int) $r['o']] = (float) $r['ca'];
         }
     } catch (Throwable $e) {}
+    // Le countdown de chaque emplacement (ouverture prévue, n°, candidat). Basculé (plan 4) : lu au Suivi franchisé du
+    // cockpit (GET integration/emplacement/{opp}, gardé pour la requête), le candidat = la fiche passée de ce lieu.
+    require_once __DIR__ . '/sf_cockpit.php';
+    $bascule = sf_bascule_active();
     $cdn = [];
-    try {
-        foreach ($pdo->query('SELECT id, opp_id, prospect, ouverture FROM crm_cdn_projets WHERE archive = 0 AND opp_id IS NOT NULL') as $r) $cdn[(int) $r['opp_id']] = $r;
-    } catch (Throwable $e) {}
+    $passes = [];
+    if ($bascule) {
+        try {
+            foreach ($pdo->query('SELECT opp_id, name FROM crm_candidates WHERE suivi_franchise_le IS NOT NULL AND opp_id IS NOT NULL ORDER BY suivi_franchise_le, id') as $r) $passes[(int) $r['opp_id']] = (string) $r['name'];
+        } catch (Throwable $e) {}
+    } else {
+        try {
+            foreach ($pdo->query('SELECT id, opp_id, prospect, ouverture FROM crm_cdn_projets WHERE archive = 0 AND opp_id IS NOT NULL') as $r) $cdn[(int) $r['opp_id']] = $r;   // éteint seulement
+        } catch (Throwable $e) {}
+    }
+    $cdnDe = function (int $opp) use ($bascule, &$cdn, $passes): ?array {
+        if (!$bascule) return $cdn[$opp] ?? null;
+        if (!array_key_exists($opp, $cdn)) {
+            $e = sf_emplacement($opp);
+            $cdn[$opp] = $e && $e['countdownId'] !== null ? ['id' => $e['countdownId'], 'prospect' => $passes[$opp] ?? '', 'ouverture' => $e['ouverture']] : null;
+        }
+        return $cdn[$opp];
+    };
     $cands = [];
     try {
         foreach ($pdo->query('SELECT opp_id, COUNT(*) AS n, MAX(stage_idx) AS etape FROM crm_candidates WHERE closed = 0 AND opp_id IS NOT NULL GROUP BY opp_id') as $r) $cands[(int) $r['opp_id']] = ['n' => (int) $r['n'], 'etape' => (int) $r['etape']];
@@ -318,7 +337,7 @@ function reseau_vue(bool $frais = false): array
         if (isset($oppsOuverts[$id])) continue;
         $force = ($statuts[$id] ?? '') === 'hors' ? 'hors' : '';
         if ($force === 'hors') continue;
-        $c = $cdn[$id] ?? null;
+        $c = $cdnDe($id);
         $retenu = (int) ($o['assigned_candidate_id'] ?? 0);
         $kind = (string) ($o['kind'] ?? '');
         $v = $valides['opp:' . $id] ?? null;

@@ -291,11 +291,15 @@ function crm_search(string $q): array
         fn ($r) => ['title' => (string) ($r['titre'] ?: $r['objet']), 'sub' => 'Newsletter · ' . ($r['statut'] === 'envoyee' ? 'envoyée' : 'édition') . ' · ' . substr((string) $r['date_prevue'], 0, 10),
             'extrait' => $ext($r['objet'], rech_blocs((string) $r['blocs'])), 'lien' => $r['statut'] === 'envoyee' ? '#/newsletters/envoyees' : '#/newsletters']);
 
+    // Basculé (plan 4) : les countdowns et les formateurs vivent au Suivi franchisé du cockpit — ces sources sont sautées.
+    require_once __DIR__ . '/sf_cockpit.php';
+    $bascule = sf_bascule_active();
+
     // ---- Countdown (points des dossiers et du modèle) ----
-    $source('countdown', 'p.titre, p.description, p.note, p.projet_id, j.nom AS projet', 'FROM crm_cdn_points p JOIN crm_cdn_projets j ON j.id = p.projet_id',
+    if (!$bascule) $source('countdown', 'p.titre, p.description, p.note, p.projet_id, j.nom AS projet', 'FROM crm_cdn_points p JOIN crm_cdn_projets j ON j.id = p.projet_id',   // éteint seulement
         ['p.titre', 'p.description', 'p.note', 'p.sous', 'j.nom', 'j.prospect'], 'p.date',
         fn ($r) => ['title' => (string) $r['titre'], 'sub' => 'Countdown · ' . (string) $r['projet'], 'extrait' => $ext($r['description'], $r['note']), 'lien' => '#/parametres/countdown/' . (int) $r['projet_id']]);
-    $source('countdown', 'titre, description, note', 'FROM crm_cdn_modele',
+    if (!$bascule) $source('countdown', 'titre, description, note', 'FROM crm_cdn_modele',   // éteint seulement
         ['titre', 'description', 'note', 'sous'], 'j_avant DESC',
         fn ($r) => ['title' => (string) $r['titre'], 'sub' => 'Countdown · modèle par défaut', 'extrait' => $ext($r['description'], $r['note']), 'lien' => '#/parametres/countdown/modele']);
 
@@ -327,7 +331,7 @@ function crm_search(string $q): array
         fn ($r) => ['title' => (string) ($r['nom'] ?: $r['commune']), 'sub' => trim('Assistant expansion · ' . (string) $r['cp'] . ' ' . (string) $r['commune']), 'lien' => '#/assistant-expansion']);
 
     // ---- Formateurs ----
-    $source('formateur', 'nom, email', 'FROM crm_fmt_formateurs',
+    if (!$bascule) $source('formateur', 'nom, email', 'FROM crm_fmt_formateurs',   // éteint seulement
         ['nom', 'email'], 'nom',
         fn ($r) => ['title' => (string) $r['nom'], 'sub' => trim('Formateur · ' . (string) $r['email'], ' ·'), 'lien' => '#/application-mobile']);
 

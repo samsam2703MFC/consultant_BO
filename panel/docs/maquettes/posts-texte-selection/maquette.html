@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Le texte d'un post « La sélection »</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../public/dashboard/dashboard.css">
+<style>
+  /* Maquette seulement. Les cartes sont celles des posts prêts du dashboard (.ia-post) ; les visuels et les textes
+   * « aujourd'hui » sont ceux rendus en ligne à Halle le 16/12/2026 (sonde en lecture seule, sonde-phrase-selection.yml). */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif}
+  .scene{width:1240px;margin:24px auto;background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:24px 28px}
+  h2{font-weight:400;font-size:22px;margin:0 0 6px}
+  .lede{margin:0 0 14px;font-size:14px;color:var(--muted,#7A7068)}
+  .cas{display:grid;grid-template-columns:180px 1fr 1fr 1fr;gap:16px;align-items:start;padding:18px 0;border-top:1px solid var(--color-border-tertiary,#E6E0D8)}
+  .cas h3{font-weight:400;font-size:15px;margin:0 0 6px}
+  .cas .q{font-size:12.5px;color:var(--muted,#7A7068);line-height:1.45;margin:0}
+  .col small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#7A7068);margin-bottom:6px}
+  .col.apres small{color:var(--accent,#8D1D2C)}
+  .ia-post{max-width:330px}
+  .ia-post img{aspect-ratio:4/5}
+  .ia-post .t{white-space:pre-line}
+  .publie{margin:8px 0 0;font-size:12px;color:var(--muted,#7A7068)}
+  .publie pre{font:inherit;white-space:pre-wrap;margin:4px 0 0;padding:8px 10px;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;color:var(--ink,#232220);background:var(--color-background-secondary,#F7F4EF)}
+  mark{background:none;color:var(--accent,#8D1D2C)}
+  var{font-style:normal;color:var(--muted,#7A7068)}
+  .qs{margin:18px 0 0;padding:16px 0 0;border-top:1px solid var(--color-border-tertiary,#E6E0D8);font-size:13.5px;line-height:1.55}
+  .qs ol{margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="scene" id="s"></div>
+<script>
+const carte = (img, texte, meta) => `<article class="ia-post"><img alt="" src="img/${img}"><div>
+  <b><span class="m">pas encore au calendrier</span></b><span class="m">${meta}</span>
+  <p class="t">${texte}</p><span class="l"><button type="button">Retirer</button></span></div></article>`;
+const publie = (t, titre = 'Publié sur Facebook et Instagram :') => `<div class="publie">${titre}<pre>${t}</pre></div>`;
+const col = (classe, titre, img, texte, meta, apres = '') => `<div class="col ${classe}"><small>${titre}</small>${carte(img, texte, meta)}${apres}</div>`;
+
+// Les produits et les prix : ceux de Halle dans TF Buddy le 16/12/2026 (gamme « Noël & Nouvel An », lus en lecture seule).
+const NL = [['Kerststronk Cheesecake &amp; Frambozen - 4/6 personen', '24,90'], ['Kerststronk Chocolade - 4/6 personen', '24,90'],
+  ['Kerststronk praliné &amp; hazelnoot – 4/6 personen', '24,90'], ['Cougnou - Suiker', '2,90']];
+const FR = [['Bûche Cheesecake &amp; Fruits des Bois - Passion - 4/6 personnes', '24,90'], ['Bûche Chocolat - 4/6 personnes', '24,90'],
+  ['Bûche Praliné &amp; Noisettes – 4/6 personnes', '24,90'], ['Cougnou - Sucre', '2,90']];
+const liste = (l, prix, sep = ': ') => l.map(([n, p]) => `<mark>– ${n}${prix ? `${sep}${p} €` : ''}</mark>`).join('\n');
+const enPhrase = (l, et) => l.slice(0, -1).map(x => x[0]).join(', ') + ` ${et} ` + l[l.length - 1][0];
+const META = 'Modèle « Produit du jour » · La sélection · Facebook et Instagram';
+const META_V = 'Modèle « Produit du jour » · La sélection · <span style="color:var(--prize-ink,#8A6A1F)">à valider par le réseau</span>';
+
+const CAS = [
+  { titre: '1 · Phrase du réseau, 4 produits, prix allumé',
+    q: 'Halle, « Warm en huisgemaakt ». Aujourd’hui le texte ne parle que de la première bûche : les trois autres produits du visuel n’y sont pas.',
+    img: 'b-phrase-reseau.jpg', meta: META,
+    avant: 'Warm en huisgemaakt\nKerststronk Cheesecake &amp; Frambozen - 4/6 personen: 24,90 € bij L’Atelier By Halle. Open 7u00–19u00.',
+    a: `Warm en huisgemaakt\n<mark>Vandaag in de etalage bij L’Atelier By Halle:</mark>\n${liste(NL, true)}\nOpen 7u00–19u00.`,
+    b: `Warm en huisgemaakt\n<mark>${enPhrase(NL, 'en')}</mark> bij L’Atelier By Halle. Open 7u00–19u00.`,
+    fr: `Chaud et fait maison\n<mark>Aujourd’hui en vitrine chez L’Atelier By</mark> <var>{ville}</var> <mark>:</mark>\n${liste(FR, true, ' : ')}\nOuvert <var>{horaires}</var>.` },
+  { titre: '2 · Le même post, prix éteint',
+    q: 'L’interrupteur « Prix » de la carte. Aujourd’hui il retire le prix de la seule bûche citée ; proposé : les lignes perdent toutes leur prix (le visuel aussi, comme aujourd’hui : l’image montrée ici est celle avec prix, la seule rendue par la sonde).',
+    img: 'b-phrase-reseau.jpg', meta: META + ' · sans prix',
+    avant: 'Warm en huisgemaakt\nKerststronk Cheesecake &amp; Frambozen - 4/6 personen bij L’Atelier By Halle. Open 7u00–19u00.',
+    a: `Warm en huisgemaakt\n<mark>Vandaag in de etalage bij L’Atelier By Halle:</mark>\n${liste(NL, false)}\nOpen 7u00–19u00.`,
+    b: `Warm en huisgemaakt\n<mark>${enPhrase(NL, 'en')}</mark> bij L’Atelier By Halle. Open 7u00–19u00.`,
+    avantNote: 'Déduit du code (sfSansPrix) : la sonde n’a rendu ce cas qu’avec le prix.' },
+  { titre: '3 · Phrase du franchisé, 2 produits',
+    q: '« Lekker warm deze winter » : le post passe « À valider ». Le texte suit les deux produits du visuel.',
+    img: 'd-phrase-libre-2-produits.jpg', meta: META_V,
+    avant: 'Lekker warm deze winter\nKerststronk Cheesecake &amp; Frambozen - 4/6 personen: 24,90 € bij L’Atelier By Halle. Open 7u00–19u00.',
+    a: `Lekker warm deze winter\n<mark>Vandaag in de etalage bij L’Atelier By Halle:</mark>\n${liste(NL.slice(0, 2), true)}\nOpen 7u00–19u00.`,
+    b: `Lekker warm deze winter\n<mark>${enPhrase(NL.slice(0, 2), 'en')}</mark> bij L’Atelier By Halle. Open 7u00–19u00.` },
+];
+
+document.getElementById('s').innerHTML = `<h2>Le texte d’un post « La sélection »</h2>
+<p class="lede">À gauche, ce qui part aujourd’hui (relu en ligne à Halle le 16/12/2026) ; puis deux propositions. En bordeaux, ce qui change. Le visuel ne change pas.</p>
+${CAS.map(c => `<div class="cas"><div><h3>${c.titre}</h3><p class="q">${c.q}</p></div>
+  ${col('avant', 'Aujourd’hui', c.img, c.avant, c.meta, c.avantNote ? `<p class="publie">${c.avantNote}</p>` : '')}
+  ${col('apres', 'A · Une ligne par produit (recommandé)', c.img, c.a, c.meta, c.fr ? publie(c.fr, 'Le même post dans une boutique wallonne (en français) :') : '')}
+  ${col('apres', 'B · Les produits dans une phrase', c.img, c.b, c.meta)}</div>`).join('')}
+<div class="qs"><b>Questions</b><ol>
+  <li><b>A ou B ?</b> A (recommandé) : une ligne par produit, son prix au bout s’il est allumé ; on lit d’un coup d’œil, comme le visuel. B : une seule phrase, sans prix ; avec les noms entiers de TF Buddy (« - 4/6 personen »), elle devient longue.</li>
+  <li><b>La ligne d’avant la liste</b> : « Vandaag in de etalage bij L’Atelier By Halle: » (l’accroche du modèle « Produit du jour », la même pour toutes les phrases) ; recommandé : oui.</li>
+  <li><b>Les noms</b> : tels que TF Buddy les donne, « - 4/6 personen » compris (recommandé : rien d’inventé), ou coupés avant le tiret ?</li>
+  <li><b>Le réseau peut réécrire ce texte</b> au Marketing, comme les autres textes de modèle (deux champs de plus sur « Produit du jour », français et néerlandais) ; recommandé : oui.</li>
+</ol></div>`;
+</script>
+</body>
+</html>

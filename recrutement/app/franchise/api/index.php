@@ -1011,6 +1011,41 @@ function fl_opp_nom(array $o): string
  * n'y en a pas) — usage interne, pour rattacher une fiche par identifiant
  * (crm_candidates.opp_id). GET /zones, public, ne l'expose pas.
  */
+// (Défini ici, avant les routes : /zones s'en sert.)
+const FL_PROVINCES = [
+    'anvers' => ['anvers', 'antwerpen', 'province d anvers', 'provincie antwerpen'],
+    'limbourg' => ['limbourg', 'limburg'],
+    'flandre-orientale' => ['flandre orientale', 'oost vlaanderen', 'oostvlaanderen'],
+    'flandre-occidentale' => ['flandre occidentale', 'west vlaanderen', 'westvlaanderen'],
+    'brabant-flamand' => ['brabant flamand', 'vlaams brabant'],
+    'brabant-wallon' => ['brabant wallon', 'waals brabant'],
+    'hainaut' => ['hainaut', 'henegouwen'],
+    'liege' => ['liege', 'luik'],
+    'luxembourg' => ['luxembourg', 'luxemburg'],
+    'namur' => ['namur', 'namen'],
+    'bruxelles' => ['bruxelles capitale', 'region de bruxelles capitale', 'brussels hoofdstedelijk gewest', 'brussel hoofdstad', 'bruxelles', 'brussel', 'brussels'],
+];
+/**
+ * Province d'un emplacement de la page franchise (Sam, 16/12/2026 : « organiser par province, ensuite les zones ») :
+ * le code postal, sinon un nom de province dans le libellé. `toute` = l'entrée couvre toute la province
+ * (« Province de Hainaut », « Oost-Vlaanderen », « Région de Bruxelles-Capitale ») ; « Namur », « Liège », « Bruxelles »
+ * seuls restent des villes.
+ */
+function fl_lieu_province(string $cp, string $nom): array
+{
+    $n = (int) preg_replace('/\D/', '', $cp);
+    $t = fl_norm_lieu($nom);
+    $toute = (bool) preg_match('/^(province|provincie|region|regio)\b/', $t);
+    $cle = null;
+    foreach (FL_PROVINCES as $k => $vs) {
+        foreach ($vs as $v) {
+            if (($t === $v && !in_array($v, ['anvers', 'antwerpen', 'liege', 'luik', 'namur', 'namen', 'luxembourg', 'luxemburg', 'bruxelles', 'brussel', 'brussels'], true)) || preg_match('/^(province|provincie|region|regio)( de| d| du| van)? ' . preg_quote($v, '/') . '$/', $t)) { $cle = $k; $toute = true; break 2; }
+        }
+    }
+    if (!$cle && $n >= 1000 && $n <= 9999) $cle = fl_province_du_cp($n);
+    return ['prov' => $cle ?? '', 'toute' => $toute && $cle !== null];
+}
+
 function landing_zones(PDO $pdo, bool $avecOpp = false): array
 {
     $out = [];
@@ -1026,7 +1061,15 @@ function landing_zones(PDO $pdo, bool $avecOpp = false): array
             if ($nom === '') continue;
             $vusOpp[(int) $o['id']] = true;
             $vusNom[mb_strtolower($nom)] = true;
-            $out[] = [
+            $cpO = trim((string) ($o['postal_code'] ?? ''));
+            if ($cpO === '') {
+                try {
+                    $q = $pdo->prepare('SELECT crm_loc_code_postal FROM crm_loc WHERE crm_loc_opp_id = ? AND crm_loc_code_postal <> "" LIMIT 1');
+                    $q->execute([(int) $o['id']]);
+                    $cpO = (string) ($q->fetchColumn() ?: '');
+                } catch (Throwable $e) { /* sans dossier d'implantation */ }
+            }
+            $out[] = fl_lieu_province($cpO, $nom) + [
                 'name' => $nom,
                 // Le nom reste tel quel (c'est la valeur renvoyée par le
                 // formulaire) ; seule l'échéance, du texte libre, se traduit.
@@ -1055,7 +1098,7 @@ function landing_zones(PDO $pdo, bool $avecOpp = false): array
             $nom = $ville !== '' && $lieu !== '' && $lieu !== $ville ? $ville . ' — ' . $lieu : ($ville !== '' ? $ville : $lieu);
             if ($nom === '' || isset($vusNom[mb_strtolower($nom)])) continue;
             $vusNom[mb_strtolower($nom)] = true;
-            $out[] = [
+            $out[] = fl_lieu_province($cp, $nom) + [
                 'name' => $nom,
                 'meta' => trim((string) ($r['crm_loc_adresse'] ?? '')) ?: $cp,
                 'lat' => $r['crm_loc_latitude'] !== null ? (float) $r['crm_loc_latitude'] : null,
@@ -2695,19 +2738,6 @@ out([
  * crm_opp_provinces_2026_11) de la province du code postal ; sans code postal, un code postal écrit dans la réponse,
  * puis le nom d'une province (« Oost-Vlaanderen », « Hainaut »). Null : rien de sûr.
  */
-const FL_PROVINCES = [
-    'anvers' => ['anvers', 'antwerpen', 'province d anvers', 'provincie antwerpen'],
-    'limbourg' => ['limbourg', 'limburg'],
-    'flandre-orientale' => ['flandre orientale', 'oost vlaanderen', 'oostvlaanderen'],
-    'flandre-occidentale' => ['flandre occidentale', 'west vlaanderen', 'westvlaanderen'],
-    'brabant-flamand' => ['brabant flamand', 'vlaams brabant'],
-    'brabant-wallon' => ['brabant wallon', 'waals brabant'],
-    'hainaut' => ['hainaut', 'henegouwen'],
-    'liege' => ['liege', 'luik'],
-    'luxembourg' => ['luxembourg', 'luxemburg'],
-    'namur' => ['namur', 'namen'],
-    'bruxelles' => ['bruxelles capitale', 'region de bruxelles capitale', 'brussels hoofdstedelijk gewest', 'brussel hoofdstad', 'bruxelles', 'brussel', 'brussels'],
-];
 function fl_province_du_cp(int $n): ?string
 {
     if ($n === 2070) return 'flandre-orientale';
