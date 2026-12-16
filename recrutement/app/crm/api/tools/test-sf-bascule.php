@@ -8,26 +8,47 @@
  * Le passage de relais (sf_passer, sf_rattraper, dépôt du contrat signé) se teste sur une base MariaDB locale
  * `crm_test` (SF_CRM_DSN, SF_CRM_USER, SF_CRM_PASS ; défaut : socket /run/mysqld, utilisateur sf/sf — `GRANT ALL ON
  * crm_test.* TO 'sf'@'localhost'`) : le test y recrée les seules tables qu'il lit.
+ * Les lectures du CRM basculé (guide pré-ouverture, pack de signature, formateurs, réseau, recherche, « signé ») se
+ * testent sur la même base, avec les vraies lib/guides.php, formation.php, reseau.php, recherche.php et newsletters.php
+ * (nl_cockpit_base lit COCKPIT_BASE, posée par base()) : basculé, aucune table crm_cdn_* / crm_fmt_* n'est lue ni créée.
  */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
 $REGLAGES = [];
-$BASE = '';
 $JETON = 'jeton-test';   // 'lève' = cles_jeton_service() lève une exception
 $AUDIT = [];
 function setting(string $k): ?string { global $REGLAGES; return $REGLAGES[$k] ?? null; }
 function setting_put(string $k, string $v): void { global $REGLAGES; $REGLAGES[$k] = $v; }
-function nl_cockpit_base(): string { global $BASE; return $BASE; }
 $DB = null;               // la base des tests du passage de relais (MariaDB crm_test), sinon une base vide en mémoire
 $USER = null;             // le compte « connecté » (crm_current_user)
 function db(): PDO { global $DB; return $DB ??= new PDO('sqlite::memory:'); }
 function crm_current_user(): ?array { global $USER; return $USER; }
 function cles_jeton_service(PDO $pdo): string { global $JETON; if ($JETON === 'lève') throw new RuntimeException('base'); return $JETON; }
 function audit_log(string $action, string $entityType = '', string $entityRef = '', $detail = null, ?array $actor = null): void { global $AUDIT; $AUDIT[] = $action; }
+// Les fonctions d'index.php que lisent guides.php, formation.php et reseau.php (cas « lire »).
+function doc_termes_lire(): array { return ['reseau' => []]; }
+function doc_valeurs_lire(string $prospect): array
+{
+    $q = db()->prepare('SELECT var_key, valeur FROM crm_doc_valeurs WHERE prospect = ?');
+    $q->execute([$prospect]);
+    return $q->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+function opp_ensure_market_columns(): void {}
+function ensure_crm_marketing_schema(): void {}
+function tr_hash(string $fr): string { return sha1($fr); }   // lib/traduction.php (qui tire lib/cles.php, doublée ici)
+function crm_colonnes_garanties(string $table, array $cols): void { foreach ($cols as $d) { try { db()->exec("ALTER TABLE $table $d"); } catch (Throwable $e) { /* déjà là */ } } }
+/** L'adresse du cockpit : la vraie nl_cockpit_base (lib/newsletters.php) la lit dans COCKPIT_BASE. */
+function base(string $b): void { putenv('COCKPIT_BASE=' . $b); }
+base('');
 require __DIR__ . '/../lib/sf_cockpit.php';
 require __DIR__ . '/../lib/projets.php';
 require __DIR__ . '/../lib/legal.php';
+require __DIR__ . '/../lib/newsletters.php';
+require __DIR__ . '/../lib/manuel.php';
+require __DIR__ . '/../lib/guides.php';
+require __DIR__ . '/../lib/reseau.php';
+require __DIR__ . '/../lib/recherche.php';
 
 $reussis = 0; $rates = 0;
 function ok(string $nom, bool $v, string $detail = ''): void
@@ -119,7 +140,7 @@ ok('« 1 » : basculé', sf_bascule_active() === true && sf_relais_actif() === t
 $REGLAGES = [];
 
 echo "Client du cockpit\n";
-$BASE = $base;
+base($base);
 $r = sf_cockpit('GET', 'etat');
 $d = recues();
 $der = end($d) ?: [];
@@ -156,13 +177,13 @@ foreach (['texte illisible (UTF-8 invalide)' => ['nom' => "Jos\xB1"], 'nombre im
 }
 ok('corps que json_encode n’écrit pas : rien n’est parti', count(recues()) === $avant);
 
-$BASE = $mort;
+base($mort);
 $t = microtime(true);
 $r = sf_cockpit('GET', 'etat');
 $duree = microtime(true) - $t;
 ok('cockpit arrêté : code 0 « injoignable »', $r['code'] === 0 && $r['erreur'] === 'injoignable' && $r['json'] === null, json_encode($r));
 ok('cockpit arrêté : en moins de 9 s', $duree < 9, sprintf('%.1f s', $duree));
-$BASE = $base;
+base($base);
 $t = microtime(true);
 $r = sf_cockpit('GET', 'lent', null, 1);
 $duree = microtime(true) - $t;
@@ -171,9 +192,9 @@ ok('journal : méthode, chemin, code — sans corps', ($jl = (string) @file_get_
    && str_contains($jl, 'crm sf-cockpit: GET etat → 200') && !str_contains($jl, 'Élise'), $jl);
 
 echo "Page et lien signé\n";
-$BASE = 'http://185.180.206.46/consulant_bo/api/cockpit';
+base('http://185.180.206.46/consulant_bo/api/cockpit');
 ok('page du Suivi franchisé', sf_page_cockpit() === 'http://185.180.206.46/consulant_bo/suivi-franchise/', sf_page_cockpit());
-$BASE = 'https://pilotage.example/api/cockpit/';
+base('https://pilotage.example/api/cockpit/');
 ok('page : adresse finie par « / »', sf_page_cockpit() === 'https://pilotage.example/suivi-franchise/', sf_page_cockpit());
 $lien = sf_lien_dossier(12, 'Jean Test');
 $de = de_du_lien($lien);
@@ -190,7 +211,7 @@ ok('lien sans jeton de service : la page, sans ?de=', sf_lien_dossier(3, 'Jean T
 $JETON = 'jeton-test';
 
 echo "Refus d'allumage : la cause\n";
-$BASE = $base;
+base($base);
 $e = sf_etat_cockpit();
 ok('état : le code et l’erreur du cockpit', $e === ['joignable' => true, 'actif' => false, 'migration' => false, 'code' => 200, 'erreur' => null], json_encode($e));
 $JETON = 'autre';
@@ -202,15 +223,15 @@ $JETON = 'lève';
 $r = sf_bascule_ecrire(true);
 ok('allumage, jeton illisible : la même cause', ($r['_code'] ?? 0) === 409 && str_contains((string) ($r['message'] ?? ''), 'jeton de service refusé par le cockpit'), json_encode($r));
 $JETON = 'jeton-test';
-$BASE = $mort;
+base($mort);
 $r = sf_bascule_ecrire(true);
 ok('allumage, code 0 : « le cockpit ne répond pas »', ($r['_code'] ?? 0) === 409 && str_contains((string) ($r['message'] ?? ''), 'le cockpit ne répond pas'), json_encode($r));
-$BASE = "$base/ailleurs";
+base("$base/ailleurs");
 $e = sf_etat_cockpit();
 $r = sf_bascule_ecrire(true);
 ok('allumage, cockpit qui répond 404 : le code HTTP dit', $e['code'] === 404 && ($r['_code'] ?? 0) === 409 && str_contains((string) ($r['message'] ?? ''), '404'), json_encode([$e, $r]));
 ok('refus d’allumage : rien d’écrit', !isset($REGLAGES['sf_apps_cockpit']) && $AUDIT === [], json_encode([$REGLAGES, $AUDIT]));
-$BASE = $base;
+base($base);
 
 echo "Routes du CRM\n";
 $sqlite = "$dossier/crm.sqlite";
@@ -365,7 +386,7 @@ $passages = function (): array {
 $maj_etat = function (array $patch) use ($etat): void { $e = json_decode((string) file_get_contents($etat), true) ?: []; file_put_contents($etat, json_encode(array_replace($e, $patch))); };
 // Jules Rejeu : le cockpit a déjà son dossier (un premier passage dont l'écriture au CRM a raté) — il répondra `cree` faux.
 file_put_contents($etat, json_encode(['actif' => true, 'migration' => true, 'recus' => ['34' => ['id' => 134, 'pin' => '400034', 'countdownId' => 934]]]));
-$BASE = $base;
+base($base);
 $JETON = 'jeton-test';
 $REGLAGES = ['crm_public_url' => 'https://crm.test/crm'];
 $USER = ['id' => 3, 'name' => 'Sam Connecté', 'role' => 'consultant'];
@@ -464,12 +485,12 @@ foreach (['crm_url' => 'adresse', 'inactif' => 'allumé'] as $err => $mot) {
 }
 $maj_etat(['refus' => ['26' => [409, 'homonyme'], '29' => [409, 'countdown_existant']]]);
 $REGLAGES['sf_rattrapage_refus'] = json_encode(['26' => 'homonyme', '29' => 'countdown_existant']);
-$BASE = $mort;
+base($mort);
 $r = sf_passer(30, 'Pierre Test');
 ok('cockpit arrêté : « injoignable », pas de marque', ($r['ok'] ?? null) === false && ($r['erreur'] ?? '') === 'injoignable' && ($r['code'] ?? 0) === 502
    && str_contains((string) ($r['message'] ?? ''), 'ne répond pas') && $marque(30) === null, json_encode($r, JSON_UNESCAPED_UNICODE));
 ok('cockpit arrêté : pas gardé comme refus', !isset(json_decode((string) $REGLAGES['sf_rattrapage_refus'], true)['30']));
-$BASE = $base;
+base($base);
 
 echo "Rattrapage\n";
 $REGLAGES['sf_rattrapage_refus'] = json_encode(['26' => 'homonyme', '28' => 'homonyme', '29' => 'countdown_existant']);
@@ -494,10 +515,10 @@ foreach (['inactif', 'crm_url'] as $err) {
     ok("rattrapage, cockpit 409 $err : le lot s’arrête à la première fiche", $r === ['passes' => 0, 'echecs' => 1] && count(recues()) - $avantN === 1, json_encode($r));
     ok("rattrapage, cockpit 409 $err : rien n’est gardé", $REGLAGES['sf_rattrapage_refus'] === $refusAvant, (string) $REGLAGES['sf_rattrapage_refus']);
 }
-$BASE = $mort;
+base($mort);
 $r = sf_rattraper();
 ok('rattrapage, cockpit arrêté : le lot s’arrête à la première fiche', $r === ['passes' => 0, 'echecs' => 1], json_encode($r));
-$BASE = $base;
+base($base);
 $maj_etat(['refusTous' => null, 'refus' => []]);
 
 $REGLAGES['sf_rattrapage_last'] = date('Y-m-d H:i:s', time() - 600);
@@ -534,10 +555,10 @@ $r = $deposer('Gaëlle Docusign');
 $c31 = end($passages()[31]) ?: [];
 ok('basculé : le dépôt passe le dossier au Suivi franchisé', ($r['ok'] ?? null) === true && ($r['suivi']['ok'] ?? null) === true && $marque(31) !== null
    && ($c31['consultant'] ?? '') === 'Pierre Test' && ($c31['signeLe'] ?? '') === date('Y-m-d'), json_encode([$r, $c31]));
-$BASE = $mort;
+base($mort);
 $r = $deposer('Hugo Docusign');
 ok('basculé, cockpit arrêté : le dépôt réussit quand même, dossier pas marqué', ($r['ok'] ?? null) === true && ($r['suivi']['ok'] ?? null) === false && $marque(32) === null, json_encode($r));
-$BASE = $base;
+base($base);
 $q = $DB->query("SELECT COUNT(*) FROM crm_documents WHERE piece = 'contrat-docusign' AND prospect IN ('Gaëlle Docusign', 'Hugo Docusign')");
 ok('les trois pièces sont enregistrées', (int) $q->fetchColumn() === 3);
 $_POST = []; $_FILES = [];
@@ -568,6 +589,140 @@ ok('route éteinte : 409 « eteint », aucune requête', $c === 409 && ($j['erre
 arreter($crm2);
 $jl = (string) @file_get_contents("$dossier/journal-crm.log");
 ok('journal : « POST dossiers → 200 », sans nom ni e-mail', str_contains($jl, 'crm sf-cockpit: POST dossiers → 200') && !str_contains($jl, 'Anne') && !str_contains($jl, '@test.be'), $jl);
+echo "Lire chez le cockpit\n";
+/** Les tables présentes dans crm_test. */
+$tables = fn (string $like): array => $DB->query("SHOW TABLES LIKE '$like'")->fetchAll(PDO::FETCH_COLUMN);
+/** Les lectures reçues par le faux cockpit (GET guide|formateurs|emplacement/…). */
+$lectures = fn (): array => array_values(array_filter(array_map(fn ($r) => ($r['methode'] ?? '') === 'GET'
+    && preg_match('#/integration/((?:guide|formateurs|emplacement)/\d+)$#', (string) ($r['uri'] ?? ''), $m) ? $m[1] : null, recues())));
+/** Retire les tables du countdown et de la formation du CRM (celles que le CRM basculé ne doit plus lire ni créer). */
+$vider = function () use ($DB, $tables): void { foreach (array_merge($tables('crm_cdn_%'), $tables('crm_fmt_%')) as $t) $DB->exec("DROP TABLE IF EXISTS `$t`"); };
+$vider();
+foreach (['crm_reseau_valid', 'crm_reseau_clients', 'crm_reseau_statut', 'crm_reseau_contact'] as $t) $DB->exec("DROP TABLE IF EXISTS $t");
+foreach (['spot VARCHAR(120) NULL', 'postal_code VARCHAR(8) NULL', 'revenue VARCHAR(40) NULL', 'archived TINYINT(1) NOT NULL DEFAULT 0',
+          'assigned_candidate_id INT NULL', "kind VARCHAR(12) NOT NULL DEFAULT 'prospect'", 'position INT NOT NULL DEFAULT 0'] as $col) {
+    try { $DB->exec("ALTER TABLE crm_cd_opportunities ADD COLUMN $col"); } catch (Throwable $e) { /* déjà là */ }
+}
+$DB->exec("INSERT INTO crm_cd_opportunities (id, city, kind) VALUES (5, 'Dour', 'prospect')");
+$DB->exec("UPDATE crm_candidates SET opp_id = 5 WHERE id = 24");
+$DB->exec("INSERT INTO crm_doc_valeurs (prospect, var_key, valeur) VALUES ('Anne Valide', 'formateur_1', 'Ancien Formateur'), ('Anne Valide', 'formateur_2', 'Paul Crm'),
+    ('Denis Pas Signé', 'formateur_1', 'Ancien Formateur')");
+// Le référentiel du Cockpit muet depuis une minute : les guides servent leur contenu local, sans appel (MO_REF_ECHEC).
+$REGLAGES[MO_REF_ECHEC] = json_encode(['at' => time(), 'erreur' => 'essai']);
+$guide21 = ['points' => [
+        ['id' => 1, 'n' => 1, 'ligne' => 'D', 'titre' => 'Bail commercial signé au cockpit', 'type' => 'T', 'date' => '2026-11-01', 'resp' => 'ensemble', 'statut' => 'done', 'faitLe' => '2026-11-02 10:00:00'],
+        ['id' => 2, 'n' => 2, 'ligne' => 'A', 'titre' => 'Point futur au cockpit', 'type' => 'T', 'date' => '2027-02-01', 'resp' => 'franchise', 'statut' => 'todo', 'faitLe' => null],
+        ['id' => 3, 'n' => 3, 'ligne' => 'A', 'titre' => 'Point pas nécessaire', 'type' => 'T', 'date' => '2027-01-15', 'resp' => 'franchise', 'statut' => 'na', 'faitLe' => null]],
+    'lien' => 'https://crm.test/crm/app/#pin=400021', 'pin' => '400021', 'ouverture' => '2027-03-01'];
+$maj_etat(['guides' => ['21' => $guide21], 'formateurs' => ['21' => ['blocs' => ['1' => 'Zoé Formatrice', '3' => 'Marc Cockpit']]],
+    'emplacements' => ['4' => ['ouverture' => '2027-03-01', 'countdownId' => 921]]]);
+$REGLAGES['sf_apps_cockpit'] = '1';
+sf_lectures_oublier();
+
+$g = sf_guide_dossier(21);
+ok('sf_guide_dossier : points, lien, pin, ouverture du cockpit', is_array($g) && $g['pin'] === '400021' && $g['lien'] === 'https://crm.test/crm/app/#pin=400021'
+   && $g['ouverture'] === '2027-03-01' && count($g['points']) === 3, json_encode($g));
+$n = count($lectures());
+ok('sf_guide_dossier : mémorisé pour la requête (une seule lecture)', sf_guide_dossier(21) === $g && count($lectures()) === $n && $lectures() === ['guide/21'], json_encode($lectures()));
+ok('sf_guide_dossier : pas de dossier au cockpit (404) → null', sf_guide_dossier(24) === null);
+ok('sf_formateurs_dossier : {blocs: {n: nom}}', sf_formateurs_dossier(21) === ['blocs' => [1 => 'Zoé Formatrice', 3 => 'Marc Cockpit']], json_encode(sf_formateurs_dossier(21)));
+ok('sf_formateurs_dossier : pas de dossier → null', sf_formateurs_dossier(24) === null);
+ok('sf_formateurs_valeurs : formateur_<n> d’une fiche passée', sf_formateurs_valeurs('Anne Valide') === ['formateur_1' => 'Zoé Formatrice', 'formateur_3' => 'Marc Cockpit'], json_encode(sf_formateurs_valeurs('Anne Valide')));
+$n = count($lectures());
+ok('sf_formateurs_valeurs : fiche pas passée → rien, aucune lecture', sf_formateurs_valeurs('Denis Pas Signé') === [] && count($lectures()) === $n);
+$noms = fmt_noms('Anne Valide');
+ok('fmt_noms basculé : le formateur du cockpit l’emporte, le CRM complète', ($noms[1] ?? null) === ['nom' => 'Zoé Formatrice', 'source' => 'cockpit']
+   && ($noms[2] ?? null) === ['nom' => 'Paul Crm', 'source' => 'candidat'] && ($noms[3]['nom'] ?? '') === 'Marc Cockpit', json_encode($noms, JSON_UNESCAPED_UNICODE));
+
+$h = gd_html('Anne Valide', 'fr');
+ok('gd_html basculé : le QR du lien direct du cockpit', str_contains($h['retroplanning'], 'data-qr="https://crm.test/crm/app/#pin=400021"')
+   && str_contains($h['retroplanning'], 'https://crm.test/crm/app/ · Code PIN : 400 021'), $h['retroplanning']);
+ok('gd_html basculé : les points du dossier au cockpit (sans les « pas nécessaire »)', str_contains($h['retroplanning'], 'Bail commercial signé au cockpit')
+   && str_contains($h['retroplanning'], 'Point futur au cockpit') && str_contains($h['retroplanning'], '01/02/2027') && !str_contains($h['retroplanning'], 'Point pas nécessaire'), $h['retroplanning']);
+ok('gd_html basculé : l’ouverture du cockpit', str_contains($h['preouverture'], 'Ouverture prévue :</strong> 1er mars 2027') && str_contains($h['calendrier'], '01/03/2027 (J)'), mb_substr($h['preouverture'], 0, 300));
+ok('gd_html basculé : les formateurs du cockpit dans les contacts', str_contains($h['preouverture'], 'Zoé Formatrice') && !str_contains($h['preouverture'], 'Ancien Formateur'));
+ok('gd_html basculé : aucune table crm_cdn_* ni crm_fmt_* lue ni créée', $tables('crm_cdn_%') === [] && $tables('crm_fmt_%') === [], json_encode([$tables('crm_cdn_%'), $tables('crm_fmt_%')]));
+$n = count($lectures());
+$h = gd_html('Denis Pas Signé', 'fr');
+ok('gd_html basculé, fiche pas passée : ni rétro-planning ni lecture', $h['retroplanning'] === '' && count($lectures()) === $n && $tables('crm_cdn_%') === []);
+
+$r = gd_pack('Denis Pas Signé', [], false, 'Pierre Test');
+ok('pack basculé, fiche pas passée : 422 pas_passe', $r === ['error' => 'pas_passe', 'message' => 'Envoyez d’abord le dossier au Suivi franchisé.', '_code' => 422], json_encode($r, JSON_UNESCAPED_UNICODE));
+$r = gd_pack('Denis Pas Signé', [], true, 'Pierre Test');
+ok('pack basculé, fiche pas passée, envoi : 422 pas_passe, rien ne part', ($r['error'] ?? '') === 'pas_passe' && ($r['_code'] ?? 0) === 422);
+$r = gd_pack('Anne Valide', [], false, 'Pierre Test');
+ok('pack basculé, fiche passée : le lien direct et le PIN du cockpit', ($r['ok'] ?? null) === true && str_contains((string) ($r['corps'] ?? ''), 'https://crm.test/crm/app/#pin=400021')
+   && str_contains((string) ($r['corps'] ?? ''), 'Uw pincode: 400021'), json_encode($r, JSON_UNESCAPED_UNICODE));   // Anne lit le néerlandais
+ok('pack basculé : ni l’application de formation du CRM, ni table crm_fmt_*', !str_contains((string) ($r['corps'] ?? ''), 'opleidingsapp') && $tables('crm_fmt_%') === []);
+$r = gd_pack('Bruno Date', [], true, 'Pierre Test');
+ok('pack basculé, guide illisible au cockpit : refusé, jamais sans lien ni PIN', ($r['error'] ?? '') === 'guide' && ($r['_code'] ?? 0) === 502 && !isset($r['ok']), json_encode($r, JSON_UNESCAPED_UNICODE));
+
+$v = reseau_vue();
+$ligne = function (array $v, int $opp): ?array { foreach (['travaux', 'signes', 'prospection'] as $s) foreach ($v[$s] as $l) if (($l['oppId'] ?? 0) === $opp) return $l + ['_section' => $s]; return null; };
+$l4 = $ligne($v, 4);
+ok('réseau basculé : l’ouverture et le countdown du cockpit', ($l4['_section'] ?? '') === 'signes' && $l4['ouverture'] === '2027-03-01' && $l4['countdownId'] === 921 && $l4['candidat'] === 'Anne Valide', json_encode($l4, JSON_UNESCAPED_UNICODE));
+ok('réseau basculé : un emplacement sans countdown au cockpit reste en prospection', ($ligne($v, 5)['_section'] ?? '') === 'prospection' && $ligne($v, 5)['ouverture'] === null);
+ok('réseau basculé : lu par GET emplacement/{opp}, sans crm_cdn_projets', in_array('emplacement/4', $lectures(), true) && in_array('emplacement/5', $lectures(), true) && $tables('crm_cdn_%') === []);
+
+$DB->exec("CREATE TABLE crm_fmt_formateurs (id INT AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(190) NOT NULL, email VARCHAR(190) NULL, token CHAR(32) NULL, cree_le DATETIME NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$DB->exec("INSERT INTO crm_fmt_formateurs (nom, email) VALUES ('Zoé Formatrice', 'zoe@test.be')");
+$DB->exec("CREATE TABLE crm_cdn_modele (id INT AUTO_INCREMENT PRIMARY KEY, titre VARCHAR(190) NOT NULL, description TEXT NULL, note VARCHAR(255) NOT NULL DEFAULT '', sous TEXT NULL, j_avant INT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$DB->exec("INSERT INTO crm_cdn_modele (titre) VALUES ('Point Formatrice du modèle')");
+$types = fn (array $r): array => array_values(array_unique(array_column($r['results'], 'type')));
+ok('recherche basculée : ni countdown ni formateur', $types(crm_search('Formatrice')) === [], json_encode(crm_search('Formatrice'), JSON_UNESCAPED_UNICODE));
+
+$DB->exec("UPDATE crm_candidates SET suivi_franchise_le = '2026-12-15 10:00:00' WHERE id = 24");
+ok('signé : une fiche passée au Suivi franchisé, restée sur l’étape Signature', proj_a_signe($DB, ['stage_idx' => 2, 'closed' => 0, 'suivi_franchise_le' => '2026-12-15 10:00:00']) === true);
+ok('signé : étape Signature, pas passée → non', proj_a_signe($DB, ['stage_idx' => 2, 'closed' => 0, 'suivi_franchise_le' => null]) === false);
+ok('signé : passée puis arrêtée sans aboutir → non (la règle des arrêts)', proj_a_signe($DB, ['stage_idx' => 2, 'closed' => 1, 'closure_reason' => 'Désistement', 'suivi_franchise_le' => '2026-12-15 10:00:00']) === false);
+$DB->exec("UPDATE crm_candidates SET suivi_franchise_le = NULL WHERE id = 24");
+
+$REGLAGES['sf_apps_cockpit'] = '0';
+sf_lectures_oublier();
+$n = count(recues());
+ok('éteint : sf_formateurs_valeurs ne lit rien', sf_formateurs_valeurs('Anne Valide') === [] && count(recues()) === $n);
+$noms = fmt_noms('Anne Valide');
+ok('éteint : fmt_noms = les valeurs retenues au CRM', ($noms[1] ?? null) === ['nom' => 'Ancien Formateur', 'source' => 'candidat'], json_encode($noms, JSON_UNESCAPED_UNICODE));
+$REGLAGES['cdn_schema_v'] = '4';   // le test crée lui-même les tables du countdown qu'il lit
+$DB->exec("CREATE TABLE crm_cdn_projets (id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) NOT NULL, opp_id INT NULL, nom VARCHAR(190) NOT NULL DEFAULT '',
+    ouverture DATE NULL, consultant VARCHAR(160) NULL, archive TINYINT(1) NOT NULL DEFAULT 0, pin CHAR(6) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$DB->exec("CREATE TABLE crm_cdn_points (id INT AUTO_INCREMENT PRIMARY KEY, projet_id INT NOT NULL, position INT NOT NULL DEFAULT 0, n INT NOT NULL DEFAULT 0, ligne CHAR(1) NOT NULL DEFAULT 'A',
+    titre VARCHAR(190) NOT NULL DEFAULT '', type CHAR(1) NOT NULL DEFAULT 'T', date DATE NULL, date_manuelle TINYINT(1) NOT NULL DEFAULT 0, j_avant INT NULL, rec_j TEXT NULL,
+    resp VARCHAR(12) NOT NULL DEFAULT 'franchise', resp_nom VARCHAR(160) NULL, statut VARCHAR(8) NOT NULL DEFAULT 'todo', fait_le DATETIME NULL, fait_par VARCHAR(160) NULL,
+    note VARCHAR(255) NOT NULL DEFAULT '', description TEXT NULL, sous TEXT NULL, liens TEXT NULL, modele_id INT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$DB->exec("INSERT INTO crm_cdn_projets (id, prospect, opp_id, nom, ouverture, consultant, pin) VALUES (77, 'Anne Valide', 5, 'L’Atelier By Dour', '2027-05-01', 'Sam Consultant', '512345')");
+$DB->exec("INSERT INTO crm_cdn_points (projet_id, titre, date, resp, statut) VALUES (77, 'Point du countdown du CRM', '2027-04-01', 'franchise', 'todo')");
+$n = count($lectures());
+$h = gd_html('Anne Valide', 'fr');
+ok('éteint : gd_html lit le countdown du CRM (crm_cdn_*)', str_contains($h['retroplanning'], 'Point du countdown du CRM') && !str_contains($h['retroplanning'], 'au cockpit')
+   && str_contains($h['retroplanning'], '#pin=512345') && str_contains($h['preouverture'], '1er mai 2027') && str_contains($h['preouverture'], 'Sam Consultant'), $h['retroplanning']);
+$r = gd_pack('Denis Pas Signé', [], false, 'Pierre Test');
+ok('éteint : le pack se compose sans passage', ($r['ok'] ?? null) === true && !str_contains((string) ($r['corps'] ?? ''), '#pin='), json_encode($r, JSON_UNESCAPED_UNICODE));
+$v = reseau_vue();
+ok('éteint : le réseau lit le countdown du CRM', ($ligne($v, 5)['_section'] ?? '') === 'signes' && $ligne($v, 5)['ouverture'] === '2027-05-01' && $ligne($v, 5)['countdownId'] === 77
+   && $ligne($v, 4)['countdownId'] === null, json_encode([$ligne($v, 4), $ligne($v, 5)], JSON_UNESCAPED_UNICODE));
+ok('éteint : la recherche trouve le countdown et le formateur', $types(crm_search('Formatrice')) === ['countdown', 'formateur'], json_encode($types(crm_search('Formatrice'))));
+ok('éteint : aucune lecture au Suivi franchisé du cockpit', count($lectures()) === $n, json_encode(array_slice($lectures(), $n)));
+
+$REGLAGES['sf_apps_cockpit'] = '1';
+sf_lectures_oublier();
+$v = reseau_vue();
+ok('basculé : le countdown du CRM n’est plus lu (Dour en prospection)', ($ligne($v, 5)['_section'] ?? '') === 'prospection' && $ligne($v, 5)['countdownId'] === null
+   && $ligne($v, 4)['countdownId'] === 921, json_encode([$ligne($v, 4), $ligne($v, 5)], JSON_UNESCAPED_UNICODE));
+base($mort);
+sf_lectures_oublier();
+$t = microtime(true);
+$v = reseau_vue();
+$duree = microtime(true) - $t;
+ok('basculé, cockpit arrêté : le réseau répond, sans ouverture ni countdown', ($ligne($v, 4)['_section'] ?? '') === 'prospection' && $ligne($v, 4)['countdownId'] === null
+   && $ligne($v, 4)['ouverture'] === null && ($ligne($v, 5)['_section'] ?? '') === 'prospection' && $ligne($v, 5)['countdownId'] === null, json_encode([$ligne($v, 4), $ligne($v, 5)]));
+ok('basculé, cockpit arrêté : une seule tentative pour toute la requête', $duree < 9, sprintf('%.1f s', $duree));
+ok('basculé, cockpit arrêté : sf_guide_dossier → null', sf_guide_dossier(21) === null);
+$r = gd_pack('Anne Valide', [], false, 'Pierre Test');
+ok('basculé, cockpit arrêté : le pack est refusé', ($r['error'] ?? '') === 'guide' && ($r['_code'] ?? 0) === 502, json_encode($r, JSON_UNESCAPED_UNICODE));
+base($base);
+sf_lectures_oublier();
+$vider();
 foreach ($DB->query("SELECT file_path FROM crm_documents WHERE piece = 'contrat-docusign' AND file_path LIKE '/crm/uploads/documents/%'")->fetchAll(PDO::FETCH_COLUMN) as $p) {
     @unlink("$uploads/documents/" . basename((string) $p));
 }

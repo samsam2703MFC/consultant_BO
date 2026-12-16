@@ -9,6 +9,9 @@
  *   - POST dossiers : le passage de relais (sf_dossier_recevoir) — 409 inactif cockpit éteint, 422 candidat, refus imposés
  *     par le fichier d'état (`refus` {candId: [code, erreur]}, `refusTous` [code, erreur]) ; sinon le dossier est créé
  *     une fois (`recus`), puis rendu à l'identique, `cree` faux ;
+ *   - GET guide/{n}, formateurs/{n} : `guides` / `formateurs` du fichier d'état, sinon 404 ; GET emplacement/{n} :
+ *     `emplacements`, sinon {ouverture: null, countdownId: null} — comme le vrai (sf_guide_lire, sf_formateurs_lire,
+ *     sf_emplacement_lire) ;
  *   - echo : rend ce qu'il a reçu ; lent : attend 3 s.
  * Chaque requête reçue est notée, une ligne JSON, dans SF_FAUX_JOURNAL.
  */
@@ -47,6 +50,18 @@ if ($methode === 'GET' && preg_match('#^/dossiers/(\d+)$#', $reste, $m)) {
     $d = $etat['dossiers'][$m[1]] ?? null;
     if (!is_array($d)) { http_response_code(404); echo '{"error":"Dossier inconnu"}'; exit; }
     echo json_encode($d, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+// Les lectures du CRM basculé (sf_guide_lire, sf_formateurs_lire, sf_emplacement_lire) : le fichier d'état, `guides`,
+// `formateurs`, `emplacements` par n° ; guide et formateurs inconnus = 404, emplacement inconnu = sans countdown (comme le vrai).
+if ($methode === 'GET' && preg_match('#^/(guide|formateurs)/(\d+)$#', $reste, $m)) {
+    $d = $etat[$m[1] === 'guide' ? 'guides' : 'formateurs'][$m[2]] ?? null;
+    if (!is_array($d)) { http_response_code(404); echo '{"error":"Dossier inconnu"}'; exit; }
+    echo json_encode($d, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($methode === 'GET' && preg_match('#^/emplacement/(\d+)$#', $reste, $m)) {
+    echo json_encode($etat['emplacements'][$m[1]] ?? ['ouverture' => null, 'countdownId' => null]);
     exit;
 }
 if ($methode === 'POST' && $reste === '/dossiers') {

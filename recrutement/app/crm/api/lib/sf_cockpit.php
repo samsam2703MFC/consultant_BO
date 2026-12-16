@@ -7,6 +7,10 @@
  * et l'arrêt des passes quotidiennes). Éteint, le CRM ne change rien et n'appelle le cockpit que sur les routes
  * /suivi-franchise/* qu'on lui demande explicitement (état, lien).
  *
+ * Basculé, le CRM LIT au cockpit ce qui vit désormais au Suivi franchisé (sf_guide_dossier, sf_formateurs_dossier,
+ * sf_emplacement : GET integration/guide|formateurs|emplacement/{n}, gardés pour la requête) : guide pré-ouverture et pack
+ * de signature (guides.php), formateurs désignés (formation.php fmt_noms, GET /doc-valeurs), réseau (reseau.php).
+ *
  * Tout appel au cockpit passe par sf_cockpit() : jeton de service `X-Service-Token`, par le serveur lui-même
  * (sf_relais_cible, la règle de nl_http_get), 8 s pour une lecture, 15 s pour une écriture. Journal : méthode,
  * chemin, code — jamais une donnée personnelle.
@@ -203,6 +207,106 @@ function sf_valider_signature(PDO $pdo, int $candId): bool
         error_log('crm sf-cockpit: validation de Signature : ' . $e->getMessage());
         return false;
     }
+}
+
+/* ---------------- ce que le CRM basculé lit chez le cockpit (Task 4) ---------------- */
+
+/** Les lectures du cockpit gardées pour la requête : [chemin => réponse|null] ; `muet` = il n'a pas répondu (plus rappelé). */
+function &sf_lectures(): array
+{
+    static $l = ['memo' => [], 'muet' => false];
+    return $l;
+}
+
+/** Oublie les lectures gardées (bancs d'essai : une « requête » par cas). */
+function sf_lectures_oublier(): void
+{
+    $l = &sf_lectures();
+    $l = ['memo' => [], 'muet' => false];
+}
+
+/**
+ * Une lecture du cockpit (GET integration/<chemin>), gardée pour la requête : un 200 rend son JSON, autre chose null.
+ * Cockpit muet (code 0 : injoignable, jeton) : null, et il n'est plus rappelé pendant la requête — une page qui lit
+ * trente emplacements n'attend pas trente fois 8 s.
+ */
+function sf_lire(string $chemin): ?array
+{
+    $l = &sf_lectures();
+    if (array_key_exists($chemin, $l['memo'])) return $l['memo'][$chemin];
+    if ($l['muet']) return null;
+    $r = sf_cockpit('GET', $chemin);
+    if ($r['code'] === 0) $l['muet'] = true;
+    return $l['memo'][$chemin] = $r['code'] === 200 && is_array($r['json']) ? $r['json'] : null;
+}
+
+/**
+ * Le guide d'un dossier au cockpit (GET integration/guide/{cand}, sf_guide_lire) : {points, lien, pin, ouverture} —
+ * les points du countdown (sans les « pas nécessaire »), le lien direct de l'application et son PIN, l'ouverture
+ * (AAAA-MM-JJ ou null). null : pas de dossier (404), réponse illisible ou cockpit injoignable. Gardé pour la requête.
+ */
+function sf_guide_dossier(int $candId): ?array
+{
+    if ($candId <= 0) return null;
+    $j = sf_lire('guide/' . $candId);
+    if ($j === null || !is_array($j['points'] ?? null) || !is_string($j['lien'] ?? null) || !is_string($j['pin'] ?? null)) return null;
+    $ouv = is_string($j['ouverture'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['ouverture']) ? $j['ouverture'] : null;
+    return ['points' => array_values(array_filter($j['points'], 'is_array')), 'lien' => $j['lien'], 'pin' => $j['pin'], 'ouverture' => $ouv];
+}
+
+/**
+ * Les formateurs désignés d'un dossier au cockpit (GET integration/formateurs/{cand}) : ['blocs' => [n => nom]].
+ * null : pas de dossier, illisible ou injoignable. Gardé pour la requête.
+ */
+function sf_formateurs_dossier(int $candId): ?array
+{
+    if ($candId <= 0) return null;
+    $j = sf_lire('formateurs/' . $candId);
+    if ($j === null || !is_array($j['blocs'] ?? null)) return null;
+    $b = [];
+    foreach ($j['blocs'] as $n => $nom) if (preg_match('/^\d{1,2}$/D', (string) $n) && is_string($nom) && trim($nom) !== '') $b[(int) $n] = trim($nom);
+    ksort($b);
+    return ['blocs' => $b];
+}
+
+/**
+ * L'ouverture et le countdown d'un emplacement au cockpit (GET integration/emplacement/{opp}) : ['ouverture' => ?string,
+ * 'countdownId' => ?int]. null : illisible ou injoignable. Gardé pour la requête.
+ */
+function sf_emplacement(int $oppId): ?array
+{
+    if ($oppId <= 0) return null;
+    $j = sf_lire('emplacement/' . $oppId);
+    if ($j === null) return null;
+    $ouv = is_string($j['ouverture'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['ouverture']) ? $j['ouverture'] : null;
+    return ['ouverture' => $ouv, 'countdownId' => is_int($j['countdownId'] ?? null) && $j['countdownId'] > 0 ? $j['countdownId'] : null];
+}
+
+/** Le n° de LA fiche de ce nom passée au Suivi franchisé (suivi_franchise_le posé), sinon null (aucune, ou plusieurs). */
+function sf_fiche_passee(string $nom): ?int
+{
+    $nom = trim($nom);
+    if ($nom === '') return null;
+    try {
+        $q = db()->prepare('SELECT id FROM crm_candidates WHERE name = ? AND suivi_franchise_le IS NOT NULL');
+        $q->execute([$nom]);
+        $ids = $q->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) { return null; }
+    return count($ids) === 1 ? (int) $ids[0] : null;
+}
+
+/**
+ * Basculé : les formateurs du cockpit pour la fiche `$nom` (passée), en variables du guide — ['formateur_<n>' => nom].
+ * Ils l'emportent sur crm_doc_valeurs.formateur_<n> (fmt_noms, GET /doc-valeurs). Éteint, pas passée, cockpit muet : [].
+ */
+function sf_formateurs_valeurs(string $nom): array
+{
+    if (!sf_bascule_active()) return [];
+    $id = sf_fiche_passee($nom);
+    $f = $id !== null ? sf_formateurs_dossier($id) : null;
+    $out = [];
+    foreach ($f['blocs'] ?? [] as $n => $v) $out['formateur_' . $n] = $v;
+    return $out;
 }
 
 /** Les refus du cockpit propres à une fiche : gardés (sf_rattrapage_refus), retentés seulement par le bouton. */

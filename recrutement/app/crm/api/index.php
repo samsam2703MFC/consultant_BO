@@ -15939,7 +15939,10 @@ try {
         } catch (Throwable $e) { out(['choix' => []]); }
     }
     if ($method === 'GET' && $path === '/doc-valeurs') {
-        out(['valeurs' => doc_valeurs_lire((string) ($_GET['prospect'] ?? ''))]);
+        // Basculé (plan 4) : les formateurs désignés au Suivi franchisé du cockpit l'emportent sur formateur_<n> retenus ici.
+        require_once __DIR__ . '/lib/sf_cockpit.php';
+        $p = (string) ($_GET['prospect'] ?? '');
+        out(['valeurs' => sf_formateurs_valeurs($p) + doc_valeurs_lire($p)]);
     }
     if ($method === 'PUT' && $path === '/doc-valeurs') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
@@ -17241,7 +17244,7 @@ try {
         try {
             $in = implode(',', array_fill(0, count($adrs), '?'));
             ensure_crm_marketing_schema();
-            $st = db()->prepare("SELECT email, name, zone, lang, stage_idx, closed, closure_reason FROM crm_candidates WHERE email IN ($in)");
+            $st = db()->prepare("SELECT email, name, zone, lang, stage_idx, closed, closure_reason, suivi_franchise_le FROM crm_candidates WHERE email IN ($in)");
             $st->execute($adrs);
             foreach ($st->fetchAll() as $r) $noms[strtolower((string) $r['email'])] = ['nom' => (string) $r['name'], 'lieu' => (string) ($r['zone'] ?? ''), 'lang' => tr_lang($r['lang'] ?? 'fr'), 'signe' => proj_a_signe(db(), $r)];
         } catch (Throwable $e) { /* sans nom, les variables restent vides */ }

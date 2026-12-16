@@ -245,9 +245,20 @@ function gd_a_trancher(): array
 
 /* ---------------- un dossier : ses dates, son countdown, son guide imprimé ---------------- */
 
-/** Le countdown d'un candidat : projet + points (ou null). */
+/**
+ * Le countdown d'un candidat : projet {pin, ouverture, consultant, lien?} + points (ou null). Basculé (plan 4) : le
+ * dossier du Suivi franchisé au cockpit (GET integration/guide/{cand}, sf_guide_dossier), pour la fiche passée de ce
+ * nom — son lien direct, son PIN, son ouverture et ses points ; pas passée ou cockpit muet : null.
+ */
 function gd_countdown(string $prospect): ?array
 {
+    require_once __DIR__ . '/sf_cockpit.php';
+    if (sf_bascule_active()) {
+        $id = sf_fiche_passee($prospect);
+        $g = $id !== null ? sf_guide_dossier($id) : null;
+        return $g === null ? null : ['projet' => ['pin' => $g['pin'], 'ouverture' => $g['ouverture'], 'consultant' => '', 'lien' => $g['lien']], 'points' => $g['points']];
+    }
+    // éteint seulement : le countdown du CRM (crm_cdn_*).
     require_once __DIR__ . '/countdown.php';
     cdn_schema();
     $st = db()->prepare('SELECT * FROM crm_cdn_projets WHERE prospect = ? AND archive = 0 LIMIT 1');
@@ -259,6 +270,9 @@ function gd_countdown(string $prospect): ?array
     $pts = array_map(fn ($r) => cdn_point_out($r, $pr['ouverture'] ?: null), $q->fetchAll());
     return ['projet' => $pr, 'points' => $pts];
 }
+
+/** Une date AAAA-MM-JJ décalée de `$j` jours (la règle de cdn_plus, sans le module du countdown). */
+function gd_jours(string $date, int $j): string { return (new DateTimeImmutable($date))->modify(($j >= 0 ? '+' : '') . $j . ' days')->format('Y-m-d'); }
 
 function gd_date_courte(?string $d, string $lang): string
 {
@@ -405,7 +419,8 @@ function gd_html(string $prospect, string $lang): array
                 $vus = [];
                 foreach (fmt_noms($prospect) as $n => $x) if ($x['nom'] !== '') $vus[$x['nom']][] = $n;
                 foreach ($vus as $nom => $ns) {
-                    $f = fmt_formateur($nom);
+                    // L'e-mail du formateur : celui du CRM, éteint seulement (basculé, il vit au cockpit).
+                    $f = sf_bascule_active() ? null : fmt_formateur($nom);
                     $h .= $tr . '<td>' . $T['formateur'] . ' · ' . $T['bloc'] . ' ' . implode(', ', $ns) . '</td><td>' . $e($nom) . ($f && $f['email'] ? '<br>' . $e($f['email']) : '') . '</td></tr>';
                 }
             }
@@ -415,7 +430,7 @@ function gd_html(string $prospect, string $lang): array
         }
         $h .= '<table>' . $th($T['point'], $T['qui'], $T['quand'], $T['preuve'], $T['etat']);
         foreach ($s['points'] as $p) {
-            $quand = $p['j'] === null ? '' : ($ouv ? gd_date_courte(cdn_plus((string) $ouv, -$p['j']), $lang) : ($p['j'] === 0 ? $T['fin'] : 'J-' . $p['j']));
+            $quand = $p['j'] === null ? '' : ($ouv ? gd_date_courte(gd_jours((string) $ouv, -$p['j']), $lang) : ($p['j'] === 0 ? $T['fin'] : 'J-' . $p['j']));
             $lie = $parTitre[gd_cle_titre($p['titre']['fr'])] ?? null;
             $etat = $lie ? ($lie['statut'] === 'done' ? '✓ ' . $T['fait'] . ' ' . gd_date_courte((string) $lie['faitLe'], $lang) : $T['afaire']) : '';
             $h .= $tr . '<td>' . $e(gd_dans($p['titre'], $nl)) . '</td><td>' . $e(GD_QUI[$p['qui']][$L]) . '</td><td style="white-space:nowrap">' . $e($quand)
@@ -426,10 +441,11 @@ function gd_html(string $prospect, string $lang): array
     // Le rétro-planning du dossier : le code QR de son app (lien direct, PIN compris), puis ses points du countdown, par date.
     $rp = '';
     $pin = (string) ($cd['projet']['pin'] ?? '');
-    if ($cd && preg_match('/^\d{6}$/', $pin) && function_exists('cdn_lien_direct')) {
+    if ($cd && is_string($cd['projet']['lien'] ?? null)) $lien = $cd['projet']['lien'];   // basculé : le lien direct du cockpit
+    elseif ($cd && preg_match('/^\d{6}$/', $pin) && function_exists('cdn_lien_direct')) {
         $lien = cdn_lien_direct($pin);
     }
-    if (isset($lien) && preg_match('#^https?://#', $lien)) {
+    if (isset($lien) && preg_match('#^https?://#', $lien) && preg_match('/^\d{6}$/', $pin)) {
         $Q = $nl ? ['t' => 'Uw retroplanning op uw telefoon', 'p' => 'Scan deze QR-code: de app opent op uw dossier (tijdlijn, agenda, documenten) en geeft altijd de bijgewerkte stand.',
                 'adr' => 'Adres', 'pin' => 'Pincode']
             : ['t' => 'Votre rétro-planning sur votre téléphone', 'p' => 'Scannez ce code QR : l’application s’ouvre sur votre dossier (frise, agenda, documents) et donne toujours l’état à jour.',
@@ -437,7 +453,7 @@ function gd_html(string $prospect, string $lang): array
         $rp .= '<table style="page-break-inside:avoid;break-inside:avoid;width:100%;border-collapse:collapse;margin:0 0 6mm"><tr>'
             . '<td style="width:36mm;vertical-align:top;padding:0 5mm 0 0;border:0"><img data-qr="' . htmlspecialchars($lien, ENT_QUOTES, 'UTF-8') . '" alt="QR" style="width:32mm;height:32mm;display:block" /></td>'
             . '<td style="vertical-align:middle;border:0"><p style="margin:0 0 2mm"><strong>' . $Q['t'] . '</strong></p><p style="margin:0 0 2mm">' . $Q['p'] . '</p>'
-            . '<p style="margin:0;font-size:9pt">' . $Q['adr'] . ($nl ? ': ' : ' : ') . $e(cdn_app_url()) . ' · ' . $Q['pin'] . ($nl ? ': ' : ' : ') . substr($pin, 0, 3) . ' ' . substr($pin, 3) . '</p></td></tr></table>' . "\n";
+            . '<p style="margin:0;font-size:9pt">' . $Q['adr'] . ($nl ? ': ' : ' : ') . $e((string) preg_replace('/#.*$/s', '', $lien)) . ' · ' . $Q['pin'] . ($nl ? ': ' : ' : ') . substr($pin, 0, 3) . ' ' . substr($pin, 3) . '</p></td></tr></table>' . "\n";
     }
     if ($cd && $cd['points']) {
         $pts = array_values(array_filter($cd['points'], fn ($p) => $p['date'] && $p['statut'] !== 'na'));
@@ -472,7 +488,7 @@ function gd_html(string $prospect, string $lang): array
             . '<table>' . $th($nl ? 'Wanneer' : 'Quand', $T['point'], $T['qui'], $nl ? 'Thema' : 'Thème');
         foreach ($cal as $c) {
             $rel = $c['j'] === 0 ? $J : $J . '-' . $c['j'];
-            $quand = $ouv ? gd_date_courte(cdn_plus((string) $ouv, -$c['j']), $lang) . ' (' . $rel . ')' : $rel;
+            $quand = $ouv ? gd_date_courte(gd_jours((string) $ouv, -$c['j']), $lang) . ' (' . $rel . ')' : $rel;
             $ca .= $tr . '<td style="white-space:nowrap">' . $e($quand) . '</td><td>' . $e($c['titre']) . '</td><td>' . $e($c['qui']) . '</td><td>' . $e($c['theme']) . "</td></tr>\n";
         }
         $ca .= "</table>\n";
@@ -668,6 +684,17 @@ function gd_pack(string $prospect, array $docIds, bool $envoyer, ?string $user):
     $st->execute([$prospect]);
     $c = $st->fetch();
     if (!$c) return ['error' => 'introuvable', '_code' => 404];
+    // Basculé (plan 4) : le lien et le PIN sont ceux du dossier au Suivi franchisé du cockpit — jamais de pack sans eux.
+    require_once __DIR__ . '/sf_cockpit.php';
+    $bascule = sf_bascule_active();
+    $cd = null;
+    if ($bascule) {
+        if (sf_fiche_passee($prospect) === null) return ['error' => 'pas_passe', 'message' => 'Envoyez d’abord le dossier au Suivi franchisé.', '_code' => 422];
+        $cd = gd_countdown($prospect);
+        if ($cd === null || !preg_match('/^\d{6}$/', (string) $cd['projet']['pin']) || !preg_match('#^https?://#', (string) $cd['projet']['lien'])) {
+            return ['error' => 'guide', 'message' => 'Le lien et le code PIN du dossier n’ont pas pu être lus au Suivi franchisé : réessayez plus tard.', '_code' => 502];
+        }
+    }
     $lang = (string) $c['lang'] === 'nl' ? 'nl' : 'fr';
     $T = gd_pack_textes($lang);
     $prenom = trim(explode(' ', trim((string) $c['name']))[0] ?? '');
@@ -679,10 +706,16 @@ function gd_pack(string $prospect, array $docIds, bool $envoyer, ?string $user):
         foreach ($q->fetchAll() as $r) $noms[(int) $r['id']] = (string) $r['name'];
         $ids = array_values(array_filter($ids, fn ($i) => isset($noms[$i])));
     }
-    $cd = gd_countdown($prospect);
     $acces = '';
-    if ($cd && (string) $cd['projet']['pin'] !== '') $acces .= strtr($T['cd'], ['{lien}' => cdn_app_url(), '{pin}' => (string) $cd['projet']['pin']]) . "\n\n";
-    $acces .= strtr($T['fmt'], ['{lien}' => fmt_app_url('c', fmt_jeton_candidat($prospect))]) . "\n";
+    if ($bascule) {
+        // L'application du dossier (lien direct, PIN compris) : son onglet « Compétences » porte la formation.
+        $acces .= strtr($T['cd'], ['{lien}' => (string) $cd['projet']['lien'], '{pin}' => (string) $cd['projet']['pin']]) . "\n";
+    } else {
+        // éteint seulement : le countdown et l'application de formation du CRM.
+        $cd = gd_countdown($prospect);
+        if ($cd && (string) $cd['projet']['pin'] !== '') $acces .= strtr($T['cd'], ['{lien}' => cdn_app_url(), '{pin}' => (string) $cd['projet']['pin']]) . "\n\n";
+        $acces .= strtr($T['fmt'], ['{lien}' => fmt_app_url('c', fmt_jeton_candidat($prospect))]) . "\n";
+    }
     $docs = $ids ? $T['docs'] . "\n" . implode("\n", array_map(fn ($i) => '· ' . $noms[$i], $ids)) . "\n" : '';
     $v = ['{prenom}' => $prenom, '{nom}' => (string) $c['name'], '{docs}' => $docs, '{acces}' => $acces];
     $objet = strtr($T['objet'], $v);

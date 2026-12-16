@@ -261,12 +261,14 @@ export const isConverted = (c: Candidate) => isSuccessClosure(c.closureReason) |
 export const isAbandoned = (c: Candidate) => !!c.closed && !isSuccessClosure(c.closureReason)
 /**
  * A-t-il signé ? L'étape « Signature » (`etapeSig`, donnée par le serveur) est
- * VALIDÉE — son étape courante est au-delà — ou le parcours a abouti. Même
- * règle que `proj_a_signe` (lib/projets.php) : c'est elle qui ouvre les plans
- * d'implantation au candidat (client : rien avant la signature).
+ * VALIDÉE — son étape courante est au-delà —, ou le dossier est passé au Suivi
+ * franchisé du cockpit (`suiviFranchiseLe`, plan 4 : il reste sur l'étape
+ * « Signature »), ou le parcours a abouti. Même règle que `proj_a_signe`
+ * (lib/projets.php) : c'est elle qui ouvre les plans d'implantation au candidat
+ * (client : rien avant la signature).
  */
 export const aSigne = (c: Candidate, etapeSig: number | null) =>
-  etapeSig != null && (c.closed ? isSuccessClosure(c.closureReason) : c.stageIdx > etapeSig)
+  etapeSig != null && (c.closed ? isSuccessClosure(c.closureReason) : (!!c.suiviFranchiseLe || c.stageIdx > etapeSig))
 /** Étape exacte où le candidat s'est arrêté (fige closedStageIdx, sinon l'étape courante). */
 export const stopStage = (c: Candidate) => (c.closedStageIdx ?? c.stageIdx)
 
