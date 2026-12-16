@@ -6,100 +6,130 @@
   {
    "id": 2110001,
    "nom": "Boulettes sauce Liégoise & purée",
-   "information_1": "Boulettes à la sauce liégeoise et purée, finies en boutique. Ingrédients : boulettes (viande de porc, œufs, chapelure, oignons, sel, poivre), sauce liégeoise, purée (pommes de terre, lait, beurre, sel, poivre), persil plat.",
-   "information_2": "Balletjes in Luikse saus met puree, afgewerkt in de winkel. Ingrediënten: balletjes (varkensvlees, eieren, paneermeel, uien, zout, peper), Luikse saus, puree (aardappelen, melk, boter, zout, peper), platte peterselie."
+   "information_1": "Boulettes de porc à la sauce liégeoise, avec une purée de pommes de terre au beurre. Un grand classique de chez nous, généreux et réconfortant.",
+   "information_2": "Balletjes van varkensvlees in Luikse saus, met aardappelpuree met boter. Een grote klassieker van bij ons, rijkelijk en hartverwarmend.",
+   "ingredients_fr": "Ingrédients : boulettes (viande de porc, œufs, chapelure, oignons, sel, poivre), sauce liégeoise, purée (pommes de terre, lait, beurre, sel, poivre), persil plat.",
+   "ingredients_nl": "Ingrediënten: balletjes (varkensvlees, eieren, paneermeel, uien, zout, peper), Luikse saus, puree (aardappelen, melk, boter, zout, peper), platte peterselie."
   },
   {
    "id": 2110002,
    "nom": "Boulettes sauce tomate & purée",
-   "information_1": "Boulettes à la sauce tomate maison et purée, finies en boutique. Ingrédients : boulettes (viande de porc, œufs, chapelure, oignons, sel, poivre), sauce tomate maison (tomates pelées, tomates fraîches, huile d'olive, thym, sel, poivre), purée (pommes de terre, lait, beurre, sel, poivre), persil plat.",
-   "information_2": "Balletjes in huisgemaakte tomatensaus met puree, afgewerkt in de winkel. Ingrediënten: balletjes (varkensvlees, eieren, paneermeel, uien, zout, peper), huisgemaakte tomatensaus (gepelde tomaten, verse tomaten, olijfolie, tijm, zout, peper), puree (aardappelen, melk, boter, zout, peper), platte peterselie."
+   "information_1": "Boulettes de porc à la sauce tomate maison, au thym et à l'huile d'olive, avec une purée de pommes de terre au beurre. Un plat familial, simple et généreux.",
+   "information_2": "Balletjes van varkensvlees in huisgemaakte tomatensaus met tijm en olijfolie, met aardappelpuree met boter. Een eenvoudig en rijkelijk familiegerecht.",
+   "ingredients_fr": "Ingrédients : boulettes (viande de porc, œufs, chapelure, oignons, sel, poivre), sauce tomate maison (tomates pelées, tomates fraîches, huile d'olive, thym, sel, poivre), purée (pommes de terre, lait, beurre, sel, poivre), persil plat.",
+   "ingredients_nl": "Ingrediënten: balletjes (varkensvlees, eieren, paneermeel, uien, zout, peper), huisgemaakte tomatensaus (gepelde tomaten, verse tomaten, olijfolie, tijm, zout, peper), puree (aardappelen, melk, boter, zout, peper), platte peterselie."
   },
   {
    "id": 2110005,
    "nom": "Cannelloni - poulet & estragon",
-   "information_1": "Trois cannelloni au poulet et à l'estragon, nappés de béchamel et parsemés de parmesan en boutique. Ingrédients : cannelloni poulet-estragon, sauce arrabbiata, crème fraîche, béchamel, parmesan.",
-   "information_2": "Drie cannelloni met kip en dragon, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: cannelloni kip-dragon, arrabbiatasaus, verse room, bechamel, parmezaan."
+   "information_1": "Trois cannelloni au poulet et à l'estragon, nappés de béchamel, de crème fraîche et de sauce arrabbiata, parsemés de parmesan. Un plat italien réconfortant.",
+   "information_2": "Drie cannelloni met kip en dragon, met bechamelsaus, verse room en arrabbiatasaus, bestrooid met parmezaan. Een hartverwarmend Italiaans gerecht.",
+   "ingredients_fr": "Ingrédients : cannelloni poulet-estragon, sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+   "ingredients_nl": "Ingrediënten: cannelloni kip-dragon, arrabbiatasaus, verse room, bechamel, parmezaan."
   },
   {
    "id": 2110006,
    "nom": "Cannelloni - ricotta & épinards",
-   "information_1": "Trois cannelloni à la ricotta et aux épinards, nappés de béchamel, de crème fraîche et de sauce arrabbiata, parsemés de parmesan en boutique. Un plat italien réconfortant.",
-   "information_2": "Drie cannelloni met ricotta en spinazie, met bechamelsaus, verse room en arrabbiatasaus, in de winkel bestrooid met parmezaan. Een hartverwarmend Italiaans gerecht.",
+   "information_1": "Trois cannelloni à la ricotta et aux épinards, nappés de béchamel, de crème fraîche et de sauce arrabbiata, parsemés de parmesan. Un plat italien réconfortant.",
+   "information_2": "Drie cannelloni met ricotta en spinazie, met bechamelsaus, verse room en arrabbiatasaus, bestrooid met parmezaan. Een hartverwarmend Italiaans gerecht.",
    "ingredients_fr": "Ingrédients : cannelloni (semoule de blé dur, œufs, ricotta, épinards, oignons, lait, beurre, farine de blé, sel, poivre), sauce arrabbiata, crème fraîche, béchamel, parmesan.",
    "ingredients_nl": "Ingrediënten: cannelloni (harde-tarwegriesmeel, eieren, ricotta, spinazie, uien, melk, boter, tarwebloem, zout, peper), arrabbiatasaus, verse room, bechamel, parmezaan."
   },
   {
    "id": 6700116,
    "nom": "Chili con carne",
-   "information_1": "Chili con carne et riz basmati, avec poivrons et maïs, fini en boutique. Ingrédients : sauce chili (haché de porc et de bœuf, oignons rouges, paprika, piment rouge), riz basmati, poivrons rouges et jaunes, maïs.",
-   "information_2": "Chili con carne met basmatirijst, paprika en maïs, afgewerkt in de winkel. Ingrediënten: chilisaus (varkens- en rundergehakt, rode uien, paprikapoeder, rode chilipeper), basmatirijst, rode en gele paprika, maïs."
+   "information_1": "Chili con carne au haché de porc et de bœuf, relevé de piment rouge et de paprika, avec riz basmati, poivrons et maïs. Un plat chaleureux et bien épicé.",
+   "information_2": "Chili con carne met varkens- en rundergehakt, gekruid met rode chilipeper en paprika, met basmatirijst, paprika en maïs. Een warm en pittig gerecht.",
+   "ingredients_fr": "Ingrédients : sauce chili (haché de porc et de bœuf, oignons rouges, paprika, piment rouge), riz basmati, poivrons rouges et jaunes, maïs.",
+   "ingredients_nl": "Ingrediënten: chilisaus (varkens- en rundergehakt, rode uien, paprikapoeder, rode chilipeper), basmatirijst, rode en gele paprika, maïs."
   },
   {
    "id": 2110007,
    "nom": "Choux farçis & sauce champignons",
-   "information_1": "Choux farcis et sauce aux champignons maison, finis en boutique. Ingrédients : choux farcis (chou de Milan, bœuf haché, riz, lard, oignons), sauce aux champignons maison.",
-   "information_2": "Gevulde kool met huisgemaakte champignonsaus, afgewerkt in de winkel. Ingrediënten: gevulde kool (savooiekool, rundergehakt, rijst, spek, uien), huisgemaakte champignonsaus."
+   "information_1": "Choux de Milan farcis au bœuf haché, riz et lard, avec une sauce aux champignons maison. Une recette de grand-mère, tendre et généreuse.",
+   "information_2": "Savooiekool gevuld met rundergehakt, rijst en spek, met huisgemaakte champignonsaus. Een recept van grootmoeder, mals en rijkelijk.",
+   "ingredients_fr": "Ingrédients : choux farcis (chou de Milan, bœuf haché, riz, lard, oignons), sauce aux champignons maison.",
+   "ingredients_nl": "Ingrediënten: gevulde kool (savooiekool, rundergehakt, rijst, spek, uien), huisgemaakte champignonsaus."
   },
   {
    "id": 2110014,
    "nom": "Lasagne Jambon & Bolognaise",
-   "information_1": "Lasagne au jambon et à la bolognaise, nappée de béchamel et parsemée de parmesan en boutique. Ingrédients : lasagne (semoule de blé dur, œufs, viande de porc, jambon, tomates en conserve, carottes, oignons, lait, beurre, farine de blé, huile d'olive, paprika doux, thym, sel, poivre), sauce arrabbiata, crème fraîche, béchamel, parmesan.",
-   "information_2": "Lasagne met ham en bolognese, in de winkel overgoten met bechamel en bestrooid met parmezaan. Ingrediënten: lasagne (harde-tarwegriesmeel, eieren, varkensvlees, ham, tomaten uit blik, wortelen, uien, melk, boter, tarwebloem, olijfolie, zoete paprikapoeder, tijm, zout, peper), arrabbiatasaus, verse room, bechamel, parmezaan."
+   "information_1": "Lasagne au jambon et à la bolognaise, nappée de béchamel, de crème fraîche et de sauce arrabbiata, parsemée de parmesan. Fondante et généreuse, comme en Italie.",
+   "information_2": "Lasagne met ham en bolognese, met bechamelsaus, verse room en arrabbiatasaus, bestrooid met parmezaan. Smeuïg en rijkelijk, zoals in Italië.",
+   "ingredients_fr": "Ingrédients : lasagne (semoule de blé dur, œufs, viande de porc, jambon, tomates en conserve, carottes, oignons, lait, beurre, farine de blé, huile d'olive, paprika doux, thym, sel, poivre), sauce arrabbiata, crème fraîche, béchamel, parmesan.",
+   "ingredients_nl": "Ingrediënten: lasagne (harde-tarwegriesmeel, eieren, varkensvlees, ham, tomaten uit blik, wortelen, uien, melk, boter, tarwebloem, olijfolie, zoete paprikapoeder, tijm, zout, peper), arrabbiatasaus, verse room, bechamel, parmezaan."
   },
   {
    "id": 2110020,
    "nom": "Penne all'Arrabbiata & Burratina",
-   "information_1": "Penne de Gragnano à la sauce arrabbiata, avec burrata, pignons de pin et basilic, finies en boutique. Ingrédients : penne de Gragnano IGP, sauce arrabbiata, burrata, parmesan, pignons de pin, basilic, poivre.",
-   "information_2": "Penne uit Gragnano met arrabbiatasaus, burrata, pijnboompitten en basilicum, afgewerkt in de winkel. Ingrediënten: penne uit Gragnano IGP, arrabbiatasaus, burrata, parmezaan, pijnboompitten, basilicum, peper."
+   "information_1": "Penne de Gragnano IGP à la sauce arrabbiata, avec une burrata crémeuse, pignons de pin, parmesan et basilic. Le piquant de l'arrabbiata adouci par la burrata.",
+   "information_2": "Penne uit Gragnano (BGA) met arrabbiatasaus, een romige burrata, pijnboompitten, parmezaan en basilicum. Het pittige van de arrabbiata, verzacht door de burrata.",
+   "ingredients_fr": "Ingrédients : penne de Gragnano IGP, sauce arrabbiata, burrata, parmesan, pignons de pin, basilic, poivre.",
+   "ingredients_nl": "Ingrediënten: penne uit Gragnano IGP, arrabbiatasaus, burrata, parmezaan, pijnboompitten, basilicum, peper."
   },
   {
    "id": 6700015,
    "nom": "Poulet Cacahuète & Riz",
-   "information_1": "Hauts de cuisses de poulet marinés, sauce cacahuète et riz basmati, cuits et dressés en boutique. Ingrédients : hauts de cuisses de poulet, marinade, sauce cacahuète, riz basmati, cacahuètes salées, oignons jeunes.",
-   "information_2": "Gemarineerde kippendijen met pindasaus en basmatirijst, in de winkel gebakken en geserveerd. Ingrediënten: kippendijen, marinade, pindasaus, basmatirijst, gezouten pinda's, lente-uitjes."
+   "information_1": "Hauts de cuisses de poulet marinés, nappés de sauce cacahuète, avec riz basmati, cacahuètes et oignons jeunes. Un plat aux saveurs d'Asie, doux et gourmand.",
+   "information_2": "Gemarineerde kippendijen met pindasaus, basmatirijst, pinda's en lente-uitjes. Een gerecht met Aziatische smaken, zacht en lekker.",
+   "ingredients_fr": "Ingrédients : hauts de cuisses de poulet, marinade, sauce cacahuète, riz basmati, cacahuètes salées, oignons jeunes.",
+   "ingredients_nl": "Ingrediënten: kippendijen, marinade, pindasaus, basmatirijst, gezouten pinda's, lente-uitjes."
   },
   {
    "id": 6700016,
    "nom": "Poulet Curry Jaune & Riz",
-   "information_1": "Hauts de cuisses de poulet au curry jaune, riz basmati, courgettes et tomates cerises, finis en boutique. Ingrédients : hauts de cuisses de poulet, sauce curry, riz basmati, courgettes, tomates cerises, persil plat.",
-   "information_2": "Kippendijen in gele curry met basmatirijst, courgette en kerstomaatjes, afgewerkt in de winkel. Ingrediënten: kippendijen, currysaus, basmatirijst, courgette, kerstomaatjes, platte peterselie."
+   "information_1": "Hauts de cuisses de poulet au curry jaune, avec riz basmati, courgettes et tomates cerises. Doux, parfumé et coloré.",
+   "information_2": "Kippendijen in gele curry met basmatirijst, courgette en kerstomaatjes. Zacht, geurig en kleurrijk.",
+   "ingredients_fr": "Ingrédients : hauts de cuisses de poulet, sauce curry, riz basmati, courgettes, tomates cerises, persil plat.",
+   "ingredients_nl": "Ingrediënten: kippendijen, currysaus, basmatirijst, courgette, kerstomaatjes, platte peterselie."
   },
   {
    "id": 6700017,
    "nom": "Poulet Tikka Masala & Riz",
-   "information_1": "Hauts de cuisses de poulet marinés, sauce tikka masala et riz basmati, cuits et dressés en boutique. Ingrédients : hauts de cuisses de poulet, marinade, sauce tikka, riz basmati, tomates cerises, raisins secs golden, coriandre.",
-   "information_2": "Gemarineerde kippendijen met tikka masalasaus en basmatirijst, in de winkel gebakken en geserveerd. Ingrediënten: kippendijen, marinade, tikkasaus, basmatirijst, kerstomaatjes, gouden rozijnen, koriander."
+   "information_1": "Hauts de cuisses de poulet marinés à la sauce tikka masala, avec riz basmati, tomates cerises, raisins secs et coriandre. Un voyage en Inde, épicé juste ce qu'il faut.",
+   "information_2": "Gemarineerde kippendijen in tikka masalasaus met basmatirijst, kerstomaatjes, rozijnen en koriander. Een reis naar India, net pittig genoeg.",
+   "ingredients_fr": "Ingrédients : hauts de cuisses de poulet, marinade, sauce tikka, riz basmati, tomates cerises, raisins secs golden, coriandre.",
+   "ingredients_nl": "Ingrediënten: kippendijen, marinade, tikkasaus, basmatirijst, kerstomaatjes, gouden rozijnen, koriander."
   },
   {
    "id": 6700014,
    "nom": "Pâtes Amatriciana",
-   "information_1": "Penne à l'amatriciana, avec guanciale rissolé, sauce arrabbiata et courgettes, préparées en boutique. Ingrédients : penne, guanciale, sauce arrabbiata, courgettes, parmesan, basilic.",
-   "information_2": "Penne all'amatriciana met gebakken guanciale, arrabbiatasaus en courgette, bereid in de winkel. Ingrediënten: penne, guanciale, arrabbiatasaus, courgette, parmezaan, basilicum."
+   "information_1": "Penne à l'amatriciana, avec guanciale rissolé, sauce arrabbiata, courgettes, parmesan et basilic. Une recette romaine pleine de caractère.",
+   "information_2": "Penne all'amatriciana met gebakken guanciale, arrabbiatasaus, courgette, parmezaan en basilicum. Een Romeins recept vol karakter.",
+   "ingredients_fr": "Ingrédients : penne, guanciale, sauce arrabbiata, courgettes, parmesan, basilic.",
+   "ingredients_nl": "Ingrediënten: penne, guanciale, arrabbiatasaus, courgette, parmezaan, basilicum."
   },
   {
    "id": 6700058,
    "nom": "Pâtes au Pesto",
-   "information_1": "Penne de Gragnano au pesto, avec burrata, tomates cerises, courgettes et pignons de pin, préparées en boutique. Ingrédients : penne de Gragnano IGP, pesto, burrata, tomates cerises, courgettes, pignons de pin, parmesan.",
-   "information_2": "Penne uit Gragnano met pesto, burrata, kerstomaatjes, courgette en pijnboompitten, bereid in de winkel. Ingrediënten: penne uit Gragnano IGP, pesto, burrata, kerstomaatjes, courgette, pijnboompitten, parmezaan."
+   "information_1": "Penne de Gragnano IGP au pesto, avec burrata, tomates cerises, courgettes, pignons de pin et parmesan. Simples et gourmandes.",
+   "information_2": "Penne uit Gragnano (BGA) met pesto, burrata, kerstomaatjes, courgette, pijnboompitten en parmezaan. Eenvoudig en lekker.",
+   "ingredients_fr": "Ingrédients : penne de Gragnano IGP, pesto, burrata, tomates cerises, courgettes, pignons de pin, parmesan.",
+   "ingredients_nl": "Ingrediënten: penne uit Gragnano IGP, pesto, burrata, kerstomaatjes, courgette, pijnboompitten, parmezaan."
   },
   {
    "id": 6700250,
    "nom": "Riz cantonnais",
-   "information_1": "Riz cantonnais au jambon, œufs brouillés, carottes et petits pois, préparé en boutique. Ingrédients : riz basmati, jambon cuit aux herbes, œufs, carottes, petits pois, oignons blancs, oignons jeunes, huile de sésame, sel, poivre.",
-   "information_2": "Cantonese rijst met ham, roerei, wortelen en erwtjes, bereid in de winkel. Ingrediënten: basmatirijst, gekookte kruidenham, eieren, wortelen, erwtjes, witte uien, lente-uitjes, sesamolie, zout, peper."
+   "information_1": "Riz cantonnais au jambon aux herbes, œufs brouillés, carottes, petits pois et oignons jeunes, parfumé à l'huile de sésame. Un classique savoureux et complet.",
+   "information_2": "Cantonese rijst met kruidenham, roerei, wortelen, erwtjes en lente-uitjes, op smaak gebracht met sesamolie. Een lekkere, volwaardige klassieker.",
+   "ingredients_fr": "Ingrédients : riz basmati, jambon cuit aux herbes, œufs, carottes, petits pois, oignons blancs, oignons jeunes, huile de sésame, sel, poivre.",
+   "ingredients_nl": "Ingrediënten: basmatirijst, gekookte kruidenham, eieren, wortelen, erwtjes, witte uien, lente-uitjes, sesamolie, zout, peper."
   },
   {
    "id": 6700073,
    "nom": "Salsiccia & Chicons",
-   "information_1": "Tubetti de Gragnano sur une sauce au taleggio, nappés de sauce à la salsiccia et garnis de chicons, finis en boutique. Ingrédients : tubetti rigati de Gragnano IGP, sauce taleggio (crème fraîche, taleggio), sauce salsiccia (chair à saucisse, chicons, carottes, piment rouge, bouillon de poule maison), chicons, parmesan.",
-   "information_2": "Tubetti uit Gragnano op taleggiosaus, met salsicciasaus en witloof, afgewerkt in de winkel. Ingrediënten: tubetti rigati uit Gragnano IGP, taleggiosaus (verse room, taleggio), salsicciasaus (worstenvlees, witloof, wortelen, rode chilipeper, huisgemaakte kippenbouillon), witloof, parmezaan."
+   "information_1": "Tubetti de Gragnano IGP sur une crème au taleggio, nappés d'une sauce à la salsiccia et aux chicons, avec parmesan. Une rencontre gourmande entre l'Italie et la Belgique.",
+   "information_2": "Tubetti uit Gragnano (BGA) op een taleggioroom, met een saus van salsiccia en witloof, en parmezaan. Een lekkere ontmoeting tussen Italië en België.",
+   "ingredients_fr": "Ingrédients : tubetti rigati de Gragnano IGP, sauce taleggio (crème fraîche, taleggio), sauce salsiccia (chair à saucisse, chicons, carottes, piment rouge, bouillon de poule maison), chicons, parmesan.",
+   "ingredients_nl": "Ingrediënten: tubetti rigati uit Gragnano IGP, taleggiosaus (verse room, taleggio), salsicciasaus (worstenvlees, witloof, wortelen, rode chilipeper, huisgemaakte kippenbouillon), witloof, parmezaan."
   },
   {
    "id": 2110015,
    "nom": "Vol-au-Vent & Riz",
-   "information_1": "Vol-au-vent et riz basmati, réchauffés et dressés en boutique. Ingrédients : vol-au-vent (poulet, champignons de Paris, crème, assaisonnement aux légumes, huile, sel, poivre), riz basmati.",
-   "information_2": "Vol-au-vent met basmatirijst, in de winkel opgewarmd en geserveerd. Ingrediënten: vol-au-vent (kip, champignons, room, groentekruiden, olie, zout, peper), basmatirijst."
+   "information_1": "Vol-au-vent au poulet et aux champignons de Paris dans une sauce à la crème, avec riz basmati. Le grand classique belge, tendre et onctueux.",
+   "information_2": "Vol-au-vent met kip en champignons in een roomsaus, met basmatirijst. De grote Belgische klassieker, mals en romig.",
+   "ingredients_fr": "Ingrédients : vol-au-vent (poulet, champignons de Paris, crème, assaisonnement aux légumes, huile, sel, poivre), riz basmati.",
+   "ingredients_nl": "Ingrediënten: vol-au-vent (kip, champignons, room, groentekruiden, olie, zout, peper), basmatirijst."
   }
  ],
  "non_envoyes": [

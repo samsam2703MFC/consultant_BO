@@ -22,8 +22,10 @@
   {
    "id": 2130013,
    "nom": "Poke Poulet Effiloché",
-   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, choux, carottes, radis, ananas, oignons grillés et sésame, préparé en boutique. Ingrédients : riz pour poke bowl (riz à sushi, vinaigre de riz, sucre), poulet effiloché, edamame, choux blancs, choux rouges, carottes, radis, ananas, oignons grillés, graines de sésame.",
-   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, wortelen, radijs, ananas, gebakken uitjes en sesam, bereid in de winkel. Ingrediënten: rijst voor pokebowl (sushirijst, rijstazijn, suiker), getrokken kip, edamame, witte kool, rode kool, wortelen, radijs, ananas, gebakken uitjes, sesamzaad."
+   "information_1": "Poke bowl au poulet effiloché sur riz à sushi, avec edamame, chou, carottes, radis, ananas, oignons grillés et sésame. Coloré et croquant, préparé en boutique.",
+   "information_2": "Pokebowl met getrokken kip op sushirijst, met edamame, kool, wortelen, radijs, ananas, gebakken uitjes en sesam. Kleurrijk en knapperig, bereid in de winkel.",
+   "ingredients_fr": "Ingrédients : riz pour poke bowl (riz à sushi, vinaigre de riz, sucre), poulet effiloché, edamame, choux blancs, choux rouges, carottes, radis, ananas, oignons grillés, graines de sésame.",
+   "ingredients_nl": "Ingrediënten: rijst voor pokebowl (sushirijst, rijstazijn, suiker), getrokken kip, edamame, witte kool, rode kool, wortelen, radijs, ananas, gebakken uitjes, sesamzaad."
   },
   {
    "id": 2130001,
@@ -52,8 +54,10 @@
   {
    "id": 6700132,
    "nom": "Salade Humus & Fallafel",
-   "information_1": "Salade aux falafels et houmous, sur mesclun et radicchio, avec crudités, préparée en boutique. Ingrédients : mesclun, radicchio, falafels, houmous, concombre, poivrons rouges et jaunes, tomates cerises, tomates semi-séchées, olives noires, oignons rouges, courgettes, carottes, choux blancs, choux rouges, persil plat.",
-   "information_2": "Salade met falafel en hummus op mesclun en radicchio, met rauwkost, bereid in de winkel. Ingrediënten: mesclun, radicchio, falafel, hummus, komkommer, rode en gele paprika, kerstomaatjes, halfgedroogde tomaten, zwarte olijven, rode uien, courgette, wortelen, witte kool, rode kool, platte peterselie."
+   "information_1": "Salade de mesclun et radicchio aux falafels et houmous, avec concombre, poivrons, tomates, olives et crudités. Pleine de saveurs, préparée en boutique.",
+   "information_2": "Mesclun en radicchio met falafel en hummus, komkommer, paprika, tomaten, olijven en rauwkost. Vol smaak, bereid in de winkel.",
+   "ingredients_fr": "Ingrédients : mesclun, radicchio, falafels, houmous, concombre, poivrons rouges et jaunes, tomates cerises, tomates semi-séchées, olives noires, oignons rouges, courgettes, carottes, choux blancs, choux rouges, persil plat.",
+   "ingredients_nl": "Ingrediënten: mesclun, radicchio, falafel, hummus, komkommer, rode en gele paprika, kerstomaatjes, halfgedroogde tomaten, zwarte olijven, rode uien, courgette, wortelen, witte kool, rode kool, platte peterselie."
   },
   {
    "id": 2130002,
@@ -74,20 +78,26 @@
   {
    "id": 2130003,
    "nom": "Salade Saumon fumé",
-   "information_1": "Salade au saumon fumé et fromage frais, sur mesclun et radicchio, avec concombre et crudités, préparée en boutique. Ingrédients : mesclun, radicchio, saumon fumé, fromage frais Philadelphia, concombre, courgettes, tomates cerises, olives noires, oignons rouges, carottes, choux blancs, choux rouges, persil plat.",
-   "information_2": "Salade met gerookte zalm en verse kaas op mesclun en radicchio, met komkommer en rauwkost, bereid in de winkel. Ingrediënten: mesclun, radicchio, gerookte zalm, verse kaas Philadelphia, komkommer, courgette, kerstomaatjes, zwarte olijven, rode uien, wortelen, witte kool, rode kool, platte peterselie."
+   "information_1": "Salade de mesclun et radicchio au saumon fumé et au fromage frais, avec concombre, courgettes, tomates cerises et olives. Légère et raffinée, préparée en boutique.",
+   "information_2": "Mesclun en radicchio met gerookte zalm en verse kaas, komkommer, courgette, kerstomaatjes en olijven. Licht en verfijnd, bereid in de winkel.",
+   "ingredients_fr": "Ingrédients : mesclun, radicchio, saumon fumé, fromage frais Philadelphia, concombre, courgettes, tomates cerises, olives noires, oignons rouges, carottes, choux blancs, choux rouges, persil plat.",
+   "ingredients_nl": "Ingrediënten: mesclun, radicchio, gerookte zalm, verse kaas Philadelphia, komkommer, courgette, kerstomaatjes, zwarte olijven, rode uien, wortelen, witte kool, rode kool, platte peterselie."
   },
   {
    "id": 2130008,
    "nom": "Salade Tagliata",
-   "information_1": "Salade tagliata au steak de bœuf saisi, pommes grenaille, fourme d'Ambert et parmesan, préparée en boutique. Ingrédients : mesclun, radicchio, steak de bœuf, pommes de terre grenaille, fourme d'Ambert, parmesan, tomates cerises, tomates semi-séchées, courgettes, olives noires, oignons rouges, persil plat.",
-   "information_2": "Tagliata-salade met kort gebakken rundersteak, krieltjes, fourme d'Ambert en parmezaan, bereid in de winkel. Ingrediënten: mesclun, radicchio, rundersteak, krieltjes, fourme d'Ambert, parmezaan, kerstomaatjes, halfgedroogde tomaten, courgette, zwarte olijven, rode uien, platte peterselie."
+   "information_1": "Salade tagliata au steak de bœuf saisi, pommes grenaille, fourme d'Ambert et parmesan, avec tomates et olives. Une salade-repas généreuse, préparée en boutique.",
+   "information_2": "Tagliata-salade met kort gebakken rundersteak, krieltjes, fourme d'Ambert en parmezaan, tomaten en olijven. Een rijkelijke maaltijdsalade, bereid in de winkel.",
+   "ingredients_fr": "Ingrédients : mesclun, radicchio, steak de bœuf, pommes de terre grenaille, fourme d'Ambert, parmesan, tomates cerises, tomates semi-séchées, courgettes, olives noires, oignons rouges, persil plat.",
+   "ingredients_nl": "Ingrediënten: mesclun, radicchio, rundersteak, krieltjes, fourme d'Ambert, parmezaan, kerstomaatjes, halfgedroogde tomaten, courgette, zwarte olijven, rode uien, platte peterselie."
   },
   {
    "id": 6700142,
    "nom": "Salades d'accompagnement (1 à 2 personnes)",
-   "information_1": "Salade d'accompagnement pour 1 à 2 personnes, préparée en boutique. Ingrédients : salade feuille de chêne, carottes, tomates cerises, radis, maïs, pignons de pin.",
-   "information_2": "Bijgerechtsalade voor 1 tot 2 personen, bereid in de winkel. Ingrediënten: eikenbladsla, wortelen, kerstomaatjes, radijs, maïs, pijnboompitten."
+   "information_1": "Salade feuille de chêne avec carottes, tomates cerises, radis, maïs et pignons de pin, pour 1 à 2 personnes. L'accompagnement frais de vos repas, préparé en boutique.",
+   "information_2": "Eikenbladsla met wortelen, kerstomaatjes, radijs, maïs en pijnboompitten, voor 1 tot 2 personen. Het frisse bijgerecht bij uw maaltijd, bereid in de winkel.",
+   "ingredients_fr": "Ingrédients : salade feuille de chêne, carottes, tomates cerises, radis, maïs, pignons de pin.",
+   "ingredients_nl": "Ingrediënten: eikenbladsla, wortelen, kerstomaatjes, radijs, maïs, pijnboompitten."
   },
   {
    "id": 2130010,

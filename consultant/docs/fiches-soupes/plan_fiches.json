@@ -31,14 +31,14 @@
   {
    "id": 6700141,
    "nom": "Bol de soupe",
-   "information_1": "Un bol de la soupe du jour, servi en boutique. Ingrédients : soupe du jour, le détail est à demander en cuisine ou au comptoir.",
-   "information_2": "Een kom van de soep van de dag, geserveerd in de winkel. Ingrediënten: soep van de dag, de details zijn te vragen in de keuken of aan de toonbank."
+   "information_1": "Un bol de la soupe du jour, à déguster bien chaude. Demandez-nous la soupe du moment et sa composition.",
+   "information_2": "Een kom van de soep van de dag, om warm van te genieten. Vraag ons naar de soep van het moment en haar samenstelling."
   },
   {
    "id": 6700071,
    "nom": "Soupe du Jour",
-   "information_1": "La soupe du jour, qui change chaque jour. Ingrédients : selon la soupe du jour, à demander en boutique.",
-   "information_2": "De soep van de dag, die elke dag verandert. Ingrediënten: volgens de soep van de dag, te vragen in de winkel."
+   "information_1": "La soupe du jour, qui change chaque jour. Demandez-nous la soupe du moment et sa composition.",
+   "information_2": "De soep van de dag, die elke dag verandert. Vraag ons naar de soep van vandaag en haar samenstelling."
   }
  ],
  "non_envoyes": [
