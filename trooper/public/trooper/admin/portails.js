@@ -18,7 +18,7 @@
   'use strict';
   if (window.Portails) { return; }
 
-  var NOMS = { marketing: 'Marketing', recrutement: 'Recrutement', formation: 'Formation', pilotage: 'Pilotage', agents: 'Agents IA', commercial: 'Commercial' };
+  var NOMS = { marketing: 'Marketing', recrutement: 'Recrutement', formation: 'Formation', ouvertures: 'Ouvertures', pilotage: 'Pilotage', agents: 'Agents IA', commercial: 'Commercial' };
   var SIGLES = { marketing: 'M', recrutement: 'R', formation: 'F', ouvertures: 'O', pilotage: 'P', agents: 'IA', commercial: 'C' };
   // pos : où poser le menu (sous le bouton, en position fixe : le rail défile et couperait un menu plus large que lui).
   var S = { liste: null, ouvert: null, pos: null };
