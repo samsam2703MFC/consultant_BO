@@ -363,7 +363,9 @@ function sfAbProgrammer(string $shop, array $b): array
                     : (!empty($n['menu']['id']) ? ['genre' => 'formule', 'id' => (int) $n['menu']['id'], 'nom' => (string) $n['menu']['formule']] : null),
                 'sansPrix' => $n['sansPrix'] ?: null,
                 // La phrase d'une sélection (12/12/2026), relue par sfCmPhrase : elle ouvre le texte publié.
-                'phraseSelection' => $n['mise'] === 'selection' ? ($n['phraseSelection'] ?: null) : null], static fn ($x) => $x !== null)
+                'phraseSelection' => $n['mise'] === 'selection' ? ($n['phraseSelection'] ?: null) : null,
+                // Ses autres produits (16/12/2026, maquette posts-texte-selection) : le texte publié les cite tous, relus par sfPostCreer.
+                'autres' => $n['mise'] === 'selection' && ($n['autres'] ?? []) !== [] ? array_values($n['autres']) : null], static fn ($x) => $x !== null)
                 + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']];
             if ($dark) {
                 $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];

@@ -48,3 +48,4 @@
 2026-12-16T19:56:40Z Catalogue : champ info des pleines pages (A, B, C), conservation lue dans le webshop, toute une catégorie en pleines pages, assistant et éditeur (Sam, « Garder les trois », 16/12/2026)
 2026-12-16T20:49:44Z Catalogue : gammesSansPresentation (présentation retirée, la gamme garde ses pages) et retrait de pages par 2 dans l'assistant (Sam, « Coder avec les recos », 16/12/2026)
 2026-12-16T20:35:56Z Campagne : « Pour le community manager des magasins » (cm_say, cm_avoid, migration 065) et leur passage au cadre du message du magasin du Social (Sam, « Coder la voie 4 », 16/12/2026)
+2026-12-16T20:34:10Z Social : le texte d'un post « La sélection » cite tous ses produits, une ligne chacun (Sam, 16/12/2026 : « Coder A avec les recos »)

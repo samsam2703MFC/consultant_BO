@@ -57,6 +57,9 @@ interface Modele {
   title?: string
   text?: string
   textNl?: string
+  /** Le texte d'un post « La sélection » (16/12/2026, api/social/src/assistant.php sfCmTexteSelection) : vide, celui par défaut. */
+  textSelection?: string
+  textSelectionNl?: string
   product?: string
   promo?: Promo
   period?: boolean
@@ -72,6 +75,12 @@ interface Modele {
   /** L'événement du community manager (fp-evenement-cm) : le plan du mois du dashboard seulement (api/social/src/agentmois.php). */
   evenementCm?: boolean
 }
+/** Le texte d'une sélection quand le modèle n'en a pas (SF_CM_TEXTE_SELECTION de api/social/src/assistant.php). */
+const SELECTION_DEFAUT = {
+  fr: 'Aujourd’hui en vitrine chez L’Atelier By {ville} :\n{liste}\nOuvert {horaires}.',
+  nl: 'Vandaag in de etalage bij L’Atelier By {ville}:\n{liste}\nOpen {horaires}.',
+}
+
 interface Exemple {
   product: Produit | null
   discount: number | ''
@@ -1071,6 +1080,22 @@ function Editeur({
             Texte NL (boutiques néerlandophones)
             <textarea rows={3} value={e.textNl ?? ''} onChange={(ev) => E({ textNl: ev.target.value })} />
           </label>
+          {e.product === 'choix' && !e.trooper && !e.gamme && (
+            <>
+              <span className="muted franchise__aide">
+                Texte d’un post « La sélection » (plusieurs produits, Assistant IA du dashboard) · <code className="franchise__vars">{'{liste}'}</code> : une ligne par
+                produit, son prix au bout si le post a ses prix. Vide : le texte par défaut. La phrase de la sélection l’ouvre toujours.
+              </span>
+              <label className="franchise__champ">
+                Sélection FR
+                <textarea rows={3} value={e.textSelection ?? ''} placeholder={SELECTION_DEFAUT.fr} onChange={(ev) => E({ textSelection: ev.target.value })} />
+              </label>
+              <label className="franchise__champ">
+                Sélection NL
+                <textarea rows={3} value={e.textSelectionNl ?? ''} placeholder={SELECTION_DEFAUT.nl} onChange={(ev) => E({ textSelectionNl: ev.target.value })} />
+              </label>
+            </>
+          )}
         </div>
 
         <div className="franchise__bloc franchise__bloc--filet">

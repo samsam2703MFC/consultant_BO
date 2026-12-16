@@ -149,6 +149,8 @@ function sfModelesDefaut(): array
         ['id' => 'fp-produit', 'order' => 1, 'name' => 'Produit du jour', 'description' => 'Mettre un produit de votre vitrine en avant, à son prix.', 'active' => true,
             'type' => 'Produit', 'fb' => true, 'ig' => true, 'validation' => false, 'title' => '{produit}',
             'text' => '{produit} : {prix} € chez L’Atelier By {ville}. Ouvert {horaires}.', 'textNl' => '{produit}: {prix} € bij L’Atelier By {ville}. Open {horaires}.',
+            // Le texte d'un post « La sélection » (16/12/2026, sfCmTexteSelection) : {liste}, une ligne par produit.
+            'textSelection' => SF_CM_TEXTE_SELECTION['fr'], 'textSelectionNl' => SF_CM_TEXTE_SELECTION['nl'],
             'product' => 'choix', 'promo' => ['kind' => 'aucune'], 'period' => false, 'free' => 0, 'photo' => 'choix',
             'visual' => ['style' => 'epure', 'eyebrow' => 'Aujourd’hui en vitrine', 'eyebrowNl' => 'Vandaag in de etalage']],
         ['id' => 'fp-remise', 'order' => 2, 'name' => 'Promotion en %', 'description' => 'Une remise sur un produit, pour une durée limitée.', 'active' => true,
@@ -941,6 +943,20 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         foreach (sfCatalogueBrut($shop) as $p) { if ((string) $p['id'] === (string) $b['product']) { $prod = $p; } }
         if ($prod === null) { $err[] = 'Ce produit n’est plus dans votre catalogue : rechargez la page.'; }
     }
+    // Les autres produits d'une sélection (16/12/2026, maquette consultant_BO panel/docs/maquettes/posts-texte-selection) : par
+    // l'Assistant IA seul (sfAbProgrammer), relus au catalogue ; le texte publié les cite tous (sfCmTexteSelection).
+    $selection = null;
+    if (($session['via'] ?? '') === 'assistant' && !$troop && $prod !== null && is_array($b['autres'] ?? null) && $b['autres'] !== []) {
+        $catSel = [];
+        foreach (sfCatalogue($shop) as $p) { $catSel[(string) $p['id']] = $p; }
+        $selection = [$prod];
+        foreach (array_slice(array_values(array_unique(array_map('strval', array_filter($b['autres'], 'is_scalar')))), 0, SF_CM_AUTRES_MAX) as $id) {
+            if ($id === (string) $prod['id']) { continue; }
+            if (!isset($catSel[$id])) { $err[] = 'Un produit de la sélection n’est plus dans votre catalogue : rechargez la page.'; break; }
+            $selection[] = $catSel[$id];
+        }
+        if (count($selection) < 2) { $selection = null; }
+    }
     $prixNum = $prod && $prod['price'] !== '' ? (float) str_replace(',', '.', (string) $prod['price']) : null;
     $kind = (string) ($tpl['promo']['kind'] ?? 'aucune');
     // Sans prix (le brief du community manager, 10/12/2026) : le texte du modèle perd « {prix} € » (sfSansPrix) ; un modèle
@@ -1178,6 +1194,11 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $pt = static fn (string $t): string => $estPromo && !empty($tpl['period']) ? sfPeriodeTexte($t, $du, $au, $date) : $t;
     if ($estPromo && $kind === 'offre') { $varsNl['offre'] = (string) ($api['courtNl'] ?? '') !== '' ? (string) $api['courtNl'] : $court; }
     $texte = sfRemplir($pt($sp((string) ($tpl['text'] ?? ''))), $vars); $texteNl = sfRemplir($pt($sp((string) ($tpl['textNl'] ?? ''))), $varsNl);
+    // Une sélection : tous ses produits, une ligne chacun, comme l'aperçu (sfCmNormaliser) ; le néerlandais si le modèle en a un.
+    if ($selection !== null) {
+        $texte = sfCmTexteSelection($tpl, $selection, $sansPrix, 'fr', $vars);
+        if (trim($texteNl) !== '') { $texteNl = sfCmTexteSelection($tpl, $selection, $sansPrix, 'nl', $varsNl); }
+    }
     $datesDites = !empty($tpl['period']) && preg_match('/\{(?:du|au)\}/', (string) ($tpl['text'] ?? '') . (string) ($tpl['textNl'] ?? '')) === 1;
     if ($estPromo) {
         $texte = sfAjouterPromo($texte, $api, 'fr', $datesDites);
