@@ -159,6 +159,7 @@ return static function (Router $router): void {
     $router->get('/api/v1/marketing/catalogue-brochures', [$catalogues, 'brochures']);
     $router->get('/api/v1/marketing/catalogues/{id}',            [$catalogues, 'show']);
     $router->put('/api/v1/marketing/catalogues/{id}',            [$catalogues, 'update']);
+    $router->post('/api/v1/marketing/catalogues/{id}/previews',  [$catalogues, 'preview']);
     $router->delete('/api/v1/marketing/catalogues/{id}',         [$catalogues, 'destroy']);
     $router->get('/api/v1/marketing/catalogues/{id}/document',   [$catalogues, 'document']);
     // Le bon de commande (25/11/2026) : celui d'une version, et les conditions des boutiques (lecture seule).
@@ -190,6 +191,7 @@ return static function (Router $router): void {
     $router->post($shopBase . '/catalogues',                       [$shopCatalogues, 'store'], true);
     $router->get($shopBase . '/catalogues/{id}',                   [$shopCatalogues, 'show'], true);
     $router->put($shopBase . '/catalogues/{id}',                   [$shopCatalogues, 'update'], true);
+    $router->post($shopBase . '/catalogues/{id}/previews',         [$shopCatalogues, 'preview'], true);
     $router->delete($shopBase . '/catalogues/{id}',                [$shopCatalogues, 'destroy'], true);
     $router->get($shopBase . '/catalogues/{id}/document',          [$shopCatalogues, 'document'], true);
     $router->post($shopBase . '/catalogues/{id}/print-links',      [$shopCatalogues, 'printLink'], true);
