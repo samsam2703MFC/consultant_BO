@@ -39,3 +39,27 @@ la gamme des autres pages de sa catégorie. Un catalogue déjà touché est remi
 2. **Où.**
    - A (recommandé) : dans le dashboard et dans l'assistant du Marketing.
    - B : dans le dashboard seulement.
+
+## Réponse de Sam (16/12/2026)
+
+« Coder avec les recos » : 1 A (seule la présentation part), 2 A (le dashboard et l'assistant du Marketing).
+
+## Code
+
+- **Marketing (API)** : le réglage `gammesSansPresentation` (liste de gammes du catalogue ; `PUT /catalogues/{id}`, rendu
+  avec le catalogue, gardé à la copie d'une boutique). `organise()` et `autoBlocks()` ne recréent ni la présentation ni la
+  page qui la met à gauche pour ces gammes ; une gamme sans autre page n'apparaît plus. Une gamme hors des blocs est refusée
+  (422) ; la liste suit les blocs. Smoke : `api/tests/smoke.php` (l'API et les règles), en CI seulement (MySQL 8).
+- **Dashboard** (`catalogue.js`, `catalogue.css`, étape « Mise en page ») : la croix sur chaque page sauf la marque, la
+  barre de confirmation (éteinte tant que le compte est impair), « Retirer ces N pages » en un seul envoi (pages, produits
+  décochés, `gammesSansPresentation`, le nombre de pages s'il est fixé), puis « Remettre la présentation ». Le relais
+  (`panel/src/catalogues_magasin.php`) laisse passer `gammesSansPresentation`.
+- **Assistant du Marketing** (`CatalogueGammes.tsx`, mise en page finale par gamme) : les mêmes gestes, les mêmes phrases.
+- **Les bûches** : seul le dashboard créait des pleines pages sans gamme. `mepPoser` leur donne la gamme de leur catégorie
+  et `reparerGammes` remet à sa place un catalogue déjà touché (à l'ouverture de la mise en page, gardé à « Validation »).
+  Côté Marketing, `layoutCategory` ne sert qu'aux catalogues sans gammes : rien à corriger.
+
+Captures du code (bancs locaux, données de banc, l'envoi simulé) : `code-dashboard-1-repare.png` (les bûches revenues
+dans leur gamme), `code-dashboard-2-paire.png` (deux présentations choisies), `code-dashboard-3-retire.png` (14 pages,
+« Remettre la présentation »), `code-dashboard-4-produits.png` (deux pages de produits : les produits décochés),
+`code-marketing-1-paire.png`, `code-marketing-2-apres.png` (l'assistant, sans le rendu des pages).

@@ -3217,6 +3217,8 @@ export interface Catalogue {
   gammesOk?: number[]
   /** La présentation propre au catalogue, par identifiant de gamme (v1.23). */
   presentations?: Record<string, CataloguePresentation>
+  /** Les gammes dont la présentation est retirée (16/12/2026) : elles gardent leurs pages, sans présentation. */
+  gammesSansPresentation?: number[]
   createdAt: string
   updatedAt: string
 }
@@ -3257,6 +3259,8 @@ export type CatalogueUpdate = Partial<Pick<Catalogue, 'title' | 'format' | 'page
   gammeBlocks?: number[] | null
   gammesOk?: number[]
   presentations?: Record<string, CataloguePresentationInput | null>
+  /** Les gammes dont la présentation est retirée, parmi les blocs (16/12/2026) ; [] les remet toutes. */
+  gammesSansPresentation?: number[]
   /** Le modèle d'un leaflet ou d'un dépliant (v1.18). */
   brochureTemplate?: string
   /** Ses textes récrits : une langue envoyée remplace la sienne (v1.18). */
