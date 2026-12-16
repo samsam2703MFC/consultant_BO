@@ -155,7 +155,7 @@ export function Comparaison({ lang, L, formule, onFormule, onDossier }: { lang: 
     [L('fo.c.finance', 'Qui finance le magasin'), L('fo.c.finance.f', 'Vous, avec la banque'), L('fo.c.finance.l', 'Le réseau, puis vous pouvez le racheter')],
     [L('fo.c.salaire', 'Votre salaire'), L('fo.c.salaire.f', '<b>Libre</b> : vous le fixez vous-même'), L('fo.c.salaire.l', '<b>{m} brut</b> au minimum par mois, dès le premier mois').replace('{m}', euros(5000, lang))],
     [L('fo.c.benef', 'Ce qui vous revient'), L('fo.c.benef.f', "<b>25 %</b> de votre chiffre d'affaires disponibles pour les rémunérations (staff et gérant)"), L('fo.c.benef.l', "Le bénéfice : en général <b>8 à 12 %</b> de votre chiffre d'affaires")],
-    [L('fo.c.construit', 'Le rachat'), L('fo.c.construit.f', 'Aucun : le magasin est déjà à vous'), L('fo.c.construit.l', 'Préparé en épargnant chaque semaine pendant trois ans')],
+    [L('fo.c.construit', 'Le rachat'), L('fo.c.construit.f', 'Aucun : le magasin est déjà à vous'), L('fo.c.construit.l', 'Facultatif : préparé en épargnant chaque semaine pendant trois ans, puis financé sur six ans par un crédit bancaire')],
   ]
   const communes: [string, string, boolean][] = [
     [L('fo.c.suivi', 'Formation et suivi'), L('fo.c.suivi.v', 'Six semaines de formation, garant au lancement, suivi permanent'), true],

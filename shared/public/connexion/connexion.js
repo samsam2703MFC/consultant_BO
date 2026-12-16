@@ -258,6 +258,23 @@
   }
 
   function lireMoi() { return appel('GET', '/acces/moi'); }
+  /**
+   * Une connexion pour tous les portails (16/12/2026) : la session est un cookie de l'hôte, ouverte sur celui du lien du
+   * SMS (`origine` de /acces/moi, ex. atelierby.be). Ouverte par l'adresse IP du serveur, sans session du siège sur l'IP,
+   * la page passe sur cet hôte, ?retour= suivant (même chemin) : on ne s'y connecte qu'une fois. Vrai si elle part.
+   */
+  function versOrigine(m) {
+    var ip = function (h) { return /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || /^\[.*\]$/.test(h); };
+    var o = '';
+    try { o = m && m.origine ? new URL(m.origine).origin : ''; } catch (e) { return false; }
+    if (!o || local || !ip(location.hostname) || o === location.origin || ip(new URL(o).hostname)) { return false; }
+    if (q.get('sortir') === '1' || (m.connecte && m.source !== 'ouvert' && m.role === 'siege')) { return false; }
+    var p = new URLSearchParams(location.search);
+    var r = p.get('retour');
+    if (r) { try { var u = new URL(r, location.href); if (u.origin === location.origin) { p.set('retour', o + u.pathname + u.search + u.hash); } } catch (e) { p.delete('retour'); } }
+    location.replace(o + location.pathname + (p.toString() ? '?' + p.toString() : ''));
+    return true;
+  }
   function apres(j) {
     S.moi = j;
     if (!j.connecte) { throw new Error('Connexion acceptée, mais la session n’est pas lisible ici : ouvrez la page en https.'); }
@@ -368,6 +385,7 @@
       S.occupe = true; rendre();
       return appel('POST', '/acces/lien', { l: l }).then(apresSms).catch(function (err) { S.occupe = false; S.erreur = err.message; rendre(); });
     }
+    if (versOrigine(S.moi)) { return; }
     if (S.moi.compte && (q.get('choix') === '1' || !q.get('retour')) && q.get('sortir') !== '1') { rendreChoix(); return; }
     if (S.moi.mode === 'ouvert' && S.moi.siege && !S.moi.compte && q.get('retour') && q.get('sortir') !== '1') { location.replace(retour(null)); return; }
     if (S.moi.connecte && q.get('sortir') === '1') { sortir(); return; }
