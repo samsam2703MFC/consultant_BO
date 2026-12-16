@@ -740,3 +740,5 @@
 2026-12-16T19:56:40Z Catalogue : « Tous les produits de la catégorie · 1 par page » et « Informations produit » (A sous la photo, B deux colonnes, C fiche) à l'étape 3 de Mon catalogue (Sam, « Garder les trois », 16/12/2026)
 2026-12-16T21:30:00Z Fiches webshop : 8 noms du plan alignés sur le nom de base de TF Buddy, pour que l'envoi ne les saute plus (Sam, « Fusionner et écrire », 16/12/2026)
 2026-12-16T20:49:44Z Catalogue : retirer des pages par 2 à la mise en page (dashboard), présentation de gamme retirable, pleines pages « 1 par page » remises dans leur gamme (Sam, « Coder avec les recos », 16/12/2026)
+2026-12-16T20:58:04Z Export des ventes du jour : chaque matin, l'Excel de la veille (8 onglets, option CSV des lignes) par e-mail depuis la boîte du magasin, Paramètres › Mails et automatisations (Sam, « Valider et coder », 16/12/2026)
+2026-12-16T20:35:56Z Voie 4 : le message de la campagne (ce qu'il faut dire, ce qu'il ne faut pas dire) devient le cadre du message du magasin à l'Assistant IA (Sam, « Coder la voie 4 », 16/12/2026)

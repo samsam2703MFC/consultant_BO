@@ -13,6 +13,9 @@ declare(strict_types=1);
  * Le panel ne joint pas les articles à la commande (mesuré le 03/10/2026, src/production_plan.php) : le rappel dit le
  * jour, l'heure, le montant et ce qui reste à payer, pas le détail des articles.
  *
+ * L'EXPORT DES VENTES DU JOUR (16/12/2026, src/export_ventes.php) : chaque matin, la journée de la veille en Excel, aux
+ * adresses que le magasin a mises ; même table de réglage (`auto = export_ventes`), même journal, même horloge.
+ *
  * À venir (maquette) : le dossier comptable du mois ; « Commande prête » (marquée prête sur la tablette, en gris).
  *
  * LE VERROU. Ces envois partent de la boîte du magasin : leurs routes sont celles de la boîte (src/franchise/boite_mail.php),
@@ -313,12 +316,14 @@ function amCron(): array
 {
     amTables();
     $rapport = [];
-    foreach (Db::rows('SELECT shop_id, auto FROM panel_auto_reglage WHERE actif = 1') as $r) {
+    $construits = 0;   // l'export des ventes du jour : deux fichiers construits au plus par passage (src/export_ventes.php)
+    foreach (Db::rows('SELECT shop_id, auto FROM panel_auto_reglage WHERE actif = 1 ORDER BY shop_id') as $r) {
         $shop = (string) $r['shop_id'];
         $c = bmCompte($shop);
         if ($c === null) { $rapport[$shop][$r['auto']] = 'boîte non reliée'; continue; }
         try {
             if ($r['auto'] === 'rappel_retrait') { $rapport[$shop][$r['auto']] = amTournerRappel($shop, $c, amReglage($shop, 'rappel_retrait')); }
+            elseif ($r['auto'] === 'export_ventes' && function_exists('evjHorloge')) { $rapport[$shop][$r['auto']] = evjHorloge($shop, $c, $construits); }
         } catch (Throwable $e) { $rapport[$shop][$r['auto']] = 'erreur : ' . $e->getMessage(); }
     }
     return $rapport;

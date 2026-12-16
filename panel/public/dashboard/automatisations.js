@@ -5,8 +5,12 @@
  * SMS (API SMS du cockpit). À venir, en gris : le dossier comptable du mois ; « Commande prête » (via la tablette pour
  * le moment). Les réponses automatiques de la boîte (accusé de réception) restent dans Boîte mail ; la relance d'une offre
  * est passée au Spécialiste vente (Vendre › Offres, 04/12/2026).
+ * L'EXPORT DES VENTES DU JOUR (16/12/2026, maquette docs/maquettes/export-ventes-jour, « Valider et coder ») : chaque matin,
+ * la journée de la veille en Excel (8 onglets ; en option le CSV des lignes) aux adresses que le magasin a mises ; la ligne
+ * en tête de la liste, sa section entre L'équipe et le rappel ; « Télécharger ce jour » et « Envoyer un essai ».
  *   Routes : …/dashboard/boite (l'état), …/dashboard/boite/automatisations, …/automatisations/essai
- *   (src/franchise/automatisations.php) — réglables boîte ouverte sur l'appareil, comme la boîte.
+ *   (src/franchise/automatisations.php), …/dashboard/boite/export-ventes, …/export-ventes/essai, …/export-ventes/fichier
+ *   (src/export_ventes.php) — réglables boîte ouverte sur l'appareil, comme la boîte.
  *
  * `window.DashAuto.racine(shop, {apiBase, aller})` rend l'élément du module, gardé d'un rendu à l'autre.
  */
@@ -18,8 +22,17 @@
   const jm = s => s ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) : '';
   const CANAUX = [['email', 'E-mail'], ['sms', 'SMS'], ['les2', 'Les deux']];
   const CHAMPS = ['canal', 'heure', 'recent', 'objet', 'corps', 'sms'];
+  const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const z2 = n => String(n).padStart(2, '0');
+  /** « 15/12/2026 » pour la veille d'aujourd'hui (le jour par défaut de « Télécharger ce jour »). */
+  function hierFr() { const d = new Date(); d.setDate(d.getDate() - 1); return z2(d.getDate()) + '/' + z2(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  /** « 15/12/2026 » → « 2026-12-15 » ; null si le jour est mal écrit. */
+  function jourIso(t) { const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(String(t || '')); return m ? m[3] + '-' + z2(m[2]) + '-' + z2(m[1]) : null; }
+  /** « mardi 15/12 » d'un jour « AAAA-MM-JJ ». */
+  function jourCourt(j) { const d = new Date(j + 'T12:00:00'); return isNaN(d) ? j : JOURS[d.getDay()] + ' ' + jm(j); }
 
-  const st = { shop: null, api: '../api/cockpit', el: null, aller: null, etat: null, d: null, err: null, form: null, occupe: false, flash: null, tel: '', eq: { nom: '', adresse: '' } };
+  const st = { shop: null, api: '../api/cockpit', el: null, aller: null, etat: null, d: null, err: null, form: null, occupe: false, flash: null, tel: '', eq: { nom: '', adresse: '' },
+    ex: null, exErr: null, exForm: null, exDest: { nom: '', adresse: '' }, exJour: hierFr() };
 
   /* --- lectures et écritures ------------------------------------------------------------------------------------ */
   const url = (p, prm) => st.api + p + '?' + new URLSearchParams(Object.assign({ shop: st.shop }, prm || {})).toString();
@@ -36,7 +49,7 @@
   function flash(ok, texte) { st.flash = { ok, texte }; rendre(); }
 
   function chargerEtat() {
-    return lire('/dashboard/boite').then(e => { st.etat = e; st.err = null; if (e.ouverte) { return charger(); } })
+    return lire('/dashboard/boite').then(e => { st.etat = e; st.err = null; if (e.ouverte) { return Promise.all([charger(), chargerExport()]); } })
       .catch(e => { st.err = e.message; }).finally(rendre);
   }
   function charger() {
@@ -65,6 +78,53 @@
       const t = [r.email && 'E-mail : ' + r.email, r.sms && 'SMS : ' + r.sms].filter(Boolean).join(' · ');
       flash(r.ok, t || (st.form.canal !== 'email' ? 'Donnez un numéro pour l’essai du SMS.' : 'Rien n’est parti.'));
     }).catch(e => flash(false, e.message)).finally(() => { st.occupe = false; rendre(); });
+  }
+
+  /* L'export des ventes du jour (16/12/2026) : sa lecture est à part (l'aperçu lit les tickets d'hier : la page n'attend pas). */
+  function chargerExport() {
+    return lire('/dashboard/boite/export-ventes').then(d => {
+      const touche = !!st.exForm && exModifie();
+      st.ex = d; st.exErr = null;
+      if (!touche) { st.exForm = { heure: d.reglage.heure, format: d.reglage.format }; }
+    }).catch(e => { st.exErr = e.message; }).finally(rendre);
+  }
+  function exModifie() { const g = st.ex && st.ex.reglage; return !!(g && st.exForm && (st.exForm.heure !== g.heure || st.exForm.format !== g.format)); }
+  /** Une écriture du réglage ; l'heure et le format pas encore enregistrés restent à l'écran, sauf s'ils partent avec. */
+  function exEcrire(corps, texte) {
+    st.occupe = true; rendre();
+    return ecrire('/dashboard/boite/export-ventes', corps).then(d => {
+      const garde = st.exForm;
+      st.ex = d;
+      st.exForm = ('heure' in corps || 'format' in corps || !garde) ? { heure: d.reglage.heure, format: d.reglage.format } : garde;
+      if (corps.action === 'ajouter') { st.exDest = { nom: '', adresse: '' }; }
+      flash(true, typeof texte === 'function' ? texte(d) : texte);
+    }).catch(e => flash(false, e.message)).finally(() => { st.occupe = false; rendre(); });
+  }
+  /** « Télécharger ce jour » : l'Excel du jour écrit dans la case (et le CSV des lignes, si le format le demande). */
+  function exTelecharger() {
+    const j = jourIso(st.exJour);
+    if (!j) { flash(false, 'Le jour s’écrit jj/mm/aaaa (15/12/2026).'); return; }
+    const un = format => fetch(url('/dashboard/boite/export-ventes/fichier', { jour: j, format }), { credentials: 'same-origin' }).then(r => {
+      if (!r.ok) { return repondre(r); }
+      const nom = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || ('Ventes-' + j + (format === 'csv' ? '.csv' : '.xlsx'));
+      return r.blob().then(b => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(b); a.download = nom; document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+        return nom;
+      });
+    });
+    st.occupe = true; flash(true, 'Le fichier se prépare : les tickets et leurs articles se lisent dans TF Buddy (une minute au plus).');
+    un('xlsx').then(n1 => (st.exForm && st.exForm.format === 'xlsx_csv' ? un('csv').then(n2 => [n1, n2]) : [n1]))
+      .then(N => flash(true, 'Téléchargé : ' + N.join(' et ') + '.'))
+      .catch(e => flash(false, e.message)).finally(() => { st.occupe = false; rendre(); });
+  }
+  function exEssai() {
+    const j = jourIso(st.exJour);
+    if (!j) { flash(false, 'Le jour s’écrit jj/mm/aaaa (15/12/2026).'); return; }
+    st.occupe = true; flash(true, 'L’essai se prépare : les tickets et leurs articles se lisent dans TF Buddy (une minute au plus).');
+    ecrire('/dashboard/boite/export-ventes/essai', { jour: j }).then(r => flash(!!r.ok, r.texte || 'Rien n’est parti.'))
+      .catch(e => flash(false, e.message)).finally(() => { st.occupe = false; rendre(); });
   }
 
   /* L'équipe (17/11/2026) : les personnes du magasin qui reçoivent la fiche d'une promotion lancée (Promotions › bundles). */
@@ -135,7 +195,8 @@
     const ligne = (nom, sous, qui, quand, canal, etat, cl) => `<tr class="${cl || ''}"><td><b>${esc(nom)}</b><small>${esc(sous)}</small></td><td>${esc(qui)}</td><td>${esc(quand)}</td><td>${canal}</td><td>${etat}</td></tr>`;
     return `<div class="db-card au-liste"><div class="ct"><span class="db-lab">Les automatisations du magasin</span><span class="db-mini">depuis ${esc(st.d.boite)}</span></div>
       <table class="au-t"><thead><tr><th>Envoi</th><th>À qui</th><th>Quand</th><th>Canal</th><th>État</th></tr></thead><tbody>
-      ${ligne('Rappel la veille du retrait', 'le jour, l’heure, le montant et ce qui reste à payer', 'le client de chaque commande', 'la veille · ' + g.heure, canauxChips(g.canal), bascule(g.actif, 'data-au-actif="1"') + `<span class="au-etat">${g.actif ? 'allumé' : 'éteint'}</span>`, 'sel')}
+      ${ligneExport()}
+      ${ligne('Rappel la veille du retrait', 'le jour, l’heure, le montant et ce qui reste à payer', 'le client de chaque commande', 'la veille · ' + g.heure, canauxChips(g.canal), bascule(g.actif, 'data-au-actif="1"') + `<span class="au-etat">${g.actif ? 'allumé' : 'éteint'}</span>`)}
       ${ligne('Fiche d’une promotion', 'le bundle, les dates, la caisse, comment le proposer (PDF)', 'l’équipe du magasin', 'au lancement d’un bundle (Promotions)', chip('e-mail', 'm') + chip('PDF', 'p'), `<span class="au-etat">${(st.d.equipe || []).length ? (st.d.equipe || []).length + ' personne' + ((st.d.equipe || []).length > 1 ? 's' : '') : 'aucune adresse'}</span>`)}
       ${ligne('Dossier comptable du mois', 'les revenus du mois et les factures du mois en PDF', 'le comptable', 'dès que les factures du mois sont faites', chip('e-mail', 'm') + chip('PDF', 'p'), chip('à venir', 'g'), 'gris')}
       ${ligne('Commande prête', 'un SMS dès que la commande est marquée prête', 'le client de la commande', 'via la tablette pour le moment', chip('SMS', 's'), chip('à venir', 'g'), 'gris')}
@@ -181,6 +242,64 @@
       <div class="db-card"><div class="ct"><span class="db-lab">Ce qui est parti</span><span class="db-mini">les 30 derniers rappels</span></div>
         ${J.length ? `<div class="au-defile"><table class="au-t"><tbody>${J.map(x => `<tr><td>${esc(jm(x.le))} ${esc(hm(x.le))}</td><td>${x.canal === 'sms' ? chip('SMS', 's') : chip('e-mail', 'm')}</td><td>commande n° ${x.commande}</td><td>${x.erreur ? `<span class="au-ko" title="${esc(x.erreur)}">échec</span>` : '<span class="au-ok">parti</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="au-vide">Rien n’est encore parti.</p>'}</div>`;
   }
+  /* --- l'export des ventes du jour : la ligne de la liste, puis sa section (la maquette) ---------------------------- */
+  function ligneExport() {
+    const g = st.ex && st.ex.reglage, n = g ? g.destinataires.length : 0;
+    const qui = !g ? '—' : n ? 'vous (' + n + ' adresse' + (n > 1 ? 's' : '') + ')' : 'aucune adresse';
+    return `<tr class="sel"><td><b>Export des ventes du jour</b><small>tickets, articles, vendeuses, heures, produits, clients, mouvements de caisse</small></td>
+      <td>${esc(qui)}</td><td>chaque matin · ${esc(g ? g.heure : '06:00')}<small>la journée de la veille</small></td>
+      <td class="ex-txt">e-mail<br>${g && g.format === 'xlsx_csv' ? 'Excel + CSV' : 'Excel'}</td>
+      <td>${g ? bascule(g.actif, 'data-ex-actif="1"') + `<span class="au-etat">${g.actif ? 'allumé' : 'éteint'}</span>` : `<span class="au-etat${st.exErr ? ' au-ko' : ''}">${st.exErr ? 'illisible' : '…'}</span>`}</td></tr>`;
+  }
+  function exApercu() {
+    const e = st.ex, a = e.apercu, c = a.chiffres;
+    if (!a.lu) { return `<p class="au-vide au-ko">Les ventes d’hier ne se lisent pas pour l’instant${a.motif ? ' (' + esc(a.motif) + ')' : ''}. L’horloge réessaie jusqu’à midi.</p>`; }
+    if (a.vide) { return `<p class="au-vide">Aucune vente hier, ${esc(a.lib)} : ce matin, rien ne part.</p>`; }
+    const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1).replace('.', ',') + ' %';
+    const csv = st.exForm.format === 'xlsx_csv' ? ' et <b>' + esc(a.fichier.replace(/^Ventes-/, 'Lignes-').replace(/\.xlsx$/, '.csv')) + '</b>' : '';
+    return `<div class="au-mail"><div class="h">Objet <b>${esc(a.objet)}</b></div><div class="c">
+        Bonjour,<br><br>Voici les ventes d’hier, ${esc(a.lib)}.
+        <table class="ex-ch"><tbody>
+          <tr><td>Chiffre d’affaires</td><td>${eur(c.ca)} TTC</td><td class="${c.evolution == null ? 'mu' : c.evolution >= 0 ? 'au-ok' : 'au-ko'}">${c.evolution == null ? '' : pct(c.evolution) + ' face au ' + esc(c.j7)}</td></tr>
+          <tr><td>Tickets</td><td>${c.tickets}</td><td></td></tr>
+          <tr><td>Panier moyen</td><td>${eur(c.panier)}</td><td></td></tr>
+          ${c.heureForte ? `<tr><td>Heure la plus forte</td><td>${esc(c.heureForte)}</td><td></td></tr>` : ''}</tbody></table>
+        Le détail est dans le fichier joint : chaque ticket, chaque article, par vendeuse, par heure, par produit et par client, et les mouvements de caisse.<br>
+        <span class="ex-z ${c.rapproche ? 'au-ok' : 'au-ko'}">${esc(c.zPhrase)}</span><br><br>${esc(e.magasin)}</div>
+      <div class="ex-pj">Pièce jointe · <b>${esc(a.fichier)}</b>${csv}</div></div>`;
+  }
+  function sectionExport() {
+    const titre = '<div class="db-sec">Export des ventes du jour</div>';
+    if (st.exErr && !st.ex) { return titre + `<div class="db-err">${esc(st.exErr)}</div>`; }
+    if (!st.ex || !st.exForm) { return titre + '<div class="db-sk" style="height:220px"></div>'; }
+    const e = st.ex, g = e.reglage, f = st.exForm, D = g.destinataires, a = e.apercu, J = e.journal || [];
+    const heures = e.heures.includes(f.heure) ? e.heures : e.heures.concat([f.heure]).sort();
+    const etatJ = x => x.erreur ? `<span class="au-ko" title="${esc(x.erreur)}">échec</span>` : /^aucune/.test(x.objet || '') ? '<span class="mu">rien à envoyer</span>' : '<span class="au-ok">parti</span>';
+    return titre + `<div class="au-g2 ex"><div class="au-col">
+      <div class="db-card"><div class="ct"><span class="db-lab">Quand</span></div><div class="au-f">
+        <div class="au-row"><span>Chaque matin, à</span><select class="bx-in" data-ex-heure="1">${heures.map(h => `<option${h === f.heure ? ' selected' : ''}>${h}</option>`).join('')}</select><span>la journée de la veille</span></div>
+        <p class="bx-mu">La veille est close : tous ses tickets et ses corrections sont passés. Un jour sans vente (magasin fermé) : rien ne part.</p></div></div>
+      <div class="db-card" id="au-export-qui"><div class="ct"><span class="db-lab">À qui</span><span class="db-mini">depuis ${esc(e.boite)}</span></div>
+        ${D.length ? `<table class="au-t"><tbody>${D.map(x => `<tr><td><b>${esc(x.nom)}</b></td><td>${esc(x.adresse)}</td><td style="text-align:right"><button type="button" class="bx-lien" data-ex-x="${esc(x.adresse)}"${st.occupe ? ' disabled' : ''}>Retirer</button></td></tr>`).join('')}</tbody></table>`
+          : '<p class="au-vide">Personne pour l’instant : ajoutez au moins une adresse.</p>'}
+        ${D.length < e.destMax ? `<div class="au-eq-f"><input class="bx-in" data-ex-d="nom" placeholder="Qui (Moi, Mon associé…)" maxlength="60" value="${esc(st.exDest.nom)}">
+          <input class="bx-in" data-ex-d="adresse" type="email" placeholder="adresse e-mail" maxlength="190" value="${esc(st.exDest.adresse)}">
+          <button type="button" class="db-btn prim" data-ex="ajouter"${st.occupe || !st.exDest.nom.trim() || !st.exDest.adresse.trim() ? ' disabled' : ''}>Ajouter</button></div>` : ''}</div>
+      <div class="db-card"><div class="ct"><span class="db-lab">Le fichier</span>${a.lu && !a.vide ? `<span class="db-mini">${a.chiffres.tickets} tickets hier</span>` : ''}</div><div class="au-f">
+        <div class="au-seg">${Object.entries(e.formats).map(([k, l]) => `<button type="button" class="${f.format === k ? 'on' : ''}" data-ex-format="${k}">${esc(l)}</button>`).join('')}</div>
+        <p class="ex-ong">${e.onglets.map(esc).join(' · ')}</p>
+        <p class="bx-mu">Un onglet par vue, les montants en euros, prêts à trier et à additionner. Le CSV des lignes, en plus, sert à importer dans un autre logiciel. Les clients : nom et numéro seulement, ni e-mail ni téléphone. Les retraits d’espèces n’y sont pas (TF Buddy ne les rend pas).</p></div></div>
+      <div class="au-actions"><span class="ex-dl"><input class="bx-in ex-date" data-ex-jour="1" value="${esc(st.exJour)}" aria-label="Le jour (jj/mm/aaaa)" maxlength="10"><button type="button" class="db-btn" data-ex="telecharger"${st.occupe ? ' disabled' : ''}>Télécharger ce jour</button></span>
+        <button type="button" class="db-btn" data-ex="essai"${st.occupe ? ' disabled' : ''}>Envoyer un essai</button>
+        <button type="button" class="db-btn prim" data-ex="enregistrer"${st.occupe || !exModifie() ? ' disabled' : ''}>Enregistrer</button></div>
+      ${exModifie() ? '<p class="au-modif">Modifié · à enregistrer</p>' : ''}
+    </div><div class="au-col">
+      <div class="db-card"><div class="ct"><span class="db-lab">Aperçu</span><span class="db-mini">l’e-mail de ce matin</span></div>${exApercu()}</div>
+      <div class="db-card"><div class="ct"><span class="db-lab">Ce qui est parti</span><span class="db-mini">les 30 derniers envois</span></div>
+        ${J.length ? `<div class="au-defile"><table class="au-t"><tbody>${J.map(x => `<tr><td>${esc(jm(x.le))} ${esc(hm(x.le))}</td><td>ventes du ${esc(jourCourt(x.jour))}</td><td>${esc(x.a || '')}</td><td>${etatJ(x)}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="au-vide">Rien n’est encore parti.</p>'}</div>
+    </div></div>`;
+  }
   function carteEquipe() {
     const E = st.d.equipe || [];
     return `<div class="db-sec">L’équipe</div><div class="db-card au-eq" id="au-equipe"><div class="ct"><span class="db-lab">Qui reçoit les fiches des promotions</span><span class="db-mini">depuis ${esc(st.d.boite)}</span></div>
@@ -199,9 +318,10 @@
     if (!st.d || !st.form) { return '<div class="db-sk" style="height:320px"></div>'; }
     const fl = st.flash ? `<div class="au-flash ${st.flash.ok ? 'ok' : 'ko'}">${esc(st.flash.texte)}</div>` : '';
     return `<div class="au">
-      <p class="au-intro">Ce que le magasin envoie tout seul à ses clients, et bientôt à son comptable : depuis sa boîte mail et par SMS, à l’heure dite.</p>
+      <p class="au-intro">Ce que le magasin envoie tout seul à ses clients, à son équipe et à vous-même : depuis sa boîte mail et par SMS, à l’heure dite.</p>
       ${fl}${resume()}${liste()}
       ${carteEquipe()}
+      ${sectionExport()}
       <div class="db-sec">Rappel la veille du retrait</div>
       <div class="au-g2"><div class="au-col">${reglage()}</div><div class="au-col">${apercu()}</div></div></div>`;
   }
@@ -224,18 +344,29 @@
     on('[data-au-eq]', 'input', e => { st.eq[e.currentTarget.dataset.auEq] = e.currentTarget.value; const b = st.el.querySelector('[data-au="eq-ajouter"]'); if (b) { b.disabled = st.occupe || !st.eq.nom.trim() || !st.eq.adresse.trim(); } });
     on('[data-au="eq-ajouter"]', 'click', () => equipe('ajouter', { nom: st.eq.nom, adresse: st.eq.adresse }));
     on('[data-au-eqx]', 'click', e => equipe('retirer', { id: +e.currentTarget.dataset.auEqx }));
+    // L'export des ventes du jour.
+    on('[data-ex-actif]', 'change', e => exEcrire({ actif: e.currentTarget.checked }, d => d.reglage.actif ? 'Export allumé : il part chaque matin à ' + d.reglage.heure + ', la journée de la veille.' : 'Export éteint.'));
+    on('[data-ex-heure]', 'change', e => { st.exForm.heure = e.currentTarget.value; rendre(); });
+    on('[data-ex-format]', 'click', e => { st.exForm.format = e.currentTarget.dataset.exFormat; rendre(); });
+    on('[data-ex="enregistrer"]', 'click', () => exEcrire({ heure: st.exForm.heure, format: st.exForm.format }, 'Enregistré.'));
+    on('[data-ex-d]', 'input', e => { st.exDest[e.currentTarget.dataset.exD] = e.currentTarget.value; const b = st.el.querySelector('[data-ex="ajouter"]'); if (b) { b.disabled = st.occupe || !st.exDest.nom.trim() || !st.exDest.adresse.trim(); } });
+    on('[data-ex="ajouter"]', 'click', () => exEcrire({ action: 'ajouter', nom: st.exDest.nom, adresse: st.exDest.adresse }, 'Adresse ajoutée.'));
+    on('[data-ex-x]', 'click', e => exEcrire({ action: 'retirer', adresse: e.currentTarget.dataset.exX }, 'Adresse retirée.'));
+    on('[data-ex-jour]', 'input', e => { st.exJour = e.currentTarget.value; });
+    on('[data-ex="telecharger"]', 'click', exTelecharger);
+    on('[data-ex="essai"]', 'click', exEssai);
   }
   /* En tapant : l'aperçu, le compteur et le bouton suivent sans redessiner le champ (le curseur reste où il est). */
   let tVivant = null;
   function majVivante() { clearTimeout(tVivant); tVivant = setTimeout(rendre, 250); }
   function rendre() {
     if (!st.el) { return; }
-    const a = document.activeElement, dans = a && st.el.contains(a) ? (a.dataset.auF || (a.dataset.auTel ? 'tel' : null)) : null;
+    const a = document.activeElement, dans = a && st.el.contains(a) ? (a.dataset.auF || (a.dataset.auTel ? 'tel' : null) || (a.dataset.exD ? 'exd:' + a.dataset.exD : null) || (a.dataset.exJour ? 'exjour' : null)) : null;
     const pos = dans && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
     st.el.innerHTML = html();
     brancher();
     if (dans) {
-      const b = st.el.querySelector(dans === 'tel' ? '[data-au-tel]' : '[data-au-f="' + dans + '"]');
+      const b = st.el.querySelector(dans === 'tel' ? '[data-au-tel]' : dans === 'exjour' ? '[data-ex-jour]' : dans.startsWith('exd:') ? '[data-ex-d="' + dans.slice(4) + '"]' : '[data-au-f="' + dans + '"]');
       if (b) { b.focus(); if (pos && b.setSelectionRange) { try { b.setSelectionRange(pos[0], pos[1]); } catch (e) { /* sans curseur */ } } }
     }
   }
@@ -247,7 +378,7 @@
       if (o.aller) { st.aller = o.aller; }
       if (!st.el || String(st.shop) !== String(shop)) {
         st.shop = String(shop); st.el = document.createElement('div'); st.el.className = 'au-racine';
-        Object.assign(st, { etat: null, d: null, err: null, form: null, flash: null });
+        Object.assign(st, { etat: null, d: null, err: null, form: null, flash: null, ex: null, exErr: null, exForm: null, exDest: { nom: '', adresse: '' }, exJour: hierFr() });
         chargerEtat();
       }
       return st.el;

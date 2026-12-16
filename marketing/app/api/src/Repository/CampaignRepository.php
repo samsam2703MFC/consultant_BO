@@ -443,8 +443,48 @@ final class CampaignRepository
             $valeurs['b2b_offices_only'] = !empty($data['b2b_offices_only']) ? 1 : 0;
         }
         $statement->execute($valeurs);
+        $id = (int) $connection->lastInsertId();
+        $this->writeCmMessage($id, $data);
 
-        return (int) $connection->lastInsertId();
+        return $id;
+    }
+
+    /** Les deux longueurs du message pour le community manager des magasins (065). */
+    public const CM_MESSAGE_MAX = 400;
+
+    /**
+     * Le message de la campagne pour le community manager des magasins (16/12/2026, migration 065) : ce qu'il faut
+     * dire (`cm_say`), ce qu'il ne faut pas dire (`cm_avoid`). Écrit à part, pour qu'une base sans les colonnes
+     * enregistre encore la campagne ; un champ absent de l'envoi ne bouge pas.
+     *
+     * @param array<string,mixed> $data
+     */
+    private function writeCmMessage(int $id, array $data): void
+    {
+        $sets = [];
+        $bindings = ['id' => $id];
+        foreach (['cm_say', 'cm_avoid'] as $column) {
+            if (array_key_exists($column, $data) && Database::hasColumn('mar_campaign', $column)) {
+                $sets[] = sprintf('%1$s = :%1$s', $column);
+                $bindings[$column] = $data[$column];
+            }
+        }
+        if ($sets !== []) {
+            Database::connection()->prepare(sprintf('UPDATE mar_campaign SET %s WHERE id = :id', implode(', ', $sets)))->execute($bindings);
+        }
+    }
+
+    /**
+     * Un texte du message pour le community manager : une ligne propre, 400 caractères au plus, NULL s'il est vide.
+     */
+    private static function cmText(mixed $value): ?string
+    {
+        if (!is_string($value) && !is_numeric($value)) {
+            return null;
+        }
+        $text = trim((string) preg_replace('/[ \t]+/u', ' ', str_replace("\r", '', (string) $value)));
+
+        return $text === '' ? null : mb_substr($text, 0, self::CM_MESSAGE_MAX);
     }
 
     /**
@@ -520,6 +560,12 @@ final class CampaignRepository
         $coef = $data['objective_coef_pct'] ?? null;
         if ($coef !== null && $coef !== '' && abs((float) $coef) > 999.99) {
             throw new RuntimeException('L\'écart au N-1 doit rester entre -999,99 et 999,99 %.');
+        }
+
+        foreach (['cm_say', 'cm_avoid'] as $column) {
+            if (array_key_exists($column, $data)) {
+                $data[$column] = self::cmText($data[$column]);
+            }
         }
 
         $data = $this->validatedChallenge($data);
@@ -1925,6 +1971,8 @@ final class CampaignRepository
             }
         }
 
+        $this->writeCmMessage($id, $data);
+
         if ($assignments === []) {
             return true;
         }
@@ -2029,6 +2077,8 @@ final class CampaignRepository
             'tracking_target'    => isset($campaign['tracking_target']) ? (float) $campaign['tracking_target'] : null,
             'tracking_baseline'  => $campaign['tracking_baseline'] ?? null,
             'agency_note'        => $campaign['agency_note'],
+            'cm_say'             => $campaign['cm_say'] ?? null,
+            'cm_avoid'           => $campaign['cm_avoid'] ?? null,
             'b2b_webshop_enabled' => (bool) $campaign['b2b_webshop_enabled'],
             'show_web_shop'      => (bool) $campaign['show_web_shop'],
             'pos_survey_enabled' => (bool) $campaign['pos_survey_enabled'],

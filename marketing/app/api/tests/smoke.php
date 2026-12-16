@@ -589,6 +589,9 @@ $response  = call($router, 'POST', '/api/v1/marketing/campaigns', [], [
     'tone'               => 'gourmand',
     'objective_coef_pct' => 12,
     'agency_note'        => 'Prévoir un shooting en boutique.',
+    // Le message pour le community manager des magasins (065) : relu au serveur (une ligne, espaces de bout retirés).
+    'cm_say'             => "  Précommandez avant le 20/12 : −5 €.\r  ",
+    'cm_avoid'           => 'Pas « fait maison ».',
     'b2b_webshop_enabled'=> true,
     'show_web_shop'      => true,
     'sector_ids'      => array_column($refs['b2bSectors'], 'id'),
@@ -754,6 +757,11 @@ $campaignRow = $pdo->query(sprintf(
 check('le ton éditorial est enregistré', ($campaignRow['tone'] ?? '') === 'gourmand');
 check('l\'objectif en écart au N-1 est enregistré', (float) ($campaignRow['objective_coef_pct'] ?? 0) === 12.0);
 check('la note de brief est enregistrée', ($campaignRow['agency_note'] ?? '') !== '');
+if (Database::hasColumn('mar_campaign', 'cm_say')) {
+    $cm = $pdo->query(sprintf('SELECT cm_say, cm_avoid FROM mar_campaign WHERE id = %d', $newId))->fetch();
+    check('ce qu’il faut dire au community manager est enregistré, nettoyé', ($cm['cm_say'] ?? '') === 'Précommandez avant le 20/12 : −5 €.');
+    check('ce qu’il ne faut pas dire est enregistré', ($cm['cm_avoid'] ?? '') === 'Pas « fait maison ».');
+}
 check('le web-shop B2B est activé', (int) ($campaignRow['b2b_webshop_enabled'] ?? 0) === 1);
 // La vitrine grand public est une autre décision que la commande en ligne des
 // professionnels : les deux drapeaux existent côte à côte et ne se déduisent
@@ -1855,6 +1863,7 @@ foreach ([
     'cible client'     => fn (): bool => ($detail['client_target'] ?? '') === 'b2b',
     'écart au N-1'     => fn (): bool => (float) ($detail['objective_coef_pct'] ?? 0) === 12.0,
     'note de brief'    => fn (): bool => ($detail['agency_note'] ?? '') !== '',
+    'message du community manager' => fn (): bool => ($detail['cm_say'] ?? '') !== '' && ($detail['cm_avoid'] ?? '') !== '',
     'demandes agence'  => fn (): bool => count($detail['agency_asks'] ?? []) === 2,
     'options B2B'      => fn (): bool => count($detail['b2b_options'] ?? []) === 1,
     'tenues'           => fn (): bool => count($detail['uniforms'] ?? []) === 1,

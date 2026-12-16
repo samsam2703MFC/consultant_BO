@@ -80,8 +80,15 @@ Regénérer : `node capturer.cjs` (page locale, rien n'est lu en ligne).
 
 ## Décidé et codé (16/12/2026, Sam : « Valider et coder »)
 
-- **Voie 1 codée** : le message dit dans le chat, vérifié, écrit, relu, programmé au clic. La **voie 4** (le champ « Le
-  message » de la campagne) n'est pas codée.
+- **Voie 1 codée** : le message dit dans le chat, vérifié, écrit, relu, programmé au clic.
+- **Voie 4 codée** (16/12/2026, Sam : « Coder la voie 4 ») : le bloc « Pour le community manager des magasins » de l'étape
+  « Message & déclinaisons » d'une campagne (Marketing : « Ce qu'il faut dire », « Ce qu'il ne faut pas dire », 400
+  caractères chacun, `mar_campaign.cm_say` / `cm_avoid`, migration 065 ; aussi dans la fiche de cadrage). Quand le magasin
+  est dans la campagne (en cours ou qui commence bientôt), ce message arrive dans le cadre (`campagnes[].dire`, `eviter`) :
+  « fais un post sur la galette » écrit ce message, ce que le franchisé ajoute est relu contre lui (même tableau), et
+  « Le cadre : campagne « X » » est dit au-dessus du tableau. Ce qu'il ne faut pas dire est `hors` : relu par Troop seul
+  (ses nombres n'ouvrent aucun montant), pas vérifié mot à mot. Les montants de « ce qu'il faut dire » sont permis au
+  post (Troop et le Marketing).
 - La charte : sans hashtags, vouvoiement, gravités comme proposées, un événement du magasin dit « chez nous »
   (`marketing/docs/charte-communication.md`, « Décidé »).
 - Le code :

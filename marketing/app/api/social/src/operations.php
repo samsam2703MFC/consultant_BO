@@ -167,6 +167,9 @@ function socOperation(array $c, array $mshops, array $nos, string $bo): array
         'channels' => array_values(array_map(static fn ($x) => is_array($x) ? (string) ($x['label'] ?? $x['name'] ?? '') : (string) $x, (array) ($c['channels'] ?? []))),
         'description' => trim((string) ($offre['title'] ?? '') . ((string) ($offre['mechanic_text'] ?? '') !== '' ? ' — ' . $offre['mechanic_text'] : '')),
         'image' => $img !== '' ? $img : null, 'scope' => (string) ($c['scope'] ?? ''), 'client' => (string) ($c['client_target'] ?? ''),
+        // Le message pour le community manager des magasins (Marketing, migration 065, 16/12/2026) : le cadre des posts
+        // que les magasins de la campagne demandent à leur Assistant IA (agentannonce.php, Trooper op annonce).
+        'say' => mb_substr(trim((string) ($c['cm_say'] ?? '')), 0, 400), 'avoid' => mb_substr(trim((string) ($c['cm_avoid'] ?? '')), 0, 400),
         // La campagne s'ouvre dans le Marketing (son suivi, et de là son assistant) : tout y est regroupé.
         'lien' => socMarketingLien('campagne=' . $id),
     ];
