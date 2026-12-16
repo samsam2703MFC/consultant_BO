@@ -1263,3 +1263,8 @@ button.cm-pas{cursor:pointer}
   font-size: calc(var(--u) * 2.9mm); line-height: 1.35; color: var(--i); }
 .cat-info__table td:first-child { width: 34%; padding-top: calc(var(--u) * 1.7mm); font-weight: 500; font-size: calc(var(--u) * 2.3mm); letter-spacing: 0.14em; text-transform: uppercase; color: var(--p); }
 .cat-info--C ~ .cat-full__offer, .cat-info--C .cat-full__offer { margin-top: calc(var(--u) * 3mm); }
+
+/* Le livret qui laisserait des pages blanches (16/12/2026) : la phrase en ocre, deux gestes. */
+.cm-livret-blanc{margin-top:12px;font-size:12.5px}
+.cm-livret-blanc p{margin:0 0 8px}
+.cm-livret-blanc .o{color:var(--prize-ink)}
