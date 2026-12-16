@@ -45,7 +45,7 @@ import Analytics from './Analytics'
 import Leads, { suggererLieux, type LieuActif } from './Leads'
 import { estNoteLead, lireNoteLead, GrilleReponses, type NoteLead } from './noteLead'
 import SettingsHub from './SettingsHub'
-import { FAMILLES, RUBRIQUES, rubriqueDe, sousDe, SOUS_PAR_ANCRE, type Rubrique } from './parametres'
+import { famillesVisibles, RUBRIQUES, rubriqueDe, sousDe, SOUS_PAR_ANCRE, type Rubrique } from './parametres'
 import RechercheGlobale, { type EcranCherchable } from './RechercheGlobale'
 type OngletParcours = 'etapes' | 'motifs' | 'arrivee'
 import SettingsGuide, { rubriquesARegler, INDEX as INDEX_REGLAGES, cheminDe as cheminReglage } from './SettingsGuide'
@@ -82,7 +82,7 @@ import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
 import { lireEtatGuides, lireLegalSuivi, type GdEtat } from './api'
 import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto, type PremierMailEnvoi } from './api'
-import { creerCountdown, lireCountdowns } from './api'
+import { creerCountdown, lireCountdowns, lienSuivi, passerSuivi, lireDossierSuivi, type DossierSuivi } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
@@ -549,6 +549,9 @@ export default function App() {
   const [etatGuides, setEtatGuides] = useState<GdEtat | null>(null)
   const [mnStd, setMnStd] = useState<string | null>(() => routeId('manuel-du-reseau') || null)
   const [cdnRetard, setCdnRetard] = useState(0)
+  /** Suivi franchisé basculé (plan 4) : le passage de relais en cours ou refusé, par fiche (nom) ; la pastille, par n° de fiche. */
+  const [sfEnvoi, setSfEnvoi] = useState<Record<string, { enCours: boolean; erreur: string }>>({})
+  const [sfDossiers, setSfDossiers] = useState<Record<number, DossierSuivi | null>>({})
   /** Éditions de newsletter à préparer maintenant (pastille du menu). */
   const [nlAPreparer, setNlAPreparer] = useState(0)
   const [fichiersTick, setFichiersTick] = useState(0)
@@ -827,7 +830,8 @@ export default function App() {
   const lireExpAValider = () => { void retoursLieux().then((r) => { if (r.d) setExpAValider(r.d.lieux.reduce((t, l) => t + l.aValider + l.nonTraitees, 0)) }) }
   useEffect(() => { if (user) lireExpAValider() }, [user])
   useEffect(() => { if (user) void rcCompte().then(setRcATraiter) }, [user])
-  useEffect(() => { if (user) void lireCountdowns().then((r) => { if (r.d) setCdnRetard(r.d.retard) }) }, [user])
+  // Basculé, le countdown vit au Suivi franchisé du cockpit : plus lu ici (pastille des Paramètres à 0).
+  useEffect(() => { if (user && settings && !settings.suiviFranchise?.actif) void lireCountdowns().then((r) => { if (r.d) setCdnRetard(r.d.retard) }); else setCdnRetard(0) }, [user, !!settings, settings?.suiviFranchise?.actif])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : l'Étude de faisabilité
   // sur ce point — ouvert en nouvel onglet depuis l'assistant d'un emplacement.
@@ -2057,6 +2061,13 @@ export default function App() {
   const advanceStage = async () => {
     if (!cd) return
     const c = cd
+    // Suivi franchisé basculé : le CRM s'arrête à la Signature — la valider = passer le dossier au cockpit (le serveur
+    // pose la date de l'étape, stageIdx reste sur Signature, rien ne part au candidat) ; au-delà, plus aucune validation ici.
+    if (sfActif && etapeSigIdx >= 0 && (csidx >= etapeSigIdx || cd.suiviFranchiseLe)) {
+      if (!cd.suiviFranchiseLe) await envoyerAuSuivi(cd, csidx === etapeSigIdx)
+      else showFlash(false, `${cd.name} est dans le Suivi franchisé : le dossier se suit là jusqu’à l’ouverture.`)
+      return
+    }
     const nextIdx = Math.min(N - 1, csidx + 1)
     const nextStage = s.stages[nextIdx]
     // RDV requis à l'étape suivante : sans rendez-vous planifié, les variables
@@ -2099,7 +2110,7 @@ export default function App() {
     // Countdown d'ouverture (client, oct. 2026) : créé depuis le modèle quand
     // l'étape « Signature » est validée — l'équipe y pose la date d'ouverture.
     const sigIdx = s.stages.findIndex((x) => /\bsignature\b/.test(x.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
-    if (sigIdx >= 0 && csidx === sigIdx) {
+    if (!sfActif && sigIdx >= 0 && csidx === sigIdx) {
       void creerCountdown(c.name).then((r) => {
         if (r.d && !r.d.deja) showFlash(true, `Countdown d'ouverture créé pour ${c.name} — Suivi Candidat Franchisé → Countdown, posez la date d'ouverture.`)
         else if (!r.d) showFlash(false, `Countdown non créé : ${r.erreur}`)
@@ -3265,6 +3276,67 @@ export default function App() {
     if (!u) { showFlash(false, 'Adresse du portail de formation inconnue : réglez l’adresse du Cockpit (Paramètres › Données du réseau › Cockpit).'); return }
     window.open(u + ancre, '_blank', 'noopener')
   }
+  /* ---- Suivi franchisé basculé (plan 4, réglage sf_apps_cockpit) : le CRM s'arrête à la Signature, le suivi jusqu'à
+     l'ouverture se fait au cockpit. Éteint (sfActif faux), rien de ce qui suit ne change un écran. ---- */
+  const sfActif = !!settings?.suiviFranchise?.actif
+  const etapeSigIdx = s.stages.findIndex((x) => /\bsignature\b/.test(x.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
+  /** Ouvre le Suivi franchisé (nouvel onglet) : le dossier de la fiche passée (lien signé), sinon la page des dossiers.
+   *  L'onglet s'ouvre AVANT la lecture du lien (un onglet ouvert après une attente serait bloqué par le navigateur). */
+  const ouvrirSuivi = async (candId = 0) => {
+    const w = window.open('', '_blank')
+    if (w) w.opener = null
+    let r = await lienSuivi(candId)
+    if (!r.ok && candId > 0) r = await lienSuivi(0)   // pas encore passé, ou n° illisible : la page des dossiers
+    const url = r.ok ? r.url : (settings?.suiviFranchise?.page || '')
+    if (!url) { w?.close(); showFlash(false, 'Le lien du Suivi franchisé n’a pas pu être lu : réessayez.'); return }
+    if (w) w.location.href = url; else window.open(url, '_blank', 'noopener')
+  }
+  /** Un ancien écran d'après la signature (Countdown, Application mobile, Pack et examen), basculé : il vit au Suivi franchisé. */
+  const carteSuivi = (titre: string) => (
+    <div style={{ background: '#fff', border: '1px solid #E6E0D8', borderRadius: 12, padding: '22px 24px', maxWidth: 620 }}>
+      <h1 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 400 }}>{titre}</h1>
+      <p style={{ margin: '0 0 14px', fontSize: 14, color: '#5C5852' }}>Dans le Suivi franchisé.</p>
+      <button type="button" onClick={() => { void ouvrirSuivi(0) }} title="Le Suivi franchisé du cockpit (nouvel onglet)"
+        style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: '#8D1D2C', color: '#fff' }}>Ouvrir ↗</button>
+    </div>
+  )
+  /** Après un passage de relais (fait ici ou par le serveur au dépôt du contrat signé) : l'état relu (state_rev a avancé :
+   *  la date de Signature, la marque, la note au fil), la pastille relue, le suivi légal relu. */
+  const relireApresSuivi = async (c: Candidate) => {
+    const d = await getState()
+    if (d && d !== STATE_UNCHANGED) applyServerState(d)
+    if (c.id) setSfDossiers((m) => { const x = { ...m }; delete x[c.id as number]; return x })
+    rafraichirFil(c.name)
+    setContratsRev((v) => v + 1)
+  }
+  /** Le passage de relais (« Envoyer au Suivi franchisé ») : `valider` = la validation de l'étape « Signature » (le
+   *  serveur pose sa date). Réussi, l'état est relu (state_rev a avancé : la date, la marque, la note au fil). Rien n'est
+   *  envoyé au candidat. */
+  const envoyerAuSuivi = async (c: Candidate, valider: boolean) => {
+    if (!c.id) { showFlash(false, 'Fiche sans numéro : rechargez la page, puis réessayez.'); return }
+    if (sfEnvoi[c.name]?.enCours) return
+    setSfEnvoi((m) => ({ ...m, [c.name]: { enCours: true, erreur: '' } }))
+    const r = await passerSuivi(c.id, valider)
+    setSfEnvoi((m) => ({ ...m, [c.name]: { enCours: false, erreur: r.ok ? '' : r.message } }))
+    if (!r.ok) { showFlash(false, r.message); return }
+    await relireApresSuivi(c)
+    showFlash(true, `${c.name} est passé(e) au Suivi franchisé : le suivi jusqu’à l’ouverture se fait désormais là. Rien n’a été envoyé au candidat.`)
+  }
+  // Basculé : les fiches portent leur n° (read_state) — une bascule faite pendant la session ne fait pas avancer la
+  // révision : l'état est relu en entier une fois.
+  useEffect(() => {
+    if (!sfActif || !s.candidates.some((c) => c.id == null)) return
+    void getState(true).then((d) => { if (d && d !== STATE_UNCHANGED) applyServerState(d) })
+  }, [sfActif])   // eslint-disable-line react-hooks/exhaustive-deps
+  // La pastille de la fiche ouverte : son dossier au cockpit (le serveur le garde 60 s).
+  const ficheSf = wizCand != null ? s.candidates[wizCand] : null
+  const ficheSfId = sfActif && ficheSf?.suiviFranchiseLe && ficheSf.id ? ficheSf.id : 0
+  useEffect(() => {
+    if (!ficheSfId || ficheSfId in sfDossiers) return
+    let vivant = true
+    void lireDossierSuivi(ficheSfId).then((d) => { if (vivant) setSfDossiers((m) => ({ ...m, [ficheSfId]: d })) })
+    return () => { vivant = false }
+  }, [ficheSfId])   // eslint-disable-line react-hooks/exhaustive-deps
   const navGroupes: GroupeNav[] = [
     { k: 'recrutement', titre: 'Recrutement', entrees: navEntrees },
     { k: 'developpement', titre: 'Développement', entrees: [
@@ -3307,7 +3379,12 @@ export default function App() {
       { k: 'franchises', label: 'Candidats franchisés', actif: s.view === 'franchises' || s.view === 'guides', onClick: () => aller('franchises'),
         titre: 'Où en est chaque candidat franchisé — DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et son assistant',
         icone: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2" /></> },
-      { k: 'appmobile', label: 'Application mobile', actif: s.view === 'appmobile', onClick: () => aller('appmobile'),
+      // Basculé (plan 4) : countdown, application, formation et examen vivent au Suivi franchisé du cockpit (nouvel onglet).
+      sfActif
+        ? { k: 'suivi-franchise', label: 'Suivi franchisé ↗', actif: false, onClick: () => { void ouvrirSuivi(0) },
+          titre: 'Les dossiers signés jusqu’à l’ouverture : countdown, application du franchisé, formation, examen — dans le Suivi franchisé du cockpit (nouvel onglet)',
+          icone: <><path d="M4 19V5" /><path d="M4 5h11l-2 3.5L15 12H4" /><path d="M14 19h6" /><path d="m17 16 3 3-3 3" /></> }
+        : { k: 'appmobile', label: 'Application mobile', actif: s.view === 'appmobile', onClick: () => aller('appmobile'),
         titre: 'La formation des candidats franchisés : l’application du candidat et le lien de chaque formateur (QR code), l’avancement, le rapport PDF',
         icone: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></> },
       // Guides, Manuel du réseau et Tablettes sont sortis du CRM (client, 6 nov. 2026 : « doivent sortir complètement
@@ -3330,7 +3407,7 @@ export default function App() {
   const ecransCherchables: EcranCherchable[] = [
     ...navGroupes.flatMap((g) => g.entrees.map((e) => ({ titre: e.label.replace(/ ↗$/, ''), chemin: g.titre, mots: e.titre, aller: e.onClick }))),
     ...navBas.filter((e) => e.k !== 'aide').map((e) => ({ titre: e.label, chemin: 'Rail', mots: e.titre, aller: e.onClick })),
-    ...FAMILLES.flatMap((f) => f.items.filter((it) => !it.admin || user?.role === 'admin').flatMap((it) => [
+    ...famillesVisibles(user?.role === 'admin', sfActif).flatMap((f) => f.items.flatMap((it) => [
       { titre: it.label, chemin: `Paramètres › ${f.titre}`, mots: it.tip, aller: () => allerReglages(it.k) },
       ...(it.sous ?? []).map((so) => ({ titre: so.label, chemin: `Paramètres › ${f.titre} › ${it.label}`, mots: so.tip, aller: () => allerReglages(it.k, so.k) })),
     ])),
@@ -3359,6 +3436,12 @@ export default function App() {
               key={w.name}
               inline={inline}
               c={w}
+              suivi={sfActif ? {
+                etapeSig: etapeSigIdx, passe: !!w.suiviFranchiseLe, dossier: (w.id && sfDossiers[w.id]) || null,
+                enCours: !!sfEnvoi[w.name]?.enCours, erreur: sfEnvoi[w.name]?.erreur ?? '',
+                onEnvoyer: (valider) => { void envoyerAuSuivi(w, valider) }, onOuvrir: () => { void ouvrirSuivi(w.suiviFranchiseLe ? w.id ?? 0 : 0) },
+                relire: () => { void relireApresSuivi(w) },
+              } : undefined}
               lieuLangue={lieuLangueDe(w)}
               // Répondre par SMS sous les bulles du Fil : le même composeur que
               // « Écrire → SMS » (modèles qui apprennent).
@@ -4028,7 +4111,9 @@ export default function App() {
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
           )}
           {s.view === 'reseau' && (
-            <VueReseau onglet={reseauOnglet} onOnglet={setReseauOnglet} onEmplacement={(id) => { setEmplDepuisReseau(true); allerEmplacement(id, null) }} onCountdown={allerCountdown} onFlash={showFlash}
+            <VueReseau onglet={reseauOnglet} onOnglet={setReseauOnglet} onEmplacement={(id) => { setEmplDepuisReseau(true); allerEmplacement(id, null) }} basculeSuivi={sfActif}
+              // Basculé : le countdown d'une ligne est celui du cockpit — le dossier de la fiche au Suivi franchisé (lien signé), sinon sa page.
+              onCountdown={sfActif ? (_id, nom) => { const f = nom ? s.candidates.find((x) => x.name === nom) : undefined; void ouvrirSuivi(f?.suiviFranchiseLe && f.id ? f.id : 0) } : allerCountdown} onFlash={showFlash}
               onNouvelEmplacement={(v) => { setEmplNouveau(v); aller('emplacements') }} />
           )}
           {s.view === 'manuel' && (
@@ -4040,29 +4125,33 @@ export default function App() {
                 style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: '#8D1D2C', color: '#fff' }}>Ouvrir le portail de formation ↗</button>
             </div>
           )}
-          {s.view === 'countdown' && (
+          {s.view === 'countdown' && sfActif && carteSuivi('Countdown')}
+          {s.view === 'countdown' && !sfActif && (
             <VueCountdown candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
           )}
-          {s.view === 'appmobile' && (
+          {s.view === 'appmobile' && sfActif && carteSuivi('Application mobile')}
+          {s.view === 'appmobile' && !sfActif && (
             <VueAppMobile candidates={s.candidates} onFlash={showFlash} smsPret={!!settings?.smsConfigured} moi={user?.name ?? ''}
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }}
               onGuides={() => ouvrirPortailFormation('#/rfform')} />
           )}
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
           {s.view === 'contrats' && (
-            <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours} {...assistantPour('contrats')}
+            <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours} {...assistantPour('contrats')} basculeSuivi={settings ? sfActif : null}
               onglet={contratsOnglet} onOnglet={setContratsOnglet} templates={templates} rev={contratsRev} cible={conditionsCible}
               onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
               onEmplacement={(id) => allerEmplacement(id, null)} />
           )}
           {/* ---- SUIVI CANDIDAT FRANCHISÉ : où en est chaque franchisé (grille ↔ countdown et tâches) ---- */}
-          {(s.view === 'franchises' || s.view === 'guides') && (
+          {s.view === 'guides' && sfActif && carteSuivi('Pack et examen')}
+          {(s.view === 'franchises' || (s.view === 'guides' && !sfActif)) && (
             <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev} {...assistantPour('franchises')}
+              basculeSuivi={settings ? sfActif : null}
               onOuvrir={ouvrirParcours} onArreter={(i) => { ouvrirParcours(i); ouvrirArret('stop') }} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
               lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label}
               // « Pack et examen » (l'ancien écran Guides, ses onglets propres au dossier) : la vue `guides`, #/guides[/examen].
-              pack={s.view === 'guides'} onPack={(oui) => set({ view: oui ? 'guides' : 'franchises', openIdx: null, openCand: null })}
+              pack={s.view === 'guides'} onPack={sfActif ? undefined : (oui) => set({ view: oui ? 'guides' : 'franchises', openIdx: null, openCand: null })}
               packContenu={s.view === 'guides' ? (
                 <VueGuides onglet={gdOnglet} onOnglet={setGdOnglet} stages={s.stages} onFlash={showFlash} onGenerer={demanderGeneration}
                   onCountdown={(id) => { setCdnSel(id); set({ view: 'countdown', openIdx: null, openCand: null }) }}
@@ -4506,9 +4595,8 @@ export default function App() {
               <nav className="crm-param-nav" aria-label="Rubriques des paramètres">
                 {/* Familles dépliables, sous-menus sous la rubrique (client, 6 nov. 2026 : « élargir et reconstruire le menu
                     Paramètres avec des sous-menus »). Une famille se replie (choix du poste) ; celle de la rubrique affichée reste ouverte. */}
-                {FAMILLES.map((f) => {
-                  const items = f.items.filter((it) => !it.admin || user?.role === 'admin')
-                  if (!items.length) return null
+                {famillesVisibles(user?.role === 'admin', sfActif).map((f) => {
+                  const items = f.items
                   const active = items.some((it) => it.k === settingsTab)
                   const ouverte = active || !paramReplies.includes(f.titre)
                   return (
@@ -4559,13 +4647,13 @@ export default function App() {
               {/* Tablette et téléphone : une liste des rubriques (par famille) et la ligne de ses sous-menus. */}
               <div className="crm-param-mob">
                 <select aria-label="Rubrique des paramètres" value={settingsTab} onChange={(e) => { setSettingsTab(e.target.value as Rubrique); window.scrollTo({ top: 0 }) }}>
-                  {FAMILLES.map((f) => {
-                    const items = f.items.filter((it) => !it.admin || user?.role === 'admin')
+                  {famillesVisibles(user?.role === 'admin', sfActif).map((f) => {
+                    const items = f.items
                     return items.length ? <optgroup key={f.titre} label={f.titre}>{items.map((it) => <option key={it.k} value={it.k}>{it.label}</option>)}</optgroup> : null
                   })}
                 </select>
                 {(() => {
-                  const it = RUBRIQUES.find((x) => x.k === settingsTab)
+                  const it = famillesVisibles(user?.role === 'admin', sfActif).flatMap((f) => f.items).find((x) => x.k === settingsTab)
                   if (!it?.sous) return null
                   const sk = sousCourant(it.k)
                   return (
@@ -4691,6 +4779,8 @@ export default function App() {
                   onOuvrir={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `« ${nom} » n’est plus dans les fiches.`) }}
                   onReglages={() => allerReglages('modeles')} onConditions={() => setSettingsTab('conditions')}
                   stages={s.stages} candidates={s.candidates} onModeles={() => { void listTemplates().then(setTemplates) }} />
+              ) : settingsTab === 'countdown' && sfActif ? (
+                carteSuivi('Countdown')
               ) : settingsTab === 'countdown' ? (
                 <VueCountdown integre candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
                   onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
@@ -4699,7 +4789,7 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#7A736A' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} sous={sousCourant(settingsTab)} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
+                settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} sous={sousCourant(settingsTab)} onOuvrirSuivi={() => { void ouvrirSuivi(0) }} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
                   onConditions={() => setSettingsTab('conditions')}
                   ancre={reglagesAncre.tab === settingsTab ? reglagesAncre.a : ''} onAncre={(a) => setReglagesAncre({ tab: settingsTab, a: a ?? '' })} />
               )}
@@ -5944,7 +6034,7 @@ export default function App() {
       {/* Barre de commande — Ctrl/⌘ + K. Montée au plus haut niveau : elle doit
           s'ouvrir depuis n'importe quel écran, y compris par-dessus une modale. */}
       <CommandBar open={cmdOpen} onClose={() => setCmdOpen(false)}
-        candidates={s.candidates} stages={s.stages} reminders={reminders}
+        candidates={s.candidates} stages={s.stages} reminders={reminders} suiviFranchise={sfActif}
         onRun={(c: Command) => {
           const idx = c.candidate ? s.candidates.findIndex((x) => x.name === c.candidate) : -1
           switch (c.kind) {
@@ -5984,6 +6074,7 @@ export default function App() {
             case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
             case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
             case 'goto-portail': ouvrirPortailFormation(); break
+            case 'goto-suivi': void ouvrirSuivi(0); break
             case 'goto-appmobile': set({ view: 'appmobile', openIdx: null, openCand: null }); break
             case 'goto-guides': setGdOnglet('dossiers'); set({ view: 'guides', openIdx: null, openCand: null }); break
             case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break

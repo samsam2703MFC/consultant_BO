@@ -12,7 +12,7 @@ export type Rubrique =
   | 'contacts' | 'consultants' | 'outils'
 
 /** Un sous-menu d'une rubrique (client, 6 nov. 2026 : « élargir et reconstruire le menu Paramètres avec des sous-menus »). */
-export type SousRubrique = { k: string; label: string; tip?: string }
+export type SousRubrique = { k: string; label: string; tip?: string; /** Montré aux administrateurs seulement. */ admin?: boolean }
 export type ItemRubrique = { k: Rubrique; label: string; admin?: boolean; tip: string; sous?: SousRubrique[] }
 export const FAMILLES: { titre: string; items: ItemRubrique[] }[] = [
   { titre: 'Recrutement', items: [
@@ -54,7 +54,8 @@ export const FAMILLES: { titre: string; items: ItemRubrique[] }[] = [
     { k: 'signature', label: 'Signature', tip: 'DocuSign' },
     { k: 'ia', label: 'Intelligence artificielle', tip: 'Traductions, corrections' },
     { k: 'donnees', label: 'Données du réseau', tip: 'Cockpit, TF Buddy, Étude de faisabilité',
-      sous: [{ k: 'cockpit', label: 'Cockpit (chiffres des boutiques)' }, { k: 'tfbuddy', label: 'TF Buddy (formation)' }, { k: 'scouting', label: 'Étude de faisabilité' }] },
+      sous: [{ k: 'cockpit', label: 'Cockpit (chiffres des boutiques)' }, { k: 'tfbuddy', label: 'TF Buddy (formation)' }, { k: 'scouting', label: 'Étude de faisabilité' },
+        { k: 'suivi', label: 'Suivi franchisé', admin: true, tip: 'La bascule des dossiers signés vers le Suivi franchisé du cockpit (administrateur)' }] },
     { k: 'cles', label: 'Clés d’intégration', admin: true, tip: 'Les clés gardées en base (administrateur)' },
   ] },
   { titre: 'Équipe', items: [
@@ -65,6 +66,15 @@ export const FAMILLES: { titre: string; items: ItemRubrique[] }[] = [
   ] },
 ]
 export const RUBRIQUES = FAMILLES.flatMap((f) => f.items.map((i) => ({ ...i, famille: f.titre })))
+
+/** Les familles telles qu'on les montre : rubriques et sous-menus d'administrateur retirés pour les autres comptes ;
+ *  Suivi franchisé basculé (plan 4), la rubrique Countdown disparaît (elle vit au cockpit). */
+export function famillesVisibles(admin: boolean, sfActif: boolean): { titre: string; items: ItemRubrique[] }[] {
+  return FAMILLES.map((f) => ({ titre: f.titre, items: f.items
+    .filter((it) => (!it.admin || admin) && !(sfActif && it.k === 'countdown'))
+    .map((it) => (it.sous ? { ...it, sous: it.sous.filter((x) => !x.admin || admin) } : it)) }))
+    .filter((f) => f.items.length > 0)
+}
 const CLES = new Set<string>(RUBRIQUES.map((r) => r.k))
 
 /** Une rubrique depuis une clé d'aujourd'hui OU un ancien onglet et son ancre (bloc). */

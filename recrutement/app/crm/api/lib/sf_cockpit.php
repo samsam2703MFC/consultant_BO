@@ -595,11 +595,41 @@ function sf_passer_contrat_depose(string $nom, ?string $par): ?array
 }
 
 /**
+ * La pastille d'une fiche (« Suivi franchisé · <étape> · J-n ») : le dossier au cockpit (GET integration/dossiers/{cand}),
+ * gardé 60 s dans le dossier temporaire (une fiche se rouvre souvent ; clé = cette installation du CRM et la fiche). Éteint : {passe: false}, rien n'est demandé.
+ * 404 du cockpit (pas de dossier) : {passe: false}, gardé aussi. Cockpit muet ou réponse illisible : rien de gardé,
+ * 502 `suivi_franchise_injoignable` (la pastille reste sans détail). Jamais le lien de l'application (il porte le PIN) :
+ * seulement le n°, l'étape, le total, l'ouverture, J-n et le statut.
+ */
+function sf_dossier_pastille(int $candId): array
+{
+    if (!sf_bascule_active()) return ['passe' => false];
+    $fichier = rtrim(sys_get_temp_dir(), '/') . '/atelierby-sf-dossier-' . substr(sha1(__DIR__ . '|' . $candId), 0, 24) . '.json';
+    $garde = @json_decode((string) @file_get_contents($fichier), true);
+    if (is_array($garde) && is_array($garde['r'] ?? null) && time() - (int) ($garde['at'] ?? 0) < 60) return $garde['r'];
+    $r = sf_cockpit('GET', 'dossiers/' . $candId);
+    if ($r['code'] === 404) $out = ['passe' => false];
+    elseif ($r['code'] === 200 && is_array($r['json']) && is_int($r['json']['etape'] ?? null)) {
+        $j = $r['json'];
+        $ouv = is_string($j['ouverture'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['ouverture']) ? $j['ouverture'] : null;
+        $out = ['passe' => true, 'id' => is_int($j['id'] ?? null) ? $j['id'] : null, 'etape' => $j['etape'],
+            'etapeNom' => is_string($j['etapeNom'] ?? null) ? $j['etapeNom'] : '', 'total' => is_int($j['total'] ?? null) ? $j['total'] : null,
+            'ouverture' => $ouv, 'joursRestants' => is_int($j['joursRestants'] ?? null) ? $j['joursRestants'] : null,
+            'statut' => is_string($j['statut'] ?? null) ? $j['statut'] : ''];
+    } else {
+        return ['error' => 'suivi_franchise_injoignable', '_code' => 502];
+    }
+    @file_put_contents($fichier, (string) json_encode(['at' => time(), 'r' => $out], JSON_UNESCAPED_UNICODE), LOCK_EX);
+    return $out;
+}
+
+/**
  * Routes /suivi-franchise/* du CRM (session exigée par index.php). Rend null hors de ces routes ; sinon la réponse,
  * son code dans `_code` (200 à défaut).
  *   GET /suivi-franchise/etat     → {actif, cockpit: {joignable, actif, migration}}
  *   PUT /suivi-franchise/bascule  {actif: bool} — administrateur seulement (403 sinon)
  *   GET /suivi-franchise/lien?cand=<id> → {url}
+ *   GET /suivi-franchise/dossier?cand=<id> → la pastille de la fiche (sf_dossier_pastille)
  *   POST /suivi-franchise/passer {cand, valider?} → le résultat de sf_passer (code HTTP = `code` en échec)
  */
 function sf_suivi_route(string $method, string $path, array $user, array $q, array $corps): ?array
@@ -617,6 +647,11 @@ function sf_suivi_route(string $method, string $path, array $user, array $q, arr
         $cand = (string) ($q['cand'] ?? '0');
         if (!preg_match('/^\d{1,10}$/D', $cand)) return ['error' => 'cand', '_code' => 422];
         return sf_lien_fiche((int) $cand, (string) ($user['name'] ?? ''));
+    }
+    if ($method === 'GET' && $path === '/suivi-franchise/dossier') {
+        $cand = (string) ($q['cand'] ?? '');
+        if (!preg_match('/^[1-9]\d{0,9}$/D', $cand)) return ['error' => 'cand', '_code' => 422];
+        return sf_dossier_pastille((int) $cand);
     }
     if ($method === 'POST' && $path === '/suivi-franchise/passer') {
         $cand = $corps['cand'] ?? null;

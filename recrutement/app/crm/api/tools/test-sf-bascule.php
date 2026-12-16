@@ -327,6 +327,28 @@ ok('lien, le cockpit ne donne pas le n° du dossier : la page des dossiers', $c 
 $r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglages, json_encode($r));
 [$c, $j] = http('GET', "$api/suivi-franchise/lien?cand=6");
 ok('lien, cockpit injoignable : la page des dossiers', $c === 200 && !str_contains((string) ($j['url'] ?? ''), '#'), "$c " . json_encode($j));
+// La pastille de la fiche (GET /suivi-franchise/dossier?cand=) : le dossier au cockpit, gardé 60 s ; éteint, rien demandé.
+$r = $reg(); $r['cockpit_api'] = $cockpitApi; file_put_contents($reglages, json_encode($r));
+foreach ([5, 6, 7] as $n) @unlink(sys_get_temp_dir() . '/atelierby-sf-dossier-' . substr(sha1(realpath(__DIR__ . '/../lib') . '|' . $n), 0, 24) . '.json');   // un passage précédent
+$avant = count(recues());
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
+ok('dossier, éteint : {passe: false}, rien demandé au cockpit', $c === 200 && $j === ['passe' => false] && count(recues()) === $avant, "$c " . json_encode($j));
+$r = $reg(); $r['sf_apps_cockpit'] = '1'; file_put_contents($reglages, json_encode($r));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=abc");
+ok('dossier, cand illisible : 422', $c === 422, "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
+ok('dossier basculé : l’étape, le total, l’ouverture et J-n du cockpit', $c === 200 && $j === ['passe' => true, 'id' => 42, 'etape' => 2, 'etapeNom' => 'Bail', 'total' => 4,
+    'ouverture' => '2027-03-01', 'joursRestants' => 75, 'statut' => 'ouvert'], "$c " . json_encode($j));
+ok('dossier : jamais le lien de l’application (PIN) dans la réponse', !isset($j['lien']));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=5");
+ok('dossier, le cockpit n’en a pas (404) : {passe: false}', $c === 200 && $j === ['passe' => false], "$c " . json_encode($j));
+$r = $reg(); $r['cockpit_api'] = "$mort/api/cockpit"; file_put_contents($reglages, json_encode($r));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=6");
+ok('dossier, cockpit muet dans les 60 s : la réponse gardée', $c === 200 && ($j['etapeNom'] ?? '') === 'Bail', "$c " . json_encode($j));
+[$c, $j] = http('GET', "$api/suivi-franchise/dossier?cand=7");
+ok('dossier, cockpit muet et rien de gardé : 502 suivi_franchise_injoignable', $c === 502 && ($j['error'] ?? '') === 'suivi_franchise_injoignable', "$c " . json_encode($j));
+$r = $reg(); $r['sf_apps_cockpit'] = '0'; file_put_contents($reglages, json_encode($r));
+
 [$c, $j] = http('GET', "$api/suivi-franchise/inconnue");
 ok('route inconnue : pas pour sf_suivi_route', $c === 404 && ($j['error'] ?? '') === 'not_found', "$c " . json_encode($j));
 ok('sf_suivi_route : hors de /suivi-franchise/, null', sf_suivi_route('GET', '/settings', [], [], []) === null);

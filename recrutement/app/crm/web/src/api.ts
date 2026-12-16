@@ -184,14 +184,16 @@ export type SaveStateResult = { ok: true } | { ok: false; stale: boolean }
 /** `unchanged` : le serveur a la même révision que nous, il n'a rien renvoyé —
  *  l'appelant garde l'état qu'il a déjà. */
 export const STATE_UNCHANGED = Symbol('state-unchanged')
-export async function getState(): Promise<CrmState | null | typeof STATE_UNCHANGED> {
+/** `complet` : relire tout l'état sans annoncer la révision (le serveur ne répond pas « inchangé ») — la bascule du Suivi
+ *  franchisé ajoute le n° des fiches sans faire avancer la révision. */
+export async function getState(complet = false): Promise<CrmState | null | typeof STATE_UNCHANGED> {
   try {
     // On annonce la révision détenue : un rafraîchissement de focus qui ne
     // rapporte rien coûte alors quelques octets au lieu de tout l'état.
     // `seen` ne part qu'avec `rev` : seul, il ne permet pas au serveur de
     // répondre « rien de neuf ». Inconnu (serveur plus ancien) = révision seule.
-    const annonceVu = stateRev != null && stateSeen != null
-    const q = stateRev != null ? `?rev=${stateRev}` + (annonceVu ? `&seen=${stateSeen}` : '') : ''
+    const annonceVu = !complet && stateRev != null && stateSeen != null
+    const q = !complet && stateRev != null ? `?rev=${stateRev}` + (annonceVu ? `&seen=${stateSeen}` : '') : ''
     const r = await apiFetch('/state' + q)
     if (!r.ok) return null
     const d = await r.json()
@@ -2090,22 +2092,44 @@ export async function lireEtatSuivi(): Promise<EtatSuivi | null> {
   } catch { return null }
 }
 /** Bascule (administrateur). Refusée (`cockpit`) tant que le cockpit n'est pas allumé et migré : `message` dit pourquoi. */
-export async function basculerSuivi(actif: boolean): Promise<{ ok: true; actif: boolean } | { ok: false; error: string; message?: string }> {
+/** Le rattrapage tout de suite après l'allumage : dossiers signés passés, échecs (repris par le rattrapage horaire). */
+export type RattrapageSuivi = { passes: number; echecs: number; erreur?: string }
+export async function basculerSuivi(actif: boolean): Promise<{ ok: true; actif: boolean; rattrapage?: RattrapageSuivi } | { ok: false; error: string; message?: string }> {
   try {
     const r = await apiFetch('/suivi-franchise/bascule', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actif }) })
     const d = await r.json().catch(() => null)
-    if (r.ok && d?.ok) return { ok: true, actif: !!d.actif }
+    if (r.ok && d?.ok) return { ok: true, actif: !!d.actif, ...(d.rattrapage && typeof d.rattrapage.passes === 'number' ? { rattrapage: d.rattrapage as RattrapageSuivi } : {}) }
     return { ok: false, error: String(d?.error || 'http_' + r.status), message: typeof d?.message === 'string' ? d.message : undefined }
   } catch { return { ok: false, error: 'reseau' } }
 }
 /** Lien signé (5 minutes) vers le dossier d'une fiche au Suivi franchisé ; candId 0 = la page des dossiers.
- *  null = pas encore passé (`pas_passe`) ou lecture impossible. */
-export async function lienSuivi(candId: number): Promise<string | null> {
+ *  `pasPasse` : la fiche n'est pas encore passée (404 `pas_passe`) — distinct d'une lecture impossible (`pasPasse` faux). */
+export async function lienSuivi(candId: number): Promise<{ ok: true; url: string } | { ok: false; pasPasse: boolean }> {
   try {
     const r = await apiFetch('/suivi-franchise/lien?cand=' + encodeURIComponent(String(candId)))
+    const d = await r.json().catch(() => null)
+    if (r.ok && typeof d?.url === 'string' && d.url) return { ok: true, url: d.url }
+    return { ok: false, pasPasse: r.status === 404 && d?.error === 'pas_passe' }
+  } catch { return { ok: false, pasPasse: false } }
+}
+/** Le passage de relais d'une fiche signée au Suivi franchisé (POST /suivi-franchise/passer). `valider` : la validation de
+ *  l'étape « Signature » (le serveur pose lui-même sa date : relire l'état ensuite). Refus : `message` dit pourquoi. */
+export async function passerSuivi(candId: number, valider: boolean): Promise<{ ok: true; id: number; cree: boolean } | { ok: false; erreur: string; message: string }> {
+  try {
+    const r = await apiFetch('/suivi-franchise/passer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(valider ? { cand: candId, valider: true } : { cand: candId }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true, id: Number(d.id), cree: !!d.cree }
+    return { ok: false, erreur: String(d?.erreur || d?.error || 'http_' + r.status), message: typeof d?.message === 'string' && d.message ? d.message : `Le Suivi franchisé n’a pas répondu (HTTP ${r.status}) : rien n’a été passé.` }
+  } catch { return { ok: false, erreur: 'reseau', message: 'Le serveur ne répond pas : rien n’a été passé, réessayez.' } }
+}
+/** La pastille d'une fiche passée : son dossier au cockpit (gardé 60 s par le serveur). null = lecture impossible. */
+export type DossierSuivi = { passe: boolean; id?: number | null; etape?: number; etapeNom?: string; total?: number | null; ouverture?: string | null; joursRestants?: number | null; statut?: string }
+export async function lireDossierSuivi(candId: number): Promise<DossierSuivi | null> {
+  try {
+    const r = await apiFetch('/suivi-franchise/dossier?cand=' + encodeURIComponent(String(candId)))
     if (!r.ok) return null
     const d = await r.json().catch(() => null)
-    return typeof d?.url === 'string' && d.url ? d.url : null
+    return d && typeof d.passe === 'boolean' ? d as DossierSuivi : null
   } catch { return null }
 }
 
@@ -2939,7 +2963,9 @@ export type PieceLegale = { id: number; le: string; nom: string; url: string }
 export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string; associe?: string; avenants?: number; avenantLe?: string; pret?: string; pacte?: string }>; docusign: Record<string, { le: string; doc: string; signe?: boolean }[]>; remise?: Record<string, string>; pretMarque?: Record<string, boolean>
   pieces?: Record<string, Partial<Record<PieceLegaleCle, PieceLegale>>> }
 /** Dépose une pièce signée : elle rejoint les documents du candidat, renommée « <candidat> <n° DIP> - DocuSign ». */
-export async function deposerPieceLegale(prospect: string, piece: PieceLegaleCle, f: File): Promise<{ ok: boolean; nom?: string; erreur?: string }> {
+/** Basculé, le dépôt du contrat signé fait passer le dossier au Suivi franchisé : `suivi` dit le résultat (absent éteint). */
+export type SuiviDepot = { ok: boolean; message?: string; erreur?: string }
+export async function deposerPieceLegale(prospect: string, piece: PieceLegaleCle, f: File): Promise<{ ok: boolean; nom?: string; erreur?: string; suivi?: SuiviDepot }> {
   // Par morceaux de 1,5 Mo (la limite d'envoi de PHP en production est basse : un DIP signé
   // ou un scan la dépasse) — le serveur rassemble le fichier au dernier morceau.
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
@@ -2950,9 +2976,9 @@ export async function deposerPieceLegale(prospect: string, piece: PieceLegaleCle
     fd.append('taille', String(f.size)); fd.append('nom', f.name); fd.append('morceau', f.slice(n * MORCEAU, (n + 1) * MORCEAU), 'morceau')
     try {
       const r = await apiFetch('/legal/piece', { method: 'POST', body: fd })
-      const d = await r.json().catch(() => null) as { ok?: boolean; nom?: string; message?: string; error?: string } | null
+      const d = await r.json().catch(() => null) as { ok?: boolean; nom?: string; message?: string; error?: string; suivi?: SuiviDepot } | null
       if (!r.ok || !d?.ok) return { ok: false, erreur: d?.message || d?.error || `HTTP ${r.status}` }
-      if (n === total - 1) return { ok: true, nom: d.nom }
+      if (n === total - 1) return { ok: true, nom: d.nom, ...(d.suivi ? { suivi: d.suivi } : {}) }
     } catch { return { ok: false, erreur: 'serveur injoignable' } }
   }
   return { ok: false, erreur: 'envoi incomplet' }

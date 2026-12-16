@@ -18362,10 +18362,13 @@ function read_state(): array
         }
     } catch (Throwable $e) { /* pas encore de photo */ }
 
+    // Suivi franchisé basculé (plan 4) : la fiche porte son n° (crm_candidates.id) — le passage de relais, le lien et la
+    // pastille s'adressent au cockpit par lui. Éteint, l'état ne change pas.
+    $sfId = (function (): bool { try { require_once __DIR__ . '/lib/sf_cockpit.php'; return sf_bascule_active(); } catch (Throwable $e) { return false; } })();
     $candidates = [];
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
         $em = strtolower(trim((string) ($c['email'] ?? '')));
-        $candidates[] = [
+        $candidates[] = ($sfId ? ['id' => (int) $c['id']] : []) + [
             'name' => $c['name'], 'zone' => $c['zone'], 'stageIdx' => (int) $c['stage_idx'],
             // Emplacement visé, par identifiant. `zone` reste le libellé affiché ;
             // `oppId` est la seule clé fiable pour « qui travaille sur Namur ? ».
