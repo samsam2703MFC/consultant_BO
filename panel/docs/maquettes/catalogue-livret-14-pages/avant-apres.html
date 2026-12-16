@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Livret sur mon imprimante · 14 pages</title>
+<style>
+  :root{--bo:#8D1D2C;--ink:#1C1A17;--mut:#7a746c;--line:#E6DFD5;--fond:#F4EFE8;--soft:rgba(141,29,44,.05);--ocre:#9A6A12;--vert:#2E6B3F}
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 32px 36px;background:#fff;font:13px/1.45 Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);width:1500px}
+  h1{font-size:20px;margin:0 0 4px} .sous{color:var(--mut);margin:0 0 18px}
+  h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:26px 0 10px;font-weight:600}
+  .deux{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  h3{font-size:14px;margin:0 0 8px} h3 span{font-weight:400;color:var(--mut);font-size:12px}
+  .avant img{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+  .note{color:var(--mut);font-size:12px;margin:8px 0 0} .note b{color:var(--ink);font-weight:600}
+  .feuilles{display:flex;flex-wrap:wrap;gap:10px 14px}
+  .f{display:grid;gap:3px} .f small{font-size:10.5px;color:var(--mut);text-align:center}
+  .face{display:flex;border:1px solid #cfc6b9;border-radius:3px;overflow:hidden}
+  .p{width:44px;height:62px;background:var(--fond);font-size:11px;display:flex;align-items:center;justify-content:center;color:#5d574f}
+  .p+.p{border-left:1px dashed #cfc6b9}
+  .p.m{background:#efe7dc;color:#a9a195}
+  .p.b{background:#fff;color:var(--bo);font-weight:600;outline:2px solid var(--bo);outline-offset:-2px}
+  .p.il{background:repeating-linear-gradient(135deg,#f4efe8 0 6px,#ebe3d6 6px 12px);color:var(--ocre);font-size:10px;text-align:center}
+  .pan{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:#fff}
+  .pan .k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mode{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--mut)}
+  .mode b{display:block;color:var(--ink);font-size:13px;margin-bottom:3px}
+  .mode.on{border-color:var(--bo);background:var(--soft)} .mode.on b{color:var(--bo)}
+  .msg{margin-top:12px;font-size:12.5px} .msg .o{color:var(--ocre)}
+  .btns{display:flex;gap:8px;margin-top:10px;align-items:center}
+  .btn{border:1px solid var(--line);border-radius:8px;padding:7px 12px;background:#fff;font:inherit;font-size:12.5px}
+  .btn.pri{background:var(--bo);color:#fff;border-color:var(--bo)} .btn[disabled]{opacity:.45}
+  .q{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+  table{border-collapse:collapse;width:100%;font-size:13px} td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top} th{color:var(--mut);font-weight:500;font-size:12px}
+</style></head><body>
+<h1>Livret sur mon imprimante · un catalogue de 14 pages</h1>
+<p class="sous">16/12/2026. Sam : « cannot have white blank in the printing … was not in the prévisualisation ». Catalogue « Fêtes de fin d'année », passé à 14 pages.</p>
+
+<h2>Avant · ce qui s'imprime</h2>
+<div class="deux">
+  <div class="avant"><img src="avant-livret.png" alt="La capture de Sam"></div>
+  <div>
+    <h3>Le livret plié se fait par 4 pages <span>(une feuille A4 = 4 pages A5)</span></h3>
+    <p class="note">À 14 pages, l'impression ajoute <b>2 pages blanches</b> avant la dernière page (règle de la page d'impression :
+      « complété de pages blanches à la fin, avant la dernière »). Dépliées, elles tombent à côté de la page 2 et de la page 3.
+      L'aperçu montre les 14 vraies pages : il ne les montrait pas.</p>
+    <div class="feuilles" style="margin-top:12px">
+      <div class="f"><div class="face"><div class="p m">14</div><div class="p m">1</div></div><small>feuille 1 · recto</small></div>
+      <div class="f"><div class="face"><div class="p m">2</div><div class="p b">blanc</div></div><small>feuille 1 · verso</small></div>
+      <div class="f"><div class="face"><div class="p b">blanc</div><div class="p">3</div></div><small>feuille 2 · recto</small></div>
+      <div class="f"><div class="face"><div class="p">4</div><div class="p m">13</div></div><small>feuille 2 · verso</small></div>
+      <div class="f"><div class="face"><div class="p">12</div><div class="p">5</div></div><small>feuille 3 · recto</small></div>
+      <div class="f"><div class="face"><div class="p">6</div><div class="p">11</div></div><small>feuille 3 · verso</small></div>
+      <div class="f"><div class="face"><div class="p">10</div><div class="p">7</div></div><small>feuille 4 · recto</small></div>
+      <div class="f"><div class="face"><div class="p">8</div><div class="p">9</div></div><small>feuille 4 · verso</small></div>
+    </div>
+    <p class="note">En gris : les pages de la marque. Le défaut est le même à 10 pages ; 8, 12 et 16 tombent juste. Chez un imprimeur, 14 pages s'impriment sans page blanche.</p>
+  </div>
+</div>
+
+<h2>Après · deux façons</h2>
+<div class="deux">
+  <div>
+    <h3>A · L'étape 5 le dit et propose 12 pages <span>(recommandé)</span></h3>
+    <div class="pan">
+      <div class="k">Comment je l'imprime ?</div>
+      <div class="modes">
+        <div class="mode"><b>Chez un imprimeur</b>14 pages, fond perdu 3 mm, traits de coupe</div>
+        <div class="mode on"><b>Sur mon imprimante</b>feuilles A4 recto verso, 2 pages par face, plier au milieu</div>
+      </div>
+      <div class="msg"><span class="o">Un livret plié se fait par 4 pages : à 14 pages, 2 pages resteraient blanches.</span> Passez à 12 pages, ou imprimez chez un imprimeur.</div>
+      <div class="btns"><button class="btn pri">Passer à 12 pages ›</button><button class="btn">Chez un imprimeur</button></div>
+      <div class="btns" style="margin-top:14px"><span style="flex:1"></span><button class="btn pri" disabled>Télécharger le livret à imprimer</button></div>
+    </div>
+    <p class="note">« Passer à 12 pages › » ouvre la mise en page avec deux pages choisies, comme « Passer à 14 pages », et le vrai résultat avant d'enregistrer.
+      Le livret ne se télécharge qu'à 8, 12 ou 16 pages. La page d'impression n'imprime jamais de page blanche : sur un vieux lien à 14 pages, elle dit la même phrase au lieu des feuilles.</p>
+  </div>
+  <div>
+    <h3>B · Le livret remplit les 2 pages tout seul</h3>
+    <div class="feuilles">
+      <div class="f"><div class="face"><div class="p m">16</div><div class="p m">1</div></div><small>feuille 1 · recto</small></div>
+      <div class="f"><div class="face"><div class="p m">2</div><div class="p il">illus&shy;tration</div></div><small>feuille 1 · verso</small></div>
+      <div class="f"><div class="face"><div class="p il">illus&shy;tration</div><div class="p">3</div></div><small>feuille 2 · recto</small></div>
+      <div class="f"><div class="face"><div class="p">4</div><div class="p m">15</div></div><small>feuille 2 · verso</small></div>
+      <div class="f"><div class="face"><div class="p">…</div><div class="p">…</div></div><small>feuilles 3 et 4</small></div>
+    </div>
+    <div class="pan" style="margin-top:12px">
+      <div class="msg" style="margin-top:0"><span class="o">Le livret a 16 pages : 2 pages d'illustration s'ajoutent avant les pages de la marque.</span></div>
+    </div>
+    <p class="note">Les 2 pages prennent l'illustration de la dernière gamme (comme une page libre aujourd'hui). Le catalogue reste à 14 pages
+      chez un imprimeur. L'aperçu de l'étape 5, en mode livret, montre les 16 pages.</p>
+  </div>
+</div>
+
+<div class="q">
+<table><tr><th style="width:40px"></th><th>Question</th><th style="width:220px">Reco</th></tr>
+<tr><td>1</td><td>À 10 ou 14 pages, sur mon imprimante : A (le dire, proposer 12 pages, pas de téléchargement) ou B (2 pages d'illustration ajoutées) ?</td><td>A</td></tr>
+<tr><td>2</td><td>La page d'impression n'imprime jamais de page blanche (un lien déjà ouvert dit la phrase au lieu des feuilles)</td><td>oui</td></tr>
+<tr><td>3</td><td>Le même message et le même geste dans l'assistant du Marketing</td><td>oui</td></tr>
+</table></div>
+</body></html>

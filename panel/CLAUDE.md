@@ -498,7 +498,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   → `…/catalogues/{id}/previews`, v1.35 ; « reste à 16 pages » et « Retirer quand même » s'il ne raccourcit pas) ; une
   gamme vidée perd sa présentation ; d'un catalogue au nombre calculé, « Passer à N pages › » (Validation, point
   `pages-libres`) et le « N » de « Nombre de pages » ouvrent la mise en page avec la paire qui y mène (`chercherPaire`) —
-  le Marketing ignore un `pageCount` envoyé pour un nombre calculé. Banc : `node docs/maquettes/catalogue-pages-libres/banc/run.cjs …/s1.cjs`. **Les pleines pages de « Tous les produits · 1 par page »** prennent
+  le Marketing ignore un `pageCount` envoyé pour un nombre calculé. **Le livret sur mon imprimante** (16/12/2026, Sam : « cannot have white blank in the printing », « Coder A avec les recos » ; `docs/maquettes/catalogue-livret-14-pages`) : se plie par 4 pages ; à 10 ou 14 pages, l'étape 5 le dit (`livretBlancs`), propose « Passer à N−2 pages › » ou « Chez un imprimeur » et ne télécharge pas le livret ; la page d'impression du Marketing n'imprime plus de page blanche. Banc : `node docs/maquettes/catalogue-pages-libres/banc/run.cjs …/s1.cjs`. **Les pleines pages de « Tous les produits · 1 par page »** prennent
   la gamme de leur catégorie (`gammeCategorie`) ; un catalogue déjà touché est remis d'aplomb à l'ouverture
   (`reparerGammes`), gardé à « Validation ».
 - **QR codes** (`src/qr_magasin.php`, `public/dashboard/qrcodes.js` + `.css`, rail › Marketing, 03/12/2026, maquette
