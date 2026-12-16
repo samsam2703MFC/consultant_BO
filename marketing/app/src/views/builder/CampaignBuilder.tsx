@@ -172,6 +172,9 @@ export interface Draft {
   client_type_labels: Record<string, { label: string; color_hex: string | null }>
   agency_ask_ids: number[]
   agency_note: string
+  /** Le message pour le community manager des magasins : ce qu’il faut dire, ce qu’il ne faut pas dire. */
+  cm_say: string
+  cm_avoid: string
 
   // 2 — Offre
   offer_template_id: number | null
@@ -335,6 +338,8 @@ function emptyDraft(refs: References, role: Role): Draft {
     client_type_labels: {},
     agency_ask_ids: [],
     agency_note: '',
+    cm_say: '',
+    cm_avoid: '',
 
     offer_template_id: null,
     offer_title: '',
@@ -921,14 +926,14 @@ export default function CampaignBuilder({
  */
 function colonnesSeules(payload: CampaignDraft): Partial<CampaignDraft> {
   const {
-    name, type_id, client_target, tone, starts_on, ends_on, budget_amount, objective_coef_pct, agency_note,
+    name, type_id, client_target, tone, starts_on, ends_on, budget_amount, objective_coef_pct, agency_note, cm_say, cm_avoid,
     show_web_shop, create_crm_leads, b2b_offices_only,
     tracking_action_id, tracking_scope, tracking_target, tracking_baseline,
     color_primary_hex, color_secondary_hex, color_accent_hex, color_ink_hex,
   } = payload
 
   return {
-    name, type_id, client_target, tone, starts_on, ends_on, budget_amount, objective_coef_pct, agency_note,
+    name, type_id, client_target, tone, starts_on, ends_on, budget_amount, objective_coef_pct, agency_note, cm_say, cm_avoid,
     show_web_shop, create_crm_leads, b2b_offices_only,
     tracking_action_id, tracking_scope, tracking_target, tracking_baseline,
     color_primary_hex, color_secondary_hex, color_accent_hex, color_ink_hex,
@@ -992,6 +997,8 @@ function fromState(state: api.CampaignDraftState, refs: References, role: Role):
     messages,
     agency_ask_ids: state.agency_ask_ids,
     agency_note: state.agency_note ?? '',
+    cm_say: state.cm_say ?? '',
+    cm_avoid: state.cm_avoid ?? '',
 
     offer_template_id: state.offer?.template_id ?? null,
     offer_title: state.offer?.title ?? '',
@@ -1206,6 +1213,8 @@ function toPayload(draft: Draft, brandId: number | 'all', stepKey?: string): Cam
       draft.tracking_action_id === null || draft.tracking_target.trim() === '' ? null : Number(draft.tracking_target),
     tracking_baseline: draft.tracking_action_id === null ? null : draft.tracking_baseline,
     agency_note: draft.agency_note.trim() || null,
+    cm_say: draft.cm_say.trim() || null,
+    cm_avoid: draft.cm_avoid.trim() || null,
     b2b_webshop_enabled: draft.b2b_webshop_enabled,
     show_web_shop: draft.show_web_shop,
     image_url: draft.image_url.trim() || null,

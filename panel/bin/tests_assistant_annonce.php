@@ -284,5 +284,19 @@ $BODY = ['shop' => 2, 'question' => 28, 'jour' => '2026-12-18'];
 $r = wr_assistant_annonce_programmer(marketing($mk, CADRE, [422, ['error' => 'Le quota de la semaine est atteint.'], true]));
 verifie('un refus net du Marketing : son message, la réservation libérée', http_response_code() === 422 && $r['error'] === 'Le quota de la semaine est atteint.' && Db::$q[28]['annonce_prog'] === null);
 
+echo "Le message d'une campagne, cadre du post (voie 4)\n";
+question(29, 2, 'fais un post sur la galette');
+$tr = []; $mk = []; $lus = [];
+$cadreC = ['campagnes' => [['nom' => 'Galette 2027', 'quand' => 'en cours', 'dire' => 'Précommandez avant le 20/12 : −5 €.', 'eviter' => 'Pas « fait maison ».', 'pirate' => 'x'],
+    ['nom' => 'Sans message', 'quand' => 'en cours']]] + CADRE;
+$BODY = ['shop' => 2, 'question' => 29];
+$r = wr_assistant_annonce(troop([[200, ecrit('Précommandez avant le 20/12 : −5 €.', 'Bestel vóór 20/12: −5 €.')]], $tr), marketing($mk, $cadreC), charte($lus));
+verifie('Troop reçoit le message de la campagne (ce qu’il faut dire, ce qu’il ne faut pas dire), en liste blanche',
+    ($tr[0]['faits']['campagnes'][0] ?? null) === ['nom' => 'Galette 2027', 'quand' => 'en cours', 'dire' => 'Précommandez avant le 20/12 : −5 €.', 'eviter' => 'Pas « fait maison ».']
+    && ($tr[0]['faits']['campagnes'][1]['dire'] ?? null) === '', json_encode($tr[0]['faits']['campagnes'] ?? null, JSON_UNESCAPED_UNICODE));
+verifie('l’écran dit le cadre : la seule campagne qui a un message', ($r['annonce']['cadre'] ?? null) === [['nom' => 'Galette 2027', 'dire' => 'Précommandez avant le 20/12 : −5 €.', 'eviter' => 'Pas « fait maison ».']],
+    json_encode($r['annonce']['cadre'] ?? null, JSON_UNESCAPED_UNICODE));
+verifie('la consigne : une demande d’un post sur un sujet est un message, celui de la campagne sera écrit', str_contains($cm, 'fais un post sur la galette') && str_contains($cm, 'si une campagne du réseau a un message pour le magasin'));
+
 echo "\n$ok ok, $ko échec(s)\n";
 exit($ko > 0 ? 1 : 0);

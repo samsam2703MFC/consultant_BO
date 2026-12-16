@@ -53,7 +53,7 @@ function sfAnMots(string $t): array
 
 /**
  * Le cadre du magasin : {langues, magasin {nom, adresse, heures}, promotions [{id, nom, libelle, quand, mention, produits}],
- * produits [{id, nom, prix}], campagnes [{nom, quand}], ouvert, canaux, lu {promotions, campagnes}}.
+ * produits [{id, nom, prix}], campagnes [{nom, quand, dire, eviter, enCours}] (dire / eviter : le message de la campagne pour le community manager), ouvert, canaux, lu {promotions, campagnes}}.
  */
 function sfAnCadre(string $shop, string $message): array
 {
@@ -85,7 +85,11 @@ function sfAnCadre(string $shop, string $message): array
         try {
             [$l] = $f($shop, $cat, $auj, 12);
             foreach ($l as $x) {
-                if ($f === 'socTrOperations') { $campagnes[] = ['nom' => (string) $x['titre'], 'quand' => trim(preg_replace('/^Opération du réseau /u', '', (string) $x['pourquoi']))]; }
+                if ($f === 'socTrOperations') {
+                    // Le message de la campagne pour le community manager (Marketing, migration 065) : le cadre du post.
+                    $campagnes[] = ['nom' => (string) $x['titre'], 'quand' => trim(preg_replace('/^Opération du réseau /u', '', (string) $x['pourquoi'])),
+                        'dire' => (string) ($x['dire'] ?? ''), 'eviter' => (string) ($x['eviter'] ?? ''), 'enCours' => !empty($x['enCours'])];
+                }
                 foreach ((array) $x['produits'] as $p) { $prendre($p); }
             }
         } catch (Throwable $e) { error_log('agentannonce : ' . $f . ' — ' . $e->getMessage()); if ($f === 'socTrOperations') { $lu['campagnes'] = false; } }
@@ -167,6 +171,15 @@ function sfAnTexteRefus(string $t, array $permis): ?string
 }
 
 /** Une annonce programmée : son post de la boutique (sa clé dans `trooper.proposition`), ou null. */
+/** Le texte « ce qu'il faut dire » des campagnes du réseau où est la boutique (en cours ou qui commencent bientôt). */
+function sfAnCampagnesDire(string $shop): string
+{
+    try {
+        [$l] = socTrOperations($shop, sfCatalogue($shop), date('Y-m-d'), 12);
+    } catch (Throwable $e) { error_log('agentannonce : campagnes — ' . $e->getMessage()); return ''; }
+    return implode(' ', array_filter(array_map(static fn ($x) => trim((string) ($x['dire'] ?? '')), $l), 'strlen'));
+}
+
 function sfAnDeja(string $shop, string $cle): ?array
 {
     return sfAbAfficheDeja($shop, $cle);
@@ -192,8 +205,10 @@ function sfAnProgrammer(string $shop, array $b): array
     $n = sfAnProposition($shop, $prod, $promo, $jour);
     if ($n['erreurs']) { throw new HttpError(422, implode(' ', $n['erreurs'])); }
     // Les montants permis : ceux de la promotion (libellé, forme courte, mention) et le prix du produit.
+    // Et ceux du message des campagnes du réseau où est la boutique (« ce qu'il faut dire », relu ici, jamais du corps).
     $permis = sfAnNombres(implode(' ', [(string) ($prod['price'] ?? ''), (string) ($promo['libelle'] ?? ''), (string) ($promo['court'] ?? ''),
-        (string) ($promo['mention'] ?? ''), (string) ($promo['libelleNl'] ?? ''), (string) ($promo['courtNl'] ?? ''), (string) ($promo['mentionNl'] ?? '')]));
+        (string) ($promo['mention'] ?? ''), (string) ($promo['libelleNl'] ?? ''), (string) ($promo['courtNl'] ?? ''), (string) ($promo['mentionNl'] ?? ''),
+        sfAnCampagnesDire($shop)]));
     $t = is_array($b['texte'] ?? null) ? $b['texte'] : [];
     $fr = trim((string) ($t['fr'] ?? '')); $nl = trim((string) ($t['nl'] ?? ''));
     foreach (array_filter([$fr, $nl], 'strlen') as $x) {

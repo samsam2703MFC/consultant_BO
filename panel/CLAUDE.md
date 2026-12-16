@@ -1136,10 +1136,21 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     **Vu en ligne à Halle** (16/12/2026, Sam : « Vérifie en ligne sur Halle avec un vrai post ») : aperçus rendus sur le serveur,
     rien de programmé (`.github/workflows/sonde-phrase-selection.yml`, `marketing/app/api/social/bin/sonde_phrase_selection.php`,
     les visuels en artefact). Le Marketing ne complète une sélection que si le franchisé n'a choisi aucun autre produit.
+    **Le texte cite tous les produits** (16/12/2026, Sam : « Coder A avec les recos » ; maquette `docs/maquettes/posts-texte-selection`) :
+    la phrase, « Vandaag in de etalage bij L'Atelier By {ville}: » (« Aujourd'hui en vitrine chez … : »), une ligne par produit
+    (« – nom: prix € », le nom de TF Buddy tel quel ; « Prix » éteint : les noms seuls), puis les heures. Au Marketing
+    (`sfCmTexteSelection`), le même à l'aperçu et à la programmation ; le réseau le réécrit (« Sélection FR / NL » des modèles).
+    Rien au cockpit.
   - **Le message du magasin, écrit par Trooper dans le cadre** (16/12/2026, Sam : « je dois pouvoir donner au community
     manager le message à faire passer, et il doit vérifier si c'est dans le cadre », « pas d'arbitrage, faire seulement
     tourner le moteur IA » contre la charte du réseau, puis « Valider et coder » ; maquette `docs/maquettes/cm-message-cadre`,
-    voie 1 ; la voie 4, le message de la campagne, n'est pas codée) : `src/assistant_annonce.php` (préfixe `agn`).
+    voie 1 ; puis « Coder la voie 4 », le message de la campagne) : `src/assistant_annonce.php` (préfixe `agn`).
+    - **Le message de la campagne** (voie 4) : une campagne du Marketing dit, pour le community manager des magasins,
+      « Ce qu'il faut dire » et « Ce qu'il ne faut pas dire » (étape « Message & déclinaisons » du builder, migration 065).
+      Le cadre du Marketing les porte (`campagnes[].dire`, `eviter`, gardés par `agnCadreVue`) ; Troop écrit ce message
+      pour une demande vague (« fais un post sur la galette », consigne de `agtCadre`) et relit ce que le franchisé ajoute
+      contre lui ; ce qu'il ne faut pas dire est `hors`. L'écran dit « Le cadre : campagne « X » » au-dessus du tableau
+      (`cadre` de la réponse, `agnCadreCampagnes`, `.ia-ann-cd`).
     - Le community manager remplit `message` (ajouté à la FIN d'`amSchema`, consigne dans `agtCadre` : les mots du
       franchisé, sans rien ajouter ni juger ; un autre agent : vide). `agnAnnonce` le rend sous `annonce {message}` (et
       retire alors les `posts` de la réponse) ; un nombre qui n'est pas dans la question fait reprendre la question telle
