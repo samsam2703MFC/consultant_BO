@@ -6,8 +6,8 @@
   {
    "id": 4100015,
    "nom": "Sapin de Noel en pain d'épice",
-   "information_1": "Sapin de Noël en pain d'épices, parfumé aux épices de fin d'année. Une jolie gourmandise à offrir pendant les fêtes.",
-   "information_2": "Kerstboom van peperkoek, op smaak gebracht met warme kerstkruiden. Een leuke lekkernij om te schenken tijdens de feestdagen."
+   "information_1": "Sapin de Noël en pain d'épices, parfumé aux épices de fin d'année. À offrir ou à partager pendant les fêtes.",
+   "information_2": "Kerstboom van peperkoek, op smaak gebracht met warme kerstkruiden. Om te schenken of te delen tijdens de feestdagen."
   },
   {
    "id": 1561111,
@@ -36,14 +36,14 @@
   {
    "id": 4100007,
    "nom": "Bûche Chocolat - 4/6 personnes",
-   "information_1": "Bûche de Noël à la crème fraîche et au chocolat. Le grand classique des fêtes, pour 4 à 6 personnes.",
-   "information_2": "Kerststronk met verse room en chocolade. De grote klassieker van de feestdagen, voor 4 tot 6 personen."
+   "information_1": "Bûche de Noël à la crème fraîche et au chocolat, pour 4 à 6 personnes.",
+   "information_2": "Kerststronk met verse room en chocolade, voor 4 tot 6 personen."
   },
   {
    "id": 6700152,
    "nom": "Bûche Chocolat - Ind.",
-   "information_1": "Bûche individuelle à la crème fraîche et au chocolat. Le grand classique des fêtes, pour une personne.",
-   "information_2": "Individuele kerststronk met verse room en chocolade. De grote klassieker van de feestdagen, voor één persoon."
+   "information_1": "Bûche individuelle à la crème fraîche et au chocolat, pour une personne.",
+   "information_2": "Individuele kerststronk met verse room en chocolade, voor één persoon."
   },
   {
    "id": 6700147,
@@ -60,62 +60,62 @@
   {
    "id": 4100001,
    "nom": "Cougnou - Sucre",
-   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre. Moelleux et parfumé, comme le veut la tradition.",
-   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker. Zacht en geurig, zoals de traditie het wil."
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre. Moelleux et parfumé.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker. Zacht en geurig."
   },
   {
    "id": 4100016,
    "nom": "Cougnou - Sucre & Canelle",
-   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et à la cannelle. Moelleux et parfumé, comme le veut la tradition.",
-   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en kaneel. Zacht en geurig, zoals de traditie het wil."
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et à la cannelle. Moelleux et parfumé.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en kaneel. Zacht en geurig."
   },
   {
    "id": 4100003,
    "nom": "Cougnou - Sucre & Chocolat",
-   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et au chocolat. Moelleux et parfumé, comme le veut la tradition.",
-   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en chocolade. Zacht en geurig, zoals de traditie het wil."
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et au chocolat. Moelleux et parfumé.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en chocolade. Zacht en geurig."
   },
   {
    "id": 4100002,
    "nom": "Cougnou - Sucre & Raisin",
-   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et aux raisins. Moelleux et parfumé, comme le veut la tradition.",
-   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en rozijnen. Zacht en geurig, zoals de traditie het wil."
+   "information_1": "Le cougnou, brioche traditionnelle de Noël en forme d'Enfant Jésus, ici au sucre et aux raisins. Moelleux et parfumé.",
+   "information_2": "De cougnou, het traditionele kerstbrood in de vorm van het Kindje Jezus, hier met suiker en rozijnen. Zacht en geurig."
   },
   {
    "id": 6700144,
    "nom": "Cougnou 100 g. - Sucre & Chocolat",
-   "information_1": "Le petit cougnou de 100 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, au sucre et au chocolat. Moelleux et parfumé, comme le veut la tradition.",
-   "information_2": "De kleine cougnou van 100 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, met suiker en chocolade. Zacht en geurig, zoals de traditie het wil."
+   "information_1": "Le petit cougnou de 100 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, au sucre et au chocolat. Moelleux et parfumé.",
+   "information_2": "De kleine cougnou van 100 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, met suiker en chocolade. Zacht en geurig."
   },
   {
    "id": 6700143,
    "nom": "Cougnou 100 g. - Sucre & Raisins",
-   "information_1": "Le petit cougnou de 100 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, au sucre et aux raisins. Moelleux et parfumé, comme le veut la tradition.",
-   "information_2": "De kleine cougnou van 100 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, met suiker en rozijnen. Zacht en geurig, zoals de traditie het wil."
+   "information_1": "Le petit cougnou de 100 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, au sucre et aux raisins. Moelleux et parfumé.",
+   "information_2": "De kleine cougnou van 100 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, met suiker en rozijnen. Zacht en geurig."
   },
   {
    "id": 6700139,
    "nom": "Cougnou Nature - 400 g.",
-   "information_1": "Le grand cougnou nature de 400 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, à partager en famille. Moelleux et parfumé, comme le veut la tradition.",
-   "information_2": "De grote natuurcougnou van 400 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, om te delen met het hele gezin. Zacht en geurig, zoals de traditie het wil."
+   "information_1": "Le grand cougnou nature de 400 g, brioche traditionnelle de Noël en forme d'Enfant Jésus, à partager en famille. Moelleux et parfumé.",
+   "information_2": "De grote natuurcougnou van 400 g, het traditionele kerstbrood in de vorm van het Kindje Jezus, om te delen met het hele gezin. Zacht en geurig."
   },
   {
    "id": 6700298,
    "nom": "Réveillon – Cheesecake Citron & Fruits de Bois",
-   "information_1": "Entremet de fête façon cheesecake au citron et aux fruits des bois. Frais et acidulé, pour terminer le réveillon en légèreté.",
-   "information_2": "Feestelijk entremet in cheesecakestijl met citroen en bosvruchten. Fris en licht, de ideale afsluiter van uw feestmaal."
+   "information_1": "Entremet de fête façon cheesecake au citron et aux fruits des bois. Frais et acidulé.",
+   "information_2": "Feestelijk entremet in cheesecakestijl met citroen en bosvruchten. Fris en licht."
   },
   {
    "id": 6700299,
    "nom": "Réveillon – Chocolat",
-   "information_1": "Entremet de fête tout chocolat. Le dessert des amateurs de chocolat pour vos réveillons.",
-   "information_2": "Feestelijk entremet vol chocolade. Hét dessert voor chocoladeliefhebbers tijdens de feestdagen."
+   "information_1": "Entremet de fête tout chocolat.",
+   "information_2": "Feestelijk entremet vol chocolade."
   },
   {
    "id": 6700154,
    "nom": "Réveillon – Chocolat & Praliné",
-   "information_1": "Entremet au chocolat et au praliné, nappé en boutique d'une ganache aux noisettes caramélisées. Le dessert gourmand de vos réveillons.",
-   "information_2": "Entremet met chocolade en praliné, in de winkel overgoten met een ganache van gekarameliseerde hazelnoten. Een verwennerij voor uw eindejaarsfeesten."
+   "information_1": "Entremet au chocolat et au praliné, nappé d'une ganache aux noisettes caramélisées.",
+   "information_2": "Entremet met chocolade en praliné, overgoten met een ganache van gekarameliseerde hazelnoten."
   },
   {
    "id": 6700300,

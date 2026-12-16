@@ -6,24 +6,24 @@
   {
    "id": 2120009,
    "nom": "Soupe Carotte & Gigembre",
-   "information_1": "Soupe de carottes relevée de gingembre, à l'huile d'olive. Douce et réconfortante, à déguster bien chaude.",
-   "information_2": "Wortelsoep met gember en olijfolie. Zacht en hartverwarmend, om warm van te genieten.",
+   "information_1": "Soupe de carottes relevée de gingembre, à l'huile d'olive.",
+   "information_2": "Wortelsoep met gember en olijfolie.",
    "ingredients_fr": "Ingrédients : carottes, gingembre, oignons, huile d'olive, sel, poivre.",
    "ingredients_nl": "Ingrediënten: wortelen, gember, uien, olijfolie, zout, peper."
   },
   {
    "id": 2120004,
    "nom": "Soupe Potiron & Citron",
-   "information_1": "Soupe de courge butternut à la crème, relevée d'un trait de citron. Onctueuse et réconfortante, à déguster bien chaude.",
-   "information_2": "Soep van butternutpompoen met room en een scheutje citroen. Romig en hartverwarmend, om warm van te genieten.",
+   "information_1": "Soupe de courge butternut à la crème, relevée d'un trait de citron.",
+   "information_2": "Soep van butternutpompoen met room en een scheutje citroen.",
    "ingredients_fr": "Ingrédients : courge butternut, crème, jus de citron, sel, poivre.",
    "ingredients_nl": "Ingrediënten: butternutpompoen, room, citroensap, zout, peper."
   },
   {
    "id": 2120013,
    "nom": "Soupe Courgette",
-   "information_1": "Soupe de courgettes à l'huile d'olive, toute simple. Légère et réconfortante, à déguster bien chaude.",
-   "information_2": "Courgettesoep met olijfolie, heel eenvoudig. Licht en hartverwarmend, om warm van te genieten.",
+   "information_1": "Soupe de courgettes à l'huile d'olive.",
+   "information_2": "Courgettesoep met olijfolie.",
    "source": "ERP n° 536 « Soupe courgettes (base) » (eau, courgettes, sel, poivre dans l'ERP de production, ../etiquettes-nl/LISEZMOI.md) ; la n° 210 est la carotte & gingembre",
    "ingredients_fr": "Ingrédients : courgettes, huile d'olive, sel, poivre.",
    "ingredients_nl": "Ingrediënten: courgettes, olijfolie, zout, peper."
@@ -31,8 +31,8 @@
   {
    "id": 6700141,
    "nom": "Bol de soupe",
-   "information_1": "Un bol de la soupe du jour, à déguster bien chaude. Demandez-nous la soupe du moment et sa composition.",
-   "information_2": "Een kom van de soep van de dag, om warm van te genieten. Vraag ons naar de soep van het moment en haar samenstelling."
+   "information_1": "Un bol de la soupe du jour. Demandez-nous la soupe du moment et sa composition.",
+   "information_2": "Een kom van de soep van de dag. Vraag ons naar de soep van het moment en haar samenstelling."
   },
   {
    "id": 6700071,
@@ -46,8 +46,8 @@
    "id": 2120008,
    "nom": "Soupe Tomate & Boulettes",
    "raison": "Recette créée le 11/12/2026 (demande de Sam : « que des ingrédients naturels et de qualité »), voir ../recettes-centrale/LISEZMOI.md ; texte prêt, à écrire quand la cuisine centrale la produit (recette n° 350 sans « vegeta », boulettes de poulet n° 498).",
-   "information_1": "Soupe de tomates à l'huile d'olive, à l'ail et au basilic, avec des boulettes de poulet. Généreuse et réconfortante, à déguster bien chaude.",
-   "information_2": "Tomatensoep met olijfolie, look en basilicum, met kippenballetjes. Rijkelijk en hartverwarmend, om warm van te genieten.",
+   "information_1": "Soupe de tomates à l'huile d'olive, à l'ail et au basilic, avec des boulettes de poulet.",
+   "information_2": "Tomatensoep met olijfolie, look en basilicum, met kippenballetjes.",
    "ingredients_fr": "Ingrédients : tomates pelées, oignons, boulettes de poulet (filet de poulet, œufs, chapelure, sel, poivre), huile d'olive, ail, basilic, sel, poivre.",
    "ingredients_nl": "Ingrediënten: gepelde tomaten, uien, kippenballetjes (kipfilet, eieren, paneermeel, zout, peper), olijfolie, look, basilicum, zout, peper."
   }
