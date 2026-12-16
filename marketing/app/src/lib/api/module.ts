@@ -3946,6 +3946,14 @@ export async function updateCatalogue(id: number, change: CatalogueUpdate): Prom
   return (await request<Envelope<Catalogue>>(`${BASE}/catalogues/${id}`, { method: 'PUT', body: change })).data
 }
 
+/**
+ * Ce que deviendrait le catalogue avec ces changements, sans rien enregistrer (16/12/2026) : le Marketing range les
+ * pages et compte le nombre de pages comme à l'enregistrement.
+ */
+export async function previewCatalogue(id: number, change: CatalogueUpdate): Promise<Catalogue> {
+  return (await request<Envelope<Catalogue>>(`${BASE}/catalogues/${id}/previews`, { method: 'POST', body: change })).data
+}
+
 export async function deleteCatalogue(id: number): Promise<void> {
   await request<unknown>(`${BASE}/catalogues/${id}`, { method: 'DELETE' })
 }

@@ -207,6 +207,14 @@ final class CatalogueIntegrationController
         ));
     }
 
+    /** `POST …/shops/{shopId}/catalogues/{id}/previews` : le corps d'un `PUT`, le catalogue tel qu'il serait — rien n'est écrit. */
+    public function preview(Request $request): array
+    {
+        return $this->withCatalogue($request, fn (array $row, array $shop): array => CatalogueController::guard(
+            fn (): array => Envelope::ok($this->service->update($row, $request->body, $shop['id'], null, true))
+        ));
+    }
+
     /** `DELETE …/shops/{shopId}/catalogues/{id}` */
     public function destroy(Request $request): array
     {

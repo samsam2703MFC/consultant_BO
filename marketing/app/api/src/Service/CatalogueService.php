@@ -1463,7 +1463,12 @@ final class CatalogueService
      *
      * @param array<string,mixed> $input
      */
-    public function update(array $current, array $input, ?int $scopeShopId, ?int $userId): array
+    /**
+     * `$preview` (16/12/2026, Sam : « Maquette avec la reco », `panel/docs/maquettes/catalogue-pages-libres`) : le même
+     * calcul, rien n'est écrit — le catalogue tel qu'il serait (`POST …/catalogues/{id}/previews`), pour qu'un écran dise
+     * le vrai nombre de pages avant d'enregistrer (le rangement par gammes ajoute ou retire des pages libres).
+     */
+    public function update(array $current, array $input, ?int $scopeShopId, ?int $userId, bool $preview = false): array
     {
         $boutique = $current['owner'] === 'boutique';
         $allowed = ['title', 'format', 'pageCount', 'pageCountFixed', 'langs', 'products', 'pages', 'status', 'printQty', 'offers', 'showAvailability', 'gammeBlocks', 'gammesOk', 'presentations', 'gammesSansPresentation'];
@@ -1709,6 +1714,11 @@ final class CatalogueService
             $row['settings'] = $settings;
         }
 
+        if ($preview) {
+            $row['settings'] = $settings;
+
+            return $this->serialize($row);
+        }
         $this->catalogues->update((int) $current['id'], $row, $userId, $scopeShopId);
         // « Marquer imprimé » fige la version publiée de la charte : ce catalogue garde ses pages de la marque.
         if ($row['status'] !== $current['status'] && ($row['status'] === 'imprime' || $current['status'] === 'imprime')) {

@@ -5820,6 +5820,7 @@ $catRouter->post('/api/v1/marketing/catalogues', [$catBrand, 'store']);
 $catRouter->get('/api/v1/marketing/catalogue-brochures', [$catBrand, 'brochures']);
 $catRouter->get('/api/v1/marketing/catalogues/{id}', [$catBrand, 'show']);
 $catRouter->put('/api/v1/marketing/catalogues/{id}', [$catBrand, 'update']);
+$catRouter->post('/api/v1/marketing/catalogues/{id}/previews', [$catBrand, 'preview']);
 $catRouter->delete('/api/v1/marketing/catalogues/{id}', [$catBrand, 'destroy']);
 $catRouter->get('/api/v1/marketing/catalogues/{id}/document', [$catBrand, 'document']);
 $catRouter->get('/api/v1/marketing/catalogues/{id}/brand-pages', [$catBrand, 'brandPages']);
@@ -5843,6 +5844,7 @@ $catRouter->get($SB . '/catalogues', [$catShop, 'index'], true);
 $catRouter->post($SB . '/catalogues', [$catShop, 'store'], true);
 $catRouter->get($SB . '/catalogues/{id}', [$catShop, 'show'], true);
 $catRouter->put($SB . '/catalogues/{id}', [$catShop, 'update'], true);
+$catRouter->post($SB . '/catalogues/{id}/previews', [$catShop, 'preview'], true);
 $catRouter->delete($SB . '/catalogues/{id}', [$catShop, 'destroy'], true);
 $catRouter->get($SB . '/catalogues/{id}/document', [$catShop, 'document'], true);
 $catRouter->post($SB . '/catalogues/{id}/print-links', [$catShop, 'printLink'], true);
@@ -6369,6 +6371,19 @@ check('boutique : passe à 16 pages — 12 pages intérieures, la marque aux pag
     $mien16['status'] === 200 && ($mien16['body']['data']['pageCount'] ?? 0) === 16 && count($mien16['body']['data']['pages'] ?? []) === 12
         && array_keys(array_filter($docMien16['body']['data']['pages'] ?? [], static fn (array $p): bool => ($p['locked'] ?? false) === true)) === [0, 1, 14, 15],
     json_encode([$mien16['body'], count($docMien16['body']['data']['pages'] ?? [])]));
+// L'aperçu (16/12/2026, `panel/docs/maquettes/catalogue-pages-libres`) : le corps d'un PUT, le catalogue tel qu'il serait,
+// rien n'est écrit ; les mêmes refus ; le catalogue d'une autre boutique est introuvable.
+$ligneCat = static fn (int $id): string => (string) json_encode($pdo->query('SELECT settings, updated_at, status, title, format FROM mar_catalogue WHERE id = ' . $id)->fetch(PDO::FETCH_ASSOC));
+$avantAp = $ligneCat($idMien);
+$ap = call($catRouter, 'POST', $SA . '/catalogues/' . $idMien . '/previews', [], ['pageCountFixed' => true, 'pageCount' => 8, 'pages' => []]);
+$apresAp = $ligneCat($idMien);
+$apRefus = call($catRouter, 'POST', $SA . '/catalogues/' . $idMien . '/previews', [], ['pageCountFixed' => true, 'pageCount' => 9]);
+$apAutre = call($catRouter, 'POST', $SBo . '/catalogues/' . $idMien . '/previews', [], ['pageCount' => 8]);
+check('boutique : l’aperçu rend le catalogue tel qu’il serait (8 pages) sans rien écrire (relu à 16 pages, inchangé) ; 422 comme au PUT ; autre boutique : 404',
+    $ap['status'] === 200 && ($ap['body']['data']['pageCount'] ?? 0) === 8 && count($ap['body']['data']['pages'] ?? []) === 4
+        && $apresAp === $avantAp && str_contains($avantAp, 'pageCount')
+        && $apRefus['status'] === 422 && $apAutre['status'] === 404,
+    json_encode([$ap['status'], $ap['body']['data']['pageCount'] ?? $ap['body'], $apresAp === $avantAp, $apRefus['status'], $apAutre['status']]));
 call($catRouter, 'PUT', $SA . '/catalogues/' . $idMien, [], ['pageCountFixed' => true, 'pageCount' => 8, 'pages' => []]);
 $listeA = call($catRouter, 'GET', $SA . '/catalogues');
 $listeB = call($catRouter, 'GET', $SBo . '/catalogues');
@@ -6672,6 +6687,20 @@ check('franchisé : Vérifier — points calculés (page vide, prix différent a
         && ($v1['body']['data']['total'] ?? 0) === count($pv) && count($v1['body']['data']['pages'] ?? []) === 10
         && in_array('alerte', array_column($v1['body']['data']['pages'] ?? [], 'mark'), true),
     json_encode($v1['body'], JSON_UNESCAPED_UNICODE));
+// Les pages libres d'un catalogue rangé par gammes (16/12/2026, maquette consultant_BO `catalogue-pages-libres`) : un
+// seul point, pourquoi chacune est là ; pas de point pour un catalogue en pages libres ni pour une page de catégorie vide.
+$docL = [['kind' => 'brand'], ['kind' => 'brand'], ['kind' => 'products', 'products' => [['id' => 1]]], ['kind' => 'products', 'products' => []],
+    ['kind' => 'presentation', 'title' => 'Épiphanie'], ['kind' => 'products', 'products' => [['id' => 2]]], ['kind' => 'products', 'products' => []],
+    ['kind' => 'products', 'products' => []], ['kind' => 'brand'], ['kind' => 'brand']];
+$innerL = [['layout' => 'grille', 'category' => 5, 'gamme' => null], ['layout' => 'grille', 'category' => null, 'gamme' => null],
+    ['layout' => 'presentation', 'category' => null, 'gamme' => 10], ['layout' => 'pleine', 'category' => 40, 'gamme' => 10],
+    ['layout' => 'grille', 'category' => 7, 'gamme' => 10], ['layout' => 'grille', 'category' => null, 'gamme' => null]];
+$libresL = \Marketing\Service\CatalogueShopService::pagesLibres($docL, $innerL, true);
+check('franchisé : Vérifier — les pages libres d’un catalogue par gammes en un point (pourquoi chacune) ; la page d’une catégorie vide reste à part ; rien en pages libres',
+    ($libresL['pages'] ?? null) === [4, 8] && ($libresL['title'] ?? '') === '2 pages libres : 4 et 8'
+        && ($libresL['text'] ?? '') === 'La page 4 garde la présentation de « Épiphanie » à gauche ; la page 8 complète le nombre pair.'
+        && \Marketing\Service\CatalogueShopService::pagesLibres($docL, $innerL, false) === null,
+    json_encode($libresL, JSON_UNESCAPED_UNICODE));
 $vu1 = call($catRouter, 'PUT', $SA . '/catalogues/' . $idMon . '/checks/prix', [], ['seen' => true]);
 $vu2 = call($catRouter, 'PUT', $SA . '/catalogues/' . $idMon . '/checks/prix', [], ['seen' => true]);
 $v2 = call($catRouter, 'GET', $SA . '/catalogues/' . $idMon . '/checks');
@@ -7874,6 +7903,20 @@ check('gamme par gamme : la présentation de Saint-Nicolas retirée — ses page
         && $avecPres['status'] === 200 && ($avecPres['body']['data']['gammesSansPresentation'] ?? null) === [] && in_array('presentation:-:16', $formeG($avecPres), true)
         && $sansPresRefus['status'] === 422 && ($sansPresRefus['body']['error']['details'][0]['field'] ?? '') === 'gammesSansPresentation',
     json_encode([$formeG($sansPres), $sansPres['body']['data']['gammesSansPresentation'] ?? $sansPres['body'], $formeG($avecPres), $sansPresRefus['body']], JSON_UNESCAPED_UNICODE));
+// L'aperçu d'un retrait (16/12/2026) : la présentation de Saint-Nicolas et la page libre qui la précède — le catalogue tel
+// qu'il serait, rien n'est écrit (relu identique) ; une gamme hors des blocs : 422 comme au PUT ; un catalogue inconnu : 404.
+$avantApG = call($catRouter, 'GET', '/api/v1/marketing/catalogues/' . $idGam);
+$pagesApG = array_values(array_filter($avantApG['body']['data']['pages'] ?? [], static fn (array $p, int $i): bool => !in_array($i, [4, 5], true), ARRAY_FILTER_USE_BOTH));
+$avantLigneG = (string) json_encode($pdo->query('SELECT settings, updated_at FROM mar_catalogue WHERE id = ' . $idGam)->fetch(PDO::FETCH_ASSOC));
+$apG = call($catRouter, 'POST', '/api/v1/marketing/catalogues/' . $idGam . '/previews', [], ['pages' => $pagesApG, 'gammesSansPresentation' => [16]]);
+$apresLigneG = (string) json_encode($pdo->query('SELECT settings, updated_at FROM mar_catalogue WHERE id = ' . $idGam)->fetch(PDO::FETCH_ASSOC));
+$apGRefus = call($catRouter, 'POST', '/api/v1/marketing/catalogues/' . $idGam . '/previews', [], ['gammesSansPresentation' => [99]]);
+$apGInconnu = call($catRouter, 'POST', '/api/v1/marketing/catalogues/999999/previews', [], ['gammesSansPresentation' => []]);
+check('gamme par gamme : l’aperçu d’un retrait — sans la présentation de Saint-Nicolas, rien n’est écrit ; 422 ; 404',
+    $apG['status'] === 200 && !in_array('presentation:-:16', $formeG($apG), true) && in_array('grille:600:16', $formeG($apG), true)
+        && ($apG['body']['data']['gammesSansPresentation'] ?? null) === [16] && $apresLigneG === $avantLigneG
+        && $apGRefus['status'] === 422 && $apGInconnu['status'] === 404,
+    json_encode([$formeG($apG), $apG['body']['data']['pageCount'] ?? $apG['body'], $formeG($avantApG), $apGRefus['status'], $apGInconnu['status']], JSON_UNESCAPED_UNICODE));
 // « Répartir automatiquement » suit l'ordre des blocs ; la présentation de chaque gamme est gardée.
 $auto = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['pages' => []]);
 $retourLibre = call($catRouter, 'PUT', '/api/v1/marketing/catalogues/' . $idGam, [], ['gammeBlocks' => null]);

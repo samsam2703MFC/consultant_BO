@@ -37,3 +37,35 @@ ligne : l'aperçu du serveur le dira.
 | 1 | « Passer à 14 pages » ouvre la mise en page avec la paire qui y mène | oui |
 | 2 | Une gamme sans page perd sa présentation | oui |
 | 3 | Le même geste (aperçu, phrases) dans l'assistant du Marketing | oui |
+
+« Coder avec les recos » (16/12/2026) : 1 oui, 2 oui, 3 oui.
+
+## Code
+
+- **Marketing (API v1.35)** : l'aperçu sans enregistrer, `POST /api/v1/marketing/catalogues/{id}/previews` (module) et
+  `POST /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/previews` (boutique) : le même corps que le `PUT`,
+  les mêmes contrôles (422, 404), la réponse est le catalogue tel qu'il serait (`CatalogueService::update(…, preview:
+  true)` s'arrête avant l'écriture). La Validation de la boutique réunit les pages libres en un point `pages-libres`
+  (`CatalogueShopService::pagesLibres` : « 2 pages libres : 11 et 14 », la raison de chacune) ; plus de « Page N sans
+  produit » pour elles.
+- **Dashboard** (`panel/public/dashboard/catalogue.js`, relais `POST /dashboard/catalogues/{id}/apercu`, pas une écriture
+  pour `cmEcrit`) :
+  - « Passer à 14 pages › » d'un catalogue au nombre calculé (`chercherPaire`) essaie au Marketing, sans rien enregistrer,
+    les paires de pages libres et de présentations (dix au plus) et ouvre la mise en page avec la première qui raccourcit
+    le catalogue ; sans paire, il le dit. Le « 14 » de « Nombre de pages » fait de même.
+  - La barre du retrait (`mepBarreRetrait`) dit le résultat de l'aperçu : « passe de 16 à 14 pages », ou « reste à 16
+    pages : 2 pages libres s'ajoutent… » et « Retirer quand même » ; les pages libres qui restent.
+  - Une gamme dont toutes les pages partent perd sa présentation (`retraitPlan`, « Épiphanie n'a plus de page : sa
+    présentation part aussi ») ; « Remettre la présentation » n'est plus proposé à une gamme sans page.
+  - Après le retrait, la mise en page finale reste ouverte.
+- **Assistant du Marketing** (`CatalogueGammes.tsx`, `FinalView`) : le même aperçu (`api.previewCatalogue`), les mêmes
+  phrases, la même gamme vidée. Il n'a pas de « Passer à N pages » (un nombre calculé n'y a pas de choix).
+
+Captures (banc : la mise en page de #18 et ses catégories, des produits de banc ; l'aperçu et l'enregistrement servis
+par le vrai `CatalogueService::organise`, rien ne part) : `code-1-validation.png`, `code-2-passer-a-14.png` (la paire
+p. 11 + présentation d'Épiphanie choisie, 16 → 14), `code-3-retirer-quand-meme.png` (p. 11 et 14 : reste à 16),
+`code-4-gamme-videe.png` (p. 3 et 13 : 16 → 12), `code-5-apres.png` (12 pages, la mise en page finale) ;
+`code-marketing-1..3-*.png`, l'assistant du Marketing sur les mêmes pages, mêmes résultats. Banc : `node banc/run.cjs
+banc/s1.cjs` puis `banc/s2.cjs` (`DSF=2` pour les captures).
+
+Pas encore vu en ligne : l'aperçu du vrai Marketing sur #18.
