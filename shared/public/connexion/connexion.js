@@ -78,7 +78,7 @@
   function erreur() { return S.erreur ? '<p class="error">' + esc(S.erreur) + '</p>' : ''; }
   function bouton(txt) { return '<button type="submit" class="btn btn--primary"' + (S.occupe ? ' disabled' : '') + '>' + (S.occupe ? 'Un instant…' : txt) + '</button>'; }
 
-  var SIGLES = { marketing: 'M', recrutement: 'R', formation: 'F', pilotage: 'P', agents: 'IA', commercial: 'C' };
+  var SIGLES = { marketing: 'M', recrutement: 'R', formation: 'F', ouvertures: 'O', pilotage: 'P', agents: 'IA', commercial: 'C' };
   function quand(d) {
     if (!d) { return 'Jamais'; }
     var t = new Date(String(d).replace(' ', 'T'));
