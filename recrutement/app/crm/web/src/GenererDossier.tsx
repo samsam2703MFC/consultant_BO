@@ -307,7 +307,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [avecNl, setAvecNl] = useState(cand?.lang === 'nl')
   useEffect(() => { setAvecNl(cand?.lang === 'nl') }, [cand?.name, cand?.lang])
   /** Les deux passes du DIP : attente du français (aperçu en NL au clic), attente puis enregistrement du NL, échec du NL. */
-  const [phase, setPhase] = useState<'idle' | 'attente-fr' | 'attente-nl' | 'nl' | 'erreur-nl'>('idle')
+  const [phase, setPhase] = useState<'idle' | 'attente-fr' | 'attente-nl' | 'revue-nl' | 'nl' | 'erreur-nl'>('idle')
   const [erreurNl, setErreurNl] = useState('')
   /** Documents déjà classés pendant ce geste (FR, puis NL) : fermer en route les rend quand même. */
   const idsClasses = useRef<number[]>([])
@@ -515,6 +515,19 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Les lieux de remise déjà utilisés (tous candidats) : la liste du champ « Lieu de la remise ».
   const [lieuxRemise, setLieuxRemise] = useState<string[]>([])
   useEffect(() => { void choixDocValeur('lieu_remise').then(setLieuxRemise) }, [])
+  /** Document NL : une valeur retenue en français (saisie pour le DIP officiel) qui a sa forme néerlandaise — une date
+   *  (« 16 décembre 2026 » → « 16 december 2026 ») ou le lieu de remise par défaut (Corbais - Belgique → België).
+   *  Document FR : seule une date ou un lieu écrits EN NÉERLANDAIS (tapés dans l'aperçu NL) repassent en français. */
+  const enNl = (k: string, val: string): string => {
+    const d = estVarDate(k) ? dateFr(val) : null
+    const iso = d && !isNaN(d.getTime()) ? isoDe(d) : ''
+    if (langDoc === 'nl') {
+      if (iso) return dateLongue(iso, 'nl')
+      return k === 'lieu_remise' && val.trim() === LIEU_REMISE_DEFAUT.fr ? LIEU_REMISE_DEFAUT.nl : val
+    }
+    if (iso && val.trim() === dateLongue(iso, 'nl')) return dateLongue(iso, 'fr')
+    return k === 'lieu_remise' && val.trim() === LIEU_REMISE_DEFAUT.nl ? LIEU_REMISE_DEFAUT.fr : val
+  }
   const propose = (v: DocVar, prev?: string): { val: string; src: string } => {
     const k = v.key
     const a = auto(v.source)
@@ -556,11 +569,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     // Date d'effet (art. 25) : la remise du DIP + 31 jours — la date retenue pour le candidat si elle en est une ;
     // pour le DIP lui-même (projet de contrat), la remise n'est pas encore datée : le jour du DIP.
     if (k === 'date_effet') {
-      if (retenues[k] && /\d/.test(retenues[k])) return { val: retenues[k], src: 'ce candidat' }
+      if (retenues[k] && /\d/.test(retenues[k])) return { val: enNl(k, retenues[k]), src: 'ce candidat' }
       const e = effetDuDip(retenues.date_signature_dip, langDoc === 'nl' ? 'nl' : 'fr') || (estDip ? effetDuDip(new Date().toLocaleDateString('fr-BE'), langDoc === 'nl' ? 'nl' : 'fr') : '')
       if (e) { effetAuto.current = e; return { val: e, src: 'DIP + 31 j' } }
     }
-    if (retenues[k]) return { val: retenues[k], src: 'ce candidat' }
+    if (retenues[k]) return { val: enNl(k, retenues[k]), src: 'ce candidat' }
     // L'Associé (annexe 7, contrat d'associé, pacte) est en général le candidat lui-même : proposé depuis
     // la fiche, APRÈS une valeur retenue (un autre associé saisi dans l'assistant reste le sien).
     if (k === 'associe' && associeDe(cand, langDoc === 'nl' ? 'nl' : 'fr')) return { val: associeDe(cand, langDoc === 'nl' ? 'nl' : 'fr'), src: 'fiche' }
@@ -569,7 +582,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
     if (deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }
-    if (prev) return { val: prev, src: '' }
+    if (prev) return { val: enNl(k, prev), src: '' }
     if (k === 'dip_numero') return { val: numeroDip, src: '' }
     // le lieu de la remise : Corbais par défaut (le défaut du modèle était « …………… »)
     if (k === 'lieu_remise') { const d = defautDe(v, langDoc); return { val: d && /[A-Za-zÀ-ÿ]/.test(d) && !(langDoc === 'nl' && d === LIEU_REMISE_DEFAUT.fr) ? d : LIEU_REMISE_DEFAUT[langDoc === 'nl' ? 'nl' : 'fr'], src: '' } }
@@ -641,6 +654,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       e.stopImmediatePropagation(); e.preventDefault()
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return }
       if (zoneOuverte) { setZoneOuverte(false); return }
+      // pendant un enregistrement, comme ✕ et le fond : rien (la passe doit finir, `onDone` avec ses ids)
+      if (busy) return
       fermer()
     }
     window.addEventListener('keydown', k, true)
@@ -1058,10 +1073,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     const t = window.setTimeout(() => { setPhase('idle'); void genererRef.current() }, 1200)
     return () => window.clearTimeout(t)
   }, [phase, langDoc, pretAGenerer, empreinteValeurs])
-  // Attente du néerlandais : valeurs NL posées, traductions du référentiel lues, tout stable → passe NL.
+  /** Tout est relu en NL : sans texte resté en français, la passe NL part seule ; sinon elle attend la relecture
+   *  (le bandeau des textes en français et ses outils, puis « Générer la traduction NL »). */
+  const suiteNl = () => {
+    if (sansNl.length > 0 || enFrancais.length > 0 || refSansNl.length > 0) setPhase('revue-nl')
+    else void passeNl()
+  }
+  const suiteNlRef = useRef(suiteNl)
+  suiteNlRef.current = suiteNl
+  // Attente du néerlandais : valeurs NL posées, traductions du référentiel lues, tout stable → passe NL (ou relecture).
   useEffect(() => {
     if (phase !== 'attente-nl' || langDoc !== 'nl' || !pretAGenerer || tradNlEnCours > 0) return
-    const t = window.setTimeout(() => { void passeNlRef.current() }, 1200)
+    const t = window.setTimeout(() => { suiteNlRef.current() }, 1200)
     return () => window.clearTimeout(t)
   }, [phase, langDoc, pretAGenerer, empreinteValeurs, tradNlEnCours, amenNl, budNl])
   /** Pourquoi une attente n'aboutit pas (lu à l'échéance). */
@@ -1099,7 +1122,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     setTelech('ok')
   }
   // Fermer en route (FR classé, NL en attente ou en échec) : ce qui est classé l'est, la fiche le relit.
-  const frClasseEnRoute = (phase === 'attente-nl' || phase === 'erreur-nl') && idsClasses.current.length > 0
+  // tout ce qui suit la passe FR : attente, relecture, enregistrement ou échec du NL
+  const frClasseEnRoute = phase !== 'idle' && phase !== 'attente-fr' && idsClasses.current.length > 0
   const fermer = () => { if (fini) onDone(fini.ids, prospect); else if (frClasseEnRoute) onDone(idsClasses.current, prospect); else onClose() }
   const imprimerTout = () => {
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
@@ -1109,6 +1133,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   /** Une passe du DIP en cours ou en attente : rien d'autre ne se lance. */
   const enCours = busy || phase === 'attente-fr' || phase === 'attente-nl'
+  /** Une passe engagée (ou finie) : la case et la langue de l'aperçu ne bougent plus. */
+  const figee = busy || phase !== 'idle' || !!fini
   /** La fin, dite dans les bandeaux de l'express et de la version adaptée. */
   const texteFini = (f: { ids: number[]; pdfs: unknown[] }, sinon: string) => {
     const n = f.ids.length, s = n > 1 ? 's' : ''
@@ -1117,6 +1143,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }
   const libelleBouton = phase === 'attente-fr' ? 'Préparation du DIP français…'
     : phase === 'attente-nl' ? 'Préparation de la traduction NL…'
+    : phase === 'revue-nl' && !busy ? 'Générer la traduction NL'
     : busy ? (pdfAvance ?? (phase === 'nl' ? 'Traduction NL…' : 'Génération…'))
     : estDip && traductionSeule ? `Générer la traduction NL${annexes.length ? ` du DIP et de ses ${annexes.length} annexes` : ''}`
     : (annexes.length ? `Générer ${nomCourt(modele, modele) === 'DIP' ? 'le DIP' : 'le document'} et ses ${annexes.length} annexes` : docs.length > 1 ? `Générer les ${docs.length} documents` : 'Générer')
@@ -1133,7 +1160,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           <div role="group" aria-label="Langue du document" title={`Langue du document — celle de la fiche du candidat : ${cand?.lang === 'nl' ? 'néerlandais' : cand?.lang === 'en' ? 'anglais (pas de version anglaise : français)' : 'français'}`}
             style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 7, padding: 3, gap: 2, flex: '0 0 auto' }}>
             {(['fr', 'nl'] as const).map((l) => (
-              <button key={l} type="button" aria-pressed={langDoc === l} onClick={() => setLangDoc(l)}
+              <button key={l} type="button" aria-pressed={langDoc === l} disabled={figee && langDoc !== l} onClick={() => setLangDoc(l)}
                 style={{ border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: langDoc === l ? '#fff' : 'transparent', color: langDoc === l ? '#1C1A17' : '#7A736A', boxShadow: langDoc === l ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
                 {l.toUpperCase()}
               </button>
@@ -1142,8 +1169,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           {estDip && (traductionSeule
             ? <span title="Le français reste le DIP officiel ; le néerlandais est une traduction, marquée sur chaque page" style={{ fontSize: '12px', color: '#5C5852', fontWeight: 400, flex: '0 0 auto' }}>Traduction NL</span>
             : <label title="Le français reste le DIP officiel ; le néerlandais est une traduction, marquée sur chaque page"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5852', fontWeight: 400, cursor: enCours || fini ? 'default' : 'pointer', flex: '0 0 auto', opacity: enCours || fini ? 0.6 : 1 }}>
-                <input type="checkbox" checked={avecNl} disabled={enCours || !!fini} onChange={(e) => setAvecNl(e.target.checked)} style={{ accentColor: ACCENT, margin: 0 }} />
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12px', color: '#5C5852', fontWeight: 400, cursor: figee ? 'default' : 'pointer', flex: '0 0 auto', opacity: figee ? 0.6 : 1 }}>
+                <input type="checkbox" checked={avecNl} disabled={figee} onChange={(e) => setAvecNl(e.target.checked)} style={{ accentColor: ACCENT, margin: 0 }} />
                 Ajouter le DIP en néerlandais (traduction)
               </label>)}
           <button onClick={fermer} disabled={busy} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
@@ -1169,6 +1196,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               <span style={{ flex: '1 1 260px', minWidth: 0 }}>
                 {fini ? texteFini(fini, `✓ Mis à jour avec la fiche — ${fini.ids.length} document${fini.ids.length > 1 ? 's' : ''} régénéré${fini.ids.length > 1 ? 's' : ''}`)
                   : busy ? `↻ Mise à jour : ${pdfAvance ?? 'génération…'}`
+                  : phase === 'revue-nl' ? '⚠ Traduction NL : textes restés en français à relire, puis « Générer la traduction NL »'
                   : arret ? `⚠ Mise à jour express arrêtée — ${raison}`
                   : '↻ Mise à jour express : lecture de la fiche et des conditions…'}
               </span>
@@ -1510,7 +1538,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={lancer} disabled={!!fini || enCours || phase === 'erreur-nl' || bloque || !!verrou || !prospect.trim() || photosEnLecture || (aGuide && guideHtml === undefined) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : photosEnLecture ? 'Photos de l’emplacement en cours de lecture' : '')}
+          <button onClick={() => { if (phase === 'revue-nl') void passeNl(); else lancer() }} disabled={!!fini || enCours || phase === 'erreur-nl' || bloque || !!verrou || !prospect.trim() || photosEnLecture || (aGuide && guideHtml === undefined) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : photosEnLecture ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (enCours || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (enCours || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints : ils sont dans le PDF du dossier, « ⬇ PDF » une fois généré)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>
