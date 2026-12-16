@@ -587,9 +587,10 @@ export default function App() {
   const [verrouFiche, setVerrouFiche] = useState<{ nom: string; v: { libelle: string; le: string } | null } | null>(null)
   useEffect(() => {
     let vivant = true
-    if (nomFiche) void lireLegalSuivi().then(({ d }) => { if (vivant) setVerrouFiche({ nom: nomFiche, v: verrouDip(d?.pieces?.[nomFiche]) }) })
+    if (nomFiche) void lireLegalSuivi().then(({ d }) => { if (vivant) setVerrouFiche(d ? { nom: nomFiche, v: verrouDip(d.pieces?.[nomFiche]) } : null) })
     return () => { vivant = false }
   }, [nomFiche, contratsRev])
+  // (lecture échouée : d nul → état vidé ; le bouton exige une lecture réussie qui dit « pas remis »)
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => rubriqueDe(routeSection('parametres') || 'parcours', routeId('parametres')))

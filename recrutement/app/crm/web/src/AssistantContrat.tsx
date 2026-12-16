@@ -818,7 +818,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
               {tete(0, 'DIP et ses annexes', etat(!!docs.dip, docs.dip ? `DIP généré le ${dateGen(docs.dip)}` : 'Le DIP n’est pas encore généré'))}
               <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['dip']} titre="Généré" maj={suivi}
                 onMettreAJour={verrou ? undefined : () => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true })}
-                onTraduire={verrou ? undefined : () => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true, traductionSeule: true })} />
+                onTraduire={verrou || !suivi ? undefined : () => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true, traductionSeule: true })} />
               <div style={surtitre} title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
               <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
                 {conditions.map((x, n) => (
