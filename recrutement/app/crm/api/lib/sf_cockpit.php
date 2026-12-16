@@ -300,6 +300,70 @@ function sf_fiche_passee(string $nom): ?int
     return count($ids) === 1 ? (int) $ids[0] : null;
 }
 
+/** Le libellé, dans les simulations (effacement, recommencement), du dossier que le cockpit retire. */
+const SF_DOSSIER_COCKPIT = 'Dossier du Suivi franchisé (cockpit)';
+
+/**
+ * Basculé : parmi les fiches `$ids`, celles passées au Suivi franchisé (suivi_franchise_le posé) — leur dossier vit au
+ * cockpit, c'est à lui de le retirer ou de le renommer. Éteint, colonne absente ou base illisible : [].
+ * @return int[]
+ */
+function sf_fiches_passees_ids(PDO $pdo, array $ids): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($i) => $i > 0)));
+    if (!$ids || !sf_bascule_active()) return [];
+    try {
+        $q = $pdo->prepare('SELECT id FROM crm_candidates WHERE suivi_franchise_le IS NOT NULL AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+        $q->execute($ids);
+        return array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $e) { return []; }
+}
+
+/** Ce qui a empêché le cockpit de répondre à une demande du CRM, en clair. */
+function sf_cause_demande(array $r): string
+{
+    if ($r['code'] === 0) return $r['erreur'] === 'jeton' ? 'jeton de service illisible' : 'il ne répond pas';
+    return 'réponse ' . $r['code'] . ($r['erreur'] !== null && $r['erreur'] !== 'http' ? ' « ' . $r['erreur'] . ' »' : '');
+}
+
+/**
+ * Effacement RGPD, « Recommencer le parcours », « Remettre le dossier au DIP » basculés : le cockpit retire d'abord le
+ * dossier de chaque fiche passée (DELETE integration/dossiers/{cand}), AVANT que le CRM ne touche à rien. 200, ou 404
+ * (pas de dossier) : null, le CRM continue. Autre chose (cockpit injoignable, jeton, 503…) : le refus 409
+ * `suivi_franchise_injoignable`, rien n'est fait au CRM. Un nouvel essai termine le travail : le cockpit répond alors 404.
+ * `$geste` : ce qui n'a pas été fait (« effacé », « recommencé », « remis au DIP »).
+ */
+function sf_demander_retrait(array $candIds, string $geste): ?array
+{
+    foreach ($candIds as $id) {
+        $r = sf_cockpit('DELETE', 'dossiers/' . (int) $id, null, 15);
+        if ($r['code'] === 200 || $r['code'] === 404) continue;
+        return ['ok' => false, 'error' => 'suivi_franchise_injoignable', '_code' => 409,
+            'message' => "Le Suivi franchisé (cockpit) n’a pas retiré le dossier de ce candidat (" . sf_cause_demande($r) . ") : rien n’a été $geste au CRM. Réessayez dans quelques minutes."];
+    }
+    return null;
+}
+
+/**
+ * Renommage basculé d'une fiche passée : le cockpit renomme d'abord son dossier (PUT integration/dossiers/{cand} {nom}).
+ * 200, ou 404 (pas de dossier) : null, le CRM renomme. 409 `homonyme` : le refus 409 `homonyme`. Autre chose (cockpit
+ * injoignable, 503 occupé…) : le refus 409 `suivi_franchise_injoignable`. Rien n'est renommé au CRM sur un refus.
+ */
+function sf_demander_renommage(array $candIds, string $nouveau): ?array
+{
+    foreach ($candIds as $id) {
+        $r = sf_cockpit('PUT', 'dossiers/' . (int) $id, ['nom' => $nouveau], 15);
+        if ($r['code'] === 200 || $r['code'] === 404) continue;
+        if ($r['code'] === 409 && $r['erreur'] === 'homonyme') {
+            return ['ok' => false, 'error' => 'homonyme', '_code' => 409,
+                'message' => "Un autre dossier du Suivi franchisé porte déjà le nom « $nouveau » : la fiche n’a pas été renommée. Choisissez un autre nom (ou renommez l’autre dossier au cockpit)."];
+        }
+        return ['ok' => false, 'error' => 'suivi_franchise_injoignable', '_code' => 409,
+            'message' => 'Le Suivi franchisé (cockpit) n’a pas renommé le dossier de ce candidat (' . sf_cause_demande($r) . ') : la fiche n’a pas été renommée. Réessayez dans quelques minutes.'];
+    }
+    return null;
+}
+
 /**
  * Basculé : les formateurs du cockpit pour la fiche `$nom` (passée), en variables du guide — ['formateur_<n>' => nom].
  * Ils l'emportent sur crm_doc_valeurs.formateur_<n> (fmt_noms, GET /doc-valeurs). Éteint, pas passée, cockpit muet : [].

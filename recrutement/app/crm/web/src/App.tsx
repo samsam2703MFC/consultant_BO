@@ -1698,7 +1698,7 @@ export default function App() {
     if (em !== ancienEmail && s.candidates.some((x, i) => i !== idx && (x.email || '').trim().toLowerCase() === em)) return `Une autre fiche porte déjà l'adresse ${em}.`
     if (nom !== ancienNom) {
       const ok = await renameCandidate({ oldName: ancienNom, newName: nom, firstName: prenom, lastName: nomFam })
-      if (!ok) return 'Renommage impossible — vérifiez la connexion.'
+      if (ok !== true) return ok
       setReminders((rs) => rs.map((r) => (r.candidate === ancienNom ? { ...r, candidate: nom } : r)))
     }
     const o = v.zone ? s.opportunities.find((x) => !x.archived && oppName(x) === v.zone) ?? null : null
@@ -3418,7 +3418,7 @@ export default function App() {
                                 if (!newName) { showFlash(false, 'Le candidat doit garder au moins un prénom ou un nom.'); return }
                                 const ancien = w.name
                                 const ok = await renameCandidate({ oldName: ancien, newName, firstName: first, lastName: last })
-                                if (!ok) { showFlash(false, 'Renommage impossible — vérifiez la connexion.'); return }
+                                if (ok !== true) { showFlash(false, ok); return }
                                 // Par l'ANCIEN nom, pas par la fiche ouverte : si la fiche a été
                                 // fermée (ou une autre ouverte) pendant la requête, patchCand
                                 // n'écrivait rien — ou renommait le mauvais candidat — et la

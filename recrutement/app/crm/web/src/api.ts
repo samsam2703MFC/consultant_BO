@@ -512,16 +512,18 @@ export async function deleteCampaign(id: number): Promise<boolean> {
 /** Renomme un candidat : la fiche ET ses rattachements (rendez-vous,
  *  messages, documents) suivent — le nom est leur clé. La révision d'état
  *  renvoyée évite un faux conflit sur l'enregistrement suivant. */
-export async function renameCandidate(data: { oldName: string; newName: string; firstName: string; lastName: string }): Promise<boolean> {
+export async function renameCandidate(data: { oldName: string; newName: string; firstName: string; lastName: string }): Promise<true | string> {
+  const echec = 'Renommage impossible — vérifiez la connexion.'
   try {
     const r = await apiFetch('/candidates/rename', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
     })
-    if (!r.ok) return false
     const d = await r.json().catch(() => null)
+    // Basculé : le Suivi franchisé (cockpit) a refusé (homonyme) ou ne répond pas — son message dit pourquoi.
+    if (!r.ok) return typeof d?.message === 'string' && d.message ? d.message : echec
     if (typeof d?.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
     return true
-  } catch { return false }
+  } catch { return echec }
 }
 
 /* ---- Photo du candidat (questionnaire ou déposée depuis la fiche) ---------
@@ -600,6 +602,8 @@ export type RemiseDip = {
   valeurs: { cle: string; libelle: string }[]
   countdown: { id: number; nom: string; ouverture: string; points: number; appareils: number } | null
   docusign: string[]; reste: string[]
+  /** Basculé : la fiche est passée au Suivi franchisé, le cockpit retire son dossier (countdown, formation…). */
+  suiviFranchise?: boolean
 }
 async function remiseDipAppel(method: 'GET' | 'POST', name: string, tout: boolean): Promise<RemiseDip> {
   const vide: RemiseDip = { ok: false, documents: [], valeurs: [], countdown: null, docusign: [], reste: [] }

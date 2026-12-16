@@ -13,6 +13,9 @@
  *     pin, ouverture et consultant {nom, email, telephone}, comme le vrai) ; GET emplacement/{n} :
  *     `emplacements`, sinon {ouverture: null, countdownId: null} — comme le vrai (sf_guide_lire, sf_formateurs_lire,
  *     sf_emplacement_lire) ;
+ *   - DELETE dossiers/{n} et PUT dossiers/{n} {nom} : ce que le CRM demande (sf_dossier_supprimer, sf_dossier_maj) — un
+ *     dossier de `existants` [candId…] : DELETE le retire, 200 {ok} ; PUT rend 200 {ok, id} ; inconnu : 404 introuvable ;
+ *     refus imposés par `refusDemande` {candId: [code, erreur]} (PUT et DELETE) ;
  *   - echo : rend ce qu'il a reçu ; lent : attend 3 s.
  * Chaque requête reçue est notée, une ligne JSON, dans SF_FAUX_JOURNAL.
  */
@@ -84,6 +87,25 @@ if ($methode === 'POST' && $reste === '/dossiers') {
     flock($f, LOCK_UN); fclose($f);
     $d = $e['recus'][(string) $cand];
     echo json_encode(['id' => $d['id'], 'cree' => $cree, 'pin' => $d['pin'], 'lien' => 'https://crm.test/crm/app/#pin=' . $d['pin'], 'countdownId' => $d['countdownId']]);
+    exit;
+}
+// Ce que demande le CRM basculé (effacement, recommencement, remise au DIP, renommage) : sf_dossier_supprimer, sf_dossier_maj.
+if (($methode === 'DELETE' || $methode === 'PUT') && preg_match('#^/dossiers/(\d+)$#', $reste, $m)) {
+    $refus = $etat['refusDemande'][$m[1]] ?? null;
+    if (is_array($refus)) { http_response_code((int) $refus[0]); echo json_encode(['error' => $refus[1]]); exit; }
+    $f = fopen((string) getenv('SF_FAUX_ETAT'), 'c+');
+    flock($f, LOCK_EX);
+    $e = json_decode((string) stream_get_contents($f), true);
+    $e = is_array($e) ? $e : [];
+    $ex = array_map('strval', $e['existants'] ?? []);
+    $connu = in_array($m[1], $ex, true);
+    if ($connu && $methode === 'DELETE') {
+        $e['existants'] = array_values(array_diff($ex, [$m[1]]));
+        ftruncate($f, 0); rewind($f); fwrite($f, json_encode($e)); fflush($f);
+    }
+    flock($f, LOCK_UN); fclose($f);
+    if (!$connu) { http_response_code(404); echo '{"error":"introuvable"}'; exit; }
+    echo json_encode($methode === 'PUT' ? ['ok' => true, 'id' => 100 + (int) $m[1]] : ['ok' => true]);
     exit;
 }
 if ($reste === '/echo') { echo json_encode($recu, JSON_UNESCAPED_UNICODE); exit; }
