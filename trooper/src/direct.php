@@ -228,7 +228,7 @@ function tr_direct_etat(): array {
         if ($d && (string) $d['cree'] > $dernier) {
             $dernier = (string) $d['cree'];
             $quoi = str_starts_with((string) $d['ref'], 'assistant:') ? 'Question à l\'Assistant IA du dashboard'
-                : ($d['genre'] === 'pub' ? 'Pub d\'un post' . ((string) $d['libelle'] !== '' ? ' · ' . $d['libelle'] : '') : ((string) $d['libelle'] !== '' ? (string) $d['libelle'] : 'Texte « Avec Trooper »'));
+                : (in_array($d['genre'], ['pub', 'meta'], true) ? 'Pub d\'un post' . ((string) $d['libelle'] !== '' ? ' · ' . $d['libelle'] : '') : ((string) $d['libelle'] !== '' ? (string) $d['libelle'] : 'Texte « Avec Trooper »'));
         }
         if (isset($b['prompt']) && (string) $b['prompt']['fin'] > $dernier) $dernier = (string) $b['prompt']['fin'];   // sa dernière demande suivie
         $p = json_decode((string) tr_reglage('btq.phrase.' . $b['client'] . '.' . $b['boutique'], ''), true);

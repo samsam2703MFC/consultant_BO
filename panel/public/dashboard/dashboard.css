@@ -3502,6 +3502,22 @@ button.ipv-j:hover:not(:disabled){border-color:var(--color-border-secondary)}
 .ipv-opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .ipv-opts label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:7px 9px;font-size:12.5px;cursor:pointer}
 .ipv-opts label.on{border-color:var(--accent);background:var(--accent-soft)}
+/* La pub d'un dark post en euros payés à Meta (12/12/2026, maquette pub-euros-meta) : des cases, le total, le mois. */
+.ipv-pub .lab{font-size:12px;color:var(--muted);margin:10px 0 6px}
+.ipv-cases{display:flex;flex-wrap:wrap;gap:6px}
+.ipv-cases button{min-width:62px;min-height:40px;border:1px solid var(--color-border-tertiary);border-radius:6px;padding:5px 8px;font:inherit;font-size:13px;background:var(--color-surface);color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ipv-cases button small{font-size:10.5px;color:var(--muted)}
+.ipv-cases button.on,.ipv-cases button.on small{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ipv-cases button:disabled{cursor:default;color:var(--muted);border-style:dashed}
+.ipv-tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--color-border-tertiary);font-size:13px}
+.ipv-tot b{font-weight:500;font-size:16px;white-space:nowrap}
+.ipv-tot small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.ipv-mois{margin-top:12px;font-size:12.5px}
+.ipv-mois b{font-weight:500}
+.ipv-mois .barre{position:relative;height:4px;border-radius:2px;background:var(--color-background-secondary);margin:6px 0 4px;overflow:hidden}
+.ipv-mois .barre i{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:2px}
+.ipv-mois .barre i.ce{background:var(--accent)}
+.ipv-mois small{display:block;color:var(--muted);font-size:11.5px;line-height:1.45}
 .ipv-tiroir footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 24px;border-top:1px solid var(--color-border-tertiary);font-size:12px;color:var(--muted)}
 .ipv-tiroir footer .b{display:flex;gap:8px;flex:none}
 @media (max-width:1100px){.ipv-tiroir .corps{grid-template-columns:1fr}.ipv-j{min-height:96px}.ipv-posts{grid-template-columns:repeat(2,minmax(0,1fr))}}

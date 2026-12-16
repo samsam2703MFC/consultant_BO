@@ -34,4 +34,23 @@ Sam : « est-ce qu'on peut choisir des budgets plus petits pour les boosts ? typ
 3. Les montants du tiroir en euros réels (dessiné), plus en euros montrés × 5 ?
 
 Captures : `node capturer.cjs` (écrit `apres-tiroir.png`, `avant-troop.png`, `apres-troop.png` ; `avant-tiroir.png` est
-la capture du code en ligne, `posts-variations/code-5-dark.png`). Rien n'est codé.
+la capture du code en ligne, `posts-variations/code-5-dark.png`).
+
+Réponse de Sam (12/12/2026) : « Oui code la maquette » — les trois points tels que dessinés.
+
+## Code
+
+- **Troop** (`trooper/src/boutiques.php`) : les réglages du réseau `pub.*` (5 € par jour, 200 € par mois, montants 1 à 5 €,
+  durées 3, 5, 7 jours, 8 km, conseil 3 € × 5 jours), une option par montant × durée qui tient dans ce qui reste du mois
+  (`n` = centimes par jour × 100 + jours), la `grille` et la pub du mois ; `pub_engager` au genre `meta`, hors du budget IA,
+  422 au-dessus du plafond par jour, 402 au-delà du mois. Back office › Budget : la carte de la pub et la pub de chaque
+  boutique ; la colonne « Dont pub » est retirée.
+- **Marketing** (`api/social/src/pubposts.php`, `schema.php`) : `grille` relayée en camelCase, `parJour` par option, `n`
+  envoyé à l'engagement ; `mar_sa_pub_post.option_n` en INT (la table existante est modifiée au premier appel).
+  « Créer un post » de l'espace boutique : la même grille (`GrillePubVue`, `TrooperPost.tsx`).
+- **Dashboard** (`dashboard.js`, `ipvPubGrille`) : le tiroir du dark post comme dessiné ; une durée qui ne tient pas avec le
+  montant choisi est éteinte et dit pourquoi.
+
+Gestes au banc : `node capturer-code.cjs <banc> <rendus>` (copie des gestes de `posts-variations`, la route de la pub à la
+nouvelle forme ; reste 30 € dans le mois) : `code-5-dark.png` (3 € × 5 jours conseillé), `code-6-dark-petit.png`
+(2 € × 3 jours). Tests : `php trooper/tests/boutiques.php`, `php marketing/app/api/social/bin/tests.php`.
