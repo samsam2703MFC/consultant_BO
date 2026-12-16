@@ -224,6 +224,7 @@ require __DIR__ . '/../../../panel/src/assistance_tfb.php';            // Se for
 require __DIR__ . '/../../../panel/src/assistant_bureau.php';          // L'Assistant IA : une question sans réponse part au bureau (05/12/2026)
 require __DIR__ . '/../../../panel/src/assistant_voix.php';            // L'Assistant IA : la voix de l'agent et l'écoute, relayées à Troop (09/12/2026)
 require __DIR__ . '/../../../panel/src/assistant_affiche.php';         // L'Assistant IA : le community manager compose des affiches A4, A3, A1, par Troop (10/12/2026)
+require_once __DIR__ . '/../../../panel/src/assistant_annonce.php';         // L'Assistant IA : le message du magasin, écrit par Trooper dans le cadre, relu par la charte du réseau (16/12/2026)
 require __DIR__ . '/../../../panel/src/redevances_tfb.php';            // Trésorerie › Redevances : les factures de redevances du franchiseur, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/reglages_tfb.php';              // La roue › Réglages TF Buddy : appareils, étiquettes, vente, modèles, profil, abonnement (03/12/2026)
 require __DIR__ . '/../../../panel/src/barre_tfb.php';                 // La barre du haut : Rechercher et Notifications, dans TF Buddy (03/12/2026, module 14 du transfert)
@@ -1393,6 +1394,8 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/affiche') { return wr_assistant_affiche(); }   // le community manager compose une affiche, par Troop (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/post') { return wr_assistant_affiche_post(); }   // « En faire un post » : Troop décline l'affiche en 4:5 et écrit trois textes (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/programmer') { return wr_assistant_affiche_programmer(); }   // … et le clic du franchisé la programme, par le Marketing
+    if ($method === 'POST' && $path === '/assistant/magasin/annonce') { return wr_assistant_annonce(); }   // le message du magasin : cadre lu au Marketing, écrit par Troop, relu par la charte du réseau (16/12/2026)
+    if ($method === 'POST' && $path === '/assistant/magasin/annonce/programmer') { return wr_assistant_annonce_programmer(); }   // … et le clic du franchisé le programme, par le Marketing
     if ($method === 'POST' && $path === '/assistant/magasin/ecoute') { return wr_assistant_ecoute(); }
     if ($method === 'POST' && $path === '/assistant/coachs') { return wr_assistant_coachs(); }
     if ($method === 'POST' && $path === '/marketing/newsletter/campagnes') { return wr_newsletter_campagne_post(); }

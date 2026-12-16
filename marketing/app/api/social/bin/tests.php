@@ -1426,6 +1426,51 @@ socItemPut('ftemplates', array_merge($afTpl, ['active' => false]));
 socItemPut('ftemplates', $afTpl);
 check('« Avec Trooper » fermé par le réseau : le calendrier le dit (le bouton disparaît), la route répond 403', ($afCal2['affiches']['ouvert'] ?? null) === false && $c1 === 403
     && str_contains((string) $x1['error'], 'fermé'), json_encode([$afCal2['affiches'] ?? null, $c1]));
+echo "  Le message du magasin, écrit par Trooper dans le cadre (16/12/2026)\n";
+// consultant_BO panel/src/assistant_annonce.php : le cadre lu ici, Trooper écrit, la charte du réseau relit, puis ici.
+$anProd = array_values(array_filter(sfCatalogue('4'), static fn ($p) => !empty($p['apiId'])))[0] ?? null;
+$anPromosAvant = promosFixeLu();
+promosFixe(['le' => time(), 'items' => [['id' => 9201, 'type' => 'remise', 'nom' => 'Précommande', 'libelle' => '−0,50 € en précommande', 'court' => '−0,50 €',
+    'du' => null, 'au' => date('Y-m-d', strtotime('+20 days')), 'tous' => true, 'shops' => [], 'produits' => [(int) ($anProd['apiId'] ?? 0)], 'categories' => []]]]);
+[$code, $anC] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'cadre', 'message' => 'La promo de précommande, et des dégustations en magasin tout le mois.']);
+$anPr = $anC['promotions'][0] ?? [];
+check('le cadre du magasin : la promotion de TF Buddy (sa fin, ses produits), ses produits au prix de la boutique, la fiche du magasin, ses langues',
+    $code === 200 && $anProd !== null && ($anPr['id'] ?? '') === '9201' && in_array((string) $anProd['id'], (array) ($anPr['produits'] ?? []), true)
+    && str_contains((string) ($anPr['quand'] ?? ''), 'jusqu’au') && in_array((string) $anProd['id'], array_column($anC['produits'] ?? [], 'id'), true)
+    && ($anC['magasin']['nom'] ?? '') !== '' && $anC['langues'] !== [] && ($anC['ouvert'] ?? null) === true, json_encode([$code, $anC]));
+[$code, $anA] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9201]);
+check('l’aperçu du post : le visuel dessiné ici (le produit et sa promotion), réduit', $code === 200 && str_starts_with((string) ($anA['image'] ?? ''), 'data:image/') && $anA['erreurs'] === [],
+    json_encode([$code, array_diff_key($anA, ['image' => 1])]));
+[$c1] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => 'p999999']);
+[$c2] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'apercu', 'produit' => (string) $anProd['id'], 'promotion' => 9999]);
+[$c3] = $fr('POST', '/integration/franchise/annonces', ['shop' => '4', 'etape' => 'rien']);
+check('un produit hors du catalogue, une promotion inconnue, une étape illisible : 422', $c1 === 422 && $c2 === 422 && $c3 === 422, json_encode([$c1, $c2, $c3]));
+$anJour = '';
+foreach ($afCal['calendrier']['jours'] as $j) { if ($j['ouvert'] && $j['jour'] > date('Y-m-d', strtotime('+1 day')) && $j['jour'] !== $afJour) { $anJour = $j['jour']; break; } }
+$anTexte = ['fr' => 'Précommandez votre galette : −0,50 € jusqu’au 20 décembre. Dégustations chez nous tout le mois.', 'nl' => 'Bestel vooraf: −0,50 € tot 20 december. Proeverijen bij ons de hele maand.'];
+$anCorps = ['shop' => '4', 'etape' => 'programmer', 'cle' => 'annonce:77', 'jour' => $anJour, 'produit' => (string) $anProd['id'], 'promotion' => 9201,
+    'titre' => 'La galette en précommande', 'texte' => $anTexte, 'charte' => ['statut' => 'conforme', 'version' => 'v1']];
+$n0 = count($abPosts());
+[$c1, $x1] = $fr('POST', '/integration/franchise/annonces', ['charte' => ['statut' => 'a_corriger']] + $anCorps);
+[$c2, $x2] = $fr('POST', '/integration/franchise/annonces', ['texte' => ['fr' => 'Galette à −30 % !', 'nl' => 'Galette −30 %!']] + $anCorps);
+[$c3, $x3] = $fr('POST', '/integration/franchise/annonces', ['texte' => ['fr' => 'Voir https://exemple.test', 'nl' => 'Zie https://exemple.test']] + $anCorps);
+[$c4] = $fr('POST', '/integration/franchise/annonces', ['cle' => 'affiche:77'] + $anCorps);
+[$c5] = $fr('POST', '/integration/franchise/annonces', ['promotion' => 9999] + $anCorps);
+check('refusés, rien n’est créé : la charte du réseau ne l’a pas dit conforme (409), un montant qui n’est pas dans les faits, un lien, une clé illisible, une promotion inconnue (422)',
+    $c1 === 409 && $c2 === 422 && str_contains((string) $x2['error'], '30') && $c3 === 422 && str_contains((string) $x3['error'], 'lien') && $c4 === 422 && $c5 === 422
+    && count($abPosts()) === $n0, json_encode([$c1, $c2, $x2['error'] ?? null, $c3, $c4, $c5]));
+[$code, $anR] = $fr('POST', '/integration/franchise/annonces', $anCorps + ['visual' => 'data:image/png;base64,AAAA', 'shops' => ['5'], 'template' => 'fp-produit']);
+$anP = $code === 200 ? socItem('posts', (string) $anR['id']) : null;
+check('programmé : un post « Avec Trooper » de la boutique, son produit, sa promotion de TF Buddy, le texte de Trooper, la clé de l’annonce',
+    $code === 200 && $anR['deja'] === false && $anP !== null && $anP['template'] === 'fp-trooper' && $anP['shops'] === ['4'] && ($anP['product'] ?? '') === (string) $anProd['id']
+    && ($anP['fields']['offre'] ?? '') === 'promotion:9201' && ($anP['trooper']['proposition'] ?? '') === 'annonce:77' && ($anP['trooper']['type'] ?? '') === 'annonce'
+    && $anP['title'] === 'La galette en précommande' && (str_contains((string) $anP['text'], 'galette') || str_contains((string) $anP['text'], 'Bestel')),
+    json_encode([$code, $anR, $anP ? array_diff_key($anP, ['img' => 1, 'media' => 1]) : null]));
+$anFich = $anP ? (string) @file_get_contents(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $anP['img'], strlen('uploads/'))) : '';
+check('le visuel est dessiné ici, pas celui envoyé', $anFich !== '' && (getimagesizefromstring($anFich)[0] ?? 0) >= 1000, substr((string) ($anP['img'] ?? ''), 0, 60));
+[$code, $anR2] = $fr('POST', '/integration/franchise/annonces', $anCorps);
+check('rejouée : « déjà programmé », le même post, aucun de plus', $code === 200 && $anR2['deja'] === true && $anR2['id'] === $anR['id'] && count($abPosts()) === $n0 + 1, json_encode([$code, $anR2]));
+promosFixe($anPromosAvant);
 foreach ($abPosts() as $p) { socItemDelete('posts', (string) $p['id']); socUnqueue((string) $p['id']); }
 Db::exec("DELETE FROM mar_sa_activite WHERE qui LIKE 'Franchisé (Assistant IA) · %'");
 TroopCm::$transport = null;

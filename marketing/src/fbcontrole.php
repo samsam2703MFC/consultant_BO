@@ -82,7 +82,9 @@ function fbReglesDefaut(): array
                 'aide' => 'Le post doit nommer la marque du réseau.', 'params' => ['marque' => $marque]],
             ['code' => 'marque-casse', 'nom' => 'Casse officielle de la marque', 'famille' => 'Charte de marque', 'type' => 'Casse de marque', 'gravite' => 1, 'actif' => true,
                 'aide' => 'La marque s\'écrit « ' . $marque .' » — ni tout en capitales, ni sans apostrophe.', 'params' => ['marque' => $marque]],
-            ['code' => 'hashtag-marque', 'nom' => 'Hashtag de marque', 'famille' => 'Charte de marque', 'type' => 'Hashtag de marque absent', 'gravite' => 1, 'actif' => true,
+            // Éteinte le 16/12/2026 : la charte de communication v1 dit « ni lien, ni @, ni # »
+            // (`forme-liens`, `marketing/docs/charte-communication.md`, décision de Sam).
+            ['code' => 'hashtag-marque', 'nom' => 'Hashtag de marque', 'famille' => 'Charte de marque', 'type' => 'Hashtag de marque absent', 'gravite' => 1, 'actif' => false,
                 'aide' => 'Le hashtag du réseau rend les posts des magasins retrouvables.', 'params' => ['hashtag' => '#latelierby']],
             ['code' => 'magasin-absent', 'nom' => 'Ancrage local', 'famille' => 'Charte de marque', 'type' => 'Magasin non identifié', 'gravite' => 2, 'actif' => true,
                 'aide' => 'Un post de magasin doit dire de quel magasin il parle (ville ou quartier).', 'params' => []],
@@ -248,7 +250,9 @@ function fbAppliquer(array $r, array $post): array
             $marque = (string) ($p['marque'] ?? "L'Atelier by");
             if (!str_contains($norm, fbNorm($marque))) { return []; }   // absence : c'est l'autre règle
             // On cherche la marque telle qu'écrite, en tolérant l'apostrophe typographique.
-            $motif = '/' . str_replace("'", "['’]", preg_quote($marque, '/')) . '/u';
+            // « By » ou « by » (16/12/2026) : la charte de communication écrit « L'Atelier By »,
+            // les posts d'avant « L'Atelier by » ; les deux sont la marque.
+            $motif = '/' . str_replace([' By', ' by'], ' [Bb]y', str_replace("'", "['’]", preg_quote($marque, '/'))) . '/u';
             if (preg_match($motif, $txt)) { return []; }
             preg_match('/l\s?[\'’]?\s?atelier\s+by/iu', $txt, $m2);
             return [fbEcart('La marque n\'est pas écrite « ' . $marque . ' ».', $m2[0] ?? null)];

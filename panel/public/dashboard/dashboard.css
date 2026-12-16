@@ -3256,6 +3256,19 @@ body.ia-ouvert{overflow:hidden}
 .ia-afp-ok{font-size:13px;color:var(--green)}.ia-afp-ok.av{color:var(--prize-ink)}.ia-afp-ok + .m{display:block;margin-top:2px}
 .ia-afp-lien{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .ia-afp-att{font-size:13px;color:var(--prize-ink)}
+/* Le message du magasin (16/12/2026, maquette cm-message-cadre) : un tableau, l'état par la couleur du texte seule. */
+.ia-ann-p{font-size:14px;color:var(--ink);margin:0 0 12px}
+.ia-ann-t{width:100%;border-collapse:collapse;border:0;border-radius:0;margin:0 0 8px;font-size:12.5px}
+.ia-ann-t th{text-align:left;font-weight:400;font-size:11.5px;color:var(--muted);padding:5px 10px 5px 0;border-bottom:1px solid var(--line)}
+.ia-ann-t td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink);line-height:1.4}
+.ia-ann-t td.ok{color:var(--green)}.ia-ann-t td.at{color:var(--prize-ink)}.ia-ann-t td.ko{color:var(--stop)}
+.ia-afp > .m,.ia-ann-c .ia-afp > p.m{font-size:12px;color:var(--muted);margin:4px 0 16px}
+.ia-ann-ch{margin:0 0 14px}.ia-ann-ch p{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-size:13px}
+.ia-ann-ch span{color:var(--prize-ink)}
+.ia-ann-x{margin:0 0 12px;font-size:13px;line-height:1.5;color:var(--ink);white-space:pre-line}
+.ia-ann-x small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:3px;white-space:normal}
+.ia-ann-sans{aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+.ia-afp h4{margin-top:4px}
 @media (max-width:900px){.ia-afp-g{grid-template-columns:1fr}.ia-afp-v{max-width:240px}}
 .ia-rep > .db-err + .ia-hd,.ia-bulle > .db-err + .ia-hd{border-top:0;padding-top:0;margin-top:0}
 .ia-bulle .ia-hd{flex-wrap:wrap}

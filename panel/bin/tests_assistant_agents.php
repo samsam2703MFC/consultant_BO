@@ -374,8 +374,8 @@ $vueP = amReponseDe($rep + ['produits' => ['noms' => ['croissant'], 'prix' => 's
 verifie('« produits » est une consigne au serveur : elle ne sort pas dans la réponse', !array_key_exists('produits', $vueP));
 verifie('un autre agent que le community manager : les produits nommés ne sont pas cherchés', amProduitsDemandes(['produits' => ['noms' => ['croissant'], 'prix' => 'sans']], ['id' => 'specialiste-vente'], 4) === null);
 $S = amSchema();
-verifie('le schéma : « autrePoste » (aucun, ou un des douze postes), « posts » (0 à 9, une idée), « affiche » (aucune, a4, a3, a1) et « produits » (les noms dits, le prix), obligatoires, ajoutés à la FIN', array_slice($S['required'], -5) === ['sansReponse', 'autrePoste', 'posts', 'affiche', 'produits']
-    && array_slice(array_keys($S['properties']), -5) === ['sansReponse', 'autrePoste', 'posts', 'affiche', 'produits']
+verifie('le schéma : « autrePoste » (aucun, ou un des douze postes), « posts » (0 à 9, une idée), « affiche » (aucune, a4, a3, a1) et « produits » (les noms dits, le prix), puis « message » (16/12/2026), obligatoires, ajoutés à la FIN', array_slice($S['required'], -6) === ['sansReponse', 'autrePoste', 'posts', 'affiche', 'produits', 'message']
+    && array_slice(array_keys($S['properties']), -6) === ['sansReponse', 'autrePoste', 'posts', 'affiche', 'produits', 'message']
     && $S['properties']['produits']['required'] === ['noms', 'prix'] && $S['properties']['produits']['properties']['prix']['enum'] === ['inchange', 'avec', 'sans']
     && $S['properties']['affiche']['properties']['format']['enum'] === ['aucune', 'a4', 'a3', 'a1'] && $S['properties']['affiche']['required'] === ['format', 'demande'] && $S['properties']['autrePoste']['enum'] === array_merge(['aucun'], array_keys(AGT_AGENTS))
     && $S['properties']['posts']['properties']['nombre']['enum'] === ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] && $S['properties']['posts']['required'] === ['nombre', 'idee']

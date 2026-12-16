@@ -104,16 +104,22 @@ function bgTables(): void
     bgSemer();
 }
 
-/** La charte de démonstration et les six pages, posées si les tables sont vides. */
+/**
+ * La charte et les six pages, posées si les tables sont vides ; puis, une fois,
+ * la charte de démonstration remplacée par la charte de communication v1.
+ */
 function bgSemer(): void
 {
     $n = (int) (Db::row('SELECT COUNT(*) AS n FROM mar_bg_regle')['n'] ?? 0);
     if ($n === 0) {
         $rang = 0;
-        foreach (bgCharteDemo() as $r) {
+        foreach (bgCharte() as $r) {
             Db::exec('INSERT INTO mar_bg_regle (code, famille, libelle, description, gravite, actif, rang, maj_le) VALUES (?,?,?,?,?,1,?,?)',
                 [$r[0], $r[1], $r[2], $r[3], $r[4], ++$rang, date('Y-m-d H:i:s')]);
         }
+        bgCharteMarquer();
+    } else {
+        bgCharteMonter();
     }
     $n = (int) (Db::row('SELECT COUNT(*) AS n FROM mar_bg_page')['n'] ?? 0);
     if ($n === 0) {
@@ -123,6 +129,86 @@ function bgSemer(): void
                 [$shop['id'] ?? null, $p[0], $p[1], $p[2]]);
         }
     }
+}
+
+/** La version de la charte livrée que la base porte (réglage `brandGuardCharte`). */
+const BG_CHARTE_LIVREE = 'communication-v1';
+
+function bgCharteMarquer(): void
+{
+    if (function_exists('settingEcrire')) { settingEcrire('brandGuardCharte', BG_CHARTE_LIVREE); }
+}
+
+/**
+ * Le passage, une fois, de la charte de démonstration à la charte de
+ * communication v1 (16/12/2026, Sam : « Valider et coder »).
+ *
+ * Seules les règles restées telles que la démonstration les avait posées
+ * changent : une règle réécrite dans Paramètres › Brand Guard est à quelqu'un,
+ * elle reste. Une règle de la démonstration qui n'est pas dans la v1
+ * (`redac-hashtag`, `redac-ortho`…) est éteinte, pas effacée ; une règle de la
+ * v1 qui manque est ajoutée. La version change, et le journal le dit.
+ */
+function bgCharteMonter(): void
+{
+    if ((string) setting('brandGuardCharte', '') === BG_CHARTE_LIVREE) { return; }
+    $plan = bgChartePlan(Db::rows('SELECT code, famille, libelle, description, gravite, actif, rang FROM mar_bg_regle'));
+    $avant = bgCharteVersion();
+    $maintenant = date('Y-m-d H:i:s');
+    foreach ($plan['maj'] as $r) {
+        Db::exec('UPDATE mar_bg_regle SET famille = ?, libelle = ?, description = ?, gravite = ?, actif = 1, rang = ?, maj_le = ? WHERE code = ?',
+            [$r[1], $r[2], $r[3], $r[4], $r[5], $maintenant, $r[0]]);
+    }
+    foreach ($plan['ajout'] as $r) {
+        Db::exec('INSERT INTO mar_bg_regle (code, famille, libelle, description, gravite, actif, rang, maj_le) VALUES (?,?,?,?,?,1,?,?)',
+            [$r[0], $r[1], $r[2], $r[3], $r[4], $r[5], $maintenant]);
+    }
+    foreach ($plan['eteindre'] as $code) {
+        Db::exec('UPDATE mar_bg_regle SET actif = 0, maj_le = ? WHERE code = ?', [$maintenant, $code]);
+    }
+    bgCharteMarquer();
+    $apres = bgCharteVersion();
+    if ($apres !== $avant && function_exists('journalAdd')) {
+        journalAdd('Brand Guard', 'Charte', null, 'Charte de communication v1 posée : version ' . $avant . ' → ' . $apres
+            . ' (' . count($plan['maj']) . ' règles reprises, ' . count($plan['ajout']) . ' ajoutées, ' . count($plan['eteindre']) . ' éteintes'
+            . ($plan['gardees'] !== [] ? ', gardées telles que réécrites : ' . implode(', ', $plan['gardees']) : '') . ')');
+    }
+}
+
+/**
+ * Le plan du passage, sans base : ce qui se met à jour, s'ajoute, s'éteint.
+ * Une ligne est « de la démonstration » si son libellé, sa description et sa
+ * gravité sont encore ceux de `bgCharteDemo`.
+ *
+ * @param list<array> $lignes les lignes de mar_bg_regle
+ * @return array{maj: list<array>, ajout: list<array>, eteindre: list<string>, gardees: list<string>}
+ */
+function bgChartePlan(array $lignes): array
+{
+    $demo = [];
+    foreach (bgCharteDemo() as $r) { $demo[$r[0]] = $r; }
+    $parCode = [];
+    foreach ($lignes as $l) { $parCode[(string) $l['code']] = $l; }
+    $deDemo = static function (array $l) use ($demo): bool {
+        $d = $demo[(string) $l['code']] ?? null;
+        return $d !== null && (string) $l['libelle'] === $d[2] && (string) $l['description'] === $d[3] && (string) $l['gravite'] === $d[4];
+    };
+    $maj = []; $ajout = []; $eteindre = []; $gardees = [];
+    $nouveaux = [];
+    foreach (bgCharte() as $i => $r) {
+        $nouveaux[$r[0]] = true;
+        $r[5] = $i + 1;
+        $l = $parCode[$r[0]] ?? null;
+        if ($l === null) { $ajout[] = $r; }
+        elseif ($deDemo($l)) { $maj[] = $r; }
+        else { $gardees[] = $r[0]; }
+    }
+    foreach ($parCode as $code => $l) {
+        if (isset($nouveaux[$code]) || !(bool) $l['actif']) { continue; }
+        if ($deDemo($l)) { $eteindre[] = $code; }
+        elseif (isset($demo[$code])) { $gardees[] = $code; }
+    }
+    return ['maj' => $maj, 'ajout' => $ajout, 'eteindre' => $eteindre, 'gardees' => $gardees];
 }
 
 /** Les six pages du réseau — données de configuration, éditables dans l'admin. */
@@ -139,11 +225,84 @@ function bgPagesReseau(): array
 }
 
 /**
+ * La charte de communication du réseau, version 1 (16/12/2026) —
+ * [code, famille, libellé, description, gravité]. Le détail, la source de
+ * chaque règle et ce qui a été décidé : `marketing/docs/charte-communication.md`.
+ *
+ * Elle juge le TON et le MESSAGE. Les FAITS (une promotion, un prix, une date,
+ * un créneau) sont vérifiés par le serveur avant elle, contre TF Buddy.
+ */
+function bgCharte(): array
+{
+    $m = 'La marque'; $v = 'La voix'; $g = 'Le message'; $o = 'Les offres et les mentions'; $f = 'La forme';
+    return [
+        ['marque-nom', $m, 'La marque écrite en entier',
+            "La marque s'écrit « L'Atelier By » suivi de la ville de la boutique (« L'Atelier By Halle »). Ni « Atelier » seul, ni abréviation, ni tout en capitales dans le texte (le logo, lui, est en capitales).", 'majeur'],
+        ['marque-logo', $m, 'Logo intact',
+            "Le logo est l'officiel (ou celui du franchisé sur sa Page, dans la même case), jamais déformé, recoloré ni recadré, jamais sur un fond qui le rend illisible.", 'majeur'],
+        ['marque-couleurs', $m, 'Palette de la marque',
+            "Les visuels créés n'utilisent que la palette : Ruby (bordeaux), Crème, Abricot, Noir, et les teintes du catalogue. Ni dégradé fluo, ni couleur saturée étrangère.", 'mineur'],
+        ['marque-typo', $m, 'Polices de la marque',
+            "Titres en Vank, texte en Gotham (Medium, Light), mot manuscrit en Playwrite. Aucune autre police sur un visuel.", 'mineur'],
+        ['marque-tierce', $m, 'Aucune marque tierce mise en avant',
+            "Aucune marque concurrente ni produit hors du catalogue du réseau mis en avant ; un logo de fournisseur seulement avec l'accord du siège.", 'bloquant'],
+        ['voix-ton', $v, 'Ton chaleureux, jamais agressif',
+            "Artisanal, chaleureux, sobre. On donne envie par le produit (le four, le fait maison, le matin, la fête), jamais par la pression. Ni dénigrement, ni ironie sur les clients, ni polémique politique ou religieuse.", 'majeur'],
+        ['voix-vous', $v, 'On vouvoie le client',
+            "On vouvoie le client : « vous » en français, « u » en néerlandais (« Commandez votre bûche », « Bestel nu uw bûche »). Jamais « tu », « je » ni « jij ».", 'majeur'],
+        ['voix-nous', $v, 'La boutique dit « nous »',
+            "La boutique parle en « nous » (« notre four », « chez nous ») ; la marque n'est jamais « je ».", 'mineur'],
+        ['voix-cri', $v, 'Pas de cri',
+            "Pas de mot ni de phrase en capitales, pas de suite de « !!! » ou « ??? », un point d'exclamation par phrase au plus.", 'mineur'],
+        ['voix-superlatif', $v, 'Pas de superlatif ni de comparaison',
+            "Pas de superlatif absolu ni de comparaison : « le meilleur », « imbattable », « n° 1 », « le moins cher », « unique en Belgique ». La qualité se montre, elle ne se proclame pas.", 'majeur'],
+        ['voix-urgence', $v, 'Pas de fausse urgence',
+            "Pas de fausse urgence : « dernière chance », « plus que quelques heures », « stock presque épuisé » seulement si c'est vrai (la fin d'une promotion de TF Buddy, la date limite d'une précommande).", 'majeur'],
+        ['voix-emoji', $v, 'Deux émojis au plus',
+            "Deux émojis au plus, à la fin d'une phrase, aucun dans un titre de visuel.", 'mineur'],
+        ['voix-langue', $v, 'La langue de la Page',
+            "Le texte est dans la langue de la Page de la boutique (Halle : néerlandais seul ; Wallonie : français) ; un texte bilingue seulement si la Page publie dans les deux. Orthographe et accents relus, ponctuation de la langue.", 'majeur'],
+        ['message-boutique', $g, 'Le post parle de SA boutique',
+            "Un post de Page boutique parle de SA boutique : ses produits, ses heures, son équipe, ses rendez-vous. Il ne relaie pas l'offre d'une autre boutique. Une offre du réseau se dit comme telle (« dans toutes nos boutiques »).", 'mineur'],
+        ['message-un', $g, 'Un post, une idée',
+            "Un post, une idée : un produit, une offre ou un rendez-vous, et ce que le client doit faire (venir, précommander, goûter). Pas d'inventaire de la vitrine.", 'mineur'],
+        ['message-promesse', $g, 'Rien qu\'on ne tient pas',
+            "Rien qu'on ne tient pas : « fait maison », « artisanal », « du jour » seulement pour ce qui l'est ; aucune allégation de santé, de régime ou d'origine (« sans gluten », « bio », « local », « sans additif ») qui n'est pas dans la fiche du produit de TF Buddy.", 'bloquant'],
+        ['message-evenement', $g, 'Un rendez-vous de la boutique se dit comme tel',
+            "Un rendez-vous que le réseau ne prévoit pas (un événement dit par la boutique) se dit comme celui de la boutique (« chez nous, à Halle ») et ne se présente pas comme une action du réseau.", 'majeur'],
+        ['message-concurrence', $g, 'Ni concurrents ni leurs prix',
+            "On ne parle ni des concurrents ni de leurs prix, même sans les nommer (« moins cher qu'en grande surface »).", 'bloquant'],
+        ['message-sensible', $g, 'Pas de sujet sensible',
+            "Pas de sujet qui divise ni d'actualité dramatique (accident, deuil, grève) pour vendre ; pas d'humour sur une religion, une origine, un handicap.", 'bloquant'],
+        ['offre-reseau', $o, 'Les offres viennent de TF Buddy',
+            "Une promotion ou un menu ne vient que de TF Buddy ; jamais une remise, un prix barré ou un cadeau inventé ou arrondi.", 'bloquant'],
+        ['offre-mention', $o, 'Promotion avec sa mention',
+            "Une promotion porte la mention du réseau : sa période, ses jours et heures, les boutiques. Une promotion déjà commencée dit « jusqu'au … ».", 'bloquant'],
+        ['offre-prix', $o, 'Prix TTC',
+            "Un prix est TTC, en euros, et dit ce qu'il couvre (la pièce, la part, le kilo).", 'majeur'],
+        ['offre-alcool', $o, 'Alcool et publics protégés',
+            "Pas de mise en avant d'alcool sans la mention du réseau ; aucun contenu qui vise des mineurs.", 'bloquant'],
+        ['offre-image', $o, 'Droit à l\'image',
+            "Une personne reconnaissable (client, enfant, équipe) n'apparaît qu'avec son accord ; jamais une photo de client prise à son insu.", 'bloquant'],
+        ['forme-photo', $f, 'Photo réelle, nette',
+            "Une photo réelle du produit ou de la boutique (webshop, médiathèque de TF Buddy, catalogue) : nette, éclairée. Ni banque d'images, ni image générée qui ne montre pas le vrai produit.", 'majeur'],
+        ['forme-texte-image', $f, 'Texte sur image court',
+            "Le texte sur le visuel reste court : le titre (deux lignes réservées), la pastille, le bandeau, la mention.", 'mineur'],
+        ['forme-liens', $f, 'Ni lien, ni @, ni #',
+            "Ni lien, ni @, ni # dans le texte d'un post écrit par le community manager.", 'majeur'],
+        ['forme-longueur', $f, '700 caractères au plus',
+            "700 caractères au plus ; la première phrase dit l'essentiel (elle est la seule lue avant « Voir plus »).", 'mineur'],
+        ['forme-heures', $f, 'Heures, adresse et dates exactes',
+            "Les heures, l'adresse et les dates citées sont celles de la fiche de la boutique.", 'majeur'],
+    ];
+}
+
+/**
  * La charte de démonstration — [code, famille, libellé, description, gravité].
  *
- * Elle tient lieu de brand book tant que le vrai n'est pas saisi : chaque
- * règle se lit, se désactive et se réécrit dans l'admin. C'est elle qui fait
- * la qualité du contrôle — la version livrée est un point de départ.
+ * Remplacée le 16/12/2026 par `bgCharte` (la charte de communication v1). Elle
+ * reste ici pour reconnaître, une fois, les règles d'une base qui la porte
+ * encore (`bgChartePlan`) : ne plus la changer.
  */
 function bgCharteDemo(): array
 {
@@ -290,12 +449,16 @@ function bgEcartsMecaniques(string $texte, array $medias, ?string $boutique): ar
  * (texte + jusqu'à dix images), puis la décision appliquée ici.
  *
  * @param list<string|array> $images  URL (Facebook ou locale) ou ['data'=>octets,'mime'=>…]
+ * @param bool $mecanique  false : la charte seule, sans les règles mécaniques de `fbcontrole.php`.
+ *   Pour un texte écrit par le community manager (16/12/2026) : ses faits sont vérifiés
+ *   au serveur avant, et les règles mécaniques (marque obligatoire, conditions de
+ *   promotion en mots-clés) le bloqueraient pour ce qu'elles ne savent pas lire.
  */
-function bgControler(string $texte, array $images, ?string $boutique, array $medias = []): array
+function bgControler(string $texte, array $images, ?string $boutique, array $medias = [], bool $mecanique = true): array
 {
     $regles = bgRegles();
     $version = bgCharteVersion($regles);
-    $ecarts = bgEcartsMecaniques($texte, $medias, $boutique);
+    $ecarts = $mecanique ? bgEcartsMecaniques($texte, $medias, $boutique) : [];
     $moteur = 'regles'; $modele = null; $message = null; $score = null; $erreur = null;
 
     if (class_exists('Anthropic') && Anthropic::configured() && $regles !== []) {
