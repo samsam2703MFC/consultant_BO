@@ -9,6 +9,8 @@ namespace SuiviFranchise;
  * Sûre pendant que le CRM tourne encore : elle LIT les tables du CRM (seul endroit du cockpit où c'est permis) et
  * n'écrit que for_sf_*, for_fmt_designations, for_sf_traductions, les réglages « sf.* » et les clés frm d'erp_cles.
  * Idempotente : rien n'est jamais écrasé (réglage, clé, étapes, dossier déjà repris, traduction).
+ * Tant que le suivi n'a JAMAIS été allumé, une reprise rejouée rafraîchit les dossiers depuis le CRM ; une fois allumé
+ * (sf.allume_le), elle n'ajoute que les dossiers manquants (bilan `gardes`).
  */
 
 require_once __DIR__ . '/socle.php';
@@ -38,7 +40,10 @@ function sf_reprise(bool $ecrire): array
 {
     ensureSuiviFranchise();
     $pdo = db();
-    $b = ['ecrit' => $ecrire, 'reglages' => 0, 'cles' => [], 'cles_deja' => [], 'delais_vers_signature' => [], 'maj' => 0, 'etapes' => 0, 'traductions' => 0, 'dossiers' => 0, 'deja' => 0,
+    // Le Suivi déjà allumé une fois (sf.allume_le, posé par sf_activer) : ses dossiers ont pu avancer au cockpit — une reprise
+    // rejouée (après un retour en arrière) ne les écrase plus, elle n'ajoute que les manquants (`gardes` = ceux laissés tels quels).
+    $allumeLe = setting('allume_le');
+    $b = ['ecrit' => $ecrire, 'allume_le' => $allumeLe, 'reglages' => 0, 'cles' => [], 'cles_deja' => [], 'delais_vers_signature' => [], 'maj' => 0, 'gardes' => 0, 'etapes' => 0, 'traductions' => 0, 'dossiers' => 0, 'deja' => 0,
         'homonymes' => [], 'sans_fiche' => [], 'formateurs' => 0, 'erreurs' => []];
     $q = static function (string $sql, array $p = []) use ($pdo): array { $s = $pdo->prepare($sql); $s->execute($p); return $s->fetchAll(\PDO::FETCH_ASSOC); };
 
@@ -163,6 +168,8 @@ function sf_reprise(bool $ecrire): array
             $id = $q('SELECT id FROM for_sf_dossiers WHERE cand_id = ?', [$row[0]])[0]['id'] ?? null;
             if ($id !== null) {
                 $b['deja']++; $b['dossiers']--;
+                // Allumé une fois : le dossier existant est celui du cockpit (étape, dates, cases, statut, désignations) — gardé.
+                if ($allumeLe !== null) { $b['gardes']++; continue; }
                 if ($ecrire && setting('actif') !== '1') {
                     $pdo->prepare('UPDATE for_sf_dossiers SET nom=?, email=?, telephone=?, lang=?, opp_id=?, ville=?, consultant=?, signe_le=?, etape_idx=?,
                                    etape_dates=?, jalons_etat=?, statut=?, motif=? WHERE id=?')->execute([...array_slice($row, 1), $id]);

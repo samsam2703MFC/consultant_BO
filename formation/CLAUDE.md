@@ -89,7 +89,17 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   integration/dossiers/{cand}` et `consultant {nom, email, telephone}` dans `GET integration/guide/{cand}` ; `DELETE
   integration/dossiers/{cand}?nom=<nom>` (l'effacement RGPD du CRM : sans dossier pour ce candidat, les lignes rangées
   sous ce nom sont effacées et la réponse est `{ok, sansDossier: true}`, 409 `homonyme` si un dossier porte ce nom ; sans
-  `?nom=`, 404 comme avant).
+  `?nom=`, 404 comme avant) ; `&rgpd=1` (l'effacement RGPD seulement, `sf_journal_pseudonymiser`) : dans la même
+  transaction, les traces `suivi-franchise` de `ceo_journal_entry` qui portent le nom (ou un ancien nom, traces
+  `dossier_renomme`) deviennent « candidat effacé », et la trace de l'effacement ne porte pas le nom — sans `rgpd`
+  (remise, recommencer), le journal ne change pas ; `PUT integration/dossiers/{cand} {statut: 'arrete'|'ouvert', motif,
+  par}` (« Arrêter » / « Rouvrir » une fiche passée au CRM, `sf_dossier_statut_crm`) : le dossier prend cet état comme par
+  le geste du cockpit (motif, note au fil), SANS rappeler le CRM (pas de boucle) ; déjà dans cet état = `change` faux,
+  arrêter un dossier abouti = 409 `abouti`, arrêt sans motif = 422.
+  · **Premier allumage** (`sf.allume_le`, posé une fois par `sf_activer`) : une reprise rejouée ensuite (après un retour en
+  arrière, même éteinte) n'écrase plus aucun dossier existant (étape, dates, cases, statut, désignations) — elle n'ajoute
+  que les manquants (bilan `gardes`, `allume_le`) ; le mode `etat` de `bascule.php` le dit. Pendant un retour en arrière,
+  les dossiers passés n'avancent pas au CRM (procédure, point 3).
   · **La bascule, côté cockpit** (plan 4, 16/12/2026) : ni bouton ni geste à la main — le workflow « Suivi franchisé —
   bascule (cockpit) » (`.github/workflows/suivi-franchise-bascule.yml`, Run workflow, entrée `mode`) envoie
   `tools/suivi_franchise/bascule.php` au serveur sur stdin et le lance dans le cockpit déployé (`php -- <mode>`, depuis

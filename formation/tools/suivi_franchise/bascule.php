@@ -8,7 +8,8 @@ declare(strict_types=1);
  *   cd /var/www/consulant_bo && php -- <mode> < formation/tools/suivi_franchise/bascule.php
  *
  * Modes (procédure : formation/docs/BASCULE-SUIVI-FRANCHISE.md) :
- *   etat                lecture seule : sf.actif, migration 008, clés des notifications, la dernière reprise (bilan en
+ *   etat                lecture seule : sf.actif, migration 008, le premier allumage (sf.allume_le : après lui, une
+ *                       reprise rejouée n'écrase plus les dossiers existants), clés des notifications, la dernière reprise (bilan en
  *                       nombres), le nombre de dossiers par statut, les passes quotidiennes du cockpit et les rappels
  *                       posés aujourd'hui (par sorte : j7, j1, matin, retard) ;
  *   reprise-simulation  sf_reprise(false) + sf_reprise_fichiers(false) : le bilan, rien n'est écrit ;
@@ -86,6 +87,10 @@ function sfBasculeEtat(): void
     echo "— État —\n";
     echo '  sf.actif : ' . (SuiviFranchise\setting('actif') === '1' ? '1 (allumé)' : (SuiviFranchise\setting('actif') ?? 'absent') . ' (éteint)') . "\n";
     echo '  migration 008 : ' . (SuiviFranchise\sf_migration_faite(true) ? 'faite' : 'PAS FAITE') . "\n";
+    $allume = SuiviFranchise\setting('allume_le');
+    echo '  premier allumage (sf.allume_le) : ' . ($allume !== null
+        ? $allume . ' — une reprise rejouée n’écrase plus les dossiers existants (elle n’ajoute que les manquants)'
+        : 'jamais — une reprise rejouée rafraîchit les dossiers depuis le CRM') . "\n";
     echo '  clés des notifications (sf_vapid_public / sf_vapid_private) : '
         . (erpCle('sf_vapid_public') !== '' && erpCle('sf_vapid_private') !== '' ? 'présentes' : 'ABSENTES (la reprise les recopie du CRM)') . "\n";
     foreach (['reprise_2026_12' => 'reprise', 'reprise_fichiers_2026_12' => 'reprise des fichiers'] as $cle => $nom) {
@@ -128,6 +133,7 @@ if ($mode === 'reprise-simulation' || $mode === 'reprise') {
     }
     echo '— Reprise' . ($ecrire ? '' : ' (simulation : rien n’est écrit)') . " —\n";
     sfBasculeBilan($b);
+    if (($b['allume_le'] ?? null) !== null) { echo '  (déjà allumé le ' . $b['allume_le'] . ' : ' . (int) ($b['gardes'] ?? 0) . " dossier(s) existant(s) gardé(s) tels quels, seuls les manquants sont ajoutés)\n"; }
     echo '— Reprise des fichiers d’étape' . ($ecrire ? '' : ' (simulation)') . " —\n";
     sfBasculeBilan($f);
     $code = ($b['erreurs'] ?? []) === [] && ($f['erreurs'] ?? []) === [] ? 0 : 1;
