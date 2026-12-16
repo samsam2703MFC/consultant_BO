@@ -133,7 +133,7 @@ function sf_dossier_recevoir_verrouille(array $c, int $candId, string $nom): arr
     return ['id' => (int) $d['id'], 'cree' => $cree, 'pin' => (string) $cd['pin'], 'lien' => cdn_lien_direct((string) $cd['pin']), 'countdownId' => (int) $cd['id']];
 }
 
-/** {etape (n°, depuis 1), etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien}, ou null. */
+/** {id (le dossier, pour #dossier?id= du CRM), etape (n°, depuis 1), etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien}, ou null. */
 function sf_dossier_lire(int $candId): ?array
 {
     sf_schemas();
@@ -147,7 +147,7 @@ function sf_dossier_lire(int $candId): ?array
     if ($ouv) {
         $jours = (int) (new \DateTimeImmutable(cdn_auj()))->diff(new \DateTimeImmutable((string) $ouv))->format('%r%a');
     }
-    return ['etape' => $idx + 1, 'etapeNom' => $noms[$idx] ?? '', 'etapeIdx' => $idx, 'total' => count($noms), 'ouverture' => $ouv ?: null,
+    return ['id' => (int) $d['id'], 'etape' => $idx + 1, 'etapeNom' => $noms[$idx] ?? '', 'etapeIdx' => $idx, 'total' => count($noms), 'ouverture' => $ouv ?: null,
         'joursRestants' => $jours, 'statut' => (string) $d['statut'], 'lien' => $cd ? cdn_lien_direct((string) $cd['pin']) : ''];
 }
 

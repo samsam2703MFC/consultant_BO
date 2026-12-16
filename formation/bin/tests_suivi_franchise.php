@@ -697,6 +697,8 @@ $g = sfRouteIntegration('GET', $I . '/42');
 $nEt = (int) Db::row('SELECT COUNT(*) n FROM for_sf_etapes WHERE actif = 1')['n'];
 $v('routes : GET dossier ⇒ étape 0 « Montage financier », total, ouverture', ($g['etapeIdx'] ?? -1) === 0 && ($g['etapeNom'] ?? '') === 'Montage financier' && $g['etape'] === 1
     && $g['total'] === $nEt && $nEt > 0 && $g['ouverture'] === '2027-03-01' && is_int($g['joursRestants']) && $g['statut'] === 'ouvert' && $g['lien'] === $r1['lien'], json_encode($g));
+$v('routes : GET dossier ⇒ son id (celui du passage de relais, pour le lien #dossier?id= du CRM)', is_int($g['id'] ?? null) && $g['id'] === $r1['id']
+    && $g['id'] === (int) Db::row('SELECT id FROM for_sf_dossiers WHERE cand_id = 42')['id'], json_encode($g));
 http_response_code(200); sfRouteIntegration('GET', $I . '/999');
 $v('routes : GET dossier inconnu ⇒ 404', http_response_code() === 404);
 // Les lectures du CRM
