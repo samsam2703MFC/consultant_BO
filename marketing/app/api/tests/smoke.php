@@ -5220,6 +5220,20 @@ check('usage : un écran ouvert part au Cockpit, en POST /ecrans/vue, au jeton d
         && $appelsPassage[0][3] === ['ecran' => 'marketing-dashboard', 'qui' => 'Sam Admin'],
     json_encode([$compte, array_map(static fn (array $a): array => [$a[0], $a[1], $a[3]], $appelsPassage)], JSON_UNESCAPED_UNICODE));
 
+// Une connexion par les identifiants de l'ERP (relecture finale, M-7) : son libellé est un téléphone masqué
+// (« ••• 3456 · réseau »), pas un nom — il ne part pas comme acteur (la même personne serait comptée deux fois, par son
+// nom au ticket et par la fin de son téléphone ici) : le corps n'a pas de `qui`.
+$_COOKIE[\Marketing\Support\Session::COOKIE] = $cookieReseau;
+\Marketing\Support\Identity::resolve([], $_COOKIE);
+$appelsPassage = [];
+$compteErp = call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'dashboard']);
+check('usage : une session ouverte par les identifiants de l\'ERP (téléphone masqué) compte sans acteur (pas de qui)',
+    $compteErp['status'] === 200 && count($appelsPassage) === 1 && str_starts_with((string) \Marketing\Support\Identity::label($_COOKIE), '••• ')
+        && $appelsPassage[0][3] === ['ecran' => 'marketing-dashboard'],
+    json_encode([$compteErp['status'], array_map(static fn (array $a): array => $a[3], $appelsPassage)], JSON_UNESCAPED_UNICODE));
+$_COOKIE[\Marketing\Support\Session::COOKIE] = $cookiePassage;
+\Marketing\Support\Identity::resolve([], $_COOKIE);
+
 $appelsPassage = [];
 $compteOnglet = call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'social-hors']);
 check('usage : un onglet se compte sous son propre nom (marketing-social-hors)',

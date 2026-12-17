@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marketing\Controller;
 
+use Marketing\Service\LoginService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\CockpitClient;
 use Marketing\Support\Identity;
@@ -110,14 +111,17 @@ final class UsageController
 
     /**
      * Le nom du consultant : le libellé de sa session sans ce qui suit « · » (« Sam Admin · réseau » → « Sam Admin »),
-     * comme le cockpit compte le nom de sa session. Vide hors d'une session de l'ERP.
+     * comme le cockpit compte le nom de sa session. Seulement un vrai nom, celui d'une session ouverte par le ticket du
+     * cockpit (relecture finale du 17/12/2026) : une connexion par les identifiants de l'ERP n'a qu'un téléphone masqué
+     * (« ••• 3456 »), qui compterait les personnes par la fin de leur téléphone, et deux fois la même selon son entrée ;
+     * alors vide, et le relais part sans `qui`. Vide aussi hors d'une session de l'ERP.
      */
     private static function qui(): string
     {
         $label = (string) (Identity::label($_COOKIE) ?? '');
         $nom   = trim(explode(' · ', $label, 2)[0]);
 
-        return mb_substr($nom, 0, 80);
+        return LoginService::labelEstUnNom($nom) ? mb_substr($nom, 0, 80) : '';
     }
 
     /** @param array<string, mixed> $corps */

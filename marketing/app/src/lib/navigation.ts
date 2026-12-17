@@ -119,7 +119,7 @@ const ICONS: Partial<Record<Route, string>> = {
   promotions: 'offres',
   catalogues: 'livre',
   instore: 'ecran',
-  'social-cal': 'cal',
+  'social-cal': 'calEd',
   'social-post': 'creer',
   'social-repost': 'boucle',
   'social-grid': 'grille',
