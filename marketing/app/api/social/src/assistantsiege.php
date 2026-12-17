@@ -17,13 +17,19 @@ declare(strict_types=1);
  *   - chaque post devient, à la programmation, un post de modèle sur les Pages des magasins (`socTroopDepuisModele`) : le
  *     texte du modèle dans la langue de chaque Page, un visuel par prix et par langue ; programmé au jour et à l'heure
  *     (`socTroopProgrammer`). L'aperçu d'un magasin est le même chemin, à l'essai (rien n'est créé).
+ *   - le VISUEL passe par le studio du siège (17/12/2026, maquette docs/maquettes/trooper-siege-studio ; Sam : « le niveau
+ *     visuel est 10 fois plus bas que celui du community manager du shop », « fais le passer par le studio », « pour avoir
+ *     une voie unique à développer ») : le serveur rend les réglages de chaque magasin (`socVisReglages`), l'écran les
+ *     dessine avec `StudioVisuel` (celui de « Moi-même ») et envoie à la programmation l'image de chaque magasin.
  *
  *   GET  /siege/assistant                  humeur, portrait, phrase, budget, les magasins (langues, Page), le calendrier
  *   POST /siege/assistant/propositions     {genre: proposer, jours, idee, magasins} | {genre: message, message, propositions,
  *                                          magasins} | {genre: autre, jour, propositions, magasins} → sa phrase, ses
  *                                          propositions, et pour chacune les magasins qui peuvent la publier
- *   POST /siege/assistant/apercu           {proposition, magasin} → le post de ce magasin : son texte, son visuel
- *   POST /siege/assistant/posts            {propositions: [{…, magasins}], reseaux: {fb, ig}} → un post par proposition, programmé
+ *   POST /siege/assistant/apercu           {proposition, magasins} → le post de chaque magasin : son texte, les réglages de
+ *                                          son visuel pour le studio (ou l'image d'un modèle figé)
+ *   POST /siege/assistant/posts            {propositions: [{…, magasins, visuels: [{magasins, image}]}], reseaux: {fb, ig}}
+ *                                          → un post par proposition, programmé, avec l'image du studio de chaque magasin
  *
  * Instagram (17/12/2026, Sam : « ajouter Instagram aux posts du siège », maquette docs/maquettes/trooper-siege-instagram) :
  * le post Instagram d'un magasin part sur le compte relié à sa Page, avec son visuel et son texte ; un magasin sans compte
@@ -287,14 +293,37 @@ function socCmSiegeCorps(array $p, array $pages): array
     return $b;
 }
 
-/** Le post d'un magasin pour une proposition, tel que sa Page le publiera : rien n'est créé. */
+/**
+ * Le post de chaque magasin pour une proposition, tel que sa Page le publiera : son texte, et les réglages de son visuel
+ * que le studio de l'écran dessine (un modèle figé rend son image). Rien n'est créé. Seuls les magasins qui peuvent la
+ * publier sont lus.
+ */
 function socCmSiegeApercu(array $b): array
 {
     $p = is_array($b['proposition'] ?? null) ? $b['proposition'] : throw new HttpError(422, 'proposition attendue');
-    $id = (string) ($b['magasin'] ?? '');
-    [, $r] = socTroopDepuisModele(socCmSiegeCorps($p, [$id]) + ['essai' => true]);
-    $page = $r['pages'][0] ?? throw new HttpError(422, 'Aperçu impossible pour ce magasin.');
-    return ['magasin' => $id, 'titre' => (string) ($r['titre'] ?? ''), 'message' => (string) $page['message'], 'image' => (string) $page['image'], 'langues' => $page['langues']];
+    $ids = socCmSiegeChoisis($b['magasins'] ?? []);
+    $ok = array_column(array_filter(socCmSiegeMagasinsDe($p, $ids), static fn ($m) => $m['ok']), 'id');
+    if (!$ok) { throw new HttpError(422, 'Aucun des magasins choisis ne peut publier ce post.'); }
+    [, $r] = socTroopDepuisModele(socCmSiegeCorps($p, $ok) + ['essai' => true], []);
+    $pages = [];
+    foreach ((array) $r['pages'] as $page) {
+        $pages[] = ['magasin' => (string) $page['id'], 'message' => (string) $page['message'], 'langues' => $page['langues'],
+            'reglages' => $page['reglages'] ?? null, 'image' => (string) $page['image']];
+    }
+    return ['titre' => (string) ($r['titre'] ?? ''), 'pages' => $pages];
+}
+
+/** Les images du studio d'une proposition, `[{magasins, image}]` → [magasin => image] (relues par `socTroopImageStudio`). */
+function socCmSiegeVisuels(mixed $v): array
+{
+    $out = [];
+    foreach (is_array($v) ? $v : [] as $g) {
+        if (!is_array($g) || !is_string($g['image'] ?? null)) { continue; }
+        foreach ((array) ($g['magasins'] ?? []) as $id) {
+            if (is_scalar($id)) { $out[(string) $id] = $g['image']; }
+        }
+    }
+    return $out;
 }
 
 /**
@@ -319,7 +348,7 @@ function socCmSiegeProgrammer(array $b): array
             $ch = socCmSiegeCanaux($ok, $reseaux);
             if (!$ch) { throw new HttpError(422, 'Aucun des magasins choisis n’a de compte Instagram relié.'); }
             $ok = array_map('strval', array_keys($ch));
-            [, $cree] = socTroopDepuisModele(socCmSiegeCorps($p, $ok));
+            [, $cree] = socTroopDepuisModele(socCmSiegeCorps($p, $ok), socCmSiegeVisuels($p['visuels'] ?? null));
             $id = (string) $cree['post']['id'];
             // Le brouillon de Troop est en Facebook seul : il prend les canaux de chaque magasin avant d'être programmé.
             $brouillon = socTroopPost($id);

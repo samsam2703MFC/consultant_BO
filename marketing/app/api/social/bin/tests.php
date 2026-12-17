@@ -5713,12 +5713,24 @@ $siRep = [200, ['humeur' => $siHumeur, 'phrase' => 'Autre chose.', 'budget' => $
 check('siège : « Autre idée » pour un jour, comme chez le franchisé', $code === 200 && count($sp3['propositions']) === 1 && $sp3['propositions'][0]['heure'] === '17:30'
     && ($siAppels[1]['demande']['jour'] ?? '') === $siJ2, json_encode($sp3));
 $nPostsSi = count(socItems('posts')); $nMetaSi = count($appels);
-[$code, $ap] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasin' => '4']);
-[$code2, $ap2] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasin' => '5']);
-check('siège : l’aperçu d’un magasin — le texte du modèle dans la langue de sa Page et à son prix, son visuel ; rien n’est créé',
-    $code === 200 && str_contains((string) $ap['message'], 'Krokante brioche: 4,20 € bij L’Atelier By Halle') && str_starts_with((string) $ap['image'], 'data:image/jpeg;base64,')
-    && $code2 === 200 && str_contains((string) $ap2['message'], 'Brioche croustillante : 4,50 € chez L’Atelier By Wavre') && $ap['image'] !== $ap2['image']
-    && count(socItems('posts')) === $nPostsSi && count($appels) === $nMetaSi, json_encode([$code, $ap['message'] ?? $ap, $code2, $ap2['message'] ?? $ap2]));
+// Le visuel passe par le studio de l'écran (17/12/2026, maquette docs/maquettes/trooper-siege-studio) : l'aperçu rend les
+// réglages de chaque magasin, la programmation reçoit l'image de chacun.
+[$code, $apS] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4', '5']]);
+$ap = array_column($apS['pages'] ?? [], null, 'magasin');
+[$code2, $apX] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp2, 'magasins' => ['5']]);
+check('siège : l’aperçu de chaque magasin — le texte du modèle dans la langue de sa Page et à son prix, les réglages de son visuel pour le studio (pas d’image du serveur) ; rien n’est créé',
+    $code === 200 && str_contains((string) ($ap['4']['message'] ?? ''), 'Krokante brioche: 4,20 € bij L’Atelier By Halle') && ($ap['4']['image'] ?? null) === ''
+    && ($ap['4']['reglages']['price'] ?? '') === '4,20' && ($ap['4']['reglages']['unit'] ?? '') === 'Per stuk' && ($ap['4']['reglages']['style'] ?? '') !== ''
+    && str_contains((string) ($ap['5']['message'] ?? ''), 'Brioche croustillante : 4,50 € chez L’Atelier By Wavre') && ($ap['5']['reglages']['price'] ?? '') === '4,50'
+    && ($ap['5']['reglages']['unit'] ?? '') === 'La pièce' && ($ap['4']['reglages']['photos'][0]['src'] ?? '') !== ''
+    && $code2 === 422 && count(socItems('posts')) === $nPostsSi && count($appels) === $nMetaSi, json_encode([$code, $apS, $code2, $apX]));
+$siImg = static fn (string $q) => 'data:image/jpeg;base64,' . base64_encode("\xFF\xD8\xFF\xE0studio-$q");
+$siV = [['magasins' => ['4'], 'image' => $siImg('halle')], ['magasins' => ['5'], 'image' => $siImg('wavre')]];
+[$code, $x] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1, array_replace($sp1, ['jour' => $siJ2, 'visuels' => [['magasins' => ['4', '5'], 'image' => 'data:image/jpeg;base64,' . base64_encode('pas une image')]]])]]);
+check('siège : programmer sans l’image du studio d’un magasin, ou avec une image illisible — refusé, dit ; aucun rendu du serveur à la place',
+    $code === 201 && ($x['programmes'] ?? 1) === 0 && str_contains((string) ($x['posts'][0]['erreur'] ?? ''), 'visuel de') && str_contains((string) ($x['posts'][0]['erreur'] ?? ''), 'manque')
+    && str_contains((string) ($x['posts'][1]['erreur'] ?? ''), 'illisible') && count(socItems('posts')) === $nPostsSi, json_encode([$code, $x]));
+$sp1['visuels'] = $siV; $sp2['visuels'] = $siV;
 [$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1, array_replace($sp2, ['magasins' => ['4', '5']]),
     ['jour' => date('Y-m-d'), 'heure' => '20:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'magasins' => ['4']]]]);
 $prP = array_values(array_filter($pr['posts'] ?? [], static fn ($x) => $x['id'] !== null));
@@ -5727,6 +5739,9 @@ check('siège : « Programmer » — un post de modèle par proposition sur les 
     $code === 201 && ($pr['programmes'] ?? 0) === 2 && ($pr['publications'] ?? 0) === 3 && ($prA['status'] ?? '') === 'Programmé' && ($prA['date'] ?? '') === $siJ1 && ($prA['time'] ?? '') === '07:30'
     && ($prA['shops'] ?? null) === ['4', '5'] && ($prA['template'] ?? '') === 'fp-produit' && ($prB['shops'] ?? null) === ['4'] && ($prB['time'] ?? '') === '11:00'
     && str_starts_with((string) ($prA['id'] ?? ''), 'troop-') && str_contains((string) ($pr['posts'][2]['erreur'] ?? ''), 'pas ouvert'), json_encode($pr));
+check('siège : chaque magasin publie l’image que le studio a dessinée pour lui (Halle la sienne, Wavre la sienne)',
+    ($prA['parBoutique']['4']['img'] ?? '') === $siImg('halle') && ($prA['parBoutique']['5']['img'] ?? '') === $siImg('wavre')
+    && ($prB['img'] ?? '') === $siImg('halle'), json_encode([array_map(static fn ($x) => substr((string) ($x['img'] ?? ''), 0, 60), (array) ($prA['parBoutique'] ?? [])), substr((string) ($prB['img'] ?? ''), 0, 60)]));
 check('siège : rien n’est publié chez Meta en programmant ; les posts sont en file à leur heure', count($appels) === $nMetaSi
     && count(Db::rows('SELECT 1 FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])) === 2, json_encode(Db::rows('SELECT shop_id, canal, statut FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])));
 foreach ($prP as $x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); }

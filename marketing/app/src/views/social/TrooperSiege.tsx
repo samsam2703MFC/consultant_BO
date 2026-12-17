@@ -3,7 +3,11 @@ import '../franchise/publier.css'
 import './trooper-siege.css'
 import { addDays, dLabel } from '../../lib/social/format'
 import { apercuSiege, demanderSiege, ecouteSiege, lireTrooperSiege, programmerSiege, voixSiege } from '../../lib/social/api-trooper-siege'
-import type { ApercuSiege, EtatSiege, PostProgramme, PropositionSiege, ReponseSiege, Reseaux } from '../../lib/social/api-trooper-siege'
+import type { EtatSiege, PageSiege, PostProgramme, PropositionSiege, ReponseSiege, Reseaux, VisuelStudio } from '../../lib/social/api-trooper-siege'
+import StudioVisuel from './StudioVisuel'
+import type { ControleStudio, StudioApi } from './StudioVisuel'
+import type { PhotoVisuel } from './studio-ds'
+import { cleVisuel, controleSiege, photosSiege } from './trooper-siege-studio'
 
 /**
  * Trooper dans « Créer un post » du siège (17/12/2026, maquette docs/maquettes/trooper-siege-tous-magasins) : la structure
@@ -11,6 +15,10 @@ import type { ApercuSiege, EtatSiege, PostProgramme, PropositionSiege, ReponseSi
  * les magasins (tous par défaut), le nombre de posts et les jours ; Trooper propose un post par jour ; chaque magasin le
  * reçoit dans la langue de sa Page, à son prix et avec son visuel (aperçu magasin par magasin). « Programmer » crée un
  * post par proposition sur les Pages des magasins, au calendrier du siège : ni quota ni validation.
+ *
+ * Le visuel passe par le studio du siège (17/12/2026, maquette docs/maquettes/trooper-siege-studio) : le serveur rend les
+ * réglages de chaque magasin, la carte les dessine avec `StudioVisuel` (celui de « Moi-même »), et « Programmer » exporte
+ * une image par groupe de magasins aux mêmes réglages (langue, prix), envoyée avec la proposition.
  */
 
 export type PhaseSiege = 'questions' | 'propositions' | 'programmes'
@@ -32,9 +40,15 @@ const lundi = (j: string) => {
   return addDays(j, -((d.getDay() + 6) % 7))
 }
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
-/** La clé d'un aperçu : ce qui change le post d'un magasin. */
-const cleApercu = (p: PropositionSiege, magasin: string) => [p.modele, p.produit, p.phrase, p.du, p.au, magasin].join('|')
 const okDe = (p: PropositionSiege) => p.magasins.filter((m) => m.ok)
+/** La clé d'un aperçu : ce qui change les posts des magasins. */
+const cleApercu = (p: PropositionSiege) =>
+  [p.modele, p.produit, p.phrase, p.du, p.au, p.remise, p.offre, p.prixPromo, okDe(p).map((m) => m.id).join(',')].join('|')
+/** Les posts des magasins d'une proposition : texte et réglages de chacun, la photo préparée pour le studio. */
+interface Apercu {
+  pages: Record<string, PageSiege>
+  photos: PhotoVisuel[]
+}
 /** « Halle », « Halle et Corbais », « Halle, Corbais et Wavre ». */
 const listeNoms = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : (l[0] ?? ''))
 
@@ -57,7 +71,11 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
   // Instagram (17/12/2026, maquette docs/maquettes/trooper-siege-instagram) : sur le compte de chaque magasin.
   const [reseaux, setReseaux] = useState<Reseaux>({ fb: true, ig: true })
   const [cartes, setCartes] = useState<Carte[]>([])
-  const [apercus, setApercus] = useState<Record<string, ApercuSiege | { erreur: string } | null>>({})
+  const [apercus, setApercus] = useState<Record<string, Apercu | { erreur: string } | null>>({})
+  // L'atelier : un studio hors de l'écran, qui exporte l'image de chaque groupe de magasins à la programmation.
+  const [atelier, setAtelier] = useState<ControleStudio | null>(null)
+  const atelierApi = useRef<StudioApi | null>(null)
+  const atelierPret = useRef<(() => void) | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [erreur, setErreur] = useState('')
   const [dire, setDire] = useState('')
@@ -79,18 +97,29 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
   }, [])
   useEffect(() => onPropositions(cartes.length), [cartes.length])
 
-  // Les aperçus des magasins regardés, lus à la demande (un visuel par magasin, rien n'est créé).
-  const manquants = cartes.filter((c) => c.vu && apercus[cleApercu(c.prop, c.vu)] === undefined)
+  // Les aperçus d'une proposition, lus une fois pour tous ses magasins (rien n'est créé) ; la photo préparée pour le studio.
+  const manquants = cartes.filter((c) => c.vu && apercus[cleApercu(c.prop)] === undefined)
   useEffect(() => {
     for (const c of manquants) {
-      const k = cleApercu(c.prop, c.vu)
+      const k = cleApercu(c.prop)
       setApercus((a) => ({ ...a, [k]: null }))
-      apercuSiege(c.prop, c.vu)
-        .then((x) => setApercus((a) => ({ ...a, [k]: x })))
+      apercuSiege(
+        c.prop,
+        okDe(c.prop).map((m) => m.id),
+      )
+        .then(async (x) => {
+          const photos = await photosSiege(x.pages.find((pg) => pg.reglages)?.reglages ?? null)
+          setApercus((a) => ({ ...a, [k]: { pages: Object.fromEntries(x.pages.map((pg) => [pg.magasin, pg])), photos } }))
+        })
         .catch((e) => setApercus((a) => ({ ...a, [k]: { erreur: message(e) } })))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manquants.map((c) => cleApercu(c.prop, c.vu)).join('/')])
+  }, [manquants.map((c) => cleApercu(c.prop)).join('/')])
+  useEffect(() => {
+    if (!atelier) return
+    atelierPret.current?.()
+    atelierPret.current = null
+  }, [atelier])
 
   if (lecture) return <p className="muted">Trooper arrive…</p>
   const magasins = cm?.magasins ?? []
@@ -137,16 +166,60 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
   }
   const changer = (jour: string, patch: Partial<PropositionSiege>) => setCartes((cs) => cs.map((c) => (c.prop.jour === jour ? { ...c, prop: { ...c.prop, ...patch } } : c)))
 
+  /** L'image d'un visuel, exportée par l'atelier (le studio hors de l'écran). */
+  async function exporter(control: ControleStudio): Promise<string> {
+    await new Promise<void>((ok) => {
+      atelierPret.current = ok
+      setAtelier(control)
+    })
+    // Le temps que le studio pose ses polices et sa photo (comme « Moi-même », PostView).
+    await new Promise((r) => setTimeout(r, 250))
+    if (!atelierApi.current) throw new Error('le studio n’est pas prêt')
+    try {
+      return await atelierApi.current.toImage({ jpeg: true, pixelRatio: 1, quality: 0.9 })
+    } catch (e) {
+      // La bibliothèque d'export rejette avec l'événement d'une image qui ne se charge pas.
+      if (e instanceof Event) throw new Error('une image du visuel n’a pas pu être lue')
+      throw e
+    }
+  }
+  /** Les images d'une proposition : une par groupe de magasins aux mêmes réglages (langue, prix). Null : un modèle figé. */
+  async function visuelsDe(p: PropositionSiege): Promise<VisuelStudio[] | null> {
+    const ap = apercus[cleApercu(p)]
+    if (!ap) throw new Error('Les visuels se dessinent encore : un instant, puis « Programmer ».')
+    if ('erreur' in ap) throw new Error(ap.erreur)
+    const groupes = new Map<string, { magasins: string[]; reglages: Record<string, unknown> }>()
+    for (const m of okDe(p)) {
+      const r = ap.pages[m.id]?.reglages
+      if (!r) return null
+      const k = cleVisuel(r)
+      const g = groupes.get(k) ?? { magasins: [], reglages: r }
+      g.magasins.push(m.id)
+      groupes.set(k, g)
+    }
+    const out: VisuelStudio[] = []
+    for (const g of groupes.values()) out.push({ magasins: g.magasins, image: await exporter(controleSiege(g.reglages, ap.photos)) })
+    return out
+  }
+
   async function programmer() {
     setEdite(null)
     setBusy('programmer')
     setErreur('')
     try {
       const restantes = cartes.filter((c) => !c.fait?.id)
-      const r = await programmerSiege(
-        restantes.map((c) => ({ ...c.prop, magasins: okDe(c.prop) })),
-        { fb: reseaux.fb, ig },
-      )
+      const corps: PropositionSiege[] = []
+      try {
+        for (const c of restantes) {
+          const visuels = await visuelsDe(c.prop)
+          corps.push({ ...c.prop, magasins: okDe(c.prop), ...(visuels ? { visuels } : {}) })
+        }
+      } catch (e) {
+        throw new Error(`Les visuels n’ont pas pu être dessinés (${message(e)}). Rien n’est programmé : réessayez.`)
+      } finally {
+        setAtelier(null)
+      }
+      const r = await programmerSiege(corps, { fb: reseaux.fb, ig })
       const parJour = Object.fromEntries(r.posts.map((x) => [x.jour, x]))
       const suite = cartes.map((c) => (parJour[c.prop.jour] ? { ...c, fait: parJour[c.prop.jour] } : c))
       setCartes(suite)
@@ -442,7 +515,8 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
         {cartes.map((c) => {
           const p = c.prop
           const j = p.jour
-          const ap = c.vu ? apercus[cleApercu(p, c.vu)] : undefined
+          const ap = c.vu ? apercus[cleApercu(p)] : undefined
+          const page = ap && !('erreur' in ap) ? ap.pages[c.vu] : undefined
           const enEdition = edite === j && !c.fait?.id
           const autre = busy === `autre:${j}`
           const vuNom = p.magasins.find((m) => m.id === c.vu)
@@ -490,18 +564,24 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
               </div>
               {!c.vu ? (
                 <span className="fcm__ko">Aucun des magasins choisis ne peut publier ce post.</span>
-              ) : ap === null || ap === undefined ? (
-                <div className="tsg__visuel is-attente">Son visuel se dessine…</div>
-              ) : 'erreur' in ap ? (
+              ) : ap && 'erreur' in ap ? (
                 <span className="fcm__ko">{ap.erreur}</span>
+              ) : !ap || !page ? (
+                <div className="tsg__visuel is-attente">Son visuel se dessine…</div>
               ) : (
                 <>
-                  <img className="tsg__visuel" src={ap.image} alt={`Le visuel de ${vuNom?.nom ?? ''}`} />
+                  {page.reglages ? (
+                    <div className="tsg__studio" aria-label={`Le visuel de ${vuNom?.nom ?? ''}`}>
+                      <StudioVisuel control={controleSiege(page.reglages, ap.photos)} />
+                    </div>
+                  ) : (
+                    <img className="tsg__visuel" src={page.image} alt={`Le visuel de ${vuNom?.nom ?? ''}`} />
+                  )}
                   <p className={`fcm__texte${enEdition ? ' is-entier' : ''}`}>
                     <b>
                       {vuNom?.nom} · {vuNom?.langue.toUpperCase()}
                     </b>{' '}
-                    — {ap.message}
+                    — {page.message}
                   </p>
                   {ig && vuNom ? (
                     <span className="muted fpub__petit">
@@ -617,6 +697,11 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
         {phase === 'questions' ? questions : propositions}
       </div>
       {panneau}
+      {atelier ? (
+        <div className="tsg__atelier" aria-hidden="true">
+          <StudioVisuel control={atelier} onApi={(x) => (atelierApi.current = x)} />
+        </div>
+      ) : null}
     </div>
   )
 }

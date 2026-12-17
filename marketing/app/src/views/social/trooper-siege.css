@@ -23,5 +23,8 @@
 .tsg__magasin.is-on { border-color: var(--ink); color: var(--ink); }
 .tsg__magasin.is-ko { color: rgba(34, 34, 34, 0.35); text-decoration: line-through; cursor: not-allowed; }
 .tsg__visuel { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--chip); }
+.tsg__studio { width: 100%; border-radius: 8px; overflow: hidden; background: var(--chip); }
+/* Le studio qui exporte les images à la programmation : hors de l'écran, à une taille fixe. */
+.tsg__atelier { position: fixed; left: -10000px; top: 0; width: 540px; pointer-events: none; }
 .tsg__visuel.is-attente { display: flex; align-items: center; justify-content: center; font-size: 12.5px; color: var(--muted); }
 .tsg__fait { font-size: 12.5px; color: var(--green); }
