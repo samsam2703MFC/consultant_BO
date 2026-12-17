@@ -81,6 +81,15 @@ essai('le rendu passe par Rail.html et pose le bouton Menu', () => {
   vrai(/Rail\.boutonMenu\(\)/.test(tpl), 'Rail.boutonMenu absent de templates.js');
   vrai(/<kbd class="rail__kbd">Ctrl K<\/kbd>/.test(tpl), 'indice Ctrl K absent');
 });
+essai('« Paramètres de l’assistant » joignable depuis l’Assistant de la marque', () => {
+  const t = bloc(tpl, 'function tplAssistantMarque(c, x){');
+  vrai(/x\.A\(c\.asm\.parametres\)/.test(t) && /Paramètres de l’assistant/.test(t), 'lien absent de tplAssistantMarque');
+  vrai(/parametres: \(\) => this\.setState\(\{ screen: 'assistantParametres'/.test(app), 'le lien n’ouvre pas assistantParametres');
+});
+essai('la recherche trouve encore « Paramètres de l’assistant »', () => {
+  const r = app.slice(app.indexOf('  valsRecherche('), app.indexOf("    ajoute('Écrans', coupe(ecrans));"));
+  vrai(/\[\['assistantParametres', /.test(r), 'assistantParametres absent de la recherche');
+});
 essai('le cockpit déclare son rail', () => vrai(/Rail\.declarer\('pilotage'/.test(app), "Rail.declarer('pilotage', …) absent"));
 essai('index.html charge rail.css et rail.js avant portails.js', () => {
   const css = index.indexOf('assets/css/rail.css'), js = index.indexOf('assets/js/rail.js'), p = index.indexOf('assets/js/portails.js');

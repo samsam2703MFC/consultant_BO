@@ -8141,7 +8141,8 @@ function tplAudits(c, x){
  * toujours au même endroit : la fusion du rendu le garde, et la conversation ne se recharge pas. */
 function tplAssistantMarque(c, x){
   const { esc } = x;
-  return `<div data-screen="assistantMarque"><iframe data-asm src="${esc(c.asm.src)}" title="Troop, l’assistant de la marque" allow="microphone; autoplay" style="width:100%;height:calc(100vh - 110px);border:1px solid var(--color-border-tertiary);border-radius:12px;background:var(--color-surface);display:block"></iframe></div>`;
+  // Le lien vers les Paramètres (sortis du rail le 17/12/2026) : toujours là, avant le cadre, qui garde sa place.
+  return `<div data-screen="assistantMarque"><div style="display:flex;justify-content:flex-end;margin:-8px 0 6px"><button ${x.A(c.asm.parametres)} class="linklike">Paramètres de l’assistant ›</button></div><iframe data-asm src="${esc(c.asm.src)}" title="Troop, l’assistant de la marque" allow="microphone; autoplay" style="width:100%;height:calc(100vh - 140px);border:1px solid var(--color-border-tertiary);border-radius:12px;background:var(--color-surface);display:block"></iframe></div>`;
 }
 /** Assistant IA › Paramètres (09/12/2026) : les sections du back office de Troop en onglets. Chaque cadre a sa boîte
  * fixe : un cadre qui apparaît (« Moteur et clés », au premier clic) ne déplace pas l'autre, qui ne se recharge pas. */

@@ -7953,6 +7953,12 @@ class App {
       const aide = titles[id][1] || '';
       if (trouve(colle(titles[id][0], g[0], c[1], aide))) { ecrans.push({ titre: titles[id][0], detail: g[0] + ' · ' + c[1], aller: goTo(id) }); }
     }))));
+    // Les écrans sortis du rail mais gardés (17/12/2026) : trouvables par leur nom, sous l'entrée qui y mène.
+    [['assistantParametres', 'Outils magasin · Assistant de la marque']].forEach(([id, section]) => {
+      if (vus.has(id) || !(titles || {})[id]) { return; }
+      vus.add(id);
+      if (trouve(colle(titles[id][0], section, titles[id][1] || ''))) { ecrans.push({ titre: titles[id][0], detail: section, aller: goTo(id) }); }
+    });
     ajoute('Écrans', coupe(ecrans));
 
     // 2. Références du catalogue produit.
@@ -9185,7 +9191,9 @@ class App {
   }
   /** Assistant de la marque : la page de Troop en mode cadre, toute la hauteur de l'écran sous la barre. */
   valsAssistantMarque(common){
-    common.asm = { src: this.troAdresse('?cadre=cockpit').src };
+    // « Paramètres de l'assistant » a quitté le rail (17/12/2026, rail commun) : un lien discret d'ici y mène.
+    common.asm = { src: this.troAdresse('?cadre=cockpit').src,
+      parametres: () => this.setState({ screen: 'assistantParametres', hmHover: null, railOuvert: false }) };
     common.large = true;
   }
   /**
