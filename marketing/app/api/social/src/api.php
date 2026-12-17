@@ -332,13 +332,6 @@ function socRoute(string $method, string $path): array
     }
     if ($method === 'POST' && $path === '/media/detourer') { return [200, socDetourer(body())]; }
     if ($method === 'GET' && $path === '/media/webshop') { return [200, socMediaWebshop((string) ($_GET['u'] ?? ''))]; }
-    // La photo du webshop détourée, la même que celle des boutiques (src/detourage.php, un crédit par photo pour tout le
-    // réseau) : Trooper du siège la pose dans le studio. 409 sans clé remove.bg : l'écran garde la photo avec son fond.
-    if ($method === 'GET' && $path === '/media/webshop/detouree') {
-        $d = socDetoureeWebshop((string) ($_GET['u'] ?? ''), (string) (socUser() ?: 'Siège'));
-        if ($d === null) { throw new HttpError(409, 'détourage non configuré'); }
-        return [200, $d];
-    }
     // Supprimer un post : du module (et, avec meta, de Facebook / Instagram), ou une publication lue chez Meta.
     if ($method === 'POST' && $path === '/posts/supprimer') {
         $b = body();

@@ -288,14 +288,8 @@ function socTroopNombre(mixed $x): ?float
 /**
  * Un brouillon (ou, avec essai, son seul aperçu) depuis un modèle de « Créer un post ». Toutes les erreurs sont dites
  * ensemble (422), dans les noms des champs de la route. Rend [code, corps].
- *
- * `$studio` (Trooper du siège, 17/12/2026, maquette docs/maquettes/trooper-siege-studio ; Sam : « fais le passer par le
- * studio », « pour avoir une voie unique à développer ») : le visuel n'est plus dessiné ici mais par le studio du siège,
- * dans l'écran. Avec essai, chaque Page rend ses `reglages` (ceux de `socVisReglages`) au lieu d'une image ; sans essai,
- * `$studio` donne l'image exportée de chaque magasin (data: JPEG ou PNG) et un magasin sans la sienne est refusé (jamais
- * de repli silencieux sur l'ancien rendu). Null : le rendu du serveur, comme pour Troop par /integration/posts.
  */
-function socTroopDepuisModele(array $b, ?array $studio = null): array
+function socTroopDepuisModele(array $b): array
 {
     $r = sfRegles();
     $voulu = trim((string) $b['modele']);
@@ -406,12 +400,10 @@ function socTroopDepuisModele(array $b, ?array $studio = null): array
     if (!$fixe) {
         $sienne = $pv !== '' && !in_array($pv, ['webshop', 'illustration'], true);
         if ($mode === 'upload' && !$sienne) { $err[] = 'photo : ce modèle demande une vraie photo (adresse https ou image data:).'; }
-        // Le studio lit la photo lui-même (dans l'écran) : rien à télécharger ici.
-        $lire = static fn (string $u): mixed => $studio === null ? socVisImage($u) : null;
         try {
-            if ($sienne) { $photo = ['src' => $pv, 'cut' => false, 'img' => $lire($pv)]; }
-            elseif ($p1 !== null && $pv !== 'illustration' && !empty($p1['photo'])) { $photo = ['src' => (string) $p1['photo'], 'cut' => false, 'img' => $lire((string) $p1['photo'])]; }
-            elseif ($p1 !== null && (string) ($p1['img'] ?? '') !== '') { $photo = ['src' => (string) $p1['img'], 'cut' => true, 'img' => $lire((string) $p1['img'])]; }
+            if ($sienne) { $photo = ['src' => $pv, 'cut' => false, 'img' => socVisImage($pv)]; }
+            elseif ($p1 !== null && $pv !== 'illustration' && !empty($p1['photo'])) { $photo = ['src' => (string) $p1['photo'], 'cut' => false, 'img' => socVisImage((string) $p1['photo'])]; }
+            elseif ($p1 !== null && (string) ($p1['img'] ?? '') !== '') { $photo = ['src' => (string) $p1['img'], 'cut' => true, 'img' => socVisImage((string) $p1['img'])]; }
             elseif ($pv === 'illustration') { $err[] = 'photo : pas d’illustration sans produit.'; }
         } catch (HttpError $e) { $err[] = $e->getMessage() . '.'; }
     }
@@ -440,7 +432,6 @@ function socTroopDepuisModele(array $b, ?array $studio = null): array
 
     // Le visuel : figé (modèle fait d'un post du réseau), sinon dessiné ici, une fois par visuel différent (prix, langue).
     $parShop = [];
-    $reglages = [];
     if ($fixe) {
         $medias = [];
         foreach ((array) ($tpl['visual']['media'] ?? []) as $m) {
@@ -460,21 +451,11 @@ function socTroopDepuisModele(array $b, ?array $studio = null): array
             $v = socVisReglages($tpl, $champs, $L, $photo ? ['src' => $photo['src'], 'cut' => $photo['cut']] : null, $format);
             // Les variables de la boutique ({ville}…) dans le titre du visuel, comme dans le texte publié.
             $v['title'] = socFill((string) $v['title'], $s, null, $L);
-            $nom = 'Visuel du modèle « ' . $tpl['name'] . ' »' . ($p ? ' · ' . $p['price'] . ' €' : '') . ($L === 'nl' ? ' · NL' : '');
-            if ($studio !== null) {
-                $reglages[$id] = $v;
-                if (!empty($b['essai'])) { continue; }
-                $parShop[$id] = [['src' => socTroopImageStudio($studio[$id] ?? null, (string) $s['name']), 'kind' => 'img', 'name' => $nom]];
-                continue;
-            }
             $cle = md5((string) json_encode($v));
-            $rendus[$cle] ??= ['img' => socVisModele($v, $photo['img'] ?? null), 'nom' => $nom];
+            $rendus[$cle] ??= ['img' => socVisModele($v, $photo['img'] ?? null), 'nom' => 'Visuel du modèle « ' . $tpl['name'] . ' »'
+                . ($p ? ' · ' . $p['price'] . ' €' : '') . ($L === 'nl' ? ' · NL' : '')];
             $parShop[$id] = [['src' => $rendus[$cle]['img'], 'kind' => 'img', 'name' => $rendus[$cle]['nom']]];
         }
-    }
-    // L'aperçu du studio : les réglages de chaque Page, sans image (le studio de l'écran les dessine).
-    if ($studio !== null && !empty($b['essai']) && !$fixe) {
-        foreach (array_keys($shops) as $id) { $parShop[$id] = [['src' => '', 'kind' => 'img', 'name' => '']]; }
     }
     $premier = $parShop[array_key_first($parShop)];
     $differents = count(array_unique(array_map(static fn ($m) => (string) $m[0]['src'], $parShop))) > 1;
@@ -498,8 +479,7 @@ function socTroopDepuisModele(array $b, ?array $studio = null): array
         $pages = [];
         foreach ($shops as $id => $s) {
             $pages[] = ['id' => (string) $id, 'nom' => (string) $s['name'], 'langues' => array_values((array) (($s['langs'] ?? null) ?: ['fr'])),
-                'message' => socMessage($post, $s, 'fb'), 'image' => (string) $parShop[$id][0]['src']]
-                + (isset($reglages[$id]) ? ['reglages' => $reglages[$id]] : []);
+                'message' => socMessage($post, $s, 'fb'), 'image' => (string) $parShop[$id][0]['src']];
         }
         return [200, ['essai' => true, 'modele' => (string) $tpl['id'], 'titre' => $post['title'], 'pages' => $pages,
             'visuels' => count(array_unique(array_map(static fn ($m) => (string) $m[0]['src'], $parShop)))]];
@@ -509,14 +489,4 @@ function socTroopDepuisModele(array $b, ?array $studio = null): array
         'activity' => [['who' => 'Troop', 'what' => 'Brouillon de post (modèle « ' . $tpl['name'] . ' »)', 'detail' => $post['title']]]]);
     if ($res['errors']) { throw new HttpError(422, (string) $res['errors'][0]['error']); }
     return [201, socTroopEtat(socTroopPost((string) $post['id'])) + ['modele' => (string) $tpl['id']]];
-}
-
-/** L'image d'un magasin exportée par le studio de l'écran : data: JPEG ou PNG, 4 Mo au plus. */
-function socTroopImageStudio(mixed $src, string $magasin): string
-{
-    $src = is_string($src) ? $src : '';
-    if (!preg_match('#^data:image/(jpeg|png);base64,([A-Za-z0-9+/=]+)$#', $src, $m)) { throw new HttpError(422, "le visuel de $magasin manque : il se dessine dans l’écran, réessayez."); }
-    $o = base64_decode($m[2], true);
-    if ($o === false || $o === '' || strlen($o) > 4 * 1024 * 1024 || socMediaType($o) !== 'image/' . $m[1]) { throw new HttpError(422, "le visuel de $magasin est illisible ou trop lourd."); }
-    return $src;
 }

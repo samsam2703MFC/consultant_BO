@@ -74,13 +74,7 @@ export interface PropositionSiege {
   titre?: string
   erreurs: string[]
   magasins: MagasinProposition[]
-  /** À la programmation : les images que le studio a dessinées, une par groupe de magasins aux mêmes réglages. */
-  visuels?: VisuelStudio[]
   [cle: string]: unknown
-}
-export interface VisuelStudio {
-  magasins: string[]
-  image: string
 }
 export interface ReponseSiege {
   phrase: string
@@ -89,21 +83,12 @@ export interface ReponseSiege {
   portrait: string | null
   budget: Budget
 }
-/**
- * Le post d'un magasin pour une proposition (17/12/2026, maquette docs/maquettes/trooper-siege-studio) : son texte et les
- * réglages de son visuel (ceux de socVisReglages : style, format, titre, prix…), que le studio du siège dessine. Un modèle
- * figé n'a pas de réglages : il rend son image.
- */
-export interface PageSiege {
-  magasin: string
-  message: string
-  langues: string[]
-  reglages: Record<string, unknown> | null
-  image: string
-}
 export interface ApercuSiege {
+  magasin: string
   titre: string
-  pages: PageSiege[]
+  message: string
+  image: string
+  langues: string[]
 }
 export interface PostProgramme {
   jour: string
@@ -123,7 +108,7 @@ export interface Programmation {
 
 export const lireTrooperSiege = () => socialApi<EtatSiege>('GET', '/siege/assistant')
 export const demanderSiege = (corps: object) => socialApi<ReponseSiege>('POST', '/siege/assistant/propositions', corps)
-export const apercuSiege = (proposition: PropositionSiege, magasins: string[]) => socialApi<ApercuSiege>('POST', '/siege/assistant/apercu', { proposition, magasins })
+export const apercuSiege = (proposition: PropositionSiege, magasin: string) => socialApi<ApercuSiege>('POST', '/siege/assistant/apercu', { proposition, magasin })
 export const programmerSiege = (propositions: PropositionSiege[], reseaux: Reseaux) =>
   socialApi<Programmation>('POST', '/siege/assistant/posts', { propositions, reseaux })
 export const voixSiege = () => socialApi<{ audio: string }>('POST', '/siege/assistant/voix', {})

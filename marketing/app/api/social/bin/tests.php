@@ -5713,72 +5713,119 @@ $siRep = [200, ['humeur' => $siHumeur, 'phrase' => 'Autre chose.', 'budget' => $
 check('siège : « Autre idée » pour un jour, comme chez le franchisé', $code === 200 && count($sp3['propositions']) === 1 && $sp3['propositions'][0]['heure'] === '17:30'
     && ($siAppels[1]['demande']['jour'] ?? '') === $siJ2, json_encode($sp3));
 $nPostsSi = count(socItems('posts')); $nMetaSi = count($appels);
-// Le visuel passe par le studio de l'écran (17/12/2026, maquette docs/maquettes/trooper-siege-studio) : l'aperçu rend les
-// réglages de chaque magasin, la programmation reçoit l'image de chacun.
-[$code, $apS] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4', '5']]);
-$ap = array_column($apS['pages'] ?? [], null, 'magasin');
-[$code2, $apX] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp2, 'magasins' => ['5']]);
-check('siège : l’aperçu de chaque magasin — le texte du modèle dans la langue de sa Page et à son prix, les réglages de son visuel pour le studio (pas d’image du serveur) ; rien n’est créé',
-    $code === 200 && str_contains((string) ($ap['4']['message'] ?? ''), 'Krokante brioche: 4,20 € bij L’Atelier By Halle') && ($ap['4']['image'] ?? null) === ''
-    && ($ap['4']['reglages']['price'] ?? '') === '4,20' && ($ap['4']['reglages']['unit'] ?? '') === 'Per stuk' && ($ap['4']['reglages']['style'] ?? '') !== ''
-    && str_contains((string) ($ap['5']['message'] ?? ''), 'Brioche croustillante : 4,50 € chez L’Atelier By Wavre') && ($ap['5']['reglages']['price'] ?? '') === '4,50'
-    && ($ap['5']['reglages']['unit'] ?? '') === 'La pièce' && ($ap['4']['reglages']['photos'][0]['src'] ?? '') !== ''
-    && $code2 === 422 && count(socItems('posts')) === $nPostsSi && count($appels) === $nMetaSi, json_encode([$code, $apS, $code2, $apX]));
-$siImg = static fn (string $q) => 'data:image/jpeg;base64,' . base64_encode("\xFF\xD8\xFF\xE0studio-$q");
-$siV = [['magasins' => ['4'], 'image' => $siImg('halle')], ['magasins' => ['5'], 'image' => $siImg('wavre')]];
-[$code, $x] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1, array_replace($sp1, ['jour' => $siJ2, 'visuels' => [['magasins' => ['4', '5'], 'image' => 'data:image/jpeg;base64,' . base64_encode('pas une image')]]])]]);
-check('siège : programmer sans l’image du studio d’un magasin, ou avec une image illisible — refusé, dit ; aucun rendu du serveur à la place',
-    $code === 201 && ($x['programmes'] ?? 1) === 0 && str_contains((string) ($x['posts'][0]['erreur'] ?? ''), 'visuel de') && str_contains((string) ($x['posts'][0]['erreur'] ?? ''), 'manque')
-    && str_contains((string) ($x['posts'][1]['erreur'] ?? ''), 'illisible') && count(socItems('posts')) === $nPostsSi, json_encode([$code, $x]));
-$sp1['visuels'] = $siV; $sp2['visuels'] = $siV;
+// L'éditeur unique (17/12/2026, maquette docs/maquettes/editeur-unique) : chaque magasin relu et dessiné par le moteur du
+// dashboard (sfAbPrete) ; seul le magasin regardé est dessiné ; un post par magasin à la programmation (sfPostCreer, via siege).
+[$code, $ap] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4', '5'], 'voir' => '4']);
+[$code2, $ap2] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4', '5'], 'voir' => '5']);
+$apP = array_column($ap['pages'] ?? [], null, 'id');
+check('siège : l’aperçu — chaque magasin relu par le moteur du dashboard (son texte, sa langue, son prix), le visuel du seul magasin regardé ; rien n’est créé',
+    $code === 200 && ($ap['voir'] ?? '') === '4' && str_contains((string) ($apP['4']['texte'] ?? ''), 'Krokante brioche') && str_contains((string) ($apP['4']['texte'] ?? ''), '4,20')
+    && str_contains((string) ($apP['5']['texte'] ?? ''), 'Brioche croustillante') && str_contains((string) ($apP['5']['texte'] ?? ''), '4,50')
+    && ($apP['4']['ok'] ?? false) === true && ($apP['5']['ok'] ?? false) === true && str_starts_with((string) ($ap['image'] ?? ''), 'data:image/')
+    && $code2 === 200 && ($ap2['voir'] ?? '') === '5' && $ap['image'] !== $ap2['image'] && !isset($apP['4']['image'])
+    && count(socItems('posts')) === $nPostsSi && count($appels) === $nMetaSi, json_encode([$code, $ap['pages'] ?? $ap, $ap['voir'] ?? null, $code2]));
+check('siège : l’aperçu rend la proposition telle que la carte la garde (mise en page, fond, prix) et ses options : fonds, mises en page sans « La gamme », phrases du réseau',
+    ($ap['proposition']['modele'] ?? '') === 'fp-produit' && array_key_exists('mise', $ap['proposition'] ?? []) && array_key_exists('sansPrix', $ap['proposition'] ?? [])
+    && count($ap['proposition']['magasins'] ?? []) === 2 && count($ap['options']['fonds'] ?? []) >= 4 && !in_array('gamme', array_column($ap['options']['mises'] ?? [], 'id'), true)
+    && ($ap['options']['phrases'][0]['texte'] ?? '') === 'Notre sélection' && ($ap['options']['phraseMax'] ?? 0) === 45, json_encode([$ap['proposition'] ?? null, $ap['options'] ?? null]));
+[$code, $apS] = $fr('POST', '/siege/assistant/apercu', ['proposition' => array_replace($sp1, ['sansPrix' => true, 'fond' => 'ruby', 'mise' => 'etiquette']), 'magasins' => ['4', '5'], 'voir' => '5']);
+$apSP = array_column($apS['pages'] ?? [], null, 'id');
+check('siège : sans prix, le fond et la mise en page changés — le texte de chaque magasin perd son prix, la carte garde ses choix',
+    $code === 200 && ($apS['proposition']['sansPrix'] ?? false) === true && ($apS['proposition']['fond'] ?? '') === 'ruby' && ($apS['proposition']['mise'] ?? '') === 'etiquette'
+    && !str_contains((string) ($apSP['5']['texte'] ?? ''), '4,50') && !str_contains((string) ($apSP['4']['texte'] ?? ''), '4,20'), json_encode([$code, $apS['proposition'] ?? $apS, $apSP]));
+[$code, $apK] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp2, 'magasins' => ['4', '5'], 'voir' => '5']);
+check('siège : le magasin regardé ne peut pas la publier (produit absent) : un autre est dessiné, et le premier dit pourquoi',
+    $code === 200 && ($apK['voir'] ?? '') === '4' && (array_column($apK['pages'] ?? [], 'raison', 'id')['5'] ?? '') === 'produit absent de son catalogue', json_encode([$code, $apK['pages'] ?? $apK, $apK['voir'] ?? null]));
+// « La sélection » : les mêmes produits partout, la phrase du réseau dans la langue de chaque Page, une phrase du siège en néerlandais pour Halle.
+$croissant = static fn (string $prix) => ['id' => 'p2', 'apiId' => 2, 'webshop' => true, 'categoryId' => 31000, 'name' => 'Croissant', 'nameNl' => 'Croissant',
+    'price' => $prix, 'img' => 'img/illus/products/croissant.png', 'photo' => 'https://cdn.r2.dev/webshop/vraie-brioche.png', 'gamme' => 'Viennoiseries'];
+$catSi = [socSetting('tfb_cache_catalogue_4'), socSetting('tfb_cache_catalogue_5')];
+socSettingPut('tfb_cache_catalogue_4', ['items' => array_merge($catSi[0]['items'], [$croissant('1,40')])] + $catSi[0], false);
+socSettingPut('tfb_cache_catalogue_5', ['items' => array_merge($catSi[1]['items'], [$croissant('1,50')])] + $catSi[1], false);
+[$code, $pdS] = $fr('GET', '/siege/assistant/produits', [], ['magasins' => '4,5']);
+check('siège : les produits que tous les magasins choisis vendent, avec leur catégorie (« Un produit », « Plusieurs d’une catégorie »)',
+    $code === 200 && array_column($pdS['produits'] ?? [], 'id') === ['p1', 'p2'] && ($pdS['produits'][0]['categorie'] ?? '') === 'Viennoiseries' && ($pdS['produits'][0]['photo'] ?? false) === true
+    && ($pdS['categories'] ?? []) === ['Viennoiseries'], json_encode([$code, $pdS]));
+$sel = array_replace($sp1, ['mise' => 'selection', 'autres' => ['p2'], 'phraseSelection' => 'Chaud et fait maison']);
+[$code, $apL] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sel, 'magasins' => ['4', '5'], 'voir' => '4']);
+$apLP = array_column($apL['pages'] ?? [], null, 'id');
+check('siège : la sélection — la phrase du réseau part dans la langue de chaque Page (Warm en huisgemaakt à Halle), la carte la garde en français, les mêmes produits partout',
+    $code === 200 && ($apL['proposition']['mise'] ?? '') === 'selection' && ($apL['proposition']['phraseSelection'] ?? '') === 'Chaud et fait maison' && ($apL['proposition']['phraseLibre'] ?? true) === false
+    && ($apL['proposition']['autres'] ?? null) === ['p2'] && str_contains((string) ($apLP['4']['texte'] ?? ''), 'Warm en huisgemaakt') && str_contains((string) ($apLP['5']['texte'] ?? ''), 'Chaud et fait maison')
+    && str_contains((string) ($apLP['5']['texte'] ?? ''), 'Croissant'), json_encode([$code, $apL['proposition'] ?? $apL, $apLP]));
+[$code, $apF] = $fr('POST', '/siege/assistant/apercu', ['proposition' => array_replace($sel, ['phraseSelection' => 'Nos viennoiseries du matin']), 'magasins' => ['4', '5'], 'voir' => '5']);
+$apFP = array_column($apF['pages'] ?? [], null, 'id');
+[$code2, $apF2] = $fr('POST', '/siege/assistant/apercu', ['proposition' => array_replace($sel, ['phraseSelection' => 'Nos viennoiseries du matin', 'phraseSelectionNl' => 'Onze ochtendkoeken']), 'magasins' => ['4', '5'], 'voir' => '5']);
+$apF2P = array_column($apF2['pages'] ?? [], null, 'id');
+check('siège : une phrase à lui — telle quelle en français ; Halle attend sa phrase en néerlandais, puis la reçoit',
+    $code === 200 && ($apF['proposition']['phraseLibre'] ?? false) === true && ($apFP['4']['ok'] ?? true) === false && str_contains((string) ($apFP['4']['raison'] ?? ''), 'néerlandais')
+    && str_contains((string) ($apFP['5']['texte'] ?? ''), 'Nos viennoiseries du matin') && $code2 === 200 && ($apF2P['4']['ok'] ?? false) === true
+    && str_contains((string) ($apF2P['4']['texte'] ?? ''), 'Onze ochtendkoeken') && ($apF2['proposition']['phraseSelectionNl'] ?? '') === 'Onze ochtendkoeken', json_encode([$apFP, $apF2P]));
+$quota4 = sfQuotaUtilise('4', $siJ1);
 [$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1, array_replace($sp2, ['magasins' => ['4', '5']]),
     ['jour' => date('Y-m-d'), 'heure' => '20:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'magasins' => ['4']]]]);
-$prP = array_values(array_filter($pr['posts'] ?? [], static fn ($x) => $x['id'] !== null));
-$prA = socItem('posts', (string) ($prP[0]['id'] ?? '')) ?? []; $prB = socItem('posts', (string) ($prP[1]['id'] ?? '')) ?? [];
-check('siège : « Programmer » — un post de modèle par proposition sur les Pages des magasins qui peuvent le publier, programmé au jour et à l’heure ; aujourd’hui refusé, dit',
-    $code === 201 && ($pr['programmes'] ?? 0) === 2 && ($pr['publications'] ?? 0) === 3 && ($prA['status'] ?? '') === 'Programmé' && ($prA['date'] ?? '') === $siJ1 && ($prA['time'] ?? '') === '07:30'
-    && ($prA['shops'] ?? null) === ['4', '5'] && ($prA['template'] ?? '') === 'fp-produit' && ($prB['shops'] ?? null) === ['4'] && ($prB['time'] ?? '') === '11:00'
-    && str_starts_with((string) ($prA['id'] ?? ''), 'troop-') && str_contains((string) ($pr['posts'][2]['erreur'] ?? ''), 'pas ouvert'), json_encode($pr));
-check('siège : chaque magasin publie l’image que le studio a dessinée pour lui (Halle la sienne, Wavre la sienne)',
-    ($prA['parBoutique']['4']['img'] ?? '') === $siImg('halle') && ($prA['parBoutique']['5']['img'] ?? '') === $siImg('wavre')
-    && ($prB['img'] ?? '') === $siImg('halle'), json_encode([array_map(static fn ($x) => substr((string) ($x['img'] ?? ''), 0, 60), (array) ($prA['parBoutique'] ?? [])), substr((string) ($prB['img'] ?? ''), 0, 60)]));
-check('siège : rien n’est publié chez Meta en programmant ; les posts sont en file à leur heure', count($appels) === $nMetaSi
-    && count(Db::rows('SELECT 1 FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])) === 2, json_encode(Db::rows('SELECT shop_id, canal, statut FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])));
-foreach ($prP as $x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); }
+$siIds = array_merge(...array_map(static fn ($x) => $x['ids'] ?? [], $pr['posts'] ?? [[]]));
+$prA = array_values(array_filter(array_map(static fn ($id) => socItem('posts', $id), $pr['posts'][0]['ids'] ?? [])));
+$prA4 = array_values(array_filter($prA, static fn ($x) => ($x['shops'] ?? []) === ['4']))[0] ?? [];
+$prA5 = array_values(array_filter($prA, static fn ($x) => ($x['shops'] ?? []) === ['5']))[0] ?? [];
+$prB = socItem('posts', (string) ($pr['posts'][1]['id'] ?? '')) ?? [];
+check('siège : « Programmer » — UN post par magasin sur sa Page (origine siège, auteur Trooper du siège), au jour et à l’heure de la carte, dans la langue de sa Page et à son prix',
+    $code === 201 && ($pr['programmes'] ?? 0) === 2 && ($pr['publications'] ?? 0) === 3 && count($prA) === 2 && ($prA4['origin'] ?? '') === 'siege' && ($prA5['origin'] ?? '') === 'siege'
+    && ($prA4['status'] ?? '') === 'Programmé' && ($prA4['date'] ?? '') === $siJ1 && ($prA4['time'] ?? '') === '07:30' && ($prA4['template'] ?? '') === 'fp-produit'
+    && str_contains((string) ($prA4['author'] ?? ''), 'Siège (Trooper)') && ($prA4['text'] ?? 'x') === '' && str_contains((string) ($prA4['textNl'] ?? ''), 'Krokante brioche')
+    && str_contains((string) ($prA5['text'] ?? ''), '4,50') && (string) ($prA4['img'] ?? '') !== '' && ($prA4['img'] ?? '') !== ($prA5['img'] ?? ''), json_encode([$code, $pr, array_map(static fn ($x) => array_intersect_key($x, array_flip(['shops', 'origin', 'status', 'time', 'text', 'textNl', 'author'])) + ['img' => substr((string) ($x['img'] ?? ''), 0, 60)], $prA)]));
+check('siège : un magasin qui ne peut pas la publier est dit, les autres partent ; aujourd’hui refusé ; ni quota du magasin ni validation du réseau',
+    ($prB['shops'] ?? null) === ['4'] && ($prB['time'] ?? '') === '11:00' && str_contains((string) ($pr['posts'][1]['erreur'] ?? ''), 'Wavre') && str_contains((string) ($pr['posts'][1]['erreur'] ?? ''), 'catalogue')
+    && str_contains((string) ($pr['posts'][2]['erreur'] ?? ''), 'pas ouvert') && sfQuotaUtilise('4', $siJ1) === $quota4, json_encode([$pr['posts'] ?? $pr, $quota4, sfQuotaUtilise('4', $siJ1)]));
+check('siège : rien n’est publié chez Meta en programmant ; chaque post est en file à son heure, pour son magasin', count($appels) === $nMetaSi
+    && count(Db::rows('SELECT 1 FROM mar_sa_publication WHERE content_id = ? AND shop_id = ?', [(string) ($prA4['id'] ?? ''), '4'])) === 1, json_encode(Db::rows('SELECT shop_id, canal, statut FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA4['id'] ?? '')])));
+$nPostsDeja = count(socItems('posts'));
+[$code, $prD] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1]]);
+check('siège : programmé deux fois, rien n’est refait (le post du même magasin, jour, modèle et produit est reconnu)', $code === 201 && count(socItems('posts')) === $nPostsDeja
+    && ($prD['posts'][0]['ids'] ?? null) === ($pr['posts'][0]['ids'] ?? []), json_encode([$prD, $pr['posts'][0]['ids'] ?? null]));
+[$code, $prL] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sel, ['jour' => $siJ2])]]);
+$siIds = array_merge($siIds, $prL['posts'][0]['ids'] ?? []);
+$prL4 = array_values(array_filter(array_map(static fn ($id) => socItem('posts', $id), $prL['posts'][0]['ids'] ?? []), static fn ($x) => ($x['shops'] ?? []) === ['4']))[0] ?? [];
+check('siège : une sélection programmée — à Halle, la phrase du réseau en néerlandais ouvre le texte, qui cite les deux produits', $code === 201 && ($prL['programmes'] ?? 0) === 1
+    && str_starts_with((string) ($prL4['textNl'] ?? ''), 'Warm en huisgemaakt') && str_contains((string) ($prL4['textNl'] ?? ''), 'Croissant') && ($prL4['status'] ?? '') === 'Programmé', json_encode([$prL, $prL4['textNl'] ?? null]));
+$siNettoie = static function (array $ids): void { foreach (array_filter($ids) as $x) { socItemDelete('posts', (string) $x); socUnqueue((string) $x); } };
+$siNettoie($siIds);
+socSettingPut('tfb_cache_catalogue_4', $catSi[0], false); socSettingPut('tfb_cache_catalogue_5', $catSi[1], false);
 // Instagram (17/12/2026, maquette docs/maquettes/trooper-siege-instagram) : Halle a un compte Instagram relié, Wavre non.
 $igUniqueSi = socSetting('instagram_unique'); $ids4Si = (array) (socShop('4')['ids'] ?? []);
 socSettingPut('instagram_unique', false, false);
 socShopPut('4', ['ids' => array_merge($ids4Si, ['instagram_user_id' => '1784100004'])]);
-$canauxSi = static fn (string $id) => array_map(static fn ($r) => $r['shop_id'] . ':' . $r['canal'], Db::rows('SELECT shop_id, canal FROM mar_sa_publication WHERE content_id = ? ORDER BY shop_id, canal', [$id]));
-$siIg = [];
+$canauxSi = static fn (array $ids) => array_merge(...array_map(static fn ($id) => array_map(static fn ($r) => $r['shop_id'] . ':' . $r['canal'], Db::rows('SELECT shop_id, canal FROM mar_sa_publication WHERE content_id = ? ORDER BY shop_id, canal', [$id])), $ids ?: ['-']));
+$idsDe = static fn (array $pr) => array_merge(...array_map(static fn ($x) => $x['ids'] ?? [], $pr['posts'] ?? [[]]));
 [$code, $si] = $fr('GET', '/siege/assistant');
 $siMag = array_column($si['magasins'] ?? [], null, 'id');
 check('siège Instagram : l’état dit le compte Instagram de chaque magasin (Halle oui, Wavre non), pas d’Instagram unique',
     $code === 200 && ($siMag['4']['instagram'] ?? null) === true && ($siMag['5']['instagram'] ?? null) === false && ($si['instagramUnique'] ?? null) === false, json_encode([$siMag, $si['instagramUnique'] ?? null]));
 $nMetaIg = count($appels);
 [$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']])], 'reseaux' => ['fb' => true, 'ig' => true]]);
-$igA = socItem('posts', (string) ($pr['posts'][0]['id'] ?? '')) ?? []; $siIg[] = (string) ($igA['id'] ?? '');
+$igIds = $idsDe($pr); $ig4 = array_values(array_filter(array_map(static fn ($id) => socItem('posts', $id), $igIds), static fn ($x) => ($x['shops'] ?? []) === ['4']))[0] ?? [];
 check('siège Instagram : Facebook + Instagram — Halle sur les deux, Wavre (sans compte) sur Facebook seulement ; 3 publications en file, rien chez Meta',
-    $code === 201 && ($pr['publications'] ?? 0) === 3 && ($pr['posts'][0]['publications'] ?? 0) === 3 && ($igA['status'] ?? '') === 'Programmé' && ($igA['ig'] ?? false) === true
-    && ($igA['ch'] ?? null) == ['4' => ['fb' => true, 'ig' => true], '5' => ['fb' => true, 'ig' => false]]
-    && $canauxSi((string) $igA['id']) === ['4:fb', '4:ig', '5:fb'] && count($appels) === $nMetaIg, json_encode([$code, $pr, $igA['ch'] ?? null, $canauxSi((string) ($igA['id'] ?? ''))]));
+    $code === 201 && ($pr['publications'] ?? 0) === 3 && ($pr['posts'][0]['publications'] ?? 0) === 3 && ($ig4['ig'] ?? false) === true
+    && $canauxSi($igIds) === ['4:fb', '4:ig', '5:fb'] && count($appels) === $nMetaIg, json_encode([$code, $pr, $canauxSi($igIds)]));
+$siNettoie($igIds);
 [$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']]), array_replace($sp1, ['magasins' => ['5'], 'jour' => $siJ2])], 'reseaux' => ['fb' => false, 'ig' => true]]);
-$igB = socItem('posts', (string) ($pr['posts'][0]['id'] ?? '')) ?? []; $siIg[] = (string) ($igB['id'] ?? '');
-check('siège Instagram : Instagram seul — le post ne garde que les magasins qui ont un compte ; un post sans aucun compte est refusé, dit',
-    $code === 201 && ($pr['programmes'] ?? 0) === 1 && ($pr['publications'] ?? 0) === 1 && ($igB['shops'] ?? null) === ['4'] && ($igB['fb'] ?? true) === false
-    && $canauxSi((string) ($igB['id'] ?? '')) === ['4:ig'] && str_contains((string) ($pr['posts'][1]['erreur'] ?? ''), 'compte Instagram'), json_encode([$code, $pr, $canauxSi((string) ($igB['id'] ?? ''))]));
+$igIds = $idsDe($pr);
+check('siège Instagram : Instagram seul — seuls les magasins qui ont un compte reçoivent le post ; un post sans aucun compte est refusé, dit',
+    $code === 201 && ($pr['programmes'] ?? 0) === 1 && ($pr['publications'] ?? 0) === 1 && ($pr['posts'][0]['magasins'] ?? null) === ['4']
+    && $canauxSi($igIds) === ['4:ig'] && str_contains((string) ($pr['posts'][0]['erreur'] ?? ''), 'Instagram') && str_contains((string) ($pr['posts'][1]['erreur'] ?? ''), 'compte Instagram'), json_encode([$code, $pr, $canauxSi($igIds)]));
+$siNettoie($igIds);
 [$code, $x] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1], 'reseaux' => ['fb' => false, 'ig' => false]]);
 check('siège Instagram : aucun réseau, 422', $code === 422 && str_contains((string) ($x['error'] ?? ''), 'au moins un réseau'), json_encode([$code, $x]));
 socSettingPut('instagram_unique', true, false);
 [$code, $si] = $fr('GET', '/siege/assistant');
 [$code2, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']])], 'reseaux' => ['fb' => true, 'ig' => true]]);
-$igC = socItem('posts', (string) ($pr['posts'][0]['id'] ?? '')) ?? []; $siIg[] = (string) ($igC['id'] ?? '');
+$igIds = $idsDe($pr);
 [$code3, $x] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1], 'reseaux' => ['fb' => false, 'ig' => true]]);
 check('siège Instagram unique : aucun magasin n’a « son » Instagram ; le post part sur Facebook seulement, rien sur le compte du réseau ; Instagram seul refusé',
     $code === 200 && ($si['instagramUnique'] ?? null) === true && (array_column($si['magasins'] ?? [], 'instagram', 'id')['4'] ?? null) === false
-    && $code2 === 201 && ($pr['publications'] ?? 0) === 2 && ($igC['ig'] ?? true) === false && $canauxSi((string) ($igC['id'] ?? '')) === ['4:fb', '5:fb']
-    && $code3 === 422 && str_contains((string) ($x['error'] ?? ''), 'un seul compte'), json_encode([$code2, $pr, $canauxSi((string) ($igC['id'] ?? '')), $code3, $x]));
-foreach (array_filter($siIg) as $x) { socItemDelete('posts', $x); socUnqueue($x); }
+    && $code2 === 201 && ($pr['publications'] ?? 0) === 2 && $canauxSi($igIds) === ['4:fb', '5:fb']
+    && $code3 === 422 && str_contains((string) ($x['error'] ?? ''), 'un seul compte'), json_encode([$code2, $pr, $canauxSi($igIds), $code3, $x]));
+$siNettoie($igIds);
 socSettingPut('instagram_unique', $igUniqueSi, false);
 socShopPut('4', ['ids' => $ids4Si]);
 $siRep = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
