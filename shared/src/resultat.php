@@ -123,6 +123,106 @@ function resDirect(array $r): array
     return $r;
 }
 
+/* --- LE Z, UNE SEULE DÉFINITION DU CA (17/12/2026, audit du CA : consultant/docs/audit-ca-tfbuddy-2026-12-17.md) -----------
+ * Le CA d'un magasin est partout le Z : ses ventes avant corrections, sans les ventes de caisse annulées — le « Ventes
+ * TVAC » du tableau P&L de TF Buddy, au centime. `sales/kpis` › `ca`, `margin-heatmap` › `ca` et `product-category-groups`
+ * gardent les ventes annulées (Sombreffe, novembre 2026 : 1 047,17 € de plus) : ils ne servent plus à un CA.
+ *  - par mois : `/shops/{s}/statistics/monthly-summary?date_from=AAAA-MM&date_to=AAAA-MM` (une ligne par mois, un appel
+ *    par magasin pour toute l'étendue), czMois ;
+ *  - par étendue de jours : `/shops/{s}/statistics/production-planning?date_from&date_to` › `summary.total_sales`
+ *    (la somme des Z des jours, mesurée au centime), czPeriode ;
+ *  - par jour : `daily-summary` (resZ, resJoursPanel), comme avant.
+ * Gardés dans un fichier temporaire, jamais dans la base : une minute quand l'étendue touche aujourd'hui, une heure sinon ;
+ * un mois fini depuis 7 jours (VENTES_SURE) se grave dans `czM:{magasin}:{mois}`. */
+
+/** Une lecture gardée d'un fichier temporaire (cz) : la valeur si elle a moins de `$ttl` secondes, sinon null. */
+function czCache(string $cle, int $ttl, ?callable $lire = null): mixed
+{
+    $f = sys_get_temp_dir() . '/cockpit-cz-' . md5($cle) . '.json';
+    $g = is_file($f) ? json_decode((string) @file_get_contents($f), true) : null;
+    if (is_array($g) && array_key_exists('v', $g) && time() - (int) ($g['le'] ?? 0) < $ttl) { return $g['v']; }
+    if ($lire === null) { return null; }
+    $v = $lire();
+    if ($v !== null) { @file_put_contents($f, (string) json_encode(['le' => time(), 'v' => $v]), LOCK_EX); }
+    return $v;
+}
+
+/**
+ * Le Z de chaque mois de `$de` à `$a` (AAAA-MM), par magasin : [magasin => [mois => ['ca' => float, 'tickets' => int]]].
+ * Un mois que TF Buddy n'a pas rendu manque (l'appelant le dit ou garde sa lecture). Un mois fini depuis 7 jours se grave.
+ * @return array<int, array<string, array{ca: float, tickets: int}>>
+ */
+function czMois(array $sids, string $de, string $a): array
+{
+    $out = [];
+    if (!preg_match('/^\d{4}-\d{2}$/', $de) || !preg_match('/^\d{4}-\d{2}$/', $a) || $de > $a) { return $out; }
+    $mois = [];
+    for ($m = $de; $m <= $a; $m = date('Y-m', strtotime($m . '-01 +1 month'))) { $mois[] = $m; }
+    $sur = static fn (string $ym): bool => strtotime(date('Y-m-t', strtotime($ym . '-01')) . ' 00:00:00 +1 day') + (defined('VENTES_SURE') ? VENTES_SURE : 7 * 86400) <= time();
+    $paths = [];
+    foreach (array_unique(array_map('intval', $sids)) as $sid) {
+        $manque = [];
+        foreach ($mois as $ym) {
+            $g = $sur($ym) && function_exists('setting') ? setting('czM:' . $sid . ':' . $ym) : null;
+            if (is_array($g) && is_numeric($g['ca'] ?? null)) { $out[$sid][$ym] = ['ca' => (float) $g['ca'], 'tickets' => (int) ($g['tickets'] ?? 0)]; }
+            else { $manque[] = $ym; }
+        }
+        if ($manque === []) { continue; }
+        $q = ['date_from' => $manque[0], 'date_to' => end($manque)];
+        $c = czCache('m:' . $sid . ':' . $q['date_from'] . ':' . $q['date_to'], end($manque) >= date('Y-m') ? 60 : 3600);
+        if (is_array($c)) { foreach ($c as $ym => $v) { if (in_array($ym, $manque, true)) { $out[$sid][$ym] = $v; } } continue; }
+        $paths[$sid] = '/shops/' . $sid . '/statistics/monthly-summary?' . http_build_query($q);
+    }
+    if ($paths === [] || !class_exists('PanelApi') || !PanelApi::configured()) { return $out; }
+    foreach (PanelApi::getParallele($paths, 4, 20) as $sid => $rep) {
+        if (!is_array($rep)) { continue; }
+        $lu = [];
+        foreach (array_is_list($rep) ? $rep : (array) ($rep['data'] ?? []) as $x) {
+            $ym = (string) ($x['period'] ?? '');
+            $z = resZ(is_array($x) ? $x : null);
+            if (!preg_match('/^\d{4}-\d{2}$/', $ym) || $z === null) { continue; }
+            $lu[$ym] = ['ca' => $z, 'tickets' => (int) ($x['transactions_count'] ?? 0)];
+        }
+        parse_str((string) parse_url($paths[$sid], PHP_URL_QUERY), $q);
+        czCache('m:' . $sid . ':' . $q['date_from'] . ':' . $q['date_to'], 0, static fn () => $lu);
+        foreach ($lu as $ym => $v) {
+            if (!in_array($ym, $mois, true)) { continue; }
+            $out[(int) $sid][$ym] = $v;
+            if ($sur($ym)) {
+                try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['czM:' . $sid . ':' . $ym, json_encode($v + ['le' => date('Y-m-d')])]); }
+                catch (Throwable $e) { /* sans gravure : relu la prochaine fois */ }
+            }
+        }
+    }
+    return $out;
+}
+
+/**
+ * Le Z d'une étendue de jours (AAAA-MM-JJ), par magasin : la somme des Z de ses jours, en un appel par magasin
+ * (`production-planning` › `summary.total_sales`). [magasin => ?float] ; null : TF Buddy n'a pas répondu.
+ * @return array<int, ?float>
+ */
+function czPeriode(array $sids, string $du, string $au): array
+{
+    $out = []; $paths = [];
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $du) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $au) || $du > $au) { return $out; }
+    $ttl = $au >= date('Y-m-d') ? 60 : 3600;
+    foreach (array_unique(array_map('intval', $sids)) as $sid) {
+        $c = czCache('p:' . $sid . ':' . $du . ':' . $au, $ttl);
+        if (is_numeric($c)) { $out[$sid] = (float) $c; continue; }
+        $out[$sid] = null;
+        $paths[$sid] = '/shops/' . $sid . '/statistics/production-planning?' . http_build_query(['date_from' => $du, 'date_to' => $au]);
+    }
+    if ($paths === [] || !class_exists('PanelApi') || !PanelApi::configured()) { return $out; }
+    foreach (PanelApi::getParallele($paths, 4, 20) as $sid => $rep) {
+        $v = is_array($rep) ? ($rep['summary']['total_sales'] ?? null) : null;
+        if (!is_numeric($v)) { continue; }
+        $out[(int) $sid] = round((float) $v, 2);
+        czCache('p:' . $sid . ':' . $du . ':' . $au, 0, static fn () => round((float) $v, 2));
+    }
+    return $out;
+}
+
 /**
  * Le personnel et les frais généraux de chaque jour tels que le panel les alloue lui-même
  * (/shops/{id}/statistics/daily-summary : employee_cost = le coût du planning du jour, shop_cost =

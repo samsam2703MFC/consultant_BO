@@ -1276,6 +1276,12 @@ function ep_exploitation_reseau(): array
     $out['source'] = $src;
     $out['du'] = $du; $out['au'] = $date;
     if (!empty($_GET['debug'])) { $out['brut'] = array_slice($liste, 0, 2); }
+    // Le CA au Z, N et N-1 sur les mêmes jours (17/12/2026, audit du CA) : sales-kpis garde les ventes annulées, il ne
+    // donne plus que la liste des magasins et leurs tickets. Un magasin dont le Z manque garde son chiffre, dit (`caZ`).
+    $idsL = [];
+    foreach ($liste as $x) { foreach (['shop_id', 'id_shop', 'id'] as $c) { if (is_array($x) && isset($x[$c]) && is_numeric($x[$c])) { $idsL[] = (int) $x[$c]; break; } } }
+    $zN = function_exists('czPeriode') ? czPeriode($idsL, $du, $date) : [];
+    $zN1 = function_exists('czPeriode') ? czPeriode($idsL, date('Y-m-d', strtotime($du . ' -1 year')), date('Y-m-d', strtotime($date . ' -1 year'))) : [];
 
     foreach ($liste as $x) {
         if (!is_array($x)) { continue; }
@@ -1283,17 +1289,18 @@ function ep_exploitation_reseau(): array
         foreach (['shop_id', 'id_shop', 'id'] as $c) {
             if (isset($x[$c]) && is_numeric($x[$c])) { $id = (int) $x[$c]; break; }
         }
-        $n  = nombreOuNull($x, ['ca', 'turnover', 'revenue', 'value', 'total']);
-        $n1 = $n1par[$id] ?? nombreOuNull($x, ['ca_n1', 'previous', 'last_year']);
+        $caZ = ($zN[$id] ?? null) !== null;
+        $n  = $zN[$id] ?? nombreOuNull($x, ['ca', 'turnover', 'revenue', 'value', 'total']);
+        $n1 = $zN1[$id] ?? $n1par[$id] ?? nombreOuNull($x, ['ca_n1', 'previous', 'last_year']);
         // Aucun écart sans un N-1 non nul : un « 0 % » calculé faute de mieux se
         // lirait comme une stabilité alors qu'il signifie une absence.
         $ec = ($n !== null && $n1 !== null && $n1 != 0.0) ? round(100 * ($n - $n1) / $n1, 1) : null;
         $out['magasins'][] = ['shopId' => (string) $id,
             'magasin' => $noms[$id] ?? ('Magasin ' . $id),
             'n' => $n, 'n1' => $n1, 'ecart' => $ec,
-            'tickets' => nombreOuNull($x, ['tickets', 'ticket_count']),
-            'panier' => nombreOuNull($x, ['avg_basket', 'average_basket']),
-            'produits' => nombreOuNull($x, ['products', 'product_count'])];
+            'tickets' => ($tkX = nombreOuNull($x, ['tickets', 'ticket_count'])),
+            'panier' => $caZ && $tkX ? round($n / $tkX, 2) : nombreOuNull($x, ['avg_basket', 'average_basket']),
+            'produits' => nombreOuNull($x, ['products', 'product_count']), 'caZ' => $caZ];
     }
     usort($out['magasins'], fn($a, $b) => ($b['n'] ?? 0) <=> ($a['n'] ?? 0));
     // Dire si la comparaison N-1 manque, plutôt que d'afficher une colonne vide
@@ -1374,6 +1381,11 @@ function ep_exploitation_rentabilite(): array
             . http_build_query(['date_from' => $duS, 'date_to' => $auS, 'from' => $duS, 'to' => $auS]);
     }
     $res = PanelApi::getParallele($paths, 6);
+    // Le CA de chaque jour au Z (17/12/2026, audit du CA) : margin-heatmap garde les ventes annulées ; il ne donne plus que
+    // le taux de marge et les tickets. Les jours clos se lisent gravés (resJoursPanel), les deux derniers en direct.
+    $joursRt = [];
+    for ($dR = $duS; $dR <= $auS; $dR = date('Y-m-d', strtotime($dR . ' +1 day'))) { $joursRt[] = $dR; }
+    $dsRt = function_exists('resJoursPanel') ? resJoursPanel(array_map(static fn ($s) => (int) $s['id'], $shops), $joursRt, $auj->format('Y-m-d'), true) : [];
 
     $joursMois = (int) $auj->format('t');
     $premier = new DateTimeImmutable($moisCourant . '-01');
@@ -1421,11 +1433,15 @@ function ep_exploitation_rentabilite(): array
         $jours = []; $caTot = 0.0; $netTot = 0.0; $netOk = true;
         foreach ((array) $hm['days'] as $d) {
             $ca = (float) ($d['ca'] ?? 0);
+            $caHm = $ca;
+            $zRt = $dsRt[$id][(string) ($d['date'] ?? '')]['z'] ?? null;
+            if ($zRt !== null) { $ca = (float) $zRt; }
+            $kZ = $caHm > 0 ? $ca / $caHm : 1.0;   // la marge du panel ramenée au Z
             // La marge du panel ne vaut que si son coût est COMPLET (cost_unknown faux) ; sinon la
             // journée se recompose depuis les tickets gravés, et le P&L quotidien du panel, qui
             // porte le même coût incomplet, ne la remplace pas.
             $incomplet = !empty($d['cost_unknown']);
-            $mb = !$incomplet && isset($d['margin_value']) && is_numeric($d['margin_value']) ? (float) $d['margin_value'] : null;
+            $mb = !$incomplet && isset($d['margin_value']) && is_numeric($d['margin_value']) ? (float) $d['margin_value'] * $kZ : null;
             $ouvert = !empty($d['has_data']) && $ca > 0;
             $eR = null;
             if ($mb === null && $ouvert && function_exists('svMatiereJour')) {
@@ -1441,10 +1457,11 @@ function ep_exploitation_rentabilite(): array
             if ($ouvert && is_array($q)) {
                 $rev = isset($q['revenue']) ? (float) $q['revenue'] : null;
                 $mat = isset($q['material']) ? (float) $q['material'] : null;
-                if ($rev !== null && $mat !== null && !$incomplet) { $mb = $rev - $mat; }
+                if ($rev !== null && $mat !== null && !$incomplet) { $mb = ($rev - $mat) * ($rev > 0 ? $ca / $rev : 1.0); }
                 if (isset($q['labour'])) { $lj = (float) $q['labour']; }
                 if (isset($q['overhead'])) { $oj = (float) $q['overhead']; }
-                $net = isset($q['result']) ? (float) $q['result']
+                // Le résultat du panel porte sa marge à lui : ramené à la marge au Z.
+                $net = isset($q['result']) ? (float) $q['result'] + (($rev !== null && $mat !== null && $mb !== null && !$incomplet) ? $mb - ($rev - $mat) : 0.0)
                     : (($mb !== null && $lj !== null && $oj !== null) ? $mb - $lj - $oj : null);
             }
             if ($ouvert) { $caTot += $ca; if ($net === null) { $netOk = false; } else { $netTot += $net; } }
@@ -1453,7 +1470,7 @@ function ep_exploitation_rentabilite(): array
                 'ouvert' => $ouvert,
                 'ca' => $ouvert ? round($ca, 2) : null,
                 'tickets' => $ouvert ? (int) ($d['tickets'] ?? 0) : null,
-                'panier' => $ouvert ? round((float) ($d['avg_basket'] ?? 0), 2) : null,
+                'panier' => $ouvert && (int) ($d['tickets'] ?? 0) > 0 ? round($ca / (int) $d['tickets'], 2) : null,
                 'coutMatiere' => $ouvert && $mb !== null ? round($ca - $mb, 2) : null,
                 'margeBrute' => $ouvert && $mb !== null ? round($mb, 2) : null,
                 'margePct' => $ouvert && $mb !== null && $ca > 0 ? round($mb / $ca * 100, 1) : null,
@@ -1480,7 +1497,7 @@ function ep_exploitation_rentabilite(): array
 
     return ['periode' => $per, 'du' => $duS, 'au' => $auS, 'mois' => $moisCourant,
         'magasins' => $magasins,
-        'source' => 'API panel — P&L quotidien quand la route le sert, sinon margin-heatmap avec labour et overhead du mois répartis par jour d\'ouverture'];
+        'source' => 'API panel — CA au Z (rapport de caisse) ; marge du P&L quotidien quand la route le sert, sinon de margin-heatmap, ramenée au Z ; labour et overhead du mois répartis par jour d\'ouverture'];
 }
 
 /** Les six mêmes jours de semaine précédant une date : six vendredis avant un
@@ -2048,7 +2065,9 @@ function ep_exploitation_jour(): array
     $_GET['date'] = $date;
     $n = $date === $auj ? 180 : ($date === date('Y-m-d', strtotime('-1 day')) ? 900 : 3600);
     rcFondDemande();
-    return rcServi('exJour:' . $date, 'exJourCalcul', static fn (array $r) => rcTtl($r, $n), !empty($_GET['rafraichir']), '/exploitation/jour');
+    // Aujourd'hui, servi périmé cinq minutes au plus pendant son recalcul (17/12/2026, audit du CA : la journée en cours au
+    // plus près de TF Buddy), au lieu d'une demi-heure.
+    return rcServi('exJour:' . $date, 'exJourCalcul', static fn (array $r) => rcTtl($r, $n), !empty($_GET['rafraichir']), '/exploitation/jour', $date === $auj ? 300 : RC_PERIME_S);
 }
 
 /**
@@ -2467,8 +2486,9 @@ function exJourCalcul(): array
         $k = $res['kpi' . $id] ?? null;
         $tickets  = (int) (nombreOuNull(is_array($k) ? $k : [], ['tickets', 'ticket_count']) ?? $jour['tickets']);
         $produits = nombreOuNull(is_array($k) ? $k : [], ['products', 'product_count']);
-        $panier   = nombreOuNull(is_array($k) ? $k : [], ['avg_basket', 'average_basket'])
-            ?? ($tickets > 0 ? $ca / $tickets : null);
+        // Le panier = le Z ÷ les tickets (17/12/2026, audit du CA) : `avg_basket` de sales/kpis se calcule sur un autre CA,
+        // qui garde les ventes annulées.
+        $panier   = $tickets > 0 ? $ca / $tickets : null;
         $ppc      = nombreOuNull(is_array($k) ? $k : [], ['products_per_ticket', 'products_per_client'])
             ?? (($produits !== null && $tickets > 0) ? $produits / $tickets : null);
 
