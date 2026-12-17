@@ -40,6 +40,7 @@ require "$racine/shared/src/Db.php";
 require "$racine/shared/src/erp_cles.php";
 require "$racine/shared/src/writes.php";
 require "$racine/shared/src/endpoints.php";
+require_once "$racine/shared/src/push.php";
 require "$racine/formation/src/suivi_franchise/routes.php";
 sfCharger();
 
@@ -92,7 +93,7 @@ function sfBasculeEtat(): void
         ? $allume . ' — une reprise rejouée n’écrase plus les dossiers existants (elle n’ajoute que les manquants) ni les étapes et leurs annexes'
         : 'jamais — une reprise rejouée rafraîchit étapes, annexes et dossiers depuis le CRM') . "\n";
     echo '  clés des notifications (sf_vapid_public / sf_vapid_private) : '
-        . (erpCle('sf_vapid_public') !== '' && erpCle('sf_vapid_private') !== '' ? 'présentes' : 'ABSENTES (la reprise les recopie du CRM)') . "\n";
+        . (erpCle('sf_vapid_public') !== '' && erpCle('sf_vapid_private') !== '' ? 'présentes' : 'ABSENTES (la reprise les recopie du CRM ; sans paire au CRM, l’allumage en crée une)') . "\n";
     foreach (['reprise_2026_12' => 'reprise', 'reprise_fichiers_2026_12' => 'reprise des fichiers'] as $cle => $nom) {
         $fait = SuiviFranchise\setting($cle);
         $bilan = json_decode((string) SuiviFranchise\setting($cle . '_bilan'), true);
@@ -144,6 +145,19 @@ if ($mode === 'reprise-simulation' || $mode === 'reprise') {
         echo "Refusé, rien n’est allumé : " . implode(' ; ', $manque) . ". Lancez le mode « reprise » jusqu’à un bilan sans erreur.\n";
         $code = 1;
     } else {
+        // Paire VAPID absente des deux côtés (le CRM ne la crée qu'au premier téléphone ouvert : aucun n'est donc abonné) :
+        // le cockpit crée la sienne. Une paire présente au CRM n'est jamais remplacée ici : c'est la reprise qui la recopie.
+        if (erpCle('sf_vapid_public') === '' && erpCle('sf_vapid_private') === '') {
+            $crmPub = (string) (Db::rows("SELECT svalue FROM crm_settings WHERE skey = 'vapid_public'")[0]['svalue'] ?? '');
+            $crmPriv = (string) ((erpClesLire(['vapid_private'], 'rec') ?? [])['vapid_private']['valeur'] ?? '');
+            if ($crmPub === '' && $crmPriv === '') {
+                echo SuiviFranchise\push_vapid() !== null
+                    ? "Paire VAPID créée au cockpit (aucune au CRM : aucun téléphone abonné).\n"
+                    : "Paire VAPID impossible à créer au cockpit (openssl).\n";
+            } else {
+                echo "Paire VAPID présente au CRM mais pas au cockpit : relancez le mode « reprise », qui la recopie.\n";
+            }
+        }
         $r = SuiviFranchise\sf_activer();
         if (($r['ok'] ?? false) === true) { echo "Allumé : sf.actif = 1.\n"; }
         else {
