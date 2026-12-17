@@ -191,6 +191,16 @@ const attendre = () => new Promise((r) => setTimeout(r, 0));
     assert.ok(b.startsWith('<button type="button" class="rail-menu" data-rail="menu" aria-label="Menu" aria-expanded="false">'), b);
   });
 
+  // Re-rendu pendant que le tiroir est ouvert (relecture finale, M-4) : le bouton dit l'état du tiroir, pas « fermé ».
+  await ok('boutonMenu : aria-expanded suit le tiroir au re-rendu', () => {
+    const m = monde();
+    assert.ok(m.Rail.boutonMenu().includes('aria-expanded="false"'), 'fermé');
+    m.html.classList.add('rail-ouvert');
+    assert.ok(m.Rail.boutonMenu().includes('aria-expanded="true"'), 'ouvert : ' + m.Rail.boutonMenu());
+    m.html.classList.remove('rail-ouvert');
+    assert.ok(m.Rail.boutonMenu().includes('aria-expanded="false"'), 'refermé');
+  });
+
   await ok('vue : une fois tant qu\'on reste sur l\'écran', async () => {
     const m = monde();
     m.Rail.vue('formation', 'accueil', '/api');
@@ -237,6 +247,15 @@ const attendre = () => new Promise((r) => setTimeout(r, 0));
     assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(m.stock['rail-declare-formation']));
     m.Rail.declarer('ouvertures', DEF, '/api');
     assert.strictEqual(m.appels.length, 2, 'un autre portail déclare');
+  });
+  await ok('declarer : les écrans alias d\'une entrée partent avec elle (relecture finale, I-1)', () => {
+    const m = monde();
+    m.Rail.declarer('pilotage', { groupes: [{ titre: 'Produits', items: [
+      { id: 'catalogue', label: 'Catalogue', ecrans: ['catalogue', 'anaprod'], alias: ['anaprod'] },
+      { id: 'benchmark', label: 'Benchmark', alias: [] }] }] }, '/api');
+    const e = m.appels[0].corps.entrees;
+    assert.deepStrictEqual(e[0], { id: 'catalogue', label: 'Catalogue', groupe: 'Produits', ecrans: ['catalogue', 'anaprod'], alias: ['anaprod'] });
+    assert.deepStrictEqual(e[1], { id: 'benchmark', label: 'Benchmark', groupe: 'Produits' });
   });
   await ok('declarer : déjà fait aujourd\'hui (stockage) → rien', () => {
     const m = monde();

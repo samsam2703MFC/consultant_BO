@@ -10,7 +10,7 @@
  *
  *   - Rail.html(def, actif) : le rail entier en chaîne HTML (un re-rendu le reconstruit tel quel), suivi du voile du
  *     tiroir. def = { portail, logo?, recherche? (HTML fourni), action? {label, href?, attrs?},
- *     groupes: [{titre, items: [{id, label, ico, href?, attrs?, n?, ext?, ecrans?}]}], compte? {nom, role, attrs?},
+ *     groupes: [{titre, items: [{id, label, ico, href?, attrs?, n?, ext?, ecrans?, alias?}]}], compte? {nom, role, attrs?},
  *     version?, quitter? {href?, attrs?} }. Une entrée est active si son id, ou l'un de ses écrans, vaut `actif`.
  *     Un `attrs` est posé tel quel (le cockpit y met son data-h) : il vient du code, jamais d'une saisie.
  *   - Rail.boutonMenu() : le bouton « Menu » du tiroir, à poser en tête de l'en-tête de la page (caché au-dessus de
@@ -183,8 +183,11 @@
       + '<div class="rail-voile" data-rail="voile"></div>';
   }
 
+  /** Le bouton Menu ; rendu pendant que le tiroir est ouvert (un re-rendu de la page), il le dit (aria-expanded). */
   function boutonMenu() {
-    return '<button type="button" class="rail-menu" data-rail="menu" aria-label="Menu" aria-expanded="false">'
+    var d = racine && racine.document;
+    var on = !!(d && d.documentElement && d.documentElement.classList && d.documentElement.classList.contains('rail-ouvert'));
+    return '<button type="button" class="rail-menu" data-rail="menu" aria-label="Menu" aria-expanded="' + (on ? 'true' : 'false') + '">'
       + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICO.menu + '"/></svg></button>';
   }
 
@@ -247,6 +250,9 @@
         if (!it || it.ext || !it.id) { return; }
         var e = { id: String(it.id), label: String(it.label == null ? '' : it.label), groupe: String(g.titre == null ? '' : g.titre) };
         if (Array.isArray(it.ecrans) && it.ecrans.length) { e.ecrans = it.ecrans.map(String); }
+        // Les écrans alias (parmi ses écrans, pas des onglets : Catalogue › anaprod) ; l'écran Usage ne leur donne une
+        // ligne que s'ils sont ouverts.
+        if (Array.isArray(it.alias) && it.alias.length) { e.alias = it.alias.map(String); }
         entrees.push(e);
       });
     });
