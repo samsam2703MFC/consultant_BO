@@ -11,6 +11,8 @@
  *   (formation, commercial ; défaut pilotage) doit être coché pour le compte connecté par téléphone ;
  *   data-portail-chemin="/ouvertures/=ouvertures" (16/12/2026) : quand l'adresse contient ce chemin, c'est ce portail-là
  *   qui est exigé (les mêmes fichiers servis sous deux adresses, /formation/ et /ouvertures/formation/) ;
+ * - window.ACCES_CONNEXION (17/12/2026) : l'adresse de la page de connexion du cockpit (celle où la garde renvoie) ;
+ *   le rail commun y mène « Se déconnecter », suivie de ?sortir=1 ;
  * - window.ACCES dit qui est connecté (role « siege » ou « franchise », nom, magasins) ; window.ACCES_PRET est une
  *   promesse rendue quand la page s'affiche (ACCES, ou null sans réseau), jamais quand elle repart ailleurs : une page
  *   qui l'attend ne lit rien sur un magasin qui n'est pas celui de la session (/production, 05/12/2026) ;
@@ -50,6 +52,8 @@
     .then(function (r) { return r.json().then(function (j) { return { code: r.status, j: j }; }); })
     .then(function (x) {
       var j = x.j || {};
+      // La page de connexion du cockpit, celle où la garde renvoie : le rail commun y mène « Se déconnecter » (?sortir=1).
+      window.ACCES_CONNEXION = cockpit(j, 'connexion/');
       if (x.code === 503) { message(j.message || 'Le serveur ne répond pas. Réessayez dans un instant.'); pret(null); return; }
       if (!j.connecte) { location.replace(cockpit(j, 'connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
       // La connexion commune (12/12/2026, src/connexion.php) : une page du siège demande une identité du siège dès que la

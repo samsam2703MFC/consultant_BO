@@ -29,6 +29,9 @@
     <link rel="stylesheet" href="apercu-tablette.css" />
     <!-- Le sélecteur des portails (12/12/2026) : Marketing · Recrutement · Formation · Pilotage · Agents IA. -->
     <link rel="stylesheet" href="portails.css" />
+    <!-- Le rail commun des portails (17/12/2026) : COPIES IDENTIQUES de shared/public/assets/ (tests_portails.php), après
+         les feuilles du module (il l'emporte sur l'ancien dessin du rail). -->
+    <link rel="stylesheet" href="rail.css" />
   </head>
   <body>
     <div id="root">
@@ -41,6 +44,8 @@
     <!-- Recadrer une photo au format 4:3 avant de l’envoyer (assistant et éditeur des SOP, 06/11/2026). -->
     <!-- Le sélecteur des portails (12/12/2026) : ses adresses viennent de /acces/moi (siège seulement). -->
     <script src="portails.js" data-api="api/cockpit"></script>
+    <!-- Le rail commun (17/12/2026) : rendu, tiroir sous 1024 px, compteurs (formation.js l'appelle). -->
+    <script src="rail.js"></script>
     <script src="recadrer.js"></script>
     <!-- La vue tablette d’une SOP ou d’un article (la vraie tablette dans un cadre, 07/11/2026). -->
     <script src="apercu-tablette.js"></script>
