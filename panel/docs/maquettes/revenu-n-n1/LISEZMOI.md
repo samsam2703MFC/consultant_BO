@@ -1,6 +1,7 @@
-# Revenu N face à N-1 — Gosselies (maquette, à valider)
+# Revenu N face à N-1 — Gosselies
 
-**Statut : maquette, rien n'est codé.** Demande du 17/12/2026 (Sam) : « Max à Gosselies check, il faut revoir ceci dans son
+**Statut : codé le 17/12/2026** dans Les chiffres › Année (Sam : « Dans le dashboard Année ») ; voir « Le code » en bas.
+Demande du 17/12/2026 (Sam) : « Max à Gosselies check, il faut revoir ceci dans son
 intégralité, les données chiffrées ne sont pas bonnes. Novembre 2025 65 637,31 et novembre 2026 65 824,46 €, et le tableau
 fausse toutes les données calculées encore. »
 
@@ -57,3 +58,47 @@ l'année à la somme des douze mois).
    « N face à N-1 »), ou seulement un signalement à TF Buddy des points 1 à 8 (nous ne pouvons pas changer son panel) ?
 2. Les frais de Gosselies (25 000 € puis 36 000 €/mois) : les vérifier avec Max avant toute lecture des pourcentages.
 3. Les recettes sans coût depuis octobre : à corriger dans TF Buddy, sinon pas de food cost ni de marge.
+
+## Décidé (17/12/2026)
+
+1. Sam : « Dans le dashboard Année ». Le bloc s'ajoute sous la bande des douze mois ; « Le détail des mois » reste replié.
+2. et 3. restent ouverts (voir « Le code », plus bas).
+
+## Le code : `code-annee-n1.png`, `code-annee-n1-etroit.png`
+
+Les chiffres › Année, sous la bande des douze mois : la carte « {Y} face à {Y-1} · au rapport de caisse »
+(`anN1`, `cleAnN1`, `cheminAnN1` de `public/dashboard/dashboard.js`, `.an-n1-*` de `dashboard.css`). Elle lit la route de
+Rapports › Efficacité (`GET /dashboard/rapports/efficacite?shop&du={Y}-01&au={Y}-12`, ou jusqu'au mois en cours), qui lit
+déjà le Z et l'an passé ; aucune route nouvelle.
+
+- En tête : CA, évolution, tickets et panier **sur les mois clos qui ont un N-1** (janvier → novembre), le mois en cours
+  dit à part.
+- Une ligne par mois : CA au Z (et ce que les corrections ont changé ensuite, « −61,10 € corrigés ensuite »), CA N-1, Δ
+  face à N-1, tickets, panier, dont B2B, personnel et frais **au CA hors TVA** (en bordeaux au-dessus des seuils du réseau,
+  `meta.seuils` : 17 % et 13,5 %), matière, pertes. Le total : les mêmes mois clos.
+- Ajouté au serveur (`rptMoisVentes`, `ep_rapports_efficacite`) : `fraisMontant` (le `shop_cost` de TF Buddy),
+  `corrections` (après − Z) et `n1Tickets`.
+
+Ce qui diffère de la maquette :
+
+- **La matière n'est plus « non lue »** : c'est celle de l'Efficacité (le cockpit la calcule sur les lignes au coût
+  connu, « sur N % du CA »).
+- **Un coût de recette à vérifier est écarté** (vu sur les vraies données : 89,6 % de matière en avril). TF Buddy marque
+  COMPLETE des recettes au coût faux : 19 lasagnes vendues 199,50 € « coûtent » 14 330,75 €, 9 cannellonis 6 785,84 €.
+  Une ligne vendue dont le coût dépasse le double de son CA hors TVA sort du calcul comme une recette sans coût
+  (`RPT_MATIERE_DOUTEUX`, `rptMatiereDe`) et se nomme : « N recettes à vérifier », les noms au survol
+  (`matiereEcartes`). Gosselies passe de 47,7 / 89,6 / 67,0 % (mars, avril, mai) à 31,6 / 37,1 / 36,1 %. La règle vaut
+  aussi pour Rapports › Efficacité, dont le « % sans coût » compte désormais ces lignes.
+- **La colonne Pertes** est gardée (les pertes déclarées, lues par `products/waste`), pas les « Déchets » du panel.
+- **Les seuils** sont ceux du réseau, pas 30 %.
+
+Recettes écartées à Gosselies en 2026 (à corriger dans TF Buddy) : Lasagne Jambon & Bolognaise, les trois Cannelloni,
+Rocher Coco (pièces), Gâteaux Anniversaire Fruits (par personne), Gâteaux d'Anniversaire Chocolat et Fruits « Chiffre »,
+Entremet 120Ø Petit Louis.
+
+Restent ouverts : les frais de Gosselies (25 000 € puis 36 000 €/mois : 51 à 58 % du CA hors TVA) à vérifier avec Max ;
+les recettes sans coût depuis octobre (la matière de novembre ne porte que sur 73 % du CA).
+
+Banc : `banc/efficacite_reelle.php` fait tourner le vrai `ep_rapports_efficacite` sur les vraies lectures de TF Buddy
+(GET seulement, par le proxy d'une session cloud) ; `node capturer-code.cjs <efficacite.json>` pose cette réponse dans le
+vrai dashboard au banc (`docs/maquettes/clients-panel/banc/banc.php`). Tests : `php panel/bin/tests_rapports.php`.

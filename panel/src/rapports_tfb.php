@@ -66,7 +66,8 @@ require_once __DIR__ . '/../../shared/src/tva_ligne.php';   // le CA HT d'une li
  * (rien n'est gardé au cockpit) :
  *   - la matière : Σ `total_cost` ÷ Σ CA HT des lignes au coût connu de `statistics/sales/product-category-groups`
  *     (ni `cost_unknown`, ni COST_INCOMPLETE), et la part du CA hors TVA sans coût (`matiereSans`). Le CA HT d'une ligne
- *     est son TTC encaissé ÷ (1 + TVA du produit), pas son `sales_net` (rptCaHtLigne ; décision 15, variante B) ;
+ *     est son TTC encaissé ÷ (1 + TVA du produit), pas son `sales_net` (rptCaHtLigne ; décision 15, variante B) ; une
+ *     recette au coût de plus du double de son CA HT est à vérifier : écartée, et nommée (`matiereEcartes`, 17/12/2026) ;
  *   - les pertes : le coût de recette jeté de `products/waste` (`period_summary.total_recipe_waste_gross`, TTC, et rien
  *     d'autre : la réponse porte la fiche du magasin et ses secrets), en part du CA TTC comme le personnel ; « rien
  *     déclaré » à 0.
@@ -483,6 +484,9 @@ function rptMoisVentes(array $r): ?array
         'matiereMontant' => ($r['material_cost'] ?? null) === null ? null : rptM($r['material_cost']),
         'personnel' => rptM($r['employee_cost_share'] ?? null), 'frais' => rptM($r['shop_cost_share'] ?? null),
         'personnelMontant' => rptM($r['employee_cost'] ?? null),
+        // Les frais du magasin en euros (17/12/2026, l'Année les rapporte au CA hors TVA) ; ce que les corrections ont ôté
+        // au Z (négatif, 0 sans correction ou sans Z) : « 65 824,46 € » et « −61,10 € corrigés ensuite » (Gosselies, novembre 2026).
+        'fraisMontant' => rptM($r['shop_cost'] ?? null), 'corrections' => $z !== null && $z > 0 ? round($apres - $z, 2) : 0.0,
         'pertes' => rptM($r['waste_cost_share'] ?? null), 'pertesMontant' => rptM($r['waste_cost'] ?? null),
         'net' => rptM($r['net_income'] ?? null), 'marge' => rptM($r['profit_margin'] ?? null)];
 }
@@ -515,22 +519,35 @@ function rptCaHtLigne(array $l, array $taux = []): float
 }
 
 /**
- * Une réponse de `statistics/sales/product-category-groups` (une ligne par produit) → {net, netConnu, cout} : le CA hors
- * TVA de toutes les lignes (rptCaHtLigne, $taux : rptTauxTva), celui des lignes au coût connu et leur coût matière ; null
- * si ce n'est pas une réponse.
+ * Une réponse de `statistics/sales/product-category-groups` (une ligne par produit) → {net, netConnu, cout, ecartes} : le CA
+ * hors TVA de toutes les lignes (rptCaHtLigne, $taux : rptTauxTva), celui des lignes au coût connu et leur coût matière ;
+ * null si ce n'est pas une réponse.
+ * Un coût à vérifier (17/12/2026, Gosselies : 19 lasagnes vendues 199,50 € « coûtent » 14 330 € en avril, COMPLETE pour TF
+ * Buddy) : une ligne vendue dont le coût dépasse RPT_MATIERE_DOUTEUX × son CA hors TVA sort du calcul comme une recette sans
+ * coût, et son nom va dans `ecartes` (les plus gros coûts d'abord). Un produit offert (CA nul) reste compté.
  */
+const RPT_MATIERE_DOUTEUX = 2.0;
+
 function rptMatiereDe($d, array $taux = []): ?array
 {
     if (!is_array($d)) { return null; }
-    $net = 0.0; $netConnu = 0.0; $cout = 0.0;
+    $net = 0.0; $netConnu = 0.0; $cout = 0.0; $ecartes = [];
     foreach (achListe($d) as $l) {
         if (!is_array($l)) { continue; }
         $n = rptCaHtLigne($l, $taux);
         $net += $n;
         $incomplet = !empty($l['cost_unknown']) || strtoupper(pclTexte($l['margin_status'] ?? '')) === 'COST_INCOMPLETE' || !is_numeric($l['total_cost'] ?? null);
-        if (!$incomplet) { $netConnu += $n; $cout += (float) $l['total_cost']; }
+        if ($incomplet) { continue; }
+        $c = (float) $l['total_cost'];
+        if ($n > 0 && $c > RPT_MATIERE_DOUTEUX * $n) {
+            $nom = trim(pclTexte($l['product_name'] ?? '')) ?: ('produit ' . (int) ($l['product_id'] ?? 0));
+            $ecartes[$nom] = ($ecartes[$nom] ?? 0.0) + $c;
+            continue;
+        }
+        $netConnu += $n; $cout += $c;
     }
-    return ['net' => round($net, 2), 'netConnu' => round($netConnu, 2), 'cout' => round($cout, 2)];
+    arsort($ecartes);
+    return ['net' => round($net, 2), 'netConnu' => round($netConnu, 2), 'cout' => round($cout, 2), 'ecartes' => array_keys($ecartes)];
 }
 
 /**
@@ -584,6 +601,7 @@ function rptCompleter(array $x, ?array $c): array
 {
     $ht = $x['ca'] - $x['tva'];
     $x['matiereSource'] = $x['matiere'] !== null ? 'tfb' : null; $x['matiereSans'] = null; $x['matiereCouvert'] = $x['matiere'] !== null ? 100.0 : null;
+    $x['matiereEcartes'] = [];
     $x['pertesSource'] = $x['pertesMontant'] !== null ? 'tfb' : null; $x['pertesRien'] = false;
     $mat = $c['mat'] ?? null;
     if ($x['matiere'] === null && $mat !== null && $mat['netConnu'] > 0 && $mat['net'] > 0) {
@@ -592,6 +610,7 @@ function rptCompleter(array $x, ?array $c): array
         $x['matiereSans'] = round(100 - $x['matiereCouvert'], 1);
         $x['matiereMontant'] = round($mat['cout'] / $mat['netConnu'] * $ht, 2);   // pour la matière du total
         $x['matiereSource'] = 'cockpit';
+        $x['matiereEcartes'] = array_slice($mat['ecartes'] ?? [], 0, 8);   // les recettes au coût à vérifier, écartées
     }
     $per = $c['per'] ?? null;
     if ($x['pertesMontant'] === null && $per !== null) {
@@ -693,6 +712,8 @@ function ep_rapports_efficacite(int $shop): array
         $p = $N1 === null ? null : ($N1[rptMoisPlus($m, -12)] ?? null);
         $ligne = ($x ?? ['mois' => $m, 'ca' => 0.0, 'vide' => true]) + [
             'n1' => $p !== null && $p['ca'] > 0 ? $p['ca'] : null,
+            // Les tickets du même mois un an plus tôt (17/12/2026, l'Année : tickets et panier face à N-1).
+            'n1Tickets' => $p !== null && $p['ca'] > 0 ? $p['tickets'] : null,
             // Le mois en cours n'est pas comparé (une partie du mois face au mois entier) : ni à N-1, ni au mois d'avant.
             'n1Pct' => $m !== $ce && $x !== null && $p !== null && $p['ca'] > 0 && $x['ca'] > 0 ? round(($x['ca'] - $p['ca']) / $p['ca'] * 100, 1) : null,
             'mmPct' => $m !== $ce && $x !== null && $avant !== null && $avant > 0 && $x['ca'] > 0 ? round(($x['ca'] - $avant) / $avant * 100, 1) : null,
