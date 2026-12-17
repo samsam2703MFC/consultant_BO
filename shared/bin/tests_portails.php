@@ -70,7 +70,10 @@ $fo = $page('formation/public/formation/index.html');
 verifier('Formation : sa garde à côté', str_contains($fo, 'src="garde.js"') && !str_contains($fo, '../assets/js/garde.js'), true);
 $co = $page('commercial/public/commercial/index.html');
 verifier('Commercial : portails.js et portails.css chargés', str_contains($co, 'assets/js/portails.js') && str_contains($co, 'assets/css/portails.css'), true);
-verifier('Commercial : le rail pose le sélecteur', str_contains($page('commercial/public/commercial/commercial.js'), "Portails.html('commercial')"), true);
+// Depuis le rail commun (17/12/2026) : rail.js pose le sélecteur du portail de sa définition (portail: 'commercial').
+$cj = $page('commercial/public/commercial/commercial.js');
+verifier('Commercial : le rail pose le sélecteur', str_contains($cj, "portail: 'commercial'") && str_contains($cj, 'Rail.html(')
+    && str_contains($co, 'src="assets/js/rail.js"'), true);
 $tr = $page('trooper/public/trooper/admin/index.html');
 verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'data-portails="agents"') && str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"'), true);
 

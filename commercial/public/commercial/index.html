@@ -24,15 +24,19 @@
   <link rel="stylesheet" href="commercial.css">
   <!-- Le sélecteur des portails (12/12/2026) : les fichiers du cockpit, par l'alias /commercial/assets/. -->
   <link rel="stylesheet" href="assets/css/portails.css">
+  <!-- Le rail commun des portails (17/12/2026) : les fichiers du cockpit, par le même alias, après commercial.css. -->
+  <link rel="stylesheet" href="assets/css/rail.css">
 </head>
 <body>
   <div class="workspace">
-    <aside class="sidebar" id="rail"></aside>
+    <div id="rail"></div>
     <div class="workspace__main">
       <header class="topbar"><div><p class="topbar__kicker" id="kicker"></p><h1 id="titre">Commercial</h1></div><div class="topbar__actions" id="actions"></div></header>
       <div class="app__body"><div id="page"><div class="vide">Chargement…</div></div></div>
     </div>
   </div>
+  <!-- Le rail commun (rendu, tiroir sous 1024 px, compteurs) ; commercial.js l'appelle. -->
+  <script src="assets/js/rail.js"></script>
   <script src="assets/js/portails.js" data-api="api/cockpit"></script>
   <script src="commercial.js"></script>
 </body>
