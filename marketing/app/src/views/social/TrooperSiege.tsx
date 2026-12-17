@@ -35,6 +35,17 @@ const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 /** « 07:00 » → « 7 h », « 20:30 » → « 20 h 30 ». */
 const heureCourte = (h?: string) => (h ? `${Number(h.slice(0, 2))} h${h.slice(3, 5) !== '00' ? ` ${h.slice(3, 5)}` : ''}` : '')
 const okDe = (p: PropositionSiege) => p.magasins.filter((m) => m.ok)
+/**
+ * Ce qu'un message demande pour Instagram (17/12/2026, Sam : « faire des posts spécifiquement pour Instagram, quand on
+ * demande à l'agent ») : « instagram » ou « insta » l'allume ; avec lui, « carrousel », « annonce » ou « éditorial »
+ * choisit le modèle (sans le mot Instagram, ces mots restent pour Facebook).
+ */
+export const igDemande = (m: string): { on: boolean; modele: string | null } => {
+  const t = m.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  if (!/\binsta(gram)?\b/.test(t)) return { on: false, modele: null }
+  const modele = /carr?ou?sel/.test(t) ? 'carrousel' : /\b(annonce|aankondiging)\b/.test(t) ? 'annonce' : /\b(edito|editorial|plein cadre)\b/.test(t) ? 'edito' : null
+  return { on: true, modele }
+}
 /** « Halle », « Halle et Corbais », « Halle, Corbais et Wavre ». */
 const listeNoms = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : (l[0] ?? ''))
 
@@ -76,6 +87,8 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
   const [catalogue, setCatalogue] = useState<{ cle: string; l: ProduitsSiege | null; erreur: string } | null>(null)
   // Le dernier dessin demandé par carte : une réponse plus ancienne est jetée.
   const seq = useRef<Record<string, number>>({})
+  // Instagram demandé aux dessins (le siège seulement) : lu au moment du dessin, pas celui du rendu qui l'a lancé.
+  const igDessin = useRef(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [erreur, setErreur] = useState('')
   const [dire, setDire] = useState('')
@@ -112,6 +125,7 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
   const magasins = cm?.magasins ?? []
   const igUnique = !!cm?.instagramUnique
   const ig = reseaux.ig && !igUnique && !auMagasin
+  igDessin.current = ig
   const magasin = cm?.magasin
   const aInsta = (id: string) => !!magasins.find((m) => m.id === id)?.instagram
   /** Les publications d'un magasin pour un post : Facebook, et Instagram s'il a son compte. */
@@ -129,14 +143,14 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
     const sur = (f: (c: Carte) => Carte) => setCartes((cs) => cs.map((c) => (c.prop.jour === jour ? f(c) : c)))
     sur((c) => ({ ...c, prop, vu: voir || c.vu, charge: true, erreurDessin: undefined }))
     api
-      .apercu(prop, prop.magasins.map((m) => m.id), voir)
+      .apercu(prop, prop.magasins.map((m) => m.id), voir, igDessin.current)
       .then((r) => {
         if (seq.current[jour] !== k) return
         sur((c) => ({
           ...c,
           prop: { ...r.proposition, heure: c.prop.heure },
           vu: r.voir ?? '',
-          vue: { image: r.image, pages: r.pages, options: r.options },
+          vue: { image: r.image, pages: r.pages, options: r.options, instagram: r.instagram ?? null },
           charge: false,
         }))
       })
@@ -145,19 +159,29 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
         sur((c) => ({ ...c, prop: avant ?? c.prop, charge: false, erreurDessin: message(e) }))
       })
   }
-  const recevoir = (r: ReponseSiege, remplacer?: string) => {
+  const recevoir = (r: ReponseSiege, remplacer?: string, envoyees?: PropositionSiege[]) => {
     setCm((x) => (x ? { ...x, phrase: r.phrase, humeur: r.humeur, portrait: r.portrait ?? x.portrait, budget: r.budget } : x))
-    const neuves: Carte[] = (r.propositions || []).map((p) => ({ prop: p, vu: okDe(p)[0]?.id ?? '', charge: true }))
+    // Le modèle Instagram choisi reste ; les textes retouchés aussi tant que le produit ne change pas.
+    const avant = Object.fromEntries((envoyees ?? cartes.map((c) => c.prop)).map((p) => [p.jour, p]))
+    const garderIg = (p: PropositionSiege): PropositionSiege => {
+      const a = avant[p.jour]
+      if (p.ig || !a?.ig) return p
+      return { ...p, ig: { modele: a.ig.modele ?? null, textes: a.produit === p.produit ? (a.ig.textes ?? {}) : {} } }
+    }
+    const neuves: Carte[] = (r.propositions || []).map((p) => {
+      const q = garderIg(p)
+      return { prop: q, vu: okDe(q)[0]?.id ?? '', charge: true }
+    })
     if (remplacer) setCartes((cs) => cs.map((c) => (c.prop.jour === remplacer ? (neuves.find((x) => x.prop.jour === remplacer) ?? c) : c)))
     else setCartes(neuves)
     for (const c of neuves) if (!remplacer || c.prop.jour === remplacer) dessiner(c.prop.jour, c.prop, c.vu)
   }
-  const demander = async (corps: object, quoi: string, remplacer?: string) => {
+  const demander = async (corps: object, quoi: string, remplacer?: string, envoyees?: PropositionSiege[]) => {
     setBusy(quoi)
     setErreur('')
     try {
       const r = await api.demander(auMagasin ? corps : { ...corps, magasins: choisis })
-      recevoir(r, remplacer)
+      recevoir(r, remplacer, envoyees)
       onPhase('propositions')
     } catch (e) {
       setErreur(message(e))
@@ -168,12 +192,28 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
   const actuelles = () => cartes.map((c) => c.prop)
   const proposer = () => void demander({ genre: 'proposer', jours, idee }, 'proposer')
   const autreIdee = (jour: string) => void demander({ genre: 'autre', jour, propositions: actuelles() }, `autre:${jour}`, jour)
+  /** Instagram allumé ou éteint : les cartes sont redessinées (avec ou sans leur post Instagram). */
+  const mettreIg = (on: boolean, modele: string | null = null) => {
+    setReseaux((x) => ({ ...x, ig: on }))
+    igDessin.current = on && !igUnique && !auMagasin
+    for (const c of cartes) {
+      if (c.fait?.id) continue
+      const prop = modele ? { ...c.prop, ig: { ...(c.prop.ig ?? {}), modele } } : c.prop
+      dessiner(c.prop.jour, prop, c.vu)
+    }
+  }
   const envoyer = () => {
     const m = dire.trim()
     if (!m) return
     setDire('')
+    const d = auMagasin || igUnique ? { on: false, modele: null } : igDemande(m)
+    if (d.on) {
+      setReseaux((x) => ({ ...x, ig: true }))
+      igDessin.current = true
+    }
     if (phase !== 'propositions' || !cartes.length) return setIdee(m)
-    void demander({ genre: 'message', message: m, propositions: actuelles() }, 'message')
+    const props = d.modele ? actuelles().map((p) => ({ ...p, ig: { ...(p.ig ?? {}), modele: d.modele } })) : actuelles()
+    void demander({ genre: 'message', message: m, propositions: props }, 'message', undefined, props)
   }
   /** Un réglage de la carte : le post est redessiné ; l'heure ne change pas le dessin. */
   const changer = (jour: string, patch: Partial<PropositionSiege>) => {
@@ -428,7 +468,7 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
             className={`fpub__puce${ig ? ' is-on' : ''}`}
             disabled={igUnique}
             title={igUnique ? 'Un seul compte Instagram pour le réseau' : 'Sur le compte Instagram de chaque magasin'}
-            onClick={() => (ig && !reseaux.fb ? undefined : setReseaux({ ...reseaux, ig: !reseaux.ig }))}
+            onClick={() => (ig && !reseaux.fb ? undefined : mettreIg(!reseaux.ig))}
           >
             Instagram
           </button>

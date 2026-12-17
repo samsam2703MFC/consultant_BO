@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { dLabel } from '../../lib/social/format'
-import type { Illustrations, OptionsSiege, PageSiege, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur } from '../../lib/social/api-trooper-siege'
+import type { Illustrations, InstagramSiege, OptionsSiege, PageSiege, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur } from '../../lib/social/api-trooper-siege'
 
 /**
  * La carte d'un post du siège (17/12/2026, maquette docs/maquettes/editeur-unique ; Sam : « les deux éditeurs doivent
@@ -17,6 +17,8 @@ export interface VueCarte {
   image: string | null
   pages: PageSiege[]
   options: OptionsSiege
+  /** Le post Instagram du magasin regardé (le siège, Instagram allumé) ; null : pas demandé. */
+  instagram?: InstagramSiege | null
 }
 export interface Carte {
   prop: PropositionSiege
@@ -89,6 +91,9 @@ export default function CarteSiege(p: CarteSiegeProps) {
   const [categorie, setCategorie] = useState('')
   const [pris, setPris] = useState<string[]>([])
   const [illus, setIllus] = useState<{ produit: string; l: Illustrations | null; erreur: string } | null>(null)
+  const [texteIg, setTexteIg] = useState<string | null>(null)
+  // Un autre magasin regardé : son texte Instagram à lui.
+  useEffect(() => setTexteIg(null), [c.vu])
 
   const page = vue?.pages.find((x) => x.id === c.vu)
   const selection = prop.mise === 'selection'
@@ -607,6 +612,22 @@ export default function CarteSiege(p: CarteSiegeProps) {
           {p.noteReseau ? <span className="muted fpub__petit">{p.noteReseau}</span> : null}
         </>
       ) : null}
+      {vue?.instagram && !p.auMagasin ? (
+        <SectionInstagram
+          ig={vue.instagram}
+          nom={page?.nom ?? ''}
+          ferme={ferme}
+          brouillon={texteIg}
+          onBrouillon={setTexteIg}
+          onModele={(modele) => p.onChanger({ ig: { ...(prop.ig ?? {}), modele } })}
+          onTexte={(t) => {
+            const textes = { ...(prop.ig?.textes ?? {}) }
+            if (t === null) delete textes[c.vu]
+            else textes[c.vu] = t
+            p.onChanger({ ig: { ...(prop.ig ?? {}), textes } })
+          }}
+        />
+      ) : null}
       {p.auMagasin ? (
         prop.magasins.some((y) => !y.ok) ? <span className="fcm__ko">{prop.magasins.find((y) => !y.ok)?.raison}</span> : null
       ) : prop.magasins.some((y) => !y.ok) ? (
@@ -635,5 +656,115 @@ export default function CarteSiege(p: CarteSiegeProps) {
         </div>
       )}
     </article>
+  )
+}
+
+/**
+ * Le post Instagram du magasin regardé (17/12/2026, maquette docs/maquettes/siege-instagram-modeles) : Facebook garde le
+ * visuel et le texte de la carte ; sur Instagram, un modèle fait pour lui (4:5), ses images et son texte, retouchable.
+ * Les règles (accroche, hashtags, lien, longueur) informent : un lien ou trop de hashtags bloquent à la programmation.
+ */
+function SectionInstagram(p: {
+  ig: InstagramSiege
+  nom: string
+  ferme: boolean
+  brouillon: string | null
+  onBrouillon: (t: string | null) => void
+  onModele: (modele: string) => void
+  onTexte: (t: string | null) => void
+}) {
+  const { ig } = p
+  if (!ig.ok) {
+    return (
+      <div className="tsg__ig">
+        <span className="tsg__libelle">Instagram</span>
+        <span className="muted fpub__petit">{ig.raison}</span>
+      </div>
+    )
+  }
+  const texte = p.brouillon ?? ig.texte ?? ''
+  const envoyer = () => {
+    if (p.brouillon === null) return
+    const v = p.brouillon.replace(/\r/g, '').trim()
+    p.onBrouillon(null)
+    if (v !== (ig.texte ?? '').trim()) p.onTexte(v || null)
+  }
+  const images = ig.images ?? []
+  return (
+    <div className="tsg__ig">
+      <span className="tsg__libelle">
+        Instagram · son propre post{p.nom ? ` · ${p.nom}` : ''}
+        {ig.langue ? ` · ${ig.langue.toUpperCase()}` : ''}
+      </span>
+      <span className="muted fpub__petit">Facebook garde le visuel et le texte ci-dessus. Sur Instagram, un modèle fait pour lui et son texte.</span>
+      <div className="tsg__ig-modeles" role="radiogroup" aria-label="Le modèle Instagram">
+        {ig.modeles.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={m.id === ig.modele}
+            className={m.id === ig.modele ? 'is-on' : ''}
+            disabled={p.ferme}
+            title={m.detail}
+            onClick={() => m.id !== ig.modele && p.onModele(m.id)}
+          >
+            <b>{m.nom}</b>
+            <small>{m.id === ig.conseil ? 'Conseillé par Trooper' : m.detail}</small>
+          </button>
+        ))}
+      </div>
+      {images.length ? (
+        <div className={`tsg__ig-images${images.length > 1 ? ' is-plusieurs' : ''}`}>
+          {images.map((src, i) => (
+            <img key={i} src={src} alt={i === 0 ? (ig.alt ?? '') : ''} />
+          ))}
+        </div>
+      ) : null}
+      {images.length > 1 ? <span className="muted fpub__petit">{images.length} images, dans l’ordre du carrousel.</span> : null}
+      <div className="tsg__ph">
+        <div className="h">
+          <small>Le texte Instagram{ig.langue ? ` (${ig.langue.toUpperCase()})` : ''}</small>
+          {ig.texteRegles === false ? (
+            <button type="button" className="tsg__ph-b" disabled={p.ferme} onClick={() => p.onTexte(null)}>
+              Reprendre celui de Trooper
+            </button>
+          ) : null}
+        </div>
+        <textarea
+          rows={7}
+          maxLength={2200}
+          value={texte}
+          disabled={p.ferme}
+          aria-label="Le texte Instagram"
+          onChange={(e) => p.onBrouillon(e.target.value)}
+          onBlur={envoyer}
+        />
+        <div className="n">
+          <span>{ig.texteRegles === false ? 'Ton texte, pour ce magasin' : 'Le texte de Trooper ; tu peux le retoucher'}</span>
+          <span>{[...texte].length} / 2200</span>
+        </div>
+      </div>
+      {ig.regles?.length ? (
+        <ul className="tsg__ig-regles">
+          {ig.regles.map((r) => (
+            <li key={r.cle} className={r.ok ? 'is-ok' : 'is-ko'}>
+              {r.texte}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="tsg__ig-infos">
+        <div>
+          <small>Texte alternatif</small>
+          <span>{ig.alt}</span>
+        </div>
+        <div>
+          <small>Lieu</small>
+          <span>{ig.lieu}</span>
+          <span className="muted">Dans le texte (📍) : l’API d’Instagram ne pose pas le lieu.</span>
+        </div>
+      </div>
+    </div>
   )
 }

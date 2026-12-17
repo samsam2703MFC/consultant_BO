@@ -161,7 +161,7 @@ function socIgRegles(string $texte): array
         ['cle' => 'accroche', 'ok' => $n > 0 && $n <= SOC_IG_ACCROCHE_MAX, 'texte' => $n === 0 ? 'Une accroche en première ligne' : ($n <= SOC_IG_ACCROCHE_MAX
             ? "Accroche : $n signes, visible avant « plus »" : "Accroche : $n signes, coupée après " . SOC_IG_ACCROCHE_MAX)],
         ['cle' => 'hashtags', 'ok' => $h <= SOC_IG_HASHTAGS_MAX, 'texte' => $h . ' hashtag' . ($h > 1 ? 's' : '') . ' sur ' . SOC_IG_HASHTAGS_MAX . ($h > SOC_IG_HASHTAGS_MAX ? ' : trop' : '')],
-        ['cle' => 'lien', 'ok' => !$lien, 'texte' => $lien ? 'Un lien ne se clique pas sur Instagram : retirez-le' : 'Pas de lien : « en boutique »'],
+        ['cle' => 'lien', 'ok' => !$lien, 'texte' => $lien ? 'Un lien ne se clique pas sur Instagram : retirez-le' : 'Pas de lien : le texte renvoie au magasin'],
         ['cle' => 'longueur', 'ok' => mb_strlen($t) <= SOC_IG_TEXTE_MAX, 'texte' => mb_strlen($t) . ' signes sur ' . SOC_IG_TEXTE_MAX],
     ];
 }

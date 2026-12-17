@@ -73,3 +73,29 @@ un lien qui ne se clique pas sur Instagram, pas de hashtags, pas de texte altern
   (2,10 €) est un exemple : le module prendra la photo et le prix du produit, comme aujourd'hui.
 - Au codage : le carrousel se publie par l’API (conteneurs enfants) ; le texte alternatif et le lieu par l’API sont à vérifier ; la carte du
   siège gagne la partie Instagram ; Facebook ne change pas.
+
+## Codé (17/12/2026, « Coder la maquette »)
+
+- **Serveur** : `api/social/src/visuel_instagram.php` dessine les trois modèles en 1080 × 1350 (Éditorial plein cadre,
+  Carrousel, L'annonce) avec les polices et les couleurs du réseau, et écrit le texte Instagram (accroche, produit et
+  prix, 📍 le magasin et ses heures, l'appel, cinq hashtags au plus), son texte alternatif et ses règles.
+  `POST /siege/assistant/apercu` le rend avec `instagram: true` ; `POST /siege/assistant/posts` le pose dans chaque post
+  (`igPost`), et la publication envoie ses images (carrousel compris) et `alt_text` au lieu du visuel de Facebook.
+  Recette : 1200 ok.
+- **Carte du siège** (Marketing › Créer un post, Instagram allumé) : sous le texte Facebook, « Instagram · son propre
+  post » pour le magasin regardé : les trois modèles (celui que Trooper conseille est dit), les images (dans l'ordre du
+  carrousel), le texte retouchable (il ne vaut que pour ce magasin ; « Reprendre celui de Trooper »), les règles avec
+  un point vert ou rouge, le texte alternatif et le lieu.
+- **Par l'agent** : un message à Trooper qui dit « Instagram » (ou « insta ») allume Instagram ; avec « carrousel »,
+  « annonce » ou « éditorial », il choisit aussi le modèle. Sans le mot Instagram, ces mots restent pour Facebook.
+- Captures : `code-0-banc.jpg` (les modèles dessinés par le code, `banc/rendre.php`), `code-1-carte.png` (Halle, NL),
+  `code-2-carrousel.png`, `code-3-texte.png` (un lien et six hashtags : les règles le disent, la programmation le
+  refuse pour ce magasin). `node capturer-code.cjs` les refait (banc local, base `*_test`).
+
+**Écart avec la maquette** : les modèles se choisissent par leur nom (trois rectangles), pas par trois vignettes
+dessinées : dessiner les trois à chaque changement coûterait trois rendus par carte. Les images du modèle choisi
+s'affichent dessous.
+
+**À vérifier à la première vraie publication** : le texte alternatif (`alt_text`) sur les conteneurs d'Instagram. Le
+lieu n'est pas posé par l'API : il est dans le texte (📍). Les messages privés d'Instagram se lisent dans l'application
+Instagram (le module n'a plus d'écran de messages).

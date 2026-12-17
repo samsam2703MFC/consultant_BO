@@ -62,3 +62,15 @@ Instagram du réseau, messages).
   seulement) et marque la Page et le compte Instagram de Halle reliés, pour que l'« avant » montre tout. L'« après »
   est le même écran où seuls les retraits sont faits dans la page (`capturer.cjs`, qui vérifie qu'il ne reste aucun
   « Instagram »). `python3 planche.py` refait la planche.
+
+## Codé (17/12/2026, « Coder la maquette »)
+
+- **Espace boutique** : plus d'Instagram ni de messages privés dans le calendrier, Créer un post, Trooper (lien
+  Facebook seulement), les commentaires, les opérations et l'aide ; les pages Grille Instagram et Messages sont
+  retirées. Le dashboard (Réseaux sociaux) et l'assistant du magasin perdent aussi ces onglets.
+- **Serveur** : un magasin publie sur sa Page Facebook seulement ; `/franchise/instagram*` et `/franchise/messages*`
+  répondent 403 « … Rechargez la page. ». Les messages privés ne sont plus envoyés aux magasins : ils restent au
+  réseau, dans l'application Instagram et la boîte de la Page.
+- **Le siège** garde Instagram (ses posts, sur le compte de chaque magasin) : voir `../siege-instagram-modeles/`.
+- **Onglets restés ouverts** : un `ig: true` envoyé par un ancien écran est accepté (Facebook seulement) ; la grille et
+  les messages répondent « Rechargez la page » ; un ancien lien du dashboard vers eux ouvre le calendrier.
