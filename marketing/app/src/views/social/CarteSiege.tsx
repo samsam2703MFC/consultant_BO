@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dLabel } from '../../lib/social/format'
-import type { OptionsSiege, PageSiege, PostProgramme, ProduitsSiege, PropositionSiege } from '../../lib/social/api-trooper-siege'
+import type { Illustrations, OptionsSiege, PageSiege, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur } from '../../lib/social/api-trooper-siege'
 
 /**
  * La carte d'un post du siège (17/12/2026, maquette docs/maquettes/editeur-unique ; Sam : « les deux éditeurs doivent
@@ -8,6 +8,9 @@ import type { OptionsSiege, PageSiege, PostProgramme, ProduitsSiege, Proposition
  * (Assistant IA › Community manager, panel/public/dashboard/dashboard.js : ipvMiseRang, ipvFonds, ipvPromoBouton,
  * ipvPhraseRang), dessinée par le même moteur. Le siège n'y ajoute que la ligne des magasins (chacun dans sa langue ; le
  * magasin choisi montre son visuel et son texte). Chaque changement redessine le post (api/social/src/assistantsiege.php).
+ * L'éditeur unique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) : au magasin, pas de ligne des magasins ;
+ * pour les deux, le cadeau d'une promotion (en photo, pastille) et l'illustration du produit ; au magasin, le post ou
+ * le dark post (son budget pub).
  */
 
 export interface VueCarte {
@@ -63,6 +66,12 @@ export interface CarteSiegeProps {
   onHeure: (h: string) => void
   onRetirer: () => void
   onAutre: () => void
+  /** L'éditeur du magasin (sa session) : ni ligne des magasins, le dark post. */
+  auMagasin?: boolean
+  /** Les budgets d'un dark post (au magasin) ; null : pas encore lus. */
+  pub?: PubEditeur | null
+  /** Les illustrations du produit chez le magasin regardé. */
+  onIllustrations?: (produit: string) => Promise<Illustrations>
 }
 
 export default function CarteSiege(p: CarteSiegeProps) {
@@ -79,6 +88,7 @@ export default function CarteSiege(p: CarteSiegeProps) {
   const [cherche, setCherche] = useState('')
   const [categorie, setCategorie] = useState('')
   const [pris, setPris] = useState<string[]>([])
+  const [illus, setIllus] = useState<{ produit: string; l: Illustrations | null; erreur: string } | null>(null)
 
   const page = vue?.pages.find((x) => x.id === c.vu)
   const selection = prop.mise === 'selection'
@@ -140,6 +150,29 @@ export default function CarteSiege(p: CarteSiegeProps) {
 
   const voirNom = prop.magasins.find((x) => x.id === c.vu)
 
+  // ----- L'illustration du produit (le dashboard : ipvIllus) -----
+  const ouvrirIllus = () => {
+    const prod = prop.produit
+    if (!prod || !p.onIllustrations) return
+    if (illus?.produit === prod) return setIllus(null)
+    setIllus({ produit: prod, l: null, erreur: '' })
+    p.onIllustrations(prod)
+      .then((l) => setIllus((y) => (y?.produit === prod ? { ...y, l } : y)))
+      .catch((e) => setIllus((y) => (y?.produit === prod ? { ...y, erreur: e instanceof Error ? e.message : String(e) } : y)))
+  }
+  const illusCur = prop.illus ?? illus?.l?.auto ?? null
+
+  // ----- Le cadeau d'une promotion -----
+  const cadeau = typeof prop.promotion === 'object' && prop.promotion?.cadeau ? prop.promotion.cadeau : null
+
+  // ----- Post ou dark post (au magasin) -----
+  const dark = prop.type === 'dark'
+  const pubOptions = p.pub?.options ?? []
+  const pubDefaut = () => {
+    const o2 = pubOptions.find((y) => y.n === p.pub?.conseil) ?? pubOptions[0]
+    return o2 ? { n: o2.n, montant: o2.montant } : null
+  }
+
   return (
     <article className={`card fcm__carte tsg__carte${fait ? ' is-fait' : ''}`}>
       <div className="fcm__carte-tete">
@@ -166,6 +199,7 @@ export default function CarteSiege(p: CarteSiegeProps) {
         )}
       </div>
 
+      {p.auMagasin ? null : (
       <div className="tsg__magasins" role="group" aria-label="Voir le post d’un magasin">
         {prop.magasins.map((x) => (
           <button
@@ -180,6 +214,7 @@ export default function CarteSiege(p: CarteSiegeProps) {
           </button>
         ))}
       </div>
+      )}
 
       <div className={`tsg__visuel${vue?.image ? '' : ' is-attente'}${c.charge ? ' is-calcul' : ''}`}>
         {vue?.image ? <img src={vue.image} alt={`Le visuel de ${voirNom?.nom ?? ''}`} /> : <span>{c.charge || !vue ? 'Le visuel se dessine…' : 'Aucun des magasins choisis ne peut publier ce post.'}</span>}
@@ -280,7 +315,39 @@ export default function CarteSiege(p: CarteSiegeProps) {
                   <small>{[prop.sansPrix ? '' : y.court, y.detail].filter(Boolean).join(' · ')}</small>
                 </button>
               ))}
-              <p>Lus dans TF Buddy chez {voirNom?.nom ?? 'ce magasin'}. Ils se créent au réseau, pas ici ; un magasin où la promotion ne vaut pas ne reçoit pas ce post.</p>
+              <p>
+                Lus dans TF Buddy chez {voirNom?.nom ?? 'ce magasin'}. Ils se créent au réseau, pas ici
+                {p.auMagasin ? '.' : ' ; un magasin où la promotion ne vaut pas ne reçoit pas ce post.'}
+              </p>
+            </div>
+          ) : null}
+
+          {/* Le cadeau d'une promotion qui offre un autre produit (le dashboard : promo-cadeau-produit) */}
+          {cadeau ? (
+            <div className="tsg__rang tsg__cadeau">
+              <small>Le cadeau{cadeau.nom ? ` · ${cadeau.nom}` : ''}</small>
+              <button
+                type="button"
+                className={`tsg__prix${prop.sansCadeau ? '' : ' is-on'}`}
+                role="switch"
+                aria-checked={!prop.sansCadeau}
+                title={prop.sansCadeau ? 'Le cadeau n’est pas sur le visuel' : 'La photo du cadeau sur le visuel'}
+                disabled={ferme}
+                onClick={() => p.onChanger({ sansCadeau: !prop.sansCadeau })}
+              >
+                En photo<span className="t" />
+              </button>
+              <button
+                type="button"
+                className={`tsg__prix${prop.sansPastille ? '' : ' is-on'}`}
+                role="switch"
+                aria-checked={!prop.sansPastille}
+                title={prop.sansPastille ? 'Sans la pastille du cadeau' : 'La pastille du cadeau sur le visuel'}
+                disabled={ferme}
+                onClick={() => p.onChanger({ sansPastille: !prop.sansPastille })}
+              >
+                Pastille<span className="t" />
+              </button>
             </div>
           ) : null}
 
@@ -334,12 +401,20 @@ export default function CarteSiege(p: CarteSiegeProps) {
                 }}
               />
               <div className="n">
-                <span className={prop.phraseLibre ? 'libre' : ''}>{prop.phraseLibre ? 'Ta phrase : elle part telle quelle' : 'Une phrase du réseau ; tu peux l’adapter'}</span>
+                <span className={prop.phraseLibre ? 'libre' : ''}>
+                  {p.auMagasin
+                    ? prop.phraseLibre
+                      ? 'Ta phrase : le post passe « À valider »'
+                      : 'Une phrase du réseau ; changée, le post passe « À valider »'
+                    : prop.phraseLibre
+                      ? 'Ta phrase : elle part telle quelle'
+                      : 'Une phrase du réseau ; tu peux l’adapter'}
+                </span>
                 <span>
                   {[...phrase].length} / {max}
                 </span>
               </div>
-              {nlOk.length && prop.phraseLibre ? (
+              {p.auMagasin ? null : nlOk.length && prop.phraseLibre ? (
                 <>
                   <div className="h p">
                     <small>En néerlandais, pour {listeNoms(nlOk)}</small>
@@ -382,9 +457,16 @@ export default function CarteSiege(p: CarteSiegeProps) {
               </span>
             </div>
             {prods === null ? (
-              <p className="noms">{[prop.produit, ...(selection ? (prop.autres ?? []) : [])].filter(Boolean).map((id) => nomDe(id)).join(', ')}</p>
+              <div className="tsg__noms">
+                <p className="noms">{[prop.produit, ...(selection ? (prop.autres ?? []) : [])].filter(Boolean).map((id) => nomDe(id)).join(', ')}</p>
+                {!selection && prop.produit && p.onIllustrations ? (
+                  <button type="button" className="tsg__lien" aria-expanded={illus?.produit === prop.produit} disabled={ferme} onClick={ouvrirIllus}>
+                    L’illustration ▾
+                  </button>
+                ) : null}
+              </div>
             ) : !catalogue ? (
-              <p className="noms muted">{p.catalogueErreur || 'Je lis les produits que tous les magasins choisis vendent…'}</p>
+              <p className="noms muted">{p.catalogueErreur || (p.auMagasin ? 'Je lis tes produits…' : 'Je lis les produits que tous les magasins choisis vendent…')}</p>
             ) : prods === 'un' ? (
               <div className="tsg__choix">
                 <input className="fpub__champ" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher dans tout le catalogue du webshop…" autoFocus />
@@ -394,7 +476,9 @@ export default function CarteSiege(p: CarteSiegeProps) {
                       {y.nom}
                     </button>
                   ))}
-                  {!trouves.length ? <span className="muted fpub__petit">Aucun produit vendu par tous les magasins choisis.</span> : null}
+                  {!trouves.length ? (
+                    <span className="muted fpub__petit">{p.auMagasin ? 'Aucun de tes produits ne porte ce nom.' : 'Aucun produit vendu par tous les magasins choisis.'}</span>
+                  ) : null}
                 </div>
                 <div className="tsg__choix-pied">
                   <button type="button" className="tsg__lien" onClick={() => setProds(null)}>
@@ -440,20 +524,92 @@ export default function CarteSiege(p: CarteSiegeProps) {
                 </div>
               </div>
             )}
+            {illus && illus.produit === prop.produit && !selection ? (
+              <div className="tsg__illus" role="listbox" aria-label="L’illustration du produit">
+                {!illus.l ? (
+                  <span className="muted fpub__petit">{illus.erreur || 'Je cherche ses illustrations…'}</span>
+                ) : !illus.l.illustrations.length ? (
+                  <span className="muted fpub__petit">Aucune illustration pour ce produit : ajoute une photo dans la médiathèque de TF Buddy.</span>
+                ) : (
+                  illus.l.illustrations.map((y) => (
+                    <button
+                      key={y.cle}
+                      type="button"
+                      role="option"
+                      aria-selected={y.cle === illusCur}
+                      className={y.cle === illusCur ? 'is-on' : ''}
+                      title={y.nom}
+                      onClick={() => {
+                        setIllus(null)
+                        if (y.cle !== illusCur) p.onChanger({ illus: y.cle })
+                      }}
+                    >
+                      <img src={y.url} alt="" />
+                      <small>{y.nom}</small>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
           </div>
+
+          {/* Post ou dark post (au magasin : son budget pub ; un dark post est une publicité Facebook) */}
+          {p.auMagasin ? (
+            <div className="tsg__ph">
+              <div className="h">
+                <small>La publication</small>
+              </div>
+              <span className="tsg__seg tsg__seg--plein" role="group" aria-label="Post ou dark post">
+                <button type="button" className={!dark ? 'is-on' : ''} aria-pressed={!dark} disabled={ferme} onClick={() => dark && p.onChanger({ type: 'post', pub: null })}>
+                  Post
+                </button>
+                <button
+                  type="button"
+                  className={dark ? 'is-on' : ''}
+                  aria-pressed={dark}
+                  disabled={ferme || !p.pub?.ouvert || !pubOptions.length}
+                  title={p.pub && !p.pub.ouvert ? (p.pub.raison ?? '') : 'Une publicité sur Facebook, payée par ton budget pub'}
+                  onClick={() => !dark && p.onChanger({ type: 'dark', pub: pubDefaut() })}
+                >
+                  Dark post
+                </button>
+              </span>
+              {dark ? (
+                <select
+                  className="fpub__champ"
+                  aria-label="Le budget du dark post"
+                  value={prop.pub?.n ?? ''}
+                  disabled={ferme}
+                  onChange={(e) => {
+                    const y = pubOptions.find((z) => z.n === Number(e.target.value))
+                    if (y) p.onChanger({ pub: { n: y.n, montant: y.montant } })
+                  }}
+                >
+                  {pubOptions.map((y) => (
+                    <option key={y.n} value={y.n}>
+                      {[y.nom, `${y.montant.toFixed(2).replace('.', ',')} €`, y.jours ? pluriel(y.jours, 'jour') : '', y.portee ?? ''].filter(Boolean).join(' · ')}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+            </div>
+          ) : null}
         </>
       ) : null}
 
       {page ? (
         <>
           <span className="tsg__libelle">
-            Texte · {page.nom} · {page.langue.toUpperCase()}
+            Texte · {p.auMagasin ? '' : `${page.nom} · `}
+            {page.langue.toUpperCase()}
           </span>
           <p className="fcm__texte is-entier">{page.texte}</p>
           {p.noteReseau ? <span className="muted fpub__petit">{p.noteReseau}</span> : null}
         </>
       ) : null}
-      {prop.magasins.some((y) => !y.ok) ? (
+      {p.auMagasin ? (
+        prop.magasins.some((y) => !y.ok) ? <span className="fcm__ko">{prop.magasins.find((y) => !y.ok)?.raison}</span> : null
+      ) : prop.magasins.some((y) => !y.ok) ? (
         <span className="muted fpub__petit">
           Ne le reçoit pas :{' '}
           {prop.magasins
@@ -466,8 +622,10 @@ export default function CarteSiege(p: CarteSiegeProps) {
       {c.fait?.erreur ? <span className="fcm__ko">{c.fait.erreur}</span> : null}
       {fait ? (
         <span className="tsg__fait">
-          Programmé · {pluriel(c.fait?.magasins.length ?? 0, 'magasin')}
-          {c.fait?.publications ? ` · ${pluriel(c.fait.publications, 'publication')}` : ''}
+          {p.auMagasin
+            ? `${c.fait?.statut || 'Programmé'} · ${dark ? 'dark post sur Facebook' : 'sa Page Facebook'}`
+            : `Programmé · ${pluriel(c.fait?.magasins.length ?? 0, 'magasin')}`}
+          {!p.auMagasin && c.fait?.publications ? ` · ${pluriel(c.fait.publications, 'publication')}` : ''}
         </span>
       ) : (
         <div className="fcm__actions">

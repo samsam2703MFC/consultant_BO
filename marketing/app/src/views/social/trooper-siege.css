@@ -100,3 +100,18 @@
 .tsg__choix-pied { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .tsg__choix-pied > span { margin-right: auto; }
 .tsg__libelle { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+
+/* L'éditeur unique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) : le cadeau, l'illustration, le post ou
+   le dark post du magasin. Ni pastille ni bande : des rectangles arrondis, l'état par la couleur du texte. */
+.tsg__cadeau .tsg__prix + .tsg__prix { margin-left: 10px; }
+.tsg__noms { display: flex; align-items: baseline; gap: 8px; }
+.tsg__noms .noms { flex: 1 1 auto; min-width: 0; }
+.tsg__noms .tsg__lien { font-size: 11.5px; white-space: nowrap; }
+.tsg__illus { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin-top: 6px; }
+.tsg__illus > .muted { grid-column: 1 / -1; }
+.tsg__illus button { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: 6px; background: #fff; padding: 4px; cursor: pointer; font: inherit; }
+.tsg__illus button.is-on { border: 2px solid var(--accent); padding: 3px; }
+.tsg__illus img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--paper); border-radius: 4px; }
+.tsg__illus small { font-size: 10px; color: var(--muted); line-height: 1.2; text-align: center; }
+.tsg__seg--plein { margin-top: 4px; }
+.tsg__ph select.fpub__champ { margin-top: 6px; width: 100%; font-size: 12.5px; }

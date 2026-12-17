@@ -1065,6 +1065,42 @@ $cmReponse = [200, ['humeur' => $cmHumeur, 'phrase' => 'Autre chose.', 'budget' 
 [$c5] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'autre', 'jour' => date('Y-m-d', strtotime('+19 days')), 'propositions' => [$pa]]);
 check('« Autre idée » : la seule proposition de ce jour revient ; un jour sans proposition refusé', $code === 200 && count($p4['propositions']) === 1 && $p4['propositions'][0]['idee'] === 'autre'
     && ($cmAppels[1]['demande']['jour'] ?? '') === $jA && $c5 === 422, json_encode($p4['propositions'] ?? $p4));
+echo "  l’éditeur unique, bloqué sur son magasin\n";
+// 17/12/2026, maquette docs/maquettes/editeur-unique-magasin : l'éditeur du siège, bloqué sur le magasin de la session
+// (src/assistantmagasin.php) ; sa Page Facebook seulement ; les règles du réseau restent (sfAbProgrammer, via assistant).
+[$code, $ed] = $fr('GET', '/franchise/assistant');
+check('éditeur magasin : l’état dit son magasin — sa Page, sa langue (Halle : néerlandais)', $code === 200 && ($ed['magasin']['id'] ?? '') === '4'
+    && ($ed['magasin']['langue'] ?? '') === 'nl' && is_bool($ed['magasin']['facebook'] ?? null), json_encode([$code, $ed['magasin'] ?? $ed]));
+[$code, $edA] = $fr('POST', '/franchise/assistant/apercu', ['proposition' => $pb]);
+check('éditeur magasin : l’aperçu — relu chez lui, son texte en néerlandais à son prix, la réponse de l’éditeur du siège (un seul magasin)',
+    $code === 200 && ($edA['voir'] ?? '') === '4' && count($edA['pages'] ?? []) === 1 && str_contains((string) ($edA['pages'][0]['texte'] ?? ''), 'Krokante brioche')
+    && ($edA['proposition']['magasins'][0]['id'] ?? '') === '4' && ($edA['proposition']['jour'] ?? '') === $jB && count($edA['options']['fonds'] ?? []) >= 4
+    && !in_array('gamme', array_column($edA['options']['mises'] ?? [], 'id'), true) && array_key_exists('image', $edA), json_encode([$code, $edA['pages'] ?? $edA, $edA['proposition'] ?? null]));
+[$code, $edX] = $fr('POST', '/franchise/assistant/apercu', ['proposition' => ['produit' => 'p999'] + $pb]);
+[$code2, $edY] = $fr('POST', '/franchise/assistant/apercu', ['proposition' => ['jour' => 'demain'] + $pb]);
+check('éditeur magasin : un produit qu’il ne vend pas, un jour invalide : 422', $code === 422 && $code2 === 422, json_encode([$code, $edX, $code2, $edY]));
+[$code, $edP] = $fr('GET', '/franchise/assistant/produits');
+check('éditeur magasin : ses produits, par catégorie', $code === 200 && in_array('p1', array_column($edP['produits'] ?? [], 'id'), true) && in_array('Viennoiseries', $edP['categories'] ?? [], true), json_encode([$code, $edP]));
+[$code] = $fr('GET', '/franchise/assistant/produits', [], ['shop' => '5']);
+[$code2] = $fr('POST', '/franchise/assistant/posts', ['shop' => '5', 'propositions' => [$pb]]);
+check('éditeur magasin : un autre magasin demandé dans la requête, refusé (le magasin est celui de la session)', $code === 403 && $code2 === 403, json_encode([$code, $code2]));
+[$code, $edI] = $fr('POST', '/franchise/assistant/posts', ['propositions' => [$pb], 'reseaux' => ['fb' => true, 'ig' => true]]);
+[$code2, $edI2] = $fr('POST', '/franchise/assistant/posts', ['propositions' => [['ig' => true] + $pb]]);
+check('éditeur magasin : Instagram refusé, rien créé', $code === 422 && str_contains((string) ($edI['error'] ?? ''), 'Facebook') && $code2 === 422, json_encode([$code, $edI, $code2]));
+$edPage = (string) (socShop('4')['ids']['page_id'] ?? '');
+if ($edPage === '') { socShopPut('4', ['ids' => ['page_id' => 'PAGE-HALLE-TEST'] + (array) (socShop('4')['ids'] ?? [])]); }
+$nEd = count(socItems('posts'));
+[$code, $edG] = $fr('POST', '/franchise/assistant/posts', ['propositions' => [$pb]]);
+$edPost = socItem('posts', (string) ($edG['posts'][0]['id'] ?? '')) ?? [];
+check('éditeur magasin : « Programmer » — un post sur sa Page Facebook seulement, par le chemin du dashboard (Trooper, quota du réseau)',
+    $code === 201 && ($edG['programmes'] ?? 0) === 1 && ($edG['publications'] ?? 0) === 1 && ($edPost['shops'] ?? null) === ['4'] && !empty($edPost['fb']) && empty($edPost['ig'])
+    && ($edPost['origin'] ?? '') === 'franchise' && ($edPost['date'] ?? '') === $jB && count(socItems('posts')) === $nEd + 1 && is_array($edG['semaines'] ?? null),
+    json_encode([$code, $edG, array_intersect_key($edPost, array_flip(['shops', 'fb', 'ig', 'origin', 'status', 'date', 'time']))]));
+[$code, $edD] = $fr('POST', '/franchise/assistant/posts', ['propositions' => [$pb]]);
+check('éditeur magasin : programmé deux fois, rien n’est refait', $code === 201 && ($edD['posts'][0]['id'] ?? null) === ($edG['posts'][0]['id'] ?? 'x') && ($edD['publications'] ?? 1) === 0
+    && count(socItems('posts')) === $nEd + 1, json_encode($edD));
+foreach (array_filter([(string) ($edG['posts'][0]['id'] ?? '')]) as $x) { socItemDelete('posts', $x); socUnqueue($x); }
+if ($edPage === '') { socShopPut('4', ['ids' => array_diff_key((array) (socShop('4')['ids'] ?? []), ['page_id' => 1])]); }
 $cmReponse = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
 [$code, $b402] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => [$jA]]);
 check('budget du mois épuisé : 402, dit tel quel', $code === 402 && str_contains($b402['error'], 'budget du mois'), json_encode([$code, $b402]));
@@ -5746,6 +5782,10 @@ socSettingPut('tfb_cache_catalogue_5', ['items' => array_merge($catSi[1]['items'
 check('siège : les produits que tous les magasins choisis vendent, avec leur catégorie (« Un produit », « Plusieurs d’une catégorie »)',
     $code === 200 && array_column($pdS['produits'] ?? [], 'id') === ['p1', 'p2'] && ($pdS['produits'][0]['categorie'] ?? '') === 'Viennoiseries' && ($pdS['produits'][0]['photo'] ?? false) === true
     && ($pdS['categories'] ?? []) === ['Viennoiseries'], json_encode([$code, $pdS]));
+[$code, $ilS] = $fr('GET', '/siege/assistant/illustrations', [], ['produit' => 'p1', 'magasin' => '4']);
+[$code2] = $fr('GET', '/siege/assistant/illustrations', [], ['produit' => 'p1', 'magasin' => '999']);
+check('siège : les illustrations d’un produit chez le magasin regardé (la liste du franchisé) ; un magasin hors réseau, 422',
+    $code === 200 && ($ilS['produit'] ?? '') === 'p1' && is_array($ilS['illustrations'] ?? null) && $code2 === 422, json_encode([$code, $ilS, $code2]));
 $sel = array_replace($sp1, ['mise' => 'selection', 'autres' => ['p2'], 'phraseSelection' => 'Chaud et fait maison']);
 [$code, $apL] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sel, 'magasins' => ['4', '5'], 'voir' => '4']);
 $apLP = array_column($apL['pages'] ?? [], null, 'id');

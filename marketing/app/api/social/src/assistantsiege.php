@@ -29,6 +29,7 @@ declare(strict_types=1);
  *   POST /siege/assistant/apercu           {proposition, magasins, voir} → la proposition relue, le texte de chaque magasin
  *                                          (et s'il peut la publier), le visuel du magasin regardé, les options de la carte
  *   GET  /siege/assistant/produits?magasins=a,b  les produits que tous vendent, par catégorie (« Un produit », « Plusieurs »)
+ *   GET  /siege/assistant/illustrations?produit=&magasin=  les illustrations du produit chez le magasin regardé
  *   POST /siege/assistant/posts            {propositions: [{…, magasins}], reseaux: {fb, ig}} → un post par magasin, programmé
  *
  * Instagram (17/12/2026, Sam : « ajouter Instagram aux posts du siège », maquette docs/maquettes/trooper-siege-instagram) :
@@ -48,6 +49,11 @@ function socCmSiegeRoute(string $method, string $path): ?array
     if ($method === 'POST' && $path === '/siege/assistant/apercu') { return [200, socCmSiegeApercu(body())]; }
     if ($method === 'GET' && $path === '/siege/assistant/produits') { return [200, socCmSiegeProduits(socCmSiegeChoisis(explode(',', (string) ($_GET['magasins'] ?? ''))))]; }
     if ($method === 'POST' && $path === '/siege/assistant/posts') { return [201, socCmSiegeProgrammer(body())]; }
+    // Les illustrations d'un produit chez le magasin regardé (17/12/2026, maquette editeur-unique-magasin) : la même liste
+    // que chez le franchisé ; le choix part avec la proposition (`illus`) et chaque magasin le relit chez lui.
+    if ($method === 'GET' && $path === '/siege/assistant/illustrations') {
+        return [200, sfAbIllustrations(socCmSiegeChoisis([(string) ($_GET['magasin'] ?? '')])[0], (string) ($_GET['produit'] ?? ''))];
+    }
     if ($method === 'POST' && $path === '/siege/assistant/voix') {
         $d = TroopCm::exiger(TroopCm::appeler(['op' => 'voix'] + socCmSiegeQui(false), 60));
         return [200, ['audio' => (string) ($d['audio'] ?? '')]];

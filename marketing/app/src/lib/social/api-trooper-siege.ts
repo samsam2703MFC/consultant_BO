@@ -97,7 +97,7 @@ export interface PropositionSiege {
   mise?: string | null
   fond?: string | null
   sansPrix?: boolean
-  promotion?: { id: number; nom?: string; court?: string } | number | null
+  promotion?: { id: number; nom?: string; court?: string; cadeau?: { nom?: string } | null } | number | null
   menu?: { id: number; nom?: string; court?: string } | number | null
   modeleAvant?: string | null
   autres?: string[]
@@ -107,6 +107,14 @@ export interface PropositionSiege {
   phraseLibre?: boolean
   /** Ce que les Pages flamandes reçoivent (lu seulement). */
   phraseNl?: string | null
+  /** Le cadeau d'une promotion (maquette editeur-unique-magasin) : sans sa photo, sans la pastille. */
+  sansCadeau?: boolean
+  sansPastille?: boolean
+  /** L'illustration choisie du produit (la clé rendue par `illustrations`) ; null : celle d'office. */
+  illus?: string | null
+  /** Au magasin : un post ou un dark post (son budget pub, `pub.n` une option de `pub()`). */
+  type?: 'post' | 'dark'
+  pub?: { n: number; montant?: number } | null
   [cle: string]: unknown
 }
 export interface ReponseSiege {
@@ -188,3 +196,77 @@ export const programmerSiege = (propositions: PropositionSiege[], reseaux: Resea
   socialApi<Programmation>('POST', '/siege/assistant/posts', { propositions, reseaux })
 export const voixSiege = () => socialApi<{ audio: string }>('POST', '/siege/assistant/voix', {})
 export const ecouteSiege = (audio: string, type: string) => socialApi<{ texte: string }>('POST', '/siege/assistant/ecoute', { audio, type })
+
+/* --- L'éditeur unique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) ---------------------------------
+ * Le même écran pour le siège et pour le magasin : il parle à son API par cet adaptateur. Le magasin a le sien
+ * (src/lib/franchise/editeur.ts), bloqué sur le magasin de sa session.
+ */
+
+/** Une illustration d'un produit : la photo du webshop, une image de la médiathèque, le dessin du catalogue. */
+export interface Illustration {
+  cle: string
+  genre: string
+  nom: string
+  url: string
+  detoure: boolean
+}
+export interface Illustrations {
+  produit: string
+  illustrations: Illustration[]
+  /** Celle que le post prend sans choix. */
+  auto: string | null
+  mediathequeLue: boolean
+}
+/** Un budget de dark post (ceux de Troop, au magasin). */
+export interface PubOption {
+  n: number
+  nom: string
+  montant: number
+  jours: number
+  rayon?: number
+  parJour?: number
+  portee?: string | null
+}
+export interface PubEditeur {
+  ouvert: boolean
+  raison?: string | null
+  options: PubOption[]
+  conseil?: number
+}
+/** Le magasin d'un éditeur bloqué sur lui (sa session). */
+export interface MagasinEditeur {
+  id: string
+  nom: string
+  langue: 'fr' | 'nl'
+  facebook: boolean
+}
+export interface EtatEditeur extends Omit<EtatSiege, 'calendrier'> {
+  calendrier: { jours: JourSiege[]; places?: Record<string, number>; quota?: number; heureMin?: string; heureMax?: string }
+  magasin?: MagasinEditeur
+}
+export interface ApiEditeur {
+  mode: 'siege' | 'magasin'
+  lire: () => Promise<EtatEditeur>
+  demander: (corps: object) => Promise<ReponseSiege>
+  apercu: (proposition: PropositionSiege, magasins: string[], voir: string) => Promise<ApercuSiege>
+  produits: (magasins: string[]) => Promise<ProduitsSiege>
+  illustrations: (produit: string, magasin: string) => Promise<Illustrations>
+  programmer: (propositions: PropositionSiege[], reseaux: Reseaux) => Promise<Programmation>
+  /** Les budgets d'un dark post : au magasin seulement. */
+  pub?: () => Promise<PubEditeur>
+  voix: () => Promise<{ audio: string }>
+  ecoute: (audio: string, type: string) => Promise<{ texte: string }>
+}
+
+export const apiSiege: ApiEditeur = {
+  mode: 'siege',
+  lire: lireTrooperSiege,
+  demander: demanderSiege,
+  apercu: apercuSiege,
+  produits: produitsSiege,
+  illustrations: (produit, magasin) =>
+    socialApi<Illustrations>('GET', `/siege/assistant/illustrations?produit=${encodeURIComponent(produit)}&magasin=${encodeURIComponent(magasin)}`),
+  programmer: programmerSiege,
+  voix: voixSiege,
+  ecoute: ecouteSiege,
+}

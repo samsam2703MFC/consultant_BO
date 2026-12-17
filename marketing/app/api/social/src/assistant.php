@@ -109,6 +109,8 @@ function sfCmRoute(string $method, string $path, string $shop): array
     if ($method === 'GET' && $path === '/franchise/assistant') { return [200, sfCmEtat($shop)]; }
     if ($method === 'GET' && $path === '/franchise/assistant/audit') { return [200, sfAgAudit($shop, !empty($_GET['relire']))]; }
     if ($method === 'POST' && $path === '/franchise/assistant/propositions') { return [200, sfCmProposer($shop, body())]; }
+    // L'éditeur unique, bloqué sur le magasin de la session (17/12/2026, src/assistantmagasin.php).
+    if (($r = sfCmEdRoute($method, $path, $shop)) !== null) { return $r; }
     if ($method === 'POST' && $path === '/franchise/assistant/voix') {
         $d = TroopCm::exiger(TroopCm::appeler(['op' => 'voix'] + sfCmQui($shop, false), 60));
         return [200, ['audio' => (string) ($d['audio'] ?? '')]];
@@ -157,12 +159,14 @@ function sfCmSemaine(string $shop): array
 function sfCmEtat(string $shop): array
 {
     $cal = sfCmCalendrier($shop);
+    // Le magasin de l'éditeur (17/12/2026, src/assistantmagasin.php) : son nom de Page, sa langue, sa Page Facebook.
+    $base = ['calendrier' => $cal, 'postsMax' => SF_CM_POSTS_MAX, 'magasin' => sfCmEdMagasin($shop)];
     try {
         $d = TroopCm::exiger(TroopCm::appeler(['op' => 'etat'] + sfCmQui($shop), 30));
     } catch (HttpError $e) {
-        return ['disponible' => false, 'erreur' => $e->getMessage(), 'calendrier' => $cal, 'postsMax' => SF_CM_POSTS_MAX];
+        return ['disponible' => false, 'erreur' => $e->getMessage()] + $base;
     }
-    return ['disponible' => true] + sfCmTroop($d) + ['voix' => !empty($d['voix']), 'calendrier' => $cal, 'postsMax' => SF_CM_POSTS_MAX];
+    return ['disponible' => true] + sfCmTroop($d) + ['voix' => !empty($d['voix'])] + $base;
 }
 
 /** Ce que l'écran montre de Troop : humeur, portrait (image SVG), phrase, budget du mois (montré). */
