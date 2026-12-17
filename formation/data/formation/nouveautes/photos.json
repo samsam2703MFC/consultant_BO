@@ -143,6 +143,18 @@
   "sha": "574cb315e9243b088d2ff8ac858cde3dcad347cbaaba96f56a1b2061177206d1",
   "u": "u/20261204-c771cbe1e9c4.jpg"
  },
+ "art-dash-cartes-page.jpg": {
+  "sha": "db8f8781289409efe2ab142999c62c0351547340951878334a716e3d88e2a2ad",
+  "u": "u/20261217-cc36461a84d9.jpg"
+ },
+ "art-dash-cartes-papier.jpg": {
+  "sha": "610b77ee6a137463fb15425bd44e7db0e50588b0382f8bb41d410f2e2fd31f47",
+  "u": "u/20261217-c926a4f22a19.jpg"
+ },
+ "art-dash-cartes-pied.jpg": {
+  "sha": "45ef0e1263d9ca9cd1a5812d6df52803fdca70937c1e7659c40639aba0c4ecb7",
+  "u": "u/20261217-9095cb977b6d.jpg"
+ },
  "art-dash-clients-analyse.jpg": {
   "sha": "24ec96a5979fad2a2e15b02c6d74ec02222f067e4b93a6da7405199ae3c5af71",
   "u": "u/20261126-c697d4bfca43.jpg"
@@ -310,6 +322,10 @@
  "art-dash-livraison-rail.jpg": {
   "sha": "ae064248e6aa4d215d12a29fa6ff411496e8e8578ff294000514211c0deb4ec1",
   "u": "u/20261204-a81134c4d57a.jpg"
+ },
+ "art-dash-mails-porte.jpg": {
+  "sha": "79a8e8d4d5e518e3fd10cae38648aeb95683bb98df06fff85a9afa635a15fea8",
+  "u": "u/20261217-0620a59cb506.jpg"
  },
  "art-dash-marketing-calendrier.jpg": {
   "sha": "1da08ea30742af4cb84cf34adfe33179bf54fd3d7ff4ea0429bcb7e318e557d5",

@@ -1756,6 +1756,19 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   seule). Thème 28 (Cartes de visite) toujours « à rédiger » ; deux mises à jour signalées (0.0.32 rapport automatique
   des visites, 0.0.67 le Formateur dans le lecteur), trois sujets écartés (`ETAT.json`).
 
+### Passe du 17/12/2026 (publication automatique refusée : 401)
+
+- Thème 28, « Le dashboard : Marketing › Cartes de visite (le générateur, couleur, police, illustration, lignes) »
+  (`art-dash-cartes`) — rédigé, v1.0, non encodé (bouton Franchisé ; D2.3, FO-43 et FO-45 ; 8 parties, 3 photos,
+  4 questions).
+- Thème 29, « Le dashboard : Paramètres › Mails et automatisations (l’export des ventes du jour, le rappel la veille du
+  retrait, les fiches des promotions) » (`art-dash-mails`) — rédigé, v1.0, non encodé (bouton Franchisé ; D7.1, FO-41
+  et FO-36 ; 8 parties, 1 photo : la boîte de Halle n’est pas reliée, la page ne se règle que boîte ouverte).
+- Encodage refusé pour les deux : 401 « Connectez-vous avec votre téléphone. » (les écritures du module demandent une
+  session de la connexion commune) ; ils restent « redige » dans `ETAT.json`, à encoder dès que la routine a un accès.
+- Captures : `data/formation/nouveautes/captures_cartes_mails.js` (lecture seule). Sept mises à jour signalées, huit
+  sujets écartés (`ETAT.json`).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,

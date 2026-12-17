@@ -1,0 +1,292 @@
+{
+  "aConfirmer": [
+    "Photos (Halle, 17/12/2026, lecture seule) : la page entière (recto Couleur, QR Webshop, Français), le recto Papier avec le QR Google Maps en néerlandais (choix d’impression seulement : rien n’est enregistré), « Prête à imprimer. » et la phrase du bas. Les coordonnées visibles sont celles du magasin de Halle (fiche du magasin), aucune personne.",
+    "Pas de capture de la médiathèque (logo, illustration) ni de la fenêtre d’impression : elles demandent un clic qui écrit (logo, choix gardés) ou ouvrent la fenêtre du navigateur. Leurs libellés sont cités d’après le code en ligne (panel/public/dashboard/cartes.js).",
+    "Classement : D2.3 « Packaging & Print », compétence C-PILOTAGE.Vente (la compétence du marketing local du référentiel, C-MKT.Local, n’est pas dans la liste des compétences du référentiel v25). À relire.",
+    "Le texte ne dit pas combien coûte une impression chez un imprimeur ni quel papier prendre : rien dans le code."
+  ],
+  "id": "art-dash-cartes",
+  "code": "",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "8 min de lecture, avec Cartes de visite ouvert sur son magasin",
+  "titre": {
+    "fr": "Le dashboard : Marketing › Cartes de visite (le générateur, couleur, police, illustration, lignes)",
+    "nl": "Het dashboard: Marketing › Cartes de visite (de generator, kleur, lettertype, illustratie, regels)"
+  },
+  "objectif": {
+    "fr": "Imprimer les cartes de visite du magasin depuis le dashboard : la carte du réseau, le logo et les coordonnées du magasin, une planche A4 pour l’imprimante du magasin ou un PDF pour l’imprimeur.",
+    "nl": "De visitekaartjes van de winkel afdrukken vanuit het dashboard: de kaart van het netwerk, het logo en de gegevens van de winkel, een A4-vel voor de printer van de winkel of een pdf voor de drukker."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Le dashboard : Marketing » (0.0.80), avec Cartes de visite ouvert.",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Le dashboard : Marketing » (0.0.80), met Cartes de visite open."
+  },
+  "classement": {
+    "souscat": "D2.3",
+    "phases": [
+      "ouverture",
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.Vente"
+    ],
+    "formations": [
+      "FO-43",
+      "FO-45"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Avant de commencer",
+        "nl": "Voor je begint"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Où se trouve la page",
+            "nl": "Waar de pagina staat"
+          },
+          "texte": {
+            "fr": "Rail › groupe « Marketing » › « Cartes de visite », juste après « QR codes ».\nLa page vaut pour le magasin ouvert, seul.\nPas au téléphone : la page se lit sur la tablette ou l’ordinateur.\nLa carte est celle des Imprimés du Marketing du réseau : 85 × 55 mm.",
+            "nl": "Rail › groep « Marketing » › « Cartes de visite », net na « QR codes ».\nDe pagina geldt alleen voor de geopende winkel.\nNiet op de telefoon: de pagina wordt gelezen op de tablet of de computer.\nDe kaart is die van de Imprimés van de Marketing van het netwerk: 85 × 55 mm."
+          },
+          "critique": false,
+          "photo": "art-dash-cartes-page.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Ce que montre la page",
+            "nl": "Wat de pagina toont"
+          },
+          "texte": {
+            "fr": "À gauche : la carte à l’échelle, « Recto » en haut, « Verso » en dessous, puis l’état (« Prête à imprimer. ») et le bouton du logo.\nÀ droite : les choix (Recto, QR au verso, Langue, Couleur, Police du nom, Illustration, Lignes de la carte) et les deux boutons d’impression.\nChaque clic redessine la carte aussitôt.",
+            "nl": "Links: de kaart op schaal, « Recto » bovenaan, « Verso » eronder, dan de status (« Prête à imprimer. ») en de knop van het logo.\nRechts: de keuzes (Recto, QR au verso, Langue, Couleur, Police du nom, Illustration, Lignes de la carte) en de twee afdrukknoppen.\nElke klik tekent de kaart meteen opnieuw."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "La carte",
+        "nl": "De kaart"
+      },
+      "etapes": [
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Le recto et le verso",
+            "nl": "Recto en verso"
+          },
+          "texte": {
+            "fr": "Recto : le logo du magasin, et son nom dessous si « Nom sous le logo » est allumé.\n« Couleur » : le logo en blanc sur la couleur de la carte. « Papier » : le logo dans ses couleurs sur le fond papier.\nVerso : « L’Atelier By — <nom du magasin> », l’adresse, les téléphones, l’e-mail, les horaires, l’adresse du webshop.\nQR au verso : « Webshop » (« Commander en ligne »), « Google Maps » (« Venir au magasin ») ou « Aucun ».\nLangue : « Français » ou « Néerlandais » (les horaires et le mot sous le QR changent).",
+            "nl": "Recto: het logo van de winkel, en de naam eronder als « Nom sous le logo » aan staat.\n« Couleur »: het logo in het wit op de kleur van de kaart. « Papier »: het logo in zijn kleuren op de papieren achtergrond.\nVerso: « L’Atelier By — <naam van de winkel> », het adres, de telefoons, het e-mailadres, de openingsuren, het adres van de webshop.\nQR op de verso: « Webshop » (« Commander en ligne »), « Google Maps » (« Venir au magasin ») of « Aucun ».\nTaal: « Français » of « Néerlandais » (de openingsuren en het woord onder de QR veranderen)."
+          },
+          "critique": false,
+          "photo": "art-dash-cartes-papier.jpg",
+          "video": null
+        },
+        {
+          "numero": "4",
+          "titre": {
+            "fr": "Couleur, police et illustration",
+            "nl": "Kleur, lettertype en illustratie"
+          },
+          "texte": {
+            "fr": "Couleur : « Principale », « Accent » ou « Encre », les couleurs de la charte publiée du réseau (la pastille la montre).\nPolice du nom : « Vank », « Gotham » ou « Manuscrite » ; chaque bouton est écrit dans sa police.\nIllustration : « Choisir une illustration » ouvre la médiathèque ; « Au recto » ou « Au verso » ; « Changer », « Retirer ».\nUne illustration se lit le mieux en dessin au trait sur fond transparent (PNG) : elle prend la couleur de la carte.",
+            "nl": "Kleur: « Principale », « Accent » of « Encre », de kleuren van het gepubliceerde charter van het netwerk (het bolletje toont ze).\nLettertype van de naam: « Vank », « Gotham » of « Manuscrite »; elke knop staat in zijn eigen lettertype.\nIllustratie: « Choisir une illustration » opent de mediatheek; « Au recto » of « Au verso »; « Changer », « Retirer ».\nEen illustratie werkt het best als lijntekening op transparante achtergrond (PNG): ze krijgt de kleur van de kaart."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "5",
+          "titre": {
+            "fr": "Les lignes de la carte",
+            "nl": "De regels van de kaart"
+          },
+          "texte": {
+            "fr": "« Nom » et « Adresse » : « toujours » imprimés.\nUn interrupteur pour « Nom sous le logo », « Téléphone », « Téléphone 2 », « E-mail », « Horaires », « Webshop ».\nUne ligne vide dans la fiche du magasin n’a pas d’interrupteur : elle ne s’imprime pas.\nCouleur, police, illustration et lignes sont gardées pour le magasin (« Choix enregistrés pour le magasin. »).\nRecto, QR et Langue ne sont pas gardés : ce sont des choix d’impression.",
+            "nl": "« Nom » en « Adresse »: « toujours » afgedrukt.\nEen schakelaar voor « Nom sous le logo », « Téléphone », « Téléphone 2 », « E-mail », « Horaires », « Webshop ».\nEen lege regel in de fiche van de winkel heeft geen schakelaar: hij wordt niet afgedrukt.\nKleur, lettertype, illustratie en regels worden voor de winkel bewaard (« Choix enregistrés pour le magasin. »).\nRecto, QR en Langue worden niet bewaard: het zijn afdrukkeuzes."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Le logo et les coordonnées",
+        "nl": "Het logo en de gegevens"
+      },
+      "etapes": [
+        {
+          "numero": "6",
+          "titre": {
+            "fr": "Le logo du magasin",
+            "nl": "Het logo van de winkel"
+          },
+          "texte": {
+            "fr": "« Choisir le logo du magasin » (ou « Changer le logo du magasin ») ouvre la médiathèque du réseau et du magasin.\n« Importer une image » : une image de 5 Mo au plus.\n« Retirer le logo » l’enlève.\nC’est le même logo que dans les catalogues du magasin (« Logo enregistré : le même que dans vos catalogues. »).\nSur le recto « Couleur », le logo passe en blanc : un logo détouré (PNG transparent) s’y lit le mieux.\nSans logo : « Pas de logo du magasin : la carte ne s’imprime pas sans lui. » Les deux boutons d’impression restent gris.",
+            "nl": "« Choisir le logo du magasin » (of « Changer le logo du magasin ») opent de mediatheek van het netwerk en van de winkel.\n« Importer une image »: een afbeelding van maximaal 5 MB.\n« Retirer le logo » verwijdert het.\nHet is hetzelfde logo als in de catalogi van de winkel (« Logo enregistré : le même que dans vos catalogues. »).\nOp de recto « Couleur » wordt het logo wit: een uitgeknipt logo (transparante PNG) is daar het best leesbaar.\nZonder logo: « Pas de logo du magasin : la carte ne s’imprime pas sans lui. » De twee afdrukknoppen blijven grijs."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "7",
+          "titre": {
+            "fr": "Les coordonnées : en lecture",
+            "nl": "De gegevens: alleen lezen"
+          },
+          "texte": {
+            "fr": "Adresse, téléphones, e-mail, horaires et webshop viennent de la fiche du magasin : ils ne se changent pas sur cette page.\nUne donnée manque : « Inconnu, donc non imprimé : … » la nomme.\nUne erreur : « la signaler au siège », en bas de la page, ouvre une nouvelle demande dans Se former et aide › Assistance.",
+            "nl": "Adres, telefoons, e-mail, openingsuren en webshop komen uit de fiche van de winkel: ze worden niet op deze pagina gewijzigd.\nOntbreekt een gegeven: « Inconnu, donc non imprimé : … » noemt het.\nEen fout: « la signaler au siège », onderaan de pagina, opent een nieuwe aanvraag in Se former et aide › Assistance."
+          },
+          "critique": false,
+          "photo": "art-dash-cartes-pied.jpg",
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Imprimer",
+        "nl": "Afdrukken"
+      },
+      "etapes": [
+        {
+          "numero": "8",
+          "titre": {
+            "fr": "Planche A4 ou PDF pour l’imprimeur",
+            "nl": "A4-vel of pdf voor de drukker"
+          },
+          "texte": {
+            "fr": "« Planche A4 · 10 cartes » : la feuille des rectos puis celle des versos. Imprimer en recto verso (bord long), à 100 %, puis couper aux traits.\n« PDF pour l’imprimeur » : le recto puis le verso, 85 × 55 mm, 3 mm de fond perdu et les traits de coupe.\nLes deux passent par la fenêtre d’impression du navigateur ; « Enregistrer au format PDF » donne le fichier.\nLe texte du verso dépasse de la carte : pas de PDF pour l’imprimeur (la planche A4 la garde). Retirer les horaires ou le QR.\nLe navigateur bloque la fenêtre : autoriser les fenêtres pour ce site, puis recommencer.",
+            "nl": "« Planche A4 · 10 cartes »: het vel met de recto’s en dan dat met de verso’s. Recto verso afdrukken (lange zijde), op 100 %, dan langs de lijnen snijden.\n« PDF pour l’imprimeur »: de recto en dan de verso, 85 × 55 mm, 3 mm afloop en snijlijnen.\nBeide gaan via het afdrukvenster van de browser; « Opslaan als pdf » geeft het bestand.\nDe tekst van de verso loopt over de kaart: geen pdf voor de drukker (het A4-vel houdt hem). De openingsuren of de QR uitzetten.\nDe browser blokkeert het venster: vensters toestaan voor deze site en opnieuw beginnen."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Sans logo du magasin, rien ne s’imprime : le choisir ou l’importer d’abord (le même que celui des catalogues).",
+      "nl": "Zonder logo van de winkel wordt niets afgedrukt: het eerst kiezen of importeren (hetzelfde als dat van de catalogi)."
+    },
+    {
+      "fr": "Les coordonnées ne se corrigent pas sur la carte : une erreur se signale au siège (« la signaler au siège »).",
+      "nl": "De gegevens worden niet op de kaart verbeterd: een fout wordt aan het hoofdkantoor gemeld (« la signaler au siège »)."
+    },
+    {
+      "fr": "La planche A4 s’imprime en recto verso, bord long, à 100 % : sinon recto et verso ne tombent pas face à face.",
+      "nl": "Het A4-vel wordt recto verso gedrukt, lange zijde, op 100 %: anders vallen recto en verso niet op elkaar."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Que faut-il pour que la carte s’imprime ?",
+        "nl": "Wat is nodig om de kaart af te drukken?"
+      },
+      "choix": {
+        "fr": [
+          "Une illustration",
+          "Le logo du magasin",
+          "Le QR du webshop"
+        ],
+        "nl": [
+          "Een illustratie",
+          "Het logo van de winkel",
+          "De QR van de webshop"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "Le numéro de téléphone sur la carte est faux. Que faire ?",
+        "nl": "Het telefoonnummer op de kaart is fout. Wat doen?"
+      },
+      "choix": {
+        "fr": [
+          "Le signaler au siège avec « la signaler au siège »",
+          "Le corriger dans « Lignes de la carte »",
+          "Imprimer en néerlandais"
+        ],
+        "nl": [
+          "Het melden met « la signaler au siège »",
+          "Het verbeteren in « Lignes de la carte »",
+          "In het Nederlands afdrukken"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Quel choix n’est pas gardé pour le magasin ?",
+        "nl": "Welke keuze wordt niet bewaard voor de winkel?"
+      },
+      "choix": {
+        "fr": [
+          "La police du nom",
+          "Les lignes de la carte",
+          "Le QR au verso"
+        ],
+        "nl": [
+          "Het lettertype van de naam",
+          "De regels van de kaart",
+          "De QR op de verso"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Comment imprimer la planche A4 ?",
+        "nl": "Hoe het A4-vel afdrukken?"
+      },
+      "choix": {
+        "fr": [
+          "Recto seul, ajusté à la page",
+          "Recto verso, bord long, à 100 %",
+          "Recto verso, bord court, à 90 %"
+        ],
+        "nl": [
+          "Alleen recto, aangepast aan de pagina",
+          "Recto verso, lange zijde, op 100 %",
+          "Recto verso, korte zijde, op 90 %"
+        ]
+      },
+      "bonne": 1
+    }
+  ]
+}
