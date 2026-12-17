@@ -60,7 +60,10 @@ foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/form
           'rail js troop' => ['shared/public/assets/js/rail.js', 'trooper/public/trooper/admin/rail.js'],
           'rail css troop' => ['shared/public/assets/css/rail.css', 'trooper/public/trooper/admin/rail.css'],
           // L'application Marketing (React) : Rail.tsx et sa copie de rail.css, au même dessin.
-          'rail css marketing' => ['shared/public/assets/css/rail.css', 'marketing/app/src/styles/rail.css']] as $k => [$a, $b]) {
+          'rail css marketing' => ['shared/public/assets/css/rail.css', 'marketing/app/src/styles/rail.css'],
+          // Le CRM du Recrutement (React) : le même Rail.tsx que le Marketing, et sa copie de rail.css.
+          'rail css recrutement' => ['shared/public/assets/css/rail.css', 'recrutement/app/crm/web/src/rail.css'],
+          'rail tsx recrutement' => ['marketing/app/src/components/Rail.tsx', 'recrutement/app/crm/web/src/Rail.tsx']] as $k => [$a, $b]) {
     $fa = @file_get_contents("$racine/$a"); $fb = @file_get_contents("$racine/$b");
     verifier("copie $k présente", is_string($fa) && is_string($fb), true);
     verifier("copies $k identiques", $fa === $fb, true);
@@ -100,6 +103,14 @@ verifier('Marketing : Rail.tsx a les icônes de rail.js', count($icoJs) > 50 && 
 $ms = $page('marketing/app/src/components/Sidebar.tsx');
 verifier('Marketing : le rail commun et sa copie de rail.css', str_contains($ms, "portail: 'marketing'") && str_contains($ms, '<Rail')
     && str_contains($ms, "import '../styles/rail.css'"), true);
+
+// Le Recrutement (17/12/2026) : le rail commun dans le CRM (Navigation.tsx rend <Rail>, def du portail `recrutement`),
+// sa copie de rail.css chargée par l'entrée de l'application (Rail.tsx reste ainsi la copie identique du Marketing).
+$rn = $page('recrutement/app/crm/web/src/Navigation.tsx');
+$ra = $page('recrutement/app/crm/web/src/App.tsx');
+$rm = $page('recrutement/app/crm/web/src/main.tsx');
+verifier('Recrutement : le rail commun et sa copie de rail.css', str_contains($rn, '<Rail ') && str_contains($ra, "portail: 'recrutement'")
+    && str_contains($rm, "import './rail.css'") && !str_contains($rn, 'crm-nav-favs'), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHEC\n - " . implode("\n - ", $echecs) . "\n"); exit(1); }
 echo "OK — sélecteur des portails\n";

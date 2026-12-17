@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-atraiter' | 'goto-nouveaux' | 'goto-questionnaires' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-expansion' | 'goto-retours' | 'goto-commerciaux' | 'goto-agences' | 'goto-biens' | 'goto-reseau' | 'goto-countdown' | 'goto-appmobile' | 'goto-guides' | 'goto-suivi' | 'goto-portail' | 'goto-franchises' | 'goto-contrats' | 'goto-marque' | 'copier-lien'
+  | 'goto-atraiter' | 'goto-nouveaux' | 'goto-questionnaires' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-expansion' | 'goto-retours' | 'goto-commerciaux' | 'goto-agences' | 'goto-biens' | 'goto-reseau' | 'goto-countdown' | 'goto-appmobile' | 'goto-guides' | 'goto-suivi' | 'goto-portail' | 'goto-franchises' | 'goto-contrats' | 'goto-marque' | 'copier-lien' | 'rafraichir'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -70,6 +70,8 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     // L'Accueil a été retiré : sa file vit dans le Parcours, filtre
     // « À traiter ». L'entrée y mène directement, filtre posé.
     { kind: 'goto-atraiter', label: 'À traiter', icon: '🚨', hint: 'Nouveaux leads, rappels échus, blocages, e-mails manquants' },
+    // « Rafraîchir » a quitté le rail (17/12/2026, rail commun) : il reste ici, au clavier.
+    { kind: 'rafraichir', label: 'Rafraîchir', icon: '↻', hint: 'Relève la boîte e-mail (candidats et agences), relit les leads Facebook / Instagram des 3 derniers jours, les candidats, les rappels et l’écran affiché' },
     { kind: 'goto-nouveaux', label: 'Nouveaux', icon: '✦', hint: 'Les nouveaux dossiers à qui envoyer le premier e-mail' },
     { kind: 'goto-questionnaires', label: 'Questionnaires', icon: '📝', hint: 'Les questionnaires que les candidats viennent de remplir' },
     { kind: 'renvoi-etape1', label: "Renvoyer l'étape 1", icon: '↻', hint: 'E-mail + SMS aux dossiers ouverts d’un lieu, aperçu d’abord' },

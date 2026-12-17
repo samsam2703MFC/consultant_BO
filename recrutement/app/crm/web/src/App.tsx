@@ -25,11 +25,11 @@ import { RendezVousForm, type RendezVousCible } from './RendezVousForm'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
-import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
+import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, vueDeRoute as vueDeLien, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
 import { CorpsReponses } from './reponsesLangue'
-import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, echangerTicket, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, rcCompte, marquerSmsLu, marquerQuestionnaireLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, echangerTicket, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, rcCompte, marquerSmsLu, marquerQuestionnaireLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, compterEcran, declarerRail, oublierEcranCompte, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -53,7 +53,10 @@ import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe, { e164, smsMobile } from './PremierMailGroupe'
 import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
-import { NavLaterale, type EntreeNav, type GroupeNav } from './Navigation'
+import { NavLaterale, OngletsAgences } from './Navigation'
+import { BoutonMenu, entreesDeclarees, type RailDef } from './Rail'
+import { Portails } from './Portails'
+import { ECRANS_AGENCES, MOTS_RAIL, ecranDe, railRecrutement } from './railCrm'
 import VueAgences from './VueAgences'
 import VueBiens from './VueBiens'
 import VueReseau from './VueReseau'
@@ -407,18 +410,19 @@ const indexParEmail = (liste: Candidate[], email: string): number => {
 /** Clé réservée au filtre « lieu » : les dossiers sans emplacement choisi. */
 const SANS_LIEU = '\u0000sans-lieu'
 
-/** L'écran que désigne un lien `#/…` (route.ts) ; null = inconnu. */
-function vueDeRoute(r: Route): View | null {
-  if (r.page === 'nouveaux' || r.page === 'questionnaires') return 'parcours'
-  if (r.page === 'emplacements') return r.section === 'locations' ? 'locations' : 'emplacements'
-  const v = (Object.keys(PAGES) as View[]).find((k) => PAGES[k] === r.page && k !== 'locations')
-  return v ?? null
-}
+/** L'écran que désigne un lien `#/…` (route.ts, vueDeRoute) ; null = inconnu. */
+const vueDeRoute = (r: Route): View | null => vueDeLien(r) as View | null
 /** Le lien ouvert au chargement (il survit à l'écran de connexion). */
 const ROUTE_INITIALE = lireRoute(window.location.hash)
 const ROUTE_VUE = ROUTE_INITIALE ? vueDeRoute(ROUTE_INITIALE) : null
 const routeSection = (page: string) => (ROUTE_INITIALE && ROUTE_INITIALE.page === page ? ROUTE_INITIALE.section : '')
 const routeId = (page: string) => (ROUTE_INITIALE && ROUTE_INITIALE.page === page ? ROUTE_INITIALE.id : '')
+
+/** La version au pied du rail (« Recrutement · v1217 ») : le jour de la compilation (__BUILD_AT__), mois puis jour. */
+const VERSION_CRM = (() => {
+  const d = new Date(__BUILD_AT__)
+  return Number.isNaN(d.getTime()) ? '' : String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0')
+})()
 
 /** Une fiche passée au Suivi franchisé ne se clôture pas « abouti » au CRM : le cockpit le pose à l'étape Ouverture. */
 const ABOUTI_AU_COCKPIT = 'Ce dossier est suivi dans le Suivi franchisé (cockpit) : « Parcours abouti » s’y pose à l’étape Ouverture. Ici, seulement « Arrêter » (avec ou sans e-mail).'
@@ -1049,7 +1053,7 @@ export default function App() {
     relireTemplates()
     listNlTypes().then((d) => { if (d) setNlAPreparer(d.aPreparer) })
   }, [auth])
-  const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
+  const doLogout = async () => { await logout(); oublierEcranCompte(); loaded.current = false; setUser(null); setAuth('out') }
 
   // À l'ouverture de la modale d'arrêt : proposer l'e-mail si le candidat a une
   // adresse et le SMTP est connecté ; réinitialiser le template.
@@ -3258,41 +3262,37 @@ export default function App() {
     const c = s.candidates.find((x) => x.name === nom)
     return c?.photoAt ? urlPhotoCandidat(nom, c.photoAt) : null
   }
-  const navEntrees: EntreeNav[] = [
-    { k: 'parcours', label: 'Candidats', actif: s.view === 'parcours' && portee !== 'nouveaux' && portee !== 'questionnaires', onClick: () => { if (portee === 'nouveaux' || portee === 'questionnaires') setPortee('vivants'); aller('parcours') }, badge: motifs.filter((m) => m != null).length,
-      titre: 'Les candidats, le plus avancé en haut — la pastille compte ceux qui attendent un geste',
-      icone: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></> },
-    // Onglet doré (client, oct. 2026) : les nouveaux à qui envoyer le premier e-mail.
-    { k: 'nouveaux', label: 'Nouveaux', or: true, actif: s.view === 'parcours' && portee === 'nouveaux', onClick: allerNouveaux, badge: nouveauxTotal,
-      titre: 'Les nouveaux dossiers à qui le premier e-mail n’est pas encore parti (ou est revenu)',
-      icone: <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5z" /> },
-    // Onglet vert (client, nov. 2026 — maquette B) : les questionnaires remplis à lire.
-    { k: 'questionnaires', label: 'Questionnaires', vert: true, actif: s.view === 'parcours' && portee === 'questionnaires', onClick: allerQuestionnaires, badge: questTotal,
-      titre: 'Les questionnaires que les candidats viennent de remplir — à lire : rien n’a bougé sur le dossier depuis',
-      icone: <><path d="M9 3h6v3H9z" /><path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V6a1.5 1.5 0 0 0-1.5-1.5H15" /><path d="m9 14 2 2 4-4" /></> },
-    { k: 'lieux', label: 'Localisations', actif: s.view === 'lieux', onClick: () => aller('lieux'),
-      titre: 'Chaque lieu : ses candidats et ce qu’il faut faire pour le développer',
-      icone: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></> },
-    { k: 'fichiers', label: 'Fichiers', actif: s.view === 'fichiers', onClick: () => aller('fichiers'),
-      titre: 'Le Drive des projets : business plans, plans d’implantation, études, devis, photos de chaque lieu',
-      icone: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" /> },
-    { k: 'leads', label: 'Leads', actif: s.view === 'leads', onClick: allerLeads, icone: <path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z" /> },
-    { k: 'commerciaux', label: 'Commerciaux', actif: s.view === 'commerciaux', onClick: () => aller('commerciaux'), badge: rcATraiter,
-      titre: 'Le recrutement des commerciaux : un poste par secteur relié à son formulaire Meta, les candidatures, les entrevues, la feuille de mission — la pastille compte les candidatures à traiter',
-      icone: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></> },
-    { k: 'rendezvous', label: 'Rendez-vous', actif: s.view === 'rendezvous', onClick: () => aller('rendezvous'), icone: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
-    { k: 'messagerie', label: 'Messagerie', actif: s.view === 'messagerie', onClick: () => { setMsgFocus(null); aller('messagerie') }, badge: unread,
-      icone: <><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></> },
-    { k: 'newsletters', label: 'Newsletters', actif: s.view === 'newsletters', onClick: () => aller('newsletters'), badge: nlAPreparer,
-      titre: 'Les newsletters : leurs types, le calendrier de l’année, l’éditeur — la pastille compte les éditions à préparer',
-      icone: <><path d="M4 4h16v16H4z" /><path d="M8 8h8M8 12h8M8 16h5" /></> },
-    { k: 'documents', label: 'Documents', actif: s.view === 'documents', onClick: () => aller('documents'), icone: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></> },
-    { k: 'analyse', label: 'Analyse', actif: s.view === 'analyse', onClick: () => aller('analyse'), icone: <><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></> },
-  ]
-  /* Les deux menus du rail (client, oct. 2026 : « le CRM devient un portail de
-     recrutement et développement ») : Recrutement = les écrans d'avant ;
-     Développement = l'Étude de faisabilité (le Scouting du BO, recopié) et les
-     Agences. */
+  /* Le rail commun des portails (17/12/2026, railCrm.ts) : les groupes de l'annexe, les compteurs d'aujourd'hui en
+     chiffres. « Agences » porte trois onglets (Agences, Retours, Biens proposés) ; « Portail de formation ↗ » et
+     « Suivi franchisé ↗ » ont quitté le rail (la liste des portails y mène, et la barre de commande). */
+  const railGroupes = railRecrutement({
+    parcours: motifs.filter((m) => m != null).length, nouveaux: nouveauxTotal, questionnaires: questTotal, messagerie: unread,
+    commerciaux: rcATraiter, newsletters: nlAPreparer, agences: expAValider, settings: legalRenouveler + cdnRetard,
+  })
+  /** Le choix d'une entrée du rail (ou de son action, ou d'un onglet d'Agences) : l'écran, avec ce que son entrée
+   *  d'avant faisait en plus (périmètre du Parcours, fil de la Messagerie, onglet des Contrats…). */
+  const allerRail = (id: string) => {
+    switch (id) {
+      case 'nouveau': setAddOpen(true); return
+      case 'aide': setGuideOpen(true); return
+      case 'parcours': if (portee === 'nouveaux' || portee === 'questionnaires') setPortee('vivants'); aller('parcours'); return
+      case 'nouveaux': allerNouveaux(); return
+      case 'questionnaires': allerQuestionnaires(); return
+      case 'leads': allerLeads(); return
+      case 'messagerie': setMsgFocus(null); aller('messagerie'); return
+      case 'agences': setAgDetailMobile(false); aller('agences'); return
+      case 'contrats': setContratsOnglet('suivi'); aller('contrats'); return
+      default: if (Object.prototype.hasOwnProperty.call(PAGES, id)) aller(id as View)
+    }
+  }
+  /* Les compteurs (17/12/2026) : l'écran affiché est compté au registre du cockpit (l'onglet, pas l'entrée), une fois tant
+     qu'on n'en sort pas ; le rail s'y déclare au plus une fois par jour. Par l'API du CRM, en arrière-plan : rien ne
+     s'attend ni ne se voit, un cockpit muet ne change rien à l'écran. */
+  const ecranAffiche = ecranDe(s.view, portee)
+  useEffect(() => { if (auth === 'in') compterEcran(ecranAffiche) }, [auth, ecranAffiche])
+  useEffect(() => { if (auth === 'in' && guideOpen) compterEcran('aide') }, [auth, guideOpen])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (auth === 'in') declarerRail(entreesDeclarees({ portail: 'recrutement', groupes: railGroupes })) }, [auth])
   /** Le portail de formation (module Formation du Cockpit, futur `formations/`) : Manuel du réseau, tablettes, guides. */
   const ouvrirPortailFormation = (ancre = '') => {
     const u = settings?.portailFormation || ''
@@ -3371,76 +3371,12 @@ export default function App() {
     void lireDossierSuivi(ficheSfId).then((d) => { if (vivant) setSfDossiers((m) => ({ ...m, [ficheSfId]: d })) })
     return () => { vivant = false }
   }, [ficheSfId, ficheSfLue])
-  const navGroupes: GroupeNav[] = [
-    { k: 'recrutement', titre: 'Recrutement', entrees: navEntrees },
-    { k: 'developpement', titre: 'Développement', entrees: [
-      { k: 'scouting', label: 'Étude de faisabilité', actif: s.view === 'scouting', onClick: () => aller('scouting'),
-        titre: 'Scouting : où ouvrir, pour combien — ménages, concurrence, CA estimé, dossier d’implantation PDF',
-        icone: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6M8 11h6" /></> },
-      { k: 'expansion', label: 'Assistant expansion', actif: s.view === 'expansion', onClick: () => aller('expansion'),
-        titre: 'Un point du plan d’expansion → les agences immobilières du rayon (e-mail + brochure dans la langue du lieu) → une publicité Meta avec formulaire → le suivi',
-        icone: <><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4z" /><path d="M18 15l.8 2 2 .7-2 .8L18 21l-.8-2.5-2-.8 2-.7z" /></> },
-      { k: 'retours', label: 'Retours agences', actif: s.view === 'retours', onClick: () => aller('retours'), badge: expAValider,
-        titre: 'Les réponses des agences écrites par l’Assistant expansion, par lieu : biens à valider → emplacement, refus, relance',
-        icone: <><path d="M4 4h16v12H5.2L4 17.2z" /><path d="m9 10-2-2 2-2" /><path d="M7 8h6a3 3 0 0 1 3 3" /></> },
-      { k: 'agences', label: 'Agences', actif: s.view === 'agences', onClick: () => { setAgDetailMobile(false); aller('agences') },
-        titre: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails, newsletter des nouvelles localisations',
-        icone: <><path d="M3 21h18" /><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M15 9h3a1 1 0 0 1 1 1v11" /><path d="M8 8h3M8 12h3M8 16h3" /></> },
-      { k: 'biens', label: 'Biens proposés', actif: s.view === 'biens', onClick: () => aller('biens'),
-        titre: 'Tous les locaux proposés par les agences, par statut : proposé, à étudier, visité, retenu',
-        icone: <><path d="M3 10.5 12 4l9 6.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" /></> },
-      // Emplacements et Implantations rejoignent Développement (client, oct. 2026) :
-      // agence → bien → étude → emplacement → implantation.
-      { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
-        titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
-      // Réseau (client, 1er nov. 2026) : magasins ouverts, en ouverture, en recherche — et l'annexe 6 du DIP.
-      { k: 'reseau', label: 'Réseau', actif: s.view === 'reseau', onClick: () => aller('reseau'),
-        titre: 'La carte et le tableau des magasins ouverts, en ouverture, en recherche (CA par année) — l’annexe 6 du DIP',
-        icone: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></> },
-    ] },
-    /* Légal (client, oct. 2026 : « une section légal, contrat et autres ») :
-       le suivi DIP → signature et les Conditions du contrat ; le registre des
-       documents de la marque (pastille = expirés ou à renouveler). */
-    { k: 'legal', titre: 'Légal', entrees: [
-      { k: 'contrats', label: 'Contrats', actif: s.view === 'contrats', onClick: () => { setContratsOnglet('suivi'); aller('contrats') },
-        titre: 'DIP remis, délai légal, contrat généré, envoyé, signé — et les conditions du contrat',
-        icone: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 17c1.5-2 2.5-2 3.5 0s2 2 3.5 0" /></> },
-    ] },
-    /* Suivi Candidat Franchisé (client, oct. 2026 : « Countdown doit être dans un
-       nouveau menu (Suivi Candidat Franchisé) ») : après la signature, le compte à
-       rebours de chaque ouverture et l'app du franchisé. */
-    { k: 'suivi', titre: 'Suivi Candidat Franchisé', entrees: [
-      { k: 'franchises', label: 'Candidats franchisés', actif: s.view === 'franchises' || s.view === 'guides', onClick: () => aller('franchises'),
-        titre: 'Où en est chaque candidat franchisé — DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et son assistant',
-        icone: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2" /></> },
-      // Basculé (plan 4) : countdown, application, formation et examen vivent au Suivi franchisé du cockpit (nouvel onglet).
-      sfActif
-        ? { k: 'suivi-franchise', label: 'Suivi franchisé ↗', actif: false, onClick: () => { void ouvrirSuivi(0) },
-          titre: 'Les dossiers signés jusqu’à l’ouverture : countdown, application du franchisé, formation, examen — dans le Suivi franchisé du cockpit (nouvel onglet)',
-          icone: <><path d="M4 19V5" /><path d="M4 5h11l-2 3.5L15 12H4" /><path d="M14 19h6" /><path d="m17 16 3 3-3 3" /></> }
-        : { k: 'appmobile', label: 'Application mobile', actif: s.view === 'appmobile', onClick: () => aller('appmobile'),
-        titre: 'La formation des candidats franchisés : l’application du candidat et le lien de chaque formateur (QR code), l’avancement, le rapport PDF',
-        icone: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></> },
-      // Guides, Manuel du réseau et Tablettes sont sortis du CRM (client, 6 nov. 2026 : « doivent sortir complètement
-      // pour aller dans le portail de formation ») : un lien vers le portail, nouvel onglet.
-      { k: 'portail-formation', label: 'Portail de formation ↗', actif: false, onClick: () => ouvrirPortailFormation(),
-        titre: 'Le Manuel du réseau, les tablettes des magasins, le Guide pré-ouverture et les Formations et compétences : dans le portail de formation (nouvel onglet)',
-        icone: <><path d="M3 9l9-5 9 5-9 5z" /><path d="M7 11.2V16c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.8" /><path d="M21 9v5" /></> },
-    ] },
-  ]
-  const navBas: EntreeNav[] = [
-    // « Pilotage de marque ↗ » (lien vers le consultant_BO) retiré du rail à la
-    // demande du client (oct. 2026) — PILOTAGE_MARQUE_URL reste dans data.ts.
-    { k: 'settings', label: 'Paramètres', actif: s.view === 'settings', onClick: () => aller('settings'), badge: legalRenouveler + cdnRetard,
-      titre: 'Les réglages — dont les Conditions du contrat, le Registre légal (la pastille : documents à renouveler) et le Countdown (points en retard)',
-      icone: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
-    { k: 'aide', label: 'Aide', actif: false, onClick: () => setGuideOpen(true), icone: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></> },
-  ]
-
   /** Ce que la recherche du rail trouve par son TITRE : les écrans du rail et les réglages des Paramètres. */
   const ecransCherchables: EcranCherchable[] = [
-    ...navGroupes.flatMap((g) => g.entrees.map((e) => ({ titre: e.label.replace(/ ↗$/, ''), chemin: g.titre, mots: e.titre, aller: e.onClick }))),
-    ...navBas.filter((e) => e.k !== 'aide').map((e) => ({ titre: e.label, chemin: 'Rail', mots: e.titre, aller: e.onClick })),
+    ...railGroupes.flatMap((g) => g.items.filter((e) => e.id !== 'aide').map((e) => ({ titre: e.label, chemin: g.titre, mots: MOTS_RAIL[e.id], aller: () => allerRail(e.id) }))),
+    // Les onglets d'Agences gardent leur nom d'écran : « Retours agences », « Biens proposés » se cherchent encore.
+    { titre: 'Retours agences', chemin: 'Développement › Agences', mots: 'Les réponses des agences écrites par l’Assistant expansion, par lieu : biens à valider → emplacement, refus, relance', aller: () => allerRail('retours') },
+    { titre: 'Biens proposés', chemin: 'Développement › Agences', mots: 'Tous les locaux proposés par les agences, par statut : proposé, à étudier, visité, retenu', aller: () => allerRail('biens') },
     ...famillesVisibles(user?.role === 'admin', sfActif).flatMap((f) => f.items.flatMap((it) => [
       { titre: it.label, chemin: `Paramètres › ${f.titre}`, mots: it.tip, aller: () => allerReglages(it.k) },
       ...(it.sous ?? []).map((so) => ({ titre: so.label, chemin: `Paramètres › ${f.titre} › ${it.label}`, mots: so.tip, aller: () => allerReglages(it.k, so.k) })),
@@ -3448,6 +3384,21 @@ export default function App() {
     ...INDEX_REGLAGES.map((e) => ({ titre: e.label, chemin: cheminReglage(e), mots: e.keys,
       aller: () => (e.tab === 'leads' ? allerLeads() : allerReglages(e.tab, e.sous ?? '')) })),
   ]
+  /** Le rail du Recrutement : logo, liste des portails, recherche (Ctrl K), « Nouveau candidat », les groupes, le compte. */
+  const railDef: RailDef = {
+    portail: 'recrutement',
+    portails: <Portails courant="recrutement" liste={settings ? (settings.portails || []) : null} />,
+    recherche: (
+      <div className="sidebar__search">
+        <RechercheGlobale ecrans={ecransCherchables} onResultat={openResult} />
+        <kbd className="rail__kbd">Ctrl K</kbd>
+      </div>
+    ),
+    action: { label: 'Nouveau candidat', id: 'nouveau' },
+    groupes: railGroupes,
+    compte: { nom: user?.name || user?.email || '', role: user?.role === 'admin' ? 'Administrateur · siège' : 'Siège' },
+    version: VERSION_CRM,
+  }
 
   /** La fiche du candidat ouvert — LA surface du parcours. En modale, ou dans le
    *  volet de droite de l'écran Candidats (refonte « visuel 3 », oct. 2026) :
@@ -3991,24 +3942,13 @@ export default function App() {
   return (
     <>
       <div className="crm-app" style={{ fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17', background: '#FAF7F2', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
-        {/* MENU LATÉRAL (refonte « visuel 3 », oct. 2026) — il remplace la barre
-            du haut : logo, recherche, écrans, compte. Sous 1000 px, une barre. */}
+        {/* Le rail commun des portails (17/12/2026, Navigation.tsx) : logo, portails, recherche, écrans, compte ; sous
+            1024 px un tiroir, ouvert par le bouton Menu de la barre du haut (.crm-tete-tiroir). */}
         <div className="crm-shell">
-        <NavLaterale
-          recherche={<RechercheGlobale ecrans={ecransCherchables} onResultat={openResult} />}
-          groupes={navGroupes}
-          bas={navBas}
-          actions={[
-            { k: 'ajout', label: 'Candidat', titre: 'Encoder un nouveau candidat', onClick: () => setAddOpen(true), icone: <path d="M12 5v14M5 12h14" /> },
-            { k: 'note', label: 'Note', titre: 'Note rapide sur un candidat', onClick: () => setQuickNote(true), icone: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /> },
-            { k: 'cmd', label: 'Aller à', titre: 'Barre de commande (Ctrl / ⌘ K) : un écran, un candidat, une action', onClick: () => setCmdOpen(true), icone: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2" /> },
-          ]}
-          utilisateur={{ nom: user?.name || user?.email || '—', email: user?.email, initiales: initials(user?.name || user?.email || '?') }}
-          onDeconnexion={doLogout}
-          rafraichir={{ onClick: () => void toutRafraichir(), occupe: enRafraichi }}
-          portails={settings ? (settings.portails || []) : null}
-        />
+        <NavLaterale def={railDef} actif={ecranAffiche} onNavigate={allerRail} onQuitter={() => void doLogout()} />
         <div className="crm-corps">
+        {/* Sous 1024 px : le bouton Menu du rail et le logo (masqués au-delà, et en mode incorporé). */}
+        <header className="crm-tete-tiroir"><BoutonMenu /><img src="img/logo.png" alt="L’Atelier By" className="crm-tete-tiroir-logo" /></header>
 
         <main key={rafraichi} className={volets ? 'crm-main-volets' : 'crm-main'} style={volets ? undefined : { maxWidth: LARGEUR_VUE[s.view] ?? 1120, margin: '0 auto' }}>
           {/* ---- PARCOURS : une ligne par candidat ----
@@ -4139,6 +4079,9 @@ export default function App() {
           {s.view === 'commerciaux' && (
             <VueCommerciaux onFlash={showFlash} onCompte={setRcATraiter} sel={rcSel} onSel={setRcSel} onLeads={allerLeads} />
           )}
+          {/* « Agences » à trois onglets (17/12/2026, rail commun) : les anciens écrans Agences, Retours agences et
+              Biens proposés, chacun à son adresse (#/agences, #/retours-agences, #/biens-proposes). */}
+          {ECRANS_AGENCES.includes(s.view) && <OngletsAgences actif={s.view} onChoix={allerRail} />}
           {s.view === 'retours' && (
             <VueRetours onFlash={showFlash} onEtudier={etudierPoint} mapsKey={settings?.mapsApiKey ?? ''} onCompte={setExpAValider}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
@@ -6123,6 +6066,7 @@ export default function App() {
             case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break
             case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
             case 'goto-marque': set({ view: 'marque', openIdx: null, openCand: null }); break
+            case 'rafraichir': void toutRafraichir(); break
             case 'copier-lien': void navigator.clipboard?.writeText(window.location.href).then(() => showFlash(true, `Lien copié : ${window.location.hash || '#/'}`), () => showFlash(false, window.location.href)); break
           }
         }} />
