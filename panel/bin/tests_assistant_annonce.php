@@ -61,6 +61,7 @@ function journalAdd(string $a, string $b, mixed $c, string $t): void { global $J
 require __DIR__ . '/../../shared/src/erp_cles.php';
 require __DIR__ . '/../src/assistant_magasin.php';
 require __DIR__ . '/../src/assistant_voix.php';
+require_once __DIR__ . '/../src/assistant_affiche.php';
 
 $ok = 0; $ko = 0;
 function verifie(string $nom, bool $cond, string $detail = ''): void
@@ -143,6 +144,15 @@ $cm = agtCadre(['id' => 'community-manager']); $autre = agtCadre(['id' => 'achet
 verifie('la consigne du community manager dit le message, ses mots, rien d’ajouté ; les autres : « message » vide',
     str_contains($cm, 'MESSAGE à faire passer') && str_contains($cm, 'sans rien ajouter') && str_contains($autre, '« message » vide'));
 verifie('la réponse à l’écran ne porte pas le champ « message »', !array_key_exists('message', amReponseDe(['message' => 'x', 'priorites' => []], ['id' => 'community-manager'])));
+
+// 17/12/2026, Corbais : « Fais un post pour dire que les bûches sont en dégustation le vendredi ». Le modèle a rempli le
+// message ET produits.noms (« bûches ») : les posts tout faits ont pris la place à droite et caché le message.
+$DEM = amDemandes(['message' => 'Les bûches sont en dégustation le vendredi', 'produits' => ['noms' => ['bûches'], 'prix' => 'inchange'],
+    'posts' => ['nombre' => 1, 'idee' => 'bûches'], 'affiche' => ['format' => 'aucune', 'demande' => '']], ['id' => 'community-manager'], 2,
+    'FAis un poiste pur dire que les buches sont en dégustations le vendredi');
+verifie('un message et des produits nommés : le message seul, ni produits cochés ni lot de posts',
+    $DEM['annonce'] === ['message' => 'Les bûches sont en dégustation le vendredi'] && $DEM['produits'] === null && $DEM['posts'] === null);
+verifie('la consigne du message dit de laisser « produits.noms » vide', str_contains($cm, 'Un message, c\'est un post : « posts.nombre » vaut alors « 0 » et « produits.noms » reste vide'));
 
 echo "Écrire le message : à préciser\n";
 question(20, 2, 'Une promotion de précommande sur la galette, et les dégustations en magasin tout le mois de décembre');
