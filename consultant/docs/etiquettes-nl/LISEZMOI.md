@@ -68,3 +68,17 @@ fiche matière porte `allergens`, les traductions se lisent une langue à la foi
 (`GET /…/aliases?lang_code=fr|nl&alias_type=default`, l'anglais sans `lang_code` ; une traduction absente rend
 `alias_value` null) — la relecture et le contrôle « déjà en place » lisent le français puis le néerlandais. Les identifiants de l'ERP ne
 sont pas ceux des produits de l'API : les traductions passent par le nom exact (27 matières et 9 produits sur 100).
+
+## Gâteaux de Réveillon : « Feesttaart » en néerlandais (17/12/2026)
+
+Demande de Sam : en néerlandais, « Feesttaart » au lieu de « Réveillon ». `plan_feesttaart.json` donne le nom NL des
+trois produits (le nom français ne change pas) :
+
+| Produit | FR | NL |
+|---|---|---|
+| 6700154 | Réveillon – Chocolat & Praliné | Feesttaart – Chocolade & Praliné (avant : « Feesttaart – 6 à 8 personen ») |
+| 6700299 | Réveillon – Chocolat | Feesttaart – Chocolade (avant : pas de nom NL) |
+| 6700298 | Réveillon – Cheesecake Citron & Fruits de Bois | Feesttaart – Cheesecake Citroen & Bosvruchten (avant : pas de nom NL) |
+
+Envoi : Actions › « Envoi — étiquettes NL à TF Buddy » › Run workflow, `plan` = `plan_feesttaart.json`, `confirmer` =
+`essai` puis `ECRIRE`. Avec ce plan, seules ces traductions partent (`--seulement=traductions --sans-matieres`).
