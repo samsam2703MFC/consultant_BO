@@ -8805,7 +8805,8 @@ function ep_ecran_vues(): array
         'total' => array_sum($parEcran)];
     if ($portail !== null) {
         $rail = setting('rail:' . $portail, []);
-        $r += ['portail' => $portail, 'rail' => usageRailActif(is_array($rail) ? $rail : [], date('Y-m-d'))];
+        // Toujours un objet JSON ({} quand rien n'est déclaré) : un tableau vide s'encoderait [].
+        $r += ['portail' => $portail, 'rail' => (object) usageRailActif(is_array($rail) ? $rail : [], date('Y-m-d'))];
     }
     return $r;
 }

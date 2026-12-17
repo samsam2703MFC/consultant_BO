@@ -157,7 +157,8 @@ $code .= 'require ' . var_export(__DIR__ . '/../src/endpoints.php', true) . '; r
     . '$_GET = ["jours" => "30", "portail" => "formation"]; $f = ep_ecran_vues();'
     . '$_GET = ["portail" => "pilotage"]; $p = ep_ecran_vues();'
     . '$_GET = ["portail" => "rien"]; $x = ep_ecran_vues(); $xc = http_response_code();'
-    . 'echo json_encode(["sans" => $sans, "f" => $f, "p" => $p, "x" => $x, "xc" => $xc]);';
+    . 'echo json_encode(["sans" => $sans, "f" => $f, "p" => $p, "x" => $x, "xc" => $xc,'
+    . ' "railVide" => json_encode($p["rail"]), "railPlein" => substr(json_encode($f["rail"]), 0, 1)]);';
 $eo = [];
 exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $eo);
 $v = json_decode(implode("\n", $eo), true);
@@ -176,6 +177,8 @@ verifier('vues formation : acteurs du portail', array_keys($v['f']['acteurs'] ??
 verifier('vues formation : le rail actif, par ordre', array_keys($v['f']['rail'] ?? []), ['formation-videos', 'formation-accueil']);
 verifier('vues pilotage : les clés sans préfixe', $cles($v['p'] ?? []), ['resultatJour']);
 verifier('vues pilotage : rail vide', $v['p']['rail'] ?? null, []);
+verifier('vues : rail vide encodé en objet JSON', $v['railVide'] ?? null, '{}');
+verifier('vues : rail plein encodé en objet JSON', $v['railPlein'] ?? null, '{');
 verifier('vues : portail inconnu 422', [$v['xc'] ?? null, $v['x']['error'] ?? null], [422, 'portail inconnu']);
 
 if ($echecs) { fwrite(STDERR, "ÉCHEC\n - " . implode("\n - ", $echecs) . "\n"); exit(1); }
