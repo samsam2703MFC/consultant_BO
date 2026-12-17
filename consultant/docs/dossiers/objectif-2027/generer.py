@@ -325,7 +325,12 @@ def encadre(lignes):
     if puces: out += liste(puces, False)
     return out + '</div>'
 
+SOMMAIRE, PARTIES = [], []
 def rendre(md):
+    SOMMAIRE.clear(); PARTIES.clear()
+    for l in md.split('\n'):
+        m = re.match(r'^## (\d+)\. .*\{(.*?)\s*\|', l)
+        if m: PARTIES.append((m.group(1), m.group(2)))
     blocs, titre, cur = [], '', []
     lignes = md.split('\n')
     i = 0
@@ -335,11 +340,19 @@ def rendre(md):
         if l.startswith('# '): titre = l[2:].strip(); i += 1; continue
         if l.startswith('#### '): blocs.append(f'<h4>{inline(l[5:].strip())}</h4>'); i += 1; continue
         if l.startswith('### '):
-            t = l[4:].strip(); cl = ' class="saut"' if t.startswith('Annexe ') else ''
+            t = l[4:].strip(); cl = ' class="saut"' if re.match(r'^[A-E]\d+ — ', t) else ''
             blocs.append(f'<h3{cl}>{inline(t)}</h3>'); i += 1; continue
         if l.startswith('## '):
-            t = l[3:].strip(); saut = bool(re.match(r'^\d+\. ', t))   # chaque partie numérotée ouvre une nouvelle page
-            blocs.append(f'<h2 class="saut">{inline(t)}</h2>' if saut else f'<h2>{inline(t)}</h2>'); i += 1; continue
+            t = l[3:].strip(); court, sous = '', ''
+            m = re.match(r'^(.*?)\s*\{(.*?)\s*\|\s*(.*?)\}$', t)
+            if m: t, court, sous = m.group(1), m.group(2), m.group(3)
+            saut = bool(re.match(r'^(\d+\. |Annexes |Sources)', t))   # chaque partie ouvre une nouvelle page
+            if court: SOMMAIRE.append((t, court, sous))
+            mn = re.match(r'^(\d+)\. ', t)
+            rub = ''
+            if mn: rub = '<div class="ruban">' + ''.join(f'<span{" class=\"on\"" if k == mn.group(1) else ""}>{k} {H(c)}</span>' for k, c in PARTIES) + '</div>'
+            blocs.append(f'<h2 class="saut">{rub}{inline(t)}</h2>' if saut else f'<h2>{inline(t)}</h2>'); i += 1; continue
+        if l.strip() == '{{sommaire}}': blocs.append('<h2 class="saut">Sommaire</h2>'); blocs.append('@@SOMMAIRE@@'); i += 1; continue
         if l.startswith('{{') and l.strip().endswith('}}'): blocs.append(FIGURES[l.strip()[2:-2]]()); i += 1; continue
         if l.startswith('$$'): blocs.append(f'<div class="formule">{inline(l[2:].strip())}</div>'); i += 1; continue
         if l.startswith('~ '): blocs.append(f'<p class="note">{inline(l[2:])}</p>'); i += 1; continue
@@ -347,6 +360,11 @@ def rendre(md):
         if l.startswith('|'):
             while i < len(lignes) and lignes[i].startswith('|'): groupe.append(lignes[i]); i += 1
             blocs.append(tableau(groupe)); continue
+        if l.startswith('>! ') or l.startswith('>? '):
+            cl = 'bref' if l.startswith('>!') else 'vous'
+            while i < len(lignes) and (lignes[i].startswith('>!') or lignes[i].startswith('>?') or lignes[i].startswith('- ')): groupe.append(lignes[i]); i += 1
+            m = re.match(r'^>[!?] \[(.+?)\]\s*(.*)$', groupe[0]); puces = groupe[1:]
+            blocs.append(f'<div class="{cl}"><div class="label">{inline(m.group(1))}</div>' + (f'<p>{inline(m.group(2))}</p>' if m.group(2) else '') + (liste(puces, False) if puces else '') + '</div>'); continue
         if l.startswith('>> '):
             m = re.match(r'^>> \[(.+?)\]\s*(.*)$', l)
             blocs.append(f'<div class="vignette"><div class="vt">{inline(m.group(1))}</div><div class="vc">{inline(m.group(2))}</div></div>'); i += 1; continue
@@ -419,9 +437,9 @@ td.num{{text-align:right;white-space:nowrap}}
 table.large{{font-size:9px}} table.large th{{font-size:7.5px}} table.large td,table.large th{{padding:5px 6px}}
 tr{{break-inside:avoid}}
 table.court,.ensemble{{break-inside:avoid}}
-.box{{border-left:3px solid {RUBY};padding:2px 0 2px 12px;margin:6px 0 14px;break-inside:avoid}}
+.box{{border-top:1px solid {LINE};border-bottom:1px solid {LINE};padding:8px 0 4px;margin:6px 0 14px;break-inside:avoid}}
 .box p{{margin:0 0 6px}} .box ul{{margin:0}}
-.vignette{{margin:8px 0 14px;padding:14px 18px;border-left:3px solid {RUBY};background:{HEAD};break-inside:avoid}}
+.vignette{{margin:8px 0 14px;padding:12px 0;border-top:1px solid {LINE};border-bottom:1px solid {LINE};break-inside:avoid}}
 .vignette .vt{{font-size:14px;line-height:1.35;margin-bottom:4px}} .vignette .vc{{font-size:11.5px;color:{INK}}}
 .formule{{margin:4px 0 12px;padding:8px 12px;border-top:1px solid {LINE};border-bottom:1px solid {LINE};text-align:center;font-size:11px}}
 .figure{{margin:6px 0 12px;break-inside:avoid}}
@@ -435,11 +453,55 @@ table.fdr td{{border:0;padding:3px;vertical-align:top}}
 table.fdr .case{{border:1px solid {LINE};border-radius:6px;padding:7px 9px;min-height:62px;line-height:1.45}}
 table.fdr .qt{{display:block;font-size:10.5px}} table.fdr .qm{{display:block;font-size:8.5px;color:{MUTED}}}
 table.fdr tr.gate td{{padding:4px 3px 6px;font-size:9px;color:{INK}}}
+.bref{{border-top:1px solid {INK};border-bottom:1px solid {LINE};padding:8px 0 4px;margin:4px 0 16px;break-inside:avoid}}
+.bref .label,.vous .label{{font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:{MUTED};margin-bottom:4px}}
+.bref p{{font-size:13px;line-height:1.4;margin:0 0 6px}} .bref ul{{margin:0 0 4px;font-size:11.5px}}
+.vous{{border:1px solid {LINE};border-radius:12px;padding:10px 14px 4px;margin:12px 0 12px;break-inside:avoid}}
+.vous ul.taches{{margin:0 0 6px}}
+.ruban{{display:flex;gap:5px;margin:0 0 10px}}
+.ruban span{{border:1px solid {LINE};border-radius:6px;padding:3px 7px;font-size:8px;color:{MUTED};white-space:nowrap}}
+.ruban span.on{{border-color:{INK};color:{INK}}}
+table.som{{font-size:11px;margin:0}} table.som td{{padding:5px 4px;border-bottom:1px solid {LINE}}}
+table.som td.no{{width:26px;color:{MUTED}}} table.som td.pg{{width:40px;text-align:right}}
+table.som .q{{display:block;font-size:8.5px;color:{MUTED};margin-top:1px}}
+table.som tr.ann td{{font-size:10px}} table.som tr.sep td{{border:0;padding-top:14px;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:{MUTED}}}
 .losange{{display:inline-block;width:8px;height:8px;border:1.5px solid {RUBY};transform:rotate(45deg);margin:0 10px 0 6px;vertical-align:middle}}
 '''
 
+def sommaire_html(pages):
+    rows, annexes = [], False
+    for t, court, sous in SOMMAIRE:
+        m = re.match(r'^(\d+)\. (.*)$', t); ma = re.match(r'^Annexes ([A-E]) — (.*)$', t)
+        if ma and not annexes: rows.append('<tr class="sep"><td colspan="3">Annexes</td></tr>'); annexes = True
+        no, nom, cl = (m.group(1), m.group(2), '') if m else ((ma.group(1), ma.group(2), ' class="ann"') if ma else ('', t, ' class="ann"'))
+        rows.append(f'<tr{cl}><td class="no">{H(no)}</td><td>{inline(nom)}' + (f'<span class="q">{inline(sous)}</span>' if sous else '') +
+                    f'</td><td class="pg">{H(pages.get(t, "··"))}</td></tr>')
+    qui = ('<h3>Qui lit quoi</h3><table class="court"><thead><tr><th>Vous êtes</th><th>À lire en priorité</th></tr></thead><tbody>'
+           '<tr><td>Franchisé et son équipe</td><td>page 1, parties 3, 4 et 8</td></tr><tr><td>Consultant, siège</td><td>tout, annexes comprises</td></tr>'
+           '<tr><td>Fournisseur</td><td>page 1, parties 3 (prix d’achat) et 7</td></tr></tbody></table>')
+    return '<p class="note">L’essentiel en une page : page 1</p><table class="som">' + ''.join(rows) + '</table>' + qui
+
+def pages_des_titres(pdf):
+    n = int(re.search(r'Pages:\s+(\d+)', subprocess.run(['pdfinfo', pdf], capture_output=True, text=True).stdout).group(1))
+    norm = lambda s: re.sub(r'\s+', ' ', s.replace('\u00a0', ' ').replace('\u202f', ' ')).strip()
+    textes = [norm(subprocess.run(['pdftotext', '-f', str(k), '-l', str(k), pdf, '-'], capture_output=True, text=True).stdout) for k in range(1, n + 1)]
+    pages = {}
+    for t, _, _ in SOMMAIRE:
+        cle = norm(typo(t))
+        for k in range(2, n):                                   # après la page du sommaire
+            if cle in textes[k]: pages[t] = str(k + 1); break
+    return pages
+
 def main():
     titre, corps = rendre(open(SOURCE, encoding='utf-8').read())
+    for passe in (1, 2):
+        pages = {} if passe == 1 else pages_des_titres(PDF_OUT)
+        composer(titre, corps.replace('@@SOMMAIRE@@', sommaire_html(pages)))
+    manque = [t for t, _, _ in SOMMAIRE if t not in pages]
+    if manque: print('Titres non trouvés dans le PDF :', manque)
+    print('PDF :', PDF_OUT, os.path.getsize(PDF_OUT), 'octets')
+
+def composer(titre, corps):
     version = datetime.date.today().strftime('%d/%m/%Y')
     refs = [('Réunion', META['reunion']), ('Chiffres lus le', META['chiffres']), ('Version', version), ('Magasins', META['magasins'])]
     entete = (f'<div class="head"><img src="{LOGO}" alt="L’Atelier By"><div class="type"><b>{TYPE}</b>'
@@ -455,7 +517,6 @@ def main():
           f"await p.pdf({{path:{json.dumps(PDF_OUT)},format:'A4',printBackground:true,preferCSSPageSize:true,displayHeaderFooter:true,"
           f"headerTemplate:'<div></div>',footerTemplate:{json.dumps(pied)}}});await b.close();}})().catch(e=>{{console.error(e);process.exit(1)}});")
     subprocess.run(['node', '-e', js], check=True)
-    print('PDF :', PDF_OUT, os.path.getsize(PDF_OUT), 'octets')
 
 if __name__ == '__main__':
     main()
