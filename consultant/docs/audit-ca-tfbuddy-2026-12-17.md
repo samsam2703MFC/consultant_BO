@@ -106,3 +106,18 @@ pas, la part comptoir / B2B si.
    reste au Z, et l'écart (ventes annulées) est dit au survol.
 5. **Le B2B** : à trancher (règle de TF Buddy à 100 € ou règle du cockpit à TVA valide).
 6. Le commentaire faux de `ventes_garde.php:8` est corrigé.
+
+## 8. Ce qui est codé (17/12/2026, Sam : « Oui le Z partout », puis « Valider et coder »)
+
+| Point | Fait | Où |
+|---|---|---|
+| 1. Le Z partout | Résultat (Jour, Semaine, Mois), CA par magasin et son N-1, Rentabilité, `/stores/perf`, KPI annuels, Ventes › mensuel, la série des semaines, Mon équipe (planning, chiffre de l'assistant) | `czMois` (monthly-summary), `czPeriode` (production-planning), `resJoursPanel`, `resZGraves` |
+| 2. La journée en direct | Semaine et Mois : la journée relue à chaque lecture (1 min au plus), l'heure « lu à » ; l'écran se relit toutes les 5 min ; le Jour se garde 5 min au lieu de 30 | `resDirect`, `rpCharge` |
+| 3. Le contrôle de nuit | Chaque passage de la moisson : 5 semaines par magasin face à TF Buddy, une semaine en écart relue jour par jour, regravée, au journal ; le mois touché perd son Z gardé | `resZControle` |
+| 6. `ventes_garde.php` | Commentaire corrigé | |
+
+Pas fait : les cases de catégories (point 4 : une catégorie n'a pas de Z, elles gardent `sales_value`), le B2B (point 5,
+à trancher), les replis SQL de `ventes.php` et de la série des semaines (gardés en dernier recours, quand TF Buddy ne
+répond pas), les Primes (pas de Z par vendeur). Pas encore vu en ligne : que le compte consultant du cockpit lise
+`monthly-summary` et `production-planning` (sans eux, chaque écran garde sa lecture d'avant). Tests :
+`php shared/bin/tests_resultat_direct.php`, `php shared/bin/tests_z_controle.php`.

@@ -223,6 +223,86 @@ function czPeriode(array $sids, string $du, string $au): array
     return $out;
 }
 
+/** Le contrôle du Z gravé : 35 jours en arrière, des semaines de 7 jours (17/12/2026). */
+const RES_ZCTL_JOURS = 35;
+
+/**
+ * Le contrôle de nuit du Z gravé (17/12/2026, audit du CA, `consultant/docs/audit-ca-tfbuddy-2026-12-17.md` §7) : pour
+ * chaque magasin, les 35 derniers jours clos (gravés à J+2) en semaines de 7 jours ; la somme des Z gravés (`dsJ`) face au
+ * total que TF Buddy rend pour la même semaine (production-planning, `summary.total_sales` : le Z, une lecture par
+ * semaine). Une semaine qui ne tombe pas au centime se relit jour par jour (daily-summary) et se regrave ; le mois touché
+ * perd son Z gardé (`czM`), relu au prochain écran ; chaque jour changé va au journal. Une semaine dont un jour n'est pas
+ * encore gravé est laissée à la moisson. Lecture seule chez TF Buddy.
+ * @param ?callable $lire  fn(array $chemins): array — pour les tests, avec $ids (sinon PanelApi::getParallele)
+ * @return array{ok: bool, semaines: int, ecarts: int, regraves: int, jours: list<array>}
+ */
+function resZControle(?string $auj = null, ?callable $lire = null, ?array $ids = null): array
+{
+    $auj ??= date('Y-m-d');
+    if ($lire === null || $ids === null) {
+        if (!class_exists('PanelApi') || !PanelApi::configured()) { return ['ok' => false, 'motif' => 'compte panel non configuré', 'semaines' => 0, 'ecarts' => 0, 'regraves' => 0, 'jours' => []]; }
+        $lire ??= static fn (array $ch) => PanelApi::getParallele($ch, 4, 20);
+        $ids = [];
+        foreach (analyseListe(PanelApi::consultantShops() ?? []) as $sh) { if ((int) ($sh['id'] ?? 0) > 0) { $ids[] = (int) $sh['id']; } }
+    }
+    $nJours = RES_ZCTL_JOURS;
+    $clos = date('Y-m-d', strtotime($auj . ' -2 day'));
+    $sem = [];
+    for ($fin = $clos, $k = 0; $k < intdiv($nJours, 7); $k++, $fin = date('Y-m-d', strtotime($fin . ' -7 day'))) {
+        $jours = [];
+        for ($i = 6; $i >= 0; $i--) { $jours[] = date('Y-m-d', strtotime($fin . ' -' . $i . ' day')); }
+        $sem[] = $jours;
+    }
+    $chemins = []; $graves = [];
+    foreach ($ids as $id) {
+        foreach ($sem as $n => $jours) {
+            $g = resZGraves($id, $jours);
+            if (count($g) < 7) { continue; }   // un jour pas encore gravé : la moisson d'abord
+            $graves[$id . '|' . $n] = $g;
+            $chemins[$id . '|' . $n] = '/shops/' . $id . '/statistics/production-planning?' . http_build_query(['date_from' => $jours[0], 'date_to' => $jours[6]]);
+        }
+    }
+    $out = ['ok' => true, 'semaines' => 0, 'ecarts' => 0, 'regraves' => 0, 'jours' => []];
+    if ($chemins === []) { return $out; }
+    $relire = [];
+    foreach ($lire($chemins) as $k => $rep) {
+        $v = is_array($rep) ? ($rep['summary']['total_sales'] ?? null) : null;
+        if (!is_numeric($v) || !isset($graves[$k])) { continue; }
+        $out['semaines']++;
+        if (abs(round((float) $v, 2) - round(array_sum($graves[$k]), 2)) < 0.01) { continue; }
+        $out['ecarts']++;
+        [$id, $n] = explode('|', (string) $k);
+        foreach ($sem[(int) $n] as $j) { $relire[$id . '|' . $j] = '/shops/' . $id . '/statistics/daily-summary?date=' . $j; }
+    }
+    if ($relire === []) { return $out; }
+    $mois = [];
+    foreach ($lire($relire) as $k => $r) {
+        $z = resZ($r);
+        if ($z === null) { continue; }
+        [$id, $j] = explode('|', (string) $k); $id = (int) $id;
+        $avant = resZGraves($id, [$j])[$j] ?? null;
+        if ($avant !== null && abs($avant - $z) < 0.01) { continue; }
+        $g = setting('dsJ:' . $id . ':' . $j);
+        $g = is_array($g) ? $g : [];
+        $nouv = ['lab' => nombreOuNull($r, ['employee_cost']) ?? ($g['lab'] ?? null), 'oh' => nombreOuNull($r, ['shop_cost']) ?? ($g['oh'] ?? null),
+                 'ca' => nombreOuNull($r, ['income']) ?? ($g['ca'] ?? null), 'z' => $z, 'le' => $auj];
+        try { Db::exec('INSERT INTO ceo_app_setting VALUES (?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['dsJ:' . $id . ':' . $j, json_encode($nouv)]); }
+        catch (Throwable $e) { continue; }
+        $out['regraves']++;
+        $out['jours'][] = ['shop' => $id, 'date' => $j, 'avant' => $avant, 'apres' => $z];
+        $mois[$id . '|' . substr($j, 0, 7)] = true;
+        if (function_exists('journalAdd')) {
+            try { journalAdd('Moisson', 'Contrôle du Z', 'Résultat', sprintf('Magasin %d, %s : Z regravé %s € → %s € (TF Buddy a changé le rapport de caisse).', $id, $j, $avant === null ? '—' : number_format($avant, 2, ',', ' '), number_format($z, 2, ',', ' '))); }
+            catch (Throwable $e) { /* journal absent */ }
+        }
+    }
+    foreach (array_keys($mois) as $m) {
+        [$id, $ym] = explode('|', $m);
+        try { Db::exec('DELETE FROM ceo_app_setting WHERE `key` = ?', ['czM:' . $id . ':' . $ym]); } catch (Throwable $e) { /* relu à son heure */ }
+    }
+    return $out;
+}
+
 /**
  * Le personnel et les frais généraux de chaque jour tels que le panel les alloue lui-même
  * (/shops/{id}/statistics/daily-summary : employee_cost = le coût du planning du jour, shop_cost =

@@ -6,7 +6,9 @@ declare(strict_types=1);
  * LA DURÉE DE VIE D'UNE LECTURE DE VENTES GARDÉE (audit fonctionnel du 04/12/2026, part 1, bloquant 1).
  *
  * Une période finie peut encore changer chez TF Buddy les jours qui suivent : une correction faite après coup, une
- * remise de facture. Gosselies, le 03/12/2026 : 3 137,30 € gardés le soir même, 2 938,16 € chez TF Buddy le lendemain.
+ * remise de facture. (Gosselies, le 03/12/2026, 3 137,30 € contre 2 938,16 € : ce n'était pas une correction tardive
+ * mais deux définitions — `sales/kpis` et margin-heatmap gardent les ventes annulées, le Z du rapport de caisse non ;
+ * `sales/kpis` rend encore 3 137,30 € le 17/12/2026. Audit du CA, `consultant/docs/audit-ca-tfbuddy-2026-12-17.md`.)
  * Une lecture gardée ne vaut donc pour de bon que si elle a été faite VENTES_SURE (7 jours) au moins après la fin de sa
  * période ; avant, elle se relit au plus toutes les heures (VENTES_RELUE), ou plus souvent si l'appelant le dit (le
  * jour en cours, dix minutes).

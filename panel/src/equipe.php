@@ -689,6 +689,28 @@ function eqpCaDuJour(int $shop, string $j, string $auj, ?float $caisse, ?float $
     return [null, null];
 }
 
+/**
+ * Le CA des jours passés et du jour au Z (17/12/2026, audit du CA, `consultant/docs/audit-ca-tfbuddy-2026-12-17.md`) :
+ * `sales_before_corrections`, la somme que le P&L de TF Buddy montre. Le Z gravé par la moisson (`dsJ`, une requête),
+ * puis le daily-summary des jours des trois derniers jours qui n'en ont pas. Un jour sans Z garde le CA de la caisse.
+ */
+function eqpCaAuZ(int $shop, array $jours, string $auj, array $caCaisse): array
+{
+    if ($jours === [] || !function_exists('resZGraves')) { return $caCaisse; }
+    $z = resZGraves($shop, $jours);
+    $recent = date('Y-m-d', strtotime($auj . ' -3 days'));
+    $manque = array_values(array_filter($jours, static fn ($j) => !isset($z[$j]) && $j >= $recent && $j <= $auj));
+    if ($manque !== [] && function_exists('resJoursPanel')) {
+        try {
+            foreach ((resJoursPanel([$shop], $manque, $auj, true)[$shop] ?? []) as $j => $v) {
+                if (is_numeric($v['z'] ?? null)) { $z[$j] = (float) $v['z']; }
+            }
+        } catch (Throwable $e) { /* la caisse reste */ }
+    }
+    foreach ($z as $j => $v) { if ($v > 0) { $caCaisse[$j] = round((float) $v, 2); } }
+    return $caCaisse;
+}
+
 /** Le planning de $n jours à partir de $du : ce que rend GET /dashboard/equipe/planning (l'écran et le PDF). */
 function eqpPlanningDonnees(int $shop, string $du, int $n): array
 {
@@ -710,6 +732,9 @@ function eqpPlanningDonnees(int $shop, string $du, int $n): array
             if (is_array($d) && !empty($d['has_data']) && is_numeric($d['ca'] ?? null) && (float) $d['ca'] > 0 && !empty($d['date'])) { $caCaisse[substr((string) $d['date'], 0, 10)] = (float) $d['ca']; }
         }
     }
+    // Le CA au Z, celui du rapport de caisse et du P&L de TF Buddy (17/12/2026, Sam : « Oui le Z partout ») : le Z gravé
+    // d'un jour clos, le daily-summary des jours récents pas encore gravés (et d'aujourd'hui) ; margin-heatmap à défaut.
+    $caCaisse = eqpCaAuZ($shop, $passes, $auj, $caCaisse);
     if (!is_array($res['emp'] ?? null)) { return eqpErreur(502, 'le panel n’a pas rendu les employés', ['detail' => (class_exists('ErpApi') && ErpApi::$lastError ? ErpApi::$lastError : PanelApi::$lastError)]); }
     $postes = [];
     foreach (analyseListe($res['ws'] ?? null) as $w) {
