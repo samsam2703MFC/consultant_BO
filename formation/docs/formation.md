@@ -1027,6 +1027,14 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   community manager dans l'Assistant IA (le brief, dix mises en page en 4:5 dont L'étiquette, interrupteur « Prix »,
   menu « Promo ▾ » des promotions et menus de TF Buddy, Médiathèque) : sans effet sur le texte. ART-PIL-01 v1.18 et
   SOP-PIL-01 v1.12 inchangées.
+- **17/12/2026 — ART-PIL-01 v1.19 écrite, NON encodée** (dashboard jusqu'à `dd3235df` du 16/12, 62 commits depuis
+  `a30cd21c`) : la page Les chiffres › Briefing du lundi (`3722c721`, `8417a333` et suivants) — nouvelle partie 22 « Le
+  briefing du lundi » (parties 22 à 38 renumérotées 23 à 39, sans capture), partie 2 (le rail), une question. Hors
+  champ : posts et message du magasin dans l'Assistant IA, Offres (plafond de remise), Bureaux, export des ventes du
+  jour (Paramètres), Mon catalogue, Rapports › Mois. Encodage refusé par le serveur (401 « Connectez-vous avec votre
+  téléphone. ») : la fiche reste en v1.18. SOP-PIL-01 v1.12 inchangée. Captures non refaites (garde d'accès ; fichiers
+  servis identiques à la branche de déploiement). NL à relire. À décider : une étape de la SOP (lundi) pour présenter la
+  feuille et écrire les défis.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
