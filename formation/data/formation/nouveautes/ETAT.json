@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "60aebb68f1bcf8e2ce4214fbccc1d3b4d0915d37",
-  "dernierCommitLuLe": "2026-12-12T05:12:23+01:00",
-  "passeLe": "2026-12-12",
+  "dernierCommitLu": "f112988a067dbef808099e536832aee560f6133d",
+  "dernierCommitLuLe": "2026-12-17T05:21:21+01:00",
+  "passeLe": "2026-12-17",
   "prochainNumero": 30,
   "themes": [
     {
@@ -590,7 +590,13 @@
       "etat": "redige",
       "proposeLe": "2026-12-11",
       "fichier": "art-dash-cartes.json",
-      "redigeLe": "2026-12-17"
+      "redigeLe": "2026-12-17",
+      "encodage": {
+        "le": "2026-12-17",
+        "resultat": "refusé",
+        "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}",
+        "note": "les photos sont parties (photos.json), la création de la fiche est refusée : les écritures du module demandent une session de la connexion commune depuis le 12/12/2026"
+      }
     },
     {
       "n": 29,
@@ -604,7 +610,13 @@
       ],
       "etat": "redige",
       "proposeLe": "2026-12-17",
-      "redigeLe": "2026-12-17"
+      "redigeLe": "2026-12-17",
+      "encodage": {
+        "le": "2026-12-17",
+        "resultat": "refusé",
+        "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}",
+        "note": "les photos sont parties (photos.json), la création de la fiche est refusée : les écritures du module demandent une session de la connexion commune depuis le 12/12/2026"
+      }
     }
   ],
   "ecartes": [
