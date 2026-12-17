@@ -32,8 +32,11 @@ function railListe(rail) {
  *   acteurs  : {ecran: {acteur: n}} (facultatif) — les personnes d'une entrée à onglets sont alors distinctes ; sans
  *              eux, c'est le plus grand nombre de personnes d'un de ses onglets (un minimum sûr).
  *
- * Retour : [{groupe, id, label, total, personnes, dernier, onglets: [{ecran, total}]}]. Le total d'une entrée est la
- * somme de ses écrans (ou de son id s'il n'en a pas) ; `onglets` ne liste que les entrées à plusieurs écrans. Dans un
+ * Retour : [{groupe, id, label, total, personnes, dernier, onglets: [{ecran, total, label?}]}]. L'id d'une entrée compte
+ * toujours parmi ses écrans (17/12/2026 : « Tous les postes » de Troop déclare les pages des postes, sa propre page ne
+ * tombe pas « Hors du rail ») ; le total d'une entrée est la somme de son id et de ses écrans. `onglets` ne liste que
+ * les entrées qui ont d'autres écrans que leur id : chacun d'eux, et l'id lui-même seulement s'il est compté, au libellé
+ * de l'entrée (une entrée à onglets du Pilotage, dont l'id n'est jamais un écran, n'a pas de ligne de plus). Dans un
  * groupe, les entrées se rangent par ouvertures (à égalité, l'ordre du rail) ; les groupes gardent l'ordre du rail.
  */
 export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) {
@@ -57,7 +60,8 @@ export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) 
   railListe(rail).forEach(e => {
     const id = String(e.id);
     const liste = (Array.isArray(e.ecrans) ? e.ecrans.map(String) : []).filter(Boolean);
-    const siens = liste.length ? [...new Set(liste)] : [id];
+    const autres = [...new Set(liste)].filter(k => k !== id);
+    const siens = [id, ...autres];
     siens.forEach(k => portes.add(k));
     let total = 0, personnes = 0, dernier = null;
     const qui = new Set();
@@ -71,12 +75,14 @@ export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) 
     });
     // L'union des acteurs des onglets n'est jamais sous le plus grand d'entre eux.
     personnes = Math.max(personnes, qui.size);
-    const multi = siens.length > 1 || siens[0] !== id;
-    const onglets = multi ? siens.map(k => ({ ecran: k, total: compte[k] ? compte[k].total : 0 }))
-      .sort((a, b) => b.total - a.total) : [];
+    const label = String(e.label || id);
+    const onglets = !autres.length ? [] : [...new Set(liste)].filter(k => k !== id || compte[k])
+      .concat(liste.indexOf(id) < 0 && compte[id] ? [id] : [])
+      .map(k => (k === id ? { ecran: k, label, total: compte[k] ? compte[k].total : 0 } : { ecran: k, total: compte[k] ? compte[k].total : 0 }))
+      .sort((a, b) => b.total - a.total);
     const groupe = String(e.groupe == null ? '' : e.groupe);
     if (!parGroupe[groupe]) { parGroupe[groupe] = []; groupes.push(groupe); }
-    parGroupe[groupe].push({ groupe, id, label: String(e.label || id), total, personnes, dernier, onglets });
+    parGroupe[groupe].push({ groupe, id, label, total, personnes, dernier, onglets });
   });
 
   const out = [];

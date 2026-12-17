@@ -128,6 +128,30 @@ essai('dans un groupe, les entrées se rangent par ouvertures', () => {
   egal(l.map((x) => x.id).join(','), 'b,a,c', 'ordre');
 });
 
+// L'id d'une entrée compte toujours parmi ses écrans (17/12/2026, relecture de la tâche 8) : « Tous les postes » du back
+// office de Troop déclare les pages des postes en écrans, et sa propre page (agents-postes) ne doit pas tomber « Hors du
+// rail ». Une entrée à onglets du Pilotage, dont l'id n'est jamais compté, n'a pas de ligne de plus.
+essai('l’id d’une entrée à écrans compte avec eux (Tous les postes), en onglet à son nom', () => {
+  const l = usageLignes([{ id: 'postes', label: 'Tous les postes', groupe: 'Les postes', ecrans: ['poste-assistant', 'poste-acheteur'] }],
+    [{ ecran: 'agents-postes', total: 5, personnes: 1, dernier: '2026-12-17' }, { ecran: 'agents-poste-assistant', total: 2, personnes: 1, dernier: '2026-12-16' }], 'agents');
+  egal(ligne(l, 'postes').total, 7, 'Tous les postes : sa page et celles des postes');
+  egal(l.filter((x) => x.groupe === 'Hors du rail').length, 0, 'rien hors du rail');
+  const o = ligne(l, 'postes').onglets;
+  egal(o.length, 3, 'sa page, puis les deux postes');
+  egal(o[0].ecran, 'postes', 'sa page en tête (5)');
+  egal(o[0].label, 'Tous les postes', 'au nom de l’entrée');
+  egal(o.find((x) => x.ecran === 'poste-acheteur').total, 0, 'un poste jamais ouvert reste à 0');
+});
+essai('une entrée à onglets dont l’id n’est pas compté (Pilotage) : pas de ligne de plus', () => {
+  const l = usageLignes([{ id: 'master', label: 'Franchisés Master', groupe: 'Franchisés', ecrans: ['masterZones', 'masterRemu'] }],
+    [{ ecran: 'masterZones', total: 3 }]);
+  egal(ligne(l, 'master').total, 3, 'master.total');
+  egal(ligne(l, 'master').onglets.map((x) => x.ecran).join(','), 'masterZones,masterRemu', 'ses deux onglets seulement');
+});
+essai('app.js : un onglet porte son libellé quand il en a un (la page de l’entrée)', () => {
+  vrai(/o\.label\s*\|\|\s*nomEcran\(o\.ecran\)/.test(app), 'o.label || nomEcran(o.ecran)');
+});
+
 essai('les acteurs, quand on les a, comptent des personnes distinctes sur les onglets', () => {
   const l = usageLignes(RAIL, ECRANS, 'pilotage', { verifFlux: { Sam: 3, Léa: 2 }, verifFuites: { Sam: 1 } });
   egal(ligne(l, 'flux').personnes, 2, 'Sam et Léa');

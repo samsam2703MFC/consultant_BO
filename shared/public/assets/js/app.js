@@ -15896,7 +15896,7 @@ class App {
       if (!g || g.cle !== l.groupe) { g = { cle: l.groupe, titre: l.groupe || 'Sans groupe', hors, lignes: [] }; gr.push(g); }
       g.lignes.push({ label: hors ? nomEcran(l.id) : l.label, total: l.total, zero: !l.total,
         personnes: l.personnes, dernier: jj(l.dernier),
-        onglets: l.onglets.map(o => ({ label: nomEcran(o.ecran), total: o.total, zero: !o.total })) });
+        onglets: l.onglets.map(o => ({ label: o.label || nomEcran(o.ecran), total: o.total, zero: !o.total })) });
     });
     common.ucGroupes = gr;
     const entrees = lignes.filter(l => l.groupe !== HORS_DU_RAIL);
@@ -15973,7 +15973,7 @@ class App {
       lignes.forEach(l => {
         t.push([portail, l.groupe, l.groupe === HORS_DU_RAIL ? nomEcran(l.id) : l.label, '', String(l.total),
           String(l.personnes), l.dernier || '']);
-        l.onglets.forEach(o => t.push([portail, l.groupe, l.label, nomEcran(o.ecran), String(o.total), '', '']));
+        l.onglets.forEach(o => t.push([portail, l.groupe, l.label, o.label || nomEcran(o.ecran), String(o.total), '', '']));
       });
       if (portail === 'pilotage') {
         t.push([]);
