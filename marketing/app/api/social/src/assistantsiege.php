@@ -23,7 +23,12 @@ declare(strict_types=1);
  *                                          magasins} | {genre: autre, jour, propositions, magasins} → sa phrase, ses
  *                                          propositions, et pour chacune les magasins qui peuvent la publier
  *   POST /siege/assistant/apercu           {proposition, magasin} → le post de ce magasin : son texte, son visuel
- *   POST /siege/assistant/posts            {propositions: [{…, magasins}]} → un post par proposition, programmé
+ *   POST /siege/assistant/posts            {propositions: [{…, magasins}], reseaux: {fb, ig}} → un post par proposition, programmé
+ *
+ * Instagram (17/12/2026, Sam : « ajouter Instagram aux posts du siège », maquette docs/maquettes/trooper-siege-instagram) :
+ * le post Instagram d'un magasin part sur le compte relié à sa Page, avec son visuel et son texte ; un magasin sans compte
+ * reste en Facebook. En Instagram unique (un seul compte, celui de la marque), pas d'Instagram ici : un post par magasin,
+ * à son prix et dans sa langue, n'a pas sa place sur le compte du réseau.
  *   POST /siege/assistant/voix | /ecoute   comme chez le franchisé
  */
 
@@ -83,12 +88,41 @@ function socCmSiegeSemaine(): array
     return ['quota' => 0, 'posts' => $publies, 'programmes' => $programmes];
 }
 
-/** Les magasins du réseau, tels que l'écran les montre : nom court, langues de la Page, Page Facebook reliée ou non. */
+/**
+ * Les magasins du réseau, tels que l'écran les montre : nom court, langues de la Page, Page Facebook reliée ou non,
+ * compte Instagram relié ou non (jamais en Instagram unique : le compte est alors celui du réseau).
+ */
 function socCmSiegeMagasins(): array
 {
+    $unique = socIgUnique();
     return array_map(static fn ($s) => ['id' => (string) $s['id'], 'nom' => socNomDePage((string) $s['name']),
         'langues' => array_values(array_map('strval', (array) (($s['langs'] ?? null) ?: ['fr']))), 'langue' => sfLangue($s),
-        'facebook' => (string) ($s['ids']['page_id'] ?? '') !== ''], socReseau());
+        'facebook' => (string) ($s['ids']['page_id'] ?? '') !== '',
+        'instagram' => !$unique && (string) ($s['ids']['instagram_user_id'] ?? '') !== ''], socReseau());
+}
+
+/** Les réseaux demandés : Facebook et/ou Instagram (sans rien dit : Facebook seul, comme avant le 17/12/2026). */
+function socCmSiegeReseaux(mixed $v): array
+{
+    $r = is_array($v) ? ['fb' => !empty($v['fb']), 'ig' => !empty($v['ig'])] : ['fb' => true, 'ig' => false];
+    if ($r['ig'] && socIgUnique()) {
+        if (!$r['fb']) { throw new HttpError(422, 'Instagram : un seul compte pour le réseau, ces posts n’y partent pas. Coche Facebook, ou fais le post dans « Moi-même ».'); }
+        $r['ig'] = false;
+    }
+    if (!$r['fb'] && !$r['ig']) { throw new HttpError(422, 'Choisis au moins un réseau.'); }
+    return $r;
+}
+
+/** Les canaux de chaque magasin pour ces réseaux ; un magasin sans aucun canal n'est pas gardé. */
+function socCmSiegeCanaux(array $ids, array $reseaux): array
+{
+    $mags = array_column(socCmSiegeMagasins(), null, 'id');
+    $ch = [];
+    foreach ($ids as $id) {
+        $c = ['fb' => $reseaux['fb'], 'ig' => $reseaux['ig'] && !empty($mags[$id]['instagram'])];
+        if ($c['fb'] || $c['ig']) { $ch[$id] = $c; }
+    }
+    return $ch;
 }
 
 /** Le calendrier du siège : trois semaines, aujourd'hui fermé, ce qui est déjà prévu chaque jour. */
@@ -106,7 +140,7 @@ function socCmSiegeCalendrier(): array
 
 function socCmSiegeEtat(): array
 {
-    $base = ['calendrier' => socCmSiegeCalendrier(), 'magasins' => socCmSiegeMagasins(), 'postsMax' => SF_CM_POSTS_MAX];
+    $base = ['calendrier' => socCmSiegeCalendrier(), 'magasins' => socCmSiegeMagasins(), 'postsMax' => SF_CM_POSTS_MAX, 'instagramUnique' => socIgUnique()];
     try {
         $d = TroopCm::exiger(TroopCm::appeler(['op' => 'etat'] + socCmSiegeQui(), 30));
     } catch (HttpError $e) {
@@ -272,6 +306,7 @@ function socCmSiegeProgrammer(array $b): array
     $props = array_values(array_filter((array) ($b['propositions'] ?? []), 'is_array'));
     if (!$props) { throw new HttpError(422, 'Aucun post à programmer.'); }
     if (count($props) > SF_CM_POSTS_MAX) { throw new HttpError(422, SF_CM_POSTS_MAX . ' posts au plus.'); }
+    $reseaux = socCmSiegeReseaux($b['reseaux'] ?? null);
     $posts = []; $publications = 0;
     foreach ($props as $p) {
         $jour = (string) ($p['jour'] ?? '');
@@ -281,14 +316,25 @@ function socCmSiegeProgrammer(array $b): array
             $ids = socCmSiegeChoisis($p['magasins'] ?? []);
             $ok = array_column(array_filter(socCmSiegeMagasinsDe($p, $ids), static fn ($m) => $m['ok']), 'id');
             if (!$ok) { throw new HttpError(422, 'Aucun des magasins choisis ne peut publier ce post.'); }
+            $ch = socCmSiegeCanaux($ok, $reseaux);
+            if (!$ch) { throw new HttpError(422, 'Aucun des magasins choisis n’a de compte Instagram relié.'); }
+            $ok = array_map('strval', array_keys($ch));
             [, $cree] = socTroopDepuisModele(socCmSiegeCorps($p, $ok));
             $id = (string) $cree['post']['id'];
+            // Le brouillon de Troop est en Facebook seul : il prend les canaux de chaque magasin avant d'être programmé.
+            $brouillon = socTroopPost($id);
+            $brouillon['ch'] = $ch;
+            $brouillon['fb'] = (bool) array_filter(array_column($ch, 'fb'));
+            $brouillon['ig'] = (bool) array_filter(array_column($ch, 'ig'));
+            $r = socStateSave(['changes' => ['posts' => ['upsert' => [$brouillon]]]]);
+            if ($r['errors']) { throw new HttpError(422, (string) $r['errors'][0]['error']); }
             $etat = socTroopProgrammer($id, ['date' => $jour, 'heure' => $heure]);
+            $canaux = array_sum(array_map(static fn ($c) => (int) $c['fb'] + (int) $c['ig'], $ch));
             $posts[] = ['jour' => $jour, 'heure' => $heure, 'id' => $id, 'titre' => (string) $etat['post']['titre'], 'statut' => (string) $etat['post']['statut'],
-                'magasins' => $ok, 'erreur' => null];
-            $publications += count($ok);
+                'magasins' => $ok, 'publications' => $canaux, 'erreur' => null];
+            $publications += $canaux;
         } catch (HttpError $e) {
-            $posts[] = ['jour' => $jour, 'heure' => $heure, 'id' => null, 'titre' => '', 'statut' => '', 'magasins' => [], 'erreur' => $e->getMessage()];
+            $posts[] = ['jour' => $jour, 'heure' => $heure, 'id' => null, 'titre' => '', 'statut' => '', 'magasins' => [], 'publications' => 0, 'erreur' => $e->getMessage()];
         }
     }
     $n = count(array_filter($posts, static fn ($x) => $x['id'] !== null));

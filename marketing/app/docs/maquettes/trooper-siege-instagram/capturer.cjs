@@ -6,6 +6,8 @@
 // dans la page : « Sur quels réseaux ? », « Facebook + Instagram » sur chaque carte, la ligne des réseaux du magasin vu,
 // le compte des publications. Les comptes Instagram (Halle, Corbais oui ; Sombreffe non) sont des exemples.
 //
+//   node capturer.cjs code → 5-code-trooper.png, 6-code-propositions.png, planche-code.png : l'écran CODÉ (même banc, qui relie
+//   un compte Instagram à Halle et à Corbais).
 //   node capturer.cjs   → 1-avant-trooper.png, 2-avant-propositions.png, 3-apres-trooper.png, 4-apres-propositions.png, planche.png
 const { chromium } = require('playwright')
 const fs = require('fs')
@@ -93,4 +95,30 @@ async function main() {
   await b.close()
   console.log('ok')
 }
-main().catch((e) => { console.error(e); process.exit(1) })
+async function code() {
+  const b = await chromium.launch()
+  const p = await b.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })
+  p.on('pageerror', (e) => console.log('pageerror', e.message))
+  await p.route('**/marketing/social/api/v1/social/**', async (r) => {
+    const u = new URL(r.request().url())
+    const res = await fetch('http://127.0.0.1:8090' + u.pathname.replace('/marketing/social', '') + u.search,
+      { method: r.request().method(), body: r.request().postData() || undefined, headers: { 'content-type': 'application/json' } })
+    r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() })
+  })
+  await questions(p)
+  await p.screenshot({ path: path.join(ICI, '5-code-trooper.png') })
+  await propositions(p)
+  await p.screenshot({ path: path.join(ICI, '6-code-propositions.png'), fullPage: true })
+  const q = await b.newPage({ viewport: { width: 1800, height: 900 } })
+  const i = (f) => 'data:image/png;base64,' + fs.readFileSync(path.join(ICI, f)).toString('base64')
+  await q.setContent(`<style>body{font:14px system-ui;margin:24px;background:#f6f3ee;color:#2b2622}h1{font-size:20px}.l{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+    figure{margin:0}figcaption{font-weight:600;margin:10px 0 6px}img{width:100%;border:1px solid #ddd6cc;border-radius:8px}</style>
+    <h1>Codé · Créer un post du siège · Facebook + Instagram</h1>
+    <div class="l"><figure><figcaption>Trooper · « Sur quels réseaux ? »</figcaption><img src="${i('5-code-trooper.png')}"></figure><figure><figcaption>Ses propositions · les réseaux de chaque magasin</figcaption><img src="${i('6-code-propositions.png')}"></figure></div>`)
+  await q.waitForTimeout(400)
+  await q.screenshot({ path: path.join(ICI, 'planche-code.png'), fullPage: true })
+  await b.close()
+  console.log('code ok')
+}
+
+;(process.argv[2] === 'code' ? code() : main()).catch((e) => { console.error(e); process.exit(1) })

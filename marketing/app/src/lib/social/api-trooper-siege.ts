@@ -22,6 +22,8 @@ export interface MagasinSiege {
   langues: string[]
   langue: 'fr' | 'nl'
   facebook: boolean
+  /** Compte Instagram relié à sa Page (jamais en Instagram unique : le compte est alors celui du réseau). */
+  instagram: boolean
 }
 export interface JourSiege {
   jour: string
@@ -40,6 +42,13 @@ export interface EtatSiege {
   calendrier: { jours: JourSiege[] }
   magasins: MagasinSiege[]
   postsMax: number
+  /** Un seul compte Instagram pour le réseau (celui de la marque) : ces posts n'y partent pas. */
+  instagramUnique?: boolean
+}
+/** Les réseaux d'une série de posts. */
+export interface Reseaux {
+  fb: boolean
+  ig: boolean
 }
 /** Un magasin pour une proposition : peut-il la publier (Page reliée, produit à son catalogue) ? */
 export interface MagasinProposition {
@@ -88,6 +97,7 @@ export interface PostProgramme {
   titre: string
   statut: string
   magasins: string[]
+  publications?: number
   erreur: string | null
 }
 export interface Programmation {
@@ -99,6 +109,7 @@ export interface Programmation {
 export const lireTrooperSiege = () => socialApi<EtatSiege>('GET', '/siege/assistant')
 export const demanderSiege = (corps: object) => socialApi<ReponseSiege>('POST', '/siege/assistant/propositions', corps)
 export const apercuSiege = (proposition: PropositionSiege, magasin: string) => socialApi<ApercuSiege>('POST', '/siege/assistant/apercu', { proposition, magasin })
-export const programmerSiege = (propositions: PropositionSiege[]) => socialApi<Programmation>('POST', '/siege/assistant/posts', { propositions })
+export const programmerSiege = (propositions: PropositionSiege[], reseaux: Reseaux) =>
+  socialApi<Programmation>('POST', '/siege/assistant/posts', { propositions, reseaux })
 export const voixSiege = () => socialApi<{ audio: string }>('POST', '/siege/assistant/voix', {})
 export const ecouteSiege = (audio: string, type: string) => socialApi<{ texte: string }>('POST', '/siege/assistant/ecoute', { audio, type })
