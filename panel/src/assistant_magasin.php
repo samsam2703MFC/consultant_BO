@@ -1187,11 +1187,7 @@ function wr_assistant_magasin(): array
     $de = ['id' => $agent['id'], 'nom' => $agent['nom'], 'portrait' => $agent['portrait'], 'humeur' => $agent['humeur'], 'devine' => $agent['devine']];
     // Une erreur garde sa question (son numéro) : l'écran propose de la transmettre au bureau (src/assistant_bureau.php).
     if (isset($r['erreur'])) { http_response_code(502); return ['error' => $r['erreur'], 'question' => $qid, 'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []); }
-    $posts = amPostsDemandes($r['reponse'], $agent, $sid);
-    $affiche = agaAnnonce($r['reponse'], $agent);
-    $produits = amProduitsDemandes($r['reponse'], $agent, $sid);
-    $annonce = agnAnnonce($r['reponse'], $agent, $q);
-    if ($annonce !== null) { $posts = null; }   // un message, un post : écrit par Trooper, pas un lot des modèles
+    ['posts' => $posts, 'affiche' => $affiche, 'produits' => $produits, 'annonce' => $annonce] = amDemandes($r['reponse'], $agent, $sid, $q);
     $reponse = amReponseDe($r['reponse'], $agent);
     $reponse['sansReponse'] = !empty($reponse['sansReponse']);
     $reponse['visuels'] = aiaVisuels($demandes, $sid, $qid);
@@ -1205,6 +1201,23 @@ function wr_assistant_magasin(): array
         'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []) + ($posts !== null ? ['posts' => $posts] : [])
         + ($affiche !== null ? ['affiche' => $affiche] : []) + ($produits !== null ? ['produits' => $produits] : [])
         + ($annonce !== null ? ['annonce' => $annonce] : []);   // `annonce` (16/12/2026) : le message du magasin à écrire
+}
+
+/**
+ * Ce que la réponse du modèle demande à l'écran : un lot de posts, une affiche, des produits à cocher, le message du
+ * magasin. Un message l'emporte (17/12/2026, Corbais, Sam : « j'ai demandé un message spécifique, il ne l'a pas
+ * compris ») : un message, c'est UN post écrit par Trooper ; ni lot des modèles, ni produits cochés, qui ouvriraient les
+ * posts prêts à droite par-dessus lui. Ils ne sont alors pas même cherchés.
+ */
+function amDemandes(array $reponse, array $agent, int $sid, string $q): array
+{
+    $annonce = agnAnnonce($reponse, $agent, $q);
+    return [
+        'posts' => $annonce === null ? amPostsDemandes($reponse, $agent, $sid) : null,
+        'affiche' => agaAnnonce($reponse, $agent),
+        'produits' => $annonce === null ? amProduitsDemandes($reponse, $agent, $sid) : null,
+        'annonce' => $annonce,
+    ];
 }
 
 /**
