@@ -293,7 +293,7 @@
     },
     activite() {
       const a = S.activite || [];
-      return `<h1>Activité</h1><p class="aide">Les dernières questions des consultants et des franchisés.</p>
+      return `<h1>Activité</h1><p class="aide">Les dernières questions posées aux agents : les tiennes, celles des consultants et des franchisés (sans les rapports ni les alertes, qui partent seuls).</p>
         <div class="carte defile">${a.length ? `<table class="grille"><thead><tr><th>Quand</th><th>Qui</th><th>Question</th><th>État</th></tr></thead><tbody>${a.map(q => `<tr><td>${quand(q.cree)}</td>
           <td>${esc(q.nom)} <small>${esc(S.acces.noms_profils[q.profil] || q.profil)}</small></td><td>${esc(String(q.texte).slice(0, 160))}</td><td><small>${esc(q.statut)}</small></td></tr>`).join('')}</tbody></table>`
           : '<p class="vide">Aucune question pour le moment.</p>'}</div>`;
