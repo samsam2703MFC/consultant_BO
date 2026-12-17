@@ -62,10 +62,13 @@ function sf_cockpit(string $method, string $chemin, ?array $corps = null, int $d
     return ['code' => $r['code'], 'json' => $json, 'erreur' => $erreur];
 }
 
-/** La page du Suivi franchisé au cockpit (« …/consulant_bo/suivi-franchise/ »). */
+/**
+ * La page du Suivi franchisé au cockpit : le portail Ouvertures (« …/consulant_bo/ouvertures/ », 16/12/2026 ; Apache
+ * ramène …/consulant_bo/ouvertures/ à /ouvertures/). L'ancienne page, /suivi-franchise/, n'est plus qu'un renvoi.
+ */
 function sf_page_cockpit(): string
 {
-    return preg_replace('#/api/cockpit/?$#', '', rtrim(nl_cockpit_base(), '/')) . '/suivi-franchise/';
+    return preg_replace('#/api/cockpit/?$#', '', rtrim(nl_cockpit_base(), '/')) . '/ouvertures/';
 }
 
 /**

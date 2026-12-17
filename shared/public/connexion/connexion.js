@@ -61,9 +61,14 @@
       });
   }
 
-  /** Le portail d'où l'on vient (12/12/2026) : « Portail Formation » quand ?retour= vise /formation/, sinon rien. */
+  /** Le portail d'où l'on vient (12/12/2026) : « Portail Ouvertures » quand ?retour= vise /ouvertures/ (16/12/2026),
+   *  « Portail Formation » quand il vise /formation/, sinon rien. */
   function portailDuRetour() {
-    try { var u = new URL(q.get('retour') || '', location.href); if (u.origin === location.origin && /^\/formation\//.test(u.pathname)) { return 'Portail Formation'; } } catch (e) { /* adresse illisible */ }
+    try {
+      var u = new URL(q.get('retour') || '', location.href);
+      if (u.origin === location.origin && /^\/ouvertures\//.test(u.pathname)) { return 'Portail Ouvertures'; }
+      if (u.origin === location.origin && /^\/formation\//.test(u.pathname)) { return 'Portail Formation'; }
+    } catch (e) { /* adresse illisible */ }
     return '';
   }
   function carte(titre, contenu, large) {

@@ -311,6 +311,15 @@ verifier('semis : second appel, rien', connexionOuverturesSemer($pdo), 0);
 $pdo->prepare("UPDATE erp_comptes SET portails = 'formation' WHERE id = ?")->execute([$fanny['id']]);
 verifier('semis : un retrait tient', connexionOuverturesSemer($pdo), 0);
 verifier('semis : Fanny sans Ouvertures', erpc_permis(erpc_compte($pdo, $fanny['id']), 'ouvertures'), false);
+// Le réglage est écrit AVANT les comptes : un semis qui échoue en route ne recommence pas à chaque requête (il rendrait
+// Ouvertures à un compte à qui on l'a retiré).
+$pdo->exec("DELETE FROM erp_connexion_reglages WHERE cle = 'ouvertures_seme'");
+$pdo->exec("CREATE TRIGGER semis_casse BEFORE UPDATE ON erp_comptes BEGIN SELECT RAISE(ABORT, 'base en panne'); END");
+try { connexionOuverturesSemer($pdo); } catch (Throwable $e) { /* l'échec attendu */ }
+$pdo->exec('DROP TRIGGER semis_casse');
+verifier('semis en panne : réglage déjà écrit', erpc_reglage($pdo, 'ouvertures_seme'), '1');
+verifier('semis en panne : pas de second passage', connexionOuverturesSemer($pdo), 0);
+verifier('semis en panne : Fanny toujours sans Ouvertures', erpc_permis(erpc_compte($pdo, $fanny['id']), 'ouvertures'), false);
 verifier('ERP_ALIAS_PORTAILS : ouvertures', str_contains((string) file_get_contents(dirname(__DIR__) . '/src/erp_cles.php'), "'ouvertures'"), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHECS :\n- " . implode("\n- ", $echecs) . "\n"); exit(1); }

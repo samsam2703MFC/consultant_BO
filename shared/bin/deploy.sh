@@ -435,6 +435,7 @@ Alias /formation-candidats/ ${TARGET_DIR}/public/formation-candidats/
 # l'API à côté d'elle. /suivi-franchise/ et /formation-candidats/ y renvoient (leur page) ; leurs applications et leur API
 # ne bougent pas. Ouvert sous le site du cockpit, il revient ici. API, puis assets, puis /ouvertures/formation/, puis page.
 RedirectMatch 301 ^/ouvertures\$ /ouvertures/
+RedirectMatch 301 ^/ouvertures/formation\$ /ouvertures/formation/
 RedirectMatch 301 ^${ALIAS_PATH}/ouvertures(/.*)?\$ /ouvertures\$1
 AliasMatch ^/ouvertures/formation/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 AliasMatch ^/ouvertures/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
@@ -1173,12 +1174,12 @@ log "Formation : /formation/ → HTTP ${fm_page} (https ${fm_https}) ; API /form
 sf_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/suivi-franchise/" 2>/dev/null || echo 000)
 log "Suivi franchisé : /suivi-franchise/ → HTTP ${sf_page} (200 attendu)."
 [[ "$sf_page" == "200" ]] || warn "Suivi franchisé : la page /suivi-franchise/ ne répond pas 200 — alias Apache à vérifier."
-# La Formation des candidats à la racine (12/12/2026) : la page, et le noyau du Suivi franchisé qu'elle charge à côté.
 # Le portail Ouvertures (16/12/2026) : sa page et l'application de Formation sous lui.
 ou_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/ouvertures/" 2>/dev/null || echo 000)
 ou_fo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/ouvertures/formation/ouvertures.js" 2>/dev/null || echo 000)
 log "Ouvertures : /ouvertures/ → HTTP ${ou_page} ; /ouvertures/formation/ouvertures.js → HTTP ${ou_fo} (200 attendus)."
 [[ "$ou_page" == "200" && "$ou_fo" == "200" ]] || warn "Ouvertures : /ouvertures/ ou /ouvertures/formation/ ne répond pas 200 — alias Apache à vérifier."
+# La Formation des candidats à la racine (12/12/2026) : la page, et le noyau du Suivi franchisé qu'elle charge à côté.
 fc_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/formation-candidats/" 2>/dev/null || echo 000)
 fc_noyau=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/suivi-franchise/sf.js" 2>/dev/null || echo 000)
 log "Formation des candidats : /formation-candidats/ → HTTP ${fc_page} ; son noyau /suivi-franchise/sf.js → HTTP ${fc_noyau} (200 attendus)."

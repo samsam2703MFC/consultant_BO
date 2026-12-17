@@ -152,7 +152,7 @@
         ${x.etapes.length ? `<ol>${x.etapes.map(e => `<li${e.critique ? ' class="crit"' : ''}>${surligne(e.titre, r.mots)}</li>`).join('')}${x.nbEtapes > x.etapes.length ? `<li class="plus">… ${x.nbEtapes - x.etapes.length} étape${x.nbEtapes - x.etapes.length > 1 ? 's' : ''} encore</li>` : ''}</ol>` : ''}`;
     return `<div class="sf-ap">${tgType(x)}<span class="sf-meta">${esc(meta)}</span><h3>${esc(x.titre)}</h3>${corps}
       <div class="sf-bts"><button type="button" class="db-btn sf-b prim" data-sf-ouvrir="${st.sel}">${esc(go)}</button>
-        ${x.k === 'fo' ? `<a class="db-btn sf-b" href="../formation/#/rfformations/pre/${encodeURIComponent(x.code)}" target="_blank" rel="noopener">Dans le module Formation ↗</a>` : MANUEL[x.cat] ? `<a class="db-btn sf-b" href="${versCatalogue(x.cat)}" target="_blank" rel="noopener">Feuilleter dans le catalogue ↗</a>` : ''}
+        ${x.k === 'fo' ? `<a class="db-btn sf-b" href="../formation/#/rfformations/pre/${encodeURIComponent(x.code)}" target="_blank" rel="noopener">Dans le portail Ouvertures ↗</a>` : MANUEL[x.cat] ? `<a class="db-btn sf-b" href="${versCatalogue(x.cat)}" target="_blank" rel="noopener">Feuilleter dans le catalogue ↗</a>` : ''}
         ${st.o.professeur ? `<button type="button" class="db-btn sf-b abr" data-sf-prof="1">Demander au Formateur</button>` : ''}</div></div>`;
   }
   function panneau(R) {
@@ -223,7 +223,7 @@
       const f = x.formation;
       corps = `<p class="sf-n">${esc(x.objectif)}</p>${f.phases && f.phases.length ? `<p class="sf-n">Phase : ${esc(f.phases.join(', '))}</p>` : ''}
         <p class="sf-n">La formation renvoie aux articles du manuel et aux SOP à lire et à faire ; ses compétences sont cochées au panel quand elles sont acquises.</p>
-        <a class="db-btn sf-b prim" href="../formation/#/rfformations/pre/${encodeURIComponent(x.code)}" target="_blank" rel="noopener">Ouvrir dans le module Formation ↗</a>`;
+        <a class="db-btn sf-b prim" href="../formation/#/rfformations/pre/${encodeURIComponent(x.code)}" target="_blank" rel="noopener">Ouvrir dans le portail Ouvertures ↗</a>`;
     } else if (x.k === 'res') {
       corps = `<p class="sf-n">Le domaine ${esc(x.code)} du manuel du réseau et ses sous-catégories ; les standards y sont rangés.</p><ol class="sf-sc">${(x.domaine.souscats || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <a class="db-btn sf-b prim" href="${versCatalogue('res')}" target="_blank" rel="noopener">Feuilleter le manuel du réseau ↗</a>`;

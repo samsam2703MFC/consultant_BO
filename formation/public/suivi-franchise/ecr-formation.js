@@ -191,9 +191,9 @@
 
   function vueFormation() {
     const d = F.d;
-    const portail = SF.CFG && SF.CFG.portailFormation;
+    // Le guide des compétences est un écran du portail Ouvertures (/ouvertures/formation/, 16/12/2026), à côté de cette page.
     SF.entete('Formation', 'Candidats en formation', '<input type="search" class="sf-recherche" id="sf-fo-q" placeholder="Rechercher…" title="Un candidat, un lieu" aria-label="Rechercher un candidat, un lieu">'
-      + (portail ? `<a class="btn" href="${esc(String(portail).replace(/#.*$/, '') + '#/rfform')}" target="_blank" rel="noopener" title="Phase, bloquante, 5 pôles, critères « Réussi si… », renouvellements : dans le portail de formation">Compétences ↗</a>` : ''));
+      + '<a class="btn" href="formation/#/rfform" title="Phase, bloquante, 5 pôles, critères « Réussi si… », renouvellements : Guide formations et compétences">Compétences</a>');
     const tete = (w, l, t) => `<span class="sf-c" style="width:${w}px"${t ? ` title="${esc(t)}"` : ''}>${l}</span>`;
     $('page').innerHTML = '<div class="sf-fo">'
       + (d.adresse ? '' : `<div class="tag-warn sf-d-alerte">${ALERTE}L’adresse publique du CRM n’est pas encore connue du cockpit : les liens et les QR codes restent incomplets tant que le CRM ne l’a pas transmise.</div>`)
