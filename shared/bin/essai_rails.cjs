@@ -21,6 +21,9 @@
  *     ferme ; rouvert, une fenêtre élargie à 1200 px le ferme ; rouvert (900 px), le choix d'une entrée le ferme ;
  *   - le registre en panne (500 sur `/ecrans/*` ou sur le relais du portail), puis injoignable (connexion coupée) : aucune
  *     erreur de page, aucun message d'échec à l'écran, et la navigation par le rail marche.
+ *   - à 390 × 844, pour le CRM (qui reste lui-même sous 760 px, sa barre d'onglets en bas) : tiroir ouvert, « Se
+ *     déconnecter » est à l'écran et reçoit le doigt (elementFromPoint), et rien d'autre (la barre d'onglets) ne se touche
+ *     au bas de l'écran.
  *
  *   node shared/bin/essai_rails.cjs   (0 : « OK — 7 rails » ; 1 : la liste des échecs ; 2 : l'essai n'a pas pu tourner)
  *   ESSAI_SEUL=pilotage,marketing … : ces portails seulement ; ESSAI_JOURNAL=1 … : la console des pages (mise au point).
@@ -145,7 +148,9 @@ const PAGES = [
     compte: (q) => q.method === 'POST' && /^\/api\/usage\/ecran$/.test(q.chemin),
     cle: (q) => 'recrutement-' + q.corps.ecran,
     panne: (q) => /^\/api\/usage\//.test(q.chemin),
-    vers: 'Rendez-vous', depart: 'recrutement-parcours', arrivee: 'recrutement-rendezvous' },
+    vers: 'Rendez-vous', depart: 'recrutement-parcours', arrivee: 'recrutement-rendezvous',
+    // Sous 760 px, le CRM pose sa barre d'onglets en bas de l'écran (styles.css) : le tiroir ouvert la cache.
+    telephone: true },
 ];
 
 /* --- Les serveurs locaux ------------------------------------------------------------------------------------------- */
@@ -384,6 +389,41 @@ async function essaiTiroir(nav, base, P) {
   return o.sorties;
 }
 
+/**
+ * 390 × 844 (un téléphone), pour les pages qui restent elles-mêmes sous 760 px (le CRM, sa barre d'onglets en bas) :
+ * tiroir ouvert, le pied du rail est à l'écran et « Se déconnecter » reçoit le doigt (elementFromPoint), rien ne le
+ * recouvre (relecture finale, I-2).
+ */
+async function essaiTelephone(nav, base, P) {
+  const o = await ouvrir(nav, base, P, 390, 844, null);
+  const { page } = o;
+  try {
+    await page.locator('[data-rail="menu"]').first().click();
+    await pause(400);
+    verifier(P, '390 px : Menu ouvre le tiroir', (await tiroirOuvert(page)) && (await railVu(page)));
+    const q = await page.evaluate(() => {
+      const b = document.querySelector('nav.sidebar.rail [data-rail="quitter"]');
+      if (!b) { return { absent: true }; }
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const t = document.elementFromPoint(x, y);
+      return { bas: r.bottom, fenetre: window.innerHeight, atteint: !!(t && (t === b || b.contains(t))),
+        dessus: t ? (t.className && t.className.baseVal !== undefined ? t.className.baseVal : String(t.className || t.tagName)) : 'rien' };
+    });
+    verifier(P, '390 px : « Se déconnecter » dans la fenêtre', !q.absent && q.bas <= q.fenetre + 1, JSON.stringify(q));
+    verifier(P, '390 px : « Se déconnecter » reçoit le doigt', !!q.atteint, 'recouvert par ' + q.dessus);
+    // Ce qui vit sous le tiroir (la barre d'onglets du CRM) ne se touche pas tant qu'il est ouvert : au bas de l'écran,
+    // le doigt tombe sur le rail ou le voile.
+    const dessous = await page.evaluate(() => [30, 195, 360].map((x) => {
+      const t = document.elementFromPoint(x, window.innerHeight - 20);
+      return t && t.closest('nav.sidebar.rail, .rail-voile') ? '' : (t ? ((t.closest('[class]') || t).getAttribute('class') || t.tagName).split(' ')[0] : 'rien');
+    }).filter(Boolean));
+    verifier(P, '390 px : tiroir ouvert, rien d’autre ne se touche au bas de l’écran', dessous.length === 0, 'touché : ' + dessous.join(', '));
+    verifier(P, '390 px : aucune erreur de page', o.erreurs.length === 0, o.erreurs.join(' | '));
+  } finally { await o.ctx.close(); }
+  return o.sorties;
+}
+
 /** Le registre en panne, puis injoignable : la page s'affiche et navigue, aucune erreur, rien à l'écran. */
 async function essaiPanne(nav, base, P, panne) {
   const o = await ouvrir(nav, base, P, 1440, 900, panne);
@@ -417,7 +457,9 @@ async function essaiPanne(nav, base, P, panne) {
   const sorties = new Set();
   try {
     for (const P of vues) {
-      for (const f of [() => essaiBureau(nav, base, P), () => essaiTiroir(nav, base, P), () => essaiPanne(nav, base, P, '500'), () => essaiPanne(nav, base, P, 'coupure')]) {
+      const essais = [() => essaiBureau(nav, base, P), () => essaiTiroir(nav, base, P), () => essaiPanne(nav, base, P, '500'), () => essaiPanne(nav, base, P, 'coupure')];
+      if (P.telephone) { essais.push(() => essaiTelephone(nav, base, P)); }
+      for (const f of essais) {
         try { (await f()).forEach((h) => sorties.add(h)); } catch (e) { verifier(P, 'l’essai se déroule', false, String(e && e.message || e).split('\n')[0]); }
       }
       process.stdout.write('  ' + P.nom + ' : vu\n');

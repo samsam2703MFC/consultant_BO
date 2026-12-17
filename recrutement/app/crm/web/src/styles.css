@@ -574,6 +574,9 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 760px) {
   .crm-corps { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .crm-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 161; background: rgba(250,250,252,.92); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid #E6E0D8; padding: 4px 4px env(safe-area-inset-bottom); }
+  /* Le tiroir du rail ouvert (rail.css : rail 90, voile 89), la barre d'onglets (161) se cache : elle recouvrait le pied
+     du rail (le compte, « Se déconnecter ») et restait cliquable par-dessus le voile. rail.css est une copie : ici. */
+  html.rail-ouvert .crm-tabbar { display: none; }
   .crm-ong { flex: 1 1 0; min-width: 0; border: none; background: transparent; font: inherit; color: #7A736A; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .crm-ong-on { color: #8D1D2C; }
   .crm-ong-or { color: #B8862B; }
