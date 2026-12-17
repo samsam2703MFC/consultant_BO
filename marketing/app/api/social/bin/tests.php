@@ -6031,17 +6031,20 @@ check('vérification : lien et mention externes → à corriger, le webshop seul
     && str_contains($cv['liens']['detail'], 'concurrent.example') && str_contains($cv['liens']['detail'], '@boulangerie'), json_encode($cv['liens'] ?? null));
 check('vérification : Page de Halle en néerlandais, texte néerlandais → langue conforme', ($cv['langue']['ok'] ?? null) === true, json_encode($cv['langue'] ?? null));
 check('vérification : sans l’IA, logo, typographies et orthographe ne sont jamais dits conformes (non vérifiés)', array_key_exists('ton', $cv) && $cv['ton']['ok'] === null
-    && ($cv['logo']['ok'] ?? 1) === true && str_contains($b['verification']['resume'], 'points à corriger'), json_encode([$cv['ton'] ?? null, $b['verification']['resume']], JSON_UNESCAPED_UNICODE));
+    && ($cv['logo']['ok'] ?? 1) === true && str_contains($b['verification']['resume'], 'points signalés, à votre appréciation'), json_encode([$cv['ton'] ?? null, $b['verification']['resume']], JSON_UNESCAPED_UNICODE));
 check('vérification : sans l’IA, la correction proposée retire le lien et la mention externes, le reste mot pour mot', is_array($b['verification']['correction'])
     && !str_contains($b['verification']['correction']['texte'], 'concurrent.example') && str_contains($b['verification']['correction']['texte'], '-20% op alle brioches')
     && $b['verification']['correction']['avant']['texte'] === socItem('posts', $vid)['text'], json_encode($b['verification']['correction'] ?? null));
-check('vérification : conseiller — le post garde sa date et son statut, rien n’est retenu à la publication', socItem('posts', $vid)['status'] === 'Programmé'
-    && socItem('posts', $vid)['date'] === $jV && socVerifRetenu(socItem('posts', $vid)) === null);
-// Mode « Bloquer » : un écart majeur retient la publication.
+check('vérification : pour information — le post garde sa date et son statut, rien n’est retenu à la publication', socItem('posts', $vid)['status'] === 'Programmé'
+    && socItem('posts', $vid)['date'] === $jV && !function_exists('socVerifRetenu')
+    && !str_contains((string) file_get_contents(__DIR__ . '/../src/publish.php'), 'socVerifRetenu('));
+// Pour information (17/12/2026, maquette docs/maquettes/verification-cm-information) : le mode « Bloquer » n'existe plus.
 $rgAvantV = socSetting('verification_cm');
 socSettingPut('verification_cm', array_replace(socVerifReglages(), ['mode' => 'bloquer']), false);
-check('vérification : en mode « Bloquer », un écart majeur retient le post', str_contains((string) socVerifRetenu(socItem('posts', $vid)), 'majeure'));
+check('vérification : un « bloquer » enregistré avant le 17/12/2026 se lit « conseiller »', socVerifReglages()['mode'] === 'conseiller');
 socSettingPut('verification_cm', $rgAvantV, false);
+[$code, $b] = $fr('PUT', '/verifications/reglages', ['mode' => 'bloquer']);
+check('vérification : un écran qui envoie encore « bloquer » garde « conseiller »', $code === 200 && $b['reglages']['mode'] === 'conseiller', json_encode($b['reglages'] ?? null));
 // Appliquer la correction : le texte remplacé, le post repart en vérification.
 [$code, $b] = $fr('POST', '/verifications/posts/' . $vid . '/suite', ['suite' => 'appliquer']);
 $cv2 = array_column($b['verification']['controles'] ?? [], null, 'cle');
@@ -6052,9 +6055,6 @@ check('vérification : « Appliquer la correction » remplace le texte et revér
 check('vérification : rien à appliquer de plus (409)', $code === 409);
 [$code, $b] = $fr('POST', '/verifications/posts/' . $vid . '/suite', ['suite' => 'garder']);
 check('vérification : « Garder tel quel » est noté (qui, quand)', $code === 200 && $b['verification']['suite'] === 'gardee' && $b['verification']['suitePar'] !== null);
-socSettingPut('verification_cm', array_replace(socVerifReglages(), ['mode' => 'bloquer']), false);
-check('vérification : gardé tel quel, le post n’est plus retenu même en mode « Bloquer »', socVerifRetenu(socItem('posts', $vid)) === null);
-socSettingPut('verification_cm', $rgAvantV, false);
 // Langue : un texte français sur la Page néerlandaise de Halle.
 [$code, $b] = $fr('POST', '/integration/posts', ['texte' => 'Découvrez notre nouvelle brioche, cuite chaque matin dans la boutique pour vous et votre famille.', 'pages' => ['4']]);
 $vid2 = (string) ($b['post']['id'] ?? '');
@@ -6097,6 +6097,12 @@ $cv5 = array_column($b['verification']['controles'] ?? [], null, 'cle');
 check('vérification : avec l’IA, l’orthographe est jugée et la correction proposée ; un texte vide reste vide', ($cv5['ton']['ok'] ?? null) === false
     && $b['verification']['ia'] === 'claude-opus-9' && ($b['verification']['correction']['texteNl'] ?? 'x') === '' && ($b['verification']['correction']['texte'] ?? '') === 'Nos fêtes en boutique : venez vous régaler !!', json_encode($b['verification']));
 check('vérification : les faits du serveur partent avec la demande à l’IA', str_contains((string) json_encode($iaCorps, JSON_UNESCAPED_UNICODE), "Contrôles du serveur"));
+$iaTexte = (string) json_encode($iaCorps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+// La fiche du magasin (17/12/2026, le cas de Corbais) : l'adresse et les heures de la Page (Wavre, de l'API des boutiques) partent avec la demande.
+check('vérification : la fiche du magasin (adresse, heures) part avec la demande à l’IA, dite source officielle', str_contains($iaTexte, '"adresse\\":\\"Place Bosch 3, 1300 Wavre')
+    && str_contains($iaTexte, '"heures\\":\\"7h00–19h00') && str_contains($iaTexte, 'source officielle du magasin'), mb_substr($iaTexte, (int) mb_strpos($iaTexte, 'Post (JSON)'), 700));
+check('vérification : un point de l’IA est « signalé, à votre appréciation »', str_contains($b['verification']['resume'], 'Un point signalé, à votre appréciation'), $b['verification']['resume']);
+
 SocIa::$transport = static fn () => [200, json_encode(['stop_reason' => 'end_turn', 'content' => [['type' => 'text', 'text' => json_encode([
     'logo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''], 'typo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''], 'photo' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''],
     'ton' => ['ok' => true, 'gravite' => 'aucune', 'detail' => ''], 'corrige' => true, 'texte' => 'Nos fêtes à {ville} !', 'texteNl' => '', 'raisons' => []])]]])];
@@ -6112,6 +6118,7 @@ check('vérification : avant l’heure de la passe, rien', socVerifPasseSiDue($l
 $passe = socVerifPasseSiDue($lundi8 + 120);
 check('vérification : la passe du lundi relit les posts programmés des 14 jours (Trooper et siège) et envoie le rapport au siège', is_array($passe) && $passe['posts'] >= 2
     && count($mails) === 2 && $mails[0][0] === 'siege@atelierby.be' && str_contains($mails[0][1], 'Vérification des posts') && str_contains($mails[0][2], 'Nos fêtes en boutique'), json_encode([$passe, count($mails)]));
+check('vérification : le rapport dit « signalé », plus « à corriger »', str_contains($mails[0][2], 'Signalé') && str_contains($mails[0][2], 'signalés :') && !str_contains($mails[0][2], 'orriger'), mb_substr($mails[0][2], 0, 400));
 check('vérification : la passe ne se refait pas la même semaine', socVerifPasseSiDue($lundi8 + 600) === null);
 check('vérification : une passe manquée de plus de 6 heures n’est pas rattrapée', (static function () use ($lundi8) { socSettingPut('verification_cm_passe', null, false); $r = socVerifPasseSiDue($lundi8 + 7 * 3600); return $r === null; })());
 SocVerifMail::$transport = null;

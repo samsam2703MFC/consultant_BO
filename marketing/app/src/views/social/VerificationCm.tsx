@@ -8,14 +8,15 @@ import {
   reverifierPost,
   suiteVerification,
 } from '../../lib/social/api-verification'
-import type { Controle, EtatReglages, Gravite, Mission, Reglages, Semaine, VuePost } from '../../lib/social/api-verification'
+import type { Controle, EtatReglages, Mission, Reglages, Semaine, VuePost } from '../../lib/social/api-verification'
 import { lienSocial } from '../../lib/social/liens'
 
 /**
  * La vérification des posts par le community manager de la marque (Trooper, poste MET-26) — maquettes validées le
  * 10/12/2026 (docs/maquettes/verification-posts-cm/) : la carte de l'écran du post, l'onglet « Vérification
  * automatique » (réglages) et l'onglet « Rapport de la semaine » de Contrôle des posts. Le community manager conseille :
- * il ne publie rien.
+ * il ne publie rien. Pour information depuis le 17/12/2026 (docs/maquettes/verification-cm-information) : il ne retient
+ * aucun post, un écart est « signalé, à votre appréciation » ; l'état se dit par la couleur du texte, sans badge.
  */
 
 const QUI = 'Trooper · community manager de la marque'
@@ -31,11 +32,14 @@ const heure = (d: string | null | undefined) => (d && d.length >= 16 ? d.slice(1
 const quand = (d: string | null | undefined) => (d ? `${jjmm(d)} à ${heure(d)}` : '')
 const jourDe = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).getDay()
 
-/** Le badge du verdict, dans sa colonne de largeur fixe. */
-export function BadgeVerdict({ verdict, gravite }: { verdict: string | null; gravite: Gravite | null }) {
-  if (verdict === 'conforme') return <span className="vcm-bd vcm-bd--ok">Conforme</span>
-  if (verdict === 'a_corriger') return <span className={`vcm-bd ${gravite === 'mineure' ? 'vcm-bd--or' : 'vcm-bd--ko'}`}>À corriger · {gravite ?? 'majeure'}</span>
-  return <span className="vcm-bd vcm-bd--gr">En cours</span>
+/** « Un point signalé », « 3 points signalés ». */
+const signales = (n: number) => (n === 1 ? 'Un point signalé' : `${n} points signalés`)
+
+/** Le verdict, pour information : la couleur du texte seule (vert conforme, ocre signalé, gris en cours). */
+export function EtatVerdict({ verdict, points, long }: { verdict: string | null; points?: number; long?: boolean }) {
+  if (verdict === 'conforme') return <span className="vcm-etat vcm-etat--ok">Conforme</span>
+  if (verdict === 'a_corriger') return <span className="vcm-etat vcm-etat--or">{long ? `${signales(Math.max(1, points ?? 1))}, à votre appréciation` : 'Signalé'}</span>
+  return <span className="vcm-etat vcm-etat--gr">En cours</span>
 }
 
 function Puce({ c }: { c: Controle }) {
@@ -141,8 +145,10 @@ export function CarteVerificationPost({
     <>
       <section className="card vcm-carte">
         <div className="vcm-tete">
-          <span className="vcm-titre">Vérification du community manager</span>
-          {v ? <BadgeVerdict verdict={v.verdict} gravite={v.gravite} /> : <span className="vcm-bd vcm-bd--gr">En cours</span>}
+          <span className="vcm-titre">
+            Vérification du community manager <span className="vcm-info">· pour information</span>
+          </span>
+          <EtatVerdict verdict={v ? v.verdict : null} points={v?.controles.filter((k) => k.ok === false).length} long />
         </div>
         <div className="vcm-dit">
           <img className="vcm-portrait" src={portrait()} alt="" />
@@ -161,7 +167,7 @@ export function CarteVerificationPost({
                   <div>{k.libelle}</div>
                   <div className="vcm-d">{k.detail}</div>
                 </div>
-                <span className="vcm-sev">{k.ok === true ? 'conforme' : k.ok === null ? 'non vérifié' : k.gravite}</span>
+                <span className={`vcm-sev${k.ok === false ? ' vcm-etat--or' : ''}`}>{k.ok === true ? 'conforme' : k.ok === null ? 'non vérifié' : 'signalé'}</span>
               </div>
             ))}
           </div>
@@ -208,9 +214,7 @@ export function CarteVerificationPost({
           </div>
         ) : null}
         <div className="vcm-note" title="Appliquer la correction remplace le texte ; le post repart en vérification.">
-          {vue.mode === 'bloquer'
-            ? 'Mode « Bloquer » : un écart majeur retient la publication jusqu’à ce que le post soit corrigé ou gardé tel quel.'
-            : 'Le community manager conseille : il ne publie rien et ne bloque rien.'}
+          Pour information : le community manager signale et propose une correction ; il ne retient aucun post.
         </div>
         {erreur ? <p className="vcm-erreur">{erreur}</p> : null}
       </section>
@@ -355,19 +359,9 @@ export function ReglagesVerification() {
         </section>
         <section className="card vcm-carte">
           <span className="vcm-titre">Si un post n’est pas conforme</span>
-          <div className="vcm-choix">
-            <button type="button" className={`vcm-option${r.mode === 'conseiller' ? ' is-on' : ''}`} aria-pressed={r.mode === 'conseiller'} onClick={() => put({ mode: 'conseiller' })}>
-              <i />
-              <span>
-                <b>Conseiller</b> · le post garde sa date ; la correction est proposée sur l’écran du post et dans le rapport. Le PDG confirme comme avant.
-              </span>
-            </button>
-            <button type="button" className={`vcm-option${r.mode === 'bloquer' ? ' is-on' : ''}`} aria-pressed={r.mode === 'bloquer'} onClick={() => put({ mode: 'bloquer' })}>
-              <i />
-              <span>
-                <b>Bloquer</b> · un écart majeur ou bloquant retient la publication jusqu’à ce que le post soit corrigé ou accepté tel quel.
-              </span>
-            </button>
+          <div className="vcm-note">
+            Pour information : le post garde sa date ; le community manager signale et propose une correction, sur l’écran du post et dans le rapport. Il ne retient aucun
+            post. Le PDG confirme comme avant.
           </div>
         </section>
       </div>
@@ -456,7 +450,7 @@ export function RapportSemaine() {
           l.page,
           l.titre,
           SOURCE[l.source] ?? l.source,
-          l.verdict === 'conforme' ? 'Conforme' : `À corriger · ${l.gravite ?? ''}`,
+          l.verdict === 'conforme' ? 'Conforme' : 'Signalé',
           l.verdict === 'conforme' ? `${l.controles} contrôles` : l.motifs.join(', '),
           suiteDe(l),
         ]
@@ -507,7 +501,7 @@ export function RapportSemaine() {
               [
                 ['Posts relus', s.tuiles.relus],
                 ['Conformes', s.tuiles.conformes],
-                ['À corriger', s.tuiles.aCorriger],
+                ['Signalés', s.tuiles.aCorriger],
                 ['Corrigés', s.tuiles.corriges],
               ] as const
             ).map(([l, v]) => (
@@ -547,7 +541,7 @@ export function RapportSemaine() {
                         <span className="vcm-bd vcm-bd--gr vcm-bd--src">{SOURCE[l.source] ?? l.source}</span>
                       </td>
                       <td className="vcm-t-verdict">
-                        <BadgeVerdict verdict={l.verdict} gravite={l.gravite} />
+                        <EtatVerdict verdict={l.verdict} />
                       </td>
                       <td className="vcm-t-points" title={l.premier ?? ''}>
                         {l.verdict === 'conforme' ? `${l.controles} contrôles` : `${l.points} point${l.points > 1 ? 's' : ''} · ${l.motifs.map(court).join(', ')}`}

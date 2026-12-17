@@ -21,6 +21,13 @@
 .vcm-bd--gr { background: var(--chip); color: var(--muted-2); }
 .vcm-bd--src { width: 72px; }
 
+/* Le verdict, pour information (17/12/2026) : la couleur du texte seule, sans badge. */
+.vcm-etat { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.vcm-etat--ok { color: var(--green); }
+.vcm-etat--or { color: var(--prize-ink); }
+.vcm-etat--gr { color: var(--muted-2); }
+.vcm-info { font-weight: 400; color: var(--muted); }
+
 /* Les contrôles : puce · libellé et détail · gravité (colonne fixe). */
 .vcm-ctrl { display: grid; }
 .vcm-l { display: grid; grid-template-columns: 22px minmax(0, 1fr) 92px; gap: 10px; align-items: start; padding: 9px 0;
@@ -33,6 +40,7 @@
 .vcm-i--gr { background: var(--chip); color: var(--muted-2); }
 .vcm-d { font-size: 12px; color: var(--muted-2); margin-top: 2px; }
 .vcm-sev { font-size: 12px; color: var(--muted); text-align: right; }
+.vcm-sev.vcm-etat--or { color: var(--prize-ink); font-weight: 600; }
 
 /* Avant / après. */
 .vcm-correction { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
