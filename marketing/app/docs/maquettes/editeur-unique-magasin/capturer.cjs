@@ -9,6 +9,7 @@
 //
 //   node capturer.cjs → apres-1-siege-questions.png, apres-2-magasin-questions.png, apres-3-siege-cartes.png,
 //                       apres-4-magasin-cartes.png
+// Le magasin publie sur sa Page Facebook seule : ni Instagram ni Pages de la marque (Sam, 17/12/2026).
 const { chromium } = require('playwright')
 const path = require('path')
 const ICI = __dirname
@@ -48,8 +49,12 @@ async function main() {
     }
     document.querySelectorAll('.fpub__petit').forEach((x) => {
       if (x.textContent.includes('le calendrier du siège')) x.textContent = x.textContent.replace(/le calendrier du siège.*$/, 'le calendrier de ton magasin : 3 posts par semaine au plus, de 7 h à 20 h.')
-      if (x.textContent.includes('Instagram part sur le compte')) x.textContent = 'Instagram part sur le compte de ton magasin.'
     })
+    // Ni Instagram ni Pages de la marque dans un module du magasin (Sam, 17/12/2026) : la Page Facebook du magasin seule.
+    const res = [...document.querySelectorAll('.fpub__bloc')].find((s) => s.textContent.includes('Sur quels réseaux'))
+    if (res) res.remove()
+    const mag = [...document.querySelectorAll('.fpub__bloc')].find((s) => s.textContent.includes('Ton magasin'))
+    if (mag) mag.querySelector('span:nth-child(2)').innerHTML = '<b>L’Atelier By Halle</b> · sa Page Facebook, en néerlandais'
     const cta = [...document.querySelectorAll('button')].find((x) => /^Prépare mes/.test(x.textContent))
     if (cta) cta.textContent = cta.textContent.replace(/ · \d+ magasins?/, '')
     const qui = document.querySelector('.fcm__qui')
@@ -107,11 +112,12 @@ async function main() {
       if (lib) lib.textContent = 'Texte · NL'
     })
     document.querySelectorAll('.fpub__petit').forEach((x) => {
-      if (x.textContent.startsWith('Halle :')) x.textContent = 'Facebook et Instagram'
+      if (x.textContent.startsWith('Halle :')) x.remove()
+      x.childNodes.forEach((t) => { if (t.nodeType === 3 && t.nodeValue.includes('Facebook + Instagram')) t.nodeValue = t.nodeValue.replace('Facebook + Instagram', 'Facebook') })
       if (x.textContent.startsWith('Chaque post suit')) x.textContent = 'Ta semaine : 3 places sur 3 ; une phrase changée passe « À valider ».'
     })
     const go = [...document.querySelectorAll('button')].find((x) => /^Programmer les/.test(x.textContent))
-    if (go) go.textContent = 'Programmer les 3 posts · 6 publications'
+    if (go) go.textContent = 'Programmer les 3 posts · 3 publications'
     const qui = document.querySelector('.fcm__qui')
     if (qui) qui.textContent = 'Trooper · community manager de L’Atelier By Halle'
     const bulle = document.querySelector('.fcm__bulle')

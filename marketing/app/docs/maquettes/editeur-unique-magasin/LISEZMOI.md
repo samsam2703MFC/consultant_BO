@@ -18,14 +18,18 @@ franchisé garde les règles du réseau** (quota, délai et heures, phrase adapt
    posts, jours, idée), puis les cartes (mise en page, fond, Prix, Promo ▾, La phrase, Les produits), puis
    « Programmer ». Le siège et le magasin ont le même écran.
 2. **Le magasin est bloqué sur son magasin** (`apres-2`, `apres-4`) : pas de « Pour quels magasins ? », mais
-   « Ton magasin : L'Atelier By Halle · ses posts en néerlandais, la langue de sa Page » ; pas de ligne des magasins
+   « Ton magasin : L'Atelier By Halle · sa Page Facebook, en néerlandais » ; pas de ligne des magasins
    dans la carte ; la phrase, le visuel et le texte directement dans sa langue (« Onze selectie »). Le magasin et la
    langue sont lus **dans la session** du franchisé, jamais dans la demande : le serveur refuse tout autre magasin.
+   **Ni Instagram ni Pages de la marque dans un module du magasin** (Sam, 17/12/2026 : « pas d'Instagram et de pages
+   marque dans les modules de shop ») : pas de « Sur quels réseaux ? », le post part sur la Page Facebook du magasin
+   seule ; le serveur refuse Instagram et toute Page de la marque pour une session de magasin. Le siège garde le choix
+   Facebook / Instagram (le compte de chaque magasin).
 3. **Les règles du réseau restent pour le magasin** : le calendrier de son magasin (quota de la semaine, heures), une
    phrase changée passe « À valider », le budget IA du magasin. Le siège garde les siennes (ni quota ni validation).
 4. **Ce que seul le dashboard avait entre dans l'éditeur commun** : « Le cadeau en photo · Pastille » sous un post dont
    la promotion offre un autre produit, le choix de l'illustration d'un produit, et pour le magasin
-   « La publication : Post · Dark post » (son budget pub du mois). Le calendrier et le tiroir du dashboard ne sont plus
+   « La publication : Post · Dark post » (son budget pub du mois ; un dark post est sur Facebook). Le calendrier et le tiroir du dashboard ne sont plus
    nécessaires : les jours se choisissent dans les questions.
 5. **Dans le dashboard**, « Préparer mes posts » (et le bouton « Créer un post » du community manager) ouvrent cet
    éditeur dans l'onglet du community manager, comme l'espace boutique l'est déjà aujourd'hui. Les posts prêts du
