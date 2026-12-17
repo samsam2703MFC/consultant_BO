@@ -19,9 +19,9 @@
  *      pour chaque chose dite, ok, « chez nous » (un rendez-vous du magasin), à choisir (2 ou 3 options) ou hors du cadre.
  *      Au budget IA du mois de la boutique ; épuisé : 402.
  *   3. Le texte complet passe la CHARTE DU RÉSEAU, par le moteur de Brand Guard (`bgControler(…, mecanique: false)`,
- *      marketing/src/brand_guard.php) : conforme, le post peut se programmer ; à corriger, Troop le réécrit UNE fois avec
- *      les écarts, puis il est relu ; encore hors charte, ou bloquant : il ne se programme pas et le franchisé lit la raison.
- *      Sans moteur (clé Anthropic absente ou en panne) : « pas relu », rien ne se programme. Personne au siège n'arbitre ;
+ *      marketing/src/brand_guard.php), avec la fiche du magasin du cadre. POUR INFORMATION (17/12/2026) : à corriger ou
+ *      bloquant, Troop le réécrit UNE fois avec les écarts, puis il est relu ; ce qui reste est signalé au franchisé, qui
+ *      décide. Sans moteur (clé Anthropic absente ou en panne) : « pas relu », dit, et rien n'est bloqué. Personne au siège n'arbitre ;
  *      chaque verdict est gardé avec la version de la charte (Brand Guard › Contrôles, source « avant »). Les relectures de
  *      la charte sont payées par la clé du cockpit, pas au budget du magasin.
  *   4. L'aperçu du visuel, dessiné par le Marketing (étape `apercu` : le produit et la promotion relus, le modèle du réseau ;
@@ -30,7 +30,7 @@
  *   L'annonce est gardée avec la question (colonnes `annonce`, `annonce_le`, ajoutées au premier appel) : une seconde demande
  *   la rend sans repayer. Réservée pendant l'écriture (`annonce_res`, AGN_RESERVE secondes).
  * - POST /assistant/magasin/annonce/programmer {shop, question, jour} : LE CLIC DU FRANCHISÉ — l'agent ne programme jamais
- *   seul. Rien ne part sans la charte « conforme » (409). Le Marketing (étape `programmer`, clé `annonce:<n° de la question>`)
+ *   seul. La charte du réseau est pour information (17/12/2026) : son verdict part avec le post, il ne bloque rien. Le Marketing (étape `programmer`, clé `annonce:<n° de la question>`)
  *   relit tout, redessine le visuel et programme par « Avec Trooper » ; jamais deux posts pour une annonce. Gardé dans
  *   `annonce_prog`, `annonce_prog_le` ; sans réponse : 504 « issue incertaine », la réservation reste six minutes.
  * - Mon texte (17/12/2026, Sam : « rajouter un input texte où tu peux mettre un texte (cloisonné par un max de caractères)
@@ -447,7 +447,8 @@ function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appe
 {
     $fiche = is_array($corps['faits']['magasin'] ?? null) ? $corps['faits']['magasin'] : [];
     $v1 = agnVerdict($charte(agnCharteTexte($a, $page), $nom, $sid, $fiche));
-    if ($v1['statut'] !== 'a_corriger') { return [$v1, null, $a, '', null]; }
+    // Un écart, à corriger ou bloquant : Trooper réécrit une fois ; ce qui reste est signalé (la charte est pour information).
+    if (!in_array($v1['statut'], ['a_corriger', 'bloque'], true)) { return [$v1, null, $a, '', null]; }
     // Les mots du gérant qui manquent encore repartent avec les écarts de la charte : la réécriture ne les perd pas.
     try { [$code, $j] = $appel($corps + ['corriger' => ['textes' => $a['textes'], 'ecarts' => array_merge($v1['ecarts'], $enPlus)]], AGN_DELAI); }
     catch (Throwable $e) { [$code, $j] = [0, null]; }
@@ -493,13 +494,10 @@ function agnProgVue(mixed $s): ?array
 function agnPasProgrammable(array $a): string
 {
     if (empty($a['complet'])) { return 'Choisissez d’abord ce qui reste à préciser.'; }
-    // Le texte du gérant, s'il en a choisi une version : son verdict à lui ; l'image reste celle de Trooper.
+    // La charte du réseau est POUR INFORMATION (17/12/2026, Sam : « la charte réseau doit être information et pas bloquante »,
+    // « tout en information », bloquants compris ; maquette docs/maquettes/cm-charte-information) : son verdict est montré et
+    // gardé, il n'empêche plus de programmer — ni « à corriger », ni « bloque », ni « non relu ».
     $libre = agnLibreChoisi($a);
-    $st = $libre !== null ? ($libre[1]['statut'] ?? '') : ($a['charte']['statut'] ?? '');
-    if ($st === 'non_relu') { return 'La charte du réseau n’a pas pu relire le texte pour l’instant : il ne se programme pas. Réessayez plus tard.'; }
-    if ($st === 'bloque') { return 'Hors de la charte du réseau sur un point bloquant : ce post ne part pas.' . ($libre !== null ? ' Choisissez une autre version, ou changez votre texte.' : ''); }
-    if ($st === 'a_corriger') { return $libre !== null ? 'Votre texte est hors de la charte du réseau : choisissez une autre version, ou changez-le.' : 'Encore hors de la charte du réseau après réécriture : ce post ne part pas. Dites-le autrement.'; }
-    if ($st !== 'conforme') { return 'La charte du réseau n’a pas relu ce texte.'; }
     // Les mots du gérant : avec son texte, seuls comptent ceux qui manquent à l'image (les siens sont relus par version).
     $manque = array_values(array_filter((array) ($libre !== null && is_array($a['nuancesImage'] ?? null) ? $a['nuancesImage'] : ($a['nuances'] ?? [])), 'is_string'));
     if ($manque !== []) {
@@ -694,7 +692,8 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     // Le texte qui part : la version choisie du texte du gérant, sinon celui de Trooper ; et le verdict qui va avec.
     $libre = agnLibreChoisi($a);
     $textes = $libre !== null ? $libre[0]['textes'] : $a['textes'];
-    $verdict = $libre !== null ? $libre[1] : $a['charte'];
+    $verdict = $libre !== null ? $libre[1] : ($a['charte'] ?? null);
+    if (!is_array($verdict)) { $verdict = ['statut' => 'non_relu', 'version' => '']; }
     $pris = Db::exec('UPDATE panel_aia_question SET annonce_prog = ?, annonce_prog_le = NOW() WHERE id = ? AND shop_id = ? AND (annonce_prog IS NULL OR annonce_prog = \'\' OR (annonce_prog = ? AND annonce_prog_le < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND))',
         [AGN_EN_COURS, $qid, $sid, AGN_EN_COURS]);
     if ($pris !== 1) {
@@ -705,7 +704,7 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'programmer', 'cle' => 'annonce:' . $qid, 'jour' => $jour,
         'produit' => $a['produit'], 'promotion' => $a['promotion'], 'titre' => $a['titre'], 'bandeau' => (string) ($a['bandeau'] ?? ''),
         'texte' => array_intersect_key($textes, array_flip($a['page'] ?? ['fr'])),
-        'charte' => ['statut' => $verdict['statut'], 'version' => $verdict['version']]] + ($avecMise ? ['mise' => $mise] : []), 60);
+        'charte' => ['statut' => (string) ($verdict['statut'] ?? ''), 'version' => (string) ($verdict['version'] ?? '')]] + ($avecMise ? ['mise' => $mise] : []), 60);
     if ($code !== 200 || !is_array($j) || empty($j['ok']) || agpJour($j['jour'] ?? null) === '') {
         [$st, $corps] = agpRefus($code === 200 ? 500 : $code, $j, $parti, true);
         if ($st !== 504) { $liberer(); }   // un refus net libère ; une issue incertaine garde la réservation

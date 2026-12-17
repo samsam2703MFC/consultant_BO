@@ -8325,20 +8325,29 @@
     const C = a.charte;
     if (!C) { return ''; }
     const v = C.version ? ' · version ' + esc(C.version) : '';
-    if (C.statut === 'non_relu') { return `<h4>Relu contre la charte du réseau</h4><p class="ia-aff-ko">La charte du réseau n’a pas pu relire ce texte pour l’instant (son moteur ne répond pas) : le post ne se programme pas.</p>`; }
-    const issue = l => (l.issue === 'reecrit' ? ['at', 'Réécrit' + (l.correction ? ' : ' + esc(l.correction) : '')] : l.issue === 'bloquant' ? ['ko', 'Bloquant : le post ne part pas'] : ['ko', 'Encore hors charte']);
+    // La charte est POUR INFORMATION (17/12/2026, Sam : « la charte réseau doit être information et pas bloquante » ; maquette
+    // docs/maquettes/cm-charte-information) : ce qui reste est signalé, en or, bloquant compris ; rien n'empêche de programmer.
+    if (C.statut === 'non_relu') { return `<h4>Relu contre la charte du réseau<span>pour information</span></h4><p class="m">La charte du réseau n’a pas pu relire ce texte pour l’instant (son moteur ne répond pas). Le post se programme quand même.</p>`; }
+    const issue = l => (l.issue === 'reecrit' ? ['at', 'Réécrit' + (l.correction ? ' : ' + esc(l.correction) : '')] : ['at', 'Signalé, à votre appréciation']);
     const lignes = (C.lignes || []).map(l => { const [c, t] = issue(l); return `<tr><td>${esc(l.libelle || l.regle)}</td><td>${esc(l.constat || '')}</td><td class="${c}">${t}</td></tr>`; }).join('');
     const phrase = C.statut === 'conforme' && iaAnnTrois(a) && a.titre ? `<tr><td>La phrase de l’image</td><td>«\u00a0${esc(a.titre)}\u00a0»</td><td class="ok">Conforme</td></tr>` : '';
     // Mon texte : la version choisie a son verdict à elle (l'image reste celle de Trooper).
     const lv = iaAnnLibreChoisie(a), LC = lv && a.libre.charte;
-    const ligneLibre = !LC ? '' : LC.statut === 'non_relu' ? `<tr><td>${esc(lv.nom)}</td><td></td><td class="ko">Pas relu pour l’instant : il ne part pas</td></tr>`
-      : (LC.lignes || []).map(l => `<tr><td>${esc(lv.nom)} · ${esc(l.libelle || l.regle)}</td><td>${esc(l.constat || '')}</td><td class="ko">${l.issue === 'bloquant' ? 'Bloquant : il ne part pas' : 'Hors charte : choisissez une autre version'}</td></tr>`).join('')
+    const ligneLibre = !LC ? '' : LC.statut === 'non_relu' ? `<tr><td>${esc(lv.nom)}</td><td></td><td class="m">Pas relu pour l’instant</td></tr>`
+      : (LC.lignes || []).map(l => `<tr><td>${esc(lv.nom)} · ${esc(l.libelle || l.regle)}</td><td>${esc(l.constat || '')}</td><td class="at">Signalé, à votre appréciation</td></tr>`).join('')
         + (LC.statut === 'conforme' ? `<tr><td>${esc(lv.nom)}</td><td>« ${esc(iaAnnDebut(lv.textes[(a.page || ['fr'])[0]] || ''))} »</td><td class="ok">Conforme</td></tr>` : '');
-    const tout = C.statut === 'conforme' && (!LC || LC.statut === 'conforme');
-    const reste = phrase + ligneLibre + (tout ? `<tr><td>${C.lignes && C.lignes.length ? 'Les autres règles' : 'Toutes les règles' + (C.regles ? ' (' + C.regles + ')' : '')}</td><td></td><td class="ok">Conforme</td></tr>` : '');
-    return `<h4>Relu contre la charte du réseau<span>${v.slice(3)}</span></h4><table class="ia-ann-t"><tr><th style="width:26%">Règle</th><th>Dans le ${C.reecrit ? 'premier jet' : 'texte'}</th><th style="width:30%">Ce qu’il en fait</th></tr>${lignes}${reste}</table>
+    // Les autres règles : conformes, sauf si la version choisie n'a pas été relue.
+    const autres = (C.lignes && C.lignes.length) || (LC && LC.lignes && LC.lignes.length), relue = !LC || LC.statut !== 'non_relu';
+    const reste = phrase + ligneLibre + (relue ? `<tr><td>${autres ? 'Les autres règles' : 'Toutes les règles' + (C.regles ? ' (' + C.regles + ')' : '')}</td><td></td><td class="ok">Conforme</td></tr>` : '');
+    return `<h4>Relu contre la charte du réseau<span>pour information${v}</span></h4><table class="ia-ann-t"><tr><th style="width:26%">Règle</th><th>Dans le ${C.reecrit ? 'premier jet' : 'texte'}</th><th style="width:30%">Ce qu’il en reste</th></tr>${lignes}${reste}</table>
       ${a.reecriture ? `<p class="ia-aff-ko">${esc(a.reecriture)}</p>` : ''}
-      <p class="m">Le moteur est celui de Brand Guard, au Marketing. Conforme : le post se programme. À corriger : Trooper réécrit une fois, le texte est relu. Encore hors charte, ou bloquant : il ne part pas. Personne au siège n’arbitre.</p>`;
+      <p class="m">Pour information : la charte ne bloque rien. Trooper réécrit une fois ce qui est à corriger ; ce qui reste est signalé, vous décidez.</p>`;
+  }
+  /** « (un point signalé) » : les écarts que la charte laisse au franchisé, ceux du texte qui part (sa version, sinon Trooper). */
+  function iaAnnSignales(a) {
+    const lv = iaAnnLibreChoisie(a), C = lv ? a.libre.charte : a.charte;
+    const n = C && C.lignes ? C.lignes.filter(l => l.issue !== 'reecrit').length : 0;
+    return n ? ` (${n === 1 ? 'un point signalé' : n + ' points signalés'})` : '';
   }
   function iaAnnCal(A, fige) {
     const d = IAAP.d || {}, C = d.calendrier || {}, J = C.jours || [], cases = [];
@@ -8466,8 +8475,8 @@
       const msg = A.err ? `<span class="ia-aff-ko">${esc(A.err)}</span>` : !a.programmable ? `<span class="ia-aff-ko">${esc(a.raison || '')}</span>`
         : A.etat === 'envoi' ? '<span class="ia-afp-att">Je programme le post au Marketing…</span>'
         : sansVersion ? '<span class="m">Écrivez votre texte, puis choisissez la version qui part.</span>'
-        : libre ? '<span class="m">Votre texte, corrigé par Trooper et relu contre la charte du réseau. Rien ne part sans votre clic.</span>'
-        : '<span class="m">Écrit par Trooper, relu contre les données et la charte du réseau. Rien ne part sans votre clic.</span>';
+        : libre ? `<span class="m">Votre texte, corrigé par Trooper et relu contre la charte du réseau${iaAnnSignales(a)}. Rien ne part sans votre clic.</span>`
+        : `<span class="m">Écrit par Trooper, relu contre les données et la charte du réseau${iaAnnSignales(a)}. Rien ne part sans votre clic.</span>`;
       pied = `${msg}<span class="bb"><button type="button" class="db-btn prim" data-iaanngo2="1"${A.etat === 'pret' && a.programmable && A.jour && !sansVersion ? '' : ' disabled'}>Programmer ce post${esc(nomMise)}</button></span>`;
     }
     return h + `<div class="ia-afp-b">${pied}</div></div>`;
