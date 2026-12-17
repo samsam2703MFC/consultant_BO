@@ -27,7 +27,7 @@ function portail(chemin) {
   };
   ctx.window = ctx;
   ctx.FormationOuvertures = O;
-  ctx.FormationSop = { ecrans: {}, icones: {}, init() {}, apres() {} };
+  ctx.FormationSop = { ecrans: {}, init() {}, apres() {} };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(dossier, 'portail.js'), 'utf8'), ctx, { filename: 'portail.js' });
   assert.ok(ctx.module.exports && ctx.module.exports.rail, 'portail.js exporte FormationPortail');

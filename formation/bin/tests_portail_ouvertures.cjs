@@ -125,6 +125,16 @@ ok('sf.js : Rail.html, comptage et déclaration à l’API du cockpit', () => {
   assert.ok(!/sidebar__account|sf-rail-pied|sidebar__kicker/.test(sf), 'restes de l’ancien rail');
 });
 
+// Le kicker d'un écran du suivi = le groupe du rail qui le porte (relecture finale, M-6).
+ok('sf.js : kickers des Examens et de l’Administration = leurs groupes du rail', () => {
+  const groupeDe = (vue) => (O.MENU.find((g) => g.entrees.some((e) => e.sf === vue)) || {}).titre;
+  for (const vue of ['examens', 'formateurs', 'renouvellements', 'reglages']) {
+    const m = sf.match(new RegExp('\\n    ' + vue + ": \\['([^']+)'"));
+    assert.ok(m, 'ECRANS.' + vue + ' absent');
+    assert.strictEqual(m[1], groupeDe(vue), 'kicker de ' + vue);
+  }
+});
+
 // Les liens d'un écran de Formation vers la formation initiale mènent à une phase d'Ouvertures, jamais à « #/rfformations »
 // seul (dans Formation, il ne montre que la formation continue).
 ok('formation initiale : lien vers une phase', () => {

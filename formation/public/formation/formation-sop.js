@@ -1170,16 +1170,6 @@ window.FormationSop = (function () {
     /** Le groupe de la barre latérale et ses entrées : [clé, libellé] (Manuel du réseau, 06/11/2026). */
     groupe: 'Manuel du réseau',
     nav: [['rfclasseur', 'Classeur'], ['rfphase', 'Par phase'], ['rfposte', 'Par poste'], ['sop', 'Standards'], ['sopcomp', 'Correspondance'], ['sopred', 'Rédaction'], ['rfpre', 'Pré-ouverture'], ['rfform', 'Formations et compétences']],
-    icones: {
-      rfclasseur: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
-      rfphase: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-      rfposte: 'M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9',
-      sop: 'M9 11l3 3 8-8M4 4h11v4M4 4v16h16v-6',
-      sopcomp: 'M12 2l3 6.5 7 .9-5 4.8 1.2 7L12 18l-6.2 3.2 1.2-7-5-4.8 7-.9z',
-      sopred: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
-      rfpre: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
-      rfform: 'M22 10L12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5'
-    },
     ecrans: ECRANS,
     /** formation.js fournit ses outils une fois, au démarrage. */
     init(ctx, root) { C = ctx; brancher(root); brancherGuides(root); },
@@ -1401,7 +1391,6 @@ window.FormationSop = (function () {
 
   // Branché sur formation-sop.js : une entrée de plus dans le groupe « Manuel du réseau », sans toucher aux autres.
   FS.nav.push(['tablettes', 'Tablettes']);
-  FS.icones.tablettes = 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2';
   FS.ecrans.tablettes = () => ecran();
   const initAvant = FS.init, apresAvant = FS.apres;
   FS.init = function (ctx, root) { initAvant.call(FS, ctx, root); C = ctx; brancher(root); };

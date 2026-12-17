@@ -287,7 +287,6 @@
   }
 
   FS.ecrans.sopnouvelle = ecran;
-  FS.icones.sopnouvelle = 'M12 5v14M5 12h14';
   const initAvant = FS.init, apresAvant = FS.apres;
   FS.init = function (ctx, root) { initAvant.call(FS, ctx, root); C = ctx; brancher(root); };
   FS.apres = function (e, a) { apresAvant.call(FS, e, a); if (e === 'sopnouvelle') { depuisAdresse(); charger(); } };

@@ -269,7 +269,8 @@
     document.title = (titre || PAGE.titre) + (titre && titre !== PAGE.titre ? ' — ' + PAGE.titre : ' — L’Atelier By');
   }
 
-  // Les écrans connus : [kicker, titre (aussi le libellé du rail), entrée du rail, page où il vit]. Les écrans de CETTE
+  // Les écrans connus : [kicker (le groupe du rail qui le porte, MENU d'ouvertures.js), titre (aussi le libellé du rail),
+  // entrée du rail, page où il vit]. Les écrans de CETTE
   // page : ceux dont l'entrée du rail est dans ses groupes (SF_PAGE) ; une vue inconnue ou d'ailleurs ⇒ SF_PAGE.defaut.
   // Toutes les vues vivent au portail Ouvertures (16/12/2026) : les anciennes pages n'y sont plus que des renvois.
   const SUIVI = 'ouvertures', FORMATION = 'ouvertures';
@@ -279,12 +280,12 @@
     taches: ['Ouvertures', 'Countdown et tâches', 'taches', SUIVI],
     agenda: ['Ouvertures', 'Agenda des ouvertures', 'agenda', SUIVI],
     formation: ['Formation', 'Candidats en formation', 'formation', FORMATION],
-    formateurs: ['Formation', 'Formateurs', 'formateurs', FORMATION],
+    formateurs: ['Examens', 'Formateurs', 'formateurs', FORMATION],
     application: ['Dossiers en ouverture', 'Régler l’application', 'dossiers', SUIVI],
-    examens: ['Formation', 'Examens théoriques', 'examens', FORMATION],
-    renouvellements: ['Formation', 'Renouvellements', 'renouvellements', FORMATION],
+    examens: ['Examens', 'Examens théoriques', 'examens', FORMATION],
+    renouvellements: ['Examens', 'Renouvellements', 'renouvellements', FORMATION],
     equipes: ['Après l’ouverture', 'Équipes des magasins', 'equipes', SUIVI],
-    reglages: ['Suivi franchisé', 'Réglages', 'reglages', SUIVI],
+    reglages: ['Administration', 'Réglages', 'reglages', SUIVI],
   };
   // Une entrée du rail : une vue d'ici ({vue, …}) ou un lien vers l'application de Formation (sans `vue`).
   const ENTREES = PAGE.groupes.reduce((t, g) => t.concat(g.items || []), []);

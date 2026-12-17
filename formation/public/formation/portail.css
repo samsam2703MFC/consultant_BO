@@ -2,11 +2,6 @@
    (ds.css) : texte en 400, 700 seulement pour un chiffre clé et l'entrée active du rail ; badges de 6 px, boutons de
    8 px, cartes de 12 px ; aucune ombre ; colonnes de largeur fixe pour que les badges restent alignés. */
 
-/* Le rail : les quatre entrées du portail numérotées dans l'ordre de lecture */
-.sidebar__num { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px;
-  border-radius: 50%; border: 1px solid var(--line); font-size: 11px; font-weight: 400; color: var(--muted); }
-.sidebar__item.is-active .sidebar__num { background: var(--accent); border-color: var(--accent); color: #fff; }
-
 /* La chaîne Postes › Formations › Compétences › Manuel, en tête de chaque écran */
 .pt-chaine { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 16px; background: #fff;
   border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
