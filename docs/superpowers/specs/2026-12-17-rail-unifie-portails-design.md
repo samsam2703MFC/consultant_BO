@@ -112,11 +112,15 @@ Choix de Claude, Sam ayant laissé la manière : l'approche 1.
 - Pages du cockpit (Pilotage, Formation, Ouvertures, Commercial) : `POST /ecrans/vue` sur l'API du cockpit
   qu'elles appellent déjà. La route accepte toute identité du siège connectée, quel que soit son portail ; l'acteur est
   pris de l'identité de la session (le nom), plus du corps de la requête.
-- Marketing, Recrutement et Agents IA : leur navigateur appelle leur propre API, qui relaie au cockpit
-  (`POST /ecrans/vue`, `X-Service-Token`) avec le nom du consultant connecté ; avec ce jeton, le cockpit n'accepte que
-  les clés `marketing-…`, `recrutement-…` et `agents-…`. Un relais en panne est ignoré (rien à l'écran). Agents IA passe
-  par son API (`trooper/public/trooper/api/admin.php`) parce qu'on y entre aussi par la connexion propre de Troop, sans
-  session du cockpit (`trooper/src/session.php`) ; son pied prend le nom et le rôle de cette session (choix de Claude).
+- Marketing et Recrutement : leur navigateur appelle leur propre API, qui relaie au cockpit (`POST /ecrans/vue`,
+  `X-Service-Token`) avec le nom du consultant connecté ; avec ce jeton, le cockpit n'accepte que les clés
+  `marketing-…` et `recrutement-…`. Un relais en panne est ignoré (rien à l'écran).
+- Agents IA : son navigateur appelle l'API de Troop (`trooper/public/trooper/api/admin.php`), qui relaie au cockpit
+  comme Troop le fait déjà (`tr_cockpit_api`, lien du siège) avec le nom de la session de Troop : on entre aussi dans
+  ce back office par la connexion propre de Troop, sans session du cockpit (`trooper/src/session.php`). Son pied prend
+  le nom et le rôle de cette session (choix de Claude).
+- L'acteur compté : le nom de la session du consultant (connexion par téléphone) ; à défaut (jeton des portails, lien
+  du siège de Troop, ancien mot de passe), le nom envoyé dans le corps.
 - **Le rail se déclare** : pour que l'écran Usage montre aussi les entrées jamais ouvertes, chaque portail envoie au
   plus une fois par jour la liste de ses entrées (`id`, `label`, groupe, et pour une entrée à onglets la liste de ses
   écrans) ; le cockpit la garde dans `ceo_app_setting` (`rail:<portail>`). Choix de Claude : c'est la seule façon que la
@@ -171,7 +175,7 @@ Choix de Claude, Sam ayant laissé la manière : l'approche 1.
 - La mécanique d'onglets dans le Marketing et le CRM pour les entrées fusionnées.
 - L'ordre des livraisons (cockpit d'abord conseillé : il porte la route des compteurs).
 - Les tests : au moins les copies identiques, la route `/ecrans/vue` (siège de tout portail, jeton des portails limité à
-  ses trois préfixes, clé tronquée à 40), la fusion des listes déclarées, la lecture par portail, et un essai Playwright du rail de chaque portail (haut et
+  ses deux préfixes, `marketing-` et `recrutement-`, clé tronquée à 40), la fusion des listes déclarées, la lecture par portail, et un essai Playwright du rail de chaque portail (haut et
   pied fixes, tiroir sous 1024 px).
 
 ## Annexe — le contenu des rails (identique à la maquette)
