@@ -293,6 +293,15 @@ const attendre = () => new Promise((r) => setTimeout(r, 0));
     assert.ok(!m.html.classList.contains('rail-ouvert'), 'menu bascule');
   });
 
+  await ok('mode incorporé : ni rail, ni Menu, ni voile', () => {
+    const css = fs.readFileSync(path.join(racine, 'shared/public/assets/css/rail.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    const regle = css.match(/([^{}]+)\{\s*display:\s*none;?\s*\}/g) || [];
+    const sel = regle.map((r) => r.split('{')[0]).join(',').split(',').map((x) => x.trim());
+    for (const s of ['.is-embedded .sidebar.rail', '.is-embedded .rail-menu', '.is-embedded .rail-voile', 'html.is-embedded.rail-ouvert .rail-voile']) {
+      assert.ok(sel.includes(s), s + ' caché');
+    }
+  });
+
   if (echecs.length) { console.error('ÉCHEC\n - ' + echecs.join('\n - ')); process.exit(1); }
   console.log('OK — rail commun des portails (' + n + ' essais)');
 })();

@@ -94,3 +94,10 @@
 @media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
   .sidebar.rail, html.rail-ouvert .sidebar.rail { transition: none; }
 }
+
+/* --- Mode incorporé (DESIGN_SYSTEM §9) : la page ouverte dans le cadre du Marketing (html.is-embedded) n'a ni rail, ni
+   bouton Menu, ni voile — le rail du Marketing est déjà à gauche. Plus spécifique que .sidebar.rail, qui sinon
+   l'emporterait sur `.is-embedded .sidebar` de global.css (même poids, chargé après) ; le voile reste caché même si
+   la classe rail-ouvert traîne sur <html>. */
+.is-embedded .sidebar.rail, .is-embedded .rail-menu, .is-embedded .rail-voile,
+html.is-embedded.rail-ouvert .rail-voile { display: none; }
