@@ -1662,6 +1662,9 @@ function svCron(): string
     if (function_exists('tmMoisson')) { try { $tm = tmMoisson(); $pro .= $tm['ok'] ? ' · temps morts : ' . $tm['joursFaits'] . ' jour(s) gravés, ' . $tm['joursRestants'] . ' restants' : ''; } catch (Throwable $e) { $pro .= ' · temps morts : échec'; } }
     // Le personnel et les frais de chaque jour de l'année (11/10/2026) : le tableau « mois par mois » et le P&L des mois passés.
     if (function_exists('resCoutsMoisson')) { try { $rc = resCoutsMoisson(); $pro .= $rc['ok'] ? ' · coûts du panel : ' . $rc['lectures'] . ' jour(s) lus, ' . $rc['joursRestants'] . ' restants' : ''; } catch (Throwable $e) { $pro .= ' · coûts du panel : échec'; } }
+    // Le Z gravé face à TF Buddy, 35 jours en arrière (17/12/2026, audit du CA) : une semaine qui ne tombe pas au centime
+    // se relit et se regrave, au journal.
+    if (function_exists('resZControle')) { try { $zc = resZControle(); $pro .= $zc['ok'] ? ' · contrôle du Z : ' . $zc['semaines'] . ' semaine(s), ' . $zc['regraves'] . ' jour(s) regravés' : ''; } catch (Throwable $e) { $pro .= ' · contrôle du Z : échec'; } }
     return ($r['ok'] ? ($r['joursFaits'] . ' jour(s) moissonnés, ' . $r['etat']) : ('échec : ' . ($r['motif'] ?? '?'))) . $pro;
 }
 

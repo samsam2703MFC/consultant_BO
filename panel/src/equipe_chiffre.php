@@ -162,6 +162,10 @@ function eqcDonnees(int $shop, string $du, string $auj): array
     foreach ($per as $p) { $fen[] = [$p['du'], $p['jusqua']]; $fen[] = [$p['du1'], $p['au1']]; }
     $fen[] = [$n1du, $n1au];
     $lu = function_exists('vsPanelJours') ? vsPanelJours($shop, $fen) : [];
+    // Le CA au Z gravé de chaque jour (17/12/2026, « Oui le Z partout ») : le coefficient et le N-1 sur le rapport de caisse.
+    if ($lu !== [] && function_exists('resZGraves')) {
+        foreach (resZGraves($shop, array_keys($lu)) as $j => $z) { if ($z > 0) { $lu[$j]['ca'] = $z; } }
+    }
     $caN1 = [];
     for ($d = $n1du; $d <= $n1au; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
         if ((float) ($lu[$d]['ca'] ?? 0) > 0) { $caN1[$d] = ['ca' => (float) $lu[$d]['ca'], 'source' => 'panel']; }
