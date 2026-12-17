@@ -1,0 +1,16 @@
+Boutique : Atelier by Berlo - Corbais (caisse 2, Marketing 1)
+
+Tous les imprimés de la boutique (les siens et ceux de la marque qui lui sont destinés) :
+  #18 · Fêtes de fin d'année · boutique · catalogue · A5 · 12 p. · fr · statut pret · modifié 2026-12-17 00:04:48  ← Noël
+  #2 · Fêtes de fin d'année · marque · catalogue · A5 · 16 p. · fr+nl · statut pret · réception adapte (adapté → #18) · modifié 2026-12-10 20:05:00  ← Noël
+
+1 catalogue(s) de Noël A5 validé(s) (statut prêt ou imprimé) :
+  #18 fr → Fetes-de-fin-d-annee-Atelier-by-Berlo-Corbais-A5-FR-18.pdf
+--- Vérification en ligne, 2026-12-17 09:07 UTC
+#18 fr PDF : barre « Fêtes de fin d'année · A5 · FR · 12 pages, une par une, numérotées »
+  12 feuilles, folios 2,3,4,5,6,7,8,9,10,11,12, images non chargées 0, 34661 Ko
+  erreurs JS : aucune
+#18 fr JPG : barre « 12 images JPG prêtes · Fetes de fin d'annee - Corbais - A5 - FR - pages JPG.zip »
+  fichier « Fetes de fin d'annee - Corbais - A5 - FR - pages JPG.zip », 3920 Ko
+  photos relayées : 64, en échec : 0
+  erreurs JS : aucune
