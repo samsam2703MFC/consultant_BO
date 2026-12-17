@@ -1,0 +1,285 @@
+{
+  "aConfirmer": [
+    "Une seule photo (Halle, 17/12/2026, lecture seule) : la porte de la page, « La boîte mail du magasin n’est pas encore reliée. » La boîte mail de Halle n’est pas reliée au dashboard, et la page ne se règle que boîte ouverte, avec son mot de passe : pas de capture des réglages (jamais d’identifiants). Les libellés sont cités d’après le code en ligne (panel/public/dashboard/automatisations.js, panel/src/export_ventes.php).",
+    "« face au … » dans l’e-mail de l’export : le code compare au même jour de la semaine précédente (J−7, panel/CLAUDE.md) ; le libellé exact du jour comparé n’a pas été vu à l’écran.",
+    "Les heures possibles du rappel la veille du retrait viennent du serveur (non lues ici) : le texte ne les cite pas.",
+    "Classement : D7.1 « Pilotage de l’activité », compétences C-PILOTAGE.KPI et C-VENTE.Caisse, formations FO-41 et FO-36. À relire."
+  ],
+  "id": "art-dash-mails",
+  "code": "",
+  "type": "Article",
+  "dossier": "05",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "10 min de lecture, avec la boîte mail du magasin ouverte sur l’appareil",
+  "titre": {
+    "fr": "Le dashboard : Paramètres › Mails et automatisations (l’export des ventes du jour, le rappel la veille du retrait, les fiches des promotions)",
+    "nl": "Het dashboard: Paramètres › Mails et automatisations (de export van de dagverkoop, de herinnering de dag voor het afhalen, de fiches van de promoties)"
+  },
+  "objectif": {
+    "fr": "Régler ce que le magasin envoie tout seul : chaque matin l’Excel des ventes de la veille, le rappel aux clients la veille de leur retrait, la fiche d’une promotion à l’équipe.",
+    "nl": "Instellen wat de winkel vanzelf verstuurt: elke ochtend de Excel van de verkoop van gisteren, de herinnering aan de klanten de dag voor het afhalen, de fiche van een promotie aan het team."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12). À lire après « Le dashboard : la Boîte mail et ses modes IA » (0.0.61).",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12). Te lezen na « Le dashboard : la Boîte mail et ses modes IA » (0.0.61)."
+  },
+  "classement": {
+    "souscat": "D7.1",
+    "phases": [
+      "ouverture",
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.KPI",
+      "C-VENTE.Caisse"
+    ],
+    "formations": [
+      "FO-41",
+      "FO-36"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Avant de commencer",
+        "nl": "Voor je begint"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Où se trouve la page",
+            "nl": "Waar de pagina staat"
+          },
+          "texte": {
+            "fr": "En bas du rail, la roue des Paramètres › « Automatisations » › « L’équipe » ouvre la page « Mails et automatisations ».\nLa case « Aller à une page… » la trouve aussi par son nom.\nLa vidéo de la page s’ouvre par le bouton de lecture à côté du titre.",
+            "nl": "Onderaan de rail, het tandwiel van de Paramètres › « Automatisations » › « L’équipe » opent de pagina « Mails et automatisations ».\nHet vak « Aller à une page… » vindt ze ook op naam.\nDe video van de pagina opent met de afspeelknop naast de titel."
+          },
+          "critique": false,
+          "photo": "art-dash-mails-porte.jpg",
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "La boîte mail d’abord",
+            "nl": "Eerst de mailbox"
+          },
+          "texte": {
+            "fr": "Les envois partent de la boîte mail du magasin.\nBoîte pas reliée : « La boîte mail du magasin n’est pas encore reliée. » « Aller à la boîte mail » mène à la relier.\nBoîte reliée mais fermée sur l’appareil : « Ouvrez la boîte mail sur cet appareil. »\nPourquoi : les envois se règlent boîte ouverte, avec son mot de passe ; personne d’autre ne peut changer ce qui part aux clients.",
+            "nl": "De verzendingen vertrekken uit de mailbox van de winkel.\nMailbox niet gekoppeld: « La boîte mail du magasin n’est pas encore reliée. » « Aller à la boîte mail » leidt naar het koppelen.\nMailbox gekoppeld maar dicht op het toestel: « Ouvrez la boîte mail sur cet appareil. »\nWaarom: de verzendingen worden ingesteld met de mailbox open, met haar wachtwoord; niemand anders kan wijzigen wat naar de klanten vertrekt."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Le haut de la page",
+            "nl": "Bovenaan de pagina"
+          },
+          "texte": {
+            "fr": "Le résumé : les rappels prévus pour demain, rappel « allumé » ou « éteint », sur combien de commandes à retirer.\n« L’horloge passe toutes les 10 min » : l’heure de son dernier passage, le fournisseur des SMS.\n« À corriger » : une commande de demain sans e-mail ni téléphone, un rappel en échec, « Fiches des promotions · personne ne les reçoit ». Un clic mène à la carte.\nPuis « Les automatisations du magasin » : chaque envoi, à qui, quand, par quel canal, son état.\n« Dossier comptable du mois » et « Commande prête » : « à venir ».",
+            "nl": "De samenvatting: de herinneringen voorzien voor morgen, herinnering « allumé » of « éteint », op hoeveel af te halen bestellingen.\n« L’horloge passe toutes les 10 min »: het uur van de laatste ronde, de sms-leverancier.\n« À corriger »: een bestelling van morgen zonder e-mail of telefoon, een mislukte herinnering, « Fiches des promotions · personne ne les reçoit ». Een klik leidt naar de kaart.\nDan « Les automatisations du magasin »: elke verzending, aan wie, wanneer, via welk kanaal, de status.\n« Dossier comptable du mois » en « Commande prête »: « à venir »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "L’export des ventes du jour",
+        "nl": "De export van de dagverkoop"
+      },
+      "etapes": [
+        {
+          "numero": "4",
+          "titre": {
+            "fr": "Ce qui part chaque matin",
+            "nl": "Wat elke ochtend vertrekt"
+          },
+          "texte": {
+            "fr": "Chaque matin, la journée de la veille part en un e-mail, depuis la boîte du magasin.\nL’heure : 05:00, 06:00, 07:00 ou 08:00 (06:00 par défaut).\nL’e-mail : chiffre d’affaires TTC et son évolution, tickets, panier moyen, heure la plus forte.\nLe contrôle : « Rapproché du rapport de caisse du jour. », ou l’écart avec le rapport de caisse (Z). Le fichier part quand même.\nLe fichier : « Excel » ou « Excel + CSV des lignes ».\nHuit onglets : Résumé, Tickets, Lignes, Par vendeuse, Par heure, Par produit, Par client, Mouvements de caisse.",
+            "nl": "Elke ochtend vertrekt de dag van gisteren in één e-mail, uit de mailbox van de winkel.\nHet uur: 05:00, 06:00, 07:00 of 08:00 (standaard 06:00).\nDe e-mail: omzet incl. btw en de evolutie, tickets, gemiddeld ticket, drukste uur.\nDe controle: « Rapproché du rapport de caisse du jour. », of het verschil met het kassarapport (Z). Het bestand vertrekt toch.\nHet bestand: « Excel » of « Excel + CSV des lignes ».\nAcht tabbladen: Résumé, Tickets, Lignes, Par vendeuse, Par heure, Par produit, Par client, Mouvements de caisse."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "5",
+          "titre": {
+            "fr": "Le régler",
+            "nl": "Het instellen"
+          },
+          "texte": {
+            "fr": "L’interrupteur de la ligne « Export des ventes du jour » : « allumé » ou « éteint ». Éteint au départ.\n« À qui » : un nom (« Moi », « Mon associé »…) et une adresse e-mail, « Ajouter ». Dix adresses au plus. « Retirer » enlève une adresse.\n« Le fichier » : le format.\n« Enregistrer » garde l’heure et le format.\n« Télécharger ce jour » : le fichier d’un jour (jj/mm/aaaa, hier par défaut).\n« Envoyer un essai » : le fichier à la boîte du magasin.\n« Ce qui est parti » : les 30 derniers envois.",
+            "nl": "De schakelaar van de regel « Export des ventes du jour »: « allumé » of « éteint ». Bij de start uit.\n« À qui »: een naam (« Moi », « Mon associé »…) en een e-mailadres, « Ajouter ». Maximaal tien adressen. « Retirer » verwijdert een adres.\n« Le fichier »: het formaat.\n« Enregistrer » bewaart het uur en het formaat.\n« Télécharger ce jour »: het bestand van een dag (dd/mm/jjjj, standaard gisteren).\n« Envoyer un essai »: het bestand naar de mailbox van de winkel.\n« Ce qui est parti »: de 30 laatste verzendingen."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "6",
+          "titre": {
+            "fr": "Les règles de l’export",
+            "nl": "De regels van de export"
+          },
+          "texte": {
+            "fr": "Tout est lu dans TF Buddy ; rien n’est gardé, ni les tickets ni le fichier.\nUne seule fois par jour.\nUn jour sans vente (magasin fermé) : rien ne part.\nTF Buddy ne répond pas : l’horloge réessaie, jusqu’à midi.\nLes clients : nom et numéro seulement, ni e-mail ni téléphone.\nLes retraits d’espèces n’y sont pas (TF Buddy ne les rend pas).",
+            "nl": "Alles wordt in TF Buddy gelezen; niets wordt bewaard, noch de tickets, noch het bestand.\nEén keer per dag.\nEen dag zonder verkoop (winkel dicht): er vertrekt niets.\nTF Buddy antwoordt niet: de klok probeert opnieuw, tot 12 uur.\nDe klanten: alleen naam en nummer, geen e-mail of telefoon.\nDe opnames van contant geld staan er niet in (TF Buddy geeft ze niet)."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Les autres envois",
+        "nl": "De andere verzendingen"
+      },
+      "etapes": [
+        {
+          "numero": "7",
+          "titre": {
+            "fr": "Le rappel la veille du retrait",
+            "nl": "De herinnering de dag voor het afhalen"
+          },
+          "texte": {
+            "fr": "Pour qui : le client de chaque commande à retirer demain.\nQuand : la veille, à l’heure choisie. Option : pas de rappel pour une commande passée moins de 24 h avant le retrait (la confirmation suffit).\nPar où : « E-mail », « SMS » ou « Les deux ». Un client sans e-mail reçoit le SMS, et l’inverse.\nSeules les commandes ni remises ni annulées. Chaque rappel part une seule fois.\nL’objet, le texte et le SMS se règlent ; l’« Aperçu » les montre avec la première commande de demain.\n« Demain » liste les commandes à retirer ; « Ce qui est parti » : les 30 derniers rappels.\n« Envoyer un essai », puis « Enregistrer ».",
+            "nl": "Voor wie: de klant van elke bestelling die morgen wordt afgehaald.\nWanneer: de dag ervoor, op het gekozen uur. Optie: geen herinnering voor een bestelling die minder dan 24 u voor het afhalen werd geplaatst (de bevestiging volstaat).\nVia: « E-mail », « SMS » of « Les deux ». Een klant zonder e-mail krijgt de sms, en omgekeerd.\nAlleen bestellingen die niet afgegeven of geannuleerd zijn. Elke herinnering vertrekt één keer.\nHet onderwerp, de tekst en de sms worden ingesteld; het « Aperçu » toont ze met de eerste bestelling van morgen.\n« Demain » toont de af te halen bestellingen; « Ce qui est parti »: de 30 laatste herinneringen.\n« Envoyer un essai », dan « Enregistrer »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "8",
+          "titre": {
+            "fr": "Les fiches des promotions à l’équipe",
+            "nl": "De fiches van de promoties voor het team"
+          },
+          "texte": {
+            "fr": "« Qui reçoit les fiches des promotions » : un nom (prénom et initiale) et une adresse e-mail, « Ajouter ».\nQuand un bundle du Spécialiste vente est lancé (Promotions), sa fiche PDF part à ces adresses : le bundle, les dates, la caisse et les phrases pour le proposer.\nNi marge ni coefficient dans la fiche.\nL’accusé de réception de la boîte se règle dans la boîte mail (« Messages automatiques ▸ ») ; la relance d’une offre, dans Vendre › Offres.",
+            "nl": "« Qui reçoit les fiches des promotions »: een naam (voornaam en initiaal) en een e-mailadres, « Ajouter ».\nWanneer een bundel van de Spécialiste vente wordt gelanceerd (Promotions), vertrekt de pdf-fiche naar die adressen: de bundel, de data, de kassa en de zinnen om hem voor te stellen.\nGeen marge of coëfficiënt in de fiche.\nDe ontvangstbevestiging van de mailbox wordt ingesteld in de mailbox (« Messages automatiques ▸ »); de opvolging van een offerte in Vendre › Offres."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Rien ne se règle sans la boîte mail du magasin reliée et ouverte sur l’appareil.",
+      "nl": "Niets wordt ingesteld zonder de mailbox van de winkel gekoppeld en open op het toestel."
+    },
+    {
+      "fr": "L’export est éteint au départ : l’allumer et mettre au moins une adresse, sinon rien ne part.",
+      "nl": "De export staat bij de start uit: hem aanzetten en minstens één adres invullen, anders vertrekt er niets."
+    },
+    {
+      "fr": "Un écart avec le rapport de caisse (Z) dans l’e-mail du matin se vérifie le jour même à la page Caisse.",
+      "nl": "Een verschil met het kassarapport (Z) in de ochtendmail wordt dezelfde dag nagekeken op de pagina Caisse."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "À quelle heure part l’export des ventes du jour, sans réglage ?",
+        "nl": "Om hoe laat vertrekt de export van de dagverkoop zonder instelling?"
+      },
+      "choix": {
+        "fr": [
+          "06:00",
+          "05:00",
+          "08:00"
+        ],
+        "nl": [
+          "06:00",
+          "05:00",
+          "08:00"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Le magasin était fermé hier. Que reçoit-on ce matin ?",
+        "nl": "De winkel was gisteren dicht. Wat ontvangt men vanochtend?"
+      },
+      "choix": {
+        "fr": [
+          "Un fichier vide",
+          "Un e-mail d’erreur",
+          "Rien : un jour sans vente, rien ne part"
+        ],
+        "nl": [
+          "Een leeg bestand",
+          "Een foutmelding",
+          "Niets: een dag zonder verkoop, er vertrekt niets"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Que montre l’onglet « Par client » sur un client ?",
+        "nl": "Wat toont het tabblad « Par client » over een klant?"
+      },
+      "choix": {
+        "fr": [
+          "Son e-mail et son téléphone",
+          "Son nom et son numéro",
+          "Rien, l’onglet est vide"
+        ],
+        "nl": [
+          "Zijn e-mail en telefoon",
+          "Zijn naam en nummer",
+          "Niets, het tabblad is leeg"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "Le rappel est en « SMS ». Un client n’a pas de téléphone. Que se passe-t-il ?",
+        "nl": "De herinnering staat op « SMS ». Een klant heeft geen telefoon. Wat gebeurt er?"
+      },
+      "choix": {
+        "fr": [
+          "Il ne reçoit rien",
+          "Le rappel part à la boîte du magasin",
+          "Il reçoit l’e-mail à la place"
+        ],
+        "nl": [
+          "Hij krijgt niets",
+          "De herinnering gaat naar de mailbox van de winkel",
+          "Hij krijgt de e-mail in de plaats"
+        ]
+      },
+      "bonne": 2
+    }
+  ]
+}
