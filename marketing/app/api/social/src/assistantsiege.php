@@ -368,6 +368,8 @@ function socCmSiegeApercu(array $b): array
             'phraseSelection' => ($n['mise'] ?? null) === 'selection' ? $phrase['fr'] : null,
             'phraseSelectionNl' => ($n['mise'] ?? null) === 'selection' && $phrase['libre'] ? $phrase['nl'] : null,
             'phraseLibre' => ($n['mise'] ?? null) === 'selection' && $phrase['libre'],
+            // ce que les Pages flamandes reçoivent, pour le dire sous la case (jamais relu au retour)
+            'phraseNl' => ($n['mise'] ?? null) === 'selection' ? $phrase['nl'] : null,
             'titre' => (string) ($n['titre'] ?? ''), 'erreurs' => [],
             'magasins' => array_map(static fn ($x) => array_intersect_key($x, array_flip(['id', 'nom', 'langue', 'ok', 'raison'])), $pages)];
     if (isset($p['modeleAvant'])) { $prop['modeleAvant'] = $p['modeleAvant']; }

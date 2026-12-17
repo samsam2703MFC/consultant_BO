@@ -37,3 +37,25 @@ Les visuels (`img/`) sont dessinés par le **vrai moteur** sur trois vraies bûc
     node marketing/app/docs/maquettes/editeur-unique/capturer.cjs
 
 « … les autres bûches du webshop » dans le tiroir tient la place des autres produits de la catégorie.
+
+## Code (17/12/2026, Sam : « Coder la maquette »)
+
+- **Serveur** (`api/social/src/assistantsiege.php`) : chaque post du siège passe par le moteur du dashboard du magasin
+  (`sfAbPrete`, `sfCmNormaliser`, `sfAbVisuel`) — mise en page, fond, prix, promotions et menus de TF Buddy lus chez
+  chaque magasin, phrase du réseau traduite par son identifiant (une phrase adaptée demande sa version néerlandaise pour
+  une Page flamande). `POST /siege/assistant/apercu {proposition, magasins, voir}` ne dessine que le magasin regardé et
+  rend le texte de chaque Page ; `GET /siege/assistant/produits?magasins=` : le catalogue commun aux magasins choisis.
+  `POST /siege/assistant/posts` crée un post par magasin par `sfPostCreer(…, via: 'siege')` (origine `siege`, auteur
+  « Siège (Trooper) · magasin », ni quota ni délai, statut Programmé ; un magasin qui ne peut pas est dit dans `refus`).
+  Le studio (commit 6d8d5fe7) est retiré.
+- **Écran** : `src/views/social/CarteSiege.tsx` (la carte du dashboard : schémas des mises en page d'`IPV_SCHEMAS`,
+  fonds, « Prix », « Promo ▾ », « La phrase », « Les produits » Un produit / Plusieurs d'une catégorie), monté par
+  `TrooperSiege.tsx` ; chaque réglage redessine le post (la dernière réponse seule compte), l'heure non. Styles :
+  `trooper-siege.css` (`.tsg__*`, ceux du dashboard : liseré bordeaux pour le choix, ni badge ni ombre).
+- **Recette** : `php api/social/bin/tests.php` (1192 ok) — aperçu par magasin, options, produits, phrase NL, posts par
+  magasin, Instagram, sans doublon.
+- **Captures** (`code-*.png`, banc `../trooper-siege-tous-magasins/banc/router.php`, Troop simulé, base `_test`) :
+  `node capturer-code.cjs`. `code-1-cartes` : les trois propositions ; `code-2-carte` : une carte ; `code-4-plusieurs` :
+  « Plusieurs d'une catégorie » ; `code-5-selection` : la sélection, Halle en néerlandais ; `code-6-corbais` : le même
+  post à Corbais, en français et à son prix. Le banc n'a ni promotion ni menu de TF Buddy pour ses produits : « Sans
+  promo » y reste éteint (pas de `code-3-promo`).
