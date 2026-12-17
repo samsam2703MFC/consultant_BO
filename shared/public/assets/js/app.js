@@ -667,7 +667,8 @@ class App {
     // là, pas les rendus.
     this._mesVus = null; this._mesInvT = 0;
     const qui = (this.meta && this.meta.utilisateur && this.meta.utilisateur.nom) || '';
-    try { this.api('POST', '/ecrans/vue', { ecran: id, qui }); } catch (e) { /* la mesure ne casse rien */ }
+    // write() et non this.api() : la mesure ne s'affiche pas (pas de « Échec de l'enregistrement » quand le registre est en panne).
+    try { write(this.source, 'POST', '/ecrans/vue', { ecran: id, qui }); } catch (e) { /* la mesure ne casse rien */ }
   }
 
   /** Les ouvertures d'écran, lues à l'ouverture du Journal. */
