@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Marketing\Controller;
 
+use Marketing\Support\AuthContext;
 use Marketing\Support\CockpitClient;
 use Marketing\Support\Identity;
 use Marketing\Support\Request;
@@ -20,6 +21,11 @@ use Throwable;
  *
  * La mesure ne bloque, ne retarde ni n'affiche rien : un Cockpit muet, en panne ou qui refuse rend quand même
  * 200 `{ok: true}` (l'échec part au journal du serveur). Seule une requête illisible est refusée (422), sans appel.
+ *
+ * Seul le siège compte (403 sinon, sans appel) : une session de l'ERP au rôle réseau — la connexion par les identifiants
+ * de l'ERP comme le passage par le ticket du cockpit ouvrent toutes deux une session `erp` BRAND_ADMIN, les deux entrées
+ * normales d'un consultant du siège. Ni une identité de boutique, ni le jeton de service d'un autre module, ni l'identité
+ * de développement : le relais part au jeton des portails, auquel le cockpit fait confiance pour les clés `marketing-…`.
  */
 final class UsageController
 {
@@ -29,9 +35,17 @@ final class UsageController
     /** `marketing-` + l'écran tient dans les 40 caractères de `ceo_ecran_vue.ecran`. */
     private const ECRAN_MAX = 30;
 
+    /** Le rail déclaré : ses entrées, ses libellés (caractères) et les écrans d'une entrée, au plus. */
+    private const ENTREES_MAX = 100;
+    private const LIBELLE_MAX = 80;
+    private const ECRANS_MAX = 30;
+
     /** `POST …/usage/ecran {ecran}` : compte l'ouverture d'un écran (une route du module : `dashboard`, `social-hors`…). */
     public function ecran(Request $request): array
     {
+        if (!self::siege()) {
+            return Response::forbidden('Seul le siège compte ses écrans.');
+        }
         $ecran = $request->input('ecran');
         if (!is_string($ecran) || preg_match('/^[A-Za-z0-9_-]{1,' . self::ECRAN_MAX . '}$/', $ecran) !== 1) {
             return Response::error('Écran illisible.', 422);
@@ -50,14 +64,48 @@ final class UsageController
     /** `POST …/usage/rail {entrees}` : déclare les entrées du rail ; le Cockpit les fusionne à celles déjà gardées. */
     public function rail(Request $request): array
     {
+        if (!self::siege()) {
+            return Response::forbidden('Seul le siège déclare le rail.');
+        }
         $entrees = $request->input('entrees');
-        if (!is_array($entrees) || !array_is_list($entrees)) {
-            return Response::error('Entrées attendues.', 422);
+        if (!is_array($entrees) || !array_is_list($entrees) || $entrees === [] || count($entrees) > self::ENTREES_MAX) {
+            return Response::error('Entrées attendues (' . self::ENTREES_MAX . ' au plus).', 422);
+        }
+        foreach ($entrees as $entree) {
+            if (!self::entreeLisible($entree)) {
+                return Response::error('Entrée illisible : {id, label, groupe, ecrans?}.', 422);
+            }
         }
 
         self::relayer('/ecrans/rail', ['portail' => 'marketing', 'entrees' => $entrees]);
 
         return Response::data(['ok' => true]);
+    }
+
+    /** Le siège : une session de l'ERP au rôle réseau (connexion par l'ERP ou passage par le ticket du cockpit). */
+    private static function siege(): bool
+    {
+        return Identity::source() === 'erp' && AuthContext::current()?->isBrandAdmin() === true;
+    }
+
+    /** Une entrée déclarée : `id` (une clé d'écran), `label` et `groupe` (textes courts), `ecrans` (clés) facultatif. */
+    private static function entreeLisible(mixed $e): bool
+    {
+        if (!is_array($e) || array_diff(array_keys($e), ['id', 'label', 'groupe', 'ecrans']) !== []) {
+            return false;
+        }
+        $cle = static fn (mixed $v): bool => is_string($v) && preg_match('/^[A-Za-z0-9_-]{1,' . self::ECRAN_MAX . '}$/', $v) === 1;
+        $texte = static fn (mixed $v): bool => is_string($v) && mb_strlen($v) <= self::LIBELLE_MAX;
+        if (!$cle($e['id'] ?? null) || !$texte($e['label'] ?? null) || !$texte($e['groupe'] ?? null)) {
+            return false;
+        }
+        if (!array_key_exists('ecrans', $e)) {
+            return true;
+        }
+        $ecrans = $e['ecrans'];
+
+        return is_array($ecrans) && array_is_list($ecrans) && count($ecrans) <= self::ECRANS_MAX
+            && count(array_filter($ecrans, $cle)) === count($ecrans);
     }
 
     /**

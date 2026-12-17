@@ -5182,6 +5182,31 @@ check('usage : sans session → 401, le Cockpit n\'est pas appelé',
     $sansSessionUsage['status'] === 401 && $sansSessionRail['status'] === 401 && $appelsPassage === [],
     json_encode([$sansSessionUsage['status'], $sansSessionRail['status'], count($appelsPassage)]));
 
+// Seul le siège compte (revue du 17/12/2026) : le relais part au jeton des portails, auquel le cockpit fait confiance pour
+// les clés marketing-… ; ni une boutique, ni le jeton de service d'un autre module, ni l'identité de développement.
+$devAvant = [\Marketing\Support\Env::get('MAR_DEV_AUTH'), \Marketing\Support\Env::get('MAR_SERVICE_TOKEN')];
+\Marketing\Support\Env::set('MAR_DEV_AUTH', '1');
+\Marketing\Support\Env::set('MAR_SERVICE_TOKEN', str_repeat('u', 48));
+$horsSiege = [];
+foreach (['boutique (développement)' => ['HTTP_X_DEV_USER_ID' => '7', 'HTTP_X_DEV_ROLE' => 'FRANCHISEE', 'HTTP_X_DEV_SHOPS' => '1'],
+          'réseau (développement)' => ['HTTP_X_DEV_USER_ID' => '7', 'HTTP_X_DEV_ROLE' => 'BRAND_ADMIN'],
+          'jeton de service' => ['HTTP_X_MARKETING_SERVICE' => str_repeat('u', 48)]] as $qui => $serveur) {
+    \Marketing\Support\Identity::resolve($serveur + ['REQUEST_METHOD' => 'POST'], []);
+    $horsSiege[$qui] = [AuthContext::current() !== null,
+        call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'dashboard'])['status'],
+        call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [['id' => 'dashboard', 'label' => 'Tableau de bord', 'groupe' => 'Pilotage']]])['status']];
+}
+// Une identité de boutique posée par l'ERP qui embarque le module (son middleware renseigne AuthContext).
+AuthContext::set(9, 'FRANCHISEE', null, [1]);
+$horsSiege['boutique (ERP)'] = [true, call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'dashboard'])['status'],
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [['id' => 'dashboard', 'label' => 'x', 'groupe' => 'y']]])['status']];
+check('usage : hors du siège (boutique, jeton de service, identité de développement) → 403, le Cockpit n\'est pas appelé',
+    array_values($horsSiege) === array_fill(0, 4, [true, 403, 403]) && $appelsPassage === [],
+    json_encode([$horsSiege, count($appelsPassage)], JSON_UNESCAPED_UNICODE));
+\Marketing\Support\Env::set('MAR_DEV_AUTH', $devAvant[0]);
+\Marketing\Support\Env::set('MAR_SERVICE_TOKEN', $devAvant[1]);
+\Marketing\Support\Identity::resolve([], []);
+
 $_COOKIE[\Marketing\Support\Session::COOKIE] = $cookiePassage;
 \Marketing\Support\Identity::resolve([], $_COOKIE);
 $appelsPassage = [];
@@ -5234,10 +5259,24 @@ $cockpitPassage = static function (): array { throw new RuntimeException('Cockpi
 $declareMuet = call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => $entreesRail]);
 $appelsPassage = [];
 $railIllisible = call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => 'tout']);
+$entreeOk = ['id' => 'dashboard', 'label' => 'Tableau de bord', 'groupe' => 'Pilotage'];
+$railsIllisibles = array_column([
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => []]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => array_fill(0, 101, $entreeOk)]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [$entreeOk + ['autre' => 1]]]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [['id' => 'a b', 'label' => 'x', 'groupe' => 'y']]]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [['id' => 'a', 'label' => str_repeat('x', 81), 'groupe' => 'y']]]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [['id' => 'a', 'label' => 'x']]]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [$entreeOk + ['ecrans' => 'dashboard']]]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [$entreeOk + ['ecrans' => array_fill(0, 31, 'a')]]]),
+    call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [$entreeOk + ['ecrans' => ['ok', 'pas ok']]]]),
+], 'status');
 check('usage : rail — Cockpit injoignable → 200 {ok: true} ; entrées absentes → 422 sans appel',
     $declareMuet['status'] === 200 && ($declareMuet['body'] ?? null) === ['ok' => true]
         && $railIllisible['status'] === 422 && $appelsPassage === [],
     json_encode([$declareMuet, $railIllisible['status'], count($appelsPassage)], JSON_UNESCAPED_UNICODE));
+check('usage : rail — entrées vides, plus de 100, clé en trop, id hors [A-Za-z0-9_-], libellé de plus de 80 caractères, groupe absent, écrans illisibles ou plus de 30 → 422 sans appel',
+    $railsIllisibles === array_fill(0, 9, 422) && $appelsPassage === [], json_encode([$railsIllisibles, count($appelsPassage)]));
 unset($_COOKIE[\Marketing\Support\Session::COOKIE]);
 \Marketing\Support\Identity::resolve([], []);
 

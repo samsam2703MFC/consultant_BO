@@ -453,7 +453,8 @@ tbody td {
 .portails { position: relative; margin: 10px 12px 2px; font-family: var(--font-ui, inherit); }
 .portails[hidden] { display: none; }
 
-.portails__btn { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 7px 10px;
+/* margin: 0 — la règle `button` de ce fichier (margin-top: 1.25rem) écartait le sélecteur du logo (revue du 17/12/2026). */
+.portails__btn { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 0; padding: 7px 10px;
   background: #fff; border: 1px solid var(--line, #e6e0d8); border-radius: 8px; cursor: pointer; text-align: left;
   font: inherit; color: var(--ink, #1c1a17); transition: border-color 0.15s; }
 .portails__btn:hover, .portails.is-open .portails__btn { border-color: var(--muted-2, #5c5852); }
