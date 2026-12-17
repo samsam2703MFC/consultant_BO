@@ -1462,6 +1462,9 @@ function route(string $method, string $path): mixed
     // tant que la porte du lot n'a pas conclu, pour ce qui partirait chez TF Buddy et pour POST).
     if ($method === 'PUT' && preg_match('#^/visites/controles/(\d{1,10})$#', $path, $m)) { return wr_visites_controle_put((int) $m[1]); }
     if ($method === 'POST' && $path === '/visites/controles') { return wr_visites_controle_post(); }
+    // Les questions écrites d'un type mises en forme, ou proposées, par Claude (17/12/2026, consultant/src/visites_questions_ia.php) :
+    // siège seul ; rien n'est écrit (l'assistant les écrit à sa dernière étape) ; 503 sans clé Anthropic, 502 refus de l'IA.
+    if ($method === 'POST' && $path === '/visites/questions-ia') { return wr_visites_questions_ia(); }
     if ($method === 'POST' && $path === '/consultants/taches') { return wr_consultants_tache(); }
     if ($method === 'POST' && $path === '/franchises/meteo') { return wr_franchises_meteo(); }
     if ($method === 'POST' && $path === '/consultants/checklists') { return wr_consultants_checklists(); }

@@ -494,6 +494,8 @@ function typesVals(app, sv){
       formDeposer, MODE_LIB, ctrlPar: ctrlParDe(lu(app, 'svCtrl', CTRL)), nomsModules: modulesNoms(d, lu(app, 'svCtrl', CTRL)), profils: d.profils || [],
       // L'écriture (étape 4) : les mêmes routes et le même corps du cadre qu'« Enregistrer le type ».
       formCorps, reglageCorps, reglageEcart, refusDe, message: t => message(app, t),
+      // Les questions écrites (étape 2, 17/12/2026) : POST /visites/questions-ia, rien n'est écrit ; un refus garde son message (pas de toast).
+      envoyer: (path, corps) => write('api', 'POST', path, corps),
       relire: () => { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); relireTableau(app); },
       typesCadre: () => ((app.state.svTypesF || {}).types || d.types.map(typeBrut)).map(t => { const o = Object.assign({}, t); if (stocke(t.code)) { delete o.copieDe; } return o; }),
       stocke: code => !!stocke(code),
