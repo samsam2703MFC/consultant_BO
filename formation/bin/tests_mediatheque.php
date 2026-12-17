@@ -146,8 +146,12 @@ $v('l’API charge le module et route /formation/mediatheque', str_contains((str
 $v('les magasins lisent /liste (ACCES_FRANCHISE), rien d’autre', str_contains((string) file_get_contents("$racine/shared/src/acces.php"), "'/formation/mediatheque/liste'")
     && !str_contains((string) file_get_contents("$racine/shared/src/acces.php"), "'/formation/mediatheque'"));
 $portail = (string) file_get_contents("$racine/formation/public/formation/portail.js");
-$v('le rail du portail a sa section Médiathèque (gérer, et chaque collection)', str_contains($portail, "['Médiathèque', [['mediatheque', 'Gérer les vidéos'")
-    && count(array_filter(array_keys(MT_COLLECTIONS), fn ($k) => str_contains($portail, "catalogue/#/videos/c/$k"))) === count(MT_COLLECTIONS) && str_contains($portail, 'catalogue/#/videos/c/dashboard'));
+// Le rail commun (17/12/2026) : Gérer les vidéos, puis toute la médiathèque du catalogue ; les collections n'y sont plus
+// (la médiathèque y mène). Détail du rail : node formation/bin/tests_rail_formation.cjs.
+$v('le rail du portail a sa section Médiathèque (gérer, puis toute la médiathèque ; aucune collection)',
+    str_contains($portail, "{ titre: 'Médiathèque', items: [ecranDe('mediatheque', 'Gérer les vidéos'")
+    && str_contains($portail, "pageDe('catalogue/#/videos', 'Toute la médiathèque'")
+    && !str_contains($portail, 'catalogue/#/videos/c/'));
 $html = (string) file_get_contents("$racine/formation/public/formation/index.html");
 $v('le portail charge l’écran et sa feuille', str_contains($html, '<script src="mediatheque.js"></script>') && str_contains($html, 'href="mediatheque.css"'));
 $cat = (string) file_get_contents("$racine/formation/public/formation/catalogue/catalogue.js");
