@@ -3,7 +3,7 @@ import '../franchise/publier.css'
 import './trooper-siege.css'
 import { addDays, dLabel } from '../../lib/social/format'
 import { apercuSiege, demanderSiege, ecouteSiege, lireTrooperSiege, programmerSiege, voixSiege } from '../../lib/social/api-trooper-siege'
-import type { ApercuSiege, EtatSiege, PostProgramme, PropositionSiege, ReponseSiege } from '../../lib/social/api-trooper-siege'
+import type { ApercuSiege, EtatSiege, PostProgramme, PropositionSiege, ReponseSiege, Reseaux } from '../../lib/social/api-trooper-siege'
 
 /**
  * Trooper dans « Créer un post » du siège (17/12/2026, maquette docs/maquettes/trooper-siege-tous-magasins) : la structure
@@ -35,6 +35,8 @@ const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 /** La clé d'un aperçu : ce qui change le post d'un magasin. */
 const cleApercu = (p: PropositionSiege, magasin: string) => [p.modele, p.produit, p.phrase, p.du, p.au, magasin].join('|')
 const okDe = (p: PropositionSiege) => p.magasins.filter((m) => m.ok)
+/** « Halle », « Halle et Corbais », « Halle, Corbais et Wavre ». */
+const listeNoms = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : (l[0] ?? ''))
 
 export interface TrooperSiegeProps {
   phase: PhaseSiege
@@ -52,6 +54,8 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
   const [n, setN] = useState(3)
   const [jours, setJours] = useState<string[]>([])
   const [idee, setIdee] = useState('')
+  // Instagram (17/12/2026, maquette docs/maquettes/trooper-siege-instagram) : sur le compte de chaque magasin.
+  const [reseaux, setReseaux] = useState<Reseaux>({ fb: true, ig: true })
   const [cartes, setCartes] = useState<Carte[]>([])
   const [apercus, setApercus] = useState<Record<string, ApercuSiege | { erreur: string } | null>>({})
   const [busy, setBusy] = useState<string | null>(null)
@@ -90,6 +94,12 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
 
   if (lecture) return <p className="muted">Trooper arrive…</p>
   const magasins = cm?.magasins ?? []
+  const igUnique = !!cm?.instagramUnique
+  const ig = reseaux.ig && !igUnique
+  const aInsta = (id: string) => !!magasins.find((m) => m.id === id)?.instagram
+  /** Les publications d'un magasin pour un post : Facebook, et Instagram s'il a son compte. */
+  const canauxDe = (id: string) => (reseaux.fb ? 1 : 0) + (ig && aInsta(id) ? 1 : 0)
+  const libelleReseaux = reseaux.fb && ig ? 'Facebook + Instagram' : ig ? 'Instagram' : 'Facebook'
   const budget = cm?.budget
   const epuise = !!budget?.epuise
   const indispo = !cm?.disponible
@@ -133,7 +143,10 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
     setErreur('')
     try {
       const restantes = cartes.filter((c) => !c.fait?.id)
-      const r = await programmerSiege(restantes.map((c) => ({ ...c.prop, magasins: okDe(c.prop) })))
+      const r = await programmerSiege(
+        restantes.map((c) => ({ ...c.prop, magasins: okDe(c.prop) })),
+        { fb: reseaux.fb, ig },
+      )
       const parJour = Object.fromEntries(r.posts.map((x) => [x.jour, x]))
       const suite = cartes.map((c) => (parJour[c.prop.jour] ? { ...c, fait: parJour[c.prop.jour] } : c))
       setCartes(suite)
@@ -271,6 +284,15 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
     setJours([...jours, j].sort())
   }
   const avecPage = magasins.filter((m) => m.facebook)
+  const sansInsta = magasins.filter((m) => choisis.includes(m.id) && !m.instagram).map((m) => m.nom)
+  const noteReseaux = igUnique
+    ? 'Instagram : un seul compte pour le réseau, ces posts n’y partent pas. Un post pour tout le réseau se fait dans « Moi-même ».'
+    : !ig
+      ? 'Facebook seulement.'
+      : 'Instagram part sur le compte de chaque magasin.' +
+        (sansInsta.length
+          ? ` ${listeNoms(sansInsta)} ${sansInsta.length > 1 ? 'n’en ont' : 'n’en a'} pas : ${reseaux.fb ? 'Facebook seulement' : sansInsta.length > 1 ? 'ils ne reçoivent pas ces posts' : 'il ne reçoit pas ces posts'}.`
+          : '')
   const questions = (
     <>
       <section className="card fpub__bloc">
@@ -305,6 +327,28 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
           })}
         </div>
         <span className="muted fpub__petit">Chaque magasin reçoit son post, dans la langue de sa Page, à son prix et avec son visuel.</span>
+      </section>
+      <section className="card fpub__bloc">
+        <span className="fpub__etiquette">Sur quels réseaux ?</span>
+        <div className="fpub__puces">
+          <button
+            type="button"
+            className={`fpub__puce${reseaux.fb ? ' is-on' : ''}`}
+            onClick={() => (reseaux.fb && !ig ? undefined : setReseaux({ ...reseaux, fb: !reseaux.fb }))}
+          >
+            Facebook
+          </button>
+          <button
+            type="button"
+            className={`fpub__puce${ig ? ' is-on' : ''}`}
+            disabled={igUnique}
+            title={igUnique ? 'Un seul compte Instagram pour le réseau' : 'Sur le compte Instagram de chaque magasin'}
+            onClick={() => (ig && !reseaux.fb ? undefined : setReseaux({ ...reseaux, ig: !reseaux.ig }))}
+          >
+            Instagram
+          </button>
+        </div>
+        <span className="muted fpub__petit">{noteReseaux}</span>
       </section>
       <section className="card fpub__bloc">
         <span className="fpub__etiquette">Combien de posts je te prépare ?</span>
@@ -380,7 +424,7 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
 
   // ----- Ses propositions -----
   const aProgrammer = cartes.filter((c) => !c.fait?.id)
-  const publications = aProgrammer.reduce((t, c) => t + okDe(c.prop).length, 0)
+  const publications = aProgrammer.reduce((t, c) => t + okDe(c.prop).reduce((u, m) => u + canauxDe(m.id), 0), 0)
   const propositions = (
     <section className="card fpub__bloc">
       <div className="fpub__ligne-tete">
@@ -407,7 +451,9 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
               <div className="fcm__carte-tete">
                 <div>
                   <span className="fpub__fort">{dLabel(j)}</span>
-                  <span className="muted fpub__petit">{p.heure} · Facebook</span>
+                  <span className="muted fpub__petit">
+                    {p.heure} · {libelleReseaux}
+                  </span>
                 </div>
                 {c.fait?.id ? null : (
                   <button
@@ -457,6 +503,18 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
                     </b>{' '}
                     — {ap.message}
                   </p>
+                  {ig && vuNom ? (
+                    <span className="muted fpub__petit">
+                      {vuNom.nom} :{' '}
+                      {aInsta(vuNom.id)
+                        ? reseaux.fb
+                          ? 'Facebook et Instagram'
+                          : 'Instagram'
+                        : reseaux.fb
+                          ? 'Facebook seulement, pas de compte Instagram relié'
+                          : 'ne reçoit pas ce post, pas de compte Instagram relié'}
+                    </span>
+                  ) : null}
                 </>
               )}
               {enEdition ? (
@@ -478,6 +536,7 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
               {c.fait?.id ? (
                 <span className="tsg__fait">
                   Programmé · {pluriel(c.fait.magasins.length, 'magasin')}
+                  {c.fait.publications ? ` · ${pluriel(c.fait.publications, 'publication')}` : ''}
                 </span>
               ) : enEdition ? (
                 <div className="fcm__actions">

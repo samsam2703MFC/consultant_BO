@@ -5730,6 +5730,42 @@ check('siège : « Programmer » — un post de modèle par proposition sur les 
 check('siège : rien n’est publié chez Meta en programmant ; les posts sont en file à leur heure', count($appels) === $nMetaSi
     && count(Db::rows('SELECT 1 FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])) === 2, json_encode(Db::rows('SELECT shop_id, canal, statut FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])));
 foreach ($prP as $x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); }
+// Instagram (17/12/2026, maquette docs/maquettes/trooper-siege-instagram) : Halle a un compte Instagram relié, Wavre non.
+$igUniqueSi = socSetting('instagram_unique'); $ids4Si = (array) (socShop('4')['ids'] ?? []);
+socSettingPut('instagram_unique', false, false);
+socShopPut('4', ['ids' => array_merge($ids4Si, ['instagram_user_id' => '1784100004'])]);
+$canauxSi = static fn (string $id) => array_map(static fn ($r) => $r['shop_id'] . ':' . $r['canal'], Db::rows('SELECT shop_id, canal FROM mar_sa_publication WHERE content_id = ? ORDER BY shop_id, canal', [$id]));
+$siIg = [];
+[$code, $si] = $fr('GET', '/siege/assistant');
+$siMag = array_column($si['magasins'] ?? [], null, 'id');
+check('siège Instagram : l’état dit le compte Instagram de chaque magasin (Halle oui, Wavre non), pas d’Instagram unique',
+    $code === 200 && ($siMag['4']['instagram'] ?? null) === true && ($siMag['5']['instagram'] ?? null) === false && ($si['instagramUnique'] ?? null) === false, json_encode([$siMag, $si['instagramUnique'] ?? null]));
+$nMetaIg = count($appels);
+[$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']])], 'reseaux' => ['fb' => true, 'ig' => true]]);
+$igA = socItem('posts', (string) ($pr['posts'][0]['id'] ?? '')) ?? []; $siIg[] = (string) ($igA['id'] ?? '');
+check('siège Instagram : Facebook + Instagram — Halle sur les deux, Wavre (sans compte) sur Facebook seulement ; 3 publications en file, rien chez Meta',
+    $code === 201 && ($pr['publications'] ?? 0) === 3 && ($pr['posts'][0]['publications'] ?? 0) === 3 && ($igA['status'] ?? '') === 'Programmé' && ($igA['ig'] ?? false) === true
+    && ($igA['ch'] ?? null) == ['4' => ['fb' => true, 'ig' => true], '5' => ['fb' => true, 'ig' => false]]
+    && $canauxSi((string) $igA['id']) === ['4:fb', '4:ig', '5:fb'] && count($appels) === $nMetaIg, json_encode([$code, $pr, $igA['ch'] ?? null, $canauxSi((string) ($igA['id'] ?? ''))]));
+[$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']]), array_replace($sp1, ['magasins' => ['5'], 'jour' => $siJ2])], 'reseaux' => ['fb' => false, 'ig' => true]]);
+$igB = socItem('posts', (string) ($pr['posts'][0]['id'] ?? '')) ?? []; $siIg[] = (string) ($igB['id'] ?? '');
+check('siège Instagram : Instagram seul — le post ne garde que les magasins qui ont un compte ; un post sans aucun compte est refusé, dit',
+    $code === 201 && ($pr['programmes'] ?? 0) === 1 && ($pr['publications'] ?? 0) === 1 && ($igB['shops'] ?? null) === ['4'] && ($igB['fb'] ?? true) === false
+    && $canauxSi((string) ($igB['id'] ?? '')) === ['4:ig'] && str_contains((string) ($pr['posts'][1]['erreur'] ?? ''), 'compte Instagram'), json_encode([$code, $pr, $canauxSi((string) ($igB['id'] ?? ''))]));
+[$code, $x] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1], 'reseaux' => ['fb' => false, 'ig' => false]]);
+check('siège Instagram : aucun réseau, 422', $code === 422 && str_contains((string) ($x['error'] ?? ''), 'au moins un réseau'), json_encode([$code, $x]));
+socSettingPut('instagram_unique', true, false);
+[$code, $si] = $fr('GET', '/siege/assistant');
+[$code2, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']])], 'reseaux' => ['fb' => true, 'ig' => true]]);
+$igC = socItem('posts', (string) ($pr['posts'][0]['id'] ?? '')) ?? []; $siIg[] = (string) ($igC['id'] ?? '');
+[$code3, $x] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1], 'reseaux' => ['fb' => false, 'ig' => true]]);
+check('siège Instagram unique : aucun magasin n’a « son » Instagram ; le post part sur Facebook seulement, rien sur le compte du réseau ; Instagram seul refusé',
+    $code === 200 && ($si['instagramUnique'] ?? null) === true && (array_column($si['magasins'] ?? [], 'instagram', 'id')['4'] ?? null) === false
+    && $code2 === 201 && ($pr['publications'] ?? 0) === 2 && ($igC['ig'] ?? true) === false && $canauxSi((string) ($igC['id'] ?? '')) === ['4:fb', '5:fb']
+    && $code3 === 422 && str_contains((string) ($x['error'] ?? ''), 'un seul compte'), json_encode([$code2, $pr, $canauxSi((string) ($igC['id'] ?? '')), $code3, $x]));
+foreach (array_filter($siIg) as $x) { socItemDelete('posts', $x); socUnqueue($x); }
+socSettingPut('instagram_unique', $igUniqueSi, false);
+socShopPut('4', ['ids' => $ids4Si]);
 $siRep = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
 [$code, $b402] = $fr('POST', '/siege/assistant/propositions', ['genre' => 'proposer', 'jours' => [$siJ1], 'magasins' => ['4']]);
 check('siège : budget du mois épuisé, 402 dit tel quel', $code === 402 && str_contains((string) $b402['error'], 'budget du mois'), json_encode([$code, $b402]));

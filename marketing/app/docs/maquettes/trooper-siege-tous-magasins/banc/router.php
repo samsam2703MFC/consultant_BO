@@ -13,14 +13,16 @@ if (!str_contains($uri, '/api/v1/social')) { return false; }
 $api = dirname(__DIR__, 4) . '/api/social';
 require_once $api . '/src/api.php';
 
-// Les magasins du banc : Halle en néerlandais, Gosselies sans Page reliée ; un pain gris que Sombreffe ne vend pas.
-$mags = ['4' => ['nl', '9004'], '2' => ['fr', '9002'], '5' => ['fr', '9005'], '3' => ['fr', '']];
+// Les magasins du banc : Halle en néerlandais, Gosselies sans Page reliée ; un pain gris que Sombreffe ne vend pas ;
+// un compte Instagram pour Halle et Corbais (maquette trooper-siege-instagram), chacun le sien.
+$mags = ['4' => ['nl', '9004', '1784190004'], '2' => ['fr', '9002', '1784190002'], '5' => ['fr', '9005', ''], '3' => ['fr', '', '']];
+socSettingPut('instagram_unique', false, false);
 $prod = static fn (string $id, string $fr, string $nl, string $prix, string $gamme) => ['id' => $id, 'apiId' => (int) substr($id, 1), 'webshop' => true, 'categoryId' => 1,
     'name' => $fr, 'nameNl' => $nl, 'price' => $prix, 'img' => socIllus($gamme, $fr), 'photo' => null, 'gamme' => $gamme, 'groupe' => 'Viennoiserie'];
-foreach ($mags as $id => [$langue, $page]) {
+foreach ($mags as $id => [$langue, $page, $insta]) {
     $id = (string) $id;
     if (!socShop($id)) { continue; }
-    socShopPut($id, ['langs' => [$langue], 'ids' => array_merge((array) (socShop($id)['ids'] ?? []), ['page_id' => $page])]);
+    socShopPut($id, ['langs' => [$langue], 'ids' => array_merge((array) (socShop($id)['ids'] ?? []), ['page_id' => $page, 'instagram_user_id' => $insta])]);
     $items = [$prod('p1', 'Brioche', 'Brioche', $id === '4' ? '4,20' : '4,50', 'Viennoiserie'), $prod('p2', 'Croissant au beurre', 'Boterkoek croissant', '1,40', 'Viennoiserie')];
     if ($id !== '5') { $items[] = $prod('p9', 'Pain gris', 'Grijs brood', '3,10', 'Boulangerie'); }
     socSettingPut('tfb_cache_catalogue_' . $id, ['v' => 5, 'le' => time(), 'items' => $items], false);
