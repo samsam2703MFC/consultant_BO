@@ -1,7 +1,7 @@
-# Types de visite — le visuel de l'ajout des checklists et des tâches (maquette du 17/12/2026, à valider)
+# Types de visite — le visuel de l'ajout des checklists et des tâches (maquette du 17/12/2026, codée le 17/12/2026)
 
 Demande de Sam (17/12/2026) : « au niveau de l'addition des checklists et tâches, j'aimerais retravailler le visuel ».
-Écrans : Franchisés › Visites › Types de visite (le type ouvert) et l'assistant du type, étape 3 « Les contrôles ». Rien n'est codé.
+Écrans : Franchisés › Visites › Types de visite (le type ouvert) et l'assistant du type, étape 3 « Les contrôles ». Validée et codée (Sam, « Coder avec le correctif ») : voir « Après réel ».
 
 - `avant-checklist.png`, `avant-assistant-3.png` : le code actuel, capturé par `../types-visite/assistant/reel.js` (banc local).
 - `apres-type.png`, `apres-assistant-3.png` : la proposition, posée dans la vraie page (`apres.js`, banc `../visites-visuel/banc.js`).
@@ -33,3 +33,22 @@ Demande de Sam (17/12/2026) : « au niveau de l'addition des checklists et tâch
    `suivi-assistant-tpl.js`, leurs `-vals`, `app.css`).
 
 Régénérer : `node apres.js && node planche.js` (dans ce dossier).
+
+## Après réel (17/12/2026)
+
+Codé tel que la maquette : `suivi-tpl.js` (`barreHtml`, `panneauHtml`, `listeHtml`, `segHtml`), `suivi-vals.js` (`ajoutUi`,
+`cellules`), `suivi-assistant.js` / `suivi-assistant-tpl.js` (`checklistVals`, `tplChecklist`), `shared/public/assets/css/app.css`
+(`.sva-cbar`, `.sva-cb-*`, `.sva-cm*`). Captures du code réel et 145 vérifications du geste :
+`node ../types-visite/assistant/reel.js` (`reel-type.png`, `reel-checklist.png`, `reel-assistant-3.png`…) ; la recherche
+d'une tâche : `node ../types-visite/lot2/reel.js` (`reel-types.png`).
+
+- Une checklist ajoutée ferme son panneau ; le module choisi vaut pour toutes ses tâches ; une tâche déjà dans le type dit dans quel
+  module (« déjà dans « Période de Fêtes » »).
+- L'assistant, étape 3 : la barre et la liste du type, une case par ligne ; « + Module » n'est plus en bas (Suivant, Précédent, Annuler).
+
+**Le correctif** (TF Buddy, `consultant/src/visites_tfb.php`) : jusqu'ici, changer le module d'une tâche de visite ne changeait que
+le cockpit. Désormais la tâche est déplacée dans la sous-catégorie « Visites › Visites › <module> » de TF Buddy (créée au besoin,
+`PATCH /tasks/{id}` avec tous ses champs, relu) : depuis un contrôle ouvert (`PUT /visites/controles/{tache}`) comme à
+l'enregistrement du type (`PUT /visites/types/{code}/formulaire`, avant la checklist). Un refus de TF Buddy : 424, le module du
+cockpit ne change pas. Une tâche du magasin n'est toujours jamais modifiée : son module ne vaut que dans le cockpit. Banc :
+`php consultant/bin/tests_visites_tfb.php` (221 ok).

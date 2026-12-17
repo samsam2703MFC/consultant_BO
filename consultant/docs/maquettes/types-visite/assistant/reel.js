@@ -217,34 +217,43 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
     await p.setViewportSize({ width: 1440, height: Math.min(Math.ceil(h) + 40, 8000) }); await p.waitForTimeout(200);
     await p.evaluate(() => window.scrollTo(0, 0));
     await (await p.$('.sva-panneau')).screenshot({ path: OUT + f }); await p.setViewportSize({ width: 1440, height: 1000 }); console.log('·', f); };
-  // Le formulaire à l'écran : ses modules (nom · n) et ses lignes (contrôle, tâche TF Buddy, photo).
+  // Le formulaire à l'écran (maquette checklists-visuel) : ses modules (« nom · n », sans la flèche ni la source) et ses lignes
+  // (contrôle, ce qui est écrit sous le nom, photo, réponse, score).
   const formulaire = () => p.evaluate(() => {
     const t = document.querySelector('.sva-l2-tab'); let mod = '';
+    const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
     const lignes = []; const modules = [];
-    [...t.querySelectorAll('tbody tr')].forEach(tr => { if (tr.classList.contains('mod')) { mod = tr.textContent.trim(); modules.push(mod); return; }
-      if (!tr.classList.contains('clic')) { return; } const td = tr.querySelectorAll('td'); lignes.push({ mod, nom: td[1].textContent.trim(), tfb: td[2].textContent.trim(), photo: td[3].textContent.trim(), score: td[5].textContent.trim() }); });
+    [...t.querySelectorAll('tbody tr')].forEach(tr => { if (tr.classList.contains('mod')) { const c2 = tr.querySelector('.sva-cm-t').cloneNode(true); c2.querySelectorAll('i,.sva-cm-src').forEach(e => e.remove()); mod = txt(c2); modules.push(mod); return; }
+      if (!tr.classList.contains('clic')) { return; } const td = tr.querySelectorAll('td'); const c1 = td[1].cloneNode(true), s = c1.querySelector('small'); const sous = txt(s); if (s) { s.remove(); }
+      lignes.push({ mod, nom: txt(c1), tfb: sous, photo: txt(td[2]), reponse: txt(td[3]), score: txt(td[4]), photoMu: td[2].classList.contains('mu'), scoreMu: td[4].classList.contains('mu') }); });
     return { modules, lignes };
   });
-  // Le volet « Une checklist TF Buddy » : le message, les checklists trouvées, les tâches de la checklist ouverte, le bouton.
+  // Le panneau « Ajouter une checklist TF Buddy » : le message, les checklists trouvées, les tâches de la checklist ouverte, le module, le bouton.
   const volet = () => p.evaluate(() => {
     const v = document.querySelector('.sva-cl');
     if (!v) { return null; }
-    const res = [...v.querySelectorAll('.sva-cl-res tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim()));
-    const taches = [...v.querySelectorAll('.sva-cl-taches tbody tr')].map(tr => { const td = tr.querySelectorAll('td'), cb = tr.querySelector('input[type=checkbox]'), s = tr.querySelector('select');
-      return { coche: !!(cb && cb.checked), off: !cb || cb.disabled, nom: td[1].textContent.trim(), tfb: td[2].textContent.trim(), photo: td[3].textContent.trim(), reponse: td[4].textContent.trim(),
-        module: s ? s.options[s.selectedIndex].textContent.trim() : td[5].textContent.trim(), gris: tr.classList.contains('off') }; });
+    const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+    const res = [...v.querySelectorAll('.sva-cl-res tr')].map(tr => [...tr.querySelectorAll('td')].map(txt));
+    const taches = [...v.querySelectorAll('.sva-cl-taches tbody tr')].map(tr => { const td = tr.querySelectorAll('td'), cb = tr.querySelector('input[type=checkbox]');
+      return { coche: !!(cb && cb.checked), off: !cb || cb.disabled, nom: txt(td[1]), tfb: txt(td[2]), photo: txt(td[3]), reponse: txt(td[4]), gris: tr.classList.contains('off') }; });
+    const s = v.querySelector('.sva-cl-dans select');
     const bt = [...v.querySelectorAll('button')].find(x => /^Ajouter|^Rien à ajouter/.test(x.textContent.trim()));
-    return { texte: v.textContent.replace(/\s+/g, ' '), etat: (v.querySelector('.sva-cl-et') || {}).textContent || '', res, taches, aide: (v.querySelector('.sva-ty-aide') || {}).textContent || '',
-      bouton: bt ? { txt: bt.textContent.trim(), off: bt.disabled } : null };
+    return { texte: txt(v), etat: txt(v.querySelector('.sva-cl-et')), res, taches, aide: txt(v.querySelector('.sva-ty-aide')),
+      dans: s ? txt(s.options[s.selectedIndex]) : null, dansOpts: s ? [...s.options].map(txt) : [], bouton: bt ? { txt: txt(bt), off: bt.disabled } : null };
   });
-  // La mesure des écrans vus (POST /ecrans/vue, app.js) n'est pas une écriture du geste.
+  // La barre « Contrôles » : ses trois ajouts (et celui qui est ouvert), son sous-titre, le titre du panneau ouvert.
+  const barre = () => p.evaluate(() => { const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+    return { boutons: [...document.querySelectorAll('.sva-cbar button')].map(b2 => [txt(b2), b2.classList.contains('is-on')]), sous: txt(document.querySelector('.sva-cbar h4 small')),
+      panneau: txt(document.querySelector('.sva-cb-pt span')) || null }; });
+  const fermerPanneau = async () => { await p.evaluate(() => document.querySelector('.sva-cb-pt button').click()); await p.waitForFunction(() => !document.querySelector('.sva-cb-p'), null, { timeout: 10000 }); };
+  const ouvrirChecklists = async () => { await clic('^\\+ Checklist TF Buddy$'); await p.waitForSelector('#sva-l2-clq', { timeout: 10000 }); };
   const ecritures = () => appels.filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/vue/.test(a));
 
   await p.goto(BASE + '#/franchises', { waitUntil: 'load' });
   await p.waitForFunction(() => [...document.querySelectorAll('button')].some(e => /^\s*Types de visite\s*$/.test(e.textContent)), null, { timeout: 30000 });
   await clic('^Types de visite$');
   await p.waitForSelector('.sva-l2-tab', { timeout: 30000 });
-  await p.waitForFunction(() => /Régulière/.test(document.querySelector('.sva-ty-d h3').textContent) && /visite seulement/.test(document.querySelector('.sva-l2-tab').textContent));
+  await p.waitForFunction(() => /Régulière/.test(document.querySelector('.sva-ty-d h3').textContent) && !!document.querySelector('.sva-l2-tab tr.clic'));
 
   // ——— Les calculs purs du module (sans import : chargé tel quel par le navigateur).
   const purs = await p.evaluate(async () => {
@@ -261,57 +270,89 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   verif(JSON.stringify(purs.fu) === JSON.stringify([['t1', 1, 'a', 'Régulière', true, false], ['n1', null, 'a', 'Régulière', true, true], ['t2', 2, 'b', '501', true, false]]),
     'fusionnerSources : l\'ordre des sources, une tâche vue deux fois garde sa première source (module compris)', purs.fu);
 
-  // ——— Le type ouvert : « Ajouter : Une tâche | Une checklist TF Buddy », « Une tâche » d'abord (l'ajout du lot 2).
+  // ——— Le type ouvert (maquette checklists-visuel) : la barre « Contrôles » et ses trois ajouts, rien d'ouvert ; la liste par module.
   const avant = await formulaire();
-  const seg = await p.evaluate(() => [...document.querySelectorAll('.sva-l2-aj .sv-duo button')].map(b => [b.textContent.trim(), b.classList.contains('on')]));
-  verif(JSON.stringify(seg) === JSON.stringify([['Une tâche', true], ['Une checklist TF Buddy', false]]), 'Ajouter : « Une tâche | Une checklist TF Buddy », « Une tâche » choisie', seg);
-  verif(!!(await p.$('#sva-l2-q')), '« Une tâche » garde la recherche du lot 2');
+  let B = await barre();
+  verif(JSON.stringify(B.boutons) === JSON.stringify([['+ Tâche', false], ['+ Checklist TF Buddy', false], ['+ Module', false]]) && B.panneau === null,
+    'la barre « Contrôles » : + Tâche, + Checklist TF Buddy, + Module ; aucun panneau ouvert', B);
+  verif(avant.modules.length > 0 && avant.modules.every(m => /^.+ · \d+$/.test(m)), 'les modules : « nom · n »', avant.modules);
+  verif(avant.lignes.every(l => l.tfb === '' || l.tfb === 'aussi au magasin'), 'sous le nom : rien pour une tâche de visite, « aussi au magasin » pour une tâche du magasin', avant.lignes.map(l => l.tfb));
+  verif(avant.lignes.every(l => (l.photo === '—') === l.photoMu), 'photo : « — » en gris, le reste en noir', avant.lignes.map(l => [l.photo, l.photoMu]));
   const btnAs = await p.evaluate(() => [...document.querySelectorAll('.sva-ty-d h3 button')].map(b2 => b2.textContent.trim()));
   verif(btnAs.join() === 'Assistant du type', 'le type ouvert : « Assistant du type » dans son en-tête', btnAs);
   await vue('reel-type.png');
+  // « + Tâche » : la recherche du lot 2, dans le panneau ; « + Tâche » allumé ; « Fermer » le referme.
+  await clic('^\\+ Tâche$');
+  await p.waitForSelector('#sva-l2-q', { timeout: 10000 });
+  B = await barre();
+  verif(B.boutons[0][1] && !B.boutons[1][1] && B.panneau === 'Ajouter une tâche', '« + Tâche » : allumé, panneau « Ajouter une tâche » et sa recherche', B);
+  await fermerPanneau();
+  // « + ici » d'un module : la même recherche, pour ce module.
+  const mod0 = avant.modules[0].replace(/ · \d+$/, '');
+  await p.evaluate(() => document.querySelector('.sva-l2-tab tr.mod .sva-cm-ici').click());
+  await p.waitForSelector('#sva-l2-q', { timeout: 10000 });
+  B = await barre();
+  verif(B.panneau === 'Ajouter une tâche dans « ' + mod0 + ' »', '« + ici » : « Ajouter une tâche dans « ' + mod0 + ' » »', B.panneau);
+  await fermerPanneau();
+  // Un module se replie d'un clic, et se déplie.
+  await p.evaluate(() => document.querySelector('.sva-l2-tab tr.mod .sva-cm-t').click());
+  await p.waitForFunction(() => document.querySelector('.sva-l2-tab tr.mod').classList.contains('plie'), null, { timeout: 10000 });
+  const plie = await formulaire();
+  verif(plie.lignes.length === avant.lignes.length - avant.lignes.filter(l => l.mod === avant.modules[0]).length && plie.modules.join() === avant.modules.join(), 'replié : ses lignes cachées, le module reste avec son nombre', [plie.lignes.length, plie.modules]);
+  await p.evaluate(() => document.querySelector('.sva-l2-tab tr.mod .sva-cm-t').click());
+  await p.waitForFunction(n => document.querySelectorAll('.sva-l2-tab tr.clic').length === n, avant.lignes.length, { timeout: 10000 });
+  // « + Module » : le nom, puis « Ajouter le module ».
+  await clic('^\\+ Module$');
+  await p.waitForSelector('#sva-l2-mod', { timeout: 10000 });
+  verif((await barre()).panneau === 'Nouveau module', '« + Module » : panneau « Nouveau module »');
+  await fermerPanneau();
+  verif(ecritures().length === 0, 'la barre : aucune requête autre que GET', ecritures());
 
-  // ——— « Une checklist TF Buddy », « fêtes » tapé, la checklist ouverte.
-  await clic('^Une checklist TF Buddy$');
-  await p.waitForSelector('#sva-l2-clq', { timeout: 10000 });
+  // ——— « + Checklist TF Buddy », « fêtes » tapé, la checklist ouverte.
+  await ouvrirChecklists();
+  B = await barre();
+  verif(B.boutons[1][1] && B.panneau === 'Ajouter une checklist TF Buddy', '« + Checklist TF Buddy » : allumé, panneau « Ajouter une checklist TF Buddy »', B);
   await p.fill('#sva-l2-clq', 'fêtes');
   await p.waitForFunction(() => /Période de Fêtes/.test((document.querySelector('.sva-cl-res') || {}).textContent || ''), null, { timeout: 10000 });
   let v = await volet();
-  verif(v.res.length === 1 && v.res[0][0] === '1.2.03 · Période de Fêtes' && v.res[0][1] === '3 tâches' && /11:00/.test(v.res[0][2]), 'la checklist trouvée : son nom, 3 tâches, son heure', v.res);
+  verif(v.res.length === 1 && v.res[0][0] === '1.2.03 · Période de Fêtes' && /^3 tâches · .*11:00/.test(v.res[0][1]), 'la checklist trouvée : son nom, « 3 tâches · » son heure', v.res);
   await p.evaluate(() => document.querySelector('.sva-cl-res tr.clic').click());
   await p.waitForSelector('.sva-cl-taches', { timeout: 10000 });
   v = await volet();
   verif(v.taches.length === 3 && v.taches.every(t => t.coche && !t.off), 'ses 3 tâches, cochées', v.taches);
   verif(v.taches.map(t => t.nom).join(' | ') === 'Dégustation de bûches | Dégustation de galettes | Photo des bons de commande imprimés sur le comptoir', 'dans l\'ordre de la checklist', v.taches.map(t => t.nom));
-  verif(v.taches.every(t => t.tfb === 'aussi au magasin' && t.photo === 'obligatoire' && t.reponse === 'OK / écart / N/A'), 'Tâche TF Buddy « aussi au magasin », photo « obligatoire », réponse OK / écart / N/A', v.taches);
-  verif(v.taches.every(t => t.module === 'Période de Fêtes · nouveau'), 'module proposé : « Période de Fêtes · nouveau »', v.taches.map(t => t.module));
-  verif(v.bouton && v.bouton.txt === 'Ajouter 3 tâches au type' && !v.bouton.off, '« Ajouter 3 tâches au type »', v.bouton);
-  verif(/Tâches du magasin : la visite les contrôle telles quelles, le cockpit ne les change pas dans TF Buddy\. Elles entrent dans la checklist « Visite · Régulière » à l.enregistrement du type\./.test(v.aide), 'le texte d\'aide de la maquette', v.aide);
+  verif(v.taches.every(t => t.tfb === 'aussi au magasin' && t.photo === 'photo obligatoire' && t.reponse === 'OK / écart / N/A'), '« aussi au magasin », « photo obligatoire », OK / écart / N/A', v.taches);
+  verif(v.dans === 'Période de Fêtes · nouveau module' && v.dansOpts.length === avant.modules.length + 1, 'un seul module pour la checklist : « Période de Fêtes · nouveau module » proposé', [v.dans, v.dansOpts]);
+  verif(v.bouton && v.bouton.txt === 'Ajouter 3 tâches' && !v.bouton.off, '« Ajouter 3 tâches »', v.bouton);
+  verif(/^La visite contrôle les tâches du magasin telles quelles ; leur module ne vaut que dans le cockpit\.$/.test(v.aide), 'le texte d\'aide de la maquette', v.aide);
   await vue('reel-checklist.png');
 
-  // ——— « Ajouter 3 tâches au type » : 3 lignes de plus dans « Période de Fêtes », rien n'est écrit.
-  await clic('^Ajouter 3 tâches au type$');
+  // ——— « Ajouter 3 tâches » : 3 lignes de plus dans « Période de Fêtes », le panneau se ferme, rien n'est écrit.
+  await clic('^Ajouter 3 tâches$');
   await p.waitForFunction(n => document.querySelectorAll('.sva-l2-tab tr.clic').length > n, avant.lignes.length, { timeout: 10000 });
   const apres = await formulaire();
   verif(apres.lignes.length === avant.lignes.length + 3, '3 lignes de plus dans le formulaire', [avant.lignes.length, apres.lignes.length]);
   const fetes = apres.lignes.filter(l => /^Période de Fêtes · 3$/.test(l.mod));
   verif(apres.modules.includes('Période de Fêtes · 3') && fetes.length === 3, 'dans un module « Période de Fêtes »', apres.modules);
   verif(fetes.every(l => l.tfb === 'aussi au magasin' && l.photo === 'obligatoire'), 'les lignes ajoutées : aussi au magasin, photo obligatoire', fetes);
-  verif(fetes.every(l => l.score === '×1'), 'les lignes ajoutées : score ×1, comme l\'assistant et le type enregistré', fetes.map(l => l.score));
+  verif(fetes.every(l => l.score === '×1' && l.scoreMu), 'les lignes ajoutées : score ×1 (en gris, la valeur habituelle), comme l\'assistant et le type enregistré', fetes.map(l => l.score));
+  verif(!(await p.$('.sva-cb-p')), 'ajoutées : le panneau se ferme');
   verif(ecritures().length === 0, 'aucune requête autre que GET', ecritures());
 
   // ——— La même checklist reprise une 2e fois : rien n'est ajouté.
+  await ouvrirChecklists();
+  await p.fill('#sva-l2-clq', 'fêtes');
+  await p.waitForFunction(() => /Période de Fêtes/.test((document.querySelector('.sva-cl-res') || {}).textContent || ''), null, { timeout: 10000 });
   await p.evaluate(() => document.querySelector('.sva-cl-res tr.clic').click());
   await p.waitForSelector('.sva-cl-taches', { timeout: 10000 });
   v = await volet();
-  verif(v.taches.length === 3 && v.taches.every(t => t.off && !t.coche && t.module === 'déjà dans le type' && t.gris), '2e reprise : chaque tâche « déjà dans le type », grisée, non cochable', v.taches);
-  verif(v.bouton && v.bouton.off, '2e reprise : rien à ajouter', v.bouton);
-  await p.evaluate(() => { const bt = [...document.querySelectorAll('.sva-cl button')].find(x => /^Ajouter|^Rien à ajouter/.test(x.textContent.trim())); if (bt) { bt.click(); } });
-  await p.waitForTimeout(200);
+  verif(v.taches.length === 3 && v.taches.every(t => t.off && !t.coche && t.tfb === 'déjà dans « Période de Fêtes »' && t.gris), '2e reprise : chaque tâche « déjà dans « Période de Fêtes » », grisée, non cochable', v.taches);
+  verif(v.bouton && v.bouton.off && v.bouton.txt === 'Rien à ajouter', '2e reprise : « Rien à ajouter »', v.bouton);
   verif((await formulaire()).lignes.length === apres.lignes.length, '2e reprise : le formulaire ne change pas', (await formulaire()).lignes.length);
-  await clic('^Fermer$');
-  await p.waitForFunction(() => !document.querySelector('.sva-cl-taches'));
+  await fermerPanneau();
 
   // ——— Une tâche en pause, une introuvable, une déjà dans le type (même tâche par deux sources) : grisées, non cochables.
+  await ouvrirChecklists();
   await p.fill('#sva-l2-clq', 'fermeture');
   await p.waitForFunction(() => /Fermeture du magasin/.test((document.querySelector('.sva-cl-res') || {}).textContent || ''), null, { timeout: 10000 });
   await p.evaluate(() => [...document.querySelectorAll('.sva-cl-res tr.clic')].find(e => /Fermeture/.test(e.textContent)).click());
@@ -322,24 +363,26 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   verif(v.taches.filter(t => t.nom === 'Caisse comptée et fermée').length === 1, 'une tâche listée deux fois par la checklist : une seule ligne', v.taches.map(t => t.nom));
   verif(par('Alarme enclenchée').off && !par('Alarme enclenchée').coche && par('Alarme enclenchée').gris && par('Alarme enclenchée').tfb === 'en pause dans TF Buddy', 'une tâche en pause : grisée, non cochable', par('Alarme enclenchée'));
   verif(par('Vitrine éteinte').off && !par('Vitrine éteinte').coche && par('Vitrine éteinte').gris && par('Vitrine éteinte').tfb === 'introuvable chez TF Buddy', 'une tâche introuvable : grisée, non cochable', par('Vitrine éteinte'));
-  verif(par(DEJA.nom).off && par(DEJA.nom).module === 'déjà dans le type', 'une tâche que le type a déjà : une seule ligne, « déjà dans le type »', par(DEJA.nom));
-  verif(v.bouton && v.bouton.txt === 'Ajouter 1 tâche au type', '« Ajouter 1 tâche au type »', v.bouton);
-  await clic('^Fermer$');
-  await p.waitForFunction(() => !document.querySelector('.sva-cl-taches'));
+  verif(par(DEJA.nom).off && /^déjà dans « .+ »$/.test(par(DEJA.nom).tfb), 'une tâche que le type a déjà : une seule ligne, « déjà dans « module » »', par(DEJA.nom));
+  verif(v.bouton && v.bouton.txt === 'Ajouter 1 tâche', '« Ajouter 1 tâche »', v.bouton);
+  // « Dans le module » : un seul choix pour toute la checklist.
+  verif(v.dans === 'Fermeture du magasin · nouveau module', 'le module proposé : celui de la checklist, nouveau', v.dans);
+  await fermerPanneau();
 
   // ——— Une checklist sans tâche du magasin : le texte d'aide se lit seul.
+  await ouvrirChecklists();
   await p.fill('#sva-l2-clq', 'labo');
   await p.waitForFunction(() => /Labo propre/.test((document.querySelector('.sva-cl-res') || {}).textContent || ''), null, { timeout: 10000 });
   await p.evaluate(() => [...document.querySelectorAll('.sva-cl-res tr.clic')].find(e => /Labo/.test(e.textContent)).click());
   await p.waitForSelector('.sva-cl-taches', { timeout: 10000 });
   v = await volet();
-  verif(/^Les tâches cochées entrent dans la checklist « Visite · Régulière » à l.enregistrement du type\.$/.test(v.aide.trim()), 'sans tâche du magasin : « Les tâches cochées entrent dans la checklist… »', v.aide);
-  await clic('^Fermer$');
-  await p.waitForFunction(() => !document.querySelector('.sva-cl-taches'));
+  verif(/^Elles entrent dans « Visite · Régulière » à l.enregistrement\.$/.test(v.aide), 'sans tâche du magasin : « Elles entrent dans « Visite · Régulière »… »', v.aide);
+  await fermerPanneau();
 
   // ——— TF Buddy refuse (424) : la liste, puis les tâches. Le message s'affiche, rien n'est ajouté.
   const n0 = (await formulaire()).lignes.length;
   REFUS.liste = true;
+  await ouvrirChecklists();
   await p.fill('#sva-l2-clq', 'noël');
   await p.waitForFunction(() => /TF Buddy ne rend pas ses checklists\./.test((document.querySelector('.sva-cl') || {}).textContent || ''), null, { timeout: 10000 });
   v = await volet();
@@ -359,6 +402,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   verif(!v.taches.length && !v.bouton, 'tâches refusées (424) : le message, rien à ajouter', v);
   verif((await formulaire()).lignes.length === n0, 'refus : le formulaire ne change pas');
   REFUS.taches = false;
+  await fermerPanneau();
 
   /* ——— L'ASSISTANT (Task 3) : « + Nouveau type » → « Hygiène renforcée », sur place, 60 min, inopinée → « D'un type » Hygiène et qualité
    * + la checklist « fêtes » → étape 3 → une ligne décochée → étape 4 (affichée seulement : l'écriture est la tâche suivante). */
@@ -374,10 +418,12 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
         etat: txt(s.querySelector('.sva-l2-et')) }; });
     let mod = ''; const groupes = [], lignes = [];
     [...a.querySelectorAll('.sva-as-tab tbody tr')].forEach(tr => {
-      if (tr.classList.contains('mod')) { mod = txt(tr); groupes.push(mod); return; }
+      // Un module : « nom · n », puis sa source et « nouveau module » (sans la flèche ni « + ici »).
+      if (tr.classList.contains('mod')) { const c2 = tr.querySelector('.sva-cm-t').cloneNode(true); c2.querySelectorAll('i').forEach(e => e.remove()); const src = c2.querySelector('.sva-cm-src'), s2 = txt(src); if (src) { src.remove(); } mod = txt(c2) + (s2 ? ' ' + s2 : ''); groupes.push(mod); return; }
       if (!tr.classList.contains('clic')) { return; }
-      const td = [...tr.querySelectorAll('td')].map(txt), cb = tr.querySelector('input[type=checkbox]');
-      lignes.push({ mod, garde: !!(cb && cb.checked), off: tr.classList.contains('off'), nom: td[2], de: td[3], tfb: td[4], photo: td[5], reponse: td[6], score: td[7] });
+      const td = tr.querySelectorAll('td'), cb = tr.querySelector('input[type=checkbox]'), c1 = td[2].cloneNode(true), sm = c1.querySelector('small'), sous = txt(sm);
+      if (sm) { sm.remove(); }
+      lignes.push({ mod, garde: !!(cb && cb.checked), off: tr.classList.contains('off'), nom: txt(c1), tfb: sous, photo: txt(td[3]), reponse: txt(td[4]), score: txt(td[5]) });
     });
     return { titre: txt(a.querySelector('h3')), etapes, err: txt(a.querySelector('.sva-as-err')), boutons: [...a.querySelectorAll(':scope > .sva-ty-btns button')].map(txt),
       pied: txt(a.querySelector('.sva-as-pied')), sources, groupes, lignes, nom: (a.querySelector('#sva-as-nom') || {}).value };
@@ -415,7 +461,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await attendre(() => /Hygiène renforcée/.test([...document.querySelectorAll('.sva-ty-liste tr.brouillon')].map(e => e.textContent).join('')));
   // Les règles de l'éditeur : visio ⇒ annoncée (Inopinée grisée) ; durée hors de 15 à 480 refusée.
   await bouton('^Visio$');
-  const visio = await p.evaluate(() => { const b2 = [...document.querySelectorAll('.sva-as button')].find(x => x.textContent.trim() === 'Inopinée'); return { off: b2.disabled, annoncee: [...document.querySelectorAll('.sva-as button')].find(x => x.textContent.trim() === 'Annoncée').classList.contains('on') }; });
+  const visio = await p.evaluate(() => { const b2 = [...document.querySelectorAll('.sva-as button')].find(x => x.textContent.trim() === 'Inopinée'); return { off: b2.disabled, annoncee: [...document.querySelectorAll('.sva-as button')].find(x => x.textContent.trim() === 'Annoncée').classList.contains('is-on') }; });
   verif(visio.off && visio.annoncee, 'visio : annoncée, « Inopinée » grisée', visio);
   await bouton('^Sur place$');
   await p.fill('.sva-as .sva-ty-reg input[type=number]', '5'); await p.dispatchEvent('.sva-as .sva-ty-reg input[type=number]', 'change');
@@ -489,26 +535,28 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await p.waitForSelector('.sva-as-tab', { timeout: 10000 });
   A = await assistant();
   verif(A.etapes[1].sous === 'Hygiène et qualité, 1 checklist TF Buddy', 'étape 2 faite : « Hygiène et qualité, 1 checklist TF Buddy »', A.etapes[1]);
-  verif(A.groupes.join(' | ') === 'Hygiène · 5 | Qualité · 4 | Nettoyage · 3 | Période de Fêtes nouveau module · 3', 'groupées par module ; « Période de Fêtes », nouveau module', A.groupes);
+  verif(A.groupes.join(' | ') === 'Hygiène · 5 d’Hygiène et qualité | Qualité · 4 d’Hygiène et qualité | Nettoyage · 3 d’Hygiène et qualité | Période de Fêtes · 3 de la checklist 1.2.03 · nouveau module', 'groupées par module, leur source dans l\'en-tête ; « Période de Fêtes », nouveau module', A.groupes);
   verif(A.lignes.length === 15 && A.lignes.every(l => l.garde && !l.off), '15 lignes, toutes gardées', A.lignes.length);
-  verif(A.lignes.slice(0, 12).every(l => l.de === 'Hygiène et qualité' && l.tfb === 'visite seulement') && A.lignes.slice(12).every(l => l.de === '1.2.03' && l.tfb === 'aussi au magasin' && l.photo === 'obligatoire' && l.score === '×1'),
-    '« Vient de » : le type, ou le numéro de la checklist ; les tâches du magasin, photo obligatoire, ×1', A.lignes.map(l => [l.de, l.tfb, l.photo, l.score]));
+  verif(A.lignes.slice(0, 12).every(l => /d’Hygiène et qualité$/.test(l.mod) && l.tfb === '') && A.lignes.slice(12).every(l => /de la checklist 1\.2\.03/.test(l.mod) && l.tfb === 'aussi au magasin' && l.photo === 'obligatoire' && l.score === '×1'),
+    'la source au module (le type, ou le numéro de la checklist) ; sous le nom : « aussi au magasin » ; photo obligatoire, ×1', A.lignes.map(l => [l.mod, l.tfb, l.photo, l.score]));
+  const B3 = await barre();
+  verif(JSON.stringify(B3.boutons.map(x => x[0])) === JSON.stringify(['+ Tâche', '+ Checklist TF Buddy', '+ Module']) && /^15 gardés sur 15 · 4 modules$/.test(B3.sous), 'étape 3 : la barre « Contrôles », « 15 gardés sur 15 · 4 modules »', B3);
   verif(A.lignes.map(l => l.nom).join('|') === HYG.formulaire.map(l => TACHE[l.tache].nom).concat(['Dégustation de bûches', 'Dégustation de galettes', 'Photo des bons de commande imprimés sur le comptoir']).join('|'), 'dans l\'ordre : le type, puis la checklist', A.lignes.map(l => l.nom));
-  verif(A.boutons.join(' | ') === 'Suivant | Précédent | + Module', 'étape 3 : Suivant, Précédent, + Module', A.boutons);
-  const caseDe = nom => p.evaluate(n => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => tr.querySelectorAll('td')[2].textContent.trim() === n).querySelector('input[type=checkbox]').click(), nom);
-  const ligneDe = nom => p.evaluate(n => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => tr.querySelectorAll('td')[2].textContent.trim() === n).click(), nom);
+  verif(A.boutons.join(' | ') === 'Suivant | Précédent | Annuler', 'étape 3 : Suivant, Précédent, Annuler', A.boutons);
+  const caseDe = nom => p.evaluate(n => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => tr.querySelectorAll('td')[2].firstChild.textContent.trim() === n).querySelector('input[type=checkbox]').click(), nom);
+  const ligneDe = nom => p.evaluate(n => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => tr.querySelectorAll('td')[2].firstChild.textContent.trim() === n).click(), nom);
   await caseDe('Allergènes affichés et à jour');
   await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic.off')].length === 1);
   A = await assistant();
   const allerg = A.lignes.find(l => l.nom === 'Allergènes affichés et à jour');
   verif(allerg && !allerg.garde && allerg.off, 'une ligne décochée : grisée, toujours visible', allerg);
-  verif(A.groupes[1] === 'Qualité · 3', 'le module compte les lignes gardées', A.groupes);
+  verif(A.groupes[1] === 'Qualité · 3 sur 4 d’Hygiène et qualité', 'le module compte les lignes gardées : « 3 sur 4 »', A.groupes);
   verif(/^14 contrôles gardés sur 15 · 4 modules\. Une ligne s.ouvre d.un clic pour régler sa photo, sa réponse et son score\.$/.test(A.pied), 'pied : « 14 contrôles gardés sur 15 · 4 modules… »', A.pied);
   // Une tâche du magasin qui demande la photo : « Aucune » et « Facultative » grisées ; nom et néerlandais grisés.
   await ligneDe('Dégustation de bûches');
   await p.waitForSelector('.sva-as .sva-l2-ed', { timeout: 10000 });
   const ed = await p.evaluate(() => { const e = document.querySelector('.sva-as .sva-l2-ed');
-    const photo = [...e.querySelectorAll('.sv-duo button')].filter(b2 => /^(Aucune|Facultative|Obligatoire)$/.test(b2.textContent.trim())).map(b2 => [b2.textContent.trim(), b2.disabled, b2.classList.contains('on'), b2.title]);
+    const photo = [...e.querySelectorAll('.seg button')].filter(b2 => /^(Aucune|Facultative|Obligatoire)$/.test(b2.textContent.trim())).map(b2 => [b2.textContent.trim(), b2.disabled, b2.classList.contains('is-on'), b2.title]);
     const ins = [...e.querySelectorAll('input.mko-inp')].slice(0, 2).map(i => i.disabled);
     return { photo, ins, texte: e.textContent.replace(/\s+/g, ' ') }; });
   verif(JSON.stringify(ed.photo.map(x => x.slice(0, 3))) === JSON.stringify([['Aucune', true, false], ['Facultative', true, false], ['Obligatoire', false, true]]) && ed.photo[0][3] === 'La tâche TF Buddy demande la photo',
@@ -520,7 +568,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await ligneDe('Sol zone production propre');
   await p.waitForSelector('.sva-as .sva-l2-ed', { timeout: 10000 });
   await bouton('^Obligatoire$');
-  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /Sol zone/.test(tr.textContent)).querySelectorAll('td')[5].textContent.trim() === 'obligatoire');
+  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /Sol zone/.test(tr.textContent)).querySelectorAll('td')[3].textContent.trim() === 'obligatoire');
   await bouton('^Aucune$'); await bouton('^Fermer$');
   await attendre(() => !document.querySelector('.sva-as .sva-l2-ed'));
   // ↓ puis ↑ : l'ordre change, puis revient.
@@ -568,7 +616,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await bouton('^Suivant$');
   await p.waitForSelector('.sva-as-tab', { timeout: 10000 });
   A = await assistant();
-  verif(A.lignes.length === 12 && A.lignes.every(l => l.de === 'Hygiène et qualité'), 'à l\'étape 3 : ses 12 contrôles', A.lignes.length);
+  verif(A.lignes.length === 12 && A.lignes.every(l => /d’Hygiène et qualité$/.test(l.mod)), 'à l\'étape 3 : ses 12 contrôles', A.lignes.map(l => l.mod));
   await bouton('^Précédent$'); await p.waitForSelector('.sva-as-src');
   await bouton('^Annuler$');
   await attendre(() => !document.querySelector('.sva-as'));
@@ -712,13 +760,13 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await ligneDe('Sol zone production propre');
   await p.waitForSelector('.sva-as .sva-l2-ed', { timeout: 10000 });
   await bouton('^Obligatoire$');
-  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /Sol zone/.test(tr.textContent)).querySelectorAll('td')[5].textContent.trim() === 'obligatoire');
+  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /Sol zone/.test(tr.textContent)).querySelectorAll('td')[3].textContent.trim() === 'obligatoire');
   await bouton('^Fermer$'); await attendre(() => !document.querySelector('.sva-as .sva-l2-ed'));
   await ligneDe('Dégustation de bûches');
   await p.waitForSelector('.sva-as .sva-l2-ed', { timeout: 10000 });
   await p.evaluate(() => { const s2 = [...document.querySelectorAll('.sva-as .sva-l2-ed select')].find(x => [...x.options].some(o => o.textContent.trim() === '×2'));
     s2.value = '2'; s2.dispatchEvent(new Event('change', { bubbles: true })); });
-  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /bûches/.test(tr.textContent)).querySelectorAll('td')[7].textContent.trim() === '×2');
+  await attendre(() => [...document.querySelectorAll('.sva-as-tab tr.clic')].find(tr => /bûches/.test(tr.textContent)).querySelectorAll('td')[5].textContent.trim() === '×2');
   await bouton('^Fermer$'); await attendre(() => !document.querySelector('.sva-as .sva-l2-ed'));
   await bouton('^Suivant$');
   await attendre(() => /Vérifier et écrire/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
@@ -838,13 +886,12 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   // « Assistant du type » reprend le type tel qu'il est à l'écran : 3 tâches ajoutées par « Une checklist TF Buddy » et une durée de 50,
   // non enregistrées, entrent dans l'assistant et partent avec son écriture. Renommé, la checklist est dite « renommée », même relancé.
   await attendre(() => /^Hygiène et qualitéAssistant du type$/.test(document.querySelector('.sva-ty-d h3').textContent.trim()) && document.querySelectorAll('.sva-l2-tab tr.clic').length === 12);
-  await clic('^Une checklist TF Buddy$');
-  await p.waitForSelector('#sva-l2-clq', { timeout: 10000 });
+  await ouvrirChecklists();
   await p.fill('#sva-l2-clq', 'fêtes');
   await attendre(() => /Période de Fêtes/.test((document.querySelector('.sva-cl-res') || {}).textContent || ''));
   await p.evaluate(() => document.querySelector('.sva-cl-res tr.clic').click());
   await p.waitForSelector('.sva-cl-taches', { timeout: 10000 });
-  await clic('^Ajouter 3 tâches au type$');
+  await clic('^Ajouter 3 tâches$');
   await attendre(() => document.querySelectorAll('.sva-l2-tab tr.clic').length === 15);
   await p.fill('.sva-ty-d .sva-ty-reg input[type=number]', '50'); await p.dispatchEvent('.sva-ty-d .sva-ty-reg input[type=number]', 'change');
   await attendre(() => [...document.querySelectorAll('.sva-ty-liste tbody tr')].some(e => /^Hygiène et qualité$/.test(e.querySelector('td').textContent.trim()) && e.querySelectorAll('td')[2].textContent.trim() === '50'));

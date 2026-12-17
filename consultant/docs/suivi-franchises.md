@@ -50,7 +50,7 @@ visio est toujours annoncée ; le lien de visio part dans l'ordre du jour, l'inv
 - **L'assistant des types** (10/12/2026) : « + Nouveau type » et « Assistant du type » construisent un type en quatre
   étapes — 1 le type ; 2 partir de rien, d'un type existant ou de checklists TF Buddy (lues, jamais modifiées) ; 3 les
   contrôles ; 4 vérifier, puis « Écrire dans TF Buddy ». L'assistant repart du type tel qu'il est à l'écran,
-  modifications non enregistrées comprises. Dans un type ouvert, « Une checklist TF Buddy » en reprend une.
+  modifications non enregistrées comprises. Dans un type ouvert, « + Checklist TF Buddy » en reprend une.
 - **Écritures dans TF Buddy** : fermées tant que l'essai sur l'environnement de test de TF Buddy n'a pas conclu ; à
   l'étape 4, « Écrire dans TF Buddy » est alors grisé, un encadré dit pourquoi, et rien n'est écrit, pas même le type.
   L'essai a conclu le 10/12/2026 (écritures ouvertes) ; les 8 types ont été passés le même jour (6 checklists
