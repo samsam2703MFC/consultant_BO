@@ -91,18 +91,33 @@ function usageVueActeur(?array $identite, string $qui): string
     return mb_substr(trim($nom), 0, 80);
 }
 
+/** Les personnes distinctes d'un écran : ses acteurs ({acteur: n}), sans l'acteur vide (une ligne comptée sans nom). */
+function usagePersonnes(array $acteurs): int
+{
+    return count(array_filter(array_keys($acteurs), static fn ($a): bool => trim((string) $a) !== ''));
+}
+
+/** Une entrée non redéclarée depuis plus de ce nombre de jours sort du rail gardé, à la fusion. */
+const USAGE_RAIL_GARDE = 30;
+
 /**
  * Fusionne un rail déclaré à celui qui est gardé. `$ancien` et le retour :
- * ['<id>' => ['label', 'groupe', 'ecrans' => list<string>, 'ordre' => int, 'vu' => 'AAAA-MM-JJ']] ; `$entrees` a la
- * même forme sans `vu`. Chaque entrée reçue remplace la sienne, datée de `$jour` ; les autres gardent leur `vu`.
+ * ['<id>' => ['label', 'groupe', 'ecrans' => list<string>, 'alias' => list<string>, 'ordre' => int,
+ * 'vu' => 'AAAA-MM-JJ']] ; `$entrees` a la même forme sans `vu`. Chaque entrée reçue remplace la sienne, datée de
+ * `$jour` ; les autres gardent leur `vu`, et celles qu'aucun onglet n'a redéclarées depuis plus de 30 jours (ou sans
+ * jour) sortent : l'écran Usage ne les lit plus depuis longtemps (7 jours), le réglage ne grossit pas pour toujours.
+ * `alias` : les écrans de `ecrans` qui ne sont pas des onglets (Catalogue › anaprod) ; usageLignes ne leur donne une
+ * ligne que s'ils sont ouverts.
  */
 function usageRailFusionner(array $ancien, array $entrees, string $jour): array
 {
-    $out = $ancien;
+    $depuis = date('Y-m-d', strtotime($jour . ' -' . USAGE_RAIL_GARDE . ' days'));
+    $out = array_filter($ancien, static fn ($e): bool => is_array($e) && (string) ($e['vu'] ?? '') >= $depuis);
     foreach ($entrees as $id => $e) {
         if (!is_array($e)) { continue; }
         $out[(string) $id] = ['label' => (string) ($e['label'] ?? ''), 'groupe' => (string) ($e['groupe'] ?? ''),
-            'ecrans' => array_values(array_map('strval', (array) ($e['ecrans'] ?? []))), 'ordre' => (int) ($e['ordre'] ?? 0),
+            'ecrans' => array_values(array_map('strval', (array) ($e['ecrans'] ?? []))),
+            'alias' => array_values(array_map('strval', (array) ($e['alias'] ?? []))), 'ordre' => (int) ($e['ordre'] ?? 0),
             'vu' => $jour];
     }
     return $out;
@@ -130,15 +145,22 @@ function usageRailEntrees(array $recues): array
             $k = is_scalar($x) ? usageCle((string) $x) : '';
             if ($k !== '' && !in_array($k, $ecrans, true)) { $ecrans[] = $k; }
         }
+        // Les écrans alias (Catalogue › anaprod) : ceux de la liste qui ne sont pas des onglets ; parmi `ecrans` seulement.
+        $alias = [];
+        foreach (array_slice(is_array($e['alias'] ?? null) ? array_values($e['alias']) : [], 0, USAGE_ECRANS_MAX) as $x) {
+            $k = is_scalar($x) ? usageCle((string) $x) : '';
+            if ($k !== '' && in_array($k, $ecrans, true) && !in_array($k, $alias, true)) { $alias[] = $k; }
+        }
         $label = mb_substr(trim((string) preg_replace('/\s+/u', ' ', is_scalar($e['label'] ?? null) ? (string) $e['label'] : '')), 0, USAGE_LIBELLE_MAX);
         $groupe = mb_substr(trim((string) preg_replace('/\s+/u', ' ', is_scalar($e['groupe'] ?? null) ? (string) $e['groupe'] : '')), 0, USAGE_LIBELLE_MAX);
-        $out[$id] = ['label' => $label !== '' ? $label : $id, 'groupe' => $groupe, 'ecrans' => $ecrans ?: [$id], 'ordre' => count($out)];
+        $out[$id] = ['label' => $label !== '' ? $label : $id, 'groupe' => $groupe, 'ecrans' => $ecrans ?: [$id], 'alias' => $alias,
+            'ordre' => count($out)];
     }
     return $out;
 }
 
 /**
- * POST /ecrans/rail {portail, entrees: [{id, label, groupe, ecrans?}]} → {ok, n} — un portail déclare son rail.
+ * POST /ecrans/rail {portail, entrees: [{id, label, groupe, ecrans?, alias?}]} → {ok, n} — un portail déclare son rail.
  * Fusionné à `rail:<portail>` (ceo_app_setting), jamais substitué. Compté, jamais journalisé, comme les ouvertures.
  * 422 si le portail est inconnu ou les entrées absentes ; au jeton des portails, seuls le Marketing et le Recrutement
  * déclarent (403) ; un magasin, jamais.

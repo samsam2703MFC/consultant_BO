@@ -32,6 +32,10 @@ function railListe(rail) {
  *   acteurs  : {ecran: {acteur: n}} (facultatif) — les personnes d'une entrée à onglets sont alors distinctes ; sans
  *              eux, c'est le plus grand nombre de personnes d'un de ses onglets (un minimum sûr).
  *
+ * Une entrée peut nommer, parmi ses écrans, ses écrans alias (`alias` : Catalogue › anaprod, Visites › suiviTablette,
+ * relecture finale du 17/12/2026) : ils comptent pour elle comme les autres, mais ne sont pas des onglets — ils n'ont
+ * une ligne dessous que s'ils sont ouverts. Un acteur vide (une ligne comptée sans nom) n'est personne.
+ *
  * Retour : [{groupe, id, label, total, personnes, dernier, onglets: [{ecran, total, label?}]}]. L'id d'une entrée compte
  * toujours parmi ses écrans (17/12/2026 : « Tous les postes » de Troop déclare les pages des postes, sa propre page ne
  * tombe pas « Hors du rail ») ; le total d'une entrée est la somme de son id et de ses écrans. `onglets` ne liste que
@@ -55,13 +59,17 @@ export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) 
     (cleBrute[k] = cleBrute[k] || []).push(brute);
   });
 
+  // Les acteurs d'une clé brute, sans l'acteur vide ni fait d'espaces.
+  const nommes = b => Object.keys((acteurs || {})[b] || {}).filter(a => a.trim() !== '');
+
   const portes = new Set();
   const groupes = [];
   const parGroupe = {};
   railListe(rail).forEach(e => {
     const id = String(e.id);
+    const alias = new Set((Array.isArray(e.alias) ? e.alias.map(String) : []).filter(Boolean));
     const liste = (Array.isArray(e.ecrans) ? e.ecrans.map(String) : []).filter(Boolean);
-    const autres = [...new Set(liste)].filter(k => k !== id);
+    const autres = [...new Set(liste.concat([...alias]))].filter(k => k !== id);
     const siens = [id, ...autres];
     siens.forEach(k => portes.add(k));
     let total = 0, personnes = 0, dernier = null;
@@ -72,17 +80,22 @@ export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) 
       total += c.total;
       personnes = Math.max(personnes, c.personnes);
       if (c.dernier && (!dernier || c.dernier > dernier)) { dernier = c.dernier; }
-      (cleBrute[k] || []).forEach(b => Object.keys((acteurs || {})[b] || {}).forEach(a => qui.add(a)));
+      (cleBrute[k] || []).forEach(b => nommes(b).forEach(a => qui.add(a)));
     });
     // L'union des acteurs des onglets n'est jamais sous le plus grand d'entre eux.
     personnes = Math.max(personnes, qui.size);
     const label = String(e.label || id);
-    // Les écrans déclarés, toujours (à 0 en gris s'ils ne sont jamais ouverts), sous leur nom d'écran ; l'id ajouté par
-    // la règle (absent de la liste déclarée), seulement s'il est compté, au libellé de l'entrée.
+    // Les onglets déclarés, toujours (à 0 en gris s'ils ne sont jamais ouverts), sous leur nom d'écran ; les alias et
+    // l'id ajouté par la règle (absent de la liste déclarée), seulement s'ils sont comptés — l'id au libellé de l'entrée.
+    // Pas de lignes dessous tant que l'entrée n'a ni autre onglet que son id, ni alias ouvert.
     const total0 = k => (compte[k] ? compte[k].total : 0);
-    const onglets = !autres.length ? [] : [...new Set(liste)].map(k => ({ ecran: k, total: total0(k) }))
-      .concat(liste.indexOf(id) < 0 && compte[id] ? [{ ecran: id, label, total: total0(id) }] : [])
-      .sort((a, b) => b.total - a.total);
+    const tabs = [...new Set(liste)].filter(k => !alias.has(k));
+    const aliasOuverts = [...alias].filter(k => k !== id && compte[k]);
+    const onglets = !tabs.some(k => k !== id) && !aliasOuverts.length ? []
+      : tabs.map(k => ({ ecran: k, total: total0(k) }))
+        .concat(aliasOuverts.map(k => ({ ecran: k, total: total0(k) })))
+        .concat(liste.indexOf(id) < 0 && compte[id] ? [{ ecran: id, label, total: total0(id) }] : [])
+        .sort((a, b) => b.total - a.total);
     const groupe = String(e.groupe == null ? '' : e.groupe);
     if (!parGroupe[groupe]) { parGroupe[groupe] = []; groupes.push(groupe); }
     parGroupe[groupe].push({ groupe, id, label, total, personnes, dernier, onglets });
@@ -98,9 +111,22 @@ export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) 
     .forEach(k => {
       const c = compte[k];
       const qui = new Set();
-      (cleBrute[k] || []).forEach(b => Object.keys((acteurs || {})[b] || {}).forEach(a => qui.add(a)));
+      (cleBrute[k] || []).forEach(b => nommes(b).forEach(a => qui.add(a)));
       out.push({ groupe: HORS_DU_RAIL, id: k, label: k, total: c.total,
         personnes: Math.max(c.personnes, qui.size), dernier: c.dernier, onglets: [] });
     });
   return out;
+}
+
+/**
+ * Le CSV de l'export (relecture finale du 17/12/2026) : chaque cellule entre guillemets, séparées par « ; », lignes en
+ * CRLF. Une cellule qui commence par = + - @, une tabulation ou un retour chariot est préfixée d'une apostrophe : un
+ * libellé de bouton ou un nom ne devient jamais une formule dans le tableur qui ouvre le fichier.
+ */
+export function usageCsv(table) {
+  const cellule = v => {
+    const t = v == null ? '' : String(v);
+    return '"' + (/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""') + '"';
+  };
+  return (Array.isArray(table) ? table : []).map(r => (Array.isArray(r) ? r : []).map(cellule).join(';')).join('\r\n');
 }

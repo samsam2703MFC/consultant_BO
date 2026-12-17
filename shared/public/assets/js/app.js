@@ -33,7 +33,7 @@ import './metadonnee.js';
 // Structure de gamme (11/11/2026) : le standard, les saisons, ce qui sort — un onglet du Planogramme, à côté de l'assortiment.
 import { valsStructure, sgProposition } from './structure-gamme.js';
 // L'écran « Usage des portails » (17/12/2026) : les écrans comptés rangés sous les entrées du rail déclaré.
-import { usageLignes, HORS_DU_RAIL } from './usage-portails.js';
+import { usageLignes, usageCsv, HORS_DU_RAIL } from './usage-portails.js';
 
 // Mode tablette (09/10/2026) : un écran tactile jusqu'à 1366 px, ou une fenêtre étroite. Les écrans qui s'y
 // prêtent (la fiche franchisé) replient le menu en tiroir et grossissent leurs cibles tactiles.
@@ -1566,14 +1566,20 @@ class App {
     // l'allumer — Primes reste allumée sur la page d'un magasin.
     const cActif = c => !cExt(c) && (S.screen === c[0] || (c[3] || []).indexOf(S.screen) >= 0);
     const cGo = c => cExt(c) ? () => window.open(c[0].slice(4), '_blank', 'noopener') : (c[4] ? () => this.setState(Object.assign({ screen: c[0], railOuvert: false }, c[4])) : goTo(c[0]));
-    // Les écrans d'une entrée à onglets (17/12/2026) : ceux du groupe de GROUPES qu'elle ouvre, pour que l'écran
-    // « Usage des portails » range chaque onglet sous son entrée (Rail.declarer, plus bas).
-    const cEcrans = c => { const k = Object.keys(GROUPES).find(k2 => ((GROUPES[k2][2] || [])[0] || [])[0] === c[0]);
-      const ids = k ? [...new Set(GROUPES[k][2].map(o => o[0]))] : [];
+    // Les écrans d'une entrée (17/12/2026), pour que l'écran « Usage des portails » range chacun sous elle
+    // (Rail.declarer, plus bas) : ses onglets (ceux du groupe de GROUPES qu'elle ouvre), son écran, et les écrans alias
+    // qu'elle allume (c[3] : Catalogue › anaprod, MétaDonnée › mdMapping, Visites › suiviTablette), que vueEcran compte
+    // aussi. Les alias, qui ne sont pas des onglets, sont nommés à part : l'écran Usage ne leur donne une ligne que
+    // s'ils sont ouverts. Une entrée d'un seul écran ne déclare rien (son id suffit).
+    const cOnglets = c => { const k = Object.keys(GROUPES).find(k2 => ((GROUPES[k2][2] || [])[0] || [])[0] === c[0]);
+      return k ? [...new Set(GROUPES[k][2].map(o => o[0]))] : []; };
+    const cEcrans = c => { const ids = cExt(c) ? [] : [...new Set(cOnglets(c).concat([c[0]], c[3] || []))];
       return ids.length > 1 ? ids : null; };
+    const cAlias = c => { const o = cOnglets(c); const a = cExt(c) ? [] : [...new Set(c[3] || [])].filter(k => k !== c[0] && o.indexOf(k) < 0);
+      return a.length ? a : null; };
     common.nav = navDef.map(g => ({ titre: g[0], items: g[1].map(it => {
       if (Array.isArray(it)) {
-        return { type: 'leaf', id: it[0], label: it[1], badge: it[2] || false, ext: cExt(it), on: cActif(it), go: cGo(it), st: navSt(cActif(it), false), ecrans: cEcrans(it) };
+        return { type: 'leaf', id: it[0], label: it[1], badge: it[2] || false, ext: cExt(it), on: cActif(it), go: cGo(it), st: navSt(cActif(it), false), ecrans: cEcrans(it), alias: cAlias(it) };
       }
       const childActive = it.children.some(cActif);
       const open = (S.navOpen && S.navOpen[it.sub] != null) ? S.navOpen[it.sub] : childActive;
@@ -1588,7 +1594,7 @@ class App {
     // montre aussi les entrées jamais ouvertes. Les ouvertures, elles, restent comptées par vueEcran (clés sans préfixe).
     if (typeof window !== 'undefined' && window.Rail) {
       window.Rail.declarer('pilotage', { groupes: common.nav.map(g => ({ titre: g.titre,
-        items: g.items.map(n => ({ id: n.id, label: n.label, ext: n.ext, ecrans: n.ecrans || undefined })) })) }, API_BASE);
+        items: g.items.map(n => ({ id: n.id, label: n.label, ext: n.ext, ecrans: n.ecrans || undefined, alias: n.alias || undefined })) })) }, API_BASE);
     }
 
     this.valsRecherche(common, navDef, goTo, titles);
@@ -15983,7 +15989,8 @@ class App {
         actions.filter(a2 => a2.clics > 0).forEach(a2 => t.push(['bouton utilisé', nomEcran(a2.ecran), a2.action,
           String(a2.vus), String(a2.clics), a2.dernier || '']));
       }
-      const csv = t.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+      // Les cellules qui commencent par = + - @ sont neutralisées (usageCsv) : pas de formule dans le tableur.
+      const csv = usageCsv(t);
       const a3 = document.createElement('a');
       a3.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
       a3.download = 'usage-' + portail + '-' + jours + 'j-' + new Date().toISOString().slice(0, 10) + '.csv';

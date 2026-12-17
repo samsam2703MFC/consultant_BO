@@ -97,6 +97,88 @@ essai('index.html charge rail.css et rail.js avant portails.js', () => {
   vrai(js > 0 && js < p, 'rail.js absent ou après portails.js');
 });
 
+/*
+ * Le rail évalué : GROUPES, entree() et navDef tels qu'app.js les écrit, puis les règles d'une entrée (cExt … cAlias),
+ * avec des doublures pour ce qui vient des données (intro, titles, compteurs). `S` est l'état : on y pose l'écran.
+ */
+const S = { screen: '' };
+function railEvalue() {
+  const iE = app.indexOf('    const entree = (');
+  const entreeTxt = iE < 0 ? '' : app.slice(iE, app.indexOf('    const navDef = [', iE));
+  const iR = app.indexOf('    const cExt = ');
+  const regles = iR < 0 ? '' : app.slice(iR, app.indexOf('    common.nav = navDef.map(', iR));
+  const code = groupes + ';\n' + entreeTxt + '\n' + nav + ';\n' + regles
+    + '\nreturn { GROUPES, navDef, cActif, cEcrans, cAlias: typeof cAlias === "function" ? cAlias : null };';
+  const titres = new Proxy({}, { get: () => ['', ''] });
+  return new Function('intro', 'titles', 'compteur', 'fccBadge', 'S', 'goTo', code)
+    .call({ D: {}, state: {}, setState: () => {} }, () => '', titres, () => 0, () => 0, S, () => () => {});
+}
+let P = null;
+essai('le rail s’évalue (GROUPES, navDef, règles des entrées)', () => { P = railEvalue(); vrai(P && P.navDef.length === 8, 'navDef évalué'); });
+const entreeDe = (label) => {
+  for (const g of (P ? P.navDef : [])) { const c = g[1].find((x) => Array.isArray(x) && x[1] === label); if (c) { return c; } }
+  throw new Error('entrée « ' + label + ' » introuvable');
+};
+
+// Les écrans alias d'une entrée (c[3]) sont déclarés avec elle (relecture finale, I-1) : sinon l'écran « Usage des
+// portails » range anaprod, mdMapping ou suiviTablette « Hors du rail » alors que l'entrée les allume et que vueEcran
+// les compte.
+essai('Catalogue déclare ses écrans alias (anaprod…)', () => {
+  const e = P.cEcrans(entreeDe('Catalogue'));
+  vrai(Array.isArray(e), 'aucun écran déclaré : ' + JSON.stringify(e));
+  ['catalogue', 'anaprod', 'manque', 'prixvolume', 'analyse'].forEach((k) => vrai(e.includes(k), k + ' absent de ' + JSON.stringify(e)));
+});
+essai('MétaDonnée et Visites déclarent leurs alias, Visites garde ses onglets en tête', () => {
+  const md = P.cEcrans(entreeDe('MétaDonnée')) || [];
+  ['mdFormulaires', 'mdMapping', 'mdLeads', 'mdSms'].forEach((k) => vrai(md.includes(k), k + ' absent de ' + JSON.stringify(md)));
+  const v = P.cEcrans(entreeDe('Visites')) || [];
+  vrai(v.includes('suiviTablette'), 'suiviTablette absent de ' + JSON.stringify(v));
+  vrai(v[0] === 'suiviTableau' && v.indexOf('suiviTablette') === v.length - 1, 'ordre : ' + JSON.stringify(v));
+});
+essai('les alias sont nommés à part (ils ne sont pas des onglets)', () => {
+  vrai(typeof P.cAlias === 'function', 'cAlias absente');
+  vrai(JSON.stringify(P.cAlias(entreeDe('Catalogue'))) === JSON.stringify(['anaprod', 'manque', 'prixvolume', 'analyse']), 'Catalogue : ' + JSON.stringify(P.cAlias(entreeDe('Catalogue'))));
+  vrai(JSON.stringify(P.cAlias(entreeDe('Visites'))) === JSON.stringify(['suiviTablette']), 'Visites : ' + JSON.stringify(P.cAlias(entreeDe('Visites'))));
+  vrai(P.cAlias(entreeDe('Franchisés Master')) === null, 'Franchisés Master n’a que des onglets');
+  vrai(P.cEcrans(entreeDe('Benchmark')) === null, 'une entrée d’un seul écran ne déclare rien');
+});
+essai('la déclaration porte les alias', () => {
+  const d = bloc(app, "window.Rail.declarer('pilotage', {");
+  vrai(/alias: n\.alias/.test(d), 'alias absent de Rail.declarer');
+  vrai(/alias: cAlias\(it\)/.test(app), 'common.nav ne porte pas cAlias');
+});
+
+// Review Focus 1 (relecture finale, M-10) : une ancienne adresse d'un écran devenu onglet ouvre cet onglet, et l'entrée
+// du rail qui le porte est allumée (aria-current, rendu par le vrai rail.js).
+const Rail = (() => {
+  const ctx = { console, JSON, Promise, Date, Math, String, Array, Object, Error };
+  ctx.window = ctx;
+  require('vm').createContext(ctx);
+  require('vm').runInContext(fs.readFileSync(path.join(racine, 'shared/public/assets/js/rail.js'), 'utf8'), ctx);
+  return ctx.Rail;
+})();
+const adresses = (() => { const a = bloc(app, 'static get ADRESSES(){'); return new Function(a.slice(a.indexOf('{') + 1, -1))(); })();
+[['masterRemu', 'masters/remuneration', 'Franchisés Master', 'master'], ['verifRecettes', 'verification/recettes', 'Complétude ERP', 'completude']]
+  .forEach(([ancienne, neuve, entree, groupe]) => essai('#/' + ancienne + ' ouvre son onglet, « ' + entree + ' » allumée', () => {
+    // ecranDeAdresse : l'identifiant technique (clé d'ADRESSES) est accepté, la nouvelle adresse mène au même écran.
+    vrai(Object.prototype.hasOwnProperty.call(adresses, ancienne), ancienne + ' n’est plus une clé d’ADRESSES');
+    vrai(adresses[ancienne] === neuve, 'adresse de ' + ancienne + ' : ' + adresses[ancienne]);
+    S.screen = ancienne;
+    vrai(P.GROUPES[groupe][2].some((o) => o[0] === ancienne), ancienne + ' n’est pas un onglet de GROUPES.' + groupe);
+    const allumees = [];
+    const groupesRail = P.navDef.map((g) => ({ titre: g[0], items: g[1].map((c) => {
+      if (P.cActif(c)) { allumees.push(c[0]); }
+      return { id: c[0], label: c[1], ico: 'board', ecrans: P.cEcrans(c) || undefined };
+    }) }));
+    vrai(allumees.length === 1, 'entrées allumées : ' + JSON.stringify(allumees));
+    const h = Rail.html({ portail: 'pilotage', groupes: groupesRail }, allumees[0]);
+    const courants = h.split('aria-current="page"').length - 1;
+    vrai(courants === 1, courants + ' entrées aria-current');
+    const i = h.indexOf('aria-current="page"');
+    const fin = h.indexOf('</button>', i);
+    vrai(h.slice(i, fin).includes(entree), 'l’entrée allumée n’est pas « ' + entree + ' » : ' + h.slice(i, fin));
+  }));
+
 if (echecs.length) {
   console.log('ÉCHEC - rail du Pilotage\n' + echecs.map((e) => '  - ' + e).join('\n'));
   process.exit(1);

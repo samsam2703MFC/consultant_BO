@@ -8798,7 +8798,8 @@ function ep_ecran_vues(): array
     foreach ($parEcran as $e => $tot) {
         $ligne = ['ecran' => $e, 'total' => $tot,
             'jours' => array_map(fn ($j) => (int) ($parJour[$e][$j] ?? 0), $joursListe)];
-        if ($portail !== null) { $ligne += ['personnes' => count($acteurs[$e] ?? []), 'dernier' => $dernier[$e] ?? null]; }
+        // Un acteur vide (une ligne comptée sans nom) n'est personne (usagePersonnes).
+        if ($portail !== null) { $ligne += ['personnes' => usagePersonnes($acteurs[$e] ?? []), 'dernier' => $dernier[$e] ?? null]; }
         $out[] = $ligne;
     }
     $r = ['depuis' => $depuis, 'joursListe' => $joursListe, 'ecrans' => $out, 'acteurs' => $acteurs,

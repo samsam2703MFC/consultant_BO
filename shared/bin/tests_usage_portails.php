@@ -86,6 +86,24 @@ verifier('fusion : c vu aujourd’hui', $r['c']['vu'] ?? null, '2026-12-17');
 verifier('fusion : b garde son jour', $r['b']['vu'] ?? null, '2026-12-01');
 verifier('fusion : b n’est pas effacée', isset($r['b']), true);
 
+// Une entrée non redéclarée depuis plus de 30 jours sort du réglage à la fusion (relecture finale, M-3) : sans cela
+// rail:<portail> grossit de chaque entrée retirée, pour toujours. 30 jours pile : gardée.
+$vieux = ['x' => ['label' => 'X', 'groupe' => 'G', 'ecrans' => ['x'], 'ordre' => 2, 'vu' => '2026-11-16'],
+    'y' => ['label' => 'Y', 'groupe' => 'G', 'ecrans' => ['y'], 'ordre' => 3, 'vu' => '2026-11-17'],
+    'z' => ['label' => 'Z', 'groupe' => 'G', 'ecrans' => ['z'], 'ordre' => 4]];
+$rv = usageRailFusionner($vieux + $ancien, $recu, '2026-12-17');
+verifier('fusion : vue il y a 31 jours, retirée', isset($rv['x']), false);
+verifier('fusion : vue il y a 30 jours, gardée', isset($rv['y']), true);
+verifier('fusion : sans jour, retirée', isset($rv['z']), false);
+verifier('fusion : le reste inchangé', array_keys($rv), ['y', 'a', 'b', 'c']);
+// Une entrée redéclarée garde ses écrans alias (relecture finale, I-1).
+$ra = usageRailFusionner([], ['cat' => ['label' => 'Catalogue', 'groupe' => 'P', 'ecrans' => ['cat', 'anaprod'], 'alias' => ['anaprod'], 'ordre' => 0]], '2026-12-17');
+verifier('fusion : alias gardés', $ra['cat']['alias'] ?? null, ['anaprod']);
+
+/* --- les personnes d'un écran (relecture finale, M-1) : un acteur vide n'est personne --- */
+verifier('personnes : sans les acteurs vides', function_exists('usagePersonnes') ? usagePersonnes(['' => 4, 'Sam' => 1, '  ' => 2, 'Léa' => 1]) : 'absente', 2);
+verifier('personnes : aucun', function_exists('usagePersonnes') ? usagePersonnes([]) : 'absente', 0);
+
 /* --- les entrées encore déclarées --- */
 verifier('actif : a et c (b vue il y a 16 jours)', array_keys(usageRailActif($r, '2026-12-17')), ['a', 'c']);
 $r['d'] = ['label' => 'D', 'groupe' => 'H', 'ecrans' => ['d'], 'ordre' => -1, 'vu' => '2026-12-11'];
@@ -114,6 +132,14 @@ verifier('rail : écrans nettoyés', $g['formation-videos']['ecrans'] ?? null, [
 verifier('rail : écrans par défaut = l’id', $g['formation-accueil']['ecrans'] ?? null, ['formation-accueil']);
 verifier('rail : ordre reçu', [$g['formation-accueil']['ordre'] ?? null, $g['formation-videos']['ordre'] ?? null], [0, 1]);
 verifier('rail : vu aujourd’hui', $g['formation-accueil']['vu'] ?? null, date('Y-m-d'));
+[$c, $x] = railAppel(['portail' => 'pilotage', 'entrees' => [
+    ['id' => 'catalogue', 'label' => 'Catalogue', 'groupe' => 'Produits', 'ecrans' => ['catalogue', 'anaprod', 'manque'], 'alias' => ['anaprod', 'manque', 'autre', 'ana prod']],
+    ['id' => 'benchmark', 'label' => 'Benchmark', 'groupe' => 'Produits', 'alias' => 'x'],
+]]);
+$gp = $GLOBALS['reglages']['rail:pilotage'] ?? [];
+verifier('rail : alias gardés, parmi les écrans seulement', $gp['catalogue']['alias'] ?? null, ['anaprod', 'manque']);
+verifier('rail : sans alias, une liste vide', $gp['benchmark']['alias'] ?? null, []);
+unset($GLOBALS['reglages']['rail:pilotage']);
 // Un vieil onglet redéclare une liste plus courte : l'entrée neuve reste.
 railAppel(['portail' => 'formation', 'entrees' => [['id' => 'formation-accueil', 'label' => 'Accueil', 'groupe' => 'Quotidien']]]);
 verifier('rail : vieil onglet, entrée neuve gardée', array_keys($GLOBALS['reglages']['rail:formation'] ?? []), ['formation-accueil', 'formation-videos']);
@@ -148,6 +174,7 @@ final class Db {
                 ['ecran' => 'resultatJour', 'jour' => $h, 'n' => 4], ['ecran' => 'marketing-social-cal', 'jour' => $v, 'n' => 1]];
         }
         return [['ecran' => 'formation-accueil', 'acteur' => 'Pierre', 'n' => 4], ['ecran' => 'formation-accueil', 'acteur' => 'Fanny', 'n' => 1],
+            ['ecran' => 'formation-accueil', 'acteur' => '', 'n' => 2],
             ['ecran' => 'resultatJour', 'acteur' => 'Sam', 'n' => 4], ['ecran' => 'marketing-social-cal', 'acteur' => 'Julie', 'n' => 1]];
     }
 }
@@ -171,7 +198,7 @@ verifier('vues sans portail : une ligne d’avant', array_keys($v['sans']['ecran
 verifier('vues formation : ses écrans', $cles($v['f'] ?? []), ['formation-accueil']);
 verifier('vues formation : le portail', $v['f']['portail'] ?? null, 'formation');
 verifier('vues formation : total', $v['f']['total'] ?? null, 5);
-verifier('vues formation : personnes', $v['f']['ecrans'][0]['personnes'] ?? null, 2);
+verifier('vues formation : personnes (sans l’acteur vide)', $v['f']['ecrans'][0]['personnes'] ?? null, 2);
 verifier('vues formation : dernier jour', $v['f']['ecrans'][0]['dernier'] ?? null, date('Y-m-d'));
 verifier('vues formation : acteurs du portail', array_keys($v['f']['acteurs'] ?? []), ['formation-accueil']);
 verifier('vues formation : le rail actif, par ordre', array_keys($v['f']['rail'] ?? []), ['formation-videos', 'formation-accueil']);

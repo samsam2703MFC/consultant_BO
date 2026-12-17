@@ -164,6 +164,52 @@ essai('l’id non déclaré, jamais ouvert : pas de ligne d’onglet', () => {
   egal(ligne(l, 'postes').onglets.map((x) => x.ecran).join(','), 'poste-assistant,poste-acheteur', 'les deux postes seulement');
   egal(ligne(l, 'postes').total, 2, 'total');
 });
+// Les écrans alias d'une entrée (relecture finale, I-1) : anaprod, manque… sous Catalogue. Déclarés avec elle (`ecrans`)
+// et nommés à part (`alias`) : comptés sous l'entrée, jamais « Hors du rail » ; une ligne seulement s'ils sont ouverts.
+const CATALOGUE = { id: 'catalogue', label: 'Catalogue', groupe: 'Produits',
+  ecrans: ['catalogue', 'anaprod', 'manque', 'prixvolume'], alias: ['anaprod', 'manque', 'prixvolume'] };
+essai('un écran alias compté va sous son entrée, pas « Hors du rail »', () => {
+  const l = usageLignes([CATALOGUE], [{ ecran: 'catalogue', total: 4 }, { ecran: 'anaprod', total: 2, personnes: 1, dernier: '2026-12-16' }]);
+  egal(l.filter((x) => x.groupe === 'Hors du rail').length, 0, 'rien hors du rail');
+  egal(ligne(l, 'catalogue').total, 6, 'Catalogue : son écran et anaprod');
+  egal(ligne(l, 'catalogue').dernier, '2026-12-16', 'dernier');
+});
+essai('un alias n’a de ligne que s’il est ouvert ; un alias seul jamais ouvert : pas de ligne', () => {
+  const l = usageLignes([CATALOGUE], [{ ecran: 'catalogue', total: 4 }, { ecran: 'anaprod', total: 2 }]);
+  egal(ligne(l, 'catalogue').onglets.map((x) => x.ecran).join(','), 'catalogue,anaprod', 'catalogue puis anaprod, sans manque ni prixvolume');
+  const l0 = usageLignes([CATALOGUE], [{ ecran: 'catalogue', total: 4 }]);
+  egal(ligne(l0, 'catalogue').onglets.length, 0, 'aucun alias ouvert : pas de lignes dessous');
+});
+essai('une entrée à onglets garde ses onglets à 0, ses alias seulement ouverts (Visites)', () => {
+  const visites = { id: 'suiviTableau', label: 'Visites', groupe: 'Aujourd’hui',
+    ecrans: ['suiviTableau', 'filFranchise', 'suiviMsp', 'suiviTablette'], alias: ['suiviTablette'] };
+  const l = usageLignes([visites], [{ ecran: 'suiviMsp', total: 1 }]);
+  egal(ligne(l, 'suiviTableau').onglets.map((x) => x.ecran).join(','), 'suiviMsp,suiviTableau,filFranchise', 'les trois onglets, pas l’alias');
+  const l2 = usageLignes([visites], [{ ecran: 'suiviTablette', total: 3 }]);
+  egal(ligne(l2, 'suiviTableau').total, 3, 'l’alias compte pour l’entrée');
+  egal(ligne(l2, 'suiviTableau').onglets[0].ecran, 'suiviTablette', 'l’alias ouvert a sa ligne');
+});
+
+// Un acteur vide (relecture finale, M-1) : une ligne comptée sans nom n'est pas une personne.
+essai('un acteur vide ou fait d’espaces ne compte pas comme une personne', () => {
+  const l = usageLignes(RAIL, ECRANS.map((x) => Object.assign({}, x, { personnes: 0 })), 'pilotage',
+    { verifFlux: { '': 4, Sam: 1 }, verifFuites: { '  ': 2 }, diagnostic: { '': 3 } });
+  egal(ligne(l, 'flux').personnes, 1, 'Sam seul');
+  egal(l.find((x) => x.groupe === 'Hors du rail').personnes, 0, 'hors du rail : personne');
+});
+
+// L'export CSV (relecture finale, M-2) : un libellé de bouton ou un nom lu par un tableur ne devient jamais une formule.
+essai('usageCsv : guillemets, point-virgule, CRLF, et les formules neutralisées', () => {
+  egal(typeof M.usageCsv, 'function', 'usageCsv absente de usage-portails.js');
+  const csv = M.usageCsv([['a', 'b"c'], ['=SOMME(A1)', '+1', '-2', '@x', '\tt', '\rr', 'ok=1', ''], []]);
+  egal(csv, '"a";"b""c"\r\n"\'=SOMME(A1)";"\'+1";"\'-2";"\'@x";"\'\tt";"\'\rr";"ok=1";""\r\n', 'le CSV');
+  egal(M.usageCsv([[12, null]]), '"12";""', 'nombres et vides');
+});
+essai('app.js : l’export passe par usageCsv', () => {
+  vrai(/import\s*\{[^}]*usageCsv[^}]*\}\s*from\s*'\.\/usage-portails\.js'/.test(app), 'import de usageCsv');
+  vrai(/const csv = usageCsv\(t\)/.test(app), 'const csv = usageCsv(t)');
+});
+
 essai('app.js : un onglet porte son libellé quand il en a un (la page de l’entrée)', () => {
   vrai(/o\.label\s*\|\|\s*nomEcran\(o\.ecran\)/.test(app), 'o.label || nomEcran(o.ecran)');
 });
