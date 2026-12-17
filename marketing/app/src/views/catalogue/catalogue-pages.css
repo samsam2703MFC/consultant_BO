@@ -8,6 +8,13 @@
 .cat-sheet { position: relative; overflow: hidden; background: #fff; flex: 0 0 auto; }
 .cat-sheet__face { position: absolute; }
 .cat-marks { position: absolute; left: 0; top: 0; pointer-events: none; }
+/* Le numéro de la page (« Toutes les pages, une par une », 17/12/2026) : lisible sur toute page, photo ou aplat. */
+.cat-folio {
+  position: absolute; left: 50%; transform: translateX(-50%); min-width: 2.2em; padding: .25em .55em;
+  border-radius: .45em; background: rgba(255, 255, 255, .88); color: #1c1a17; text-align: center;
+  font-family: 'GothamPrint', system-ui, sans-serif; font-weight: 500; line-height: 1;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
 
 .cat-face {
   position: relative; overflow: hidden; text-align: left; background: var(--s);

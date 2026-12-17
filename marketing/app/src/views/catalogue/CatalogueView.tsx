@@ -1112,6 +1112,28 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
   }
 
   /**
+   * Toutes les pages, une par une (17/12/2026, maquette `panel/docs/maquettes/catalogue-export-pages`) : la page
+   * d'impression publique, par un lien signé de cette version — `pdf` : format fini, numérotées ; `jpg` : un ZIP
+   * d'images à 300 dpi.
+   */
+  async function pagesUneParUne(kind: 'pdf' | 'jpg') {
+    setPrintError(null)
+    const win = window.open('', '_blank')
+    if (!win) {
+      setPrintError('Le navigateur a bloqué la fenêtre : autorisez les fenêtres pour ce site, puis recommencez.')
+      return
+    }
+    win.document.write('<p style="font-family:system-ui;padding:24px">Préparation des pages…</p>')
+    try {
+      const link = await api.createCataloguePrintLink(cat.id, lang, versionShop)
+      win.location.href = `${link.url}&mode=${kind === 'pdf' ? 'pages' : 'jpg'}`
+    } catch (cause) {
+      win.close()
+      setPrintError(message(cause))
+    }
+  }
+
+  /**
    * Un leaflet ou un dépliant (21/11/2026) : chaque version composée par l'API, mise au format de la brochure, recto puis
    * verso. Le PDF de l'imprimeur ne prend que les versions sans point bloquant ; l'épreuve les prend toutes, marquées.
    */
@@ -1388,6 +1410,7 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
     onBrandPage: openBrandPage,
     onCommonBrandPages: () => onCharter(1, cat, 'common'),
     print: (mode, all) => void print(mode, all),
+    pages: (kind) => void pagesUneParUne(kind),
     openDetail: (index) => {
       setSelected(index)
       setDetailState(true)

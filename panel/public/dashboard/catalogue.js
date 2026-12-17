@@ -511,7 +511,8 @@
   /**
    * Un PDF : la page d'impression du Marketing (lien signé de 48 h), dans une ou deux langues. `suite` s'ajoute à
    * l'adresse : `&mode=printer` (PDF imprimeur : fond perdu, traits de coupe), `&mode=livret` (sur mon imprimante,
-   * livret A4), `&mode=proof` (PDF léger à partager), `&affiche=A4&l=…` (l'affiche du magasin).
+   * livret A4), `&mode=proof` (PDF léger à partager), `&mode=pages` (toutes les pages, une par une, numérotées), `&mode=jpg`
+   * (les mêmes en images JPG, un ZIP), `&affiche=A4&l=…` (l'affiche du magasin).
    */
   function telecharger(S, langs, suite, quoi) {
     // Les fenêtres s'ouvrent pendant le clic (sinon le navigateur les bloque), puis reçoivent l'adresse signée.
@@ -524,7 +525,8 @@
       const w = fenetres[i];
       if (w) { w.location.href = url + (suite || ''); } else { window.open(url + (suite || ''), '_blank'); }
     }))).then(() => {
-      S.msg = { type: 'ok', titre: (quoi || 'Le PDF') + ' s’ouvre dans un nouvel onglet' + (langs.length > 1 ? ' (un par langue)' : '') + ' : choisissez « Enregistrer au format PDF ». Le lien vaut 48 heures.' };
+      S.msg = { type: 'ok', titre: (quoi || 'Le PDF') + ' s’ouvre dans un nouvel onglet' + (langs.length > 1 ? ' (un par langue)' : '')
+        + (/mode=jpg/.test(suite || '') ? ' : le ZIP se télécharge tout seul une fois les pages composées.' : ' : choisissez « Enregistrer au format PDF ».') + ' Le lien vaut 48 heures.' };
       if (c.owner !== 'marque' && c.status === 'brouillon') {
         return appel('PUT', '/' + c.id + qs(S), { status: 'pret' }).then(k => { adopter(S, k.data); S.liste = null; }).catch(() => {});
       }
@@ -725,6 +727,8 @@
     else if (a === 'pdf') {
       const langs = S.imp.langue === 'fr+nl' ? ['fr', 'nl'] : [S.imp.langue || S.lang];
       if (v === 'leger') { telecharger(S, [S.lang], '&mode=proof', 'Le PDF à partager'); }
+      else if (v === 'pages') { telecharger(S, langs, '&mode=pages', 'Le PDF page par page'); }
+      else if (v === 'jpg') { telecharger(S, langs, '&mode=jpg', 'Les images JPG'); }
       else if (v === 'affiche') {
         if (!S.lien) { return; }
         telecharger(S, [S.lang], '&affiche=' + S.affiche.taille + '&l=' + encodeURIComponent(S.lien.token) + (S.affiche.titre.trim() ? '&titre=' + encodeURIComponent(S.affiche.titre.trim()) : ''), 'L’affiche');
@@ -1905,11 +1909,26 @@
       + '<dt>Prix</dt><dd>ceux du webshop de ma boutique, lus maintenant</dd></dl>'
       + (ouverts.length ? '<div class="cm-msg warn">' + ouverts.length + ' point' + (ouverts.length > 1 ? 's' : '') + ' resté' + (ouverts.length > 1 ? 's' : '') + ' ouvert' + (ouverts.length > 1 ? 's' : '') + ' : ' + Array.from(new Set(ouverts.map(it => it.title.toLowerCase()))).slice(0, 3).map(esc).join(' · ') + '. <button class="cm-lien" data-cm="etape" data-v="4">Revenir à la validation</button></div>' : '')
       + '<button class="cm-btn pri cm-large" data-cm="pdf" data-v="imprimeur"' + (S.occupe || blancs ? ' disabled' : '') + '>' + (livret ? 'Télécharger le livret à imprimer' : 'Télécharger le PDF imprimeur') + '</button>'
+      + rendrePagesUneParUne(S, c)
       + '<div class="cm-lig cm-marq"><span>Quand c’est imprimé :</span><button class="cm-btn" data-cm="imprime"' + (S.occupe ? ' disabled' : '') + '>Marquer imprimé · ' + esc(S.imp.qte || '0') + ' ex.</button></div>'
       + (imp ? '<div class="cm-cpt">Déjà noté : imprimé · ' + imp.quantity + ' ex.' + (imp.printedAt ? ' le ' + esc(date(imp.printedAt)) : '') + '</div>' : '')
       + '</aside></div>';
     h += rendreDiffuser(S, doc);
     return h;
+  }
+  /**
+   * Toutes les pages, une par une (17/12/2026, Sam : « un bouton où il exporte … toutes les pages, une page une
+   * (numérotées), en PDF et en JPG », « Coder avec les recos » ; maquette `docs/maquettes/catalogue-export-pages`) : la
+   * page d'impression du Marketing, format fini, chaque page numérotée (sauf la couverture) — `&mode=pages` (PDF) ou
+   * `&mode=jpg` (un ZIP d'images à 300 dpi, page-01.jpg …). FR + NL : un fichier par langue, comme le PDF.
+   */
+  function rendrePagesUneParUne(S, c) {
+    const n = +c.pageCount || 0, dern = String(n).padStart(2, '0');
+    return '<div class="cm-pages"><div class="t">Toutes les pages, une par une</div>'
+      + '<div class="s">' + esc(n + ' pages ' + c.format + ', format fini, numérotées 1 à ' + n) + '</div>'
+      + '<div class="cm-lig b"><button class="cm-btn" data-cm="pdf" data-v="pages"' + (S.occupe ? ' disabled' : '') + '>PDF · ' + n + ' pages</button>'
+      + '<button class="cm-btn" data-cm="pdf" data-v="jpg"' + (S.occupe ? ' disabled' : '') + '>Images JPG · ' + n + ' fichiers</button></div>'
+      + '<div class="s">' + esc('JPG : un fichier ZIP, page-01.jpg à page-' + dern + '.jpg') + '</div></div>';
   }
   /* --- Le bon de commande (25/11/2026, maquette F, client : « conditions par magasin – contenu exact de ce qu'il y a dans
    * le catalogue », puis « cadre vide à remplir, délai boutique sous chaque catégorie ») : une feuille A4 composée par le

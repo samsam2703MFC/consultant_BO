@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import * as api from '../lib/api/module'
 import type { CatalogueDocument, CatalogueLang } from '../lib/api/module'
 import { printWhenReady } from '../lib/print'
+import { fitDescriptions } from '../views/catalogue/descFit'
+import { ROOTS } from '../lib/api/module'
 import { qrPath } from '../lib/qr'
 import { CataloguePage, CatalogueSheet, FORMAT_MM, catalogueCss, sheetSize } from '../views/catalogue/CataloguePages'
 import type { CatalogueSheetMode } from '../views/catalogue/CataloguePages'
@@ -21,6 +23,9 @@ import type { OrderForm } from '../lib/api/module'
  *  - `?t=…&bon=fr|nl|fr,nl` : le BON DE COMMANDE de la même version (feuille A4 ; FR + NL : un bon par langue, à la
  *    suite) ; `&mode=printer` : avec les traits de coupe, pour l'imprimeur ; `&desc=0` : sans la description du webshop
  *    sous chaque produit (v1.32).
+ *  - `?t=…&mode=pages` (17/12/2026, « Toutes les pages, une par une ») : le format fini, une page par feuille, chaque
+ *    page numérotée en bas (sauf la couverture) ; `&mode=jpg` : les mêmes pages en images JPG à 300 dpi, dans un ZIP
+ *    (page-01.jpg …), composées dans le navigateur ; les photos passent par `…/catalogue-prints/{t}/images`.
  *  - `?l=…` : le CATALOGUE EN LIGNE, par son lien permanent (QR, affiche) : à feuilleter, lecture seule, toujours la
  *    dernière version ; FR | NL.
  */
@@ -121,7 +126,7 @@ function PrintPage() {
   const token = params.get('t') ?? ''
   const link = params.get('l') ?? ''
   const poster = params.get('affiche')
-  const mode = (params.get('mode') ?? 'proof') as CatalogueSheetMode | 'livret'
+  const mode = (params.get('mode') ?? 'proof') as CatalogueSheetMode | 'livret' | 'pages' | 'jpg'
   const [lang, setLang] = useState<CatalogueLang>(params.get('lang') === 'nl' ? 'nl' : 'fr')
   const [doc, setDoc] = useState<CatalogueDocument | null>(null)
   const [error, setError] = useState<string | null>(token || link ? null : 'Lien du catalogue incomplet.')
@@ -140,8 +145,8 @@ function PrintPage() {
   }, [token, link, lang, online])
 
   useEffect(() => {
-    if (doc && !online && params.get('imprimer') !== '0') printWhenReady(window)
-  }, [doc, online])
+    if (doc && !online && mode !== 'jpg' && params.get('imprimer') !== '0') printWhenReady(window)
+  }, [doc, online, mode])
 
   if (error) return <p className="cat-print__msg">{error}</p>
   if (!doc) return <p className="cat-print__msg">Composition du catalogue…</p>
@@ -149,6 +154,8 @@ function PrintPage() {
   if (online) return <OnlineCatalogue doc={doc} lang={lang} onLang={setLang} />
   if (poster === 'A4' || poster === 'A3') return <Poster doc={doc} size={poster} link={link} />
   if (mode === 'livret' && doc.catalogue.format === 'A5') return <Booklet doc={doc} />
+  if (mode === 'jpg') return <JpgPages doc={doc} token={token} />
+  const pages = mode === 'pages'
 
   const sheetMode: CatalogueSheetMode = mode === 'printer' ? 'printer' : 'proof'
   const size = sheetSize(doc.catalogue.format, sheetMode)
@@ -157,14 +164,162 @@ function PrintPage() {
       <style>{`${catalogueCss()}\n@page{size:${size.w}mm ${size.h}mm;margin:0}.cat-sheet{break-after:page}.cat-sheet:last-child{break-after:auto}\n${BASE_CSS}`}</style>
       <div className="cat-print__bar">
         <span>
-          {doc.catalogue.title} · {doc.catalogue.format} · {doc.version.lang.toUpperCase()} · {sheetMode === 'printer' ? 'PDF imprimeur (fond perdu 3 mm, traits de coupe)' : 'PDF'}
+          {doc.catalogue.title} · {doc.catalogue.format} · {doc.version.lang.toUpperCase()} ·{' '}
+          {sheetMode === 'printer' ? 'PDF imprimeur (fond perdu 3 mm, traits de coupe)' : pages ? `${doc.pages.length} pages, une par une, numérotées` : 'PDF'}
         </span>
         <button type="button" onClick={() => window.print()}>
           Imprimer · Enregistrer en PDF
         </button>
       </div>
       {doc.pages.map((_, index) => (
-        <CatalogueSheet key={index} doc={doc} index={index} mode={sheetMode} />
+        <CatalogueSheet key={index} doc={doc} index={index} mode={sheetMode} folio={pages ? folioOf(index) : null} />
+      ))}
+    </>
+  )
+}
+
+/** Le numéro d'une page (« une par une ») : la couverture n'en a pas. */
+const folioOf = (index: number): number | null => (index === 0 ? null : index + 1)
+
+interface HtmlToImage {
+  toJpeg: (node: HTMLElement, o: Record<string, unknown>) => Promise<string>
+}
+interface ZipLib {
+  file: (name: string, data: string, o: { base64: boolean }) => void
+  generateAsync: (o: { type: 'blob' }) => Promise<Blob>
+}
+
+/** Une bibliothèque servie avec le module Social (la même que le Studio et le kit multi-format). */
+function bibliotheque<T>(fichier: string, global: string): Promise<T> {
+  const deja = (window as unknown as Record<string, unknown>)[global]
+  if (deja) return Promise.resolve(deja as T)
+  return new Promise<T>((ok, ko) => {
+    const sc = document.createElement('script')
+    sc.src = `${ROOTS.social}vendor/${fichier}`
+    sc.onload = () => {
+      const lib = (window as unknown as Record<string, unknown>)[global]
+      if (lib) ok(lib as T)
+      else ko(new Error(`${fichier} introuvable`))
+    }
+    sc.onerror = () => ko(new Error(`${fichier} introuvable`))
+    document.head.appendChild(sc)
+  })
+}
+
+/** Une image d'une autre adresse : relayée par le Marketing, pour que le navigateur puisse la dessiner dans le JPG. */
+function relayee(token: string, src: string): string {
+  const url = new URL(src, window.location.href)
+  if (url.origin === window.location.origin && !url.pathname.includes('/media-files/')) return src
+  return `${ROOTS.api.replace(/\/marketing$/, '')}/public/marketing/catalogue-prints/${encodeURIComponent(token)}/images?u=${encodeURIComponent(url.href)}`
+}
+
+/** html-to-image ne recopie pas ::first-letter : la lettrine devient un vrai élément, avec le style que la page lui
+ *  donne, pour que l'image la garde. */
+function lettrines(racine: Document) {
+  const props = ['float', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'font-family', 'font-size',
+    'font-weight', 'line-height', 'text-transform', 'color']
+  racine.querySelectorAll<HTMLElement>('.cat-sheet p').forEach((p) => {
+    const st = getComputedStyle(p, '::first-letter')
+    if (st.float !== 'left' && st.float !== 'right') return
+    const texte = p.firstChild
+    if (!(texte instanceof Text)) return
+    const m = /^(\s*)(\S)/u.exec(texte.data)
+    if (!m) return
+    const span = racine.createElement('span')
+    for (const k of props) span.style.setProperty(k, st.getPropertyValue(k))
+    span.textContent = m[2]
+    texte.data = texte.data.slice(m[0].length)
+    p.insertBefore(span, texte)
+  })
+}
+
+function telechargerBlob(blob: Blob, nom: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = nom
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+
+/**
+ * Les pages en images JPG (17/12/2026, maquette `panel/docs/maquettes/catalogue-export-pages`) : le format fini, à
+ * 300 dpi (A5 : 1748 × 2480 px), chaque page numérotée sauf la couverture, dans un ZIP (page-01.jpg …). Les photos
+ * d'une autre adresse passent par le relais du lien signé ; une photo qui ne vient pas est dite, jamais cachée.
+ */
+function JpgPages({ doc, token }: { doc: CatalogueDocument; token: string }) {
+  const [etat, setEtat] = useState<{ fait: number; zip: Blob | null; erreur: string | null; manquantes: number }>({ fait: 0, zip: null, erreur: null, manquantes: 0 })
+  const n = doc.pages.length
+  const base = `${doc.catalogue.title}${doc.version.shop ? ` - ${doc.version.shop.name}` : ''} - ${doc.catalogue.format} - ${doc.version.lang.toUpperCase()}`
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    // Sans accents : un navigateur qui ne sait pas écrire le nom l'appelle « download » (vu au banc).
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '')
+  const nom = `${base} - pages JPG.zip`
+  useEffect(() => {
+    let fini = false
+    const charge = (img: HTMLImageElement) =>
+      img.complete && img.naturalWidth > 0
+        ? Promise.resolve(true)
+        : new Promise<boolean>((ok) => {
+            img.addEventListener('load', () => ok(true), { once: true })
+            img.addEventListener('error', () => ok(false), { once: true })
+          })
+    void (async () => {
+      try {
+        const [lib, Zip] = await Promise.all([bibliotheque<HtmlToImage>('html-to-image.js', 'htmlToImage'), bibliotheque<new () => ZipLib>('jszip.min.js', 'JSZip')])
+        const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('.cat-sheet img'))
+        imgs.forEach((img) => {
+          const src = img.getAttribute('src')
+          if (src && !src.startsWith('data:')) {
+            img.crossOrigin = 'anonymous'
+            img.src = relayee(token, src)
+          }
+        })
+        await document.fonts.ready
+        const ok = await Promise.all(imgs.map(charge))
+        fitDescriptions(document)
+        lettrines(document)
+        const zip = new Zip()
+        const feuilles = Array.from(document.querySelectorAll<HTMLElement>('.cat-sheet'))
+        const ratio = 300 / 96
+        for (let i = 0; i < feuilles.length && !fini; i++) {
+          const data = await lib.toJpeg(feuilles[i], { quality: 0.92, pixelRatio: ratio, backgroundColor: '#ffffff', cacheBust: false, includeQueryParams: true })
+          zip.file(`page-${String(i + 1).padStart(2, '0')}.jpg`, data.slice(data.indexOf(',') + 1), { base64: true })
+          setEtat((e) => ({ ...e, fait: i + 1 }))
+        }
+        if (fini) return
+        const blob = await zip.generateAsync({ type: 'blob' })
+        setEtat((e) => ({ ...e, zip: blob, manquantes: ok.filter((v) => !v).length }))
+        telechargerBlob(blob, nom)
+      } catch (cause) {
+        setEtat((e) => ({ ...e, erreur: cause instanceof Error ? cause.message : String(cause) }))
+      }
+    })()
+    return () => {
+      fini = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <>
+      <style>{`${catalogueCss()}\n${BASE_CSS}`}</style>
+      <div className="cat-print__bar">
+        <span>
+          {etat.erreur
+            ? `Les images n’ont pas pu être composées : ${etat.erreur}`
+            : etat.zip
+              ? `${n} images JPG prêtes · ${nom}${etat.manquantes ? ` · ${etat.manquantes} photo(s) n’ont pas pu être lues` : ''}`
+              : `Composition des images JPG… ${etat.fait} / ${n}`}
+        </span>
+        {etat.zip ? (
+          <button type="button" onClick={() => etat.zip && telechargerBlob(etat.zip, nom)}>
+            Télécharger le ZIP
+          </button>
+        ) : null}
+      </div>
+      {doc.pages.map((_, index) => (
+        <CatalogueSheet key={index} doc={doc} index={index} mode="proof" folio={folioOf(index)} />
       ))}
     </>
   )

@@ -162,6 +162,7 @@ return static function (Router $router): void {
     $router->post('/api/v1/marketing/catalogues/{id}/previews',  [$catalogues, 'preview']);
     $router->delete('/api/v1/marketing/catalogues/{id}',         [$catalogues, 'destroy']);
     $router->get('/api/v1/marketing/catalogues/{id}/document',   [$catalogues, 'document']);
+    $router->post('/api/v1/marketing/catalogues/{id}/print-links', [$catalogues, 'printLink']);
     // Le bon de commande (25/11/2026) : celui d'une version, et les conditions des boutiques (lecture seule).
     $router->get('/api/v1/marketing/catalogues/{id}/order-form', [$catalogues, 'orderForm']);
     $router->get('/api/v1/marketing/catalogue-order-conditions', [$catalogues, 'orderConditions']);
@@ -226,6 +227,8 @@ return static function (Router $router): void {
     // La page d'impression d'un catalogue, par son lien signé (48 h) : lecture seule.
     $router->get('/api/v1/public/marketing/catalogue-prints/{token}', [$shopCatalogues, 'printDocument'], true);
     $router->get('/api/v1/public/marketing/catalogue-prints/{token}/order-form', [$shopCatalogues, 'printOrderForm'], true);
+    // Une photo du catalogue d'un lien d'impression, relayée pour les images JPG des pages (17/12/2026).
+    $router->get('/api/v1/public/marketing/catalogue-prints/{token}/images', [$shopCatalogues, 'printImage'], true);
     // Le catalogue en ligne, par son lien PERMANENT (QR, affiche ; révocable) : lecture seule, dernière version.
     $router->get('/api/v1/public/marketing/catalogue-links/{token}',  [$shopCatalogues, 'linkDocument'], true);
 
