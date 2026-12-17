@@ -59,7 +59,7 @@ export interface Saisie {
   link: string
   /** La photo : null = la photo détourée du webshop (sinon celle avec son fond), puis l'illustration du catalogue. */
   pmode: 'mine' | 'illus' | 'webshop' | null
-  pv: 'fb' | 'ig' | 'story'
+  pv: 'fb' | 'story'
   tel: boolean
   format: Format
   rec: string
@@ -124,7 +124,8 @@ export function pourModele(t: Modele, e: EtatFranchise): Partial<Saisie> {
     adj: {},
     link: t.link ? 'modele' : 'aucun',
     fb: !!(t.fb && r.fb && e.shop.fb === 'connected'),
-    ig: !!(t.ig && r.ig && e.shop.igs === 'connected'),
+    // Instagram est retiré de l'espace boutique (17/12/2026) : le post de la boutique part sur sa Page seule.
+    ig: false,
   }
 }
 
@@ -144,7 +145,7 @@ export function initiale(e: EtatFranchise): Saisie {
     free: '',
     photo: null,
     fb: true,
-    ig: true,
+    ig: false,
     date: slot.date,
     time: slot.time,
     lang: langues(e)[0],

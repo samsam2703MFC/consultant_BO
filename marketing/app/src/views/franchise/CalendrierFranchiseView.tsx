@@ -188,7 +188,7 @@ function periode(vue: Vue, curseur: string, today: string, jours: number): [stri
 
 /**
  * « Mes réseaux » de l'espace franchisé — Calendrier.dc.html, réécrit dans le Marketing : le calendrier de la
- * boutique (ses posts, ceux du réseau, et les publications de sa Page et de l'Instagram lues en direct chez Meta),
+ * boutique (ses posts, ceux du réseau, et les publications de sa Page lues en direct chez Meta ; pas d'Instagram depuis le 17/12/2026),
  * en mois, semaine ou liste ; « Ma semaine », les reposts proposés par le réseau, la fiche d'une publication
  * (chiffres, boost, annulation) ; et deux onglets lus chez Meta : « Vues et abonnés » et « Suivi de ma boutique ».
  * (L'ancienne page « Mes promotions » mène à la vue Liste : `?vue=liste`.)
@@ -293,7 +293,7 @@ function Calendrier({ etat, props }: { etat: EtatFranchise; props: CalendrierFra
     }
   }, [vue, curseur, jours, selId, horsCal])
 
-  // Les publications de la Page (et de l'Instagram) sur la période, lues en direct chez Meta.
+  // Les publications de la Page sur la période, lues en direct chez Meta.
   const lireMeta = useCallback(
     (force: boolean) => {
       const key = `${du}_${au}`
@@ -607,10 +607,10 @@ function Calendrier({ etat, props }: { etat: EtatFranchise; props: CalendrierFra
 
   const eyebrow =
     vue === 'analyse'
-      ? `Vues et abonnés · L’Atelier By ${st.shop.name} · ce que vos clients voient de vous sur Facebook et Instagram`
+      ? `Vues et abonnés · L’Atelier By ${st.shop.name} · ce que vos clients voient de vous sur Facebook`
       : vue === 'suivi'
         ? `Suivi · L’Atelier By ${st.shop.name} · vos abonnés, vos publications et les publicités du réseau`
-        : `Calendrier Meta · L’Atelier By ${st.shop.name} · Facebook et Instagram`
+        : `Calendrier Meta · L’Atelier By ${st.shop.name} · Facebook`
 
   return (
     <div className="social-native fcal">
@@ -723,7 +723,6 @@ function Calendrier({ etat, props }: { etat: EtatFranchise; props: CalendrierFra
                     <div className="fcal__repost-texte">
                       <span className="muted fcal__petit">
                         {dt(x.publieLe)} · {x.type} · {x.mode === 'copie' ? 'copié sur votre Page' : 'partagé sur votre Page'}
-                        {x.instagram ? ' et votre Instagram' : ''}
                       </span>
                       <span className="fcal__pre">{txt.length > 400 ? `${txt.slice(0, 400).trim()}…` : txt}</span>
                       {x.texteBoutique ? <span className="fcal__petit">Ajouté pour votre boutique : {x.texteBoutique}</span> : null}
@@ -798,7 +797,7 @@ function Calendrier({ etat, props }: { etat: EtatFranchise; props: CalendrierFra
               <button
                 type="button"
                 className="btn btn--sm"
-                title="Relit chez Meta les publications et la programmation de votre Page (et de l’Instagram) pour la période affichée."
+                title="Relit chez Meta les publications et la programmation de votre Page pour la période affichée."
                 onClick={() => lireMeta(true)}
               >
                 {mpLoading ? 'Lecture…' : 'Relire chez Meta'}
@@ -926,7 +925,7 @@ function Calendrier({ etat, props }: { etat: EtatFranchise; props: CalendrierFra
                 </div>
               ) : null}
               <span className="muted fcal__petit" title="Y compris celles faites hors de cet espace (Meta Business Suite, application) et ce qui y est programmé. Rien n’est copié.">
-                Les publications de votre Page (et de l’Instagram) sont lues en direct chez Meta pour la période affichée.
+                Les publications de votre Page sont lues en direct chez Meta pour la période affichée.
               </span>
             </section>
 
@@ -958,7 +957,6 @@ function Calendrier({ etat, props }: { etat: EtatFranchise; props: CalendrierFra
                   ['#8D1D2C', 'Mes posts'],
                   ['#B8B2A8', 'Posts du réseau'],
                   ['#1877F2', 'Ma Page (lu chez Meta)'],
-                  ['#C13584', 'Instagram (lu chez Meta)'],
                 ].map(([c, n]) => (
                   <span key={n}>
                     <span className="fcal__point" style={{ background: c }} />

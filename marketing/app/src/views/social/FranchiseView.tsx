@@ -328,7 +328,6 @@ export default function FranchiseView() {
     setErr('')
   }
   const num = (k: string) => (typeof r[k] === 'number' ? (r[k] as number) : Number(r[k] ?? 0))
-  const igUnique = !!serveur.instagramUnique
 
   // Chiffres en tête
   const pending = etat.posts.filter((p) => p.origin === 'franchise' && p.status === 'À valider')
@@ -677,7 +676,7 @@ export default function FranchiseView() {
           </div>
           <div className="franchise__bloc">
             <span className="franchise__libelle">Avis Google rouges d’une boutique (plainte, hygiène, santé) traités par</span>
-            {/* Les commentaires Facebook et Instagram sont à la boutique. */}
+            {/* Les commentaires de sa Page sont à la boutique. */}
             <div className="seg" role="group" aria-label="Avis Google rouges">
               {(
                 [
@@ -724,21 +723,18 @@ export default function FranchiseView() {
             {(
               [
                 ['fb', 'Facebook autorisé'],
-                ['ig', igUnique ? 'Instagram : réservé au franchiseur (compte unique du réseau) — le franchisé n’en a qu’une vue' : 'Instagram autorisé'],
                 ['voirReseau', 'Voir les posts du réseau'],
                 ['voirCampagnes', 'Voir les opérations'],
                 ['voirPublicites', 'Voir les publicités Meta qui passent autour de sa boutique (celles du réseau et les siennes)'],
                 ['voirBudgetPub', 'Voir le budget et la dépense de ces publicités'],
                 ['proposerBoost', 'Proposer au réseau de booster une de ses publications (la marque décide et paie)'],
-                ['voirMessages', 'Voir les messages privés Instagram qui citent sa boutique (confiés automatiquement) et ceux de son propre Instagram'],
-                ['repondreMessages', 'Répondre à ces messages depuis son espace (au nom du compte Instagram de la conversation)'],
                 ['voirCommentaires', 'Voir les commentaires de sa Page (et ceux du réseau qui citent sa boutique), classés vert / orange / rouge, et les marquer traités'],
                 ['voirAvisGoogle', 'Voir ses avis Google : note, cible, avis 5★ à obtenir, avis classés vert / orange / rouge à marquer traités'],
                 ['repondreCommentaires', 'Répondre lui-même aux commentaires de sa Page depuis l’espace (la réponse part au nom de sa Page)'],
                 ['voirClassement', 'Voir son rang dans le réseau (« Ma semaine » : régularité, réactivité, avis gagnés)'],
                 ['voirResultats', 'Voir les résultats de sa boutique'],
                 ['voirSuivi', 'Voir le suivi de sa boutique (abonnés, budget)'],
-                ['voirAnalyse', 'Voir les vues et les abonnés de sa Page et de son Instagram (graphiques, sans le budget)'],
+                ['voirAnalyse', 'Voir les vues et les abonnés de sa Page (graphiques, sans le budget)'],
                 ['story', 'Publier en story (story seule, ou post + story : 9:16, 24 h)'],
                 [
                   'persoVisuel',
@@ -752,6 +748,9 @@ export default function FranchiseView() {
               </label>
             ))}
           </div>
+          <span className="muted franchise__aide">
+            Les boutiques publient sur leur Page Facebook. Instagram et ses messages privés restent au siège (17/12/2026) : ils ne sont plus dans l’espace boutique.
+          </span>
           <label className="franchise__champ">
             Message d’accueil des boutiques
             <textarea rows={3} value={String(r.message ?? '')} onChange={(ev) => R('message', ev.target.value)} />
@@ -882,13 +881,13 @@ function EditeurTrooper({
           </label>
           <label className="franchise__case">
             <input type="checkbox" checked={!!e.ig} onChange={() => E({ ig: !e.ig })} />
-            Instagram
+            Instagram (posts du siège seulement)
           </label>
         </div>
         <span className="muted franchise__aide">{valNote}</span>
         <span className="muted franchise__aide">
           Trooper, le community manager du réseau, ouvre « Créer un post » de la boutique : il propose les posts de la semaine (gammes en vente,
-          promotions et opérations du réseau, chiffres de sa caisse, liens Instagram ou Facebook qu’elle lui partage), le visuel et les textes. La
+          promotions et opérations du réseau, chiffres de sa caisse, liens Facebook qu’elle lui partage), le visuel et les textes. La
           boutique choisit et peut tout changer. Ses posts suivent les règles du réseau, comme ceux des autres modèles. Fermé, la boutique ne voit
           que les modèles.
         </span>
@@ -1059,7 +1058,7 @@ function Editeur({
           </label>
           <label className="franchise__case">
             <input type="checkbox" checked={!!e.ig} onChange={() => E({ ig: !e.ig })} />
-            Instagram
+            Instagram (posts du siège seulement)
           </label>
         </div>
         <span className="muted franchise__aide">{valNote}</span>

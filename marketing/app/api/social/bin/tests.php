@@ -172,6 +172,9 @@ Meta::$transport = static function (string $m, string $url, array $p) use (&$app
     }
     if ($m === 'GET' && $path === '222/feed') { return [400, ['error' => ['code' => 10, 'message' => 'Permission manquante : pages_read_engagement']]]; }
     if ($m === 'POST' && $path === '17841/media') { return [200, ['id' => 'c' . $id()]]; }
+    // L'Instagram de Halle relié pour les posts du siège (17/12/2026) : ses conteneurs et sa publication.
+    if ($m === 'POST' && $path === '1784100004/media') { return [200, ['id' => 'c' . $id()]]; }
+    if ($m === 'POST' && $path === '1784100004/media_publish') { return [200, ['id' => 'ig' . $id()]]; }
     if ($path === '17841/media_publish') {
         if ($igPanne > 0 && ++$igPub === $igPanne) { return [400, ['error' => ['code' => 9007, 'message' => 'Media ID is not available']]]; }
         return [200, ['id' => 'ig' . $id()]];
@@ -1344,8 +1347,8 @@ check('relues : un post par jour, le modèle à texte libre écarté ; la remise
     && $abPr[1]['modele'] === 'fp-produit' && $abPr[2]['modele'] === 'fp-produit' && $abPr[2]['offre'] === null && $abPr[0]['erreurs'] === [] && !str_contains(json_encode($abPr), 'texte libre à -70'), json_encode(array_map(static fn ($p) => array_diff_key($p, ['image' => 1]), $abPr)));
 $abImg = (string) base64_decode(substr((string) ($abPr[0]['image'] ?? ''), strlen('data:image/jpeg;base64,')));
 $abDim = $abImg !== '' ? (array) @getimagesizefromstring($abImg) : [];
-check('chaque proposition a son aperçu dessiné par le serveur (4:5, JPEG réduit à 540 × 675 px), ses canaux, le texte du modèle', str_starts_with((string) $abPr[0]['image'], 'data:image/jpeg;base64,')
-    && ($abDim[0] ?? 0) === 540 && ($abDim[1] ?? 0) === 675 && $abPr[0]['canaux'] === ['fb' => true, 'ig' => true] && str_contains($abPr[0]['texte'], 'Krokante brioche') && $abPr[0]['modeleNom'] === 'Produit du jour'
+check('chaque proposition a son aperçu dessiné par le serveur (4:5, JPEG réduit à 540 × 675 px), ses canaux (sa Page seulement), le texte du modèle', str_starts_with((string) $abPr[0]['image'], 'data:image/jpeg;base64,')
+    && ($abDim[0] ?? 0) === 540 && ($abDim[1] ?? 0) === 675 && $abPr[0]['canaux'] === ['fb' => true, 'ig' => false] && str_contains($abPr[0]['texte'], 'Krokante brioche') && $abPr[0]['modeleNom'] === 'Produit du jour'
     && count($abP['semaines']) >= 2 && $abP['phrase'] === 'Voilà trois posts.', json_encode([$abDim, $abPr[0]['canaux'] ?? null, $abPr[0]['texte'] ?? null, $abP['semaines'] ?? null]));
 $abRep = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
 [$code, $x] = $fr('POST', '/integration/franchise/propositions', ['shop' => '4', 'genre' => 'proposer', 'jours' => [$abA]]);
@@ -1422,7 +1425,7 @@ sfReglesPut(array_merge(sfRegles(), ['quotaSemaine' => 9]));
 [$code, $afCal] = $fr('GET', '/integration/franchise/calendrier', [], ['shop' => '4']);
 $afLangs = $afCal['affiches']['langues'] ?? [];
 check('le calendrier dit si « En faire un post » est ouvert : « Avec Trooper » ouvert, les langues de la Page, les canaux', $code === 200 && ($afCal['affiches']['ouvert'] ?? null) === true
-    && $afLangs !== [] && ($afCal['affiches']['canaux'] ?? null) === ['fb' => true, 'ig' => true], json_encode($afCal['affiches'] ?? null));
+    && $afLangs !== [] && ($afCal['affiches']['canaux'] ?? null) === ['fb' => true, 'ig' => false], json_encode($afCal['affiches'] ?? null));
 $afImg = static function (int $l, int $h, string $type = 'png'): string {
     $g = imagecreatetruecolor($l, $h); imagefill($g, 0, 0, imagecolorallocate($g, 245, 239, 228));
     ob_start(); $type === 'png' ? imagepng($g) : imagejpeg($g, null, 85); $o = (string) ob_get_clean(); imagedestroy($g);
@@ -1778,9 +1781,9 @@ sfSessionOuvrir(['4'], 'Test calendrier', 'code');
 $per = ['du' => date('Y-m-d', strtotime('-7 days')), 'au' => date('Y-m-d', strtotime('+7 days'))];
 [$code, $fc] = $fr('GET', '/franchise/calendrier', [], $per);
 $fcp = array_column($fc['posts'] ?? [], null, 'id');
-check('franchisé : les publications de SA Page et de son Instagram, lues en direct (programmées comprises)', $code === 200 && isset($fcp['mfb-111_9001'], $fcp['mfb-111_9002'], $fcp['mig-m2'])
+check('franchisé : les publications de SA Page, lues en direct (programmées comprises), sans Instagram', $code === 200 && isset($fcp['mfb-111_9001'], $fcp['mfb-111_9002']) && !isset($fcp['mig-m2'])
     && ($fcp['mfb-111_9002']['status'] ?? '') === 'Programmé' && ($fcp['mfb-111_9001']['stats']['reactions'] ?? null) === 12, json_encode(array_keys($fcp)));
-check('franchisé : rien des autres boutiques (ni leurs publications, ni leurs comptes, ni les tokens)', !isset($fcp['mfb-222_7001']) && array_column($fc['comptes'], 'key') === ['fb:111', 'ig:17841']
+check('franchisé : rien des autres boutiques (ni leurs publications, ni leurs comptes, ni les tokens)', !isset($fcp['mfb-222_7001']) && array_column($fc['comptes'], 'key') === ['fb:111']
     && !str_contains(json_encode($fc), 'PT111') && !str_contains(json_encode($fc), 'Wavre'), json_encode($fc['comptes']));
 check('franchisé : les champs utiles seulement (ni boutiques, ni marque)', !array_key_exists('shops', $fcp['mfb-111_9001']) && !array_key_exists('marque', $fcp['mfb-111_9001']) && $fcp['mfb-111_9001']['permalink'] === 'https://facebook.com/111/posts/9001');
 [$code] = $fr('GET', '/franchise/calendrier', [], $per + ['shop' => '5']);
@@ -1929,17 +1932,16 @@ echo "Espace franchisé : analyse des vues et des abonnés\n";
 $appels = [];
 [$code, $va] = $fr('GET', '/franchise/vues', [], ['jours' => '7']);
 $vc = array_column($va['comptes'] ?? [], null, 'key');
-$vf = $vc['fb:111'] ?? null; $vi = $vc['ig:17841'] ?? null;
-check('vues : SA Page et son Instagram, 7 jours jusqu’à hier', $code === 200 && $vf && $vi && count($vc) === 2 && $va['jours'] === 7 && $va['au'] === date('Y-m-d', strtotime('-1 day'))
+$vf = $vc['fb:111'] ?? null;
+check('vues : SA Page seulement (pas d’Instagram), 7 jours jusqu’à hier', $code === 200 && $vf && count($vc) === 1 && $va['jours'] === 7 && $va['au'] === date('Y-m-d', strtotime('-1 day'))
     && $va['du'] === date('Y-m-d', strtotime('-7 days')), json_encode([$code, array_keys($vc), $va['du'] ?? null]));
 check('vues de la Page jour par jour (page_media_view), total de la période', $vf['vues']['metrique'] === 'vues' && $vf['vues']['total'] === 550 && count($vf['vues']['serie']) === 3
     && ($vf['vues']['serie'][date('Y-m-d', strtotime('-2 days'))] ?? null) === 340 && $vf['vues']['motif'] === null, json_encode($vf['vues']));
-check('Instagram : vues de la période et comptes touchés jour par jour', $vi['vues']['total'] === 777 && $vi['vues']['metrique'] === 'personnes' && count($vi['vues']['serie']) === 2, json_encode($vi['vues']));
-check('abonnés : total actuel, gagnés et perdus par jour (Page) ; nouveaux abonnés (Instagram)', $vf['abonnes']['followers'] === 1500 && $vf['abonnes']['gagnes'] === 8 && $vf['abonnes']['perdus'] === 1
-    && count($vf['abonnes']['serie']) === 2 && $vi['abonnes']['followers'] === 2300 && $vi['abonnes']['gagnes'] === 4 && $vi['abonnes']['perdus'] === null, json_encode([$vf['abonnes'], $vi['abonnes']]));
+check('abonnés : total actuel, gagnés et perdus par jour (Page)', $vf['abonnes']['followers'] === 1500 && $vf['abonnes']['gagnes'] === 8 && $vf['abonnes']['perdus'] === 1
+    && count($vf['abonnes']['serie']) === 2, json_encode($vf['abonnes']));
 $vp = array_column($va['publications'], 'vues', 'id');
-check('vues de chaque publication de la période, la plus vue d’abord (celles du module comprises)', array_slice(array_values($vp), 0, 4) === [1234, 500, 200, 50] && array_key_first($vp) === 'mfb-111_9001'
-    && ($va['publications'][0]['accountName'] ?? '') === "L'Atelier By Halle" && ($va['publications'][1]['personnes'] ?? null) === 400, json_encode($va['publications']));
+check('vues de chaque publication de la Page, la plus vue d’abord (celles du module comprises)', array_values($vp) === [1234, 50] && array_key_first($vp) === 'mfb-111_9001'
+    && ($va['publications'][0]['accountName'] ?? '') === "L'Atelier By Halle" && ($va['publications'][1]['personnes'] ?? null) === 40, json_encode($va['publications']));
 check('vues des publications lues avec la liste : un appel par compte, pas un par publication',
     !array_filter($appels, static fn ($a) => (bool) preg_match('#^(111_\d+|m\d)/insights$#', $a[1])), json_encode(array_column($appels, 1)));
 check('analyse : rien des autres boutiques, ni token, ni dépense', !str_contains(json_encode($va), 'PT111') && !str_contains(json_encode($va), 'Wavre') && !str_contains(json_encode($va), 'depense'));
@@ -1961,30 +1963,33 @@ check('analyse non partagée par le réseau : refusée ; la règle revient dans 
 sfReglesPut(array_merge(sfRegles(), ['voirAnalyse' => true]));
 check('analyse : rien n’est écrit en base', (int) Db::row("SELECT COUNT(*) n FROM mar_sa_parametre WHERE cle LIKE '%vues%'")['n'] === 0);
 
-echo "Grille Instagram : abonnés jour par jour (gagnés, perdus) et comptes touchés\n";
+echo "Grille Instagram : abonnés jour par jour (gagnés, perdus) et comptes touchés (franchiseur) ; retirée de l'espace boutique\n";
+$abG = static function (string $sid): array { $_GET = ['shop' => $sid]; try { return socRoute('GET', '/instagram/abonnes'); } catch (HttpError $e) { return [$e->status, null]; } finally { $_GET = []; } };
 $appels = [];
-[$code, $ia] = $fr('GET', '/franchise/instagram/abonnes', [], []);
+[$code, $ia] = $abG('4');
 $attendu = []; for ($d = date('Y-m-d', strtotime('-30 days')); $d <= date('Y-m-d', strtotime('-1 day')); $d = date('Y-m-d', strtotime($d . ' +1 day'))) { $jj = (int) date('j', strtotime($d)); $attendu[$d] = [2 + $jj % 3, $jj % 2]; }
 check('grille : 30 jours jusqu’à hier, nouveaux abonnés et désabonnements de chaque jour', $code === 200 && $ia['jours'] === 30 && count($ia['serie']) === 30 && $ia['followers'] === 2300
     && $ia['gagnes'] === array_sum(array_column($attendu, 0)) && $ia['perdus'] === array_sum(array_column($attendu, 1)) && $ia['motif'] === null
     && ($ia['serie'][date('Y-m-d', strtotime('-1 day'))] ?? null) === ['gagnes' => $attendu[date('Y-m-d', strtotime('-1 day'))][0], 'perdus' => $attendu[date('Y-m-d', strtotime('-1 day'))][1]], json_encode([$code, $ia['gagnes'] ?? null, $ia['perdus'] ?? null, $ia['motif'] ?? null]));
 $lots = array_values(array_filter($appels, static fn ($a) => $a[0] === 'POST' && $a[1] === ''));
 check('désabonnements : les 30 jours en un seul appel (lot Graph), avec le token de la Page', count($lots) === 1 && count(json_decode((string) $lots[0][2]['batch'], true)) === 30 && ($lots[0][2]['access_token'] ?? '') === 'PT111');
-check('comptes touchés jour par jour', count($ia['reach'] ?? []) === 2 && !str_contains(json_encode($ia), 'PT111'));
+check('comptes touchés jour par jour', count($ia['reach'] ?? []) === 2);
 $GLOBALS['BATCH_REFUS'] = true;
-[$code, $ib] = $fr('GET', '/franchise/instagram/abonnes', [], []);
+[$code, $ib] = $abG('4');
 unset($GLOBALS['BATCH_REFUS']);
-check('désabonnements refusés par Meta : les nouveaux abonnés seuls, motif lisible sans détail technique', $code === 200 && $ib['perdus'] === null && $ib['gagnes'] === 4
-    && str_contains((string) $ib['motif'], 'désabonnements') && !str_contains((string) $ib['motif'], '#100'), json_encode([$ib['gagnes'] ?? null, $ib['motif'] ?? null]));
-[$code] = $fr('GET', '/franchise/instagram/abonnes', [], ['shop' => '5']);
-check('abonnés de la grille d’une autre boutique : refusés', $code === 403);
-sfReglesPut(array_merge(sfRegles(), ['voirAnalyse' => false]));
-[$code] = $fr('GET', '/franchise/instagram/abonnes', [], []);
-sfReglesPut(array_merge(sfRegles(), ['voirAnalyse' => true]));
-check('« voir les vues et les abonnés » fermé : refusé', $code === 403);
-$_GET = ['shop' => '4']; [$code, $ic] = socRoute('GET', '/instagram/abonnes'); $_GET = ['shop' => '999'];
-$c404 = (static function () { try { return socRoute('GET', '/instagram/abonnes')[0]; } catch (HttpError $e) { return $e->status; } })(); $_GET = [];
-check('franchiseur (SA Grille) : les abonnés du compte de la boutique ; boutique inconnue refusée', $code === 200 && count($ic['serie']) === 30 && $ic['perdus'] > 0 && $c404 === 404);
+check('désabonnements refusés par Meta : les nouveaux abonnés seuls, avec un motif', $code === 200 && $ib['perdus'] === null && $ib['gagnes'] === 4 && (string) $ib['motif'] !== '', json_encode([$ib['gagnes'] ?? null, $ib['motif'] ?? null]));
+check('franchiseur (SA Grille) : boutique inconnue refusée', $abG('999')[0] === 404);
+// L'espace boutique n'a plus ni grille ni messages privés (17/12/2026, maquette magasin-sans-instagram) : un onglet resté ouvert
+// reçoit un refus qui le dit ; l'état ne les propose plus.
+[$c1, $e1] = $fr('GET', '/franchise/instagram');
+[$c2] = $fr('GET', '/franchise/instagram/abonnes');
+[$c3] = $fr('GET', '/franchise/messages');
+[$c4] = $fr('POST', '/franchise/messages/repondre', ['id' => 'x', 'texte' => 'Merci']);
+[, $et0] = $fr('GET', '/franchise/etat');
+check('espace boutique : grille Instagram et messages privés refusés (403, « rechargez la page »), absents de l’état', $c1 === 403 && $c2 === 403 && $c3 === 403 && $c4 === 403
+    && str_contains((string) ($e1['error'] ?? ''), 'Rechargez') && $et0['grilleInstagram'] === false && $et0['rules']['voirMessages'] === false && $et0['rules']['ig'] === false
+    && $et0['shop']['igs'] === 'none' && $et0['alertes']['messages']['aRepondre'] === 0, json_encode([$c1, $c2, $c3, $c4, $e1]));
+check('espace boutique : « messages » et « instagram » ouvrent le calendrier', sfPageIntegree('messages') === 'calendrier' && sfPageIntegree('instagram') === 'calendrier' && sfPageIntegree('operations') === 'operations');
 unset($_COOKIE[SF_COOKIE]);
 
 echo "Instagram unique pour tout le réseau\n";
@@ -2014,26 +2019,15 @@ sfSessionOuvrir(['4'], 'Test IG', 'code');
     check('franchisé : Instagram du réseau réservé au franchiseur (le post part sur sa Page seulement)', $code === 200 && ($b['post']['ig'] ?? null) === false && ($b['post']['fb'] ?? null) === true, json_encode($b));
     [$code, $et] = $fr('GET', '/franchise/etat');
     check('franchisé : la règle Instagram lui est rendue fermée', $code === 200 && $et['rules']['ig'] === false && $et['instagramUnique'] === true);
-    [$code, $vu] = $fr('GET', '/franchise/instagram');
-    check('franchisé : vue en lecture sur l’Instagram du réseau (profil, publications, programmés)', $code === 200 && $vu['username'] === 'latelierby.halle' && count($vu['media']) === 2
-        && $vu['followers'] === 2300, json_encode($vu));
-    $progIds = array_column($vu['programmes'], 'id');
-    check('franchisé : la grille du réseau, avec au-dessus ce qui y est programmé (ni dark post, ni passé)', $vu['reseau'] === true && in_array('pu1', $progIds, true) === false
-        && array_filter($vu['programmes'], static fn ($p) => $p['status'] === 'Programmé') == array_values(array_filter($vu['programmes'], static fn ($p) => $p['status'] === 'Programmé')), json_encode($vu['programmes']));
+    // L'espace boutique n'a plus Instagram (17/12/2026) : ni la grille du réseau, ni son Instagram au calendrier.
+    [$code] = $fr('GET', '/franchise/instagram');
     $pu2 = array_merge($pu, ['id' => 'pu2', 'date' => date('Y-m-d', strtotime('+3 days')), 'time' => '08:00', 'title' => 'Prochain du réseau']);
     socStateSave(['changes' => ['posts' => ['upsert' => [$pu2]]]]);
-    [, $vu2] = $fr('GET', '/franchise/instagram');
-    $dates = array_map(static fn ($p) => $p['date'] . $p['time'], $vu2['programmes']); $tri = $dates; rsort($tri);
-    check('franchisé : un post du réseau programmé sur Instagram s’ajoute au-dessus de la grille, du plus récent au plus ancien', in_array('pu2', array_column($vu2['programmes'], 'id'), true)
-        && $dates === $tri && !array_filter($vu2['programmes'], static fn ($p) => $p['own']), json_encode($vu2['programmes']));
-    sfReglesPut(array_merge(sfRegles(), ['voirReseau' => false]));
-    [, $vu3] = $fr('GET', '/franchise/instagram');
-    [, $fc3] = $fr('GET', '/franchise/calendrier', [], ['du' => date('Y-m-d', strtotime('-7 days')), 'au' => date('Y-m-d', strtotime('+7 days'))]);
-    check('« voir les posts du réseau » fermé : ni les programmés du réseau, ni l’Instagram du réseau au calendrier', !in_array('pu2', array_column($vu3['programmes'], 'id'), true)
-        && !in_array('ig:17841', array_column($fc3['comptes'] ?? [], 'key'), true), json_encode([$vu3['programmes'], $fc3['comptes'] ?? null]));
-    sfReglesPut(array_merge(sfRegles(), ['voirReseau' => true]));
     [, $fc4] = $fr('GET', '/franchise/calendrier', [], ['du' => date('Y-m-d', strtotime('-7 days')), 'au' => date('Y-m-d', strtotime('+7 days'))]);
-    check('Instagram unique : au calendrier de la boutique, sa Page et l’Instagram du réseau (signalé)', array_column($fc4['comptes'] ?? [], 'reseau', 'key') === ['fb:111' => false, 'ig:17841' => true], json_encode($fc4['comptes'] ?? null));
+    [, $et4] = $fr('GET', '/franchise/etat');
+    $pu2v = array_column($et4['posts'] ?? [], null, 'id')['pu2'] ?? null;
+    check('Instagram unique : au calendrier de la boutique, sa Page seulement ; la grille du réseau refusée ; le post du réseau montré sur la Page', $code === 403
+        && array_column($fc4['comptes'] ?? [], 'reseau', 'key') === ['fb:111' => false] && $pu2v !== null && $pu2v['ig'] === false, json_encode([$code, $fc4['comptes'] ?? null, $pu2v]));
     socStateSave(['changes' => ['posts' => ['delete' => ['pu2']]]]);
 }
 unset($_COOKIE[SF_COOKIE]);
@@ -3119,6 +3113,7 @@ Meta::$transport = static function (string $m, string $url, array $p) use ($meta
             ['id' => 'mst', 'media_type' => 'IMAGE', 'media_product_type' => 'STORY', 'timestamp' => date('c', strtotime('-1 day')), 'like_count' => 999]]]];
     }
     if ($m === 'GET' && $path === '111_9101') { $bAppels[] = [$m, $path, $p]; return [200, $q('111_9101', 'La tarte du week-end est là', 80, 12, 8, '-2 days')]; }
+    if ($m === 'GET' && $path === '111_9103') { return [200, $q('111_9103', 'Nouveau pain', 14, 2, 1, '-4 days')]; }
     if ($m === 'GET' && $path === 'm2' && str_contains((string) ($p['fields'] ?? ''), 'caption')) { return [200, ['id' => 'm2', 'caption' => 'La brioche', 'media_type' => 'IMAGE', 'media_url' => 'https://cdn.ig/m2.jpg', 'permalink' => 'https://instagram.com/p/m2', 'timestamp' => date('c', strtotime('-1 day'))]]; }
     if ($m === 'POST' && preg_match('#^act_\d+/adcreatives$#', $path)) { $bAppels[] = [$m, $path, $p]; }
     return $metaAvantB($m, $url, $p);
@@ -3140,9 +3135,12 @@ $d0 = $bL['demandes'][0] ?? [];
 check('franchisé : un post d’une autre boutique (ou sur une Page qui n’est pas la sienne) → 404 ; le sien → proposé, relu chez Meta (pas le titre du navigateur) ; deux fois → 409',
     $cB0 === 404 && $cB1 === 404 && $cB === 200 && ($d0['statut'] ?? '') === 'attente' && $d0['message'] === 'Très bons retours en boutique' && $d0['img'] === 'https://cdn.fb/111_9101.jpg'
     && str_starts_with($d0['titre'], 'La tarte') && $cB2 === 409 && count($bAppels) === 1 && ($bAppels[0][2]['access_token'] ?? '') === 'PT111', json_encode([$cB0, $cB1, $cB, $cB2, $d0]));
+// Pas d'Instagram dans l'espace boutique (17/12/2026) : une publication Instagram n'est plus la sienne.
 [$cBi] = $fr('POST', '/franchise/boost', ['id' => 'mig-m2', 'compte' => 'ig:17841']);
+[$cBf2] = $fr('POST', '/franchise/boost', ['id' => 'mfb-111_9103', 'compte' => 'fb:111', 'message' => 'Le nouveau pain']);
 [, $bL2] = $fr('GET', '/franchise/boost');
-check('franchisé : son Instagram aussi ; la liste de ses demandes', $cBi === 200 && $bL2['attente'] === 2 && $bL2['max'] === SOC_BOOST_ATTENTE_MAX && $bL2['demandes'][0]['canal'] === 'Instagram');
+check('franchisé : pas son Instagram (404) ; une deuxième publication de sa Page ; la liste de ses demandes', $cBi === 404 && $cBf2 === 200 && $bL2['attente'] === 2 && $bL2['max'] === SOC_BOOST_ATTENTE_MAX
+    && !in_array('Instagram', array_column($bL2['demandes'], 'canal'), true), json_encode([$cBi, $cBf2, $bL2['demandes'] ?? null]));
 $regBo = sfRegles(); sfReglesPut(array_merge($regBo, ['proposerBoost' => false]));
 [$cBf] = $fr('POST', '/franchise/boost', ['id' => 'mfb-111_9103', 'compte' => 'fb:111']);
 sfReglesPut($regBo); unset($_COOKIE[SF_COOKIE]);
@@ -3150,8 +3148,8 @@ check('règle « proposer un boost » coupée par le réseau : 403', $cBf === 40
 [, $st] = socRoute('GET', '/state');
 [, $dm] = socRoute('GET', '/pub/demandes');
 check('marque : les demandes en attente (pastille du menu), avec le nom de la boutique', ($st['alertes']['boost'] ?? null) === 2 && $dm['attente'] === 2 && $dm['demandes'][0]['shopNom'] === 'Halle', json_encode($dm['demandes'][0] ?? null));
-$idIg = (int) array_values(array_filter($dm['demandes'], static fn ($x) => $x['canal'] === 'Instagram'))[0]['id'];
-$idFb = (int) array_values(array_filter($dm['demandes'], static fn ($x) => $x['canal'] === 'Facebook'))[0]['id'];
+$idIg = (int) array_values(array_filter($dm['demandes'], static fn ($x) => $x['metaId'] === '111_9103'))[0]['id'];  // la deuxième demande, refusée
+$idFb = (int) array_values(array_filter($dm['demandes'], static fn ($x) => $x['metaId'] === '111_9101'))[0]['id'];
 [$cRf, $dm2] = $err('/pub/demandes/refuser', ['id' => $idIg, 'reponse' => 'Déjà en pub ce mois-ci']);
 [$cRf2] = $err('/pub/demandes/refuser', ['id' => $idIg, 'reponse' => '']);
 check('marque : refuser avec un mot ; deux fois → 409', $cRf === 200 && $dm2['attente'] === 1 && $cRf2 === 409);
@@ -3228,33 +3226,15 @@ check('nouveau message du client après la réponse : la conversation se rouvre'
 [$cA0] = $errM('/messages/attribuer', ['id' => 'cv2', 'shop' => 'inconnue']);
 [, $stM] = socRoute('GET', '/state');
 check('confier à une boutique : notée, avec un mot ; boutique inconnue : 422', $cA === 200 && $rA['conversation']['shop'] === '4' && $rA['conversation']['attribue'] === true && $rA['conversation']['note'] === 'Commande de Halle' && $cA0 === 422);
+// Les messages privés (Instagram du réseau) sont retirés de l'espace boutique (17/12/2026) : le siège y répond.
 sfSessionOuvrir(['4'], 'Gérant Halle', 'code');
-[, $sfM] = $fr('GET', '/franchise/messages');
-check('franchisé : la conversation confiée à sa boutique, à répondre', array_column($sfM['conversations'], 'id') === ['cv2'] || in_array('cv2', array_column($sfM['conversations'], 'id'), true), json_encode(array_column($sfM['conversations'], 'id')));
+[$cF0] = $fr('GET', '/franchise/messages');
 [$cF1] = $fr('GET', '/franchise/messages/conversation', [], ['id' => 'cv2']);
 [$cF2] = $fr('POST', '/franchise/messages/repondre', ['id' => 'cv2', 'texte' => 'Bonjour Marc']);
 [$cF3] = $fr('POST', '/franchise/messages/traiter', ['id' => 'cv2', 'traite' => true]);
-check('franchisé : lit sa conversation ; hors fenêtre de 24 h → 422 ; la marque traitée', $cF1 === 200 && $cF2 === 422 && $cF3 === 200);
+check('franchisé : plus de messages privés dans l’espace boutique (403), même confiés à sa boutique', $cF0 === 403 && $cF1 === 403 && $cF2 === 403 && $cF3 === 403);
+[$cF3] = $errM('/messages/traiter', ['id' => 'cv2', 'traite' => true]);
 unset($_COOKIE[SF_COOKIE]);
-sfSessionOuvrir(['5'], 'Gérant Wavre', 'code');
-[$cW] = $fr('GET', '/franchise/messages/conversation', [], ['id' => 'cv2', 'shop' => '5']);
-[$cW2] = $fr('POST', '/franchise/messages/repondre', ['id' => 'cv1', 'texte' => 'x', 'shop' => '5']);
-check('une autre boutique : 404 sur une conversation qui n’est pas à elle', $cW === 404 && $cW2 === 404, json_encode([$cW, $cW2]));
-unset($_COOKIE[SF_COOKIE]);
-$errM('/messages/attribuer', ['id' => 'cv1', 'shop' => '4']);
-sfSessionOuvrir(['4'], 'Gérant Halle', 'code');
-[$cF4, $rF4] = $fr('POST', '/franchise/messages/repondre', ['id' => 'cv1', 'texte' => 'Oui, samedi aussi !']);
-[, $etM] = $fr('GET', '/franchise/etat');
-check('franchisé : répond dans la fenêtre, depuis l’Instagram de la conversation, signé « Gérant · boutique »', $cF4 === 200 && count($mEnvois) === 2
-    && Db::row("SELECT repondu_par FROM mar_sa_conversation WHERE id = 'cv1'")['repondu_par'] === 'Gérant Halle · Halle' && isset($etM['alertes']['messages']['aRepondre']), json_encode([$cF4, $rF4['conversation'] ?? null]));
-$regM = sfRegles();
-sfReglesPut(array_merge($regM, ['repondreMessages' => false]));
-[$cF5] = $fr('POST', '/franchise/messages/repondre', ['id' => 'cv1', 'texte' => 'Re']);
-sfReglesPut(array_merge($regM, ['voirMessages' => false]));
-[, $sfM2] = $fr('GET', '/franchise/messages');
-[$cF6] = $fr('GET', '/franchise/messages/conversation', [], ['id' => 'cv1']);
-sfReglesPut($regM); unset($_COOKIE[SF_COOKIE]);
-check('règles : réponse coupée → 403 ; messages masqués → rien, 403', $cF5 === 403 && $sfM2['masque'] === true && $sfM2['conversations'] === [] && $cF6 === 403);
 $GLOBALS['MSG_REFUS'] = true; $syR = socMessagesSync(); unset($GLOBALS['MSG_REFUS']);
 check('permission refusée par Meta : l’erreur nomme la permission et le réglage Instagram', str_contains(implode(' ', $syR['erreurs']), 'instagram_manage_messages') && str_contains(implode(' ', $syR['erreurs']), 'Autoriser l’accès aux messages'), json_encode($syR['erreurs']));
 check('alertes : à répondre pour le réseau (non confiées) dans l’état', isset($stM['alertes']['messages']['aRepondre']));
@@ -3265,11 +3245,9 @@ $cvR = static fn (string $id, string $txt) => ['id' => $id, 'updated_time' => da
 socMsgGarder($cvR('cvr1', 'Bonjour, ma commande à retirer à Wavre est-elle prête ?'), $cptIgReseau);
 socMsgGarder($cvR('cvr2', 'Vous faites des gâteaux d’anniversaire ?'), $cptIgReseau);
 $r1 = Db::row("SELECT attribue_shop, attribue_par, attribue_note FROM mar_sa_conversation WHERE id = 'cvr1'"); $r2 = Db::row("SELECT attribue_shop FROM mar_sa_conversation WHERE id = 'cvr2'");
-sfSessionOuvrir(['5'], 'Gérant Wavre', 'code');
-[, $sfW] = $fr('GET', '/franchise/messages', [], ['shop' => '5']);
-unset($_COOKIE[SF_COOKIE]);
-check('message privé du compte réseau : confié tout seul à la boutique citée, qui le voit ; aucune citée → reste au réseau', $r1['attribue_shop'] === '5' && $r1['attribue_par'] === 'Automatique'
-    && str_contains((string) $r1['attribue_note'], 'Wavre') && $r2['attribue_shop'] === null && in_array('cvr1', array_column($sfW['conversations'], 'id'), true), json_encode([$r1, $r2, array_column($sfW['conversations'] ?? [], 'id')]));
+$alM = socMessagesAlertes();
+check('message privé du compte réseau : plus confié tout seul à une boutique (l’espace boutique n’a plus Instagram), compté pour le réseau', $r1['attribue_shop'] === null && $r2['attribue_shop'] === null
+    && $alM['aRepondre'] >= 2, json_encode([$r1, $r2, $alM]));
 Meta::$transport = $metaAvantM;
 Db::exec("DELETE FROM mar_sa_message WHERE conversation_id IN ('cv1','cv2','cv3','cvr1','cvr2')"); Db::exec("DELETE FROM mar_sa_conversation WHERE id IN ('cv1','cv2','cv3','cvr1','cvr2')"); socSettingPut('messages_relus', null, false);
 
@@ -3512,18 +3490,17 @@ $base = ['template' => 'fp-produit', 'product' => 'p1', 'fb' => true, 'ig' => tr
 $lignes = static fn (string $id) => array_map(static fn ($r) => $r['shop_id'] . ':' . $r['canal'], Db::rows('SELECT shop_id, canal FROM mar_sa_publication WHERE content_id = ? ORDER BY canal', [$id]));
 [$code, $b] = $fr('POST', '/franchise/posts', array_merge($base, ['format' => 'story', 'visual' => $visStory]));
 $ps = socItem('posts', (string) ($b['post']['id'] ?? ''));
-check('story seule : le visuel 9:16 part en story sur la Page et l’Instagram, pas dans le fil', $code === 200 && ($ps['story'] ?? null) === 'seule' && ($b['post']['story'] ?? null) === 'seule'
-    && $lignes($ps['id']) === ['4:fb_story', '4:ig_story'], json_encode([$code, $b, $ps ? $lignes($ps['id']) : null]));
+check('story seule : le visuel 9:16 part en story sur la Page (pas d’Instagram pour le magasin), pas dans le fil', $code === 200 && ($ps['story'] ?? null) === 'seule' && ($b['post']['story'] ?? null) === 'seule'
+    && $lignes($ps['id']) === ['4:fb_story'], json_encode([$code, $b, $ps ? $lignes($ps['id']) : null]));
 Db::exec("UPDATE mar_sa_publication SET prevue_le = NOW() - INTERVAL 1 MINUTE WHERE content_id = ?", [$ps['id']]);
 $appels = [];
 socRunQueue($ps['id']);
 $photoStory = array_values(array_filter($appels, static fn ($a) => $a[0] === 'POST' && $a[1] === '111/photos'));
 $fbStory = array_values(array_filter($appels, static fn ($a) => $a[0] === 'POST' && $a[1] === '111/photo_stories'));
 $igStory = array_values(array_filter($appels, static fn ($a) => $a[0] === 'POST' && $a[1] === '17841/media'));
-check('story Facebook : la photo non publiée, puis la story (photo_stories) ; story Instagram : media_type STORIES, puis publication',
-    ($photoStory[0][2]['published'] ?? null) === 'false' && !empty($fbStory[0][2]['photo_id']) && ($igStory[0][2]['media_type'] ?? '') === 'STORIES'
-    && str_contains((string) ($igStory[0][2]['image_url'] ?? ''), 'uploads/') && !isset($igStory[0][2]['caption'])
-    && (bool) array_filter($appels, static fn ($a) => $a[1] === '17841/media_publish') && socItem('posts', $ps['id'])['status'] === 'Publié', json_encode(array_column($appels, 1)));
+check('story Facebook : la photo non publiée, puis la story (photo_stories) ; rien sur Instagram',
+    ($photoStory[0][2]['published'] ?? null) === 'false' && !empty($fbStory[0][2]['photo_id']) && $igStory === []
+    && !array_filter($appels, static fn ($a) => str_starts_with((string) $a[1], '17841/')) && socItem('posts', $ps['id'])['status'] === 'Publié', json_encode(array_column($appels, 1)));
 [$code, $b] = $fr('POST', '/franchise/posts', array_merge($base, ['format' => 'post_story', 'ig' => false, 'visual' => $visCarre, 'visualStory' => $visStory, 'time' => '11:00']));
 $pps = socItem('posts', (string) ($b['post']['id'] ?? ''));
 check('post + story : le post dans le fil, puis sa story (son propre visuel 9:16, écrit en fichier)', $code === 200 && ($pps['story'] ?? null) === 'aussi'
@@ -3871,11 +3848,17 @@ SocTrWeb::$transport = static function (string $url) use (&$webTr): array {
     return [404, '', null];
 };
 [$c0, $e0] = $fr('POST', '/franchise/trooper/lien', ['url' => 'https://www.exemple.com/p/ABC/']);
-[$code, $li] = $fr('POST', '/franchise/trooper/lien', ['url' => 'instagram.com/p/ABC123/?igsh=xyz']);
-check('lien : hors Instagram et Facebook refusé (422) ; Instagram lu par l’oEmbed de Meta (jeton de l’application), sans la formule d’intégration', $c0 === 422
-    && str_contains((string) $e0['error'], 'pas un lien Instagram') && $code === 200 && $li['lien']['url'] === 'https://instagram.com/p/ABC123/' && $li['lien']['genre'] === 'post'
+// L'espace boutique n'a plus Instagram (17/12/2026) : un lien Instagram y est refusé ; Troop le lit encore (/integration/liens).
+[$cIg, $eIg] = $fr('POST', '/franchise/trooper/lien', ['url' => 'instagram.com/p/ABC123/?igsh=xyz']);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$code, $li] = $fr('GET', '/integration/liens', [], ['url' => 'instagram.com/p/ABC123/?igsh=xyz']);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+check('lien : hors Instagram et Facebook refusé (422) ; Instagram refusé à la boutique (422) ; lu pour Troop par l’oEmbed de Meta (jeton de l’application), sans la formule d’intégration', $c0 === 422
+    && str_contains((string) $e0['error'], 'pas un lien Instagram') && $cIg === 422 && str_contains((string) $eIg['error'], 'lien Facebook')
+    && $code === 200 && $li['lien']['url'] === 'https://instagram.com/p/ABC123/' && $li['lien']['genre'] === 'post'
     && $li['lien']['lu'] === 'oembed' && $li['lien']['auteur'] === 'boulangeriex' && str_contains($li['lien']['texte'], 'Notre brioche croustillante') && !str_contains($li['lien']['texte'], 'A post shared')
-    && ($oembed[0]['access_token'] ?? '') === '4242|secret-app' && $webTr === [], json_encode([$e0, $li, $oembed]));
+    && ($oembed[0]['access_token'] ?? '') === '4242|secret-app' && $webTr === [], json_encode([$e0, $eIg, $li, $oembed]));
+[$code, $li] = $fr('POST', '/franchise/trooper/lien', ['url' => 'https://m.facebook.com/boulangeriex/posts/123?ref=share&story_fbid=9']);
 check('lien : analysé (sujet, ton, mise en page, idée) ; la proposition reprend l’idée et les produits de la boutique cités, jamais le texte', ($li['analyse']['sujet'] ?? '') === 'brioche du dimanche'
     && str_starts_with((string) ($li['proposition']['id'] ?? ''), 'l-') && $li['proposition']['type'] === 'lien' && $li['proposition']['titre'] === 'Brioche du dimanche'
     && ($li['proposition']['produits'][0]['id'] ?? '') === 'p1' && !isset($li['proposition']['le']), json_encode($li['proposition'] ?? null));
@@ -5847,6 +5830,68 @@ $igIds = $idsDe($pr); $ig4 = array_values(array_filter(array_map(static fn ($id)
 check('siège Instagram : Facebook + Instagram — Halle sur les deux, Wavre (sans compte) sur Facebook seulement ; 3 publications en file, rien chez Meta',
     $code === 201 && ($pr['publications'] ?? 0) === 3 && ($pr['posts'][0]['publications'] ?? 0) === 3 && ($ig4['ig'] ?? false) === true
     && $canauxSi($igIds) === ['4:fb', '4:ig', '5:fb'] && count($appels) === $nMetaIg, json_encode([$code, $pr, $canauxSi($igIds)]));
+// Des posts faits pour Instagram (17/12/2026, maquette docs/maquettes/siege-instagram-modeles) : Halle reçoit son propre
+// post Instagram (modèle, images, texte) ; Facebook garde le visuel et le texte de la carte ; Wavre (sans compte) n'en a pas.
+$ig5 = array_values(array_filter(array_map(static fn ($id) => socItem('posts', $id), $igIds), static fn ($x) => ($x['shops'] ?? []) === ['5']))[0] ?? [];
+$igP = (array) ($ig4['igPost'] ?? []);
+$igTxt = (string) ($igP['text'] ?? '');
+check('siège Instagram à part : Halle a son post Instagram — un modèle conseillé (un produit seul : l’éditorial), son image en fichier, autre que le visuel Facebook',
+    ($igP['modele'] ?? '') === 'edito' && count((array) ($igP['media'] ?? [])) === 1 && str_starts_with((string) ($igP['media'][0]['src'] ?? ''), 'uploads/')
+    && ($igP['media'][0]['src'] ?? '') !== ($ig4['img'] ?? '') && !isset($ig5['igPost']) || ($ig5['igPost'] ?? null) === null, json_encode([$igP, $ig4['img'] ?? null]));
+check('… son texte Instagram suit les règles : accroche de 125 signes au plus, pas de lien, cinq hashtags au plus dont #latelierby et #halle, le lieu ; le texte Facebook ne change pas',
+    $igTxt !== '' && mb_strlen(explode("\n", $igTxt)[0]) <= 125 && !preg_match('#https?://|www\.#', $igTxt) && preg_match_all('/#\w+/u', $igTxt) <= 5
+    && str_contains($igTxt, '#latelierby') && str_contains($igTxt, '#halle') && str_contains($igTxt, '📍 L’Atelier By Halle') && str_contains($igTxt, 'in de winkel')
+    && $igTxt !== (string) ($ig4['textNl'] ?? '') && trim((string) ($igP['alt'] ?? '')) !== '' && !array_filter(socIgRegles($igTxt), static fn ($r) => !$r['ok']), $igTxt);
+Db::exec("UPDATE mar_sa_publication SET prevue_le = NOW() - INTERVAL 1 MINUTE WHERE content_id = ?", [(string) ($ig4['id'] ?? '')]);
+$appels = [];
+socRunQueue((string) ($ig4['id'] ?? ''));
+$igM = $appelsVers('#^1784100004/media$#');
+check('… à la publication : Instagram reçoit SON image, son texte et son texte alternatif ; Facebook garde son visuel et son texte',
+    count($igM) === 1 && ($igM[0][2]['image_url'] ?? '') === socPublicUrl((string) $igP['media'][0]['src']) && ($igM[0][2]['caption'] ?? '') === $igTxt
+    && ($igM[0][2]['alt_text'] ?? '') === (string) $igP['alt'] && ($appelsVers('#^111/photos$#')[0][2]['caption'] ?? $appelsVers('#^111/photos$#')[0][2]['message'] ?? '') !== $igTxt,
+    json_encode([$igM, array_map(static fn ($a) => $a[1], $appels)]));
+$siNettoie($igIds);
+// Les images des trois modèles, en grand, pour les regarder (SOCIAL_DUMP_IG=<dossier> ; les captures de la maquette).
+if (($dumpIg = getenv('SOCIAL_DUMP_IG')) !== false && $dumpIg !== '') {
+    $nIg = sfAbPrete('4', $sp1, (string) $sp1['jour'], sfAbModeles(), [], null, false);
+    foreach (['edito', 'carrousel', 'annonce'] as $mIg) {
+        foreach (socIgPost('4', sfAbModeles()[$nIg['modele']], $nIg, $mIg)['images'] as $kIg => $imIg) {
+            file_put_contents("$dumpIg/ig-$mIg-" . ($kIg + 1) . '.jpg', base64_decode(substr($imIg, strpos($imIg, ',') + 1)));
+        }
+    }
+}
+// L'aperçu de la carte : le post Instagram du magasin regardé (Halle), dans le modèle choisi ; Wavre, sans compte, le dit.
+[$code, $ap] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1 + ['ig' => ['modele' => 'carrousel']], 'magasins' => ['4', '5'], 'voir' => '4', 'instagram' => true]);
+$apI = (array) ($ap['instagram'] ?? []);
+check('siège Instagram, la carte : le carrousel du magasin regardé — l’accroche, la matière, le rendez-vous (3 images 1080 × 1350 réduites), son texte, ses règles vertes, les trois modèles',
+    $code === 200 && ($apI['ok'] ?? false) === true && ($apI['modele'] ?? '') === 'carrousel' && ($apI['conseil'] ?? '') === 'edito' && count((array) ($apI['images'] ?? [])) === 3
+    && str_starts_with((string) ($apI['images'][0] ?? ''), 'data:image/') && array_column((array) ($apI['modeles'] ?? []), 'id') === ['edito', 'carrousel', 'annonce']
+    && count((array) ($apI['regles'] ?? [])) === 4 && !array_filter((array) ($apI['regles'] ?? []), static fn ($r) => !$r['ok']) && ($apI['langue'] ?? '') === 'nl'
+    && ($ap['proposition']['ig']['modele'] ?? null) === 'carrousel', json_encode([$code, array_diff_key($apI, ['images' => 1]), $ap['error'] ?? null]));
+[$code, $ap5] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4', '5'], 'voir' => '5', 'instagram' => true]);
+check('… Wavre regardé : pas de compte Instagram, dit ; sans « instagram » demandé, rien n’est dessiné pour Instagram',
+    $code === 200 && ($ap5['instagram']['ok'] ?? null) === false && str_contains((string) ($ap5['instagram']['raison'] ?? ''), 'compte Instagram')
+    && array_key_exists('instagram', $sansIg = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4'], 'voir' => '4'])[1]) && $sansIg['instagram'] === null, json_encode($ap5['instagram'] ?? $ap5));
+[$code, $ap] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1 + ['ig' => ['modele' => 'annonce', 'textes' => ['4' => "Ma phrase\n\nhttps://latelierby.be #a #b #c #d #e #f"]]], 'magasins' => ['4'], 'voir' => '4', 'instagram' => true]);
+$rg = array_column((array) ($ap['instagram']['regles'] ?? []), 'ok', 'cle');
+check('… un texte réécrit dans la carte est gardé, et ses règles manquées dites (le lien, six hashtags)',
+    $code === 200 && ($ap['instagram']['modele'] ?? '') === 'annonce' && count((array) ($ap['instagram']['images'] ?? [])) === 1 && str_starts_with((string) ($ap['instagram']['texte'] ?? ''), 'Ma phrase')
+    && $rg === ['accroche' => true, 'hashtags' => false, 'lien' => false, 'longueur' => true], json_encode([$code, $rg]));
+[$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5'], 'ig' => ['modele' => 'carrousel', 'textes' => ['4' => "Ma phrase\nhttps://latelierby.be"]]])], 'reseaux' => ['fb' => true, 'ig' => true]]);
+$igIds = $idsDe($pr);
+check('… programmé avec ce texte : Halle refusé (le lien), dit ; Wavre part sur Facebook', $code === 201 && ($pr['posts'][0]['magasins'] ?? null) === ['5']
+    && str_contains((string) ($pr['posts'][0]['erreur'] ?? ''), 'lien'), json_encode([$code, $pr]));
+$siNettoie($igIds);
+[$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4'], 'ig' => ['modele' => 'carrousel', 'textes' => ['4' => "Krokant en vers.\n#latelierby"]]])], 'reseaux' => ['fb' => true, 'ig' => true]]);
+$igIds = $idsDe($pr); $igC = socItem('posts', (string) ($igIds[0] ?? '')) ?? [];
+Db::exec("UPDATE mar_sa_publication SET prevue_le = NOW() - INTERVAL 1 MINUTE WHERE content_id = ?", [(string) ($igC['id'] ?? '')]);
+$appels = [];
+socRunQueue((string) ($igC['id'] ?? ''));
+$igM = $appelsVers('#^1784100004/media$#');
+check('… le carrousel programmé avec un texte réécrit : 3 éléments avec leur texte alternatif, un conteneur CAROUSEL avec ce texte',
+    $code === 201 && ($igC['igPost']['modele'] ?? '') === 'carrousel' && ($igC['igPost']['text'] ?? '') === "Krokant en vers.\n#latelierby"
+    && count(array_filter($igM, static fn ($a) => !empty($a[2]['is_carousel_item']) && ($a[2]['alt_text'] ?? '') !== '')) === 3
+    && count(array_filter($igM, static fn ($a) => ($a[2]['media_type'] ?? '') === 'CAROUSEL' && ($a[2]['caption'] ?? '') === "Krokant en vers.\n#latelierby")) === 1, json_encode([$code, $pr, $igM]));
 $siNettoie($igIds);
 [$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']]), array_replace($sp1, ['magasins' => ['5'], 'jour' => $siJ2])], 'reseaux' => ['fb' => false, 'ig' => true]]);
 $igIds = $idsDe($pr);

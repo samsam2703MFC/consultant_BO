@@ -112,7 +112,7 @@ function lirePhoto(file: File | undefined): Promise<string | null> {
  * « Créer un post » de l'espace franchisé — Publier.dc.html, réécrit dans le Marketing. Un assistant horizontal :
  * le modèle ouvert par le réseau, le produit et l'offre (promotions, bundles et formules TFBuddy), le texte et le
  * lien, le visuel (photo et réglages si le réseau les ouvre), puis la date, le format et la répétition ; l'aperçu
- * Facebook / Instagram / story à droite. Le serveur revérifie toutes les règles du réseau.
+ * Facebook / story à droite (la Page de la boutique ; Instagram est retiré de l'espace boutique le 17/12/2026). Le serveur revérifie toutes les règles du réseau.
  */
 export default function PublierView(props: PublierViewProps = {}) {
   const { etat, erreur, chargement } = useFranchise()
@@ -406,17 +406,13 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
   const maxDate = addDays(etat.today, r.horizonJours)
   const joursOuv = [1, 2, 3, 4, 5, 6, 0].filter((j) => (r.jours || []).includes(j)).map((j) => DAYS[j])
 
-  // Canaux (Instagram unique du réseau : réservé au franchiseur, le serveur rend alors rules.ig = false).
+  // Canal : la Page Facebook de la boutique, et elle seule (17/12/2026, maquette docs/maquettes/magasin-sans-instagram :
+  // Instagram est retiré de l'espace boutique ; il reste au siège).
   const canaux = (
-    [
-      ['fb', 'Facebook', !!(t.fb && r.fb), etat.shop.fb === 'connected'],
-      ['ig', 'Instagram', !!(t.ig && r.ig), etat.shop.igs === 'connected'],
-    ] as ['fb' | 'ig', string, boolean, boolean][]
+    [['fb', 'Facebook', !!(t.fb && r.fb), etat.shop.fb === 'connected']] as ['fb', string, boolean, boolean][]
   )
     .filter(([, , ok]) => ok)
     .map(([k, label, , conn]) => ({ k, label: label + (conn ? '' : ' (non connecté)'), on: !!s[k] && conn, dis: !conn }))
-  const igOn = canaux.some((c) => c.k === 'ig' && c.on)
-  const vaSurIg = canaux.some((c) => c.k === 'ig')
 
   // ----- Le lien : celui du modèle, ou le webshop de la boutique -----
   const linkCur = s.link || (t.link ? 'modele' : 'aucun')
@@ -481,8 +477,8 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
         : ''
   const ko = D.filter((x) => !x.ok)
   const formatNote = {
-    post: `Le post part dans le fil de votre Page${vaSurIg ? ' et d’Instagram' : ''}, avec son texte et son lien.`,
-    story: `Une story reste 24 h en haut de votre Page${vaSurIg ? ' et d’Instagram' : ''} : ni texte ni lien, tout est sur le visuel, au format story (9:16).`,
+    post: `Le post part dans le fil de votre Page, avec son texte et son lien.`,
+    story: `Une story reste 24 h en haut de votre Page : ni texte ni lien, tout est sur le visuel, au format story (9:16).`,
     post_story: 'Le post part dans le fil, et la même création en story (9:16, 24 h, ni texte ni lien) à la même heure.',
   }[s.format || 'post']
 
@@ -499,9 +495,9 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
       J
         ? J.posts.map((x) => ({
             time: x.time,
-            who: x.channel === 'Instagram' ? 'Instagram' : 'ma Page (Meta)',
+            who: 'ma Page (Meta)',
             title: x.title || x.type || '',
-            dot: x.channel === 'Instagram' ? '#C13584' : '#1877F2',
+            dot: '#1877F2',
             fb: x.channel === 'Facebook',
           }))
         : [],
@@ -558,11 +554,10 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
   }
 
   // ----- Aperçu -----
-  const pv = s.format === 'story' ? 'story' : s.format === 'post_story' && s.pv === 'story' ? 'story' : igOn && s.pv === 'ig' ? 'ig' : 'fb'
-  const onglets = s.format === 'story' ? [] : [['fb', 'Facebook'], ...(igOn ? [['ig', 'Instagram']] : []), ...(s.format === 'post_story' ? [['story', 'Story']] : [])]
+  const pv = s.format === 'story' ? 'story' : s.format === 'post_story' && s.pv === 'story' ? 'story' : 'fb'
+  const onglets = s.format === 'story' ? [] : [['fb', 'Facebook'], ...(s.format === 'post_story' ? [['story', 'Story']] : [])]
   const pageName = etat.shop.page || `L’Atelier By ${etat.shop.name}`
   const whenLabel = s.date ? `${dLabel(s.date)} à ${s.time}` : ''
-  const igHandle = String(etat.shop.ig || '').replace(/^@?/, '') || 'latelierby'
   const fixeMedia = ((t.visual?.media || []).filter((m) => m.kind !== 'video').map((m) => media(m.src)) as string[]).filter(Boolean).slice(0, 4)
   const VM = (etat.visuelsModeles || []).filter((m) => m && m.id && m.nom && m.v)
 
@@ -1179,16 +1174,6 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
                   <p className="fpub__post-texte">{texte || '—'}</p>
                   {lienUrl ? <p className="fpub__post-lien">{lienUrl}</p> : null}
                 </>
-              ) : pv === 'ig' ? (
-                <div className="fpub__post-tete">
-                  <span className="fpub__avatar">
-                    <img src={`${import.meta.env.BASE_URL}img/logo-white.png`} alt="" />
-                  </span>
-                  <span>
-                    <span>{igHandle}</span>
-                    <span className="muted">L’Atelier By {etat.shop.name}</span>
-                  </span>
-                </div>
               ) : (
                 <div className="fpub__post-tete">
                   <span className="fpub__avatar">
@@ -1216,11 +1201,6 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
                   <span>Commenter</span>
                   <span>Partager</span>
                 </div>
-              ) : null}
-              {pv === 'ig' ? (
-                <p className="fpub__post-texte">
-                  <span className="fpub__fort">{igHandle}</span> {texte || '—'}
-                </p>
               ) : null}
             </div>
           </div>

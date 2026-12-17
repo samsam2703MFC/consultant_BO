@@ -806,6 +806,8 @@ function socTrLiensGardes(string $shop): array
 function socTrLienBoutique(string $shop, array $b): array
 {
     $note = socTrPhrase($b['note'] ?? '', 300);
+    // Pas d'Instagram dans l'espace boutique (17/12/2026, maquette docs/maquettes/magasin-sans-instagram) : un lien Facebook.
+    if (socTrLienUrl((string) ($b['url'] ?? ''))['reseau'] === 'instagram') { throw new HttpError(422, 'Partagez un lien Facebook : Instagram est retiré de l’espace boutique.'); }
     try {
         $l = socTrLienLire((string) ($b['url'] ?? ''));
     } catch (HttpError $e) {

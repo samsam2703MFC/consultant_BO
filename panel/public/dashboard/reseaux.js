@@ -3,7 +3,8 @@
  * qu'elle soit plus intégrée »).
  *
  * Les pages de l'espace boutique du Marketing — Calendrier, Vues et abonnés, Suivi de ma boutique, Commentaires,
- * Messages privés, Avis Google, Créer un post, Publicités et opérations, Grille Instagram — affichées ici en mode intégré,
+ * Avis Google, Créer un post, Publicités et opérations — affichées ici en mode intégré (Messages privés et Grille Instagram
+ * retirés le 17/12/2026 : l'espace boutique n'a plus Instagram ; un ancien lien ouvre le calendrier),
  * fondues dans la page : pas de cadre visible, le fond du cockpit, une seule barre d'onglets.
  *   POST …/dashboard/social/ouvrir?shop=&page=  un lien court qui ouvre la session de l'espace pour ce magasin (un POST :
  *                                               la route ouvre une session au Marketing, 05/12/2026, audit complet, part 8, A2)
@@ -23,11 +24,11 @@
   'use strict';
   // Le menu de l'espace tant qu'il ne l'a pas envoyé : [clé du menu, libellé, page de l'espace (lien court), requête].
   const DEPART = [['cal', 'Calendrier', 'calendrier'], ['analyse', 'Vues et abonnés', 'calendrier', 'vue=analyse'], ['suivi', 'Suivi de ma boutique', 'calendrier', 'vue=suivi'],
-    ['com', 'Commentaires', 'commentaires'], ['msg', 'Messages privés', 'messages'], ['google', 'Avis Google', 'avis-google'],
-    ['pub', 'Créer un post', 'publier'], ['camp', 'Publicités et opérations', 'operations'], ['ig', 'Grille Instagram', 'instagram']];
-  // Les libellés courts de la barre (le libellé de l'espace reste en infobulle) : neuf onglets tiennent sur une ligne.
-  const COURT = { suivi: 'Suivi', msg: 'Messages', camp: 'Publicités', ig: 'Instagram' };
-  const CLE_DE_PAGE = { calendrier: 'cal', publier: 'pub', commentaires: 'com', messages: 'msg', 'avis-google': 'google', operations: 'camp', instagram: 'ig' };
+    ['com', 'Commentaires', 'commentaires'], ['google', 'Avis Google', 'avis-google'],
+    ['pub', 'Créer un post', 'publier'], ['camp', 'Publicités et opérations', 'operations']];
+  // Les libellés courts de la barre (le libellé de l'espace reste en infobulle) : sept onglets tiennent sur une ligne.
+  const COURT = { suivi: 'Suivi', camp: 'Publicités' };
+  const CLE_DE_PAGE = { calendrier: 'cal', publier: 'pub', commentaires: 'com', 'avis-google': 'google', operations: 'camp' };
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const st = { shop: null, api: '../api/cockpit', el: null, k: 'cal', err: null, url: null, menu: null, quota: null, attente: null, frame: null };
 
@@ -71,7 +72,7 @@
   });
 
   /* Le résumé (27/11/2026, DESIGN_SYSTEM.md §7.13) : le quota de la semaine en chiffre clé (700, le seul gras) et « À
-   * corriger » — les pastilles que l'espace pose sur son menu (ce qui l'attend : commentaires, messages, avis…), un bouton
+   * corriger » — les pastilles que l'espace pose sur son menu (ce qui l'attend : commentaires, avis…), un bouton
    * par page, qui l'ouvre comme son onglet. Rien de calculé ici : le menu et le quota sont ceux que l'espace envoie. Un
    * chiffre, une place : la pastille et le quota ne restent plus sur les onglets. Tant que l'espace n'a pas parlé, rien. */
   function resume() {

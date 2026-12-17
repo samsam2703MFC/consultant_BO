@@ -4,8 +4,8 @@ import { adresseEspace } from '../../franchise/routes'
 import { charger, etatFranchise, useFranchise as useStore } from '../../lib/franchise/store'
 
 /**
- * Espace franchisé — la couche de données des écrans Commentaires, Messages, Avis Google, Publicités & opérations,
- * Grille Instagram et Suivi (portée de social/franchisee/franchise-data.js, mêmes routes et mêmes noms de fonctions).
+ * Espace franchisé — la couche de données des écrans Commentaires, Avis Google, Publicités & opérations,
+ * Suivi (portée de social/franchisee/franchise-data.js, mêmes routes et mêmes noms de fonctions).
  *
  * L'état de la boutique est lu une fois au module Social (`GET /franchise/etat`) : la boutique est celle que le
  * serveur décide pour la session (pas de `?shop=` lu dans l'adresse). Chaque appel suivant porte l'id de CETTE
@@ -235,54 +235,7 @@ export interface VueGoogleFranchise {
 
 export const google = (jours: number) => api<VueGoogleFranchise>('GET', `/franchise/google?${q(`jours=${jours}`)}`)
 
-/* --- Messages privés Instagram (src/messages.php) ------------------------------------------------------------ */
-
-export interface Conversation {
-  id: string
-  canal?: string
-  client: string
-  dernierTexte?: string
-  dernierSens?: 'in' | 'out'
-  dernierLe?: string
-  ageH?: number
-  fenetre?: boolean
-  fenetreFin?: string | null
-  aRepondre?: boolean
-  traiteLe?: string | null
-  attribue?: boolean
-  attribuePar?: string
-  note?: string
-  reponduPar?: string
-}
-
-export interface MessagePrive {
-  id: string
-  sens: 'in' | 'out'
-  auteur?: string
-  texte: string
-  le: string
-  par?: string
-  pieces?: { url: string; type?: string }[]
-}
-
-export interface Boite {
-  conversations: Conversation[]
-  masque?: boolean
-  aRepondre?: number
-  peutRepondre?: boolean
-  fenetreH?: number
-  relus?: string
-}
-
-export interface FilConversation {
-  conversation: Conversation
-  messages: MessagePrive[]
-}
-
-export const messages = () => api<Boite>('GET', `/franchise/messages?${q()}`)
-export const messageConversation = (id: string) => api<FilConversation>('GET', `/franchise/messages/conversation?${q(`id=${encodeURIComponent(id)}`)}`)
-export const messageRepondre = (id: string, texte: string) => api<FilConversation>('POST', '/franchise/messages/repondre', { id, texte })
-export const messageTraiter = (id: string, traite: boolean) => api<FilConversation>('POST', '/franchise/messages/traiter', { id, traite })
+/* Messages privés et grille Instagram : retirés de l'espace boutique le 17/12/2026 (maquette docs/maquettes/magasin-sans-instagram). */
 
 /* --- Publicités et opérations (src/franchise.php, src/boost.php) --------------------------------------------- */
 
@@ -372,63 +325,6 @@ export interface DemandeBoost {
 
 export const boost = () => api<{ demandes: DemandeBoost[]; attente?: number; max?: number; permis?: boolean }>('GET', `/franchise/boost?${q()}`)
 
-/* --- Grille Instagram (src/instagram.php) -------------------------------------------------------------------- */
-
-export interface MediaGrille {
-  id: string
-  src?: string
-  type?: string
-  video?: boolean
-  permalink?: string
-  at?: string
-  caption?: string
-  likes?: number | null
-  comments?: number | null
-  frise?: { tile?: number } | null
-}
-
-export interface ProgrammeGrille {
-  id: string
-  title: string
-  date: string
-  time: string
-  status: string
-  own?: boolean
-  frise?: string[] | null
-  src?: string
-}
-
-export interface VueInstagram {
-  reseau?: boolean
-  username?: string
-  name?: string
-  picture?: string | null
-  followers?: number | null
-  media?: MediaGrille[]
-  programmes?: ProgrammeGrille[]
-  erreur?: string | null
-  le?: string
-}
-
-export interface AbonnesFranchise {
-  reseau?: boolean
-  followers?: number | null
-  username?: string
-  du?: string
-  au?: string
-  jours?: number
-  serie?: Record<string, { gagnes?: number; perdus?: number }> | null
-  gagnes?: number | null
-  perdus?: number | null
-  reach?: Record<string, number | null> | null
-  motif?: string | null
-  message?: string | null
-  le?: string
-}
-
-export const instagram = () => api<VueInstagram>('GET', `/franchise/instagram?${q()}`)
-export const instagramAbonnes = () => api<AbonnesFranchise>('GET', `/franchise/instagram/abonnes?${q()}`)
-
 /* --- Suivi de la boutique (src/suivi.php) et calendrier Meta (src/calendriers.php) ---------------------------- */
 
 export interface LigneSuivi {
@@ -476,10 +372,8 @@ export const ROUTES_FRANCHISE = {
   cal: 'sf-cal',
   pub: 'sf-pub',
   com: 'sf-com',
-  msg: 'sf-msg',
   google: 'sf-google',
   camp: 'sf-camp',
-  ig: 'sf-ig',
   suivi: 'sf-suivi',
 } as const
 export type PageFranchise = keyof typeof ROUTES_FRANCHISE

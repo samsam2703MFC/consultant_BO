@@ -557,16 +557,14 @@ export function ligneRegles(r: Regles): string {
   return `${j.length === 7 ? 'Tous les jours' : j.join(' ')}, ${r.heureMin}–${r.heureMax} · au moins ${r.delaiMinHeures} h à l’avance${r.validation === 'toujours' ? ' · validés par le réseau' : ''}`
 }
 
-/** Les pastilles de l'espace : posts refusés / à valider, commentaires, avis Google et messages qui attendent la boutique. */
+/** Les pastilles de l'espace : posts refusés / à valider, commentaires et avis Google qui attendent la boutique. */
 export function pastilles(etat: EtatFranchise) {
   const al = etat.alertes || {}
-  const r = etat.rules
   return {
     refuses: etat.posts.filter((p) => p.own && p.status === 'Refusé').length,
     aValider: etat.posts.filter((p) => p.own && p.status === 'À valider').length,
     commentaires: al.com?.pourBoutique || 0,
     google: al.google?.pourBoutique || 0,
-    messages: r.voirMessages !== false ? al.messages?.aRepondre || 0 : 0,
   }
 }
 
@@ -579,7 +577,7 @@ export const libelleAcces = (via: string) =>
 // ---------------------------------------------------------------------------
 
 /** Les pages de l'espace franchisé : leur entrée dans le rail du Marketing (`sf-<page>`). */
-export type PageFranchise = 'cal' | 'pub' | 'com' | 'msg' | 'google' | 'camp' | 'ig'
+export type PageFranchise = 'cal' | 'pub' | 'com' | 'google' | 'camp'
 
 /** L'adresse d'une page de l'espace boutique : `/marketing/franchise/<page>?<paramètres>`. */
 export function lienFranchise(page: PageFranchise, query?: string): string {

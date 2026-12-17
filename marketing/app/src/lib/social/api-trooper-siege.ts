@@ -115,6 +115,9 @@ export interface PropositionSiege {
   /** Au magasin : un post ou un dark post (son budget pub, `pub.n` une option de `pub()`). */
   type?: 'post' | 'dark'
   pub?: { n: number; montant?: number } | null
+  /** Le post Instagram du siège (17/12/2026, maquette docs/maquettes/siege-instagram-modeles) : le modèle choisi (null :
+   * le conseil de Trooper) et le texte retouché de chaque magasin (sinon, celui de Trooper). */
+  ig?: { modele?: string | null; textes?: Record<string, string> } | null
   [cle: string]: unknown
 }
 export interface ReponseSiege {
@@ -147,6 +150,35 @@ export interface PageSiege extends MagasinProposition {
   texte: string
   titre: string
 }
+/** Un modèle Instagram (edito, carrousel, annonce). */
+export interface ModeleInstagram {
+  id: string
+  nom: string
+  detail: string
+}
+/** Une règle du texte Instagram (accroche, hashtags, lien, longueur) : jamais bloquante à l'aperçu. */
+export interface RegleInstagram {
+  cle: string
+  ok: boolean
+  texte: string
+}
+/** Le post Instagram du magasin regardé : son modèle, ses images (réduites), son texte et ses règles. */
+export interface InstagramSiege {
+  ok: boolean
+  raison?: string
+  magasin?: string
+  modeles: ModeleInstagram[]
+  modele?: string
+  conseil?: string
+  langue?: 'fr' | 'nl'
+  texte?: string
+  /** true : le texte de Trooper ; false : celui que le siège a retouché. */
+  texteRegles?: boolean
+  alt?: string
+  lieu?: string
+  images?: string[]
+  regles?: RegleInstagram[]
+}
 export interface ApercuSiege {
   proposition: PropositionSiege
   /** Le magasin dessiné (celui demandé, sinon le premier qui peut publier) ; null : aucun. */
@@ -154,6 +186,8 @@ export interface ApercuSiege {
   image: string | null
   pages: PageSiege[]
   options: OptionsSiege
+  /** Demandé avec `instagram` : le post Instagram du magasin regardé ; null sinon. */
+  instagram?: InstagramSiege | null
 }
 export interface ProduitSiege {
   id: string
@@ -188,8 +222,8 @@ export interface Programmation {
 
 export const lireTrooperSiege = () => socialApi<EtatSiege>('GET', '/siege/assistant')
 export const demanderSiege = (corps: object) => socialApi<ReponseSiege>('POST', '/siege/assistant/propositions', corps)
-export const apercuSiege = (proposition: PropositionSiege, magasins: string[], voir: string) =>
-  socialApi<ApercuSiege>('POST', '/siege/assistant/apercu', { proposition, magasins, voir })
+export const apercuSiege = (proposition: PropositionSiege, magasins: string[], voir: string, instagram = false) =>
+  socialApi<ApercuSiege>('POST', '/siege/assistant/apercu', { proposition, magasins, voir, instagram })
 export const produitsSiege = (magasins: string[]) =>
   socialApi<ProduitsSiege>('GET', `/siege/assistant/produits?magasins=${encodeURIComponent(magasins.join(','))}`)
 export const programmerSiege = (propositions: PropositionSiege[], reseaux: Reseaux) =>
@@ -248,7 +282,8 @@ export interface ApiEditeur {
   mode: 'siege' | 'magasin'
   lire: () => Promise<EtatEditeur>
   demander: (corps: object) => Promise<ReponseSiege>
-  apercu: (proposition: PropositionSiege, magasins: string[], voir: string) => Promise<ApercuSiege>
+  /** `instagram` : le siège seulement (le magasin n'a pas Instagram). */
+  apercu: (proposition: PropositionSiege, magasins: string[], voir: string, instagram?: boolean) => Promise<ApercuSiege>
   produits: (magasins: string[]) => Promise<ProduitsSiege>
   illustrations: (produit: string, magasin: string) => Promise<Illustrations>
   programmer: (propositions: PropositionSiege[], reseaux: Reseaux) => Promise<Programmation>

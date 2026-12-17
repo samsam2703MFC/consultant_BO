@@ -37,6 +37,7 @@ require_once __DIR__ . '/operations.php';
 require_once __DIR__ . '/catalogue.php';
 require_once __DIR__ . '/visuel.php';
 require_once __DIR__ . '/visuel_affiche.php';
+require_once __DIR__ . '/visuel_instagram.php';
 require_once __DIR__ . '/mediateka.php';
 require_once __DIR__ . '/redaction.php';
 require_once __DIR__ . '/recommandations.php';

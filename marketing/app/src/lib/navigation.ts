@@ -85,10 +85,8 @@ export type Route =
   | 'sf-cal'
   | 'sf-pub'
   | 'sf-com'
-  | 'sf-msg'
   | 'sf-google'
   | 'sf-camp'
-  | 'sf-ig'
 
 export type Role = 'BRAND_ADMIN' | 'FRANCHISEE'
 
@@ -152,10 +150,8 @@ const ICONS: Record<string, string> = {
   'sf-cal': 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01',
   'sf-pub': 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
   'sf-com': 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 9h8M8 13h5',
-  'sf-msg': 'M4 4h16v12H5.17L4 17.17V4zM22 2H2v22l4-4h16V2z',
   'sf-google': 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
   'sf-camp': 'M4 4h16v12H4zM2 20h20M9 8l4 2-4 2z',
-  'sf-ig': 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
 }
 
 /**
@@ -172,8 +168,8 @@ export const SOCIAL_NATIVES: ReadonlySet<Route> = new Set<Route>(['social-bilan'
  * franchisé y mènent.
  */
 export const ESPACE_BOUTIQUE: Partial<Record<Route, string>> = {
-  'sf-cal': 'calendrier', 'sf-pub': 'publier', 'sf-com': 'commentaires', 'sf-msg': 'messages',
-  'sf-google': 'avis-google', 'sf-camp': 'operations', 'sf-ig': 'instagram',
+  'sf-cal': 'calendrier', 'sf-pub': 'publier', 'sf-com': 'commentaires',
+  'sf-google': 'avis-google', 'sf-camp': 'operations',
 }
 
 function item(route: Route, label: string): NavItem {
@@ -270,17 +266,16 @@ const FRANCHISE: NavGroup[] = [
     label: 'Mes actions',
     items: [item('campaigns', 'Mes campagnes'), item('promotions', 'Promotions & bons'), item('instore', 'Marketing en magasin')],
   },
-  // L'espace franchisé du module Social & Ads : les réseaux sociaux de la boutique, dans le même menu.
+  // L'espace franchisé du module Social & Ads : les réseaux sociaux de la boutique, dans le même menu. Sans Instagram depuis
+  // le 17/12/2026 (ni « Messages privés », ni « Grille Instagram » : maquette docs/maquettes/magasin-sans-instagram).
   {
     label: 'Mes réseaux sociaux',
     items: [
       item('sf-cal', 'Calendrier & publications'),
       item('sf-pub', 'Créer un post'),
       item('sf-com', 'Commentaires'),
-      item('sf-msg', 'Messages privés'),
       item('sf-google', 'Avis Google'),
       item('sf-camp', 'Publicités & opérations'),
-      item('sf-ig', 'Grille Instagram'),
     ],
   },
   { label: 'Budget', items: [item('funds', 'Ma contribution')] },
