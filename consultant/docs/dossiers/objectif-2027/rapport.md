@@ -9,7 +9,7 @@ Ce qui est décidé :
 - Une gamme plus courte, dès janvier.
 - La tablette obligatoire pour toute l'équipe au 1er mars.
 - Deux ouvertures : Anderlues et Dour.
-- Les premiers robots de cuisson avant fin 2027.
+- L'installation du premier robot de cuisson en 2027.
 
 >! [L'objectif chiffré] 60 % de marge brute pour chaque franchisé, contre 48 % aujourd'hui.
 
@@ -63,7 +63,7 @@ Ce qui est décidé :
 | Invendus déclarés partout, moins de 5 % jetés | 1er mars |
 | Produits qui ne se vendent pas : coupés | janvier |
 | Tous les supports à la charte | fin juin |
-| Premiers robots de cuisson | fin 2027 |
+| Installation du premier robot de cuisson | 2027 |
 
 ## 3. La marge : produit, gamme et prix {Marge | gâteau à la part, gamme courte, prix}
 
@@ -79,7 +79,7 @@ Ce qui est décidé :
 - Sandwich du mois
 - Pain livré cru, cuit en magasin
 - Madeleines, melocake, financiers livrés crus
-- Robots de cuisson
+- Le premier robot de cuisson, installé en 2027
 - Boissons, dont le thé glacé
 - Glaces faites par le réseau
 - Tartissière à monter en magasin
@@ -206,6 +206,7 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 - Anderlues ouvre en mars, Dour en juin.
 - Chaque nouveau magasin ouvre avec le standard complet.
 - Plus de magasins, c'est de meilleurs prix pour tous.
+- Le premier robot de cuisson est installé en 2027.
 
 - Zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.
 

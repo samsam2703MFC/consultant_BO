@@ -65,7 +65,7 @@ def fig_feuille_de_route():
                                        ['Tablette : invendus à la part', 'Parcours stagiaire 4 semaines']]),
             ('T3 2027', 'juil. – sept.', [['Reste de la gamme à ×3', 'Bilan des marges à 6 mois'], ['Contrôle des SOP au scoring trimestriel'],
                                          ['Alerte sous 80 % de tâches', 'Brouillon de mise en demeure']]),
-            ('T4 2027', 'oct. – déc.', [['Gamme des fêtes à ×3', 'Bilan 2027, gamme 2028'], ['Décision sur la grille de redevances', 'Premiers robots de cuisson intégrés'],
+            ('T4 2027', 'oct. – déc.', [['Gamme des fêtes à ×3', 'Bilan 2027, gamme 2028'], ['Décision sur la grille de redevances', 'Installation du premier robot de cuisson'],
                                        ['Commande à l’usine depuis la tablette']])]
     rows = ['<tr><th class="q"></th>' + ''.join(f'<th>{H(v)}</th>' for v in voies) + '</tr>']
     for n, (t, mois, cases) in enumerate(trim):
