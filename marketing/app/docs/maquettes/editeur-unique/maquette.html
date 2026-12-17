@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Un seul éditeur de posts, au siège et au magasin</title>
+<link rel="stylesheet" href="../../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement. Les visuels (img/) sont dessinés par le vrai moteur du Marketing (banc/rendre_apres.php). */
+  body{margin:0;background:#F7F4EF;font-family:Gotham,system-ui,sans-serif;color:var(--ink,#1F1A17);font-size:13px}
+  .pl{width:1480px;margin:0 auto;padding:28px 30px 40px}
+  h1{font-weight:400;font-size:24px;margin:0 0 4px}
+  .sous{color:var(--muted,#7A7067);margin:0 0 22px;font-size:14px;max-width:1100px;line-height:1.45}
+  h2{font-weight:400;font-size:17px;margin:30px 0 12px;display:flex;gap:10px;align-items:baseline}
+  h2 small{color:var(--muted,#7A7067);font-size:13px}
+  .num{color:var(--accent,#8D1D2C)}
+  .avant{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .avant figure{margin:0}
+  .avant img{width:100%;display:block;border:1px solid #E6E0D8;border-radius:10px;background:#fff}
+  figcaption{font-size:12.5px;color:var(--muted,#7A7067);margin-top:6px;line-height:1.45}
+  figcaption b{color:var(--ink,#1F1A17);font-weight:500}
+
+  .scene{display:grid;grid-template-columns:1fr 330px;gap:20px;align-items:start}
+  .ecran{background:#fff;border:1px solid #E6E0D8;border-radius:12px;padding:18px 20px}
+  .ecran .tete{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  .ecran .tete span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted,#7A7067)}
+  .ecran .tete a{font-size:12.5px;color:var(--ink);text-decoration:underline}
+  .cartes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .carte{border:1px solid #E6E0D8;border-radius:10px;padding:12px}
+  .carte.choisie{border-color:var(--accent,#8D1D2C)}
+  .jour{display:flex;justify-content:space-between;align-items:flex-start}
+  .jour b{font-weight:500;font-size:13.5px} .jour small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .x{color:var(--muted);font-size:15px}
+  .mags{display:flex;gap:5px;flex-wrap:wrap;margin:9px 0}
+  .mags span{border:1px solid #D9D2C8;border-radius:6px;padding:3px 8px;font-size:12px;color:var(--muted)}
+  .mags span.on{border-color:var(--ink);color:var(--ink)}
+  .carte > img{width:100%;display:block;border-radius:6px}
+  .r{margin-top:9px}
+  .r > small{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+  .ligne{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .mises i{width:22px;height:27px;border:1px solid #D9D2C8;border-radius:4px;background:#fff;position:relative;display:inline-block}
+  .mises i::before{content:"";position:absolute;left:4px;right:4px;top:5px;height:3px;background:#C9BFB3;border-radius:1px}
+  .mises i::after{content:"";position:absolute;left:4px;right:4px;top:11px;height:9px;background:#E4DCD1;border-radius:2px}
+  .mises i.on{border-color:var(--accent);outline:1px solid var(--accent)} .mises i.on::before{background:var(--accent)}
+  .droite{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px}
+  .sw{width:30px;height:17px;border-radius:9px;background:#CFC8BF;position:relative;flex:none;display:inline-block}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+  .sw.on{background:#9C7A2E} .sw.on::after{left:15px}
+  .fonds i{width:24px;height:24px;border-radius:5px;border:1px solid #D9D2C8;display:inline-block}
+  .fonds i.on{outline:2px solid var(--accent);outline-offset:1px}
+  .btn{border:1px solid #D9D2C8;border-radius:6px;padding:5px 9px;font-size:12.5px;background:#fff;color:var(--ink);white-space:nowrap}
+  .btn.acc{border-color:var(--accent);color:var(--accent)}
+  .champ{border:1px solid #CFC8BF;border-radius:6px;padding:7px 9px;font-size:13.5px;flex:1}
+  .cpt{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:3px}
+  .prods{display:flex;flex-wrap:wrap;gap:5px}
+  .prods span{border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:3px 8px;font-size:12px}
+  .prods span.off{border-color:#D9D2C8;color:var(--muted)}
+  .seg{display:inline-flex;border:1px solid #D9D2C8;border-radius:7px;overflow:hidden}
+  .seg span{padding:5px 10px;font-size:12.5px;color:var(--muted);border-right:1px solid #D9D2C8}
+  .seg span:last-child{border-right:0}
+  .seg span.on{color:var(--accent);background:rgba(141,29,44,.05)}
+  .pied{display:flex;gap:6px;margin-top:11px}
+  .neuf{outline:2px solid rgba(232,180,40,.8);outline-offset:4px;border-radius:6px}
+  .tx{font-size:12.5px;line-height:1.45;margin-top:9px;white-space:pre-line}
+  .tx small{display:block;color:var(--muted);font-size:11.5px;margin-bottom:2px}
+  .prog{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:14px;font-size:12.5px;color:var(--muted)}
+  .prog b{background:var(--accent,#8D1D2C);color:#fff;font-weight:500;border-radius:7px;padding:9px 14px}
+  .note{background:#fff;border:1px solid #E6E0D8;border-radius:10px;padding:14px 16px;font-size:13px;line-height:1.5}
+  .note h4{margin:0 0 6px;font-weight:500;font-size:13.5px}
+  .note ul{margin:0;padding-left:17px} .note li{margin:3px 0}
+  .note + .note{margin-top:12px}
+  .pt{display:inline-block;width:8px;height:8px;border-radius:50%;background:#E8B428;margin-right:6px;vertical-align:1px}
+  .tiroir{border:1px solid #E6E0D8;border-radius:10px;background:#fff;padding:14px}
+  .tiroir h5{margin:0 0 8px;font-weight:500;font-size:13.5px}
+  .opt{border:1px solid #E6E0D8;border-radius:8px;padding:9px 10px;margin-top:7px}
+  .opt.on{border-color:var(--accent)}
+  .opt b{font-weight:500} .opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .cases{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:8px;font-size:12.5px}
+  .cases label{display:flex;gap:6px;align-items:center}
+  .cases i{width:13px;height:13px;border:1px solid #BFB6AA;border-radius:3px;display:inline-block}
+  .cases i.on{background:var(--accent);border-color:var(--accent)}
+  .cases .gris{color:var(--muted)}
+  .mag{display:grid;grid-template-columns:360px 1fr;gap:22px;align-items:start}
+  .variantes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .variantes figure{margin:0} .variantes img{width:100%;border-radius:6px;display:block;border:1px solid #E6E0D8}
+</style>
+</head>
+<body>
+<div class="pl">
+  <h1>Un seul éditeur de posts, au siège et au magasin</h1>
+  <p class="sous">Sam : « les deux éditeurs doivent être identiques et doivent être développés de la même manière », « mêmes options (avec ou sans prix), adapter le texte, templates de textes », « toujours proposer tous les produits ou plusieurs produits d'une catégorie ». La base : le community manager du magasin (Assistant IA du dashboard), son dessin et toutes ses options. Le siège n'ajoute que le choix des magasins (et de leur langue) et des réseaux.</p>
+
+  <h2><span class="num">1</span> Avant <small>deux éditeurs, deux niveaux</small></h2>
+  <div class="avant">
+    <figure><img src="avant-magasin.png"><figcaption><b>Magasin</b> · Dashboard › Assistant IA › Community manager (en ligne) : le dessin de Trooper en 4:5, la mise en page, le prix, le fond, la promotion, la phrase (« Phrases du réseau ▾ », 45 caractères), les produits.</figcaption></figure>
+    <figure><img src="avant-siege.png"><figcaption><b>Siège</b> · Marketing › Créer un post (en ligne) : un visuel par magasin, mais sans aucune de ces options ; « Modifier » ne change que le modèle, le produit et le texte.</figcaption></figure>
+  </div>
+
+  <h2><span class="num">2</span> Après, au siège <small>Marketing › Créer un post › Ses propositions</small></h2>
+  <div class="scene">
+    <div class="ecran">
+      <div class="tete"><span>Tes 2 posts · 3 magasins · à relire</span><a>Changer les magasins, le nombre ou les jours</a></div>
+      <div class="cartes">
+        <!-- Carte 1 : plusieurs produits de la catégorie « Bûches » -->
+        <div class="carte choisie">
+          <div class="jour"><div><b>ven. 18 décembre</b><small>07:30</small></div><span class="x">✕</span></div>
+          <div class="mags neuf"><span>Halle · NL</span><span class="on">Corbais · FR</span><span>Sombreffe · FR</span></div>
+          <img src="img/corbais-selection.jpg">
+          <div class="r"><small>Mise en page</small>
+            <div class="ligne mises"><i></i><i></i><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i>
+              <span class="droite">Prix <span class="sw on"></span></span></div></div>
+          <div class="r"><small>Fond</small>
+            <div class="ligne fonds"><i class="on" style="background:#F5EFE4"></i><i style="background:#8D1D2C"></i><i style="background:#F2C9A0"></i><i style="background:#1F1A17"></i>
+              <span class="droite"><span class="btn">Promo ▾</span></span></div></div>
+          <div class="r"><small>La phrase</small>
+            <div class="ligne"><span class="champ">Nos bûches de Noël</span><span class="btn acc">Phrases du réseau ▾</span></div>
+            <div class="cpt"><span>Halle la reçoit en néerlandais : « Onze kerstbûches »</span><span>18 / 45</span></div></div>
+          <div class="r neuf"><small>Les produits</small>
+            <div class="ligne"><span class="seg"><span>Un produit</span><span class="on">Plusieurs · Bûches</span></span></div>
+            <div class="prods" style="margin-top:6px"><span>Bûche chocolat</span><span>Bûche cheesecake</span><span>Bûche praliné</span><span class="off">+ ajouter</span></div></div>
+          <div class="r"><small>Réseaux</small>
+            <div class="ligne"><span class="btn acc">Facebook</span><span class="btn acc">Instagram</span></div></div>
+          <div class="tx"><small>Texte · Corbais</small>Nos bûches de Noël
+Aujourd’hui en vitrine chez L’Atelier By Corbais :
+– Bûche chocolat : 24,90 €
+– Bûche cheesecake : 24,90 €
+– Bûche praliné : 24,90 €
+Ouvert de 6 h 30 à 18 h 30.</div>
+          <div class="pied"><span class="btn">Retirer</span><span class="btn">Une autre idée</span></div>
+        </div>
+        <!-- Carte 2 : un produit, choisi dans tout le catalogue -->
+        <div class="carte">
+          <div class="jour"><div><b>sam. 19 décembre</b><small>11:00</small></div><span class="x">✕</span></div>
+          <div class="mags"><span>Halle · NL</span><span class="on">Corbais · FR</span><span>Sombreffe · FR</span></div>
+          <img src="img/corbais-vitrine-creme.jpg">
+          <div class="r"><small>Mise en page</small>
+            <div class="ligne mises"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <span class="droite">Prix <span class="sw on"></span></span></div></div>
+          <div class="r"><small>Fond</small>
+            <div class="ligne fonds"><i class="on" style="background:#F5EFE4"></i><i style="background:#8D1D2C"></i><i style="background:#F2C9A0"></i><i style="background:#1F1A17"></i>
+              <span class="droite"><span class="btn">Promo ▾</span></span></div></div>
+          <div class="r neuf"><small>Les produits</small>
+            <div class="ligne"><span class="seg"><span class="on">Un produit</span><span>Plusieurs d’une catégorie</span></span></div>
+            <div class="ligne" style="margin-top:6px"><span class="champ">Bûche chocolat</span><span class="btn">Tout le catalogue ▾</span></div></div>
+          <div class="r"><small>Réseaux</small>
+            <div class="ligne"><span class="btn acc">Facebook</span><span class="btn acc">Instagram</span></div></div>
+          <div class="tx"><small>Texte · Corbais</small>Bûche chocolat : 24,90 € chez L’Atelier By Corbais. Ouvert de 6 h 30 à 18 h 30.</div>
+          <div class="pied"><span class="btn">Retirer</span><span class="btn">Une autre idée</span></div>
+        </div>
+      </div>
+      <div class="prog">Chaque magasin reçoit le même post, dans sa langue et à son prix.<b>Programmer les 2 posts · 6 publications</b></div>
+    </div>
+    <div>
+      <div class="note"><h4>Ce qui est le même partout</h4>
+        <ul><li>Le dessin : le moteur de Trooper du dashboard, en 4:5 (photo détourée, pastille, bandeau, adresse).</li>
+        <li>Les dix mises en page, le fond, « Prix » avec ou sans, « Promo ▾ » (promotions et menus de TF Buddy).</li>
+        <li>« La phrase » : les phrases du réseau ou une phrase adaptée, 45 caractères, à la typo du titre.</li>
+        <li>« Les produits » : un produit pris dans tout le catalogue, ou plusieurs d’une catégorie (« La sélection », 4 au plus).</li></ul></div>
+      <div class="note"><h4><span class="pt"></span>Ce que le siège ajoute, et seulement ça</h4>
+        <ul><li>Les magasins et leur langue (le magasin choisi montre son visuel ; chacun le sien au programme).</li>
+        <li>Les réseaux du post.</li></ul></div>
+      <div class="note"><h4>Ce qui part</h4>
+        <ul><li>Le visuel simple du siège d’aujourd’hui.</li>
+        <li>Le passage par le studio, codé aujourd’hui et pas en ligne : il est remplacé.</li></ul></div>
+    </div>
+  </div>
+
+  <h2><span class="num">3</span> Les produits, dans les deux éditeurs <small>« Modifier » d’une carte · un exemple ouvert</small></h2>
+  <div class="mag">
+    <div class="tiroir">
+      <h5>Les produits de ce post</h5>
+      <div class="opt"><b>Un produit</b><small>Chercher dans tout le catalogue du webshop (pas seulement la gamme du moment).</small></div>
+      <div class="opt on"><b>Plusieurs d’une catégorie</b><small>Bûches · 2 à 4 produits, mise en page « La sélection ».</small>
+        <div class="cases">
+          <label><i class="on"></i>Bûche chocolat</label><label><i class="on"></i>Bûche cheesecake</label>
+          <label><i class="on"></i>Bûche praliné</label><label class="gris"><i></i>… les autres bûches du webshop</label>
+          
+        </div></div>
+      <div class="ligne" style="margin-top:10px"><span class="btn">Annuler</span><span class="btn acc">Garder ces 3 produits</span></div>
+    </div>
+    <div>
+      <div class="variantes">
+        <figure><img src="img/corbais-selection.jpg"><figcaption>Plusieurs · avec prix</figcaption></figure>
+        <figure><img src="img/corbais-selection-sans-prix.jpg"><figcaption>Plusieurs · sans prix (les photos ne bougent pas)</figcaption></figure>
+        <figure><img src="img/halle-selection.jpg"><figcaption>Le même post, chez Halle (NL)</figcaption></figure>
+        <figure><img src="img/corbais-etiquette-ruby.jpg"><figcaption>Un produit · L’étiquette, fond Ruby</figcaption></figure>
+      </div>
+      <p class="sous" style="margin-top:10px">Au magasin, la même carte sans la ligne des magasins (un seul : le sien) ; ses réseaux sont ceux de sa Page. Les visuels ci-dessus sont dessinés par le vrai moteur, sur trois vraies bûches du webshop.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

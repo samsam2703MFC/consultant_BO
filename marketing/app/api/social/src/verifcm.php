@@ -153,6 +153,8 @@ function socVerifSource(array $p): ?string
     if (str_starts_with($id, SOC_TROOP_PREFIXE)) { return 'trooper'; }
     $o = (string) ($p['origin'] ?? '');
     if ($o === 'franchise') { return 'franchise'; }
+    // Les posts du community manager du siège, magasin par magasin (17/12/2026, src/assistantsiege.php) : de Trooper.
+    if ($o === 'siege') { return 'trooper'; }
     if ($o !== '' || !empty($p['dark'])) { return null; }
     return 'siege';
 }

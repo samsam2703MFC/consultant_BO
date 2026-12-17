@@ -902,8 +902,14 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $tpl = null;
     foreach (sfModeles(true) as $m) { if ((string) $m['id'] === (string) ($b['template'] ?? '')) { $tpl = $m; } }
     if ($tpl === null) { throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le franchiseur.'); }
+    // Le siège (17/12/2026, maquette docs/maquettes/editeur-unique, src/assistantsiege.php) : la carte du dashboard, pour un
+    // magasin à la fois. Comme l'Assistant IA (modèles du dashboard, sélection, phrase, néerlandais seul) ; mais son
+    // calendrier est le sien (ni délai, ni horizon, ni jours, ni heures, ni quota, ni validation du réseau : le siège les
+    // relit lui-même) et les canaux ouverts aux franchisés ne le bornent pas.
+    $siege = ($session['via'] ?? '') === 'siege';
+    $parCm = in_array($session['via'] ?? '', ['assistant', 'siege'], true);
     // « La gamme » (fp-gamme) : seulement par les posts prêts du dashboard, qui relisent ses produits et dessinent son visuel.
-    if (sfModeleDuDashboard($tpl) && ($session['via'] ?? '') !== 'assistant') { throw new HttpError(422, 'Ce modèle se prépare dans l’Assistant IA du dashboard.'); }
+    if (sfModeleDuDashboard($tpl) && !$parCm) { throw new HttpError(422, 'Ce modèle se prépare dans l’Assistant IA du dashboard.'); }
     // Le modèle de Trooper (src/trooper.php) : textes et produit viennent de l'écran de Trooper, vérifiés ici comme le reste.
     $troop = !empty($tpl['trooper']);
     // Un dark post de la boutique (src/pubposts.php) : décidé par la route de l'Assistant IA (session, jamais le corps).
@@ -911,9 +917,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $err = [];
 
     // Canaux
-    $fb = !empty($b['fb']) && !empty($tpl['fb']) && $r['fb'];
+    $fb = !empty($b['fb']) && !empty($tpl['fb']) && ($r['fb'] || $siege);
     // Instagram unique du réseau : seul le franchiseur y publie ; le franchisé n'en a qu'une vue.
-    $ig = !empty($b['ig']) && !empty($tpl['ig']) && $r['ig'] && !socIgUnique();
+    $ig = !empty($b['ig']) && !empty($tpl['ig']) && ($r['ig'] || $siege) && !socIgUnique();
     if (!$fb && !$ig) { $err[] = 'Choisissez au moins un canal autorisé (Facebook ou Instagram).'; }
 
     // Format : post (fil), story seule, ou post + story (la story : un visuel 9:16, sans texte ni lien).
@@ -926,6 +932,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     $date = (string) ($b['date'] ?? ''); $time = (string) ($b['time'] ?? '');
     $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) ? strtotime($date . ' ' . $time) : false;
     if ($t === false) { $err[] = 'Date ou heure invalide.'; }
+    elseif ($siege) { if ($t <= time()) { $err[] = 'Cette date est passée.'; } }
     else {
         if ($t < time() + $r['delaiMinHeures'] * 3600) { $err[] = 'Programmez au moins ' . $r['delaiMinHeures'] . ' h à l’avance.'; }
         if ($t > time() + $r['horizonJours'] * 86400) { $err[] = 'Pas plus de ' . $r['horizonJours'] . ' jours à l’avance.'; }
@@ -946,7 +953,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     // Les autres produits d'une sélection (16/12/2026, maquette consultant_BO panel/docs/maquettes/posts-texte-selection) : par
     // l'Assistant IA seul (sfAbProgrammer), relus au catalogue ; le texte publié les cite tous (sfCmTexteSelection).
     $selection = null;
-    if (($session['via'] ?? '') === 'assistant' && !$troop && $prod !== null && is_array($b['autres'] ?? null) && $b['autres'] !== []) {
+    if ($parCm && !$troop && $prod !== null && is_array($b['autres'] ?? null) && $b['autres'] !== []) {
         $catSel = [];
         foreach (sfCatalogue($shop) as $p) { $catSel[(string) $p['id']] = $p; }
         $selection = [$prod];
@@ -1185,7 +1192,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
 
     if ($err) { throw new HttpError(422, implode(' ', array_unique($err))); }
     // Le budget pub choisi avec Trooper (src/pubposts.php) : relu chez Troop, jamais pris de l'écran ; null, sans pub.
-    $pub = socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null, $dark);
+    $pub = $siege ? null : socPpChoix($shop, $b, $session, $troop, count($dates), $fb, $format, $date, (($api['au'] ?? null) ?: $au) ?: null, $dark);
 
     $vars = ['produit' => $prod['name'] ?? '', 'prix' => $sansPrix ? '' : ($prod['price'] ?? ''), 'remise' => $kind === 'remise' ? $promo['value'] : '',
         'offre' => $kind === 'offre' ? $promo['value'] : '', 'prix_promo' => $kind === 'prix' ? $promo['value'] : '', 'du' => $du ? sfDate($du) : '', 'au' => $au ? sfDate($au) : '', 'libre' => $libre];
@@ -1217,7 +1224,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     }
     // Une boutique flamande (sa première langue, le néerlandais) : les posts de l'Assistant IA partent en néerlandais seul
     // (11/12/2026, Sam : « Halle toujours tout en néerlandais »), quand le modèle a son texte néerlandais.
-    if (($session['via'] ?? '') === 'assistant' && !$troop && sfLangue($s) === 'nl' && trim($texteNl) !== '') { $texte = ''; }
+    if ($parCm && !$troop && sfLangue($s) === 'nl' && trim($texteNl) !== '') { $texte = ''; }
     // Trooper : ses textes, et la mention de la promotion du réseau (dates, boutiques) ajoutée comme pour un modèle.
     $trTexte = static function (array $paire) use ($api): array {
         $m = static fn (string $t, string $k): string => $api && $t !== '' ? sfAjouter($t, (string) ($api[$k] ?? '')) : $t;
@@ -1227,7 +1234,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     if ($troop) { [$texte, $texteNl] = $trTexte($trTextes[0]); }
     // La phrase d'une sélection (12/12/2026, maquette consultant_BO panel/docs/maquettes/posts-phrase-produits) : relue par
     // l'Assistant IA (sfCmPhrase) et lui seul — « Créer un post » ne la reçoit pas.
-    $assistant = ($session['via'] ?? '') === 'assistant' && !$troop;
+    $assistant = $parCm && !$troop;
     $phraseSel = $assistant && is_string($b['phraseSelection'] ?? null) ? sfCmPhraseNette((string) $b['phraseSelection']) : '';
     // La phrase est dans la langue de la boutique : elle ouvre le texte de cette langue (l'autre s'il est seul).
     if ($phraseSel !== '') {
@@ -1236,10 +1243,10 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         else { $texteNl = sfCmAvecPhrase($texteNl, $phraseSel); }
     }
     // Une phrase changée par le franchisé (`valider`, posé par sfAbProgrammer) : le post passe « À valider ».
-    $statut = $r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) || ($assistant && !empty($session['valider'])) ? 'À valider' : 'Programmé';
+    $statut = $siege ? 'Programmé' : ($r['validation'] === 'toujours' || ($r['validation'] === 'modele' && !empty($tpl['validation'])) || ($assistant && !empty($session['valider'])) ? 'À valider' : 'Programmé');
     // « assistant » : le lot proposé par le community manager du dashboard magasin, programmé par le franchisé (src/agentboutique.php).
-    $auteur = match ((string) ($session['via'] ?? '')) { 'apercu' => 'Franchiseur (aperçu) · ', 'assistant' => 'Franchisé (Assistant IA) · ', default => 'Franchisé · ' } . $s['name'];
-    $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],
+    $auteur = match ((string) ($session['via'] ?? '')) { 'apercu' => 'Franchiseur (aperçu) · ', 'assistant' => 'Franchisé (Assistant IA) · ', 'siege' => 'Siège (Trooper) · ', default => 'Franchisé · ' } . $s['name'];
+    $post = ['id' => 'f' . date('ymdHis') . bin2hex(random_bytes(2)), 'origin' => $siege ? 'siege' : 'franchise', 'author' => $auteur, 'template' => (string) $tpl['id'],
         'type' => $troop ? $typeTr : (string) ($tpl['type'] ?? 'Produit'),
         'title' => $troop ? ($titreTr !== '' ? $titreTr : 'Trooper') : mb_substr(sfRemplir($sp((string) ($tpl['title'] ?? $tpl['name'])), $vars + ['ville' => (string) $s['name']]), 0, 120),
         'shops' => [$shop], 'ch' => [$shop => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'status' => $statut, 'date' => $date, 'time' => $time,

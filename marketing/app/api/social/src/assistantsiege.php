@@ -14,16 +14,23 @@ declare(strict_types=1);
  *     commun aux magasins choisis ;
  *   - le CALENDRIER est celui du siège : ni quota, ni délai, ni validation du réseau (comme `/integration/posts` de Troop,
  *     src/troop.php) ; aujourd'hui seul est fermé ;
- *   - chaque post devient, à la programmation, un post de modèle sur les Pages des magasins (`socTroopDepuisModele`) : le
- *     texte du modèle dans la langue de chaque Page, un visuel par prix et par langue ; programmé au jour et à l'heure
- *     (`socTroopProgrammer`). L'aperçu d'un magasin est le même chemin, à l'essai (rien n'est créé).
+ *   - L'ÉDITEUR est celui du dashboard du magasin (17/12/2026, Sam : « les deux éditeurs doivent être identiques et
+ *     doivent être développés de la même manière », maquette docs/maquettes/editeur-unique) : chaque magasin est relu et
+ *     dessiné par son moteur (src/agentboutique.php : sfAbPrete, sfAbVisuel, sfAbCorps) — mise en page, fond, prix ou
+ *     non, promotion ou menu de TF Buddy, la phrase d'une sélection et ses produits ; à la programmation, UN post par
+ *     magasin sur sa Page (sfPostCreer, `via: siege` : origine « siege », ni quota ni validation du réseau). La phrase
+ *     d'une sélection : celle du réseau part dans la langue de chaque Page ; une phrase du siège, telle quelle, et en
+ *     néerlandais celle qu'il écrit pour les Pages flamandes.
  *
  *   GET  /siege/assistant                  humeur, portrait, phrase, budget, les magasins (langues, Page), le calendrier
  *   POST /siege/assistant/propositions     {genre: proposer, jours, idee, magasins} | {genre: message, message, propositions,
  *                                          magasins} | {genre: autre, jour, propositions, magasins} → sa phrase, ses
  *                                          propositions, et pour chacune les magasins qui peuvent la publier
- *   POST /siege/assistant/apercu           {proposition, magasin} → le post de ce magasin : son texte, son visuel
- *   POST /siege/assistant/posts            {propositions: [{…, magasins}], reseaux: {fb, ig}} → un post par proposition, programmé
+ *   POST /siege/assistant/apercu           {proposition, magasins, voir} → la proposition relue, le texte de chaque magasin
+ *                                          (et s'il peut la publier), le visuel du magasin regardé, les options de la carte
+ *   GET  /siege/assistant/produits?magasins=a,b  les produits que tous vendent, par catégorie (« Un produit », « Plusieurs »)
+ *   GET  /siege/assistant/illustrations?produit=&magasin=  les illustrations du produit chez le magasin regardé
+ *   POST /siege/assistant/posts            {propositions: [{…, magasins}], reseaux: {fb, ig}} → un post par magasin, programmé
  *
  * Instagram (17/12/2026, Sam : « ajouter Instagram aux posts du siège », maquette docs/maquettes/trooper-siege-instagram) :
  * le post Instagram d'un magasin part sur le compte relié à sa Page, avec son visuel et son texte ; un magasin sans compte
@@ -40,7 +47,13 @@ function socCmSiegeRoute(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/siege/assistant') { return [200, socCmSiegeEtat()]; }
     if ($method === 'POST' && $path === '/siege/assistant/propositions') { return [200, socCmSiegeProposer(body())]; }
     if ($method === 'POST' && $path === '/siege/assistant/apercu') { return [200, socCmSiegeApercu(body())]; }
+    if ($method === 'GET' && $path === '/siege/assistant/produits') { return [200, socCmSiegeProduits(socCmSiegeChoisis(explode(',', (string) ($_GET['magasins'] ?? ''))))]; }
     if ($method === 'POST' && $path === '/siege/assistant/posts') { return [201, socCmSiegeProgrammer(body())]; }
+    // Les illustrations d'un produit chez le magasin regardé (17/12/2026, maquette editeur-unique-magasin) : la même liste
+    // que chez le franchisé ; le choix part avec la proposition (`illus`) et chaque magasin le relit chez lui.
+    if ($method === 'GET' && $path === '/siege/assistant/illustrations') {
+        return [200, sfAbIllustrations(socCmSiegeChoisis([(string) ($_GET['magasin'] ?? '')])[0], (string) ($_GET['produit'] ?? ''))];
+    }
     if ($method === 'POST' && $path === '/siege/assistant/voix') {
         $d = TroopCm::exiger(TroopCm::appeler(['op' => 'voix'] + socCmSiegeQui(false), 60));
         return [200, ['audio' => (string) ($d['audio'] ?? '')]];
@@ -270,36 +283,158 @@ function socCmSiegeProposer(array $b): array
     return sfCmTroop($d) + ['propositions' => $props];
 }
 
-/** Le corps de `socTroopDepuisModele` pour une proposition : seulement les champs que son modèle ouvre. */
-function socCmSiegeCorps(array $p, array $pages): array
+/**
+ * La phrase d'une sélection dans la langue de chaque magasin. Le siège l'écrit en français : une phrase du réseau part,
+ * dans chaque Page, dans la langue de la Page (la même phrase, par son numéro) ; une phrase à lui part telle quelle, et en
+ * néerlandais celle qu'il a écrite pour les Pages flamandes (`phraseSelectionNl`). Sans phrase : la première du réseau.
+ * Rend ['fr' => …, 'nl' => …, 'libre' => bool] ; 'nl' vaut '' pour une phrase libre pas encore écrite en néerlandais.
+ */
+function socCmSiegePhrase(array $p, string $jour): array
 {
-    $id = (string) ($p['modele'] ?? '');
-    $tpl = null;
-    foreach (sfCmModeles() as $m) { if ((string) $m['id'] === $id) { $tpl = $m; break; } }
-    if ($tpl === null) { throw new HttpError(422, 'Ce modèle n’est plus ouvert : demande une autre idée.'); }
-    $ouverts = socTroopChampsModele($tpl);
-    $b = ['modele' => $id, 'pages' => $pages];
-    $champs = ['produit' => $p['produit'] ?? null, 'remise' => $p['remise'] ?? null, 'offre' => $p['offre'] ?? null, 'prixPromo' => $p['prixPromo'] ?? null,
-        'du' => $p['du'] ?? null, 'au' => $p['au'] ?? null, 'phrase' => $p['phrase'] ?? null];
-    foreach ($champs as $k => $v) {
-        if ($v !== null && $v !== '' && in_array($k, $ouverts, true)) { $b[$k] = is_scalar($v) ? $v : ''; }
+    $fr = sfCmPhrases('fr', $jour); $nl = sfCmPhrases('nl', $jour);
+    $parId = static fn (array $l, string $id): ?array => array_values(array_filter($l, static fn ($x) => $x['id'] === $id))[0] ?? null;
+    $t = is_string($p['phraseSelection'] ?? null) ? sfCmPhraseNette((string) $p['phraseSelection']) : '';
+    if ($t === '') {
+        $x = $fr[0] ?? null;
+        return $x === null ? ['fr' => '', 'nl' => '', 'libre' => false] : ['fr' => $x['texte'], 'nl' => (string) ($parId($nl, $x['id'])['texte'] ?? $x['texte']), 'libre' => false];
     }
-    return $b;
-}
-
-/** Le post d'un magasin pour une proposition, tel que sa Page le publiera : rien n'est créé. */
-function socCmSiegeApercu(array $b): array
-{
-    $p = is_array($b['proposition'] ?? null) ? $b['proposition'] : throw new HttpError(422, 'proposition attendue');
-    $id = (string) ($b['magasin'] ?? '');
-    [, $r] = socTroopDepuisModele(socCmSiegeCorps($p, [$id]) + ['essai' => true]);
-    $page = $r['pages'][0] ?? throw new HttpError(422, 'Aperçu impossible pour ce magasin.');
-    return ['magasin' => $id, 'titre' => (string) ($r['titre'] ?? ''), 'message' => (string) $page['message'], 'image' => (string) $page['image'], 'langues' => $page['langues']];
+    foreach ($fr as $x) {
+        if (sfCmPhraseCle($x['texte']) === sfCmPhraseCle($t)) { return ['fr' => $x['texte'], 'nl' => (string) ($parId($nl, $x['id'])['texte'] ?? $x['texte']), 'libre' => false]; }
+    }
+    $tNl = is_string($p['phraseSelectionNl'] ?? null) ? sfCmPhraseNette((string) $p['phraseSelectionNl']) : '';
+    return ['fr' => $t, 'nl' => $tNl, 'libre' => true];
 }
 
 /**
- * Programmer : chaque proposition devient un post de modèle sur les Pages des magasins qui peuvent la publier (relus ici),
- * puis est programmée à son jour et à son heure. Un post qui échoue est dit, les autres partent.
+ * Une proposition relue pour UN magasin par le moteur du dashboard (src/agentboutique.php : sfAbPrete) : sa promotion ou
+ * son menu relus chez lui, son texte dans la langue de sa Page, à son prix ; dessinée seulement si `$dessiner`.
+ * `$autres` : les autres produits de la sélection, tels que le premier magasin les a pris (les mêmes partout).
+ */
+function socCmSiegePrete(array $p, array $m, string $jour, array $phrase, ?array $autres, bool $dessiner): array
+{
+    $q = $p;
+    if (($p['mise'] ?? null) === 'selection') {
+        $q['phraseSelection'] = $m['langue'] === 'nl' ? $phrase['nl'] : $phrase['fr'];
+        if ($autres !== null) { $q['autres'] = $autres; }
+    }
+    $n = sfAbPrete($m['id'], $q, $jour, sfAbModeles(), [], null, $dessiner);
+    if ($n === null) { return ['ok' => false, 'raison' => 'ce modèle n’est plus ouvert par le réseau', 'n' => null]; }
+    $err = $n['erreurs'];
+    if (($n['mise'] ?? null) === 'selection') {
+        if ($m['langue'] === 'nl' && $phrase['libre'] && $phrase['nl'] === '') { $err[] = 'Écris la phrase en néerlandais : sa Page publie en néerlandais.'; }
+        if ($autres !== null && array_values((array) ($n['autres'] ?? [])) !== array_values($autres)) { $err[] = 'Un produit de la sélection manque à son catalogue.'; }
+    }
+    return ['ok' => $err === [], 'raison' => $err === [] ? null : (string) $err[0], 'n' => ['erreurs' => $err] + $n];
+}
+
+/** Les jour et heure d'une proposition du siège : un jour AAAA-MM-JJ (le calendrier se relit à la programmation). */
+function socCmSiegeJour(array $p): string
+{
+    $j = (string) ($p['jour'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $j) || date('Y-m-d', (int) strtotime($j)) !== $j) { throw new HttpError(422, 'Jour invalide (AAAA-MM-JJ).'); }
+    return $j;
+}
+
+/**
+ * L'aperçu d'une proposition dans chaque magasin choisi (17/12/2026, maquette docs/maquettes/editeur-unique : la carte du
+ * dashboard, « les deux éditeurs doivent être identiques »). Chaque magasin est relu par le moteur du dashboard ; seul
+ * celui qu'on regarde (`voir`, sinon le premier qui peut publier) est dessiné. Rend la proposition telle que l'écran la
+ * garde (relue chez le magasin regardé, la phrase du siège en français), le post de chaque magasin (son texte, s'il
+ * peut publier et pourquoi pas), le visuel du magasin regardé, et ce que la carte propose : les phrases du réseau, les
+ * promotions et les menus de TF Buddy du produit chez lui.
+ */
+function socCmSiegeApercu(array $b): array
+{
+    $p = is_array($b['proposition'] ?? null) ? $b['proposition'] : throw new HttpError(422, 'proposition attendue');
+    $jour = socCmSiegeJour($p);
+    $ids = socCmSiegeChoisis($b['magasins'] ?? ($p['magasins'] ?? []));
+    $voir = (string) ($b['voir'] ?? ($b['magasin'] ?? ''));
+    $phrase = socCmSiegePhrase($p, $jour);
+    $mags = socCmSiegeMagasinsDe($p, $ids);
+    // Le magasin regardé d'abord : il est dessiné, et la sélection qu'il prend est celle de tous.
+    usort($mags, static fn ($a, $c) => ($c['id'] === $voir) <=> ($a['id'] === $voir));
+    $pages = []; $vue = null; $autres = null;
+    foreach ($mags as $m) {
+        if (!$m['ok']) { $pages[$m['id']] = $m + ['texte' => '', 'titre' => '']; continue; }
+        $r = socCmSiegePrete($p, $m, $jour, $phrase, $autres, $vue === null);
+        if ($vue === null && $r['ok']) { $vue = ['magasin' => $m['id']] + $r['n']; }
+        if ($r['n'] !== null && ($r['n']['mise'] ?? null) === 'selection' && $autres === null && $r['ok']) { $autres = array_values((array) ($r['n']['autres'] ?? [])); }
+        $pages[$m['id']] = ['id' => $m['id'], 'nom' => $m['nom'], 'langue' => $m['langue'], 'ok' => $r['ok'], 'raison' => $r['raison'],
+            'texte' => (string) ($r['n']['texte'] ?? ''), 'titre' => (string) ($r['n']['titre'] ?? '')];
+    }
+    // L'ordre des magasins tel qu'ils ont été choisis.
+    $pages = array_values(array_filter(array_map(static fn ($id) => $pages[$id] ?? null, $ids)));
+    if ($vue === null) {
+        return ['proposition' => ['magasins' => array_map(static fn ($x) => array_intersect_key($x, array_flip(['id', 'nom', 'langue', 'ok', 'raison'])), $pages)] + $p,
+            'voir' => null, 'image' => null, 'pages' => $pages, 'options' => socCmSiegeOptions(null, null, $jour)];
+    }
+    $n = $vue;
+    $prop = array_diff_key($n, array_flip(['magasin', 'image', 'canaux', 'texte', 'titre', 'erreurs', 'phraseSelection', 'accrocheSelection', 'phraseLibre', 'jour', 'heure']))
+        + ['jour' => $jour, 'heure' => socCmSiegeHeure((string) ($p['heure'] ?? '')),
+            'phraseSelection' => ($n['mise'] ?? null) === 'selection' ? $phrase['fr'] : null,
+            'phraseSelectionNl' => ($n['mise'] ?? null) === 'selection' && $phrase['libre'] ? $phrase['nl'] : null,
+            'phraseLibre' => ($n['mise'] ?? null) === 'selection' && $phrase['libre'],
+            // ce que les Pages flamandes reçoivent, pour le dire sous la case (jamais relu au retour)
+            'phraseNl' => ($n['mise'] ?? null) === 'selection' ? $phrase['nl'] : null,
+            'titre' => (string) ($n['titre'] ?? ''), 'erreurs' => [],
+            'magasins' => array_map(static fn ($x) => array_intersect_key($x, array_flip(['id', 'nom', 'langue', 'ok', 'raison'])), $pages)];
+    if (isset($p['modeleAvant'])) { $prop['modeleAvant'] = $p['modeleAvant']; }
+    return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages,
+        'options' => socCmSiegeOptions((string) $n['magasin'], ($n['produit'] ?? null) !== null ? (string) $n['produit'] : null, $jour)];
+}
+
+/** Ce que la carte propose : les fonds, les mises en page (sauf « La gamme »), les phrases du réseau, et pour le produit
+ * chez le magasin regardé ses promotions et ses menus de TF Buddy (lus là, jamais inventés). */
+function socCmSiegeOptions(?string $shop, ?string $produit, string $jour): array
+{
+    $promos = $shop !== null && $produit !== null ? sfAbPromos($shop, $produit) : [];
+    $menus = $shop !== null && $produit !== null ? sfAbMenus($shop, $produit) : [];
+    return [
+        'fonds' => array_map(static fn ($k, $f) => ['id' => $k, 'nom' => $f['nom'], 'couleur' => $f['fond']], array_keys(SOC_VA_FONDS), SOC_VA_FONDS),
+        'mises' => array_values(array_filter(array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom'], 'detail' => $m['detail']], array_keys(SOC_VA_MISES), SOC_VA_MISES),
+            static fn ($m) => $m['id'] !== 'gamme')),
+        'phrases' => sfCmPhrases('fr', $jour), 'phraseMax' => SF_CM_PHRASE_MAX, 'autresMax' => SF_CM_AUTRES_MAX,
+        'promotions' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) ($x['court'] ?: $x['nom']),
+            'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'quand' => socPromoCreneauTexte($x, 'fr'), 'vaut' => socPromoVautLe($x, $jour)], $promos ?? []),
+        'menus' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) $x['court'], 'detail' => (string) $x['detail']], $menus ?? []),
+        'promosLues' => $promos !== null, 'menusLus' => $menus !== null,
+    ];
+}
+
+/**
+ * Les produits que les magasins choisis vendent tous (le catalogue de leur webshop, pas seulement la gamme du moment) :
+ * pour « Un produit » et « Plusieurs d'une catégorie ». Nom et prix du premier magasin ; une photo ou non (sans photo, ni
+ * post ni sélection pour lui).
+ */
+function socCmSiegeProduits(array $ids): array
+{
+    $communs = array_flip(socCmSiegeCatalogue($ids));
+    $out = []; $cats = [];
+    foreach (sfCatalogue($ids[0]) as $x) {
+        if (!isset($communs[(string) $x['id']])) { continue; }
+        $cat = trim((string) ($x['gamme'] ?? '')) ?: 'Autres';
+        $out[] = ['id' => (string) $x['id'], 'nom' => (string) $x['name'], 'prix' => (string) $x['price'], 'categorie' => $cat,
+            'photo' => trim((string) ($x['photo'] ?? '')) !== '' || trim((string) ($x['img'] ?? '')) !== ''];
+        $cats[$cat] = true;
+    }
+    return ['produits' => $out, 'categories' => array_keys($cats), 'autresMax' => SF_CM_AUTRES_MAX];
+}
+
+/** Un post du siège déjà programmé pour ce magasin, ce jour, ce modèle et ce produit (un second clic n'en refait pas). */
+function socCmSiegeDeja(string $shop, array $n): ?array
+{
+    foreach (socItems('posts') as $x) {
+        if (($x['origin'] ?? '') !== 'siege' || !empty($x['refus']) || array_map('strval', (array) ($x['shops'] ?? [])) !== [$shop]) { continue; }
+        if ((string) ($x['date'] ?? '') === (string) $n['jour'] && (string) ($x['template'] ?? '') === (string) $n['modele'] && (string) ($x['product'] ?? '') === (string) ($n['produit'] ?? '')) { return $x; }
+    }
+    return null;
+}
+
+/**
+ * Programmer : chaque proposition devient UN post par magasin, sur sa Page (17/12/2026, maquette editeur-unique) — le
+ * même chemin que le dashboard du magasin (sfAbCorps, sfAbVisuel, sfPostCreer), avec `via: siege` : le calendrier du
+ * siège (pas de quota, pas de validation), l'origine « siege ». Le magasin qui ne peut pas la publier est dit, les autres
+ * partent ; un post déjà programmé (même magasin, jour, modèle, produit) est reconnu, pas refait.
  */
 function socCmSiegeProgrammer(array $b): array
 {
@@ -307,35 +442,56 @@ function socCmSiegeProgrammer(array $b): array
     if (!$props) { throw new HttpError(422, 'Aucun post à programmer.'); }
     if (count($props) > SF_CM_POSTS_MAX) { throw new HttpError(422, SF_CM_POSTS_MAX . ' posts au plus.'); }
     $reseaux = socCmSiegeReseaux($b['reseaux'] ?? null);
+    $tpls = sfAbModeles();
     $posts = []; $publications = 0;
     foreach ($props as $p) {
         $jour = (string) ($p['jour'] ?? '');
         $heure = socCmSiegeHeure((string) ($p['heure'] ?? ''));
+        $ligne = ['jour' => $jour, 'heure' => $heure, 'id' => null, 'ids' => [], 'titre' => '', 'statut' => '', 'magasins' => [], 'publications' => 0, 'refus' => [], 'erreur' => null];
         try {
             socCmSiegeJours([$jour]);
             $ids = socCmSiegeChoisis($p['magasins'] ?? []);
-            $ok = array_column(array_filter(socCmSiegeMagasinsDe($p, $ids), static fn ($m) => $m['ok']), 'id');
-            if (!$ok) { throw new HttpError(422, 'Aucun des magasins choisis ne peut publier ce post.'); }
-            $ch = socCmSiegeCanaux($ok, $reseaux);
-            if (!$ch) { throw new HttpError(422, 'Aucun des magasins choisis n’a de compte Instagram relié.'); }
-            $ok = array_map('strval', array_keys($ch));
-            [, $cree] = socTroopDepuisModele(socCmSiegeCorps($p, $ok));
-            $id = (string) $cree['post']['id'];
-            // Le brouillon de Troop est en Facebook seul : il prend les canaux de chaque magasin avant d'être programmé.
-            $brouillon = socTroopPost($id);
-            $brouillon['ch'] = $ch;
-            $brouillon['fb'] = (bool) array_filter(array_column($ch, 'fb'));
-            $brouillon['ig'] = (bool) array_filter(array_column($ch, 'ig'));
-            $r = socStateSave(['changes' => ['posts' => ['upsert' => [$brouillon]]]]);
-            if ($r['errors']) { throw new HttpError(422, (string) $r['errors'][0]['error']); }
-            $etat = socTroopProgrammer($id, ['date' => $jour, 'heure' => $heure]);
-            $canaux = array_sum(array_map(static fn ($c) => (int) $c['fb'] + (int) $c['ig'], $ch));
-            $posts[] = ['jour' => $jour, 'heure' => $heure, 'id' => $id, 'titre' => (string) $etat['post']['titre'], 'statut' => (string) $etat['post']['statut'],
-                'magasins' => $ok, 'publications' => $canaux, 'erreur' => null];
-            $publications += $canaux;
+            $phrase = socCmSiegePhrase($p, $jour);
+            $ch = socCmSiegeCanaux($ids, $reseaux);
+            $autres = null;
+            foreach (socCmSiegeMagasinsDe($p, $ids) as $m) {
+                try {
+                    if (!$m['ok']) { throw new HttpError(422, ucfirst((string) $m['raison']) . '.'); }
+                    if (!isset($ch[$m['id']])) { throw new HttpError(422, 'Pas de compte Instagram relié.'); }
+                    $r = socCmSiegePrete($p, $m, $jour, $phrase, $autres, false);
+                    if (!$r['ok']) { throw new HttpError(422, (string) $r['raison']); }
+                    $n = ['heure' => $heure] + $r['n'];
+                    if (($n['mise'] ?? null) === 'selection' && $autres === null) { $autres = array_values((array) ($n['autres'] ?? [])); }
+                    if (($deja = socCmSiegeDeja($m['id'], $n)) !== null) {
+                        $ligne['ids'][] = (string) $deja['id']; $ligne['magasins'][] = $m['id'];
+                        $ligne['titre'] = $ligne['titre'] ?: (string) ($deja['title'] ?? ''); $ligne['statut'] = (string) ($deja['status'] ?? '');
+                        continue;
+                    }
+                    $tpl = $tpls[$n['modele']];
+                    $fb = !empty($tpl['fb']) && $ch[$m['id']]['fb'];
+                    $ig = !empty($tpl['ig']) && $ch[$m['id']]['ig'] && !socIgUnique();
+                    if (!$fb && !$ig) { throw new HttpError(422, 'Son modèle n’ouvre pas ces réseaux.'); }
+                    $corps = sfAbCorps($n, $fb, $ig);
+                    if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($m['id'], $tpl, $n); }
+                    $post = sfPostCreer($m['id'], $corps, ['via' => 'siege']);
+                    $ligne['ids'][] = (string) $post['id']; $ligne['magasins'][] = $m['id'];
+                    $ligne['titre'] = $ligne['titre'] ?: (string) $post['title']; $ligne['statut'] = (string) $post['status'];
+                    $ligne['publications'] += (int) $fb + (int) $ig;
+                } catch (HttpError $e) {
+                    $ligne['refus'][] = ['magasin' => $m['id'], 'nom' => $m['nom'], 'erreur' => $e->getMessage()];
+                } catch (Throwable $e) {
+                    error_log('assistantsiege : post du ' . $jour . ' pour ' . $m['id'] . ' — ' . $e->getMessage());
+                    $ligne['refus'][] = ['magasin' => $m['id'], 'nom' => $m['nom'], 'erreur' => 'Le post n’a pas pu être préparé : réessaie.'];
+                }
+            }
+            $ligne['id'] = $ligne['ids'][0] ?? null;
+            if ($ligne['id'] === null) { throw new HttpError(422, 'Aucun magasin n’a pu le recevoir : ' . implode(' · ', array_map(static fn ($x) => $x['nom'] . ' : ' . $x['erreur'], $ligne['refus']))); }
+            if ($ligne['refus']) { $ligne['erreur'] = implode(' · ', array_map(static fn ($x) => $x['nom'] . ' : ' . $x['erreur'], $ligne['refus'])); }
+            $publications += $ligne['publications'];
         } catch (HttpError $e) {
-            $posts[] = ['jour' => $jour, 'heure' => $heure, 'id' => null, 'titre' => '', 'statut' => '', 'magasins' => [], 'publications' => 0, 'erreur' => $e->getMessage()];
+            $ligne['erreur'] = $e->getMessage();
         }
+        $posts[] = $ligne;
     }
     $n = count(array_filter($posts, static fn ($x) => $x['id'] !== null));
     if ($n > 0) { socLog(socUser(), 'Créer un post', "Trooper : $n post" . ($n > 1 ? 's' : '') . " programmé" . ($n > 1 ? 's' : '') . ", $publications publication" . ($publications > 1 ? 's' : '')); }

@@ -273,3 +273,12 @@ export const lireAudit = <T = unknown>(relire = false) => franchiseApi<T>('GET',
 export const voixAssistant = () => franchiseApi<{ audio: string }>('POST', '/franchise/assistant/voix', avecShop({}))
 /** La dictée : l'enregistrement (base64) → le texte. */
 export const ecouteAssistant = (audio: string, type: string) => franchiseApi<{ texte: string }>('POST', '/franchise/assistant/ecoute', avecShop({ audio, type }))
+
+// L'éditeur unique, bloqué sur la boutique de la session (17/12/2026, api/social/src/assistantmagasin.php ; l'adaptateur :
+// src/lib/franchise/editeur.ts). Le serveur relit la boutique dans la session : `shop` ne fait que la désigner.
+export const apercuEditeur = <T = unknown>(proposition: object) => franchiseApi<T>('POST', '/franchise/assistant/apercu', avecShop({ proposition }))
+export const produitsEditeur = <T = unknown>() => franchiseApi<T>('GET', `/franchise/assistant/produits?${sh()}`)
+export const illustrationsEditeur = <T = unknown>(produit: string) =>
+  franchiseApi<T>('GET', `/franchise/assistant/illustrations?${sh()}&produit=${encodeURIComponent(produit)}`)
+export const pubEditeur = <T = unknown>() => franchiseApi<T>('GET', `/franchise/assistant/pub?${sh()}`)
+export const programmerEditeur = <T = unknown>(propositions: object[]) => franchiseApi<T>('POST', '/franchise/assistant/posts', avecShop({ propositions }))

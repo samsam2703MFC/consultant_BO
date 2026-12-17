@@ -6881,18 +6881,15 @@
   const ipvPrixImpose = p => ((ipvModele(p.modele) || {}).promo || {}).kind === 'prix';
   /** Rien à écrire en grand sans prix : ni remise, ni offre, ni promotion. */
   const ipvRienEnGrand = p => p.sansPrix && p.remise == null && !p.offre && !p.promotion && !p.menu;
+  /**
+   * « Préparer mes posts » (17/12/2026, maquette marketing/app/docs/maquettes/editeur-unique-magasin ; Sam : « il faut que
+   * les deux soient les mêmes ») : l'éditeur unique de l'application Marketing, celui du siège bloqué sur le magasin, dans
+   * Community manager › Réseaux sociaux › Créer un post. Les posts prêts ci-dessous (IPV) ne s'ouvrent plus.
+   */
   function ipvOuvrir() {
-    if (estMobile()) { return; }
-    if (IPV.shop !== S.shop) { Object.assign(IPV, { shop: S.shop, ecran: 'produits', d: null, coches: [], prets: [], reste: 0, exclure: [], cal: null, pub: null, pose: {}, choix: null, tiroir: null, res: null, fait: '', msg: '', menu: null,
-      autre: true, cat: null, catTout: false, q: '', gammes: [], chat: null, lie: null, ill: {}, illus: {} }); }
-    if (IPV.fait) { Object.assign(IPV, { ecran: 'produits', prets: [], exclure: [], pose: {}, res: null, fait: '', msg: '' }); }
-    IPV.ouvert = true; IAP.ouvert = false; IAB.ouvert = false;
-    IA.agent = IAP_CM; IA.onglet = 'rep';
-    // sur la page seulement : « Sa réponse » du community manager (la fenêtre de l'assistant n'a pas la place)
-    if (!iaSurPage()) { iaPage('b'); } else { IA.pm = 'b'; iaRendre(); }
-    if (!IPV.d) { ipvLireProduits(); }
-    const c = document.querySelector('.ipv-c');
-    if (c && c.scrollIntoView) { c.scrollIntoView({ block: 'nearest' }); }
+    IPV.ouvert = false; IAP.ouvert = false; IAB.ouvert = false;
+    if (IA.ouvert) { iaFermer(); }
+    allerVers('social', { onglet: 'publier' });
   }
   function ipvLireProduits() {
     const shop = IPV.shop;
@@ -7773,7 +7770,7 @@
     if (IAB.etat !== 'pret' || !IAB.cal) { return `<div class="ipv iab"><h2>Le brief de vos posts</h2><p class="m">Je lis le calendrier du magasin, la gamme en cours et vos modèles…</p></div>`; }
     if (!IAB.cal.brief) {
       return `<div class="ipv iab"><h2>Le brief de vos posts</h2><p class="att">Le Marketing ne connaît pas encore le brief des posts : mise à jour à déployer.</p>
-        <div class="ia-pied-posts"><span>En attendant, les posts prêts par produit restent ouverts.</span><span class="b">${IAB.secours ? '<button type="button" class="db-btn" data-iabsecours="1">Préparer sans brief</button>' : ''}<button type="button" class="db-btn prim" data-iabipv="1">Préparer mes posts ›</button></span></div></div>`;
+        <div class="ia-pied-posts"><span>En attendant, « Créer un post » reste ouvert.</span><span class="b">${IAB.secours ? '<button type="button" class="db-btn" data-iabsecours="1">Préparer sans brief</button>' : ''}<button type="button" class="db-btn prim" data-iabipv="1">Préparer mes posts ›</button></span></div></div>`;
     }
     return `<div class="ipv iab">${IAB.vue === 'promos' ? iabEcranPromos() : IAB.mode === 'mois' ? iabmEcran() : IAB.vue === 'modeles' ? iabEcranModeles() : iabEcranBrief()}</div>`;
   }

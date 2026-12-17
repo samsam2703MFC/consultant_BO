@@ -5,3 +5,5 @@ dist
 .env
 tsconfig.tsbuildinfo
 public/uploads
+# Les fichiers déposés de l'API Social (un banc local y écrit aussi) : jamais dans le dépôt.
+api/social/public/uploads/

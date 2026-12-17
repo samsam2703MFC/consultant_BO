@@ -58,6 +58,7 @@ require_once __DIR__ . '/trooper.php';
 require_once __DIR__ . '/pubposts.php';
 require_once __DIR__ . '/verifcm.php';
 require_once __DIR__ . '/assistantsiege.php';
+require_once __DIR__ . '/assistantmagasin.php';
 
 date_default_timezone_set('Europe/Brussels');
 

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import '../franchise/publier.css'
 import './trooper-siege.css'
-import { addDays, dLabel } from '../../lib/social/format'
-import { apercuSiege, demanderSiege, ecouteSiege, lireTrooperSiege, programmerSiege, voixSiege } from '../../lib/social/api-trooper-siege'
-import type { ApercuSiege, EtatSiege, PostProgramme, PropositionSiege, ReponseSiege, Reseaux } from '../../lib/social/api-trooper-siege'
+import { addDays } from '../../lib/social/format'
+import { apiSiege } from '../../lib/social/api-trooper-siege'
+import type { ApiEditeur, EtatEditeur, ProduitsSiege, PropositionSiege, PubEditeur, ReponseSiege, Reseaux } from '../../lib/social/api-trooper-siege'
+import CarteSiege from './CarteSiege'
+import type { Carte } from './CarteSiege'
 
 /**
  * Trooper dans « Créer un post » du siège (17/12/2026, maquette docs/maquettes/trooper-siege-tous-magasins) : la structure
@@ -11,17 +14,14 @@ import type { ApercuSiege, EtatSiege, PostProgramme, PropositionSiege, ReponseSi
  * les magasins (tous par défaut), le nombre de posts et les jours ; Trooper propose un post par jour ; chaque magasin le
  * reçoit dans la langue de sa Page, à son prix et avec son visuel (aperçu magasin par magasin). « Programmer » crée un
  * post par proposition sur les Pages des magasins, au calendrier du siège : ni quota ni validation.
+ * Depuis le 17/12/2026 (maquette docs/maquettes/editeur-unique), chaque proposition est la carte du dashboard du magasin
+ * (CarteSiege), dessinée par le même moteur : mise en page, fond, prix, promotion, phrase, produits.
+ * Depuis le 17/12/2026 (maquette docs/maquettes/editeur-unique-magasin), c'est L'éditeur : le même pour le magasin
+ * (`api` : src/lib/franchise/editeur.ts), bloqué sur le magasin de sa session et sa langue, sa Page Facebook seulement
+ * (ni Instagram ni Page de la marque), avec les règles du réseau (quota, heures, « À valider ») et le dark post.
  */
 
 export type PhaseSiege = 'questions' | 'propositions' | 'programmes'
-
-interface Carte {
-  prop: PropositionSiege
-  /** Le magasin dont on regarde le post. */
-  vu: string
-  /** Le résultat de la programmation. */
-  fait?: PostProgramme
-}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'erreur'
 const euros = (n: number) => `${Math.round(n)} €`
@@ -32,8 +32,8 @@ const lundi = (j: string) => {
   return addDays(j, -((d.getDay() + 6) % 7))
 }
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
-/** La clé d'un aperçu : ce qui change le post d'un magasin. */
-const cleApercu = (p: PropositionSiege, magasin: string) => [p.modele, p.produit, p.phrase, p.du, p.au, magasin].join('|')
+/** « 07:00 » → « 7 h », « 20:30 » → « 20 h 30 ». */
+const heureCourte = (h?: string) => (h ? `${Number(h.slice(0, 2))} h${h.slice(3, 5) !== '00' ? ` ${h.slice(3, 5)}` : ''}` : '')
 const okDe = (p: PropositionSiege) => p.magasins.filter((m) => m.ok)
 /** « Halle », « Halle et Corbais », « Halle, Corbais et Wavre ». */
 const listeNoms = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : (l[0] ?? ''))
@@ -45,32 +45,51 @@ export interface TrooperSiegeProps {
   onPropositions: (n: number) => void
   onCalendrier: () => void
   onMoiMeme: () => void
+  /** Son API : le siège par défaut ; le magasin, bloqué sur sa session (src/lib/franchise/editeur.ts). */
+  api?: ApiEditeur
+  /** Venu d'un jour du calendrier (au magasin) : ce jour est coché s'il est ouvert. */
+  jourVoulu?: string | null
+  /** Une idée déjà écrite (un modèle, une promotion, l'audit Google). */
+  ideeVoulue?: string
+  /** Sous sa bulle, en plus (au magasin : « Audit Google »). */
+  panneauEnPlus?: ReactNode
+  /** À la place des questions et des cartes (au magasin : l'audit Google ouvert). */
+  aLaPlace?: ReactNode
 }
 
-export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendrier, onMoiMeme }: TrooperSiegeProps) {
-  const [cm, setCm] = useState<EtatSiege | null>(null)
+export default function TrooperSiege(props: TrooperSiegeProps) {
+  const { phase, onPhase, onPropositions, onCalendrier, onMoiMeme, api = apiSiege, jourVoulu, ideeVoulue, panneauEnPlus, aLaPlace } = props
+  const auMagasin = api.mode === 'magasin'
+  const [cm, setCm] = useState<EtatEditeur | null>(null)
   const [lecture, setLecture] = useState(true)
   const [choisis, setChoisis] = useState<string[]>([])
   const [n, setN] = useState(3)
   const [jours, setJours] = useState<string[]>([])
-  const [idee, setIdee] = useState('')
+  const [idee, setIdee] = useState(ideeVoulue ?? '')
   // Instagram (17/12/2026, maquette docs/maquettes/trooper-siege-instagram) : sur le compte de chaque magasin.
-  const [reseaux, setReseaux] = useState<Reseaux>({ fb: true, ig: true })
+  // Au magasin : sa Page Facebook seulement (Sam, 17/12/2026 : « pas d'Instagram et de pages marque dans les modules de shop »).
+  const [reseaux, setReseaux] = useState<Reseaux>(auMagasin ? { fb: true, ig: false } : { fb: true, ig: true })
+  // Les budgets d'un dark post (au magasin), lus à la première carte.
+  const [pub, setPub] = useState<PubEditeur | null>(null)
   const [cartes, setCartes] = useState<Carte[]>([])
-  const [apercus, setApercus] = useState<Record<string, ApercuSiege | { erreur: string } | null>>({})
+  // Le catalogue commun aux magasins choisis, lu quand on ouvre « Les produits » d'une carte.
+  const [catalogue, setCatalogue] = useState<{ cle: string; l: ProduitsSiege | null; erreur: string } | null>(null)
+  // Le dernier dessin demandé par carte : une réponse plus ancienne est jetée.
+  const seq = useRef<Record<string, number>>({})
   const [busy, setBusy] = useState<string | null>(null)
   const [erreur, setErreur] = useState('')
   const [dire, setDire] = useState('')
-  const [edite, setEdite] = useState<string | null>(null)
   const [ecoute, setEcoute] = useState(false)
   const [parle, setParle] = useState(false)
   const rec = useRef<MediaRecorder | null>(null)
 
   const relire = () =>
-    lireTrooperSiege()
+    api
+      .lire()
       .then((x) => {
         setCm(x)
         setChoisis((l) => (l.length ? l : x.magasins.filter((m) => m.facebook).map((m) => m.id)))
+        if (jourVoulu && x.calendrier.jours.some((j) => j.jour === jourVoulu && j.ouvert)) setJours((l) => (l.length ? l : [jourVoulu]))
       })
       .catch((e) => setCm({ disponible: false, erreur: message(e), calendrier: { jours: [] }, magasins: [], postsMax: 9 }))
       .finally(() => setLecture(false))
@@ -78,24 +97,22 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
     void relire()
   }, [])
   useEffect(() => onPropositions(cartes.length), [cartes.length])
-
-  // Les aperçus des magasins regardés, lus à la demande (un visuel par magasin, rien n'est créé).
-  const manquants = cartes.filter((c) => c.vu && apercus[cleApercu(c.prop, c.vu)] === undefined)
   useEffect(() => {
-    for (const c of manquants) {
-      const k = cleApercu(c.prop, c.vu)
-      setApercus((a) => ({ ...a, [k]: null }))
-      apercuSiege(c.prop, c.vu)
-        .then((x) => setApercus((a) => ({ ...a, [k]: x })))
-        .catch((e) => setApercus((a) => ({ ...a, [k]: { erreur: message(e) } })))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manquants.map((c) => cleApercu(c.prop, c.vu)).join('/')])
+    if (ideeVoulue) setIdee(ideeVoulue)
+  }, [ideeVoulue])
+  useEffect(() => {
+    if (!api.pub || pub || !cartes.length) return
+    api
+      .pub()
+      .then(setPub)
+      .catch((e) => setPub({ ouvert: false, raison: message(e), options: [] }))
+  }, [cartes.length])
 
   if (lecture) return <p className="muted">Trooper arrive…</p>
   const magasins = cm?.magasins ?? []
   const igUnique = !!cm?.instagramUnique
-  const ig = reseaux.ig && !igUnique
+  const ig = reseaux.ig && !igUnique && !auMagasin
+  const magasin = cm?.magasin
   const aInsta = (id: string) => !!magasins.find((m) => m.id === id)?.instagram
   /** Les publications d'un magasin pour un post : Facebook, et Instagram s'il a son compte. */
   const canauxDe = (id: string) => (reseaux.fb ? 1 : 0) + (ig && aInsta(id) ? 1 : 0)
@@ -105,18 +122,41 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
   const indispo = !cm?.disponible
 
   // ----- Ses propositions -----
+  /** Dessine le post d'une carte pour le magasin regardé (le même moteur que le dashboard) ; rien n'est créé. */
+  const dessiner = (jour: string, prop: PropositionSiege, voir: string, avant?: PropositionSiege) => {
+    const k = (seq.current[jour] ?? 0) + 1
+    seq.current[jour] = k
+    const sur = (f: (c: Carte) => Carte) => setCartes((cs) => cs.map((c) => (c.prop.jour === jour ? f(c) : c)))
+    sur((c) => ({ ...c, prop, vu: voir || c.vu, charge: true, erreurDessin: undefined }))
+    api
+      .apercu(prop, prop.magasins.map((m) => m.id), voir)
+      .then((r) => {
+        if (seq.current[jour] !== k) return
+        sur((c) => ({
+          ...c,
+          prop: { ...r.proposition, heure: c.prop.heure },
+          vu: r.voir ?? '',
+          vue: { image: r.image, pages: r.pages, options: r.options },
+          charge: false,
+        }))
+      })
+      .catch((e) => {
+        if (seq.current[jour] !== k) return
+        sur((c) => ({ ...c, prop: avant ?? c.prop, charge: false, erreurDessin: message(e) }))
+      })
+  }
   const recevoir = (r: ReponseSiege, remplacer?: string) => {
     setCm((x) => (x ? { ...x, phrase: r.phrase, humeur: r.humeur, portrait: r.portrait ?? x.portrait, budget: r.budget } : x))
-    const neuves: Carte[] = (r.propositions || []).map((p) => ({ prop: p, vu: okDe(p)[0]?.id ?? '' }))
+    const neuves: Carte[] = (r.propositions || []).map((p) => ({ prop: p, vu: okDe(p)[0]?.id ?? '', charge: true }))
     if (remplacer) setCartes((cs) => cs.map((c) => (c.prop.jour === remplacer ? (neuves.find((x) => x.prop.jour === remplacer) ?? c) : c)))
     else setCartes(neuves)
+    for (const c of neuves) if (!remplacer || c.prop.jour === remplacer) dessiner(c.prop.jour, c.prop, c.vu)
   }
   const demander = async (corps: object, quoi: string, remplacer?: string) => {
     setBusy(quoi)
     setErreur('')
     try {
-      const r = await demanderSiege({ ...corps, magasins: choisis })
-      setEdite(null)
+      const r = await api.demander(auMagasin ? corps : { ...corps, magasins: choisis })
       recevoir(r, remplacer)
       onPhase('propositions')
     } catch (e) {
@@ -135,15 +175,32 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
     if (phase !== 'propositions' || !cartes.length) return setIdee(m)
     void demander({ genre: 'message', message: m, propositions: actuelles() }, 'message')
   }
-  const changer = (jour: string, patch: Partial<PropositionSiege>) => setCartes((cs) => cs.map((c) => (c.prop.jour === jour ? { ...c, prop: { ...c.prop, ...patch } } : c)))
+  /** Un réglage de la carte : le post est redessiné ; l'heure ne change pas le dessin. */
+  const changer = (jour: string, patch: Partial<PropositionSiege>) => {
+    const c = cartes.find((x) => x.prop.jour === jour)
+    if (c) dessiner(jour, { ...c.prop, ...patch }, c.vu, c.prop)
+  }
+  const voir = (jour: string, id: string) => {
+    const c = cartes.find((x) => x.prop.jour === jour)
+    if (c && id !== c.vu) dessiner(jour, c.prop, id)
+  }
+  const heure = (jour: string, h: string) => setCartes((cs) => cs.map((c) => (c.prop.jour === jour ? { ...c, prop: { ...c.prop, heure: h } } : c)))
+  const cleCatalogue = [...choisis].sort().join(',')
+  const lireCatalogue = () => {
+    if (catalogue?.cle === cleCatalogue && (catalogue.l || !catalogue.erreur)) return
+    setCatalogue({ cle: cleCatalogue, l: null, erreur: '' })
+    api
+      .produits(choisis)
+      .then((l) => setCatalogue((x) => (x?.cle === cleCatalogue ? { ...x, l } : x)))
+      .catch((e) => setCatalogue((x) => (x?.cle === cleCatalogue ? { ...x, erreur: message(e) } : x)))
+  }
 
   async function programmer() {
-    setEdite(null)
     setBusy('programmer')
     setErreur('')
     try {
       const restantes = cartes.filter((c) => !c.fait?.id)
-      const r = await programmerSiege(
+      const r = await api.programmer(
         restantes.map((c) => ({ ...c.prop, magasins: okDe(c.prop) })),
         { fb: reseaux.fb, ig },
       )
@@ -166,7 +223,7 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
     if (parle) return
     setParle(true)
     try {
-      const { audio } = await voixSiege()
+      const { audio } = await api.voix()
       const a = new Audio(`data:audio/mpeg;base64,${audio}`)
       a.onended = () => setParle(false)
       a.onerror = () => setParle(false)
@@ -193,7 +250,8 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
         const rd = new FileReader()
         rd.onload = () => {
           const b64 = String(rd.result).replace(/^data:[^,]*,/, '')
-          ecouteSiege(b64, blob.type)
+          api
+            .ecoute(b64, blob.type)
             .then((x) => setDire((d) => `${d ? `${d} ` : ''}${x.texte}`.trim()))
             .catch((e) => setErreur(message(e)))
         }
@@ -216,12 +274,14 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
       : busy?.startsWith('autre:')
         ? 'Une autre idée, je cherche…'
         : busy === 'programmer'
-          ? 'Je programme chaque magasin…'
+          ? auMagasin
+            ? 'Je programme sur ta Page…'
+            : 'Je programme chaque magasin…'
           : cm?.phrase || ''
   const panneau = (
     <aside className="card fcm__cm">
       {cm?.portrait ? <img className="fcm__portrait" src={cm.portrait} alt="" /> : null}
-      <span className="fcm__qui">Trooper · community manager de la marque</span>
+      <span className="fcm__qui">Trooper · community manager {auMagasin ? `de ${magasin?.nom ?? 'ton magasin'}` : 'de la marque'}</span>
       {cm?.humeur ? (
         <span className={`fcm__humeur is-h${h}`} title="Son humeur suit les posts du réseau. Son ton suit son humeur.">
           {cm.humeur.libelle || `H${h}`}
@@ -249,6 +309,7 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
           </button>
         </div>
       ) : null}
+      {panneauEnPlus}
       <div className="fcm__pied">
         {cm?.voix && !indispo ? (
           <button type="button" className="btn btn--sm btn--ghost" disabled={parle || !cm.phrase} onClick={() => void ecouter()}>
@@ -258,7 +319,10 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
           <span />
         )}
         {budget ? (
-          <span className="fcm__budget" title="Ce que Trooper a coûté ce mois-ci pour le siège, sur son budget du mois. Au-delà, il revient le 1er.">
+          <span
+            className="fcm__budget"
+            title={`Ce que Trooper a coûté ce mois-ci pour ${auMagasin ? 'ton magasin' : 'le siège'}, sur son budget du mois. Au-delà, il revient le 1er.`}
+          >
             <span>
               Budget du mois : {euros(budget.depense)} sur {euros(budget.budget)}
             </span>
@@ -277,10 +341,16 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
   const debut = lundi(aujourdhui)
   const semaines = [0, 1, 2, 3].map((k) => Array.from({ length: 7 }, (_, i) => addDays(debut, k * 7 + i)))
   const infoJour = Object.fromEntries(cal.map((j) => [j.jour, j]))
+  const places = cm?.calendrier.places
   const basculer = (j: string) => {
     setErreur('')
     if (jours.includes(j)) return setJours(jours.filter((x) => x !== j))
     if (!infoJour[j]?.ouvert || jours.length >= n) return
+    // Au magasin, le quota de la semaine du réseau : pas plus de jours que de places.
+    const l = lundi(j)
+    if (places && places[l] !== undefined && jours.filter((x) => lundi(x) === l).length >= places[l]) {
+      return setErreur(`Ta semaine du ${Number(l.slice(8))} ${MOIS[Number(l.slice(5, 7)) - 1]} n’a plus de place : ${pluriel(cm?.calendrier.quota ?? 0, 'post')} par semaine au plus.`)
+    }
     setJours([...jours, j].sort())
   }
   const avecPage = magasins.filter((m) => m.facebook)
@@ -293,8 +363,23 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
         (sansInsta.length
           ? ` ${listeNoms(sansInsta)} ${sansInsta.length > 1 ? 'n’en ont' : 'n’en a'} pas : ${reseaux.fb ? 'Facebook seulement' : sansInsta.length > 1 ? 'ils ne reçoivent pas ces posts' : 'il ne reçoit pas ces posts'}.`
           : '')
+  const tonMagasin = (
+    <section className="card fpub__bloc">
+      <span className="fpub__etiquette">Ton magasin</span>
+      <span className="fpub__fort">
+        {magasin
+          ? `${magasin.nom} · ${magasin.facebook ? `sa Page Facebook, en ${magasin.langue === 'nl' ? 'néerlandais' : 'français'}` : 'pas de Page Facebook reliée'}`
+          : 'Ton magasin'}
+      </span>
+      <span className="muted fpub__petit">Fixés par ta session : ni un autre magasin, ni une autre langue.</span>
+    </section>
+  )
   const questions = (
     <>
+      {auMagasin ? (
+        tonMagasin
+      ) : (
+        <>
       <section className="card fpub__bloc">
         <div className="fpub__ligne-tete">
           <span className="fpub__etiquette">Pour quels magasins ?</span>
@@ -350,6 +435,8 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
         </div>
         <span className="muted fpub__petit">{noteReseaux}</span>
       </section>
+        </>
+      )}
       <section className="card fpub__bloc">
         <span className="fpub__etiquette">Combien de posts je te prépare ?</span>
         <div className="fpub__puces">
@@ -390,7 +477,13 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
                   type="button"
                   className={`fcm__cal-d${on ? ' is-on' : ''}${info.ouvert ? '' : ' is-off'}${j === aujourdhui ? ' is-auj' : ''}`}
                   disabled={!info.ouvert}
-                  title={info.ouvert ? (info.prevus ? `${pluriel(info.prevus, 'post')} du siège déjà prévu${info.prevus > 1 ? 's' : ''}` : undefined) : String(info.raison || '')}
+                  title={
+                    info.ouvert
+                      ? info.prevus
+                        ? `${pluriel(info.prevus, 'post')} ${auMagasin ? '' : 'du siège '}déjà prévu${info.prevus > 1 ? 's' : ''}`
+                        : undefined
+                      : String(info.raison || '')
+                  }
                   onClick={() => basculer(j)}
                 >
                   <span>{Number(j.slice(8))}</span>
@@ -401,7 +494,10 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
           ])}
         </div>
         <span className="muted fpub__petit">
-          {jours.length} jour{jours.length > 1 ? 's' : ''} choisi{jours.length > 1 ? 's' : ''} sur {n} · le calendrier du siège : ni quota ni validation, tu confirmes chaque post.
+          {jours.length} jour{jours.length > 1 ? 's' : ''} choisi{jours.length > 1 ? 's' : ''} sur {n} ·{' '}
+          {auMagasin
+            ? `le calendrier de ton magasin : ${pluriel(cm?.calendrier.quota ?? 0, 'post')} par semaine au plus, de ${heureCourte(cm?.calendrier.heureMin)} à ${heureCourte(cm?.calendrier.heureMax)}.`
+            : 'le calendrier du siège : ni quota ni validation, tu confirmes chaque post.'}
         </span>
       </section>
       <section className="card fpub__bloc">
@@ -416,7 +512,7 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
           disabled={jours.length !== n || !choisis.length || !!busy || indispo || epuise}
           onClick={proposer}
         >
-          {busy === 'proposer' ? 'Il prépare…' : `Prépare ${n > 1 ? `mes ${n} posts` : 'mon post'} · ${pluriel(choisis.length, 'magasin')}`}
+          {busy === 'proposer' ? 'Il prépare…' : `Prépare ${n > 1 ? `mes ${n} posts` : 'mon post'}${auMagasin ? '' : ` · ${pluriel(choisis.length, 'magasin')}`}`}
         </button>
       </div>
     </>
@@ -425,142 +521,69 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
   // ----- Ses propositions -----
   const aProgrammer = cartes.filter((c) => !c.fait?.id)
   const publications = aProgrammer.reduce((t, c) => t + okDe(c.prop).reduce((u, m) => u + canauxDe(m.id), 0), 0)
+  // Au magasin : les places de ses semaines (le quota du réseau) ; une phrase changée passe « À valider ».
+  const lundis = [...new Set(aProgrammer.map((c) => lundi(c.prop.jour)))].sort()
+  const placesDe = lundis.map((l) => places?.[l]).filter((x): x is number => x !== undefined)
+  const semaineTexte = `${placesDe.length > 1 ? 'Tes semaines' : 'Ta semaine'} : ${placesDe.length ? `${placesDe.join(' et ')} place${placesDe.some((x) => x > 1) ? 's' : ''} sur ${cm?.calendrier.quota ?? 0} ; ` : ''}une phrase changée passe « À valider ».`
   const propositions = (
     <section className="card fpub__bloc">
       <div className="fpub__ligne-tete">
         <span className="fpub__etiquette">
-          {phase === 'programmes' ? 'Programmés' : `Tes ${pluriel(cartes.length, 'post')} · ${pluriel(choisis.length, 'magasin')} · à relire`}
+          {phase === 'programmes' ? 'Programmés' : `Tes ${pluriel(cartes.length, 'post')}${auMagasin ? '' : ` · ${pluriel(choisis.length, 'magasin')}`} · à relire`}
         </span>
         {phase === 'propositions' ? (
           <button type="button" className="btn btn--sm btn--ghost" disabled={!!busy} onClick={() => onPhase('questions')}>
-            Changer les magasins, le nombre ou les jours
+            {auMagasin ? 'Changer le nombre ou les jours' : 'Changer les magasins, le nombre ou les jours'}
           </button>
         ) : null}
       </div>
       {!cartes.length ? <span className="muted">Aucune proposition : dis-lui ce que tu veux, ou change les jours.</span> : null}
       <div className="fcm__cartes tsg__cartes">
         {cartes.map((c) => {
-          const p = c.prop
-          const j = p.jour
-          const ap = c.vu ? apercus[cleApercu(p, c.vu)] : undefined
-          const enEdition = edite === j && !c.fait?.id
-          const autre = busy === `autre:${j}`
-          const vuNom = p.magasins.find((m) => m.id === c.vu)
+          const j = c.prop.jour
+          const vuNom = magasins.find((m) => m.id === c.vu)
           return (
-            <article key={j} className={`card fcm__carte${c.fait?.id ? ' is-fait' : ''}${enEdition ? ' is-edition' : ''}`}>
-              <div className="fcm__carte-tete">
-                <div>
-                  <span className="fpub__fort">{dLabel(j)}</span>
-                  <span className="muted fpub__petit">
-                    {p.heure} · {libelleReseaux}
-                  </span>
-                </div>
-                {c.fait?.id ? null : (
-                  <button
-                    type="button"
-                    className="fcm__retirer"
-                    title="Retirer ce post"
-                    aria-label="Retirer ce post"
-                    disabled={!!busy}
-                    onClick={() => {
-                      if (enEdition) setEdite(null)
-                      setCartes((cs) => cs.filter((x) => x.prop.jour !== j))
-                    }}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-              <span className="muted fpub__petit" title={p.idee || undefined}>
-                Modèle « {p.modeleNom} »
-              </span>
-              <div className="tsg__magasins" role="group" aria-label="Voir le post d’un magasin">
-                {p.magasins.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    className={`tsg__magasin${m.id === c.vu ? ' is-on' : ''}${m.ok ? '' : ' is-ko'}`}
-                    disabled={!m.ok}
-                    title={m.ok ? `Voir le post de ${m.nom}` : `${m.nom} : ${m.raison}`}
-                    onClick={() => setCartes((cs) => cs.map((x) => (x.prop.jour === j ? { ...x, vu: m.id } : x)))}
-                  >
-                    {m.nom} · {m.langue.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-              {!c.vu ? (
-                <span className="fcm__ko">Aucun des magasins choisis ne peut publier ce post.</span>
-              ) : ap === null || ap === undefined ? (
-                <div className="tsg__visuel is-attente">Son visuel se dessine…</div>
-              ) : 'erreur' in ap ? (
-                <span className="fcm__ko">{ap.erreur}</span>
-              ) : (
-                <>
-                  <img className="tsg__visuel" src={ap.image} alt={`Le visuel de ${vuNom?.nom ?? ''}`} />
-                  <p className={`fcm__texte${enEdition ? ' is-entier' : ''}`}>
-                    <b>
-                      {vuNom?.nom} · {vuNom?.langue.toUpperCase()}
-                    </b>{' '}
-                    — {ap.message}
-                  </p>
-                  {ig && vuNom ? (
-                    <span className="muted fpub__petit">
-                      {vuNom.nom} :{' '}
-                      {aInsta(vuNom.id)
+            <CarteSiege
+              key={j}
+              carte={c}
+              libelleReseaux={libelleReseaux}
+              noteReseau={
+                ig && vuNom
+                  ? `${vuNom.nom} : ${
+                      aInsta(vuNom.id)
                         ? reseaux.fb
                           ? 'Facebook et Instagram'
                           : 'Instagram'
                         : reseaux.fb
                           ? 'Facebook seulement, pas de compte Instagram relié'
-                          : 'ne reçoit pas ce post, pas de compte Instagram relié'}
-                    </span>
-                  ) : null}
-                </>
-              )}
-              {enEdition ? (
-                <div className="fcm__edit">
-                  <label className="fcm__champ">
-                    <span className="fcm__libelle">Heure</span>
-                    <input className="fpub__champ fcm__heure" type="time" min="06:00" max="22:00" value={p.heure} onChange={(e) => changer(j, { heure: e.target.value })} />
-                  </label>
-                  {p.phrase !== null ? (
-                    <label className="fcm__champ">
-                      <span className="fcm__libelle">La phrase du modèle</span>
-                      <input className="fpub__champ" value={p.phrase} maxLength={120} onChange={(e) => changer(j, { phrase: e.target.value })} />
-                    </label>
-                  ) : null}
-                </div>
-              ) : null}
-              {p.erreurs.length ? <span className="fcm__ko">{p.erreurs.join(' ')}</span> : null}
-              {c.fait?.erreur ? <span className="fcm__ko">{c.fait.erreur}</span> : null}
-              {c.fait?.id ? (
-                <span className="tsg__fait">
-                  Programmé · {pluriel(c.fait.magasins.length, 'magasin')}
-                  {c.fait.publications ? ` · ${pluriel(c.fait.publications, 'publication')}` : ''}
-                </span>
-              ) : enEdition ? (
-                <div className="fcm__actions">
-                  <button type="button" className="btn btn--sm btn--primary" onClick={() => setEdite(null)}>
-                    OK
-                  </button>
-                </div>
-              ) : (
-                <div className="fcm__actions">
-                  <button type="button" className="btn btn--sm" disabled={!!busy} onClick={() => setEdite(j)}>
-                    Modifier
-                  </button>
-                  <button type="button" className={`btn btn--sm${autre ? ' is-busy' : ''}`} disabled={!!busy} onClick={() => autreIdee(j)}>
-                    Autre idée
-                  </button>
-                </div>
-              )}
-            </article>
+                          : 'ne reçoit pas ce post, pas de compte Instagram relié'
+                    }`
+                  : ''
+              }
+              occupe={!!busy}
+              autreEnCours={busy === `autre:${j}`}
+              auMagasin={auMagasin}
+              pub={pub}
+              onIllustrations={(produit) => api.illustrations(produit, c.vu)}
+              catalogue={catalogue?.cle === cleCatalogue ? catalogue.l : null}
+              catalogueErreur={catalogue?.cle === cleCatalogue ? catalogue.erreur : ''}
+              onCatalogue={lireCatalogue}
+              onVoir={(id) => voir(j, id)}
+              onChanger={(patch) => changer(j, patch)}
+              onHeure={(h) => heure(j, h)}
+              onRetirer={() => setCartes((cs) => cs.filter((x) => x.prop.jour !== j))}
+              onAutre={() => autreIdee(j)}
+            />
           )
         })}
       </div>
       {phase === 'programmes' ? (
         <div className="fpub__cta">
-          <span className="muted fpub__petit">Dans le calendrier du siège ; chaque post passe par la vérification du community manager, pour information.</span>
+          <span className="muted fpub__petit">
+            {auMagasin
+              ? 'Dans le calendrier de ton magasin ; une phrase changée attend la validation du réseau.'
+              : 'Dans le calendrier du siège ; chaque post passe par la vérification du community manager, pour information.'}
+          </span>
           <span className="fpub__nav-boutons">
             <button
               type="button"
@@ -580,7 +603,9 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
         </div>
       ) : (
         <div className="fpub__cta">
-          <span className="muted fpub__petit">Chaque post suit les règles de son modèle ; un visuel par magasin, à son prix et dans sa langue.</span>
+          <span className="muted fpub__petit">
+            {auMagasin ? semaineTexte : 'Chaque post suit les règles de son modèle ; un visuel par magasin, à son prix et dans sa langue.'}
+          </span>
           <button
             type="button"
             className={`btn btn--primary${busy === 'programmer' ? ' is-busy' : ''}`}
@@ -614,7 +639,7 @@ export default function TrooperSiege({ phase, onPhase, onPropositions, onCalendr
             </span>
           </section>
         ) : null}
-        {phase === 'questions' ? questions : propositions}
+        {aLaPlace ?? (phase === 'questions' ? questions : propositions)}
       </div>
       {panneau}
     </div>

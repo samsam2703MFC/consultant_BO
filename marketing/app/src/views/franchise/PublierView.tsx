@@ -26,7 +26,12 @@ import { FORMATS, STYLES } from '../../lib/franchise/visuel'
 import type { ChampsVisuel, ReglagesVisuel } from '../../lib/franchise/visuel'
 import VisuelPost from './VisuelPost'
 import { champsDe, corpsDe, creneauDuJour, detoureeCle, estFixe, initiale, param, photoModeDe, pourModele, reglagesDe, texteComplet } from './saisie'
-import AssistantCM from './AssistantCM'
+import TrooperSiege from '../social/TrooperSiege'
+import type { PhaseSiege } from '../social/TrooperSiege'
+import { apiMagasin } from '../../lib/franchise/editeur'
+import { lireAudit } from '../../lib/franchise/api'
+import AuditGoogle from './AuditGoogle'
+import type { AuditGoogleData } from './AuditGoogle'
 import type { Etape, Format, Offres, OffreActive, Saisie } from './saisie'
 import type { VisuelHandle } from './VisuelPost'
 import TrooperPost from './TrooperPost'
@@ -364,19 +369,11 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
     </header>
   )
   // Gardé monté pendant qu'on modifie une de ses propositions : ses autres propositions restent.
+  // L'éditeur unique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) : celui du siège, bloqué sur la
+  // boutique de la session et sa langue, sa Page Facebook seulement.
   const assistant = (
     <div hidden={!avecCm}>
-      <AssistantCM
-        etat={etat}
-        ws={ws}
-        poserPhoto={(src, d) => setWs((x) => ({ ...x, [src]: d }))}
-        onModifier={(x, rendre) => {
-          setErrors([])
-          setS(x)
-          setEdition({ date: x.date, rendre })
-          setAvecCm(false)
-          window.scrollTo({ top: 0, behavior: 'smooth' })
-        }}
+      <EditeurMagasin
         onPasAPas={() => setAvecCm(false)}
         onCalendrier={versCalendrier}
         jourVoulu={param('date')}
@@ -1232,5 +1229,67 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * L'éditeur unique dans l'espace boutique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) : l'écran du siège
+ * (TrooperSiege) par l'API de la boutique (src/lib/franchise/editeur.ts). L'audit Google de Trooper reste sous sa bulle.
+ */
+function EditeurMagasin(p: { onPasAPas: () => void; onCalendrier: () => void; jourVoulu: string | null; ideeVoulue: string; onAvisGoogle?: () => void }) {
+  const api = useMemo(apiMagasin, [])
+  const [phase, setPhase] = useState<PhaseSiege>('questions')
+  const [idee, setIdee] = useState(p.ideeVoulue)
+  const [audit, setAudit] = useState<AuditGoogleData | null>(null)
+  const [auditOuvert, setAuditOuvert] = useState(false)
+  const [auditBusy, setAuditBusy] = useState(false)
+  const [auditErreur, setAuditErreur] = useState('')
+  const ouvrirAudit = async (relire: boolean) => {
+    setAuditBusy(true)
+    setAuditErreur('')
+    try {
+      setAudit(await lireAudit<AuditGoogleData>(relire))
+      setAuditOuvert(true)
+    } catch (e) {
+      setAuditErreur(e instanceof Error ? e.message : String(e))
+    } finally {
+      setAuditBusy(false)
+    }
+  }
+  return (
+    <TrooperSiege
+      api={api}
+      phase={phase}
+      onPhase={setPhase}
+      onPropositions={() => undefined}
+      onCalendrier={p.onCalendrier}
+      onMoiMeme={p.onPasAPas}
+      jourVoulu={p.jourVoulu}
+      ideeVoulue={idee}
+      panneauEnPlus={
+        <>
+          <button type="button" className="btn btn--sm" disabled={auditBusy} onClick={() => void ouvrirAudit(false)}>
+            {auditBusy && !auditOuvert ? 'Il lit tes avis…' : 'Audit Google'}
+          </button>
+          {auditErreur ? <span className="fcm__ko">{auditErreur}</span> : null}
+        </>
+      }
+      aLaPlace={
+        auditOuvert && audit ? (
+          <AuditGoogle
+            audit={audit}
+            enCours={auditBusy}
+            onRevenir={() => setAuditOuvert(false)}
+            onRelire={() => void ouvrirAudit(true)}
+            onCreerPost={(i) => {
+              setIdee(i)
+              setAuditOuvert(false)
+              setPhase('questions')
+            }}
+            onRepondre={() => (p.onAvisGoogle ? p.onAvisGoogle() : window.location.assign(lienFranchise('google', 'nonTraites=1')))}
+          />
+        ) : null
+      }
+    />
   )
 }
