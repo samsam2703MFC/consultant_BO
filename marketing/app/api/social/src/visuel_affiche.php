@@ -732,8 +732,9 @@ function socVaNomCourt(string $nom): string
  * message que je mets dans le chat box se retrouve dans le visuel ») : la phrase que Trooper a écrite pour l'image (relue
  * par le Marketing et par la charte du réseau) et son bandeau, dans la mise en page choisie. Vitrine et Rendez-vous : la
  * phrase en titre (la place de deux lignes gardée), le nom court du produit en accroche ; la Vitrine dit le bandeau (et les
- * heures s'il reste la place), le Rendez-vous le prend pour son jour ; Le mot du boulanger : la phrase en grand, le produit
- * en petit. `$annonce` : {titre, bandeau}.
+ * heures s'il reste la place), le Rendez-vous le prend pour son jour ; Le mot du boulanger : la phrase en grand, le bandeau
+ * dessous (`quand`, 17/12/2026 : le jour ou la date du message ne se perd plus, maquette consultant_BO
+ * panel/docs/maquettes/cm-message-visuel/date-gardee), le produit en petit. `$annonce` : {titre, bandeau}.
  */
 function socVaAnnonce(array $d, array $annonce, ?array $prod, array $shop, string $L, string $mise): array
 {
@@ -741,7 +742,7 @@ function socVaAnnonce(array $d, array $annonce, ?array $prod, array $shop, strin
     if ($phrase === '' || $prod === null) { return $d; }
     $bandeau = trim((string) ($annonce['bandeau'] ?? ''));
     $court = socVaNomCourt((string) ($L === 'nl' && !empty($prod['nameNl']) ? $prod['nameNl'] : ($prod['name'] ?? '')));
-    if ($mise === 'mot') { return ['mot' => $phrase, 'titre' => $court] + $d; }
+    if ($mise === 'mot') { return ['mot' => $phrase, 'titre' => $court, 'quand' => $bandeau] + $d; }
     $d = ['accroche' => $court, 'titre' => $phrase, 'titreDeux' => true, 'sous' => ''] + $d;
     if ($mise === 'rdv') { return $bandeau !== '' ? ['periode' => $bandeau] + $d : $d; }
     if ($bandeau !== '') {
@@ -763,6 +764,8 @@ function socVaSvgMot(array $d, ?array $logo, array $p): string
     $y = 300.0;
     foreach ($lignes as $i => $l) { $o[] = socVaTexteG('Playwrite DE VA Light', $t, $p['accent'], 110, $y + $t + $i * $t * 1.38, $l); }
     $y += $t + (count($lignes) - 1) * $t * 1.38 + 70;
+    $quand = trim((string) ($d['quand'] ?? ''));
+    if ($quand !== '') { $o[] = socVaTexteG('Gotham Medium', 30, $p['accent'], 110, $y, mb_strtoupper($quand), 3.4); $y += 56; }
     $sig = trim((string) ($d['signature'] ?? ''));
     if ($sig !== '') { $o[] = socVaTexteG('Gotham Medium', 24, $p['encre'], 110, $y, mb_strtoupper($sig), 3.4); }
     $haut = max($y + 50, 860.0);

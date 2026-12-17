@@ -70,6 +70,7 @@ function tr_outils(string $role): array {
     if ($role === 'btq_affiche') return tr_btqa_outils();   // ses affiches (src/affiches_boutique.php)
     if ($role === TR_BTQA_POST_ROLE) return tr_btqa_post_outils();   // le post d'une affiche (src/affiches_boutique.php)
     if ($role === TR_BTQN_ROLE) return tr_btqn_outils();   // le message d'un magasin (src/annonces_boutique.php)
+    if ($role === TR_BTQN_LIBRE_ROLE) return tr_btqn_textes_outils();   // le texte du gérant, corrigé (même fichier)
     $s = fn($d) => ['type' => 'string', 'description' => $d];
     // Le Formateur du catalogue des manuels (src/formateur.php) : lire la Formation et chercher une vidéo, rien d'autre.
     if ($role === 'formateur') return [

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Le message du magasin : écrire mon texte, corrigé, trois versions au choix</title>
+<link rel="stylesheet" href="../../../../shared/public/assets/ds/global.css">
+<style>
+  /* Maquette seulement (17/12/2026) : Assistant IA › Community manager › Sa réponse, bloc du message, Corbais.
+     L'avant est la vraie capture de l'écran (cm-message-visuel/code-1-trois.png, recadrée). */
+  body{margin:0;background:var(--color-background-secondary,#F7F4EF);font-family:Gotham,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .pg{width:1180px;margin:22px auto;padding-bottom:20px}
+  h1{font-weight:400;font-size:22px;margin:0 0 4px}
+  .sous{color:var(--muted);margin:0 0 18px;line-height:1.5}
+  .et{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:26px 0 10px}
+  .boite{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:18px 20px}
+  .avant img{width:100%;display:block;border-radius:8px}
+  .g2{display:grid;grid-template-columns:1fr 250px;gap:22px;align-items:start}
+  small.t{display:block;color:var(--muted);font-size:12px;margin:0 0 4px}
+  .txt{line-height:1.55;margin:0 0 12px}
+  .neuf{background:rgba(232,180,40,.22);border-radius:6px;padding:8px 10px;margin:0 -10px}
+  .ong{display:flex;gap:6px;margin:0 0 10px}
+  .ong button{font:inherit;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:6px 12px;background:#fff;color:var(--ink)}
+  .ong button.on{border-color:var(--accent);color:var(--accent);background:rgba(141,29,44,.05)}
+  textarea{width:100%;box-sizing:border-box;font:inherit;line-height:1.5;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:10px 12px;height:84px;resize:none;color:var(--ink)}
+  .cpt{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:4px 0 10px}
+  .cor{font-size:12px;line-height:1.6;margin:0 0 12px}
+  .cor b{font-weight:500;color:var(--accent)}
+  .cor s{color:var(--muted)}
+  .v{border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px;padding:9px 12px;margin:0 0 8px;line-height:1.5;cursor:pointer;background:#fff}
+  .v.on{border:2px solid var(--accent);padding:8px 11px}
+  .v .n{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:2px}
+  .v.on .n b{color:var(--accent)}
+  .v .n b{font-weight:500;color:var(--ink)}
+  .btn{font:inherit;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:6px;padding:7px 12px;background:#fff;color:var(--ink)}
+  .btn.pr{background:var(--accent);border-color:var(--accent);color:#fff}
+  h5{font-weight:500;font-size:15px;margin:14px 0 8px}
+  h5 span{font-weight:400;font-size:12px;color:var(--muted);margin-left:6px}
+  table{border-collapse:collapse;width:100%;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:8px}
+  th{font-weight:400;color:var(--muted);text-align:left;font-size:12px;padding:6px 10px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8)}
+  td{padding:8px 10px;border-bottom:1px solid var(--color-border-tertiary,#E6E0D8);vertical-align:top;line-height:1.45}
+  .ok{color:#1E8E3E}.m{color:var(--muted)}
+  .cal h6{font-weight:500;font-size:13px;margin:0 0 6px}
+  .cal .gr{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;font-size:12px}
+  .cal .gr span{color:var(--muted);font-size:10px}
+  .cal .gr i{font-style:normal;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:5px;padding:4px 0}
+  .cal .gr i.x{color:#C9C2B8;border-style:dashed}
+  .cal .gr i.on{border:2px solid var(--accent);color:var(--accent);padding:3px 0}
+  .cal p{font-size:12px;color:var(--muted);line-height:1.5}
+  .pied{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--color-border-tertiary,#E6E0D8);padding-top:12px;margin-top:14px}
+  .pied span{color:var(--muted);font-size:12px}
+  .note{background:#fff;border:1px solid var(--color-border-tertiary,#E6E0D8);border-radius:12px;padding:14px 18px;line-height:1.6}
+  .note ol{margin:6px 0 0;padding-left:20px}
+  .note li{margin:0 0 4px}
+  #avant,#apres{padding:6px}
+</style>
+</head>
+<body>
+<div class="pg">
+  <h1>Le message du magasin : écrire mon texte, corrigé, trois versions au choix</h1>
+  <p class="sous">Assistant IA › Community manager › Sa réponse, Corbais, jeudi 17 décembre 2026. Aujourd'hui, le texte du post est celui de Trooper : on le lit, on ne peut pas l'écrire.
+    Proposé : une case pour écrire le sien, bornée en caractères, corrigée automatiquement, et trois versions au choix. Le jaune marque ce qui change.</p>
+
+  <div id="avant">
+    <div class="et">Avant · l'écran en ligne</div>
+    <div class="boite avant"><img src="img/avant-texte.png" alt="Avant : le texte écrit par Trooper, en lecture seule"></div>
+  </div>
+
+  <div id="apres">
+    <div class="et">Après · proposé</div>
+    <div class="boite">
+      <div class="g2">
+        <div>
+          <div class="ong neuf" style="margin-bottom:12px"><button>Texte de Trooper</button><button class="on">Mon texte</button></div>
+
+          <div class="neuf">
+            <small class="t">Votre texte · 500 caractères au plus</small>
+            <textarea>venez gouter nos buches de noel ce vendredi 18 decembre, dégustation toute la journé chez nous a corbais !!</textarea>
+            <div class="cpt"><span>Corrigé quand vous quittez la case</span><span>108 / 500</span></div>
+            <p class="cor">Corrigé : <s>gouter</s> <b>goûter</b> · <s>buches</s> <b>bûches</b> · <s>noel</s> <b>Noël</b> · <s>decembre</s> <b>décembre</b> · <s>journé</s> <b>journée</b> · <s>a corbais</s> <b>à Corbais</b> · <s>!!</s> <b>!</b></p>
+
+            <small class="t">Trois versions · choisissez celle qui part</small>
+            <div class="v on"><div class="n"><b>Votre texte, corrigé</b><span>112 car.</span></div>Venez goûter nos bûches de Noël ce vendredi 18 décembre : dégustation toute la journée chez nous, à Corbais !</div>
+            <div class="v"><div class="n"><b>Plus court</b><span>94 car.</span></div>Dégustation de nos bûches de Noël ce vendredi 18 décembre, toute la journée, chez nous à Corbais.</div>
+            <div class="v"><div class="n"><b>Plus chaleureux</b><span>158 car.</span></div>Ce vendredi 18 décembre, on vous attend chez nous à Corbais : venez goûter nos bûches de Noël, en dégustation toute la journée. Ouvert de 6 h à 18 h 30.</div>
+          </div>
+
+          <h5>Relu contre la charte du réseau <span>version communication-v1</span></h5>
+          <table>
+            <tr><th>Règle</th><th>Dans le texte</th><th>Ce qu'il en fait</th></tr>
+            <tr><td>La phrase de l'image</td><td>« Dégustation de nos bûches le vendredi »</td><td class="ok">Conforme</td></tr>
+            <tr><td><span class="neuf" style="margin:0;padding:1px 4px">Votre texte, corrigé</span></td><td>« Venez goûter nos bûches de Noël… »</td><td class="ok">Conforme</td></tr>
+            <tr><td>Toutes les règles (14)</td><td></td><td class="ok">Conforme</td></tr>
+          </table>
+        </div>
+        <div class="cal">
+          <h6>Quel jour ?</h6>
+          <div class="gr"><span>lun.</span><span>mar.</span><span>mer.</span><span>jeu.</span><span>ven.</span><span>sam.</span><span>dim.</span>
+            <i class="x">14</i><i class="x">15</i><i>16</i><i>17</i><i class="on">18</i><i>19</i><i>20</i><i>21</i><i>22</i><i>23</i><i>24</i><i class="x">25</i><i>26</i><i>27</i></div>
+          <p>Vendredi 18 décembre à 11:00<br>L'heure, les réseaux et la validation sont ceux des règles du réseau.</p>
+        </div>
+      </div>
+      <div class="pied"><span class="neuf" style="margin:0;padding:2px 6px">Votre texte, corrigé par Trooper et relu contre la charte du réseau. Rien ne part sans votre clic.</span><button class="btn pr">Programmer ce post · Vitrine</button></div>
+    </div>
+  </div>
+
+  <div class="et">Ce qui est proposé · à valider</div>
+  <div class="note">
+    <ol>
+      <li><b>Où</b> : le texte du post (sous l'image, sur Facebook et Instagram). La phrase sur l'image reste celle de Trooper (60 caractères). « Texte de Trooper » reste à un clic.</li>
+      <li><b>Combien</b> : 500 caractères au plus ; le compteur passe en or à 450 ; au-delà, on ne peut plus taper.</li>
+      <li><b>La correction</b> : automatique quand vous quittez la case (orthographe, accents, majuscules, ponctuation), jamais le sens. Les mots corrigés sont dits dessous.</li>
+      <li><b>Les trois versions</b> : « Votre texte, corrigé », « Plus court », « Plus chaleureux ». Toutes gardent vos mots (l'action, le jour, la date), aucune n'invente un prix ni une promotion. À Halle, chacune est en néerlandais, avec le français pour relire.</li>
+      <li><b>La charte</b> : la version choisie est relue comme le texte de Trooper aujourd'hui ; hors charte, elle ne part pas. La correction et les trois versions sont un seul appel à Trooper, compté au budget IA du mois.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

@@ -21,6 +21,9 @@
 // Le message d'un magasin (16/12/2026, src/annonces_boutique.php), demandé par le Marketing pour l'Assistant IA du dashboard :
 //   POST {op: annonce, client, boutique {id, nom, ville}, langues, message, faits, choix?, corriger?} → {phrase, affirmations,
 //         titre, bandeau, produit, promotion, textes, complet, budget, conversation} : au budget du mois ; épuisé : 402
+//   POST {op: annonce_texte, client, boutique {id, nom, ville}, langues, texte (500 caractères), faits, nuances?} → {corrections
+//         [{avant, apres}], versions [{cle corrige|court|chaleureux, textes}], budget, conversation} : le texte du gérant, corrigé,
+//         en trois versions (17/12/2026) ; au budget du mois ; épuisé : 402
 // La voix et l'écoute sont payées au budget de la boutique (09/12/2026) ; budget épuisé : 402, type budget.
 // Le budget du mois de la boutique (500 € montrés, 100 € réels : ses conversations, la pub de ses posts, « Avec Trooper ») :
 //   POST {op: budget, client, boutique}                       → {budget}
@@ -55,6 +58,7 @@ try {
         'affiche_fichier' => tr_btqa_fichier($in),
         'affiche_post' => tr_direct_btq($in, 'affiche_post', static fn() => tr_btqa_post($in)),
         'annonce' => tr_direct_btq($in, 'annonce', static fn() => tr_btqn_annonce($in)),
+        'annonce_texte' => tr_direct_btq($in, 'annonce_texte', static fn() => tr_btqn_textes($in)),
         'voix' => tr_btq_voix($in),
         'ecoute' => tr_btq_ecoute($in),
         'voix_agent' => tr_btq_voix_agent($in),
@@ -67,7 +71,7 @@ try {
         'pub_liberer' => tr_btq_pub_liberer($in),
         'conso' => tr_btq_conso($in),
         'rappels' => tr_btq_rappels($in),
-        default => throw new InvalidArgumentException('op : etat, proposer, audit_google, affiche, affiche_fichier, affiche_post, annonce, voix, voix_agent, ecoute, equipe, concerne, manuel, budget, pub_budgets, pub_engager, pub_liberer, conso ou rappels'),
+        default => throw new InvalidArgumentException('op : etat, proposer, audit_google, affiche, affiche_fichier, affiche_post, annonce, annonce_texte, voix, voix_agent, ecoute, equipe, concerne, manuel, budget, pub_budgets, pub_engager, pub_liberer, conso ou rappels'),
     });
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);

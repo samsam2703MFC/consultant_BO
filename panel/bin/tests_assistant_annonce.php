@@ -71,10 +71,11 @@ function verifie(string $nom, bool $cond, string $detail = ''): void
     else { $ko++; echo "  KO  $nom" . ($detail !== '' ? " — $detail" : '') . "\n"; }
 }
 const QUESTION = 'Fais un post sur la galette des rois : explique la promotion de précommande, et que les dégustations se font en magasin tout le mois de décembre';
-function question(int $id, int $shop, string $message, string $coach = 'community-manager'): void
+/** Une question gardée ; sa question est le message lui-même, sauf `$texte` (les mots du gérant se lisent dans les deux, 17/12/2026). */
+function question(int $id, int $shop, string $message, string $coach = 'community-manager', ?string $texte = null): void
 {
     $rep = ['titre' => 'Votre message', 'resume' => 'Je vérifie votre message et je l’écris.', 'message' => $message];
-    Db::$q[$id] = ['id' => $id, 'shop_id' => $shop, 'coach' => agtCleGardee($coach), 'question' => QUESTION, 'reponse' => json_encode($rep, JSON_UNESCAPED_UNICODE),
+    Db::$q[$id] = ['id' => $id, 'shop_id' => $shop, 'coach' => agtCleGardee($coach), 'question' => $texte ?? $message, 'reponse' => json_encode($rep, JSON_UNESCAPED_UNICODE),
         'annonce' => null, 'annonce_res' => null, 'annonce_prog' => null];
 }
 const BUDGET = ['mois' => '2026-12', 'budget' => 500, 'depense' => 130, 'pct' => 26, 'epuise' => false];
@@ -90,7 +91,7 @@ function ecrit(string $fr, string $nl, string $produit = '301'): array
 {
     return ['phrase' => 'Voilà ton message, dans le cadre.', 'affirmations' => [['cle' => 'a1', 'dit' => 'Une promotion de précommande', 'statut' => 'ok', 'source' => 'TF Buddy, promotion n° 85', 'options' => []],
         ['cle' => 'a2', 'dit' => 'Les dégustations en magasin', 'statut' => 'magasin', 'source' => 'dit par le magasin', 'options' => []]],
-        'titre' => 'Driekoningentaart: bestel vooraf', 'bandeau' => 'Tot 20/12', 'produit' => $produit, 'promotion' => $produit !== '' ? '85' : '',
+        'titre' => 'Driekoningentaart: bestel vooraf en proef', 'bandeau' => 'Tot 20/12', 'produit' => $produit, 'promotion' => $produit !== '' ? '85' : '',
         'textes' => ['fr' => $fr, 'nl' => $nl], 'complet' => true, 'budget' => ['depense' => 131] + BUDGET, 'conversation' => 4];
 }
 /** Un faux Troop : il rend les réponses dans l'ordre et garde les demandes reçues. */
@@ -189,8 +190,8 @@ verifie('une affirmation qui n’est pas « à choisir » : 422', http_response_
 echo "Écrire le message : la charte réécrit une fois\n";
 $BODY = ['shop' => 2, 'question' => 20, 'choix' => ['a2' => '1']];
 http_response_code(200);
-$premier = ecrit('La meilleure galette de Belgique ! Précommandez-la avant le 20 décembre.', 'De beste driekoningentaart! Bestel vooraf tot 20 december.');
-$second = ecrit('Notre galette arrive : précommandez-la avant le 20 décembre. Dégustation chez nous tous les jours.', 'Onze driekoningentaart komt eraan: bestel vooraf tot 20 december.');
+$premier = ecrit('La meilleure galette de Belgique ! Précommandez-la avant le 20 décembre. Dégustation chez nous.', 'De beste driekoningentaart! Bestel vooraf tot 20 december. Proeverij bij ons.');
+$second = ecrit('Notre galette arrive : précommandez-la avant le 20 décembre. Dégustation chez nous tous les jours.', 'Onze driekoningentaart komt eraan: bestel vooraf tot 20 december. Proeverij bij ons, elke dag.');
 $r = wr_assistant_annonce(troop([[200, $premier], [200, $second]], $tr), marketing($mk), charte($lus));
 verifie('Troop reçoit le choix comme le TEXTE de l’option gardée', ($tr[0]['choix'] ?? null) === ['a2' => 'Tous les jours, je l’organise'], json_encode($tr[0] ?? [], JSON_UNESCAPED_UNICODE));
 verifie('à corriger : Troop réécrit avec ses textes et les écarts de la charte', isset($tr[1]['corriger']) && $tr[1]['corriger']['ecarts'][0]['regle'] === 'superlatif'
@@ -209,7 +210,7 @@ verifie('l’aperçu est dessiné au Marketing : le produit et la promotion de T
     && $a['image'] === 'data:image/png;base64,QUJD' && $a['jour'] === '2026-12-18');
 verifie('le post peut se programmer', $a['programmable'] === true && $a['raison'] === '' && $a['complet'] === true);
 verifie('l’aperçu reçoit la phrase et le bandeau GARDÉS (ceux de Trooper, relus par la charte), et 90 s pour trois dessins',
-    ($ap['titre'] ?? null) === 'Driekoningentaart: bestel vooraf' && ($ap['bandeau'] ?? null) === 'Tot 20/12' && ($ap['_delai'] ?? 0) === 90, json_encode($ap, JSON_UNESCAPED_UNICODE));
+    ($ap['titre'] ?? null) === 'Driekoningentaart: bestel vooraf en proef' && ($ap['bandeau'] ?? null) === 'Tot 20/12' && ($ap['_delai'] ?? 0) === 90, json_encode($ap, JSON_UNESCAPED_UNICODE));
 verifie('les trois mises en page sont gardées et montrées, rien d’autre (ni une clé inconnue, ni une adresse)',
     ($a['images'] ?? null) === ['vitrine' => 'data:image/png;base64,QUJD', 'mot' => 'data:image/png;base64,TU9U', 'rdv' => 'data:image/png;base64,UkRW']
     && agnVue(Db::$q[20]['annonce'])['images']['mot'] === 'data:image/png;base64,TU9U', json_encode($a['images'] ?? null));
@@ -240,7 +241,7 @@ $r = wr_assistant_annonce(troop([], $tr), marketing($mk), charte($lus));
 verifie('programmé, le message ne change plus : 409', http_response_code() === 409);
 
 echo "La mise en page choisie\n";
-question(30, 2, 'La galette en précommande');
+question(30, 2, 'La galette des rois');
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 30];
 wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk), charte($lus));
@@ -254,7 +255,7 @@ http_response_code(200);
 $r = wr_assistant_annonce_programmer(marketing($mk));
 verifie('« Le mot du boulanger » choisi : le Marketing le reçoit, il est gardé', http_response_code() === 200 && ($mk[0]['mise'] ?? null) === 'mot'
     && ($r['programme']['mise'] ?? null) === 'mot', json_encode($mk[0] ?? null, JSON_UNESCAPED_UNICODE));
-question(31, 2, 'La galette en précommande');
+question(31, 2, 'La galette des rois');
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 31];
 $r = wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk, CADRE, null, false), charte($lus));
@@ -270,7 +271,7 @@ http_response_code(200);
 $r = wr_assistant_annonce_programmer(marketing($mk));
 verifie('… sans mise : le post part comme avant, sans mise ni phrase dessinée', http_response_code() === 200 && !array_key_exists('mise', $mk[0] ?? [])
     && !array_key_exists('mise', $r['programme'] ?? []), json_encode($mk[0] ?? null, JSON_UNESCAPED_UNICODE));
-question(32, 2, 'La galette en précommande');
+question(32, 2, 'La galette des rois');
 Db::$q[32]['annonce'] = json_encode(['affirmations' => [], 'complet' => true, 'titre' => 'X', 'bandeau' => '', 'textes' => ['nl' => 'Onze taart.'], 'page' => ['nl'],
     'produit' => '301', 'promotion' => '', 'image' => 'data:image/png;base64,QUJD', 'charte' => ['statut' => 'conforme', 'version' => 'communication-v1']], JSON_UNESCAPED_UNICODE);
 $mk = [];
@@ -292,7 +293,7 @@ $mk = [];
 $BODY = ['shop' => 2, 'question' => 21, 'jour' => '2026-12-18'];
 $r = wr_assistant_annonce_programmer(marketing($mk));
 verifie('… et le clic est refusé avant le Marketing : 409', http_response_code() === 409 && $mk === []);
-question(22, 2, 'La galette en précommande');
+question(22, 2, 'La galette des rois');
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 22];
 http_response_code(200);
@@ -330,7 +331,7 @@ $r = wr_assistant_annonce(troop([[200, A_CHOISIR]], $tr), static fn (string $m, 
 verifie('un Marketing d’avant (404 sans corps) : « mise à jour à déployer »', http_response_code() === 502 && str_contains($r['error'], 'mise à jour à déployer'));
 
 echo "Une issue incertaine\n";
-question(27, 2, 'La galette en précommande');
+question(27, 2, 'La galette des rois');
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 27];
 wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk), charte($lus));
@@ -341,7 +342,7 @@ verifie('sans réponse du Marketing : 504 « issue incertaine », la réservatio
 $mk = [];
 $r = wr_assistant_annonce_programmer(marketing($mk));
 verifie('… un nouveau clic ne renvoie rien avant six minutes : 409', http_response_code() === 409 && $mk === []);
-question(28, 2, 'La galette en précommande');
+question(28, 2, 'La galette des rois');
 wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk), charte($lus));
 $BODY = ['shop' => 2, 'question' => 28];
 wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk), charte($lus));
@@ -374,6 +375,210 @@ verifie('Troop reçoit les promotions reliées à la campagne, en liste blanche 
     ($tr[0]['faits']['campagnes'][0]['promotions'] ?? null) === [$promoG], json_encode($tr[0]['faits']['campagnes'] ?? null, JSON_UNESCAPED_UNICODE));
 verifie('l’écran dit la campagne au cadre par ses promotions, même sans message', ($r['annonce']['cadre'] ?? null) === [['nom' => 'Galette 2027', 'dire' => '', 'eviter' => '', 'promotions' => [$promoG]]],
     json_encode($r['annonce']['cadre'] ?? null, JSON_UNESCAPED_UNICODE));
+
+echo "Les mots du gérant : l'action, le jour, la date, l'heure (17/12/2026)\n";
+// Sam, Corbais : « si le message donne une date ou un jour, il faut la garder », « et garder aussi l'action dégustation,
+// disponible, tout ces nuances sont très importantes » (maquette docs/maquettes/cm-message-visuel/date-gardee).
+$dits = static fn (string $t): array => array_column(agnNuances($t), 'dit');
+verifie('le message de Corbais : la dégustation et le vendredi', $dits('FAis un poiste pur dire que les buches sont en dégustations le vendredi') === ['dégustation', 'vendredi'],
+    json_encode($dits('FAis un poiste pur dire que les buches sont en dégustations le vendredi'), JSON_UNESCAPED_UNICODE));
+verifie('« disponibles dès vendredi (18 décembre) » : disponible, vendredi, le 18 décembre', $dits('Disponibles dès vendredi (18 décembre)') === ['disponible', 'vendredi', '18 décembre'],
+    json_encode($dits('Disponibles dès vendredi (18 décembre)'), JSON_UNESCAPED_UNICODE));
+verifie('l’heure, le 18/12, demain, le week-end, la commande, l’offert', $dits('À commander pour demain, café offert ce week-end à 14 h, retrait le 24/12')
+    === ['à commander', 'offert', 'demain', 'week-end', '24 décembre', '14 h'], json_encode($dits('À commander pour demain, café offert ce week-end à 14 h, retrait le 24/12'), JSON_UNESCAPED_UNICODE));
+verifie('« un nouveau post sur la galette », « tout le mois de décembre », « publie-le vendredi » : rien',
+    agnNuances('Fais un nouveau post sur la galette') === [] && agnNuances('les galettes tout le mois de décembre') === [] && agnNuances('Fais un post sur la galette et publie-le vendredi') === []);
+verifie('« ouvert dimanche 21 décembre de 8h à 13h30 », « nouveau : la bûche framboise »', $dits('Ouvert dimanche 21 décembre de 8h à 13h30') === ['ouvert', 'dimanche', '21 décembre', '8 h', '13 h30']
+    && $dits('Nouveau : la bûche framboise') === ['nouveau'], json_encode($dits('Ouvert dimanche 21 décembre de 8h à 13h30'), JSON_UNESCAPED_UNICODE));
+verifie('une durée (« pendant 2 heures ») et un prix (« 5.10 € ») ne sont ni une heure ni une date', $dits('Dégustation pendant 2 heures, la part à 5.10 €') === ['dégustation']);
+verifie('en néerlandais aussi : « proeverij op zaterdag om 11 uur »', $dits('Proeverij op zaterdag om 11 uur') === ['dégustation', 'samedi', '11 h']);
+$nu = agnNuances('Les bûches sont en dégustation le vendredi');
+$bon = ['titre' => 'Kerststronken: proeverij op vrijdag', 'bandeau' => 'Vrijdag 18 december', 'textes' => ['nl' => 'Proeverij van onze kerststronken op vrijdag.', 'fr' => 'Dégustation de nos bûches le vendredi.']];
+verifie('tout est gardé, dans l’image (titre et bandeau, langue de la Page) et dans chaque texte : rien ne manque', agnNuancesManquantes($bon, $nu, ['nl']) === []);
+$perdu = ['titre' => 'Onze kerststronken', 'bandeau' => 'Vanaf vrijdag', 'textes' => ['nl' => 'Onze kerststronken zijn er vanaf vrijdag.', 'fr' => 'Nos bûches sont disponibles dès vendredi.']];
+verifie('« disponibles dès vendredi » à la place d’« en dégustation le vendredi » : la dégustation manque, dans l’image et dans les deux textes',
+    agnNuancesManquantes($perdu, $nu, ['nl']) === [['dit' => 'dégustation', 'ou' => ['image', 'nl', 'fr']]], json_encode(agnNuancesManquantes($perdu, $nu, ['nl']), JSON_UNESCAPED_UNICODE));
+verifie('l’image se lit dans la langue de la Page : un titre français sur une Page néerlandaise ne compte pas',
+    agnNuancesManquantes(['titre' => 'Venez goûter le vendredi', 'bandeau' => ''] + $bon, $nu, ['nl']) === [['dit' => 'dégustation', 'ou' => ['image']], ['dit' => 'vendredi', 'ou' => ['image']]]);
+verifie('la date : « 18 décembre », « 18/12 » et « 18 december » se valent', agnNuancesManquantes(['titre' => 'Proeverij', 'bandeau' => 'Op 18/12',
+    'textes' => ['nl' => 'Proeverij op 18 december.', 'fr' => 'Dégustation le 18 décembre.']], agnNuances('dégustation le 18 décembre'), ['nl']) === []);
+
+$jet = static fn (string $titre, string $bandeau, string $fr, string $nl): array => ['titre' => $titre, 'bandeau' => $bandeau, 'textes' => ['fr' => $fr, 'nl' => $nl]] + ecrit($fr, $nl);
+$q40 = 'FAis un poiste pur dire que les buches sont en dégustations le vendredi';
+question(40, 2, 'Les bûches sont en dégustation le vendredi', 'community-manager', $q40);
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 40];
+http_response_code(200);
+$r = wr_assistant_annonce(troop([[200, $jet('Onze kerststronken', 'Vanaf vrijdag', 'Nos bûches sont disponibles dès vendredi.', 'Onze kerststronken zijn er vanaf vrijdag.')],
+    [200, $jet('Kerststronken: proeverij op vrijdag', 'Vrijdag 18 december', 'Dégustation de nos bûches le vendredi, chez nous.', 'Proeverij van onze kerststronken op vrijdag, bij ons.')]], $tr),
+    marketing($mk), charte($lus));
+$c = $tr[1]['corriger'] ?? [];
+verifie('un premier jet qui perd la dégustation : Troop réécrit UNE fois, avec l’écart « mots-du-gerant », avant la charte',
+    count($tr) === 2 && ($c['ecarts'][0]['regle'] ?? '') === 'mots-du-gerant' && str_contains($c['ecarts'][0]['constat'] ?? '', '« dégustation »')
+    && str_contains($c['ecarts'][0]['constat'] ?? '', 'l’image') && count($c['ecarts']) === 1 && count($lus) === 1 && str_contains($lus[0], 'proeverij op vrijdag'), json_encode($c, JSON_UNESCAPED_UNICODE));
+$a = $r['annonce'] ?? [];
+verifie('… le texte réécrit est gardé et le post se programme', ($a['titre'] ?? '') === 'Kerststronken: proeverij op vrijdag' && ($a['textes']['fr'] ?? '') === 'Dégustation de nos bûches le vendredi, chez nous.'
+    && $a['programmable'] === true && ($a['manque'] ?? null) === [] && (end($mk)['titre'] ?? '') === 'Kerststronken: proeverij op vrijdag', json_encode($a, JSON_UNESCAPED_UNICODE));
+
+question(41, 2, 'Les bûches sont en dégustation le vendredi', 'community-manager', $q40);
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 41];
+$perduJet = $jet('Onze kerststronken', 'Vanaf vrijdag', 'Nos bûches sont disponibles dès vendredi.', 'Onze kerststronken zijn er vanaf vrijdag.');
+$r = wr_assistant_annonce(troop([[200, $perduJet], [200, $perduJet]], $tr), marketing($mk), charte($lus));
+$a = $r['annonce'] ?? [];
+verifie('deux jets qui perdent la dégustation : le post ne se programme pas, l’écran dit ce qui manque', count($tr) === 2 && $a['programmable'] === false
+    && str_contains($a['raison'], '« dégustation »') && str_contains($a['raison'], 'ce post ne part pas') && ($a['manque'] ?? null) === ['dégustation'], json_encode($a, JSON_UNESCAPED_UNICODE));
+$mk = [];
+$BODY = ['shop' => 2, 'question' => 41, 'jour' => '2026-12-18'];
+$r = wr_assistant_annonce_programmer(marketing($mk));
+verifie('… et le serveur refuse le clic, rien ne part au Marketing', http_response_code() !== 200 && $mk === [], json_encode($r, JSON_UNESCAPED_UNICODE));
+
+question(42, 2, 'Les bûches sont en dégustation le vendredi', 'community-manager', $q40);
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 42];
+http_response_code(200);
+$r = wr_assistant_annonce(troop([[200, $jet('Kerststronken: proeverij op vrijdag', 'Vrijdag 18 december', 'Dégustation de nos bûches le vendredi.', 'Proeverij van onze kerststronken op vrijdag.')]], $tr), marketing($mk), charte($lus));
+verifie('un premier jet qui garde tout : aucune réécriture', count($tr) === 1 && ($r['annonce']['programmable'] ?? false) === true);
+
+echo "Mon texte : le texte du gérant, trois versions (17/12/2026)\n";
+/** Une réponse de Troop pour l'op annonce_texte : les trois versions, en néerlandais et en français. */
+function versions(array $v = [], array $corr = [['avant' => 'buches', 'apres' => 'bûches']]): array
+{
+    $base = ['corrige' => ['Dégustation de nos bûches le vendredi, chez nous.', 'Proeverij van onze kerststronken op vrijdag, bij ons.'],
+        'court' => ['Bûches en dégustation le vendredi !', 'Kerststronken: proeverij op vrijdag!'],
+        'chaleureux' => ['Venez goûter nos bûches le vendredi, on vous attend !', 'Kom vrijdag onze kerststronken proeven, we wachten op u!']];
+    $out = [];
+    foreach (array_merge($base, $v) as $cle => [$fr, $nl]) { $out[] = ['cle' => $cle, 'textes' => ['fr' => $fr, 'nl' => $nl]]; }
+    return ['corrections' => $corr, 'versions' => $out, 'budget' => ['depense' => 132] + BUDGET, 'conversation' => 9];
+}
+$q50 = 'Fais un post : les bûches sont en dégustation le vendredi';
+question(50, 2, 'Les bûches sont en dégustation le vendredi', 'community-manager', $q50);
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 50, 'texte' => 'Nos buches sont en dégustation le vendredi'];
+http_response_code(200);
+$r = wr_assistant_annonce_texte(troop([], $tr), marketing($mk), charte($lus));
+verifie('avant que le post soit écrit : 409, rien n’est payé', http_response_code() === 409 && $tr === [] && $mk === []);
+$BODY = ['shop' => 2, 'question' => 50];
+http_response_code(200);
+wr_assistant_annonce(troop([[200, $jet('Kerststronken: proeverij op vrijdag', 'Vrijdag 18 december', 'Dégustation de nos bûches le vendredi.', 'Proeverij van onze kerststronken op vrijdag.')]], $tr), marketing($mk), charte($lus));
+verifie('le post de Trooper est écrit et programmable', (agnVue(Db::$q[50]['annonce'])['complet'] ?? false) === true);
+
+$tr = []; $mk = []; $lus = [];
+foreach (['' => 'Écrivez votre texte.', str_repeat('a', 501) => '500 caractères'] as $t => $attendu) {
+    $BODY = ['shop' => 2, 'question' => 50, 'texte' => $t];
+    http_response_code(200);
+    $r = wr_assistant_annonce_texte(troop([], $tr), marketing($mk), charte($lus));
+    verifie('texte ' . ($t === '' ? 'vide' : 'de 501 caractères') . ' : 422, rien ne part', http_response_code() === 422 && str_contains($r['error'] ?? '', $attendu) && $tr === [] && $mk === []);
+}
+foreach (['Voir https://ailleurs.example' => 'lien', 'Suivez @atelier' => '@', 'Bûches à −30 % le vendredi' => 'montant', 'Bûches à 9,90 € le vendredi' => 'montant'] as $t => $quoi) {
+    $tr = []; $mk = [];
+    $BODY = ['shop' => 2, 'question' => 50, 'texte' => $t];
+    http_response_code(200);
+    $r = wr_assistant_annonce_texte(troop([], $tr), marketing($mk), charte($lus));
+    verifie('un ' . $quoi . ' hors du cadre (« ' . $t . ' ») : 422 avant Troop', http_response_code() === 422 && $tr === [] && count($mk) === 1 && ($mk[0]['etape'] ?? '') === 'cadre', json_encode($r, JSON_UNESCAPED_UNICODE));
+}
+$tr = []; $mk = [];
+$BODY = ['shop' => 2, 'question' => 50, 'texte' => 'Galette à 24,90 € et −5,00 € en précommande'];
+http_response_code(200);
+wr_assistant_annonce_texte(troop([[200, versions()]], $tr), marketing($mk), charte($lus));
+verifie('un montant du cadre (le prix du produit, la promotion) passe', http_response_code() === 200 && count($tr) === 1);
+Db::$q[50]['annonce'] = json_encode(array_diff_key(agnVue(Db::$q[50]['annonce']), ['libre' => 1]), JSON_UNESCAPED_UNICODE);
+
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 50, 'texte' => "Nos buches   sont en dégustation\r\n le vendredi"];
+http_response_code(200);
+$r = wr_assistant_annonce_texte(troop([[200, versions()]], $tr), marketing($mk), charte($lus));
+$c = $tr[0] ?? [];
+verifie('Troop reçoit op annonce_texte, le texte nettoyé, les langues gardées, les faits du cadre et les mots du gérant',
+    ($c['op'] ?? '') === 'annonce_texte' && $c['texte'] === "Nos buches sont en dégustation\nle vendredi" && $c['langues'] === ['nl', 'fr']
+    && ($c['faits']['produits'][0]['id'] ?? '') === '301' && $c['nuances'] === ['dégustation', 'vendredi'], json_encode($c, JSON_UNESCAPED_UNICODE));
+$L = $r['annonce']['libre'] ?? [];
+verifie('l’écran reçoit le texte saisi, les corrections et trois versions nommées', ($L['saisi'] ?? '') === "Nos buches sont en dégustation\nle vendredi"
+    && $L['corrections'] === [['avant' => 'buches', 'apres' => 'bûches']] && array_column($L['versions'], 'nom') === ['Votre texte, corrigé', 'Plus court', 'Plus chaleureux'], json_encode($L, JSON_UNESCAPED_UNICODE));
+verifie('la version corrigée est choisie d’office et relue par la charte (titre de Trooper, son texte à lui, langues de la Page)',
+    $L['choisi'] === 0 && ($L['charte']['statut'] ?? '') === 'conforme' && count($lus) === 1 && str_contains($lus[0], 'Proeverij van onze kerststronken op vrijdag, bij ons.')
+    && str_contains($lus[0], 'Kerststronken: proeverij op vrijdag') && !str_contains($lus[0], 'Texte en français'), json_encode($lus, JSON_UNESCAPED_UNICODE));
+verifie('le post reste programmable, le budget suit', ($r['annonce']['programmable'] ?? false) === true && (float) ($r['budget']['depense'] ?? 0) === 132.0);
+$tr = []; $mk = [];
+$r = wr_assistant_annonce_texte(troop([], $tr), marketing($mk), charte($lus));
+verifie('le même texte : déjà fait, rien ne repart', ($r['deja'] ?? false) === true && $tr === [] && $mk === []);
+
+// une version qui perd la dégustation, une autre avec un montant inventé : elles ne se choisissent pas
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 50, 'texte' => 'Nos bûches sont en dégustation le vendredi !'];
+$r = wr_assistant_annonce_texte(troop([[200, versions(['corrige' => ['Nos bûches sont disponibles le vendredi.', 'Onze kerststronken zijn er op vrijdag.'],
+    'court' => ['Bûches à −30 % le vendredi, dégustation !', 'Kerststronken −30 % op vrijdag, proeverij!']])]], $tr), marketing($mk), charte($lus));
+$V = $r['annonce']['libre']['versions'] ?? [];
+verifie('une version qui perd « dégustation » le dit (manque)', ($V[0]['manque'] ?? null) === ['dégustation'], json_encode($V, JSON_UNESCAPED_UNICODE));
+verifie('une version au montant hors du cadre le dit (refus)', str_contains($V[1]['refus'] ?? '', '30'), json_encode($V[1] ?? null, JSON_UNESCAPED_UNICODE));
+verifie('… la première qui se choisit est la plus chaleureuse, relue une fois', ($r['annonce']['libre']['choisi'] ?? null) === 2 && count($lus) === 1 && str_contains($lus[0], 'Kom vrijdag'));
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 0];
+http_response_code(200);
+$r = wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('choisir une version qui perd un mot : 422', http_response_code() === 422 && str_contains($r['error'] ?? '', 'dégustation'));
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 1];
+http_response_code(200);
+$r = wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('choisir une version refusée : 422', http_response_code() === 422);
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 'x'];
+http_response_code(200);
+wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('une version illisible : 422', http_response_code() === 422);
+
+// une version hors charte : choisie, le post ne se programme pas
+$tr = []; $mk = []; $lus = [];
+$BODY = ['shop' => 2, 'question' => 50, 'texte' => 'La meilleure bûche, en dégustation le vendredi'];
+http_response_code(200);
+$r = wr_assistant_annonce_texte(troop([[200, versions(['corrige' => ['La meilleure bûche, en dégustation le vendredi.', 'De beste kerststronk, proeverij op vrijdag.']])]], $tr), marketing($mk), charte($lus));
+$a = $r['annonce'] ?? [];
+verifie('la version corrigée hors charte : choisie, mais le post ne part pas et le dit', ($a['libre']['choisi'] ?? null) === 0 && ($a['libre']['charte']['statut'] ?? '') === 'a_corriger'
+    && $a['programmable'] === false && str_contains($a['raison'], 'choisissez une autre version'), json_encode($a['libre'] ?? null, JSON_UNESCAPED_UNICODE));
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 1];
+http_response_code(200);
+$r = wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('« Plus court » choisi : relu par la charte une fois, conforme, le post se programme', http_response_code() === 200 && count($lus) === 2
+    && ($r['annonce']['libre']['choisi'] ?? null) === 1 && ($r['annonce']['libre']['charte']['statut'] ?? '') === 'conforme' && $r['annonce']['programmable'] === true);
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 0];
+wr_assistant_annonce_texte_choisir(charte($lus));
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 1];
+wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('revenir à une version déjà relue ne repaie pas la charte', count($lus) === 2);
+$BODY = ['shop' => 2, 'question' => 50, 'version' => null];
+$r = wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('« Texte de Trooper » (null) : aucune version choisie, le verdict de Trooper compte', array_key_exists('choisi', $r['annonce']['libre'] ?? []) && $r['annonce']['libre']['choisi'] === null && $r['annonce']['programmable'] === true);
+
+// la programmation avec la version du gérant
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 1];
+wr_assistant_annonce_texte_choisir(charte($lus));
+$mk = [];
+$BODY = ['shop' => 2, 'question' => 50, 'jour' => '2026-12-18'];
+http_response_code(200);
+$r = wr_assistant_annonce_programmer(marketing($mk));
+$p = $mk[0] ?? [];
+verifie('le Marketing reçoit le texte « Plus court » de la Page et son verdict ; la phrase de l’image reste celle de Trooper',
+    ($p['texte'] ?? null) === ['nl' => 'Kerststronken: proeverij op vrijdag!'] && $p['charte']['statut'] === 'conforme' && $p['titre'] === 'Kerststronken: proeverij op vrijdag', json_encode($p, JSON_UNESCAPED_UNICODE));
+verifie('la programmation garde la version partie, le journal la nomme', (agnProgVue(Db::$q[50]['annonce_prog'])['texte'] ?? '') === 'court' && str_contains(end($JOURNAL), 'texte du gérant : Plus court'));
+$tr = [];
+$BODY = ['shop' => 2, 'question' => 50, 'texte' => 'Autre chose, en dégustation le vendredi'];
+http_response_code(200);
+wr_assistant_annonce_texte(troop([], $tr), marketing($mk), charte($lus));
+verifie('programmé : le texte ne change plus (409), le choix non plus', http_response_code() === 409 && $tr === []);
+$BODY = ['shop' => 2, 'question' => 50, 'version' => 0];
+http_response_code(200);
+wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('… 409 aussi pour choisir', http_response_code() === 409);
+
+// Troop : budget épuisé, muet, réponse illisible
+question(51, 2, 'Les bûches sont en dégustation le vendredi', 'community-manager', $q50);
+$BODY = ['shop' => 2, 'question' => 51];
+wr_assistant_annonce(troop([[200, $jet('Kerststronken: proeverij op vrijdag', 'Vrijdag 18 december', 'Dégustation de nos bûches le vendredi.', 'Proeverij van onze kerststronken op vrijdag.')]], $tr), marketing($mk), charte($lus));
+foreach ([[[402, ['erreur' => 'épuisé']], 402], [[0, null], 503], [[200, ['versions' => []]], 502]] as [$rep, $st]) {
+    $tr = [];
+    $BODY = ['shop' => 2, 'question' => 51, 'texte' => 'Nos bûches en dégustation le vendredi'];
+    http_response_code(200);
+    wr_assistant_annonce_texte(troop([$rep], $tr), marketing($mk), charte($lus));
+    verifie('Troop rend ' . $rep[0] . ' : ' . $st . ', rien n’est gardé, la réservation est rendue', http_response_code() === $st && !isset(agnVue(Db::$q[51]['annonce'])['libre']) && Db::$q[51]['annonce_res'] === null);
+}
 
 echo "\n$ok ok, $ko échec(s)\n";
 exit($ko > 0 ? 1 : 0);

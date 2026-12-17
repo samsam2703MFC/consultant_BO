@@ -8280,7 +8280,7 @@
   }
   function iaAnnProgrammer(t) {
     const A = t.ann;
-    if (!A || A.etat !== 'pret' || !A.a || !A.a.programmable || !A.jour) { return; }
+    if (!A || A.etat !== 'pret' || !A.a || !A.a.programmable || !A.jour || (iaAnnOng(A) === 'libre' && !iaAnnLibreChoisie(A.a))) { return; }
     A.etat = 'envoi'; A.err = '';
     iaAnnRendre(t);
     ecrire('/assistant/magasin/annonce/programmer', Object.assign({ shop: A.shop, question: t.qid, jour: A.jour }, iaAnnTrois(A.a) ? { mise: A.mise || 'vitrine' } : {}))
@@ -8329,7 +8329,13 @@
     const issue = l => (l.issue === 'reecrit' ? ['at', 'Réécrit' + (l.correction ? ' : ' + esc(l.correction) : '')] : l.issue === 'bloquant' ? ['ko', 'Bloquant : le post ne part pas'] : ['ko', 'Encore hors charte']);
     const lignes = (C.lignes || []).map(l => { const [c, t] = issue(l); return `<tr><td>${esc(l.libelle || l.regle)}</td><td>${esc(l.constat || '')}</td><td class="${c}">${t}</td></tr>`; }).join('');
     const phrase = C.statut === 'conforme' && iaAnnTrois(a) && a.titre ? `<tr><td>La phrase de l’image</td><td>«\u00a0${esc(a.titre)}\u00a0»</td><td class="ok">Conforme</td></tr>` : '';
-    const reste = phrase + (C.statut === 'conforme' ? `<tr><td>${C.lignes && C.lignes.length ? 'Les autres règles' : 'Toutes les règles' + (C.regles ? ' (' + C.regles + ')' : '')}</td><td></td><td class="ok">Conforme</td></tr>` : '');
+    // Mon texte : la version choisie a son verdict à elle (l'image reste celle de Trooper).
+    const lv = iaAnnLibreChoisie(a), LC = lv && a.libre.charte;
+    const ligneLibre = !LC ? '' : LC.statut === 'non_relu' ? `<tr><td>${esc(lv.nom)}</td><td></td><td class="ko">Pas relu pour l’instant : il ne part pas</td></tr>`
+      : (LC.lignes || []).map(l => `<tr><td>${esc(lv.nom)} · ${esc(l.libelle || l.regle)}</td><td>${esc(l.constat || '')}</td><td class="ko">${l.issue === 'bloquant' ? 'Bloquant : il ne part pas' : 'Hors charte : choisissez une autre version'}</td></tr>`).join('')
+        + (LC.statut === 'conforme' ? `<tr><td>${esc(lv.nom)}</td><td>« ${esc(iaAnnDebut(lv.textes[(a.page || ['fr'])[0]] || ''))} »</td><td class="ok">Conforme</td></tr>` : '');
+    const tout = C.statut === 'conforme' && (!LC || LC.statut === 'conforme');
+    const reste = phrase + ligneLibre + (tout ? `<tr><td>${C.lignes && C.lignes.length ? 'Les autres règles' : 'Toutes les règles' + (C.regles ? ' (' + C.regles + ')' : '')}</td><td></td><td class="ok">Conforme</td></tr>` : '');
     return `<h4>Relu contre la charte du réseau<span>${v.slice(3)}</span></h4><table class="ia-ann-t"><tr><th style="width:26%">Règle</th><th>Dans le ${C.reecrit ? 'premier jet' : 'texte'}</th><th style="width:30%">Ce qu’il en fait</th></tr>${lignes}${reste}</table>
       ${a.reecriture ? `<p class="ia-aff-ko">${esc(a.reecriture)}</p>` : ''}
       <p class="m">Le moteur est celui de Brand Guard, au Marketing. Conforme : le post se programme. À corriger : Trooper réécrit une fois, le texte est relu. Encore hors charte, ou bloquant : il ne part pas. Personne au siège n’arbitre.</p>`;
@@ -8346,6 +8352,77 @@
     const ligne = A.jour ? `${iaAfpMaj(iaAfpLong(A.jour))} ${iaAfpHeure(A.jour)}` : 'Choisissez un jour.';
     return `<div class="ia-afp-r"><h5>Quel jour ?</h5><div class="ia-cal">${['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'].map(j => `<span>${j}</span>`).join('')}${cases.join('')}</div>
       <p class="m">${ligne}<br>L’heure, les réseaux et la validation sont ceux des règles du réseau.</p></div>`;
+  }
+  /* Mon texte (17/12/2026, Sam : « un input texte … cloisonné par un max de caractères, avec une correction automatique et un
+   * choix éventuel des 3 versions » ; maquette docs/maquettes/cm-message-texte-libre, « Coder la maquette ») : deux onglets
+   * au-dessus du texte du post. « Mon texte » : une case de 500 caractères (le compteur en or à 450) ; quand on la quitte, le
+   * texte part (POST …/annonce/texte) : Trooper le corrige et écrit trois versions, la première qui se choisit est relue par la
+   * charte. Un clic choisit une version (POST …/annonce/texte/choisir) ; « Texte de Trooper » rend le sien (version null).
+   * La phrase de l'image reste celle de Trooper. Une version qui perd un mot du gérant ou sort du cadre ne se choisit pas. */
+  const IAN_LIBRE_OR = 450;
+  function iaAnnLibreChoisie(a) { const L = a && a.libre; return L && L.choisi != null && L.versions ? L.versions[L.choisi] || null : null; }
+  function iaAnnOng(A) { return A.ong || (iaAnnLibreChoisie(A.a) ? 'libre' : 'trooper'); }
+  function iaAnnDebut(x) { x = String(x || ''); return x.length > 60 ? x.slice(0, 58).replace(/\s+\S*$/, '') + '…' : x; }
+  function iaAnnTextes(A, a, troop, fige) {
+    const L = a.libre, page = a.page || ['fr'];
+    if (A.etat === 'fait' || A.etat === 'incertain' || A.prog) {
+      const v = A.prog && A.prog.texte && L ? (L.versions || []).find(x => x.cle === A.prog.texte) : null;
+      return v ? page.map(l => `<p class="ia-ann-x"><small>Votre texte · ${esc(v.nom)} · ${IAN_LANGUE[l] || l}</small>${esc(v.textes[l] || '')}</p>`).join('') : troop;
+    }
+    const ong = iaAnnOng(A), occ = A.etat !== 'pret';
+    const onglets = `<div class="ia-ann-o" role="group" aria-label="Le texte du post">${[['trooper', 'Texte de Trooper'], ['libre', 'Mon texte']].map(([k, nom]) =>
+      `<button type="button" data-iaannong="${k}" aria-pressed="${ong === k}" class="${ong === k ? 'on' : ''}"${occ || iaFerme() ? ' disabled' : ''}>${nom}</button>`).join('')}</div>`;
+    if (ong !== 'libre') { return onglets + troop; }
+    const max = a.libreMax || 500, brouillon = A.brouillon != null ? A.brouillon : (L ? L.saisi : ''), n = brouillon.length;
+    const etat = A.etat === 'texte' ? '<span class="ia-afp-att">Je corrige votre texte et j’écris trois versions…</span>'
+      : A.etat === 'choix' ? '<span class="ia-afp-att">La charte du réseau relit cette version…</span>' : '<span>Corrigé quand vous quittez la case</span>';
+    let h = `${onglets}<div class="ia-ann-l"><small class="t">Votre texte · ${max} caractères au plus</small>
+      <textarea data-iaannlib="1" maxlength="${max}" rows="4" aria-label="Votre texte, ${max} caractères au plus"${occ || iaFerme() ? ' disabled' : ''}>${esc(brouillon)}</textarea>
+      <div class="ia-ann-n">${etat}<span data-iaanncpt="1" class="${n >= IAN_LIBRE_OR ? 'or' : ''}">${n} / ${max}</span></div>`;
+    if (A.errLibre) { h += `<p class="ia-aff-ko">${esc(A.errLibre)}</p>`; }
+    if (L && A.etat !== 'texte') {
+      const C = L.corrections || [];
+      h += `<p class="ia-ann-cr">${C.length ? 'Corrigé : ' + C.map(c => `<s>${esc(c.avant)}</s> <b>${esc(c.apres)}</b>`).join(' · ') : 'Aucune faute trouvée.'}</p>
+        <small class="t">Trois versions · choisissez celle qui part</small>`;
+      h += (L.versions || []).map((v, k) => {
+        const on = L.choisi === k, bloque = (v.manque && v.manque.length) || v.refus, l0 = page[0], x = v.textes[l0] || '';
+        const autres = page.slice(1).map(l => `<small>${IAN_LANGUE[l] || l} : ${esc(v.textes[l] || '')}</small>`).join('')
+          + (page.includes('fr') ? '' : `<small>En français (pour vous relire) : ${esc(v.textes.fr || '')}</small>`);
+        const pourquoi = v.manque && v.manque.length ? `<small class="ko">Perd ${v.manque.map(m => '« ' + esc(m) + ' »').join(', ')} : elle ne part pas</small>` : v.refus ? `<small class="ko">${esc(v.refus)}</small>` : '';
+        return `<button type="button" class="ia-ann-v${on ? ' on' : ''}" data-iaannv="${k}" aria-pressed="${on}"${bloque || occ || fige ? ' disabled' : ''}><span class="n"><b>${esc(v.nom)}${on ? ' · choisie' : ''}</b><span>${x.length} car.</span></span>${esc(x)}${autres}${pourquoi}</button>`;
+      }).join('');
+    }
+    return h + '</div>';
+  }
+  function iaAnnTexteEnvoyer(t, x) {
+    const A = t.ann, L = A && A.a && A.a.libre;
+    if (!A || A.etat !== 'pret') { return; }
+    const v = x.trim();
+    if (!v || (L && v === L.saisi) || v === A.envoye) { return; }
+    A.etat = 'texte'; A.errLibre = ''; A.err = ''; A.envoye = v;
+    ecrire('/assistant/magasin/annonce/texte', { shop: A.shop, question: t.qid, texte: v })
+      .then(d => {
+        if (t.ann !== A) { return; }
+        A.a = d.annonce; A.etat = 'pret'; A.brouillon = null; A.envoye = null;
+        if (d.budget) { iaBudgetRecu(d.budget); } else if (!d.deja) { iaBudgetLire(true); }
+        iaAnnRendre(t);
+      })
+      .catch(e => {
+        if (t.ann !== A) { return; }
+        const c = e.corps || {};
+        A.etat = 'pret'; A.envoye = null; A.errLibre = e.message;
+        iaBudgetRecu(c.budget); iaAnnRendre(t);
+      });
+    iaAnnRendre(t);
+  }
+  function iaAnnVersion(t, k) {
+    const A = t.ann;
+    if (!A || A.etat !== 'pret') { return; }
+    A.etat = 'choix'; A.errLibre = ''; A.err = '';
+    ecrire('/assistant/magasin/annonce/texte/choisir', { shop: A.shop, question: t.qid, version: k })
+      .then(d => { if (t.ann !== A) { return; } A.a = d.annonce; A.etat = 'pret'; iaAnnRendre(t); })
+      .catch(e => { if (t.ann !== A) { return; } A.etat = 'pret'; A.errLibre = e.message; iaAnnRendre(t); });
+    iaAnnRendre(t);
   }
   function iaAnnonceBloc(t, i) {
     const A = t && t.ann;
@@ -8365,8 +8442,9 @@
     if (A.err && !a.complet) { h += `<p class="ia-aff-ko">${esc(A.err)}</p>`; }
     if (!a.complet) { return h + '</div>'; }
     const page = a.page || ['fr'], canaux = iaAfpCanaux(A.prog ? A.prog.canaux : a.canaux);
-    const textes = page.map(l => `<p class="ia-ann-x"><small>Texte écrit par Trooper · ${IAN_LANGUE[l] || l}${page.length === 1 && l !== 'fr' ? ', la langue de la Page' : ''}</small>${esc((a.textes || {})[l] || '')}</p>`).join('')
+    const troop = page.map(l => `<p class="ia-ann-x"><small>Texte écrit par Trooper · ${IAN_LANGUE[l] || l}${page.length === 1 && l !== 'fr' ? ', la langue de la Page' : ''}</small>${esc((a.textes || {})[l] || '')}</p>`).join('')
       + (page.includes('fr') ? '' : `<p class="ia-ann-x"><small>En français (pour vous relire)</small>${esc((a.textes || {}).fr || '')}</p>`);
+    const textes = iaAnnTextes(A, a, troop, fige);
     const img = a.image ? `<div class="ia-afp-v"><img src="${esc(a.image)}" width="540" height="675" alt="${esc('Le post « ' + (a.titre || '') + ' », 4:5')}"></div>`
       : `<div class="ia-afp-v ia-ann-sans"><span>Pas de visuel</span></div>`;
     const trois = iaAnnTrois(a), nomMise = trois ? ' · ' + iaAnnNomMise(A.mise) : '';
@@ -8384,9 +8462,13 @@
     } else if (A.etat === 'incertain') {
       pied = `<span class="ia-aff-ko">${esc(A.err)}</span><span class="bb"><button type="button" class="ia-afp-lien" data-iaannrx="1">Voir dans Réseaux sociaux ›</button></span>`;
     } else {
+      const libre = iaAnnLibreChoisie(a), sansVersion = iaAnnOng(A) === 'libre' && !libre;
       const msg = A.err ? `<span class="ia-aff-ko">${esc(A.err)}</span>` : !a.programmable ? `<span class="ia-aff-ko">${esc(a.raison || '')}</span>`
-        : A.etat === 'envoi' ? '<span class="ia-afp-att">Je programme le post au Marketing…</span>' : '<span class="m">Écrit par Trooper, relu contre les données et la charte du réseau. Rien ne part sans votre clic.</span>';
-      pied = `${msg}<span class="bb"><button type="button" class="db-btn prim" data-iaanngo2="1"${A.etat === 'pret' && a.programmable && A.jour ? '' : ' disabled'}>Programmer ce post${esc(nomMise)}</button></span>`;
+        : A.etat === 'envoi' ? '<span class="ia-afp-att">Je programme le post au Marketing…</span>'
+        : sansVersion ? '<span class="m">Écrivez votre texte, puis choisissez la version qui part.</span>'
+        : libre ? '<span class="m">Votre texte, corrigé par Trooper et relu contre la charte du réseau. Rien ne part sans votre clic.</span>'
+        : '<span class="m">Écrit par Trooper, relu contre les données et la charte du réseau. Rien ne part sans votre clic.</span>';
+      pied = `${msg}<span class="bb"><button type="button" class="db-btn prim" data-iaanngo2="1"${A.etat === 'pret' && a.programmable && A.jour && !sansVersion ? '' : ' disabled'}>Programmer ce post${esc(nomMise)}</button></span>`;
     }
     return h + `<div class="ia-afp-b">${pied}</div></div>`;
   }
@@ -8414,6 +8496,27 @@
       if (A.etat !== 'pret' || !iaAnnImages(A.a)[e.dataset.iaannmise]) { return; }
       A.mise = e.dataset.iaannmise; A.err = ''; iaAnnRendre(t);
       const b = c.querySelector(`[data-iaannmise="${A.mise}"]`); if (b) { b.focus(); }
+    }));
+    c.querySelectorAll('[data-iaannong]').forEach(e => e.addEventListener('click', () => {
+      if (A.etat !== 'pret' || !A.a) { return; }
+      const L = A.a.libre, ong = e.dataset.iaannong;
+      if (ong === iaAnnOng(A)) { return; }
+      A.ong = ong; A.errLibre = '';
+      if (ong === 'trooper' && L && L.choisi != null) { A.dernier = L.choisi; iaAnnVersion(t, null); return; }
+      const v = ong === 'libre' && L && L.choisi == null && A.dernier != null ? (L.versions || [])[A.dernier] : null;
+      if (v && !(v.manque && v.manque.length) && !v.refus) { iaAnnVersion(t, A.dernier); return; }
+      iaAnnRendre(t);
+      const z = c.querySelector(ong === 'libre' ? '[data-iaannlib]' : `[data-iaannong="${ong}"]`); if (z) { z.focus(); }
+    }));
+    c.querySelectorAll('[data-iaannlib]').forEach(z => {
+      const max = +z.getAttribute('maxlength') || 500, cpt = c.querySelector('[data-iaanncpt]');
+      z.addEventListener('input', () => { A.brouillon = z.value; if (cpt) { cpt.textContent = `${z.value.length} / ${max}`; cpt.classList.toggle('or', z.value.length >= IAN_LIBRE_OR); } });
+      z.addEventListener('blur', () => iaAnnTexteEnvoyer(t, z.value));
+    });
+    c.querySelectorAll('[data-iaannv]').forEach(e => e.addEventListener('click', () => {
+      const L = A.a && A.a.libre, k = +e.dataset.iaannv;
+      if (A.etat !== 'pret' || !L || L.choisi === k) { return; }
+      iaAnnVersion(t, k);
     }));
     c.querySelectorAll('[data-iaannrx]').forEach(e => e.addEventListener('click', () => {
       IA.agent = IAP_CM; IA.onglet = 'rx'; iaRendre();
