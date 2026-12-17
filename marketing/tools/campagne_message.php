@@ -24,7 +24,9 @@ declare(strict_types=1);
  *     Offre (17/12/2026, Sam : « Relie les promotions à la campagne galette ») : la règle de l'écran
  *     (OfferErpPromotions.tsx) — actives, sur un produit de l'offre (sku_ref « erp-N »), pas finies avant la campagne ni
  *     commencées après —, ajoutées à celles déjà reliées. PATCH /campaigns/{id} {erp_promotions} seul, puis relu.
- *     `essai` : dit ce qui serait relié, n'écrit rien.
+ *     `essai` : dit ce qui serait relié, n'écrit rien. `ajouter` [{family, erpId}] : reliées aussi, même hors de la règle
+ *     de l'écran (17/12/2026, Sam : « Relie aussi la précommande à la campagne galette » ; elle finit avant la campagne) ;
+ *     elles doivent exister chez TF Buddy.
  * Rien d'autre n'est écrit. Sortie 0 : fait ; 1 : refusé ou relu différent ; 2 : rien n'a pu être lu.
  */
 
@@ -146,6 +148,13 @@ if ($ordre['mode'] === 'relier') {
             $liens[] = ['family' => (string) $p['family'], 'erpId' => (int) $p['erpId'], 'name' => (string) $p['name']];
             $connues[$cle($p)] = true;
         }
+    }
+    foreach ((array) ($ordre['ajouter'] ?? []) as $a) {
+        $k = (string) ($a['family'] ?? '') . '-' . (int) ($a['erpId'] ?? 0);
+        $p = array_values(array_filter($toutes, static fn ($x) => is_array($x) && $cle($x) === $k))[0] ?? null;
+        if ($p === null) { echo "ARRÊT : $k inconnue de TF Buddy.\n"; exit(1); }
+        echo "  $k « {$p['name']} » · " . ($p['validFrom'] ?? '—') . ' → ' . ($p['validTo'] ?? '—') . ' · ' . (isset($connues[$k]) ? 'déjà reliée' : 'À RELIER (demandé)') . "\n";
+        if (!isset($connues[$k])) { $liens[] = ['family' => (string) $p['family'], 'erpId' => (int) $p['erpId'], 'name' => (string) $p['name']]; $connues[$k] = true; }
     }
     if (count($liens) === count($deja)) { echo "Rien de nouveau à relier.\n"; exit(0); }
     if ($essai) { echo "ESSAI : rien n'est écrit.\n"; exit(0); }
