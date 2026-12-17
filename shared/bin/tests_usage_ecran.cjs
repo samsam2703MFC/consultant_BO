@@ -148,6 +148,22 @@ essai('une entrée à onglets dont l’id n’est pas compté (Pilotage) : pas d
   egal(ligne(l, 'master').total, 3, 'master.total');
   egal(ligne(l, 'master').onglets.map((x) => x.ecran).join(','), 'masterZones,masterRemu', 'ses deux onglets seulement');
 });
+essai('l’id déclaré parmi les écrans (completude « Jauges ») reste un onglet, même à 0, sous son nom d’écran', () => {
+  const l = usageLignes([{ id: 'completude', label: 'Complétude ERP', groupe: 'Contrôle des données', ecrans: ['completude', 'catSections', 'verifRecettes'] }],
+    [{ ecran: 'catSections', total: 4 }]);
+  const o = ligne(l, 'completude').onglets;
+  egal(o.length, 3, 'ses trois onglets');
+  const j = o.find((x) => x.ecran === 'completude');
+  vrai(j, 'l’onglet completude est là');
+  egal(j.total, 0, 'à 0');
+  egal(j.label, undefined, 'sous son nom d’écran (pas le libellé de l’entrée)');
+});
+essai('l’id non déclaré, jamais ouvert : pas de ligne d’onglet', () => {
+  const l = usageLignes([{ id: 'postes', label: 'Tous les postes', groupe: 'Les postes', ecrans: ['poste-assistant', 'poste-acheteur'] }],
+    [{ ecran: 'agents-poste-assistant', total: 2 }], 'agents');
+  egal(ligne(l, 'postes').onglets.map((x) => x.ecran).join(','), 'poste-assistant,poste-acheteur', 'les deux postes seulement');
+  egal(ligne(l, 'postes').total, 2, 'total');
+});
 essai('app.js : un onglet porte son libellé quand il en a un (la page de l’entrée)', () => {
   vrai(/o\.label\s*\|\|\s*nomEcran\(o\.ecran\)/.test(app), 'o.label || nomEcran(o.ecran)');
 });

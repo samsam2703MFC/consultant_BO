@@ -35,8 +35,9 @@ function railListe(rail) {
  * Retour : [{groupe, id, label, total, personnes, dernier, onglets: [{ecran, total, label?}]}]. L'id d'une entrée compte
  * toujours parmi ses écrans (17/12/2026 : « Tous les postes » de Troop déclare les pages des postes, sa propre page ne
  * tombe pas « Hors du rail ») ; le total d'une entrée est la somme de son id et de ses écrans. `onglets` ne liste que
- * les entrées qui ont d'autres écrans que leur id : chacun d'eux, et l'id lui-même seulement s'il est compté, au libellé
- * de l'entrée (une entrée à onglets du Pilotage, dont l'id n'est jamais un écran, n'a pas de ligne de plus). Dans un
+ * les entrées qui ont d'autres écrans que leur id : chaque écran déclaré (l'id compris s'il est déclaré, comme
+ * `completude` « Jauges »), même à 0 ; l'id NON déclaré seulement s'il est compté, au libellé de l'entrée (une entrée à
+ * onglets du Pilotage, dont l'id n'est jamais un écran, n'a pas de ligne de plus). Dans un
  * groupe, les entrées se rangent par ouvertures (à égalité, l'ordre du rail) ; les groupes gardent l'ordre du rail.
  */
 export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) {
@@ -76,9 +77,11 @@ export function usageLignes(rail, ecrans, portail = 'pilotage', acteurs = null) 
     // L'union des acteurs des onglets n'est jamais sous le plus grand d'entre eux.
     personnes = Math.max(personnes, qui.size);
     const label = String(e.label || id);
-    const onglets = !autres.length ? [] : [...new Set(liste)].filter(k => k !== id || compte[k])
-      .concat(liste.indexOf(id) < 0 && compte[id] ? [id] : [])
-      .map(k => (k === id ? { ecran: k, label, total: compte[k] ? compte[k].total : 0 } : { ecran: k, total: compte[k] ? compte[k].total : 0 }))
+    // Les écrans déclarés, toujours (à 0 en gris s'ils ne sont jamais ouverts), sous leur nom d'écran ; l'id ajouté par
+    // la règle (absent de la liste déclarée), seulement s'il est compté, au libellé de l'entrée.
+    const total0 = k => (compte[k] ? compte[k].total : 0);
+    const onglets = !autres.length ? [] : [...new Set(liste)].map(k => ({ ecran: k, total: total0(k) }))
+      .concat(liste.indexOf(id) < 0 && compte[id] ? [{ ecran: id, label, total: total0(id) }] : [])
       .sort((a, b) => b.total - a.total);
     const groupe = String(e.groupe == null ? '' : e.groupe);
     if (!parGroupe[groupe]) { parGroupe[groupe] = []; groupes.push(groupe); }
