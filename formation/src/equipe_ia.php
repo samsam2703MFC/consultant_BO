@@ -162,6 +162,10 @@ function eiaRapportMagasin(string $id): array
             'specialiste-marketing' => agrMarketing(null, null, null, null, date('Y-m-d', $now))['lignes'] ?? [],
             'controle-qualite' => agrQualite(null)['lignes'] ?? [],
             'formateur' => agrFormation(null)['lignes'] ?? [],
+            // Le Directeur financier (impayés des entreprises, 09/12/2026) : sans source il n'a qu'une ligne « pas lu » ;
+            // lu poste allumé, avec des chiffres neutres, il montre toutes les lignes de l'écran (seuls les libellés restent).
+            'directeur-financier' => agrFinancier(['mode' => 1, 'connu' => true, 'modes' => [], 'delais' => [],
+                'chiffres' => ['echues' => ['n' => 0], 'aValider' => 0, 'aAppeler' => 0, 'envoyes7' => 0, 'payes30' => ['n' => 0], 'suspendues' => 1]])['lignes'] ?? [],
             default => [],
         };
     } catch (Throwable $e) { return []; }

@@ -121,7 +121,10 @@ $sauve = PanelApi::$rep['/shops/4/transactions?date='];
 PanelApi::$rep['/shops/4/transactions?date='][1]['deferral_payment'] = 0;
 $GLOBALS['reglages'] = [];
 $r = ep_exploitation_commandes_detail();
-verifie('un ticket pro réglé au comptoir ne règle pas la commande : elle reste pas retirée', $r['etats']['attente']['n'] === 1 && $r['etats']['differe']['n'] === 0, json_encode($r['etats']));
+// Retrait à 08:30 aujourd'hui : « pas retirée » une fois l'heure passée, « à venir » avant (le déploiement tourne
+// vers 07:30 : le test ne dépend plus de l'heure à laquelle il tourne).
+$attendu = date('H:i') > '08:30' ? 'attente' : 'avenir';
+verifie('un ticket pro réglé au comptoir ne règle pas la commande : elle reste pas retirée (à venir avant 08:30)', $r['etats'][$attendu]['n'] === 1 && $r['etats']['differe']['n'] === 0, json_encode($r['etats']));
 PanelApi::$rep['/shops/4/transactions?date='] = $sauve;
 
 echo "La ligne « Commandes du jour » (relevé pro gravé, sans appel)\n";
