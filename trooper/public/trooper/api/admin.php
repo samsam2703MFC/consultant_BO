@@ -181,7 +181,11 @@ tr_api(function () {
         'danses' => TR_DANSES,
         'parametres' => array_intersect_key($parametres, array_flip(['humour', 'franchise', 'concision', 'autonomie'])),
         'magasins' => tr_cockpit() ? tr_bo_magasins() : [],
-        'activite' => tr_tous("SELECT q.id, q.texte, q.statut, q.cree, q.personne_id, p.nom, p.profil FROM ai_tro_questions q JOIN ai_tro_personnes p ON p.id = q.personne_id
-            WHERE q.personne_id > 0 AND p.profil <> 'pdg' ORDER BY q.id DESC LIMIT 40"),
+        // Activité (17/12/2026, Sam : « pourtant j'ai de l'activité ») : toutes les questions posées aux agents, celles du
+        // PDG comprises (personne 0, sans ligne dans ai_tro_personnes : d'où le LEFT JOIN) ; pas les rapports ni les
+        // alertes, qui partent seuls (la même règle que le Bilan, src/consommation.php).
+        'activite' => tr_tous("SELECT q.id, q.texte, q.statut, q.cree, q.personne_id, COALESCE(p.nom, 'PDG') AS nom, COALESCE(p.profil, 'pdg') AS profil
+            FROM ai_tro_questions q LEFT JOIN ai_tro_personnes p ON p.id = q.personne_id
+            WHERE q.genre NOT IN ('rapport', 'alerte') ORDER BY q.id DESC LIMIT 40"),
     ]);
 });

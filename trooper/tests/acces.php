@@ -166,6 +166,16 @@ ok('… et le back office lui est fermé (403)', $c === 403, "HTTP $c");
 [$c, $j] = http('pdg', 'admin.php');
 ok('le PDG ouvre le back office : fonctions, profils, personnes, postes, humeurs, danses', $c === 200 && count($j['acces']['fonctions']) === count(TR_FONCTIONS)
     && count($j['acces']['personnes']) === 4 && count($j['postes']) === 12 && count($j['danses']) === 10 && isset($j['humeurs']['bilans'][5]), is_array($j) ? implode(',', array_keys($j)) : (string) $j);
+// L'Activité (17/12/2026, Sam : « pourtant j'ai de l'activité ») : les questions du PDG (personne 0) y sont, pas les
+// rapports ni les alertes.
+$maintenant = tr_maintenant();
+foreach ([['Question du PDG', 0, 'question'], ['Question de Sophie', (int) $pers['id'], 'question'], ['Rapport du lundi', 0, 'rapport'], ['🔔 Alerte stock', (int) $pers['id'], 'alerte']] as [$t, $pid, $g])
+    tr_inserer('ai_tro_questions', ['texte' => $t, 'statut' => 'repondu', 'genre' => $g, 'personne_id' => $pid, 'cree' => $maintenant, 'maj' => $maintenant]);
+[$c, $ja] = http('pdg', 'admin.php');
+$act = array_column($ja['activite'] ?? [], 'texte');
+ok('Activité : les questions du PDG et des franchisés, sans rapports ni alertes', $c === 200 && array_slice($act, 0, 2) === ['Question de Sophie', 'Question du PDG']
+    && !array_intersect($act, ['Rapport du lundi', '🔔 Alerte stock']) && ($ja['activite'][1]['nom'] ?? '') === 'PDG' && ($ja['activite'][1]['profil'] ?? '') === 'pdg', json_encode($act));
+tr_q("DELETE FROM ai_tro_questions WHERE texte IN ('Question du PDG', 'Question de Sophie', 'Rapport du lundi', '🔔 Alerte stock')");
 ok('le budget dit les prix de la voix et de l’écoute (défauts)', ($j['acces']['budget']['boutique_prix_voix'] ?? '') === '0.30' && ($j['acces']['budget']['boutique_prix_ecoute'] ?? '') === '0.01');
 [$c] = http('pdg', 'admin.php', ['op' => 'budget', 'boutique_prix_voix' => '0,2250', 'boutique_prix_ecoute' => '0.0067']);
 ok('les prix de la voix se règlent à quatre décimales', $c === 200 && tr_reglage('boutique.prix_voix') === '0.2250' && tr_btq_prix('x')['ecoute'] === 0.0067);

@@ -454,7 +454,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Budget (PDG, audit, réseau, dépenses du jour), Postes (les six métiers : nom, ce qu'ils prennent, lisent, rendent
   compte, échelle, mots-clés en plus, actif — `src/personnalisation.php`, `tr_roles()`, réglage `postes`), Humeurs (les
   noms des cinq bilans, crier ou non, curseurs du caractère), Danses (actif, à l'ouverture, au salut, seuil, durée,
-  texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (questions des consultants et franchisés). Lien
+  texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (les questions posées aux agents, celles du PDG comprises depuis le 17/12/2026 ; sans les rapports ni les
+  alertes). Lien
   depuis la roue du PDG.
   **Le mode cadre** (09/12/2026, Sam : « déplacer le trooper dans consultant BO ») : `?cadre=cockpit` pose la classe
   `cadre` sur `<html>` de la page et du back office, que le cockpit montre (Assistant IA › Assistant de la marque et
