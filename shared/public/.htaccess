@@ -42,6 +42,12 @@ RewriteRule ^suivi-franchise/assets/(.+)$ assets/$1 [L]
 # La Formation des candidats (formation-candidats/, 12/12/2026) : même chose (elle charge ../suivi-franchise/, à côté).
 RewriteRule ^formation-candidats/api/cockpit(/.*)?$ api/index.php [L,QSA]
 RewriteRule ^formation-candidats/assets/(.+)$ assets/$1 [L]
+# Le portail Ouvertures (ouvertures/, 16/12/2026) : même chose, et l'application de Formation servie sous lui
+# (ouvertures/formation/ = les fichiers de formation/, comme l'alias de bin/deploy.sh).
+RewriteRule ^ouvertures/formation/api/cockpit(/.*)?$ api/index.php [L,QSA]
+RewriteRule ^ouvertures/api/cockpit(/.*)?$ api/index.php [L,QSA]
+RewriteRule ^ouvertures/assets/(.+)$ assets/$1 [L]
+RewriteRule ^ouvertures/formation/(.*)$ formation/$1 [L]
 
 # (21/11/2026) La règle api/v1/marketing → api/marketing/index.php est retirée avec la copie de l'API du module
 # Marketing : l'assistant de campagne et son API vivent dans le Marketing (/marketing/), assistant/ n'est qu'un renvoi.
@@ -90,6 +96,9 @@ RewriteRule ^suivi-franchise/ - [R=404,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^formation-candidats/ - [R=404,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ouvertures/ - [R=404,L]
 
 # SPA : tout chemin qui n'est pas un fichier réel → index.html
 RewriteCond %{REQUEST_FILENAME} !-f

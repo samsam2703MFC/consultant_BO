@@ -9,9 +9,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   servi à `/formation/` (son API à `/formation/api/cockpit/…`), les contenus `formation/data/formation/`, les outils
   `formation/tools/formation/` (à lancer depuis `formation/`).
 - **Un portail à part** (12/12/2026, Sam : « sors le module Formation en portail à part, on le laisse dans le repo ») : le
-  rail commence par le sélecteur des portails (Marketing · Recrutement · Formation · Pilotage · Agents IA, siège seulement),
+  rail commence par le sélecteur des portails (Marketing · Recrutement · Formation · Ouvertures · Pilotage · Agents IA, siège seulement),
   `portails.js` / `portails.css` de ce dossier = COPIES IDENTIQUES de `shared/public/assets/` (`php shared/bin/tests_portails.php`).
-  La page de connexion dit « Portail Formation » quand on vient d'ici. Détail : `docs/PORTAILS.md`.
+  La page de connexion dit « Portail Formation » quand on vient d'ici (« Portail Ouvertures » depuis /ouvertures/). Détail : `docs/PORTAILS.md`.
 - **Le portail Ouvertures** (16/12/2026, Sam : « ne pas mélanger la formation pré-ouverture et la formation SOP ») : la
   pré-ouverture sort du portail Formation. `public/ouvertures/` servi à `/ouvertures/` (le Suivi franchisé et la Formation
   des candidats réunis : `SF_PAGE.cle = 'ouvertures'`, toutes les vues de `sf.js` y vivent) et l'application de Formation

@@ -289,7 +289,8 @@
   /** Le rail du portail : groupes, entrées numérotées dans l'ordre de lecture, entrée allumée sur ses écrans voisins. */
   function groupesPortail() {
     return PORTAIL.rail.map(function (g) {
-      return '<div class="sidebar__group"><div class="sidebar__group-label">' + esc(g[0]) + '</div>' +
+      // Un groupe sans titre (le pied du rail d'Ouvertures) : pas d'étiquette vide.
+      return '<div class="sidebar__group">' + (g[0] ? '<div class="sidebar__group-label">' + esc(g[0]) + '</div>' : '') +
         g[1].map(function (it, i) {
           // it[3] : une sous-adresse (#/operationnel/ouverture) ; l'entrée s'allume sur elle seule (sans sous-adresse : la journée).
           // Une sous-adresse de plusieurs parties (« pre/demarches », 16/12/2026) se compare au début de l'adresse ; l'entrée

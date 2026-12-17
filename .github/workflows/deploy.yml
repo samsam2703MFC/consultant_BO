@@ -111,6 +111,13 @@ jobs:
             if out=$(timeout 120 php "$t" 2>&1); then ok=$((ok+1))
             else ko=$((ko+1)); echo "::warning title=${n}::$(echo "$out" | tail -n 3 | tr '\n' ' ' | cut -c1-300)"; fi
           done
+          # Les tests en Node (bin/tests_*.cjs : le menu du portail Ouvertures, 17/12/2026), même règle.
+          for t in */bin/tests_*.cjs; do
+            [ -f "$t" ] || continue
+            n=$(basename "$t" .cjs)
+            if out=$(timeout 120 node "$t" 2>&1); then ok=$((ok+1))
+            else ko=$((ko+1)); echo "::warning title=${n}::$(echo "$out" | tail -n 3 | tr '\n' ' ' | cut -c1-300)"; fi
+          done
           echo "Tests unitaires hors ligne : ${ok} fichiers verts, ${ko} en échec (avertissement)"
 
       # `apt-get` peut rester pendu sur un miroir qui ne répond pas : sans

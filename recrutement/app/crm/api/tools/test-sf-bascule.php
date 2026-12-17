@@ -196,21 +196,21 @@ ok('journal : méthode, chemin, code — sans corps', ($jl = (string) @file_get_
 
 echo "Page et lien signé\n";
 base('http://185.180.206.46/consulant_bo/api/cockpit');
-ok('page du Suivi franchisé', sf_page_cockpit() === 'http://185.180.206.46/consulant_bo/suivi-franchise/', sf_page_cockpit());
+ok('page du Suivi franchisé', sf_page_cockpit() === 'http://185.180.206.46/consulant_bo/ouvertures/', sf_page_cockpit());
 base('https://pilotage.example/api/cockpit/');
-ok('page : adresse finie par « / »', sf_page_cockpit() === 'https://pilotage.example/suivi-franchise/', sf_page_cockpit());
+ok('page : adresse finie par « / »', sf_page_cockpit() === 'https://pilotage.example/ouvertures/', sf_page_cockpit());
 $lien = sf_lien_dossier(12, 'Jean Test');
 $de = de_du_lien($lien);
 $lu = cockpit_jeton_lire($de, 'jeton-test', 600);
-ok('lien : la page, ?de=, puis #dossier?id=12', str_starts_with($lien, 'https://pilotage.example/suivi-franchise/?de=') && str_ends_with($lien, '#dossier?id=12'), $lien);
+ok('lien : la page, ?de=, puis #dossier?id=12', str_starts_with($lien, 'https://pilotage.example/ouvertures/?de=') && str_ends_with($lien, '#dossier?id=12'), $lien);
 ok('lien : ?de= se relit comme au cockpit', $lu !== null && $lu['nom'] === 'Jean Test' && $lu['fonction'] === 'Recrutement & développement', json_encode($lu));
 ok('lien : exp ≤ maintenant + 300 s', $lu !== null && $lu['exp'] <= time() + 300 && $lu['exp'] > time() + 200, json_encode($lu));
 ok('lien : une autre clé ne le relit pas', cockpit_jeton_lire($de, 'autre-cle', 600) === null);
 $lien0 = sf_lien_dossier(0, 'Jean Test');
-ok('lien 0 : la page des dossiers, sans #', str_starts_with($lien0, 'https://pilotage.example/suivi-franchise/?de=') && !str_contains($lien0, '#')
+ok('lien 0 : la page des dossiers, sans #', str_starts_with($lien0, 'https://pilotage.example/ouvertures/?de=') && !str_contains($lien0, '#')
    && cockpit_jeton_lire(de_du_lien($lien0), 'jeton-test', 600) !== null, $lien0);
 $JETON = '';
-ok('lien sans jeton de service : la page, sans ?de=', sf_lien_dossier(3, 'Jean Test') === 'https://pilotage.example/suivi-franchise/#dossier?id=3', sf_lien_dossier(3, 'Jean Test'));
+ok('lien sans jeton de service : la page, sans ?de=', sf_lien_dossier(3, 'Jean Test') === 'https://pilotage.example/ouvertures/#dossier?id=3', sf_lien_dossier(3, 'Jean Test'));
 $JETON = 'jeton-test';
 
 echo "Refus d'allumage : la cause\n";
@@ -306,7 +306,7 @@ $pdo = null;
 $dossier6 = ['id' => 42, 'etape' => 2, 'etapeNom' => 'Bail', 'etapeIdx' => 1, 'total' => 4, 'ouverture' => '2027-03-01', 'joursRestants' => 75, 'statut' => 'ouvert', 'lien' => 'https://crm.test/app/#pin=123456'];
 poser_etat(['actif' => true, 'migration' => true, 'dossiers' => ['6' => $dossier6, '7' => ['etape' => 1, 'etapeNom' => 'Accueil'],
     '8' => ['id' => '42'] + $dossier6, '9' => ['id' => 0] + $dossier6]]);
-$page = 'http://127.0.0.1:' . $pc . '/suivi-franchise/';
+$page = 'http://127.0.0.1:' . $pc . '/ouvertures/';
 [$c, $j] = http('GET', "$api/suivi-franchise/lien?cand=0", ['X-Test-Nom: Pierre Test']);
 $u = (string) ($j['url'] ?? '');
 ok('lien cand=0 : la page des dossiers, signée au nom du compte', $c === 200 && str_starts_with($u, $page . '?de=') && !str_contains($u, '#')

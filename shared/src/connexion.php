@@ -27,7 +27,10 @@ function connexionPdo(): PDO
     $pdo = $GLOBALS['connexion_pdo'] ?? Db::pdo();
     erpc_schema($pdo);
     static $seme = false;   // une fois par requête
-    if (!$seme) { $seme = true; try { connexionOuverturesSemer($pdo); } catch (Throwable $e) { /* le semis ne bloque rien */ } }
+    if (!$seme) {
+        $seme = true;
+        try { connexionOuverturesSemer($pdo); } catch (Throwable $e) { error_log('connexion : semis du portail Ouvertures — ' . $e->getMessage()); }   // ne bloque rien
+    }
     return $pdo;
 }
 
@@ -39,6 +42,8 @@ function connexionPdo(): PDO
 function connexionOuverturesSemer(PDO $pdo): int
 {
     if (erpc_reglage($pdo, 'ouvertures_seme') === '1') { return 0; }
+    // Le réglage d'abord : un semis interrompu ne recommence pas (il rendrait Ouvertures à un compte qui l'a perdu depuis).
+    erpc_reglage_ecrire($pdo, 'ouvertures_seme', '1', 'Système');
     $n = 0;
     foreach ($pdo->query('SELECT id, portails FROM erp_comptes')->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $p = explode(',', (string) $r['portails']);
@@ -48,7 +53,6 @@ function connexionOuverturesSemer(PDO $pdo): int
         $pdo->prepare('UPDATE erp_comptes SET portails = ? WHERE id = ?')->execute([implode(',', array_filter($p, 'strlen')), (int) $r['id']]);
         $n++;
     }
-    erpc_reglage_ecrire($pdo, 'ouvertures_seme', '1', 'Système');
     connexionJournal('Système', "Portail Ouvertures : ouvert aux comptes de Formation ($n)");
     return $n;
 }
