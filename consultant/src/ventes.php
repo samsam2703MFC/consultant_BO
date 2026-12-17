@@ -388,6 +388,15 @@ function ep_ventes_mensuel(): array
         if (($par[$shop]['tickets'] ?? null) !== null) { $ticketsVivants[(string) $k] = (int) $par[$shop]['tickets']; }
     }
 
+    // Le Z de chaque mois (17/12/2026, audit du CA) : le chiffre du tableau P&L de TF Buddy, `monthly-summary` en un appel ;
+    // il passe avant sales-kpis, qui garde les ventes annulées.
+    $zM = function_exists('czMois') ? (czMois([$shop], $debut->format('Y-m'), $finExclu->modify('-1 month')->format('Y-m'))[$shop] ?? []) : [];
+    foreach ($zM as $kZ => $vZ) {
+        if (!($vZ['ca'] > 0)) { continue; }
+        $vivant[(string) $kZ] = round($vZ['ca'], 2);
+        if ($vZ['tickets'] > 0) { $ticketsVivants[(string) $kZ] = $vZ['tickets']; }
+    }
+
     $mois = []; $nPnl = 0; $nCaisse = 0; $nVivant = 0;
     for ($i = 0; $i < $n; $i++) {
         $k = $debut->modify('+' . $i . ' month')->format('Y-m');

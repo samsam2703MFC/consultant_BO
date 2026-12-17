@@ -9456,7 +9456,13 @@ class App {
     // La journée en cours BOUGE : tant que l'écran est ouvert, elle se relit
     // toute seule toutes les dix minutes.
     const rj = (D.rjour || {})[this.rjCle()];
-    if (rj && rj.estAujourdhui && this._rjLuA && Date.now() - this._rjLuA > 600000 && !this._rjEnCours) { this.rjCharge(true); }
+    if (rj && rj.estAujourdhui && this._rjLuA && Date.now() - this._rjLuA > 300000 && !this._rjEnCours) { this.rjCharge(true); }
+    // La semaine et le mois en cours aussi, toutes les cinq minutes (17/12/2026, audit du CA) : le serveur relit la
+    // journée en cours chez TF Buddy et garde le reste ; une relecture sans « lecture… » à l'écran.
+    for (const vue of ['semaine', 'mois']) {
+      const cle = this.rpCle(vue), rp = (D.rper || {})[cle], lu = (this._rpLuA || {})[cle];
+      if (rp && rp.enCours && lu && Date.now() - lu > 300000 && !(this._rpEnCours || {})[cle]) { this.rpCharge(true, vue, false, true); }
+    }
     if (!this._rjTick60) { this._rjTick60 = setInterval(() => { if (this.state.screen === 'resultatJour') { this.setState({}); } }, 60000); }
   }
   /* --- Trafic clients (ex-Analyse réseau) : les clients du réseau face au N-1, trois étendues. Depuis le 19/10/2026
@@ -10228,21 +10234,25 @@ class App {
   rpCle(vue){ return (vue || this.state.rjOnglet || 'semaine') + '|' + (this.state.rpDate || ''); }
   /** La période lue une fois puis gardée — même règle que la journée : on ne
    *  vide pas le cache avant la réponse, l'ancienne étendue reste lisible. */
-  rpCharge(force, vueDemandee, frais){
+  rpCharge(force, vueDemandee, frais, discret){
     const vue = vueDemandee || this.state.rjOnglet || 'semaine', cle = this.rpCle(vue);
     if (!this.D.rper) { this.D.rper = {}; }
     if (!this._rpEnCours) { this._rpEnCours = {}; }
     if (this._rpEnCours[cle]) { return; }
     if (this.D.rper[cle] && !force) { return; }
     this._rpEnCours[cle] = true;
-    if (force) { this.setState({ rpMaj: 'en-cours' }); }
+    if (force && !discret) { this.setState({ rpMaj: 'en-cours' }); }
     readOne('/exploitation/periode?vue=' + vue
       + (this.state.rpDate ? '&date=' + encodeURIComponent(this.state.rpDate) : '') + (frais ? '&rafraichir=1' : '')).then(d => {
       this._rpEnCours[cle] = false;
       const v = d || { erreur: true };
       this.D.rper[cle] = v;
       if (v.date) { this.D.rper[vue + '|' + v.date] = v; }
-      this.setState({ rpMaj: (v.cache && v.cache.le ? new Date(v.cache.le) : new Date()).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) });
+      // L'heure qui vaut : celle de la journée relue en direct (`direct`, 17/12/2026, audit du CA), sinon celle du calcul.
+      const le = v.direct && v.direct.le ? v.direct.le : (v.cache && v.cache.le ? v.cache.le : null);
+      if (!this._rpLuA) { this._rpLuA = {}; }
+      this._rpLuA[cle] = Date.now();
+      this.setState({ rpMaj: (le ? new Date(le) : new Date()).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) });
     });
   }
   /**
@@ -10639,7 +10649,8 @@ class App {
       : 'La lecture de /exploitation/periode a échoué — voir Diagnostic API.';
     common.rpMois = vue === 'mois'; common.rpSemaine = vue === 'semaine';
     common.rpLignes = []; common.rpDetail = null; common.rpTuiles = []; common.rpJours = []; common.rpReseau = null; common.rpGlissant = null;
-    common.rpMaj = S.rpMaj === 'en-cours' ? 'lecture…' : (S.rpMaj ? 'lu à ' + S.rpMaj : '');
+    common.rpMaj = S.rpMaj === 'en-cours' ? 'lecture…' : (S.rpMaj ? 'lu à ' + S.rpMaj
+      + (r && r.enCours && r.direct ? ' · la journée en cours se relit toutes les 5 minutes' : '') : '');
     common.rpRefresh = () => { this.rpCharge(true, undefined, true); if (vue === 'mois' && r && r.du) { this.levCharge(+r.du.slice(0, 4), +r.du.slice(5, 7), true); } };
     common.rpRegler = () => this.setState({ screen: 'budgetparam' });
     common.lev = null;

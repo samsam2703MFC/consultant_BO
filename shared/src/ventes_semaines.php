@@ -495,6 +495,13 @@ function vsLireMagasin(int $sid, array $periodes): array
     // 07, B) ; les tickets restent ceux de margin-heatmap. Un jour sans Z gravé (les deux derniers, un jour pas encore
     // relu) garde margin-heatmap : `z` le dit, la source le compte. vsPanelJours ne change pas (Trésorerie, équipe).
     $Z = $panel !== [] && function_exists('resZGraves') ? resZGraves($sid, array_keys($panel)) : [];
+    // Les derniers jours, pas encore gravés, se lisent au Z eux aussi (17/12/2026, audit du CA) : leur daily-summary, en
+    // direct (resJoursPanel), au plus les 5 derniers jours ; un jour plus ancien sans Z attend la moisson.
+    if ($panel !== [] && function_exists('resJoursPanel')) {
+        $aujV = date('Y-m-d'); $recents = [];
+        foreach (array_keys($panel) as $jP) { if (!isset($Z[$jP]) && $jP >= date('Y-m-d', strtotime($aujV . ' -5 days'))) { $recents[] = $jP; } }
+        if ($recents !== []) { foreach (resJoursPanel([$sid], $recents, $aujV, true)[$sid] ?? [] as $jP => $v) { if (($v['z'] ?? null) !== null) { $Z[$jP] = (float) $v['z']; } } }
+    }
     foreach ($panel as $jP => $x) { $panel[$jP] = isset($Z[$jP]) ? ['ca' => $Z[$jP], 'tickets' => $x['tickets'], 'z' => true] : $x + ['z' => false]; }
     // La caisse ne se lit que pour les fenêtres où le panel n'a rien : un an
     // de tickets ne se relit pas pour confirmer ce que le panel sait déjà.
