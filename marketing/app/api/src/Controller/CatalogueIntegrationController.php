@@ -8,6 +8,7 @@ use Marketing\Service\CatalogueOrderFormService;
 use Marketing\Service\CatalogueService;
 use Marketing\Service\CatalogueShopService;
 use Marketing\Service\MediaService;
+use Marketing\Support\Config;
 use Marketing\Support\Envelope;
 use Marketing\Support\Keys;
 use Marketing\Support\MediaStore;
@@ -288,6 +289,125 @@ final class CatalogueIntegrationController
         }
 
         return CatalogueController::guard(fn (): array => Envelope::ok($this->service->document($row, null, $read['lang'])));
+    }
+
+    /** Les adresses dont une photo de catalogue peut être relayée (celles de TF Buddy et de son stockage). */
+    private const IMAGE_HOSTS = ['tfbuddy.com', 'r2.dev', 'r2.cloudflarestorage.com'];
+    private const IMAGE_MAX_BYTES = 15_000_000;
+
+    /**
+     * `GET /api/v1/public/marketing/catalogue-prints/{token}/images?u=` (17/12/2026, « Toutes les pages, une par une ») :
+     * une photo d'un catalogue, relayée pour un lien d'impression valable. Les images JPG des pages se composent dans le
+     * navigateur, qui ne peut dessiner une image d'une autre adresse que si elle le permet (CORS) — celles de TF Buddy ne
+     * le font pas. Seules les adresses https de TF Buddy et de son stockage (`IMAGE_HOSTS`) et celles de ce serveur
+     * (les fichiers de la médiathèque) ; trois renvois au plus, chacun contrôlé ; une image seulement, 15 Mo au plus.
+     */
+    public function printImage(Request $request): array
+    {
+        if ($this->service->readPrintToken((string) $request->param('token')) === null) {
+            return Envelope::error('RESOURCE_NOT_FOUND', 'Lien d’impression inconnu ou expiré.', 404);
+        }
+        $url = (string) ($request->queryString('u') ?? '');
+        $own = strtolower((string) explode(':', trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST'] ?? ''))[0]))[0]);
+        // Les fichiers de la médiathèque sont écrits à l'adresse publique réglée (MAR_PUBLIC_BASE_URL), qui peut ne pas
+        // être celle par laquelle la page est ouverte.
+        $public = strtolower((string) (parse_url((string) (Config::get('MAR_PUBLIC_BASE_URL') ?? ''), PHP_URL_HOST) ?? ''));
+        for ($hop = 0; $hop < 4; $hop++) {
+            if (!self::imageUrlAllowed($url, $own, $public)) {
+                return Envelope::error('VALIDATION_FAILED', 'Adresse d’image non relayée.', 422, [['field' => 'u', 'message' => 'Une image de TF Buddy ou de ce serveur.']]);
+            }
+            [$status, $bytes, $type, $location] = self::fetchImage($url);
+            if ($status >= 300 && $status < 400 && $location !== '') {
+                $url = self::resolve($url, $location);
+                continue;
+            }
+            $type = strtolower(trim(explode(';', $type)[0]));
+            if ($status !== 200 || $bytes === '' || preg_match('#^image/[a-z0-9.+-]+$#', $type) !== 1 || $type === 'image/svg+xml') {
+                return Envelope::error('DEPENDENCY_UNAVAILABLE', 'L’image n’a pas pu être lue.', 502);
+            }
+
+            return [
+                'status'  => 200,
+                'headers' => ['Content-Type: ' . $type, 'Content-Length: ' . strlen($bytes), 'Cache-Control: private, max-age=3600', 'X-Content-Type-Options: nosniff'],
+                'body'    => null,
+                'raw'     => $bytes,
+            ];
+        }
+
+        return Envelope::error('DEPENDENCY_UNAVAILABLE', 'Trop de renvois pour cette image.', 502);
+    }
+
+    /** Une adresse https de TF Buddy ou de son stockage, ou une adresse de ce serveur (http ou https). */
+    public static function imageUrlAllowed(string $url, string ...$ownHosts): bool
+    {
+        $parts = parse_url($url);
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if ($host === '' || isset($parts['user']) || isset($parts['pass']) || !in_array($scheme, ['http', 'https'], true)) {
+            return false;
+        }
+        foreach ($ownHosts as $ownHost) {
+            if ($ownHost !== '' && $host === $ownHost) {
+                return true;
+            }
+        }
+        if ($scheme !== 'https' || isset($parts['port'])) {
+            return false;
+        }
+        foreach (self::IMAGE_HOSTS as $allowed) {
+            if ($host === $allowed || str_ends_with($host, '.' . $allowed)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function resolve(string $base, string $location): string
+    {
+        if (preg_match('#^https?://#i', $location) === 1) {
+            return $location;
+        }
+        $parts = parse_url($base);
+        $root = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
+
+        return str_starts_with($location, '/') ? $root . $location : $root . '/' . ltrim($location, '/');
+    }
+
+    /** @return array{0:int, 1:string, 2:string, 3:string} statut, octets, type, adresse du renvoi */
+    private static function fetchImage(string $url): array
+    {
+        $ch = curl_init($url);
+        $location = '';
+        $bytes = '';
+        curl_setopt_array($ch, [
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT        => 25,
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$location): int {
+                if (stripos($line, 'Location:') === 0) {
+                    $location = trim(substr($line, 9));
+                }
+
+                return strlen($line);
+            },
+            CURLOPT_WRITEFUNCTION  => static function ($c, string $chunk) use (&$bytes): int {
+                $bytes .= $chunk;
+
+                return strlen($bytes) > self::IMAGE_MAX_BYTES ? 0 : strlen($chunk);
+            },
+        ]);
+        curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+        $failed = curl_errno($ch) !== 0;
+        curl_close($ch);
+        if ($failed && !($status >= 300 && $status < 400)) {
+            return [0, '', '', ''];
+        }
+
+        return [$status, $bytes, $type, $location];
     }
 
     // ---------------------------------------------------------------------------------------------

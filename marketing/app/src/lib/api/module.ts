@@ -4002,6 +4002,13 @@ export async function getCatalogueDocument(id: number, lang: CatalogueLang, shop
   return (await request<Envelope<CatalogueDocument>>(`${BASE}/catalogues/${id}/document`, { query })).data
 }
 
+/** Le lien d'impression signé (48 h) d'une version, pour la page publique d'impression (17/12/2026). */
+export async function createCataloguePrintLink(id: number, lang: CatalogueLang, shopId: number | null): Promise<{ url: string; token: string; expiresAt: string }> {
+  const body: Record<string, string | number> = { lang }
+  if (shopId !== null) body.shopId = shopId
+  return (await request<Envelope<{ url: string; token: string; expiresAt: string }>>(`${BASE}/catalogues/${id}/print-links`, { method: 'POST', body })).data
+}
+
 /** Le document d'un lien d'impression signé (page publique d'impression). */
 export async function getCataloguePrint(token: string): Promise<CatalogueDocument> {
   return (await request<Envelope<CatalogueDocument>>(`${API_ROOT}/api/v1/public/marketing/catalogue-prints/${encodeURIComponent(token)}`, { anonymous: true })).data
