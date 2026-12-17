@@ -75,11 +75,13 @@ export function checklistsTrouvees(app, h, v){
 // L'heure telle que TF Buddy la rend, sans ses secondes.
 export const quandLib = q => String(q || '').trim().replace(/^(\d{1,2}:\d{2}):\d{2}$/, '$1');
 
-/* --- « Une checklist TF Buddy » dans le type ouvert ------------------------------------------------------------------------------
- * État : svTyCl = {code, q, ouverte: id|null, coches: {tache: bool}, modules: {tache: code}}. F : le formulaire à l'écran
- * (svFormF[code], ordonné). Une tâche en pause, introuvable chez TF Buddy ou déjà dans le formulaire est grisée, non cochable. */
+/* --- « + Checklist TF Buddy » dans le type ouvert et à l'étape 3 de l'assistant -------------------------------------------------
+ * État : svTyCl = {code, q, ouverte: id|null, coches: {tache: bool}, module: code|null} — UN module pour toute la checklist (17/12/2026,
+ * maquette checklists-visuel ; par défaut celui qui porte son nom, nouveau s'il le faut). F : le formulaire à l'écran (svFormF[code], ou
+ * les lignes de l'assistant), ordonné. Une tâche en pause, introuvable chez TF Buddy ou déjà là est grisée, non cochable. h.ajouterLignes
+ * (l'assistant) reçoit les tâches prises et le module ; sinon elles entrent dans le formulaire (h.majForm). Ajouter ferme le panneau. */
 export function checklistVals(app, code, F, h){
-  const T = app.state.svTyCl && app.state.svTyCl.code === code ? app.state.svTyCl : { code, q: '', ouverte: null, coches: {}, modules: {} };
+  const T = app.state.svTyCl && app.state.svTyCl.code === code ? app.state.svTyCl : { code, q: '', ouverte: null, coches: {}, module: null };
   const maj = patch => app.setState({ svTyCl: Object.assign({}, app.state.svTyCl && app.state.svTyCl.code === code ? app.state.svTyCl : T, patch) });
   const R = checklistsTrouvees(app, h, T.q);
   const out = {
@@ -88,60 +90,62 @@ export function checklistVals(app, code, F, h){
     etat: R.etat, ko: R.ko,
     resultats: R.checklists.map(c => ({ nom: c.nom, taches: h.pl(c.taches || 0, 'tâche'), quand: quandLib(c.quand), on: T.ouverte === c.checklist,
       // Rouvrir relit les tâches (un refus de TF Buddy ne reste pas collé à la checklist).
-      ouvrir: () => { app.setState({ svTfbClT: null }); maj({ ouverte: T.ouverte === c.checklist ? null : c.checklist, coches: {}, modules: {} }); } })),
+      ouvrir: () => { app.setState({ svTfbClT: null }); maj({ ouverte: T.ouverte === c.checklist ? null : c.checklist, coches: {}, module: null }); } })),
     ouverte: null
   };
   if (T.ouverte == null) { return out; }
   const chemin = '/visites/checklists-tfb/' + encodeURIComponent(T.ouverte) + '/taches?type=' + encodeURIComponent(code);
   lecture(app, h, 'svTfbClT', chemin);
   const d = luDe(app, 'svTfbClT', chemin);
-  const fermer = () => maj({ ouverte: null, coches: {}, modules: {} });
+  const fermer = () => maj({ ouverte: null, coches: {}, module: null });
   if (!d || d.error || !Array.isArray(d.taches)) {
     out.ouverte = { nom: d && d.nom ? d.nom : '', etat: !d ? 'Lecture des tâches de la checklist…' : d.error || 'Réponse illisible.', ko: !!d, lignes: [], ajouter: null, aide: '', fermer };
     return out;
   }
   const M = moduleDeChecklist(d.nom, h.moduleCode);
   const dernier = F.modules[F.modules.length - 1] || 'visuel';
-  const defaut = M.code || dernier;
   const nouveau = !!M.code && !F.modules.includes(M.code);
+  const module = T.module && (F.modules.includes(T.module) || (nouveau && T.module === M.code)) ? T.module : (M.code || dernier);
   const dans = {}; F.lignes.forEach(l => { if (l.tache) { dans[l.tache] = l.module; } });
   // Une checklist qui liste deux fois la même tâche : une seule ligne.
   const vues = {};
   const lignes = d.taches.filter(t => { if (vues[t.tache]) { return false; } vues[t.tache] = true; return true; }).map(t => {
     const off = t.introuvable ? 'introuvable' : !t.actif ? 'pause' : dans[t.tache] ? 'dans' : '';
-    const module = T.modules[t.tache] || defaut;
-    const opts = F.modules.map(m => ({ v: m, nom: h.nomMod(m), on: m === module }));
-    if (nouveau) { opts.push({ v: M.code, nom: M.nom + ' · nouveau', on: module === M.code }); }
+    const photo = t.photo || 'aucune';
     return { tache: t.tache, nom: t.nom || 'Tâche n° ' + t.tache, t, off: !!off,
       ou: off === 'introuvable' ? 'introuvable chez TF Buddy' : off === 'pause' ? 'en pause dans TF Buddy' : t.magasin ? 'aussi au magasin' : 'visite seulement',
-      photo: t.photo || 'aucune', reponse: h.reponseLib({ type: t.reponse || 'etat' }), dans: off === 'dans' ? 'déjà dans le type' : '',
+      photo: photo === 'aucune' ? '—' : 'photo ' + photo, photoMu: photo === 'aucune', reponse: h.reponseLib({ type: t.reponse || 'etat' }),
+      dans: off === 'dans' ? 'déjà dans « ' + h.nomMod(dans[t.tache]) + ' »' : '',
       coche: !off && T.coches[t.tache] !== false, module,
-      basculer: () => { const c0 = (app.state.svTyCl || T).coches || {}; maj({ coches: Object.assign({}, c0, { [t.tache]: c0[t.tache] === false }) }); },
-      modules: off ? [] : opts,
-      setModule: e => { const m0 = (app.state.svTyCl || T).modules || {}; maj({ modules: Object.assign({}, m0, { [t.tache]: e.target.value }) }); } };
+      basculer: () => { const c0 = (app.state.svTyCl || T).coches || {}; maj({ coches: Object.assign({}, c0, { [t.tache]: c0[t.tache] === false }) }); } };
   });
   const prises = lignes.filter(l => l.coche);
   const ajouter = () => {
-    h.majForm(f => {
-      const dejaMods = f.modules.slice(), noms = Object.assign({}, f.noms);
-      const venues = prises.map(l => ({ tache: l.tache, module: l.module, nom: l.t.nom || '',
-        // Ce que l'écran montre d'une tâche que la liste des contrôles ne connaît pas encore (une tâche du magasin jamais en visite) :
-        // le même `vu` que l'assistant (score compté, ×1), pour que le type, l'assistant et le type enregistré disent la même chose.
-        vu: vuDe(l.t) }));
-      const lignes2 = fusionnerSources([{ de: 'type', lignes: f.lignes }, { de: String(d.checklist), lignes: venues }])
-        .map(l => { const o = Object.assign({}, l); delete o.de; delete o.garde; return o; });
-      // Un module nouveau prend son nom dans `noms`, comme « + Module » : il part avec le formulaire (moduleNom).
-      lignes2.forEach(l => { if (!dejaMods.includes(l.module)) { dejaMods.push(l.module); if (l.module === M.code) { noms[l.module] = M.nom; } } });
-      return Object.assign({}, f, { modules: dejaMods, noms, lignes: lignes2 });
-    });
-    app.setState({ svTyCl: Object.assign({}, app.state.svTyCl || T, { ouverte: null, coches: {}, modules: {} }) });
-    h.message(h.pl(prises.length, 'tâche') + ' ajoutée' + (prises.length > 1 ? 's' : '') + ' au type : rien n’est écrit dans TF Buddy avant « Enregistrer le type ».');
+    // Ce que l'écran montre d'une tâche que la liste des contrôles ne connaît pas encore (une tâche du magasin jamais en visite) :
+    // le même `vu` que l'assistant (score compté, ×1), pour que le type, l'assistant et le type enregistré disent la même chose.
+    const venues = prises.map(l => ({ tache: l.tache, module, nom: l.t.nom || '', vu: vuDe(l.t) }));
+    if (h.ajouterLignes) { h.ajouterLignes(venues, module, nouveau && module === M.code ? M.nom : null, numeroDe(d.nom)); }
+    else {
+      h.majForm(f => {
+        const dejaMods = f.modules.slice(), noms = Object.assign({}, f.noms);
+        const lignes2 = fusionnerSources([{ de: 'type', lignes: f.lignes }, { de: String(d.checklist), lignes: venues }])
+          .map(l => { const o = Object.assign({}, l); delete o.de; delete o.garde; return o; });
+        // Un module nouveau prend son nom dans `noms`, comme « + Module » : il part avec le formulaire (moduleNom).
+        lignes2.forEach(l => { if (!dejaMods.includes(l.module)) { dejaMods.push(l.module); if (l.module === M.code) { noms[l.module] = M.nom; } } });
+        return Object.assign({}, f, { modules: dejaMods, noms, lignes: lignes2 });
+      });
+    }
+    app.setState({ svTyCl: null });
+    h.message(h.pl(prises.length, 'tâche') + ' ajoutée' + (prises.length > 1 ? 's' : '') + ' : rien n’est écrit dans TF Buddy avant ' + (h.ajouterLignes ? 'la dernière étape.' : '« Enregistrer le type ».'));
   };
   const magasin = lignes.some(l => !l.off && l.t.magasin);
+  // Le module d'une tâche du magasin ne vaut que dans le cockpit : TF Buddy ne la déplace jamais (une tâche de visite, si).
   out.ouverte = { nom: d.nom, etat: '', ko: false, lignes, fermer,
+    dans: { opts: F.modules.map(m => ({ v: m, nom: h.nomMod(m), on: m === module })).concat(nouveau ? [{ v: M.code, nom: M.nom + ' · nouveau module', on: module === M.code }] : []),
+      set: e => maj({ module: e.target.value }) },
     ajouter: { n: prises.length, fn: prises.length ? ajouter : null },
-    aide: (magasin ? 'Tâches du magasin : la visite les contrôle telles quelles, le cockpit ne les change pas dans TF Buddy. Elles entrent'
-      : 'Les tâches cochées entrent') + ' dans la checklist « Visite · ' + h.typeNom + ' » à l’enregistrement du type.' };
+    aide: magasin ? 'La visite contrôle les tâches du magasin telles quelles ; leur module ne vaut que dans le cockpit.'
+      : 'Elles entrent dans « Visite · ' + h.typeNom + ' » à l’enregistrement.' };
   return out;
 }
 
@@ -241,7 +245,7 @@ export function assistantVals(app, d, h){
   const precedent = A.etape > 0 ? () => majA(a => Object.assign({}, a, { etape: a.etape - 1, ouvert: null })) : null;
   const annuler = () => app.setState({ svAssistant: null, svTyMod: null });
   const out = { code: A.code, existant: A.existant, titre: A.existant ? T.nom : 'Nouveau type', etapes, etape: A.etape, corps: null, suivant: null,
-    precedent, annuler, ajouterModule: () => app.setState({ svTyMod: { code: A.code, nom: '' } }), module: null, erreur: A.err };
+    precedent, annuler, erreur: A.err };
 
   if (A.etape === 0) {
     // Les réglages du type, mêmes champs et mêmes règles que l'éditeur : une visio est annoncée, la durée va de 15 à 480 min.
@@ -311,6 +315,26 @@ export function assistantVals(app, d, h){
     const majNouvelle = k => patch => majLignes(a => Object.assign({}, a, { lignes: a.lignes.map(x => x.k === k && x.nouvelle
       ? Object.assign({}, x, { nouvelle: Object.assign({}, x.nouvelle, typeof patch === 'function' ? patch(x.nouvelle) : patch) }) : x) }));
     const deposer = (cible, module) => e => { if (e && e.preventDefault) { e.preventDefault(); } const g = app._svGlisse; app._svGlisse = null; if (g && g !== cible) { majLignes(a => h.formDeposer(a, g, cible, module)); } };
+    // La barre d'ajout (17/12/2026) : + Tâche (« + ici » dans un module), + Checklist TF Buddy, + Module ; les lignes ajoutées le sont à la
+    // main (`manuel`) et restent quand on revient à l'étape 2.
+    const moduleNouveau = (a, m, nom) => a.modules.includes(m) ? a : Object.assign({}, a, { modules: a.modules.concat([m]),
+      noms: nom ? Object.assign({}, a.noms, { [m]: nom }) : a.noms, crees: a.crees.concat([m]) });
+    const U = h.ajoutUi(A.code, { F: A, nomMod,
+      sous: gardees.length + ' gardé' + (gardees.length > 1 ? 's' : '') + ' sur ' + A.lignes.length + ' · ' + h.pl(modsGardes.length, 'module'),
+      recherche: { ctrlPar: h.ctrlPar,
+        ajouter: (t, m) => majLignes(a => Object.assign({}, a, { lignes: a.lignes.concat([{ k: 't' + t.tache, tache: t.tache, module: m, nom: t.nom || '', nouvelle: null,
+          de: 'ajouté', garde: true, manuel: true, vu: vuDe(t) }]) })),
+        creer: (q, m) => { const k = 'n' + Date.now().toString(36);
+          majLignes(a => Object.assign({}, a, { ouvert: k, lignes: a.lignes.concat([{ k, tache: null, module: m, nom: '', de: 'à créer', garde: true, manuel: true,
+            nouvelle: { nom: q, nomNl: '', photo: 'facultative', reponse: 'etat', choix: [], min: '', max: '', unite: '', score: true, poids: 1 } }]) })); } },
+      checklist: () => h.checklistVals(A.code, A, { lire: h.lire, moduleCode: h.moduleCode, norme: h.norme, reponseLib: h.reponseLib, pl: h.pl, nomMod, message: h.message,
+        typeNom: T.nom.trim() || 'Nouveau type',
+        ajouterLignes: (venues, m, nomNouveau, de) => majLignes(a => {
+          const deja = {}; a.lignes.forEach(x => { if (x.tache) { deja[x.tache] = true; } });
+          const neuves = venues.filter(v => !deja[v.tache]).map(v => Object.assign({ k: 't' + v.tache, nouvelle: null, de, garde: true, manuel: true }, v));
+          return Object.assign({}, moduleNouveau(a, m, nomNouveau), { lignes: a.lignes.concat(neuves) });
+        }) }),
+      moduleAjouter: (c, nom) => majA(a => moduleNouveau(a, c, nom)) });
     const lignes = A.lignes.map(l => {
       const c = l.tache ? (h.ctrlPar[l.tache] || l.vu || null) : null;
       const magasin = !l.nouvelle && !!(c && c.magasin), requise = magasin && !!(c && c.photoRequise);
@@ -319,15 +343,14 @@ export function assistantVals(app, d, h){
       const base = l.nouvelle ? null : plancher(A.reglages[l.tache] || (c ? h.reglageDe(c) : h.reglageDe({ nom: l.nom })));
       const v = l.nouvelle || base;
       const ouvert = A.ouvert === l.k;
-      const vue = { k: l.k, module: l.module, garde: l.garde !== false, ouvert, nouvelle: !!l.nouvelle,
-        libelle: (v && v.nom) || l.nom || 'Tâche n° ' + l.tache, de: l.de || '', tache: magasin ? 'aussi au magasin' : 'visite seulement',
-        introuvable: !!(c && c.introuvable), photo: v.photo, reponse: h.reponseLib({ type: v.reponse, unite: v.unite, min: h.num(v.min), max: h.num(v.max), choix: v.choix }),
-        sansReponse: v.reponse === 'aucune', score: h.scoreLib(v),
+      const introuvable = !!(c && c.introuvable);
+      const vue = Object.assign({ k: l.k, module: l.module, garde: l.garde !== false, off: l.garde === false, ouvert, nouvelle: !!l.nouvelle,
+        libelle: (v && v.nom) || l.nom || 'Tâche n° ' + l.tache, de: l.de || '', magasin, introuvable }, h.cellules(v, magasin, introuvable), {
         basculer: () => majA(a => Object.assign({}, a, { lignes: a.lignes.map(x => x.k === l.k ? Object.assign({}, x, { garde: x.garde === false }) : x) })),
         ouvrir: () => majA(a => Object.assign({}, a, { ouvert: a.ouvert === l.k ? null : l.k })),
         monter: () => majLignes(a => h.formDeplacer(a, l.k, -1)), descendre: () => majLignes(a => h.formDeplacer(a, l.k, 1)),
         glisser: e => { app._svGlisse = l.k; if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', l.k); } catch (x) { /* certains navigateurs refusent */ } } },
-        deposer: deposer(l.k, l.module) };
+        deposer: deposer(l.k, l.module) });
       if (ouvert && l.nouvelle) {
         vue.ed = h.editeurVals(l.nouvelle, majNouvelle(l.k), { nom: 'edit', aide: 'Tâche de visite à créer : elle part dans TF Buddy à la dernière étape.',
           actions: [{ nom: 'Fermer', fn: fermer }, { nom: 'Retirer', fn: retirer(l.k) }] });
@@ -340,22 +363,20 @@ export function assistantVals(app, d, h){
       }
       return vue;
     });
-    const groupes = A.modules.map(m => ({ module: m, nom: nomMod(m), nouveau: !h.nomsModules[m], n: lignes.filter(x => x.module === m && x.garde).length,
-      vide: !lignes.some(x => x.module === m), deposer: deposer(null, m) }));
-    const recherche = h.recherche(A.code, A, { nomMod,
-      ajouter: (t, m) => majLignes(a => Object.assign({}, a, { lignes: a.lignes.concat([{ k: 't' + t.tache, tache: t.tache, module: m, nom: t.nom || '', nouvelle: null,
-        de: 'ajouté', garde: true, manuel: true, vu: vuDe(t) }]) })),
-      creer: (q, m) => { const k = 'n' + Date.now().toString(36);
-        majLignes(a => Object.assign({}, a, { ouvert: k, lignes: a.lignes.concat([{ k, tache: null, module: m, nom: '', de: 'à créer', garde: true, manuel: true,
-          nouvelle: { nom: q, nomNl: '', photo: 'facultative', reponse: 'etat', choix: [], min: '', max: '', unite: '', score: true, poids: 1 } }]) })); } });
-    const Mo = app.state.svTyMod && app.state.svTyMod.code === A.code ? app.state.svTyMod : null;
-    out.module = { ouvert: !!Mo, nom: Mo ? Mo.nom : '',
-      setNom: e => app.setState({ svTyMod: { code: A.code, nom: e.target.value } }),
-      ajouter: () => { const nom = String((app.state.svTyMod || {}).nom || '').trim(), c = h.moduleCode(nom); if (!c) { return; }
-        majA(a => a.modules.includes(c) ? a : Object.assign({}, a, { modules: a.modules.concat([c]), noms: Object.assign({}, a.noms, { [c]: nom }), crees: a.crees.concat([c]) }));
-        app.setState({ svTyMod: null }); },
-      annuler: () => app.setState({ svTyMod: null }) };
-    out.corps = { groupes, lignes, recherche,
+    // D'où vient un module (17/12/2026, maquette checklists-visuel) : écrit une fois dans son en-tête quand ses lignes ont la même
+    // source, sinon sous le nom de chaque ligne.
+    const deLib = de => de === 'ajouté' || de === 'à créer' ? de : /^[\d.]+$/.test(de) ? 'de la checklist ' + de
+      : (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(de) ? 'd’' : 'de ') + de;
+    const groupes = A.modules.map(m => {
+      const siennes = lignes.filter(x => x.module === m), gardees2 = siennes.filter(x => x.garde);
+      const des = siennes.map(x => x.de).filter((x, i2, t) => x && t.indexOf(x) === i2);
+      const nouveau = !h.nomsModules[m];
+      if (des.length > 1) { siennes.forEach(x => { x.sous = [x.sous, deLib(x.de)].filter(Boolean).join(' · '); }); }
+      return Object.assign({ module: m, nom: nomMod(m), nouveau, n: gardees2.length === siennes.length ? String(siennes.length) : gardees2.length + ' sur ' + siennes.length,
+        src: [des.length === 1 ? deLib(des[0]) : '', nouveau ? 'nouveau module' : ''].filter(Boolean).join(' · '),
+        vide: !siennes.length, deposer: deposer(null, m) }, U.groupe(m));
+    });
+    out.corps = { groupes, lignes, barre: U.barre, panneau: U.panneau,
       pied: h.pl(gardees.length, 'contrôle') + ' gardé' + (gardees.length > 1 ? 's' : '') + ' sur ' + A.lignes.length + ' · ' + h.pl(modsGardes.length, 'module')
         + '. Une ligne s’ouvre d’un clic pour régler sa photo, sa réponse et son score.' };
     const refus = !gardees.length ? 'Un formulaire a au moins un contrôle'

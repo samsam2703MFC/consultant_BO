@@ -122,10 +122,13 @@ const fichier = rel => { for (const d of SOURCES) { const f = path.join(R, d, 'p
   await p.waitForFunction(() => [...document.querySelectorAll('button')].some(e => /^\s*Types de visite\s*$/.test(e.textContent)), null, { timeout: 30000 });
   await clic('^Types de visite$');
   await p.waitForSelector('.sva-l2-tab', { timeout: 30000 });
-  await p.waitForFunction(() => /aussi au magasin|visite seulement/.test(document.querySelector('.sva-l2-tab').textContent));
+  await p.waitForFunction(() => !!document.querySelector('.sva-l2-tab tr.clic'));
+  // « + Tâche » ouvre la recherche (barre « Contrôles », 17/12/2026, maquette checklists-visuel).
+  await clic('^\\+ Tâche$');
+  await p.waitForSelector('#sva-l2-q', { timeout: 10000 });
   await p.fill('#sva-l2-q', 'comptoir');
-  await p.waitForFunction(() => [...document.querySelectorAll('.sva-l2-aj td')].some(e => /bons de commande/.test(e.textContent)), null, { timeout: 10000 });
-  await p.evaluate(() => [...document.querySelectorAll('.sva-l2-aj tr')].find(e => /bons de commande/.test(e.textContent)).querySelector('button').click());
+  await p.waitForFunction(() => [...document.querySelectorAll('.sva-cb-p td')].some(e => /bons de commande/.test(e.textContent)), null, { timeout: 10000 });
+  await p.evaluate(() => [...document.querySelectorAll('.sva-cb-p tr')].find(e => /bons de commande/.test(e.textContent)).querySelector('button').click());
   await p.waitForTimeout(300);
   await p.evaluate(() => [...document.querySelectorAll('.sva-l2-tab tr.clic')].find(e => /Frigo vitrine/.test(e.textContent)).click());
   await p.waitForSelector('.sva-l2-ed', { timeout: 10000 });
