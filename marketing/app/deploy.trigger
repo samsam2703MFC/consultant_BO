@@ -56,3 +56,4 @@
 2026-12-16T23:03:34Z Social : l'annonce d'un magasin dessine sa phrase dans trois mises en page (apercu → images, programmer → mise, bandeau), relues (60 / 40 caractères, ni prix ni lien) (Sam, « Mettre en ligne », 16/12/2026)
 2026-12-16T23:14:28Z Campagnes : relier les promotions de TF Buddy (étape Offre, migration 066), lues en parallèle sans cache ; le Social, le dashboard et Trooper les citent avec leurs conditions (Sam, « Coder la maquette », « Mettre en ligne », 16/12/2026)
 2026-12-17T07:39:10Z Social : « Le mot du boulanger » écrit le bandeau (la date du message) sous la phrase de l'annonce d'un magasin (Sam, « garder la date ou le jour », puis « Mettre en ligne », 17/12/2026)
+2026-12-17T08:44:12Z Catalogue : page d'impression &mode=pages (numérotée) et &mode=jpg (ZIP 300 dpi), relais des photos du lien signé, lien d'impression de l'assistant Imprimés (POST …/catalogues/{id}/print-links) (Sam, « Mettre en ligne », 17/12/2026)
