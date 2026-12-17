@@ -931,6 +931,22 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
     // réseau : seul le franchiseur y publie.
     $ig = $siege && !empty($b['ig']) && !empty($tpl['ig']) && !socIgUnique();
     if (!$fb && !$ig) { $err[] = $siege ? 'Choisissez au moins un canal autorisé (Facebook ou Instagram).' : 'Les posts de la boutique partent sur sa Page : cochez Facebook.'; }
+    // Le post Instagram à part du siège (17/12/2026, maquette docs/maquettes/siege-instagram-modeles, src/visuel_instagram.php) :
+    // son modèle, ses images (une, ou un carrousel), son texte relu par les règles d'Instagram, son texte alternatif. Sans
+    // lui, Instagram reprend le visuel et le texte du post (comme avant).
+    $igPost = null;
+    if ($ig && is_array($b['instagram'] ?? null)) {
+        $bi = $b['instagram'];
+        $ims = is_array($bi['images'] ?? null) && array_is_list($bi['images']) ? array_values($bi['images']) : [];
+        if (!isset(SOC_IG_MODELES[(string) ($bi['modele'] ?? '')])) { $err[] = 'Le modèle Instagram est inconnu.'; }
+        if (count($ims) < 1 || count($ims) > 10) { $err[] = 'Un post Instagram compte de 1 à 10 images.'; }
+        foreach (array_slice($ims, 0, 10) as $v) {
+            if (!is_string($v) || !preg_match('#^data:image/(jpeg|png);base64,#', $v) || strlen($v) > 6_000_000) { $err[] = 'Une image Instagram n’a pas pu être préparée : réessaie.'; break; }
+        }
+        try { $igTexte = socIgVerifier((string) ($bi['texte'] ?? '')); } catch (HttpError $e) { $err[] = $e->getMessage(); $igTexte = ''; }
+        $igPost = ['modele' => (string) ($bi['modele'] ?? ''), 'text' => $igTexte, 'alt' => mb_substr(trim((string) ($bi['alt'] ?? '')), 0, SOC_IG_ALT_MAX),
+            'media' => array_map(static fn ($v, $i) => ['src' => (string) $v, 'kind' => 'img', 'name' => 'Instagram ' . ($i + 1) . '/' . count($ims)], array_slice($ims, 0, 10), array_keys(array_slice($ims, 0, 10)))];
+    }
 
     // Format : post (fil), story seule, ou post + story (la story : un visuel 9:16, sans texte ni lien).
     $format = in_array($b['format'] ?? 'post', ['post', 'story', 'post_story'], true) ? (string) ($b['format'] ?? 'post') : 'post';
@@ -1265,7 +1281,7 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
         'media' => $fixe ? $medias : ($trCarrousel
             ? array_map(static fn ($v, $i) => ['src' => $v, 'kind' => 'img', 'name' => 'Carrousel de Trooper ' . ($i + 1) . '/' . count($trCarrousel)], $trCarrousel, array_keys($trCarrousel))
             : [['src' => $visuel, 'kind' => 'img', 'name' => $troop ? 'Visuel de Trooper' : 'Visuel du modèle « ' . $tpl['name'] . ' »']]),
-        'trooper' => $infoTr,
+        'trooper' => $infoTr, 'igPost' => $igPost,
         // Story : seule (le visuel 9:16 remplace le post dans le fil), ou aussi (le post, puis sa story : `storyImg`).
         'story' => ['post' => null, 'story' => 'seule', 'post_story' => 'aussi'][$format], 'storyImg' => $visuelStory,
         'promo' => $promo, 'product' => $prod['id'] ?? null, 'darkBoutique' => $dark ?: null,

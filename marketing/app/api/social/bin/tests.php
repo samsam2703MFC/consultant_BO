@@ -172,6 +172,9 @@ Meta::$transport = static function (string $m, string $url, array $p) use (&$app
     }
     if ($m === 'GET' && $path === '222/feed') { return [400, ['error' => ['code' => 10, 'message' => 'Permission manquante : pages_read_engagement']]]; }
     if ($m === 'POST' && $path === '17841/media') { return [200, ['id' => 'c' . $id()]]; }
+    // L'Instagram de Halle relié pour les posts du siège (17/12/2026) : ses conteneurs et sa publication.
+    if ($m === 'POST' && $path === '1784100004/media') { return [200, ['id' => 'c' . $id()]]; }
+    if ($m === 'POST' && $path === '1784100004/media_publish') { return [200, ['id' => 'ig' . $id()]]; }
     if ($path === '17841/media_publish') {
         if ($igPanne > 0 && ++$igPub === $igPanne) { return [400, ['error' => ['code' => 9007, 'message' => 'Media ID is not available']]]; }
         return [200, ['id' => 'ig' . $id()]];
@@ -5827,6 +5830,68 @@ $igIds = $idsDe($pr); $ig4 = array_values(array_filter(array_map(static fn ($id)
 check('siège Instagram : Facebook + Instagram — Halle sur les deux, Wavre (sans compte) sur Facebook seulement ; 3 publications en file, rien chez Meta',
     $code === 201 && ($pr['publications'] ?? 0) === 3 && ($pr['posts'][0]['publications'] ?? 0) === 3 && ($ig4['ig'] ?? false) === true
     && $canauxSi($igIds) === ['4:fb', '4:ig', '5:fb'] && count($appels) === $nMetaIg, json_encode([$code, $pr, $canauxSi($igIds)]));
+// Des posts faits pour Instagram (17/12/2026, maquette docs/maquettes/siege-instagram-modeles) : Halle reçoit son propre
+// post Instagram (modèle, images, texte) ; Facebook garde le visuel et le texte de la carte ; Wavre (sans compte) n'en a pas.
+$ig5 = array_values(array_filter(array_map(static fn ($id) => socItem('posts', $id), $igIds), static fn ($x) => ($x['shops'] ?? []) === ['5']))[0] ?? [];
+$igP = (array) ($ig4['igPost'] ?? []);
+$igTxt = (string) ($igP['text'] ?? '');
+check('siège Instagram à part : Halle a son post Instagram — un modèle conseillé (un produit seul : l’éditorial), son image en fichier, autre que le visuel Facebook',
+    ($igP['modele'] ?? '') === 'edito' && count((array) ($igP['media'] ?? [])) === 1 && str_starts_with((string) ($igP['media'][0]['src'] ?? ''), 'uploads/')
+    && ($igP['media'][0]['src'] ?? '') !== ($ig4['img'] ?? '') && !isset($ig5['igPost']) || ($ig5['igPost'] ?? null) === null, json_encode([$igP, $ig4['img'] ?? null]));
+check('… son texte Instagram suit les règles : accroche de 125 signes au plus, pas de lien, cinq hashtags au plus dont #latelierby et #halle, le lieu ; le texte Facebook ne change pas',
+    $igTxt !== '' && mb_strlen(explode("\n", $igTxt)[0]) <= 125 && !preg_match('#https?://|www\.#', $igTxt) && preg_match_all('/#\w+/u', $igTxt) <= 5
+    && str_contains($igTxt, '#latelierby') && str_contains($igTxt, '#halle') && str_contains($igTxt, '📍 L’Atelier By Halle') && str_contains($igTxt, 'in de winkel')
+    && $igTxt !== (string) ($ig4['textNl'] ?? '') && trim((string) ($igP['alt'] ?? '')) !== '' && !array_filter(socIgRegles($igTxt), static fn ($r) => !$r['ok']), $igTxt);
+Db::exec("UPDATE mar_sa_publication SET prevue_le = NOW() - INTERVAL 1 MINUTE WHERE content_id = ?", [(string) ($ig4['id'] ?? '')]);
+$appels = [];
+socRunQueue((string) ($ig4['id'] ?? ''));
+$igM = $appelsVers('#^1784100004/media$#');
+check('… à la publication : Instagram reçoit SON image, son texte et son texte alternatif ; Facebook garde son visuel et son texte',
+    count($igM) === 1 && ($igM[0][2]['image_url'] ?? '') === socPublicUrl((string) $igP['media'][0]['src']) && ($igM[0][2]['caption'] ?? '') === $igTxt
+    && ($igM[0][2]['alt_text'] ?? '') === (string) $igP['alt'] && ($appelsVers('#^111/photos$#')[0][2]['caption'] ?? $appelsVers('#^111/photos$#')[0][2]['message'] ?? '') !== $igTxt,
+    json_encode([$igM, array_map(static fn ($a) => $a[1], $appels)]));
+$siNettoie($igIds);
+// Les images des trois modèles, en grand, pour les regarder (SOCIAL_DUMP_IG=<dossier> ; les captures de la maquette).
+if (($dumpIg = getenv('SOCIAL_DUMP_IG')) !== false && $dumpIg !== '') {
+    $nIg = sfAbPrete('4', $sp1, (string) $sp1['jour'], sfAbModeles(), [], null, false);
+    foreach (['edito', 'carrousel', 'annonce'] as $mIg) {
+        foreach (socIgPost('4', sfAbModeles()[$nIg['modele']], $nIg, $mIg)['images'] as $kIg => $imIg) {
+            file_put_contents("$dumpIg/ig-$mIg-" . ($kIg + 1) . '.jpg', base64_decode(substr($imIg, strpos($imIg, ',') + 1)));
+        }
+    }
+}
+// L'aperçu de la carte : le post Instagram du magasin regardé (Halle), dans le modèle choisi ; Wavre, sans compte, le dit.
+[$code, $ap] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1 + ['ig' => ['modele' => 'carrousel']], 'magasins' => ['4', '5'], 'voir' => '4', 'instagram' => true]);
+$apI = (array) ($ap['instagram'] ?? []);
+check('siège Instagram, la carte : le carrousel du magasin regardé — l’accroche, la matière, le rendez-vous (3 images 1080 × 1350 réduites), son texte, ses règles vertes, les trois modèles',
+    $code === 200 && ($apI['ok'] ?? false) === true && ($apI['modele'] ?? '') === 'carrousel' && ($apI['conseil'] ?? '') === 'edito' && count((array) ($apI['images'] ?? [])) === 3
+    && str_starts_with((string) ($apI['images'][0] ?? ''), 'data:image/') && array_column((array) ($apI['modeles'] ?? []), 'id') === ['edito', 'carrousel', 'annonce']
+    && count((array) ($apI['regles'] ?? [])) === 4 && !array_filter((array) ($apI['regles'] ?? []), static fn ($r) => !$r['ok']) && ($apI['langue'] ?? '') === 'nl'
+    && ($ap['proposition']['ig']['modele'] ?? null) === 'carrousel', json_encode([$code, array_diff_key($apI, ['images' => 1]), $ap['error'] ?? null]));
+[$code, $ap5] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4', '5'], 'voir' => '5', 'instagram' => true]);
+check('… Wavre regardé : pas de compte Instagram, dit ; sans « instagram » demandé, rien n’est dessiné pour Instagram',
+    $code === 200 && ($ap5['instagram']['ok'] ?? null) === false && str_contains((string) ($ap5['instagram']['raison'] ?? ''), 'compte Instagram')
+    && array_key_exists('instagram', $sansIg = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasins' => ['4'], 'voir' => '4'])[1]) && $sansIg['instagram'] === null, json_encode($ap5['instagram'] ?? $ap5));
+[$code, $ap] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1 + ['ig' => ['modele' => 'annonce', 'textes' => ['4' => "Ma phrase\n\nhttps://latelierby.be #a #b #c #d #e #f"]]], 'magasins' => ['4'], 'voir' => '4', 'instagram' => true]);
+$rg = array_column((array) ($ap['instagram']['regles'] ?? []), 'ok', 'cle');
+check('… un texte réécrit dans la carte est gardé, et ses règles manquées dites (le lien, six hashtags)',
+    $code === 200 && ($ap['instagram']['modele'] ?? '') === 'annonce' && count((array) ($ap['instagram']['images'] ?? [])) === 1 && str_starts_with((string) ($ap['instagram']['texte'] ?? ''), 'Ma phrase')
+    && $rg === ['accroche' => true, 'hashtags' => false, 'lien' => false, 'longueur' => true], json_encode([$code, $rg]));
+[$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5'], 'ig' => ['modele' => 'carrousel', 'textes' => ['4' => "Ma phrase\nhttps://latelierby.be"]]])], 'reseaux' => ['fb' => true, 'ig' => true]]);
+$igIds = $idsDe($pr);
+check('… programmé avec ce texte : Halle refusé (le lien), dit ; Wavre part sur Facebook', $code === 201 && ($pr['posts'][0]['magasins'] ?? null) === ['5']
+    && str_contains((string) ($pr['posts'][0]['erreur'] ?? ''), 'lien'), json_encode([$code, $pr]));
+$siNettoie($igIds);
+[$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4'], 'ig' => ['modele' => 'carrousel', 'textes' => ['4' => "Krokant en vers.\n#latelierby"]]])], 'reseaux' => ['fb' => true, 'ig' => true]]);
+$igIds = $idsDe($pr); $igC = socItem('posts', (string) ($igIds[0] ?? '')) ?? [];
+Db::exec("UPDATE mar_sa_publication SET prevue_le = NOW() - INTERVAL 1 MINUTE WHERE content_id = ?", [(string) ($igC['id'] ?? '')]);
+$appels = [];
+socRunQueue((string) ($igC['id'] ?? ''));
+$igM = $appelsVers('#^1784100004/media$#');
+check('… le carrousel programmé avec un texte réécrit : 3 éléments avec leur texte alternatif, un conteneur CAROUSEL avec ce texte',
+    $code === 201 && ($igC['igPost']['modele'] ?? '') === 'carrousel' && ($igC['igPost']['text'] ?? '') === "Krokant en vers.\n#latelierby"
+    && count(array_filter($igM, static fn ($a) => !empty($a[2]['is_carousel_item']) && ($a[2]['alt_text'] ?? '') !== '')) === 3
+    && count(array_filter($igM, static fn ($a) => ($a[2]['media_type'] ?? '') === 'CAROUSEL' && ($a[2]['caption'] ?? '') === "Krokant en vers.\n#latelierby")) === 1, json_encode([$code, $pr, $igM]));
 $siNettoie($igIds);
 [$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['magasins' => ['4', '5']]), array_replace($sp1, ['magasins' => ['5'], 'jour' => $siJ2])], 'reseaux' => ['fb' => false, 'ig' => true]]);
 $igIds = $idsDe($pr);

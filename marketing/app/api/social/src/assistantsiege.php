@@ -32,6 +32,12 @@ declare(strict_types=1);
  *   GET  /siege/assistant/illustrations?produit=&magasin=  les illustrations du produit chez le magasin regardé
  *   POST /siege/assistant/posts            {propositions: [{…, magasins}], reseaux: {fb, ig}} → un post par magasin, programmé
  *
+ * Des posts faits pour Instagram (17/12/2026, maquette docs/maquettes/siege-instagram-modeles, src/visuel_instagram.php) :
+ * Facebook garde le visuel et le texte de la carte ; sur Instagram, chaque magasin reçoit son propre post — un des trois
+ * modèles Instagram (`ig.modele` de la proposition : edito, carrousel, annonce ; sans choix, celui que Trooper conseille)
+ * et son texte Instagram (`ig.textes[magasin]` s'il a été réécrit dans la carte, relu par les règles ; sinon celui des
+ * règles). L'aperçu le rend pour le magasin regardé quand `instagram` est demandé.
+ *
  * Instagram (17/12/2026, Sam : « ajouter Instagram aux posts du siège », maquette docs/maquettes/trooper-siege-instagram) :
  * le post Instagram d'un magasin part sur le compte relié à sa Page, avec son visuel et son texte ; un magasin sans compte
  * reste en Facebook. En Instagram unique (un seul compte, celui de la marque), pas d'Instagram ici : un post par magasin,
@@ -379,8 +385,33 @@ function socCmSiegeApercu(array $b): array
             'titre' => (string) ($n['titre'] ?? ''), 'erreurs' => [],
             'magasins' => array_map(static fn ($x) => array_intersect_key($x, array_flip(['id', 'nom', 'langue', 'ok', 'raison'])), $pages)];
     if (isset($p['modeleAvant'])) { $prop['modeleAvant'] = $p['modeleAvant']; }
+    $ig = socIgChoix($p['ig'] ?? null);
+    $prop['ig'] = $ig;
     return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages,
-        'options' => socCmSiegeOptions((string) $n['magasin'], ($n['produit'] ?? null) !== null ? (string) $n['produit'] : null, $jour)];
+        'options' => socCmSiegeOptions((string) $n['magasin'], ($n['produit'] ?? null) !== null ? (string) $n['produit'] : null, $jour),
+        'instagram' => !empty($b['instagram']) ? socCmSiegeInstagram((string) $n['magasin'], $n, $ig) : null];
+}
+
+/**
+ * Le post Instagram du magasin regardé, pour la carte : le modèle (choisi, sinon le conseil de Trooper), ses images
+ * réduites, son texte, ses règles, son texte alternatif et son lieu, et les trois modèles. Sans compte Instagram relié,
+ * ou si le dessin rate, la raison (le post Facebook n'en dépend pas).
+ */
+function socCmSiegeInstagram(string $shop, array $n, array $ig): array
+{
+    $modeles = array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom'], 'detail' => $m['detail']], array_keys(SOC_IG_MODELES), SOC_IG_MODELES);
+    $mag = array_column(socCmSiegeMagasins(), null, 'id')[$shop] ?? null;
+    if ($mag === null || empty($mag['instagram'])) { return ['ok' => false, 'raison' => 'Ce magasin n’a pas de compte Instagram relié à sa Page.', 'modeles' => $modeles]; }
+    $tpl = sfAbModeles()[$n['modele']] ?? null;
+    if ($tpl === null) { return ['ok' => false, 'raison' => 'Ce modèle n’est plus ouvert par le réseau.', 'modeles' => $modeles]; }
+    try {
+        $x = socIgPost($shop, $tpl, $n, $ig['modele'], $ig['textes'][$shop] ?? null);
+    } catch (Throwable $e) {
+        error_log('assistantsiege : Instagram de ' . $shop . ' — ' . $e->getMessage());
+        return ['ok' => false, 'raison' => 'Le post Instagram n’a pas pu être dessiné : réessaie.', 'modeles' => $modeles];
+    }
+    $x['images'] = array_map(static fn ($im) => sfAbApercu($im), $x['images']);
+    return ['ok' => true, 'magasin' => $shop, 'modeles' => $modeles] + $x;
 }
 
 /** Ce que la carte propose : les fonds, les mises en page (sauf « La gamme »), les phrases du réseau, et pour le produit
@@ -473,6 +504,13 @@ function socCmSiegeProgrammer(array $b): array
                     if (!$fb && !$ig) { throw new HttpError(422, 'Son modèle n’ouvre pas ces réseaux.'); }
                     $corps = sfAbCorps($n, $fb, $ig);
                     if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($m['id'], $tpl, $n); }
+                    // Instagram : son propre post (modèle, images, texte), jamais le visuel ni le texte de Facebook.
+                    if ($ig) {
+                        $choix = socIgChoix($p['ig'] ?? null);
+                        $propre = $choix['textes'][$m['id']] ?? null;
+                        $x = socIgPost($m['id'], $tpl, $n, $choix['modele'], $propre !== null ? socIgVerifier($propre) : null);
+                        $corps['instagram'] = ['modele' => $x['modele'], 'images' => $x['images'], 'texte' => $x['texte'], 'alt' => $x['alt']];
+                    }
                     $post = sfPostCreer($m['id'], $corps, ['via' => 'siege']);
                     $ligne['ids'][] = (string) $post['id']; $ligne['magasins'][] = $m['id'];
                     $ligne['titre'] = $ligne['titre'] ?: (string) $post['title']; $ligne['statut'] = (string) $post['status'];

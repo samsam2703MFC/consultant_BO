@@ -130,6 +130,8 @@ function socLienTexte(array $post, string $lang): string
  */
 function socMessage(array $post, array $shop, string $canal = 'fb'): string
 {
+    // Le post Instagram à part du siège (17/12/2026, src/visuel_instagram.php) : son texte, déjà relu par les règles.
+    if ($canal === 'ig' && trim((string) ($post['igPost']['text'] ?? '')) !== '') { return trim((string) $post['igPost']['text']); }
     $product = socPostProduit($post);
     // Un prix par boutique (lu dans TFBuddy) : {prix} est celui de la boutique qui publie.
     $pb = $post['prixParBoutique'][(string) ($shop['id'] ?? '')] ?? null;
@@ -311,6 +313,13 @@ function socPublishIg(array $post, array $shop, string $message): string
     // Frise de grille : 3 posts à la suite (Facebook, lui, reçoit le visuel entier — `media`).
     if (socEstFrise($post)) { return socPublishFrise($post, $shop, $ig, $tok, $message); }
     [$imgs, $video] = socMedias($post, (string) $shop['id']);
+    // Le post Instagram à part du siège : ses images (une, ou un carrousel) et leur texte alternatif, à la place du visuel de Facebook.
+    $alt = [];
+    if (is_array($post['igPost'] ?? null) && ($propres = socMedias(['media' => (array) ($post['igPost']['media'] ?? [])])[0])) {
+        [$imgs, $video] = [$propres, null];
+        $t = trim((string) ($post['igPost']['alt'] ?? ''));
+        if ($t !== '') { $alt = ['alt_text' => $t]; }
+    }
     if ($video !== null) {
         $c = Meta::call('POST', $ig . '/media', ['media_type' => 'REELS', 'video_url' => socPublicUrl($video), 'caption' => $message], $tok);
         $cid = (string) ($c['id'] ?? '');
@@ -318,13 +327,13 @@ function socPublishIg(array $post, array $shop, string $message): string
     } elseif (count($imgs) > 1) {
         $kids = [];
         foreach (array_slice($imgs, 0, 10) as $u) {
-            $k = Meta::call('POST', $ig . '/media', ['image_url' => socPublicUrl($u), 'is_carousel_item' => true], $tok);
+            $k = Meta::call('POST', $ig . '/media', ['image_url' => socPublicUrl($u), 'is_carousel_item' => true] + $alt, $tok);
             $kids[] = (string) ($k['id'] ?? '');
         }
         $c = Meta::call('POST', $ig . '/media', ['media_type' => 'CAROUSEL', 'children' => implode(',', $kids), 'caption' => $message], $tok);
         $cid = (string) ($c['id'] ?? '');
     } elseif (count($imgs) === 1) {
-        $c = Meta::call('POST', $ig . '/media', ['image_url' => socPublicUrl($imgs[0]), 'caption' => $message], $tok);
+        $c = Meta::call('POST', $ig . '/media', ['image_url' => socPublicUrl($imgs[0]), 'caption' => $message] + $alt, $tok);
         $cid = (string) ($c['id'] ?? '');
     } else {
         throw new MetaError('Instagram exige au moins une image ou une vidéo', 100);
