@@ -10,7 +10,8 @@ declare(strict_types=1);
  * L'ordre (marketing/tools/campagne_message.json) :
  *   {"mode": "lire", "cherche": "galette|rois"}            — les campagnes dont le nom correspond, et leur message ;
  *   {"mode": "ecrire", "id": 24, "dire": "…", "eviter": "…"} — PATCH /campaigns/{id} des seuls champs donnés
- *                                                             (cm_say, cm_avoid), relu avant et après.
+ *                                                             (cm_say, cm_avoid), relu avant et après ; "type": "fetes"
+ *                                                             change le type (code de campaignTypes, 17/12/2026).
  *   {"mode": "creer", "campagne": {…}, "produits": ["Galette Frangipane"], "depuis": 24, "effacer": [24, …]}
  *     — crée la campagne (POST /campaigns, toutes les boutiques du Marketing reliées ; les produits de l'offre repris,
  *     par leur libellé exact, de l'offre de la campagne « depuis », avec leur référence du catalogue), la relit, puis
@@ -57,6 +58,7 @@ $fiche = static function (int $id) use ($court): ?array {
     $noms = array_map(static fn ($i) => is_array($i) ? $court($i['label'] ?? $i['catalog_name'] ?? '', 60) : '', $items);
     echo '    offre : ' . ($noms !== [] ? implode(', ', array_slice(array_filter($noms), 0, 15)) : '(aucun produit)') . "\n";
     echo '    boutiques : ' . (is_array($c['shops'] ?? null) ? count($c['shops']) : '?') . "\n";
+    echo '    type : ' . ($c['type_label'] ?? '?') . ' (n° ' . ($c['type_id'] ?? '?') . ")\n";
     return $c;
 };
 
@@ -262,7 +264,15 @@ $id = (int) ($ordre['id'] ?? 0);
 $corps = [];
 if (array_key_exists('dire', $ordre)) { $corps['cm_say'] = (string) $ordre['dire']; }
 if (array_key_exists('eviter', $ordre)) { $corps['cm_avoid'] = (string) $ordre['eviter']; }
-if ($id <= 0 || $corps === []) { echo "ARRÊT : il faut un id et dire ou eviter.\n"; exit(2); }
+if (array_key_exists('type', $ordre)) {
+    $ref = marketingAppel('GET', '/references');
+    $types = is_array($ref['corps']['campaignTypes'] ?? null) ? $ref['corps']['campaignTypes'] : [];
+    $t = array_values(array_filter($types, static fn ($x) => is_array($x) && ($x['code'] ?? '') === (string) $ordre['type']))[0] ?? null;
+    if ($t === null) { echo "ARRÊT : type « {$ordre['type']} » inconnu (" . implode(', ', array_map(static fn ($x) => (string) ($x['code'] ?? ''), $types)) . ").\n"; exit(2); }
+    $corps['type_id'] = (int) $t['id'];
+    echo "  type demandé : {$t['code']} « {$t['label']} » (n° {$t['id']})\n";
+}
+if ($id <= 0 || $corps === []) { echo "ARRÊT : il faut un id et dire, eviter ou type.\n"; exit(2); }
 echo "== Avant ==\n";
 if ($fiche($id) === null) { exit(2); }
 $r = marketingAppel('PATCH', '/campaigns/' . $id, $corps);
@@ -271,5 +281,5 @@ echo "\n== Après ==\n";
 $c = $fiche($id);
 $bon = $c !== null && $r['code'] >= 200 && $r['code'] < 300;
 foreach ($corps as $k => $v) { if ($bon && $court($c[$k] ?? '') !== $court($v)) { $bon = false; echo "  ✗ $k relu différent\n"; } }
-echo $bon ? "\nLe message est écrit.\n" : "\nLe message n'est pas écrit comme demandé.\n";
+echo $bon ? "\nC'est écrit et relu comme demandé.\n" : "\nCe n'est pas écrit comme demandé.\n";
 exit($bon ? 0 : 1);
