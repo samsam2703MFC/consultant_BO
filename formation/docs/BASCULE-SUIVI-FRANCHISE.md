@@ -110,7 +110,8 @@ gh run view --log "$(gh run list --workflow suivi-franchise-bascule.yml --limit 
    `reprise-simulation`.
 
    Attendu, `etat` : `sf.actif : absent (éteint)` (ou `0`), `migration 008 : faite`, `clés des notifications … :
-   présentes` (sinon la reprise les recopiera du CRM), et le nombre de dossiers déjà repris par statut.
+   présentes` (sinon la reprise les recopiera du CRM ; si le CRM n'en a pas non plus — aucun téléphone ne s'est jamais
+   abonné —, l'allumage en crée une au cockpit), et le nombre de dossiers déjà repris par statut.
    `reprise-simulation` : `ecrit : non`, `erreurs : 0` pour la reprise ET pour les fichiers d'étape. Le nombre
    d'`homonymes` (deux fiches du même nom au CRM, jamais rattachées) doit être 0 : sinon, renommez l'une des deux fiches
    avant l'allumage. Les `sans_fiche` sont des countdowns sans fiche au CRM : à trancher dans le Suivi franchisé après
@@ -139,7 +140,8 @@ gh run view --log "$(gh run list --workflow suivi-franchise-bascule.yml --limit 
    drapeau de reprise absent ou le DERNIER bilan de la reprise (ou des fichiers) en erreur = l'étape 1 n'a pas abouti la
    dernière fois (une reprise ratée ne retire pas le drapeau d'un succès plus ancien : relancez `reprise` jusqu'à un bilan
    sans erreur) ; `Refusé par sf_activer : il manque vapid` = la paire de clés des
-   notifications manque (la reprise la recopie du CRM).
+   notifications manque au cockpit alors que le CRM en a une (relancez `reprise`, qui la recopie). Sans paire au CRM,
+   l'allumage crée celle du cockpit et le dit (`Paire VAPID créée au cockpit…`).
 
 3. **Basculer le CRM.** Connecté au CRM comme administrateur : Paramètres › Connexions › Données du réseau › Suivi
    franchisé › « Basculer », puis confirmer.
