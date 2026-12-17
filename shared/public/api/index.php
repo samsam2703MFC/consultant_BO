@@ -1421,6 +1421,8 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/programmer') { return wr_assistant_affiche_programmer(); }   // … et le clic du franchisé la programme, par le Marketing
     if ($method === 'POST' && $path === '/assistant/magasin/annonce') { return wr_assistant_annonce(); }   // le message du magasin : cadre lu au Marketing, écrit par Troop, relu par la charte du réseau (16/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/annonce/programmer') { return wr_assistant_annonce_programmer(); }   // … et le clic du franchisé le programme, par le Marketing
+    if ($method === 'POST' && $path === '/assistant/magasin/annonce/texte') { return wr_assistant_annonce_texte(); }   // Mon texte : le texte du gérant, corrigé par Trooper en trois versions (17/12/2026)
+    if ($method === 'POST' && $path === '/assistant/magasin/annonce/texte/choisir') { return wr_assistant_annonce_texte_choisir(); }   // … la version qui part, relue par la charte du réseau
     if ($method === 'POST' && $path === '/assistant/magasin/ecoute') { return wr_assistant_ecoute(); }
     if ($method === 'POST' && $path === '/assistant/coachs') { return wr_assistant_coachs(); }
     if ($method === 'POST' && $path === '/marketing/newsletter/campagnes') { return wr_newsletter_campagne_post(); }

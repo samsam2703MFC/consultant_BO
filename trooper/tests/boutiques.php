@@ -451,10 +451,49 @@ $avant = count($claude());
 [$c, $an5] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => $msgG, 'faits' => $faitsG,
     'choix' => ['a2' => 'Chaque samedi et dimanche de décembre'], 'corriger' => ['textes' => ['fr' => 'Nos galettes sont là.'], 'ecarts' => [['regle' => 'mots-du-gerant',
     'libelle' => 'Les mots du gérant', 'constat' => 'il manque « dégustation » dans le titre de l\'image', 'correction' => 'garder « dégustation » tel quel']]]]);
-$dm = json_encode(end($claude())['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE);
+$dm = json_encode(($tous = $claude())[array_key_last($tous)]['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE);
 ok('les mots du gérant qui manquent : la réécriture le dit sous son propre titre, sans parler de la charte', $c === 200
     && str_contains($dm, 'Des mots du gérant manquent') && !str_contains($dm, 'La charte du réseau a relu') && str_contains($dm, 'il manque « dégustation »')
     && str_starts_with($an5['textes']['fr'] ?? '', 'RÉÉCRIT'), $dm);
+// Le texte du gérant, corrigé en trois versions (17/12/2026, Sam : « un input texte … avec une correction automatique et un
+// choix éventuel des 3 versions » ; maquette panel/docs/maquettes/cm-message-texte-libre).
+$txtG = 'venez gouter nos buches de noel ce vendredi, dégustation toute la journé chez nous !!';
+$avant = count($claude());
+[$c, $tx] = btq(['op' => 'annonce_texte', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['nl', 'fr'], 'texte' => $txtG, 'faits' => $faitsG,
+    'nuances' => ['dégustation', 'vendredi']]);
+$der = array_slice($claude(), $avant);
+ok('annonce_texte : trois versions, corrige · court · chaleureux, en néerlandais et en français', $c === 200
+    && array_column($tx['versions'] ?? [], 'cle') === ['corrige', 'court', 'chaleureux'] && isset($tx['versions'][0]['textes']['nl'], $tx['versions'][2]['textes']['fr']),
+    json_encode($tx, JSON_UNESCAPED_UNICODE));
+ok('les corrections : celles du texte du gérant seulement (une correction inventée est écartée)', ($tx['corrections'] ?? null) === [['avant' => 'gouter', 'apres' => 'goûter'], ['avant' => 'buches', 'apres' => 'bûches']],
+    json_encode($tx['corrections'] ?? null, JSON_UNESCAPED_UNICODE));
+ok('son seul outil : rendre_textes ; les mots du gérant et le texte dans la demande', array_column($der[0]['body']['tools'] ?? [], 'name') === ['rendre_textes']
+    && str_contains((string) ($der[0]['body']['system'][0]['text'] ?? ''), '« dégustation », « vendredi »')
+    && str_contains(json_encode($der[0]['body']['messages'][0] ?? [], JSON_UNESCAPED_UNICODE), 'gouter nos buches'));
+$cv = tr_un('SELECT type, close FROM ai_tro_conversations WHERE id = ?', [(int) ($tx['conversation'] ?? 0)]);
+ok('sa conversation : type boutique (au budget du mois), fermée', ($cv['type'] ?? '') === 'boutique' && (int) ($cv['close'] ?? 0) === 1);
+$avant = count($claude());
+[$c, $tx2] = btq(['op' => 'annonce_texte', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'texte' => $txtG . ' MARQUEUR_PRIX', 'faits' => $faitsG]);
+$der = array_slice($claude(), $avant);
+ok('un « −30 % » hors des faits dans une version : refusé, la raison repart à Troop, puis la bonne', $c === 200 && !str_contains(json_encode($tx2['versions'] ?? [], JSON_UNESCAPED_UNICODE), '30')
+    && str_contains(json_encode(end($der)['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE), "n'est pas dans les faits"), json_encode($tx2, JSON_UNESCAPED_UNICODE));
+[$c] = btq(['op' => 'annonce_texte', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'texte' => str_repeat('x', 501), 'faits' => $faitsG]);
+ok('un texte de plus de 500 caractères : 422', $c === 422);
+[$c] = btq(['op' => 'annonce_texte', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'texte' => '  ', 'faits' => $faitsG]);
+ok('sans texte : 422', $c === 422);
+ok('la vérification des versions, sans Claude', (function () use ($faitsG) {
+    $bon = ['corrige' => ['fr' => 'Venez le vendredi.'], 'court' => ['fr' => 'Vendredi.'], 'chaleureux' => ['fr' => 'On vous attend vendredi, de 6 h à 18 h.']];
+    $cas = [[['court' => ['fr' => 'Bûche à 9,90 €']], 'pas dans les faits'], [['court' => ['fr' => 'Venez à 15 h.']], 'ni dans le texte du gérant'],
+        [['court' => ['fr' => 'www.atelierby.be']], 'ni lien'], [['chaleureux' => ['fr' => '@nous']], 'ni lien'], [['court' => ['fr' => str_repeat('x', 501)]], '500'],
+        [['court' => []], 'il manque le français']];
+    foreach ($cas as [$change, $attendu]) {
+        try { tr_btqn_textes_valider(['versions' => array_merge($bon, $change)], $faitsG, 'venez le vendredi', ['fr']); return "passé : $attendu"; }
+        catch (InvalidArgumentException $e) { if (!str_contains($e->getMessage(), $attendu)) return $e->getMessage() . " ≠ $attendu"; }
+    }
+    try { tr_btqn_textes_valider(['versions' => $bon], $faitsG, 'venez le vendredi', ['nl', 'fr']); return 'passé : néerlandais'; }
+    catch (InvalidArgumentException $e) { if (!str_contains($e->getMessage(), 'néerlandais')) return $e->getMessage(); }
+    return count(tr_btqn_textes_valider(['versions' => $bon], $faitsG, 'venez le vendredi', ['fr'])['versions']) === 3;
+})() === true);
 [$c] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => '', 'faits' => $faitsG]);
 ok('sans message : 422', $c === 422);
 ok('la vérification du serveur, sans Claude', (function () use ($faitsG, $msgG) {

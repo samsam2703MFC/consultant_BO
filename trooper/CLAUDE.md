@@ -395,6 +395,16 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   jour, la date et l'heure, dans l'image et dans chaque texte (« le vendredi » ne devient pas « dès vendredi », « en
   dégustation » ne devient pas « disponible ») ; le bandeau précise la date. Le dashboard vérifie et, s'il en manque, rend des
   écarts `mots-du-gerant` par `corriger` : leur réécriture a son titre (« Des mots du gérant manquent… »), pas celui de la charte.
+  **Le texte du gérant** (17/12/2026, Sam : « un input texte … avec une correction automatique et un choix éventuel des 3
+  versions », « Coder la maquette » ; maquette `panel/docs/maquettes/cm-message-texte-libre`) : op `annonce_texte {client,
+  boutique, langues, texte, faits, nuances}` (`tr_btqn_textes`) — Troop CORRIGE le texte du gérant (orthographe, accents,
+  ponctuation, jamais le sens) et écrit trois versions, `corrige`, `court`, `chaleureux` (`TR_BTQN_VERSIONS`), dans chaque langue
+  demandée, par l'outil de fin `rendre_textes {corrections [{avant, apres}], versions}` (rôle `btq_annonce_texte`, effort `low`,
+  conversation close dès sa création). Le serveur refuse une version vide, de plus de 500 caractères (`TR_BTQN_LIBRE_MAX`), avec
+  un lien, un @ ou un #, un montant hors des faits ou un autre nombre ni dans les faits ni dans le texte ; une correction dont
+  « avant » n'est pas dans le texte est écartée (`tr_btqn_textes_valider`) ; trois essais (502 ensuite). Les mots du gérant
+  (`nuances`) sont dans la consigne. Au budget du mois de la boutique (402 sans appel quand il est épuisé). Faux Claude : « le
+  CORRECTEUR du texte du gérant ».
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

@@ -33,6 +33,18 @@
  *   seul. Rien ne part sans la charte « conforme » (409). Le Marketing (étape `programmer`, clé `annonce:<n° de la question>`)
  *   relit tout, redessine le visuel et programme par « Avec Trooper » ; jamais deux posts pour une annonce. Gardé dans
  *   `annonce_prog`, `annonce_prog_le` ; sans réponse : 504 « issue incertaine », la réservation reste six minutes.
+ * - Mon texte (17/12/2026, Sam : « rajouter un input texte où tu peux mettre un texte (cloisonné par un max de caractères)
+ *   avec une correction automatique et un choix éventuel des 3 versions de textes », puis « Coder la maquette » ; maquette
+ *   docs/maquettes/cm-message-texte-libre) : le gérant écrit le texte du post lui-même, 500 caractères au plus. La phrase de
+ *   l'image reste celle de Trooper.
+ *   POST /assistant/magasin/annonce/texte {shop, question, texte} : le SEUL texte qui vient du navigateur, refusé d'emblée s'il
+ *   a un lien, un @, un # ou un montant que les données ne disent pas (ceux que le Marketing permet : le prix du produit, la
+ *   promotion, les campagnes). Trooper le corrige et en écrit trois versions (op `annonce_texte`, au budget IA du mois) :
+ *   « Votre texte, corrigé », « Plus court », « Plus chaleureux ». Une version qui perd un mot du gérant ou qui dit un montant
+ *   que le Marketing refuserait ne se choisit pas. La première qui se choisit passe la charte du réseau tout de suite.
+ *   POST /assistant/magasin/annonce/texte/choisir {shop, question, version: 0..2 | null} : la version qui part (null : le texte
+ *   de Trooper) ; la charte relit le titre, le bandeau et cette version (une fois par version, sans réécriture : c'est le
+ *   texte du gérant). Gardé dans l'annonce (`libre`) ; « Programmer ce post » envoie la version choisie et son verdict.
  */
 
 const AGN_RESERVE = 360;       // secondes : une écriture qui n'a pas répondu après six minutes est perdue
@@ -210,6 +222,111 @@ function agnEcartsMots(array $manque): array
     }, array_slice($manque, 0, 8));
 }
 
+const AGN_LIBRE_MAX = 500;      // le texte du gérant, et chacune de ses trois versions
+const AGN_VERSIONS = ['corrige' => 'Votre texte, corrigé', 'court' => 'Plus court', 'chaleureux' => 'Plus chaleureux'];
+
+/** Le texte du gérant tel qu'il l'a tapé : les espaces réduits, deux sauts de ligne au plus ; '' s'il n'y a rien. */
+function agnLibreTexte(mixed $t): string
+{
+    return is_string($t) ? trim((string) preg_replace(["/\r/u", "/[ \t\x{00A0}]+/u", "/ *\n */u", "/\n{3,}/u"], ['', ' ', "\n", "\n\n"], $t)) : '';
+}
+
+/**
+ * Les montants qu'un texte du post peut dire : ceux que le Marketing permet à la programmation (sfAnProgrammer) — le prix du
+ * produit du post, sa promotion, le message des campagnes et leurs promotions reliées.
+ */
+function agnMontantsPermis(array $cadre, array $a): array
+{
+    $t = [];
+    foreach ((array) ($cadre['produits'] ?? []) as $p) { if ((string) ($p['id'] ?? '') === (string) ($a['produit'] ?? '') && $a['produit'] !== '') { $t[] = (string) ($p['prix'] ?? ''); } }
+    foreach ((array) ($cadre['promotions'] ?? []) as $p) {
+        if ((string) ($p['id'] ?? '') === (string) ($a['promotion'] ?? '') && $a['promotion'] !== '') { $t[] = ($p['libelle'] ?? '') . ' ' . ($p['mention'] ?? '') . ' ' . ($p['quand'] ?? ''); }
+    }
+    foreach ((array) ($cadre['campagnes'] ?? []) as $c) {
+        $t[] = (string) ($c['dire'] ?? '');
+        foreach ((array) ($c['promotions'] ?? []) as $p) { $t[] = (string) ($p['detail'] ?? ''); }
+    }
+    return agnNombres(implode(' ', $t));
+}
+
+/** Un texte du gérant ou une de ses versions, relu comme le Marketing le relira : la raison du refus, ou ''. */
+function agnLibreRefus(string $t, array $permis): string
+{
+    if (mb_strlen($t) > AGN_LIBRE_MAX) { return AGN_LIBRE_MAX . ' caractères au plus.'; }
+    if (preg_match('#https?://|www\.|@\w|\#\w#iu', $t)) { return 'Pas de lien, de compte (@) ni de hashtag (#) dans le texte du post.'; }
+    preg_match_all('/(\d+(?:[.,]\d+)?)\s*(?:€|%|eur\b|euros?\b)|[−-]\s*(\d+(?:[.,]\d+)?)\s*%/iu', $t, $m, PREG_SET_ORDER);
+    foreach ($m as $x) {
+        $v = $x[1] !== '' ? $x[1] : ($x[2] ?? '');
+        if (!in_array(agnNombres($v)[0] ?? '', $permis, true)) {
+            return '« ' . trim($x[0]) . ' » : un prix ou une remise vient de TF Buddy (le produit et la promotion de ce post), pas du texte.';
+        }
+    }
+    return '';
+}
+
+/** Les mots du gérant qui manquent dans une version (chaque langue) : leurs noms. */
+function agnLibreManque(array $textes, array $nuances): array
+{
+    $out = [];
+    foreach ($nuances as $n) {
+        foreach ($textes as $l => $t) { if (!preg_match($n[$l === 'nl' ? 'nl' : 'fr'], agnPlat((string) $t))) { $out[] = $n['dit']; break; } }
+    }
+    return $out;
+}
+
+/** Ce que Troop a rendu pour le texte du gérant (liste blanche) ; null s'il est illisible. */
+function agnLibreVue(mixed $j, array $langues): ?array
+{
+    if (!is_array($j) || !is_array($j['versions'] ?? null)) { return null; }
+    $versions = [];
+    foreach (array_values($j['versions']) as $i => $v) {
+        $cle = is_array($v) ? (string) ($v['cle'] ?? '') : '';
+        if (!isset(AGN_VERSIONS[$cle]) || array_search($cle, array_keys(AGN_VERSIONS), true) !== $i) { return null; }
+        $textes = [];
+        foreach ($langues as $l) {
+            $t = agnLibreTexte($v['textes'][$l] ?? null);
+            if ($t === '' || mb_strlen($t) > AGN_LIBRE_MAX) { return null; }
+            $textes[$l] = $t;
+        }
+        $versions[] = ['cle' => $cle, 'nom' => AGN_VERSIONS[$cle], 'textes' => $textes];
+    }
+    if (count($versions) !== count(AGN_VERSIONS)) { return null; }
+    $corr = [];
+    foreach (array_slice(array_filter((array) ($j['corrections'] ?? []), 'is_array'), 0, 20) as $c) {
+        $av = mb_substr(trim((string) ($c['avant'] ?? '')), 0, 60); $ap = mb_substr(trim((string) ($c['apres'] ?? '')), 0, 60);
+        if ($av !== '' && $ap !== '' && $av !== $ap) { $corr[] = ['avant' => $av, 'apres' => $ap]; }
+    }
+    return ['corrections' => $corr, 'versions' => $versions];
+}
+
+/** La version choisie du texte du gérant et son verdict de la charte : [version, charte] ; null si le texte de Trooper part. */
+function agnLibreChoisi(array $a): ?array
+{
+    $L = is_array($a['libre'] ?? null) ? $a['libre'] : null;
+    $k = $L['choisi'] ?? null;
+    if ($L === null || !is_int($k) || !isset($L['versions'][$k])) { return null; }
+    return [$L['versions'][$k], is_array($L['chartes'][$k] ?? null) ? $L['chartes'][$k] : null];
+}
+
+/** Le verdict de la charte sur une version du gérant : relu une fois, sans réécriture (c'est son texte). */
+function agnLibreCharte(array $a, array $version, int $sid, string $nom, callable $charte): array
+{
+    $v = agnVerdict($charte(agnCharteTexte(['titre' => $a['titre'] ?? '', 'bandeau' => $a['bandeau'] ?? '', 'textes' => $version['textes']], $a['page'] ?? []), $nom, $sid));
+    return ['statut' => $v['statut'], 'score' => $v['score'], 'message' => $v['message'], 'version' => $v['version'], 'premier' => $v['statut'], 'reecrit' => false,
+        'lignes' => agnCharteLignes($v, null), 'regles' => function_exists('bgRegles') ? count(bgRegles()) : 0];
+}
+
+/** Ce que l'écran reçoit du texte du gérant ; null s'il n'en a pas écrit. */
+function agnLibreEcran(array $a): ?array
+{
+    $L = is_array($a['libre'] ?? null) ? $a['libre'] : null;
+    if ($L === null) { return null; }
+    $ch = agnLibreChoisi($a);
+    return ['saisi' => (string) ($L['saisi'] ?? ''), 'corrections' => $L['corrections'] ?? [], 'choisi' => $ch !== null ? $L['choisi'] : null,
+        'versions' => array_map(static fn ($v) => ['cle' => $v['cle'], 'nom' => $v['nom'], 'textes' => $v['textes'], 'manque' => $v['manque'] ?? [], 'refus' => $v['refus'] ?? ''], $L['versions'] ?? []),
+        'charte' => $ch !== null ? $ch[1] : null];
+}
+
 /** Une demande au Marketing, de serveur à serveur : [code, corps, parti] (agpAppel, src/assistant_posts.php). */
 function agnMarketing(): callable
 {
@@ -373,12 +490,15 @@ function agnProgVue(mixed $s): ?array
 function agnPasProgrammable(array $a): string
 {
     if (empty($a['complet'])) { return 'Choisissez d’abord ce qui reste à préciser.'; }
-    $st = $a['charte']['statut'] ?? '';
+    // Le texte du gérant, s'il en a choisi une version : son verdict à lui ; l'image reste celle de Trooper.
+    $libre = agnLibreChoisi($a);
+    $st = $libre !== null ? ($libre[1]['statut'] ?? '') : ($a['charte']['statut'] ?? '');
     if ($st === 'non_relu') { return 'La charte du réseau n’a pas pu relire le texte pour l’instant : il ne se programme pas. Réessayez plus tard.'; }
-    if ($st === 'bloque') { return 'Hors de la charte du réseau sur un point bloquant : ce post ne part pas.'; }
-    if ($st === 'a_corriger') { return 'Encore hors de la charte du réseau après réécriture : ce post ne part pas. Dites-le autrement.'; }
+    if ($st === 'bloque') { return 'Hors de la charte du réseau sur un point bloquant : ce post ne part pas.' . ($libre !== null ? ' Choisissez une autre version, ou changez votre texte.' : ''); }
+    if ($st === 'a_corriger') { return $libre !== null ? 'Votre texte est hors de la charte du réseau : choisissez une autre version, ou changez-le.' : 'Encore hors de la charte du réseau après réécriture : ce post ne part pas. Dites-le autrement.'; }
     if ($st !== 'conforme') { return 'La charte du réseau n’a pas relu ce texte.'; }
-    $manque = array_values(array_filter((array) ($a['nuances'] ?? []), 'is_string'));
+    // Les mots du gérant : avec son texte, seuls comptent ceux qui manquent à l'image (les siens sont relus par version).
+    $manque = array_values(array_filter((array) ($libre !== null && is_array($a['nuancesImage'] ?? null) ? $a['nuancesImage'] : ($a['nuances'] ?? [])), 'is_string'));
     if ($manque !== []) {
         $dits = array_map(static fn ($d) => '« ' . $d . ' »', $manque);
         $der = array_pop($dits);
@@ -413,7 +533,8 @@ function agnEcran(array $a, int $qid, ?array $prog = null): array
         'page' => $a['page'] ?? ['fr'], 'complet' => !empty($a['complet']), 'choix' => $a['choix'] ?? [], 'image' => $a['image'] ?? '',
         'jour' => $a['jour'] ?? '', 'canaux' => $a['canaux'] ?? ['fb' => false, 'ig' => false], 'charte' => $a['charte'] ?? null,
         'reecriture' => $a['reecriture'] ?? '', 'programmable' => $raison === '', 'raison' => $raison, 'programme' => $prog, 'cadre' => $a['cadre'] ?? [],
-        'images' => agnImages($a['images'] ?? null), 'manque' => array_values(array_filter((array) ($a['nuances'] ?? []), 'is_string'))];
+        'images' => agnImages($a['images'] ?? null), 'manque' => array_values(array_filter((array) ($a['nuances'] ?? []), 'is_string')),
+        'libre' => agnLibreEcran($a), 'libreMax' => AGN_LIBRE_MAX];
 }
 
 /**
@@ -506,7 +627,9 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
             $enPlus = $nuances !== [] ? agnEcartsMots(agnNuancesManquantes($a, $nuances, $page)) : [];
             [$v, $v1, $a2, $raison, $b2] = agnCharte($a, $corps, $sid, $bq['nom'], $appel, $charte, $page, $enPlus);
             if ($v1 !== null) { $etat = array_merge($etat, array_intersect_key($a2, $ecrits)); $budget = $b2 ?? $budget; }
-            $etat['nuances'] = array_column(agnNuancesManquantes($etat, $nuances, $page), 'dit');
+            $final = agnNuancesManquantes($etat, $nuances, $page);
+            $etat['nuances'] = array_column($final, 'dit');
+            $etat['nuancesImage'] = array_column(array_filter($final, static fn ($m) => in_array('image', $m['ou'], true)), 'dit');
             $etat['reecriture'] = $raison;
             $etat['charte'] = ['statut' => $v['statut'], 'score' => $v['score'], 'message' => $v['message'], 'version' => $v['version'],
                 'premier' => $v1 !== null ? $v1['statut'] : $v['statut'], 'reecrit' => $v1 !== null, 'lignes' => agnCharteLignes($v, $v1),
@@ -564,6 +687,10 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
         http_response_code(422); return ['error' => 'Cette mise en page n’a pas été dessinée : relancez le message pour voir les trois.'];
     }
     $avecMise = $images !== [];   // la phrase n'est dessinée que dans les mises en page montrées à l'aperçu
+    // Le texte qui part : la version choisie du texte du gérant, sinon celui de Trooper ; et le verdict qui va avec.
+    $libre = agnLibreChoisi($a);
+    $textes = $libre !== null ? $libre[0]['textes'] : $a['textes'];
+    $verdict = $libre !== null ? $libre[1] : $a['charte'];
     $pris = Db::exec('UPDATE panel_aia_question SET annonce_prog = ?, annonce_prog_le = NOW() WHERE id = ? AND shop_id = ? AND (annonce_prog IS NULL OR annonce_prog = \'\' OR (annonce_prog = ? AND annonce_prog_le < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND))',
         [AGN_EN_COURS, $qid, $sid, AGN_EN_COURS]);
     if ($pris !== 1) {
@@ -573,8 +700,8 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     $liberer = static fn () => Db::exec('UPDATE panel_aia_question SET annonce_prog = NULL, annonce_prog_le = NULL WHERE id = ? AND shop_id = ? AND annonce_prog = ?', [$qid, $sid, AGN_EN_COURS]);
     [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'programmer', 'cle' => 'annonce:' . $qid, 'jour' => $jour,
         'produit' => $a['produit'], 'promotion' => $a['promotion'], 'titre' => $a['titre'], 'bandeau' => (string) ($a['bandeau'] ?? ''),
-        'texte' => array_intersect_key($a['textes'], array_flip($a['page'] ?? ['fr'])),
-        'charte' => ['statut' => $a['charte']['statut'], 'version' => $a['charte']['version']]] + ($avecMise ? ['mise' => $mise] : []), 60);
+        'texte' => array_intersect_key($textes, array_flip($a['page'] ?? ['fr'])),
+        'charte' => ['statut' => $verdict['statut'], 'version' => $verdict['version']]] + ($avecMise ? ['mise' => $mise] : []), 60);
     if ($code !== 200 || !is_array($j) || empty($j['ok']) || agpJour($j['jour'] ?? null) === '') {
         [$st, $corps] = agpRefus($code === 200 ? 500 : $code, $j, $parti, true);
         if ($st !== 504) { $liberer(); }   // un refus net libère ; une issue incertaine garde la réservation
@@ -584,11 +711,134 @@ function wr_assistant_annonce_programmer(?callable $marketing = null): array
     $sem = agpSemaines([$j['semaine'] ?? null]);
     $prog = ['jour' => (string) $j['jour'], 'heure' => mb_substr((string) ($j['heure'] ?? ''), 0, 5), 'statut' => mb_substr((string) ($j['statut'] ?? ''), 0, 40),
         'titre' => mb_substr((string) ($j['titre'] ?? ''), 0, 200), 'canaux' => ['fb' => !empty($j['canaux']['fb']), 'ig' => !empty($j['canaux']['ig'])],
-        'semaine' => $sem[0] ?? null, 'deja' => !empty($j['deja'])] + ($avecMise ? ['mise' => $mise] : []);
+        'semaine' => $sem[0] ?? null, 'deja' => !empty($j['deja'])] + ($avecMise ? ['mise' => $mise] : []) + ($libre !== null ? ['texte' => $libre[0]['cle']] : []);
     Db::exec('UPDATE panel_aia_question SET annonce_prog = ?, annonce_prog_le = NOW() WHERE id = ? AND shop_id = ?', [json_encode($prog, JSON_UNESCAPED_UNICODE), $qid, $sid]);
     if (function_exists('journalAdd')) {
         journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (Community manager) : message « ' . $a['titre'] . ' » ' . ($prog['deja'] ? 'déjà programmé' : 'programmé par le franchisé')
-            . ' — ' . $prog['jour'] . ' ' . $prog['heure'] . ' (' . $prog['statut'] . ', charte ' . $a['charte']['version'] . ($avecMise ? ', mise en page ' . $mise : '') . ')');
+            . ' — ' . $prog['jour'] . ' ' . $prog['heure'] . ' (' . $prog['statut'] . ', charte ' . $verdict['version'] . ($avecMise ? ', mise en page ' . $mise : '')
+            . ($libre !== null ? ', texte du gérant : ' . $libre[0]['nom'] : '') . ')');
     }
     return ['programme' => $prog];
+}
+
+/**
+ * POST /assistant/magasin/annonce/texte {shop, question, texte} → {annonce, budget} ; {annonce, deja: true} pour le même
+ * texte. Le texte du gérant, corrigé par Trooper en trois versions ; la première qui se choisit passe la charte. `$appel`
+ * (Troop), `$marketing` et `$charte` (tests) : à la place d'agtTroopAppel, d'agpAppel et de Brand Guard.
+ */
+function wr_assistant_annonce_texte(?callable $appel = null, ?callable $marketing = null, ?callable $charte = null): array
+{
+    $appel ??= 'agtTroopAppel';
+    $marketing ??= agnMarketing();
+    $charte ??= agnCharteDefaut();
+    $b = body();
+    $sid = agvEntier($b['shop'] ?? null); $qid = agvEntier($b['question'] ?? null);
+    if ($sid <= 0 || $qid <= 0) { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
+    $texte = agnLibreTexte($b['texte'] ?? null);
+    if ($texte === '') { http_response_code(422); return ['error' => 'Écrivez votre texte.']; }
+    if (mb_strlen($texte) > AGN_LIBRE_MAX) { http_response_code(422); return ['error' => 'Votre texte : ' . AGN_LIBRE_MAX . ' caractères au plus.']; }
+    try {
+        agnTable();
+        $q = Db::row('SELECT id, shop_id, question, annonce, annonce_prog FROM panel_aia_question WHERE id = ? AND shop_id = ?', [$qid, $sid]);
+    } catch (Throwable $e) { error_log('assistant_annonce : ' . $e->getMessage()); http_response_code(503); return ['error' => 'La question n’a pas pu être relue. Réessayez.']; }
+    $a = $q !== null ? agnVue($q['annonce'] ?? null) : null;
+    if ($a === null || empty($a['complet'])) { http_response_code(409); return ['error' => 'Le post n’est pas encore écrit : votre texte viendra le remplacer ensuite.']; }
+    $prog = agnProgVue($q['annonce_prog'] ?? null);
+    if ($prog !== null || ($q['annonce_prog'] ?? null) === AGN_EN_COURS) { http_response_code(409); return ['error' => 'Ce post est déjà programmé : il ne change plus.']; }
+    if (is_array($a['libre'] ?? null) && ($a['libre']['saisi'] ?? null) === $texte) { return ['annonce' => agnEcran($a, $qid), 'deja' => true]; }
+
+    $pris = Db::exec('UPDATE panel_aia_question SET annonce_res = NOW() WHERE id = ? AND shop_id = ? AND (annonce_res IS NULL OR annonce_res < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND)', [$qid, $sid]);
+    if ($pris !== 1) { http_response_code(409); return ['error' => 'Le community manager écrit déjà ce post : réessayez dans un instant.', 'enCours' => true]; }
+    @set_time_limit(AGN_DELAI + 120);
+    try {
+        // Le cadre, au Marketing : les faits de Trooper, et les montants que le Marketing permettra.
+        [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'cadre', 'message' => (string) ($a['message'] ?? '')], 40);
+        $cadre = $code === 200 ? agnCadreVue($j) : null;
+        if ($cadre === null) {
+            if ($code === 404 && $j === null) { http_response_code(502); return ['error' => 'Le Marketing ne sait pas encore lire le cadre d’un message (mise à jour à déployer).']; }
+            [$st, $c] = agpRefus($code === 200 ? 500 : $code, $j, $parti, false);
+            http_response_code($st); return $c;
+        }
+        if (!$cadre['ouvert']) { http_response_code(403); return ['error' => '« Avec Trooper » est fermé par le réseau : le message ne part pas en post.', 'ferme' => true]; }
+        $permis = agnMontantsPermis($cadre, $a);
+        // Refusé d'emblée, sans rien payer : ce que le Marketing refuserait à la programmation.
+        if (($r = agnLibreRefus($texte, $permis)) !== '') { http_response_code(422); return ['error' => $r]; }
+
+        $nuances = agnNuances($texte);
+        $langues = $a['langues'] ?? ['fr'];
+        $bq = agtBoutique($sid);
+        $corps = ['op' => 'annonce_texte', 'client' => AGT_CLIENT, 'boutique' => ['id' => $bq['id'], 'nom' => $bq['nom'], 'ville' => $bq['court']], 'langues' => $langues,
+            'texte' => $texte, 'nuances' => array_column($nuances, 'dit'),
+            'faits' => ['promotions' => $cadre['promotions'], 'produits' => $cadre['produits'], 'campagnes' => $cadre['campagnes'], 'magasin' => $cadre['magasin']]];
+        try { [$code, $j] = $appel($corps, AGN_DELAI); }
+        catch (Throwable $e) { [$code, $j] = [0, null]; }
+        $v = (int) $code === 200 ? agnLibreVue($j, $langues) : null;
+        if ($v === null) {
+            if ((int) $code === 402) { return agvRelais($sid, 402, $j, $appel, static fn (array $j): array => []); }
+            if ((int) $code === 0) { http_response_code(503); return ['error' => 'Le community manager n’a pas fini à temps : réessayez dans un instant.']; }
+            http_response_code(502);
+            $msg = trim((string) ($j['erreur'] ?? ''));
+            return ['error' => $msg !== '' && (int) $code === 502 ? $msg : 'Votre texte n’a pas pu être corrigé. Réessayez.'];
+        }
+        $page = $a['page'] ?? ['fr'];
+        foreach ($v['versions'] as $k => $x) {
+            $v['versions'][$k]['manque'] = agnLibreManque($x['textes'], $nuances);
+            $refus = '';
+            foreach (array_intersect_key($x['textes'], array_flip($page)) as $t) { if (($refus = agnLibreRefus($t, $permis)) !== '') { break; } }
+            $v['versions'][$k]['refus'] = $refus;
+        }
+        $a['libre'] = ['saisi' => $texte, 'corrections' => $v['corrections'], 'versions' => $v['versions'], 'choisi' => null, 'chartes' => []];
+        // La première version qui se choisit passe la charte tout de suite : « Votre texte, corrigé » d'ordinaire.
+        foreach ($v['versions'] as $k => $x) {
+            if ($x['manque'] === [] && $x['refus'] === '') { $a['libre']['chartes'][$k] = agnLibreCharte($a, $x, $sid, $bq['nom'], $charte); $a['libre']['choisi'] = $k; break; }
+        }
+        Db::exec('UPDATE panel_aia_question SET annonce = ?, annonce_le = NOW() WHERE id = ? AND shop_id = ?', [json_encode($a, JSON_UNESCAPED_UNICODE), $qid, $sid]);
+        if (function_exists('journalAdd')) {
+            $ch = agnLibreChoisi($a);
+            journalAdd('Dashboard', 'Assistant', null, 'Magasin ' . $sid . ' (Community manager) : texte du gérant corrigé en trois versions (question ' . $qid . ')'
+                . ($ch !== null ? ' — ' . $ch[0]['nom'] . ', charte : ' . ($ch[1]['statut'] ?? '?') : ' — aucune version ne se choisit'));
+        }
+        return ['annonce' => agnEcran($a, $qid), 'budget' => agtBudgetDe($j['budget'] ?? null)];
+    } finally {
+        Db::exec('UPDATE panel_aia_question SET annonce_res = NULL WHERE id = ? AND shop_id = ?', [$qid, $sid]);
+    }
+}
+
+/**
+ * POST /assistant/magasin/annonce/texte/choisir {shop, question, version: 0..2 | null} → {annonce}. La version du texte du
+ * gérant qui part (null : le texte de Trooper) ; relue par la charte la première fois. `$charte` (tests) : Brand Guard.
+ */
+function wr_assistant_annonce_texte_choisir(?callable $charte = null): array
+{
+    $charte ??= agnCharteDefaut();
+    $b = body();
+    $sid = agvEntier($b['shop'] ?? null); $qid = agvEntier($b['question'] ?? null);
+    if ($sid <= 0 || $qid <= 0) { http_response_code(422); return ['error' => 'magasin ou question manquant']; }
+    $rang = $b['version'] ?? null;
+    if ($rang !== null && !(is_int($rang) || (is_string($rang) && ctype_digit($rang)))) { http_response_code(422); return ['error' => 'version : 0, 1, 2 ou rien.']; }
+    try {
+        agnTable();
+        $q = Db::row('SELECT id, shop_id, annonce, annonce_prog FROM panel_aia_question WHERE id = ? AND shop_id = ?', [$qid, $sid]);
+    } catch (Throwable $e) { error_log('assistant_annonce : ' . $e->getMessage()); http_response_code(503); return ['error' => 'La question n’a pas pu être relue. Réessayez.']; }
+    $a = $q !== null ? agnVue($q['annonce'] ?? null) : null;
+    if ($a === null || !is_array($a['libre'] ?? null)) { http_response_code(404); return ['error' => 'Pas de texte à vous pour ce post.']; }
+    if (agnProgVue($q['annonce_prog'] ?? null) !== null || ($q['annonce_prog'] ?? null) === AGN_EN_COURS) { http_response_code(409); return ['error' => 'Ce post est déjà programmé : il ne change plus.']; }
+    if ($rang === null) {
+        $a['libre']['choisi'] = null;
+    } else {
+        $k = (int) $rang;
+        $x = $a['libre']['versions'][$k] ?? null;
+        if (!is_array($x)) { http_response_code(422); return ['error' => 'Cette version n’existe pas.']; }
+        if (($x['manque'] ?? []) !== []) { http_response_code(422); return ['error' => 'Cette version perd « ' . implode(' », « ', $x['manque']) . ' » : elle ne part pas.']; }
+        if (($x['refus'] ?? '') !== '') { http_response_code(422); return ['error' => $x['refus']]; }
+        if (!is_array($a['libre']['chartes'][$k] ?? null)) {
+            $pris = Db::exec('UPDATE panel_aia_question SET annonce_res = NOW() WHERE id = ? AND shop_id = ? AND (annonce_res IS NULL OR annonce_res < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND)', [$qid, $sid]);
+            if ($pris !== 1) { http_response_code(409); return ['error' => 'La charte relit déjà ce texte : réessayez dans un instant.', 'enCours' => true]; }
+            try { $a['libre']['chartes'][$k] = agnLibreCharte($a, $x, $sid, agtBoutique($sid)['nom'], $charte); }
+            finally { Db::exec('UPDATE panel_aia_question SET annonce_res = NULL WHERE id = ? AND shop_id = ?', [$qid, $sid]); }
+        }
+        $a['libre']['choisi'] = $k;
+    }
+    Db::exec('UPDATE panel_aia_question SET annonce = ? WHERE id = ? AND shop_id = ?', [json_encode($a, JSON_UNESCAPED_UNICODE), $qid, $sid]);
+    return ['annonce' => agnEcran($a, $qid)];
 }

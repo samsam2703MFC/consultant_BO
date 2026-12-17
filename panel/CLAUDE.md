@@ -1219,6 +1219,23 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       (« Votre message dit « dégustation » : … ce post ne part pas »). Une annonce gardée avant ne change pas. Trooper a la
       règle dans sa consigne (`tr_btqn_systeme`, « LES MOTS DU GÉRANT ») ; « Le mot du boulanger » du Marketing écrit
       désormais le bandeau (la date) sous la phrase (`socVaAnnonce`, `quand`). Pas encore vu en ligne.
+    - **Mon texte : le texte du gérant, corrigé, trois versions** (17/12/2026, Sam : « un input texte … cloisonné par un max de
+      caractères, avec une correction automatique et un choix éventuel des 3 versions », puis « Coder la maquette » ; maquette
+      `docs/maquettes/cm-message-texte-libre`). Deux onglets au-dessus du texte du post, « Texte de Trooper » et « Mon texte »
+      (`iaAnnTextes`, `.ia-ann-o`, `.ia-ann-l`, `.ia-ann-v`). Une case de 500 caractères (`AGN_LIBRE_MAX`, `maxlength`, le compteur en
+      or à 450) ; quand on la quitte, `POST /assistant/magasin/annonce/texte {shop, question, texte}` : le SEUL texte qui vient du
+      navigateur, refusé avant tout appel (422) s'il a un lien, un @, un # ou un montant hors du cadre (`agnLibreRefus`,
+      `agnMontantsPermis` : le prix du produit, sa promotion, les campagnes) ; Trooper le corrige et écrit trois versions en un
+      appel (op `annonce_texte`, au budget IA du mois), « Votre texte, corrigé », « Plus court », « Plus chaleureux »
+      (`AGN_VERSIONS`), dans les langues gardées. Une version qui perd un mot du gérant (`manque`) ou sort du cadre (`refus`) ne se
+      choisit pas ; la première qui se choisit passe la charte tout de suite (`agnLibreCharte` : la phrase et le bandeau de
+      Trooper, ses textes à elle, les langues de la Page, sans réécriture). `POST /assistant/magasin/annonce/texte/choisir
+      {shop, question, version: 0..2 | null}` : la charte une fois par version (gardée dans `libre.chartes`) ; null rend le texte
+      de Trooper. Exige une annonce complète, pas programmée (409) ; le même texte : `deja`, rien ne repart. Gardé dans
+      `annonce.libre` ; avec une version choisie, `agnPasProgrammable` lit SON verdict (l'image reste celle de Trooper) et la
+      programmation envoie ses textes, `texte` (la clé) gardé dans `annonce_prog`. « Programmer » est éteint sur « Mon texte » sans
+      version choisie. Gestes au banc : `node docs/maquettes/cm-message-texte-libre/capturer-code.cjs <rendus>`, captures
+      `code-1..4-*.png`. Pas encore vu en ligne.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
