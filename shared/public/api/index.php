@@ -13,6 +13,7 @@ require __DIR__ . '/../../../shared/src/trooper_bureaux.php';   // Les bureaux p
 require __DIR__ . '/../../../shared/src/endpoints.php';
 require __DIR__ . '/../../../consultant/src/budget_crm.php';   // Répartition des charges alignée sur le CRM (07/11/2026)
 require __DIR__ . '/../../../shared/src/writes.php';
+require __DIR__ . '/../../../shared/src/usage_portails.php';   // Les compteurs des sept portails, les rails déclarés (17/12/2026)
 require __DIR__ . '/../../../marketing/src/mkt_types.php';
 require __DIR__ . '/../../../marketing/src/fbcontrole.php';
 require __DIR__ . '/../../../marketing/src/meta_graph.php';
@@ -1237,6 +1238,7 @@ function route(string $method, string $path): mixed
     if ($method === 'PUT' && preg_match('#^/marketing/mesure/(\d+)/releve$#', $path, $m)) { return wr_mesure_releve((int) $m[1]); }
     if ($method === 'POST' && preg_match('#^/marketing/mesure/(\d+)/gel$#', $path, $m)) { return wr_mesure_gel((int) $m[1]); }
     if ($method === 'POST' && $path === '/ecrans/vue') { return wr_ecran_vue(); }
+    if ($method === 'POST' && $path === '/ecrans/rail') { return wr_ecran_rail(); }
     if ($method === 'POST' && $path === '/actions/usage') { return wr_action_usage(); }
     if ($method === 'PUT' && preg_match('#^/production/fin/([\w-]+)$#', $path, $m)) { return wr_prod_fin($m[1]); }
     // Retirer une référence du catalogue : le SEUL geste du cockpit sur une

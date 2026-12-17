@@ -8760,16 +8760,27 @@ function ensureEcranVues(): void
         . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 }
 
-/** GET /ecrans/vues?jours=30 — de quoi dessiner la heatmap du rail. */
+/**
+ * GET /ecrans/vues?jours=30 — de quoi dessiner la heatmap du rail.
+ *
+ * `portail=<clé>` (17/12/2026, src/usage_portails.php) : les seuls écrans de ce portail (une clé sans préfixe connu est
+ * du Pilotage), et en plus `portail`, `rail` (les entrées déclarées des 7 derniers jours, usageRailActif) et, par écran,
+ * `personnes` (acteurs distincts) et `dernier` (dernier jour ouvert). Sans `portail`, la réponse est celle d'avant.
+ */
 function ep_ecran_vues(): array
 {
     ensureEcranVues();
     $jours = max(7, min(90, (int) ($_GET['jours'] ?? 30)));
     $depuis = date('Y-m-d', strtotime('-' . ($jours - 1) . ' days'));
+    $portail = isset($_GET['portail']) ? (string) $_GET['portail'] : null;
+    if ($portail !== null && !in_array($portail, USAGE_PORTAILS, true)) { http_response_code(422); return ['error' => 'portail inconnu']; }
+    $garde = static fn (string $e): bool => $portail === null || usagePortailDe($e) === $portail;
     $lignes = Db::rows('SELECT ecran, jour, SUM(n) n FROM ceo_ecran_vue WHERE jour >= ? GROUP BY ecran, jour', [$depuis]);
-    $parEcran = []; $parJour = [];
+    $parEcran = []; $parJour = []; $dernier = [];
     foreach ($lignes as $l) {
         $e = (string) $l['ecran']; $j = substr((string) $l['jour'], 0, 10); $n = (int) $l['n'];
+        if (!$garde($e)) { continue; }
+        if ($n > 0 && $j > ($dernier[$e] ?? '')) { $dernier[$e] = $j; }
         $parEcran[$e] = ($parEcran[$e] ?? 0) + $n;
         $parJour[$e][$j] = $n;
     }
@@ -8777,18 +8788,26 @@ function ep_ecran_vues(): array
     $joursListe = [];
     for ($i = $jours - 1; $i >= 0; $i--) { $joursListe[] = date('Y-m-d', strtotime('-' . $i . ' days')); }
     $out = [];
-    foreach ($parEcran as $e => $tot) {
-        $out[] = ['ecran' => $e, 'total' => $tot,
-            'jours' => array_map(fn ($j) => (int) ($parJour[$e][$j] ?? 0), $joursListe)];
-    }
     // Qui ouvre quoi : utile pour distinguer l'écran d'un seul utilisateur de
     // celui que tout le monde ouvre.
     $acteurs = [];
     foreach (Db::rows('SELECT ecran, acteur, SUM(n) n FROM ceo_ecran_vue WHERE jour >= ? GROUP BY ecran, acteur', [$depuis]) as $l) {
+        if (!$garde((string) $l['ecran'])) { continue; }
         $acteurs[(string) $l['ecran']][(string) $l['acteur']] = (int) $l['n'];
     }
-    return ['depuis' => $depuis, 'joursListe' => $joursListe, 'ecrans' => $out, 'acteurs' => $acteurs,
+    foreach ($parEcran as $e => $tot) {
+        $ligne = ['ecran' => $e, 'total' => $tot,
+            'jours' => array_map(fn ($j) => (int) ($parJour[$e][$j] ?? 0), $joursListe)];
+        if ($portail !== null) { $ligne += ['personnes' => count($acteurs[$e] ?? []), 'dernier' => $dernier[$e] ?? null]; }
+        $out[] = $ligne;
+    }
+    $r = ['depuis' => $depuis, 'joursListe' => $joursListe, 'ecrans' => $out, 'acteurs' => $acteurs,
         'total' => array_sum($parEcran)];
+    if ($portail !== null) {
+        $rail = setting('rail:' . $portail, []);
+        $r += ['portail' => $portail, 'rail' => usageRailActif(is_array($rail) ? $rail : [], date('Y-m-d'))];
+    }
+    return $r;
 }
 
 /* --- Boutons & fonctions : ce qui est affiché, ce qui est cliqué -------------- */

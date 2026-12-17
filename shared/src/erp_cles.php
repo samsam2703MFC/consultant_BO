@@ -75,7 +75,7 @@ function erpCleEcrire(string $nom, string $valeur, bool $secret, string $integra
 
 /**
  * Le jeton de service entre portails (en-tête X-Service-Token), comparé à temps constant. Il n'ouvre que les routes
- * déclarées pour les autres portails (erpRouteIntegration) : des lectures, et une écriture.
+ * déclarées pour les autres portails (erpRouteIntegration) : des lectures, et quelques écritures.
  */
 function erpJetonServiceOk(): bool
 {
@@ -87,7 +87,7 @@ function erpJetonServiceOk(): bool
 /**
  * Les routes que les autres portails lisent avec le jeton de service (GET), et les rares qu'ils écrivent (POST), chacune
  * déclarée ici : les posts que l'API Social a retirés des Pages des boutiques, pour le fil du franchisé et l'e-mail de
- * Trooper (10/12/2026, marketing/src/social_hors_module.php).
+ * Trooper (10/12/2026, marketing/src/social_hors_module.php) ; les compteurs des écrans (17/12/2026).
  */
 function erpRouteIntegration(string $method, string $path): bool
 {
@@ -103,7 +103,9 @@ function erpRouteIntegration(string $method, string $path): bool
             default => false,
         };
     }
-    if ($method === 'POST') { return $path === '/integration/social/publications-retirees'; }
+    // Les compteurs des écrans (17/12/2026, src/usage_portails.php) : le Marketing et le Recrutement relaient l'ouverture
+    // d'un écran et la déclaration de leur rail ; avec ce jeton, seules leurs clés passent (usageCleAdmise).
+    if ($method === 'POST') { return in_array($path, ['/integration/social/publications-retirees', '/ecrans/vue', '/ecrans/rail'], true); }
     if ($method !== 'GET') { return false; }
     return in_array($path, ['/stores', '/stores/perf', '/exploitation/pro', '/marketing/avis', '/formation/ref',
         '/formation/v25', '/formation/referentiel', '/formation/procedure', '/fidelite/programme', '/fidelite/types-clients', '/formation/examens/banque',
