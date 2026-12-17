@@ -38,7 +38,7 @@ const MISSION = {
     : null,
   resume: avant
     ? 'J’ai relu ce post à son émission. 2 points à corriger avant de le publier : photo nette et bien cadrée ; ton et orthographe. Je vous propose le texte corrigé ci-dessous.'
-    : 'J’ai relu ce post à son émission, avec la fiche du magasin. Un point signalé, à votre appréciation : photo nette et bien cadrée.',
+    : 'J’ai relu ce post à son émission. Un point signalé, à votre appréciation : photo nette et bien cadrée.',
   ia: 'claude', suite: null, suiteLe: null, suitePar: null, erreur: null, demandeLe: '2026-12-17 09:12:00', faiteLe: '2026-12-17 09:13:00',
 }
 const VUE = { post: { id: MISSION.postId, source: 'trooper', enPortee: true, existe: true, aJour: true }, verification: MISSION, enCours: false,

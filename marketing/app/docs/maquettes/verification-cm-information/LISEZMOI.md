@@ -1,5 +1,7 @@
 # La vérification du community manager de la marque, pour information (maquette, 17/12/2026)
 
+**Statut : codé le 17/12/2026** (Sam : « Coder la maquette »). L'écran codé : `code/*.png`, `planche-code.png` (avant | code).
+
 Demande de Sam : « faire le même pour l'agent community manager de marque (les mêmes adaptations) ». Ce sont les
 adaptations faites le même jour à la charte de l'Assistant IA du dashboard (`panel/docs/maquettes/cm-charte-information`) :
 la charte relit avec la fiche du magasin, et elle informe sans bloquer.

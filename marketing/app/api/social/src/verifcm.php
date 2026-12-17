@@ -8,7 +8,10 @@ declare(strict_types=1);
  * fois que l'on émet un post (mission) ». Maquettes validées le 10/12/2026 (docs/maquettes/verification-posts-cm/) :
  * à chaque post émis ET une passe chaque lundi à 08:00 ; les posts de Trooper et du siège (pas ceux des franchisés) ;
  * le community manager CONSEILLE (il signale et propose une correction, le post garde sa date, le PDG confirme comme
- * avant) — « Bloquer » reste un réglage, éteint d'office.
+ * avant). POUR INFORMATION depuis le 17/12/2026 (Sam : « faire le même pour l'agent community manager de marque (les
+ * mêmes adaptations) », maquette docs/maquettes/verification-cm-information) : le réglage « Bloquer » est retiré, plus
+ * aucun post n'est retenu à la publication ; un écart est « signalé, à votre appréciation ». L'IA relit avec la FICHE
+ * du magasin de chaque Page (adresse, heures d'ouverture), comme la charte de l'Assistant IA du dashboard.
  *
  * Chaque vérification est une MISSION du community manager (une ligne de mar_sa_verification) : déclenchée (post émis,
  * passe du lundi, à la demande), faite, avec ses huit contrôles, son verdict et la correction proposée. Trooper les lit
@@ -86,6 +89,8 @@ function socVerifReglages(): array
     $o['portee'] = array_replace($d['portee'], array_intersect_key((array) ($r['portee'] ?? []), $d['portee']));
     // Les posts des franchisés ne sont pas relus ici (décision du 10/12/2026) : le réglage reste montré, éteint.
     $o['portee']['franchise'] = false;
+    // Pour information (17/12/2026) : un « bloquer » enregistré avant se lit « conseiller ».
+    $o['mode'] = 'conseiller';
     $o['controles'] = array_replace($d['controles'], array_intersect_key((array) ($r['controles'] ?? []), $d['controles']));
     return $o;
 }
@@ -99,8 +104,8 @@ function socVerifReglagesPut(array $in): array
     if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $heure)) { throw new HttpError(422, 'heure de la passe : HH:MM'); }
     $jour = (int) ($in['jour'] ?? $cur['jour']);
     if ($jour < 0 || $jour > 6) { throw new HttpError(422, 'jour de la passe : 0 (dimanche) à 6 (samedi)'); }
-    $mode = (string) ($in['mode'] ?? $cur['mode']);
-    if (!in_array($mode, ['conseiller', 'bloquer'], true)) { throw new HttpError(422, 'mode : conseiller ou bloquer'); }
+    // Un seul mode depuis le 17/12/2026 : pour information (un ancien écran qui envoie « bloquer » garde « conseiller »).
+    $mode = 'conseiller';
     $adresses = $in['adresses'] ?? $cur['adresses'];
     $adresses = is_array($adresses) ? $adresses : preg_split('/[\s,;]+/', (string) $adresses, -1, PREG_SPLIT_NO_EMPTY);
     $ok = [];
@@ -120,7 +125,7 @@ function socVerifReglagesPut(array $in): array
     $o = array_intersect_key($o, $d);
     socSettingPut('verification_cm', $o, false);
     socLog(socUser(), 'Vérification des posts', 'Réglages du community manager : ' . ($o['emission'] ? 'à chaque post' : 'pas à chaque post') . ', '
-        . ($o['hebdo'] ? 'passe le ' . socVerifJourNom($o['jour']) . ' à ' . $o['heure'] : 'sans passe hebdomadaire') . ', ' . $o['mode']);
+        . ($o['hebdo'] ? 'passe le ' . socVerifJourNom($o['jour']) . ' à ' . $o['heure'] : 'sans passe hebdomadaire') . ', pour information');
     return socVerifReglages();
 }
 
@@ -255,8 +260,14 @@ function socVerifResume(array $v, string $declencheur): string
         return "J’ai relu ce post $quand : il est conforme" . ($non ? ' (' . $non . ' contrôle' . ($non > 1 ? 's' : '') . ' non vérifié' . ($non > 1 ? 's' : '') . ' sans l’IA).' : " aux $n contrôles.");
     }
     $libs = array_map(static fn ($c) => mb_strtolower($c['libelle']), $ko);
-    $txt = "J’ai relu ce post $quand. " . (count($ko) === 1 ? 'Un point à corriger' : count($ko) . ' points à corriger') . ' avant de le publier : ' . implode(' ; ', $libs) . '.';
+    $txt = "J’ai relu ce post $quand. " . socVerifSignales(count($ko)) . ', à votre appréciation : ' . implode(' ; ', $libs) . '.';
     return $txt . ($v['correction'] !== null ? ' Je vous propose le texte corrigé ci-dessous.' : '');
+}
+
+/** « Un point signalé », « 3 points signalés » (pour information, 17/12/2026). */
+function socVerifSignales(int $n): string
+{
+    return $n === 1 ? 'Un point signalé' : $n . ' points signalés';
 }
 
 /* --- les contrôles ---------------------------------------------------------------------- */
@@ -265,6 +276,19 @@ function socVerifResume(array $v, string $declencheur): string
 function socVerifC(string $cle, ?bool $ok, string $detail, string $gravite = 'majeure'): array
 {
     return ['cle' => $cle, 'libelle' => SOC_VERIF_CONTROLES[$cle], 'ok' => $ok, 'gravite' => $ok === false ? $gravite : null, 'detail' => $detail];
+}
+
+/**
+ * La fiche d'une Page pour l'IA (17/12/2026, le cas de Corbais : « adresse et heures non vérifiables ») : son nom, ses
+ * langues et, s'ils sont connus, l'adresse et les heures d'ouverture du magasin (boutiques du module, src/shops.php).
+ */
+function socVerifFiche(array $s): array
+{
+    $f = ['nom' => (string) ($s['name'] ?? ''), 'langues' => $s['langs'] ?? ['fr']];
+    foreach (['adresse' => 'address', 'heures' => 'hours', 'heuresNl' => 'hoursNl'] as $cle => $champ) {
+        if (($v = trim((string) ($s[$champ] ?? ''))) !== '') { $f[$cle] = mb_substr($v, 0, 300); }
+    }
+    return $f;
 }
 
 /** Les Pages qui publieront le post : [id => boutique (ou la marque)]. */
@@ -609,6 +633,7 @@ function socVerifIa(array $p, array $r, ?array $image, bool $gabarit): array
         'Tu relis un post Facebook avant sa publication. Tu CONSEILLES : tu ne publies rien.',
         'Charte : ' . $ch['ton'] . ' ' . ($ch['vouvoiement'] ? 'Vouvoiement (« vous », en néerlandais « u »).' : 'Tutoiement.') . ' Au plus ' . $ch['emojisMax'] . ' émoji(s).',
         'Les contrôles du serveur sont des FAITS (prix du catalogue, gammes, langues des Pages) : ne les contredis pas.',
+        'La fiche de chaque Page (adresse, heures d’ouverture) est la source officielle du magasin : une adresse ou des heures du post qui y correspondent sont exactes ; signale seulement celles qui en diffèrent. Sans fiche, ne demande pas de les retirer.',
         'Tu juges : ' . ($image !== null && !$gabarit ? 'le logo et les couleurs de la marque (bordeaux #8D1D2C, crème, gris chauds), les typographies (Gotham), ' : '')
             . ($image !== null ? 'la photo (nette, bien cadrée, produit mis en valeur), ' : '') . 'le ton et l’orthographe (français, néerlandais de Belgique).',
         'Puis, s’il y a quelque chose à corriger dans les TEXTES (y compris les écarts relevés par le serveur : retirer une remise non couverte, ramener une date à la fin de la gamme, retirer un lien externe), rends le texte corrigé :',
@@ -617,7 +642,7 @@ function socVerifIa(array $p, array $r, ?array $image, bool $gabarit): array
         'Détails en français, une phrase courte chacun.',
     ]);
     $user = 'Post (JSON) : ' . json_encode(['titre' => (string) ($p['title'] ?? ''), 'texte' => (string) ($p['text'] ?? ''), 'texteNl' => (string) ($p['textNl'] ?? ''),
-        'publication' => trim(((string) ($p['date'] ?? '')) . ' ' . ((string) ($p['time'] ?? ''))), 'pages' => array_map(static fn ($s) => ['nom' => $s['name'], 'langues' => $s['langs'] ?? ['fr']], array_values(socVerifPages($p)))],
+        'publication' => trim(((string) ($p['date'] ?? '')) . ' ' . ((string) ($p['time'] ?? ''))), 'pages' => array_map('socVerifFiche', array_values(socVerifPages($p)))],
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\nContrôles du serveur (JSON) : " . json_encode($faits, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $verdict = ['type' => 'object', 'additionalProperties' => false, 'required' => ['ok', 'gravite', 'detail'], 'properties' => [
         'ok' => ['type' => 'boolean'], 'gravite' => ['type' => 'string', 'enum' => ['aucune', 'mineure', 'majeure', 'bloquante']], 'detail' => ['type' => 'string']]];
@@ -680,27 +705,6 @@ function socVerifSuite(string $postId, string $suite): array
     // Le post corrigé repart en vérification, tout de suite.
     socVerifMaintenant(socItem('posts', $postId) ?? $p, 'manuel');
     return socVerifPostVue($postId);
-}
-
-/**
- * En mode « Bloquer » : la raison pour laquelle le community manager retient ce post (vérification en cours, écart
- * majeur ou bloquant ni corrigé ni accepté), sinon null. En mode « Conseiller » (d'office) : toujours null.
- */
-function socVerifRetenu(array $p): ?string
-{
-    try {
-        $r = socVerifReglages();
-        if ($r['mode'] !== 'bloquer' || !socVerifEnPortee($p)) { return null; }
-        socVerifSchema();
-        $v = Db::row('SELECT etat, verdict, gravite, suite, empreinte, resume FROM mar_sa_verification WHERE post_id = ? ORDER BY id DESC LIMIT 1', [(string) $p['id']]);
-        if ($v === null) { return null; }
-        if (in_array((string) $v['etat'], ['attente', 'encours'], true)) { return 'vérification du community manager en cours'; }
-        if ((string) $v['etat'] !== 'faite' || (string) $v['verdict'] !== 'a_corriger' || (string) $v['suite'] === 'gardee') { return null; }
-        if (!in_array((string) $v['gravite'], ['majeure', 'bloquante'], true)) { return null; }
-        return 'retenu par le community manager (écart ' . $v['gravite'] . ') : corrigez le post ou gardez-le tel quel';
-    } catch (Throwable $x) {
-        return null;
-    }
 }
 
 /* --- lectures ------------------------------------------------------------------------- */
@@ -797,7 +801,7 @@ function socVerifMessageSemaine(array $lignes, ?array $passe): string
         ? 'Passe du ' . socVerifJourNom((int) date('w', strtotime((string) $passe['le']))) . ' ' . sfDate((string) $passe['le']) . ' à ' . substr((string) $passe['le'], 11, 5)
             . ' : j’ai relu ' . (int) $passe['posts'] . ' post' . ((int) $passe['posts'] > 1 ? 's' : '') . ' programmé' . ((int) $passe['posts'] > 1 ? 's' : '') . ' jusqu’au ' . sfDate((string) $passe['jusqua']) . '.'
         : 'Cette semaine, j’ai relu ' . count($lignes) . ' post' . (count($lignes) > 1 ? 's' : '') . ' à leur émission.';
-    return $debut . ' ' . ($ko === 0 ? 'Tous sont conformes.' : ($ko === 1 ? 'Un est à corriger.' : "$ko sont à corriger."));
+    return $debut . ' ' . ($ko === 0 ? 'Tous sont conformes.' : ($ko === 1 ? 'Un post a un point signalé, à votre appréciation.' : "$ko posts ont des points signalés, à votre appréciation."));
 }
 
 /* --- la passe de la semaine ------------------------------------------------------------- */
@@ -860,12 +864,12 @@ function socVerifRapportEnvoyer(string $jour): array
         $lien = $hote !== '' ? $hote . $lien : '';
     }
     $html = '<p>' . $esc($s['message']) . '</p><p>Posts relus : ' . $s['tuiles']['relus'] . ' · conformes : ' . $s['tuiles']['conformes']
-        . ' · à corriger : ' . $s['tuiles']['aCorriger'] . ' · corrigés : ' . $s['tuiles']['corriges'] . '</p>'
+        . ' · signalés : ' . $s['tuiles']['aCorriger'] . ' · corrigés : ' . $s['tuiles']['corriges'] . '</p>'
         . '<table cellpadding="6" style="border-collapse:collapse;font-size:13px"><tr style="background:#FBF9F5"><th align="left">Publication</th><th align="left">Page</th>'
         . '<th align="left">Post</th><th align="left">Verdict</th><th align="left">Points</th></tr>';
     foreach ($s['lignes'] as $l) {
         $html .= '<tr style="border-top:1px solid #e6e0d8"><td>' . $esc(sfDate($l['date']) . ' ' . $l['heure']) . '</td><td>' . $esc($l['page']) . '</td><td>' . $esc($l['titre']) . '</td><td>'
-            . ($l['verdict'] === 'conforme' ? 'Conforme' : 'À corriger · ' . $esc((string) $l['gravite'])) . '</td><td>' . $esc($l['verdict'] === 'conforme' ? $l['controles'] . ' contrôles' : implode(', ', $l['motifs'])) . '</td></tr>';
+            . ($l['verdict'] === 'conforme' ? 'Conforme' : 'Signalé') . '</td><td>' . $esc($l['verdict'] === 'conforme' ? $l['controles'] . ' contrôles' : implode(', ', $l['motifs'])) . '</td></tr>';
     }
     $html .= '</table>' . ($lien !== '' ? '<p><a href="' . $esc($lien) . '">Ouvrir le rapport dans le Marketing</a></p>' : '');
     $sujet = 'Vérification des posts · semaine du ' . sfDate($s['du']);

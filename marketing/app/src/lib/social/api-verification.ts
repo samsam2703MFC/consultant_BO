@@ -49,7 +49,8 @@ export interface VuePost {
   enCours: boolean
   missions: Mission[]
   prochainePasse: string | null
-  mode: 'conseiller' | 'bloquer'
+  /** Pour information depuis le 17/12/2026 : « conseiller » seulement. */
+  mode: 'conseiller'
   ia: boolean
 }
 
@@ -59,7 +60,8 @@ export interface Reglages {
   jour: number
   heure: string
   portee: { trooper: boolean; siege: boolean; franchise: boolean }
-  mode: 'conseiller' | 'bloquer'
+  /** Pour information depuis le 17/12/2026 : « conseiller » seulement. */
+  mode: 'conseiller'
   controles: Record<string, boolean>
   rapport: boolean
   adresses: string[]
