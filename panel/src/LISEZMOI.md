@@ -191,6 +191,86 @@ l'API dit, route par route, le fichier et la fonction qui la servent.
   - *Mon catalogue › la vérification* : elle répond dans les 45 s même quand le Marketing doit relire les produits par
     le compte de secours ; « La vérification n'a pas pu être faite. Le Marketing ne répond pas. » ne vient plus pour
     cette raison.
+- **Ce qui a changé le 12/12/2026, vu du magasin** :
+  - *Les chiffres › Briefing du lundi* (nouvelle page, en tête du groupe ; `briefing.php`, `briefing.js`) : une feuille A4
+    sur la semaine close, à présenter à l'équipe le lundi — le trafic, les clients, les vendeuses (le prénom, les articles
+    par ticket, la marge en %, jamais un montant en euros ; une vendeuse que le cockpit ne nomme pas encore est
+    « Vendeuse », jamais son numéro), les produits à grosse marge, puis les défis de la semaine qui commence. En haut :
+    la semaine (les 12 dernières closes), « Présenter » (plein écran) et « Imprimer A4 » (une page). Une partie illisible
+    dit « Indisponible » à sa place ; des données partielles le disent en petit.
+  - *Vendre › Offres : le plafond de remise et « Avant d'envoyer »* (`offres_plafond.php`) : une remise de ligne au-dessus
+    du plafond du réseau (15 %) demande l'accord du siège — la demande part toute seule à la création ou à la
+    modification, et le PDF, l'envoi et l'e-mail sont refusés tant que l'accord manque. « Avant d'envoyer », sous le
+    total, dit ce qui reste à faire (client complet, coût de chaque produit, remise dans le plafond, marge de l'offre) ;
+    seule la remise bloque. Le siège décide dans le portail Commercial (« Accords de remise »).
+  - *Livraison › Bureaux : « Vos demandes de bureaux »* (en tête de la page) : les leads des publicités « Lunch au
+    bureau » et les inscriptions du formulaire au même endroit — à traiter, en cours, en ligne depuis 30 jours, puis
+    chaque demande avec sa source, sa date, ses quatre étapes (reçue, contactée, bureau créé, en ligne) et « Ouvrir ».
+    Si les leads ne se lisent pas, seules les demandes du formulaire sont affichées, et c'est dit.
+  - *La modale produit › Fiche technique* (un 4e onglet, après « Recette & marge ») : la fiche de l'application cuisine,
+    en lecture seule — la photo, six repères (conservation, poids, stockage, emplacement, étiquette, réchauffage), les
+    allergènes, les préparations dans l'ordre du travail avec leurs quantités pour N pièces (− / +), les compétences et
+    l'emballage ; « Fiche technique de la sous-recette › » l'ouvre dans l'onglet, « ‹ produit » y revient.
+  - *Le community manager, les produits du webshop* (maquette `panel/docs/maquettes/posts-autres-produits/`) : sous la
+    gamme, « Un autre produit » (vos 6 meilleures ventes, les catégories, « Chercher un produit… », « Toute la
+    catégorie ») ; les produits nommés dans le chat sont cochés à droite (« Demandés dans le chat »), un nom mal
+    orthographié est trouvé par son nom proche et le fil le dit (« « canneloni » : j'ai compris « Cannelloni ricotta » »).
+    Un produit sans photo (ni webshop, ni dessin du catalogue, ni médiathèque de TF Buddy) n'a pas de post : en gris
+    « pas de photo » dans la liste et le brief, l'agent le dit dans le chat.
+  - *Ses promotions, ses menus, tout ce qui est lié* : un produit du webshop dit ses promotions (bundles compris, lues dans
+    TF Buddy à chaque fois) et ses menus ; sous chaque produit, toujours ouvert, ses promotions, menus, gamme et campagnes,
+    illustrations (un clic en prend une pour ses posts) ; une date d'une autre année porte son année. Chaque promotion,
+    bundle et menu qui vaut dans les 21 jours a son post, quatre au plus par produit, comptés et nommés sous
+    l'interrupteur ; les autres restent dans « Promo ▾ ».
+  - *Une promotion qui offre un autre produit* (« 2 cannellonis achetés = 1 baguette offerte ») se dit aussi sur ce qu'on
+    achète (« +1 baguette offerte ») ; sous le post, « Le cadeau en photo » et « Pastille », allumés par défaut.
+  - *« Partir d'un modèle »* dit d'abord de quoi il s'agit (la promotion ou le menu par son nom, la gamme, les produits
+    demandés), puis une ligne grise (posts, durée, prix, style) ; plus de « But : ».
+  - *Le brief s'ouvre sur les promotions en cours et leurs créneaux* (maquette `panel/docs/maquettes/cm-promos-creneaux-mois/`) :
+    trois choix — un post sur elles, des posts pour tout le mois, autre chose. « Tout le mois » demande quoi pousser,
+    quelles promotions, un rendez-vous chaque semaine, un événement (sa phrase est validée par le réseau), combien
+    (1 à 12), puis montre « La structure du mois » sur quatre semaines.
+  - *« La sélection » : plusieurs produits et une phrase* : « Phrases du réseau ▾ » ou une phrase adaptée (45 caractères ;
+    ni chiffre, ni €, ni %, ni lien) ; une phrase changée fait passer le post « À valider » ; « Les produits · n sur 4 » et
+    « changer ».
+- **Ce qui a changé le 16/12/2026, vu du magasin** :
+  - *Le message du magasin* (`assistant_annonce.php`, maquette `panel/docs/maquettes/cm-message-cadre/`) : le franchisé dit
+    au community manager le message à faire passer ; Trooper l'écrit dans le cadre (les données du magasin, le message de
+    la campagne du réseau quand il y en a une : « Le cadre : campagne « X » », avec ses promotions de TF Buddy reliées),
+    puis la charte de communication du réseau le relit (une réécriture au plus). Sous la réponse : « Ton message,
+    vérifié » (Oui, À choisir, Hors du cadre), le post (« Texte écrit par Trooper », dans la langue de la Page, et « En
+    français (pour vous relire) »), « Relu contre la charte du réseau » (Conforme, Réécrit, Bloquant), le calendrier et
+    « Programmer ce post » — le clic du franchisé, seulement pour un texte conforme, complet et avec visuel. Une Page en
+    néerlandais seul n'est relue qu'en néerlandais. Au téléphone : « à l'ordinateur ».
+  - *La phrase sur le visuel, trois mises en page* (maquette `panel/docs/maquettes/cm-message-visuel/`) : le titre du visuel
+    est la phrase écrite sur l'image (deux lignes au plus, sans prix), relue par la charte ; trois visuels côte à côte —
+    Vitrine (par défaut), Le mot du boulanger, Le rendez-vous — et « Programmer ce post · <nom> » envoie celui choisi.
+  - *Le texte d'un post « La sélection » cite tous les produits* : la phrase, « Aujourd'hui en vitrine chez … : », une ligne
+    par produit avec son prix (« Prix » éteint : les noms seuls), puis les heures.
+  - *Le dark post en euros payés à Meta* (maquette `panel/docs/maquettes/pub-euros-meta/`) : dans le tiroir, un montant par
+    jour (1 à 5 €) et une durée (3, 5 ou 7 jours), le total, puis « Budget pub de <mois> : reste X sur 200 € » et sa barre ;
+    une case au-delà de ce qui reste est éteinte et dit pourquoi. Ce budget est à part du budget IA : la jauge de
+    l'Assistant IA ne compte plus la pub.
+  - *Mon catalogue › Mise en page : retirer des pages par 2* (maquettes `catalogue-retirer-pages/`, `catalogue-pages-libres/`) :
+    une croix sur chaque page sauf les quatre de la marque ; la barre dit ce qui part et le nombre de pages que le
+    Marketing calcule (« reste à 16 pages » et « Retirer quand même » si ça ne raccourcit pas), éteinte tant que le compte
+    est impair (8 pages au moins). Une présentation de gamme se retire (« Remettre la présentation » la rend), une gamme
+    vidée perd la sienne. « Passer à N pages › » et le « N » de « Nombre de pages » ouvrent la mise en page avec la paire
+    qui y mène.
+  - *Mon catalogue › le livret sur mon imprimante* (maquette `catalogue-livret-14-pages/`) : il se plie par 4 pages ; à 10
+    ou 14 pages, l'étape 5 le dit, propose « Passer à N−2 pages › » ou « Chez un imprimeur » et ne télécharge pas le
+    livret ; plus de page blanche à l'impression.
+  - *Mon catalogue › étape 3, les pleines pages* : « Tous les produits de la catégorie · 1 par page » (chaque produit sa
+    page, avec sa promotion) et « Informations produit » Non / Oui, avec trois gabarits — A sous la photo, B deux colonnes,
+    C fiche (description, poids et portions, allergènes, conservation, prix ; une donnée absente ne s'imprime pas).
+  - *Paramètres › Mails et automatisations › l'export des ventes du jour* (`export_ventes.php`) : chaque matin (entre 5 h et
+    8 h, 6 h par défaut), la journée de la veille part de la boîte du magasin aux adresses choisies (10 au plus) — un Excel
+    de huit onglets (Résumé, Tickets, Lignes, Par vendeuse, Par heure, Par produit, Par client, Mouvements de caisse), en
+    option le CSV des lignes. Un jour sans vente : rien ne part, c'est dit. « Télécharger ce jour » et « Envoyer un
+    essai ». Les clients y sont par nom et numéro, jamais e-mail ni téléphone ; les retraits d'espèces n'y sont pas. Sa
+    vidéo est dans la médiathèque (« nouveau », 6 chapitres).
+  - *Rapports › Mois* : dans le CSV des ventes du mois, les paiements différés sont remis en positif (TF Buddy les
+    écrivait en négatif) ; le lien « ancien format » disparaît (c'était le même document).
 
 ## Les vidéos d'instruction (23/11/2026)
 
