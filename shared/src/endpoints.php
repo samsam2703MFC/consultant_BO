@@ -3055,6 +3055,9 @@ function ep_stores_kpis_annuels(): array
     } catch (PDOException $e) { /* référentiel indisponible : les numéros feront foi */ }
 
     $par = []; $reseau = [];
+    // Le CA du panier au Z (17/12/2026, audit du CA) : `monthly-summary`, un appel par magasin pour l'année.
+    $idsZ = array_keys($noms);
+    $zAn = function_exists('czMois') && $idsZ !== [] ? czMois($idsZ, sprintf('%04d-01', $annee), sprintf('%04d-%02d', $annee, $moisMax)) : [];
     for ($m = 1; $m <= $moisMax; $m++) {
         $liste = analyseListe($res['m' . $m] ?? []);
         $jours = ($m < $moisMax) ? (int) date('t', strtotime(sprintf('%04d-%02d-01', $annee, $m))) : (int) date('j');
@@ -3066,7 +3069,7 @@ function ep_stores_kpis_annuels(): array
                 if (isset($x[$c]) && is_numeric($x[$c])) { $id = (int) $x[$c]; break; }
             }
             if ($id <= 0) { continue; }
-            $ca = nombreOuNull($x, ['ca', 'turnover', 'revenue']);
+            $ca = $zAn[$id][sprintf('%04d-%02d', $annee, $m)]['ca'] ?? nombreOuNull($x, ['ca', 'turnover', 'revenue']);
             $tk = nombreOuNull($x, ['tickets', 'receipts', 'transactions']);
             $pr = nombreOuNull($x, ['products', 'items', 'product_count']);
             // Même règle que le P&L : une entrée que le référentiel ne connaît
@@ -5658,6 +5661,23 @@ function ep_perf(): array
                     $tkC = $cells[$kC]['tickets'];
                     $cells[$kC] = array_merge($cells[$kC], ['ca' => $co['ca'], 'caZ' => true, 'panierMoyen' => $tkC > 0 ? round($co['ca'] / $tkC, 2) : null]);
                 } else { $cells[$kC]['caZ'] = false; }
+            }
+        }
+        // Le Z de chaque mois, le chiffre du tableau P&L de TF Buddy (17/12/2026, audit du CA) : `monthly-summary`, un appel
+        // par magasin pour toute l'étendue, le mois en cours en direct. Il remplace sales/kpis (qui garde les ventes
+        // annulées) ; un mois qu'il n'a pas rendu garde la lecture d'avant, dite (`caZ` faux).
+        if (function_exists('czMois') && $annees !== []) {
+            $deZ = sprintf('%04d-01', min($annees));
+            foreach (czMois($ids, $deZ, $moisC) as $sidZ => $moisZ) {
+                foreach ($moisZ as $ymZ => $vZ) {
+                    if (!($vZ['ca'] > 0)) { continue; }
+                    $yZ = (int) substr($ymZ, 0, 4); $mZ = (int) substr($ymZ, 5, 2);
+                    $kZ = $key($sidZ, $yZ, $mZ);
+                    $cells[$kZ] = array_merge($cells[$kZ] ?? $vide((int) $sidZ, $yZ, $mZ), ['ca' => round($vZ['ca'], 2), 'caZ' => true,
+                        'tickets' => $vZ['tickets'] > 0 ? $vZ['tickets'] : ($cells[$kZ]['tickets'] ?? null)]);
+                    $tkZ = (int) ($cells[$kZ]['tickets'] ?? 0);
+                    $cells[$kZ]['panierMoyen'] = $tkZ > 0 ? round($vZ['ca'] / $tkZ, 2) : null;
+                }
             }
         }
 
