@@ -1,0 +1,66 @@
+{
+    "4": {
+        "langue": "nl",
+        "magasin": "Halle",
+        "reglages": {
+            "style": "epure",
+            "format": "carre",
+            "fondu": 60,
+            "cutMode": "auto",
+            "showLogo": true,
+            "showEyebrow": true,
+            "eyebrow": "Vandaag in de etalage",
+            "showTitle": true,
+            "title": "Kerststronk Chocolade - 4\/6 personen",
+            "showPhrase": false,
+            "phrase": "",
+            "phraseFont": "script",
+            "showPrice": true,
+            "price": "24,90",
+            "unit": "Per stuk",
+            "showPromo": false,
+            "promo": "",
+            "promoSub": "",
+            "showSite": true,
+            "site": "www.latelierby.be",
+            "photos": [
+                {
+                    "src": "https:\/\/pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev\/webshop\/products\/4100007\/fd0cb3b31a2b4b9de2ac0224d1cadbb8.webp",
+                    "cut": false
+                }
+            ]
+        }
+    },
+    "2": {
+        "langue": "fr",
+        "magasin": "Corbais",
+        "reglages": {
+            "style": "epure",
+            "format": "carre",
+            "fondu": 60,
+            "cutMode": "auto",
+            "showLogo": true,
+            "showEyebrow": true,
+            "eyebrow": "Aujourd’hui en vitrine",
+            "showTitle": true,
+            "title": "Bûche Chocolat - 4\/6 personnes",
+            "showPhrase": false,
+            "phrase": "",
+            "phraseFont": "script",
+            "showPrice": true,
+            "price": "24,90",
+            "unit": "La pièce",
+            "showPromo": false,
+            "promo": "",
+            "promoSub": "",
+            "showSite": true,
+            "site": "www.latelierby.be",
+            "photos": [
+                {
+                    "src": "https:\/\/pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev\/webshop\/products\/4100007\/fd0cb3b31a2b4b9de2ac0224d1cadbb8.webp",
+                    "cut": false
+                }
+            ]
+        }
+    }
+}
