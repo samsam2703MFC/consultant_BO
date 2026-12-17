@@ -1205,6 +1205,20 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       les bûches sont en dégustation le vendredi » remplissait `message` ET `produits.noms`, et les posts prêts cachaient le
       message à droite. `amDemandes` (`src/assistant_magasin.php`) : avec un message, ni `posts` ni `produits` (pas même
       cherchés) ; la consigne dit que `produits.noms` reste vide pour un message. Côté serveur seul.
+    - **Les mots du gérant restent : l'action, le jour, la date, l'heure** (17/12/2026, Corbais, Sam : « si le message donne une
+      date ou un jour, il faut la garder », « et garder aussi l'action dégustation, disponible, tout ces nuances sont très
+      importantes » ; maquette `docs/maquettes/cm-message-visuel/date-gardee`, rendu du vrai moteur `code-mot.jpg`).
+      `agnNuances` relève dans le message et dans la question gardée l'action (`AGN_ACTIONS` : dégustation, disponible, à
+      commander, nouveau, offert, ouvert, fermé, de retour, livraison ; une forme française et une néerlandaise chacune), le
+      jour, aujourd'hui, demain, le week-end, la date (« 18 décembre », « 18/12 » ; un mois seul ne compte pas) et l'heure (pas
+      une durée, pas un prix) ; un mot qui est une consigne au community manager (« un nouveau post », « publie-le vendredi »)
+      ne compte pas (`agnConsigne`). `agnNuancesManquantes` cherche chacun dans l'image (titre et bandeau, dans la langue de la
+      Page) et dans chaque texte. Ce qui manque fait réécrire Trooper UNE fois, avant la charte (écart `mots-du-gerant`,
+      `agnEcartsMots`) ; ce qui manque encore repart avec les écarts de la charte s'il y a une réécriture. À la fin, ce qui
+      manque est gardé (`nuances`, `manque` à l'écran) : le post ne se programme pas et `agnPasProgrammable` dit les mots
+      (« Votre message dit « dégustation » : … ce post ne part pas »). Une annonce gardée avant ne change pas. Trooper a la
+      règle dans sa consigne (`tr_btqn_systeme`, « LES MOTS DU GÉRANT ») ; « Le mot du boulanger » du Marketing écrit
+      désormais le bandeau (la date) sous la phrase (`socVaAnnonce`, `quand`). Pas encore vu en ligne.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.

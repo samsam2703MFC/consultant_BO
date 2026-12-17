@@ -5448,6 +5448,13 @@ check('le message du magasin sur l’image : la phrase en titre (Vitrine, Rendez
     && str_contains($vaAnR1, '>DÈS VENDREDI<') && str_contains($vaAnM, '« Nos cookies sont') && str_contains($vaAnM, 'là »')
     && $vaImgs($vaAnV1) === $vaImgs($vaAnV2) && $vaImgs($vaAnR1) === $vaImgs($vaAnR2) && count($vaImgs($vaAnV1)) >= 2,
     json_encode([$vaImgs($vaAnV1), $vaImgs($vaAnV2), $vaImgs($vaAnR1), $vaImgs($vaAnR2)]));
+// Le jour ou la date du message (17/12/2026, Sam : « si le message donne une date ou un jour, il faut la garder » ; maquette
+// consultant_BO panel/docs/maquettes/cm-message-visuel/date-gardee) : « Le mot du boulanger » écrit le bandeau sous la phrase.
+$vaAnM2 = $vaAn('Dégustation de nos bûches le vendredi', 'mot', 'abricot');
+$vaAnM0 = socVaSvg(socVaAnnonce($vaPx + $vaAvec, ['titre' => 'Nos cookies sont là', 'bandeau' => ''], $vaCookie, $vaShop, 'fr', 'mot'), socVaLogo('abricot'), 'abricot', 'mot');
+check('le message du magasin, Le mot du boulanger : la date du bandeau sous la phrase, avant la signature ; sans bandeau, rien de plus',
+    str_contains($vaAnM, '>DÈS VENDREDI<') && str_contains($vaAnM2, '>DÈS VENDREDI<') && !str_contains($vaAnM0, 'DÈS VENDREDI')
+    && strpos($vaAnM, '>DÈS VENDREDI<') < strpos($vaAnM, 'L’ÉQUIPE DE'), substr_count($vaAnM, 'VENDREDI') . ' ' . (strpos($vaAnM, 'L’ÉQUIPE DE') === false ? 'sans signature' : ''));
 check('sans prix : ni pastille ni « € » sur le dessin (vitrine, mot, rendez-vous) ; la remise reste, sans le prix barré',
     $vaSp['pastille'] === '' && $vaSp['sous'] === '' && $vaPx['pastille'] === '2,80 €' && $vaRsp['pastille'] === '-20 %' && $vaRsp['grand'] === '-20 %' && $vaRsp['sous'] === ''
     && !str_contains($vaS['vitrine'] . $vaS['mot'] . $vaS['rdv'], '€'), json_encode([$vaSp['pastille'], $vaRsp]));

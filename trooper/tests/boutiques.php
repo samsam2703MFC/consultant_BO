@@ -442,6 +442,19 @@ ok('un « −30 % » hors des faits : refusé, la raison repart à Troop, puis l
 [$c, $an4] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => $msgG, 'faits' => $faitsG,
     'choix' => ['a2' => 'Chaque samedi et dimanche de décembre'], 'corriger' => ['textes' => ['fr' => 'VENEZ VITE !!!'], 'ecarts' => [['regle' => 'voix-cri', 'libelle' => 'Pas de cri', 'constat' => 'en capitales', 'correction' => 'en minuscules']]]]);
 ok('les écarts de la charte : le texte réécrit', $c === 200 && str_starts_with($an4['textes']['fr'] ?? '', 'RÉÉCRIT'), json_encode($an4, JSON_UNESCAPED_UNICODE));
+// Les mots du gérant (17/12/2026, Sam : « si le message donne une date ou un jour, il faut la garder », « et garder aussi
+// l'action dégustation, disponible, tout ces nuances sont très importantes » ; maquette panel/docs/maquettes/cm-message-visuel/date-gardee).
+ok('le prompt : l\'action, le jour, la date et l\'heure du gérant gardés tels quels, dans l\'image et dans chaque texte',
+    str_contains(tr_btqn_systeme('atelier-by', 'Corbais', '', ['fr']), 'LES MOTS DU GÉRANT')
+    && str_contains(tr_btqn_systeme('atelier-by', 'Corbais', '', ['fr']), '« le vendredi » ne devient pas « dès vendredi »'));
+$avant = count($claude());
+[$c, $an5] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => $msgG, 'faits' => $faitsG,
+    'choix' => ['a2' => 'Chaque samedi et dimanche de décembre'], 'corriger' => ['textes' => ['fr' => 'Nos galettes sont là.'], 'ecarts' => [['regle' => 'mots-du-gerant',
+    'libelle' => 'Les mots du gérant', 'constat' => 'il manque « dégustation » dans le titre de l\'image', 'correction' => 'garder « dégustation » tel quel']]]]);
+$dm = json_encode(end($claude())['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE);
+ok('les mots du gérant qui manquent : la réécriture le dit sous son propre titre, sans parler de la charte', $c === 200
+    && str_contains($dm, 'Des mots du gérant manquent') && !str_contains($dm, 'La charte du réseau a relu') && str_contains($dm, 'il manque « dégustation »')
+    && str_starts_with($an5['textes']['fr'] ?? '', 'RÉÉCRIT'), $dm);
 [$c] = btq(['op' => 'annonce', 'client' => 'atelier-by', 'boutique' => $corbais, 'langues' => ['fr'], 'message' => '', 'faits' => $faitsG]);
 ok('sans message : 422', $c === 422);
 ok('la vérification du serveur, sans Claude', (function () use ($faitsG, $msgG) {

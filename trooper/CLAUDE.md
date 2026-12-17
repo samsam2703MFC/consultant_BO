@@ -390,6 +390,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `faits.campagnes[].promotions [{nom, detail}]` (le résumé que le Marketing a copié au lien : mécanique, conditions,
   dates, boutiques), dit « promotion de TF Buddy reliée » dans les faits ; Troop la cite avec ses conditions, n'en change
   ni n'en invente rien, et la met `hors` dans un magasin qu'elle ne nomme pas ; ses nombres sont des faits.
+  **Les mots du gérant** (17/12/2026, Sam : « si le message donne une date ou un jour, il faut la garder », « et garder aussi
+  l'action dégustation, disponible ») : la consigne (`tr_btqn_systeme`, « LES MOTS DU GÉRANT ») garde tels quels l'action, le
+  jour, la date et l'heure, dans l'image et dans chaque texte (« le vendredi » ne devient pas « dès vendredi », « en
+  dégustation » ne devient pas « disponible ») ; le bandeau précise la date. Le dashboard vérifie et, s'il en manque, rend des
+  écarts `mots-du-gerant` par `corriger` : leur réécriture a son titre (« Des mots du gérant manquent… »), pas celui de la charte.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

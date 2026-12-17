@@ -96,6 +96,120 @@ function agnTable(): void
     $fait = true;
 }
 
+/**
+ * Les mots du gérant (17/12/2026, Corbais, Sam : « si le message donne une date ou un jour, il faut la garder », « et garder
+ * aussi l'action dégustation, disponible, tout ces nuances sont très importantes » ; maquette
+ * docs/maquettes/cm-message-visuel/date-gardee). Chaque action a sa forme française et néerlandaise, sans accents ; le jour,
+ * la date (« 18 décembre », « 18/12 ») et l'heure se lisent aussi. Trooper doit les garder dans l'image et dans chaque texte.
+ */
+const AGN_ACTIONS = [
+    ['dégustation', '/\bdegust|\bgout(?:er|ez)\b/', '/proef|proev|degust/'],
+    ['disponible', '/\bdisponibles?\b|\ben vente\b/', '/beschikbaar|verkrijgbaar|te koop/'],
+    ['à commander', '/command|\breserv/', '/bestel|reserv/'],
+    ['nouveau', '/\bnouv(?:eau|eaux|el|elle|elles|eaute|eautes)\b/', '/\bnieuw/'],
+    ['offert', '/\bofferts?\b|\bofferte?s?\b|\bgratuit/', '/gratis|cadeau|aangeboden|geschonken/'],
+    ['ouvert', '/\bouverts?\b|\bouvertes?\b|\bouverture/', '/\bopen|geopend/'],
+    ['fermé', '/\bferm(?:e|es|ee|ees|eture|ons|era|erons)\b/', '/gesloten|dicht\b|sluit/'],
+    ['de retour', '/\bde retour\b|\breviennent\b|\brevient\b/', '/terug|opnieuw/'],
+    ['livraison', '/\blivraisons?\b|\blivrons\b/', '/lever|bezorg/'],
+];
+const AGN_JOURS = ['lundi' => 'maandag', 'mardi' => 'dinsdag', 'mercredi' => 'woensdag', 'jeudi' => 'donderdag', 'vendredi' => 'vrijdag', 'samedi' => 'zaterdag',
+    'dimanche' => 'zondag'];
+const AGN_QUAND = [["aujourd'hui", "/\baujourd'hui\b/", '/\bvandaag\b/'], ['demain', '/\bdemain\b/', '/\bmorgen\b/'], ['week-end', '/\bweek-?ends?\b/', '/\bweekends?\b/']];
+const AGN_MOIS = [1 => ['janvier', 'januari'], ['fevrier', 'februari'], ['mars', 'maart'], ['avril', 'april'], ['mai', 'mei'], ['juin', 'juni'], ['juillet', 'juli'],
+    ['aout', 'augustus'], ['septembre', 'september'], ['octobre', 'oktober'], ['novembre', 'november'], ['decembre', 'december']];
+const AGN_MOIS_DIT = [1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Un texte en minuscules, sans accents (les regex des mots du gérant s'y appliquent). */
+function agnPlat(string $t): string
+{
+    return strtr(mb_strtolower($t), ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i',
+        'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', '’' => "'"]);
+}
+
+/** Le mot trouvé est-il une consigne au community manager (« un nouveau post », « publie-le vendredi ») plutôt que le message ? */
+function agnConsigne(string $plat, int $debut, int $fin): bool
+{
+    $apres = substr($plat, $fin, 40); $avant = substr($plat, max(0, $debut - 60), min(60, $debut));
+    return (bool) preg_match('/^\W+(?:\w+\W+)?(?:post|poste|postes|posts|message|visuel|texte|publication|affiche)\b/u', $apres)
+        || (bool) preg_match('/\b(?:publi\w*|programm\w*|poster|posts?)\b(?:\W+\w+){0,3}\W*$/u', $avant);
+}
+
+/** Les mots du gérant relevés dans un texte : [{cle, dit, fr, nl}] (une regex par langue, sur le texte plat). */
+function agnNuances(string $texte): array
+{
+    $p = agnPlat($texte);
+    $out = [];
+    $trouve = static function (string $re) use ($p): bool {
+        if (!preg_match_all($re, $p, $m, PREG_OFFSET_CAPTURE)) { return false; }
+        foreach ($m[0] as [$mot, $o]) { if (!agnConsigne($p, $o, $o + strlen($mot))) { return true; } }
+        return false;
+    };
+    foreach (AGN_ACTIONS as [$dit, $fr, $nl]) { if ($trouve($fr) || $trouve($nl)) { $out[$dit] = ['dit' => $dit, 'fr' => $fr, 'nl' => $nl]; } }
+    foreach (AGN_JOURS as $fr => $nl) {
+        $rf = '/\b' . $fr . 's?\b/'; $rn = '/\b' . $nl . '(?:en)?\b/';
+        if ($trouve($rf) || $trouve($rn)) { $out[$fr] = ['dit' => $fr, 'fr' => $rf, 'nl' => $rn]; }
+    }
+    foreach (AGN_QUAND as [$dit, $fr, $nl]) { if ($trouve($fr) || $trouve($nl)) { $out[$dit] = ['dit' => $dit, 'fr' => $fr, 'nl' => $nl]; } }
+    // Les dates : « 18 décembre », « 18 december », « 18/12 ». Un mois seul ne compte pas.
+    $noms = implode('|', array_merge(...array_values(AGN_MOIS)));
+    $dates = [];
+    if (preg_match_all('/\b(\d{1,2})(?:er)?\s+(' . $noms . ')\b/', $p, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        foreach ($m as $x) {
+            if (agnConsigne($p, $x[0][1], $x[0][1] + strlen($x[0][0]))) { continue; }
+            foreach (AGN_MOIS as $n => $paire) { if (in_array($x[2][0], $paire, true)) { $dates[] = [(int) $x[1][0], $n, $x[0][1]]; } }
+        }
+    }
+    if (preg_match_all('#\b(\d{1,2})[/.](\d{1,2})\b(?![/.]\d)(?!\s*(?:€|eur))#', $p, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        foreach ($m as $x) { if (!agnConsigne($p, $x[0][1], $x[0][1] + strlen($x[0][0]))) { $dates[] = [(int) $x[1][0], (int) $x[2][0], $x[0][1]]; } }
+    }
+    usort($dates, static fn ($a, $b) => $a[2] <=> $b[2]);
+    foreach ($dates as [$j, $n]) {
+        if ($j < 1 || $j > 31 || $n < 1 || $n > 12) { continue; }
+        [$mf, $mn] = AGN_MOIS[$n];
+        $num = '0?' . $j . '[/.]0?' . $n . '\b';
+        $out["date:$j-$n"] = ['dit' => $j . ' ' . AGN_MOIS_DIT[$n], 'fr' => '#\b0?' . $j . '(?:er)?\s+' . $mf . '\b|\b' . $num . '#', 'nl' => '#\b0?' . $j . '\s+' . $mn . '\b|\b' . $num . '#'];
+    }
+    // L'heure : « 14 h », « 14h30 », « 14:00 », « 14 uur ».
+    if (preg_match_all('/\b(\d{1,2})\s*(?:h(?![a-z])|:(?=\d{2})|uur\b|u\b)\s*(\d{2})?/', $p, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+        foreach ($m as $x) {
+            $h = (int) $x[1][0];
+            if ($h > 23 || agnConsigne($p, $x[0][1], $x[0][1] + strlen($x[0][0]))) { continue; }
+            $mm = isset($x[2]) && $x[2][1] >= 0 ? $x[2][0] : '';
+            $re = '/\b0?' . $h . '\s*(?:h|:|uur|u\b)/';
+            $out["heure:$h"] = ['dit' => $h . ' h' . ($mm !== '' && $mm !== '00' ? $mm : ''), 'fr' => $re, 'nl' => $re];
+        }
+    }
+    return array_values($out);
+}
+
+/** Ce qui manque d'eux dans ce que Trooper a écrit : [{dit, ou: [image | langue…]}]. L'image (titre et bandeau) dans la langue de la Page, puis chaque texte. */
+function agnNuancesManquantes(array $a, array $nuances, array $page): array
+{
+    $L = $page[0] ?? 'fr';
+    $image = agnPlat(($a['titre'] ?? '') . ' ' . ($a['bandeau'] ?? ''));
+    $out = [];
+    foreach ($nuances as $n) {
+        $ou = [];
+        if (!preg_match($n[$L === 'nl' ? 'nl' : 'fr'], $image)) { $ou[] = 'image'; }
+        foreach ((array) ($a['textes'] ?? []) as $l => $t) { if (!preg_match($n[$l === 'nl' ? 'nl' : 'fr'], agnPlat((string) $t))) { $ou[] = (string) $l; } }
+        if ($ou !== []) { $out[] = ['dit' => $n['dit'], 'ou' => $ou]; }
+    }
+    return $out;
+}
+
+/** Les écarts « mots-du-gerant » rendus à Trooper pour sa réécriture (la forme de ceux de la charte). */
+function agnEcartsMots(array $manque): array
+{
+    $noms = ['image' => 'l’image', 'fr' => 'le texte français', 'nl' => 'le texte néerlandais'];
+    return array_map(static function (array $m) use ($noms): array {
+        $ou = array_map(static fn ($o) => $noms[$o] ?? $o, $m['ou']);
+        $dernier = array_pop($ou);
+        return ['regle' => 'mots-du-gerant', 'libelle' => 'Les mots du gérant', 'constat' => 'il manque « ' . $m['dit'] . ' » dans ' . ($ou !== [] ? implode(', ', $ou) . ' et ' : '') . $dernier,
+            'correction' => 'garder « ' . $m['dit'] . ' » tel quel, dans le titre ou le bandeau de l’image et dans chaque texte, sans en changer le sens'];
+    }, array_slice($manque, 0, 8));
+}
+
 /** Une demande au Marketing, de serveur à serveur : [code, corps, parti] (agpAppel, src/assistant_posts.php). */
 function agnMarketing(): callable
 {
@@ -210,11 +324,12 @@ function agnVerdict(array $v): array
  * La charte du réseau, avec une réécriture au plus : [verdict final, verdict du premier jet ou null, annonce (réécrite ou
  * non), raison d'une réécriture manquée ('' sinon), budget de Troop de la réécriture ou null].
  */
-function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appel, callable $charte, array $page = []): array
+function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appel, callable $charte, array $page = [], array $enPlus = []): array
 {
     $v1 = agnVerdict($charte(agnCharteTexte($a, $page), $nom, $sid));
     if ($v1['statut'] !== 'a_corriger') { return [$v1, null, $a, '', null]; }
-    try { [$code, $j] = $appel($corps + ['corriger' => ['textes' => $a['textes'], 'ecarts' => $v1['ecarts']]], AGN_DELAI); }
+    // Les mots du gérant qui manquent encore repartent avec les écarts de la charte : la réécriture ne les perd pas.
+    try { [$code, $j] = $appel($corps + ['corriger' => ['textes' => $a['textes'], 'ecarts' => array_merge($v1['ecarts'], $enPlus)]], AGN_DELAI); }
     catch (Throwable $e) { [$code, $j] = [0, null]; }
     $b = (int) $code === 200 ? agnTroopVue($j, $corps['langues']) : null;
     if ($b === null || !$b['complet']) {
@@ -263,6 +378,13 @@ function agnPasProgrammable(array $a): string
     if ($st === 'bloque') { return 'Hors de la charte du réseau sur un point bloquant : ce post ne part pas.'; }
     if ($st === 'a_corriger') { return 'Encore hors de la charte du réseau après réécriture : ce post ne part pas. Dites-le autrement.'; }
     if ($st !== 'conforme') { return 'La charte du réseau n’a pas relu ce texte.'; }
+    $manque = array_values(array_filter((array) ($a['nuances'] ?? []), 'is_string'));
+    if ($manque !== []) {
+        $dits = array_map(static fn ($d) => '« ' . $d . ' »', $manque);
+        $der = array_pop($dits);
+        return 'Votre message dit ' . ($dits !== [] ? implode(', ', $dits) . ' et ' : '') . $der . ' : Trooper ne l’a pas gardé dans l’image ou le texte, même après réécriture, '
+            . 'ce post ne part pas. Redemandez-le en reprenant ces mots.';
+    }
     if (($a['produit'] ?? '') === '') { return 'Le post d’un message montre un produit : sans produit, il n’y a pas de visuel, donc pas de post.'; }
     if (($a['image'] ?? '') === '') { return $a['apercuErreur'] ?? 'Le visuel n’a pas pu être dessiné.'; }
     return '';
@@ -291,7 +413,7 @@ function agnEcran(array $a, int $qid, ?array $prog = null): array
         'page' => $a['page'] ?? ['fr'], 'complet' => !empty($a['complet']), 'choix' => $a['choix'] ?? [], 'image' => $a['image'] ?? '',
         'jour' => $a['jour'] ?? '', 'canaux' => $a['canaux'] ?? ['fb' => false, 'ig' => false], 'charte' => $a['charte'] ?? null,
         'reecriture' => $a['reecriture'] ?? '', 'programmable' => $raison === '', 'raison' => $raison, 'programme' => $prog, 'cadre' => $a['cadre'] ?? [],
-        'images' => agnImages($a['images'] ?? null)];
+        'images' => agnImages($a['images'] ?? null), 'manque' => array_values(array_filter((array) ($a['nuances'] ?? []), 'is_string'))];
 }
 
 /**
@@ -336,7 +458,7 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
     $pris = Db::exec('UPDATE panel_aia_question SET annonce_res = NOW() WHERE id = ? AND shop_id = ? AND (annonce_res IS NULL OR annonce_res < NOW() - INTERVAL ' . AGN_RESERVE . ' SECOND)', [$qid, $sid]);
     if ($pris !== 1) { http_response_code(409); return ['error' => 'Le community manager écrit déjà ce message : il arrive.', 'enCours' => true]; }
     $liberer = static fn () => Db::exec('UPDATE panel_aia_question SET annonce_res = NULL WHERE id = ? AND shop_id = ?', [$qid, $sid]);
-    @set_time_limit(AGN_DELAI * 2 + 90);
+    @set_time_limit(AGN_DELAI * 3 + 90);   // trois appels à Troop au plus : le premier jet, les mots du gérant, la charte
 
     try {
         // 1. Le cadre, au Marketing.
@@ -371,14 +493,25 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
             'charte' => null, 'reecriture' => '', 'image' => '', 'jour' => '', 'apercuErreur' => '', 'cadre' => agnCadreCampagnes($cadre['campagnes'])];
 
         if ($a['complet']) {
-            // 3. La charte du réseau, une réécriture au plus.
-            [$v, $v1, $a2, $raison, $b2] = agnCharte($a, $corps, $sid, $bq['nom'], $appel, $charte, $page);
-            if ($v1 !== null) { $etat = array_merge($etat, array_intersect_key($a2, array_flip(['titre', 'bandeau', 'textes', 'produit', 'promotion']))); $budget = $b2 ?? $budget; }
+            // 3. Les mots du gérant (l'action, le jour, la date, l'heure) : ce qui manque fait réécrire Trooper une fois.
+            $ecrits = array_flip(['titre', 'bandeau', 'textes', 'produit', 'promotion']);
+            $nuances = agnNuances($message . "\n" . (string) ($q['question'] ?? ''));
+            if ($nuances !== [] && ($manque = agnNuancesManquantes($a, $nuances, $page)) !== []) {
+                try { [$code, $j] = $appel($corps + ['corriger' => ['textes' => $a['textes'], 'ecarts' => agnEcartsMots($manque)]], AGN_DELAI); }
+                catch (Throwable $e) { [$code, $j] = [0, null]; }
+                $b = (int) $code === 200 ? agnTroopVue($j, $langues) : null;
+                if ($b !== null && $b['complet']) { $a = $b; $etat = array_merge($etat, array_intersect_key($b, $ecrits)); $budget = $j['budget'] ?? $budget; }
+            }
+            // 4. La charte du réseau, une réécriture au plus.
+            $enPlus = $nuances !== [] ? agnEcartsMots(agnNuancesManquantes($a, $nuances, $page)) : [];
+            [$v, $v1, $a2, $raison, $b2] = agnCharte($a, $corps, $sid, $bq['nom'], $appel, $charte, $page, $enPlus);
+            if ($v1 !== null) { $etat = array_merge($etat, array_intersect_key($a2, $ecrits)); $budget = $b2 ?? $budget; }
+            $etat['nuances'] = array_column(agnNuancesManquantes($etat, $nuances, $page), 'dit');
             $etat['reecriture'] = $raison;
             $etat['charte'] = ['statut' => $v['statut'], 'score' => $v['score'], 'message' => $v['message'], 'version' => $v['version'],
                 'premier' => $v1 !== null ? $v1['statut'] : $v['statut'], 'reecrit' => $v1 !== null, 'lignes' => agnCharteLignes($v, $v1),
                 'regles' => function_exists('bgRegles') ? count(bgRegles()) : 0];
-            // 4. L'aperçu du visuel, par le Marketing.
+            // 5. L'aperçu du visuel, par le Marketing.
             if ($etat['produit'] !== '') {
                 // La phrase et le bandeau GARDÉS (écrits par Trooper, relus par la charte) : le Marketing les dessine dans les trois mises en page.
                 [$code, $j, $parti] = $marketing('POST', '/integration/franchise/annonces', ['shop' => (string) $sid, 'etape' => 'apercu', 'produit' => $etat['produit'],

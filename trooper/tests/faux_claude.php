@@ -157,7 +157,7 @@ if (str_contains($sys, "l'écrivain du MESSAGE DU MAGASIN")) {
             : ['dit' => 'Les dégustations en magasin', 'statut' => 'magasin', 'source' => 'dit par le magasin : « ' . $choisi . ' »']];
     $fr = 'La galette des rois arrive ! Précommandez votre Galette Frangipane avant le 20 décembre : 19,90 € au lieu de 24,90 €. Envie de goûter ? Passez nous voir, dégustation chez nous ' . mb_strtolower((string) $choisi) . '. 👑';
     if (str_contains($tous, 'MARQUEUR_PRIX') && !str_contains($der, 'Le serveur refuse')) $fr = 'Galette à −30 % chez nous ! 👑';
-    if (str_contains($tous, 'La charte du réseau a relu')) $fr = 'RÉÉCRIT ' . $fr;
+    if (str_contains($tous, 'La charte du réseau a relu') || str_contains($tous, 'Des mots du gérant manquent')) $fr = 'RÉÉCRIT ' . $fr;
     $textes = $choisi === null ? [] : ['fr' => $fr] + ($nl ? ['nl' => 'De driekoningentaart komt eraan! Bestel uw Frangipane vóór 20 december: € 19,90 in plaats van € 24,90. Proeven? Kom gerust langs. 👑'] : []);
     $outil('rendre_annonce', ['phrase' => $choisi === null ? 'La précommande, c\'est bon. Pour les dégustations, j\'écris lequel ?' : 'Voilà ton post.',
         'affirmations' => $aff, 'titre' => 'La galette des rois arrive', 'bandeau' => $choisi === null ? '' : 'Précommande jusqu\'au 20/12',
