@@ -55,3 +55,4 @@
 2026-12-16T22:50:52Z Page d'impression : un livret qui n'est pas un multiple de 4 pages n'est plus complété de pages blanches, la page le dit (Sam, « Coder A avec les recos », 16/12/2026)
 2026-12-16T23:03:34Z Social : l'annonce d'un magasin dessine sa phrase dans trois mises en page (apercu → images, programmer → mise, bandeau), relues (60 / 40 caractères, ni prix ni lien) (Sam, « Mettre en ligne », 16/12/2026)
 2026-12-16T23:14:28Z Campagnes : relier les promotions de TF Buddy (étape Offre, migration 066), lues en parallèle sans cache ; le Social, le dashboard et Trooper les citent avec leurs conditions (Sam, « Coder la maquette », « Mettre en ligne », 16/12/2026)
+2026-12-17T07:39:10Z Social : « Le mot du boulanger » écrit le bandeau (la date du message) sous la phrase de l'annonce d'un magasin (Sam, « garder la date ou le jour », puis « Mettre en ligne », 17/12/2026)
