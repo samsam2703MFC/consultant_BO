@@ -57,13 +57,17 @@ jobs:
           npx playwright install --with-deps chromium > /dev/null
           cp "$GITHUB_WORKSPACE/marketing/app/ci/catalogue-pdf.mjs" /tmp/playwright/
           node /tmp/playwright/catalogue-pdf.mjs "http://$SSH_HOST/marketing" /tmp/liens.tsv /tmp/pdf | tee -a /tmp/rapport.txt
+          # Le document composé de chaque version (ce que la page d'impression lit), pour essayer la page au banc.
+          grep '^LIEN' /tmp/liens.tsv | while IFS=$'\t' read -r _ id lang jeton nom; do
+            curl -s "http://$SSH_HOST/marketing/api/v1/public/marketing/catalogue-prints/$jeton" > "/tmp/pdf/document-$id-$lang.json" || true
+          done
       - name: Pousser les PDF sur la branche
         if: always()
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           mkdir -p sorties-catalogues
-          cp /tmp/pdf/*.pdf sorties-catalogues/ 2>/dev/null || true
+          cp /tmp/pdf/*.pdf /tmp/pdf/*.json sorties-catalogues/ 2>/dev/null || true
           cp /tmp/rapport.txt sorties-catalogues/rapport.txt
           git add sorties-catalogues
           git diff --cached --quiet && exit 0
