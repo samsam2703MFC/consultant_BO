@@ -123,9 +123,14 @@ function marketing(array &$recu, array $cadre = CADRE, ?array $prog = null, bool
 /** Une fausse charte : un superlatif est à corriger, un concurrent bloque ; le reste est conforme. `$moteur` : sans IA, « regles ». */
 function charte(array &$lus, string $moteur = 'claude'): callable
 {
-    return static function (string $texte, string $nom, int $sid) use (&$lus, $moteur): array {
+    return static function (string $texte, string $nom, int $sid, array $fiche = []) use (&$lus, $moteur): array {
         $lus[] = $texte;
+        $GLOBALS['FICHES'][] = $fiche;
         $e = [];
+        // La règle « Heures, adresse et dates exactes » : une adresse citée qui n'est pas celle de la fiche reçue (ou sans fiche) est à corriger.
+        if (preg_match('/Basiliekstraat \d+/u', $texte, $m) && !str_contains((string) ($fiche['adresse'] ?? ''), $m[0])) {
+            $e[] = ['regle' => 'forme-heures', 'libelle' => 'Heures, adresse et dates exactes', 'famille' => 'forme', 'gravite' => 'majeur', 'constat' => 'L’adresse ne peut pas être vérifiée avec la fiche de la boutique.', 'correction' => '', 'statut' => 'ouvert', 'moteur' => 'claude'];
+        }
         if (str_contains($texte, 'meilleure') || str_contains($texte, 'De beste')) { $e[] = ['regle' => 'superlatif', 'libelle' => 'Pas de superlatif', 'famille' => 'ton', 'gravite' => 'majeur', 'constat' => '« la meilleure galette »', 'correction' => '« notre galette »', 'statut' => 'ouvert', 'moteur' => 'claude']; }
         if (str_contains($texte, 'Delhaize')) { $e[] = ['regle' => 'concurrent', 'libelle' => 'Pas de concurrent', 'famille' => 'message', 'gravite' => 'bloquant', 'constat' => '« moins cher que le Delhaize »', 'correction' => '', 'statut' => 'ouvert', 'moteur' => 'claude']; }
         $st = $e === [] ? 'conforme' : (array_filter($e, static fn ($x) => $x['gravite'] === 'bloquant') ? 'bloque' : 'a_corriger');
@@ -579,6 +584,40 @@ foreach ([[[402, ['erreur' => 'épuisé']], 402], [[0, null], 503], [[200, ['ver
     wr_assistant_annonce_texte(troop([$rep], $tr), marketing($mk), charte($lus));
     verifie('Troop rend ' . $rep[0] . ' : ' . $st . ', rien n’est gardé, la réservation est rendue', http_response_code() === $st && !isset(agnVue(Db::$q[51]['annonce'])['libre']) && Db::$q[51]['annonce_res'] === null);
 }
+
+echo "La fiche du magasin, relue par la charte\n";
+// Corbais, 17/12/2026 : Trooper écrivait l'adresse et les heures de la fiche, la charte ne l'avait pas et les disait invérifiables.
+question(60, 2, 'Les bûches sont là');
+$tr = []; $mk = []; $lus = []; $GLOBALS['FICHES'] = [];
+$BODY = ['shop' => 2, 'question' => 60];
+http_response_code(200);
+$r = wr_assistant_annonce(troop([[200, ecrit('Nos bûches, chez nous, Basiliekstraat 1.', 'Onze kerststronken, bij ons, Basiliekstraat 1.')]], $tr), marketing($mk), charte($lus));
+verifie('la charte reçoit la fiche du magasin du cadre', ($GLOBALS['FICHES'][0] ?? null) === CADRE['magasin'], json_encode($GLOBALS['FICHES'], JSON_UNESCAPED_UNICODE));
+verifie('… l’adresse de la fiche est conforme du premier coup, sans réécriture', ($r['annonce']['charte']['statut'] ?? '') === 'conforme' && count($lus) === 1 && count($tr) === 1
+    && ($r['annonce']['programmable'] ?? false) === true, json_encode($r['annonce']['charte'] ?? null, JSON_UNESCAPED_UNICODE));
+verifie('la fiche est gardée avec l’annonce', (agnVue(Db::$q[60]['annonce'])['magasin'] ?? null) === CADRE['magasin']);
+
+question(61, 2, 'Les bûches sont là');
+$tr = []; $mk = []; $lus = []; $GLOBALS['FICHES'] = [];
+$BODY = ['shop' => 2, 'question' => 61];
+$autre = ['magasin' => ['nom' => 'Atelier by - Halle', 'adresse' => 'Grote Markt 2, 1500 Halle', 'heures' => '7 h – 18 h']] + CADRE;
+$faux = ecrit('Nos bûches, chez nous, Basiliekstraat 1.', 'Onze kerststronken, bij ons, Basiliekstraat 1.');
+$r = wr_assistant_annonce(troop([[200, $faux], [200, $faux]], $tr), marketing($mk, $autre), charte($lus));
+verifie('une adresse qui n’est pas celle de la fiche reste hors charte : la règle compare toujours', ($r['annonce']['charte']['statut'] ?? '') === 'a_corriger'
+    && count($lus) === 2 && ($GLOBALS['FICHES'][1] ?? null) === $autre['magasin'] && ($r['annonce']['programmable'] ?? true) === false, json_encode($r['annonce']['charte'] ?? null, JSON_UNESCAPED_UNICODE));
+
+// Mon texte : la fiche lue au cadre ; choisir une autre version : la fiche gardée.
+$tr = []; $mk = []; $lus = []; $GLOBALS['FICHES'] = [];
+$BODY = ['shop' => 2, 'question' => 60, 'texte' => 'Nos bûches en dégustation le vendredi, Basiliekstraat 1'];
+http_response_code(200);
+$r = wr_assistant_annonce_texte(troop([[200, versions(['corrige' => ['Dégustation de nos bûches le vendredi, Basiliekstraat 1.', 'Proeverij van onze kerststronken op vrijdag, Basiliekstraat 1.']])]], $tr), marketing($mk), charte($lus));
+verifie('Mon texte : la charte reçoit la fiche, l’adresse juste passe', ($GLOBALS['FICHES'][0] ?? null) === CADRE['magasin']
+    && ($r['annonce']['libre']['charte']['statut'] ?? '') === 'conforme', json_encode([$GLOBALS['FICHES'], $r['annonce']['libre']['charte'] ?? null], JSON_UNESCAPED_UNICODE));
+$GLOBALS['FICHES'] = [];
+$BODY = ['shop' => 2, 'question' => 60, 'version' => 1];
+http_response_code(200);
+$r = wr_assistant_annonce_texte_choisir(charte($lus));
+verifie('choisir une version : la charte reçoit la fiche gardée', http_response_code() === 200 && ($GLOBALS['FICHES'][0] ?? null) === CADRE['magasin'], json_encode($GLOBALS['FICHES'], JSON_UNESCAPED_UNICODE));
 
 echo "\n$ok ok, $ko échec(s)\n";
 exit($ko > 0 ? 1 : 0);

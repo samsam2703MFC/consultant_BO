@@ -185,6 +185,16 @@ verifie('v1 : les règles nouvelles s’ajoutent', in_array('voix-vous', array_c
 verifie('v1 : sur une base déjà passée, rien ne bouge', ($p2 = bgChartePlan(array_map(static fn ($r) => ['code' => $r[0], 'famille' => $r[1],
     'libelle' => $r[2], 'description' => $r[3], 'gravite' => $r[4], 'actif' => 1, 'rang' => 0], bgCharte())))['ajout'] === [] && $p2['eteindre'] === []);
 
+// La fiche du magasin donnée à la charte (17/12/2026, Corbais : une adresse juste était « invérifiable »).
+require_once __DIR__ . '/../src/anthropic.php';
+$fiche = bgFicheTexte(['nom' => 'Atelier by - Corbais', 'adresse' => "Grand Route 20,\n 1435 Corbais", 'heures' => '6h00 – 18h30', 'iban' => 'BE00']);
+verifie('la fiche en lignes : nom, adresse, heures, rien d’autre', $fiche === "Nom : Atelier by - Corbais\nAdresse : Grand Route 20, 1435 Corbais\nHeures d’ouverture : 6h00 – 18h30", $fiche);
+verifie('une fiche vide ne dit rien', bgFicheTexte([]) === '' && bgFicheTexte(['adresse' => ['x'], 'heures' => '  ']) === '');
+$m = Anthropic::verdictTexte('Grand Route 20, 1435 Corbais, de 6h00 à 18h30.', 'Atelier by - Corbais', $fiche);
+verifie('le modèle reçoit la fiche avant le texte du post', str_contains($m, "Fiche de la boutique") && strpos($m, 'Adresse : Grand Route 20') < strpos($m, 'Texte du post'), $m);
+verifie('sans fiche, le message d’avant', Anthropic::verdictTexte('Bonjour', 'Halle') === "Boutique : Halle\nTexte du post :\nBonjour");
+verifie('la règle compare à la fiche de la boutique', str_contains(array_column($regles, 'description', 'code')['forme-heures'] ?? '', 'fiche de la boutique'));
+
 // --- 7. le calendrier du cron ---------------------------------------------------------------
 echo "Calendrier du cron\n";
 $tz = new DateTimeZone('Europe/Brussels');

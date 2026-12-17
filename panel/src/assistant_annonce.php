@@ -311,7 +311,8 @@ function agnLibreChoisi(array $a): ?array
 /** Le verdict de la charte sur une version du gérant : relu une fois, sans réécriture (c'est son texte). */
 function agnLibreCharte(array $a, array $version, int $sid, string $nom, callable $charte): array
 {
-    $v = agnVerdict($charte(agnCharteTexte(['titre' => $a['titre'] ?? '', 'bandeau' => $a['bandeau'] ?? '', 'textes' => $version['textes']], $a['page'] ?? []), $nom, $sid));
+    $v = agnVerdict($charte(agnCharteTexte(['titre' => $a['titre'] ?? '', 'bandeau' => $a['bandeau'] ?? '', 'textes' => $version['textes']], $a['page'] ?? []), $nom, $sid,
+        is_array($a['magasin'] ?? null) ? $a['magasin'] : []));
     return ['statut' => $v['statut'], 'score' => $v['score'], 'message' => $v['message'], 'version' => $v['version'], 'premier' => $v['statut'], 'reecrit' => false,
         'lignes' => agnCharteLignes($v, null), 'regles' => function_exists('bgRegles') ? count(bgRegles()) : 0];
 }
@@ -410,9 +411,10 @@ function agnCharteTexte(array $a, array $page = []): string
  */
 function agnCharteDefaut(): callable
 {
-    return static function (string $texte, string $boutique, int $sid): array {
+    // `$fiche` : la fiche du magasin du cadre (nom, adresse, heures), à laquelle la charte compare les heures et l'adresse du post.
+    return static function (string $texte, string $boutique, int $sid, array $fiche = []): array {
         if (!function_exists('bgControler')) { return ['statut' => 'conforme', 'score' => 0, 'ecarts' => [], 'message' => '', 'charteVersion' => '', 'moteur' => 'aucun', 'modele' => null, 'erreur' => 'Brand Guard absent']; }
-        $v = bgControler($texte, [], $boutique, [], false);
+        $v = bgControler($texte, [], $boutique, [], false, $fiche);
         if (($v['moteur'] ?? '') === 'claude' && function_exists('bgEnregistrer')) {
             try { bgEnregistrer($v, ['shopId' => $sid, 'boutique' => $boutique, 'source' => 'avant', 'texte' => $texte]); }
             catch (Throwable $e) { error_log('assistant_annonce : verdict non gardé — ' . $e->getMessage()); }
@@ -443,7 +445,8 @@ function agnVerdict(array $v): array
  */
 function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appel, callable $charte, array $page = [], array $enPlus = []): array
 {
-    $v1 = agnVerdict($charte(agnCharteTexte($a, $page), $nom, $sid));
+    $fiche = is_array($corps['faits']['magasin'] ?? null) ? $corps['faits']['magasin'] : [];
+    $v1 = agnVerdict($charte(agnCharteTexte($a, $page), $nom, $sid, $fiche));
     if ($v1['statut'] !== 'a_corriger') { return [$v1, null, $a, '', null]; }
     // Les mots du gérant qui manquent encore repartent avec les écarts de la charte : la réécriture ne les perd pas.
     try { [$code, $j] = $appel($corps + ['corriger' => ['textes' => $a['textes'], 'ecarts' => array_merge($v1['ecarts'], $enPlus)]], AGN_DELAI); }
@@ -453,7 +456,7 @@ function agnCharte(array $a, array $corps, int $sid, string $nom, callable $appe
         $raison = (int) $code === 402 ? 'Le budget IA du mois est épuisé : le texte n’a pas pu être réécrit.' : 'Le texte n’a pas pu être réécrit pour la charte.';
         return [$v1, null, $a, $raison, null];
     }
-    $v2 = agnVerdict($charte(agnCharteTexte($b, $page), $nom, $sid));
+    $v2 = agnVerdict($charte(agnCharteTexte($b, $page), $nom, $sid, $fiche));
     return [$v2, $v1, $b, '', is_array($j) ? ($j['budget'] ?? null) : null];
 }
 
@@ -610,7 +613,8 @@ function wr_assistant_annonce(?callable $appel = null, ?callable $marketing = nu
             return ['error' => $msg !== '' && (int) $code === 502 ? $msg : 'Le message n’a pas pu être écrit. Réessayez.'];
         }
         $budget = $j['budget'] ?? null;
-        $etat = $a + ['message' => $message, 'langues' => $langues, 'page' => $page, 'choix' => $choix, 'canaux' => $cadre['canaux'],
+        // La fiche du magasin est gardée : la charte y compare les heures et l'adresse, aussi pour le texte du gérant.
+        $etat = $a + ['message' => $message, 'langues' => $langues, 'page' => $page, 'choix' => $choix, 'canaux' => $cadre['canaux'], 'magasin' => $cadre['magasin'],
             'charte' => null, 'reecriture' => '', 'image' => '', 'jour' => '', 'apercuErreur' => '', 'cadre' => agnCadreCampagnes($cadre['campagnes'])];
 
         if ($a['complet']) {
@@ -787,6 +791,7 @@ function wr_assistant_annonce_texte(?callable $appel = null, ?callable $marketin
             foreach (array_intersect_key($x['textes'], array_flip($page)) as $t) { if (($refus = agnLibreRefus($t, $permis)) !== '') { break; } }
             $v['versions'][$k]['refus'] = $refus;
         }
+        $a['magasin'] = $cadre['magasin'];
         $a['libre'] = ['saisi' => $texte, 'corrections' => $v['corrections'], 'versions' => $v['versions'], 'choisi' => null, 'chartes' => []];
         // La première version qui se choisit passe la charte tout de suite : « Votre texte, corrigé » d'ordinaire.
         foreach ($v['versions'] as $k => $x) {

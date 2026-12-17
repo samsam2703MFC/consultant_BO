@@ -444,6 +444,17 @@ function bgEcartsMecaniques(string $texte, array $medias, ?string $boutique): ar
     return $out;
 }
 
+/** La fiche de la boutique, en lignes pour la charte ; '' si elle ne dit rien. */
+function bgFicheTexte(array $fiche): string
+{
+    $L = [];
+    foreach (['nom' => 'Nom', 'adresse' => 'Adresse', 'heures' => 'Heures d’ouverture'] as $k => $nom) {
+        $v = trim(preg_replace('/\s+/u', ' ', (string) (is_scalar($fiche[$k] ?? null) ? $fiche[$k] : '')) ?? '');
+        if ($v !== '') { $L[] = $nom . ' : ' . mb_substr($v, 0, 300); }
+    }
+    return implode("\n", $L);
+}
+
 /**
  * Le contrôle d'un post : les règles mécaniques, puis Claude sur la charte
  * (texte + jusqu'à dix images), puis la décision appliquée ici.
@@ -453,8 +464,10 @@ function bgEcartsMecaniques(string $texte, array $medias, ?string $boutique): ar
  *   Pour un texte écrit par le community manager (16/12/2026) : ses faits sont vérifiés
  *   au serveur avant, et les règles mécaniques (marque obligatoire, conditions de
  *   promotion en mots-clés) le bloqueraient pour ce qu'elles ne savent pas lire.
+ * @param array $fiche  la fiche de la boutique ['nom'=>…, 'adresse'=>…, 'heures'=>…], lue à la source : la règle
+ *   « Heures, adresse et dates exactes » s'y compare (17/12/2026). Vide : la charte n'a que le nom de la boutique.
  */
-function bgControler(string $texte, array $images, ?string $boutique, array $medias = [], bool $mecanique = true): array
+function bgControler(string $texte, array $images, ?string $boutique, array $medias = [], bool $mecanique = true, array $fiche = []): array
 {
     $regles = bgRegles();
     $version = bgCharteVersion($regles);
@@ -462,7 +475,7 @@ function bgControler(string $texte, array $images, ?string $boutique, array $med
     $moteur = 'regles'; $modele = null; $message = null; $score = null; $erreur = null;
 
     if (class_exists('Anthropic') && Anthropic::configured() && $regles !== []) {
-        $v = Anthropic::verdict(bgSystem($regles), $texte, array_slice($images, 0, 10), (string) $boutique);
+        $v = Anthropic::verdict(bgSystem($regles), $texte, array_slice($images, 0, 10), (string) $boutique, bgFicheTexte($fiche));
         if (($v['erreur'] ?? null) !== null) {
             $erreur = (string) $v['erreur'];
         } else {

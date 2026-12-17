@@ -1236,6 +1236,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       programmation envoie ses textes, `texte` (la clé) gardé dans `annonce_prog`. « Programmer » est éteint sur « Mon texte » sans
       version choisie. Gestes au banc : `node docs/maquettes/cm-message-texte-libre/capturer-code.cjs <rendus>`, captures
       `code-1..4-*.png`. Pas encore vu en ligne.
+    - **La charte relit avec la fiche du magasin** (17/12/2026, Corbais, Sam : « pourquoi c'est hors charte ? ») : la règle
+      `forme-heures` (« Heures, adresse et dates exactes ») compare à la fiche de la boutique, que la charte n'avait pas ; une
+      adresse et des heures justes, tirées de `cadre.magasin`, étaient « invérifiables », et la réécriture les gardait : « encore
+      hors charte ». La fiche du cadre (nom, adresse, heures) part désormais avec chaque relecture : `$charte(texte, nom, sid,
+      fiche)` → `bgControler(…, false, $fiche)` → `Anthropic::verdict(…, bgFicheTexte($fiche))`, dite au modèle avant le texte
+      (`Anthropic::verdictTexte`). Elle est gardée avec l'annonce (`annonce.magasin`) pour « Mon texte » et le choix d'une
+      version ; une annonce gardée avant n'en a pas (rien ne change pour elle : il faut relancer le message). Brand Guard
+      ailleurs : sans fiche, le message d'avant.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
