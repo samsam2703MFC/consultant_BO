@@ -1,0 +1,96 @@
+/*
+ * Le rail commun des portails (17/12/2026) — dessin de docs/maquettes/rail-unifie/apres.html (son <style>, préfixes ru-
+ * renommés), design system §8 (docs/DESIGN_SYSTEM.md). 246 px partout ; Gotham 400, le 700 pour l'entrée active seule ;
+ * compteur = chiffre de 11 px bordeaux, jamais de pastille ; aucune bande de couleur sur un bord ; boutons en rectangles
+ * à coins arrondis. Le haut (logo, portails, recherche, action) et le pied (compte) restent en place ; seuls les groupes
+ * défilent. Sous 1024 px, le rail devient un tiroir (bouton « Menu », voile) : rail.js l'ouvre et le ferme.
+ *
+ * Les règles du rail sont reprises ici sous .rail, avec repli des variables : une page sans global.css (le Commercial,
+ * le back office de Troop) dessine le même rail.
+ *
+ * TROIS COPIES IDENTIQUES : shared/public/assets/css/rail.css, formation/public/formation/rail.css,
+ * trooper/public/trooper/admin/rail.css — shared/bin/tests_portails.php le vérifie. Le Marketing et le CRM en ont une
+ * copie à côté de Rail.tsx.
+ */
+
+/* --- Le cadre : haut et pied fixes, les groupes défilent ------------------------------------------------------- */
+.sidebar.rail { position: sticky; top: 0; height: 100vh; width: 246px; flex: 0 0 246px; box-sizing: border-box;
+  display: flex; flex-direction: column; margin: 0; padding: 0 0 24px; background: #fff; border-right: 1px solid var(--line, #e6e0d8);
+  overflow: hidden; font: 400 13px/normal var(--font-ui, 'Gotham', system-ui, sans-serif); color: var(--ink, #1c1a17);
+  text-align: left; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.rail *, .rail *::before, .rail *::after { box-sizing: border-box; }
+.rail__haut, .rail__bas { flex: 0 0 auto; }
+.rail__haut { padding-bottom: 6px; }
+.rail .rail__groupes { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 12px 14px; scrollbar-width: thin; }
+.rail .rail__groupes .sidebar__group:first-child { margin-top: 8px; }
+.rail__bas { border-top: 1px solid var(--line, #e6e0d8); padding: 10px 0 12px; }
+
+/* --- Le haut ------------------------------------------------------------------------------------------------ */
+.rail .sidebar__head { padding: 20px 16px 8px; }
+.rail .sidebar__logo { height: 26px; width: auto; display: block; }
+.rail .sidebar__search { padding: 8px 12px 0; position: relative; }
+.rail .sidebar__search input { width: 100%; height: 36px; margin: 0; padding: 0 12px; border: 1px solid var(--line, #e6e0d8);
+  border-radius: 8px; background: #fff; color: var(--ink, #1c1a17); font: 13px var(--font-ui, 'Gotham', system-ui, sans-serif); }
+.rail__kbd { position: absolute; right: 22px; top: 50%; margin-top: 4px; transform: translateY(-50%); font: inherit; font-size: 10.5px;
+  color: var(--faint, #B8B2A8); border: 1px solid var(--line, #e6e0d8); border-radius: 5px; padding: 1px 5px; background: #fff;
+  pointer-events: none; }
+.rail .sidebar__action { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 24px);
+  margin: 10px 12px 8px; padding: 9px 12px; border: 0; border-radius: 8px; background: var(--accent, #8D1D2C); color: #fff;
+  font: 400 13px/normal var(--font-ui, 'Gotham', system-ui, sans-serif); text-decoration: none; cursor: pointer; }
+.rail .sidebar__action:hover, .rail .sidebar__action.is-active { background: var(--accent-hover, #6f1622); color: #fff; }
+
+/* --- Les groupes et les entrées ------------------------------------------------------------------------------ */
+.rail .sidebar__group { margin-top: 18px; }
+.rail .sidebar__group-label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint, #B8B2A8);
+  font-weight: 400; padding: 0 10px 8px; }
+.rail .sidebar__item { display: flex; align-items: center; gap: 9px; width: 100%; margin: 0; padding: 9px 10px; border: 0;
+  border-radius: 9px; background: transparent; font: 400 13px/normal var(--font-ui, 'Gotham', system-ui, sans-serif);
+  color: var(--muted-2, #5c5852); text-align: left; text-decoration: none; cursor: pointer; transition: background-color 0.15s; }
+.rail .sidebar__item:hover { background: var(--paper, #faf7f2); }
+.rail .sidebar__item.is-active { background: var(--accent-soft-2, rgba(141, 29, 44, 0.08)); color: var(--accent, #8D1D2C);
+  font-weight: 700; }  /* le seul gras du rail */
+.rail .sidebar__item-label { flex: 1; min-width: 0; }
+.rail .sidebar__count { margin-left: auto; font-size: 11px; color: var(--accent, #8D1D2C); font-weight: 400; }
+.rail .ico { width: 16px; height: 16px; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round; }
+.rail__ext { width: 12px; height: 12px; flex: 0 0 12px; fill: none; stroke: var(--faint, #B8B2A8); stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; }
+.rail .sidebar__item:focus-visible, .rail .sidebar__action:focus-visible, .rail .rail__quitter:focus-visible,
+.rail .rail__compte__txt:focus-visible, .rail-menu:focus-visible { outline: 2px solid var(--accent, #8D1D2C); outline-offset: 2px; }
+
+/* --- Le pied : le compte, « Se déconnecter », la version ----------------------------------------------------- */
+.rail__compte { display: flex; align-items: center; gap: 10px; margin: 0 12px; padding: 8px 8px 8px 10px; border-radius: 9px; }
+.rail__compte:hover { background: var(--paper, #faf7f2); }
+.rail .rail__compte__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0;
+  background: transparent; font: inherit; line-height: 1.3; text-align: left; color: inherit; }
+.rail button.rail__compte__txt { cursor: pointer; }
+.rail__compte__nom { font-size: 13px; color: var(--ink, #1c1a17); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail__compte__role { font-size: 11.5px; color: var(--muted, #7a736a); }
+.rail .rail__quitter { flex: 0 0 30px; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  margin: 0; padding: 0; border: 1px solid var(--line, #e6e0d8); border-radius: 8px; color: var(--muted-2, #5c5852);
+  background: #fff; cursor: pointer; }
+.rail .rail__quitter:hover { border-color: var(--muted-2, #5c5852); }
+.rail .rail__quitter svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round;
+  stroke-linejoin: round; }
+.rail__version { display: block; margin: 4px 22px 0; font-size: 10.5px; color: var(--faint, #B8B2A8);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- Le tiroir (sous 1024 px) : le bouton Menu, le voile ----------------------------------------------------- */
+.rail-menu { display: none; flex: 0 0 auto; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0;
+  padding: 0; border: 1px solid var(--line, #e6e0d8); border-radius: 8px; background: #fff; color: var(--muted-2, #5c5852);
+  cursor: pointer; }
+.rail-menu:hover { border-color: var(--muted-2, #5c5852); }
+.rail-menu svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.rail-voile { display: none; }
+
+@media (max-width: 1023px) {
+  .rail-menu { display: inline-flex; }
+  .sidebar.rail { position: fixed; top: 0; left: 0; bottom: 0; height: 100%; z-index: 90; transform: translateX(-100%);
+    visibility: hidden; transition: transform 0.2s ease, visibility 0s linear 0.2s; }
+  html.rail-ouvert .sidebar.rail { transform: none; visibility: visible; transition: transform 0.2s ease;
+    box-shadow: 0 10px 28px rgba(34, 34, 34, 0.12); }
+  html.rail-ouvert .rail-voile { display: block; position: fixed; inset: 0; z-index: 89; background: rgba(28, 26, 23, 0.32); }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .sidebar.rail, html.rail-ouvert .sidebar.rail { transition: none; }
+}

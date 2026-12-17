@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * Le sélecteur des quatre portails (12/12/2026, docs/superpowers/specs/2026-12-12-selecteur-portails-design.md) :
  *   - accesPortailsDe (shared/src/acces.php) : les adresses rendues à /acces/moi pour le siège ;
- *   - le composant existe en deux copies identiques (Formation sert ses fichiers depuis son dossier).
+ *   - le composant existe en copies identiques (Formation et Troop servent leurs fichiers depuis leur dossier) ;
+ *   - le rail commun (rail.js, rail.css, 17/12/2026) aussi.
  *
  *   php shared/bin/tests_portails.php   (0 : tout passe ; 1 : la liste des échecs)
  */
@@ -52,7 +53,12 @@ foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/form
           'css' => ['shared/public/assets/css/portails.css', 'formation/public/formation/portails.css'],
           'js troop' => ['shared/public/assets/js/portails.js', 'trooper/public/trooper/admin/portails.js'],
           'css troop' => ['shared/public/assets/css/portails.css', 'trooper/public/trooper/admin/portails.css'],
-          'garde' => ['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js']] as $k => [$a, $b]) {
+          'garde' => ['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js'],
+          // Le rail commun (17/12/2026) : même composant, même dessin, dans chaque portail qui sert ses fichiers.
+          'rail js' => ['shared/public/assets/js/rail.js', 'formation/public/formation/rail.js'],
+          'rail css' => ['shared/public/assets/css/rail.css', 'formation/public/formation/rail.css'],
+          'rail js troop' => ['shared/public/assets/js/rail.js', 'trooper/public/trooper/admin/rail.js'],
+          'rail css troop' => ['shared/public/assets/css/rail.css', 'trooper/public/trooper/admin/rail.css']] as $k => [$a, $b]) {
     $fa = @file_get_contents("$racine/$a"); $fb = @file_get_contents("$racine/$b");
     verifier("copie $k présente", is_string($fa) && is_string($fb), true);
     verifier("copies $k identiques", $fa === $fb, true);
