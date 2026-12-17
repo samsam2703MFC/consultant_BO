@@ -757,3 +757,4 @@
 2026-12-17T03:58:54Z Manuels du 17/12 : dashboard (LISEZMOI : ce qui a changé les 12 et 16/12 — Briefing du lundi, plafond de remise, demandes de bureaux, fiche technique, posts du community manager, message du magasin, catalogue, export des ventes du jour) et Trooper (README : Consommation, pub en euros, message d'un magasin) (documentation seulement)
 2026-12-17T04:21:03Z SOP du dashboard magasin : article v1.19 (source, encodage refusé 401), SOP v1.12 (le Briefing du lundi : nouvelle partie 22, partie 2, une question)
 2026-12-17T04:38:39Z Manuel opératoire : thèmes 28 (Cartes de visite) et 29 (Mails et automatisations) rédigés, encodage refusé 401 (documentation seulement)
+2026-12-17T06:09:37Z Ouvertures : derniers points de la relecture (liens du suivi vers le portail Ouvertures, lien signé du CRM vers /ouvertures/, « Portail Ouvertures » à la connexion, réécritures Apache, semis des comptes, tests node en CI)
