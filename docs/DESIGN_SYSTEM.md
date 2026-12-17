@@ -636,47 +636,16 @@ rail. On ne l'écrit pas à la main : on le rend à partir d'une définition.
 
 ### 8.1 Structure et mesures
 
-`rail.css` reprend ces règles sous `.rail` et fait foi (cadre à haut et pied fixes, pied `rail__compte`).
+**`shared/public/assets/css/rail.css` fait foi** (et ses copies, §8) : le cadre à haut (`rail__haut`) et pied
+(`rail__bas`, `rail__compte`, `rail__quitter`, `rail__version`) fixes, les groupes qui défilent (`rail__groupes`), les
+entrées (`sidebar__item`, `sidebar__count`), l'action (`sidebar__action`), la recherche (`sidebar__search`,
+`rail__kbd`), le bouton Menu, le tiroir et son voile. On ne recopie pas ces règles ici : on lit `rail.css`. Les
+anciennes classes du rail (`sidebar__brand`, `sidebar__kicker`, `sidebar__account`) ne sont plus rendues.
 
-```css
-.sidebar { flex: 0 0 246px; background: #fff; border-right: 1px solid var(--line); overflow-y: auto; padding-bottom: 24px; }
-
-.sidebar__head { padding: 20px 16px 8px; }
-.sidebar__logo { height: 26px; display: block; }   /* img/logo.png (708 × 121), copié depuis marketing/public/img/ */
-.sidebar__kicker { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent);
-  font-weight: 400; margin-top: 9px; }              /* « Module Social », « Cockpit »… */
-
-.sidebar__back { padding: 6px 12px 4px; }
-.sidebar__back a { display: flex; align-items: center; gap: 9px; background: var(--paper); border-radius: 10px;
-  padding: 11px 13px; font-size: 13px; color: var(--muted-2); text-decoration: none; }   /* « Retour à l’ERP » */
-
-.sidebar__brand { margin: 10px 12px 0; padding: 8px 10px; font-size: 13px; font-weight: 400; color: var(--ink);
-  background: var(--table-head); border-radius: 9px; }   /* enseigne du périmètre : se lit, ne se choisit pas */
-
-.sidebar__groups { padding: 2px 12px 0; }
-.sidebar__group { margin-top: 18px; }
-.sidebar__group-label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint);
-  font-weight: 400; padding: 0 10px 8px; }
-
-.sidebar__action { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 12px 8px;
-  padding: 9px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 400;
-  font-size: 13px; text-decoration: none; }        /* au plus un par rail : la création principale du module */
-.sidebar__action:hover, .sidebar__action.is-active { background: #6f1622; color: #fff; }
-
-.sidebar__item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 9px;
-  font-size: 13px; font-weight: 400; color: var(--muted-2); text-decoration: none; transition: all 0.15s; }
-.sidebar__item:hover { background: var(--paper); }
-.sidebar__item.is-active { background: rgba(141, 29, 44, 0.08); color: var(--accent); font-weight: 700; }  /* le seul gras du rail */
-
-.sidebar__item:focus-visible, .sidebar__back a:focus-visible, .sidebar__action:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.sidebar__account { display: grid; gap: 4px; margin: 18px 16px 0; padding: 10px 12px; border: 1px solid var(--line);
-  border-radius: 10px; font-size: 12px; }
-.sidebar__account.is-dev { border-color: rgba(141, 29, 44, 0.45); background: rgba(141, 29, 44, 0.04); }
-.sidebar__account-who { color: var(--ink); font-weight: 400; }
-.sidebar__account.is-dev .sidebar__account-who { color: var(--accent); }
-```
+**Une exception, au Pilotage** : quand la configuration donne `meta.erpUrl`, le cockpit pose encore, sous la liste des
+portails, le lien « Retour à l’ERP » en carte (`sidebar__back` : fond `--paper`, coins de 10 px ; sa règle est restée
+dans `shared/public/assets/ds/global.css`, pas dans `rail.css`). Sans `erpUrl`, pas de lien. Aucun autre portail ne
+l'a : ne le recopie pas ailleurs.
 
 | Entrée du rail | Fond | Texte + icône | Graisse |
 |---|---|---|---|
@@ -722,8 +691,8 @@ Rendu par `Rail.html(def, actif)` (ou `<Rail def actif …>`) : ne le recopie pa
   page, avec un voile. Échap, le voile ou le choix d'une entrée le ferment ; une fenêtre élargie au-delà de 1023 px le
   ferme aussi. Ouvert, le focus va à l'entrée active ; fermé, il revient au bouton Menu. L'état est la classe
   `rail-ouvert` de `<html>` : n'en invente pas d'autre.
-- Le lien « Retour à l’ERP » du Marketing n'a pas encore de destination : ne copie pas ce manque, prends
-  l'adresse dans la configuration, ou signale qu'elle n'existe pas.
+- Le lien « Retour à l’ERP » n'existe plus qu'au Pilotage, et seulement quand `meta.erpUrl` le règle (§8.1) ; le
+  Marketing y a mis la liste des portails à la place.
 
 ### 8.4 Catalogue d'icônes (tracés `d`, à réutiliser pour les mêmes notions)
 
