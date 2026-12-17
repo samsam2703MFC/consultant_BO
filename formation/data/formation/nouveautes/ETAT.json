@@ -1,9 +1,9 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "60aebb68f1bcf8e2ce4214fbccc1d3b4d0915d37",
-  "dernierCommitLuLe": "2026-12-12T05:12:23+01:00",
-  "passeLe": "2026-12-12",
-  "prochainNumero": 29,
+  "dernierCommitLu": "f112988a067dbef808099e536832aee560f6133d",
+  "dernierCommitLuLe": "2026-12-17T05:21:21+01:00",
+  "passeLe": "2026-12-17",
+  "prochainNumero": 30,
   "themes": [
     {
       "n": 1,
@@ -587,8 +587,36 @@
         "8842f477",
         "0ba376f9 Cartes de visite, maquette 2 : mise en ligne (2026-12-10T19:36:22Z)"
       ],
-      "etat": "a_rediger",
-      "proposeLe": "2026-12-11"
+      "etat": "redige",
+      "proposeLe": "2026-12-11",
+      "fichier": "art-dash-cartes.json",
+      "redigeLe": "2026-12-17",
+      "encodage": {
+        "le": "2026-12-17",
+        "resultat": "refusé",
+        "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}",
+        "note": "les photos sont parties (photos.json), la création de la fiche est refusée : les écritures du module demandent une session de la connexion commune depuis le 12/12/2026"
+      }
+    },
+    {
+      "n": 29,
+      "theme": "Le dashboard : Paramètres › Mails et automatisations (l’export des ventes du jour, le rappel la veille du retrait, les fiches des promotions)",
+      "id": "art-dash-mails",
+      "fichier": "art-dash-mails.json",
+      "sources": [
+        "3daf561ca",
+        "2026-12-16T20:58:04Z Export des ventes du jour",
+        "2026-12-16T21:11:06Z Vidéo de l'export des ventes du jour dans la médiathèque"
+      ],
+      "etat": "redige",
+      "proposeLe": "2026-12-17",
+      "redigeLe": "2026-12-17",
+      "encodage": {
+        "le": "2026-12-17",
+        "resultat": "refusé",
+        "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}",
+        "note": "les photos sont parties (photos.json), la création de la fiche est refusée : les écritures du module demandent une session de la connexion commune depuis le 12/12/2026"
+      }
     }
   ],
   "ecartes": [
@@ -1488,6 +1516,93 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-12"
+    },
+    {
+      "sujet": "Portails du siège et connexion commune : sélecteur des portails, connexion des consultants par téléphone et SMS, matrice des accès, pages du siège fermées, ticket du Marketing, passage sur atelierby.be puis retour à l’ancienne adresse ; portail Ouvertures",
+      "sources": [
+        "2026-12-12T14:15:44Z",
+        "2026-12-12T14:42:56Z",
+        "2026-12-12T15:04:39Z",
+        "2026-12-12T15:17:46Z",
+        "2026-12-12T15:54:33Z",
+        "2026-12-12T17:08:51Z",
+        "2026-12-12T19:03:52Z",
+        "2026-12-16T21:23:59Z",
+        "2026-12-16T22:41:24Z",
+        "2026-12-16T22:56:04Z"
+      ],
+      "raison": "accès et portails du siège, encore en mouvement (aller-retour du 16/12)",
+      "le": "2026-12-17"
+    },
+    {
+      "sujet": "Trooper : jeton et routes /trooper/bureaux ; back office de Troop (Consommation, Bilan des agents)",
+      "sources": [
+        "2026-12-12T13:57:54Z",
+        "2026-12-12T18:31:15Z"
+      ],
+      "raison": "siège et changement interne",
+      "le": "2026-12-17"
+    },
+    {
+      "sujet": "Recrutement : le CRM entre dans le dépôt",
+      "sources": [
+        "2026-12-12T14:35:05Z"
+      ],
+      "raison": "changement interne",
+      "le": "2026-12-17"
+    },
+    {
+      "sujet": "Visites, lot 3 : deux tablettes sur la même visite",
+      "sources": [
+        "2026-12-12T16:57:53Z"
+      ],
+      "raison": "correctif qui ne change pas le geste",
+      "le": "2026-12-17"
+    },
+    {
+      "sujet": "Fiches produits du webshop : textes réécrits (FR / NL), noms alignés ; photo du Cannelloni",
+      "sources": [
+        "2026-12-12T12:29:46Z",
+        "2026-12-16T19:05:43Z",
+        "2026-12-16T19:08:25Z",
+        "2026-12-16T19:13:26Z",
+        "2026-12-16T19:16:46Z",
+        "2026-12-16T19:36:48Z",
+        "2026-12-16T21:30:00Z"
+      ],
+      "raison": "contenu du webshop, pas un geste",
+      "le": "2026-12-17"
+    },
+    {
+      "sujet": "Portail Commercial : espace avant « % » ; Rapports › Mois : signe des différés du CSV ; charte relue dans les langues de la Page ; promotions du Marketing lues par le compte de Social ; campagnes reliées aux promotions de TF Buddy (Marketing)",
+      "sources": [
+        "2026-12-16T19:24:57Z",
+        "2026-12-16T20:00:10Z",
+        "2026-12-16T21:38:09Z",
+        "2026-12-16T22:22:32Z",
+        "2026-12-16T23:14:28Z"
+      ],
+      "raison": "correctifs ou écrans du siège",
+      "le": "2026-12-17"
+    },
+    {
+      "sujet": "Suivi franchisé, plans 1 à 4",
+      "sources": [
+        "2026-12-16T21:25:07Z",
+        "2026-12-16T23:11:12Z"
+      ],
+      "raison": "tout éteint (sf.actif), siège",
+      "le": "2026-12-17"
+    },
+    {
+      "sujet": "Manuel opératoire thèmes 25 à 27 ; Manuels du 17/12 ; SOP du dashboard magasin (17/12)",
+      "sources": [
+        "2026-12-12T04:49:04Z",
+        "2026-12-17T03:58:54Z",
+        "2026-12-17T04:21:03Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-17"
     }
   ],
   "misesAJourSignalees": [
@@ -2200,6 +2315,81 @@
         "28fdf59d2"
       ],
       "le": "2026-12-12"
+    },
+    {
+      "code": "0.0.87",
+      "titre": "Le dashboard : Réseaux sociaux et le community manager",
+      "change": "posts sur un autre produit du webshop (« Un autre produit », nom proche, « pas de photo »), un post par promotion, bundle et menu de TF Buddy (quatre au plus), « Tout ce qui est lié › », « Le cadeau en photo » et « Pastille », posts du mois (5 questions, 12 posts au plus), « La sélection » ; le message du magasin écrit par Trooper, relu par la charte (Brand Guard), sur le visuel en trois mises en page (Vitrine, Le mot du boulanger, Le rendez-vous) ; le message de la campagne comme cadre ; la pub des posts payée à Meta (1 à 5 € par jour × 3, 5 ou 7 jours, 200 € par magasin et par mois, à part du budget IA) (12 et 16/12)",
+      "sources": [
+        "2026-12-12T12:34:18Z",
+        "2026-12-12T14:22:53Z",
+        "2026-12-12T15:17:17Z",
+        "2026-12-12T18:34:52Z",
+        "2026-12-12T19:12:38Z",
+        "2026-12-16T19:21:51Z",
+        "2026-12-16T19:56:43Z",
+        "2026-12-16T20:35:56Z",
+        "2026-12-16T23:03:34Z"
+      ],
+      "le": "2026-12-17"
+    },
+    {
+      "code": "0.0.84",
+      "titre": "Le dashboard : Vendre › Offres et le Spécialiste vente",
+      "change": "plafond de remise du réseau (15 %) et accord du siège, l’état dans « Avant d’envoyer » (12/12)",
+      "sources": [
+        "2026-12-12T19:16:40Z"
+      ],
+      "le": "2026-12-17"
+    },
+    {
+      "code": "0.0.73",
+      "titre": "Le dashboard : Livraison",
+      "change": "« Vos demandes de bureaux » en tête de Livraison › Bureaux (12/12)",
+      "sources": [
+        "2026-12-12T19:16:40Z"
+      ],
+      "le": "2026-12-17"
+    },
+    {
+      "code": "0.0.43",
+      "titre": "Le dashboard : l’onglet Produits",
+      "change": "4e onglet « Fiche technique » de la modale produit : la fiche de l’application cuisine lue chez TF Buddy (produit et sous-recettes, quantités pour N pièces) (12/12)",
+      "sources": [
+        "2026-12-12T05:00:43Z"
+      ],
+      "le": "2026-12-17"
+    },
+    {
+      "code": "0.0.52",
+      "titre": "Le dashboard : l’onglet Mon catalogue",
+      "change": "étape 3 : « Tous les produits de la catégorie · 1 par page » et « Informations produit » (A, B, C) ; retirer des pages par 2, « Passer à 14 pages », présentation de gamme retirable ; livret à 10 ou 14 pages sur l’imprimante : « Passer à 12 pages › », « Chez un imprimeur » (16/12)",
+      "sources": [
+        "2026-12-16T19:56:40Z",
+        "2026-12-16T20:49:44Z",
+        "2026-12-16T22:19:00Z",
+        "2026-12-16T22:50:52Z"
+      ],
+      "le": "2026-12-17"
+    },
+    {
+      "code": "0.0.57",
+      "titre": "La gestion de la semaine : la réunion du lundi et ses contrôles",
+      "change": "la page Les chiffres › Briefing du lundi : une feuille A4 sur la semaine close (trafic, clients, vendeuses, défis), marge par vendeuse en % (12/12) — décrite dans ART-PIL-01 partie 22 par la routine du dashboard",
+      "sources": [
+        "2026-12-12T16:12:40Z",
+        "2026-12-12T16:35:55Z"
+      ],
+      "le": "2026-12-17"
+    },
+    {
+      "code": "0.0.36",
+      "titre": "Le dashboard : l’Assistant",
+      "change": "« Partir d’un modèle » dit de quoi il s’agit (promotion, menu, gamme, produits) (12/12)",
+      "sources": [
+        "2026-12-12T16:04:33Z"
+      ],
+      "le": "2026-12-17"
     }
   ],
   "regles": [

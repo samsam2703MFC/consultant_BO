@@ -69,4 +69,14 @@ ok('formation initiale : lien vers une phase', () => {
   assert.ok(!/href="#\/rfformations"/.test(c), 'continue.js : #/rfformations sans phase');
 });
 
+// Les écrans du suivi vivent à /ouvertures/ : leurs liens vers les écrans pré-ouverture restent dans le portail
+// (formation/#/…, à côté), jamais par l'adresse du portail Formation.
+ok('suivi : liens vers formation/#/…', () => {
+  const f = fs.readFileSync(path.join(racine, 'formation/public/suivi-franchise/ecr-formation.js'), 'utf8');
+  const g = fs.readFileSync(path.join(racine, 'formation/public/suivi-franchise/ecr-guides.js'), 'utf8');
+  assert.ok(!/portailFormation/.test(f + g), 'portailFormation encore lu');
+  assert.ok(f.includes("href=\"formation/#/rfform\""), 'Compétences');
+  assert.ok(g.includes("href=\"formation/#/rfexamens\""), 'Banque de questions');
+});
+
 console.log('OK — portail Ouvertures (' + n + ' vérifications)');

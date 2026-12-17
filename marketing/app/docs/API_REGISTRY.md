@@ -77,11 +77,11 @@ entière, pour attraper une colonne ajoutée plus tard.
 | GET | `…/campaigns` | tenant | tableau |
 | POST | `…/campaigns` | tenant | `{status, message, inserted_id}` |
 | GET | `…/campaigns/calendar` | tenant | tableau |
-| GET | `…/campaigns/{id}` | tenant | objet — `shops[]` porte `erp_shop_id` |
+| GET | `…/campaigns/{id}` | tenant | objet — `shops[]` porte `erp_shop_id` ; `erp_promotions[]` (§8.1) |
 | PATCH | `…/campaigns/{id}` | tenant | `{status, message}` |
 | DELETE | `…/campaigns/{id}` | tenant | `{status, message}` |
-| GET | `…/campaigns/{id}/draft` | tenant | objet (brouillon complet de l'assistant) |
-| PUT | `…/campaigns/{id}/draft` | tenant | `{status, message}` |
+| GET | `…/campaigns/{id}/draft` | tenant | objet (brouillon complet de l'assistant ; `erp_promotions[]`, §8.1) |
+| PUT | `…/campaigns/{id}/draft` | tenant | `{status, message}` — `erp_promotions` facultatif (§8.1 ; absent : rien ne change) |
 | PUT | `…/campaigns/{id}/lever-targets` | tenant (écriture : marque, ou boutique sur sa campagne locale) | `{status, message}` — objectifs par levier seuls, tout statut ; idempotent |
 | POST | `…/campaigns/{id}/offer-items` | tenant (même règle d'écriture) | `{status, message}` — produits du catalogue ajoutés à l'offre, tout statut ; ajout seul, idempotent |
 | GET | `…/campaigns/{id}/monitor` | tenant | objet |
@@ -631,11 +631,48 @@ les **exemples que son swagger documente** (`BundlePromotionWrite`,
 `QuantityPromotionWrite`, enveloppe de liste, `AuthUserLoginSuccess`) : rien n'est
 inventé sur leur forme.
 
+**Les détails, lus en parallèle** (16/12/2026) : la liste de chaque famille, puis le détail
+de ses promotions par paquets de 20 (`ErpClient::getMany`) ; un détail illisible garde la
+ligne de la liste. En ligne, la lecture des 176 promotions prenait 28 s une par une. Rien
+n'est gardé : la lecture est directe à chaque appel (préférence de Sam : « pas de cache,
+seulement du direct API »).
+
 Couches : contrôleur `ErpPromotionController` (HTTP, validation, enveloppe) →
 service `ErpPromotionService` (mise en forme des cinq familles) → dépôt
 `ErpPromotionRepository` (lectures de l'ERP par `ErpClient`, noms et périmètre en
 SQL sur les tables `mar_`). Écart résiduel : le préfixe reste `/api/v1/marketing/`,
 sans segment `{app}`, comme toutes les routes du module (§3.2).
+
+### 8.1 Les promotions reliées à une campagne (16 décembre 2026)
+
+Sam : « relier les promotions dans les commandes marketing », « Relier les existantes », puis
+« Coder la maquette » (`docs/maquettes/campagne-promotions-tfbuddy/`). On relie à une campagne
+des promotions qui existent dans TF Buddy ; rien n'est créé, changé ni supprimé dans TF Buddy.
+
+- **Gardé** : `mar_campaign_erp_promotion` (migration 066, rejouable) — la campagne, la
+  famille, le numéro TF Buddy, l'ordre, et une **copie** du nom et du résumé prise au lien
+  (`ON DELETE CASCADE` avec la campagne).
+- **Écrit** par `POST …/campaigns`, `PUT …/campaigns/{id}/draft` et `PATCH …/campaigns/{id}`
+  (une campagne lancée), champ `erp_promotions` : `[{family, erpId[, name]}]`, 20 au plus,
+  doublons fondus, dans l'ordre envoyé. Absent : rien ne change ; `[]` : tout est délié.
+  Chaque promotion est relue chez TF Buddy (`ErpPromotionService::one`, avec le périmètre de
+  l'appelant) : son nom et son résumé en français (`CampaignErpPromotionService::summary` :
+  mécanique, « avec un bon » / « automatique en caisse », jours et heures, dates, boutiques)
+  sont copiés. Inconnue (retirée, ou hors des boutiques de l'appelant) : `422`, rien ne
+  change. TF Buddy muet : la copie d'avant est gardée, sinon le nom envoyé (sans résumé) ; une
+  promotion nouvelle sans nom est refusée.
+- **Lu** par `GET …/campaigns/{id}` et `…/draft` : `erp_promotions [{family, erpId, name,
+  summary}]`. L'écran : étape Offre, « 4 · Promotions de TF Buddy » ; une promotion qui ne vaut
+  pas dans toutes les boutiques de la campagne se relie, l'écran dit où elle manque.
+- **Plus loin** : le Social les porte (`socOperation` → `promotions [{id, famille, nom,
+  detail}]`, `socTrOperations`, cadre du message d'un magasin `campagnes[].promotions`) ;
+  leurs nombres sont permis au post (`sfAnCampagnesDire`). Trooper les cite avec leurs
+  conditions, sans en inventer (`trooper/src/annonces_boutique.php`).
+
+Tests (`api/tests/smoke.php`, « Les promotions de TF Buddy reliées à une campagne ») : copies
+dans l'ordre, détails seuls lus, brouillon, 422 (inconnue, trois formes fausses), clé absente,
+TF Buddy muet (copies gardées ; nouvelle sans nom refusée), liste vide, aucune écriture chez
+TF Buddy. Recette du Social, `panel/bin/tests_assistant_annonce.php`, `trooper/tests/boutiques.php`.
 
 ## 9. La médiathèque commune (novembre 2026)
 

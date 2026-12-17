@@ -151,12 +151,25 @@ function sf_dossier_lire(int $candId): ?array
         'joursRestants' => $jours, 'statut' => (string) $d['statut'], 'lien' => $cd ? cdn_lien_direct((string) $cd['pin']) : ''];
 }
 
-/** Met à jour l'identité ; un nouveau nom renomme, en une transaction, tout ce qui est rangé par le nom. */
+/**
+ * Met à jour l'identité ; un nouveau nom renomme, en une transaction, tout ce qui est rangé par le nom.
+ * `statut` ('arrete' | 'ouvert', avec `motif` pour un arrêt, `par` = qui au CRM) : « Arrêter » / « Rouvrir » une fiche passée,
+ * au CRM (sf_dossier_statut_crm) — après l'identité ; un refus de l'identité n'arrête rien.
+ */
 function sf_dossier_maj(int $candId, array $c): array
 {
     sf_schemas();
     $d = sf_dossier_par_cand($candId);
     if ($d === null) { return ['code' => 404, 'error' => 'introuvable']; }
+    if (array_key_exists('statut', $c)) {
+        $statut = (string) $c['statut'];
+        $motif = trim((string) ($c['motif'] ?? ''));
+        if (!in_array($statut, ['arrete', 'ouvert'], true)) { return ['code' => 422, 'error' => 'statut']; }
+        if ($statut === 'arrete' && $motif === '') { return ['code' => 422, 'error' => 'motif']; }
+        $r = sf_dossier_maj($candId, array_diff_key($c, ['statut' => 1, 'motif' => 1, 'par' => 1]));
+        if (isset($r['error'])) { return $r; }
+        return sf_dossier_statut_crm($candId, $statut, $motif, mb_substr(trim((string) ($c['par'] ?? '')), 0, 160) ?: 'Recrutement (CRM)');
+    }
     $set = []; $val = [];
     $ancien = (string) $d['nom']; $nouveau = $ancien;
     if (array_key_exists('nom', $c)) {
@@ -220,23 +233,51 @@ function sf_dossier_maj_ecrire(array $d, array $set, array $val, string $ancien,
 }
 
 /**
+ * « Arrêter » / « Rouvrir » une fiche passée au CRM : le dossier prend le même état que par le geste du cockpit
+ * (sf_geste_statut : statut, motif, une note au fil du cockpit) — SANS rappeler le CRM (c'est lui qui le demande : pas de
+ * boucle). Arrêter : seulement un dossier ouvert (déjà arrêté = rien, abouti = 409 `abouti`) ; rouvrir : un dossier arrêté
+ * ou abouti (déjà ouvert = rien). → {ok, id, statut, change}
+ */
+function sf_dossier_statut_crm(int $candId, string $statut, string $motif, string $par): array
+{
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $st = $pdo->prepare('SELECT * FROM for_sf_dossiers WHERE cand_id = ? FOR UPDATE');
+        $st->execute([$candId]);
+        $d = $st->fetch(\PDO::FETCH_ASSOC);
+        if (!$d) { $pdo->rollBack(); return ['code' => 404, 'error' => 'introuvable']; }
+        if ($statut === 'arrete' && $d['statut'] === 'abouti') { $pdo->rollBack(); return ['code' => 409, 'error' => 'abouti']; }
+        if ($d['statut'] === $statut) { $pdo->commit(); return ['ok' => true, 'id' => (int) $d['id'], 'statut' => $statut, 'change' => false]; }
+        $pdo->prepare('UPDATE for_sf_dossiers SET statut = ?, motif = ? WHERE id = ?')->execute([$statut, $statut === 'arrete' ? mb_substr($motif, 0, 255) : null, (int) $d['id']]);
+        $texte = $statut === 'arrete' ? 'Motif : ' . $motif . "\nArrêté depuis le CRM par " . $par . '.' : 'Rouvert depuis le CRM par ' . $par . '.';
+        $objet = $statut === 'arrete' ? 'Arrêt parcours' : 'Parcours rouvert';
+        sf_fil_local((string) $d['nom'], 'note', $objet, $texte, '', 'envoye', $par, 'note', [$objet], (int) $d['etape_idx']);
+        $pdo->commit();
+    } catch (\Throwable $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } throw $e; }
+    audit_log($statut === 'arrete' ? 'dossier_arrete_crm' : 'dossier_rouvert_crm', 'dossier', (string) $d['nom'], ['cand' => $candId]);
+    return ['ok' => true, 'id' => (int) $d['id'], 'statut' => $statut, 'change' => true];
+}
+
+/**
  * Efface le dossier et tout ce qui s'y rattache, en une transaction.
  * Sans dossier pour cette fiche, `$nom` donné (l'effacement RGPD du CRM, `?nom=`) : une fiche pas encore signée peut avoir
  * des lignes rangées par son NOM (un suivi de formation ajouté à la main, un countdown) — elles sont effacées, et la
  * réponse dit `sansDossier`. Un dossier d'une AUTRE fiche porte ce nom : 409 `homonyme`, rien n'est effacé. Sans `$nom` :
  * 404 `introuvable`, comme avant.
  */
-function sf_dossier_supprimer(int $candId, ?string $nom = null): array
+function sf_dossier_supprimer(int $candId, ?string $nom = null, bool $rgpd = false): array
 {
     sf_schemas();
     $d = sf_dossier_par_cand($candId);
     if ($d === null) {
         $nom = trim((string) $nom);
         if ($nom === '') { return ['code' => 404, 'error' => 'introuvable']; }
-        return sf_par_nom_supprimer($candId, $nom);
+        return sf_par_nom_supprimer($candId, $nom, $rgpd);
     }
     $pdo = db();
     $nom = (string) $d['nom']; $id = (int) $d['id'];
+    $journal = 0;
     $pdo->beginTransaction();
     try {
         $cd = sf_countdown_de($nom);
@@ -245,28 +286,72 @@ function sf_dossier_supprimer(int $candId, ?string $nom = null): array
         $pdo->prepare('DELETE FROM for_fmt_designations WHERE dossier_id = ?')->execute([$id]);
         $pdo->prepare('DELETE FROM for_sf_fil WHERE dossier_id = ?')->execute([$id]);
         $pdo->prepare('DELETE FROM for_sf_dossiers WHERE id = ?')->execute([$id]);
+        if ($rgpd) { $journal = sf_journal_pseudonymiser($nom); }
         $pdo->commit();
     } catch (\Throwable $e) { $pdo->rollBack(); throw $e; }
-    audit_log('dossier_efface', 'dossier', $nom, ['cand' => $candId]);
+    audit_log('dossier_efface', 'dossier', $rgpd ? SF_EFFACE : $nom, $rgpd ? ['rgpd' => true, 'journal' => $journal] : ['cand' => $candId]);
     return ['ok' => true];
 }
 
 /** sf_dossier_supprimer sans dossier : les lignes rangées sous `$nom` (countdown compris), si aucun dossier ne porte ce nom. */
-function sf_par_nom_supprimer(int $candId, string $nom): array
+function sf_par_nom_supprimer(int $candId, string $nom, bool $rgpd = false): array
 {
     $pdo = db();
     $st = $pdo->prepare('SELECT COUNT(*) FROM for_sf_dossiers WHERE nom = ?');
     $st->execute([$nom]);
     if ((int) $st->fetchColumn() > 0) { return ['code' => 409, 'error' => 'homonyme']; }
+    $journal = 0;
     $pdo->beginTransaction();
     try {
         $cd = sf_countdown_de($nom);
         if ($cd !== null) { cdn_projet_supprimer((int) $cd['id']); }
         foreach (SF_TABLES_PAR_NOM as [$t, $col]) { $pdo->prepare("DELETE FROM $t WHERE $col = ?")->execute([$nom]); }
+        if ($rgpd) { $journal = sf_journal_pseudonymiser($nom); }
         $pdo->commit();
     } catch (\Throwable $e) { $pdo->rollBack(); throw $e; }
-    audit_log('dossier_efface', 'dossier', $nom, ['cand' => $candId, 'sansDossier' => true]);
+    audit_log('dossier_efface', 'dossier', $rgpd ? SF_EFFACE : $nom, $rgpd ? ['rgpd' => true, 'sansDossier' => true, 'journal' => $journal] : ['cand' => $candId, 'sansDossier' => true]);
     return ['ok' => true, 'sansDossier' => true];
+}
+
+/** Ce qui remplace le nom d'une personne effacée (RGPD) dans le journal du cockpit — le mot du journal d'audit du CRM. */
+const SF_EFFACE = 'candidat effacé';
+
+/**
+ * Effacement RGPD : les traces du Suivi franchisé au journal du cockpit (ceo_journal_entry, acteur « suivi-franchise »)
+ * qui portent `$nom` — ou un ancien nom de ce dossier (les traces « dossier_renomme » sous ce nom, {"ancien": …}) — dans
+ * leur projet ou leur message : le nom devient « candidat effacé ». Dans la transaction de l'appelant. → lignes changées.
+ */
+function sf_journal_pseudonymiser(string $nom): int
+{
+    $pdo = db();
+    $noms = [];
+    $file = [trim($nom)];
+    while ($file !== [] && count($noms) < 20) {
+        $n = array_shift($file);
+        if ($n === '' || isset($noms[mb_strtolower($n)])) { continue; }
+        $noms[mb_strtolower($n)] = $n;
+        $st = $pdo->prepare("SELECT message FROM ceo_journal_entry WHERE actor = 'suivi-franchise' AND project = ? AND message LIKE 'dossier\\_renomme%'");
+        $st->execute([$n]);
+        foreach ($st->fetchAll(\PDO::FETCH_COLUMN) as $m) {
+            if (preg_match('/"ancien":("(?:[^"\\\\]|\\\\.)*")/u', (string) $m, $x) === 1 && is_string($a = json_decode($x[1]))) { $file[] = trim($a); }
+        }
+    }
+    $noms = array_values($noms);
+    // Le plus long d'abord : « Rita Rgpd-Neuve » avant « Rita Rgpd ».
+    usort($noms, static fn ($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+    $n = 0;
+    $proj = $pdo->prepare("UPDATE ceo_journal_entry SET project = ? WHERE actor = 'suivi-franchise' AND project = ?");
+    $msg = $pdo->prepare("UPDATE ceo_journal_entry SET message = REPLACE(message, ?, ?) WHERE actor = 'suivi-franchise' AND message LIKE ?");
+    foreach ($noms as $x) {
+        $proj->execute([SF_EFFACE, $x]);
+        $n += $proj->rowCount();
+        $formes = array_unique([$x, trim((string) json_encode($x, JSON_UNESCAPED_UNICODE), '"')]);
+        foreach ($formes as $f) {
+            $msg->execute([$f, SF_EFFACE, '%' . addcslashes($f, '%_\\') . '%']);
+            $n += $msg->rowCount();
+        }
+    }
+    return $n;
 }
 
 /** Réseau : l'ouverture et le countdown de l'emplacement (le plus récent dossier non archivé). */

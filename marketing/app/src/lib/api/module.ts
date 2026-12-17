@@ -492,6 +492,8 @@ export interface CampaignDetail extends Campaign {
   /** Le message pour le community manager des magasins (065) : ce qu’il faut dire, ce qu’il ne faut pas dire. */
   cm_say?: string | null
   cm_avoid?: string | null
+  /** Les promotions de TF Buddy reliées (066), nom et résumé copiés au moment de relier. */
+  erp_promotions?: LinkedErpPromotion[]
   b2b_webshop_enabled: number | boolean
   /** La campagne paraît-elle en vitrine de la boutique en ligne. */
   show_web_shop: number | boolean
@@ -720,6 +722,11 @@ export interface CampaignDraft {
   /** Étape « Cible » : les clés des types de clients de la fidélité visés (getClientTypes). */
   client_types?: string[]
   messages?: CampaignMessage[]
+  /**
+   * Les promotions de TF Buddy reliées (066) : `{family, erpId}` (le nom sert si TF Buddy ne répond pas). Le serveur
+   * relit chaque fiche chez TF Buddy et en copie le nom et le résumé. Absent : rien ne bouge ; vide : tout est délié.
+   */
+  erp_promotions?: Array<Pick<LinkedErpPromotion, 'family' | 'erpId' | 'name'>>
   lever_targets?: Array<{ lever_id: number; target_value: number; target_unit?: string | null }>
   retroplanning?: Array<{ label: string; days_before_launch: number; position_id?: number | null }>
   offer?: {
@@ -770,8 +777,10 @@ export interface CampaignColors<T> {
 }
 
 export interface CampaignDraftState
-  extends Omit<CampaignDraft, 'lever_targets' | 'channels' | 'offer' | 'client_types'> {
+  extends Omit<CampaignDraft, 'lever_targets' | 'channels' | 'offer' | 'client_types' | 'erp_promotions'> {
   id: number
+  /** Les promotions de TF Buddy reliées (066), avec leur copie. */
+  erp_promotions?: LinkedErpPromotion[]
   /** Les types de clients visés, avec le nom et la couleur du moment où ils ont été choisis. */
   client_types?: ChosenClientType[]
   shop_ids: number[]
@@ -1103,6 +1112,16 @@ export function listVouchers(): Promise<Voucher[]> {
 
 export type ErpPromotionFamily = 'bundle' | 'buyXGetY' | 'quantity' | 'scheduledDiscount' | 'voucher'
 
+/** Une promotion de TF Buddy reliée à une campagne (migration 066). Relier n'écrit rien chez TF Buddy. */
+export interface LinkedErpPromotion {
+  family: ErpPromotionFamily
+  erpId: number
+  /** Nom dans TF Buddy, copié au moment de relier. */
+  name: string
+  /** Mécanique, bon, créneau, dates, boutiques, en mots, copiés au moment de relier (null : TF Buddy muet). */
+  summary?: string | null
+}
+
 /** Une récompense : offerte, en pourcentage, montant retiré ou prix fixe. */
 export interface ErpReward {
   type: 'free' | 'percentage' | 'amountOff' | 'fixedPrice'
@@ -1173,6 +1192,25 @@ export async function listErpPromotions(family?: ErpPromotionFamily): Promise<Er
   })
 
   return { promotions: body.data ?? [], sources: body.meta?.sources ?? {}, configured: body.meta?.configured === true }
+}
+
+/**
+ * TOUTES les promotions de l'ERP, page après page (le réseau en a 176 le 16/12/2026) : l'étape Offre relie aussi
+ * une campagne de bons ou une remise programmée, au-delà de la première page.
+ */
+export async function listAllErpPromotions(): Promise<ErpPromotionList> {
+  const out: ErpPromotionList = { promotions: [], sources: {}, configured: false }
+  for (let page = 1; page <= 20; page++) {
+    const body = await request<ErpPromotionEnvelope & { meta: { pagination?: { totalPages?: number } } }>(`${BASE}/erp-promotions`, {
+      query: { perPage: 100, page },
+    })
+    out.promotions.push(...(body.data ?? []))
+    out.sources = body.meta?.sources ?? out.sources
+    out.configured = body.meta?.configured === true
+    if (page >= (body.meta?.pagination?.totalPages ?? 1)) break
+  }
+
+  return out
 }
 
 // ---------------------------------------------------------------------------

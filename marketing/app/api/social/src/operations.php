@@ -170,6 +170,11 @@ function socOperation(array $c, array $mshops, array $nos, string $bo): array
         // Le message pour le community manager des magasins (Marketing, migration 065, 16/12/2026) : le cadre des posts
         // que les magasins de la campagne demandent à leur Assistant IA (agentannonce.php, Trooper op annonce).
         'say' => mb_substr(trim((string) ($c['cm_say'] ?? '')), 0, 400), 'avoid' => mb_substr(trim((string) ($c['cm_avoid'] ?? '')), 0, 400),
+        // Les promotions de TF Buddy reliées à la campagne (Marketing, migration 066, 16/12/2026) : leur nom et leur résumé
+        // (mécanique, conditions, dates, boutiques), copiés au moment du lien. Troop les cite, il n'en invente pas.
+        'promotions' => array_values(array_map(static fn ($p) => ['id' => (int) ($p['erpId'] ?? 0), 'famille' => (string) ($p['family'] ?? ''),
+            'nom' => mb_substr(trim((string) ($p['name'] ?? '')), 0, 190), 'detail' => mb_substr(trim((string) ($p['summary'] ?? '')), 0, 400)],
+            array_slice(array_values(array_filter((array) ($c['erp_promotions'] ?? []), static fn ($p) => is_array($p) && trim((string) ($p['name'] ?? '')) !== '')), 0, 20))),
         // La campagne s'ouvre dans le Marketing (son suivi, et de là son assistant) : tout y est regroupé.
         'lien' => socMarketingLien('campagne=' . $id),
     ];

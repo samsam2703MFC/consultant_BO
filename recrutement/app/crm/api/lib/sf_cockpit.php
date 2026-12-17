@@ -62,10 +62,13 @@ function sf_cockpit(string $method, string $chemin, ?array $corps = null, int $d
     return ['code' => $r['code'], 'json' => $json, 'erreur' => $erreur];
 }
 
-/** La page du Suivi franchisé au cockpit (« …/consulant_bo/suivi-franchise/ »). */
+/**
+ * La page du Suivi franchisé au cockpit : le portail Ouvertures (« …/consulant_bo/ouvertures/ », 16/12/2026 ; Apache
+ * ramène …/consulant_bo/ouvertures/ à /ouvertures/). L'ancienne page, /suivi-franchise/, n'est plus qu'un renvoi.
+ */
 function sf_page_cockpit(): string
 {
-    return preg_replace('#/api/cockpit/?$#', '', rtrim(nl_cockpit_base(), '/')) . '/suivi-franchise/';
+    return preg_replace('#/api/cockpit/?$#', '', rtrim(nl_cockpit_base(), '/')) . '/ouvertures/';
 }
 
 /**
@@ -164,10 +167,12 @@ function sf_lien_fiche(int $candId, string $nom): array
  * (étape courante au-delà, ou sa date de validation posée sur la fiche — basculé, l'étape courante reste sur Signature)
  * OU le contrat signé (DocuSign) déposé. La date : celle de la validation de Signature, sinon celle de la pièce, sinon
  * aujourd'hui (dossier d'avant les dates d'étape). La fiche ouverte est vérifiée par l'appelant.
- * `$c` : id, name, stage_idx, stage_dates.
+ * `$c` : id, name, stage_idx, stage_dates. `$source` reçoit d'où vient la date : 'fiche' (validation de Signature),
+ * 'piece' (contrat signé déposé) ou 'defaut' (aujourd'hui, faute de mieux : à ne jamais écrire comme une vraie date).
  */
-function sf_signe_le(PDO $pdo, array $c): ?string
+function sf_signe_le(PDO $pdo, array $c, ?string &$source = null): ?string
 {
+    $source = null;
     $sig = proj_etape_signature($pdo);
     $jour = fn ($v): ?string => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}/', $v) && strtotime(substr($v, 0, 10)) ? substr($v, 0, 10) : null;
     $valide = null;
@@ -184,6 +189,7 @@ function sf_signe_le(PDO $pdo, array $c): ?string
         $piece = $jour($q->fetchColumn());
     } catch (Throwable $e) { /* colonne `piece` absente : aucune pièce */ }
     if ($valide === null && !$passe && $piece === null) return null;
+    $source = $valide !== null ? 'fiche' : ($piece !== null ? 'piece' : 'defaut');
     return $valide ?? $piece ?? date('Y-m-d');
 }
 
@@ -360,13 +366,14 @@ function sf_cause_demande(array $r): string
  * `suivi_franchise_injoignable`, rien n'est fait au CRM. Un nouvel essai termine le travail : le cockpit répond alors 404.
  * `$geste` : ce qui n'a pas été fait (« effacé », « recommencé », « remis au DIP »). `$noms` {cand: nom} (effacement RGPD) :
  * `?nom=` — sans dossier, le cockpit efface aussi ce qu'il range sous ce nom (suivi de formation ajouté à la main…) ;
- * 409 `homonyme` si un dossier d'une autre fiche porte ce nom (rien n'est effacé).
+ * 409 `homonyme` si un dossier d'une autre fiche porte ce nom (rien n'est effacé). `$rgpd` (l'effacement RGPD seulement) :
+ * `rgpd=1` — le cockpit pseudonymise aussi son journal.
  */
-function sf_demander_retrait(array $candIds, string $geste, array $noms = []): ?array
+function sf_demander_retrait(array $candIds, string $geste, array $noms = [], bool $rgpd = false): ?array
 {
     foreach ($candIds as $id) {
         $nom = trim((string) ($noms[$id] ?? ''));
-        $r = sf_cockpit('DELETE', 'dossiers/' . (int) $id, null, 15, $nom !== '' ? ['nom' => $nom] : []);
+        $r = sf_cockpit('DELETE', 'dossiers/' . (int) $id, null, 15, sf_requete_retrait($nom, $rgpd));
         if ($r['code'] === 200 || $r['code'] === 404) continue;
         if ($r['code'] === 409 && $r['erreur'] === 'homonyme') {
             return ['ok' => false, 'error' => 'suivi_franchise_injoignable', '_code' => 409,
@@ -376,6 +383,69 @@ function sf_demander_retrait(array $candIds, string $geste, array $noms = []): ?
             'message' => "Le Suivi franchisé (cockpit) n’a pas retiré le dossier de ce candidat (" . sf_cause_demande($r) . ") : rien n’a été $geste au CRM. Réessayez dans quelques minutes."];
     }
     return null;
+}
+
+/** Les paramètres d'adresse d'un DELETE integration/dossiers/{cand} : `nom` (s'il désigne la fiche seule), `rgpd=1`. */
+function sf_requete_retrait(string $nom, bool $rgpd): array
+{
+    return ($nom !== '' ? ['nom' => $nom] : []) + ($rgpd ? ['rgpd' => '1'] : []);
+}
+
+/** Ce que l'effacement RGPD éteint ajoute à la liste « à faire à la main » quand le cockpit n'a pas pu effacer. */
+const SF_DOSSIER_COCKPIT_MANUEL = 'Dossier du Suivi franchisé (cockpit) : le cockpit n’a pas répondu à l’effacement — effacez le dossier de ce candidat dans le Suivi franchisé (et son journal), s’il en a un.';
+
+/**
+ * Effacement RGPD, interrupteur ÉTEINT (Ruling 36) : le CRM reste la source, mais le cockpit peut garder une copie (une
+ * reprise faite, un retour en arrière) — on lui demande quand même d'effacer, AU MIEUX, avec `?nom=` et `rgpd=1`. Jamais un
+ * refus : true = fait (200), rien à effacer (404) ou tables du cockpit pas encore créées (503 `migration`) ; false = le
+ * cockpit n'a pas effacé (muet, jeton, homonyme, 503…) — l'appelant le met dans la liste « à faire à la main ».
+ */
+function sf_effacer_eteint(array $candIds, array $noms): bool
+{
+    $ok = true;
+    foreach ($candIds as $id) {
+        $nom = trim((string) ($noms[$id] ?? ''));
+        try { $r = sf_cockpit('DELETE', 'dossiers/' . (int) $id, null, 15, sf_requete_retrait($nom, true)); }
+        catch (Throwable $e) { $r = ['code' => 0, 'json' => null, 'erreur' => 'interne']; }
+        if ($r['code'] === 200 || $r['code'] === 404 || ($r['code'] === 503 && $r['erreur'] === 'migration')) continue;
+        $ok = false;
+    }
+    return $ok;
+}
+
+/**
+ * « Arrêter » / « Rouvrir » une fiche PASSÉE au Suivi franchisé (Ruling 38) : basculé, le dossier du cockpit suit
+ * (PUT integration/dossiers/{cand} {statut, motif, par}) AVANT que l'écran n'arrête ou ne rouvre la fiche. Éteint, ou fiche
+ * pas passée (suivi_franchise_le vide) : {ok, cockpit: false}, rien n'est demandé. 200 : {ok, cockpit: true} ; 404 (pas de
+ * dossier) : {ok, cockpit: false}, on continue. Autre chose (cockpit muet, jeton, 409 `abouti`…) : le refus 409
+ * `suivi_franchise_injoignable` et son message — l'écran ne change rien. Le chemin inverse (le cockpit arrête un dossier,
+ * POST dossier-statut, lib/suivi_franchise.php) écrit la fiche sans jamais rappeler le cockpit.
+ */
+function sf_statut_fiche(int $candId, string $statut, string $motif, string $par): array
+{
+    if (!in_array($statut, ['arrete', 'ouvert'], true)) return ['ok' => false, 'error' => 'statut', '_code' => 422];
+    $motif = trim($motif);
+    if ($statut === 'arrete' && $motif === '') return ['ok' => false, 'error' => 'motif', '_code' => 422];
+    if (!sf_bascule_active()) return ['ok' => true, 'cockpit' => false];
+    try {
+        $q = db()->prepare('SELECT suivi_franchise_le FROM crm_candidates WHERE id = ?');
+        $q->execute([$candId]);
+        $le = $q->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('crm sf-cockpit: statut, lecture : ' . $e->getMessage());
+        return SF_REFUS_LECTURE;
+    }
+    if ($le === false) return ['ok' => false, 'error' => 'introuvable', '_code' => 404];
+    if ($le === null || $le === '') return ['ok' => true, 'cockpit' => false];
+    $corps = ['statut' => $statut] + ($statut === 'arrete' ? ['motif' => mb_substr($motif, 0, 255)] : []) + ['par' => mb_substr(trim($par), 0, 160) ?: 'Recrutement (CRM)'];
+    $r = sf_cockpit('PUT', 'dossiers/' . $candId, $corps, 15);
+    if ($r['code'] === 200) return ['ok' => true, 'cockpit' => true];
+    if ($r['code'] === 404) return ['ok' => true, 'cockpit' => false];
+    $quoi = $statut === 'arrete' ? 'arrêté' : 'rouvert';
+    $message = $r['code'] === 409 && $r['erreur'] === 'abouti'
+        ? 'Le dossier est clôturé (parcours abouti) dans le Suivi franchisé : il ne s’arrête plus. Rien n’a été changé.'
+        : "Le Suivi franchisé (cockpit) n’a pas $quoi le dossier de ce candidat (" . sf_cause_demande($r) . ') : rien n’a été changé. Réessayez dans quelques minutes.';
+    return ['ok' => false, 'error' => 'suivi_franchise_injoignable', '_code' => 409, 'message' => $message];
 }
 
 /**
@@ -480,7 +550,8 @@ function sf_passer(int $candId, ?string $par = null, bool $valider = false): arr
         return ['ok' => false, 'code' => 500, 'erreur' => 'lecture', 'message' => 'La fiche n’a pas pu être lue.'];
     }
     if (!$c) return ['ok' => false, 'code' => 404, 'erreur' => 'introuvable', 'message' => 'Fiche introuvable.'];
-    $signeLe = (int) $c['closed'] === 1 ? null : sf_signe_le($pdo, $c);
+    $signeSource = null;
+    $signeLe = (int) $c['closed'] === 1 ? null : sf_signe_le($pdo, $c, $signeSource);
     if ($signeLe === null) {
         return ['ok' => false, 'code' => 409, 'erreur' => 'pas_signe', 'message' => (int) $c['closed'] === 1
             ? 'Le parcours est arrêté : rouvrez-le avant de l’envoyer au Suivi franchisé.'
@@ -518,8 +589,11 @@ function sf_passer(int $candId, ?string $par = null, bool $valider = false): arr
         if ($change) {
             $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
                            VALUES (?, 'sortant', 'note', 'Passé au Suivi franchisé', ?, 'envoye', 'Suivi franchisé', ?)")
-                ->execute([(string) $c['name'], 'Dossier passé au Suivi franchisé du cockpit le ' . date('d/m/Y') . ' (contrat signé le '
-                    . date('d/m/Y', (int) strtotime($signeLe)) . ') : le suivi jusqu’à l’ouverture se fait désormais là.', $qui !== '' ? mb_substr($qui, 0, 160) : 'Suivi franchisé']);
+                // La date de signature n'est citée que si elle est vraie (validation de Signature, pièce DocuSign) : un dossier
+                // d'avant les dates d'étape n'a qu'« aujourd'hui » par défaut, jamais écrit au fil comme sa date de signature.
+                ->execute([(string) $c['name'], 'Dossier passé au Suivi franchisé du cockpit le ' . date('d/m/Y')
+                    . ($signeSource === 'fiche' || $signeSource === 'piece' ? ' (contrat signé le ' . date('d/m/Y', (int) strtotime($signeLe)) . ')' : '')
+                    . ' : le suivi jusqu’à l’ouverture se fait désormais là.', $qui !== '' ? mb_substr($qui, 0, 160) : 'Suivi franchisé']);
             $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
         }
         $pdo->commit();
@@ -595,12 +669,65 @@ function sf_passer_contrat_depose(string $nom, ?string $par): ?array
 }
 
 /**
+ * La pastille d'une fiche (« Suivi franchisé · <étape> · J-n ») et, pour une fiche pas encore passée, si elle est signée
+ * (`signe`, la règle du passage de relais sf_signe_le, pièce DocuSign comprise : la fiche propose alors « Envoyer au Suivi
+ * franchisé », un passage automatique raté se relance à la main). Éteint : {passe: false}, rien n'est lu.
+ * Fiche pas marquée (suivi_franchise_le vide) : {passe: false, signe}, sans rien demander au cockpit. Fiche marquée : le
+ * dossier au cockpit (GET integration/dossiers/{cand}), gardé 60 s dans le dossier temporaire (une fiche se rouvre
+ * souvent ; clé = cette installation du CRM et la fiche) ; 404 (pas de dossier) : {passe: false, signe}, gardé aussi.
+ * Cockpit muet ou réponse illisible : rien de gardé, 502 `suivi_franchise_injoignable`. Jamais le lien de l'application
+ * (il porte le PIN) : seulement le n°, l'étape, le total, l'ouverture, J-n et le statut. Fiche inconnue : 404.
+ */
+function sf_dossier_pastille(int $candId): array
+{
+    if (!sf_bascule_active()) return ['passe' => false];
+    $pdo = db();
+    try {
+        $q = $pdo->prepare('SELECT id, name, stage_idx, stage_dates, closed, suivi_franchise_le FROM crm_candidates WHERE id = ?');
+        $q->execute([$candId]);
+        $c = $q->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        error_log('crm sf-cockpit: pastille, lecture : ' . $e->getMessage());
+        return ['error' => 'lecture', '_code' => 500];
+    }
+    if (!$c) return ['error' => 'introuvable', '_code' => 404];
+    $signe = fn (): bool => (int) $c['closed'] === 0 && sf_signe_le($pdo, $c) !== null;
+    if ($c['suivi_franchise_le'] === null || $c['suivi_franchise_le'] === '') return ['passe' => false, 'signe' => $signe()];
+    $fichier = rtrim(sys_get_temp_dir(), '/') . '/atelierby-sf-dossier-' . substr(sha1(__DIR__ . '|' . $candId), 0, 24) . '.json';
+    $garde = @json_decode((string) @file_get_contents($fichier), true);
+    if (is_array($garde) && is_array($garde['r'] ?? null) && time() - (int) ($garde['at'] ?? 0) < 60) {
+        $out = $garde['r'];
+    } else {
+        $r = sf_cockpit('GET', 'dossiers/' . $candId);
+        if ($r['code'] === 404) $out = ['passe' => false];
+        elseif ($r['code'] === 200 && is_array($r['json']) && is_int($r['json']['etape'] ?? null)) {
+            $j = $r['json'];
+            $ouv = is_string($j['ouverture'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['ouverture']) ? $j['ouverture'] : null;
+            $out = ['passe' => true, 'id' => is_int($j['id'] ?? null) ? $j['id'] : null, 'etape' => $j['etape'],
+                'etapeNom' => is_string($j['etapeNom'] ?? null) ? $j['etapeNom'] : '', 'total' => is_int($j['total'] ?? null) ? $j['total'] : null,
+                'ouverture' => $ouv, 'joursRestants' => is_int($j['joursRestants'] ?? null) ? $j['joursRestants'] : null,
+                'statut' => is_string($j['statut'] ?? null) ? $j['statut'] : ''];
+        } else {
+            return ['error' => 'suivi_franchise_injoignable', '_code' => 502];
+        }
+        @file_put_contents($fichier, (string) json_encode(['at' => time(), 'r' => $out], JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
+    // `signe` se relit à chaque fois (une pièce déposée entre-temps), il n'est jamais gardé.
+    return ($out['passe'] ?? false) === true ? $out : ['passe' => false, 'signe' => $signe()];
+}
+
+/**
  * Routes /suivi-franchise/* du CRM (session exigée par index.php). Rend null hors de ces routes ; sinon la réponse,
  * son code dans `_code` (200 à défaut).
  *   GET /suivi-franchise/etat     → {actif, cockpit: {joignable, actif, migration}}
  *   PUT /suivi-franchise/bascule  {actif: bool} — administrateur seulement (403 sinon)
  *   GET /suivi-franchise/lien?cand=<id> → {url}
+ *   GET /suivi-franchise/dossier?cand=<id> → la pastille de la fiche (sf_dossier_pastille)
  *   POST /suivi-franchise/passer {cand, valider?} → le résultat de sf_passer (code HTTP = `code` en échec)
+ *   POST /suivi-franchise/statut {cand, statut: 'arrete'|'ouvert', motif} → sf_statut_fiche (avant d'arrêter / rouvrir)
+ *   GET /suivi-franchise/diag     → {https, remoteAddr, proxy} — administrateur seulement (403 sinon) : ce que PHP voit
+ *                                   de la requête (le contrôle d'avant la bascule : la production doit dire https vrai,
+ *                                   pas de proxy — sinon le relais n'enverrait pas la vraie adresse du téléphone)
  */
 function sf_suivi_route(string $method, string $path, array $user, array $q, array $corps): ?array
 {
@@ -613,10 +740,25 @@ function sf_suivi_route(string $method, string $path, array $user, array $q, arr
         if (!is_bool($corps['actif'] ?? null)) return ['error' => 'actif', '_code' => 422];
         return sf_bascule_ecrire($corps['actif']);
     }
+    if ($method === 'GET' && $path === '/suivi-franchise/diag') {
+        if (($user['role'] ?? '') !== 'admin') return ['error' => 'forbidden', '_code' => 403];
+        return ['https' => sf_relais_https(), 'remoteAddr' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
+            'proxy' => trim((string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')) !== ''];
+    }
     if ($method === 'GET' && $path === '/suivi-franchise/lien') {
         $cand = (string) ($q['cand'] ?? '0');
         if (!preg_match('/^\d{1,10}$/D', $cand)) return ['error' => 'cand', '_code' => 422];
         return sf_lien_fiche((int) $cand, (string) ($user['name'] ?? ''));
+    }
+    if ($method === 'GET' && $path === '/suivi-franchise/dossier') {
+        $cand = (string) ($q['cand'] ?? '');
+        if (!preg_match('/^[1-9]\d{0,9}$/D', $cand)) return ['error' => 'cand', '_code' => 422];
+        return sf_dossier_pastille((int) $cand);
+    }
+    if ($method === 'POST' && $path === '/suivi-franchise/statut') {
+        $cand = $corps['cand'] ?? null;
+        if (!(is_int($cand) && $cand > 0) && !(is_string($cand) && preg_match('/^[1-9]\d{0,9}$/D', $cand))) return ['error' => 'cand', '_code' => 422];
+        return sf_statut_fiche((int) $cand, (string) ($corps['statut'] ?? ''), (string) ($corps['motif'] ?? ''), (string) ($user['name'] ?? ''));
     }
     if ($method === 'POST' && $path === '/suivi-franchise/passer') {
         $cand = $corps['cand'] ?? null;

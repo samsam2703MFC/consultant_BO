@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Candidate, Stage } from './data'
 import { clamp } from './data'
-import { BlocModeles, CarteACocher, PanneauAppel, type FicheProps } from './FicheCandidat'
+import { BlocModeles, CarteACocher, gesteSuivi, PanneauAppel, type FicheProps } from './FicheCandidat'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -78,6 +78,8 @@ export function PanneauEtape({ c, stages, i, a, dedie, contact = true, finale }:
   const tel = (c.phone ?? '').trim()
   const bloque = a.bloque ?? ''
   const busy = !!a.busy
+  // Suivi franchisé basculé : à la Signature, « Envoyer au Suivi franchisé » ; passé, l'ouvrir au cockpit.
+  const gs = gesteSuivi(a.suivi, ici, !!c.closed)
   if (!st) return null
 
   const valider = () => {
@@ -173,7 +175,13 @@ export function PanneauEtape({ c, stages, i, a, dedie, contact = true, finale }:
             {i < ici && a.onRamener && (
               <button type="button" onClick={() => a.onRamener!(i)} disabled={busy} style={btnEtape()} title="Rien n’est envoyé au candidat">↩ Ramener le dossier à cette étape</button>
             )}
-            {enCours && (suivante ? (
+            {enCours && gs && (gs.ouvrir
+              ? <button type="button" onClick={a.suivi!.onOuvrir} style={btnEtape(true)}>{gs.libelle}</button>
+              : <button type="button" onClick={() => a.suivi!.onEnvoyer(gs.valider)} disabled={busy || a.suivi!.enCours || (gs.valider && !!bloque)}
+                  title={(gs.valider && bloque) || 'Le contrat est signé : le dossier passe au Suivi franchisé du cockpit (rien n’est envoyé au candidat)'}
+                  style={btnEtape(true, !busy && !a.suivi!.enCours && !(gs.valider && bloque))}>{gs.libelle}</button>)}
+            {enCours && gs?.message && <span style={{ fontSize: 12, color: a.suivi?.erreur ? ACCENT : MUT, flex: '1 1 160px', minWidth: 0 }}>{gs.message}</span>}
+            {enCours && !gs && (suivante ? (
               <button type="button" onClick={valider} disabled={busy || !!bloque} title={bloque || undefined} style={btnEtape(true, !busy && !bloque)}>
                 {finale && !bloque ? finale.libelle : `✓ Valider l’étape ${ici + 1} → ${suivante.name}`}</button>
             ) : (
@@ -181,7 +189,7 @@ export function PanneauEtape({ c, stages, i, a, dedie, contact = true, finale }:
                 style={{ ...btnEtape(true, !busy && !bloque), background: bloque ? '#B8B2A8' : VERT }}>🏁 Clôturer — parcours abouti</button>
             ))}
             {i > ici && <span style={{ fontSize: 12, color: MUT }}>Étape à venir : le dossier est à l’étape {ici + 1} · {stages[ici]?.name}</span>}
-            {enCours && bloque && <span style={{ fontSize: 12, color: AMBRE, flex: '1 1 160px', minWidth: 0 }}>{bloque}</span>}
+            {enCours && bloque && (!gs || gs.valider) && !gs?.message && <span style={{ fontSize: 12, color: AMBRE, flex: '1 1 160px', minWidth: 0 }}>{bloque}</span>}
             <span style={{ flex: '1 1 auto' }} />
             {a.retenir && !a.retenir.deja && <button type="button" onClick={a.retenir.onRetenir} disabled={busy} style={{ ...btnEtape(), color: VERT }}>★ Retenir</button>}
             <button type="button" onClick={a.onStop} disabled={busy} style={{ ...btnEtape(), color: ACCENT, borderColor: 'rgba(141,29,44,.32)' }}>⛔ Arrêter le parcours</button>

@@ -8310,7 +8310,7 @@
     const lignes = L.map(x => { const [c, mot] = IAN_STATUT[x.statut] || ['', x.statut]; const choisi = (a.choix || {})[x.cle];
       return `<tr><td>${esc(x.dit)}</td><td>${esc(x.source || '')}</td><td class="${choisi ? 'ok' : c}">${choisi ? 'Votre choix : « ' + esc(choisi) + ' »' : mot}</td></tr>`; }).join('');
     // Voie 4 : la campagne du réseau où est le magasin donne le cadre (ce qu'il faut dire, ce qu'il ne faut pas dire).
-    const cadre = (a.cadre || []).map(c => `<p class="ia-ann-cd"><span>Le cadre : campagne « ${esc(c.nom)} »</span>${c.dire ? `Ce qu’il faut dire : « ${esc(c.dire)} »` : ''}${c.eviter ? `<br>Ce qu’il ne faut pas dire : « ${esc(c.eviter)} »` : ''}</p>`).join('');
+    const cadre = (a.cadre || []).map(c => `<p class="ia-ann-cd"><span>Le cadre : campagne « ${esc(c.nom)} »</span>${c.dire ? `Ce qu’il faut dire : « ${esc(c.dire)} »` : ''}${c.eviter ? `<br>Ce qu’il ne faut pas dire : « ${esc(c.eviter)} »` : ''}${(c.promotions || []).map(p => `<br>Promotion de TF Buddy : ${esc(p.nom)}${p.detail ? ' · ' + esc(p.detail) : ''}`).join('')}</p>`).join('');
     return `<h4>Ton message, vérifié</h4>${cadre}<table class="ia-ann-t"><tr><th style="width:30%">Ce que tu veux dire</th><th>Ce que disent les données du réseau</th><th style="width:22%">Dans le post</th></tr>${lignes}</table>
       <p class="m">Rien n’est écrit qui ne soit dans ces données : un prix, une remise ou une date vient de TF Buddy ou du réseau, jamais du message. Hors du cadre, il ne l’écrit pas.</p>`;
   }

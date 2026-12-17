@@ -10,9 +10,20 @@
  * https) — le cockpit ne croit X-Forwarded-For que d'une requête locale qui porte le jeton de service : par
  * l'adresse publique, tous les téléphones partageraient une seule limite d'essais de PIN. Le cookie `cdn_app`,
  * l'adresse du client, le User-Agent et les fichiers (PDF, photos) passent tels quels ; le Set-Cookie du cockpit est remis au
- * chemin de l'API du CRM (le téléphone garde sa session). Cockpit injoignable : 502 JSON, en 20 s au plus.
+ * chemin de l'API du CRM (le téléphone garde sa session). Cockpit injoignable : 502 JSON, en 20 s au plus (45 s pour
+ * les trois routes qui fabriquent un PDF ou un gros dossier, sf_relais_delai).
+ * Renforcé au plan 4 : seules GET, POST, DELETE et HEAD passent (405 sinon, rien ne part) ; une requête de forme douteuse
+ * reçoit 400 (jamais les routes /app/* du CRM) ; la session du CRM est libérée dès que le relais est retenu, après ce
+ * contrôle (un relais lent ne bloque pas les autres requêtes du même navigateur) ;
+ * `X-Content-Type-Options` du cockpit est rendu ; en HEAD, ni corps ni Content-Length.
  * Journal : la méthode, le chemin (sans la requête) et le code — jamais une donnée personnelle.
  */
+
+/** Les méthodes que les deux applications emploient (et HEAD) : les seules relayées. */
+const SF_RELAIS_METHODES = ['GET', 'POST', 'DELETE', 'HEAD'];
+
+/** Les routes lentes (PDF du dossier, rapport et attestation de formation) : 45 s au lieu de 20. */
+const SF_RELAIS_LENTES = ['/app/projet', '/formation-app/rapport', '/formation-app/attestation'];
 
 function sf_relais_actif(): bool
 {
@@ -143,6 +154,12 @@ function sf_relais_chemin_ok(string $path): bool
     return (bool) preg_match('#^/(?:app|formation-app)(?:/[A-Za-z0-9_-]+)+$#D', $path);
 }
 
+/** Le délai d'attente du cockpit pour un chemin relayé, en secondes : 45 pour SF_RELAIS_LENTES, 20 ailleurs. */
+function sf_relais_delai(string $path): int
+{
+    return in_array($path, SF_RELAIS_LENTES, true) ? 45 : 20;
+}
+
 /** 502 JSON, rien n'est envoyé au cockpit ; journal : méthode, chemin, code et une courte raison. */
 function sf_relais_injoignable(string $method, string $path, string $raison): bool
 {
@@ -155,18 +172,37 @@ function sf_relais_injoignable(string $method, string $path, string $raison): bo
 
 /**
  * Relaie /app/* et /formation-app/* au cockpit quand le relais est allumé : rend true (réponse envoyée), sinon false
- * (le CRM répond lui-même). Le chemin est regardé d'abord (forme stricte : rien n'est lu pour une autre route ni
- * pour un chemin douteux), puis le réglage.
+ * (le CRM répond lui-même). Le préfixe est regardé d'abord (rien n'est lu pour une autre route), puis le réglage : éteint,
+ * le CRM répond à tout, comme avant. Allumé, la forme stricte du chemin (sf_relais_chemin_ok) et de la requête est contrôlée
+ * AVANT de libérer la session : une requête forgée reçoit 400 `chemin` — elle ne retombe jamais dans les routes /app/* du
+ * CRM lui-même (qui liraient et écriraient, par les vues crm_cdn_*, les tables du cockpit sans passer par lui).
  */
 function sf_relais(string $method, string $path): bool
 {
-    if (!sf_relais_chemin_ok($path)) return false;
+    if (!preg_match('#^/(?:app|formation-app)/#', $path)) return false;
     if (!sf_relais_actif()) return false;
-
     $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
     // La requête vient après « ? » : elle ne peut pas changer le chemin ; on refuse quand même ce qui n'a rien à y
-    // faire (espace, caractère de contrôle, « # » qui couperait l'adresse) — le CRM répond alors lui-même.
-    if (preg_match('/[^\x21-\x7E]|#/', $qs)) return false;
+    // faire (espace, caractère de contrôle, « # » qui couperait l'adresse).
+    if (!sf_relais_chemin_ok($path) || preg_match('/[^\x21-\x7E]|#/', $qs)) {
+        error_log('crm sf-relais: ' . $method . ' (chemin refusé) → 400');
+        http_response_code(400);
+        header('Content-Type: application/json; charset=utf-8');
+        echo '{"error":"chemin"}';
+        return true;
+    }
+    // Retenu : la session du CRM (crm_sid, ouverte par index.php) n'a rien à faire ici — sans cela, elle resterait
+    // verrouillée pendant toute l'attente du cockpit et bloquerait les autres requêtes du même navigateur.
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    if (!in_array($method, SF_RELAIS_METHODES, true)) {
+        error_log('crm sf-relais: ' . $method . ' ' . $path . ' → 405');
+        http_response_code(405);
+        header('Allow: ' . implode(', ', SF_RELAIS_METHODES));
+        header('Content-Type: application/json; charset=utf-8');
+        echo '{"error":"methode"}';
+        return true;
+    }
+
     $url = nl_cockpit_base() . '/formation/suivi-franchise' . $path . ($qs !== '' ? '?' . $qs : '');
     $propre = fn ($v): string => str_replace(["\r", "\n"], '', trim((string) $v));
 
@@ -193,17 +229,19 @@ function sf_relais(string $method, string $path): bool
     if ($jeton === '') return sf_relais_injoignable($method, $path, 'jeton');
     $entetes[] = 'X-Service-Token: ' . $jeton;
 
-    $r = sf_relais_requete($method, $url, $entetes, (string) file_get_contents('php://input'));
+    $r = sf_relais_requete($method, $url, $entetes, $method === 'HEAD' ? '' : (string) file_get_contents('php://input'), sf_relais_delai($path));
     if ($r['erreur'] !== null || $r['code'] < 100) return sf_relais_injoignable($method, $path, (string) $r['erreur']);
 
     http_response_code($r['code']);
-    foreach (['content-type' => 'Content-Type', 'content-disposition' => 'Content-Disposition', 'cache-control' => 'Cache-Control'] as $k => $nom) {
+    foreach (['content-type' => 'Content-Type', 'content-disposition' => 'Content-Disposition', 'cache-control' => 'Cache-Control',
+              'x-content-type-options' => 'X-Content-Type-Options'] as $k => $nom) {
         if (isset($r['entetes'][$k][0])) header($nom . ': ' . $r['entetes'][$k][0]);
     }
     $chemin = sf_relais_chemin_cookie();
     foreach ($r['entetes']['set-cookie'] ?? [] as $sc) header('Set-Cookie: ' . sf_relais_cookie($sc, $chemin, sf_relais_https()), false);
-    header('Content-Length: ' . strlen($r['corps']));
     error_log('crm sf-relais: ' . $method . ' ' . $path . ' → ' . $r['code']);
+    if ($method === 'HEAD') return true;   // ni corps ni Content-Length : celui d'une réponse vide serait faux
+    header('Content-Length: ' . strlen($r['corps']));
     echo $r['corps'];
     return true;
 }

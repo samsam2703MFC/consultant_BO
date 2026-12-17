@@ -1027,6 +1027,14 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   community manager dans l'Assistant IA (le brief, dix mises en page en 4:5 dont L'étiquette, interrupteur « Prix »,
   menu « Promo ▾ » des promotions et menus de TF Buddy, Médiathèque) : sans effet sur le texte. ART-PIL-01 v1.18 et
   SOP-PIL-01 v1.12 inchangées.
+- **17/12/2026 — ART-PIL-01 v1.19 écrite, NON encodée** (dashboard jusqu'à `dd3235df` du 16/12, 62 commits depuis
+  `a30cd21c`) : la page Les chiffres › Briefing du lundi (`3722c721`, `8417a333` et suivants) — nouvelle partie 22 « Le
+  briefing du lundi » (parties 22 à 38 renumérotées 23 à 39, sans capture), partie 2 (le rail), une question. Hors
+  champ : posts et message du magasin dans l'Assistant IA, Offres (plafond de remise), Bureaux, export des ventes du
+  jour (Paramètres), Mon catalogue, Rapports › Mois. Encodage refusé par le serveur (401 « Connectez-vous avec votre
+  téléphone. ») : la fiche reste en v1.18. SOP-PIL-01 v1.12 inchangée. Captures non refaites (garde d'accès ; fichiers
+  servis identiques à la branche de déploiement). NL à relire. À décider : une étape de la SOP (lundi) pour présenter la
+  feuille et écrire les défis.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
@@ -1747,6 +1755,19 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - Captures : `data/formation/nouveautes/captures_analyse.js`, `captures_formateur.js`, `captures_reseaux.js` (lecture
   seule). Thème 28 (Cartes de visite) toujours « à rédiger » ; deux mises à jour signalées (0.0.32 rapport automatique
   des visites, 0.0.67 le Formateur dans le lecteur), trois sujets écartés (`ETAT.json`).
+
+### Passe du 17/12/2026 (publication automatique refusée : 401)
+
+- Thème 28, « Le dashboard : Marketing › Cartes de visite (le générateur, couleur, police, illustration, lignes) »
+  (`art-dash-cartes`) — rédigé, v1.0, non encodé (bouton Franchisé ; D2.3, FO-43 et FO-45 ; 8 parties, 3 photos,
+  4 questions).
+- Thème 29, « Le dashboard : Paramètres › Mails et automatisations (l’export des ventes du jour, le rappel la veille du
+  retrait, les fiches des promotions) » (`art-dash-mails`) — rédigé, v1.0, non encodé (bouton Franchisé ; D7.1, FO-41
+  et FO-36 ; 8 parties, 1 photo : la boîte de Halle n’est pas reliée, la page ne se règle que boîte ouverte).
+- Encodage refusé pour les deux : 401 « Connectez-vous avec votre téléphone. » (les écritures du module demandent une
+  session de la connexion commune) ; ils restent « redige » dans `ETAT.json`, à encoder dès que la routine a un accès.
+- Captures : `data/formation/nouveautes/captures_cartes_mails.js` (lecture seule). Sept mises à jour signalées, huit
+  sujets écartés (`ETAT.json`).
 
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 

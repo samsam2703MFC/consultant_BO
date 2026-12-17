@@ -6759,3 +6759,36 @@ sources au plus), en BROUILLON ; le rapport part par e-mail aux adresses réglé
 qu'une fois par mois ; aussi « Relire maintenant » et l'ouverture de l'écran si la dernière relecture a plus de 35 jours.
 Statistiques du CRM (`GET /v1/integration/recrutement/examens-stats`) : par question posée et réussie (entraînements et
 examen final), dossiers ouverts et réussis.
+
+## Formation · Suivi franchisé — routes d'intégration avec le CRM (12/12/2026 ; plan 4, 16/12/2026)
+
+Les routes du Suivi franchisé (`formation/src/suivi_franchise/routes.php`, `sfRouteIntegration`) que le CRM appelle
+avec le jeton de service (`X-Service-Token` = `erp_jeton_service`, 401 `{"error":"jeton de service"}` sans lui), sous
+`/formation/suivi-franchise/integration/…`. Le CRM les appelle par le serveur lui-même (`sf_cockpit`, CRM
+`lib/sf_cockpit.php` : 8 s pour une lecture, 15 s pour une écriture). Avant la migration 008 : 503 `{"error":"migration"}`
+(sauf `etat`). Procédure de la bascule : `formation/docs/BASCULE-SUIVI-FRANCHISE.md`.
+
+| Route | Corps | Réponse |
+|---|---|---|
+| `GET integration/etat` (plan 4) | — | `{actif, migration, crmUrl}` — servi éteint (`sf.actif` ≠ 1) et avant la migration, sans lire de table `for_*` ; admis dans la liste blanche `erpRouteIntegration` (`shared/src/erp_cles.php`). Le précontrôle du CRM avant de basculer. |
+| `POST integration/dossiers` | `{candId, nom, email, telephone, lang, oppId, ville, consultant, signeLe, crmUrl}` | `{id, cree, pin, lien, countdownId}` — le passage de relais, idempotent sur `candId` (rejoué : le même dossier, `cree` faux, le même PIN). 409 `inactif` (`sf.actif` ≠ 1), 409 `crm_url` (adresse publique du CRM inconnue ; `crmUrl` la pose), 409 `homonyme`, 409 `countdown_existant`, 422 `candidat`, 503 `occupe` (verrou du nom). |
+| `GET integration/dossiers/{cand}` | — | `{id, etape, etapeNom, etapeIdx, total, ouverture, joursRestants, statut, lien}` ou 404. `id` (le n° du dossier, plan 4) : le lien signé du CRM ouvre `#dossier?id=<id>`. |
+| `PUT integration/dossiers/{cand}` | `{nom?, email?, telephone?, lang?, statut?, motif?, par?}` | `{ok, id}` — l'identité (un renommage fait suivre countdown, formation, examen, guides) ; 404 sans dossier, 409 `homonyme`, 422 `nom` / `email` / `lang`, 503 `occupe`. `statut` (`arrete` \| `ouvert`, plan 4 final) : « Arrêter » / « Rouvrir » une fiche passée au CRM — le dossier prend cet état comme par le geste du cockpit (motif, note au fil du cockpit), SANS rappeler le CRM → `{ok, id, statut, change}` (`change` faux : déjà dans cet état) ; 422 `statut`, 422 `motif` (arrêt sans motif), 409 `abouti` (arrêter un dossier abouti). |
+| `DELETE integration/dossiers/{cand}[?nom=<nom>][&rgpd=1]` | — | `{ok}` — le dossier et tout ce qui s'y rattache. Sans dossier pour ce candidat : 404, ou, avec `?nom=` (plan 4, l'effacement RGPD du CRM), les lignes rangées sous ce nom (countdown, suivi de formation ajouté à la main) sont effacées → `{ok, sansDossier: true}`, 409 `homonyme` si un dossier porte ce nom (rien n'est effacé). `rgpd=1` (l'effacement RGPD seulement) : dans la même transaction, les traces du Suivi franchisé au journal du cockpit (`ceo_journal_entry`, acteur `suivi-franchise`) qui portent le nom — ou un ancien nom du dossier (traces `dossier_renomme`) — en projet ou en message deviennent « candidat effacé », et la trace de l'effacement ne porte pas le nom. Sans `rgpd` (remise au DIP, recommencer) : le journal ne change pas. |
+| `GET integration/guide/{cand}` | — | `{points, lien, pin, ouverture, consultant: {nom, email, telephone}}` ou 404 — le Guide pré-ouverture et le pack de signature du CRM ; `consultant` (plan 4) : le consultant du countdown et son contact affiché (`''` quand il manque). |
+| `GET integration/formateurs/{cand}` | — | `{blocs: {n: nom}}` ou 404 — les formateurs désignés du dossier. |
+| `GET integration/emplacement/{opp}` | — | `{ouverture, countdownId}` (null, null sans countdown) — le Réseau du CRM. |
+| `POST integration/passe` | `{force?}` | `{actif, countdown, guides}` — les rappels du countdown et des renouvellements (cron du cockpit, toutes les 5 minutes) ; `actif: false` et rien ne part tant que `sf.actif` ≠ 1. |
+
+Route de la page du Suivi franchisé (session du siège, pas le jeton), ajoutée au plan 4 :
+`POST /formation/suivi-franchise/dossiers/{id}/premier-mail` `{apercu?, email?, sms?, objet?, corps?, smsTexte?}` — le
+premier e-mail du suivi (étape 0), après la bascule : `apercu` rend la composition `{mail, sms}` ; sinon l'envoi, l'étape
+n'avance pas, la vue du dossier et `envois {mail, sms}`. 404 `introuvable`, 409 `arrete` / `abouti`, 409 `premier_deja`
+(déjà parti, ou dossier plus à l'étape 0), 422 `canal`, 503 `occupe`. Seuls les dossiers reçus par le passage de relais
+(`for_sf_dossiers.recu_le`) montrent la carte « Premier e-mail du suivi » (`premierMail.aEnvoyer` de la vue).
+
+Les deux applications passent par `/formation/suivi-franchise/app/…` et `/formation-app/…` (`sfRoutePublique`, sans
+session ; 503 `{"error":"suivi_franchise_eteint"}` tant que `sf.actif` ≠ 1, jamais 401) : en direct par
+`/suivi-franchise/api/…`, ou par le relais du CRM (`/crm/api/app/*`, `/crm/api/formation-app/*`, réglage
+`sf_apps_cockpit` du CRM) — seulement GET, POST, DELETE et HEAD, 20 s d'attente (45 s pour `/app/projet`,
+`/formation-app/rapport`, `/formation-app/attestation`).

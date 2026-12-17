@@ -216,6 +216,26 @@ Back office → Suivi → **En direct**, relu toutes les 3 secondes :
   sa dernière phrase et son budget montré (le réel en infobulle). Une question posée à l'Assistant IA du dashboard
   apparaît comme dernière demande, sans son avancement (elle ne passe pas par Troop).
 
+## Ce qui a changé le 12/12 et le 16/12/2026
+
+- **Consommation et Bilan des agents** (12/12/2026) : back office → Suivi → **Consommation** — les jetons et les euros
+  de chaque agent, magasin par magasin et pour le réseau (période : ce mois, le mois dernier, 30 ou 90 jours), et qui
+  l'utilise ; Les postes → **Bilan des agents** — qui utilise quoi (questions par personne et par agent) et les jetons
+  des 12 dernières semaines glissantes, en lignes fines, puis un petit graphique par agent à la même échelle. Le coût
+  réel, jamais le montré ; les questions de l'Assistant IA du dashboard sont sur une ligne « Assistant IA des magasins ».
+- **La pub des posts en euros payés à Meta** (16/12/2026) : un budget à part du budget IA de la boutique, en euros réels.
+  Le réseau règle au back office → **Budget** les montants par jour (1 à 5 € par défaut), les durées (3, 5 ou 7 jours) et
+  le plafond du mois (200 € par magasin) ; la carte de la pub montre la pub de chaque boutique. Le franchisé choisit dans
+  ces bornes, au dashboard et dans « Créer un post » ; il ne les règle pas. Les pubs engagées avant restent au budget IA.
+- **Le message d'un magasin** (16/12/2026) : quand le franchisé dit au community manager du dashboard le message à faire
+  passer, Troop le relit contre les faits lus par le Marketing (promotions, catalogue et prix de TF Buddy, campagnes du
+  réseau, fiche du magasin) — chaque chose dite est acceptée, « chez nous », à choisir ou hors du cadre — puis écrit le
+  titre, le bandeau et les textes ; jamais un montant, un lien ou une promotion hors des faits. Le titre du visuel est la
+  phrase écrite sur l'image, sans prix. Quand une campagne du réseau dit « ce qu'il faut dire » et « ce qu'il ne faut pas
+  dire », c'est le cadre ; ses promotions de TF Buddy reliées sont citées avec leurs conditions. Si la charte du réseau
+  demande une correction, Troop réécrit une fois. Au budget du mois de la boutique (« posts écrits ») ; rien n'est
+  programmé ni publié par Troop.
+
 ## La voix et la dictée
 
 - **Voix ElevenLabs**, active dès que la clé est là ; voix par défaut Siba, au

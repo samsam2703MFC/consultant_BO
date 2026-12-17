@@ -66,6 +66,31 @@ final class ErpPromotionService
         return ['rows' => $rows, 'sources' => $sources];
     }
 
+    /**
+     * UNE promotion à la forme du module, si TF Buddy la connaît et que l'appelant la voit (son périmètre) :
+     * `found` null sinon. `error` : TF Buddy n'a pas pu répondre (aucun compte, refus, injoignable).
+     *
+     * @return array{found: ?array<string,mixed>, error: ?string}
+     */
+    public function one(AuthContext $auth, string $family, int $erpId): array
+    {
+        if (!$this->repository->hasAccount()) {
+            return ['found' => null, 'error' => ErpClient::missingConfiguration()];
+        }
+        try {
+            $raw = $this->repository->one($family, $erpId);
+        } catch (RuntimeException $echec) {
+            return ['found' => null, 'error' => $echec->getMessage()];
+        }
+        if ($raw === null) {
+            return ['found' => null, 'error' => null];
+        }
+        $row = $this->normalize($family, ['id' => $erpId] + $raw);
+        $rows = $this->repository->visibleTo($auth, $this->withNames([$row]));
+
+        return ['found' => $rows[0] ?? null, 'error' => null];
+    }
+
     /** Vrai si un compte est là pour lire les promotions (celui du module ou celui de Social). */
     public function hasAccount(): bool
     {

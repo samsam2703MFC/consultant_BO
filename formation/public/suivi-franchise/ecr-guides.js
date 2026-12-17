@@ -277,9 +277,8 @@
         if (!SF.encore(g) || st !== X) return;
         SF.ACT = ACT_EX;
         SF.entete('Formation', 'Examens théoriques', recherche('sf-ex-q', 'Un candidat, un lieu'));
-        const portail = SF.CFG && SF.CFG.portailFormation;
         $('page').innerHTML = '<div class="sf-ex">'
-          + `<div class="sf-petit sf-mut sf-fo-sous"><span id="sf-ex-sous"></span>${portail ? ` · <a class="sf-cd-lien" href="${esc(String(portail).replace(/#.*$/, '') + '#/rfexamens')}" target="_blank" rel="noopener" title="Les thèmes, les questions et leur validation : dans le portail de formation">Questions ↗</a>` : ''}</div>`
+          + `<div class="sf-petit sf-mut sf-fo-sous"><span id="sf-ex-sous"></span> · <a class="sf-cd-lien" href="formation/#/rfexamens" title="Les thèmes, les questions et leur validation : Banque de questions">Questions</a></div>`
           + '<section class="card sf-liste"><div class="sf-defile">'
           + `<div class="sf-tete sf-ex-l">${COLS_EX.map(([k, l, w]) => `<span class="sf-c" style="width:${w}px"${TITRES_EX[k] ? ` title="${esc(TITRES_EX[k])}"` : ''}>${esc(l)}</span>`).join('')}`
           + '<span class="sf-c--reste">Reste à faire</span></div>'

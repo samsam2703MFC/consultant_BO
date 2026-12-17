@@ -386,6 +386,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   (le message de la campagne pour le community manager, Marketing) ; « ce qu'il faut dire » est le cadre du post (une
   demande vague l'écrit, ses nombres sont des faits), « ce qu'il ne faut pas dire » est `hors` et n'ouvre aucun nombre
   (`tr_btqn_valider` le retire des faits avant de compter).
+  **Les promotions reliées à une campagne** (16/12/2026, « Coder la maquette », `marketing/app/docs/maquettes/campagne-promotions-tfbuddy`) :
+  `faits.campagnes[].promotions [{nom, detail}]` (le résumé que le Marketing a copié au lien : mécanique, conditions,
+  dates, boutiques), dit « promotion de TF Buddy reliée » dans les faits ; Troop la cite avec ses conditions, n'en change
+  ni n'en invente rien, et la met `hors` dans un magasin qu'elle ne nomme pas ; ses nombres sont des faits.
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de
@@ -450,7 +454,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Budget (PDG, audit, réseau, dépenses du jour), Postes (les six métiers : nom, ce qu'ils prennent, lisent, rendent
   compte, échelle, mots-clés en plus, actif — `src/personnalisation.php`, `tr_roles()`, réglage `postes`), Humeurs (les
   noms des cinq bilans, crier ou non, curseurs du caractère), Danses (actif, à l'ouverture, au salut, seuil, durée,
-  texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (questions des consultants et franchisés). Lien
+  texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (les questions posées aux agents, celles du PDG comprises depuis le 17/12/2026 ; sans les rapports ni les
+  alertes). Lien
   depuis la roue du PDG.
   **Le mode cadre** (09/12/2026, Sam : « déplacer le trooper dans consultant BO ») : `?cadre=cockpit` pose la classe
   `cadre` sur `<html>` de la page et du back office, que le cockpit montre (Assistant IA › Assistant de la marque et

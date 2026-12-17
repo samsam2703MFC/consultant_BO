@@ -112,6 +112,8 @@ export type PortalProfile = {
   age?: number | null; level?: number | null; completion?: number | null; appliedOn?: string | null
 }
 export type Candidate = {
+  /** N° de la fiche (crm_candidates.id) — rendu seulement une fois le Suivi franchisé basculé (lu, jamais écrit). */
+  id?: number
   // email : clé de liaison avec le lead de la landing et le compte portail.
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
   /** Emplacement visé, par identifiant (`crm_cd_opportunities.id`). `zone` n'est que

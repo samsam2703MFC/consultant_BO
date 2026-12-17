@@ -61,7 +61,8 @@ function sfAnMots(string $t): array
 
 /**
  * Le cadre du magasin : {langues, magasin {nom, adresse, heures}, promotions [{id, nom, libelle, quand, mention, produits}],
- * produits [{id, nom, prix}], campagnes [{nom, quand, dire, eviter, enCours}] (dire / eviter : le message de la campagne pour le community manager), ouvert, canaux, lu {promotions, campagnes}}.
+ * produits [{id, nom, prix}], campagnes [{nom, quand, dire, eviter, enCours, promotions [{nom, detail}]}] (dire / eviter : le message de la campagne
+ * pour le community manager ; promotions : celles de TF Buddy reliées à la campagne, nom et résumé), ouvert, canaux, lu {promotions, campagnes}}.
  */
 function sfAnCadre(string $shop, string $message): array
 {
@@ -96,7 +97,10 @@ function sfAnCadre(string $shop, string $message): array
                 if ($f === 'socTrOperations') {
                     // Le message de la campagne pour le community manager (Marketing, migration 065) : le cadre du post.
                     $campagnes[] = ['nom' => (string) $x['titre'], 'quand' => trim(preg_replace('/^Opération du réseau /u', '', (string) $x['pourquoi'])),
-                        'dire' => (string) ($x['dire'] ?? ''), 'eviter' => (string) ($x['eviter'] ?? ''), 'enCours' => !empty($x['enCours'])];
+                        'dire' => (string) ($x['dire'] ?? ''), 'eviter' => (string) ($x['eviter'] ?? ''), 'enCours' => !empty($x['enCours']),
+                        // Les promotions de TF Buddy reliées à la campagne (Marketing, migration 066) : Troop les cite telles quelles.
+                        'promotions' => array_values(array_map(static fn ($p) => ['nom' => (string) ($p['nom'] ?? ''), 'detail' => (string) ($p['detail'] ?? '')],
+                            array_filter((array) ($x['promotions'] ?? []), static fn ($p) => is_array($p) && (string) ($p['nom'] ?? '') !== '')))];
                 }
                 foreach ((array) $x['produits'] as $p) { $prendre($p); }
             }
@@ -219,13 +223,21 @@ function sfAnTexteRefus(string $t, array $permis): ?string
 }
 
 /** Une annonce programmée : son post de la boutique (sa clé dans `trooper.proposition`), ou null. */
-/** Le texte « ce qu'il faut dire » des campagnes du réseau où est la boutique (en cours ou qui commencent bientôt). */
+/**
+ * Le texte « ce qu'il faut dire » des campagnes du réseau où est la boutique (en cours ou qui commencent bientôt), et le
+ * résumé des promotions de TF Buddy qui leur sont reliées (leurs montants, dates et heures sont des données du réseau).
+ */
 function sfAnCampagnesDire(string $shop): string
 {
     try {
         [$l] = socTrOperations($shop, sfCatalogue($shop), date('Y-m-d'), 12);
     } catch (Throwable $e) { error_log('agentannonce : campagnes — ' . $e->getMessage()); return ''; }
-    return implode(' ', array_filter(array_map(static fn ($x) => trim((string) ($x['dire'] ?? '')), $l), 'strlen'));
+    $t = [];
+    foreach ($l as $x) {
+        $t[] = trim((string) ($x['dire'] ?? ''));
+        foreach ((array) ($x['promotions'] ?? []) as $p) { if (is_array($p)) { $t[] = trim((string) ($p['detail'] ?? '')); } }
+    }
+    return implode(' ', array_filter($t, 'strlen'));
 }
 
 function sfAnDeja(string $shop, string $cle): ?array

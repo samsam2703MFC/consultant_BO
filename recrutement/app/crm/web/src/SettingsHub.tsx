@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ancreDe } from './route'
-import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages, lireMetaAds, reglerMetaAds, lireCles, lireEtatDeepl, type EtatDeepl, type MetaAdsEtat, type CleIntegration } from './api'
+import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages, lireMetaAds, reglerMetaAds, lireCles, lireEtatDeepl, lireEtatSuivi, basculerSuivi, type EtatSuivi, type EtatDeepl, type MetaAdsEtat, type CleIntegration } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { coutSms } from './EcrireGroupe'
 import { TraductionsModele } from './Traductions'
@@ -116,7 +116,9 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
   )
 }
 
-export default function SettingsHub({ settings, onSaved, rubrique: tab, sous = '', stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, ancre = '', onAncre }: {
+export default function SettingsHub({ settings, onSaved, rubrique: tab, sous = '', stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, ancre = '', onAncre, onOuvrirSuivi }: {
+  /** Ouvre le Suivi franchisé du cockpit (nouvel onglet). */
+  onOuvrirSuivi?: () => void
   settings: AiSettings; onSaved: (s: AiSettings) => void; rubrique: Rubrique; stageNames: string[]
   /** Le sous-menu choisi (sousDe, parametres.ts) : UN bloc par page (client, 6 nov. 2026 : « paramètre › sous-paramètre »). */
   sous?: string
@@ -150,7 +152,8 @@ export default function SettingsHub({ settings, onSaved, rubrique: tab, sous = '
       {tab === 'google' && <GoogleBlock settings={settings} onSaved={onSaved} />}
       {tab === 'signature' && <DocusignBlock settings={settings} onSaved={onSaved} />}
       {tab === 'ia' && <AiBlock settings={settings} onSaved={onSaved} />}
-      {tab === 'donnees' && (sous === 'tfbuddy' ? <TfbuddyBlock /> : sous === 'scouting' ? <ScoutingBlock /> : <CockpitBlock />)}
+      {tab === 'donnees' && (sous === 'tfbuddy' ? <TfbuddyBlock /> : sous === 'scouting' ? <ScoutingBlock />
+        : sous === 'suivi' ? (isAdmin ? <SuiviFranchiseBlock settings={settings} onSaved={onSaved} onOuvrir={onOuvrirSuivi} /> : <p style={{ fontSize: 13, color: '#7A736A', margin: 0 }}>Réservé à un administrateur.</p>) : <CockpitBlock />)}
       {tab === 'cles' && isAdmin && <ClesBlock />}
       {tab === 'contacts' && (sous === 'notifications' ? <NotificationsBlock settings={settings} /> : <ContactsBlock settings={settings} onSaved={onSaved} />)}
       {/* Parcours : ses deux blocs de règles (les étapes elles-mêmes vivent dans App). */}
@@ -1274,6 +1277,64 @@ function CockpitBlock() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <Saved msg={etat} />
           <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={tester}>{busy ? 'Lecture du Cockpit…' : 'Enregistrer et tester'}</button>
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Suivi franchisé — la bascule des dossiers signés vers le cockpit (plan 4) ---------------- */
+function SuiviFranchiseBlock({ settings, onSaved, onOuvrir }: { settings: AiSettings; onSaved: (s: AiSettings) => void; onOuvrir?: () => void }) {
+  const [e, setE] = useState<EtatSuivi | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const lire = async () => setE(await lireEtatSuivi())
+  useEffect(() => { void lire() }, [])
+  const actif = e ? e.actif : !!settings.suiviFranchise?.actif
+  const basculer = async () => {
+    const vers = !actif
+    if (!window.confirm(vers
+      ? 'Basculer le Suivi franchisé vers le cockpit ?\n\nLes dossiers signés passent au Suivi franchisé du cockpit ; le CRM s’arrête à l’étape « Signature » et ne montre plus le countdown, l’application mobile ni le pack et l’examen.'
+      : 'Revenir au CRM ?\n\nLe CRM reprend le countdown, l’application mobile et le pack et l’examen ; plus aucun dossier n’est envoyé au cockpit.')) return
+    setBusy(true); setMsg(null)
+    const r = await basculerSuivi(vers)
+    if (r.ok) {
+      const ra = r.rattrapage
+      setMsg({ ok: !ra?.erreur && !(ra?.echecs), text: r.actif
+        ? `Basculé.${ra ? ` ${ra.passes} dossier${ra.passes > 1 ? 's' : ''} signé${ra.passes > 1 ? 's' : ''} passé${ra.passes > 1 ? 's' : ''} au Suivi franchisé${ra.echecs ? `, ${ra.echecs} à reprendre (rattrapage horaire)` : ''}.${ra.erreur ? ' ' + ra.erreur : ''}` : ''}`
+        : 'Revenu au CRM : le countdown, l’application mobile et le pack et l’examen sont de retour.' })
+      onSaved(await getSettings())
+    } else setMsg({ ok: false, text: r.message || (r.error === 'forbidden' ? 'Réservé à un administrateur.' : 'Rien n’a été basculé : réessayez.') })
+    await lire()
+    setBusy(false)
+  }
+  const ck = e?.cockpit
+  const ligne = (lib: string, ok: boolean | null, txt: string) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid rgba(34,34,34,.06)' }}>
+      <span style={{ width: 220, flex: '0 0 auto', fontSize: '12.5px', color: '#5C5852' }}>{lib}</span>
+      <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', fontSize: '11.5px', borderRadius: 6, padding: '2px 0', background: ok == null ? '#EDE7DE' : ok ? '#E7F2EA' : '#F6EDEE', color: ok == null ? '#5C5852' : ok ? '#3f7a52' : '#8D1D2C' }}>{txt}</span>
+    </div>
+  )
+  return (
+    <Section icon="🏁" title="Suivi franchisé" status={e ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', color: e.actif ? '#1A6629' : '#7A736A' }}><span style={{ width: 8, height: 8, borderRadius: 999, background: e.actif ? '#1A6629' : '#E6E0D8' }} />{e.actif ? 'Basculé' : 'Au CRM'}</span> : undefined}
+      help={<>Une fois basculé, le CRM s’arrête à l’étape <b>Signature</b> : « Valider l’étape » devient « Envoyer au Suivi franchisé », et le countdown, l’application du franchisé, la formation et l’examen se suivent dans le <b>Suivi franchisé du cockpit</b>. Le cockpit doit être allumé (sf.actif) et sa reprise faite. « Revenir au CRM » remet tout comme avant.</>}>
+      <div style={{ marginTop: 12 }}>
+        {e === undefined && <div style={{ fontSize: '12.5px', color: '#7A736A' }}>Lecture de l’état…</div>}
+        {e === null && <div style={{ fontSize: '12.5px', color: '#9B2C2C' }}>⚠ L’état n’a pas pu être lu — réessayez.</div>}
+        {e && (<>
+          {ligne('Le CRM', e.actif, e.actif ? 'basculé' : 'avant')}
+          {ligne('Cockpit joignable', ck!.joignable, ck!.joignable ? 'oui' : 'non')}
+          {ligne('Reprise faite au cockpit', ck!.joignable ? ck!.migration : null, ck!.joignable ? (ck!.migration ? 'oui' : 'non') : '—')}
+          {ligne('Suivi franchisé allumé au cockpit', ck!.joignable ? ck!.actif : null, ck!.joignable ? (ck!.actif ? 'oui' : 'non') : '—')}
+        </>)}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
+          <Saved msg={msg} />
+          <span style={{ display: 'inline-flex', gap: 8, marginLeft: 'auto' }}>
+            {actif && onOuvrir && <button type="button" onClick={onOuvrir} style={{ background: '#fff', color: '#1C1A17', border: '1px solid #e6e0d8', borderRadius: 8, padding: '9px 16px', fontSize: '13px', cursor: 'pointer', fontFamily: FONT }}>Ouvrir ↗</button>}
+            <button type="button" style={{ ...primary, opacity: busy || e === undefined ? 0.6 : 1 }} disabled={busy || e === undefined} onClick={() => void basculer()}
+              title={actif ? 'Le CRM reprend le suivi d’après la signature' : 'Le cockpit doit être joignable, allumé et repris'}>
+              {busy ? '…' : actif ? 'Revenir au CRM' : 'Basculer'}</button>
+          </span>
         </div>
       </div>
     </Section>

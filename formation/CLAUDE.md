@@ -9,9 +9,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   servi à `/formation/` (son API à `/formation/api/cockpit/…`), les contenus `formation/data/formation/`, les outils
   `formation/tools/formation/` (à lancer depuis `formation/`).
 - **Un portail à part** (12/12/2026, Sam : « sors le module Formation en portail à part, on le laisse dans le repo ») : le
-  rail commence par le sélecteur des portails (Marketing · Recrutement · Formation · Pilotage · Agents IA, siège seulement),
+  rail commence par le sélecteur des portails (Marketing · Recrutement · Formation · Ouvertures · Pilotage · Agents IA, siège seulement),
   `portails.js` / `portails.css` de ce dossier = COPIES IDENTIQUES de `shared/public/assets/` (`php shared/bin/tests_portails.php`).
-  La page de connexion dit « Portail Formation » quand on vient d'ici. Détail : `docs/PORTAILS.md`.
+  La page de connexion dit « Portail Formation » quand on vient d'ici (« Portail Ouvertures » depuis /ouvertures/). Détail : `docs/PORTAILS.md`.
 - **Le portail Ouvertures** (16/12/2026, Sam : « ne pas mélanger la formation pré-ouverture et la formation SOP ») : la
   pré-ouverture sort du portail Formation. `public/ouvertures/` servi à `/ouvertures/` (le Suivi franchisé et la Formation
   des candidats réunis : `SF_PAGE.cle = 'ouvertures'`, toutes les vues de `sf.js` y vivent) et l'application de Formation
@@ -91,6 +91,39 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   direct (`/suivi-franchise/app/`, `/suivi-franchise/formation/`), et — au plan 4, quand `sf.actif` puis le relais du CRM
   (`sf_apps_cockpit`) s'allument (retour en arrière : dans l'ordre inverse) — les adresses du CRM (`/crm/app/`, `/crm/formation/`, `/crm/api/app/*`,
   `/crm/api/formation-app/*`), transmises au cockpit par ce relais.
+  · **Routes ajoutées pour la bascule du CRM** (plan 4, 16/12/2026 ; procédure `docs/BASCULE-SUIVI-FRANCHISE.md`,
+  contrat `shared/docs/contrat-api.md` § Formation · Suivi franchisé — routes d'intégration) : `GET integration/etat`
+  (jeton de service, servi éteint et avant la migration, sans lire de table `for_*` : `{actif, migration, crmUrl}`, admis
+  dans la liste blanche `erpRouteIntegration`) ; `POST dossiers/{id}/premier-mail` (session du siège : le premier e-mail du
+  suivi, aperçu puis envoi, l'étape n'avance pas ; 409 `premier_deja` une fois parti ; seuls les dossiers reçus par le
+  passage de relais — `for_sf_dossiers.recu_le` — portent la carte) ; `id` (le n° du dossier) dans `GET
+  integration/dossiers/{cand}` et `consultant {nom, email, telephone}` dans `GET integration/guide/{cand}` ; `DELETE
+  integration/dossiers/{cand}?nom=<nom>` (l'effacement RGPD du CRM : sans dossier pour ce candidat, les lignes rangées
+  sous ce nom sont effacées et la réponse est `{ok, sansDossier: true}`, 409 `homonyme` si un dossier porte ce nom ; sans
+  `?nom=`, 404 comme avant) ; `&rgpd=1` (l'effacement RGPD seulement, `sf_journal_pseudonymiser`) : dans la même
+  transaction, les traces `suivi-franchise` de `ceo_journal_entry` qui portent le nom (ou un ancien nom, traces
+  `dossier_renomme`) deviennent « candidat effacé », et la trace de l'effacement ne porte pas le nom — sans `rgpd`
+  (remise, recommencer), le journal ne change pas ; `PUT integration/dossiers/{cand} {statut: 'arrete'|'ouvert', motif,
+  par}` (« Arrêter » / « Rouvrir » une fiche passée au CRM, `sf_dossier_statut_crm`) : le dossier prend cet état comme par
+  le geste du cockpit (motif, note au fil), SANS rappeler le CRM (pas de boucle) ; déjà dans cet état = `change` faux,
+  arrêter un dossier abouti = 409 `abouti`, arrêt sans motif = 422.
+  · **Premier allumage** (`sf.allume_le`, posé une fois par `sf_activer`) : une reprise rejouée ensuite (après un retour en
+  arrière, même éteinte) n'écrase plus aucun dossier existant (étape, dates, cases, statut, désignations) — elle n'ajoute
+  que les manquants (bilan `gardes`, `allume_le`), et ne remplace plus les étapes d'après la signature ni leurs annexes
+  (`for_sf_etapes`, `for_sf_etape_fichiers` : bilan `etapes_gardees`, fichiers `deja`) ; le mode `etat` de `bascule.php` le dit. Pendant un retour en arrière,
+  les dossiers passés n'avancent pas au CRM (procédure, point 3).
+  · **La bascule, côté cockpit** (plan 4, 16/12/2026) : ni bouton ni geste à la main — le workflow « Suivi franchisé —
+  bascule (cockpit) » (`.github/workflows/suivi-franchise-bascule.yml`, Run workflow, entrée `mode`) envoie
+  `tools/suivi_franchise/bascule.php` au serveur sur stdin et le lance dans le cockpit déployé (`php -- <mode>`, depuis
+  `/var/www/consulant_bo`). Modes : `etat` (défaut, lecture seule : `sf.actif`, migration 008, clés VAPID, bilan de la
+  dernière reprise en nombres, dossiers par statut, passes quotidiennes du cockpit et rappels posés aujourd'hui) ·
+  `reprise-simulation` (`sf_reprise(false)` + `sf_reprise_fichiers(false)`) · `reprise` (les mêmes en écrivant) ·
+  `allumer` (`sf_activer()`, refusé — et il dit ce qui manque — sans les deux drapeaux `sf.reprise_2026_12` et
+  `sf.reprise_fichiers_2026_12` ET les deux DERNIERS bilans (`…_bilan`) sans erreur : une reprise ratée ne retire pas le
+  drapeau d'un succès plus ancien ; puis l'état relu) · `eteindre` (`sf.actif` = '0', puis l'état). Le script refuse de tourner hors CLI, un mode
+  inconnu ne fait rien (sortie 2), un refus ou une erreur sort en 1 ; la sortie n'a que des nombres et des états (une
+  erreur par son code SQLSTATE, jamais son texte, qui peut porter une valeur de ligne). Ordre et contrôles :
+  `docs/BASCULE-SUIVI-FRANCHISE.md`.
 - **Formation des candidats** (12/12/2026, décision du propriétaire : à part du Suivi franchisé, et pas le Portail de
   formation `/formation/` — « pour ne pas le mélanger avec la formation ») : la page `public/formation-candidats/` servie à
   `/formation-candidats/` (alias Apache à côté de celui de `/suivi-franchise/`, même API à côté d'elle, même identité :
