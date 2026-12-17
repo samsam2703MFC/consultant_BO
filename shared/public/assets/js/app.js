@@ -44,6 +44,13 @@ function modeTablette(){
 modeTablette();
 window.addEventListener('resize', modeTablette);
 window.addEventListener('orientationchange', modeTablette);
+// Ctrl K (⌘K sur Mac) : la recherche du rail, comme l'annonce son indice (rail commun, 17/12/2026).
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+    const q = document.getElementById('rail-q');
+    if (q) { e.preventDefault(); q.focus(); q.select(); }
+  }
+});
 
 function escHtml(v){
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1289,6 +1296,12 @@ class App {
         [['suiviTableau', 'Visites', ''], ['filFranchise', 'Fil du franchisé', intro('filFranchise')], ['suiviMsp', 'Client mystère', intro('suiviMsp')], ['suiviFranchise', 'Page du franchisé', intro('suiviFranchise')],
           ['suiviAdmin', 'Qui fait quoi', intro('suiviAdmin')]]],
       budget: ['Budget', '', [['budget', 'Suivi', intro('budget')], ['encodage', 'Encodage', intro('encodage')], ['budgetparam', 'Paramètres', intro('budgetparam')]]],
+      // Franchisés Master (03/12/2026) et Complétude ERP (29/11/2026) : une entrée chacun depuis le rail commun
+      // (17/12/2026, maquette docs/maquettes/rail-unifie/) ; leurs écrans deviennent des onglets, adresses inchangées.
+      master: ['Franchisés Master', '', [['masterZones', 'Zones & cheptels', intro('masterZones')], ['masterRemu', 'Rémunération', intro('masterRemu')],
+        ['masterVue', 'Vue du Master', intro('masterVue')], ['masterRole', 'Le rôle du Master', intro('masterRole')]]],
+      completude: ['Complétude ERP', '', [['completude', 'Jauges', intro('completude')], ['catSections', 'Catégories et sections', intro('catSections')],
+        ['verifRecettes', 'Recettes à corriger', intro('verifRecettes')], ['paramProduits', 'Paramétrage produits', intro('paramProduits')]]],
       ventes: ['Équipe & ventes', '', [['ventes', 'Équipe & ventes', intro('ventes')], ['croisements', 'Panier · croisements', intro('croisements')]]],
       // La note Google (le poste du scoring) et ce que Google affiche du magasin : un seul écran, deux lectures.
       google: ['Présence Google', '', [['reputation', 'Avis', intro('reputation')], ['visibilite', 'Visibilité', intro('visibilite')]]],
@@ -1465,86 +1478,77 @@ class App {
     // sans sous-menu. Une question = une entrée ; les lectures d'une même question sont des onglets (GROUPES, plus
     // haut) ; ce qui s'ouvre hors du cockpit (↗) est rangé à part, en bas. Aucune adresse ne change : un écran
     // retiré du rail reste ouvert par son adresse, son onglet ou la recherche.
+    // Le rail commun des portails (17/12/2026, spec docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md,
+    // annexe ; maquette docs/maquettes/rail-unifie/) : rangé du quotidien au rare, 33 entrées en 8 groupes.
+    // Franchisés Master et Complétude ERP deviennent une entrée à onglets chacun ; « Paramètres de l'assistant » quitte
+    // le rail (son adresse #/assistant-parametres l'ouvre toujours, et le portail Agents IA porte ce réglage) ; le
+    // Commercial s'ouvre par la liste des portails. Les icônes : ICO_RAIL de templates.js.
     // Une entrée de groupe : son premier onglet, son nom, la somme des compteurs de ses onglets, les autres écrans
     // qu'elle allume (et ceux, sans onglet, qu'on y ajoute).
     const entree = (k, label, autres) => { const ids = [...new Set((GROUPES[k][2] || []).map(o => o[0]))];
       return [ids[0], label, ids.reduce((a, id) => a + compteur(id), 0), ids.slice(1).concat(autres || [])]; };
     const navDef = [
-      // L'assistant IA (09/12/2026, Sam : « déplacer le trooper dans consultant BO, assistant AI paramètres (tout l'admin) et
-      // assistant AI de la marque ») : en tête du rail. Troop y est montré dans un cadre ; son code reste dans trooper/.
-      ['Assistant IA', [
-        ['assistantMarque', 'Assistant de la marque', 0],
-        ['assistantCoachs', 'Agents des magasins', 0],
-        ['assistantParametres', 'Paramètres', 0]]],
-      // Le matin : où en est-on, ce que les franchisés demandent, ce qu'il reste à contrôler.
-      ['Pilotage', [
+      // Le matin : où en est-on, ce que les franchisés demandent, ce qu'il reste à contrôler, les visites.
+      ['Aujourd’hui', [
         ['resultatJour', 'Résultat', 0],
-        ['demandesFranchises', 'Demandes des franchisés', compteur('demandesFranchises')],
-        entree('taches', 'Tâches & contrôles')]],
-      // Chaque franchisé : sa fiche et son scoring, ses visites, son budget, son équipe ; et ce qu'il dit des fournisseurs.
+        ['demandesFranchises', 'Demandes franchisés', compteur('demandesFranchises')],
+        entree('taches', 'Tâches & contrôles'),
+        entree('visites', 'Visites', ['suiviTablette'])]],
+      // Chaque franchisé : sa fiche et son scoring, son équipe, son budget, ses formations ; et les Masters.
       ['Franchisés', [
         ['ficheFranchise', 'Fiche & scoring', 0],
-        entree('visites', 'Visites', ['suiviTablette']),
+        entree('ventes', 'Équipe & ventes'),
+        entree('budget', 'Budget'),
         // Les formations continues de ses franchisés (22/11/2026) : le chiffre, celles à valider.
         ['formationsContinues', 'Formations continues', fccBadge(this)],
-        entree('budget', 'Budget'),
-        entree('ventes', 'Équipe & ventes'),
-        ['audits', 'Audit fournisseurs', 0]]],
-      // Franchisés Master (03/12/2026) : les franchisés payés pour suivre les magasins de leur zone.
-      ['Franchisés Master', [
-        ['masterZones', 'Zones & cheptels', 0],
-        ['masterRemu', 'Rémunération', 0],
-        ['masterVue', 'Vue du Master', 0],
-        ['masterRole', 'Le rôle du Master', 0]]],
-      // Ce que chaque magasin fait de ce qui entre : le flux du jour, la matière, les recettes.
-      ['Vérification', [
-        entree('flux', 'Flux & poubelle'),
-        entree('matieres', 'Matières & inventaires'),
-        // Frais fixes (05/12/2026) : la structure de marque que chaque magasin remplit, vérifiée et corrigée ici.
-        ['fraisFixes', 'Frais fixes', 0]]],
-      // Complétude ERP (29/11/2026, « une section spécifique avec les jauges ») : ce qui manque dans TF Buddy et où le compléter.
-      ['Complétude ERP', [
-        ['completude', 'Jauges de complétude', 0],
-        ['catSections', 'Catégories et sections', 0],
-        ['verifRecettes', 'Recettes à corriger', compteur('verifRecettes')],
-        ['paramProduits', 'Paramétrage produits', 0]]],
-      // La gamme, le comptoir, la fiche produit au panel, les prix des concurrents, les promotions.
+        // Franchisés Master (03/12/2026) : les franchisés payés pour suivre les magasins de leur zone.
+        entree('master', 'Franchisés Master')]],
+      // La gamme, le comptoir, les promotions, les prix des concurrents, les objectifs de campagne par produit.
       ['Produits', [
         ['catalogue', 'Catalogue', compteur('catalogue'), ['anaprod', 'manque', 'prixvolume', 'analyse']],
         ['planogramme', 'Comptoir', (this.D.prodCatalogue || []).filter(p => (p.exigible !== undefined ? p.exigible : p.must) && !p.zone).length, ['assortiment', 'structure']],
+        entree('promotions', 'Promotions'),
         ['benchmark', 'Benchmark', 0],
-        entree('promotions', 'Promotions')]],
-      // Ce que la marque finance et ce qu'elle montre : fonds, Google, objectifs de campagne, leads Meta.
-      ['Marque & marketing', [
+        ['mktObjectifs', 'Objectifs produits', 0]]],
+      // Ce que chaque magasin fait de ce qui entre, ce que TF Buddy en sait, et ce que les franchisés disent des fournisseurs.
+      ['Contrôle des données', [
+        entree('flux', 'Flux & poubelle'),
+        entree('matieres', 'Matières & inventaires'),
+        // Frais fixes (05/12/2026) : la structure de marque que chaque magasin remplit, vérifiée et corrigée ici.
+        ['fraisFixes', 'Frais fixes', 0],
+        // Complétude ERP (29/11/2026, « une section spécifique avec les jauges ») : ce qui manque dans TF Buddy et où le compléter.
+        entree('completude', 'Complétude ERP'),
+        ['audits', 'Audit fournisseurs', 0]]],
+      // Ce que la marque finance et ce qu'elle montre : fonds, Google, leads Meta.
+      ['Marque', [
         ['fonds', 'Fonds & Royalties', 0],
         entree('google', 'Présence Google'),
-        ['mktObjectifs', 'Objectifs produits', 0],
         // MétaDonnée : un écran à quatre étapes, que le module affiche lui-même en tête.
         ['mdFormulaires', 'MétaDonnée', compteur('mdFormulaires'), ['mdMapping', 'mdLeads', 'mdSms']]]],
-      // Les outils du magasin tenus ici en attendant l'ERP : la tablette des vendeuses, l'assistant, l'app employé.
+      // Les outils du magasin tenus ici en attendant l'ERP : la tablette des vendeuses, les primes, l'assistant de la
+      // marque (Troop dans un cadre, son code reste dans trooper/) et les agents des magasins.
       ['Outils magasin', [
         ['tablette', 'Tablette vendeuses', 0],
         // La page de la marque ; celle d'un magasin s'ouvre de son onglet.
-        ['primesApp', 'Primes', 0, [], { prSection: 'marque', prShop: '' }]]],
+        ['primesApp', 'Primes', 0, [], { prSection: 'marque', prShop: '' }],
+        ['assistantMarque', 'Assistant de la marque', 0],
+        ['assistantCoachs', 'Agents des magasins', 0]]],
       ['Administration', [
         entree('parametres', 'Paramètres'),
         ['reporting', 'Reporting automatisé', 0],
         entree('journal', 'Journal & diagnostic')]],
-      // Les pages à part, ouvertes dans un onglet du navigateur.
+      // Les pages à part, ouvertes dans un onglet du navigateur ; la flèche vient du rail (ext).
       // « Dashboard magasin ↗ » a quitté le rail (19/11/2026, demande de Sam) : la page reste à son adresse
-      // (dashboard/), et Résultat l'ouvre magasin par magasin.
+      // (dashboard/), et Résultat l'ouvre magasin par magasin. Formation, Commercial et les autres portails s'ouvrent
+      // par la liste des portails, en tête du rail.
       ['Applications', [
-        ['ext:caisse/', 'Caisse ↗', 0],
+        ['ext:caisse/', 'Caisse', 0],
         // L'autocontrôle qualité (24/11/2026, consultant/src/autocontrole.php) : les résultats des magasins et les grilles ;
         // la tablette du magasin s'ouvre à autocontrole/?shop=.
-        ['ext:autocontrole/grilles.html', 'Autocontrôle qualité ↗', 0],
-        // La Prospection n'a plus d'entrée à part (19/11/2026, « éviter les doubles vues ») : elle est dans Commercial ↗.
-        // Le portail Commercial (19/11/2026) : servi à la racine, /commercial/ ; sur un téléphone, il s'ouvre sur le suivi de terrain.
-        ['ext:/commercial/', 'Commercial ↗', 0],
-        ['ext:employee/auth', 'Application employé ↗', 0],
-        // Formation est un portail (12/12/2026) : il s'ouvre par le sélecteur des portails en tête du rail.
+        ['ext:autocontrole/grilles.html', 'Autocontrôle qualité', 0],
+        ['ext:employee/auth', 'Application employé', 0],
         // Le catalogue des manuels (19/11/2026, Sam) : feuilleter chaque manuel, l'imprimer en PDF, son QR code, le dépliant.
-        ['ext:formation/catalogue/', 'Catalogue des manuels ↗', 0]]]];
+        ['ext:formation/catalogue/', 'Catalogue des manuels', 0]]]];
     const navSt = (active, indent) => 'display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:none;cursor:pointer;font-family:var(--font-ui);font-size:' + (indent ? '12.5px' : '13px') + ';padding:' + (indent ? '7px 10px 7px 24px' : '8px 10px') + ';border-radius:8px;font-weight:400;' + (active ? 'background:rgba(141,29,44,0.08);color:var(--color-primary);font-weight:400' : 'background:transparent;color:var(--color-text' + (indent ? '-muted' : '') + ')');
     const sumBadge = arr => arr.reduce((a, c) => a + (c[2] || 0), 0);
     // Une entrée peut mener hors du cockpit (« ext: », dans un onglet à part — la page tablette n'est pas un
@@ -1555,9 +1559,14 @@ class App {
     // l'allumer — Primes reste allumée sur la page d'un magasin.
     const cActif = c => !cExt(c) && (S.screen === c[0] || (c[3] || []).indexOf(S.screen) >= 0);
     const cGo = c => cExt(c) ? () => window.open(c[0].slice(4), '_blank', 'noopener') : (c[4] ? () => this.setState(Object.assign({ screen: c[0], railOuvert: false }, c[4])) : goTo(c[0]));
+    // Les écrans d'une entrée à onglets (17/12/2026) : ceux du groupe de GROUPES qu'elle ouvre, pour que l'écran
+    // « Usage des portails » range chaque onglet sous son entrée (Rail.declarer, plus bas).
+    const cEcrans = c => { const k = Object.keys(GROUPES).find(k2 => ((GROUPES[k2][2] || [])[0] || [])[0] === c[0]);
+      const ids = k ? [...new Set(GROUPES[k][2].map(o => o[0]))] : [];
+      return ids.length > 1 ? ids : null; };
     common.nav = navDef.map(g => ({ titre: g[0], items: g[1].map(it => {
       if (Array.isArray(it)) {
-        return { type: 'leaf', id: it[0], label: it[1], badge: it[2] || false, ext: cExt(it), on: cActif(it), go: cGo(it), st: navSt(cActif(it), false) };
+        return { type: 'leaf', id: it[0], label: it[1], badge: it[2] || false, ext: cExt(it), on: cActif(it), go: cGo(it), st: navSt(cActif(it), false), ecrans: cEcrans(it) };
       }
       const childActive = it.children.some(cActif);
       const open = (S.navOpen && S.navOpen[it.sub] != null) ? S.navOpen[it.sub] : childActive;
@@ -1568,6 +1577,12 @@ class App {
         st: navSt(childActive && !open, false), on: childActive && !open,
         children: it.children.map(c => ({ type: 'leaf', id: c[0], label: c[1], badge: c[2] || false, ext: cExt(c), on: cActif(c), go: cGo(c), st: navSt(cActif(c), true) })) };
     }) }));
+    // Le rail se déclare au registre du cockpit (rail.js, au plus une fois par jour) : l'écran « Usage des portails »
+    // montre aussi les entrées jamais ouvertes. Les ouvertures, elles, restent comptées par vueEcran (clés sans préfixe).
+    if (typeof window !== 'undefined' && window.Rail) {
+      window.Rail.declarer('pilotage', { groupes: common.nav.map(g => ({ titre: g.titre,
+        items: g.items.map(n => ({ id: n.id, label: n.label, ext: n.ext, ecrans: n.ecrans || undefined })) })) }, API_BASE);
+    }
 
     this.valsRecherche(common, navDef, goTo, titles);
     // Le rail sert aussi à NOMMER les écrans dans la heatmap du journal : sans
@@ -1577,8 +1592,11 @@ class App {
     // Barre supérieure (§7.1 du design system) : le kicker dit le périmètre —
     // les outils de l'ERP du franchisé se lisent « Vue Franchisé », tout le
     // reste du cockpit « Vue Réseau ».
+    // L'assistant de la marque et les agents des magasins ont rejoint « Outils magasin » (17/12/2026) sans changer de
+    // périmètre : ils restent « Vue Réseau ».
     const grActif = common.nav.find(g => g.items.some(n => n.on || (n.children || []).some(k => k.on)));
-    common.screenKicker = grActif && grActif.titre === 'Outils magasin' ? 'Vue Franchisé' : 'Vue Réseau';
+    const nActif = grActif && grActif.items.find(n => n.on);
+    common.screenKicker = grActif && grActif.titre === 'Outils magasin' && !(nActif && /^assistant/.test(nActif.id)) ? 'Vue Franchisé' : 'Vue Réseau';
     // Retour à l'ERP : l'adresse vient de la configuration (meta.erpUrl) ; sans elle, pas de lien.
     common.erpUrl = (this.meta && this.meta.erpUrl) || '';
     common.embed = typeof document !== 'undefined' && document.documentElement.classList.contains('is-embedded');
