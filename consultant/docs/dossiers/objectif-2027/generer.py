@@ -1,4 +1,4 @@
-# Rapport de réunion « Objectif 2027 » : rapport.md (tenu à jour avec le doc de la réunion) rendu en PDF A4 au gabarit
+# Rapport de réunion « Objectif 2027 » : rapport.md (6 pages) et annexes.md (tenus à jour avec le doc de la réunion) rendu en PDF A4 au gabarit
 # des documents de gestion du design system, version A (docs/DESIGN_SYSTEM.md, §13.4) : Gotham seule
 # (400 = Gotham_Medium, 700 = Gotham_Regular), Ruby #8D1D2C pour le filet d'en-tête et les encadrés, texte sans gras,
 # nombres à droite, en-têtes de tableau en petites capitales, pied « Page n / N ». Chromium (Playwright) compose le PDF.
@@ -326,6 +326,7 @@ def encadre(lignes):
     return out + '</div>'
 
 SOMMAIRE, PARTIES = [], []
+COMPACT = True
 def rendre(md):
     SOMMAIRE.clear(); PARTIES.clear()
     for l in md.split('\n'):
@@ -346,13 +347,13 @@ def rendre(md):
             t = l[3:].strip(); court, sous = '', ''
             m = re.match(r'^(.*?)\s*\{(.*?)\s*\|\s*(.*?)\}$', t)
             if m: t, court, sous = m.group(1), m.group(2), m.group(3)
-            saut = bool(re.match(r'^(\d+\. |Annexes |Sources)', t))   # chaque partie ouvre une nouvelle page
+            saut = bool(re.match(r'^(Annexes |Sources)', t)) or (not COMPACT and bool(re.match(r'^\d+\. ', t)))   # nouvelle page
             if court: SOMMAIRE.append((t, court, sous))
             mn = re.match(r'^(\d+)\. ', t)
             rub = ''
-            if mn: rub = '<div class="ruban">' + ''.join(f'<span{" class=\"on\"" if k == mn.group(1) else ""}>{k} {H(c)}</span>' for k, c in PARTIES) + '</div>'
+            if mn and not COMPACT: rub = '<div class="ruban">' + ''.join(f'<span{" class=\"on\"" if k == mn.group(1) else ""}>{k} {H(c)}</span>' for k, c in PARTIES) + '</div>'
             blocs.append(f'<h2 class="saut">{rub}{inline(t)}</h2>' if saut else f'<h2>{inline(t)}</h2>'); i += 1; continue
-        if l.strip() == '{{sommaire}}': blocs.append('<h2 class="saut">Sommaire</h2>'); blocs.append('@@SOMMAIRE@@'); i += 1; continue
+        if l.strip() == '{{sommaire}}': blocs.append('@@SOMMAIRE@@'); i += 1; continue
         if l.startswith('{{') and l.strip().endswith('}}'): blocs.append(FIGURES[l.strip()[2:-2]]()); i += 1; continue
         if l.startswith('$$'): blocs.append(f'<div class="formule">{inline(l[2:].strip())}</div>'); i += 1; continue
         if l.startswith('~ '): blocs.append(f'<p class="note">{inline(l[2:])}</p>'); i += 1; continue
@@ -464,7 +465,7 @@ table.fdr tr.gate td{{padding:4px 3px 6px;font-size:9px;color:{INK}}}
 table.som{{font-size:11px;margin:0}} table.som td{{padding:5px 4px;border-bottom:1px solid {LINE}}}
 table.som td.no{{width:26px;color:{MUTED}}} table.som td.pg{{width:40px;text-align:right}}
 table.som .q{{display:block;font-size:8.5px;color:{MUTED};margin-top:1px}}
-table.som tr.ann td{{font-size:10px}} table.som tr.sep td{{border:0;padding-top:14px;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:{MUTED}}}
+table.som tr.ann td{{font-size:10px}} table.som.compact td{{padding:2px 4px;font-size:10px;border-bottom:1px solid rgba(34,34,34,.06)}} table.som.compact .q{{display:inline;margin-left:6px}} table.som tr.sep td{{border:0;padding-top:14px;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:{MUTED}}}
 .losange{{display:inline-block;width:8px;height:8px;border:1.5px solid {RUBY};transform:rotate(45deg);margin:0 10px 0 6px;vertical-align:middle}}
 '''
 
@@ -476,10 +477,12 @@ def sommaire_html(pages):
         no, nom, cl = (m.group(1), m.group(2), '') if m else ((ma.group(1), ma.group(2), ' class="ann"') if ma else ('', t, ' class="ann"'))
         rows.append(f'<tr{cl}><td class="no">{H(no)}</td><td>{inline(nom)}' + (f'<span class="q">{inline(sous)}</span>' if sous else '') +
                     f'</td><td class="pg">{H(pages.get(t, "··"))}</td></tr>')
+    if COMPACT:
+        return '<div class="label" style="font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:#7a736a;margin:10px 0 2px">Sommaire</div><table class="som compact">' + ''.join(rows) + '</table>'
     qui = ('<h3>Qui lit quoi</h3><table class="court"><thead><tr><th>Vous êtes</th><th>À lire en priorité</th></tr></thead><tbody>'
            '<tr><td>Franchisé et son équipe</td><td>page 1, parties 3, 4 et 8</td></tr><tr><td>Consultant, siège</td><td>tout, annexes comprises</td></tr>'
            '<tr><td>Fournisseur</td><td>page 1, parties 3 (prix d’achat) et 7</td></tr></tbody></table>')
-    return '<p class="note">L’essentiel en une page : page 1</p><table class="som">' + ''.join(rows) + '</table>' + qui
+    return '<h2>Sommaire</h2><table class="som">' + ''.join(rows) + '</table>'
 
 def pages_des_titres(pdf):
     n = int(re.search(r'Pages:\s+(\d+)', subprocess.run(['pdfinfo', pdf], capture_output=True, text=True).stdout).group(1))
@@ -488,11 +491,20 @@ def pages_des_titres(pdf):
     pages = {}
     for t, _, _ in SOMMAIRE:
         cle = norm(typo(t))
-        for k in range(2, n):                                   # après la page du sommaire
+        for k in range(0 if COMPACT else 1, n):
             if cle in textes[k]: pages[t] = str(k + 1); break
     return pages
 
+DOCS = [('rapport.md', 'Objectif-2027-rapport-reunion.pdf', 'Rapport de réunion', True),
+        ('annexes.md', 'Objectif-2027-annexes.pdf', 'Annexes du rapport', False)]
+
 def main():
+    global SOURCE, PDF_OUT, TYPE, COMPACT
+    for src, pdf, typ, compact in DOCS:
+        SOURCE, PDF_OUT, TYPE, COMPACT = os.path.join(ICI, src), os.path.join(ICI, pdf), typ, compact
+        un_document()
+
+def un_document():
     titre, corps = rendre(open(SOURCE, encoding='utf-8').read())
     for passe in (1, 2):
         pages = {} if passe == 1 else pages_des_titres(PDF_OUT)
