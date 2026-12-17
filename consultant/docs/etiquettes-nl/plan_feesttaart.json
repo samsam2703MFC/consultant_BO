@@ -1,0 +1,28 @@
+{
+  "version": "2026-12-17-feesttaart",
+  "source": "Demande de Sam du 17/12/2026 : en néerlandais, « Feesttaart » au lieu de « Réveillon » pour les gâteaux de Réveillon. Au 17/12, seul 6700154 avait un nom NL (« Feesttaart – 6 à 8 personen », sans le goût) ; 6700298 et 6700299 s'affichaient en français. Le nom français ne change pas.",
+  "allergenes": [],
+  "traductions": [
+    {
+      "ids_erp": [],
+      "noms_erp": [],
+      "produit_panel": "Réveillon – Chocolat & Praliné",
+      "fr": "Réveillon – Chocolat & Praliné",
+      "nl": "Feesttaart – Chocolade & Praliné"
+    },
+    {
+      "ids_erp": [],
+      "noms_erp": [],
+      "produit_panel": "Réveillon – Chocolat",
+      "fr": "Réveillon – Chocolat",
+      "nl": "Feesttaart – Chocolade"
+    },
+    {
+      "ids_erp": [],
+      "noms_erp": [],
+      "produit_panel": "Réveillon – Cheesecake Citron & Fruits de Bois",
+      "fr": "Réveillon – Cheesecake Citron & Fruits de Bois",
+      "nl": "Feesttaart – Cheesecake Citroen & Bosvruchten"
+    }
+  ]
+}
