@@ -320,6 +320,20 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   quels : les deux « ventes directes » (PDF et CSV), `total_sales_with_invoice_*` à 0.
   **Efficacité au Z** (décision 08 de l'audit complet, 05/12/2026) : le CA de chaque mois est le Z du monthly-summary
   (`rptMoisVentes`), sans lui `total_sales` ; panier = CA ÷ tickets, TVA de TF Buddy au prorata.
+  **Un coût de recette à vérifier** (17/12/2026, Gosselies : 19 lasagnes vendues 199,50 € « coûtent » 14 330 €, COMPLETE
+  pour TF Buddy ; avril montrait 89,6 % de matière) : dans la matière que le cockpit calcule (`rptMatiereDe`), une ligne
+  vendue dont le coût dépasse `RPT_MATIERE_DOUTEUX` (2) × son CA hors TVA sort comme une recette sans coût et se nomme
+  (`matiereEcartes`, huit au plus) ; un produit offert (CA nul) reste compté.
+- **Les chiffres › Année : {Y} face à {Y-1} au rapport de caisse** (17/12/2026, Sam : « Max à Gosselies … les données
+  chiffrées ne sont pas bonnes », puis « Dans le dashboard Année » ; `docs/maquettes/revenu-n-n1`) : l'écran Analyses ›
+  Revenus du panel TF Buddy refait juste, sous la bande des douze mois (`anN1` de `dashboard.js`, `.an-n1-*`). Il lit
+  `/dashboard/rapports/efficacite` (aucune route nouvelle) : le Z de chaque mois ; l'évolution, les tickets et le panier
+  à date égale, sur les mois clos qui ont un N-1 (le mois en cours dit à part) ; Δ face à N-1, jamais au mois d'avant ;
+  personnel et frais au CA hors TVA, en bordeaux au-dessus des seuils du réseau (`meta.seuils`) ; « X € corrigés
+  ensuite » (`corrections`, après − Z) ; matière et pertes de l'Efficacité. Ajoutés au mois : `fraisMontant`
+  (`shop_cost`), `corrections`, `n1Tickets`. « Le détail des mois » (`/stores/perf`, personnel et frais au CA TTC) reste
+  replié, inchangé. Captures au banc sur les vraies lectures de Gosselies : `node
+  docs/maquettes/revenu-n-n1/capturer-code.cjs <efficacite.json>`.
 - **Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches › en retard** (`src/personnel_tfb.php`,
   `public/dashboard/personnel.js` + `.css`, 03/12/2026, module 8 du transfert, « fais tout » ; `docs/maquettes/personnel-tfb`) :
   le bouton « Nouvelle personne » de Responsabilités (`POST /employees`, le PIN envoyé à TF Buddy et gardé nulle part),
