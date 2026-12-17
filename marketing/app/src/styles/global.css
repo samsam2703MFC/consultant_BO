@@ -442,38 +442,15 @@ tbody td {
   min-width: 0;
 }
 
-.sidebar {
-  flex: 0 0 246px;
-  background: #fff;
-  border-right: 1px solid var(--line);
-  overflow-y: auto;
-  padding-bottom: 24px;
-}
-
-.sidebar__head {
-  padding: 20px 16px 8px;
-}
-
-.sidebar__logo {
-  height: 26px;
-  display: block;
-}
-
-.sidebar__kicker {
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-weight: 400;
-  margin-top: 9px;
-}
+/* Le rail : le rail commun des portails (17/12/2026), src/components/Rail.tsx et sa copie identique de rail.css
+   (src/styles/rail.css) — ni règle de .sidebar ici, ni second dessin. */
 
 /*
  * Le sélecteur des portails (12/12/2026, Portails.tsx) — MÊMES règles que portails.css du Cockpit et que le Recrutement ;
  * design system v2 (docs/DESIGN_SYSTEM.md) : bouton blanc à filet, coins 8 px,
  * menu carte blanche à filet, coins 12 px ; l'actif teinté de bordeaux en 700 ; focus 2 px bordeaux ; aucune pilule.
  */
-.portails { position: relative; margin: 0; font-family: var(--font-ui, inherit); }
+.portails { position: relative; margin: 10px 12px 2px; font-family: var(--font-ui, inherit); }
 .portails[hidden] { display: none; }
 
 .portails__btn { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 7px 10px;
@@ -510,85 +487,6 @@ a.portails__item:hover { background: var(--table-head, #FBF9F5); }
 .portails__vide { padding: 10px; font-size: 12px; color: var(--muted, #7a736a); }
 
 .portails__btn:focus-visible, .portails__item:focus-visible { outline: 2px solid var(--accent, #8D1D2C); outline-offset: 2px; }
-.sidebar__portails { margin: 12px 12px 2px; }
-
-/* L'enseigne du périmètre : un libellé, plus un menu déroulant. Elle garde la
-   place et le gabarit de l'ancien sélecteur — le cadre sans la bordure ni la
-   flèche, qui invitaient à cliquer sur ce qui ne se change plus. */
-.sidebar__brand {
-  margin: 10px 12px 0;
-  padding: 8px 10px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--ink);
-  background: var(--table-head);
-  border-radius: 9px;
-}
-
-.sidebar__groups {
-  padding: 2px 12px 0;
-}
-
-.sidebar__group {
-  margin-top: 18px;
-}
-
-.sidebar__group-label {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--faint);
-  font-weight: 400;
-  padding: 0 10px 8px;
-}
-
-/* Le bouton en tête d'un groupe (« Nouvelle campagne ») : l'entrée principale du module. */
-.sidebar__action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 2px 12px 8px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 400;
-  font-size: 13px;
-  text-decoration: none;
-}
-
-.sidebar__action:hover,
-.sidebar__action.is-active {
-  background: #6f1622;
-  color: #fff;
-}
-
-
-.sidebar__item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 10px;
-  border-radius: 9px;
-  font-size: 13px;
-  /* Trait normal : dans le rail, seule l'entrée choisie est en gras (design system §4.3). */
-  font-weight: 400;
-  color: var(--muted-2);
-  text-decoration: none;
-  transition: all 0.15s;
-}
-
-.sidebar__item:hover {
-  background: var(--paper);
-}
-
-.sidebar__item.is-active {
-  background: rgba(141, 29, 44, 0.08);
-  color: var(--accent);
-  font-weight: 700;
-}
-
 /* Barre supérieure */
 .topbar {
   display: flex;
@@ -4727,11 +4625,6 @@ table.erpv__table th:nth-child(5) { width: 12%; }
 .login__cancel { margin-top: 8px; }
 .login__note { margin: 12px 0 0; text-align: center; font-size: 11px; }
 .login .btn--primary { margin-top: 1rem; justify-content: center; }
-.sidebar__account { display: grid; gap: 4px; margin: 18px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
-.sidebar__account.is-dev { border-color: rgba(141, 29, 44, 0.45); background: rgba(141, 29, 44, 0.04); }
-.sidebar__account-who { color: var(--ink); font-weight: 400; }
-.sidebar__account.is-dev .sidebar__account-who { color: var(--accent); }
-.sidebar__account .linklike { justify-self: start; margin: 0; padding: 0; font-size: 12px; color: var(--accent); }
 
 /* Paramètres › Variables et clés */
 .settings { display: flex; flex-direction: column; gap: 14px; }
@@ -4985,42 +4878,12 @@ textarea:focus-visible {
 }
 
 /* ---------------------------------------------------------------------------
-   Téléphone et tablette (audit du 27/11/2026, recommandation 10).
-   Le rail de 246 px restait à gauche à toutes les largeurs : à 390 px, il laissait 144 px au contenu.
-   Sous 1000 px, il se replie : « Menu » en tête de la barre supérieure l'ouvre en tiroir par-dessus le
-   contenu (voile, Échap ou un clic dehors le referment), et le contenu prend toute la largeur.
-   À 1000 px et au-delà, rien de ce bloc ne s'applique.
+   Téléphone et tablette (audit du 27/11/2026, recommandation 10 ; tiroir du rail commun, 17/12/2026).
+   Sous 1024 px, le rail devient un tiroir (rail.css) : le bouton Menu du rail, en tête de la barre supérieure,
+   l'ouvre par-dessus le contenu (voile, Échap ou le choix d'une entrée le referment). La barre se range à gauche
+   derrière lui ; un écran en cadre n'en garde que ce bouton.
    --------------------------------------------------------------------------- */
-.topbar__menu {
-  display: none;
-}
-
-@media (max-width: 999px) {
-  .sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 60;
-    width: min(280px, 86vw);
-    transform: translateX(-100%);
-    visibility: hidden;
-    transition: transform 0.2s ease, visibility 0s linear 0.2s;
-  }
-
-  .workspace.is-menu-open .sidebar {
-    transform: none;
-    visibility: visible;
-    transition: transform 0.2s ease;
-  }
-
-  .workspace__voile {
-    position: fixed;
-    inset: 0;
-    z-index: 55;
-    background: rgba(24, 18, 20, 0.42);
-  }
-
+@media (max-width: 1023px) {
   .topbar {
     justify-content: flex-start;
     padding: 12px 16px;
@@ -5030,31 +4893,14 @@ textarea:focus-visible {
     min-width: 0;
   }
 
-  .topbar__menu {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    flex: none;
-    min-height: 36px;
-    margin: 0;
-    padding: 6px 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #fff;
-    color: var(--muted-2);
-    font: 400 13px/1.2 'Gotham', system-ui, sans-serif;
-    cursor: pointer;
-  }
-
-  .topbar__menu:hover {
-    border-color: var(--muted-2);
-  }
-
   /* Un écran en cadre (la régie) n'a pas de titre au-dessus de lui : la barre ne porte que le bouton. */
   .topbar--cadre {
     padding: 8px 16px;
   }
+}
 
+/* Sous 1000 px, le contenu se resserre. */
+@media (max-width: 999px) {
   .app__body {
     padding: 16px 16px 32px;
   }
@@ -5125,8 +4971,8 @@ textarea:focus-visible {
   }
 }
 
-/* Au-delà de 1000 px, la barre d'un écran en cadre n'a rien à porter : elle disparaît comme avant. */
-@media (min-width: 1000px) {
+/* À 1024 px et au-delà, la barre d'un écran en cadre n'a rien à porter (le rail est à gauche) : elle disparaît. */
+@media (min-width: 1024px) {
   .topbar--cadre {
     display: none;
   }

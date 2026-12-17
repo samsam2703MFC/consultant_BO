@@ -58,7 +58,9 @@ foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/form
           'rail js' => ['shared/public/assets/js/rail.js', 'formation/public/formation/rail.js'],
           'rail css' => ['shared/public/assets/css/rail.css', 'formation/public/formation/rail.css'],
           'rail js troop' => ['shared/public/assets/js/rail.js', 'trooper/public/trooper/admin/rail.js'],
-          'rail css troop' => ['shared/public/assets/css/rail.css', 'trooper/public/trooper/admin/rail.css']] as $k => [$a, $b]) {
+          'rail css troop' => ['shared/public/assets/css/rail.css', 'trooper/public/trooper/admin/rail.css'],
+          // L'application Marketing (React) : Rail.tsx et sa copie de rail.css, au même dessin.
+          'rail css marketing' => ['shared/public/assets/css/rail.css', 'marketing/app/src/styles/rail.css']] as $k => [$a, $b]) {
     $fa = @file_get_contents("$racine/$a"); $fb = @file_get_contents("$racine/$b");
     verifier("copie $k présente", is_string($fa) && is_string($fb), true);
     verifier("copies $k identiques", $fa === $fb, true);
@@ -79,6 +81,25 @@ $tr = $page('trooper/public/trooper/admin/index.html');
 $tj = $page('trooper/public/trooper/admin/admin.js');
 verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"')
     && str_contains($tr, 'src="rail.js"') && str_contains($tr, 'href="rail.css"') && str_contains($tj, "portail: 'agents'") && str_contains($tj, 'Rail.html('), true);
+
+// Le Marketing (17/12/2026) : Rail.tsx porte le jeu d'icônes de rail.js (mêmes noms, mêmes tracés), et le rail du
+// Marketing le rend avec sa copie de rail.css.
+$icones = static function (string $f, string $debut, string $fin): array {
+    $t = (string) @file_get_contents($f);
+    $i = strpos($t, $debut);
+    if ($i === false) { return []; }
+    $bloc = substr($t, $i, (int) strpos($t, $fin, $i) - $i);
+    preg_match_all("/^\\s*(\\w+): '([^']*)',?\\s*$/m", $bloc, $m, PREG_SET_ORDER);
+    $out = [];
+    foreach ($m as $x) { $out[$x[1]] = $x[2]; }
+    return $out;
+};
+$icoJs = $icones("$racine/shared/public/assets/js/rail.js", 'var ICO = {', "\n  };");
+$icoTsx = $icones("$racine/marketing/app/src/components/Rail.tsx", 'export const ICO: Record<string, string> = {', "\n}\n");
+verifier('Marketing : Rail.tsx a les icônes de rail.js', count($icoJs) > 50 && $icoTsx === $icoJs, true);
+$ms = $page('marketing/app/src/components/Sidebar.tsx');
+verifier('Marketing : le rail commun et sa copie de rail.css', str_contains($ms, "portail: 'marketing'") && str_contains($ms, '<Rail')
+    && str_contains($ms, "import '../styles/rail.css'"), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHEC\n - " . implode("\n - ", $echecs) . "\n"); exit(1); }
 echo "OK — sélecteur des portails\n";

@@ -5,8 +5,8 @@
  * et des libellés d'interface, pas du contenu éditable par le marketing. Le
  * modèle de données ne prévoit d'ailleurs aucune table pour cela.
  *
- * Les tracés d'icônes viennent du prototype et suivent la même famille visuelle
- * (linéaire, `stroke` 1,7, coins arrondis).
+ * Les icônes sont celles du rail commun des portails (17/12/2026, `Rail.tsx`, le jeu `ICO` de rail.js) : un nom par
+ * entrée, une notion = un tracé, comme dans la maquette docs/maquettes/rail-unifie/apres.html.
  */
 
 export type Route =
@@ -95,67 +95,56 @@ export type Role = 'BRAND_ADMIN' | 'FRANCHISEE'
 export interface NavItem {
   route: Route
   label: string
+  /** Le nom de son icône dans le jeu du rail commun (`ICO` de Rail.tsx). */
   icon: string
 }
 
 export interface NavGroup {
   label: string
   items: NavItem[]
-  /** Bouton en tête du groupe (« Nouvelle campagne »). */
+  /** Bouton en tête du rail (« Nouvelle campagne »), porté par le groupe d'où il ouvre. */
   action?: { label: string; route: Route }
 }
 
-const ICONS: Record<string, string> = {
-  dashboard: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
-  calendar: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-  campaigns: 'M3 11l14-7v16L3 13zM7 14v5',
-  'campaign-types': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7zM8 8h0M17 8h0',
-  addresses: 'M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
-  settings: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2',
-  promotions: 'M19 5L5 19M7 7a1.5 1.5 0 1 0 .01 0M17 17a1.5 1.5 0 1 0 .01 0',
-  brochures: 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
-  catalogues: 'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7zM6.5 8h3M14.5 8h3M6.5 11h3M14.5 11h3',
-  media: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6M15.5 9a1.5 1.5 0 1 0 0-.01',
-  bundles: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
-  vouchers: 'M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4zM13 6v12',
-  instore: 'M3 4h18v12H3zM8 20h8M12 16v4',
-  agencies: 'M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18',
-  analysis: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  crm: 'M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9',
-  funds: 'M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h.5',
-  'social-cal': 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01',
-  'social-grid': 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
-  'social-post': 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
-  'social-repost': 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
-  'social-ctrl': 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
-  'social-hors': 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5',
-  'social-ads': 'M4 4h16v12H4zM2 20h20M9 8l4 2-4 2z',
-  'social-camp': 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
-  'social-roi': 'M3 17l6-6 4 4 8-8M15 7h6v6',
-  'social-suivi': 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  'social-fr': 'M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9',
-  'social-leads': 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
-  'social-bilan': 'M3 3v18h18M7 15l4-4 3 3 5-6',
-  'social-google': 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-  'social-set-conn': 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
-  'social-set-google': 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2',
-  'social-set-cles': 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4',
-  'social-set-ids': 'M4 6h16M4 12h16M4 18h10',
-  'social-set-pf': 'M3 7h18v13H3zM8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
-  'social-set-version': 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
-  'social-set-dsa': 'M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z',
-  'social-set-tpl': 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
-  'social-set-grp': 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
-  'social-set-rights': 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-1a6 6 0 0 1 12 0v1M19 8v6M22 11h-6',
-  'social-set-log': 'M12 8v4l3 3M3 12a9 9 0 1 0 9-9 9 9 0 0 0-9 9',
-  'social-set-tfb': 'M4 17l6-6-6-6M12 19h8',
-  'sf-cal': 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01',
-  'sf-pub': 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
-  'sf-com': 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 9h8M8 13h5',
-  'sf-msg': 'M4 4h16v12H5.17L4 17.17V4zM22 2H2v22l4-4h16V2z',
-  'sf-google': 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-  'sf-camp': 'M4 4h16v12H4zM2 20h20M9 8l4 2-4 2z',
-  'sf-ig': 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
+/*
+ * Une icône par entrée (17/12/2026, rail commun) : les noms du jeu du rail (`ICO` de Rail.tsx, celui de rail.js), choisis
+ * par la maquette docs/maquettes/rail-unifie/apres.html pour le rail du siège ; le menu du franchisé garde son contenu
+ * et prend les icônes du même jeu.
+ */
+const ICONS: Partial<Record<Route, string>> = {
+  dashboard: 'board',
+  calendar: 'cal',
+  media: 'photo',
+  campaigns: 'camp',
+  promotions: 'offres',
+  catalogues: 'livre',
+  instore: 'ecran',
+  'social-cal': 'cal',
+  'social-post': 'creer',
+  'social-repost': 'boucle',
+  'social-grid': 'grille',
+  'social-ads': 'video',
+  'social-leads': 'form',
+  'social-bilan': 'bilan',
+  'social-google': 'avis',
+  'social-ctrl': 'controle',
+  'social-fr': 'crm',
+  crm: 'groupe',
+  funds: 'fonds',
+  'social-roi': 'perf',
+  agencies: 'agences',
+  'social-set-conn': 'liens',
+  'social-set-google': 'recherche',
+  'campaign-types': 'board',
+  addresses: 'adresse',
+  settings: 'cadenas',
+  'sf-cal': 'calEd',
+  'sf-pub': 'creer',
+  'sf-com': 'messages',
+  'sf-msg': 'mail',
+  'sf-google': 'avis',
+  'sf-camp': 'video',
+  'sf-ig': 'grille',
 }
 
 /**
@@ -234,8 +223,9 @@ const NETWORK: NavGroup[] = [
     items: [
       item('social-bilan', 'Bilan des boutiques'),
       item('social-google', 'Avis & fiches Google'),
-      item('social-ctrl', 'Contrôle des posts'),
-      item('social-hors', 'Contrôle des publications'),
+      // Une entrée, deux onglets (17/12/2026, rail commun) : le contrôle des posts du module et les publications faites
+      // hors du module (TABS) ; l'adresse `?ecran=social-hors` d'un signet ouvre son onglet, l'entrée allumée.
+      item('social-ctrl', 'Contrôle des publications'),
       item('social-fr', 'Espace franchisé'),
       item('crm', 'Fidélité & CRM'),
     ],
@@ -247,9 +237,10 @@ const NETWORK: NavGroup[] = [
     items: [item('funds', 'Fonds marketing'), item('social-roi', 'Performance'), item('agencies', 'Agences & prestataires')],
   },
   // Un seul écran de réglages (Meta, Google, TFBuddy, modèles, droits…) ; les types
-  // de campagne, la grille de la première étape de l'assistant, y rejoignent.
+  // de campagne, la grille de la première étape de l'assistant, y rejoignent. « Administration » (17/12/2026) : le nom
+  // de ce groupe dans les sept rails, toujours en dernier.
   {
-    label: 'Paramètres',
+    label: 'Administration',
     items: [
       item('social-set-conn', 'Paramètres & connexions'),
       // Google à part : un compte qui sert trois outils (fiches, Ads, Analytics), à raccorder avant tout usage.
@@ -323,6 +314,12 @@ const TABS: Record<Role, Tab[][]> = {
       { route: 'social-bilan', label: 'Classement' },
       { route: 'social-suivi', label: 'Abonnés & budget' },
     ],
+    // « Contrôle des publications » (17/12/2026, rail commun) : les posts publiés par le module, contrôlés à la main ou
+    // par la vérification automatique, puis ceux publiés hors du module sur les Pages des boutiques.
+    [
+      { route: 'social-ctrl', label: 'Contrôle des posts' },
+      { route: 'social-hors', label: 'Hors du module' },
+    ],
     // Les réglages du module Social (audit du 27/11/2026) : sans onglets, ces écrans n'étaient joignables que par leur
     // adresse, alors que les messages d'erreur y renvoient (« Paramètres → API Meta → Clés d’accès Meta »). Les libellés
     // sont ceux que citent ces messages.
@@ -366,11 +363,23 @@ export function tabsFor(role: Role, route: Route): Tab[] | null {
   return TABS[role].find((group) => group.some((tab) => tab.route === onglet)) ?? null
 }
 
+/** Les écrans ouverts depuis une entrée sans en être un onglet : ils l'allument. */
+const RATTACHES: Partial<Record<Route, Route>> = { 'campaign-fix': 'campaigns' }
+
 /** L'entrée du menu qui affiche cette route : elle-même, ou la tête de son groupe d'onglets. */
 export function menuRoute(role: Role, route: Route): Route {
-  if (route === 'campaign-fix') return 'campaigns'
+  return RATTACHES[route] ?? tabsFor(role, route)?.[0].route ?? route
+}
 
-  return tabsFor(role, route)?.[0].route ?? route
+/**
+ * Les écrans comptés sous une entrée du rail (17/12/2026, l'écran « Usage des portails ») : ses onglets, et les écrans
+ * qui l'allument. Une entrée sans onglet n'a que le sien.
+ */
+export function ecransDe(role: Role, route: Route): Route[] {
+  const onglets = tabsFor(role, route)?.map((tab) => tab.route) ?? [route]
+  const rattaches = (Object.keys(RATTACHES) as Route[]).filter((r) => RATTACHES[r] === route)
+
+  return [...onglets, ...rattaches]
 }
 
 /** Titre de page, qui suit le rôle : « Campagnes » côté réseau, « Mes campagnes » côté boutique. */

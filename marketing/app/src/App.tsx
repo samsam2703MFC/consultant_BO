@@ -3,7 +3,8 @@ import * as api from './lib/api/module'
 import { useAsync } from './lib/useAsync'
 import { ESPACE_BOUTIQUE, SOCIAL_NATIVES, tabRoute, tabsFor, titleFor } from './lib/navigation'
 import type { Role, Route } from './lib/navigation'
-import Sidebar from './components/Sidebar'
+import Sidebar, { railMarketing } from './components/Sidebar'
+import { BoutonMenu, entreesDeclarees } from './components/Rail'
 import type { Portail } from './components/Portails'
 import DashboardView from './views/DashboardView'
 import CampaignsView from './views/CampaignsView'
@@ -257,25 +258,15 @@ function Workspace({ account, onLogin, onLogout }: { account: Account; onLogin: 
   // L'étape où rouvrir l'assistant, quand « Compléter les campagnes » y renvoie.
   const [builderStep, setBuilderStep] = useState<string | null>(null)
   const [frameKey, setFrameKey] = useState(0)
-  // Sous 1000 px, le rail se replie : il s'ouvre par « Menu » en tiroir par-dessus le contenu (Échap, un clic
-  // dehors ou le choix d'une entrée le referme). Au-delà, il reste à gauche et cet état ne sert pas.
-  const [menuOpen, setMenuOpen] = useState(false)
+  // Les compteurs du rail commun (17/12/2026) : chaque écran ouvert est compté au registre du cockpit (l'onglet, pas
+  // l'entrée ; une section d'onglet compte pour son onglet), une fois tant qu'on n'en sort pas, et le rail s'y déclare au
+  // plus une fois par jour. Le siège seul : le menu du franchisé n'est pas un rail du siège. Rien ne s'attend ni ne se voit.
   useEffect(() => {
-    setMenuOpen(false)
-  }, [route])
+    if (role === 'BRAND_ADMIN') api.compterEcran(tabRoute(route))
+  }, [role, route])
   useEffect(() => {
-    if (!menuOpen) return
-    const fermer = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false)
-        document.querySelector<HTMLButtonElement>('.topbar__menu')?.focus()
-      }
-    }
-    window.addEventListener('keydown', fermer)
-    // Le tiroir prend le focus : sa première entrée, sinon il reste derrière le voile pour le clavier.
-    document.querySelector<HTMLElement>('.sidebar a, .sidebar button')?.focus()
-    return () => window.removeEventListener('keydown', fermer)
-  }, [menuOpen])
+    if (role === 'BRAND_ADMIN') api.declarerRail(entreesDeclarees(railMarketing(role)))
+  }, [role])
   const requested = brandFromUrl()
 
   // Les référentiels sont chargés une fois et traversent tous les écrans :
@@ -300,7 +291,6 @@ function Workspace({ account, onLogin, onLogout }: { account: Account; onLogin: 
   }
 
   function navigate(next: Route) {
-    setMenuOpen(false)
     setCampaignId(null)
     setPostFor(null)
     setBuilderStep(null)
@@ -414,12 +404,11 @@ function Workspace({ account, onLogin, onLogout }: { account: Account; onLogin: 
     <ReferencesProvider value={refs}>
     {/* Les liens « remède » des messages d'erreur ouvrent un réglage : réservés au réseau, seul à y avoir accès. */}
     <NavigationContext.Provider value={role === 'BRAND_ADMIN' ? navigate : null}>
-    <div className={`workspace${menuOpen ? ' is-menu-open' : ''}`}>
-      {menuOpen ? <div className="workspace__voile" aria-hidden="true" onClick={() => setMenuOpen(false)} /> : null}
+    <div className="workspace">
+      {/* Le rail commun des portails (17/12/2026) ; sous 1024 px, un tiroir que le bouton Menu de la barre ouvre. */}
       <Sidebar
         role={role}
         route={route}
-        brandName={scope?.name ?? null}
         onNavigate={navigate}
         account={account}
         onLogin={onLogin}
@@ -427,24 +416,17 @@ function Workspace({ account, onLogin, onLogout }: { account: Account; onLogin: 
       />
 
       <div className="workspace__main">
-        {/* Sous 1000 px, la barre porte le bouton qui ouvre le rail ; un écran en cadre n'en garde que ce bouton. */}
+        {/* Sous 1024 px, la barre porte le bouton Menu du rail ; un écran en cadre n'en garde que ce bouton. */}
         <header className={`topbar${framed ? ' topbar--cadre' : ''}`}>
-          <button
-            type="button"
-            className="topbar__menu"
-            aria-label="Ouvrir le menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen(true)}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-            <span>Menu</span>
-          </button>
+          <BoutonMenu />
           {framed ? null : (
             <div className="topbar__titre">
+              {/* L'enseigne du périmètre se lit, elle ne se choisit pas : elle vient de l'ERP par l'adresse (`?brand=1`).
+                  Elle reste nommée (auparavant sous le sélecteur du rail), parce qu'un périmètre qu'aucun écran ne nomme
+                  finit par être oublié. */}
               <p className="topbar__kicker">
                 {role === 'BRAND_ADMIN' ? 'Vue Réseau' : 'Vue Franchisé'}
+                {scope?.name ? ` · ${scope.name}` : null}
               </p>
               <h1>{titleFor(role, route, campaignId !== null) || 'Marketing'}</h1>
             </div>

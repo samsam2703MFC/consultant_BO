@@ -61,6 +61,8 @@ entière, pour attraper une colonne ajoutée plus tard.
 | POST | `…/session` **@public** | — | `{ phone, password, read_only? }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé (`read_only: true` : session en lecture seule, 10/12/2026) |
 | DELETE | `…/session` **@public** | — | ferme la session (efface le cookie) ; sans session, ne fait rien |
 | POST | `…/session/ticket` **@public** | — | `{ ticket }` → le passage depuis le cockpit (12/12/2026) : le ticket d'une minute de la connexion commune (`?erp_ticket=`) est présenté au Cockpit (`POST /acces/ticket`, jeton de service), qui vérifie le portail Marketing ; pose le même cookie signé, qui ne dure pas plus que la session d'origine. 401 ticket échu ou servi, 403 portail non permis, 422 illisible |
+| POST | `…/usage/ecran` | session | `{ ecran }` → `{ ok: true }` : compte l'ouverture d'un écran du rail (17/12/2026), relayée au Cockpit (`POST /ecrans/vue`, jeton des portails) sous la clé `marketing-<écran>`, avec le nom du consultant. Un Cockpit muet, en panne ou qui refuse rend quand même 200. 422 écran illisible (`[A-Za-z0-9_-]`, 30 caractères au plus). Écart : verbe d'action, réponse hors enveloppe |
+| POST | `…/usage/rail` | session | `{ entrees: [{ id, label, groupe, ecrans? }] }` → `{ ok: true }` : déclare les entrées du rail au Cockpit (`POST /ecrans/rail`, portail `marketing`), qui les fusionne ; au plus une fois par jour depuis le navigateur. 422 entrées absentes. Même écart |
 | GET | `…/references` | — | objet de listes (référentiels du module) |
 | GET | `…/shops` | tenant | tableau — chaque boutique porte `erp_shop_id` (identifiant TFBuddy, `null` si non relié) |
 | GET | `…/brands` | — | tableau |

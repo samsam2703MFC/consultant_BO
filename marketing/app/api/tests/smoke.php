@@ -5170,6 +5170,97 @@ check('passage : ticket illisible → 422 sans appeler le Cockpit', $illisible['
 $sansTicket = $passer([]);
 check('passage : sans ticket → 422 sans appeler le Cockpit', $sansTicket['status'] === 422 && $appelsPassage === [], json_encode([$sansTicket['status'], count($appelsPassage)]));
 
+// Les compteurs du rail commun (17/12/2026, docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md) : le
+// navigateur du Marketing n'a pas la session du cockpit ; il compte chaque écran ouvert par l'API du module, qui relaie au
+// Cockpit (POST /ecrans/vue, jeton des portails) avec le nom du consultant connecté, et déclare les entrées de son rail
+// (POST /ecrans/rail). Un Cockpit muet ou en panne ne se voit pas : la réponse reste 200 {ok: true}.
+\Marketing\Support\Identity::resolve([], []);
+$appelsPassage = [];
+$sansSessionUsage = call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'dashboard']);
+$sansSessionRail = call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => [['id' => 'dashboard', 'label' => 'Tableau de bord', 'groupe' => 'Pilotage']]]);
+check('usage : sans session → 401, le Cockpit n\'est pas appelé',
+    $sansSessionUsage['status'] === 401 && $sansSessionRail['status'] === 401 && $appelsPassage === [],
+    json_encode([$sansSessionUsage['status'], $sansSessionRail['status'], count($appelsPassage)]));
+
+$_COOKIE[\Marketing\Support\Session::COOKIE] = $cookiePassage;
+\Marketing\Support\Identity::resolve([], $_COOKIE);
+$appelsPassage = [];
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true])];
+$compte = call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'dashboard']);
+check('usage : un écran ouvert part au Cockpit, en POST /ecrans/vue, au jeton des portails, clé marketing-dashboard, nom du consultant',
+    $compte['status'] === 200 && ($compte['body'] ?? null) === ['ok' => true] && count($appelsPassage) === 1
+        && $appelsPassage[0][0] === 'POST'
+        && $appelsPassage[0][1] === 'https://cockpit.recette.invalid/consulant_bo/api/cockpit/ecrans/vue'
+        && in_array('X-Service-Token: JETON-SERVICE-PASSAGE-TEST', $appelsPassage[0][2], true)
+        && $appelsPassage[0][3] === ['ecran' => 'marketing-dashboard', 'qui' => 'Sam Admin'],
+    json_encode([$compte, array_map(static fn (array $a): array => [$a[0], $a[1], $a[3]], $appelsPassage)], JSON_UNESCAPED_UNICODE));
+
+$appelsPassage = [];
+$compteOnglet = call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'social-hors']);
+check('usage : un onglet se compte sous son propre nom (marketing-social-hors)',
+    $compteOnglet['status'] === 200 && ($appelsPassage[0][3]['ecran'] ?? null) === 'marketing-social-hors',
+    json_encode($appelsPassage[0][3] ?? null));
+
+foreach (['échoue (exception)' => static function (): array { throw new RuntimeException('Cockpit injoignable : recette'); },
+          'répond 500' => static fn (): array => [500, ''],
+          'refuse (403)' => static fn (): array => [403, (string) json_encode(['error' => 'clé refusée'])]] as $cas => $reponse) {
+    $cockpitPassage = $reponse;
+    $muetUsage = call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'dashboard']);
+    check('usage : le Cockpit ' . $cas . ' → 200 {ok: true}, rien ne se voit',
+        $muetUsage['status'] === 200 && ($muetUsage['body'] ?? null) === ['ok' => true], json_encode($muetUsage, JSON_UNESCAPED_UNICODE));
+}
+$cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true])];
+
+$appelsPassage = [];
+$illisibles = [call($router, 'POST', '/api/v1/marketing/usage/ecran', [], []),
+    call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => '']),
+    call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => 'tableau de bord!']),
+    call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => str_repeat('x', 31)]),
+    call($router, 'POST', '/api/v1/marketing/usage/ecran', [], ['ecran' => ['dashboard']])];
+check('usage : un écran illisible (absent, vide, hors [A-Za-z0-9_-], plus de 30 caractères) → 422 sans appeler le Cockpit',
+    array_column($illisibles, 'status') === [422, 422, 422, 422, 422] && $appelsPassage === [],
+    json_encode([array_column($illisibles, 'status'), count($appelsPassage)]));
+
+$appelsPassage = [];
+$entreesRail = [['id' => 'social-ctrl', 'label' => 'Contrôle des publications', 'groupe' => 'Boutiques', 'ecrans' => ['social-ctrl', 'social-hors']]];
+$declare = call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => $entreesRail]);
+check('usage : le rail se déclare au Cockpit, en POST /ecrans/rail, portail marketing, entrées telles quelles',
+    $declare['status'] === 200 && ($declare['body'] ?? null) === ['ok' => true] && count($appelsPassage) === 1
+        && $appelsPassage[0][1] === 'https://cockpit.recette.invalid/consulant_bo/api/cockpit/ecrans/rail'
+        && in_array('X-Service-Token: JETON-SERVICE-PASSAGE-TEST', $appelsPassage[0][2], true)
+        && $appelsPassage[0][3] === ['portail' => 'marketing', 'entrees' => $entreesRail],
+    json_encode([$declare, array_map(static fn (array $a): array => [$a[1], $a[3]], $appelsPassage)], JSON_UNESCAPED_UNICODE));
+$cockpitPassage = static function (): array { throw new RuntimeException('Cockpit injoignable : recette'); };
+$declareMuet = call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => $entreesRail]);
+$appelsPassage = [];
+$railIllisible = call($router, 'POST', '/api/v1/marketing/usage/rail', [], ['entrees' => 'tout']);
+check('usage : rail — Cockpit injoignable → 200 {ok: true} ; entrées absentes → 422 sans appel',
+    $declareMuet['status'] === 200 && ($declareMuet['body'] ?? null) === ['ok' => true]
+        && $railIllisible['status'] === 422 && $appelsPassage === [],
+    json_encode([$declareMuet, $railIllisible['status'], count($appelsPassage)], JSON_UNESCAPED_UNICODE));
+unset($_COOKIE[\Marketing\Support\Session::COOKIE]);
+\Marketing\Support\Identity::resolve([], []);
+
+// Le signet d'un écran devenu onglet (17/12/2026) : « Contrôle des posts » et « Contrôle des publications » ne font plus
+// qu'une entrée à deux onglets ; une adresse `?ecran=social-hors` allume cette entrée. Lu dans navigation.ts lui-même,
+// par Node (installé avant cette recette en CI) : le rail et cette recette ne peuvent pas diverger.
+$navTs = realpath(__DIR__ . '/../../src/lib/navigation.ts');
+$nodeScript = 'import(process.argv[1]).then((m) => { const R = "BRAND_ADMIN"; const groupes = m.navFor(R);'
+    . ' const entree = groupes.flatMap((g) => g.items).find((i) => i.route === "social-ctrl");'
+    . ' process.stdout.write(JSON.stringify({ hors: m.menuRoute(R, "social-hors"), ctrl: m.menuRoute(R, "social-ctrl"),'
+    . ' label: entree ? entree.label : null, seule: !groupes.flatMap((g) => g.items).some((i) => i.route === "social-hors"),'
+    . ' onglets: (m.tabsFor(R, "social-hors") || []).map((t) => t.route), groupes: groupes.map((g) => g.label),'
+    . ' sansIcone: groupes.flatMap((g) => g.items).filter((i) => !i.icon).map((i) => i.route) })) })';
+$nodeSortie = shell_exec('node --experimental-strip-types --no-warnings --input-type=module -e ' . escapeshellarg($nodeScript) . ' ' . escapeshellarg((string) $navTs) . ' 2>&1');
+$nav = json_decode((string) $nodeSortie, true);
+check('navigation : le signet social-hors allume « Contrôle des publications » (une entrée, deux onglets)',
+    is_array($nav) && $nav['hors'] === 'social-ctrl' && $nav['ctrl'] === 'social-ctrl' && $nav['label'] === 'Contrôle des publications'
+        && $nav['seule'] === true && $nav['onglets'] === ['social-ctrl', 'social-hors'],
+    (string) $nodeSortie);
+check('navigation : le groupe « Paramètres » devient « Administration », une icône par entrée',
+    is_array($nav) && in_array('Administration', $nav['groupes'], true) && !in_array('Paramètres', $nav['groupes'], true) && $nav['sansIcone'] === [],
+    (string) $nodeSortie);
+
 \Marketing\Support\CockpitClient::setTransport(null);
 $pdo->exec("DELETE FROM erp_cles WHERE cle IN ('pil_api_url', 'erp_jeton_service')");
 foreach ($clesPassageAvant as $cle => $valeur) {
