@@ -1200,6 +1200,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       d'avant (pas d'`images`), ou une annonce gardée avant : un visuel, et la programmation part sans `mise`, comme avant.
       Gestes au banc : `node docs/maquettes/cm-message-visuel/capturer-code.cjs <rendus>` (rendus du vrai moteur :
       `banc/rendre_code.php`), captures `code-1..4-*.png`. Pas encore vu en ligne.
+    - **Un message l'emporte sur les produits nommés** (17/12/2026, Corbais, Sam : « j'ai demandé un message spécifique, il ne
+      l'a pas compris » ; avant / après `docs/maquettes/cm-message-visuel/correctif-produits`) : « fais un post pour dire que
+      les bûches sont en dégustation le vendredi » remplissait `message` ET `produits.noms`, et les posts prêts cachaient le
+      message à droite. `amDemandes` (`src/assistant_magasin.php`) : avec un message, ni `posts` ni `produits` (pas même
+      cherchés) ; la consigne dit que `produits.noms` reste vide pour un message. Côté serveur seul.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.
