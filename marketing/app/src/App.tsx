@@ -26,7 +26,7 @@ import BusinessCardsView from './views/catalogue/BusinessCards'
 import MediaLibraryView from './views/media/MediaLibraryView'
 import SettingsView from './views/SettingsView'
 import CampaignBuilder from './views/builder/CampaignBuilder'
-import PostView from './views/social/PostView'
+import CreerPostSiege from './views/social/CreerPostSiege'
 import CalendrierView from './views/social/CalendrierView'
 import PublicitesView from './views/social/PublicitesView'
 import LeadsView from './views/social/LeadsView'
@@ -558,7 +558,7 @@ function Workspace({ account, onLogin, onLogout }: { account: Account; onLogin: 
           ) : null}
 
           {route === 'social-post' && role !== 'FRANCHISEE' ? (
-            <PostView
+            <CreerPostSiege
               key={frameKey}
               operation={postFor}
               onRetour={() => navigate('social-cal')}

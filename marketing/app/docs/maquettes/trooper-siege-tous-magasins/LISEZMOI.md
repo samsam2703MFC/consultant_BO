@@ -5,8 +5,11 @@ Demande de Sam :
 - « pour que la structure soit la même sauf que je puisse directement faire les posts dans les langues demandées pour
   tous les magasins ».
 
-Ses choix : l'écran va dans **Marketing › Créer un post**, et un post part sur **chaque Page de magasin**. Rien n'est
-codé.
+Ses choix : l'écran va dans **Marketing › Créer un post**, et un post part sur **chaque Page de magasin**.
+
+**Codé le 17/12/2026** (« Coder la maquette ») : `api/social/src/assistantsiege.php` (routes `/siege/assistant…`),
+`src/views/social/CreerPostSiege.tsx`, `TrooperSiege.tsx`, `trooper-siege.css`, `src/lib/social/api-trooper-siege.ts` ;
+recette `api/social/bin/tests.php`, bloc « Créer un post du siège ».
 
 | Fichier | Écran |
 |---|---|
@@ -14,6 +17,9 @@ codé.
 | `2-apres-trooper.png` | Après, onglet **Trooper**. Même structure que chez le franchisé, avec une carte « Pour quels magasins ? » en plus (tous cochés, la langue de chaque Page). |
 | `3-apres-propositions.png` | Après, onglet **Ses propositions**. Une carte par jour. Chaque carte a une rangée de magasins : on touche un magasin pour voir son post, dans sa langue, à son prix, avec son visuel. |
 | `planche.png` | Les trois écrans ensemble. |
+| `4-code-trooper.png` | **Codé**, onglet Trooper : quatre magasins, Gosselies grisé (pas de Page reliée), 3 posts, 3 jours, une idée. |
+| `5-code-propositions.png` | **Codé**, Ses propositions : chaque aperçu est rendu par le serveur (texte du modèle et visuel), Halle en néerlandais à 4,20 €, Corbais en français. |
+| `planche-code.png` | Les deux écrans codés. |
 
 ## Ce qui est repris du franchisé
 
@@ -33,6 +39,22 @@ codé.
 - **La vérification.** Chaque post programmé passe par la vérification du community manager de la marque, pour
   information (`verification-cm-information`).
 
+## Ce que le code fait autrement que la maquette
+
+- **Facebook seulement.** Les posts de Troop par modèle ne partent que sur Facebook (`socTroopProgrammer`) : la carte
+  dit « 07:30 · Facebook », pas « Facebook + Instagram », et le bouton compte 1 publication par magasin et par post.
+- **Le visuel** est celui que le serveur dessine pour le modèle (`socVisModele`), au prix et dans la langue du magasin,
+  pas les photos de la maquette.
+- **Un magasin sans Page Facebook reliée** est grisé dans « Pour quels magasins ? ». Sur une proposition, un magasin qui
+  ne vend pas le produit est barré, avec la raison au survol ; le post part sans lui.
+- **Le catalogue** proposé à Trooper est celui que tous les magasins choisis ont en commun : pas de produit qu'un
+  magasin ne vend pas.
+- **« Modifier »** change l'heure (06:00–22:00) et la phrase du modèle quand il en a une ; le reste suit le modèle.
+- **Trooper est connu de Troop comme la « boutique » `siege`** du client `atelier-by` : son budget est à lui, sans
+  quota de la semaine.
+- **La vérification** du community manager de la marque relit ces posts dans sa portée « Trooper » (identifiant
+  `troop-`), pour information.
+
 ## À savoir
 
 - Les propositions et les phrases de Trooper sont des exemples.
@@ -41,3 +63,6 @@ codé.
 - Les magasins sont ceux de la base de test.
 - Commandes : `node capturer.cjs avant | apres | planche`. Elles demandent `npx vite` dans `marketing/app` et les deux
   API en local (voir l'en-tête de `capturer.cjs`).
+- Les captures du code : `node capturer.cjs code | planche-code`, avec l'API Social servie par le banc
+  `banc/router.php`. Le banc prend l'API réelle, simule Troop et pose des Pages et des catalogues dans une base
+  `*_test` seulement ; il refuse toute autre base. Ce ne sont pas des données du module.

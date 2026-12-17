@@ -1,0 +1,27 @@
+/* Trooper dans « Créer un post » du siège (17/12/2026) : la structure du franchisé (publier.css, .fpub / .fcm), et ce que le
+   siège ajoute — les magasins et leur langue, l'aperçu magasin par magasin. Pas de pastille : l'état se dit par la couleur
+   du texte. */
+.cps { display: flex; flex-direction: column; gap: 14px; }
+.cps__tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cps__titre { font-size: 20px; color: var(--ink); }
+.cps__tete .seg { margin-left: auto; }
+.cps__tete .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Dans « Moi-même », l'éditeur garde sa propre tête (← Calendrier, titre) : les onglets passent au-dessus, à droite. */
+.cps__onglets { display: flex; justify-content: flex-end; }
+
+.tsg { max-width: none; }
+.tsg__liens { font-size: 12.5px; color: var(--muted); }
+.tsg__lien { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.tsg__lien:hover { color: var(--ink); }
+.tsg__langue { margin-left: 6px; font-size: 10.5px; letter-spacing: 0.04em; color: var(--muted); }
+.fpub__puce.is-on .tsg__langue { color: inherit; opacity: 0.8; }
+
+.tsg__cartes { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.tsg__magasins { display: flex; flex-wrap: wrap; gap: 4px; }
+.tsg__magasin { font: inherit; font-size: 11.5px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; }
+.tsg__magasin:hover:not(:disabled) { border-color: var(--muted-2); }
+.tsg__magasin.is-on { border-color: var(--ink); color: var(--ink); }
+.tsg__magasin.is-ko { color: rgba(34, 34, 34, 0.35); text-decoration: line-through; cursor: not-allowed; }
+.tsg__visuel { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--chip); }
+.tsg__visuel.is-attente { display: flex; align-items: center; justify-content: center; font-size: 12.5px; color: var(--muted); }
+.tsg__fait { font-size: 12.5px; color: var(--green); }

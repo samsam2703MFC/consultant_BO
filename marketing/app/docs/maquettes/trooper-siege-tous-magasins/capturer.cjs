@@ -11,6 +11,8 @@
 // et les phrases de Trooper sont des exemples, les visuels sont ceux des modèles du réseau (../assistant-community-manager).
 //
 //   node capturer.cjs avant | apres | planche
+//   node capturer.cjs code | planche-code : l'écran CODÉ (17/12/2026), servi par l'API Social réelle et le banc ./banc/router.php
+//   (Troop simulé, Pages et catalogues posés dans la base de test locale seulement : voir l'en-tête du banc).
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
@@ -122,6 +124,50 @@ async function capturer() {
   console.log(MODE, 'ok')
 }
 
+async function code() {
+  const b = await chromium.launch()
+  const p = await b.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })
+  p.on('pageerror', (e) => console.log('pageerror', e.message))
+  await p.route('**/marketing/social/api/v1/social/**', async (r) => {
+    const u = new URL(r.request().url())
+    const res = await fetch('http://127.0.0.1:8090' + u.pathname.replace('/marketing/social', '') + u.search,
+      { method: r.request().method(), body: r.request().postData() || undefined, headers: { 'content-type': 'application/json' } })
+    r.fulfill({ status: res.status, contentType: 'application/json', body: await res.text() })
+  })
+  await p.goto(PAGE, { waitUntil: 'networkidle' })
+  await p.waitForSelector('.fcm__cm')
+  await p.getByRole('button', { name: 'Tous', exact: true }).click()
+  await p.locator('.fpub__bloc').filter({ hasText: 'Combien de posts' }).getByRole('button', { name: '3', exact: true }).click()
+  for (let k = 0; k < 9 && (await p.locator('.fcm__cal-d.is-on').count()) < 3; k++) {
+    await p.locator('.fcm__cal-d:not(.is-off):not(.is-on):not(.is-hors)').first().click()
+  }
+  await p.fill('.fpub__bloc input.fpub__champ', 'Les viennoiseries du week-end')
+  await p.waitForTimeout(300)
+  await p.screenshot({ path: path.join(ICI, '4-code-trooper.png') })
+  await p.getByRole('button', { name: /^Prépare mes/ }).click()
+  await p.waitForSelector('.tsg__cartes')
+  await p.waitForFunction(() => document.querySelectorAll('img.tsg__visuel').length >= 3, null, { timeout: 30000 })
+  await p.locator('.fcm__carte').nth(1).getByRole('button', { name: /Corbais/ }).click()
+  await p.waitForFunction(() => document.querySelectorAll('img.tsg__visuel').length >= 3 && !document.querySelector('.tsg__visuel.is-attente'), null, { timeout: 30000 })
+  await p.waitForTimeout(400)
+  await p.screenshot({ path: path.join(ICI, '5-code-propositions.png') })
+  await b.close()
+  console.log('code ok')
+}
+
+async function plancheCode() {
+  const b = await chromium.launch()
+  const p = await b.newPage({ viewport: { width: 1800, height: 900 } })
+  const i = (f) => 'data:image/png;base64,' + fs.readFileSync(path.join(ICI, f)).toString('base64')
+  await p.setContent(`<style>body{font:14px system-ui;margin:24px;background:#f6f3ee;color:#2b2622}h1{font-size:20px}.l{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+    figure{margin:0}figcaption{font-weight:600;margin:10px 0 6px}img{width:100%;border:1px solid #ddd6cc;border-radius:8px}</style>
+    <h1>Codé · Marketing › Créer un post · Trooper pour tous les magasins, chacun dans sa langue</h1>
+    <div class="l"><figure><figcaption>Trooper · les questions</figcaption><img src="${i('4-code-trooper.png')}"></figure><figure><figcaption>Ses propositions · le post de chaque magasin, rendu par le serveur</figcaption><img src="${i('5-code-propositions.png')}"></figure></div>`)
+  await p.waitForTimeout(400)
+  await p.screenshot({ path: path.join(ICI, 'planche-code.png'), fullPage: true })
+  await b.close()
+}
+
 async function planche() {
   const b = await chromium.launch()
   const p = await b.newPage({ viewport: { width: 1800, height: 900 } })
@@ -136,4 +182,4 @@ async function planche() {
   await b.close()
 }
 
-;(MODE === 'planche' ? planche() : capturer()).catch((e) => { console.error(e); process.exit(1) })
+;(MODE === 'planche' ? planche() : MODE === 'code' ? code() : MODE === 'planche-code' ? plancheCode() : capturer()).catch((e) => { console.error(e); process.exit(1) })

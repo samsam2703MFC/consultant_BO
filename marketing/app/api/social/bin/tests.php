@@ -5664,6 +5664,78 @@ check('Troop : modèle à visuel du réseau : rien d’autre que sa phrase (422)
 $pfx = socItem('posts', (string) ($b['post']['id'] ?? '')) ?? [];
 check('Troop : modèle à visuel du réseau : le post garde les visuels du réseau, la phrase dans le texte', $code === 201 && count($pfx['media'] ?? []) === 2
     && ($pfx['img'] ?? '') === $ftSaved['visual']['media'][0]['src'] && str_contains((string) ($b['apercu']['pages'][0]['message'] ?? ''), 'Dégustation samedi') && empty($pfx['parBoutique']), json_encode([$code, $b]));
+
+echo "Créer un post du siège : Trooper pour tous les magasins, chacun dans sa langue (17/12/2026)\n";
+// Les mêmes magasins que ci-dessus : Halle (4, néerlandais, brioche à 4,20 €, pain gris) et Wavre (5, français, brioche à 4,50 €).
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+$siAppels = []; $siRep = null;
+$siHumeur = ['n' => 3, 'nom' => 'neutre', 'libelle' => 'neutre', 'ton' => 'Posé', 'mesure' => false, 'fichier' => 'x.svg'];
+$siBudget = ['mois' => date('Y-m'), 'budget' => 500, 'depense' => 3, 'pct' => 1, 'epuise' => false];
+$troopAvantSi = TroopCm::$transport;
+TroopCm::$transport = static function (array $c) use (&$siAppels, &$siRep, $siHumeur, $siBudget): array {
+    $siAppels[] = $c;
+    if ($c['op'] === 'etat') { return [200, ['humeur' => $siHumeur, 'portrait' => '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'phrase' => 'Dis-moi combien et quels jours.', 'budget' => $siBudget, 'voix' => true]]; }
+    return $siRep ?? [500, ['erreur' => 'op ?']];
+};
+[$code, $si] = $fr('GET', '/siege/assistant');
+$siMag = array_column($si['magasins'] ?? [], null, 'id');
+$siE0 = $siAppels[0] ?? [];
+check('siège : GET /siege/assistant — son humeur, sa phrase, son budget, les magasins du réseau (langue de la Page, Page reliée), trois semaines dont aujourd’hui fermé',
+    $code === 200 && $si['disponible'] === true && str_starts_with((string) $si['portrait'], 'data:image/svg+xml;base64,') && $si['budget']['budget'] == 500
+    && ($siMag['4']['langue'] ?? '') === 'nl' && ($siMag['4']['nom'] ?? '') === 'Halle' && ($siMag['4']['facebook'] ?? false) === true && ($siMag['5']['langue'] ?? '') === 'fr'
+    && count($si['calendrier']['jours']) === 22 && $si['calendrier']['jours'][0]['ouvert'] === false && $si['calendrier']['jours'][1]['ouvert'] === true && $si['postsMax'] === 9, json_encode([$code, $si['magasins'] ?? $si]));
+check('siège : Troop le connaît comme la « boutique » siege (son budget à lui), sa semaine sans quota', ($siE0['boutique']['id'] ?? '') === 'siege'
+    && str_contains((string) ($siE0['boutique']['nom'] ?? ''), 'tous les magasins') && ($siE0['semaine']['quota'] ?? null) === 0, json_encode($siE0));
+$siJ1 = date('Y-m-d', strtotime('+1 day')); $siJ2 = date('Y-m-d', strtotime('+2 days'));
+$siAppels = [];
+$siRep = [200, ['humeur' => $siHumeur, 'phrase' => 'Demain la brioche, après-demain le pain gris.', 'budget' => $siBudget, 'propositions' => [
+    ['jour' => $siJ1, 'heure' => '07:30', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'La brioche'],
+    ['jour' => $siJ2, 'heure' => '23:30', 'modele' => 'fp-produit', 'produit' => 'p9', 'idee' => 'Le pain gris'],
+]]];
+[$code, $sp] = $fr('POST', '/siege/assistant/propositions', ['genre' => 'proposer', 'jours' => [$siJ2, $siJ1], 'idee' => 'les viennoiseries', 'magasins' => ['4', '5']]);
+$siE1 = $siAppels[0] ?? [];
+$sp1 = $sp['propositions'][0] ?? []; $sp2 = $sp['propositions'][1] ?? [];
+check('siège : la demande à Troop — les jours triés, l’idée et « tous les magasins, chacun dans sa langue », le catalogue COMMUN aux magasins choisis, ni quota ni délai',
+    $code === 200 && ($siE1['demande']['jours'] ?? null) === [$siJ1, $siJ2] && str_contains((string) ($siE1['demande']['idee'] ?? ''), 'les viennoiseries')
+    && str_contains((string) ($siE1['demande']['idee'] ?? ''), 'langue de sa Page') && array_column($siE1['contexte']['catalogue'] ?? [], 'id') === ['p1']
+    && ($siE1['contexte']['regles']['quotaSemaine'] ?? null) === 0 && ($siE1['contexte']['regles']['delaiMinHeures'] ?? null) === 0, json_encode([$code, $sp['error'] ?? null, $siE1['demande'] ?? null, array_column($siE1['contexte']['catalogue'] ?? [], 'id')]));
+check('siège : ses propositions relues ; l’heure de Troop gardée (07:30), une heure hors de la journée ramenée à 11:00 ; chacune dit les magasins qui peuvent la publier',
+    count($sp['propositions'] ?? []) === 2 && $sp1['heure'] === '07:30' && $sp2['heure'] === '11:00' && $sp1['modele'] === 'fp-produit'
+    && array_column($sp1['magasins'], 'ok', 'id') === ['4' => true, '5' => true] && array_column($sp2['magasins'], 'ok', 'id') === ['4' => true, '5' => false]
+    && ($sp2['magasins'][1]['raison'] ?? '') === 'produit absent de son catalogue' && $sp['phrase'] === 'Demain la brioche, après-demain le pain gris.', json_encode($sp['propositions'] ?? $sp));
+[$c1, $x1] = $fr('POST', '/siege/assistant/propositions', ['genre' => 'proposer', 'jours' => [date('Y-m-d')], 'magasins' => ['4']]);
+[$c2, $x2] = $fr('POST', '/siege/assistant/propositions', ['genre' => 'proposer', 'jours' => [$siJ1], 'magasins' => ['999']]);
+[$c3] = $fr('POST', '/siege/assistant/propositions', ['genre' => 'proposer', 'jours' => [date('Y-m-d', strtotime('+30 days'))], 'magasins' => ['4']]);
+check('siège : refusés avant Troop — aujourd’hui, aucun magasin du réseau, au-delà de trois semaines', $c1 === 422 && str_contains((string) $x1['error'], 'pas ouvert')
+    && $c2 === 422 && str_contains((string) $x2['error'], 'magasin') && $c3 === 422 && count($siAppels) === 1, json_encode([$c1, $c2, $c3]));
+$siRep = [200, ['humeur' => $siHumeur, 'phrase' => 'Autre chose.', 'budget' => $siBudget, 'propositions' => [['jour' => $siJ2, 'heure' => '17:30', 'modele' => 'fp-produit', 'produit' => 'p1', 'idee' => 'autre']]]];
+[$code, $sp3] = $fr('POST', '/siege/assistant/propositions', ['genre' => 'autre', 'jour' => $siJ2, 'propositions' => [$sp1, $sp2], 'magasins' => ['4', '5']]);
+check('siège : « Autre idée » pour un jour, comme chez le franchisé', $code === 200 && count($sp3['propositions']) === 1 && $sp3['propositions'][0]['heure'] === '17:30'
+    && ($siAppels[1]['demande']['jour'] ?? '') === $siJ2, json_encode($sp3));
+$nPostsSi = count(socItems('posts')); $nMetaSi = count($appels);
+[$code, $ap] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasin' => '4']);
+[$code2, $ap2] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $sp1, 'magasin' => '5']);
+check('siège : l’aperçu d’un magasin — le texte du modèle dans la langue de sa Page et à son prix, son visuel ; rien n’est créé',
+    $code === 200 && str_contains((string) $ap['message'], 'Krokante brioche: 4,20 € bij L’Atelier By Halle') && str_starts_with((string) $ap['image'], 'data:image/jpeg;base64,')
+    && $code2 === 200 && str_contains((string) $ap2['message'], 'Brioche croustillante : 4,50 € chez L’Atelier By Wavre') && $ap['image'] !== $ap2['image']
+    && count(socItems('posts')) === $nPostsSi && count($appels) === $nMetaSi, json_encode([$code, $ap['message'] ?? $ap, $code2, $ap2['message'] ?? $ap2]));
+[$code, $pr] = $fr('POST', '/siege/assistant/posts', ['propositions' => [$sp1, array_replace($sp2, ['magasins' => ['4', '5']]),
+    ['jour' => date('Y-m-d'), 'heure' => '20:00', 'modele' => 'fp-produit', 'produit' => 'p1', 'magasins' => ['4']]]]);
+$prP = array_values(array_filter($pr['posts'] ?? [], static fn ($x) => $x['id'] !== null));
+$prA = socItem('posts', (string) ($prP[0]['id'] ?? '')) ?? []; $prB = socItem('posts', (string) ($prP[1]['id'] ?? '')) ?? [];
+check('siège : « Programmer » — un post de modèle par proposition sur les Pages des magasins qui peuvent le publier, programmé au jour et à l’heure ; aujourd’hui refusé, dit',
+    $code === 201 && ($pr['programmes'] ?? 0) === 2 && ($pr['publications'] ?? 0) === 3 && ($prA['status'] ?? '') === 'Programmé' && ($prA['date'] ?? '') === $siJ1 && ($prA['time'] ?? '') === '07:30'
+    && ($prA['shops'] ?? null) === ['4', '5'] && ($prA['template'] ?? '') === 'fp-produit' && ($prB['shops'] ?? null) === ['4'] && ($prB['time'] ?? '') === '11:00'
+    && str_starts_with((string) ($prA['id'] ?? ''), 'troop-') && str_contains((string) ($pr['posts'][2]['erreur'] ?? ''), 'pas ouvert'), json_encode($pr));
+check('siège : rien n’est publié chez Meta en programmant ; les posts sont en file à leur heure', count($appels) === $nMetaSi
+    && count(Db::rows('SELECT 1 FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])) === 2, json_encode(Db::rows('SELECT shop_id, canal, statut FROM mar_sa_publication WHERE content_id = ?', [(string) ($prA['id'] ?? '')])));
+foreach ($prP as $x) { socItemDelete('posts', (string) $x['id']); socUnqueue((string) $x['id']); }
+$siRep = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
+[$code, $b402] = $fr('POST', '/siege/assistant/propositions', ['genre' => 'proposer', 'jours' => [$siJ1], 'magasins' => ['4']]);
+check('siège : budget du mois épuisé, 402 dit tel quel', $code === 402 && str_contains((string) $b402['error'], 'budget du mois'), json_encode([$code, $b402]));
+TroopCm::$transport = $troopAvantSi;
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+
 Tfb::$transport = $tfbAvantM;
 socSettingPut('tfb_cache_catalogue_4', $catAvant[0], false); socSettingPut('tfb_cache_catalogue_5', $catAvant[1], false);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);

@@ -1,0 +1,104 @@
+import { socialApi } from './store'
+
+/**
+ * Trooper dans « Créer un post » du siège, pour tous les magasins (17/12/2026, api/social/src/assistantsiege.php) : le
+ * même agent que chez le franchisé, un post par Page de magasin, dans la langue de chaque Page.
+ */
+export interface Humeur {
+  n: number
+  libelle: string
+  mesure: boolean
+}
+export interface Budget {
+  mois: string
+  budget: number
+  depense: number
+  pct: number
+  epuise: boolean
+}
+export interface MagasinSiege {
+  id: string
+  nom: string
+  langues: string[]
+  langue: 'fr' | 'nl'
+  facebook: boolean
+}
+export interface JourSiege {
+  jour: string
+  ouvert: boolean
+  raison: string | null
+  prevus: number
+}
+export interface EtatSiege {
+  disponible: boolean
+  erreur?: string
+  humeur?: Humeur
+  portrait?: string | null
+  phrase?: string
+  budget?: Budget
+  voix?: boolean
+  calendrier: { jours: JourSiege[] }
+  magasins: MagasinSiege[]
+  postsMax: number
+}
+/** Un magasin pour une proposition : peut-il la publier (Page reliée, produit à son catalogue) ? */
+export interface MagasinProposition {
+  id: string
+  nom: string
+  langue: 'fr' | 'nl'
+  ok: boolean
+  raison: string | null
+}
+export interface PropositionSiege {
+  jour: string
+  heure: string
+  modele: string
+  modeleNom: string
+  produit: string | null
+  remise: number | null
+  offre: string | null
+  prixPromo: number | null
+  du: string | null
+  au: string | null
+  phrase: string | null
+  idee: string
+  titre?: string
+  erreurs: string[]
+  magasins: MagasinProposition[]
+  [cle: string]: unknown
+}
+export interface ReponseSiege {
+  phrase: string
+  propositions: PropositionSiege[]
+  humeur: Humeur
+  portrait: string | null
+  budget: Budget
+}
+export interface ApercuSiege {
+  magasin: string
+  titre: string
+  message: string
+  image: string
+  langues: string[]
+}
+export interface PostProgramme {
+  jour: string
+  heure: string
+  id: string | null
+  titre: string
+  statut: string
+  magasins: string[]
+  erreur: string | null
+}
+export interface Programmation {
+  posts: PostProgramme[]
+  programmes: number
+  publications: number
+}
+
+export const lireTrooperSiege = () => socialApi<EtatSiege>('GET', '/siege/assistant')
+export const demanderSiege = (corps: object) => socialApi<ReponseSiege>('POST', '/siege/assistant/propositions', corps)
+export const apercuSiege = (proposition: PropositionSiege, magasin: string) => socialApi<ApercuSiege>('POST', '/siege/assistant/apercu', { proposition, magasin })
+export const programmerSiege = (propositions: PropositionSiege[]) => socialApi<Programmation>('POST', '/siege/assistant/posts', { propositions })
+export const voixSiege = () => socialApi<{ audio: string }>('POST', '/siege/assistant/voix', {})
+export const ecouteSiege = (audio: string, type: string) => socialApi<{ texte: string }>('POST', '/siege/assistant/ecoute', { audio, type })
