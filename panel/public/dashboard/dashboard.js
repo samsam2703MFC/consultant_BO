@@ -312,6 +312,8 @@
       lireAux('plan|' + S.shop + '|' + annee(), '/plan?shop=' + encodeURIComponent(S.shop) + '&exercice=' + annee(), force);
       // L'année mois par mois face à l'an passé (24/10/2026) : clients, panier, articles.
       lireAux(cleAn12(), cheminAn12(), force);
+      // L'année face à l'an passé au Z, à date égale (17/12/2026, maquette revenu-n-n1) : la lecture de Rapports › Efficacité.
+      lireAux(cleAnN1(), cheminAnN1(), force);
       rendre(); return;
     }
     // Le Résultat et les ventes d'abord : le navigateur n'ouvre que six connexions vers le serveur
@@ -13418,6 +13420,12 @@
 
   /** L'année, mois par mois, face à l'an passé : la carte partagée avec la tablette (assets/js/cartes-magasin.js). */
   function cleAn12() { return 'an12|' + S.shop + '|' + annee(); }
+  /** L'année face à l'an passé, mois par mois, au Z (17/12/2026) : `monthly-summary` de l'année et du même temps un an plus
+   * tôt, par la route de Rapports › Efficacité (le même calcul : le Z, la TVA ramenée, la matière et les pertes complétées).
+   * Jusqu'au mois en cours pour l'année en cours, la route refuse un mois à venir. */
+  function cleAnN1() { return 'anN1|' + S.shop + '|' + annee(); }
+  function cheminAnN1() { const Y = annee(), au = Y < +AUJ.slice(0, 4) ? Y + '-12' : AUJ.slice(0, 7);
+    return '/dashboard/rapports/efficacite?shop=' + encodeURIComponent(S.shop) + '&du=' + Y + '-01&au=' + au; }
   function cheminAn12() { return '/ventes/semaines?shop=' + encodeURIComponent(S.shop) + '&vue=annee&date=' + annee() + '-12-31&articles=1'; }
   function rendAnneeMesures() {
     const MES = window.CartesMagasin.MESURES_ANNEE;
@@ -14966,6 +14974,61 @@
       <div class="qb-leg">${legEchelle(ATTEINTE)}<span><i class="hach"></i>mois en cours, pas encore jugé</span></div></div>`;
   }
 
+  /** L'année face à l'an passé, au rapport de caisse (17/12/2026, Max à Gosselies : « novembre 2025 65 637,31, novembre 2026
+   * 65 824,46 € » ; maquette `docs/maquettes/revenu-n-n1`). Le Z de chaque mois au centime face au même mois un an plus tôt.
+   * À date égale : seuls les mois clos que les deux années ont vendus font le total et l'évolution ; le mois en cours se
+   * montre en gris, sans écart. Personnel et frais rapportés au CA hors TVA (pas au TTC du panel TF Buddy), l'état par la
+   * couleur du texte face aux seuils du réseau ; la matière n'est jamais un faux chiffre : celle de TF Buddy, sinon celle
+   * du cockpit sur la part du CA qui a un coût (dite), sinon « non lue ». */
+  function anN1(Y) {
+    const k = cleAnN1(), d = S.aux[k], err = S.err[k];
+    const tete = sous => `<div class="db-card an-n1"><div class="ct"><span class="db-lab">${Y} face à ${Y - 1} · au rapport de caisse</span><span class="db-mini">${sous}</span></div>`;
+    if (err) { return tete('') + `<div class="db-note" style="padding-top:10px">Lecture impossible : ${esc(err)}</div></div>`; }
+    if (!d) { return tete('') + `<div style="padding:12px 16px">${squelette(1)}</div></div>`; }
+    if (!d.ok) { return tete('') + `<div class="db-note" style="padding-top:10px">${esc(d.error || 'TF Buddy n’a pas rendu les mois.')}</div></div>`; }
+    const sg = (S.aux.meta && S.aux.meta.seuils) || {}, seuil = (c, def) => sg[c] != null && isFinite(+sg[c]) ? +sg[c] : def;
+    const sF = seuil('food', 40), sL = seuil('labour', 17), sO = seuil('overhead', 13.5);
+    const fSP = n => n == null ? '—' : (n >= 0 ? '+' : '−') + nf(Math.abs(n), 1) + ' %';
+    const L = (d.mois || []).filter(x => !x.vide && x.ca > 0);
+    if (!L.length) { return tete('') + `<div class="db-note" style="padding-top:10px">Aucune vente lue pour ${Y}.</div></div>`; }
+    const C = L.filter(x => x.n1Pct != null && !x.enCours);
+    const som = (T, f) => T.reduce((t, x) => t + (+f(x) || 0), 0);
+    const ca = som(C, x => x.ca), ca1 = som(C, x => x.n1), tk = som(C, x => x.tickets), tk1 = som(C, x => x.n1Tickets);
+    const tk1Lu = C.length && C.every(x => x.n1Tickets != null);
+    const enc = L.find(x => x.enCours), nom = m => MOIS[+m.slice(5, 7) - 1];
+    const borne = C.length ? (C.length === 1 ? nom(C[0].mois) : nom(C[0].mois) + ' → ' + nom(C[C.length - 1].mois)) : '';
+    const col = (v, s) => v == null ? 'mu' : (v > s ? 'ko' : '');
+    const kp = C.length ? `<div class="an-n1-k">
+        <div><span>CA ${Y}</span><b>${fU(ca)}</b><small>${Y - 1} : ${fU(ca1)}</small></div>
+        <div><span>Évolution</span><b class="${ca >= ca1 ? 'ok' : 'ko'}">${fSP(100 * (ca / ca1 - 1))}</b><small>${fSK(ca - ca1)}</small></div>
+        <div><span>Tickets</span><b>${fN(tk)}</b><small>${tk1Lu ? Y - 1 + ' : ' + fN(tk1) + ' · ' + fSP(100 * (tk / tk1 - 1)) : ''}</small></div>
+        <div><span>Panier moyen</span><b>${tk ? fU(ca / tk) : '—'}</b><small>${tk1Lu && tk1 ? Y - 1 + ' : ' + fU(ca1 / tk1) : ''}</small></div></div>`
+      : `<div class="db-note" style="padding-top:10px">${d.n1Ventes ? 'Aucun mois clos à comparer.' : 'Pas de ventes en ' + (Y - 1) + ' : rien à comparer.'}</div>`;
+    const lig = x => { const ht = x.ca - (+x.tva || 0), cours = !!x.enCours;
+      const pers = x.personnelMontant != null && ht > 0 ? 100 * x.personnelMontant / ht : null, frais = x.fraisMontant != null && ht > 0 ? 100 * x.fraisMontant / ht : null;
+      const ec = Array.isArray(x.matiereEcartes) ? x.matiereEcartes : [];
+      const mat = x.matiere == null ? '<span class="mu">non lue</span>' : `<span class="${col(x.matiere, sF)}">${fP(x.matiere)}</span>${x.matiereSource === 'cockpit' && x.matiereCouvert != null && x.matiereCouvert < 100 ? `<span class="sub">sur ${fP0(x.matiereCouvert)} du CA</span>` : ''}`
+        + (ec.length ? `<span class="sub" title="Coût de recette de plus du double du prix hors TVA, écarté du calcul : ${esc(ec.join(' · '))}">${ec.length} recette${ec.length > 1 ? 's' : ''} à vérifier</span>` : '');
+      const per = x.pertes == null ? '<span class="mu">—</span>' : (x.pertesRien ? '<span class="mu">rien déclaré</span>' : fP(x.pertes));
+      return `<tr class="${cours ? 'enc' : ''}"><td>${MO3[+x.mois.slice(5, 7) - 1]}${cours ? '<span class="sub">en cours</span>' : ''}</td>
+        <td><b>${fU(x.ca)}</b>${x.corrections ? `<span class="sub">${x.corrections > 0 ? '+' : '−'}${fU(Math.abs(x.corrections))} corrigés ensuite</span>` : ''}</td>
+        <td class="mu">${x.n1 == null ? '—' : fU(x.n1)}</td>
+        <td class="${cours || x.n1Pct == null ? 'mu' : (x.n1Pct >= 0 ? 'ok' : 'ko')}">${cours ? '—' : fSP(x.n1Pct)}</td>
+        <td>${fN(x.tickets)}</td><td>${x.tickets ? fU(x.ca / x.tickets) : '—'}</td><td>${x.b2b ? fE(x.b2b) : '<span class="mu">—</span>'}</td>
+        <td class="${cours ? 'mu' : col(pers, sL)}">${fP(pers)}</td>
+        <td class="${cours ? 'mu' : col(frais, sO)}">${fP(frais)}${x.fraisMontant != null ? `<span class="sub">${fE(x.fraisMontant)}</span>` : ''}</td>
+        <td>${mat}</td><td>${per}</td></tr>`; };
+    const tot = C.length ? `<tr class="tot"><td>${C.length > 1 ? MO3[+C[0].mois.slice(5, 7) - 1] + ' → ' + MO3[+C[C.length - 1].mois.slice(5, 7) - 1] : MO3[+C[0].mois.slice(5, 7) - 1]}</td><td><b>${fU(ca)}</b></td><td class="mu">${fU(ca1)}</td>
+        <td class="${ca >= ca1 ? 'ok' : 'ko'}">${fSP(100 * (ca / ca1 - 1))}</td><td>${fN(tk)}</td><td>${tk ? fU(ca / tk) : '—'}</td><td></td><td></td><td></td><td></td><td></td></tr>` : '';
+    return tete(C.length ? 'à date égale · ' + borne : 'mois par mois') + kp
+      + (enc && C.length ? `<div class="db-note">${nom(enc.mois)} est en cours : ni dans le total ni dans l’évolution.</div>` : '')
+      + `<div class="an-n1-w"><table class="db-t an-mois an-n1-t"><thead><tr><th>Mois</th><th>CA ${Y}</th><th>CA ${Y - 1}</th><th>Δ ${Y - 1}</th><th>Tickets</th><th>Panier</th><th>dont B2B</th>
+        <th title="le coût du personnel de TF Buddy, sur le CA hors TVA · seuil du réseau ${fPc(sL)}">Personnel / HT</th><th title="les frais du magasin dans TF Buddy, sur le CA hors TVA · seuil du réseau ${fPc(sO)}">Frais / HT</th>
+        <th title="le coût matière sur le CA hors TVA · seuil du réseau ${fPc(sF)}">Matière</th><th title="les pertes déclarées, sur le CA">Pertes</th></tr></thead>
+        <tbody>${L.map(lig).join('')}${tot}</tbody></table></div>
+      <div class="db-note">Le CA est le rapport de caisse (Z) de TF Buddy, avant les corrections. Personnel et frais : les montants de TF Buddy, rapportés au CA hors TVA ; en bordeaux au-dessus du seuil du réseau. Une matière « sur N % du CA » ne compte que les ventes dont la recette a un coût ; une recette qui coûte plus du double de son prix hors TVA en est écartée, « à vérifier » dans TF Buddy (le survol les nomme).</div></div>`;
+  }
+
   /** La rampe à 5 ans de l'étude de marché, et les engagements du franchisé. */
   function anRampe(plan, Y) {
     const R = (plan.rampe && plan.rampe.annees) || [], A = plan.annee || {};
@@ -15002,6 +15065,7 @@
     else if (plan && plan.annee) { h += anResume(plan, Y) + anTrimestres(plan, Y, cells) + anDetail(plan, Y, cells); }
     else if (plan) { h += `<div class="db-alerte">${esc(plan.error || 'Pas de plan pour ce magasin.')}</div>`; }
     if (cells || !S.err[clePerf()]) { h += anBande(Y, cells); }
+    h += anN1(Y);
     // Le trafic de l'année face à l'an passé (24/10/2026) : il reste visible (14/11/2026, Sam).
     h += `<div class="db-sec">Le trafic — ${Y} face à ${Y - 1}<small>clients, panier moyen, articles par client, mois par mois</small></div>`;
     h += rendAnneeMesures();

@@ -482,6 +482,8 @@ $M = array_column($r['mois'] ?? [], null, 'mois');
 verifie('Z : le CA du mois est le Z ; sans le champ, le CA après corrections', ($r['ok'] ?? false) && $M['2026-11']['ca'] === 68342.5 && $M['2026-09']['ca'] === 40300.0 && $M['2026-10']['ca'] === 40000.0, json_encode(array_column($r['mois'] ?? [], 'ca')));
 verifie('Z : l’an dernier aussi au Z ; un Z à zéro → le CA après corrections', $M['2026-11']['n1'] === 61000.0 && $M['2026-09']['n1'] === 38000.0);
 verifie('Z : les écarts sur le Z (an dernier, mois d’avant)', $M['2026-11']['n1Pct'] === round((68342.5 - 61000) / 61000 * 100, 1) && $M['2026-11']['mmPct'] === round((68342.5 - 40000) / 40000 * 100, 1), json_encode([$M['2026-11']['n1Pct'], $M['2026-11']['mmPct']]));
+verifie('Z : la correction ôtée au Z, les frais en euros, les tickets de N-1 (l’Année, 17/12/2026)', $M['2026-11']['corrections'] === round(68043.10 - 68342.5, 2) && $M['2026-10']['corrections'] === 0.0
+    && $M['2026-11']['fraisMontant'] === round(68043.10 * 0.14, 2) && $M['2026-11']['n1Tickets'] === 4800 && $M['2026-09']['n1Tickets'] === 3040, json_encode([$M['2026-11']['corrections'] ?? null, $M['2026-11']['fraisMontant'] ?? null, $M['2026-11']['n1Tickets'] ?? null, $M['2026-09']['n1Tickets'] ?? null]));
 verifie('Z : le détail = Z − B2B', $M['2026-11']['detail'] === round(68342.5 - $M['2026-11']['b2b'], 2));
 $tva = round(round(68043.10 * 0.06, 2) * 68342.5 / (68043.10 + round(68043.10 * 0.06, 2)), 2);
 verifie('Z : la TVA de TF Buddy ramenée au vrai taux, puis au Z (prorata)', $M['2026-11']['tva'] === $tva && $M['2026-10']['tva'] === round(round(40000 * 0.06, 2) * 40000 / 42400, 2), json_encode([$M['2026-11']['tva'], $tva]));
@@ -709,7 +711,18 @@ $tx15 = [11 => 6.0, 12 => 6.0, 13 => 21.0, 14 => 21.0, 15 => 6.0]; $meme = true;
 foreach ($L15 as $l) { $meme = $meme && $eq(round((float) daMarge(10.0, (float) $l['sales_value'], null, $tx15[$l['product_id']])[0], 2), round(rptCaHtLigne($l, $tx15), 2)); }
 verifie('15 : le même CA HT que l’Analyse (daMarge avec le taux du produit), ligne par ligne', $meme);
 $M15 = rptMatiereDe(['data' => $L15]);
-verifie('15 : Efficacité, la matière : Σ coût ÷ Σ CA HT des lignes au coût connu (95 ÷ 345, pas ÷ 340,23)', $M15 === ['net' => 395.0, 'netConnu' => 345.0, 'cout' => 95.0], json_encode($M15));
+verifie('15 : Efficacité, la matière : Σ coût ÷ Σ CA HT des lignes au coût connu (95 ÷ 345, pas ÷ 340,23)', $M15 === ['net' => 395.0, 'netConnu' => 345.0, 'cout' => 95.0, 'ecartes' => []], json_encode($M15));
+// Un coût à vérifier (17/12/2026, Gosselies, avril : 19 lasagnes vendues 199,50 € « coûtent » 14 330,75 €, COMPLETE pour TF Buddy).
+$Lx = [['product_id' => 1, 'product_name' => 'Pain Doré', 'sales_value' => '106.00', 'sales_net' => '99.64', 'total_cost' => '40.00', 'margin_status' => 'COMPLETE'],
+    ['product_id' => 2, 'product_name' => 'Lasagne Jambon & Bolognaise ', 'sales_value' => '199.50', 'sales_net' => '187.53', 'total_cost' => '14330.75', 'margin_status' => 'COMPLETE'],
+    ['product_id' => 3, 'product_name' => 'Cannelloni - ricotta', 'sales_value' => '94.50', 'sales_net' => '88.83', 'total_cost' => '6785.84', 'margin_status' => 'COMPLETE'],
+    ['product_id' => 4, 'product_name' => 'Galette offerte', 'sales_value' => '0.00', 'sales_net' => '0.00', 'total_cost' => '3.00', 'margin_status' => 'COMPLETE'],
+    ['product_id' => 5, 'product_name' => 'Tarte', 'sales_value' => '21.20', 'sales_net' => '20.00', 'total_cost' => '39.00', 'margin_status' => 'COMPLETE']];
+$Mx = rptMatiereDe(['data' => $Lx], [1 => 6.0, 2 => 6.0, 3 => 6.0, 4 => 6.0, 5 => 6.0]);
+verifie('coût à vérifier : une recette au coût de plus du double de son CA HT sort de la matière et se nomme, la plus chère d’abord ; l’offert (CA 0) et une perte de moins du double restent',
+    $Mx['ecartes'] === ['Lasagne Jambon & Bolognaise', 'Cannelloni - ricotta'] && $Mx['netConnu'] === 120.0 && $Mx['cout'] === 82.0 && $Mx['net'] === 397.36, json_encode($Mx));
+$xx = rptCompleter(['ca' => 421.9, 'tva' => 23.9, 'matiere' => null, 'matiereMontant' => null, 'pertesMontant' => null, 'pertes' => null], ['mat' => $Mx, 'per' => null]);
+verifie('coût à vérifier : 68,3 % sur 30 % du CA, les deux recettes dites au mois', $xx['matiere'] === 68.3 && $xx['matiereCouvert'] === 30.2 && $xx['matiereEcartes'] === ['Lasagne Jambon & Bolognaise', 'Cannelloni - ricotta'], json_encode($xx));
 $x15 = rptCompleter(['ca' => 440.5, 'tva' => 45.5, 'matiere' => null, 'matiereMontant' => null, 'pertesMontant' => null, 'pertes' => null], ['mat' => $M15, 'per' => null]);
 verifie('15 : Efficacité : 27,5 % de matière (27,9 % avec sales_net), 12,7 % du CA sans coût', $x15['matiere'] === 27.5 && round(95 / 340.23 * 100, 1) === 27.9 && $x15['matiereSans'] === 12.7 && $x15['matiereSource'] === 'cockpit', json_encode($x15));
 verifie('15 : la matière avec les taux du catalogue', rptMatiereDe($L15, [15 => 6.0])['netConnu'] === 344.34 && rptMatiereDe(null) === null);
