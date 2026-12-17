@@ -64,13 +64,14 @@ function message(app, txt, ko){ app.setState({ svMsg: { txt, ko: !!ko } }); setT
 function relireTableau(app){ const t = app.state.svT; if (t && t.path) { charge(app, 'svT', t.path, true); } }
 
 /* --- 1. Visites : l'assistant (26/10/2026, maquette C choisie par Sam ; horizontal le 19/11/2026) ----------------
- * Une seule page, sans tableau de bord : on arrive sur « Créer une visite ». En haut, les étapes sur une ligne (19/11,
+ * Une seule page (17/12/2026 : on arrive sur « À traiter », le tableau de ce qui attend le bureau ; avant, sur « Créer une
+ * visite »). Dans « Créer une visite », en haut, les étapes sur une ligne (19/11,
  * Sam : « le wizard en mode horizontal », la barre de la maquette A) — avant la visite (1 le magasin, 2 la visite,
  * 3 le dossier, 4 l'envoi), pendant (la tablette), après (5 le rapport, 6 les corrections) ; sous chacune, ce qui a
  * été choisi ; une étape faite se rouvre d'un clic. Dessous, l'étape en cours ; à droite, la fiche de la visite se
  * remplit à chaque choix : qui reçoit quoi, l'ordre du jour tel qu'il partira, la suite. Chaque visite qui attend
- * quelque chose du bureau garde son onglet (dossier à finir, sur la tablette, rapport à adapter, corrections) ; les
- * visites non signées ont le leur, pour les effacer. Mêmes routes qu'avant : /suivi/tableau, POST /visites,
+ * quelque chose du bureau a sa ligne dans « À traiter » (dossier à finir, sur la tablette, rapport à adapter, corrections) ;
+ * ouverte, elle prend sa place dans la barre ; les visites non signées ont leur vue, pour les effacer. Mêmes routes qu'avant : /suivi/tableau, POST /visites,
  * PUT /visites/{id}, DELETE /visites/{id}, /suivi/preparation, /suivi/rapport, PUT /plans/{id}. */
 const ETAPES = [['magasin', 'Le magasin', 'avant'], ['visite', 'La visite', 'avant'], ['dossier', 'Le dossier', 'avant'], ['envoi', 'L’envoi', 'avant'],
   ['tablette', 'La visite sur place', 'pendant'], ['rapport', 'Le rapport', 'apres'], ['corrections', 'Les corrections', 'apres']];
@@ -99,53 +100,69 @@ export function valsSvTableau(app, common){
   const shops = d.franchises || []; const types = (d.types || []).filter(t => t.actif !== false);
   const shopDe = id => shops.find(f => String(f.id) === String(id)) || null;
   const consNom = id => ((d.consultants || []).find(c => c.id === id) || {}).nom || '';
-  // Les visites qui attendent le bureau : chacune son onglet, la plus pressée d'abord.
+  // Les visites qui attendent le bureau (17/12/2026, maquette docs/maquettes/visites-visuel) : le tableau « À traiter », par étape
+  // (rapports, corrections, dossiers, tablette), la plus pressée en haut de chaque groupe. Seule la couleur du texte dit l'urgence.
   const corrPar = {}; (d.corrections || []).forEach(p => { (corrPar[p.shop] = corrPar[p.shop] || []).push(p); });
+  const jour = d.aujourdhui || auj();
+  const ecart = j => Math.round((new Date(String(j).slice(0, 10) + 'T12:00:00') - new Date(jour + 'T12:00:00')) / 864e5);
+  const leJour = j => ecart(j) === 0 ? 'aujourd’hui' : fmtDJ(j);
+  const visiteDe = (nom, le, h) => (nom || 'Visite') + (le ? ' · ' + leJour(le) + (h && ecart(le) >= 0 ? ' ' + h : '') : '');
+  const avantLe = lim => 'avant ' + (ecart(lim) === 0 ? String(lim).slice(11, 16) + ' aujourd’hui' : fmtDH(lim));
+  const quandVisite = le => { const n = ecart(le); return n === 0 ? 'visite aujourd’hui' : n === 1 ? 'visite demain' : n > 1 ? 'visite dans ' + n + ' j' : 'visite passée'; };
+  const feuDe = (shop, feu) => feu || ((shopDe(shop) || {}).feu) || '';
   const attente = [];
-  d.cartes.adapter.forEach(c => attente.push({ id: c.id, court: c.court, quoi: 'rapport à adapter', echeance: c.delai ? (c.delai.depasse ? 'délai dépassé' : 'avant ' + fmtDH(c.delai.limite)) : '', urgent: !!(c.delai && (c.delai.depasse || c.delai.resteH < 12)), pt: 'att', pas: 'rapport' }));
-  Object.keys(corrPar).forEach(shop => { const l = corrPar[shop]; const vid = l.find(p => p.visite_id) ? l.find(p => p.visite_id).visite_id : null;
-    if (vid) { attente.push({ id: vid, court: l[0].court, quoi: pl(l.length, 'correction'), echeance: '', urgent: l.some(p => p.horsDelai), pt: 'info', pas: 'corrections' }); } });
-  d.cartes.preparer.forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.prepRetard ? 'dossier en retard' : 'dossier à finir', echeance: 'visite ' + fmtDJ(c.le) + ' ' + c.h, urgent: !!c.prepRetard, pt: c.prepRetard ? 'ko' : '', pas: 'dossier' }));
-  d.cartes.tablette.filter(c => c.nonFaite || c.statut === 'en_cours').forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.statut === 'en_cours' ? 'en visite' : 'pas encore faite', echeance: fmtDJ(c.le), urgent: !!c.nonFaite, pt: c.nonFaite ? 'ko' : 'ok', pas: 'tablette' }));
+  d.cartes.adapter.forEach(c => { const urgent = !!(c.delai && (c.delai.depasse || c.delai.resteH < 12));
+    attente.push({ id: c.id, court: c.court, quoi: 'rapport à adapter', urgent, pas: 'rapport', groupe: 'Rapports à adapter', feu: feuDe(c.shop, c.feu), visite: visiteDe(c.typeNom, c.le), consultant: c.consultantNom || consNom(c.consultant),
+      etat: 'rapport à adapter', etatCls: '', ech: c.delai ? (c.delai.depasse ? 'délai dépassé' : avantLe(c.delai.limite)) : '—', echCls: urgent ? 'ko' : 'mu', action: 'Adapter le rapport' }); });
+  Object.keys(corrPar).forEach(shop => { const l = corrPar[shop]; const p0 = l.find(p => p.visite_id); if (!p0) { return; } const urgent = l.some(p => p.horsDelai); const f = shopDe(shop);
+    attente.push({ id: p0.visite_id, court: l[0].court, quoi: pl(l.length, 'correction'), urgent, pas: 'corrections', groupe: 'Corrections à valider', feu: feuDe(shop), visite: visiteDe(p0.visiteType, p0.visiteLe), consultant: f ? f.responsable || '' : '',
+      etat: pl(l.length, 'correction') + ' à valider', etatCls: '', ech: urgent ? 'hors délai' : '—', echCls: urgent ? 'ko' : 'mu', action: 'Valider les corrections' }); });
+  d.cartes.preparer.forEach(c => attente.push({ id: c.id, court: c.court, quoi: c.prepRetard ? 'dossier en retard' : 'dossier à finir', urgent: !!c.prepRetard, pas: 'dossier', groupe: 'Dossiers à préparer', feu: feuDe(c.shop, c.feu),
+    visite: visiteDe(c.typeNom, c.le, c.h), consultant: c.consultantNom || consNom(c.consultant), etat: c.prepRetard ? 'dossier en retard' : 'dossier à finir', etatCls: c.prepRetard ? 'ko' : '',
+    ech: quandVisite(c.le), echCls: c.prepRetard ? 'ko' : 'mu', action: 'Finir le dossier' }));
+  d.cartes.tablette.filter(c => c.nonFaite || c.statut === 'en_cours').forEach(c => { const n = -ecart(c.le);
+    attente.push({ id: c.id, court: c.court, quoi: c.statut === 'en_cours' ? 'en visite' : 'pas encore faite', urgent: !!c.nonFaite, pas: 'tablette', groupe: 'Sur la tablette', feu: feuDe(c.shop, c.feu),
+      visite: visiteDe(c.typeNom, c.le, c.h), consultant: c.consultantNom || consNom(c.consultant), etat: c.statut === 'en_cours' ? 'en visite' : 'pas encore faite', etatCls: c.statut === 'en_cours' ? 'ok' : 'ko',
+      ech: c.nonFaite ? (n > 1 ? 'prévue il y a ' + n + ' j' : 'prévue hier') : '—', echCls: c.nonFaite ? 'ko' : 'mu', action: 'Ouvrir' }); });
   const vus = {}; const tabs = attente.filter(a => { const k = String(a.id); if (vus[k]) { return false; } vus[k] = true; return true; });
-  const sel = S.svSel && (S.svSel.kind === 'nouvelle' || S.svSel.kind === 'points' || S.svSel.kind === 'nonSignees' || S.svSel.kind === 'types' || S.svSel.kind === 'controles' || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'nouvelle' };
+  const VUES = ['traiter', 'nouvelle', 'points', 'nonSignees', 'types', 'controles'];
+  const sel = S.svSel && (VUES.includes(S.svSel.kind) || tabs.some(t => String(t.id) === String(S.svSel.id)) || S.svSel.garde) ? S.svSel : { kind: 'traiter' };
   const N = S.svNouv || {};
   // Une visite ouverte reste ouverte, même quand elle change d'étape et quitte la liste de ce qui attend.
   const ouvrir = (s, pas) => app.setState({ svSel: s.kind === 'visite' ? Object.assign({ garde: true }, s) : s, svPas: pas || null, svPrepF: null, svRapF: null, svVisF: null, svRep: null });
-  sv.onglets = [];
-  if (sel.kind === 'nouvelle' || N.shop) {
-    const nf2 = shopDe(N.shop);
-    sv.onglets.push({ nom: 'Nouvelle visite', court: nf2 ? nf2.court : '', quoi: 'étape ' + (N.shop ? 2 : 1) + ' / 6', on: sel.kind === 'nouvelle', pt: 'rouge', ouvrir: () => ouvrir({ kind: 'nouvelle' }) });
-  }
-  const MAX = 5;
-  if (sel.kind === 'visite' && !tabs.slice(0, MAX).some(t => String(t.id) === String(sel.id))) {
-    const ET = { preparer: 'dossier à finir', tablette: 'sur la tablette', adapter: 'rapport à adapter', envoye: 'rapport envoyé' };
-    let c = null, et = '';
-    Object.keys(d.cartes).forEach(k => { const x = d.cartes[k].find(y => String(y.id) === String(sel.id)); if (x && !c) { c = x; et = k; } });
-    const ns = c ? null : (d.nonSignees || []).find(y => String(y.id) === String(sel.id));
-    sv.onglets.push({ court: c ? c.court : ns ? ns.court : 'Visite', quoi: c ? ET[et] : ns ? 'non signée · ' + fmtDJ(ns.le) : '', on: true, pt: '', ouvrir: () => {} });
-  }
-  tabs.slice(0, MAX).forEach(t => sv.onglets.push({ nom: '', court: t.court, quoi: t.quoi, echeance: t.echeance, urgent: t.urgent, pt: t.pt, on: sel.kind === 'visite' && String(sel.id) === String(t.id), ouvrir: () => ouvrir({ kind: 'visite', id: t.id }, t.pas) }));
-  sv.autres = tabs.length > MAX ? [{ v: '', nom: '+ ' + (tabs.length - MAX) + ' autre' + (tabs.length - MAX > 1 ? 's' : ''), on: true }].concat(tabs.slice(MAX).map(t => ({ v: String(t.id), nom: t.court + ' · ' + t.quoi, on: false }))) : null;
-  sv.setAutre = e => { const t = tabs.find(x => String(x.id) === e.target.value); if (t) { ouvrir({ kind: 'visite', id: t.id, garde: true }, t.pas); } };
-  sv.creer = { on: sel.kind === 'nouvelle' && !N.shop, ouvrir: () => app.setState({ svSel: { kind: 'nouvelle' }, svNouv: null, svPas: null }) };
-  // L'onglet des points décidés : tout ce qui a été envoyé au franchisé, et pour quand.
+  // La barre (17/12/2026) : un sélecteur segmenté, sur une ligne. « À traiter » d'abord ; une visite ouverte et une création en
+  // cours y prennent leur place ; puis les vues du bureau. « + Créer une visite » est un bouton à droite.
   const pts = d.points || [];
   const nRetard = pts.filter(q => q.retard > 0).length;
-  sv.ongletPoints = { n: pts.length, retard: nRetard, on: sel.kind === 'points', ouvrir: () => ouvrir({ kind: 'points' }) };
-  // L'onglet des visites non signées (19/11/2026) : de quoi effacer une visite sans la chercher.
   const ns = d.nonSignees || [];
-  sv.ongletNonSignees = { n: ns.length, passees: ns.filter(v => v.groupe === 'passee').length, on: sel.kind === 'nonSignees', ouvrir: () => ouvrir({ kind: 'nonSignees' }) };
-  // L'onglet des types de visite (09/12/2026) : le mode, la durée, l'annonce, le rapport automatique et le profil de chaque type.
-  sv.ongletTypes = { on: sel.kind === 'types', ouvrir: () => ouvrir({ kind: 'types' }) };
-  // L'onglet des contrôles (10/12/2026, lot 2) : toutes les tâches TF Buddy utilisées en visite, réglées une fois pour tous les types.
-  sv.ongletControles = { on: sel.kind === 'controles', ouvrir: () => ouvrir({ kind: 'controles' }) };
+  const nsPassees = ns.filter(v => v.groupe === 'passee').length;
+  sv.seg = [{ nom: 'À traiter', n: tabs.length, ko: tabs.some(t => t.urgent), on: sel.kind === 'traiter', ouvrir: () => ouvrir({ kind: 'traiter' }) }];
+  if (N.shop) { const nf2 = shopDe(N.shop); sv.seg.push({ nom: 'Nouvelle visite' + (nf2 ? ' · ' + nf2.court : ''), on: sel.kind === 'nouvelle', ouvrir: () => ouvrir({ kind: 'nouvelle' }) }); }
+  if (sel.kind === 'visite') {
+    const ET = { preparer: 'dossier à finir', tablette: 'sur la tablette', adapter: 'rapport à adapter', envoye: 'rapport envoyé' };
+    const t = tabs.find(y => String(y.id) === String(sel.id));
+    let c = null, et = '';
+    Object.keys(d.cartes).forEach(k => { const x = d.cartes[k].find(y => String(y.id) === String(sel.id)); if (x && !c) { c = x; et = k; } });
+    const v = (d.nonSignees || []).find(y => String(y.id) === String(sel.id));
+    const court = t ? t.court : c ? c.court : v ? v.court : 'Visite';
+    const quoi = t ? t.quoi : c ? ET[et] : v ? 'non signée · ' + fmtDJ(v.le) : '';
+    sv.seg.push({ nom: court + (quoi ? ' · ' + quoi : ''), on: true, ouvrir: () => {}, fermer: () => ouvrir({ kind: 'traiter' }) });
+    sv.titre = court; sv.chapo = '';   // le temps de lire la visite (visiteVals les remplace)
+  }
+  sv.seg.push({ nom: 'Points décidés', n: pts.length, ko: nRetard > 0, titre: nRetard ? nRetard + ' en retard' : '', on: sel.kind === 'points', ouvrir: () => ouvrir({ kind: 'points' }) });
+  // Les visites non signées (19/11/2026) : de quoi effacer une visite sans la chercher.
+  sv.seg.push({ nom: 'Non signées', n: ns.length, ko: nsPassees > 0, titre: nsPassees ? nsPassees + ' passée' + (nsPassees > 1 ? 's' : '') : '', on: sel.kind === 'nonSignees', ouvrir: () => ouvrir({ kind: 'nonSignees' }) });
+  // Les types de visite (09/12/2026) et les contrôles (10/12/2026, lot 2).
+  sv.seg.push({ nom: 'Types de visite', on: sel.kind === 'types', ouvrir: () => ouvrir({ kind: 'types' }) });
+  sv.seg.push({ nom: 'Contrôles', on: sel.kind === 'controles', ouvrir: () => ouvrir({ kind: 'controles' }) });
+  sv.creer = { on: sel.kind === 'nouvelle' && !N.shop, ouvrir: () => app.setState({ svSel: { kind: 'nouvelle' }, svNouv: null, svPas: null }) };
   sv.relire = () => { charge(app, 'svT', path, true); if (sel.kind === 'types' || sel.kind === 'controles') { charge(app, 'svCadre', CADRE, true); charge(app, 'svCtrl', CTRL, true); } if (S.svPrep && S.svPrep.path) { charge(app, 'svPrep', S.svPrep.path, true); } if (S.svRap && S.svRap.path) { charge(app, 'svRap', S.svRap.path, true); } };
   sv.lu = d.lu ? 'relu à ' + d.lu.slice(11, 16) : '';
   if (sel.kind === 'points') { pointsDecidesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid }, 'corrections')); }
   else if (sel.kind === 'nonSignees') { nonSigneesVals(app, sv, d, vid => ouvrir({ kind: 'visite', id: vid })); }
   else if (sel.kind === 'types') { typesVals(app, sv); }
   else if (sel.kind === 'controles') { controlesVals(app, sv); }
+  else if (sel.kind === 'traiter') { traiterVals(sv, tabs, () => app.setState({ svSel: { kind: 'nouvelle' }, svNouv: null, svPas: null }), t => ouvrir({ kind: 'visite', id: t.id }, t.pas)); }
   else if (sel.kind === 'nouvelle') { nouvelleVals(app, sv, d, { shopDe, types, consNom }); }
   else { visiteVals(app, sv, d, sel.id, { shopDe, types, consNom, corrPar }); }
 }
@@ -636,6 +653,18 @@ function controlesVals(app, sv){
   };
 }
 
+/* « À traiter » (17/12/2026, maquette docs/maquettes/visites-visuel, Sam : « améliorer le visuel de la gestion des visites ») :
+ * la vue qui s'ouvre d'abord. Les visites qui attendent le bureau, groupées par étape dans l'ordre de la liste (rapports,
+ * corrections, dossiers, tablette), la plus pressée en haut de chaque groupe ; une ligne ouvre la visite à son étape. */
+function traiterVals(sv, tabs, creer, ouvrir){
+  sv.titre = 'À traiter';
+  sv.chapo = 'Les visites qui attendent le bureau.';
+  const groupes = [];
+  tabs.forEach(t => { let g = groupes.find(x => x.nom === t.groupe); if (!g) { g = { nom: t.groupe, lignes: [] }; groupes.push(g); } g.lignes.push(t); });
+  groupes.forEach(g => { g.lignes = g.lignes.filter(t => t.urgent).concat(g.lignes.filter(t => !t.urgent)).map(t => Object.assign({}, t, { ouvrir: () => ouvrir(t) })); });
+  sv.traiter = { groupes, creer };
+}
+
 /* Les points décidés (26/10/2026, demande de Sam) : tout point envoyé au franchisé avec le rapport et pas encore
  * fermé — ouvert, à reprendre, escaladé, photo reçue — groupé par échéance : en retard, cette semaine (jusqu'au
  * dimanche), d'ici la fin du mois, plus tard. Les pistes de développement notées quand le CA est sous le budget
@@ -705,7 +734,7 @@ function remiseVals(app){
         }
         const e = r.efface;
         const txt = pl(e.visites, 'visite') + ' effacée' + (e.visites > 1 ? 's' : '') + ' · ' + [pl(e.reponses, 'réponse'), pl(e.photos, 'photo'), pl(e.points, 'point'), pl(e.taches, 'tâche'), pl(e.missions, 'mission')].join(', ') + ' · personne n’a été prévenu.';
-        app.setState({ svRemise: { fait: txt, compte: r.reste || null }, svSel: { kind: 'nouvelle' }, svNouv: null, svPas: null, svPrep: null, svRap: null, svPrepF: null, svRapF: null, svVisF: null });
+        app.setState({ svRemise: { fait: txt, compte: r.reste || null }, svSel: { kind: 'traiter' }, svNouv: null, svPas: null, svPrep: null, svRap: null, svPrepF: null, svRapF: null, svVisF: null });
         message(app, 'Remise à zéro faite : ' + txt);
         relireTableau(app);
       });
@@ -732,7 +761,7 @@ function effacerVisite(app, w){
     const n = r.efface; const su = r.suite || {};
     const prev = [su.invitation && su.invitation.envoye ? 'annulation envoyée à l’agenda de ' + w.consN : '', su.franchise && su.franchise.envoye ? 'franchisé prévenu' : ''].filter(Boolean);
     message(app, 'Visite effacée : ' + w.court + ' du ' + fmtDJ(w.le) + ' · ' + [pl(n.reponses, 'réponse'), pl(n.photos, 'photo'), pl(n.points, 'point'), pl(n.taches, 'tâche')].join(', ') + (prev.length ? ' · ' + prev.join(', ') : '') + '.');
-    app.setState(Object.assign({ svPas: null, svPrep: null, svRap: null, svPrepF: null, svRapF: null, svVisF: null }, w.apres || { svSel: { kind: 'nouvelle' } }));
+    app.setState(Object.assign({ svPas: null, svPrep: null, svRap: null, svPrepF: null, svRapF: null, svVisF: null }, w.apres || { svSel: { kind: 'traiter' } }));
     relireTableau(app);
   });
 }
@@ -791,7 +820,7 @@ function nouvelleVals(app, sv, d, h){
     tablette: ['La visite sur place', 'sur la tablette du consultant : rien à faire ici'], rapport: ['Le rapport', 'à adapter et envoyer sous ' + d.delais.rapportHeures + ' h'], corrections: ['Les corrections', 'les photos du franchisé, à valider'] };
   sv.etapes = etapesDe(app, faits, lignes, f ? 'visite' : 'magasin', f ? ['magasin', 'visite'] : ['magasin']);
   sv.titre = 'Créer une visite';
-  sv.chapo = 'En haut, les étapes ; dessous, une seule à la fois. À droite, la fiche de la visite se remplit au fur et à mesure : qui reçoit quoi, ce que lira le franchisé, ce qui se passe ensuite.';
+  sv.chapo = 'En haut les étapes, dessous une seule à la fois ; à droite, la fiche de la visite.';
   const ouverte = sv.etapes.find(e => e.etat === 'cur').cle;
   if (ouverte === 'magasin') {
     sv.pas = { cle: 'magasin', question: 'Quel magasin allez-vous visiter ?', lead: 'Le feu, la dernière visite et les points ouverts aident à choisir. Le consultant responsable et la langue du franchisé suivent.',

@@ -1449,18 +1449,25 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-h1{font:400 26px/1.1 var(--font-display);margin:2px 0 0}
 .sva-chapo{color:var(--color-text-muted);font-size:12.5px;margin:6px 0 0;max-width:640px}
 .sva-ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.sva-onglets{display:flex;gap:5px;margin-top:16px;align-items:flex-end;flex-wrap:wrap}
-.sva-og{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:11px 11px 0 0;background:rgba(255,255,255,.45);border:1px solid var(--sva-trait);border-bottom:none;font:400 12px var(--font-ui);color:var(--muted-2);white-space:nowrap;cursor:pointer}
-.sva-og b{font-weight:400;color:var(--color-text)}
-.sva-og em{font-style:normal;font-size:10.5px;color:var(--color-text-muted);font-weight:400}.sva-og em.att{color:var(--sva-att);font-weight:400}
-.sva-og.on{background:#fff;padding:11px 16px;font-size:12.5px;position:relative;z-index:2}
-.sva-og.on::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:3px;background:#fff}
-.sva-og.on em{background:var(--sva-pale);color:var(--color-primary);border-radius:6px;padding:1px 7px;font-weight:400}
-.sva-og.plus{background:transparent;border:.5px dashed rgba(141,29,44,.35);border-bottom:none;color:var(--color-primary);font-weight:400}
-.sva-og.plus.on{background:#fff}
-.sva-og-aide{margin-left:auto;align-self:center;font-size:11px;color:var(--color-text-muted);padding-bottom:4px}
-.sva-pt{display:inline-block;width:7px;height:7px;border-radius:50%;background:#B8B0A8}.sva-pt.att{background:var(--prize)}.sva-pt.info{background:#4B74B5}.sva-pt.ko{background:var(--stop)}.sva-pt.ok{background:var(--sva-ok)}.sva-pt.rouge{background:var(--color-primary)}
-.sva-panneau{position:relative;background:#fff;border:1px solid var(--sva-trait);border-radius:0 16px 16px 16px;display:grid;grid-template-columns:minmax(0,1fr) 400px;}
+/* La barre et « À traiter » (17/12/2026, maquette docs/maquettes/visites-visuel) : le sélecteur segmenté du système (.seg, §7.6)
+   sur une ligne, puis Relire et « + Créer une visite » ; le tableau de ce qui attend le bureau. Pas de badge. */
+.sva-barre{display:flex;align-items:center;gap:10px;margin:16px 0 12px;flex-wrap:wrap}
+.sva-barre-seg{flex-wrap:wrap}
+.sva-barre-seg button{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:7px 13px}
+.sva-barre-seg small{font-size:12px;color:var(--muted)}.sva-barre-seg small.ko{color:var(--stop)}
+.sva-barre-x{color:var(--muted);margin-left:2px;padding:0 3px;font-size:15px;line-height:1;border-radius:4px}.sva-barre-x:hover{color:var(--ink);background:var(--chip)}
+.sva-barre-esp{flex:1}
+.sva-creer.is-on{background:var(--accent-hover);border-color:var(--accent-hover)}
+.sva-tr-tab{width:100%}
+.sva-tr-tab tr.g td{background:var(--table-head);color:var(--muted-2);font-size:12px;padding-top:7px;padding-bottom:7px}
+.sva-tr-tab td.mu{color:var(--muted)}.sva-tr-tab td.ko{color:var(--stop)}.sva-tr-tab td.ok{color:var(--green)}
+.sva-tr-tab td.act{text-align:right;color:var(--accent);white-space:nowrap}
+.sva-tr-tab tr.clic{cursor:pointer}.sva-tr-tab tr.clic:hover td{background:var(--table-head)}
+.sva-feu{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;vertical-align:1px;background:var(--faint)}
+.sva-feu.vert{background:var(--green)}.sva-feu.orange{background:var(--prize)}.sva-feu.rouge{background:var(--stop)}
+.sva-tr-pied{font-size:12px;color:var(--muted);margin-top:10px}
+.sva-tr-vide{display:flex;align-items:center;gap:14px;color:var(--muted);padding:10px 2px}
+.sva-panneau{position:relative;background:#fff;border:1px solid var(--sva-trait);border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) 400px;}
 .sva-gauche{padding:22px 26px 22px 22px;min-width:0}
 .sva-droite{background:var(--sva-beige);border-left:1px solid var(--sva-trait);padding:20px 18px 22px;border-radius:0 16px 16px 0;min-width:0}
 @media (max-width:1180px){.sva-panneau{grid-template-columns:1fr}.sva-droite{border-left:none;border-top:1px solid var(--sva-trait);border-radius:0 0 16px 16px}}
@@ -1552,8 +1559,6 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-qr{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px;align-items:center}
 .sva-qrc{width:112px;height:112px;border-radius:8px;background:#fff;border:1px solid var(--sva-trait2);display:flex;align-items:center;justify-content:center;overflow:hidden}.sva-qrc svg{width:100%;height:100%;display:block}
 .sva-qr b{font-size:12.5px;font-weight:400;display:block}.sva-qr small{display:block;font-size:11.5px;color:var(--muted-2);line-height:1.4;margin:2px 0 6px}
-.sva-og.pts{margin-left:10px}
-.sva-og.ns{margin-left:4px}
 .sva-sect .sva-aide-g{font-size:11px;color:var(--color-text-muted)}
 .sva-ptf .sva-aide{margin-left:auto}
 .sva-nstab td small.att{color:var(--sva-att)}
@@ -1563,7 +1568,6 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-sect h3.ko{color:var(--stop)}.sva-sect h3.att{color:var(--sva-att)}
 .sva-ptab td small{display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px}.sva-ptab td small.ko{color:var(--stop);font-weight:400}
 .sva-ptab tr.clic{cursor:pointer}.sva-ptab tr.clic:hover td{background:#FBF7F2}
-.sva-og.ty{margin-left:4px}
 .sva-ty{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:22px}
 @media (max-width:1180px){.sva-ty{grid-template-columns:1fr}}
 .sva-ty h3{font-size:14px;font-weight:700;margin:0 0 10px}.sva-ty h3 small{font-weight:400;color:var(--color-text-muted);margin-left:6px}

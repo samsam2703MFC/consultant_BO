@@ -1,7 +1,7 @@
 # Franchisés › Visites — le visuel de la gestion des visites (maquette du 17/12/2026, à valider)
 
 Demande de Sam (17/12/2026) : « améliorer le visuel de la gestion des visites » dans le cockpit, Franchisés › Visites.
-Rien n'est codé : capture de l'état actuel, maquette, puis validation.
+Maquette validée le 17/12/2026 (« Coder la maquette »), puis codée.
 
 - `avant.png` : l'écran tel qu'il s'ouvre aujourd'hui (code réel du dépôt, API simulée).
 - `apres-a-traiter.png`, `apres-creer.png` : la proposition, posée dans la vraie page (rail, polices, couleurs gardés).
@@ -26,4 +26,12 @@ Rien n'est codé : capture de l'état actuel, maquette, puis validation.
 4. « Créer une visite » ne change pas (étapes, magasins, fiche) ; seule la barre au-dessus change.
 5. Même données, mêmes routes (`GET /suivi/tableau`) : un changement d'écran seulement (`suivi-vals.js`, `suivi-tpl.js`, `app.css`).
 
-Régénérer : `node avant.js && node apres.js && node planche.js` (dans ce dossier ; php et Playwright requis).
+## Après réel (17/12/2026)
+
+`reel.js` ouvre le code réel sur le même banc, capture `reel-a-traiter.png`, `reel-creer.png`, `reel-visite.png` et vérifie :
+l'écran s'ouvre sur « À traiter », la barre tient sur une ligne (aussi avec une visite ouverte), les rapports d'abord et le
+plus pressé en haut, « + Créer une visite » ouvre l'assistant, une ligne ouverte prend sa place dans la barre et × la ferme.
+Écart avec la maquette : « relu à » est passé dans l'info-bulle de Relire, sinon « + Créer une visite » passait à la ligne
+quand une visite est ouverte. Sur ce banc, la lecture d'une visite n'est pas simulée : `reel-visite.png` montre la barre.
+
+Régénérer : `node avant.js && node apres.js && node planche.js && node reel.js` (dans ce dossier ; php et Playwright requis).

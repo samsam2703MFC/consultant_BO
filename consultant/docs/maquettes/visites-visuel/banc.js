@@ -1,7 +1,7 @@
 /* Le banc des captures de Franchisés › Visites (17/12/2026) : avant.js (l'état actuel) et apres.js (la maquette).
  * Même banc que ../types-visite/lot2/reel.js : tout est local (site lu dans le dépôt, API simulée), aucune requête ne sort.
  * Données fictives : magasins A à F, consultants A et B.
- * ouvrir() rend { b, p } : le navigateur et la page ouverte sur #/franchises, la barre des onglets affichée. */
+ * ouvrir({ api, attendre }) rend { b, p } (api(url) : une réponse de plus, ou undefined) : le navigateur et la page ouverte sur #/franchises, la barre des onglets affichée. */
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
@@ -13,9 +13,10 @@ const COURTS = DEF.types.map(t => ({ code: t.code, nom: t.nom, duree: t.duree, p
 const franchise = (id, court, feu, motifs, prochaine) => ({ id: String(id), court, feu, motifs: motifs || [], due: null, responsable: 'Consultant A', responsableId: 'c1', langue: 'fr', langueNom: 'Français',
   derniere: { id: id * 10, le: '2026-11-18', typeNom: 'Régulière', checklist: { ok: 20, total: 23 } }, rapport: null,
   points: { n: 2, p0: 0, attente: 0, retard: feu === 'rouge' ? 1 : 0, escalade: 0 }, prochaine: prochaine || null, cadre: { faites: 1, attendu: 1, planifiees: 0 }, scoring: null });
-const carte = (id, shop, court, o) => Object.assign({ id, shop, court, feu: 'vert', type: 'reguliere', typeNom: 'Régulière', annoncee: true, le: '2026-12-18', h: '09:30',
+const carte = (id, shop, court, o) => Object.assign({ id, shop, court, feu: FEU[shop] || 'vert', type: 'reguliere', typeNom: 'Régulière', annoncee: true, le: '2026-12-18', h: '09:30',
   consultant: 'c1', consultantNom: 'Consultant A', statut: 'planifiee', dossier: { points: 3, blocs: 1 }, prepDu: '2026-12-11', prepRetard: false,
   prepEnvoyeeLe: null, odjEnvoyeLe: null, nonFaite: false, proposes: 0, ouverts: 2, termineLe: null, delai: null, envoyeLe: null, luLe: null, relanceLe: null }, o);
+const FEU = { 1: 'vert', 2: 'orange', 3: 'vert', 4: 'rouge', 5: 'vert', 6: 'orange' };
 const TABLEAU = { lu: '2026-12-17 10:00', aujourdhui: '2026-12-17', semaine: { du: '2026-12-14', au: '2026-12-20', decalage: 0 }, consultant: '',
   consultants: [{ id: 'c1', nom: 'Consultant A', email: null }, { id: 'c2', nom: 'Consultant B', email: null }], types: COURTS, delais: { prepJours: 7, rapportHeures: 48, validationHeures: 48 },
   cartes: {
@@ -32,7 +33,8 @@ const GARDE = 'window.ACCES = { role: "siege", nom: "Siège", magasins: [] }; wi
 const json = (r, o) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
 const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 const fichier = rel => { for (const d of SOURCES) { const f = path.join(R, d, 'public', rel); if (fs.existsSync(f) && fs.statSync(f).isFile()) { return f; } } return null; };
-async function ouvrir() {
+async function ouvrir(o) {
+  o = o || {};
   const b = await chromium.launch();
   const c = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await c.route('**/*', async r => {
@@ -40,6 +42,7 @@ async function ouvrir() {
     if (u.host !== 'cockpit.local') { return r.abort(); }
     if (/\/api\//.test(u.pathname)) {
       if (m !== 'GET') { return json(r, { ok: true }); }
+      const autre = o.api ? o.api(u) : undefined; if (autre !== undefined) { return json(r, autre); }
       if (/\/suivi\/tableau$/.test(u.pathname)) { return json(r, TABLEAU); }
       if (/\/visites\/cadre$/.test(u.pathname)) { return json(r, { mois: '2026-12', types: DEF.types, cadre: [], attendu: [], profils: DEF.profils, consultants: [], magasins: [], modulesStandard: DEF.modulesStandard }); }
       if (/\/auth\/status$/.test(u.pathname)) { return json(r, { authed: true, setup: true }); }
@@ -55,7 +58,7 @@ async function ouvrir() {
   const p = await c.newPage();
   p.on('pageerror', e => console.log('pageerror:', e.message));
   await p.goto(BASE + '#/franchises', { waitUntil: 'load' });
-  await p.waitForSelector('.sva-onglets', { timeout: 30000 });
+  await p.waitForSelector(o.attendre || '.sva-onglets', { timeout: 30000 });
   await p.waitForTimeout(800);
   return { b, p };
 }

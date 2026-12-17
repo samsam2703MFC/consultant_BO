@@ -48,18 +48,15 @@ export function tplSvTableau(c, x){
   const { esc } = x, s = c.sv;
   const apercu = s.apercu ? `<div class="sv-voile" ${x.A(s.fermerApercu)}><div class="sv-modal" ${x.A(() => {})}><div class="mko-ct"><span class="mko-lab">${esc(s.apercu.titre)}</span><button ${x.A(s.fermerApercu)} class="mko-pied-btn" style="margin-left:auto">Fermer</button></div>
       ${s.apercu.chargement ? '<div class="mko-corps mko-mu">Mise en page du rapport…</div>' : `<iframe class="sv-ifr" srcdoc="${esc(s.apercu.html)}" title="Aperçu du rapport"></iframe>`}</div></div>` : '';
-  if (s.indispo && !s.onglets) { return `<div data-screen="suivi-assistant">${panne(esc, s.indispo)}</div>`; }
+  if (s.indispo && !s.seg) { return `<div data-screen="suivi-assistant">${panne(esc, s.indispo)}</div>`; }
   if (s.chargement) { return `<div data-screen="suivi-assistant">${attente(esc, 'Lecture des visites et de ce qui attend le bureau…')}</div>`; }
-  const tete = `<div class="sva-tete"><div><h1 class="sva-h1">${esc(s.titre || 'Créer une visite')}</h1><p class="sva-chapo">${esc(s.chapo || '')}</p></div>
-    <span class="sva-tete-act">${s.effacer ? `<button ${x.A(s.effacer)} class="mko-pied-btn sva-effacer" title="Effacer cette visite et tout ce qu’elle a produit">Effacer la visite</button>` : ''}<button ${x.A(s.relire)} class="mko-pied-btn" title="${esc(s.lu)}">Relire</button></span></div>`;
-  const onglets = `<div class="sva-onglets">${s.onglets.map(o => `<button ${x.A(o.ouvrir)} class="sva-og${o.on ? ' on' : ''}">${o.pt ? `<i class="sva-pt ${esc(o.pt)}"></i>` : ''}${o.nom ? esc(o.nom) + (o.court ? ' · ' : '') : ''}<b>${esc(o.court)}</b>${o.quoi ? ` <em class="${o.urgent ? 'att' : ''}">${esc(o.quoi)}</em>` : ''}${o.echeance ? ` <em class="${o.urgent ? 'att' : ''}">${esc(o.echeance)}</em>` : ''}</button>`).join('')}
-    ${s.autres ? sel(x, esc, s.setAutre, s.autres, 'height:34px;margin-bottom:2px;max-width:220px') : ''}
-    <button ${x.A(s.creer.ouvrir)} class="sva-og plus${s.creer.on ? ' on' : ''}">${ic('plus')}Créer une visite</button>
-    ${s.ongletPoints ? `<button ${x.A(s.ongletPoints.ouvrir)} class="sva-og pts${s.ongletPoints.on ? ' on' : ''}">${s.ongletPoints.retard ? '<i class="sva-pt ko"></i>' : ''}Points décidés <b>${esc(s.ongletPoints.n)}</b>${s.ongletPoints.retard ? ` <em class="att">${esc(s.ongletPoints.retard)} en retard</em>` : ''}</button>` : ''}
-    ${s.ongletNonSignees ? `<button ${x.A(s.ongletNonSignees.ouvrir)} class="sva-og ns${s.ongletNonSignees.on ? ' on' : ''}" title="Les visites pas encore signées sur la tablette : les ouvrir ou les effacer">${s.ongletNonSignees.passees ? '<i class="sva-pt ko"></i>' : ''}Non signées <b>${esc(s.ongletNonSignees.n)}</b>${s.ongletNonSignees.passees ? ` <em class="att">${esc(s.ongletNonSignees.passees)} jamais faite${s.ongletNonSignees.passees > 1 ? 's' : ''}</em>` : ''}</button>` : ''}
-    ${s.ongletTypes ? `<button ${x.A(s.ongletTypes.ouvrir)} class="sva-og ty${s.ongletTypes.on ? ' on' : ''}">Types de visite</button>` : ''}
-    ${s.ongletControles ? `<button ${x.A(s.ongletControles.ouvrir)} class="sva-og ty${s.ongletControles.on ? ' on' : ''}">Contrôles</button>` : ''}
-    <span class="sva-og-aide">Chaque visite qui attend quelque chose de vous garde son onglet.</span></div>`;
+  const tete = `<div class="sva-tete"><div><h1 class="sva-h1">${esc(s.titre || 'À traiter')}</h1><p class="sva-chapo">${esc(s.chapo || '')}</p></div>
+    ${s.effacer ? `<span class="sva-tete-act"><button ${x.A(s.effacer)} class="mko-pied-btn sva-effacer" title="Effacer cette visite et tout ce qu’elle a produit">Effacer la visite</button></span>` : ''}</div>`;
+  // La barre (17/12/2026, maquette visites-visuel) : un sélecteur segmenté sur une ligne, puis Relire (« relu à » au survol) et « + Créer une visite ».
+  const onglets = `<div class="sva-barre"><div class="seg sva-barre-seg">${s.seg.map(o => `<button ${x.A(o.ouvrir)} class="${o.on ? 'is-on' : ''}"${o.titre ? ` title="${esc(o.titre)}"` : ''}>${esc(o.nom)}${o.n != null ? `<small class="${o.ko ? 'ko' : ''}">${esc(o.n)}</small>` : ''}${o.fermer ? `<span ${x.A(o.fermer)} class="sva-barre-x" role="button" aria-label="Fermer la visite" title="Fermer">×</span>` : ''}</button>`).join('')}</div>
+    <span class="sva-barre-esp"></span><button ${x.A(s.relire)} class="btn" title="${esc(s.lu)}">Relire</button>
+    <button ${x.A(s.creer.ouvrir)} class="btn btn--primary sva-creer${s.creer.on ? ' is-on' : ''}">+ Créer une visite</button></div>`;
+  if (s.traiter) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts sva-traiter">${tplTraiter(s.traiter, x)}</div>${apercu}</div>`; }
   if (s.pointsDecides) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplPointsDecides(s.pointsDecides, x)}</div>${apercu}</div>`; }
   if (s.types) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplTypes(s.types, x)}</div>${apercu}</div>`; }
   if (s.controles) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplControles(s.controles, x)}</div>${apercu}</div>`; }
@@ -73,6 +70,18 @@ export function tplSvTableau(c, x){
     gauche = `<div class="sva-ouvert"><div class="sva-pl">${e.n ? 'Étape ' + e.n + ' sur ' + NB_ETAPES : 'Sur la tablette'} · ${esc(e.nom)}</div>${pasHtml(s.pas, x)}</div>`;
   }
   return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-h">${barre}<div class="sva-gauche">${gauche}</div><div class="sva-droite">${s.fiche ? ficheHtml(s.fiche, x) : ''}</div></div>${apercu}</div>`;
+}
+
+/* « À traiter » (17/12/2026, maquette docs/maquettes/visites-visuel) : un tableau groupé par étape ; la couleur du texte dit
+ * l'urgence (rouge : délai court, retard, pas faite ; vert : en visite), le point de 8 px le feu du magasin. Pas de badge. */
+function tplTraiter(T, x){
+  const { esc } = x;
+  if (!T.groupes.length) { return `<div class="sva-tr-vide">Rien n’attend le bureau.<button ${x.A(T.creer)} class="btn">+ Créer une visite</button></div>`; }
+  return `<div style="overflow-x:auto"><table class="mko-tab sv-tab sva-tr-tab"><thead><tr><th>Magasin</th><th>Visite</th><th>Où elle en est</th><th>Échéance</th><th>Consultant</th><th></th></tr></thead><tbody>
+    ${T.groupes.map(g => `<tr class="g"><td colspan="6">${esc(g.nom)} · ${g.lignes.length}</td></tr>${g.lignes.map(l => `<tr class="clic" ${x.A(l.ouvrir)}>
+      <td><i class="sva-feu ${esc(l.feu)}"></i>${esc(l.court)}</td><td>${esc(l.visite)}</td><td class="${esc(l.etatCls)}">${esc(l.etat)}</td>
+      <td class="${esc(l.echCls)}">${esc(l.ech)}</td><td class="mu">${esc(l.consultant || '—')}</td><td class="act">${esc(l.action)} ›</td></tr>`).join('')}`).join('')}
+  </tbody></table></div><div class="sva-tr-pied">La plus pressée d’abord. Une ligne ouverte prend sa place dans la barre, fermée par ×.</div>`;
 }
 
 /* L'onglet des visites non signées (19/11/2026) : par groupe, chaque visite s'ouvre dans l'assistant ou s'efface. */
