@@ -32,6 +32,8 @@ import { valsVisibilite, visibiliteBadge } from './visibilite-vals.js';
 import './metadonnee.js';
 // Structure de gamme (11/11/2026) : le standard, les saisons, ce qui sort — un onglet du Planogramme, à côté de l'assortiment.
 import { valsStructure, sgProposition } from './structure-gamme.js';
+// L'écran « Usage des portails » (17/12/2026) : les écrans comptés rangés sous les entrées du rail déclaré.
+import { usageLignes, HORS_DU_RAIL } from './usage-portails.js';
 
 // Mode tablette (09/10/2026) : un écran tactile jusqu'à 1366 px, ou une fenêtre étroite. Les écrans qui s'y
 // prêtent (la fiche franchisé) replient le menu en tiroir et grossissent leurs cibles tactiles.
@@ -781,33 +783,37 @@ class App {
   }
 
   /**
-   * Les deux mesures de l'écran « Usage de la console », lues ensemble.
+   * Les mesures de l'écran « Usage des portails » (17/12/2026), lues ensemble.
    *
-   * Écrans ouverts ET boutons cliqués sur LA MÊME fenêtre : deux périodes
-   * différentes côte à côte se compareraient de travers. Un des deux appels
-   * peut échouer sans emporter l'autre — l'écran dira lequel manque plutôt que
-   * d'afficher une moitié de tableau sans le dire.
+   * Pour le portail choisi : ses écrans ouverts et son rail déclaré (GET /ecrans/vues?portail=). Pour le Pilotage, en
+   * plus, les boutons affichés et cliqués (GET /actions/usage) sur LA MÊME fenêtre : deux périodes différentes côte à
+   * côte se compareraient de travers. Un des deux appels peut échouer sans emporter l'autre — l'écran dit lequel
+   * manque plutôt que d'afficher une moitié de tableau sans le dire.
    */
-  ucCharge(force, jours){
-    const n = jours || this.state.ucJours || 30;
+  ucCharge(force, jours, portail){
+    const n = jours || this.ucJoursDe(this.state.ucJours);
+    const p = portail || this.state.ucPortail || 'pilotage';
     if (this._ucEnCours) { return; }
-    if (!force && this.state.ucData && this.state.ucData.jours === n) { return; }
+    if (!force && this.state.ucData && this.state.ucData.jours === n && this.state.ucData.portail === p) { return; }
     this._ucEnCours = true;
-    this.setState({ ucData: { chargement: true, jours: n, actions: null, vues: null, err: null } });
+    this.setState({ ucData: { chargement: true, jours: n, portail: p, actions: null, vues: null, err: null } });
     const echec = e => ({ _err: (e && e.message) || 'pas de réponse du serveur' });
     Promise.all([
-      readOne('/actions/usage?jours=' + n).catch(echec),
-      readOne('/ecrans/vues?jours=' + n).catch(echec),
+      p === 'pilotage' ? readOne('/actions/usage?jours=' + n).catch(echec) : Promise.resolve(null),
+      readOne('/ecrans/vues?jours=' + n + '&portail=' + encodeURIComponent(p)).catch(echec),
     ]).then(([a2, v]) => {
       this._ucEnCours = false;
       const err = [];
-      if (!a2 || a2._err) { err.push('boutons (' + ((a2 && a2._err) || 'réponse vide') + ')'); }
+      if (p === 'pilotage' && (!a2 || a2._err)) { err.push('boutons (' + ((a2 && a2._err) || 'réponse vide') + ')'); }
       if (!v || v._err) { err.push('écrans (' + ((v && v._err) || 'réponse vide') + ')'); }
-      this.setState({ ucData: { chargement: false, jours: n,
+      this.setState({ ucData: { chargement: false, jours: n, portail: p,
         actions: (a2 && !a2._err) ? a2 : null, vues: (v && !v._err) ? v : null,
         err: err.length ? 'Mesure illisible — ' + err.join(', ') : null } });
     });
   }
+
+  /** La période de l'écran Usage : 30 ou 90 jours (un 7 resté d'avant le 17/12/2026 redevient 30). */
+  ucJoursDe(n){ return n === 90 ? 90 : 30; }
 
   rendreMaintenant(){
     const h = [];
@@ -1256,7 +1262,7 @@ class App {
       mktObjectifs: ['Objectifs produits', 'Les produits d’une campagne et ce que chaque magasin doit en vendre sur la période : l’objectif en pièces, posé avec ses clients du mois en regard, et la jauge qui dit où il en est — la même que dans son dashboard.'],
       fonds: ['Fonds & Royalties', 'Le fonds marketing du réseau — ce qui l\u2019alimente, ce qu\u2019il finance — et les redevances par magasin. Tout se saisit ici : le module marketing tient le grand livre, le cockpit y écrit sans qu\u2019on change d\u2019application.'],
       planogramme: ['Planogramme — comptoir standard', 'Le même comptoir pour tous les magasins : 25 sections, trois étages, un produit du catalogue et sa quantité par emplacement. Et les rotations, magasin par magasin, section par section, jour par jour.'],
-      budget: ['Suivi budget — magasin', 'Budget validé par le consultant contre réel encodé chaque mois, poste par poste.'], encodage: ['Encodage du budget', 'Saisie du mois : chiffre d’affaires budgété et charges réellement encodées, magasin par magasin.'], budgetparam: ['Paramètres du budget', 'Ce qui se décide une fois par an : l’étude de marché d’un magasin (potentiel, montée en régime, saisonnalité) et les taux de charges du réseau.'], suivi: ['Suivi des tâches', 'Ce qui a été validé sur la période, et les signalements à traiter — semaine ou mois.'], kpiTable: ['Table KPI', 'Le magasin de valeurs du réseau : chaque indicateur encodé avec sa source (endpoint, champ, période), collecté chaque heure, historisé — et repris tel quel dans les rapports.'], suiviMensuel: ['Suivi mensuel des tâches', 'Faites / pas faites, magasin par magasin : la semaine, le mois en cours ou l\u2019ann\u00e9e — et le d\u00e9tail jour par jour au clic.'], controle: ['Contrôle des tâches', 'Tâches et checklists du panel, par boutique : une tâche notée est validée. Ouvrez une tâche pour voir la photo et poser (ou revoir) la note.'], iaEntrainement: ['Entraînement de l’IA', 'Rayon par rayon : ce que l’IA doit voir (la consigne), le comptoir parfait de chaque magasin (la photo modèle), ce qu’elle a appris de vos corrections — et à quel point elle est d’accord avec vous.'], reporting: ['Reporting automatisé', 'Rapports récurrents générés et envoyés par email (PDF), alertes push paramétrables.'], journal: ['Journal', 'Traçabilité intégrale : chaque action est horodatée avec son auteur. Filtrable et exportable.'], parametres: ['Paramètres', 'Leviers, seuils, modèles d’email, utilisateurs, magasins, zones et intégration TFB.'], usageConsole: ['Usage de la console', 'Ce qui sert et ce qui ne sert pas : écrans ouverts, boutons affichés et cliqués. De quoi retirer ce qui dort et fusionner ce qui fait double emploi.'], scoring: ['Scoring produits — réglages', 'Pondération des quatre critères, seuils de verdict et échelle de la marge nette. Ces réglages pilotent directement l’écran Scoring produits.'] };
+      budget: ['Suivi budget — magasin', 'Budget validé par le consultant contre réel encodé chaque mois, poste par poste.'], encodage: ['Encodage du budget', 'Saisie du mois : chiffre d’affaires budgété et charges réellement encodées, magasin par magasin.'], budgetparam: ['Paramètres du budget', 'Ce qui se décide une fois par an : l’étude de marché d’un magasin (potentiel, montée en régime, saisonnalité) et les taux de charges du réseau.'], suivi: ['Suivi des tâches', 'Ce qui a été validé sur la période, et les signalements à traiter — semaine ou mois.'], kpiTable: ['Table KPI', 'Le magasin de valeurs du réseau : chaque indicateur encodé avec sa source (endpoint, champ, période), collecté chaque heure, historisé — et repris tel quel dans les rapports.'], suiviMensuel: ['Suivi mensuel des tâches', 'Faites / pas faites, magasin par magasin : la semaine, le mois en cours ou l\u2019ann\u00e9e — et le d\u00e9tail jour par jour au clic.'], controle: ['Contrôle des tâches', 'Tâches et checklists du panel, par boutique : une tâche notée est validée. Ouvrez une tâche pour voir la photo et poser (ou revoir) la note.'], iaEntrainement: ['Entraînement de l’IA', 'Rayon par rayon : ce que l’IA doit voir (la consigne), le comptoir parfait de chaque magasin (la photo modèle), ce qu’elle a appris de vos corrections — et à quel point elle est d’accord avec vous.'], reporting: ['Reporting automatisé', 'Rapports récurrents générés et envoyés par email (PDF), alertes push paramétrables.'], journal: ['Journal', 'Traçabilité intégrale : chaque action est horodatée avec son auteur. Filtrable et exportable.'], parametres: ['Paramètres', 'Leviers, seuils, modèles d’email, utilisateurs, magasins, zones et intégration TFB.'], usageConsole: ['Usage des portails', 'Ce qui sert et ce qui dort, portail par portail : chaque entrée du rail, ses ouvertures et qui l’ouvre.'], scoring: ['Scoring produits — réglages', 'Pondération des quatre critères, seuils de verdict et échelle de la marge nette. Ces réglages pilotent directement l’écran Scoring produits.'] };
     common.screenTitle = titles[S.screen][0]; common.screenSub = titles[S.screen][1];
     // La page du franchisé (?shop=) : rien de la marque ni des sponsors, pas même dans l'en-tête.
     if (S.screen === 'primesApp' && S.prSection === 'franchise') { common.screenTitle = 'Primes du magasin'; common.screenSub = 'Ce que tes vendeuses gagnent dans l’app : les primes de la marque et des sponsors qui tournent chez toi, et celles que tu poses pour ton magasin.'; }
@@ -1321,7 +1327,7 @@ class App {
         [['parametres', 'Général'], ['scoring', 'Scoring produits'], ['mktTypes', 'Types de campagne'], ['kpiTable', 'Table KPI'], ['brandGuard', 'Brand Guard']]],
       // Les trois écrans de santé des API réunis (19/11/2026) : tout le cockpit, le module primes, les visites.
       journal: ['Journal & diagnostic', 'Ce qui sert à comprendre la console elle-même : le journal des écritures, l’usage réel des écrans, et ce que les API rendent ou non.',
-        [['journal', 'Journal'], ['usageConsole', 'Usage de la console'], ['diagnostic', 'Diagnostic API'],
+        [['journal', 'Journal'], ['usageConsole', 'Usage des portails'], ['diagnostic', 'Diagnostic API'],
           ['apiModule', 'API du module primes', intro('apiModule'), { apiSrc: '' }], ['suiviSources', 'Sources des visites', intro('suiviSources')]]],
       // Le Catalogue n'a plus d'onglets (18/10/2026, maquette « A + D ») : une liste et sa fiche (valsCatalogue). Le
       // comptoir reçoit l'assortiment obligatoire, qui se tient là où on place les produits.
@@ -2074,7 +2080,7 @@ class App {
     // --- suivi des tâches
     if (common.isSuivi) this.valsSuivi(common);
     // --- journal
-    if (common.isUsageC) { this.ucCharge(false); this.valsUsageConsole(common, titles); }
+    if (common.isUsageC) { this.ucCharge(false); this.valsUsageConsole(common, titles, GROUPES); }
     if (common.isJournal) this.valsJournal(common);
     // --- paramètres
     if (common.isParams) this.valsParams(common);
@@ -15841,98 +15847,74 @@ class App {
 
   }
 
-  /* --- usage de la console : ce qui sert, ce qui ne sert pas -------------------------- */
+  /* --- usage des portails : ce qui sert, ce qui dort, portail par portail ------------- */
   /*
-   * L'écran d'arbitrage. Il ne décide rien tout seul — il pose côte à côte les
-   * deux mesures (écrans ouverts, boutons vus/cliqués) et sort la liste de ce
-   * qui n'a jamais servi sur la fenêtre choisie. Cette liste EST le livrable :
-   * c'est elle qu'on relit avant de retirer un écran ou d'en fusionner deux.
+   * L'écran d'arbitrage (17/12/2026, docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md). Il ne décide
+   * rien tout seul : pour le portail choisi, chaque entrée de son rail déclaré, ses ouvertures sur la période, les
+   * personnes qui l'ouvrent et le dernier jour ; une entrée à onglets montre ses onglets dessous (usageLignes,
+   * usage-portails.js). Un écran compté qu'aucune entrée ne porte se lit en bas, « Hors du rail ».
    *
-   * Ce qui n'est PAS mesuré est dit comme tel. Un bouton jamais affiché n'est
-   * pas un bouton mort : il est inconnu, et l'écran l'écrit.
+   * Pour le Pilotage, les boutons (vu / cliqué) restent dessous, tels qu'avant. Ce qui n'est PAS mesuré est dit comme
+   * tel : un bouton jamais affiché n'est pas un bouton mort, il est inconnu, et l'écran l'écrit.
    */
-  valsUsageConsole(common, titres){
+  valsUsageConsole(common, titres, groupes){
     const S = this.state, U = S.ucData || {};
     const A = U.actions || {}, V = U.vues || {};
-    const jours = U.jours || S.ucJours || 30;
+    const jours = U.jours || this.ucJoursDe(S.ucJours);
+    const portail = U.portail || S.ucPortail || 'pilotage';
     common.ucChargement = !!U.chargement;
     common.ucErr = U.err || '';
     common.ucJours = jours;
-    common.ucJoursOpts = [7, 30, 90].map(n => ({ nom: n + ' jours', on: n === jours,
-      choisir: () => { this.setState({ ucJours: n }); this.ucCharge(true, n); } }));
-    common.ucRecharge = () => this.ucCharge(true, jours);
-    common.ucDepuis = V.depuis || A.depuis || '';
+    common.ucPilotage = portail === 'pilotage';
+    common.ucJoursOpts = [30, 90].map(n => ({ nom: n + ' jours', on: n === jours,
+      choisir: () => { this.setState({ ucJours: n }); this.ucCharge(true, n, portail); } }));
+    // Les sept portails, dans l'ordre de la liste des portails (portails.js, accesPortailsDe).
+    const PORTAILS = [['marketing', 'Marketing'], ['recrutement', 'Recrutement'], ['formation', 'Formation'],
+      ['ouvertures', 'Ouvertures'], ['pilotage', 'Pilotage'], ['agents', 'Agents IA'], ['commercial', 'Commercial']];
+    common.ucPortailOpts = PORTAILS.map(([v, nom]) => ({ v, nom, on: v === portail }));
+    common.setUcPortail = e2 => { const p = e2.target.value; this.setState({ ucPortail: p }); this.ucCharge(true, jours, p); };
+    common.ucRecharge = () => this.ucCharge(true, jours, portail);
+    common.ucDepuis = V.depuis ? V.depuis.slice(8) + '/' + V.depuis.slice(5, 7) + '/' + V.depuis.slice(0, 4) : '';
+    const jj = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—';
 
-    // Le nom lisible de chaque écran vient du RAIL : sans lui, la mesure ne
-    // rendrait que des identifiants, et un identifiant ne se retire pas de
-    // sang-froid. Le rail donne aussi le début de l'INVENTAIRE — ce qui existe
-    // et n'a jamais été ouvert ne se déduit d'aucune mesure, seulement d'une
-    // liste de ce qui existe. Il ne suffit pas : voir HORS_RAIL juste après.
-    const noms = {}, famille = {};
-    (this._navDef || []).forEach(g => (g[1] || []).forEach(it => {
-      if (it && it.sub) { (it.children || []).forEach(ch => { noms[ch[0]] = ch[1]; famille[ch[0]] = [g[0], it.sub].filter(Boolean).join(' › '); }); }
-      else if (it) { noms[it[0]] = it[1]; famille[it[0]] = (it[3] || []).length ? g[0] + ' › ' + it[1] : g[0]; }
-    }));
-    // Les écrans tenus en onglets d'une entrée (c[3], 19/11/2026) sont de la même famille : celle de leur entrée.
-    (this._navDef || []).forEach(g => (g[1] || []).forEach(it => { if (!Array.isArray(it)) { return; }
-      (it[3] || []).forEach(id => { if (noms[id]) { return; } noms[id] = ((titres || {})[id] || [])[0] || id; famille[id] = g[0] + ' › ' + it[1]; }); }));
-    /* Le rail n'est pas l'inventaire complet. Des écrans gardent une ADRESSE
-       sans avoir d'entrée de menu — retirés du rail au fil du temps, atteints
-       par un signet ou la recherche. Absents d'ici, ils n'étaient candidats à
-       rien : ni au retrait, ni à la fusion. Or un écran sans entrée de rail ET
-       jamais ouvert est le plus fort candidat au retrait qui soit. */
-    const HORS_RAIL = 'Sans entrée de rail (adresse ou recherche)';
-    // Les adresses réécrites en un autre écran (Performance → Résultat, Scoring → Fiche) ne sont pas des écrans.
-    Object.keys(App.ADRESSES).forEach(id => { if (noms[id] || App.PERF_ONGLETS[id] || id === 'scoringTri') return;
-      noms[id] = ((titres || {})[id] || [])[0] || id; famille[id] = HORS_RAIL; });
-    const nomEcran = id => id === '_chrome' ? 'Rail & entête (hors écran)' : (noms[id] || id);
+    // Le nom d'un écran du Pilotage : son onglet dans GROUPES, sinon son titre, sinon le rail ; ailleurs, sa clé.
+    const nomsP = {};
+    if (portail === 'pilotage') {
+      Object.keys(groupes || {}).forEach(k => ((groupes[k] || [])[2] || []).forEach(o => { if (o && !nomsP[o[0]]) { nomsP[o[0]] = o[1]; } }));
+      (this._navDef || []).forEach(g => (g[1] || []).forEach(it => { if (Array.isArray(it) && !nomsP[it[0]]) { nomsP[it[0]] = it[1]; } }));
+    }
+    const nomEcran = id => id === '_chrome' ? 'Rail & entête (hors écran)'
+      : (nomsP[id] || (portail === 'pilotage' ? ((titres || {})[id] || [])[0] : '') || id);
 
-    const joursListe = V.joursListe || A.joursListe || [];
-    common.ucJoursCols = joursListe.map((j, i) => ({ court: j.slice(8) + '/' + j.slice(5, 7), montre: i % 5 === 0 }));
-
-    /* --- écrans : la heatmap des ouvertures --- */
-    const tousEcrans = V.ecrans || [];
-    const maxV = Math.max(1, ...tousEcrans.flatMap(e => e.jours || []));
-    const TOP = 12;
-    const choisiE = S.ucEcranAutre || '';
-    const retenus = tousEcrans.slice(0, TOP)
-      .concat(tousEcrans.filter(e => e.ecran === choisiE && tousEcrans.indexOf(e) >= TOP));
-    common.ucEcrans = retenus.map(e => ({
-      nom: nomEcran(e.ecran), total: e.total,
-      horsTop: tousEcrans.indexOf(e) >= TOP,
-      qui: Object.keys((V.acteurs || {})[e.ecran] || {}).filter(Boolean).join(', '),
-      cases: (e.jours || []).map((n, i) => ({ n, jour: joursListe[i] || '',
-        st: 'display:block;width:100%;height:14px;border-radius:3px;background:' + (n === 0
-          ? 'var(--color-background-secondary)' : this.mix('#F6E7CE', '#8D1D2C', Math.min(1, n / maxV))) })),
-    }));
-    common.ucEcransReste = Math.max(0, tousEcrans.length - TOP);
-    common.ucEcransAutres = [{ v: '', nom: 'Voir un autre écran…' }].concat(
-      tousEcrans.slice(TOP).map(e => ({ v: e.ecran, nom: nomEcran(e.ecran) + ' · ' + e.total })));
-    common.ucEcransAutreSel = choisiE;
-    common.setUcEcranAutre = e2 => this.setState({ ucEcranAutre: e2.target.value });
-    // LU et VIDE ne se disent pas pareil. Une mesure qui n'a pas répondu ne
-    // prouve pas qu'un écran dort : conclure « jamais ouvert » sur une lecture
-    // ratée ferait retirer un écran qui sert.
+    /* --- écrans : une ligne par entrée du rail, groupée comme le rail --- */
     common.ucEcransLu = !!V.joursListe;
+    const lignes = V.joursListe ? usageLignes(V.rail, V.ecrans, portail, V.acteurs) : [];
+    const gr = [];
+    lignes.forEach(l => {
+      const hors = l.groupe === HORS_DU_RAIL;
+      let g = gr[gr.length - 1];
+      if (!g || g.cle !== l.groupe) { g = { cle: l.groupe, titre: l.groupe || 'Sans groupe', hors, lignes: [] }; gr.push(g); }
+      g.lignes.push({ label: hors ? nomEcran(l.id) : l.label, total: l.total, zero: !l.total,
+        personnes: l.personnes, dernier: jj(l.dernier),
+        onglets: l.onglets.map(o => ({ label: nomEcran(o.ecran), total: o.total, zero: !o.total })) });
+    });
+    common.ucGroupes = gr;
+    const entrees = lignes.filter(l => l.groupe !== HORS_DU_RAIL);
+    common.ucResume = V.joursListe
+      ? [(V.total || 0) + ' ouverture' + ((V.total || 0) > 1 ? 's' : ''),
+         entrees.length ? entrees.filter(l => !l.total).length + ' entrée(s) sur ' + entrees.length + ' jamais ouverte(s)' : '']
+        .filter(Boolean).join(' · ')
+      : '';
+    common.ucEcransVide = common.ucEcransLu && !lignes.length;
+
+    /* --- boutons du Pilotage : affichés au moins une fois, jamais cliqués --- */
+    const joursListe = A.joursListe || [];
+    common.ucJoursCols = joursListe.map((j, i) => ({ court: j.slice(8) + '/' + j.slice(5, 7), montre: i % 5 === 0 }));
     common.ucBoutonsLu = !!A.joursListe;
-    common.ucEcransVide = common.ucEcransLu && !tousEcrans.length;
-
-    /* --- le verdict : ce qui n'a jamais servi --- */
-    // Écrans : l'inventaire du rail moins ce qui a été ouvert. C'est la seule
-    // liste des deux qui soit COMPLÈTE — le rail connaît tous ses écrans.
-    const ouverts = new Set(tousEcrans.map(e => e.ecran));
-    const morts = V.joursListe ? Object.keys(noms).filter(k => !ouverts.has(k)) : [];
-    common.ucEcransMorts = morts.map(k => ({ nom: noms[k], famille: famille[k] || '' }));
-    common.ucEcransMortsN = morts.length;
-    common.ucEcransN = Object.keys(noms).length;
-
-    // Boutons : affichés au moins une fois, jamais cliqués. Un bouton jamais
-    // AFFICHÉ n'entre pas ici — on ne sait rien de lui, et le dire compte
-    // autant que le reste (voir `ucInconnus` plus bas).
+    // Un bouton jamais AFFICHÉ n'entre pas ici — on ne sait rien de lui, et le dire compte autant que le reste
+    // (voir `ucInconnus` plus bas). Le RAIL est écarté : une entrée jamais cliquée est un écran jamais ouvert, déjà
+    // dans le tableau du dessus, et la répéter ici noierait les vrais boutons sous la navigation.
     const actions = A.actions || [];
-    // Le RAIL est écarté d'ici. Une entrée de rail jamais cliquée est un écran
-    // jamais ouvert : elle est déjà dans la liste d'à côté, et la répéter ici
-    // noierait les vrais boutons sous la navigation.
     const bMorts = actions.filter(a2 => a2.clics === 0 && a2.vus > 0 && a2.ecran !== '_chrome')
       .sort((a2, b2) => b2.vus - a2.vus);
     const LIM = 40;
@@ -15941,17 +15923,11 @@ class App {
     common.ucBoutonsMortsReste = Math.max(0, bMorts.length - LIM);
     common.ucBoutonsMortsN = bMorts.length;
     common.ucBoutonsN = actions.length;
-    common.ucRailNote = 'Le rail n’est pas listé ici : une entrée jamais cliquée est un écran jamais ouvert — il est dans la liste de gauche.';
+    common.ucRailNote = 'Le rail n’est pas listé ici : une entrée jamais cliquée est un écran jamais ouvert — il est dans le tableau du dessus.';
     common.ucInconnus = A.joursListe
       ? 'Seuls les boutons AFFICHÉS au moins une fois sont comptés : ' + actions.length
         + ' à ce jour. Un bouton qui n’apparaît que dans un cas rare (une fenêtre, un onglet jamais ouvert) '
         + 'reste inconnu — il n’est pas dans cette liste, et son absence ne le condamne pas.'
-      : '';
-
-    common.ucResume = (V.joursListe || A.joursListe)
-      ? [V.joursListe ? (V.total || 0) + ' ouverture(s) d’écran' : '',
-         A.joursListe ? (A.clics || 0) + ' clic(s) sur ' + actions.length + ' bouton(s) vus' : '']
-        .filter(Boolean).join(' · ')
       : '';
 
     /* --- boutons de l'écran choisi --- */
@@ -15968,9 +15944,9 @@ class App {
       nom: nomEcran(k) + ' · ' + parEcran[k] + ' clic' + (parEcran[k] > 1 ? 's' : '') }));
     common.setUcSel = e2 => this.setState({ ucSel: e2.target.value });
     common.ucSelNom = sel ? nomEcran(sel) : '';
-    const lignes = actions.filter(a2 => a2.ecran === sel);
-    const maxC = Math.max(1, ...lignes.flatMap(a2 => a2.jours || []));
-    common.ucActions = lignes.map(a2 => ({
+    const lignesB = actions.filter(a2 => a2.ecran === sel);
+    const maxC = Math.max(1, ...lignesB.flatMap(a2 => a2.jours || []));
+    common.ucActions = lignesB.map(a2 => ({
       action: a2.action, clics: a2.clics, vus: a2.vus,
       /* Combien de fois cliqué PAR AFFICHAGE : c'est ce rapport, et non le
          nombre brut, qui distingue un bouton peu utile d'un bouton peu vu.
@@ -15989,36 +15965,27 @@ class App {
         st: 'display:block;width:100%;height:14px;border-radius:3px;background:' + (n === 0
           ? 'var(--color-background-secondary)' : this.mix('#F6E7CE', '#8D1D2C', Math.min(1, n / maxC))) })),
     }));
-    common.ucActionsVide = common.ucBoutonsLu && !lignes.length;
-
-    /* --- familles du rail : où fusionner --- */
-    // Deux écrans peu ouverts dans la MÊME entrée du rail sont les candidats
-    // naturels à la fusion. L'écran ne décide pas à la place : il range et
-    // compte, la décision se prend en regardant les deux écrans.
-    const fam = {};
-    Object.keys(noms).forEach(k => {
-      const f = famille[k] || '—';
-      const e = tousEcrans.find(x2 => x2.ecran === k);
-      fam[f] = fam[f] || { titre: f, n: 0, ouverts: 0, total: 0, morts: [] };
-      fam[f].n++;
-      if (e) { fam[f].ouverts++; fam[f].total += e.total; } else { fam[f].morts.push(noms[k]); }
-    });
-    common.ucFamilles = V.joursListe ? Object.values(fam)
-      .sort((a2, b2) => (b2.morts.length - a2.morts.length) || (a2.total - b2.total))
-      .map(f => ({ titre: f.titre, n: f.n, ouverts: f.ouverts, total: f.total,
-        morts: f.morts.join(' · '), mortsN: f.morts.length })) : [];
+    common.ucActionsVide = common.ucBoutonsLu && !lignesB.length;
 
     /* --- l'export : la liste qu'on relit hors de l'écran --- */
     common.ucExport = () => {
-      const t = [['type', 'ecran', 'element', 'vus', 'clics', 'dernier_clic']];
-      morts.forEach(k => t.push(['ecran jamais ouvert', noms[k], '', '', '0', '']));
-      bMorts.forEach(a2 => t.push(['bouton jamais cliqué', nomEcran(a2.ecran), a2.action, String(a2.vus), '0', '']));
-      actions.filter(a2 => a2.clics > 0).forEach(a2 => t.push(['bouton utilisé', nomEcran(a2.ecran), a2.action,
-        String(a2.vus), String(a2.clics), a2.dernier || '']));
+      const t = [['portail', 'groupe', 'entree', 'onglet', 'ouvertures', 'personnes', 'derniere_ouverture']];
+      lignes.forEach(l => {
+        t.push([portail, l.groupe, l.groupe === HORS_DU_RAIL ? nomEcran(l.id) : l.label, '', String(l.total),
+          String(l.personnes), l.dernier || '']);
+        l.onglets.forEach(o => t.push([portail, l.groupe, l.label, nomEcran(o.ecran), String(o.total), '', '']));
+      });
+      if (portail === 'pilotage') {
+        t.push([]);
+        t.push(['type', 'ecran', 'bouton', 'vus', 'clics', 'dernier_clic']);
+        bMorts.forEach(a2 => t.push(['bouton jamais cliqué', nomEcran(a2.ecran), a2.action, String(a2.vus), '0', '']));
+        actions.filter(a2 => a2.clics > 0).forEach(a2 => t.push(['bouton utilisé', nomEcran(a2.ecran), a2.action,
+          String(a2.vus), String(a2.clics), a2.dernier || '']));
+      }
       const csv = t.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
       const a3 = document.createElement('a');
       a3.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-      a3.download = 'usage-console-' + jours + 'j-' + new Date().toISOString().slice(0, 10) + '.csv';
+      a3.download = 'usage-' + portail + '-' + jours + 'j-' + new Date().toISOString().slice(0, 10) + '.csv';
       a3.click();
       this.notify('Usage exporté — ' + (t.length - 1) + ' ligne(s)');
     };
