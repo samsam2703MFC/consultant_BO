@@ -34,7 +34,93 @@ function ep_exploitation_periode(): array
     $fin = $vue === 'semaine' ? date('Y-m-d', strtotime(date('Y-m-d', strtotime('monday this week', strtotime($date))) . ' +6 days')) : date('Y-m-t', strtotime($date));
     $n = $fin >= $auj ? 300 : 3600;
     rcFondDemande();
-    return rcServi('exPer:' . $vue . ':' . $date, 'exPeriodeCalcul', static fn (array $r) => rcTtl($r, $n), !empty($_GET['rafraichir']), '/exploitation/periode');
+    $r = rcServi('exPer:' . $vue . ':' . $date, 'exPeriodeCalcul', static fn (array $r) => rcTtl($r, $n), !empty($_GET['rafraichir']), '/exploitation/periode');
+    // La journée en cours relue en direct à chaque lecture (17/12/2026, audit du CA : « les mêmes chiffres » que TF Buddy) ;
+    // le reste du calcul reste gardé. Les sommes de chaque magasin (`_acc`) ne partent pas.
+    if (empty($_GET['fond']) && !empty($r['enCours']) && ($r['jusqua'] ?? '') === $auj && is_array($r['_acc'] ?? null)) { $r = resDirect($r); }
+    unset($r['_acc']);
+    return $r;
+}
+
+const RES_DIRECT_S = 60;   // la journée en cours relue au plus une fois par minute, tous appelants confondus
+
+/**
+ * La journée en cours de chaque magasin, lue en direct chez TF Buddy (17/12/2026, audit du CA) : son Z
+ * (`daily-summary`, resZ) et ses tickets (`sales/kpis` du jour). Gardée une minute dans un fichier temporaire (pas dans
+ * la base : ces caches faisaient l'essentiel des écritures de MySQL). [magasin => ['z' => ?float, 'tickets' => ?int]], et
+ * `le` : l'heure de la lecture.
+ * @return array{le: int, m: array<string, array{z: ?float, tickets: ?int}>}
+ */
+function resDirectLire(array $ids, string $auj): array
+{
+    sort($ids);
+    $f = sys_get_temp_dir() . '/cockpit-res-direct-' . md5($auj . ':' . implode(',', $ids)) . '.json';
+    $g = is_file($f) ? json_decode((string) @file_get_contents($f), true) : null;
+    if (is_array($g) && is_array($g['m'] ?? null) && time() - (int) ($g['le'] ?? 0) < RES_DIRECT_S) { return $g; }
+    $paths = [];
+    foreach ($ids as $id) {
+        $paths['ds' . $id] = '/shops/' . $id . '/statistics/daily-summary?date=' . $auj;
+        $paths['kp' . $id] = '/shops/' . $id . '/statistics/sales/kpis?' . http_build_query(['date_from' => $auj, 'date_to' => $auj]);
+    }
+    $res = PanelApi::getParallele($paths, 8, 8);
+    $m = [];
+    foreach ($ids as $id) {
+        $k = $res['kp' . $id] ?? null;
+        $m[(string) $id] = ['z' => resZ($res['ds' . $id] ?? null),
+            'tickets' => is_array($k) && is_numeric($k['tickets'] ?? null) ? (int) $k['tickets'] : null];
+    }
+    $g = ['le' => time(), 'm' => $m];
+    @file_put_contents($f, (string) json_encode($g), LOCK_EX);
+    return $g;
+}
+
+/**
+ * Applique la journée en cours lue en direct (resDirectLire) à un /exploitation/periode gardé : le CA du jour devient son
+ * Z du moment, les sommes du magasin bougent d'autant, ses lignes et le réseau se refont (resLigne, resReseau). Un magasin
+ * que TF Buddy n'a pas rendu garde le calcul ; `direct` dit l'heure de la lecture et combien de magasins ont été relus.
+ */
+function resDirect(array $r): array
+{
+    $auj = (string) ($r['aujourdhui'] ?? date('Y-m-d'));
+    $ids = array_map('intval', array_keys($r['_acc']));
+    if ($ids === [] || !PanelApi::configured()) { return $r; }
+    $g = resDirectLire($ids, $auj);
+    $lus = 0; $change = false;
+    foreach ($r['_acc'] as $sid => $a) {
+        $live = $g['m'][(string) $sid] ?? null;
+        $z = $live['z'] ?? null;
+        if ($z === null) { continue; }
+        $lus++;
+        $i = null;
+        foreach ($a['jours'] as $n => $j) { if (($j['date'] ?? '') === $auj) { $i = $n; break; } }
+        if ($i === null || $z <= 0) { continue; }
+        $j = $a['jours'][$i];
+        $tk = $live['tickets'];
+        $d = $z - (float) ($j['ca'] ?? 0); $dt = $tk !== null ? $tk - (int) ($j['tickets'] ?? 0) : 0;
+        if (abs($d) < 0.005 && $dt === 0) { continue; }
+        $a['realise'] += $d; $a['realiseHt'] += $d * (1 - (float) $a['partTvaAuj']); $a['tickets'] += $dt;
+        if ($a['mbTauxAuj'] !== null) { $a['mb'] += $d * (float) $a['mbTauxAuj']; $a['caMb'] += $d; }
+        if (($j['ca'] ?? null) === null) {
+            // Pas encore de vente au moment du calcul : la journée s'ouvre (son pro se lira au prochain calcul).
+            $a['ouvertUnJour'] = true; $a['zJours'][$auj] = true; $a['nZ']++; $a['pro']['jours']++;
+        }
+        $a['jours'][$i]['ca'] = round($z, 2);
+        $a['jours'][$i]['caHt'] = round($z * (1 - (float) $a['partTvaAuj']), 2);
+        if ($tk !== null) { $a['jours'][$i]['tickets'] = $tk; }
+        $r['_acc'][$sid] = $a; $change = true;
+    }
+    if ($change) {
+        $lignes = [];
+        foreach ((array) $r['magasins'] as $l) {
+            $sid = (string) ($l['shopId'] ?? '');
+            $lignes[] = isset($r['_acc'][$sid]) ? resLigne($r['_acc'][$sid]) : $l;
+        }
+        usort($lignes, static fn ($a, $b) => ($b['realise'] ?? -1) <=> ($a['realise'] ?? -1));
+        $r['magasins'] = $lignes;
+        $r['reseau'] = resReseau($lignes);
+    }
+    $r['direct'] = ['le' => date('c', (int) $g['le']), 'lus' => $lus, 'magasins' => count($ids)];
+    return $r;
 }
 
 /**
@@ -608,6 +694,7 @@ function exPeriodeCalcul(): array
         $objAucun = true; $src = null; $ouvertUnJour = false;
         $pro = ['ca' => 0.0, 'tk' => 0, 'lus' => 0, 'jours' => 0];
         $nZ = 0; $nHm = 0; $zJours = [];   // zJours : chaque jour vendu, au Z ou non (joursSansZ, 09)
+        $mbTauxAuj = null;   // la marge d'aujourd'hui en part de son CA : resDirect l'applique au CA relu
         for ($d = $du; $d <= $au; $d = date('Y-m-d', strtotime($d . ' +1 day'))) {
             $ym = substr($d, 0, 7); $wd = (int) date('N', strtotime($d));
             $b = $budgets[(string) $id][$ym] ?? null;
@@ -642,6 +729,7 @@ function exPeriodeCalcul(): array
                     if ($eM !== null) { $mbJ = $x['ca'] - (float) $eM['estime']; $matEstimes++; }
                 }
                 if ($mbJ !== null) { $mb += $mbJ; $caMb += $x['ca']; } else { $matInconnus++; }
+                if ($d === $auj && $mbJ !== null && $x['ca'] > 0) { $mbTauxAuj = $mbJ / $x['ca']; }
                 $pro['jours']++;
                 $bP = $proJ[$id][$d] ?? null;
                 if ($bP !== null) { $pro['lus']++; $pro['tk'] += count($bP['t']); foreach ($bP['t'] as $tP) { $pro['ca'] += (float) $tP[2]; } }
@@ -661,86 +749,114 @@ function exPeriodeCalcul(): array
             }
             $jours[] = $ligne;
         }
-        if (!$ouvertUnJour && $jusqua >= $du) {
-            $lignes[] = ['shopId' => (string) $id, 'magasin' => $nom, 'ouvert' => false,
-                'motif' => 'aucune vente sur la période', 'jours' => $jours,
-                'objectif' => $objAucun ? null : round($objectif, 2)];
-            continue;
-        }
-        // Le coût matière de la période : le taux des jours dont la marge est connue ou recomposée,
-        // appliqué à tout le CA ; inconnu si aucun jour ne le porte.
-        $matSrc = $matInconnus === 0 ? ($matEstimes > 0 ? 'recettes vendues sur ' . $matEstimes . ' jour' . ($matEstimes > 1 ? 's' : '') : 'panel')
-            : ($caMb > 0 ? 'taux de ' . ($pro['jours'] - $matInconnus) . ' jour' . ($pro['jours'] - $matInconnus > 1 ? 's' : '') . ' sur ' . $pro['jours'] . ', les autres sans tickets lus' : 'coût matière inconnu : tickets non lus');
-        if ($caMb > 0) { $fc = $realise * ($caMb - $mb) / $caMb; $mb = $realise - $fc; }
-        else { $fc = null; $mb = null; }
-        // Le résultat n'est complet que si chaque jour vendu a sa main-d'œuvre
-        // et ses frais : hors du mois courant, le panel ne les rend pas.
-        $netOk = $mb !== null && $joursSansCout === 0 && ($joursOuvertsPasses + $joursHorsMoisC) > 0;
+        // Les sommes du magasin (17/12/2026, audit du CA) : gardées avec le calcul (`_acc`, retiré avant l'envoi) pour que la
+        // journée en cours se relise en direct sans refaire le calcul (resDirect) ; la ligne s'en déduit (resLigne).
         $inv = $invM[$id] ?? ['cout' => null, 'pieces' => null, 'declare' => null, 'source' => 'panel muet'];
-        $net = $netOk ? $mb - ($inv['cout'] ?? 0.0) - $labour - $oh : null;
-        $panier = $tickets > 0 ? $realise / $tickets : null;
-        $ecart = $objAucun ? null : $realise - $attendu;
-        $pct = static fn (?float $v) => ($v !== null && $realise > 0) ? round($v / $realise * 100, 1) : null;
-        $lignes[] = ['shopId' => (string) $id, 'magasin' => $nom, 'ouvert' => true,
-            'objectif' => $objAucun ? null : round($objectif, 2),
-            'objectifSource' => $src,
-            'sansBudget' => array_keys($sansBudget),
-            'attendu' => $objAucun ? null : round($attendu, 2),
-            'prevu' => $objAucun ? null : round($prevu, 2),          // ce que la pondération attend encore
-            'realise' => round($realise, 2),
-            'caSource' => resCaSource($nZ, $nHm),
-            // Les jours clos restés sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : la ligne grise du
-            // résumé ; aujourd'hui ne compte pas, sa journée est ouverte.
-            'joursSansZ' => resJoursSansZ($zJours, $auj),
-            'reste' => $objAucun ? null : round($objectif - $realise, 2),
-            'ecart' => $ecart !== null ? round($ecart, 2) : null,
-            'atteinte' => (!$objAucun && $attendu > 0) ? round($realise / $attendu, 4) : null,
-            'tickets' => $tickets,
-            'panier' => $panier !== null ? round($panier, 2) : null,
-            // Positif : il manque des clients. Négatif : ils sont d'avance.
-            'clientsManquants' => ($ecart !== null && $panier !== null && $panier > 0) ? (int) round(-$ecart / $panier) : null,
-            'coutMatiere' => $fc !== null ? round($fc, 2) : null, 'coutMatierePct' => $pct($fc), 'coutMatiereSource' => $matSrc,
-            'margeBrute' => $mb !== null ? round($mb, 2) : null, 'margeBrutePct' => $pct($mb),
-            'invendus' => $inv['cout'] !== null ? round((float) $inv['cout'], 2) : null, 'invendusPct' => $inv['cout'] !== null ? $pct((float) $inv['cout']) : null,
-            'invendusPieces' => $inv['pieces'], 'invendusDeclare' => $inv['declare'], 'invendusSource' => $inv['source'],
-            'labour' => $netOk ? round($labour, 2) : null, 'labourPct' => $netOk ? $pct($labour) : null,
-            'labourSource' => $netOk ? ($labMesures === $pro['jours'] ? 'planning du panel, jour par jour' : ($labMesures > 0 ? 'planning du panel sur ' . $labMesures . ' jour' . ($labMesures > 1 ? 's' : '') . ', le reste réparti' : 'mois du panel réparti par jour d’ouverture')) : null,
-            'overhead' => $netOk ? round($oh, 2) : null, 'overheadPct' => $netOk ? $pct($oh) : null,
-            'net' => $net !== null ? round($net, 2) : null, 'netPct' => $pct($net),
-            'motifNet' => $netOk ? ($ohManque ? 'frais généraux absents du panel pour ce magasin — résultat avant frais généraux' : null) : ($mb === null ? 'coût matière inconnu — le panel ne le chiffre pas et les tickets ne sont pas lus' : ($joursHorsMoisC > 0
-                ? 'main-d’œuvre et frais généraux connus pour le mois courant seulement'
-                : 'P&L mensuel sans réponse — main-d’œuvre ou frais généraux indisponibles')),
-            'joursOuverts' => array_keys($wdOuverts),
-            'jours' => $jours] + resProSplit($proJ === null ? null : $pro, $realise, $tickets);
-        // Hors TVA (16/11/2026) : le réalisé sans la TVA de ses tickets, les frais sans leur TVA ; les % du P&L sur le
-        // réalisé hors TVA. Le réalisé, l'objectif, l'attendu et le panier restent TTC.
-        if ($avecHt && $realise > 0) {
-            $fpM = [];
-            foreach (array_keys($moisTouches) as $ymF) { if (isset($fraisParts[$id][$ymF])) { $fpM[] = $fraisParts[$id][$ymF]; } }
-            $aiF = array_sum(array_map(static fn ($f) => (int) ($f['aIndiquer'] ?? 0), $fpM));
-            $fpLib = count($fpM) === 1 ? $fpM[0] : ($fpM === [] ? null : ['lu' => true, 'part' => 1.0, 'aIndiquer' => $aiF]);
-            $pnlHt = phPnl($realise, 1 - $realiseHt / $realise, $fc, $inv['cout'] !== null ? (float) $inv['cout'] : null,
-                $netOk ? $labour : null, $netOk ? $oh : null, $oh > 0 ? $ohHt / $oh : null);
-            $iL = count($lignes) - 1;
-            $lignes[$iL] = array_merge($lignes[$iL], $pnlHt, ['realiseHt' => $pnlHt['caHt'], 'tvaSource' => phTvaSourceLib($tvaSrcs),
-                'fraisSource' => phFraisSourceLib($fpLib), 'fraisAIndiquer' => $fpM === [] ? null : $aiF, 'pnlBase' => 'ht']);
-        }
-        // Les clients manquants se comptent au comptoir : (CA comptoir − attendu)
-        // ÷ panier comptoir, le CA pro exclu — quand tous les jours sont lus.
-        if (!$objAucun && function_exists('vpClientsComptoir')) {
-            $iL = count($lignes) - 1;
-            $lignes[$iL] = array_merge($lignes[$iL], vpClientsComptoir($lignes[$iL], (float) $attendu));
-        }
-        // Le panier moyen du dashboard (21/10/2026) : hors clients pro quand tous les jours vendus ont leurs tickets pro
-        // lus (resProSplit complet), sinon le total, dit ; `panier` reste le total.
-        if (function_exists('vpPanier')) {
-            $iL = count($lignes) - 1;
-            $lignes[$iL] += vpPanier($lignes[$iL]['caComptoir'] ?? null, $lignes[$iL]['ticketsComptoir'] ?? null, $panier);
-        }
+        $fpM = [];
+        foreach (array_keys($moisTouches) as $ymF) { if (isset($fraisParts[$id][$ymF])) { $fpM[] = $fraisParts[$id][$ymF]; } }
+        $acc = ['id' => $id, 'nom' => $nom, 'du' => $du, 'jusqua' => $jusqua, 'auj' => $auj, 'ouvertUnJour' => $ouvertUnJour,
+            'objAucun' => $objAucun, 'objectif' => $objectif, 'src' => $src, 'sansBudget' => array_keys($sansBudget),
+            'attendu' => $attendu, 'prevu' => $prevu, 'realise' => $realise, 'realiseHt' => $realiseHt, 'tickets' => $tickets,
+            'mb' => $mb, 'caMb' => $caMb, 'matEstimes' => $matEstimes, 'matInconnus' => $matInconnus,
+            'labour' => $labour, 'oh' => $oh, 'ohHt' => $ohHt, 'labMesures' => $labMesures, 'joursSansCout' => $joursSansCout,
+            'joursOuvertsPasses' => $joursOuvertsPasses, 'joursHorsMoisC' => $joursHorsMoisC, 'ohManque' => $ohManque,
+            'inv' => $inv, 'pro' => $pro, 'proLu' => $proJ !== null, 'nZ' => $nZ, 'nHm' => $nHm, 'zJours' => $zJours,
+            'tvaSrcs' => $tvaSrcs, 'fpM' => $fpM, 'avecHt' => $avecHt, 'joursOuverts' => array_keys($wdOuverts),
+            'mbTauxAuj' => $mbTauxAuj, 'partTvaAuj' => (float) ($tvaJ[$auj]['part'] ?? 0.0), 'jours' => $jours];
+        $out['_acc'][(string) $id] = $acc;
+        $lignes[] = resLigne($acc);
     }
     usort($lignes, static fn ($a, $b) => ($b['realise'] ?? -1) <=> ($a['realise'] ?? -1));
     $out['magasins'] = $lignes;
+    $out['reseau'] = resReseau($lignes);
+    return $out;
+}
 
+/**
+ * La ligne d'un magasin de /exploitation/periode, tirée de ses sommes (`$a`, gardées sous `_acc`) : le calcul la fait une
+ * fois, resDirect la refait quand la journée en cours a bougé (17/12/2026, audit du CA).
+ */
+function resLigne(array $a): array
+{
+    $id = (int) $a['id']; $nom = (string) $a['nom']; $jours = $a['jours']; $auj = (string) $a['auj'];
+    $objAucun = (bool) $a['objAucun']; $objectif = (float) $a['objectif']; $attendu = (float) $a['attendu']; $prevu = (float) $a['prevu'];
+    $realise = (float) $a['realise']; $realiseHt = (float) $a['realiseHt']; $tickets = (int) $a['tickets'];
+    $mb = (float) $a['mb']; $caMb = (float) $a['caMb']; $matEstimes = (int) $a['matEstimes']; $matInconnus = (int) $a['matInconnus'];
+    $labour = (float) $a['labour']; $oh = (float) $a['oh']; $ohHt = (float) $a['ohHt']; $pro = $a['pro'];
+    $joursSansCout = (int) $a['joursSansCout']; $joursOuvertsPasses = (int) $a['joursOuvertsPasses']; $joursHorsMoisC = (int) $a['joursHorsMoisC'];
+    $inv = $a['inv']; $ohManque = (bool) $a['ohManque']; $labMesures = (int) $a['labMesures'];
+    if (!$a['ouvertUnJour'] && $a['jusqua'] >= $a['du']) {
+        return ['shopId' => (string) $id, 'magasin' => $nom, 'ouvert' => false,
+            'motif' => 'aucune vente sur la période', 'jours' => $jours,
+            'objectif' => $objAucun ? null : round($objectif, 2)];
+    }
+    // Le coût matière de la période : le taux des jours dont la marge est connue ou recomposée,
+    // appliqué à tout le CA ; inconnu si aucun jour ne le porte.
+    $matSrc = $matInconnus === 0 ? ($matEstimes > 0 ? 'recettes vendues sur ' . $matEstimes . ' jour' . ($matEstimes > 1 ? 's' : '') : 'panel')
+        : ($caMb > 0 ? 'taux de ' . ($pro['jours'] - $matInconnus) . ' jour' . ($pro['jours'] - $matInconnus > 1 ? 's' : '') . ' sur ' . $pro['jours'] . ', les autres sans tickets lus' : 'coût matière inconnu : tickets non lus');
+    if ($caMb > 0) { $fc = $realise * ($caMb - $mb) / $caMb; $mb = $realise - $fc; }
+    else { $fc = null; $mb = null; }
+    // Le résultat n'est complet que si chaque jour vendu a sa main-d'œuvre
+    // et ses frais : hors du mois courant, le panel ne les rend pas.
+    $netOk = $mb !== null && $joursSansCout === 0 && ($joursOuvertsPasses + $joursHorsMoisC) > 0;
+    $net = $netOk ? $mb - ($inv['cout'] ?? 0.0) - $labour - $oh : null;
+    $panier = $tickets > 0 ? $realise / $tickets : null;
+    $ecart = $objAucun ? null : $realise - $attendu;
+    $pct = static fn (?float $v) => ($v !== null && $realise > 0) ? round($v / $realise * 100, 1) : null;
+    $l = ['shopId' => (string) $id, 'magasin' => $nom, 'ouvert' => true,
+        'objectif' => $objAucun ? null : round($objectif, 2),
+        'objectifSource' => $a['src'],
+        'sansBudget' => $a['sansBudget'],
+        'attendu' => $objAucun ? null : round($attendu, 2),
+        'prevu' => $objAucun ? null : round($prevu, 2),          // ce que la pondération attend encore
+        'realise' => round($realise, 2),
+        'caSource' => resCaSource((int) $a['nZ'], (int) $a['nHm']),
+        // Les jours clos restés sans rapport de caisse (décisions de l'audit complet du 05/12/2026, 09) : la ligne grise du
+        // résumé ; aujourd'hui ne compte pas, sa journée est ouverte.
+        'joursSansZ' => resJoursSansZ($a['zJours'], $auj),
+        'reste' => $objAucun ? null : round($objectif - $realise, 2),
+        'ecart' => $ecart !== null ? round($ecart, 2) : null,
+        'atteinte' => (!$objAucun && $attendu > 0) ? round($realise / $attendu, 4) : null,
+        'tickets' => $tickets,
+        'panier' => $panier !== null ? round($panier, 2) : null,
+        // Positif : il manque des clients. Négatif : ils sont d'avance.
+        'clientsManquants' => ($ecart !== null && $panier !== null && $panier > 0) ? (int) round(-$ecart / $panier) : null,
+        'coutMatiere' => $fc !== null ? round($fc, 2) : null, 'coutMatierePct' => $pct($fc), 'coutMatiereSource' => $matSrc,
+        'margeBrute' => $mb !== null ? round($mb, 2) : null, 'margeBrutePct' => $pct($mb),
+        'invendus' => $inv['cout'] !== null ? round((float) $inv['cout'], 2) : null, 'invendusPct' => $inv['cout'] !== null ? $pct((float) $inv['cout']) : null,
+        'invendusPieces' => $inv['pieces'], 'invendusDeclare' => $inv['declare'], 'invendusSource' => $inv['source'],
+        'labour' => $netOk ? round($labour, 2) : null, 'labourPct' => $netOk ? $pct($labour) : null,
+        'labourSource' => $netOk ? ($labMesures === $pro['jours'] ? 'planning du panel, jour par jour' : ($labMesures > 0 ? 'planning du panel sur ' . $labMesures . ' jour' . ($labMesures > 1 ? 's' : '') . ', le reste réparti' : 'mois du panel réparti par jour d’ouverture')) : null,
+        'overhead' => $netOk ? round($oh, 2) : null, 'overheadPct' => $netOk ? $pct($oh) : null,
+        'net' => $net !== null ? round($net, 2) : null, 'netPct' => $pct($net),
+        'motifNet' => $netOk ? ($ohManque ? 'frais généraux absents du panel pour ce magasin — résultat avant frais généraux' : null) : ($mb === null ? 'coût matière inconnu — le panel ne le chiffre pas et les tickets ne sont pas lus' : ($joursHorsMoisC > 0
+            ? 'main-d’œuvre et frais généraux connus pour le mois courant seulement'
+            : 'P&L mensuel sans réponse — main-d’œuvre ou frais généraux indisponibles')),
+        'joursOuverts' => $a['joursOuverts'],
+        'jours' => $jours] + resProSplit($a['proLu'] ? $pro : null, $realise, $tickets);
+    // Hors TVA (16/11/2026) : le réalisé sans la TVA de ses tickets, les frais sans leur TVA ; les % du P&L sur le
+    // réalisé hors TVA. Le réalisé, l'objectif, l'attendu et le panier restent TTC.
+    if ($a['avecHt'] && $realise > 0) {
+        $fpM = $a['fpM'];
+        $aiF = array_sum(array_map(static fn ($f) => (int) ($f['aIndiquer'] ?? 0), $fpM));
+        $fpLib = count($fpM) === 1 ? $fpM[0] : ($fpM === [] ? null : ['lu' => true, 'part' => 1.0, 'aIndiquer' => $aiF]);
+        $pnlHt = phPnl($realise, 1 - $realiseHt / $realise, $fc, $inv['cout'] !== null ? (float) $inv['cout'] : null,
+            $netOk ? $labour : null, $netOk ? $oh : null, $oh > 0 ? $ohHt / $oh : null);
+        $l = array_merge($l, $pnlHt, ['realiseHt' => $pnlHt['caHt'], 'tvaSource' => phTvaSourceLib($a['tvaSrcs']),
+            'fraisSource' => phFraisSourceLib($fpLib), 'fraisAIndiquer' => $fpM === [] ? null : $aiF, 'pnlBase' => 'ht']);
+    }
+    // Les clients manquants se comptent au comptoir : (CA comptoir − attendu)
+    // ÷ panier comptoir, le CA pro exclu — quand tous les jours sont lus.
+    if (!$objAucun && function_exists('vpClientsComptoir')) { $l = array_merge($l, vpClientsComptoir($l, $attendu)); }
+    // Le panier moyen du dashboard (21/10/2026) : hors clients pro quand tous les jours vendus ont leurs tickets pro
+    // lus (resProSplit complet), sinon le total, dit ; `panier` reste le total.
+    if (function_exists('vpPanier')) { $l += vpPanier($l['caComptoir'] ?? null, $l['ticketsComptoir'] ?? null, $panier); }
+    return $l;
+}
+
+/** Le réseau de /exploitation/periode : la somme de ce qui est connu des lignes des magasins (resLigne). */
+function resReseau(array $lignes): array
+{
     // Réseau : la somme de ce qui est connu. Un magasin sans objectif ne
     // compte pas pour zéro dans l'objectif — la ligne le dit.
     $t = ['objectif' => 0.0, 'attendu' => 0.0, 'prevu' => 0.0, 'realise' => 0.0, 'realiseHt' => 0.0, 'tickets' => 0, 'fc' => 0.0,
@@ -786,7 +902,7 @@ function exPeriodeCalcul(): array
     // Les % du P&L du réseau se rapportent au réalisé hors TVA (16/11/2026).
     $caP = $t['realiseHt'] > 0 ? $t['realiseHt'] : $ca;
     $pctR = static fn (?float $v) => ($v !== null && $caP > 0) ? round($v / $caP * 100, 1) : null;
-    $out['reseau'] = ['magasins' => $nOuv, 'magasinsAvecObjectif' => $nObj,
+    $reseau = ['magasins' => $nOuv, 'magasinsAvecObjectif' => $nObj,
         'realiseHt' => round($t['realiseHt'], 2), 'caHt' => round($t['realiseHt'], 2), 'tva' => round($ca - $t['realiseHt'], 2), 'pnlBase' => 'ht',
         'objectif' => $nObj ? round($t['objectif'], 2) : null,
         'attendu' => $nObj ? round($t['attendu'], 2) : null,
@@ -813,9 +929,9 @@ function exPeriodeCalcul(): array
         + resProSplit($proAucun ? null : $proR, $ca, (int) $t['tickets']);
     // Le panier du réseau hors clients pro : quand tous les jours de tous les magasins ouverts sont lus (21/10/2026).
     if (function_exists('vpPanier')) {
-        $out['reseau'] += vpPanier($out['reseau']['caComptoir'] ?? null, $out['reseau']['ticketsComptoir'] ?? null, $panierR);
+        $reseau += vpPanier($reseau['caComptoir'] ?? null, $reseau['ticketsComptoir'] ?? null, $panierR);
     }
-    return $out;
+    return $reseau;
 }
 
 /**
