@@ -251,6 +251,8 @@ export interface WizardProps {
   onBrandPage: (docIndex: number) => void
   onCommonBrandPages: () => void
   print: (mode: CatalogueSheetMode, all: boolean) => void
+  /** Toutes les pages, une par une (cette version) : PDF numéroté ou ZIP de JPG. */
+  pages: (kind: 'pdf' | 'jpg') => void
   openDetail: (innerIndex: number | null) => void
   productsPanel: ReactNode
   offersPanel: ReactNode
@@ -1513,6 +1515,23 @@ function StepFlipbook(p: WizardProps) {
             Aperçu imprimable · cette version
           </button>
           <small>Imprimeur : fond perdu 3 mm, traits de coupe. Aperçu : les pages au format fini, pour relire.</small>
+          <div className="wz-pages">
+            <div className="wz-pages__t">Toutes les pages, une par une</div>
+            <small>
+              {cat.pageCount} pages {cat.format}, format fini, numérotées 1 à {cat.pageCount} · cette version
+            </small>
+            <span className="wz-pages__b">
+              <button type="button" className="btn" onClick={() => p.pages('pdf')}>
+                PDF · {cat.pageCount} pages
+              </button>
+              <button type="button" className="btn" onClick={() => p.pages('jpg')}>
+                Images JPG · {cat.pageCount} fichiers
+              </button>
+            </span>
+            <small>
+              JPG : un fichier ZIP, page-01.jpg à page-{String(cat.pageCount).padStart(2, '0')}.jpg
+            </small>
+          </div>
         </section>
         <section className="wz-pan">
           <div className="wz-kick">État</div>

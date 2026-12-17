@@ -182,6 +182,44 @@ final class CatalogueController
         return self::guard(fn (): array => Envelope::ok($this->service->document($row, $shop !== null ? (int) $shop : null, (string) ($request->query['lang'] ?? 'fr'))));
     }
 
+    /**
+     * `POST …/catalogues/{id}/print-links {lang, shopId?}` (17/12/2026, « Toutes les pages, une par une ») : le lien
+     * d'impression signé (48 h) d'une version, pour la page d'impression publique (`&mode=pages`, `&mode=jpg`) — le même
+     * que celui du dashboard magasin. `shopId` : la version d'une boutique d'un catalogue de la marque.
+     */
+    public function printLink(Request $request): array
+    {
+        if (($denied = self::deny()) !== null) {
+            return $denied;
+        }
+        $row = $this->found($request);
+        if (isset($row['body'])) {
+            return $row;
+        }
+        $lang = $request->body['lang'] ?? 'fr';
+        $shop = $request->body['shopId'] ?? null;
+        $unknown = array_diff(array_keys($request->body), ['lang', 'shopId']);
+        $errors = [];
+        foreach ($unknown as $key) {
+            $errors[] = ['field' => (string) $key, 'message' => 'Champ inconnu.'];
+        }
+        if (!in_array($lang, CatalogueService::LANGS, true)) {
+            $errors[] = ['field' => 'lang', 'message' => 'fr ou nl.'];
+        }
+        if ($shop !== null && (!is_int($shop) || $shop <= 0 || $row['owner'] !== 'marque')) {
+            $errors[] = ['field' => 'shopId', 'message' => 'La boutique d’une version d’un catalogue de la marque.'];
+        }
+        if ($errors !== []) {
+            return Envelope::error('VALIDATION_FAILED', 'Corps invalide.', 422, $errors);
+        }
+        $token = $this->service->printToken((int) $row['id'], (string) $lang, null, $shop);
+        if ($token === null) {
+            return Envelope::error('DEPENDENCY_UNAVAILABLE', 'MAR_SESSION_SECRET n’est pas renseigné : le lien d’impression ne peut pas être signé.', 503);
+        }
+
+        return Envelope::ok(['url' => CatalogueService::publicPage('t', $token['token']), 'token' => $token['token'], 'expiresAt' => $token['expiresAt']], [], 201);
+    }
+
     /** `GET …/catalogue-products?shopIds=1,2` : le catalogue du webshop, avec les prix de chaque boutique. */
     public function products(Request $request): array
     {

@@ -17,6 +17,14 @@ on:
         description: "Taper ECRIRE pour écrire dans l'API ; sinon essai à blanc"
         required: true
         default: "essai"
+      plan:
+        description: "Plan à envoyer : le plan complet du 21/11, ou un plan de noms seuls (traductions des produits, ni allergènes ni matières)"
+        type: choice
+        required: true
+        default: "plan_envoi.json"
+        options:
+          - "plan_envoi.json"
+          - "plan_feesttaart.json"
 
 concurrency:
   group: envoi-etiquettes-nl
@@ -52,11 +60,18 @@ jobs:
         env:
           SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
           CONFIRMER: ${{ github.event.inputs.confirmer }}
+          PLAN: ${{ github.event.inputs.plan }}
         run: |
           if [ "${CONFIRMER}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="envoi"; else MODE=""; NOM="essai"; fi
-          echo "mode : ${NOM}"
+          # Un plan autre que le complet ne porte que des noms de produits : traductions seules, sans les matières.
+          case "${PLAN}" in
+            ""|plan_envoi.json) PLAN="plan_envoi.json" ;;
+            plan_feesttaart.json) MODE="${MODE} --seulement=traductions --sans-matieres" ;;
+            *) echo "plan inconnu : ${PLAN}"; exit 2 ;;
+          esac
+          echo "mode : ${NOM} · plan : ${PLAN}"
           sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
             "mkdir -p /var/lib/consulant_bo/prive/etiquettes-nl && chmod 700 /var/lib/consulant_bo/prive/etiquettes-nl && \
-             cd '${TARGET_DIR}' && timeout 900 php consultant/bin/envoi_etiquettes_nl.php ${MODE} \
-               --rapport=/var/lib/consulant_bo/prive/etiquettes-nl/${NOM}_\$(date +%Y%m%d_%H%M).json; \
+             cd '${TARGET_DIR}' && timeout 900 php consultant/bin/envoi_etiquettes_nl.php ${MODE} --plan=consultant/docs/etiquettes-nl/${PLAN} \
+               --rapport=/var/lib/consulant_bo/prive/etiquettes-nl/${NOM}_${PLAN%.json}_\$(date +%Y%m%d_%H%M).json; \
              rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -le 1 ]"

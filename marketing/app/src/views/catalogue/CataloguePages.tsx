@@ -1225,9 +1225,14 @@ export function Marks({ format, offset }: { format: CatalogueFormat; offset: num
  * Une feuille : en aperçu et en épreuve, au format fini (fond perdu rogné) ; pour l'imprimeur,
  * avec 3 mm de fond perdu et les traits de coupe.
  */
-export function CatalogueSheet({ doc, index, mode }: { doc: CatalogueDocument; index: number; mode: CatalogueSheetMode }) {
+/**
+ * Une feuille imprimée. `folio` (17/12/2026, « Toutes les pages, une par une », maquette
+ * `panel/docs/maquettes/catalogue-export-pages`) : le numéro de la page, en bas au centre, dans le format fini.
+ */
+export function CatalogueSheet({ doc, index, mode, folio }: { doc: CatalogueDocument; index: number; mode: CatalogueSheetMode; folio?: number | null }) {
   const size = sheetSize(doc.catalogue.format, mode)
   const offset = mode === 'printer' ? BLEED + MARKS : 0
+  const u = doc.catalogue.format === 'A4' ? 210 / 148 : 1
   return (
     <div className={`cat-sheet cat-sheet--${mode}`} style={{ width: mm(size.w), height: mm(size.h) }}>
       <div className="cat-sheet__face" style={{ left: mm(offset - BLEED), top: mm(offset - BLEED) }}>
@@ -1236,6 +1241,11 @@ export function CatalogueSheet({ doc, index, mode }: { doc: CatalogueDocument; i
         </SheetMode.Provider>
       </div>
       {mode === 'printer' ? <Marks format={doc.catalogue.format} offset={offset} /> : null}
+      {folio ? (
+        <span className="cat-folio" style={{ bottom: mm(offset + 3 * u), fontSize: mm(2.5 * u) }}>
+          {folio}
+        </span>
+      ) : null}
     </div>
   )
 }
