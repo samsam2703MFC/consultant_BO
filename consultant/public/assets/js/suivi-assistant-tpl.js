@@ -30,6 +30,33 @@ export function tplChecklist(C, x){
     ${C.etat ? `<div class="${C.ko ? 'ko' : 'mko-mu'} sva-l2-et sva-cl-et">${esc(C.etat)}</div>` : ''}${res}${volet}</div>`;
 }
 
+/* « De questions écrites » (17/12/2026, étape 2) : la zone de texte, le sujet des questions proposées, trois boutons de même taille, l'état
+ * (Claude au travail, sa remarque, un refus en rouge), puis la liste mise en forme, une question par bloc : garder, la question sur toute la largeur (son néerlandais en gris),
+ * puis réponse, photo et module en trois champs de même largeur (le panneau de l'assistant est étroit). Pas de badge : une ligne laissée s'écrit en gris. */
+const Q_EXEMPLE = 'Une question par ligne, par exemple :\nHygiène :\n- le plan de nettoyage est il affiché?\n- température chambre froide\nVitrine :\n- étiquettes prix et allergènes présentes';
+function tplQuestions(Q, x){
+  const { esc } = x, occupe = !!Q.busy;
+  const opts = l => l.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('');
+  const rangs = Q.lignes.map(l => `<div class="sva-q-l${l.garde ? '' : ' off'}">
+      <input type="checkbox" aria-label="Garder « ${esc(l.nom)} »"${l.garde ? ' checked' : ''} ${x.A(l.basculer)}>
+      <div class="sva-q-c"><input class="mko-inp sva-q-nom" aria-label="Question" value="${esc(l.nom)}" ${x.C(l.setNom)}>${l.nomNl ? `<small class="mu">${esc(l.nomNl)}</small>` : ''}
+        <div class="sva-q-g"><select class="mko-inp" aria-label="Réponse" ${x.C(l.setReponse)}>${opts(l.reponses)}</select>
+          <select class="mko-inp" aria-label="Photo" ${x.C(l.setPhoto)}>${opts(l.photos)}</select>
+          <input class="mko-inp sva-q-mod" aria-label="Module" placeholder="Module" value="${esc(l.module)}" ${x.C(l.setModule)}></div></div></div>`).join('');
+  return `<div class="sva-q">
+    <textarea class="mko-inp sva-q-tx" id="sva-q-tx" rows="7" placeholder="${esc(Q_EXEMPLE)}" ${x.I(Q.setTexte)}>${esc(Q.texte)}</textarea>
+    <label class="sva-q-sujet"><span class="mu">Sujet des questions proposées</span><input class="mko-inp" id="sva-q-sujet" placeholder="${esc(Q.sujetAide)}" value="${esc(Q.sujet)}" ${x.I(Q.setSujet)}></label>
+    <div class="sva-q-acts">
+      <button class="cx-btn prim" ${x.A(Q.forme)}${occupe ? ' disabled' : ''}>${Q.busy === 'forme' ? 'Claude met en forme…' : 'Mettre en forme avec Claude'}</button>
+      <button class="mko-pied-btn" ${x.A(Q.simple)}${occupe ? ' disabled' : ''}>Mise en forme simple, sans IA</button>
+      <button class="mko-pied-btn" ${x.A(Q.proposer)}${occupe ? ' disabled' : ''}>${Q.busy === 'proposer' ? 'Claude propose…' : 'Proposer des questions avec Claude'}</button>
+    </div>
+    ${Q.etat ? `<div class="${Q.etat.ko ? 'ko' : 'mko-mu'} sva-l2-et sva-q-et">${esc(Q.etat.txt)}</div>` : ''}
+    ${Q.lignes.length ? `<div class="sva-q-res" id="sva-q-res" tabindex="-1"><p class="sva-q-titre">${esc(Q.titre)}</p>
+      <div class="sva-q-g sva-q-h"><span>Réponse</span><span>Photo</span><span>Module</span></div><div class="sva-q-liste">${rangs}</div></div>` : ''}
+  </div>`;
+}
+
 /* L'assistant d'un type (apres-assistant-1..4.png), à la place du type ouvert : l'en-tête, les 4 étapes, l'étape en cours, le refus de
  * « Suivant », les boutons. Les morceaux de l'écran des types arrivent par x.sv (suivi-tpl.js) : reglages, stepper, ed, refus,
  * barre, panneau, liste. Pas de badge : une ligne décochée s'écrit en gris, un refus en rouge. */
@@ -50,7 +77,8 @@ export function tplAssistant(A, x){
       ${Cl.etats.map(e => `<div class="${e.ko ? 'ko' : 'mko-mu'} sva-l2-et">${esc(e.txt)}</div>`).join('')}`;
     corps = boite(C.rien.on, C.rien.basculer, 'De rien', 'Les contrôles s’ajoutent un par un à l’étape suivante.')
       + boite(Ty.on, Ty.basculer, 'D’un type de visite', 'Ses contrôles sont repris : les mêmes tâches TF Buddy, rien n’est recréé.', choix)
-      + boite(Cl.on, Cl.basculer, 'De checklists TF Buddy', 'Les tâches que le magasin fait déjà : la visite les contrôle telles quelles.', cls);
+      + boite(Cl.on, Cl.basculer, 'De checklists TF Buddy', 'Les tâches que le magasin fait déjà : la visite les contrôle telles quelles.', cls)
+      + boite(C.questions.on, C.questions.basculer, 'De questions écrites', 'Une question par ligne, tapée ou collée : Claude la met au propre (réponse, photo, module, néerlandais) ou en propose. Elles deviennent des tâches de visite, créées à la dernière étape.', C.questions.on ? tplQuestions(C.questions, x) : '');
     pied = C.pied;
   }
   else if (A.etape === 2) {

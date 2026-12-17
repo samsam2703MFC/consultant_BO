@@ -11,6 +11,8 @@ require_once __DIR__ . '/visites_outils.php';
 require_once __DIR__ . '/visites_tfb.php';
 // Le rapport automatique (lot 3, 10/12/2026) : l'accord d'enregistrement, les tranches d'audio, leur transcription.
 require_once __DIR__ . '/visites_audio.php';
+// Les questions écrites d'un type, mises en forme ou proposées par Claude (17/12/2026, assistant des types, étape 2).
+require_once __DIR__ . '/visites_questions_ia.php';
 
 /**
  * Visites terrain — l'application du consultant (PWA `visites/`).
