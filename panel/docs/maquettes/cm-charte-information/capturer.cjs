@@ -3,7 +3,9 @@
  * assemblé), la fausse API des vidéos et un relais simulé à la forme du serveur ; le cas de Corbais (17/12/2026). Rien en ligne.
  *
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> <site>/router.php &
- *   node panel/docs/maquettes/cm-charte-information/capturer.cjs <rendus>     (rendus : cm-message-visuel/banc/rendre_code.php)
+ *   node panel/docs/maquettes/cm-charte-information/capturer.cjs <rendus> [code]     (rendus : cm-message-visuel/banc/rendre_code.php)
+ *
+ * Avec « code » (le code fait) : code-apres.png, le vrai rendu sans retouche, et ses vérifications (code 1 si l'une échoue).
  *
  * avant.png : ce que voit Corbais aujourd'hui ; apres.png : la proposition (le serveur rend programmable, l'écran dit
  * « pour information ») ; planche.png : les deux côte à côte. */
@@ -40,6 +42,9 @@ const annonce = apres => ({ question: 731, message: 'Les bûches sont disponible
   charte: { statut: 'a_corriger', score: 72, message: '', version: 'af8281aacbcc', premier: 'a_corriger', reecrit: true, lignes: [LIGNE], regles: 29 },
   images: { vitrine: data('code-vitrine.jpg'), mot: data('code-mot.jpg'), rdv: data('code-rdv.jpg') } });
 
+const CODE = process.argv[3] === 'code';
+let ko = 0;
+const verifier = (ok, dit, detail) => { console.log((ok ? '  ok  ' : '  KO  ') + dit + (ok || detail == null ? '' : ' — ' + JSON.stringify(detail))); if (!ok) { ko++; } };
 async function capture(b, apres) {
   const { ctx } = await nouveauContexte(b, { viewport: { width: 1440, height: 900 }, dsf: 2 });
   await ctx.route('**/trooper/metiers/*.svg', r => { const f = path.join(METIERS, path.basename(new URL(r.request().url()).pathname));
@@ -60,7 +65,15 @@ async function capture(b, apres) {
   const champ = p.locator('#db-ia-page form[data-iaform] input[type="text"]').first();
   await champ.fill('Fais un post : les bûches sont disponibles dès vendredi 18 décembre'); await champ.press('Enter');
   await p.waitForSelector('.ia-ann-c .ia-afp-b', { timeout: 30000 });
-  if (apres) {
+  if (apres && CODE) {
+    const t = await p.evaluate(() => { const c = document.querySelector('.ia-ann-c'); return { tout: c.innerText, bouton: c.querySelector('[data-iaanngo2]').disabled }; });
+    verifier(!t.bouton, '« Programmer ce post » est allumé malgré l’écart');
+    verifier(/pour information · version af8281aacbcc/.test(t.tout), 'le titre dit « pour information »');
+    verifier(/Signalé, à votre appréciation/.test(t.tout) && !/Encore hors charte|ne part pas/.test(t.tout), 'l’écart est signalé, plus de « ne part pas »', t.tout);
+    verifier(/Les autres règles\s+Conforme/.test(t.tout), '« Les autres règles · Conforme »');
+    verifier(/\(un point signalé\)\. Rien ne part sans votre clic\./.test(t.tout), 'le pied dit « un point signalé »');
+    verifier(err.length === 0, 'aucune erreur de la page', err);
+  } else if (apres) {
     // La proposition, posée sur le rendu d'aujourd'hui : ce que l'écran dira.
     await p.evaluate(() => {
       const t = [...document.querySelectorAll('.ia-ann-c table.ia-ann-t')].pop(); const h = t.previousElementSibling;
@@ -78,7 +91,7 @@ async function capture(b, apres) {
   if (!h) { throw new Error('pas de tableau de la charte'); }
   await p.evaluate(() => { const t = [...document.querySelectorAll('.ia-ann-c table.ia-ann-t')].pop(); t.previousElementSibling.scrollIntoView({ block: 'start' }); window.scrollBy(0, -20); });
   await p.mouse.move(5, 880); await p.waitForTimeout(300);
-  const nom = apres ? 'apres' : 'avant';
+  const nom = apres ? (CODE ? 'code-apres' : 'apres') : 'avant';
   const zone = await p.evaluate(() => { const t = [...document.querySelectorAll('.ia-ann-c table.ia-ann-t')].pop(), h = t.previousElementSibling.getBoundingClientRect(),
     c = document.querySelector('.ia-ann-c').getBoundingClientRect(), f = document.querySelector('.ia-ann-c .ia-afp-b').getBoundingClientRect();
     return { x: c.left - 10, y: h.top - 14, width: c.width + 20, height: f.bottom - h.top + 28 }; });
@@ -90,6 +103,7 @@ async function capture(b, apres) {
 
 (async () => {
   const b = await chromium.launch({ args: ['--no-proxy-server'] });
+  if (CODE) { await capture(b, true); await b.close(); console.log(ko ? `\n${ko} KO` : '\ntout est vert'); process.exit(ko ? 1 : 0); }
   await capture(b, false); await capture(b, true);
   const p = await b.newPage({ viewport: { width: 2400, height: 900 }, deviceScaleFactor: 1 });
   const img = f => 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, f)).toString('base64');

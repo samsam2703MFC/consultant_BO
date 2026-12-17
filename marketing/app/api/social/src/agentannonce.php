@@ -23,7 +23,7 @@ declare(strict_types=1);
  *     avec `mise` (une de SF_AN_MISES), la phrase et le bandeau sont dessinés dans cette mise en page ; sans elle (un cockpit
  *     d'avant), le visuel d'avant.
  *     le post, au modèle de Trooper (« Avec Trooper »), par la route des franchisés (sfPostCreer : quota, heures, validation
- *     du réseau). Refusé si la charte du réseau ne l'a pas dit conforme. Les textes sont RELUS ici : ni lien, ni @, ni #, et
+ *     du réseau). Le verdict de la charte du réseau est gardé, pour information (17/12/2026 : il ne refuse plus rien). Les textes sont RELUS ici : ni lien, ni @, ni #, et
  *     chaque montant (€, %) doit être dans les faits relus à l'instant ; la promotion doit valoir ce jour-là. Le visuel est
  *     redessiné ici (rien du cockpit n'entre dans l'image). Une clé, un post (`trooper.proposition`).
  *
@@ -258,9 +258,10 @@ function sfAnProgrammer(string $shop, array $b): array
             'heure' => (string) ($deja['time'] ?? ''), 'titre' => (string) ($deja['title'] ?? ''), 'canaux' => ['fb' => !empty($deja['fb']), 'ig' => !empty($deja['ig'])],
             'semaine' => sfAbSemaines($shop, [sfLundi((string) ($deja['date'] ?? $jour))])[0]];
     }
-    // La charte du réseau (Brand Guard, au cockpit) : rien ne part sans « conforme ».
+    // La charte du réseau (Brand Guard, au cockpit) : POUR INFORMATION depuis le 17/12/2026 (Sam : « la charte réseau doit être
+    // information et pas bloquante ») — son verdict est gardé avec le post, il ne refuse rien. Les relectures d'ici restent.
     $charte = is_array($b['charte'] ?? null) ? $b['charte'] : [];
-    if (($charte['statut'] ?? '') !== 'conforme') { throw new HttpError(409, 'La charte du réseau n’a pas dit ce texte conforme : il ne part pas.'); }
+    $charteStatut = in_array($charte['statut'] ?? '', ['conforme', 'a_corriger', 'bloque', 'non_relu'], true) ? (string) $charte['statut'] : '';
     [$prod, $promo] = sfAnRelire($shop, $b);
     // La mise en page choisie et la phrase de l'image (16/12/2026) ; sans `mise`, un cockpit d'avant : le visuel d'avant.
     $avecMise = array_key_exists('mise', $b);
@@ -286,7 +287,7 @@ function sfAnProgrammer(string $shop, array $b): array
         'visual' => $visuel, 'texte' => $fr, 'texteNl' => $nl, 'titre' => $titre, 'product' => (string) $prod['id'],
         'offre' => $promo !== null ? ['genre' => 'promotion', 'id' => (int) $promo['id']] : null,
         'postType' => 'Produit', 'link' => 'webshop',
-        'trooper' => ['proposition' => $cle, 'type' => 'annonce', 'gabarit' => 'annonce', 'charte' => (string) ($charte['version'] ?? '')] + ($avecMise ? ['mise' => $mise] : []),
+        'trooper' => ['proposition' => $cle, 'type' => 'annonce', 'gabarit' => 'annonce', 'charte' => mb_substr((string) ($charte['version'] ?? ''), 0, 40), 'charteStatut' => $charteStatut] + ($avecMise ? ['mise' => $mise] : []),
     ], ['via' => 'assistant']);
     return ['ok' => true, 'deja' => false, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'jour' => $jour, 'heure' => (string) $p['time'],
         'titre' => (string) $p['title'], 'canaux' => $etat['canaux'], 'semaine' => sfAbSemaines($shop, [sfLundi($jour)])[0]];

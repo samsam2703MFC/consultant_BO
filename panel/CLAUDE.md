@@ -1244,6 +1244,16 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
       (`Anthropic::verdictTexte`). Elle est gardée avec l'annonce (`annonce.magasin`) pour « Mon texte » et le choix d'une
       version ; une annonce gardée avant n'en a pas (rien ne change pour elle : il faut relancer le message). Brand Guard
       ailleurs : sans fiche, le message d'avant.
+    - **La charte du réseau, pour information** (17/12/2026, Sam : « la charte réseau doit être information et pas bloquante »,
+      « Assistant IA seulement », « tout en information » ; maquette `docs/maquettes/cm-charte-information`, « Coder la
+      maquette ») : remplace « bloquant ou encore hors charte : pas programmable » et « non relu : pas programmable » plus haut.
+      `agnPasProgrammable` ne lit plus le verdict ; à corriger ou bloquant, Trooper réécrit une fois (`agnCharte`), ce qui
+      reste est « Signalé, à votre appréciation » (en or, bloquant compris), « pour information · version … » au titre,
+      « (un point signalé) » au pied (`iaAnnSignales`) ; non relu : dit, le post se programme. Une version de « Mon texte »
+      hors charte se choisit et se programme. Le verdict part au Marketing, qui ne refuse plus rien pour lui et le garde avec
+      le post (`trooper.charte`, `trooper.charteStatut`, `agentannonce.php`, `franchise.php`). « Créer un post » des Réseaux
+      sociaux garde son contrôle (`bgControlerDemande`). Gestes au banc : `node docs/maquettes/cm-charte-information/capturer.cjs
+      <rendus> code`, capture `code-apres.png`.
   - Tests : `php panel/bin/tests_assistant_posts.php`, `php panel/bin/tests_assistant_agents.php` ; les gestes au banc
     (les routes jouées à la forme du serveur, rien ne part) : `node docs/maquettes/assistant-cm-posts/capturer-code.cjs
     <banc>`, captures `code-*.png`. Pas encore vu en ligne : le vrai Troop, le vrai Marketing, Meta.

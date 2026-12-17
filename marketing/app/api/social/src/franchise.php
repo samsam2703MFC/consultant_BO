@@ -1177,7 +1177,10 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
             'type' => substr((string) preg_replace('/[^\w\-]/', '', (string) ($tr['type'] ?? '')), 0, 30),
             'gabarit' => substr((string) preg_replace('/[^\w\-:]/', '', (string) ($tr['gabarit'] ?? '')), 0, 40)]
             // La mise en page d'un message du magasin (16/12/2026, agentannonce.php) : vitrine, mot ou rdv.
-            + (in_array($tr['mise'] ?? null, ['vitrine', 'mot', 'rdv'], true) ? ['mise' => (string) $tr['mise']] : []);
+            + (in_array($tr['mise'] ?? null, ['vitrine', 'mot', 'rdv'], true) ? ['mise' => (string) $tr['mise']] : [])
+            // Le verdict de la charte du réseau, gardé pour information (17/12/2026 : il ne refuse plus rien, agentannonce.php).
+            + (($trCharte = substr((string) preg_replace('/[^\w\-.]/', '', (string) ($tr['charte'] ?? '')), 0, 40)) !== '' ? ['charte' => $trCharte] : [])
+            + (in_array($tr['charteStatut'] ?? null, ['conforme', 'a_corriger', 'bloque', 'non_relu'], true) ? ['charteStatut' => (string) $tr['charteStatut']] : []);
     }
 
     if ($err) { throw new HttpError(422, implode(' ', array_unique($err))); }

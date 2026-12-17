@@ -1487,23 +1487,23 @@ $anTexte = ['fr' => 'Précommandez votre galette : −0,50 € jusqu’au 20 dé
 $anCorps = ['shop' => '4', 'etape' => 'programmer', 'cle' => 'annonce:77', 'jour' => $anJour, 'produit' => (string) $anProd['id'], 'promotion' => 9201,
     'titre' => 'La galette en précommande', 'texte' => $anTexte, 'charte' => ['statut' => 'conforme', 'version' => 'v1']];
 $n0 = count($abPosts());
-[$c1, $x1] = $fr('POST', '/integration/franchise/annonces', ['charte' => ['statut' => 'a_corriger']] + $anCorps);
+[$c1, $x1] = $fr('POST', '/integration/franchise/annonces', ['charte' => ['statut' => 'bloque', 'version' => 'v1'], 'promotion' => 9999] + $anCorps);
 [$c2, $x2] = $fr('POST', '/integration/franchise/annonces', ['texte' => ['fr' => 'Galette à −30 % !', 'nl' => 'Galette −30 %!']] + $anCorps);
 [$c3, $x3] = $fr('POST', '/integration/franchise/annonces', ['texte' => ['fr' => 'Voir https://exemple.test', 'nl' => 'Zie https://exemple.test']] + $anCorps);
 [$c4] = $fr('POST', '/integration/franchise/annonces', ['cle' => 'affiche:77'] + $anCorps);
 [$c5] = $fr('POST', '/integration/franchise/annonces', ['promotion' => 9999] + $anCorps);
 [$c6] = $fr('POST', '/integration/franchise/annonces', ['mise' => 'selection'] + $anCorps);
 [$c7] = $fr('POST', '/integration/franchise/annonces', ['titre' => 'La galette à −30 %'] + $anCorps);
-check('refusés, rien n’est créé : la charte du réseau ne l’a pas dit conforme (409), un montant qui n’est pas dans les faits, un lien, une clé illisible, une promotion inconnue, une mise en page hors des trois, un prix dans la phrase de l’image (422)',
-    $c1 === 409 && $c2 === 422 && str_contains((string) $x2['error'], '30') && $c3 === 422 && str_contains((string) $x3['error'], 'lien') && $c4 === 422 && $c5 === 422
+check('refusés, rien n’est créé : une charte « bloque » n’est plus la raison (17/12/2026, pour information : la promotion inconnue, 422), un montant qui n’est pas dans les faits, un lien, une clé illisible, une promotion inconnue, une mise en page hors des trois, un prix dans la phrase de l’image (422)',
+    $c1 === 422 && !str_contains((string) ($x1['error'] ?? ''), 'charte') && $c2 === 422 && str_contains((string) $x2['error'], '30') && $c3 === 422 && str_contains((string) $x3['error'], 'lien') && $c4 === 422 && $c5 === 422
     && $c6 === 422 && $c7 === 422 && count($abPosts()) === $n0, json_encode([$c1, $c2, $x2['error'] ?? null, $c3, $c4, $c5, $c6, $c7]));
-[$code, $anR] = $fr('POST', '/integration/franchise/annonces', $anCorps + ['mise' => 'mot', 'bandeau' => 'Dès vendredi', 'visual' => 'data:image/png;base64,AAAA', 'shops' => ['5'], 'template' => 'fp-produit']);
+[$code, $anR] = $fr('POST', '/integration/franchise/annonces', ['charte' => ['statut' => 'a_corriger', 'version' => 'v1']] + $anCorps + ['mise' => 'mot', 'bandeau' => 'Dès vendredi', 'visual' => 'data:image/png;base64,AAAA', 'shops' => ['5'], 'template' => 'fp-produit']);
 $anP = $code === 200 ? socItem('posts', (string) $anR['id']) : null;
 check('programmé : un post « Avec Trooper » de la boutique, son produit, sa promotion de TF Buddy, le texte de Trooper, la clé de l’annonce',
     $code === 200 && $anR['deja'] === false && $anP !== null && $anP['template'] === 'fp-trooper' && $anP['shops'] === ['4'] && ($anP['product'] ?? '') === (string) $anProd['id']
     && ($anP['fields']['offre'] ?? '') === 'promotion:9201' && ($anP['trooper']['proposition'] ?? '') === 'annonce:77' && ($anP['trooper']['type'] ?? '') === 'annonce'
     && $anP['title'] === 'La galette en précommande' && (str_contains((string) $anP['text'], 'galette') || str_contains((string) $anP['text'], 'Bestel'))
-    && ($anP['trooper']['mise'] ?? '') === 'mot',
+    && ($anP['trooper']['mise'] ?? '') === 'mot' && ($anP['trooper']['charteStatut'] ?? '') === 'a_corriger' && ($anP['trooper']['charte'] ?? '') === 'v1',
     json_encode([$code, $anR, $anP ? array_diff_key($anP, ['img' => 1, 'media' => 1]) : null]));
 $anFich = $anP ? (string) @file_get_contents(getenv('SOCIAL_UPLOADS_DIR') . '/' . substr((string) $anP['img'], strlen('uploads/'))) : '';
 check('le visuel est dessiné ici, pas celui envoyé', $anFich !== '' && (getimagesizefromstring($anFich)[0] ?? 0) >= 1000, substr((string) ($anP['img'] ?? ''), 0, 60));

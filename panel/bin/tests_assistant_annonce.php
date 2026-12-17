@@ -286,24 +286,28 @@ $r = wr_assistant_annonce_programmer(marketing($mk));
 verifie('une annonce gardée avant les mises en page (ni images ni bandeau) se programme comme avant', http_response_code() === 200 && !array_key_exists('mise', $mk[0] ?? [])
     && ($mk[0]['bandeau'] ?? '') === '', json_encode($r, JSON_UNESCAPED_UNICODE));
 
-echo "La charte qui bloque, ou qui ne lit pas\n";
+echo "La charte qui bloque, ou qui ne lit pas : pour information (17/12/2026)\n";
 question(21, 2, 'La galette, moins chère que le Delhaize');
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 21];
 http_response_code(200);
-$r = wr_assistant_annonce(troop([[200, ecrit('Notre galette, moins chère que le Delhaize.', 'Onze taart, goedkoper dan de Delhaize.')]], $tr), marketing($mk), charte($lus));
-verifie('bloquant : pas de réécriture, le post ne se programme pas, la raison est dite', count($tr) === 1 && $r['annonce']['charte']['statut'] === 'bloque'
-    && $r['annonce']['programmable'] === false && str_contains($r['annonce']['raison'], 'bloquant') && $r['annonce']['charte']['lignes'][0]['issue'] === 'bloquant');
+$delhaize = ecrit('Notre galette, moins chère que le Delhaize.', 'Onze taart, goedkoper dan de Delhaize.');
+$r = wr_assistant_annonce(troop([[200, $delhaize], [200, $delhaize]], $tr), marketing($mk), charte($lus));
+verifie('bloquant : Trooper réécrit une fois avec l’écart, ce qui reste est signalé, le post se programme', count($tr) === 2 && isset($tr[1]['corriger'])
+    && $r['annonce']['charte']['statut'] === 'bloque' && $r['annonce']['charte']['lignes'][0]['issue'] === 'bloquant'
+    && $r['annonce']['programmable'] === true && $r['annonce']['raison'] === '', json_encode($r['annonce']['charte'], JSON_UNESCAPED_UNICODE));
 $mk = [];
 $BODY = ['shop' => 2, 'question' => 21, 'jour' => '2026-12-18'];
+http_response_code(200);
 $r = wr_assistant_annonce_programmer(marketing($mk));
-verifie('… et le clic est refusé avant le Marketing : 409', http_response_code() === 409 && $mk === []);
+verifie('… et le clic part au Marketing avec le verdict, pour information', http_response_code() === 200 && ($mk[0]['charte'] ?? null) === ['statut' => 'bloque', 'version' => 'communication-v1'],
+    json_encode($mk[0]['charte'] ?? null, JSON_UNESCAPED_UNICODE));
 question(22, 2, 'La galette des rois');
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 22];
 http_response_code(200);
 $r = wr_assistant_annonce(troop([[200, ecrit('Notre galette arrive.', 'Onze taart komt eraan.')]], $tr), marketing($mk), charte($lus, 'regles'));
-verifie('sans moteur IA (la clé absente) : « pas relu », jamais « conforme », rien ne se programme', $r['annonce']['charte']['statut'] === 'non_relu' && $r['annonce']['programmable'] === false);
+verifie('sans moteur IA (la clé absente) : « pas relu », jamais « conforme », et le post se programme quand même', $r['annonce']['charte']['statut'] === 'non_relu' && $r['annonce']['programmable'] === true);
 question(23, 2, 'Nos horaires de Noël');
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 23];
@@ -530,14 +534,14 @@ http_response_code(200);
 wr_assistant_annonce_texte_choisir(charte($lus));
 verifie('une version illisible : 422', http_response_code() === 422);
 
-// une version hors charte : choisie, le post ne se programme pas
+// une version hors charte : choisie, signalée, le post se programme (la charte est pour information)
 $tr = []; $mk = []; $lus = [];
 $BODY = ['shop' => 2, 'question' => 50, 'texte' => 'La meilleure bûche, en dégustation le vendredi'];
 http_response_code(200);
 $r = wr_assistant_annonce_texte(troop([[200, versions(['corrige' => ['La meilleure bûche, en dégustation le vendredi.', 'De beste kerststronk, proeverij op vrijdag.']])]], $tr), marketing($mk), charte($lus));
 $a = $r['annonce'] ?? [];
-verifie('la version corrigée hors charte : choisie, mais le post ne part pas et le dit', ($a['libre']['choisi'] ?? null) === 0 && ($a['libre']['charte']['statut'] ?? '') === 'a_corriger'
-    && $a['programmable'] === false && str_contains($a['raison'], 'choisissez une autre version'), json_encode($a['libre'] ?? null, JSON_UNESCAPED_UNICODE));
+verifie('la version corrigée hors charte : choisie, l’écart dit, le post se programme', ($a['libre']['choisi'] ?? null) === 0 && ($a['libre']['charte']['statut'] ?? '') === 'a_corriger'
+    && ($a['libre']['charte']['lignes'][0]['regle'] ?? '') === 'superlatif' && $a['programmable'] === true && $a['raison'] === '', json_encode($a['libre'] ?? null, JSON_UNESCAPED_UNICODE));
 $BODY = ['shop' => 2, 'question' => 50, 'version' => 1];
 http_response_code(200);
 $r = wr_assistant_annonce_texte_choisir(charte($lus));
@@ -603,8 +607,8 @@ $BODY = ['shop' => 2, 'question' => 61];
 $autre = ['magasin' => ['nom' => 'Atelier by - Halle', 'adresse' => 'Grote Markt 2, 1500 Halle', 'heures' => '7 h – 18 h']] + CADRE;
 $faux = ecrit('Nos bûches, chez nous, Basiliekstraat 1.', 'Onze kerststronken, bij ons, Basiliekstraat 1.');
 $r = wr_assistant_annonce(troop([[200, $faux], [200, $faux]], $tr), marketing($mk, $autre), charte($lus));
-verifie('une adresse qui n’est pas celle de la fiche reste hors charte : la règle compare toujours', ($r['annonce']['charte']['statut'] ?? '') === 'a_corriger'
-    && count($lus) === 2 && ($GLOBALS['FICHES'][1] ?? null) === $autre['magasin'] && ($r['annonce']['programmable'] ?? true) === false, json_encode($r['annonce']['charte'] ?? null, JSON_UNESCAPED_UNICODE));
+verifie('une adresse qui n’est pas celle de la fiche est signalée : la règle compare toujours (pour information)', ($r['annonce']['charte']['statut'] ?? '') === 'a_corriger'
+    && count($lus) === 2 && ($GLOBALS['FICHES'][1] ?? null) === $autre['magasin'] && ($r['annonce']['charte']['lignes'][0]['regle'] ?? '') === 'forme-heures', json_encode($r['annonce']['charte'] ?? null, JSON_UNESCAPED_UNICODE));
 
 // Mon texte : la fiche lue au cadre ; choisir une autre version : la fiche gardée.
 $tr = []; $mk = []; $lus = []; $GLOBALS['FICHES'] = [];
