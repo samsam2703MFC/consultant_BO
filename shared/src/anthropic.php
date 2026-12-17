@@ -283,6 +283,19 @@ final class Anthropic
     }
 
     /**
+     * Le message relu par la charte : la boutique, sa fiche si on la donne, puis le texte du post.
+     * La fiche (adresse, heures… lues à la source) est ce que la règle « Heures, adresse et dates exactes »
+     * compare : sans elle, une adresse juste est « invérifiable » (vu en ligne à Corbais le 17/12/2026).
+     */
+    public static function verdictTexte(string $texte, string $boutique = '', string $fiche = ''): string
+    {
+        $fiche = trim($fiche);
+        return 'Boutique : ' . ($boutique !== '' ? $boutique : '(non précisée)')
+            . ($fiche !== '' ? "\nFiche de la boutique (la source officielle des heures, de l'adresse et des dates du post) :\n" . $fiche : '')
+            . "\nTexte du post :\n" . ($texte !== '' ? $texte : '(aucun texte)');
+    }
+
+    /**
      * Le verdict Brand Guard : un post (texte + jusqu'à dix images) jugé
      * contre la charte, en sortie STRUCTURÉE.
      *
@@ -295,7 +308,7 @@ final class Anthropic
      * @param list<string|array{data:string,mime:string}> $images  URL http(s) ou octets
      * @return array  le verdict de l'outil (+ `modele`), ou ['erreur' => …]
      */
-    public static function verdict(string $system, string $texte, array $images, string $boutique = ''): array
+    public static function verdict(string $system, string $texte, array $images, string $boutique = '', string $fiche = ''): array
     {
         $c = self::config();
         if ($c['cle'] === '') { return ['erreur' => 'clé Anthropic absente']; }
@@ -308,8 +321,7 @@ final class Anthropic
                 $contenu[] = ['type' => 'image', 'source' => ['type' => 'url', 'url' => $img]];
             }
         }
-        $contenu[] = ['type' => 'text', 'text' => 'Boutique : ' . ($boutique !== '' ? $boutique : '(non précisée)')
-            . "\nTexte du post :\n" . ($texte !== '' ? $texte : '(aucun texte)')];
+        $contenu[] = ['type' => 'text', 'text' => self::verdictTexte($texte, $boutique, $fiche)];
         $outil = [
             'name' => 'verdict',
             'description' => "Rend le verdict de conformité d'un post à la charte.",
