@@ -482,7 +482,8 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   await attendre(() => /Partir de/.test((document.querySelector('.sva-as .sva-se.cur') || {}).textContent || ''));
   A = await assistant();
   verif(A.etapes[0].etat === 'fait' && A.etapes[0].sous === 'Hygiène renforcée · sur place · 60 min', 'étape 1 faite : « Hygiène renforcée · sur place · 60 min »', A.etapes[0]);
-  verif(A.sources.map(s => s.titre).join(' | ') === 'De rien | D’un type de visite | De checklists TF Buddy' || A.sources.map(s => s.titre).join(' | ') === 'De rien | D\'un type de visite | De checklists TF Buddy', 'trois sources : de rien, d\'un type, de checklists', A.sources.map(s => s.titre));
+  // Quatre sources depuis le 17/12/2026 : « De questions écrites » (vérifiée par ../questions/reel.js).
+  verif(A.sources.map(s => s.titre).join(' | ') === 'De rien | D’un type de visite | De checklists TF Buddy | De questions écrites', 'quatre sources : de rien, d\'un type, de checklists, de questions écrites', A.sources.map(s => s.titre));
   verif(A.boutons.join(' | ') === 'Suivant | Précédent | Annuler', 'étape 2 : Suivant, Précédent, Annuler', A.boutons);
   verif(/^0 contrôle proposé à l.étape suivante\.$/.test(A.pied), 'de rien : « 0 contrôle proposé à l\'étape suivante. »', A.pied);
   await source('un type de visite');

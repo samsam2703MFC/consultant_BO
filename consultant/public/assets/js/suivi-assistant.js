@@ -30,6 +30,38 @@ export function fusionnerSources(sources){
   return out;
 }
 
+/* Les questions écrites (17/12/2026, Sam : « une list box point par point avec mise en forme correcte, avec Claude ; sinon un assistant
+ * pour créer les listes de questions »). Le nom au propre : la même règle que le serveur (vqNomPropre, consultant/src/
+ * visites_questions_ia.php) — puce ou numéro de tête retirés, espaces resserrés, apostrophe typographique, une espace avant « ? ! : ; »
+ * qui terminent un mot, pas de point final, une majuscule en tête, 190 caractères au plus (le nom d'une tâche TF Buddy). */
+export function nomPropre(s){
+  let t = String(s || '').replace(/[\u00A0\u202F\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^(?:[•·*▪◦►✓☐□]+|[-–—>+]+(?=\s)|\(?\d{1,3}[.)°](?=\s)|\(?[a-zA-Z][.)](?=\s))\s*/, '');
+  t = t.replace(/'/g, '’').replace(/\s*([?!:;])(?=\s|$)/g, ' $1').replace(/\s*\.+$/, '').trim();
+  return t ? (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 190) : '';
+}
+/* La mise en forme sans IA, quand Claude n'est pas branché ou qu'on la choisit : une ligne, une question ; une ligne courte qui finit
+ * par « : » (« Hygiène : ») nomme le module des suivantes ; une question fermée (« ? ») se répond oui / non, une température en nombre
+ * (°C), une ligne qui parle de photo la demande. Les doublons tombent. */
+export function miseEnFormeSimple(texte){
+  const out = [], vus = {};
+  let module = 'Questions';
+  String(texte || '').split('\n').forEach(brut => {
+    const l = String(brut).trim();
+    if (!l) { return; }
+    const titre = l.match(/^(?:#+\s*)?([^:?]{1,40}?)\s*:$/);
+    if (titre && titre[1].trim().split(/\s+/).length <= 5) { module = nomPropre(titre[1]) || module; return; }
+    const nom = nomPropre(l);
+    if (!nom || vus[nom.toLowerCase()]) { return; }
+    vus[nom.toLowerCase()] = true;
+    const n = norme(nom), temp = /temperature|°\s*c\b/.test(n);
+    out.push({ nom, nomNl: '', module, reponse: temp ? 'nombre' : /\?$/.test(nom) ? 'ouinon' : 'etat', photo: /\bphotos?\b/.test(n) ? 'obligatoire' : 'aucune',
+      choix: [], unite: temp ? '°C' : '', min: null, max: null });
+  });
+  return out;
+}
+const norme = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
 /* --- lectures ----------------------------------------------------------------------------------------------------------------- */
 
 /* Une lecture rangée sous `cle` ({path, chargement, d}), ou sous `cle`[`sous`] (une lecture par checklist, à l'assistant) : `d` est
@@ -198,7 +230,7 @@ export function assistantOuvrir(app, d, code, h){
   const crees = modules.filter(m => !lignes.some(l => l.module === m));
   const ed = t && h.edite ? Object.assign({}, h.edite, { code: c }) : t;
   app.setState({ svAssistant: { etape: t ? 1 : 0, code: c, existant: !!t, type: typeDe(ed || { code: c, nom: '', duree: 90 }),
-    sources: { rien: !t, type: t ? t.code : null, checklists: null }, lignes, modules, noms: Object.assign({}, F0.noms || {}), crees, reglages: {}, cl: {}, q: '', ouvert: null,
+    sources: { rien: !t, type: t ? t.code : null, checklists: null, questions: null }, lignes, modules, noms: Object.assign({}, F0.noms || {}), crees, reglages: {}, cl: {}, q: '', ouvert: null,
     err: null, busy: false, base: t ? base : null, nomTfb: t ? t.nom : null }, svTyMod: null });
 }
 // Les lignes d'un type comme source : le type de l'assistant tel qu'à l'écran à l'ouverture, un autre type tel qu'enregistré.
@@ -222,7 +254,111 @@ function sourcesLignes(app, h, A, d){
     listes.push({ de: numeroDe(r.nom || c.nom), lignes: r.taches.filter(t => t.actif && !t.introuvable)
       .map(t => ({ k: 't' + t.tache, tache: t.tache, module: mod, nom: t.nom || '', vu: vuDe(t) })) });
   });
+  // Les questions écrites, gardées : des tâches de visite à créer (créées à la dernière étape, comme « + Tâche » › créer). Leur clé
+  // change quand la question est retouchée ici (`v`) : une ligne déjà réglée à l'étape 3 n'est pas écrasée par l'ancienne version.
+  const Q = S.questions;
+  if (Q) {
+    if (Q.busy) { refus = refus || 'Claude travaille encore sur les questions écrites…'; }
+    else if (String(Q.texte || '').trim() && !Q.lignes.length) { refus = refus || 'Les questions écrites ne sont pas encore mises en forme : « Mettre en forme avec Claude » ou « Mise en forme simple ».'; }
+    listes.push({ de: 'questions écrites', lignes: Q.lignes.filter(q => q.garde !== false).map(q => {
+      const mod = moduleDeNom(q.module, A, h);
+      if (!noms[mod]) { noms[mod] = q.module; }
+      return { k: 'q' + q.id + '_' + (q.v || 0), tache: null, module: mod, nom: q.nom, nouvelle: nouvelleDe(q) };
+    }) });
+  }
   return { lignes: fusionnerSources(listes), refus, etats, noms };
+}
+// Le code du module d'une question : celui d'un module qui porte déjà ce nom (du type, du cockpit), sinon tiré du nom.
+function moduleDeNom(nom, A, h){
+  const n = norme(nom), connus = Object.assign({}, h.nomsModules || {}, A.noms || {});
+  const deja = Object.keys(connus).find(c => norme(connus[c]) === n);
+  return deja || h.moduleCode(nom) || 'questions';
+}
+// Une question écrite en tâche de visite à créer : les champs de l'éditeur des contrôles (reglageDe), le score compté sauf texte et sans réponse.
+const nouvelleDe = q => ({ nom: q.nom, nomNl: q.nomNl || '', photo: q.photo || 'aucune', reponse: q.reponse || 'etat',
+  choix: (q.choix || []).map(c => Object.assign({}, c)), min: q.min == null ? '' : String(q.min), max: q.max == null ? '' : String(q.max), unite: q.unite || '',
+  score: q.reponse !== 'texte' && q.reponse !== 'aucune', poids: 1 });
+
+/* La source « De questions écrites » de l'étape 2 : la zone de texte (une question par ligne), « Mettre en forme avec Claude »,
+ * « Mise en forme simple » (sans IA), « Proposer des questions » (Claude, d'après le sujet), puis la liste mise en forme, ligne par
+ * ligne : garder, la question, sa réponse, sa photo, son module. État : sources.questions = {texte, sujet, lignes: [{id, v, nom, nomNl,
+ * module, reponse, photo, choix, unite, min, max, garde}], par: 'claude'|'simple'|'', busy: ''|'forme'|'proposer', etat: {txt, ko}|null,
+ * jeton}. Rien n'est écrit : POST /visites/questions-ia ne fait que proposer. */
+const Q_REPONSES = [['etat', 'OK / écart / N/A'], ['ouinon', 'Oui / non'], ['note', 'Note 1 à 5'], ['pct', '% conforme'], ['nombre', 'Nombre'],
+  ['choix', 'Choix unique'], ['multi', 'Choix multiples'], ['texte', 'Texte libre'], ['aucune', 'Sans réponse']];
+const majuscule = t => t ? String(t).charAt(0).toUpperCase() + String(t).slice(1) : '';
+const Q_PHOTOS = [['aucune', 'Sans photo'], ['facultative', 'Photo facultative'], ['obligatoire', 'Photo obligatoire']];
+export const questionsVide = () => ({ texte: '', sujet: '', lignes: [], par: '', busy: '', etat: null, jeton: 0 });
+let qId = 0;
+const avecIds = l => l.map(q => Object.assign({ garde: true }, q, { id: ++qId + '' + Date.now().toString(36), v: 0 }));
+// Après un geste qui remplit la liste : la liste à l'écran, le focus dessus (sous l'en-tête collant).
+const focusListe = () => setTimeout(() => { const e = document.getElementById('sva-q-res'); if (e) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); } }, 60);
+
+function questionsVals(app, h, A, T, majA){
+  const Q = A.sources.questions;
+  const majQ = fn => majA(a => a.sources.questions ? Object.assign({}, a, { sources: Object.assign({}, a.sources, { questions: Object.assign({}, a.sources.questions, fn(a.sources.questions)) }) }) : a);
+  const majL = (id, patch) => majQ(q => ({ lignes: q.lignes.map(x => x.id === id ? Object.assign({}, x, patch, 'garde' in patch ? {} : { v: (x.v || 0) + 1 }) : x) }));
+  const simple = () => {
+    const l = miseEnFormeSimple(Q.texte);
+    if (!l.length) { majQ(() => ({ etat: { txt: 'Écrivez au moins une question, une par ligne.', ko: true } })); return; }
+    majQ(() => ({ lignes: avecIds(l), par: 'simple', etat: null })); focusListe();
+  };
+  const modulesType = () => A.modules.map(m => A.noms[m] || (h.nomsModules || {})[m] || m);
+  // Un appel à Claude. Sa réponse ne s'applique que si la source est toujours là et qu'aucun autre appel n'est parti depuis (`jeton`).
+  const claude = mode => {
+    const cur = (app.state.svAssistant || {}).sources || {}, q0 = cur.questions;
+    if (!q0 || q0.busy) { return; }
+    const texte = mode === 'proposer' ? q0.lignes.filter(x => x.garde !== false).map(x => x.nom).concat(q0.lignes.length ? [] : [q0.texte]).join('\n').trim() : q0.texte.trim();
+    if (mode === 'forme' && !texte) { majQ(() => ({ etat: { txt: 'Écrivez au moins une question, une par ligne.', ko: true } })); return; }
+    const jeton = (q0.jeton || 0) + 1;
+    majQ(() => ({ busy: mode, jeton, etat: { txt: mode === 'forme' ? 'Claude met les questions en forme…' : 'Claude propose des questions…', ko: false } }));
+    const corps = { mode, texte, sujet: q0.sujet.trim(), typeNom: T.nom.trim(), modules: modulesType() };
+    const fin = r => {
+      const a = app.state.svAssistant, q = a && a.sources.questions;
+      if (!q || q.jeton !== jeton) { return; }
+      if (r && r.ok !== false && Array.isArray(r.questions)) {
+        const neuves = avecIds(r.questions);
+        if (mode === 'forme') { majQ(() => ({ busy: '', lignes: neuves, par: 'claude', etat: r.remarque ? { txt: r.remarque, ko: false } : null })); }
+        else {
+          // Proposées : ajoutées à la liste (sans doublon) et au texte, pour qu'une nouvelle mise en forme les garde.
+          const vus = {}; q.lignes.forEach(x => { vus[x.nom.toLowerCase()] = true; });
+          const plus = neuves.filter(x => !vus[x.nom.toLowerCase()]);
+          majQ(q2 => ({ busy: '', lignes: q2.lignes.concat(plus), par: q2.par || 'claude', texte: [q2.texte.trim()].concat(plus.map(x => '- ' + x.nom)).filter(Boolean).join('\n'),
+            etat: { txt: h.pl(plus.length, 'question') + ' proposée' + (plus.length > 1 ? 's' : '') + ' par Claude, ajoutée' + (plus.length > 1 ? 's' : '') + ' à la liste : décochez celles à laisser.', ko: false } }));
+        }
+        focusListe();
+        return;
+      }
+      // Sans clé Anthropic au serveur : la mise en forme se fait quand même, sans IA ; proposer ne se peut pas.
+      if (r && r.sansCle && mode === 'forme') {
+        majQ(q2 => ({ busy: '', lignes: avecIds(miseEnFormeSimple(q2.texte)), par: 'simple',
+          etat: { txt: 'Claude n’est pas branché (aucune clé Anthropic au serveur) : mise en forme simple, sans IA. Vérifiez réponses et modules.', ko: false } }));
+        focusListe();
+        return;
+      }
+      majQ(() => ({ busy: '', etat: { txt: ((r && r.error) || 'Claude ne répond pas.') + (mode === 'forme' ? ' « Mise en forme simple » met en forme sans IA.' : ''), ko: true } }));
+    };
+    (h.envoyer ? h.envoyer('/visites/questions-ia', corps) : Promise.resolve({ ok: false, error: 'Envoi impossible.' })).then(fin, () => fin(null));
+  };
+  const gardees = Q.lignes.filter(x => x.garde !== false).length;
+  return {
+    texte: Q.texte, sujet: Q.sujet, busy: Q.busy,
+    setTexte: e => { const v = e.target.value; majQ(() => ({ texte: v })); },
+    setSujet: e => { const v = e.target.value; majQ(() => ({ sujet: v })); },
+    sujetAide: T.nom.trim() ? 'Sans sujet : « ' + T.nom.trim() + ' »' : 'ex. chambre froide, ouverture du matin, vitrine',
+    forme: () => claude('forme'), simple, proposer: () => claude('proposer'),
+    etat: Q.etat,
+    titre: Q.lignes.length ? h.pl(gardees, 'question') + ' gardée' + (gardees > 1 ? 's' : '') + ' sur ' + Q.lignes.length + ' · '
+      + (Q.par === 'claude' ? 'mises en forme par Claude' : 'mise en forme simple, sans IA') + ' · rien n’est écrit avant la dernière étape' : '',
+    lignes: Q.lignes.map(x => ({ id: x.id, nom: x.nom, nomNl: x.nomNl || '', module: x.module, garde: x.garde !== false,
+      reponses: Q_REPONSES.map(([v, nom]) => ({ v, nom: v === x.reponse && (v === 'nombre' || v === 'choix' || v === 'multi') ? majuscule(h.reponseLib({ type: v, unite: x.unite, min: x.min, max: x.max, choix: x.choix })) || nom : nom, on: v === x.reponse })),
+      photos: Q_PHOTOS.map(([v, nom]) => ({ v, nom, on: v === (x.photo || 'aucune') })),
+      basculer: () => majL(x.id, { garde: x.garde === false }),
+      setNom: e => { const v = nomPropre(e.target.value); if (!v) { e.target.value = x.nom; return; } majL(x.id, { nom: v }); },
+      setModule: e => { const v = nomPropre(e.target.value) || 'Questions'; majL(x.id, { module: v }); },
+      setReponse: e => majL(x.id, { reponse: e.target.value }),
+      setPhoto: e => majL(x.id, { photo: e.target.value }) }))
+  };
 }
 
 export function assistantVals(app, d, h){
@@ -239,7 +375,8 @@ export function assistantVals(app, d, h){
   const gardees = A.lignes.filter(l => l.garde !== false);
   const modsGardes = A.modules.filter(m => gardees.some(l => l.module === m));
   const resumeSources = [S.rien ? 'de rien' : '', S.type ? ((d.types || []).find(t => t.code === S.type) || { nom: S.type }).nom : '',
-    S.checklists && S.checklists.length ? h.pl(S.checklists.length, 'checklist') + ' TF Buddy' : ''].filter(Boolean).join(', ') || 'de rien';
+    S.checklists && S.checklists.length ? h.pl(S.checklists.length, 'checklist') + ' TF Buddy' : '',
+    S.questions && S.questions.lignes.length ? h.pl(S.questions.lignes.filter(q => q.garde !== false).length, 'question') + ' écrite' + (S.questions.lignes.filter(q => q.garde !== false).length > 1 ? 's' : '') : ''].filter(Boolean).join(', ') || 'de rien';
   const sous = [T.nom + ' · ' + (h.MODE_LIB[T.mode] || T.mode) + ' · ' + T.duree + ' min', resumeSources, h.pl(gardees.length, 'contrôle') + ' · ' + h.pl(modsGardes.length, 'module'), ''];
   const etapes = AS_ETAPES.map((nom, i) => ({ n: i + 1, nom, phase: 'as', etat: i < A.etape ? 'fait' : i === A.etape ? 'cur' : '', sous: i < A.etape ? sous[i] : '' }));
   const precedent = A.etape > 0 ? () => majA(a => Object.assign({}, a, { etape: a.etape - 1, ouvert: null })) : null;
@@ -282,7 +419,7 @@ export function assistantVals(app, d, h){
     };
     const ligneCl = (c, coche) => ({ nom: c.nom, taches: h.pl(c.taches || 0, 'tâche'), quand: quandLib(c.quand), coche, basculer: basculerCl(c) });
     out.corps = {
-      rien: { on: !!S.rien, basculer: () => majS(S.rien ? { rien: false } : { rien: true, type: null, checklists: null }) },
+      rien: { on: !!S.rien, basculer: () => majS(S.rien ? { rien: false } : { rien: true, type: null, checklists: null, questions: null }) },
       type: { on: S.type != null, basculer: () => majS(S.type != null ? { type: null } : { type: defautType, rien: false }),
         options: types.map(t => { const nb = lignesSource(A, t).length; return { v: t.code, on: t.code === S.type,
           nom: t.nom + ' · ' + (nb ? h.pl(nb, 'contrôle') : 'pas encore dans TF Buddy') }; }),
@@ -294,6 +431,13 @@ export function assistantVals(app, d, h){
         lignes: cls.map(id => ligneCl(Object.assign({ checklist: id }, A.cl[id] || { nom: 'Checklist n° ' + id }), true))
           .concat(R.checklists.filter(c => !cls.includes(c.checklist)).map(c => ligneCl(c, false))),
         etats: cls.filter(id => F.etats[id]).map(id => F.etats[id]) },
+      // De questions écrites (17/12/2026) : décochée, son texte et sa liste restent dans `qMemo`, repris si on la recoche. Cochée, le
+      // focus va à la zone de texte.
+      questions: Object.assign({ on: !!S.questions, basculer: () => {
+        if (S.questions) { majA(a => Object.assign({}, a, { qMemo: a.sources.questions, sources: Object.assign({}, a.sources, { questions: null }) })); return; }
+        majA(a => Object.assign({}, a, { sources: Object.assign({}, a.sources, { rien: false, questions: Object.assign({}, a.qMemo || questionsVide(), { busy: '', etat: null }) }) }));
+        setTimeout(() => { const e = document.getElementById('sva-q-tx'); if (e) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); e.focus({ preventScroll: true }); } }, 60);
+      } }, S.questions ? questionsVals(app, h, A, T, majA) : {}),
       pied: h.pl(n, 'contrôle') + ' proposé' + (n > 1 ? 's' : '') + ' à l’étape suivante.' };
     out.suivant = { refus: F.refus, fn: () => {
       if (F.refus) { refuser(F.refus); return; }
