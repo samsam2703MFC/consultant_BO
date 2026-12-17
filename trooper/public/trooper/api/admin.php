@@ -3,7 +3,7 @@
 // fonctions… complet et super paramétrable, avec les humeurs, les danses ») : /trooper/admin/. Le PDG seulement, et
 // toujours avec une vraie connexion (l'ERP, compte du siège, ou le mot de passe du siège du cockpit) : il contient les
 // noms et les téléphones des personnes.
-// GET : tout ; GET ?direct=1 : « En direct » seulement (src/direct.php) ; GET ?conso=1&periode=… : la consommation des agents (src/consommation.php). POST {op, …} : ouverture, pdg, profils, personne, budget, poste, humeurs, danse, parametre.
+// GET : tout ; GET ?direct=1 : « En direct » seulement (src/direct.php) ; GET ?conso=1&periode=… : la consommation des agents (src/consommation.php). POST {op, …} : ouverture, pdg, profils, personne, budget, poste, humeurs, danse, parametre ; usage_ecran et usage_rail (les compteurs du rail, relayés au cockpit, réponse {ok: true}).
 define('TR_PDG_SEUL', 1);
 define('TR_AUTH_REELLE', 1);
 require __DIR__ . '/_amorce.php';
@@ -22,12 +22,40 @@ function tr_bo_magasins(): array {
     return $l;
 }
 
+/**
+ * Les ouvertures du back office, relayées au cockpit (17/12/2026, rail unifié des portails : le back office est le
+ * portail « Agents IA », docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md, « Les compteurs ») : POST
+ * /ecrans/vue ou /ecrans/rail par le domaine « usage » de tr_cockpit_api (cookie du siège), avec le nom de la session de
+ * Troop (`qui`). La mesure ne se voit jamais : un relais en panne est journalisé (l'op et le code, rien de la personne)
+ * et la page reçoit {ok: true} quand même.
+ */
+function tr_bo_usage_relayer(string $op, string $chemin, array $corps): never {
+    try {
+        [$code] = tr_cockpit_api('POST', $chemin, [], $corps, 'usage', 5);
+        if ($code < 200 || $code >= 300) error_log("trooper usage : $op, le cockpit répond HTTP $code");
+    } catch (Throwable $e) { error_log("trooper usage : $op, cockpit injoignable (" . get_class($e) . ')'); }
+    tr_json(['ok' => true]);
+}
+
 tr_api(function () {
     $in = tr_entree();
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $op = (string) ($in['op'] ?? '');
         try {
             switch ($op) {
+                // Les compteurs du rail (17/12/2026) : l'écran ouvert (`section`, comme l'adresse : « budget »,
+                // « poste:<id> ») devient la clé agents-<section> (« : » → « - ») ; la liste des entrées du rail part
+                // telle quelle (le cockpit la nettoie et la fusionne). Réponse courte, sans le reste du back office.
+                case 'usage_ecran': {
+                    $cle = 'agents-' . str_replace(':', '-', (string) ($in['section'] ?? ''));
+                    if (!preg_match('/^agents-[A-Za-z0-9_-]{1,33}$/', $cle)) throw new InvalidArgumentException('section illisible');
+                    tr_bo_usage_relayer($op, '/ecrans/vue', ['ecran' => $cle, 'qui' => mb_substr((string) (tr_moi()['nom'] ?? ''), 0, 80)]);
+                }
+                case 'usage_rail': {
+                    $e = $in['entrees'] ?? null;
+                    if (!is_array($e) || !array_is_list($e) || count($e) > 200) throw new InvalidArgumentException('entrées : une liste');
+                    tr_bo_usage_relayer($op, '/ecrans/rail', ['portail' => 'agents', 'entrees' => $e]);
+                }
                 case 'ouverture': tr_reglage_ecrire('acces.ouvert', !empty($in['ouvert']) ? '1' : '0'); break;
                 case 'pdg': {
                     $t = array_values(array_unique(array_filter(array_map('tr_telephone_normal', is_array($in['telephones'] ?? null) ? $in['telephones'] : explode(',', (string) ($in['telephones'] ?? ''))))));

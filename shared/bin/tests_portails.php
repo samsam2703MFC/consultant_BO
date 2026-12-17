@@ -75,7 +75,10 @@ $cj = $page('commercial/public/commercial/commercial.js');
 verifier('Commercial : le rail pose le sélecteur', str_contains($cj, "portail: 'commercial'") && str_contains($cj, 'Rail.html(')
     && str_contains($co, 'src="assets/js/rail.js"'), true);
 $tr = $page('trooper/public/trooper/admin/index.html');
-verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'data-portails="agents"') && str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"'), true);
+// Depuis le rail commun (17/12/2026) : rail.js pose le sélecteur du portail de sa définition (portail: 'agents', admin.js).
+$tj = $page('trooper/public/trooper/admin/admin.js');
+verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"')
+    && str_contains($tr, 'src="rail.js"') && str_contains($tr, 'href="rail.css"') && str_contains($tj, "portail: 'agents'") && str_contains($tj, 'Rail.html('), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHEC\n - " . implode("\n - ", $echecs) . "\n"); exit(1); }
 echo "OK — sélecteur des portails\n";
