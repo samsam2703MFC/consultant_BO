@@ -20,12 +20,17 @@ declare(strict_types=1);
  *     seule), en JSON entre « ==JSON== » et « ==FIN== ».
  *   {"mode": "brut", "chemins": ["/campaigns/26/draft", …]} — des lectures (GET seulement, chemins du module), la
  *     réponse de chacune entre « ==BRUT <chemin>== » et « ==FIN== » (pour les maquettes).
+ *   {"mode": "relier", "id": 26, "essai": false} — relie à la campagne les promotions de TF Buddy que propose l'étape
+ *     Offre (17/12/2026, Sam : « Relie les promotions à la campagne galette ») : la règle de l'écran
+ *     (OfferErpPromotions.tsx) — actives, sur un produit de l'offre (sku_ref « erp-N »), pas finies avant la campagne ni
+ *     commencées après —, ajoutées à celles déjà reliées. PATCH /campaigns/{id} {erp_promotions} seul, puis relu.
+ *     `essai` : dit ce qui serait relié, n'écrit rien.
  * Rien d'autre n'est écrit. Sortie 0 : fait ; 1 : refusé ou relu différent ; 2 : rien n'a pu être lu.
  */
 
 $dir = rtrim((string) ($argv[1] ?? '/var/www/consulant_bo'), '/');
 $ordre = json_decode((string) base64_decode((string) ($argv[2] ?? ''), true), true);
-if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer', 'promotions', 'brut'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
+if (!is_array($ordre) || !in_array($ordre['mode'] ?? '', ['lire', 'ecrire', 'creer', 'promotions', 'brut', 'relier'], true)) { echo "ARRÊT : ordre illisible.\n"; exit(2); }
 
 $index = "$dir/shared/public/api/index.php";
 if (!is_file($index)) { echo "ARRÊT : $index introuvable.\n"; exit(2); }
@@ -74,6 +79,85 @@ if ($ordre['mode'] === 'brut') {
         echo "==BRUT $chemin {$r['code']}==\n" . json_encode($r['brut'] ?? null, JSON_UNESCAPED_UNICODE) . "\n==FIN==\n";
     }
     exit(0);
+}
+
+// Un appel direct au Marketing (même adresse, même jeton que marketingAppel), au délai de 110 s : la lecture des
+// promotions et leur résolution au lien demandent plus que les 15 s de marketingAppel.
+$direct = static function (string $methode, string $chemin, ?array $corps = null): array {
+    $base = (string) (setting('marketingApi') ?: '/marketing/api/v1/marketing');
+    $url = preg_match('#^https?://#', $base) ? $base : 'http://127.0.0.1' . $base;
+    $jeton = trim((string) @file_get_contents((string) (setting('marketingServiceTokenFile') ?: '/var/www/private/marketing/service-token')));
+    $ch = curl_init($url . $chemin);
+    $h = ['Accept: application/json', 'X-Marketing-Service: ' . $jeton];
+    $o = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 110, CURLOPT_CUSTOMREQUEST => $methode];
+    if ($corps !== null) { $h[] = 'Content-Type: application/json'; $o[CURLOPT_POSTFIELDS] = json_encode($corps, JSON_UNESCAPED_UNICODE); }
+    curl_setopt_array($ch, $o + [CURLOPT_HTTPHEADER => $h]);
+    $brut = curl_exec($ch);
+    $j = json_decode((string) $brut, true);
+    return ['code' => (int) curl_getinfo($ch, CURLINFO_HTTP_CODE), 'erreur' => curl_error($ch) ?: null, 'brut' => $j, 'texte' => is_string($brut) ? $brut : ''];
+};
+
+if ($ordre['mode'] === 'relier') {
+    $id = (int) ($ordre['id'] ?? 0);
+    $essai = !empty($ordre['essai']);
+    if ($id <= 0) { echo "ARRÊT : id manquant.\n"; exit(2); }
+    echo "== Avant ==\n";
+    $c = $fiche($id);
+    if ($c === null) { exit(2); }
+    $deja = array_values(array_filter((array) ($c['erp_promotions'] ?? []), 'is_array'));
+    echo '    déjà reliées : ' . ($deja === [] ? 'aucune' : implode(', ', array_map(static fn ($p) => $p['family'] . '-' . $p['erpId'] . ' « ' . $p['name'] . ' »', $deja))) . "\n";
+    $items = array_map(static fn ($i) => (int) ($i['offer_item_id'] ?? 0), (array) ($c['offer']['items'] ?? []));
+    $cat = marketingAppel('GET', '/offer-items');
+    if ($cat['code'] !== 200 || !is_array($cat['corps'])) { echo "ARRÊT : catalogue HTTP {$cat['code']}\n"; exit(2); }
+    $erpOffre = [];
+    foreach ($cat['corps'] as $x) {
+        if (is_array($x) && in_array((int) ($x['id'] ?? 0), $items, true) && preg_match('/^erp-(\d+)$/', (string) ($x['sku_ref'] ?? ''), $mm)) {
+            $erpOffre[(int) $mm[1]] = (string) ($x['name'] ?? '');
+        }
+    }
+    echo '    produits ERP de l\'offre : ' . ($erpOffre === [] ? 'aucun' : implode(', ', array_map(static fn ($k, $v) => "$v ($k)", array_keys($erpOffre), $erpOffre))) . "\n";
+    $t0 = microtime(true);
+    $pr = $direct('GET', '/erp-promotions?perPage=100');
+    echo sprintf("== Promotions de TF Buddy : HTTP %d, %.1f s, %s lues ==\n", $pr['code'], microtime(true) - $t0, $pr['brut']['meta']['pagination']['total'] ?? '?');
+    if ($pr['code'] !== 200 || !is_array($pr['brut']['data'] ?? null)) { echo "ARRÊT : promotions illisibles " . ($pr['erreur'] ?? '') . "\n"; exit(2); }
+    $toutes = $pr['brut']['data'];
+    if (($pr['brut']['meta']['pagination']['total'] ?? 0) > count($toutes)) {
+        for ($page = 2; $page <= 20 && count($toutes) < (int) $pr['brut']['meta']['pagination']['total']; $page++) {
+            $suite = $direct('GET', '/erp-promotions?perPage=100&page=' . $page);
+            if ($suite['code'] !== 200 || !is_array($suite['brut']['data'] ?? null)) { echo "ARRÊT : page $page illisible\n"; exit(2); }
+            $toutes = array_merge($toutes, $suite['brut']['data']);
+        }
+    }
+    $debut = (string) ($c['starts_on'] ?? ''); $fin = (string) ($c['ends_on'] ?? '');
+    $cle = static fn ($p) => $p['family'] . '-' . $p['erpId'];
+    $liens = array_map(static fn ($p) => ['family' => (string) $p['family'], 'erpId' => (int) $p['erpId'], 'name' => (string) $p['name']], $deja);
+    $connues = array_flip(array_map($cle, $liens));
+    foreach ($toutes as $p) {
+        if (!is_array($p) || ($p['status'] ?? '') !== 'ACTIVE') { continue; }
+        $sur = array_values(array_filter((array) ($p['products'] ?? []), static fn ($x) => isset($erpOffre[(int) ($x['erpProductId'] ?? 0)])));
+        if ($sur === []) { continue; }
+        $raison = null;
+        if ($debut !== '' && ($p['validTo'] ?? null) && $p['validTo'] < $debut) { $raison = 'finit le ' . $p['validTo'] . ', avant la campagne'; }
+        if ($fin !== '' && ($p['validFrom'] ?? null) && $p['validFrom'] > $fin) { $raison = 'commence le ' . $p['validFrom'] . ', après la campagne'; }
+        $ou = ($p['shopScope'] ?? '') === 'all' || ($p['family'] ?? '') === 'voucher' ? 'tout le réseau' : implode(', ', array_map(static fn ($s) => (string) ($s['name'] ?? $s['erpShopId'] ?? ''), (array) ($p['shops'] ?? [])));
+        echo '  ' . $cle($p) . ' « ' . $p['name'] . ' » · ' . ($p['validFrom'] ?? '—') . ' → ' . ($p['validTo'] ?? '—') . " · $ou · "
+            . ($raison !== null ? "ÉCARTÉE ($raison)" : (isset($connues[$cle($p)]) ? 'déjà reliée' : 'À RELIER')) . "\n";
+        if ($raison === null && !isset($connues[$cle($p)])) {
+            $liens[] = ['family' => (string) $p['family'], 'erpId' => (int) $p['erpId'], 'name' => (string) $p['name']];
+            $connues[$cle($p)] = true;
+        }
+    }
+    if (count($liens) === count($deja)) { echo "Rien de nouveau à relier.\n"; exit(0); }
+    if ($essai) { echo "ESSAI : rien n'est écrit.\n"; exit(0); }
+    $w = $direct('PATCH', '/campaigns/' . $id, ['erp_promotions' => $liens]);
+    echo "== PATCH /campaigns/$id : HTTP {$w['code']} " . ($w['erreur'] ?? '') . ' ' . $court($w['texte'], 300) . " ==\n";
+    echo "== Après ==\n";
+    $apres = $fiche($id);
+    $relues = array_values(array_filter((array) ($apres['erp_promotions'] ?? []), 'is_array'));
+    foreach ($relues as $p) { echo '    reliée : ' . $p['family'] . '-' . $p['erpId'] . ' « ' . $p['name'] . ' » — ' . ($p['summary'] ?? '(sans résumé)') . "\n"; }
+    $ok = array_map($cle, $relues) === array_map($cle, $liens);
+    echo $ok ? "FAIT : relu comme demandé.\n" : "ÉCART : relu différent de la demande.\n";
+    exit($ok ? 0 : 1);
 }
 
 if ($ordre['mode'] === 'promotions') {
