@@ -643,20 +643,10 @@
     label, ico, href: '#/' + ecran + (o && o.sous ? '/' + o.sous : ''), ecran }, o || {});
   const pageDe = (href, label, ico) => ({ label, ico, href, ext: true });
 
-  // Les icônes d'Ouvertures (celles de la maquette), par entrée : la vue du suivi, sinon la clé de l'écran de Formation.
-  const ICO_OUV = { dossiers: 'dossier', taches: 'horloge', agenda: 'cal', formation: 'cap', rfformations: 'livre',
-    rfformations_pre: 'form', rfcompetences: 'coche', rfform: 'livre', examens: 'controle', rfexamens: 'question',
-    formateurs: 'crm', renouvellements: 'boucle', equipes: 'groupe', reglages: 'reglages' };
-  /** Le rail d'Ouvertures, depuis son menu (ouvertures.js) : un écran d'ici, ou une vue de la page du suivi, à côté
-   *  (« ../#vue », même portail : même onglet, id = la vue, celle que la page du suivi compte). */
+  /** Le rail d'Ouvertures, depuis son menu (ouvertures.js, rail() : icônes, clés, écrans allumés) : un écran d'ici, ou
+   *  une vue de la page du suivi, à côté (« ../#vue », même portail : même onglet). La page du suivi déclare le même. */
   function railOuvertures() {
-    return OUV.MENU.map(g => ({ titre: g.titre, items: g.entrees.map(e => {
-      if (!e.fo) { return { id: e.sf, label: e.libelle, ico: ICO_OUV[e.sf] || 'dossier', href: '../#' + e.sf }; }
-      const it = ecranDe(e.fo, e.libelle, '', e.sous ? { sous: e.sous } : null);
-      it.ico = ICO_OUV[it.id] || 'livre';
-      if (e.allume && e.allume.length) { it.ecrans = e.allume.slice(); }
-      return it;
-    }) }));
+    return OUV.rail({ sf: '../#', fo: '#/' });
   }
 
   const RAIL = MODE === 'ouvertures' ? railOuvertures() : [

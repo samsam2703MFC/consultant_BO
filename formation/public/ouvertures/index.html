@@ -15,18 +15,23 @@
   <link rel="stylesheet" href="../suivi-franchise/ds.css">
   <link rel="stylesheet" href="../suivi-franchise/sf.css">
   <link rel="stylesheet" href="assets/css/portails.css">
+  <!-- Le rail commun des portails (17/12/2026), la copie de Formation (servie à /ouvertures/formation/), après les
+       feuilles de la page. -->
+  <link rel="stylesheet" href="formation/rail.css">
 </head>
 <body>
   <div class="workspace">
-    <aside class="sidebar" id="rail"></aside>
+    <!-- Le rail commun (rail.js, rendu par sf.js) et le voile de son tiroir. -->
+    <div class="sf-rail" id="rail"></div>
     <div class="workspace__main">
-      <header class="topbar"><div><p class="topbar__kicker" id="kicker"></p><h1 id="titre">Ouvertures</h1></div><div class="topbar__actions" id="actions"></div></header>
+      <header class="topbar"><div class="topbar__title"><div><p class="topbar__kicker" id="kicker"></p><h1 id="titre">Ouvertures</h1></div></div><div class="topbar__actions" id="actions"></div></header>
       <div class="app__body"><div id="page"><div class="vide">Chargement…</div></div></div>
     </div>
   </div>
   <!-- Le sélecteur des portails, puis le menu d'Ouvertures, défini une fois (formation/ouvertures.js) et lu aussi par
        l'application de Formation servie à /ouvertures/formation/. -->
   <script src="assets/js/portails.js" data-api="api/cockpit"></script>
+  <script src="formation/rail.js"></script>
   <script src="formation/ouvertures.js"></script>
   <!-- La page (16/12/2026, Sam : « un portail à part pour ne pas mélanger la formation pré-ouverture et la formation SOP,
        manuel opératoire ») : le Suivi franchisé et la Formation des candidats réunis, avec les écrans pré-ouverture de
@@ -34,17 +39,12 @@
        même noyau. Qui signe : le compte de la connexion commune, sinon l'identité gardée du CRM (cookie sf_qui). -->
   <script>
     window.SF_PAGE = {
-      cle: 'ouvertures', portail: 'ouvertures', kicker: 'Portail des ouvertures', titre: 'Ouvertures',
+      cle: 'ouvertures', portail: 'ouvertures', titre: 'Ouvertures',
       designation: 'le suivi des ouvertures', defaut: 'dossiers',
-      groupes: window.FormationOuvertures.MENU.map(function (g) {
-        return { titre: g.titre, ecrans: g.entrees.map(function (e) {
-          return e.sf ? { vue: e.sf, libelle: e.libelle }
-            : { libelle: e.libelle, href: 'formation/#/' + e.fo + (e.sous ? '/' + e.sous : ''), ico: e.ico };
-        }) };
-      }),
-      liens: [
-        { libelle: 'CRM — recrutement ↗', cfg: 'crmUrl', externe: true, ico: 'mallette', absent: 'L’adresse du CRM n’est pas encore connue du cockpit.' },
-      ],
+      // Le rail commun (17/12/2026) : les vues d'ici (#vue) et les écrans de l'application de Formation (formation/#/…),
+      // le même rail que celui de cette application (FormationOuvertures.rail). Le CRM n'y est plus : la liste des
+      // portails y mène.
+      groupes: window.FormationOuvertures.rail({ sf: '#', fo: 'formation/#/' }),
       compteurs: ['dossiers', 'taches', 'examens', 'renouvellements'],
     };
   </script>

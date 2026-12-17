@@ -7,15 +7,15 @@
  * Deux pages partagent ce noyau et les fichiers d'écran (12/12/2026) : le Suivi franchisé (/suivi-franchise/) et la
  * Formation des candidats (/formation-candidats/, qui les charge en ../suivi-franchise/…). Le 16/12/2026, elles se
  * réunissent dans le portail Ouvertures (/ouvertures/, menu commun : formation/public/formation/ouvertures.js) ; les
- * deux anciennes adresses y renvoient, et toutes les vues vivent sur cette page. Une entrée d'un groupe est une vue
- * (« dossiers »), une vue avec son libellé ({vue, libelle}) ou un lien ({libelle, href, ico} : un écran de
- * l'application de Formation, /ouvertures/formation/#/…). Chaque page déclare AVANT ce
- * fichier window.SF_PAGE = {cle (le dossier de la page), kicker (le rail), titre (le document), designation (« le Suivi
- * franchisé » : l'écran d'identité, « Ouvrez … depuis le CRM. »), defaut (la vue d'arrivée),
- * groupes: [{titre, ecrans: [vue…]}] (un groupe sans titre = le pied du rail), liens: [{libelle, href | cfg (une adresse
- * de GET /config), externe, ico, absent}] (au pied du rail), compteurs: [vue…]} ; le noyau en tire son rail, son titre,
- * ses compteurs et ses écrans : les vues de ses groupes et celles qui s'y rattachent (ECRANS : dossier et application
- * relèvent de « dossiers »). Une vue enregistrée par un fichier mais absente de la page n'est pas atteignable (vue
+ * deux anciennes adresses y renvoient, et toutes les vues vivent sur cette page. Le rail est le rail commun des portails
+ * (17/12/2026, rail.js chargé avant ce fichier : Rail.html, le tiroir sous 1024 px, le comptage). Chaque page déclare
+ * AVANT ce fichier window.SF_PAGE = {cle (le dossier de la page), portail (le portail du rail commun et des écrans
+ * comptés), titre (le document), designation (« le Suivi franchisé » : l'écran d'identité, « Ouvrez … depuis le CRM. »),
+ * defaut (la vue d'arrivée), groupes (les groupes de Rail.html : [{titre, items: [{id, label, ico, href, ecrans?, vue?}]}],
+ * FormationOuvertures.rail ; une entrée avec `vue` est une vue d'ici, les autres des liens vers l'application de
+ * Formation, /ouvertures/formation/#/…), compteurs: [vue…]} ; le noyau en tire son rail, son titre, ses compteurs et ses
+ * écrans : les vues de ses groupes et celles qui s'y rattachent (ECRANS : dossier et application relèvent de
+ * « dossiers »). Une vue enregistrée par un fichier mais absente de la page n'est pas atteignable (vue
  * inconnue ⇒ l'écran par défaut de la page ; une vue connue de l'AUTRE page ⇒ on y va, location.replace). SF.lien(vue, params) = l'adresse d'un écran, sur cette page (#vue?…) ou sur
  * l'autre (../<page>/#vue?…) : ECRANS dit où vit chaque vue ; un écran n'écrit jamais ce chemin à la main. Même API, même
  * identité (cookie sf_qui, chemin /), mêmes écrans d'état. L'écran affiché est noté sur <body data-vue> (les captures).
@@ -49,9 +49,13 @@
   // Le dossier des fichiers partagés (ce noyau, img/, fonts/…) : ../suivi-franchise/ vu de la Formation des candidats.
   const ICI = new URL('.', (document.currentScript && document.currentScript.src) || location.href).href;
   // La page (SF_PAGE, déclarée par index.html avant ce fichier).
-  const PAGE = Object.assign({ cle: '', kicker: 'Suivi franchisé', titre: 'Suivi franchisé', designation: 'le Suivi franchisé', defaut: 'dossiers',
-    groupes: [], liens: [], compteurs: [] },
+  const PAGE = Object.assign({ cle: '', portail: 'ouvertures', titre: 'Suivi franchisé', designation: 'le Suivi franchisé', defaut: 'dossiers',
+    groupes: [], compteurs: [] },
     window.SF_PAGE || {});
+  // L'API du cockpit, celle de la garde (assets/js/garde.js, data-api) : le comptage des écrans (« Usage des portails »,
+  // POST /ecrans/vue) et la déclaration du rail y vont, jamais à l'API du suivi.
+  const GARDE = document.querySelector('script[src$="garde.js"][data-api]');
+  const API_COCKPIT = (GARDE && GARDE.getAttribute('data-api')) || 'api/cockpit';
 
   /* --- utilitaires --------------------------------------------------------------------------------------------- */
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -282,9 +286,9 @@
     equipes: ['Après l’ouverture', 'Équipes des magasins', 'equipes', SUIVI],
     reglages: ['Suivi franchisé', 'Réglages', 'reglages', SUIVI],
   };
-  // Une entrée de groupe : « vue », {vue, libelle} ou {libelle, href, ico} (un lien, jamais une vue d'ici).
-  const vueDe = x => typeof x === 'string' ? x : x && x.vue;
-  const RAIL_VUES = PAGE.groupes.reduce((t, g) => t.concat(g.ecrans || []), []).map(vueDe).filter(v => ECRANS[v]);
+  // Une entrée du rail : une vue d'ici ({vue, …}) ou un lien vers l'application de Formation (sans `vue`).
+  const ENTREES = PAGE.groupes.reduce((t, g) => t.concat(g.items || []), []);
+  const RAIL_VUES = ENTREES.map(x => x && x.vue).filter(v => ECRANS[v]);
   const ICI_VUES = new Set(Object.keys(ECRANS).filter(v => RAIL_VUES.includes(ECRANS[v][2])));
   const DEFAUT = ICI_VUES.has(PAGE.defaut) ? PAGE.defaut : RAIL_VUES[0] || 'dossiers';
   /** L'adresse d'un écran : « #vue?cle=val » sur cette page, « ../<page>/#vue?cle=val » sur l'autre. `params` : un objet
@@ -315,7 +319,7 @@
   }
   // Un écran qui a des changements non enregistrés le dit (SF.retenir) : quitter l'écran (rail, lien, retour du
   // navigateur) demande alors confirmation ; l'adresse reste sur l'écran tant que la réponse n'est pas « Quitter ». Quitter
-  // la PAGE (un lien vers l'autre page, « Retour au cockpit », recharger, fermer) : la question du navigateur (beforeunload).
+  // la PAGE (un lien vers l'application de Formation ou un autre portail, recharger, fermer) : la question du navigateur (beforeunload).
   let RETENIR = null;   // () => bool : vrai quand il reste des changements
   let HASH = null;      // l'adresse de l'écran affiché
   function retenir(f) { RETENIR = typeof f === 'function' ? f : null; }
@@ -342,6 +346,7 @@
     document.body.dataset.vue = VUE;
     while (PILE.length) PILE[PILE.length - 1].fermer();   // une fenêtre ne survit pas à son écran (ni à ses gestionnaires)
     rail();
+    compter();
     SF.ACT = {};
     const corps = document.querySelector('.app__body');
     if (corps) { corps.scrollTop = 0; corps.classList.toggle('app__body--wide', !!LARGES[VUE]); }
@@ -358,65 +363,44 @@
   }
 
   /* --- le rail ------------------------------------------------------------------------------------------------- */
-  const ICO = {
-    retour: '<path d="M10 4 4 8l6 4M4 8h9"/>',
-    dossier: '<path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z"/>',
-    horloge: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/>',
-    agenda: '<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
-    toque: '<path d="M1.5 6 8 3l6.5 3L8 9z"/><path d="M4.5 7.5V11c1 1 2.2 1.5 3.5 1.5s2.5-.5 3.5-1.5V7.5"/>',
-    personne: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/>',
-    examen: '<path d="M4 2.5h6l2.5 2.5v8.5h-8.5z"/><path d="m6 9 1.5 1.5 3-3"/>',
-    boucle: '<path d="M12.5 6A4.5 4.5 0 0 0 4 5.2M3.5 10A4.5 4.5 0 0 0 12 10.8"/><path d="M4 2.5v2.8h2.8M12 13.5v-2.8H9.2"/>',
-    equipe: '<circle cx="6" cy="6" r="2"/><circle cx="11" cy="6.5" r="1.6"/><path d="M2.5 13c.4-2 1.8-3.2 3.5-3.2s3.1 1.2 3.5 3.2M9.5 10c1.6-.3 3.4.6 4 2.6"/>',
-    reglages: '<circle cx="8" cy="8" r="2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6 5 5M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/>',
-    mallette: '<rect x="2.5" y="5" width="11" height="8" rx="1.2"/><path d="M6 5V3.5h4V5M2.5 8.5h11"/>',
-    livre: '<path d="M3 3h4a1.5 1.5 0 0 1 1 .4A1.5 1.5 0 0 1 9 3h4v9.5H9a1 1 0 0 0-1 1 1 1 0 0 0-1-1H3z"/><path d="M8 3.4v10"/>',
-    competence: '<path d="m5.5 7.5 2 2 4-4"/><path d="M13 8v4.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1H10"/>',
-    guide: '<path d="M3 12.5A1.5 1.5 0 0 1 4.5 11H13V2H4.5A1.5 1.5 0 0 0 3 3.5z"/><path d="M3 12.5A1.5 1.5 0 0 0 4.5 14H13v-3"/>',
-    question: '<circle cx="8" cy="8" r="5.5"/><path d="M6.4 6.3a1.7 1.7 0 1 1 2.3 1.6c-.4.2-.7.5-.7 1V9.5M8 11.2v.3"/>',
-  };
-  const ico = n => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
-  // Le tracé de chaque entrée du rail (son libellé : le titre de l'écran, ECRANS).
-  const ICO_VUE = {
-    dossiers: 'dossier', taches: 'horloge', agenda: 'agenda', formation: 'toque', formateurs: 'personne', examens: 'examen',
-    renouvellements: 'boucle', equipes: 'equipe', reglages: 'reglages',
-  };
-  // Le compteur de l'entrée (nombre bordeaux, sans pastille) et ce qu'il compte.
+  // Le compteur d'une entrée (un chiffre bordeaux, rail.js) et ce qu'il compte (au survol).
   const COMPTE = {
     dossiers: 'dossiers ouverts', taches: 'points du countdown en retard', examens: 'examens théoriques à ouvrir',
     renouvellements: 'renouvellements dans les 30 jours',
   };
 
-  function teteRail(cockpit) {
-    return `<div class="sidebar__head"><img class="sidebar__logo" src="${esc(ICI + 'img/logo.png')}" alt="L’Atelier By"><div class="sidebar__kicker">${esc(PAGE.kicker)}</div></div>`
-      // Le sélecteur des portails (assets/js/portails.js) à la place du retour au cockpit, quand la page le charge.
-      + (PAGE.portail && window.Portails ? window.Portails.html(PAGE.portail) : cockpit ? `<div class="sidebar__back"><a href="${esc(cockpit)}"><span>${ico('retour')}Retour au cockpit</span></a></div>` : '');
+  /**
+   * La définition du rail commun (Rail.html) : les groupes de la page, chaque vue avec son compteur ; `liensSeuls` (un
+   * état : suivi éteint, sans identité…) ne garde que les liens vers l'application de Formation, qui restent atteignables.
+   * Le pied : qui signe (GET /qui : nom, fonction ; sinon le compte de la connexion commune) et « Se déconnecter », la
+   * page de connexion du cockpit où la garde renvoie (window.ACCES_CONNEXION), qui ferme la session sur ?sortir=1.
+   */
+  function railDef(liensSeuls) {
+    const groupes = PAGE.groupes.map(g => ({ titre: g.titre, items: (g.items || []).filter(it => !(liensSeuls && it.vue)).map(it => {
+      const n = it.vue && PAGE.compteurs.includes(it.vue) ? +COMPTEURS[it.vue] || 0 : 0;
+      return n > 0 ? Object.assign({}, it, { n, attrs: COMPTE[it.vue] ? `title="${n} ${esc(COMPTE[it.vue])}"` : '' }) : it;
+    }) })).filter(g => g.items.length);
+    const q = QUI || (SF.CFG && SF.CFG.qui) || null;
+    const a = window.ACCES || null;
+    const compte = q && q.nom ? { nom: q.nom, role: q.fonction || '' }
+      : a && a.nom ? { nom: a.nom, role: a.compte && a.compte.admin ? 'Administrateur · siège' : 'Siège' } : null;
+    const sortie = window.ACCES_CONNEXION;
+    return { portail: PAGE.portail, logo: ICI + 'img/logo.png', groupes, compte, quitter: sortie ? { href: sortie + '?sortir=1' } : null };
   }
+  /** Le rail (et le voile de son tiroir), l'entrée de l'écran affiché allumée (ses écrans rattachés aussi : `ecrans`). */
   function rail() {
-    const cfg = SF.CFG || {};
-    const actif = ECRANS[VUE][2];
-    const item = (k, libelle) => {
-      const n = PAGE.compteurs.includes(k) ? +COMPTEURS[k] || 0 : 0;
-      return `<a class="sidebar__item${actif === k ? ' is-active' : ''}" href="#${k}"${actif === k ? ' aria-current="page"' : ''}>${ico(ICO_VUE[k] || 'dossier')}<span>${esc(libelle || ECRANS[k][1])}</span>`
-        + (n > 0 && COMPTE[k] ? `<span class="count" title="${n} ${esc(COMPTE[k])}">${n}</span>` : '') + '</a>';
-    };
-    // Un lien du pied : une autre page (même onglet) ou une adresse de GET /config (nouvel onglet ; absente : grisé, la raison au survol).
-    const lienRail = l => {
-      const href = l.href || (l.cfg ? cfg[l.cfg] : '');
-      return href
-        ? `<a class="sidebar__item" href="${esc(href)}"${l.externe ? ' target="_blank" rel="noopener"' : ''}>${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></a>`
-        : `<span class="sidebar__item is-off" title="${esc(l.absent || '')}">${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></span>`;
-    };
-    const entree = x => typeof x === 'object' && x && x.href ? lienRail(x) : ECRANS[vueDe(x)] ? item(vueDe(x), x && x.libelle) : '';
-    const vues = g => (g.ecrans || []).map(entree);
-    const q = QUI || cfg.qui || {};
-    const qui = [q.nom, q.fonction].filter(Boolean).join(' · ');
-    $('rail').innerHTML = teteRail(cfg.cockpit)
-      + `<nav class="sidebar__groups" aria-label="${esc(PAGE.titre)}">${PAGE.groupes.filter(g => g.titre).map(g =>
-        `<div class="sidebar__group"><div class="sidebar__group-label">${esc(g.titre)}</div>${vues(g).join('')}</div>`).join('')}`
-      + `<div class="sidebar__group sf-rail-pied">${PAGE.groupes.filter(g => !g.titre).map(g => vues(g).join('')).join('')}`
-      + (PAGE.liens || []).map(lienRail).join('') + '</div></nav>'
-      + (qui ? `<div class="sidebar__account"><span class="sidebar__account-who">${esc(qui)}</span></div>` : '');
+    if (window.Rail) $('rail').innerHTML = window.Rail.html(railDef(false), VUE);
+  }
+  /**
+   * Le comptage (« Usage des portails », registre du cockpit) : l'écran affiché, une fois tant qu'on y reste (Rail.vue ne
+   * recompte pas la même clé) ; et la déclaration du rail, au plus une fois par jour, la même que celle de l'application
+   * de Formation en mode ouvertures (FormationOuvertures.rail). En arrière-plan : un échec ne se voit pas.
+   */
+  function compter() {
+    if (!window.Rail) return;
+    const q = QUI || (SF.CFG && SF.CFG.qui) || window.ACCES || {};
+    window.Rail.vue(PAGE.portail, VUE, API_COCKPIT, q.nom || '');
+    window.Rail.declarer(PAGE.portail, { groupes: PAGE.groupes }, API_COCKPIT);
   }
   /** Les compteurs du rail ({dossiers, taches, examens, renouvellements}, rendus par GET /dossiers). */
   function compteurs(c) {
@@ -442,14 +426,9 @@
     RETENIR = null;   // l'écran est remplacé : plus rien à retenir
     SF.ACT = {};
     while (PILE.length) PILE[PILE.length - 1].fermer();
-    const cockpit = (SF.CFG && SF.CFG.cockpit) || (window.ACCES && window.ACCES.cockpit) || '';
-    // Un portail (Ouvertures, 16/12/2026) garde dans son rail les liens vers ses autres écrans (l'application de
-    // Formation) : le suivi éteint ou sans identité, la pré-ouverture reste atteignable.
-    const liens = PAGE.portail ? PAGE.groupes.map(g => [g.titre, (g.ecrans || []).filter(x => x && typeof x === 'object' && x.href)])
-      .filter(g => g[1].length) : [];
-    $('rail').innerHTML = teteRail(cockpit) + (liens.length ? `<nav class="sidebar__groups" aria-label="${esc(PAGE.titre)}">${liens.map(([t, xs]) =>
-      `<div class="sidebar__group">${t ? `<div class="sidebar__group-label">${esc(t)}</div>` : ''}${xs.map(l =>
-        `<a class="sidebar__item" href="${esc(l.href)}">${ico(ICO[l.ico] ? l.ico : 'dossier')}<span>${esc(l.libelle)}</span></a>`).join('')}</div>`).join('')}</nav>` : '');
+    // Le portail garde dans son rail les liens vers ses autres écrans (l'application de Formation) : le suivi éteint ou
+    // sans identité, la pré-ouverture reste atteignable. Aucune entrée allumée, rien de compté.
+    if (window.Rail) $('rail').innerHTML = window.Rail.html(railDef(true), '');
     entete('', PAGE.titre, '');
     const t = texte || ETATS[code] || '';
     $('page').innerHTML = `<div class="card sf-etat" data-etat="${esc(code)}"><p>${esc(t)}</p>${lien || ''}</div>`;
@@ -517,5 +496,10 @@
     ACT: {}, CFG: null,
   };
   // Les écrans (ecr-*.js) se chargent après ce fichier ; la page démarre quand tout est là et que la garde l'a montrée.
-  document.addEventListener('DOMContentLoaded', () => { (window.ACCES_PRET || Promise.resolve()).then(demarrer); });
+  // Le bouton « Menu » du tiroir (rail.js, sous 1024 px) en tête de l'en-tête, une fois : il survit aux écrans.
+  document.addEventListener('DOMContentLoaded', () => {
+    const t = document.querySelector('.topbar__title');
+    if (t && window.Rail && !t.querySelector('[data-rail="menu"]')) t.insertAdjacentHTML('afterbegin', window.Rail.boutonMenu());
+    (window.ACCES_PRET || Promise.resolve()).then(demarrer);
+  });
 })();

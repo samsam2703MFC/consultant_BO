@@ -147,6 +147,13 @@ ok('ouvertures : clé et entrée allumée', () => {
   assert.deepStrictEqual(allumes(V, V.cle('rfpre', [])), ['Guide et démarches']);
   assert.deepStrictEqual(allumes(V, V.cle('rfexamens', [])), ['Banque de questions']);
 });
+// Les deux faces d'Ouvertures (cette application et la page du suivi, /ouvertures/) partagent la déclaration du rail
+// (rail.js : « rail-declare-ouvertures », une fois par jour pour les deux) : mêmes groupes, mêmes clés, mêmes écrans.
+ok('ouvertures : même rail déclaré que la page du suivi', () => {
+  const decl = (gs) => plat(gs).map((g) => ({ titre: g.titre, items: g.items.map((i) => ({ id: i.id, label: i.label, ico: i.ico, ecrans: i.ecrans || [] })) }));
+  assert.ok(typeof O.rail === 'function', 'FormationOuvertures.rail');
+  assert.deepStrictEqual(decl(V.rail), decl(O.rail({ sf: '#', fo: 'formation/#/' })));
+});
 
 /* --- Le compte du pied ------------------------------------------------------------------------------------------- */
 ok('compte : administrateur, siège, inconnu', () => {
