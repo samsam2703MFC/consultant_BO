@@ -210,6 +210,36 @@ Pour en discuter en réunion :
 - Faut-il passer par paliers dans les magasins où l'écart est le plus grand ?
 - Quel prix retenir quand les formats ne sont pas tout à fait les mêmes ?
 
+#### La simulation des prix à 33 % de matière et les leviers pour y arriver
+
+Le franchisé doit garder 60 % de marge brute : sur 100 € de ventes HT, 33 € de matière achetée, 2 € d'emballage et 5 € de redevance. La règle vaut sur l'ensemble des ventes du magasin : un produit à forte marge peut compenser un produit plus cher en matière.
+
+| Magasin type, base septembre 2026 | Aujourd'hui | Objectif |
+| --- | --- | --- |
+| Matière achetée, en % des ventes HT | 45 % | 33 % |
+| Marge brute du franchisé | 48 % | 60 % |
+| Achats à la centrale, par mois | 22 100 € | 17 550 € (−20,6 %) |
+
+Les leviers, dans l'ordre où ils jouent :
+
+1. Quiches et tartes entières vendues 24,90 € TTC (environ 15 € aujourd'hui) et achetées au plus 5,87 € HT, soit 25 % de leur prix de vente HT.
+2. Viennoiserie et pain : les prix d'achat baissent d'environ un quart, surtout sur les produits les plus chers en matière (baguette Tradition, pains Tradition, minis). Les produits déjà sous 33 % ne bougent pas.
+3. Le volume des nouveaux magasins : à 7 magasins, la centrale produit 75 % de pièces en plus, ce qui paie une partie de la baisse (environ −3 % sur tout le catalogue).
+4. La baisse de prix suit les ouvertures, par paliers : rien à la signature, −10 % à l'ouverture d'Anderlues, −17,4 % à l'ouverture de Dour, puis maintenue.
+5. La règle du ×3 : tout produit qui n'offre pas un ×3 (au plus 33 % de matière) est repris en production par la centrale, y compris ce qu'on achète aujourd'hui à un fournisseur extérieur.
+6. Les mêmes conditions pour tous, sans exception : redevance de 5 %, application à 500 € par mois et Cashdro, paiement sur proforma chaque semaine, encours remboursés en 6 mois au plus.
+
+| Palier | Baisse des prix d'achat | Marge brute du magasin type | Gain de marge brute par mois |
+| --- | --- | --- | --- |
+| Aujourd'hui | | 48,0 % | |
+| Signature (quiches et tartes à 24,90 €) | 0 % | 51,4 % | +3 810 € |
+| Ouverture d'Anderlues, mars 2027 | −10 % | 56,4 % | +6 420 € |
+| Ouverture de Dour, juin 2027 | −17,4 % | 60,0 % | +8 360 € |
+
+> [Sans baisse des prix d'achat, il faudrait monter tous les prix de vente d'environ 36 %] C'est hors de portée sans perdre de clients. Les prix de vente ne changent donc pas, sauf les quiches et tartes entières.
+
+~ Détail de la simulation, prix d'achat visés et gain par tranche de 10 000 € de ventes en annexe 18.
+
 ### Les process
 
 #### 100 % pointé, 100 % tracé, sur la tablette
@@ -1069,6 +1099,62 @@ Hors logiciel d'affichage, supports muraux et installation, à chiffrer. Le nomb
 
 > [Note pour les magasins : à prévoir dans votre budget] On compte 1 écran par 80 m² de surface totale du magasin : 2 écrans pour 160 m², 3 pour 240 m². Pour chaque écran, prévoyez un accès Internet par câble (prise réseau) et une alimentation électrique à l'emplacement de l'écran.
 
+### Annexe 18 — la simulation à 33 % de matière : prix d'achat visés et gain du franchisé
+
+La simulation part des pièces vendues et des prix encaissés en septembre 2026 dans les quatre magasins, et des coûts de recette du panel lus en décembre 2026 comme prix d'achat franchisé. Le magasin type fait 49 081 € HT de ventes par mois ; avec les quiches et tartes à 24,90 €, il passe à 53 176 €.
+
+Pourquoi les quiches et tartes ne suffisent pas seules : les 137 autres produits sont à 42 % de matière. Même achetées gratuitement, les quiches et tartes au prix actuel ne ramènent pas le mix à 33 %. À 24,90 €, il faudrait les acheter à environ 0,35 € pièce.
+
+| Quiche ou tarte à 24,90 €, achetée au plus | Marge brute sur le mix | Manque encore, par mois et par magasin |
+| --- | --- | --- |
+| prix inchangé (8 à 13 € la quiche) | 51,4 % | 4 552 € |
+| 7,75 € HT (33 %) | 53,3 % | 3 537 € |
+| 5,87 € HT (25 %), retenu | 54,9 % | 2 725 € |
+| 4,70 € HT (20 %) | 55,9 % | 2 187 € |
+
+Ce qui manque est demandé sur la viennoiserie et le pain, par magasin type (4 magasins, sans l'effet du volume) :
+
+| Famille | Achats par mois aujourd'hui | Proposés | Baisse | Matière avant → après |
+| --- | --- | --- | --- | --- |
+| Viennoiserie individuelle | 3 948 € | 3 109 € | −21 % | 44 % → 34 % |
+| Petite boulangerie | 2 306 € | 1 613 € | −30 % | 48 % → 34 % |
+| Pain | 2 254 € | 1 742 € | −23 % | 45 % → 35 % |
+| Viennoiserie (minis) | 1 289 € | 860 € | −33 % | 55 % → 37 % |
+| Pain Tradition | 673 € | 421 € | −38 % | 60 % → 37 % |
+
+Les prix d'achat à négocier sur les plus gros volumes (HT la pièce) :
+
+| Produit | Aujourd'hui | Visé | Baisse |
+| --- | --- | --- | --- |
+| Quiche Lorraine | 12,76 € | 5,87 € | −54 % |
+| Baguette Tradition | 1,445 € | 0,855 € | −41 % |
+| Pain Doré | 1,323 € | 1,002 € | −24 % |
+| Pain au chocolat nappé | 0,852 € | 0,670 € | −21 % |
+| Pain au chocolat | 0,801 € | 0,602 € | −25 % |
+| Croissant | 0,691 € | 0,563 € | −19 % |
+
+Ce que l'accord rapporte au franchisé, par tranche de 10 000 € de ventes HT par mois, une fois Dour ouvert :
+
+| Par 10 000 € de ventes HT, par mois | Il paie déjà 5 % | Il ne paie pas de redevance |
+| --- | --- | --- |
+| Baisse de ses achats | +928 € | +928 € |
+| Hausse de ses ventes (quiches et tartes à 24,90 €) | +834 € | +834 € |
+| Emballage sur ces ventes en plus (2 %) | −17 € | −17 € |
+| Redevance en plus | −41 € | −542 € |
+| Gain de marge brute | +1 704 € | +1 204 € |
+| Application à 500 € (magasin type) | −102 € | −102 € |
+| Gain net | +1 602 € | +1 102 € |
+
+L'application coûte le même montant dans chaque magasin : elle pèse 250 € par tranche dans un magasin de 20 000 € par mois et 50 € dans un magasin de 100 000 €. Les encours ne dépendent pas des ventes : 12 000 € d'encours remboursés en 6 mois font 2 000 € par mois.
+
+À vérifier avant de négocier :
+
+- Le coût de la baguette Tradition (64 % de matière) paraît anormal : à lui seul il porte 622 € de la baisse demandée par mois et par magasin.
+- La Quiche Lorraine coûte 8,83 € à Halle et Sombreffe, 13,30 € à Corbais et Gosselies : une recette est sans doute fausse au panel.
+- Certains pains Tradition aromatisés sont entre 60 et 85 % de matière.
+- Les volumes de septembre sont gardés : une hausse des quiches et tartes de 15 à 24,90 € fera sans doute baisser leurs ventes.
+- Les 33 % de matière portent sur les achats à la centrale ; le food cost de 42 % visé en 2027 est le coût de recette du panel sur tout le CA. Les deux chiffres ne se comparent pas directement.
+
 ## Sources et réserves
 
 Chiffres lus le 7 novembre 2026, en lecture seule, sur l'API du cockpit (données du panel) :
@@ -1078,6 +1164,8 @@ Chiffres lus le 7 novembre 2026, en lecture seule, sur l'API du cockpit (donnée
 - Pièces vendues par produit sur 14 semaines, du 3 août au 7 novembre 2026.
 - Scoring trimestriel (tâches rendues, atteinte du budget) et grille de redevances de novembre 2026.
 - Dossier produits de Halle du 9 octobre 2026 pour les références à revoir. Ventes par produit sur 12 mois (décembre 2025 → novembre 2026) pour la saisonnalité et le book des assortiments. Cadre, types et grille des visites (application Visites), fonds marketing et campagnes, canaux de vente du cockpit, lus le 12 novembre 2026.
+
+La simulation à 33 % de matière (partie 3 et annexe 18) a été faite les 11 et 12 décembre 2026 : volumes et prix encaissés de septembre 2026, coûts de recette du panel de décembre 2026.
 
 Réserves :
 
