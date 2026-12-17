@@ -12,7 +12,7 @@ import type { DiapoBilan, GabaritBilan } from '../social/montage'
 
 /**
  * « Créer un post » avec Trooper, le community manager du réseau (04/12/2026 ; maquette : docs/maquettes/trooper-cm/).
- * Quatre étapes : quoi publier (ses propositions de la semaine, « autre chose », un lien Instagram ou Facebook partagé),
+ * Quatre étapes : quoi publier (ses propositions de la semaine, « autre chose », un lien Facebook partagé),
  * le visuel (tous les gabarits : ses modèles, le visuel des posts du réseau, les gabarits chiffre ; l'affiche A4 en PDF),
  * les infos (les textes dans la langue de la Page, le lien), quand (la date, la répétition, un texte par date). Le post
  * part avec le modèle du réseau « Avec Trooper » : le serveur revérifie toutes les règles de l'espace.
@@ -305,7 +305,8 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
   const [date, setDate] = useState(slot.date)
   const [time, setTime] = useState(slot.time)
   const [fb, setFb] = useState(!!(modele.fb && r.fb && etat.shop.fb === 'connected'))
-  const [ig, setIg] = useState(!!(modele.ig && r.ig && etat.shop.igs === 'connected'))
+  // Instagram est retiré de l'espace boutique (17/12/2026) : le post part sur la Page de la boutique seule.
+  const ig = false
   const [rec, setRec] = useState('une')
   /** La fin de la période d'une série (« entre le … et le … ») ; vide : la fin du mois en cours. */
   const [au, setAu] = useState('')
@@ -979,9 +980,9 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
               ) : null}
             </Bloc>
 
-            <Bloc titre="Partager un lien Instagram ou Facebook" aide="Trooper lit le post et s’en inspire : jamais son texte ni sa photo.">
+            <Bloc titre="Partager un lien Facebook" aide="Trooper lit le post et s’en inspire : jamais son texte ni sa photo.">
               <div className="ftr__lien">
-                <input type="url" className="fpub__champ" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.instagram.com/p/… ou https://www.facebook.com/…" />
+                <input type="url" className="fpub__champ" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.facebook.com/…" />
                 <input type="text" className="fpub__champ" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qui vous plaît dans ce post (facultatif)" />
                 <button type="button" className="btn" disabled={!url.trim() || !!occupe} onClick={partagerLien}>
                   Lire le lien
@@ -990,7 +991,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
               {lien ? (
                 <div className="ftr__lu">
                   <span className="ftr__type">
-                    {lien.lien.reseau === 'instagram' ? 'Instagram' : 'Facebook'} · {lien.lien.genre}
+                    Facebook · {lien.lien.genre}
                     {lien.lien.auteur ? ` · ${lien.lien.auteur}` : ''}
                   </span>
                   {lien.lien.texte ? <span className="ftr__cite">« {lien.lien.texte.slice(0, 220)}{lien.lien.texte.length > 220 ? '…' : ''} »</span> : null}
@@ -1381,7 +1382,6 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
   const canaux = (
     [
       ['fb', 'Facebook', !!(modele.fb && r.fb), etat.shop.fb === 'connected', fb, setFb],
-      ['ig', 'Instagram', !!(modele.ig && r.ig), etat.shop.igs === 'connected', ig, setIg],
     ] as [string, string, boolean, boolean, boolean, (v: boolean) => void][]
   ).filter(([, , ok]) => ok)
   const horsRegle = (d: string) =>

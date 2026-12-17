@@ -33,7 +33,7 @@ function ep_dashboard_marketing(): array
         $social['liste'] = array_values(array_filter($social['liste'], static fn ($p) => is_array($p) && (string) ($p['magasinId'] ?? '') === $shop));
     }
 
-    // L'état de la publication vers Facebook et Instagram : réglée par le bureau, dite au magasin en clair.
+    // L'état de la publication vers la Page Facebook : réglée par le bureau, dite au magasin en clair.
     $pageReliee = null;
     try {
         $r = Db::row('SELECT page_id, statut_connexion FROM mar_bg_page WHERE shop_id = ? AND actif = 1 ORDER BY page_id IS NULL, id LIMIT 1', [$shop]);
@@ -228,7 +228,7 @@ function dmRoute(string $method, string $path): ?array
 /*
  * Décision du 15/11/2026 : « tout doit se faire dans le cockpit franchisé » — le calendrier, la création d'un post (le
  * parcours du Marketing : modèles du réseau, produit et promotion du catalogue, visuel, quota, répétition, validation du
- * réseau), les commentaires, les messages, les avis Google, les opérations et la grille Instagram sont les pages de
+ * réseau), les commentaires, les avis Google et les opérations sont les pages de
  * l'espace boutique du Marketing, affichées dans le dashboard en mode intégré. Le cockpit ne lit ni n'écrit leurs tables :
  * il demande à l'API Social du Marketing (jeton de service de l'ERP) un lien court qui ouvre la session de SA boutique.
  *
@@ -237,7 +237,8 @@ function dmRoute(string $method, string $path): ?array
  * Un POST, plus un GET : la route ouvre une session au Marketing, ce qu'un préchargement ou un robot ne doit pas
  * déclencher ; un GET est refusé (405) (05/12/2026, audit complet, part 8, A2).
  */
-const DS_PAGES = ['calendrier', 'publier', 'commentaires', 'messages', 'avis-google', 'operations', 'instagram'];
+// Les messages privés et la grille Instagram sont retirés de l'espace boutique (17/12/2026) : un ancien lien ouvre le calendrier.
+const DS_PAGES = ['calendrier', 'publier', 'commentaires', 'avis-google', 'operations'];
 
 /** L'adresse de l'API Social du Marketing : celle du Marketing (mar_api_url), « …/api » → « …/social/api/v1/social ». */
 function dsAdresseSocial(): string

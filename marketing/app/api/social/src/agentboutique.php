@@ -126,7 +126,8 @@ function sfAbCalendrier(string $shop): array
 function sfAbCanaux(array $tpl): array
 {
     $r = sfRegles();
-    return ['fb' => !empty($tpl['fb']) && !empty($r['fb']), 'ig' => !empty($tpl['ig']) && !empty($r['ig']) && !socIgUnique()];
+    // Pas d'Instagram pour les posts du magasin (17/12/2026, maquette docs/maquettes/magasin-sans-instagram).
+    return ['fb' => !empty($tpl['fb']) && !empty($r['fb']), 'ig' => false];
 }
 
 /** Les modèles que l'agent peut prendre, par leur id (« La gamme » compris : les posts prêts s'en servent). */

@@ -281,7 +281,7 @@ function Ligne({
 }) {
   const [classe, label] = C[c.couleur || '']
   const fond = c.traite ? ' is-traite' : ''
-  const compte = /^(Instagram|Publicité)/.test(c.compte ?? '') ? c.compte : `${c.canal === 'ig' ? 'Instagram · ' : 'Facebook · '}${c.compte ?? ''}`
+  const compte = /^Publicité/.test(c.compte ?? '') ? c.compte : `Facebook · ${c.compte ?? ''}`
   const meta = [c.auteur || 'Anonyme', dateHeure(c.le), compte, c.masque ? 'masqué' : ''].filter(Boolean).join(' · ')
   const peutRepondre = !!c.peutRepondre && !c.reponseEnvoyee && c.responsable === 'franchise' && repondreOuvert
   const suggestion = !peutRepondre && !!c.reponse && !c.reponseEnvoyee

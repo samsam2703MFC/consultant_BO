@@ -56,7 +56,7 @@ const AGT_AGENTS = [
         'questions' => ['Où en sont mes impayés ?', 'Où en est mon mois face au budget ?', 'Mon food cost tient-il ?', 'Comment je me situe dans le réseau ?']],
     'specialiste-marketing' => ['nom' => 'Spécialiste marketing', 'code' => 'MET-22', 'fonction' => 'Promotions, bundles, carte de fidélité', 'moteur' => 'coach',
         'questions' => ['Qui sont mes clients fidèles ?', 'Combien de clients sont reconnus en caisse ?', 'Quelle promotion a le mieux marché ?']],
-    'community-manager' => ['nom' => 'Community manager', 'code' => 'MET-26', 'fonction' => 'Facebook, Instagram, avis Google', 'moteur' => 'coach',
+    'community-manager' => ['nom' => 'Community manager', 'code' => 'MET-26', 'fonction' => 'Facebook, avis Google', 'moteur' => 'coach',
         'questions' => ['Que publier cette semaine ?', 'Quels produits mettre en avant sur mes réseaux ?', 'Quel est mon meilleur jour pour publier ?']],
     'acheteur' => ['nom' => 'Acheteur', 'code' => 'MET-30', 'fonction' => 'Commandes, fournisseurs, stock', 'moteur' => 'coach',
         'questions' => ['Quelles matières vont me manquer cette semaine ?', 'Ai-je des livraisons à réceptionner ?', 'Mes pertes sont-elles trop hautes ?']],
@@ -95,7 +95,9 @@ const AGT_ACTIONS = [
     // posts en nombre, de les poster ») : `fn:posts` ouvre sa fonction dans l'Assistant IA, plus l'onglet « Créer un post ».
     'j:posts-quota' => ['Publier les posts de la semaine', 'fn:posts', 'Préparer mes posts'],
     'j:a-traiter' => ['Répondre aux commentaires et aux messages', 'social:commentaires', 'Répondre aux commentaires'],
-    'j:en-retard' => ['Répondre aux messages en retard', 'social:messages', 'Répondre aux messages'],
+    // Les messages privés ne sont plus dans l'espace boutique (17/12/2026, maquette marketing/app/docs/maquettes/magasin-sans-instagram) :
+    // une réponse en retard est celle d'un commentaire de sa Page.
+    'j:en-retard' => ['Répondre aux commentaires en retard', 'social:commentaires', 'Répondre aux commentaires'],
     'j:panier-semaine' => ['Proposer une vente additionnelle à chaque client', 'analyse', 'Voir mon panier moyen'],
     'j:articles-ticket' => ['Pousser le menu et le deuxième article', 'analyse', 'Voir mon panier moyen'],
     'j:photos-rayons' => null,
@@ -140,7 +142,7 @@ const AGT_ROUTES = [
  * ('' : aucun ; '#' : un numéro, la formation à ouvrir). Une destination absente d'ici est une erreur (le test le dit).
  */
 const AGT_DESTINATIONS = [
-    'social' => ['publier' => [''], 'commentaires' => [''], 'messages' => [''], 'avis-google' => [''], 'calendrier' => ['']],
+    'social' => ['publier' => [''], 'commentaires' => [''], 'avis-google' => [''], 'calendrier' => ['']],
     'taches' => ['' => ['pas', 'retours']],
     'ops' => ['' => ['ko', 'nc']],
     'reclamation' => ['' => ['att']],
@@ -182,7 +184,6 @@ const AGT_ECRANS = [
     'cmdfour' => ['Ouvrir mes commandes fournisseurs', 'cmdfour', 'les commandes fournisseurs : commander, réceptionner une livraison'],
     'appels' => ['Ouvrir mes appels d’offres', 'matieres:appels', 'les appels d’offres aux fournisseurs : relire un brouillon, l’envoyer'],
     'posts' => ['Préparer ce post', 'fn:posts', 'préparer un ou plusieurs posts avec le franchisé, ici même, aux modèles de la marque'],
-    'messages' => ['Répondre aux messages', 'social:messages', 'les messages privés de Facebook et d’Instagram'],
     'commentaires' => ['Répondre aux commentaires', 'social:commentaires', 'les commentaires sous les posts'],
     'avis' => ['Répondre aux avis', 'social:avis-google', 'les avis Google du magasin'],
     'calendrier' => ['Voir le calendrier', 'social:calendrier', 'le calendrier des posts programmés'],
@@ -212,7 +213,7 @@ const AGT_ECRANS = [
  * réponse de l'agent peut proposer. Un bouton vers l'écran d'un autre poste n'est jamais rendu (agtActionDe).
  */
 const AGT_FONCTIONS = [
-    'community-manager' => ['posts', 'messages', 'commentaires', 'avis', 'calendrier'],
+    'community-manager' => ['posts', 'commentaires', 'avis', 'calendrier'],
     'specialiste-vente' => ['offres', 'commandes', 'tournees', 'bureaux', 'panier', 'concurrence', 'promos'],
     'specialiste-marketing' => ['promos', 'fidelite', 'marketing'],
     'directeur-financier' => ['semaine', 'mois', 'foodcost'],

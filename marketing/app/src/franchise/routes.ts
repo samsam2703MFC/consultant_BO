@@ -3,16 +3,14 @@
  * paramètres dans la requête (`?post=…`, `?vue=semaine&date=…`). Les anciennes adresses de l'espace
  * franchisé (/social_franchisee/publier, …/Calendrier.dc.html) y renvoient avec le même nom de page.
  */
-export type PageEspace = 'cal' | 'pub' | 'com' | 'msg' | 'google' | 'camp' | 'ig' | 'suivi'
+export type PageEspace = 'cal' | 'pub' | 'com' | 'google' | 'camp' | 'suivi'
 
 export const CHEMINS: Record<Exclude<PageEspace, 'suivi'>, string> = {
   cal: 'calendrier',
   pub: 'publier',
   com: 'commentaires',
-  msg: 'messages',
   google: 'avis-google',
   camp: 'operations',
-  ig: 'instagram',
 }
 
 /** La racine de l'espace, sous l'adresse de l'application (`/marketing/franchise/`). */
@@ -45,9 +43,12 @@ const ANCIENS: Record<string, Exclude<PageEspace, 'suivi'>> = {
   'Promotions.dc.html': 'cal',
   'Publier.dc.html': 'pub',
   'Campagnes.dc.html': 'camp',
-  'Instagram.dc.html': 'ig',
+  // Messages privés et grille Instagram, retirés de l'espace boutique (17/12/2026) : le calendrier.
+  'Instagram.dc.html': 'cal',
+  instagram: 'cal',
+  messages: 'cal',
   'Commentaires.dc.html': 'com',
-  'Messages.dc.html': 'msg',
+  'Messages.dc.html': 'cal',
   'Google.dc.html': 'google',
 }
 
