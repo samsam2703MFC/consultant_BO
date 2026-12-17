@@ -955,6 +955,76 @@ verifie('controles : PUT refusé après une écriture réussie → cache relu', 
     && in_array('GET /tasks/name-aliases', array_slice($lus, $iNl + 1), true), json_encode([$x, $lus], JSON_UNESCAPED_UNICODE));
 PanelApi::$refuse = [];
 
+echo "module d'une tâche de visite, déplacé dans TF Buddy (17/12/2026)\n";
+// La tâche de visite 900 est dans la sous-catégorie 77 ; le panel n'a pas encore la structure « Visites › Visites » :
+// 100 section, 101 catégorie, 102 sous-catégorie « Hygiène ».
+formRemettre();
+PanelApi::$etat['/tasks'] = [900 => ['subcategory_id' => 77] + $vue900];
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'nom' => 'Vitrine pleine à 16 h']);
+cacheRelu();
+$GLOBALS['corps'] = ['module' => 'hygiene'];
+$x = @wr_visites_controle_put(900);
+$patch = ecrits('PATCH')[0][2] ?? [];
+verifie('controles : PUT, une tâche de visite changée de module passe dans sa sous-catégorie', ($x['ok'] ?? false) === true && ecritsEn() === [
+    'POST ' . $st . '/sections', 'POST ' . $st . '/sections/100/categories', 'POST ' . $st . '/categories/101/subcategories', 'PATCH /tasks/900']
+    && ($patch['subcategory_id'] ?? 0) === 102 && ($patch['name'] ?? '') === 'Vitrine pleine à 16 h' && ($patch['priority'] ?? 0) === 3
+    && ligneBrute(900)['module'] === 'hygiene' && (PanelApi::$etat['/tasks'][900]['subcategory_id'] ?? 0) === 102, json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
+PanelApi::$ecrits = [];
+$GLOBALS['corps'] = ['module' => 'hygiene', 'reponse' => 'ouinon'];
+$x = @wr_visites_controle_put(900);
+verifie('controles : PUT, même module → rien chez TF Buddy', ($x['ok'] ?? false) === true && PanelApi::$ecrits === [] && ligneBrute(900)['reponse'] === 'ouinon',
+    json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
+// Un module nouveau tapé à l'écran : sa sous-catégorie prend le nom tapé, gardé une fois pris.
+$GLOBALS['corps'] = ['module' => 'fetes', 'moduleNom' => 'Période de Fêtes'];
+$x = @wr_visites_controle_put(900);
+$posts = ecrits('POST');
+verifie('controles : PUT, module nouveau → sous-catégorie à son nom, puis la tâche', ($x['ok'] ?? false) === true
+    && ecritsEn() === ['POST ' . $st . '/categories/101/subcategories', 'PATCH /tasks/900'] && ($posts[0][2]['name'] ?? '') === 'Période de Fêtes'
+    && (ecrits('PATCH')[0][2]['subcategory_id'] ?? 0) === 103 && ligneBrute(900)['module'] === 'fetes' && vtModuleNom('fetes') === 'Période de Fêtes',
+    json_encode([$x, ecritsEn()], JSON_UNESCAPED_UNICODE));
+// Porte fermée : un changement de module d'une tâche de visite est refusé en 409, rien d'écrit.
+porteFermer();
+PanelApi::$ecrits = [];
+$avant = ligneBrute(900);
+$GLOBALS['corps'] = ['module' => 'produit'];
+$x = @wr_visites_controle_put(900);
+verifie('controles : PUT, porte fermée → 409, la tâche ne bouge pas', ($x['statut'] ?? 0) === 409 && PanelApi::$ecrits === [] && ligneBrute(900) === $avant,
+    json_encode($x, JSON_UNESCAPED_UNICODE));
+porteOuvrir();
+// TF Buddy refuse le déplacement : 424, le module du cockpit ne change pas.
+PanelApi::$refuse = ['PATCH /tasks/900' => 500];
+$x = @wr_visites_controle_put(900);
+verifie('controles : PUT, déplacement refusé → 424, module du cockpit gardé', ($x['statut'] ?? 0) === 424 && ligneBrute(900)['module'] === 'fetes',
+    json_encode($x, JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = [];
+
+// Le formulaire d'un type : la tâche de visite rangée sous un autre module y est déplacée ; la tâche du magasin jamais.
+formRemettre();
+PanelApi::$etat['/tasks'] = [900 => ['subcategory_id' => 77] + $vue900];
+controle(900, ['ref' => 'vitrine16', 'module' => 'produit', 'visite_seule' => 1, 'nom' => 'Vitrine pleine à 16 h']);
+controle(4813, ['module' => 'hygiene', 'visite_seule' => 0, 'nom' => 'Sol zone production propre']);
+cacheRelu();
+$r = vtEcrireFormulaire('hygiene', [['tache' => 900, 'module' => 'hygiene', 'nouvelle' => null], ['tache' => 4813, 'module' => 'produit', 'nouvelle' => null]]);
+$patch = array_values(array_filter(ecrits('PATCH'), static fn (array $e): bool => $e[1] === '/tasks/900'))[0][2] ?? [];
+verifie('formulaire : une tâche de visite changée de module est déplacée dans TF Buddy', $r['ok'] === true && ($patch['subcategory_id'] ?? 0) === 102
+    && ligneBrute(900)['module'] === 'hygiene' && array_search('PATCH /tasks/900', ecritsEn(), true) < array_search('POST ' . $cl, ecritsEn(), true),
+    json_encode([$r['erreur'], ecritsEn()], JSON_UNESCAPED_UNICODE));
+verifie('formulaire : la tâche du magasin rangée ailleurs ne bouge pas chez TF Buddy', !array_filter(PanelApi::$ecrits, static fn (array $e): bool
+    => in_array($e[0], ['PATCH', 'PUT', 'DELETE'], true) && preg_match('#^/tasks/4813(/|$)#', $e[1]) === 1) && ligneBrute(4813)['module'] === 'hygiene'
+    && vcType('hygiene')['formulaire'][1]['module'] === 'produit' && !in_array('POST ' . $st . '/categories/101/subcategories', array_slice(ecritsEn(), 3), true),
+    json_encode(ecritsEn(), JSON_UNESCAPED_UNICODE));
+PanelApi::$ecrits = [];
+$r = vtEcrireFormulaire('hygiene', [['tache' => 900, 'module' => 'hygiene', 'nouvelle' => null], ['tache' => 4813, 'module' => 'produit', 'nouvelle' => null]]);
+verifie('formulaire : réenregistré sans changement de module, aucun PATCH de tâche', $r['ok'] === true
+    && !array_filter(ecritsEn(), static fn (string $e): bool => str_starts_with($e, 'PATCH /tasks/')), json_encode(ecritsEn(), JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = ['PATCH /tasks/900' => 500];
+PanelApi::$ecrits = [];
+$r = vtEcrireFormulaire('hygiene', [['tache' => 900, 'module' => 'produit', 'nouvelle' => null], ['tache' => 4813, 'module' => 'produit', 'nouvelle' => null]]);
+verifie('formulaire : déplacement refusé → 424 avant la checklist, module et formulaire gardés', $r['ok'] === false && $r['statut'] === 424
+    && ligneBrute(900)['module'] === 'hygiene' && vcType('hygiene')['formulaire'][0]['module'] === 'hygiene'
+    && !array_filter(ecritsEn(), static fn (string $e): bool => str_starts_with($e, 'POST ' . $cl)), json_encode([$r['erreur'], ecritsEn()], JSON_UNESCAPED_UNICODE));
+PanelApi::$refuse = [];
+
 echo "recherche des tâches\n";
 formRemettre();
 PanelApi::$reponses['/tasks'] = [['id' => 5001, 'name' => 'Étiquettes allergènes', 'is_active' => 1, 'frequency' => 'DAILY'],

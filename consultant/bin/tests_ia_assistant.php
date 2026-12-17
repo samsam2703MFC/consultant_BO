@@ -108,10 +108,13 @@ $ins = static function (int $task, string $jour, int $niveau, int $finale, ?stri
         . ' VALUES (3, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)', [$task, $jour, $tache, $rayon, $niveau, 'moyenne', json_encode(['Tarte entamée au premier plan']),
         $jour . ' 06:00:00', $finale, $raison, 'Sam', $le ?: $jour . ' 09:00:00']);
 };
-$ins(100, '2026-11-01', 2, 4, 'Vendues au quart');
-$ins(101, '2026-11-02', 3, 3, null);                                       // même note, sans raison : pas une leçon
-$ins(102, '2026-11-03', 4, 4, 'Bien vu le comptoir plein');                // même note, avec raison : une leçon
-$ins(103, '2026-11-04', 3, 4, null, 'quiches', 'Photo du comptoir - Quiches');
+// Dans les 30 jours de l'accord et de l'analyse, quel que soit le jour où le test tourne (écrites en dur, du 1er au
+// 4/11/2026, elles en sont sorties début décembre) ; l'ordre reste celui d'avant.
+$ilYa = static fn (int $j): string => date('Y-m-d', strtotime("-$j days"));
+$ins(100, $ilYa(20), 2, 4, 'Vendues au quart');
+$ins(101, $ilYa(19), 3, 3, null);                                       // même note, sans raison : pas une leçon
+$ins(102, $ilYa(18), 4, 4, 'Bien vu le comptoir plein');                // même note, avec raison : une leçon
+$ins(103, $ilYa(17), 3, 4, null, 'quiches', 'Photo du comptoir - Quiches');
 $L = iaLeconsPour('tartes', 'Photo du comptoir - Tartes');
 verifie('les corrections du rayon, les plus récentes d’abord', count($L) === 3 && str_contains($L[0], 'Un objet étranger seul reste mineur') && str_contains($L[1], 'Bien vu') && str_contains($L[2], 'Vendues au quart'), json_encode($L, JSON_UNESCAPED_UNICODE));
 verifie('une leçon dit la proposition, le constat et la note', str_contains($L[2], '« Non conforme — majeur »') && str_contains($L[2], 'Tarte entamée') && str_contains($L[2], 'a noté « Conforme »'));
@@ -120,16 +123,16 @@ verifie('sans rayon : par le nom de la tâche', count(iaLeconsPour(null, 'Photo 
 for ($i = 0; $i < 8; $i++) { $ins(200 + $i, '2026-10-' . sprintf('%02d', 10 + $i), 2, 3, 'raison ' . $i); }
 verifie('six leçons au plus', count(iaLeconsPour('tartes', '')) === IA_LECONS_MAX);
 
-$GLOBALS['BODY'] = ['shopId' => 3, 'taskId' => 100, 'date' => '2026-11-01', 'retenir' => false];
+$GLOBALS['BODY'] = ['shopId' => 3, 'taskId' => 100, 'date' => $ilYa(20), 'retenir' => false];
 $r = wr_ia_lecons();
 verifie('une leçon écartée ne sert plus', ($r['ok'] ?? false) && !array_filter(iaLeconsPour('tartes', ''), fn ($x) => str_contains($x, 'Vendues au quart')) && ($JOURNAL[0][1] ?? '') === 'Assistant de notation');
 $liste = ep_ia_lecons();
 $ecartee = array_values(array_filter($liste['lecons'], fn ($x) => $x['taskId'] === '100'))[0] ?? [];
 verifie('elle reste listée, marquée écartée', $ecartee !== [] && $ecartee['lecon'] === false);
-$GLOBALS['BODY'] = ['shopId' => 3, 'taskId' => 100, 'date' => '2026-11-01', 'retenir' => true];
+$GLOBALS['BODY'] = ['shopId' => 3, 'taskId' => 100, 'date' => $ilYa(20), 'retenir' => true];
 wr_ia_lecons();
 verifie('et se reprend', (bool) array_filter(iaLeconsPour('tartes', '', 20), fn ($x) => str_contains($x, 'Vendues au quart')));
-$GLOBALS['BODY'] = ['shopId' => 3, 'taskId' => 100, 'date' => '2026-11-01', 'retenir' => true];
+$GLOBALS['BODY'] = ['shopId' => 3, 'taskId' => 100, 'date' => $ilYa(20), 'retenir' => true];
 $r = wr_ia_lecons();
 verifie('reprendre une leçon déjà retenue n’est pas une erreur', ($r['ok'] ?? false) === true);
 $GLOBALS['BODY'] = ['shopId' => 3, 'taskId' => 777, 'date' => '2026-11-01', 'retenir' => true];
@@ -252,7 +255,7 @@ $liste = ep_ia_analyses();
 $sTartes = array_values(array_filter($liste['sujets'], fn ($s) => $s['cle'] === 'tartes'))[0] ?? [];
 verifie('la liste des sujets et la dernière analyse', ($sTartes['n'] ?? 0) >= IA_ANALYSE_MIN_PHOTOS && isset(((array) $liste['analyses'])['tartes']));
 // Une tâche qui n'est pas une photo de comptoir.
-foreach (['2026-11-12', '2026-11-13', '2026-11-14'] as $i => $jj) {
+foreach ([$ilYa(5), $ilYa(4), $ilYa(3)] as $i => $jj) {  // dans les 30 jours de l'analyse (écrites en dur : 12-14/11/2026)
     Db::exec('INSERT INTO con_cq_ia (shop_id, task_id, jour, tache, rayon, niveau, confiance, constats, propose_le, note_finale, valide_le, lecon) VALUES (4, 1216, ?, ?, NULL, 4, ?, ?, ?, ?, ?, 1)',
         [$jj, 'Vérifier si le magasin est propre.', 'haute', '["Sol propre"]', $jj . ' 07:00:00', $i === 2 ? 3 : 4, $jj . ' 09:00:00']);
 }

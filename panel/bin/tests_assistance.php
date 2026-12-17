@@ -88,11 +88,13 @@ $p = astDetailsDe('NEW_PRODUCT', ['category' => 'food', 'estimated_price_gross' 
 verifie('nouveau produit : catégorie et prix', $p['Catégorie'] === 'Alimentaire' && $p['Prix estimé TTC'] === '3,50 €');
 $k = astConsultantDe(['membership_id' => 501, 'first_name' => 'Claire', 'last_name' => 'Fontaine', 'email' => 'pas-un-mail', 'phone' => '<script>'], [['area_key' => 'strategy', 'description' => 'D', 'duties' => ['Un', '', 3]], ['label' => 'sans clé']]);
 verifie('consultant : nom, e-mail et téléphone invalides vides, un domaine, missions propres', $k['nom'] === 'Claire Fontaine' && $k['email'] === '' && $k['telephone'] === '' && count($k['domaines']) === 1 && $k['domaines'][0]['missions'] === ['Un']);
-$reus = [['id' => 1, 'type' => 'individual', 'id_shop' => 3, 'meeting_date' => '2026-12-08', 'meeting_time' => '10:00:00', 'external_link' => 'javascript:alert(1)',
+// Des dates relatives à aujourd'hui : écrites en dur (08 et 15/12/2026), les réunions « à venir » étaient passées dès le 16/12.
+$dansJ = static fn (int $j): string => date('Y-m-d', strtotime("+$j days"));
+$reus = [['id' => 1, 'type' => 'individual', 'id_shop' => 3, 'meeting_date' => $dansJ(7), 'meeting_time' => '10:00:00', 'external_link' => 'javascript:alert(1)',
         'participants' => [['display_name' => 'Claire Fontaine', 'email' => 'leurre@exemple.be', 'participant_type' => 'CONSULTANT']],
         'agenda_items' => [['shop_id' => 3, 'title' => 'À nous', 'ref' => 'CASE-1', 'area_key' => 'sales'], ['shop_id' => 5, 'title' => 'LEURRE autre magasin']]],
-    ['id' => 2, 'type' => 'individual', 'id_shop' => 5, 'title' => 'LEURRE', 'meeting_date' => '2026-12-09'],
-    ['id' => 3, 'type' => 'group', 'meeting_date' => '2026-12-15', 'external_link' => 'https://visio.exemple.be/x', 'status' => 'cancelled']];
+    ['id' => 2, 'type' => 'individual', 'id_shop' => 5, 'title' => 'LEURRE', 'meeting_date' => $dansJ(8)],
+    ['id' => 3, 'type' => 'group', 'meeting_date' => $dansJ(14), 'external_link' => 'https://visio.exemple.be/x', 'status' => 'cancelled']];
 $R = astReunionsDuMagasin($reus, 3);
 verifie('réunions : celles du magasin et de groupe seulement', array_column($R, 'id') === [1, 3]);
 verifie('réunion : heure, lien non https retiré, annulée', $R[0]['heure'] === '10:00' && $R[0]['lien'] === '' && $R[1]['lien'] === 'https://visio.exemple.be/x' && $R[1]['annulee']);

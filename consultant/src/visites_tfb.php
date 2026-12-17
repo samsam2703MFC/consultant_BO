@@ -505,7 +505,8 @@ function vtTacheLue(int $id, ?string &$erreur = null): ?array
 /**
  * Modifier une tâche de visite (`visite_seule` dans con_controle ; une tâche du magasin est refusée sans rien envoyer) :
  * relue (GET /tasks), PATCH /tasks/{id} avec ses 11 champs relus sauf ceux qu'on change (`reference_image` omis : le contrat
- * le garde), relue. $changes : `nom`, `description`, `photoRequise` (bool), `sousCategorie` (id). Rend ['ok','operations','erreur'].
+ * le garde), relue. $changes : `nom`, `description`, `photoRequise` (bool), `sousCategorie` (id : le module, déplacé dans TF Buddy ;
+ * déjà là, rien n'est écrit). Rend ['ok','operations','erreur'].
  */
 function vtPatchTache(int $id, array $changes): array
 {
@@ -516,6 +517,10 @@ function vtPatchTache(int $id, array $changes): array
     }
     $t = vtTacheLue($id, $e);
     if ($t === null) { return ['ok' => false, 'operations' => [], 'erreur' => $e]; }
+    $subLue = (int) ($t['subcategory_id'] ?? $t['subcategory']['id'] ?? 0);
+    $subVoulue = array_key_exists('sousCategorie', $changes) ? (int) $changes['sousCategorie'] : 0;
+    // Un déplacement seul vers la sous-catégorie que la tâche a déjà : rien à écrire.
+    if (array_keys($changes) === ['sousCategorie'] && $subVoulue > 0 && $subLue === $subVoulue) { return ['ok' => true, 'operations' => [], 'erreur' => null]; }
     $corps = [];
     foreach (VT_CHAMPS_TACHE as $k) { $corps[$k] = $t[$k] ?? null; }
     $corps['description'] ??= $t['base_description'] ?? null;
@@ -537,6 +542,10 @@ function vtPatchTache(int $id, array $changes): array
     if ($apres === null) { return ['ok' => false, 'operations' => $ops, 'erreur' => 'Tâche non relue après la modification : ' . $e]; }
     if (array_key_exists('nom', $changes) && trim((string) ($apres['name'] ?? '')) !== $corps['name']) {
         return ['ok' => false, 'operations' => $ops, 'erreur' => 'TF Buddy n’a pas pris le nouveau nom'];
+    }
+    $subRelue = (int) ($apres['subcategory_id'] ?? $apres['subcategory']['id'] ?? 0);
+    if ($subVoulue > 0 && $subRelue > 0 && $subRelue !== $subVoulue) {
+        return ['ok' => false, 'operations' => $ops, 'erreur' => 'TF Buddy n’a pas pris le nouveau module de « ' . $corps['name'] . ' »'];
     }
     Db::exec('UPDATE con_controle SET nom = ?, modifie_le = ? WHERE tfb_task_id = ?', [mb_substr(trim((string) ($apres['name'] ?? $corps['name'])), 0, 190), date('Y-m-d H:i:s'), $id]);
     return ['ok' => true, 'operations' => $ops, 'erreur' => null];
@@ -668,7 +677,7 @@ function vtChecklistTaches(int $cl, array &$noms = []): ?array
 /**
  * Écrit le formulaire d'un type dans TF Buddy. $controles : liste ordonnée de ['tache' => int|null, 'module' => code,
  * 'nouvelle' => ['nom','nomNl','ref','photo','reponse','choix','min','max','unite','score','poids','description']|null].
- * Étapes : la structure (pour les tâches à créer) ; les tâches nouvelles (POST /tasks sans fréquence, ni jour, ni heure,
+ * Étapes : la structure (pour les tâches à créer et les tâches de visite changées de module, déplacées dans TF Buddy) ; les tâches nouvelles (POST /tasks sans fréquence, ni jour, ni heure,
  * ni niveau, inscrites dans con_controle aussitôt ; le néerlandais par name-aliases) ; la checklist « Visite · <type> »
  * (créée et son numéro écrit dans le type aussitôt, ou renommée avec son corps complet relu) ; les lignes en moins et en
  * trop, puis l'ordre entier ; la relecture. Le type ne reçoit `formulaire` que si l'ordre relu est celui demandé.
@@ -720,15 +729,32 @@ function vtEcrireFormulaire(string $code, array $controles): array
         }
     }
 
-    // 2. La structure, pour les seules tâches à créer.
+    // 1 bis. Les tâches de visite que le formulaire range sous un autre module que le leur (con_controle) : TF Buddy les déplace dans
+    // la sous-catégorie de ce module (17/12/2026). Une tâche du magasin ne bouge jamais : son module reste un rangement du cockpit.
+    $aDeplacer = [];
+    foreach ($demandes as $d) {
+        if ($d['tache'] === null) { continue; }
+        $c = vtControle($d['tache']);
+        if ($c !== null && $c['visiteSeule'] && $c['module'] !== $d['module']) { $aDeplacer[$d['tache']] ??= $d['module']; }
+    }
+
+    // 2. La structure, pour les tâches à créer et celles à déplacer.
+    $besoin = array_values(array_unique(array_merge($aCreer, array_values($aDeplacer))));
     $subs = []; $trouves = [];
-    if ($aCreer !== []) {
-        $subs = vtStructure($aCreer, true, $ops, $e, $voulus, $trouves);
+    if ($besoin !== []) {
+        $subs = vtStructure($besoin, true, $ops, $e, $voulus, $trouves);
         // Le nom qu'a la sous-catégorie chez TF Buddy est gardé dès qu'elle existe, même si la suite est refusée.
         foreach ($trouves as $m => $nomTfb) { vtModuleNomGarder((string) $m, $nomTfb); }
-        foreach (array_unique($aCreer) as $m) {
+        foreach ($besoin as $m) {
             if (!isset($subs[$m])) { return $fin(false, VT_REFUS_TFB, 'Structure « ' . VT_SECTION_NOM . ' » : ' . ($e ?? 'sous-catégorie ' . vtModuleNomPour($m, $voulus) . ' absente')); }
         }
+    }
+    // 2 bis. Les déplacements : PATCH /tasks/{id} complet (relu avant et après), puis le module dans con_controle.
+    foreach ($aDeplacer as $t => $m) {
+        $p = vtPatchTache((int) $t, ['sousCategorie' => $subs[$m]]);
+        $ops = array_merge($ops, $p['operations']);
+        if (!$p['ok']) { return $fin(false, VT_REFUS_TFB, 'Tâche n° ' . $t . ' : ' . $p['erreur']); }
+        Db::exec('UPDATE con_controle SET module = ?, modifie_le = ? WHERE tfb_task_id = ?', [$m, date('Y-m-d H:i:s'), (int) $t]);
     }
 
     // 3. Les tâches nouvelles, chacune inscrite dès sa création ; une référence ou un nom déjà inscrit reprend sa tâche.
@@ -1072,13 +1098,14 @@ function vtRefus(int $statut, string $erreur, ?array $ops = null): array
 }
 
 /**
- * PUT /visites/controles/{tache} {photo, reponse, choix, min, max, unite, score, poids, module?, nom?, nomNl?} (siège ; un
- * `moduleNom` envoyé est ignoré : seul un nom que TF Buddy a se garde).
+ * PUT /visites/controles/{tache} {photo, reponse, choix, min, max, unite, score, poids, module?, moduleNom?, nom?, nomNl?} (siège ;
+ * `moduleNom` ne sert qu'à nommer la sous-catégorie d'une tâche de visite déplacée : seul le nom que TF Buddy a se garde).
  * Un champ absent garde sa valeur. Tâche du magasin (pas `visite_seule`) : ses réglages du cockpit seuls ; un nom, un
  * néerlandais ou une photo obligatoire qui changent ce que TF Buddy a → 422 VT_MAGASIN_REFUS, une photo sous `obligatoire` quand
  * la tâche demande la photo → 422 VT_PHOTO_REFUS ; sans ligne, elle en reçoit une (ref t<id>, module demandé, sinon celui d'un
  * formulaire, sinon celui de sa sous-catégorie). Tâche de visite : le néerlandais (name-aliases), puis le nom et la photo
- * requise (vtPatchTache, corps complet relu) partent dans TF Buddy AVANT la base ; un refus → 424 avec les opérations, rien
+ * requise, et le module changé (la sous-catégorie « Visites › Visites › <module> », créée s'il le faut ; 17/12/2026) (vtPatchTache,
+ * corps complet relu) partent dans TF Buddy AVANT la base ; un refus → 424 avec les opérations, rien
  * d'écrit dans con_controle. Porte fermée (vtEcrituresOuvertes) : un changement qui partirait chez TF Buddy → 409 VT_FERME, rien
  * d'écrit ; un changement des seuls réglages du cockpit passe. Rend {ok, controle, operations}.
  */
@@ -1112,6 +1139,9 @@ function wr_visites_controle_put(int $id): array
     $nlChange = $nl !== null && $nl !== '' && $nl !== (string) $nlActuel;
     if ($nom === '') { return vtRefus(422, 'Le nom ne peut pas être vide'); }
     $requiseVoulue = $g['photo'] === 'obligatoire';
+    // Une tâche de visite changée de module va dans la sous-catégorie de ce module chez TF Buddy (17/12/2026) ; une tâche du magasin
+    // n'y bouge pas, son module ne change que dans le cockpit.
+    $deplacer = !$magasin && $c !== null && $module !== $c['module'];
     if ($magasin) {
         if ($nomChange || $nlChange || ($t !== null && !$photoRequise && $requiseVoulue)) { return vtRefus(422, VT_MAGASIN_REFUS); }
         if ($photoRequise && !$requiseVoulue) { return vtRefus(422, VT_PHOTO_REFUS); }
@@ -1128,7 +1158,17 @@ function wr_visites_controle_put(int $id): array
         if ($requiseVoulue !== $requiseGardee || ($t !== null && $requiseVoulue !== $photoRequise)) { $changes['photoRequise'] = $requiseVoulue; }
         // La porte : ce qui partirait chez TF Buddy est refusé en 409 tant qu'elle est fermée, et rien ne s'écrit dans le cockpit ;
         // un changement des seuls réglages du cockpit passe.
-        if (($nlChange || $changes !== []) && vtEcrituresOuvertes() === null) { return vtFermeRefus(); }
+        if (($nlChange || $changes !== [] || $deplacer) && vtEcrituresOuvertes() === null) { return vtFermeRefus(); }
+        if ($deplacer) {
+            $voulus = [];
+            $moduleNom = mb_substr(trim((string) ($b['moduleNom'] ?? '')), 0, 60);
+            if ($moduleNom !== '') { $voulus[$module] = $moduleNom; }
+            $trouves = [];
+            $subs = vtStructure([$module], true, $ops, $e, $voulus, $trouves);
+            foreach ($trouves as $m => $nomTfb) { vtModuleNomGarder((string) $m, $nomTfb); }
+            if (!isset($subs[$module])) { return vtRefus(VT_REFUS_TFB, 'Structure « ' . VT_SECTION_NOM . ' » : ' . ($e ?? 'sous-catégorie ' . vtModuleNomPour($module, $voulus) . ' absente'), $ops); }
+            $changes['sousCategorie'] = $subs[$module];
+        }
         if ($nlChange) {
             $e = vtNlEcrire($id, $nom ?? $nomActuel, $nl, $ops);
             if ($e !== null) { return vtRefus(VT_REFUS_TFB, $e, $ops); }
@@ -1154,7 +1194,8 @@ function wr_visites_controle_put(int $id): array
             $maintenant, 'Siège', $id]);
     }
     vtRelireSiEcrit($ops);
-    // `moduleNom` n'est pas gardé ici : la tâche est seulement rangée, TF Buddy n'a pas de sous-catégorie à ce nom.
+    // Une tâche du magasin est seulement rangée : son `moduleNom` n'est pas gardé (TF Buddy n'a pas de sous-catégorie à ce nom).
+    // Celui d'une tâche de visite déplacée l'est, par vtStructure, sous le nom qu'a la sous-catégorie chez TF Buddy.
     journalAdd('Admin', 'Visites', null, 'Contrôle « ' . ($nomChange ? $nom : $nomActuel) . ' » (tâche TF Buddy n° ' . $id . ') réglé');
     return ['ok' => true, 'controle' => vtControleRelu($id), 'operations' => $ops];
 }

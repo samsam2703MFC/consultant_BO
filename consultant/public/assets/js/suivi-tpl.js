@@ -48,18 +48,15 @@ export function tplSvTableau(c, x){
   const { esc } = x, s = c.sv;
   const apercu = s.apercu ? `<div class="sv-voile" ${x.A(s.fermerApercu)}><div class="sv-modal" ${x.A(() => {})}><div class="mko-ct"><span class="mko-lab">${esc(s.apercu.titre)}</span><button ${x.A(s.fermerApercu)} class="mko-pied-btn" style="margin-left:auto">Fermer</button></div>
       ${s.apercu.chargement ? '<div class="mko-corps mko-mu">Mise en page du rapport…</div>' : `<iframe class="sv-ifr" srcdoc="${esc(s.apercu.html)}" title="Aperçu du rapport"></iframe>`}</div></div>` : '';
-  if (s.indispo && !s.onglets) { return `<div data-screen="suivi-assistant">${panne(esc, s.indispo)}</div>`; }
+  if (s.indispo && !s.seg) { return `<div data-screen="suivi-assistant">${panne(esc, s.indispo)}</div>`; }
   if (s.chargement) { return `<div data-screen="suivi-assistant">${attente(esc, 'Lecture des visites et de ce qui attend le bureau…')}</div>`; }
-  const tete = `<div class="sva-tete"><div><h1 class="sva-h1">${esc(s.titre || 'Créer une visite')}</h1><p class="sva-chapo">${esc(s.chapo || '')}</p></div>
-    <span class="sva-tete-act">${s.effacer ? `<button ${x.A(s.effacer)} class="mko-pied-btn sva-effacer" title="Effacer cette visite et tout ce qu’elle a produit">Effacer la visite</button>` : ''}<button ${x.A(s.relire)} class="mko-pied-btn" title="${esc(s.lu)}">Relire</button></span></div>`;
-  const onglets = `<div class="sva-onglets">${s.onglets.map(o => `<button ${x.A(o.ouvrir)} class="sva-og${o.on ? ' on' : ''}">${o.pt ? `<i class="sva-pt ${esc(o.pt)}"></i>` : ''}${o.nom ? esc(o.nom) + (o.court ? ' · ' : '') : ''}<b>${esc(o.court)}</b>${o.quoi ? ` <em class="${o.urgent ? 'att' : ''}">${esc(o.quoi)}</em>` : ''}${o.echeance ? ` <em class="${o.urgent ? 'att' : ''}">${esc(o.echeance)}</em>` : ''}</button>`).join('')}
-    ${s.autres ? sel(x, esc, s.setAutre, s.autres, 'height:34px;margin-bottom:2px;max-width:220px') : ''}
-    <button ${x.A(s.creer.ouvrir)} class="sva-og plus${s.creer.on ? ' on' : ''}">${ic('plus')}Créer une visite</button>
-    ${s.ongletPoints ? `<button ${x.A(s.ongletPoints.ouvrir)} class="sva-og pts${s.ongletPoints.on ? ' on' : ''}">${s.ongletPoints.retard ? '<i class="sva-pt ko"></i>' : ''}Points décidés <b>${esc(s.ongletPoints.n)}</b>${s.ongletPoints.retard ? ` <em class="att">${esc(s.ongletPoints.retard)} en retard</em>` : ''}</button>` : ''}
-    ${s.ongletNonSignees ? `<button ${x.A(s.ongletNonSignees.ouvrir)} class="sva-og ns${s.ongletNonSignees.on ? ' on' : ''}" title="Les visites pas encore signées sur la tablette : les ouvrir ou les effacer">${s.ongletNonSignees.passees ? '<i class="sva-pt ko"></i>' : ''}Non signées <b>${esc(s.ongletNonSignees.n)}</b>${s.ongletNonSignees.passees ? ` <em class="att">${esc(s.ongletNonSignees.passees)} jamais faite${s.ongletNonSignees.passees > 1 ? 's' : ''}</em>` : ''}</button>` : ''}
-    ${s.ongletTypes ? `<button ${x.A(s.ongletTypes.ouvrir)} class="sva-og ty${s.ongletTypes.on ? ' on' : ''}">Types de visite</button>` : ''}
-    ${s.ongletControles ? `<button ${x.A(s.ongletControles.ouvrir)} class="sva-og ty${s.ongletControles.on ? ' on' : ''}">Contrôles</button>` : ''}
-    <span class="sva-og-aide">Chaque visite qui attend quelque chose de vous garde son onglet.</span></div>`;
+  const tete = `<div class="sva-tete"><div><h1 class="sva-h1">${esc(s.titre || 'À traiter')}</h1><p class="sva-chapo">${esc(s.chapo || '')}</p></div>
+    ${s.effacer ? `<span class="sva-tete-act"><button ${x.A(s.effacer)} class="mko-pied-btn sva-effacer" title="Effacer cette visite et tout ce qu’elle a produit">Effacer la visite</button></span>` : ''}</div>`;
+  // La barre (17/12/2026, maquette visites-visuel) : un sélecteur segmenté sur une ligne, puis Relire (« relu à » au survol) et « + Créer une visite ».
+  const onglets = `<div class="sva-barre"><div class="seg sva-barre-seg">${s.seg.map(o => `<button ${x.A(o.ouvrir)} class="${o.on ? 'is-on' : ''}"${o.titre ? ` title="${esc(o.titre)}"` : ''}>${esc(o.nom)}${o.n != null ? `<small class="${o.ko ? 'ko' : ''}">${esc(o.n)}</small>` : ''}${o.fermer ? `<span ${x.A(o.fermer)} class="sva-barre-x" role="button" aria-label="Fermer la visite" title="Fermer">×</span>` : ''}</button>`).join('')}</div>
+    <span class="sva-barre-esp"></span><button ${x.A(s.relire)} class="btn" title="${esc(s.lu)}">Relire</button>
+    <button ${x.A(s.creer.ouvrir)} class="btn btn--primary sva-creer${s.creer.on ? ' is-on' : ''}">+ Créer une visite</button></div>`;
+  if (s.traiter) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts sva-traiter">${tplTraiter(s.traiter, x)}</div>${apercu}</div>`; }
   if (s.pointsDecides) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplPointsDecides(s.pointsDecides, x)}</div>${apercu}</div>`; }
   if (s.types) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplTypes(s.types, x)}</div>${apercu}</div>`; }
   if (s.controles) { return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-pts">${tplControles(s.controles, x)}</div>${apercu}</div>`; }
@@ -73,6 +70,18 @@ export function tplSvTableau(c, x){
     gauche = `<div class="sva-ouvert"><div class="sva-pl">${e.n ? 'Étape ' + e.n + ' sur ' + NB_ETAPES : 'Sur la tablette'} · ${esc(e.nom)}</div>${pasHtml(s.pas, x)}</div>`;
   }
   return `<div data-screen="suivi-assistant">${tete}${msgDe(esc, s.msg)}${onglets}<div class="sva-panneau sva-h">${barre}<div class="sva-gauche">${gauche}</div><div class="sva-droite">${s.fiche ? ficheHtml(s.fiche, x) : ''}</div></div>${apercu}</div>`;
+}
+
+/* « À traiter » (17/12/2026, maquette docs/maquettes/visites-visuel) : un tableau groupé par étape ; la couleur du texte dit
+ * l'urgence (rouge : délai court, retard, pas faite ; vert : en visite), le point de 8 px le feu du magasin. Pas de badge. */
+function tplTraiter(T, x){
+  const { esc } = x;
+  if (!T.groupes.length) { return `<div class="sva-tr-vide">Rien n’attend le bureau.<button ${x.A(T.creer)} class="btn">+ Créer une visite</button></div>`; }
+  return `<div style="overflow-x:auto"><table class="mko-tab sv-tab sva-tr-tab"><thead><tr><th>Magasin</th><th>Visite</th><th>Où elle en est</th><th>Échéance</th><th>Consultant</th><th></th></tr></thead><tbody>
+    ${T.groupes.map(g => `<tr class="g"><td colspan="6">${esc(g.nom)} · ${g.lignes.length}</td></tr>${g.lignes.map(l => `<tr class="clic" ${x.A(l.ouvrir)}>
+      <td><i class="sva-feu ${esc(l.feu)}"></i>${esc(l.court)}</td><td>${esc(l.visite)}</td><td class="${esc(l.etatCls)}">${esc(l.etat)}</td>
+      <td class="${esc(l.echCls)}">${esc(l.ech)}</td><td class="mu">${esc(l.consultant || '—')}</td><td class="act">${esc(l.action)} ›</td></tr>`).join('')}`).join('')}
+  </tbody></table></div><div class="sva-tr-pied">La plus pressée d’abord. Une ligne ouverte prend sa place dans la barre, fermée par ×.</div>`;
 }
 
 /* L'onglet des visites non signées (19/11/2026) : par groupe, chaque visite s'ouvre dans l'assistant ou s'efface. */
@@ -102,8 +111,8 @@ function tplTypes(T, x){
   // L'assistant, à la place du type ouvert : il reprend les morceaux de l'écran (réglages, barre des étapes, contrôle ouvert, ajout).
   if (T.assistant) {
     const xa = Object.assign({}, x, { sv: { reglages: (R, id) => reglagesHtml(R, R.profils, R.setProfil, x, id), ed: e => edHtml(e, x), refus: r => refusHtml(r, x),
-      stepper: e => stepperHtml(e, x, { sansPhases: true, cls: 'sva-as-st', label: 'Les étapes de l’assistant' }), recherche: (r, ph) => rechercheHtml(r, x, ph),
-      module: (m, fn) => moduleBtnHtml(m, fn, x) } });
+      stepper: e => stepperHtml(e, x, { sansPhases: true, cls: 'sva-as-st', label: 'Les étapes de l’assistant' }),
+      barre: B => barreHtml(B, x), panneau: P => panneauHtml(P, x), liste: (G, L, o) => listeHtml(G, L, x, o) } });
     return `<div class="sva-ty">${liste}${tplAssistant(T.assistant, xa)}</div>`;
   }
   if (!E) { return `<div class="sva-ty">${liste}<div class="sva-ty-d"><div class="mko-mu">Aucun type.</div></div></div>`; }
@@ -119,11 +128,10 @@ function tplTypes(T, x){
       lignes.push(`<tr><td>${esc(c.libelle)}</td><td class="${c.photo === 'aucune' ? 'mu' : ''}">${esc(c.photo)}</td><td class="${c.sansReponse ? 'mu' : ''}">${esc(c.reponse)}</td></tr>`); });
     groupes = `<table class="mko-tab sv-tab sva-ptab sva-ty-tab"><thead><tr><th>Contrôle</th><th>Photo</th><th>Réponse</th></tr></thead><tbody>${lignes.join('')}</tbody></table>`;
   }
-  const moduleBtn = Fo ? moduleBtnHtml(Fo.module, Fo.ajouterModule, x) : '';
   const pied = Fo ? Fo.pied : T.lecture;
   const detail = `<div class="sva-ty-d"><h3 class="sva-as-h${E.actif ? '' : ' mu'}"><span>${esc(E.nom)}${E.actif ? '' : ' <small>inactif</small>'}</span>${E.assistant ? `<button ${x.A(E.assistant)} class="mko-pied-btn">Assistant du type</button>` : ''}</h3>${reglages}${groupes}
     ${T.erreur ? `<div class="ko sva-ty-err">${esc(T.erreur)}</div>` : ''}${Fo && Fo.erreur ? refusHtml(Fo.erreur, x) : ''}
-    <div class="sva-ty-btns"><button ${x.A(T.enregistrer)} class="cx-btn prim" ${T.busy ? 'disabled' : ''}>${T.busy ? 'Enregistrement…' : 'Enregistrer le type'}</button><button ${x.A(T.desactiver)} class="mko-pied-btn">${E.actif ? 'Désactiver' : 'Réactiver'}</button>${moduleBtn}</div>
+    <div class="sva-ty-btns"><button ${x.A(T.enregistrer)} class="cx-btn prim" ${T.busy ? 'disabled' : ''}>${T.busy ? 'Enregistrement…' : 'Enregistrer le type'}</button><button ${x.A(T.desactiver)} class="mko-pied-btn">${E.actif ? 'Désactiver' : 'Réactiver'}</button></div>
     ${pied ? `<p class="sva-ty-pied">${esc(pied)}</p>` : ''}</div>`;
   return `<div class="sva-ty">${liste}${detail}</div>`;
 }
@@ -131,7 +139,7 @@ function tplTypes(T, x){
 // Les réglages d'un type (le type ouvert, l'étape 1 de l'assistant) : nom, mode, durée, annoncée ou inopinée, rapport automatique, profil.
 function reglagesHtml(E, profils, setProfil, x, nomId){
   const { esc } = x;
-  const seg = (opts) => `<span class="sv-duo">${opts.map(o => `<button ${x.A(o.fn)} class="${o.on ? 'on' : ''}"${o.off ? ` disabled title="${esc(o.off)}"` : ''}>${esc(o.nom)}</button>`).join('')}</span>`;
+  const seg = (opts) => segHtml(opts, x);
   const mode = seg([{ nom: 'Sur place', on: E.mode === 'sur_place', fn: E.setMode('sur_place') }, { nom: 'Visio', on: E.mode === 'visio', fn: E.setMode('visio') }, { nom: 'Au choix', on: E.mode === 'au_choix', fn: E.setMode('au_choix') }]);
   return `<div class="sva-ty-reg">
     <div class="f"><label>Nom</label><input class="mko-inp"${nomId ? ` id="${esc(nomId)}"` : ''} value="${esc(E.nom)}" ${x.I(E.setNom)}></div>
@@ -142,10 +150,8 @@ function reglagesHtml(E, profils, setProfil, x, nomId){
     <div class="f"><label>Profil</label>${sel(x, esc, setProfil, profils, 'height:34px')}</div></div>`;
 }
 
-// « + Module » : le bouton, ou le nom du module à ajouter.
-const moduleBtnHtml = (M, ajouterModule, x) => M.ouvert
-  ? `<span class="sva-l2-mod"><input class="mko-inp" id="sva-l2-mod" placeholder="Nom du module" value="${x.esc(M.nom)}" ${x.I(M.setNom)}><button ${x.A(M.ajouter)} class="mko-pied-btn">Ajouter le module</button><button ${x.A(M.annuler)} class="mko-pied-btn">Annuler</button></span>`
-  : `<button ${x.A(ajouterModule)} class="mko-pied-btn">+ Module</button>`;
+// Le sélecteur segmenté du design system (§7.6) : [{nom, on, fn, off}] ; `off` grise le choix et dit pourquoi.
+const segHtml = (opts, x) => `<div class="seg">${opts.map(o => `<button ${x.A(o.fn)} class="${o.on ? 'is-on' : ''}"${o.off ? ` disabled title="${x.esc(o.off)}"` : ''}>${x.esc(o.nom)}</button>`).join('')}</div>`;
 
 // « Ajouter un contrôle » : la recherche dans les tâches TF Buddy, ses résultats, et la création d'une tâche de visite.
 function rechercheHtml(R, x, ph){
@@ -160,28 +166,48 @@ function rechercheHtml(R, x, ph){
 // Un refus du serveur, en clair : le message, puis chaque opération refusée par TF Buddy.
 const refusHtml = (R, x) => `<div class="ko sva-ty-err">${x.esc(R.txt)}</div>${R.ops && R.ops.length ? `<ul class="sva-l2-ops">${R.ops.map(o => `<li>${x.esc(o)}</li>`).join('')}</ul>` : ''}`;
 
-/* Le formulaire d'un type écrit dans TF Buddy (lot 2) : poignée (glisser-déposer) et ↑ ↓ au clavier, une ligne ouverte en dessous de
- * la sienne, « Ajouter un contrôle » (recherche dans les tâches TF Buddy, ou création d'une tâche de visite). */
-function formulaireHtml(F, x){
+/* Les contrôles d'un type (17/12/2026, maquette docs/maquettes/checklists-visuel) : la barre « Contrôles » et ses trois ajouts, le
+ * panneau de l'ajout ouvert juste dessous (au-dessus de la liste), puis la liste par module. Un module se replie d'un clic, « + ici »
+ * ajoute une tâche dedans. La valeur habituelle s'écrit en gris, l'exception en noir ; « aussi au magasin » sous le nom. Servis au
+ * type ouvert et à l'étape 3 de l'assistant (x.sv). Pas de badge. */
+function barreHtml(B, x){
+  const b = (k, nom, fn) => `<button ${x.A(fn)} class="btn sva-cb-b${B.on === k ? ' is-on' : ''}" aria-pressed="${B.on === k ? 'true' : 'false'}">${nom}</button>`;
+  return `<div class="sva-cbar"><h4>${x.esc(B.titre)}<small>${x.esc(B.sous)}</small></h4>${b('tache', '+ Tâche', B.tache)}${b('checklist', '+ Checklist TF Buddy', B.checklist)}${b('module', '+ Module', B.module)}</div>`;
+}
+function panneauHtml(P, x){
+  if (!P) { return ''; }
   const { esc } = x;
+  let corps = '';
+  if (P.quoi === 'module') {
+    const M = P.module;
+    corps = `<div class="sva-cb-mod"><input class="mko-inp" id="sva-l2-mod" placeholder="Nom du module" value="${esc(M.nom)}" ${x.I(M.setNom)}><button ${x.A(M.ajouter)} class="btn btn--primary">Ajouter le module</button></div>`;
+  } else if (P.quoi === 'checklist') { corps = tplChecklist(P.checklist, x); }
+  else { corps = rechercheHtml(P.recherche, x, 'Chercher une tâche TF Buddy, ou taper le nom d’un contrôle à créer…'); }
+  return `<div class="sva-cb-p"><div class="sva-cb-pt"><span>${esc(P.titre)}</span><button ${x.A(P.fermer)} class="btn">Fermer</button></div>${corps}</div>`;
+}
+/* La liste : G les modules {module, nom, n, src, plie, basculer, ici, vide, deposer}, L les lignes {k, module, libelle, sous, introuvable,
+ * photo, photoMu, reponse, reponseMu, score, scoreMu, ouvert, off, ouvrir, monter, descendre, glisser, deposer, ed, garde, basculer} ;
+ * o.cases : une case par ligne (l'assistant). */
+function listeHtml(G, L, x, o){
+  const { esc } = x, cases = !!(o && o.cases), n = cases ? 6 : 5;
   const rangs = [];
-  F.groupes.forEach(g => {
-    rangs.push(`<tr class="mod" ${x.DP(g.deposer)}><td></td><td colspan="5">${esc(g.nom)} · ${g.n}</td></tr>`);
-    if (!g.n) { rangs.push(`<tr ${x.DP(g.deposer)}><td></td><td colspan="5" class="mu">Glissez un contrôle ici.</td></tr>`); }
-    F.lignes.filter(l => l.module === g.module).forEach(l => {
-      rangs.push(`<tr class="clic${l.ouvert ? ' on' : ''}" ${x.A(l.ouvrir)} ${x.DP(l.deposer)}>
+  G.forEach(g => {
+    rangs.push(`<tr class="mod sva-cm${g.plie ? ' plie' : ''}" ${x.DP(g.deposer)}><td colspan="${n}"><button ${x.A(g.basculer)} class="sva-cm-t" aria-expanded="${g.plie ? 'false' : 'true'}" title="${g.plie ? 'Déplier' : 'Replier'}"><i>${g.plie ? '›' : '⌄'}</i>${esc(g.nom)} · ${esc(g.n)}${g.src ? `<span class="sva-cm-src">${esc(g.src)}</span>` : ''}</button>${g.plie ? '' : `<button ${x.A(g.ici)} class="sva-cm-ici" title="Ajouter une tâche dans « ${esc(g.nom)} »">+ ici</button>`}</td></tr>`);
+    if (g.plie) { return; }
+    if (g.vide) { rangs.push(`<tr ${x.DP(g.deposer)}><td colspan="${n}" class="mu">Glissez un contrôle ici.</td></tr>`); }
+    L.filter(l => l.module === g.module).forEach(l => {
+      rangs.push(`<tr class="clic${l.ouvert ? ' on' : ''}${l.off ? ' off' : ''}" ${x.A(l.ouvrir)} ${x.DP(l.deposer)}>
+        ${cases ? `<td class="sva-cl-case"><input type="checkbox" aria-label="Garder « ${esc(l.libelle)} »"${l.garde ? ' checked' : ''} ${x.A(l.basculer)}></td>` : ''}
         <td class="sva-l2-poi"><span class="sva-l2-h" draggable="true" ${x.DS(l.glisser)} ${x.A(() => {})} title="Glisser pour changer l’ordre ou le module">⋮⋮</span><button ${x.A(l.monter)} class="sva-l2-mv" title="Monter" aria-label="Monter « ${esc(l.libelle)} »">↑</button><button ${x.A(l.descendre)} class="sva-l2-mv" title="Descendre" aria-label="Descendre « ${esc(l.libelle)} »">↓</button></td>
-        <td class="${l.introuvable ? 'ko' : ''}">${esc(l.libelle)}</td><td class="${l.introuvable ? 'ko' : l.magasin ? '' : 'mu'}">${l.introuvable ? 'introuvable chez TF Buddy' : esc(l.tache)}</td>
-        <td class="${l.photo === 'aucune' ? 'mu' : ''}">${esc(l.photo)}</td><td class="${l.sansReponse ? 'mu' : ''}">${esc(l.reponse)}</td><td class="${l.score === '—' ? 'mu' : ''}">${esc(l.score)}</td></tr>`);
-      if (l.ed) { rangs.push(`<tr class="sva-l2-edr"><td></td><td colspan="5">${edHtml(l.ed, x)}</td></tr>`); }
+        <td class="${l.introuvable ? 'ko' : ''}">${esc(l.libelle)}${l.sous ? `<small class="sva-sous${l.introuvable ? ' ko' : ''}">${esc(l.sous)}</small>` : ''}</td>
+        <td class="sva-nw${l.photoMu ? ' mu' : ''}">${esc(l.photo)}</td><td class="sva-nw${l.reponseMu ? ' mu' : ''}">${esc(l.reponse)}</td><td class="sva-nw${l.scoreMu ? ' mu' : ''}">${esc(l.score)}</td></tr>`);
+      if (l.ed) { rangs.push(`<tr class="sva-l2-edr"><td colspan="${cases ? 2 : 1}"></td><td colspan="4">${edHtml(l.ed, x)}</td></tr>`); }
     });
   });
-  const R = F.recherche, Aj = F.ajout;
-  // « Ajouter : Une tâche | Une checklist TF Buddy » (assistant des types, maquette apres-type.png) ; « Une tâche » : l'ajout du lot 2.
-  const tete = `<div class="sva-cl-tete"><b>Ajouter</b><span class="sv-duo"><button ${x.A(Aj.uneTache)} class="${Aj.checklist ? '' : 'on'}">Une tâche</button><button ${x.A(Aj.uneChecklist)} class="${Aj.checklist ? 'on' : ''}">Une checklist TF Buddy</button></span></div>`;
-  const ajout = Aj.checklist ? `<div class="sva-l2-aj">${tete}${tplChecklist(Aj.checklist, x)}</div>`
-    : `<div class="sva-l2-aj">${tete}${rechercheHtml(R, x)}</div>`;
-  return `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-l2-tab"><thead><tr><th></th><th>Contrôle</th><th>Tâche TF Buddy</th><th>Photo</th><th>Réponse</th><th>Score</th></tr></thead><tbody>${rangs.join('')}</tbody></table>${ajout}`;
+  return `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-l2-tab${cases ? ' sva-as-tab' : ''}"><thead><tr>${cases ? '<th></th>' : ''}<th></th><th>Contrôle</th><th>Photo</th><th>Réponse</th><th>Score</th></tr></thead><tbody>${rangs.join('')}</tbody></table>`;
+}
+function formulaireHtml(F, x){
+  return barreHtml(F.barre, x) + panneauHtml(F.panneau, x) + listeHtml(F.groupes, F.lignes, x);
 }
 
 /* Un contrôle ouvert : néerlandais, photo, réponse (unité et bornes d'un nombre, choix), score ; grisé pour une tâche du magasin. */
@@ -190,7 +216,7 @@ function edHtml(E, x){
   const f = (lab, corps, cls) => `<div class="f${cls ? ' ' + cls : ''}"><label>${esc(lab)}</label>${corps}</div>`;
   const inp = (v, fn, off, ph) => `<input class="mko-inp" value="${esc(v == null ? '' : v)}"${ph ? ` placeholder="${esc(ph)}"` : ''} ${off ? 'disabled' : x.I(fn)}>`;
   const liste = (opts, fn, off) => `<select class="mko-inp" ${off ? 'disabled' : x.C(fn)}>${opts.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
-  const photo = `<span class="sv-duo">${E.photos.map(o => `<button ${x.A(o.fn)} class="${o.on ? 'on' : ''}"${o.off ? ` disabled title="${esc(o.off)}"` : ''}>${esc(o.nom)}</button>`).join('')}</span>`;
+  const photo = segHtml(E.photos, x);
   const champs = [
     E.nom ? f('Nom', inp(E.nom.v, E.nom.set, E.nom.off) + (E.nom.aide ? `<small class="sva-ty-aide">${esc(E.nom.aide)}</small>` : ''), 'sva-l2-nom') : '',
     f('Néerlandais', inp(E.nl, E.setNl, E.nlOff)),

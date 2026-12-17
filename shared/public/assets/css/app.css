@@ -1449,18 +1449,25 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-h1{font:400 26px/1.1 var(--font-display);margin:2px 0 0}
 .sva-chapo{color:var(--color-text-muted);font-size:12.5px;margin:6px 0 0;max-width:640px}
 .sva-ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.sva-onglets{display:flex;gap:5px;margin-top:16px;align-items:flex-end;flex-wrap:wrap}
-.sva-og{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:11px 11px 0 0;background:rgba(255,255,255,.45);border:1px solid var(--sva-trait);border-bottom:none;font:400 12px var(--font-ui);color:var(--muted-2);white-space:nowrap;cursor:pointer}
-.sva-og b{font-weight:400;color:var(--color-text)}
-.sva-og em{font-style:normal;font-size:10.5px;color:var(--color-text-muted);font-weight:400}.sva-og em.att{color:var(--sva-att);font-weight:400}
-.sva-og.on{background:#fff;padding:11px 16px;font-size:12.5px;position:relative;z-index:2}
-.sva-og.on::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:3px;background:#fff}
-.sva-og.on em{background:var(--sva-pale);color:var(--color-primary);border-radius:6px;padding:1px 7px;font-weight:400}
-.sva-og.plus{background:transparent;border:.5px dashed rgba(141,29,44,.35);border-bottom:none;color:var(--color-primary);font-weight:400}
-.sva-og.plus.on{background:#fff}
-.sva-og-aide{margin-left:auto;align-self:center;font-size:11px;color:var(--color-text-muted);padding-bottom:4px}
-.sva-pt{display:inline-block;width:7px;height:7px;border-radius:50%;background:#B8B0A8}.sva-pt.att{background:var(--prize)}.sva-pt.info{background:#4B74B5}.sva-pt.ko{background:var(--stop)}.sva-pt.ok{background:var(--sva-ok)}.sva-pt.rouge{background:var(--color-primary)}
-.sva-panneau{position:relative;background:#fff;border:1px solid var(--sva-trait);border-radius:0 16px 16px 16px;display:grid;grid-template-columns:minmax(0,1fr) 400px;}
+/* La barre et « À traiter » (17/12/2026, maquette docs/maquettes/visites-visuel) : le sélecteur segmenté du système (.seg, §7.6)
+   sur une ligne, puis Relire et « + Créer une visite » ; le tableau de ce qui attend le bureau. Pas de badge. */
+.sva-barre{display:flex;align-items:center;gap:10px;margin:16px 0 12px;flex-wrap:wrap}
+.sva-barre-seg{flex-wrap:wrap}
+.sva-barre-seg button{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:7px 13px}
+.sva-barre-seg small{font-size:12px;color:var(--muted)}.sva-barre-seg small.ko{color:var(--stop)}
+.sva-barre-x{color:var(--muted);margin-left:2px;padding:0 3px;font-size:15px;line-height:1;border-radius:4px}.sva-barre-x:hover{color:var(--ink);background:var(--chip)}
+.sva-barre-esp{flex:1}
+.sva-creer.is-on{background:var(--accent-hover);border-color:var(--accent-hover)}
+.sva-tr-tab{width:100%}
+.sva-tr-tab tr.g td{background:var(--table-head);color:var(--muted-2);font-size:12px;padding-top:7px;padding-bottom:7px}
+.sva-tr-tab td.mu{color:var(--muted)}.sva-tr-tab td.ko{color:var(--stop)}.sva-tr-tab td.ok{color:var(--green)}
+.sva-tr-tab td.act{text-align:right;color:var(--accent);white-space:nowrap}
+.sva-tr-tab tr.clic{cursor:pointer}.sva-tr-tab tr.clic:hover td{background:var(--table-head)}
+.sva-feu{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;vertical-align:1px;background:var(--faint)}
+.sva-feu.vert{background:var(--green)}.sva-feu.orange{background:var(--prize)}.sva-feu.rouge{background:var(--stop)}
+.sva-tr-pied{font-size:12px;color:var(--muted);margin-top:10px}
+.sva-tr-vide{display:flex;align-items:center;gap:14px;color:var(--muted);padding:10px 2px}
+.sva-panneau{position:relative;background:#fff;border:1px solid var(--sva-trait);border-radius:16px;display:grid;grid-template-columns:minmax(0,1fr) 400px;}
 .sva-gauche{padding:22px 26px 22px 22px;min-width:0}
 .sva-droite{background:var(--sva-beige);border-left:1px solid var(--sva-trait);padding:20px 18px 22px;border-radius:0 16px 16px 0;min-width:0}
 @media (max-width:1180px){.sva-panneau{grid-template-columns:1fr}.sva-droite{border-left:none;border-top:1px solid var(--sva-trait);border-radius:0 0 16px 16px}}
@@ -1552,8 +1559,6 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-qr{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px;align-items:center}
 .sva-qrc{width:112px;height:112px;border-radius:8px;background:#fff;border:1px solid var(--sva-trait2);display:flex;align-items:center;justify-content:center;overflow:hidden}.sva-qrc svg{width:100%;height:100%;display:block}
 .sva-qr b{font-size:12.5px;font-weight:400;display:block}.sva-qr small{display:block;font-size:11.5px;color:var(--muted-2);line-height:1.4;margin:2px 0 6px}
-.sva-og.pts{margin-left:10px}
-.sva-og.ns{margin-left:4px}
 .sva-sect .sva-aide-g{font-size:11px;color:var(--color-text-muted)}
 .sva-ptf .sva-aide{margin-left:auto}
 .sva-nstab td small.att{color:var(--sva-att)}
@@ -1563,7 +1568,6 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-sect h3.ko{color:var(--stop)}.sva-sect h3.att{color:var(--sva-att)}
 .sva-ptab td small{display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px}.sva-ptab td small.ko{color:var(--stop);font-weight:400}
 .sva-ptab tr.clic{cursor:pointer}.sva-ptab tr.clic:hover td{background:#FBF7F2}
-.sva-og.ty{margin-left:4px}
 .sva-ty{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:22px}
 @media (max-width:1180px){.sva-ty{grid-template-columns:1fr}}
 .sva-ty h3{font-size:14px;font-weight:700;margin:0 0 10px}.sva-ty h3 small{font-weight:400;color:var(--color-text-muted);margin-left:6px}
@@ -1582,7 +1586,6 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-ty-pied{font-size:11.5px;color:var(--color-text-muted);margin:10px 0 0}
 /* Visites lot 2 (10/12/2026, maquette consultant/docs/maquettes/types-visite/lot2) : le formulaire d'un type (une checklist TF Buddy),
  * sa poignée et ses flèches, la ligne ouverte, « Ajouter un contrôle » ; l'onglet Contrôles. Pas de badge, pas de bande. */
-.sva-l2-tab td:nth-child(3),.sva-l2-tab td:nth-child(4),.sva-l2-tab td:nth-child(5){white-space:nowrap}
 .sva-l2-poi{width:1%;white-space:nowrap;color:var(--color-text-muted)}
 .sva-l2-h{display:inline-block;padding:0 4px;letter-spacing:-1px;cursor:grab;user-select:none}
 .sva-l2-mv{border:none;background:none;padding:0 2px;font:400 11px var(--font-ui);color:var(--color-text-muted);cursor:pointer;opacity:0}
@@ -1599,13 +1602,29 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-l2-aj{margin-top:14px;border:1px dashed var(--color-border-secondary,#cfc5bb);border-radius:10px;padding:12px}
 .sva-l2-aj>input{display:block;width:100%;box-sizing:border-box;margin:8px 0}.sva-l2-aj td{white-space:normal}.sva-l2-aj .sva-l2-ed{margin-top:8px}
 .sva-l2-aj td.sva-l2-dans{white-space:nowrap;text-align:right}.sva-l2-et{font-size:12px;padding:4px 2px}.sva-l2-choisi{margin-top:6px;font-size:13px}
-.sva-l2-mod{display:inline-flex;gap:6px;align-items:center}.sva-l2-mod .mko-inp{width:180px}
-/* Assistant des types (10/12/2026, maquettes types-visite/assistant) : « Ajouter : Une tâche | Une checklist TF Buddy », la checklist
- * cherchée et ses tâches. Pas de badge : la checklist ouverte en couleur, une tâche qu'on ne peut pas prendre en gris. */
-.sva-cl-tete{display:flex;gap:12px;align-items:center}
-.sva-cl>input{display:block;width:100%;box-sizing:border-box;margin:8px 0}.sva-cl th{text-align:left}
-.sva-cl-nom{color:var(--color-primary)}.sva-cl-case{width:1%}
-.sva-cl-taches{margin-top:8px}.sva-cl-taches select.mko-inp{height:32px;width:210px}
+/* L'ajout des contrôles d'un type et de l'assistant (17/12/2026, maquette consultant/docs/maquettes/checklists-visuel) : la barre
+ * « Contrôles » et ses trois boutons, le panneau de l'ajout au-dessus de la liste, la checklist cherchée et ses tâches (un module pour
+ * toutes), les modules repliables et « + ici ». Pas de badge, pas de bande : la valeur habituelle en gris, l'exception en noir. */
+.sva-cbar{display:flex;align-items:center;gap:8px;padding:12px 0 10px;border-top:1px solid var(--line);margin-top:4px}
+.sva-cbar h4{flex:1;margin:0;font:400 15px var(--font-display)}.sva-cbar h4 small{font:400 12px var(--font-ui);color:var(--muted);margin-left:8px}
+.sva-cb-b.is-on{border-color:var(--accent);color:var(--accent)}
+.sva-cb-p{background:var(--table-head);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:2px 0 14px}
+.sva-cb-pt{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sva-cb-pt>span{flex:1}
+.sva-cb-p>input,.sva-cl>input{display:block;width:100%;box-sizing:border-box;margin:0 0 6px}.sva-cb-p td{white-space:normal}
+.sva-cb-p td.sva-l2-dans{white-space:nowrap;text-align:right}
+.sva-cb-mod{display:flex;gap:8px}.sva-cb-mod .mko-inp{flex:1;min-width:0}
+.sva-cl th{text-align:left}.sva-cl-nom{color:var(--accent)}.sva-cl-case{width:1%}.sva-cl-q{text-align:right}
+.sva-cl-taches{margin-top:4px}
+.sva-cb-p input[type=checkbox],.sva-as-tab input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.sva-cl-dans{display:flex;align-items:center;gap:10px;margin:12px 0 4px}.sva-cl-dans select.mko-inp{width:auto;min-width:260px;height:34px}
+.sva-cl-acts{display:flex;gap:12px;align-items:center;margin-top:12px}.sva-cl-acts .sva-ty-aide{margin:0}
+.sva-ty-tab tr.sva-cm>td{padding:7px 8px}
+.sva-cm-t{border:0;background:none;padding:0;font:400 12px var(--font-ui);color:var(--muted-2);cursor:pointer;text-align:left}
+.sva-cm-t i{display:inline-block;width:16px;font-style:normal;color:var(--muted)}.sva-cm.plie .sva-cm-t{color:var(--muted)}
+.sva-cm-src{color:var(--muted);margin-left:6px}
+.sva-cm-ici{float:right;border:0;background:none;padding:0;font:400 12px var(--font-ui);color:var(--accent);cursor:pointer}.sva-cm-ici:hover{color:var(--accent-hover)}
+.sva-l2-tab td small.sva-sous{display:block;margin:2px 0 0;font-size:11.5px;color:var(--muted)}.sva-l2-tab td small.sva-sous.ko{color:var(--stop)}
+.sva-nw,.sva-l2-tab td.sva-nw,.sva-cb-p td.sva-nw{white-space:nowrap}
 /* L'assistant d'un type, à la place du type ouvert : en-tête, 4 étapes sans les temps, les sources (une case par carte, bordée tout
  * autour, le fond beige quand elle est cochée), les contrôles proposés ; une ligne décochée en gris, le brouillon de la liste en gris. */
 .sva-ty h3.sva-as-h{display:flex;justify-content:space-between;align-items:center;gap:12px}.sva-ty h3.sva-as-h>small{margin-left:auto}
