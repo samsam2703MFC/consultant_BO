@@ -1,0 +1,45 @@
+# Un éditeur pour le siège et le magasin (maquette, 17/12/2026)
+
+Sam : « il faut que les deux soient les mêmes, sauf que celui qui est dans le dashboard franchisé soit bloqué sur un
+magasin (id shop + langue) ». Ses choix, le même jour : **l'éditeur du siège devient l'éditeur unique** ; **le
+franchisé garde les règles du réseau** (quota, délai et heures, phrase adaptée qui passe « À valider »). Rien n'est codé.
+
+## Avant
+
+- `avant-1-dashboard.png` : dashboard › Assistant IA › Community manager › « Préparer mes posts » (en ligne), son code à
+  lui (`panel/public/dashboard/dashboard.js`, bloc `IPV`, JavaScript du dashboard).
+- `avant-2-siege.png` : Marketing › Créer un post › Trooper, codé le 17/12 (`CarteSiege.tsx`, React, pas encore en ligne).
+- Un troisième, pas montré : l'espace boutique › Créer un post › Trooper (`src/views/franchise/AssistantCM.tsx`), que le
+  dashboard affiche dans l'onglet Réseaux sociaux du community manager.
+
+## Après (`planche.png`, `apres-*.png`)
+
+1. **Un seul éditeur, codé une fois** dans l'application Marketing : les questions de Trooper (réseaux, nombre de
+   posts, jours, idée), puis les cartes (mise en page, fond, Prix, Promo ▾, La phrase, Les produits), puis
+   « Programmer ». Le siège et le magasin ont le même écran.
+2. **Le magasin est bloqué sur son magasin** (`apres-2`, `apres-4`) : pas de « Pour quels magasins ? », mais
+   « Ton magasin : L'Atelier By Halle · ses posts en néerlandais, la langue de sa Page » ; pas de ligne des magasins
+   dans la carte ; la phrase, le visuel et le texte directement dans sa langue (« Onze selectie »). Le magasin et la
+   langue sont lus **dans la session** du franchisé, jamais dans la demande : le serveur refuse tout autre magasin.
+3. **Les règles du réseau restent pour le magasin** : le calendrier de son magasin (quota de la semaine, heures), une
+   phrase changée passe « À valider », le budget IA du magasin. Le siège garde les siennes (ni quota ni validation).
+4. **Ce que seul le dashboard avait entre dans l'éditeur commun** : « Le cadeau en photo · Pastille » sous un post dont
+   la promotion offre un autre produit, le choix de l'illustration d'un produit, et pour le magasin
+   « La publication : Post · Dark post » (son budget pub du mois). Le calendrier et le tiroir du dashboard ne sont plus
+   nécessaires : les jours se choisissent dans les questions.
+5. **Dans le dashboard**, « Préparer mes posts » (et le bouton « Créer un post » du community manager) ouvrent cet
+   éditeur dans l'onglet du community manager, comme l'espace boutique l'est déjà aujourd'hui. Les posts prêts du
+   dashboard (`IPV`) et les cartes d'`AssistantCM` sont retirés. Le reste du community manager ne change pas : le chat,
+   le message vérifié, les affiches, le plan du mois.
+
+Mes choix, à corriger si besoin :
+- **Dark post : au magasin seulement.** Il est payé par le budget pub du magasin ; au siège, la ligne n'apparaît pas.
+- Les nombres du quota (« 3 posts par semaine », « 3 places sur 3 ») sont des exemples de la maquette.
+
+## Refaire les captures
+
+Banc de `../editeur-unique/capturer-code.cjs` (API Social réelle, Troop simulé, base `_test`), puis :
+
+    node capturer.cjs
+
+La version du magasin est posée dans la page de l'écran codé du siège (la maquette ne change pas le code).
