@@ -8,9 +8,11 @@
  * (page.route) : aucune requête ne quitte la machine, rien n'est écrit nulle part.
  *
  * Pour chaque portail :
- *   - à 1440 × 900 : le rail fait 246 px ; le haut (logo, portails, recherche, action) et le pied (compte) ne bougent pas
- *     quand les groupes défilent (positions relevées avant et après `scrollTop`, la page défilée aussi) ; une seule entrée
- *     `aria-current` ; aucun élément `.count` ni `.pastille` dans le rail ;
+ *   - à 1440 × 900 : le rail fait 246 px ; une seule entrée `aria-current` ; aucun élément `.count` ni `.pastille` dans
+ *     le rail ;
+ *   - à 1440 × 500, assez bas pour que chaque rail déborde (un rail qui ne déborde pas fait échouer l'essai) : les groupes
+ *     défilent (scrollTop > 0, montant dit à la fin), et le haut (logo, portails, recherche, action) et le pied (compte) ne
+ *     bougent pas (positions relevées avant et après `scrollTop`, la page défilée aussi) ;
  *   - le comptage : la requête que CE portail fait (le cockpit `POST …/ecrans/vue`, ou son relais : Marketing
  *     `POST /api/v1/marketing/usage/ecran`, CRM `POST /api/usage/ecran`, Troop `POST ../api/admin.php` op `usage_ecran`)
  *     part une fois à l'ouverture d'un écran, pas au redessin (même écran rechoisi, `hashchange` et `popstate` rejoués),
@@ -275,30 +277,24 @@ const railVu = (page) => page.evaluate(() => {
   return getComputedStyle(r).visibility === 'visible' && getComputedStyle(r).display !== 'none' && b.right > 10 && b.left > -10 && b.width > 0;
 });
 
-/** 1440 × 900 : la mesure, le défilement, l'entrée active, pas de pastille ; puis le comptage. */
+/** La hauteur de fenêtre où l'on fait défiler les groupes ; ce que chaque page a défilé (px), dit à la fin. */
+const HAUTEUR_DEFILEMENT = 500;
+const DEFILEMENTS = {};
+
+/** 1440 × 900 : la mesure, l'entrée active, pas de pastille ; le comptage ; puis, à 1440 × 500, le défilement. */
 async function essaiBureau(nav, base, P) {
   const o = await ouvrir(nav, base, P, 1440, 900, null);
   const { page } = o;
   try {
     const m = await page.evaluate(() => {
       const r = document.querySelector('nav.sidebar.rail');
-      const g = r.querySelector('.rail__groupes'), h = r.querySelector('.rail__haut'), b = r.querySelector('.rail__bas');
-      const pos = () => [h.getBoundingClientRect(), b.getBoundingClientRect()].map((x) => [x.top, x.bottom, x.left].map((v) => Math.round(v * 10) / 10));
-      const avant = pos();
-      const deborde = g.scrollHeight > g.clientHeight + 1;
-      g.scrollTop = g.scrollHeight;
-      window.scrollTo(0, 5000);
-      const apres = pos();
-      const defile = g.scrollTop;
-      g.scrollTop = 0; window.scrollTo(0, 0);
-      return { largeur: r.getBoundingClientRect().width, avant, apres, deborde, defile, overflow: getComputedStyle(g).overflowY,
+      const g = r.querySelector('.rail__groupes'), b = r.querySelector('.rail__bas');
+      return { largeur: r.getBoundingClientRect().width, overflow: getComputedStyle(g).overflowY,
         piedBas: b.getBoundingClientRect().bottom, fenetre: window.innerHeight,
         courants: r.querySelectorAll('[aria-current]').length, pastilles: r.querySelectorAll('.count, .pastille').length };
     });
     verifier(P, '246 px', Math.abs(m.largeur - 246) < 0.5, 'largeur ' + m.largeur);
     verifier(P, 'les groupes défilent (overflow-y auto)', m.overflow === 'auto', 'overflow-y ' + m.overflow);
-    verifier(P, 'les groupes défilent vraiment quand ils débordent', !m.deborde || m.defile > 0, 'scrollTop ' + m.defile);
-    verifier(P, 'le haut et le pied ne bougent pas', JSON.stringify(m.avant) === JSON.stringify(m.apres), JSON.stringify(m.avant) + ' → ' + JSON.stringify(m.apres));
     verifier(P, 'le pied est dans la fenêtre', m.piedBas <= m.fenetre + 1, 'bas du pied ' + m.piedBas + ' / ' + m.fenetre);
     verifier(P, 'une seule entrée aria-current', m.courants === 1, m.courants + ' entrées');
     verifier(P, 'aucune .count ni .pastille dans le rail', m.pastilles === 0, m.pastilles + ' élément(s)');
@@ -319,6 +315,31 @@ async function essaiBureau(nav, base, P) {
     await page.evaluate(() => { window.dispatchEvent(new HashChangeEvent('hashchange')); window.dispatchEvent(new PopStateEvent('popstate')); });
     await pause(700);
     verifier(P, 'son redessin ne compte pas', o.vues.length === 2, JSON.stringify(o.vues));
+
+    // Le défilement, à 1440 × 500 : assez bas pour que les groupes de chaque rail débordent (à 900 px de haut, un rail
+    // court ne déborde pas, et « le haut et le pied ne bougent pas » passerait sans que rien n'ait défilé). Un rail qui
+    // ne déborde pas fait échouer l'essai.
+    await page.setViewportSize({ width: 1440, height: HAUTEUR_DEFILEMENT });
+    await pause(500);
+    const d = await page.evaluate(() => {
+      const r = document.querySelector('nav.sidebar.rail');
+      const g = r.querySelector('.rail__groupes'), h = r.querySelector('.rail__haut'), b = r.querySelector('.rail__bas');
+      const pos = () => [h.getBoundingClientRect(), b.getBoundingClientRect()].map((x) => [x.top, x.bottom, x.left].map((v) => Math.round(v * 10) / 10));
+      g.scrollTop = 0; window.scrollTo(0, 0);
+      const avant = pos();
+      const deborde = g.scrollHeight > g.clientHeight + 1;
+      g.scrollTop = g.scrollHeight;
+      window.scrollTo(0, 5000);
+      const apres = pos();
+      const defile = g.scrollTop;
+      g.scrollTop = 0; window.scrollTo(0, 0);
+      return { avant, apres, deborde, defile, piedBas: b.getBoundingClientRect().bottom, fenetre: window.innerHeight };
+    });
+    DEFILEMENTS[P.nom] = d.defile;
+    verifier(P, 'les groupes débordent à 1440 × ' + HAUTEUR_DEFILEMENT, d.deborde, 'aucun débordement : rien ne défilerait');
+    verifier(P, 'les groupes défilent vraiment', d.defile > 0, 'scrollTop ' + d.defile);
+    verifier(P, 'le haut et le pied ne bougent pas quand les groupes défilent', JSON.stringify(d.avant) === JSON.stringify(d.apres), JSON.stringify(d.avant) + ' → ' + JSON.stringify(d.apres));
+    verifier(P, 'le pied est dans la fenêtre à 1440 × ' + HAUTEUR_DEFILEMENT, d.piedBas <= d.fenetre + 1, 'bas du pied ' + d.piedBas + ' / ' + d.fenetre);
     verifier(P, 'aucune erreur de page', o.erreurs.length === 0, o.erreurs.join(' | '));
   } finally { await o.ctx.close(); }
   return o.sorties;
@@ -406,6 +427,8 @@ async function essaiPanne(nav, base, P, panne) {
     arreter();
   }
   if (sorties.size) { console.log('  (requêtes coupées vers : ' + [...sorties].join(', ') + ')'); }
+  const def = Object.entries(DEFILEMENTS);
+  if (def.length) { console.log('  défilement des groupes à 1440 × ' + HAUTEUR_DEFILEMENT + ' : ' + def.map(([n, px]) => n + ' ' + px + ' px').join(', ')); }
   const portails = new Set(vues.map((p) => p.portail)).size;
   if (echecs.length) {
     console.log('ÉCHEC — ' + echecs.length + ' sur ' + nEssais + ' vérifications\n' + echecs.map((e) => '  - ' + e).join('\n'));
