@@ -1,0 +1,52 @@
+{
+  "code": "reunion_visio",
+  "annoncee": true,
+  "nom": "Réunion opérationnelle visio",
+  "duree": 45,
+  "profil": "",
+  "actif": true,
+  "dynamique": null,
+  "mode": "visio",
+  "rapportAuto": false,
+  "formulaireHelpdesk": true,
+  "checklist": [
+    {
+      "id": "rov_problemes", "nom": "Ses problèmes", "nom_nl": "Zijn problemen",
+      "points": [
+        { "ref": "rov_problemes", "type": "texte", "libelle": "Quels sont les problèmes que tu veux régler aujourd’hui, du plus urgent au moins urgent ?", "libelle_nl": "Welke problemen wil je vandaag oplossen, van het dringendste tot het minst dringende?" },
+        { "ref": "rov_essaye", "type": "texte", "libelle": "Pour le premier : qu’as-tu déjà essayé, et qu’est-ce qui n’a pas marché ?", "libelle_nl": "Voor het eerste: wat heb je al geprobeerd, en wat werkte niet?" },
+        { "ref": "rov_difficulte", "type": "texte", "libelle": "Quelle situation de la période t’a mis le plus en difficulté, et comment l’as-tu gérée ?", "libelle_nl": "Welke situatie van de voorbije periode was het moeilijkst, en hoe heb je die aangepakt?" }
+      ]
+    },
+    {
+      "id": "rov_operationnel", "nom": "Opérationnel", "nom_nl": "Operationeel",
+      "points": [
+        { "ref": "rov_revient", "type": "texte", "libelle": "Quelle tâche ou quel problème revient sans cesse et te prend du temps que tu n’as pas ?", "libelle_nl": "Welke taak of welk probleem komt steeds terug en kost je tijd die je niet hebt?" },
+        { "ref": "rov_decision", "type": "texte", "libelle": "Quelle décision repousses-tu en ce moment, et qu’est-ce qui te retient de la prendre ?", "libelle_nl": "Welke beslissing stel je op dit moment uit, en wat houdt je tegen om ze te nemen?" },
+        { "ref": "rov_relation", "type": "texte", "libelle": "Avec qui la relation est-elle difficile en ce moment (équipe, fournisseur, client), et qu’est-ce qui coince ?", "libelle_nl": "Met wie loopt de relatie op dit moment moeilijk (team, leverancier, klant), en wat zit er vast?" }
+      ]
+    },
+    {
+      "id": "rov_moral", "nom": "Charge et moral", "nom_nl": "Werkdruk en moreel",
+      "points": [
+        { "ref": "rov_pese", "type": "texte", "libelle": "Qu’est-ce qui te pèse le plus en ce moment, au travail ou à cause du travail ?", "libelle_nl": "Wat weegt op dit moment het zwaarst, op het werk of door het werk?" },
+        { "ref": "rov_seul", "type": "texte", "libelle": "Sur quoi te sens-tu seul face aux décisions, et sur quoi aimerais-tu pouvoir t’appuyer ?", "libelle_nl": "Bij welke beslissingen voel je je alleen, en waarop zou je willen kunnen steunen?" },
+        { "ref": "rov_content", "type": "texte", "libelle": "De quoi es-tu le plus content depuis le dernier point, même si c’est petit ?", "libelle_nl": "Waar ben je het meest tevreden over sinds het vorige overleg, ook al is het klein?" }
+      ]
+    },
+    {
+      "id": "rov_solutions", "nom": "Repartir avec des solutions", "nom_nl": "Vertrekken met oplossingen",
+      "points": [
+        { "ref": "rov_soulager", "type": "texte", "libelle": "Qu’est-ce qui te soulagerait le plus d’ici le prochain point, et qu’est-ce que je fais concrètement pour t’aider ?", "libelle_nl": "Wat zou je tegen het volgende overleg het meest helpen, en wat doe ik concreet om je te helpen?" }
+      ]
+    }
+  ],
+  "taches": [
+    { "quand": "avant", "delai": 1, "libelle": "Relire le compte rendu et les actions du dernier point" },
+    { "quand": "avant", "delai": 1, "libelle": "Relire les demandes ouvertes du helpdesk du magasin" },
+    { "quand": "pendant", "delai": 0, "libelle": "Les 10 questions, dans l’ordre : partir de ce que vit le franchisé, pas des chiffres" },
+    { "quand": "pendant", "delai": 0, "libelle": "Les 10 dernières minutes : les actions, qui fait quoi et pour quand" },
+    { "quand": "apres", "delai": 0, "libelle": "Terminer et envoyer le compte rendu aux participants" },
+    { "quand": "apres", "delai": 2, "libelle": "Faire ce que j’ai promis à la question 10" }
+  ]
+}
