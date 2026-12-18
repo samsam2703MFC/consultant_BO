@@ -24,6 +24,7 @@ import type { MediaCommun, NavProduit } from '../../lib/social/api-post'
 import Erreur from '../../components/Erreur'
 import type { Assistant, MediaPub, PostPub, Pub } from './PublicitesView'
 import { formatDe } from './PublicitesView'
+import Heure24 from '../../components/Heure24'
 
 /**
  * « Nouvelle publicité » — l'assistant des maquettes du 04/12/2026, en six étapes et un écran de fin :
@@ -805,14 +806,14 @@ export default function NouvellePub(P: NouvellePubProps) {
                     <span>Début</span>
                     <span className="npub__inp">
                       <input type="date" value={w.start} min={P.TODAY} onChange={(e) => W({ start: e.target.value })} />
-                      <input type="time" value={w.startTime || '07:00'} onChange={(e) => W({ startTime: e.target.value })} />
+                      <Heure24 value={w.startTime || '07:00'} onChange={(v) => W({ startTime: v })} />
                     </span>
                   </label>
                   <label className="npub__champ">
                     <span>Fin</span>
                     <span className="npub__inp">
                       <input type="date" value={w.end} min={w.start} onChange={(e) => W({ end: e.target.value })} />
-                      <input type="time" value={w.endTime || '22:00'} onChange={(e) => W({ endTime: e.target.value })} />
+                      <Heure24 value={w.endTime || '22:00'} onChange={(v) => W({ endTime: v })} />
                       <span className="npub__petit">{jours} jours</span>
                     </span>
                   </label>

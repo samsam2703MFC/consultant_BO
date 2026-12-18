@@ -5066,3 +5066,7 @@ textarea:focus-visible {
 .ctype__group { margin: 14px 0 6px; font-size: 12px; color: var(--muted-2); }
 .ctype__group span { color: var(--muted); }
 .ctype__alert { padding: 8px 12px; border: 1px solid #F6E7CE; border-radius: 8px; background: #FBF5EA; color: #7A5207; font-size: 12.5px; }
+
+/* L'heure en 24 h (src/components/Heure24.tsx) : une liste, pas le champ natif qui suit la langue du système. */
+select.heure24 { font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+select.heure24:disabled { cursor: default; }
