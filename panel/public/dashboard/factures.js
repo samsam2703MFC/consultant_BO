@@ -225,13 +225,12 @@
     if (!D.clients.length) {
       return tete('') + resume(diff ? 'Aucun paiement différé à facturer : les tickets non payés à la caisse par une entreprise apparaissent ici.' : 'Aucun ticket à facturer. Un ticket rattaché à un client avec « Facture requise » (Caisse › Tickets) apparaît ici.');
     }
-    const res = resume(`<b>${S.clients} ${pl(S.clients, 'client', 'clients')}</b> · ${S.tickets} ${pl(S.tickets, 'ticket', 'tickets')} · ${fE(S.montant)} ${diff ? 'non payés à la caisse' : 'à facturer'}. Choisissez un client, cochez ses tickets, établissez ${diff ? 'la facture : le client la paie dans son délai' : 'la facture'}.`);
     const lignes = D.clients.map(c => `<tr class="fac-cl${String(c.id) === String(a.client) ? ' cai-ouv' : ''}" data-act="client" data-id="${c.id}"><td>${esc(c.nom)}<span class="sub">${esc([c.tva, c.ville].filter(Boolean).join(' · ') || 'sans TVA')}</span></td>
       <td class="num">${c.tickets == null ? '—' : c.tickets}</td><td class="num">${fE(c.montant)}</td><td>${c.depuis ? fD(c.depuis) : '—'}</td></tr>`).join('');
     const gauche = carte(`<table><thead><tr><th>Client</th><th class="num">Tickets</th><th class="num">Montant</th><th>Depuis</th></tr></thead><tbody>${lignes}</tbody></table>`);
     // A4 (05/12/2026, audit complet, part 4) : la liste s'arrête à 60 clients, et le dit.
     const coupe = D.tronque ? `<p class="cai-aide cai-att">Les 60 premiers clients par ordre alphabétique seulement : les suivants n’apparaissent pas ici.</p>` : '';
-    return tete('') + res + coupe + `<div class="fac-2"><div>${gauche}</div><div class="cai-col">${panneauClient(type)}</div></div>`;
+    return tete('') + coupe + `<div class="fac-2"><div>${gauche}</div><div class="cai-col">${panneauClient(type)}</div></div>`;
   }
   function panneauClient(type) {
     const diff = type === 'differe', a = st.att[type];
@@ -290,8 +289,6 @@
       ? `<select class="input cai-sel" data-champ="annee" aria-label="Année">${annees().map(y => `<option${y === st.annee ? ' selected' : ''}>${y}</option>`).join('')}</select>`
       : `<input type="month" class="cai-date" data-champ="mois" value="${esc(st.mois)}" max="${AUJ().slice(0, 7)}" aria-label="Mois">`);
   }
-  /** Échu, à échoir : la phrase des impayés d'un client, la même que sa fiche dans Clients (facImpayesResume). */
-  const echuTexte = S => `${S.echu.n ? `<span class="cai-ko">${S.echu.n} ${pl(S.echu.n, 'échue', 'échues')} · ${fE(S.echu.montant)}</span>` : 'rien d’échu'} · ${S.aEchoir.n} à échoir · ${fE(S.aEchoir.montant)}`;
   /** Les factures d'un client (depuis sa fiche ou les impayés des entreprises) : à payer (la lecture de la relance), ou toutes. */
   function pageClient() {
     const c = st.client, toutes = st.cVue === 'toutes';
@@ -302,15 +299,14 @@
       if (!D) { return tete('') + barre + vide; }
       const S = D.resume;
       if (!S.n) { return tete('') + `<div class="fac-client">${barre}${resume('Aucune facture pour ce client.')}</div>`; }
-      return tete('') + `<div class="fac-client">${barre}${resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')}</b> · ${fE(S.total)}${S.aPayer ? ` · <span class="cai-att">${S.aPayer} à payer (${fE(S.montantAPayer)})</span>` : ' · toutes payées'}.`)}<div class="fac-filtres"><span class="cai-sp"></span>${zipBouton()}${langues()}</div>${tableau(D.factures)}</div>`;
+      return tete('') + `<div class="fac-client">${barre}<div class="fac-filtres"><span class="cai-sp"></span>${zipBouton()}${langues()}</div>${tableau(D.factures)}</div>`;
     }
     const [D, vide] = pret('imp|' + c.id, 'les factures non payées de ce client');
     if (!D) { return tete('') + barre + vide; }
     const S = D.resume;
     if (!S.n) { return tete('') + `<div class="fac-client">${barre}${resume('Aucune facture à payer pour ce client.')}</div>`; }
-    const res = resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')} à payer</b> · ${fE(S.montant)} : ${echuTexte(S)}.`);
     const outils = `<div class="fac-filtres"><button type="button" class="btn btn--sm" data-act="relancer-client"${st.busy ? ' disabled' : ''}>Relancer le client…</button><span class="cai-sp"></span>${zipBouton()}${langues()}</div>`;
-    return tete('') + `<div class="fac-client">${barre}${res}${outils}${rpDetail(c)}${tableau(D.factures)}</div>`;
+    return tete('') + `<div class="fac-client">${barre}${outils}${rpDetail(c)}${tableau(D.factures)}</div>`;
   }
   /** Les entreprises qui ont des factures à payer (comme « Relances » du panel), l'échu d'abord. */
   function pageImpayes() {
@@ -320,7 +316,6 @@
     if (!D.clients.length) { return tete('') + barre + resume('Aucune entreprise n’a de facture à payer.') + rpBande(); }
     const sv = rpVoitSuivi();
     const T = D.total;
-    const res = resume(`<b>${T.entreprises} ${pl(T.entreprises, 'entreprise', 'entreprises')}</b> · ${T.n} ${pl(T.n, 'facture', 'factures')} à payer · ${fE(T.montant)}${T.echu > 0 ? ` · <span class="cai-ko">échu : ${fE(T.echu)}</span>` : ' · rien d’échu'}.`);
     const lignes = D.clients.map(c => {
       const S = c.resume;
       return `<tr><td>${esc(c.nom)}${c.tva ? `<span class="sub">${esc(c.tva)}</span>` : ''}</td>
@@ -328,7 +323,7 @@
           : '<td colspan="4" class="cai-faible">TF Buddy ne rend pas ses factures</td>'}${sv ? rpSuiviCase(c.id) : ''}
         <td class="cai-act"><button type="button" class="linklike" data-act="ic-voir" data-id="${c.id}" data-nom="${esc(c.nom)}">voir</button>${S ? `<button type="button" class="linklike" data-act="ic-relancer" data-id="${c.id}" data-nom="${esc(c.nom)}"${st.busy ? ' disabled' : ''}>relancer…</button>` : ''}</td></tr>`;
     }).join('');
-    return tete('') + barre + res + rpBande() + carte(`<table><thead><tr><th>Entreprise</th><th class="num">Factures</th><th class="num">À payer</th><th class="num">Échu</th><th class="num">À échoir</th>${sv ? '<th>Suivi</th>' : ''}<th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return tete('') + barre + rpBande() + carte(`<table><thead><tr><th>Entreprise</th><th class="num">Factures</th><th class="num">À payer</th><th class="num">Échu</th><th class="num">À échoir</th>${sv ? '<th>Suivi</th>' : ''}<th></th></tr></thead><tbody>${lignes}</tbody></table>`);
   }
   function pageEmises() {
     if (st.avoir) { return pageAvoir(); }
@@ -342,7 +337,7 @@
     const S = D.resumeEntreprises || D.resume, P = D.resumeEntreprises ? D.particuliers : null, F = emisesMontrees(D);
     const cpt = { tous: S.n, apayer: S.aPayer, retard: S.enRetard, payees: S.payees, differees: S.differees };
     const V = F.filter(f => garde(f, st.filtre) && trouve(f));
-    const res = S.n ? resume(`<b>${S.n} ${pl(S.n, 'facture', 'factures')}</b> en ${esc(fM(D.periode))} · ${fE(S.total)}${S.aPayer ? ` · <span class="cai-att">${S.aPayer} à payer (${fE(S.montantAPayer)})</span>` : ' · toutes payées'}${S.enRetard ? `, <span class="cai-ko">dont ${S.enRetard} en retard (${fE(S.montantEnRetard)})</span>` : ''}${S.peppolErreur ? ` · <span class="cai-ko">${S.peppolErreur} refusée${S.peppolErreur > 1 ? 's' : ''} par Peppol</span>` : ''}${S.peppolEncours ? ` · ${S.peppolEncours} en cours d’envoi` : ''}.`)
+    const res = S.n ? ''
       : resume(`Aucune facture${P && P.n ? ' d’entreprise' : ''} en ${esc(fM(D.periode))}.`);
     const pied = P && P.n ? `<p class="cai-pied">+ ${P.n} ${pl(P.n, 'facture', 'factures')} à des particuliers (${fE(P.total)}${P.aPayer ? `, dont <span class="cai-att">${P.aPayer} à payer</span>` : ''}) : dans Documents et le récapitulatif du mois.</p>` : '';
     const filtres = S.n ? `<div class="fac-filtres">${seg('filtre', FILTRES.filter(([k]) => k === 'tous' || k === st.filtre || cpt[k] > 0).map(([k, l]) => [k, l + ' ' + cpt[k]]), st.filtre)}<span class="cai-sp"></span>${zipBouton()}${langues()}</div>` : '';
@@ -511,8 +506,8 @@
     const c = { non: 0, encours: 0, erreur: 0, envoyee: 0 };
     L.forEach(x => { if (c[x.etat] != null) { c[x.etat]++; } });
     const V = L.filter(x => st.pFiltre === 'tout' || x.etat === st.pFiltre);
-    const res = resume(L.length ? `<b>${L.length} ${pl(L.length, 'document', 'documents')}</b> pour des entreprises en ${st.pAnnee} · <span class="cai-ok">${c.envoyee} ${pl(c.envoyee, 'envoyé', 'envoyés')}</span>${c.encours ? ` · ${c.encours} en cours` : ''}${c.non ? ` · <span class="cai-att">${c.non} à envoyer</span>` : ''}${c.erreur ? ` · <span class="cai-ko">${c.erreur} ${pl(c.erreur, 'refusé', 'refusés')}</span>` : ''}. Peppol remet la facture électronique directement au logiciel comptable de l’entreprise.`
-      : `Aucune facture à une entreprise en ${st.pAnnee}.`);
+    const res = L.length ? ''
+      : resume(`Aucune facture à une entreprise en ${st.pAnnee}.`);
     if (!L.length) { return tete(outils) + magasin + res; }
     // Les entreprises à envoyer sans identifiant Peppol : une ligne discrète, le détail au survol de chaque ligne.
     const nSans = new Set(L.filter(x => sansId(x)).map(x => x.cl)).size;

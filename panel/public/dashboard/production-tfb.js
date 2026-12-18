@@ -141,7 +141,6 @@
     const outils = `<input class="input cai-q" type="search" id="ptf-mq" placeholder="Produit ou catégorie" value="${esc(st.m.q)}" aria-label="Produit ou catégorie">`;
     if (!D) { return barre(nav, outils) + vide; }
     const S = D.resume, E = D.evenements;
-    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> au modèle${S.aCompleter ? ` · <span class="cai-att">${S.aCompleter} à compléter</span>` : ''}${S.obligatoires ? ` · ${S.obligatoires} ${pl(S.obligatoires, 'obligatoire', 'obligatoires')} (au moins 1 pièce chaque jour)` : ''}${E.length ? ` · ${E.length > 1 ? 'événements' : 'événement'} : ${E.map(e => `${esc(e.nom)} le ${fD(e.date)}`).join(', ')}` : ''}. La quantité de chaque jour revient chaque semaine ; un jour d’événement a la sienne.`);
     const SN = Object.assign({ optionnels: S.n - (S.obligatoires || 0) }, S);
     const filtres = `<div class="pdt-filtres">${seg('mfiltre', M_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.m.filtre || SN[c] > 0).map(([k, l, c]) => [k, l + ' ' + SN[c]]), st.m.filtre)}
       <span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="liste-pdf">Liste de production…</button></div>` + filtresModele(D);
@@ -174,7 +173,7 @@
       const tot = D.semaine.map((d, i) => V.reduce((s, p) => s + (+quantiteDu(p, D, i) || 0), 0));
       h += `<tr class="ptf-tot"><td>Pièces${V.length < D.produits.length ? ` <span class="cai-faible">(${V.length} ${pl(V.length, 'produit affiché', 'produits affichés')})</span>` : ''}</td>${tot.map(t => `<td class="num">${nf(t, 0)}</td>`).join('')}${E.map(() => '<td></td>').join('')}<td></td></tr>`;
     }
-    return barre(nav, outils) + res + filtres + carte(`<table class="ptf-t"><thead>${tete}</thead><tbody>${h}</tbody></table>`)
+    return barre(nav, outils) + filtres + carte(`<table class="ptf-t"><thead>${tete}</thead><tbody>${h}</tbody></table>`)
       + `<p class="cai-aide">Pièces : le total de chaque jour de cette semaine, l’exception d’un événement comprise. En gras : une quantité d’événement ; en gris, le jour garde la quantité de son jour de la semaine. Le plan de production part de ce modèle.</p>${sansMagasin('changer le modèle')}`;
   }
   function statsHtml(p, D) {
@@ -254,8 +253,8 @@
     saisieDe(D);
     const S = D.resume, ed = D.peutValider && magasinConnecte();
     const etat = D.statut === 'approved' ? 'cai-ok' : D.statut === 'disabled' ? 'cai-faible' : 'cai-att';
-    const res = resume(`Rapprochement du ${fDA(D.date)} : <b class="${etat}">${esc(D.statutTexte)}</b>${D.validation ? ` le ${esc(D.validation.le || '—')}${D.validation.par ? ' par ' + esc(D.validation.par) : ''}` : ''}
-      · ${S.n} ${pl(S.n, 'produit', 'produits')}${S.ecarts ? ` · <span class="cai-ko">${S.ecarts} ${pl(S.ecarts, 'écart', 'écarts')}</span>` : ''}${S.manques ? ` · <span class="cai-att">${S.manques} sans donnée complète</span>` : ''}${S.recompter ? ` · <span class="cai-ko">${S.recompter} à recompter</span>` : ''}.`);
+    // L'état du rapprochement, sans les comptes du tableau (18/12/2026, Sam : plus de phrase de résumé au-dessus des tableaux).
+    const res = resume(`Rapprochement du ${fDA(D.date)} : <b class="${etat}">${esc(D.statutTexte)}</b>${D.validation ? ` le ${esc(D.validation.le || '—')}${D.validation.par ? ' par ' + esc(D.validation.par) : ''}` : ''}.`);
     const alertes = D.alertes.length ? `<div class="cai-msg cai-att">${D.alertes.map(esc).join(' · ')}</div>` : '';
     if (!D.pilote) { return barre(nav) + res + `<section class="card cai-refus"><p>Le rapprochement du jour n’est pas ouvert à ce magasin dans TF Buddy : il s’ouvre au réseau.</p></section>` + ventesHtml(D) + registreHtml(); }
     // Lot 4 : « avec activité » (le panel s'ouvre ainsi : produit, vendu, remboursé ce jour) ; une ligne à traiter reste
