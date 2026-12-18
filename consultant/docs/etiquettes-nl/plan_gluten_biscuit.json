@@ -1,0 +1,316 @@
+{
+ "version": "2026-12-18-gluten",
+ "source": "Demande de Sam du 18/12/2026 : « rajouter gluten comme allergène dans toutes les bûches et partout où il y a du biscuit ». Matières lues le 18/12/2026 par GET /shops/2/recipes/{id}/cost (allergènes de chaque matière) et /shops/{s}/products/available?include=webshop (textes des fiches). Le gluten est seulement ajouté, rien n'est retiré.",
+ "allergenes": [
+  {
+   "ingredient": "Buche Cheesecake & Fruits des bois - 16 cm",
+   "matiere": 772,
+   "motif": "Bûches",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Bûches › Bûche Cheesecake & Fruits des Bois - Passion - 4/6 personnes"
+   ]
+  },
+  {
+   "ingredient": "Buche Cheesecake & Fruits des bois - Ind",
+   "matiere": 773,
+   "motif": "Bûches",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Bûches › Bûche Cheesecake & Framboise - Ind."
+   ]
+  },
+  {
+   "ingredient": "Buche Chocolat & Praline - 16 cm",
+   "matiere": 774,
+   "motif": "Bûches",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Bûches › Bûche Praliné & Noisettes – 4/6 personnes"
+   ]
+  },
+  {
+   "ingredient": "Buche Chocolat & Praline - Ind",
+   "matiere": 775,
+   "motif": "Bûches",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Bûches › Bûche Praliné & Noisettes – Ind."
+   ]
+  },
+  {
+   "ingredient": "Buche Crème Fraiche Chocolat - 16 cm",
+   "matiere": 778,
+   "motif": "Bûches",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Bûches › Bûche Chocolat - 4/6 personnes"
+   ]
+  },
+  {
+   "ingredient": "Buche Crème Fraiche Chocolat - Ind",
+   "matiere": 777,
+   "motif": "Bûches",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Bûches › Bûche Chocolat - Ind."
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Duo Chocolat",
+   "matiere": 90,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø -  Duo Chocolat"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Duo Framboise & Passion",
+   "matiere": 89,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø -  Duo Framboise & Passion"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Bombe Chocolat",
+   "matiere": 99,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Bombe Chocolat"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Bombe Citron",
+   "matiere": 100,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Bombe Citron"
+   ]
+  },
+  {
+   "ingredient": "Duo Chocolat Ind.",
+   "matiere": 119,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Duo Chocolat Ind."
+   ]
+  },
+  {
+   "ingredient": "Duo Framboise & Passion Ind.",
+   "matiere": 120,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Duo Framboise & Passion Ind."
+   ]
+  },
+  {
+   "ingredient": "Javanais Ind.",
+   "matiere": 109,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Javanais Ind."
+   ]
+  },
+  {
+   "ingredient": "Misérable Ind.",
+   "matiere": 110,
+   "motif": "Biscuit : entremets « sur un biscuit » ou « biscuit aux amandes » (texte de leur fiche webshop)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Misérable Ind."
+   ]
+  },
+  {
+   "ingredient": "Crème Glacée Spéculoos 200 ml (pot)",
+   "matiere": 700,
+   "motif": "Biscuit : spéculoos",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "lait"
+   ],
+   "fiches": [
+    "Glace by Rawette › Crème Glacée Spéculoos - 200 ml"
+   ]
+  },
+  {
+   "ingredient": "Crème Glacée Spéculoos 600 ml (pot)",
+   "matiere": 643,
+   "motif": "Biscuit : spéculoos",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "lait"
+   ],
+   "fiches": [
+    "Glace by Rawette › Crème Glacée Spéculoos - 600 ml"
+   ]
+  },
+  {
+   "ingredient": "Melocake Blanc – Boîte de 3 (b)",
+   "matiere": 725,
+   "motif": "Biscuit : Melocake (biscuit, guimauve, chocolat)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Chocolaterie › Melocake Blanc"
+   ]
+  },
+  {
+   "ingredient": "Melocake Lait – Boîte de 3 (b)",
+   "matiere": 718,
+   "motif": "Biscuit : Melocake (biscuit, guimauve, chocolat)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "lait"
+   ],
+   "fiches": [
+    "Chocolaterie › Melocake Lait"
+   ]
+  },
+  {
+   "ingredient": "Melocake Caramel Beurre Salé – Boîte de 3 (b)",
+   "matiere": 723,
+   "motif": "Biscuit : Melocake (biscuit, guimauve, chocolat)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "lait"
+   ],
+   "fiches": [
+    "Chocolaterie › Melocake Caramel Salé"
+   ]
+  },
+  {
+   "ingredient": "Melocake Noir – Boîte de 3 (b)",
+   "matiere": 721,
+   "motif": "Biscuit : Melocake (biscuit, guimauve, chocolat)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Chocolaterie › Melocake Noir"
+   ]
+  },
+  {
+   "ingredient": "Melocake Pistache – Boîte de 3 (b)",
+   "matiere": 722,
+   "motif": "Biscuit : Melocake (biscuit, guimauve, chocolat)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "fruits_a_coque"
+   ],
+   "fiches": [
+    "Chocolaterie › Melocake Pistache"
+   ]
+  },
+  {
+   "ingredient": "Melocake Mixte – Boîte de 6 (b)",
+   "matiere": 720,
+   "motif": "Biscuit : Melocake (biscuit, guimauve, chocolat)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Chocolaterie › Melocake – Boîte de 6"
+   ]
+  },
+  {
+   "ingredient": "Melocake Mixte – Boîte de 10 (b)",
+   "matiere": 719,
+   "motif": "Biscuit : Melocake (biscuit, guimauve, chocolat)",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Chocolaterie › Melocake – Boîte de 10"
+   ]
+  }
+ ],
+ "traductions": []
+}
