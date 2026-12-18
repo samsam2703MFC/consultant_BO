@@ -14,6 +14,7 @@ import { getDb, DB_PATH } from './db.js';
 import { handleApi, startBundleSync } from './api.js';
 import { serviceWorkerSource } from './sw.js';
 import { serveStoredMedia } from './media-store.js';
+import { storyFile, storyHooks, recoverStoryRenders } from './story-render.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = join(ROOT, 'public');
@@ -78,6 +79,11 @@ function serveStatic(req, res, pathname) {
     res.end('404 — introuvable');
     return;
   }
+  serveFile(req, res, file);
+}
+
+// Un fichier du disque : type, ETag, revalidation (304) et lecture partielle (Range).
+function serveFile(req, res, file) {
   const ext = extname(file).toLowerCase();
   const st = statSync(file);
   const longCache = ['.png', '.jpg', '.jpeg', '.webp', '.ttf', '.otf', '.woff', '.woff2'].includes(ext);
@@ -163,6 +169,9 @@ function internalPath(pathname) {
 
 export function createServer() {
   getDb(); // ouvre + migre + seed au démarrage
+  // Stories : la page de rendu est ouverte sur la régie elle-même (127.0.0.1).
+  storyHooks({ selfBase: () => ctx.localBase, basePath: () => BASE_PATH });
+  recoverStoryRenders();
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     try {
@@ -177,6 +186,14 @@ export function createServer() {
       } else if (req.method === 'GET' || req.method === 'HEAD') {
         // Média rangé sur OVHcloud : la régie relaie l'objet du bucket.
         if (pathname.startsWith('/media/') && await serveStoredMedia(req, res, pathname)) return;
+        // Story rendue sans stockage S3 : le MP4 et son image, et rien d'autre de data/.
+        if (pathname.startsWith('/stories/')) {
+          const f = storyFile(pathname);
+          if (f) { serveFile(req, res, f); return; }
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+          res.end('404 — introuvable');
+          return;
+        }
         serveStatic(req, res, pathname);
       } else {
         res.writeHead(405, { 'content-type': 'text/plain' });

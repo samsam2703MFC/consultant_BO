@@ -66,7 +66,7 @@ export function startS3Mock() {
         if (hash !== 'UNSIGNED-PAYLOAD' && hash !== sha(body)) return send(400, xmlError('XAmzContentSHA256Mismatch', 'The provided x-amz-content-sha256 header does not match what was computed.'));
         if (Number(req.headers['content-length']) !== body.length) return send(400, xmlError('IncompleteBody', 'You did not provide the number of bytes specified by the Content-Length HTTP header'));
         const etag = `"${createHash('md5').update(body).digest('hex')}"`;
-        objects.set(key, { body, type: req.headers['content-type'] || 'binary/octet-stream', etag, modified: new Date() });
+        objects.set(key, { body, type: req.headers['content-type'] || 'binary/octet-stream', etag, modified: new Date(), acl: req.headers['x-amz-acl'] || '' });
         return send(200, '', { etag });
       }
       const o = objects.get(key);

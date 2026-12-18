@@ -43,6 +43,7 @@ import RepostView from './views/social/RepostView'
 import HorsModuleView from './views/social/HorsModuleView'
 import GoogleView from './views/social/GoogleView'
 import InStoreView from './views/InStoreView'
+import { PanneauCmHote } from './views/social/PanneauCm'
 import { ReferencesProvider } from './state/references'
 import { NavigationContext } from './components/Erreur'
 import Erreur from './components/Erreur'
@@ -186,9 +187,15 @@ const REGLAGES_SOCIAL: Record<string, { tab: string; section?: string }> = {
 /** Les réglages du module qu'un message d'erreur peut ouvrir par un lien (`?ecran=addresses`). */
 const REGLAGES_MODULE: ReadonlySet<string> = new Set(['addresses', 'settings'])
 
+/**
+ * Les écrans du module qu'une autre application ouvre par l'adresse : le calendrier marketing, où la régie envoie
+ * « Publier en story » hors de son cadre (`?ecran=calendar&publier=story&film=<id>&magasin=<id>`, CalendarView).
+ */
+const ECRANS_ADRESSE: ReadonlySet<string> = new Set(['calendar'])
+
 function screenFromUrl(): Route | null {
   const ecran = new URLSearchParams(window.location.search).get('ecran') ?? ''
-  return SOCIAL_NATIVES.has(ecran as Route) || REGLAGES_MODULE.has(ecran) ? (ecran as Route) : null
+  return SOCIAL_NATIVES.has(ecran as Route) || REGLAGES_MODULE.has(ecran) || ECRANS_ADRESSE.has(ecran) ? (ecran as Route) : null
 }
 
 /** La campagne à présélectionner dans « Créer un post » quand Social renvoie ici (`&op=19`). */
@@ -602,6 +609,9 @@ function Workspace({ account, onLogin, onLogout }: { account: Account; onLogin: 
           ) : null}
         </main>
       </div>
+      {/* Le community manager prépare les stories (18/12/2026) : un panneau à droite, au-dessus des écrans du siège,
+          qui suit d'un écran à l'autre (« Créer une animation » ouvre la régie sans fermer la conversation). */}
+      {role === 'BRAND_ADMIN' ? <PanneauCmHote /> : null}
     </div>
     </NavigationContext.Provider>
     </ReferencesProvider>

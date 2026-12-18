@@ -20,5 +20,12 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
 - **Avec le module Marketing** (dépôt `marketing`) : par HTTP seulement. Le module affiche la régie dans un cadre
   (`VITE_SIGNAGE_BASE`, `/signage/` par défaut) ; la régie lui demande qui est connecté par sa route de session
   (`server/marketing-sso.js`). Aucun fichier de l'un n'est lu par l'autre.
-- **Tests** : `npm ci && npm test` (101 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+- **Stories Facebook / Instagram** (18/12/2026, publication par le community manager du Marketing) : la régie
+  rend un film à scènes en 1080 × 1920, MP4 H.264 (`server/story-render.js`, page `public/render-story.html`,
+  table `mar_sig_story_render`), par `playwright-core` (Chromium dans `/opt/signage-chromium`,
+  `PLAYWRIGHT_BROWSERS_PATH` de l'unité ; `SIG_CHROMIUM_PATH` pour un autre binaire) et ffmpeg, rangé sur OVH S3
+  (`stories/`). Routes `/api/v1/story-*`, ouvertes aussi à la session du Marketing. Format Story de l'éditeur et
+  « Publier en story » : messages `regie:publier-story` / `regie:animation-prete` au Marketing
+  (`public/js/story-link.js`). Détail : `README.md`.
+- **Tests** : `npm ci && npm test` (108 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
   serveur après livraison.

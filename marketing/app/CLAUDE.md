@@ -59,6 +59,13 @@ ceux de la racine du dépôt.
   rend avec le ticket les portails permis au compte et l'adresse de son « aller », la session les garde
   (`Session::portails`), `GET …/session` les rend (`portails`, chaque lien par `…/acces/aller?vers=<portail>` du
   cockpit, qui rouvre le portail sans reconnexion). Une connexion par l'ERP n'en a pas.
+- **Publication FB / IG par le community manager** (18/12/2026, maquette `docs/maquettes/publication-agent-cm/`, spec
+  `docs/superpowers/specs/2026-12-18-publication-fb-ig-agent-cm-design.md` de la racine) : l'agent MET-26 de Troop pose
+  une question à la fois (`PanneauCm.tsx`, API `api/social/src/cmpublication.php`, routes `…/siege/publications/…`),
+  depuis le calendrier, l'assistant campagne ou la régie (« Publier en story », par `storeName`). Le franchiseur valide
+  (`ValidationCm.tsx`, `mar_sa_validation`, échéance = l'heure de publication) ; rien ne part sans approbation
+  (garde de `socRunQueue`). La story est rendue par la régie (1080 × 1920) et doit être sur S3 : réglage
+  `regie_s3_base` obligatoire. Relevés J+1 / J+7 (`mar_sa_releve`, tâche `cm` du cron). Lot 1 : story seulement, sans boost.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

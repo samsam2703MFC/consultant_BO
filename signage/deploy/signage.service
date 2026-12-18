@@ -27,6 +27,10 @@ Environment=HOST=127.0.0.1
 Environment=PORT=8080
 # Chemin public de montage (cookie de session + redirections).
 Environment=BASE_PATH=/signage
+# Chromium du rendu des stories (server/story-render.js), installé là par la
+# livraison (playwright-core install chromium). SIG_CHROMIUM_PATH, dans
+# /etc/signage/signage.env, impose un autre binaire.
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/signage-chromium
 # Emplacement de la base SQLite (tables préfixées sig_).
 Environment=SIG_DB=/var/www/signage/data/signage.db
 # Mots de passe : JAMAIS dans ce fichier, versionné et lisible par tous sur le

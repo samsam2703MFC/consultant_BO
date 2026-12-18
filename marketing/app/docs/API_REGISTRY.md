@@ -1689,3 +1689,31 @@ la capture en pièce) et e-mail de Trooper au franchisé, consultant en copie ; 
 machine, capture en `data:` (gardée en base : les adresses des CDN de Meta expirent), collection non paginée (60 jours,
 500 au plus). Recette : section « Posts publiés hors module » de `api/social/bin/tests.php` (26 contrôles) et
 `marketing/bin/tests_social_hors_module.php` côté cockpit (26 contrôles).
+
+## Publication Facebook et Instagram par le community manager (18/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-18-publication-fb-ig-agent-cm-design.md` (racine), maquette validée
+`marketing/app/docs/maquettes/publication-agent-cm/`, plan `docs/superpowers/plans/2026-12-18-publication-fb-ig-agent-cm.md`.
+Module `api/social/src/cmpublication.php` ; tables `mar_sa_cm_conversation`, `mar_sa_validation`, `mar_sa_releve`.
+Session du Marketing (réseau), sous `{social}/api/v1/social`, réponses en camelCase :
+
+| Route | Rôle |
+|---|---|
+| `POST /siege/publications/conversations` | `{origine: calendrier\|campagne\|regie, date?, campagneId?, filmId?, nom?, duree?, video?, source?, magasin?}` → 201 la conversation `{id, origine, statut, etape, connu, reponses, question, contentId, contexte, creeLe, majLe, message?}` ; ce que le contexte donne n'est pas redemandé ; 404 campagne inconnue, 422 (origine, date passée, magasin sans Page reliée, régie sans magasin) |
+| `GET /siege/publications/conversations/en-cours` | `{conversation}` : la dernière en cours de la personne (question préfixée « On reprend où on s'était arrêtés. »), ou `null` |
+| `GET /siege/publications/conversations/{id}` | la conversation (404 : une autre personne, ou inconnue) |
+| `POST /siege/publications/conversations/{id}/reponses` | `{cle, valeur}` ; ordre type, source, magasin, film, reseaux, quand, boost ; 409 : pas la question en cours, ou close ; 422 : valeur non permise ; `film: 'creer'` rend `ouvrir: 'editeur'` sans rien enregistrer ; un type autre que `story` : `abandonnee` et `message` |
+| `POST /siege/publications/conversations/{id}/abandon` | la conversation, abandonnée (409 si close) |
+| `POST /siege/publications/conversations/{id}/soumettre` | `{video, apercu?, duree?}` (MP4 / JPG sous le réglage `regie_s3_base`, story de 3 à 60 s) → 201 `{contentId, statut, echeance, conversation}` ; le post « À valider » et sa validation en attente, rien dans la file ; 409 question restante, 422 média ou durée |
+| `GET /siege/publications/validations?statut=` | tableau (en_attente par défaut ; approuvee, refusee, expiree, a_corriger, toutes ; 200 au plus) |
+| `POST /siege/publications/validations/{contentId}/approuver` \| `refuser` \| `corriger` | `{motif}` (obligatoire pour refuser et corriger, 422) → la validation ; 403 hors `cm_valideurs` ; 409 déjà décidée, ou l'heure prévue passée (« L'heure prévue est passée : rien n'est publié. », expirée) ; approuver met la story dans la file et engage son boost chez Troop (`pub_engager`, 402 / 422 de Troop rendus tels quels) |
+| `GET /siege/publications/{contentId}/suivi` | `{validation, canaux: [{canal, libelle, magasin, statut, erreur, code, le, essais, releves}], pub, releves: {j1, j7}}` ; relevé `{portee, interactions, clics, depenseCentimes, motif, le}` ou `null` ; « Relancer » reste `POST /posts/{id}/relancer` (`socRetry`) |
+
+Réglages (`POST /parametres`, relus dans `/state` › `params`) : `regie_s3_base` (le stockage public de la régie),
+`cm_valideurs` (identifiants du Marketing ; vide : toute session réseau). Cron `bin/cron.php cm` (chaque minute) :
+expiration des validations échues, relevés J+1 / J+7 (`INSERT IGNORE`). La file (`socRunQueue`) retire sans l'envoyer
+toute ligne d'un post `origine: cm` dont la validation n'est pas approuvée.
+
+Écarts au standard : chemin sans segment `{app}` (préfixe `/siege/…` du Social, antérieur au standard), pas d'enveloppe
+`{success, data, meta}`, erreurs `{error}` sans code machine, collections non paginées (200 au plus). Recette : section
+« Publication par le community manager » de `api/social/bin/tests.php`.

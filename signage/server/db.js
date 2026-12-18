@@ -727,6 +727,22 @@ function migrate(db) {
     name   TEXT NOT NULL,
     PRIMARY KEY (kind, ref_id, lang)
   );
+
+  -- Stories Facebook / Instagram (18/12/2026) : un film à scènes rendu en
+  -- 1080 × 1920, MP4 H.264 (server/story-render.js). status : attente | rendu |
+  -- pret | erreur ; url / apercu : le MP4 et son image (S3, sinon stories/ de
+  -- la régie) ; error : la phrase dite quand le rendu est impossible.
+  CREATE TABLE IF NOT EXISTS mar_sig_story_render (
+    id         TEXT PRIMARY KEY,
+    film_id    TEXT NOT NULL,
+    store_id   TEXT NOT NULL DEFAULT '',
+    status     TEXT NOT NULL DEFAULT 'attente',
+    url        TEXT NOT NULL DEFAULT '',
+    apercu     TEXT NOT NULL DEFAULT '',
+    error      TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
   `);
 
   // Les périodes de vente taguent aussi les CATÉGORIES : même table, un champ

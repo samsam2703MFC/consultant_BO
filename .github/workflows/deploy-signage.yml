@@ -170,6 +170,31 @@ jobs:
             -e "$SSH" \
             ./node_modules/ "$SRV_USER@$SRV_HOST:${DEPLOY_PATH}/node_modules/"
 
+      - name: Rendu des stories — ffmpeg et Chromium sur le serveur (une panne est dite, la régie reste livrée)
+        # Stories Facebook / Instagram (server/story-render.js) : un Chromium sans écran rejoue le film en 1080 × 1920,
+        # ffmpeg en fait le MP4. Chromium va dans /opt/signage-chromium (PLAYWRIGHT_BROWSERS_PATH, posé dans l'unité
+        # deploy/signage.service), installé par le playwright-core des dépendances (même version que le code).
+        # Sans l'un ou l'autre, la régie tourne comme avant et un rendu finit en erreur avec la phrase qui le dit :
+        # l'échec est annoncé ici (::error::) sans arrêter la livraison.
+        run: |
+          $SSH "$SRV_USER@$SRV_HOST" 'bash -s' <<'OUTILS' || echo "::error::outils du rendu des stories : la commande distante a échoué — les stories finiront en erreur, le reste de la régie est livré"
+          cd /var/www/signage
+          export DEBIAN_FRONTEND=noninteractive
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            apt-get install -y -qq ffmpeg >/dev/null 2>&1 || { apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq ffmpeg >/dev/null 2>&1; } || true
+          fi
+          if command -v ffmpeg >/dev/null 2>&1; then echo "ffmpeg : $(ffmpeg -version 2>/dev/null | head -n 1)"
+          else echo "::error::ffmpeg non installé (apt-get install ffmpeg refusé) — un rendu de story dira « ffmpeg absent du serveur »"; fi
+          if PLAYWRIGHT_BROWSERS_PATH=/opt/signage-chromium node node_modules/playwright-core/cli.js install --with-deps chromium >/tmp/signage-chromium.log 2>&1; then
+            chmod -R a+rX /opt/signage-chromium
+            echo "Chromium : $(ls -d /opt/signage-chromium/chromium* 2>/dev/null | xargs -n1 basename | tr '\n' ' ')"
+          else
+            tail -n 15 /tmp/signage-chromium.log
+            echo "::error::Chromium non installé (playwright-core install --with-deps chromium) — un rendu de story dira « Chromium absent du serveur »"
+          fi
+          exit 0
+          OUTILS
+
       - name: Provisionner le serveur (si besoin) et redémarrer le service
         # Aucune expression ${{ }} dans ce « run » : GitHub refuse le fichier
         # entier si un run qui en contient dépasse 21 000 caractères.
@@ -247,7 +272,7 @@ jobs:
           # ce dépôt depuis le 09/12/2026 ; ses secrets n'y sont pas forcément tous recopiés).
           GARDE=""
           if [ -f /etc/signage/signage.env ]; then
-            for k in SIG_ADMIN_PASSWORD SIG_AGENCY_PASSWORD TFBUDDY_PHONE TFBUDDY_PASSWORD ANTHROPIC_API_KEY SIG_S3_ENDPOINT SIG_S3_BUCKET SIG_S3_ACCESS_KEY SIG_S3_SECRET_KEY SIG_S3_REGION; do
+            for k in SIG_ADMIN_PASSWORD SIG_AGENCY_PASSWORD TFBUDDY_PHONE TFBUDDY_PASSWORD ANTHROPIC_API_KEY SIG_S3_ENDPOINT SIG_S3_BUCKET SIG_S3_ACCESS_KEY SIG_S3_SECRET_KEY SIG_S3_REGION SIG_CHROMIUM_PATH SIG_FFMPEG_PATH SIG_STORY_TIMEOUT_S; do
               if ! grep -q "^$k=" /etc/signage/signage.env.new && grep -q "^$k=" /etc/signage/signage.env; then
                 grep "^$k=" /etc/signage/signage.env | head -n 1 >> /etc/signage/signage.env.new
                 GARDE="$GARDE $k"
