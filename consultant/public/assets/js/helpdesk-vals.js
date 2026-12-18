@@ -11,6 +11,11 @@ const dm = d => d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) + (Stri
 const court = n => String(n || '').replace(/^Atelier by( - |\s+)/i, '').replace(/^.* - /, '');
 const TONS = { NEW: 'ko', IN_PROGRESS: 'att', RESOLVED: 'ok', CLOSED: 'mu', CANCELLED: 'mu' };
 const ETATS = [['conforme', 'Conforme'], ['a_suivre', 'À suivre'], ['non_conforme', 'Non conforme']];
+/* L'origine d'une demande (18/12/2026, maquette docs/maquettes/origine-demandes) : son ton et la petite ligne dessous. */
+const ORIG_TONS = { formulaire: 'form', reunion_visio: 'reu', reunion: 'reu' };
+const nomCourt = n => { const m = String(n || '').trim().split(/\s+/); return m.length > 1 && m[1] ? m[0] + ' ' + m[1][0] + '.' : m[0] || ''; };
+const origineSous = x => x.originePar ? 'choisie · ' + nomCourt(x.originePar)
+  : ({ formulaire: 'dashboard', tfbuddy: 'saisie dans l’ERP', automatique: 'le panel', reunion: x.reunion ? 'du ' + dm(x.reunion) : '' })[x.origineDeduite] || '';
 
 function charger(app, frais){
   const H = app.state.hdData;
@@ -472,11 +477,11 @@ export function valsHelpdesk(app, c){
   v.nouvelleOn = !!S.hdNouvelle;
   v.form = valsNouvelle(app, D);
   const tous = D.demandes || [];
-  const f = S.hdFiltre || 'ouvertes', q = String(S.hdQ || '').trim().toLowerCase(), fd = S.hdDom || '', fm = S.hdMag || '';
+  const f = S.hdFiltre || 'ouvertes', q = String(S.hdQ || '').trim().toLowerCase(), fd = S.hdDom || '', fm = S.hdMag || '', fo = S.hdOrig || '';
   const ouvertes = tous.filter(x => x.ouverte);
   const passe = x => (f === 'toutes' || (f === 'ouvertes' && x.ouverte) || (f === 'sansrep' && x.ouverte && !x.reponse) || (f === 'mission' && (x.missions || []).length)
       || (f === 'retard' && x.enRetard) || (f === 'sansdelai' && x.ouverte && !x.echeance) || (f === 'urgent' && x.urgent && x.ouverte) || (f === 'taches' && x.tache) || x.statut === f)
-    && (!fd || x.domaine === fd) && (!fm || x.shop === fm) && (!q || (x.titre + ' ' + x.description + ' ' + x.ref + ' ' + x.magasin).toLowerCase().indexOf(q) >= 0);
+    && (!fd || x.domaine === fd) && (!fm || x.shop === fm) && (!fo || x.origine === fo) && (!q || (x.titre + ' ' + x.description + ' ' + x.ref + ' ' + x.magasin).toLowerCase().indexOf(q) >= 0);
   const L = tous.filter(passe);
   const plusVieille = ouvertes.slice().sort((a, b) => a.cree.localeCompare(b.cree))[0];
   const retard = ouvertes.filter(x => x.enRetard).length, sansDelai = ouvertes.filter(x => !x.echeance).length;
@@ -493,12 +498,16 @@ export function valsHelpdesk(app, c){
   const mags = {}; tous.forEach(x => { if (x.shop) { mags[x.shop] = court(x.magasin); } });
   v.magasins = [{ id: '', nom: 'Tous les magasins' }].concat(Object.entries(mags).map(([id, nom]) => ({ id, nom: nom + ' (' + tous.filter(x => x.shop === id).length + ')' }))).map(o => Object.assign(o, { on: o.id === fm }));
   v.poserMag = e => app.setState({ hdMag: e.target.value });
+  const ORIG = D.origines || {};
+  v.origines = [{ id: '', nom: 'Toutes les origines' }].concat(Object.entries(ORIG).map(([id, nom]) => ({ id, nom, n: tous.filter(x => x.origine === id).length })).filter(o => o.n || o.id === fo).map(o => ({ id: o.id, nom: o.nom + ' (' + o.n + ')' }))).map(o => Object.assign(o, { on: o.id === fo }));
+  v.poserOrig = e => app.setState({ hdOrig: e.target.value });
   v.q = S.hdQ || ''; v.poserQ = e => app.setState({ hdQ: e.target.value });
   const sel = L.some(x => x.id === S.hdSel) ? S.hdSel : (L[0] || {}).id;
   v.lignes = L.map(x => ({ id: x.id, ref: x.ref.replace('CASE-', ''), le: dm(x.cree), magasin: court(x.magasin), domaine: x.domaineNom, titre: x.titre, extrait: x.description.length > 110 ? x.description.slice(0, 110) + '…' : x.description,
     consultant: x.tache && x.tache.pour === 'franchise' ? 'Le franchisé' : (x.consultant || (x.tache ? x.tache.qui : '') || '—'), statut: x.statutNom,
     tache: x.tache ? 'tâche du bureau, de ' + (x.tache.par || '—') + (x.tache.reponse ? ' · le franchisé a répondu' : '') : '', tacheRep: !!(x.tache && x.tache.reponse && x.ouverte), ton: TONS[x.statut] || '', rep: x.reponse ? 'répondue' : (x.ouverte ? 'sans réponse' : ''), repKo: !x.reponse && x.ouverte,
     age: jours(x.cree) + ' j', vieux: x.ouverte && jours(x.cree) > 60, ...echeance(x), ...relance(x), visite: (x.missions || []).filter(m => !m.cloture).map(m => 'visite ' + dm(m.visiteLe))[0] || '',
+    origine: x.origineNom || '', origineTon: ORIG_TONS[x.origine] || '', origineSous: origineSous(x),
     urgent: !!x.urgent && x.ouverte, on: x.id === sel, choisir: () => app.setState({ hdSel: x.id, hdEnvoi: null }) }));
   v.n = L.length; v.total = tous.length; v.compte = D.compte; v.source = D.source;
   const X = tous.find(x => x.id === sel);
@@ -543,6 +552,11 @@ export function valsHelpdesk(app, c){
     poserStatut: e => { const st = e.target.value; if (st !== X.statut) { envoyer(app, '/helpdesk/demandes/' + X.id + '/statut', { statut: st }, () => statutLocal(app, X.id, st)); } },
     consultants: cons && cons.consultants ? [{ id: '', nom: X.consultant ? X.consultant + ' (actuel)' : '— choisir —' }].concat(cons.consultants.map(k => ({ id: String(k.id), nom: k.nom }))) : [{ id: '', nom: cons && cons.chargement ? 'lecture…' : (X.consultant || '—') }],
     poserConsultant: e => { if (e.target.value) { envoyer(app, '/helpdesk/demandes/' + X.id + '/consultant', { consultant: Number(e.target.value) }); } },
+    // L'origine : choisie ici, elle remplace la déduite ; « déduite » la rend.
+    origines: [{ id: '', nom: 'Déduite : ' + (ORIG[X.origineDeduite] || '—'), on: !X.originePar }].concat(Object.entries(ORIG).map(([id, nom]) => ({ id, nom, on: !!X.originePar && X.origine === id }))),
+    poserOrigine: e => { const o = e.target.value; if (o !== (X.originePar ? X.origine : '')) { envoyer(app, '/helpdesk/demandes/' + X.id + '/origine', { origine: o, shop: X.shop, ref: X.ref }); } },
+    origineNote: X.originePar ? 'choisie par ' + nomCourt(X.originePar) + (X.origineLe ? ' le ' + dm(X.origineLe) : '') + ' · déduite : ' + (ORIG[X.origineDeduite] || '—') + (origineSous({ origineDeduite: X.origineDeduite, reunion: X.reunion }) ? ' (' + origineSous({ origineDeduite: X.origineDeduite, reunion: X.reunion }) + ')' : '')
+      : 'déduite' + (origineSous(X) ? ' : ' + origineSous(X) : '') + ' ; à corriger si elle est venue autrement (réunion visio, téléphone…)',
     consNote: cons && cons.consultants && !cons.consultants.length ? 'le panel ne rend aucun consultant éligible' + (cons.erreur ? ' (' + cons.erreur + ')' : '') : 'ceux du domaine « ' + X.domaineNom + ' »',
     // Reprendre dans une visite
     visites: visites.map(w => ({ id: w.id, nom: (w.type === 'reguliere' ? 'Régulière' : w.type) + ' · ' + court(X.magasin) + ' · ' + dm(w.le) + ' · ' + (w.consultant || 'sans consultant') + (w.statut === 'en_cours' ? ' (en cours)' : ''), on: w.id === visite })),

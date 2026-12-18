@@ -94,7 +94,7 @@ export async function write(src, m, p, c) {
   const verifie = (nom, ok) => { console.log((ok ? '  ok  ' : '  KO  ') + nom); if (!ok) { process.exitCode = 1; } };
   await p.goto('http://banc/page.html');
   await p.waitForFunction(() => window.pret);
-  verifie('la colonne s’appelle « Qui »', (await p.locator('.hd-t thead th').nth(4).textContent()) === 'Qui');
+  verifie('la colonne s’appelle « Qui » (après Origine)', (await p.locator('.hd-t thead th').nth(5).textContent()) === 'Qui');
   await p.getByRole('button', { name: '+ Nouvelle tâche' }).click();
   await p.waitForTimeout(300);
   await choisir('Magasin', '3'); await choisir('Qui', '12'); await choisir('Le sujet', 'product');

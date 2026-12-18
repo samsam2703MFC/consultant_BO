@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-18T08:28:39Z",
+ "genere": "2026-12-18T10:17:23Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -4683,6 +4683,27 @@
    ]
   },
   {
+   "chemin": "/dashboard/presence",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "acces-magasin.js:59"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/presence…",
+     "handler": "amgPresenceRoute",
+     "source": "shared/src/acces_magasin.php:262",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/production",
    "methodes": [
     "POST"
@@ -7029,7 +7050,7 @@
      ],
      "chemin": "/helpdesk/magasin",
      "handler": "ep_helpdesk_magasin",
-     "source": "consultant/src/helpdesk.php:565",
+     "source": "consultant/src/helpdesk.php:648",
      "resume": "les domaines et les demandes du magasin."
     },
     {
@@ -7038,7 +7059,7 @@
      ],
      "chemin": "/helpdesk/magasin",
      "handler": "wr_helpdesk_magasin",
-     "source": "consultant/src/helpdesk.php:668",
+     "source": "consultant/src/helpdesk.php:751",
      "resume": "shop, domaine, titre, description, passage, urgent, photos[]} — la demande part au bureau (compte du cockpit)."
     }
    ]
@@ -7683,6 +7704,7 @@
     "GET"
    ],
    "fichiers": [
+    "acces-magasin.js:26",
     "dashboard.js:15459"
    ],
    "magasin": true,
