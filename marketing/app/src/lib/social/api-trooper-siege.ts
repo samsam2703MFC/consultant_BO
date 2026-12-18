@@ -215,6 +215,23 @@ export interface ApercuSiege {
   textes?: TextesVisuel | null
   /** Le post animé du magasin regardé ; null : une photo. */
   anime?: AnimationSiege | null
+  /** Un visuel par langue, FR puis NL (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl). */
+  langues?: LangueSiege[]
+}
+/** Le post d'une langue : le premier de ses magasins dessiné, pour tous les magasins de la langue. */
+export interface LangueSiege {
+  langue: 'fr' | 'nl'
+  /** Le magasin dessiné. */
+  magasin: string
+  /** Les magasins de la langue qui reçoivent ce post. */
+  noms: string[]
+  image: string | null
+  texte: string
+  /** Pas de visuel : pourquoi. */
+  raison: string | null
+  /** Les textes de Trooper sur ce visuel. */
+  textes?: TextesVisuel | null
+  anime?: AnimationSiege | null
 }
 export interface ProduitSiege {
   id: string

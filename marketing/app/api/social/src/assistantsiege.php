@@ -376,6 +376,9 @@ function socCmSiegeApercu(array $b): array
             'voir' => null, 'image' => null, 'pages' => $pages, 'options' => socCmSiegeOptions(null, null, $jour)];
     }
     $n = $vue;
+    // Ce que la carte reçoit du dessin du magasin regardé : à lire avant tout autre dessin (SocVaTrace).
+    $carte = socCmCarteDuDessin($n);
+    $langues = socCmSiegeLangues($p, $mags, $pages, $jour, $phrase, $autres, $n, $carte);
     $prop = array_diff_key($n, array_flip(['magasin', 'image', 'canaux', 'texte', 'titre', 'erreurs', 'phraseSelection', 'accrocheSelection', 'phraseLibre', 'jour', 'heure']))
         + ['jour' => $jour, 'heure' => socCmSiegeHeure((string) ($p['heure'] ?? '')),
             'phraseSelection' => ($n['mise'] ?? null) === 'selection' ? $phrase['fr'] : null,
@@ -391,10 +394,44 @@ function socCmSiegeApercu(array $b): array
     // La carte du post (18/12/2026) : les textes changés de chaque magasin (la proposition les garde tous), ceux de Trooper
     // pour le magasin regardé, et son animation (le SVG animé, que la carte montre tel quel).
     $prop['textes'] = socVaTextesCarte($p['textes'] ?? null);
-    $carte = socCmCarteDuDessin($n);
-    return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages] + $carte + [
+    return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages, 'langues' => $langues] + $carte + [
         'options' => socCmSiegeOptions((string) $n['magasin'], ($n['produit'] ?? null) !== null ? (string) $n['produit'] : null, $jour),
         'instagram' => !empty($b['instagram']) ? socCmSiegeInstagram((string) $n['magasin'], $n, $ig) : null];
+}
+
+/**
+ * Un visuel par langue (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl ; Sam : « un post par ligne, avec le
+ * texte en français pour tous les magasins en français et le texte en néerlandais pour tous les magasins néerlandais, une
+ * visualisation du post en français et une en néerlandais ») : pour chaque langue des magasins qui peuvent publier, dans
+ * l'ordre FR puis NL, le premier de ses magasins dessiné (le magasin regardé pour sa langue, déjà dessiné), son texte, les
+ * textes de Trooper sur le visuel et son animation, et les noms des magasins de la langue.
+ */
+function socCmSiegeLangues(array $p, array $mags, array $pages, string $jour, array $phrase, ?array $autres, array $n, array $carte): array
+{
+    $parId = array_column($mags, null, 'id');
+    $vu = (string) $n['magasin'];
+    $out = [];
+    // SocVaTrace reste le dessin du magasin regardé.
+    $trace = [SocVaTrace::$svg, SocVaTrace::$textes];
+    foreach (['fr', 'nl'] as $l) {
+        $ok = array_values(array_filter($pages, static fn ($x) => $x['ok'] && $x['langue'] === $l));
+        if ($ok === []) { continue; }
+        $noms = array_map(static fn ($x) => (string) $x['nom'], $ok);
+        $ici = array_values(array_filter($ok, static fn ($x) => $x['id'] === $vu))[0] ?? null;
+        if ($ici !== null) {
+            $out[] = ['langue' => $l, 'magasin' => $vu, 'noms' => $noms, 'image' => $n['image'], 'texte' => (string) $ici['texte'], 'raison' => null] + $carte;
+            continue;
+        }
+        $m = $parId[$ok[0]['id']] ?? null;
+        SocVaTrace::$svg = null; SocVaTrace::$textes = null;
+        $r = $m !== null ? socCmSiegePrete($p, $m, $jour, $phrase, $autres, true) : ['ok' => false, 'raison' => 'magasin introuvable', 'n' => null];
+        $x = $r['n'] !== null && $r['ok'] ? $r['n'] : null;
+        $out[] = ['langue' => $l, 'magasin' => (string) $ok[0]['id'], 'noms' => $noms, 'image' => $x['image'] ?? null,
+            'texte' => (string) ($x['texte'] ?? $ok[0]['texte']), 'raison' => $x === null ? (string) ($r['raison'] ?? '') : null]
+            + ($x !== null ? socCmCarteDuDessin($x) : ['textes' => null, 'anime' => null]);
+    }
+    [SocVaTrace::$svg, SocVaTrace::$textes] = $trace;
+    return $out;
 }
 
 /**

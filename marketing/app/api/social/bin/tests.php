@@ -5853,6 +5853,24 @@ check('carte : les textes changés, magasin par magasin, nettoyés (ni lien ni #
     && str_contains($svg4, 'Grote Markt 1 · Halle') && !str_contains($svg4, 'Basiliekstraat') && $c5 === 200 && str_contains($svg5, 'NOTRE BRIOCHE DU JOUR') && stripos($svg5, 'onze brioche') === false
     && ($r4['proposition']['textes']['4']['titre'] ?? '') === 'Onze brioche' && ($r4['proposition']['textes']['5']['titre'] ?? '') === 'Notre brioche du jour',
     json_encode([$r4['proposition']['textes'] ?? null]));
+// Un post par ligne, FR et NL (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl) : un visuel par langue, les
+// textes rangés par langue (« fr », « nl ») pour tous ses magasins ; ceux d'un magasin passent avant.
+[$cL, $rL] = $svgDe($sp1, '4');
+$lgs = array_column($rL['langues'] ?? [], null, 'langue');
+check('carte : un visuel par langue — FR (le premier magasin français) puis NL (le magasin regardé), chacun son texte, ses textes de Trooper et ses magasins',
+    $cL === 200 && array_column($rL['langues'] ?? [], 'langue') === ['fr', 'nl'] && ($lgs['fr']['magasin'] ?? '') === '5' && ($lgs['nl']['magasin'] ?? '') === '4'
+    && str_starts_with((string) ($lgs['fr']['image'] ?? ''), 'data:image/') && ($lgs['nl']['image'] ?? '') === ($rL['image'] ?? null) && $lgs['fr']['image'] !== $lgs['nl']['image']
+    && str_contains((string) ($lgs['fr']['texte'] ?? ''), 'Brioche croustillante') && str_contains((string) ($lgs['nl']['texte'] ?? ''), 'Krokante brioche')
+    && str_contains((string) ($lgs['fr']['textes']['pied'] ?? ''), 'Basiliekstraat') === false && ($lgs['nl']['textes'] ?? null) === ($rL['textes'] ?? null)
+    && count($lgs['fr']['noms'] ?? []) === 1 && array_key_exists('anime', $lgs['fr']) && array_key_exists('raison', $lgs['fr']) && $lgs['fr']['raison'] === null,
+    json_encode(array_map(static fn ($x) => array_diff_key($x, ['image' => 1]), $rL['langues'] ?? [$rL])));
+$txtL = ['nl' => ['titre' => 'Onze warme brioche'], 'fr' => ['titre' => 'Notre brioche du jour'], '5' => ['accroche' => 'Rien que pour Namur']];
+[$cN, $rN, $svgN] = $svgDe(array_replace($sp1, ['textes' => $txtL]), '4');
+[$cF, $rF, $svgF] = $svgDe(array_replace($sp1, ['textes' => $txtL]), '5');
+check('carte : les textes d’une langue valent pour ses magasins ; ceux d’un magasin passent avant ; la carte les garde',
+    $cN === 200 && str_contains($svgN, 'ONZE WARME BRIOCHE') && stripos($svgN, 'notre brioche') === false && $cF === 200 && str_contains($svgF, 'NOTRE BRIOCHE DU JOUR')
+    && str_contains($svgF, 'Rien que pour Namur') && ($rN['proposition']['textes']['nl']['titre'] ?? '') === 'Onze warme brioche'
+    && ($rN['proposition']['textes']['5']['accroche'] ?? '') === 'Rien que pour Namur', json_encode([$cN, $cF, $rN['proposition']['textes'] ?? null]));
 [$cA, $rA] = $svgDe(array_replace($sp1, ['anime' => 'zoom', 'mise' => 'etiquette', 'style' => 'x']));
 check('carte : une animation (zoom) — La vitrine imposée, le SVG animé (ses @keyframes, ses polices) et sa durée (7 s)', $cA === 200 && ($rA['proposition']['mise'] ?? '') === 'vitrine'
     && ($rA['proposition']['anime'] ?? '') === 'zoom' && ($rA['anime']['modele'] ?? '') === 'zoom' && (float) ($rA['anime']['duree'] ?? 0) === 7.0

@@ -79,6 +79,12 @@ ceux de la racine du dépôt.
   la médiathèque de TF Buddy (catégorie « Posts animés ») jusqu'à 36 h avant (tâche `cm` du cron) et Facebook le reçoit
   par `/{page}/videos` (lien signé). Instagram garde la photo ; sans vidéo à l'heure (150 s d'attente, trois rendus
   manqués), le post part en photo et `anime.erreur` dit pourquoi.
+- **Un post par ligne, FR et NL** (18/12/2026, maquette `docs/maquettes/posts-en-lignes-fr-nl/`) : au siège, Créer un
+  post › Trooper range chaque post sur une ligne, une vignette par langue (`langues` de `…/siege/assistant/apercu`,
+  `BlocLangue` de `CarteSiege.tsx`) avec son texte et les textes de son visuel, rangés **par langue** (`textes.fr`,
+  `textes.nl`, pour tous les magasins de la langue ; ceux d'un magasin les complètent). Plus d'onglets par magasin ; le
+  post Instagram de chaque magasin se choisit sous « Instagram · son propre post ». L'heure est en 24 h partout
+  (`src/components/Heure24.tsx` : une liste « HH:MM », pas le champ natif qui suit la langue du système).
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

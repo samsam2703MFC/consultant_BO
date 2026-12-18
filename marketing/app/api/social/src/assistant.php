@@ -600,7 +600,10 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         if ($n['phraseSelection'] !== null && $n['phraseSelection'] !== '') { $n['texte'] = sfCmAvecPhrase($n['texte'], $n['phraseSelection']); }
         // La carte du post (18/12/2026) : la place du texte (La vitrine), les textes changés pour CE magasin, l'animation.
         $n['position'] = in_array($p['position'] ?? null, SOC_VA_POSITIONS, true) ? (string) $p['position'] : 'haut';
-        $n['textes'] = socVaTextesNets(is_array($p['textes'] ?? null) ? ($p['textes'][$shop] ?? null) : null);
+        // Les textes d'une carte du siège sont rangés par langue (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl :
+        // « fr », « nl » valent pour tous les magasins de la langue) ; ceux d'un magasin (`{id}`) passent avant.
+        $tx = is_array($p['textes'] ?? null) ? $p['textes'] : [];
+        $n['textes'] = socVaTextesNets(array_merge((array) (socVaTextesNets($tx[sfLangue($s)] ?? null) ?? []), (array) (socVaTextesNets($tx[$shop] ?? null) ?? [])));
         $n['anime'] = $anime;
         if ($anime === 'defile' && $n['mise'] !== 'selection') { $err[] = 'Le défilement montre plusieurs produits : choisis « Plusieurs d’une catégorie ».'; }
         $n['erreurs'] = $err;

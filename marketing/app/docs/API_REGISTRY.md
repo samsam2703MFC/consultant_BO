@@ -1728,6 +1728,7 @@ côté Social : les routes de l'éditeur unique gagnent des champs.
 | Route | Ajout |
 |---|---|
 | `POST /siege/assistant/apercu`, `POST /franchise/assistant/apercu` | la proposition peut porter `textes` (`{magasin: {accroche?, titre?, bandeau?, pied?}}`, nettoyés et bornés), `position` (`haut`\|`gauche`\|`bas`, La vitrine ; autre valeur : `haut`) et `anime` (`entree`\|`zoom`\|`prix`\|`defile`, sinon null). La réponse gagne `textes` (ceux de Trooper sur le visuel du magasin regardé) et `anime` (`{modele, svg, duree}` : le SVG animé par CSS, ou null) ; `options` gagne `animations` (`[{id, nom}]`), `positions`, `textesMax`. Au magasin, seuls ses textes sont gardés |
+| `POST /siege/assistant/apercu` (ajout du 18/12/2026, maquette `docs/maquettes/posts-en-lignes-fr-nl`) | la réponse gagne `langues` : un visuel par langue des magasins qui peuvent publier, FR puis NL — `langue`, `magasin` (le dessiné : le regardé pour sa langue, sinon le premier), `noms`, `image`, `texte`, `raison` (pas de visuel), `textes`, `anime`. La proposition peut porter `textes` par langue (`{fr: {…}, nl: {…}}`, pour tous les magasins de la langue) ; ceux d'un magasin (`{id: {…}}`) les complètent, champ par champ |
 | `POST /siege/assistant/posts`, `POST /franchise/assistant/posts` | un post animé garde `anime` (`{modele, fichier: uploads/anime/<32 hexa>.svg, duree, essais}`, puis `rendu`, `tfbId`, `erreur`) ; au magasin, un texte changé passe le post « À valider » |
 
 Régie (`signage/`) : `POST /api/v1/rendus-svg {svg, duree, largeur, hauteur}` → 202 `{id, status}`,

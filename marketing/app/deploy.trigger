@@ -69,3 +69,4 @@
 2026-12-18T18:54:19Z Stories du community manager : la vidéo rendue par la régie est versée dans la médiathèque de TF Buddy (compte admin), plus de stockage S3 ni de réglage regie_s3_base ; Meta la reçoit par un lien signé demandé à la publication (Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy », 18/12/2026)
 2026-12-18T20:05Z carte du post : textes, place du texte, photo ou animation (posts animés)
 2026-12-18T20:58Z l'heure en 24 h partout (Heure24)
+2026-12-18T21:09Z un post par ligne, FR et NL (Créer un post › Trooper)
