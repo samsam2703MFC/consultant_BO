@@ -70,3 +70,11 @@
 .paf-mob .paf-e { grid-template-columns: 52px 12px minmax(0, 1fr); gap: 0 8px; }
 .paf-mob .paf-mois { margin-left: 64px; }
 .paf-mob .paf-plus { margin-left: 64px; }
+
+/* La checklist entière et la revue du contrôle qualité (18/12/2026, maquette consultant/docs/maquettes/checklist-franchise-ia). */
+.paf-ckf { margin: 4px 0 6px; }
+.paf-ckm { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--row-line); padding: 7px 0 5px; font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; color: inherit; }
+.paf-rq { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--row-line); font-size: 12.5px; }
+.paf-rq:last-child { border-bottom: 0; }
+.paf-rq img, .paf-rq-sans { width: 88px; height: 88px; object-fit: cover; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; background: var(--color-background-secondary); }
+.paf-rq b { font-size: 15px; display: block; margin-bottom: 2px; }

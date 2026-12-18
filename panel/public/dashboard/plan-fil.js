@@ -39,7 +39,7 @@
   const ouverte = d => d.statut === 'NEW' || d.statut === 'IN_PROGRESS';
 
   const st = { el: null, shop: '', api: '', mobile: false, D: null, err: null, T: null, tErr: null, filtre: 'tout', ouv: {}, photo: {}, mot: {},
-    msg: {}, occ: {}, rep: {}, repOuv: {}, flash: null, pv: {}, mois: 12, lit: false };
+    msg: {}, occ: {}, rep: {}, repOuv: {}, flash: null, pv: {}, mois: 12, lit: false, ckF: {}, ckO: {} };
 
   function api(chemin, corps) {
     const o = { credentials: 'same-origin', headers: { Accept: 'application/json' } };
@@ -207,7 +207,8 @@
     const ouvert = !!st.ouv[v.id], nouveau = !v.ancien && v.envoyeLe && !v.luLe;
     const quoi = v.mode === 'visio' ? 'Visio' : 'Visite sur place';
     const ck = v.checklist && v.checklist.total ? 'checklist ' + v.checklist.ok + ' / ' + v.checklist.total : '';
-    const q = v.qualite && v.qualite.controles && v.qualite.controles.length ? 'contrôle qualité ' + v.qualite.controles.filter(c => c.niveau === 'ok').length + ' produit' + (v.qualite.controles.length > 1 ? 's' : '') + ' conforme' + (v.qualite.controles.filter(c => c.niveau === 'ok').length > 1 ? 's' : '') + ' sur ' + v.qualite.controles.length : '';
+    const q = v.qualite && v.qualite.controles && v.qualite.controles.length ? (v.qualite.moyenne != null ? 'contrôle qualité ' + nf(v.qualite.moyenne) + ' / 5'
+      : 'contrôle qualité ' + v.qualite.controles.filter(c => c.niveau === 'ok').length + ' produit' + (v.qualite.controles.length > 1 ? 's' : '') + ' conforme' + (v.qualite.controles.filter(c => c.niveau === 'ok').length > 1 ? 's' : '') + ' sur ' + v.qualite.controles.length) : '';
     const lu = v.ancien ? '' : v.luLe ? `<span class="paf-ok">rapport lu le ${esc(fL(v.luLe))}</span>` : '<span class="paf-att">rapport à lire</span>';
     const acts = (v.actions || []);
     const C = { afaire: 'paf-ko', encours: 'paf-att', fait: 'paf-ok' }, Ln = { afaire: 'à faire', encours: 'en cours', fait: 'fait' };
@@ -225,7 +226,7 @@
     const E = v.evaluation, O = v.outils, Q = v.qualite;
     const cases = [];
     if (v.checklist && v.checklist.total) { cases.push(['Checklist', v.checklist.ok + ' / ' + v.checklist.total, 'points conformes']); }
-    if (Q && Q.controles && Q.controles.length) { cases.push(['Contrôle qualité', Q.controles.filter(c => c.niveau === 'ok').length + ' / ' + Q.controles.length, 'produits conformes']); }
+    if (Q && Q.controles && Q.controles.length) { cases.push(Q.moyenne != null ? ['Contrôle qualité', nf(Q.moyenne) + ' / 5', 'moyenne de ' + Q.controles.length + ' produit' + (Q.controles.length > 1 ? 's' : '')] : ['Contrôle qualité', Q.controles.filter(c => c.niveau === 'ok').length + ' / ' + Q.controles.length, 'produits conformes']); }
     if (E && E.moyenne != null) { cases.push(['Évaluation', nf(E.moyenne) + ' / 5', (E.axes || []).length + ' notes']); }
     if (O && O.score != null) { cases.push(['Outils de gestion', O.score + ' / 100', '']); }
     const pc = x => (Math.max(0, Math.min(1, +x || 0)) * 100).toFixed(2) + '%';
@@ -238,7 +239,7 @@
       ${(v.causes || []).length ? `<h4>Le vrai problème</h4><div>${v.causes.map(esc).join(' · ')}</div>` : ''}
       ${bloc('Recommandation', v.reco)}
       ${cases.length ? `<h4>Contrôles</h4><div class="paf-grid">${cases.map(c => `<div>${esc(c[0])}<b>${esc(c[1])}</b><span class="paf-x">${esc(c[2])}</span></div>`).join('')}</div>` : ''}
-      ${Q && Q.controles && Q.controles.length ? `<h4>${esc(Q.titre || 'Contrôle qualité')}</h4>${Q.controles.map(c => `<div class="paf-a"><div>${esc(c.produit)}<small>${esc(c.decision || '')}${(c.ecarts || []).map(x => ' · ' + esc(x.libelle + (x.reponse ? ' : ' + x.reponse : ''))).join('')}</small></div><div class="${c.niveau === 'ok' ? 'paf-ok' : c.niveau === 'mineur' ? 'paf-att' : 'paf-ko'}">${esc(c.niveauTxt || '')}</div></div>`).join('')}` : ''}
+      ${checklist(v)}${revue(Q)}
       ${E && (E.axes || []).length ? `<h4>Évaluation</h4>${E.axes.map(a => `<div class="paf-a"><div>${esc(a.nom)}${a.com ? `<small>${esc(a.com)}</small>` : ''}</div><div class="${a.note >= 4 ? 'paf-ok' : a.note === 3 ? 'paf-att' : a.note ? 'paf-ko' : 'paf-x'}">${a.note ? a.note + ' / 5' : '—'}</div></div>`).join('')}` : ''}
       ${O && (O.lignes || []).length ? `<h4>Outils de gestion</h4>${O.lignes.map(x => `<div class="paf-a"><div>${esc(x.nom)}${x.com ? `<small>${esc(x.com)}</small>` : ''}</div><div class="${x.v === 'ok' ? 'paf-ok' : x.v === 'part' ? 'paf-att' : x.v === 'ko' ? 'paf-ko' : 'paf-x'}">${esc(x.verdict || '')}</div></div>`).join('')}` : ''}
       ${(v.points || []).length && !(v.actions || []).length ? `<h4>Les points du rapport</h4>${v.points.map(p => `<div class="paf-a"><div>${esc(p.titre)}<small>${esc(p.priorite || '')}${p.echeance ? ' · pour le ' + esc(fL(p.echeance)) : ''}</small></div><div></div></div>`).join('')}` : ''}
@@ -246,6 +247,40 @@
         <figcaption>${p.reperes.map((x, i) => `<div><b style="--c:${esc(x.couleur)}">${i + 1}</b> <em style="color:${esc(x.couleur)}">${esc(x.grav)}</em>${x.txt ? ' — ' + esc(x.txt) : ''}</div>`).join('')}</figcaption></figure>`).join('')}
         ${simples.length ? `<div class="paf-ph">${simples.map(p => `<a href="${esc(src(p.chemin))}" target="_blank" rel="noopener"><img src="${esc(src(p.chemin))}" alt="" loading="lazy"></a>`).join('')}</div>` : ''}` : ''}
       <div class="paf-btns"><button type="button" class="btn btn--sm" data-paf="replier" data-v="${v.id}">Replier</button>${v.envoyeLe ? `<span class="paf-x">envoyé le ${esc(fL(v.envoyeLe))}${v.luLe ? ', lu le ' + esc(fL(v.luLe)) : ''}</span>` : ''}</div></div>`;
+  }
+
+  /** La réponse d'un point lue : le choix ou le nombre, sinon la note, la valeur, l'état. */
+  const ckRep = p => p.reponse || (p.note != null ? p.note + ' / 5' : p.valeur != null ? p.valeur + ' %' : p.etat === 'ok' ? 'Conforme' : p.etat === 'na' ? 'Sans objet' : p.etat === 'ko' ? 'Écart' : '');
+
+  /**
+   * La checklist entière (18/12/2026, Sam : « du côté franchisé ils doivent aussi pouvoir voir l'entièreté de la checklist et
+   * les réponses données » ; maquette consultant/docs/maquettes/checklist-franchise-ia) : module par module, repliés sans
+   * écart ; Tout / Écarts / Conformes ; chaque point, la réponse lue, le commentaire relu au bureau.
+   */
+  function checklist(v) {
+    const M = (v.checklist && v.checklist.modules) || [];
+    if (!M.length) { return ''; }
+    const f = st.ckF[v.id] || 'tout', nE = M.reduce((n, m) => n + m.ecarts, 0);
+    const garde = p => f === 'tout' || (f === 'ecarts' ? p.ecart : !p.ecart && p.etat !== 'na');
+    const F = [['tout', 'Tout'], ['ecarts', 'Écarts', nE], ['conformes', 'Conformes']];
+    const mods = M.map((m, i) => {
+      const pts = m.points.filter(garde);
+      if (!pts.length) { return ''; }
+      const k = v.id + ':' + i, ouv = k in st.ckO ? st.ckO[k] : (m.ecarts > 0 || f !== 'tout');
+      return `<button type="button" class="paf-ckm" data-paf="ckmod" data-v="${esc(k)}" aria-expanded="${ouv}"><span>${ouv ? '▾' : '▸'} ${esc(m.nom)}</span><span class="${m.ecarts ? 'paf-ko' : 'paf-ok'}">${m.ok} / ${m.total}</span></button>
+        ${ouv ? pts.map(p => `<div class="paf-a"><div>${esc(p.libelle)}${p.commentaire ? `<small>${esc(p.commentaire)}</small>` : ''}</div><div class="${p.ecart ? 'paf-ko' : p.etat === 'na' ? 'paf-x' : 'paf-ok'}">${esc(ckRep(p))}</div></div>`).join('') : ''}`;
+    }).join('');
+    return `<h4>Checklist · ${v.checklist.ok} / ${v.checklist.total} conformes</h4>
+      <div class="paf-f paf-ckf" role="group" aria-label="Filtrer la checklist">${F.map(([k, l, c]) => `<button type="button" class="filter${f === k ? ' is-on' : ''}" data-paf="ckfiltre" data-v="${v.id}:${k}">${l}${c != null ? ` <span class="paf-n">${c}</span>` : ''}</button>`).join('')}</div>
+      ${mods || '<div class="paf-x">Rien ici.</div>'}`;
+  }
+
+  /** La revue du contrôle qualité (18/12/2026) : la photo, le score sur 5, la note du contrôleur validée au bureau. */
+  function revue(Q) {
+    if (!Q || !(Q.controles || []).length) { return ''; }
+    return `<h4>${esc(Q.titre || 'Revue du contrôle qualité')}${Q.moyenne != null ? ' · ' + esc(nf(Q.moyenne)) + ' / 5' : ''}</h4>
+      ${Q.controles.map(c => `<div class="paf-rq">${c.photoUrl ? `<a href="${esc(st.api + c.photoUrl)}" target="_blank" rel="noopener"><img src="${esc(st.api + c.photoUrl)}" alt="" loading="lazy"></a>` : '<span class="paf-rq-sans paf-x">sans photo</span>'}
+        <div><b class="${c.score == null ? 'paf-x' : c.score >= 3 ? 'paf-ok' : 'paf-ko'}">${c.score != null ? c.score + ' / 5' : '—'}</b>${c.note ? `<div>${esc(c.note)}</div>` : ''}</div></div>`).join('')}`;
   }
 
   function msp(m) {
@@ -302,6 +337,8 @@
     if (act === 'relire') { charger(); return; }
     if (act === 'plus') { st.mois = Math.min((st.D && st.D.moisMax) || 36, st.mois + 12); charger(); return; }
     if (act === 'replier') { delete st.ouv[v]; rendre(); return; }
+    if (act === 'ckfiltre') { const i = v.lastIndexOf(':'); st.ckF[v.slice(0, i)] = v.slice(i + 1); rendre(); return; }
+    if (act === 'ckmod') { const b = st.el.querySelector(`[data-paf="ckmod"][data-v="${v}"]`); st.ckO[v] = !(b && b.getAttribute('aria-expanded') === 'true'); rendre(); return; }
     if (act === 'lire') {
       st.ouv[v] = true; rendre();
       const r = ((st.D && st.D.visites) || []).find(x => String(x.id) === v);
