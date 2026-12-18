@@ -13,7 +13,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   employés, dépendances commises dans `vendor/`), écrans `public/`. L'index de l'API du dashboard :
   `panel/public/dashboard/api-index.json`, régénéré par `python3 panel/tools/dashboard-api-index.py` après chaque route.
 - **Accès** : une session de magasin n'ouvre que les préfixes de `ACCES_FRANCHISE` (`shared/src/acces.php`) et son
-  propre magasin. Les autres portails : par leur API (`mar_api_url`, `erp_jeton_service` d'`erp_cles`).
+  propre magasin. Depuis le 18/12/2026, elle s'ouvre par `/connexion/` (téléphone, PIN, code SMS, 24 h :
+  `shared/src/acces_magasin.php`) ; `public/dashboard/acces-magasin.js` (+ `.css`) envoie la minute d'usage
+  (`/dashboard/presence`, onglet visible et geste dans les 2 minutes) et montre au siège la barre « Vue consultant ». Les autres portails : par leur API (`mar_api_url`, `erp_jeton_service` d'`erp_cles`).
 - **Crons** : `panel/bin/boite_cron.sh` (10 min), `panel/bin/historique_moisson.php`.
 - **Mon équipe** (`src/equipe.php`, `public/dashboard/equipe.js`, 23/11/2026) — **le but premier : aider le franchisé à
   faire ses horaires.** Sam : « le plus important est que ça aide le franchisé à faire ses horaires ». Chaque ajout s'y

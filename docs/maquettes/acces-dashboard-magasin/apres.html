@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette — accès au dashboard du magasin et usage</title>
+<link rel="stylesheet" href="../../../shared/public/assets/ds/global.css">
+<style>
+/* Maquette du 18/12/2026 (proposition, rien n'est codé) :
+   1-2 la connexion du magasin (téléphone + PIN, puis code SMS) ; 3 le consultant dans le dashboard d'un magasin ;
+   4-5 Pilotage › Franchisés › Accès & usage (usage, données à compléter) ; 6 le détail d'un magasin.
+   Sobre : pas de badge ni de pastille, la couleur du texte dit l'état, rectangles aux coins arrondis. */
+body { margin: 0; background: var(--paper); font-family: 'Gotham', Helvetica, Arial, sans-serif; color: var(--ink); }
+.ecran { display: none; min-height: 100vh; }
+body[data-e="1"] #e1, body[data-e="2"] #e2, body[data-e="3"] #e3, body[data-e="4"] #e4, body[data-e="5"] #e5, body[data-e="6"] #e6 { display: block; }
+.centre { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; box-sizing: border-box; }
+.carte { width: 420px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 34px 34px 28px; box-sizing: border-box; }
+.logo { height: 30px; display: block; }
+.kicker { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin: 12px 0 0; }
+h1 { font-size: 22px; font-weight: 400; margin: 22px 0 6px; }
+.sous { font-size: 13px; color: var(--muted); margin: 0 0 22px; line-height: 1.45; }
+label { display: block; font-size: 12px; color: var(--muted-2); margin: 14px 0 6px; }
+.tel { display: flex; gap: 8px; }
+.pays { flex: 0 0 86px; height: 42px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; gap: 6px; }
+.pays span { color: var(--muted); font-size: 12px; }
+.champ { flex: 1; height: 42px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; padding: 0 12px; font-size: 15px; box-sizing: border-box; letter-spacing: .03em; }
+.champ.focus { border: 2px solid var(--accent); }
+.pin { letter-spacing: .5em; font-size: 18px; }
+.btn-p { display: flex; justify-content: center; align-items: center; height: 42px; margin-top: 20px; background: var(--accent); color: #fff; border-radius: 8px; font-size: 14px; }
+.btn-s { display: inline-flex; justify-content: center; align-items: center; height: 34px; padding: 0 12px; background: #fff; color: var(--muted-2); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.lien { font-size: 12.5px; color: var(--accent); }
+.note { font-size: 11.5px; color: var(--muted); margin-top: 16px; line-height: 1.5; }
+.sep { height: 1px; background: var(--line); margin: 22px 0 14px; }
+.cases { display: flex; gap: 8px; }
+.cases div { width: 48px; height: 54px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+.cases div.focus { border: 2px solid var(--accent); }
+.ligne { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+
+/* Le dashboard du magasin, vu par un consultant */
+.barre-c { display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted-2); }
+.barre-c b { color: var(--ink); font-weight: 400; }
+.barre-c .point { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); display: inline-block; }
+.barre-c .droite { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.select { height: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 0 30px 0 10px; display: inline-flex; align-items: center; font-size: 12.5px; color: var(--ink); position: relative; background: #fff; }
+.select::after { content: '▾'; position: absolute; right: 10px; color: var(--muted); }
+.dash { display: flex; min-height: calc(100vh - 41px); }
+.d-rail { width: 220px; background: #fff; border-right: 1px solid var(--line); padding: 18px 0; box-sizing: border-box; }
+.d-rail .g { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 16px 20px 6px; }
+.d-rail .i { font-size: 13px; color: var(--muted-2); padding: 7px 20px; }
+.d-rail .i.on { color: var(--accent); background: var(--accent-soft-2); }
+.d-corps { flex: 1; padding: 22px 26px; }
+.fantome { background: #fff; border: 1px solid var(--line); border-radius: 10px; height: 120px; margin-bottom: 14px; }
+.fantome.h2 { height: 260px; }
+.grille2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* Pilotage */
+.pil { display: flex; min-height: 100vh; }
+.p-rail { width: 246px; flex: 0 0 246px; background: #fff; border-right: 1px solid var(--line); padding: 18px 0; box-sizing: border-box; }
+.p-rail .logo { margin: 0 20px 4px; height: 24px; }
+.p-rail .portail { margin: 12px 16px 6px; height: 34px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; padding: 0 12px; font-size: 13px; }
+.p-rail .g { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 18px 22px 6px; }
+.p-rail .i { font-size: 13px; color: var(--muted-2); padding: 7px 22px; display: flex; justify-content: space-between; }
+.p-rail .i.on { color: var(--accent); background: var(--accent-soft-2); }
+.p-rail .i .n { color: var(--accent); }
+.p-rail .neuf { font-size: 10px; color: var(--accent); letter-spacing: .1em; }
+.p-contenu { flex: 1; min-width: 0; }
+.p-entete { background: #fff; border-bottom: 1px solid var(--line); padding: 18px 26px 0; }
+.p-entete .k { font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.p-entete h2 { margin: 4px 0 12px; font-size: 26px; font-weight: 400; }
+.onglets { display: flex; gap: 22px; font-size: 13px; }
+.onglets div { padding: 10px 0 12px; color: var(--muted-2); }
+.onglets div.on { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.p-corps { padding: 20px 26px; }
+.outils { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; font-size: 12.5px; color: var(--muted); }
+.outils .droite { margin-left: auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.seg div { padding: 6px 12px; font-size: 12.5px; color: var(--muted-2); }
+.seg div.on { background: var(--accent-soft); color: var(--accent); }
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13px; }
+th { font-weight: 400; color: var(--muted); font-size: 11.5px; text-align: right; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child, th.g, td.g { text-align: left; }
+tr:last-child td { border-bottom: 0; }
+tr.total td { color: var(--ink); background: var(--paper); }
+.sep-col { border-left: 1px solid var(--line); }
+.ko { color: var(--accent); }
+.att { color: #B0792A; }
+.ok { color: #3D6B4F; }
+.faible { color: var(--muted); }
+.pied { font-size: 11.5px; color: var(--muted); margin-top: 10px; }
+.groupe-th th { text-align: center; color: var(--muted-2); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; border-bottom: 0; padding-bottom: 0; }
+
+/* Tiroir */
+.voile { position: fixed; inset: 0; background: rgba(28,26,23,.18); }
+.tiroir { position: fixed; top: 0; right: 0; bottom: 0; width: 560px; background: #fff; border-left: 1px solid var(--line); padding: 22px 26px; box-sizing: border-box; overflow: auto; }
+.tiroir h3 { font-size: 20px; font-weight: 400; margin: 4px 0 4px; }
+.tiroir h4 { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 400; margin: 22px 0 8px; }
+.tiroir .k { font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.tiroir .actions { display: flex; gap: 8px; margin-top: 12px; }
+</style></head>
+<body data-e="1">
+
+<!-- 1 · Connexion du magasin : téléphone et PIN (les mêmes que la caisse / le panel TF Buddy) -->
+<section class="ecran" id="e1"><div class="centre"><div class="carte">
+  <img class="logo" src="../../../shared/public/assets/img/logo.png" alt="">
+  <p class="kicker">Dashboard du magasin</p>
+  <h1>Se connecter</h1>
+  <p class="sous">Votre téléphone et votre code PIN TF Buddy.</p>
+  <label>Numéro de téléphone</label>
+  <div class="tel"><div class="pays"><span>BE</span>+32</div><div class="champ">470 12 34 56</div></div>
+  <label>Code PIN</label>
+  <div class="tel"><div class="champ focus pin">••••</div></div>
+  <div class="btn-p">Continuer</div>
+  <div class="sep"></div>
+  <p class="note" style="margin-top:0">Un code vous sera envoyé par SMS. La connexion reste ouverte 24 heures sur cet appareil.</p>
+</div></div></section>
+
+<!-- 2 · Le code reçu par SMS -->
+<section class="ecran" id="e2"><div class="centre"><div class="carte">
+  <img class="logo" src="../../../shared/public/assets/img/logo.png" alt="">
+  <p class="kicker">Dashboard du magasin</p>
+  <h1>Code reçu par SMS</h1>
+  <p class="sous">Envoyé au +32 470 •• •• 56.</p>
+  <div class="cases"><div>4</div><div>8</div><div>1</div><div class="focus"></div><div></div><div></div></div>
+  <div class="btn-p">Ouvrir le dashboard</div>
+  <div class="ligne"><span>Pas reçu ?</span><span class="lien">Renvoyer le code (0:42)</span></div>
+  <div class="sep"></div>
+  <p class="note" style="margin-top:0">Ouverture : Uccle. Fin de session : demain 09:14.</p>
+</div></div></section>
+
+<!-- 3 · Le consultant dans le dashboard d'un magasin -->
+<section class="ecran" id="e3">
+  <div class="barre-c"><span class="point"></span><span>Vue consultant · <b>Sam</b></span>
+    <span class="droite">Magasin <span class="select">Uccle</span><span class="btn-s">Retour au Pilotage</span></span></div>
+  <div class="dash">
+    <div class="d-rail"><div class="g">La journée</div><div class="i on">Opérationnel</div><div class="i">Commandes</div><div class="i">Livraison</div>
+      <div class="g">Vendre</div><div class="i">Clients</div><div class="i">Offres</div><div class="i">Analyse</div>
+      <div class="g">Mon équipe</div><div class="i">Planning</div><div class="i">Paramètres</div></div>
+    <div class="d-corps"><div class="grille2"><div class="fantome"></div><div class="fantome"></div></div><div class="fantome h2"></div></div>
+  </div>
+</section>
+
+<!-- 4 · Pilotage › Franchisés › Accès & usage › Usage -->
+<section class="ecran" id="e4"><div class="pil">
+  <div class="p-rail">
+    <img class="logo" src="../../../shared/public/assets/img/logo.png" alt="">
+    <div class="portail">Pilotage</div>
+    <div class="g">Aujourd’hui</div><div class="i">Résultat</div><div class="i">Demandes franchisés <span class="n">3</span></div><div class="i">Tâches &amp; contrôles</div><div class="i">Visites</div>
+    <div class="g">Franchisés</div><div class="i">Fiche &amp; scoring</div><div class="i">Équipe &amp; ventes</div><div class="i">Budget</div><div class="i">Formations continues</div><div class="i">Franchisés Master</div>
+    <div class="i on">Accès &amp; usage <span class="n">2</span></div>
+    <div class="g">Produits</div><div class="i">Catalogue</div><div class="i">Comptoir</div>
+  </div>
+  <div class="p-contenu">
+    <div class="p-entete"><div class="k">Franchisés</div><h2>Accès &amp; usage du dashboard</h2>
+      <div class="onglets"><div class="on">Usage</div><div>Données à compléter</div><div>Connexions</div></div></div>
+    <div class="p-corps">
+      <div class="outils"><div class="seg"><div class="on">7 jours</div><div>30 jours</div><div>90 jours</div></div>
+        <span class="droite">Minutes actives par jour · consultants non comptés</span></div>
+      <table>
+        <thead><tr><th>Magasin</th><th class="g">Dernière connexion</th><th class="sep-col">Ven 11</th><th>Sam 12</th><th>Dim 13</th><th>Lun 14</th><th>Mar 15</th><th>Mer 16</th><th>Jeu 17</th><th class="sep-col">Total</th><th>Moy. / jour</th><th class="g">Pages les plus ouvertes</th></tr></thead>
+        <tbody>
+          <tr><td>Waterloo</td><td class="g">auj. 07:52</td><td class="sep-col">64</td><td>41</td><td class="faible">0</td><td>72</td><td>58</td><td>66</td><td>49</td><td class="sep-col">350</td><td class="ok">50</td><td class="g faible">Opérationnel, Commandes, Planning</td></tr>
+          <tr><td>Uccle</td><td class="g">auj. 09:14</td><td class="sep-col">38</td><td>22</td><td class="faible">0</td><td>31</td><td>44</td><td>27</td><td>35</td><td class="sep-col">197</td><td class="ok">28</td><td class="g faible">Opérationnel, Clients, Analyse</td></tr>
+          <tr><td>Woluwe</td><td class="g">hier 18:40</td><td class="sep-col">12</td><td>6</td><td class="faible">0</td><td>9</td><td>14</td><td>0</td><td>8</td><td class="sep-col">49</td><td class="att">7</td><td class="g faible">Opérationnel</td></tr>
+          <tr><td>Namur</td><td class="g ko">il y a 9 jours</td><td class="sep-col ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="sep-col ko">0</td><td class="ko">0</td><td class="g faible">—</td></tr>
+          <tr><td>Liège</td><td class="g ko">jamais</td><td class="sep-col ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="ko">0</td><td class="sep-col ko">0</td><td class="ko">0</td><td class="g faible">—</td></tr>
+          <tr class="total"><td>Réseau</td><td class="g"></td><td class="sep-col">114</td><td>69</td><td>0</td><td>112</td><td>116</td><td>93</td><td>92</td><td class="sep-col">596</td><td>17</td><td class="g"></td></tr>
+        </tbody>
+      </table>
+      <p class="pied">Une minute compte quand l’onglet est visible et qu’on y a touché dans les 2 minutes. Vert : 20 min et plus par jour ; orange : moins de 10 ; bordeaux : rien. Un clic sur une ligne ouvre le détail.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- 5 · Données à compléter : ce que chaque page du dashboard demande -->
+<section class="ecran" id="e5"><div class="pil">
+  <div class="p-rail">
+    <img class="logo" src="../../../shared/public/assets/img/logo.png" alt="">
+    <div class="portail">Pilotage</div>
+    <div class="g">Aujourd’hui</div><div class="i">Résultat</div><div class="i">Demandes franchisés <span class="n">3</span></div><div class="i">Tâches &amp; contrôles</div><div class="i">Visites</div>
+    <div class="g">Franchisés</div><div class="i">Fiche &amp; scoring</div><div class="i">Équipe &amp; ventes</div><div class="i">Budget</div><div class="i">Formations continues</div><div class="i">Franchisés Master</div>
+    <div class="i on">Accès &amp; usage <span class="n">2</span></div>
+    <div class="g">Produits</div><div class="i">Catalogue</div><div class="i">Comptoir</div>
+  </div>
+  <div class="p-contenu">
+    <div class="p-entete"><div class="k">Franchisés</div><h2>Accès &amp; usage du dashboard</h2>
+      <div class="onglets"><div>Usage</div><div class="on">Données à compléter</div><div>Connexions</div></div></div>
+    <div class="p-corps">
+      <div class="outils"><div class="seg"><div class="on">Tout</div><div>Seulement ce qui manque</div></div>
+        <span class="droite">Lu dans TF Buddy et dans les Paramètres du magasin</span></div>
+      <table>
+        <thead>
+          <tr class="groupe-th"><th></th><th colspan="2" class="sep-col">Connexion</th><th colspan="2" class="sep-col">Paramètres › Mon magasin</th><th colspan="2" class="sep-col">Paramètres › Alertes SMS</th><th colspan="2" class="sep-col">Factures</th><th class="sep-col"></th></tr>
+          <tr><th>Magasin</th><th class="g sep-col">GSM TF Buddy</th><th class="g">PIN</th><th class="g sep-col">E-mail franchisé</th><th class="g">Adresse</th><th class="g sep-col">GSM alertes</th><th class="g">E-mail copie</th><th class="g sep-col">TVA</th><th class="g">IBAN</th><th class="sep-col">Complet</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Waterloo</td><td class="g sep-col">+32 476 •• 18</td><td class="g">défini</td><td class="g sep-col">waterloo@…</td><td class="g">Ch. de Bruxelles 12</td><td class="g sep-col">+32 476 •• 18</td><td class="g">compta@…</td><td class="g sep-col">BE0712…</td><td class="g">BE68 •••• 14</td><td class="sep-col ok">8 / 8</td></tr>
+          <tr><td>Uccle</td><td class="g sep-col">+32 470 •• 56</td><td class="g">défini</td><td class="g sep-col">uccle@…</td><td class="g">Ch. d’Alsemberg 840</td><td class="g sep-col ko">manquant</td><td class="g faible">—</td><td class="g sep-col">BE0688…</td><td class="g">BE21 •••• 03</td><td class="sep-col att">7 / 8</td></tr>
+          <tr><td>Woluwe</td><td class="g sep-col">+32 495 •• 71</td><td class="g ko">jamais défini</td><td class="g sep-col ko">manquant</td><td class="g">Av. Georges Henri 301</td><td class="g sep-col">+32 495 •• 71</td><td class="g faible">—</td><td class="g sep-col">BE0790…</td><td class="g ko">manquant</td><td class="sep-col ko">5 / 8</td></tr>
+          <tr><td>Namur</td><td class="g sep-col ko">aucun employé</td><td class="g ko">—</td><td class="g sep-col">namur@…</td><td class="g">Rue de Fer 22</td><td class="g sep-col ko">manquant</td><td class="g faible">—</td><td class="g sep-col">BE0801…</td><td class="g">BE90 •••• 77</td><td class="sep-col ko">5 / 8</td></tr>
+        </tbody>
+      </table>
+      <p class="pied">« E-mail copie » est facultatif (gris) ; les sept autres sont nécessaires. Un manque ouvre la page du dashboard où le franchisé le complète.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- 6 · Le détail d'un magasin (tiroir) -->
+<section class="ecran" id="e6"><div class="pil">
+  <div class="p-rail">
+    <img class="logo" src="../../../shared/public/assets/img/logo.png" alt="">
+    <div class="portail">Pilotage</div>
+    <div class="g">Franchisés</div><div class="i">Fiche &amp; scoring</div><div class="i on">Accès &amp; usage <span class="n">2</span></div>
+  </div>
+  <div class="p-contenu"><div class="p-entete"><div class="k">Franchisés</div><h2>Accès &amp; usage du dashboard</h2><div class="onglets"><div class="on">Usage</div><div>Données à compléter</div><div>Connexions</div></div></div></div>
+  <div class="voile"></div>
+  <div class="tiroir">
+    <div class="k">Magasin</div><h3>Uccle</h3>
+    <div class="actions"><span class="btn-s">Ouvrir son dashboard</span><span class="btn-s">Fermer ses sessions</span></div>
+    <h4>Minutes par page · 7 jours</h4>
+    <table><thead><tr><th>Page</th><th>Minutes</th><th>Jours</th></tr></thead><tbody>
+      <tr><td>Opérationnel</td><td>84</td><td>6</td></tr>
+      <tr><td>Clients</td><td>41</td><td>4</td></tr>
+      <tr><td>Analyse</td><td>33</td><td>3</td></tr>
+      <tr><td>Planning</td><td>27</td><td>2</td></tr>
+      <tr><td>Paramètres</td><td>12</td><td>1</td></tr>
+      <tr><td class="faible">Trésorerie</td><td class="ko">0</td><td class="ko">0</td></tr>
+    </tbody></table>
+    <h4>Connexions</h4>
+    <table><thead><tr><th>Quand</th><th class="g">Qui</th><th class="g">Appareil</th><th>Active</th><th class="g">Fin</th></tr></thead><tbody>
+      <tr><td>auj. 09:14</td><td class="g">Julie · +32 470 •• 56</td><td class="g">iPad</td><td>35 min</td><td class="g faible">demain 09:14</td></tr>
+      <tr><td>mer. 08:02</td><td class="g">Julie · +32 470 •• 56</td><td class="g">iPad</td><td>27 min</td><td class="g faible">expirée</td></tr>
+      <tr><td>mar. 14:40</td><td class="g">Marc · +32 498 •• 02</td><td class="g">PC</td><td>44 min</td><td class="g faible">expirée</td></tr>
+      <tr><td>mar. 14:38</td><td class="g ko">+32 498 •• 02</td><td class="g">PC</td><td class="ko">refusée</td><td class="g ko">code SMS faux</td></tr>
+    </tbody></table>
+  </div>
+</div></section>
+
+<script>
+  var e = new URLSearchParams(location.search).get('e'); if (e) { document.body.dataset.e = e; }
+</script>
+</body></html>

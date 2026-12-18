@@ -20,13 +20,14 @@ final class Db
 {
     public static function config(): array { return ['acces' => 'console']; }
     public static function exec(string $q, array $p = []): int { return 0; }
-    public static function row(string $q, array $p = []): ?array { return null; }
+    // La session du magasin 3 est la ligne 7 de panel_acces_connexion (18/12/2026 : le cookie désigne une ligne ouverte).
+    public static function row(string $q, array $p = []): ?array { return str_contains($q, 'panel_acces_connexion') && $p === [7, 3] ? ['id' => 7] : null; }
     public static function rows(string $q, array $p = []): array { return []; }
 }
 const SECRET_FICTIF = 'secret-fictif-du-test-acces';
 function setting(string $k, mixed $d = null): mixed
 {
-    return match ($k) { 'authSecret' => SECRET_FICTIF, 'accesCodes' => ['3' => ['hash' => 'x', 'gen' => 2, 'le' => '2026-12-01 08:00'], '4' => ['hash' => 'y', 'gen' => 1, 'le' => '2026-12-01 08:00']], default => $d };
+    return match ($k) { 'authSecret' => SECRET_FICTIF, default => $d };
 }
 function authOk(): bool { return false; }
 function authEnabled(): bool { return false; }
@@ -39,7 +40,7 @@ require __DIR__ . '/../src/acces.php';
 require __DIR__ . '/../../panel/src/briefing.php';   // le briefing du lundi : sa route exige ?shop= (sans lui, la garde ne vérifie rien)
 
 $exp = time() + 3600;
-$_COOKIE = ['cockpit_m' => "3.2.$exp." . hash_hmac('sha256', "m|3|2|$exp", SECRET_FICTIF)];
+$_COOKIE = ['cockpit_m' => "3.7.$exp." . hash_hmac('sha256', "m2|3|7|$exp", SECRET_FICTIF)];
 
 $reussis = 0; $echecs = 0;
 function ok(string $quoi, bool $vrai, string $detail = ''): void

@@ -22,6 +22,17 @@ Ce qui sert à plusieurs domaines (règle de la réorganisation du 19/11/2026) :
   entier positif ni une chaîne de chiffres, ou passé sous une clé voisine (`id_shop`, `store`, `Shop`… :
   `ACCES_CLES_VOISINES`), rend 400 « Magasin illisible » avant tout gestionnaire (05/12/2026, audit complet, part 9 ;
   `php shared/bin/tests_acces_magasin.php`).
+- **La connexion du magasin au dashboard** (18/12/2026, Sam : « téléphone, PIN et code SMS », « token 24 h », « moi du
+  consultant je peux entrer dans tous » ; maquette `docs/maquettes/acces-dashboard-magasin`, « Valider et coder ») :
+  `src/acces_magasin.php` (préfixe `amg`). La page `/connexion/`, volet Magasin : téléphone et PIN TF Buddy, puis le code
+  SMS (`POST /acces/magasin/telephone|code|sms`, par TF Buddy `/panel/auth/*`) ; le magasin du jeton doit être du réseau.
+  Une session `panel_acces_connexion` de 24 h, cookie signé `m2|shop|sid|exp`, SameSite=Strict (aucun autre site ne
+  l'emporte) ; ni PIN ni code gardés. Les anciens codes des magasins (`/acces/magasin`, `/acces/codes`) répondent 410 ; le
+  compte franchisé de la console n'ouvre plus de magasin. Le réglage `magasinsConnexion` (« exigee », Pilotage ›
+  Franchisés › Accès & usage) ne vaut que si la connexion du siège est fermée (`accesMagasinsExige`) ; les routes des
+  appareils (`ACCES_MAGASIN_APPAREILS` : tablette, caisse, planogramme, production, pwa…) restent ouvertes. Le siège
+  entre dans tous les magasins (barre « Vue consultant » du dashboard). Les minutes : `POST /dashboard/presence`, table
+  `panel_usage_minute`, une minute par magasin, jamais le siège. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
 
 ## Stack
 - **Backend** : PHP ≥ 8.1, sans framework et sans Composer à la racine. PDO MySQL via `shared/src/Db.php`.
