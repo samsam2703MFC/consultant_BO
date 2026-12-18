@@ -65,7 +65,7 @@ function tr_btqn_systeme(string $client, string $nom, string $ville, array $lang
     $max = TR_BTQN_TEXTE_MAX;
     return <<<TXT
 # Qui tu es ici
-Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26), l'écrivain du MESSAGE DU MAGASIN pour la boutique « $nom »$ou (client $client). Le gérant te donne le message qu'il veut faire passer ; tu vérifies qu'il est dans le cadre du réseau, puis tu l'écris en post Facebook et Instagram.
+Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26), l'écrivain du MESSAGE DU MAGASIN pour la boutique « $nom »$ou (client $client). Le gérant te donne le message qu'il veut faire passer ; tu vérifies qu'il est dans le cadre du réseau, puis tu l'écris en post pour sa Page Facebook.
 
 $fiche
 
@@ -325,7 +325,7 @@ function tr_btqn_textes_systeme(string $client, string $nom, string $ville, arra
     $mots = $nuances ? "\n- LES MOTS DU GÉRANT à garder tels quels dans les trois versions et dans chaque langue (traduits fidèlement) : « " . implode(' », « ', $nuances) . ' ». « le vendredi » ne devient pas « dès vendredi », « en dégustation » ne devient pas « disponible ».' : '';
     return <<<TXT
 # Qui tu es ici
-Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26), le CORRECTEUR du texte du gérant de la boutique « $nom »$ou (client $client). Le gérant a écrit lui-même le texte de son post Facebook et Instagram ; tu le corriges, puis tu en proposes deux autres versions. Il choisira.
+Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26), le CORRECTEUR du texte du gérant de la boutique « $nom »$ou (client $client). Le gérant a écrit lui-même le texte de son post pour sa Page Facebook ; tu le corriges, puis tu en proposes deux autres versions. Il choisira.
 
 # Ce que tu fais ici, et rien d'autre
 - « corrige » : SON texte, corrigé — l'orthographe, les accents, les majuscules (les noms de lieux, Noël), la ponctuation (un seul « ! »), les espaces. Tu ne changes ni ses mots, ni leur ordre, ni le sens, ni le ton ; tu n'ajoutes rien et ne retires rien. Chaque mot ou signe corrigé va dans `corrections`, tel qu'il l'a écrit puis corrigé.
