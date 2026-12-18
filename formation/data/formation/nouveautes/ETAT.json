@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "f112988a067dbef808099e536832aee560f6133d",
-  "dernierCommitLuLe": "2026-12-17T05:21:21+01:00",
-  "passeLe": "2026-12-17",
+  "dernierCommitLu": "48d5a1eb22a8d07543a4a2fdc8622242fac3c4b0",
+  "dernierCommitLuLe": "2026-12-18T05:18:37+01:00",
+  "passeLe": "2026-12-18",
   "prochainNumero": 30,
   "themes": [
     {
@@ -596,7 +596,14 @@
         "resultat": "refusé",
         "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}",
         "note": "les photos sont parties (photos.json), la création de la fiche est refusée : les écritures du module demandent une session de la connexion commune depuis le 12/12/2026"
-      }
+      },
+      "essais": [
+        {
+          "le": "2026-12-18",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
+        }
+      ]
     },
     {
       "n": 29,
@@ -616,7 +623,14 @@
         "resultat": "refusé",
         "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}",
         "note": "les photos sont parties (photos.json), la création de la fiche est refusée : les écritures du module demandent une session de la connexion commune depuis le 12/12/2026"
-      }
+      },
+      "essais": [
+        {
+          "le": "2026-12-18",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
+        }
+      ]
     }
   ],
   "ecartes": [
@@ -1603,6 +1617,65 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-17"
+    },
+    {
+      "sujet": "Ouvertures : derniers points de la relecture du portail",
+      "sources": [
+        "2026-12-17T06:09:37Z"
+      ],
+      "raison": "portail du siège, déjà écarté",
+      "le": "2026-12-18"
+    },
+    {
+      "sujet": "Trooper back office : Activité avec les questions du PDG",
+      "sources": [
+        "2026-12-17T06:17:26Z"
+      ],
+      "raison": "écran du siège",
+      "le": "2026-12-18"
+    },
+    {
+      "sujet": "Tests : les cinq en échec corrigés",
+      "sources": [
+        "2026-12-17T06:46:19Z"
+      ],
+      "raison": "changement interne",
+      "le": "2026-12-18"
+    },
+    {
+      "sujet": "Étiquettes NL : « Feesttaart » des gâteaux de Réveillon",
+      "sources": [
+        "2026-12-17T09:54:25Z"
+      ],
+      "raison": "correctif de libellé, pas un geste",
+      "le": "2026-12-18"
+    },
+    {
+      "sujet": "Les chiffres › Année face à N-1 ; le CA au Z, journée en direct, contrôle de nuit (dashboard et cockpit)",
+      "sources": [
+        "2026-12-17T16:29:42Z",
+        "2026-12-17T17:28:19Z"
+      ],
+      "raison": "dashboard : routine SOP du dashboard (ART-PIL-01) ; cockpit et contrôle de nuit : siège",
+      "le": "2026-12-18"
+    },
+    {
+      "sujet": "Créer un post du siège : Trooper pour tous les magasins, posts Instagram dédiés par magasin",
+      "sources": [
+        "2026-12-17T20:35:44Z"
+      ],
+      "raison": "écran du siège",
+      "le": "2026-12-18"
+    },
+    {
+      "sujet": "Manuels du 18/12 ; SOP du dashboard magasin v1.20 ; Manuel opératoire thèmes 28 et 29 (401)",
+      "sources": [
+        "2026-12-17T04:38:39Z",
+        "2026-12-18T03:58:29Z",
+        "2026-12-18T04:18:19Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-18"
     }
   ],
   "misesAJourSignalees": [
@@ -2390,6 +2463,49 @@
         "2026-12-12T16:04:33Z"
       ],
       "le": "2026-12-17"
+    },
+    {
+      "code": "0.0.87",
+      "titre": "Le dashboard : Réseaux sociaux et le community manager",
+      "change": "« Préparer mes posts » ouvre l’éditeur du siège bloqué sur le magasin (sa langue, sa Page Facebook) ; posts prêts et cartes de l’ancien assistant retirés ; plus d’Instagram ni de messages privés au magasin ; le message du magasin l’emporte sur les produits nommés, les mots du gérant gardés, « Mon texte » (trois versions) ; la charte du réseau pour information, plus bloquante (17/12)",
+      "sources": [
+        "2026-12-17T06:27:11Z",
+        "2026-12-17T07:39:10Z",
+        "2026-12-17T11:03:00Z",
+        "2026-12-17T11:46:48Z",
+        "2026-12-17T19:21:12Z",
+        "2026-12-17T20:35:44Z"
+      ],
+      "le": "2026-12-18"
+    },
+    {
+      "code": "0.0.52",
+      "titre": "Le dashboard : l’onglet Mon catalogue",
+      "change": "étape 5 : « Toutes les pages, une par une » — PDF numéroté au format fini et images JPG 300 dpi en ZIP (17/12)",
+      "sources": [
+        "2026-12-17T08:44:12Z"
+      ],
+      "le": "2026-12-18"
+    },
+    {
+      "code": "0.0.78",
+      "titre": "Le dashboard : la page Rapports",
+      "change": "le CA au Z (« Ventes TVAC » du P&L de TF Buddy) partout ; la matière écarte les recettes au coût de plus du double de leur CA hors TVA, nommées « à vérifier » (17/12)",
+      "sources": [
+        "2026-12-17T16:29:42Z",
+        "2026-12-17T17:28:19Z"
+      ],
+      "le": "2026-12-18"
+    },
+    {
+      "code": "0.0.33",
+      "titre": "Les contrôles en magasin : types et fréquence",
+      "change": "Types de visite (cockpit) : barre « Contrôles » (+ Tâche, + Checklist TF Buddy, + Module), « De questions écrites » mises en forme par Claude, devenant des tâches de visite (17/12)",
+      "sources": [
+        "2026-12-17T07:08:39Z",
+        "2026-12-17T13:34:56Z"
+      ],
+      "le": "2026-12-18"
     }
   ],
   "regles": [
