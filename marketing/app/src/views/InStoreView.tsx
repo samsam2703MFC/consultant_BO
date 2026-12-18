@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ROOTS } from '../lib/api/module'
+import { messageRegie } from '../lib/social/api-cm-publication'
 import type { Role } from '../lib/navigation'
 import ShopSupportsView from './ShopSupportsView'
+import { ouvrirPanneauCm, signalerAnimationPrete, useRegieDemandee } from './social/PanneauCm'
 
 /**
  * Le marketing en magasin.
@@ -12,10 +14,37 @@ import ShopSupportsView from './ShopSupportsView'
  *   La version franchisé ouvre l'espace magasin de la régie, au compte du magasin.
  * - « Bâches & affiches » (réseau) : les supports de chaque boutique, que l'assistant
  *   de campagne reprend.
+ *
+ * La régie parle à son cadre par deux messages (18/12/2026), écoutés seulement s'ils viennent d'elle (origine et
+ * cadre vérifiés) : `regie:publier-story` ouvre le community manager avec le film et le magasin, `regie:animation-prete`
+ * rend au community manager l'animation créée depuis « Créer une animation ».
  */
 export default function InStoreView({ role }: { role: Role }) {
   const [tab, setTab] = useState<'screens' | 'supports'>('screens')
-  const src = role === 'FRANCHISEE' ? `${ROOTS.signage}magasin` : ROOTS.signage
+  const [demandee, oublier] = useRegieDemandee()
+  // L'éditeur au format Story, demandé par le community manager : ouvert une fois dans le cadre.
+  const [src, setSrc] = useState(() => demandee ?? (role === 'FRANCHISEE' ? `${ROOTS.signage}magasin` : ROOTS.signage))
+  const cadre = useRef<HTMLIFrameElement>(null)
+
+  useEffect(() => {
+    if (!demandee) return
+    setSrc(demandee)
+    setTab('screens')
+    oublier()
+  }, [demandee, oublier])
+
+  useEffect(() => {
+    if (role !== 'BRAND_ADMIN') return
+    const recevoir = (ev: MessageEvent) => {
+      if (cadre.current && ev.source !== cadre.current.contentWindow) return
+      const m = messageRegie(ev)
+      if (!m) return
+      if (m.type === 'regie:publier-story') ouvrirPanneauCm({ origine: 'regie', filmId: m.filmId ?? undefined, magasin: m.storeId ?? undefined })
+      else signalerAnimationPrete(m.filmId, m.conv)
+    }
+    window.addEventListener('message', recevoir)
+    return () => window.removeEventListener('message', recevoir)
+  }, [role])
 
   if (role === 'FRANCHISEE') {
     return (
@@ -38,7 +67,7 @@ export default function InStoreView({ role }: { role: Role }) {
       </nav>
       {tab === 'screens' ? (
         <div className="social-frame">
-          <iframe className="social-frame__page" title="Marketing en magasin — régie d’affichage" src={src} />
+          <iframe ref={cadre} className="social-frame__page" title="Marketing en magasin — régie d’affichage" src={src} />
         </div>
       ) : (
         <div className="instore-page">
