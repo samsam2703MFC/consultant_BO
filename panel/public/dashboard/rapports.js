@@ -11,7 +11,11 @@
  *   - PÉRIODE : du… au…, le flux de caisse et sa répartition (CSV) ;
  *   - VENTES ET MARGE : du… au…, le résumé (CA HT, coût matière, marge, marge %, le CA au coût inconnu) et les
  *     catégories ; le PDF et le CSV composés depuis les ventes par produit, l'original de TF Buddy à côté (05/12/2026,
- *     Sam : « refaire l'ux et fix les datas ») ;
+ *     Sam : « refaire l'ux et fix les datas »). Depuis le 18/12/2026 (Sam : « Coder avec les recos » ; maquette
+ *     `docs/maquettes/rapport-ventes-excel`) : trois listes à cocher (secteurs, catégories, produits) qui valent pour
+ *     l'écran et les fichiers, filtrées et recomptées ici sans relire TF Buddy (`produits` de la route) ; « Jour par jour »
+ *     (62 jours au plus, sinon la case est éteinte et dit pourquoi) et « Prix et marge » ; PDF (la somme), A4 en grand,
+ *     CSV et Excel (les jetés y sont, pas à l'écran) ;
  *   - OBJECTIFS : les mesures du mois (ce qui dépend du magasin, ce que le réseau fixe), le réalisé, les trois seuils, le
  *     niveau, le mois d'avant et la tendance ; le PDF (composé) et le CSV. Le magasin ne les change pas.
  * Le lot 4 de la reprise (04/12/2026, audit E, confort 13, 14, 15) :
@@ -59,12 +63,14 @@
   const pl = (n, un, plusieurs) => Math.abs(n) > 1 ? plusieurs : un;
   const JOURS_MAX = 366;
   const ONGLETS = [['jour', 'Jour'], ['mois', 'Mois'], ['periode', 'Période'], ['marge', 'Ventes et marge'], ['efficacite', 'Efficacité'], ['objectifs', 'Objectifs'], ['reseau', 'Réseau']];
-  const CSV = ['jour-csv', 'jour-caisse', 'mois-csv', 'mois-caisse', 'periode-caisse', 'periode-eclate', 'marge-csv', 'objectifs-csv'];
+  const CSV = ['jour-csv', 'jour-caisse', 'mois-csv', 'mois-caisse', 'periode-caisse', 'periode-eclate', 'marge-csv', 'marge-xlsx', 'objectifs-csv'];   // se téléchargent
   const NIV = { good: 'cai-ok', medium: 'cai-att', medium_bad: 'cai-att', bad: 'cai-ko', no_target: 'cai-faible', no_data: 'cai-faible' };
 
   const st = { shop: null, api: '../api/cockpit', el: null, onglet: 'jour', onOnglet: null, aller: null, onChoix: null,
     D: {}, err: {}, lit: {}, msg: null, tele: {}, date: null, mois: null, du: null, au: null, mdu: null, mau: null, omois: null, tard: false,
-    rmois: null, edu: null, eau: null, graphe: null };
+    rmois: null, edu: null, eau: null, graphe: null,
+    // Ventes et marge (18/12/2026) : les choix (secteurs, catégories, n° de produits ; vides : tout), les deux cases, la liste ouverte.
+    ch: { s: [], c: [], p: [] }, jour: false, prix: true, dd: null, ddq: '' };
 
   /* ── Les appels ─────────────────────────────────────────────────────────────────────────────────────────────── */
   // Le client commun du compte TF Buddy du magasin (tfb-magasin.js, DashTfb.client ; 03/12/2026).
@@ -114,7 +120,7 @@
     tfb().then(h => fetch(url, { headers: h, credentials: 'same-origin' })).then(r => {
       if (!r.ok) { return r.json().catch(() => ({})).then(j => { throw new Error(j.error || ('erreur ' + r.status)); }); }
       return r.blob().then(b => {
-        const nom = window.DashDoc && window.DashDoc._nomDe ? window.DashDoc._nomDe(r, titre, b.type) : titre + '.csv';
+        const nom = window.DashDoc && window.DashDoc._nomDe ? window.DashDoc._nomDe(r, titre, b.type) : titre + (type === 'marge-xlsx' ? '.xlsx' : '.csv');
         const u = URL.createObjectURL(b);
         if (window.DashDoc && window.DashDoc.telecharger) { window.DashDoc.telecharger(u, nom); } else { const a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); }
         setTimeout(() => URL.revokeObjectURL(u), 60000);
@@ -322,17 +328,115 @@
       <td class="num">${t.marge == null ? rien : fE(t.marge)}</td><td class="num">${t.pct == null ? rien : pc1(t.pct)}</td>
       <td class="num">${t.nInconnu ? `<span class="cai-att">${fE(t.caInconnu)}</span>` : rien}</td>`;
   }
+  /* Les choix de Ventes et marge (18/12/2026). Un produit passe s'il est dans les secteurs, les catégories et les produits
+   * cochés (une liste vide : tout) ; la règle de rvfGarde (rapport_ventes_fichiers.php). */
+  const SANS_SECTEUR = 'Sans secteur';
+  const garde = (p, ch) => (!ch.s.length || ch.s.includes(p.secteur)) && (!ch.c.length || ch.c.includes(p.cat)) && (!ch.p.length || ch.p.includes(p.id));
+  const choisi = () => st.ch.s.length + st.ch.c.length + st.ch.p.length > 0;
+  const triFr = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
+  /** Le total de rptMargeTotal : quantités et CA de tout ; coût, marge et marge % des seuls produits au coût connu. */
+  function totalMarge(P) {
+    const t = { qte: 0, ca: 0, caConnu: 0, cout: 0, caInconnu: 0, n: 0, nInconnu: 0 };
+    P.forEach(p => { t.qte += p.qte; t.ca += p.ca; t.n++; if (p.cout == null) { t.caInconnu += p.ca; t.nInconnu++; } else { t.caConnu += p.ca; t.cout += p.cout; } });
+    const r2 = x => Math.round(x * 100) / 100;
+    ['ca', 'caConnu', 'cout', 'caInconnu'].forEach(k => { t[k] = r2(t[k]); }); t.qte = Math.round(t.qte * 1000) / 1000;
+    const connu = t.n > t.nInconnu;
+    t.marge = connu ? r2(t.caConnu - t.cout) : null;
+    t.pct = connu && t.caConnu > 0 ? Math.round((t.caConnu - t.cout) / t.caConnu * 1000) / 10 : null;
+    t.partInconnu = t.ca > 0 ? Math.round(t.caInconnu / t.ca * 1000) / 10 : null;
+    if (!connu) { t.cout = null; }
+    return t;
+  }
+  /** Les produits retenus → {resume, groupes[{nom, tot, categories[{nom, tot}]}]}, du plus gros CA au plus petit (rptMargeDe). */
+  function margeDe(P) {
+    const G = new Map();
+    P.forEach(p => { if (!G.has(p.groupe)) { G.set(p.groupe, new Map()); } const C = G.get(p.groupe); if (!C.has(p.cat)) { C.set(p.cat, []); } C.get(p.cat).push(p); });
+    const parCa = (a, b) => b.tot.ca - a.tot.ca || triFr(a.nom, b.nom);
+    const groupes = [...G].map(([g, C]) => ({ nom: g, tot: totalMarge([...C.values()].flat()), categories: [...C].map(([c, L]) => ({ nom: c, tot: totalMarge(L) })).sort(parCa) })).sort(parCa);
+    return { resume: totalMarge(P), groupes };
+  }
+  /** Les options d'une liste : [{v, lib, n, h (intertitre)}], d'après les choix des listes au-dessus. */
+  function options(D, k) {
+    const P = D.produits || [];
+    if (k === 's') {
+      const n = new Map(); P.forEach(p => { if (!n.has(p.secteur)) { n.set(p.secteur, new Set()); } n.get(p.secteur).add(p.id); });
+      return [...n.keys()].sort((a, b) => (a === SANS_SECTEUR) - (b === SANS_SECTEUR) || triFr(a, b)).map(v => ({ v, lib: v, n: n.get(v).size }));
+    }
+    const Q = P.filter(p => garde(p, { s: st.ch.s, c: k === 'p' ? st.ch.c : [], p: [] }));
+    if (k === 'c') {
+      const n = new Map(); Q.forEach(p => { const x = p.groupe + '\u001f' + p.cat; if (!n.has(x)) { n.set(x, new Set()); } n.get(x).add(p.id); });
+      return [...n.keys()].sort((a, b) => triFr(a, b)).map(x => { const [h, v] = x.split('\u001f'); return { v, lib: v, n: n.get(x).size, h }; });
+    }
+    const vus = new Map(); Q.forEach(p => { if (!vus.has(p.id)) { vus.set(p.id, p); } });
+    return [...vus.values()].sort((a, b) => triFr(a.cat, b.cat) || triFr(a.nom, b.nom)).map(p => ({ v: p.id, lib: p.nom.replace(/ · .*$/, ''), h: p.cat }));
+  }
+  /** Ce qui est coché et n'est plus proposé (un secteur décoché) sort des choix. */
+  function elaguer(D) {
+    const c = new Set(options(D, 'c').map(o => o.v)); st.ch.c = st.ch.c.filter(v => c.has(v));
+    const p = new Set(options(D, 'p').map(o => o.v)); st.ch.p = st.ch.p.filter(v => p.has(v));
+  }
+  const NOMS = { s: ['Secteurs', 'tous', 'secteur', 'secteurs'], c: ['Catégories', 'toutes', 'catégorie', 'catégories'], p: ['Produits', 'tous', 'produit', 'produits'] };
+  function valeurDd(D, k) {
+    const L = st.ch[k], N = NOMS[k];
+    if (!L.length) { return N[1]; }
+    if (k === 'p') { const o = options(D, 'p').find(x => x.v === L[0]); return L.length === 1 && o ? o.lib : L.length + ' ' + pl(L.length, N[2], N[3]); }
+    return L.length <= 3 ? L.join(', ') : L.length + ' ' + N[3];
+  }
+  const surligne = (t, q) => { if (!q) { return esc(t); } const i = t.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); };
+  /** La liste d'une case déroulée : les options cherchées, leurs intertitres, la ligne du pied. */
+  function listeDd(D, k) {
+    const q = st.ddq.trim(), O = options(D, k).filter(o => !q || o.lib.toLowerCase().includes(q.toLowerCase()));
+    let h = '', der = null;
+    O.forEach(o => {
+      if (o.h && o.h !== der) { h += `<li class="rpt-h">${esc(o.h)}</li>`; der = o.h; }
+      const on = st.ch[k].includes(o.v);
+      h += `<li><label><input type="checkbox" data-ch="${k}" data-foc="ch-${k}-${esc(String(o.v))}" value="${esc(String(o.v))}"${on ? ' checked' : ''}> <span>${surligne(o.lib, q)}</span>${o.n != null ? `<span class="rpt-n">${o.n} ${pl(o.n, 'produit', 'produits')}</span>` : ''}</label></li>`;
+    });
+    if (!O.length) { h = `<li class="rpt-rien">${q ? 'Rien ne correspond à « ' + esc(q) + ' ».' : 'Rien à choisir.'}</li>`; }
+    const pied = k === 's' ? '« Sans secteur » : les produits auxquels TF Buddy n’a pas donné de secteur.'
+      : k === 'c' ? (st.ch.s.length ? 'Seules les catégories des secteurs choisis.' : 'Rangées par groupe.')
+        : (st.ch.s.length || st.ch.c.length ? 'Seuls les produits des secteurs et des catégories choisis. ' : '') + `${st.ch.p.length} ${pl(st.ch.p.length, 'coché', 'cochés')}.`;
+    return `<ul>${h}</ul><div class="rpt-pied">${pied}</div>`;
+  }
+  function casesDd(D, k) {
+    const ouvert = st.dd === k, N = NOMS[k], on = st.ch[k].length > 0;
+    const q = st.ddq.trim(), n = q ? options(D, k).filter(o => o.lib.toLowerCase().includes(q.toLowerCase())).length : 0;
+    const pop = ouvert ? `<div class="rpt-pop" role="dialog" aria-label="${N[0]}"><input type="search" data-dd-q data-foc="dd-q" value="${esc(st.ddq)}" placeholder="Chercher ${k === 's' ? 'un secteur' : k === 'c' ? 'une catégorie' : 'un produit'}…" aria-label="Chercher">
+      <div class="rpt-tout"><button type="button" class="linklike" data-act="dd-tout" data-v="${k}">${q ? `Cocher les ${n} ${pl(n, 'trouvé', 'trouvés')}` : 'Tout cocher'}</button><button type="button" class="linklike" data-act="dd-rien" data-v="${k}">Tout décocher</button></div>
+      <div class="rpt-pop-l" data-dd-l>${listeDd(D, k)}</div></div>` : '';
+    return `<span class="rpt-dd-w"><button type="button" class="rpt-dd${ouvert ? ' ouvert' : ''}" data-act="dd" data-v="${k}" aria-expanded="${ouvert}"><span>${N[0]} <span class="v${on ? ' on' : ''}">${esc(valeurDd(D, k))}</span></span><span class="fl" aria-hidden="true">▾</span></button>${pop}</span>`;
+  }
+  /** Les paramètres d'un fichier : la période, les choix (s'il y en a), jour par jour et les prix (pas pour le PDF). */
+  function prmFichier(type, jourOk) {
+    const P = { du: st.mdu, au: st.mau };
+    if (choisi()) { P.choix = JSON.stringify(st.ch); }
+    if (type !== 'marge-pdf') { P.jour = st.jour && jourOk ? '1' : '0'; P.prix = st.prix ? '1' : '0'; }
+    return P;
+  }
+  /** La carte des choix : Choisir (trois listes), Période, Le fichier (deux cases, quatre boutons). */
+  function carteChoix(D, n) {
+    const max = (D && D.joursMax) || 62, jourOk = n <= max;
+    const cb = (champ, on, lib, sub, off, titreCb) => `<label class="rpt-cb${off ? ' off' : ''}"${titreCb ? ` title="${esc(titreCb)}"` : ''}><input type="checkbox" data-champ="${champ}"${on ? ' checked' : ''}${off ? ' disabled' : ''}> ${lib}${sub ? ` <span class="sub">${sub}</span>` : ''}</label>`;
+    const pourquoi = `Jour par jour : ${max} jours au plus, la période en a ${n}.`;
+    const ch = D && D.produits ? `<div class="rpt-l"><span class="rpt-lab">Choisir</span>${casesDd(D, 's')}${casesDd(D, 'c')}${casesDd(D, 'p')}${choisi() ? '<button type="button" class="linklike rpt-eff" data-act="dd-effacer">Tout effacer</button>' : ''}</div>` : '';
+    const b = (type, lib, titreDoc, prim) => btnF(type, prmFichier(type, jourOk), lib, titreDoc, prim);
+    return `<section class="card rpt-choix">${ch}
+      <div class="rpt-l"><span class="rpt-lab">Période</span><span class="cai-aide">Du ${esc(fJ(st.mdu))} au ${esc(fJ(st.mau))} · ${n} ${pl(n, 'jour', 'jours')}</span></div>
+      <div class="rpt-l"><span class="rpt-lab">Le fichier</span>${cb('m-jour', st.jour && jourOk, 'Jour par jour', jourOk ? (st.jour ? 'chaque jour l’un sous l’autre' : '') : `${max} jours au plus`, !jourOk, jourOk ? '' : pourquoi)}${cb('m-prix', st.prix, 'Prix et marge', 'CA HT, coût, marge')}
+        <span class="rpt-sep"></span>${b('marge-pdf', 'PDF', 'Ventes et marge')}${b('marge-a4', 'A4 en grand', 'Ventes, A4 en grand')}${b('marge-csv', 'CSV', 'Ventes et marge')}${b('marge-xlsx', 'Excel', 'Ventes et marge', true)}</div></section>`;
+  }
   function pageMarge() {
-    const [ok, e] = periodeOk(st.mdu, st.mau), P = { du: st.mdu, au: st.mau };
+    const [ok, e] = periodeOk(st.mdu, st.mau);
     const n = ok ? jours(st.mdu, st.mau) : 0;
     const outils = raccourcis('mdu', 'mau') + choixPeriode('mdu', 'mau');
     if (!ok) { return tete(outils) + `<div class="cai-vide card cai-ko">${esc(e)}</div>`; }
-    const fic = fichiers(`Du ${esc(fJ(st.mdu))} au ${esc(fJ(st.mau))} · ${n} ${pl(n, 'jour', 'jours')}`,
-      btnF('marge-pdf', P, 'Ventes et marge (PDF)', 'Ventes et marge', true) + btnF('marge-csv', P, 'Ventes et marge (CSV)', 'Ventes et marge'));
-    const [D, vide] = pret('g|' + st.mdu + '|' + st.mau, 'les ventes de la période');
-    if (!D) { return tete(outils) + fic + vide; }
+    const [D0, vide] = pret('g|' + st.mdu + '|' + st.mau, 'les ventes de la période');
+    if (!D0) { return tete(outils) + carteChoix(null, n) + vide; }
+    // Les choix filtrent et recomptent ici (18/12/2026) ; un serveur sans `produits` garde ses totaux.
+    const D = D0.produits ? margeDe(D0.produits.filter(p => garde(p, st.ch))) : D0;
+    const fic = carteChoix(D0, n);
     const R = D.resume;
-    if (!R.n) { return tete(outils) + fic + `<div class="cai-vide card">Aucune vente sur la période.</div>`; }
+    if (!R.n) { return tete(outils) + fic + `<div class="cai-vide card">${choisi() ? 'Aucune vente sur la période pour ces choix.' : 'Aucune vente sur la période.'}</div>`; }
     const kpi = (v, l, note, cls) => `<div class="kpi"><div class="kpi__value${cls ? ' ' + cls : ''}">${v}</div><div class="kpi__label">${l}</div>${note ? `<div class="kpi__note">${note}</div>` : ''}</div>`;
     const kpis = `<section class="card rpt-kpis"><div class="kpi-row">${kpi(fE(R.ca), 'CA HT')}
       ${kpi(fE(R.cout), 'Coût matière', R.nInconnu && R.cout != null ? `sur ${fE(R.caConnu)} de CA` : '')}${kpi(fE(R.marge), 'Marge')}${kpi(pc1(R.pct), 'Marge %')}
@@ -341,7 +445,7 @@
       + g.categories.map(c => `<tr><td class="rpt-cat">${esc(c.nom)}</td>${chiffresMarge(c.tot)}</tr>`).join('')).join('');
     const table = carte(`<table class="rpt-marge"><thead><tr><th>Groupe et catégorie</th><th class="num">Qté</th><th class="num">CA HT</th><th class="num">Coût</th><th class="num">Marge</th><th class="num">Marge %</th><th class="num" title="Le CA des produits dont TF Buddy ne connaît pas le coût">Coût inconnu</th></tr></thead><tbody>${lignes}</tbody></table>`);
     return tete(outils) + fic + kpis + table
-      + `<p class="cai-aide rpt-note">Coût, marge et marge % sur les seuls produits au coût connu ; « coût inconnu » : le CA des autres. Hors TVA. Le détail par produit est dans le PDF.</p>`;
+      + `<p class="cai-aide rpt-note">Les choix valent pour l’écran et les quatre fichiers. « Jour par jour », « Prix et marge » et les jetés (les pertes encodées) : l’A4 en grand, le CSV et l’Excel ; le PDF reste la somme de la période. Coût, marge et marge % sur les seuls produits au coût connu ; « coût inconnu » : le CA des autres. Hors TVA.</p>`;
   }
 
   /* ── Objectifs ──────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -571,12 +675,15 @@
     try {
       const actif = document.activeElement;
       const champ = actif && st.el.contains(actif) && actif.dataset && actif.dataset.champ ? actif.dataset.champ : null;
+      const foc = actif && st.el.contains(actif) && actif.dataset && actif.dataset.foc ? actif.dataset.foc : null;   // une case des choix (18/12/2026)
+      const ul = st.el.querySelector('.rpt-pop ul'), haut = ul ? ul.scrollTop : 0;
       const corps = st.onglet === 'mois' ? pageMois() : st.onglet === 'periode' ? pagePeriode() : st.onglet === 'marge' ? pageMarge() : st.onglet === 'objectifs' ? pageObjectifs()
         : st.onglet === 'efficacite' ? pageEfficacite() : st.onglet === 'reseau' ? pageReseau() : pageJour();
       const lecture = Object.keys(st.lit).length > 0;
       st.el.innerHTML = `<div class="cai rpt">${lecture ? '<div class="cai-fil" aria-hidden="true"></div>' : ''}${message()}${corps}</div>`;
-      const re = champ ? st.el.querySelector(`[data-champ="${champ}"]`) : null;
+      const re = champ ? st.el.querySelector(`[data-champ="${champ}"]`) : foc ? [...st.el.querySelectorAll('[data-foc]')].find(x => x.dataset.foc === foc) : null;
       if (re) { re.focus(); }
+      const ul2 = st.el.querySelector('.rpt-pop ul'); if (ul2) { ul2.scrollTop = haut; }
     } finally { rend = false; }
     if (st.onChoix) { st.onChoix(choix()); }
   }
@@ -597,6 +704,8 @@
   /* ── Les gestes ─────────────────────────────────────────────────────────────────────────────────────────────── */
   function geste(ev) {
     const a = ev.target.closest('[data-act]');
+    // Un clic hors de la liste ouverte la ferme (18/12/2026).
+    if (st.dd && !ev.target.closest('.rpt-dd-w')) { st.dd = null; st.ddq = ''; if (!a || a.dataset.act !== 'dd') { rendre(); } }
     if (!a || !st.el.contains(a) || a.disabled) { return; }
     if (a.tagName === 'LABEL' || a.tagName === 'INPUT') { return; }
     ev.preventDefault();
@@ -621,11 +730,38 @@
       case 'corr-mois': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.mois }); } break;
       case 'corr-tard': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: st.mois, selon: 'vente', tard: true }); } break;
       case 'corr': if (st.aller) { st.aller('caisse', { onglet: 'corrections', mois: a.dataset.mois, correction: +a.dataset.id, numero: a.dataset.num || '' }); } break;
+      // Les choix de Ventes et marge (18/12/2026) : ouvrir une liste, tout cocher (ce que la recherche trouve), tout décocher.
+      case 'dd': st.dd = st.dd === v ? null : v; st.ddq = ''; rendre(); { const q = st.dd && st.el.querySelector('[data-dd-q]'); if (q) { q.focus(); } } break;
+      case 'dd-tout': case 'dd-rien': {
+        const D = st.D['g|' + st.mdu + '|' + st.mau]; if (!D || !D.produits) { break; }
+        const q = st.ddq.trim().toLowerCase(), O = options(D, v).filter(o => !q || o.lib.toLowerCase().includes(q)).map(o => o.v);
+        st.ch[v] = act === 'dd-rien' ? (q ? st.ch[v].filter(x => !O.includes(x)) : []) : [...new Set(st.ch[v].concat(O))];
+        elaguer(D); rendre(); break;
+      }
+      case 'dd-effacer': st.ch = { s: [], c: [], p: [] }; st.dd = null; rendre(); break;
       case 'fichier': { let prm = {}; try { prm = JSON.parse(a.dataset.prm || '{}'); } catch (e) { prm = {}; } fichier(a.dataset.type, prm, a.dataset.titre || 'Rapport'); break; }
     }
   }
+  /** La recherche d'une liste : seule la liste se redessine (la frappe reste). */
+  function cherche(ev) {
+    const t = ev.target;
+    if (!t.matches || !t.matches('[data-dd-q]') || !st.dd) { return; }
+    st.ddq = t.value;
+    const D = st.D['g|' + st.mdu + '|' + st.mau], l = st.el.querySelector('[data-dd-l]');
+    if (D && D.produits && l) { l.innerHTML = listeDd(D, st.dd); }
+    const b = st.el.querySelector('[data-act="dd-tout"]'), q = st.ddq.trim(), n = q && D ? options(D, st.dd).filter(o => o.lib.toLowerCase().includes(q.toLowerCase())).length : 0;
+    if (b) { b.textContent = q ? `Cocher les ${n} ${pl(n, 'trouvé', 'trouvés')}` : 'Tout cocher'; }
+  }
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ;
+    // Une case d'une liste des choix (18/12/2026).
+    if (t.dataset && t.dataset.ch && ev.type === 'change') {
+      const k = t.dataset.ch, v = k === 'p' ? +t.value : t.value, D = st.D['g|' + st.mdu + '|' + st.mau];
+      st.ch[k] = t.checked ? [...new Set(st.ch[k].concat([v]))] : st.ch[k].filter(x => x !== v);
+      if (D && D.produits) { elaguer(D); }
+      rendre(); return;
+    }
+    if (c === 'm-jour' || c === 'm-prix') { st[c === 'm-jour' ? 'jour' : 'prix'] = t.checked; rendre(); return; }
     if (!c || ev.type !== 'change') { return; }
     const val = t.value;
     // Un jour ou un mois futur (ou illisible) : le champ revient à celui qu'on montre, et un message le dit, sans
@@ -650,12 +786,20 @@
       const neuf = !st.el || st.shop !== String(shop);
       if (neuf) {
         const a = AUJ();
-        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, tele: {}, tard: false,
+        Object.assign(st, { shop: String(shop), D: {}, err: {}, lit: {}, msg: null, tele: {}, tard: false, ch: { s: [], c: [], p: [] }, jour: false, prix: true, dd: null, ddq: '',
           date: a, mois: a.slice(0, 7), du: a.slice(0, 7) + '-01', au: a, mdu: a.slice(0, 7) + '-01', mau: a, omois: a.slice(0, 7),
           rmois: a.slice(0, 7), edu: a.slice(0, 4) + '-01', eau: a.slice(0, 7) });
         st.el = document.createElement('div'); st.el.className = 'rpt-module';
-        st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie);
-        if (document.addEventListener) { document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.graphe && st.el.isConnected) { st.graphe = null; rendre(); } }); }
+        st.el.addEventListener('click', geste); st.el.addEventListener('change', saisie); st.el.addEventListener('input', cherche);
+        if (document.addEventListener) {
+          document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape' || !st.el.isConnected) { return; }
+            if (st.dd) { const k = st.dd; st.dd = null; st.ddq = ''; rendre(); const b = st.el.querySelector(`[data-act="dd"][data-v="${k}"]`); if (b) { b.focus(); } return; }
+            if (st.graphe) { st.graphe = null; rendre(); }
+          });
+          // Un clic ailleurs dans la page (hors du module) ferme la liste ouverte ; un bouton redessiné par le clic (détaché) ne compte pas.
+          document.addEventListener('click', e => { if (st.dd && st.el.isConnected && e.target.isConnected && !st.el.contains(e.target)) { st.dd = null; st.ddq = ''; rendre(); } });
+        }
       }
       const L = ONGLETS.map(x => x[0]);
       const onglet = o.intention && L.includes(o.intention.onglet) ? o.intention.onglet : L.includes(o.onglet) ? o.onglet : (L.includes(st.onglet) ? st.onglet : 'jour');

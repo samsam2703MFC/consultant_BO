@@ -15,10 +15,11 @@ declare(strict_types=1);
  *   'total' => ?[valeur, …] (gras, filet au-dessus) ; 'filtre' => bool (vrai par défaut) ;
  *   'apres' => [['t' => 'vide'|'sec'|'ent'|'lig'|'note', 'v' => [valeurs], 'f' => [formats], 'fus' => n colonnes], …]
  * ]. Une valeur : null (cellule vide), un nombre, une chaîne, ou ['v' => valeur, 'f' => format] pour une cellule à part.
- * Les formats : 'txt' (défaut), 'eur' (#,##0.00 "€"), 'int' (0), 'pct' (0.0 %), 'pct0' (0 %).
+ * Les formats : 'txt' (défaut), 'eur' (#,##0.00 "€"), 'int' (0), 'pct' (0.0 %), 'pct0' (0 %), 'date' (jj/mm/aaaa : la valeur
+ * est 'AAAA-MM-JJ', écrite en date d'Excel ; 18/12/2026, Rapports › Ventes et marge jour par jour).
  */
 
-const XLSX_FMT = ['txt' => 0, 'eur' => 1, 'int' => 2, 'pct' => 3, 'pct0' => 4];
+const XLSX_FMT = ['txt' => 0, 'eur' => 1, 'int' => 2, 'pct' => 3, 'pct0' => 4, 'date' => 5];
 
 /** Les octets du classeur. RuntimeException si ZipArchive manque ou n'écrit pas. */
 function xlsxClasseur(array $feuilles): string
@@ -95,7 +96,7 @@ function xlsxCol(int $i): string
 
 /**
  * Les styles (cellXfs) : 0 défaut, 1 titre, 2 note, 3 en-tête, 4 €, 5 entier, 6 %, 7 % entier, 8 total, 9 total €,
- * 10 total entier, 11 total %, 12 intertitre (gras bordeaux), 13 total % entier.
+ * 10 total entier, 11 total %, 12 intertitre (gras bordeaux), 13 total % entier, 14 date.
  */
 function xlsxStyles(): string
 {
@@ -106,10 +107,11 @@ function xlsxStyles(): string
         $xf(0, 0, 0, 0), $xf(0, 2, 0, 0), $xf(0, 3, 0, 0), $xf(0, 1, 2, 1, 'vertical="center" wrapText="1"'),
         $xf(164, 0, 0, 0), $xf(1, 0, 0, 0), $xf(165, 0, 0, 0), $xf(9, 0, 0, 0),
         $xf(0, 1, 0, 2), $xf(164, 1, 0, 2), $xf(1, 1, 0, 2), $xf(165, 1, 0, 2), $xf(0, 4, 0, 0), $xf(9, 1, 0, 2),
+        $xf(166, 0, 0, 0),
     ];
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        . '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="0.0\ %"/></numFmts>'
+        . '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="0.0\ %"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/></numFmts>'
         . '<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>'
         . '<font><b/><sz val="12"/><name val="Calibri"/></font><font><i/><sz val="11"/><color rgb="FF777777"/><name val="Calibri"/></font>'
         . '<font><b/><sz val="11"/><color rgb="FF8D1D2C"/><name val="Calibri"/></font></fonts>'
@@ -127,7 +129,7 @@ function xlsxStyles(): string
 function xlsxStyle(string $f, bool $total = false): int
 {
     if ($total) { return ['eur' => 9, 'int' => 10, 'pct' => 11, 'pct0' => 13][$f] ?? 8; }
-    return ['eur' => 4, 'int' => 5, 'pct' => 6, 'pct0' => 7][$f] ?? 0;
+    return ['eur' => 4, 'int' => 5, 'pct' => 6, 'pct0' => 7, 'date' => 14][$f] ?? 0;
 }
 
 /** Une cellule : '' si elle est vide. */
@@ -136,6 +138,9 @@ function xlsxCellule(string $ref, $v, int $s): string
     if (is_array($v)) { $v = $v['v'] ?? null; }
     if ($v === null || $v === '') { return $s ? '<c r="' . $ref . '" s="' . $s . '"/>' : ''; }
     $st = $s ? ' s="' . $s . '"' : '';
+    if ($s === 14 && is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        $v = (int) ((new DateTimeImmutable('1899-12-30'))->diff(new DateTimeImmutable($v))->days);   // le n° de jour d'Excel
+    }
     if ((is_int($v) || is_float($v)) && is_finite((float) $v)) {
         return '<c r="' . $ref . '"' . $st . '><v>' . (is_int($v) ? (string) $v : xlsxNombre($v)) . '</v></c>';
     }

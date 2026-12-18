@@ -74,26 +74,31 @@ Tout se lit par l'API de TF Buddy : `statistics/sales/product-category-groups`, 
 ligne y porte `sector_name`, `group_name`, `category_name` et `product_name`. Jour par jour : un appel par jour
 (`date_from = date_to = J`). Rien n'est gardé.
 
-## À trancher avant le code
+## Tranché, puis codé (18/12/2026)
 
-1. **Le secteur de TF Buddy est souvent vide.** À Gosselies, lu le 18/12/2026 sur le 15 et le 16 décembre, 56 lignes sur
-   124 n'en ont pas (les boissons, par exemple). Elles iraient dans « Sans secteur ». Le groupe, lui, est toujours rempli.
-   Recommandé : garder le secteur, ajouter le groupe en colonne (c'est fait dans la maquette), et faire compléter les
-   secteurs dans TF Buddy.
-2. **La durée du « jour par jour ».** Il faut deux appels à TF Buddy par jour, les ventes et les pertes (jusqu'à 60 s chacun). Recommandé : 62 jours
-   au plus, lus 4 à la fois ; au-delà, la case est grisée et l'écran le dit.
-3. **Le PDF** reste la somme de la période (un PDF jour par jour serait très long). Il suit quand même les filtres.
-4. **Le tableau de l'écran** suit les filtres et reste groupé par groupe et catégorie. Une autre option : le grouper par
-   secteur.
-5. **Les jetés à l'écran.** Recommandé : la colonne Jetés seulement dans les fichiers (Excel, CSV, A4) ; le tableau de
-   l'écran reste celui des ventes (Produits › Pertes montre déjà les pertes).
+Sam, 18/12/2026 : « Coder avec les recos ». Les cinq points, tels que recommandés :
 
-## Ce que le code fera, une fois validé
+1. Le secteur de TF Buddy, « Sans secteur » quand il manque (en dernier dans la liste et dans les fichiers), et le groupe
+   en colonne.
+2. Jour par jour : 62 jours au plus (`RVF_JOURS_MAX`), une lecture des ventes et une des pertes par jour, 4 à la fois.
+   Au-delà, la case est éteinte et dit « 62 jours au plus » (le détail au survol) ; le serveur refuse aussi (400).
+3. Le PDF reste la somme de la période ; il suit les choix (ils sont écrits en tête).
+4. Le tableau de l'écran suit les choix, groupé par groupe et catégorie.
+5. Les jetés dans les fichiers seulement (Excel, CSV, A4).
 
-- Les pertes : lues par `pdtPertes` (les chiffres seuls), rapprochées par n° de produit, « pas encodé » pour un jour vide.
-- `panel/src/rapports_tfb.php` : un type `marge-xlsx` (par `xlsxClasseur`, `panel/src/xlsx.php`), les paramètres
-  `secteurs`, `categories`, `produits` (listes), `jour` et `prix` pour `marge`, `marge-pdf`, `marge-csv` et `marge-xlsx`.
-  Une vraie date Excel dans la colonne Date : un format `date` à ajouter à `xlsx.php`.
-- Un type `marge-a4` : la page ci-dessus, composée par `doc_magasin.php` (son gabarit, le texte × 1,2), imprimée par `rapPdfRendu`.
-- `panel/public/dashboard/rapports.js` + `rapports.css` : les trois listes, les deux cases, les deux boutons.
-- Le banc : des secteurs dans `rapports_sim.php`. Tests : `php panel/bin/tests_rapports.php`.
+## Le code
+
+- `panel/src/rapport_ventes_fichiers.php` (préfixe `rvf`) : les choix (`choix` en JSON : `{s: [secteurs], c: [catégories],
+  p: [n° de produits]}`), la lecture (`rvfDonnees`), l'Excel, le CSV et l'A4. Des pertes (`products/waste`), seuls le n°,
+  le nom, la catégorie et les pièces jetées sont lus : la réponse porte la fiche du magasin.
+- `panel/src/rapports_tfb.php` : `GET /dashboard/rapports/marge` rend en plus `produits` (à plat) et `joursMax` ;
+  `…/document?type=marge-xlsx | marge-a4` (nouveaux), `marge-csv` (les colonnes de l'Excel), `marge-pdf` (filtré), avec
+  `du`, `au`, `choix`, `jour`, `prix`. Un onglet pas rechargé : tout, la somme, avec les prix.
+- `panel/src/xlsx.php` : le format `date` (jj/mm/aaaa). `panel/src/doc_magasin.php` : `dmDoc` prend une feuille de plus (`css`).
+- `panel/public/dashboard/rapports.js` + `rapports.css` : la carte des choix, filtrée et recomptée dans le navigateur.
+- Le banc : des secteurs et des pertes par jour (`rapports_sim.php`, `bancRptPertesJour`, un jour sur sept sans perte encodée,
+  un « Pain d'épices » jeté sans être vendu).
+
+Les captures du code : `code-1-ecran.png` … `code-5-62-jours.png` (`capturer-code.cjs`, qui vérifie aussi les gestes et sort
+en code 1 si l'un rate), `code-6-a4-jour.png`, `code-7-a4-pas-encode.png` (l'A4, jour par jour, sans prix, trois catégories).
+Tests : `php panel/bin/tests_rapports.php`.
