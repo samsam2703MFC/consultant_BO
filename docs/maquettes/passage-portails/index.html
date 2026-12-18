@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Passer d'un portail à l'autre sans se reconnecter — avant / après</title>
+<style>
+  :root { --ink:#1c1a17; --muted:#7a736a; --muted2:#5c5852; --line:#e6e0d8; --paper:#faf7f2; --bord:#8D1D2C; --vert:#3f7a52; --rouge:#b3261e; --or:#B0792A; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.45 "Gotham","Gotham UI",system-ui,sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:32px 28px 56px; }
+  h1 { font-size:22px; font-weight:400; margin:0 0 4px; }
+  h2 { font-size:15px; font-weight:400; color:var(--muted2); text-transform:uppercase; letter-spacing:.06em; margin:34px 0 10px; }
+  .sous { color:var(--muted); margin:0 0 6px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid rgba(34,34,34,.06); vertical-align:top; }
+  th { background:#FBF9F5; color:var(--muted); font-weight:400; font-size:12px; }
+  tr:last-child td { border-bottom:0; }
+  td.n { width:28px; color:var(--muted); }
+  td.de { width:230px; }
+  td.av { width:300px; }
+  .ko { color:var(--rouge); }
+  .ok { color:var(--vert); }
+  .moy { color:var(--or); }
+  .c { color:var(--muted); font-size:12.5px; display:block; }
+  .cote { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .panneau { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .panneau h3 { font-size:13px; font-weight:400; color:var(--muted); margin:0 0 10px; }
+  .panneau img { width:100%; border-radius:8px; border:1px solid var(--line); display:block; }
+  /* La maquette « après » : la carte de connexion du Marketing, au même dessin. */
+  .ecran { background:var(--paper); border-radius:8px; border:1px solid var(--line); aspect-ratio:600/500; display:flex; align-items:center; justify-content:center; padding:10px 0; }
+  .carte { width:62%; background:#fff; border:1px solid var(--line); border-radius:12px; padding:22px 24px 18px; text-align:center; box-shadow:0 10px 40px rgba(34,34,34,.05); }
+  .logo { font-size:21px; letter-spacing:.28em; color:#3a3733; }
+  .logo small { display:block; font-size:7px; letter-spacing:.2em; margin-top:1px; }
+  .titre { font-size:15px; margin:8px 0 2px; }
+  .intro { font-size:10px; color:var(--muted2); margin:0 0 12px; }
+  .btn { display:block; width:100%; border-radius:8px; padding:8px; font-size:10.5px; border:1px solid var(--line); background:#fff; color:var(--muted2); }
+  .btn.prim { background:var(--bord); border-color:var(--bord); color:#fff; }
+  .ou { font-size:9px; color:var(--muted); margin:12px 0 8px; }
+  .champ { text-align:left; font-size:9.5px; color:var(--muted2); margin:0 0 3px; }
+  .input { height:24px; border:1px solid var(--line); border-radius:8px; margin:0 0 8px; }
+  .pied { font-size:9px; color:var(--muted); margin:10px 0 0; }
+  ul.change { margin:10px 0 0; padding-left:18px; color:var(--muted2); font-size:13px; }
+  .note { font-size:13px; color:var(--muted2); margin:10px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Passer d'un portail à l'autre sans se reconnecter</h1>
+  <p class="sous">Audit du 18/12/2026 · une connexion par SMS, puis plus rien à retaper pendant 24 h</p>
+
+  <h2>Où la session se perd aujourd'hui</h2>
+  <table>
+    <tr><th></th><th>Le passage</th><th>Aujourd'hui</th><th>Après</th></tr>
+    <tr><td class="n">1</td><td class="de">Recrutement (crm.atelierby.be) → Pilotage, Formation, Ouvertures, Commercial, Agents IA</td>
+      <td class="av ko">Reconnexion si le Cockpit n'a pas la même adresse que celle où vous vous êtes connecté<span class="c">le cookie ne vaut que pour une adresse, et l'adresse du Cockpit change avec la dernière visite (atelierby.be, www, crm)</span></td>
+      <td class="ok">Direct<span class="c">le cookie vaut pour tout atelierby.be</span></td></tr>
+    <tr><td class="n">2</td><td class="de">Marketing (185.180.206.46) → tous les autres portails</td>
+      <td class="av ko">Reconnexion à chaque fois, puis le choix du portail au lieu de celui demandé<span class="c">le lien part vers l'adresse IP, où vous n'êtes pas connecté</span></td>
+      <td class="ok">Direct<span class="c">le lien part vers atelierby.be, où vous l'êtes</span></td></tr>
+    <tr><td class="n">3</td><td class="de">Recrutement → Marketing</td>
+      <td class="av moy">Corrigé ce matin (par le Cockpit), sauf même cas que la ligne 1</td>
+      <td class="ok">Direct</td></tr>
+    <tr><td class="n">4</td><td class="de">Ouvrir crm.atelierby.be directement (favori)</td>
+      <td class="av moy">Écran de connexion du CRM, un clic « Se connecter avec mon téléphone »</td>
+      <td class="ok">Direct<span class="c">le CRM reconnaît la connexion commune</span></td></tr>
+    <tr><td class="n">5</td><td class="de">Ouvrir le Marketing directement (favori)</td>
+      <td class="av ko">Son propre écran : téléphone et mot de passe de l'ERP<span class="c">la connexion commune n'y est pas proposée</span></td>
+      <td class="ok">« Se connecter avec mon téléphone » : un clic, sans SMS si vous êtes déjà connecté<span class="c">écran ci-dessous</span></td></tr>
+    <tr><td class="n">6</td><td class="de">Connexion demandée depuis un portail d'une autre adresse</td>
+      <td class="av ko">Après le SMS : le choix des portails, plus la page où vous étiez</td>
+      <td class="ok">Retour à la page où vous étiez</td></tr>
+    <tr><td class="n">7</td><td class="de">Cockpit, Formation, Ouvertures, Commercial, Agents IA entre eux</td>
+      <td class="av ok">Direct, à la même adresse</td>
+      <td class="ok">Direct</td></tr>
+    <tr><td class="n">8</td><td class="de">Une page du Cockpit ou Agents IA ouverte par l'adresse IP (185.180.206.46/trooper/admin/…)</td>
+      <td class="av ko">Connexion à part : l'IP n'est pas atelierby.be</td>
+      <td class="moy">À décider : renvoyer ces pages vers atelierby.be (le Marketing reste sur l'IP)</td></tr>
+  </table>
+
+  <h2>Marketing · écran de connexion</h2>
+  <div class="cote">
+    <div class="panneau"><h3>Avant — en ligne</h3><img src="avant-marketing-connexion.png" alt="Connexion du Marketing aujourd'hui"></div>
+    <div class="panneau"><h3>Après</h3>
+      <div class="ecran"><div class="carte">
+        <div class="logo">L'ATELIER<small>SUCRÉ - SALÉ - À EMPORTER</small></div>
+        <div class="titre">Module Marketing</div>
+        <p class="intro">Pilotage de la marque</p>
+        <span class="btn prim">Se connecter avec mon téléphone</span>
+        <div class="ou">ou avec le compte de l'ERP TFBuddy</div>
+        <div class="champ">Téléphone</div><div class="input"></div>
+        <div class="champ">Mot de passe</div><div class="input"></div>
+        <span class="btn">Se connecter avec l'ERP</span>
+        <p class="pied">Le module ne garde pas votre mot de passe.</p>
+      </div></div>
+    </div>
+  </div>
+  <ul class="change">
+    <li>Le bouton bordeaux mène à la connexion commune, qui revient au Marketing ; déjà connecté, on y est en un clic.</li>
+    <li>La connexion par l'ERP reste dessous, en bouton blanc (comme au CRM).</li>
+  </ul>
+
+  <h2>Ce qui change sans se voir</h2>
+  <ul class="change">
+    <li>Le cookie de connexion vaut pour atelierby.be, www.atelierby.be et crm.atelierby.be ; l'ancien cookie limité à une adresse est retiré.</li>
+    <li>Le sélecteur du Marketing passe par le Cockpit en https (atelierby.be) au lieu de l'adresse IP.</li>
+    <li>Après le SMS, le retour vers une page d'atelierby.be (CRM compris) est accepté.</li>
+    <li>Le CRM ouvre sa session à partir de la connexion commune quand elle est là (mêmes droits : la case « Recrutement » de la matrice).</li>
+  </ul>
+  <p class="note">Inchangé : le Marketing reste en http sur l'adresse IP ; le passage vers lui se fait par un ticket d'une minute, d'un seul usage.</p>
+</main>
+</body>
+</html>

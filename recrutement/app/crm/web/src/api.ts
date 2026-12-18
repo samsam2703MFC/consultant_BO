@@ -7,7 +7,7 @@ export type CrmState = {
   seen?: number
 }
 export type CrmUser = { name: string; email: string; role: string }
-export type Session = { authenticated: boolean; user: CrmUser | null }
+export type Session = { authenticated: boolean; user: CrmUser | null; lier?: string }
 
 export type OppKind = 'avail' | 'dip' | 'signed' | 'works' | 'prospect' | 'open'
 export type Opportunity = {
@@ -97,7 +97,8 @@ export async function getSession(): Promise<Session> {
     const r = await fetch(`${BASE}/session`, { credentials: 'include' })
     if (!r.ok) return { authenticated: false, user: null }
     const d = await r.json()
-    return { authenticated: !!(d && d.authenticated), user: (d && d.user) || null }
+    // Ouverte par la connexion commune de l'appareil (18/12/2026), un compte du CRM peut demander à être relié : `lier`.
+    return { authenticated: !!(d && d.authenticated), user: (d && d.user) || null, ...(d && d.lier ? { lier: String(d.lier) } : {}) }
   } catch {
     return { authenticated: false, user: null }
   }

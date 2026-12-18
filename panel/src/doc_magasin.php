@@ -338,7 +338,7 @@ function dmCss(): string
 /**
  * Le document complet : en-tête (logo, type de pièce, références), corps, pied « texte · Page n / N ».
  * $o : lang, type (titre de la pièce), refs (ligne sous le titre), corps (HTML déjà composé), pied (texte du pied),
- * titre (balise <title>), paysage.
+ * titre (balise <title>), paysage, css (une feuille de plus, après celle du gabarit : l'A4 en grand de Ventes et marge).
  */
 function dmDoc(array $o): string
 {
@@ -351,7 +351,7 @@ function dmDoc(array $o): string
         . '@bottom-left{content:"' . dmCssTexte($pied) . '";' . $marge . '}'
         . '@bottom-right{content:"' . dmCssTexte($T['page']) . ' " counter(page) " / " counter(pages);' . $marge . ';text-align:right}}';
     return '<!doctype html><html lang="' . $lang . '"><head><meta charset="utf-8"><title>' . dmE($o['titre'] ?? $o['type'] ?? '') . '</title>'
-        . '<style>' . dmCss() . '</style><style>' . $page . '</style></head><body>'
+        . '<style>' . dmCss() . '</style>' . (!empty($o['css']) ? '<style>' . $o['css'] . '</style>' : '') . '<style>' . $page . '</style></head><body>'
         . '<table class="hd" cellpadding="0" cellspacing="0"><tr><td>' . ($logo !== '' ? '<img src="' . $logo . '" alt="L’Atelier By">' : '') . '</td>'
         . '<td class="hd-r"><b>' . dmE($o['type'] ?? '') . '</b>' . dmE($o['refs'] ?? '') . '</td></tr></table>'
         . ($o['corps'] ?? '') . '</body></html>';

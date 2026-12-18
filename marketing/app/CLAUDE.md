@@ -59,6 +59,10 @@ ceux de la racine du dépôt.
   rend avec le ticket les portails permis au compte et l'adresse de son « aller », la session les garde
   (`Session::portails`), `GET …/session` les rend (`portails`, chaque lien par `…/acces/aller?vers=<portail>` du
   cockpit, qui rouvre le portail sans reconnexion). Une connexion par l'ERP n'en a pas.
+- **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
+  `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
+  adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.
+  L'« aller » mène à la connexion commune (SMS) puis revient avec `?erp_ticket=` ; déjà connecté au cockpit, un clic.
 - La suite `api/tests/smoke.php` doit passer deux fois de suite sur la même
   base : un test qui laisse une trace n'est vrai qu'une fois.
 

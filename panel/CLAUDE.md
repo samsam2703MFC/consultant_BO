@@ -324,6 +324,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   pour TF Buddy ; avril montrait 89,6 % de matière) : dans la matière que le cockpit calcule (`rptMatiereDe`), une ligne
   vendue dont le coût dépasse `RPT_MATIERE_DOUTEUX` (2) × son CA hors TVA sort comme une recette sans coût et se nomme
   (`matiereEcartes`, huit au plus) ; un produit offert (CA nul) reste compté.
+  **Ventes et marge : les choix, jour par jour, l'Excel, l'A4 en grand** (18/12/2026, Sam : « en Excel … trié par secteur,
+  catégorie et produit », « jour par jour », « avec ou sans prix et marge », « un multi check box pour les secteurs, catégories,
+  produits », « un print A4 … écrit en grand, pour un atelier », « les poubelles du jour si encodées », puis « Coder avec les
+  recos » ; maquette `docs/maquettes/rapport-ventes-excel`) : `src/rapport_ventes_fichiers.php` (préfixe `rvf`).
+  - Trois listes à cocher (secteurs, catégories, produits) valent pour l'écran et les quatre fichiers. L'écran filtre et
+    recompte dans le navigateur (`produits` de `GET /dashboard/rapports/marge`, `margeDe` de `rapports.js`), sans relire TF
+    Buddy, et reste groupé par groupe et catégorie. Un secteur vide chez TF Buddy est « Sans secteur » (`RVF_SANS_SECTEUR`).
+  - « Jour par jour » : 62 jours au plus (`RVF_JOURS_MAX` ; la case éteinte le dit, le serveur refuse en 400), une lecture
+    des ventes et une des pertes par jour, 4 à la fois. « Prix et marge » : sans, ni CA, ni coût, ni marge.
+  - Les fichiers (`…/document`, `choix` en JSON `{s, c, p}`, `jour`, `prix`) : **PDF** (`marge-pdf`, toujours la somme, filtré),
+    **A4 en grand** (`marge-a4` : le gabarit des documents, texte × 1,2, un jour par page), **CSV** (`marge-csv`) et **Excel**
+    (`marge-xlsx`, la date en vraie date, une feuille « Total par jour »). Un onglet pas rechargé : tout, la somme, avec les prix.
+  - Les jetés (`products/waste`) dans les fichiers seulement : rapprochés par n° de produit, un produit jeté sans être vendu a
+    sa ligne ; un jour sans aucune perte encodée est « pas encodé », jamais 0 ; leur coût est à côté, pas retiré de la marge.
+    **Seuls le n°, le nom, la catégorie et les pièces en sont lus** (`rvfPertesDe` : la réponse porte la fiche du magasin).
+  - Tests : `php panel/bin/tests_rapports.php` ; gestes et captures au banc : `node docs/maquettes/rapport-ventes-excel/capturer-code.cjs`.
+  - La vidéo (`27-rapports`, `27-04-ventes-marge`, « Nouveau »), la fiche A4 du franchisé et l'e-mail au réseau :
+    `docs/annonces/2026-12-18-ventes-et-marge/` (écrans du Magasin démo).
 - **Les chiffres › Année : {Y} face à {Y-1} au rapport de caisse** (17/12/2026, Sam : « Max à Gosselies … les données
   chiffrées ne sont pas bonnes », puis « Dans le dashboard Année » ; `docs/maquettes/revenu-n-n1`) : l'écran Analyses ›
   Revenus du panel TF Buddy refait juste, sous la bande des douze mois (`anN1` de `dashboard.js`, `.an-n1-*`). Il lit

@@ -90,6 +90,7 @@ export default function App() {
     return (
       <LoginView
         notice={passageRefuse}
+        connexionCommune={current?.authenticated ? null : (current?.connexion_commune ?? null)}
         onDone={() => {
           setLoginOpen(false)
           reload()

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/doc_magasin.php';
 require_once __DIR__ . '/tfb_appel.php';   // tfaBinaire, avec son délai (04/12/2026)
+require_once __DIR__ . '/rapport_ventes_fichiers.php';   // Ventes et marge : les choix, l'Excel, l'A4 en grand, jour par jour (18/12/2026)
 require_once __DIR__ . '/rapport_transferts.php';   // les pages « Document de transfert » refaites au gabarit (04/12/2026)
 require_once __DIR__ . '/../../shared/src/tva_ligne.php';   // le CA HT d'une ligne de ventes : TTC ÷ (1 + TVA du produit) (05/12/2026, décision 15, B)
 
@@ -784,7 +785,7 @@ function rptFichierDe(int $shop, string $type, array $Q, ?string &$err = null): 
             default => null,
         };
     }
-    if (in_array($type, ['periode-caisse', 'periode-eclate', 'marge-pdf', 'marge-csv'], true)) {
+    if (in_array($type, ['periode-caisse', 'periode-eclate', 'marge-pdf', 'marge-csv', 'marge-xlsx', 'marge-a4'], true)) {
         [$du, $au, $e] = rptPeriode($Q['du'] ?? '', $Q['au'] ?? '');
         if ($e !== null) { $err = $e; return null; }
         $q = http_build_query(['date_from' => $du, 'date_to' => $au]);
@@ -793,6 +794,9 @@ function rptFichierDe(int $shop, string $type, array $Q, ?string &$err = null): 
             'periode-eclate' => [$base . 'cash-flow/splitted/csv?' . $q, 'Flux-de-caisse-eclate-' . $du . '-' . $au, 'csv'],
             'marge-pdf' => [$base . 'marge?' . $q, dmFichier('Ventes-et-marge', $du, $au), 'pdf'],
             'marge-csv' => [$base . 'marge/csv?' . $q, 'Ventes-et-marge-' . $du . '-' . $au, 'csv'],
+            // composés au cockpit seulement (18/12/2026, rapport_ventes_fichiers.php) : pas d'original de TF Buddy
+            'marge-xlsx' => ['', 'Ventes-et-marge-' . $du . '-' . $au, 'xlsx'],
+            'marge-a4' => ['', 'Ventes-et-marge-' . $du . '-' . $au . '-A4', 'pdf'],
         };
     }
     $err = 'document inconnu';
@@ -856,7 +860,7 @@ function ep_rapports_document(): void
     };
     $shop = achShop();
     $type = (string) ($_GET['type'] ?? '');
-    if ($shop <= 0 || !preg_match('/^[a-z-]{3,24}$/', $type)) { $json(400, 'document inconnu'); }
+    if ($shop <= 0 || !preg_match('/^[a-z0-9-]{3,24}$/', $type)) { $json(400, 'document inconnu'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { $json(503, 'TF Buddy n’est pas configuré au cockpit'); }
     @set_time_limit(300);   // un CSV : deux essais de RPT_DELAI_FICHIER au plus (le compte du magasin, puis le cockpit)
     if ($type === 'objectifs' || $type === 'objectifs-csv') {
@@ -874,14 +878,25 @@ function ep_rapports_document(): void
     [$chemin, $nom, $format] = $F;
     // Ventes et marge (05/12/2026) : composé depuis les ventes par produit ; `original=1`, ou TF Buddy sans ventes lisibles,
     // sert son fichier tel quel, sous le nom du composé, sans suffixe (A2 et décision 12 de l'audit complet).
-    if ($type === 'marge-pdf' || $type === 'marge-csv') {
+    // 18/12/2026 (Sam : « Coder avec les recos ») : le CSV, l'Excel et l'A4 en grand suivent les choix (`choix`, `jour`,
+    // `prix`) et portent les jetés (rvfServir) ; le PDF reste la somme de la période, filtrée par les choix. Un CSV sans
+    // ventes lisibles, demandé par un onglet pas rechargé (sans option), garde le repli sur l'original de TF Buddy.
+    if (str_starts_with($type, 'marge-')) {
         [$du, $au] = rptPeriode($_GET['du'] ?? '', $_GET['au'] ?? '');
         $m = dmMagasin($shop);
         $nom = dmFichier('Ventes-et-marge', dmCourt($m), $du, $au);
-        if (empty($_GET['original'])) {
-            [$V] = rptMargeLue($shop, $du, $au);
-            if ($V !== null && $type === 'marge-csv') { rptMargeCsv($V, $nom); }
-            if ($V !== null) { dmSortie(rptDocMarge($V, $m, $du, $au), $nom, dmPied($m, 'Ventes et marge', 'fr'), 'fr'); }
+        if ($type === 'marge-xlsx' || $type === 'marge-a4' || ($type === 'marge-csv' && empty($_GET['original']))) {
+            $e = rvfServir($shop, $type, $du, $au, $_GET);
+            $ancien = $type === 'marge-csv' && !isset($_GET['choix']) && !isset($_GET['jour']) && !isset($_GET['prix']);
+            if (!$ancien) { $json($e[0], $e[1]); }
+        }
+        if ($type === 'marge-pdf' && empty($_GET['original'])) {
+            $choix = rvfChoix($_GET['choix'] ?? null);
+            [$V] = rptMargeLue($shop, $du, $au, rvfChoixVide($choix) ? null : $choix);
+            if ($V !== null) {
+                $texte = rvfChoixVide($choix) ? null : rvfChoixTexte($choix, rptMargeNoms($V));
+                dmSortie(rptDocMarge($V, $m, $du, $au, $texte), $nom, dmPied($m, 'Ventes et marge', 'fr'), 'fr');
+            }
         }
     }
     // Le rapport du mois et les factures reportées : les pages « Document de transfert » de TF Buddy refaites au gabarit
@@ -1001,26 +1016,46 @@ function rptMargeTotal(array $P): array
 }
 
 /**
- * Une réponse product-category-groups → ['resume' => total, 'groupes' => [[nom, tot, categories => [[nom, tot, produits]]]]],
- * groupes, catégories et produits du plus gros CA au plus petit ; null si ce n'est pas une liste de ventes.
- * $taux : le taux de TVA de chaque produit au catalogue (rptTauxTva), pour le CA HT (rptCaHtLigne).
+ * Une ligne de product-category-groups → [id, secteur, groupe, cat, nom, qte, ca, cout, marge, pct] (18/12/2026 : le
+ * secteur et le n° du produit en plus, pour les choix et les fichiers de rapport_ventes_fichiers.php) ; null hors d'une
+ * ligne de produit. CA HT = rptCaHtLigne ; coût inconnu = `cost_unknown`, COST_INCOMPLETE ou un coût de 0.
  */
-function rptMargeDe($d, array $taux = []): ?array
+function rptMargeLigne($l, array $taux = []): ?array
+{
+    if (!is_array($l) || !isset($l['product_id'])) { return null; }
+    $ca = round(rptCaHtLigne($l, $taux), 2); $cout = round((float) ($l['total_cost'] ?? 0), 2);
+    $statut = strtoupper(trim((string) ($l['margin_status'] ?? '')));
+    $inconnu = !empty($l['cost_unknown']) || $statut === 'COST_INCOMPLETE' || $cout <= 0;
+    $nom = trim((string) ($l['product_name'] ?? '')) ?: 'Produit ' . (int) $l['product_id'];
+    $portion = trim((string) ($l['product_portion_label'] ?? ''));
+    return ['id' => (int) $l['product_id'], 'secteur' => trim((string) ($l['sector_name'] ?? '')) ?: RVF_SANS_SECTEUR,
+        'groupe' => trim((string) ($l['group_name'] ?? '')) ?: 'Sans groupe', 'cat' => trim((string) ($l['category_name'] ?? '')) ?: 'Sans catégorie',
+        'nom' => $portion !== '' ? $nom . ' · ' . $portion : $nom, 'qte' => round((float) ($l['sold_qty'] ?? 0), 3), 'ca' => $ca,
+        'cout' => $inconnu ? null : $cout, 'marge' => $inconnu ? null : round($ca - $cout, 2), 'pct' => $inconnu || $ca <= 0 ? null : round(($ca - $cout) / $ca * 100, 1)];
+}
+
+/** Les lignes d'une réponse product-category-groups (rptMargeLigne) ; null si ce n'est pas une liste de ventes. */
+function rptMargeLignes($d, array $taux = []): ?array
 {
     if (!is_array($d)) { return null; }
     $L = array_is_list($d) ? $d : (is_array($d['data'] ?? null) && array_is_list($d['data']) ? $d['data'] : null);
     if ($L === null) { return null; }
+    return array_values(array_filter(array_map(static fn ($l) => rptMargeLigne($l, $taux), $L)));
+}
+
+/**
+ * Une réponse product-category-groups → ['resume' => total, 'groupes' => [[nom, tot, categories => [[nom, tot, produits]]]]],
+ * groupes, catégories et produits du plus gros CA au plus petit ; null si ce n'est pas une liste de ventes.
+ * $taux : le taux de TVA de chaque produit au catalogue (rptTauxTva), pour le CA HT (rptCaHtLigne).
+ */
+function rptMargeDe($d, array $taux = [], ?array $choix = null): ?array
+{
+    $L = rptMargeLignes($d, $taux);
+    if ($L === null) { return null; }
     $G = [];
-    foreach ($L as $l) {
-        if (!is_array($l) || !isset($l['product_id'])) { continue; }
-        $ca = round(rptCaHtLigne($l, $taux), 2); $cout = round((float) ($l['total_cost'] ?? 0), 2);
-        $statut = strtoupper(trim((string) ($l['margin_status'] ?? '')));
-        $inconnu = !empty($l['cost_unknown']) || $statut === 'COST_INCOMPLETE' || $cout <= 0;
-        $nom = trim((string) ($l['product_name'] ?? '')) ?: 'Produit ' . (int) $l['product_id'];
-        $portion = trim((string) ($l['product_portion_label'] ?? ''));
-        $g = trim((string) ($l['group_name'] ?? '')) ?: 'Sans groupe'; $c = trim((string) ($l['category_name'] ?? '')) ?: 'Sans catégorie';
-        $G[$g][$c][] = ['nom' => $portion !== '' ? $nom . ' · ' . $portion : $nom, 'qte' => round((float) ($l['sold_qty'] ?? 0), 3), 'ca' => $ca,
-            'cout' => $inconnu ? null : $cout, 'marge' => $inconnu ? null : round($ca - $cout, 2), 'pct' => $inconnu || $ca <= 0 ? null : round(($ca - $cout) / $ca * 100, 1)];
+    foreach ($L as $p) {
+        if ($choix !== null && !rvfGarde($p, $choix)) { continue; }   // les choix de l'écran (18/12/2026, rapport_ventes_fichiers.php)
+        $G[$p['groupe']][$p['cat']][] = $p;
     }
     $parCa = static fn (array $a, array $b): int => $b['tot']['ca'] <=> $a['tot']['ca'] ?: strcmp($a['nom'], $b['nom']);
     $groupes = []; $tous = [];
@@ -1038,11 +1073,33 @@ function rptMargeDe($d, array $taux = []): ?array
     return ['resume' => rptMargeTotal($tous), 'groupes' => $groupes];
 }
 
-/** Les ventes par produit d'une période, lues dans TF Buddy : [ventes | null, réponse]. */
-function rptMargeLue(int $shop, string $du, string $au): array
+/** Les ventes par produit d'une période, lues dans TF Buddy : [ventes | null, réponse] ; $choix : rvfChoix (null : tout). */
+function rptMargeLue(int $shop, string $du, string $au, ?array $choix = null): array
 {
     [$d, $r] = achLire('/shops/' . $shop . '/statistics/sales/product-category-groups?' . http_build_query(['date_from' => $du, 'date_to' => $au]), RPT_DELAI_MARGE);
-    return [$d === null ? null : rptMargeDe($d, rptTauxTva($shop)), $r];
+    return [$d === null ? null : rptMargeDe($d, rptTauxTva($shop), $choix), $r];
+}
+
+/** Les produits de rptMargeDe, à plat : [{id, secteur, groupe, cat, nom, qte, ca, cout}] (l'écran en fait ses choix). */
+function rptMargeProduits(array $V): array
+{
+    $P = [];
+    foreach ($V['groupes'] as $g) {
+        foreach ($g['categories'] as $c) {
+            foreach ($c['produits'] as $p) {
+                $P[] = ['id' => $p['id'], 'secteur' => $p['secteur'], 'groupe' => $p['groupe'], 'cat' => $p['cat'], 'nom' => $p['nom'], 'qte' => $p['qte'], 'ca' => $p['ca'], 'cout' => $p['cout']];
+            }
+        }
+    }
+    return $P;
+}
+
+/** n° → nom des produits de rptMargeDe (pour dire les choix). */
+function rptMargeNoms(array $V): array
+{
+    $N = [];
+    foreach (rptMargeProduits($V) as $p) { $N[$p['id']] ??= $p['nom']; }
+    return $N;
 }
 
 /** GET /dashboard/rapports/marge?du=&au= : le résumé et les catégories (les produits sont dans le PDF). */
@@ -1055,16 +1112,19 @@ function ep_rapports_marge(int $shop): array
         if ((int) ($r['code'] ?? 0) >= 200 && (int) ($r['code'] ?? 0) < 300) { http_response_code(502); return ['ok' => false, 'error' => 'TF Buddy rend les ventes sous une forme inattendue.']; }
         return rptRefus($r, 'les ventes de la période');
     }
+    // `produits` et `joursMax` (18/12/2026) : l'écran filtre et recompte lui-même (secteurs, catégories, produits), sans
+    // relire TF Buddy ; `resume` et `groupes` (tout) restent pour un onglet pas rechargé.
     return ['ok' => true, 'du' => $du, 'au' => $au, 'resume' => $V['resume'],
         'groupes' => array_map(static fn ($g) => ['nom' => $g['nom'], 'tot' => $g['tot'],
-            'categories' => array_map(static fn ($c) => ['nom' => $c['nom'], 'tot' => $c['tot']], $g['categories'])], $V['groupes'])];
+            'categories' => array_map(static fn ($c) => ['nom' => $c['nom'], 'tot' => $c['tot']], $g['categories'])], $V['groupes']),
+        'produits' => rptMargeProduits($V), 'joursMax' => RVF_JOURS_MAX, 'sansSecteur' => RVF_SANS_SECTEUR];
 }
 
 /** « du 01/12/2026 au 05/12/2026 », ou « le 05/12/2026 ». */
 function rptMargePeriode(string $du, string $au): string { return $du === $au ? 'le ' . dmDate($du) : 'du ' . dmDate($du) . ' au ' . dmDate($au); }
 
 /** Le PDF « Ventes et marge » au gabarit des documents : le résumé, puis par groupe, catégorie et produit. */
-function rptDocMarge(array $V, array $m, string $du, string $au): string
+function rptDocMarge(array $V, array $m, string $du, string $au, ?string $choix = null): string
 {
     $R = $V['resume'];
     $eur = static fn (?float $v): string => $v === null ? '—' : dmEur($v);
@@ -1093,7 +1153,7 @@ function rptDocMarge(array $V, array $m, string $du, string $au): string
         $corps .= dmTitre(count($g['categories']) > 1 ? $g['nom'] : $g['nom'] . ' · ' . $g['categories'][0]['nom']) . dmTable($cols, $L);
     }
     $lu = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('d/m/Y à H:i');
-    $corps = $tuiles . ($corps !== '' ? $corps : dmNote('Aucune vente sur la période.'))
+    $corps = ($choix !== null ? dmNote($choix) : '') . $tuiles . ($corps !== '' ? $corps : dmNote($choix !== null ? 'Aucune vente sur la période pour ces choix.' : 'Aucune vente sur la période.'))
         . dmNote('Coût, marge et marge % sur les seuls produits au coût connu ; un produit au coût inconnu compte dans le CA, pas dans la marge. CA hors TVA : le TTC encaissé ÷ (1 + la TVA du produit). Ventes de TF Buddy lues le ' . $lu . '.');
     return dmDoc(['type' => 'Ventes et marge', 'refs' => dmCourt($m) . ' · ' . rptMargePeriode($du, $au), 'corps' => $corps,
         'pied' => dmPied($m, 'Ventes et marge · ' . rptMargePeriode($du, $au), 'fr'), 'titre' => 'Ventes et marge ' . dmCourt($m) . ' ' . $du . ' ' . $au]);

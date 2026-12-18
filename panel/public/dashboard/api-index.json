@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-18T08:21:27Z",
+ "genere": "2026-12-18T08:28:39Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1141,7 +1141,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:852",
+     "source": "panel/src/rapports_tfb.php:856",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     },
     {
@@ -5109,7 +5109,7 @@
     "GET"
    ],
    "fichiers": [
-    "rapports.js:103"
+    "rapports.js:109"
    ],
    "magasin": true,
    "routes": [
@@ -5119,7 +5119,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:852",
+     "source": "panel/src/rapports_tfb.php:856",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     }
    ]
@@ -5131,7 +5131,7 @@
    ],
    "fichiers": [
     "dashboard.js:13428",
-    "rapports.js:88"
+    "rapports.js:94"
    ],
    "magasin": true,
    "routes": [
@@ -5141,34 +5141,13 @@
      ],
      "chemin": "/dashboard/rapports/…",
      "handler": "rptRoute",
-     "source": "panel/src/rapports_tfb.php:1118",
+     "source": "panel/src/rapports_tfb.php:1178",
      "resume": ""
     }
    ]
   },
   {
    "chemin": "/dashboard/rapports/jour",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "rapports.js:83"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/rapports/…",
-     "handler": "rptRoute",
-     "source": "panel/src/rapports_tfb.php:1118",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/rapports/marge",
    "methodes": [
     "GET"
    ],
@@ -5183,7 +5162,28 @@
      ],
      "chemin": "/dashboard/rapports/…",
      "handler": "rptRoute",
-     "source": "panel/src/rapports_tfb.php:1118",
+     "source": "panel/src/rapports_tfb.php:1178",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/marge",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "rapports.js:95"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1178",
      "resume": ""
     }
    ]
@@ -5194,7 +5194,7 @@
     "GET"
    ],
    "fichiers": [
-    "rapports.js:84"
+    "rapports.js:90"
    ],
    "magasin": true,
    "routes": [
@@ -5204,7 +5204,7 @@
      ],
      "chemin": "/dashboard/rapports/…",
      "handler": "rptRoute",
-     "source": "panel/src/rapports_tfb.php:1118",
+     "source": "panel/src/rapports_tfb.php:1178",
      "resume": ""
     }
    ]
@@ -5215,7 +5215,7 @@
     "GET"
    ],
    "fichiers": [
-    "rapports.js:85"
+    "rapports.js:91"
    ],
    "magasin": true,
    "routes": [
@@ -5225,7 +5225,7 @@
      ],
      "chemin": "/dashboard/rapports/…",
      "handler": "rptRoute",
-     "source": "panel/src/rapports_tfb.php:1118",
+     "source": "panel/src/rapports_tfb.php:1178",
      "resume": ""
     }
    ]
@@ -5236,8 +5236,8 @@
     "GET"
    ],
    "fichiers": [
-    "rapports.js:395",
-    "rapports.js:86"
+    "rapports.js:499",
+    "rapports.js:92"
    ],
    "magasin": true,
    "routes": [
@@ -5247,7 +5247,7 @@
      ],
      "chemin": "/dashboard/rapports/…",
      "handler": "rptRoute",
-     "source": "panel/src/rapports_tfb.php:1118",
+     "source": "panel/src/rapports_tfb.php:1178",
      "resume": ""
     }
    ]
@@ -5258,7 +5258,7 @@
     "GET"
    ],
    "fichiers": [
-    "rapports.js:87"
+    "rapports.js:93"
    ],
    "magasin": true,
    "routes": [
@@ -5268,7 +5268,7 @@
      ],
      "chemin": "/dashboard/rapports/…",
      "handler": "rptRoute",
-     "source": "panel/src/rapports_tfb.php:1118",
+     "source": "panel/src/rapports_tfb.php:1178",
      "resume": ""
     }
    ]
