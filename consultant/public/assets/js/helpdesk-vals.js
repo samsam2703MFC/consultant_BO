@@ -385,7 +385,9 @@ function valsNouvelle(app, D){
   const magNom = court((mags.find(m => m.id === N.shop) || {}).nom || '');
   const manque = !N.shop ? 'Choisissez le magasin.' : (N.pour === 'consultant' && !N.qui ? 'Choisissez le consultant.' : (!N.domaine ? 'Choisissez le sujet.' : (!String(N.titre).trim() || !String(N.description).trim() ? 'Le titre et la tâche sont requis.' : '')));
   return {
-    pour: [['consultant', 'Un consultant'], ['franchise', 'Le franchisé']].map(([k, nom]) => ({ nom, on: N.pour === k, choisir: () => maj({ pour: k }) })),
+    // Un consultant n'a pas de plan d'action : la case s'éteint, la date limite reprend ses délais.
+    pour: [['consultant', 'Un consultant'], ['franchise', 'Le franchisé']].map(([k, nom]) => ({ nom, on: N.pour === k,
+      choisir: () => maj(k === 'consultant' && N.plan ? { pour: k, plan: false, jours: 5 } : { pour: k }) })),
     consultant: N.pour === 'consultant',
     magasins: [{ id: '', nom: '— choisir —' }].concat(mags.map(m => ({ id: m.id, nom: court(m.nom) }))).map(o => Object.assign(o, { on: o.id === N.shop })),
     poserMag: e => maj({ shop: e.target.value }),
@@ -405,11 +407,16 @@ function valsNouvelle(app, D){
       Promise.all(L.filter(f => !refus.includes(f.name)).map(f => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(f); })))
         .then(urls => { maj({ photos: app.state.hdNouvelle.photos.concat(urls.filter(Boolean)) }); if (refus.length) { app.setState({ hdNouvelleMsg: { ok: false, msg: 'Non retenues (JPEG, PNG ou WebP, 6 Mo au plus) : ' + refus.join(', ') } }); } });
     } : null,
-    delais: (D.delais || [2, 5, 10, 30, 90]).map(j => ({ nom: j + ' j', on: N.jours === j, choisir: () => maj({ jours: j }) })),
-    delaiNote: 'à faire avant le ' + dm(ech),
+    // « Dans le plan d'action » (18/12/2026, Sam) : pour le franchisé ; cochée, l'échéance 7 à 90 jours sert la tâche et l'action du plan.
+    plan: !!N.plan, planOff: N.pour !== 'franchise',
+    poserPlan: e => maj(e.target.checked ? { plan: true, jours: 14 } : { plan: false, jours: 5 }),
+    delaiLib: N.plan ? 'Échéance' : 'Date limite',
+    delais: (N.plan ? ((Q && Q.delaisPlan) || [7, 14, 30, 60, 90]) : (D.delais || [2, 5, 10, 30, 90])).map(j => ({ nom: j + ' j', on: N.jours === j, choisir: () => maj({ jours: j }) })),
+    delaiNote: 'à faire avant le ' + dm(ech) + (N.plan ? ' · une action du plan' + (magNom ? ' de ' + magNom : '') + ', pour le franchisé' : ''),
     note: N.pour === 'consultant'
       ? (quiNom || 'Le consultant') + ' la voit ici, à son nom, et reçoit un SMS. Le magasin ne la voit pas.'
-      : 'Le franchisé' + (magNom ? ' de ' + magNom : '') + ' la voit dans son dashboard (Se former et aide › Assistance › Mes demandes, « du bureau »), y répond, et reçoit un SMS.',
+      : 'Le franchisé' + (magNom ? ' de ' + magNom : '') + ' la voit dans son dashboard (Se former et aide › Assistance › Mes demandes, « du bureau »), y répond, et reçoit un SMS.'
+        + (N.plan ? ' Elle est aussi une action de son Plan d’action, une seule fois dans le fil.' : ''),
     enCours: !!E.enCours, msg: E.msg || null, msgOk: !!E.ok,
     annuler: () => app.setState({ hdNouvelle: null, hdNouvelleMsg: null }),
     creer: E.enCours ? null : () => {
@@ -418,7 +425,7 @@ function valsNouvelle(app, D){
       if (manque2) { app.setState({ hdNouvelleMsg: { ok: false, msg: manque2 } }); return; }
       app.setState({ hdNouvelleMsg: { enCours: true } });
       write(app.source || 'api', 'POST', '/helpdesk/taches', { pour: M.pour, shop: M.shop, qui: M.pour === 'consultant' ? Number(M.qui) : null, domaine: M.domaine,
-        titre: M.titre, description: M.description, photos: M.photos, jours: M.jours }).then(r => {
+        titre: M.titre, description: M.description, photos: M.photos, jours: M.jours, plan: !!M.plan && M.pour === 'franchise' }).then(r => {
         if (!r || r.ok === false || r.error) {
           // Sans réponse : la tâche a pu partir ; la liste est relue, rien n'est renvoyé.
           app.setState({ hdNouvelleMsg: { ok: false, msg: (r && r.error) || 'refusé' } });
@@ -473,7 +480,7 @@ export function valsHelpdesk(app, c){
   if (vue === 'annuel') { v.an = valsAnnuel(app); return; }
   if (!D) { return; }
   v.sms = valsSms(app, D);
-  v.nouvelle = () => app.setState({ hdNouvelle: { pour: 'consultant', shop: S.hdMag || '', qui: '', domaine: '', titre: '', description: '', photos: [], jours: 5 }, hdNouvelleMsg: null });
+  v.nouvelle = () => app.setState({ hdNouvelle: { pour: 'consultant', shop: S.hdMag || '', qui: '', domaine: '', titre: '', description: '', photos: [], jours: 5, plan: false }, hdNouvelleMsg: null });
   v.nouvelleOn = !!S.hdNouvelle;
   v.form = valsNouvelle(app, D);
   const tous = D.demandes || [];

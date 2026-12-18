@@ -77,6 +77,7 @@ require __DIR__ . '/../src/visites_questions.php';
 require __DIR__ . '/../src/visites_cadre.php';
 require __DIR__ . '/../src/suivi.php';
 require __DIR__ . '/../src/plan_fil.php';
+require __DIR__ . '/../src/visio_reunion.php';
 Db::exec('CREATE TABLE ceo_app_setting (k TEXT PRIMARY KEY, value TEXT)');
 // Le client mystère (scoring.php, pas chargé ici) : la table telle que suMspFranchise la lit.
 Db::exec('CREATE TABLE con_scoring_msp (id INTEGER PRIMARY KEY AUTOINCREMENT, shop_id TEXT, le TEXT, passage_le TEXT, montrer INTEGER DEFAULT 1, obtenu REAL, maximum REAL, rubriques TEXT, fichier TEXT, suites TEXT)');
@@ -131,6 +132,8 @@ $aInterne = action('s1', $v1, 'Gardé au siège', 'interne', $heure(-1));
 $aVieux = action('s1', null, 'Fait il y a longtemps', 'valide', date('Y-m-d H:i:s', strtotime('-2 years')));
 $aVoisin = action('s2', $vVoisin, 'Action du voisin', 'ouvert', $heure(-1));
 $aMsp = action('s1', null, 'Suite du client mystère', 'ouvert', $heure(-6), ['ref' => 'msp:3']);
+$aBureau = action('s1', null, 'Repeindre la vitrine', 'ouvert', $heure(-6), ['ref' => 'hdk-812']);
+Db::exec('UPDATE con_visite_action SET client_id = ? WHERE id = ?', ['hdk-tache-812', $aBureau]);
 
 Db::exec('INSERT INTO con_scoring_msp (shop_id, le, passage_le, montrer, obtenu, maximum, rubriques, fichier) VALUES (?,?,?,?,?,?,?,?)', ['s1', $heure(-20), $jour(-20), 1, 80, 100, '{"accueil": 16}', 'uploads/msp/a.pdf']);
 Db::exec('INSERT INTO con_scoring_msp (shop_id, le, passage_le, montrer, obtenu, maximum, rubriques, fichier) VALUES (?,?,?,?,?,?,?,?)', ['s1', $heure(-15), $jour(-15), 0, 40, 100, '{}', 'uploads/msp/cache.pdf']);
@@ -156,6 +159,8 @@ verifie('le commentaire d\'un pas n\'est jamais rendu', !str_contains($json, 'CO
 verifie('la date de la photo de correction', substr((string) $par[$aAttente]['photoLe'], 0, 10) === $jour(-2), (string) $par[$aAttente]['photoLe']);
 verifie('la visite d\'où vient l\'action, en visio ; une suite du client mystère est dite msp', ($par[$aOuvert]['visite']['id'] ?? null) === $v1 && $par[$aOuvert]['visite']['mode'] === 'visio'
     && $par[$aOuvert]['source'] === 'visite' && $par[$aMsp]['source'] === 'msp' && $par[$aMsp]['visite'] === null);
+verifie('une tâche du bureau mise au plan : « bureau », avec le numéro de sa demande ; les autres sans', $par[$aBureau]['source'] === 'bureau' && $par[$aBureau]['tache'] === 812
+    && $par[$aOuvert]['tache'] === null && $par[$aMsp]['tache'] === null);
 
 $vids = array_column($f['visites'], 'id');
 verifie('les rapports envoyés du magasin, pas un brouillon ni un voisin', $vids === [$v1], json_encode($vids));
@@ -231,6 +236,67 @@ $r = $route('POST', '/dashboard/plan-action/photo-visio', [], ['shop' => 's1', '
 verifie('une photo pour la visio d\'un autre magasin : 404', http_response_code() === 404 && ($r['error'] ?? '') === 'visite inconnue');
 $r = $route('POST', '/dashboard/plan-action/photo-visio', [], ['shop' => 's1', 'visite' => $v1, 'ref' => 'x', 'data' => 'data:image/jpeg;base64,AAAA']);
 verifie('une visio déjà faite n\'attend plus de photo : 409', http_response_code() === 409);
+
+echo "La visite active (la vignette du dashboard)\n";
+$auj = date('Y-m-d');
+$a = static fn (string $h): int => (int) strtotime($auj . ' ' . $h);
+Db::exec('DELETE FROM con_visite WHERE prevu_le = ?', [$auj]);
+Db::exec('INSERT INTO con_visite (shop_id, type_code, prevu_le, debut_h, duree_min, consultant_nom, statut, mode, visio_lien, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    ['s1', 'reguliere', $auj, '15:30', 60, 'Marie Conseil', 'confirmee', 'visio', 'https://meet.test/abc', $auj . ' 08:00:00', $auj . ' 08:00:00']);
+$vAuj = (int) Db::pdo()->lastInsertId();
+$va = pafVisiteActive('s1', $a('09:00'));
+verifie('une visio annoncée d\'aujourd\'hui se montre dès le matin, pas encore en cours', ($va['id'] ?? null) === $vAuj && $va['enCours'] === false && $va['mode'] === 'visio' && $va['h'] === '15:30' && $va['fin'] === '16:30', json_encode($va));
+verifie('… son lien de visio, son consultant, son type', $va['lien'] === 'https://meet.test/abc' && $va['consultant'] === 'Marie Conseil' && $va['type'] !== '');
+verifie('… à faire reprendre : les actions ouvertes du magasin', $va['aReprendre'] === (int) Db::row('SELECT COUNT(*) n FROM con_visite_action WHERE shop_id = ? AND statut IN (\'ouvert\', \'reprendre\', \'escalade\')', ['s1'])['n']);
+verifie('… pas de page des sujets tant que personne n\'est invité', $va['page'] === false && $va['sujets'] === 0, json_encode([$va['page'], $va['sujets']]));
+verifie('en cours 15 minutes avant le début', pafVisiteActive('s1', $a('15:16'))['enCours'] === true && pafVisiteActive('s1', $a('15:14'))['enCours'] === false);
+verifie('… encore 30 minutes après la fin, puis plus de vignette', pafVisiteActive('s1', $a('16:59'))['enCours'] === true && pafVisiteActive('s1', $a('17:01')) === null);
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['en_cours', $vAuj]);
+verifie('ouverte par le consultant : en cours même au-delà', (pafVisiteActive('s1', $a('17:30'))['enCours'] ?? false) === true);
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['terminee', $vAuj]);
+verifie('terminée : plus de vignette', pafVisiteActive('s1', $a('15:40')) === null);
+Db::exec('UPDATE con_visite SET statut = ?, annoncee = 0 WHERE id = ?', ['confirmee', $vAuj]);
+verifie('une visite non annoncée : rien le matin', pafVisiteActive('s1', $a('09:00')) === null);
+verifie('… seulement une fois commencée', (pafVisiteActive('s1', $a('15:35'))['enCours'] ?? false) === true);
+Db::exec('UPDATE con_visite SET annoncee = NULL WHERE id = ?', [$vAuj]);
+viSettingSet('suiviRegles', ['voit' => ['scoring' => false, 'prochaine' => false]]);
+verifie('le réseau cache la prochaine visite : rien avant, la vignette pendant', pafVisiteActive('s1', $a('09:00')) === null && (pafVisiteActive('s1', $a('15:35'))['enCours'] ?? false) === true);
+viSettingSet('suiviRegles', ['voit' => ['scoring' => false, 'points' => false]]);
+verifie('le réseau cache les points : rien à reprendre', (pafVisiteActive('s1', $a('09:00'))['aReprendre'] ?? -1) === 0);
+viSettingSet('suiviRegles', ['voit' => ['scoring' => false]]);
+verifie('pas pour un autre magasin', pafVisiteActive('s2', $a('15:35')) === null);
+
+vioTables();
+Db::exec('INSERT INTO con_visio_participant (visite_id, email, nom, role, jeton, cree_le) VALUES (?,?,?,?,?,?)', [$vAuj, 'conseil@test.be', 'Marie Conseil', 'consultant', str_repeat('c', 32), $auj . ' 08:00:00']);
+Db::exec('INSERT INTO con_visio_participant (visite_id, email, nom, role, jeton, cree_le) VALUES (?,?,?,?,?,?)', [$vAuj, 'franchise@test.be', 'Franchisé Test', 'franchise', str_repeat('f', 32), $auj . ' 08:00:00']);
+Db::exec('INSERT INTO con_visio_sujet (visite_id, case_id, titre, coche, cree_le) VALUES (?,?,?,?,?)', [$vAuj, 901, 'Sujet coché', 1, $auj . ' 08:00:00']);
+Db::exec('INSERT INTO con_visio_sujet (visite_id, case_id, titre, coche, cree_le) VALUES (?,?,?,?,?)', [$vAuj, 902, 'Sujet décoché', 0, $auj . ' 08:00:00']);
+$va = pafVisiteActive('s1', $a('09:00'));
+verifie('la page des sujets existe, les sujets cochés seuls comptent', $va['page'] === true && $va['sujets'] === 1, json_encode([$va['page'], $va['sujets']]));
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['en_cours', $vAuj]); // à toute heure du banc
+$r = $route('GET', '/dashboard/plan-action/visite-active', ['shop' => 's1']);
+Db::exec('UPDATE con_visite SET statut = ? WHERE id = ?', ['confirmee', $vAuj]);
+$json = json_encode($r);
+verifie('la lecture de la route ne rend aucun jeton (R31)', ($r['visite']['id'] ?? null) === $vAuj && !str_contains($json, str_repeat('f', 32)) && !str_contains($json, str_repeat('c', 32)) && !str_contains($json, 'reunion'));
+$r = $route('GET', '/dashboard/plan-action/visite-active', ['shop' => 'zz']);
+verifie('un magasin inconnu : 404', http_response_code() === 404);
+
+$r = $route('POST', '/dashboard/plan-action/sujets', [], ['shop' => 's1', 'visite' => $vAuj]);
+verifie('« Les sujets » : le lien du franchisé, jamais celui du consultant', ($r['ok'] ?? false) === true && $r['url'] === 'https://cockpit.test/reunion/?j=' . str_repeat('f', 32), json_encode($r));
+$r = $route('POST', '/dashboard/plan-action/sujets', [], ['shop' => 's2', 'visite' => $vAuj]);
+verifie('la visio d\'un autre magasin : 404', http_response_code() === 404 && ($r['ok'] ?? true) === false);
+Db::exec('UPDATE con_visite SET prevu_le = ? WHERE id = ?', [$jour(1), $vAuj]);
+$r = $route('POST', '/dashboard/plan-action/sujets', [], ['shop' => 's1', 'visite' => $vAuj]);
+verifie('pas aujourd\'hui : 404', http_response_code() === 404);
+Db::exec('UPDATE con_visite SET prevu_le = ? WHERE id = ?', [$auj, $vAuj]);
+Db::exec('UPDATE con_visio_participant SET retire_le = ? WHERE role = ?', [$auj . ' 09:00:00', 'franchise']);
+$r = $route('POST', '/dashboard/plan-action/sujets', [], ['shop' => 's1', 'visite' => $vAuj]);
+verifie('le franchisé retiré : la page n\'est pas prête', http_response_code() === 404 && str_contains((string) ($r['error'] ?? ''), 'pas encore prête'));
+Db::exec('UPDATE con_visite SET mode = ? WHERE id = ?', ['sur_place', $vAuj]);
+$va = pafVisiteActive('s1', $a('09:00'));
+verifie('sur place : ni lien, ni sujets, ni photos', $va['mode'] === 'sur_place' && $va['lien'] === null && $va['sujets'] === null && $va['photos'] === null);
+$r = $route('POST', '/dashboard/plan-action/sujets', [], ['shop' => 's1', 'visite' => $vAuj]);
+verifie('… et pas de lien des sujets', http_response_code() === 404);
 
 $sortie = (string) ob_get_clean();
 echo $sortie;

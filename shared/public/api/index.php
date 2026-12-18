@@ -77,6 +77,7 @@ require __DIR__ . '/../../../consultant/src/acces_usage.php';              // Fr
 require __DIR__ . '/../../../consultant/src/frais_fixes.php';              // Vérification › Frais fixes : structure, correction, hors structure (05/12/2026)
 require __DIR__ . '/../../../consultant/src/masters.php';                  // Franchisés Master : zones, cheptels, redevances, actions fantômes, /masterzone/ (03/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
+require __DIR__ . '/../../../consultant/src/rapport_relecture.php';         // La relecture du rapport : commentaires, revue du contrôle qualité, « Corriger via IA » (18/12/2026)
 require __DIR__ . '/../../../consultant/src/visio_reunion.php';             // La visio : lien par participant, sujets du helpdesk, compte rendu, preuve de fin (18/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk_courriels.php';        // La boîte helpdesk@ lue en IMAP : preuves de fin des actions (18/12/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
@@ -1534,6 +1535,11 @@ function route(string $method, string $path): mixed
     if ($method === 'PUT' && preg_match('#^/suivi/preparation/([\w-]{1,40})$#', $path, $m)) { return wr_suivi_preparation($m[1]); }
     if ($method === 'PUT' && preg_match('#^/suivi/rapport/([\w-]{1,40})$#', $path, $m)) { return wr_suivi_rapport($m[1]); }
     if ($method === 'POST' && preg_match('#^/suivi/rapport/([\w-]{1,40})/envoyer$#', $path, $m)) { return wr_suivi_rapport_envoyer($m[1]); }
+    // La relecture du rapport (18/12/2026, consultant/src/rapport_relecture.php) : les commentaires de la checklist et la note de
+    // chaque produit contrôlé, validés avant l'envoi (409 après) ; « Corriger via IA » propose, n'écrit rien.
+    if ($method === 'POST' && preg_match('#^/suivi/rapport/([\w-]{1,40})/commentaires$#', $path, $m)) { return wr_suivi_rapport_commentaires($m[1]); }
+    if ($method === 'POST' && preg_match('#^/suivi/rapport/([\w-]{1,40})/qualite$#', $path, $m)) { return wr_suivi_rapport_qualite($m[1]); }
+    if ($method === 'POST' && preg_match('#^/suivi/rapport/([\w-]{1,40})/corriger$#', $path, $m)) { return wr_suivi_rapport_corriger($m[1]); }
     if ($method === 'POST' && $path === '/suivi/msp') { return wr_suivi_msp(); }
     if ($method === 'PUT' && $path === '/suivi/regles') { return wr_suivi_regles(); }
     if ($method === 'POST' && $path === '/suivi/modeles/apercu') { return wr_suivi_modeles_apercu(); }

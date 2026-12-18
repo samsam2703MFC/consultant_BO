@@ -44,7 +44,8 @@ function nouvelle(N, x){
     <label>La tâche<textarea id="hd-nt-desc" class="pp-in" rows="4" ${x.I(N.poserDesc)}>${esc(N.description)}</textarea></label>
     <label>Photos <small>4 au plus</small><div class="hd-nt-ph">${N.photos.map(p => `<span><img src="${esc(p.url)}" alt=""><button class="hd-delai-x" ${x.A(p.retirer)} title="Retirer">✕</button></span>`).join('')}
       ${N.ajouterPhoto ? `<span class="mko-pied-btn hd-nt-aj">+ Ajouter une photo<input type="file" accept="image/jpeg,image/png,image/webp" multiple ${x.C(N.ajouterPhoto)}></span>` : ''}</div></label>
-    <div class="hd-delai">${seg('Date limite', N.delais)}<small>${esc(N.delaiNote)}</small></div>
+    <label class="hd-nt-plan${N.planOff ? ' off' : ''}"><input type="checkbox"${N.plan ? ' checked' : ''}${N.planOff ? ' disabled' : ''} ${x.C(N.poserPlan)}><span>Dans le plan d’action</span>${N.plan ? '' : `<small>${N.planOff ? 'pour une tâche du franchisé' : 'du magasin, avec une échéance'}</small>`}</label>
+    <div class="hd-delai">${seg(N.delaiLib || 'Date limite', N.delais)}<small>${esc(N.delaiNote)}</small></div>
     <div class="vr-mu hd-nt-note">${esc(N.note)}</div>
     ${N.msg ? `<div class="${N.msgOk ? 'hd-okmsg' : 'rc-ko'}">${N.msgOk ? '' : '✕ '}${esc(N.msg)}</div>` : ''}
     <div class="hd-act"><span class="vr-sp"></span><button class="rc-btn gris" ${x.A(N.annuler)}>Annuler</button><button class="rc-btn ok" ${x.A(N.creer)}${N.creer ? '' : ' disabled'} title="${esc(N.manque)}">${N.enCours ? 'Envoi…' : 'Créer la tâche'}</button></div></aside>`;

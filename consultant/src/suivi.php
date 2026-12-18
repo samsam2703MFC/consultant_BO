@@ -1030,28 +1030,75 @@ function suRapportContenu(array $v): array
         'diagnostic' => (string) ($v['diagnostic'] ?? ''), 'reco' => (string) ($v['reco'] ?? '')];
 }
 
-/** Les points de la checklist d'une visite : conformes, non conformes, écarts. */
-function suChecklistBilan(array $v): array
+/**
+ * Tous les points répondus de la checklist d'une visite, dans l'ordre de ses modules, dans une langue : le libellé, la
+ * réponse lue, le commentaire (celui corrigé au bureau s'il y en a un, `commentaires` du rapport : rapport_relecture.php),
+ * conforme ou écart (`nc`). Un point sans aucune réponse n'y est pas.
+ */
+function suChecklistPoints(array $v, string $l = 'fr'): array
 {
     $seuil = (int) viSeuils()['planoOrange'];
-    $pts = array_map('viPointLigne', Db::rows('SELECT * FROM con_visite_point WHERE visite_id = ?', [(int) $v['id']]));
     // Les questions de la visite (sa copie gelée, sinon son type, sinon la liste standard) : la réponse d'un choix se lit par son libellé.
-    $defs = [];
-    foreach (viChecklistVisite($v) as $m) { foreach ((array) ($m['points'] ?? []) as $pt) { if (isset($pt['ref'])) { $defs[$pt['ref']] = $pt; } } }
+    $defs = []; $ordre = []; $mods = []; $i = 0;
+    foreach (viChecklistVisite($v) as $m) {
+        $mid = (string) ($m['id'] ?? '');
+        $mods[$mid] = (string) ($l === 'nl' && !empty($m['nom_nl']) ? $m['nom_nl'] : ($m['nom'] ?? $mid));
+        foreach ((array) ($m['points'] ?? []) as $pt) { if (isset($pt['ref'])) { $defs[$pt['ref']] = $pt; $ordre[$pt['ref']] = $i++; } }
+    }
     // Les photos du jour ont leur question, quel que soit le type (src/visites_questions.php, viPhotosNormalise).
     if (function_exists('viPhotos')) { foreach (viPhotos()['points'] as $pt) { $defs[$pt['ref']] = $pt; } }
     // La charte de communication aussi : un support par question, Oui / Non avec sa photo.
     if (function_exists('viCharte')) { foreach (viCharte()['points'] as $pt) { $defs[$pt['ref']] = $pt; } }
+    $corr = function_exists('rrlCommentaires') ? rrlCommentaires($v) : [];
+    $out = [];
+    foreach (Db::rows('SELECT * FROM con_visite_point WHERE visite_id = ? ORDER BY id', [(int) $v['id']]) as $row) {
+        $p = viPointLigne($row);
+        $def = $defs[$p['ref']] ?? [];
+        $reponse = function_exists('viReponseTexte') ? viReponseTexte($def, $p['reponse'] ?? null, $l) : '';
+        $fait = $p['etat'] !== '' || $p['note'] !== null || $p['valeur'] !== null;
+        $com = array_key_exists((string) $p['ref'], $corr) ? $corr[(string) $p['ref']] : (string) ($p['commentaire'] ?? '');
+        if (!$fait && $reponse === '' && trim($com) === '') { continue; }
+        $nc = $p['etat'] !== 'na' && ($p['etat'] === 'ko' || ($p['note'] !== null && $p['note'] <= 2) || ($p['valeur'] !== null && $p['valeur'] < $seuil));
+        $out[] = ['ref' => $p['ref'], 'module' => $p['module'], 'moduleNom' => $mods[(string) $p['module']] ?? (string) $p['module'],
+            'libelle' => $def ? (viLibelle($def, $l) ?: (string) $p['libelle']) : (string) $p['libelle'], 'libelleFr' => (string) $p['libelle'],
+            'etat' => $p['etat'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'reponse' => $reponse,
+            'commentaire' => $com, 'commentaireTablette' => (string) ($p['commentaire'] ?? ''), 'corrige' => array_key_exists((string) $p['ref'], $corr),
+            'fait' => $fait, 'nc' => $nc, '_o' => $ordre[$p['ref']] ?? (1000 + count($out))];
+    }
+    usort($out, static fn ($a, $b) => $a['_o'] <=> $b['_o']);
+    return array_map(static function ($x) { unset($x['_o']); return $x; }, $out);
+}
+
+/** Les points de la checklist d'une visite : conformes, non conformes, écarts ; `points` : tous (suChecklistPoints). */
+function suChecklistBilan(array $v): array
+{
+    $pts = suChecklistPoints($v, 'fr');
     $ok = 0; $ko = 0; $na = 0; $ecarts = [];
     foreach ($pts as $p) {
-        $fait = $p['etat'] !== '' || $p['note'] !== null || $p['valeur'] !== null;
         if ($p['etat'] === 'na') { $na++; continue; }
-        $nc = $p['etat'] === 'ko' || ($p['note'] !== null && $p['note'] <= 2) || ($p['valeur'] !== null && $p['valeur'] < $seuil);
-        if ($nc) { $ko++; $ecarts[] = ['ref' => $p['ref'], 'module' => $p['module'], 'libelle' => $p['libelle'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'commentaire' => $p['commentaire'],
-            'reponse' => function_exists('viReponseTexte') ? viReponseTexte($defs[$p['ref']] ?? [], $p['reponse'] ?? null) : '']; }
-        elseif ($fait) { $ok++; }
+        if ($p['nc']) { $ko++; $ecarts[] = ['ref' => $p['ref'], 'module' => $p['module'], 'libelle' => $p['libelleFr'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'commentaire' => $p['commentaire'],
+            'reponse' => $p['reponse']]; }
+        elseif ($p['fait']) { $ok++; }
     }
-    return ['total' => $ok + $ko, 'ok' => $ok, 'ko' => $ko, 'na' => $na, 'ecarts' => $ecarts];
+    return ['total' => $ok + $ko, 'ok' => $ok, 'ko' => $ko, 'na' => $na, 'ecarts' => $ecarts, 'points' => $pts];
+}
+
+/**
+ * La checklist entière telle que le franchisé la lit (18/12/2026, Sam : « du côté franchisé ils doivent aussi pouvoir voir
+ * l'entière checklist et tâches et les réponses données ») : module par module, ses conformes sur son total, chaque point
+ * avec sa réponse et son commentaire. Les modules sans écart se replient à l'écran.
+ */
+function suChecklistFranchise(array $v, string $l): array
+{
+    $mods = [];
+    foreach (suChecklistPoints($v, $l) as $p) {
+        $k = (string) $p['module'];
+        $mods[$k] ??= ['nom' => $p['moduleNom'], 'ok' => 0, 'total' => 0, 'ecarts' => 0, 'points' => []];
+        if ($p['etat'] !== 'na' && ($p['fait'] || $p['nc'])) { $mods[$k]['total']++; if ($p['nc']) { $mods[$k]['ecarts']++; } else { $mods[$k]['ok']++; } }
+        $mods[$k]['points'][] = ['libelle' => $p['libelle'], 'etat' => $p['etat'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'reponse' => $p['reponse'],
+            'commentaire' => $p['commentaire'], 'ecart' => $p['nc']];
+    }
+    return array_values($mods);
 }
 
 function suRapportDelai(array $v): ?array
@@ -1586,7 +1633,7 @@ function suRapportHtml(array $v, string $l): string
     // L'audit des outils de gestion (17/11/2026) : chaque outil, son verdict, sa remarque, et le rappel encadré (seul sans audit).
     $h .= suOutilsHtml(suOutils($v), $l, $e);
     // Le contrôle qualité des produits de la visite (26/11/2026, consultant/src/autocontrole.php).
-    if (function_exists('suQualiteHtml')) { $h .= suQualiteHtml(suQualite($v), $l, $e); }
+    if (function_exists('suQualiteHtml')) { $h .= suQualiteHtml(suQualite($v), $l, $e, function_exists('rrlNotesQualite') ? rrlNotesQualite($v) : []); }
     $sec = static fn (string $t, string $corps): string => '<div style="margin:0 0 12px"><div style="font-weight:400;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a736a;margin:0 0 3px">' . htmlspecialchars($t, ENT_QUOTES, 'UTF-8') . '</div>' . $corps . '</div>';
     if ($c['positif'] !== '') { $h .= $sec(suL('positif', $l), '<div>' . nl2br($e($c['positif'])) . '</div>'); }
     $vu = [];
@@ -1836,7 +1883,7 @@ function ep_suivi_tableau(): array
         $lg = suLangue($sid, $roles);
         $franchises[] = ['id' => $sid, 'court' => $b['court'], 'feu' => $b['feu'], 'motifs' => array_slice($b['motifs'], 0, 3), 'due' => $b['due'], 'responsable' => $roles['responsableNom'],
             'responsableId' => $roles['responsable'], 'langue' => $lg, 'langueNom' => SU_LANGUES[$lg] ?? $lg,
-            'derniere' => $der ? ['id' => (int) $der['id'], 'le' => $der['prevu_le'], 'typeNom' => suTypeNom((string) (($der['type_code'] ?? '') ?: 'reguliere'), 'fr'), 'checklist' => suChecklistBilan($der)] : null,
+            'derniere' => $der ? ['id' => (int) $der['id'], 'le' => $der['prevu_le'], 'typeNom' => suTypeNom((string) (($der['type_code'] ?? '') ?: 'reguliere'), 'fr'), 'checklist' => array_diff_key(suChecklistBilan($der), ['points' => true])] : null,
             'rapport' => $derRap ? ['id' => (int) $derRap['id'], 'le' => $derRap['prevu_le'], 'statut' => $derRap['rapport_statut'], 'envoyeLe' => $derRap['rapport_envoye_le'], 'luLe' => $derRap['rapport_lu_le']] : null,
             'points' => ['n' => count($pp), 'p0' => count(array_filter($pp, static fn ($p) => $p['priorite'] === 'P0')), 'attente' => count(array_filter($pp, static fn ($p) => $p['statut'] === 'attente')),
                 'retard' => count(array_filter($pp, static fn ($p) => $p['retard'] > 0)), 'escalade' => count(array_filter($pp, static fn ($p) => $p['statut'] === 'escalade'))],
@@ -2133,7 +2180,7 @@ function suRapportFranchiseVue(array $v, string $l): array
             'couleur' => $nivC[(int) ($x['niveau'] ?? 3)] ?? '#B0792A', 'grav' => suL('rp_' . (int) ($x['niveau'] ?? 3), $l), 'n' => (int) ($x['niveau'] ?? 3)], array_values((array) ($p['reperes'] ?? [])))],
         array_values(array_filter(suRapportPhotos($v, $r), static fn ($p) => $p['inclus'])));
     return ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
-        'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']], 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportPhraseDefaut($v, null, $ck)),
+        'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']] + ($ancien ? [] : ['modules' => suChecklistFranchise($v, $l)]), 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportPhraseDefaut($v, null, $ck)),
         'positif' => $ancien ? '' : $c['positif'], 'reco' => $c['reco'], 'causes' => $ancien ? [] : array_map(static fn ($k) => suL('c_' . $k, $l), $c['causes']),
         'diagnostic' => $ancien ? '' : $c['diagnostic'], 'points' => array_map(static fn ($p) => ['titre' => $p['titre'], 'priorite' => $p['priorite'], 'echeance' => $p['echeance']], $plans),
         'photos' => $photos, 'evaluation' => $ancien ? null : suEvalVue($v, $l), 'outils' => $ancien ? null : suOutilsVue($v, $l), 'qualite' => $ancien || !function_exists('suQualiteVue') ? null : suQualiteVue($v, $l), 'envoyeLe' => $v['rapport_envoye_le'] ?? null, 'luLe' => $v['rapport_lu_le'] ?? null];

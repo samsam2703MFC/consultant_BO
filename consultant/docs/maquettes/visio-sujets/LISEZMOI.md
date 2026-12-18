@@ -119,3 +119,27 @@ consultants du cockpit qui ont une adresse lisible et ne sont pas déjà dans la
 (`ajoutCons`), `suivi-visio-tpl.js`, `suivi-vals.js` (les consultants passés à `visioVals`). Captures :
 `code-6-consultant-liste.png` (la liste), `code-7-consultant-ajoute.png` (Consultant C ajouté), par
 `node consultant/docs/maquettes/visio-sujets/capturer-etape2.cjs` (9 vérifications).
+
+## Le franchisé voit, le consultant remplit (maquette du 18/12/2026)
+
+Sam : « c'est le consultant qui remplit le helpdesk, donc le franchisé a seulement la vue » ; l'écran : la page du lien
+de la visio. Maquette seulement (`maquette-vue-franchise.cjs`).
+
+| Fichier | Ce qu'il montre |
+|---|---|
+| `code-1-lien.png` | avant : tout participant a le formulaire |
+| `vue-1-franchise.png` | après, le franchisé et son équipe : les sujets, sans formulaire |
+| `vue-2-consultant.png` | après, un consultant : le formulaire, comme aujourd'hui |
+| `planche-vue.png` | les trois côte à côte |
+
+Recommandé : `formulaire` vrai seulement pour un participant consultant (et le réglage du type à Oui) ; `POST` d'une
+demande refusé en 409 pour les autres ; la phrase « Une question de plus ? » du courriel au seul consultant. Le
+franchisé garde les photos à envoyer avant la visio.
+
+### Après réel (18/12/2026, « Coder les trois »)
+
+Codé comme recommandé (`vioFormulaireHelpdesk($v, $p)`) : le formulaire au seul consultant, la demande d'un autre
+participant refusée en 409 (« Les demandes de cette visio sont inscrites par votre consultant : la vôtre passe par
+votre dashboard (Assistance). », en néerlandais aussi), la phrase du courriel au seul consultant. Captures :
+`code-1-lien.png` (le consultant) et `code-1b-lien-franchise.png` (le franchisé), `node capturer-code.cjs`. Tests :
+`php consultant/bin/tests_visio_reunion.php`.

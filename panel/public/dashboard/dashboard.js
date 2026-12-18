@@ -41,7 +41,7 @@
   const S = { shop: q.get('shop') || '4', vue: EMBED ? 'production' : EMBED_PM ? 'promos' : (['ops', 'taches', 'jour', 'semaine', 'mois', 'trimestre', 'annee', 'reclamation', 'promos', 'offres', 'briefing', 'analyse', 'marketing', 'social', 'boite', 'mails', 'primes', 'concurrence', 'morts', 'produits', 'fidelite', 'catalogue', 'bon', 'qr', 'cartes', 'tresorerie', 'frais', 'assistant', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'production', 'matieres', 'cmdfour', 'stock', 'caisse', 'factures', 'rapports', 'boutique', 'assistance', 'redevances', 'reglages'].includes(q.get('vue')) ? (q.get('vue') === 'trimestre' ? 'annee' : q.get('vue')) : (q.get('vue') ? 'jour' : 'ops')),
     date: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : AUJ_BXL,
     heure: null, mode: 'moy', tOuvert: false, nOuvert: false, perOuvert: false, perCol: 'ca', cOuv: {}, cVue: (function () { try { const v = localStorage.getItem('db.cVue'); return ['treemap', 'promo', 'portion'].includes(v) ? v : 'liste'; } catch (e) { return 'liste'; } })(), jourH: null, pOuvert: false, stores: [], res: {}, st: {}, enCours: {}, err: {}, relances: {}, aux: {}, relus: {},
-    ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false,
+    ncOuvert: false, ncPhotos: {}, ncLigne: null, ncGrav: {}, valoOuvert: false, vaOuvert: false, vaLit: false, vaErr: null,
     livN: { sites: 0, bureaux: 0 },
     // Achats (03/12/2026) : les nombres du rail (commandes à réceptionner, minimums à corriger), l'onglet ouvert (?ao=) et
     // l'onglet des Réclamations (Produits, ou Hors produit : ?rc=hors).
@@ -11711,6 +11711,64 @@
     api: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>',
   };
   const RELIRE_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4.5v4.2h-4.2"/></svg>';
+  /* La visite active (18/12/2026, Sam : « si il y a une visite active mettre une vignette dans leur backoffice », puis « Coder
+   * les trois » ; maquette panel/docs/maquettes/visite-active) : la première vignette de la rangée de l'Opérationnel, le jour
+   * d'une visite ou d'une visio. Grise le matin (« Visio aujourd'hui · à 15 h 30 »), en accent pendant (« Visio en cours ·
+   * depuis 15 h 30 »). Au clic, une bulle : l'heure, le consultant, les sujets, les photos avant la visio ou les actions à
+   * reprendre, et « Rejoindre la visio », « Les sujets » (le lien personnel du franchisé, demandé par un POST : jamais dans
+   * une lecture), « Le plan d'action ». Lue avec la page, relue par « Relire » ; pas au téléphone. Serveur :
+   * consultant/src/plan_fil.php (pafVisiteActive, pafLienSujets). */
+  const VA_ICO = {
+    visio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3"/></svg>',
+    place: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>',
+  };
+  const vaH = h => String(h || '').replace(/^0(\d)/, '$1').replace(/:00$/, ' h').replace(':', ' h ');
+  function vaCle() { return 'va|' + S.shop; }
+  function vaVisite() {
+    if (EMBED || EMBED_PM || estMobile()) { return null; }
+    if (!S.aux[vaCle()] && !S.err[vaCle()]) { lireAux(vaCle(), '/dashboard/plan-action/visite-active?shop=' + encodeURIComponent(S.shop)); }
+    const d = S.aux[vaCle()];
+    return d && d.visite && d.visite.id ? d.visite : null;
+  }
+  function vaPanneau(V) {
+    if (!S.vaOuvert) { return ''; }
+    const visio = V.mode === 'visio';
+    const ligne = (k, s, v) => `<div class="db-vpop-l"><span class="k">${k}${s ? `<small>${s}</small>` : ''}</span><span class="v">${v}</span></div>`;
+    const lien = visio && /^https?:\/\//i.test(String(V.lien || '')) ? V.lien : null;
+    const L = [ligne('Aujourd’hui', visio ? esc(vaH(V.h)) + ' à ' + esc(vaH(V.fin)) : 'sur place',
+      V.enCours ? '<i class="va-pt"></i>en cours' : (visio ? 'à ' + esc(vaH(V.h)) : esc(vaH(V.h)) + ' à ' + esc(vaH(V.fin))))];
+    if (V.consultant) { L.push(ligne('Avec', 'consultant', esc(V.consultant))); }
+    if (visio && V.sujets != null) { L.push(ligne('Sujets', 'de la réunion', String(V.sujets))); }
+    if (visio && V.photos && V.photos.total) { L.push(ligne('Photos avant la visio', '', V.photos.recues + ' / ' + V.photos.total)); }
+    if (!visio) { L.push(ligne('Actions à reprendre', 'du plan d’action', String(V.aReprendre || 0))); }
+    const B = visio
+      ? (lien ? `<a class="p" href="${esc(lien)}" target="_blank" rel="noopener">Rejoindre la visio</a>` : '') + (V.page ? `<button type="button" data-vasujets="1"${S.vaLit ? ' disabled' : ''}>${S.vaLit ? 'Ouverture…' : 'Les sujets'}</button>` : '')
+      : '<button type="button" data-vaplan="1">Le plan d’action</button>';
+    return `<div class="db-vpop va-pop" role="dialog" aria-label="${visio ? 'Visio' : 'Visite'} du jour">
+      <div class="db-vpop-h"><span>${visio ? 'Visio' : 'Visite'} · ${esc(V.type || '')}</span><button type="button" class="db-vpop-x" data-vadrop="1" aria-label="Fermer">×</button></div>
+      <div class="db-vpop-calc">${L.join('')}</div>
+      ${B ? `<div class="va-act">${B}</div>` : ''}
+      ${visio && !lien ? '<p class="mu">Le lien de la visio vous arrive avec l’ordre du jour.</p>' : ''}
+      ${S.vaErr ? `<p class="va-err">${esc(S.vaErr)}</p>` : ''}</div>`;
+  }
+  function vaVignette() {
+    const V = vaVisite();
+    if (!V) { S.vaOuvert = false; return ''; }
+    const visio = V.mode === 'visio';
+    const k = V.enCours ? (visio ? 'Visio en cours' : 'Visite en cours') : (visio ? 'Visio aujourd’hui' : 'Visite aujourd’hui');
+    const v = V.enCours ? 'depuis ' + vaH(V.h) : (visio ? 'à ' : 'sur place à ') + vaH(V.h);
+    return `<span class="db-vwrap db-va">${vaPanneau(V)}<button type="button" class="db-av${V.enCours ? ' vif' : ''}${S.vaOuvert ? ' ouv' : ''}" data-vadrop="1" aria-expanded="${S.vaOuvert ? 'true' : 'false'}" title="${esc((V.type || '') + (V.consultant ? ' avec ' + V.consultant : ''))}"><span class="db-av__o">${visio ? VA_ICO.visio : VA_ICO.place}</span><span class="db-av__t"><span class="k">${k}</span><span class="v">${esc(v)}</span></span></button></span>`;
+  }
+  /** « Les sujets » : le lien personnel du franchisé, demandé au clic. L'onglet s'ouvre dans le clic (bloqueur de fenêtres). */
+  function vaSujets() {
+    const V = vaVisite(); if (!V || S.vaLit) { return; }
+    const w = window.open('', '_blank');
+    S.vaLit = true; S.vaErr = null; rendre();
+    ecrire('/dashboard/plan-action/sujets', { shop: S.shop, visite: V.id })
+      .then(r => { if (w) { w.opener = null; w.location.href = r.url; } else { window.location.href = r.url; } })
+      .catch(e => { if (w) { w.close(); } S.vaErr = e.message; })
+      .finally(() => { S.vaLit = false; rendre(); });
+  }
   function railBarre() {
     const v = valeurMagasin(), val = !v ? '…' : (!v.n ? '—' : fE(v.valeur));
     const L = S.aux[cleRVL()], e = rvEtat(), vif = e === 'afaire' || e === 'encours';
@@ -11737,7 +11795,7 @@
     // onglets gardent leur titre et leur date, et rien du tout quand ils ont déjà leur propre titre.
     if (S.vue !== 'ops') { return haut.trim() ? `<div class="db-nav db-nav--rail db-nav--seul${S.vue === 'boite' ? ' db-nav--boite' : ''}">${haut}</div>` : ''; }
     return `<div class="db-nav db-nav--rail">${haut.trim() ? haut + '<span style="flex:1"></span>' : ''}
-      <span class="db-avs">${fcAFaire() ? '' : av('data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Formateur"', ' db-av--fc', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + RAIL_ICO.formation + '"/></svg>', 'Dossier de formation', fcAFaire() ? fcAFaire() + ' à faire' : 'à jour')}${av('data-recharger="1" title="Relire les chiffres de la page"', Object.values(S.enCours).some(Boolean) ? ' lit' : '', RELIRE_ICO, 'Relire', Object.values(S.enCours).some(Boolean) ? 'lecture…' : (S.luA ? 'lu à ' + new Date(S.luA).toTimeString().slice(0, 5).replace(':', ' h ') : 'les chiffres'))}
+      <span class="db-avs">${vaVignette()}${fcAFaire() ? '' : av('data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Formateur"', ' db-av--fc', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + RAIL_ICO.formation + '"/></svg>', 'Dossier de formation', fcAFaire() ? fcAFaire() + ' à faire' : 'à jour')}${av('data-recharger="1" title="Relire les chiffres de la page"', Object.values(S.enCours).some(Boolean) ? ' lit' : '', RELIRE_ICO, 'Relire', Object.values(S.enCours).some(Boolean) ? 'lecture…' : (S.luA ? 'lu à ' + new Date(S.luA).toTimeString().slice(0, 5).replace(':', ' h ') : 'les chiffres'))}
       <span class="db-vwrap">${valoPanneau()}<button type="button" class="db-vign${S.valoOuvert ? ' ouv' : ''}" aria-expanded="${S.valoOuvert ? 'true' : 'false'}" data-vdrop="1" title="${VALO_REGLE}"><span class="db-av__o">${VIGN_ICO.valeur}</span><span class="db-av__t"><span class="k">Valeur du magasin</span><span class="v">${val}</span></span></button></span>
       ${av('data-iaouvrir="d"', hdOuvertes() ? ' hd' : '', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>', 'Demande au bureau', hdOuvertes() ? hdOuvertes() + ' ouverte' + (hdOuvertes() > 1 ? 's' : '') : 'nouvelle')}
       ${av('data-rvouvrir="1"', vif ? ' vif' : '', rvLogo('#8D1D2C', vif ? '#8D1D2C' : '#5c5852'), 'Revue du soir', rv)}
@@ -15344,7 +15402,11 @@
     $.querySelectorAll('[data-s12m]').forEach(b => b.addEventListener('click', () => { S.s12m = b.dataset.s12m; try { localStorage.setItem('db.s12m', S.s12m); } catch (e) { /* navigation privée */ } rendre(); }));
     // L'année face à l'an passé : la même bascule, gardée à part (24/10/2026).
     $.querySelectorAll('[data-anm]').forEach(b => b.addEventListener('click', () => { S.anm = b.dataset.anm; try { localStorage.setItem('db.anm', S.anm); } catch (e) { /* navigation privée */ } rendre(); }));
-    $.querySelectorAll('[data-vdrop]').forEach(b => b.addEventListener('click', () => { S.valoOuvert = !S.valoOuvert; rendre(); }));
+    $.querySelectorAll('[data-vdrop]').forEach(b => b.addEventListener('click', () => { S.valoOuvert = !S.valoOuvert; if (S.valoOuvert) { S.vaOuvert = false; } rendre(); }));
+    // La visite active (18/12/2026) : la bulle, « Les sujets », « Le plan d'action ».
+    $.querySelectorAll('[data-vadrop]').forEach(b => b.addEventListener('click', () => { S.vaOuvert = !S.vaOuvert; S.vaErr = null; if (S.vaOuvert) { S.valoOuvert = false; } rendre(); }));
+    $.querySelectorAll('[data-vasujets]').forEach(b => b.addEventListener('click', vaSujets));
+    $.querySelectorAll('[data-vaplan]').forEach(b => b.addEventListener('click', () => { S.vaOuvert = false; allerVers('actions'); }));
     $.querySelectorAll('[data-stdrop]').forEach(b => b.addEventListener('click', () => { S.stockOuvert = !S.stockOuvert; rendre(); }));
     $.querySelectorAll('[data-notedrop]').forEach(b => b.addEventListener('click', () => { S.noteOuvert = !S.noteOuvert; rendre(); }));
     $.querySelectorAll('[data-objdrop]').forEach(b => b.addEventListener('click', () => { S.objOuvert = !S.objOuvert; rendre(); }));

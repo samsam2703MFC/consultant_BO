@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-18T18:22:34Z",
+ "genere": "2026-12-18T19:56:49Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -47,7 +47,7 @@
    ],
    "fichiers": [
     "analyse.js:184",
-    "dashboard.js:12253"
+    "dashboard.js:12311"
    ],
    "magasin": true,
    "routes": [
@@ -68,7 +68,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12242"
+    "dashboard.js:12300"
    ],
    "magasin": true,
    "routes": [
@@ -110,7 +110,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12216"
+    "dashboard.js:12274"
    ],
    "magasin": true,
    "routes": [
@@ -153,7 +153,7 @@
    ],
    "fichiers": [
     "analyse.js:176",
-    "dashboard.js:12213"
+    "dashboard.js:12271"
    ],
    "magasin": true,
    "routes": [
@@ -174,7 +174,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12513"
+    "dashboard.js:12571"
    ],
    "magasin": true,
    "routes": [
@@ -195,7 +195,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12222"
+    "dashboard.js:12280"
    ],
    "magasin": true,
    "routes": [
@@ -1105,7 +1105,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:951",
+     "source": "panel/src/factures.php:949",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     },
     {
@@ -1435,7 +1435,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:14779"
+    "dashboard.js:14837"
    ],
    "magasin": true,
    "routes": [
@@ -1823,7 +1823,7 @@
    "fichiers": [
     "assistance.js:206",
     "plan-fil.js:11",
-    "plan-fil.js:322"
+    "plan-fil.js:327"
    ],
    "magasin": true,
    "routes": [
@@ -3956,7 +3956,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:951",
+     "source": "panel/src/factures.php:949",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
@@ -3977,7 +3977,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -3998,7 +3998,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4019,7 +4019,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4041,7 +4041,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4062,7 +4062,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:951",
+     "source": "panel/src/factures.php:949",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
@@ -4083,7 +4083,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4104,7 +4104,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4125,7 +4125,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4146,7 +4146,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4167,7 +4167,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4188,7 +4188,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4209,7 +4209,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4230,7 +4230,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4251,7 +4251,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1882",
+     "source": "panel/src/factures.php:1880",
      "resume": ""
     }
    ]
@@ -4581,7 +4581,7 @@
     "POST"
    ],
    "fichiers": [
-    "plan-fil.js:310"
+    "plan-fil.js:315"
    ],
    "magasin": true,
    "routes": [
@@ -4591,7 +4591,7 @@
      ],
      "chemin": "/dashboard/plan-action/…",
      "handler": "pafRoute",
-     "source": "consultant/src/plan_fil.php:28",
+     "source": "consultant/src/plan_fil.php:33",
      "resume": ""
     }
    ]
@@ -4612,7 +4612,7 @@
      ],
      "chemin": "/dashboard/plan-action/…",
      "handler": "pafRoute",
-     "source": "consultant/src/plan_fil.php:28",
+     "source": "consultant/src/plan_fil.php:33",
      "resume": ""
     }
    ]
@@ -4623,7 +4623,7 @@
     "POST"
    ],
    "fichiers": [
-    "plan-fil.js:303"
+    "plan-fil.js:308"
    ],
    "magasin": true,
    "routes": [
@@ -4633,7 +4633,7 @@
      ],
      "chemin": "/dashboard/plan-action/…",
      "handler": "pafRoute",
-     "source": "consultant/src/plan_fil.php:28",
+     "source": "consultant/src/plan_fil.php:33",
      "resume": ""
     }
    ]
@@ -4644,7 +4644,7 @@
     "POST"
    ],
    "fichiers": [
-    "plan-fil.js:343"
+    "plan-fil.js:348"
    ],
    "magasin": true,
    "routes": [
@@ -4654,7 +4654,49 @@
      ],
      "chemin": "/dashboard/plan-action/…",
      "handler": "pafRoute",
-     "source": "consultant/src/plan_fil.php:28",
+     "source": "consultant/src/plan_fil.php:33",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/plan-action/sujets",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "dashboard.js:11767"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/plan-action/…",
+     "handler": "pafRoute",
+     "source": "consultant/src/plan_fil.php:33",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/plan-action/visite-active",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "dashboard.js:11729"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/plan-action/…",
+     "handler": "pafRoute",
+     "source": "consultant/src/plan_fil.php:33",
      "resume": ""
     }
    ]
@@ -5004,7 +5046,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12230"
+    "dashboard.js:12288"
    ],
    "magasin": true,
    "routes": [
@@ -5172,7 +5214,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13422",
+    "dashboard.js:13480",
     "rapports.js:94"
    ],
    "magasin": true,
@@ -6951,7 +6993,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:14721"
+    "dashboard.js:14779"
    ],
    "magasin": true,
    "routes": [
@@ -6973,7 +7015,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:14751",
+    "dashboard.js:14809",
     "dashboard.js:2470"
    ],
    "magasin": true,
@@ -6995,7 +7037,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:14123"
+    "dashboard.js:14181"
    ],
    "magasin": true,
    "routes": [
@@ -7016,7 +7058,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:14250"
+    "dashboard.js:14308"
    ],
    "magasin": true,
    "routes": [
@@ -7038,7 +7080,7 @@
    ],
    "fichiers": [
     "achats.js:107",
-    "dashboard.js:14121"
+    "dashboard.js:14179"
    ],
    "magasin": true,
    "routes": [
@@ -7060,7 +7102,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:12503",
+    "dashboard.js:12561",
     "dashboard.js:9221"
    ],
    "magasin": true,
@@ -7071,7 +7113,7 @@
      ],
      "chemin": "/helpdesk/magasin",
      "handler": "ep_helpdesk_magasin",
-     "source": "consultant/src/helpdesk.php:648",
+     "source": "consultant/src/helpdesk.php:650",
      "resume": "les domaines et les demandes du magasin."
     },
     {
@@ -7080,7 +7122,7 @@
      ],
      "chemin": "/helpdesk/magasin",
      "handler": "wr_helpdesk_magasin",
-     "source": "consultant/src/helpdesk.php:751",
+     "source": "consultant/src/helpdesk.php:753",
      "resume": "shop, domaine, titre, description, passage, urgent, photos[]} — la demande part au bureau (compte du cockpit)."
     }
    ]
@@ -7091,7 +7133,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12008"
+    "dashboard.js:12066"
    ],
    "magasin": true,
    "routes": [
@@ -7282,7 +7324,7 @@
    ],
    "fichiers": [
     "clients.js:1328",
-    "dashboard.js:12225"
+    "dashboard.js:12283"
    ],
    "magasin": false,
    "routes": [
@@ -7587,7 +7629,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13874",
+    "dashboard.js:13932",
     "dashboard.js:2763",
     "dashboard.js:370",
     "dashboard.js:371",
@@ -7612,7 +7654,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13665"
+    "dashboard.js:13723"
    ],
    "magasin": true,
    "routes": [
@@ -7654,8 +7696,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13582",
-    "dashboard.js:13596",
+    "dashboard.js:13640",
+    "dashboard.js:13654",
     "dashboard.js:9990"
    ],
    "magasin": true,
@@ -7678,8 +7720,8 @@
    ],
    "fichiers": [
     "dashboard.js:10201",
-    "dashboard.js:13875",
-    "dashboard.js:13884"
+    "dashboard.js:13933",
+    "dashboard.js:13942"
    ],
    "magasin": true,
    "routes": [
@@ -7726,7 +7768,7 @@
    ],
    "fichiers": [
     "acces-magasin.js:26",
-    "dashboard.js:15453"
+    "dashboard.js:15515"
    ],
    "magasin": true,
    "routes": [
@@ -7964,8 +8006,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13295",
-    "dashboard.js:13423"
+    "dashboard.js:13353",
+    "dashboard.js:13481"
    ],
    "magasin": true,
    "routes": [

@@ -788,16 +788,16 @@ function aqRapportMots(string $l): array
     $M = [
         'fr' => ['titre' => 'Le contrôle qualité des produits', 'ok' => 'Conforme', 'mineur' => 'À surveiller', 'majeur' => 'Non conforme',
             'vente' => 'mis en vente', 'declasser' => 'déclassé', 'jeter' => 'jeté', 'lot' => 'Lot', 'fournee' => 'fournée de', 'aucun' => 'Aucun écart : tout est à la cible.',
-            'prochaine' => 'Pour la prochaine fournée', 'conformes' => 'conformes'],
+            'prochaine' => 'Pour la prochaine fournée', 'conformes' => 'conformes', 'revue' => 'Revue du contrôle qualité'],
         'nl' => ['titre' => 'De kwaliteitscontrole van de producten', 'ok' => 'Conform', 'mineur' => 'Op te volgen', 'majeur' => 'Niet conform',
             'vente' => 'te koop gezet', 'declasser' => 'afgeprijsd', 'jeter' => 'weggegooid', 'lot' => 'Partij', 'fournee' => 'baksel van', 'aucun' => 'Geen afwijking: alles volgens de norm.',
-            'prochaine' => 'Voor het volgende baksel', 'conformes' => 'conform'],
+            'prochaine' => 'Voor het volgende baksel', 'conformes' => 'conform', 'revue' => 'Overzicht van de kwaliteitscontrole'],
         'en' => ['titre' => 'Product quality check', 'ok' => 'Compliant', 'mineur' => 'To watch', 'majeur' => 'Not compliant',
             'vente' => 'put on sale', 'declasser' => 'marked down', 'jeter' => 'discarded', 'lot' => 'Batch', 'fournee' => 'batch of', 'aucun' => 'No deviation: everything on target.',
-            'prochaine' => 'For the next batch', 'conformes' => 'compliant'],
+            'prochaine' => 'For the next batch', 'conformes' => 'compliant', 'revue' => 'Quality check review'],
         'de' => ['titre' => 'Qualitätskontrolle der Produkte', 'ok' => 'Konform', 'mineur' => 'Zu beobachten', 'majeur' => 'Nicht konform',
             'vente' => 'in den Verkauf', 'declasser' => 'reduziert', 'jeter' => 'entsorgt', 'lot' => 'Charge', 'fournee' => 'Backgang von', 'aucun' => 'Keine Abweichung: alles im Soll.',
-            'prochaine' => 'Für den nächsten Backgang', 'conformes' => 'konform'],
+            'prochaine' => 'Für den nächsten Backgang', 'conformes' => 'konform', 'revue' => 'Überblick der Qualitätskontrolle'],
     ];
     return $M[$l] ?? $M['fr'];
 }
@@ -812,59 +812,86 @@ function suQualite(array $v): ?array
     if (!$rows) { return null; }
     $fich = [];
     $ids = array_values(array_filter(array_map(static fn ($r) => (int) $r['id'], $rows)));
-    foreach (Db::rows('SELECT controle_id, fichier, mime FROM con_aq_photo WHERE controle_id IN (' . implode(',', $ids) . ') ORDER BY id') as $ph) {
-        $fich[(int) $ph['controle_id']] ??= ['fichier' => (string) $ph['fichier'], 'mime' => (string) $ph['mime']];
+    foreach (Db::rows('SELECT id, controle_id, fichier, mime FROM con_aq_photo WHERE controle_id IN (' . implode(',', $ids) . ') ORDER BY id') as $ph) {
+        $fich[(int) $ph['controle_id']] ??= ['id' => (int) $ph['id'], 'fichier' => (string) $ph['fichier'], 'mime' => (string) $ph['mime']];
     }
     return array_map(static fn ($r) => ['ligne' => aqLigneControle($r, [], []), 'photo' => $fich[(int) $r['id']] ?? null], $rows);
 }
 
-/** Le bloc du rapport (PDF, « Voir le rapport ») : chaque produit contrôlé, son résultat, le lot, ses écarts et la photo. */
-function suQualiteHtml(?array $q, string $l, callable $e): string
+/**
+ * Le score d'un contrôle sur 5 (18/12/2026, la revue du contrôle qualité, Sam : « rajouter une revue des contrôles qualité
+ * 1 - 2 - 3 / 5 ») : lu de son bilan, jamais réglé à la main — 5, un de moins par critère à surveiller, 2 au plus dès qu'un
+ * critère n'est pas conforme et 1 dès deux ; jamais sous 1. Null sans critère évalué.
+ */
+function aqScore(array $n): ?int
+{
+    $ok = (int) ($n['ok'] ?? 0); $mi = (int) ($n['mineur'] ?? 0); $ma = (int) ($n['majeur'] ?? 0);
+    if ($ok + $mi + $ma === 0) { return null; }
+    $s = 5 - $mi;
+    if ($ma >= 2) { $s = 1; } elseif ($ma === 1) { $s = min($s, 2); }
+    return max(1, $s);
+}
+
+/** La moyenne des scores (une décimale), null sans score. */
+function aqMoyenne(array $scores): ?float
+{
+    $s = array_values(array_filter($scores, static fn ($x) => $x !== null));
+    return $s ? round(array_sum($s) / count($s), 1) : null;
+}
+
+/**
+ * Le bloc du rapport (PDF, « Voir le rapport ») : la revue du contrôle qualité (18/12/2026, Sam : « seulement la photo, le
+ * score et la note du contrôleur ») — pour chaque produit, sa photo, son score sur 5 et la note validée au bureau
+ * (`qualiteNotes` du rapport, rapport_relecture.php) ; la moyenne dans le titre.
+ */
+function suQualiteHtml(?array $q, string $l, callable $e, array $notes = []): string
 {
     if (!$q) { return ''; }
     $M = aqRapportMots($l);
-    $coul = ['ok' => '#3f7a52', 'mineur' => '#7A5207', 'majeur' => '#A32014'];
-    $fond = ['ok' => 'rgba(63,122,82,.12)', 'mineur' => '#F6E7CE', 'majeur' => '#F7E0DC'];
-    $h = '';
+    $h = ''; $scores = [];
     foreach ($q as $x) {
         $k = $x['ligne'];
+        $sc = aqScore((array) ($k['n'] ?? [])); $scores[] = $sc;
         $img = '';
         if ($x['photo'] !== null) {
             try {
                 $f = aqDossier() . '/' . basename($x['photo']['fichier']);
                 if (is_file($f) && filesize($f) < 2_500_000) {
-                    $img = '<img src="data:' . $e($x['photo']['mime']) . ';base64,' . base64_encode((string) file_get_contents($f)) . '" alt="" style="width:110px;height:110px;object-fit:cover;border-radius:8px;border:1px solid #EAE3DA">';
+                    $img = '<img src="data:' . $e($x['photo']['mime']) . ';base64,' . base64_encode((string) file_get_contents($f)) . '" alt="" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #EAE3DA">';
                 }
             } catch (Throwable $err) { /* pas de dossier privé : pas de photo */ }
         }
-        $ec = '';
-        foreach ($k['ecarts'] as $d) {
-            $ec .= '<li style="margin:0 0 3px"><span style="color:' . ($coul[$d['niveau']] ?? '#7A5207') . '">' . $e($d['libelle']) . ' : ' . $e($d['reponse']) . '</span>'
-                . ($d['prochaine'] !== '' ? ' <span style="color:#5c5852">— ' . $e($d['prochaine']) . '</span>' : '') . '</li>';
-        }
-        $niv = $k['niveau'];
+        $note = trim((string) ($notes[(string) $k['id']]['texte'] ?? ''));
         $h .= '<div style="display:flex;gap:12px;padding:10px 0;border-top:1px solid #EAE3DA;page-break-inside:avoid">' . $img
-            . '<div style="flex:1;font-size:12px"><div style="font-size:13px;margin:0 0 3px">' . $e($k['produit'])
-            . ' <span style="display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px;background:' . $fond[$niv] . ';color:' . $coul[$niv] . '">' . $e($M[$niv]) . '</span></div>'
-            . '<div style="color:#7a736a;margin:0 0 5px">' . $e($M['lot']) . ' ' . $e($M[$k['decision']] ?? $k['decision'])
-            . ($k['fournee'] !== '' ? ' · ' . $e($M['fournee']) . ' ' . $e($k['fournee']) : '') . ' · ' . (int) ($k['n']['ok'] ?? 0) . ' ' . $e($M['conformes']) . '</div>'
-            . ($ec !== '' ? '<ul style="margin:0;padding-left:16px">' . $ec . '</ul>' : '<div style="color:#3f7a52">' . $e($M['aucun']) . '</div>') . '</div></div>';
+            . '<div style="flex:1;font-size:12px">' . ($note !== '' ? nl2br($e($note)) : '') . '</div>'
+            . '<div style="font-size:14px;color:' . ($sc === null ? '#7a736a' : ($sc >= 3 ? '#3f7a52' : '#A32014')) . '">' . ($sc === null ? '—' : $sc . ' / 5') . '</div></div>';
     }
+    $moy = aqMoyenne($scores);
     return '<div style="margin:0 0 14px;padding:12px 14px;border:1px solid #EAE3DA;border-radius:10px">'
-        . '<div style="font-weight:400;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a736a;margin:0 0 4px">' . $e($M['titre']) . ' · ' . count($q) . '</div>' . $h . '</div>';
+        . '<div style="font-weight:400;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a736a;margin:0 0 4px">' . $e($M['revue']) . ($moy !== null ? ' · ' . str_replace('.', ',', (string) $moy) . ' / 5' : '') . '</div>' . $h . '</div>';
 }
 
-/** Le bloc pour les écrans (bureau, page du franchisé) : sans les photos, qui restent derrière la session. */
+/**
+ * Le bloc pour les écrans (bureau, page du franchisé, fil du Plan d'action) : la revue du contrôle qualité — chaque produit,
+ * son score sur 5 (`score`, aqScore), la note validée (`note`, rapport_relecture.php), l'adresse de sa photo (`photoUrl`,
+ * derrière la session : le siège et le magasin du contrôle), la moyenne. Les champs d'avant (produit, niveau, écarts) restent
+ * pour un onglet pas rechargé.
+ */
 function suQualiteVue(array $v, string $l): ?array
 {
     $q = suQualite($v);
     if (!$q) { return null; }
     $M = aqRapportMots($l);
-    return ['titre' => $M['titre'], 'controles' => array_map(static fn ($x) => [
-        'id' => $x['ligne']['id'], 'produit' => $x['ligne']['produit'], 'niveau' => $x['ligne']['niveau'], 'niveauTxt' => $M[$x['ligne']['niveau']] ?? '',
-        'decision' => $M[$x['ligne']['decision']] ?? $x['ligne']['decision'], 'fournee' => $x['ligne']['fournee'], 'auteur' => $x['ligne']['auteur'],
-        'ecarts' => array_map(static fn ($d) => ['libelle' => $d['libelle'], 'reponse' => $d['reponse'], 'niveau' => $d['niveau'], 'prochaine' => $d['prochaine']], $x['ligne']['ecarts']),
-        'photo' => $x['photo'] !== null], $q)];
+    $notes = function_exists('rrlNotesQualite') ? rrlNotesQualite($v) : [];
+    $controles = array_map(static function ($x) use ($M, $notes) {
+        $k = $x['ligne']; $n = $notes[(string) $k['id']] ?? null;
+        return ['id' => $k['id'], 'produit' => $k['produit'], 'niveau' => $k['niveau'], 'niveauTxt' => $M[$k['niveau']] ?? '',
+            'decision' => $M[$k['decision']] ?? $k['decision'], 'fournee' => $k['fournee'], 'auteur' => $k['auteur'],
+            'ecarts' => array_map(static fn ($d) => ['libelle' => $d['libelle'], 'reponse' => $d['reponse'], 'niveau' => $d['niveau'], 'prochaine' => $d['prochaine']], $k['ecarts']),
+            'photo' => $x['photo'] !== null, 'photoUrl' => $x['photo'] !== null && !empty($x['photo']['id']) ? '/autocontrole/magasin/photos/' . (int) $x['photo']['id'] : null,
+            'score' => aqScore((array) ($k['n'] ?? [])), 'note' => $n !== null ? (string) $n['texte'] : '', 'noteLe' => $n['le'] ?? null, 'notePar' => $n['par'] ?? null];
+    }, $q);
+    return ['titre' => $M['revue'], 'moyenne' => aqMoyenne(array_column($controles, 'score')), 'controles' => $controles];
 }
 
 /** Une visite effacée ou remise à zéro : ses contrôles restent ceux du magasin, détachés de la visite. */
