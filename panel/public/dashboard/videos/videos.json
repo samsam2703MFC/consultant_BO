@@ -8354,6 +8354,151 @@
       ],
       "tourne_sur": "c203ce679bb956402849dd497fb8823bf57df07a",
       "tourne_le": "2026-11-26"
+    },
+    {
+      "id": "rapports",
+      "genre": "tuto",
+      "titre": "Les rapports du magasin",
+      "resume": "Où trouver les rapports (Les chiffres › Rapports) et ce que dit chaque onglet : Jour, Mois, Période, Ventes et marge, Efficacité, Objectifs, Réseau.",
+      "vues": [
+        "rapports"
+      ],
+      "fichier": "27-rapports.mp4",
+      "affiche": "27-rapports.jpg",
+      "duree": "38 s",
+      "depuis": "2026-12-18",
+      "sources": [
+        "panel/public/dashboard/rapports.js",
+        "panel/public/dashboard/rapports.css",
+        "panel/src/rapports_tfb.php"
+      ],
+      "tourne_sur": "a4b9b116517fc9190808dfb177d002dd3c952fba",
+      "tourne_le": "2026-12-18"
+    },
+    {
+      "id": "rapports-marge",
+      "genre": "nouveau",
+      "depuis": "2026-12-18",
+      "niveau": "onglet",
+      "parent": "rapports",
+      "titre": "Ventes et marge",
+      "resume": "Ce qui s’est vendu entre deux dates, groupe par groupe et catégorie par catégorie : les pièces, le CA hors TVA, le coût et la marge. Des listes à cocher pour ne garder que vos secteurs, catégories ou produits, et quatre fichiers : PDF, A4 en grand, CSV, Excel.",
+      "vues": [
+        "rapports"
+      ],
+      "fichier": "27-04-ventes-marge.mp4",
+      "debut": 0,
+      "fin": 22.41,
+      "affiche": "rapports-marge.jpg",
+      "duree": "22 s",
+      "sources": [
+        "panel/public/dashboard/rapports.js",
+        "panel/public/dashboard/rapports.css",
+        "panel/src/rapports_tfb.php",
+        "panel/src/rapport_ventes_fichiers.php"
+      ],
+      "tourne_sur": "a4b9b116517fc9190808dfb177d002dd3c952fba",
+      "tourne_le": "2026-12-18"
+    },
+    {
+      "id": "rapports-marge-choisir",
+      "genre": "tuto",
+      "depuis": "2026-12-18",
+      "niveau": "fonction",
+      "parent": "rapports-marge",
+      "titre": "Choisir secteurs, catégories et produits",
+      "resume": "Trois listes à cocher : Secteurs, Catégories, Produits. L’écran se recompte tout de suite, et les quatre fichiers suivent les mêmes choix. « Chercher… » dans une liste, « Tout cocher », « Tout effacer ».",
+      "vues": [
+        "rapports"
+      ],
+      "fichier": "27-04-ventes-marge.mp4",
+      "debut": 22.41,
+      "fin": 63.9,
+      "affiche": "rapports-marge-choisir.jpg",
+      "duree": "41 s",
+      "sources": [
+        "panel/public/dashboard/rapports.js",
+        "panel/public/dashboard/rapports.css",
+        "panel/src/rapports_tfb.php",
+        "panel/src/rapport_ventes_fichiers.php"
+      ],
+      "tourne_sur": "a4b9b116517fc9190808dfb177d002dd3c952fba",
+      "tourne_le": "2026-12-18"
+    },
+    {
+      "id": "rapports-marge-jour",
+      "genre": "tuto",
+      "depuis": "2026-12-18",
+      "niveau": "fonction",
+      "parent": "rapports-marge",
+      "titre": "Jour par jour, avec ou sans prix",
+      "resume": "« Jour par jour » : dans les fichiers, chaque jour l’un sous l’autre au lieu de la somme de la période (62 jours au plus). « Prix et marge » décoché : ni CA, ni coût, ni marge, seulement les pièces.",
+      "vues": [
+        "rapports"
+      ],
+      "fichier": "27-04-ventes-marge.mp4",
+      "debut": 63.9,
+      "fin": 87.84,
+      "affiche": "rapports-marge-jour.jpg",
+      "duree": "24 s",
+      "sources": [
+        "panel/public/dashboard/rapports.js",
+        "panel/public/dashboard/rapports.css",
+        "panel/src/rapports_tfb.php",
+        "panel/src/rapport_ventes_fichiers.php"
+      ],
+      "tourne_sur": "a4b9b116517fc9190808dfb177d002dd3c952fba",
+      "tourne_le": "2026-12-18"
+    },
+    {
+      "id": "rapports-marge-a4",
+      "genre": "tuto",
+      "depuis": "2026-12-18",
+      "niveau": "fonction",
+      "parent": "rapports-marge",
+      "titre": "L’A4 en grand, pour l’atelier",
+      "resume": "« A4 en grand » : le gabarit des documents, écrit plus grand, un jour par page en jour par jour. Les jetés du jour s’y ajoutent quand ils sont encodés ; un jour sans perte encodée montre « — ».",
+      "vues": [
+        "rapports"
+      ],
+      "fichier": "27-04-ventes-marge.mp4",
+      "debut": 87.84,
+      "fin": 115.1,
+      "affiche": "rapports-marge-a4.jpg",
+      "duree": "27 s",
+      "sources": [
+        "panel/public/dashboard/rapports.js",
+        "panel/public/dashboard/rapports.css",
+        "panel/src/rapports_tfb.php",
+        "panel/src/rapport_ventes_fichiers.php"
+      ],
+      "tourne_sur": "a4b9b116517fc9190808dfb177d002dd3c952fba",
+      "tourne_le": "2026-12-18"
+    },
+    {
+      "id": "rapports-marge-excel",
+      "genre": "tuto",
+      "depuis": "2026-12-18",
+      "niveau": "fonction",
+      "parent": "rapports-marge",
+      "titre": "L’Excel, le CSV et le PDF",
+      "resume": "« Excel » : une ligne par produit (et par jour en jour par jour), la date en vraie date, les colonnes Secteur, Groupe, Catégorie, Produit, Vendus, Jetés et, avec les prix, CA HT, coût et marge ; une feuille « Total par jour ». Le CSV, la même chose ; le PDF, la somme de la période.",
+      "vues": [
+        "rapports"
+      ],
+      "fichier": "27-04-ventes-marge.mp4",
+      "debut": 115.1,
+      "fin": 139.7,
+      "affiche": "rapports-marge-excel.jpg",
+      "duree": "25 s",
+      "sources": [
+        "panel/public/dashboard/rapports.js",
+        "panel/public/dashboard/rapports.css",
+        "panel/src/rapports_tfb.php",
+        "panel/src/rapport_ventes_fichiers.php"
+      ],
+      "tourne_sur": "a4b9b116517fc9190808dfb177d002dd3c952fba",
+      "tourne_le": "2026-12-18"
     }
   ]
 }
