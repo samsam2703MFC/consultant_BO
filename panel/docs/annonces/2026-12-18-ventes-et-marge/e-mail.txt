@@ -25,7 +25,8 @@ Les fichiers indiquent aussi les produits jetés de chaque jour, quand vos perte
 
 POUR VOUS AIDER
 - Le mode d’emploi en 2 pages, en pièce jointe : vous pouvez l’imprimer.
-- La vidéo : le bouton rouge ▶ à côté du titre « Rapports », dans le dashboard, ou dans la médiathèque.
+- La vidéo (2 min 20) : https://atelierby.be/formation/catalogue/#/videos/v/rapports-marge
+  ou le bouton rouge ▶ à côté du titre « Rapports », dans le dashboard.
 
 Les montants sont hors TVA. Certains produits apparaissent sous « Sans secteur » : leur secteur n’est pas encore rempli dans TF Buddy. Dites-le-nous et nous le complèterons.
 
