@@ -104,6 +104,21 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   non, jamais la valeur ; « pas lu » si TF Buddy ne répond pas) ; le réglage « Exiger la connexion des magasins »
   (409 tant que la connexion du siège n'est pas fermée). Captures au banc : `node
   docs/maquettes/acces-dashboard-magasin/capturer-code.cjs`. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
+- **Coût incomplet · TF Buddy** (18/12/2026, Sam : « Le résumé du jour (TF Buddy) — take from dashboard franchisé,
+  retravailler tout le manquant dans le cockpit de pilotage (recette, emballage…) », puis « Fais avec reco » ; maquette et
+  captures `docs/maquettes/cout-incomplet/`) : 3e onglet de Complétude ERP › Recettes à corriger (`vm-bascule`), siège
+  seul. `src/cout_incomplet.php` (préfixe `cin`) lit par l'API de TF Buddy, en GET seulement (jamais `flatten`) : les
+  ventes `COST_INCOMPLETE` de 30 jours (`statistics/sales/product-category-groups`), la raison de chaque produit
+  (`daily-summary › cost_details`, un jour par appel, gardé 40 jours), `products/available` (`id_recipe`, `id_package`),
+  `recipes/{id}/cost` (un jour) et `packages/{id}/cost`. Trois groupes : **Emballages** (une ligne par emballage, le
+  tiroir : ses matières et leur prix par magasin, « Poser le prix » → fiche matière, ses produits), **Recettes** (sans
+  recette, formule, vide, à configurer, emballage dans la recette, matière sans prix, pesé, supplément, portion : les
+  gestes de Recettes à corriger) et **Coût gardé à la vente** (recette complète aujourd'hui : rien à faire). Quand
+  `daily-summary` est refusé, la cause est **déduite** (recette et emballage lus) et c'est écrit. Routes
+  `GET /verification/cout-incomplet[?rafraichir=1]` (analyse gardée 1 h) et `GET /verification/cout-incomplet/emballage?id=`.
+  Écrans `assets/js/verification-cout-{vals,tpl}.js`, styles `cim-` de `verification.css`. Le dashboard ne dit plus le
+  coût (`ep_caisse_resume_jour`, `panel/`). Tests : `php consultant/bin/tests_cout_incomplet.php` ; captures :
+  `node docs/maquettes/cout-incomplet/capturer-code.cjs <analyse.json> <fixtures>`.
 - **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
   l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
   galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo
@@ -226,6 +241,22 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `suRapportLuParMagasin`, que les routes au jeton appellent aussi). Les tâches du bureau y sont lues par l'écran
   (`/dashboard/assistance/demandes`), sans devenir des actions. Au téléphone on lit. Tests :
   `php consultant/bin/tests_plan_fil.php` ; gestes : `node consultant/docs/maquettes/plan-action-fil/capturer-code.cjs`.
+- **Visio : lien, sujets, compte rendu, preuve** (18/12/2026, Sam, puis « Coder avec les recos » ; maquettes et choix
+  `docs/maquettes/visio-sujets/LISEZMOI.md`) : `src/visio_reunion.php` (préfixe `vio`), `src/helpdesk_courriels.php` (`hdc`).
+  Une visite en visio a ses participants (`con_visio_participant`, un jeton par personne, **jamais rendu au cockpit**, R31) et
+  ses sujets (`con_visio_sujet`, les demandes du helpdesk du magasin, ouvertes cochées par défaut). L'ordre du jour d'une visio
+  à participants part à chacun avec son lien (`/reunion/?j=`, page publique : la réunion seule, le formulaire du helpdesk tel
+  quel, les photos avant la visio ; routes `/visio/reunion…` avant la garde). Au bureau, `assets/js/visio-cr.js` sous la
+  visite (visites/) : la réponse et le statut après la visio de chaque sujet (repartent au helpdesk), les actions (Pour
+  franchisé ou franchiseur, Qui, P0/P1/P2, échéance d'après `suRegles` › delais) ; « Terminer et envoyer » est rejouable
+  (client_id `vio-<visite>-<clé>`) puis 409, le PDF part à chaque participant. Une action est `PA-<id>` ; celle du franchiseur
+  (`con_visite_action.pour`) se lit chez le magasin, sans photo (409 sur `POST /suivi/franchise/correction` et `PUT /plans`).
+  `POST /plans/{id}/terminer` exige une preuve (capture d'écran, photo genre `preuve`, ou courriel reçu à helpdesk@), puis
+  la confirmation part de helpdesk@ aux participants (une fois, `confirme_le`). La boîte helpdesk@ est relevée par IMAP au
+  cron du helpdesk (`GET /helpdesk/courriels/cron?jeton=`) dès que ses clés existent (`helpdesk_imap_serveur`,
+  `helpdesk_imap_utilisateur`, `helpdesk_imap_mot_de_passe`, `helpdesk_courriel`) ; « PA-n » dans l'objet rattache le
+  courriel. Tests : `php consultant/bin/tests_visio_reunion.php` ; gestes : `node docs/maquettes/visio-sujets/capturer-etape2.cjs`,
+  `capturer-code.cjs`.
 - **Origine des demandes du helpdesk** (18/12/2026, Sam ; `docs/maquettes/origine-demandes/LISEZMOI.md`) : colonne
   « Origine » après « Réf. » dans Demandes des franchisés, son filtre et son choix sur la fiche. Déduite
   (`hdkOrigineDeduite` : Automatique pour `webshop_billing_vat_conflict`, Formulaire quand la ligne de `con_hdk_demande` a

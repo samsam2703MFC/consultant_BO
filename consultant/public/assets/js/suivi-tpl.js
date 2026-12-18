@@ -3,6 +3,7 @@
  * x = { A, C, I, esc } ; les valeurs viennent de suivi-vals.js (`c.sv`). */
 
 import { tplChecklist, tplAssistant } from './suivi-assistant-tpl.js';
+import { tplVisioPrep } from './suivi-visio-tpl.js';
 
 const kpi = (esc, k) => `<div class="gc-kpi"><div class="k">${esc(k[0])}</div><div class="v ${k[3] || ''}">${esc(k[1])}</div><div class="s">${esc(k[2] || '')}</div></div>`;
 const sel = (x, esc, fn, opts, style) => `<select ${x.C(fn)} class="mko-sel" style="${style || ''}">${opts.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
@@ -299,7 +300,7 @@ function pasHtml(P, x){
   }
   if (P.cle === 'visite') {
     return tete + `<div class="sva-sect"><h3>Le type de visite</h3></div><div class="sva-liste">${P.types.map(t => `<button ${x.A(t.choisir)} class="sva-ln${t.on ? ' on' : ''}"><span class="sva-rad${t.on ? ' on' : ''}"></span><span><b>${esc(t.nom)}</b><small>${esc(t.sous)}</small></span><span class="r">${esc(t.defaut)}</span></button>`).join('')}</div>
-      ${modeHtml(P.mode, x, esc)}
+      ${modeHtml(P.mode, x, esc)}${P.visio ? tplVisioPrep(P.visio, x) : ''}
       <div class="sva-sect"><h3>Le franchisé</h3></div><div class="sva-duo">${duo(x, esc, { nom: 'Annoncée', on: P.annoncee, fn: P.annoncer }, { nom: 'Inopinée', on: !P.annoncee, fn: P.inopiner, off: P.inopineeOff })}<small>${esc(P.annonceeSous)}</small></div>
       <div class="sva-sect"><h3>Quand, et qui y va</h3></div><div class="gc-form sva-f4">
         <div class="f"><label>Date</label><input type="date" class="mko-inp" value="${esc(P.date)}" ${x.C(P.setDate)}></div>

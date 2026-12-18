@@ -13,6 +13,7 @@
 import { readOne } from './api.js';
 import { valsMatieres } from './verification-prix-vals.js';
 import { valsFicheMat } from './verification-fichemat-vals.js';
+import { valsCoutIncomplet, nCoutIncomplet } from './verification-cout-vals.js';
 import { gesteDe, valsLigneOuverte, valsRecentes, valsRegistre, valsEdition, ouvrirEnCorrection, chargerEdition, lienPanel } from './verification-correction-vals.js';
 
 const nf = (n, d) => n == null ? '—' : Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }).replace(/[\u202f\u00a0]/g, '\u00a0');
@@ -123,12 +124,27 @@ export function valsVerification(app, common){
   };
   common.vr = v;
   // La bascule (14/11/2026) : les recettes à corriger, ou les matières premières de ces recettes et leur prix de référence.
-  const vue = S.vrVue === 'matieres' ? 'matieres' : 'recettes';
+  // « Coût incomplet · TF Buddy » (18/12/2026, maquette docs/maquettes/cout-incomplet) : pourquoi TF Buddy ne chiffre pas une
+  // vente, pour le réseau — le pourquoi que la carte « Le résumé du jour » du dashboard ne montre plus au magasin.
+  const vue = ['matieres', 'cout'].indexOf(S.vrVue) >= 0 ? S.vrVue : 'recettes';
   const nMat = (((S.vmData || {}).d || {}).compteurs || {}).matieres;
   v.vue = vue;
-  v.bascule = [['recettes', 'Recettes à corriger', brut && brut.total != null ? brut.total : null], ['matieres', 'Matières premières', nMat == null ? null : nMat]]
+  v.bascule = [['recettes', 'Recettes à corriger', brut && brut.total != null ? brut.total : null], ['cout', 'Coût incomplet · TF Buddy', nCoutIncomplet(app)],
+    ['matieres', 'Matières premières', nMat == null ? null : nMat]]
     .map(([id, nom, n]) => ({ nom, n, on: vue === id, choisir: () => app.setState({ vrVue: id }) }));
   if (vue === 'matieres') { v.prix = valsMatieres(app); v.ficheMat = valsFicheMat(app); }
+  if (vue === 'cout') {
+    // Les gestes prêtés à l'onglet : le volet de la recette (lire ou corriger), la ligne de Recettes à corriger qui porte le geste.
+    const ouvrirRecette = (pid, corriger) => { app.setState({ vrFicheMode: corriger ? 'corriger' : 'lire', vrEd: null }); vrFiche(app, pid); };
+    const allerLigne = (pid, regle) => {
+      const l = ((((app.state.vrData || {}).d || {}).lignes) || []).find(x => x.pid === pid && x.regle === regle);
+      if (!l) { return null; }
+      app.setState({ vrVue: 'recettes', vrRegle: regle, vrShop: '', vrOuvert: gesteDe(l) && gesteDe(l).type === 'ligne' ? l.cle : null });
+      return true;
+    };
+    v.cout = valsCoutIncomplet(app, { ouvrirRecette, allerLigne });
+    v.ficheMat = valsFicheMat(app);
+  }
   if (!d) { return; }
 
   // Les formules et promotions (décision du 31/10/2026) : gardées, un interrupteur devant la liste les masque ;

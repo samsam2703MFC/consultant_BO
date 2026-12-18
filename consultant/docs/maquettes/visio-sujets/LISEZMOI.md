@@ -1,6 +1,6 @@
 # Visio : le lien partagé, les sujets du helpdesk, le compte rendu PDF, le plan d'action et la preuve de fin (18/12/2026)
 
-**Statut : maquettes à valider par Sam. Rien n'est codé.**
+**Statut : codé le 18/12/2026 (« Coder avec les recos » : les six points « À trancher » pris comme proposés). Voir « Le code » en bas.**
 
 Ce qu'a demandé Sam le 18/12/2026 :
 
@@ -48,7 +48,7 @@ rattache un courriel transféré à helpdesk@atelierby.be. La preuve : `photo_id
 Ainsi le franchisé voit ses actions de visio sur sa page avec celles des visites sur place, et le cockpit les suit au même endroit.
 La réponse et le statut de chaque sujet restent dans le helpdesk (`PATCH /cases/{id}/reply`, `/status`).
 
-## À trancher
+## À trancher (tranchés le 18/12/2026 : « Coder avec les recos », les six propositions)
 
 1. **Le lien** : un lien **par participant** (on peut en retirer un sans toucher aux autres) qui ne montre **que cette réunion**,
    pas les rapports ni les chiffres du magasin. La page « Mon suivi » du franchisé garde son lien à lui.
@@ -70,3 +70,29 @@ Responsable B, Consultant A et B, les adresses (`@exemple.be`), les dates et heu
 réelles du helpdesk, reformulées, sans prix), les réponses et les actions. Rien n'est lu ni écrit en ligne.
 
 Régénérer : `node consultant/docs/maquettes/visio-sujets/generer.js` (Playwright requis).
+
+## Le code (18/12/2026)
+
+Les six points tranchés comme proposés : un lien par participant, qui ne montre que la réunion ; l'action du franchiseur se
+lit chez le franchisé (dashboard › Plan d'action, « Mon suivi »), sans photo, le bureau la termine ; `con_plan_action` n'est
+pas touché (le plan d'action est `con_visite_action`) ; helpdesk@atelierby.be lue en IMAP par le cron du helpdesk ; la
+confirmation part à tous les participants ; à la création, toutes les demandes ouvertes du magasin sont cochées.
+
+| Où | Quoi |
+|---|---|
+| `consultant/src/visio_reunion.php` (`vio`) | Participants (`con_visio_participant`, un jeton chacun, jamais rendu au cockpit), sujets (`con_visio_sujet`), l'invitation de chacun, la page du lien (`/visio/reunion?j=` et sa demande, ses photos, son PDF), le compte rendu (brouillon, envoi rejouable : réponses et statuts au helpdesk, actions au plan `PA-<id>`, PDF à chaque participant), « Terminer l'action » avec preuve, la confirmation de helpdesk@. |
+| `consultant/src/helpdesk_courriels.php` (`hdc`) | La boîte helpdesk@ relevée par IMAP (`con_hdk_courriel`) ; un courriel qui porte « PA-12 » dans l'objet se rattache à l'action 12. Clés `helpdesk_imap_serveur`, `helpdesk_imap_utilisateur`, `helpdesk_imap_mot_de_passe`, `helpdesk_courriel` (défaut helpdesk@atelierby.be) : sans elles, rien n'est lu, la capture d'écran suffit. |
+| `consultant/public/assets/js/suivi-visio*.js` | L'étape 2 de « Créer une visite » en visio : les participants, les sujets, « + Ajouter un sujet ». |
+| `consultant/public/reunion/` | La page du lien (`/reunion/?j=`) : la visio, le formulaire du helpdesk (5 champs), les sujets, les photos avant la visio ; après : le compte rendu et ses actions. |
+| `consultant/public/assets/js/visio-cr.js` | Le compte rendu au bureau (visites/, fiche et review d'une visite en visio) et « Terminer l'action ». |
+| `panel/public/dashboard/plan-fil.js`, `consultant/public/suivi/suivi.js` | L'action du franchiseur se lit : numéro, « par le franchiseur », qui ; pas de photo à envoyer. |
+
+Captures du code et gestes vérifiés (API simulée, rien en ligne) :
+`node consultant/docs/maquettes/visio-sujets/capturer-etape2.cjs` (`code-0-etape2.png`) et
+`node consultant/docs/maquettes/visio-sujets/capturer-code.cjs` (`code-1-lien.png` à `code-5-fil.png`). Banc PHP :
+`php consultant/bin/tests_visio_reunion.php`.
+
+Pas fait : la page du lien et les courriels sont en français seulement ; la réponse « proposée d'après l'enregistrement »
+(lot 3) n'est pas branchée ; le formulaire de la page passe par sa route (`POST /visio/reunion/demande`, le même
+`hdkPreparer` que le dashboard). Un expéditeur helpdesk@ envoyé par un serveur SMTP d'un autre domaine peut échouer au
+contrôle SPF : à vérifier à la première confirmation.

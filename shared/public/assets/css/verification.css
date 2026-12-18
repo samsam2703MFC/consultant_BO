@@ -429,3 +429,31 @@
 .vt-pied{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--vr-trait)}
 .vt-cpt{font-size:12.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.vt-cpt b{font-weight:400}.vt-cpt.on{color:var(--vr-ok)}
 .vt-cnx{display:flex;gap:8px;margin-top:8px}.vt-cnx .rc-in{width:200px;text-align:left}
+
+/* Recettes à corriger › Coût incomplet · TF Buddy (18/12/2026, verification-cout-tpl.js ; maquette docs/maquettes/cout-incomplet).
+ * Pas de pastille d'état ni de bande de couleur : la couleur du texte dit l'état. */
+.cim-shops{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin-top:10px}
+.cim-shops th{font:400 10px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted);text-align:right;padding:4px 8px;border-bottom:1px solid var(--vr-trait)}
+.cim-shops td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--vr-trait)}
+.cim-shops .g{text-align:left}.cim-shops tr.t td{border-bottom:none}
+.cim-shops tr.cim-clic{cursor:pointer}.cim-shops tr.cim-clic:hover td{background:var(--table-head)}
+.cim-shops tr.cim-clic.on td.g{font-weight:600}
+.cim-ko{color:var(--vr-ko)}.cim-att{color:var(--vr-att)}.cim-ok{color:var(--vr-ok)}.cim-mu{color:var(--color-text-muted)}.cim-rec{color:#5c1420}
+.cim-note0{font-size:11.5px;color:var(--color-text-muted);margin-top:8px;line-height:1.5}
+.cim-h{display:flex;align-items:baseline;gap:12px;padding:14px 18px 6px;border-top:1px solid var(--vr-trait)}
+.cim-h h3{font:400 15px var(--font-display);margin:0}
+.cim-h span{font-size:11.5px;color:var(--color-text-muted)}
+.cim-h .cim-sp{flex:1}
+.cim-h b{font-weight:400;color:var(--color-text)}
+.vr-t td.cim-det{white-space:normal;text-align:left;font-size:11.5px;line-height:1.45;max-width:420px}
+.vr-t td.cim-pr{white-space:normal;text-align:left;font-size:11.5px;line-height:1.45;max-width:300px;color:var(--color-text-muted)}
+.vr-t td.cim-pr b{font-weight:400;color:var(--color-text)}
+.cim-act{display:inline-block;font:400 11.5px var(--font-ui);border-radius:8px;padding:6px 12px;white-space:nowrap;border:1px solid var(--color-primary);color:var(--color-primary);background:var(--color-surface);cursor:pointer}
+.cim-act.p{background:var(--color-primary);color:#fff}
+.cim-plus td{color:var(--color-text-muted);font-size:11.5px}
+.cim-plus button{font:400 11.5px var(--font-ui);background:none;border:none;color:var(--color-primary);cursor:pointer;padding:0}
+.cim-note{padding:6px 0 2px;font-size:11.5px;color:var(--color-text-muted);line-height:1.5}
+.cim-tir{padding:4px 20px 10px}
+.cim-tir h4{font:400 10px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted);margin:20px 0 6px}
+.cim-bar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.cim-fiche{width:min(720px,94vw)}
