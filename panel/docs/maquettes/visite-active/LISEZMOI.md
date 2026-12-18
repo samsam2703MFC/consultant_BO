@@ -29,3 +29,24 @@ Maquette seulement : rien du code n'est changé. Le vrai dashboard (site assembl
   mode, heure, consultant, nombre de sujets et de photos ; jamais le jeton), relue avec la page.
 
 Régénérer : `node maquette.cjs && node planche.cjs` (dans ce dossier).
+
+## Après réel (18/12/2026, « Coder les trois »)
+
+Captures du code (`node capturer-code.cjs`, le vrai dashboard au banc des vidéos, les deux routes simulées ; 14
+vérifications) :
+
+| Fichier | Ce qu'il montre |
+|---|---|
+| `code-1-visio.png` | « Visio en cours · depuis 15 h 30 », première vignette, même hauteur que les autres |
+| `code-2-visio-ouverte.png` | la fenêtre : heure, consultant, sujets, photos ; « Rejoindre la visio », « Les sujets » |
+| `code-3-visio-matin.png` | le matin : « Visio aujourd'hui · à 15 h 30 », grise |
+| `code-4-sur-place.png` | sur place : « Le plan d'action » |
+
+Écarts avec la recommandation :
+- **Où** : sur l'Opérationnel seulement, la page d'accueil du dashboard : depuis le 22/11/2026 (Sam), la rangée des
+  vignettes n'existe que là. Pas au téléphone.
+- **Les routes** : `GET /dashboard/plan-action/visite-active?shop=` et `POST /dashboard/plan-action/sujets {shop, visite}`
+  (`consultant/src/plan_fil.php`, `pafVisiteActive`, `pafLienSujets`), sous le préfixe que la session du magasin ouvre
+  déjà. Tests : `php consultant/bin/tests_plan_fil.php`.
+- Une visio sans lien encore : pas de « Rejoindre », une ligne grise « Le lien de la visio vous arrive avec l'ordre du
+  jour. ».

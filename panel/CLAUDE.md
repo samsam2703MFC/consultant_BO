@@ -604,6 +604,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
 - **Plan d'action : le fil** (18/12/2026, `public/dashboard/plan-fil.js` + `.css`, serveur `consultant/src/plan_fil.php`) :
   la page Plan d'action est un fil (visites, visios et leurs rapports, actions, tâches du bureau, client mystère) avec « À
   faire », « En cours », « Fait ce mois-ci » ; voir `consultant/CLAUDE.md`. La vue campagne garde `CockpitVisites`.
+- **La visite active** (18/12/2026, Sam : « si il y a une visite active mettre une vignette dans leur backoffice », puis
+  « Coder les trois » ; `docs/maquettes/visite-active`) : la première vignette de la rangée de l'Opérationnel le jour d'une
+  visite ou d'une visio (`vaVignette`, `vaPanneau`, `vaSujets` de `dashboard.js`, `.db-va` de `dashboard.css`) : grise le
+  matin, `.vif` pendant ; sa fenêtre (celle de « Valeur du magasin ») : « Rejoindre la visio », « Les sujets » (le lien
+  personnel du franchisé, par un POST, l'onglet ouvert dans le clic), « Le plan d'action ». Lue avec la page
+  (`GET /dashboard/plan-action/visite-active`), relue par « Relire » ; pas au téléphone. Gestes au banc :
+  `node docs/maquettes/visite-active/capturer-code.cjs`.
 - **Pas de phrase de résumé au-dessus d'un tableau** (18/12/2026, Sam : « retirer dans l'ensemble du dashboard » les phrases
   du type « Décembre 2026 : 4 magasins comparés par TF Buddy… », puis « Oui code-le » ; `docs/maquettes/sans-phrases-resume`) :
   les écrans repris de TF Buddy (Rapports, Caisse, Factures, Produits, Production, Achats, Préparation) ne redisent plus
