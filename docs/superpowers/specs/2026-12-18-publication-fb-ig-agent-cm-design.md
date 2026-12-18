@@ -2,7 +2,7 @@
 
 Spec de Sam du 18/12/2026 : « Module Marketing : publication FB et IG par l'agent Community manager ». Toute publication
 passe par le community manager de Troop (MET-26), qui pose les questions une par une, prépare le contenu et le soumet à
-validation ; rien ne part sur Meta sans approbation. **Rien n'est codé** : les maquettes avant / après viennent d'abord
+validation ; rien ne part sur Meta sans approbation. Les maquettes avant / après sont venues d'abord
 (règle de Sam), sur les écrans de référence qu'il envoie (écrans 1i, 1j, 1k de « Trooper : assistant IA mobile », pages
 Video Feest et Story Feest de « Écrans LED Promotions Néerlandaises »).
 
@@ -25,6 +25,13 @@ Video Feest et Story Feest de « Écrans LED Promotions Néerlandaises »).
      aux coins arrondis (règle de Sam du 04/12/2026).
    - « Écrans LED Promotions Néerlandaises » : `Video Feest 01…07` et `Story Feest 01…07` (`fetes-video.jsx`,
      `story-fetes.jsx`), le modèle de mise en page écran → story.
+
+5. **Maquette validée** (18/12/2026, « Coder la maquette ») : `marketing/app/docs/maquettes/publication-agent-cm/`.
+6. **Créer ses animations** (18/12/2026, Sam : « je dois pouvoir créer aussi mes animations », « très important ») : la
+   source « Mon animation » ; l'éditeur de film de la régie (assistant vidéo de campagne, étape 6 : scènes, calques photo,
+   texte, prix, entrées animées) gagne un format Story 1080 × 1920 et « Publier en story ». La story est rendue par le même
+   moteur de dessin que les écrans (`signage/public/js/scenes.js`, `drawScene`). Écrans a8 et a9 de la maquette.
+   Plan : `docs/superpowers/plans/2026-12-18-publication-fb-ig-agent-cm.md`.
 
 ## Ce qui existe (à réutiliser)
 
