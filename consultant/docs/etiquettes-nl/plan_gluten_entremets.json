@@ -1,0 +1,367 @@
+{
+ "version": "2026-12-18-gluten-2",
+ "source": "Demande de Sam du 18/12/2026, après le premier envoi (plan_gluten_biscuit.json) : « Oui ajoute-les » — le gluten aussi aux entremets, mignardises et entremets Réveillon dont la fiche ne dit pas biscuit. Le Merveilleux (meringue) n'y est pas. Matières lues le 18/12/2026 par GET /shops/2/recipes/{id}/cost. Le gluten est seulement ajouté, rien n'est retiré.",
+ "allergenes": [
+  {
+   "ingredient": "Chocolat & Caramel - Mignardise (emb.)",
+   "matiere": 432,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Mignardise › Chocolat & Caramel - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Bagatelle Ind.",
+   "matiere": 125,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Bagatelle Ind."
+   ]
+  },
+  {
+   "ingredient": "Bavarois Chocolat - Mignardise (emb)",
+   "matiere": 438,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "lait"
+   ],
+   "fiches": [
+    "Mignardise › Bavarois Chocolat - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Bavarois Framboise - Mignardise (emb)",
+   "matiere": 439,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "lait"
+   ],
+   "fiches": [
+    "Mignardise › Bavarois Framboise - Mignardise",
+    "Mignardise › Bavarois Passion - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Bombe Chocolat Ind.",
+   "matiere": 115,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Bombe Chocolat Ind."
+   ]
+  },
+  {
+   "ingredient": "Chambord Ind.",
+   "matiere": 111,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Chambord Ind."
+   ]
+  },
+  {
+   "ingredient": "Choco & Noisette Ind.",
+   "matiere": 113,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "fruits_a_coque"
+   ],
+   "fiches": [
+    "Entremets - Individuel › Choco & Noisette Ind."
+   ]
+  },
+  {
+   "ingredient": "Duo Chocolat & Passion Ind.",
+   "matiere": 117,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Duo Chocolat & Passion Ind."
+   ]
+  },
+  {
+   "ingredient": "Entremet 120 ⌀ - Chocolat",
+   "matiere": 779,
+   "motif": "Biscuit : entremets Réveillon",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Pâtisserie de fêtes › Réveillon – Chocolat"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Chambord",
+   "matiere": 92,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Chambord"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Cheesecake Citron & Fruits de Bois",
+   "matiere": 780,
+   "motif": "Biscuit : entremets Réveillon",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Pâtisserie de fêtes › Réveillon – Cheesecake Citron & Fruits de Bois"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Foret Noire",
+   "matiere": 101,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Foret Noire"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Framboise & Chocolat",
+   "matiere": 97,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Framboise & Chocolat"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Miserable",
+   "matiere": 96,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Bombe Chocolat"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Passion & Chocolat",
+   "matiere": 98,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Passion & Chocolat"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Petit Louis",
+   "matiere": 94,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Petit Louis"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Praline",
+   "matiere": 781,
+   "motif": "Biscuit : entremets Réveillon",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Pâtisserie de fêtes › Réveillon – Chocolat & Praliné"
+   ]
+  },
+  {
+   "ingredient": "Entremet 120Ø - Tiramisu",
+   "matiere": 91,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - 4/6 personnes › Entremet 120Ø - Tiramisu"
+   ]
+  },
+  {
+   "ingredient": "Foret Noire Ind.",
+   "matiere": 112,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Foret Noire Ind."
+   ]
+  },
+  {
+   "ingredient": "Framboise & Épinard - Mignardise (emb.)",
+   "matiere": 433,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Mignardise › Framboise & Épinard - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Javanais - Mignardise (emb.)",
+   "matiere": 437,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Mignardise › Javanais - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Miel - Mignardise (emb.)",
+   "matiere": 434,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Mignardise › Miel - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Misérable - Mignardises (emb)",
+   "matiere": 441,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Mignardise › Misérable - Mignardises"
+   ]
+  },
+  {
+   "ingredient": "Noix - Mignardise (emb)",
+   "matiere": 442,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [
+    "fruits_a_coque"
+   ],
+   "fiches": [
+    "Mignardise › Noix - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Opéra Ind.",
+   "matiere": 124,
+   "motif": "Biscuit : entremets",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Entremets - Individuel › Opéra Ind."
+   ]
+  },
+  {
+   "ingredient": "Petit Louis - Mignardise (emb)",
+   "matiere": 443,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Mignardise › Petit Louis - Mignardise"
+   ]
+  },
+  {
+   "ingredient": "Tiramisu - Mignardise (emb)",
+   "matiere": 436,
+   "motif": "Biscuit : mignardises",
+   "ajouter": [
+    "gluten"
+   ],
+   "retirer": [],
+   "declares_le_18_12": [],
+   "fiches": [
+    "Mignardise › Tiramisu - Mignardise"
+   ]
+  }
+ ],
+ "traductions": []
+}
