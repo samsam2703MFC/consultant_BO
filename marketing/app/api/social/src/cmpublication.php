@@ -22,6 +22,14 @@ declare(strict_types=1);
  *   POST /siege/publications/conversations/{id}/soumettre     {video: MP4 de la régie, apercu?: JPG de la régie} → 201
  *                                                              {contentId, statut, echeance, conversation} (409 : une question
  *                                                              reste ; 422 : média hors du stockage de la régie)
+ *   GET  /siege/publications/validations?statut=en_attente    {validations: [...]} (en_attente, approuvee, refusee, expiree,
+ *                                                              a_corriger, toutes)
+ *   POST /siege/publications/validations/{contentId}/{approuver|refuser|corriger}  {motif?} → la validation (403 : pas
+ *                                                              valideur ; 409 : déjà décidée, ou l'heure prévue passée ;
+ *                                                              422 : motif manquant)
+ *
+ * Rien ne part chez Meta et rien n'est payé sans validation `approuvee` : l'approbation seule met la story dans la file
+ * (socQueue) et engage son boost ; la file elle-même refuse un post `origine: cm` non approuvé (socRunQueue).
  *
  * Lot 1 : seule la story va jusqu'au bout (une vidéo écran du magasin, ou une animation faite dans l'éditeur de film de la
  * régie) ; un seul magasin. Instagram : au siège seulement (règle du 17/12/2026).
@@ -34,7 +42,10 @@ const SOC_CMPUB_ORDRE = ['type', 'source', 'film', 'magasin', 'reseaux', 'quand'
 const SOC_CMPUB_ORIGINES = ['calendrier', 'campagne', 'regie'];
 const SOC_CMPUB_LOT1 = 'Pas encore : seule la story passe par moi pour l’instant. Utilisez Créer un post.';
 const SOC_CMPUB_BOOST_MIN = 100;      // centimes : 1 €
-const SOC_CMPUB_BOOST_MAX = 20000;    // centimes : 200 €, le plafond du mois d'une boutique chez Troop (pub des posts)
+const SOC_CMPUB_BOOST_MAX = 15000;    // centimes : 150 €, 30 jours au plafond du jour
+const SOC_CMPUB_BOOST_JOUR = 500;     // centimes : 5 € par jour au plus, le plafond de Troop pour la pub des posts (spec, « plafonds Troop »)
+const SOC_CMPUB_BOOST_RAYON = 8;      // km : le rayon de la pub des posts chez Troop (réglage `pub.rayon`, 8 par défaut)
+const SOC_CMPUB_STATUTS = ['en_attente' => 'À valider', 'approuvee' => 'Approuvée', 'refusee' => 'Refusée', 'expiree' => 'Expirée', 'a_corriger' => 'À corriger'];
 const SOC_CMPUB_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const SOC_CMPUB_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const SOC_CMPUB_MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -50,6 +61,11 @@ function socCmPubRoute(string $method, string $path): ?array
         if ($method === 'POST' && $action === 'reponses') { $b = body(); return [200, socCmPubRepondre($m[1], (string) ($b['cle'] ?? ''), $b['valeur'] ?? null)]; }
         if ($method === 'POST' && $action === 'abandon') { return [200, socCmPubAbandonner($m[1])]; }
         if ($method === 'POST' && $action === 'soumettre') { return [201, socCmPubSoumettre($m[1], body())]; }
+    }
+    if ($method === 'GET' && $path === '/siege/publications/validations') { return [200, ['validations' => socCmPubValidations((string) ($_GET['statut'] ?? 'en_attente'))]]; }
+    if ($method === 'POST' && preg_match('#^/siege/publications/validations/([\w.-]{1,64})/(approuver|refuser|corriger)$#', $path, $m)) {
+        $b = body();
+        return [200, socCmPubDecider($m[1], $m[2], is_scalar($b['motif'] ?? null) ? (string) $b['motif'] : '')];
     }
     throw new HttpError(404, 'route inconnue : ' . $method . ' ' . $path);
 }
@@ -122,7 +138,13 @@ function socCmPubEcrire(array $c): void
     $json = static fn ($v) => json_encode($v === [] ? new stdClass() : $v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     Db::exec('INSERT INTO mar_sa_cm_conversation (id, auteur, origine, contexte, reponses, statut, content_id, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?)
               ON DUPLICATE KEY UPDATE contexte = VALUES(contexte), reponses = VALUES(reponses), statut = VALUES(statut), content_id = VALUES(content_id), maj_le = VALUES(maj_le)',
-        [$c['id'], $c['auteur'], $c['origine'], $json($c['contexte']), $json($c['reponses']), $c['statut'], $c['content_id'], $c['cree_le'], date('Y-m-d H:i:s')]);
+        [$c['id'], $c['auteur'], $c['origine'], $json($c['contexte']), $json($c['reponses']), $c['statut'], $c['content_id'], $c['cree_le'], socCmPubMaintenant()]);
+}
+
+/** Maintenant, à la microseconde (les dates de mar_sa_cm_conversation). */
+function socCmPubMaintenant(): string
+{
+    return (new DateTimeImmutable())->format('Y-m-d H:i:s.u');
 }
 
 /** Les magasins qu'on peut viser : Page Facebook reliée ; avec une campagne, ceux de la campagne. */
@@ -167,7 +189,7 @@ function socCmPubOuvrir(array $b): array
             'debut' => $op['start'] ?? null, 'fin' => $op['end'] ?? null];
     }
     $c = ['id' => bin2hex(random_bytes(12)), 'auteur' => socCmPubAuteur(), 'origine' => $origine, 'contexte' => $ctx, 'reponses' => [],
-        'statut' => 'en_cours', 'content_id' => null, 'cree_le' => date('Y-m-d H:i:s'), 'maj_le' => date('Y-m-d H:i:s')];
+        'statut' => 'en_cours', 'content_id' => null, 'cree_le' => socCmPubMaintenant(), 'maj_le' => socCmPubMaintenant()];
     if ($origine === 'regie') {
         // « Publier en story » de la régie : la story, sa source, le film et le magasin sont connus.
         $source = (string) ($b['source'] ?? 'video_ecran');
@@ -302,6 +324,9 @@ function socCmPubValeur(array $conv, array $q, mixed $v): mixed
             if ($n !== 0 && ($n < SOC_CMPUB_BOOST_MIN || $n > SOC_CMPUB_BOOST_MAX)) {
                 throw new HttpError(422, 'Un boost va de ' . socCmPubEuros(SOC_CMPUB_BOOST_MIN) . ' à ' . socCmPubEuros(SOC_CMPUB_BOOST_MAX) . '.');
             }
+            if ($n !== 0 && socCmPubBoostJours($n) === null) {
+                throw new HttpError(422, 'Ce montant ne se répartit pas en jours égaux de ' . socCmPubEuros(SOC_CMPUB_BOOST_JOUR) . ' au plus : essayez un montant rond.');
+            }
             return $n;
     }
     throw new HttpError(422, 'Question inconnue.');
@@ -409,7 +434,7 @@ function socCmPubVue(array $c, bool $reprise = false): array
         'reponses' => (object) $c['reponses'], 'question' => $q, 'contentId' => $c['content_id'],
         'contexte' => (object) array_filter(['date' => $ctx['date'] ?? null, 'campagneId' => $ctx['campagneId'] ?? null, 'filmId' => $ctx['filmId'] ?? null,
             'magasin' => $ctx['magasin'] ?? null], static fn ($x) => $x !== null),
-        'creeLe' => $c['cree_le'], 'majLe' => $c['maj_le']];
+        'creeLe' => substr($c['cree_le'], 0, 19), 'majLe' => substr($c['maj_le'], 0, 19)];
 }
 
 /* --- soumettre au franchiseur -------------------------------------------------------------------- */
@@ -491,4 +516,173 @@ function socCmPubSoumettre(string $id, array $b): array
     }
     socLog(socUser(), 'Community manager', '« ' . $post['title'] . ' » soumise à validation, pour ' . socCmPubQuandLibelle($le));
     return ['contentId' => $cid, 'statut' => 'À valider', 'echeance' => $le, 'conversation' => socCmPubVue($c)];
+}
+
+/* --- valider, refuser, expirer ------------------------------------------------------------------- */
+
+/**
+ * La durée d'un boost : des jours égaux d'au plus 5 € (le plafond du jour de Troop), en centimes ronds ; 3 jours au moins
+ * quand le montant le permet (1 € par jour au moins). Rend [jours, centimes par jour], ou null.
+ */
+function socCmPubBoostJours(int $centimes): ?array
+{
+    $min = max(1, (int) ceil($centimes / SOC_CMPUB_BOOST_JOUR));
+    foreach ([range(max(3, $min), 30), $min <= 2 ? range($min, 2) : []] as $plage) {
+        foreach ($plage as $j) {
+            if ($centimes % $j === 0 && intdiv($centimes, $j) >= 100 && intdiv($centimes, $j) <= SOC_CMPUB_BOOST_JOUR) { return [$j, intdiv($centimes, $j)]; }
+        }
+    }
+    return null;
+}
+
+/**
+ * Qui peut valider : la personne connectée au Marketing (session réseau), et, si le réglage `cm_valideurs` (identifiants du
+ * Marketing, Paramètres & connexions › Droits) n'est pas vide, une de celles qu'il nomme. 403 sinon.
+ */
+function socCmPubValideur(): bool
+{
+    $liste = array_values(array_filter(array_map(static fn ($x) => trim((string) $x), (array) (socSetting('cm_valideurs') ?? [])), static fn ($x) => $x !== ''));
+    if (!$liste) { return true; }
+    $s = socSessionMarketingCharge();
+    if ($s === null || !in_array((string) ($s['u'] ?? ''), $liste, true)) {
+        throw new HttpError(403, 'Seules les personnes désignées dans Paramètres & connexions › Droits valident les publications du community manager.');
+    }
+    return true;
+}
+
+/** Une ligne de mar_sa_validation et son post, tels que l'écran les lit. */
+function socCmPubValidationVue(array $v, ?array $post = null): array
+{
+    $post ??= socItem('posts', (string) $v['content_id']) ?? [];
+    $mag = (string) (((array) ($post['shops'] ?? []))[0] ?? '');
+    $s = $mag !== '' ? socShop($mag) : null;
+    $ch = (array) ($post['ch'][$mag] ?? []);
+    $echeance = substr((string) $v['echeance'], 0, 16);
+    return ['contentId' => (string) $v['content_id'], 'statut' => (string) $v['statut'], 'libelle' => SOC_CMPUB_STATUTS[(string) $v['statut']] ?? (string) $v['statut'],
+        'titre' => (string) ($post['title'] ?? ''), 'magasin' => ['id' => $mag, 'nom' => (string) ($s['name'] ?? $mag)],
+        'reseaux' => array_values(array_filter(['fb' => !empty($ch['fb']) ? 'fb' : null, 'ig' => !empty($ch['ig']) ? 'ig' : null])),
+        'echeance' => $echeance, 'echeanceLibelle' => socCmPubQuandLibelle($echeance), 'boost' => (int) $v['boost_centimes'],
+        'campagneId' => $post['campaign'] ?? null, 'storyVideo' => $post['storyVideo'] ?? null, 'storyImg' => $post['storyImg'] ?? null,
+        'filmId' => $post['filmId'] ?? null, 'conversationId' => $post['conversation'] ?? null, 'statutPost' => (string) ($post['status'] ?? ''),
+        'demandeePar' => (string) $v['demandee_par'], 'demandeeLe' => (string) $v['demandee_le'],
+        'decideePar' => $v['decidee_par'] !== null ? (string) $v['decidee_par'] : null, 'decideeLe' => $v['decidee_le'] !== null ? (string) $v['decidee_le'] : null,
+        'motif' => $v['motif'] !== null ? (string) $v['motif'] : null];
+}
+
+/** Les validations d'un statut (en_attente par défaut ; `toutes`), la plus proche échéance d'abord ; 200 au plus. */
+function socCmPubValidations(string $statut): array
+{
+    if ($statut !== 'toutes' && !isset(SOC_CMPUB_STATUTS[$statut])) { throw new HttpError(422, 'Statut inconnu : ' . implode(', ', array_keys(SOC_CMPUB_STATUTS)) . ' ou toutes.'); }
+    $rows = $statut === 'toutes'
+        ? Db::rows('SELECT * FROM mar_sa_validation ORDER BY echeance DESC LIMIT 200')
+        : Db::rows('SELECT * FROM mar_sa_validation WHERE statut = ? ORDER BY echeance' . ($statut === 'en_attente' ? '' : ' DESC') . ' LIMIT 200', [$statut]);
+    return array_map(static fn ($v) => socCmPubValidationVue($v), $rows);
+}
+
+/**
+ * Décide d'une story soumise. Approuver : verrou sur la validation (deux clics, deux onglets : un seul passe, l'autre 409) ;
+ * l'heure prévue passée → expirée, 409, rien n'est publié ni payé ; sinon le boost est engagé chez Troop (refusé : rien
+ * n'est décidé), la validation approuvée, le post « Programmé » et mis dans la file. Refuser : motif obligatoire, le post
+ * « Refusé ». Corriger : motif obligatoire, le post « Brouillon », la conversation rouverte à « Quand ? ».
+ */
+function socCmPubDecider(string $contentId, string $decision, string $motif = ''): array
+{
+    if (!in_array($decision, ['approuver', 'refuser', 'corriger'], true)) { throw new HttpError(404, 'Décision inconnue.'); }
+    socCmPubValideur();
+    $motif = mb_substr(trim($motif), 0, 500);
+    if ($decision !== 'approuver' && $motif === '') {
+        throw new HttpError(422, $decision === 'refuser' ? 'Dites pourquoi vous refusez : le community manager le lira.' : 'Dites quoi corriger : le community manager le lira.');
+    }
+    $qui = socCmPubAuteur();
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $v = Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ? FOR UPDATE', [$contentId]);
+        $post = $v !== null ? socItem('posts', $contentId) : null;
+        if ($v === null || $post === null || ($post['origine'] ?? '') !== 'cm') { throw new HttpError(404, 'Publication introuvable.'); }
+        if ($v['statut'] !== 'en_attente') { throw new HttpError(409, 'Déjà décidée : ' . mb_strtolower(SOC_CMPUB_STATUTS[$v['statut']] ?? $v['statut']) . '.'); }
+        $now = date('Y-m-d H:i:s');
+        $titre = (string) ($post['title'] ?? $contentId);
+        if ($decision === 'approuver' && strtotime((string) $v['echeance']) <= time()) {
+            Db::exec("UPDATE mar_sa_validation SET statut = 'expiree', decidee_par = NULL, decidee_le = ? WHERE content_id = ?", [$now, $contentId]);
+            $post['status'] = 'Expiré';
+            socItemPut('posts', $post);
+            socUnqueue($contentId);
+            $pdo->commit();
+            socLog($qui, 'Community manager', '« ' . $titre . ' » expirée : approuvée après l’heure prévue, rien n’est publié');
+            throw new HttpError(409, 'L’heure prévue est passée : rien n’est publié.');
+        }
+        $nouveau = ['approuver' => 'approuvee', 'refuser' => 'refusee', 'corriger' => 'a_corriger'][$decision];
+        if ($decision === 'approuver') {
+            $boost = (int) $v['boost_centimes'];
+            if ($boost > 0) {
+                $plan = socCmPubBoostJours($boost);
+                if ($plan === null) { throw new HttpError(422, 'Le boost ne se répartit pas en jours égaux de ' . socCmPubEuros(SOC_CMPUB_BOOST_JOUR) . ' au plus.'); }
+                [$jours, $parJour] = $plan;
+                // Troop compte la pub dans le budget du mois du magasin (402 au-delà) ; la même référence ne se compte pas deux fois.
+                socPpEngager((string) ((array) $post['shops'])[0], $contentId, $titre, ['n' => $parJour * 100 + $jours, 'nom' => 'Boost de la story',
+                    'montre' => $boost / 100, 'reel' => $boost / 100, 'jours' => $jours, 'rayon' => SOC_CMPUB_BOOST_RAYON], ['name' => socUser()]);
+                $post['pub'] = true;
+            }
+            $post['status'] = 'Programmé';
+        } elseif ($decision === 'refuser') {
+            $post['status'] = 'Refusé';
+        } else {
+            $post['status'] = 'Brouillon';
+            $cr = Db::row('SELECT * FROM mar_sa_cm_conversation WHERE id = ? FOR UPDATE', [(string) ($post['conversation'] ?? '')]);
+            if ($cr !== null) {
+                $c = socCmPubLigne($cr);
+                unset($c['reponses']['quand']);
+                $c['statut'] = 'en_cours';
+                $c['contexte']['correction'] = $motif;
+                socCmPubEcrire($c);
+            }
+        }
+        Db::exec('UPDATE mar_sa_validation SET statut = ?, decidee_par = ?, decidee_le = ?, motif = ? WHERE content_id = ?',
+            [$nouveau, $qui, $now, $motif !== '' ? $motif : null, $contentId]);
+        $post['validation'] = ['statut' => $nouveau, 'motif' => $motif !== '' ? $motif : null, 'le' => $now];
+        socItemPut('posts', $post);
+        if ($decision === 'approuver') { socQueue($post); } else { socUnqueue($contentId); }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
+    }
+    socLog($qui, 'Community manager', '« ' . $titre . ' » ' . ['approuver' => 'approuvée', 'refuser' => 'refusée', 'corriger' => 'à corriger'][$decision]
+        . ($motif !== '' ? ' : ' . $motif : '') . ($decision === 'approuver' ? ', programmée pour ' . socCmPubQuandLibelle(substr((string) $v['echeance'], 0, 16)) : ''));
+    return socCmPubValidationVue(Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ?', [$contentId]), $post);
+}
+
+/** Les stories en attente dont l'heure prévue est passée : expirées, rien publié ni payé (cron). Rend combien. */
+function socCmPubExpirer(): int
+{
+    $n = 0;
+    foreach (Db::rows("SELECT content_id FROM mar_sa_validation WHERE statut = 'en_attente' AND echeance <= ?", [date('Y-m-d H:i:s')]) as $r) {
+        $id = (string) $r['content_id'];
+        $pdo = Db::pdo();
+        $pdo->beginTransaction();
+        try {
+            $v = Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ? FOR UPDATE', [$id]);
+            if ($v === null || $v['statut'] !== 'en_attente' || strtotime((string) $v['echeance']) > time()) { $pdo->commit(); continue; }
+            Db::exec("UPDATE mar_sa_validation SET statut = 'expiree', decidee_le = ? WHERE content_id = ?", [date('Y-m-d H:i:s'), $id]);
+            $post = socItem('posts', $id);
+            if ($post !== null) { $post['status'] = 'Expiré'; $post['validation'] = ['statut' => 'expiree', 'motif' => null, 'le' => date('Y-m-d H:i:s')]; socItemPut('posts', $post); }
+            socUnqueue($id);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) { $pdo->rollBack(); }
+            throw $e;
+        }
+        socLog('Système', 'Community manager', '« ' . ($post['title'] ?? $id) . ' » expirée : pas validée avant l’heure prévue, rien n’est publié');
+        $n++;
+    }
+    return $n;
+}
+
+/** Vrai si un post du community manager peut partir : sa validation est approuvée. Les autres posts : toujours. */
+function socCmPubPeutPartir(?array $post): bool
+{
+    if ($post === null || ($post['origine'] ?? '') !== 'cm') { return true; }
+    $v = Db::row('SELECT statut FROM mar_sa_validation WHERE content_id = ?', [(string) $post['id']]);
+    return $v !== null && $v['statut'] === 'approuvee';
 }

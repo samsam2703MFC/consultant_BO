@@ -187,7 +187,9 @@ function socRoute(string $method, string $path): array
         // Les réglages non secrets modifiables depuis l'écran.
         $permis = ['url_publique' => 'string', 'url_bo' => 'string', 'marketing_api' => 'string', 'marketing_media_api' => 'string', 'webshop_url' => 'string', 'landing_url' => 'string', 'utilisateur' => 'string', 'marge' => 'float', 'catalogue' => 'array', 'instagram_unique' => 'bool', 'lien_texte' => 'array', 'lien_fiche' => 'bool', 'etiquettes_modeles' => 'etiquettes', 'charte_editoriale' => 'charte', 'ia_modele' => 'string', 'visuels_modeles' => 'visuels',
             // Le stockage public de la régie (OVH S3) : les stories du community manager n'acceptent que ses MP4 (src/cmpublication.php).
-            'regie_s3_base' => 'string'];
+            'regie_s3_base' => 'string',
+            // Qui valide les publications du community manager (identifiants du Marketing ; vide : toute session réseau).
+            'cm_valideurs' => 'array'];
         $faits = [];
         foreach (body() as $k => $v) {
             if (!isset($permis[$k])) { continue; }

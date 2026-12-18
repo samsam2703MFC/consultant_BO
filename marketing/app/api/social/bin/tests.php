@@ -6502,6 +6502,110 @@ check('cm soumettre : rien dans la file de publication', (int) Db::row('SELECT C
 [, $cv] = $fr('GET', '/siege/publications/conversations/' . $cmId);
 [$code] = $cmSoum($cmId, ['video' => $cmVideo]);
 check('cm soumettre : la conversation passe « soumise », avec son post ; la resoumettre → 409', $cv['statut'] === 'soumise' && $cv['contentId'] === $cmContent && $code === 409, json_encode($cv));
+$scelleCm = static function (array $d, string $secret): string {
+    $b64 = static fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+    $charge = $b64((string) json_encode($d));
+    return $charge . '.' . $b64(hash_hmac('sha256', $charge, $secret, true));
+};
+// Valider, refuser, expirer (tâche 4 ; Review Focus 1 à 3). Troop simulé : la pub des posts (pub_engager), comptée.
+$cmTroopAvant = TroopCm::$transport; $cmEngage = [];
+TroopCm::$transport = static function (array $c) use (&$cmEngage): array {
+    if ($c['op'] === 'pub_engager') { $cmEngage[] = $c; return [200, ['reel' => (float) $c['montre'], 'deja' => false]]; }
+    if ($c['op'] === 'pub_liberer') { return [200, ['rendu' => true]]; }
+    return [200, ['budget' => ['epuise' => false]]];
+};
+$cmMetaAvant = Meta::$transport; $cmMeta = [];
+Meta::$transport = static function (string $m, string $url, array $p) use (&$cmMeta, $cmMetaAvant): array {
+    $cmMeta[] = [$m, preg_replace('#^https://graph\.facebook\.com/v[\d.]+/#', '', $url), $p];
+    return $cmMetaAvant($m, $url, $p);
+};
+$cmDec = static fn (string $cid, string $d, array $b = []) => $fr('POST', '/siege/publications/validations/' . $cid . '/' . $d, $b);
+$cmFile = static fn (string $cid) => Db::rows('SELECT shop_id, canal, statut, meta_id, code_erreur, erreur FROM mar_sa_publication WHERE content_id = ? ORDER BY canal', [$cid]);
+// Une story de la régie, prête et soumise : rend son contentId.
+$cmPrete = static function (string $quand, string $reseaux = 'fb', string $boost = '0') use ($fr, $cmRep, $cmSoum, $cmVideo): string {
+    [, $c] = $fr('POST', '/siege/publications/conversations', ['origine' => 'regie', 'filmId' => 'f-buche', 'nom' => 'Bûche praliné', 'duree' => 7.5, 'magasin' => '4']);
+    $cmRep((string) $c['id'], 'reseaux', $reseaux); $cmRep((string) $c['id'], 'quand', $quand); $cmRep((string) $c['id'], 'boost', $boost);
+    [, $b] = $cmSoum((string) $c['id'], ['video' => $cmVideo]);
+    return (string) ($b['contentId'] ?? '');
+};
+$cmDemain = date('Y-m-d', strtotime('+1 day'));
+[$code, $b] = $fr('GET', '/siege/publications/validations');
+$cmLigne = array_values(array_filter($b['validations'] ?? [], static fn ($v) => $v['contentId'] === $cmContent))[0] ?? [];
+check('cm validations : la story attend, avec son magasin, ses réseaux, son heure (l’échéance) et son boost', $code === 200 && ($cmLigne['statut'] ?? '') === 'en_attente'
+    && ($cmLigne['magasin']['nom'] ?? '') === 'Halle' && ($cmLigne['reseaux'] ?? []) === ['fb', 'ig'] && ($cmLigne['echeance'] ?? '') === $cmLundi . ' 11:30'
+    && ($cmLigne['boost'] ?? 0) === 2000 && ($cmLigne['storyVideo'] ?? '') === $cmVideo, json_encode($b));
+[$code] = $cmDec($cmContent, 'refuser');
+[$code2] = $cmDec($cmContent, 'corriger', ['motif' => '  ']);
+check('cm refuser ou corriger sans motif → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
+// Les valideurs désignés (Paramètres & connexions › Droits) : une autre personne → 403.
+putenv('MAR_SESSION_SECRET=' . str_repeat('s', 40));
+socSettingPut('cm_valideurs', ['42'], false);
+$_COOKIE['mar_session'] = $scelleCm(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() + 3600], str_repeat('s', 40));
+[$code, $b] = $cmDec($cmContent, 'approuver');
+unset($_COOKIE['mar_session']);
+[$code2] = $cmDec($cmContent, 'approuver');
+check('cm valideurs = [42] : la personne 7 → 403, sans session → 403, rien n’est décidé', $code === 403 && $code2 === 403
+    && Db::row('SELECT statut FROM mar_sa_validation WHERE content_id = ?', [$cmContent])['statut'] === 'en_attente', json_encode([$code, $b, $code2]));
+$_COOKIE['mar_session'] = $scelleCm(['u' => 42, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Valideur', 'e' => time() + 3600], str_repeat('s', 40));
+[$code, $b] = $cmDec($cmContent, 'approuver');
+unset($_COOKIE['mar_session']);
+socSettingDelete('cm_valideurs');
+$cmRow = socItem('posts', $cmContent) ?? [];
+check('cm approuver (valideur 42) → la story programmée : une ligne fb_story et une ig_story pour Halle, à lundi 11:30', $code === 200 && ($b['statut'] ?? '') === 'approuvee'
+    && array_map(static fn ($r) => $r['shop_id'] . ':' . $r['canal'], $cmFile($cmContent)) === ['4:fb_story', '4:ig_story'] && ($cmRow['status'] ?? '') === 'Programmé'
+    && Db::row('SELECT MIN(prevue_le) p FROM mar_sa_publication WHERE content_id = ?', [$cmContent])['p'] === $cmLundi . ' 11:30:00'
+    && Db::row('SELECT decidee_par FROM mar_sa_validation WHERE content_id = ?', [$cmContent])['decidee_par'] === '42', json_encode([$code, $b, $cmFile($cmContent)]));
+check('cm approuver : un boost de 20 € engagé chez Troop (4 jours à 5 €, au plus 5 € par jour) et gardé', count($cmEngage) === 1 && (int) $cmEngage[0]['n'] === 50004
+    && (float) $cmEngage[0]['montre'] === 20.0 && $cmEngage[0]['ref'] === 'pub.' . $cmContent
+    && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post WHERE post_id = ?', [$cmContent])['n'] === 1, json_encode($cmEngage));
+[$code, $b] = $cmDec($cmContent, 'approuver');
+check('cm approuver une seconde fois (double clic, deux onglets) → 409 ; toujours 2 lignes et 1 boost', $code === 409 && count($cmFile($cmContent)) === 2 && count($cmEngage) === 1
+    && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post WHERE post_id = ?', [$cmContent])['n'] === 1, json_encode([$code, $b]));
+check('cm : chaque décision est au journal', (int) Db::row("SELECT COUNT(*) n FROM mar_sa_activite WHERE quoi = 'Community manager' AND detail LIKE ?", ['%approuvée%'])['n'] >= 1);
+// Approuver après l'heure prévue (le cron d'expiration pas encore passé) : refusé, expirée, rien dans la file.
+$cmTard = $cmPrete($cmDemain . ' 09:00');
+Db::exec('UPDATE mar_sa_validation SET echeance = ? WHERE content_id = ?', [date('Y-m-d H:i:s', time() - 60), $cmTard]);
+[$code, $b] = $cmDec($cmTard, 'approuver');
+check('cm approuver après l’échéance → 409 « L’heure prévue est passée : rien n’est publié. », expirée, 0 ligne', $code === 409
+    && $b['error'] === 'L’heure prévue est passée : rien n’est publié.' && Db::row('SELECT statut FROM mar_sa_validation WHERE content_id = ?', [$cmTard])['statut'] === 'expiree'
+    && $cmFile($cmTard) === [] && (socItem('posts', $cmTard)['status'] ?? '') === 'Expiré', json_encode([$code, $b]));
+// La file ne publie jamais un post du community manager qui n'est pas approuvé, même si une ligne y est.
+$cmGarde = $cmPrete($cmDemain . ' 09:30');
+Db::exec('INSERT INTO mar_sa_publication (content_id, shop_id, canal, prevue_le, statut, maj_le) VALUES (?,?,?,?,?,?)',
+    [$cmGarde, '4', 'fb_story', date('Y-m-d H:i:s', time() - 60), 'attente', date('Y-m-d H:i:s')]);
+$cmMeta = [];
+socRunQueue($cmGarde);
+check('cm : une ligne de file glissée à la main pour une story en attente → socRunQueue n’appelle pas Meta, la ligne est retirée', $cmMeta === [] && $cmFile($cmGarde) === []
+    && (socItem('posts', $cmGarde)['status'] ?? '') === 'À valider', json_encode([$cmMeta, $cmFile($cmGarde)]));
+// L'expiration au cron.
+Db::exec('UPDATE mar_sa_validation SET echeance = ? WHERE content_id = ?', [date('Y-m-d H:i:s', time() - 60), $cmGarde]);
+$n1 = socCmPubExpirer(); $n2 = socCmPubExpirer();
+check('cm expirer : 1 story échue → expirée, le post « Expiré » ; relancé → 0', $n1 === 1 && $n2 === 0 && (socItem('posts', $cmGarde)['status'] ?? '') === 'Expiré'
+    && Db::row('SELECT statut FROM mar_sa_validation WHERE content_id = ?', [$cmGarde])['statut'] === 'expiree', json_encode([$n1, $n2]));
+// Corriger : la conversation se rouvre à « Quand ? » ; resoumise, la même story ; puis refusée.
+$cmCorr = $cmPrete($cmDemain . ' 10:00', 'les_deux');
+[$code, $b] = $cmDec($cmCorr, 'corriger', ['motif' => 'Plutôt l’après-midi.']);
+$cmConvId = (string) (socItem('posts', $cmCorr)['conversation'] ?? '');
+[, $cv] = $fr('GET', '/siege/publications/conversations/' . $cmConvId);
+check('cm corriger → « à corriger », le post en brouillon, la conversation rouverte à « Quand ? »', $code === 200 && ($b['statut'] ?? '') === 'a_corriger'
+    && (socItem('posts', $cmCorr)['status'] ?? '') === 'Brouillon' && $cv['statut'] === 'en_cours' && ($cv['question']['cle'] ?? '') === 'quand', json_encode([$b, $cv['question'] ?? null]));
+$cmRep($cmConvId, 'quand', $cmDemain . ' 15:00');
+[$code, $b] = $cmSoum($cmConvId, ['video' => $cmVideo]);
+check('cm resoumise après correction : la même story, de nouveau en attente, à 15:00', $code === 201 && ($b['contentId'] ?? '') === $cmCorr
+    && Db::row('SELECT statut, echeance, motif FROM mar_sa_validation WHERE content_id = ?', [$cmCorr]) === ['statut' => 'en_attente', 'echeance' => $cmDemain . ' 15:00:00', 'motif' => null], json_encode($b));
+// Le franchisé le voit dans son calendrier, sans rien à faire.
+$cmEtat = sfEtat('4', ['shops' => ['4'], 'name' => 'Franchisé']);
+$cmVu = array_values(array_filter($cmEtat['posts'], static fn ($p) => $p['id'] === $cmCorr))[0] ?? [];
+check('cm : le franchisé de Halle voit la story « À valider par le réseau » dans son calendrier', ($cmVu['status'] ?? '') === 'À valider par le réseau' && ($cmVu['cm'] ?? false) === true
+    && ($cmVu['own'] ?? true) === false, json_encode($cmVu));
+[$code, $b] = $cmDec($cmCorr, 'refuser', ['motif' => 'Pas cette semaine.']);
+check('cm refuser (avec motif) → refusée, le post « Refusé », rien dans la file', $code === 200 && ($b['statut'] ?? '') === 'refusee' && ($b['motif'] ?? '') === 'Pas cette semaine.'
+    && (socItem('posts', $cmCorr)['status'] ?? '') === 'Refusé' && $cmFile($cmCorr) === [], json_encode($b));
+[$code] = $cmDec('cm0000000000000000', 'approuver');
+[$code2] = $cmDec($cmCorr, 'publier');
+check('cm : une publication inconnue → 404, une décision inconnue → 404', $code === 404 && $code2 === 404, json_encode([$code, $code2]));
+[$code, $b] = $fr('GET', '/siege/publications/validations', [], ['statut' => 'refusee']);
+check('cm validations ?statut=refusee : la story refusée seule', $code === 200 && array_column($b['validations'], 'contentId') === [$cmCorr], json_encode($b));
 /*CMPUB-FIN*/
 
 

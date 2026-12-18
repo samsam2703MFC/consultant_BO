@@ -313,7 +313,8 @@ function socInstall(): void
     // reprise à la dernière), la validation du franchiseur (rien ne part chez Meta sans `approuvee`), les relevés J+1 / J+7.
     Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_cm_conversation (id VARCHAR(40) PRIMARY KEY, auteur VARCHAR(120) NOT NULL, origine VARCHAR(20) NOT NULL,'
         . 'contexte LONGTEXT NOT NULL, reponses LONGTEXT NOT NULL, statut VARCHAR(12) NOT NULL DEFAULT \'en_cours\', content_id VARCHAR(64) NULL,'
-        . 'cree_le DATETIME NOT NULL, ' . $maj . ', KEY idx_auteur (auteur, statut))' . $t);
+        // À la microseconde : « la dernière conversation en cours » ne dépend pas de deux réponses dans la même seconde.
+        . 'cree_le DATETIME(6) NOT NULL, maj_le DATETIME(6) NOT NULL, KEY idx_auteur (auteur, statut))' . $t);
     Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_validation (content_id VARCHAR(64) PRIMARY KEY, statut VARCHAR(12) NOT NULL DEFAULT \'en_attente\','
         . 'demandee_par VARCHAR(120) NOT NULL, demandee_le DATETIME NOT NULL, echeance DATETIME NOT NULL, decidee_par VARCHAR(120) NULL,'
         . 'decidee_le DATETIME NULL, motif TEXT NULL, boost_centimes INT NOT NULL DEFAULT 0, KEY idx_statut (statut, echeance))' . $t);

@@ -12,6 +12,7 @@ declare(strict_types=1);
  *   20 5 * * *  php bin/cron.php audit      audit des routes de l'API TFBuddy
  *   12 * * * *  php bin/cron.php hors       posts publiés hors module sur les Pages des boutiques : guet, retraits échus (si allumé), fil et e-mail
  *   * * * *     php bin/cron.php verif      vérification des posts par le community manager : missions en attente, passe de la semaine à son heure
+ *   * * * * *   php bin/cron.php cm         publications du community manager : validations expirées (src/cmpublication.php)
  *
  * Un verrou par tâche : une exécution longue n'en chevauche pas une autre.
  */
@@ -35,9 +36,10 @@ try {
         'audit' => socAuditRun(),
         'hors'  => socHmCron(),
         'verif' => socVerifTraiter() + ['passe' => socVerifPasseSiDue()],
-        default => throw new InvalidArgumentException('tâche inconnue : ' . $tache . ' (queue | repost | sync | conn | ids | audit | hors | verif)'),
+        'cm'    => ['expirees' => socCmPubExpirer()],
+        default => throw new InvalidArgumentException('tâche inconnue : ' . $tache . ' (queue | repost | sync | conn | ids | audit | hors | verif | cm)'),
     };
-    if (!in_array($tache, ['queue', 'repost', 'verif'], true) || ($r['publies'] ?? 0) > 0 || ($r['faites'] ?? 0) > 0 || ($r['passe'] ?? null) !== null || ($r['lancees'] ?? 0) > 0 || ($r['rendues'] ?? 0) > 0 || ($r['nouveaux'] ?? 0) > 0 || !empty($r['erreur'])) {
+    if (!in_array($tache, ['queue', 'repost', 'verif', 'cm'], true) || ($r['expirees'] ?? 0) > 0 || ($r['releves'] ?? 0) > 0 || ($r['publies'] ?? 0) > 0 || ($r['faites'] ?? 0) > 0 || ($r['passe'] ?? null) !== null || ($r['lancees'] ?? 0) > 0 || ($r['rendues'] ?? 0) > 0 || ($r['nouveaux'] ?? 0) > 0 || !empty($r['erreur'])) {
         echo date('Y-m-d H:i:s') . ' ' . $tache . ' ' . json_encode($r, JSON_UNESCAPED_UNICODE) . "\n";
     }
 } catch (Throwable $e) {

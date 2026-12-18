@@ -419,6 +419,12 @@ function socRunQueue(?string $postId = null, int $max = 60): array
     $shops = [];
     foreach (socShops() as $s) { $shops[$s['id']] = $s; }
     foreach ($rows as $r) {
+        // Une story du community manager ne part qu'approuvée par le réseau (src/cmpublication.php) : une ligne sans
+        // validation approuvée est retirée de la file, sans appel à Meta ni changement du post.
+        if (function_exists('socCmPubPeutPartir') && !socCmPubPeutPartir(socItem('posts', (string) $r['content_id']))) {
+            Db::exec("DELETE FROM mar_sa_publication WHERE id = ? AND statut = 'attente'", [$r['id']]);
+            continue;
+        }
         // Réservation : deux crons simultanés ne publient pas deux fois.
         if (Db::exec("UPDATE mar_sa_publication SET statut = 'en_cours', essais = essais + 1, maj_le = ? WHERE id = ? AND statut = 'attente'", [$now, $r['id']]) === 0) { continue; }
         $post = socItem('posts', (string) $r['content_id']);
