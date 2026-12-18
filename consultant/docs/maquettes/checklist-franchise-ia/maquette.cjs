@@ -4,10 +4,10 @@
  * script.
  *   1. Le franchisé : le vrai dashboard (Plan d'action › le rapport de visite, banc des vidéos, panel/tools/videos/mock.js).
  *      avant-franchise.png (la checklist n'est qu'un compte), apres-1-franchise.png (toute la checklist, module par module, et
- *      la revue du contrôle qualité : chaque produit sur 5, la moyenne).
+ *      la revue du contrôle qualité : la photo, le score sur 5 et la note du contrôleur de chaque produit).
  *   2. Le consultant : la vraie étape 5 « Le rapport » du cockpit (banc de ../types-visite/lot3/reel-rapport.js, le vrai
  *      code sur SQLite). avant-consultant.png (la carte « La checklist » : les écarts), apres-2-consultant.png (tous les
- *      points et leur réponse, « Corriger via IA », la revue du contrôle qualité : 3 produits notés de 1 à 5), apres-3-ia.png
+ *      points et leur réponse, « Corriger via IA », la revue du contrôle qualité : photo, score de 1 à 5, note du contrôleur), apres-3-ia.png
  *      (les propositions de l'IA, à accepter une par une).
  * Sont des EXEMPLES : Magasin A, Consultant A, les points, les réponses et les commentaires.
  *   node consultant/docs/maquettes/checklist-franchise-ia/maquette.cjs */
@@ -165,15 +165,18 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
     c.querySelector('.mko-ct').style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap';
     c.querySelector('.mko-corps').innerHTML = css + h + (ia ? '<div class="ck-note">L’IA corrige l’orthographe et la tournure, et signale une réponse qui contredit son commentaire. Elle ne change ni une réponse ni une note : rien ne change sans votre clic.</div>' : '');
   }, [css, liste(ia), ia]);
-  // La revue du contrôle qualité (18/12/2026, Sam : « rajouter une revue des contrôles qualité 1 - 2 - 3 / 5 ») : les trois
-  // produits contrôlés pendant la visite, chacun noté sur 5 par le consultant, la moyenne dans le rapport.
-  const QC = [['Produit 1 · Quiche lorraine', 4, 'Pâte bien cuite, garniture régulière.'], ['Produit 2 · Bûche praliné', 5, ''], ['Produit 3 · Éclair café', 2, 'Glaçage terne, pâte molle.']];
-  const notes = n => [1, 2, 3, 4, 5].map(i => `<span style="display:inline-grid;place-items:center;width:24px;height:24px;margin-left:3px;border:1px solid ${i === n ? 'var(--accent)' : 'var(--line)'};border-radius:6px;font-size:12px;${i === n ? 'background:var(--accent);color:#fff' : 'background:#fff;color:var(--ink)'}">${i}</span>`).join('');
+  // La revue du contrôle qualité (18/12/2026, Sam : « rajouter une revue des contrôles qualité 1 - 2 - 3 / 5 », puis « il faut
+  // seulement la photo, le score et la note du contrôleur ») : les trois produits contrôlés pendant la visite, chacun sa photo
+  // (celle de la tablette d'autocontrôle), son score sur 5 et la note du contrôleur ; rien d'autre.
+  const IMG = path.join(R, 'panel/docs/maquettes/posts-autres-produits/img/');
+  const photo = f => 'data:image/webp;base64,' + fs.readFileSync(IMG + f).toString('base64');
+  const QC = [[photo('buche-praline.webp'), 4, 'Pâte bien cuite, garniture régulière.'], [photo('eclair-chocolat.webp'), 2, 'Glaçage terne, pâte molle.'], [photo('buche-chocolat.webp'), 5, '']];
+  const notes = n => [1, 2, 3, 4, 5].map(i => `<span style="display:inline-grid;place-items:center;width:24px;height:24px;margin-right:3px;border:1px solid ${i === n ? 'var(--accent)' : 'var(--line)'};border-radius:6px;font-size:12px;${i === n ? 'background:var(--accent);color:#fff' : 'background:#fff;color:var(--ink)'}">${i}</span>`).join('');
   await p.evaluate(([QC, nh]) => {
     const c = document.getElementById('ck-carte');
-    c.insertAdjacentHTML('afterend', `<div class="mko-carte" id="qc-carte"><div class="mko-ct"><span class="mko-lab">Revue du contrôle qualité</span><span class="mko-mini">3 produits · 3,7 / 5</span></div><div class="mko-corps">`
-      + QC.map((q, i) => `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--row-line,#eee);font-size:12.5px"><span>${q[0]}</span><span>${nh[i]}</span>${q[2] ? `<small style="grid-column:1/-1;color:var(--muted);font-size:12px">« ${q[2]} »</small>` : ''}</div>`).join('')
-      + `<div style="margin-top:8px;font-size:11.5px;color:var(--muted)">1 à 5 par produit, d’après le contrôle à la tablette d’autocontrôle ; part au franchisé avec la moyenne.</div></div></div>`);
+    c.insertAdjacentHTML('afterend', `<div class="mko-carte" id="qc-carte"><div class="mko-ct"><span class="mko-lab">Revue du contrôle qualité</span><span class="mko-mini">3,7 / 5</span></div><div class="mko-corps">`
+      + QC.map((q, i) => `<div style="display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--row-line,#eee);font-size:12.5px"><img src="${q[0]}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:6px;background:#f2f0ec"><div><div>${nh[i]}</div><div style="margin-top:6px;color:${q[2] ? 'var(--ink)' : 'var(--muted)'}">${q[2] || 'Pas de note du contrôleur.'}</div></div></div>`).join('')
+      + `</div></div>`);
   }, [QC, QC.map(q => notes(q[1]))]);
   await poser(false); await coupe('#ck-col', 'apres-2-consultant.png');
   await poser(true); await coupe('#ck-col', 'apres-3-ia.png');
@@ -217,7 +220,7 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
   <div class="paf-f" role="group" style="margin:6px 0 4px"><button type="button" class="filter is-on">Tout <span class="paf-n">48</span></button><button type="button" class="filter">Écarts <span class="paf-n">6</span></button><button type="button" class="filter">Conformes <span class="paf-n">42</span></button></div>
   ${MODS.map(([m, ok, t, P]) => `<div class="ckf-m${P ? '' : ' ferme'}"><span>${m}</span><span class="n"><b class="${ok === t ? 'paf-ok' : 'paf-ko'}">${ok} / ${t}</b> conformes</span></div>`
     + (P ? P.map(([l, c, v, com]) => c === 'x' ? `<div class="paf-a"><div class="paf-x">${l}</div><div></div></div>` : `<div class="paf-a"><div>${l}${com ? `<small>${com}</small>` : ''}</div><div class="${c === 'ok' ? 'paf-ok' : 'paf-ko'}">${v}</div></div>`).join('') : '')).join('')}`;
-  await q.evaluate(h => {
+  await q.evaluate(([h, QCF]) => {
     const g = document.querySelector('.paf-rap .paf-grid'); g.insertAdjacentHTML('afterend', h);
     // La revue du contrôle qualité : la case « Contrôle qualité » dit la moyenne sur 5, chaque produit sa note.
     const x = document.querySelector('#rap-carte .paf-x'); if (x) { x.innerHTML = x.innerHTML.replace('contrôle qualité 2 produits conformes sur 3', 'contrôle qualité 3,7 / 5'); }
@@ -226,10 +229,10 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
     const h4 = [...document.querySelectorAll('.paf-rap h4')].find(x => /^Contrôle qualité$/i.test(x.textContent.trim()));
     if (h4) {
       h4.textContent = 'Revue du contrôle qualité · 3,7 / 5';
-      const N = [['4 / 5', 'paf-ok'], ['5 / 5', 'paf-ok'], ['2 / 5', 'paf-ko']]; let i = 0, e = h4.nextElementSibling;
-      while (e && e.classList.contains('paf-a') && i < 3) { const d = e.lastElementChild; d.textContent = N[i][0]; d.className = N[i][1]; const s = e.querySelector('small'); if (s && i === 2) { s.textContent = 'Glaçage terne, pâte molle.'; } e = e.nextElementSibling; i++; }
+      while (h4.nextElementSibling && h4.nextElementSibling.classList.contains('paf-a')) { h4.nextElementSibling.remove(); }
+      h4.insertAdjacentHTML('afterend', QCF.map(([src, n, note]) => `<div class="paf-a" style="grid-template-columns:64px minmax(0,1fr) auto;align-items:start"><img src="${src}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:6px;background:#f2f0ec"><div style="color:${note ? 'inherit' : 'var(--color-text-muted)'}">${note || 'Pas de note du contrôleur.'}</div><div class="${n >= 3 ? 'paf-ok' : 'paf-ko'}">${n} / 5</div></div>`).join(''));
     }
-  }, hF);
+  }, [hF, QC]);
   await coupeQ('apres-1-franchise.png');
   await b2.close(); srv.kill();
   fs.rmSync(TMP, { recursive: true, force: true });

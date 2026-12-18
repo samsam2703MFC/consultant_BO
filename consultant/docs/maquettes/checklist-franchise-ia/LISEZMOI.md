@@ -32,16 +32,16 @@ MAQUETTE : rien du code n'est changé. Les vraies pages au banc, l'après posé 
 - Claude par la clé `anthropic_api_key` (`erpCle`), siège et consultant seulement. Sans clé, le bouton le dit.
 
 **La revue du contrôle qualité** (« 1 - 2 - 3 / 5 », compris ainsi : les 3 produits contrôlés pendant la visite, chacun
-noté de 1 à 5) :
-- Au consultant : une note de 1 à 5 par produit. Elle est proposée d'après le contrôle à la tablette d'autocontrôle,
-  et son commentaire est dessous.
-- Au franchisé : chaque produit sur 5 et la moyenne. La case « Contrôle qualité » dit « 3,7 / 5 » au lieu de
-  « 2 produits conformes sur 3 ».
+noté de 1 à 5 ; puis « il faut seulement la photo, le score et la note du contrôleur ») : pour chaque produit, rien d'autre
+que sa photo (celle de la tablette d'autocontrôle), son score sur 5 et la note du contrôleur (« Pas de note du contrôleur. »
+en gris quand il n'y en a pas). Ni nom de produit ni ligne d'explication.
+- Au consultant : le score se choisit de 1 à 5 sous la photo, la note dessous.
+- Au franchisé : la photo, la note, le score à droite (vert à 3 et plus, bordeaux en dessous). La moyenne est dans le
+  titre ; la case « Contrôle qualité » dit « 3,7 / 5 » au lieu de « 2 produits conformes sur 3 ».
 
 ## À trancher
 
 1. La checklist entière : avec les modules sans écart repliés (recommandé), ou tout ouvert ?
 2. « Corriger via IA » : avec le signal des contradictions (recommandé), ou l'orthographe seule ?
-3. La revue du contrôle qualité « 1 - 2 - 3 / 5 » : est-ce bien 3 produits, chacun noté de 1 à 5 ?
 
 Régénérer : `node maquette.cjs && node planche.cjs` (dans ce dossier).
