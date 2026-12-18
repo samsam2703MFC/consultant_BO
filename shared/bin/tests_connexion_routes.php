@@ -211,6 +211,28 @@ verifier('Host forgé, adresse inconnue : aucun SMS', count($GLOBALS['sms']), $n
 $GLOBALS['cles']['pil_api_url'] = 'https://cockpit.exemple.be/consulant_bo/api/cockpit';
 $_SERVER['HTTP_HOST'] = 'cockpit.exemple.be';
 
+/* --- le retour après la connexion (18/12/2026) : une page https du même domaine (crm, www…) est gardée ; jamais un
+ * autre site, ni du http vers un autre hôte --- */
+$_SERVER['HTTP_HOST'] = 'atelierby.be';
+verifier('retour : chemin', connexionRetour('/formation/'), '/formation/');
+verifier('retour : même hôte', connexionRetour('https://atelierby.be/commercial/'), 'https://atelierby.be/commercial/');
+verifier('retour : sous-domaine en https', connexionRetour('https://crm.atelierby.be/#/candidats'), 'https://crm.atelierby.be/#/candidats');
+verifier('retour : www en https', connexionRetour('https://www.atelierby.be/consulant_bo/'), 'https://www.atelierby.be/consulant_bo/');
+verifier('retour : sous-domaine en http, refusé', connexionRetour('http://crm.atelierby.be/'), '');
+verifier('retour : faux voisin', connexionRetour('https://evilatelierby.be/'), '');
+verifier('retour : autre site', connexionRetour('https://atelierby.be.evil.com/'), '');
+verifier('retour : identifiants dans l’adresse', connexionRetour('https://x@crm.atelierby.be/'), '');
+verifier('retour : //', connexionRetour('//evil.com/'), '');
+$_SERVER['HTTP_HOST'] = '185.180.206.46';
+verifier('retour : IP, seulement elle-même', [connexionRetour('http://185.180.206.46/trooper/admin/'), connexionRetour('https://crm.atelierby.be/')], ['http://185.180.206.46/trooper/admin/', '']);
+$_SERVER['HTTP_HOST'] = 'cockpit.exemple.be';
+
+/* --- l'adresse absolue du cockpit (l'« aller » donné au Marketing) : la configuration, sinon pil_api_url --- */
+verifier('cockpit absolu : pil_api_url', connexionCockpitAbsolu(), 'https://cockpit.exemple.be/consulant_bo/');
+$GLOBALS['cles']['pil_api_url'] = '';
+verifier('cockpit absolu : inconnu', connexionCockpitAbsolu(), '');
+$GLOBALS['cles']['pil_api_url'] = 'https://cockpit.exemple.be/consulant_bo/api/cockpit';
+
 /* --- relecture 2 : un code arrivé à 5 essais est mort, même s'il est juste --- */
 $pdo->exec('DELETE FROM erp_connexion_essais');
 appel('POST', '/acces/telephone', ['telephone' => '+32470111222']);
@@ -256,7 +278,7 @@ verifier('ticket : portail inconnu, 422', appel('POST', '/acces/ticket', ['ticke
 [$c, $r] = appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing']);
 verifier('ticket : échangé (ni le jeton faux ni le portail inconnu ne l’ont consommé)', $c, 200);
 verifier('ticket : le compte, sans son téléphone, ses portails et l’« aller » du cockpit', $r, ['ok' => true, 'compteId' => $samCompte['id'], 'nom' => 'Sam Admin', 'sessionExpire' => $fin,
-    'portails' => array_values(array_filter(ERPC_PORTAILS, static fn ($k) => erpc_permis($samCompte, $k))), 'aller' => '/consulant_bo/api/cockpit/acces/aller']);
+    'portails' => array_values(array_filter(ERPC_PORTAILS, static fn ($k) => erpc_permis($samCompte, $k))), 'aller' => 'https://cockpit.exemple.be/consulant_bo/api/cockpit/acces/aller']);
 verifier('ticket : un seul usage', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 401);
 $t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
 verifier('ticket : Marketing non permis, 403', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 403);

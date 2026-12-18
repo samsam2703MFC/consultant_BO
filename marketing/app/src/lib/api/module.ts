@@ -92,6 +92,11 @@ export interface Session {
   /** La connexion par l'ERP peut s'ouvrir sur ce serveur (adresse de l'ERP et secret de session présents). */
   login_ready?: boolean
   /**
+   * Sans session : l'« aller » du cockpit vers le Marketing (18/12/2026), qui passe par la connexion commune des portails
+   * (SMS) et revient avec un ticket ; null tant que le cockpit n'a pas publié son adresse.
+   */
+  connexion_commune?: string | null
+  /**
    * Les portails du siège permis au compte venu du cockpit (12/12/2026), chacun par l'« aller » du cockpit ; une adresse
    * inconnue vaut null (portail grisé). Vide pour une connexion par l'ERP : le rail ne montre pas de sélecteur.
    */

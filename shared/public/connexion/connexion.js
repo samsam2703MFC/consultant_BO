@@ -4,7 +4,7 @@
  *     tient le compte ERP du cockpit (« Mon compte » : téléphone et mot de passe), que le serveur compare au sien.
  *   - Magasin : le magasin et son code, que le siège génère ici même, une fois connecté (« Codes des magasins »).
  *   - Console franchisé : seulement quand elle répond sur le serveur (même compte que la page RH).
- * Ensuite la page demandée (?retour=, même origine seulement) se rouvre ; sans retour : le cockpit pour le siège, le
+ * Ensuite la page demandée (?retour=, ce serveur ou une page https du même domaine) se rouvre ; sans retour : le cockpit pour le siège, le
  * dashboard pour un magasin. ?sortir=1 : déconnexion.
  *
  * La connexion commune des consultants (12/12/2026, src/connexion.php, maquettes docs/maquettes/connexion-commune/) :
@@ -28,11 +28,25 @@
 
   function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
-  /** La page à rouvrir : celle de ?retour= si elle est sur ce serveur, sinon l'accueil de la session. */
+  /**
+   * Une adresse où revenir après la connexion : ce serveur, ou une page https du même domaine (18/12/2026 : demandée
+   * depuis crm.atelierby.be, la connexion y ramène) ; jamais une page de connexion ni un autre site. La règle du serveur
+   * (connexionRetour) : le domaine parent de l'hôte, jamais pour une adresse IP.
+   */
+  function permise(u) {
+    if (/\/connexion\//.test(u.pathname) || u.username || u.password) { return false; }
+    if (u.origin === location.origin) { return true; }
+    var h = location.hostname.toLowerCase();
+    if (!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(h)) { return false; }
+    var d = h.split('.').slice(-2).join('.');
+    var c = u.hostname.toLowerCase();
+    return u.protocol === 'https:' && (c === d || c.slice(-(d.length + 1)) === '.' + d);
+  }
+  /** La page à rouvrir : celle de ?retour= si elle est permise, sinon l'accueil de la session. */
   function retour(moi) {
     var r = q.get('retour');
     if (r) {
-      try { var u = new URL(r, location.href); if (u.origin === location.origin && !/\/connexion\//.test(u.pathname)) { return u.href; } } catch (e) { /* adresse illisible */ }
+      try { var u = new URL(r, location.href); if (permise(u)) { return u.href; } } catch (e) { /* adresse illisible */ }
     }
     if (moi && moi.role === 'franchise' && moi.shops && moi.shops.length) { return '../dashboard/?shop=' + encodeURIComponent(moi.shops[0]); }
     return '../';
@@ -257,7 +271,7 @@
   function apresSms(j) {
     S.connexion = j;
     var r = q.get('retour') || j.retour;
-    if (r) { try { var u = new URL(r, location.href); if (u.origin === location.origin && !/\/connexion\//.test(u.pathname)) { location.replace(u.href); return; } } catch (e) { /* adresse illisible */ } }
+    if (r) { try { var u = new URL(r, location.href); if (permise(u)) { location.replace(u.href); return; } } catch (e) { /* adresse illisible */ } }
     if ((j.portails || []).length === 1 && j.portails[0].url && !q.get('choix')) { location.replace(API + '/acces/aller?vers=' + encodeURIComponent(j.portails[0].cle)); return; }
     return lireMoi().then(function (m) { S.moi = m; rendreChoix(); });
   }

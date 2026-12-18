@@ -115,6 +115,21 @@ par le numéro de téléphone et un SMS »)
   Le cockpit y rend aussi les portails permis au compte et l'adresse de son « aller » vue du navigateur (`cockpitUrl` +
   `api/cockpit/acces/aller`) : la session du Marketing les garde (`p`, `a` du cookie signé) et chaque lien de son
   sélecteur passe par cet « aller ».
+- **Sans se reconnecter d'un portail à l'autre** (18/12/2026, Sam : « sauter d'un portail à l'autre sans jamais me
+  reloguer » ; audit et maquette `docs/maquettes/passage-portails/`) :
+  · le cookie `erp_s` vaut pour le **domaine parent** (`erpc_domaine_cookie` : atelierby.be, donc www et crm aussi) ; sur
+    une adresse IP ou localhost il reste propre à l'hôte. Un ancien cookie propre à l'hôte est retiré à l'écriture et
+    les deux sont lus (`erpc_cookies`, le premier valide gagne) ; une session lue est réécrite au domaine
+    (`erpc_session`, au plus toutes les 5 min) ; « se déconnecter » ferme toutes les sessions lues ;
+  · l'« aller » rendu avec le ticket est ABSOLU (`connexionCockpitAbsolu` : `cockpitUrl`, sinon `pil_api_url` en https),
+    jamais l'IP vue par le Marketing ; la page de connexion aussi (le `?retour=` d'un « aller » sans session y revient) ;
+  · `?retour=` accepte un chemin, le même hôte, ou une adresse https d'un hôte du même domaine (`erpc_meme_domaine`,
+    `connexionRetour` ; `permise()` de `connexion.js`) — jamais un autre site ni de l'http vers un autre hôte ;
+  · le CRM ouvre sa session tout seul depuis `erp_s` (`GET /session`, `crm_ouvrir_depuis_erp`, la règle du ticket :
+    portail `recrutement`, compte actif, rattachement par mot de passe une fois) ; sa déconnexion ferme aussi `erp_s` ;
+  · le Marketing propose « Se connecter avec mon téléphone » (bordeaux) au-dessus du compte de l'ERP : `GET …/session`
+    sans session rend `connexion_commune` = `pil_api_url` + `/acces/aller?vers=marketing` (null sans adresse publiée).
+    Son adresse reste l'IP en http (décision de Sam, 18/12/2026) : la connexion commune s'y fait par le ticket.
 - **Tables `erp_`** (communes) : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
   `erp_connexion_essais`, `erp_connexion_reglages`. **`shared/src/erp_connexion.php`** = COPIE IDENTIQUE dans le CRM
   (`app/crm/api/lib/erp_connexion.php`). Le SMS part par le CRM (SMSAPI, `POST …/integration/recrutement/sms-connexion`).

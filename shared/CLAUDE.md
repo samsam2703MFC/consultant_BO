@@ -53,7 +53,9 @@ défaut par une PR, puis avancer.
 - **La connexion commune des consultants** (12/12/2026) : `src/connexion.php` (routes `/acces/telephone|code|lien|aller|ticket|comptes|reglages` ; `POST /acces/ticket` : l'échange du ticket par
   l'application Marketing, au jeton de service seul)
   et `src/erp_connexion.php` (copie IDENTIQUE dans le CRM) ; tables `erp_comptes`… ; page `/connexion/`, matrice
-  `/connexion/comptes/`. Voir `docs/PORTAILS.md` (« La connexion commune »).
+  `/connexion/comptes/`. Voir `docs/PORTAILS.md` (« La connexion commune »). Depuis le 18/12/2026 le cookie `erp_s` vaut
+  pour le domaine parent (atelierby.be, www, crm ; propre à l'hôte sur une IP) et l'« aller » du ticket est absolu : on
+  passe d'un portail à l'autre sans se reconnecter (« Sans se reconnecter d'un portail à l'autre », même document).
 - Aucune URL, clé, scope ou identifiant écrit en dur dans le code : `erp_cles`, environnement ou `config.php`.
 - Ne jamais journaliser une clé privée, un jeton, une assertion JWT ou un NISS en clair.
 - **Le jeton de Trooper** (04/12/2026) : Trooper (dépôt WSB, `trooper/`) appelle l'API du cockpit en HTTPS avec l'en-tête

@@ -153,6 +153,33 @@ function crm_erp_session_valide(): bool
 }
 
 /**
+ * Ouvre la session du CRM d'un consultant de la connexion commune (ticket du cockpit, ou cookie erp_s de l'appareil) :
+ * même fin que la session d'origine, qu'elle suit. Rend [code HTTP, réponse] : 200 et le consultant ; 403 portail ou
+ * compte inactif ; 409 « lier » (un compte du CRM porte cet e-mail : son mot de passe le relie une fois, dix minutes).
+ */
+function crm_ouvrir_depuis_erp(array $compte, int $sessionExpire, int $sessionId): array
+{
+    if (!erpc_permis($compte, 'recrutement')) return [403, ['error' => 'portail', 'message' => 'Vous n’avez pas accès au Recrutement.']];
+    $u = crm_compte_de_erp($compte);
+    if (isset($u['lier'])) {
+        $_SESSION['crm_erp_lier'] = ['compte' => (int) $compte['id'], 'expire' => $sessionExpire,
+            'session' => $sessionId, 'email' => $u['lier'], 'jusqua' => time() + 600];
+        return [409, ['error' => 'lier', 'email' => $u['lier']]];
+    }
+    if (!$u || (int) $u['active'] !== 1) return [403, ['error' => 'compte_inactif', 'message' => 'Votre compte du CRM est désactivé.']];
+    session_regenerate_id(true);
+    $_SESSION['crm_auth'] = true;
+    $_SESSION['crm_user_id'] = (int) $u['id'];
+    $_SESSION['crm_erp'] = (int) $compte['id'];
+    $_SESSION['crm_erp_expire'] = $sessionExpire;
+    $_SESSION['crm_erp_session'] = $sessionId;
+    db()->prepare('UPDATE crm_users SET last_login_at = NOW() WHERE id = ?')->execute([(int) $u['id']]);
+    crm_log((int) $u['id'], (string) $u['email'], 'success');
+    audit_log('login', 'user', (string) $u['email'], ['source' => 'telephone'], ['id' => (int) $u['id'], 'name' => $u['name'], 'email' => $u['email']]);
+    return [200, ['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]];
+}
+
+/**
  * Le compte du CRM d'un consultant de la matrice : celui déjà relié (erp_compte_id). Un compte du CRM qui porte l'e-mail
  * de la matrice n'est PAS relié d'office (relecture du 12/12/2026 : un administrateur du cockpit prendrait ainsi n'importe
  * quel compte du CRM, administrateur compris) : rend ['lier' => e-mail], et le consultant confirme UNE fois avec le mot de
@@ -13495,6 +13522,8 @@ try {
             crm_log((int) $_SESSION['crm_user_id'], (string) ($st->fetchColumn() ?: ''), 'logout');
             audit_log('logout', 'user', '');
         }
+        // Sortir du CRM ferme aussi la connexion commune de cet appareil : sinon /session la rouvrirait aussitôt (18/12/2026).
+        try { erpc_sortir(db()); } catch (Throwable $e) { /* la base commune est injoignable : le CRM seul se ferme */ }
         $_SESSION = [];
         session_destroy();
         out(['ok' => true]);
@@ -13511,32 +13540,26 @@ try {
         $b = body();
         $e = erpc_ticket_echanger(db(), (string) ($b['ticket'] ?? ''));
         if ($e === null) out(['error' => 'ticket'], 401);
-        if (!erpc_permis($e['compte'], 'recrutement')) out(['error' => 'portail', 'message' => 'Vous n’avez pas accès au Recrutement.'], 403);
-        $u = crm_compte_de_erp($e['compte']);
-        if (isset($u['lier'])) {
-            // Confirmer une fois avec le mot de passe de ce compte du CRM (dix minutes).
-            $_SESSION['crm_erp_lier'] = ['compte' => (int) $e['compte']['id'], 'expire' => (int) $e['session_expire'],
-                'session' => (int) $e['session_id'], 'email' => $u['lier'], 'jusqua' => time() + 600];
-            out(['error' => 'lier', 'email' => $u['lier']], 409);
-        }
-        if (!$u || (int) $u['active'] !== 1) out(['error' => 'compte_inactif', 'message' => 'Votre compte du CRM est désactivé.'], 403);
-        session_regenerate_id(true);
-        $_SESSION['crm_auth'] = true;
-        $_SESSION['crm_user_id'] = (int) $u['id'];
-        $_SESSION['crm_erp'] = (int) $e['compte']['id'];
-        $_SESSION['crm_erp_expire'] = (int) $e['session_expire'];
-        $_SESSION['crm_erp_session'] = (int) $e['session_id'];
-        db()->prepare('UPDATE crm_users SET last_login_at = NOW() WHERE id = ?')->execute([(int) $u['id']]);
-        crm_log((int) $u['id'], (string) $u['email'], 'success');
-        audit_log('login', 'user', (string) $u['email'], ['source' => 'telephone'], ['id' => (int) $u['id'], 'name' => $u['name'], 'email' => $u['email']]);
-        out(['ok' => true, 'user' => ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']]]);
+        [$code, $rep] = crm_ouvrir_depuis_erp($e['compte'], (int) $e['session_expire'], (int) $e['session_id']);
+        out($rep, $code);
     }
+    // La session du CRM ; sans elle, la connexion commune de cet appareil (cookie erp_s du domaine, 18/12/2026, Sam :
+    // « sauter d'un portail à l'autre sans jamais me reloguer ») l'ouvre sans clic, aux mêmes règles que le ticket.
     if ($method === 'GET' && $path === '/session') {
         $u = crm_authenticated() ? crm_current_user() : null;
+        $lier = null;
+        if (!$u) {
+            try { $c = erpc_session(db()); } catch (Throwable $e) { $c = null; }
+            if ($c !== null && erpc_permis($c, 'recrutement')) {
+                [$code, $rep] = crm_ouvrir_depuis_erp($c, (int) $c['session_expire'], (int) $c['session_id']);
+                if ($code === 200) { $u = crm_current_user(); }
+                elseif (($rep['error'] ?? '') === 'lier') { $lier = $rep['email']; }
+            }
+        }
         out([
             'authenticated' => (bool) $u,
             'user' => $u ? ['name' => $u['name'], 'email' => $u['email'], 'role' => $u['role']] : null,
-        ]);
+        ] + ($lier !== null ? ['lier' => $lier] : []));
     }
     /* --- Mot de passe oublié : étape 1, demande d'un code ---------------- *
      * Réponse toujours identique : la route ne doit pas révéler quels e-mails
