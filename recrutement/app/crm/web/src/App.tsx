@@ -1027,7 +1027,7 @@ export default function App() {
       ? (url.searchParams.delete('erp_ticket'), window.history.replaceState(null, '', url.pathname + url.search + url.hash), echangerTicket(ticket))
       : Promise.resolve(null)
     avant.then((r) => { if (r && 'lier' in r) setLierEmail(r.lier); return getSession() })
-      .then((sess) => { setUser(sess.user); setAuth(sess.authenticated ? 'in' : 'out') })
+      .then((sess) => { if (sess.lier) setLierEmail(sess.lier); setUser(sess.user); setAuth(sess.authenticated ? 'in' : 'out') })
     return () => setUnauthorizedHandler(null)
   }, [])
 

@@ -2838,6 +2838,12 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   EXACT du SMS de connexion (expression régulière). `telephone_seule` = 1 : `/login` et `/password/reset`
   refusés (403), une session ouverte par mot de passe tombe. `/settings` → `portails` filtrés par la matrice ; 6e portail
   `commercial` (`/commercial/` du cockpit).
+- **Sans clic depuis le cockpit** (18/12/2026, Sam : « sauter d'un portail à l'autre sans jamais me reloguer ») : le cookie
+  `erp_s` vaut pour atelierby.be et ses sous-domaines (crm compris) ; `GET /session` sans session du CRM le lit
+  (`erpc_session`) et, si le compte a « Recrutement », ouvre la session par `crm_ouvrir_depuis_erp` (la règle de
+  `POST /erp/ticket`, qui l'appelle aussi : 403 portail · 409 lier · 403 compte inactif). Un compte à relier rend
+  `lier` (e-mail) et l'écran demande le mot de passe une fois. `POST /logout` ferme aussi `erp_s` (`erpc_sortir`) : sinon
+  `/session` rouvrirait aussitôt.
 
 ## Recrutement → Commerciaux : postes reliés à un formulaire Meta (18 nov. 2026)
 

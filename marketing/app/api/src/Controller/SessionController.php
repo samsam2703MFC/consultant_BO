@@ -139,6 +139,10 @@ final class SessionController
                 'config_found'  => \Marketing\Support\Env::source() !== null,
                 'dev_auth'      => \Marketing\Support\Env::get('MAR_DEV_AUTH') === '1',
                 'login_ready'   => self::loginReady(),
+                // La connexion commune des portails (18/12/2026) : l'« aller » du cockpit vers le Marketing. Sans session,
+                // il mène à la connexion par SMS puis revient ici avec un ticket ; déjà connecté au cockpit, il rend le
+                // ticket d'un clic. Null tant que le cockpit n'a pas publié son adresse : le bouton ne se montre pas.
+                'connexion_commune' => self::connexionCommune(),
             ]);
         }
 
@@ -163,6 +167,14 @@ final class SessionController
             // son adresse (par l'« aller » du cockpit) ; vide pour une connexion par l'ERP, et le sélecteur ne se montre pas.
             'portails'      => Identity::portails(),
         ]);
+    }
+
+    /** L'adresse de la connexion commune vers ce portail (`…/acces/aller?vers=marketing` du cockpit), ou null. */
+    private static function connexionCommune(): ?string
+    {
+        $base = \Marketing\Support\CockpitClient::base();
+
+        return $base === null ? null : Session::adresse($base . '/acces/aller?vers=marketing');
     }
 
     /** La connexion par l'ERP peut-elle s'ouvrir : adresse de l'ERP et secret de session présents. Un état, aucune valeur. */
