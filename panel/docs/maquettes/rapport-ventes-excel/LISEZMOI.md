@@ -19,6 +19,23 @@ catégorie › produit, la somme de la période, trié par CA). Montants de ce d
     « Total par jour ».
   - **C** : ☑ Jour par jour, ☐ Prix et marge, filtré (un secteur, deux catégories) : les quantités seules.
 
+## L'A4 en grand, pour l'atelier
+
+Sam, 18/12/2026 : « faire aussi un print A4 PDF aux couleurs de la marque (écrit en grand) dans le fichier, car c'est pour
+un atelier ». Un bouton « A4 en grand » à côté du PDF. `generer-a4.php` → `a4-*.html`, `capturer-a4.cjs` → `a4-*.pdf` et
+`a4-*-1.png`, `-2.png`.
+
+- Les couleurs de la marque : la bande Ruby (`#8D1D2C`) avec le logo blanc, le fond crème (`#F5EFE4`), les catégories sur
+  Abricot (`#F2C9A0`), les filets Beige, le texte Noir et Pop-Up (`#78554B`). Le titre est en Vank capitales (le jour,
+  ou « La période »), le reste en Gotham.
+- En grand : le produit en 21 pt, la quantité en 30 pt Ruby, le total en 32 pt. On le lit à deux mètres.
+- Il suit les mêmes choix que l'Excel. Jour par jour : une page par jour (`a4-atelier-jour-par-jour.pdf`, 4 pages).
+  Sinon : la somme de la période. Prix et marge coché : une colonne CA HT, plus petite (`a4-periode-avec-prix.pdf`). La
+  marge reste dans l'Excel : sur une feuille d'atelier, elle prendrait trop de place.
+- Une page trop longue continue sur la suivante (« la suite page 2 › », « (suite) » au titre). Le total est sur la dernière
+  page du jour. La maquette coupe à 10 lignes ; le code remplira chaque page jusqu'en bas.
+- Le PDF passe par le moteur des documents du cockpit (`rapPdfRendu`, wkhtmltopdf), comme les autres documents composés.
+
 ## Ce que fait l'écran
 
 1. **Trois listes à cocher** : Secteurs, Catégories, Produits. Chacune a une recherche, « Tout cocher » et « Tout décocher ».
@@ -28,7 +45,7 @@ catégorie › produit, la somme de la période, trié par CA). Montants de ce d
    le PDF reste la somme de la période.
 3. **Prix et marge** (coché par défaut) : décoché, les colonnes CA HT, Coût matière, Marge, Marge % et Coût connu partent ;
    il reste les quantités.
-4. **Excel** (.xlsx, l'action principale) à côté du PDF et du CSV. Tri : date, puis secteur (« Sans secteur » en dernier),
+4. **Excel** (.xlsx, l'action principale) et **A4 en grand** à côté du PDF et du CSV. Tri : date, puis secteur (« Sans secteur » en dernier),
    catégorie, produit, dans l'ordre alphabétique. La rangée 2 du fichier dit la période et les choix. Le volet est figé et
    le filtre automatique est posé.
 
@@ -55,5 +72,6 @@ ligne y porte `sector_name`, `group_name`, `category_name` et `product_name`. Jo
 - `panel/src/rapports_tfb.php` : un type `marge-xlsx` (par `xlsxClasseur`, `panel/src/xlsx.php`), les paramètres
   `secteurs`, `categories`, `produits` (listes), `jour` et `prix` pour `marge`, `marge-pdf`, `marge-csv` et `marge-xlsx`.
   Une vraie date Excel dans la colonne Date : un format `date` à ajouter à `xlsx.php`.
-- `panel/public/dashboard/rapports.js` + `rapports.css` : les trois listes, les deux cases, le bouton.
+- Un type `marge-a4` : la page ci-dessus, composée au cockpit (Vank et Gotham), imprimée par `rapPdfRendu`.
+- `panel/public/dashboard/rapports.js` + `rapports.css` : les trois listes, les deux cases, les deux boutons.
 - Le banc : des secteurs dans `rapports_sim.php`. Tests : `php panel/bin/tests_rapports.php`.

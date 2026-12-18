@@ -89,12 +89,13 @@ const CSS = `
       div.className = 'mq-f';
       div.innerHTML = `<div class="mq-l"><span class="mq-lab">Choisir</span>${dd('Secteurs', sec, !!secChoisi, popS)}${dd('Catégories', cat, QUOI === 'produits')}${dd('Produits', pro, QUOI === 'produits', popP)}
           ${QUOI === 'produits' ? '<button type="button" class="linklike mq-eff">Tout effacer</button>' : ''}</div>
+        <div class="mq-l"><span class="mq-lab">Période</span><span class="cai-aide">${esc(periode)}</span></div>
         <div class="mq-l"><span class="mq-lab">Le fichier</span>${cb(jour, 'Jour par jour', jour ? 'chaque jour l’un sous l’autre' : '')}${cb(true, 'Prix et marge', 'CA HT, coût, marge')}
-          <span class="mq-sep"></span><span class="cai-aide">${esc(periode)}</span>${btn('PDF')}${btn('CSV')}${btn('Excel', true)}</div>`;
+          <span class="mq-sep"></span>${btn('PDF')}${btn('A4 en grand')}${btn('CSV')}${btn('Excel', true)}</div>`;
       f.replaceWith(div);
       if (QUOI === 'secteurs' || QUOI === 'produits') { document.querySelectorAll('.rpt-module .rpt-kpis, .rpt-module table.rpt-marge').forEach(x => { x.style.opacity = '.3'; }); }
       const note = document.querySelector('.rpt-module .rpt-note');
-      if (note) { note.textContent = 'Les choix valent pour l’écran et les trois fichiers. « Jour par jour » et « Prix et marge » : le CSV et l’Excel ; le PDF reste la somme de la période. Hors TVA.'; }
+      if (note) { note.textContent = 'Les choix valent pour l’écran et les trois fichiers. « Jour par jour » et « Prix et marge » : l’A4 en grand, le CSV et l’Excel ; le PDF reste la somme de la période. Hors TVA.'; }
     }, [QUOI, SECTEURS, PRODUITS]);
     await p.waitForTimeout(250);
   }

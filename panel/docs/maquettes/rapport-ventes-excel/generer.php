@@ -154,6 +154,8 @@ function mqHtml(array $f, string $fichier, int $max, string $onglets): string
     return $h . '</table></div><div class="onglets">' . $onglets . '</div></div>';
 }
 
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) !== __FILE__) { return; }   // inclus par generer-a4.php : les fonctions seules
+
 $tout = [];
 for ($d = new DateTimeImmutable(MQ_DU); $d <= new DateTimeImmutable(MQ_AU); $d = $d->modify('+1 day')) { array_push($tout, ...mqJour($d->format('Y-m-d'))); }
 
