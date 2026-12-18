@@ -290,3 +290,5 @@ export function messageRegie(ev: MessageEvent): MessageRegie | null {
 
 /** `cm_valideurs` : les identifiants du Marketing qui valident (vide : tout administrateur du réseau). */
 export const enregistrerValideurs = (ids: string[]) => socialApi('POST', '/parametres', { cm_valideurs: ids })
+/** `regie_s3_base` : l'adresse https du stockage où la régie dépose les vidéos des stories (vide : retiré). */
+export const enregistrerStockageRegie = (base: string) => socialApi('POST', '/parametres', { regie_s3_base: base })

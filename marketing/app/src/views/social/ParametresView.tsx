@@ -8,7 +8,7 @@ import type { Boutique, EtatSocial, Objet, Serveur } from '../../lib/social/stor
 import * as P from '../../lib/social/api-parametres'
 import type { Audit, EcranGoogle, IdsAuto, MetaStatus, Portefeuille } from '../../lib/social/api-parametres'
 import { lienSocial } from '../../lib/social/liens'
-import { enregistrerValideurs } from '../../lib/social/api-cm-publication'
+import { enregistrerStockageRegie, enregistrerValideurs } from '../../lib/social/api-cm-publication'
 import Erreur from '../../components/Erreur'
 
 /** Les onglets de l'écran (le rail du Marketing est la navigation entre eux). */
@@ -1686,6 +1686,32 @@ function Valideurs({ etat, toast }: OngletProps) {
       </span>
       <div className="par__ligne">
         <Champ type="text" className="par__w300" aria-label="Identifiants des valideurs" placeholder="ex. 42, 57" valeur={liste.join(', ')} onValider={enregistrerListe} />
+      </div>
+      <span className="muted par__petit">
+        Stockage des stories de la régie : l'adresse https sous laquelle la régie dépose ses vidéos (son espace S3). Une story dont la vidéo
+        n'est pas sous cette adresse ne peut pas être soumise.
+      </span>
+      <div className="par__ligne">
+        <Champ
+          type="text"
+          className="par__w300"
+          aria-label="Stockage des stories de la régie"
+          placeholder="https://…"
+          valeur={typeof etat.params.regie_s3_base === 'string' ? etat.params.regie_s3_base : ''}
+          onValider={(v: string) => {
+            const base = v.trim()
+            if (base && !base.startsWith('https://')) {
+              toast('Le stockage de la régie doit être une adresse https.')
+              return
+            }
+            enregistrerStockageRegie(base)
+              .then(() => {
+                toast(base ? `Stockage de la régie enregistré : ${base}.` : 'Stockage de la régie retiré.')
+                void charger()
+              })
+              .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+          }}
+        />
       </div>
     </section>
   )

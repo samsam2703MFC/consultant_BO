@@ -136,6 +136,9 @@ avec la session du Marketing, comme `server/marketing-sso.js` le fait déjà) ; 
   6. `quand` « Quand ? » : `maintenant` Maintenant · `creneau` le meilleur créneau à venir (libellé « Lundi 21 déc. ·
      11:30 », tiré de `socRecommandations()` ; absent si elle ne rend rien) · `autre` Autre date (valeur `AAAA-MM-JJ HH:MM`, dans le futur).
   7. `boost` « Je la booste ? » : `0` Non · `2000` 20 € · `5000` 50 € · `autre` (centimes, 100 à 15000, en jours égaux de 5 € au plus), note « Un boost passe par la même validation que la story. »
+     **Écart à la livraison (18/12/2026)** : pour une story, seul `0` Non est proposé et toute autre réponse rend 422 —
+     un boost (`socPpLancer`) ne diffuse qu'un post du fil Facebook, il engagerait le budget Troop sans rien diffuser.
+     Le boost d'une story est reporté à une prochaine version.
 
 - [ ] **Step 1: Tests** (une conversation ouverte depuis le calendrier au lundi qui vient) :
   `check('cm question 1', $q['cle'] === 'type')` ; après `story`, `video_ecran`, magasin `hal`, film : `question.cle === 'reseaux'` ;
