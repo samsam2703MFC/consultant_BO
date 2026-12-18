@@ -89,6 +89,13 @@ verifie('les types courts les portent aussi', array_filter(vcTypesCourts(), stat
 envoie(tousLesTypes(['bilan' => ['mode' => 'au_choix', 'rapportAuto' => true]]));
 verifie('le mode et le rapport automatique sont gardés', vcType('bilan')['mode'] === 'au_choix' && vcType('bilan')['rapportAuto'] === true);
 verifie('un mode inconnu devient sur place', vcModeNormalise('teams') === 'sur_place');
+verifie('le formulaire du helpdesk : oui par défaut, dans les types courts aussi', vcType('bilan')['formulaireHelpdesk'] === true
+    && array_filter(vcTypesCourts(), static fn ($t) => !is_bool($t['formulaireHelpdesk'] ?? null)) === []);
+envoie(tousLesTypes(['bilan' => ['formulaireHelpdesk' => false]]));
+verifie('le formulaire du helpdesk : Non est gardé', vcType('bilan')['formulaireHelpdesk'] === false);
+envoie(tousLesTypes(['bilan' => ['nom' => 'Bilan trimestriel']]));
+verifie('un envoi sans le réglage (onglet ouvert avant) le garde', vcType('bilan')['formulaireHelpdesk'] === false);
+envoie(tousLesTypes(['bilan' => ['formulaireHelpdesk' => true]]));
 $r = envoie(tousLesTypes(['msp' => ['mode' => 'visio', 'annoncee' => false]]));
 verifie('une visio inopinée est refusée', http_response_code() === 422 && ($r['error'] ?? '') === 'Une visio est toujours annoncée : ' . vcType('msp')['nom']);
 verifie('rien n’est écrit après un refus', vcType('msp')['mode'] === 'sur_place');

@@ -261,6 +261,27 @@ verifie('le consultant est prévenu', in_array('c:c1', array_column($GLOBALS['PU
 $GLOBALS['corps'] = ['j' => $pj, 'domaine' => 'inconnu', 'titre' => 'x', 'description' => 'y'];
 verifie('le formulaire du helpdesk, tel quel : un sujet inconnu est refusé', (wr_visio_reunion_demande()['ok'] ?? true) === false);
 
+echo "Le formulaire du helpdesk, réglé par le type (18/12/2026)\n";
+$typesAvant = setting('visitesTypes', null);
+$sansForm = array_map(static fn ($t) => ['code' => $t['code'], 'formulaireHelpdesk' => $t['code'] !== 'reguliere'], vcTypes());
+settingEcrire('visitesTypes', $sansForm);
+verifie('le type porte le réglage, oui par défaut', vcType('reguliere')['formulaireHelpdesk'] === false && vcType('production')['formulaireHelpdesk'] === true);
+$_GET = ['j' => $pj];
+$pageSans = ep_visio_reunion();
+verifie('Non : la page n’a plus le formulaire, les sujets restent', $pageSans['formulaire'] === false && count($pageSans['sujets']) === count($page['sujets']) + 1);
+$nEnv = count(PanelApi::$envois);
+$GLOBALS['corps'] = ['j' => $pj, 'domaine' => 'product', 'titre' => 'Encore une', 'description' => 'z', 'passage' => false, 'photos' => []];
+$r = wr_visio_reunion_demande();
+verifie('Non : une demande envoyée quand même est refusée (409), rien ne part', ($r['ok'] ?? true) === false && http_response_code() === 409 && count(PanelApi::$envois) === $nEnv
+    && str_starts_with($r['error'] ?? '', 'Le formulaire du helpdesk n’est pas ouvert'), json_encode($r, JSON_UNESCAPED_UNICODE));
+http_response_code(200);
+$vRow = viVisiteParId((string) $vid);
+$pRow = Db::row('SELECT * FROM con_visio_participant WHERE jeton = ?', [$pj]);
+$mailSans = vioCourrielInvitation($vRow, $pRow, vioSujets($vid, true));
+verifie('Non : le courriel ne parle plus du formulaire', !str_contains($mailSans['html'], 'Une question de plus'));
+settingEcrire('visitesTypes', $typesAvant);
+verifie('Oui : le formulaire revient, le courriel en parle', ep_visio_reunion()['formulaire'] === true && str_contains(vioCourrielInvitation($vRow, $pRow, vioSujets($vid, true))['html'], 'Une question de plus'));
+
 echo "« + Ajouter un sujet » au bureau\n";
 $GLOBALS['corps'] = ['visite' => (string) $vid, 'domaine' => 'strategy', 'titre' => 'Horaires des fêtes', 'description' => 'Ouvrir le 24 au matin ?', 'qui' => 'Marie Conseil'];
 $aj = wr_visio_sujet();
