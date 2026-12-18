@@ -131,6 +131,21 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   langue de Page. Les règles du modèle s'appliquent ; celles du calendrier franchisé (délai, quota, jours, heures,
   validation) non : c'est le calendrier du siège et le PDG confirme. **Les deux dessins (canevas et serveur) doivent
   rester identiques** : changer l'un, c'est changer l'autre.
+- **« Créer un post » du siège avec Trooper** (17/12/2026, maquettes `docs/maquettes/trooper-siege-tous-magasins/`,
+  `trooper-siege-instagram/`, `editeur-unique/`, `siege-instagram-modeles/`) : l'écran du siège a la structure de
+  celui du franchisé (Trooper · Ses propositions · Moi-même) et « Pour quels magasins ? » — un post par Page de
+  magasin, dans la langue de sa Page, à son prix, avec son visuel au modèle du réseau ; « Moi-même » reste l'éditeur.
+  La carte est celle du dashboard du magasin : mises en page, fond, Prix, Promo (TF Buddy), La phrase (du réseau ou
+  adaptée, en néerlandais pour les Pages flamandes), un produit du catalogue ou plusieurs d'une catégorie (« Modifier ») ;
+  la ligne des magasins montre le post de chacun, et chaque réglage le redessine. À la programmation, un post par
+  magasin (origine siège : ni quota ni validation du réseau). « Sur quels réseaux ? » (Facebook, Instagram) : le post
+  Instagram d'un magasin part sur le compte relié à sa Page ; un magasin sans compte reste en Facebook (dit sur la
+  carte) ; en Instagram unique (le seul compte de la marque), ces posts n'y partent pas (bouton grisé, Instagram seul
+  refusé). Sous le texte Facebook, « Instagram · son propre post » pour le magasin regardé : trois modèles en
+  1080 × 1350 (Éditorial plein cadre, Carrousel, L'annonce ; le conseil de Trooper est dit), le texte Instagram
+  retouchable par magasin (accroche de 125 signes au plus, pas de lien, cinq hashtags au plus), le texte alternatif et
+  le lieu ; un message à Trooper qui dit « Instagram » l'allume, et choisit le modèle s'il le nomme. Facebook ne
+  change pas.
 - **Une seule application Meta pour l'ERP : la nôtre** (client, 7 nov. 2026 : « garde une seule application
   Meta, celle de Social »). `socMetaPartager` publie l'application du module (identifiant — le nôtre, sinon
   celui que Meta donne pour notre jeton —, clé secrète, jeton de l'utilisateur système) dans les lignes
@@ -450,8 +465,11 @@ Le navigateur n'appelle **jamais** Meta. Référence complète des appels :
   Huit contrôles : logo, typographies, prix et promotions, dates et gammes, langue de chaque Page, photo, ton, liens et
   mentions externes. L'IA du module (clé « Rédaction IA ») ne juge que l'image hors gabarit, la netteté et l'orthographe,
   et propose le texte corrigé ; sans clé, ces contrôles restent « non vérifiés ». Mode **Conseiller** (d'office : le post
-  garde sa date, rien n'est retenu) ou **Bloquer** (la file ne publie pas un post qui a un écart majeur ou bloquant ni
-  corrigé ni gardé tel quel ; il reste en file). Sur l'écran du post : la carte « Vérification du community manager »
+  garde sa date, rien n'est retenu) ; le mode **Bloquer** est retiré le 17/12/2026 : la vérification est pour
+  information, plus aucun post n'est retenu à la publication, un « bloquer » déjà enregistré se lit « conseiller ».
+  Depuis le 17/12/2026 l'IA reçoit aussi la fiche de chaque Page (adresse, heures d'ouverture), source officielle du
+  magasin ; un écart est « signalé, à votre appréciation » (phrase de Trooper, rapport, courriel, export), le verdict
+  écrit en couleur, sans badge. Sur l'écran du post : la carte « Vérification du community manager »
   (les contrôles, la correction avant/après, « Appliquer la correction » — le texte est remplacé et le post repart en
   vérification —, « Garder tel quel », « Revérifier ») et la carte « Mission de vérification ». Contrôle des posts a trois
   onglets : « Posts à contrôler » (l'écran d'avant), « Vérification automatique » (les réglages) et « Rapport de la
@@ -736,6 +754,21 @@ Les démarches chez Google (projet, API à activer, consentement, client OAuth, 
 
 ## Espace franchisé (`/social_franchisee`)
 
+**Ce qui a changé le 17/12/2026** (maquettes `docs/maquettes/magasin-sans-instagram/`,
+`docs/maquettes/editeur-unique-magasin/`) :
+
+- **Le magasin sans Instagram** : l'espace boutique ne parle plus que de la Page Facebook du magasin. Plus de canal
+  Instagram dans « Créer un post », plus de compte Instagram au calendrier, dans les vues et le boost ; les pages
+  **Messages privés** et **Grille Instagram** sont retirées (un ancien lien ouvre le calendrier ; un onglet pas
+  rechargé reçoit 403 « Rechargez la page »). Les messages privés ne sont plus confiés aux boutiques : le réseau les
+  compte tous. Le siège garde Instagram. Ce qui est dit plus bas d'Instagram pour l'espace boutique décrit l'état
+  d'avant.
+- **Un seul éditeur de posts** : « Créer un post » du magasin est l'éditeur de Trooper du siège, bloqué sur le magasin
+  et sa langue (lus dans la session), sur sa seule Page Facebook (Instagram refusé), avec son calendrier, ses places et
+  le dark post ; les règles du réseau s'appliquent à la programmation. Il remplace l'ancien community manager de
+  l'écran (« Avec le community manager », plus bas) ; l'audit Google reste. « Préparer mes posts » du dashboard du
+  magasin y mène.
+
 Un outil de communication et de marketing pour chaque boutique, entièrement cadré
 par le franchiseur (écran **Espace franchisé** du module, dans le rail) :
 
@@ -819,7 +852,7 @@ par le franchiseur (écran **Espace franchisé** du module, dans le rail) :
   personnes touchées, sans les clics (`GET /franchise/calendrier/stats`, refusé pour une
   publication qui n'est pas à ses comptes). Rien des autres boutiques, ni le détail
   technique des erreurs Meta ; rien n'est copié en base.
-- **Grille Instagram** (`instagram`, fichier `Instagram.dc.html`, `GET /franchise/instagram?shop=`) : comme
+- **Grille Instagram** (retirée le 17/12/2026, voir plus haut ; `instagram`, fichier `Instagram.dc.html`, `GET /franchise/instagram?shop=`) : comme
   la Grille du franchiseur, en lecture seule — le profil (photo, abonnés) et ses 30
   dernières publications lues en direct (j'aime, commentaires, frises publiées), et
   au-dessus, du plus récent au plus ancien, ce qui y est programmé (une frise = 3 cases,
