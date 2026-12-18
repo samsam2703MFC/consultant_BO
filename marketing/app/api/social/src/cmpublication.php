@@ -287,6 +287,13 @@ function socCmPubQuestion(array $conv): ?array
             $q['choix'][] = ['valeur' => 'autre', 'libelle' => $jour !== null ? 'Autre heure' : 'Autre date'];
             return $q;
         case 'boost':
+            // Le boost d'une story (18/12/2026) : le module ne sait booster qu'un post du fil Facebook (src/pubposts.php,
+            // object_story_id) ; une pub faite d'une story est un autre parcours chez Meta, pas encore écrit. La question
+            // reste, avec « Non » seul : rien n'est réservé chez Troop pour une story qui ne serait jamais diffusée.
+            if (($r['type'] ?? '') === 'story') {
+                return ['cle' => 'boost', 'texte' => 'Je la booste ?', 'choix' => [['valeur' => '0', 'libelle' => 'Non']], 'libre' => false,
+                    'note' => 'Le boost d’une story arrive dans une prochaine version : celle-ci part sans boost.'];
+            }
             return ['cle' => 'boost', 'texte' => 'Je la booste ?', 'choix' => [['valeur' => '0', 'libelle' => 'Non'], ['valeur' => '2000', 'libelle' => '20 €'],
                 ['valeur' => '5000', 'libelle' => '50 €'], ['valeur' => 'autre', 'libelle' => 'Autre montant']], 'libre' => true,
                 'note' => 'Un boost passe par la même validation que la story.'];
@@ -332,6 +339,7 @@ function socCmPubValeur(array $conv, array $q, mixed $v): mixed
         case 'boost':
             if (!preg_match('/^\d{1,6}$/', $texte)) { throw new HttpError(422, 'Le boost : Non, 20 €, 50 €, ou un montant en centimes.'); }
             $n = (int) $texte;
+            if ($n !== 0 && (($conv['reponses']['type'] ?? '') === 'story')) { throw new HttpError(422, 'Le boost d’une story n’est pas encore possible : elle part sans boost.'); }
             if ($n !== 0 && ($n < SOC_CMPUB_BOOST_MIN || $n > SOC_CMPUB_BOOST_MAX)) {
                 throw new HttpError(422, 'Un boost va de ' . socCmPubEuros(SOC_CMPUB_BOOST_MIN) . ' à ' . socCmPubEuros(SOC_CMPUB_BOOST_MAX) . '.');
             }

@@ -6434,8 +6434,11 @@ check('cm : le meilleur créneau retenu — lundi 11:30', (((array) $cv['reponse
 [$code] = $cmRep($cmId, 'boost', 'abc');
 [$code2] = $cmRep($cmId, 'boost', '50');
 check('cm : boost « abc » → 422, et sous 1 € → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
-[$code, $cv] = $cmRep($cmId, 'boost', '2000');
-check('cm : tout est connu — plus de question, étape 3 (aperçu)', $code === 200 && $cv['question'] === null && $cv['etape'] === 3 && ((array) $cv['reponses'])['boost'] === 2000, json_encode($cv));
+[$code, $b] = $cmRep($cmId, 'boost', '2000');
+check('cm : une story ne se booste pas encore (le module ne sait booster qu’un post du fil) → 422, et la question n’offre que « Non »', $code === 422
+    && str_contains((string) ($b['error'] ?? ''), 'story'), json_encode([$code, $b]));
+[$code, $cv] = $cmRep($cmId, 'boost', '0');
+check('cm : tout est connu — plus de question, étape 3 (aperçu)', $code === 200 && $cv['question'] === null && $cv['etape'] === 3 && ((array) $cv['reponses'])['boost'] === 0, json_encode($cv));
 // Depuis la régie (« Publier en story ») : type, source, film et magasin connus, il commence aux réseaux (a2).
 [$code, $cr] = $fr('POST', '/siege/publications/conversations', ['origine' => 'regie', 'filmId' => 'f-buche', 'nom' => 'Bûche praliné', 'duree' => 7.5, 'magasin' => '4']);
 check('cm : ouverte depuis la régie, la première question est celle des réseaux', $code === 201 && ($cr['question']['cle'] ?? '') === 'reseaux'
@@ -6497,15 +6500,15 @@ check('cm soumettre : le post est « À valider », Story, data.origine cm, stor
     && ($cmRow['type'] ?? '') === 'Story' && ($cmData['origine'] ?? '') === 'cm' && ($cmData['story'] ?? '') === 'seule' && ($cmData['storyVideo'] ?? '') === $cmVideo
     && ($cmData['storyImg'] ?? '') === $cmApercu && ($cmRow['boutiques'] ?? '') === '4' && (int) $cmRow['facebook'] === 1 && (int) $cmRow['instagram'] === 1
     && ($cmData['ch']['4'] ?? null) === ['fb' => true, 'ig' => true] && ($cmData['conversation'] ?? '') === $cmId && ($cmData['filmId'] ?? '') === 'f-buche'
-    && (int) ($cmData['boost'] ?? -1) === 2000 && ($cmData['source'] ?? '') === 'video_ecran' && ($cmData['filmNom'] ?? '') === 'Bûche praliné'
+    && (int) ($cmData['boost'] ?? -1) === 0 && ($cmData['source'] ?? '') === 'video_ecran' && ($cmData['filmNom'] ?? '') === 'Bûche praliné'
     && ($cmData['duree'] ?? null) === 7.5 && ($cmData['sourceVideo'] ?? '') === 'https://regie.test/media/buche-ecran.mp4', json_encode([$cmRow['statut'] ?? null, $cmData]));
 $cmState = $fr('GET', '/state')[1];
 check('cm : le calendrier du siège reçoit la story dans /state (origine, vidéo, aperçu, source, film, durée) ; params.cm_valideurs = []',
     count(array_filter($cmState['posts'], static fn ($p) => $p['id'] === $cmContent && ($p['origine'] ?? '') === 'cm' && ($p['storyVideo'] ?? '') === $cmVideo
         && ($p['storyImg'] ?? '') === $cmApercu && ($p['filmNom'] ?? '') === 'Bûche praliné')) === 1 && ($cmState['params']['cm_valideurs'] ?? null) === []);
 $cmVal = Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ?', [$cmContent]) ?? [];
-check('cm soumettre : validation en attente, échéance = lundi 11:30, boost 20 €', ($cmVal['statut'] ?? '') === 'en_attente'
-    && ($cmVal['echeance'] ?? '') === $cmLundi . ' 11:30:00' && (int) ($cmVal['boost_centimes'] ?? 0) === 2000
+check('cm soumettre : validation en attente, échéance = lundi 11:30, sans boost', ($cmVal['statut'] ?? '') === 'en_attente'
+    && ($cmVal['echeance'] ?? '') === $cmLundi . ' 11:30:00' && (int) ($cmVal['boost_centimes'] ?? -1) === 0
     && ($cmRow['date_pub'] ?? '') === $cmLundi && ($cmRow['heure'] ?? '') === '11:30', json_encode($cmVal));
 check('cm soumettre : rien dans la file de publication', (int) Db::row('SELECT COUNT(*) n FROM mar_sa_publication WHERE content_id = ?', [$cmContent])['n'] === 0);
 [, $cv] = $fr('GET', '/siege/publications/conversations/' . $cmId);
@@ -6542,7 +6545,7 @@ $cmDemain = date('Y-m-d', strtotime('+1 day'));
 $cmLigne = array_values(array_filter(is_array($b) && array_is_list($b) ? $b : [], static fn ($v) => $v['contentId'] === $cmContent))[0] ?? [];
 check('cm validations : la story attend, avec son magasin, ses réseaux, son heure (l’échéance) et son boost', $code === 200 && ($cmLigne['statut'] ?? '') === 'en_attente'
     && ($cmLigne['magasin']['nom'] ?? '') === 'Halle' && ($cmLigne['reseaux'] ?? []) === ['fb', 'ig'] && ($cmLigne['echeance'] ?? '') === $cmLundi . ' 11:30'
-    && ($cmLigne['boost'] ?? 0) === 2000 && ($cmLigne['storyVideo'] ?? '') === $cmVideo, json_encode($b));
+    && ($cmLigne['boost'] ?? -1) === 0 && ($cmLigne['storyVideo'] ?? '') === $cmVideo, json_encode($b));
 [$code] = $cmDec($cmContent, 'refuser');
 [$code2] = $cmDec($cmContent, 'corriger', ['motif' => '  ']);
 check('cm refuser ou corriger sans motif → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
@@ -6565,12 +6568,10 @@ check('cm approuver (valideur 42) → la story programmée : une ligne fb_story 
     && array_map(static fn ($r) => $r['shop_id'] . ':' . $r['canal'], $cmFile($cmContent)) === ['4:fb_story', '4:ig_story'] && ($cmRow['status'] ?? '') === 'Programmé'
     && Db::row('SELECT MIN(prevue_le) p FROM mar_sa_publication WHERE content_id = ?', [$cmContent])['p'] === $cmLundi . ' 11:30:00'
     && Db::row('SELECT decidee_par FROM mar_sa_validation WHERE content_id = ?', [$cmContent])['decidee_par'] === '42', json_encode([$code, $b, $cmFile($cmContent)]));
-check('cm approuver : un boost de 20 € engagé chez Troop (4 jours à 5 €, au plus 5 € par jour) et gardé', count($cmEngage) === 1 && (int) $cmEngage[0]['n'] === 50004
-    && (float) $cmEngage[0]['montre'] === 20.0 && $cmEngage[0]['ref'] === 'pub.' . $cmContent
-    && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post WHERE post_id = ?', [$cmContent])['n'] === 1, json_encode($cmEngage));
+check('cm approuver : une story sans boost — rien n’est réservé chez Troop', count($cmEngage) === 0
+    && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post WHERE post_id = ?', [$cmContent])['n'] === 0, json_encode($cmEngage));
 [$code, $b] = $cmDec($cmContent, 'approuver');
-check('cm approuver une seconde fois (double clic, deux onglets) → 409 ; toujours 2 lignes et 1 boost', $code === 409 && count($cmFile($cmContent)) === 2 && count($cmEngage) === 1
-    && (int) Db::row('SELECT COUNT(*) n FROM mar_sa_pub_post WHERE post_id = ?', [$cmContent])['n'] === 1, json_encode([$code, $b]));
+check('cm approuver une seconde fois (double clic, deux onglets) → 409 ; toujours 2 lignes, aucun boost', $code === 409 && count($cmFile($cmContent)) === 2 && count($cmEngage) === 0, json_encode([$code, $b]));
 check('cm : chaque décision est au journal', (int) Db::row("SELECT COUNT(*) n FROM mar_sa_activite WHERE quoi = 'Community manager' AND detail LIKE ?", ['%approuvée%'])['n'] >= 1);
 // Approuver après l'heure prévue (le cron d'expiration pas encore passé) : refusé, expirée, rien dans la file.
 $cmTard = $cmPrete($cmDemain . ' 09:00');

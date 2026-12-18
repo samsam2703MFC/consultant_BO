@@ -294,7 +294,7 @@ export default function ValidationCm({ contentId, onFerme }: { contentId: string
     )
   } else {
     // Écran a6 : après la décision, l'état rendu par Meta, puis les relevés.
-    const dit = { approuvee: 'approuvée', refusee: 'refusée', expiree: 'expirée' }[v.statut]
+    const dit = { approuvee: 'approuvée', refusee: 'refusée', expiree: 'expirée', a_corriger: 'renvoyée en correction' }[v.statut as Exclude<typeof v.statut, 'en_attente'>]
     const echec = donnees.canaux.some((c) => /echec|échec|erreur/i.test(c.statut))
     const etatCanal = (statut: string, erreurCanal?: string | null) =>
       /publi/i.test(statut)
@@ -303,10 +303,10 @@ export default function ValidationCm({ contentId, onFerme }: { contentId: string
           ? { t: `Échec${erreurCanal ? ` · ${erreurCanal}` : ''}`, c: 'rouge' }
           : { t: 'En attente de l’heure prévue', c: 'gris' }
     const jourDe = (j: 1 | 7, r: Releve | null) => {
-      const base = r?.releveLe ?? (post?.date ? `${post.date}` : '')
+      const base = r?.le ?? (post?.date ? `${post.date}` : '')
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(base)
       if (!m) return `J+${j}`
-      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (r?.releveLe ? 0 : j), 12)
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (r?.le ? 0 : j), 12)
       return `J+${j} · ${d.getDate()} ${MOIS[d.getMonth()]}`
     }
     const cellule = (x: string | null) => (x == null ? <td className="gris">—</td> : <td>{x}</td>)
@@ -417,7 +417,12 @@ export default function ValidationCm({ contentId, onFerme }: { contentId: string
             </>
           ) : (
             <div className="val-pied" style={{ marginTop: 16 }}>
-              {v.statut === 'expiree' ? 'L’heure prévue est passée sans validation' : 'Refusée'} : rien n’est publié, rien n’est payé.
+              {v.statut === 'a_corriger'
+                ? 'Renvoyée en correction : le community manager reprend la conversation'
+                : v.statut === 'expiree'
+                  ? 'L’heure prévue est passée sans validation'
+                  : 'Refusée'}{' '}
+              : rien n’est publié, rien n’est payé.
             </div>
           )}
           {avis ? <div className="val-msg rouge">{avis}</div> : null}

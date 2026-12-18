@@ -93,7 +93,7 @@ export const PHRASE_LOT1 = 'Pas encore : seule la story passe par moi pour l’i
 // La validation et le suivi (tâches 4 et 6)
 // ---------------------------------------------------------------------------------------------------------
 
-export type StatutValidation = 'en_attente' | 'approuvee' | 'refusee' | 'expiree'
+export type StatutValidation = 'en_attente' | 'approuvee' | 'refusee' | 'expiree' | 'a_corriger'
 export type Decision = 'approuver' | 'refuser' | 'corriger'
 
 export interface ValidationCmData {
@@ -120,7 +120,8 @@ export interface CanalSuivi {
 }
 
 export interface Releve {
-  releveLe?: string | null
+  /** Quand le relevé a été pris (`AAAA-MM-JJ HH:MM:SS`, champ `le` de l'API). */
+  le?: string | null
   portee: number | null
   interactions: number | null
   clics: number | null
