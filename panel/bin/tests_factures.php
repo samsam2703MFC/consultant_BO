@@ -464,6 +464,33 @@ $rc = facRoute('GET', '/dashboard/factures/client');
 verifie('toutes les factures d’un client : payées comprises, un autre magasin écarté', count($rc['factures']) === 2 && $rc['resume']['payees'] === 1, json_encode($rc));
 unset($GLOBALS['rep']['GET /shops/3/clients/805/invoices']);
 
+echo "Les factures d'une entreprise par son numéro de TVA (18/12/2026)\n";
+$casTva = ['BE0412.338.901' => 'BE0412338901', 'be 0412 338 901' => 'BE0412338901', '0412338901' => 'BE0412338901', '412338901' => null, 'BE0412.338.90' => null,
+    'BE 1012.345.678' => 'BE1012345678', '2412338901' => null, 'FR40303265045' => 'FR40303265045', 'nl 8530.32.198.B01' => 'NL853032198B01',
+    'F-3-2026-0110' => null, 'NC-3-2026-0004' => null, '204,80' => null, 'Hainaut' => null, '0412' => null, 'XX12345678901' => null, '' => null];
+$tvaKo = [];
+foreach ($casTva as $q => $att) { if (facTvaForme((string) $q) !== $att) { $tvaKo[] = $q . ' → ' . var_export(facTvaForme((string) $q), true); } }
+verifie('TVA : remise en forme (points, espaces, minuscules, autre pays ; pas 9 chiffres, lus pendant la frappe) ; un n° de facture, un montant, un nom : pas une TVA', $tvaKo === [], implode(' | ', $tvaKo));
+$GLOBALS['rep']['GET /shops/3/clients?type=b2b'] = [200, [
+    ['id' => 800, 'is_b2b' => 1, 'company_name' => 'Hainaut Assurances', 'tax_number' => 'BE 0412.338.901', 'city' => 'Charleroi', 'iban' => 'BE00SECRET', 'password_hash' => 'x', 'email' => 'compta@exemple.test'],
+    ['id' => 801, 'is_b2b' => 1, 'company_name' => 'Techni-Sol SRL', 'tax_number' => 'BE0634551090', 'city' => 'Jumet'],
+    ['id' => 802, 'is_b2b' => 1, 'company_name' => 'Ancienne fiche', 'tax_number' => 'BE0412338901', 'merged_into_id' => 800]]];
+$_GET = ['shop' => '3', 'tva' => '0412.338.901']; http_response_code(200);
+$rt = facRoute('GET', '/dashboard/factures/par-tva');
+verifie('par TVA : l’entreprise du magasin trouvée, par liste blanche (ni IBAN, ni e-mail, ni mot de passe), une fiche fusionnée écartée',
+    ($rt['ok'] ?? false) && $rt['tva'] === 'BE0412338901' && $rt['entreprises'] === [['id' => 800, 'nom' => 'Hainaut Assurances', 'tva' => 'BE0412338901', 'ville' => 'Charleroi']], json_encode($rt));
+$_GET = ['shop' => '3', 'tva' => 'BE0999999999'];
+$rt = facRoute('GET', '/dashboard/factures/par-tva');
+verifie('par TVA : un numéro qu’aucune entreprise ne porte → liste vide', ($rt['ok'] ?? false) && $rt['entreprises'] === [], json_encode($rt));
+$_GET = ['shop' => '3', 'tva' => 'Hainaut']; http_response_code(200);
+$rt = facRoute('GET', '/dashboard/factures/par-tva');
+verifie('par TVA : un texte qui n’est pas un numéro de TVA → 400, rien n’est lu', http_response_code() === 400 && ($rt['error'] ?? '') === 'numéro de TVA illisible', json_encode($rt));
+http_response_code(200);
+unset($GLOBALS['rep']['GET /shops/3/clients?type=b2b']); unset($GLOBALS['pclGarde']);
+$_GET = ['shop' => '3', 'tva' => 'BE0412338901'];
+$rt = facRoute('GET', '/dashboard/factures/par-tva');
+verifie('par TVA : TF Buddy ne rend pas la liste → dit, sans inventer', ($rt['ok'] ?? true) === false && str_contains($rt['motif'] ?? '', 'entreprises du magasin'), json_encode($rt));
+
 echo "Lot 4 : les langues du PDF, le ZIP des factures cochées\n";
 verifie('langues : pl et it acceptées, une inconnue → fr', facLangue('pl') === 'pl' && facLangue('it') === 'it' && facLangue('de') === 'fr' && facLangue(null) === 'fr');
 verifie('langues : fr, en recomposées ; nl (produits traduits par TF Buddy seul), pl, it à l’original', facLangueComposee('fr') && facLangueComposee('en')
@@ -858,6 +885,28 @@ verifie('le compte d’un autre magasin : Peppol refusé, rien n’est envoyé',
 [$r, $code, $env] = ecrit('relance', ['client' => 4, 'factures' => [501], 'ton' => 'aimable']);
 verifie('le compte d’un autre magasin : relance refusée', $code === 403 && $env === []);
 unset($GLOBALS['shopJeton']);
+
+// Les factures par TVA : la règle de l'écran (tvaForme de factures.js) est celle du serveur (facTvaForme), cas par cas ;
+// la recherche trouve une facture par la TVA de son client ; « Toutes ses factures › » ouvre la vue client, toutes années.
+$jsT = (string) file_get_contents(__DIR__ . '/../public/dashboard/factures.js');
+verifie('par TVA : la recherche compare la TVA du client, la ligne de l’entreprise est au-dessus du tableau, « Toutes ses factures › » ouvre toutes ses factures',
+    str_contains($jsT, 'const tv = tvaForme(st.q); if (tv) { return tvaForme(f.client.tva) === tv; }')
+    && substr_count($jsT, 'tete(outils) + ligneTva()') === 3
+    && preg_match("/case 'tva-voir':[^\n]*st\.client = \{ id, nom:[^\n]*st\.cVue = 'toutes';[^\n]*charger\(false\); break;/", $jsT) === 1);
+$nodeT = trim((string) shell_exec('command -v node 2>/dev/null'));
+if ($nodeT !== '') {
+    $a = strpos($jsT, '  const TVA_PAYS = '); $b = $a === false ? false : strpos($jsT, "  };\n", $a);
+    $src = $a === false || $b === false ? '' : substr($jsT, $a, $b - $a + 5);
+    $h0 = tempnam(sys_get_temp_dir(), 'factva'); $h = $h0 . '.cjs';
+    file_put_contents($h, 'const [src, cas] = JSON.parse(require("fs").readFileSync(0, "utf8")); const ctx = {}; require("vm").runInNewContext(src + "\nthis.f = tvaForme;", ctx);'
+        . ' const o = {}; for (const q of cas) { o[q] = ctx.f(q); } process.stdout.write(JSON.stringify(o));');
+    $e = $h0 . '.json'; file_put_contents($e, json_encode([$src, array_map('strval', array_keys($casTva))]));
+    $rj = json_decode((string) shell_exec(escapeshellarg($nodeT) . ' ' . escapeshellarg($h) . ' < ' . escapeshellarg($e) . ' 2>&1'), true);
+    @unlink($h0); @unlink($h); @unlink($e);
+    $ecarts = [];
+    foreach ($casTva as $q => $att) { if (!is_array($rj) || !array_key_exists((string) $q, $rj) || $rj[(string) $q] !== $att) { $ecarts[] = $q; } }
+    verifie('par TVA : l’écran et le serveur reconnaissent les mêmes numéros (' . count($casTva) . ' cas)', $src !== '' && $ecarts === [], implode(' | ', $ecarts) . ' ' . json_encode($rj));
+}
 
 ob_end_flush();
 echo "\n$ok ok, $ko KO\n";

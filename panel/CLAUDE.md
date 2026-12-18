@@ -204,6 +204,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   maquette `docs/maquettes/factures-notes-liees`, A validée le 09/12/2026) : dans Émises (et les factures d'un client), une facture qui a des notes garde son montant
   d'origine ; dessous, une ligne par note (n°, date, ce qu'elle retire, Peppol, PDF) puis « Solde » (le montant dû, l'état du paiement), reliées par un
   liseré gris (`.fac-lie`, `ligneFacture`) ; la recherche trouve une facture par le n° de sa note. Rien au serveur : la liste portait déjà `corrections`.
+  **Les factures d'une entreprise par son numéro de TVA** (18/12/2026, Sam : « get factures from id company », puis « Oui code-le » ;
+  maquette `docs/maquettes/factures-par-tva`) : la recherche d'Émises reconnaît un numéro de TVA (`tvaForme` / `facTvaForme`, la même
+  règle : « BE » + 10 chiffres commençant par 0 ou 1, ou un autre pays de l'Union ; pas l'ancien numéro à 9 chiffres) ; elle montre alors
+  les factures de la période de ce client et, au-dessus, l'entreprise du magasin qui le porte (`GET /dashboard/factures/par-tva`, la liste
+  des entreprises de `pclListe`, liste blanche `{id, nom, tva, ville}`, pas de VIES) avec « Toutes ses factures › », la vue client toutes
+  années. Une lecture, aucune écriture.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits` ; au téléphone, Tarifs et En caisse en lecture depuis le 04/12/2026)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
