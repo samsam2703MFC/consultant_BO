@@ -233,7 +233,11 @@ echo "La page du lien\n";
 $_GET = ['j' => $pj];
 $page = ep_visio_reunion();
 verifie('la visio, ses participants, ses sujets au format du helpdesk', $page['visite']['heure'] === '14:00' && $page['visite']['fin'] === '15:00' && count($page['participants']) === 3
-    && $page['sujets'][1]['reponse'] === 'On regarde.' && $page['sujets'][0]['domaineNom'] !== '' && $page['formulaire'] === true, json_encode($page, JSON_UNESCAPED_UNICODE));
+    && $page['sujets'][1]['reponse'] === 'On regarde.' && $page['sujets'][0]['domaineNom'] !== '' && $page['formulaire'] === false, json_encode($page, JSON_UNESCAPED_UNICODE));
+$pc = Db::row('SELECT jeton FROM con_visio_participant WHERE role = ? AND retire_le IS NULL', ['consultant'])['jeton'];
+$_GET = ['j' => $pc];
+verifie('le franchisé voit les sujets sans formulaire, le consultant a le formulaire (18/12/2026)', ep_visio_reunion()['formulaire'] === true);
+$_GET = ['j' => $pj];
 verifie('elle se reconnaît dans la liste, sans le lien de personne', ($page['participants'][0]['moi'] ?? false) === true && $aucunJeton($page));
 verifie('ni rapports ni chiffres : seulement cette visio', !isset($page['rapports']) && !isset($page['actions']) && !isset($page['scoring']));
 verifie('le jour en néerlandais', vioJour('2026-12-18', 'nl') === 'vrijdag 18 december' && vioJour('2026-12-18') === 'vendredi 18 décembre');
@@ -250,15 +254,26 @@ verifie('un lien refusé, dit en néerlandais', str_starts_with(ep_visio_reunion
 $_GET = ['j' => $pj];
 
 echo "Une demande au bureau depuis la page\n";
+$nEnv = count(PanelApi::$envois);
 $GLOBALS['corps'] = ['j' => $pj, 'domaine' => 'product', 'titre' => 'Bûches en rupture', 'description' => 'Plus de bûche praliné samedi.', 'passage' => false, 'photos' => []];
+$r = wr_visio_reunion_demande();
+verifie('le franchisé n’inscrit pas de demande (409), rien ne part', ($r['ok'] ?? true) === false && http_response_code() === 409 && count(PanelApi::$envois) === $nEnv
+    && str_starts_with($r['error'] ?? '', 'Les demandes de cette visio sont inscrites par votre consultant'), json_encode($r, JSON_UNESCAPED_UNICODE));
+http_response_code(200);
+$vRow = viVisiteParId((string) $vid);
+verifie('le courriel du franchisé ne parle pas du formulaire, celui du consultant oui',
+    !str_contains(vioCourrielInvitation($vRow, Db::row('SELECT * FROM con_visio_participant WHERE jeton = ?', [$pj]), [])['html'], 'Une question de plus')
+    && str_contains(vioCourrielInvitation($vRow, Db::row('SELECT * FROM con_visio_participant WHERE jeton = ?', [$pc]), [])['html'], 'Une question de plus'));
+$nomC = (string) Db::row('SELECT nom FROM con_visio_participant WHERE jeton = ?', [$pc])['nom'];
+$GLOBALS['corps']['j'] = $pc;
 $d = wr_visio_reunion_demande();
 $post = end(PanelApi::$envois);
 verifie('la demande part au helpdesk du magasin', $d['ok'] && $post[1] === '/cases' && $post[2]['shop_id'] === 4 && str_contains($post[2]['description'], 'Envoyée depuis la visio'), json_encode($d, JSON_UNESCAPED_UNICODE));
 $s = Db::row('SELECT * FROM con_visio_sujet WHERE visite_id = ? AND case_id = ?', [$vid, $d['id']]);
-verifie('elle devient un sujet de la visio, avec l’heure et qui', $s !== null && $s['source'] === 'reunion' && $s['arrive_le'] !== null && $s['par'] === 'Jeanne Exemple' && (int) $s['coche'] === 1);
+verifie('elle devient un sujet de la visio, avec l’heure et qui', $s !== null && $s['source'] === 'reunion' && $s['arrive_le'] !== null && $s['par'] === $nomC && (int) $s['coche'] === 1);
 verifie('son origine : « Réunion visio »', (Db::row('SELECT origine FROM con_hdk_demande WHERE case_id = ?', [$d['id']])['origine'] ?? '') === 'reunion_visio');
 verifie('le consultant est prévenu', in_array('c:c1', array_column($GLOBALS['PUSH'] ?? [], 0), true));
-$GLOBALS['corps'] = ['j' => $pj, 'domaine' => 'inconnu', 'titre' => 'x', 'description' => 'y'];
+$GLOBALS['corps'] = ['j' => $pc, 'domaine' => 'inconnu', 'titre' => 'x', 'description' => 'y'];
 verifie('le formulaire du helpdesk, tel quel : un sujet inconnu est refusé', (wr_visio_reunion_demande()['ok'] ?? true) === false);
 
 echo "Le formulaire du helpdesk, réglé par le type (18/12/2026)\n";
@@ -266,17 +281,17 @@ $typesAvant = setting('visitesTypes', null);
 $sansForm = array_map(static fn ($t) => ['code' => $t['code'], 'formulaireHelpdesk' => $t['code'] !== 'reguliere'], vcTypes());
 settingEcrire('visitesTypes', $sansForm);
 verifie('le type porte le réglage, oui par défaut', vcType('reguliere')['formulaireHelpdesk'] === false && vcType('production')['formulaireHelpdesk'] === true);
-$_GET = ['j' => $pj];
+$_GET = ['j' => $pc];
 $pageSans = ep_visio_reunion();
 verifie('Non : la page n’a plus le formulaire, les sujets restent', $pageSans['formulaire'] === false && count($pageSans['sujets']) === count($page['sujets']) + 1);
 $nEnv = count(PanelApi::$envois);
-$GLOBALS['corps'] = ['j' => $pj, 'domaine' => 'product', 'titre' => 'Encore une', 'description' => 'z', 'passage' => false, 'photos' => []];
+$GLOBALS['corps'] = ['j' => $pc, 'domaine' => 'product', 'titre' => 'Encore une', 'description' => 'z', 'passage' => false, 'photos' => []];
 $r = wr_visio_reunion_demande();
 verifie('Non : une demande envoyée quand même est refusée (409), rien ne part', ($r['ok'] ?? true) === false && http_response_code() === 409 && count(PanelApi::$envois) === $nEnv
     && str_starts_with($r['error'] ?? '', 'Le formulaire du helpdesk n’est pas ouvert'), json_encode($r, JSON_UNESCAPED_UNICODE));
 http_response_code(200);
 $vRow = viVisiteParId((string) $vid);
-$pRow = Db::row('SELECT * FROM con_visio_participant WHERE jeton = ?', [$pj]);
+$pRow = Db::row('SELECT * FROM con_visio_participant WHERE jeton = ?', [$pc]);
 $mailSans = vioCourrielInvitation($vRow, $pRow, vioSujets($vid, true));
 verifie('Non : le courriel ne parle plus du formulaire', !str_contains($mailSans['html'], 'Une question de plus'));
 settingEcrire('visitesTypes', $typesAvant);
@@ -291,7 +306,7 @@ echo "Le compte rendu\n";
 $cr = ep_visio_compte_rendu((string) $vid);
 verifie('quatre sujets cochés, sans lien de personne', count($cr['sujets']) === 4 && $aucunJeton($cr), (string) count($cr['sujets']));
 $arrive = array_values(array_filter($cr['sujets'], static fn ($s) => $s['arrive'] !== null));
-verifie('le sujet arrivé pendant la visio dit son heure et qui', count($arrive) === 1 && $arrive[0]['par'] === 'Jeanne Exemple');
+verifie('le sujet arrivé pendant la visio dit son heure et qui', count($arrive) === 1 && $arrive[0]['par'] === $nomC);
 $GLOBALS['corps'] = ['sujets' => [
     ['id' => 101, 'reponse' => 'Le frigoriste passe lundi.', 'statut' => 'RESOLVED', 'actions' => [
         ['cle' => 'a1', 'titre' => 'Vider la vitrine avant lundi', 'pour' => 'franchise', 'qui' => 'franchise', 'priorite' => 'P0'],
@@ -322,7 +337,7 @@ verifie('deux actions au plan, pour qui elles sont, le sujet en référence', co
     && $A[1]['pour'] === 'franchiseur' && $A[1]['assigne'] === 'consultant' && $A[1]['consultant_id'] === 'c1' && $A[1]['qui_nom'] === 'Marie Conseil');
 verifie('le compte rendu part à chaque participant, de helpdesk@', count(Smtp::$partis) === 3 && str_contains(Smtp::$partis[0]['de'], 'helpdesk@atelierby.be') && str_contains(Smtp::$partis[0]['html'], 'PA-' . $A[0]['id']));
 verifie('fermé : il ne repart pas (409)', isset(wr_visio_compte_rendu_envoyer((string) $vid)['error']) && http_response_code() === 409 && Db::row('SELECT COUNT(*) n FROM con_visite_action WHERE visite_id = ?', [$vid])['n'] == 2);
-$GLOBALS['corps'] = ['j' => $pj, 'domaine' => 'product', 'titre' => 'Encore', 'description' => 'Une autre.'];
+$GLOBALS['corps'] = ['j' => $pc, 'domaine' => 'product', 'titre' => 'Encore', 'description' => 'Une autre.'];
 verifie('plus de formulaire sur la page une fois clos (409)', (wr_visio_reunion_demande()['ok'] ?? true) === false && http_response_code() === 409);
 $_GET = ['j' => $pj];
 $page = ep_visio_reunion();

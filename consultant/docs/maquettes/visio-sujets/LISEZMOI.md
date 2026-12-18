@@ -135,3 +135,11 @@ de la visio. Maquette seulement (`maquette-vue-franchise.cjs`).
 Recommandé : `formulaire` vrai seulement pour un participant consultant (et le réglage du type à Oui) ; `POST` d'une
 demande refusé en 409 pour les autres ; la phrase « Une question de plus ? » du courriel au seul consultant. Le
 franchisé garde les photos à envoyer avant la visio.
+
+### Après réel (18/12/2026, « Coder les trois »)
+
+Codé comme recommandé (`vioFormulaireHelpdesk($v, $p)`) : le formulaire au seul consultant, la demande d'un autre
+participant refusée en 409 (« Les demandes de cette visio sont inscrites par votre consultant : la vôtre passe par
+votre dashboard (Assistance). », en néerlandais aussi), la phrase du courriel au seul consultant. Captures :
+`code-1-lien.png` (le consultant) et `code-1b-lien-franchise.png` (le franchisé), `node capturer-code.cjs`. Tests :
+`php consultant/bin/tests_visio_reunion.php`.

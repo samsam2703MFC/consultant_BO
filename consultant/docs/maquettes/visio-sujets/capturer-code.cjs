@@ -1,7 +1,8 @@
 // Visio : un lien par participant, les sujets du helpdesk, le compte rendu, la preuve de fin — le CODE (18/12/2026,
 // « Coder avec les recos »). Le site assemblé servi en local ; l'API simulée (rien n'est lu en ligne, rien n'est écrit) :
-//   code-1-lien.png          la page du lien (/reunion/?j=), la visio en cours : le formulaire du helpdesk en haut, les sujets ;
+//   code-1-lien.png          la page du lien (/reunion/?j=) du consultant, la visio en cours : le formulaire du helpdesk en haut, les sujets ;
 //                            le geste : une demande envoyée (le POST doit porter le jeton, le sujet, le titre, la demande) ;
+//   code-1b-lien-franchise.png le même lien ouvert par le franchisé : les sujets, sans formulaire (18/12/2026) ;
 //   code-2-compte-rendu.png  au bureau, la visite en visio (visites/, #fiche/7) : le compte rendu sujet par sujet ; les gestes :
 //                            une réponse, « + Action », Franchiseur, P0 (l'échéance suit), « + Question » ; le brouillon PUT ;
 //   code-3-envoye.png        « Terminer et envoyer… » : le POST envoyer, puis le plan d'action de la visio et « Terminer » ;
@@ -34,8 +35,8 @@ const PARTS = [{ nom: 'Franchisé A', roleNom: 'Franchisé' }, { nom: 'Manager A
 const REUNION = {
   visite: { le: '2026-12-18', jour: 'jeudi 18 décembre', heure: '14:00', fin: '15:00', duree: 60, type: 'Régulière', lien: 'https://meet.example.test/abc-defg', consultant: 'Loic V.', magasin: 'Halle',
     enCours: true, terminee: false, crEnvoyeLe: null },
-  moi: { nom: 'Franchisé A', role: 'franchise' },
-  participants: PARTS.map((p, i) => Object.assign({ moi: i === 0 }, p)),
+  moi: { nom: 'Loic V.', role: 'consultant' },   // le formulaire n'est qu'au consultant (18/12/2026) ; le franchisé : FRANCHISE plus bas
+  participants: PARTS.map((p, i) => Object.assign({ moi: i === 2 }, p)),
   sujets: [
     { id: 101, ref: 'CASE-20261212-4C1D0', domaine: 'produits', domaineNom: 'Produits', titre: 'Les bûches arrivent abîmées', description: 'Deux bûches sur six cassées à la livraison de mardi.',
       statut: 'IN_PROGRESS', statutNom: 'En cours', reponse: '', reponseLe: null, echeance: '2026-12-20', cree: '2026-12-12', ajoutPar: null, arrive: null, par: null },
@@ -43,8 +44,10 @@ const REUNION = {
       statut: 'NEW', statutNom: 'Nouvelle', reponse: '', reponseLe: null, echeance: null, cree: '2026-12-15', ajoutPar: null, arrive: null, par: null },
   ],
   domaines: DOMAINES, formulaire: true, lu: '2026-12-18T14:21:00+01:00', erreur: null,
-  photos: [{ ref: 'frigo', libelle: 'Le frigo boissons, thermomètre visible', recue: true }, { ref: 'buches', libelle: 'La vitrine des bûches', recue: false }],
+  photos: [],
 };
+const FRANCHISE = Object.assign({}, REUNION, { moi: { nom: 'Franchisé A', role: 'franchise' }, participants: PARTS.map((p, i) => Object.assign({ moi: i === 0 }, p)), formulaire: false,
+  photos: [{ ref: 'frigo', libelle: 'Le frigo boissons, thermomètre visible', recue: true }, { ref: 'buches', libelle: 'La vitrine des bûches', recue: false }] });
 const CRS = () => ({
   visite: { id: 7, shop: '4', court: 'Halle', le: '2026-12-18', jour: 'jeudi 18 décembre', heure: '14:00', fin: '15:00', consultant: 'Loic V.', consultantId: 'u8', type: 'Régulière',
     lien: 'https://meet.example.test/abc-defg', statut: 'en_cours', crEnvoyeLe: null },
@@ -116,6 +119,25 @@ function pngExemple() {
     const d = (ecrits.find(e => e[0] === 'demande') || [])[1] || {};
     verifie('lien : la demande part avec le jeton, le sujet, le titre, la demande', d.j === '0123456789abcdef0123456789abcdef' && d.domaine === 'commandes' && d.titre === 'Commander les galettes pour janvier' && /première semaine/.test(d.description || ''), JSON.stringify(d));
     verifie('lien : aucune erreur de script', !err.length, err.join(' | '));
+    await ctx.close();
+  }
+
+  /* ——— 1 b. Le même lien, ouvert par le franchisé : les sujets, sans formulaire (18/12/2026) ——— */
+  {
+    const ctx = await b.newContext({ viewport: { width: 1180, height: 900 }, deviceScaleFactor: 2, serviceWorkers: 'block', locale: 'fr-BE' });
+    await ctx.route('**/api/cockpit/**', r => {
+      const u = new URL(r.request().url()); const p = u.pathname.replace(/^.*\/api\/cockpit/, '');
+      if (r.request().method() === 'GET' && p === '/visio/reunion') { return json(r, FRANCHISE); }
+      return json(r, { error: 'simulé' }, 404);
+    });
+    const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));
+    await p.goto(URL0 + '/reunion/?j=0123456789abcdef0123456789abcdef');
+    await p.waitForSelector('.rv-carte', { timeout: 15000 });
+    await p.waitForTimeout(300);
+    const t = await p.textContent('body');
+    verifie('lien du franchisé : les sujets, sans formulaire', t.includes('Les bûches arrivent abîmées') && await p.locator('#rv-envoyer').count() === 0 && await p.locator('[data-dom]').count() === 0);
+    await cap(p, 'code-1b-lien-franchise');
+    verifie('lien du franchisé : aucune erreur de script', !err.length, err.join(' | '));
     await ctx.close();
   }
 
