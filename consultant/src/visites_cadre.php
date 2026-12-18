@@ -34,7 +34,8 @@ declare(strict_types=1);
  */
 
 const VC_QUAND = ['avant', 'pendant', 'apres'];
-const VC_PAR = ['mois', 'trimestre'];
+/** Le rythme d'une ligne du cadre ; « semaine » (18/12/2026, Sam : la réunion hebdomadaire en visio) se compte sur le mois. */
+const VC_PAR = ['semaine', 'mois', 'trimestre'];
 const VC_STATUTS_TACHE = ['a_faire', 'en_cours', 'fait', 'annule'];
 const VC_SOURCES = ['type', 'visite', 'plan', 'panel', 'recurrente', 'helpdesk', 'perso'];
 const VC_SCHEMA = 3;
@@ -155,6 +156,46 @@ function vcTa(string $quand, int $delai, string $libelle): array
     return ['quand' => $quand, 'delai' => $delai, 'libelle' => $libelle];
 }
 
+/** Une question ouverte, en français et en néerlandais : texte libre, sans photo, hors du score. */
+function vcQ(string $ref, string $fr, string $nl): array
+{
+    return ['ref' => $ref, 'libelle' => $fr, 'libelle_nl' => $nl, 'type' => 'texte', 'photo' => false, 'pct' => false];
+}
+
+/**
+ * La réunion opérationnelle en visio (18/12/2026, Sam : « Point consultant / franchisé en visio : soutien opérationnel et
+ * moral, en 10 questions », la checklist principale de la réunion hebdomadaire de 45 min ; maquette
+ * docs/maquettes/reunion-visio). Le franchisé arrive avec ses problèmes : les questions partent de ce qu'il vit, pas des
+ * chiffres. `cadreDefaut` : une par semaine dans chaque magasin, tant que le cadre ne règle pas ce type lui-même.
+ */
+function vcTypeReunionVisio(): array
+{
+    return ['code' => 'reunion_visio', 'annoncee' => true, 'nom' => 'Réunion opérationnelle visio', 'duree' => 45, 'profil' => '', 'actif' => true, 'dynamique' => null,
+        'mode' => 'visio', 'rapportAuto' => false, 'formulaireHelpdesk' => true, 'cadreDefaut' => ['nb' => 1, 'par' => 'semaine'],
+        'checklist' => [
+            ['id' => 'rv_problemes', 'nom' => 'Ses problèmes', 'nom_nl' => 'Zijn problemen', 'points' => [
+                vcQ('rov_problemes', 'Quels sont les problèmes que tu veux régler aujourd’hui, du plus urgent au moins urgent ?', 'Welke problemen wil je vandaag oplossen, van het dringendste tot het minst dringende?'),
+                vcQ('rov_essaye', 'Pour le premier : qu’as-tu déjà essayé, et qu’est-ce qui n’a pas marché ?', 'Voor het eerste: wat heb je al geprobeerd, en wat werkte niet?'),
+                vcQ('rov_difficulte', 'Quelle situation de la période t’a mis le plus en difficulté, et comment l’as-tu gérée ?', 'Welke situatie van de voorbije periode was het moeilijkst, en hoe heb je die aangepakt?')]],
+            ['id' => 'rv_operation', 'nom' => 'Opérationnel', 'nom_nl' => 'Operationeel', 'points' => [
+                vcQ('rov_revient', 'Quelle tâche ou quel problème revient sans cesse et te prend du temps que tu n’as pas ?', 'Welke taak of welk probleem komt steeds terug en kost je tijd die je niet hebt?'),
+                vcQ('rov_decision', 'Quelle décision repousses-tu en ce moment, et qu’est-ce qui te retient de la prendre ?', 'Welke beslissing stel je op dit moment uit, en wat houdt je tegen om ze te nemen?'),
+                vcQ('rov_relation', 'Avec qui la relation est-elle difficile en ce moment (équipe, fournisseur, client), et qu’est-ce qui coince ?', 'Met wie loopt de relatie op dit moment moeilijk (team, leverancier, klant), en wat zit er vast?')]],
+            ['id' => 'rv_moral', 'nom' => 'Charge et moral', 'nom_nl' => 'Werkdruk en moreel', 'points' => [
+                vcQ('rov_pese', 'Qu’est-ce qui te pèse le plus en ce moment, au travail ou à cause du travail ?', 'Wat weegt op dit moment het zwaarst, op het werk of door het werk?'),
+                vcQ('rov_seul', 'Sur quoi te sens-tu seul face aux décisions, et sur quoi aimerais-tu pouvoir t’appuyer ?', 'Bij welke beslissingen voel je je alleen, en waarop zou je willen kunnen steunen?'),
+                vcQ('rov_content', 'De quoi es-tu le plus content depuis le dernier point, même si c’est petit ?', 'Waar ben je het meest tevreden over sinds het vorige overleg, ook al is het klein?')]],
+            ['id' => 'rv_solutions', 'nom' => 'Repartir avec des solutions', 'nom_nl' => 'Vertrekken met oplossingen', 'points' => [
+                vcQ('rov_soulager', 'Qu’est-ce qui te soulagerait le plus d’ici le prochain point, et qu’est-ce que je fais concrètement pour t’aider ?', 'Wat zou je tegen het volgende overleg het meest helpen, en wat doe ik concreet om je te helpen?')]]],
+        'taches' => [
+            vcTa('avant', 1, 'Relire le compte rendu et les actions du dernier point'),
+            vcTa('avant', 1, 'Relire les demandes ouvertes du helpdesk du magasin'),
+            vcTa('pendant', 0, 'Les 10 questions, dans l’ordre : partir de ce que vit le franchisé, pas des chiffres'),
+            vcTa('pendant', 0, 'Les 10 dernières minutes : les actions, qui fait quoi et pour quand'),
+            vcTa('apres', 0, 'Terminer et envoyer le compte rendu aux participants'),
+            vcTa('apres', 2, 'Faire ce que j’ai promis à la question 10')]];
+}
+
 /** Les types livrés : code => type. La régulière lit la liste standard (viChecklist). */
 function vcTypesDefaut(): array
 {
@@ -227,6 +268,7 @@ function vcTypesDefaut(): array
         'checklist' => [], 'taches' => [
             vcTa('avant', 1, 'Relire les points non conformes de la dernière visite'),
             vcTa('apres', 1, 'Fermer les plans corrigés, renvoyer les autres')]];
+    $t['reunion_visio'] = vcTypeReunionVisio();
     return $t;
 }
 
@@ -356,7 +398,47 @@ function vcCadre(): array
                 'profil' => '', 'consultant' => '', 'consultantNom' => '', 'auto' => true];
         }
     }
+    return array_merge($out, vcCadreParDefaut($out, vcTypes(), array_keys($mags)));
+}
+
+/**
+ * Les lignes qu'un type actif pose d'office (`cadreDefaut`, la réunion opérationnelle visio : 1 par semaine) dans chaque magasin
+ * où le cadre réglé ne nomme pas ce type. `defaut` les distingue des lignes réglées ; `auto` reste celui de la fréquence en jours.
+ */
+function vcCadreParDefaut(array $lignes, array $types, array $magasins): array
+{
+    $out = [];
+    foreach ($types as $t) {
+        $d = $t['cadreDefaut'] ?? null;
+        if (!is_array($d) || empty($t['actif']) || !in_array($d['par'] ?? '', VC_PAR, true)) { continue; }
+        foreach ($magasins as $sid) {
+            $sid = (string) $sid;
+            foreach ($lignes as $l) { if ($l['shop'] === $sid && $l['type'] === $t['code']) { continue 2; } }
+            $out[] = ['id' => 'defaut-' . $t['code'] . '-' . $sid, 'shop' => $sid, 'type' => (string) $t['code'], 'nb' => max(1, min(31, (int) ($d['nb'] ?? 1))), 'par' => (string) $d['par'],
+                'profil' => '', 'consultant' => '', 'consultantNom' => '', 'auto' => false, 'defaut' => true];
+        }
+    }
     return $out;
+}
+
+/** Combien de semaines un mois compte : ses lundis (4 ou 5). */
+function vcSemainesDuMois(string $mois): int
+{
+    $j = (int) date('t', strtotime($mois . '-01')); $n = 0;
+    for ($d = 1; $d <= $j; $d++) { if (date('N', strtotime(sprintf('%s-%02d', $mois, $d))) === '1') { $n++; } }
+    return $n;
+}
+
+/** Ce qu'une ligne attend sur sa fenêtre : nb, ou nb × les semaines du mois pour une ligne par semaine. */
+function vcAttenduLigne(array $l, string $mois): int
+{
+    return $l['par'] === 'semaine' ? $l['nb'] * vcSemainesDuMois($mois) : $l['nb'];
+}
+
+/** « 1 / sem. », « 2 / mois », « 1 / trim. » */
+function vcRythme(array $l): string
+{
+    return $l['nb'] . ' / ' . (['semaine' => 'sem.', 'mois' => 'mois', 'trimestre' => 'trim.'][$l['par']] ?? 'mois');
 }
 
 function vcCadreDe(string $shop): array
@@ -368,10 +450,13 @@ function vcCadreDe(string $shop): array
 function vcFrequenceJours(string $shop): ?int
 {
     $parMois = 0.0; $regle = false;
+    $types = []; foreach (vcTypes() as $t) { $types[$t['code']] = $t; }
     foreach (vcCadreDe($shop) as $l) {
         if ($l['auto']) { return null; }
+        // La visite due (le feu) est celle sur place : une réunion en visio a son rythme à elle, compté par l'attendu du cadre.
+        if (($types[$l['type']]['mode'] ?? '') === 'visio') { continue; }
         $regle = true;
-        $parMois += $l['par'] === 'mois' ? $l['nb'] : $l['nb'] / 3;
+        $parMois += $l['par'] === 'mois' ? $l['nb'] : ($l['par'] === 'semaine' ? $l['nb'] * 52 / 12 : $l['nb'] / 3);
     }
     if (!$regle || $parMois <= 0) { return null; }
     return max(1, (int) round(30 / $parMois));
@@ -400,7 +485,8 @@ function vcAttendu(string $mois): array
     $mags = viMagasins(); $types = []; foreach (vcTypes() as $t) { $types[$t['code']] = $t; }
     $out = [];
     foreach (vcCadre() as $l) {
-        [$du, $au] = $l['par'] === 'mois' ? [$debut, $fin] : [$tDu, $tAu];
+        [$du, $au] = $l['par'] === 'trimestre' ? [$tDu, $tAu] : [$debut, $fin];
+        $nb = vcAttenduLigne($l, $mois);
         $faites = 0; $planifiees = 0; $derniere = null; $prochaine = null;
         foreach ($rows as $r) {
             if ((string) $r['shop_id'] !== $l['shop'] || (string) ($r['type_code'] ?? 'reguliere') !== $l['type']) { continue; }
@@ -410,8 +496,8 @@ function vcAttendu(string $mois): array
         }
         $t = $types[$l['type']] ?? null;
         $out[] = $l + ['magasin' => $mags[$l['shop']]['court'] ?? $l['shop'], 'typeNom' => $t['nom'] ?? $l['type'], 'profilNom' => vcProfilNom($l['profil'] ?: ($t['profil'] ?? '')),
-            'du' => $du, 'au' => $au, 'attendu' => $l['nb'], 'faites' => $faites, 'planifiees' => $planifiees,
-            'aPlanifier' => max(0, $l['nb'] - $faites - $planifiees), 'derniere' => $derniere, 'prochaine' => $prochaine];
+            'du' => $du, 'au' => $au, 'attendu' => $nb, 'faites' => $faites, 'planifiees' => $planifiees,
+            'aPlanifier' => max(0, $nb - $faites - $planifiees), 'derniere' => $derniere, 'prochaine' => $prochaine];
     }
     return $out;
 }

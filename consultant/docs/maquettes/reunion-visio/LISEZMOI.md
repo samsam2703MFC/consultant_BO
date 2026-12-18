@@ -7,8 +7,9 @@ et ses tâches, comme checklist principale de la réunion hebdomadaire en visio 
 |---|---|
 | ![avant](avant-types.png) | ![après](apres-types.png) |
 
-Captures du vrai écran Franchisés › Types de visite (`node consultant/docs/maquettes/reunion-visio/capturer.cjs`).
-Le type est une donnée (`type.json`) : l'écran est le code du dépôt, inchangé. Les numéros TF Buddy sont des exemples.
+Captures du vrai écran Franchisés › Types de visite (`node consultant/docs/maquettes/reunion-visio/capturer.cjs`). Après le
+« oui » de Sam (18/12/2026, avec « Ajouter par semaine »), l'après est relu du code (`vcTypesDefaut`, par `defauts.php`) :
+le même que la maquette. Les numéros TF Buddy sont des exemples (l'état d'après le passage).
 
 ## Ce qui change
 
@@ -24,10 +25,21 @@ Le type est une donnée (`type.json`) : l'écran est le code du dépôt, inchang
   - J : terminer et envoyer le compte rendu aux participants ;
   - J+2 : faire ce que j'ai promis à la question 10.
 
+## Ce qui est codé (18/12/2026)
+
+- `vcTypeReunionVisio()` dans `vcTypesDefaut()` (`consultant/src/visites_cadre.php`) ; modules `rv_problemes`,
+  `rv_operation`, `rv_moral`, `rv_solutions` (12 caractères au plus), questions `rov_*`.
+- Le cadre compte aussi **par semaine** (`VC_PAR`, Sam : « Ajouter par semaine ») : l'attendu du mois = nb × ses semaines
+  (ses lundis, 4 ou 5), `vcAttenduLigne`, `vcSemainesDuMois`, `vcRythme` (« 1 / sem. »).
+- **D'office** : le type porte `cadreDefaut` (1 par semaine). Aucun écran ne règle le cadre magasin par magasin : chaque
+  magasin a donc sa ligne « 1 / sem. » (`defaut`), tant que le cadre réglé ne nomme pas ce type ; désactiver le type la retire.
+- La visite due (le feu, `vcFrequenceJours`) ne compte pas les types en visio : une réunion par semaine ne rend pas la
+  visite sur place due tous les 7 jours.
+- Banc : `php consultant/bin/tests_visites_types.php` ; le passage dans TF Buddy compte le 9e type
+  (`tests_visites_tfb.php` : 7 checklists, 91 tâches, 21 modules).
+
 ## Ensuite
 
-1. Code : le type dans `vcTypesDefaut()` (`consultant/src/visites_cadre.php`), son banc, la mise en ligne.
+1. La mise en ligne du cockpit.
 2. TF Buddy : l'action « visites-types-tfb » (essai, puis ECRIRE) crée la checklist « Visite · Réunion opérationnelle
-   visio » et ses 10 tâches de visite. Les 8 autres types ont déjà leur formulaire : rien n'y change.
-3. L'hebdomadaire : le cadre de chaque magasin compte par mois ou par trimestre. Soit « 4 par mois » (rien à coder),
-   soit un choix « par semaine » ajouté au cadre.
+   visio » et ses 10 tâches de visite. Les 8 autres types ont déjà leur formulaire : le passage les saute.

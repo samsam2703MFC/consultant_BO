@@ -1,8 +1,8 @@
 /* Réunion opérationnelle visio (18/12/2026, Sam : la checklist « Point consultant / franchisé en visio », 10 questions, comme
  * checklist principale de la réunion hebdomadaire en visio de 45 min). Captures du VRAI écran Franchisés › Types de visite :
- *   avant-types.png  — les types livrés aujourd'hui (defauts.php de types-visite), la Régulière ouverte ;
- *   apres-types.png  — les mêmes, plus le type de type.json, ouvert : ses réglages et ses 10 questions.
- * Le type est une donnée : l'écran est le code du dépôt tel quel. Comme ../types-visite/assistant/reel.js, tout est local (adresse
+ *   avant-types.png  — les types livrés d'avant (defauts.php de types-visite, sans `reunion_visio`), la Régulière ouverte ;
+ *   apres-types.png  — les types livrés par le code (vcTypesDefaut, la réunion comprise), la réunion ouverte.
+ * Les types sont lus du code (defauts.php) ; l'écran est le code du dépôt tel quel. Comme ../types-visite/assistant/reel.js, tout est local (adresse
  * fictive, API simulée, rien ne quitte la machine) ; les numéros TF Buddy des tâches sont des EXEMPLES (l'état d'après le passage
  * dans TF Buddy, consultant/bin/visites_types_tfb.php).
  * Lancer : node consultant/docs/maquettes/reunion-visio/capturer.cjs   (php et Playwright requis) */
@@ -13,14 +13,15 @@ const OUT = __dirname + '/', R = path.join(__dirname, '../../../../');
 const BASE = 'http://cockpit.local/consulant_bo/';
 const SOURCES = ['shared', 'marketing', 'formation', 'consultant', 'panel', 'commercial', 'trooper', 'pilotage-reseau'];
 const DEF = JSON.parse(execFileSync('php', [path.join(__dirname, '../types-visite/defauts.php')]).toString());
-const NOUVEAU = JSON.parse(fs.readFileSync(path.join(__dirname, 'type.json'), 'utf8'));
+const NOUVEAU = DEF.types.find(t => t.code === 'reunion_visio');
+if (!NOUVEAU) { throw new Error('le type reunion_visio manque dans vcTypesDefaut'); }
 const photoDe = p => p.photo ? (p.photoExigee ? 'obligatoire' : 'facultative') : 'aucune';
 const typeDe = p => p.type || (p.pct ? 'pct' : 'etat');
 
 // Les types tels que le cockpit les rend après le passage dans TF Buddy : chaque point est une tâche de visite.
 function types(avecNouveau) {
   let suivant = 4806, cl = 212; const ID = {}, TACHE = {};
-  const liste = DEF.types.concat(avecNouveau ? [Object.assign({ profilNom: '' }, NOUVEAU)] : []);
+  const liste = DEF.types.filter(t => avecNouveau || t.code !== 'reunion_visio');
   return liste.map(t => {
     const o = Object.assign({}, t, t.code === 'reguliere' ? { mode: 'au_choix' } : {});
     if (t.dynamique) { return Object.assign(o, { tfbChecklistId: null, formulaire: [] }); }

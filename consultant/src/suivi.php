@@ -1830,7 +1830,7 @@ function ep_suivi_tableau(): array
         $der = Db::row('SELECT * FROM con_visite WHERE shop_id = ? AND statut = \'terminee\' ORDER BY prevu_le DESC, id DESC LIMIT 1', [$sid]);
         $derRap = Db::row('SELECT id, prevu_le, rapport_statut, rapport_envoye_le, rapport_lu_le FROM con_visite WHERE shop_id = ? AND statut = \'terminee\' AND rapport_statut IS NOT NULL ORDER BY prevu_le DESC, id DESC LIMIT 1', [$sid]);
         $pp = array_values(array_filter($plans, static fn ($p) => $p['shop'] === $sid));
-        $cad = array_values(array_filter($attendu, static fn ($l) => $l['shop'] === $sid && $l['par'] === 'mois'));
+        $cad = array_values(array_filter($attendu, static fn ($l) => $l['shop'] === $sid && $l['par'] !== 'trimestre'));
         $s = $scPar[$sid] ?? null; $roles = suMagasinRegle($sid, $regles);
         // Le consultant responsable et la langue des courriels : l'assistant de « Visites » les propose d'office (26/10/2026).
         $lg = suLangue($sid, $roles);
@@ -2350,7 +2350,7 @@ function ep_suivi_regles(): array
     foreach ($mags as $sid => $m) {
         $sid = (string) $sid; $mr = suMagasinRegle($sid, $regles); $ad = suAdresse($sid, $mr);
         $cad = [];
-        foreach (function_exists('vcCadreDe') ? vcCadreDe($sid) : [] as $l) { $cad[] = ($types[$l['type']]['nom'] ?? $l['type']) . ' ' . $l['nb'] . ' / ' . ($l['par'] === 'mois' ? 'mois' : 'trim.') . ($l['auto'] ? ' (fréquence)' : ''); }
+        foreach (function_exists('vcCadreDe') ? vcCadreDe($sid) : [] as $l) { $cad[] = ($types[$l['type']]['nom'] ?? $l['type']) . ' ' . vcRythme($l) . ($l['auto'] ? ' (fréquence)' : ''); }
         $tel = suTel($sid, ['tel' => ''] + $mr);
         $magasins[] = ['id' => $sid, 'court' => $m['court'], 'nom' => $m['nom'], 'regle' => $mr, 'adresse' => $ad, 'langueDefaut' => suLangueDefaut($sid), 'langue' => suLangue($sid, $mr), 'cadre' => $cad,
             // Le GSM des alertes de leads, quand « Qui fait quoi » n'en donne pas : c'est lui qui recevra le SMS.
@@ -2363,9 +2363,9 @@ function ep_suivi_regles(): array
     $val = Db::rows('SELECT e1.quand recu, MIN(e2.quand) traite FROM con_visite_action_evt e1 JOIN con_visite_action_evt e2 ON e2.plan_id = e1.plan_id AND e2.quand >= e1.quand AND e2.vers_statut IN (\'valide\', \'reprendre\')
                      WHERE e1.vers_statut = \'attente\' AND e1.quand >= ? GROUP BY e1.id, e1.quand', [date('Y-m-d', strtotime('-60 days'))]);
     $hv = array_map(static fn ($r) => (strtotime((string) $r['traite']) - strtotime((string) $r['recu'])) / 3600, $val);
-    $faites = array_sum(array_map(static fn ($l) => $l['par'] === 'mois' ? $l['faites'] : 0, $attendu));
-    $att = array_sum(array_map(static fn ($l) => $l['par'] === 'mois' ? $l['attendu'] : 0, $attendu));
-    $pla = array_sum(array_map(static fn ($l) => $l['par'] === 'mois' ? $l['planifiees'] : 0, $attendu));
+    $faites = array_sum(array_map(static fn ($l) => $l['par'] !== 'trimestre' ? $l['faites'] : 0, $attendu));
+    $att = array_sum(array_map(static fn ($l) => $l['par'] !== 'trimestre' ? $l['attendu'] : 0, $attendu));
+    $pla = array_sum(array_map(static fn ($l) => $l['par'] !== 'trimestre' ? $l['planifiees'] : 0, $attendu));
     $couverts = count(array_filter($magasins, static fn ($m) => $m['regle']['responsable'] !== ''));
     return ['regles' => $regles, 'magasins' => $magasins, 'personnes' => suPersonnes($regles), 'consultants' => viConsultants(), 'droits' => SU_DROITS,
         'langues' => SU_LANGUES, 'modeles' => suModeles(), 'smtp' => class_exists('Smtp') && Smtp::configured(),
