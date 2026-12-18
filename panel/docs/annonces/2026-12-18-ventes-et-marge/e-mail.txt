@@ -1,0 +1,35 @@
+Objet : Nouveau au dashboard : vos ventes en Excel, et en A4 pour l’atelier
+
+Bonjour à toutes et à tous,
+
+Depuis aujourd’hui, le dashboard magasin vous donne vos ventes entre deux dates, triées par secteur, catégorie et produit, prêtes à télécharger.
+
+OÙ LA TROUVER
+1. Ouvrez le dashboard du magasin sur l’ordinateur.
+2. À gauche, sous « Les chiffres », cliquez sur « Rapports ».
+3. En haut, cliquez sur l’onglet « Ventes et marge ».
+Le dashboard était déjà ouvert ? Rechargez la page (touche F5).
+
+CE QUE VOUS POUVEZ FAIRE
+- Choisir la période : les 7 derniers jours, le mois, l’année, ou deux dates.
+- Ne garder que certains secteurs, catégories ou produits, grâce à trois listes à cocher. L’écran se recalcule tout de suite.
+- Avoir le détail jour par jour (jusqu’à 62 jours), avec ou sans les prix et la marge.
+- Télécharger le résultat :
+  • Excel : une ligne par produit, à trier et filtrer ;
+  • A4 en grand : un jour par page, écrit en grand, à afficher à l’atelier ;
+  • CSV : pour un autre logiciel ;
+  • PDF : la somme de la période, avec les prix et la marge.
+
+LES PRODUITS JETÉS
+Les fichiers indiquent aussi les produits jetés de chaque jour, quand vos pertes sont encodées dans TF Buddy. Un jour sans perte encodée affiche « — » : encodez vos pertes chaque jour pour avoir un chiffre juste.
+
+POUR VOUS AIDER
+- Le mode d’emploi en 2 pages, en pièce jointe : vous pouvez l’imprimer.
+- La vidéo : le bouton rouge ▶ à côté du titre « Rapports », dans le dashboard, ou dans la médiathèque.
+
+Les montants sont hors TVA. Certains produits apparaissent sous « Sans secteur » : leur secteur n’est pas encore rempli dans TF Buddy. Dites-le-nous et nous le complèterons.
+
+Une question ? Utilisez « Demande au bureau », en haut du dashboard.
+
+Bonne utilisation,
+L’équipe de L’Atelier By
