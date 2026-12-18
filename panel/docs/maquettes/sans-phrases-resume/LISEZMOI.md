@@ -13,7 +13,7 @@ Achats) qui redit en une phrase les chiffres du tableau juste dessous.
 CSS, il montre ce que donnera le code). Captures : `avant-*.png`, `apres-*.png` ; `node capturer.cjs avant`,
 `node capturer.cjs apres maquette`, puis `node planche.cjs`.
 
-## Où elles sont (36 phrases chiffrées)
+## Où elles sont (une quarantaine)
 
 | Module | Fichier | Écrans |
 |---|---|---|
