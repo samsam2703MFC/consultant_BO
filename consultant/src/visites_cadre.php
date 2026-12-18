@@ -732,7 +732,10 @@ function vcApresPlanification(int $visiteId): array
 {
     $v = Db::row('SELECT * FROM con_visite WHERE id = ?', [$visiteId]);
     if ($v === null) { return ['taches' => 0, 'invitation' => null]; }
-    return ['taches' => vcTachesGenerer($v), 'invitation' => vcInviter($v, 'REQUEST')];
+    $out = ['taches' => vcTachesGenerer($v), 'invitation' => vcInviter($v, 'REQUEST')];
+    // Une visio est aussi une réunion de TF Buddy (lot A, visites_tfb_sync.php) ; jamais bloquant.
+    if (($v['mode'] ?? '') === 'visio' && function_exists('vsySynchroniser')) { $out['tfb'] = vsySynchroniser($visiteId); }
+    return $out;
 }
 
 /** Après PUT /visites/{id} : si la visite a bougé ou s'annule, les tâches suivent et l'agenda est prévenu ; terminée, ses tâches « pendant » sont faites. */
@@ -766,6 +769,12 @@ function vcApresChangement(array $avant, array $apres): array
     // Une visite annoncée déplacée, annulée, ou dont le mode ou le lien de visio change après l'ordre du jour : le franchisé
     // est prévenu, dans sa langue.
     if (($bouge || $bougeVisio || $annulee) && function_exists('suApresChangement')) { $out['franchise'] = suApresChangement($avant, $apres); }
+    // TF Buddy (lot A, visites_tfb_sync.php) : la réunion d'une visio suit la visite, une visite terminée y laisse ses revues.
+    $termine = $apres['statut'] === 'terminee' && $avant['statut'] !== 'terminee';
+    if (($bouge || $bougeVisio || $annulee || $termine) && function_exists('vsySynchroniser')
+        && (($apres['mode'] ?? '') === 'visio' || ($avant['mode'] ?? '') === 'visio' || $termine)) {
+        $out['tfb'] = vsySynchroniser((int) $apres['id'], $apres);
+    }
     return $out;
 }
 

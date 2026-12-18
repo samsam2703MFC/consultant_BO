@@ -80,3 +80,24 @@ libre). Ça marche, mais l'équipe TF Buddy peut changer ces champs sans savoir 
 - **Lot B, quand TF Buddy aura les points 1 à 6** : la visite, ses réponses, son rapport et le plan d'actions passent dans
   TF Buddy ; les tables `con_visite*` ne servent plus qu'à relire l'historique.
 - **Lot C, points 7 à 12** : réglages et cadre, puis on retire les tables du cockpit.
+
+## 5. Lot A, codé (18/12/2026, Sam : « Coder le lot A »)
+
+| Pièce | Ce qui a changé | Où |
+|---|---|---|
+| A1 · module et noms | Le nom et le néerlandais d'un contrôle sont ceux de TF Buddy dès que le cache des tâches les a ; le module d'une tâche de visite est sa sous-catégorie TF Buddy quand elle porte le nom d'un module connu. `con_controle` ne sert plus que de repli (TF Buddy pas encore lu) et pour ce que TF Buddy n'a pas (réponse, score, poids, photo facultative). Une tâche du magasin garde le module du cockpit. | `vtControleSelonTfb` (`src/visites_tfb.php`) |
+| A2 · la visio est une réunion TF Buddy | Une visite en visio planifiée, confirmée ou en cours a sa réunion (`POST /admin/meetings`, individuelle, sous le magasin : titre « Visite · <type> — <magasin> », date, heure, durée, lien, ordre du jour = le type et les sujets cochés, 255 caractères). Déplacée, lien ou sujets changés : `PATCH` (seulement si le corps a changé ; 404 : recréée). Annulée, effacée ou repassée sur place : `PATCH …/cancel`. Terminée : elle reste. Les sujets cochés sont rattachés (`PATCH /cases/{id}/meeting`), les décochés détachés (`id_meeting` null). Compte administrateur du cockpit. Pas de participants : TF Buddy veut un `auth_user_id`, que le cockpit ne tient pas. | `src/visites_tfb_sync.php` (`vsyReunion`, `vsySujetsLier`), appelé par `vcApresPlanification`, `vcApresChangement`, `PUT /visites/{id}/visio`, `POST /visio/sujet` |
+| A3 · résultats en `task-reviews` | Une visite terminée : chaque point OK ou en écart d'un contrôle TF Buddy part en revue de tâche dans la checklist « Visite · … » du type (`is_accepted` 1 ou 0, `rating` = la note 1-5 s'il y en a une, `comment`, `review_date` = le jour de la visite). Au cron des visites (`GET /visites/cron`, 3 visites par passage), pas pendant le geste. Un point corrigé ensuite repart seul ; un refus est retenté 3 passages puis reste lisible. Compte de PanelApi (le consultant du cockpit). Pas de revue : « sans objet », sans réponse, points hors TF Buddy, type sans checklist TF Buddy. | `vsyRevues`, `vsyCron` |
+| A4 · planning et commandes | Le planning de l'équipe de la visite vient de `GET /shops/{s}/schedule` seulement (plus de lecture SQL de `franchisee_employee_schedule`) ; les commandes clients de `GET /shops/{s}/client-orders`, les commandes fournisseur de `GET /consultant/shops/{s}/material-orders`. TF Buddy muet : c'est écrit, rien n'est lu ailleurs. | `src/visites_equipe.php`, `viOutilApi` (`src/visites_outils.php`) |
+
+L'état de chaque écriture est gardé dans `con_visite.tfb_sync` (JSON : `reunion`, `sujets`, `revues`, `essais`), l'identifiant de
+la réunion dans `con_visite.tfb_reunion_id`, la marque « revues à envoyer » dans `con_visite.tfb_revues_dues`. Rien ne bloque un
+geste du cockpit. La porte des écritures (`vtEcrituresOuvertes`) vaut aussi ici ; le réglage `visitesTfbSynchro` à `false`
+coupe tout. Banc : `php consultant/bin/tests_visites_tfb_sync.php`.
+
+Reste lu en SQL dans les outils de la visite, faute de route : `mac_task_review` (les notes des tâches données par le
+consultant, point 12), et des tables du cockpit lui-même (`panel_tresorerie_plan`, `con_tache_jour`, `panel_revue_soir`).
+
+Pas encore vu en ligne : que `/admin/meetings` accepte le compte administrateur du cockpit et que la réunion se voie au panel
+du magasin ; que `task-reviews` accepte le compte consultant du cockpit pour tous les magasins (403 sinon : l'erreur reste
+dans `tfb_sync`).

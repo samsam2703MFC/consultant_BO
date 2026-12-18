@@ -216,12 +216,31 @@ function vtControleLigne(array $r): array
         'modifieLe' => $r['modifie_le'] ?? null, 'par' => (string) ($r['par'] ?? '')];
 }
 
-/** Le réglage du cockpit pour une tâche TF Buddy, ou null. */
+/**
+ * Ce que TF Buddy dit d'une tâche l'emporte sur ce que con_controle en garde (18/12/2026, Sam : « 100 % TF Buddy », lot A de
+ * consultant/docs/visites-100-tfbuddy.md) : son nom (GET /tasks), son néerlandais (name-aliases) et, pour une tâche de visite,
+ * son module = sa sous-catégorie, quand elle porte le nom d'un module connu. con_controle ne sert plus que de repli (TF Buddy
+ * pas encore lu) et pour ce que TF Buddy ne sait pas garder (réponse, score, poids, photo facultative). $t : la tâche du cache.
+ */
+function vtControleSelonTfb(array $c, ?array $t): array
+{
+    if ($t === null) { return $c; }
+    if (trim((string) ($t['nom'] ?? '')) !== '') { $c['nom'] = (string) $t['nom']; }
+    if (!empty($t['nomNl'])) { $c['nomNl'] = (string) $t['nomNl']; }
+    $sous = trim((string) ($t['sousCategorie'] ?? ''));
+    if ($c['visiteSeule'] && $sous !== '' && !($c['module'] !== '' && (vtMemeNom(vtModuleNom($c['module']), $sous) || vtNorme(vtModuleNom($c['module'])) === vtNorme($sous)))) {
+        $m = vtModuleDeNom($sous);
+        if ($m !== '' && isset((vtModulesNoms() + vtModulesGardes())[$m])) { $c['module'] = $m; }
+    }
+    return $c;
+}
+
+/** Le réglage du cockpit pour une tâche TF Buddy, ou null ; nom, néerlandais et module selon TF Buddy (vtControleSelonTfb). */
 function vtControle(int $taskId): ?array
 {
     ensureVisitesTfb();
     $r = Db::row('SELECT * FROM con_controle WHERE tfb_task_id = ?', [$taskId]);
-    return $r === null ? null : vtControleLigne($r);
+    return $r === null ? null : vtControleSelonTfb(vtControleLigne($r), vtTachesCache()[$taskId] ?? null);
 }
 
 /** Les réglages de plusieurs tâches, en une requête : [taskId => ligne]. */
@@ -232,7 +251,7 @@ function vtControles(array $ids): array
     ensureVisitesTfb();
     $out = [];
     foreach (Db::rows('SELECT * FROM con_controle WHERE tfb_task_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
-        $out[(int) $r['tfb_task_id']] = vtControleLigne($r);
+        $out[(int) $r['tfb_task_id']] = vtControleSelonTfb(vtControleLigne($r), vtTachesCache()[(int) $r['tfb_task_id']] ?? null);
     }
     return $out;
 }
@@ -979,7 +998,7 @@ function ep_visites_controles(): array
     $taches = vtTaches();
     $types = vtTypesDesTaches();
     $lignes = [];
-    foreach (Db::rows('SELECT * FROM con_controle') as $r) { $lignes[(int) $r['tfb_task_id']] = vtControleLigne($r); }
+    foreach (Db::rows('SELECT * FROM con_controle') as $r) { $lignes[(int) $r['tfb_task_id']] = vtControleSelonTfb(vtControleLigne($r), $taches[(int) $r['tfb_task_id']] ?? null); }
     $ids = array_unique(array_merge(array_keys($lignes), array_keys($types)));
     $out = [];
     foreach ($ids as $id) { $out[] = vtControleVue((int) $id, $lignes[$id] ?? null, $taches[$id] ?? null, $types[$id] ?? null); }
@@ -1241,3 +1260,6 @@ function wr_visites_controle_post(): array
     http_response_code(201);
     return ['ok' => true, 'controle' => vtControleRelu($id), 'operations' => $ops];
 }
+
+// La visite elle-même dans TF Buddy : réunion de la visio, sujets liés, revues de tâche (lot A, 18/12/2026).
+require_once __DIR__ . '/visites_tfb_sync.php';

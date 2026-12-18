@@ -1398,7 +1398,11 @@ function wr_visites_points_put(string $id): array
     }
     Db::exec('UPDATE con_visite SET maj_le = ? WHERE id = ?', [date('Y-m-d H:i:s'), (int) $v['id']]);
     // Une réponse arrivée après la fin (la file hors ligne) : le score figé se recalcule.
-    if ($v['statut'] === 'terminee') { viScoreFiger((int) $v['id']); }
+    if ($v['statut'] === 'terminee') {
+        viScoreFiger((int) $v['id']);
+        // Et ses revues de tâche dans TF Buddy suivent, au prochain passage du cron (lot A, visites_tfb_sync.php).
+        if (function_exists('vsySynchroniser')) { vsySynchroniser((int) $v['id']); }
+    }
     return ['ok' => true, 'points' => $n,
         'liste' => array_map('viPointLigne', Db::rows('SELECT * FROM con_visite_point WHERE visite_id = ?', [(int) $v['id']]))];
 }
@@ -1864,7 +1868,10 @@ function ep_visites_cron(): array
     ensureVisites();
     $jeton = (string) ($_GET['jeton'] ?? '');
     if ($jeton === '' || !hash_equals((string) setting('visitesJeton', ''), $jeton)) { http_response_code(403); return ['error' => 'jeton invalide']; }
-    return viHorloge(false);
+    $r = viHorloge(false);
+    // Les revues de tâche des visites terminées, dans TF Buddy (lot A, visites_tfb_sync.php).
+    if (function_exists('vsyCron')) { $r['tfb'] = vsyCron(); }
+    return $r;
 }
 
 /** POST /visites/tick — l'horloge, tout de suite, depuis le cockpit. */
