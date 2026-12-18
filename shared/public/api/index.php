@@ -44,6 +44,7 @@ require __DIR__ . '/../../../consultant/src/visites_conformite.php';
 require __DIR__ . '/../../../consultant/src/visites_cadre.php';
 require __DIR__ . '/../../../consultant/src/franchises.php';
 require __DIR__ . '/../../../consultant/src/suivi.php';
+require __DIR__ . '/../../../consultant/src/plan_fil.php';               // Le fil du Plan d'action du dashboard magasin (18/12/2026)
 require __DIR__ . '/../../../consultant/src/audits.php';          // Pilotage › Audit fournisseurs (12/11/2026)
 require __DIR__ . '/../../../consultant/src/suivi_sources.php';
 require __DIR__ . '/../../../shared/src/smtp.php';
@@ -605,6 +606,8 @@ function route(string $method, string $path): mixed
     if (($c = btqRoute($method, $path)) !== null) { return $c; }
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, panel/src/campagnes_tfb.php).
     if (($c = cpgRoute($method, $path)) !== null) { return $c; }
+    // Le fil du Plan d'action (18/12/2026, consultant/src/plan_fil.php) : visites, visios, rapports, actions du magasin.
+    if (($c = pafRoute($method, $path)) !== null) { return $c; }
     // Se former et aide › Assistance (03/12/2026, panel/src/assistance_tfb.php).
     if (($c = astRoute($method, $path)) !== null) { return $c; }
     // Trésorerie › Redevances (03/12/2026, panel/src/redevances_tfb.php).
