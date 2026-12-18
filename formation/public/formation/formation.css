@@ -2268,60 +2268,21 @@ a.fm-pc3:hover {
   margin: 10px 0 0;
 }
 
-/* ── Coquille : menu des écrans étroits, mode incorporé ─────────────────── */
-
-/* Bouton d'ouverture du menu, sur les écrans étroits seulement (écart signalé :
-   le système ne prévoit pas de tiroir mobile ; celui-ci existait avant). */
-.fm-burger {
-  display: none;
-  margin: 0 10px 0 0;
-}
-
-.fm-veil {
-  display: none;
-}
+/* ── Coquille : en-tête, écrans étroits ───────────────────────────────────── */
 
 .topbar__title {
   display: flex;
   align-items: center;
 }
 
-/* Incorporé dans le Marketing : ni rail ni menu à ouvrir (§9). */
-.is-embedded .fm-burger,
-.is-embedded .fm-veil {
-  display: none !important;
+/* Le bouton « Menu » du rail commun (rail.js, 17/12/2026) : en tête de l'en-tête, sous 1024 px ; le tiroir (rail,
+   voile) est celui de rail.css, pareil dans tous les portails. */
+.topbar__title .rail-menu {
+  margin-right: 10px;
 }
 
-/* Tablette en portrait et petits portables : la barre latérale se replie et
-   s'ouvre par-dessus le contenu. */
+/* Tablette en portrait et petits portables. */
 @media (max-width: 1024px) {
-  .fm-burger {
-    display: inline-flex;
-  }
-
-  .sidebar {
-    position: fixed;
-    z-index: 30;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 262px;
-    transform: translateX(-100%);
-    transition: transform 0.2s;
-  }
-
-  .workspace.is-menu .sidebar {
-    transform: none;
-  }
-
-  .workspace.is-menu .fm-veil {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 29;
-    background: rgba(24, 18, 20, 0.42);
-  }
-
   .fm-split {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2362,8 +2323,11 @@ a.fm-pc3:hover {
 /* ── Mode tablette (le Manuel du réseau en lecture depuis le lot 6) : plus de barre latérale, des cibles tactiles de
    44 px au moins, un corps de texte plus grand (lecture debout, à distance) ; un sélecteur de la barre supérieure
    mène d'une vue de lecture à l'autre. */
+/* Le rail commun, son bouton Menu et son voile (rail.css, chargé après : sélecteurs plus forts). */
 .fm-tablette .sidebar,
-.fm-tablette .fm-burger {
+body.fm-tablette .sidebar.rail,
+body.fm-tablette .rail-menu,
+html body.fm-tablette .rail-voile {
   display: none;
 }
 
@@ -2471,7 +2435,6 @@ a.fm-pc3:hover {
   .btn,
   .seg button,
   .sidebar__item,
-  .fm-burger,
   .fm-crumbs a,
   .wizard__step a,
   .page-tabs__tab {
@@ -2556,8 +2519,8 @@ a.fm-pc3:hover {
 
 /* ── Impression (le système, §13.1 : ds.css) — ce que le module retire du papier ── */
 @media print {
-  .fm-burger,
-  .fm-veil,
+  .rail-menu,
+  .rail-voile,
   .fm-crumbs,
   .fm-banner,
   .fm-videos,

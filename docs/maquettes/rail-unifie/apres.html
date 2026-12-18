@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette — le rail unifié des 7 portails</title>
+<link rel="stylesheet" href="../../../shared/public/assets/ds/global.css">
+<link rel="stylesheet" href="../../../shared/public/assets/css/portails.css">
+<style>
+/* Maquette du 17/12/2026 : le rail commun (proposition). Le haut (logo, portail, recherche, action) et le bas (compte) restent
+   fixes ; seuls les groupes défilent. 246 px partout, Gotham 400 / 700, pas de pastille, compteur = chiffre bordeaux. */
+body { margin: 0; background: var(--paper); }
+.ru-page { display: none; min-height: 100vh; }
+body[data-p] .ru-page.is-on { display: flex; }
+.ru-rail { position: sticky; top: 0; height: 100vh; width: 246px; flex: 0 0 246px; box-sizing: border-box; display: flex; flex-direction: column;
+  background: #fff; border-right: 1px solid var(--line); overflow: hidden; }
+.ru-haut, .ru-bas { flex: 0 0 auto; }
+.ru-haut { padding-bottom: 6px; }
+.ru-milieu { flex: 1 1 auto; overflow-y: auto; padding-bottom: 14px; scrollbar-width: thin; }
+.ru-milieu .sidebar__group:first-child { margin-top: 8px; }
+.ru-bas { border-top: 1px solid var(--line); padding: 10px 0 12px; }
+.ru-compte { display: flex; align-items: center; gap: 10px; margin: 0 12px; padding: 8px 8px 8px 10px; border-radius: 9px; }
+.ru-compte:hover { background: var(--paper); }
+.ru-compte__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.ru-compte__nom { font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ru-compte__role { font-size: 11.5px; color: var(--muted); }
+.ru-quitter { flex: 0 0 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 8px; color: var(--muted-2); background: #fff; }
+.ru-quitter:hover { border-color: var(--muted-2); }
+.ru-quitter svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ru-version { display: block; margin: 4px 22px 0; font-size: 10.5px; color: var(--faint); }
+.sidebar__search { position: relative; }
+.ru-kbd { position: absolute; right: 22px; top: 50%; margin-top: 4px; transform: translateY(-50%); font: inherit; font-size: 10.5px; color: var(--faint);
+  border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; background: #fff; }
+.ru-action { margin-top: 10px; }
+.ru-ext { width: 12px; height: 12px; flex: 0 0 12px; fill: none; stroke: var(--faint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.ru-contenu { flex: 1; min-width: 0; }
+.ru-entete { background: #fff; border-bottom: 1px solid var(--line); padding: 20px 26px 18px; }
+.ru-entete h1 { margin: 4px 0 0; font-size: 26px; font-weight: 400; }
+.ru-kicker { font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.ru-corps { padding: 22px 26px; display: grid; gap: 16px; }
+.ru-carte { height: 180px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.ru-carte--b { height: 320px; }
+/* La planche : les 7 rails côte à côte, à leur hauteur entière. */
+body.planche { display: flex; gap: 22px; align-items: flex-start; padding: 22px; background: var(--paper); }
+body.planche .ru-page { display: block; min-height: 0; }
+body.planche .ru-contenu { display: none; }
+body.planche .ru-rail { position: static; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+body.planche .ru-milieu { overflow: visible; }
+</style></head>
+<body>
+<section class="ru-page" data-p="pilotage"><nav class="sidebar ru-rail" aria-label="Navigation Pilotage">
+    <div class="ru-haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../shared/public/assets/img/logo.png" alt="L’Atelier By"></div>
+      <div data-portails="pilotage" class="portails"></div>
+      <div class="sidebar__search"><input type="search" placeholder="Rechercher partout…" aria-label="Rechercher partout"><kbd class="ru-kbd">Ctrl K</kbd></div>
+      
+    </div>
+    <div class="sidebar__groups ru-milieu">
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Aujourd’hui</div>
+        <a class="sidebar__item is-active" aria-current="page" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg><span class="sidebar__item-label">Résultat</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H5.17L4 17.17V4zM22 2H2v22l4-4h16V2z"/></svg><span class="sidebar__item-label">Demandes franchisés</span><span class="sidebar__count">3</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sidebar__item-label">Tâches & contrôles</span><span class="sidebar__count">12</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Visites</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Franchisés</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Fiche & scoring</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Équipe & ventes</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h.5"/></svg><span class="sidebar__item-label">Budget</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6"/></svg><span class="sidebar__item-label">Formations continues</span></a><a class="sidebar__item" href="#" title="Onglets : Zones · Rémunération · Vue · Rôle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="sidebar__item-label">Franchisés Master</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Produits</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg><span class="sidebar__item-label">Catalogue</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><span class="sidebar__item-label">Comptoir</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19M7 7a1.5 1.5 0 1 0 .01 0M17 17a1.5 1.5 0 1 0 .01 0"/></svg><span class="sidebar__item-label">Promotions</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Benchmark</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span class="sidebar__item-label">Objectifs produits</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Contrôle des données</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span class="sidebar__item-label">Flux & poubelle</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg><span class="sidebar__item-label">Matières & inventaires</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6.5A7 7 0 1 0 18 17.5M4 10h10M4 14h10"/></svg><span class="sidebar__item-label">Frais fixes</span></a><a class="sidebar__item" href="#" title="Onglets : Jauges · Catégories · Recettes · Paramétrage"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Complétude ERP</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Audit fournisseurs</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Marque</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h.5"/></svg><span class="sidebar__item-label">Fonds & Royalties</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><span class="sidebar__item-label">Présence Google</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="sidebar__item-label">MétaDonnée</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Outils magasin</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"/></svg><span class="sidebar__item-label">Tablette vendeuses</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-1a6 6 0 0 1 12 0v1M19 8v6M22 11h-6"/></svg><span class="sidebar__item-label">Primes</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant de la marque</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H5.17L4 17.17V4zM22 2H2v22l4-4h16V2z"/></svg><span class="sidebar__item-label">Agents des magasins</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Administration</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"/></svg><span class="sidebar__item-label">Paramètres</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Reporting automatisé</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 3M3 12a9 9 0 1 0 9-9 9 9 0 0 0-9 9"/></svg><span class="sidebar__item-label">Journal & diagnostic</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Applications</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6.5A7 7 0 1 0 18 17.5M4 10h10M4 14h10"/></svg><span class="sidebar__item-label">Caisse</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Autocontrôle qualité</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-1a6 6 0 0 1 12 0v1M19 8v6M22 11h-6"/></svg><span class="sidebar__item-label">Application employé</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg><span class="sidebar__item-label">Catalogue des manuels</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+      </div></div>
+    <div class="ru-bas">
+      <div class="ru-compte">
+        <div class="ru-compte__txt"><span class="ru-compte__nom">Sam Verhaegen</span><span class="ru-compte__role">Administrateur · siège</span></div>
+        <a class="ru-quitter" href="#" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+      </div>
+      <span class="ru-version">Pilotage · v1217</span>
+    </div>
+  </nav>
+  <main class="ru-contenu"><header class="ru-entete"><div class="ru-kicker">Vue réseau</div><h1>Résultat</h1></header>
+  <div class="ru-corps"><div class="ru-carte"></div><div class="ru-carte ru-carte--b"></div></div></main></section>
+<section class="ru-page" data-p="formation"><nav class="sidebar ru-rail" aria-label="Navigation Formation">
+    <div class="ru-haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../shared/public/assets/img/logo.png" alt="L’Atelier By"></div>
+      <div data-portails="formation" class="portails"></div>
+      
+      
+    </div>
+    <div class="sidebar__groups ru-milieu">
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Formation</div>
+        <a class="sidebar__item is-active" aria-current="page" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 9v12h14V9M10 21v-6h4v6"/></svg><span class="sidebar__item-label">Accueil</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6"/></svg><span class="sidebar__item-label">Formation continue</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="sidebar__item-label">Postes</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4h16v16zM8 16v-4M12 16V8M16 16v-6"/></svg><span class="sidebar__item-label">Données du panel</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">SOP du magasin</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 3v4M4.2 10.2l1.4 1.4M18.4 11.6l1.4-1.4"/></svg><span class="sidebar__item-label">Ouverture</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="sidebar__item-label">Journée de travail</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg><span class="sidebar__item-label">Fermeture</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"/></svg><span class="sidebar__item-label">La tablette</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Rédaction</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span class="sidebar__item-label">Rédaction des SOP</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Compétences ↔ SOP</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Compétences produit</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Médiathèque</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg><span class="sidebar__item-label">Gérer les vidéos</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9h.01"/></svg><span class="sidebar__item-label">Toute la médiathèque</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Documents</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg><span class="sidebar__item-label">Catalogue des manuels</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg><span class="sidebar__item-label">Dépliant des manuels</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+      </div></div>
+    <div class="ru-bas">
+      <div class="ru-compte">
+        <div class="ru-compte__txt"><span class="ru-compte__nom">Sam Verhaegen</span><span class="ru-compte__role">Administrateur · siège</span></div>
+        <a class="ru-quitter" href="#" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+      </div>
+      <span class="ru-version">Formation · v1217</span>
+    </div>
+  </nav>
+  <main class="ru-contenu"><header class="ru-entete"><div class="ru-kicker">Formation, manuel, SOP, checklist</div><h1>Bienvenue</h1></header>
+  <div class="ru-corps"><div class="ru-carte"></div><div class="ru-carte ru-carte--b"></div></div></main></section>
+<section class="ru-page" data-p="ouvertures"><nav class="sidebar ru-rail" aria-label="Navigation Ouvertures">
+    <div class="ru-haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../shared/public/assets/img/logo.png" alt="L’Atelier By"></div>
+      <div data-portails="ouvertures" class="portails"></div>
+      
+      
+    </div>
+    <div class="sidebar__groups ru-milieu">
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Ouvertures</div>
+        <a class="sidebar__item is-active" aria-current="page" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span class="sidebar__item-label">Dossiers en ouverture</span><span class="sidebar__count">4</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/></svg><span class="sidebar__item-label">Countdown et tâches</span><span class="sidebar__count">7</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Agenda des ouvertures</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Formation du franchisé</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6"/></svg><span class="sidebar__item-label">Candidats en formation</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg><span class="sidebar__item-label">Formations</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Guide et démarches</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Compétences</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg><span class="sidebar__item-label">Guide formations et compétences</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Examens</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sidebar__item-label">Examens théoriques</span><span class="sidebar__count">2</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7v.5M12 17h.01M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/></svg><span class="sidebar__item-label">Banque de questions</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Formateurs</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="sidebar__item-label">Renouvellements</span><span class="sidebar__count">1</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Après l’ouverture</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="sidebar__item-label">Équipes des magasins</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Administration</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"/></svg><span class="sidebar__item-label">Réglages de l’application</span></a>
+      </div></div>
+    <div class="ru-bas">
+      <div class="ru-compte">
+        <div class="ru-compte__txt"><span class="ru-compte__nom">Sam Verhaegen</span><span class="ru-compte__role">Administrateur · siège</span></div>
+        <a class="ru-quitter" href="#" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+      </div>
+      <span class="ru-version">Ouvertures · v1217</span>
+    </div>
+  </nav>
+  <main class="ru-contenu"><header class="ru-entete"><div class="ru-kicker">Ouvertures</div><h1>Dossiers en ouverture</h1></header>
+  <div class="ru-corps"><div class="ru-carte"></div><div class="ru-carte ru-carte--b"></div></div></main></section>
+<section class="ru-page" data-p="commercial"><nav class="sidebar ru-rail" aria-label="Navigation Commercial">
+    <div class="ru-haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../shared/public/assets/img/logo.png" alt="L’Atelier By"></div>
+      <div data-portails="commercial" class="portails"></div>
+      
+      <a class="sidebar__action ru-action" href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau bureau</a>
+    </div>
+    <div class="sidebar__groups ru-milieu">
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Terrain</div>
+        <a class="sidebar__item is-active" aria-current="page" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Ma semaine</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Prospection</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span class="sidebar__item-label">Suivi des offres</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6.5A7 7 0 1 0 18 17.5M4 10h10M4 14h10"/></svg><span class="sidebar__item-label">Mes gains</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Bureaux · webshop</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span class="sidebar__item-label">Tableau de bord</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Leads Meta</span><span class="sidebar__count">5</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Bureaux et clients</span><span class="sidebar__count">2</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19M7 7a1.5 1.5 0 1 0 .01 0M17 17a1.5 1.5 0 1 0 .01 0"/></svg><span class="sidebar__item-label">Offres, bons et catalogues</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6.5A7 7 0 1 0 18 17.5M4 10h10M4 14h10"/></svg><span class="sidebar__item-label">Accords de remise</span><span class="sidebar__count">1</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg><span class="sidebar__item-label">Échantillons</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Administration</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Modèles d’e-mail</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"/></svg><span class="sidebar__item-label">Paramètres</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Applications</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"/></svg><span class="sidebar__item-label">Suivi mobile</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+      </div></div>
+    <div class="ru-bas">
+      <div class="ru-compte">
+        <div class="ru-compte__txt"><span class="ru-compte__nom">Sam Verhaegen</span><span class="ru-compte__role">Administrateur · siège</span></div>
+        <a class="ru-quitter" href="#" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+      </div>
+      <span class="ru-version">Commercial · v1217</span>
+    </div>
+  </nav>
+  <main class="ru-contenu"><header class="ru-entete"><div class="ru-kicker">Ma semaine</div><h1>Semaine du 14/12/2026</h1></header>
+  <div class="ru-corps"><div class="ru-carte"></div><div class="ru-carte ru-carte--b"></div></div></main></section>
+<section class="ru-page" data-p="agents"><nav class="sidebar ru-rail" aria-label="Navigation Agents IA">
+    <div class="ru-haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../shared/public/assets/img/logo.png" alt="L’Atelier By"></div>
+      <div data-portails="agents" class="portails"></div>
+      
+      
+    </div>
+    <div class="sidebar__groups ru-milieu">
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Qui</div>
+        <a class="sidebar__item is-active" aria-current="page" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2"/></svg><span class="sidebar__item-label">Accès</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="sidebar__item-label">Personnes</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h.5"/></svg><span class="sidebar__item-label">Budget</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Les postes</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg><span class="sidebar__item-label">Bilan des agents</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span class="sidebar__item-label">Tous les postes</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4h16v16zM8 16v-4M12 16V8M16 16v-6"/></svg><span class="sidebar__item-label">Tous les rapports</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Troop</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 14.5c1.9 2 5.1 2 7 0M9 9.5h.01M15 9.5h.01"/></svg><span class="sidebar__item-label">Humeurs</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Danses</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"/></svg><span class="sidebar__item-label">Réglages de Troop</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Suivi</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Consommation</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg><span class="sidebar__item-label">En direct</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 3M3 12a9 9 0 1 0 9-9 9 9 0 0 0-9 9"/></svg><span class="sidebar__item-label">Activité</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Applications</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H5.17L4 17.17V4zM22 2H2v22l4-4h16V2z"/></svg><span class="sidebar__item-label">Ouvrir Troop</span><svg class="ru-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></a>
+      </div></div>
+    <div class="ru-bas">
+      <div class="ru-compte">
+        <div class="ru-compte__txt"><span class="ru-compte__nom">Sam Verhaegen</span><span class="ru-compte__role">Administrateur · siège</span></div>
+        <a class="ru-quitter" href="#" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+      </div>
+      <span class="ru-version">Agents IA · v1217</span>
+    </div>
+  </nav>
+  <main class="ru-contenu"><header class="ru-entete"><div class="ru-kicker">Qui</div><h1>Accès</h1></header>
+  <div class="ru-corps"><div class="ru-carte"></div><div class="ru-carte ru-carte--b"></div></div></main></section>
+<section class="ru-page" data-p="marketing"><nav class="sidebar ru-rail" aria-label="Navigation Marketing">
+    <div class="ru-haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../shared/public/assets/img/logo.png" alt="L’Atelier By"></div>
+      <div data-portails="marketing" class="portails"></div>
+      
+      <a class="sidebar__action ru-action" href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouvelle campagne</a>
+    </div>
+    <div class="sidebar__groups ru-milieu">
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Pilotage</div>
+        <a class="sidebar__item is-active" aria-current="page" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span class="sidebar__item-label">Tableau de bord</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Calendrier marketing</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9h.01"/></svg><span class="sidebar__item-label">Médiathèque</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Campagnes</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l14-7v16L3 13zM7 14v5"/></svg><span class="sidebar__item-label">Campagnes</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5L5 19M7 7a1.5 1.5 0 1 0 .01 0M17 17a1.5 1.5 0 1 0 .01 0"/></svg><span class="sidebar__item-label">Offres</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/></svg><span class="sidebar__item-label">Imprimés</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><span class="sidebar__item-label">Marketing en magasin</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Réseaux sociaux</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg><span class="sidebar__item-label">Calendrier éditorial</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span class="sidebar__item-label">Créer un post</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="sidebar__item-label">Repost automatique</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg><span class="sidebar__item-label">Grille Instagram</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg><span class="sidebar__item-label">Publicités Meta</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Formulaires de leads</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Boutiques</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg><span class="sidebar__item-label">Bilan des boutiques</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg><span class="sidebar__item-label">Avis & fiches Google</span></a><a class="sidebar__item" href="#" title="Onglets : Posts · Publications"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="sidebar__item-label">Contrôle des publications</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Espace franchisé</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="sidebar__item-label">Fidélité & CRM</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Budget & performance</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h.5"/></svg><span class="sidebar__item-label">Fonds marketing</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span class="sidebar__item-label">Performance</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences & prestataires</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Administration</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="sidebar__item-label">Paramètres & connexions</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Compte Google</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span class="sidebar__item-label">Types de campagne</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Adresses et réglages</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2"/></svg><span class="sidebar__item-label">Variables et clés</span></a>
+      </div></div>
+    <div class="ru-bas">
+      <div class="ru-compte">
+        <div class="ru-compte__txt"><span class="ru-compte__nom">Sam Verhaegen</span><span class="ru-compte__role">Administrateur · siège</span></div>
+        <a class="ru-quitter" href="#" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+      </div>
+      <span class="ru-version">Marketing · v1217</span>
+    </div>
+  </nav>
+  <main class="ru-contenu"><header class="ru-entete"><div class="ru-kicker">Pilotage</div><h1>Tableau de bord</h1></header>
+  <div class="ru-corps"><div class="ru-carte"></div><div class="ru-carte ru-carte--b"></div></div></main></section>
+<section class="ru-page" data-p="recrutement"><nav class="sidebar ru-rail" aria-label="Navigation Recrutement">
+    <div class="ru-haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../shared/public/assets/img/logo.png" alt="L’Atelier By"></div>
+      <div data-portails="recrutement" class="portails"></div>
+      <div class="sidebar__search"><input type="search" placeholder="Rechercher partout…" aria-label="Rechercher partout"><kbd class="ru-kbd">Ctrl K</kbd></div>
+      <a class="sidebar__action ru-action" href="#"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</a>
+    </div>
+    <div class="sidebar__groups ru-milieu">
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Candidats</div>
+        <a class="sidebar__item is-active" aria-current="page" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">6</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">3</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span><span class="sidebar__count">2</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span><span class="sidebar__count">4</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Acquisition</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span><span class="sidebar__count">8</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span><span class="sidebar__count">1</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Développement</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></a><a class="sidebar__item" href="#" title="Onglets : Agences · Retours · Biens proposés"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Dossiers</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span class="sidebar__item-label">Candidats franchisés</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M8 17c2-2 3 1 5-1"/></svg><span class="sidebar__item-label">Contrats</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span class="sidebar__item-label">Fichiers</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg><span class="sidebar__item-label">Documents</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2"/></svg><span class="sidebar__item-label">Application mobile</span></a>
+      </div>
+      <div class="sidebar__group">
+        <div class="sidebar__group-label">Administration</div>
+        <a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"/></svg><span class="sidebar__item-label">Paramètres</span></a><a class="sidebar__item" href="#" title=""><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 1-1 1.7v.5M12 17h.01M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/></svg><span class="sidebar__item-label">Aide</span></a>
+      </div></div>
+    <div class="ru-bas">
+      <div class="ru-compte">
+        <div class="ru-compte__txt"><span class="ru-compte__nom">Sam Verhaegen</span><span class="ru-compte__role">Administrateur · siège</span></div>
+        <a class="ru-quitter" href="#" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg></a>
+      </div>
+      <span class="ru-version">Recrutement · v1217</span>
+    </div>
+  </nav>
+  <main class="ru-contenu"><header class="ru-entete"><div class="ru-kicker">Recrutement</div><h1>Candidats</h1></header>
+  <div class="ru-corps"><div class="ru-carte"></div><div class="ru-carte ru-carte--b"></div></div></main></section>
+<script>
+  var q = new URLSearchParams(location.search).get('p') || 'pilotage';
+  if (q === 'tous') { document.body.className = 'planche'; } else {
+    document.body.setAttribute('data-p', q);
+    var s = document.querySelector('.ru-page[data-p="' + q + '"]'); if (s) s.classList.add('is-on');
+  }
+  window.ACCES_PRET = Promise.resolve({ portails: [{"cle":"marketing","nom":"Marketing","role":"Campagnes, réseaux sociaux, catalogues","url":"/marketing/"},{"cle":"recrutement","nom":"Recrutement","role":"Candidats, développement, contrats","url":"/crm/"},{"cle":"formation","nom":"Formation","role":"Formations, manuel du réseau, examens","url":"/formation/"},{"cle":"ouvertures","nom":"Ouvertures","role":"Suivi des ouvertures, formation du franchisé","url":"/ouvertures/"},{"cle":"pilotage","nom":"Pilotage","role":"Le cockpit du réseau","url":"/"},{"cle":"agents","nom":"Agents IA","role":"Le back office de Troop et des agents","url":"/trooper/admin/"},{"cle":"commercial","nom":"Commercial","role":"Les commerciaux B2B sur le terrain","url":"/commercial/"}] });
+</script>
+<script src="../../../shared/public/assets/js/portails.js"></script>
+<script>
+  // portails.js remplit [data-portails] par rafraichir() ; le conteneur posé à la main reçoit son intérieur ici.
+  document.querySelectorAll('[data-portails]').forEach(function (el) {
+    var t = document.createElement('div'); t.innerHTML = window.Portails.html(el.getAttribute('data-portails'));
+    el.replaceWith(t.firstElementChild);
+  });
+  setTimeout(function () { window.Portails.rafraichir(); }, 50);
+</script>
+</body></html>

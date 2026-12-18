@@ -52,7 +52,16 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   encore appliqué aux modèles : à décider avec le client.
   · Écarts encore ouverts : les fenêtres (modales) gardent leur ombre ; les tailles de texte du CRM ne sont pas
   toutes ramenées à l'échelle du Marketing ; pas de barre supérieure commune (chaque écran porte son titre).
-- **Rail A** (client, 6 nov. 2026 : « réorganiser le rail, les actions les plus utilisées en icônes rondes » —
+- **Rail commun des portails** (17/12/2026, plan `2026-12-17-rail-unifie-portails`) : il REMPLACE le rail A décrit
+  ci-dessous (ronds, actions rapides, « ↻ Rafraîchir » sous le logo, groupes repliables, pastille d'initiales : retirés ;
+  « Rafraîchir » reste dans la barre de commande ⌘K). `web/src/Rail.tsx` et `web/src/rail.css` sont des COPIES
+  IDENTIQUES de ceux du Marketing (`php shared/bin/tests_portails.php`) : on n'y touche pas ici, un écart se corrige dans
+  `styles.css`. Groupes et entrées : `web/src/railCrm.ts` (Candidats · Acquisition · Développement · Dossiers ·
+  Administration ; « Agences » porte trois onglets Agences · Retours · Biens proposés, `#/retours` et `#/biens` y
+  mènent). Compteurs d'usage : `POST /usage/ecran` et `/usage/rail` (`api/lib/usage_relais.php`, consultant du siège
+  seul, relayés au Cockpit avec le jeton de service ; Cockpit injoignable = `{ok:true}`, rien à l'écran). Sous 1024 px
+  le rail devient un tiroir (`.crm-tete-tiroir`) ; au téléphone la barre d'onglets du bas reste.
+- **Rail A** (REMPLACÉ le 17/12/2026, voir ci-dessus ; client, 6 nov. 2026 : « réorganiser le rail, les actions les plus utilisées en icônes rondes » —
   trois maquettes, **A « raccourcis en tête » retenue**) : `Navigation.tsx` / `.crm-nav*` — rail BLANC de **280 px** (élargi le 6 nov. 2026, client : « élargir le rail de gauche ») ;
   logo (26 px de haut), « RECRUTEMENT & DÉVELOPPEMENT » en bordeaux, recherche ; puis les écrans les plus ouverts
   en RONDS de 44 px, trois par ligne, nom dessous et pastille (prop `favoris` : Candidats · Nouveaux (or) ·

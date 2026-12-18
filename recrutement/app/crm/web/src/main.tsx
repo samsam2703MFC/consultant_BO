@@ -1,6 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
+// Le rail commun des portails (17/12/2026) : la copie identique de rail.css, chargée ici et non par Rail.tsx, qui reste
+// ainsi la copie identique de celui du Marketing. Après styles.css : à poids égal, le dessin du rail l'emporte.
+import './rail.css'
 import App from './App'
 
 /* Mode incorporé (design system Marketing, §9) : ouvert par le module Marketing

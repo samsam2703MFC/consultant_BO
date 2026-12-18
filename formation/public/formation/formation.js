@@ -25,7 +25,7 @@
   // L'API est À CÔTÉ du module (formation/api/cockpit) : la même page se sert sous le cockpit
   // (/consulant_bo/formation/) et à la racine du serveur (/formation/, comme /marketing/).
   var API = 'api/cockpit';
-  // Le retour au cockpit (rail, design system §8) : l'adresse de la configuration (config.php `cockpitUrl`,
+  // L'adresse du cockpit (« Ouvrir le cockpit » quand la session manque) : celle de la configuration (config.php `cockpitUrl`,
   // lue par GET formation/config au démarrage, voir lireConfig). Clé vide ou lecture ratée : le repli d'avant —
   // le dossier parent sous le cockpit ; depuis la racine du serveur, l'adresse du cockpit.
   var COCKPIT = /^\/formation(\/|$)/.test(location.pathname) ? '/consulant_bo/' : '../';
@@ -50,9 +50,6 @@
   function pct(a, b) { return b ? Math.round((a * 100) / b) : 0; }
   function court(s, max) { s = String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); return s.length > max ? s.slice(0, max - 1) + '…' : s; }
   function pousser(map, k, v) { var a = map.get(k); if (!a) { a = []; map.set(k, a); } if (a.indexOf(v) < 0) a.push(v); }
-  function icone(d) {
-    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-  }
   /** Mode incorporé : une adresse du même serveur garde embed=1 (sinon la page suivante réaffiche son rail). */
   function avecEmbed(href) {
     var url = new URL(href, location.href);
@@ -120,8 +117,8 @@
     v25: null, v25Charge: false,
     api: { ouvert: {}, sondes: {}, chemins: {} },
     f: { q: '', categorie: '', vue: 'tous', fq: '', pq: '', rq: '', mq: '', aFam: '', aStatut: '', aQ: '', aDemande: false, mvUrl: '', mvTitre: '', msUrl: '', msTitre: '', msEtape: '' },
-    menu: false,
     tablette: false,
+    part: false,    // la page repart vers l'autre portail (autrePortail) : rien à compter
     modale: null,   // fenêtre de saisie ouverte : {type, …}
     occupe: null,   // l'écriture en cours (une à la fois)
     flash: null,    // le message après une écriture : {genre: ok|error, texte}
@@ -189,17 +186,6 @@
 
   /* ── Navigation ─────────────────────────────────────────────────────── */
 
-  var ICONES = {
-    tableau: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
-    postes: 'M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18',
-    competences: 'M12 2l3 6.5 7 .9-5 4.8 1.2 7L12 18l-6.2 3.2 1.2-7-5-4.8 7-.9z',
-    formations: 'M22 10L12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5',
-    procedures: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
-    ressources: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5z',
-    produit: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
-    manuel: 'M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z',
-    api: 'M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14',
-  };
   var NAV = [
     ['Pilotage', [['tableau', 'Carte des métiers']]],
     ['Référentiel', [['postes', 'Postes & sous-postes'], ['competences', 'Compétences'], ['formations', 'Formations'],
@@ -210,7 +196,6 @@
   var SOP = window.FormationSop || null;
   if (SOP) {
     NAV.splice(NAV.length - 1, 0, [SOP.groupe || 'Standards (SOP)', SOP.nav]);
-    Object.keys(SOP.icones).forEach(function (k) { ICONES[k] = SOP.icones[k]; });
   }
   var TITRES = {};
   NAV.forEach(function (g) { g[1].forEach(function (it) { TITRES[it[0]] = it[1]; }); });
@@ -273,52 +258,50 @@
     var chemin = vers === 'ouvertures'
       ? p.replace(/\/formation\//, '/ouvertures/formation/')
       : p.replace(/\/ouvertures\/formation\//, '/formation/');
-    if (chemin !== p) location.replace(chemin + location.search + location.hash);
+    // La page repart : l'écran ne se compte pas ici (l'autre portail le comptera).
+    if (chemin !== p) { S.part = true; location.replace(chemin + location.search + location.hash); }
   }
   function arg(i) { var v = S.route.a[i]; return v != null && /^\d+$/.test(v) ? +v : null; }
 
-  function sousAllumee(it) {
-    if (it[3].indexOf('/') < 0) return S.route.ecran === it[0] && (S.route.a[0] || 'journee') === it[3];
-    var n = it[3].split('/').length;
-    return (S.route.ecran === it[0] && S.route.a.slice(0, n).join('/') === it[3]) || it[2].indexOf(S.route.ecran) >= 0;
-  }
-  function soeurAllumee(it) {
-    return PORTAIL.rail.some(function (g) { return g[1].some(function (x) { return x !== it && x[0] === it[0] && x[3] && sousAllumee(x); }); });
+  /* ── Le rail commun (rail.js, 17/12/2026) ───────────────────────────── */
+
+  // Le portail de la page : Ouvertures sous /ouvertures/formation/, sinon Formation (les clés comptées en dépendent).
+  var NOM_PORTAIL = PORTAIL && PORTAIL.mode === 'ouvertures' ? 'ouvertures' : 'formation';
+
+  /** La clé de l'écran affiché (comptage, entrée allumée) : celle du rail du portail (portail.js, cle). */
+  function cleEcran() {
+    return PORTAIL ? PORTAIL.cle(S.route.ecran, S.route.a) : S.route.ecran;
   }
 
-  /** Le rail du portail : groupes, entrées numérotées dans l'ordre de lecture, entrée allumée sur ses écrans voisins. */
-  function groupesPortail() {
-    return PORTAIL.rail.map(function (g) {
-      // Un groupe sans titre (le pied du rail d'Ouvertures) : pas d'étiquette vide.
-      return '<div class="sidebar__group">' + (g[0] ? '<div class="sidebar__group-label">' + esc(g[0]) + '</div>' : '') +
-        g[1].map(function (it, i) {
-          // it[3] : une sous-adresse (#/operationnel/ouverture) ; l'entrée s'allume sur elle seule (sans sous-adresse : la journée).
-          // Une sous-adresse de plusieurs parties (« pre/demarches », 16/12/2026) se compare au début de l'adresse ; l'entrée
-          // du même écran sans sous-adresse ne s'allume pas quand une entrée sœur avec sous-adresse est allumée.
-          // Une entrée « ext:… » (19/11/2026) : une page à part du module (le catalogue des manuels), lien direct, jamais allumée.
-          var ext = it[0].indexOf('ext:') === 0;
-          var cible = ext ? it[0].slice(4) : it[0] + (it[3] ? '/' + it[3] : '');
-          var on = !ext && (it[3] ? sousAllumee(it) : (S.route.ecran === it[0] || it[2].indexOf(S.route.ecran) >= 0) && !soeurAllumee(it));
-          var signe = g[2] ? '<span class="sidebar__num" aria-hidden="true">' + (i + 1) + '</span>' : icone(ICONES[cible] || ICONES[it[0]] || ICONES.manuel);
-          return '<a href="' + (ext ? cible : '#/' + cible) + '" class="sidebar__item' + (g[2] ? ' sidebar__item--num' : '') + (on ? ' is-active' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + signe + esc(it[1]) + '</a>';
-        }).join('') + '</div>';
-    }).join('');
+  /**
+   * La définition du rail (rail.js, Rail.html) : groupes du portail (portail.js) ; sans portail, les groupes d'avant
+   * (NAV). Le pied : le compte de /acces/moi (garde.js, window.ACCES) et « Se déconnecter », la page de connexion du
+   * cockpit où la garde renvoie (window.ACCES_CONNEXION), qui ferme la session sur ?sortir=1.
+   */
+  function railDef() {
+    var groupes = PORTAIL ? PORTAIL.rail : NAV.map(function (g) {
+      return { titre: g[0], items: g[1].map(function (it) { return { id: it[0], label: it[1], ico: '', href: '#/' + it[0] }; }) };
+    });
+    var compte = PORTAIL ? PORTAIL.compte(window.ACCES) : null;
+    var sortie = window.ACCES_CONNEXION;
+    return { portail: NOM_PORTAIL, groupes: groupes, compte: compte, quitter: sortie ? { href: sortie + '?sortir=1' } : null };
   }
 
   function sidebar() {
-    var groupes = PORTAIL ? groupesPortail() : NAV.map(function (g) {
-      return '<div class="sidebar__group"><div class="sidebar__group-label">' + esc(g[0]) + '</div>' +
-        g[1].map(function (it) {
-          var on = S.route.ecran === it[0] || (S.route.ecran === 'manuel' && it[0] === 'rfphase');
-          return '<a href="#/' + it[0] + '" class="sidebar__item' + (on ? ' is-active' : '') + '"' + (on ? ' aria-current="page"' : '') + '>' + icone(ICONES[it[0]]) + esc(it[1]) + '</a>';
-        }).join('') + '</div>';
-    }).join('');
-    return '<nav class="sidebar" aria-label="Navigation principale">' +
-      '<div class="sidebar__head"><img src="img/logo.png" alt="L\'Atelier By" class="sidebar__logo" /><div class="sidebar__kicker">' + (!PORTAIL ? 'Module Formation' : PORTAIL.mode === 'ouvertures' ? 'Portail des ouvertures' : 'Portail de formation') + '</div></div>' +
-      // Le sélecteur des portails (12/12/2026, portails.js) à la place de « Retour au cockpit » ; sans lui, le retour reste.
-      (window.Portails ? window.Portails.html(PORTAIL && PORTAIL.mode === 'ouvertures' ? 'ouvertures' : 'formation') :
-        '<div class="sidebar__back"><a href="' + COCKPIT + '">' + icone('M19 12H5M12 19l-7-7 7-7') + 'Retour au cockpit</a></div>') +
-      '<div class="sidebar__groups">' + groupes + '</div></nav>';
+    if (!window.Rail) return '';
+    var def = railDef();
+    // Rendu avec son voile (Rail.html les rend ensemble) : un re-rendu de #root reconstruit les deux.
+    return window.Rail.html(def, cleEcran());
+  }
+
+  /**
+   * Le comptage (« Usage des portails ») : l'écran affiché, une fois tant qu'on y reste (Rail.vue ne recompte pas la
+   * même clé) ; et la déclaration du rail, au plus une fois par jour (Rail.declarer). En arrière-plan, jamais visible.
+   */
+  function compter() {
+    if (!window.Rail) return;
+    window.Rail.vue(NOM_PORTAIL, cleEcran(), API, window.ACCES && window.ACCES.nom);
+    if (PORTAIL) window.Rail.declarer(NOM_PORTAIL, { groupes: PORTAIL.rail }, API);
   }
 
   function coquille(v) {
@@ -338,10 +321,10 @@
     if (enLecture() || S.tablette) {
       actions += '<button type="button" class="btn" data-act="tablette" aria-pressed="' + (S.tablette ? 'true' : 'false') + '" title="Plein écran tactile, sans barre latérale ni réglages">' + (S.tablette ? 'Quitter le mode tablette' : 'Mode tablette') + '</button>';
     }
-    return '<div class="workspace' + (S.menu ? ' is-menu' : '') + '">' + sidebar() +
-      '<div class="fm-veil" data-act="menu"></div>' +
+    // Le rail commun et son bouton « Menu » (le tiroir sous 1024 px, rail.js), en tête de l'en-tête.
+    return '<div class="workspace">' + sidebar() +
       '<div class="workspace__main"><header class="topbar"><div class="topbar__title">' +
-      '<button type="button" class="fm-burger btn btn--icon" data-act="menu" aria-label="Ouvrir le menu">' + icone('M3 6h18M3 12h18M3 18h18') + '</button>' +
+      (window.Rail ? window.Rail.boutonMenu() : '') +
       '<div><p class="topbar__kicker">' + esc(v.kicker || 'Vue Réseau') + '</p><h1>' + esc(v.titre) + '</h1></div></div>' +
       '<div class="topbar__actions">' + actions + '</div></header>' +
       '<main class="app__body' + (v.large ? ' app__body--wide' : '') + '" id="corps">' + messageFlash() + v.corps + '</main></div>' + fenetre() + '</div>';
@@ -1973,7 +1956,8 @@
     document.body.classList.toggle('fm-tablette', S.tablette);
     var actif = document.activeElement, focus = null;
     if (actif && actif.getAttribute) {
-      ['data-input', 'data-probe', 'data-minput', 'data-mform'].forEach(function (a) {
+      // data-rail : le bouton Menu du rail commun (le tiroir refermé lui rend le focus, le re-rendu le recrée).
+      ['data-input', 'data-probe', 'data-minput', 'data-mform', 'data-rail'].forEach(function (a) {
         if (!focus && actif.hasAttribute(a)) focus = { attr: a, cle: actif.getAttribute(a), debut: actif.selectionStart, fin: actif.selectionEnd };
       });
     }
@@ -1986,6 +1970,7 @@
     else v = ECRANS[e]();
     root.innerHTML = coquille(v);
     garderEmbed(root);
+    if (!S.part) compter();
     document.title = v.titre + ' — ' + (PORTAIL && PORTAIL.mode === 'ouvertures' ? 'Ouvertures' : 'Formation') + ' · L\'Atelier by';
 
     var corps = document.getElementById('corps');
@@ -2149,7 +2134,6 @@
     if (!act && t.hasAttribute('data-lien')) { location.href = avecEmbed(t.getAttribute('data-lien')); return; }
     if (!act) { location.hash = t.getAttribute('data-href'); return; }
     if (gestes(act, t, ev)) return;
-    if (act === 'menu') { S.menu = !S.menu; rendre(true); return; }
     if (act === 'aller') { location.hash = '#/' + t.getAttribute('data-v'); return; }   // sélecteur du mode tablette
     if (act === 'tablette') {
       S.tablette = !S.tablette;
@@ -2259,7 +2243,6 @@
       if (b) b.click();
     }
     if (ev.key === 'Escape' && S.modale && !S.occupe) { S.modale = null; rendre(true); return; }
-    if (ev.key === 'Escape' && S.menu) { S.menu = false; rendre(true); }
   });
 
   // La page revient au premier plan (on a quitté le cadre de la vidéo, ou elle s'est arrêtée) :
@@ -2268,7 +2251,6 @@
   document.addEventListener('pause', function (ev) { if (ev.target && ev.target.tagName === 'VIDEO' && S.rendreApres) setTimeout(function () { if (!videoEnCours()) rendre(true); }, 0); }, true);
   window.addEventListener('hashchange', function () {
     lireRoute();
-    S.menu = false;
     // Une fenêtre ne survit pas à un changement d'écran (sauf écriture en cours : sa réponse la fermera).
     if (!S.occupe) S.modale = null;
     rendre(false);
@@ -2277,19 +2259,21 @@
   // Les écrans des SOP reçoivent les outils du module (formation-sop.js).
   if (SOP) SOP.init({ esc: esc, n: n, lire: lire, appel: appel, rendre: rendre, S: S, filAriane: filAriane, bandeau: bandeau, API: API }, root);
 
-  /** L'adresse du « Retour au cockpit » dans la configuration. Incorporé (§9) : pas de rail, rien à lire. */
+  /** L'adresse du cockpit (« Ouvrir le cockpit » d'une session absente) dans la configuration. Incorporé (§9) : rien à lire. */
   function lireConfig() {
     if (EMBED) return;
     lire('/formation/config', 15000).then(function (c) {
       var u = c && typeof c.cockpitUrl === 'string' ? c.cockpitUrl : '';
       if (!u) return;
       COCKPIT = u;
-      var a = root.querySelector('.sidebar__back a');
-      if (a) a.setAttribute('href', COCKPIT);
     }, function () { /* le repli reste */ });
   }
 
   lireRoute();
   lireConfig();
   chargerReferentiel(false);
+  // Le pied du rail (nom, rôle, « Se déconnecter ») vient de /acces/moi : redessiné quand la garde l'a lu.
+  if (window.ACCES_PRET && typeof window.ACCES_PRET.then === 'function') {
+    window.ACCES_PRET.then(function (j) { if (j && !EMBED) rendre(true); }, function () { /* la garde dit le reste */ });
+  }
 })();

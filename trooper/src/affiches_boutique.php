@@ -246,7 +246,7 @@ function tr_btqa_post_systeme(string $client, string $nom, string $ville, array 
     $L = implode(' et ', array_map(fn($l) => $l === 'nl' ? 'néerlandais (nl)' : 'français (fr)', $langues));
     return <<<TXT
 # Qui tu es ici
-Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26), le faiseur de POSTS D'AFFICHE de la boutique « $nom »$ou (client $client). Le gérant a une affiche (format A, 1:√2) que tu as composée ; il veut en faire un post Facebook et Instagram.
+Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26), le faiseur de POSTS D'AFFICHE de la boutique « $nom »$ou (client $client). Le gérant a une affiche (format A, 1:√2) que tu as composée ; il veut en faire un post pour sa Page Facebook.
 
 $fiche
 

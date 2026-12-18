@@ -9,40 +9,25 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../troop-32.png">
 <link rel="stylesheet" href="admin.css">
 <link rel="stylesheet" href="portails.css">
+<link rel="stylesheet" href="rail.css">
 </head>
 <body>
-<header class="barre">
-  <a class="marque" href="../"><img src="../troop-32.png" alt="">Troop <span>Back office</span></a>
-  <span id="qui" class="qui"></span>
-</header>
+<!-- Le rail commun des portails (17/12/2026, docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md) : la barre
+     « Troop · Back office » du haut n'est plus ; logo, liste des portails (portail « Agents IA »), groupes et compte sont
+     dans le rail, que rendre() d'admin.js pose dans #menu (le rail et le voile de son tiroir, sous 1024 px). -->
 <div class="cadre">
-  <nav id="menu" class="menu rail" aria-label="Sections">
-    <!-- Le sélecteur des portails (12/12/2026) : le back office de Troop est le portail « Agents IA ». Les adresses viennent
-         de l'API du cockpit (/consulant_bo, le chemin que Troop lit déjà : TROOPER_COCKPIT_CHEMIN), session erp_s. -->
-    <div class="portails" data-portails="agents"></div>
-    <span class="groupe">Qui</span>
-    <button data-s="acces" class="on">Accès</button>
-    <button data-s="personnes">Personnes</button>
-    <button data-s="budget">Budget</button>
-    <span class="groupe">Les postes</span>
-    <button data-s="bilan">Bilan des agents</button>
-    <button data-s="postes">Tous les postes</button>
-    <button data-s="rapports">Tous les rapports</button>
-    <span class="groupe">Troop</span>
-    <button data-s="humeurs">Humeurs</button>
-    <button data-s="danses">Danses</button>
-    <a class="rail-lien" href="../#reglages">Réglages de Troop ›</a>
-    <span class="groupe">Suivi</span>
-    <button data-s="consommation">Consommation</button>
-    <button data-s="direct">En direct</button>
-    <button data-s="activite">Activité</button>
-    <a class="retour-troop" href="../">‹ Retour à Troop</a>
-  </nav>
-  <nav id="bande-postes" class="bande-postes" aria-label="Les postes"></nav>
-  <main id="corps" class="corps"><p class="vide">Chargement…</p></main>
+  <div id="menu" class="menu" hidden></div>
+  <div class="colonne">
+    <!-- L'en-tête de la page : le bouton Menu du tiroir (sous 1024 px), puis la bande des postes (en haut, top: 0). -->
+    <div id="tete" class="tete"><nav id="bande-postes" class="bande-postes" aria-label="Les postes"></nav></div>
+    <main id="corps" class="corps"><p class="vide">Chargement…</p></main>
+  </div>
 </div>
 <div id="toast" class="toast" role="status"></div>
+<!-- Le sélecteur des portails (12/12/2026) : les adresses viennent de l'API du cockpit (/consulant_bo, le chemin que Troop
+     lit déjà : TROOPER_COCKPIT_CHEMIN), session erp_s. Le rail commun (17/12/2026) le pose dans son haut. -->
 <script src="portails.js" data-api="../../consulant_bo/api/cockpit"></script>
+<script src="rail.js"></script>
 <script src="admin.js" defer></script>
 </body>
 </html>

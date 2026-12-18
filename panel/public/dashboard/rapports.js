@@ -204,13 +204,8 @@
     return carte(`<table><thead><tr><th>Rendu en</th><th class="num">Créées</th><th class="num">Annulées</th><th class="num">Effet net</th></tr></thead><tbody>${lignes}
       ${C.modes.length > 1 ? `<tr class="cai-tot"><td>Total</td><td class="num">${sg(t.creees, 'cai-ko')}</td><td class="num">${sg(t.annulees, 'cai-ok')}</td><td class="num">${sg(t.effet, t.effet > 0 ? 'cai-ok' : 'cai-ko')}</td></tr>` : ''}</tbody></table>`);
   }
-  /** La phrase du résumé : les ventes après corrections et ce que les corrections ont changé. */
-  function phrase(C, quand) {
-    if (!C) { return resume(`TF Buddy n’a pas de résumé des ventes pour ${quand}.`); }
-    const e = (C.effet || {}).brut || 0;
-    return resume(`${quand.charAt(0).toUpperCase() + quand.slice(1)} : ${fE((C.apres || {}).brut)} de ventes après corrections (brut, TVA comprise). `
-      + (C.nCreees || C.nAnnulees ? `${C.nCreees} ${pl(C.nCreees, 'correction', 'corrections')}${C.nAnnulees ? `, ${C.nAnnulees} ${pl(C.nAnnulees, 'annulée', 'annulées')}` : ''} : ${e > 0 ? '+' : ''}${fE(e)} sur les ventes de la caisse.` : 'Aucune correction.'));
-  }
+  /** Sans résumé de TF Buddy, une phrase le dit ; sinon rien (18/12/2026, Sam : plus de phrase de résumé au-dessus des tableaux). */
+  function phrase(C, quand) { return C ? '' : resume(`TF Buddy n’a pas de résumé des ventes pour ${quand}.`); }
 
   /* ── Jour ───────────────────────────────────────────────────────────────────────────────────────────────────── */
   function pageJour() {
@@ -469,15 +464,11 @@
     const outils = choixMois('omois', m) + btnF('objectifs', P, 'PDF', 'Objectifs du mois') + btnF('objectifs-csv', P, 'CSV', 'Objectifs du mois');
     const [D, vide] = pret('o|' + m, 'les objectifs du mois');
     if (!D) { return tete(outils) + vide; }
-    const M = D.mesures, n = D.resume;
+    const M = D.mesures;
     if (!M.length) { return tete(outils) + `<div class="cai-vide card">TF Buddy n’a pas d’objectif pour ${esc(fM(m))}.</div>`; }
-    const parts = [[n.good, 'atteint', 'atteints', 'cai-ok'], [n.medium + n.medium_bad, 'moyen ou faible', 'moyens ou faibles', 'cai-att'], [n.bad, 'manqué', 'manqués', 'cai-ko'],
-      [n.no_target, 'sans objectif', 'sans objectif', 'cai-faible'], [n.no_data, 'sans donnée', 'sans donnée', 'cai-faible']].filter(p => p[0] > 0);
-    const enCours = m === AUJ().slice(0, 7);
-    const res = resume(`${esc(fM(m).charAt(0).toUpperCase() + fM(m).slice(1))} : ${parts.map(p => `<span class="${p[3]}">${p[0]} ${pl(p[0], p[1], p[2])}</span>`).join(', ')}${enCours ? ' — le mois n’est pas fini : le réalisé est celui d’aujourd’hui.' : '.'}`);
     const mag = M.filter(x => x.groupe === 'magasin'), res2 = M.filter(x => x.groupe !== 'magasin');
     const note = `<p class="cai-aide rpt-note">Les objectifs se fixent dans TF Buddy, par le consultant ou le réseau (« Fixé par ») ; le magasin ne les change pas. L’« Objectif du jour » de l’Opérationnel est le budget du cockpit, pas la cible de chiffre d’affaires de TF Buddy. Le mois d’avant et la tendance sont ceux que TF Buddy calcule.</p>`;
-    return tete(outils) + res
+    return tete(outils)
       + (mag.length ? titre('Ce qui dépend du magasin') + tableMesures(mag) : '')
       + (res2.length ? titre('Ce que le réseau fixe') + tableMesures(res2) : '') + note;
   }
@@ -601,9 +592,8 @@
     // L'an dernier sans aucune vente (Halle a ouvert en 2026) : la colonne est masquée, une ligne le dit (05/12/2026).
     const an1 = D.n1Lu && D.n1Ventes === false, n1 = !an1;
     const anN1 = [st.edu, st.eau].map(m => String(+m.slice(0, 4) - 1)).filter((a, i, l) => l.indexOf(a) === i).join(' et ');
-    const res = resume(`${esc(nom.charAt(0).toUpperCase() + nom.slice(1))} : ${eur0(T.ca)} TTC${T.n1Pct != null ? ` (${dlt(T.n1Pct)} face à l’an dernier${T.n1Mois > 1 ? ', sur ' + T.n1Mois + ' mois' : ''})` : ''}, ${nf(T.tickets)} tickets, panier ${fE(T.panier)}`
-      + `${T.b2b ? `, B2B ${pc(T.b2b / T.ca * 100, 0)}` : ''}${T.matiere != null ? `, matière ${pc(T.matiere)}` : ''}${T.pertes != null ? `, pertes ${pc(T.pertes)}` : ''}${T.marge != null ? `, marge nette <span class="${T.marge < 0 ? 'cai-ko' : ''}">${pc(T.marge)}</span>` : ''}.`
-      + (an1 ? ` Pas de ventes en ${anN1} à comparer.` : ''));
+    // La colonne de l'an dernier masquée se dit en une ligne, sous le tableau (la phrase de résumé est retirée le 18/12/2026).
+    const sansN1 = an1 ? `<p class="cai-aide">Pas de ventes en ${anN1} à comparer.</p>` : '';
     const valo = V.ok ? (V.valeur > 0
       ? `<p class="cai-aide rpt-valo">Valeur estimée du magasin : ${eur0(V.valeur)} (CA annuel hors TVA ${eur0(V.caAnnuel)} × marge nette ${pc(V.marge)} × ${nf(V.multiple, 1)}, sur ${V.mois} mois complets) ; à ${nf(V.margeCible, 0)} % de marge : ${eur0(V.cible)}. La méthode du panel TF Buddy, une estimation.</p>`
       : `<p class="cai-aide rpt-valo">Valeur estimée du magasin : <span class="cai-ko">marge nette de ${pc(V.marge)}</span> sur ${V.mois} mois complets ; à ${nf(V.margeCible, 0)} % de marge, ${eur0(V.cible)}.</p>`)
@@ -643,7 +633,7 @@
       + (calc ? ' Quand TF Buddy ne les donne pas, le cockpit calcule la matière sur les produits au coût connu et les pertes au coût des recettes jetées.' : '')
       + ' Le résultat et la marge nette sont ceux de TF Buddy.'
       + ` La position face aux objectifs est dans l’onglet Objectifs.</p>`;
-    return tete(outils) + res + valo + table + note + graphe();
+    return tete(outils) + valo + table + sansN1 + note + graphe();
   }
 
   /* ── Réseau (lot 4, confort 13) ─────────────────────────────────────────────────────────────────────────────── */
@@ -652,18 +642,14 @@
     const [D, vide] = pret('r|' + m, 'la comparaison des magasins');
     if (!D) { return tete(outils) + vide; }
     if (D.insuffisant) { return tete(outils) + `<div class="cai-vide card">Pas assez de données pour ${esc(fM(m))} : TF Buddy compare à partir de trois magasins qui ont leurs chiffres.</div>`; }
-    const M = D.mesures, moins = M.filter(x => x.moinsBien);
-    const enCours = m === AUJ().slice(0, 7);
-    const res = resume(`${esc(fM(m).charAt(0).toUpperCase() + fM(m).slice(1))}${D.magasins ? ` : ${D.magasins} magasins comparés par TF Buddy` : ''}. `
-      + (moins.length ? `<span class="cai-ko">${moins.length} ${pl(moins.length, 'mesure', 'mesures')} moins bien que la moyenne</span> : ${moins.map(x => esc(x.nom.toLowerCase())).join(', ')}.` : 'Au moins aussi bien que la moyenne partout.')
-      + (enCours ? ' Le mois n’est pas fini : les chiffres sont ceux d’aujourd’hui, pour tous.' : ''));
+    const M = D.mesures;
     // Un écart que l'écran arrondit à zéro (`ecartNul`, serveur) : sans signe, en gris, pas « moins bien » (audit, 13).
     const ec = x => x.ecart == null ? '<span class="cai-faible">—</span>'
       : `<span class="${x.moinsBien ? 'cai-ko' : x.ecartNul ? 'cai-faible' : ''}">${x.ecartNul ? '' : x.ecart > 0 ? '+' : x.ecart < 0 ? '−' : ''}${val(x.ecartNul ? 0 : Math.abs(x.ecart), x.unite === 'pct' ? 'pts' : x.unite, x.dec)}</span>${x.ecartPct != null && x.unite !== 'pct' ? `<span class="sub">${x.ecartPct > 0 ? '+' : x.ecartPct < 0 ? '−' : ''}${nf(Math.abs(x.ecartPct), 1)} %</span>` : ''}`;
     const lignes = M.map(x => `<tr><td>${esc(x.nom)}<span class="sub">${x.bas ? 'plus bas, c’est mieux' : 'plus haut, c’est mieux'}</span></td>
       <td class="num rpt-real">${val(x.moi, x.unite, x.dec)}</td><td class="num">${val(x.moyenne, x.unite, x.dec)}</td><td class="num">${val(x.leader, x.unite, x.dec)}</td>
       <td class="num">${x.rang != null ? `${x.rang}<span class="cai-faible"> sur ${x.sur != null ? x.sur : '—'}</span>` : '<span class="cai-faible">—</span>'}</td><td class="num">${ec(x)}</td></tr>`).join('');
-    return tete(outils) + res + carte(`<table><thead><tr><th>Mesure</th><th class="num">Mon magasin</th><th class="num">Moyenne du réseau</th><th class="num">Le meilleur</th><th class="num">Rang</th><th class="num">Écart à la moyenne</th></tr></thead><tbody>${lignes}</tbody></table>`)
+    return tete(outils) + carte(`<table><thead><tr><th>Mesure</th><th class="num">Mon magasin</th><th class="num">Moyenne du réseau</th><th class="num">Le meilleur</th><th class="num">Rang</th><th class="num">Écart à la moyenne</th></tr></thead><tbody>${lignes}</tbody></table>`)
       + `<p class="cai-aide rpt-note">Les chiffres du réseau sont ceux que TF Buddy calcule ; les autres magasins ne sont pas nommés ici, seuls la moyenne et le meilleur chiffre sont montrés. Le rang : 1, le meilleur.</p>`;
   }
 

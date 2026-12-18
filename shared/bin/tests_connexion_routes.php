@@ -133,6 +133,10 @@ verifier('portail commercial', connexionPortailDe('/commercial/rdv'), 'commercia
 verifier('portail prospection', connexionPortailDe('/prospection/liste'), 'commercial');
 verifier('portail démarchage', connexionPortailDe('/scouting/demarchage'), 'commercial');
 verifier('portail pilotage', connexionPortailDe('/settings'), 'pilotage');
+verifier('portail des compteurs : commun', connexionPortailDe('/ecrans/vue'), 'commun');
+verifier('portail des rails déclarés : commun', connexionPortailDe('/ecrans/rail'), 'commun');
+verifier('portail de la lecture des compteurs : pilotage', connexionPortailDe('/ecrans/vues'), 'pilotage');
+verifier('portail commun : chemin exact seulement', connexionPortailDe('/ecrans/vue/x'), 'pilotage');
 
 /* --- la garde, mode ouvert + un administrateur : siège seulement --- */
 $_COOKIE = ['erp_s' => $cookiePierre];
@@ -320,6 +324,49 @@ $pdo->exec('DROP TRIGGER semis_casse');
 verifier('semis en panne : réglage déjà écrit', erpc_reglage($pdo, 'ouvertures_seme'), '1');
 verifier('semis en panne : pas de second passage', connexionOuverturesSemer($pdo), 0);
 verifier('semis en panne : Fanny toujours sans Ouvertures', erpc_permis(erpc_compte($pdo, $fanny['id']), 'ouvertures'), false);
+
+/* --- les compteurs des sept portails (17/12/2026, src/usage_portails.php) : tout le siège compte, un magasin jamais --- */
+// Fanny n'a plus que Formation (le retrait ci-dessus).
+$_COOKIE = [];
+erpc_session_ouvrir($pdo, $fanny['id'], $finO);
+verifier('compteurs : Formation seule, le compte', connexionIdentite()['portails'] ?? null, ['formation']);
+verifier('compteurs : Formation seule compte un écran', accesRefusPortail(connexionIdentite(), '/ecrans/vue', 'POST'), null);
+verifier('compteurs : Formation seule déclare son rail', accesRefusPortail(connexionIdentite(), '/ecrans/rail', 'POST'), null);
+$r = accesRefusPortail(connexionIdentite(), '/ecrans/vues', 'GET');
+verifier('compteurs : Formation seule ne lit pas l’usage (403)', $r[0] ?? null, 403);
+verifier('compteurs : refus du portail Pilotage', [$r[1]['error'] ?? null, $r[1]['portail'] ?? null], ['portail', 'pilotage']);
+$_COOKIE = [];
+erpc_session_ouvrir($pdo, $olivia['id'], $finO);
+verifier('compteurs : Ouvertures seul compte un écran', accesRefusPortail(connexionIdentite(), '/ecrans/vue', 'POST'), null);
+$_COOKIE = [];
+// Le jeton des portails, sans identité : la vraie erpRouteIntegration (shared/src/erp_cles.php, processus à part : ses
+// dépendances sont ici des doublures) ouvre les deux écritures, jamais la lecture ; la garde laisse alors passer.
+$code = 'require ' . var_export(dirname(__DIR__) . '/src/erp_cles.php', true) . '; foreach ([["POST", "/ecrans/vue"], ["POST", "/ecrans/rail"], ["GET", "/ecrans/vues"], ["POST", "/ecrans/vues"], ["GET", "/ecrans/vue"]] as [$m, $p]) echo erpRouteIntegration($m, $p) ? 1 : 0;';
+$eo = [];
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $eo);
+verifier('compteurs : jeton des portails, routes d’intégration', implode('', $eo), '11000');
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = str_repeat('j', 40);
+$service = str_starts_with(implode('', $eo), '1') && erpJetonServiceOk();
+verifier('compteurs : jeton valide sans identité, la garde passe', accesRefus('POST', '/ecrans/vue', $service), null);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+// Une session de magasin (cookie cockpit_m signé, mode console) : processus à part, accesIdentite se souvient de la
+// première identité lue. POST /ecrans/vue et /ecrans/rail : 403, réservés au siège.
+$code = <<<'PHP'
+final class Db { public static function config(): array { return ['acces' => 'console']; } }
+$GLOBALS['r'] = ['authSecret' => str_repeat('s', 40), 'accesCodes' => ['12' => ['hash' => 'h', 'gen' => 1]]];
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['r'][$k] ?? $d; }
+function authSecret(): string { return $GLOBALS['r']['authSecret']; }
+function authOk(): bool { return false; }
+function authEnabled(): bool { return true; }
+function authIsSetup(): bool { return true; }
+PHP;
+$code .= 'require ' . var_export(dirname(__DIR__) . '/src/acces.php', true) . ';'
+    . '$exp = time() + 3600; $_COOKIE["cockpit_m"] = "12.1.$exp." . accesSigne("m|12|1|$exp");'
+    . 'echo json_encode([accesIdentite()["role"] ?? null, accesRefus("POST", "/ecrans/vue")[0] ?? null, accesRefus("POST", "/ecrans/rail")[0] ?? null]);';
+$eo = [];
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $eo);
+verifier('compteurs : une session de magasin est refusée', implode('', $eo), '["franchise",403,403]');
+
 verifier('ERP_ALIAS_PORTAILS : ouvertures', str_contains((string) file_get_contents(dirname(__DIR__) . '/src/erp_cles.php'), "'ouvertures'"), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHECS :\n- " . implode("\n- ", $echecs) . "\n"); exit(1); }

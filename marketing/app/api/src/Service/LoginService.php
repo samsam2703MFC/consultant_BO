@@ -22,6 +22,22 @@ use RuntimeException;
  */
 final class LoginService
 {
+    /**
+     * Ce qui, dans le libellé d'une session, n'est pas un nom (relecture finale du 17/12/2026) : le téléphone masqué d'une
+     * connexion par les identifiants de l'ERP (« ••• 3456 »), ou « Compte » quand rien n'est connu. Seul le passage par le
+     * ticket du cockpit porte le nom de la personne. Les compteurs (UsageController) ne prennent que ce nom.
+     */
+    public const LABEL_MASQUE = '••• ';
+    public const LABEL_SANS_NOM = 'Compte';
+
+    /** Le libellé d'une session dit-il le nom d'une personne (et non un téléphone masqué ou « Compte ») ? */
+    public static function labelEstUnNom(string $nom): bool
+    {
+        $nom = trim($nom);
+
+        return $nom !== '' && $nom !== self::LABEL_SANS_NOM && !str_starts_with($nom, self::LABEL_MASQUE);
+    }
+
     public function __construct(
         private readonly ErpClient $erp = new ErpClient(),
     ) {
@@ -106,7 +122,7 @@ final class LoginService
             $portails = array_values(array_intersect(Session::PORTAILS, is_array($data['portails'] ?? null) ? $data['portails'] : []));
             $aller    = is_string($data['aller'] ?? null) ? Session::adresse($data['aller']) : null;
 
-            return ['user_id' => 0, 'role' => 'BRAND_ADMIN', 'shop_ids' => [], 'label' => ($nom === '' ? 'Compte' : $nom) . ' · réseau', 'expires' => $fin,
+            return ['user_id' => 0, 'role' => 'BRAND_ADMIN', 'shop_ids' => [], 'label' => ($nom === '' ? self::LABEL_SANS_NOM : $nom) . ' · réseau', 'expires' => $fin,
                 'portails' => $portails, 'aller' => $aller];
         }
 
@@ -148,6 +164,6 @@ final class LoginService
     {
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
 
-        return ($digits === '' ? 'Compte' : '••• ' . substr($digits, -4)) . ' · réseau';
+        return ($digits === '' ? self::LABEL_SANS_NOM : self::LABEL_MASQUE . substr($digits, -4)) . ' · réseau';
     }
 }

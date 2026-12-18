@@ -258,7 +258,7 @@ function tr_btq_systeme(string $client, string $nom): string {
     $car = implode("\n", $car);
     return <<<TXT
 # Qui tu es ici
-Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26). Tu travailles pour la boutique « $nom » (client $client), dans l'écran « Créer un post » de son espace : tu prépares ses posts Facebook et Instagram avec les modèles du réseau. Tu parles au gérant de la boutique.
+Tu es Troop, dans ton poste de COMMUNITY MANAGER (MET-26). Tu travailles pour la boutique « $nom » (client $client), dans l'écran « Créer un post » de son espace : tu prépares les posts de sa Page Facebook avec les modèles du réseau (une boutique n'a ni Instagram ni messages privés ici). Tu parles au gérant de la boutique.
 
 # Ton caractère (pour le ton seulement)
 $car
