@@ -69,8 +69,50 @@ async function regie(p) {
   await p.waitForTimeout(2500)
 }
 
+// L'éditeur de film de la régie (assistant vidéo, étape 6), ouvert en « vidéo libre » sur deux scènes reprises du film
+// Feest 04 (textes et photo du projet Claude Design). L'étape est atteinte en posant l'état de l'assistant (la base locale
+// n'a pas de catalogue). window.__mqSeek(t) cale l'aperçu à l'instant t du film (mode « anime »).
+async function editeur(p, story) {
+  await p.route('**/media/praline.png', (r) => r.fulfill({ body: fs.readFileSync(path.join(ICI, 'img', 'praline.png')), contentType: 'image/png' }))
+  await regie(p)
+  await p.getByText('Assistant vidéo de campagne').first().click(); await p.waitForTimeout(2500)
+  await p.getByRole('button', { name: 'Choisir' }).first().click(); await p.waitForTimeout(800)
+  await p.evaluate(() => {
+    const host = [...document.querySelectorAll('*')].find((e) => e.__k)
+    let app = null; const walk = (v) => { if (!v || app) return; if (v.__c && v.__c.state && 'cw' in v.__c.state) app = v.__c; (v.__k || []).forEach(walk) }
+    walk(host.__k)
+    const t = (id, text, font, size, color, b, inn, start, inDur) => ({ id, kind: 'text', text, font, size, color, box: { ...b }, boxP: b, anim: { in: inn, start, inDur } })
+    const ph = (id, y, scale) => ({ id, kind: 'photo', src: 'media/praline.png', name: 'praline.png', fit: 'contain', motion: 'kenburns', x: 50, y, scale, p: { x: 50, y, scale }, anim: { in: 'fade', start: 0, inDur: 0.6 } })
+    const scenes = [
+      { id: 's1', dur: 2.2, layers: [ph('p1', 52, 78), t('t1', 'Kerststronk', 'title', 120, '#8E1B2E', { x: 6, y: 20, w: 88, h: 10 }, 'type', 0.2, 1)] },
+      { id: 's2', dur: 5.3, layers: [ph('p2', 33, 70), t('t2', 'Praliné & Hazelnoot', 'title', 110, '#1C1A17', { x: 6, y: 52, w: 88, h: 14 }, 'fade', 0.3, 0.6),
+        t('t3', '24,90 €', 'title', 150, '#8E1B2E', { x: 6, y: 64, w: 88, h: 9 }, 'slideUp', 0.9, 0.7), t('t4', '4 à 6 personen', 'gotham', 40, '#1C1A17', { x: 6, y: 73, w: 88, h: 4 }, 'fade', 1.4, 0.6)] },
+    ]
+    app.setState((s) => ({ cw: { ...s.cw, screen: 3, orient: 'portrait', scenes, sceneIdx: 1, layerId: '', playT: 3, playing: false } }))
+    window.__mqSeek = (x) => { const i = x < 2.2 ? 0 : 1; app.setState((s) => ({ cw: { ...s.cw, sceneIdx: i, playT: i ? x - 2.2 : x, playing: false } })) }
+  })
+  await p.waitForTimeout(2000)
+  if (story) await p.addStyleTag({ content: CSS })
+  if (story) await p.evaluate(() => {
+    // le format « Story » à côté de Paysage et Portrait : 1080 × 1920, les bandes réservées hachurées
+    const seg = [...document.querySelectorAll('.cw-seg')].find((x) => x.textContent.includes('Portrait'))
+    if (seg) { seg.querySelectorAll('button').forEach((x) => x.classList.remove('is-on')); const st = seg.lastElementChild.cloneNode(true); st.textContent = 'Story'; st.classList.add('is-on'); seg.appendChild(st) }
+    const lire = [...document.querySelectorAll('button')].find((x) => /Lire/.test(x.textContent))
+    if (lire) { const pub = document.createElement('button'); pub.className = 'btn btn--sm mq-plus'; pub.textContent = 'Publier en story →'; pub.style.marginLeft = '8px'; lire.after(pub) }
+    document.querySelectorAll('.cw-card__aside').forEach((x) => { x.textContent = x.textContent.replace('portrait 9:16', 'story 1080 × 1920 · MP4') })
+    const cv = document.querySelector('.fe-stage canvas'); if (!cv) return
+    const par = cv.parentElement; par.style.position = 'relative'
+    const r = cv.getBoundingClientRect(), q = par.getBoundingClientRect(), k = r.height / 1920
+    const zone = (top, h, lbl) => { const z = document.createElement('div'); z.className = 'mq-zone'; Object.assign(z.style, { left: (r.left - q.left) + 'px', width: r.width + 'px', top: top + 'px', height: h + 'px' }); z.innerHTML = '<span>' + lbl + '</span>'; par.appendChild(z) }
+    zone(r.top - q.top, 250 * k, '250 px · barre du profil')
+    zone(r.top - q.top + r.height - 300 * k, 300 * k, '300 px · champ de réponse')
+  })
+}
+
 // ———————————————————————————————————————— le panneau du community manager ————————————————————————————————————————
 const CSS = `
+.mq-zone{position:absolute;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(28,26,23,.16) 0 6px,rgba(28,26,23,0) 6px 12px);display:flex;align-items:flex-end;justify-content:flex-end}
+.mq-zone span{font:11px system-ui,sans-serif;color:#1c1a17;background:rgba(255,255,255,.85);padding:2px 6px;border-radius:4px;margin:4px}
 .mq-avec-panneau #root{margin-right:460px}
 .cmp{position:fixed;top:0;right:0;bottom:0;width:460px;background:#fff;border-left:1px solid var(--line,#e6e0d8);
   box-shadow:-12px 0 32px rgba(28,26,23,.10);display:flex;flex-direction:column;z-index:9999;font-size:14px;color:var(--ink,#1c1a17)}
@@ -179,6 +221,7 @@ const ECRANS = {
   'v3-creer-post': async (b) => { const p = await page(b); await marketing(p, 'social-post'); return p },
   'v4-calendrier-editorial': async (b) => { const p = await page(b); await marketing(p, 'social-cal'); return p },
   'v5-regie': async (b) => { const p = await page(b); await regie(p); return p },
+  'v6-editeur-film': async (b) => { const p = await page(b); await editeur(p, false); return p },
 
   // ——— après ———
   // 1j : depuis le calendrier (clic sur le lundi 21) : la date est connue, il commence par le type.
@@ -199,6 +242,25 @@ const ECRANS = {
     }), boutonCalendrier)
     return p
   },
+  // Mes animations : le community manager propose les animations faites dans l'éditeur de film, ou d'en créer une.
+  'a8-mon-animation': async (b) => {
+    const p = await page(b); await marketing(p, 'calendar')
+    await poser(p, panneau({
+      etape: 'Étape 1 sur 3',
+      connu: 'Depuis le calendrier : <b>lundi 21 décembre</b>',
+      fil: [
+        { q: 'On publie quoi ?', ch: ['Post photo', 'Story', 'Reel', 'Carrousel', 'Événement'], on: 1 },
+        { r: 'Une story' },
+        { q: 'À partir de quoi ?', ch: ['Vidéo écran magasin', 'Mon animation', 'Photo produit', 'Offre du moment', 'Je décris'], on: 1 },
+        { r: 'Mon animation' },
+        { q: 'Laquelle ? Les animations faites dans l’éditeur de film.', ch: ['Bûche praliné · story · 7,5 s', 'Créer une animation'], on: 1,
+          note: 'Créer une animation ouvre l’éditeur de film au format Story. Une fois enregistrée, on reprend ici.' },
+      ],
+    }), boutonCalendrier)
+    return p
+  },
+  // L'éditeur de film au format Story : 1080 × 1920, les bandes réservées hachurées, « Publier en story ».
+  'a9-editeur-story': async (b) => { const p = await page(b); await editeur(p, true); return p },
   // 1k : depuis la régie (« Publier en story ») : type, source et magasin sont connus, il commence par les réseaux.
   'a2-questions-suite': async (b) => {
     const p = await page(b); await marketing(p, 'calendar')
@@ -338,11 +400,11 @@ const ECRANS = {
   },
 }
 
-const AVANT = ['v1-calendrier', 'v2-campagne', 'v3-creer-post', 'v4-calendrier-editorial', 'v5-regie']
-const APRES = ['a1-questions', 'a2-questions-suite', 'a3-validation', 'a4-campagne', 'a5-regie', 'a6-suivi', 'a7-reprise']
+const AVANT = ['v1-calendrier', 'v2-campagne', 'v3-creer-post', 'v4-calendrier-editorial', 'v5-regie', 'v6-editeur-film']
+const APRES = ['a1-questions', 'a2-questions-suite', 'a3-validation', 'a4-campagne', 'a5-regie', 'a6-suivi', 'a7-reprise', 'a8-mon-animation', 'a9-editeur-story']
 
 // Les écrans où passent les films, filmés image par image : chaque vidéo est calée sur t, puis la page est prise.
-const ANIMES = ['a3-validation', 'a6-suivi']
+const ANIMES = ['a3-validation', 'a6-suivi', 'a9-editeur-story']
 async function filmer(b, noms) {
   const { spawn } = require('child_process')
   for (const n of noms) {
@@ -352,6 +414,7 @@ async function filmer(b, noms) {
       '-vf', 'scale=1920:-2:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-preset', 'slow', '-crf', '22',
       '-movflags', '+faststart', path.join(ICI, n + '.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] })
     for (let i = 0; i < 225; i++) {
+      if (await p.evaluate(() => !!window.__mqSeek)) { await p.evaluate((t) => window.__mqSeek(t), i / 30); await p.waitForTimeout(60) } else
       await p.evaluate((t) => Promise.all([...document.querySelectorAll('video')].map((v) => new Promise((ok) => {
         v.pause(); v.addEventListener('seeked', () => requestAnimationFrame(() => ok()), { once: true }); v.currentTime = t
       }))), i / 30 + 0.001)
@@ -383,6 +446,8 @@ async function planche(b) {
     ['v2-campagne', 'a4-campagne', 'Assistant campagne : une étape « Publications » ; type, magasins et période sont déjà connus.'],
     ['v4-calendrier-editorial', 'a6-suivi', 'Après l’envoi : l’état rendu par Meta, réseau par réseau, puis les relevés J+1 et J+7.'],
     ['v3-creer-post', 'a7-reprise', 'Une conversation interrompue reprend à la dernière question.'],
+    ['v1-calendrier', 'a8-mon-animation', 'Mes animations : « Mon animation » comme source ; on en choisit une ou on en crée une.'],
+    ['v6-editeur-film', 'a9-editeur-story', 'L’éditeur de film de la régie : un format Story (1080 × 1920, bandes réservées), puis « Publier en story ».'],
   ]
   const img = (f) => 'data:image/png;base64,' + fs.readFileSync(path.join(ICI, f + '.png')).toString('base64')
   const html = `<html><body style="margin:0;background:#EDE7DE;font-family:system-ui,sans-serif;color:#1c1a17;padding:40px">
