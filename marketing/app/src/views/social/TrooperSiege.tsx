@@ -150,7 +150,7 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
           ...c,
           prop: { ...r.proposition, heure: c.prop.heure },
           vu: r.voir ?? '',
-          vue: { image: r.image, pages: r.pages, options: r.options, instagram: r.instagram ?? null },
+          vue: { image: r.image, pages: r.pages, options: r.options, instagram: r.instagram ?? null, textes: r.textes ?? null, anime: r.anime ?? null },
           charge: false,
         }))
       })

@@ -394,6 +394,21 @@ le Marketing appelle `/signage/api/v1/…` avec ses cookies, `credentials: 'incl
 l'élément « scènes » de la bibliothèque ; le magasin est l'id de la régie (`storeName` / `erpShopId` acceptés,
 rattachés comme le fait l'assistant vidéo).
 
+### Posts animés du Social (rendu d'un SVG animé, 18/12/2026)
+
+Le Social (application Marketing, `api/social/src/anime.php`) dessine un post animé comme un SVG dont les animations
+sont en CSS (polices et photos incluses, rien à charger). La régie le pose dans une page vierge de Chromium, arrête ses
+animations, les cale sur l'instant de chaque image (`document.getAnimations()`, `currentTime`), capture la page en PNG
+et en fait le MP4 avec les réglages des stories (30 i/s, H.264, yuv420p, 4 Mbit/s au plus, `+faststart`), plus son
+image (à 60 % de la durée). Même file, même table (`mar_sig_story_render`, `film_id` « svg »), mêmes fichiers
+(`/stories/<id>.mp4|jpg`).
+
+`POST /api/v1/rendus-svg {svg, duree, largeur, hauteur}` → 202 `{id, status}` ; `GET /api/v1/rendus-svg/<id>`.
+`duree` de 1 à 40 s, `largeur` × `hauteur` paires, de 200 à 1920 (défaut 1080 × 1350), SVG de 20 Mo au plus
+(sinon 422 / 413). Route **interne** : ouverte à une demande venue de ce serveur (127.0.0.1) qui ne passe pas par
+Apache ; avec `X-Forwarded-For`, `X-Forwarded-Host` ou `Forwarded`, ou d'une autre adresse : 403. Le Social l'appelle
+par son réglage `regie_interne` (défaut `http://127.0.0.1:8080/signage`).
+
 Dans la régie : l'éditeur du film a un format **Story** (à côté de Paysage et Portrait) ; l'aperçu montre en
 hachures les 250 px du haut (barre du profil) et les 300 px du bas (champ de réponse), que la story rendue ne
 contient pas. « Publier en story → » (éditeur) et « Publier en story » (accueil) préviennent le Marketing
@@ -901,6 +916,7 @@ session admin  : POST /api/v1/login · /logout · GET /me
                  POST /film-media/import {source, id|url} · POST /film-media/cutout {mediaId} (éditeur du film)
                  GET /story-config · GET /story-films · POST /story-renders · GET /story-renders/{id}
                    (stories ; aussi avec la session du module Marketing)
+                 POST /rendus-svg · GET /rendus-svg/{id} (posts animés du Social ; depuis ce serveur seulement)
                  PATCH /tfb-promos/{id} (autres promotions TFBuddy : X + Y, quantité, remises, bons)
                  PUT /tfb-badges (style des badges : famille TFBuddy → sous-type)
                  GET /translations?lang= · POST /translations/propose|validate|reject

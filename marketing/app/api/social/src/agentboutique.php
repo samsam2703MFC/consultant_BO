@@ -382,9 +382,10 @@ function sfAbProgrammer(string $shop, array $b): array
                 $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];
                 $corps['pub'] = ['n' => (int) ($pub['n'] ?? 0)] + (is_numeric($pub['montant'] ?? null) ? ['montant' => (float) $pub['montant']] : []);
             }
-            if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($shop, $tpl, $n, $titreGamme); }
-            // Une phrase changée par le franchisé (12/12/2026, maquette posts-phrase-produits) : le post passe « À valider ».
-            $p = sfPostCreer($shop, $corps, ['via' => 'assistant'] + ($dark ? ['dark' => true] : []) + (!empty($n['phraseLibre']) ? ['valider' => true] : []));
+            if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps = socCmCorpsVisuel($corps, $shop, $tpl, $n, $titreGamme); }
+            // Une phrase changée par le franchisé (12/12/2026, maquette posts-phrase-produits), ou un texte du visuel
+            // (18/12/2026, maquette carte-post-textes-animation) : le post passe « À valider ».
+            $p = sfPostCreer($shop, $corps, ['via' => 'assistant'] + ($dark ? ['dark' => true] : []) + (!empty($n['phraseLibre']) || !empty($n['textes']) ? ['valider' => true] : []));
             $faits++;
             $res[] = ['ok' => true, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'heure' => (string) $p['time'], 'titre' => (string) $p['title'],
                 'pub' => isset($p['pub']['montant']) ? (float) $p['pub']['montant'] : null] + $ligne;

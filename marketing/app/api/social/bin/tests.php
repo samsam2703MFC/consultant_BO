@@ -1105,6 +1105,17 @@ check('éditeur magasin : « Programmer » — un post sur sa Page Facebook seul
 check('éditeur magasin : programmé deux fois, rien n’est refait', $code === 201 && ($edD['posts'][0]['id'] ?? null) === ($edG['posts'][0]['id'] ?? 'x') && ($edD['publications'] ?? 1) === 0
     && count(socItems('posts')) === $nEd + 1, json_encode($edD));
 foreach (array_filter([(string) ($edG['posts'][0]['id'] ?? '')]) as $x) { socItemDelete('posts', $x); socUnqueue($x); }
+// La carte du post (18/12/2026, maquette docs/maquettes/carte-post-textes-animation) : un texte du visuel changé chez
+// le magasin passe le post « À valider » ; ses textes ne valent que pour son magasin.
+[$code, $edT] = $fr('POST', '/franchise/assistant/apercu', ['proposition' => ['textes' => ['4' => ['titre' => 'Onze warme brioche'], '5' => ['titre' => 'Pas chez moi']]] + $pb]);
+check('carte magasin : l’aperçu dessine son titre changé, rend les textes de Trooper et ne garde que ceux de son magasin',
+    $code === 200 && str_contains((string) SocVaTrace::$svg, 'ONZE WARME BRIOCHE') && ($edT['proposition']['textes'] ?? null) === ['4' => ['titre' => 'Onze warme brioche']]
+    && is_string($edT['textes']['titre'] ?? null) && $edT['textes']['titre'] !== 'Onze warme brioche' && array_key_exists('anime', $edT) && $edT['anime'] === null,
+    json_encode([$code, $edT['proposition']['textes'] ?? null, $edT['textes'] ?? null]));
+[$code, $edV] = $fr('POST', '/franchise/assistant/posts', ['propositions' => [['textes' => ['4' => ['titre' => 'Onze warme brioche']], 'heure' => '15:30'] + $pb]]);
+$edVP = socItem('posts', (string) ($edV['posts'][0]['id'] ?? '')) ?? [];
+check('carte magasin : programmé avec un texte changé → « À valider » par le réseau', $code === 201 && ($edVP['status'] ?? '') === 'À valider', json_encode([$code, $edV, $edVP['status'] ?? null]));
+foreach (array_filter([(string) ($edV['posts'][0]['id'] ?? '')]) as $x) { socItemDelete('posts', $x); socUnqueue($x); }
 if ($edPage === '') { socShopPut('4', ['ids' => array_diff_key((array) (socShop('4')['ids'] ?? []), ['page_id' => 1])]); }
 $cmReponse = [402, ['erreur' => 'Le budget du mois du community manager est épuisé pour cette boutique.', 'type' => 'budget']];
 [$code, $b402] = $fr('POST', '/franchise/assistant/propositions', ['genre' => 'proposer', 'jours' => [$jA]]);
@@ -5813,6 +5824,52 @@ $siIds = array_merge($siIds, $prL['posts'][0]['ids'] ?? []);
 $prL4 = array_values(array_filter(array_map(static fn ($id) => socItem('posts', $id), $prL['posts'][0]['ids'] ?? []), static fn ($x) => ($x['shops'] ?? []) === ['4']))[0] ?? [];
 check('siège : une sélection programmée — à Halle, la phrase du réseau en néerlandais ouvre le texte, qui cite les deux produits', $code === 201 && ($prL['programmes'] ?? 0) === 1
     && str_starts_with((string) ($prL4['textNl'] ?? ''), 'Warm en huisgemaakt') && str_contains((string) ($prL4['textNl'] ?? ''), 'Croissant') && ($prL4['status'] ?? '') === 'Programmé', json_encode([$prL, $prL4['textNl'] ?? null]));
+// La carte du post (18/12/2026, maquette docs/maquettes/carte-post-textes-animation) : les textes du visuel, la place du
+// texte (en haut, à gauche, en bas), photo ou animation.
+$svgDe = static function (array $prop, string $voir = '4') use ($fr): array {
+    [$code, $r] = $fr('POST', '/siege/assistant/apercu', ['proposition' => $prop, 'magasins' => ['4', '5'], 'voir' => $voir]);
+    return [$code, $r, (string) SocVaTrace::$svg];
+};
+$photoDe = static fn (string $svg): string => preg_match('#<g class="va-photo"[^>]*>\s*<image ([^>]*?)xlink:href#', $svg, $m) ? $m[1] : '';
+[$cH, $rH, $svgH] = $svgDe(array_replace($sp1, ['position' => 'haut']));
+[$cG, $rG, $svgG] = $svgDe(array_replace($sp1, ['position' => 'gauche']));
+[$cB, $rB, $svgB] = $svgDe(array_replace($sp1, ['position' => 'bas']));
+[$cX, $rX, $svgX] = $svgDe(array_replace($sp1, ['position' => 'milieu']));
+check('carte : la place du texte — en haut, à gauche, en bas donnent trois dessins ; la carte la garde ; une place inconnue redevient « en haut »',
+    $cH === 200 && $cG === 200 && $cB === 200 && $svgH !== $svgG && $svgH !== $svgB && $svgG !== $svgB && ($rG['proposition']['position'] ?? '') === 'gauche'
+    && ($rB['proposition']['position'] ?? '') === 'bas' && $cX === 200 && ($rX['proposition']['position'] ?? '') === 'haut' && $svgX === $svgH,
+    json_encode([$cH, $cG, $cB, $cX, $rG['proposition']['position'] ?? null, $rX['proposition']['position'] ?? null]));
+check('carte : la photo garde toute la largeur (920) aux trois places ; à gauche, sous le titre réservé sur deux lignes ; en bas, en tête', $photoDe($svgH) !== ''
+    && str_contains($photoDe($svgG), 'width="920"') && str_contains($photoDe($svgB), 'width="920"') && preg_match('#y="(\d+)#', $photoDe($svgB), $yB) === 1 && (int) $yB[1] <= 230, json_encode([$photoDe($svgH), $photoDe($svgG), $photoDe($svgB)]));
+check('carte : les textes de Trooper rendus (accroche, titre, bandeau, pied), et pas d’animation pour une photo',
+    is_array($rH['textes'] ?? null) && ($rH['textes']['titre'] ?? '') !== '' && str_contains((string) ($rH['textes']['pied'] ?? ''), 'Basiliekstraat') && array_key_exists('anime', $rH) && $rH['anime'] === null
+    && ($rH['options']['positions'] ?? null) === ['haut', 'gauche', 'bas'] && array_column($rH['options']['animations'] ?? [], 'id') === ['entree', 'zoom', 'prix', 'defile']
+    && ($rH['options']['textesMax']['titre'] ?? 0) === 45, json_encode([$rH['textes'] ?? null, $rH['options']['animations'] ?? null]));
+$txt = ['4' => ['titre' => 'Onze brioche https://pub.example #promo', 'bandeau' => 'Vandaag open tot 19u', 'pied' => 'Grote Markt 1, Halle'], '5' => ['titre' => 'Notre brioche du jour']];
+[$c4, $r4, $svg4] = $svgDe(array_replace($sp1, ['textes' => $txt]), '4');
+[$c5, $r5, $svg5] = $svgDe(array_replace($sp1, ['textes' => $txt]), '5');
+check('carte : les textes changés, magasin par magasin, nettoyés (ni lien ni #) ; le pied remplace l’adresse ; chaque magasin garde les siens',
+    $c4 === 200 && str_contains($svg4, 'ONZE BRIOCHE') && stripos($svg4, 'pub.example') === false && stripos($svg4, 'promo') === false && str_contains($svg4, 'VANDAAG OPEN TOT 19U')
+    && str_contains($svg4, 'Grote Markt 1 · Halle') && !str_contains($svg4, 'Basiliekstraat') && $c5 === 200 && str_contains($svg5, 'NOTRE BRIOCHE DU JOUR') && stripos($svg5, 'onze brioche') === false
+    && ($r4['proposition']['textes']['4']['titre'] ?? '') === 'Onze brioche' && ($r4['proposition']['textes']['5']['titre'] ?? '') === 'Notre brioche du jour',
+    json_encode([$r4['proposition']['textes'] ?? null]));
+[$cA, $rA] = $svgDe(array_replace($sp1, ['anime' => 'zoom', 'mise' => 'etiquette', 'style' => 'x']));
+check('carte : une animation (zoom) — La vitrine imposée, le SVG animé (ses @keyframes, ses polices) et sa durée (7 s)', $cA === 200 && ($rA['proposition']['mise'] ?? '') === 'vitrine'
+    && ($rA['proposition']['anime'] ?? '') === 'zoom' && ($rA['anime']['modele'] ?? '') === 'zoom' && (float) ($rA['anime']['duree'] ?? 0) === 7.0
+    && str_contains((string) ($rA['anime']['svg'] ?? ''), '@keyframes') && str_contains((string) ($rA['anime']['svg'] ?? ''), '@font-face') && str_starts_with((string) ($rA['image'] ?? ''), 'data:image/'),
+    json_encode([$cA, $rA['proposition']['mise'] ?? null, $rA['anime']['modele'] ?? null, $rA['anime']['duree'] ?? null, $rA['error'] ?? null]));
+[$cI, $rI] = $svgDe(array_replace($sp1, ['anime' => 'feu-artifice']));
+check('carte : une animation inconnue est ignorée (photo)', $cI === 200 && array_key_exists('anime', $rI) && $rI['anime'] === null && ($rI['proposition']['anime'] ?? null) === null, json_encode([$cI, $rI['anime'] ?? null]));
+[$cD, $rD, $svgD] = $svgDe(array_replace($sel, ['anime' => 'defile']));
+check('carte : « Les produits défilent » — deux produits l’un après l’autre (2,7 s chacun), sur la vitrine', $cD === 200 && ($rD['anime']['modele'] ?? '') === 'defile'
+    && abs((float) ($rD['anime']['duree'] ?? 0) - 5.4) < 0.01 && str_contains($svgD, 'va-produit-0') && str_contains($svgD, 'va-produit-1'), json_encode([$cD, $rD['anime']['duree'] ?? null, $rD['error'] ?? null, $rD['pages'] ?? null]));
+[$code, $prZ] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['produit' => 'p2', 'anime' => 'zoom', 'heure' => '09:30', 'magasins' => ['4']])]]);
+$animeId = (string) ($prZ['posts'][0]['ids'][0] ?? '');
+$animePost = socItem('posts', $animeId) ?? [];
+check('carte : programmé en animation — le post garde son SVG animé (uploads/anime/…svg), son modèle et sa durée ; son visuel reste la photo',
+    $code === 201 && ($animePost['anime']['modele'] ?? '') === 'zoom' && preg_match('#^uploads/anime/[a-f0-9]{32}\.svg$#', (string) ($animePost['anime']['fichier'] ?? '')) === 1
+    && is_file(socUploadsDir() . '/' . substr((string) $animePost['anime']['fichier'], 8)) && (float) $animePost['anime']['duree'] === 7.0 && (string) ($animePost['img'] ?? '') !== '',
+    json_encode([$code, $prZ, $animePost['anime'] ?? null]));
 $siNettoie = static function (array $ids): void { foreach (array_filter($ids) as $x) { socItemDelete('posts', (string) $x); socUnqueue((string) $x); } };
 $siNettoie($siIds);
 socSettingPut('tfb_cache_catalogue_4', $catSi[0], false); socSettingPut('tfb_cache_catalogue_5', $catSi[1], false);
@@ -6763,6 +6820,62 @@ Db::exec('UPDATE mar_sa_content SET campagne_id = NULL WHERE id = ?', [$cmVid]);
 TroopCm::$transport = $cmTroopAvant; Meta::$transport = $cmMetaAvant; putenv('MAR_SESSION_SECRET'); unset($_COOKIE['mar_session']);
 socSettingPut('reco_cache', $cmRecoAvant, false);
 SocRegie::$transport = null; Tfb::$transport = $cmTfbAvant;
+
+echo "Posts animés : la vidéo rendue par la régie, publiée sur Facebook\n";
+// 18/12/2026, src/anime.php : le cron demande le rendu à la régie (/api/v1/rendus-svg), verse le MP4 dans la médiathèque
+// de TF Buddy ; à l'heure, Facebook reçoit la vidéo (lien signé) ; sans vidéo, le post part en photo.
+$anRegie = []; $anEtat = 'rendu'; $anRendu = str_repeat('e5', 12); $anTfb = []; $anTfbAvant = Tfb::$transport;
+SocRegie::$transportJson = static function (string $m, string $url, ?array $json) use (&$anRegie, &$anEtat, $anRendu): array {
+    $anRegie[] = [$m, $url, $json === null ? null : array_diff_key($json, ['svg' => 1]) + ['svgDebut' => substr((string) ($json['svg'] ?? ''), 0, 4)]];
+    if ($m === 'POST' && $url === 'http://127.0.0.1:8080/signage/api/v1/rendus-svg') { return [202, ['id' => $anRendu, 'status' => 'attente']]; }
+    if ($m === 'GET' && $url === 'http://127.0.0.1:8080/signage/api/v1/rendus-svg/' . $anRendu) { return [200, ['id' => $anRendu, 'status' => $anEtat] + ($anEtat === 'erreur' ? ['error' => 'Chromium absent'] : [])]; }
+    return [404, ['error' => 'rendu inconnu']];
+};
+SocRegie::$transport = static fn (string $url): array => str_ends_with($url, '/stories/' . $anRendu . '.mp4') ? [200, "\x00\x00\x00\x18ftypisom" . str_repeat('v', 128)]
+    : (str_ends_with($url, '.jpg') ? [200, "\xFF\xD8\xFF\xE0jpg"] : [404, '']);
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$anTfb, $anTfbAvant): array {
+    $p = (string) parse_url($url, PHP_URL_PATH);
+    if ($m === 'POST' && $p === '/api/v1/admin/media-library') { $anTfb[] = json_decode((string) $body, true); return [200, json_encode(['data' => ['id' => 4242]])]; }
+    if ($m === 'GET' && $p === '/api/v1/media-library/4242/preview') { return [200, json_encode(['data' => ['url' => 'https://cdn.tfbuddy.test/4242.mp4?sig=1']])]; }
+    return $anTfbAvant($m, $url, $h, $body);
+};
+$x1 = socAnimeCron();
+$x2 = socAnimeCron();
+$anP = socItem('posts', $animeId) ?? [];
+check('animé : le cron demande le rendu (le SVG, 7 s, 1080 × 1350), puis le suit ; tant qu’il rend, rien n’est versé',
+    $animeId !== '' && ($x1['touches'] ?? 0) >= 1 && ($anRegie[0][0] ?? '') === 'POST' && ($anRegie[0][2]['duree'] ?? 0) == 7 && ($anRegie[0][2]['largeur'] ?? 0) === 1080
+    && ($anRegie[0][2]['hauteur'] ?? 0) === 1350 && in_array($anRegie[0][2]['svgDebut'] ?? '', ['<svg', '<?xm'], true) && ($anRegie[1][0] ?? '') === 'GET' && ($anP['anime']['rendu'] ?? '') === $anRendu
+    && $anTfb === [] && ($x2['pretes'] ?? 1) === 0, json_encode([$x1, $x2, $anRegie, $anP['anime'] ?? null]));
+$anEtat = 'pret';
+$x3 = socAnimeCron();
+$anP = socItem('posts', $animeId) ?? [];
+check('animé : rendu prêt → le MP4 versé dans la médiathèque de TF Buddy (catégorie « Posts animés », 1080 × 1350), le post garde son numéro',
+    ($x3['pretes'] ?? 0) === 1 && (int) ($anP['anime']['tfbId'] ?? 0) === 4242 && count($anTfb) === 1 && str_contains(json_encode($anTfb[0]), 'Posts anim')
+    && str_contains(json_encode($anTfb[0]), '1350') && !isset($anP['anime']['erreur']), json_encode([$x3, $anP['anime'] ?? null]));
+$nRegie = count($anRegie);
+socAnimeCron();
+check('animé : prêt, le cron ne le retouche plus', count($anRegie) === $nRegie && count($anTfb) === 1);
+$nAp = count($appels);
+$fbId = socPublishFb($anP, socShop('4') + ['ids' => ['page_id' => 'PAGE-HALLE-TEST']], 'Bonjour');
+$anVid = array_values(array_filter(array_slice($appels, $nAp), static fn ($a) => str_ends_with((string) $a[1], '/videos')));
+check('animé : publié sur la Page en vidéo — /videos avec le lien signé de TF Buddy et le texte du post, sans photo', $fbId !== '' && count($anVid) === 1
+    && ($anVid[0][2]['file_url'] ?? '') === 'https://cdn.tfbuddy.test/4242.mp4?sig=1' && ($anVid[0][2]['description'] ?? '') === 'Bonjour'
+    && array_filter(array_slice($appels, $nAp), static fn ($a) => str_ends_with((string) $a[1], '/photos')) === [], json_encode(array_slice($appels, $nAp)));
+// Une vidéo manquée (la régie en erreur à chaque essai) : le post part en photo, la raison est gardée.
+$anP2 = ['anime' => ['modele' => 'zoom', 'fichier' => $anP['anime']['fichier'], 'duree' => 7, 'essais' => 0]] + array_diff_key($anP, ['anime' => 1]);
+$anP2['id'] = 'anime-photo-' . getmypid();
+socItemPut('posts', $anP2);
+$anEtat = 'erreur';
+for ($i = 0; $i < 6; $i++) { socAnimePreparer($anP2['id']); }
+$anP2 = socItem('posts', $anP2['id']) ?? [];
+$nAp = count($appels);
+socPublishFb($anP2, socShop('4') + ['ids' => ['page_id' => 'PAGE-HALLE-TEST']], 'Bonjour');
+$anApres = array_slice($appels, $nAp);
+check('animé : la régie rate trois rendus → plus d’essai, la raison gardée, le post part en photo (pas de /videos)', (int) ($anP2['anime']['essais'] ?? 0) === SOC_ANIME_ESSAIS
+    && str_contains((string) ($anP2['anime']['erreur'] ?? ''), 'Chromium absent') && array_filter($anApres, static fn ($a) => str_ends_with((string) $a[1], '/videos')) === []
+    && array_filter($anApres, static fn ($a) => str_ends_with((string) $a[1], '/photos')) !== [], json_encode([$anP2['anime'] ?? null, array_column($anApres, 1)]));
+foreach ([$animeId, $anP2['id']] as $x) { socItemDelete('posts', (string) $x); socUnqueue((string) $x); }
+SocRegie::$transportJson = null; SocRegie::$transport = null; Tfb::$transport = $anTfbAvant;
 
 
 

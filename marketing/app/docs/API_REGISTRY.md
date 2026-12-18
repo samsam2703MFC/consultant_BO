@@ -1718,3 +1718,21 @@ toute ligne d'un post `origine: cm` dont la validation n'est pas approuvée.
 Écarts au standard : chemin sans segment `{app}` (préfixe `/siege/…` du Social, antérieur au standard), pas d'enveloppe
 `{success, data, meta}`, erreurs `{error}` sans code machine, collections non paginées (200 au plus). Recette : section
 « Publication par le community manager » de `api/social/bin/tests.php`.
+
+## La carte du post : textes, place du texte, photo ou animation (18/12/2026)
+
+Maquette `marketing/app/docs/maquettes/carte-post-textes-animation/`, spec
+`docs/superpowers/specs/2026-12-18-carte-post-textes-positions-animation-design.md` (racine). Aucune route nouvelle
+côté Social : les routes de l'éditeur unique gagnent des champs.
+
+| Route | Ajout |
+|---|---|
+| `POST /siege/assistant/apercu`, `POST /franchise/assistant/apercu` | la proposition peut porter `textes` (`{magasin: {accroche?, titre?, bandeau?, pied?}}`, nettoyés et bornés), `position` (`haut`\|`gauche`\|`bas`, La vitrine ; autre valeur : `haut`) et `anime` (`entree`\|`zoom`\|`prix`\|`defile`, sinon null). La réponse gagne `textes` (ceux de Trooper sur le visuel du magasin regardé) et `anime` (`{modele, svg, duree}` : le SVG animé par CSS, ou null) ; `options` gagne `animations` (`[{id, nom}]`), `positions`, `textesMax`. Au magasin, seuls ses textes sont gardés |
+| `POST /siege/assistant/posts`, `POST /franchise/assistant/posts` | un post animé garde `anime` (`{modele, fichier: uploads/anime/<32 hexa>.svg, duree, essais}`, puis `rendu`, `tfbId`, `erreur`) ; au magasin, un texte changé passe le post « À valider » |
+
+Régie (`signage/`) : `POST /api/v1/rendus-svg {svg, duree, largeur, hauteur}` → 202 `{id, status}`,
+`GET /api/v1/rendus-svg/{id}` ; route interne (demande de ce serveur, sans en-tête de mandataire ; sinon 403).
+Cron `bin/cron.php cm` : `animations: {touches, pretes}`. Publication : `/{page}/videos` avec le lien signé de la
+médiathèque de TF Buddy ; sans vidéo, la photo. Écarts au standard : ceux des routes qu'elles complètent.
+Recette : « La carte du post » et « Posts animés » dans `api/social/bin/tests.php` ; « Post animé » dans le
+`npm test` de la régie.

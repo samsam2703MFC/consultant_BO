@@ -161,9 +161,14 @@ function valsDonnees(app, v){
 
 /* --- le réglage ----------------------------------------------------------------------------------------------------- */
 
+const GROUPES = [
+  { cle: 'connexion', titre: 'Connexion du magasin · téléphone, PIN, code SMS · 24 h' },
+  { cle: 'appareil', titre: 'Appareils du magasin · ouverts sans connexion' },
+  { cle: 'personnel', titre: 'Liens personnels · pas un magasin' }];
+
 function valsReglage(app, D, v){
   const R = D.reglage || {}, occupe = !!app.state.acuEnvoi;
-  const etat = !R.exigee ? 'Pas exigée : le dashboard d’un magasin s’ouvre aussi sans connexion (tablettes, liens).'
+  const etat = !R.exigee ? 'Pas exigée : les pages des magasins s’ouvrent aussi sans connexion, comme avant.'
     : (R.effectif ? 'Exigée : téléphone, PIN et code SMS, 24 heures par appareil. Le siège entre dans tous les magasins.'
       : 'Exigée, mais pas encore en vigueur : la connexion du siège n’est pas fermée.');
   v.reglage = {
@@ -172,7 +177,9 @@ function valsReglage(app, D, v){
       app.setState({ acuMsg: { cls: 'ok', txt: r.reglage && r.reglage.exigee ? 'La connexion des magasins est exigée.' : 'La connexion des magasins n’est plus exigée.' } });
     }),
     envoi: app.state.acuEnvoi === 'reglage',
-    appareils: (D.appareils || []).join(', ')
+    appareils: (D.appareils || []).join(', '),
+    // Les applications des magasins (18/12/2026), rangées par groupe, dans l'ordre que rend le serveur.
+    applications: GROUPES.map(g => ({ titre: g.titre, lignes: (D.applications || []).filter(a => a.groupe === g.cle) })).filter(g => g.lignes.length)
   };
 }
 

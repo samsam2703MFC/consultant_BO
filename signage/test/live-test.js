@@ -2289,6 +2289,46 @@ async function main() {
           return `Marketing BRAND_ADMIN → 200 · sans session → 401 · Marketing à « ${cfg.json.marketingUrl} »`;
         } finally { authToken = save; }
       });
+
+      // Posts animés du Social (18/12/2026) : un SVG animé par CSS → MP4 1080 × 1350.
+      await step('Post animé — /rendus-svg : interne (Apache 403), dessin vérifié (422), SVG animé → MP4 1080 × 1350 animé', async () => {
+        const save = authToken;
+        authToken = null;
+        try {
+          const svg = '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">'
+            + '<style><![CDATA[#c{animation:monte 1s linear infinite both}@keyframes monte{0%{transform:translateY(900px)}100%{transform:translateY(0)}}]]></style>'
+            + '<rect width="1080" height="1350" fill="#F5EFE4"/><rect id="c" x="340" y="100" width="400" height="300" fill="#8E1B2E"/></svg>';
+          const apache = await raw('POST', '/api/v1/rendus-svg', { svg, duree: 1 }, { 'x-forwarded-for': '203.0.113.9' });
+          if (apache.status !== 403) throw new Error(`par Apache : HTTP ${apache.status}`);
+          const apache2 = await raw('GET', `/api/v1/rendus-svg/${'a'.repeat(24)}`, null, { 'x-forwarded-host': 'example.org' });
+          if (apache2.status !== 403) throw new Error(`lecture par Apache : HTTP ${apache2.status}`);
+          for (const [label, body] of [['pas un svg', { svg: '<html></html>', duree: 2 }], ['durée 0', { svg, duree: 0 }], ['durée 60', { svg, duree: 60 }], ['taille impaire', { svg, duree: 2, largeur: 1081 }]]) {
+            const r = await raw('POST', '/api/v1/rendus-svg', body);
+            if (r.status !== 422) throw new Error(`${label} : HTTP ${r.status} ${JSON.stringify(r.json)}`);
+          }
+          const inconnu = await raw('GET', `/api/v1/rendus-svg/${'0'.repeat(24)}`);
+          if (inconnu.status !== 404) throw new Error(`rendu inconnu : HTTP ${inconnu.status}`);
+          if (!hasFfmpeg) return '403 · 422 · 404 · ffmpeg absent de ce poste : rendu non essayé';
+          const go = await raw('POST', '/api/v1/rendus-svg', { svg, duree: 1, largeur: 1080, hauteur: 1350 });
+          if (go.status !== 202 || !/^[a-f0-9]{24}$/.test(go.json.id || '')) throw new Error(`lancement : HTTP ${go.status} ${JSON.stringify(go.json)}`);
+          const t0 = Date.now();
+          let r;
+          do { await new Promise((ok) => setTimeout(ok, 400)); r = (await raw('GET', `/api/v1/rendus-svg/${go.json.id}`)).json; } while (Date.now() - t0 < 120000 && ['attente', 'rendu'].includes(r.status));
+          if (r.status !== 'pret' || r.url !== `/stories/${go.json.id}.mp4`) throw new Error(`rendu : ${JSON.stringify(r)}`);
+          const v = await fetch(`${BASE}/stories/${go.json.id}.mp4`);
+          if (v.status !== 200) throw new Error(`MP4 servi : HTTP ${v.status}`);
+          const f = join(tmp, 'anime.mp4');
+          wf(f, Buffer.from(await v.arrayBuffer()));
+          const st = probe(f).streams[0];
+          if (st.width !== 1080 || st.height !== 1350 || st.codec_name !== 'h264' || st.pix_fmt !== 'yuv420p' || Number(st.nb_frames) !== 30) throw new Error(`format : ${JSON.stringify(st)}`);
+          // L'animation joue : le carré bordeaux est en bas à la première image, en haut à la dernière.
+          const px = (t, y) => execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', f, '-frames:v', '1', '-vf', `crop=2:2:540:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']).subarray(0, 3);
+          const rouge = (b) => b[0] > 110 && b[1] < 70 && b[2] < 80;
+          if (!rouge(px(0, 1150)) || rouge(px(0, 250))) throw new Error(`première image : bas ${[...px(0, 1150)]} · haut ${[...px(0, 250)]}`);
+          if (!rouge(px(0.94, 250)) || rouge(px(0.94, 1150))) throw new Error(`dernière image : haut ${[...px(0.94, 250)]} · bas ${[...px(0.94, 1150)]}`);
+          return `Apache → 403 · 422 × 4 · inconnu 404 · ${((Date.now() - t0) / 1000).toFixed(1)} s · 1080×1350 h264 · 30 images · le carré monte`;
+        } finally { authToken = save; }
+      });
     } finally {
       await call('PUT', '/api/v1/draft', { modules: st0.modules, playlists: st0.playlists, activePlaylistId: st0.activePlaylistId, secPerLine: st0.secPerLine, loop: st0.loop }).catch(() => {});
       await call('POST', '/api/v1/campaign-video/sweep', { now: new Date(Date.now() + 5 * 86400000).toISOString() }).catch(() => {});

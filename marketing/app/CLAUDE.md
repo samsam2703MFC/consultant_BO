@@ -68,6 +68,17 @@ ceux de la racine du dépôt.
   médiathèque de TF Buddy (compte admin ; Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy ») : le post
   garde `storyTfbId`, les écrans la lisent par `…/siege/publications/medias/{id}/video|apercu` (renvoi vers un lien signé
   15 min) et Meta reçoit un lien signé demandé à la publication. Relevés J+1 / J+7 (`mar_sa_releve`, tâche `cm` du cron). Lot 1 : story seulement, sans boost.
+- **La carte du post : textes, place du texte, photo ou animation** (18/12/2026, maquette
+  `docs/maquettes/carte-post-textes-animation/`, spec `docs/superpowers/specs/2026-12-18-carte-post-textes-positions-animation-design.md`
+  de la racine) : dans `CarteSiege.tsx` (siège et magasin), les quatre textes du visuel (`textes` de la proposition,
+  **par magasin** : l'adresse et les heures sont les siennes ; au magasin, un texte changé passe le post « À valider »),
+  la place du texte sur La vitrine (`position` haut | gauche | bas, `SOC_VA_POSITIONS` de `visuel_affiche.php`) et
+  Photo | Animation (`anime` : entree, zoom, prix, defile ; `api/social/src/anime.php`). Le moteur rend le SVG animé par
+  CSS (polices et photos incluses) ; à la programmation il est rangé (`uploads/anime/`, `post.anime`), la régie en fait
+  un MP4 1080 × 1350 (route interne `/signage/api/v1/rendus-svg`, depuis ce serveur seulement), le Social le verse dans
+  la médiathèque de TF Buddy (catégorie « Posts animés ») jusqu'à 36 h avant (tâche `cm` du cron) et Facebook le reçoit
+  par `/{page}/videos` (lien signé). Instagram garde la photo ; sans vidéo à l'heure (150 s d'attente, trois rendus
+  manqués), le post part en photo et `anime.erreur` dit pourquoi.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

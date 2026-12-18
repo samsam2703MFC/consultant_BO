@@ -496,6 +496,30 @@ final class SocRegie
         curl_close($ch);
         return [$code, $r === false ? '' : (string) $r];
     }
+
+    /** @var null|callable(string $methode, string $url, ?array $json): array{0:int,1:array} */
+    public static $transportJson = null;
+
+    /**
+     * Une route de l'API de la régie (`$chemin` : /api/v1/…), en JSON : POST avec `$json`, GET sans. [code HTTP, réponse].
+     * La régie n'ouvre ses routes internes (rendus du Social) qu'à une demande venue de ce serveur.
+     */
+    public static function envoyer(string $chemin, ?array $json): array
+    {
+        $url = self::base() . $chemin;
+        $methode = $json === null ? 'GET' : 'POST';
+        if (self::$transportJson) { return (self::$transportJson)($methode, $url, $json); }
+        $ch = curl_init($url);
+        $opts = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json']];
+        if ($json !== null) { $opts[CURLOPT_POST] = true; $opts[CURLOPT_POSTFIELDS] = (string) json_encode($json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); }
+        curl_setopt_array($ch, $opts);
+        $r = curl_exec($ch);
+        $code = $r === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $j = $r === false ? null : json_decode((string) $r, true);
+        return [$code, is_array($j) ? $j : []];
+    }
 }
 
 /**
