@@ -194,7 +194,7 @@ export function checklistVals(app, code, F, h){
  *   nomsModules, profils, recherche(code, F, {nomMod, ajouter(t, module), creer(q, module)}) }. */
 const AS_ETAPES = ['Le type', 'Partir de', 'Les contrôles', 'Vérifier et écrire'];
 const typeDe = t => ({ code: t.code, nom: t.nom || '', mode: t.mode || 'sur_place', duree: t.duree || 90, annoncee: t.annoncee !== false,
-  rapportAuto: !!t.rapportAuto, profil: t.profil || '', actif: t.actif !== false });
+  rapportAuto: !!t.rapportAuto, formulaireHelpdesk: t.formulaireHelpdesk !== false, profil: t.profil || '', actif: t.actif !== false });
 // « Vient de » d'une checklist : son numéro (« 1.2.03 »), sinon son nom.
 const numeroDe = nom => { const m = String(nom || '').match(/^([\d.]+)\s*·/); return m ? m[1] : String(nom || ''); };
 const lignesDuType = t => (t && Array.isArray(t.formulaire) ? t.formulaire : []).map(l => ({ k: 't' + l.tache, tache: l.tache, module: l.module, nom: l.nom || '' }));
@@ -395,6 +395,8 @@ export function assistantVals(app, d, h){
       setDuree: e => { const n = e.target.value === '' ? NaN : Number(e.target.value); if (!Number.isInteger(n) || n < 15 || n > 480) { e.target.value = T.duree; return; } majT({ duree: n }); },
       annoncer: () => majT({ annoncee: true }), inopiner: () => majT({ annoncee: false }), inopineeOff: T.mode === 'visio' ? 'Une visio est toujours annoncée' : '',
       auto: () => majT({ rapportAuto: true }), manuel: () => majT({ rapportAuto: false }),
+      formulaireHelpdesk: T.formulaireHelpdesk !== false, helpdeskOff: T.mode === 'sur_place' ? 'Visio seulement' : '',
+      helpdeskOui: () => majT({ formulaireHelpdesk: true }), helpdeskNon: () => majT({ formulaireHelpdesk: false }),
       profils: [{ v: '', nom: 'Tous les profils', on: !T.profil }].concat((h.profils || []).map(p => ({ v: p.code, nom: p.nom, on: T.profil === p.code }))),
       setProfil: e => majT({ profil: e.target.value }) };
     out.suivant = { refus, fn: () => refus ? refuser(refus) : majA(a => Object.assign({}, a, { etape: 1, type: Object.assign({}, a.type, { nom: a.type.nom.trim() }) })) };
@@ -553,7 +555,7 @@ function reglageAvant(l, h){
 function ecritureDe(A, h){
   const T = A.type;
   const type = { code: A.code, nom: T.nom.trim(), duree: T.duree, profil: T.profil || '', actif: T.actif !== false, dynamique: null, annoncee: T.annoncee !== false,
-    mode: T.mode, rapportAuto: !!T.rapportAuto };
+    mode: T.mode, rapportAuto: !!T.rapportAuto, formulaireHelpdesk: T.formulaireHelpdesk !== false };
   const form = h.formCorps({ modules: A.modules, noms: A.noms, lignes: A.lignes.filter(l => l.garde !== false) });
   return { type, form, empreinte: JSON.stringify([type, form]) };
 }
@@ -588,7 +590,7 @@ function assistantResume(A, d, h, nomMod){
   const compte = (ls, fin) => ls.length ? ls.length + (sourcesDe(ls) ? ', de ' + sourcesDe(ls) : '') + ' — ' + fin : '0';
   const visite = gardees.filter(l => l.tache && !duMagasin(l, h)), magasin = gardees.filter(l => l.tache && duMagasin(l, h)), crees = gardees.filter(l => l.nouvelle);
   const resume = [
-    ['Type', [T.nom.trim(), h.MODE_LIB[T.mode] || T.mode, T.duree + ' min', T.annoncee ? 'annoncée' : 'inopinée', 'rapport automatique : ' + (T.rapportAuto ? 'oui' : 'non')].join(' · ')],
+    ['Type', [T.nom.trim(), h.MODE_LIB[T.mode] || T.mode, T.duree + ' min', T.annoncee ? 'annoncée' : 'inopinée', 'rapport automatique : ' + (T.rapportAuto ? 'oui' : 'non')].concat(T.mode === 'sur_place' ? [] : ['formulaire du helpdesk : ' + (T.formulaireHelpdesk !== false ? 'oui' : 'non')]).join(' · ')],
     ['Checklist TF Buddy', '« ' + nomCl + ' » — ' + (existe ? 'existante' : 'nouvelle')],
     ['Contrôles', gardees.length + ', dans ' + h.pl(mods.length, 'module') + ' : ' + mods.map(m => nomMod(m) + ' ' + gardees.filter(l => l.module === m).length).join(', ')],
     ['Tâches de visite reprises', compte(visite, 'aucune recréée')],

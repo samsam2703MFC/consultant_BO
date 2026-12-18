@@ -1,0 +1,93 @@
+<!-- Maquette « après » (18/12/2026) : Complétude ERP › Recettes à corriger › Coût incomplet · TF Buddy.
+     Injectée dans le vrai cockpit par maquette.cjs (classes vr- du cockpit, styles cim- ci-dessous).
+     Chiffres RÉELS : ventes du 18/11 au 17/12/2026 lues par l'API (statistics/sales/product-category-groups, margin_status
+     COST_INCOMPLETE), recettes par /shops/{s}/recipes/{id}/cost, emballage par id_package de products/available.
+     Le contenu de l'emballage n° 8 (le tiroir) est FICTIF : /packages/{id} n'est pas lisible depuis la session. -->
+<style>
+.cim-shops{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin-top:10px}
+.cim-shops th{font:400 10px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted);text-align:right;padding:4px 8px;border-bottom:1px solid var(--vr-trait)}
+.cim-shops td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--vr-trait)}
+.cim-shops .g{text-align:left}.cim-shops tr.t td{border-bottom:none}
+.cim-ko{color:var(--vr-ko)}.cim-att{color:var(--vr-att)}.cim-ok{color:var(--vr-ok)}.cim-mu{color:var(--color-text-muted)}
+.cim-h{display:flex;align-items:baseline;gap:12px;padding:14px 18px 6px;border-top:1px solid var(--vr-trait)}
+.cim-h h3{font:400 15px var(--font-display);margin:0}
+.cim-h span{font-size:11.5px;color:var(--color-text-muted)}
+.cim-h .cim-sp{flex:1}
+.cim-h b{font-weight:400;color:var(--color-text)}
+.vr-t td.cim-det{white-space:normal;text-align:left;font-size:11.5px;line-height:1.45;max-width:420px}
+.vr-t td.cim-pr{white-space:normal;text-align:left;font-size:11.5px;line-height:1.45;max-width:300px;color:var(--color-text-muted)}
+.vr-t td.cim-pr b{font-weight:400;color:var(--color-text)}
+.cim-act{display:inline-block;font:400 11.5px var(--font-ui);border-radius:8px;padding:6px 12px;white-space:nowrap;border:1px solid var(--color-primary);color:var(--color-primary);background:var(--color-surface)}
+.cim-act.p{background:var(--color-primary);color:#fff}
+.cim-plus td{color:var(--color-text-muted);font-size:11.5px}
+.cim-plus button{font:400 11.5px var(--font-ui);background:none;border:none;color:var(--color-primary);cursor:pointer;padding:0}
+.cim-note{padding:2px 18px 12px;font-size:11.5px;color:var(--color-text-muted);line-height:1.5}
+</style>
+<div class="vr-haut">
+  <div class="vm-bascule"><button>Recettes à corriger <b>11</b></button><button class="on">Coût incomplet · TF Buddy <b>161</b></button><button>Matières premières</button></div>
+  <span class="vr-lu">Ventes du 18/11 au 17/12 · lues dans TF Buddy à 15:55</span>
+  <span class="vr-sp"></span><button class="vr-btn">Relire</button><button class="vr-btn">Exporter la liste</button>
+</div>
+<div class="vr-card">
+  <div class="vr-cov">
+    <div class="big ko">69,1 %<small>du CA a un coût connu de TF Buddy</small></div>
+    <div>
+      <div class="jg"><i class="ko" style="width:69.1%"></i><u></u></div>
+      <table class="cim-shops">
+        <thead><tr><th class="g">Magasin</th><th>CA 30 jours</th><th>sans coût connu</th><th>part</th></tr></thead>
+        <tbody>
+          <tr><td class="g">Corbais</td><td>176 113 €</td><td>52 941 €</td><td class="cim-ko">30,1 %</td></tr>
+          <tr><td class="g">Gosselies</td><td>72 864 €</td><td>24 556 €</td><td class="cim-ko">33,7 %</td></tr>
+          <tr><td class="g">Halle</td><td>62 698 €</td><td>12 562 €</td><td class="cim-att">20,0 %</td></tr>
+          <tr><td class="g">Sombreffe</td><td>77 408 €</td><td>30 031 €</td><td class="cim-ko">38,8 %</td></tr>
+          <tr class="t"><td class="g">Réseau</td><td>389 083 €</td><td>120 090 €</td><td class="cim-ko">30,9 %</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="vr-chips">
+    <button class="on">Tout <b>120 090 €</b></button>
+    <button><i class="vr-pt" style="background:var(--vr-ko)"></i>Emballage <b>61 342 €</b></button>
+    <button><i class="vr-pt" style="background:#5c1420"></i>Recette <b>31 339 €</b></button>
+    <button><i class="vr-pt" style="background:var(--vr-att)"></i>Matière sans prix <b>25 €</b></button>
+    <button><i class="vr-pt" style="background:#6f93bd"></i>Portion, poids, supplément <b>0 €</b></button>
+    <button><i class="vr-pt" style="background:#a39789"></i>Coût gardé à la vente <b>26 441 €</b></button>
+    <span class="vr-sp"></span>
+    <select class="vr-sel"><option>Tous les magasins</option></select>
+  </div>
+
+  <div class="cim-h"><h3>Emballages</h3><span>un emballage corrigé corrige tous ses produits</span><span class="cim-sp"></span><span><b>61 342 €</b></span></div>
+  <div class="vr-tw"><table class="vr-t">
+    <thead><tr><th class="g">Emballage</th><th class="g">Ce qui cloche</th><th class="g">Produits touchés</th><th>CA<small>30 jours</small></th><th class="g">Magasins</th><th>Corriger</th></tr></thead>
+    <tbody>
+      <tr><td class="g nom"><b>Emballage n° 8</b><small>5 produits</small></td><td class="cim-det cim-ko">Une matière de l’emballage n’a pas de prix à Gosselies et à Halle : TF Buddy ne chiffre pas la vente. Les recettes, elles, sont complètes.</td><td class="cim-pr"><b>Cougnou - Sucre</b> 15 889 €, <b>Cougnou - Sucre &amp; Chocolat</b> 14 113 €, Cinnamon rolls, Baguette Poivre &amp; Sel, Pain au chocolat nappé &amp; crème</td><td>32 988 €</td><td class="g">les 4</td><td><span class="cim-act p">Ouvrir l’emballage</span></td></tr>
+      <tr><td class="g nom"><b>Emballage n° 2</b><small>18 produits</small></td><td class="cim-det cim-ko">Une matière de l’emballage n’a pas de prix dans 3 magasins.</td><td class="cim-pr"><b>Américain Maison</b> 3 284 €, <b>Couque au Beurre</b> 2 891 €, <b>Quiche Grecque</b> 2 734 €, Thon, Pain fermier seigle &amp; levain et 13 autres</td><td>19 294 €</td><td class="g">les 4</td><td><span class="cim-act p">Ouvrir l’emballage</span></td></tr>
+      <tr><td class="g nom"><b>Emballage n° 3</b><small>7 produits</small></td><td class="cim-det cim-ko">Une matière de l’emballage n’a pas de prix à Corbais.</td><td class="cim-pr"><b>Pâtes Amatriciana</b> 912 €, Boulettes sauce Liégoise &amp; purée, Boulettes sauce tomate &amp; purée et 4 autres</td><td>3 254 €</td><td class="g">Corbais, Gosselies</td><td><span class="cim-act p">Ouvrir l’emballage</span></td></tr>
+      <tr class="cim-plus"><td class="g" colspan="3"><button>et 6 autres emballages (n° 15, 4, 6, 11, 14, 10) ›</button></td><td>4 549 €</td><td></td><td></td></tr>
+      <tr><td class="g nom"><b>Poke Poulet Classique</b><small>recette 480</small></td><td class="cim-det cim-ko">Un emballage est posé dans la recette : il doit être l’emballage du produit, pas une ligne de la recette.</td><td class="cim-pr">ce produit seul</td><td>1 163 €</td><td class="g">Corbais, Gosselies</td><td><span class="cim-act p">Sortir de la recette</span></td></tr>
+      <tr><td class="g nom"><b>Choux farcis &amp; sauce champignons</b><small>recette 264</small></td><td class="cim-det cim-ko">Un emballage est posé dans la recette.</td><td class="cim-pr">ce produit seul</td><td>94 €</td><td class="g">Corbais</td><td><span class="cim-act p">Sortir de la recette</span></td></tr>
+    </tbody></table></div>
+
+  <div class="cim-h"><h3>Recettes</h3><span class="cim-sp"></span><span><b>31 364 €</b></span></div>
+  <div class="vr-tw"><table class="vr-t">
+    <thead><tr><th class="g">Produit</th><th class="g">Ce qui cloche</th><th>CA<small>30 jours</small></th><th class="g">Magasins</th><th>Corriger</th></tr></thead>
+    <tbody>
+      <tr><td class="g nom"><b>Lunch (salade ou baguette garnie + boisson + dessert)</b><small>Bundle &amp; Promotion</small></td><td class="cim-det" style="color:#5c1420">Formule vendue comme un seul article, sans recette : ses produits doivent sortir sur le ticket.</td><td>12 282 €</td><td class="g">Sombreffe</td><td><span class="cim-act">Voir la formule</span></td></tr>
+      <tr><td class="g nom"><b>Fromage à la pièce / à la coupe</b><small>Traiteur</small></td><td class="cim-det" style="color:#5c1420">Pas de recette au panel.</td><td>3 158 €</td><td class="g">Corbais</td><td><span class="cim-act p">Rattacher une recette</span></td></tr>
+      <tr><td class="g nom"><b>Plateau Raclette - Classique</b><small>Traiteur</small></td><td class="cim-det" style="color:#5c1420">Pas de recette au panel.</td><td>2 934 €</td><td class="g">Corbais, Gosselies</td><td><span class="cim-act p">Rattacher une recette</span></td></tr>
+      <tr><td class="g nom"><b>Plateau de fromage &amp; salaisons</b><small>Traiteur</small></td><td class="cim-det" style="color:#5c1420">Pas de recette au panel.</td><td>2 247 €</td><td class="g">Corbais, Gosselies</td><td><span class="cim-act p">Rattacher une recette</span></td></tr>
+      <tr class="cim-plus"><td class="g" colspan="2"><button>et 55 autres produits sans recette, 2 recettes vides ›</button></td><td>10 718 €</td><td></td><td></td></tr>
+      <tr><td class="g nom"><b>Poulet Curry Jaune &amp; Riz</b><small>Plat préparé</small></td><td class="cim-det cim-att">« Poche Sauce Curry » n’a pas de prix.</td><td>25 €</td><td class="g">Corbais</td><td><span class="cim-act p">Poser le prix</span></td></tr>
+    </tbody></table></div>
+
+  <div class="cim-h"><h3>Coût gardé à la vente</h3><span>la recette est complète aujourd’hui ; ces ventes ont été faites avant</span><span class="cim-sp"></span><span><b>26 441 €</b></span></div>
+  <div class="vr-tw"><table class="vr-t">
+    <thead><tr><th class="g">Produit</th><th class="g">Ce qui cloche</th><th>CA<small>30 jours</small></th><th class="g">Magasins</th><th>Corriger</th></tr></thead>
+    <tbody>
+      <tr><td class="g nom"><b>Plateau mini sandwiches - 30 pièces</b><small>recette complète : 23,56 €</small></td><td class="cim-det cim-mu">Coût enregistré incomplet au moment de la vente.</td><td>5 605 €</td><td class="g">Corbais, Gosselies</td><td class="cim-mu">rien à faire</td></tr>
+      <tr><td class="g nom"><b>Plateau mini sandwiches - 20 pièces</b><small>recette complète : 15,75 €</small></td><td class="cim-det cim-mu">Coût enregistré incomplet au moment de la vente.</td><td>3 393 €</td><td class="g">les 3</td><td class="cim-mu">rien à faire</td></tr>
+      <tr><td class="g nom"><b>Wrapps - Poulet &amp; Parmesan</b><small>recette complète : 1,93 €</small></td><td class="cim-det cim-mu">Coût enregistré incomplet au moment de la vente.</td><td>2 511 €</td><td class="g">les 3</td><td class="cim-mu">rien à faire</td></tr>
+      <tr class="cim-plus"><td class="g" colspan="2"><button>et 48 autres ›</button></td><td>14 932 €</td><td></td><td></td></tr>
+    </tbody></table></div>
+  <div class="vr-pied">Les raisons sont celles du résumé du jour de TF Buddy (<b>daily-summary › cost_details</b>), jour par jour, sur 30 jours. Chaque correction part dans TF Buddy avec le compte du cockpit, puis la ligne est relue.</div>
+</div>

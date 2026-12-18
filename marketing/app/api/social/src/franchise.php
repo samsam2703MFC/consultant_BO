@@ -455,8 +455,11 @@ function sfPostVue(array $p, string $shop): array
     $propre = ($p['origin'] ?? '') === 'franchise';
     $ko = array_values(array_filter((array) ($p['partial']['ko'] ?? []), static fn ($k) => (string) ($k['shop'] ?? '') === $shop));
     $statut = (string) ($p['status'] ?? '');
+    $cm = ($p['origine'] ?? '') === 'cm';
     if ($propre && !empty($p['refus'])) { $statut = 'Refusé'; }
     elseif ($ko) { $statut = 'Échec'; }
+    elseif ($cm && $statut === 'À valider') { $statut = 'À valider par le réseau'; }
+    elseif ($cm && $statut === 'Brouillon') { $statut = 'En correction au réseau'; }
     return ['id' => (string) $p['id'], 'title' => (string) ($p['title'] ?? ''), 'type' => (string) ($p['type'] ?? ''), 'date' => (string) ($p['date'] ?? ''),
         'time' => (string) ($p['time'] ?? ''), 'status' => $statut, 'img' => (string) ($p['img'] ?? ''), 'text' => (string) ($p['text'] ?? ''), 'textNl' => (string) ($p['textNl'] ?? ''),
         'own' => $propre, 'template' => (string) ($p['template'] ?? ''), 'promo' => $p['promo'] ?? null, 'refus' => $propre ? ($p['refus'] ?? null) : null,
@@ -468,7 +471,9 @@ function sfPostVue(array $p, string $shop): array
         // La pub choisie avec Trooper (src/pubposts.php) : montant montré, jours, rayon, où elle en est.
         'pub' => $propre && !empty($p['pub']) ? socPpVue((string) $p['id']) : null,
         // Un dark post de la boutique (src/pubposts.php) : une publicité seule, jamais sur le mur.
-        'dark' => $propre && !empty($p['darkBoutique'])];
+        'dark' => $propre && !empty($p['darkBoutique']),
+        // Une story du community manager du réseau (src/cmpublication.php) : rien à faire pour le magasin.
+        'cm' => $cm];
 }
 
 /**
@@ -676,7 +681,10 @@ function sfEtat(string $shop, array $session): array
         $ids = ($p['shops'] ?? null) === 'all' ? array_column(socReseau(), 'id') : array_map('strval', (array) ($p['shops'] ?? []));
         if (!in_array($shop, $ids, true)) { continue; }
         $propre = ($p['origin'] ?? '') === 'franchise';
-        if (!$propre && (!$r['voirReseau'] || !in_array((string) ($p['status'] ?? ''), ['Programmé', 'Publié'], true))) { continue; }
+        // Une story du community manager du réseau pour la Page du magasin : toujours montrée, en lecture seule (le
+        // franchisé est prévenu, il ne valide pas ; src/cmpublication.php).
+        $cm = ($p['origine'] ?? '') === 'cm';
+        if (!$propre && !$cm && (!$r['voirReseau'] || !in_array((string) ($p['status'] ?? ''), ['Programmé', 'Publié'], true))) { continue; }
         $posts[] = sfPostVue($p, $shop);
     }
     $camps = [];
@@ -1282,6 +1290,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
             ? array_map(static fn ($v, $i) => ['src' => $v, 'kind' => 'img', 'name' => 'Carrousel de Trooper ' . ($i + 1) . '/' . count($trCarrousel)], $trCarrousel, array_keys($trCarrousel))
             : [['src' => $visuel, 'kind' => 'img', 'name' => $troop ? 'Visuel de Trooper' : 'Visuel du modèle « ' . $tpl['name'] . ' »']]),
         'trooper' => $infoTr, 'igPost' => $igPost,
+        // Le post animé (18/12/2026, src/anime.php) : rangé par le Social lui-même (la carte de Trooper), jamais pris de l'écran ;
+        // la vidéo part sur la Page, Instagram garde la photo. Pas pour une story, un carrousel ou un dark post.
+        'anime' => $parCm && $format === 'post' && !$dark && !$trCarrousel ? socAnimeDuPost($b['anime'] ?? null) : null,
         // Story : seule (le visuel 9:16 remplace le post dans le fil), ou aussi (le post, puis sa story : `storyImg`).
         'story' => ['post' => null, 'story' => 'seule', 'post_story' => 'aussi'][$format], 'storyImg' => $visuelStory,
         'promo' => $promo, 'product' => $prod['id'] ?? null, 'darkBoutique' => $dark ?: null,

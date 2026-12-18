@@ -25,7 +25,7 @@ import {
 } from './db.js';
 import { tfbConfigured, tfbPublicConfig, fetchBundles, fetchPromotions, fetchShops, tfbAuthBackoff } from './tfbuddy.js';
 import { TRANSLATE_MODEL, translateConfigured, translationJob, startTranslationJob } from './translate.js';
-import { marketingSession } from './marketing-sso.js';
+import { marketingSession, marketingSsoUrl, forwardedCookies } from './marketing-sso.js';
 import { marketingLibrary, webshopPhotos, relayFile, importFilmMedia, cutoutMedia } from './film-media.js';
 import { marketingCampaigns, marketingCampaign, markScreensReady, diffuseFilm, sweepCampaignRuns, campaignRunsOf, ensureCampaignRuns } from './campaign-video.js';
 import { randomBytes } from 'node:crypto';
@@ -39,6 +39,8 @@ import { importCatalog, catalogImportStatus, startCatalogSync } from './tfbcatal
 import { s3Configured, S3Error } from './s3.js';
 import { storeMediaFile, freeMediaName, removeMediaFile, mediaStorage, mediaMaxBytes, mediaStorageStatus, checkMediaStorage, startMediaMigration } from './media-store.js';
 import { runConnectionTest, runDeployTests, tcpPing } from './livetest.js';
+import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, storyRender, resolveStore, StoryError } from './story-render.js';
+import { storeMatcher } from './campaign-video.js';
 
 function sessionToken(req) {
   const auth = req.headers.authorization || '';
@@ -1035,6 +1037,88 @@ function myStoreJson(st) {
 }
 
 // ---------------------------------------------------------------------------
+// Stories : routes /story-config, /story-films, /story-renders.
+// Session du Marketing gardée 30 s par jeu de cookies (le navigateur sonde un
+// rendu toutes les 2 s : on ne redemande pas au module à chaque fois).
+const MK_CACHE = new Map();
+async function marketingSessionCached(req) {
+  const key = `${forwardedCookies(req)}|${req.headers.authorization || ''}`;
+  const hit = MK_CACHE.get(key);
+  if (hit && hit.until > Date.now()) return hit.who;
+  const who = await marketingSession(req);
+  if (who.ok) {
+    MK_CACHE.set(key, { who, until: Date.now() + 30000 });
+    if (MK_CACHE.size > 200) MK_CACHE.delete(MK_CACHE.keys().next().value);
+  }
+  return who;
+}
+// Adresse du module Marketing pour le navigateur, déduite de sa route de
+// session (SIG_MARKETING_SSO_URL, sinon celle du même serveur) : jamais en dur.
+// Sur le même serveur (localhost), un chemin « /marketing/ », à résoudre sur
+// l'adresse de la régie ; ailleurs, l'adresse complète.
+export function marketingPublicUrl() {
+  let u;
+  try { u = new URL(marketingSsoUrl()); } catch { return ''; }
+  const i = u.pathname.indexOf('/api/v1/');
+  const path = (i >= 0 ? u.pathname.slice(0, i) : u.pathname.replace(/[^/]*$/, '')).replace(/\/?$/, '/');
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname)) return path;
+  return `${u.origin}${path}`;
+}
+// Adresse absolue d'un fichier servi par la régie (« /signage/stories/… »).
+function absoluteUrl(req, p) {
+  if (!p || !p.startsWith('/')) return p;
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  return host ? `${proto}://${host}${p}` : p;
+}
+// Une demande venue de ce serveur même, sans passer par Apache.
+function isLocalRequest(req) {
+  const ip = String(req.socket.remoteAddress || '');
+  const local = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+  return local && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'] && !req.headers.forwarded;
+}
+
+async function storyRoute(req, url, readBody, ctx, path, send) {
+  if (req.method === 'GET' && path === '/story-config') {
+    return send(200, { marketingUrl: marketingPublicUrl(), width: 1080, height: 1920, fps: 30, storage: s3Configured() ? 's3' : 'local' });
+  }
+  if (req.method === 'GET' && path === '/story-films') {
+    const q = url.searchParams;
+    const source = q.get('source') || 'animation';
+    if (!['animation', 'video_ecran'].includes(source)) return send(422, { error: 'source : « animation » ou « video_ecran »' });
+    let store = null;
+    if (q.get('store') || q.get('storeName') || q.get('erpShopId')) {
+      store = resolveStore({ storeId: q.get('store'), storeName: q.get('storeName'), erpShopId: q.get('erpShopId') }, storeMatcher);
+      if (!store) return send(404, { error: `magasin inconnu de la régie : ${q.get('store') || q.get('storeName') || q.get('erpShopId')}` });
+    }
+    if (source === 'video_ecran' && !store) return send(422, { error: 'magasin requis : les vidéos écran sont celles qui passent dans un magasin' });
+    return send(200, { source, store: store ? { id: store.id, name: store.name } : null, films: listStoryFilms({ storeId: store ? store.id : '', source }) });
+  }
+  if (req.method === 'POST' && path === '/story-renders') {
+    const body = await readBody();
+    let store = null;
+    if (body.storeId || body.storeName || body.erpShopId) {
+      store = resolveStore(body, storeMatcher);
+      if (!store) return send(404, { error: `magasin inconnu de la régie : ${body.storeId || body.storeName || body.erpShopId}` });
+    }
+    try {
+      const out = startStoryRender({ filmId: body.filmId, store });
+      return send(202, { ...storyRender(out.id), statusUrl: `api/v1/story-renders/${out.id}` });
+    } catch (e) {
+      if (e instanceof StoryError) return send(e.status, { error: e.message });
+      throw e;
+    }
+  }
+  let mm;
+  if (req.method === 'GET' && (mm = path.match(/^\/story-renders\/([a-f0-9]{24})$/))) {
+    const r = storyRender(mm[1]);
+    if (!r) return send(404, { error: 'rendu inconnu' });
+    return send(200, { ...r, ...(r.url ? { url: absoluteUrl(req, r.url) } : {}), ...(r.apercu ? { apercu: absoluteUrl(req, r.apercu) } : {}) });
+  }
+  return send(404, { error: `route inconnue : ${req.method} ${path}` });
+}
+
+// ---------------------------------------------------------------------------
 // Routage
 export async function handleApi(req, res, url, readBody, ctx, pathname) {
   const setCookies = [];
@@ -1130,6 +1214,43 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
       const snap = getDb().prepare(`SELECT payload FROM mar_sig_snapshots WHERE kind = 'playlist' AND version = ?`).get(+mm[1]);
       if (!snap) return send(404, { error: 'snapshot introuvable' });
       return send(200, JSON.parse(snap.payload));
+    }
+
+    // ---- rendus des posts animés du Social (18/12/2026) ----------------------
+    // Route interne : seulement depuis ce serveur (le Social, par 127.0.0.1),
+    // jamais par Apache (qui pose X-Forwarded-For) ni d'ailleurs.
+    if (path === '/rendus-svg' || path.startsWith('/rendus-svg/')) {
+      if (!isLocalRequest(req)) return send(403, { error: 'route interne de la régie : ouverte au Social de ce serveur seulement' });
+      if (req.method === 'POST' && path === '/rendus-svg') {
+        const body = await readBody();
+        try {
+          const out = startSvgRender({ svg: body.svg, duree: body.duree, largeur: body.largeur, hauteur: body.hauteur });
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/rendus-svg/${out.id}` });
+        } catch (e) {
+          if (e instanceof StoryError) return send(e.status, { error: e.message });
+          throw e;
+        }
+      }
+      if (req.method === 'GET' && (mm = m(/^\/rendus-svg\/([a-f0-9]{24})$/))) {
+        const r = storyRender(mm[1]);
+        if (!r || r.filmId !== 'svg') return send(404, { error: 'rendu inconnu' });
+        return send(200, r);
+      }
+      return send(404, { error: `route inconnue : ${req.method} ${path}` });
+    }
+
+    // ---- stories Facebook / Instagram (publication par le community manager) --
+    // Session de la régie (administrateur) OU session du module Marketing
+    // (navigateur ouvert sur le Marketing, même domaine : ses cookies suffisent).
+    if (path === '/story-config' || path === '/story-films' || path.startsWith('/story-renders')) {
+      const su = sessionUser(sessionToken(req));
+      const sw = su ? userInfo(su) : null;
+      if (!(sw && sw.role === 'admin')) {
+        if (sw) return send(403, { error: 'les stories se préparent depuis la régie (administrateur) ou le module Marketing' });
+        const mk = await marketingSessionCached(req);
+        if (!mk.ok) return send(mk.status === 403 ? 403 : 401, { error: mk.error || 'Authentification requise' });
+      }
+      return await storyRoute(req, url, readBody, ctx, path, send);
     }
 
     // ---- tout le reste exige une session back office ------------------------
@@ -1805,3 +1926,10 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
     return send(500, { error: String(e && e.message || e) });
   }
 }
+
+// Rendu des stories (server/story-render.js) : le film d'un magasin comme la
+// visionneuse le sert, et la finition d'un snapshot pour un magasin.
+storyHooks({
+  storeFilm: (storeId) => filmJson(storeId, null, null),
+  forStore: (snap, storeId) => finishSnapshot(snap, storeId, new Date()),
+});

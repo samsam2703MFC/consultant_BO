@@ -443,5 +443,50 @@ foreach ([4.0, '4.0', true, '4abc'] as $v) {
     verifie('un magasin illisible (' . var_export($v, true) . ') n’est pas lu comme le 4 : rien ne part', $r['ok'] === false && $cases() === 0, json_encode($r, JSON_UNESCAPED_UNICODE));
 }
 
+echo "L'origine des demandes (18/12/2026)\n";
+$base = ['status' => 'NEW', 'title' => 'T', 'description' => 'D', 'shop_id' => 4, 'shop_name' => 'Atelier by Harmonie - Sombreffe', 'created_at' => '2026-12-18 09:00:00'];
+verifie('déduite : le panel lui-même, puis le formulaire, puis une réunion, sinon TF Buddy',
+    hdkOrigineDeduite(hdkDemande(['area_key' => 'webshop_billing_vat_conflict'] + $base), true) === 'automatique'
+    && hdkOrigineDeduite(hdkDemande(['area_key' => 'sales', 'meeting_date' => '2026-12-01'] + $base), true) === 'formulaire'
+    && hdkOrigineDeduite(hdkDemande(['area_key' => 'sales', 'meeting_date' => '2026-12-01'] + $base), false) === 'reunion'
+    && hdkOrigineDeduite(hdkDemande(['area_key' => 'sales', 'meeting_title' => 'Comité'] + $base), false) === 'reunion'
+    && hdkOrigineDeduite(hdkDemande(['area_key' => 'sales'] + $base), false) === 'tfbuddy');
+// 901 : du formulaire (hdkSuivre garde ses photos, même aucune : « [] ») ; 902 : réunion ; 903 : le panel ; 904 : saisie
+// dans l'ERP ; 777 : une date limite posée plus haut a créé sa ligne, sans photos, elle ne passe pas pour le formulaire.
+Db::exec('INSERT INTO con_hdk_demande (case_id, shop_id, passage, photos, cree_le) VALUES (?,?,?,?,?)', [901, '4', 0, '[]', '2026-12-18 09:00:00']);
+PanelApi::$cases = [['id' => 901, 'ref' => 'CASE-901', 'area_key' => 'sales'] + $base, ['id' => 902, 'ref' => 'CASE-902', 'area_key' => 'sales', 'meeting_title' => 'Réunion de secteur', 'meeting_date' => '2026-12-10'] + $base,
+    ['id' => 903, 'ref' => 'CASE-903', 'area_key' => 'webshop_billing_vat_conflict', 'shop_id' => null] + $base, ['id' => 904, 'ref' => 'CASE-904', 'area_key' => 'product'] + $base,
+    ['id' => 777, 'ref' => 'CASE-777', 'area_key' => 'product'] + $base];
+$orig = static function (): array { $o = []; foreach (ep_helpdesk_demandes()['demandes'] as $d) { $o[$d['id']] = [$d['origine'], $d['origineDeduite'], $d['originePar'], $d['origineNom']]; } ksort($o); return $o; };
+$o = $orig();
+verifie('la liste : Formulaire, Réunion sur place, Automatique, TF Buddy, TF Buddy (ligne sans photos), rien de choisi',
+    $o === [777 => ['tfbuddy', 'tfbuddy', null, 'TF Buddy'], 901 => ['formulaire', 'formulaire', null, 'Formulaire'], 902 => ['reunion', 'reunion', null, 'Réunion sur place'],
+        903 => ['automatique', 'automatique', null, 'Automatique'], 904 => ['tfbuddy', 'tfbuddy', null, 'TF Buddy']], json_encode($o, JSON_UNESCAPED_UNICODE));
+verifie('les origines possibles sont données à l’écran', array_keys(ep_helpdesk_demandes()['origines']) === ['formulaire', 'reunion_visio', 'reunion', 'telephone', 'email', 'visite', 'tfbuddy', 'automatique']);
+
+$GLOBALS['corps'] = ['origine' => 'reunion_visio', 'shop' => '4', 'ref' => 'CASE-904'];
+$r = wr_helpdesk_origine(904);
+$l = Db::row('SELECT shop_id, photos, origine, origine_par FROM con_hdk_demande WHERE case_id = 904');
+verifie('choisir « Réunion visio » : gardée avec qui l’a choisie, la ligne créée sans photos',
+    $r['ok'] === true && $r['origine'] === 'reunion_visio' && $l === ['shop_id' => '4', 'photos' => null, 'origine' => 'reunion_visio', 'origine_par' => 'Cockpit'], json_encode([$r, $l], JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['origine' => 'telephone'];
+wr_helpdesk_origine(901);
+$o = $orig();
+verifie('le choix l’emporte, la déduction reste lisible ; le formulaire n’est pas perdu',
+    $o[904] === ['reunion_visio', 'tfbuddy', 'Cockpit', 'Réunion visio'] && $o[901] === ['telephone', 'formulaire', 'Cockpit', 'Téléphone']
+    && Db::row('SELECT photos FROM con_hdk_demande WHERE case_id = 901')['photos'] === '[]', json_encode($o, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['origine' => ''];
+$r = wr_helpdesk_origine(901);
+$o = $orig();
+verifie('origine vide : le choix est retiré, la déduction revient', $r['ok'] === true && $o[901] === ['formulaire', 'formulaire', null, 'Formulaire'], json_encode($o[901]));
+$GLOBALS['corps'] = ['origine' => ''];
+$avant = (int) Db::row('SELECT COUNT(*) AS n FROM con_hdk_demande')['n'];
+verifie('retirer sur une demande sans ligne : rien n’est créé', wr_helpdesk_origine(903)['ok'] === true && (int) Db::row('SELECT COUNT(*) AS n FROM con_hdk_demande')['n'] === $avant);
+$GLOBALS['corps'] = ['origine' => 'pigeon'];
+$r = wr_helpdesk_origine(902);
+verifie('une origine inconnue : refusée, rien d’écrit', $r['ok'] === false && str_contains($r['error'], 'Origine inconnue') && Db::row('SELECT case_id FROM con_hdk_demande WHERE case_id = 902') === null, json_encode($r, JSON_UNESCAPED_UNICODE));
+$GLOBALS['corps'] = ['origine' => 'visite'];
+verifie('le journal dit la demande, l’origine et qui', wr_helpdesk_origine(902)['ok'] === true && str_contains((string) end($GLOBALS['JOURNAL']), 'Demande 902 : origine « Visite » (Cockpit)'), (string) end($GLOBALS['JOURNAL']));
+
 echo "\n" . $ok . ' ok, ' . $ko . " KO\n";
 exit($ko > 0 ? 1 : 0);

@@ -15,7 +15,7 @@
     fr: { pvT: 'Photos à envoyer avant la visio', pvN: '{n} reçues sur {m}', pvAvant: 'avant le', pvRecue: 'reçue', pvBtn: 'Photo', pvEnvoi: 'Envoi…', visio: 'En visio', titre: 'Mon suivi', maj: 'mis à jour le', pro: 'Votre prochaine visite', avec: 'avec', sujets: 'Ce que nous regarderons ensemble', aucunePro: 'Aucune visite annoncée pour le moment.',
       points: 'Vos points à travailler', aucunPoint: 'Aucun point ouvert : bravo.', pour: 'pour le', retard: 'en retard de {n} j', st_ouvert: 'à corriger', st_reprendre: 'à reprendre', st_escalade: 'urgent',
       st_attente: 'photo envoyée, en attente de validation', retour: 'Le bureau demande', photo: 'Prendre la photo de la correction', autre: 'Changer de photo', mot: 'Un mot pour le bureau (facultatif)',
-      envoyer: 'Envoyer la correction', envoi: 'Envoi…', envoye: 'Envoyé : le bureau valide votre photo.', vide: 'Ajoutez une photo ou un mot.', visite: 'visite du', msp: 'client mystère',
+      envoyer: 'Envoyer la correction', envoi: 'Envoi…', envoye: 'Envoyé : le bureau valide votre photo.', parFr: 'par le franchiseur', vide: 'Ajoutez une photo ou un mot.', visite: 'visite du', msp: 'client mystère',
       valides: 'Validés ce mois-ci', rapports: 'Vos rapports de visite', ogT: 'Les outils de gestion', ogPrec: 'audit précédent', ogRap: 'Rappel', evalT: 'Évaluation rapide', evMoy: 'moyenne', evPrec: 'visite précédente', evPrem: 'première évaluation', aucunRap: 'Pas encore de rapport.', conformes: 'points conformes', nouveau: 'nouveau', positif: 'Ce qui va bien', vu: 'Vu sur place',
       causes: 'Les causes', reco: 'Recommandation', ptsRap: 'Les points à travailler', photos: 'Les photos', ancien: 'Visite faite avant les rapports en ligne : demandez le détail à votre consultant.',
       mspT: 'Client mystère', pdf: 'Le rapport (PDF)', scoring: 'Scoring du trimestre', rang: '{r}ᵉ sur {m}', prec: 'précédent',
@@ -23,7 +23,7 @@
     nl: { pvT: 'Foto’s om te sturen vóór de videoconferentie', pvN: '{n} ontvangen op {m}', pvAvant: 'vóór', pvRecue: 'ontvangen', pvBtn: 'Foto', pvEnvoi: 'Verzenden…', visio: 'Per video', titre: 'Mijn opvolging', maj: 'bijgewerkt op', pro: 'Uw volgende bezoek', avec: 'met', sujets: 'Wat we samen bekijken', aucunePro: 'Momenteel geen aangekondigd bezoek.',
       points: 'Uw werkpunten', aucunPoint: 'Geen open punten: proficiat.', pour: 'tegen', retard: '{n} d. te laat', st_ouvert: 'te verbeteren', st_reprendre: 'opnieuw te doen', st_escalade: 'dringend',
       st_attente: 'foto verstuurd, wacht op goedkeuring', retour: 'Het kantoor vraagt', photo: 'Foto van de verbetering nemen', autre: 'Andere foto', mot: 'Een woordje voor het kantoor (optioneel)',
-      envoyer: 'Verbetering versturen', envoi: 'Versturen…', envoye: 'Verstuurd: het kantoor keurt uw foto goed.', vide: 'Voeg een foto of een woordje toe.', visite: 'bezoek van', msp: 'mystery shopper',
+      envoyer: 'Verbetering versturen', envoi: 'Versturen…', envoye: 'Verstuurd: het kantoor keurt uw foto goed.', parFr: 'door de franchisegever', vide: 'Voeg een foto of een woordje toe.', visite: 'bezoek van', msp: 'mystery shopper',
       valides: 'Goedgekeurd deze maand', rapports: 'Uw bezoekverslagen', ogT: 'De beheertools', ogPrec: 'vorige audit', ogRap: 'Herinnering', evalT: 'Snelle evaluatie', evMoy: 'gemiddelde', evPrec: 'vorig bezoek', evPrem: 'eerste evaluatie', aucunRap: 'Nog geen verslag.', conformes: 'punten in orde', nouveau: 'nieuw', positif: 'Wat goed gaat', vu: 'Ter plaatse gezien',
       causes: 'De oorzaken', reco: 'Aanbeveling', ptsRap: 'De werkpunten', photos: 'De foto’s', ancien: 'Bezoek van vóór de online verslagen: vraag de details aan uw consultant.',
       mspT: 'Mystery shopper', pdf: 'Het verslag (PDF)', scoring: 'Kwartaalscore', rang: '{r}e van {m}', prec: 'vorige',
@@ -31,7 +31,7 @@
     en: { pvT: 'Photos to send before the video call', pvN: '{n} received out of {m}', pvAvant: 'before', pvRecue: 'received', pvBtn: 'Photo', pvEnvoi: 'Sending…', visio: 'By video call', titre: 'My follow-up', maj: 'updated', pro: 'Your next visit', avec: 'with', sujets: 'What we will look at together', aucunePro: 'No visit announced for now.',
       points: 'Your points to work on', aucunPoint: 'No open points: well done.', pour: 'by', retard: '{n} d late', st_ouvert: 'to fix', st_reprendre: 'to redo', st_escalade: 'urgent',
       st_attente: 'photo sent, awaiting approval', retour: 'The office asks', photo: 'Take a photo of the fix', autre: 'Change photo', mot: 'A note for the office (optional)',
-      envoyer: 'Send the fix', envoi: 'Sending…', envoye: 'Sent: the office will review your photo.', vide: 'Add a photo or a note.', visite: 'visit of', msp: 'mystery shopper',
+      envoyer: 'Send the fix', envoi: 'Sending…', envoye: 'Sent: the office will review your photo.', parFr: 'by the franchisor', vide: 'Add a photo or a note.', visite: 'visit of', msp: 'mystery shopper',
       valides: 'Approved this month', rapports: 'Your visit reports', ogT: 'The management tools', ogPrec: 'previous audit', ogRap: 'Reminder', evalT: 'Quick assessment', evMoy: 'average', evPrec: 'previous visit', evPrem: 'first assessment', aucunRap: 'No report yet.', conformes: 'points compliant', nouveau: 'new', positif: 'What is going well', vu: 'Seen on site',
       causes: 'The causes', reco: 'Recommendation', ptsRap: 'Points to work on', photos: 'Photos', ancien: 'Visit made before online reports: ask your consultant for the details.',
       mspT: 'Mystery shopper', pdf: 'The report (PDF)', scoring: 'Quarterly score', rang: 'rank {r} of {m}', prec: 'previous',
@@ -39,7 +39,7 @@
     de: { pvT: 'Fotos vor der Videokonferenz senden', pvN: '{n} von {m} erhalten', pvAvant: 'bis zum', pvRecue: 'erhalten', pvBtn: 'Foto', pvEnvoi: 'Senden…', visio: 'Per Video', titre: 'Meine Betreuung', maj: 'aktualisiert am', pro: 'Ihr nächster Besuch', avec: 'mit', sujets: 'Was wir gemeinsam ansehen', aucunePro: 'Derzeit kein angekündigter Besuch.',
       points: 'Ihre Arbeitspunkte', aucunPoint: 'Keine offenen Punkte: bravo.', pour: 'bis zum', retard: '{n} T. überfällig', st_ouvert: 'zu beheben', st_reprendre: 'nachzubessern', st_escalade: 'dringend',
       st_attente: 'Foto gesendet, wartet auf Freigabe', retour: 'Das Büro bittet', photo: 'Foto der Korrektur aufnehmen', autre: 'Anderes Foto', mot: 'Eine Notiz für das Büro (optional)',
-      envoyer: 'Korrektur senden', envoi: 'Senden…', envoye: 'Gesendet: das Büro prüft Ihr Foto.', vide: 'Fügen Sie ein Foto oder eine Notiz hinzu.', visite: 'Besuch vom', msp: 'Testkauf',
+      envoyer: 'Korrektur senden', envoi: 'Senden…', envoye: 'Gesendet: das Büro prüft Ihr Foto.', parFr: 'vom Franchisegeber', vide: 'Fügen Sie ein Foto oder eine Notiz hinzu.', visite: 'Besuch vom', msp: 'Testkauf',
       valides: 'Diesen Monat freigegeben', rapports: 'Ihre Besuchsberichte', ogT: 'Die Verwaltungswerkzeuge', ogPrec: 'letztes Audit', ogRap: 'Hinweis', evalT: 'Schnellbewertung', evMoy: 'Durchschnitt', evPrec: 'letzter Besuch', evPrem: 'erste Bewertung', aucunRap: 'Noch kein Bericht.', conformes: 'Punkte konform', nouveau: 'neu', positif: 'Was gut läuft', vu: 'Vor Ort gesehen',
       causes: 'Die Ursachen', reco: 'Empfehlung', ptsRap: 'Die Arbeitspunkte', photos: 'Die Fotos', ancien: 'Besuch vor den Online-Berichten: fragen Sie Ihren Berater nach den Details.',
       mspT: 'Testkauf', pdf: 'Der Bericht (PDF)', scoring: 'Quartalsbewertung', rang: 'Platz {r} von {m}', prec: 'vorher',
@@ -134,10 +134,12 @@
     const cls = p.priorite === 'P0' ? 'p0' : p.priorite === 'P1' ? 'p1' : '';
     const st = p.statut === 'attente' ? `<span class="fr-st att">${esc(L.st_attente)}</span>` : `<span class="fr-st ${p.statut === 'reprendre' ? 'vio' : (p.statut === 'escalade' || p.retard ? 'ko' : '')}">${esc(L['st_' + p.statut] || p.statut)}</span>`;
     const quand = [p.echeance ? L.pour + ' ' + fD(p.echeance) : '', p.retard ? L.retard.replace('{n}', p.retard) : '', p.source === 'msp' ? (p.detail ? '' : L.msp) : (p.visiteLe ? L.visite + ' ' + fD(p.visiteLe) : '')].filter(Boolean).join(' · ');
-    const peut = ['ouvert', 'reprendre', 'escalade'].includes(p.statut);
+    // Une action du franchiseur (visio) se lit : le magasin n'y envoie pas de photo (18/12/2026).
+    const fr = p.pour === 'franchiseur';
+    const peut = !fr && ['ouvert', 'reprendre', 'escalade'].includes(p.statut);
     const ph = etat.photo[p.id];
     const m = etat.msg[p.id];
-    return `<div class="fr-pt"><div class="h"><span class="fr-p ${cls}">${esc(p.priorite)}</span><b>${esc(p.titre)}</b></div>${st}
+    return `<div class="fr-pt"><div class="h"><span class="fr-p ${cls}">${esc(p.priorite)}</span><b>${esc(p.titre)}</b></div>${fr ? `<span class="fr-mu">${esc([p.numero, L.parFr, p.qui].filter(Boolean).join(' · '))}</span>` : st}
       ${p.detail ? `<div style="font-size:13px">${esc(p.detail)}</div>` : ''}<div class="fr-mu">${esc(quand)}</div>
       ${p.retour ? `<div class="fr-retour"><b>${esc(L.retour)} :</b> ${esc(p.retour)}</div>` : ''}
       ${p.statut === 'attente' && p.photo ? `<img class="ph" src="${esc(src(p.photo.chemin))}" alt="">` : ''}

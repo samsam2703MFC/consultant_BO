@@ -12,6 +12,7 @@ import { continuousDefaults, normContinuous } from './continuous.js';
 // Internationalisation de l'interface (FR / EN / IT), choix par navigateur.
 import { UI_LANGS, UI_LANG_IDS, tr } from './i18n.js';
 import { openCampaignWizard, renderCampaignWizard } from './campaign-wizard.js';
+import { sendToMarketing, arrivalFromUrl } from './story-link.js';
 // Gabarits HTML : formats source (16:9, 9:16, A1…), variables et exemple.
 import { HTML_PRESETS, HTML_TOKENS, HTML_VAR_SOURCES, HTML_BRAND_VARS, HTML_ASSETS, htmlVarNames, wrapHtmlVarPos, applyHtmlVarPositions } from './html-templates.js';
 // Générateur de QR code autonome (pour brancher un écran en scannant).
@@ -404,6 +405,13 @@ class App extends Component {
       this.loadProdMoments(); // périodes de vente + moment courant (Accueil)
       this.refreshFleet();  // écrans (Accueil : « prêt à diffuser »)
       if (this.activeFilm().mode === 'continu') this.loadContPreview(); // aperçu réel de la boucle
+      // Ouverte par le community manager du Marketing (?retour=cm&conv=…, ?cw=libre&orient=story) :
+      // l'assistant vidéo s'ouvre d'office sur l'éditeur du film, une fois.
+      if (!this._arrivalDone) {
+        this._arrivalDone = true;
+        const arr = arrivalFromUrl();
+        if (arr) openCampaignWizard(this, arr);
+      }
     } catch (e) {
       if (e.status === 401) {
         // Dans le cadre du module Marketing, sa session suffit : pas de mot de
@@ -2000,6 +2008,23 @@ class App extends Component {
   // Il remplace l'assistant de diffusion : campagne du Marketing → produits →
   // quand → où → tags → film → diffusion (public/js/campaign-wizard.js).
   openWizard() { openCampaignWizard(this); }
+  // Accueil, « Publier en story » : le film qui passe (enregistré s'il a changé)
+  // part au community manager du Marketing — sa première animation à scènes, ou
+  // aucune (il demandera laquelle). Le réseau entier : pas de magasin.
+  async publishStoryFromHome() {
+    if (this._storyBusy) return;
+    this._storyBusy = true;
+    try {
+      if (this.state.dirty) await this.save();
+      const film = this.activeFilm() || {};
+      const lib = new Map((this.state.library || []).map((m) => [m.id, m]));
+      const first = (film.items || []).map((id) => lib.get(id)).find((m) => m && m.type === 'scenes' && (m.scenes || []).length);
+      const out = await sendToMarketing({ type: 'regie:publier-story', filmId: first ? first.id : null, storeId: null });
+      this.showToast(this.t(out.via === 'cadre' ? 'fe.publishStorySent' : 'fe.publishStoryOpened'));
+    } catch (e) {
+      this.showToast(`${this.t('fe.publishStoryKo')} : ${e.message}`);
+    } finally { this._storyBusy = false; }
+  }
   // État de préparation : ce qui est prêt / ce qu'il reste à faire.
   homeReadiness() {
     const st = this.state;
@@ -6255,6 +6280,7 @@ class App extends Component {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <a class="btn" href=${new URL('film', location.href).toString()} target="_blank">Voir la diffusion ${icon(ICON.external, 14)}</a>
+          <button type="button" class="btn btn--primary" title=${v.t('home.publishStoryTip')} onClick=${() => this.publishStoryFromHome()}>${v.t('fe.publishStory')}</button>
         </div>
       </div>
 

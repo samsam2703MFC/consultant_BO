@@ -69,3 +69,6 @@ table.cai-mini.fac-notes { margin-top: 10px; }
 .fac tr.fac-lie.fac-lie-fin > td:nth-child(2)::after { content: ''; position: absolute; left: 18px; top: 50%; margin-top: -2px; width: 11px; height: 2px; background: var(--muted); }
 .fac tr.fac-lie.fac-lie-fin > td { padding-bottom: 10px; }
 .fac .fac-solde { color: var(--ink); }   /* §4.1 : deux graisses seulement ; le solde se lit à sa place, au bout du liseré */
+
+/* Émises : l'entreprise d'un numéro de TVA tapé dans la recherche (18/12/2026, docs/maquettes/factures-par-tva). */
+.fac-partva { margin: 4px 0 10px; }

@@ -19,6 +19,7 @@ import { html, h } from './vendor/preact-htm.js';
 import { W, H, SCREEN, renderModule, newTag, newPos, tfbPromoLabel } from './renderer.js';
 import { continuousDefaults, normContinuous } from './continuous.js';
 import { filmEditorCard, filmEditorPanel, seedScenes, scenesOf, previewItems } from './film-editor.js';
+import { sendToMarketing } from './story-link.js';
 import { normScenes, scenesDuration } from './scenes.js';
 import { qrSvg } from './vendor/qr.js';
 
@@ -118,20 +119,55 @@ function blank() {
     busy: '', done: null, ready: null, error: '', resumeOf: null,
     // Éditeur du film : scènes et calques, textes NL saisis par calque.
     scenes: [], sceneIdx: 0, layerId: '', orient: 'paysage', nl: {}, playT: 0, playing: false, drawer: null, legacyFilm: false,
+    // Ouvert par le community manager du Marketing (?retour=cm&conv=…) : sa conversation.
+    conv: '', storyBusy: false,
   };
 }
 
-export function openCampaignWizard(app) {
+// opts (arrivée par l'adresse, voir story-link.js arrivalFromUrl) :
+//   { libre: true, orient: 'story', conv } — vidéo libre, ouverte d'office sur
+//   l'éditeur du film ; conv : la conversation du community manager qui attend
+//   l'animation (« Publier en story » lui répond regie:animation-prete).
+export function openCampaignWizard(app, opts = {}) {
   app.setState({ view: 'campaignVideo', cw: blank() });
   app.refreshFleet();
   if (!(app.state.mediaLib || []).length) app.loadMediaLib();
   if (!(app.state.prodMoments || []).length) app.loadProdMoments();
   if (!(app.state.seasons || []).length) app.loadSeasons();
+  if (opts.libre) {
+    pickFree(app);
+    setCw(app, { orient: ['story', 'portrait', 'paysage'].includes(opts.orient) ? opts.orient : 'paysage', conv: opts.conv || '', screen: FILM, scenes: normScenes([{ dur: 6, layers: [] }]), sceneIdx: 0, layerId: '' });
+  }
   api('GET', '/campaign-video/campaigns').then((r) => {
     setCw(app, { mk: { loading: false, ...r } });
-    // Une campagne EN COURS est prise d'office.
-    if (r.ok && r.current && r.current[0]) pickCampaign(app, r.current[0].id);
+    // Une campagne EN COURS est prise d'office (pas en vidéo libre demandée).
+    if (!opts.libre && r.ok && r.current && r.current[0]) pickCampaign(app, r.current[0].id);
   }).catch((e) => setCw(app, { mk: { loading: false, ok: false, error: e.message } }));
+}
+
+// « Publier en story » : le film est enregistré, puis le community manager du
+// Marketing prend la suite (message au cadre, sinon le Marketing s'ouvre).
+async function publishStory(app, M) {
+  setCw(app, { storyBusy: true });
+  try {
+    const built = await saveFilm(app, M);
+    const filmId = built.ids.main;
+    const cw = cwOf(app);
+    const msg = cw.conv
+      ? { type: 'regie:animation-prete', filmId, conv: cw.conv }
+      : (() => {
+        // Le magasin part aussi par son NOM : les numéros de la régie ne sont pas ceux du Marketing, qui le retrouve par là.
+        const sid = cw.previewStore || (M.storesChosen[0] && M.storesChosen[0].id) || null;
+        const st = sid ? M.storesChosen.find((s) => s.id === sid) : null;
+        return { type: 'regie:publier-story', filmId, storeId: sid, storeName: (st && st.name) || null };
+      })();
+    const out = await sendToMarketing(msg);
+    setCw(app, { storyBusy: false });
+    app.showToast(M.T(out.via === 'cadre' ? 'fe.publishStorySent' : 'fe.publishStoryOpened'));
+  } catch (e) {
+    setCw(app, { storyBusy: false });
+    app.showToast(`${M.T('fe.publishStoryKo')} : ${(e.body && e.body.error) || e.message}`);
+  }
 }
 
 const cwOf = (app) => app.state.cw || blank();
@@ -627,7 +663,7 @@ export function renderCampaignWizard(app) {
   else if (scr === FILM) {
     body = cw.legacyFilm && !scenesOf(cw).length
       ? html`${legacyNote(app, M)}${filmCard(app, M)}`
-      : html`${filmEditorCard(app, M, setCw, { back: () => go(scr - 1), backLabel, next: () => go(scr + 1), nextLabel, canNext, blockedTip })}<div id="cw-filmmeta">${filmMetaCard(app, M)}</div>`;
+      : html`${filmEditorCard(app, M, setCw, { back: () => go(scr - 1), backLabel, next: () => go(scr + 1), nextLabel, canNext, blockedTip, publishStory: () => publishStory(app, M) })}<div id="cw-filmmeta">${filmMetaCard(app, M)}</div>`;
   } else body = html`${checksCard(app, M)}${planningCard(app, M)}`;
   const nScreens = M.chosen.length + M.linkStores.length;
   const editorFoot = scr === FILM && !(cw.legacyFilm && !scenesOf(cw).length);

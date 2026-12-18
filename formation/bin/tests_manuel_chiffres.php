@@ -93,7 +93,7 @@ verifie('version 1.1, la note dit ce qui a changé', ($R['ligne']['version'] ?? 
 verifie('le texte suit : « Food cost : 38 % du CA au plus »', ($titres($R)[0] ?? '') === 'Food cost : 38 % du CA au plus', json_encode($titres($R), JSON_UNESCAPED_UNICODE));
 verifie('au journal', str_contains(implode(' ', $R['journal'] ?? []), 'Version 1.1 publiée'), json_encode($R['journal'] ?? null));
 
-echo "Un objectif du Coach Vente vidé\n";
+echo "Un objectif du Spécialiste vente vidé\n";
 $R = $lancer('sansScan');
 verifie('les clients scannés sortent de l’article, le reste y est', !in_array('Clients scannés : 25 % des tickets au moins', $titres($R), true) && count($titres($R)) === 5 && $nul($R, 'erreur'), json_encode($titres($R), JSON_UNESCAPED_UNICODE));
 

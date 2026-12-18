@@ -45,6 +45,7 @@ require __DIR__ . '/../../../consultant/src/visites_conformite.php';
 require __DIR__ . '/../../../consultant/src/visites_cadre.php';
 require __DIR__ . '/../../../consultant/src/franchises.php';
 require __DIR__ . '/../../../consultant/src/suivi.php';
+require __DIR__ . '/../../../consultant/src/plan_fil.php';               // Le fil du Plan d'action du dashboard magasin (18/12/2026)
 require __DIR__ . '/../../../consultant/src/audits.php';          // Pilotage › Audit fournisseurs (12/11/2026)
 require __DIR__ . '/../../../consultant/src/suivi_sources.php';
 require __DIR__ . '/../../../shared/src/smtp.php';
@@ -67,6 +68,7 @@ require __DIR__ . '/../../../consultant/src/verification_correction.php';   // R
 require __DIR__ . '/../../../consultant/src/verification_matieres_prix.php';   // Recettes à corriger › Matières premières (14/11/2026)
 require __DIR__ . '/../../../consultant/src/verification_matiere_edition.php';   // … › la fiche d'une matière, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/verification_references.php';   // … › références et pertes, par lot (26/11/2026)
+require __DIR__ . '/../../../consultant/src/cout_incomplet.php';   // … › Coût incomplet · TF Buddy : le pourquoi, pour le réseau (18/12/2026)
 require __DIR__ . '/../../../consultant/src/produit_parametrage.php';         // Produits › Paramétrage : la fiche d'un produit, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/categories_sections.php';        // Produits › Catégories et sections : la zone de chaque catégorie, écrite dans TF Buddy (29/11/2026)
 require __DIR__ . '/../../../consultant/src/completude_erp.php';            // Complétude ERP : les jauges, pondérées par les ventes, tout par l'API (29/11/2026)
@@ -75,6 +77,8 @@ require __DIR__ . '/../../../consultant/src/acces_usage.php';              // Fr
 require __DIR__ . '/../../../consultant/src/frais_fixes.php';              // Vérification › Frais fixes : structure, correction, hors structure (05/12/2026)
 require __DIR__ . '/../../../consultant/src/masters.php';                  // Franchisés Master : zones, cheptels, redevances, actions fantômes, /masterzone/ (03/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
+require __DIR__ . '/../../../consultant/src/visio_reunion.php';             // La visio : lien par participant, sujets du helpdesk, compte rendu, preuve de fin (18/12/2026)
+require __DIR__ . '/../../../consultant/src/helpdesk_courriels.php';        // La boîte helpdesk@ lue en IMAP : preuves de fin des actions (18/12/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
 require __DIR__ . '/../../../consultant/src/fil_franchise.php';             // Le fil du franchisé : notes, photos, captures, étiquettes, fils (19/11/2026)
 require __DIR__ . '/../../../consultant/src/verification_flux.php';
@@ -434,6 +438,13 @@ try {
         exit;
     }
 
+    // La page d'un participant d'une visio (reunion/, 18/12/2026) : pas de session, son lien personnel est sa clé (consultant/src/visio_reunion.php).
+    if (str_starts_with($path, '/visio/reunion') && ($pub = vioRoutePublique($method, $path)) !== null) {
+        tempsServeur($tCharge, $tInstall);
+        echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     // La page du Master (/masterzone/, 03/12/2026) : pas de session du cockpit, son lien personnel est sa clé (consultant/src/masters.php).
     if (($pub = mstRoutePublique($method, $path)) !== null) {
         tempsServeur($tCharge, $tInstall);
@@ -579,6 +590,8 @@ function route(string $method, string $path): mixed
     if (($c = tclRoute($method, $path)) !== null) { return $c; }
     // Franchisés Master (03/12/2026) : zones, cheptels, redevances, actions fantômes, réglages (consultant/src/masters.php).
     if (($c = mstRoute($method, $path)) !== null) { return $c; }
+    // Recettes à corriger › Coût incomplet · TF Buddy (18/12/2026) : pourquoi le coût matière manque, pour le réseau (consultant/src/cout_incomplet.php).
+    if (($c = cinRoute($method, $path)) !== null) { return $c; }
     // Vérification › Frais fixes (05/12/2026) : la structure de marque, le mois de chaque magasin, corriger, effacer (consultant/src/frais_fixes.php).
     if (($c = ffxRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Mon catalogue : relayé à l'API d'intégration du Marketing (src/catalogues_magasin.php).
@@ -625,6 +638,13 @@ function route(string $method, string $path): mixed
     if (($c = btqRoute($method, $path)) !== null) { return $c; }
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, panel/src/campagnes_tfb.php).
     if (($c = cpgRoute($method, $path)) !== null) { return $c; }
+    // Le fil du Plan d'action (18/12/2026, consultant/src/plan_fil.php) : visites, visios, rapports, actions du magasin.
+    if (($c = pafRoute($method, $path)) !== null) { return $c; }
+    // La visio (18/12/2026, consultant/src/visio_reunion.php) : participants et sujets, compte rendu, PDF, terminer une action.
+    if (($c = vioRoute($method, $path)) !== null) { return $c; }
+    // La boîte helpdesk@ (18/12/2026, consultant/src/helpdesk_courriels.php) : l'horloge et les courriels à proposer en preuve.
+    if ($method === 'GET' && $path === '/helpdesk/courriels/cron') { return ep_helpdesk_courriels_cron(); }
+    if ($method === 'GET' && $path === '/helpdesk/courriels') { return ep_helpdesk_courriels(); }
     // Se former et aide › Assistance (03/12/2026, panel/src/assistance_tfb.php).
     if (($c = astRoute($method, $path)) !== null) { return $c; }
     // Trésorerie › Redevances (03/12/2026, panel/src/redevances_tfb.php).
@@ -647,7 +667,7 @@ function route(string $method, string $path): mixed
     if (($c = smsfRoute($method, $path)) !== null) { return $c; }
     // L'assistant › les modèles de graphiques d'un magasin (17/11/2026, src/franchise/assistant_ia.php, tables aia_).
     if (($c = aiaRoute($method, $path)) !== null) { return $c; }
-    // Les bundles du Coach Vente (17/11/2026) : /assistant/magasin/bundles*, onglet Promotions, src/franchise/bundles.php.
+    // Les bundles du Spécialiste vente (17/11/2026) : /assistant/magasin/bundles*, onglet Promotions, src/franchise/bundles.php.
     if (($c = bndRoute($method, $path)) !== null) { return $c; }
     // Le portail Commercial (19/11/2026) : /commercial/… (commercial/src/commercial.php, tables sm_).
     if (($c = smRoute($method, $path)) !== null) { return $c; }
@@ -964,6 +984,7 @@ function route(string $method, string $path): mixed
             $path === '/helpdesk/relances/cron'       => ep_helpdesk_relances_cron(),   // l'horloge des relances SMS (20/11/2026)
             $path === '/helpdesk/a-traiter'           => ep_helpdesk_a_traiter(),   // la carte « Demandes à traiter » de l'accueil (21/11/2026)
             $path === '/helpdesk/sms/remise'          => ep_helpdesk_sms_remise(),   // le statut de remise d'un SMS d'essai (21/11/2026)
+            $path === '/helpdesk/consultants'         => ep_helpdesk_equipe(),   // à qui confier une tâche du bureau (18/12/2026)
             (bool) preg_match('#^/helpdesk/demandes/(\d+)/consultants$#', $path, $mh) => ep_helpdesk_consultants((int) $mh[1]),
             // Vérification, lot 2 (31/10/2026) : l'audit des flux et les fuites par magasin.
             $path === '/verification/flux'            => ep_verification_flux(),
@@ -1356,11 +1377,13 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/produits/parametrage') { return wr_produits_parametrage(); }
     if ($method === 'POST' && $path === '/produits/categories-sections') { return wr_produits_categories_sections(); }
     if ($method === 'POST' && $path === '/helpdesk/magasin') { return wr_helpdesk_magasin(); }
+    if ($method === 'POST' && $path === '/helpdesk/taches') { return wr_helpdesk_tache(); }   // une tâche du bureau (18/12/2026)
     if ($method === 'PUT' && $path === '/helpdesk/sms') { return wr_helpdesk_sms(); }
     if ($method === 'POST' && $path === '/helpdesk/sms/essai') { return wr_helpdesk_sms_essai(); }
-    if ($method === 'POST' && preg_match('#^/helpdesk/demandes/(\d+)/(repondre|statut|consultant|visite|delai|relances)$#', $path, $m)) {
+    if ($method === 'POST' && preg_match('#^/helpdesk/demandes/(\d+)/(repondre|statut|consultant|visite|delai|relances|origine)$#', $path, $m)) {
         return match ($m[2]) { 'repondre' => wr_helpdesk_repondre((int) $m[1]), 'statut' => wr_helpdesk_statut((int) $m[1]), 'consultant' => wr_helpdesk_consultant((int) $m[1]),
-            'delai' => wr_helpdesk_delai((int) $m[1]), 'relances' => wr_helpdesk_relances((int) $m[1]), default => wr_helpdesk_visite((int) $m[1]) };
+            'delai' => wr_helpdesk_delai((int) $m[1]), 'relances' => wr_helpdesk_relances((int) $m[1]),
+            'origine' => wr_helpdesk_origine((int) $m[1]), default => wr_helpdesk_visite((int) $m[1]) };
     }
     if ($method === 'POST' && preg_match('#^/helpdesk/missions/(\d+)$#', $path, $m)) { return wr_helpdesk_mission((int) $m[1]); }
     if ($method === 'PUT' && $path === '/verification/recettes/liens') { return wr_verification_liens(); }

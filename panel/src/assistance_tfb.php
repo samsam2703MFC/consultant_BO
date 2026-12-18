@@ -432,6 +432,8 @@ function ep_assistance_demandes(int $shop): array
         $s = PanelApi::sondeGet('/shops/' . $shop . '/cases', 25);
         if ((int) ($s['code'] ?? 0) < 200 || (int) ($s['code'] ?? 0) >= 300) { return astErreur(502, 'TF Buddy ne rend pas les demandes du magasin (' . ((int) ($s['code'] ?? 0) === 0 ? 'pas de réponse' : 'HTTP ' . (int) $s['code']) . ').'); }
         $L = array_map('astDemandeDe', array_values(array_filter(astListe($s['corps'] ?? null), static fn ($c) => !isset($c['shop_id']) || $c['shop_id'] === null || (int) $c['shop_id'] === $shop)));
+        // Les tâches du bureau pour un consultant n'y sont jamais (18/12/2026) : TF Buddy les rend sans magasin.
+        if (function_exists('hdkFiltrerMagasin')) { $L = hdkFiltrerMagasin($L); }
         $par = astCompteurs(array_count_values(array_column($L, 'statut')), array_keys(AST_STATUTS));
         $total = count($L);
         $L = array_values(array_filter($L, static fn ($x) => ($st === '' || $x['statut'] === $st) && ($d === '' || $x['domaine'] === $d)
@@ -442,6 +444,7 @@ function ep_assistance_demandes(int $shop): array
     $r = btqMagasin('GET', '/cases' . ($q !== [] ? '?' . http_build_query($q) : ''));
     if (!btqOk($r)) { return btqEchec($r ?? ['code' => 0], 'les demandes', 'les demandes aux consultants'); }
     $L = array_map('astDemandeDe', astListe($r['corps']));
+    if (function_exists('hdkFiltrerMagasin')) { $L = hdkFiltrerMagasin($L); }
     $s = btqMagasin('GET', '/cases/stats');
     $S = btqOk($s) ? (cpgDonnees($s['corps']) ?? []) : [];
     return $base + ['demandes' => astSuivi($L), 'total' => (int) ($S['total'] ?? count($L)), 'parStatut' => astCompteurs($S['by_status'] ?? null, array_keys(AST_STATUTS))];
@@ -452,7 +455,11 @@ function ep_assistance_demande(int $shop): array
 {
     if (($x = btqBonMagasin($shop, 'les demandes aux consultants')) !== null) { return $x; }
     [$c, $e] = astRelireDemande($shop, (int) ($_GET['id'] ?? 0));
-    return $c === null ? $e : ['ok' => true, 'demande' => astSuivi([astDemandeDe($c)])[0]];
+    if ($c === null) { return $e; }
+    $L = [astDemandeDe($c)];
+    if (function_exists('hdkFiltrerMagasin')) { $L = hdkFiltrerMagasin($L); }
+    if ($L === []) { return astErreur(404, 'Cette demande n’existe pas ou n’est pas du magasin.'); }
+    return ['ok' => true, 'demande' => astSuivi($L)[0]];
 }
 
 /** GET /dashboard/assistance/formulaire : les sujets (avec leurs consultants) et les réunions à venir. */
@@ -734,6 +741,8 @@ function astRoute(string $method, string $path): ?array
             '/dashboard/assistance/reseau' => wr_assistance_reseau($b, $shop),
             '/dashboard/assistance/reseau/commentaire' => wr_assistance_commentaire($b, $shop),
             '/dashboard/assistance/piece' => wr_assistance_piece($b, $shop),
+            // La réponse du franchisé à une tâche du bureau (18/12/2026), gardée au cockpit.
+            '/dashboard/assistance/tache/repondre' => function_exists('hdkRepondreTache') ? hdkRepondreTache($shop, (int) ($b['id'] ?? 0), is_string($b['texte'] ?? null) ? $b['texte'] : '') : $inconnue(),
             default => $inconnue(),
         };
     }

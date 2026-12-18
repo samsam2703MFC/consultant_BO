@@ -91,7 +91,8 @@ echo "  clé Anthropic : ", Anthropic::configured() ? 'présente' : 'ABSENTE', "
 echo "  budget (en entier) : ", json_encode($f['budget'] ?? null, JSON_UNESCAPED_UNICODE), "\n";
 echo "\n=== 2. « Que puis-je améliorer ? »\n";
 $t0 = microtime(true);
-$r = amDemander($f, 'Que puis-je améliorer ?', []);
+$agent = agtChoisir('assistant-direction', 'Que puis-je améliorer ?', 4);   // un des douze agents de Troop (18/12/2026)
+$r = amDemander($f, 'Que puis-je améliorer ?', [], AM_TON_DEFAUT, 4, null, $agent);
 printf("  %.1f s\n", microtime(true) - $t0);
 echo json_encode($r, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), "\n";
 
@@ -99,7 +100,7 @@ if (isset($r['reponse'])) {
     echo "\n=== 3. Question de suite (avec le fil)\n";
     $q2 = $r['reponse']['suites'][0] ?? 'Détaille le samedi';
     $t0 = microtime(true);
-    $r2 = amDemander($f, $q2, [['q' => 'Que puis-je améliorer ?', 'r' => $r['reponse']]], 'coach');
+    $r2 = amDemander($f, $q2, [['q' => 'Que puis-je améliorer ?', 'r' => $r['reponse']]], AM_TON_DEFAUT, 4, null, $agent);
     printf("  « %s » · %.1f s\n", $q2, microtime(true) - $t0);
     echo json_encode($r2, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), "\n";
 }

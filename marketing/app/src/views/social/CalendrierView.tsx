@@ -10,6 +10,8 @@ import { alertes, avatar, languesDe, libelleConnexion, pageSocial, remplir } fro
 import { lireCalendriers, lireChiffresPost, relancerPost, supprimerPost } from '../../lib/social/api-calendrier'
 import type { Calendriers, ChiffresPost, CompteMeta, PostCal } from '../../lib/social/api-calendrier'
 import Erreur from '../../components/Erreur'
+import { estPostCm } from '../../lib/social/api-cm-publication'
+import ValidationCm from './ValidationCm'
 
 export interface CalendrierViewProps {
   /** « Nouveau post » (et « Créer un post » sur un jour) : l'écran Créer un post, éventuellement à une date. */
@@ -113,6 +115,9 @@ function Calendrier({ etat, serveur, avis, props }: { etat: EtatSocial; serveur:
   })
   const [fAcc, setFAcc] = useState<string[]>([])
   const [selId, setSelId] = useState<string | null>(null)
+  // Une story du community manager (origine `cm`) s'ouvre dans sa fenêtre de validation et de suivi, pas dans la fiche.
+  const [cmId, setCmId] = useState<string | null>(null)
+  const ouvrir = (p: PostCal) => (estPostCm(p) ? setCmId(p.id) : setSelId(p.id))
   const [dragOver, setDragOver] = useState<string | null>(null)
   const drag = useRef<string | null>(null)
   const [toast, setToast] = useState('')
@@ -259,7 +264,8 @@ function Calendrier({ etat, serveur, avis, props }: { etat: EtatSocial; serveur:
   }
   const channelsShort = (p: PostCal) =>
     p.dark ? 'Pub uniquement' : [p.fb ? 'FB' : '', p.ig ? 'IG' : ''].filter(Boolean).join(' · ') + (p.origin === 'meta' ? ' · Meta' : '')
-  const verrouille = (p: PostCal) => p.status === 'Publié' || !!p.dark || p.origin === 'meta'
+  // Une story du community manager ne se déplace pas à la main : son échéance de validation est son heure prévue.
+  const verrouille = (p: PostCal) => p.status === 'Publié' || !!p.dark || p.origin === 'meta' || estPostCm(p)
 
   const updatePost = (id: string, patch: Partial<PostCal>) =>
     enregistrer({ posts: etat.posts.map((p) => (p.id === id ? { ...p, ...patch } : p)) })
@@ -435,7 +441,8 @@ function Calendrier({ etat, serveur, avis, props }: { etat: EtatSocial; serveur:
       })
   }
   const approve = () => {
-    if (!sp) return
+    // L'ancien « Approuver » ne vaut pas pour une story du community manager : elle passe par sa validation.
+    if (!sp || estPostCm(sp)) return
     updatePost(sp.id, { status: 'Programmé', refus: null })
     journaliser('Validation', `« ${sp.title} » approuvé`)
     dire('Post approuvé et programmé.')
@@ -811,7 +818,7 @@ function Calendrier({ etat, serveur, avis, props }: { etat: EtatSocial; serveur:
                           ) : null}
                         </div>
                         {posts.map((p) => (
-                          <div key={p.id} className={`cal__carte ${classeCarte(p)}`} title={tipOf(p)} onClick={() => setSelId(p.id)} {...glisser(p)}>
+                          <div key={p.id} className={`cal__carte ${classeCarte(p)}`} title={tipOf(p)} onClick={() => ouvrir(p)} {...glisser(p)}>
                             <img src={imgOf(p)} alt="" />
                             <span className="cal__carte-texte">
                               <span className="cal__carte-meta">
@@ -850,7 +857,7 @@ function Calendrier({ etat, serveur, avis, props }: { etat: EtatSocial; serveur:
                     {posts.map((p) => {
                       const st = STATUS[statutDe(p)] ?? STATUS.Brouillon
                       return (
-                        <div key={p.id} className={`cal__carte cal__carte--haute ${classeCarte(p)}`} onClick={() => setSelId(p.id)} {...glisser(p)}>
+                        <div key={p.id} className={`cal__carte cal__carte--haute ${classeCarte(p)}`} onClick={() => ouvrir(p)} {...glisser(p)}>
                           <div className="cal__vignette">
                             <img src={imgOf(p)} alt="" />
                           </div>
@@ -888,7 +895,7 @@ function Calendrier({ etat, serveur, avis, props }: { etat: EtatSocial; serveur:
                     {inPeriod.map((p) => {
                       const st = STATUS[statutDe(p)] ?? STATUS.Brouillon
                       return (
-                        <tr key={p.id} className={selId === p.id ? 'is-sel' : ''} onClick={() => setSelId(p.id)}>
+                        <tr key={p.id} className={selId === p.id ? 'is-sel' : ''} onClick={() => ouvrir(p)}>
                           <td>{dLabel(p.date)}</td>
                           <td>{p.time}</td>
                           <td>
@@ -1089,6 +1096,7 @@ function Calendrier({ etat, serveur, avis, props }: { etat: EtatSocial; serveur:
       ) : null}
 
       {toast ? <div className="cal__toast">{toast}</div> : null}
+      {cmId ? <ValidationCm contentId={cmId} onFerme={() => setCmId(null)} /> : null}
     </div>
   )
 }

@@ -77,6 +77,20 @@ export interface MenuSiege {
   court: string
   detail: string
 }
+/** Les textes du visuel (18/12/2026, maquette docs/maquettes/carte-post-textes-animation) : ceux de Trooper, ou changés. */
+export interface TextesVisuel {
+  accroche?: string
+  titre?: string
+  bandeau?: string
+  pied?: string
+}
+/** Un post animé : le SVG animé par CSS (polices et images incluses), que la carte montre tel quel, et sa durée. */
+export interface AnimationSiege {
+  modele: string
+  svg: string
+  duree: number
+}
+export type PositionTexte = 'haut' | 'gauche' | 'bas'
 export interface PropositionSiege {
   jour: string
   heure: string
@@ -118,6 +132,11 @@ export interface PropositionSiege {
   /** Le post Instagram du siège (17/12/2026, maquette docs/maquettes/siege-instagram-modeles) : le modèle choisi (null :
    * le conseil de Trooper) et le texte retouché de chaque magasin (sinon, celui de Trooper). */
   ig?: { modele?: string | null; textes?: Record<string, string> } | null
+  /** La carte du post (18/12/2026) : les textes du visuel changés, magasin par magasin (l'adresse et les heures sont les
+   * siennes) ; la place du texte (La vitrine) ; le modèle d'animation (null : une photo). */
+  textes?: Record<string, TextesVisuel>
+  position?: PositionTexte
+  anime?: string | null
   [cle: string]: unknown
 }
 export interface ReponseSiege {
@@ -144,6 +163,10 @@ export interface OptionsSiege {
   menus: MenuSiege[]
   promosLues: boolean
   menusLus: boolean
+  /** La carte du post (18/12/2026) : les modèles d'animation, les places du texte, la longueur de chaque texte. */
+  animations?: { id: string; nom: string }[]
+  positions?: PositionTexte[]
+  textesMax?: Partial<Record<keyof TextesVisuel, number>>
 }
 /** Le post d'un magasin : son texte, dans la langue de sa Page et à son prix ; s'il peut le publier, et pourquoi pas. */
 export interface PageSiege extends MagasinProposition {
@@ -188,6 +211,10 @@ export interface ApercuSiege {
   options: OptionsSiege
   /** Demandé avec `instagram` : le post Instagram du magasin regardé ; null sinon. */
   instagram?: InstagramSiege | null
+  /** Les textes de Trooper sur le visuel du magasin regardé (avant ceux de la carte). */
+  textes?: TextesVisuel | null
+  /** Le post animé du magasin regardé ; null : une photo. */
+  anime?: AnimationSiege | null
 }
 export interface ProduitSiege {
   id: string

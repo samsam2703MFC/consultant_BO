@@ -119,7 +119,7 @@ verifie('la récurrence : qui revient chaque mois, qui vient deux fois ou plus',
     && $val($r, 'Récurrence des clients')['detail'] === "232 des 681\u{a0}clients reconnus en 90 jours · 14 viennent 2 fois par mois ou plus", $j($val($r, 'Récurrence des clients')));
 verifie('il informe, il ne demande rien', $r['aFaire'] === []);
 $r = agrMarketing($promos, ['lances' => [], 'couples' => [[], [], []]], null, ['scannes' => 0, 'memoire' => 90, 'profils' => []], '2026-12-05');
-verifie('aucun bundle en caisse : ceux que le Coach propose', $val($r, 'Bundles en caisse')['valeur'] === '0' && $val($r, 'Bundles en caisse')['detail'] === "3\u{a0}bundles à lancer proposés", $j($val($r, 'Bundles en caisse')));
+verifie('aucun bundle en caisse : ceux que le Spécialiste vente propose', $val($r, 'Bundles en caisse')['valeur'] === '0' && $val($r, 'Bundles en caisse')['detail'] === "3\u{a0}bundles à lancer proposés", $j($val($r, 'Bundles en caisse')));
 verifie('une source muette : sa ligne dit « pas lu », les autres restent', $val($r, 'Carte de fidélité')['valeur'] === 'pas lu' && $val($r, 'Promotions en cours')['valeur'] === '3');
 verifie('aucun client reconnu : dit tel quel, sans pourcentage', $val($r, 'Récurrence des clients')['valeur'] === 'aucun client reconnu', $j($val($r, 'Récurrence des clients')));
 

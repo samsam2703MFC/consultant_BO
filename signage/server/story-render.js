@@ -1,0 +1,351 @@
+// Stories Facebook / Instagram (18/12/2026, plan « publication FB et IG par le
+// community manager », tâche 7) : un film à scènes de la régie rejoué en
+// 1080 × 1920 et rendu en MP4 H.264 à 30 images/s.
+//
+// Le dessin est celui des écrans (public/js/scenes.js, drawScene) : un Chromium
+// sans écran (playwright-core) ouvre public/render-story.html servi par la
+// régie elle-même, et pour chaque image i dessine l'instant i / 30 puis rend le
+// canevas en PNG ; ffmpeg en fait le MP4. Rien n'est joué en temps réel : la
+// même scène donne toujours le même film. Un calque vidéo est calé sur
+// l'instant de l'image (currentTime, attente de « seeked »).
+//
+// Rangement : OVHcloud Object Storage (server/s3.js), clés stories/<id>.mp4 et
+// stories/<id>.jpg, lisibles par tous (Meta va chercher le fichier) ; sans
+// stockage configuré, dans <dossier de la base>/stories/, servi par la régie à
+// /stories/<id>.mp4 (développement).
+//
+// Rendu impossible (film sans scènes, média absent, Chromium ou ffmpeg
+// manquant, stockage en panne, plus de 120 s) : le rendu finit en « erreur »
+// avec une phrase claire. Un MP4 n'est rangé qu'une fois ffmpeg sorti sans
+// erreur : jamais de story vide ni de fichier tronqué.
+//
+// Réglages (facultatifs, /etc/signage/signage.env) :
+//   SIG_CHROMIUM_PATH       binaire Chromium (défaut : celui de playwright-core,
+//                           cherché dans PLAYWRIGHT_BROWSERS_PATH)
+//   SIG_FFMPEG_PATH         binaire ffmpeg (défaut : « ffmpeg » du PATH)
+//   SIG_STORY_TIMEOUT_S     durée maximale d'un rendu (défaut 120 s)
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, statSync, unlinkSync, renameSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { getDb, DB_PATH, loadModules, loadPlaylists } from './db.js';
+import { normScenes, scenesDuration } from '../public/js/scenes.js';
+import { s3Config, s3Configured, s3Target, putObject } from './s3.js';
+
+export const STORY_W = 1080;
+export const STORY_H = 1920;
+export const STORY_FPS = 30;
+export const STORIES_DIR = join(dirname(DB_PATH), 'stories');
+export const STORY_ID_RE = /^[a-f0-9]{24}$/;
+const timeoutS = () => Math.max(5, parseInt(process.env.SIG_STORY_TIMEOUT_S, 10) || 120);
+const ffmpegBin = () => process.env.SIG_FFMPEG_PATH || 'ffmpeg';
+const nowIso = () => new Date().toISOString();
+
+// Ce que l'API de la régie fournit (fonctions de server/api.js, sans import
+// circulaire) : le film d'un magasin tel que la visionneuse le sert, et la
+// finition d'un snapshot pour un magasin (prix, langue, traductions).
+const hooks = { storeFilm: null, forStore: null, selfBase: null };
+export function storyHooks(h) { Object.assign(hooks, h); }
+
+export class StoryError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+// ---------------------------------------------------------------------------
+// Films proposables.
+const isSceneFilm = (m) => m && m.type === 'scenes' && Array.isArray(m.scenes) && m.scenes.length > 0;
+const r1 = (n) => Math.round(n * 10) / 10;
+const filmEntry = (m, kind) => ({ id: m.id, name: m.name || '', duration: r1(scenesDuration(m.scenes)), kind });
+
+// Magasin de la régie : son id, sinon son nom (ou le magasin de l'ERP) comme
+// l'assistant vidéo rattache les boutiques du Marketing.
+export function resolveStore({ storeId, storeName, erpShopId }, matcher) {
+  const db = getDb();
+  const id = String(storeId || '').trim();
+  if (id) {
+    const row = db.prepare("SELECT id, name FROM mar_sig_stores WHERE id = ? AND id != 'st-new'").get(id);
+    if (row) return row;
+  }
+  if ((storeName || erpShopId) && matcher) {
+    const hit = matcher().of({ shop_name: storeName || '', erp_shop_id: erpShopId != null && erpShopId !== '' ? erpShopId : null });
+    if (hit) return db.prepare('SELECT id, name FROM mar_sig_stores WHERE id = ?').get(hit.storeId) || null;
+  }
+  return null;
+}
+
+// Modules d'un snapshot qui passent (playlist), éléments « scènes » seulement.
+function playingSceneIds(snap) {
+  if (!snap || !Array.isArray(snap.modules)) return [];
+  const ids = Array.isArray(snap.playlist) && snap.playlist.length ? new Set(snap.playlist) : null;
+  return snap.modules.filter((m) => isSceneFilm(m) && (!ids || ids.has(m.id))).map((m) => m.id);
+}
+
+export function listStoryFilms({ storeId, source }) {
+  const lib = loadModules();
+  const byId = new Map(lib.map((m) => [m.id, m]));
+  if (source === 'video_ecran') {
+    const db = getDb();
+    const ids = [];
+    const out = hooks.storeFilm ? hooks.storeFilm(storeId) : null;
+    if (out && out.status === 200) ids.push(...playingSceneIds(out.json));
+    // Chaque écran du magasin : la version qui lui est assignée.
+    const vers = db.prepare('SELECT DISTINCT assigned_ver AS v FROM mar_sig_players WHERE store_id = ? AND assigned_ver IS NOT NULL').all(storeId);
+    for (const { v } of vers) {
+      const row = db.prepare("SELECT payload FROM mar_sig_snapshots WHERE kind = 'playlist' AND version = ?").get(v);
+      if (row) { try { ids.push(...playingSceneIds(JSON.parse(row.payload))); } catch { /* snapshot illisible */ } }
+    }
+    return [...new Set(ids)].map((id) => byId.get(id)).filter(isSceneFilm).map((m) => filmEntry(m, 'video_ecran'));
+  }
+  // Mes animations : tous les films à scènes, le plus récent d'abord (date
+  // d'enregistrement du film de l'assistant qui le porte, puis ordre de la
+  // bibliothèque, où un élément nouveau arrive en dernier).
+  const saved = new Map();
+  for (const p of loadPlaylists()) {
+    const at = (p.wizard && p.wizard.savedAt) || '';
+    for (const id of [...(p.wizard && Array.isArray(p.wizard.moduleIds) ? p.wizard.moduleIds : []), ...(p.items || [])]) {
+      if (at > (saved.get(id) || '')) saved.set(id, at);
+    }
+  }
+  return lib.map((m, i) => ({ m, i })).filter(({ m }) => isSceneFilm(m))
+    .sort((a, b) => (saved.get(b.m.id) || '').localeCompare(saved.get(a.m.id) || '') || b.i - a.i)
+    .map(({ m }) => filmEntry(m, 'animation'));
+}
+
+// ---------------------------------------------------------------------------
+// Rendus : table mar_sig_story_render, file en mémoire (un rendu à la fois).
+const queue = [];
+let running = null;
+const setRow = (id, patch) => {
+  const keys = Object.keys(patch);
+  getDb().prepare(`UPDATE mar_sig_story_render SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+    .run(...keys.map((k) => patch[k]), nowIso(), id);
+};
+
+// Au démarrage : un rendu en cours quand le service s'est arrêté ne reprendra pas.
+export function recoverStoryRenders() {
+  try {
+    getDb().prepare("UPDATE mar_sig_story_render SET status = 'erreur', error = ?, updated_at = ? WHERE status IN ('attente', 'rendu')")
+      .run('rendu interrompu par un redémarrage de la régie : relancez-le', nowIso());
+  } catch { /* table absente : rien à reprendre */ }
+}
+
+// Le film tel que le magasin le montre : scènes (traductions validées, langue
+// du magasin) et lignes de prix du magasin, comme à la diffusion.
+function storyJob(filmId, store) {
+  const mod = loadModules().find((m) => m.id === filmId);
+  if (!mod) throw new StoryError(404, `film inconnu : ${filmId}`);
+  if (!isSceneFilm(mod)) throw new StoryError(422, 'ce film n’a pas de scènes (ancien film à modules) : il ne peut pas devenir une story');
+  const priced = mod.scenes.some((sc) => (sc.layers || []).some((l) => l.kind === 'price' && l.productId));
+  if (priced && !store) throw new StoryError(422, 'magasin requis : ce film montre un prix, celui du magasin');
+  const snap = { modules: [JSON.parse(JSON.stringify(mod))], playlist: [mod.id] };
+  if (store && hooks.forStore) hooks.forStore(snap, store.id);
+  const m = snap.modules[0];
+  const scenes = normScenes(m.scenes);
+  return { filmId, storeId: store ? store.id : '', name: m.name || '', scenes, items: m.items || [], duration: scenesDuration(scenes) };
+}
+
+export function startStoryRender({ filmId, store }) {
+  const job = storyJob(String(filmId || ''), store);
+  const id = randomBytes(12).toString('hex');
+  const at = nowIso();
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, job.filmId, job.storeId, 'attente', at, at);
+  queue.push({ id, job });
+  pump();
+  return { id };
+}
+
+// Posts animés du Social (18/12/2026, src/anime.php du Marketing) : un SVG animé
+// par CSS (polices et images incluses), rejoué image par image et rendu en MP4
+// comme une story. Même file, même table (film_id « svg »), mêmes fichiers.
+export const SVG_MAX = 20 * 1024 * 1024;
+export function startSvgRender({ svg, duree, largeur, hauteur }) {
+  const src = String(svg || '').replace(/^\uFEFF/, '').replace(/^\s*<\?xml[^>]*\?>\s*/, '');
+  if (!/^<svg[\s>]/.test(src)) throw new StoryError(422, 'svg attendu : un dessin qui commence par <svg');
+  if (Buffer.byteLength(src) > SVG_MAX) throw new StoryError(413, 'dessin trop lourd (20 Mo au plus)');
+  const d = Number(duree);
+  if (!(d >= 1 && d <= 40)) throw new StoryError(422, 'duree attendue : de 1 à 40 secondes');
+  const w = Math.round(Number(largeur) || 1080);
+  const h = Math.round(Number(hauteur) || 1350);
+  if (w < 200 || w > 1920 || h < 200 || h > 1920 || w % 2 || h % 2) throw new StoryError(422, 'largeur et hauteur attendues : paires, de 200 à 1920');
+  const id = randomBytes(12).toString('hex');
+  const at = nowIso();
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 'svg', '', 'attente', at, at);
+  queue.push({ id, job: { kind: 'svg', svg: src, duration: d, w, h, posterAt: d * 0.6 } });
+  pump();
+  return { id };
+}
+
+export function storyRender(id) {
+  const r = getDb().prepare('SELECT * FROM mar_sig_story_render WHERE id = ?').get(String(id));
+  if (!r) return null;
+  return {
+    id: r.id, filmId: r.film_id, storeId: r.store_id, status: r.status,
+    ...(r.url ? { url: r.url } : {}), ...(r.apercu ? { apercu: r.apercu } : {}), ...(r.error ? { error: r.error } : {}),
+    createdAt: r.created_at, updatedAt: r.updated_at,
+  };
+}
+
+function pump() {
+  if (running || !queue.length) return;
+  const next = queue.shift();
+  running = next.id;
+  renderOne(next).finally(() => { running = null; pump(); });
+}
+
+// ---------------------------------------------------------------------------
+// Un rendu.
+async function renderOne({ id, job }) {
+  setRow(id, { status: 'rendu' });
+  const state = { browser: null, ffmpeg: null, aborted: false, files: [] };
+  let timer = null;
+  try {
+    const limit = timeoutS();
+    const out = await Promise.race([
+      job.kind === 'svg' ? renderSvg(id, job, state) : renderFilm(id, job, state),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new StoryError(500, `le rendu a dépassé ${limit} s : rien n’est rangé`)), limit * 1000); }),
+    ]);
+    setRow(id, { status: 'pret', url: out.url, apercu: out.apercu, error: '' });
+  } catch (e) {
+    state.aborted = true;
+    setRow(id, { status: 'erreur', error: String((e && e.message) || e).slice(0, 500) });
+    for (const f of state.files) { try { unlinkSync(f); } catch { /* déjà parti */ } }
+  } finally {
+    clearTimeout(timer);
+    if (state.ffmpeg && state.ffmpeg.exitCode == null) { try { state.ffmpeg.kill('SIGKILL'); } catch { /* fini */ } }
+    if (state.browser) await state.browser.close().catch(() => {});
+  }
+}
+
+// ffmpeg présent ? (ENOENT → phrase claire)
+function checkFfmpeg() {
+  return new Promise((resolve, reject) => {
+    let p;
+    try { p = spawn(ffmpegBin(), ['-hide_banner', '-version'], { stdio: 'ignore' }); } catch { reject(new StoryError(500, 'ffmpeg absent du serveur')); return; }
+    p.on('error', () => reject(new StoryError(500, 'ffmpeg absent du serveur')));
+    p.on('exit', (code) => (code === 0 ? resolve() : reject(new StoryError(500, `ffmpeg inutilisable sur le serveur (code ${code})`))));
+  });
+}
+
+async function launchChromium() {
+  let chromium;
+  try { ({ chromium } = await import('playwright-core')); } catch { throw new StoryError(500, 'Chromium absent du serveur (paquet playwright-core non installé)'); }
+  const executablePath = process.env.SIG_CHROMIUM_PATH || undefined;
+  if (executablePath && !existsSync(executablePath)) throw new StoryError(500, `Chromium absent du serveur (SIG_CHROMIUM_PATH : ${executablePath} introuvable)`);
+  try {
+    return await chromium.launch({ executablePath, headless: true, args: ['--disable-dev-shm-usage', '--force-color-profile=srgb'] });
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (/Executable doesn't exist|ENOENT|no such file/i.test(msg)) throw new StoryError(500, 'Chromium absent du serveur (npx playwright-core install chromium, ou SIG_CHROMIUM_PATH)');
+    throw new StoryError(500, `Chromium ne démarre pas : ${msg.split('\n')[0].slice(0, 200)}`);
+  }
+}
+
+function runFfmpeg(args, state, stdinFrames = false) {
+  const p = spawn(ffmpegBin(), args, { stdio: [stdinFrames ? 'pipe' : 'ignore', 'ignore', 'pipe'] });
+  state.ffmpeg = p;
+  let err = '';
+  p.stderr.on('data', (d) => { err = (err + d.toString()).slice(-2000); });
+  const done = new Promise((resolve, reject) => {
+    p.on('error', (e) => reject(new StoryError(500, e.code === 'ENOENT' ? 'ffmpeg absent du serveur' : `ffmpeg : ${e.message}`)));
+    p.on('exit', (code, sig) => (code === 0 ? resolve() : reject(new StoryError(500, `ffmpeg s’est arrêté (${sig || `code ${code}`}) : ${err.trim().split('\n').pop() || 'sans message'}`))));
+  });
+  if (stdinFrames) p.stdin.on('error', () => { /* ffmpeg tombé : dit par « exit » */ });
+  return { p, done };
+}
+
+const writeFrame = (p, buf) => new Promise((resolve, reject) => {
+  if (!p.stdin.writable) { reject(new StoryError(500, 'ffmpeg a fermé son entrée avant la fin du film')); return; }
+  if (p.stdin.write(buf)) resolve();
+  else p.stdin.once('drain', resolve);
+});
+
+async function renderFilm(id, job, state) {
+  if (!job.scenes.length || !(job.duration > 0)) throw new StoryError(422, 'ce film n’a pas de scènes : il ne peut pas devenir une story');
+  await checkFfmpeg();
+  state.browser = await launchChromium();
+  const page = await state.browser.newPage({ viewport: { width: STORY_W, height: STORY_H }, deviceScaleFactor: 1 });
+  const base = hooks.selfBase ? hooks.selfBase() : 'http://127.0.0.1:8080';
+  const res = await page.goto(`${base}/render-story.html?job=${id}`, { waitUntil: 'load', timeout: 30000 }).catch((e) => { throw new StoryError(500, `page de rendu injoignable : ${String(e.message || e).split('\n')[0]}`); });
+  if (!res || !res.ok()) throw new StoryError(500, `page de rendu injoignable (HTTP ${res ? res.status() : '?'})`);
+  const setup = await page.evaluate((j) => window.__setup(j), { scenes: job.scenes, items: job.items, w: STORY_W, h: STORY_H });
+  if (setup.missing && setup.missing.length) throw new StoryError(422, `média absent : ${setup.missing.join(', ')}`);
+
+  return encodeFrames(id, job, state, async (t) => Buffer.from(await page.evaluate((x) => window.__draw(x), t), 'base64'),
+    () => page.close().catch(() => {}));
+}
+
+// Les images 0 … durée × 30 (frame(t) rend un PNG) → MP4 H.264, puis l'image d'aperçu ; rangés dans STORIES_DIR (ou S3).
+async function encodeFrames(id, job, state, frame, closePage) {
+  mkdirSync(STORIES_DIR, { recursive: true });
+  const mp4 = join(STORIES_DIR, `${id}.mp4`);
+  const jpg = join(STORIES_DIR, `${id}.jpg`);
+  const tmp = join(STORIES_DIR, `${id}.part.mp4`);
+  state.files.push(tmp, mp4, jpg);
+  const frames = Math.round(job.duration * STORY_FPS);
+  // Débit plafonné à 4 Mbit/s : 60 s (le maximum d'une story) font 30 Mo au plus, sous les 40 Mo qu'accepte la
+  // médiathèque de TF Buddy, où le Social verse la story (18/12/2026).
+  const enc = runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(STORY_FPS), '-i', '-',
+    '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp], state, true);
+  for (let i = 0; i < frames; i++) {
+    if (state.aborted) throw new StoryError(500, 'rendu interrompu');
+    await writeFrame(enc.p, await frame(i / STORY_FPS));
+  }
+  enc.p.stdin.end();
+  await enc.done;
+  await closePage();
+  if (!existsSync(tmp) || statSync(tmp).size === 0) throw new StoryError(500, 'ffmpeg n’a rien écrit');
+  renameSync(tmp, mp4);
+  // L'image de la story : celle de la 2e seconde (le milieu pour un film plus court).
+  const at = job.posterAt ?? Math.min(2, job.duration / 2);
+  await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-ss', at.toFixed(3), '-i', mp4, '-frames:v', '1', '-q:v', '3', jpg], state).done;
+
+  if (s3Configured()) {
+    const c = s3Config();
+    const put = async (file, key, type) => {
+      await putObject(c, key, readFileSync(file), { contentType: type, acl: 'public-read' }).catch((e) => { throw new StoryError(502, String(e.message || e)); });
+      const t = s3Target(c, key);
+      return `${t.protocol}//${t.host}${t.path}`;
+    };
+    const url = await put(mp4, `stories/${id}.mp4`, 'video/mp4');
+    const apercu = await put(jpg, `stories/${id}.jpg`, 'image/jpeg');
+    for (const f of [mp4, jpg]) { try { unlinkSync(f); } catch { /* rien */ } }
+    return { url, apercu };
+  }
+  const bp = hooks.basePath ? hooks.basePath() : '';
+  return { url: `${bp}/stories/${id}.mp4`, apercu: `${bp}/stories/${id}.jpg` };
+}
+
+// Le SVG animé : posé tel quel dans une page vierge, ses animations arrêtées puis
+// calées sur l'instant de chaque image (currentTime) ; capture PNG → ffmpeg.
+async function renderSvg(id, job, state) {
+  await checkFfmpeg();
+  state.browser = await launchChromium();
+  const page = await state.browser.newPage({ viewport: { width: job.w, height: job.h }, deviceScaleFactor: 1 });
+  const css = `html,body{margin:0;padding:0;background:#fff;overflow:hidden}body>svg{display:block;width:${job.w}px;height:${job.h}px}`;
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${job.svg}</body></html>`, { waitUntil: 'load', timeout: 30000 })
+    .catch((e) => { throw new StoryError(422, `dessin illisible : ${String(e.message || e).split('\n')[0].slice(0, 200)}`); });
+  const ok = await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (const a of document.getAnimations()) a.pause();
+    return !!document.querySelector('body > svg');
+  });
+  if (!ok) throw new StoryError(422, 'dessin illisible : aucun <svg> dans la page');
+  return encodeFrames(id, job, state, async (t) => {
+    await page.evaluate((ms) => new Promise((resolve) => {
+      for (const a of document.getAnimations()) a.currentTime = ms;
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }), t * 1000);
+    return page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: job.w, height: job.h } });
+  }, () => page.close().catch(() => {}));
+}
+
+// /stories/<id>.mp4 ou .jpg servis par la régie (sans stockage S3) : chemin du
+// fichier, ou null.
+export function storyFile(pathname) {
+  const m = /^\/stories\/([a-f0-9]{24})\.(mp4|jpg)$/.exec(pathname);
+  if (!m) return null;
+  const f = join(STORIES_DIR, `${m[1]}.${m[2]}`);
+  return existsSync(f) ? f : null;
+}

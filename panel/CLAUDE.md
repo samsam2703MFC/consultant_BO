@@ -3,7 +3,7 @@
 Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, migrations), puis `src/LISEZMOI.md`.
 
 - **Périmètre** : ce que voit et fait un magasin au quotidien — le dashboard magasin (`/dashboard`), l'assistant IA et
-  le Coach Vente, la boîte mail et les automatisations, la trésorerie et les frais, la revue du soir, la note du jour,
+  ses agents (les douze de Troop), la boîte mail et les automatisations, la trésorerie et les frais, la revue du soir, la note du jour,
   la tablette des vendeuses (`/tablette`, identité des tablettes installées : ne pas renommer), la production du
   magasin (`/production`), le résultat au téléphone, l'app employés (`/employee`), les primes et les grands prix. Le
   pointage (l'app, `/borne`, la caisse) est retiré le 19/11/2026 ; ses tables `panel_mot_pointage` et `_borne` restent.
@@ -204,6 +204,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   maquette `docs/maquettes/factures-notes-liees`, A validée le 09/12/2026) : dans Émises (et les factures d'un client), une facture qui a des notes garde son montant
   d'origine ; dessous, une ligne par note (n°, date, ce qu'elle retire, Peppol, PDF) puis « Solde » (le montant dû, l'état du paiement), reliées par un
   liseré gris (`.fac-lie`, `ligneFacture`) ; la recherche trouve une facture par le n° de sa note. Rien au serveur : la liste portait déjà `corrections`.
+  **Les factures d'une entreprise par son numéro de TVA** (18/12/2026, Sam : « get factures from id company », puis « Oui code-le » ;
+  maquette `docs/maquettes/factures-par-tva`) : la recherche d'Émises reconnaît un numéro de TVA (`tvaForme` / `facTvaForme`, la même
+  règle : « BE » + 10 chiffres commençant par 0 ou 1, ou un autre pays de l'Union ; pas l'ancien numéro à 9 chiffres) ; elle montre alors
+  les factures de la période de ce client et, au-dessus, l'entreprise du magasin qui le porte (`GET /dashboard/factures/par-tva`, la liste
+  des entreprises de `pclListe`, liste blanche `{id, nom, tva, ville}`, pas de VIES) avec « Toutes ses factures › », la vue client toutes
+  années. Une lecture, aucune écriture.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits` ; au téléphone, Tarifs et En caisse en lecture depuis le 04/12/2026)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
@@ -595,6 +601,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   1276 px, et à la largeur de l'écran quand il est ouvert ; sous la vidéo en dessous de 1000 px). Il sait quelle vidéo est
   ouverte (vue `lecteur`) ; ses liens `#/videos/v/<id>` rouvrent le lecteur, les autres vont au catalogue des manuels.
   Connexion par les identifiants de l'ERP dans sa bulle. Détail : `trooper/CLAUDE.md` › Le Formateur.
+- **Plan d'action : le fil** (18/12/2026, `public/dashboard/plan-fil.js` + `.css`, serveur `consultant/src/plan_fil.php`) :
+  la page Plan d'action est un fil (visites, visios et leurs rapports, actions, tâches du bureau, client mystère) avec « À
+  faire », « En cours », « Fait ce mois-ci » ; voir `consultant/CLAUDE.md`. La vue campagne garde `CockpitVisites`.
 - **Pas de phrase de résumé au-dessus d'un tableau** (18/12/2026, Sam : « retirer dans l'ensemble du dashboard » les phrases
   du type « Décembre 2026 : 4 magasins comparés par TF Buddy… », puis « Oui code-le » ; `docs/maquettes/sans-phrases-resume`) :
   les écrans repris de TF Buddy (Rapports, Caisse, Factures, Produits, Production, Achats, Préparation) ne redisent plus
@@ -634,7 +643,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     se cherche dans TF Buddy ; une tournée a jusqu'à six créneaux par jour ; ses arrêts se réordonnent, se retirent,
     s'ajoutent, prennent l'ordre optimisé (`POST /dashboard/livraison/arrets`) ; la fiche de production d'un bureau ; la
     raison d'une fermeture est obligatoire ; licence et redevances en texte en haut (`/dashboard/barre/alertes`) ; le
-    résumé du jour sous le P&L de l'Opérationnel (`/dashboard/caisse/resume-jour`).
+    résumé du jour sous le P&L de l'Opérationnel (`/dashboard/caisse/resume-jour` : services et vendeurs ; plus le coût
+    matière incomplet ni son « pourquoi » depuis le 18/12/2026, variante A : réglages du réseau, traités au cockpit,
+    Complétude ERP › Coût incomplet · TF Buddy, voir `consultant/CLAUDE.md`).
   - **Produits et Production** : le détail En caisse se lit dans `products[0]` ; mouvements (`movement_type`, `direction`,
     filtres, CSV) ; stock à 4 décimales ; tarifs datés, B2B, IT/PL, plusieurs catégories, allergènes, fiche technique ; une
     case vide du modèle prend la proposition de TF Buddy. Le registre de production de TF Buddy, sans doublon : une perte
@@ -853,7 +864,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   sans humeur. Les moteurs d'avant répondent sous le nom de l'agent : le manuel pour le **Formateur**, les prix, les
   bundles et les objectifs 2026 pour le **Spécialiste vente** (son métier se règle encore au cockpit, Assistant IA › Agents des magasins),
   la fiche du magasin pour les autres. « Ton de l'assistant » est retiré des Paramètres. La clé gardée avec une question
-  (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). Route
+  (`panel_aia_question.coach`, 20 caractères) est l'identifiant de l'agent, coupé (`agtCleGardee`). **Les anciens
+  assistants effacés** (18/12/2026, Sam : « n'utiliser que les agents AI connus », « Coder avec les recos » ; maquette
+  `docs/maquettes/anciens-agents`) : `AM_COACHS` ne garde que le métier du Spécialiste vente (`vente`), `amPersona` et les
+  portraits `avatars/pierre.svg`, `coach.svg`, `vente.png` sont retirés ; une question sans agent n'est plus posée au modèle ;
+  les dix autres postes ont le moteur `commun` (`AM_TON_DEFAUT`) ; les questions gardées sous `pierre`, `coach`, `vente`
+  se lisent « Avant les agents (jusqu'au 04/12/2026) », une ligne grise en dernier (`amNomGarde`, `amParAgent`) ; les
+  vidéos « Les deux coachs », « Le Coach Vente » et « Comparer un prix à la concurrence » sont retirées. Route
   `GET /assistant/magasin/equipe?shop=`. Banc : `docs/maquettes/assistant-agents/banc/banc.php` (un Troop local qui mesure
   sur la production en lecture seule) ; captures `code-*.png`. **L'agent parle à UN magasin** (04/12/2026, Sam) : il ne dit
   jamais « chaque magasin » ni « par magasin » — Troop relit tout texte avant de le rendre (`trooper/CLAUDE.md`, « L'équipe

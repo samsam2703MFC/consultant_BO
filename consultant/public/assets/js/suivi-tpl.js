@@ -3,6 +3,7 @@
  * x = { A, C, I, esc } ; les valeurs viennent de suivi-vals.js (`c.sv`). */
 
 import { tplChecklist, tplAssistant } from './suivi-assistant-tpl.js';
+import { tplVisioPrep } from './suivi-visio-tpl.js';
 
 const kpi = (esc, k) => `<div class="gc-kpi"><div class="k">${esc(k[0])}</div><div class="v ${k[3] || ''}">${esc(k[1])}</div><div class="s">${esc(k[2] || '')}</div></div>`;
 const sel = (x, esc, fn, opts, style) => `<select ${x.C(fn)} class="mko-sel" style="${style || ''}">${opts.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`;
@@ -131,8 +132,9 @@ function tplTypes(T, x){
   const pied = Fo ? Fo.pied : T.lecture;
   const detail = `<div class="sva-ty-d"><h3 class="sva-as-h${E.actif ? '' : ' mu'}"><span>${esc(E.nom)}${E.actif ? '' : ' <small>inactif</small>'}</span>${E.assistant ? `<button ${x.A(E.assistant)} class="mko-pied-btn">Assistant du type</button>` : ''}</h3>${reglages}${groupes}
     ${T.erreur ? `<div class="ko sva-ty-err">${esc(T.erreur)}</div>` : ''}${Fo && Fo.erreur ? refusHtml(Fo.erreur, x) : ''}
-    <div class="sva-ty-btns"><button ${x.A(T.enregistrer)} class="cx-btn prim" ${T.busy ? 'disabled' : ''}>${T.busy ? 'Enregistrement…' : 'Enregistrer le type'}</button><button ${x.A(T.desactiver)} class="mko-pied-btn">${E.actif ? 'Désactiver' : 'Réactiver'}</button></div>
-    ${pied ? `<p class="sva-ty-pied">${esc(pied)}</p>` : ''}</div>`;
+    <div class="sva-ty-btns"><button ${x.A(T.enregistrer)} class="cx-btn prim" ${T.busy || T.enregistrerOff ? 'disabled' : ''}>${T.busy ? 'Enregistrement…' : 'Enregistrer le type'}</button><button ${x.A(T.desactiver)} class="mko-pied-btn">${E.actif ? 'Désactiver' : 'Réactiver'}</button></div>
+    ${Fo && Fo.retires ? `<p class="sva-ty-pied sva-ty-ret"><b>${esc(Fo.retires.n)}</b>${Fo.retires.quoi ? ' (' + esc(Fo.retires.quoi) + ')' : ''} : ${esc(Fo.retires.txt)} <button ${x.A(Fo.retires.remettre)} class="sva-ty-rem">Tout remettre</button></p>` : ''}
+    ${pied && !(Fo && Fo.vide) ? `<p class="sva-ty-pied">${esc(pied)}</p>` : ''}</div>`;
   return `<div class="sva-ty">${liste}${detail}</div>`;
 }
 
@@ -147,7 +149,8 @@ function reglagesHtml(E, profils, setProfil, x, nomId){
     <div class="f"><label>Durée (min)</label><input type="number" min="15" max="480" step="5" class="mko-inp" value="${esc(E.duree)}" ${x.C(E.setDuree)}><small class="sva-ty-aide">${esc(E.dureeAide)}</small></div>
     <div class="f"><label>Le franchisé</label>${seg([{ nom: 'Annoncée', on: E.annoncee, fn: E.annoncer }, { nom: 'Inopinée', on: !E.annoncee, fn: E.inopiner, off: E.inopineeOff }])}</div>
     <div class="f"><label>Rapport automatique</label>${seg([{ nom: 'Oui', on: E.rapportAuto, fn: E.auto }, { nom: 'Non', on: !E.rapportAuto, fn: E.manuel }])}</div>
-    <div class="f"><label>Profil</label>${sel(x, esc, setProfil, profils, 'height:34px')}</div></div>`;
+    <div class="f"><label>Profil</label>${sel(x, esc, setProfil, profils, 'height:34px')}</div>
+    ${E.helpdeskOui ? `<div class="f"><label>Formulaire du helpdesk</label>${seg([{ nom: 'Oui', on: E.formulaireHelpdesk, fn: E.helpdeskOui, off: E.helpdeskOff }, { nom: 'Non', on: !E.formulaireHelpdesk, fn: E.helpdeskNon, off: E.helpdeskOff }])}<small class="sva-ty-aide">${esc(E.helpdeskOff ? 'visio seulement' : 'sur la page du lien de la visio')}</small></div>` : ''}</div>`;
 }
 
 // Le sélecteur segmenté du design system (§7.6) : [{nom, on, fn, off}] ; `off` grise le choix et dit pourquoi.
@@ -172,7 +175,7 @@ const refusHtml = (R, x) => `<div class="ko sva-ty-err">${x.esc(R.txt)}</div>${R
  * type ouvert et à l'étape 3 de l'assistant (x.sv). Pas de badge. */
 function barreHtml(B, x){
   const b = (k, nom, fn) => `<button ${x.A(fn)} class="btn sva-cb-b${B.on === k ? ' is-on' : ''}" aria-pressed="${B.on === k ? 'true' : 'false'}">${nom}</button>`;
-  return `<div class="sva-cbar"><h4>${x.esc(B.titre)}<small>${x.esc(B.sous)}</small></h4>${b('tache', '+ Tâche', B.tache)}${b('checklist', '+ Checklist TF Buddy', B.checklist)}${b('module', '+ Module', B.module)}</div>`;
+  return `<div class="sva-cbar"><h4>${x.esc(B.titre)}<small>${x.esc(B.sous)}</small></h4>${B.toutRetirer ? `<button ${x.A(B.toutRetirer)} class="sva-cb-ret">Tout retirer</button>` : ''}${b('tache', '+ Tâche', B.tache)}${b('checklist', '+ Checklist TF Buddy', B.checklist)}${b('module', '+ Module', B.module)}</div>`;
 }
 function panneauHtml(P, x){
   if (!P) { return ''; }
@@ -189,10 +192,10 @@ function panneauHtml(P, x){
  * photo, photoMu, reponse, reponseMu, score, scoreMu, ouvert, off, ouvrir, monter, descendre, glisser, deposer, ed, garde, basculer} ;
  * o.cases : une case par ligne (l'assistant). */
 function listeHtml(G, L, x, o){
-  const { esc } = x, cases = !!(o && o.cases), n = cases ? 6 : 5;
+  const { esc } = x, cases = !!(o && o.cases), ret = L.some(l => l.retirer) || G.some(g => g.retirer), n = (cases ? 6 : 5) + (ret ? 1 : 0);
   const rangs = [];
   G.forEach(g => {
-    rangs.push(`<tr class="mod sva-cm${g.plie ? ' plie' : ''}" ${x.DP(g.deposer)}><td colspan="${n}"><button ${x.A(g.basculer)} class="sva-cm-t" aria-expanded="${g.plie ? 'false' : 'true'}" title="${g.plie ? 'Déplier' : 'Replier'}"><i>${g.plie ? '›' : '⌄'}</i>${esc(g.nom)} · ${esc(g.n)}${g.src ? `<span class="sva-cm-src">${esc(g.src)}</span>` : ''}</button>${g.plie ? '' : `<button ${x.A(g.ici)} class="sva-cm-ici" title="Ajouter une tâche dans « ${esc(g.nom)} »">+ ici</button>`}</td></tr>`);
+    rangs.push(`<tr class="mod sva-cm${g.plie ? ' plie' : ''}" ${x.DP(g.deposer)}><td colspan="${n}"><button ${x.A(g.basculer)} class="sva-cm-t" aria-expanded="${g.plie ? 'false' : 'true'}" title="${g.plie ? 'Déplier' : 'Replier'}"><i>${g.plie ? '›' : '⌄'}</i>${esc(g.nom)} · ${esc(g.n)}${g.src ? `<span class="sva-cm-src">${esc(g.src)}</span>` : ''}</button>${g.plie ? '' : `<button ${x.A(g.ici)} class="sva-cm-ici" title="Ajouter une tâche dans « ${esc(g.nom)} »">+ ici</button>${g.retirer ? `<button ${x.A(g.retirer)} class="sva-cm-ret" title="Retirer « ${esc(g.nom)} » et ses contrôles du type">Retirer le module</button>` : ''}`}</td></tr>`);
     if (g.plie) { return; }
     if (g.vide) { rangs.push(`<tr ${x.DP(g.deposer)}><td colspan="${n}" class="mu">Glissez un contrôle ici.</td></tr>`); }
     L.filter(l => l.module === g.module).forEach(l => {
@@ -200,14 +203,15 @@ function listeHtml(G, L, x, o){
         ${cases ? `<td class="sva-cl-case"><input type="checkbox" aria-label="Garder « ${esc(l.libelle)} »"${l.garde ? ' checked' : ''} ${x.A(l.basculer)}></td>` : ''}
         <td class="sva-l2-poi"><span class="sva-l2-h" draggable="true" ${x.DS(l.glisser)} ${x.A(() => {})} title="Glisser pour changer l’ordre ou le module">⋮⋮</span><button ${x.A(l.monter)} class="sva-l2-mv" title="Monter" aria-label="Monter « ${esc(l.libelle)} »">↑</button><button ${x.A(l.descendre)} class="sva-l2-mv" title="Descendre" aria-label="Descendre « ${esc(l.libelle)} »">↓</button></td>
         <td class="${l.introuvable ? 'ko' : ''}">${esc(l.libelle)}${l.sous ? `<small class="sva-sous${l.introuvable ? ' ko' : ''}">${esc(l.sous)}</small>` : ''}</td>
-        <td class="sva-nw${l.photoMu ? ' mu' : ''}">${esc(l.photo)}</td><td class="sva-nw${l.reponseMu ? ' mu' : ''}">${esc(l.reponse)}</td><td class="sva-nw${l.scoreMu ? ' mu' : ''}">${esc(l.score)}</td></tr>`);
-      if (l.ed) { rangs.push(`<tr class="sva-l2-edr"><td colspan="${cases ? 2 : 1}"></td><td colspan="4">${edHtml(l.ed, x)}</td></tr>`); }
+        <td class="sva-nw${l.photoMu ? ' mu' : ''}">${esc(l.photo)}</td><td class="sva-nw${l.reponseMu ? ' mu' : ''}">${esc(l.reponse)}</td><td class="sva-nw${l.scoreMu ? ' mu' : ''}">${esc(l.score)}</td>${ret ? `<td class="sva-l2-x">${l.retirer ? `<button ${x.A(l.retirer)} class="sva-l2-ret" title="Retirer du type" aria-label="Retirer « ${esc(l.libelle)} » du type">×</button>` : ''}</td>` : ''}</tr>`);
+      if (l.ed) { rangs.push(`<tr class="sva-l2-edr"><td colspan="${cases ? 2 : 1}"></td><td colspan="${ret ? 5 : 4}">${edHtml(l.ed, x)}</td></tr>`); }
     });
   });
-  return `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-l2-tab${cases ? ' sva-as-tab' : ''}"><thead><tr>${cases ? '<th></th>' : ''}<th></th><th>Contrôle</th><th>Photo</th><th>Réponse</th><th>Score</th></tr></thead><tbody>${rangs.join('')}</tbody></table>`;
+  return `<table class="mko-tab sv-tab sva-ptab sva-ty-tab sva-l2-tab${cases ? ' sva-as-tab' : ''}"><thead><tr>${cases ? '<th></th>' : ''}<th></th><th>Contrôle</th><th>Photo</th><th>Réponse</th><th>Score</th>${ret ? '<th></th>' : ''}</tr></thead><tbody>${rangs.join('')}</tbody></table>`;
 }
 function formulaireHtml(F, x){
-  return barreHtml(F.barre, x) + panneauHtml(F.panneau, x) + listeHtml(F.groupes, F.lignes, x);
+  const vide = F.vide && !F.groupes.length ? '<div class="sva-ty-vide"><b>Aucun contrôle</b>+ Tâche, + Checklist TF Buddy ou + Module pour reconstruire le type.</div>' : '';
+  return barreHtml(F.barre, x) + panneauHtml(F.panneau, x) + listeHtml(F.groupes, F.lignes, x) + vide;
 }
 
 /* Un contrôle ouvert : néerlandais, photo, réponse (unité et bornes d'un nombre, choix), score ; grisé pour une tâche du magasin. */
@@ -299,7 +303,7 @@ function pasHtml(P, x){
   }
   if (P.cle === 'visite') {
     return tete + `<div class="sva-sect"><h3>Le type de visite</h3></div><div class="sva-liste">${P.types.map(t => `<button ${x.A(t.choisir)} class="sva-ln${t.on ? ' on' : ''}"><span class="sva-rad${t.on ? ' on' : ''}"></span><span><b>${esc(t.nom)}</b><small>${esc(t.sous)}</small></span><span class="r">${esc(t.defaut)}</span></button>`).join('')}</div>
-      ${modeHtml(P.mode, x, esc)}
+      ${modeHtml(P.mode, x, esc)}${P.visio ? tplVisioPrep(P.visio, x) : ''}
       <div class="sva-sect"><h3>Le franchisé</h3></div><div class="sva-duo">${duo(x, esc, { nom: 'Annoncée', on: P.annoncee, fn: P.annoncer }, { nom: 'Inopinée', on: !P.annoncee, fn: P.inopiner, off: P.inopineeOff })}<small>${esc(P.annonceeSous)}</small></div>
       <div class="sva-sect"><h3>Quand, et qui y va</h3></div><div class="gc-form sva-f4">
         <div class="f"><label>Date</label><input type="date" class="mko-inp" value="${esc(P.date)}" ${x.C(P.setDate)}></div>

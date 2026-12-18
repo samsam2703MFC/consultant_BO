@@ -12,6 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { snapshotAssets } from '../public/js/assets.js';
 import { scheduledNow, tfbPromoLabel, tfbDiscountedPrice } from '../public/js/renderer.js';
+import { arrivalFromUrl } from '../public/js/story-link.js';
 import { startTfbMock, MOCK_ACCOUNTS } from './tfbuddy-mock.js';
 import { startMarketingMock } from './marketing-mock.js';
 import { startAnthropicMock, MOCK_KEY } from './anthropic-mock.js';
@@ -197,6 +198,16 @@ async function main() {
     if (r.sync.ok === false) return `synchro en erreur : ${r.sync.error}`;
     if (!r.sync.at) return 'compte configuré · première synchro en attente';
     return `${r.bundles.length} bundle(s) · ${r.bundles.filter((b) => b.status === 'ACTIVE').length} actif(s) · ${r.promos.length} autre(s) promotion(s) · synchro ${r.sync.at.slice(0, 16).replace('T', ' ')}`;
+  });
+  await step('Story — arrivée depuis le community manager : ?retour=cm&conv= ouvre la vidéo libre au format Story', async () => {
+    const a = arrivalFromUrl('?cw=libre&orient=story&retour=cm&conv=c0nv-42');
+    if (!a || !a.libre || a.orient !== 'story' || a.conv !== 'c0nv-42') throw new Error(`retour cm : ${JSON.stringify(a)}`);
+    const b = arrivalFromUrl('?retour=cm&conv=ab%3Cscript%3E');
+    if (!b || b.conv !== 'abscript' || b.orient !== 'story') throw new Error(`conv nettoyée : ${JSON.stringify(b)}`);
+    const c = arrivalFromUrl('?cw=libre&orient=portrait');
+    if (!c || c.orient !== 'portrait' || c.conv !== '') throw new Error(`vidéo libre : ${JSON.stringify(c)}`);
+    if (arrivalFromUrl('?retour=cm') !== null || arrivalFromUrl('') !== null || arrivalFromUrl('?orient=story') !== null) throw new Error('ouverture sans demande');
+    return 'retour cm → Story + conversation · conv nettoyée · vidéo libre seule · rien sans demande';
   });
   await step('Créneaux d’un bundle — jour ISO, heure de fin exclue (rendu des écrans)', async () => {
     const m = { bundle: { slots: [1, 2, 3, 4, 5].map((d) => ({ dow: d, from: '06:00', to: '11:00' })) } };
@@ -2073,6 +2084,255 @@ async function main() {
     } finally {
       await call('PUT', '/api/v1/catalog', cat0).catch(() => {});
       await call('PUT', '/api/v1/draft', { modules: st0.modules, playlists: st0.playlists, activePlaylistId: st0.activePlaylistId, secPerLine: st0.secPerLine, loop: st0.loop }).catch(() => {});
+    }
+  }
+
+  // --- Stories Facebook / Instagram : la régie rend la story (tâche 7) --------
+  if (MUTATE && LOCAL) {
+    const { execFileSync, spawnSync } = await import('node:child_process');
+    const { mkdtempSync: mkd, writeFileSync: wf, readFileSync: rf, existsSync: exists } = await import('node:fs');
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const tmp = mkd(join(tmpdir(), 'sig-story-'));
+    const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+    const raw = async (method, path, body, headers = {}) => {
+      const res = await fetch(BASE + path, { method, headers: { ...(authToken ? { authorization: `Bearer ${authToken}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+      return { status: res.status, json: await res.json().catch(() => ({})) };
+    };
+    const waitRender = async (j, id, ms = 125000) => {
+      const t0 = Date.now();
+      let r;
+      do { await new Promise((ok) => setTimeout(ok, 400)); r = await j('GET', `/api/v1/story-renders/${id}`); } while (Date.now() - t0 < ms && r.json && ['attente', 'rendu'].includes(r.json.status));
+      return r.json;
+    };
+    const probe = (file) => JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate,codec_name,pix_fmt,nb_frames:format=duration', '-of', 'json', file]).toString());
+    const T = (id, text, font, size, color, box, anim) => ({ id, kind: 'text', text, font, size, color, box, boxP: box, anim });
+    const storyScenes = (clip) => [
+      { id: 's1', dur: 2.2, bg: '#F5EFE4', layers: [
+        { id: 'p1', kind: 'photo', src: 'assets/cake.png', fit: 'contain', motion: 'kenburns', x: 50, y: 52, scale: 78, p: { x: 50, y: 52, scale: 78 }, anim: { in: 'fade', start: 0, inDur: 0.6 } },
+        T('t1', 'Kerststronk', 'title', 120, '#8E1B2E', { x: 6, y: 20, w: 88, h: 10 }, { in: 'type', start: 0.2, inDur: 1 }),
+      ] },
+      { id: 's2', dur: 5.3, bg: '#F5EFE4', layers: [
+        ...(clip ? [{ id: 'v1', kind: 'photo', src: `media/${clip}`, mediaKind: 'video', fit: 'cover', x: 50, y: 30, scale: 60, p: { x: 50, y: 30, scale: 60 }, anim: { in: 'none', start: 0 } }] : []),
+        T('t2', 'Praliné & Hazelnoot', 'title', 110, '#1C1A17', { x: 6, y: 52, w: 88, h: 14 }, { in: 'fade', start: 0.3, inDur: 0.6 }),
+        T('t3', 'Faite ce matin', 'hand', 64, '#1C1A17', { x: 6, y: 70, w: 88, h: 10 }, { in: 'hand', start: 0.9, inDur: 2 }),
+        { id: 'r1', kind: 'price', productId: 'pwp901', promo: '4 à 6 personen', box: { x: 6, y: 82, w: 60, h: 6 }, anim: { in: 'slideUp', start: 1.4, inDur: 0.7 } },
+      ] },
+    ];
+    const sceneMod = (id, name, scenes) => ({ id, type: 'scenes', name, layout: 'scenes', scenes, items: [], schedule: { days: [true, true, true, true, true, true, true], from: '00:00', to: '23:59' }, pos: {}, tag: { enabled: false } });
+    // Une régie à part (base neuve), pour les pannes : PATH sans ffmpeg, Chromium introuvable, stockage S3 simulé.
+    let port = 9800 + Math.floor(Math.random() * 150);
+    const spawnRegie = async (extra, name) => {
+      const env = { ...process.env, PORT: String(++port), SIG_DB: join(tmp, `${name}.db`), SIG_ADMIN_PASSWORD: 'story-test', SIG_CATALOG_AUTO: '0', SIG_MARKETING_SSO: '0', ...extra };
+      for (const k of Object.keys(env)) if (/^SIG_S3_|^TFBUDDY_/.test(k) && !(k in extra)) delete env[k];
+      delete env.SIG_DEMO;
+      const proc = spawn(process.execPath, [join(root, 'server', 'index.js')], { env, stdio: 'ignore' });
+      const base = `http://127.0.0.1:${port}`;
+      for (let i = 0; i < 80; i++) { if (await fetch(base + '/api/v1/health').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 150)); }
+      const tok = (await (await fetch(base + '/api/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'story-test' }) })).json()).token;
+      const j = async (method, path, body) => { const r = await fetch(base + path, { method, headers: { authorization: `Bearer ${tok}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
+      const mod = sceneMod('lt_story_court', 'Story courte', [{ id: 's1', dur: 1, layers: [T('t1', 'Bonjour', 'gotham', 80, '#1C1A17', { x: 6, y: 40, w: 88, h: 10 }, { in: 'fade', start: 0, inDur: 0.3 })] }]);
+      await j('PUT', '/api/v1/draft', { modules: [mod], playlists: [{ id: 'f1', name: 'Film', items: [mod.id] }], activePlaylistId: 'f1' });
+      return { base, j, stop: () => new Promise((r) => { proc.once('exit', r); proc.kill(); }) };
+    };
+    const st0 = await call('GET', '/api/v1/state');
+    let clip = '';
+    let clipId = '';
+    try {
+      await step('Story — films proposables : mes animations (la plus récente d’abord), vidéos écran du magasin, jamais un film sans scènes', async () => {
+        if (hasFfmpeg) {
+          const f = join(tmp, 'clip.mp4');
+          execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=30', '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', f]);
+          const up = await fetch(`${BASE}/api/v1/media/upload?${new URLSearchParams({ name: 'lt-story-clip.mp4', kind: 'film' })}`, { method: 'POST', headers: { authorization: `Bearer ${authToken}`, 'content-type': 'video/mp4' }, body: rf(f) });
+          const uj = await up.json();
+          clip = uj.filename || '';
+          clipId = ((uj.media || []).find((m) => m.filename === clip) || {}).id || '';
+        }
+        const neuf = sceneMod('lt_story', 'Bûche praliné', storyScenes(clip));
+        const vieux = sceneMod('lt_story_vieux', 'Ancienne animation', [{ id: 's1', dur: 3, layers: [T('t1', 'Avant', 'gotham', 60, '#1C1A17', { x: 6, y: 40, w: 88, h: 10 }, { in: 'none', start: 0 })] }]);
+        const liste = { id: 'lt_story_liste', type: 'category', name: 'Liste sans scènes', layout: 'illo-right', items: [{ name: 'Croissant', price: '1,20', active: true }], schedule: { days: [true, true, true, true, true, true, true], from: '00:00', to: '23:59' }, pos: {}, tag: { enabled: false } };
+        const ancien = new Date(Date.now() - 86400000).toISOString();
+        const films = [
+          { id: 'lt_story_f1', name: 'Bûche praliné', items: ['lt_story'], mode: 'playlist', origin: 'assistant', wizard: { moduleIds: ['lt_story'], savedAt: new Date().toISOString() } },
+          { id: 'lt_story_f0', name: 'Ancienne', items: ['lt_story_vieux', 'lt_story_liste'], mode: 'playlist', origin: 'assistant', wizard: { moduleIds: ['lt_story_vieux'], savedAt: ancien } },
+        ];
+        await call('PUT', '/api/v1/draft', { modules: [...st0.modules.filter((m) => !/^lt_story/.test(m.id)), vieux, neuf, liste], playlists: [...st0.playlists.filter((p) => !/^lt_story/.test(p.id)), ...films], activePlaylistId: st0.activePlaylistId, secPerLine: st0.secPerLine, loop: st0.loop });
+        const a = await raw('GET', '/api/v1/story-films?source=animation');
+        if (a.status !== 200) throw new Error(`animations : HTTP ${a.status} ${JSON.stringify(a.json)}`);
+        const ids = a.json.films.map((f) => f.id);
+        const mine = a.json.films.find((f) => f.id === 'lt_story');
+        if (!mine || mine.duration !== 7.5 || mine.kind !== 'animation' || mine.name !== 'Bûche praliné') throw new Error(`animation : ${JSON.stringify(mine)}`);
+        if (ids.indexOf('lt_story') > ids.indexOf('lt_story_vieux')) throw new Error(`la plus récente d’abord : ${ids.join()}`);
+        if (ids.includes('lt_story_liste')) throw new Error('un film sans scènes est proposé');
+        // Vidéos écran : ce qui passe sur les écrans de la Gare (p3) après diffusion ; pas au Centre-Ville.
+        await call('POST', '/api/v1/campaign-video/diffuse', { filmId: 'lt_story_f1', players: ['p3'], endsOn: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) });
+        const gare = await raw('GET', '/api/v1/story-films?source=video_ecran&store=st2');
+        if (gare.status !== 200 || !gare.json.films.some((f) => f.id === 'lt_story' && f.kind === 'video_ecran')) throw new Error(`Gare : ${JSON.stringify(gare.json).slice(0, 300)}`);
+        if (gare.json.films.some((f) => f.id === 'lt_story_liste')) throw new Error('Gare : film sans scènes proposé');
+        const centre = await raw('GET', '/api/v1/story-films?source=video_ecran&store=st1');
+        if (centre.status !== 200 || centre.json.films.some((f) => f.id === 'lt_story')) throw new Error(`Centre-Ville : ${JSON.stringify(centre.json).slice(0, 300)}`);
+        const sansMag = await raw('GET', '/api/v1/story-films?source=video_ecran');
+        if (sansMag.status !== 422) throw new Error(`vidéos écran sans magasin : HTTP ${sansMag.status}`);
+        const parNom = await raw('GET', `/api/v1/story-films?source=video_ecran&storeName=${encodeURIComponent('Gare')}`);
+        if (parNom.status !== 200 || parNom.json.store.id !== 'st2') throw new Error(`magasin par son nom : ${JSON.stringify(parNom.json).slice(0, 200)}`);
+        return `animations ${ids.length} (récente d’abord) · Gare : « ${gare.json.films.map((f) => f.name).join(', ')} » · Centre-Ville sans · sans magasin 422 · par le nom → st2${clip ? ' · calque vidéo ' + clip : ''}`;
+      });
+
+      await step('Story — rendu 1080 × 1920 : MP4 H.264, 30 i/s, yuv420p, 7,5 s, son image ; sans S3, servi par la régie', async () => {
+        if (!hasFfmpeg) return 'ffmpeg absent de ce poste : rendu non essayé';
+        const t0 = Date.now();
+        const go = await raw('POST', '/api/v1/story-renders', { filmId: 'lt_story', storeId: 'st2' });
+        if (go.status !== 202 || !/^[a-f0-9]{24}$/.test(go.json.id || '') || !['attente', 'rendu'].includes(go.json.status)) throw new Error(`lancement : HTTP ${go.status} ${JSON.stringify(go.json)}`);
+        const r = await waitRender(raw, go.json.id);
+        if (r.status !== 'pret') throw new Error(`rendu : ${JSON.stringify(r)}`);
+        const s = (Date.now() - t0) / 1000;
+        if (s > 120) throw new Error(`rendu en ${s.toFixed(0)} s (> 120 s)`);
+        const u = new URL(r.url);
+        if (!u.pathname.endsWith(`/stories/${go.json.id}.mp4`) || !r.apercu.endsWith(`/stories/${go.json.id}.jpg`)) throw new Error(`adresses : ${r.url} · ${r.apercu}`);
+        const v = await fetch(BASE + u.pathname);
+        if (v.status !== 200 || v.headers.get('content-type') !== 'video/mp4') throw new Error(`MP4 servi : HTTP ${v.status} ${v.headers.get('content-type')}`);
+        const f = join(tmp, 'story.mp4');
+        wf(f, Buffer.from(await v.arrayBuffer()));
+        const p = probe(f);
+        const st = p.streams[0];
+        const dur = Number(p.format.duration);
+        if (st.width !== 1080 || st.height !== 1920 || st.r_frame_rate !== '30/1' || st.codec_name !== 'h264' || st.pix_fmt !== 'yuv420p') throw new Error(`format : ${JSON.stringify(st)}`);
+        if (Math.abs(dur - 7.5) > 0.05 || Number(st.nb_frames) !== 225) throw new Error(`durée ${dur} s, ${st.nb_frames} images (7,5 s, 225 attendues)`);
+        const faststart = rf(f).subarray(0, 4096).includes(Buffer.from('moov'));
+        if (!faststart) throw new Error('MP4 sans +faststart (moov en fin de fichier)');
+        const img = await fetch(BASE + new URL(r.apercu).pathname);
+        if (img.status !== 200 || img.headers.get('content-type') !== 'image/jpeg') throw new Error(`image : HTTP ${img.status}`);
+        // Seuls le MP4 et le JPG d'un rendu sont servis.
+        for (const bad of ['/stories/test.db', `/stories/${go.json.id}.part.mp4`, '/stories/../data/x.db', `/stories/${'0'.repeat(24)}.mp4`]) {
+          const b = await fetch(BASE + bad);
+          if (b.status !== 404) throw new Error(`${bad} : HTTP ${b.status} au lieu de 404`);
+        }
+        return `${s.toFixed(1)} s · 1080×1920 · h264 · 30/1 · yuv420p · ${dur.toFixed(2)} s · 225 images · moov en tête · JPG servi${clip ? ' · calque vidéo calé' : ''}`;
+      });
+
+      await step('Story — rendu impossible : film sans scènes 422, inconnu 404, média absent → erreur dite, rien de servi', async () => {
+        const liste = await raw('POST', '/api/v1/story-renders', { filmId: 'lt_story_liste', storeId: 'st2' });
+        if (liste.status !== 422 || !/pas de scènes/.test(liste.json.error || '')) throw new Error(`film sans scènes : HTTP ${liste.status} ${JSON.stringify(liste.json)}`);
+        const inconnu = await raw('POST', '/api/v1/story-renders', { filmId: 'nexiste-pas', storeId: 'st2' });
+        if (inconnu.status !== 404) throw new Error(`film inconnu : HTTP ${inconnu.status}`);
+        const sansMag = await raw('POST', '/api/v1/story-renders', { filmId: 'lt_story' });
+        if (sansMag.status !== 422 || !/magasin requis/.test(sansMag.json.error || '')) throw new Error(`film avec un prix, sans magasin : HTTP ${sansMag.status} ${JSON.stringify(sansMag.json)}`);
+        const mag = await raw('POST', '/api/v1/story-renders', { filmId: 'lt_story', storeId: 'magasin-fantome' });
+        if (mag.status !== 404 || !/magasin/.test(mag.json.error || '')) throw new Error(`magasin inconnu : HTTP ${mag.status}`);
+        if (!hasFfmpeg) return 'ffmpeg absent de ce poste : média absent non essayé';
+        const st = await call('GET', '/api/v1/state');
+        const trou = sceneMod('lt_story_trou', 'Média parti', [{ id: 's1', dur: 2, layers: [{ id: 'p1', kind: 'photo', src: 'media/lt-parti-depuis.png', fit: 'cover', anim: { in: 'none', start: 0 } }] }]);
+        await call('PUT', '/api/v1/draft', { modules: [...st.modules.filter((m) => m.id !== trou.id), trou], playlists: st.playlists, activePlaylistId: st.activePlaylistId, secPerLine: st.secPerLine, loop: st.loop });
+        const go = await raw('POST', '/api/v1/story-renders', { filmId: trou.id, storeId: 'st2' });
+        const r = await waitRender(raw, go.json.id);
+        if (r.status !== 'erreur' || !/média absent : media\/lt-parti-depuis\.png/.test(r.error || '') || r.url) throw new Error(`média absent : ${JSON.stringify(r)}`);
+        if ((await fetch(`${BASE}/stories/${go.json.id}.mp4`)).status !== 404) throw new Error('un MP4 est servi malgré l’erreur');
+        return `sans scènes 422 · inconnu 404 · prix sans magasin 422 · magasin inconnu 404 · « ${r.error} »`;
+      });
+
+      await step('Story — ffmpeg ou Chromium manquant : erreur dite (« ffmpeg absent du serveur », « Chromium absent du serveur »), aucun MP4', async () => {
+        const vide = mkd(join(tmp, 'sans-ffmpeg-'));
+        let srv = await spawnRegie({ PATH: vide }, 'sans-ffmpeg');
+        let r1;
+        try {
+          const go = await srv.j('POST', '/api/v1/story-renders', { filmId: 'lt_story_court' });
+          r1 = await waitRender(srv.j, go.json.id);
+          if (r1.status !== 'erreur' || r1.error !== 'ffmpeg absent du serveur') throw new Error(`sans ffmpeg : ${JSON.stringify(r1)}`);
+        } finally { await srv.stop(); }
+        if (!hasFfmpeg) return `« ${r1.error} » · Chromium non essayé (ffmpeg absent de ce poste)`;
+        srv = await spawnRegie({ SIG_CHROMIUM_PATH: join(vide, 'chrome-introuvable') }, 'sans-chromium');
+        try {
+          const go = await srv.j('POST', '/api/v1/story-renders', { filmId: 'lt_story_court' });
+          const r2 = await waitRender(srv.j, go.json.id);
+          if (r2.status !== 'erreur' || !/^Chromium absent du serveur/.test(r2.error || '')) throw new Error(`sans Chromium : ${JSON.stringify(r2)}`);
+          if (exists(join(tmp, 'stories', `${go.json.id}.mp4`))) throw new Error('un MP4 a été écrit');
+          return `« ${r1.error} » · « ${r2.error} »`;
+        } finally { await srv.stop(); }
+      });
+
+      await step('Story — rangée sur OVH S3 (simulé) : stories/<id>.mp4 et .jpg, lisibles par tous ; stockage en panne → erreur dite', async () => {
+        if (!hasFfmpeg) return 'ffmpeg absent de ce poste : non essayé';
+        const s3 = await startS3Mock();
+        const srv = await spawnRegie({ SIG_S3_ENDPOINT: s3.url, SIG_S3_BUCKET: MOCK_S3.bucket, SIG_S3_ACCESS_KEY: MOCK_S3.accessKey, SIG_S3_SECRET_KEY: MOCK_S3.secretKey, SIG_S3_REGION: MOCK_S3.region, SIG_S3_PATH_STYLE: '1' }, 's3');
+        try {
+          const go = await srv.j('POST', '/api/v1/story-renders', { filmId: 'lt_story_court' });
+          const r = await waitRender(srv.j, go.json.id);
+          if (r.status !== 'pret') throw new Error(`rendu : ${JSON.stringify(r)}`);
+          const key = `stories/${go.json.id}.mp4`;
+          const o = s3.objects.get(key);
+          const im = s3.objects.get(`stories/${go.json.id}.jpg`);
+          if (!o || o.type !== 'video/mp4' || o.acl !== 'public-read' || !im || im.type !== 'image/jpeg' || im.acl !== 'public-read') throw new Error(`objets : ${[...s3.objects.keys()].join()} ${o && o.acl}`);
+          if (r.url !== `${s3.url}/${MOCK_S3.bucket}/${key}`) throw new Error(`adresse : ${r.url}`);
+          if (!o.body.subarray(4, 8).equals(Buffer.from('ftyp'))) throw new Error('objet qui n’est pas un MP4');
+          s3.down(true);
+          const go2 = await srv.j('POST', '/api/v1/story-renders', { filmId: 'lt_story_court' });
+          const r2 = await waitRender(srv.j, go2.json.id);
+          s3.down(false);
+          if (r2.status !== 'erreur' || !/stockage S3/.test(r2.error || '') || r2.url) throw new Error(`panne S3 : ${JSON.stringify(r2)}`);
+          return `${key} (video/mp4, public-read) + .jpg · ${r.url} · panne : « ${r2.error.slice(0, 60)}… »`;
+        } finally { await srv.stop(); s3.close(); }
+      });
+
+      await step('Story — depuis le Marketing : sa session suffit (cookies du navigateur), sans elle 401 ; adresse du Marketing donnée', async () => {
+        const save = authToken;
+        authToken = null;
+        try {
+          mkMock.reply = { status: 200, body: { authenticated: true, user_id: 7, role: 'BRAND_ADMIN', brand_id: null, shop_ids: null, dev_auth: false } };
+          const ok = await raw('GET', '/api/v1/story-films?source=animation', null, { cookie: 'PHPSESSID=story-mk' });
+          if (ok.status !== 200 || !ok.json.films.some((f) => f.id === 'lt_story')) throw new Error(`session du Marketing : HTTP ${ok.status} ${JSON.stringify(ok.json).slice(0, 160)}`);
+          const cfg = await raw('GET', '/api/v1/story-config', null, { cookie: 'PHPSESSID=story-mk' });
+          if (cfg.status !== 200 || typeof cfg.json.marketingUrl !== 'string' || !cfg.json.marketingUrl.endsWith('/')) throw new Error(`configuration : ${JSON.stringify(cfg.json)}`);
+          mkMock.reply = { status: 200, body: { authenticated: false } };
+          const ko = await raw('GET', '/api/v1/story-films?source=animation', null, { cookie: 'PHPSESSID=story-anon' });
+          if (ko.status !== 401) throw new Error(`sans session : HTTP ${ko.status}`);
+          const ko2 = await raw('POST', '/api/v1/story-renders', { filmId: 'lt_story' }, { cookie: 'PHPSESSID=story-anon' });
+          if (ko2.status !== 401) throw new Error(`rendu sans session : HTTP ${ko2.status}`);
+          return `Marketing BRAND_ADMIN → 200 · sans session → 401 · Marketing à « ${cfg.json.marketingUrl} »`;
+        } finally { authToken = save; }
+      });
+
+      // Posts animés du Social (18/12/2026) : un SVG animé par CSS → MP4 1080 × 1350.
+      await step('Post animé — /rendus-svg : interne (Apache 403), dessin vérifié (422), SVG animé → MP4 1080 × 1350 animé', async () => {
+        const save = authToken;
+        authToken = null;
+        try {
+          const svg = '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">'
+            + '<style><![CDATA[#c{animation:monte 1s linear infinite both}@keyframes monte{0%{transform:translateY(900px)}100%{transform:translateY(0)}}]]></style>'
+            + '<rect width="1080" height="1350" fill="#F5EFE4"/><rect id="c" x="340" y="100" width="400" height="300" fill="#8E1B2E"/></svg>';
+          const apache = await raw('POST', '/api/v1/rendus-svg', { svg, duree: 1 }, { 'x-forwarded-for': '203.0.113.9' });
+          if (apache.status !== 403) throw new Error(`par Apache : HTTP ${apache.status}`);
+          const apache2 = await raw('GET', `/api/v1/rendus-svg/${'a'.repeat(24)}`, null, { 'x-forwarded-host': 'example.org' });
+          if (apache2.status !== 403) throw new Error(`lecture par Apache : HTTP ${apache2.status}`);
+          for (const [label, body] of [['pas un svg', { svg: '<html></html>', duree: 2 }], ['durée 0', { svg, duree: 0 }], ['durée 60', { svg, duree: 60 }], ['taille impaire', { svg, duree: 2, largeur: 1081 }]]) {
+            const r = await raw('POST', '/api/v1/rendus-svg', body);
+            if (r.status !== 422) throw new Error(`${label} : HTTP ${r.status} ${JSON.stringify(r.json)}`);
+          }
+          const inconnu = await raw('GET', `/api/v1/rendus-svg/${'0'.repeat(24)}`);
+          if (inconnu.status !== 404) throw new Error(`rendu inconnu : HTTP ${inconnu.status}`);
+          if (!hasFfmpeg) return '403 · 422 · 404 · ffmpeg absent de ce poste : rendu non essayé';
+          const go = await raw('POST', '/api/v1/rendus-svg', { svg, duree: 1, largeur: 1080, hauteur: 1350 });
+          if (go.status !== 202 || !/^[a-f0-9]{24}$/.test(go.json.id || '')) throw new Error(`lancement : HTTP ${go.status} ${JSON.stringify(go.json)}`);
+          const t0 = Date.now();
+          let r;
+          do { await new Promise((ok) => setTimeout(ok, 400)); r = (await raw('GET', `/api/v1/rendus-svg/${go.json.id}`)).json; } while (Date.now() - t0 < 120000 && ['attente', 'rendu'].includes(r.status));
+          if (r.status !== 'pret' || r.url !== `/stories/${go.json.id}.mp4`) throw new Error(`rendu : ${JSON.stringify(r)}`);
+          const v = await fetch(`${BASE}/stories/${go.json.id}.mp4`);
+          if (v.status !== 200) throw new Error(`MP4 servi : HTTP ${v.status}`);
+          const f = join(tmp, 'anime.mp4');
+          wf(f, Buffer.from(await v.arrayBuffer()));
+          const st = probe(f).streams[0];
+          if (st.width !== 1080 || st.height !== 1350 || st.codec_name !== 'h264' || st.pix_fmt !== 'yuv420p' || Number(st.nb_frames) !== 30) throw new Error(`format : ${JSON.stringify(st)}`);
+          // L'animation joue : le carré bordeaux est en bas à la première image, en haut à la dernière.
+          const px = (t, y) => execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', f, '-frames:v', '1', '-vf', `crop=2:2:540:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']).subarray(0, 3);
+          const rouge = (b) => b[0] > 110 && b[1] < 70 && b[2] < 80;
+          if (!rouge(px(0, 1150)) || rouge(px(0, 250))) throw new Error(`première image : bas ${[...px(0, 1150)]} · haut ${[...px(0, 250)]}`);
+          if (!rouge(px(0.94, 250)) || rouge(px(0.94, 1150))) throw new Error(`dernière image : haut ${[...px(0.94, 250)]} · bas ${[...px(0.94, 1150)]}`);
+          return `Apache → 403 · 422 × 4 · inconnu 404 · ${((Date.now() - t0) / 1000).toFixed(1)} s · 1080×1350 h264 · 30 images · le carré monte`;
+        } finally { authToken = save; }
+      });
+    } finally {
+      await call('PUT', '/api/v1/draft', { modules: st0.modules, playlists: st0.playlists, activePlaylistId: st0.activePlaylistId, secPerLine: st0.secPerLine, loop: st0.loop }).catch(() => {});
+      await call('POST', '/api/v1/campaign-video/sweep', { now: new Date(Date.now() + 5 * 86400000).toISOString() }).catch(() => {});
+      if (clipId) await call('DELETE', `/api/v1/media/${clipId}`).catch(() => {});
     }
   }
 

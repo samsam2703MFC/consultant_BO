@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rendu d'une story — L'Atelier By</title>
+<!-- Page filmée par le Chromium sans écran de la régie (server/story-render.js) :
+     un canevas 1080 × 1920, la scène dessinée par drawScene (js/scenes.js). -->
+<link rel="stylesheet" href="css/base.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  canvas { display: block; width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<canvas id="story" width="1080" height="1920"></canvas>
+<script type="module" src="js/render-story.js"></script>
+</body>
+</html>

@@ -9,8 +9,8 @@ declare(strict_types=1);
  *
  *   GET  /assistant/magasin/questions        les questions toutes prêtes (tuiles et liste rangée)
  *   POST /assistant/magasin  {shop, question, ton, fil:[{q, r}]}   une réponse, avec l'agent choisi (04/12/2026 :
- *        les douze agents de Troop, src/assistant_agents.php ; les coachs d'AM_COACHS restent leurs moteurs)
- *   GET  /assistant/coachs  ·  POST /assistant/coachs {coachs, qui}   le réglage des coachs, au cockpit
+ *        les douze agents de Troop, src/assistant_agents.php ; trois moteurs : le commun, « vente », « professeur »)
+ *   GET  /assistant/coachs  ·  POST /assistant/coachs {coachs, qui}   le métier du Spécialiste vente, au cockpit
  *
  * Quatre règles :
  *  1. l'assistant lit la fiche de faits du magasin, assemblée ici par l'API du panel (ventes, P&L, contrôles et leurs
@@ -76,51 +76,24 @@ const AM_QUESTIONS = [
     ],
 ];
 
-/* Les deux coachs (12/11/2026, Sam : « mettre un choix d'assistant », puis « les deux sont des coachs business de
- * pointe, le ton est différent ; dans le cockpit : sur quoi il met l'accent, ce qu'il vérifie — par rapport au budget,
- * au trafic, aux tâches réalisées »). Le franchisé choisit le sien dans la modale ; le CEO règle chacun dans le cockpit
- * (ERP franchisé › Assistant coachs) : son ton, et pour chaque axe le poids (accent fort, suivi, n'en parle pas) et ce
- * qu'il vérifie. Le réglage `assistantCoachs` (panel_aia_reglage, 17/11/2026 ; avant ceo_app_setting) recouvre les valeurs ci-dessous, champ par champ.
- * Le personnage ne change que la manière de dire : les chiffres, les règles et le schéma restent les mêmes. Le Coach
- * porte un nom inventé (il ne parle au nom d'aucune personne réelle) et il est rude sans insulter : cette limite-là
- * n'est pas réglable, elle est écrite dans AM_SYSTEME.
- * Le Coach Vente (14/11/2026, Sam : « rajouter un coach expert en vente ») : le panier, les produits et les heures
- * fortes, appuyés sur l'historique des ventes (les outils) ; il ne parle des contrôles que si on le lui demande.
- * Les objectifs 2026 (18/11/2026) : chaque coach porte ses cibles (`objectifs`, clés de CO_OBJECTIFS ; absente ou
- * vide = non suivie), réglées au cockpit comme le reste ; le Coach Vente part avec 40 % de food cost, 17 % de
- * personnel, 25 % de clients scannés et 15 % de menus, et son levier du food cost est le prix face à la concurrence,
- * avec un lot au prix actuel (outil prix_a_monter, src/coach_objectifs.php). */
+/* Le métier du Spécialiste vente (le Coach Vente jusqu'au 04/12/2026 ; Mr. Pierre et le Coach, ses voisins d'alors, sont
+ * retirés le 18/12/2026, Sam : « effacer tous les agents Pierre, coach et spécialiste en vente, c'est du passé » ;
+ * docs/maquettes/anciens-agents). Le Spécialiste vente, un des douze agents de Troop, garde ce métier : le panier, les
+ * produits et les heures fortes, les prix face à la concurrence, les bundles (src/assistant_vente.php). Le cockpit
+ * (Assistant IA › Agents des magasins) règle son ton, et pour chaque axe le poids (accent fort, suivi, n'en parle pas) et
+ * ce qu'il vérifie : le réglage `assistantCoachs` (panel_aia_reglage), clé « vente », recouvre les valeurs ci-dessous,
+ * champ par champ. Ses objectifs 2026 (18/11/2026) : 40 % de food cost, 17 % de personnel, 25 % de clients scannés et
+ * 15 % de menus ; son levier du food cost est le prix face à la concurrence, avec un lot au prix actuel (outil
+ * prix_a_monter, src/coach_objectifs.php). Son nom, son portrait et son humeur viennent de Troop. */
 const AM_AXES = ['budget' => 'Budget', 'trafic' => 'Trafic', 'controles' => 'Contrôles qualité'];
 const AM_NIVEAUX = ['fort' => 'Accent fort', 'suivi' => 'Suivi', 'non' => 'N’en parle pas'];
 const AM_COACHS = [
-    'pierre' => [
-        'nom' => 'Mr. Pierre',   // Sam, 12/11/2026 : « changer Pierre en Mr. Pierre »
-        'dit' => 'bienveillant, motivateur',
-        'ton' => "Coach business de pointe, bienveillant et motivateur. Tu vouvoies le franchisé. Commence par ce qui va bien, chiffre à l'appui, puis présente ce qui peut progresser comme une occasion, avec un premier pas simple à faire aujourd'hui. Pas de flatterie vide, pas de leçon.",
-        'accents' => [
-            'budget' => ['niveau' => 'suivi', 'verifie' => "Où en est le mois face au budget, et ce qu'il faut faire par jour restant pour le tenir. Souligne chaque jour où l'objectif a été atteint."],
-            'trafic' => ['niveau' => 'fort', 'verifie' => "Les tickets face à la semaine dernière et à la cible de trafic ; le jour le plus faible et une idée simple pour y faire venir du monde ; le panier moyen face au réseau."],
-            'controles' => ['niveau' => 'suivi', 'verifie' => "Les contrôles faits à l'heure, en particulier le contrôle qualité pâtisserie ; les notes des photos de contrôle : ce qui est conforme ou exemplaire d'abord, puis la non-conformité à reprendre, avec ce que le consultant a relevé ; la tendance des sept derniers jours. Encourage la régularité plutôt que de reprocher."],
-        ],
-        'objectifs' => [],
-    ],
-    'coach' => [
-        'nom' => 'Le Coach',
-        'dit' => 'à la dure : ici, on joue pour gagner',
-        'ton' => "Coach business de pointe, à la dure. Tu tutoies. Style vestiaire, cash et exigeant : ici on joue pour gagner, les excuses ne comptent pas, seuls les chiffres parlent. Rude, familier, ironique sur la performance (« bouge-toi », « ça, c'est pas un score de gagnant »). Tu finis sur l'ordre de marche du jour.",
-        'accents' => [
-            'budget' => ['niveau' => 'fort', 'verifie' => "Où on en est face au budget du mois, et ce qu'il faut faire par jour pour le tenir ; la journée d'aujourd'hui, en avance ou en retard. Sous 100 %, tu le dis sans détour."],
-            'trafic' => ['niveau' => 'fort', 'verifie' => "Les tickets face à la semaine dernière ; le jour qui recule ; le panier sous le réseau, c'est de l'argent laissé sur le comptoir."],
-            'controles' => ['niveau' => 'fort', 'verifie' => "Les contrôles en retard à l'heure qu'il est, en gros (pas checklist par checklist) ; le contrôle qualité pâtisserie du jour fait ou pas ; chaque photo notée non conforme cette semaine, ce que le consultant a relevé et la reprise à faire aujourd'hui ; zéro tolérance sur l'hygiène et la fermeture."],
-        ],
-        'objectifs' => [],
-    ],
     'vente' => [
-        'nom' => 'Coach Vente',
+        'nom' => 'Spécialiste vente',
         // Sam, 17/11/2026 : « ciblé sur les ventes, l'adaptation des prix par rapport à la concurrence, la création de bundles
         // par rapport à vos points forts et points faibles » (outils : src/franchise/assistant_vente.php).
         'dit' => 'expert en vente : prix face à la concurrence, bundles, panier',
-        'ton' => "Coach business de pointe, expert de la vente au comptoir en boulangerie-pâtisserie. Tu vouvoies le franchisé. Direct et concret, sans dureté : un chef des ventes qui a ouvert cent magasins. Tu travailles trois sujets : 1) les VENTES, le panier, les produits et les heures fortes (ventes_par_heure, produits_vendus) ; 2) les PRIX face à la CONCURRENCE (prix_concurrence) : où le magasin est plus cher ou moins cher que les concurrents proches, à taille et qualité comparables, et quel prix adapter, chiffré, sans jamais passer sous le coût de recette ; 3) les BUNDLES bâtis sur les POINTS FORTS et FAIBLES du magasin (forces_faiblesses, promotions_en_cours) : un produit fort qui attire, un produit faible à faire découvrir ou une boisson, le prix, la marge qui reste, le moment où le pousser. Chaque conseil est un geste de vente à faire dès aujourd'hui ou une proposition à valider, avec le chiffre qui le justifie. Va chercher les outils plutôt que de t'arrêter à la fiche.",
+        'ton' => "Spécialiste de la vente au comptoir en boulangerie-pâtisserie. Tu vouvoies le franchisé. Direct et concret, sans dureté : un chef des ventes qui a ouvert cent magasins. Tu travailles trois sujets : 1) les VENTES, le panier, les produits et les heures fortes (ventes_par_heure, produits_vendus) ; 2) les PRIX face à la CONCURRENCE (prix_concurrence) : où le magasin est plus cher ou moins cher que les concurrents proches, à taille et qualité comparables, et quel prix adapter, chiffré, sans jamais passer sous le coût de recette ; 3) les BUNDLES bâtis sur les POINTS FORTS et FAIBLES du magasin (forces_faiblesses, promotions_en_cours) : un produit fort qui attire, un produit faible à faire découvrir ou une boisson, le prix, la marge qui reste, le moment où le pousser. Chaque conseil est un geste de vente à faire dès aujourd'hui ou une proposition à valider, avec le chiffre qui le justifie. Va chercher les outils plutôt que de t'arrêter à la fiche.",
         'accents' => [
             'budget' => ['niveau' => 'suivi', 'verifie' => "Le mois face au budget, traduit en clients ou en euros de panier à trouver par jour restant."],
             'trafic' => ['niveau' => 'fort', 'verifie' => "Le panier moyen face au réseau ; les catégories et produits où le magasin est fort ou faible face au réseau ; les prix face aux concurrents proches ; un bundle ou une vente additionnelle précise à pousser, avec sa marge."],
@@ -134,7 +107,11 @@ const AM_COACHS = [
         'objectifs' => ['foodCost' => 40, 'personnel' => 17, 'clientsScannes' => 25, 'menus' => 15, 'articles' => 3.6, 'panier' => 13],
     ],
 ];
-const AM_TON_DEFAUT = 'pierre';
+// Le moteur des dix autres agents (la fiche du magasin, sans métier en plus) : `agtMoteur`, la fiche de faits (amRepondre).
+const AM_TON_DEFAUT = 'commun';
+// Les clés gardées des assistants d'avant les agents (panel_aia_question.coach) : Mr. Pierre, le Coach, le Coach Vente.
+const AM_AVANT_AGENTS = ['pierre', 'coach', 'vente'];
+const AM_AVANT_NOM = 'Avant les agents (jusqu’au 04/12/2026)';
 
 /* Ce que les assistants lisent, KPI par KPI (19/11/2026, Sam : « faire un tableau avec tous les KPI sondés,
  * paramètres et autres, pour que ce soit regroupé, et voir quel modèle d'assistant fait quoi »). Le cockpit en fait
@@ -607,7 +584,7 @@ const AM_TOURS = 6;          // appels au modèle au plus pour une question (le 
 const AM_SECONDES = 100;     // au-delà, le tour suivant est le dernier
 
 /** Les outils, tels que le modèle les voit : les trois de l'historique des ventes, les trois du manuel opératoire
- *  (aiaOutilsManuel), les trois du Coach Vente (aivOutils : prix de la concurrence, points forts et faibles, promotions),
+ *  (aiaOutilsManuel), les trois du Spécialiste vente (aivOutils : prix de la concurrence, points forts et faibles, promotions),
  *  les hausses de prix avec leur lot (coOutils : prix_a_monter, 18/11/2026), et le dossier de formation du magasin
  *  (aiaOutilsFormation : dossier_formation, formation_lire, 22/11/2026), et le stock théorique des matières (stkOutils :
  *  stock_theorique, a_commander, ecarts_inventaire, 04/12/2026) et les prix et appels d'offres (apoOutils : prix_matiere,
@@ -882,7 +859,7 @@ function amOutil(string $nom, array $in, int $demandeur, array $faits = []): arr
 /* ---------------------------------------------------------------------------
  * L'appel
  * ------------------------------------------------------------------------- */
-/** Les coachs tels que le cockpit les a réglés : le réglage `assistantCoachs` sur les valeurs d'AM_COACHS, champ par champ. */
+/** Le métier du Spécialiste vente tel que le cockpit l'a réglé : le réglage `assistantCoachs` sur les valeurs d'AM_COACHS, champ par champ. */
 function amCoachs(): array
 {
     $r = aiaReglage('assistantCoachs', []);
@@ -960,34 +937,14 @@ function amModele(): array
         'effort' => in_array($r['effort'] ?? '', ['low', 'medium', 'high'], true) ? (string) $r['effort'] : 'medium'];
 }
 
-/** Le bloc « personnage » du message système : le ton, puis les axes, l'accent fort d'abord. */
-function amPersona(string $k): string
-{
-    $C = amCoachs();
-    $c = $C[$k] ?? $C[AM_TON_DEFAUT];
-    $t = "Tu es {$c['nom']}. {$c['ton']}\n\nCe que tu regardes, et comment :";
-    foreach (['fort', 'suivi', 'non'] as $niv) {
-        foreach (AM_AXES as $ax => $lib) {
-            $a = $c['accents'][$ax];
-            if ($a['niveau'] !== $niv) { continue; }
-            if ($niv === 'non') {
-                $t .= "\n- {$lib} : n'en parle que si la question le demande" . ($ax === 'controles' ? ", sauf les résultats des contrôles en photo, que tout bilan reprend (règle commune) : {$a['verifie']}" : '.');
-                continue;
-            }
-            $t .= "\n- {$lib} (" . ($niv === 'fort' ? "accent fort : tu l'abordes dans chaque bilan, avant les axes suivis" : 'suivi : tu en parles quand les chiffres le justifient') . ") : {$a['verifie']}";
-        }
-    }
-    return $t . "\nCes accents orientent tes priorités et ton résumé ; ils ne t'autorisent aucun chiffre absent de la fiche." . coPersona($c['objectifs']);
-}
-
 /**
- * Ce que le Spécialiste vente garde du Coach Vente (04/12/2026) : son métier (les ventes, les prix face à la concurrence,
- * les bundles), ce qu'il regarde, ses objectifs 2026 — sans son nom, que l'agent porte.
+ * Le métier du Spécialiste vente (04/12/2026, du Coach Vente d'avant) : les ventes, les prix face à la concurrence, les
+ * bundles, ce qu'il regarde, ses objectifs 2026 — sans nom : l'agent porte le sien.
  */
 function amPersonaVente(): string
 {
     $c = amCoachs()['vente'];
-    $t = 'Ton métier, hérité du coach expert en vente : ' . $c['ton'] . "\n\nCe que tu regardes, et comment :";
+    $t = 'Ton métier : ' . $c['ton'] . "\n\nCe que tu regardes, et comment :";
     foreach (AM_AXES as $ax => $lib) { if ($c['accents'][$ax]['niveau'] !== 'non') { $t .= "\n- {$lib} : {$c['accents'][$ax]['verifie']}"; } }
     return $t . coPersona($c['objectifs']);
 }
@@ -1020,7 +977,8 @@ function amAppel(array $corps, array $c): array
  * rejoué TEL QUEL (ses blocs de réflexion et d'outil, inchangés, décodés en objets pour garder « {} ») : l'API refuse
  * un historique retouché. $sid : le magasin qui demande — c'est lui qui est « moi » pour les outils. $appel : l'appel
  * au modèle (amAppel ; un faux dans bin/tests_historique.php). $agent (04/12/2026) : l'agent de l'équipe qui répond
- * (agtChoisir) — $ton reste le moteur (un coach ou « professeur »), le personnage devient celui de l'agent.
+ * (agtChoisir) — $ton reste le moteur (le commun, « vente » ou « professeur »), le personnage est celui de l'agent. Sans
+ * agent, seul le moteur « professeur » répond (le manuel) : les personnages d'avant les agents sont retirés (18/12/2026).
  */
 function amDemander(array $faits, string $question, array $fil, string $ton, int $sid, ?callable $appel = null, ?array $agent = null): array
 {
@@ -1028,9 +986,10 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
     $c = Anthropic::config();
     if ($c['cle'] === '') { return ['erreur' => 'L’assistant n’est pas branché : aucune clé Anthropic dans les Paramètres du cockpit.']; }
     $prof = $ton === 'professeur';
+    if ($agent === null && !$prof) { return ['erreur' => 'Aucun agent pour répondre à cette question.']; }
     // Les outils forcés au cockpit (19/11/2026) : la consigne les nomme, après le bloc mis en cache ; les outils déclarés
     // ne changent pas.
-    $forces = $agent !== null && !$prof && $ton !== 'vente' ? [] : amOutilsForces($prof ? 'professeur' : (isset(AM_COACHS[$ton]) ? $ton : AM_TON_DEFAUT));
+    $forces = $prof ? amOutilsForces('professeur') : ($ton === 'vente' ? amOutilsForces('vente') : []);
     if ($prof) {
         // Le Professeur, l'agent rapide (17/11/2026) : Claude Haiku 5.5 par défaut, effort bas, sans repli côté serveur
         // (Haiku n'en a pas) ; il démarre sur le sommaire du manuel, sans lire l'ERP.
@@ -1049,18 +1008,17 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
         $contexte = "Fiche de faits du magasin (JSON) :\n" . json_encode($faits, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         // Les outils et le bloc commun viennent avant le personnage : changer d'assistant ne repaie que lui.
         $systeme = [['type' => 'text', 'text' => AM_SYSTEME], ['type' => 'text', 'text' => AIA_CONSIGNES, 'cache_control' => ['type' => 'ephemeral']],
-            ['type' => 'text', 'text' => "Ton personnage :\n" . ($agent !== null ? agtPersona($agent) . ($ton === 'vente' ? "\n\n" . amPersonaVente() : '') : amPersona($ton))
+            ['type' => 'text', 'text' => "Ton personnage :\n" . agtPersona($agent) . ($ton === 'vente' ? "\n\n" . amPersonaVente() : '')
                 . ($forces !== [] ? "\n\n" . amOutilsForcesTexte($forces) : '')]];
     }
     // La fiche (ou le sommaire) ouvre la conversation, marquée pour le cache : les questions de suite la relisent sans la repayer.
     $messages = [['role' => 'user', 'content' => [
         ['type' => 'text', 'text' => $contexte, 'cache_control' => ['type' => 'ephemeral']],
     ]]];
-    // Les objectifs 2026 du coach choisi, face aux mesures du magasin (après la fiche : le cache la garde telle quelle).
-    // Un agent de l'équipe : seuls ceux du Spécialiste vente (le moteur « vente »), les autres n'en portent pas.
-    if (!$prof && ($agent === null || $ton === 'vente')) {
-        $C = amCoachs();
-        $etat = coEtat(($C[$ton] ?? $C[AM_TON_DEFAUT])['objectifs'], is_array($faits['mesures'] ?? null) ? $faits['mesures'] : []);
+    // Les objectifs 2026, face aux mesures du magasin (après la fiche : le cache la garde telle quelle) : seuls ceux du
+    // Spécialiste vente (le moteur « vente »), les autres agents n'en portent pas.
+    if ($ton === 'vente') {
+        $etat = coEtat(amCoachs()['vente']['objectifs'], is_array($faits['mesures'] ?? null) ? $faits['mesures'] : []);
         if ($etat !== []) { $messages[0]['content'][] = ['type' => 'text', 'text' => "Bloc « objectifs » : tes objectifs 2026 pour ce magasin, et où il en est (JSON) :\n" . json_encode($etat, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)]; }
     }
     foreach (array_slice($fil, -6) as $t) {
@@ -1127,8 +1085,8 @@ function amDemander(array $faits, string $question, array $fil, string $ton, int
 /* ---------------------------------------------------------------------------
  * Les routes
  * ------------------------------------------------------------------------- */
-/** Le fichier du portrait d'un assistant dans public/dashboard/avatars/ : {clé}.svg, sinon {clé}.png (17/11/2026 : le Coach
- *  Vente, un PNG de 480 px) ; null sans portrait (l'écran montre alors l'icône). */
+/** Le fichier du portrait d'un assistant dans public/dashboard/avatars/ : {clé}.svg, sinon {clé}.png ; null sans portrait
+ *  (l'écran montre alors l'icône). Le Spécialiste vente a celui de Troop (AM_PORTRAIT_VENTE). */
 function amAvatar(string $k): ?string
 {
     foreach (['svg', 'png'] as $x) { if (is_file(__DIR__ . '/../public/dashboard/avatars/' . $k . '.' . $x)) { return $k . '.' . $x; } }
@@ -1320,12 +1278,12 @@ function amProduitsDemandes(array $reponse, array $agent, int $sid, ?callable $h
     return ['lu' => true] + agpComprendre($d, $noms) + ['sansPrix' => $prix === 'sans' ? true : ($prix === 'avec' ? false : null)];
 }
 
-/** GET /assistant/coachs → les coachs réglés, leurs valeurs de départ, les axes et les niveaux ; le catalogue des KPI lus
+/** GET /assistant/coachs → le métier réglé du Spécialiste vente (son portrait : celui de Troop, au neutre), leurs valeurs de départ, les axes et les niveaux ; le catalogue des KPI lus
  *  (AM_KPIS) et le modèle de chaque assistant (cockpit). */
 function ep_assistant_coachs(): array
 {
     $av = [];
-    foreach (array_keys(AM_COACHS) as $k) { $av[$k] = ($f = amAvatar($k)) !== null ? 'dashboard/avatars/' . $f : null; }
+    foreach (array_keys(AM_COACHS) as $k) { $av[$k] = AGT_PORTRAITS . sprintf('metiers/trooper_M04-direction_%s_specialiste-vente_H3-neutre.svg', AGT_AGENTS['specialiste-vente']['code']); }
     $def = array_map(static fn ($c) => ['objectifs' => coObjectifsDepart($c['objectifs'] ?? [])] + $c, AM_COACHS);
     // Le modèle de chaque assistant (19/11/2026) : les coachs partagent `assistantMagasin`, le Professeur a le sien.
     $modeles = ['coachs' => amModele(), 'professeur' => aiaProfesseurModele()];
@@ -1335,9 +1293,9 @@ function ep_assistant_coachs(): array
 }
 
 /**
- * POST /assistant/coachs {coachs:{pierre:{nom, dit, ton, accents:{budget:{niveau, verifie}, …}, objectifs:{foodCost: 40,
- * personnel: '', …}, outilsForces:['produits_vendus', …]}, coach:{…}}, professeur:{outilsForces:[…]}, qui} : publie le
- * réglage. Une cible vide : le coach ne suit pas cet objectif. Un outil forcé : l'assistant l'appelle à chaque question.
+ * POST /assistant/coachs {coachs:{vente:{nom, dit, ton, accents:{budget:{niveau, verifie}, …}, objectifs:{foodCost: 40,
+ * personnel: '', …}, outilsForces:['produits_vendus', …]}}, professeur:{outilsForces:[…]}, qui} : publie le réglage. Une
+ * clé d'avant les agents (pierre, coach) est ignorée, et ne reste pas dans le réglage. Une cible vide : le coach ne suit pas cet objectif. Un outil forcé : l'assistant l'appelle à chaque question.
  */
 function wr_assistant_coachs(): array
 {
@@ -1381,7 +1339,7 @@ function wr_assistant_coachs(): array
     if (($e = amOutilsRecus('professeur', $xp['outilsForces'] ?? [], AIA_PROF['nom'])) !== null) { http_response_code(422); return ['error' => $e]; }
     if (($of = amOutilsNormaux('professeur', $xp['outilsForces'] ?? [])) !== []) { $reg['professeur'] = ['outilsForces' => $of]; }
     aiaReglageEcrire('assistantCoachs', $reg, $qui);
-    if (function_exists('journalAdd')) { journalAdd($qui, 'Assistant', null, 'Coachs de l’assistant publiés' . ($reg ? ' (' . implode(', ', array_map(static fn ($k) => AM_COACHS[$k]['nom'] ?? AIA_PROF['nom'], array_keys($reg))) . ' réglés)' : ' (valeurs de départ)')); }
+    if (function_exists('journalAdd')) { journalAdd($qui, 'Assistant', null, 'Métier des agents publié' . ($reg ? ' (' . implode(', ', array_map(static fn ($k) => AM_COACHS[$k]['nom'] ?? AIA_PROF['nom'], array_keys($reg))) . ' réglés)' : ' (valeurs de départ)')); }
     return ['ok' => true] + ep_assistant_coachs();
 }
 
@@ -1403,6 +1361,26 @@ function amOutilsRecus(string $ton, mixed $x, string $nom): ?string
  * questions ne portent pas de nom de personne : le magasin et l'heure suffisent. Écriture : aiaGarderQuestion. */
 const AM_ORIGINES = ['tuile', 'liste', 'suite', 'libre'];
 
+/** Le nom de l'agent d'une question gardée (panel_aia_question.coach) : un des douze, le Professeur, ou, pour Mr. Pierre,
+ *  le Coach et le Coach Vente (retirés le 18/12/2026), « Avant les agents ». Une clé inconnue reste telle quelle. */
+function amNomGarde(string $cle): string
+{
+    if (in_array($cle, AM_AVANT_AGENTS, true)) { return AM_AVANT_NOM; }
+    return (agtNomsGardes() + ['professeur' => AIA_PROF])[$cle]['nom'] ?? $cle;
+}
+
+/** Les questions par agent ({k, n} du GROUP BY) : les assistants d'avant sur une ligne, `ancien`, en dernier. */
+function amParAgent(array $rangs): array
+{
+    $n = [];
+    foreach ($rangs as $r) { $nom = amNomGarde((string) $r['k']); $n[$nom] = ($n[$nom] ?? 0) + (int) $r['n']; }
+    $out = [];
+    foreach ($n as $nom => $c) { if ($nom !== AM_AVANT_NOM) { $out[] = ['coach' => $nom, 'n' => $c]; } }
+    usort($out, static fn ($a, $b) => $b['n'] <=> $a['n']);
+    if (isset($n[AM_AVANT_NOM])) { $out[] = ['coach' => AM_AVANT_NOM, 'n' => $n[AM_AVANT_NOM], 'ancien' => true]; }
+    return $out;
+}
+
 /** GET /assistant/questions-posees?jours=30 → les questions de la période : totaux, les plus posées, les dernières. */
 function ep_assistant_questions_posees(): array
 {
@@ -1411,8 +1389,7 @@ function ep_assistant_questions_posees(): array
     $du = date('Y-m-d 00:00:00', strtotime('-' . ($j - 1) . ' days'));
     $noms = [];
     foreach (fidMagasins() as $m) { $noms[(int) $m['id']] = (string) $m['nom']; }
-    // Les agents de l'équipe (04/12/2026), puis les assistants d'avant pour les questions déjà gardées.
-    $C = agtNomsGardes() + amCoachs() + ['professeur' => AIA_PROF];
+    // Les agents de l'équipe (04/12/2026) ; les questions des assistants d'avant tiennent sur une ligne (amNomGarde).
     $tot = Db::row('SELECT COUNT(*) n, COUNT(DISTINCT shop_id) mags, SUM(erreur IS NOT NULL) ko, ROUND(AVG(duree_ms)) ms, SUM(jetons_sortie) sortie FROM panel_aia_question WHERE cree_le >= ?', [$du]) ?: [];
     $par = static fn (string $col) => Db::rows("SELECT $col k, COUNT(*) n FROM panel_aia_question WHERE cree_le >= ? GROUP BY $col ORDER BY n DESC", [$du]);
     $top = Db::rows('SELECT LOWER(question) q, MIN(question) libelle, COUNT(*) n, COUNT(DISTINCT shop_id) mags, MAX(cree_le) dernier FROM panel_aia_question WHERE cree_le >= ? GROUP BY LOWER(question) ORDER BY n DESC, dernier DESC LIMIT 15', [$du]);
@@ -1421,11 +1398,11 @@ function ep_assistant_questions_posees(): array
         'jours' => $j,
         'total' => (int) ($tot['n'] ?? 0), 'magasins' => (int) ($tot['mags'] ?? 0), 'echecs' => (int) ($tot['ko'] ?? 0),
         'dureeMoyenneMs' => isset($tot['ms']) ? (int) $tot['ms'] : null, 'jetonsSortie' => (int) ($tot['sortie'] ?? 0),
-        'parCoach' => array_map(static fn ($r) => ['coach' => $C[$r['k']]['nom'] ?? $r['k'], 'n' => (int) $r['n']], $par('coach')),
+        'parCoach' => amParAgent($par('coach')),
         'parOrigine' => array_map(static fn ($r) => ['origine' => $r['k'], 'n' => (int) $r['n']], $par('origine')),
         'parMagasin' => array_map(static fn ($r) => ['magasin' => $noms[(int) $r['k']] ?? 'magasin ' . $r['k'], 'n' => (int) $r['n']], $par('shop_id')),
         'lesPlusPosees' => array_map(static fn ($r) => ['question' => $r['libelle'], 'n' => (int) $r['n'], 'magasins' => (int) $r['mags'], 'dernier' => $r['dernier']], $top),
-        'dernieres' => array_map(static fn ($r) => ['le' => $r['cree_le'], 'magasin' => $noms[(int) $r['shop_id']] ?? 'magasin ' . $r['shop_id'], 'coach' => $C[$r['coach']]['nom'] ?? $r['coach'],
+        'dernieres' => array_map(static fn ($r) => ['le' => $r['cree_le'], 'magasin' => $noms[(int) $r['shop_id']] ?? 'magasin ' . $r['shop_id'], 'coach' => amNomGarde((string) $r['coach']),
             'origine' => $r['origine'], 'rang' => (int) $r['rang'], 'question' => $r['question'], 'echec' => $r['erreur'] !== null, 'dureeMs' => $r['duree_ms'] !== null ? (int) $r['duree_ms'] : null], $der),
     ];
 }

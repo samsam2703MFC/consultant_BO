@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Les bundles du Coach Vente (17/11/2026, Sam : « le but est de créer des bundles pour augmenter la marge : coupler des
+ * Les bundles du Spécialiste vente (17/11/2026, Sam : « le but est de créer des bundles pour augmenter la marge : coupler des
  * produits qui ont une faible marge avec des produits à grande valeur ajoutée, pour augmenter la marge de base » ; maquette
  * docs/maquettes/promo-coach, puis « push it » : le dashboard crée la promotion au panel, l'équipe vient d'une liste des
  * Paramètres). L'onglet Promotions du dashboard magasin, à la place de la liste des promotions : 1 le constat, 2 les

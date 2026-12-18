@@ -39,6 +39,10 @@ declare(strict_types=1);
  *                        (src/horsmodule.php) ;
  *  - mar_sa_instagram_media : les dernières publications de chaque compte
  *                        Instagram, relues chez Meta (grille du profil) ;
+ *  - mar_sa_cm_conversation : la conversation du community manager qui prépare une publication, une question à la fois
+ *                        (src/cmpublication.php ; pas mar_sa_conversation, prise par les messages privés Instagram) ;
+ *  - mar_sa_validation : la validation par le franchiseur d'une publication du community manager (échéance = heure prévue) ;
+ *  - mar_sa_releve     : les relevés J+1 et J+7 de ses publications (portée, interactions, clics, dépense) ;
  *  - mar_sa_activite   : le journal d'activité.
  *
  * Les colonnes typées portent ce que le serveur interroge et ce qu'on lit en
@@ -46,9 +50,9 @@ declare(strict_types=1);
  * (réglages du studio visuel, ciblage de l'assistant, questions d'un formulaire).
  */
 /** Les tables du module, sans préfixe. */
-const SOC_TABLES = ['activite', 'api_audit', 'avis_scan', 'boost_demande', 'boutique', 'campagne', 'commentaire', 'content',
+const SOC_TABLES = ['activite', 'api_audit', 'avis_scan', 'boost_demande', 'boutique', 'campagne', 'cm_conversation', 'commentaire', 'content',
     'conversation', 'formulaire', 'google_suivi', 'groupe', 'instagram_media', 'lead', 'message', 'meta_objet', 'modele',
-    'modele_franchise', 'parametre', 'publication', 'publicite', 'rattachement', 'repost', 'repost_cible', 'resultat'];
+    'modele_franchise', 'parametre', 'publication', 'publicite', 'rattachement', 'releve', 'repost', 'repost_cible', 'resultat', 'validation'];
 
 /**
  * `social_*` → `mar_sa_*`, avant toute création de table. Pour chaque table :
@@ -304,6 +308,19 @@ function socInstall(): void
     // Le brouillon de l'assistant « Nouvelle publicité », un par personne (src/pubassistant.php).
     Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_pub_brouillon (utilisateur VARCHAR(160) PRIMARY KEY, etape TINYINT NOT NULL DEFAULT 1,'
         . 'data LONGTEXT NOT NULL, ' . $maj . ')' . $t);
+
+    // La publication par le community manager (18/12/2026, src/cmpublication.php) : sa conversation (une question à la fois,
+    // reprise à la dernière), la validation du franchiseur (rien ne part chez Meta sans `approuvee`), les relevés J+1 / J+7.
+    Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_cm_conversation (id VARCHAR(40) PRIMARY KEY, auteur VARCHAR(120) NOT NULL, origine VARCHAR(20) NOT NULL,'
+        . 'contexte LONGTEXT NOT NULL, reponses LONGTEXT NOT NULL, statut VARCHAR(12) NOT NULL DEFAULT \'en_cours\', content_id VARCHAR(64) NULL,'
+        // À la microseconde : « la dernière conversation en cours » ne dépend pas de deux réponses dans la même seconde.
+        . 'cree_le DATETIME(6) NOT NULL, maj_le DATETIME(6) NOT NULL, KEY idx_auteur (auteur, statut))' . $t);
+    Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_validation (content_id VARCHAR(64) PRIMARY KEY, statut VARCHAR(12) NOT NULL DEFAULT \'en_attente\','
+        . 'demandee_par VARCHAR(120) NOT NULL, demandee_le DATETIME NOT NULL, echeance DATETIME NOT NULL, decidee_par VARCHAR(120) NULL,'
+        . 'decidee_le DATETIME NULL, motif TEXT NULL, boost_centimes INT NOT NULL DEFAULT 0, KEY idx_statut (statut, echeance))' . $t);
+    Db::exec('CREATE TABLE IF NOT EXISTS mar_sa_releve (id BIGINT AUTO_INCREMENT PRIMARY KEY, publication_id BIGINT NOT NULL, jour TINYINT NOT NULL,'
+        . 'releve_le DATETIME NOT NULL, portee INT NULL, interactions INT NULL, clics INT NULL, depense_centimes INT NULL, motif VARCHAR(300) NULL,'
+        . 'brut LONGTEXT NOT NULL, UNIQUE KEY uq_jour (publication_id, jour))' . $t);
 
     Db::hasTable('mar_sa_parametre', true);
     socMigrerParametres();

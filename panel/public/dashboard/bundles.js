@@ -1,4 +1,4 @@
-/* Dashboard magasin › Promotions : les bundles du Coach Vente (17/11/2026, maquette docs/maquettes/promo-coach, « push it »).
+/* Dashboard magasin › Promotions : les bundles du Spécialiste vente (17/11/2026, le Coach Vente d'alors, maquette docs/maquettes/promo-coach, « push it »).
  *
  * À la place de la liste des promotions : 1 le constat (la marge de base, chaque produit en marge × pièces vendues),
  * 2 les couples (un produit qui attire mais rapporte peu + un produit à grande valeur ajoutée), 3 le prix du bundle,
@@ -22,6 +22,9 @@
   const PHASES = ['Le constat', 'Les couples', 'Le prix', 'La fiche', 'Le lancement'];
   const PRISES = [[0.05, '1 client sur 20'], [0.1, '1 client sur 10'], [0.2, '1 client sur 5']];
 
+  // Le portrait du Spécialiste vente quand l'équipe n'en a pas rendu : celui de Troop, au neutre (18/12/2026 : le
+  // portrait du Coach Vente est retiré).
+  const PORTRAIT_VENTE = '/trooper/metiers/trooper_M04-direction_MET-27_specialiste-vente_H3-neutre.svg';
   const st = { shop: null, api: '../api/cockpit', el: null, aller: null, coach: null, d: null, err: null, phase: 1, sel: 0, prix: null, nom: '', duree: '1m', canal: 'tous',
     envoyer: true, prise: 0.1, occupe: false, res: null, flash: null };
 
@@ -152,7 +155,7 @@
   function tete(titre, bulle) {
     const pas = PHASES.map((p, i) => { const n = i + 1, fait = n < st.phase, on = n === st.phase, ok = fait && st.phase < 5;
       return `<li class="${fait ? 'fait' : (on ? 'on' : '')}">${ok ? `<button type="button" data-bdphase="${n}">` : ''}<span>${fait ? '✓' : n}</span>${p}${ok ? '</button>' : ''}</li>`; }).join('');
-    return `<header class="bd-h"><img class="bd-av${st.portrait ? ' ag' : ''}" src="${esc(st.portrait || 'avatars/vente.png')}" alt="Spécialiste vente"><div><span class="bd-k">Spécialiste vente · créer un bundle qui monte votre marge</span><h2>${esc(titre)}</h2><p>${esc(bulle)}</p></div><ol class="bd-pas">${pas}</ol></header>`;
+    return `<header class="bd-h"><img class="bd-av ag" src="${esc(st.portrait || PORTRAIT_VENTE)}" alt="Spécialiste vente"><div><span class="bd-k">Spécialiste vente · créer un bundle qui monte votre marge</span><h2>${esc(titre)}</h2><p>${esc(bulle)}</p></div><ol class="bd-pas">${pas}</ol></header>`;
   }
   const pied = (boutons, mu) => `<footer class="bd-act">${boutons}${st.coach ? '<button type="button" class="bd-lien" data-bd="coach">En discuter avec le Spécialiste vente ›</button>' : ''}<span class="esp"></span><span class="mu">${mu || ''}</span></footer>`;
   const tuile = (k, v, s, cl) => `<div class="bd-tuile${cl ? ' ' + cl : ''}"><div class="k">${esc(k)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
@@ -251,7 +254,7 @@
     const env = b.envoi, ok = env && !env.erreur;
     const pt = (fait, n) => `<span class="bd-pt ${fait ? 'fait' : 'att'}">${fait ? '✓' : n}</span>`;
     return `<header class="bd-ok-h"><span class="bd-coche-g"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-        <div><h2>« ${esc(b.nom)} » est lancé</h2><p>1 ${esc(b.xNom.toLowerCase())} + 1 ${esc(nomCourt(b.yNom).toLowerCase())} pour ${eur(b.prix)} · en caisse du <b>${esc(jour(new Date(b.du + 'T12:00:00')))} à l’ouverture</b> au ${esc(jour(new Date(b.au + 'T12:00:00')))} au soir</p></div><img class="bd-av" src="avatars/vente.png" alt="Coach Vente"></header>
+        <div><h2>« ${esc(b.nom)} » est lancé</h2><p>1 ${esc(b.xNom.toLowerCase())} + 1 ${esc(nomCourt(b.yNom).toLowerCase())} pour ${eur(b.prix)} · en caisse du <b>${esc(jour(new Date(b.du + 'T12:00:00')))} à l’ouverture</b> au ${esc(jour(new Date(b.au + 'T12:00:00')))} au soir</p></div><img class="bd-av ag" src="${esc(st.portrait || PORTRAIT_VENTE)}" alt="Spécialiste vente"></header>
       ${R.panelErreur ? `<div class="bd-flash ko">Le panel l’a créée sans l’activer : ${esc(R.panelErreur)}. Elle est restée en brouillon au panel.</div>` : ''}
       <div class="bd-deux"><div><p class="bd-t">Où en est la promotion</p><ul class="bd-tl">
           <li>${pt(true)}Validée et créée au panel${b.panelId ? ' (n° ' + b.panelId + ')' : ''}<span>${esc(jmS(b.le))} ${esc(String(b.le).slice(11, 16))}</span></li>

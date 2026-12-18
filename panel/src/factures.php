@@ -51,6 +51,7 @@ require_once __DIR__ . '/tfb_appel.php';   // la famille d'appel à TF Buddy (03
  *        lit les mêmes, par les mêmes fonctions (audit des doublons du 03/12/2026, doublon 8)
  *   GET  /dashboard/factures/impayes-clients?shop=                    les entreprises aux impayés, chacune comptée
  *   GET  /dashboard/factures/client?shop=&client=                     toutes les factures d'un client, payées comprises
+ *   GET  /dashboard/factures/par-tva?shop=&tva=                       l'entreprise du magasin qui porte ce numéro de TVA (18/12/2026)
  *   GET  /dashboard/factures/peppol?shop=&clients=1,2                 l'inscription du magasin, les entreprises prêtes ou non
  *   GET  /dashboard/factures/compte?shop=                             le nombre de clients à facturer, pour le rail
  *   GET  /dashboard/factures/document?shop=&type=facture|correction|recap&id=&lang=&periode=   la pièce, au gabarit des documents
@@ -826,6 +827,55 @@ function ep_factures_client(int $shop): array
         static fn ($f) => $f['client']['id'] === $cl || $f['client']['id'] === 0));
     usort($F, static fn ($a, $b) => [$b['date'], $b['id']] <=> [$a['date'], $a['id']]);
     return ['ok' => true, 'client' => $cl, 'factures' => $F, 'resume' => facResume($F), 'magasin' => caiMagasin()];
+}
+/** Les pays de l'Union dont un numéro de TVA se reconnaît dans la recherche d'Émises (préfixe VIES ; EL pour la Grèce). */
+const FAC_TVA_PAYS = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'EL', 'ES', 'FI', 'FR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'XI'];
+
+/**
+ * Un numéro de TVA remis en forme, ou null si le texte n'en est pas un (18/12/2026, Sam : « get factures from id company » ;
+ * maquette `docs/maquettes/factures-par-tva`). Belge : « BE » + 10 chiffres, depuis `BE0412.338.901`, `be 0412 338 901`
+ * ou `0412338901` ; un numéro d'entreprise commence par 0 ou 1. Pas l'ancien numéro à 9 chiffres : il se lirait pendant
+ * qu'on tape les dix (une lecture pour rien à chaque fois). Ailleurs dans l'Union : le
+ * préfixe du pays et 8 à 12 signes, dont 7 chiffres au moins. La même règle que `tvaForme` de factures.js. Fonction pure.
+ */
+function facTvaForme(string $q): ?string
+{
+    $s = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $q));
+    if (preg_match('/^(?:BE)?([01]\d{9})$/', $s, $m)) { return 'BE' . $m[1]; }
+    if (preg_match('/^([A-Z]{2})[0-9A-Z]{8,12}$/', $s, $m) && $m[1] !== 'BE' && in_array($m[1], FAC_TVA_PAYS, true)
+        && preg_match_all('/\d/', $s) >= 7) {
+        return $s;
+    }
+    return null;
+}
+
+/**
+ * Les entreprises du magasin qui portent ce numéro de TVA, par liste blanche `{id, nom, tva, ville}` (cinq au plus) ;
+ * `$liste` : celle de pclListe (`[id => pclCourt]`). Fonction pure.
+ */
+function facEntreprisesTva(array $liste, string $tva): array
+{
+    $out = [];
+    foreach ($liste as $c) {
+        if (!is_array($c) || (int) ($c['id'] ?? 0) <= 0 || facTvaForme((string) ($c['tva'] ?? '')) !== $tva) { continue; }
+        $out[] = ['id' => (int) $c['id'], 'nom' => (string) ($c['nom'] ?? ''), 'tva' => $tva, 'ville' => (string) ($c['ville'] ?? '')];
+        if (count($out) >= 5) { break; }
+    }
+    return $out;
+}
+
+/**
+ * GET /dashboard/factures/par-tva?tva= — l'entreprise du magasin qui porte ce numéro de TVA (18/12/2026) : la liste des
+ * entreprises de TF Buddy (`/shops/{s}/clients?type=b2b`, gardée un quart d'heure comme dans Clients), rien d'autre ; pas
+ * de VIES (il chercherait hors du magasin). Une lecture, aucune écriture. Ses factures : `/dashboard/factures/client`.
+ */
+function ep_factures_par_tva(int $shop): array
+{
+    $tva = facTvaForme((string) ($_GET['tva'] ?? ''));
+    if ($tva === null) { http_response_code(400); return ['error' => 'numéro de TVA illisible']; }
+    $L = pclListe($shop, 'b2b');
+    if ($L === null) { return ['ok' => false, 'refus' => false, 'motif' => 'TF Buddy ne rend pas les entreprises du magasin.']; }
+    return ['ok' => true, 'tva' => $tva, 'entreprises' => facEntreprisesTva($L, $tva), 'magasin' => caiMagasin()];
 }
 /** GET /dashboard/factures/avoir?id= — les lignes d'une facture, pour une note de crédit. */
 function ep_factures_avoir(int $shop): array
@@ -1830,7 +1880,7 @@ function wr_factures(string $action): array
 function facRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/dashboard/factures/')) { return null; }
-    if ($method === 'GET' && preg_match('#^/dashboard/factures/(a-facturer|tickets|emises|facture|avoir|impayees|compte|peppol|produits|impayes-clients|client)$#', $path, $m)) {
+    if ($method === 'GET' && preg_match('#^/dashboard/factures/(a-facturer|tickets|emises|facture|avoir|impayees|compte|peppol|produits|impayes-clients|client|par-tva)$#', $path, $m)) {
         $shop = achShop();
         if ($shop <= 0) { return achMauvaisShop(); }
         return match ($m[1]) {
@@ -1838,6 +1888,7 @@ function facRoute(string $method, string $path): ?array
             'facture' => ep_factures_facture($shop), 'avoir' => ep_factures_avoir($shop), 'impayees' => ep_factures_impayees($shop),
             'compte' => ep_factures_compte($shop), 'peppol' => ep_factures_peppol($shop), 'produits' => ep_factures_produits($shop),
             'impayes-clients' => ep_factures_impayes_clients($shop), 'client' => ep_factures_client($shop),
+            'par-tva' => ep_factures_par_tva($shop),
         };
     }
     // Le ZIP des factures cochées (lot 4) : une lecture, le fichier sort tel quel ; un refus sort en JSON.
