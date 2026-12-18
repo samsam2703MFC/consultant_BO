@@ -109,3 +109,13 @@ refus du formulaire du helpdesk (`hdkPreparer`), que la page devance.
 
 `cote-nl.png` (avant / après), `nl-1-en-cours.png`, `nl-2-avant.png`, `nl-3-verslag.png`, `nl-4-telefoon.png`, `nl-5-fr.png` :
 `node consultant/docs/maquettes/visio-sujets/capturer-nl.cjs` (18 vérifications, API simulée).
+
+## « + Un consultant » dans les participants (18/12/2026)
+
+Sam : « rajouter la liste des consultants dans les ajouts ». Sous la ligne d'ajout libre des participants (étape 2 de
+« Créer une visite » en visio, et l'étape « visite » d'une visite déjà créée), une liste « + Un consultant » : les
+consultants du cockpit qui ont une adresse lisible et ne sont pas déjà dans la liste. En choisir un l'ajoute tout de suite
+(rôle Consultant, son adresse du cockpit, « ajouté ») ; il reçoit son lien comme les autres. Code : `suivi-visio.js`
+(`ajoutCons`), `suivi-visio-tpl.js`, `suivi-vals.js` (les consultants passés à `visioVals`). Captures :
+`code-6-consultant-liste.png` (la liste), `code-7-consultant-ajoute.png` (Consultant C ajouté), par
+`node consultant/docs/maquettes/visio-sujets/capturer-etape2.cjs` (9 vérifications).
