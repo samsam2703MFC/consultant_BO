@@ -112,5 +112,20 @@ $rm = $page('recrutement/app/crm/web/src/main.tsx');
 verifier('Recrutement : le rail commun et sa copie de rail.css', str_contains($rn, '<Rail ') && str_contains($ra, "portail: 'recrutement'")
     && str_contains($rm, "import './rail.css'") && !str_contains($rn, 'crm-nav-favs'), true);
 
+// Le sélecteur du CRM (crm_portails_de, recrutement/app/crm/api/index.php — lu ici sans charger le CRM) : le Marketing sans
+// adresse https passe par l'« aller » du Cockpit (18/12/2026, « Marketing — Adresse inconnue » au CRM).
+$crm = $page('recrutement/app/crm/api/index.php');
+if (preg_match('/^function crm_portails_de\(.*?^}$/ms', $crm, $m)) {
+    eval($m[0]);
+    $c = $urls(crm_portails_de('https://h.be/consulant_bo/api/cockpit', '', ''));
+    verifier('CRM : Marketing sans adresse → aller du Cockpit', $c['marketing'], 'https://h.be/consulant_bo/api/cockpit/acces/aller?vers=marketing');
+    verifier('CRM : Marketing en http → aller du Cockpit', $urls(crm_portails_de('https://h.be/consulant_bo/api/cockpit', 'http://185.180.206.46/marketing/api', ''))['marketing'],
+        'https://h.be/consulant_bo/api/cockpit/acces/aller?vers=marketing');
+    verifier('CRM : Marketing en https → sa page', $urls(crm_portails_de('https://h.be/consulant_bo/api/cockpit', 'https://m.be/marketing/api', ''))['marketing'], 'https://m.be/marketing/');
+    verifier('CRM : sans Cockpit https, Marketing grisé', $urls(crm_portails_de('http://10.0.0.1/api/cockpit', '', ''))['marketing'], null);
+} else {
+    verifier('CRM : crm_portails_de introuvable', false, true);
+}
+
 if ($echecs) { fwrite(STDERR, "ÉCHEC\n - " . implode("\n - ", $echecs) . "\n"); exit(1); }
 echo "OK — sélecteur des portails\n";

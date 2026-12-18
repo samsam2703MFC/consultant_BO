@@ -3797,6 +3797,9 @@ function document_get(int $id): ?array
  * (`accesPortailsDe` de shared/src/acces.php, dépôt consultant_BO). $cockpit : l'adresse de l'API du Cockpit
  * (…/api/cockpit) ; $mar : celle du Marketing (…/api) ; $tro : la page de Troop. Une adresse illisible = null (grisé).
  * Formation et Agents IA sont sur le serveur du Cockpit (/formation/, /trooper/) : seulement si son adresse est en https.
+ * Le Marketing sans adresse https à lui (18/12/2026, Sam : « Marketing — Adresse inconnue » ; `mar_api_url` n'est publiée
+ * par personne et sa page n'est servie qu'en http) passe par l'« aller » du Cockpit, qui connaît sa page et ouvre sa
+ * session par un ticket — le lien que suit déjà le sélecteur du Cockpit.
  */
 function crm_portails_de(string $cockpit, string $mar, string $tro): array
 {
@@ -3809,7 +3812,7 @@ function crm_portails_de(string $cockpit, string $mar, string $tro): array
     $pil = $propre($cockpit, '/api/cockpit');
     $origine = $pil !== null && preg_match('#^https://[^/]+#i', $pil, $m) ? $m[0] : null;
     return [
-        ['cle' => 'marketing',   'nom' => 'Marketing',   'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => $propre($mar, '/api')],
+        ['cle' => 'marketing',   'nom' => 'Marketing',   'role' => 'Campagnes, réseaux sociaux, catalogues', 'url' => $propre($mar, '/api') ?? ($pil !== null ? $pil . 'api/cockpit/acces/aller?vers=marketing' : null)],
         ['cle' => 'recrutement', 'nom' => 'Recrutement', 'role' => 'Candidats, développement, contrats',      'url' => './'],
         ['cle' => 'formation',   'nom' => 'Formation',   'role' => 'Formations, manuel du réseau, examens',    'url' => $origine ? $origine . '/formation/' : null],
         ['cle' => 'ouvertures',  'nom' => 'Ouvertures',  'role' => 'Suivi des ouvertures, formation du franchisé', 'url' => $origine ? $origine . '/ouvertures/' : null],   // 16/12/2026
