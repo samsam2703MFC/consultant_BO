@@ -1035,6 +1035,14 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   téléphone. ») : la fiche reste en v1.18. SOP-PIL-01 v1.12 inchangée. Captures non refaites (garde d'accès ; fichiers
   servis identiques à la branche de déploiement). NL à relire. À décider : une étape de la SOP (lundi) pour présenter la
   feuille et écrire les défis.
+- **18/12/2026 — ART-PIL-01 v1.20 écrite, NON encodée** (dashboard jusqu'à `57e7a57a` du 17/12, 7 commits depuis
+  `dd3235df`) : onglet Année, la carte « {année} face à {année − 1} · au rapport de caisse » (`6c6eb5f5`) — nouvelle
+  partie 35 « Face à l'an passé, au rapport de caisse » (parties 35 à 39 renumérotées 36 à 40, sans capture), une
+  question. Hors champ : magasin sans Instagram, « Préparer mes posts » vers l'éditeur du siège, « Mon texte » et charte
+  pour information dans l'Assistant IA, catalogue en pages PDF/JPG, Se former › portail Ouvertures. Encodage refusé de
+  nouveau (401 « Connectez-vous avec votre téléphone. ») : la fiche reste en v1.18 au serveur. SOP-PIL-01 v1.12 inchangée.
+  Captures non refaites (garde d'accès, https coupé ; `dashboard.js` servi identique à la branche de déploiement). NL à
+  relire. À décider : les couleurs de la carte (le code : rouge `--stop` ; la note de l'écran dit « bordeaux »).
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
