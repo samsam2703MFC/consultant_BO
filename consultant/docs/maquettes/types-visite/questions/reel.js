@@ -83,7 +83,7 @@ const CHAMPS_TYPE = ['nom', 'duree', 'profil', 'actif', 'annoncee', 'mode', 'rap
 const nomTache = id => (TACHE[id] || {}).nom || (MAG[id] || {}).nom || '';
 async function ecrire(r, m, u){
   const chemin = u.pathname.replace(/^.*\/api\/cockpit/, '');
-  if (m === 'POST' && chemin === '/ecrans/vue') { return json(r, { ok: true }); }
+  if (m === 'POST' && (chemin === '/ecrans/vue' || chemin === '/ecrans/rail')) { return json(r, { ok: true }); }
   if (m === 'POST' && chemin === '/visites/questions-ia') { return questionsIa(r); }
   let corps = null; try { corps = JSON.parse(r.request().postData() || 'null'); } catch (e) { corps = null; }
   ECRITS.push({ m, chemin, corps });
@@ -247,7 +247,8 @@ function questionsIa(r){
       panneau: txt(document.querySelector('.sva-cb-pt span')) || null }; });
   const fermerPanneau = async () => { await p.evaluate(() => document.querySelector('.sva-cb-pt button').click()); await p.waitForFunction(() => !document.querySelector('.sva-cb-p'), null, { timeout: 10000 }); };
   const ouvrirChecklists = async () => { await clic('^\\+ Checklist TF Buddy$'); await p.waitForSelector('#sva-l2-clq', { timeout: 10000 }); };
-  const ecritures = () => appels.filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/vue/.test(a));
+  // Le rail déclare ses entrées (POST /ecrans/rail, une fois par jour) : pas une écriture du geste.
+  const ecritures = () => appels.filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/(vue|rail)/.test(a));
 
   const txt = s => String(s || '').replace(/\s+/g, ' ').trim();
   const attendre = (f, a) => p.waitForFunction(f, a, { timeout: 15000 });

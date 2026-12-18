@@ -25,7 +25,7 @@
       terminee: 'La visio est terminée.', rejoindre: 'Rejoindre la visio ↗', lienArrive: 'Le lien de la visio arrive par courriel.',
       cr: 'Le compte rendu', crEnvoye: d => 'Envoyé le ' + d + ' à chaque participant.', pdf: 'Le PDF', fait: 'fait', avantLe: 'avant le ', parFr: 'par le franchiseur · ',
       aucuneAction: 'Aucune action décidée.', sujetsT: 'Les sujets de la réunion', nSujets: n => n + ' sujet' + (n > 1 ? 's' : ''),
-      sujetsDe: m => 'les demandes de ' + m + ' au bureau, et celles ajoutées pour la visio', aucunSujet: 'Aucun sujet pour l’instant : posez le vôtre ci-dessous.',
+      sujetsDe: m => 'les demandes de ' + m + ' au bureau, et celles ajoutées pour la visio', aucunSujet: 'Aucun sujet pour l’instant : posez le vôtre ci-dessous.', aucunSujetSeul: 'Aucun sujet pour l’instant.',
       pvT: 'Photos à envoyer avant la visio', recues: (r, n) => r + ' reçue' + (r > 1 ? 's' : '') + ' sur ' + n, ouvrir: 'Ouvrir ▾', recue: 'reçue', envPhoto: 'Envoyer la photo',
       apres: 'Après la visio : le compte rendu en PDF arrive ici et dans votre boîte ; vos actions sont dans votre plan d’action, avec leur échéance.',
       illisible: 'Cette photo ne se lit pas.', photoOk: 'Photo reçue, merci.', refusee: 'Refusée', sansRep: 'sans réponse', choisir: 'Choisissez le sujet de la demande.',
@@ -41,7 +41,7 @@
       terminee: 'De videoconferentie is afgelopen.', rejoindre: 'Naar de videoconferentie ↗', lienArrive: 'De link van de videoconferentie komt per e-mail.',
       cr: 'Het verslag', crEnvoye: d => 'Op ' + d + ' naar elke deelnemer verstuurd.', pdf: 'De pdf', fait: 'gedaan', avantLe: 'vóór ', parFr: 'door de franchisegever · ',
       aucuneAction: 'Geen acties beslist.', sujetsT: 'De onderwerpen van de vergadering', nSujets: n => n + (n === 1 ? ' onderwerp' : ' onderwerpen'),
-      sujetsDe: m => 'de vragen van ' + m + ' aan het kantoor, en die toegevoegd voor de videoconferentie', aucunSujet: 'Nog geen onderwerp: stel hieronder uw vraag.',
+      sujetsDe: m => 'de vragen van ' + m + ' aan het kantoor, en die toegevoegd voor de videoconferentie', aucunSujet: 'Nog geen onderwerp: stel hieronder uw vraag.', aucunSujetSeul: 'Nog geen onderwerp.',
       pvT: 'Foto’s om te sturen vóór de videoconferentie', recues: (r, n) => r + ' ontvangen op ' + n, ouvrir: 'Openen ▾', recue: 'ontvangen', envPhoto: 'Foto sturen',
       apres: 'Na de videoconferentie: het verslag in pdf komt hier en in uw mailbox; uw acties staan in uw actieplan, met hun deadline.',
       illisible: 'Deze foto kan niet gelezen worden.', photoOk: 'Foto ontvangen, bedankt.', refusee: 'Geweigerd', sansRep: 'zonder antwoord', choisir: 'Kies het onderwerp van de vraag.',
@@ -139,7 +139,7 @@
     const S = D.sujets || [];
     h += `<div class="rv-carte"><h2>${esc(L.sujetsT)}</h2><div class="rv-mu">${esc(L.nSujets(S.length) + ' · ' + L.sujetsDe(v.magasin))}</div>
       ${D.erreur ? `<div class="rv-mu ko" style="margin-top:6px">${esc(D.erreur)}</div>` : ''}
-      ${S.length ? S.map(sujetHtml).join('') : `<p class="rv-mu">${esc(L.aucunSujet)}</p>`}
+      ${S.length ? S.map(sujetHtml).join('') : `<p class="rv-mu">${esc(D.formulaire ? L.aucunSujet : L.aucunSujetSeul)}</p>`}
       ${D.formulaire && !(v.enCours && !v.terminee) ? formHtml(false) : ''}</div>`;
     const PH = D.photos || [];
     if (PH.length) {
