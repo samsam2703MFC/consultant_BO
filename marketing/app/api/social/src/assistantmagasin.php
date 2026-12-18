@@ -68,6 +68,7 @@ function sfCmEdApercu(string $shop, array $b): array
     if (($p['produit'] ?? null) !== null && !isset(sfAbPermis($sources)[(string) $p['produit']])) {
         throw new HttpError(422, 'Ce produit n’est ni dans la gamme en cours, ni dans une campagne du réseau, ni au webshop de la boutique.');
     }
+    SocVaTrace::$svg = null; SocVaTrace::$textes = null;
     $n = sfAbPrete($shop, $p, $jour, sfAbModeles(), $sources) ?? throw new HttpError(422, 'Ce modèle n’est pas (ou plus) ouvert par le réseau.');
     $err = array_values((array) $n['erreurs']);
     $mag = sfCmEdMagasinDe($shop, $err[0] ?? null);
@@ -79,7 +80,9 @@ function sfCmEdApercu(string $shop, array $b): array
     $options = socCmSiegeOptions($shop, ($n['produit'] ?? null) !== null ? (string) $n['produit'] : null, $jour);
     // Les phrases du réseau dans la langue de sa Page (la carte du siège les montre en français).
     $options['phrases'] = sfCmPhrases($mag['langue'], $jour);
-    return ['proposition' => $prop, 'voir' => $shop, 'image' => $n['image'], 'pages' => [$page], 'options' => $options];
+    // La carte du post (18/12/2026) : ses textes changés (le sien seulement), ceux de Trooper, son animation.
+    $prop['textes'] = array_intersect_key(socVaTextesCarte($p['textes'] ?? null), [$shop => true]);
+    return ['proposition' => $prop, 'voir' => $shop, 'image' => $n['image'], 'pages' => [$page], 'options' => $options] + socCmCarteDuDessin($n);
 }
 
 /** Les produits qu'il peut poster (son catalogue, gamme, campagnes et webshop), par catégorie ; sans photo, dit. */

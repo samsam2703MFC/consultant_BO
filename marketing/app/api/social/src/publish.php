@@ -278,6 +278,12 @@ function socPublishFb(array $post, array $shop, string $message): string
     $tok = Meta::pageToken($pid);
     // Repost automatique en partage : un lien vers le post de la marque (src/repost.php).
     if (($post['repost']['mode'] ?? '') === 'partage') { return socRepostPartager($post, $shop, $pid, $tok); }
+    // Un post animé (18/12/2026, src/anime.php) : sa vidéo, rendue par la régie et versée dans la médiathèque de TF Buddy
+    // (un lien signé à l'instant) ; sans vidéo prête, le post part en photo (la raison reste dans `anime.erreur`).
+    if (is_array($post['anime'] ?? null) && function_exists('socAnimeVideo') && ($v = socAnimeVideo($post)) !== null) {
+        $r = Meta::call('POST', $pid . '/videos', ['file_url' => $v, 'description' => $message, 'title' => (string) ($post['title'] ?? '')], $tok);
+        return (string) ($r['id'] ?? '');
+    }
     [$imgs, $video] = socMedias($post, (string) $shop['id']);
     // Le lien peut citer le webshop de la boutique ou la page du produit : résolu boutique par boutique.
     $link = socFill(trim((string) ($post['link'] ?? '')), $shop, socPostProduit($post), $shop['langs'][0] ?? 'fr');

@@ -318,7 +318,12 @@ function sfCmVersTroop(array $p): array
         'sans_cadeau' => !empty($p['sansCadeau'] ?? $p['sans_cadeau'] ?? false) ? true : null,
         'sans_pastille' => !empty($p['sansPastille'] ?? $p['sans_pastille'] ?? false) ? true : null,
         // L'événement du plan du mois (12/12/2026) : ses quatre champs, relus par sfCmEvenement.
-        'evenement' => is_array($p['evenement'] ?? null) ? array_intersect_key($p['evenement'], array_flip(['quoi', 'jour', 'de', 'a', 'phrase'])) : null],
+        'evenement' => is_array($p['evenement'] ?? null) ? array_intersect_key($p['evenement'], array_flip(['quoi', 'jour', 'de', 'a', 'phrase'])) : null,
+        // La carte du post (18/12/2026, maquette docs/maquettes/carte-post-textes-animation) : les textes changés de chaque
+        // magasin, la place du texte, le modèle d'animation ; relus par sfCmNormaliser.
+        'textes' => is_array($p['textes'] ?? null) ? $p['textes'] : null,
+        'position' => is_string($p['position'] ?? null) ? $p['position'] : null,
+        'anime' => is_string($p['anime'] ?? null) ? $p['anime'] : null],
         static fn ($v) => $v !== null && $v !== '');
 }
 
@@ -543,6 +548,9 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
             $n['phrase'] = mb_substr($f, 0, $libre);
             if ($n['phrase'] === '') { $err[] = 'Complète la phrase.'; }
         }
+        // Le post animé (18/12/2026, src/anime.php) : La vitrine, sauf le défilement qui montre les produits d'une sélection.
+        $anime = empty($tpl['gamme']) && $prod !== null && function_exists('socAnimeModele') ? socAnimeModele($p['anime'] ?? null) : null;
+        if ($anime !== null) { $p['mise'] = $anime === 'defile' ? 'selection' : 'vitrine'; unset($p['style']); }
         // Le dessin : la mise en page, les autres produits d'une sélection, le fond (celui demandé, sinon celui de la mise).
         if ($n['mise'] !== 'gamme') {
             $autres = $prod !== null ? sfCmAutres($cat, $prod, (array) ($p['autres'] ?? []), $brief !== null ? $produitsBrief : null) : [];
@@ -590,6 +598,11 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         }
         // La phrase d'une sélection ouvre le texte (12/12/2026), comme sfPostCreer le publiera.
         if ($n['phraseSelection'] !== null && $n['phraseSelection'] !== '') { $n['texte'] = sfCmAvecPhrase($n['texte'], $n['phraseSelection']); }
+        // La carte du post (18/12/2026) : la place du texte (La vitrine), les textes changés pour CE magasin, l'animation.
+        $n['position'] = in_array($p['position'] ?? null, SOC_VA_POSITIONS, true) ? (string) $p['position'] : 'haut';
+        $n['textes'] = socVaTextesNets(is_array($p['textes'] ?? null) ? ($p['textes'][$shop] ?? null) : null);
+        $n['anime'] = $anime;
+        if ($anime === 'defile' && $n['mise'] !== 'selection') { $err[] = 'Le défilement montre plusieurs produits : choisis « Plusieurs d’une catégorie ».'; }
         $n['erreurs'] = $err;
         $out[$jour] = $n;
         $rang++;

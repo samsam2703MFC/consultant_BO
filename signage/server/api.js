@@ -39,7 +39,7 @@ import { importCatalog, catalogImportStatus, startCatalogSync } from './tfbcatal
 import { s3Configured, S3Error } from './s3.js';
 import { storeMediaFile, freeMediaName, removeMediaFile, mediaStorage, mediaMaxBytes, mediaStorageStatus, checkMediaStorage, startMediaMigration } from './media-store.js';
 import { runConnectionTest, runDeployTests, tcpPing } from './livetest.js';
-import { storyHooks, listStoryFilms, startStoryRender, storyRender, resolveStore, StoryError } from './story-render.js';
+import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, storyRender, resolveStore, StoryError } from './story-render.js';
 import { storeMatcher } from './campaign-video.js';
 
 function sessionToken(req) {
@@ -1071,6 +1071,13 @@ function absoluteUrl(req, p) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   return host ? `${proto}://${host}${p}` : p;
 }
+// Une demande venue de ce serveur même, sans passer par Apache.
+function isLocalRequest(req) {
+  const ip = String(req.socket.remoteAddress || '');
+  const local = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+  return local && !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-host'] && !req.headers.forwarded;
+}
+
 async function storyRoute(req, url, readBody, ctx, path, send) {
   if (req.method === 'GET' && path === '/story-config') {
     return send(200, { marketingUrl: marketingPublicUrl(), width: 1080, height: 1920, fps: 30, storage: s3Configured() ? 's3' : 'local' });
@@ -1207,6 +1214,29 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
       const snap = getDb().prepare(`SELECT payload FROM mar_sig_snapshots WHERE kind = 'playlist' AND version = ?`).get(+mm[1]);
       if (!snap) return send(404, { error: 'snapshot introuvable' });
       return send(200, JSON.parse(snap.payload));
+    }
+
+    // ---- rendus des posts animés du Social (18/12/2026) ----------------------
+    // Route interne : seulement depuis ce serveur (le Social, par 127.0.0.1),
+    // jamais par Apache (qui pose X-Forwarded-For) ni d'ailleurs.
+    if (path === '/rendus-svg' || path.startsWith('/rendus-svg/')) {
+      if (!isLocalRequest(req)) return send(403, { error: 'route interne de la régie : ouverte au Social de ce serveur seulement' });
+      if (req.method === 'POST' && path === '/rendus-svg') {
+        const body = await readBody();
+        try {
+          const out = startSvgRender({ svg: body.svg, duree: body.duree, largeur: body.largeur, hauteur: body.hauteur });
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/rendus-svg/${out.id}` });
+        } catch (e) {
+          if (e instanceof StoryError) return send(e.status, { error: e.message });
+          throw e;
+        }
+      }
+      if (req.method === 'GET' && (mm = m(/^\/rendus-svg\/([a-f0-9]{24})$/))) {
+        const r = storyRender(mm[1]);
+        if (!r || r.filmId !== 'svg') return send(404, { error: 'rendu inconnu' });
+        return send(200, r);
+      }
+      return send(404, { error: `route inconnue : ${req.method} ${path}` });
     }
 
     // ---- stories Facebook / Instagram (publication par le community manager) --

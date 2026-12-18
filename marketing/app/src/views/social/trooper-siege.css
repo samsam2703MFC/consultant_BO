@@ -141,3 +141,13 @@
 .tsg__ig-infos > div { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; color: var(--ink); line-height: 1.35; }
 .tsg__ig-infos small { font-size: 11px; color: var(--muted); }
 .tsg__ig-infos .muted { font-size: 11px; }
+
+/* La carte du post (18/12/2026, maquette docs/maquettes/carte-post-textes-animation) : les textes du visuel, le modèle
+   d'animation qui demande « Plusieurs d'une catégorie ». */
+.tsg__puces button.is-off { opacity: 0.45; }
+.tsg__champ { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 6px; margin-top: 6px; }
+.tsg__champ small { font-size: 11.5px; color: var(--muted); }
+.tsg__champ input { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; width: 100%; box-sizing: border-box; color: var(--ink); background: #fff; min-width: 0; }
+.tsg__champ input.is-change { border-color: var(--accent); }
+.tsg__champ input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.tsg__textes .h .tsg__lien { margin-left: auto; }
