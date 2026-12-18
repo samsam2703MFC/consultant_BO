@@ -204,6 +204,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (`VC_PAR`, attendu du mois = nb × ses lundis) ; le type pose d'office « 1 / sem. » dans chaque magasin (`cadreDefaut`,
   `vcCadreParDefaut`, lignes `defaut`) tant que le cadre réglé ne le nomme pas ; la visite due ne compte pas les types en
   visio. Dans TF Buddy : l'action « visites-types-tfb » (essai, ECRIRE). Banc : `php consultant/bin/tests_visites_types.php`.
+  Reprise dans un autre type (18/12/2026, Sam : « je load une checklist et les tâches qui vont avec ») : « + Checklist TF Buddy »
+  trouve aussi les checklists « Visite · … » ; une tâche de visite y garde son module (`module` / `moduleNom` de
+  `GET /visites/checklists-tfb/{id}/taches`), sans « Dans le module » quand toutes ont le leur : rien ne se déplace dans TF
+  Buddy. Geste et captures : `node consultant/docs/maquettes/reunion-visio/capturer-checklist.cjs`.
 - **Rapport automatique** (10/12/2026, lot 3, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
   pour un type de visite à `rapportAuto` (figé dans la visite à la création, colonne `con_visite.rapport_auto`, avec
   `enreg_accord_le` / `enreg_accord_par`, `VC_SCHEMA` 3), la visite est enregistrée avec l'accord du franchisé, transcrite, et

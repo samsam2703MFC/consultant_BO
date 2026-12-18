@@ -43,3 +43,18 @@ le même que la maquette. Les numéros TF Buddy sont des exemples (l'état d'apr
 1. La mise en ligne du cockpit.
 2. TF Buddy : l'action « visites-types-tfb » (essai, puis ECRIRE) crée la checklist « Visite · Réunion opérationnelle
    visio » et ses 10 tâches de visite. Les 8 autres types ont déjà leur formulaire : le passage les saute.
+
+## La reprendre dans un autre type (18/12/2026)
+
+Sam : « je ne vois pas la checklist dans TF Buddy », puis « suivre le process des API : je load une checklist et les tâches
+qui vont avec ». La checklist « Visite · Réunion opérationnelle visio » existait dans TF Buddy, mais « + Checklist TF Buddy »
+écartait les checklists « Visite · … ». Désormais :
+
+- la recherche les trouve (`apres-checklist-trouvee.png`) ;
+- ouverte, chaque tâche dit son module (« visite seulement · Ses problèmes ») et le garde : pas de « Dans le module »
+  (`apres-checklist-ouverte.png`) ; changer le module d'une tâche de visite la déplacerait dans TF Buddy, pour la
+  réunion aussi ;
+- ajoutées, les 4 modules entrent dans le type (`apres-checklist-ajoutee.png`), de même à l'étape 3 de l'assistant
+  (`apres-checklist-assistant.png`) ; « Enregistrer le type » envoie les tâches avec leurs modules `rv_*`.
+
+Geste vérifié au banc, tout en local : `node consultant/docs/maquettes/reunion-visio/capturer-checklist.cjs`.

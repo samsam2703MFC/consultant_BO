@@ -1059,13 +1059,18 @@ PanelApi::$reponses['/operational-framework/checklists'] = PanelApi::$reponses[$
 cacheRelu();
 $_GET = ['q' => 'fetes'];
 $x = ep_visites_checklists_tfb();
-verifie('checklists-tfb : cherche sans accents ni casse, exclut « Visite · », trie par nom', count($x['checklists'] ?? []) === 1
+verifie('checklists-tfb : cherche sans accents ni casse, trie par nom', count($x['checklists'] ?? []) === 1
     && $x['checklists'][0]['checklist'] === 31 && $x['checklists'][0]['nom'] === '1.2.03 · Période de Fêtes' && $x['checklists'][0]['taches'] === 3
     && $x['checklists'][0]['quand'] === '08:00:00' && $x['q'] === 'fetes', json_encode($x, JSON_UNESCAPED_UNICODE));
 $_GET = [];
 $x = ep_visites_checklists_tfb();
-verifie('checklists-tfb : sans q, par nom, « quand » vide et 0 tâche quand la liste n’en dit rien', array_column($x['checklists'] ?? [], 'checklist') === [40, 31]
+verifie('checklists-tfb : sans q, par nom, « quand » vide et 0 tâche quand la liste n’en dit rien', array_column($x['checklists'] ?? [], 'checklist') === [40, 31, 212]
     && $x['checklists'][0]['quand'] === '' && $x['checklists'][0]['taches'] === 0, json_encode($x, JSON_UNESCAPED_UNICODE));
+// Les formulaires des types se reprennent aussi (18/12/2026, Sam : « je load une checklist et les tâches qui vont avec »).
+$_GET = ['q' => 'reguliere'];
+$x = ep_visites_checklists_tfb();
+verifie('checklists-tfb : « Visite · … » se trouve aussi', array_column($x['checklists'] ?? [], 'checklist') === [212], json_encode($x, JSON_UNESCAPED_UNICODE));
+$_GET = [];
 PanelApi::$refuse = ['GET /operational-framework/checklists.*' => 401];
 $x = ep_visites_checklists_tfb();
 verifie('checklists-tfb : refus de TF Buddy → 424 et le message', ($x['statut'] ?? 0) === 424 && ($x['error'] ?? '') === 'TF Buddy ne rend pas ses checklists.', json_encode($x, JSON_UNESCAPED_UNICODE));
@@ -1091,6 +1096,9 @@ verifie('checklists-tfb/{id}/taches : ordre de la checklist, magasin, photo prop
     && $t[7001]['photo'] === 'obligatoire' && $t[7001]['magasin'] === true && $t[7001]['reponse'] === 'etat' && $t[7001]['frequence'] === 'DAILY'
     && $t[7002]['photo'] === 'aucune' && $t[7003]['photo'] === 'facultative' && $t[7003]['reponse'] === 'ouinon' && $t[7003]['magasin'] === false
     && $t[7001]['introuvable'] === false, json_encode($x, JSON_UNESCAPED_UNICODE));
+verifie('checklists-tfb/{id}/taches : une tâche de visite rend son module, une du magasin non', $t[7003]['module'] === 'hygiene'
+    && is_string($t[7003]['moduleNom']) && $t[7003]['moduleNom'] !== '' && $t[7001]['module'] === null && $t[7001]['moduleNom'] === null
+    && $t[7002]['module'] === null, json_encode($x, JSON_UNESCAPED_UNICODE));
 verifie('checklists-tfb/{id}/taches : dejaDans du type', $t[7002]['dejaDans'] === 'hygiene' && $t[7001]['dejaDans'] === null && $x['type'] === 'regular', json_encode($x, JSON_UNESCAPED_UNICODE));
 // Une tâche hors du cache : le cache est relu une fois, puis elle reste introuvable. Le cache lu il y a 10 minutes (plus que
 // VT_RELECTURE_MIN) : il est relu.
