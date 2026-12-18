@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette · Visio : lien partagé, sujets du helpdesk, compte rendu PDF</title>
+<!-- Maquette statique (18/12/2026). Rien n'est codé. Les écrans sont photographiés un par un par generer.js. -->
+<style>
+@font-face { font-family: 'Gotham'; src: url('../../../../shared/public/assets/ds/fonts/Gotham_Medium.otf') format('opentype'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Gotham'; src: url('../../../../shared/public/assets/ds/fonts/Gotham_Regular.otf') format('opentype'); font-weight: 700; font-display: block; }
+:root {
+  --ink: #1c1a17; --muted-2: #5c5852; --muted: #7a736a; --faint: #B8B2A8;
+  --paper: #faf7f2; --table-head: #FBF9F5; --chip: #EDE7DE; --line: #e6e0d8; --row-line: rgba(34,34,34,.06);
+  --accent: #8D1D2C; --accent-soft: rgba(141,29,44,.05); --green: #3f7a52; --prize: #B0792A; --stop: #A32014;
+  font-family: 'Gotham', system-ui, sans-serif; color: var(--ink); background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 30px; }
+h1, h2, h3, h4, th, b, strong { font-weight: 400; }
+.ecran { margin: 0 0 60px; }
+#e2, #e6, #e8 { width: 760px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.kicker { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.etape { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.titre { font-size: 26px; letter-spacing: -.01em; margin: 4px 0 6px; }
+.bloc { font-size: 15px; margin: 0 0 4px; }
+.aide { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0; }
+.lab { font-size: 13px; margin: 18px 0 6px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 16px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: 400 13px/1.2 'Gotham', sans-serif; white-space: nowrap; text-decoration: none; }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn--sm { min-height: 30px; padding: 5px 11px; font-size: 12px; }
+.btn--ghost { border-color: transparent; background: transparent; color: var(--muted-2); }
+.linklike { font-size: 12px; color: var(--muted-2); text-decoration: underline; text-underline-offset: 2px; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--chip); }
+.seg span { padding: 5px 10px; border-radius: 7px; color: var(--muted-2); font-size: 12px; }
+.seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.champ { display: block; width: 100%; font: 400 13px 'Gotham', sans-serif; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+.champ.vide { color: var(--faint); }
+textarea.champ { resize: none; line-height: 1.5; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { text-align: left; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--table-head); padding: 9px 12px; }
+tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-align: top; }
+.sub { display: block; margin-top: 3px; font-size: 11px; color: var(--muted); line-height: 1.4; }
+.ref { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.num { text-align: right; }
+.vert { color: var(--green); } .or { color: var(--prize); } .rouge { color: var(--stop); } .gris { color: var(--muted); }
+.box { display: inline-block; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 4px; vertical-align: -3px; position: relative; }
+.box.on { background: var(--ink); border-color: var(--ink); }
+.box.on::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.nouveau { outline: 2px dashed rgba(141,29,44,.55); outline-offset: 6px; border-radius: 10px; }
+.note-maq { font-size: 11px; color: var(--accent); margin: 8px 0 0; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+/* ——— 1. Cockpit : Créer une visite, étape 2 ——— */
+#e1 { width: 1280px; }
+#e1 .grille { display: grid; grid-template-columns: 1fr 380px; gap: 0; }
+#e1 .gauche { padding: 24px 28px 28px; background: #fff; border: 1px solid var(--line); border-radius: 12px 0 0 12px; }
+#e1 .droite { padding: 22px; background: #f6f2ec; border: 1px solid var(--line); border-left: 0; border-radius: 0 12px 12px 0; }
+#e1 .fiche { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+#e1 .fiche .tete { background: var(--accent); color: #fff; padding: 16px 18px; }
+#e1 .fiche .tete .k { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; opacity: .8; }
+#e1 .fiche .tete .t { font-size: 22px; margin: 4px 0 2px; }
+#e1 .fiche .tete .s { font-size: 12.5px; opacity: .9; }
+#e1 .fiche .corps { padding: 14px 18px; font-size: 12.5px; }
+#e1 .fiche .corps .k { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 4px 0 8px; }
+#e1 .fiche .ligne { padding: 9px 0; border-top: 1px dashed var(--line); line-height: 1.45; }
+#e1 .fiche .ligne:first-of-type { border-top: 0; }
+#e1 .fiche .ligne .q { color: var(--muted); font-size: 11.5px; float: right; }
+#e1 .part td { padding: 9px 12px; }
+#e1 td.ref { white-space: nowrap; }
+#e1 .part .champ { padding: 6px 9px; font-size: 12.5px; }
+
+/* ——— 2 et 6. Courriels ——— */
+.mail { width: 760px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 30px 36px; font: 400 15px/1.6 Helvetica, Arial, sans-serif; color: var(--ink); }
+.mail .objet { font-weight: 700; font-size: 17px; margin-bottom: 18px; }
+.mail .de { font-size: 12.5px; color: var(--muted); margin: -12px 0 18px; }
+.mail .marque { color: var(--accent); font-size: 24px; letter-spacing: .12em; margin: 0 0 18px; }
+.mail .marque small { color: var(--muted); font-size: 13px; letter-spacing: .1em; }
+.mail p { margin: 0 0 14px; }
+.mail a { color: var(--accent); }
+.mail .bouton { display: inline-block; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; padding: 11px 20px; border-radius: 8px; margin: 2px 8px 8px 0; }
+.mail .bouton.second { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+.mail ul { margin: 0 0 14px; padding-left: 20px; }
+.mail li { margin: 2px 0; }
+.mail .pj { display: inline-flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; font-size: 13px; margin: 4px 0 16px; }
+.mail .pj i { font-style: normal; font-size: 10px; letter-spacing: .06em; color: #fff; background: var(--accent); border-radius: 4px; padding: 3px 5px; }
+
+/* ——— 3. La page de la réunion ——— */
+#e3 { width: 860px; background: #f5efea; padding: 28px 34px 34px; border-radius: 14px; }
+#e3 .haut { display: flex; align-items: center; gap: 22px; margin-bottom: 20px; }
+#e3 .haut img { height: 34px; }
+#e3 .haut .t { font-size: 26px; }
+#e3 .haut .s { font-size: 13px; color: var(--muted); }
+#e3 .rdv { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; align-items: center; }
+#e3 .rdv .quand { font-size: 21px; }
+#e3 .rdv .qui { font-size: 13px; color: var(--muted); line-height: 1.6; }
+#e3 .rdv .btn--primary { min-height: 46px; padding: 10px 22px; font-size: 14px; }
+#e3 .card { margin-top: 16px; border-radius: 14px; padding: 22px 24px; }
+#e3 .sujet { padding: 14px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 150px; gap: 4px 18px; }
+#e3 .sujet:first-of-type { border-top: 0; }
+#e3 .sujet .tt { font-size: 15px; }
+#e3 .sujet .meta { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+#e3 .sujet .desc { font-size: 13px; color: var(--muted-2); line-height: 1.5; }
+#e3 .sujet .rep { margin-top: 8px; font-size: 12.5px; line-height: 1.5; background: var(--table-head); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+#e3 .sujet .rep .k { color: var(--muted); font-size: 11px; }
+#e3 .sujet .etat { text-align: right; font-size: 12.5px; line-height: 1.6; }
+#e3 .ajout { display: grid; grid-template-columns: 200px 1fr; gap: 10px; margin-top: 10px; }
+#e3 .ligne-photo { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+
+/* ——— 4. Cockpit : la visio, fin de l'appel ——— */
+#e4 { width: 1280px; }
+#e4 .barre { display: flex; align-items: center; gap: 16px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; }
+#e4 .barre .t { font-size: 22px; }
+#e4 .barre .s { font-size: 12.5px; color: var(--muted); }
+#e4 .barre .d { margin-left: auto; font-size: 12.5px; color: var(--muted-2); }
+#e4 .sujet { border-top: 1px solid var(--line); padding: 16px 0 18px; display: grid; grid-template-columns: 330px 1fr; gap: 20px; }
+#e4 .sujet:first-of-type { border-top: 0; padding-top: 4px; }
+#e4 .sujet .tt { font-size: 14.5px; line-height: 1.35; }
+#e4 .sujet .meta { font-size: 11.5px; color: var(--muted); margin: 3px 0 0; line-height: 1.5; }
+#e4 .k { font-size: 11.5px; color: var(--muted); margin: 0 0 4px; }
+#e4 .tache { display: grid; grid-template-columns: 62px 176px 160px 1fr 118px 104px 18px; gap: 8px; align-items: center; margin-top: 6px; font-size: 12.5px; }
+#e4 .tache .champ { padding: 6px 9px; font-size: 12.5px; }
+#e4 .tache .type { color: var(--muted); font-size: 11.5px; }
+#e4 .x { color: var(--faint); font-size: 14px; text-align: center; }
+#e4 .apres { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12.5px; color: var(--muted-2); }
+#e4 .pied { display: flex; align-items: center; gap: 14px; margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 20px; }
+#e4 .tete-t { display: grid; grid-template-columns: 62px 176px 160px 1fr 118px 104px 18px; gap: 8px; margin-top: 10px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#e4 .tache .seg span { padding: 4px 8px; }
+.p0 { color: var(--stop); } .p1 { color: var(--prize); } .p2 { color: var(--muted-2); }
+#e4 .propose { font-size: 11.5px; color: var(--prize); }
+
+/* ——— 5. Le PDF (A4, version A du §13.4) ——— */
+#e5 { width: 794px; background: #fff; }
+.doc { font: 400 11px/1.5 'Gotham', Helvetica, Arial, sans-serif; color: #1c1a17; padding: 52px 54px 40px; min-height: 1123px; position: relative; }
+.doc__head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #8D1D2C; padding-bottom: 12px; margin-bottom: 22px; }
+.doc__logo { height: 34px; }
+.doc__type { text-align: right; font-size: 10px; color: #7a736a; line-height: 1.5; }
+.doc__type b { display: block; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #1c1a17; }
+.doc__label { font-size: 8.5px; letter-spacing: .07em; text-transform: uppercase; color: #7a736a; margin-bottom: 5px; }
+.doc__parties { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 18px; }
+.doc__parties p { margin: 0; }
+.doc__refs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid #e6e0d8; border-bottom: 1px solid #e6e0d8; margin-bottom: 20px; }
+.doc__refs .v { font-size: 11px; font-weight: 700; }
+.doc h3 { font-size: 8.5px; letter-spacing: .07em; text-transform: uppercase; color: #7a736a; margin: 20px 0 6px; }
+.doc table { font-size: 10.5px; }
+.doc thead th { font-size: 8.5px; padding: 7px 8px; background: #fbf9f5; letter-spacing: .07em; }
+.doc tbody td { padding: 8px 8px; border-top: 1px solid rgba(34,34,34,.06); break-inside: avoid; }
+.doc td.des { font-weight: 700; }
+.doc .doc__ref { font-size: 9px; color: #7a736a; white-space: nowrap; }
+.doc__foot { position: absolute; left: 54px; right: 54px; bottom: 30px; display: flex; justify-content: space-between; border-top: 1px solid #e6e0d8; padding-top: 8px; font-size: 9px; color: #7a736a; }
+.doc .case { display: inline-block; width: 9px; height: 9px; border: 1px solid #7a736a; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+
+/* ——— 7. Terminer une action : la preuve ——— */
+#e7 { width: 1100px; }
+#e7 .card { padding: 22px 24px; }
+#e7 .tete { display: flex; align-items: baseline; gap: 12px; }
+#e7 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; }
+#e7 .opt { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+#e7 .opt.on { border: 2px solid var(--accent); background: var(--accent-soft); padding: 15px 17px; }
+#e7 .opt .h { font-size: 14px; margin-bottom: 4px; }
+#e7 .capture { margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 10px; display: flex; gap: 12px; align-items: center; }
+#e7 .mini { width: 170px; height: 104px; border-radius: 6px; border: 1px solid var(--line); background: #f3f0ea; padding: 8px; font-size: 8px; color: var(--muted-2); line-height: 1.5; }
+#e7 .mini .l { height: 6px; background: #e2dcd3; border-radius: 3px; margin: 4px 0; }
+#e7 .mini .hl { background: rgba(63,122,82,.35); }
+#e7 .mail-l { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; padding: 9px 0; border-top: 1px solid var(--row-line); font-size: 12.5px; align-items: start; }
+#e7 .mail-l:first-of-type { border-top: 0; }
+#e7 .radio { width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: 50%; margin-top: 2px; }
+#e7 .radio.on { border: 5px solid var(--accent); }
+#e7 .pied { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+#e7 .adr { font-variant-numeric: tabular-nums; color: var(--ink); }
+</style>
+</head>
+<body>
+
+<!-- ═════════ 1. Cockpit › Visites › Créer une visite › étape 2, mode Visio ═════════ -->
+<section class="ecran" id="e1">
+  <div class="grille">
+    <div class="gauche">
+      <div class="etape">Étape 2 sur 6 · La visite</div>
+      <div class="titre" style="font-size:24px">Quelle visite, quand, et qui y va ?</div>
+      <p class="aide">Bilan trimestriel · 120 min · en visio · annoncée d’office <span class="gris">— la liste des types est au-dessus, inchangée</span></p>
+
+      <div class="lab">Le mode</div>
+      <div class="seg"><span>Sur place</span><span class="on">Visio</span></div>
+      <div class="lab">Lien de la visio</div>
+      <div class="champ">https://meet.google.com/abc-defg-hij</div>
+
+      <div class="nouveau" style="margin-top:22px">
+        <div class="lab" style="margin-top:0">Les participants <span class="aide" style="display:inline">— chacun reçoit le lien de la réunion par courriel, à son adresse</span></div>
+        <table class="part">
+          <thead><tr><th>Nom</th><th>Rôle</th><th>Courriel</th><th>Vient de</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Franchisé A</td><td>franchisé</td><td>franchise.a@exemple.be</td><td class="gris">Qui fait quoi</td><td></td></tr>
+            <tr><td>Responsable B</td><td>responsable du magasin</td><td>responsable.b@exemple.be</td><td class="gris">Qui fait quoi · copie</td><td class="x">×</td></tr>
+            <tr><td>Consultant A</td><td>consultant</td><td>consultant.a@exemple.be</td><td class="gris">la visite</td><td></td></tr>
+            <tr><td><div class="champ vide">Nom</div></td><td><div class="champ vide">Rôle</div></td><td><div class="champ vide">adresse@…</div></td><td colspan="2"><span class="btn btn--sm">Ajouter</span></td></tr>
+          </tbody>
+        </table>
+
+        <div class="lab" style="margin-top:22px">Les sujets de la visio <span class="aide" style="display:inline">— les demandes du helpdesk de Magasin A ; cochées, elles sont sur la page de la réunion</span></div>
+        <table>
+          <thead><tr><th style="width:28px"></th><th style="width:132px">Réf.</th><th style="width:150px">Domaine</th><th>Demande</th><th style="width:100px">Statut</th><th class="num" style="width:56px">Âge</th></tr></thead>
+          <tbody>
+            <tr><td><span class="box on"></span></td><td class="ref">20261012-FB2E3</td><td>Application</td><td>Prix du brookie à la part<span class="sub">Mettre à jour le prix du ½ et du ¼ dans la caisse.</span></td><td><span class="rouge">Nouvelle</span><span class="sub">sans réponse</span></td><td class="num">67 j</td></tr>
+            <tr><td><span class="box on"></span></td><td class="ref">20260915-F6D8F</td><td>Réseaux sociaux</td><td>Quiches et tartes grand format<span class="sub">Un lancement des plats chauds pour janvier, avec un post.</span></td><td><span class="or">En cours</span><span class="sub">pour le 20/12</span></td><td class="num">94 j</td></tr>
+            <tr><td><span class="box on"></span></td><td class="ref">20260901-D392D</td><td>Réseaux sociaux</td><td>Post « limite viennoiseries »<span class="sub">Dire aux clients le nombre de viennoiseries sans commande.</span></td><td><span class="rouge">Nouvelle</span><span class="sub">sans réponse</span></td><td class="num">108 j</td></tr>
+            <tr><td><span class="box"></span></td><td class="ref">20260728-43853</td><td>Application</td><td class="gris">Planning<span class="sub">Revenir en arrière pour corriger des prestations.</span></td><td><span class="or">En cours</span><span class="sub">répondu</span></td><td class="num">143 j</td></tr>
+            <tr><td><span class="box on"></span></td><td class="ref">nouveau</td><td>Activités opérationnelles</td><td>Renfort du samedi pendant les fêtes<span class="sub">Ajouté pour la visio par Consultant A · devient une demande du helpdesk</span></td><td><span class="rouge">Nouvelle</span></td><td class="num">—</td></tr>
+          </tbody>
+        </table>
+        <div style="display:flex;gap:8px;margin-top:10px"><span class="btn btn--sm">+ Ajouter un sujet</span><span class="aide" style="align-self:center">domaine, titre, détail : comme une demande du franchisé, au nom du magasin</span></div>
+      </div>
+
+      <div class="lab" style="margin-top:22px">Quand, et qui y va</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+        <div class="champ">21/12/2026</div><div class="champ">14:00</div><div class="champ">120</div><div class="champ">Consultant A · resp</div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:20px">
+        <span class="btn btn--primary" style="min-height:44px;padding:10px 22px">Créer la visite et préparer le dossier →</span>
+        <span class="aide">Rien n’est créé ni envoyé avant ce bouton.</span>
+      </div>
+    </div>
+
+    <div class="droite">
+      <div class="fiche">
+        <div class="tete"><div class="k">Fiche de la visite</div><div class="t">Magasin A · Bilan trimestriel</div><div class="s">lun 21/12 · 14:00 – 16:00 · Consultant A · en visio</div></div>
+        <div class="corps">
+          <div class="k">Qui reçoit quoi</div>
+          <div class="ligne">Consultant A, sur sa tablette <span class="q">à l’envoi</span><br><span class="gris">le dossier du magasin et vos demandes</span></div>
+          <div class="ligne nouveau" style="outline-offset:3px">Les 3 participants, par courriel <span class="q">7 j avant</span><br><span class="gris">l’ordre du jour et le lien de la réunion : le lien de la visio, les 4 sujets, leur réponse</span></div>
+          <div class="ligne nouveau" style="outline-offset:3px;margin-top:10px">Les 3 participants, à la fin <span class="q">fin de visio</span><br><span class="gris">le compte rendu en PDF ; chaque action entre dans le plan d’action du magasin</span></div>
+          <div class="ligne">Le bureau et le consultant seulement<br><span class="gris">la météo du franchisé, votre mot au consultant</span></div>
+        </div>
+      </div>
+      <p class="note-maq">Cadre pointillé : ce qui change.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 2. Le courriel à chaque participant ═════════ -->
+<section class="ecran" id="e2">
+  <div class="mail">
+    <div class="objet">Visio du lundi 21 décembre à 14:00 — Magasin A</div>
+    <div class="de">à Responsable B · une adresse par participant, un lien par participant</div>
+    <div class="marque">L’ATELIER <small>by</small></div>
+    <p>Bonjour Responsable B,</p>
+    <p>Consultant A vous attend en visio le lundi 21 décembre à 14:00 (environ 120 min).<br>Type de visite : Bilan trimestriel. Participants : Franchisé A, Responsable B, Consultant A.</p>
+    <p><a class="bouton" href="#">Voir les sujets et rejoindre la visio</a></p>
+    <p>Les sujets de la réunion :</p>
+    <ul>
+      <li>Prix du brookie à la part <span style="color:#7a736a">· Application</span></li>
+      <li>Quiches et tartes grand format <span style="color:#7a736a">· Réseaux sociaux</span></li>
+      <li>Post « limite viennoiseries » <span style="color:#7a736a">· Réseaux sociaux</span></li>
+      <li>Renfort du samedi pendant les fêtes <span style="color:#7a736a">· Activités opérationnelles</span></li>
+    </ul>
+    <p>Un sujet à ajouter ? Ajoutez-le sur la page, avant la visio.</p>
+    <p>Avec votre accord, la visio sera enregistrée pour écrire le compte rendu : nous vous le demanderons au début de l’appel.</p>
+    <p>À la fin de la visio, vous recevrez le compte rendu en PDF : ce qui a été décidé, qui fait quoi et pour quand.</p>
+    <p>À bientôt,<br>L’équipe L’Atelier by</p>
+  </div>
+</section>
+
+<!-- ═════════ 3. La page de la réunion (le lien du courriel) ═════════ -->
+<section class="ecran" id="e3">
+  <div class="haut">
+    <img src="../../../../shared/public/assets/img/logo.png" alt="">
+    <div><div class="t">Visio · Magasin A</div><div class="s">votre lien personnel · Responsable B</div></div>
+  </div>
+  <div class="rdv">
+    <div>
+      <div class="quand">lundi 21 décembre · 14:00</div>
+      <div class="qui">Bilan trimestriel · 120 min · avec Consultant A<br>Participants : Franchisé A, Responsable B, Consultant A</div>
+    </div>
+    <span class="btn btn--primary">Rejoindre la visio ↗</span>
+  </div>
+
+  <div class="card">
+    <div class="bloc" style="font-size:19px">Les sujets de la réunion</div>
+    <p class="aide" style="margin-bottom:6px">4 sujets · les demandes de Magasin A au bureau, et celles ajoutées pour la visio</p>
+    <div class="sujet">
+      <div><div class="meta">Application · 20261012-FB2E3 · demandé le 12/10</div><div class="tt">Prix du brookie à la part</div><div class="desc">Mettre à jour le prix du ½ et du ¼ dans la caisse.</div></div>
+      <div class="etat"><span class="rouge">Nouvelle</span><br><span class="gris">pas encore de réponse</span></div>
+    </div>
+    <div class="sujet">
+      <div><div class="meta">Réseaux sociaux · 20260915-F6D8F · demandé le 15/09</div><div class="tt">Quiches et tartes grand format</div><div class="desc">Pour le lancement des plats chauds, mettre en avant les quiches et tartes en grand format.</div>
+        <div class="rep"><span class="k">Réponse du bureau · 02/12</span><br>On en parle à la visio : le post peut partir début janvier.</div></div>
+      <div class="etat"><span class="or">En cours</span><br><span class="gris">réponse prévue d’ici le 20/12</span></div>
+    </div>
+    <div class="sujet">
+      <div><div class="meta">Réseaux sociaux · 20260901-D392D · demandé le 01/09</div><div class="tt">Post « limite viennoiseries »</div><div class="desc">Prévenir les clients du nombre de viennoiseries vendues sans commande.</div></div>
+      <div class="etat"><span class="rouge">Nouvelle</span><br><span class="gris">pas encore de réponse</span></div>
+    </div>
+    <div class="sujet">
+      <div><div class="meta">Activités opérationnelles · ajouté par Consultant A le 18/12</div><div class="tt">Renfort du samedi pendant les fêtes</div><div class="desc">Le planning des samedis 26/12 et 02/01 : qui renforce le comptoir ?</div></div>
+      <div class="etat"><span class="rouge">Nouvelle</span></div>
+    </div>
+    <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px">
+      <div class="lab" style="margin:0 0 6px">Ajouter un sujet</div>
+      <div class="ajout">
+        <div class="champ">Domaine ▾</div><div class="champ vide">Le titre du sujet</div>
+        <div></div><div class="champ vide" style="height:58px">Le détail (facultatif)</div>
+        <div></div><div><span class="btn btn--sm">Ajouter à la réunion</span> <span class="aide" style="display:inline;margin-left:8px">il part aussi au bureau, comme une demande</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ligne-photo"><span>Photos à envoyer avant la visio · <span class="gris">2 reçues sur 12</span></span><span class="linklike">Ouvrir ▾</span></div>
+  </div>
+  <div class="card" style="color:var(--muted);font-size:13px">Après la visio : le compte rendu en PDF arrive ici et dans votre boîte ; vos actions sont dans votre plan d’action, avec leur échéance.</div>
+</section>
+
+<!-- ═════════ 4. Cockpit : la visio au bureau, le compte rendu des sujets ═════════ -->
+<section class="ecran" id="e4">
+  <div class="barre">
+    <div><div class="t">Visio · Magasin A</div><div class="s">lun 21 déc. · commencée à 14:02 · Bilan trimestriel · Franchisé A, Responsable B, Consultant A</div></div>
+    <span class="d"><span class="dot" style="background:var(--stop)"></span>Enregistrement · 1:34:10</span>
+    <span class="btn">Ouvrir la visio ↗</span>
+  </div>
+  <div class="card nouveau" style="outline-offset:4px">
+    <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:12px">
+      <div class="bloc" style="font-size:19px">Les sujets · compte rendu</div>
+      <span class="aide">la réponse part dans le helpdesk ; chaque action entre dans le plan d’action du magasin, comme un point de visite</span>
+    </div>
+
+    <div class="sujet">
+      <div><div class="tt">Prix du brookie à la part</div><div class="meta">Application · 20261012-FB2E3<br>demandé le 12/10 · <span class="rouge">Nouvelle</span></div></div>
+      <div>
+        <div class="k">Réponse au franchisé</div>
+        <div class="champ">Le bureau met le prix du ½ et du ¼ à jour dans TF Buddy pour tous les magasins.</div>
+        <div class="tete-t"><span></span><span>Pour</span><span>Qui</span><span>Action du plan</span><span>Priorité</span><span>Échéance</span><span></span></div><div class="tache"><span class="type">Action</span><div class="seg"><span>Franchisé</span><span class="on">Franchiseur</span></div><div class="champ">Consultant B ▾</div><div class="champ">Mettre le prix à jour dans TF Buddy</div><div class="seg"><span class="on">P0</span><span>P1</span><span>P2</span></div><div class="champ">23/12/2026</div><span class="x">×</span></div>
+        <div class="apres">Après la visio <div class="seg"><span>En cours</span><span class="on">Résolue</span></div><span class="linklike">+ Action</span><span class="linklike">+ Question</span></div>
+      </div>
+    </div>
+
+    <div class="sujet">
+      <div><div class="tt">Quiches et tartes grand format</div><div class="meta">Réseaux sociaux · 20260915-F6D8F<br>demandé le 15/09 · <span class="or">En cours</span></div></div>
+      <div>
+        <div class="k">Réponse au franchisé <span class="propose">· proposé d’après l’enregistrement</span> <span class="linklike">Valider</span></div>
+        <div class="champ">Lancement le 11 janvier : le magasin envoie les photos, le bureau prépare le post et la vitrine.</div>
+        <div class="tete-t"><span></span><span>Pour</span><span>Qui</span><span>Action du plan</span><span>Priorité</span><span>Échéance</span><span></span></div><div class="tache"><span class="type">Action</span><div class="seg"><span class="on">Franchisé</span><span>Franchiseur</span></div><div class="champ">Franchisé A ▾</div><div class="champ">Envoyer 6 photos des quiches grand format</div><div class="seg"><span>P0</span><span class="on">P1</span><span>P2</span></div><div class="champ">28/12/2026</div><span class="x">×</span></div>
+        <div class="tache"><span class="type">Action</span><div class="seg"><span>Franchisé</span><span class="on">Franchiseur</span></div><div class="champ">Consultant A ▾</div><div class="champ">Préparer le post et l’affiche vitrine</div><div class="seg"><span>P0</span><span>P1</span><span class="on">P2</span></div><div class="champ">04/01/2027</div><span class="x">×</span></div>
+        <div class="apres">Après la visio <div class="seg"><span class="on">En cours</span><span>Résolue</span></div><span class="linklike">+ Action</span><span class="linklike">+ Question</span></div>
+      </div>
+    </div>
+
+    <div class="sujet">
+      <div><div class="tt">Post « limite viennoiseries »</div><div class="meta">Réseaux sociaux · 20260901-D392D<br>demandé le 01/09 · <span class="rouge">Nouvelle</span></div></div>
+      <div>
+        <div class="k">Réponse au franchisé</div>
+        <div class="champ">D’accord sur le principe ; le format reste à décider.</div>
+        <div class="tete-t"><span></span><span>Pour</span><span>Qui</span><span>Action du plan</span><span>Priorité</span><span>Échéance</span><span></span></div><div class="tache"><span class="type">Question</span><div class="seg"><span>Franchisé</span><span class="on">Franchiseur</span></div><div class="champ">Consultant A ▾</div><div class="champ">Répondre : un post chaque matin, ou une affiche fixe au comptoir ?</div><div class="seg"><span>P0</span><span class="on">P1</span><span>P2</span></div><div class="champ">28/12/2026</div><span class="x">×</span></div>
+        <div class="apres">Après la visio <div class="seg"><span class="on">En cours</span><span>Résolue</span></div><span class="linklike">+ Action</span><span class="linklike">+ Question</span></div>
+      </div>
+    </div>
+
+    <div class="sujet">
+      <div><div class="tt">Renfort du samedi pendant les fêtes</div><div class="meta">Activités opérationnelles · ajouté pour la visio<br>le 18/12 · <span class="rouge">Nouvelle</span></div></div>
+      <div>
+        <div class="k">Réponse au franchisé</div>
+        <div class="champ">Deux personnes au comptoir de 10:00 à 14:00 les 26/12 et 02/01.</div>
+        <div class="tete-t"><span></span><span>Pour</span><span>Qui</span><span>Action du plan</span><span>Priorité</span><span>Échéance</span><span></span></div><div class="tache"><span class="type">Action</span><div class="seg"><span class="on">Franchisé</span><span>Franchiseur</span></div><div class="champ">Responsable B · équipe ▾</div><div class="champ">Mettre le planning des deux samedis dans Mon équipe</div><div class="seg"><span class="on">P0</span><span>P1</span><span>P2</span></div><div class="champ">23/12/2026</div><span class="x">×</span></div>
+        <div class="apres">Après la visio <div class="seg"><span class="on">En cours</span><span>Résolue</span></div><span class="linklike">+ Action</span><span class="linklike">+ Question</span></div>
+      </div>
+    </div>
+    <div style="border-top:1px solid var(--line);padding-top:12px"><span class="btn btn--sm">+ Sujet venu pendant la visio</span></div>
+  </div>
+  <div class="pied nouveau" style="outline-offset:4px">
+    <span class="aide">4 sujets · 5 actions du plan : 2 pour le franchisé, 3 pour le franchiseur · « proposé » à valider : 1</span>
+    <span class="btn" style="margin-left:auto">Aperçu du PDF</span>
+    <span class="btn btn--primary" style="opacity:.45">Terminer et envoyer le compte rendu aux 3 participants</span>
+  </div>
+  <p class="note-maq">Le bouton se débloque quand la réponse proposée est validée. Il écrit les réponses et les statuts dans le helpdesk, ajoute les 5 actions au plan d’action du magasin, puis envoie le PDF.</p>
+</section>
+
+<!-- ═════════ 5. Le compte rendu en PDF (A4) ═════════ -->
+<section class="ecran" id="e5">
+  <div class="doc">
+    <div class="doc__head">
+      <img class="doc__logo" src="../../../../shared/public/assets/img/logo.png" alt="">
+      <div class="doc__type"><b>Compte rendu de visio</b>Visite n° 501 · 21/12/2026</div>
+    </div>
+    <div class="doc__parties">
+      <div><div class="doc__label">Magasin</div><p style="font-weight:700">Magasin A</p><p>Franchisé A</p></div>
+      <div><div class="doc__label">Participants</div><p>Franchisé A, franchisé</p><p>Responsable B, responsable du magasin</p><p>Consultant A, consultant</p></div>
+    </div>
+    <div class="doc__refs">
+      <div><div class="doc__label">Date</div><div class="v">21/12/2026</div></div>
+      <div><div class="doc__label">Heure</div><div class="v">14:02 – 15:36</div></div>
+      <div><div class="doc__label">Type</div><div class="v">Bilan trimestriel</div></div>
+      <div><div class="doc__label">Sujets</div><div class="v">4 · 5 actions</div></div>
+    </div>
+
+    <h3>Les sujets</h3>
+    <table>
+      <thead><tr><th style="width:96px">Réf.</th><th>Sujet et réponse</th><th style="width:70px">Statut</th></tr></thead>
+      <tbody>
+        <tr><td class="doc__ref">20261012-FB2E3</td><td><span style="font-weight:700">Prix du brookie à la part</span><br>Le bureau met le prix du ½ et du ¼ à jour dans TF Buddy pour tous les magasins.</td><td style="color:#3f7a52">Résolue</td></tr>
+        <tr><td class="doc__ref">20260915-F6D8F</td><td><span style="font-weight:700">Quiches et tartes grand format</span><br>Lancement le 11 janvier : le magasin envoie les photos, le bureau prépare le post et la vitrine.</td><td style="color:#B0792A">En cours</td></tr>
+        <tr><td class="doc__ref">20260901-D392D</td><td><span style="font-weight:700">Post « limite viennoiseries »</span><br>D’accord sur le principe ; le format reste à décider.</td><td style="color:#B0792A">En cours</td></tr>
+        <tr><td class="doc__ref">20261221-7A41C</td><td><span style="font-weight:700">Renfort du samedi pendant les fêtes</span><br>Deux personnes au comptoir de 10:00 à 14:00 les 26/12 et 02/01.</td><td style="color:#B0792A">En cours</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Le plan d’action</h3>
+    <table>
+      <thead><tr><th style="width:18px"></th><th>Action</th><th style="width:68px">Pour</th><th style="width:118px">Qui</th><th style="width:44px">Prio.</th><th style="width:66px">Échéance</th><th style="width:92px">N° · sujet</th></tr></thead>
+      <tbody>
+        <tr><td><span class="case"></span></td><td class="des">Mettre le planning des deux samedis dans Mon équipe</td><td>Franchisé</td><td>Responsable B</td><td style="color:#A32014">P0</td><td>23/12/2026</td><td class="doc__ref">PA-1040<br>20261221-7A41C</td></tr>
+        <tr><td><span class="case"></span></td><td class="des">Mettre le prix à jour dans TF Buddy</td><td>Franchiseur</td><td>Consultant B</td><td style="color:#A32014">P0</td><td>23/12/2026</td><td class="doc__ref">PA-1042<br>20261012-FB2E3</td></tr>
+        <tr><td><span class="case"></span></td><td class="des">Envoyer 6 photos des quiches grand format</td><td>Franchisé</td><td>Franchisé A</td><td style="color:#B0792A">P1</td><td>28/12/2026</td><td class="doc__ref">PA-1041<br>20260915-F6D8F</td></tr>
+        <tr><td><span class="case"></span></td><td class="des">Répondre : un post chaque matin, ou une affiche fixe au comptoir ?</td><td>Franchiseur</td><td>Consultant A</td><td style="color:#B0792A">P1</td><td>28/12/2026</td><td class="doc__ref">PA-1044<br>20260901-D392D</td></tr>
+        <tr><td><span class="case"></span></td><td class="des">Préparer le post et l’affiche vitrine</td><td>Franchiseur</td><td>Consultant A</td><td style="color:#5c5852">P2</td><td>04/01/2027</td><td class="doc__ref">PA-1043<br>20260915-F6D8F</td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin:22px 0 0;color:#5c5852">Ces actions sont dans le plan d’action de Magasin A, avec celles des visites : vous les suivez sur votre page. Chaque sujet garde sa réponse dans le helpdesk, sous sa référence. Une confirmation à joindre (contrat signé, commande) : transférez-la à helpdesk@atelierby.be avec le n° de l’action dans l’objet.</p>
+    <div class="doc__foot"><span>L’Atelier by · compte rendu envoyé à Franchisé A, Responsable B, Consultant A le 21/12/2026 à 15:41</span><span>Page 1 / 1</span></div>
+  </div>
+</section>
+
+<!-- ═════════ 6. Le courriel du compte rendu ═════════ -->
+<section class="ecran" id="e6">
+  <div class="mail">
+    <div class="objet">Compte rendu de la visio du lundi 21 décembre — Magasin A</div>
+    <div class="de">aux 3 participants · PDF joint</div>
+    <div class="marque">L’ATELIER <small>by</small></div>
+    <p>Bonjour,</p>
+    <p>Merci pour la visio de cet après-midi. Le compte rendu est joint : 4 sujets et <b style="font-weight:700">5 actions</b>, ajoutées à votre plan d’action.</p>
+    <p>Pour le magasin :</p>
+    <ul>
+      <li>Mettre le planning des deux samedis dans Mon équipe — Responsable B, P0, pour le <b style="font-weight:700">23/12</b></li>
+      <li>Envoyer 6 photos des quiches grand format — Franchisé A, P1, pour le <b style="font-weight:700">28/12</b></li>
+    </ul>
+    <div class="pj"><i>PDF</i> compte-rendu-visio-magasin-a-2026-12-21.pdf · 1 page</div>
+    <p>Et pour le franchiseur : 3 actions (Consultant A, Consultant B), que vous voyez avancer sur la même page.</p>
+    <p><a class="bouton" href="#">Voir mon plan d’action</a></p>
+    <p>À bientôt,<br>Consultant A · L’Atelier by</p>
+  </div>
+</section>
+
+<!-- ═════════ 7. Terminer une action du plan : la preuve ═════════ -->
+<section class="ecran" id="e7">
+  <div class="card">
+    <div class="tete"><span class="ref">PA-1042 · plan d’action de Magasin A · visio du 21/12</span></div>
+    <div class="bloc" style="font-size:19px;margin-top:4px">Mettre le prix à jour dans TF Buddy</div>
+    <p class="aide">Franchiseur · Consultant B · <span class="p0">P0</span> · échéance 23/12/2026 · sujet 20261012-FB2E3 « Prix du brookie à la part »</p>
+
+    <div class="lab" style="margin-top:18px">La preuve de fin <span class="aide" style="display:inline">— une capture d’écran, ou un courriel reçu à helpdesk@atelierby.be</span></div>
+    <div class="grid">
+      <div class="opt on">
+        <div class="h">Capture d’écran</div>
+        <p class="aide">Collée (Ctrl+V), glissée ou prise au téléphone. Côté franchisé, c’est la photo de correction du plan d’action, au même endroit.</p>
+        <div class="capture">
+          <div class="mini">TF Buddy › Produits › Brookie<div class="l" style="width:70%"></div><div class="l hl" style="width:90%"></div><div class="l hl" style="width:84%"></div><div class="l" style="width:60%"></div><div class="l" style="width:76%"></div></div>
+          <div style="font-size:12.5px;line-height:1.6">capture-prix-brookie.png<br><span class="gris">collée le 22/12 à 10:14 · Consultant B</span><br><span class="linklike">Remplacer</span> <span class="linklike">Retirer</span></div>
+        </div>
+      </div>
+      <div class="opt">
+        <div class="h">Courriel reçu à helpdesk@atelierby.be</div>
+        <p class="aide">Transférez la confirmation (contrat signé, commande, accord d’un fournisseur) avec <span class="adr">PA-1042</span> dans l’objet : elle arrive ici toute seule. Sinon, choisissez-la.</p>
+        <div style="margin-top:10px">
+          <div class="mail-l"><span class="radio"></span><span>TR: Confirmation de mise à jour des prix<span class="sub">support TF Buddy · objet avec PA-1042 · reçu le 22/12 à 09:52</span></span><span class="linklike">Lire</span></div>
+          <div class="mail-l"><span class="radio"></span><span>Contrat de maintenance caisse — signé<span class="sub">fournisseur · Magasin A · reçu le 21/12 à 17:03</span></span><span class="linklike">Lire</span></div>
+          <div class="mail-l"><span class="radio"></span><span>Re: planning des fêtes<span class="sub">Responsable B · Magasin A · reçu le 21/12 à 16:20</span></span><span class="linklike">Lire</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pied">
+      <span class="aide">À la fin : un courriel de confirmation part de helpdesk@atelierby.be à Franchisé A, Responsable B et Consultant A, la preuve jointe.</span>
+      <span class="btn btn--ghost" style="margin-left:auto">Annuler</span>
+      <span class="btn btn--primary">Terminer l’action</span>
+    </div>
+  </div>
+  <p class="note-maq">Sans preuve, « Terminer l’action » reste grisé.</p>
+</section>
+
+<!-- ═════════ 8. Le courriel de confirmation, à chaque fin ═════════ -->
+<section class="ecran" id="e8">
+  <div class="mail">
+    <div class="objet">Terminé · PA-1042 · Mettre le prix à jour dans TF Buddy — Magasin A</div>
+    <div class="de">de helpdesk@atelierby.be · à Franchisé A, Responsable B, Consultant A · répondre revient au helpdesk</div>
+    <div class="marque">L’ATELIER <small>by</small></div>
+    <p>Bonjour,</p>
+    <p>L’action <b style="font-weight:700">PA-1042</b> du plan d’action de Magasin A est terminée :</p>
+    <p style="border:1px solid #e6e0d8;border-radius:8px;padding:12px 14px">Mettre le prix à jour dans TF Buddy<br><span style="color:#7a736a;font-size:13px">Franchiseur · Consultant B · terminée le 22/12/2026 à 10:15 · prévue pour le 23/12/2026<br>Sujet : Prix du brookie à la part (20261012-FB2E3) · visio du 21/12</span></p>
+    <div class="pj"><i>PNG</i> capture-prix-brookie.png · la preuve</div>
+    <p>Il reste 4 actions ouvertes de la visio du 21/12, dont 1 pour le 23/12.</p>
+    <p><a class="bouton" href="#">Voir mon plan d’action</a></p>
+    <p>À bientôt,<br>L’équipe L’Atelier by</p>
+  </div>
+</section>
+
+</body>
+</html>
