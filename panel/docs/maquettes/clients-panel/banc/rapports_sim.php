@@ -148,6 +148,8 @@ function bancRptMoisHalle(string $mo): array
  */
 function bancRptPertes(array $Q): ?array
 {
+    $du = (string) ($Q['date_from'] ?? ''); $au = (string) ($Q['date_to'] ?? '');
+    if (!bancRptHalle() && $du !== '' && $du === $au) { return bancRptPertesJour($du); }   // un jour : Ventes et marge (18/12/2026)
     if (!bancRptHalle()) { return null; }
     $mo = substr((string) ($Q['date_from'] ?? date('Y-m-d')), 0, 7);
     $ca = (float) bancRptMoisHalle($mo)['total_sales'];
@@ -455,7 +457,8 @@ function bancRptMargeLignes(string $du, string $au): array
         $inconnu = $statut === 'COST_INCOMPLETE';
         $cout = $cu === null ? 0.0 : $q * $cu;
         $marge = $inconnu ? null : $ht - $cout;
-        $L[] = ['group_name' => $g, 'category_name' => $c, 'product_id' => $id, 'product_name' => $nom, 'is_pdm' => 0, 'sector_id' => null, 'sector_name' => null,
+        [$sid, $sec] = bancRptSecteur($g);
+        $L[] = ['group_name' => $g, 'category_name' => $c, 'product_id' => $id, 'product_name' => $nom, 'is_pdm' => 0, 'sector_id' => $sid, 'sector_name' => $sec,
             'preparation_lead_time_hours' => null, 'product_portion_id' => null, 'product_portion_type' => null, 'product_portion_label' => null,
             'sold_qty' => $s($q, 3), 'sold_portion_quantity' => $s(0, 3), 'full_product_equivalent' => $s($q, 9), 'total_earning' => $s($ttc, 2), 'sales_value' => $s($ttc, 2),
             'total_cost' => $s($cout, 17), 'portion_cost' => $s(0, 17), 'total_cost_gross' => $s($cout * (1 + $tva), 17), 'portion_cost_gross' => $s(0, 17), 'sales_net' => $s($ht, 2),
@@ -464,6 +467,45 @@ function bancRptMargeLignes(string $du, string $au): array
             'food_cost_percent' => $marge === null || $ht <= 0 ? null : $s($cout / $ht * 100, 8), 'margin_status' => $statut, 'uses_reference_prices' => $statut === 'COMPLETE_REFERENCE'];
     }
     return $L;
+}
+
+/**
+ * Le secteur d'un groupe (18/12/2026, Ventes et marge : les choix par secteur) : TF Buddy le laisse souvent vide, ici les
+ * boissons n'en ont pas (« Sans secteur » à l'écran).
+ */
+function bancRptSecteur(string $g): array
+{
+    return match ($g) {
+        'Pains', 'Viennoiseries', 'Pâtisseries', 'Saint-Nicolas' => [1, 'Boulangerie & Pâtisserie'],
+        'Snacking' => [2, 'Traiteur'], 'Épicerie' => [3, 'Epicerie'], default => [null, null],
+    };
+}
+
+/**
+ * Les pertes d'UN jour (`products/waste?date_from=J&date_to=J`, 18/12/2026, Ventes et marge jour par jour) : un produit
+ * vendu sur trois environ, 1 à 4 pièces ; un jour sur sept rien d'encodé ; un jour sur quatre, un « Pain d'épices » (3999)
+ * jeté sans avoir été vendu. FICTIF, avec la
+ * fiche du magasin en leurre.
+ */
+function bancRptPertesJour(string $d): array
+{
+    $P = [];
+    if (bancRptN($d . 'enc', 0, 6) !== 0) {
+        foreach (bancRptMargeCatalogue() as [$g, $c, $id, $nom, $prix, $cu]) {
+            if (bancRptN($id . $d . 'w', 0, 2) !== 0) { continue; }
+            $q = bancRptN($id . $d . 'q', 1, 4);
+            $P[$c][] = ['id_product' => $id, 'product_name' => $nom, 'category_name' => $c, 'waste_qty' => $q, 'sold_qty' => 0,
+                'recipe_waste_gross' => round($q * (float) $cu * 1.06, 2), 'ca_waste_net' => round($q * $prix / 1.06, 2), 'top_reason' => 'expiration', 'top_reason_count' => 1];
+        }
+        if (bancRptN($d . 'pe', 0, 3) === 0) {
+            $P['Biscuits'][] = ['id_product' => 3999, 'product_name' => 'Pain d’épices', 'category_name' => 'Biscuits', 'waste_qty' => 2, 'sold_qty' => 0,
+                'recipe_waste_gross' => 1.4, 'ca_waste_net' => 6.6, 'top_reason' => 'casse', 'top_reason_count' => 1];
+        }
+    }
+    $G = []; $tq = 0;
+    foreach ($P as $c => $L) { $G[] = ['category_name' => $c, 'products' => $L]; $tq += array_sum(array_column($L, 'waste_qty')); }
+    return [200, ['success' => true, 'data' => ['shop' => ['id' => 3, 'email_password' => 'LEURRE-NE-DOIT-PAS-SORTIR', 'bank_iban' => 'BE00LEURRE'],
+        'period_summary' => ['total_waste_qty' => $tq], 'products' => array_merge([], ...array_values($P)), 'grouped_products' => $G]]];
 }
 
 /** Le PDF « Ventes et marge » de TF Buddy, RECONSTRUIT avec ses défauts (voir plus haut), sur les mêmes lignes. */
