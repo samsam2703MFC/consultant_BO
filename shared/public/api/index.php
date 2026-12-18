@@ -27,6 +27,7 @@ require __DIR__ . '/../../../consultant/src/con_tables.php';
 require __DIR__ . '/../../../shared/src/auth.php';
 require __DIR__ . '/../../../shared/src/acces.php';   // L'accès : les comptes de la console franchisé (13/11/2026)
 require __DIR__ . '/../../../shared/src/connexion.php';   // La connexion commune par téléphone et SMS, la matrice des accès (12/12/2026)
+require __DIR__ . '/../../../shared/src/acces_magasin.php';   // La connexion d'un magasin : téléphone, PIN, SMS, 24 h ; les minutes du dashboard (18/12/2026)
 require __DIR__ . '/../../../shared/src/panel_api.php';
 require __DIR__ . '/../../../shared/src/erp_api.php';
 require __DIR__ . '/../../../shared/src/anthropic.php';
@@ -70,6 +71,7 @@ require __DIR__ . '/../../../consultant/src/produit_parametrage.php';         //
 require __DIR__ . '/../../../consultant/src/categories_sections.php';        // Produits › Catégories et sections : la zone de chaque catégorie, écrite dans TF Buddy (29/11/2026)
 require __DIR__ . '/../../../consultant/src/completude_erp.php';            // Complétude ERP : les jauges, pondérées par les ventes, tout par l'API (29/11/2026)
 require __DIR__ . '/../../../shared/src/frais_structure.php';              // La structure de marque des frais fixes : cockpit, dashboard, P&L hors TVA (05/12/2026)
+require __DIR__ . '/../../../consultant/src/acces_usage.php';              // Franchisés › Accès & usage : connexions, minutes, données à compléter (18/12/2026)
 require __DIR__ . '/../../../consultant/src/frais_fixes.php';              // Vérification › Frais fixes : structure, correction, hors structure (05/12/2026)
 require __DIR__ . '/../../../consultant/src/masters.php';                  // Franchisés Master : zones, cheptels, redevances, actions fantômes, /masterzone/ (03/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
@@ -551,6 +553,10 @@ function routeGardee(string $method, string $path): mixed
 
 function route(string $method, string $path): mixed
 {
+    // Les minutes du dashboard d'une session de magasin (18/12/2026, shared/src/acces_magasin.php).
+    if (($c = amgPresenceRoute($method, $path)) !== null) { return $c; }
+    // Pilotage › Franchisés › Accès & usage (18/12/2026, consultant/src/acces_usage.php).
+    if (($c = acuRoute($method, $path)) !== null) { return $c; }
     // Le suivi franchisé (12/12/2026) : AVANT les branches /formation/… ci-dessous, qui ne doivent pas l'avaler.
     if (str_starts_with($path, '/formation/suivi-franchise/')) {
         return sfRouteIntegration($method, $path) ?? sfRoute($method, $path) ?? foRefus(404, 'Route inconnue');

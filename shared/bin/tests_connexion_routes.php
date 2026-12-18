@@ -253,10 +253,11 @@ verifier('autre adresse : le SMS du consultant part', count($GLOBALS['sms']), $n
 $_COOKIE = [];
 verifier('le code d’avant reste valable', appel('POST', '/acces/code', ['telephone' => '+32470111222', 'code' => $codeAvant])[0], 200);
 
-/* --- relecture 5 : les codes des magasins demandent le Pilotage --- */
+/* --- relecture 5 : les codes des magasins demandaient le Pilotage ; retirés le 18/12/2026 (connexion par TF Buddy) --- */
 $pdo->exec("INSERT INTO erp_comptes (nom, telephone, portails, admin, actif, cree_le) VALUES ('Formatrice', '+32479000111', 'formation', 0, 1, '2026-12-12 08:00:00')");
 erpc_session_ouvrir($pdo, (int) erpc_compte_par_tel($pdo, '+32479000111')['id'], time() + 3600);
-verifier('codes des magasins : Formation seule refusée', appel('GET', '/acces/codes')[0], 403);
+verifier('codes des magasins : retirés (410)', appel('GET', '/acces/codes')[0], 410);
+verifier('ancien code du magasin : retiré (410)', appel('POST', '/acces/magasin', ['shop' => '3', 'code' => 'ABCD-EFGH'])[0], 410);
 
 /* --- relecture 8 : une écriture sans corps JSON est refusée (CSRF par formulaire) --- */
 $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
@@ -374,8 +375,9 @@ unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 // Une session de magasin (cookie cockpit_m signé, mode console) : processus à part, accesIdentite se souvient de la
 // première identité lue. POST /ecrans/vue et /ecrans/rail : 403, réservés au siège.
 $code = <<<'PHP'
-final class Db { public static function config(): array { return ['acces' => 'console']; } }
-$GLOBALS['r'] = ['authSecret' => str_repeat('s', 40), 'accesCodes' => ['12' => ['hash' => 'h', 'gen' => 1]]];
+final class Db { public static function config(): array { return ['acces' => 'console']; }
+    public static function row(string $q, array $p = []): ?array { return str_contains($q, 'panel_acces_connexion') && $p === [5, 12] ? ['id' => 5] : null; } }
+$GLOBALS['r'] = ['authSecret' => str_repeat('s', 40)];
 function setting(string $k, mixed $d = null): mixed { return $GLOBALS['r'][$k] ?? $d; }
 function authSecret(): string { return $GLOBALS['r']['authSecret']; }
 function authOk(): bool { return false; }
@@ -383,7 +385,7 @@ function authEnabled(): bool { return true; }
 function authIsSetup(): bool { return true; }
 PHP;
 $code .= 'require ' . var_export(dirname(__DIR__) . '/src/acces.php', true) . ';'
-    . '$exp = time() + 3600; $_COOKIE["cockpit_m"] = "12.1.$exp." . accesSigne("m|12|1|$exp");'
+    . '$exp = time() + 3600; $_COOKIE["cockpit_m"] = accesCookieMagasin("12", 5, $exp);'
     . 'echo json_encode([accesIdentite()["role"] ?? null, accesRefus("POST", "/ecrans/vue")[0] ?? null, accesRefus("POST", "/ecrans/rail")[0] ?? null]);';
 $eo = [];
 exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $eo);

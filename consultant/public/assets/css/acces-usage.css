@@ -1,0 +1,55 @@
+/* Franchisés › Accès & usage (18/12/2026, maquette docs/maquettes/acces-dashboard-magasin). Préfixe acu-.
+   Sobre : ni badge ni pilule ; l'état par la couleur du texte (vert, orange, bordeaux), des tableaux compacts. */
+.acu{font-size:13px}
+.acu .ok{color:var(--green)}
+.acu .att{color:var(--prize)}
+.acu .ko{color:var(--accent)}
+.acu .faible{color:var(--muted)}
+.acu-sp{flex:1}
+.acu-barre{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:12px}
+.acu-onglets{display:inline-flex;gap:4px;flex-wrap:wrap}
+.acu-onglets button{border:1px solid transparent;border-radius:8px;background:none;padding:7px 12px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer}
+.acu-onglets button:hover{color:var(--ink)}
+.acu-onglets button.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft-2)}
+.acu-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.acu-seg button{border:0;background:none;padding:6px 12px;font:inherit;font-size:12.5px;color:var(--muted-2);cursor:pointer}
+.acu-seg button+button{border-left:1px solid var(--line)}
+.acu-seg button.on{background:var(--accent-soft);color:var(--accent)}
+.acu-reglage{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px}
+.acu-bascule{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--ink)}
+.acu-bascule input{accent-color:var(--accent);width:16px;height:16px;margin:0}
+.acu-etat{font-size:12.5px;color:var(--muted-2)}
+.acu-msg{margin:0 0 12px;font-size:13px}
+.acu-carte{padding:16px 18px;margin-bottom:14px;overflow-x:auto}
+.acu-carte h3{margin:0 0 10px;font:400 15px/1.2 var(--font-display)}
+.acu-carte h3 small{font:400 12px var(--font-ui);color:var(--muted);margin-left:8px}
+.acu-vide{color:var(--muted-2);margin:0}
+.acu-pied{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+.acu-lien{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--accent);cursor:pointer;text-align:left}
+.acu-lien:hover{text-decoration:underline}
+.acu-lien:disabled{color:var(--muted);cursor:default;text-decoration:none}
+
+.acu-t{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.acu-t th{font:700 10px var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.acu-t td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.acu-t td small{display:block;color:var(--muted);font-size:11px}
+.acu-t td>small.ko{display:inline;color:var(--accent)}
+.acu-t .n{text-align:right}
+.acu-t .acu-sep{border-left:1px solid var(--line)}
+.acu-t tr.acu-total td{font-weight:700;border-top:1px solid var(--ink);border-bottom:0;background:var(--paper)}
+.acu-t tr:last-child td{border-bottom:0}
+.acu-pages td:first-child{width:200px}
+.acu-bar{width:100%}
+.acu-bar span{display:block;height:6px;border-radius:var(--radius-sm);background:var(--accent);opacity:.45}
+.acu-pages td.n{width:80px}
+
+/* le tiroir d'un magasin */
+.acu-voile{position:fixed;inset:0;background:var(--veil);z-index:60}
+.acu-tiroir{position:fixed;top:0;right:0;bottom:0;width:min(580px,100vw);background:#fff;border-left:1px solid var(--line);padding:20px 24px;box-sizing:border-box;overflow:auto;z-index:61}
+.acu-tiroir-haut{display:flex;align-items:center;justify-content:space-between}
+.acu-k{font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.acu-tiroir h3{font:400 20px/1.2 var(--font-display);margin:6px 0 4px}
+.acu-tiroir h4{font:400 11px var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
+.acu-tiroir h4 small{letter-spacing:0;text-transform:none;margin-left:6px}
+.acu-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.acu-cx td:last-child{white-space:normal}
