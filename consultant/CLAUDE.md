@@ -196,6 +196,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   « · proposé » / « · validé », Valider / Reprendre ; l'écran n'envoie que les champs changés, la phrase par défaut est
   `suRapportPhraseDefaut`). Banc : `php consultant/bin/tests_visites_rapport_auto.php`. Captures du code réel et vérifications :
   `node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js`, `reel-courriel.js`, `reel-rapport.js` (`LISEZMOI.md`, « Après réel »).
+- **Origine des demandes du helpdesk** (18/12/2026, Sam ; `docs/maquettes/origine-demandes/LISEZMOI.md`) : colonne
+  « Origine » après « Réf. » dans Demandes des franchisés, son filtre et son choix sur la fiche. Déduite
+  (`hdkOrigineDeduite` : Automatique pour `webshop_billing_vat_conflict`, Formulaire quand la ligne de `con_hdk_demande` a
+  ses photos, Réunion sur place sur `meeting_title` / `meeting_date`, sinon TF Buddy) ou choisie (`POST
+  /helpdesk/demandes/{id}/origine`, `HDK_ORIGINES`, colonnes `origine`, `origine_par`, `origine_le`) : le choix l'emporte.
+  Une ligne que le cockpit crée pour autre chose que le formulaire a toujours `photos` NULL. Tests :
+  `php consultant/bin/tests_helpdesk.php`, `node consultant/docs/maquettes/origine-demandes/verifier.cjs`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

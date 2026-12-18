@@ -14,15 +14,17 @@ export function tplHelpdesk(c, x){
   const fil = `<div class="vt-fil"><div class="vr-chips hd-chips">${V.chips.map(ch => `<button class="${ch.on ? 'on' : ''}" ${x.A(ch.choisir)}>${esc(ch.nom)} <b>${ch.n}</b></button>`).join('')}</div>
     <select class="vr-sel" ${x.C(V.poserDom)}>${V.domaines.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>
     <select class="vr-sel" ${x.C(V.poserMag)}>${V.magasins.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>
+    <select class="vr-sel" ${x.C(V.poserOrig)}>${V.origines.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>
     <input id="hd-q" class="vm-q" type="search" placeholder="Chercher une demande…" value="${esc(V.q)}" ${x.I(V.poserQ)}><span class="vr-sp"></span>
     <button class="vr-btn" ${x.A(V.relire)}${V.relecture ? ' disabled' : ''}>${V.relecture ? 'Lecture…' : 'Relire'}</button></div>`;
   const ligne = l => `<tr class="${l.on ? 'hd-on' : ''}" ${x.A(l.choisir)}><td class="hd-lis ${l.ton}"></td>
-    <td class="g"><span class="hd-ref">${esc(l.ref)}</span><small>${esc(l.le)}</small></td><td class="g">${esc(l.magasin)}<small><span class="hd-dom">${esc(l.domaine)}</span></small></td>
+    <td class="g"><span class="hd-ref">${esc(l.ref)}</span><small>${esc(l.le)}</small></td>
+    <td class="g hd-orc"><span class="hd-or ${l.origineTon}">${esc(l.origine)}</span>${l.origineSous ? `<small>${esc(l.origineSous)}</small>` : ''}</td><td class="g">${esc(l.magasin)}<small><span class="hd-dom">${esc(l.domaine)}</span></small></td>
     <td class="g hd-titre"><b>${l.urgent ? '<span class="hd-urg">URGENT</span> ' : ''}${esc(l.titre)}</b><small>${esc(l.extrait)}</small>${l.visite ? `<small><span class="hd-vis">${esc(l.visite)}</span></small>` : ''}</td><td class="g">${esc(l.consultant)}</td>
     <td><span class="hd-st ${l.ton}">${esc(l.statut)}</span>${l.rep ? `<small class="${l.repKo ? 'ko' : ''}">${esc(l.rep)}</small>` : ''}</td>
     <td class="hd-ech ${l.echTon}">${l.ech ? `<span>${esc(l.ech)}</span>${l.echSous ? `<small>${esc(l.echSous)}</small>` : ''}` : ''}</td>
     <td class="hd-rel ${l.relTon}">${l.rel ? `<span>${esc(l.rel)}</span>${l.relSous ? `<small>${esc(l.relSous)}</small>` : ''}` : ''}</td><td class="${l.vieux ? 'hd-vieux' : ''}">${esc(l.age)}</td></tr>`;
-  const table = V.lignes.length ? `<div class="vr-tw"><table class="vr-t hd-t"><thead><tr><th></th><th class="g">Réf.</th><th class="g">Magasin</th><th class="g">Demande</th><th class="g">Consultant</th><th>Statut</th><th>Date limite</th><th>Relance</th><th>Âge</th></tr></thead>
+  const table = V.lignes.length ? `<div class="vr-tw"><table class="vr-t hd-t"><thead><tr><th></th><th class="g">Réf.</th><th class="g">Origine</th><th class="g">Magasin</th><th class="g">Demande</th><th class="g">Consultant</th><th>Statut</th><th>Date limite</th><th>Relance</th><th>Âge</th></tr></thead>
     <tbody>${V.lignes.map(ligne).join('')}</tbody></table></div>` : `<div class="vr-vide">Aucune demande pour ce filtre.</div>`;
   const pied = `<div class="vr-pied"><b>Les demandes des franchisés</b> : le helpdesk du panel (${V.compte === 'admin' ? 'compte administrateur du cockpit' : 'compte consultant : seules les demandes d’un magasin'}). Une demande se lit, s’attribue, reçoit une réponse — le franchisé la lit dans son dashboard — et, quand elle demande un passage, devient une <b>mission de la visite</b> du magasin : deux tâches du consultant (contrôler, puis répondre), que l’application terrain montre sur la fiche de la visite, et ses points à contrôler. À la clôture de la mission, le constat repart en réponse et la demande passe « Résolue » si tout est conforme. <span class="vr-mu">${esc(V.source)}</span></div>`;
   return `<div data-screen="helpdesk" class="vr hd">${onglets}<div class="vr-card">${kpis}${fil}<div class="hd-cols">${table}${fiche(V.fiche, x)}</div>${sms(V.sms, x)}${pied}</div></div>`;
@@ -89,6 +91,7 @@ function fiche(F, x){
     ${msg}
     <div class="hd-grille"><label>Statut<select class="pp-in" ${x.C(F.poserStatut)}>${F.statuts.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select></label>
       <label>Consultant<select class="pp-in" ${x.C(F.poserConsultant)}>${F.consultants.map(o => `<option value="${esc(o.id)}">${esc(o.nom)}</option>`).join('')}</select><small>${esc(F.consNote)}</small></label></div>
+    <div class="hd-grille"><label>Origine<select class="pp-in" ${x.C(F.poserOrigine)}>${F.origines.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select><small>${esc(F.origineNote)}</small></label><label></label></div>
     ${F.missions.map(mission).join('')}
     <div class="hd-bloc"><h4>Reprendre dans une visite <span>— la demande devient une mission de la visite, à contrôler sur place</span></h4>
       ${F.sansVisite ? '<div class="vr-mu">Aucune visite planifiée pour ce magasin : planifiez-la dans Gestion consultant, puis revenez.</div>' : `

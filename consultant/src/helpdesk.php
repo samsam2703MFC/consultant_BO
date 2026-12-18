@@ -19,6 +19,8 @@ declare(strict_types=1);
  *        que l'application terrain montre sur la fiche) et ses points à contrôler ; la demande passe « En cours »
  *   POST /helpdesk/demandes/{id}/delai {jours, statut?, shop?, ref?} — la date limite que le consultant fixe à la
  *        réception (2, 5, 10, 30 ou 90 jours ; 0 la retire) ; une demande « Nouvelle » passe « En cours » (20/11/2026)
+ *   POST /helpdesk/demandes/{id}/origine {origine, shop?, ref?} — l'origine choisie sur la fiche (HDK_ORIGINES ; vide :
+ *        la déduction revient), à la place de celle déduite : formulaire, réunion du panel, TF Buddy… (18/12/2026)
  *   GET  /helpdesk/sms · PUT /helpdesk/sms {actif, destinataires[{nom, tel, consultant}], relances{…}} — à qui part le
  *        SMS de chaque nouvelle demande et les relances (20/11/2026, plus bas : « Le SMS au bureau », « Les relances »)
  *   POST /helpdesk/sms/essai {tel} — un SMS d'essai à un numéro du réglage ; rend l'identifiant SMSAPI, le jeton, la
@@ -50,6 +52,13 @@ const HDK_STATUTS = ['NEW' => 'Nouvelle', 'IN_PROGRESS' => 'En cours', 'RESOLVED
 const HDK_ETATS = ['conforme', 'a_suivre', 'non_conforme'];
 /** Les délais que le consultant donne à une demande à sa réception, en jours (Sam, 20/11/2026 : « 2 5 10 30 j +90 »). */
 const HDK_DELAIS = [2, 5, 10, 30, 90];
+/**
+ * L'origine d'une demande (18/12/2026, Sam : « rajouter l'origine dans le tableau (formulaire, réunion visio…) », maquette
+ * docs/maquettes/origine-demandes, validée « Code la colonne Origine »). Déduite (hdkOrigineDeduite) ou choisie sur la
+ * fiche (POST /helpdesk/demandes/{id}/origine, con_hdk_demande.origine) : le choix l'emporte sur la déduction.
+ */
+const HDK_ORIGINES = ['formulaire' => 'Formulaire', 'reunion_visio' => 'Réunion visio', 'reunion' => 'Réunion sur place',
+    'telephone' => 'Téléphone', 'email' => 'E-mail', 'visite' => 'Visite', 'tfbuddy' => 'TF Buddy', 'automatique' => 'Automatique'];
 
 function hdkTable(): void
 {
@@ -80,6 +89,8 @@ function hdkTable(): void
     foreach (['delai_jours INT NULL', 'echeance DATE NULL', "echeance_par VARCHAR(120) NOT NULL DEFAULT ''", 'echeance_le DATETIME NULL'] as $col) { hdkColonne('con_hdk_demande', $col); }
     // La demande urgente (21/11/2026) : cochée par le franchisé dans le formulaire.
     hdkColonne('con_hdk_demande', 'urgent TINYINT NOT NULL DEFAULT 0');
+    // L'origine choisie sur la fiche (18/12/2026) : vide, c'est la déduction qui vaut (hdkOrigineDeduite).
+    foreach (['origine VARCHAR(20) NULL', "origine_par VARCHAR(120) NOT NULL DEFAULT ''", 'origine_le DATETIME NULL'] as $col) { hdkColonne('con_hdk_demande', $col); }
     // Le statut que le cockpit vient de poser (23/11/2026) : gardé un quart d'heure, voir hdkStatutsPoses.
     Db::exec('CREATE TABLE IF NOT EXISTS con_hdk_statut (
         case_id INT PRIMARY KEY,
@@ -139,7 +150,46 @@ function hdkDemande(array $c): array
         'reponse' => trim((string) ($c['admin_reply'] ?? '')), 'reponseLe' => $c['admin_reply_at'] ?? null,
         'cree' => (string) ($c['created_at'] ?? ''), 'maj' => (string) ($c['updated_at'] ?? ''),
         'consultant' => trim((string) ($c['consultant_name'] ?? '')), 'consultantId' => isset($c['suggested_membership_id']) ? (int) $c['suggested_membership_id'] : null,
-        'reunion' => $c['meeting_date'] ?? null];
+        'reunion' => $c['meeting_date'] ?? null, 'reunionTitre' => trim((string) ($c['meeting_title'] ?? ''))];
+}
+
+/**
+ * L'origine déduite d'une demande (hdkDemande) : celle que le panel crée lui-même (« Automatique »), puis le formulaire du
+ * dashboard (une ligne de con_hdk_demande avec ses photos, écrite par hdkSuivre seul), puis une réunion du panel
+ * (meeting_title, meeting_date), sinon une demande saisie dans l'ERP (« TF Buddy »). Fonction pure.
+ */
+function hdkOrigineDeduite(array $d, bool $formulaire): string
+{
+    if (($d['domaine'] ?? '') === 'webshop_billing_vat_conflict') { return 'automatique'; }
+    if ($formulaire) { return 'formulaire'; }
+    if (!empty($d['reunion']) || ($d['reunionTitre'] ?? '') !== '') { return 'reunion'; }
+    return 'tfbuddy';
+}
+
+/** L'origine de chaque demande, telle que la liste la montre : la choisie, sinon la déduite (18/12/2026). Fonction pure. */
+function hdkOrigineVue(array $d, ?array $suivi): array
+{
+    $deduite = hdkOrigineDeduite($d, $suivi !== null && !empty($suivi['form']));
+    $choisie = $suivi !== null && isset(HDK_ORIGINES[(string) ($suivi['origine'] ?? '')]) ? (string) $suivi['origine'] : null;
+    $o = $choisie ?? $deduite;
+    return ['origine' => $o, 'origineNom' => HDK_ORIGINES[$o], 'origineDeduite' => $deduite,
+        'originePar' => $choisie !== null && ($suivi['par'] ?? '') !== '' ? (string) $suivi['par'] : null, 'origineLe' => $choisie !== null ? ($suivi['le'] ?? null) : null];
+}
+
+/** Ce que le cockpit sait de l'origine d'une liste de demandes : [case_id => {form, origine, par, le}] (18/12/2026). */
+function hdkOrigines(array $caseIds): array
+{
+    $ids = array_values(array_filter(array_map('intval', $caseIds)));
+    if ($ids === []) { return []; }
+    hdkTable();
+    $out = [];
+    try {
+        foreach (Db::rows('SELECT case_id, photos IS NOT NULL AS form, origine, origine_par, origine_le FROM con_hdk_demande WHERE case_id IN (' . implode(',', $ids) . ')') as $r) {
+            $out[(int) $r['case_id']] = ['form' => (bool) (int) $r['form'], 'origine' => $r['origine'] !== null ? (string) $r['origine'] : null,
+                'par' => (string) $r['origine_par'], 'le' => $r['origine_le'] !== null ? (string) $r['origine_le'] : null];
+        }
+    } catch (Throwable $e) { /* pas d'origine lisible : la déduction sans le formulaire */ }
+    return $out;
 }
 
 /** Les missions de visite d'une liste de demandes (ou toutes les ouvertes) : [case_id => [missions]]. */
@@ -173,7 +223,8 @@ function ep_helpdesk_demandes(): array
     $M = hdkMissions(array_column($D, 'id'));
     $E = hdkEcheances(array_column($D, 'id'));
     $U = hdkUrgentes(array_column($D, 'id'));
-    foreach ($D as &$d) { $d['missions'] = $M[$d['id']] ?? []; $d += hdkEcheanceVue($E[$d['id']] ?? null, $d['ouverte']); $d['urgent'] = isset($U[$d['id']]); } unset($d);
+    $O = hdkOrigines(array_column($D, 'id'));
+    foreach ($D as &$d) { $d['missions'] = $M[$d['id']] ?? []; $d += hdkEcheanceVue($E[$d['id']] ?? null, $d['ouverte']); $d['urgent'] = isset($U[$d['id']]); $d += hdkOrigineVue($d, $O[$d['id']] ?? null); } unset($d);
     // Les urgentes encore ouvertes en tête (21/11/2026), puis de la plus récente à la plus ancienne.
     usort($D, static fn ($a, $b) => [(int) ($b['urgent'] && $b['ouverte']), $b['cree']] <=> [(int) ($a['urgent'] && $a['ouverte']), $a['cree']]);
     // Les relances par SMS (20/11/2026) : les envois de chaque demande, la prochaine, ce qui part ces prochains jours.
@@ -196,7 +247,7 @@ function ep_helpdesk_demandes(): array
     } catch (Throwable $e) { /* pas de visites lisibles : la reprise se fera plus tard */ }
     $mags = [];
     foreach ((function_exists('viMagasins') ? viMagasins() : []) as $id => $m) { $mags[] = ['id' => (string) $id, 'nom' => $m['court'] ?? $m['nom']]; }
-    return ['demandes' => $D, 'domaines' => HDK_DOMAINES, 'statuts' => HDK_STATUTS, 'delais' => HDK_DELAIS, 'relances' => $relances, 'visites' => $visites, 'magasins' => $mags, 'compte' => $admin ? 'admin' : 'consultant',
+    return ['demandes' => $D, 'domaines' => HDK_DOMAINES, 'statuts' => HDK_STATUTS, 'delais' => HDK_DELAIS, 'origines' => HDK_ORIGINES, 'relances' => $relances, 'visites' => $visites, 'magasins' => $mags, 'compte' => $admin ? 'admin' : 'consultant',
         'lu' => date('c'), 'source' => 'helpdesk du panel : GET /cases (compte administrateur du cockpit) · missions : visites du cockpit (con_visite, con_consultant_tache)'];
 }
 
@@ -532,6 +583,37 @@ function wr_helpdesk_delai(int $id): array
     }
     hdkJournal('Demande ' . $ref . ' : date limite à ' . $j . ' j, avant le ' . date('d/m/Y', strtotime($ech)) . ' (' . $qui . ')');
     return ['ok' => true, 'echeance' => $ech, 'delai' => $j, 'avertissement' => $avert];
+}
+
+/**
+ * POST /helpdesk/demandes/{id}/origine {origine, shop?, ref?} — l'origine choisie sur la fiche (18/12/2026) ; `origine` vide
+ * la retire : la déduction revient. Gardée au cockpit (con_hdk_demande), le panel n'a pas de champ pour elle. Une ligne
+ * créée ici n'a pas de photos : elle ne passe pas pour une demande du formulaire.
+ */
+function wr_helpdesk_origine(int $id): array
+{
+    hdkTable();
+    $b = body();
+    $o = trim((string) ($b['origine'] ?? ''));
+    if ($id <= 0) { http_response_code(422); return ['ok' => false, 'error' => 'Demande inconnue.']; }
+    if ($o !== '' && !isset(HDK_ORIGINES[$o])) { http_response_code(422); return ['ok' => false, 'error' => 'Origine inconnue : ' . implode(', ', array_keys(HDK_ORIGINES)) . '.']; }
+    $ref = trim((string) ($b['ref'] ?? '')) ?: (string) $id;
+    $existe = Db::row('SELECT case_id FROM con_hdk_demande WHERE case_id = ?', [$id]) !== null;
+    if ($o === '') {
+        if ($existe) { Db::exec('UPDATE con_hdk_demande SET origine = NULL, origine_par = \'\', origine_le = NULL WHERE case_id = ?', [$id]); }
+        hdkJournal('Demande ' . $ref . ' : origine choisie retirée (déduite à nouveau)');
+        return ['ok' => true, 'origine' => null];
+    }
+    $qui = function_exists('accesIdentite') ? trim((string) ((accesIdentite() ?? [])['nom'] ?? '')) : '';
+    $qui = mb_substr($qui !== '' ? $qui : 'Cockpit', 0, 120);
+    $now = date('Y-m-d H:i:s');
+    if ($existe) { Db::exec('UPDATE con_hdk_demande SET origine = ?, origine_par = ?, origine_le = ? WHERE case_id = ?', [$o, $qui, $now, $id]); }
+    else {
+        Db::exec('INSERT INTO con_hdk_demande (case_id, shop_id, passage, photos, cree_le, origine, origine_par, origine_le) VALUES (?,?,?,?,?,?,?,?)',
+            [$id, preg_replace('/\D/', '', (string) ($b['shop'] ?? '')) ?? '', 0, null, $now, $o, $qui, $now]);
+    }
+    hdkJournal('Demande ' . $ref . ' : origine « ' . HDK_ORIGINES[$o] . ' » (' . $qui . ')');
+    return ['ok' => true, 'origine' => $o, 'origineNom' => HDK_ORIGINES[$o], 'originePar' => $qui, 'origineLe' => $now];
 }
 
 /* ---------------------------------------------------------------------------------------------
