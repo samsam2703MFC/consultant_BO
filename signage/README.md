@@ -377,9 +377,11 @@ dans le magasin) ou d'une **animation** faite dans l'éditeur du film. La régie
 - image par image : l'instant `i / 30` est dessiné puis capturé en PNG (un calque vidéo est calé sur cet
   instant, `currentTime` puis `seeked`), et ffmpeg en fait un MP4 H.264, 30 images/s, `yuv420p`,
   `+faststart` ; l'image de la 2e seconde devient l'aperçu (JPG). Rien n'est joué en temps réel ;
-- rangement : OVHcloud Object Storage s'il est configuré (`stories/<id>.mp4` et `.jpg`, objets
-  `public-read` : Meta va les chercher), sinon `<dossier de la base>/stories/` (`data/stories/` sur le
-  serveur), servi à `/signage/stories/<id>.mp4|jpg` — seuls ces deux fichiers d'un rendu sont servis ;
+- rangement : `<dossier de la base>/stories/` (`data/stories/` sur le serveur), servi à
+  `/signage/stories/<id>.mp4|jpg` — seuls ces deux fichiers d'un rendu sont servis. Le Social du Marketing les y
+  reprend (sur le serveur même) et les verse dans la médiathèque de TF Buddy, d'où Meta les reçoit (18/12/2026,
+  Sam : « ovh n'existe pas, tout est via la médiathèque ») ; débit plafonné à 4 Mbit/s (30 Mo pour 60 s, sous les
+  40 Mo de TF Buddy). La branche OVHcloud (`stories/` dans un bucket `public-read`) ne sert que si `SIG_S3_*` est réglé ;
 - un rendu à la fois (file en mémoire), 120 s au plus (`SIG_STORY_TIMEOUT_S`), table `mar_sig_story_render`
   (`attente` → `rendu` → `pret` | `erreur`). Un rendu impossible finit en `erreur` avec la phrase qui le dit
   (« ce film n'a pas de scènes… », « média absent : media/… », « ffmpeg absent du serveur », « Chromium absent

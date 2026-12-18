@@ -72,6 +72,8 @@ function socCmPubRoute(string $method, string $path): ?array
         return [200, socCmPubDecider($m[1], $m[2], is_scalar($b['motif'] ?? null) ? (string) $b['motif'] : '')];
     }
     if ($method === 'GET' && preg_match('#^/siege/publications/([\w.-]{1,64})/suivi$#', $path, $m)) { return [200, socCmPubSuivi($m[1])]; }
+    // La vidéo ou l'image d'une story versée dans la médiathèque de TF Buddy : renvoi vers un lien frais (signé 15 min).
+    if ($method === 'GET' && preg_match('#^/siege/publications/medias/([\w.-]{1,64})/(video|apercu)$#', $path, $m)) { return [302, socCmPubMediaRedirige($m[1], $m[2])]; }
     throw new HttpError(404, 'route inconnue : ' . $method . ' ' . $path);
 }
 
@@ -459,54 +461,179 @@ function socCmPubVue(array $c, bool $reprise = false): array
 
 /* --- soumettre au franchiseur -------------------------------------------------------------------- */
 
-/**
- * Un média de la régie : une adresse https sous le stockage de la régie (réglage `regie_s3_base` du Social, Paramètres),
- * de l'extension attendue. 422 sinon, avec la raison.
- */
-function socCmPubMediaRegie(mixed $url, string $quoi, array $extensions): string
+/* --- la story dans la médiathèque de TF Buddy ----------------------------------------------------- */
+// 18/12/2026, Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy ». La régie garde le MP4 rendu sur son
+// serveur (`/stories/<rendu>.mp4`) ; le Social le reprend là, sur le serveur même, et le verse dans la médiathèque de
+// TF Buddy (compte admin, `POST /admin/media-library`). Le post garde le numéro du média chez TF Buddy
+// (`storyTfbId`) : les écrans lisent la vidéo par une route qui renvoie vers un lien frais de TF Buddy (signé 15 min),
+// et la publication donne à Meta un lien signé demandé à l'instant (socStoryMedia).
+
+/** La taille la plus grande qu'accepte la médiathèque de TF Buddy (celle du versement du Marketing, MediaTfbService). */
+const SOC_STORY_TFB_MAX = 40 * 1024 * 1024;
+/** La catégorie des stories dans la médiathèque de TF Buddy. */
+const SOC_STORY_TFB_CATEGORIE = 'Stories';
+
+/** La régie, vue du serveur : ses stories rendues (`/stories/<rendu>.mp4|.jpg`, sans connexion). */
+final class SocRegie
 {
-    $base = trim((string) (socSetting('regie_s3_base') ?? ''));
-    if ($base === '') { throw new HttpError(422, 'Le stockage de la régie n’est pas réglé (réglage regie_s3_base du Social) : la ' . $quoi . ' ne peut pas être vérifiée.'); }
-    if (!str_starts_with($base, 'https://')) { throw new HttpError(422, 'Le stockage de la régie (regie_s3_base) doit être une adresse https.'); }
-    $base = rtrim($base, '/') . '/';
+    /** @var null|callable(string $url): array{0:int,1:string} */
+    public static $transport = null;
+
+    /** Réglage `regie_interne` du Social ; par défaut le service de la régie sur ce serveur (deploy/signage.service). */
+    public static function base(): string
+    {
+        return rtrim((string) (socSetting('regie_interne') ?: 'http://127.0.0.1:8080/signage'), '/');
+    }
+
+    /** Un fichier de la régie : [code HTTP, octets]. */
+    public static function lire(string $url): array
+    {
+        if (self::$transport) { return (self::$transport)($url); }
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_FOLLOWLOCATION => false]);
+        $r = curl_exec($ch);
+        $code = $r === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return [$code, $r === false ? '' : (string) $r];
+    }
+}
+
+/**
+ * Le numéro du rendu de la régie dans l'adresse de la vidéo soumise (`…/stories/<24 hexa>.mp4`), 422 sinon. Seul ce
+ * numéro est gardé : le fichier est relu chez la régie de ce serveur, jamais à l'adresse donnée.
+ */
+function socCmPubRenduRegie(mixed $url): string
+{
     $u = is_string($url) ? trim($url) : '';
-    if ($u === '' || strlen($u) > 500 || preg_match('/[\s\x00-\x1f]/', $u) || str_contains($u, '..') || !str_starts_with($u, $base)) {
-        throw new HttpError(422, 'La ' . $quoi . ' doit venir du stockage de la régie (' . $base . ').');
-    }
     $chemin = (string) parse_url($u, PHP_URL_PATH);
-    if (!preg_match('/\.(' . implode('|', $extensions) . ')$/i', $chemin)) {
-        throw new HttpError(422, 'La ' . $quoi . ' doit être un fichier ' . strtoupper(implode(' ou ', $extensions)) . '.');
+    if ($u === '' || strlen($u) > 500 || !preg_match('#/stories/([a-f0-9]{24})\.mp4$#', $chemin, $m)) {
+        throw new HttpError(422, 'La vidéo doit être une story rendue par la régie (…/stories/<rendu>.mp4).');
     }
-    return $u;
+    return $m[1];
+}
+
+/**
+ * Verse la story rendue par la régie dans la médiathèque de TF Buddy : le MP4 (1080 × 1920) et son image (`poster`).
+ * Rend le numéro du média chez TF Buddy. 422 si la régie ne rend pas la vidéo ou si elle est trop lourde ; 502 si
+ * TF Buddy refuse, avec sa raison.
+ */
+function socCmPubVerserTfb(string $rendu, array $film, string $magasin, string $conversation): int
+{
+    [$code, $mp4] = SocRegie::lire(SocRegie::base() . '/stories/' . $rendu . '.mp4');
+    if ($code !== 200 || $mp4 === '') { throw new HttpError(422, 'La régie ne rend pas la vidéo de cette story (HTTP ' . $code . ') : relancez le rendu.'); }
+    if (substr($mp4, 4, 4) !== 'ftyp') { throw new HttpError(422, 'Le fichier rendu par la régie n’est pas un MP4.'); }
+    if (strlen($mp4) > SOC_STORY_TFB_MAX) {
+        throw new HttpError(422, 'La vidéo pèse ' . number_format(strlen($mp4) / 1048576, 1, ',', '') . ' Mo : la médiathèque de TF Buddy en accepte 40 au plus.');
+    }
+    [$c2, $jpg] = SocRegie::lire(SocRegie::base() . '/stories/' . $rendu . '.jpg');
+    $nom = trim((string) ($film['nom'] ?? '')) !== '' ? (string) $film['nom'] : (string) ($film['filmId'] ?? 'film');
+    $profil = ['category' => SOC_STORY_TFB_CATEGORIE, 'usages' => ['social']];
+    $champs = [
+        ['title', mb_substr('Story · ' . $nom . ($magasin !== '' ? ' · ' . $magasin : ''), 0, 100)],
+        ['description', mb_substr('Story rendue par la régie pour le community manager (conversation ' . $conversation . ', rendu ' . $rendu . ').', 0, 300)],
+        ['category', SOC_STORY_TFB_CATEGORIE], ['profile', (string) json_encode($profil)], ['video_width', '1080'], ['video_height', '1920'],
+    ];
+    $fichiers = ['file' => ['octets' => $mp4, 'type' => 'video/mp4', 'nom' => 'story-' . $rendu . '.mp4']];
+    if ($c2 === 200 && str_starts_with($jpg, "\xFF\xD8") && strlen($jpg) <= 4 * 1024 * 1024) {
+        $fichiers['poster'] = ['octets' => $jpg, 'type' => 'image/jpeg', 'nom' => 'story-' . $rendu . '.jpg'];
+    }
+    try {
+        $j = Tfb::envoyer('/admin/media-library', $champs, $fichiers);
+    } catch (TfbError $e) {
+        throw new HttpError(502, 'La médiathèque de TF Buddy refuse la story : ' . $e->getMessage());
+    }
+    $id = (int) ($j['data']['id'] ?? $j['id'] ?? 0);
+    if ($id < 1) { throw new HttpError(502, 'La médiathèque de TF Buddy n’a pas rendu de numéro pour la story.'); }
+    return $id;
+}
+
+/**
+ * Un lien frais (signé 15 min par TF Buddy) vers la vidéo d'une story (`video` : l'original) ou son image (`apercu` :
+ * le poster, sinon la vignette). RuntimeException si TF Buddy n'en rend pas.
+ */
+function socCmPubLienTfb(int $id, string $quoi): string
+{
+    $raison = '';
+    foreach ($quoi === 'video' ? [null] : ['poster', 'thumbnail'] as $variante) {
+        try {
+            $j = Tfb::get('/media-library/' . $id . '/preview' . ($variante !== null ? '?variant=' . $variante : ''));
+        } catch (TfbError $e) {
+            $raison = $e->getMessage();
+            continue;
+        }
+        $u = (string) ($j['data']['url'] ?? $j['url'] ?? '');
+        if (str_starts_with($u, 'https://')) { return $u; }
+        $raison = 'pas de lien https';
+    }
+    throw new RuntimeException('TF Buddy ne rend pas le lien du média n° ' . $id . ' de sa médiathèque' . ($raison !== '' ? ' (' . $raison . ')' : '') . '.');
+}
+
+/** L'adresse, pour les écrans, de la vidéo ou de l'image d'une story versée : la route du Social qui renvoie chez TF Buddy. */
+function socCmPubLienEcran(string $contentId, string $quoi): string
+{
+    $chemin = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+    $racine = str_contains($chemin, '/siege/publications') ? substr($chemin, 0, (int) strpos($chemin, '/siege/publications')) : '/marketing/social/api/v1/social';
+    return $racine . '/siege/publications/medias/' . rawurlencode($contentId) . '/' . $quoi;
+}
+
+/** GET …/medias/{contentId}/video|apercu : renvoie vers le lien frais de TF Buddy (404 si le post n'a pas de story versée). */
+function socCmPubMediaRedirige(string $contentId, string $quoi): SocRedirection
+{
+    $post = socItem('posts', $contentId);
+    $id = (int) ($post['storyTfbId'] ?? 0);
+    if ($post === null || ($post['origine'] ?? '') !== 'cm' || $id < 1) { throw new HttpError(404, 'Pas de story versée dans la médiathèque pour ce post.'); }
+    try {
+        return new SocRedirection(socCmPubLienTfb($id, $quoi));
+    } catch (RuntimeException $e) {
+        throw new HttpError(502, $e->getMessage());
+    }
+}
+
+/** Une conversation prête à soumettre : en cours, sans question en suspens ; 409 sinon. */
+function socCmPubPeutSoumettre(array $c): void
+{
+    if ($c['statut'] !== 'en_cours') { throw new HttpError(409, 'Cette conversation est close.'); }
+    if (($q = socCmPubQuestion($c)) !== null) { throw new HttpError(409, 'Il reste une question : « ' . $q['texte'] . ' »'); }
+}
+
+/** La durée de la story : celle du MP4 rendu (la régie la connaît) prime sur celle du film ; inconnue, null (Meta tranchera). 422 hors de 3 à 60 s. */
+function socCmPubDuree(array $b, array $film): ?float
+{
+    $duree = isset($b['duree']) && $b['duree'] !== '' && $b['duree'] !== null ? $b['duree'] : ($film['duree'] ?? null);
+    if ($duree === null) { return null; }
+    if (!is_numeric($duree)) { throw new HttpError(422, 'Durée de la vidéo illisible.'); }
+    $duree = round((float) $duree, 1);
+    if ($duree < SOC_STORY_DUREE_MIN || $duree > SOC_STORY_DUREE_MAX) {
+        throw new HttpError(422, 'Une story vidéo dure de ' . SOC_STORY_DUREE_MIN . ' à ' . SOC_STORY_DUREE_MAX . ' secondes chez Meta : celle-ci en dure '
+            . str_replace('.', ',', (string) $duree) . '.');
+    }
+    return $duree;
 }
 
 /**
  * Soumet la story au franchiseur : le post (mar_sa_content, « À valider », `origine: cm`) et sa validation (en attente,
  * échéance = l'heure prévue ; « maintenant » = dans 15 minutes, le temps de valider). Rien n'entre dans la file de
  * publication : c'est l'approbation qui l'y met (socCmPubDecider). Une story renvoyée « à corriger » garde son post.
+ * La vidéo rendue par la régie est d'abord versée dans la médiathèque de TF Buddy (socCmPubVerserTfb).
  */
 function socCmPubSoumettre(string $id, array $b): array
 {
+    // Avant tout envoi : la vidéo de la régie, la conversation, ses réponses et la durée (rien n'est versé pour rien).
+    $rendu = socCmPubRenduRegie($b['video'] ?? null);
+    $c0 = socCmPubLire($id);
+    socCmPubPeutSoumettre($c0);
+    socCmPubDuree($b, (array) $c0['reponses']['film']);
+    // Le MP4 part dans la médiathèque de TF Buddy, hors de la transaction (un envoi de plusieurs Mo).
+    if (function_exists('set_time_limit')) { @set_time_limit(300); }
+    $tfbId = socCmPubVerserTfb($rendu, (array) $c0['reponses']['film'], (string) (socCmPubMagasin($c0)['nom'] ?? ''), (string) $c0['id']);
     $pdo = Db::pdo();
     $pdo->beginTransaction();
     try {
         $c = socCmPubLire($id, true);
-        if ($c['statut'] !== 'en_cours') { throw new HttpError(409, 'Cette conversation est close.'); }
-        if (($q = socCmPubQuestion($c)) !== null) { throw new HttpError(409, 'Il reste une question : « ' . $q['texte'] . ' »'); }
-        $video = socCmPubMediaRegie($b['video'] ?? null, 'vidéo', ['mp4']);
-        $apercu = isset($b['apercu']) && $b['apercu'] !== '' && $b['apercu'] !== null ? socCmPubMediaRegie($b['apercu'], 'image d’aperçu', ['jpg', 'jpeg', 'png']) : null;
+        socCmPubPeutSoumettre($c);
         $r = $c['reponses'];
         $film = (array) $r['film'];
-        // La durée du MP4 rendu (la régie la connaît) prime sur celle du film ; inconnue, Meta tranchera.
-        $duree = isset($b['duree']) && $b['duree'] !== '' && $b['duree'] !== null ? $b['duree'] : ($film['duree'] ?? null);
-        if ($duree !== null) {
-            if (!is_numeric($duree)) { throw new HttpError(422, 'Durée de la vidéo illisible.'); }
-            $duree = round((float) $duree, 1);
-            if ($duree < SOC_STORY_DUREE_MIN || $duree > SOC_STORY_DUREE_MAX) {
-                throw new HttpError(422, 'Une story vidéo dure de ' . SOC_STORY_DUREE_MIN . ' à ' . SOC_STORY_DUREE_MAX . ' secondes chez Meta : celle-ci en dure '
-                    . str_replace('.', ',', (string) $duree) . '.');
-            }
-        }
+        $duree = socCmPubDuree($b, $film);
         $le = $r['quand'] === 'maintenant' ? date('Y-m-d H:i', time() + 900) : (string) $r['quand'];
         if (strtotime($le) <= time()) {
             // L'heure choisie est passée pendant la conversation : on la redemande.
@@ -524,8 +651,10 @@ function socCmPubSoumettre(string $id, array $b): array
             'id' => $cid, 'title' => 'Story · ' . ($film['nom'] !== '' ? $film['nom'] : $film['filmId']), 'type' => 'Story', 'status' => 'À valider',
             'date' => substr($le, 0, 10), 'time' => substr($le, 11, 5), 'campaign' => $c['contexte']['campagneId'] ?? null,
             'shops' => [$mag], 'ch' => [$mag => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'text' => '', 'textNl' => '',
-            'img' => $apercu, 'media' => [], 'author' => socUser(),
-            'origine' => 'cm', 'story' => 'seule', 'storyVideo' => $video, 'storyImg' => $apercu, 'filmId' => $film['filmId'],
+            'img' => socCmPubLienEcran($cid, 'apercu'), 'media' => [], 'author' => socUser(),
+            // La story est dans la médiathèque de TF Buddy (storyTfbId) ; les écrans la lisent par la route du Social.
+            'origine' => 'cm', 'story' => 'seule', 'storyVideo' => socCmPubLienEcran($cid, 'video'), 'storyImg' => socCmPubLienEcran($cid, 'apercu'),
+            'storyTfbId' => $tfbId, 'storyRendu' => $rendu, 'filmId' => $film['filmId'],
             'source' => $r['source'], 'conversation' => $c['id'], 'boost' => (int) $r['boost'], 'soumisLe' => date('Y-m-d H:i:s'),
             // Ce que le calendrier du siège montre (CalendrierView) : le nom du film, sa durée, la vidéo écran d'origine.
             'filmNom' => $film['nom'], 'duree' => $duree, 'sourceVideo' => $film['video'] ?? null,
