@@ -131,19 +131,19 @@ export default function CalendarView({
   const [version, setVersion] = useState(0)
   const agendaRef = useRef<HTMLDivElement>(null)
 
-  // « Publier en story » de la régie, hors de son cadre : `?ecran=calendar&publier=story&film=<id>&magasin=<id>` ouvre
+  // « Publier en story » de la régie, hors de son cadre : `?ecran=calendar&publier=story&film=<id>&magasinNom=<nom>` ouvre
   // le community manager avec le film et le magasin déjà connus (il commence aux réseaux, écran a2).
   useEffect(() => {
     if (!network) return
     const q = new URLSearchParams(window.location.search)
     const film = q.get('film') ?? ''
     if (q.get('publier') !== 'story' || !/^[\w-]{1,80}$/.test(film)) return
-    const magasin = q.get('magasin') ?? ''
-    ouvrirPanneauCm({ origine: 'regie', filmId: film, magasin: /^[\w-]{1,40}$/.test(magasin) ? magasin : undefined })
+    const nom = (q.get('magasinNom') ?? '').slice(0, 120)
+    ouvrirPanneauCm({ origine: 'regie', filmId: film, magasinNom: nom || undefined })
     // L'adresse est consommée : un rechargement n'ouvre pas une seconde conversation.
     q.delete('publier')
     q.delete('film')
-    q.delete('magasin')
+    q.delete('magasinNom')
     window.history.replaceState(null, '', `${window.location.pathname}?${q.toString()}`)
   }, [network])
 

@@ -2,18 +2,19 @@
 // Marketing (plan du 18/12/2026, publication FB et IG par le community manager).
 //
 // Dans le cadre du Marketing (« Marketing en magasin »), un message au parent :
-//   { type: 'regie:publier-story', filmId, storeId }      (accueil, éditeur du film)
+//   { type: 'regie:publier-story', filmId, storeId, storeName } (accueil, éditeur du film)
 //   { type: 'regie:animation-prete', filmId, conv }        (éditeur ouvert par le
 //                                                           community manager, ?retour=cm&conv=…)
 // filmId : l'id de l'élément « scènes » de la bibliothèque (celui que
 // /api/v1/story-films liste et que /api/v1/story-renders rend) ; null si le
 // film qui passe n'a pas d'animation à scènes (le community manager demande).
-// storeId : le magasin de la régie, ou null (réseau).
+// storeId : le magasin de la régie, ou null (réseau) ; storeName : son nom, par lequel le Marketing le retrouve
+// (les numéros de magasin de la régie ne sont pas ceux du Marketing).
 //
 // Le message ne part que vers l'origine de la régie ou celle du Marketing
 // (déduite de sa route de session, GET /api/v1/story-config) : un autre parent
 // ne le reçoit pas. Hors cadre, la régie ouvre le Marketing à
-// …/?ecran=calendar&publier=story&film=<id>&magasin=<id>.
+// …/?ecran=calendar&publier=story&film=<id>&magasinNom=<nom>.
 const apiUrl = (p) => new URL('api/v1' + p, location.href).toString();
 let CFG = null;
 export function storyConfig() {
@@ -52,7 +53,7 @@ export async function sendToMarketing(msg) {
   u.searchParams.set('ecran', 'calendar');
   u.searchParams.set('publier', 'story');
   if (msg.filmId) u.searchParams.set('film', msg.filmId);
-  if (msg.storeId) u.searchParams.set('magasin', msg.storeId);
+  if (msg.storeName) u.searchParams.set('magasinNom', msg.storeName);
   if (msg.conv) u.searchParams.set('conv', msg.conv);
   const url = u.toString();
   // Nouvel onglet (la régie reste ouverte) ; bloqué par le navigateur : dans cet onglet.

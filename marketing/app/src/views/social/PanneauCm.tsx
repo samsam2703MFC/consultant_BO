@@ -144,10 +144,13 @@ function demarrer(n: number, contexte: OuvertureCm) {
   return p
 }
 
-export default function PanneauCm({ origine, date, campagneId, filmId, magasin, ouverture = 0, onFerme }: Props) {
+export default function PanneauCm({ origine, date, campagneId, filmId, magasin: magasinDonne, magasinNom, ouverture = 0, onFerme }: Props) {
   const aller = useContext(NavigationContext)
   const { etat } = useSocial()
   const { animation } = usePartage()
+  // Le magasin venu de la régie se dit par son nom : il est retrouvé parmi ceux du Social ; sinon, la question est posée.
+  const plat = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+  const magasin = magasinDonne ?? (magasinNom ? etat?.shops.find((s) => plat(s.name) === plat(magasinNom))?.id : undefined)
   const [conv, setConv] = useState<ConversationCm | null>(null)
   const [reprise, setReprise] = useState(false)
   const [passes, setPasses] = useState<Passe[]>([])

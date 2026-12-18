@@ -62,11 +62,14 @@ export interface OuvertureCm {
   campagneId?: string | number
   filmId?: string
   magasin?: string
+  /** Le nom du magasin venu de la régie (ses numéros de magasin ne sont pas ceux du Social) : retrouvé par le panneau. */
+  magasinNom?: string
 }
 
 const conv = (id: string) => `/siege/publications/conversations/${encodeURIComponent(id)}`
 
-export const ouvrirConversation = (corps: OuvertureCm) => socialApi<ConversationCm>('POST', '/siege/publications/conversations', corps)
+export const ouvrirConversation = ({ origine, date, campagneId, filmId, magasin }: OuvertureCm) =>
+  socialApi<ConversationCm>('POST', '/siege/publications/conversations', { origine, date, campagneId, filmId, magasin })
 
 /** La dernière conversation en cours de la personne connectée (reprise), ou `null`. */
 export const conversationEnCours = () =>
@@ -258,7 +261,7 @@ export const adresseEditeurStory = (conversation: string) =>
  * (`storeId` null) : le community manager le demande.
  */
 export type MessageRegie =
-  | { type: 'regie:publier-story'; filmId: string | null; storeId: string | null }
+  | { type: 'regie:publier-story'; filmId: string | null; storeId: string | null; storeName: string | null }
   | { type: 'regie:animation-prete'; filmId: string; conv: string }
 
 /** Un message reçu de la régie, vérifié (origine, forme) ; sinon `null`. */
@@ -267,7 +270,11 @@ export function messageRegie(ev: MessageEvent): MessageRegie | null {
   const d = ev.data as Record<string, unknown> | null
   if (!d || typeof d !== 'object') return null
   const id = (v: unknown) => ((typeof v === 'string' || typeof v === 'number') && /^[\w-]{1,80}$/.test(String(v)) ? String(v) : null)
-  if (d.type === 'regie:publier-story') return { type: 'regie:publier-story', filmId: id(d.filmId), storeId: id(d.storeId) }
+  if (d.type === 'regie:publier-story') return {
+      type: 'regie:publier-story', filmId: id(d.filmId), storeId: id(d.storeId),
+      // Le nom du magasin de la régie (ses numéros ne sont pas ceux du Social) : retrouvé par le panneau, ou la question est posée.
+      storeName: typeof d.storeName === 'string' && d.storeName.trim() ? d.storeName.trim().slice(0, 120) : null,
+    }
   if (d.type === 'regie:animation-prete') {
     const filmId = id(d.filmId)
     const c = typeof d.conv === 'string' && /^[\w-]{1,64}$/.test(d.conv) ? d.conv : null

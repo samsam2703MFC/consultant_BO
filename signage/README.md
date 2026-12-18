@@ -397,8 +397,8 @@ hachures les 250 px du haut (barre du profil) et les 300 px du bas (champ de ré
 contient pas. « Publier en story → » (éditeur) et « Publier en story » (accueil) préviennent le Marketing
 (`public/js/story-link.js`) : dans le cadre du Marketing, `postMessage` à la fenêtre parente (origine de la régie
 et origine du Marketing tirée de `/story-config`) ; hors cadre, ouverture de
-`<Marketing>/?ecran=calendar&publier=story&film=<id>&magasin=<id>`. Messages :
-`{type:'regie:publier-story', filmId, storeId}` (null quand inconnus) et, quand l'éditeur a été ouvert par le
+`<Marketing>/?ecran=calendar&publier=story&film=<id>&magasinNom=<nom>` (le Marketing retrouve le magasin par son nom). Messages :
+`{type:'regie:publier-story', filmId, storeId, storeName}` (null quand inconnus) et, quand l'éditeur a été ouvert par le
 community manager (`/signage/?cw=libre&orient=story&retour=cm&conv=<id>`), `{type:'regie:animation-prete', filmId, conv}`.
 Le Marketing doit vérifier `event.origin` (celle de la régie) avant de lire un message.
 

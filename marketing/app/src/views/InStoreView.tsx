@@ -39,7 +39,7 @@ export default function InStoreView({ role }: { role: Role }) {
       if (cadre.current && ev.source !== cadre.current.contentWindow) return
       const m = messageRegie(ev)
       if (!m) return
-      if (m.type === 'regie:publier-story') ouvrirPanneauCm({ origine: 'regie', filmId: m.filmId ?? undefined, magasin: m.storeId ?? undefined })
+      if (m.type === 'regie:publier-story') ouvrirPanneauCm({ origine: 'regie', filmId: m.filmId ?? undefined, magasinNom: m.storeName ?? undefined })
       else signalerAnimationPrete(m.filmId, m.conv)
     }
     window.addEventListener('message', recevoir)

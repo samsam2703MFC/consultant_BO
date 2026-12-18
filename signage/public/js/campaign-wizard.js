@@ -155,7 +155,12 @@ async function publishStory(app, M) {
     const cw = cwOf(app);
     const msg = cw.conv
       ? { type: 'regie:animation-prete', filmId, conv: cw.conv }
-      : { type: 'regie:publier-story', filmId, storeId: cw.previewStore || (M.storesChosen[0] && M.storesChosen[0].id) || null };
+      : (() => {
+        // Le magasin part aussi par son NOM : les numéros de la régie ne sont pas ceux du Marketing, qui le retrouve par là.
+        const sid = cw.previewStore || (M.storesChosen[0] && M.storesChosen[0].id) || null;
+        const st = sid ? M.storesChosen.find((s) => s.id === sid) : null;
+        return { type: 'regie:publier-story', filmId, storeId: sid, storeName: (st && st.name) || null };
+      })();
     const out = await sendToMarketing(msg);
     setCw(app, { storyBusy: false });
     app.showToast(M.T(out.via === 'cadre' ? 'fe.publishStorySent' : 'fe.publishStoryOpened'));
