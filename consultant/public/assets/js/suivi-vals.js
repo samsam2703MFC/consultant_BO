@@ -1157,13 +1157,14 @@ function rapVals(app, sv, id){
     photos: d.photos.map(p => ({ src: racine() + p.chemin, genre: p.genre, inclus: !!F.photos[p.id], reperes: (p.reperes || []).length, basculer: envoye ? null : () => maj({ photos: Object.assign({}, F.photos, { [p.id]: !F.photos[p.id] }) }) })),
     checklist: d.checklist.ok + ' / ' + d.checklist.total + ' conformes' + (d.checklist.na ? ' · ' + d.checklist.na + ' sans objet' : ''),
     ecarts: d.checklist.ecarts.map(e => e.libelle + (e.reponse ? ' : ' + e.reponse : '') + (e.commentaire ? ' — ' + e.commentaire : '')),
+    ck: ckVals(app, id, d, envoye),
     nInclus: inclus.length, nInternes: d.plans.length - inclus.length,
     nIa: d.plans.filter(p => p.cree_par === VA_IA_PAR && p.modifiable && !(F.plans[p.id] && F.plans[p.id].inclus)).length, plansIa: d.plans.some(p => p.cree_par === VA_IA_PAR),
     budget: budgetDe(v.budgetCa),
     score: scoreVals(d.score),
     evaluation: evalVals(d.evaluation),
     outils: outilsVals(d.outils),
-    qualite: qualiteVals(d.qualite),
+    qualite: qualiteVals(d.qualite, app, id, envoye),
     personnel: equipeVals(v.personnel),
     a: d.envoi.a, source: d.envoi.source, copies: d.envoi.copies.map(x => x.nom + (x.email ? '' : ' (sans adresse)')).join(', ') || 'personne',
     envoie: d.roles.envoieNom, adapte: d.roles.adapteNom, smtp: d.envoi.smtp,
@@ -1282,15 +1283,82 @@ function equipeVals(pe){
  * L'évaluation rapide de fin de visite (05/11/2026) : le radar dessiné par le serveur (le même que dans le PDF), la moyenne
  * face à la précédente, chaque axe avec sa note, l'écart et le commentaire.
  */
-/** Le contrôle qualité des produits (26/11/2026, src/autocontrole.php) : chaque produit contrôlé, son niveau, ses écarts. */
-function qualiteVals(q){
+/* La relecture au bureau (18/12/2026, maquette consultant/docs/maquettes/checklist-franchise-ia, src/rapport_relecture.php). */
+/** La réponse d'un point lue : le choix ou le nombre, sinon la note, la valeur, l'état. */
+function ckReponse(p){
+  if (p.reponse) { return p.reponse; }
+  if (p.note != null) { return p.note + ' / 5'; }
+  if (p.valeur != null) { return p.valeur + ' %'; }
+  return p.etat === 'ok' ? 'Conforme' : p.etat === 'ko' ? 'Écart' : p.etat === 'na' ? 'Sans objet' : '';
+}
+/** Un appel de la relecture : le rapport relu remplace l'écran ; `fait` dit ce qui s'est passé. */
+function rrlAppel(app, id, chemin, corps, fait, puis){
+  app.setState({ svRrlBusy: chemin });
+  return app.api('POST', '/suivi/rapport/' + id + '/' + chemin, corps).then(r => {
+    const ok = r && r.ok !== false && !r.error;
+    app.setState({ svRrlBusy: null });
+    if (!ok) { message(app, (chemin === 'corriger' ? 'L’IA n’a pas corrigé : ' : 'Refusé : ') + ((r && r.error) || 'sans réponse'), true); return null; }
+    if (r.visite) { app.setState({ svRap: { path: '/suivi/rapport?visite=' + id, chargement: false, d: r } }); }
+    if (puis) { puis(r); }
+    if (fait) { message(app, fait); }
+    return r;
+  });
+}
+/**
+ * La carte « La checklist » : tous les points, module par module, avec la réponse et le commentaire ; « Corriger via IA »
+ * (orthographe et mise en forme des commentaires, Sam : « valider, c'est tout ») propose dans des cases, « Valider » les garde.
+ */
+function ckVals(app, id, d, envoye){
+  const S = app.state, pts = d.checklist.points || [];
+  const P = S.svCkIa && String(S.svCkIa.id) === String(id) ? S.svCkIa : null;
+  const coms = {}; pts.forEach(p => { if ((p.commentaire || '').trim()) { coms[p.ref] = p.commentaire; } });
+  const mods = []; const par = {};
+  pts.forEach(p => {
+    if (!par[p.module]) { par[p.module] = { nom: p.moduleNom || p.module, points: [] }; mods.push(par[p.module]); }
+    const prop = P && Object.prototype.hasOwnProperty.call(P.textes, p.ref) ? P.textes[p.ref] : null;
+    par[p.module].points.push({ libelle: p.libelle, rep: ckReponse(p), cls: p.etat === 'na' ? 'mu' : p.nc ? 'ko' : p.fait ? 'ok' : 'mu', com: p.commentaire || '', corrige: !!p.corrige,
+      prop, setProp: prop == null ? null : e => app.setState({ svCkIa: Object.assign({}, P, { textes: Object.assign({}, P.textes, { [p.ref]: e.target.value }) }) }) });
+  });
+  const busy = S.svRrlBusy === 'corriger' && !!S.svCkIaEnCours;
+  return { modules: mods, nProp: P ? Object.keys(P.textes).length : 0, busy, occupe: !!S.svRrlBusy,
+    ia: !envoye && !P && Object.keys(coms).length ? () => {
+      app.setState({ svCkIaEnCours: true });
+      rrlAppel(app, id, 'corriger', { textes: coms }, null, r => {
+        const ch = {}; Object.keys(r.textes || {}).forEach(k => { if (r.textes[k] !== coms[k]) { ch[k] = r.textes[k]; } });
+        app.setState({ svCkIaEnCours: false, svCkIa: Object.keys(ch).length ? { id, textes: ch } : null });
+        message(app, Object.keys(ch).length ? pl(Object.keys(ch).length, 'commentaire') + ' corrigé' + (Object.keys(ch).length > 1 ? 's' : '') + ' : relisez, puis validez.' : 'Rien à corriger.');
+      }).then(r => { if (!r) { app.setState({ svCkIaEnCours: false }); } });
+    } : null,
+    valider: P && !envoye ? () => rrlAppel(app, id, 'commentaires', { commentaires: P.textes, qui: 'Cockpit' }, 'Commentaires validés.', () => app.setState({ svCkIa: null })) : null,
+    annuler: P ? () => app.setState({ svCkIa: null }) : null };
+}
+/**
+ * La revue du contrôle qualité (18/12/2026, Sam : « le but n'est pas de changer la note des contrôles qualité, c'est demander
+ * au franchisé pourquoi ça a été fait comme ça, rajouter une note (corriger l'orthographe et mettre en forme via IA), valider,
+ * c'est tout ») : pour chaque produit, sa photo et son score (lus), la note « Pourquoi ? », « Corriger via IA », « Valider ».
+ */
+function qualiteVals(q, app, id, envoye){
   if (!q || !q.controles || !q.controles.length) { return null; }
-  const CLS = { ok: 'ok', mineur: 'att', majeur: 'ko' };
-  const ko = q.controles.filter(k => k.niveau === 'majeur').length;
-  return { titre: q.titre, resume: q.controles.length + ' produit' + (q.controles.length > 1 ? 's' : '') + ' contrôlé' + (q.controles.length > 1 ? 's' : '') + (ko ? ' · ' + ko + ' non conforme' + (ko > 1 ? 's' : '') : ''),
-    lignes: q.controles.map(k => ({ produit: k.produit, niveau: k.niveauTxt, cls: CLS[k.niveau] || 'mu',
-      com: [k.decision, k.fournee ? 'fournée de ' + k.fournee : '', k.photo ? 'photo dans le rapport' : ''].filter(Boolean).join(' · '),
-      ecarts: (k.ecarts || []).map(e => e.libelle + (e.reponse ? ' : ' + e.reponse : '') + (e.prochaine ? ' — ' + e.prochaine : '')) })) };
+  const S = app ? app.state : {};
+  const F = S.svQcF && String(S.svQcF.id) === String(id) ? S.svQcF : { id, txt: {}, edit: {} };
+  const maj = patch => app.setState({ svQcF: Object.assign({}, F, patch) });
+  const nf = x => String(x).replace('.', ',');
+  return { titre: q.titre || 'Revue du contrôle qualité', moyenne: q.moyenne != null ? nf(q.moyenne) + ' / 5' : '',
+    lignes: q.controles.map(k => {
+      const cid = String(k.id), note = k.note || '';
+      const edition = !envoye && (!note || !!F.edit[cid]);
+      const val = Object.prototype.hasOwnProperty.call(F.txt, cid) ? F.txt[cid] : note;
+      const fin = () => { const t = Object.assign({}, F.txt), e = Object.assign({}, F.edit); delete t[cid]; delete e[cid]; app.setState({ svQcF: Object.assign({}, F, { txt: t, edit: e }) }); };
+      return { src: k.photoUrl ? API_BASE + k.photoUrl : null, produit: k.produit, score: k.score != null ? k.score + ' / 5' : '—', cls: k.score == null ? 'mu' : k.score >= 3 ? 'ok' : 'ko',
+        note, edition, val, ia: !!F.ia && F.ia[cid], busy: S.svRrlBusy === 'qualite' || S.svRrlBusy === 'corriger',
+        setVal: e => maj({ txt: Object.assign({}, F.txt, { [cid]: e.target.value }) }),
+        corriger: edition && val.trim() ? () => rrlAppel(app, id, 'corriger', { textes: { ['q:' + cid]: val } }, null, r => {
+          const t = (r.textes || {})['q:' + cid];
+          if (t && t !== val) { maj({ txt: Object.assign({}, F.txt, { [cid]: t }), ia: Object.assign({}, F.ia || {}, { [cid]: true }) }); message(app, 'Note corrigée : relisez, puis validez.'); } else { message(app, 'Rien à corriger.'); }
+        }) : null,
+        valider: edition ? () => rrlAppel(app, id, 'qualite', { controle: k.id, texte: val, qui: 'Cockpit' }, val.trim() ? 'Note validée.' : 'Note retirée.', fin) : null,
+        modifier: !envoye && note && !F.edit[cid] ? () => maj({ edit: Object.assign({}, F.edit, { [cid]: true }) }) : null };
+    }) };
 }
 /** Les outils de gestion (17/11/2026) : le score, l'écart à l'audit précédent, chaque outil jugé, le rappel. */
 function outilsVals(o){
