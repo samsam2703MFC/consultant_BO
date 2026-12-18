@@ -19,6 +19,9 @@ declare(strict_types=1);
  *   POST /siege/publications/conversations/{id}/reponses      {cle, valeur} → la conversation (409 : pas la question en
  *                                                              cours ; 422 : valeur refusée)
  *   POST /siege/publications/conversations/{id}/abandon       la conversation, abandonnée
+ *   POST /siege/publications/conversations/{id}/soumettre     {video: MP4 de la régie, apercu?: JPG de la régie} → 201
+ *                                                              {contentId, statut, echeance, conversation} (409 : une question
+ *                                                              reste ; 422 : média hors du stockage de la régie)
  *
  * Lot 1 : seule la story va jusqu'au bout (une vidéo écran du magasin, ou une animation faite dans l'éditeur de film de la
  * régie) ; un seul magasin. Instagram : au siège seulement (règle du 17/12/2026).
@@ -41,11 +44,12 @@ function socCmPubRoute(string $method, string $path): ?array
     if (!str_starts_with($path, '/siege/publications')) { return null; }
     if ($method === 'POST' && $path === '/siege/publications/conversations') { return [201, socCmPubOuvrir(body())]; }
     if ($method === 'GET' && $path === '/siege/publications/conversations/en-cours') { return [200, ['conversation' => socCmPubEnCours()]]; }
-    if (preg_match('#^/siege/publications/conversations/([0-9a-f]{24})(?:/(reponses|abandon))?$#', $path, $m)) {
+    if (preg_match('#^/siege/publications/conversations/([0-9a-f]{24})(?:/(reponses|abandon|soumettre))?$#', $path, $m)) {
         $action = $m[2] ?? '';
         if ($method === 'GET' && $action === '') { return [200, socCmPubVue(socCmPubLire($m[1]))]; }
         if ($method === 'POST' && $action === 'reponses') { $b = body(); return [200, socCmPubRepondre($m[1], (string) ($b['cle'] ?? ''), $b['valeur'] ?? null)]; }
         if ($method === 'POST' && $action === 'abandon') { return [200, socCmPubAbandonner($m[1])]; }
+        if ($method === 'POST' && $action === 'soumettre') { return [201, socCmPubSoumettre($m[1], body())]; }
     }
     throw new HttpError(404, 'route inconnue : ' . $method . ' ' . $path);
 }
@@ -406,4 +410,85 @@ function socCmPubVue(array $c, bool $reprise = false): array
         'contexte' => (object) array_filter(['date' => $ctx['date'] ?? null, 'campagneId' => $ctx['campagneId'] ?? null, 'filmId' => $ctx['filmId'] ?? null,
             'magasin' => $ctx['magasin'] ?? null], static fn ($x) => $x !== null),
         'creeLe' => $c['cree_le'], 'majLe' => $c['maj_le']];
+}
+
+/* --- soumettre au franchiseur -------------------------------------------------------------------- */
+
+/**
+ * Un média de la régie : une adresse https sous le stockage de la régie (réglage `regie_s3_base` du Social, Paramètres),
+ * de l'extension attendue. 422 sinon, avec la raison.
+ */
+function socCmPubMediaRegie(mixed $url, string $quoi, array $extensions): string
+{
+    $base = trim((string) (socSetting('regie_s3_base') ?? ''));
+    if ($base === '') { throw new HttpError(422, 'Le stockage de la régie n’est pas réglé (réglage regie_s3_base du Social) : la ' . $quoi . ' ne peut pas être vérifiée.'); }
+    if (!str_starts_with($base, 'https://')) { throw new HttpError(422, 'Le stockage de la régie (regie_s3_base) doit être une adresse https.'); }
+    $base = rtrim($base, '/') . '/';
+    $u = is_string($url) ? trim($url) : '';
+    if ($u === '' || strlen($u) > 500 || preg_match('/[\s\x00-\x1f]/', $u) || str_contains($u, '..') || !str_starts_with($u, $base)) {
+        throw new HttpError(422, 'La ' . $quoi . ' doit venir du stockage de la régie (' . $base . ').');
+    }
+    $chemin = (string) parse_url($u, PHP_URL_PATH);
+    if (!preg_match('/\.(' . implode('|', $extensions) . ')$/i', $chemin)) {
+        throw new HttpError(422, 'La ' . $quoi . ' doit être un fichier ' . strtoupper(implode(' ou ', $extensions)) . '.');
+    }
+    return $u;
+}
+
+/**
+ * Soumet la story au franchiseur : le post (mar_sa_content, « À valider », `origine: cm`) et sa validation (en attente,
+ * échéance = l'heure prévue ; « maintenant » = dans 15 minutes, le temps de valider). Rien n'entre dans la file de
+ * publication : c'est l'approbation qui l'y met (socCmPubDecider). Une story renvoyée « à corriger » garde son post.
+ */
+function socCmPubSoumettre(string $id, array $b): array
+{
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $c = socCmPubLire($id, true);
+        if ($c['statut'] !== 'en_cours') { throw new HttpError(409, 'Cette conversation est close.'); }
+        if (($q = socCmPubQuestion($c)) !== null) { throw new HttpError(409, 'Il reste une question : « ' . $q['texte'] . ' »'); }
+        $video = socCmPubMediaRegie($b['video'] ?? null, 'vidéo', ['mp4']);
+        $apercu = isset($b['apercu']) && $b['apercu'] !== '' && $b['apercu'] !== null ? socCmPubMediaRegie($b['apercu'], 'image d’aperçu', ['jpg', 'jpeg', 'png']) : null;
+        $r = $c['reponses'];
+        $film = (array) $r['film'];
+        $le = $r['quand'] === 'maintenant' ? date('Y-m-d H:i', time() + 900) : (string) $r['quand'];
+        if (strtotime($le) <= time()) {
+            // L'heure choisie est passée pendant la conversation : on la redemande.
+            unset($c['reponses']['quand']);
+            socCmPubEcrire($c);
+            $pdo->commit();
+            throw new HttpError(409, 'L’heure prévue est passée : choisissez-en une autre.');
+        }
+        $mag = (string) $r['magasin'];
+        $fb = in_array($r['reseaux'], ['fb', 'les_deux'], true);
+        $ig = in_array($r['reseaux'], ['ig', 'les_deux'], true);
+        $cid = $c['content_id'] ?? ('cm' . bin2hex(random_bytes(8)));
+        $avant = socItem('posts', $cid) ?? [];
+        $post = array_replace($avant, [
+            'id' => $cid, 'title' => 'Story · ' . ($film['nom'] !== '' ? $film['nom'] : $film['filmId']), 'type' => 'Story', 'status' => 'À valider',
+            'date' => substr($le, 0, 10), 'time' => substr($le, 11, 5), 'campaign' => $c['contexte']['campagneId'] ?? null,
+            'shops' => [$mag], 'ch' => [$mag => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'text' => '', 'textNl' => '',
+            'img' => $apercu, 'media' => [], 'author' => socUser(),
+            'origine' => 'cm', 'story' => 'seule', 'storyVideo' => $video, 'storyImg' => $apercu, 'filmId' => $film['filmId'],
+            'source' => $r['source'], 'conversation' => $c['id'], 'boost' => (int) $r['boost'], 'soumisLe' => date('Y-m-d H:i:s'),
+        ]);
+        socItemPut('posts', $post);
+        socUnqueue($cid);
+        $echeance = $le . ':00';
+        Db::exec('INSERT INTO mar_sa_validation (content_id, statut, demandee_par, demandee_le, echeance, decidee_par, decidee_le, motif, boost_centimes)
+                  VALUES (?, \'en_attente\', ?, ?, ?, NULL, NULL, NULL, ?)
+                  ON DUPLICATE KEY UPDATE statut = \'en_attente\', demandee_par = VALUES(demandee_par), demandee_le = VALUES(demandee_le),
+                  echeance = VALUES(echeance), decidee_par = NULL, decidee_le = NULL, motif = NULL, boost_centimes = VALUES(boost_centimes)',
+            [$cid, $c['auteur'], date('Y-m-d H:i:s'), $echeance, (int) $r['boost']]);
+        $c['statut'] = 'soumise';
+        $c['content_id'] = $cid;
+        socCmPubEcrire($c);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
+    }
+    socLog(socUser(), 'Community manager', '« ' . $post['title'] . ' » soumise à validation, pour ' . socCmPubQuandLibelle($le));
+    return ['contentId' => $cid, 'statut' => 'À valider', 'echeance' => $le, 'conversation' => socCmPubVue($c)];
 }

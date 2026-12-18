@@ -6468,6 +6468,40 @@ check('cm : Wavre (sans Instagram) — Facebook seulement, et le magasin du cont
     && array_column($ca['question']['choix'], 'valeur') === ['fb'], json_encode($ca['question']));
 [$code, $b] = $fr('POST', '/siege/publications/conversations/' . $ca['id'] . '/abandon');
 check('cm : abandonner', $code === 200 && $b['statut'] === 'abandonnee');
+// Soumettre au franchiseur (tâche 3) : la vidéo vient du stockage de la régie (réglage regie_s3_base), rien n'entre dans la file.
+$cmSoum = static fn (string $id, array $b) => $fr('POST', '/siege/publications/conversations/' . $id . '/soumettre', $b);
+$cmS3Avant = socSetting('regie_s3_base');
+socSettingDelete('regie_s3_base');
+[$code, $b] = $cmSoum($cmId, ['video' => 'https://s3.regie.test/atelier/stories/buche.mp4']);
+check('cm soumettre : sans le stockage de la régie réglé → 422, dit pourquoi', $code === 422 && str_contains((string) $b['error'], 'regie_s3_base'), json_encode($b));
+socSettingPut('regie_s3_base', 'https://s3.regie.test/atelier/', false);
+[$code, $b] = $cmSoum($cmId, ['video' => 'http://ailleurs/x.mp4']);
+check('cm soumettre : une vidéo hors du stockage de la régie (http://ailleurs/x.mp4) → 422', $code === 422, json_encode([$code, $b]));
+[$code] = $cmSoum($cmId, ['video' => 'https://s3.regie.test/atelier/stories/buche.mov']);
+[$code2] = $cmSoum($cmId, ['video' => 'https://s3.regie.test/atelier/stories/buche.mp4', 'apercu' => 'https://ailleurs.test/a.jpg']);
+check('cm soumettre : pas un MP4 → 422 ; aperçu hors de la régie → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
+[$code, $b] = $cmSoum($cmRegie, ['video' => 'https://s3.regie.test/atelier/stories/buche.mp4']);
+check('cm soumettre : une question reste (« Quand ? ») → 409', $code === 409 && str_contains((string) $b['error'], 'Quand'), json_encode([$code, $b]));
+$cmVideo = 'https://s3.regie.test/atelier/stories/buche.mp4';
+$cmApercu = 'https://s3.regie.test/atelier/stories/buche.jpg';
+[$code, $b] = $cmSoum($cmId, ['video' => $cmVideo, 'apercu' => $cmApercu]);
+$cmContent = (string) ($b['contentId'] ?? '');
+check('cm soumettre → 201 {contentId}', $code === 201 && $cmContent !== '', json_encode([$code, $b]));
+$cmRow = Db::row('SELECT * FROM mar_sa_content WHERE id = ?', [$cmContent]) ?? [];
+$cmData = json_decode((string) ($cmRow['data'] ?? '{}'), true) ?: [];
+check('cm soumettre : le post est « À valider », Story, data.origine cm, story seule, la vidéo et l’aperçu de la régie', ($cmRow['statut'] ?? '') === 'À valider'
+    && ($cmRow['type'] ?? '') === 'Story' && ($cmData['origine'] ?? '') === 'cm' && ($cmData['story'] ?? '') === 'seule' && ($cmData['storyVideo'] ?? '') === $cmVideo
+    && ($cmData['storyImg'] ?? '') === $cmApercu && ($cmRow['boutiques'] ?? '') === '4' && (int) $cmRow['facebook'] === 1 && (int) $cmRow['instagram'] === 1
+    && ($cmData['ch']['4'] ?? null) === ['fb' => true, 'ig' => true] && ($cmData['conversation'] ?? '') === $cmId && ($cmData['filmId'] ?? '') === 'f-buche'
+    && (int) ($cmData['boost'] ?? -1) === 2000, json_encode([$cmRow['statut'] ?? null, $cmData]));
+$cmVal = Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ?', [$cmContent]) ?? [];
+check('cm soumettre : validation en attente, échéance = lundi 11:30, boost 20 €', ($cmVal['statut'] ?? '') === 'en_attente'
+    && ($cmVal['echeance'] ?? '') === $cmLundi . ' 11:30:00' && (int) ($cmVal['boost_centimes'] ?? 0) === 2000
+    && ($cmRow['date_pub'] ?? '') === $cmLundi && ($cmRow['heure'] ?? '') === '11:30', json_encode($cmVal));
+check('cm soumettre : rien dans la file de publication', (int) Db::row('SELECT COUNT(*) n FROM mar_sa_publication WHERE content_id = ?', [$cmContent])['n'] === 0);
+[, $cv] = $fr('GET', '/siege/publications/conversations/' . $cmId);
+[$code] = $cmSoum($cmId, ['video' => $cmVideo]);
+check('cm soumettre : la conversation passe « soumise », avec son post ; la resoumettre → 409', $cv['statut'] === 'soumise' && $cv['contentId'] === $cmContent && $code === 409, json_encode($cv));
 /*CMPUB-FIN*/
 
 

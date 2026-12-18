@@ -185,7 +185,9 @@ function socRoute(string $method, string $path): array
     if ($method === 'POST' && $path === '/google/deconnecter') { GoogleApi::deconnecter(); socLog(socUser(), 'Connexion', 'Google déconnecté'); return [200, socGapiEcran()]; }
     if ($method === 'POST' && $path === '/parametres') {
         // Les réglages non secrets modifiables depuis l'écran.
-        $permis = ['url_publique' => 'string', 'url_bo' => 'string', 'marketing_api' => 'string', 'marketing_media_api' => 'string', 'webshop_url' => 'string', 'landing_url' => 'string', 'utilisateur' => 'string', 'marge' => 'float', 'catalogue' => 'array', 'instagram_unique' => 'bool', 'lien_texte' => 'array', 'lien_fiche' => 'bool', 'etiquettes_modeles' => 'etiquettes', 'charte_editoriale' => 'charte', 'ia_modele' => 'string', 'visuels_modeles' => 'visuels'];
+        $permis = ['url_publique' => 'string', 'url_bo' => 'string', 'marketing_api' => 'string', 'marketing_media_api' => 'string', 'webshop_url' => 'string', 'landing_url' => 'string', 'utilisateur' => 'string', 'marge' => 'float', 'catalogue' => 'array', 'instagram_unique' => 'bool', 'lien_texte' => 'array', 'lien_fiche' => 'bool', 'etiquettes_modeles' => 'etiquettes', 'charte_editoriale' => 'charte', 'ia_modele' => 'string', 'visuels_modeles' => 'visuels',
+            // Le stockage public de la régie (OVH S3) : les stories du community manager n'acceptent que ses MP4 (src/cmpublication.php).
+            'regie_s3_base' => 'string'];
         $faits = [];
         foreach (body() as $k => $v) {
             if (!isset($permis[$k])) { continue; }
