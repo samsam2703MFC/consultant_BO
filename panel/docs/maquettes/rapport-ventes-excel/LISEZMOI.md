@@ -22,18 +22,18 @@ catégorie › produit, la somme de la période, trié par CA). Montants de ce d
 ## L'A4 en grand, pour l'atelier
 
 Sam, 18/12/2026 : « faire aussi un print A4 PDF aux couleurs de la marque (écrit en grand) dans le fichier, car c'est pour
-un atelier ». Un bouton « A4 en grand » à côté du PDF. `generer-a4.php` → `a4-*.html`, `capturer-a4.cjs` → `a4-*.pdf` et
+un atelier ». Un bouton « A4 en grand » à côté du PDF. La première version (bande Ruby, Vank, Abricot) est écartée. `generer-a4.php` → `a4-*.html`, `capturer-a4.cjs` → `a4-*.pdf` et
 `a4-*-1.png`, `-2.png`.
 
-- Les couleurs de la marque : la bande Ruby (`#8D1D2C`) avec le logo blanc, le fond crème (`#F5EFE4`), les catégories sur
-  Abricot (`#F2C9A0`), les filets Beige, le texte Noir et Pop-Up (`#78554B`). Le titre est en Vank capitales (le jour,
-  ou « La période »), le reste en Gotham.
-- En grand : le produit en 21 pt, la quantité en 30 pt Ruby, le total en 32 pt. On le lit à deux mètres.
+- Puis (Sam, 18/12/2026) : « pas exagérer : fond blanc, logo, et font 20 % plus grand qu'un rapport ». C'est donc le
+  gabarit des documents de gestion (DESIGN_SYSTEM §13.4, `doc_magasin.php`) : fond blanc, le logo, le filet Ruby sous
+  l'en-tête, Gotham Light et Medium, le Ruby pour le total des pièces seulement. Tout le texte est 20 % plus grand que
+  dans un rapport : 13,2 px au lieu de 11, les intitulés 10,2 au lieu de 8,5, le total 15,6 au lieu de 13.
 - Il suit les mêmes choix que l'Excel. Jour par jour : une page par jour (`a4-atelier-jour-par-jour.pdf`, 4 pages).
   Sinon : la somme de la période. Prix et marge coché : une colonne CA HT, plus petite (`a4-periode-avec-prix.pdf`). La
   marge reste dans l'Excel : sur une feuille d'atelier, elle prendrait trop de place.
 - Une page trop longue continue sur la suivante (« la suite page 2 › », « (suite) » au titre). Le total est sur la dernière
-  page du jour. La maquette coupe à 10 lignes ; le code remplira chaque page jusqu'en bas.
+  page du jour. La maquette coupe à 24 lignes ; le code remplira chaque page jusqu'en bas.
 - Le PDF passe par le moteur des documents du cockpit (`rapPdfRendu`, wkhtmltopdf), comme les autres documents composés.
 
 ## Ce que fait l'écran
@@ -72,6 +72,6 @@ ligne y porte `sector_name`, `group_name`, `category_name` et `product_name`. Jo
 - `panel/src/rapports_tfb.php` : un type `marge-xlsx` (par `xlsxClasseur`, `panel/src/xlsx.php`), les paramètres
   `secteurs`, `categories`, `produits` (listes), `jour` et `prix` pour `marge`, `marge-pdf`, `marge-csv` et `marge-xlsx`.
   Une vraie date Excel dans la colonne Date : un format `date` à ajouter à `xlsx.php`.
-- Un type `marge-a4` : la page ci-dessus, composée au cockpit (Vank et Gotham), imprimée par `rapPdfRendu`.
+- Un type `marge-a4` : la page ci-dessus, composée par `doc_magasin.php` (son gabarit, le texte × 1,2), imprimée par `rapPdfRendu`.
 - `panel/public/dashboard/rapports.js` + `rapports.css` : les trois listes, les deux cases, les deux boutons.
 - Le banc : des secteurs dans `rapports_sim.php`. Tests : `php panel/bin/tests_rapports.php`.
