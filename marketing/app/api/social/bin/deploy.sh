@@ -108,6 +108,7 @@ SHELL=/bin/bash
 20 5 * * *  www-data php ${TARGET_DIR}/bin/cron.php audit >> /var/log/social-cron.log 2>&1
 12 * * * *  www-data php ${TARGET_DIR}/bin/cron.php hors  >> /var/log/social-cron.log 2>&1
 * * * * *   www-data php ${TARGET_DIR}/bin/cron.php verif >> /var/log/social-cron.log 2>&1
+* * * * *   www-data php ${TARGET_DIR}/bin/cron.php cm    >> /var/log/social-cron.log 2>&1
 CRON
 chmod 644 /etc/cron.d/social
 touch /var/log/social-cron.log; chown www-data:www-data /var/log/social-cron.log

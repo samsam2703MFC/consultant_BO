@@ -60,6 +60,7 @@ require_once __DIR__ . '/pubposts.php';
 require_once __DIR__ . '/verifcm.php';
 require_once __DIR__ . '/assistantsiege.php';
 require_once __DIR__ . '/assistantmagasin.php';
+require_once __DIR__ . '/cmpublication.php';
 
 date_default_timezone_set('Europe/Brussels');
 
@@ -114,6 +115,8 @@ function socRoute(string $method, string $path): array
     }
 
     if (($r = sfAdminRoute($method, $path)) !== null) { return $r; }
+    // La publication FB et IG par le community manager : conversation, validation, suivi (18/12/2026, src/cmpublication.php).
+    if (($r = socCmPubRoute($method, $path)) !== null) { return $r; }
     // Trooper dans « Créer un post » du siège, pour tous les magasins (17/12/2026, src/assistantsiege.php).
     if (($r = socCmSiegeRoute($method, $path)) !== null) { return $r; }
     // La vérification des posts par le community manager de la marque (10/12/2026, src/verifcm.php).
@@ -182,11 +185,17 @@ function socRoute(string $method, string $path): array
     if ($method === 'POST' && $path === '/google/deconnecter') { GoogleApi::deconnecter(); socLog(socUser(), 'Connexion', 'Google déconnecté'); return [200, socGapiEcran()]; }
     if ($method === 'POST' && $path === '/parametres') {
         // Les réglages non secrets modifiables depuis l'écran.
-        $permis = ['url_publique' => 'string', 'url_bo' => 'string', 'marketing_api' => 'string', 'marketing_media_api' => 'string', 'webshop_url' => 'string', 'landing_url' => 'string', 'utilisateur' => 'string', 'marge' => 'float', 'catalogue' => 'array', 'instagram_unique' => 'bool', 'lien_texte' => 'array', 'lien_fiche' => 'bool', 'etiquettes_modeles' => 'etiquettes', 'charte_editoriale' => 'charte', 'ia_modele' => 'string', 'visuels_modeles' => 'visuels'];
+        $permis = ['url_publique' => 'string', 'url_bo' => 'string', 'marketing_api' => 'string', 'marketing_media_api' => 'string', 'webshop_url' => 'string', 'landing_url' => 'string', 'utilisateur' => 'string', 'marge' => 'float', 'catalogue' => 'array', 'instagram_unique' => 'bool', 'lien_texte' => 'array', 'lien_fiche' => 'bool', 'etiquettes_modeles' => 'etiquettes', 'charte_editoriale' => 'charte', 'ia_modele' => 'string', 'visuels_modeles' => 'visuels',
+            // Le stockage public de la régie (OVH S3) : les stories du community manager n'acceptent que ses MP4 (src/cmpublication.php).
+            'regie_s3_base' => 'string',
+            // Qui valide les publications du community manager (identifiants du Marketing ; vide : toute session réseau).
+            'cm_valideurs' => 'liste'];
         $faits = [];
         foreach (body() as $k => $v) {
             if (!isset($permis[$k])) { continue; }
-            $v = match ($permis[$k]) { 'float' => (float) $v, 'array' => (array) $v, 'bool' => (bool) $v, 'etiquettes' => socEtiquettesModeles($v), 'charte' => socCharteNettoyer($v), 'visuels' => socVisuelsModeles($v), default => trim((string) $v) };
+            $v = match ($permis[$k]) { 'float' => (float) $v, 'array' => (array) $v, 'bool' => (bool) $v, 'etiquettes' => socEtiquettesModeles($v), 'charte' => socCharteNettoyer($v), 'visuels' => socVisuelsModeles($v),
+                'liste' => array_values(array_unique(array_filter(array_map(static fn ($x) => is_scalar($x) ? mb_substr(trim((string) $x), 0, 120) : '', (array) $v), static fn ($x) => $x !== ''))),
+                default => trim((string) $v) };
             socSettingPut((string) $k, $v, false); $faits[] = $k;
         }
         if ($faits) { socLog(socUser(), 'Paramètres', 'Modifiés : ' . implode(', ', $faits)); }

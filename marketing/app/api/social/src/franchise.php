@@ -455,8 +455,11 @@ function sfPostVue(array $p, string $shop): array
     $propre = ($p['origin'] ?? '') === 'franchise';
     $ko = array_values(array_filter((array) ($p['partial']['ko'] ?? []), static fn ($k) => (string) ($k['shop'] ?? '') === $shop));
     $statut = (string) ($p['status'] ?? '');
+    $cm = ($p['origine'] ?? '') === 'cm';
     if ($propre && !empty($p['refus'])) { $statut = 'Refusé'; }
     elseif ($ko) { $statut = 'Échec'; }
+    elseif ($cm && $statut === 'À valider') { $statut = 'À valider par le réseau'; }
+    elseif ($cm && $statut === 'Brouillon') { $statut = 'En correction au réseau'; }
     return ['id' => (string) $p['id'], 'title' => (string) ($p['title'] ?? ''), 'type' => (string) ($p['type'] ?? ''), 'date' => (string) ($p['date'] ?? ''),
         'time' => (string) ($p['time'] ?? ''), 'status' => $statut, 'img' => (string) ($p['img'] ?? ''), 'text' => (string) ($p['text'] ?? ''), 'textNl' => (string) ($p['textNl'] ?? ''),
         'own' => $propre, 'template' => (string) ($p['template'] ?? ''), 'promo' => $p['promo'] ?? null, 'refus' => $propre ? ($p['refus'] ?? null) : null,
@@ -468,7 +471,9 @@ function sfPostVue(array $p, string $shop): array
         // La pub choisie avec Trooper (src/pubposts.php) : montant montré, jours, rayon, où elle en est.
         'pub' => $propre && !empty($p['pub']) ? socPpVue((string) $p['id']) : null,
         // Un dark post de la boutique (src/pubposts.php) : une publicité seule, jamais sur le mur.
-        'dark' => $propre && !empty($p['darkBoutique'])];
+        'dark' => $propre && !empty($p['darkBoutique']),
+        // Une story du community manager du réseau (src/cmpublication.php) : rien à faire pour le magasin.
+        'cm' => $cm];
 }
 
 /**
@@ -676,7 +681,10 @@ function sfEtat(string $shop, array $session): array
         $ids = ($p['shops'] ?? null) === 'all' ? array_column(socReseau(), 'id') : array_map('strval', (array) ($p['shops'] ?? []));
         if (!in_array($shop, $ids, true)) { continue; }
         $propre = ($p['origin'] ?? '') === 'franchise';
-        if (!$propre && (!$r['voirReseau'] || !in_array((string) ($p['status'] ?? ''), ['Programmé', 'Publié'], true))) { continue; }
+        // Une story du community manager du réseau pour la Page du magasin : toujours montrée, en lecture seule (le
+        // franchisé est prévenu, il ne valide pas ; src/cmpublication.php).
+        $cm = ($p['origine'] ?? '') === 'cm';
+        if (!$propre && !$cm && (!$r['voirReseau'] || !in_array((string) ($p['status'] ?? ''), ['Programmé', 'Publié'], true))) { continue; }
         $posts[] = sfPostVue($p, $shop);
     }
     $camps = [];
