@@ -46,3 +46,34 @@ une note (bouton corriger l'orthographe et mettre en forme via IA), valider, c'e
 2. « Corriger via IA » : avec le signal des contradictions (recommandé), ou l'orthographe seule ?
 
 Régénérer : `node maquette.cjs && node planche.cjs` (dans ce dossier).
+
+## Tranché (18/12/2026, Sam : « Coder avec les recos »)
+
+1. Les modules sans écart sont repliés.
+2. « Corriger via IA » de la checklist fait comme celui de la revue : l'orthographe et la mise en forme, dans des cases
+   qu'on peut reprendre, puis un seul « Valider ». Ni signal de contradiction, ni « Accepter » par proposition.
+
+## Après réel : le code
+
+`node capturer-code.cjs` (dans ce dossier, php et Playwright requis) ouvre les trois vrais écrans, fait les gestes à la
+souris et vérifie ce qui part (29 vérifications) :
+
+| Fichier | Ce qu'il montre |
+|---|---|
+| `code-1-consultant.png` | l'étape 5 : tous les points, « Corriger via IA » (les commentaires corrigés dans leurs cases), la revue (photo, score lu, « Pourquoi ? », la note corrigée) |
+| `code-2-valide.png` | après « Valider » : les commentaires « · relu », la note « · validée » et « Modifier » |
+| `code-3-franchise.png` | le dashboard, Plan d'action › le rapport : la checklist par module, « 3,7 / 5 », la revue avec les photos |
+| `code-4-mon-suivi.png` | « Mon suivi » (au lien), filtre « Écarts » : la revue sans photo (la page n'a pas de session) |
+
+Ce que fait le code :
+- Le serveur : `consultant/src/rapport_relecture.php` (préfixe `rrl`). `POST /suivi/rapport/{id}/commentaires`
+  (`{commentaires: {ref: texte}}`), `…/qualite` (`{controle, texte}`), `…/corriger` (`{textes: {clé: texte}}`, Claude par
+  `anthropic_api_key`, rien d'écrit ; 503 sans clé). Siège et consultant. Tout est refusé (409) une fois le rapport envoyé.
+- Le commentaire relu est gardé dans le rapport (`con_visite.rapport` › `commentaires`) : celui de la tablette
+  (`con_visite_point`) n'est jamais réécrit ; un texte égal à celui de la tablette retire la relecture.
+- La note de la revue est gardée dans le rapport (`qualiteNotes`, par contrôle) ; la photo et le score viennent du contrôle.
+- Le score sur 5 est **déduit du bilan** du contrôle (`aqScore`), le contrôle n'en a pas : 5, moins 1 par point « à
+  surveiller » ; avec un point non conforme, 2 au plus ; avec deux ou plus, 1 ; jamais moins de 1. La moyenne a une décimale.
+- Le PDF du rapport : la revue montre la photo, la note et le score (plus le nom du produit ni ses écarts).
+- La checklist au franchisé : `suChecklistFranchise` (modules, points, réponse dans sa langue, commentaire relu) dans
+  `suRapportFranchiseVue`, donc dans le fil du Plan d'action et dans « Mon suivi ». Le tableau du cockpit ne reçoit pas les points.

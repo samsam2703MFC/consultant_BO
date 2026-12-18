@@ -604,6 +604,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
 - **Plan d'action : le fil** (18/12/2026, `public/dashboard/plan-fil.js` + `.css`, serveur `consultant/src/plan_fil.php`) :
   la page Plan d'action est un fil (visites, visios et leurs rapports, actions, tâches du bureau, client mystère) avec « À
   faire », « En cours », « Fait ce mois-ci » ; voir `consultant/CLAUDE.md`. La vue campagne garde `CockpitVisites`.
+  Le rapport ouvert (18/12/2026, `docs/maquettes/checklist-franchise-ia` du cockpit) montre la checklist entière par
+  module (`checklist`, repliés sans écart, Tout / Écarts / Conformes, `st.ckF`, `st.ckO`) et la revue du contrôle qualité
+  (`revue` : la photo par `/autocontrole/magasin/photos/{id}`, la session du magasin, le score sur 5, la note validée au
+  bureau) ; la case « Contrôle qualité » dit la moyenne.
 - **La visite active** (18/12/2026, Sam : « si il y a une visite active mettre une vignette dans leur backoffice », puis
   « Coder les trois » ; `docs/maquettes/visite-active`) : la première vignette de la rangée de l'Opérationnel le jour d'une
   visite ou d'une visio (`vaVignette`, `vaPanneau`, `vaSujets` de `dashboard.js`, `.db-va` de `dashboard.css`) : grise le
