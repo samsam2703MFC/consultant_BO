@@ -181,10 +181,14 @@ jobs:
           cd /var/www/signage
           export DEBIAN_FRONTEND=noninteractive
           if ! command -v ffmpeg >/dev/null 2>&1; then
-            apt-get install -y -qq ffmpeg >/dev/null 2>&1 || { apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq ffmpeg >/dev/null 2>&1; } || true
+            apt-get install -y -qq ffmpeg >/dev/null 2>&1 || { apt-get update -qq -o Acquire::AllowReleaseInfoChange::Label=true >/dev/null 2>&1 && apt-get install -y -qq ffmpeg >/dev/null 2>&1; } || true
           fi
           if command -v ffmpeg >/dev/null 2>&1; then echo "ffmpeg : $(ffmpeg -version 2>/dev/null | head -n 1)"
           else echo "::error::ffmpeg non installé (apt-get install ffmpeg refusé) — un rendu de story dira « ffmpeg absent du serveur »"; fi
+          # « --with-deps » lance « apt-get update », qui s'arrête si un dépôt du serveur a changé de « Label »
+          # (18/12/2026 : le PPA ondrej/php est devenu « PPA for PHP (deprecated) »). On n'accepte que ce changement-là
+          # (pas d'origine, de suite ni de version) ; une fois accepté, les « apt-get update » suivants passent.
+          apt-get update -qq -o Acquire::AllowReleaseInfoChange::Label=true >/dev/null 2>&1 || true
           if PLAYWRIGHT_BROWSERS_PATH=/opt/signage-chromium node node_modules/playwright-core/cli.js install --with-deps chromium >/tmp/signage-chromium.log 2>&1; then
             chmod -R a+rX /opt/signage-chromium
             echo "Chromium : $(ls -d /opt/signage-chromium/chromium* 2>/dev/null | xargs -n1 basename | tr '\n' ' ')"
