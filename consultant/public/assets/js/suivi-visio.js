@@ -27,7 +27,9 @@ function etat(app, cle, path){
 }
 
 /**
- * Les valeurs du bloc (pour suivi-visio-tpl.js) : null tant que le mode n'est pas la visio. o : {cle, shop, visite, consultant}.
+ * Les valeurs du bloc (pour suivi-visio-tpl.js) : null tant que le mode n'est pas la visio. o : {cle, shop, visite, consultant,
+ * consultants}. « + Un consultant » (18/12/2026, Sam : « rajouter la liste des consultants dans les ajouts ») : les consultants
+ * du cockpit à adresse lisible, pas encore dans la liste ; en choisir un l'ajoute (rôle Consultant, son adresse du cockpit).
  */
 export function visioVals(app, o){
   if (!o.shop) { return null; }
@@ -66,6 +68,16 @@ export function visioVals(app, o){
         maj({ participants: E.participants.concat([{ nom: String(A.nom || '').trim() || email, role: A.role || 'invite', roleNom: (ROLES.find(r => r[0] === A.role) || [])[1] || 'Invité', email, vient: 'ajouté' }]),
           ajout: { nom: '', email: '', role: 'invite' }, note: null });
       } },
+    ajoutCons: (() => {
+      const dans = new Set(E.participants.map(p => String(p.email || '').toLowerCase()));
+      const C = (o.consultants || []).filter(c => emailOk(c.email) && !dans.has(String(c.email).trim().toLowerCase()));
+      return { options: [{ v: '', nom: '+ Un consultant', on: true }].concat(C.map(c => ({ v: String(c.id), nom: c.nom, on: false }))), n: C.length,
+        choisir: e => {
+          const c = C.find(x => String(x.id) === e.target.value);
+          if (!c) { return; }
+          maj({ participants: E.participants.concat([{ nom: c.nom, role: 'consultant', roleNom: 'Consultant', email: String(c.email).trim().toLowerCase(), vient: 'ajouté' }]), note: null });
+        } };
+    })(),
     note: E.note || null,
     sujets,
     sujetForm: F ? { domaines: [{ v: '', nom: 'Le sujet', on: !F.domaine }].concat(domaines), titre: F.titre || '', description: F.description || '', busy: !!F.busy,

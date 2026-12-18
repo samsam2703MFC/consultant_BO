@@ -63,6 +63,17 @@
   /** Le mois d'avant (AAAA-MM) : celui dont le comptable attend le récapitulatif. */
   const moisAvant = j => { const d = new Date(j.slice(0, 7) + '-15T12:00:00'); d.setMonth(d.getMonth() - 1); return ymd(d).slice(0, 7); };
   const pl = (n, un, plusieurs) => n > 1 ? plusieurs : un;
+  /** Un numéro de TVA remis en forme, ou null (18/12/2026, maquette `docs/maquettes/factures-par-tva`) : la règle de
+   *  `facTvaForme` (factures.php). Belge : « BE » + 10 chiffres, commençant par 0 ou 1 (pas
+   *  l'ancien numéro à 9 chiffres : il se lirait pendant qu'on tape les dix). Ailleurs dans l'Union : le préfixe du pays, 8 à 12 signes, 7 chiffres au moins. */
+  const TVA_PAYS = ['AT', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'EL', 'ES', 'FI', 'FR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'XI'];
+  const tvaForme = q => {
+    const s = String(q || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    let m = /^(?:BE)?([01]\d{9})$/.exec(s);
+    if (m) { return 'BE' + m[1]; }
+    m = /^([A-Z]{2})[0-9A-Z]{8,12}$/.exec(s);
+    return m && TVA_PAYS.includes(m[1]) && (s.match(/\d/g) || []).length >= 7 ? s : null;
+  };
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const SVG = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO_X = 'M18 6L6 18M6 6l12 12';
@@ -104,6 +115,8 @@
     produits: f => lire('produits', '/dashboard/factures/produits', null, f),
     impClients: f => lire('ic', '/dashboard/factures/impayes-clients', null, f),
     clientTout: (cl, f) => lire('cf|' + cl, '/dashboard/factures/client', { client: cl }, f),
+    // 18/12/2026 : l'entreprise du magasin qui porte un numéro de TVA (la recherche d'Émises).
+    parTva: (tva, f) => lire('tva|' + tva, '/dashboard/factures/par-tva', { tva }, f),
   };
   /** Les entreprises des documents Peppol d'une année à contrôler (à envoyer, refusés) : la clé de leur lecture. */
   const idsPeppol = D => [...new Set(docsPeppol(D).filter(x => x.etat === 'non' || x.etat === 'erreur').map(x => x.cl).filter(x => x > 0))].sort((a, b) => a - b).slice(0, 80).join(',');
@@ -135,6 +148,7 @@
       return Promise.all([R.impayees(c.id, force).then(D => { if (st.relancer && st.client === c && D && D.ok) { st.relancer = false; ouvrirRelance(c.id, c.nom, null, false); } }), st.ouvert ? R.facture(st.ouvert, force) : null]);
     }
     if (st.onglet === 'emises' && st.emVue === 'impayes' && !st.avoir) { if (!st.rp.d || force) { rpCharger(); } return R.impClients(force); }
+    if (st.onglet === 'emises' && !st.avoir && tvaForme(st.q)) { R.parTva(tvaForme(st.q), force); }
     if (st.onglet === 'emises') { return st.avoir ? R.avoir(st.avoir.id, force) : Promise.all([R.emises(periode(), force), st.ouvert ? R.facture(st.ouvert, force) : null, st.ouvert ? R.peppol('', force) : null]); }
     if (st.onglet === 'documents') { return R.emises(st.dMois, force); }
     if (st.onglet === 'peppol') { return R.emises(st.pAnnee, force).then(D => (D && D.ok ? R.peppol(idsPeppol(D), force) : null)); }
@@ -281,7 +295,8 @@
   // Une date (lot 4) : « 24/11 » ou « 24/11/2026 », la date de la facture ou son échéance.
   const jourDe = q => { const m = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(q); return m ? [m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0'), m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : null] : null; };
   const leJour = (d, j) => !!d && fD(d) === j[0] && (!j[1] || String(d).slice(0, 4) === j[1]);
-  const trouve = f => { const q = norm(st.q); if (!q) { return true; } const j = jourDe(q); if (j) { return leJour(f.date, j) || leJour(f.echeance, j); }
+  const trouve = f => { const q = norm(st.q); if (!q) { return true; } const tv = tvaForme(st.q); if (tv) { return tvaForme(f.client.tva) === tv; }
+    const j = jourDe(q); if (j) { return leJour(f.date, j) || leJour(f.echeance, j); }
     return norm(f.numero).includes(q) || (f.corrections || []).some(c => norm(c.numero).includes(q)) || norm(f.client.nom).includes(q) || (/^\d+([.,]\d+)?$/.test(q) && Math.abs(f.montant - +q.replace(',', '.')) < 0.005); };
   const annees = () => { const a = +AUJ().slice(0, 4), L = []; for (let y = a; y >= 2024; y--) { L.push(String(y)); } return L; };
   function choixPeriode() {
@@ -325,13 +340,25 @@
     }).join('');
     return tete('') + barre + rpBande() + carte(`<table><thead><tr><th>Entreprise</th><th class="num">Factures</th><th class="num">À payer</th><th class="num">Échu</th><th class="num">À échoir</th>${sv ? '<th>Suivi</th>' : ''}<th></th></tr></thead><tbody>${lignes}</tbody></table>`);
   }
+  /** Sous les outils d'Émises, quand la recherche est un numéro de TVA (18/12/2026, maquette `docs/maquettes/factures-par-tva`) :
+   *  l'entreprise du magasin qui le porte (nom, TVA, ville) et « Toutes ses factures › », qui ouvre la vue client, toutes
+   *  années ; aucune : une ligne le dit. Pas de badge, pas de phrase de résumé. */
+  function ligneTva() {
+    const tv = tvaForme(st.q);
+    if (!tv) { return ''; }
+    const cle = 'tva|' + tv, D = st.D[cle], b = h => `<div class="cai-barre fac-partva">${h}</div>`;
+    if (!D && !st.err[cle]) { return b(`<span class="cai-aide">${esc(tv)} : lecture des entreprises du magasin dans TF Buddy…</span>`); }
+    if (!D || !D.ok) { return b(`<span class="cai-aide cai-ko">${esc(tv)} : ${esc((D && (D.motif || D.error)) || st.err[cle] || 'TF Buddy ne répond pas.')}</span>`); }
+    if (!D.entreprises.length) { return b(`<span class="cai-aide">${esc(tv)} : aucune entreprise du magasin n’a ce numéro de TVA.</span>`); }
+    return D.entreprises.map(c => b(`<span class="cai-titre2">${esc(c.nom)}</span><span class="cai-aide">${esc([c.tva, c.ville].filter(Boolean).join(' · '))}</span><span class="cai-sp"></span><button type="button" class="btn btn--sm btn--ghost" data-act="tva-voir" data-id="${c.id}" data-nom="${esc(c.nom)}">Toutes ses factures ›</button>`)).join('');
+  }
   function pageEmises() {
     if (st.avoir) { return pageAvoir(); }
     if (st.client) { return pageClient(); }
     if (st.emVue === 'impayes') { return pageImpayes(); }
     const outils = choixPeriode() + `<input class="input cai-q" type="search" id="fac-q" placeholder="N°, client, montant ou date" value="${esc(st.q)}" aria-label="Rechercher une facture"><button type="button" class="btn btn--sm btn--ghost" data-act="impayes">Impayés des entreprises</button>`;
     const [D, vide] = pret('em|' + periode(), 'les factures');
-    if (!D) { return tete(outils) + vide; }
+    if (!D) { return tete(outils) + ligneTva() + vide; }
     // Les factures des entreprises (emisesMontrees) ; celles des particuliers restent dans Documents et le récapitulatif du
     // mois, dites d'une ligne sous la liste.
     const S = D.resumeEntreprises || D.resume, P = D.resumeEntreprises ? D.particuliers : null, F = emisesMontrees(D);
@@ -341,9 +368,9 @@
       : resume(`Aucune facture${P && P.n ? ' d’entreprise' : ''} en ${esc(fM(D.periode))}.`);
     const pied = P && P.n ? `<p class="cai-pied">+ ${P.n} ${pl(P.n, 'facture', 'factures')} à des particuliers (${fE(P.total)}${P.aPayer ? `, dont <span class="cai-att">${P.aPayer} à payer</span>` : ''}) : dans Documents et le récapitulatif du mois.</p>` : '';
     const filtres = S.n ? `<div class="fac-filtres">${seg('filtre', FILTRES.filter(([k]) => k === 'tous' || k === st.filtre || cpt[k] > 0).map(([k, l]) => [k, l + ' ' + cpt[k]]), st.filtre)}<span class="cai-sp"></span>${zipBouton()}${langues()}</div>` : '';
-    if (!S.n && !V.length) { return tete(outils) + res + pied; }
+    if (!S.n && !V.length) { return tete(outils) + ligneTva() + res + pied; }
     const lignes = V.map(f => ligneFacture(f)).join('') || `<tr><td colspan="9" class="cai-plus">Aucune facture ne correspond.</td></tr>`;
-    return tete(outils) + res + filtres + carte(`<table><thead><tr>${zipTete(V)}<th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + pied;
+    return tete(outils) + ligneTva() + res + filtres + carte(`<table><thead><tr>${zipTete(V)}<th>N°</th><th>Client</th><th>Date</th><th>Échéance</th><th class="num">Montant TTC</th><th>Paiement</th><th>Peppol</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + pied;
   }
   /** Une facture de la liste ; ses notes de crédit et son solde dessous, reliés par un liseré vertical (07/12/2026, Sam :
    *  « un liseré vertical de quelle facture est liée à quelle note de crédit et ce que ça donne » ; maquette
@@ -1020,6 +1047,7 @@
       case 'cvue': st.cVue = v; st.ouvert = null; rendre(); charger(false); break;
       case 'relancer': { const f = factureDe(id) || {}; const cl = (f.client || {}).id; if (cl) { ouvrirRelance(cl, f.client.nom, id, f.retard); } break; }
       case 'relancer-client': if (st.client) { ouvrirRelance(st.client.id, st.client.nom, null, false); } break;
+      case 'tva-voir': st.rp.msg = null; st.rp.edit = null; st.client = { id, nom: a.dataset.nom || 'client n° ' + id }; st.cVue = 'toutes'; st.ouvert = null; st.msg = null; rendre(); charger(false); break;
       case 'client-retour': st.rp.msg = null; st.rp.edit = null; st.client = null; st.cVue = 'apayer'; st.ouvert = null; st.msg = null; rendre(); charger(false); break;
       case 'ton': m.ton = v; rendre(); break;
       // Le Directeur financier (09/12/2026) : Réglages, envoyer, modifier, écarter, appelé, suspendre, lever.
@@ -1060,7 +1088,7 @@
   function saisie(ev) {
     const t = ev.target, c = t.dataset && t.dataset.champ, m = st.mo, change = ev.type === 'change';
     // La recherche se rend à la frappe ; son « change » (au départ du champ, pendant que le rendu le remplace) est ignoré.
-    if (t.id === 'fac-q') { if (!change && st.q !== t.value) { st.q = t.value; rendre(); } return; }
+    if (t.id === 'fac-q') { if (!change && st.q !== t.value) { st.q = t.value; const tv = tvaForme(st.q); if (tv) { R.parTva(tv); } rendre(); } return; }
     if (!c) { return; }
     const val = t.value, type = typeDe(st.onglet), at = st.att[type];
     switch (c) {

@@ -1,8 +1,9 @@
-// Visio : l'étape 2 de « Créer une visite » telle qu'elle est codée (18/12/2026) — code-0-etape2.png, à comparer à apres-1.png.
+// Visio : l'étape 2 de « Créer une visite » telle qu'elle est codée (18/12/2026) — code-0-etape2.png, à comparer à apres-1.png ;
+// code-6-consultant-liste.png et code-7-consultant-ajoute.png : « + Un consultant », la liste ouverte puis le consultant ajouté.
 // TOUT EST LOCAL (comme types-visite/lot2/reel.js) : le cockpit ouvert à une adresse fictive (http://cockpit.local/consulant_bo/)
 // dont chaque fichier est lu dans ce dépôt, la garde doublée, toute autre adresse refusée ; l'API simulée.
 // Les gestes : Créer une visite › Magasin A › Visio, un lien ; les participants lus (franchisé, copie, consultant de la visite) ;
-// un invité ajouté ; un sujet décoché ; le consultant changé (sa ligne change, l'invité reste) ; « Créer la visite… » :
+// un invité ajouté ; un consultant ajouté de la liste (« + Un consultant », 18/12/2026) ; un sujet décoché ; le consultant changé (sa ligne change, l'invité reste) ; « Créer la visite… » :
 // POST /visites en visio, puis PUT /visites/{id}/visio avec les participants et les sujets. Code 1 si une vérification échoue.
 // Sont des EXEMPLES : Magasin A, Consultant A et B, Franchisé A, les demandes, les adresses.
 //   node consultant/docs/maquettes/visio-sujets/capturer-etape2.cjs
@@ -20,7 +21,8 @@ const franchise = (id, court) => ({ id: String(id), court, feu: 'vert', motifs: 
   derniere: { id: id * 10, le: '2026-11-18', typeNom: 'Régulière', checklist: { ok: 20, total: 23 } }, rapport: null,
   points: { n: 0, p0: 0, attente: 0, retard: 0, escalade: 0 }, prochaine: null, cadre: { faites: 1, attendu: 1, planifiees: 0 }, scoring: null });
 const TABLEAU = { lu: '2026-12-18 10:00', aujourdhui: '2026-12-18', semaine: { du: '2026-12-14', au: '2026-12-20', decalage: 0 }, consultant: '',
-  consultants: [{ id: 'c1', nom: 'Consultant A', email: 'consultant-a@example.test' }, { id: 'c2', nom: 'Consultant B', email: 'consultant-b@example.test' }], types: COURTS,
+  consultants: [{ id: 'c1', nom: 'Consultant A', email: 'consultant-a@example.test' }, { id: 'c2', nom: 'Consultant B', email: 'consultant-b@example.test' },
+    { id: 'c3', nom: 'Consultant C', email: 'consultant-c@example.test' }, { id: 'c4', nom: 'Consultant D', email: '' }], types: COURTS,
   delais: { prepJours: 7, rapportHeures: 48, validationHeures: 48 }, cartes: { preparer: [], tablette: [], adapter: [], envoye: [] },
   kpis: { visitesSemaine: 0, aPreparer: 0, surTablette: 0, aAdapter: 0, urgent: 0, urgentTxt: null, envoyesMois: 0, lusMois: 0, points: 0, p0: 0, retard: 0, corrections: 0 },
   franchises: [franchise(1, 'Magasin A'), franchise(2, 'Magasin B')], points: [], corrections: [], nonSignees: [] };
@@ -88,12 +90,27 @@ const verifie = (nom, cond, detail) => { console.log((cond ? '  ok  ' : '  KO  '
   await p.fill('.svv-ajout input[type="email"]', 'manager-a@example.test');
   await p.click('.svv-ajout button');
   await p.waitForTimeout(300);
+  // Les participants seuls (titre et tableau) : la liste ouverte, puis le consultant ajouté.
+  const capPart = async nom => { await p.$eval('.svv-tabw', e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(150);
+    const bx = await p.evaluate(() => { const t = document.querySelector('.svv-tabw'), h = t.previousElementSibling, a = h.getBoundingClientRect(), z = t.getBoundingClientRect();
+      return { x: z.left - 8, y: a.top - 8, width: z.width + 16, height: z.bottom - a.top + 16 }; });
+    await p.screenshot({ path: path.join(ICI, nom + '.png'), clip: bx }); };
+  await p.$eval('.svv-cons select', s => { s.size = 3; s.style.height = 'auto'; });
+  await capPart('code-6-consultant-liste');
+  await p.$eval('.svv-cons select', s => { s.size = 0; s.style.height = ''; });
+  const choix = await p.$$eval('.svv-cons select option', o => o.map(x => x.textContent.trim()));
+  verifie('« + Un consultant » : les consultants à adresse, pas celui déjà là', JSON.stringify(choix) === JSON.stringify(['+ Un consultant', 'Consultant B', 'Consultant C']), JSON.stringify(choix));
+  await p.selectOption('.svv-cons select', 'c3');
+  await p.waitForTimeout(300);
+  L = await lignes();
+  await capPart('code-7-consultant-ajoute');
+  verifie('« + Un consultant » : Consultant C ajouté, rôle Consultant, son adresse', L.some(x => /Consultant C.*Consultant.*consultant-c@example\.test.*ajouté/.test(x)), JSON.stringify(L));
   await p.evaluate(() => [...document.querySelectorAll('.svv-tab tr.clic')].find(e => /limite viennoiseries/.test(e.textContent)).click());
   await p.waitForTimeout(300);
-  verifie('étape 2 : la fiche dit les 4 participants', /Les 4 participants, par courriel/.test(await p.textContent('body')));
+  verifie('étape 2 : la fiche dit les 5 participants', /Les 5 participants, par courriel/.test(await p.textContent('body')));
   await p.screenshot({ path: path.join(ICI, 'code-0-etape2.png'), fullPage: true });
   // Le consultant changé : sa ligne change, l'invité ajouté reste.
-  await p.evaluate(() => { const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === 'c2')); s.value = 'c2'; s.dispatchEvent(new Event('change', { bubbles: true })); s.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.evaluate(() => { const s = [...document.querySelectorAll('select')].find(x => !x.closest('.svv-cons') && [...x.options].some(o => o.value === 'c2')); s.value = 'c2'; s.dispatchEvent(new Event('change', { bubbles: true })); s.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.waitForTimeout(600);
   L = await lignes();
   verifie('étape 2 : le consultant changé, l’invité ajouté reste', L.some(x => /Consultant B.*la visite/.test(x)) && !L.some(x => /Consultant A/.test(x)) && L.some(x => /Manager A/.test(x)), JSON.stringify(L));
@@ -102,7 +119,8 @@ const verifie = (nom, cond, detail) => { console.log((cond ? '  ok  ' : '  KO  '
   const post = (ecrits.find(e => e[0] === 'POST' && e[1] === '/visites') || [])[2] || {};
   const put = (ecrits.find(e => e[0] === 'PUT' && e[1] === '/visites/77/visio') || [])[2] || null;
   verifie('création : POST /visites en visio, avec le lien', post.mode === 'visio' && /meet\.example\.test/.test(post.visio_lien || ''), JSON.stringify(post));
-  verifie('création : PUT /visites/77/visio, 4 participants, le sujet décoché', put && put.participants.length === 4 && put.participants.some(x => x.email === 'manager-a@example.test')
+  verifie('création : PUT /visites/77/visio, 5 participants, le sujet décoché', put && put.participants.length === 5 && put.participants.some(x => x.email === 'manager-a@example.test')
+    && put.participants.some(x => x.email === 'consultant-c@example.test' && x.role === 'consultant')
     && put.participants.some(x => x.email === 'consultant-b@example.test') && put.sujets.find(s => s.id === 103).coche === false && put.sujets.filter(s => s.coche).length === 2, JSON.stringify(put));
   verifie('aucune erreur de script', !err.length, err.join(' | '));
   await b.close();

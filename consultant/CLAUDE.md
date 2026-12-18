@@ -255,8 +255,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   la confirmation part de helpdesk@ aux participants (une fois, `confirme_le`). La boîte helpdesk@ est relevée par IMAP au
   cron du helpdesk (`GET /helpdesk/courriels/cron?jeton=`) dès que ses clés existent (`helpdesk_imap_serveur`,
   `helpdesk_imap_utilisateur`, `helpdesk_imap_mot_de_passe`, `helpdesk_courriel`) ; « PA-n » dans l'objet rattache le
-  courriel. Tests : `php consultant/bin/tests_visio_reunion.php` ; gestes : `node docs/maquettes/visio-sujets/capturer-etape2.cjs`,
-  `capturer-code.cjs`.
+  courriel. La page du lien parle français et néerlandais (18/12/2026 : la langue du magasin, le français au consultant,
+  « FR · NL » en haut, `?l=` ; `vioLangue`, `vioT`) ; courriels et PDF en français. Tests : `php consultant/bin/tests_visio_reunion.php` ;
+  gestes : `node docs/maquettes/visio-sujets/capturer-etape2.cjs`, `capturer-code.cjs`, `capturer-nl.cjs`.
 - **Origine des demandes du helpdesk** (18/12/2026, Sam ; `docs/maquettes/origine-demandes/LISEZMOI.md`) : colonne
   « Origine » après « Réf. » dans Demandes des franchisés, son filtre et son choix sur la fiche. Déduite
   (`hdkOrigineDeduite` : Automatique pour `webshop_billing_vat_conflict`, Formulaire quand la ligne de `con_hdk_demande` a
