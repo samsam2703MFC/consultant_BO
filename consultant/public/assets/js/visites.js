@@ -1568,6 +1568,8 @@
       if (lng === 'nl' && window.VI_NL) { window.VI_NL.traduire(vi); }
       vi.querySelectorAll('.db-cqpiste').forEach((e, i) => { if (pistes[i]) { e.scrollLeft = pistes[i]; } });
       vi.querySelectorAll('canvas[data-sig]').forEach(sc => { const d = this.form[sc.dataset.sig]; if (d) { const im = new Image(); im.onload = () => sc.getContext('2d').drawImage(im, 0, 0); im.src = d; } });
+      // Le compte rendu d'une visio garde son propre nœud (son état, sa saisie) : il s'y remet à chaque rendu.
+      if (window.VisioCR) { vi.querySelectorAll('[data-visio-cr]').forEach(el => window.VisioCR.monter(el, el.dataset.visioCr, { api: this.o.apiBase, racine: this.o.racine, qui: () => this.qui() })); }
       if (focus) { const el = this.host.querySelector(`[data-f="${focus.f.replace(/"/g, '\\"')}"]`); if (el) { el.focus(); try { if (focus.pos != null && el.setSelectionRange) { el.setSelectionRange(focus.pos, focus.pos); } } catch (e) { /* select */ } } }
     }
     onglets() {
@@ -1987,6 +1989,7 @@
         + `<div class="card"><div class="row"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span><div><b>${esc(b.nom)}</b><div class="sm mu">${esc(b.ville || '')}${b.fr ? ' · ' + esc(b.fr) : ''}</div></div><span class="sp"></span><a class="btn s" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.nom + ' ' + (b.ville || ''))}">GPS</a></div>
           <div class="row" style="margin-top:8px"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 8v4l3 3M3 12a9 9 0 1 0 9-9 9 9 0 0 0-9 9"/></svg></span><div class="sm">${esc(v.consultantNom || 'consultant à choisir')} · ${v.debut_h} · ${v.duree_min} min</div><span class="sp"></span>${finie ? '' : `<button class="btn s" data-a="form" data-v="reprog|1">Reprogrammer</button>`}</div>
           ${f.reprog ? `<div class="l2" style="margin-top:8px"><div class="champ"><label>Date</label><input type="date" data-f="form|prevu_le" value="${esc(f.prevu_le || v.prevu_le)}"></div><div class="champ"><label>Heure</label><input type="time" data-f="form|debut_h" value="${esc(f.debut_h || v.debut_h)}"></div></div><div class="btns"><button class="btn s p" data-a="reprog" data-v="${esc(v.id)}">Enregistrer</button><button class="btn s" data-a="annuler" data-v="${esc(v.id)}">Annuler la visite</button></div>` : ''}</div>`
+        + this.visioCrPlace(v)
         + this.tachesVisiteHtml(v)
         + '<div class="cap">Tableau de bord — aperçu</div>' + this.kpis(b)
         + (ouverts.length ? '<div class="cap">Priorités du jour</div><div class="card">' + ouverts.map(p => `<div class="plan ${p.priorite}b"><div class="row"><span class="pill ${p.priorite}">${p.priorite}</span><b>${esc(p.titre)}</b></div><div class="sm mu">${esc(ASSIGNES[p.assigne] || '')} · ouvert le ${fmtD(p.cree_le)}${p.retard ? ' · délai dépassé de ' + p.retard + ' j' : p.echeance ? ' · délai ' + fmtD(p.echeance) : ''}${p.statut === 'reprendre' ? ' · à reprendre' : ''}${p.photo_id ? '' : ' · pas de photo'}</div></div>`).join('') + '</div>' : '')
@@ -2196,6 +2199,7 @@
       const dejaPlans = this.plansDe(v.shop).filter(p => String(p.visite_id) === String(v.id));
       const attente = this.file.filter(o => o.apres === 'photo').length;
       return this.hd('Review — ' + b.court, 'visite du ' + fmtDJ(v.prevu_le) + (v.commence_a ? ' · ' + fmtH(v.commence_a) + (v.termine_a ? ' – ' + fmtH(v.termine_a) : '') : ''), 'checklist/' + v.id)
+        + this.visioCrPlace(v)
         + `<div class="cap">Écarts relevés</div><div class="card">${ecarts.length ? ecarts.map(e => `<div class="plan ${e.grave ? 'P0b' : 'P1b'}"><div class="row"><span class="feu ${e.grave ? 'rouge' : 'orange'}"></span><b>${esc(e.titre)}</b></div><div class="sm mu">${esc(e.detail)}</div></div>`).join('') : '<div class="sm mu">Aucun écart dans la checklist.</div>'}</div>`
         + (finie ? `${this.vuSurPlace(v)}<div class="cap">Plan d’action de cette visite</div>${dejaPlans.length ? dejaPlans.map(p => this.planLigne(p)).join('') : '<div class="card sm mu">Aucune action.</div>'}`
           : `${this.planFormHtml(v, f)}${this.reviewFormHtml(v, b, f)}            <div class="btns"><button class="btn p w" data-a="terminer" data-v="${esc(v.id)}">Terminer · le brouillon part au bureau</button></div>`)
@@ -2590,8 +2594,8 @@
     ctlHaut(v) {
       const planif = ['planifiee', 'confirmee'].includes(v.statut);
       const dem = `<div class="card alerte tb-dem"><div><b>Visite pas encore démarrée</b><div class="sm mu">prévue ${esc(fmtDJ(v.prevu_le))} à ${esc(v.debut_h || '')} — ouverte depuis le cockpit ou son QR code</div></div><span style="flex:1"></span><button class="btn p" data-a="demarrer" data-v="${esc(v.id)}">▶ Démarrer la visite</button></div>`;
-      if (this.visioPossible(v)) { return this.visioHtml(v) + (planif ? dem : this.enregBande(v)); }
-      return planif ? (this.enregPossible(v) ? this.accordHtml(v) : dem) : this.enregBande(v);
+      if (this.visioPossible(v)) { return this.visioHtml(v) + (planif ? dem : this.enregBande(v)) + this.visioCrPlace(v); }
+      return (planif ? (this.enregPossible(v) ? this.accordHtml(v) : dem) : this.enregBande(v)) + this.visioCrPlace(v);
     }
     /* --- le rapport automatique (lot 3, 10/12/2026) : l'accord, l'enregistrement sur place (visites-enreg.js) ---------- */
     /** La carte de l'accord se montre : un type à rapport automatique, sur la tablette qui sait enregistrer. */
@@ -2633,6 +2637,8 @@
     /* --- la visio au bureau (lot 3, Task 6) : le même écran, ouvert dans le navigateur du bureau -------------------------- */
     /** La carte Visio se montre : une visite en visio d'un type à rapport automatique, sur l'écran qui sait enregistrer. */
     visioPossible(v) { return !!(v && v.mode === 'visio' && this.enregPossible(v)); }
+    /** Le compte rendu d'une visio (visio-cr.js, 18/12/2026) : sa place, que rendre() remplit ; pas pour le magasin. */
+    visioCrPlace(v) { return v && v.mode === 'visio' && this.role !== 'franchise' && window.VisioCR ? `<div data-visio-cr="${esc(v.id)}"></div>` : ''; }
     depotEnCours(id) { const d = (this.depot || {})[String(id)]; return !!(d && d.etat === 'envoi'); }
     /** Une session d'enregistrement de la visite démarre (invites du micro, du partage) : les boutons qui démarrent sont grisés. */
     enDemarrage(id) { return !!(this.enDem && this.enDem[String(id)]); }

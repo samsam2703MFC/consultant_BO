@@ -43,7 +43,7 @@ const VI_ASSIGNES       = ['franchise', 'equipe', 'consultant', 'admin'];
 // « interne » : un point que le bureau a gardé pour lui à l'envoi (suivi.php).
 const VI_STATUTS_PLAN   = ['ouvert', 'attente', 'valide', 'reprendre', 'ferme', 'escalade', 'propose', 'interne'];
 // Deux signatures en fin de visite (26/10/2026) : « signature » le franchisé, « sig_consultant » le consultant.
-const VI_GENRES_PHOTO   = ['jour_facade', 'jour_interieur', 'jour_arriere', 'point', 'avant', 'apres', 'correction', 'msp', 'signature', 'sig_consultant', 'avant_visio'];
+const VI_GENRES_PHOTO   = ['jour_facade', 'jour_interieur', 'jour_arriere', 'point', 'avant', 'apres', 'correction', 'msp', 'signature', 'sig_consultant', 'avant_visio', 'preuve'];
 const VI_ROLES          = ['consultant', 'franchise', 'admin'];
 
 /**
@@ -588,7 +588,10 @@ function viPlanLigne(array $p): array
         'photo_id' => $p['photo_id'] !== null ? (int) $p['photo_id'] : null, 'cree_par' => $p['cree_par'], 'cree_le' => $p['cree_le'],
         'maj_le' => $p['maj_le'], 'ferme_le' => $p['ferme_le'], 'retard' => $retard,
         'campagne_id' => isset($p['campagne_id']) && $p['campagne_id'] !== null ? (int) $p['campagne_id'] : null,
-        'age' => (int) ((time() - strtotime((string) $p['cree_le'])) / 86400)];
+        'age' => (int) ((time() - strtotime((string) $p['cree_le'])) / 86400),
+        // Décidée en visio (18/12/2026, visio_reunion.php) : pour le franchisé ou le franchiseur, qui, son numéro PA-n.
+        'pour' => ($p['pour'] ?? null) === 'franchiseur' ? 'franchiseur' : 'franchise', 'qui' => ($p['qui_nom'] ?? null) ?: null,
+        'numero' => 'PA-' . (int) $p['id'], 'preuveLe' => $p['preuve_le'] ?? null];
 }
 
 function viPlans(?string $shop, int $joursFermes = 90): array
@@ -1562,6 +1565,11 @@ function wr_plans_put(string $id): array
     } elseif (!empty($b['photo_id'])) { $photoId = (int) $b['photo_id']; }
     if ($photoId !== null) { $set[] = 'photo_id = ?'; $args[] = $photoId; Db::exec('UPDATE con_visite_photo SET plan_id = ? WHERE id = ?', [(int) $p['id'], $photoId]); }
     $vers = (string) ($b['statut'] ?? '');
+    // Une action du franchiseur (décidée en visio) : le franchisé la lit, il ne la corrige pas (visio_reunion.php).
+    if ($role === 'franchise' && ($p['pour'] ?? null) === 'franchiseur' && ($vers !== '' || $photoId !== null)) {
+        http_response_code(409);
+        return ['error' => 'cette action est au franchiseur : le consultant la termine', 'plan' => viPlanLigne($p)];
+    }
     if ($vers !== '') {
         if (!in_array($vers, VI_STATUTS_PLAN, true)) { http_response_code(422); return ['error' => 'statut inconnu']; }
         $permis = VI_TRANSITIONS[$role][$p['statut']] ?? [];
@@ -1589,6 +1597,8 @@ function wr_plans_put(string $id): array
         if ($vers === 'valide')    { viNotifier($shop, 'Correction validée — ' . $court, $t, 'dashboard/?shop=' . rawurlencode($shop) . '&vue=actions', 'plan-' . $p['id']); }
         if ($vers === 'escalade')  { viNotifier('admin', 'Escalade — ' . $court, $p['priorite'] . ' ' . $t, 'visites/?role=admin', 'escalade-' . $p['id']); }
         journalAdd($qui, 'Plan d’action', null, $court . ' : « ' . $t . ' » ' . $p['statut'] . ' → ' . $vers);
+        // Une action d'une visio validée ou fermée : la confirmation aux participants (une fois).
+        if (function_exists('vioApresTransition')) { vioApresTransition($p, $vers); }
     }
     return ['ok' => true, 'plan' => viPlanLigne(Db::row('SELECT * FROM con_visite_action WHERE id = ?', [(int) $p['id']]))];
 }

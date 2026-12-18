@@ -1567,6 +1567,13 @@ tr.clan-sel td:first-child{color:var(--color-primary)}
 .sva-ptf{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .sva-sect h3.ko{color:var(--stop)}.sva-sect h3.att{color:var(--sva-att)}
 .sva-ptab td small{display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px}.sva-ptab td small.ko{color:var(--stop);font-weight:400}
+/* La visio à l'étape 2 : participants et sujets (18/12/2026, docs/maquettes/visio-sujets). */
+.svv-tabw{overflow-x:auto}.svv-tab{min-width:0}.svv-tab td{font-size:12.5px}.svv-tab td.ko{color:var(--stop)}.svv-tab td.att{color:var(--prize-ink)}.svv-tab td.ok{color:var(--green)}
+.svv-tab tr.clic{cursor:pointer}.svv-tab tr.svv-off td{color:var(--color-text-muted)}.svv-tab td small{display:block;font-size:11px;color:var(--color-text-muted);margin-top:2px}
+.svv-tab tr.svv-ajout td{border-top:1px solid var(--color-border-tertiary)}.svv-tab tr.svv-ajout .mko-inp,.svv-tab tr.svv-ajout .mko-sel{width:100%;min-width:0}
+.svv-pied{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:12px}
+.svv-sujet{display:grid;grid-template-columns:200px 1fr;gap:10px;margin-top:10px;padding:12px;border:1px solid var(--color-border-tertiary);border-radius:10px}
+.svv-sujet .svv-large{grid-column:1/-1}.svv-sujet .svv-act{grid-column:1/-1;display:flex;gap:8px}
 .sva-ptab tr.clic{cursor:pointer}.sva-ptab tr.clic:hover td{background:#FBF7F2}
 .sva-ty{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:22px}
 @media (max-width:1180px){.sva-ty{grid-template-columns:1fr}}
