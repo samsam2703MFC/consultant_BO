@@ -10,6 +10,7 @@ import {
 } from '../../lib/social/api-verification'
 import type { Controle, EtatReglages, Mission, Reglages, Semaine, VuePost } from '../../lib/social/api-verification'
 import { lienSocial } from '../../lib/social/liens'
+import Heure24 from '../../components/Heure24'
 
 /**
  * La vérification des posts par le community manager de la marque (Trooper, poste MET-26) — maquettes validées le
@@ -336,7 +337,7 @@ export function ReglagesVerification() {
                       {JOURS[j]}
                     </button>
                   ))}
-                  <input type="time" value={r.heure} onChange={(e) => put({ heure: e.target.value })} aria-label="Heure de la passe" />
+                  <Heure24 value={r.heure} onChange={(v) => put({ heure: v })} aria-label="Heure de la passe" />
                 </div>
               </div>
             ) : null}

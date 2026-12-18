@@ -9,6 +9,7 @@ import type { KitLigne, KitVue, Regles } from '../../lib/social/api-franchise'
 import { boutiquesReseau, effacerAvis, enregistrer, journaliser, parId, useSocial } from '../../lib/social/store'
 import type { Boutique, EtatSocial, Objet, Serveur } from '../../lib/social/store'
 import Erreur from '../../components/Erreur'
+import Heure24 from '../../components/Heure24'
 
 // ---------------------------------------------------------------------------
 // Le visuel figé d'un modèle (repris de social/public/franchise-visuel.js)
@@ -716,8 +717,8 @@ export default function FranchiseView() {
             </div>
           </div>
           <div className="franchise__heures">
-            Heures de publication de <input type="time" aria-label="Heure de publication au plus tôt" value={String(r.heureMin ?? '')} onChange={(ev) => R('heureMin', ev.target.value)} /> à{' '}
-            <input type="time" aria-label="Heure de publication au plus tard" value={String(r.heureMax ?? '')} onChange={(ev) => R('heureMax', ev.target.value)} />
+            Heures de publication de <Heure24 vide aria-label="Heure de publication au plus tôt" value={String(r.heureMin ?? '')} onChange={(v) => R('heureMin', v)} /> à{' '}
+            <Heure24 vide aria-label="Heure de publication au plus tard" value={String(r.heureMax ?? '')} onChange={(v) => R('heureMax', v)} />
           </div>
           <div className="franchise__cases">
             {(
