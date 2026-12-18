@@ -202,6 +202,8 @@ async function monSuivi(b) {
   await ctx.route('**/*', r => {
     const u = new URL(r.request().url());
     if (u.host !== 'suivi.local') { return r.abort(); }
+    // La garde (18/12/2026) n'est pas l'objet du banc : la connexion des magasins n'est pas exigée.
+    if (/\/assets\/js\/garde\.js$/.test(u.pathname)) { return r.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.ACCES = null; window.ACCES_PRET = Promise.resolve(null);' }); }
     if (/\/api\/cockpit\/suivi\/franchise$/.test(u.pathname)) { return json(r, D); }
     if (/\/api\//.test(u.pathname)) { return json(r, { ok: true }); }
     const f = fichier(u.pathname.replace(/^\//, '').replace(/\/$/, '/index.html'));
