@@ -2,7 +2,7 @@
 
 Demandes de Sam (18/12/2026) : « je dois pouvoir tout retirer si nécessaire » (la liste « Contrôles » d'un type), et
 « rajouter dans le type de visite : formulaire helpdesk ou pas (toggle) ; si oui il est visible dans le lien partagé de la
-réunion ». Écran : Franchisés › Visites › Types de visite, le type ouvert. **Maquette, pas encore codée.**
+réunion ». Écran : Franchisés › Visites › Types de visite, le type ouvert. Validée et codée (Sam, « Coder la maquette ») : voir « Après réel ».
 
 - `avant-type.png` : le code actuel (copie de `../assistant/reel-type.png`, banc local).
 - `apres-type.png`, `apres-vide.png` : la proposition, posée dans la vraie page (`apres.js`, banc `../../visites-visuel/banc.js`).
@@ -30,3 +30,18 @@ réunion ». Écran : Franchisés › Visites › Types de visite, le type ouver
    se fait aujourd'hui) ; grisé quand le mode est « Sur place ». Non : la page du lien n'a plus le formulaire et son envoi est refusé
    (409) ; les sujets de la visio y restent, et la phrase « Une question de plus ? … » sort du courriel. Lu au moment où la page
    s'ouvre (un changement vaut aussi pour les visios déjà planifiées). Le même réglage à l'étape 1 de l'assistant du type.
+
+## Après réel (18/12/2026)
+
+Codé tel que la maquette.
+- Écran : `suivi-vals.js` (`formulaireVals` : `retirerModule`, `toutRetirer`, `toutRemettre`, `retires`, `vide` ; `typesVals` :
+  `enregistrerOff`, le réglage `formulaireHelpdesk`), `suivi-tpl.js` (`barreHtml`, `listeHtml`, `formulaireHtml`, `reglagesHtml`),
+  `suivi-assistant.js` (le réglage à l'étape 1, écrit à l'étape 4), `shared/public/assets/css/app.css` (`.sva-cm-ret`, `.sva-cb-ret`,
+  `.sva-l2-ret`, `.sva-ty-vide`, `.sva-ty-rem`).
+- Serveur : `formulaireHelpdesk` dans `visitesTypes` (`consultant/src/visites_cadre.php`, oui par défaut ; un envoi sans lui garde le
+  réglage) ; `vioFormulaireHelpdesk` (`consultant/src/visio_reunion.php`) : `formulaire` de `GET /visio/reunion`, 409 sur
+  `POST /visio/reunion/demande`, la phrase du courriel. La page du lien dit « Aucun sujet pour l’instant. » sans formulaire.
+- Captures du code réel : `reel-type.png` (Non choisi), `reel-vide.png` (« Tout retirer »), faites par
+  `node ../assistant/reel.js` (155 vérifications, dont 10 pour ce geste : rien n'est écrit, un type vide ne part pas même
+  bouton forcé, « Tout remettre » rend la liste d'avant). Tests : `php consultant/bin/tests_visites_types.php` (47),
+  `php consultant/bin/tests_visio_reunion.php` (71).

@@ -247,7 +247,7 @@ function vcTypes(): array
         if (!is_array($t) || !preg_match('/^[a-z0-9_]{1,20}$/', (string) ($t['code'] ?? ''))) { continue; }
         $code = (string) $t['code'];
         $base = $defaut[$code] ?? ['code' => $code, 'nom' => $code, 'duree' => 90, 'profil' => '', 'actif' => true, 'dynamique' => null, 'checklist' => [], 'taches' => []];
-        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto', 'tfbChecklistId', 'formulaire'])));
+        $out[] = array_merge($base, array_intersect_key($t, array_flip(['nom', 'duree', 'profil', 'checklist', 'taches', 'actif', 'dynamique', 'annoncee', 'mode', 'rapportAuto', 'formulaireHelpdesk', 'tfbChecklistId', 'formulaire'])));
         $vus[$code] = true;
     }
     foreach ($defaut as $code => $t) { if (!isset($vus[$code])) { $out[] = $t; } }
@@ -266,6 +266,8 @@ function vcTypes(): array
         $t['annoncee'] = !array_key_exists('annoncee', $t) || (bool) $t['annoncee'];
         $t['mode'] = vcModeNormalise($t['mode'] ?? null);
         $t['rapportAuto'] = !empty($t['rapportAuto']);
+        // Le formulaire du helpdesk sur la page du lien d'une visio (18/12/2026, Sam) : oui par défaut.
+        $t['formulaireHelpdesk'] = !array_key_exists('formulaireHelpdesk', $t) || (bool) $t['formulaireHelpdesk'];
         $t['taches'] = array_values(is_array($t['taches']) ? $t['taches'] : []);
         $t['points'] = vcNbPoints($t['checklist']);
         $t['nbTaches'] = count($t['taches']);
@@ -291,7 +293,7 @@ function vcTypeCode(mixed $code): string
 function vcTypesCourts(): array
 {
     return array_map(fn ($t) => ['code' => $t['code'], 'nom' => $t['nom'], 'duree' => $t['duree'], 'profil' => $t['profil'], 'profilNom' => $t['profilNom'],
-        'actif' => $t['actif'], 'dynamique' => $t['dynamique'], 'annoncee' => $t['annoncee'], 'mode' => $t['mode'], 'rapportAuto' => $t['rapportAuto'], 'points' => $t['points'], 'nbTaches' => $t['nbTaches']], vcTypes());
+        'actif' => $t['actif'], 'dynamique' => $t['dynamique'], 'annoncee' => $t['annoncee'], 'mode' => $t['mode'], 'rapportAuto' => $t['rapportAuto'], 'formulaireHelpdesk' => $t['formulaireHelpdesk'], 'points' => $t['points'], 'nbTaches' => $t['nbTaches']], vcTypes());
 }
 
 /** Une checklist telle qu'on l'écrit : modules et points nettoyés. Les modules de la liste standard sont ceux du module Visites. */
@@ -468,9 +470,12 @@ function wr_visites_cadre_put(): array
                 'annoncee' => !array_key_exists('annoncee', $t) || (bool) $t['annoncee'],
                 'mode' => vcModeNormalise($t['mode'] ?? null), 'rapportAuto' => !empty($t['rapportAuto'])];
             if (($erreur = vcTypeErreur($x)) !== null) { http_response_code(422); return ['error' => $erreur]; }
+            $stocke = $regle[$code] ?? [];
+            // Le formulaire du helpdesk (18/12/2026) : un onglet ouvert avant ce réglage l'envoie sans lui, le type garde le sien.
+            $x['formulaireHelpdesk'] = array_key_exists('formulaireHelpdesk', $t) ? (bool) $t['formulaireHelpdesk']
+                : (!array_key_exists('formulaireHelpdesk', $stocke) || (bool) $stocke['formulaireHelpdesk']);
             // Un type nouveau peut en copier un autre (le dupliqué de l'écran) : sa checklist et ses tâches.
             $source = !isset($existants[$code]) && isset($t['copieDe']) ? ($existants[(string) $t['copieDe']] ?? null) : null;
-            $stocke = $regle[$code] ?? [];
             if (array_key_exists('taches', $t)) { $x['taches'] = vcTachesNormalise($t['taches']); }
             elseif ($source !== null) { $x['taches'] = $source['taches']; }
             elseif (array_key_exists('taches', $stocke)) { $x['taches'] = $stocke['taches']; }

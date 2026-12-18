@@ -102,11 +102,11 @@ const tachesCl = (c, u) => { const code = u.searchParams.get('type') || '', t = 
 // Les écritures simulées (Task 4), notées avec leur corps. REFUS_E règle la réponse : un refus du formulaire, d'un contrôle, un délai.
 const ECRITS = [];
 const REFUS_E = { formulaire: null, controles: {}, delai: 0 };
-const CHAMPS_TYPE = ['nom', 'duree', 'profil', 'actif', 'annoncee', 'mode', 'rapportAuto'];
+const CHAMPS_TYPE = ['nom', 'duree', 'profil', 'actif', 'annoncee', 'mode', 'rapportAuto', 'formulaireHelpdesk'];
 const nomTache = id => (TACHE[id] || {}).nom || (MAG[id] || {}).nom || '';
 async function ecrire(r, m, u){
   const chemin = u.pathname.replace(/^.*\/api\/cockpit/, '');
-  if (m === 'POST' && chemin === '/ecrans/vue') { return json(r, { ok: true }); }
+  if (m === 'POST' && (chemin === '/ecrans/vue' || chemin === '/ecrans/rail')) { return json(r, { ok: true }); }
   let corps = null; try { corps = JSON.parse(r.request().postData() || 'null'); } catch (e) { corps = null; }
   ECRITS.push({ m, chemin, corps });
   if (REFUS_E.delai) { await new Promise(res => setTimeout(res, REFUS_E.delai)); }
@@ -243,11 +243,12 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   });
   // La barre « Contrôles » : ses trois ajouts (et celui qui est ouvert), son sous-titre, le titre du panneau ouvert.
   const barre = () => p.evaluate(() => { const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
-    return { boutons: [...document.querySelectorAll('.sva-cbar button')].map(b2 => [txt(b2), b2.classList.contains('is-on')]), sous: txt(document.querySelector('.sva-cbar h4 small')),
+    return { boutons: [...document.querySelectorAll('.sva-cbar button.sva-cb-b')].map(b2 => [txt(b2), b2.classList.contains('is-on')]), sous: txt(document.querySelector('.sva-cbar h4 small')),
       panneau: txt(document.querySelector('.sva-cb-pt span')) || null }; });
   const fermerPanneau = async () => { await p.evaluate(() => document.querySelector('.sva-cb-pt button').click()); await p.waitForFunction(() => !document.querySelector('.sva-cb-p'), null, { timeout: 10000 }); };
   const ouvrirChecklists = async () => { await clic('^\\+ Checklist TF Buddy$'); await p.waitForSelector('#sva-l2-clq', { timeout: 10000 }); };
-  const ecritures = () => appels.filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/vue/.test(a));
+  // Le rail déclare ses entrées (POST /ecrans/rail, une fois par jour) : pas une écriture du geste.
+  const ecritures = () => appels.filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/(vue|rail)/.test(a));
 
   await p.goto(BASE + '#/franchises', { waitUntil: 'load' });
   await p.waitForFunction(() => [...document.querySelectorAll('button')].some(e => /^\s*Types de visite\s*$/.test(e.textContent)), null, { timeout: 30000 });
@@ -281,6 +282,66 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   const btnAs = await p.evaluate(() => [...document.querySelectorAll('.sva-ty-d h3 button')].map(b2 => b2.textContent.trim()));
   verif(btnAs.join() === 'Assistant du type', 'le type ouvert : « Assistant du type » dans son en-tête', btnAs);
   await vue('reel-type.png');
+
+  // ——— Tout retirer (18/12/2026, maquette ../retirer-helpdesk) : × d'une ligne, « Retirer le module », « Tout retirer », « Tout remettre ».
+  // Rien n'est écrit ; un type vide ne s'enregistre pas. Puis le réglage « Formulaire du helpdesk » (Oui / Non, grisé sur place).
+  const nEcrits0 = ECRITS.length;
+  const etatRetrait = () => p.evaluate(() => { const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+    const sv = [...document.querySelectorAll('.sva-ty-d .sva-ty-btns button')].find(b2 => /Enregistrer le type/.test(b2.textContent));
+    return { lignes: document.querySelectorAll('.sva-l2-tab tbody tr.clic').length, croix: document.querySelectorAll('.sva-l2-tab tbody tr.clic .sva-l2-ret').length,
+      modules: [...document.querySelectorAll('.sva-l2-tab tr.mod .sva-cm-ret')].length, tout: !!document.querySelector('.sva-cbar .sva-cb-ret'),
+      note: txt(document.querySelector('.sva-ty-ret')), vide: txt(document.querySelector('.sva-ty-vide')), pied: [...document.querySelectorAll('.sva-ty-pied')].map(txt),
+      off: sv ? sv.disabled : null, th: document.querySelectorAll('.sva-l2-tab thead th').length }; });
+  let R0 = await etatRetrait();
+  verif(R0.lignes === 23 && R0.croix === 23 && R0.modules === 6 && R0.tout && R0.note === '' && R0.off === false && R0.th === 6,
+    'tout retirer : un × par ligne, « Retirer le module » par module, « Tout retirer » dans la barre, une colonne de plus ; rien de retiré', R0);
+  const premiere = await p.evaluate(() => { const tr = document.querySelector('.sva-l2-tab tbody tr.clic'); const c1 = tr.querySelectorAll('td')[1].cloneNode(true);
+    c1.querySelectorAll('small').forEach(e => e.remove()); const n = c1.textContent.trim(); tr.querySelector('.sva-l2-ret').click(); return n; });
+  await p.waitForTimeout(200);
+  R0 = await etatRetrait();
+  verif(R0.lignes === 22 && R0.note.startsWith('1 retiré (' + premiere + ') : ils sortent de la checklist « Visite · Régulière »') && /restent dans TF Buddy\. Tout remettre$/.test(R0.note),
+    'le × retire la ligne sans l’ouvrir ; la note dit ce qui sort de la checklist et que la tâche reste dans TF Buddy', R0);
+  const mod1 = await p.evaluate(() => { const b2 = document.querySelectorAll('.sva-l2-tab tr.mod .sva-cm-ret')[1]; const t = b2.closest('tr').querySelector('.sva-cm-t').cloneNode(true);
+    t.querySelectorAll('i,.sva-cm-src').forEach(e => e.remove()); b2.click(); return t.textContent.replace(/\s+/g, ' ').trim(); });
+  await p.waitForTimeout(200);
+  R0 = await etatRetrait();
+  const nMod1 = Number(mod1.replace(/^.* · /, ''));
+  verif(R0.modules === 5 && R0.lignes === 22 - nMod1 && R0.note.includes('module ' + mod1.replace(/ · \d+$/, '')) && R0.note.startsWith((1 + nMod1) + ' retirés'),
+    '« Retirer le module » : le module et ses lignes sortent ; la note le nomme « module … »', { mod1, R0 });
+  await clic('^Tout retirer$'); await p.waitForTimeout(200);
+  R0 = await etatRetrait();
+  verif(R0.lignes === 0 && R0.modules === 0 && !R0.tout && R0.vide === 'Aucun contrôle+ Tâche, + Checklist TF Buddy ou + Module pour reconstruire le type.' && R0.off === true
+    && R0.note.startsWith('23 retirés') && R0.note.includes('rien n’est écrit tant que le type n’a pas au moins un contrôle') && R0.pied.length === 1,
+    '« Tout retirer » : la liste vide, « Enregistrer le type » grisé, la note dit pourquoi ; le pied de la checklist s’efface', R0);
+  await vue('../retirer-helpdesk/reel-vide.png');
+  await p.evaluate(() => { const sv = [...document.querySelectorAll('.sva-ty-d .sva-ty-btns button')].find(b2 => /Enregistrer le type/.test(b2.textContent)); sv.disabled = false; sv.click(); });
+  await p.waitForTimeout(400);
+  verif(ECRITS.length === nEcrits0, 'un type vide : « Enregistrer le type » forcé n’écrit rien', ECRITS.slice(nEcrits0));
+  await clic('^Tout remettre$'); await p.waitForTimeout(200);
+  R0 = await etatRetrait();
+  const apresRem = await formulaire();
+  verif(R0.lignes === 23 && R0.note === '' && R0.off === false && JSON.stringify(apresRem) === JSON.stringify(avant), '« Tout remettre » : la liste enregistrée, telle qu’avant', R0);
+  // Le formulaire du helpdesk : Oui par défaut, la Régulière est « au choix » ; grisé sur place ; rien n'est écrit avant « Enregistrer le type ».
+  const helpdesk = () => p.evaluate(() => { const f = [...document.querySelectorAll('.sva-ty-reg .f')].find(x => /Formulaire du helpdesk/.test(x.textContent)); if (!f) { return null; }
+    return { on: [...f.querySelectorAll('.seg button')].map(b2 => [b2.textContent.trim(), b2.classList.contains('is-on'), b2.disabled]), aide: f.querySelector('small').textContent.trim() }; });
+  let H = await helpdesk();
+  verif(H && JSON.stringify(H.on) === JSON.stringify([['Oui', true, false], ['Non', false, false]]) && H.aide === 'sur la page du lien de la visio', 'Formulaire du helpdesk : Oui par défaut, sur la page du lien', H);
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-reg .f')].find(x => /Formulaire du helpdesk/.test(x.textContent)).querySelectorAll('.seg button')[1].click());
+  await p.waitForTimeout(150);
+  H = await helpdesk();
+  verif(H.on[1][1] === true && H.on[0][1] === false, 'Formulaire du helpdesk : Non se choisit', H);
+  await vue('../retirer-helpdesk/reel-type.png');
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-reg .f')].find(x => /^Mode/.test(x.textContent.trim())).querySelectorAll('.seg button')[0].click());
+  await p.waitForTimeout(150);
+  H = await helpdesk();
+  verif(H.on.every(b2 => b2[2] === true) && H.aide === 'visio seulement', 'Formulaire du helpdesk : grisé sur place (« visio seulement »)', H);
+  await p.evaluate(() => { [...document.querySelectorAll('.sva-ty-reg .f')].find(x => /^Mode/.test(x.textContent.trim())).querySelectorAll('.seg button')[2].click(); });
+  await p.waitForTimeout(150);
+  await p.evaluate(() => [...document.querySelectorAll('.sva-ty-reg .f')].find(x => /Formulaire du helpdesk/.test(x.textContent)).querySelectorAll('.seg button')[0].click());
+  await p.waitForTimeout(150);
+  H = await helpdesk();
+  verif(H.on[0][1] === true && ECRITS.length === nEcrits0, 'Formulaire du helpdesk : remis à Oui, rien n’a été écrit', { H, e: ECRITS.slice(nEcrits0) });
+
   // « + Tâche » : la recherche du lot 2, dans le panneau ; « + Tâche » allumé ; « Fermer » le referme.
   await clic('^\\+ Tâche$');
   await p.waitForSelector('#sva-l2-q', { timeout: 10000 });
@@ -738,7 +799,7 @@ const verif = (ok, quoi, vu) => { if (!ok) { throw new Error('VÉRIFICATION RAT�
   // Le clic forcé : le bouton réactivé à la main, cliqué deux fois ; la garde de assistantEcrire ne fait aucun appel.
   await p.evaluate(() => { const bt = [...document.querySelectorAll('.sva-as > .sva-ty-btns button')].find(x => /^Écri/.test(x.textContent.trim())); bt.disabled = false; bt.click(); bt.click(); });
   await p.waitForTimeout(600);
-  const ecritsFerme = appels.slice(nFerme).filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/vue/.test(a));
+  const ecritsFerme = appels.slice(nFerme).filter(a => !/^GET /.test(a) && !/^POST \/ecrans\/(vue|rail)/.test(a));
   verif(ECRITS.length === 0 && ecritsFerme.length === 0, 'porte fermée : un clic forcé n\'envoie aucune écriture (aucun PUT ni POST)', ecritsFerme);
   A = await assistant();
   verif(A.etapes[3].etat === 'cur' && !A.err, 'porte fermée : l\'assistant reste à l\'étape 4, sans message d\'erreur', A);
