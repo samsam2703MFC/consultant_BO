@@ -18,13 +18,14 @@ on:
         required: true
         default: "essai"
       plan:
-        description: "Plan à envoyer : le plan complet du 21/11, ou un plan de noms seuls (traductions des produits, ni allergènes ni matières)"
+        description: "Plan à envoyer : le plan complet du 21/11, un plan de noms seuls (traductions des produits), ou le gluten des bûches et du biscuit (allergènes des matières seuls)"
         type: choice
         required: true
         default: "plan_envoi.json"
         options:
           - "plan_envoi.json"
           - "plan_feesttaart.json"
+          - "plan_gluten_biscuit.json"
 
 concurrency:
   group: envoi-etiquettes-nl
@@ -67,6 +68,8 @@ jobs:
           case "${PLAN}" in
             ""|plan_envoi.json) PLAN="plan_envoi.json" ;;
             plan_feesttaart.json) MODE="${MODE} --seulement=traductions --sans-matieres" ;;
+            # Le gluten des bûches et des produits à biscuit (18/12/2026) : allergènes des matières seuls.
+            plan_gluten_biscuit.json) MODE="${MODE} --seulement=allergenes" ;;
             *) echo "plan inconnu : ${PLAN}"; exit 2 ;;
           esac
           echo "mode : ${NOM} · plan : ${PLAN}"
