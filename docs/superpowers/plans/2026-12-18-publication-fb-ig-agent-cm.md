@@ -126,16 +126,19 @@ avec la session du Marketing, comme `server/marketing-sso.js` le fait déjà) ; 
      Lot 1 : seule `story` va jusqu'au bout ; les autres répondent « Pas encore : seule la story passe par moi pour
      l'instant. Utilisez Créer un post. » et la conversation s'arrête (`abandonnee`).
   2. `source` « À partir de quoi ? » : `video_ecran` Vidéo écran magasin · `animation` Mon animation.
-  3. `film` « Laquelle ? … » : la liste vient de la régie par le navigateur (tâche 7) ; le serveur garde
-     `{filmId, nom, duree}` envoyé en réponse, plus `creer` « Créer une animation » (le front ouvre l'éditeur).
-  4. `magasin` « Pour quel magasin ? » : les magasins dont la Page est reliée (`socCmSiegeMagasins`), un seul en lot 1.
+  3. `magasin` « Pour quel magasin ? » : les magasins dont la Page est reliée (`socCmSiegeMagasins`), un seul en lot 1 ;
+     la valeur est l'`id` de la boutique du Social (numéro de caisse de l'ERP, `erpShopId` pour la régie). Posé AVANT le
+     film (18/12/2026, écrans du Marketing : la régie liste les vidéos écran d'UN magasin).
+  4. `film` « Laquelle ? … » : la liste vient de la régie par le navigateur (tâche 7) ; le serveur garde
+     `{filmId, nom, duree, video?}` envoyé en réponse, plus `creer` « Créer une animation » (le front ouvre l'éditeur ;
+     jamais enregistré comme réponse).
   5. `reseaux` « Sur quels réseaux ? » : `fb` Facebook · `ig` Instagram · `les_deux` Les deux (seulement les canaux reliés du magasin).
   6. `quand` « Quand ? » : `maintenant` Maintenant · `creneau` le meilleur créneau à venir (libellé « Lundi 21 déc. ·
      11:30 », tiré de `socRecommandations()` ; absent si elle ne rend rien) · `autre` Autre date (valeur `AAAA-MM-JJ HH:MM`, dans le futur).
-  7. `boost` « Je la booste ? » : `0` Non · `2000` 20 € · `5000` 50 € · `autre` (centimes, 100 à 20000), note « Un boost passe par la même validation que la story. »
+  7. `boost` « Je la booste ? » : `0` Non · `2000` 20 € · `5000` 50 € · `autre` (centimes, 100 à 15000, en jours égaux de 5 € au plus), note « Un boost passe par la même validation que la story. »
 
 - [ ] **Step 1: Tests** (une conversation ouverte depuis le calendrier au lundi qui vient) :
-  `check('cm question 1', $q['cle'] === 'type')` ; après `story`, `video_ecran`, film, magasin `hal` : `question.cle === 'reseaux'` ;
+  `check('cm question 1', $q['cle'] === 'type')` ; après `story`, `video_ecran`, magasin `hal`, film : `question.cle === 'reseaux'` ;
   ouverte depuis la régie avec `{origine: 'regie', filmId, magasin: 'hal'}` : première question `reseaux` (a2) ;
   répondre `type` à la question `quand` → `HttpError` 409 ; `boost` `'abc'` → 422 ; `en-cours` rend la même conversation
   avec ses réponses ; `type: 'post'` → statut `abandonnee` et la phrase du lot 1.

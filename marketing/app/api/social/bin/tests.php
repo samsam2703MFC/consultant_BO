@@ -6409,13 +6409,16 @@ check('cm : le jour du calendrier est connu, pas redemandé (« Depuis le calend
 $cmId = (string) $cv['id'];
 $cmRep($cmId, 'type', 'story');
 [, $cv] = $cmRep($cmId, 'source', 'video_ecran');
-check('cm : « Laquelle ? » — la liste vient de la régie (réponse libre)', ($cv['question']['cle'] ?? '') === 'film' && $cv['question']['libre'] === true
-    && str_starts_with($cv['question']['texte'], 'Laquelle ?'), json_encode($cv['question']));
-[$code] = $cmRep($cmId, 'film', ['filmId' => '../x', 'nom' => 'x']);
-check('cm : un film sans identifiant propre est refusé (422)', $code === 422);
-$cmRep($cmId, 'film', ['filmId' => 'f-buche', 'nom' => 'Bûche praliné', 'duree' => 7.5]);
+check('cm : après la source, le magasin (avant le film : la régie liste les vidéos écran d’un magasin)', ($cv['question']['cle'] ?? '') === 'magasin'
+    && in_array('4', array_column($cv['question']['choix'], 'valeur'), true), json_encode($cv['question']));
 [, $cv] = $cmRep($cmId, 'magasin', '4');
-check('cm : après story, vidéo écran, film et magasin, la question des réseaux (Instagram relié : les trois choix), étape 2', ($cv['question']['cle'] ?? '') === 'reseaux'
+check('cm : « Laquelle ? » — la liste vient de la régie pour ce magasin (réponse libre)', ($cv['question']['cle'] ?? '') === 'film' && $cv['question']['libre'] === true
+    && str_starts_with($cv['question']['texte'], 'Laquelle ?') && ($cv['question']['magasin'] ?? '') === '4', json_encode($cv['question']));
+[$code] = $cmRep($cmId, 'film', ['filmId' => '../x', 'nom' => 'x']);
+[$code2] = $cmRep($cmId, 'film', ['filmId' => 'f-buche', 'nom' => 'x', 'video' => 'javascript:alert(1)']);
+check('cm : un film sans identifiant propre, ou une vidéo qui n’est pas https, est refusé (422)', $code === 422 && $code2 === 422);
+[, $cv] = $cmRep($cmId, 'film', ['filmId' => 'f-buche', 'nom' => 'Bûche praliné', 'duree' => 7.5, 'video' => 'https://regie.test/media/buche-ecran.mp4']);
+check('cm : après story, vidéo écran, magasin et film, la question des réseaux (Instagram relié : les trois choix), étape 2', ($cv['question']['cle'] ?? '') === 'reseaux'
     && array_column($cv['question']['choix'], 'valeur') === ['fb', 'ig', 'les_deux'] && $cv['etape'] === 2
     && str_contains((string) $cv['connu'], 'story · vidéo écran « Bûche praliné » · Halle'), json_encode($cv));
 [, $cv] = $cmRep($cmId, 'reseaux', 'les_deux');
@@ -6453,8 +6456,9 @@ check('cm : (reprise) une réponse à une question déjà répondue est refusée
 [$code, $cv] = $fr('POST', '/siege/publications/conversations', ['origine' => 'calendrier']);
 check('cm : sans jour du calendrier, « Maintenant » est proposé à la question « Quand ? »', $code === 201);
 [$code, $cp] = $cmRep((string) $cv['id'], 'type', 'post');
-check('cm : type post → abandonnée, avec la phrase du lot 1', $code === 200 && $cp['statut'] === 'abandonnee' && $cp['question'] === null
-    && ($cp['message'] ?? '') === 'Pas encore : seule la story passe par moi pour l’instant. Utilisez Créer un post.', json_encode($cp));
+check('cm : type post → abandonnée, avec la phrase du lot 1 (gardée : relue, elle la redit)', $code === 200 && $cp['statut'] === 'abandonnee' && $cp['question'] === null
+    && ($cp['message'] ?? '') === 'Pas encore : seule la story passe par moi pour l’instant. Utilisez Créer un post.'
+    && ($fr('GET', '/siege/publications/conversations/' . $cv['id'])[1]['message'] ?? '') === $cp['message'], json_encode($cp));
 [$code] = $cmRep((string) $cv['id'], 'source', 'video_ecran');
 check('cm : une conversation close ne prend plus de réponse (409)', $code === 409);
 [$code, $ca] = $fr('POST', '/siege/publications/conversations', ['origine' => 'calendrier', 'magasin' => '5']);
@@ -6493,7 +6497,12 @@ check('cm soumettre : le post est « À valider », Story, data.origine cm, stor
     && ($cmRow['type'] ?? '') === 'Story' && ($cmData['origine'] ?? '') === 'cm' && ($cmData['story'] ?? '') === 'seule' && ($cmData['storyVideo'] ?? '') === $cmVideo
     && ($cmData['storyImg'] ?? '') === $cmApercu && ($cmRow['boutiques'] ?? '') === '4' && (int) $cmRow['facebook'] === 1 && (int) $cmRow['instagram'] === 1
     && ($cmData['ch']['4'] ?? null) === ['fb' => true, 'ig' => true] && ($cmData['conversation'] ?? '') === $cmId && ($cmData['filmId'] ?? '') === 'f-buche'
-    && (int) ($cmData['boost'] ?? -1) === 2000, json_encode([$cmRow['statut'] ?? null, $cmData]));
+    && (int) ($cmData['boost'] ?? -1) === 2000 && ($cmData['source'] ?? '') === 'video_ecran' && ($cmData['filmNom'] ?? '') === 'Bûche praliné'
+    && ($cmData['duree'] ?? null) === 7.5 && ($cmData['sourceVideo'] ?? '') === 'https://regie.test/media/buche-ecran.mp4', json_encode([$cmRow['statut'] ?? null, $cmData]));
+$cmState = $fr('GET', '/state')[1];
+check('cm : le calendrier du siège reçoit la story dans /state (origine, vidéo, aperçu, source, film, durée) ; params.cm_valideurs = []',
+    count(array_filter($cmState['posts'], static fn ($p) => $p['id'] === $cmContent && ($p['origine'] ?? '') === 'cm' && ($p['storyVideo'] ?? '') === $cmVideo
+        && ($p['storyImg'] ?? '') === $cmApercu && ($p['filmNom'] ?? '') === 'Bûche praliné')) === 1 && ($cmState['params']['cm_valideurs'] ?? null) === []);
 $cmVal = Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ?', [$cmContent]) ?? [];
 check('cm soumettre : validation en attente, échéance = lundi 11:30, boost 20 €', ($cmVal['statut'] ?? '') === 'en_attente'
     && ($cmVal['echeance'] ?? '') === $cmLundi . ' 11:30:00' && (int) ($cmVal['boost_centimes'] ?? 0) === 2000
@@ -6530,7 +6539,7 @@ $cmPrete = static function (string $quand, string $reseaux = 'fb', string $boost
 };
 $cmDemain = date('Y-m-d', strtotime('+1 day'));
 [$code, $b] = $fr('GET', '/siege/publications/validations');
-$cmLigne = array_values(array_filter($b['validations'] ?? [], static fn ($v) => $v['contentId'] === $cmContent))[0] ?? [];
+$cmLigne = array_values(array_filter(is_array($b) && array_is_list($b) ? $b : [], static fn ($v) => $v['contentId'] === $cmContent))[0] ?? [];
 check('cm validations : la story attend, avec son magasin, ses réseaux, son heure (l’échéance) et son boost', $code === 200 && ($cmLigne['statut'] ?? '') === 'en_attente'
     && ($cmLigne['magasin']['nom'] ?? '') === 'Halle' && ($cmLigne['reseaux'] ?? []) === ['fb', 'ig'] && ($cmLigne['echeance'] ?? '') === $cmLundi . ' 11:30'
     && ($cmLigne['boost'] ?? 0) === 2000 && ($cmLigne['storyVideo'] ?? '') === $cmVideo, json_encode($b));
@@ -6539,7 +6548,8 @@ check('cm validations : la story attend, avec son magasin, ses réseaux, son heu
 check('cm refuser ou corriger sans motif → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
 // Les valideurs désignés (Paramètres & connexions › Droits) : une autre personne → 403.
 putenv('MAR_SESSION_SECRET=' . str_repeat('s', 40));
-socSettingPut('cm_valideurs', ['42'], false);
+[$code, $b] = $fr('POST', '/parametres', ['cm_valideurs' => ['42', ' ', 42, '42']]);
+check('cm_valideurs s’enregistre par les paramètres (page Droits) : une liste d’identifiants en chaînes', $code === 200 && ($b['params']['cm_valideurs'] ?? null) === ['42'], json_encode($b['params']['cm_valideurs'] ?? null));
 $_COOKIE['mar_session'] = $scelleCm(['u' => 7, 'r' => 'BRAND_ADMIN', 's' => [], 'l' => 'Sam', 'e' => time() + 3600], str_repeat('s', 40));
 [$code, $b] = $cmDec($cmContent, 'approuver');
 unset($_COOKIE['mar_session']);
@@ -6605,7 +6615,7 @@ check('cm refuser (avec motif) → refusée, le post « Refusé », rien dans la
 [$code2] = $cmDec($cmCorr, 'publier');
 check('cm : une publication inconnue → 404, une décision inconnue → 404', $code === 404 && $code2 === 404, json_encode([$code, $code2]));
 [$code, $b] = $fr('GET', '/siege/publications/validations', [], ['statut' => 'refusee']);
-check('cm validations ?statut=refusee : la story refusée seule', $code === 200 && array_column($b['validations'], 'contentId') === [$cmCorr], json_encode($b));
+check('cm validations ?statut=refusee : un tableau, la story refusée seule', $code === 200 && array_is_list($b) && array_column($b, 'contentId') === [$cmCorr], json_encode($b));
 /*CMPUB-FIN*/
 
 

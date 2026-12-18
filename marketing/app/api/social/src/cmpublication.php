@@ -22,7 +22,7 @@ declare(strict_types=1);
  *   POST /siege/publications/conversations/{id}/soumettre     {video: MP4 de la régie, apercu?: JPG de la régie} → 201
  *                                                              {contentId, statut, echeance, conversation} (409 : une question
  *                                                              reste ; 422 : média hors du stockage de la régie)
- *   GET  /siege/publications/validations?statut=en_attente    {validations: [...]} (en_attente, approuvee, refusee, expiree,
+ *   GET  /siege/publications/validations?statut=en_attente    [validation, …] (en_attente, approuvee, refusee, expiree,
  *                                                              a_corriger, toutes)
  *   POST /siege/publications/validations/{contentId}/{approuver|refuser|corriger}  {motif?} → la validation (403 : pas
  *                                                              valideur ; 409 : déjà décidée, ou l'heure prévue passée ;
@@ -38,7 +38,8 @@ declare(strict_types=1);
 const SOC_CMPUB_TYPES = ['post' => 'Post photo', 'story' => 'Story', 'reel' => 'Reel', 'carrousel' => 'Carrousel', 'evenement' => 'Événement'];
 const SOC_CMPUB_SOURCES = ['video_ecran' => 'Vidéo écran magasin', 'animation' => 'Mon animation'];
 const SOC_CMPUB_RESEAUX = ['fb' => 'Facebook', 'ig' => 'Instagram', 'les_deux' => 'Les deux'];
-const SOC_CMPUB_ORDRE = ['type', 'source', 'film', 'magasin', 'reseaux', 'quand', 'boost'];
+// Le magasin avant le film : la régie liste les vidéos écran d'UN magasin (demande des écrans du Marketing, 18/12/2026).
+const SOC_CMPUB_ORDRE = ['type', 'source', 'magasin', 'film', 'reseaux', 'quand', 'boost'];
 const SOC_CMPUB_ORIGINES = ['calendrier', 'campagne', 'regie'];
 const SOC_CMPUB_LOT1 = 'Pas encore : seule la story passe par moi pour l’instant. Utilisez Créer un post.';
 const SOC_CMPUB_BOOST_MIN = 100;      // centimes : 1 €
@@ -62,7 +63,7 @@ function socCmPubRoute(string $method, string $path): ?array
         if ($method === 'POST' && $action === 'abandon') { return [200, socCmPubAbandonner($m[1])]; }
         if ($method === 'POST' && $action === 'soumettre') { return [201, socCmPubSoumettre($m[1], body())]; }
     }
-    if ($method === 'GET' && $path === '/siege/publications/validations') { return [200, ['validations' => socCmPubValidations((string) ($_GET['statut'] ?? 'en_attente'))]]; }
+    if ($method === 'GET' && $path === '/siege/publications/validations') { return [200, socCmPubValidations((string) ($_GET['statut'] ?? 'en_attente'))]; }
     if ($method === 'POST' && preg_match('#^/siege/publications/validations/([\w.-]{1,64})/(approuver|refuser|corriger)$#', $path, $m)) {
         $b = body();
         return [200, socCmPubDecider($m[1], $m[2], is_scalar($b['motif'] ?? null) ? (string) $b['motif'] : '')];
@@ -194,7 +195,7 @@ function socCmPubOuvrir(array $b): array
         // « Publier en story » de la régie : la story, sa source, le film et le magasin sont connus.
         $source = (string) ($b['source'] ?? 'video_ecran');
         if (!isset(SOC_CMPUB_SOURCES[$source])) { throw new HttpError(422, 'Source inconnue : vidéo écran ou animation.'); }
-        $film = socCmPubFilm(['filmId' => $b['filmId'] ?? null, 'nom' => $b['nom'] ?? null, 'duree' => $b['duree'] ?? null]);
+        $film = socCmPubFilm(['filmId' => $b['filmId'] ?? null, 'nom' => $b['nom'] ?? null, 'duree' => $b['duree'] ?? null, 'video' => $b['video'] ?? null]);
         $c['reponses'] = ['type' => 'story', 'source' => $source, 'film' => $film];
         $c['contexte']['filmId'] = $film['filmId'];
     }
@@ -211,7 +212,10 @@ function socCmPubOuvrir(array $b): array
     return socCmPubVue($c);
 }
 
-/** Le film d'une réponse : {filmId, nom, duree} (la liste vient de la régie, par le navigateur). */
+/**
+ * Le film d'une réponse : {filmId, nom, duree, video?} (la liste vient de la régie, par le navigateur ; `video` : l'adresse
+ * https de la vidéo écran, si la régie la donne, montrée par le calendrier).
+ */
 function socCmPubFilm(mixed $v): array
 {
     if (!is_array($v)) { throw new HttpError(422, 'Choisissez une vidéo dans la liste.'); }
@@ -219,8 +223,10 @@ function socCmPubFilm(mixed $v): array
     if (!preg_match('/^[\w.:-]{1,64}$/', $id)) { throw new HttpError(422, 'Choisissez une vidéo dans la liste.'); }
     $duree = $v['duree'] ?? null;
     if ($duree !== null && $duree !== '' && (!is_numeric($duree) || (float) $duree <= 0 || (float) $duree > 3600)) { throw new HttpError(422, 'Durée du film illisible.'); }
+    $video = trim((string) ($v['video'] ?? ''));
+    if ($video !== '' && (strlen($video) > 500 || !preg_match('#^https://[^\s]+$#', $video))) { throw new HttpError(422, 'Adresse de la vidéo illisible (https).'); }
     return ['filmId' => $id, 'nom' => mb_substr(trim((string) ($v['nom'] ?? '')), 0, 120),
-        'duree' => $duree === null || $duree === '' ? null : round((float) $duree, 1)];
+        'duree' => $duree === null || $duree === '' ? null : round((float) $duree, 1)] + ($video !== '' ? ['video' => $video] : []);
 }
 
 /** Le meilleur créneau à venir (Ce qui marche, src/recommandations.php), sur un jour donné ou le jour conseillé ; ou null. */
@@ -254,7 +260,8 @@ function socCmPubQuestion(array $conv): ?array
             return ($r['source'] ?? '') === 'animation'
                 ? ['cle' => 'film', 'texte' => 'Laquelle ? Les animations faites dans l’éditeur de film.', 'choix' => [['valeur' => 'creer', 'libelle' => 'Créer une animation']],
                     'libre' => true, 'note' => 'Créer une animation ouvre l’éditeur de film au format Story. Une fois enregistrée, on reprend ici.']
-                : ['cle' => 'film', 'texte' => 'Laquelle ? Les vidéos qui passent en ce moment sur les écrans.', 'choix' => [], 'libre' => true];
+                : ['cle' => 'film', 'texte' => 'Laquelle ? Les vidéos qui passent en ce moment sur les écrans.', 'choix' => [], 'libre' => true,
+                    'magasin' => (string) ($r['magasin'] ?? '')];
         case 'magasin':
             $mags = socCmPubMagasins($conv);
             return ['cle' => 'magasin', 'texte' => 'Pour quel magasin ?', 'choix' => array_map(static fn ($m) => ['valeur' => $m['id'], 'libelle' => $m['nom']], $mags),
@@ -346,8 +353,7 @@ function socCmPubRepondre(string $id, string $cle, mixed $valeur): array
         $q = socCmPubQuestion($c);
         if ($q === null) { throw new HttpError(409, 'Tout est déjà répondu.'); }
         if ($cle !== $q['cle']) { throw new HttpError(409, 'Cette question est déjà passée. La question en cours : « ' . $q['texte'] . ' »'); }
-        $extra = [];
-        if ($cle === 'film' && is_scalar($valeur) && (string) $valeur === 'creer') {
+            if ($cle === 'film' && is_scalar($valeur) && (string) $valeur === 'creer') {
             // « Créer une animation » : l'écran ouvre l'éditeur de film ; la question attend l'animation enregistrée.
             $pdo->commit();
             return socCmPubVue($c) + ['ouvrir' => 'editeur'];
@@ -357,7 +363,7 @@ function socCmPubRepondre(string $id, string $cle, mixed $valeur): array
         if ($cle === 'type' && $v !== 'story') {
             // Lot 1 : la story seule.
             $c['statut'] = 'abandonnee';
-            $extra['message'] = SOC_CMPUB_LOT1;
+            $c['contexte']['message'] = SOC_CMPUB_LOT1;
         }
         socCmPubEcrire($c);
         $pdo->commit();
@@ -365,7 +371,7 @@ function socCmPubRepondre(string $id, string $cle, mixed $valeur): array
         if ($pdo->inTransaction()) { $pdo->rollBack(); }
         throw $e;
     }
-    return socCmPubVue($c) + $extra;
+    return socCmPubVue($c);
 }
 
 function socCmPubAbandonner(string $id): array
@@ -434,7 +440,9 @@ function socCmPubVue(array $c, bool $reprise = false): array
         'reponses' => (object) $c['reponses'], 'question' => $q, 'contentId' => $c['content_id'],
         'contexte' => (object) array_filter(['date' => $ctx['date'] ?? null, 'campagneId' => $ctx['campagneId'] ?? null, 'filmId' => $ctx['filmId'] ?? null,
             'magasin' => $ctx['magasin'] ?? null], static fn ($x) => $x !== null),
-        'creeLe' => substr($c['cree_le'], 0, 19), 'majLe' => substr($c['maj_le'], 0, 19)];
+        'creeLe' => substr($c['cree_le'], 0, 19), 'majLe' => substr($c['maj_le'], 0, 19)]
+        // La phrase d'une conversation abandonnée (lot 1 : « Pas encore : seule la story… »).
+        + (isset($ctx['message']) ? ['message' => (string) $ctx['message']] : []);
 }
 
 /* --- soumettre au franchiseur -------------------------------------------------------------------- */
@@ -497,6 +505,8 @@ function socCmPubSoumettre(string $id, array $b): array
             'img' => $apercu, 'media' => [], 'author' => socUser(),
             'origine' => 'cm', 'story' => 'seule', 'storyVideo' => $video, 'storyImg' => $apercu, 'filmId' => $film['filmId'],
             'source' => $r['source'], 'conversation' => $c['id'], 'boost' => (int) $r['boost'], 'soumisLe' => date('Y-m-d H:i:s'),
+            // Ce que le calendrier du siège montre (CalendrierView) : le nom du film, sa durée, la vidéo écran d'origine.
+            'filmNom' => $film['nom'], 'duree' => $film['duree'], 'sourceVideo' => $film['video'] ?? null,
         ]);
         socItemPut('posts', $post);
         socUnqueue($cid);
