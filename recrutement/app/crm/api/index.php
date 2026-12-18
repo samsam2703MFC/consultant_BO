@@ -14018,6 +14018,18 @@ try {
         out($r, $c);
     }
 
+    /* --- Les compteurs du rail commun (17/12/2026, lib/usage_relais.php) : l'écran ouvert et les entrées du rail,
+     * relayés au cockpit (POST /ecrans/vue, /ecrans/rail, jeton des portails) au nom du consultant. Siège seul : 403
+     * sans session de consultant ou avec un jeton, sans appel ; 422 hors des bornes ; un cockpit muet ne se voit pas
+     * (200 {ok: true}). La session est libérée avant le relais : ses 3 s n'arrêtent pas les autres requêtes. --- */
+    if ($method === 'POST' && ($path === '/usage/ecran' || $path === '/usage/rail')) {
+        require_once __DIR__ . '/lib/usage_relais.php';
+        $u = crm_authenticated() ? crm_current_user() : null;
+        session_write_close();
+        [$c, $r] = usage_route($path, body(), $u, $_SERVER);
+        out($r, $c);
+    }
+
     /* --- everything below requires an authenticated consultant --- */
     require_crm_auth();
 

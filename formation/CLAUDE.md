@@ -18,7 +18,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   servie une seconde fois à `/ouvertures/formation/` (mode « ouvertures », `window.FormationPortail.mode`). Le menu commun
   ET la règle « à quel portail appartient cet écran » : `public/formation/ouvertures.js` (`MENU`, `portailDeRoute`,
   `phasesDe`) ; ne pas écrire ces entrées ailleurs. Le rail de `/formation/` n'a plus Formations, Examens théoriques ni
-  Compétences ; « Compétences ↔ SOP » et « Compétences produit » sont sous Opérationnel. `public/suivi-franchise/index.html`
+  Compétences. Depuis le rail commun (17/12/2026, `rail.js`, `FormationPortail.rail` de `portail.js`) ses groupes sont
+  Formation · SOP du magasin · Rédaction (dont « Compétences ↔ SOP » et « Compétences produit ») · Médiathèque ·
+  Documents ; les collections de vidéos n'y sont plus. `public/suivi-franchise/index.html`
   et `public/formation-candidats/index.html` ne sont plus que des renvois vers `/ouvertures/` (les applications et l'API
   de `/suivi-franchise/` restent). Garde : `data-portail-chemin="/ouvertures/=ouvertures"`. Tests :
   `node formation/bin/tests_portail_ouvertures.cjs`, `php formation/bin/tests_sf_qui.php`. Détail : `docs/PORTAILS.md`.
@@ -135,4 +137,5 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `ECRANS` de `sf.js`), jamais un chemin écrit à la main ; une vue de l'autre page ouverte ici (un ancien favori) y mène
   (`location.replace`). Des changements non enregistrés (`SF.retenir`) protègent aussi la sortie de la page (beforeunload).
 - **Tests** : `php formation/bin/tests_formation.php`, `php formation/bin/tests_manuel_chiffres.php`, `php formation/bin/tests_mediatheque.php`,
-  `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve).
+  `php formation/bin/tests_manuels_magasin.php`, `php formation/bin/tests_equipe_ia.php` (il lance le vrai code de Troop sur une base neuve),
+  `node formation/bin/tests_rail_formation.cjs` (le rail commun : groupes, entrée allumée, clés comptées, compte du pied).

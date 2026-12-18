@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="assets/ds/global.css">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/portails.css">
+<!-- Le rail commun des portails (17/12/2026) : son dessin, puis rail.js avant portails.js. -->
+<link rel="stylesheet" href="assets/css/rail.css">
 <link rel="stylesheet" href="assets/css/controles-photo.css">
 <link rel="stylesheet" href="assets/css/fidelite.css">
 <link rel="stylesheet" href="assets/css/assistant-coachs.css">
@@ -78,7 +80,9 @@
 </head>
 <body>
 <div id="app"><div style="padding:60px;color:var(--muted);font-size:13px">Chargement des données du réseau…</div></div>
-<!-- Le sélecteur des portails (12/12/2026) : avant app.js, qui le rend dans le rail. -->
+<!-- Le rail commun des portails (17/12/2026, assets/js/rail.js) puis le sélecteur des portails (12/12/2026) :
+     avant app.js, qui les rend. -->
+<script src="assets/js/rail.js"></script>
 <script src="assets/js/portails.js" data-api="api/cockpit"></script>
 <script type="module" src="assets/js/app.js"></script>
 </body>

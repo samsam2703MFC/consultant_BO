@@ -43,7 +43,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   du cockpit (`TROOPER_COCKPIT_CHEMIN`, défaut `/consulant_bo`, + `/api/cockpit/…`, en siège) — ventes, exploitation,
   production, réseau, visites, marketing, fidélité, formation, tablettes… Fermées à Troop (`TR_COCKPIT_INTERDITS`) : le
   coffre-fort, `auth`, `acces`, `admin`, et les routes qui lancent un travail (cron, sync, envoi, import, publier…).
-  Aucun outil n'y écrit, sauf la Formation.
+  Aucun outil n'y écrit, sauf la Formation. Hors des outils, le back office compte ses ouvertures (domaine `usage` de
+  `tr_cockpit_api` : `POST /ecrans/vue` et `POST /ecrans/rail` seulement, voir « Le back office au bureau »).
 - **Le module Marketing et le site public Landing, en lecture** (28/11/2026, Sam : « relie aussi landing et marketing
   à Troop ») : `marketing_module_lire` (GET `TROOPER_MARKETING_URL`, défaut `http://127.0.0.1/marketing/api/v1/marketing`,
   avec le jeton de service `X-Marketing-Service` du fichier `service-token` que lit déjà `marketingAppel` — jamais
@@ -474,7 +475,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   depuis la roue du PDG.
   **Le mode cadre** (09/12/2026, Sam : « déplacer le trooper dans consultant BO ») : `?cadre=cockpit` pose la classe
   `cadre` sur `<html>` de la page et du back office, que le cockpit montre (Assistant IA › Assistant de la marque et
-  › Paramètres ; `docs/PORTAILS.md`). Le back office y perd sa barre et son rail, la bande des postes passe dans le flux.
+  › Paramètres ; `docs/PORTAILS.md`). Le back office y perd son rail (et le bouton Menu du tiroir), la bande des postes passe dans le flux ; il n'y compte
+  pas ses ouvertures (le cockpit compte déjà l'écran qui le montre).
   La page, sur 900 px et plus : la frise des postes en haut (`#frise`, l'humeur à la couleur du nom), la scène, les
   onglets et la saisie à gauche (1/3), à droite (2/3) « Sa réponse » (`#sous-bulle` et `#puces`, déplacés dans
   `#cadre-droite` au démarrage) et « Le poste choisi » (portrait, humeur, phrase, heure de la mesure, ses trois derniers
@@ -643,8 +645,19 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   = 0), photos d'hier notées et rendues (`/controles/qualite?m={mois_hier}`, `#etat=a_noter` / `#etat=non_rendue` = 0).
   Back office → Rapports (liste, Tester, Modifier, Ajouter) ; Troop : `creer_controle` (créé INACTIF, testé, au siège).
   Test : `php trooper/tests/controles_auto.php`.
-- **Le back office au bureau** (Sam : « optimisé pour un ordinateur : toute la largeur, et un rail ») : un rail fixe à
-  gauche (Qui, Les postes, Troop, Suivi), le contenu sur toute la largeur, grilles larges ; sur un téléphone, une bande.
+- **Le back office au bureau** (Sam : « optimisé pour un ordinateur : toute la largeur, et un rail ») : depuis le 17/12/2026,
+  le RAIL COMMUN des portails (spec `docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md`, annexe « Agents IA ») :
+  `rail.js` / `rail.css` (copies identiques de ceux du cockpit, `shared/bin/tests_portails.php`), rendu par `rendre()`
+  d'`admin.js` (`railDef`) dans `#menu` ; logo `admin/img/logo.png` (copie de `shared/public/assets/img/logo.png`), liste
+  des portails (portail `agents`), groupes Qui · Les postes · Troop · Suivi · Applications (« Ouvrir Troop ↗ »), compte de
+  la session au pied (`S.moi.nom`, `S.moi.profil_nom`) et « Se déconnecter » (la déconnexion de Troop, seulement avec une
+  session de Troop), tiroir sous 1024 px (bouton Menu en tête de `#tete`). La barre « Troop · Back office » du haut n'est
+  plus ; la bande des postes est dans l'en-tête de la page (`#tete`, collé en haut). « Tous les postes » porte les pages
+  des postes (`poste-<id>`) et, en chiffre, les propositions à valider. Les COMPTEURS : chaque écran ouvert (une fois tant
+  qu'on y reste) part à `api/admin.php` (op `usage_ecran {section}`), qui relaie au cockpit `POST /ecrans/vue`
+  `{ecran: agents-<section>, qui: <nom de la session>}` par `tr_cockpit_api(…, 'usage', 5)` (cookie du siège) ; le rail
+  se déclare une fois par jour (op `usage_rail {entrees}` → `POST /ecrans/rail`, portail `agents`). Réponse `{ok: true}`
+  même si le relais échoue (journalisé sans donnée de la personne). Test : `php trooper/tests/usage.php`.
 - **Une page par poste, des onglets pour chaque partie du poste** (29/11/2026, Sam : « pour les postes, une page par
   fonction et les onglets pour chaque fonction du poste ») : chaque poste a son entrée (portrait, nom, pastille des
   propositions à valider) — depuis le 29/11/2026 (Sam : « mettre les postes en horizontal et dynamique ») dans une BANDE

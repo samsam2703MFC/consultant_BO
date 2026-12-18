@@ -59,5 +59,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des domaines, clés, migration
   à hello@ (SPF, DKIM) reste à régler.
 - **À brancher** (dit tel quel à l'écran) : le compte du bureau au webshop et sa tournée (API TF Buddy, avec Szymon), les
   cartes de fidélité office, les bons en caisse (Promotions du magasin).
-- **Tests** : `php commercial/bin/tests_commercial.php`, `php commercial/bin/tests_prospection_offres.php`.
-- **Accords de remise** (12/12/2026, vue `#accords`, rail « Accords de remise » avec sa pastille `compteAccords` lue dans `GET /commercial/alertes`) : le siège accorde ou refuse (motif obligatoire, le magasin le lit) les offres dont la remise dépasse le plafond du réseau, et règle ce plafond (`/commercial/accords`, `/commercial/accords/{id}`, `/commercial/accords/plafond`, `panel/src/offres_plafond.php`) ; capture : `node panel/docs/maquettes/commercial-repris-de-trooper/capturer-code.cjs accords` (port 8133).
+- **Le rail** (17/12/2026) : le rail commun des portails (`assets/js/rail.js`, `assets/css/rail.css` du cockpit, par
+  l'alias `/commercial/assets/`), rendu dans `#rail` ; sa définition est `window.CommercialRail` en tête de
+  `commercial.js` (groupes Terrain · Bureaux · webshop · Administration · Applications, annexe de
+  `docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md`), ses compteurs en chiffres (leads, bureaux,
+  accords de `GET /commercial/alertes`), le compte et « Se déconnecter » au pied, le tiroir sous 1024 px. Chaque vue se
+  compte (`Rail.vue('commercial', vue, 'api/cockpit')`, « Usage des portails ») et le rail se déclare (`Rail.declarer`).
+  Le réseau suivi (« Réseau · N magasins ») est en tête du Tableau de bord, l'état de l'envoi des e-mails en tête des
+  Paramètres (en rouge s'il n'est pas réglé). Capture : `docs/maquettes/rail-unifie/reel-commercial.png`.
+- **Tests** : `php commercial/bin/tests_commercial.php`, `php commercial/bin/tests_prospection_offres.php`,
+  `node commercial/bin/tests_rail_commercial.cjs` (le rail).
+- **Accords de remise** (12/12/2026, vue `#accords`, rail « Accords de remise » avec son compteur `compteAccords` lu dans `GET /commercial/alertes`) : le siège accorde ou refuse (motif obligatoire, le magasin le lit) les offres dont la remise dépasse le plafond du réseau, et règle ce plafond (`/commercial/accords`, `/commercial/accords/{id}`, `/commercial/accords/plafond`, `panel/src/offres_plafond.php`) ; capture : `node panel/docs/maquettes/commercial-repris-de-trooper/capturer-code.cjs accords` (port 8133).

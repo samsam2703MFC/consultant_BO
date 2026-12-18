@@ -211,7 +211,6 @@
   }
 
   FS.ecrans.rfexamens = ecran;
-  FS.icones.rfexamens = 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11';
   const initAvant = FS.init;
   FS.init = function (ctx, root) { initAvant.call(FS, ctx, root); C = ctx; brancher(root); };
 })(window.FormationSop);

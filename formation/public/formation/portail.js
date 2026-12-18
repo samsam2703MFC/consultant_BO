@@ -615,29 +615,6 @@
   const versTablette = () => { setTimeout(() => { if (C.S.route.ecran === 'tablettes') { location.replace('#/operationnel/tablette'); } }, 0); return { titre: 'La tablette', kicker: 'Opérationnel', corps: '<p class="muted">…</p>' }; };
   const ECRANS = { accueil: ecranAccueil, rfformations: ecranFormations, rfmetiers: ecranPostes, rfcompetences: ecranCompetences, rfdonnees: ecranDonnees, operationnel: ecranOperationnel, tablettes: versTablette };
   Object.keys(ECRANS).forEach(k => { FS.ecrans[k] = ECRANS[k]; });
-  Object.assign(FS.icones, {
-    rfformations: 'M22 10L12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5',
-    rfmetiers: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
-    rfcompetences: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
-    'operationnel/ouverture': 'M12 2v4M4.9 10.9l1.4 1.4M2 18h20M19.1 10.9l-1.4 1.4M8 18a4 4 0 0 1 8 0',
-    'operationnel/journee': 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
-    'operationnel/fermeture': 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
-    'operationnel/tablette': 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2',
-  });
-  FS.icones.accueil = 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10';
-  // Les entrées d'Ouvertures servies par la page du suivi (« ext:../#vue ») et les écrans pré-ouverture (16/12/2026).
-  Object.assign(FS.icones, {
-    '../#dossiers': 'M3 6h6l2 2h10v11H3z', '../#taches': 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
-    '../#agenda': 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', '../#formation': 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
-    '../#examens': 'M6 3h9l4 4v14H6zM9 14l2 2 4-4', '../#formateurs': 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
-    '../#renouvellements': 'M20 9a8 8 0 0 0-14.5-2M4 15a8 8 0 0 0 14.5 2M5 3v4h4M19 21v-4h-4',
-    '../#equipes': 'M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 10a2.5 2.5 0 1 0 0-5M2 20c.6-3 3-5 6-5s5.4 2 6 5M15 15c3 0 5.4 1.8 6 5',
-    '../#reglages': 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
-    'rfformations/pre/demarches': 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
-    rfform: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5z',
-    rfexamens: 'M9 9a3 3 0 1 1 4 2.8c-.7.3-1 1-1 1.7V15M12 18v.5M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z',
-  });
-  FS.icones.rfdonnees = 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6';
   const initAvant = FS.init, apresAvant = FS.apres;
   FS.init = function (ctx, root) { initAvant.call(FS, ctx, root); C = ctx; brancher(root); };
   FS.apres = function (e, a) {
@@ -648,14 +625,64 @@
     if (e === 'accueil') { charger(false); }
   };
 
-  /**
-   * Le rail du portail (lu par formation.js) : [libellé du groupe, entrées, numéroté ?] ; une entrée = [écran, libellé,
-   * écrans où elle reste allumée]. Les écrans d'avant restent à leur adresse, rangés sous Réglages › Données du panel.
+  /*
+   * Le rail du portail (lu par formation.js, rendu par le rail commun rail.js, 17/12/2026 : spec
+   * docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md, annexe « Formation » ; maquette
+   * docs/maquettes/rail-unifie/apres.html?p=formation). Un groupe = { titre, items } ; une entrée =
+   * { id, label, ico, href, ext?, ecrans?, ecran, sous?, parDefaut? } :
+   *   - id : la clé de l'écran compté (« Usage des portails ») = l'écran, suivi de « _ » et de la première partie de sa
+   *     sous-adresse quand l'entrée en a une (operationnel_ouverture, rfformations_pre) ; une entrée « ext » (une page à
+   *     part, ↗, nouvel onglet) n'en a pas : elle ne se compte ni ne se déclare ;
+   *   - ecrans : les autres écrans où l'entrée reste allumée (comptés sous elle) ;
+   *   - ecran, sous, parDefaut : de quoi calculer la clé d'une adresse (cle(), plus bas) ; parDefaut = l'entrée de
+   *     l'écran ouvert sans sous-adresse (#/operationnel : la journée).
+   * Les écrans d'avant restent à leur adresse, rangés sous Données du panel. Les cinq collections de vidéos ont quitté le
+   * rail (la médiathèque y mène).
    */
-  /** Le rail d'Ouvertures, depuis son menu : un écran d'ici [écran, libellé, allumé sur, sous-adresse], une vue du suivi
-   *  « ext:../#vue » (la page /ouvertures/, à côté). */
+  const ecranDe = (ecran, label, ico, o) => Object.assign({ id: ecran + (o && o.sous ? '_' + o.sous.split('/')[0] : ''),
+    label, ico, href: '#/' + ecran + (o && o.sous ? '/' + o.sous : ''), ecran }, o || {});
+  const pageDe = (href, label, ico) => ({ label, ico, href, ext: true });
+
+  /** Le rail d'Ouvertures, depuis son menu (ouvertures.js, rail() : icônes, clés, écrans allumés) : un écran d'ici, ou
+   *  une vue de la page du suivi, à côté (« ../#vue », même portail : même onglet). La page du suivi déclare le même. */
   function railOuvertures() {
-    return OUV.MENU.map(g => [g.titre, g.entrees.map(e => e.fo ? [e.fo, e.libelle, e.allume || [], e.sous] : ['ext:../#' + e.sf, e.libelle, []]), false]);
+    return OUV.rail({ sf: '../#', fo: '#/' });
+  }
+
+  const RAIL = MODE === 'ouvertures' ? railOuvertures() : [
+    // « Formation continue » s'allume aussi sur les formations continues (#/rfformations/con).
+    { titre: 'Formation', items: [ecranDe('accueil', 'Accueil', 'home'), ecranDe('rfcontinue', 'Formation continue', 'cap', { ecrans: ['rfformations'] }),
+      ecranDe('rfmetiers', 'Postes', 'groupe'),
+      ecranDe('rfdonnees', 'Données du panel', 'rapport', { ecrans: ['tableau', 'postes', 'competences', 'formations', 'procedures', 'ressources', 'produit', 'api'] })] },
+    { titre: 'SOP du magasin', items: [ecranDe('operationnel', 'Ouverture', 'aube', { sous: 'ouverture' }),
+      ecranDe('operationnel', 'Journée de travail', 'soleil', { sous: 'journee', parDefaut: true }),
+      ecranDe('operationnel', 'Fermeture', 'lune', { sous: 'fermeture' }), ecranDe('operationnel', 'La tablette', 'tablette', { sous: 'tablette' })] },
+    { titre: 'Rédaction', items: [ecranDe('sopred', 'Rédaction des SOP', 'creer', { ecrans: ['sop', 'sopnouvelle', 'rfclasseur', 'rfphase', 'rfposte', 'manuel'] }),
+      ecranDe('sopcomp', 'Compétences ↔ SOP', 'etoile'), ecranDe('rfcompetences', 'Compétences produit', 'coche', { sous: 'produit' })] },
+    // La médiathèque (26/11/2026) : gérer les vidéos filmées (mediatheque.js), puis toute la médiathèque du catalogue.
+    { titre: 'Médiathèque', items: [ecranDe('mediatheque', 'Gérer les vidéos', 'video'), pageDe('catalogue/#/videos', 'Toute la médiathèque', 'photo')] },
+    // Les documents (19/11/2026, Sam) : des pages à part du module.
+    { titre: 'Documents', items: [pageDe('catalogue/', 'Catalogue des manuels', 'livre'), pageDe('catalogue/depliant.html', 'Dépliant des manuels', 'livre')] },
+  ];
+
+  /** La clé de l'écran ouvert à #/ecran/a… : celle de l'entrée du rail à sous-adresse qui le porte, sinon l'écran. */
+  function cle(ecran, a) {
+    a = a || [];
+    for (const g of RAIL) {
+      for (const it of g.items) {
+        if (it.ext || it.ecran !== ecran || !it.sous) { continue; }
+        const n = it.sous.split('/').length;
+        if (a.slice(0, n).join('/') === it.sous || (it.parDefaut && !a[0])) { return it.id; }
+      }
+    }
+    return ecran;
+  }
+
+  /** Le compte du pied du rail, depuis /acces/moi (window.ACCES de garde.js) : nom ; « Administrateur · siège » ou « Siège ». */
+  function compte(acces) {
+    if (!acces) { return null; }
+    const c = acces.compte || null;
+    return { nom: String(acces.nom || (c && c.nom) || ''), role: c && c.admin ? 'Administrateur · siège' : 'Siège' };
   }
 
   window.FormationPortail = {
@@ -663,26 +690,12 @@
     mode: MODE,
     relire: () => charger(true),
     titres: { accueil: 'Accueil', rfformations: 'Formations', rfcontinue: 'Formation continue', rfexamens: 'Examens théoriques', rfmetiers: 'Postes', rfcompetences: 'Compétences', rfdonnees: 'Données du panel', operationnel: 'Opérationnel', sopnouvelle: 'Nouvelle SOP', mediatheque: 'Médiathèque' },
-    // Deux menus (06/11/2026, client : « tout ce qui est formation reste dans Formation, tout ce qui est opérationnel, et les
-    // deux menus du rail »). Une entrée = [écran, libellé, écrans où elle reste allumée, sous-adresse facultative].
     // Le portail Ouvertures (16/12/2026) : son rail vient de son menu (ouvertures.js) ; Formations (pré-ouverture et
-    // lancement), Examens théoriques et Compétences du franchisé y sont partis. « Formation continue » s'allume aussi sur
-    // les formations continues (#/rfformations/con).
-    rail: MODE === 'ouvertures' ? railOuvertures() : [
-      ['Formation', [['accueil', 'Accueil', []], ['rfcontinue', 'Formation continue', ['rfformations']], ['rfmetiers', 'Postes', []],
-        ['rfdonnees', 'Données du panel', ['tableau', 'postes', 'competences', 'formations', 'procedures', 'ressources', 'produit', 'api']]], false],
-      ['Opérationnel', [['operationnel', 'Ouverture', [], 'ouverture'], ['operationnel', 'Journée de travail', [], 'journee'], ['operationnel', 'Fermeture', [], 'fermeture'],
-        ['operationnel', 'La tablette', [], 'tablette'],
-        ['sopred', 'Rédaction des SOP', ['sop', 'sopnouvelle', 'rfclasseur', 'rfphase', 'rfposte', 'manuel']],
-        ['sopcomp', 'Compétences ↔ SOP', []], ['rfcompetences', 'Compétences produit', [], 'produit']], false],
-      // La médiathèque (26/11/2026, Sam : « vidéo d'utilisation du dashboard, vidéo de production… faire une section spéciale
-      // dans le rail de formation ») : gérer les vidéos filmées (mediatheque.js), puis chaque collection dans le catalogue.
-      ['Médiathèque', [['mediatheque', 'Gérer les vidéos', []], ['ext:catalogue/#/videos', 'Toute la médiathèque ↗', []],
-        ['ext:catalogue/#/videos/c/dashboard', 'Utilisation du dashboard ↗', []], ['ext:catalogue/#/videos/c/production', 'Production ↗', []],
-        ['ext:catalogue/#/videos/c/vente', 'Vente et comptoir ↗', []], ['ext:catalogue/#/videos/c/hygiene', 'Hygiène et sécurité ↗', []],
-        ['ext:catalogue/#/videos/c/ouverture', 'Ouverture et fermeture ↗', []]], false],
-      // Les documents (19/11/2026, Sam) : des pages à part du module (« ext:… », formation.js les sert telles quelles).
-      ['Documents', [['ext:catalogue/', 'Catalogue des manuels ↗', []], ['ext:catalogue/depliant.html', 'Dépliant des manuels ↗', []]], false],
-    ],
+    // lancement), Examens théoriques et Compétences du franchisé y sont partis.
+    rail: RAIL,
+    cle,
+    compte,
   };
+  // Pour les tests (node formation/bin/tests_rail_formation.cjs).
+  if (typeof module === 'object' && module && module.exports) { module.exports = window.FormationPortail; }
 })(window.FormationSop);

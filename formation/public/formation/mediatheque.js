@@ -248,10 +248,6 @@
   }
 
   FS.ecrans.mediatheque = ecran;
-  FS.icones.mediatheque = 'M3 5h18v14H3zM10 9l5 3-5 3z';
-  FS.icones['catalogue/#/videos'] = 'M4 6h16M4 12h16M4 18h10';
-  // Les collections dans le rail : l'icône de lecture.
-  ['dashboard', 'production', 'vente', 'hygiene', 'ouverture'].forEach(k => { FS.icones['catalogue/#/videos/c/' + k] = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 8.5l5 3.5-5 3.5z'; });
   const initAvant = FS.init;
   FS.init = function (ctx, root) { initAvant.call(FS, ctx, root); C = ctx; brancher(root); };
 })(window.FormationSop);

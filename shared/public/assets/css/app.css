@@ -971,8 +971,8 @@ svg.pxv-nuage .lab .mu{font-weight:400;fill:var(--color-text-muted)}
 /* Fiche franchisé en mode tablette (09/10/2026) : le menu en tiroir, la barre des onglets collée en haut,
    des cibles tactiles de 44 px au moins, des champs à 16 px pour que l'iPad ne zoome pas. */
 .ff-menu{display:none}
-html[data-tablette] .shell[data-ecran="ficheFranchise"] .shell-rail{position:fixed;left:0;top:0;bottom:0;z-index:960;width:288px!important;flex:none!important;transform:translateX(-104%);transition:transform .22s ease;}
-html[data-tablette] .shell[data-ecran="ficheFranchise"].rail-ouvert .shell-rail{transform:none}
+html[data-tablette] .shell[data-ecran="ficheFranchise"] .sidebar.rail{position:fixed;left:0;top:0;bottom:0;z-index:960;flex:none!important;transform:translateX(-104%);transition:transform .22s ease;}
+html[data-tablette] .shell[data-ecran="ficheFranchise"].rail-ouvert .sidebar.rail,html.rail-ouvert[data-tablette] .shell[data-ecran="ficheFranchise"] .sidebar.rail{transform:none;visibility:visible}
 html[data-tablette] .shell[data-ecran="ficheFranchise"] .shell-voile{position:fixed;inset:0;z-index:955;background:rgba(30,20,20,.35)}
 html[data-tablette] .shell[data-ecran="ficheFranchise"] .shell-page{padding:6px 16px 90px!important;max-width:none!important}
 html[data-tablette] .shell[data-ecran="ficheFranchise"] .shell-head{margin-bottom:4px!important;padding-top:8px}

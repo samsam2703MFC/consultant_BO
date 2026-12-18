@@ -2,8 +2,53 @@
  * #echantillons, #suivi, #gains, #modeles, #reglages). L'API est à côté de la page : api/cockpit/commercial/…
  * (commercial/src/commercial.php). Design system de la marque (commercial.css) ; maquettes validées :
  * docs/maquettes/portail-commercial/. Aucune donnée inventée : ce qui n'a pas encore d'API est dit « à brancher ». */
+/*
+ * Le rail du portail (17/12/2026), rendu par le rail commun du cockpit (assets/js/rail.js, chargé par l'alias
+ * /commercial/assets/) : spec docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md, annexe « Commercial » ;
+ * maquette docs/maquettes/rail-unifie/apres.html?p=commercial. Une entrée = une vue de la page (#id, comptée sous
+ * commercial-<id> dans « Usage des portails ») ; « Suivi mobile » est une page à part (↗, nouvel onglet), ni comptée ni
+ * déclarée. Le bloc « Réseau · N magasins » est en tête du Tableau de bord, l'état de l'envoi des e-mails en tête des
+ * Paramètres. Exporté pour le test : node commercial/bin/tests_rail_commercial.cjs.
+ */
+(function (racine) {
+  'use strict';
+  const vue = (id, label, ico) => ({ id, label, ico, href: '#' + id });
+  const RAIL = {
+    portail: 'commercial',
+    action: { label: 'Nouveau bureau', href: '#nouveau' },
+    groupes: [
+      { titre: 'Terrain', items: [vue('semaine', 'Ma semaine', 'carte'), vue('prospection', 'Prospection', 'adresse'),
+        vue('suivi', 'Suivi des offres', 'perf'), vue('gains', 'Mes gains', 'euro')] },
+      { titre: 'Bureaux · webshop', items: [vue('tableau', 'Tableau de bord', 'board'), vue('leads', 'Leads Meta', 'mail'),
+        vue('bureaux', 'Bureaux et clients', 'agences'), vue('offres', 'Offres, bons et catalogues', 'offres'),
+        vue('accords', 'Accords de remise', 'euro'), vue('echantillons', 'Échantillons', 'boite')] },
+      { titre: 'Administration', items: [vue('modeles', 'Modèles d’e-mail', 'mail'), vue('reglages', 'Paramètres', 'reglages')] },
+      { titre: 'Applications', items: [{ id: 'mobile', label: 'Suivi mobile', ico: 'tablette', href: 'mobile/', ext: true }] },
+    ],
+  };
+  /**
+   * La définition à rendre (Rail.html) : le rail, ses compteurs (n = { leads, bureaux, accords }, lus dans
+   * GET /commercial/alertes : leads à traiter, bureaux à valider, accords à décider), le compte de /acces/moi
+   * (window.ACCES de la garde) et « Se déconnecter » vers la connexion du cockpit (window.ACCES_CONNEXION, ?sortir=1).
+   */
+  RAIL.def = function (n, acces, connexion) {
+    n = n || {};
+    const c = acces ? (acces.compte || null) : null;
+    return {
+      portail: RAIL.portail,
+      action: RAIL.action,
+      groupes: RAIL.groupes.map(g => ({ titre: g.titre, items: g.items.map(it => (Number(n[it.id]) > 0 ? Object.assign({}, it, { n: Number(n[it.id]) }) : it)) })),
+      compte: acces ? { nom: String(acces.nom || (c && c.nom) || ''), role: c && c.admin ? 'Administrateur · siège' : 'Siège' } : null,
+      quitter: connexion ? { href: connexion + '?sortir=1' } : null,
+    };
+  };
+  racine.CommercialRail = RAIL;
+  if (typeof module === 'object' && module && module.exports) { module.exports = RAIL; }
+})(typeof window !== 'undefined' ? window : globalThis);
+
 (function () {
   'use strict';
+  if (typeof document === 'undefined') { return; }   // chargé par le test, sans page : le rail seul
   const API = 'api/cockpit/commercial';
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const nf = (n, d) => Number(n).toLocaleString('fr-BE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -50,38 +95,24 @@
     document.title = titre + ' — Commercial';
   }
 
-  /* --- le rail --------------------------------------------------------------------------------------------------- */
-  const ICO = {
-    retour: '<path d="M10 4 4 8l6 4M4 8h9"/>', plus: '<path d="M8 3v10M3 8h10"/>',
-    grille: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
-    leads: '<path d="M2.5 4.5h11v8h-11z"/><path d="m2.5 5 5.5 4 5.5-4"/>', bureau: '<path d="M3 13.5V3.5h6v10M9 6.5h4v7M5 6h2M5 8.5h2M5 11h2"/>',
-    offre: '<path d="M3 3h5l5 5-5 5-5-5z"/><circle cx="5.8" cy="5.8" r=".8"/>', boite: '<path d="M2.5 5.5 8 3l5.5 2.5v6L8 14l-5.5-2.5z"/><path d="M2.5 5.5 8 8l5.5-2.5M8 8v6"/>',
-    courbe: '<path d="M2.5 13.5h11M3.5 11l3-3.5 2.5 2 4-5"/>', euro: '<path d="M11.5 4.2A4.5 4.5 0 1 0 11.5 11.8M3 7h6M3 9h6"/>',
-    carte: '<path d="M2.5 4.5 6 3l4 1.5 3.5-1.5v8.5L10 13l-4-1.5-3.5 1.5z"/><path d="M6 3v8.5M10 4.5V13"/>',
-    mail: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="m3 4.5 5 4 5-4"/>', cle: '<circle cx="5.5" cy="10.5" r="2.5"/><path d="m7.3 8.7 5.2-5.2M11 5l1.5 1.5"/>',
-  };
+  /* --- le rail (rail commun : CommercialRail ci-dessus) ---------------------------------------------------------- */
+  const ICO = { plus: '<path d="M8 3v10M3 8h10"/>' };
   const ico = n => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
-  const RAIL = [
-    ['Ma semaine', [['semaine', 'carte', 'Ma semaine'], ['mobile', 'leads', 'Suivi mobile ↗']]],
-    ['Bureaux · webshop', [['tableau', 'grille', 'Tableau de bord'], ['leads', 'leads', 'Leads Meta'], ['bureaux', 'bureau', 'Bureaux et clients'], ['offres', 'offre', 'Offres, bons et catalogues'], ['accords', 'euro', 'Accords de remise'], ['echantillons', 'boite', 'Échantillons']]],
-    ['B2B', [['suivi', 'courbe', 'Suivi des offres'], ['gains', 'euro', 'Mes gains'], ['prospection', 'carte', 'Prospection']]],
-    ['Réglages', [['modeles', 'mail', 'Modèles d’e-mail'], ['reglages', 'cle', 'Paramètres']]],
-  ];
+  const R = window.CommercialRail;
   let compteLeads = null, compteBureaux = null, compteAccords = null;
-  const alertes = () => api('GET', '/alertes').then(a => { compteLeads = a.leads; compteBureaux = a.bureaux; compteAccords = a.accords; const v = (location.hash.slice(1) || 'semaine').split('?')[0]; rail(VUES[v] ? v : 'semaine'); }).catch(() => {});
+  const vueCourante = () => { const v = (location.hash.slice(1) || 'semaine').split('?')[0]; return VUES[v] ? v : 'semaine'; };
+  const alertes = () => api('GET', '/alertes').then(a => { compteLeads = a.leads; compteBureaux = a.bureaux; compteAccords = a.accords; rail(vueCourante()); }).catch(() => {});
   function rail(vue) {
-    // La Prospection (prospection/, page du portail depuis le 19/11/2026) s'affiche à côté du rail, dans la vue #prospection.
-    const it = ([k, i, l]) => k === 'mobile'
-      ? `<a class="sidebar__item" href="mobile/" target="_blank" rel="noopener">${ico(i)}<span>${l}</span></a>`
-      : `<a class="sidebar__item ${vue === k ? 'is-active' : ''}" href="#${k}">${ico(i)}<span>${l}</span>${k === 'leads' && compteLeads ? `<span class="count" title="leads Meta à traiter" style="background:var(--accent);color:#fff">${compteLeads}</span>` : ''}${k === 'bureaux' && compteBureaux ? `<span class="count" title="bureaux à valider (compte webshop pas encore connecté)">${compteBureaux}</span>` : ''}${k === 'accords' && compteAccords ? `<span class="count" title="demandes d’accord de remise à décider">${compteAccords}</span>` : ''}</a>`;
-    document.getElementById('rail').innerHTML = `
-      <div class="sidebar__head"><img class="sidebar__logo" src="img/logo.png" alt="L’Atelier"><div class="sidebar__kicker">Module commercial</div></div>
-      ${window.Portails ? window.Portails.html('commercial') /* le sélecteur des portails (12/12/2026), sinon le retour */
-        : `<div class="sidebar__back"><a href="${esc(CFG.cockpit)}" style="text-decoration:none"><span>${ico('retour')}Retour au cockpit</span></a></div>`}
-      <div class="sidebar__brand">Réseau · ${CFG.magasins.length} magasins<span class="sub">${esc(CFG.magasins.map(m => m.nom).join(', '))}</span></div>
-      <a class="sidebar__action ${vue === 'nouveau' ? 'is-active' : ''}" href="#nouveau" style="text-decoration:none">${ico('plus')}Nouveau bureau</a>
-      <div class="sidebar__groups">${RAIL.map(([g, items]) => `<div class="sidebar__group"><div class="sidebar__group-label">${g}</div>${items.map(it).join('')}</div>`).join('')}</div>
-      <div class="sidebar__account"><span>Envoi des e-mails</span><span class="muted">${esc(CFG.smtp.expediteur)}</span><span class="small" style="color:${CFG.smtp.configure ? 'var(--green)' : 'var(--danger)'}">${CFG.smtp.configure ? 'serveur d’envoi réglé' : 'serveur d’envoi non réglé'}</span></div>`;
+    // Le rail et le voile de son tiroir, rendus ensemble dans #rail (display: contents) ; sans rail.js, pas de rail.
+    if (!window.Rail) return;
+    const def = R.def({ leads: compteLeads, bureaux: compteBureaux, accords: compteAccords }, window.ACCES, window.ACCES_CONNEXION);
+    document.getElementById('rail').innerHTML = window.Rail.html(def, vue);
+  }
+  // Le bouton « Menu » du tiroir (sous 1024 px), en tête de l'en-tête de la page.
+  if (window.Rail) document.querySelector('.topbar').insertAdjacentHTML('afterbegin', window.Rail.boutonMenu());
+  // Le compte du pied arrive avec /acces/moi (la garde) : le rail se refait alors.
+  if (window.ACCES_PRET && typeof window.ACCES_PRET.then === 'function') {
+    window.ACCES_PRET.then(j => { if (j) rail(vueCourante()); }, () => {});
   }
 
   /* --- l'envoi d'un e-mail (modale commune) ---------------------------------------------------------------------- */
@@ -268,7 +299,9 @@
   function vueTableau(q) {
     const jours = Number(q.get('jours') || 30);
     entete('Bureaux · webshop', 'Tableau de bord', btn(ico('plus') + 'Nouveau bureau', 'aller', 'btn--primary', 'nouveau'));
-    page.innerHTML = '<div class="vide">Lecture des tickets pro du panel…</div>';
+    // Le réseau suivi (venu du rail le 17/12/2026) : en tête de la vue, chargée ou non.
+    const reseau = `<p class="tete-vue">Réseau · ${CFG.magasins.length} magasin${CFG.magasins.length > 1 ? 's' : ''}<span class="muted">${esc(CFG.magasins.map(m => m.nom).join(', '))}</span></p>`;
+    page.innerHTML = reseau + '<div class="vide">Lecture des tickets pro du panel…</div>';
     api('GET', '/tableau?jours=' + jours).then(d => {
       const t = d.total;
       const lignes = d.parMagasin.map(l => `<tr><td>${esc(l.magasin)}</td><td class="num">${l.nouveaux}</td><td class="num">${l.anciens}</td><td class="num">${l.commandes}</td><td class="num">${fE(l.caHt)}</td><td class="num">${fE2(l.panierHt)}</td><td class="num">${l.portail}<span class="sub">${l.portailActifs} actifs</span></td></tr>`).join('');
@@ -281,7 +314,7 @@
       const suivre = d.aSuivre.length ? d.aSuivre.map(s => `<tr><td>${esc(s.entreprise)}<span class="sub">${esc(s.magasin)}</span></td><td class="ink2">${esc(s.quoi)}</td><td class="num">${
         s.action === 'rattacher' ? btn('Rattacher', 'aller', 'btn--sm', 'bureaux?id=' + s.id) : s.action === 'relancer' ? btn('Relancer', 'relancer', 'btn--sm', s.id) : btn('À brancher', 'webshop', 'btn--sm')}</td></tr>`).join('')
         : '<tr><td class="vide">Rien à suivre pour l’instant.</td></tr>';
-      page.innerHTML = `
+      page.innerHTML = reseau + `
         <div class="toolbar"><span class="seg">${[30, 60, 90].map(j => `<span data-a="jours" data-v="${j}" class="${j === jours ? 'is-on' : ''}">${j} jours</span>`).join('')}</span></div>
         <div class="kpi-row">
           <div class="kpi"><div class="kpi__value">${t.nouveaux + t.anciens}</div><div class="kpi__label">Clients pro actifs</div><div class="kpi__note">au moins une commande en ${jours} jours</div></div>
@@ -299,7 +332,7 @@
           <div class="card" style="padding:0;overflow:hidden"><div style="padding:16px 18px 6px"><h2>Bureaux à suivre</h2></div><table><tbody>${suivre}</tbody></table></div>
         </div>
         <p class="pied">${esc(d.source)}.</p>`;
-    }).catch(erreur);
+    }).catch(e => { erreur(e); page.insertAdjacentHTML('afterbegin', reseau); });
     ACT = {
       jours: el => { location.hash = 'tableau?jours=' + el.dataset.v; },
       relancer: el => modaleEnvoi({ modele: 'relance', clientId: el.dataset.v }),
@@ -779,7 +812,7 @@
   /* --- 7. suivi des offres (B2B) --------------------------------------------------------------------------------- */
   function vueSuivi(q) {
     const du = q.get('du') || new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
-    entete('B2B', 'Suivi des offres', `<label class="small muted">Depuis le <input type="date" value="${du}" data-c="du" style="padding:6px 8px"></label>`);
+    entete('Terrain', 'Suivi des offres', `<label class="small muted">Depuis le <input type="date" value="${du}" data-c="du" style="padding:6px 8px"></label>`);
     api('GET', '/suivi?du=' + du).then(d => {
       const sec = d.secteurs.length ? d.secteurs.map(s => `<tr><td>${esc(s.nom)}</td><td class="num">${s.total.offres}</td><td class="num">${s.total.echantillons}</td><td class="num">${s.total.convertis}</td><td class="num">${s.total.clients}</td></tr>`).join('')
         : '<tr><td class="vide" colspan="5">Rien depuis cette date : les offres, échantillons et bureaux du portail s’afficheront ici.</td></tr>';
@@ -806,7 +839,7 @@
     const auj = new Date(); const moisAuj = auj.toISOString().slice(0, 7);
     const mois = q.get('mois') || moisAuj;
     const nomMois = m => new Date(m + '-15').toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
-    entete('B2B', 'Mes gains', `<input type="month" value="${mois}" max="${moisAuj}" data-c="mois" style="padding:6px 8px">`);
+    entete('Terrain', 'Mes gains', `<input type="month" value="${mois}" max="${moisAuj}" data-c="mois" style="padding:6px 8px">`);
     page.innerHTML = '<div class="vide">Calcul des gains…</div>';
     api('GET', '/gains?mois=' + mois).then(d => {
       const r = d.regles.defaut;
@@ -862,7 +895,7 @@
   /* --- 9. modèles d'e-mail --------------------------------------------------------------------------------------- */
   function vueModeles(q) {
     const id = q.get('id') || 'bienvenue', langue = q.get('langue') || 'fr';
-    entete('Réglages', 'Modèles d’e-mail', '');
+    entete('Administration', 'Modèles d’e-mail', '');
     Promise.all([api('GET', '/modeles'), charger()]).then(([d]) => {
       const m = d.modeles.find(x => x.id === id && x.langue === langue) || d.modeles[0];
       page.innerHTML = `<div class="toolbar">${Object.entries(CFG.modeles).map(([k, l]) => `<a class="filter ${k === id ? 'is-on' : ''}" href="#modeles?id=${k}&langue=${langue}" style="text-decoration:none">${esc(l)}</a>`).join('')}<span style="flex:1"></span>
@@ -885,10 +918,12 @@
 
   /* --- 10. paramètres -------------------------------------------------------------------------------------------- */
   function vueReglages() {
-    entete('Réglages', 'Paramètres', '');
+    entete('Administration', 'Paramètres', '');
     const r = CFG.reglages, g = r.gains, d = g.defaut;
+    // L'envoi des e-mails (venu du pied du rail le 17/12/2026) : l'expéditeur, et l'état du serveur, en rouge s'il n'est pas réglé.
+    const smtp = `<p class="tete-vue">Envoi des e-mails · ${esc(CFG.smtp.expediteur)}<span class="${CFG.smtp.configure ? 'muted' : 'erreur'}">${CFG.smtp.configure ? 'serveur d’envoi réglé' : 'serveur d’envoi non réglé'}</span></p>`;
     const champsRegle = (x, pre, vide) => ['taux1', 'mois1', 'taux2', 'mois2', 'taux3', 'duree', 'min'].map(k => `<td><input type="number" step="${k.startsWith('taux') || k === 'min' ? '0.5' : '1'}" min="0" name="${pre}${k}" value="${x && x[k] != null ? x[k] : ''}" ${vide ? `placeholder="${d[k]}"` : ''} style="width:70px;padding:5px 8px"></td>`).join('');
-    page.innerHTML = `<form id="fr" onsubmit="return false">
+    page.innerHTML = smtp + `<form id="fr" onsubmit="return false">
       <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px"><div style="padding:16px 18px 6px"><h2>Les gains du commercial <span class="aside">case vide : la règle par défaut</span></h2></div>
         <table><thead><tr><th>Secteur</th><th>Départ (%)</th><th>Jusqu’au mois</th><th>Palier (%)</th><th>Jusqu’au mois</th><th>Ensuite (%)</th><th>Fin au mois (0 = jamais)</th><th>Commande min. (€ HT)</th></tr></thead>
         <tbody><tr class="total"><td>Par défaut</td>${champsRegle(d, 'd_', false)}</tr>${CFG.secteurs.map(s => `<tr><td>${esc(s.nom)}</td>${champsRegle(g.secteurs[s.id], 's_' + s.id + '_', true)}</tr>`).join('')}</tbody></table>
@@ -1002,7 +1037,7 @@
    * celui du portail, et le magasin choisi dans sa barre. ------------------------------------------------------------ */
   function vueProspection(q) {
     const shop = q.get('shop') || String((CFG.magasins[0] || {}).id || '');
-    entete('B2B', 'Prospection', `<select class="select-native" data-c="prosShop" title="Magasin">${CFG.magasins.map(m => `<option value="${esc(m.id)}" ${String(m.id) === shop ? 'selected' : ''}>${esc(m.nom)}</option>`).join('')}</select>`);
+    entete('Terrain', 'Prospection', `<select class="select-native" data-c="prosShop" title="Magasin">${CFG.magasins.map(m => `<option value="${esc(m.id)}" ${String(m.id) === shop ? 'selected' : ''}>${esc(m.nom)}</option>`).join('')}</select>`);
     page.innerHTML = `<iframe class="cadre-prospection" src="prospection/?embed=1${shop ? '&shop=' + encodeURIComponent(shop) : ''}" title="Prospection : la liste de démarchage du magasin"></iframe>`;
     ACT.prosShop = el => { location.hash = 'prospection?shop=' + encodeURIComponent(el.value); };
   }
@@ -1013,6 +1048,8 @@
     const [v, qs] = (location.hash.slice(1) || 'semaine').split('?');
     const vue = VUES[v] ? v : 'semaine';
     rail(vue);
+    // « Usage des portails » : la vue ouverte, une fois tant qu'on y reste ; en arrière-plan, jamais visible.
+    if (window.Rail) window.Rail.vue('commercial', vue, 'api/cockpit', window.ACCES && window.ACCES.nom);
     ACT = {};
     window.scrollTo(0, 0);
     VUES[vue](new URLSearchParams(qs || ''));
@@ -1024,5 +1061,6 @@
   });
   document.addEventListener('change', e => { const el = e.target.closest('[data-c]'); if (el && !el.closest('.modal') && ACT[el.dataset.c]) ACT[el.dataset.c](el); });
   window.addEventListener('hashchange', aller);
-  api('GET', '/config').then(c => { CFG = c; aller(); alertes(); }).catch(e => { document.getElementById('rail').innerHTML = ''; erreur(e); });
+  if (window.Rail) window.Rail.declarer('commercial', R, 'api/cockpit');   // l'API du cockpit, celle de la garde
+  api('GET', '/config').then(c => { CFG = c; aller(); alertes(); }).catch(e => { rail(vueCourante()); erreur(e); });
 })();

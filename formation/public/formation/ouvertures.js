@@ -4,7 +4,8 @@
  * l'application de Formation en mode « ouvertures » (/ouvertures/formation/). Leur menu est défini ICI, une seule fois,
  * et lu par les deux pages ; la règle qui dit à quel portail appartient un écran de Formation aussi.
  *
- * Une entrée du MENU : { libelle, sf: '<vue de sf.js>' } ou { libelle, fo: '<écran de Formation>', sous?, allume?, ico? }.
+ * Une entrée du MENU : { libelle, ico, sf: '<vue de sf.js>', allume? } ou { libelle, ico, fo: '<écran de Formation>', sous?,
+ * allume? } (allume : les autres écrans où l'entrée reste allumée, comptés sous elle). rail(vers) en tire le rail commun.
  * Test : node formation/bin/tests_portail_ouvertures.cjs
  */
 (function (racine, fabrique) {
@@ -13,31 +14,61 @@
 })(typeof window !== 'undefined' ? window : this, function () {
   'use strict';
 
+  // Le rail commun (17/12/2026, annexe « Ouvertures » de docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md ;
+  // maquette docs/maquettes/rail-unifie/apres.html?p=ouvertures) : les Examens sortent de la Formation du franchisé, les
+  // réglages vont dans « Administration ». `ico` = un tracé de rail.js (Rail.ICO), celui de la maquette.
   const MENU = [
     { titre: 'Ouvertures', entrees: [
-      { libelle: 'Dossiers en ouverture', sf: 'dossiers' },
-      { libelle: 'Countdown et tâches', sf: 'taches' },
-      { libelle: 'Agenda des ouvertures', sf: 'agenda' },
+      // L'écran d'un dossier et le réglage de son application relèvent de « Dossiers en ouverture » (ECRANS de sf.js).
+      { libelle: 'Dossiers en ouverture', sf: 'dossiers', ico: 'dossier', allume: ['dossier', 'application'] },
+      { libelle: 'Countdown et tâches', sf: 'taches', ico: 'horloge' },
+      { libelle: 'Agenda des ouvertures', sf: 'agenda', ico: 'cal' },
     ] },
     { titre: 'Formation du franchisé', entrees: [
-      { libelle: 'Candidats en formation', sf: 'formation' },
+      { libelle: 'Candidats en formation', sf: 'formation', ico: 'cap' },
       { libelle: 'Formations', fo: 'rfformations', ico: 'livre' },
-      { libelle: 'Guide et démarches', fo: 'rfformations', sous: 'pre/demarches', allume: ['rfpre'], ico: 'mallette' },
-      { libelle: 'Compétences', fo: 'rfcompetences', ico: 'competence' },
-      { libelle: 'Guide formations et compétences', fo: 'rfform', ico: 'guide' },
-      { libelle: 'Examens théoriques', sf: 'examens' },
+      { libelle: 'Guide et démarches', fo: 'rfformations', sous: 'pre/demarches', allume: ['rfpre'], ico: 'form' },
+      { libelle: 'Compétences', fo: 'rfcompetences', ico: 'coche' },
+      { libelle: 'Guide formations et compétences', fo: 'rfform', ico: 'livre' },
+    ] },
+    { titre: 'Examens', entrees: [
+      { libelle: 'Examens théoriques', sf: 'examens', ico: 'controle' },
       { libelle: 'Banque de questions', fo: 'rfexamens', ico: 'question' },
-      { libelle: 'Formateurs', sf: 'formateurs' },
-      { libelle: 'Renouvellements', sf: 'renouvellements' },
+      { libelle: 'Formateurs', sf: 'formateurs', ico: 'crm' },
+      { libelle: 'Renouvellements', sf: 'renouvellements', ico: 'boucle' },
     ] },
     { titre: 'Après l’ouverture', entrees: [
-      { libelle: 'Équipes des magasins', sf: 'equipes' },
+      { libelle: 'Équipes des magasins', sf: 'equipes', ico: 'groupe' },
     ] },
-    // Le pied du rail, sans titre.
-    { titre: '', entrees: [
-      { libelle: 'Réglages de l’application', sf: 'reglages' },
+    { titre: 'Administration', entrees: [
+      { libelle: 'Réglages de l’application', sf: 'reglages', ico: 'reglages' },
     ] },
   ];
+
+  /**
+   * La clé d'une entrée (l'écran compté, « Usage des portails », et l'id de l'entrée du rail) : la vue du suivi ; sinon
+   * l'écran de Formation, suivi de « _ » et de la première partie de sa sous-adresse (rfformations_pre).
+   */
+  function cle(e) { return e.sf || e.fo + (e.sous ? '_' + e.sous.split('/')[0] : ''); }
+
+  /**
+   * Les groupes du rail commun (rail.js, Rail.html et Rail.declarer), pour l'une ou l'autre face : `vers.sf` précède une
+   * vue du suivi (« # » sur /ouvertures/, « ../# » depuis l'application), `vers.fo` un écran de Formation
+   * (« formation/#/ », « #/ »). Les deux faces déclarent ainsi le même rail. Une entrée : {id, label, ico, href,
+   * ecrans?} ; en plus, `vue` (une vue du suivi) ou `ecran` et `sous` (un écran de Formation : FormationPortail.cle).
+   */
+  function rail(vers) {
+    return MENU.map(g => ({ titre: g.titre, items: g.entrees.map(e => {
+      const it = { id: cle(e), label: e.libelle, ico: e.ico };
+      if (e.sf) { it.vue = e.sf; it.href = vers.sf + e.sf; } else {
+        it.ecran = e.fo;
+        if (e.sous) { it.sous = e.sous; }
+        it.href = vers.fo + e.fo + (e.sous ? '/' + e.sous : '');
+      }
+      if (e.allume && e.allume.length) { it.ecrans = e.allume.slice(); }
+      return it;
+    }) }));
+  }
 
   // Les écrans de Formation qui appartiennent aux ouvertures, quelle que soit leur sous-adresse.
   const A_OUVERTURES = ['rfexamens', 'rfpre', 'rfform'];
@@ -60,5 +91,5 @@
   /** La page est-elle servie sous /ouvertures/ ? */
   function estOuvertures(chemin) { return /(^|\/)ouvertures\//.test(String(chemin || '')); }
 
-  return { MENU, portailDeRoute, phasesDe, estOuvertures };
+  return { MENU, cle, rail, portailDeRoute, phasesDe, estOuvertures };
 });

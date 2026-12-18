@@ -208,6 +208,9 @@ function connexionIdentite(): ?array
 /** Le portail d'une route de l'API du cockpit. */
 function connexionPortailDe(string $path): string
 {
+    // Les compteurs des écrans (17/12/2026, src/usage_portails.php) : chaque portail compte ses écrans et déclare son
+    // rail, quelle que soit la méthode — commun à tout le siège. La lecture (/ecrans/vues) reste au Pilotage.
+    if ($path === '/ecrans/vue' || $path === '/ecrans/rail') { return 'commun'; }
     // Le suivi des ouvertures (16/12/2026) : son API vit sous /formation/suivi-franchise, son portail est Ouvertures.
     if ($path === '/formation/suivi-franchise' || str_starts_with($path, '/formation/suivi-franchise/')) { return 'ouvertures'; }
     if ($path === '/formation' || str_starts_with($path, '/formation/')) { return 'formation'; }

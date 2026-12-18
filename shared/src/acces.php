@@ -481,6 +481,8 @@ function accesRefusPortail(array $id, string $path, string $method = 'GET'): ?ar
 {
     if (($id['source'] ?? '') !== 'telephone' || !function_exists('connexionPortailDe')) { return null; }
     $p = connexionPortailDe($path);
+    // « commun » (17/12/2026) : les compteurs des écrans, ouverts à toute identité du siège, quel que soit son portail.
+    if ($p === 'commun') { return null; }
     $ps = (array) ($id['portails'] ?? []);
     if (in_array($p, $ps, true)) { return null; }
     // Ouvertures (16/12/2026) se sert des écrans pré-ouverture de l'application de Formation : il lit tout /formation/,

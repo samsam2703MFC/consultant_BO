@@ -66,29 +66,15 @@ tr.total td { background: var(--total-line); }
 .grid { display: grid; gap: 16px; }
 .pied { margin-top: 18px; font-size: 11.5px; color: var(--muted); max-width: 1180px; line-height: 1.6; }
 .pied code { font-size: 11px; }
-/* rail */
-.sidebar { flex: 0 0 246px; background: #fff; border-right: 1px solid var(--line); padding-bottom: 24px; }
-.sidebar__head { padding: 20px 16px 8px; }
-.sidebar__logo { height: 26px; display: block; }
-.sidebar__kicker { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-top: 9px; }
-.sidebar__back { padding: 6px 12px 4px; }
-.sidebar__back span { display: flex; align-items: center; gap: 9px; background: var(--paper); border-radius: 10px; padding: 11px 13px; color: var(--muted-2); }
-.sidebar__brand { margin: 10px 12px 0; padding: 8px 10px; background: var(--table-head); border-radius: 9px; }
-.sidebar__groups { padding: 2px 12px 0; }
-.sidebar__group { margin-top: 18px; }
-.sidebar__group-label { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); padding: 0 10px 8px; }
-.sidebar__action { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 12px 0; padding: 9px 12px; border-radius: 8px; background: var(--accent); color: #fff; }
-.sidebar__action.is-active { background: #6f1622; }
-.sidebar__item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 9px; color: var(--muted-2); }
-.sidebar__item.is-active { background: rgba(141,29,44,.08); color: var(--accent); font-weight: 700; }
-.sidebar__item svg, .sidebar__back svg, .sidebar__action svg { flex: none; width: 16px; height: 16px; }
-.sidebar__item .count { margin-left: auto; font-size: 10.5px; padding: 1px 7px; border-radius: 6px; background: var(--chip); color: var(--muted-2); font-weight: 400; }
-.sidebar__account { display: grid; gap: 4px; margin: 22px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
+/* Le rail est le rail commun des portails (assets/css/rail.css, 17/12/2026) : #rail ne fait que l'accueillir, le rail et
+   le voile de son tiroir sont des enfants directs de .workspace. */
+#rail { display: contents; }
+.topbar > .rail-menu + div { margin-right: auto; }
+/* La tête d'une vue (le réseau du Tableau de bord, l'envoi des e-mails des Paramètres) : une ligne, l'état en couleur de texte. */
+.tete-vue { margin: 0 0 14px; color: var(--ink); }
+.tete-vue > span { margin-left: 10px; }
 /* --- propre au portail (sur les jetons ci-dessus) --- */
 a { color: inherit; }
-.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-.sidebar__item, .sidebar__back span, .sidebar__action { cursor: pointer; text-decoration: none; }
-.sidebar__item:hover { background: var(--paper); }
 .btn { cursor: pointer; text-decoration: none; }
 .btn:hover { border-color: var(--muted-2); }
 .btn--primary:hover { background: #6f1622; border-color: #6f1622; }

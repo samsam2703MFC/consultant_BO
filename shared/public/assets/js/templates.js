@@ -27,65 +27,27 @@ import { tplVisibilite } from './visibilite-tpl.js';
 import { tplStructure } from './structure-gamme-tpl.js';
 import { tplCaGlissant } from './ca-glissant-tpl.js';
 
-/* Icônes linéaires du rail (design system §7.12, tracés du catalogue §8.4) :
-   une notion = un tracé, réutilisé d'un module à l'autre. Une entrée sans
-   notion au catalogue garde la place de l'icône, pour que les libellés
-   s'alignent. */
-const ICO = {
-  board: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
-  cal: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-  calEd: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01',
-  camp: 'M3 11l14-7v16L3 13zM7 14v5',
-  offres: 'M19 5L5 19M7 7a1.5 1.5 0 1 0 .01 0M17 17a1.5 1.5 0 1 0 .01 0',
-  bundles: 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
-  ecran: 'M3 4h18v12H3zM8 20h8M12 16v4',
-  agences: 'M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18',
-  analyse: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  crm: 'M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9',
-  fonds: 'M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h.5',
-  creer: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
-  controle: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
-  liens: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
-  perf: 'M3 17l6-6 4 4 8-8M15 7h6v6',
-  form: 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
-  bilan: 'M3 3v18h18M7 15l4-4 3 3 5-6',
-  avis: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-  messages: 'M4 4h16v12H5.17L4 17.17V4zM22 2H2v22l4-4h16V2z',
-  recherche: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2',
-  cadenas: 'M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5zM12 15v2',
-  adresse: 'M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
-  droits: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21v-1a6 6 0 0 1 12 0v1M19 8v6M22 11h-6',
-  journal: 'M12 8v4l3 3M3 12a9 9 0 1 0 9-9 9 9 0 0 0-9 9',
-  modeles: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
-  retour: 'M19 12H5M12 19l-7-7 7-7',
-  reglages: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
-  balance: 'M12 3v18M7 21h10M4 7h16M4 7l-2.5 6a2.5 2.5 0 0 0 5 0zM20 7l-2.5 6a2.5 2.5 0 0 0 5 0z'
-};
-/* Écran → notion du catalogue (rail réorganisé le 19/11/2026 : une entrée par question, sans sous-menu). */
-const ICO_ECRAN = {
-  // Pilotage
-  resultatJour: 'bilan', demandesFranchises: 'messages', controle: 'controle',
+/* Entrée du rail → son icône (rail commun des portails, 17/12/2026) : les tracés sont ceux de Rail.ICO (rail.js),
+   l'attribution celle de la maquette (docs/maquettes/rail-unifie/apres.html). Une notion = un tracé ; une entrée sans
+   icône garde sa place, pour que les libellés s'alignent. */
+const ICO_RAIL = {
+  // Aujourd'hui
+  resultatJour: 'bilan', demandesFranchises: 'messages', controle: 'controle', suiviTableau: 'adresse',
   // Franchisés
-  ficheFranchise: 'crm', suiviTableau: 'adresse', budget: 'fonds', ventes: 'analyse', audits: 'form',
-  // Franchisés Master
-  masterZones: 'adresse', masterRemu: 'fonds', masterVue: 'crm', masterRole: 'form',
-  // Vérification
-  verifFlux: 'liens', verifMatieres: 'modeles', verifRecettes: 'creer', fraisFixes: 'fonds',
+  ficheFranchise: 'crm', ventes: 'analyse', budget: 'fonds', formationsContinues: 'cap', masterZones: 'groupe',
   // Produits
-  catalogue: 'bundles', planogramme: 'ecran', paramProduits: 'reglages', catSections: 'modeles', completude: 'perf', benchmark: 'recherche', promoTableau: 'offres',
-  // Marque & marketing
-  fonds: 'fonds', reputation: 'avis', mktObjectifs: 'perf', mdFormulaires: 'liens',
+  catalogue: 'bundles', planogramme: 'ecran', promoTableau: 'offres', benchmark: 'recherche', mktObjectifs: 'perf',
+  // Contrôle des données
+  verifFlux: 'poubelle', verifMatieres: 'modeles', fraisFixes: 'euro', completude: 'form', audits: 'coche',
+  // Marque
+  fonds: 'fonds', reputation: 'avis', mdFormulaires: 'liens',
   // Outils magasin
-  tablette: 'ecran', assistantCoachs: 'messages', primesApp: 'droits',
+  tablette: 'tablette', primesApp: 'droits', assistantMarque: 'etincelle', assistantCoachs: 'messages',
   // Administration
-  parametres: 'cadenas', reporting: 'cal', journal: 'journal',
+  parametres: 'reglages', reporting: 'cal', journal: 'journal',
   // Applications
-  'ext:caisse/': 'fonds', 'ext:../commercial/prospection/': 'adresse', 'ext:employee/auth': 'droits', 'ext:formation/': 'modeles', 'ext:formation/catalogue/': 'bundles'
+  'ext:caisse/': 'euro', 'ext:autocontrole/grilles.html': 'coche', 'ext:employee/auth': 'droits', 'ext:formation/catalogue/': 'livre'
 };
-function railIco(key){
-  const d = ICO[ICO_ECRAN[key]];
-  return d ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>` : '<span class="ico" aria-hidden="true"></span>';
-}
 /* Les onglets d'un écran regroupé : une même question, plusieurs lectures
    (onglets de page, §7.7). Un compteur se lit comme un nombre, sans pastille. */
 function tplOngletsEcran(c, x){
@@ -94,52 +56,27 @@ function tplOngletsEcran(c, x){
     ${c.ongletsEcran.map(o => `<button ${x.A(o.go)} role="tab" aria-selected="${o.on ? 'true' : 'false'}" class="page-tabs__tab${o.on ? ' is-on' : ''}">${esc(o.nom)}${o.badge ? `<span class="page-tabs__count">${o.badge}</span>` : ''}</button>`).join('')}
   </div>`;
 }
-/* Entrée du rail (§8) : feuille, ou sous-menu repliable (parent + enfants
-   décalés). Le compteur se range à droite, en chiffre bordeaux. */
-function navBtn(n, x){
+/* Le rail du Pilotage (17/12/2026) : le rail commun des portails (assets/js/rail.js), dont la définition se tire de
+   c.nav. Chaque entrée garde son gestionnaire (data-h) ; la recherche garde son balisage et son comportement, avec
+   l'indice Ctrl K ; le compte reste cliquable (le panneau du compte). L'entrée allumée est celle que le cockpit dit
+   active (c.nav, écrans alias compris). Rendu avec son voile, dans un même conteneur. */
+function tplRail(c, x){
   const { esc } = x;
-  const compte = b => b ? `<span class="sidebar__count">${b}</span>` : '';
-  const cur = on => on ? ' is-active" aria-current="page' : '';
-  if (n.type === 'sub') {
-    return `
-      <button ${x.A(n.toggle)} class="sidebar__item${cur(n.on)}" aria-expanded="${n.open ? 'true' : 'false'}">
-        ${railIco(n.label)}<span class="sidebar__item-label">${esc(n.label)}</span>
-        ${compte(n.badge)}<span class="sidebar__chevron" aria-hidden="true">${n.open ? '▾' : '▸'}</span>
-      </button>
-      ${n.open ? (n.children || []).map(k => `
-        <button ${x.A(k.go)} class="sidebar__item sidebar__item--child${cur(k.on)}">
-          <span class="sidebar__item-label">${esc(k.label)}</span>
-          ${compte(k.badge)}
-        </button>`).join('') : ''}`;
-  }
-  return `
-    <button ${x.A(n.go)} class="sidebar__item${cur(n.on)}">
-      ${railIco(n.id)}<span class="sidebar__item-label">${esc(n.label)}</span>
-      ${compte(n.badge)}
-    </button>`;
-}
-
-export function render(c, x){
-  const { esc } = x;
-  if (c.gate) return tplGate(c.gate, x);
-  return `
-<div class="shell workspace${c.railOuvert ? ' rail-ouvert' : ''}" data-ecran="${esc(c.ecran || '')}">
-
-  <nav class="shell-rail sidebar" aria-label="Navigation principale">
-    <div class="sidebar__head">
-      <img class="sidebar__logo" src="${c.brandLogo}" alt="${esc(c.brandNom) || 'L’Atelier By'}">
-      ${c.brandSub ? `<div class="sidebar__kicker">${esc(c.brandSub)}</div>` : ''}
-    </div>
-    ${/* Le sélecteur des portails (12/12/2026, assets/js/portails.js) : Marketing · Recrutement · Formation · Pilotage · Agents IA. */ ''}
-    ${window.Portails ? window.Portails.html('pilotage') : ''}
-    ${c.erpUrl ? `<div class="sidebar__back"><a href="${esc(c.erpUrl)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO.retour}"/></svg>Retour à l’ERP</a></div>` : ''}
-    <!-- Recherche globale. Elle cherche dans les DONNÉES, pas seulement dans le
-         nom des écrans : savoir quel écran porte « Citron Meringué » ou
-         « Vitrine 1 » supposait sinon de connaître le rangement. Chaque
-         résultat ouvre son écran ET y pose le filtre qui isole la ligne. -->
-    <div class="sidebar__search">
+  if (!window.Rail) { return ''; }
+  const actifs = [];
+  const groupes = (c.nav || []).map(g => ({ titre: g.titre, items: (g.items || []).map(n => {
+    const it = { id: n.id, label: n.label, ico: ICO_RAIL[n.id], n: n.badge || 0, ext: !!n.ext, attrs: x.A(n.go), ecrans: n.ecrans || undefined };
+    if (n.on) { actifs.push(n.id); }
+    return it;
+  }) }));
+  // Retour à l'ERP (meta.erpUrl) : quand il est réglé, il garde sa place, sous la liste des portails.
+  const retour = c.erpUrl ? `<div class="sidebar__back"><a href="${esc(c.erpUrl)}">${window.Rail.ico('retour')}Retour à l’ERP</a></div>` : '';
+  /* Recherche globale. Elle cherche dans les DONNÉES, pas seulement dans le nom des écrans : savoir quel écran porte
+     « Citron Meringué » ou « Vitrine 1 » supposait sinon de connaître le rangement. Chaque résultat ouvre son écran ET
+     y pose le filtre qui isole la ligne. L'indice Ctrl K cède sa place au bouton qui efface. */
+  const recherche = `${retour}<div class="sidebar__search">
       <input id="rail-q" type="search" value="${esc(c.gq)}" ${x.I(c.gSet)} placeholder="Rechercher partout…" aria-label="Rechercher partout">
-      ${c.gVider ? `<button ${x.A(c.gVider)} title="Effacer" class="btn btn--ghost btn--icon sidebar__search-clear" aria-label="Effacer">✕</button>` : ''}
+      ${c.gVider ? `<button ${x.A(c.gVider)} title="Effacer" class="btn btn--ghost btn--icon sidebar__search-clear" aria-label="Effacer">✕</button>` : '<kbd class="rail__kbd">Ctrl K</kbd>'}
       ${c.gOuvert ? `<div data-scroll="railq" class="sidebar__results">
         ${c.gRien
           ? `<div class="sidebar__note">Rien de ce nom.${c.gAttente ? ' Le ' + esc(c.gAttente) + ' est encore en lecture — réessayez dans un instant.' : ''}</div>`
@@ -151,33 +88,31 @@ export function render(c, x){
             </button>`).join('')}`).join('')}
         ${c.gTrop ? `<div class="sidebar__results-group">${c.gTrop} résultat(s) de plus — précisez la recherche.</div>` : ''}
       </div>` : ''}
-    </div>
+    </div>`;
+  const def = { portail: 'pilotage', logo: 'assets/img/logo.png', recherche, groupes,
+    compte: { nom: c.userNom, role: c.userRole + (c.paEtatCourt ? ' · ' + c.paEtatCourt : ''), attrs: x.A(c.userOpen) },
+    version: c.build || '', quitter: c.canLogout ? { attrs: x.A(c.logout) } : null };
+  return window.Rail.html(def, actifs[0] || '');
+}
 
-    <div class="sidebar__groups">
-      ${(c.nav || []).map(g => `
-        <div class="sidebar__group">
-          ${g.titre ? `<div class="sidebar__group-label">${esc(g.titre)}</div>` : ''}
-          ${g.items.map(n => navBtn(n, x)).join('')}
-        </div>`).join('')}
-    </div>
-    <div class="sidebar__account">
-      <div class="sidebar__account-row">
-        <button ${x.A(c.userOpen)} title="Mon compte et le compte consultant" class="sidebar__account-open">
-          <span class="sidebar__account-who">${esc(c.userNom)}</span>
-          <span class="sidebar__account-role">${esc(c.userRole)}${c.paEtatCourt ? ' · ' + esc(c.paEtatCourt) : ''}</span>
-        </button>
-        ${c.canLogout ? `<button ${x.A(c.logout)} title="Se déconnecter" class="linklike">Quitter</button>` : ''}
-      </div>
-      ${c.build ? `<span class="sidebar__version" title="Version en ligne — si elle est plus ancienne que la livraison, le navigateur sert une version en cache (Ctrl+Maj+R)">v${esc(c.build)}</span>` : ''}
-    </div>
-  </nav>
+export function render(c, x){
+  const { esc } = x;
+  if (c.gate) return tplGate(c.gate, x);
+  return `
+<div class="shell workspace${c.railOuvert ? ' rail-ouvert' : ''}" data-ecran="${esc(c.ecran || '')}">
+
+  ${/* Le rail commun des portails (17/12/2026, assets/js/rail.js) : logo, liste des portails, recherche, groupes, compte. */ ''}
+  ${tplRail(c, x)}
   ${c.railOuvert ? `<div class="shell-voile" ${x.A(c.railBascule)}></div>` : ''}
 
   <div class="workspace__main">
     <header class="topbar shell-head">
-      <div>
-        <p class="topbar__kicker">${esc(c.screenKicker || 'Vue Réseau')}</p>
-        <h1>${esc(c.screenTitle)}</h1>
+      <div style="display:flex;align-items:center;gap:12px;min-width:0">
+        ${window.Rail ? window.Rail.boutonMenu() : ''}
+        <div>
+          <p class="topbar__kicker">${esc(c.screenKicker || 'Vue Réseau')}</p>
+          <h1>${esc(c.screenTitle)}</h1>
+        </div>
       </div>
       <div class="topbar__actions">
         ${c.metaDate ? `<span class="muted" style="font-size:12px">${esc(c.metaDate)}</span>` : ''}
@@ -5176,12 +5111,11 @@ function tplSuivi(c, x){
   </div>`;
 }
 
-/* Usage de la console — l'écran d'arbitrage : ce qui sert, ce qui ne sert pas.
+/* Usage des portails (17/12/2026) — l'écran d'arbitrage : ce qui sert, ce qui dort, portail par portail.
  *
- * L'ordre des cartes est l'ordre de la décision. Le VERDICT d'abord (ce qui n'a
- * jamais servi sur la fenêtre), parce que c'est lui qu'on vient chercher ; les
- * heatmaps ensuite, pour vérifier avant de retirer ; les familles du rail en
- * dernier, pour voir où deux écrans peuvent n'en faire qu'un.
+ * Pour le portail choisi, un tableau par groupe de son rail : chaque entrée, ses ouvertures, les personnes, le dernier
+ * jour ; les onglets d'une entrée en lignes décalées dessous ; « Hors du rail » en bas. Une entrée jamais ouverte se
+ * lit à sa couleur (--faint), sans pastille. Pour le Pilotage, les boutons (vu / cliqué) restent dessous, tels qu'avant.
  */
 function tplUsageConsole(c, x){
   const { esc } = x;
@@ -5191,84 +5125,71 @@ function tplUsageConsole(c, x){
   const th = 'text-align:left;font-size:10px;font-weight:400;letter-spacing:0.06em;text-transform:uppercase;color:var(--color-text-muted);padding:0 8px 6px 0';
   const jourCols = c.ucJoursCols.map(j => `<th style="padding:0 1px 6px;font-size:10px;font-weight:400;color:var(--color-text-muted);text-align:center">${j.montre ? esc(j.court) : ''}</th>`).join('');
   const cellules = l => l.cases.map(k => `<td style="padding:2px 1px" title="${esc(k.jour)} — ${k.n}"><i style="${k.st}"></i></td>`).join('');
+  const vide = t => `<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">${t}</div>`;
+  // Un tableau par groupe ; les colonnes ont la même largeur d'un groupe à l'autre, pour se lire d'un trait.
+  const num = 'text-align:right;font-variant-numeric:tabular-nums';
+  const cols = '<colgroup><col><col style="width:120px"><col style="width:120px"><col style="width:170px"></colgroup>';
+  const tableau = g => `
+      <div style="margin-top:18px">
+        <div style="font-size:13px;color:var(--color-text)">${esc(g.titre)}</div>
+        ${g.hors ? '<div style="font-size:11.5px;color:var(--color-text-muted);margin-top:2px">Écrans ouverts qu’aucune entrée ne porte : un lien, un signet.</div>' : ''}
+        <div class="table-scroll" style="margin-top:8px">
+          <table class="ds-table" style="min-width:560px;table-layout:fixed">${cols}
+            <thead><tr><th>Entrée</th><th style="text-align:right">Ouvertures</th><th style="text-align:right">Personnes</th><th style="text-align:right">Dernière ouverture</th></tr></thead>
+            <tbody>
+              ${g.lignes.map(l => `<tr style="color:${l.zero ? 'var(--faint)' : 'var(--color-text)'}">
+                <td style="padding:10px 14px">${esc(l.label)}</td>
+                <td style="padding:10px 14px;${num}">${l.total}</td>
+                <td style="padding:10px 14px;${num}">${l.personnes}</td>
+                <td style="padding:10px 14px;${num}">${esc(l.dernier)}</td>
+              </tr>${l.onglets.map(o => `<tr style="color:${o.zero ? 'var(--faint)' : 'var(--color-text-muted)'};font-size:12px">
+                <td style="padding:5px 14px 5px 32px;border-top:none">${esc(o.label)}</td>
+                <td style="padding:5px 14px;border-top:none;${num}">${o.total}</td>
+                <td style="padding:5px 14px;border-top:none"></td>
+                <td style="padding:5px 14px;border-top:none"></td>
+              </tr>`).join('')}`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
   return `
   <div data-screen="usageConsole" style="display:flex;flex-direction:column;gap:14px">
 
     <div style="${carte}">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <div style="${titre}">Ce qui sert, ce qui ne sert pas</div>
-          <div style="${sub}">Deux mesures, la même fenêtre : les écrans OUVERTS, et les boutons AFFICHÉS puis CLIQUÉS. Un bouton affiché deux cents fois et jamais cliqué peut partir ; un bouton jamais affiché n’est pas mort, il est inconnu — et c’est dit.</div>
-        </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <div style="display:flex;gap:2px;background:var(--color-background-secondary);border-radius:8px;padding:2px">
-            ${c.ucJoursOpts.map(o => `<button ${x.A(o.choisir)} style="border:none;cursor:pointer;font-family:var(--font-ui);font-size:12px;font-weight:${o.on ? '600' : '400'};padding:6px 12px;border-radius:7px;background:${o.on ? 'var(--color-surface)' : 'transparent'};color:${o.on ? 'var(--color-primary)' : 'var(--color-text-muted)'}">${esc(o.nom)}</button>`).join('')}
+          <select ${x.C(c.setUcPortail)} aria-label="Portail" style="height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--color-text);font-family:var(--font-ui);font-size:13px">
+            ${c.ucPortailOpts.map(o => `<option value="${esc(o.v)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}
+          </select>
+          <div class="seg" role="group" aria-label="Période">
+            ${c.ucJoursOpts.map(o => `<button type="button" ${x.A(o.choisir)} class="${o.on ? 'is-on' : ''}" aria-pressed="${o.on ? 'true' : 'false'}">${esc(o.nom)}</button>`).join('')}
           </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
           <button ${x.A(c.ucRecharge)} title="Relire la mesure" style="border:1px solid var(--color-border-secondary);border-radius:8px;padding:6px 12px;background:transparent;color:var(--color-text);font-family:var(--font-ui);font-size:12px;cursor:pointer">Relire</button>
-          <button ${x.A(c.ucExport)} title="Exporter la liste en CSV" style="border:none;border-radius:8px;padding:7px 13px;background:var(--color-primary);color:#fff;font-family:var(--font-ui);font-size:12px;font-weight:400;cursor:pointer">Exporter (CSV)</button>
+          <button ${x.A(c.ucExport)} title="Exporter en CSV" style="border:none;border-radius:8px;padding:7px 13px;background:var(--color-primary);color:#fff;font-family:var(--font-ui);font-size:12px;font-weight:400;cursor:pointer">Exporter (CSV)</button>
         </div>
       </div>
-      ${c.ucErr ? `<div style="margin-top:12px;font-size:12px;color:var(--color-primary);background:rgba(141,29,44,0.06);border-radius:8px;padding:9px 12px">${esc(c.ucErr)}</div>` : ''}
-      ${c.ucChargement ? '<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">Lecture de la mesure…</div>'
-        : (c.ucResume ? `<div style="font-size:11.5px;color:var(--color-text-muted);margin-top:10px">${esc(c.ucResume)}${c.ucDepuis ? ' · depuis le ' + esc(c.ucDepuis) : ''}</div>` : '')}
+      ${c.ucErr ? `<div style="margin-top:12px;font-size:12px;color:var(--color-primary)">${esc(c.ucErr)}</div>` : ''}
+      ${c.ucChargement ? vide('Lecture de la mesure…')
+        : (!c.ucEcransLu ? vide('Mesure non lue — le compteur d’ouvertures n’a pas répondu.')
+        : (c.ucEcransVide ? vide('Rien de déclaré ni d’ouvert pour ce portail sur la période.')
+        : `<div style="font-size:11.5px;color:var(--color-text-muted);margin-top:10px">${esc(c.ucResume)}${c.ucDepuis ? ' · depuis le ' + esc(c.ucDepuis) : ''}</div>
+      ${c.ucGroupes.map(tableau).join('')}`))}
     </div>
 
-    <!-- LE VERDICT. Les deux listes ne se valent pas et ne se lisent pas
-         pareil : celle des écrans est complète (le rail les connaît tous),
-         celle des boutons ne porte que ce qui a été vu au moins une fois. -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
-      <div style="${carte}">
-        <div style="${titre}">Écrans jamais ouverts</div>
-        <div style="${sub}">${c.ucEcransLu ? `${c.ucEcransMortsN} sur ${c.ucEcransN} écrans du rail, sur ${c.ucJours} jours. Cette liste est complète : le rail connaît tous ses écrans.` : 'Le compteur d’ouvertures n’a pas répondu — rien ne peut être conclu.'}</div>
-        ${c.ucEcransMortsN ? `<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
-          ${c.ucEcransMorts.map(e => `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--color-border-tertiary)">
-            <span style="font-size:12.5px">${esc(e.nom)}</span>
-            <span style="font-size:10.5px;color:var(--color-text-muted);white-space:nowrap">${esc(e.famille)}</span>
-          </div>`).join('')}
-        </div>` : `<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">${c.ucChargement ? 'Lecture…' : (!c.ucEcransLu ? 'Mesure non lue.' : (c.ucEcransVide ? 'Aucune ouverture enregistrée sur la période — la mesure ne dit encore rien.' : 'Tous les écrans du rail ont été ouverts au moins une fois.'))}</div>`}
-      </div>
-
-      <div style="${carte}">
-        <div style="${titre}">Boutons jamais cliqués</div>
-        <div style="${sub}">${c.ucBoutonsLu ? `${c.ucBoutonsMortsN} bouton(s) affichés au moins une fois et jamais cliqués, du plus vu au moins vu.` : 'Le compteur de boutons n’a pas répondu — rien ne peut être conclu.'}</div>
-        ${c.ucBoutonsMortsN ? `<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
-          ${c.ucBoutonsMorts.map(b => `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--color-border-tertiary)">
-            <span style="font-size:12.5px">${esc(b.action)}<span style="font-size:10.5px;color:var(--color-text-muted)"> — ${esc(b.ecran)}</span></span>
-            <span style="font-size:11px;color:var(--color-text-muted);white-space:nowrap">vu ${b.vus}×</span>
-          </div>`).join('')}
-          ${c.ucBoutonsMortsReste ? `<div style="font-size:11px;color:var(--color-text-muted);margin-top:4px">+ ${c.ucBoutonsMortsReste} autre(s) — la liste complète est dans l’export.</div>` : ''}
-        </div>` : `<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">${c.ucChargement ? 'Lecture…' : (!c.ucBoutonsLu ? 'Mesure non lue.' : 'Aucun bouton mort : tout ce qui a été affiché a été cliqué au moins une fois.')}</div>`}
-        ${c.ucInconnus ? `<div style="font-size:10.5px;color:var(--color-text-muted);margin-top:10px;line-height:1.45">${esc(c.ucRailNote)}<br>${esc(c.ucInconnus)}</div>` : ''}
-      </div>
-    </div>
-
+    ${c.ucPilotage ? `
     <div style="${carte}">
-      <div style="${titre}">Écrans ouverts — ${c.ucJours} derniers jours</div>
-      <div style="${sub}">Une ligne par écran, une case par jour. Le rail se juge ici : ce qui est pâle sur toute la ligne ne mérite pas une entrée à lui seul.</div>
-      ${c.ucChargement ? '<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">Lecture…</div>' : ((c.ucEcransVide || !c.ucEcransLu)
-        ? `<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">${c.ucEcransLu ? 'Aucune ouverture enregistrée sur la période.' : 'Mesure non lue — le compteur d’ouvertures n’a pas répondu.'}</div>`
-        : `<div style="overflow-x:auto;margin-top:12px">
-        <table style="width:100%;min-width:820px;border-collapse:collapse;font-size:12px">
-          <thead><tr>
-            <th style="${th}">Écran</th>
-            <th style="${th};text-align:right;width:80px">Ouvertures</th>
-            ${jourCols}
-          </tr></thead>
-          <tbody>
-            ${c.ucEcrans.map(l => `<tr${l.horsTop ? ' style="background:var(--color-background-secondary)"' : ''}>
-              <td style="padding:3px 8px 3px 0;white-space:nowrap">${esc(l.nom)}${l.qui ? `<div style="font-size:10px;color:var(--color-text-muted)">${esc(l.qui)}</div>` : ''}</td>
-              <td style="padding:3px 10px 3px 0;text-align:right;font-weight:400;font-variant-numeric:tabular-nums">${l.total}</td>
-              ${cellules(l)}
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-      ${c.ucEcransReste ? `<div style="display:flex;align-items:center;gap:9px;margin-top:10px;flex-wrap:wrap">
-        <span style="font-size:11px;color:var(--color-text-muted)">Top 12 affiché · ${c.ucEcransReste} autre(s) écran(s) ouvert(s) sur la période</span>
-        <select ${x.C(c.setUcEcranAutre)} style="font-size:12px;border:1px solid var(--color-border-secondary);border-radius:6px;padding:5px 9px;background:var(--color-surface);color:var(--color-text);font-family:var(--font-ui);max-width:340px">
-          ${c.ucEcransAutres.map(o => `<option value="${esc(o.v)}"${o.v === c.ucEcransAutreSel ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}
-        </select>
-      </div>` : ''}`)}
+      <div style="${titre}">Boutons jamais cliqués</div>
+      <div style="${sub}">${c.ucBoutonsLu ? `${c.ucBoutonsMortsN} bouton(s) affichés au moins une fois et jamais cliqués, du plus vu au moins vu.` : 'Le compteur de boutons n’a pas répondu — rien ne peut être conclu.'}</div>
+      ${c.ucBoutonsMortsN ? `<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
+        ${c.ucBoutonsMorts.map(b => `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--color-border-tertiary)">
+          <span style="font-size:12.5px">${esc(b.action)}<span style="font-size:10.5px;color:var(--color-text-muted)"> — ${esc(b.ecran)}</span></span>
+          <span style="font-size:11px;color:var(--color-text-muted);white-space:nowrap">vu ${b.vus}×</span>
+        </div>`).join('')}
+        ${c.ucBoutonsMortsReste ? `<div style="font-size:11px;color:var(--color-text-muted);margin-top:4px">+ ${c.ucBoutonsMortsReste} autre(s) — la liste complète est dans l’export.</div>` : ''}
+      </div>` : vide(c.ucChargement ? 'Lecture…' : (!c.ucBoutonsLu ? 'Mesure non lue.' : 'Aucun bouton mort : tout ce qui a été affiché a été cliqué au moins une fois.'))}
+      ${c.ucInconnus ? `<div style="font-size:10.5px;color:var(--color-text-muted);margin-top:10px;line-height:1.45">${esc(c.ucRailNote)}<br>${esc(c.ucInconnus)}</div>` : ''}
     </div>
 
     <div style="${carte}">
@@ -5281,8 +5202,8 @@ function tplUsageConsole(c, x){
           ${c.ucSelOpts.map(o => `<option value="${esc(o.v)}"${o.v === c.ucSel ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}
         </select>` : ''}
       </div>
-      ${c.ucChargement ? '<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">Lecture…</div>' : ((c.ucActionsVide || !c.ucBoutonsLu)
-        ? `<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">${c.ucBoutonsLu ? 'Aucun clic mesuré pour l’instant — la mesure des boutons commence à cette livraison.' : 'Mesure non lue — le compteur de boutons n’a pas répondu.'}</div>`
+      ${c.ucChargement ? vide('Lecture…') : ((c.ucActionsVide || !c.ucBoutonsLu)
+        ? vide(c.ucBoutonsLu ? 'Aucun clic mesuré pour l’instant — la mesure des boutons commence à cette livraison.' : 'Mesure non lue — le compteur de boutons n’a pas répondu.')
         : `<div style="overflow-x:auto;margin-top:12px">
         <table style="width:100%;min-width:820px;border-collapse:collapse;font-size:12px">
           <thead><tr>
@@ -5305,32 +5226,7 @@ function tplUsageConsole(c, x){
           </tbody>
         </table>
       </div>`)}
-    </div>
-
-    <div style="${carte}">
-      <div style="${titre}">Par famille du rail — où fusionner</div>
-      <div style="${sub}">Deux écrans peu ouverts sous la même entrée sont les candidats naturels à la fusion. Rangé par poids mort, puis par ouvertures.</div>
-      ${c.ucFamilles.length ? `<div style="overflow-x:auto;margin-top:12px">
-        <table style="width:100%;border-collapse:collapse;font-size:12px">
-          <thead><tr>
-            <th style="${th}">Famille</th>
-            <th style="${th};text-align:right;width:80px">Écrans</th>
-            <th style="${th};text-align:right;width:90px">Ouverts</th>
-            <th style="${th};text-align:right;width:100px">Ouvertures</th>
-            <th style="${th}">Jamais ouverts</th>
-          </tr></thead>
-          <tbody>
-            ${c.ucFamilles.map(f => `<tr>
-              <td style="padding:5px 8px 5px 0;white-space:nowrap">${esc(f.titre)}</td>
-              <td style="padding:5px 10px 5px 0;text-align:right;font-variant-numeric:tabular-nums">${f.n}</td>
-              <td style="padding:5px 10px 5px 0;text-align:right;font-variant-numeric:tabular-nums">${f.ouverts}</td>
-              <td style="padding:5px 10px 5px 0;text-align:right;font-weight:400;font-variant-numeric:tabular-nums">${f.total}</td>
-              <td style="padding:5px 0;font-size:11.5px;color:var(--color-text-muted)">${esc(f.morts) || '—'}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>` : `<div style="font-size:12px;color:var(--color-text-muted);margin-top:12px">${c.ucChargement ? 'Lecture…' : (c.ucEcransLu ? 'Aucune ouverture enregistrée sur la période.' : 'Mesure non lue — le compteur d’ouvertures n’a pas répondu.')}</div>`}
-    </div>
+    </div>` : ''}
   </div>`;
 }
 
@@ -8206,7 +8102,8 @@ function tplAudits(c, x){
  * toujours au même endroit : la fusion du rendu le garde, et la conversation ne se recharge pas. */
 function tplAssistantMarque(c, x){
   const { esc } = x;
-  return `<div data-screen="assistantMarque"><iframe data-asm src="${esc(c.asm.src)}" title="Troop, l’assistant de la marque" allow="microphone; autoplay" style="width:100%;height:calc(100vh - 110px);border:1px solid var(--color-border-tertiary);border-radius:12px;background:var(--color-surface);display:block"></iframe></div>`;
+  // Le lien vers les Paramètres (sortis du rail le 17/12/2026) : toujours là, avant le cadre, qui garde sa place.
+  return `<div data-screen="assistantMarque"><div style="display:flex;justify-content:flex-end;margin:-8px 0 6px"><button ${x.A(c.asm.parametres)} class="linklike">Paramètres de l’assistant ›</button></div><iframe data-asm src="${esc(c.asm.src)}" title="Troop, l’assistant de la marque" allow="microphone; autoplay" style="width:100%;height:calc(100vh - 140px);border:1px solid var(--color-border-tertiary);border-radius:12px;background:var(--color-surface);display:block"></iframe></div>`;
 }
 /** Assistant IA › Paramètres (09/12/2026) : les sections du back office de Troop en onglets. Chaque cadre a sa boîte
  * fixe : un cadre qui apparaît (« Moteur et clés », au premier clic) ne déplace pas l'autre, qui ne se recharge pas. */

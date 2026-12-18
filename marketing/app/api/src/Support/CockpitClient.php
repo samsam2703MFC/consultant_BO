@@ -12,7 +12,9 @@ use RuntimeException;
  * Comme pour l'ERP (ErpClient), rien ne se lit dans les tables d'un autre portail : on passe par son API. L'adresse
  * est celle que le Cockpit publie lui-même pour les autres portails (`pil_api_url` d'erp_cles, « https://<nom>/…/api/
  * cockpit »), le jeton celui de service entre portails (`erp_jeton_service`, en-tête `X-Service-Token`). Le Cockpit
- * n'ouvre au jeton que ses routes d'intégration, en lecture (`erpRouteIntegration`).
+ * n'ouvre au jeton que ses routes d'intégration, en lecture (`erpRouteIntegration`), l'échange du ticket
+ * (`POST /acces/ticket`), et depuis le 17/12/2026 les compteurs du rail (`POST /ecrans/vue` et `POST /ecrans/rail`, pour
+ * les seules clés `marketing-…` ; UsageController).
  *
  * Aucune nouvelle variable d'environnement : les deux valeurs sont des clés `commun` d'erp_cles, lues par Keys.
  */
