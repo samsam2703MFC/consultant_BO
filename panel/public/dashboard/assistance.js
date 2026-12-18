@@ -143,7 +143,7 @@
       ${choix('filtre.domaine', f.domaine, D.domaines, 'Tous les sujets', 'ast-filtre')}
       <input type="search" class="field cai-q" data-f="filtre.q" value="${esc(f.q)}" placeholder="Titre ou numéro" aria-label="Rechercher une demande">
       <span class="cai-sp"></span><button type="button" class="btn btn--primary btn--sm" data-act="nouvelle">Nouvelle demande</button>`;
-    const lignes = L.map(d => `<tr><td>${d.urgent ? '<span class="cai-ko ast-urg">Urgente</span> ' : ''}<button type="button" class="linklike ast-nom" data-act="fiche" data-id="${d.id}">${esc(d.titre)}</button><div class="cai-faible ast-ref">${esc(d.ref)}</div></td>
+    const lignes = L.map(d => `<tr><td>${d.urgent ? '<span class="cai-ko ast-urg">Urgente</span> ' : ''}<button type="button" class="linklike ast-nom" data-act="fiche" data-id="${d.id}">${esc(d.titre)}</button><div class="cai-faible ast-ref">${esc(d.ref)}${d.tache ? ' · tâche du bureau' + (d.tache.par ? ', de ' + esc(d.tache.par) : '') : ''}</div></td>
       <td>${esc(d.domaineNom)}</td><td class="${C_STATUT[d.statut] || ''}">${esc(d.statutNom)}</td><td>${d.consultant ? esc(d.consultant) : '<span class="cai-faible">Pas encore assigné</span>'}</td>
       <td>${d.reunion ? `${esc(d.reunionTitre || 'Réunion')}${d.reunionLe ? ` <span class="cai-faible ast-nw">${esc(date(d.reunionLe))}</span>` : ''}` : '<span class="cai-faible">—</span>'}</td>
       <td>${suivi(d)}</td><td class="num ast-nw">${esc(date(d.cree))}</td></tr>`).join('');
@@ -154,8 +154,13 @@
   }
   /** Le suivi d'une demande, en une ligne : la réponse du siège, la visite qui la reprend, ou la réponse prévue. */
   function suivi(d) {
-    if (d.reponse) { return '<span class="cai-ok">Réponse du siège</span>'; }
     const ouverte = d.statut === 'NEW' || d.statut === 'IN_PROGRESS';
+    // Une tâche du bureau (18/12/2026) : le magasin y répond, le bureau la passe « Résolue ».
+    if (d.tache) {
+      if (d.tache.reponse) { return `<span class="cai-ok">Réponse envoyée</span><div class="cai-faible">${esc(date(d.tache.reponseLe))}</div>`; }
+      if (ouverte) { return `<span class="cai-att">À faire${d.echeance ? ' avant le ' + esc(date(d.echeance)) : ''}</span>`; }
+    }
+    if (d.reponse) { return '<span class="cai-ok">Réponse du siège</span>'; }
     if (ouverte && d.visite) { return `<span>Reprise à la visite${d.visite.le ? ' du ' + esc(date(d.visite.le)) : ''}</span>${d.visite.consultant ? `<div class="cai-faible">${esc(d.visite.consultant)}</div>` : ''}`; }
     if (ouverte && d.echeance) { return `<span class="cai-att">Réponse prévue d’ici le ${esc(date(d.echeance))}</span>`; }
     return '<span class="cai-faible">—</span>';
@@ -177,10 +182,31 @@
         <h3 class="cai-titre2">Description</h3>${texte(d.description)}
         ${d.contexte ? `<h3 class="cai-titre2">Contexte</h3>${texte(d.contexte)}` : ''}</section>
       <div class="ast-pile">
+        ${d.tache ? tacheBureau(d) : ''}
         <section class="card ast-carte"><h3 class="cai-titre2">Réponse du siège</h3>${d.reponse ? `${texte(d.reponse)}<p class="cai-faible ast-txt">${esc(quand(d.reponseLe))}</p>` : '<p class="cai-faible ast-txt">Pas encore de réponse.</p>'}</section>
         <section class="card ast-carte"><h3 class="cai-titre2">Réunion associée</h3>${d.reunion ? `<p class="ast-txt">${esc(d.reunionTitre || 'Réunion')}${d.reunionLe ? ' · ' + esc(jourLong(d.reunionLe)) : ''}</p><button type="button" class="linklike" data-act="onglet" data-v="reunions">Voir les réunions</button>` : '<p class="cai-faible ast-txt">Aucune : le siège décide si le sujet passe en réunion.</p>'}</section>
         <section class="card ast-carte"><h3 class="cai-titre2">Pièces jointes</h3>${d.cockpit ? `<p class="cai-faible ast-txt">Les pièces jointes s’ouvrent avec le compte TF Buddy du magasin.</p>${window.DashTfb ? '<button type="button" class="linklike" data-act="tfb-connecter">Connecter le compte du magasin</button>' : ''}` : pieces(d.pieces, 'demande', d.id, true)}</section>
       </div></div>`;
+  }
+  /** Une tâche que le bureau confie au magasin (18/12/2026) : qui l'a donnée, la date limite, la réponse du magasin. */
+  function tacheBureau(d) {
+    const T = d.tache, ouverte = d.statut === 'NEW' || d.statut === 'IN_PROGRESS';
+    const tete = `<h3 class="cai-titre2">Tâche du bureau</h3><p class="cai-faible ast-txt">Confiée par ${esc(T.par || 'le bureau')}${d.echeance ? ', à faire avant le ' + esc(date(d.echeance)) : ''}. Le bureau la passe « Résolue » quand c’est fait.</p>`;
+    if (T.reponse) { return `<section class="card ast-carte">${tete}<h3 class="cai-titre2">Votre réponse</h3>${texte(T.reponse)}<p class="cai-faible ast-txt">${esc(quand(T.reponseLe))}</p></section>`; }
+    if (!ouverte) { return `<section class="card ast-carte">${tete}</section>`; }
+    return `<section class="card ast-carte">${tete}<label class="cai-faible" for="ast-trep">Votre réponse au bureau</label>
+      <textarea id="ast-trep" class="field" rows="4" data-f="com" maxlength="4000" placeholder="Ce qui est fait, ce qui reste…">${esc(st.com)}</textarea>
+      <div class="cai-acts"><button type="button" class="btn btn--primary btn--sm" data-act="trepondre"${st.occ ? ' disabled' : ''}>Répondre au bureau</button></div>
+      <p class="cai-aide">Une photo ? Joignez-la dans Pièces jointes.</p></section>`;
+  }
+  function trepondre() {
+    const t = st.com.trim();
+    if (!t) { st.msg = { err: 'Écrivez votre réponse.' }; rendre(); return; }
+    st.occ = true; st.msg = null; rendre();
+    post('/dashboard/assistance/tache/repondre', { id: st.fid.demandes, texte: t })
+      .then(d => { st.msg = { texte: d.texte }; st.com = ''; st.D.demandes = undefined; ouvrir('demandes', st.fid.demandes); })
+      .catch(e => { st.msg = { err: e.message }; })
+      .finally(() => { st.occ = false; rendre(); });
   }
   function pageNouvelle() {
     const retour = '<button type="button" class="linklike cai-retour" data-act="liste">← Mes demandes</button>';
@@ -492,6 +518,7 @@
       case 'rfiche': st.msg = null; ouvrir('reseau', +a.dataset.id); break;
       case 'renvoyer': renvoyer(); break;
       case 'commenter': commenter(); break;
+      case 'trepondre': trepondre(); break;
       case 'piece': piece(a.dataset.quoi, +a.dataset.id, +a.dataset.p); break;
       case 'retirer': st.fichiers.splice(+a.dataset.i, 1); rendre(); break;
     }

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Le Coach Vente et ses outils (17/11/2026, Sam : « le Coach Vente est ciblé sur les ventes, l'adaptation des prix par
+ * Le Spécialiste vente et ses outils (le Coach Vente du 17/11/2026, Sam : « le Coach Vente est ciblé sur les ventes, l'adaptation des prix par
  * rapport à la concurrence, la création de bundles par rapport à vos points forts et points faibles »). Chargé par
  * src/franchise/assistant_ia.php. Trois outils en lecture seule, ouverts à tous les agents de l'assistant :
  *
@@ -22,12 +22,12 @@ declare(strict_types=1);
  * magasins du réseau, eux, restent anonymes : forces_faiblesses ne rend que « le réseau ».
  */
 
-require_once __DIR__ . '/bundles.php';   // les bundles du Coach Vente (17/11/2026) : onglet Promotions
+require_once __DIR__ . '/bundles.php';   // les bundles du Spécialiste vente (17/11/2026) : onglet Promotions
 
 const AIV_PERIODE_JOURS = 56;          // forces_faiblesses : huit semaines par défaut
 const AIV_PART_MIN = 1.0;              // un produit compte à partir de 1 % des ventes (du magasin ou du réseau)
 const AIV_BENCH_JOURS = 7;             // un relevé de la concurrence gardé par le dashboard sert une semaine
-/** Les questions toutes prêtes du Coach Vente : les prix, les bundles, les ventes. */
+/** Les questions toutes prêtes du Spécialiste vente : les prix, les bundles, les ventes. */
 const AIV_QUESTIONS = [
     'tuiles' => [
         ['Mes prix sont-ils bien placés face à la concurrence ?', 'prix relevés, écarts, marge'],
@@ -360,7 +360,7 @@ function aivOutils(): array
     ];
 }
 
-/** Exécute un outil du Coach Vente ; null si ce n'en est pas un. */
+/** Exécute un outil du Spécialiste vente ; null si ce n'en est pas un. */
 function aivOutil(string $nom, array $in, int $sid): ?array
 {
     return match ($nom) {

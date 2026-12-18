@@ -95,7 +95,8 @@ def prefixes_routeurs(prefixes):
         noms = sources()
         for nom in noms:
             t = lire(os.path.join(SRC, nom))
-            m = re.search(r'function\s+' + p['handler'] + r'\s*\([^)]*\)[^{]*\{\s*if \(\$path !== \'([^\']+)\'', t)
+            # « if ($path !== '/x') » ou « if (!str_starts_with($path, '/x/')) » (plan_fil.php, 18/12/2026).
+            m = re.search(r'function\s+' + p['handler'] + r'\s*\([^)]*\)[^{]*\{\s*if \((?:\$path !== |!str_starts_with\(\$path, )\'([^\']+)\'', t)
             if m:
                 p['prefixe'] = m.group(1)
                 break

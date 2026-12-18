@@ -1,0 +1,72 @@
+# Visio : le lien partagé, les sujets du helpdesk, le compte rendu PDF, le plan d'action et la preuve de fin (18/12/2026)
+
+**Statut : maquettes à valider par Sam. Rien n'est codé.**
+
+Ce qu'a demandé Sam le 18/12/2026 :
+
+- « pour les visites en visio : un lien partagé avec la personne (envoyé par mail) » ;
+- « dans ce lien elle doit voir les topics encodés (reprendre le même que le helpdesk, mais pour le franchisé qui a sa réunion) » ;
+- « à la fin de la visio on génère un PDF qui est envoyé aux participants avec les tâches du helpdesk (et les questions) » ;
+- puis : « dans le helpdesk dans la visio il faut noter si la tâche est pour le franchisé ou le franchiseur (un des consultants), et que ce soit repris dans le plan d'action, pour avoir une structure homogène » ;
+- « quand je suis dans la visio, dans le lien partagé, est-ce que j'ai accès direct au formulaire pour le helpdesk ? » → « Formulaire complet » ;
+- « le même formulaire que le helpdesk » : les cinq champs du dashboard, tels quels ;
+- enfin : « lors du helpdesk, la possibilité de mettre une capture d'écran comme preuve de finition, ou liée à un mail
+  (helpdesk@atelierby.be), qui reprend à chaque finition de contrat ou de tâche un mail de confirmation ».
+
+| Fichier | Écran | Ce qui change |
+|---|---|---|
+| `cote-1.png` (`apres-1.png`) | Cockpit › Visites › Créer une visite, étape 2, en visio | Sous le lien de la visio : **les participants** (le franchisé et la copie de Qui fait quoi, le consultant, et toute adresse ajoutée), et **les sujets de la visio** = les demandes du helpdesk du magasin, cochées ou non, avec la même référence, le même domaine, le même statut que l'écran « Demandes des franchisés ». « + Ajouter un sujet » crée une demande du helpdesk au nom du magasin. |
+| `cote-2.png` (`apres-2.png`) | Le courriel à chaque participant | Un courriel par personne, avec **son** lien ; la liste des sujets ; « Voir les sujets et rejoindre la visio ». |
+| `cote-3.png` (`apres-3.png`) | La page que le lien ouvre, avant la visio | La date, « Rejoindre la visio », les participants, **les sujets au format du helpdesk** (domaine, référence, demande, statut en couleur de texte, réponse du bureau et date limite), puis **« Une demande au bureau » : le formulaire du helpdesk du dashboard, tel quel** (le sujet, le titre, la demande, les photos — 4 au plus —, un passage du consultant ?), même route (`POST /helpdesk/magasin`). Envoyée depuis la page de la visio, la demande devient en plus un sujet de cette visio. Les choix y sont dessinés comme le veut le design system depuis le 05/12 (liseré, pas d'aplat). Les photos à envoyer avant la visio (lot 2) restent, repliées. |
+| `cote-3b.png` (`apres-3b.png`) | La même page **pendant la visio** | Une ligne « La visio est en cours » avec « Revenir à la visio », et **le formulaire du helpdesk en haut**. Envoyée, la demande entre dans la liste des sujets et arrive aussitôt chez le consultant (écran 4). |
+| `cote-4.png` (`apres-4.png`) | La visio au bureau (l'écran du lot 3) | **Le compte rendu, sujet par sujet** : la réponse au franchisé (elle part dans le helpdesk), le statut après la visio (En cours / Résolue), et des **actions du plan**, chacune avec **Pour** (Franchisé ou Franchiseur), **Qui** (pour le franchiseur : un des consultants ; pour le franchisé : le franchisé ou son équipe), **Priorité** (P0, P1, P2) et **Échéance** (calculée sur la priorité, modifiable). Une question est une action du franchiseur, « Répondre : … ». Un sujet envoyé pendant la visio par le formulaire arrive en bas, marqué « arrivé à 14:31 · Responsable B », avec ses photos. Avec l'enregistrement (lot 3), une réponse peut être « proposée » : l'envoi attend qu'on la valide. |
+| `apres-5.png`, `compte-rendu-exemple.pdf` | Le compte rendu en PDF (A4, gabarit version A du design system §13.4) | Les participants, la date et l'heure, les sujets avec leur réponse et leur statut, **le plan d'action** (action, pour, qui, priorité, échéance, référence du sujet), une case à cocher par action. |
+| `apres-7.png` | Terminer une action du plan (cockpit ; le franchisé a la même chose sur sa page) | **La preuve de fin**, obligatoire : une **capture d'écran** (collée, glissée ou prise au téléphone ; côté franchisé, c'est la photo de correction du plan d'action, déjà là) **ou un courriel reçu à helpdesk@atelierby.be** : transféré avec le n° de l'action (`PA-1042`) dans l'objet, il se rattache tout seul ; sinon on le choisit dans la liste des courriels du magasin. Sans preuve, « Terminer l'action » reste grisé. |
+| `apres-8.png` | Le courriel de confirmation | À **chaque** action terminée (une tâche, un contrat signé…), un courriel part **de helpdesk@atelierby.be** aux participants de la visio : l'action, qui, quand, l'échéance, la preuve jointe, ce qui reste ouvert. Répondre revient au helpdesk. |
+| `apres-6.png` | Le courriel du compte rendu | Aux participants, PDF joint ; les actions du magasin écrites dans le texte, celles du franchiseur comptées ; « Voir mon plan d'action ». |
+
+Les écrans 5 à 8 n'ont pas d'« avant » : aucun compte rendu de visio n'existe aujourd'hui.
+
+## Structure homogène : chaque action est un point du plan d'action
+
+Les actions décidées en visio vont dans **le plan d'action du magasin**, la table des points des visites (`con_visite_action`), et
+pas dans une liste à part :
+
+| Dans la visio | Dans `con_visite_action` |
+|---|---|
+| Pour : Franchisé | `assigne` = `franchise` (ou `equipe` si c'est la responsable ou l'équipe) |
+| Pour : Franchiseur | `assigne` = `consultant` ; **colonne à ajouter** pour dire lequel (aujourd'hui le plan ne garde que le rôle) |
+| Priorité | `priorite` P0 / P1 / P2 |
+| Échéance | `echeance`, calculée avec les délais de Qui fait quoi (P0 : 2 j, P1 : 7 j, P2 : 14 j), modifiable |
+| L'action | `titre` (et `detail`) |
+| Le sujet | `point_ref` = la référence de la demande du helpdesk (ex. `hdk:20260915-F6D8F`), `visite_id` = la visio |
+| Statut | `ouvert` à la création, puis le circuit habituel du plan (attente, validé, à reprendre, fermé) |
+
+Chaque action porte un numéro (`PA-` + son id) : il est dans le PDF, dans l'objet de la confirmation, et c'est lui qui
+rattache un courriel transféré à helpdesk@atelierby.be. La preuve : `photo_id` (existe) ou un courriel rattaché (**colonne à ajouter**).
+
+Ainsi le franchisé voit ses actions de visio sur sa page avec celles des visites sur place, et le cockpit les suit au même endroit.
+La réponse et le statut de chaque sujet restent dans le helpdesk (`PATCH /cases/{id}/reply`, `/status`).
+
+## À trancher
+
+1. **Le lien** : un lien **par participant** (on peut en retirer un sans toucher aux autres) qui ne montre **que cette réunion**,
+   pas les rapports ni les chiffres du magasin. La page « Mon suivi » du franchisé garde son lien à lui.
+2. **Une action du franchiseur** : elle n'attend pas de photo de correction du franchisé ; c'est le consultant qui la passe à « fait ».
+   Le franchisé la voit-il sur sa page (proposé : oui, en lecture) ?
+3. **Le plan de développement** (`con_plan_action`, l'engagement annuel) n'est pas touché : le « plan d'action » ici est celui des
+   points de visite. À dire si Sam pensait à l'autre.
+4. **La boîte helpdesk@atelierby.be** : existe-t-elle chez OVH ? Le cockpit la lirait en IMAP toutes les 5 minutes (comme la boîte du
+   magasin, `panel/src/boite_mail.php`) et enverrait les confirmations de cette adresse ; ses accès iraient dans `erp_cles`.
+5. **La confirmation** part-elle à tous les participants de la visio, ou seulement au franchisé et au consultant de l'action ?
+   (proposé : tous les participants).
+6. Les sujets cochés à la création : toutes les demandes ouvertes du magasin, ou aucune par défaut ? (proposé : toutes les ouvertes).
+
+## D'où viennent les données
+
+Les écrans « avant » sont les captures du code réel déjà faites pour les lots 1 à 3 des visites (`../types-visite/`). Les
+« après » sont du HTML statique sur les jetons du design system (`maquette.html`). Sont des **exemples** : Magasin A, Franchisé A,
+Responsable B, Consultant A et B, les adresses (`@exemple.be`), les dates et heures, les sujets (écrits d'après des demandes
+réelles du helpdesk, reformulées, sans prix), les réponses et les actions. Rien n'est lu ni écrit en ligne.
+
+Régénérer : `node consultant/docs/maquettes/visio-sujets/generer.js` (Playwright requis).

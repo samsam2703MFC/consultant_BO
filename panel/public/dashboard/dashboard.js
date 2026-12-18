@@ -2740,6 +2740,9 @@
   }
   function monterActions() {
     const h = document.getElementById('db-actions');
+    // Le fil du Plan d'action (18/12/2026, plan-fil.js) : visites, visios, rapports, actions et tâches du bureau, du plus
+    // récent au plus ancien ; il remplace la liste du module des visites. La campagne reste au module des visites.
+    if (h && S.vue === 'actions' && window.DashPlanFil) { h.replaceWith(Object.assign(window.DashPlanFil.racine(S.shop, { apiBase: API, mobile: estMobile() }), { id: 'db-actions' })); return; }
     if (!h || !window.CockpitVisites) { if (h) { h.innerHTML = '<div class="db-alerte">Le module des visites n’est pas chargé.</div>'; } return; }
     window.CockpitVisites.mount(h, { role: 'franchise', shop: S.shop, apiBase: API, mobile: false, racine: '../', vue: S.vue === 'campagne' ? 'campagne' : 'plans', sansOnglets: true });
   }
@@ -4395,7 +4398,7 @@
     if (!P) { return h + squelette(3); }
     h += pmResume();
     h += rendPmCanaux();
-    // Les bundles du Coach Vente (17/11/2026, Sam : « enlever le tableau, mettre là un assistant venant de l'Assistant IA
+    // Les bundles du Spécialiste vente (17/11/2026, Sam : « enlever le tableau, mettre là un assistant venant de l'Assistant IA
     // avec une promotion pré-encodée », puis « créer des bundles qui montent la marge » ; maquette docs/maquettes/promo-coach) :
     // la liste des promotions laisse la place au module (bundles.js), monté après le rendu (bndMonter).
     h += '<div id="db-bundles"></div>';

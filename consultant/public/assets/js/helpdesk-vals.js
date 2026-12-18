@@ -361,6 +361,78 @@ export function nbDemandesOuvertes(app){
   return d.filter(x => x.ouverte && !x.reponse).length;
 }
 
+/* Les tâches du bureau (18/12/2026, maquette docs/maquettes/helpdesk-nouvelle-tache) : le bureau crée lui-même une
+ * demande pour un consultant (le magasin ne la voit pas) ou pour le franchisé (il la lit « du bureau » et y répond).
+ * Serveur : POST /helpdesk/taches, GET /helpdesk/consultants (src/helpdesk.php). */
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+function chargerEquipe(app){
+  const Q = app.state.hdEquipe;
+  if (Q && (Q.d || Q.chargement)) { return; }
+  app.setState({ hdEquipe: { chargement: true } });
+  readOne('/helpdesk/consultants').then(d => app.setState({ hdEquipe: { chargement: false, d: d || { erreur: 'le cockpit n’a pas répondu' } } }));
+}
+function valsNouvelle(app, D){
+  const S = app.state, N = S.hdNouvelle;
+  if (!N) { return null; }
+  chargerEquipe(app);
+  const Q = (S.hdEquipe || {}).d || null;
+  const maj = p => app.setState({ hdNouvelle: Object.assign({}, app.state.hdNouvelle, p), hdNouvelleMsg: null });
+  const E = S.hdNouvelleMsg || {};
+  const mags = D.magasins || [];
+  const ech = new Date(Date.now() + N.jours * 864e5).toISOString().slice(0, 10);
+  const cons = Q && Q.consultants ? Q.consultants : [];
+  const quiNom = (cons.find(k => String(k.id) === String(N.qui)) || {}).nom || '';
+  const magNom = court((mags.find(m => m.id === N.shop) || {}).nom || '');
+  const manque = !N.shop ? 'Choisissez le magasin.' : (N.pour === 'consultant' && !N.qui ? 'Choisissez le consultant.' : (!N.domaine ? 'Choisissez le sujet.' : (!String(N.titre).trim() || !String(N.description).trim() ? 'Le titre et la tâche sont requis.' : '')));
+  return {
+    pour: [['consultant', 'Un consultant'], ['franchise', 'Le franchisé']].map(([k, nom]) => ({ nom, on: N.pour === k, choisir: () => maj({ pour: k }) })),
+    consultant: N.pour === 'consultant',
+    magasins: [{ id: '', nom: '— choisir —' }].concat(mags.map(m => ({ id: m.id, nom: court(m.nom) }))).map(o => Object.assign(o, { on: o.id === N.shop })),
+    poserMag: e => maj({ shop: e.target.value }),
+    quis: N.pour === 'consultant'
+      ? [{ id: '', nom: Q ? (cons.length ? '— choisir —' : 'aucun consultant lu') : 'lecture…' }].concat(cons.map(k => ({ id: String(k.id), nom: k.nom }))).map(o => Object.assign(o, { on: o.id === String(N.qui || '') }))
+      : [{ id: '', nom: magNom ? 'Le franchisé de ' + magNom : 'le franchisé du magasin', on: true }],
+    poserQui: e => maj({ qui: e.target.value }),
+    quiNote: N.pour === 'consultant' ? (Q && Q.erreur ? Q.erreur : 'reçoit un SMS ; la tâche est dans sa liste') : 'le franchisé du magasin',
+    domaines: [{ id: '', nom: '— choisir —' }].concat(Object.entries(D.domaines || {}).map(([id, nom]) => ({ id, nom }))).map(o => Object.assign(o, { on: o.id === N.domaine })),
+    poserDom: e => maj({ domaine: e.target.value }),
+    titre: N.titre, poserTitre: e => { app.state.hdNouvelle.titre = e.target.value; },
+    description: N.description, poserDesc: e => { app.state.hdNouvelle.description = e.target.value; },
+    photos: N.photos.map((p, i) => ({ url: p, retirer: () => maj({ photos: N.photos.filter((_, j) => j !== i) }) })),
+    ajouterPhoto: N.photos.length < 4 ? e => {
+      const L = Array.from(e.target.files || []).slice(0, 4 - N.photos.length);
+      const refus = L.filter(f => !PHOTO_TYPES.includes(f.type) || f.size > 6 * 1024 * 1024).map(f => f.name);
+      Promise.all(L.filter(f => !refus.includes(f.name)).map(f => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(f); })))
+        .then(urls => { maj({ photos: app.state.hdNouvelle.photos.concat(urls.filter(Boolean)) }); if (refus.length) { app.setState({ hdNouvelleMsg: { ok: false, msg: 'Non retenues (JPEG, PNG ou WebP, 6 Mo au plus) : ' + refus.join(', ') } }); } });
+    } : null,
+    delais: (D.delais || [2, 5, 10, 30, 90]).map(j => ({ nom: j + ' j', on: N.jours === j, choisir: () => maj({ jours: j }) })),
+    delaiNote: 'à faire avant le ' + dm(ech),
+    note: N.pour === 'consultant'
+      ? (quiNom || 'Le consultant') + ' la voit ici, à son nom, et reçoit un SMS. Le magasin ne la voit pas.'
+      : 'Le franchisé' + (magNom ? ' de ' + magNom : '') + ' la voit dans son dashboard (Se former et aide › Assistance › Mes demandes, « du bureau »), y répond, et reçoit un SMS.',
+    enCours: !!E.enCours, msg: E.msg || null, msgOk: !!E.ok,
+    annuler: () => app.setState({ hdNouvelle: null, hdNouvelleMsg: null }),
+    creer: E.enCours ? null : () => {
+      const M = app.state.hdNouvelle;
+      const manque2 = !M.shop ? 'Choisissez le magasin.' : (M.pour === 'consultant' && !M.qui ? 'Choisissez le consultant.' : (!M.domaine ? 'Choisissez le sujet.' : (!String(M.titre).trim() || !String(M.description).trim() ? 'Le titre et la tâche sont requis.' : '')));
+      if (manque2) { app.setState({ hdNouvelleMsg: { ok: false, msg: manque2 } }); return; }
+      app.setState({ hdNouvelleMsg: { enCours: true } });
+      write(app.source || 'api', 'POST', '/helpdesk/taches', { pour: M.pour, shop: M.shop, qui: M.pour === 'consultant' ? Number(M.qui) : null, domaine: M.domaine,
+        titre: M.titre, description: M.description, photos: M.photos, jours: M.jours }).then(r => {
+        if (!r || r.ok === false || r.error) {
+          // Sans réponse : la tâche a pu partir ; la liste est relue, rien n'est renvoyé.
+          app.setState({ hdNouvelleMsg: { ok: false, msg: (r && r.error) || 'refusé' } });
+          if (r && r.incertain) { charger(app, true); }
+          return;
+        }
+        app.setState({ hdNouvelle: null, hdNouvelleMsg: null, hdFiltre: 'taches', hdSel: r.id, hdEnvoi: { path: 'tache', enCours: false, ok: true, msg: r.avertissement || 'Tâche créée.' } });
+        charger(app, true);
+      });
+    },
+    manque,
+  };
+}
+
 /* La date limite (20/11/2026) : fixée par le consultant à la réception (2, 5, 10, 30 ou 90 jours), à respecter. */
 function echeance(x){
   if (!x.echeance) { return { ech: x.ouverte ? 'à fixer' : '', echSous: '', echTon: x.ouverte ? 'att' : '' }; }
@@ -401,11 +473,14 @@ export function valsHelpdesk(app, c){
   if (vue === 'annuel') { v.an = valsAnnuel(app); return; }
   if (!D) { return; }
   v.sms = valsSms(app, D);
+  v.nouvelle = () => app.setState({ hdNouvelle: { pour: 'consultant', shop: S.hdMag || '', qui: '', domaine: '', titre: '', description: '', photos: [], jours: 5 }, hdNouvelleMsg: null });
+  v.nouvelleOn = !!S.hdNouvelle;
+  v.form = valsNouvelle(app, D);
   const tous = D.demandes || [];
   const f = S.hdFiltre || 'ouvertes', q = String(S.hdQ || '').trim().toLowerCase(), fd = S.hdDom || '', fm = S.hdMag || '', fo = S.hdOrig || '';
   const ouvertes = tous.filter(x => x.ouverte);
   const passe = x => (f === 'toutes' || (f === 'ouvertes' && x.ouverte) || (f === 'sansrep' && x.ouverte && !x.reponse) || (f === 'mission' && (x.missions || []).length)
-      || (f === 'retard' && x.enRetard) || (f === 'sansdelai' && x.ouverte && !x.echeance) || (f === 'urgent' && x.urgent && x.ouverte) || x.statut === f)
+      || (f === 'retard' && x.enRetard) || (f === 'sansdelai' && x.ouverte && !x.echeance) || (f === 'urgent' && x.urgent && x.ouverte) || (f === 'taches' && x.tache) || x.statut === f)
     && (!fd || x.domaine === fd) && (!fm || x.shop === fm) && (!fo || x.origine === fo) && (!q || (x.titre + ' ' + x.description + ' ' + x.ref + ' ' + x.magasin).toLowerCase().indexOf(q) >= 0);
   const L = tous.filter(passe);
   const plusVieille = ouvertes.slice().sort((a, b) => a.cree.localeCompare(b.cree))[0];
@@ -416,7 +491,7 @@ export function valsHelpdesk(app, c){
     D.relances && !D.relances.erreur ? ['Relances', D.relances.actif ? D.relances.sms : 'coupées', D.relances.actif ? 'SMS depuis le ' + dm(D.relances.depuis) + (D.relances.arretees ? ' · ' + D.relances.arretees + ' arrêtée' + (D.relances.arretees > 1 ? 's' : '') + ' par une réponse' : '') : 'à rallumer dans « SMS au bureau »', '']
       : ['Résolues', tous.filter(x => x.statut === 'RESOLVED').length, 'sur ' + tous.length + ' demandes', 'ok'], ['Dans une visite', tous.filter(x => (x.missions || []).some(m => !m.cloture)).length, 'missions en cours', '']];
   v.chips = [['ouvertes', 'Ouvertes', ouvertes.length], ['urgent', 'Urgentes', ouvertes.filter(x => x.urgent).length], ['NEW', 'Nouvelles', tous.filter(x => x.statut === 'NEW').length], ['IN_PROGRESS', 'En cours', tous.filter(x => x.statut === 'IN_PROGRESS').length],
-    ['sansrep', 'Sans réponse', ouvertes.filter(x => !x.reponse).length], ['retard', 'En retard', retard], ['sansdelai', 'Sans date limite', sansDelai], ['mission', 'En visite', tous.filter(x => (x.missions || []).length).length], ['RESOLVED', 'Résolues', tous.filter(x => x.statut === 'RESOLVED').length], ['toutes', 'Toutes', tous.length]]
+    ['sansrep', 'Sans réponse', ouvertes.filter(x => !x.reponse).length], ['retard', 'En retard', retard], ['sansdelai', 'Sans date limite', sansDelai], ['mission', 'En visite', tous.filter(x => (x.missions || []).length).length], ['taches', 'Tâches du bureau', tous.filter(x => x.tache && x.ouverte).length], ['RESOLVED', 'Résolues', tous.filter(x => x.statut === 'RESOLVED').length], ['toutes', 'Toutes', tous.length]]
     .map(([k, n, nb]) => ({ nom: n, n: nb, on: f === k, choisir: () => app.setState({ hdFiltre: k }) }));
   v.domaines = [{ id: '', nom: 'Tous les domaines' }].concat(Object.entries(D.domaines || {}).map(([id, nom]) => ({ id, nom: nom + ' (' + tous.filter(x => x.domaine === id).length + ')' }))).map(o => Object.assign(o, { on: o.id === fd }));
   v.poserDom = e => app.setState({ hdDom: e.target.value });
@@ -429,7 +504,8 @@ export function valsHelpdesk(app, c){
   v.q = S.hdQ || ''; v.poserQ = e => app.setState({ hdQ: e.target.value });
   const sel = L.some(x => x.id === S.hdSel) ? S.hdSel : (L[0] || {}).id;
   v.lignes = L.map(x => ({ id: x.id, ref: x.ref.replace('CASE-', ''), le: dm(x.cree), magasin: court(x.magasin), domaine: x.domaineNom, titre: x.titre, extrait: x.description.length > 110 ? x.description.slice(0, 110) + '…' : x.description,
-    consultant: x.consultant || '—', statut: x.statutNom, ton: TONS[x.statut] || '', rep: x.reponse ? 'répondue' : (x.ouverte ? 'sans réponse' : ''), repKo: !x.reponse && x.ouverte,
+    consultant: x.tache && x.tache.pour === 'franchise' ? 'Le franchisé' : (x.consultant || (x.tache ? x.tache.qui : '') || '—'), statut: x.statutNom,
+    tache: x.tache ? 'tâche du bureau, de ' + (x.tache.par || '—') + (x.tache.reponse ? ' · le franchisé a répondu' : '') : '', tacheRep: !!(x.tache && x.tache.reponse && x.ouverte), ton: TONS[x.statut] || '', rep: x.reponse ? 'répondue' : (x.ouverte ? 'sans réponse' : ''), repKo: !x.reponse && x.ouverte,
     age: jours(x.cree) + ' j', vieux: x.ouverte && jours(x.cree) > 60, ...echeance(x), ...relance(x), visite: (x.missions || []).filter(m => !m.cloture).map(m => 'visite ' + dm(m.visiteLe))[0] || '',
     origine: x.origineNom || '', origineTon: ORIG_TONS[x.origine] || '', origineSous: origineSous(x),
     urgent: !!x.urgent && x.ouverte, on: x.id === sel, choisir: () => app.setState({ hdSel: x.id, hdEnvoi: null }) }));
@@ -448,7 +524,10 @@ export function valsHelpdesk(app, c){
   const visites = (D.visites || {})[X.shop] || [];
   const visite = F.visite != null ? F.visite : (visites[0] || {}).id;
   v.fiche = {
-    id: X.id, ref: X.ref, titre: X.titre, urgent: !!X.urgent, sous: court(X.magasin) + ' · ' + X.domaineNom + ' · créée le ' + dm(X.cree) + ' (' + jours(X.cree) + ' j)' + (X.demandeur ? ' · ' + X.demandeur : ''),
+    id: X.id, ref: X.ref, titre: X.titre, urgent: !!X.urgent,
+    tache: X.tache ? 'Tâche du bureau, de ' + (X.tache.par || '—') + ' le ' + dm(X.tache.cree) + ', pour ' + (X.tache.pour === 'franchise' ? 'le franchisé' : X.tache.qui) + (X.tache.pour === 'consultant' ? ' · le magasin ne la voit pas' : '') : '',
+    pourConsultant: !!(X.tache && X.tache.pour === 'consultant'),
+    tacheRep: X.tache && X.tache.reponse ? { texte: X.tache.reponse, le: dm(X.tache.reponseLe) } : null, sous: court(X.magasin) + ' · ' + X.domaineNom + ' · créée le ' + dm(X.cree) + ' (' + jours(X.cree) + ' j)' + (X.demandeur ? ' · ' + X.demandeur : ''),
     statut: X.statutNom, ton: TONS[X.statut] || '', description: X.description, reponse: X.reponse, reponseLe: dm(X.reponseLe),
     statuts: Object.entries(D.statuts || {}).map(([id, nom]) => ({ id, nom, on: id === X.statut })),
     // La date limite : un délai à la réception ; une demande « Nouvelle » passe alors « En cours ».
@@ -468,7 +547,7 @@ export function valsHelpdesk(app, c){
         maintenant: X.ouverte && !E.enCours ? act('maintenant') : null };
     })() : null,
     delaiNote: X.echeance ? (X.ouverte ? (X.enRetard ? 'Dépassée de ' + (-X.joursRestants) + ' j' : (X.joursRestants === 0 ? 'Aujourd’hui' : 'Dans ' + X.joursRestants + ' j')) + ' : à respecter avant le ' : 'Était fixée au ') + dm(X.echeance)
-        + (X.echeancePar ? ' · fixée par ' + X.echeancePar + (X.echeanceLe ? ' le ' + dm(X.echeanceLe) : '') : '') + '. Le franchisé voit « réponse prévue d’ici le ' + dm(X.echeance) + ' ».'
+        + (X.echeancePar ? ' · fixée par ' + X.echeancePar + (X.echeanceLe ? ' le ' + dm(X.echeanceLe) : '') : '') + '.' + (X.tache && X.tache.pour === 'consultant' ? '' : ' Le franchisé voit « ' + (X.tache ? 'à faire avant le ' : 'réponse prévue d’ici le ') + dm(X.echeance) + ' ».')
       : (X.ouverte ? 'À fixer à la réception : le délai que vous tiendrez' + (X.statut === 'NEW' ? ' (la demande passe « En cours »)' : '') + '.' : 'Aucune date limite.'),
     poserStatut: e => { const st = e.target.value; if (st !== X.statut) { envoyer(app, '/helpdesk/demandes/' + X.id + '/statut', { statut: st }, () => statutLocal(app, X.id, st)); } },
     consultants: cons && cons.consultants ? [{ id: '', nom: X.consultant ? X.consultant + ' (actuel)' : '— choisir —' }].concat(cons.consultants.map(k => ({ id: String(k.id), nom: k.nom }))) : [{ id: '', nom: cons && cons.chargement ? 'lecture…' : (X.consultant || '—') }],

@@ -45,6 +45,7 @@ require __DIR__ . '/../../../consultant/src/visites_conformite.php';
 require __DIR__ . '/../../../consultant/src/visites_cadre.php';
 require __DIR__ . '/../../../consultant/src/franchises.php';
 require __DIR__ . '/../../../consultant/src/suivi.php';
+require __DIR__ . '/../../../consultant/src/plan_fil.php';               // Le fil du Plan d'action du dashboard magasin (18/12/2026)
 require __DIR__ . '/../../../consultant/src/audits.php';          // Pilotage › Audit fournisseurs (12/11/2026)
 require __DIR__ . '/../../../consultant/src/suivi_sources.php';
 require __DIR__ . '/../../../shared/src/smtp.php';
@@ -611,6 +612,8 @@ function route(string $method, string $path): mixed
     if (($c = btqRoute($method, $path)) !== null) { return $c; }
     // Mon marketing · Campagnes locales et Mon catalogue · Supports marketing (03/12/2026, panel/src/campagnes_tfb.php).
     if (($c = cpgRoute($method, $path)) !== null) { return $c; }
+    // Le fil du Plan d'action (18/12/2026, consultant/src/plan_fil.php) : visites, visios, rapports, actions du magasin.
+    if (($c = pafRoute($method, $path)) !== null) { return $c; }
     // Se former et aide › Assistance (03/12/2026, panel/src/assistance_tfb.php).
     if (($c = astRoute($method, $path)) !== null) { return $c; }
     // Trésorerie › Redevances (03/12/2026, panel/src/redevances_tfb.php).
@@ -633,7 +636,7 @@ function route(string $method, string $path): mixed
     if (($c = smsfRoute($method, $path)) !== null) { return $c; }
     // L'assistant › les modèles de graphiques d'un magasin (17/11/2026, src/franchise/assistant_ia.php, tables aia_).
     if (($c = aiaRoute($method, $path)) !== null) { return $c; }
-    // Les bundles du Coach Vente (17/11/2026) : /assistant/magasin/bundles*, onglet Promotions, src/franchise/bundles.php.
+    // Les bundles du Spécialiste vente (17/11/2026) : /assistant/magasin/bundles*, onglet Promotions, src/franchise/bundles.php.
     if (($c = bndRoute($method, $path)) !== null) { return $c; }
     // Le portail Commercial (19/11/2026) : /commercial/… (commercial/src/commercial.php, tables sm_).
     if (($c = smRoute($method, $path)) !== null) { return $c; }
@@ -950,6 +953,7 @@ function route(string $method, string $path): mixed
             $path === '/helpdesk/relances/cron'       => ep_helpdesk_relances_cron(),   // l'horloge des relances SMS (20/11/2026)
             $path === '/helpdesk/a-traiter'           => ep_helpdesk_a_traiter(),   // la carte « Demandes à traiter » de l'accueil (21/11/2026)
             $path === '/helpdesk/sms/remise'          => ep_helpdesk_sms_remise(),   // le statut de remise d'un SMS d'essai (21/11/2026)
+            $path === '/helpdesk/consultants'         => ep_helpdesk_equipe(),   // à qui confier une tâche du bureau (18/12/2026)
             (bool) preg_match('#^/helpdesk/demandes/(\d+)/consultants$#', $path, $mh) => ep_helpdesk_consultants((int) $mh[1]),
             // Vérification, lot 2 (31/10/2026) : l'audit des flux et les fuites par magasin.
             $path === '/verification/flux'            => ep_verification_flux(),
@@ -1342,6 +1346,7 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/produits/parametrage') { return wr_produits_parametrage(); }
     if ($method === 'POST' && $path === '/produits/categories-sections') { return wr_produits_categories_sections(); }
     if ($method === 'POST' && $path === '/helpdesk/magasin') { return wr_helpdesk_magasin(); }
+    if ($method === 'POST' && $path === '/helpdesk/taches') { return wr_helpdesk_tache(); }   // une tâche du bureau (18/12/2026)
     if ($method === 'PUT' && $path === '/helpdesk/sms') { return wr_helpdesk_sms(); }
     if ($method === 'POST' && $path === '/helpdesk/sms/essai') { return wr_helpdesk_sms_essai(); }
     if ($method === 'POST' && preg_match('#^/helpdesk/demandes/(\d+)/(repondre|statut|consultant|visite|delai|relances|origine)$#', $path, $m)) {

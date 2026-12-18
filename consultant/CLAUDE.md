@@ -204,6 +204,28 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   « · proposé » / « · validé », Valider / Reprendre ; l'écran n'envoie que les champs changés, la phrase par défaut est
   `suRapportPhraseDefaut`). Banc : `php consultant/bin/tests_visites_rapport_auto.php`. Captures du code réel et vérifications :
   `node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js`, `reel-courriel.js`, `reel-rapport.js` (`LISEZMOI.md`, « Après réel »).
+- **Tâches du bureau** (18/12/2026, Sam : « je dois aussi pouvoir moi-même rajouter une tâche au helpdesk vers un autre
+  consultant ou franchisé », puis « Coder avec les recos » ; maquette `docs/maquettes/helpdesk-nouvelle-tache`) : « + Nouvelle
+  tâche » de Franchisés › Demandes des franchisés (`helpdesk-vals.js` `valsNouvelle`, `helpdesk-tpl.js` `nouvelle`) ;
+  `POST /helpdesk/taches` et `GET /helpdesk/consultants` (`/panel/consultants`), siège seul (`src/helpdesk.php`, table
+  `con_hdk_tache`). Pour un consultant : `POST /cases` SANS `shop_id`, attribuée (`PATCH /cases/{id}/consultant`), le magasin
+  gardé au cockpit et jamais montré au magasin (`hdkFiltrerMagasin`, aussi dans `panel/src/assistance_tfb.php`). Pour le
+  franchisé : sous son magasin, « tâche du bureau » dans Assistance › Mes demandes, où il répond
+  (`POST /dashboard/assistance/tache/repondre`, gardée dans `con_hdk_tache` : TF Buddy n'a pas de commentaire sur une
+  demande). Toujours « En cours » avec sa date limite ; SMS au consultant (son numéro de « SMS au bureau ») ou au franchisé
+  (`suTel`) ; sans réponse : « issue incertaine », jamais renvoyée. Pas des actions du plan (lues dans son fil, 18/12/2026). Pas encore vu en ligne : que
+  TF Buddy accepte `POST /cases` sans `shop_id` avec le compte admin. Tests : `php consultant/bin/tests_helpdesk_taches.php` ;
+  gestes : `node consultant/docs/maquettes/helpdesk-nouvelle-tache/capturer-code.cjs`.
+- **Le fil du Plan d'action** (18/12/2026, Sam : « dans le plan d'action on doit pouvoir avoir un fil (comme celui de
+  franchisé suivi) … », puis « Coder avec les recos » ; maquette `docs/maquettes/plan-action-fil`) : `src/plan_fil.php`
+  (préfixe `paf`), écran `panel/public/dashboard/plan-fil.js` (remplace la liste du Plan d'action du dashboard). Routes sous
+  `/dashboard/plan-action/` (session du magasin, son seul magasin) : `GET …/fil?shop=&mois=` (actions sans `propose` ni
+  `interne`, rapports envoyés par `suRapportFranchiseVue` — la vue de « Mon suivi » —, prochaine visite, client mystère
+  montré ; selon `voit` ; 12 mois, 36 au plus ; jamais le commentaire d'un pas ni le fil interne du siège), `POST …/correction`,
+  `…/photo-visio`, `…/lu` (les gestes de « Mon suivi » : `suCorrectionDuMagasin`, `suPhotoVisioDuMagasin`,
+  `suRapportLuParMagasin`, que les routes au jeton appellent aussi). Les tâches du bureau y sont lues par l'écran
+  (`/dashboard/assistance/demandes`), sans devenir des actions. Au téléphone on lit. Tests :
+  `php consultant/bin/tests_plan_fil.php` ; gestes : `node consultant/docs/maquettes/plan-action-fil/capturer-code.cjs`.
 - **Origine des demandes du helpdesk** (18/12/2026, Sam ; `docs/maquettes/origine-demandes/LISEZMOI.md`) : colonne
   « Origine » après « Réf. » dans Demandes des franchisés, son filtre et son choix sur la fiche. Déduite
   (`hdkOrigineDeduite` : Automatique pour `webshop_billing_vat_conflict`, Formulaire quand la ligne de `con_hdk_demande` a
