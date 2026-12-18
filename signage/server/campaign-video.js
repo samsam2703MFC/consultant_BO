@@ -90,7 +90,7 @@ export async function marketingCampaigns(req) {
 }
 
 // ---- rattachements ---------------------------------------------------------
-function storeMatcher() {
+export function storeMatcher() {
   const db = getDb();
   const sig = db.prepare("SELECT id, name FROM mar_sig_stores WHERE id != 'st-new'").all();
   const byExt = {};

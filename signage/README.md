@@ -364,6 +364,40 @@ Réglage : `SIG_MARKETING_API_URL` (base des routes du module ; défaut : `SIG_M
 `/promotions`, `/bundles`, `/vouchers`, `/campaigns/{id}/production-sections` ; écrite :
 `PUT /campaigns/{id}/production-sections/ecrans`.
 
+### Stories Facebook / Instagram (rendu 1080 × 1920)
+
+Plan du 18/12/2026, « publication FB et IG par le community manager » (`docs/superpowers/plans/` à la racine) :
+le community manager du Marketing prépare une story à partir d'une **vidéo écran** (un film à scènes qui passe
+dans le magasin) ou d'une **animation** faite dans l'éditeur du film. La régie la rend (`server/story-render.js`) :
+
+- un Chromium sans écran (`playwright-core`, version exacte dans `package.json`) ouvre `render-story.html`,
+  servi par la régie elle-même ; la page dessine la scène par `drawScene` (le moteur des écrans) sur un canevas
+  1080 × 1920 en composition portrait, avec les **prix et la langue du magasin** (même finition qu'à la
+  diffusion) ;
+- image par image : l'instant `i / 30` est dessiné puis capturé en PNG (un calque vidéo est calé sur cet
+  instant, `currentTime` puis `seeked`), et ffmpeg en fait un MP4 H.264, 30 images/s, `yuv420p`,
+  `+faststart` ; l'image de la 2e seconde devient l'aperçu (JPG). Rien n'est joué en temps réel ;
+- rangement : OVHcloud Object Storage s'il est configuré (`stories/<id>.mp4` et `.jpg`, objets
+  `public-read` : Meta va les chercher), sinon `<dossier de la base>/stories/` (`data/stories/` sur le
+  serveur), servi à `/signage/stories/<id>.mp4|jpg` — seuls ces deux fichiers d'un rendu sont servis ;
+- un rendu à la fois (file en mémoire), 120 s au plus (`SIG_STORY_TIMEOUT_S`), table `mar_sig_story_render`
+  (`attente` → `rendu` → `pret` | `erreur`). Un rendu impossible finit en `erreur` avec la phrase qui le dit
+  (« ce film n'a pas de scènes… », « média absent : media/… », « ffmpeg absent du serveur », « Chromium absent
+  du serveur… », « stockage S3 : … », « le rendu a dépassé 120 s… ») : jamais de story vide ni de MP4 tronqué.
+
+Routes (session de la régie en administrateur, **ou** session du module Marketing : le navigateur ouvert sur
+le Marketing appelle `/signage/api/v1/…` avec ses cookies, `credentials: 'include'`) :
+`GET /story-config` (adresse du Marketing, format), `GET /story-films?source=animation|video_ecran&store=`,
+`POST /story-renders {filmId, storeId}` → 202, `GET /story-renders/{id}`. Le `filmId` d'une story est l'id de
+l'élément « scènes » de la bibliothèque ; le magasin est l'id de la régie (`storeName` / `erpShopId` acceptés,
+rattachés comme le fait l'assistant vidéo).
+
+Serveur : ffmpeg (apt) et Chromium (`playwright-core install --with-deps chromium`, dans
+`/opt/signage-chromium`, `PLAYWRIGHT_BROWSERS_PATH` posé par `deploy/signage.service`) sont installés par la
+livraison ; une panne y est annoncée sans arrêter le reste. Réglages facultatifs dans
+`/etc/signage/signage.env` : `SIG_CHROMIUM_PATH` (autre binaire Chromium), `SIG_FFMPEG_PATH`,
+`SIG_STORY_TIMEOUT_S`. En local : `SIG_CHROMIUM_PATH` si le Chromium de Playwright n'est pas installé.
+
 ### Publication (versionnée, atomique) + tests live
 « Publier sur le réseau » crée un **snapshot** en base :
 
@@ -822,7 +856,7 @@ qui la portent restent visibles ; la liste ne peut pas être vidée.
 ## Tests
 
 ```bash
-npm test              # serveur jetable (BDD temporaire) + TFBuddy, Claude et Marketing simulés + cycle complet — 101 tests
+npm test              # serveur jetable (BDD temporaire) + TFBuddy, Claude et Marketing simulés + cycle complet — 107 tests
 npm run test:live     # lecture seule contre http://localhost:8080 (ou BASE_URL / 1er argument)
 npm run test:live:full            # cycle complet contre l'instance courante (publie réellement)
 node test/live-test.js http://185.180.206.46/signage --password=… --mutate
@@ -837,7 +871,7 @@ livraison de l'assignation au player, remontée de version par heartbeat.
 ## API (extrait)
 
 ```
-publics        : GET /api/v1/health · fichiers statiques
+publics        : GET /api/v1/health · fichiers statiques · /stories/{id}.mp4|jpg (stories sans S3)
 session admin  : POST /api/v1/login · /logout · GET /me
                  GET /state · PUT /draft · GET /fleet · POST /publish
                  POST /stores/{id} (combo écrans · langue · coordonnées)
@@ -853,6 +887,8 @@ session admin  : POST /api/v1/login · /logout · GET /me
                  GET /campaign-video/films/{id}/runs · POST /campaign-video/sweep (vidéo de campagne)
                  GET /film-media/marketing · GET /film-media/webshop · GET /film-media/file?u=|w=
                  POST /film-media/import {source, id|url} · POST /film-media/cutout {mediaId} (éditeur du film)
+                 GET /story-config · GET /story-films · POST /story-renders · GET /story-renders/{id}
+                   (stories ; aussi avec la session du module Marketing)
                  PATCH /tfb-promos/{id} (autres promotions TFBuddy : X + Y, quantité, remises, bons)
                  PUT /tfb-badges (style des badges : famille TFBuddy → sous-type)
                  GET /translations?lang= · POST /translations/propose|validate|reject
