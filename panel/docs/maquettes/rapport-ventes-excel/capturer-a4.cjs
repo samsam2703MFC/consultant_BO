@@ -10,7 +10,7 @@ const path = require('path');
     await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
     await p.pdf({ path: path.join(__dirname, nom + '.pdf'), format: 'A4', printBackground: true, preferCSSPageSize: true });
     const feuilles = await p.$$('.page');
-    for (let i = 0; i < Math.min(feuilles.length, 2); i++) { await feuilles[i].screenshot({ path: path.join(__dirname, nom + '-' + (i + 1) + '.png') }); }
+    for (let i = 0; i < Math.min(feuilles.length, 3); i++) { await feuilles[i].screenshot({ path: path.join(__dirname, nom + '-' + (i + 1) + '.png') }); }
     console.log('✓', nom, feuilles.length, 'pages');
     await p.close();
   }

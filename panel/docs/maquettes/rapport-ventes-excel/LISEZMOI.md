@@ -3,7 +3,8 @@
 Sam, 18/12/2026 : « récupérer en Excel un fichier entre deux dates trié par secteur, catégorie et produit », puis « rajouter
 un rapport jour par jour (check box : pas une somme par catégorie et produit mais bien jour par jour, un en dessous de
 l'autre, le détail des ventes), un check box avec ou sans prix et marge (les colonnes existantes), et un multi check box
-(drop list) pour les secteurs, catégories, produits ; fais une maquette ».
+(drop list) pour les secteurs, catégories, produits ; fais une maquette », puis « rajoute les poubelles du jour si
+encodées ».
 
 Le point de départ : Les chiffres › Rapports › **Ventes et marge**. Il donne déjà deux dates, un PDF et un CSV (groupe ›
 catégorie › produit, la somme de la période, trié par CA). Montants de ce dossier : FICTIFS (banc, `rapports_sim.php`).
@@ -36,6 +37,24 @@ un atelier ». Un bouton « A4 en grand » à côté du PDF. La première versio
   page du jour. La maquette coupe à 24 lignes ; le code remplira chaque page jusqu'en bas.
 - Le PDF passe par le moteur des documents du cockpit (`rapPdfRendu`, wkhtmltopdf), comme les autres documents composés.
 
+## Les poubelles du jour
+
+Sam, 18/12/2026 : « rajoute les poubelles du jour si encodées ».
+
+- À côté des pièces vendues (« Quantité » devient **Vendus**), une colonne **Jetés** : les pertes que le magasin a encodées
+  dans TF Buddy ce jour-là (péremption, casse, qualité, dégustation, autre ; toutes raisons ensemble). 0 : la case reste vide.
+- **Un jour sans aucune perte encodée** n'est pas un jour à 0 jeté : l'Excel le dit « pas encodé » dans « Total par jour »,
+  l'A4 écrit « — » et une ligne sous le titre. La rangée 2 du fichier dit quels jours sont encodés (« Pertes encodées le 14,
+  15 et 17/12 ; rien d'encodé le 16/12 »). Dans la maquette, le 16/12 est ce jour-là.
+- Avec « Prix et marge » : **Coût des jetés** (pièces jetées × coût matière d'une pièce ; vide si la recette n'a pas de
+  coût). « Total par jour » ajoute **Jetés / vendus** (le `pct_waste_to_sold` de TF Buddy).
+- **La marge reste celle des ventes** de TF Buddy : le coût des jetés est à côté, il n'est pas retiré.
+- Un produit jeté mais pas vendu ce jour-là aura sa ligne, avec 0 vendu (la maquette n'en montre pas).
+- La source : `GET /shops/{s}/products/waste?date_from=J&date_to=J`, un appel par jour (avec le jour par jour) ou un pour la
+  période. **Cette réponse porte aussi la fiche du magasin (mot de passe de la boîte mail, banque) : seuls les chiffres
+  sortent, par `pdtPertes` / `pdtPerte` (`panel/src/produits_tfb.php`)**, comme pour Produits › Pertes. Le rapprochement se
+  fait sur le n° du produit.
+
 ## Ce que fait l'écran
 
 1. **Trois listes à cocher** : Secteurs, Catégories, Produits. Chacune a une recherche, « Tout cocher » et « Tout décocher ».
@@ -61,14 +80,17 @@ ligne y porte `sector_name`, `group_name`, `category_name` et `product_name`. Jo
    124 n'en ont pas (les boissons, par exemple). Elles iraient dans « Sans secteur ». Le groupe, lui, est toujours rempli.
    Recommandé : garder le secteur, ajouter le groupe en colonne (c'est fait dans la maquette), et faire compléter les
    secteurs dans TF Buddy.
-2. **La durée du « jour par jour ».** Il faut un appel à TF Buddy par jour (jusqu'à 60 s chacun). Recommandé : 62 jours
+2. **La durée du « jour par jour ».** Il faut deux appels à TF Buddy par jour, les ventes et les pertes (jusqu'à 60 s chacun). Recommandé : 62 jours
    au plus, lus 4 à la fois ; au-delà, la case est grisée et l'écran le dit.
 3. **Le PDF** reste la somme de la période (un PDF jour par jour serait très long). Il suit quand même les filtres.
 4. **Le tableau de l'écran** suit les filtres et reste groupé par groupe et catégorie. Une autre option : le grouper par
    secteur.
+5. **Les jetés à l'écran.** Recommandé : la colonne Jetés seulement dans les fichiers (Excel, CSV, A4) ; le tableau de
+   l'écran reste celui des ventes (Produits › Pertes montre déjà les pertes).
 
 ## Ce que le code fera, une fois validé
 
+- Les pertes : lues par `pdtPertes` (les chiffres seuls), rapprochées par n° de produit, « pas encodé » pour un jour vide.
 - `panel/src/rapports_tfb.php` : un type `marge-xlsx` (par `xlsxClasseur`, `panel/src/xlsx.php`), les paramètres
   `secteurs`, `categories`, `produits` (listes), `jour` et `prix` pour `marge`, `marge-pdf`, `marge-csv` et `marge-xlsx`.
   Une vraie date Excel dans la colonne Date : un format `date` à ajouter à `xlsx.php`.

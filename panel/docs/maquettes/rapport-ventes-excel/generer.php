@@ -18,20 +18,26 @@ const MQ_AU = '2026-12-17';
 const MQ_SECTEURS = ['Pains' => 'Boulangerie & Pâtisserie', 'Viennoiseries' => 'Boulangerie & Pâtisserie', 'Pâtisseries' => 'Boulangerie & Pâtisserie',
     'Saint-Nicolas' => 'Boulangerie & Pâtisserie', 'Snacking' => 'Traiteur', 'Épicerie' => 'Epicerie'];
 const MQ_SANS = 'Sans secteur';
+const MQ_SANS_PERTES = ['2026-12-16'];   // un jour sans perte encodée, pour la maquette
 const MQ_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
 /** Les lignes d'un jour, à plat : secteur, groupe, catégorie, produit, chiffres (CA HT = TTC ÷ (1 + TVA), règle 15 B). */
 function mqJour(string $j): array
 {
     $L = [];
+    $encode = !in_array($j, MQ_SANS_PERTES, true);
     foreach (bancRptMargeLignes($j, $j) as $l) {
         $g = $l['group_name'];
         $tva = $g === 'Boissons froides' ? 0.21 : 0.06;
         $ht = round((float) $l['sales_value'] / (1 + $tva), 2);
         $connu = !$l['cost_unknown'];
+        $q = (float) $l['sold_qty'];
         $cout = $connu ? round((float) $l['total_cost'], 2) : null;
+        // Les pertes du jour (FICTIVES) : seulement si le magasin en a encodé ce jour-là ; sinon null (« pas encodé »).
+        $jetes = $encode ? (bancRptN($l['product_name'] . $j, 0, 9) >= 6 ? (float) bancRptN($l['product_name'] . $j . 'p', 1, 4) : 0.0) : null;
+        $coutJ = $jetes === null || $cout === null || $q <= 0 ? null : round($cout / $q * $jetes, 2);
         $L[] = ['date' => $j, 'secteur' => MQ_SECTEURS[$g] ?? MQ_SANS, 'groupe' => $g, 'cat' => $l['category_name'], 'nom' => $l['product_name'],
-            'q' => (float) $l['sold_qty'], 'ht' => $ht, 'cout' => $cout, 'marge' => $connu ? round($ht - $cout, 2) : null];
+            'q' => $q, 'ht' => $ht, 'cout' => $cout, 'marge' => $connu ? round($ht - $cout, 2) : null, 'jetes' => $jetes, 'coutJ' => $coutJ];
     }
     return $L;
 }
@@ -44,77 +50,98 @@ function mqTri(array $L, bool $parJour): array
     return $L;
 }
 
+/** Une somme qui reste null tant qu'aucune valeur n'est connue (les pertes d'une période sans aucun encodage). */
+function mqPlus(?float $a, ?float $b): ?float { return $a === null ? $b : ($b === null ? $a : $a + $b); }
+
 /** La somme des lignes d'un même produit (le fichier cumulé d'aujourd'hui, avec le secteur en plus). */
 function mqCumul(array $L): array
 {
     $P = [];
     foreach ($L as $l) {
         $k = $l['secteur'] . '|' . $l['groupe'] . '|' . $l['cat'] . '|' . $l['nom'];
-        $P[$k] ??= ['date' => '', 'secteur' => $l['secteur'], 'groupe' => $l['groupe'], 'cat' => $l['cat'], 'nom' => $l['nom'], 'q' => 0.0, 'ht' => 0.0, 'cout' => 0.0, 'marge' => 0.0];
+        $P[$k] ??= ['date' => '', 'secteur' => $l['secteur'], 'groupe' => $l['groupe'], 'cat' => $l['cat'], 'nom' => $l['nom'], 'q' => 0.0, 'ht' => 0.0, 'cout' => 0.0, 'marge' => 0.0,
+            'jetes' => null, 'coutJ' => null];
         $P[$k]['q'] += $l['q']; $P[$k]['ht'] += $l['ht'];
         if ($l['cout'] === null || $P[$k]['cout'] === null) { $P[$k]['cout'] = null; $P[$k]['marge'] = null; }
         else { $P[$k]['cout'] += $l['cout']; $P[$k]['marge'] += $l['marge']; }
+        $P[$k]['jetes'] = mqPlus($P[$k]['jetes'], $l['jetes']); $P[$k]['coutJ'] = mqPlus($P[$k]['coutJ'], $l['coutJ']);
     }
     return array_values($P);
 }
 
 function mqTotal(array $L): array
 {
-    $t = ['q' => 0.0, 'ht' => 0.0, 'htC' => 0.0, 'cout' => 0.0, 'marge' => 0.0];
+    $t = ['q' => 0.0, 'ht' => 0.0, 'htC' => 0.0, 'cout' => 0.0, 'marge' => 0.0, 'jetes' => null, 'coutJ' => null];
     foreach ($L as $l) {
         $t['q'] += $l['q']; $t['ht'] += $l['ht'];
         if ($l['cout'] !== null) { $t['htC'] += $l['ht']; $t['cout'] += $l['cout']; $t['marge'] += $l['marge']; }
+        $t['jetes'] = mqPlus($t['jetes'], $l['jetes']); $t['coutJ'] = mqPlus($t['coutJ'], $l['coutJ']);
     }
     $t['pct'] = $t['htC'] > 0 ? $t['marge'] / $t['htC'] : null;
+    $t['pctJ'] = $t['jetes'] === null || $t['q'] <= 0 ? null : $t['jetes'] / $t['q'];   // jetés ÷ vendus, comme TF Buddy (pct_waste_to_sold)
     return $t;
 }
 
 function mqDateLib(string $j): string { return substr($j, 8, 2) . '/' . substr($j, 5, 2) . '/' . substr($j, 0, 4); }
 function mqJourLib(string $j): string { return MQ_JOURS[(int) (new DateTimeImmutable($j))->format('w')]; }
 
+/** « Pertes encodées le 14, 15 et 17/12 ; rien d'encodé le 16/12. » */
+function mqPertesPhrase(array $L): string
+{
+    $J = [];
+    foreach ($L as $l) { $J[$l['date']] = ($J[$l['date']] ?? false) || $l['jetes'] !== null; }
+    ksort($J);
+    $oui = array_keys(array_filter($J)); $non = array_keys(array_filter($J, static fn ($x) => !$x));
+    $liste = static fn (array $D) => count($D) === 1 ? substr($D[0], 8, 2) . '/' . substr($D[0], 5, 2) : implode(', ', array_map(static fn ($d) => (string) (int) substr($d, 8, 2), array_slice($D, 0, -1))) . ' et ' . (int) substr(end($D), 8, 2) . '/' . substr(end($D), 5, 2);
+    if ($oui === []) { return 'Aucune perte encodée sur la période.'; }
+    return 'Pertes encodées le ' . $liste($oui) . ($non !== [] ? ' ; rien d’encodé le ' . $liste($non) : '') . '.';
+}
+
 /**
  * Le classeur. $o : parJour, prix (avec prix et marge), filtres [secteurs, categories, produits] (listes vides = tout),
- * la note de la rangée 2 dit la période et les filtres.
+ * la note de la rangée 2 dit la période, les filtres et les jours où des pertes sont encodées.
  */
 function mqClasseur(array $tout, array $o): array
 {
     $f = $o['filtres'];
     $L = array_values(array_filter($tout, static fn ($l) => ($f['secteurs'] === [] || in_array($l['secteur'], $f['secteurs'], true))
         && ($f['categories'] === [] || in_array($l['cat'], $f['categories'], true)) && ($f['produits'] === [] || in_array($l['nom'], $f['produits'], true))));
+    $pertes = mqPertesPhrase($L);
     $L = mqTri($o['parJour'] ? $L : mqCumul($L), $o['parJour']);
     $quoi = static fn (array $x, string $tous) => $x === [] ? $tous : implode(', ', $x);
     $note = 'Du ' . mqDateLib(MQ_DU) . ' au ' . mqDateLib(MQ_AU) . ' · Secteurs : ' . $quoi($f['secteurs'], 'tous') . ' · Catégories : ' . $quoi($f['categories'], 'toutes')
-        . ' · Produits : ' . $quoi($f['produits'], 'tous') . ($o['prix'] ? '. Montants hors TVA.' : '.');
-    $E = ['Secteur', 'Groupe', 'Catégorie', 'Produit', 'Quantité']; $F = ['txt', 'txt', 'txt', 'txt', 'int']; $W = [24, 18, 22, 30, 10];
+        . ' · Produits : ' . $quoi($f['produits'], 'tous') . '. ' . $pertes . ($o['prix'] ? ' Montants hors TVA.' : '');
+    $E = ['Secteur', 'Groupe', 'Catégorie', 'Produit', 'Vendus', 'Jetés']; $F = ['txt', 'txt', 'txt', 'txt', 'int', 'int']; $W = [24, 18, 22, 30, 9, 9];
     if ($o['parJour']) { array_unshift($E, 'Date', 'Jour'); array_unshift($F, 'txt', 'txt'); array_unshift($W, 12, 10); }
-    if ($o['prix']) { array_push($E, 'CA HT', 'Coût matière', 'Marge', 'Marge %', 'Coût connu'); array_push($F, 'eur', 'eur', 'eur', 'pct', 'txt'); array_push($W, 12, 13, 12, 10, 11); }
+    if ($o['prix']) { array_push($E, 'CA HT', 'Coût matière', 'Marge', 'Marge %', 'Coût des jetés', 'Coût connu'); array_push($F, 'eur', 'eur', 'eur', 'pct', 'eur', 'txt'); array_push($W, 12, 13, 12, 10, 13, 11); }
     $chiffres = static fn (array $l) => [round($l['ht'], 2), $l['cout'] === null ? null : round($l['cout'], 2), $l['marge'] === null ? null : round($l['marge'], 2),
-        $l['marge'] === null || $l['ht'] <= 0 ? null : round($l['marge'] / $l['ht'], 4), $l['cout'] === null ? 'non' : 'oui'];
+        $l['marge'] === null || $l['ht'] <= 0 ? null : round($l['marge'] / $l['ht'], 4), $l['coutJ'] ? round($l['coutJ'], 2) : null, $l['cout'] === null ? 'non' : 'oui'];
     $lignes = array_map(static function ($l) use ($o, $chiffres) {
-        $r = [$l['secteur'], $l['groupe'], $l['cat'], $l['nom'], $l['q']];
+        $r = [$l['secteur'], $l['groupe'], $l['cat'], $l['nom'], $l['q'], $l['jetes'] ?: null];   // 0 ou pas encodé : la case reste vide
         if ($o['parJour']) { array_unshift($r, mqDateLib($l['date']), mqJourLib($l['date'])); }
         return $o['prix'] ? array_merge($r, $chiffres($l)) : $r;
     }, $L);
     $T = mqTotal($L);
-    $tot = array_merge(array_fill(0, count($E) - ($o['prix'] ? 6 : 1), null), [$T['q']]);
+    $tot = array_merge(array_fill(0, count($E) - ($o['prix'] ? 8 : 2), null), [$T['q'], $T['jetes']]);
     $tot[0] = 'Total';
-    if ($o['prix']) { array_push($tot, round($T['ht'], 2), round($T['cout'], 2), round($T['marge'], 2), $T['pct'] === null ? null : round($T['pct'], 4), null); }
+    if ($o['prix']) { array_push($tot, round($T['ht'], 2), round($T['cout'], 2), round($T['marge'], 2), $T['pct'] === null ? null : round($T['pct'], 4), $T['coutJ'] === null ? null : round($T['coutJ'], 2), null); }
     $titre = 'Ventes et marge · L’Atelier By Gosselies' . ($o['parJour'] ? ' · jour par jour' : '');
     $feuilles = [['nom' => $o['parJour'] ? 'Jour par jour' : 'Ventes et marge', 'titre' => $titre, 'note' => $note, 'entetes' => $E, 'lignes' => $lignes,
         'formats' => $F, 'largeurs' => $W, 'total' => $tot]];
-    if ($o['parJour']) {   // la seconde feuille : le total de chaque jour
+    if ($o['parJour']) {   // la seconde feuille : le total de chaque jour, ses pertes ou « pas encodé »
         $J = [];
         foreach ($L as $l) { $J[$l['date']][] = $l; }
-        $E2 = ['Date', 'Jour', 'Quantité']; $F2 = ['txt', 'txt', 'int']; $W2 = [12, 10, 10];
-        if ($o['prix']) { array_push($E2, 'CA HT', 'Coût matière', 'Marge', 'Marge %'); array_push($F2, 'eur', 'eur', 'eur', 'pct'); array_push($W2, 12, 13, 12, 10); }
+        $E2 = ['Date', 'Jour', 'Vendus', 'Jetés', 'Jetés / vendus']; $F2 = ['txt', 'txt', 'int', 'int', 'pct']; $W2 = [12, 10, 10, 12, 14];
+        if ($o['prix']) { array_push($E2, 'CA HT', 'Coût matière', 'Marge', 'Marge %', 'Coût des jetés'); array_push($F2, 'eur', 'eur', 'eur', 'pct', 'eur'); array_push($W2, 12, 13, 12, 10, 13); }
         $L2 = [];
         foreach ($J as $d => $X) {
             $t = mqTotal($X);
-            $r = [mqDateLib($d), mqJourLib($d), $t['q']];
-            $L2[] = $o['prix'] ? array_merge($r, [round($t['ht'], 2), round($t['cout'], 2), round($t['marge'], 2), $t['pct'] === null ? null : round($t['pct'], 4)]) : $r;
+            $r = [mqDateLib($d), mqJourLib($d), $t['q'], $t['jetes'] ?? 'pas encodé', $t['pctJ'] === null ? null : round($t['pctJ'], 4)];
+            $L2[] = $o['prix'] ? array_merge($r, [round($t['ht'], 2), round($t['cout'], 2), round($t['marge'], 2), $t['pct'] === null ? null : round($t['pct'], 4),
+                $t['coutJ'] === null ? null : round($t['coutJ'], 2)]) : $r;
         }
-        $t2 = ['Total', null, $T['q']];
-        if ($o['prix']) { array_push($t2, round($T['ht'], 2), round($T['cout'], 2), round($T['marge'], 2), $T['pct'] === null ? null : round($T['pct'], 4)); }
+        $t2 = ['Total', null, $T['q'], $T['jetes'], $T['pctJ'] === null ? null : round($T['pctJ'], 4)];
+        if ($o['prix']) { array_push($t2, round($T['ht'], 2), round($T['cout'], 2), round($T['marge'], 2), $T['pct'] === null ? null : round($T['pct'], 4), $T['coutJ'] === null ? null : round($T['coutJ'], 2)); }
         $feuilles[] = ['nom' => 'Total par jour', 'titre' => $titre, 'note' => $note, 'entetes' => $E2, 'lignes' => $L2, 'formats' => $F2, 'largeurs' => $W2, 'total' => $t2];
     }
     return $feuilles;
@@ -198,7 +225,7 @@ tr.nj td { border-top: 1px solid #999; }
 tr.saut td { color: #999; font-style: italic; text-align: center; }
 .onglets { display: flex; gap: 2px; background: #f2f2f2; border-top: 1px solid #ddd; padding: 0 8px; font-size: 12px; }
 .onglets span { padding: 4px 12px; color: #555; } .onglets span.on { background: #fff; color: #1F6E43; font-weight: 600; border-bottom: 2px solid #1F6E43; }
-.sous { margin-top: 10px; width: 760px; }
+.sous { margin-top: 10px; width: 1000px; }
 CSS;
 file_put_contents(__DIR__ . '/excel.html', '<!doctype html><html lang="fr"><meta charset="utf-8"><title>Ventes et marge en Excel</title><style>' . $css . '</style><body>'
     . '<h1>Ventes et marge en Excel · les fichiers d’exemple</h1><p class="s">Banc, montants FICTIFS, Gosselies du 14 au 17/12/2026. Les vrais fichiers sont à côté de cette page (.xlsx).</p>'
