@@ -126,7 +126,8 @@ function sfAbCalendrier(string $shop): array
 function sfAbCanaux(array $tpl): array
 {
     $r = sfRegles();
-    return ['fb' => !empty($tpl['fb']) && !empty($r['fb']), 'ig' => !empty($tpl['ig']) && !empty($r['ig']) && !socIgUnique()];
+    // Pas d'Instagram pour les posts du magasin (17/12/2026, maquette docs/maquettes/magasin-sans-instagram).
+    return ['fb' => !empty($tpl['fb']) && !empty($r['fb']), 'ig' => false];
 }
 
 /** Les modèles que l'agent peut prendre, par leur id (« La gamme » compris : les posts prêts s'en servent). */
@@ -302,6 +303,27 @@ function sfAbDeja(string $shop, array $n, bool $dark = false): ?array
 }
 
 /**
+ * Le corps d'un post prêt pour sfPostCreer : le modèle, le produit, la promotion ou le menu (relus encore là-bas), sans
+ * prix, la phrase et les autres produits d'une sélection, les canaux, le jour et l'heure. Le même pour le dashboard du
+ * magasin (sfAbProgrammer) et pour le siège (socCmSiegeProgrammer, 17/12/2026) : un seul éditeur.
+ */
+function sfAbCorps(array $n, bool $fb, bool $ig): array
+{
+    return array_filter(['template' => $n['modele'], 'product' => $n['produit'], 'discount' => $n['remise'], 'offer' => $n['promotion'] ? null : $n['offre'], 'promoPrice' => $n['prixPromo'],
+        'from' => $n['du'], 'to' => $n['au'], 'free' => $n['phrase'],
+        // La promotion du réseau, relue encore par sfPostCreer (sfOffres) ; sans prix, son texte aussi.
+        // Le menu de TF Buddy (11/12/2026), relu de même par son numéro.
+        'offre' => $n['promotion'] ? ['genre' => 'promotion', 'id' => (int) $n['promotion']['id']]
+            : (!empty($n['menu']['id']) ? ['genre' => 'formule', 'id' => (int) $n['menu']['id'], 'nom' => (string) $n['menu']['formule']] : null),
+        'sansPrix' => $n['sansPrix'] ?: null,
+        // La phrase d'une sélection (12/12/2026), relue par sfCmPhrase : elle ouvre le texte publié.
+        'phraseSelection' => $n['mise'] === 'selection' ? ($n['phraseSelection'] ?: null) : null,
+        // Ses autres produits (16/12/2026, maquette posts-texte-selection) : le texte publié les cite tous, relus par sfPostCreer.
+        'autres' => $n['mise'] === 'selection' && ($n['autres'] ?? []) !== [] ? array_values($n['autres']) : null], static fn ($x) => $x !== null)
+        + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']];
+}
+
+/**
  * Le lot programmé : chaque proposition relue (rien n'est pris tel quel de l'écran), son visuel redessiné ici, puis le
  * post créé par la route des franchisés (`sfPostCreer` : toutes les règles du réseau, le quota de la semaine). Un refus
  * est dit pour ce post, les autres partent.
@@ -355,18 +377,7 @@ function sfAbProgrammer(string $shop, array $b): array
             $fb = $c['fb'] && ($dark || !array_key_exists('fb', $v) || !empty($v['fb']));
             $ig = !$dark && $c['ig'] && (!array_key_exists('ig', $v) || !empty($v['ig']));
             if (!$fb && !$ig) { throw new HttpError(422, $dark ? 'Un dark post est une publicité Facebook : le réseau ne l’ouvre pas pour ce modèle.' : 'Cochez Facebook ou Instagram.'); }
-            $corps = array_filter(['template' => $n['modele'], 'product' => $n['produit'], 'discount' => $n['remise'], 'offer' => $n['promotion'] ? null : $n['offre'], 'promoPrice' => $n['prixPromo'],
-                'from' => $n['du'], 'to' => $n['au'], 'free' => $n['phrase'],
-                // La promotion du réseau, relue encore par sfPostCreer (sfOffres) ; sans prix, son texte aussi.
-                // Le menu de TF Buddy (11/12/2026), relu de même par son numéro.
-                'offre' => $n['promotion'] ? ['genre' => 'promotion', 'id' => (int) $n['promotion']['id']]
-                    : (!empty($n['menu']['id']) ? ['genre' => 'formule', 'id' => (int) $n['menu']['id'], 'nom' => (string) $n['menu']['formule']] : null),
-                'sansPrix' => $n['sansPrix'] ?: null,
-                // La phrase d'une sélection (12/12/2026), relue par sfCmPhrase : elle ouvre le texte publié.
-                'phraseSelection' => $n['mise'] === 'selection' ? ($n['phraseSelection'] ?: null) : null,
-                // Ses autres produits (16/12/2026, maquette posts-texte-selection) : le texte publié les cite tous, relus par sfPostCreer.
-                'autres' => $n['mise'] === 'selection' && ($n['autres'] ?? []) !== [] ? array_values($n['autres']) : null], static fn ($x) => $x !== null)
-                + ['fb' => $fb, 'ig' => $ig, 'date' => $n['jour'], 'time' => $n['heure']];
+            $corps = sfAbCorps($n, $fb, $ig);
             if ($dark) {
                 $pub = is_array($v['pub'] ?? null) ? $v['pub'] : [];
                 $corps['pub'] = ['n' => (int) ($pub['n'] ?? 0)] + (is_numeric($pub['montant'] ?? null) ? ['montant' => (float) $pub['montant']] : []);
@@ -789,7 +800,7 @@ function sfAbRelireMenu(string $shop, array $e, string $produit, int $menu): arr
  * Une proposition relue, son aperçu dessiné, ses canaux. Null : le modèle n'est pas (ou plus) ouvert. `$sources` : les
  * gammes et campagnes lues (sfAbSources), pour « La gamme » — ses produits doivent être d'une même source, qui la titre.
  */
-function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sources = [], ?array $annonce = null): ?array
+function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sources = [], ?array $annonce = null, bool $dessiner = true): ?array
 {
     [$e, $errPromo] = sfAbRelire($shop, $p, $jour);
     $n = sfCmNormaliser($shop, [$e], [$jour], null, true)[0] ?? null;
@@ -808,7 +819,8 @@ function sfAbPrete(string $shop, array $p, string $jour, array $tpls, array $sou
         if ($src === null) { $n['erreurs'][] = 'Ces produits ne sont pas ensemble dans une gamme en cours ou une campagne du réseau.'; }
         else { $titreGamme = (string) $src['titre']; $n['source'] = sfAbSourceNom($src); $n['titre'] = $titreGamme; }
     }
-    if ($n['erreurs'] === []) {
+    // Le siège (17/12/2026, src/assistantsiege.php) relit chaque magasin d'une proposition, et ne dessine que celui qu'il montre.
+    if ($dessiner && $n['erreurs'] === []) {
         try { $n['image'] = sfAbApercu(sfAbVisuel($shop, $tpl, $n, $titreGamme)) ?: null; }
         catch (Throwable $e) { error_log('agentboutique : aperçu ' . $n['modele'] . ' ' . ($n['produit'] ?? '') . ' — ' . $e->getMessage()); }
     }

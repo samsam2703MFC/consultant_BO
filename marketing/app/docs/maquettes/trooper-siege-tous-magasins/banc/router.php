@@ -23,7 +23,10 @@ foreach ($mags as $id => [$langue, $page, $insta]) {
     $id = (string) $id;
     if (!socShop($id)) { continue; }
     socShopPut($id, ['langs' => [$langue], 'ids' => array_merge((array) (socShop($id)['ids'] ?? []), ['page_id' => $page, 'instagram_user_id' => $insta])]);
-    $items = [$prod('p1', 'Brioche', 'Brioche', $id === '4' ? '4,20' : '4,50', 'Viennoiserie'), $prod('p2', 'Croissant au beurre', 'Boterkoek croissant', '1,40', 'Viennoiserie')];
+    // La bûche avec sa vraie photo du webshop (produit 4100007 de TF Buddy, lu en lecture seule) : le visuel du studio
+    // (maquette trooper-siege-studio) la pose détourée.
+    $buche = ['photo' => 'https://pub-fc35ffe3a6ef44d0a562b4776c00e211.r2.dev/webshop/products/4100007/fd0cb3b31a2b4b9de2ac0224d1cadbb8.webp'] + $prod('p7', 'Bûche Chocolat - 4/6 personnes', 'Kerststronk Chocolade - 4/6 personen', '24,90', 'Pâtisserie');
+    $items = [$buche, $prod('p1', 'Brioche', 'Brioche', $id === '4' ? '4,20' : '4,50', 'Viennoiserie'), $prod('p2', 'Croissant au beurre', 'Boterkoek croissant', '1,40', 'Viennoiserie')];
     if ($id !== '5') { $items[] = $prod('p9', 'Pain gris', 'Grijs brood', '3,10', 'Boulangerie'); }
     socSettingPut('tfb_cache_catalogue_' . $id, ['v' => 5, 'le' => time(), 'items' => $items], false);
 }

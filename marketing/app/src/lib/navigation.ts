@@ -85,10 +85,8 @@ export type Route =
   | 'sf-cal'
   | 'sf-pub'
   | 'sf-com'
-  | 'sf-msg'
   | 'sf-google'
   | 'sf-camp'
-  | 'sf-ig'
 
 export type Role = 'BRAND_ADMIN' | 'FRANCHISEE'
 
@@ -141,10 +139,8 @@ const ICONS: Partial<Record<Route, string>> = {
   'sf-cal': 'calEd',
   'sf-pub': 'creer',
   'sf-com': 'messages',
-  'sf-msg': 'mail',
   'sf-google': 'avis',
   'sf-camp': 'video',
-  'sf-ig': 'grille',
 }
 
 /**
@@ -161,8 +157,8 @@ export const SOCIAL_NATIVES: ReadonlySet<Route> = new Set<Route>(['social-bilan'
  * franchisé y mènent.
  */
 export const ESPACE_BOUTIQUE: Partial<Record<Route, string>> = {
-  'sf-cal': 'calendrier', 'sf-pub': 'publier', 'sf-com': 'commentaires', 'sf-msg': 'messages',
-  'sf-google': 'avis-google', 'sf-camp': 'operations', 'sf-ig': 'instagram',
+  'sf-cal': 'calendrier', 'sf-pub': 'publier', 'sf-com': 'commentaires',
+  'sf-google': 'avis-google', 'sf-camp': 'operations',
 }
 
 function item(route: Route, label: string): NavItem {
@@ -261,17 +257,16 @@ const FRANCHISE: NavGroup[] = [
     label: 'Mes actions',
     items: [item('campaigns', 'Mes campagnes'), item('promotions', 'Promotions & bons'), item('instore', 'Marketing en magasin')],
   },
-  // L'espace franchisé du module Social & Ads : les réseaux sociaux de la boutique, dans le même menu.
+  // L'espace franchisé du module Social & Ads : les réseaux sociaux de la boutique, dans le même menu. Sans Instagram depuis
+  // le 17/12/2026 (ni « Messages privés », ni « Grille Instagram » : maquette docs/maquettes/magasin-sans-instagram).
   {
     label: 'Mes réseaux sociaux',
     items: [
       item('sf-cal', 'Calendrier & publications'),
       item('sf-pub', 'Créer un post'),
       item('sf-com', 'Commentaires'),
-      item('sf-msg', 'Messages privés'),
       item('sf-google', 'Avis Google'),
       item('sf-camp', 'Publicités & opérations'),
-      item('sf-ig', 'Grille Instagram'),
     ],
   },
   { label: 'Budget', items: [item('funds', 'Ma contribution')] },

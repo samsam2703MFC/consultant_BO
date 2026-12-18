@@ -271,6 +271,46 @@ l'API dit, route par route, le fichier et la fonction qui la servent.
     vidéo est dans la médiathèque (« nouveau », 6 chapitres).
   - *Rapports › Mois* : dans le CSV des ventes du mois, les paiements différés sont remis en positif (TF Buddy les
     écrivait en négatif) ; le lien « ancien format » disparaît (c'était le même document).
+- **Ce qui a changé le 17/12/2026, vu du magasin** :
+  - *Les chiffres › Année : {année} face à {année − 1} au rapport de caisse* (maquette `panel/docs/maquettes/revenu-n-n1/`),
+    sous la bande des douze mois : le CA de chaque mois au Z (le rapport de caisse) ; l'évolution, les tickets et le panier
+    à date égale, sur les mois clos qui ont un N-1 (le mois en cours est dit à part) ; l'écart face à N-1, jamais face au
+    mois d'avant ; le personnel et les frais en % du CA hors TVA, en bordeaux au-dessus des seuils du réseau ; « X €
+    corrigés ensuite » (les corrections faites après le Z) ; la matière et les pertes. « Le détail des mois » reste replié,
+    inchangé.
+  - *Un coût de recette à vérifier* : dans la matière que calcule le cockpit (Rapports › Efficacité, Année), une ligne
+    vendue dont le coût dépasse le double de son CA hors TVA (19 lasagnes vendues 199,50 € qui « coûtaient » 14 330 €)
+    est mise de côté comme une recette sans coût et nommée « à vérifier » (huit au plus) ; un produit offert reste compté.
+  - *Mon équipe au Z* : le planning et le chiffre de l'assistant de la semaine prennent le CA du rapport de caisse.
+  - *Mon catalogue › étape 5 : toutes les pages, une par une* (maquette `panel/docs/maquettes/catalogue-export-pages/`) :
+    « Toutes les pages, une par une », avec « PDF · N pages » (au format fini, le numéro en bas de chaque page sauf la
+    couverture) et « Images JPG · N fichiers » (300 dpi, un ZIP `page-01.jpg`, `page-02.jpg`… qui se télécharge tout seul
+    une fois les pages composées). Le même export est dans l'assistant Imprimés du Marketing.
+  - *Assistant IA › Community manager, le message du magasin* :
+    - un message l'emporte sur les produits nommés : « fais un post pour dire que les bûches sont en dégustation le
+      vendredi » donne le message, plus des posts prêts à sa place ;
+    - *les mots du gérant restent* : l'action (dégustation, disponible, à commander, nouveau, offert, ouvert, fermé, de
+      retour, livraison), le jour, la date et l'heure du message sont gardés sur l'image et dans chaque texte ; Trooper
+      réécrit une fois s'il en manque un ; s'il en manque encore, le post ne se programme pas et l'écran dit lequel
+      (« Votre message dit « dégustation » : … ce post ne part pas ») ;
+    - *Mon texte* (maquette `panel/docs/maquettes/cm-message-texte-libre/`) : deux onglets au-dessus du texte du post,
+      « Texte de Trooper » et « Mon texte ». Dans « Mon texte », le franchisé écrit son texte (500 caractères, le compteur
+      passe en or à 450 ; ni lien, ni @, ni #, ni montant hors du cadre) ; quand il quitte la case, Trooper le corrige et
+      propose trois versions — « Votre texte, corrigé », « Plus court », « Plus chaleureux ». Une version qui perd un mot
+      du gérant ou sort du cadre ne se choisit pas ; « Programmer » reste éteint sur « Mon texte » tant qu'aucune version
+      n'est choisie. Au budget IA du mois ;
+    - *la charte du réseau, pour information* (maquette `panel/docs/maquettes/cm-charte-information/`) : elle ne bloque
+      plus. Trooper réécrit une fois ce qu'elle signale ; ce qui reste est « Signalé, à votre appréciation » (en or), le
+      titre dit « pour information · version … », et le post se programme. Elle relit aussi avec la fiche du magasin
+      (nom, adresse, heures) : une adresse ou des heures justes ne sont plus « hors charte ». « Créer un post » des Réseaux
+      sociaux garde son contrôle.
+  - *« Préparer mes posts » ouvre l'éditeur du Marketing* : Community manager › Réseaux sociaux › Créer un post, le même
+    éditeur que celui du siège, bloqué sur le magasin et sa langue ; les posts prêts du bloc d'avant ne s'ouvrent plus.
+  - *Réseaux sociaux sans Instagram* : l'espace du magasin ne parle plus que de sa Page Facebook. Les onglets « Messages
+    privés » et « Grille Instagram » sont retirés (un ancien lien ouvre le calendrier), Instagram n'est plus proposé dans
+    « Créer un post » ; le community manager suit « Facebook, avis Google », et son à-faire « Répondre aux messages en
+    retard » devient « Répondre aux commentaires en retard ». Instagram reste au siège.
+  - *Se former et aide* : le lien du suivi des ouvertures dit « Dans le portail Ouvertures ».
 
 ## Les vidéos d'instruction (23/11/2026)
 

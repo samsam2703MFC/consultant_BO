@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import CalendrierFranchiseView from '../views/franchise/CalendrierFranchiseView'
 import CommentairesView from '../views/franchise/CommentairesView'
 import GoogleFranchiseView from '../views/franchise/GoogleFranchiseView'
-import InstagramView from '../views/franchise/InstagramView'
-import MessagesView from '../views/franchise/MessagesView'
 import OperationsView from '../views/franchise/OperationsView'
 import PublierView from '../views/franchise/PublierView'
 import {
@@ -56,10 +54,8 @@ const TITRES: Record<Page, string> = {
   cal: 'Calendrier',
   pub: 'Créer un post',
   com: 'Commentaires',
-  msg: 'Messages privés',
   google: 'Avis Google',
   camp: 'Publicités et opérations',
-  ig: 'Grille Instagram',
 }
 
 const boutiqueDemandee = () => new URLSearchParams(window.location.search).get('shop') ?? ''
@@ -141,15 +137,13 @@ export default function EspaceFranchise() {
     ...(r.voirAnalyse !== false ? [{ k: 'analyse', label: 'Vues et abonnés', aller: () => aller('cal', 'vue=analyse'), actif: page === 'cal' && vue === 'analyse' }] : []),
     ...(r.voirSuivi !== false ? [{ k: 'suivi', label: 'Suivi de ma boutique', aller: () => aller('suivi'), actif: page === 'cal' && vue === 'suivi' }] : []),
     ...(r.voirCommentaires !== false ? [{ k: 'com', label: 'Commentaires', aller: () => aller('com'), actif: page === 'com', n: p.commentaires }] : []),
-    ...(r.voirMessages !== false ? [{ k: 'msg', label: 'Messages privés', aller: () => aller('msg'), actif: page === 'msg', n: p.messages }] : []),
     ...(r.voirAvisGoogle !== false ? [{ k: 'google', label: 'Avis Google', aller: () => aller('google'), actif: page === 'google', n: p.google }] : []),
     { k: 'pub', label: 'Créer un post', aller: () => aller('pub'), actif: page === 'pub' },
     ...(r.voirCampagnes !== false || r.voirPublicites !== false
       ? [{ k: 'camp', label: 'Publicités et opérations', aller: () => aller('camp'), actif: page === 'camp', groupe: true }]
       : []),
-    ...(etat.grilleInstagram || etat.instagramUnique
-      ? [{ k: 'ig', label: etat.instagramUnique ? 'Grille Instagram du réseau' : 'Grille Instagram', aller: () => aller('ig'), actif: page === 'ig', groupe: true }]
-      : []),
+    // Ni « Messages privés » (Instagram du réseau) ni « Grille Instagram » : pas d'Instagram dans l'espace boutique (17/12/2026,
+    // maquette docs/maquettes/magasin-sans-instagram). Leurs adresses ouvrent le calendrier (routes.ts).
   ]
   menuRef.current = entrees
   const q = etat.quota
@@ -168,10 +162,8 @@ export default function EspaceFranchise() {
       ) : null}
       {page === 'pub' ? <PublierView onCalendrier={(query) => aller('cal', query)} onGoogle={(q) => aller('google', q)} /> : null}
       {page === 'com' ? <CommentairesView /> : null}
-      {page === 'msg' ? <MessagesView /> : null}
       {page === 'google' ? <GoogleFranchiseView /> : null}
       {page === 'camp' ? <OperationsView onNaviguer={(pg, query) => aller(pg, query)} /> : null}
-      {page === 'ig' ? <InstagramView onNaviguer={(pg, query) => aller(pg, query)} /> : null}
     </>
   )
 

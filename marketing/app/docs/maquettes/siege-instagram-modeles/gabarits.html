@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Maquette — les modèles Instagram du siège (L'Atelier By)</title>
+<!--
+  Maquette « posts Instagram du siège » (17/12/2026, Sam : « faire des posts spécifiquement pour Instagram, quand on
+  demande à l'agent, qu'il prenne les bonnes pratiques et les meilleurs designers pour les templates »).
+  Trois modèles Instagram en 1080 × 1350 (4:5), sur la charte Instagram du réseau (DESIGN_SYSTEM.md §14, le carrousel
+  « bilan » : Vank, Gotham, Crème / Ruby / Abricot / Noir, aplats coupés en biais, jamais de pilule).
+  Ouvrir par un serveur local à la racine de marketing/app : python3 -m http.server 8091
+    → /docs/maquettes/siege-instagram-modeles/gabarits.html            (la planche)
+    → …/gabarits.html?diapo=edito | carrousel-1 | carrousel-2 | carrousel-3 | annonce | grille | carte
+  Les photos sont celles du design system (Halle) : c'est une maquette, le module prendra la photo du produit.
+-->
+<style>
+  @font-face { font-family: 'Studio Gotham'; src: url('../../../public/fonts/Gotham_Light.otf') format('opentype'); font-weight: 300; font-display: block; }
+  @font-face { font-family: 'Studio Gotham'; src: url('../../../public/fonts/Gotham_Regular_New.otf') format('opentype'); font-weight: 400; font-display: block; }
+  @font-face { font-family: 'Studio Gotham'; src: url('../../../public/fonts/Gotham_Medium.otf') format('opentype'); font-weight: 500; font-display: block; }
+  @font-face { font-family: 'Studio Vank'; src: url('../../../public/fonts/GC_Vank.ttf') format('truetype'); font-weight: 400; font-display: block; }
+  @font-face { font-family: 'Studio Playwrite'; src: url('../../../public/fonts/PlaywriteDEVA-Regular.ttf') format('truetype'); font-weight: 400; font-display: block; }
+  :root { --ruby: #8D1D2C; --ruby-fonce: #6f1622; --creme: #F5EFE4; --beige: #EAE4DC; --abricot: #F2C9A0; --noir: #232220; --marge: 64px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #1a1817; font-family: 'Studio Gotham', Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  .seule { padding: 0; }
+
+  /* Une diapositive : 1080 × 1350 ; la zone sûre de la grille (3:4, ~34 px coupés de chaque côté) est dans la marge. */
+  .diapo { position: relative; width: 1080px; height: 1350px; overflow: hidden; color: var(--creme); }
+  .creme { background: var(--creme); color: var(--ruby); } .ruby { background: var(--ruby); color: var(--creme); }
+  .noir { background: var(--noir); } .abricot { background: var(--abricot); color: var(--noir); }
+  .vank { font-family: 'Studio Vank', 'Studio Gotham', sans-serif; text-transform: uppercase; line-height: .86; margin: 0; font-weight: 400; }
+  .surtitre { position: absolute; left: var(--marge); right: var(--marge); display: flex; justify-content: space-between;
+    font: 500 21px/1 'Studio Gotham'; letter-spacing: .14em; text-transform: uppercase; z-index: 5; }
+  .haut { top: 56px; } .bas { bottom: 52px; }
+  .photo { position: absolute; background: #2b2724 center / cover no-repeat; }
+  .produit { position: absolute; object-fit: contain; filter: drop-shadow(0 30px 40px rgba(35,34,32,.28)); }
+  .logo { position: absolute; background: var(--t, var(--creme)); -webkit-mask: url('../../../public/img/logo-white.png') center / contain no-repeat;
+    mask: url('../../../public/img/logo-white.png') center / contain no-repeat; aspect-ratio: 708 / 121; }
+  .trait { position: absolute; background: var(--t, var(--abricot)); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+  .script { font-family: 'Studio Playwrite', cursive; }
+
+  /* ---------- 1. Éditorial plein cadre (Cédric Grolet, Pierre Hermé : la photo seule, une ligne de texte) ---------- */
+  .edito .photo { inset: 0; filter: saturate(1.06) contrast(1.04); }
+  .edito .voile { position: absolute; left: 0; right: 0; bottom: 0; height: 560px; background: linear-gradient(180deg, rgba(35,34,32,0) 0%, rgba(35,34,32,.78) 62%, rgba(35,34,32,.9) 100%); }
+  .edito .titre { position: absolute; left: var(--marge); right: var(--marge); bottom: 150px; display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; }
+  .edito .titre h1 { font-size: 104px; color: var(--creme); }
+  .edito .prix { font: 400 76px/1 'Studio Vank'; color: var(--abricot); white-space: nowrap; }
+  .edito .ligne { position: absolute; left: var(--marge); right: var(--marge); bottom: 112px; font: 400 26px/1 'Studio Gotham'; color: rgba(245,239,228,.86); }
+
+  /* ---------- 2. Carrousel produit, 3 diapositives (Dominique Ansel, GAIL's : accroche, matière, rendez-vous) ---------- */
+  .c1 h1 { position: absolute; left: var(--marge); top: 150px; font-size: 176px; color: var(--ruby); }
+  .c1 .script { position: absolute; left: var(--marge); top: 640px; font-size: 34px; color: var(--ruby); transform: rotate(-3deg); }
+  .c1 .produit { left: 70px; right: 70px; bottom: 140px; width: 940px; height: 460px; }
+  .c1 .fleche { right: 90px; bottom: 120px; width: 120px; height: 60px; --m: url('../../design-system/carrousel-bilan/assets/illus/fleche.png'); --t: var(--ruby); }
+  .c2 .photo { left: 0; right: 0; top: 0; height: 1010px; }
+  .c2 .aplat { position: absolute; left: 0; right: 0; bottom: 0; height: 470px; background: var(--ruby); clip-path: polygon(0 18%, 100% 0, 100% 100%, 0 100%); }
+  .c2 .surtitre { text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+  .c2 h2 { position: absolute; left: var(--marge); right: var(--marge); bottom: 150px; font-size: 118px; color: var(--creme); }
+  .c3 .trait { left: -160px; top: 260px; width: 900px; height: 900px; --m: url('../../design-system/carrousel-bilan/assets/illus/spirale.png'); --t: rgba(242,201,160,.22); }
+  .c3 .nom { position: absolute; left: var(--marge); top: 150px; font: 500 30px/1.2 'Studio Gotham'; letter-spacing: .12em; text-transform: uppercase; color: var(--abricot); }
+  .c3 .prix { position: absolute; left: var(--marge); top: 210px; font: 400 300px/.86 'Studio Vank'; color: var(--creme); }
+  .c3 .produit { right: 40px; top: 560px; width: 640px; height: 420px; }
+  .c3 .rdv { position: absolute; left: var(--marge); bottom: 190px; font: 400 34px/1.35 'Studio Gotham'; color: var(--creme); max-width: 560px; }
+  .c3 .logo { left: var(--marge); bottom: 110px; width: 240px; }
+
+  /* ---------- 3. Annonce, typo forte (Sweetgreen, Ladurée : un aplat de couleur, un titre, le produit) ---------- */
+  .annonce .haut-aplat { position: absolute; left: 0; right: 0; top: 0; height: 760px; background: var(--abricot); clip-path: polygon(0 0, 100% 0, 100% 88%, 0 100%); }
+  .annonce h1 { position: absolute; left: var(--marge); right: var(--marge); top: 160px; font-size: 168px; color: var(--ruby); }
+  .annonce .sous { position: absolute; left: var(--marge); top: 520px; font: 400 36px/1.3 'Studio Gotham'; color: var(--noir); }
+  .annonce .produit { left: 230px; top: 640px; width: 620px; height: 500px; }
+  .annonce .infos { position: absolute; left: var(--marge); right: var(--marge); bottom: 150px; text-align: center; font: 500 32px/1 'Studio Gotham'; letter-spacing: .06em; color: var(--ruby); }
+  .annonce .logo { left: 50%; transform: translateX(-50%); bottom: 82px; width: 220px; --t: var(--ruby); }
+
+  /* ---------- La planche ---------- */
+  .planche { padding: 48px 56px 64px; color: var(--creme); }
+  .planche h2.t { font: 400 64px/1 'Studio Vank'; margin: 0 0 8px; letter-spacing: .01em; }
+  .planche .s { font: 500 18px/1.4 'Studio Gotham'; letter-spacing: .12em; text-transform: uppercase; color: var(--abricot); margin: 0 0 28px; }
+  .rang { display: flex; gap: 22px; align-items: flex-start; margin-bottom: 40px; }
+  .case { width: 324px; height: 405px; overflow: hidden; position: relative; flex: none; }
+  .case > .diapo { transform: scale(.3); transform-origin: 0 0; position: absolute; top: 0; left: 0; }
+  .leg { font: 300 17px/1.45 'Studio Gotham'; color: #d9d0c3; width: 324px; margin-top: 12px; }
+  .leg b { font-weight: 500; color: var(--creme); }
+
+  /* La grille du profil : chaque post recadré au centre en 3:4 */
+  .grille { width: 1080px; padding: 0; background: #fff; }
+  .grille .profil { display: flex; gap: 40px; align-items: center; padding: 44px 48px 30px; font: 400 30px/1.3 'Studio Gotham'; color: #262626; }
+  .grille .av { width: 150px; height: 150px; border-radius: 50%; background: var(--ruby); position: relative; flex: none; }
+  .grille .av .logo { left: 22px; right: 22px; top: 62px; width: 106px; }
+  .grille .cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  .grille .g { aspect-ratio: 3 / 4; overflow: hidden; position: relative; }
+  .grille .g > .diapo { position: absolute; top: 0; left: 50%; transform: translateX(-50%) scale(.3536); transform-origin: 50% 0; }
+  .grille .note { padding: 18px 48px 30px; font: 300 24px/1.4 'Studio Gotham'; color: #5f564e; }
+
+  /* La carte du siège, partie Instagram (maquette de l'écran, sobre : rectangles arrondis, pas de pastille) */
+  .carte { width: 1080px; background: #fff; color: #232220; font: 300 22px/1.45 'Studio Gotham'; padding: 36px 40px 40px; border: 1px solid #e7e0d6; border-radius: 16px; }
+  .carte .ent { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+  .carte .ent b { font-weight: 500; font-size: 26px; } .carte small { color: #7a7066; font-size: 19px; }
+  .carte .lab { font: 500 17px/1 'Studio Gotham'; letter-spacing: .12em; text-transform: uppercase; color: #7a7066; margin: 22px 0 12px; }
+  .carte .modeles { display: flex; gap: 16px; }
+  .carte .m { width: 216px; border: 1px solid #e7e0d6; border-radius: 12px; padding: 10px; background: #fbf8f4; }
+  .carte .m.on { border: 2px solid var(--ruby); padding: 9px; }
+  .carte .m .mini { width: 194px; height: 242px; overflow: hidden; position: relative; border-radius: 6px; }
+  .carte .m .mini > .diapo { transform: scale(.1797); transform-origin: 0 0; position: absolute; }
+  .carte .m .mini.duo > .diapo:nth-child(2) { left: 120px; top: 30px; transform: scale(.12); box-shadow: -6px 6px 18px rgba(0,0,0,.25); }
+  .carte .m span { display: block; margin-top: 8px; font-size: 19px; } .carte .m.on span { color: var(--ruby); font-weight: 500; }
+  .carte .texte { border: 1px solid #e7e0d6; border-radius: 12px; padding: 18px 20px; white-space: pre-line; background: #fff; }
+  .carte .jauges { display: flex; gap: 28px; margin-top: 10px; font-size: 19px; font-weight: 400; color: #5d7a46; }
+  .carte .jauges span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #5d7a46; margin-right: 8px; vertical-align: 2px; }
+  .carte .duo2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .carte .petit { font-size: 19px; color: #5f564e; }
+</style>
+</head>
+<body>
+<div id="racine"></div>
+
+<template id="edito">
+  <div class="diapo noir edito">
+    <div class="photo" style="background-image:url('../../design-system/carrousel-bilan/assets/photos/halle-1207.jpg')"></div>
+    <div class="voile"></div>
+    <div class="logo" style="left:var(--marge);top:60px;width:190px"></div>
+    <div class="titre"><h1 class="vank">Elke ochtend<br>vers.</h1><div class="prix">1,40 €</div></div>
+    <div class="ligne">Botercroissant · L’Atelier By Halle</div>
+  </div>
+</template>
+
+<template id="carrousel-1">
+  <div class="diapo creme c1">
+    <div class="surtitre haut"><span>L’Atelier By / Halle</span><span>01 / 03</span></div>
+    <h1 class="vank">Krokant.<br>Luchtig.<br>Vers.</h1>
+    <div class="script">om 7u uit de oven</div>
+    <img class="produit" src="../../design-system/carrousel-bilan/assets/photos/produit-croissant.webp" alt="">
+    <div class="trait fleche"></div>
+  </div>
+</template>
+
+<template id="carrousel-2">
+  <div class="diapo ruby c2">
+    <div class="photo" style="background-image:url('../../design-system/carrousel-bilan/assets/photos/halle-1209.jpg')"></div>
+    <div class="aplat"></div>
+    <div class="surtitre haut" style="color:var(--creme)"><span>Achter de schermen</span><span>02 / 03</span></div>
+    <h2 class="vank">Gebakken terwijl<br>Halle slaapt.</h2>
+  </div>
+</template>
+
+<template id="carrousel-3">
+  <div class="diapo ruby c3">
+    <div class="trait"></div>
+    <div class="surtitre haut" style="color:var(--abricot)"><span></span><span>03 / 03</span></div>
+    <div class="nom">Botercroissant</div>
+    <div class="prix">1,40 €</div>
+    <img class="produit" src="../../design-system/carrousel-bilan/assets/photos/produit-croissant.webp" alt="">
+    <div class="rdv">L’Atelier By Halle<br>elke dag open van 7u tot 19u</div>
+    <div class="logo"></div>
+  </div>
+</template>
+
+<template id="annonce">
+  <div class="diapo creme annonce">
+    <div class="haut-aplat"></div>
+    <div class="surtitre haut" style="color:var(--ruby)"><span>L’Atelier By / Halle</span><span>Vanaf vrijdag</span></div>
+    <h1 class="vank">Nieuw in<br>de etalage.</h1>
+    <div class="sous">De chocoladekoek met glazuur.</div>
+    <img class="produit" src="../../design-system/carrousel-bilan/assets/photos/produit-chocoladekoek.webp" alt="">
+    <div class="infos">VRIJDAG 18 DECEMBER · 2,10 €</div>
+    <div class="logo"></div>
+  </div>
+</template>
+
+<script>
+  const T = (id) => document.getElementById(id).content.firstElementChild.cloneNode(true)
+  const racine = document.getElementById('racine')
+  const q = new URLSearchParams(location.search).get('diapo')
+  const caseDe = (id) => { const c = document.createElement('div'); c.className = 'case'; c.appendChild(T(id)); return c }
+  const leg = (html) => { const d = document.createElement('div'); d.className = 'leg'; d.innerHTML = html; return d }
+  const colonne = (el, html) => { const d = document.createElement('div'); d.append(el, leg(html)); return d }
+
+  if (q === 'grille') {
+    document.body.className = 'seule'
+    const g = document.createElement('div'); g.className = 'grille'
+    g.innerHTML = '<div class="profil"><div class="av"><div class="logo"></div></div><div><b>latelierby.halle</b><br>L’Atelier By Halle · bakkerij<br><span style="color:#737373">Sucré · Salé · À emporter</span></div></div><div class="cases"></div>'
+    const cases = g.querySelector('.cases')
+    for (const id of ['annonce', 'carrousel-1', 'edito']) { const c = document.createElement('div'); c.className = 'g'; c.appendChild(T(id)); cases.appendChild(c) }
+    g.insertAdjacentHTML('beforeend', '<div class="note">La grille du profil recadre chaque post au centre en 3:4 : les côtés perdent 34 px, rien d’important n’y est (marges de 64 px). Le carrousel y montre sa première diapositive.</div>')
+    racine.appendChild(g)
+  } else if (q === 'carte') {
+    document.body.className = 'seule'; document.body.style.background = '#f7f3ee'; document.body.style.padding = '24px'
+    const c = document.createElement('div'); c.className = 'carte'
+    c.innerHTML = `
+      <div class="ent"><b>Instagram · son propre post</b><small>Halle · NL · vrijdag 18/12 om 07:30</small></div>
+      <div class="petit">Facebook garde le visuel et le texte de la carte. Sur Instagram, Trooper prépare un post à part : un modèle fait pour Instagram, et son texte.</div>
+      <div class="lab">Le modèle Instagram</div>
+      <div class="modeles">
+        <div class="m on"><div class="mini"></div><span>Éditorial plein cadre</span></div>
+        <div class="m"><div class="mini duo"></div><span>Carrousel · 3 photos</span></div>
+        <div class="m"><div class="mini"></div><span>L’annonce</span></div>
+        <div class="m" style="width:200px;background:none;border-style:dashed"><div class="petit" style="padding:10px 6px">Avec ou sans prix, comme sur Facebook. La photo garde sa taille et sa place dans chaque modèle.</div></div>
+      </div>
+      <div class="lab">Le texte Instagram (NL)</div>
+      <div class="texte">Elke ochtend vers uit de oven, om 7u al klaar 🥐
+Onze botercroissant: krokant buiten, luchtig binnen. 1,40 €.
+
+📍 L’Atelier By Halle · elke dag open van 7u tot 19u
+Kom proeven in de winkel.
+
+#croissant #bakkerij #halle #ontbijt #latelierby</div>
+      <div class="jauges"><span>Accroche : 46 signes, visible avant « plus »</span><span>5 hashtags sur 5</span><span>Pas de lien : « in de winkel »</span></div>
+      <div class="duo2" style="margin-top:20px">
+        <div><div class="lab" style="margin-top:0">Texte alternatif</div><div class="texte petit">Botercroissants in de vitrine van L’Atelier By Halle, vers gebakken.</div></div>
+        <div><div class="lab" style="margin-top:0">Lieu</div><div class="texte petit">L’Atelier By Halle, Halle (lu sur sa Page Facebook)</div></div>
+      </div>`
+    const minis = c.querySelectorAll('.mini')
+    minis[0].appendChild(T('edito')); minis[1].append(T('carrousel-1'), T('carrousel-3')); minis[2].appendChild(T('annonce'))
+    racine.appendChild(c)
+  } else if (q) {
+    document.body.className = 'seule'; racine.appendChild(T(q))
+  } else {
+    const p = document.createElement('div'); p.className = 'planche'
+    p.innerHTML = '<h2 class="t">Instagram, un post à part</h2><p class="s">Trois modèles 1080 × 1350 · la charte Instagram du réseau · Halle, NL</p>'
+    const r1 = document.createElement('div'); r1.className = 'rang'
+    r1.append(
+      colonne(caseDe('edito'), '<b>1 · Éditorial plein cadre.</b> La photo seule, en gros plan ; une ligne de titre, le prix à côté. Pour un produit phare.'),
+      colonne(caseDe('annonce'), '<b>3 · L’annonce.</b> Un aplat de couleur, un titre fort, le produit ; la date ou le prix sur une ligne. Nouveauté, fête, ouverture.'))
+    const r2 = document.createElement('div'); r2.className = 'rang'
+    r2.append(
+      colonne(caseDe('carrousel-1'), '<b>2 · Carrousel, diapo 1 : l’accroche.</b> Moins de dix mots, le produit détouré.'),
+      colonne(caseDe('carrousel-2'), '<b>Diapo 2 : la matière.</b> La vitrine, le fournil, des mains.'),
+      colonne(caseDe('carrousel-3'), '<b>Diapo 3 : le rendez-vous.</b> Le prix, le magasin, ses heures, le logo.'))
+    p.append(r1, r2); racine.appendChild(p)
+  }
+</script>
+</body>
+</html>

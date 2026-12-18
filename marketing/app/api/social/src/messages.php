@@ -99,24 +99,11 @@ function socMsgGarder(array $cv, array $c): int
             traite_le = IF(VALUES(dernier_in_le) IS NOT NULL AND traite_le IS NOT NULL AND VALUES(dernier_in_le) > traite_le, NULL, traite_le)',
         [(string) $cv['id'], (string) $c['key'], (string) $c['page'], $shop, $clientId, mb_substr($clientNom, 0, 120),
          $der['cree_le'] ?? null, $der['sens'] ?? null, mb_substr((string) ($der['texte'] ?? ''), 0, 500), $dIn, $maintenant, $maintenant]);
-    socMsgRouter($idc);
     return $n;
 }
 
-/**
- * Une conversation du compte du réseau, que personne n'a encore confiée, va à la boutique que le client cite dans ses
- * messages (« Halle », « Corbais »…) : c'est elle qui la voit et y répond. Sans boutique citée, elle reste au réseau
- * (application Instagram).
- */
-function socMsgRouter(string $id): void
-{
-    $c = Db::row('SELECT shop_id, attribue_shop FROM mar_sa_conversation WHERE id = ?', [$id]);
-    if (!$c || $c['shop_id'] !== null || $c['attribue_shop'] !== null) { return; }
-    $sid = socBoutiqueCitee(array_column(Db::rows("SELECT texte FROM mar_sa_message WHERE conversation_id = ? AND sens = 'in' ORDER BY cree_le, id", [$id]), 'texte'));
-    if ($sid === null) { return; }
-    Db::exec('UPDATE mar_sa_conversation SET attribue_shop = ?, attribue_par = ?, attribue_le = ?, attribue_note = ? WHERE id = ? AND attribue_shop IS NULL',
-        [$sid, 'Automatique', date('Y-m-d H:i:s'), 'Le client cite la boutique ' . (socMsgNoms()[$sid] ?? $sid) . '.', $id]);
-}
+// Les messages privés ne sont plus confiés d'eux-mêmes à la boutique citée (socMsgRouter, retiré le 17/12/2026, maquette
+// docs/maquettes/magasin-sans-instagram) : l'espace boutique n'a plus Instagram, le réseau y répond.
 
 /** Une conversation, telle que l'écran la montre (sans ses messages). */
 function socMsgLigne(array $r, array $noms): array
@@ -228,56 +215,13 @@ function socMsgAttribuer(string $id, string $shop, string $note = ''): array
     return socMsgConversation($id);
 }
 
-/** Les pastilles : à répondre pour le réseau (non confiées), et pour une boutique (les siennes). */
-function socMessagesAlertes(?string $shop = null): array
+/** La pastille du réseau : les conversations à répondre. Toutes depuis le 17/12/2026 : l'espace boutique n'a plus de messages. */
+function socMessagesAlertes(): array
 {
     $d = date('Y-m-d H:i:s', strtotime('-' . SOC_MSG_JOURS . ' days'));
-    if ($shop !== null) {
-        $n = Db::row("SELECT COUNT(*) n FROM mar_sa_conversation WHERE dernier_le >= ? AND dernier_sens = 'in' AND traite_le IS NULL AND (attribue_shop = ? OR (attribue_shop IS NULL AND shop_id = ?))", [$d, $shop, $shop]);
-        return ['aRepondre' => (int) ($n['n'] ?? 0)];
-    }
-    $n = Db::row("SELECT COUNT(*) n FROM mar_sa_conversation WHERE dernier_le >= ? AND dernier_sens = 'in' AND traite_le IS NULL AND attribue_shop IS NULL AND shop_id IS NULL", [$d]);
+    $n = Db::row("SELECT COUNT(*) n FROM mar_sa_conversation WHERE dernier_le >= ? AND dernier_sens = 'in' AND traite_le IS NULL", [$d]);
     return ['aRepondre' => (int) ($n['n'] ?? 0)];
 }
 
-/* --- côté franchisé ------------------------------------------------------------- */
-
-/** La conversation est-elle à cette boutique ? (confiée par le réseau, ou sur son propre Instagram) — sinon 404. */
-function sfMsgPropre(string $shop, string $id): array
-{
-    $r = Db::row('SELECT * FROM mar_sa_conversation WHERE id = ?', [$id]);
-    $a = $r ? ($r['attribue_shop'] !== null ? (string) $r['attribue_shop'] : ($r['shop_id'] !== null ? (string) $r['shop_id'] : null)) : null;
-    if (!$r || $a !== $shop) { throw new HttpError(404, 'Conversation introuvable.'); }
-    return $r;
-}
-
-function sfMessages(string $shop): array
-{
-    if (!sfRegles()['voirMessages']) { return ['conversations' => [], 'masque' => true, 'aRepondre' => 0]; }
-    $noms = socMsgNoms();
-    $l = array_map(static fn ($r) => socMsgLigne($r, $noms), Db::rows("SELECT * FROM mar_sa_conversation WHERE dernier_le >= ? AND (attribue_shop = ? OR (attribue_shop IS NULL AND shop_id = ?))
-        ORDER BY (dernier_sens = 'in' AND traite_le IS NULL) DESC, dernier_le DESC LIMIT 100", [date('Y-m-d H:i:s', strtotime('-' . SOC_MSG_JOURS . ' days')), $shop, $shop]));
-    return ['conversations' => $l, 'masque' => false, 'aRepondre' => count(array_filter($l, static fn ($c) => $c['aRepondre'])), 'peutRepondre' => (bool) sfRegles()['repondreMessages'],
-        'fenetreH' => SOC_MSG_FENETRE_H, 'relus' => (socSetting('messages_relus') ?? [])['le'] ?? null];
-}
-
-function sfMsgConversation(string $shop, string $id): array
-{
-    if (!sfRegles()['voirMessages']) { throw new HttpError(403, 'Le réseau ne partage pas les messages privés dans l’espace boutique.'); }
-    sfMsgPropre($shop, $id);
-    return socMsgConversation($id);
-}
-
-function sfMsgRepondre(string $shop, string $id, string $texte, array $session): array
-{
-    if (!sfRegles()['voirMessages'] || !sfRegles()['repondreMessages']) { throw new HttpError(403, 'Le réseau répond lui-même aux messages privés.'); }
-    sfMsgPropre($shop, $id);
-    return socMsgRepondre($id, $texte, (string) (($session['name'] ?? '') ?: 'Boutique') . ' · ' . (string) (socShop($shop)['name'] ?? $shop));
-}
-
-function sfMsgTraiter(string $shop, string $id, bool $traite): array
-{
-    if (!sfRegles()['voirMessages']) { throw new HttpError(403, 'Le réseau ne partage pas les messages privés dans l’espace boutique.'); }
-    sfMsgPropre($shop, $id);
-    return socMsgTraiter($id, $traite);
-}
+// Le côté franchisé (sfMessages, sfMsgConversation, sfMsgRepondre, sfMsgTraiter) est retiré le 17/12/2026 : l'espace
+// boutique n'a plus Instagram (maquette docs/maquettes/magasin-sans-instagram) ; ses routes répondent 403 (src/franchise.php).

@@ -169,8 +169,8 @@ export function resume(tpl: ModeleVisuel): string {
 
 /** Les formats d'image du visuel (largeur × hauteur en px) et ce qu'ils donnent chez Meta. */
 export const FORMATS: { k: string; label: string; w: number; h: number; tip: string }[] = [
-  { k: 'carre', label: 'Carré 1:1', w: 1080, h: 1080, tip: '1080 × 1080 · entier dans le fil Facebook et Instagram, sur mobile comme sur ordinateur.' },
-  { k: 'portrait', label: 'Portrait 4:5', w: 1080, h: 1350, tip: '1080 × 1350 · le plus grand sur mobile (Facebook et Instagram). Sur ordinateur, Facebook le réduit : bandes de couleur sur les côtés.' },
+  { k: 'carre', label: 'Carré 1:1', w: 1080, h: 1080, tip: '1080 × 1080 · entier dans le fil Facebook, sur mobile comme sur ordinateur.' },
+  { k: 'portrait', label: 'Portrait 4:5', w: 1080, h: 1350, tip: '1080 × 1350 · le plus grand sur mobile. Sur ordinateur, Facebook le réduit : bandes de couleur sur les côtés.' },
   { k: 'story', label: 'Story 9:16', w: 1080, h: 1920, tip: '1080 × 1920 · plein écran sur téléphone. Le haut et le bas sont couverts par l’interface.' },
   { k: 'paysage', label: 'Paysage 1,91:1', w: 1200, h: 630, tip: '1200 × 630 · toute la largeur du fil sur ordinateur ; plus petit sur mobile.' },
 ]

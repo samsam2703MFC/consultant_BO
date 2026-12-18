@@ -26,7 +26,12 @@ import { FORMATS, STYLES } from '../../lib/franchise/visuel'
 import type { ChampsVisuel, ReglagesVisuel } from '../../lib/franchise/visuel'
 import VisuelPost from './VisuelPost'
 import { champsDe, corpsDe, creneauDuJour, detoureeCle, estFixe, initiale, param, photoModeDe, pourModele, reglagesDe, texteComplet } from './saisie'
-import AssistantCM from './AssistantCM'
+import TrooperSiege from '../social/TrooperSiege'
+import type { PhaseSiege } from '../social/TrooperSiege'
+import { apiMagasin } from '../../lib/franchise/editeur'
+import { lireAudit } from '../../lib/franchise/api'
+import AuditGoogle from './AuditGoogle'
+import type { AuditGoogleData } from './AuditGoogle'
 import type { Etape, Format, Offres, OffreActive, Saisie } from './saisie'
 import type { VisuelHandle } from './VisuelPost'
 import TrooperPost from './TrooperPost'
@@ -107,7 +112,7 @@ function lirePhoto(file: File | undefined): Promise<string | null> {
  * « Créer un post » de l'espace franchisé — Publier.dc.html, réécrit dans le Marketing. Un assistant horizontal :
  * le modèle ouvert par le réseau, le produit et l'offre (promotions, bundles et formules TFBuddy), le texte et le
  * lien, le visuel (photo et réglages si le réseau les ouvre), puis la date, le format et la répétition ; l'aperçu
- * Facebook / Instagram / story à droite. Le serveur revérifie toutes les règles du réseau.
+ * Facebook / story à droite (la Page de la boutique ; Instagram est retiré de l'espace boutique le 17/12/2026). Le serveur revérifie toutes les règles du réseau.
  */
 export default function PublierView(props: PublierViewProps = {}) {
   const { etat, erreur, chargement } = useFranchise()
@@ -364,19 +369,11 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
     </header>
   )
   // Gardé monté pendant qu'on modifie une de ses propositions : ses autres propositions restent.
+  // L'éditeur unique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) : celui du siège, bloqué sur la
+  // boutique de la session et sa langue, sa Page Facebook seulement.
   const assistant = (
     <div hidden={!avecCm}>
-      <AssistantCM
-        etat={etat}
-        ws={ws}
-        poserPhoto={(src, d) => setWs((x) => ({ ...x, [src]: d }))}
-        onModifier={(x, rendre) => {
-          setErrors([])
-          setS(x)
-          setEdition({ date: x.date, rendre })
-          setAvecCm(false)
-          window.scrollTo({ top: 0, behavior: 'smooth' })
-        }}
+      <EditeurMagasin
         onPasAPas={() => setAvecCm(false)}
         onCalendrier={versCalendrier}
         jourVoulu={param('date')}
@@ -409,17 +406,13 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
   const maxDate = addDays(etat.today, r.horizonJours)
   const joursOuv = [1, 2, 3, 4, 5, 6, 0].filter((j) => (r.jours || []).includes(j)).map((j) => DAYS[j])
 
-  // Canaux (Instagram unique du réseau : réservé au franchiseur, le serveur rend alors rules.ig = false).
+  // Canal : la Page Facebook de la boutique, et elle seule (17/12/2026, maquette docs/maquettes/magasin-sans-instagram :
+  // Instagram est retiré de l'espace boutique ; il reste au siège).
   const canaux = (
-    [
-      ['fb', 'Facebook', !!(t.fb && r.fb), etat.shop.fb === 'connected'],
-      ['ig', 'Instagram', !!(t.ig && r.ig), etat.shop.igs === 'connected'],
-    ] as ['fb' | 'ig', string, boolean, boolean][]
+    [['fb', 'Facebook', !!(t.fb && r.fb), etat.shop.fb === 'connected']] as ['fb', string, boolean, boolean][]
   )
     .filter(([, , ok]) => ok)
     .map(([k, label, , conn]) => ({ k, label: label + (conn ? '' : ' (non connecté)'), on: !!s[k] && conn, dis: !conn }))
-  const igOn = canaux.some((c) => c.k === 'ig' && c.on)
-  const vaSurIg = canaux.some((c) => c.k === 'ig')
 
   // ----- Le lien : celui du modèle, ou le webshop de la boutique -----
   const linkCur = s.link || (t.link ? 'modele' : 'aucun')
@@ -484,8 +477,8 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
         : ''
   const ko = D.filter((x) => !x.ok)
   const formatNote = {
-    post: `Le post part dans le fil de votre Page${vaSurIg ? ' et d’Instagram' : ''}, avec son texte et son lien.`,
-    story: `Une story reste 24 h en haut de votre Page${vaSurIg ? ' et d’Instagram' : ''} : ni texte ni lien, tout est sur le visuel, au format story (9:16).`,
+    post: `Le post part dans le fil de votre Page, avec son texte et son lien.`,
+    story: `Une story reste 24 h en haut de votre Page : ni texte ni lien, tout est sur le visuel, au format story (9:16).`,
     post_story: 'Le post part dans le fil, et la même création en story (9:16, 24 h, ni texte ni lien) à la même heure.',
   }[s.format || 'post']
 
@@ -502,9 +495,9 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
       J
         ? J.posts.map((x) => ({
             time: x.time,
-            who: x.channel === 'Instagram' ? 'Instagram' : 'ma Page (Meta)',
+            who: 'ma Page (Meta)',
             title: x.title || x.type || '',
-            dot: x.channel === 'Instagram' ? '#C13584' : '#1877F2',
+            dot: '#1877F2',
             fb: x.channel === 'Facebook',
           }))
         : [],
@@ -561,11 +554,10 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
   }
 
   // ----- Aperçu -----
-  const pv = s.format === 'story' ? 'story' : s.format === 'post_story' && s.pv === 'story' ? 'story' : igOn && s.pv === 'ig' ? 'ig' : 'fb'
-  const onglets = s.format === 'story' ? [] : [['fb', 'Facebook'], ...(igOn ? [['ig', 'Instagram']] : []), ...(s.format === 'post_story' ? [['story', 'Story']] : [])]
+  const pv = s.format === 'story' ? 'story' : s.format === 'post_story' && s.pv === 'story' ? 'story' : 'fb'
+  const onglets = s.format === 'story' ? [] : [['fb', 'Facebook'], ...(s.format === 'post_story' ? [['story', 'Story']] : [])]
   const pageName = etat.shop.page || `L’Atelier By ${etat.shop.name}`
   const whenLabel = s.date ? `${dLabel(s.date)} à ${s.time}` : ''
-  const igHandle = String(etat.shop.ig || '').replace(/^@?/, '') || 'latelierby'
   const fixeMedia = ((t.visual?.media || []).filter((m) => m.kind !== 'video').map((m) => media(m.src)) as string[]).filter(Boolean).slice(0, 4)
   const VM = (etat.visuelsModeles || []).filter((m) => m && m.id && m.nom && m.v)
 
@@ -1182,16 +1174,6 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
                   <p className="fpub__post-texte">{texte || '—'}</p>
                   {lienUrl ? <p className="fpub__post-lien">{lienUrl}</p> : null}
                 </>
-              ) : pv === 'ig' ? (
-                <div className="fpub__post-tete">
-                  <span className="fpub__avatar">
-                    <img src={`${import.meta.env.BASE_URL}img/logo-white.png`} alt="" />
-                  </span>
-                  <span>
-                    <span>{igHandle}</span>
-                    <span className="muted">L’Atelier By {etat.shop.name}</span>
-                  </span>
-                </div>
               ) : (
                 <div className="fpub__post-tete">
                   <span className="fpub__avatar">
@@ -1220,11 +1202,6 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
                   <span>Partager</span>
                 </div>
               ) : null}
-              {pv === 'ig' ? (
-                <p className="fpub__post-texte">
-                  <span className="fpub__fort">{igHandle}</span> {texte || '—'}
-                </p>
-              ) : null}
             </div>
           </div>
         </aside>
@@ -1232,5 +1209,67 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * L'éditeur unique dans l'espace boutique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) : l'écran du siège
+ * (TrooperSiege) par l'API de la boutique (src/lib/franchise/editeur.ts). L'audit Google de Trooper reste sous sa bulle.
+ */
+function EditeurMagasin(p: { onPasAPas: () => void; onCalendrier: () => void; jourVoulu: string | null; ideeVoulue: string; onAvisGoogle?: () => void }) {
+  const api = useMemo(apiMagasin, [])
+  const [phase, setPhase] = useState<PhaseSiege>('questions')
+  const [idee, setIdee] = useState(p.ideeVoulue)
+  const [audit, setAudit] = useState<AuditGoogleData | null>(null)
+  const [auditOuvert, setAuditOuvert] = useState(false)
+  const [auditBusy, setAuditBusy] = useState(false)
+  const [auditErreur, setAuditErreur] = useState('')
+  const ouvrirAudit = async (relire: boolean) => {
+    setAuditBusy(true)
+    setAuditErreur('')
+    try {
+      setAudit(await lireAudit<AuditGoogleData>(relire))
+      setAuditOuvert(true)
+    } catch (e) {
+      setAuditErreur(e instanceof Error ? e.message : String(e))
+    } finally {
+      setAuditBusy(false)
+    }
+  }
+  return (
+    <TrooperSiege
+      api={api}
+      phase={phase}
+      onPhase={setPhase}
+      onPropositions={() => undefined}
+      onCalendrier={p.onCalendrier}
+      onMoiMeme={p.onPasAPas}
+      jourVoulu={p.jourVoulu}
+      ideeVoulue={idee}
+      panneauEnPlus={
+        <>
+          <button type="button" className="btn btn--sm" disabled={auditBusy} onClick={() => void ouvrirAudit(false)}>
+            {auditBusy && !auditOuvert ? 'Il lit tes avis…' : 'Audit Google'}
+          </button>
+          {auditErreur ? <span className="fcm__ko">{auditErreur}</span> : null}
+        </>
+      }
+      aLaPlace={
+        auditOuvert && audit ? (
+          <AuditGoogle
+            audit={audit}
+            enCours={auditBusy}
+            onRevenir={() => setAuditOuvert(false)}
+            onRelire={() => void ouvrirAudit(true)}
+            onCreerPost={(i) => {
+              setIdee(i)
+              setAuditOuvert(false)
+              setPhase('questions')
+            }}
+            onRepondre={() => (p.onAvisGoogle ? p.onAvisGoogle() : window.location.assign(lienFranchise('google', 'nonTraites=1')))}
+          />
+        ) : null
+      }
+    />
   )
 }

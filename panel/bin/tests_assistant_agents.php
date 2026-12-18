@@ -176,8 +176,11 @@ verifie('le dashboard sait ouvrir chaque destination : la page, puis son onglet 
 })());
 verifie('une destination mal faite n’est pas connue', !agtDestinationConnue('taches::inconnu') && !agtDestinationConnue('social:nulle-part') && !agtDestinationConnue('') && agtDestinationConnue('formation::41') && !agtDestinationConnue('formation::x') && agtDestinationConnue('semaine'));
 $cmr = agtAFaire([q('j:en-retard', '4 réponses en retard', 40.0, 5, ['source' => 'social']), q('j:a-traiter', '9 commentaires et messages à traiter', 80.0, 4, ['source' => 'social']), q('j:note-google', 'Note Google : 4,1', 80.0, 4)]);
-verifie('Sam, 05/12/2026 : « répondre au message doit ouvrir l’onglet message » — les messages, les commentaires, les avis Google, chacun son onglet',
-    array_map(static fn ($x) => [$x['vue'], $x['bouton']], $cmr) === [['social:messages', 'Répondre aux messages'], ['social:commentaires', 'Répondre aux commentaires'], ['social:avis-google', 'Répondre aux avis']], json_encode($cmr, JSON_UNESCAPED_UNICODE));
+// 17/12/2026 (maquette marketing/app/docs/maquettes/magasin-sans-instagram) : plus de messages privés dans l'espace boutique ; une réponse
+// en retard est celle d'un commentaire. Les commentaires et les avis Google gardent chacun leur onglet.
+verifie('les réponses en retard et les commentaires ouvrent l’onglet Commentaires, les avis Google le leur ; plus d’onglet Messages',
+    array_map(static fn ($x) => [$x['vue'], $x['bouton']], $cmr) === [['social:commentaires', 'Répondre aux commentaires'], ['social:commentaires', 'Répondre aux commentaires'], ['social:avis-google', 'Répondre aux avis']]
+    && !agtDestinationConnue('social:messages') && !in_array('messages', AM_ECRANS, true), json_encode($cmr, JSON_UNESCAPED_UNICODE));
 verifie('aucun bouton ne dit plus « Ouvrir les réseaux sociaux » pour une règle écrite', !array_filter(array_filter(AGT_ACTIONS), static fn ($r) => $r[2] === 'Ouvrir les réseaux sociaux'));
 $cm = agtAFaire([q('j:posts-quota', 'Posts de la semaine : 0 % du quota', 0.0, 5, ['unite' => '% du quota', 'normale' => 75, 'source' => 'social'])]);
 // 09/12/2026, Sam : « l'agent doit être capable de créer des posts en nombre, de les poster » — plus l'onglet « Créer un post » (04/12) : sa fonction, sur place.
@@ -353,7 +356,7 @@ verifie('la consigne commune nomme chaque écran, et dit que l’écran d’un a
     && str_contains(AM_SYSTEME, "l'écran d'un autre poste vaut « aucun »"));
 verifie('chaque agent a ses fonctions, toutes des écrans connus ; aucun agent inconnu', array_keys(AGT_FONCTIONS) !== [] && array_diff(array_keys(AGT_AGENTS), array_keys(AGT_FONCTIONS)) === []
     && array_diff(array_keys(AGT_FONCTIONS), array_keys(AGT_AGENTS)) === [] && array_diff(array_merge(...array_values(AGT_FONCTIONS)), array_keys(AGT_ECRANS)) === [] && !in_array([], AGT_FONCTIONS, true));
-verifie('la table validée avec la maquette : community manager, vente, R.H., acheteur', AGT_FONCTIONS['community-manager'] === ['posts', 'messages', 'commentaires', 'avis', 'calendrier']
+verifie('la table validée avec la maquette : community manager, vente, R.H., acheteur', AGT_FONCTIONS['community-manager'] === ['posts', 'commentaires', 'avis', 'calendrier']
     && AGT_FONCTIONS['specialiste-vente'] === ['offres', 'commandes', 'tournees', 'bureaux', 'panier', 'concurrence', 'promos'] && AGT_FONCTIONS['recruteur'] === ['planning'] && AGT_FONCTIONS['acheteur'] === ['stock', 'cmdfour', 'appels']);
 verifie('Sam, 09/12/2026 (« Voir mes produits › » sous une réponse du community manager) : l’écran d’un autre poste ne donne pas de bouton', agtActionDe('community-manager', 'produits') === null
     && agtActionDe('community-manager', 'planning') === null && agtActionDe('community-manager', 'aucun') === null && agtActionDe('inconnu', 'posts') === null && agtActionDe('recruteur', 'posts') === null);
@@ -426,7 +429,7 @@ $X = amRepondre(agtChoisir('community-manager', 'Quel jour ai-je trop d’heures
 $sys2 = implode("\n", array_column($appels[1]['system'] ?? [], 'text'));
 verifie('hors de son poste : la question passe au Spécialiste R.H., qui répond — deux appels, pas trois (le second ne repasse pas)', count($appels) === 2 && $X['agent']['id'] === 'recruteur' && $X['r']['reponse']['titre'] === 'Jeudi, trop d’heures'
     && str_contains($sys2, 'Tu es Spécialiste R.H.') && str_contains($sys2, "Cette question t'a été passée par Community manager") && !str_contains($sys2, "tu n'y réponds pas, même en une phrase"), mb_substr($sys2, -600));
-verifie('l’écran saura qui a passé la question, et sa phrase', $X['passe'] === ['de' => ['id' => 'community-manager', 'nom' => 'Community manager', 'portrait' => $cmA['portrait'], 'fonction' => 'Facebook, Instagram, avis Google'],
+verifie('l’écran saura qui a passé la question, et sa phrase', $X['passe'] === ['de' => ['id' => 'community-manager', 'nom' => 'Community manager', 'portrait' => $cmA['portrait'], 'fonction' => 'Facebook, avis Google'],
     'phrase' => 'Les horaires ne sont pas mon poste : j’ai passé votre question au Spécialiste R.H., qui vous répond.'], json_encode($X['passe'], JSON_UNESCAPED_UNICODE));
 verifie('ce qu’a coûté le premier agent est gardé pour le budget ; la même fiche de faits sert (même moteur)', ($X['premier']['usage']['input_tokens'] ?? 0) === 100 && $X['premier']['modele'] === 'claude-test' && $moteurs === [AM_TON_DEFAUT], json_encode($moteurs));
 verifie('le bouton de la réponse est celui du poste qui répond (« Ouvrir le planning »)', amReponseDe($X['r']['reponse'], $X['agent'])['priorites'][0]['action'] === ['bouton' => 'Ouvrir le planning', 'dest' => 'equipe:planning']);

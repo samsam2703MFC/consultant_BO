@@ -306,7 +306,7 @@ function Operation({ c, voirRes, onNaviguer }: { c: OperationFranchise; voirRes:
             <span className="fop__item-corps">
               <span className="fop__item-titre">{p.title}</span>
               <span className="muted fop__piece-meta">
-                {`${dLabel(p.date)}${p.time ? ` · ${p.time}` : ''} · ${[p.fb ? 'Facebook' : '', p.ig ? 'Instagram' : ''].filter(Boolean).join(' + ')} · ${p.status}`}
+                {`${dLabel(p.date)}${p.time ? ` · ${p.time}` : ''} · Facebook · ${p.status}`}
               </span>
             </span>
             <span className="fop__statut is-fini">{p.own ? 'Votre post' : 'Post du réseau'}</span>
@@ -320,9 +320,9 @@ function Operation({ c, voirRes, onNaviguer }: { c: OperationFranchise; voirRes:
             <Vignette src={m.img} taille={40} />
             <span className="fop__item-corps">
               <span className="fop__item-titre">{(m.text || 'Publication').split('\n')[0].slice(0, 90)}</span>
-              <span className="muted fop__piece-meta">{`${m.date ? `${dLabel(m.date)} · ` : ''}${m.channel === 'Instagram' ? 'Instagram du réseau' : 'votre Page Facebook'}`}</span>
+              <span className="muted fop__piece-meta">{`${m.date ? `${dLabel(m.date)} · ` : ''}votre Page Facebook`}</span>
             </span>
-            <span className="fop__statut is-meta">{`Publié sur ${m.channel === 'Instagram' ? 'Instagram' : 'la Page'}`}</span>
+            <span className="fop__statut is-meta">Publié sur la Page</span>
             {m.link ? (
               <a href={m.link} target="_blank" rel="noopener noreferrer" className="fop__lien">
                 Voir ↗

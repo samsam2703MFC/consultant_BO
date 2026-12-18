@@ -37,6 +37,7 @@ require_once __DIR__ . '/operations.php';
 require_once __DIR__ . '/catalogue.php';
 require_once __DIR__ . '/visuel.php';
 require_once __DIR__ . '/visuel_affiche.php';
+require_once __DIR__ . '/visuel_instagram.php';
 require_once __DIR__ . '/mediateka.php';
 require_once __DIR__ . '/redaction.php';
 require_once __DIR__ . '/recommandations.php';
@@ -58,6 +59,7 @@ require_once __DIR__ . '/trooper.php';
 require_once __DIR__ . '/pubposts.php';
 require_once __DIR__ . '/verifcm.php';
 require_once __DIR__ . '/assistantsiege.php';
+require_once __DIR__ . '/assistantmagasin.php';
 
 date_default_timezone_set('Europe/Brussels');
 

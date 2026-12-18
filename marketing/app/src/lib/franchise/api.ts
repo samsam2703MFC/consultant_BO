@@ -79,17 +79,13 @@ export function deconnexion(): Promise<unknown> {
 
 /** Suivi : abonnés gagnés / perdus de la Page face au budget publicitaire, jour par jour. */
 export const lireSuivi = <T = unknown>(jours: number) => franchiseApi<T>('GET', `/franchise/suivi?jours=${jours}&${sh()}`)
-/** Vues de la Page (et de l'Instagram), vues par publication, abonnés. */
+/** Vues de la Page, vues par publication, abonnés. */
 export const lireVues = <T = unknown>(jours: number) => franchiseApi<T>('GET', `/franchise/vues?jours=${jours}&${sh()}`)
 /** Le calendrier Meta de la boutique entre deux dates (publications et programmation Business Suite). */
 export const lireCalendrier = <T = unknown>(du: string, au: string) => franchiseApi<T>('GET', `/franchise/calendrier?${sh()}&du=${du}&au=${au}`)
 /** Les chiffres (vues, personnes touchées…) d'une publication Meta. */
 export const lireChiffresPublication = <T = unknown>(id: string, compte: string) =>
   franchiseApi<T>('GET', `/franchise/calendrier/stats?${sh()}&id=${encodeURIComponent(id)}&compte=${encodeURIComponent(compte)}`)
-/** La grille Instagram de la boutique (celle du réseau en Instagram unique) et ce qui y est programmé. */
-export const lireInstagram = <T = unknown>() => franchiseApi<T>('GET', `/franchise/instagram?${sh()}`)
-/** Les abonnés Instagram jour par jour (30 jours) et les comptes touchés. */
-export const lireInstagramAbonnes = <T = unknown>() => franchiseApi<T>('GET', `/franchise/instagram/abonnes?${sh()}`)
 
 // ---------------------------------------------------------------------------
 // Catalogue (TFBuddy) et webshop
@@ -208,7 +204,7 @@ export const lireTrooper = <T = unknown>(relire = false) => franchiseApi<T>('GET
 export const trooperTextes = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/trooper/textes', avecShop(corps))
 /** Les trois budgets pub que Trooper propose pour un post de `jours` jours au plus (montants montrés, estimations de Meta). */
 export const trooperPub = <T = unknown>(jours: number) => franchiseApi<T>('GET', `/franchise/trooper/pub?jours=${jours}&${sh()}`)
-/** Un lien Instagram ou Facebook partagé à Trooper : {url, note?}. */
+/** Un lien Facebook partagé à Trooper : {url, note?}. */
 export const trooperLien = <T = unknown>(corps: object) => franchiseApi<T>('POST', '/franchise/trooper/lien', avecShop(corps))
 
 // ---------------------------------------------------------------------------
@@ -234,7 +230,7 @@ export const proposerBoost = <T = unknown>(publication: { id: string; account: s
   franchiseApi<T>('POST', `/franchise/boost?${sh()}`, { id: publication.id, compte: publication.account, message })
 
 // ---------------------------------------------------------------------------
-// Commentaires, avis Google, messages privés
+// Commentaires, avis Google
 // ---------------------------------------------------------------------------
 
 /** Les commentaires de la Page de la boutique (et de ses publicités), classés vert / orange / rouge. */
@@ -250,14 +246,6 @@ export const traiterCommentaire = <T = unknown>(id: string, traite: boolean) =>
   franchiseApi<T>('POST', '/franchise/commentaires/traiter', avecShop({ id, traite }))
 /** Les avis Google de la boutique, sa note et la cible du réseau. */
 export const lireGoogle = <T = unknown>(jours: number) => franchiseApi<T>('GET', `/franchise/google?${sh()}&jours=${jours}`)
-/** Les messages privés Instagram confiés à la boutique. */
-export const lireMessages = <T = unknown>() => franchiseApi<T>('GET', `/franchise/messages?${sh()}`)
-export const lireConversation = <T = unknown>(id: string) =>
-  franchiseApi<T>('GET', `/franchise/messages/conversation?${sh()}&id=${encodeURIComponent(id)}`)
-export const repondreMessage = <T = unknown>(id: string, texte: string) =>
-  franchiseApi<T>('POST', '/franchise/messages/repondre', avecShop({ id, texte }))
-export const traiterMessage = <T = unknown>(id: string, traite: boolean) =>
-  franchiseApi<T>('POST', '/franchise/messages/traiter', avecShop({ id, traite }))
 
 // ---------------------------------------------------------------------------
 // Le community manager de Troop dans « Créer un post » (04/12/2026, api/social/src/assistant.php)
@@ -273,3 +261,12 @@ export const lireAudit = <T = unknown>(relire = false) => franchiseApi<T>('GET',
 export const voixAssistant = () => franchiseApi<{ audio: string }>('POST', '/franchise/assistant/voix', avecShop({}))
 /** La dictée : l'enregistrement (base64) → le texte. */
 export const ecouteAssistant = (audio: string, type: string) => franchiseApi<{ texte: string }>('POST', '/franchise/assistant/ecoute', avecShop({ audio, type }))
+
+// L'éditeur unique, bloqué sur la boutique de la session (17/12/2026, api/social/src/assistantmagasin.php ; l'adaptateur :
+// src/lib/franchise/editeur.ts). Le serveur relit la boutique dans la session : `shop` ne fait que la désigner.
+export const apercuEditeur = <T = unknown>(proposition: object) => franchiseApi<T>('POST', '/franchise/assistant/apercu', avecShop({ proposition }))
+export const produitsEditeur = <T = unknown>() => franchiseApi<T>('GET', `/franchise/assistant/produits?${sh()}`)
+export const illustrationsEditeur = <T = unknown>(produit: string) =>
+  franchiseApi<T>('GET', `/franchise/assistant/illustrations?${sh()}&produit=${encodeURIComponent(produit)}`)
+export const pubEditeur = <T = unknown>() => franchiseApi<T>('GET', `/franchise/assistant/pub?${sh()}`)
+export const programmerEditeur = <T = unknown>(propositions: object[]) => franchiseApi<T>('POST', '/franchise/assistant/posts', avecShop({ propositions }))

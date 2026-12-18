@@ -236,6 +236,17 @@ Back office → Suivi → **En direct**, relu toutes les 3 secondes :
   demande une correction, Troop réécrit une fois. Au budget du mois de la boutique (« posts écrits ») ; rien n'est
   programmé ni publié par Troop.
 
+## Ce qui a changé le 17/12/2026
+
+- **Back office › Activité** : les questions du PDG y sont aussi (elles n'y apparaissaient jamais), sous le nom « PDG » ;
+  les rapports et les alertes automatiques restent écartés, comme au Bilan des agents.
+- **Le message d'un magasin garde les mots du gérant** : l'action (« en dégustation » ne devient pas « disponible »), le
+  jour, la date et l'heure restent tels quels sur l'image et dans chaque texte ; le bandeau précise la date. Quand il en
+  manque, le dashboard demande une réécriture, qui a son propre titre (« Des mots du gérant manquent… »).
+- **Le texte du gérant** : quand le franchisé écrit son texte (« Mon texte » au dashboard), Troop le corrige
+  (orthographe, accents, ponctuation, jamais le sens) et écrit trois versions — corrigé, court, chaleureux — dans chaque
+  langue de la Page, 500 caractères au plus, sans lien, @, # ni montant hors des faits. Au budget du mois de la boutique.
+
 ## La voix et la dictée
 
 - **Voix ElevenLabs**, active dès que la clé est là ; voix par défaut Siba, au
