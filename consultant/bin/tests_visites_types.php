@@ -188,6 +188,44 @@ verifie('viModeVisite : un type visio est visio', viModeVisite(['mode' => 'visio
 verifie('vcChecklistAGeler : null pour un type dynamique', vcChecklistAGeler(['dynamique' => 'plans', 'checklist' => [['id' => 'x']]]) === null);
 
 
+echo "La réunion opérationnelle visio (18/12/2026)\n";
+$rv = vcType('reunion_visio');
+$pts = $rv ? array_merge(...array_map(static fn ($m) => $m['points'], $rv['checklist'])) : [];
+verifie('le type livré : visio, 45 min, annoncée, sans rapport automatique, formulaire du helpdesk à Oui', $rv !== null && $rv['mode'] === 'visio' && $rv['duree'] === 45
+    && $rv['annoncee'] === true && $rv['rapportAuto'] === false && $rv['formulaireHelpdesk'] === true && $rv['actif'] === true && vcTypeErreur($rv) === null);
+verifie('ses 10 questions en 4 modules (3, 3, 3, 1), aux codes de 12 caractères au plus', array_map(static fn ($m) => $m['id'], $rv['checklist'] ?? []) === ['rv_problemes', 'rv_operation', 'rv_moral', 'rv_solutions'] && array_map(static fn ($m) => count($m['points']), $rv['checklist'] ?? []) === [3, 3, 3, 1] && count($pts) === 10 && $rv['points'] === 10);
+verifie('… en texte libre, hors du score, sans photo, en néerlandais aussi', array_filter($pts, static fn ($p) => $p['type'] !== 'texte' || $p['score'] !== false || $p['photo'] !== false || trim((string) ($p['libelle_nl'] ?? '')) === '') === []);
+verifie('… mot pour mot, la première et la dernière', $pts[0]['libelle'] === 'Quels sont les problèmes que tu veux régler aujourd’hui, du plus urgent au moins urgent ?'
+    && $pts[9]['libelle'] === 'Qu’est-ce qui te soulagerait le plus d’ici le prochain point, et qu’est-ce que je fais concrètement pour t’aider ?');
+verifie('… des références à elles, uniques', count(array_unique(array_column($pts, 'ref'))) === 10 && array_filter($pts, static fn ($p) => !str_starts_with($p['ref'], 'rov_')) === []);
+verifie('ses 6 tâches : 2 avant, 2 pendant, 2 après', $rv['nbTaches'] === 6 && array_count_values(array_column($rv['taches'], 'quand')) === ['avant' => 2, 'pendant' => 2, 'apres' => 2]);
+verifie('elle se gèle dans la visite à sa création', vcChecklistAGeler($rv) === $rv['checklist']);
+
+echo "Le cadre par semaine\n";
+verifie('les semaines d’un mois : ses lundis', vcSemainesDuMois('2026-12') === 4 && vcSemainesDuMois('2026-11') === 5 && vcSemainesDuMois('2027-03') === 5);
+verifie('le rythme écrit', vcRythme(['nb' => 1, 'par' => 'semaine']) === '1 / sem.' && vcRythme(['nb' => 2, 'par' => 'mois']) === '2 / mois' && vcRythme(['nb' => 1, 'par' => 'trimestre']) === '1 / trim.');
+$GLOBALS['corps'] = ['cadre' => [['shop' => 's1', 'type' => 'reguliere', 'nb' => 2, 'par' => 'mois']]]; http_response_code(200); wr_visites_cadre_put();
+$lv = array_values(array_filter(vcCadreDe('s1'), static fn ($l) => $l['type'] === 'reunion_visio'));
+verifie('d’office, 1 par semaine dans chaque magasin', count($lv) === 1 && $lv[0]['nb'] === 1 && $lv[0]['par'] === 'semaine' && $lv[0]['defaut'] === true && $lv[0]['auto'] === false, json_encode($lv));
+verifie('la visio ne change pas la visite due : 2 régulières par mois → 15 jours', vcFrequenceJours('s1') === 15, (string) vcFrequenceJours('s1'));
+$att = array_values(array_filter(vcAttendu('2026-11'), static fn ($l) => $l['type'] === 'reunion_visio'));
+verifie('l’attendu du mois : 1 × 5 semaines en novembre 2026, sur le mois', ($att[0]['attendu'] ?? null) === 5 && $att[0]['du'] === '2026-11-01' && $att[0]['au'] === '2026-11-30' && $att[0]['aPlanifier'] === 5, json_encode($att));
+$GLOBALS['corps'] = ['cadre' => [['shop' => 's1', 'type' => 'reguliere', 'nb' => 2, 'par' => 'mois'], ['shop' => 's1', 'type' => 'reunion_visio', 'nb' => 2, 'par' => 'semaine']]]; http_response_code(200); wr_visites_cadre_put();
+$lv = array_values(array_filter(vcCadreDe('s1'), static fn ($l) => $l['type'] === 'reunion_visio'));
+verifie('le cadre réglé prime : 2 par semaine, plus de ligne d’office', count($lv) === 1 && $lv[0]['nb'] === 2 && $lv[0]['par'] === 'semaine' && empty($lv[0]['defaut']), json_encode($lv));
+$att = array_values(array_filter(vcAttendu('2026-12'), static fn ($l) => $l['type'] === 'reunion_visio'));
+verifie('… 2 × 4 semaines en décembre 2026', ($att[0]['attendu'] ?? null) === 8, json_encode($att));
+$GLOBALS['corps'] = ['cadre' => [['shop' => 's1', 'type' => 'reguliere', 'nb' => 1, 'par' => 'semaine']]]; http_response_code(200); wr_visites_cadre_put();
+verifie('une régulière par semaine : la visite due tous les 7 jours', vcFrequenceJours('s1') === 7, (string) vcFrequenceJours('s1'));
+envoie(tousLesTypes(['reunion_visio' => ['actif' => false]]));
+verifie('le type désactivé ne pose plus rien d’office', array_filter(vcCadre(), static fn ($l) => $l['type'] === 'reunion_visio') === []);
+envoie(tousLesTypes(['reunion_visio' => ['actif' => true]]));
+verifie('réactivé, il revient', count(array_filter(vcCadre(), static fn ($l) => $l['type'] === 'reunion_visio')) === 1);
+$GLOBALS['corps'] = ['cadre' => []]; http_response_code(200); wr_visites_cadre_put();
+verifie('sans cadre réglé : la fréquence en jours, et la visio d’office à côté', vcFrequenceJours('s1') === null
+    && count(array_filter(vcCadre(), static fn ($l) => $l['type'] === 'reunion_visio' && !empty($l['defaut']))) === 1);
+
+
 $ics = vcIcsEvenement(['id' => 7, 'shop_id' => '2', 'statut' => 'planifiee', 'prevu_le' => '2026-12-16', 'debut_h' => '09:30', 'duree_min' => 120, 'consultant_nom' => 'Sam V.', 'consultant_id' => 'sam', 'type_code' => 'bilan', 'mode' => 'visio', 'visio_lien' => 'https://meet.google.com/abc-defg-hij?a=1,2;3']);
 $plat = str_replace("\r\n ", '', $ics);
 verifie('l’invitation d’une visio a le lien pour lieu', str_contains($plat, 'LOCATION:https://meet.google.com/abc-defg-hij?a=1\\,2\\;3'), $plat);
