@@ -1010,9 +1010,11 @@ $cal = $a['calendrier'];
 $ouverts = array_values(array_column(array_filter($cal['jours'], static fn ($j) => $j['ouvert']), 'jour'));
 check('le calendrier : trois semaines (22 jours), aujourd’hui trop proche (délai de 24 h), les places de chaque semaine', count($cal['jours']) === 22 && $cal['jours'][0]['ouvert'] === false
     && $cal['jours'][0]['raison'] === 'trop proche' && $cal['jours'][21]['jour'] === date('Y-m-d', strtotime('+21 days')) && count($ouverts) >= 10 && array_sum($cal['places']) >= 6, json_encode($cal['places']));
-// Deux jours ouverts de semaines différentes.
+// Deux jours ouverts de semaines différentes. $jB n'est jamais $j3 : « produit du jour » y a déjà un post de la boutique
+// (Brioche, fp-produit), que l'éditeur prendrait pour le sien (sfAbDeja) — le vendredi, J+3 est le lundi suivant
+// (18/12/2026 : « Programmer » rendait le post de 09:00, 0 publication).
 $jA = $ouverts[0]; $jB = null;
-foreach ($ouverts as $j) { if (sfLundi($j) !== sfLundi($jA) && ($cal['places'][sfLundi($j)] ?? 0) >= 1) { $jB = $j; break; } }
+foreach ($ouverts as $j) { if ($j !== $j3 && sfLundi($j) !== sfLundi($jA) && ($cal['places'][sfLundi($j)] ?? 0) >= 1) { $jB = $j; break; } }
 $cmReponse = [502, []];
 [$code, $a2] = $fr('GET', '/franchise/assistant');
 check('Troop injoignable : l’écran le dit, garde le calendrier (le pas-à-pas reste ouvert)', $code === 200 && $a2['disponible'] === false && $a2['erreur'] !== '' && count($a2['calendrier']['jours']) === 22);
