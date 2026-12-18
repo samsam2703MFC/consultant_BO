@@ -256,8 +256,10 @@ async function renderFilm(id, job, state) {
   const tmp = join(STORIES_DIR, `${id}.part.mp4`);
   state.files.push(tmp, mp4, jpg);
   const frames = Math.round(job.duration * STORY_FPS);
+  // Débit plafonné à 4 Mbit/s : 60 s (le maximum d'une story) font 30 Mo au plus, sous les 40 Mo qu'accepte la
+  // médiathèque de TF Buddy, où le Social verse la story (18/12/2026).
   const enc = runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(STORY_FPS), '-i', '-',
-    '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp], state, true);
+    '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp], state, true);
   for (let i = 0; i < frames; i++) {
     if (state.aborted) throw new StoryError(500, 'rendu interrompu');
     const b64 = await page.evaluate((t) => window.__draw(t), i / STORY_FPS);

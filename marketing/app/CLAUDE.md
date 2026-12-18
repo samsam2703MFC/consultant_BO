@@ -64,8 +64,10 @@ ceux de la racine du dépôt.
   une question à la fois (`PanneauCm.tsx`, API `api/social/src/cmpublication.php`, routes `…/siege/publications/…`),
   depuis le calendrier, l'assistant campagne ou la régie (« Publier en story », par `storeName`). Le franchiseur valide
   (`ValidationCm.tsx`, `mar_sa_validation`, échéance = l'heure de publication) ; rien ne part sans approbation
-  (garde de `socRunQueue`). La story est rendue par la régie (1080 × 1920) et doit être sur S3 : réglage
-  `regie_s3_base` obligatoire. Relevés J+1 / J+7 (`mar_sa_releve`, tâche `cm` du cron). Lot 1 : story seulement, sans boost.
+  (garde de `socRunQueue`). La story est rendue par la régie (1080 × 1920), puis versée par le Social dans la
+  médiathèque de TF Buddy (compte admin ; Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy ») : le post
+  garde `storyTfbId`, les écrans la lisent par `…/siege/publications/medias/{id}/video|apercu` (renvoi vers un lien signé
+  15 min) et Meta reçoit un lien signé demandé à la publication. Relevés J+1 / J+7 (`mar_sa_releve`, tâche `cm` du cron). Lot 1 : story seulement, sans boost.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.
