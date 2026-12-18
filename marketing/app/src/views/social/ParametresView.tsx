@@ -8,6 +8,7 @@ import type { Boutique, EtatSocial, Objet, Serveur } from '../../lib/social/stor
 import * as P from '../../lib/social/api-parametres'
 import type { Audit, EcranGoogle, IdsAuto, MetaStatus, Portefeuille } from '../../lib/social/api-parametres'
 import { lienSocial } from '../../lib/social/liens'
+import { enregistrerValideurs } from '../../lib/social/api-cm-publication'
 import Erreur from '../../components/Erreur'
 
 /** Les onglets de l'écran (le rail du Marketing est la navigation entre eux). */
@@ -1594,7 +1595,7 @@ function Groupes({ etat, toast }: OngletProps) {
 // Droits
 // ---------------------------------------------------------------------------------------------------------
 
-function Droits({ etat, serveur }: OngletProps) {
+function Droits({ etat, serveur, toast }: OngletProps) {
   const oui = <span className="is-bon">Oui</span>
   const non = <span className="par__faint">Non</span>
   const val = (t: string) => <span>{t}</span>
@@ -1638,6 +1639,7 @@ function Droits({ etat, serveur }: OngletProps) {
           </table>
         </div>
       </section>
+      <Valideurs etat={etat} serveur={serveur} toast={toast} />
       <section className="card par__carte">
         <span>Utilisateurs</span>
         {users.map((u, i) => (
@@ -1656,6 +1658,36 @@ function Droits({ etat, serveur }: OngletProps) {
         ))}
       </section>
     </>
+  )
+}
+
+/**
+ * Qui valide les stories du community manager (`cm_valideurs`, 18/12/2026) : les identifiants du Marketing désignés
+ * par le franchiseur. Vide : tout administrateur du réseau valide.
+ */
+function Valideurs({ etat, toast }: OngletProps) {
+  const brut = etat.params.cm_valideurs
+  const liste = Array.isArray(brut) ? brut.map(String) : typeof brut === 'string' && brut.trim() ? brut.split(',').map((x) => x.trim()) : []
+  const enregistrerListe = (v: string) => {
+    const ids = [...new Set(v.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))]
+    enregistrerValideurs(ids)
+      .then(() => {
+        toast(ids.length ? `Valideurs enregistrés : ${ids.join(', ')}.` : 'Tout administrateur du réseau valide.')
+        void charger()
+      })
+      .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+  }
+  return (
+    <section className="card par__carte">
+      <span>Valider les publications du community manager</span>
+      <span className="muted par__petit">
+        Les identifiants du Marketing qui approuvent, corrigent ou refusent les stories préparées par le community manager, séparés par
+        des virgules. Vide : tout administrateur du réseau.
+      </span>
+      <div className="par__ligne">
+        <Champ type="text" className="par__w300" aria-label="Identifiants des valideurs" placeholder="ex. 42, 57" valeur={liste.join(', ')} onValider={enregistrerListe} />
+      </div>
+    </section>
   )
 }
 
