@@ -1004,6 +1004,11 @@ function wr_suivi_preparation(string $id): array
 /** L'ordre du jour d'une visite annoncée, au franchisé. */
 function suOdjEnvoyer(array $v): array
 {
+    // Une visio qui a ses participants : chacun reçoit son lien personnel, à la place de l'ordre du jour du franchisé
+    // (visio_reunion.php, 18/12/2026). Sans participants gardés, l'ordre du jour d'avant.
+    if (function_exists('vioOdjVisio') && ($r = vioOdjVisio($v)) !== null) {
+        return $r;
+    }
     $shop = (string) $v['shop_id']; $l = suLangue($shop);
     $r = suEnvoyerFranchise($shop, 'annonce', suVarsVisite($v, $l));
     if ($r['envoye']) {
@@ -2080,7 +2085,9 @@ function ep_suivi_franchise(): array
             $ph = $p['photo_id'] ? Db::row('SELECT * FROM con_visite_photo WHERE id = ?', [(int) $p['photo_id']]) : Db::row('SELECT * FROM con_visite_photo WHERE plan_id = ? ORDER BY id DESC LIMIT 1', [(int) $p['id']]);
             $pts[] = ['id' => $x['id'], 'titre' => $x['titre'], 'detail' => $x['detail'], 'priorite' => $x['priorite'], 'echeance' => $x['echeance'], 'retard' => $x['retard'], 'statut' => $x['statut'],
                 'retour' => $p['statut'] === 'reprendre' ? $x['retour'] : null, 'visiteLe' => $p['v_le'], 'consultant' => $p['v_cons'], 'source' => str_starts_with((string) $p['point_ref'], 'msp') ? 'msp' : 'visite',
-                'photo' => $ph ? ['chemin' => $ph['chemin'], 'le' => $ph['prise_a']] : null];
+                'photo' => $ph ? ['chemin' => $ph['chemin'], 'le' => $ph['prise_a']] : null,
+                // Une action du franchiseur (visio, 18/12/2026) se lit ici : le magasin n'y envoie pas de photo.
+                'pour' => $x['pour'] ?? 'franchise', 'qui' => $x['qui'] ?? null, 'numero' => $x['numero'] ?? null];
         }
         $out['points'] = $pts; $out['valides'] = $valides;
     }
@@ -2234,6 +2241,8 @@ function suCorrectionDuMagasin(string $shop, array $b, string $depuis): array
     $p = Db::row('SELECT * FROM con_visite_action WHERE id = ? AND shop_id = ?', [(int) ($b['plan'] ?? 0), $shop]);
     if ($p === null) { http_response_code(404); return ['error' => 'point inconnu']; }
     if (!in_array($p['statut'], ['ouvert', 'reprendre', 'escalade'], true)) { http_response_code(409); return ['error' => 'ce point n’attend pas de correction (' . $p['statut'] . ')']; }
+    // Une action du franchiseur (décidée en visio) se lit : c'est le consultant qui la termine (visio_reunion.php).
+    if (($p['pour'] ?? null) === 'franchiseur') { http_response_code(409); return ['error' => 'cette action est au franchiseur : le consultant la termine']; }
     $com = mb_substr(trim((string) ($b['commentaire'] ?? '')), 0, 1000);
     $photoId = null;
     if (!empty($b['data'])) {

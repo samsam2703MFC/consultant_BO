@@ -157,7 +157,10 @@
     else if (a.statut === 'reprendre') { k += a.par ? ' · retour de ' + esc(a.par) : ' · à reprendre'; etat = `<span class="paf-ko">À reprendre${a.retard ? ' · en retard de ' + a.retard + ' jour' + (a.retard > 1 ? 's' : '') : ''}</span>${a.echeance ? ' (délai : ' + esc(fL(a.echeance)) + ')' : ''}`; }
     else if (a.etat === 'fait') { k += a.par ? ' · validée par ' + esc(a.par) : ' · faite'; etat = `<span class="paf-ok">Fait</span>${a.photoLe ? ' · votre photo du ' + esc(fL(a.photoLe)) + ',' : ' ·'} validée le ${esc(fL(a.le))}`; }
     else { etat = `<span class="${a.retard ? 'paf-ko' : 'paf-att'}">À faire${a.retard ? ' · en retard de ' + a.retard + ' jour' + (a.retard > 1 ? 's' : '') : a.echeance ? ' avant le ' + esc(fL(a.echeance)) : ''}</span>`; }
-    const pied = a.etat === 'afaire' ? gesteCorrection(a) : '';
+    // Une action du franchiseur (décidée en visio, 18/12/2026) se lit : pas de photo du magasin, le bureau la termine.
+    const fr = a.pour === 'franchiseur';
+    if (fr) { k = (a.numero ? esc(a.numero) + ' · ' : '') + 'Action du franchiseur' + (a.qui ? ' · ' + esc(a.qui) : ''); }
+    const pied = a.etat === 'afaire' && !fr ? gesteCorrection(a) : '';
     return `<div class="paf-k">${k}${a.priorite ? ' · ' + esc(a.priorite) : ''}</div><div class="paf-ti">${esc(a.titre)}</div>
       ${a.detail ? `<div class="paf-x">${esc(a.detail)}</div>` : ''}
       <div class="paf-x">${etat}${vu ? ' · ' + esc(vu) : ''}</div>
