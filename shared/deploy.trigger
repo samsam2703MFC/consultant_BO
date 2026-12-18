@@ -775,3 +775,4 @@
 2026-12-18T03:58:29Z Manuels du 18/12 : dashboard, Trooper et API Social, ce qui a changé le 17/12 (documentation seulement)
 2026-12-18T04:18:19Z SOP du dashboard magasin : article v1.20 (source, non encodée : 401), SOP v1.12 (onglet Année : la carte face à l'an passé au rapport de caisse, partie 35)
 2026-12-18T06:22:47Z Le rail commun des sept portails : même rail (logo, module, sélecteur de portails, une action, groupes, pied avec compte et déconnexion), tiroir sous 1024 px (Menu, voile, Échap), compteurs d'écrans au siège et écran « Usage des portails » (Sam : « un seul rail pour tous les portails », 17/12/2026)
+2026-12-18T06:58:22Z Dashboard sans phrase de résumé au-dessus des tableaux : Rapports, Caisse, Factures, Produits, Production, Achats, Préparation ; restent les messages « Aucun… », les notes fixes, l'état du rapprochement, l'heure limite, « tarif PDF » (Sam : « retirer dans l'ensemble du dashboard », puis « Oui code-le », 18/12/2026)
