@@ -575,6 +575,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   1276 px, et à la largeur de l'écran quand il est ouvert ; sous la vidéo en dessous de 1000 px). Il sait quelle vidéo est
   ouverte (vue `lecteur`) ; ses liens `#/videos/v/<id>` rouvrent le lecteur, les autres vont au catalogue des manuels.
   Connexion par les identifiants de l'ERP dans sa bulle. Détail : `trooper/CLAUDE.md` › Le Formateur.
+- **Pas de phrase de résumé au-dessus d'un tableau** (18/12/2026, Sam : « retirer dans l'ensemble du dashboard » les phrases
+  du type « Décembre 2026 : 4 magasins comparés par TF Buddy… », puis « Oui code-le » ; `docs/maquettes/sans-phrases-resume`) :
+  les écrans repris de TF Buddy (Rapports, Caisse, Factures, Produits, Production, Achats, Préparation) ne redisent plus
+  en une phrase (`.cai-res`, `.ach-res`) les chiffres du tableau. Restent les messages « Aucun… », les notes fixes, l'état
+  du rapprochement (Retours), l'heure limite (Préparation), « tarif PDF ». Un nouvel écran n'en ajoute pas.
 - **Mise en commun du code** (03/12/2026, audit des doublons, partie B ; « fais tout », sans effet visible ;
   `docs/maquettes/mise-en-commun`) : les écrans repris de TF Buddy partagent un client JS (`DashTfb.client` de
   `tfb-magasin.js` : `get`, `post`, `refus`, `attente`, « Connecter le compte ») et une famille d'appel PHP

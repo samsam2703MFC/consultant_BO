@@ -229,8 +229,7 @@
         <td>${r.length ? `<button type="button" class="linklike" data-act="recettes" data-id="${m.id}">${r.length} ${pl(r.length, 'recette', 'recettes')}</button>` : '<span class="ach-faible">aucune recette</span>'}</td></tr>`
         + (ouvre ? `<tr class="ach-det"><td colspan="7">${r.map(esc).join(' · ')}</td></tr>` : '');
     };
-    const nF = new Set(D.matieres.map(m => m.idFournisseur).filter(Boolean)).size;
-    return tete(outils) + resume(`<b>${nf(D.matieres.length)} matières</b> chez ${nF} ${pl(nF, 'fournisseur', 'fournisseurs')}, rangées par catégorie de stock${st.q || st.four || st.src ? ` · ${nf(L.length)} ${pl(L.length, 'correspond', 'correspondent')}` : ''}. Le prix est le prix HT de l’emballage divisé par sa quantité.${D.stockLu ? '' : ' <span class="ach-att">Le stock ne se lit pas.</span>'}`)
+    return tete(outils) + (D.stockLu ? '' : resume('<span class="ach-att">Le stock ne se lit pas.</span>'))
       + (L.length ? carte(`<table><thead><tr><th>Matière</th><th>Fournisseur</th><th>Source</th><th>Unité</th><th class="num">Prix unitaire HT</th><th class="num">En stock</th><th></th></tr></thead><tbody>${parCategorie(L, 7, ligne, 2)}</tbody></table>`) : attente('Aucune matière ne correspond.'));
   }
   function selFour(F, champ, val, tous) {
@@ -252,7 +251,6 @@
     if (!D) { return tete(outils) + blocLot() + x; }
     const vue = st.tarVue || (D.avenir ? 'avenir' : 'tout');
     const L = D.produits.filter(p => (vue === 'tout' || p.avenir.length) && trouve(p.nom, p.sku));
-    const hausses = D.produits.filter(p => p.avenir.length && p.variationAvenir >= 0.05).length;
     const ligne = p => {
       const a = p.avenir[0], o = st.evo === p.id, un = esc(p.unite || 'unité');
       // Le prix à l'unité (l'emballage divisé par sa taille, celle du prix en vigueur) et la variation d'avant, à l'unité, sous le prix.
@@ -266,7 +264,7 @@
         + (o ? `<tr class="ach-det"><td colspan="6"><table class="ach-mini"><thead><tr><th>Depuis le</th><th class="num">Emballage</th><th class="num">Prix HT de l’emballage</th><th class="num">Prix à l’unité</th><th class="num">Variation</th></tr></thead><tbody>${p.histoire.map((e, i) => `<tr><td>${fDA(e.le)}${e.le > AUJ() ? ' <span class="ach-att">à venir</span>' : ''}</td><td class="num">${e.colis != null ? fQ(e.colis) + ' ' + un : '—'}</td><td class="num">${fE(e.prix, 2)}</td><td class="num">${e.unitaire != null ? fE(e.unitaire, 4) + ' / ' + un : '—'}</td><td class="num">${i ? varPct(e.variation) : ''}</td></tr>`).join('')}</tbody></table></td></tr>` : '');
     };
     const seg = `<div class="seg ach-seg"><button type="button" class="${vue === 'avenir' ? 'is-on' : ''}" data-act="tarVue" data-v="avenir">À venir ${D.avenir}</button><button type="button" class="${vue === 'tout' ? 'is-on' : ''}" data-act="tarVue" data-v="tout">Tout ${D.produits.length}</button></div>`;
-    return tete(seg + outils) + blocLot() + resume(`Le calendrier des prix du fournisseur : le prix en vigueur de chaque emballage, depuis quand, et ce qui change. ${D.avenir ? `<b>${D.avenir} ${pl(D.avenir, 'changement à venir', 'changements à venir')}</b>${hausses ? `, dont <span class="ach-ko">${hausses} ${pl(hausses, 'hausse', 'hausses')}</span>` : ''}.` : 'Aucun changement à venir.'} <button type="button" class="linklike" data-act="pdf" data-type="tarif" data-id="${st.tarF}">tarif PDF</button>`)
+    return tete(seg + outils) + blocLot() + resume(`<button type="button" class="linklike" data-act="pdf" data-type="tarif" data-id="${st.tarF}">tarif PDF</button>`)
       + (L.length ? carte(`<table><thead><tr><th>Produit</th><th>Emballage</th><th class="num">Prix HT</th><th>Depuis</th><th>À venir</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}</tbody></table>`) : attente(vue === 'avenir' ? 'Aucun changement à venir chez ce fournisseur.' : 'Aucun produit ne correspond.'));
   }
   /** Le changement de prix annoncé par une notification (le lot de TF Buddy) : chaque produit, l'ancien et le nouveau prix. */
@@ -373,7 +371,7 @@
     const [D, x] = pret('commandes', 'des commandes');
     const outils = `<button type="button" class="btn btn--primary btn--sm" data-act="onglet" data-v="nouvelle">Nouvelle commande</button>`;
     if (!D) { return tete(outils) + x; }
-    const L = D.enCours, tot = L.reduce((t, o) => t + (o.valeur || 0), 0);
+    const L = D.enCours;
     const ligne = o => {
       const [t, c] = chezFour(o), retard = o.attendue && o.attendue < AUJ();
       const ouv = st.suivi === o.id;
@@ -388,7 +386,7 @@
       <td class="ach-act"><button type="button" class="linklike" data-act="pdf" data-type="complement" data-id="${k.id}">PDF</button><button type="button" class="linklike" data-act="k-archiver" data-id="${k.id}">archiver</button></td></tr>`;
     const complements = K.length ? `<div class="ach-lab">Commandes complémentaires du fournisseur · ${K.length}</div>` + carte(`<table><thead><tr><th>Fournisseur</th><th>Le</th><th>Attendue</th><th>Lignes</th><th class="num">Valeur HT</th><th></th></tr></thead><tbody>${K.map(ligneK).join('')}</tbody></table>`)
       : D.complementsLus === false ? '<p class="ach-pied ach-faible">Les commandes complémentaires du fournisseur ne se lisent qu’avec le compte du magasin.</p>' : '';
-    return tete(outils) + resume(L.length ? `<b>${L.length} ${pl(L.length, 'commande en cours', 'commandes en cours')}</b> · ${fE(tot)} HT. Une commande à un fournisseur libre part par e-mail ; celle d’un fournisseur central lui est transmise.` : 'Aucune commande en cours.')
+    return tete(outils) + (L.length ? '' : resume('Aucune commande en cours.'))
       + (L.length ? carte(`<table><thead><tr><th>Fournisseur</th><th>Commandée le</th><th>Livraison</th><th>Chez le fournisseur</th><th class="num">Valeur HT</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}</tbody></table>`) : '')
       + complements
       + `<p class="ach-pied">Une livraison sans commande (un fournisseur libre, un achat au magasin) : <button type="button" class="linklike" data-act="libre">saisir une livraison libre</button>.</p>`;
@@ -451,8 +449,7 @@
         <td class="ach-act"><button type="button" class="linklike" data-act="detail" data-id="${o.id}">${ouv ? 'replier' : 'détail'}</button><button type="button" class="linklike" data-act="pdf" data-type="commande" data-id="${o.id}">PDF</button></td></tr>`
         + (ouv ? `<tr class="ach-det"><td colspan="6">${detailRecue(o)}</td></tr>` : '');
     };
-    const nomM = st.matF ? (M.find(m => m.id === st.matF) || {}).nom : '';
-    return tete(outils) + resume(`${nf(T.length)} ${pl(T.length, 'commande réceptionnée', 'commandes réceptionnées')}${nomM ? ' avec ' + esc(nomM) : ''}, la plus récente en haut ; chaque ligne se réclame d’ici (Réclamations › Produits, la livraison et la matière déjà choisies).`)
+    return tete(outils)
       + (L.length ? carte(`<table><thead><tr><th>Fournisseur</th><th>Commandée le</th><th>Livrée le</th><th class="num">Valeur HT</th><th>Écarts</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}${T.length > L.length ? `<tr><td colspan="6" class="ach-plus"><button type="button" class="linklike" data-act="recues-plus">${nf(Math.min(100, T.length - L.length))} de plus (${nf(T.length - L.length)} restantes)</button></td></tr>` : ''}</tbody></table>`) : attente(st.q || st.matF ? 'Aucune commande ne correspond.' : 'Aucune commande reçue.'));
   }
   function detailRecue(o) {
@@ -470,8 +467,7 @@
     const L = D.demandes;
     const ligne = d => `<tr><td>${fDA(d.le)}<span class="sub">${fH(d.le)}</span></td><td>${esc(d.par || '—')}</td><td>${d.jours} jours dès le ${fD(d.debut)}</td><td class="num">${d.ventes} %</td><td class="num">${d.lignes == null ? '—' : d.lignes}</td><td class="num">${fE(d.valeur, 0)}</td>
       <td class="ach-att">en attente</td><td class="ach-act"><button type="button" class="linklike" data-act="dem-commander" data-id="${d.id}">commander</button><button type="button" class="linklike" data-act="pdf" data-type="demande" data-id="${d.id}">PDF</button><button type="button" class="linklike" data-act="dem-cloturer" data-id="${d.id}">clôturer</button></td></tr>`;
-    const vieux = L.length ? L[L.length - 1].le : null;
-    return tete(outils) + resume(L.length ? `<span class="ach-att"><b>${L.length} ${pl(L.length, 'demande d’achat en attente', 'demandes d’achat en attente')}</b></span>${L.length > 1 ? `, du ${fDA(vieux)} au ${fDA(L[0].le)}` : ''}. Une demande est le calcul de « Nouvelle commande » gardé pour plus tard : la commander ouvre Nouvelle commande avec ses quantités ; la clôturer la retire (« réalisée » dans TF Buddy).` : 'Aucune demande d’achat en attente.')
+    return tete(outils) + (L.length ? '' : resume('Aucune demande d’achat en attente.'))
       + (L.length ? carte(`<table><thead><tr><th>Faite le</th><th>Par</th><th>Période</th><th class="num">Ventes prévues</th><th class="num">Lignes</th><th class="num">Valeur</th><th>Statut</th><th></th></tr></thead><tbody>${L.map(ligne).join('')}</tbody></table>`) : '');
   }
 
@@ -547,8 +543,7 @@
     const ligne = l => `<tr><td>${esc(l.nom)}</td><td class="num ${etatTxt[l.etat] === 'ach-ko' && l.etat !== 'faux' ? 'ach-ko' : ''}">${fQ(l.stock)} <span class="ach-u">${esc(l.unite)}</span></td>
       <td class="num">${l.etat === 'faux' ? `<span class="ach-ko">${fQ(l.mini)} · à corriger</span>` : fQ(l.mini)}</td><td class="num">${l.etat === 'faux' ? '<span class="ach-faible">—</span>' : fQ(l.mini * 7)}</td><td>${fDA(l.modif)}</td>
       <td class="ach-act"><button type="button" class="linklike" data-act="minimum" data-id="${l.id}">minimum</button></td></tr>`;
-    const der = D.dernier;
-    return tete(seg + recherche('Rechercher')) + resume(`<b>${nf(C.tout)} références</b> · <span class="ach-att">${nf(C.sous)} sous le minimum</span> · ${nf(C.zero)} à zéro${C.faux ? ` · <span class="ach-ko">${C.faux} ${pl(C.faux, 'minimum', 'minimums')} à corriger</span> (500 et plus par jour : un chiffre posé pour remplir, écarté des commandes)` : ''}${der ? ` · dernier inventaire le ${fDA(der.le)} à ${fH(der.le)}` : ''}. Le minimum se règle par jour ; « Nouvelle commande » le multiplie par la période.`)
+    return tete(seg + recherche('Rechercher'))
       + (L.length ? carte(`<table><thead><tr><th>Matière</th><th class="num">En stock</th><th class="num">Minimum / jour</th><th class="num">Minimum 7 jours</th><th>Modifié le</th><th></th></tr></thead><tbody>${parCategorie(L, 6, ligne, 3)}</tbody></table>`) : attente('Aucune référence dans ce filtre.'));
   }
 

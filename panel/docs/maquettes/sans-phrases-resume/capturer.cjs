@@ -17,7 +17,12 @@ const ECRANS = [
   ['5-factures-emises', 'vue=factures&fa=emises', '.cai'],
   ['6-produits-tarifs', 'vue=produits&pr=tarifs', '.cai'],
   ['7-achats-stock', 'vue=stock', '.ach'],
+  // Ce qui reste (code seulement) : l'heure limite de la Préparation, l'état du rapprochement, le PDF du tarif.
+  ['8-commandes-preparation', 'vue=commandes', '#db-rail', '[data-act="vue"][data-v="preparation"]'],
+  ['9-production-retours', 'vue=production&pf=retours', '.cai'],
+  ['10-matieres-tarifs', 'vue=matieres&ao=tarifs', '.ach'],
 ];
+const SEUL = process.env.ECRANS ? process.env.ECRANS.split(',') : null;
 (async () => {
   const b = await pw.chromium.launch({ args: ['--proxy-bypass-list=127.0.0.1;localhost', '--proxy-server=direct://'] });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
@@ -34,9 +39,12 @@ const ECRANS = [
     } catch (e) { return r.fulfill({ status: 504, json: { error: 'capture : ' + e.message } }); }
   });
   const p = await ctx.newPage();
-  for (const [nom, q, sel] of ECRANS) {
+  p.on('pageerror', e => console.log('  erreur de page :', e.message));
+  for (const [nom, q, sel, clic] of ECRANS) {
+    if (SEUL ? !SEUL.some(x => nom.startsWith(x)) : MODE !== 'code' && clic !== undefined) { continue; }
     await p.goto('http://127.0.0.1:8098/dashboard/?shop=3&' + q, { waitUntil: 'domcontentloaded' });
     try { await p.waitForSelector('#db-rail', { timeout: 30000 }); await p.waitForSelector(sel, { timeout: 30000 }); } catch (e) { console.log('✗', nom, e.message.split('\n')[0]); continue; }
+    if (clic) { await p.waitForSelector(clic, { timeout: 30000 }); await p.click(clic); await p.waitForTimeout(4000); }
     await p.addStyleTag({ content: '.tu-annonce { display: none !important; }' + (MAQ ? '.cai-res:not(.red-etat), .ach-res { display: none !important; }' : '') });
     await p.waitForTimeout(2500);
     const n = await p.$$eval('.cai-res, .ach-res', l => l.filter(e => e.offsetParent).map(e => e.innerText.slice(0, 140)));

@@ -4,7 +4,7 @@ Sam : « retirer dans l'ensemble du dashboard tous les [textes] de type : Décem
 1 mesure moins bien que la moyenne : articles par ticket. Le mois n'est pas fini : les chiffres sont ceux d'aujourd'hui,
 pour tous. »
 
-**Statut : maquette, en attente de validation.** Rien n'est codé.
+**Statut : codé** (18/12/2026, Sam : « Oui code-le », les trois recommandations ci-dessous).
 
 Ce type de phrase est le `resume(…)` des écrans repris de TF Buddy : un paragraphe gris (`.cai-res`, `.ach-res` dans
 Achats) qui redit en une phrase les chiffres du tableau juste dessous.
@@ -25,12 +25,20 @@ CSS, il montre ce que donnera le code). Captures : `avant-*.png`, `apres-*.png` 
 | Achats | `achats.js` | Matières, Tarifs, Commandes en cours, Reçues, Demandes d'achat, Stock |
 | Commandes | `preparation.js` | Préparation |
 
-## À trancher
+## Tranché (18/12/2026)
 
-1. **Les phrases « vides »** (« Aucun ticket le 18/12. », « Aucune facture en décembre 2026. ») : les garder — sans
-   elles l'écran serait blanc — ou les retirer aussi.
-2. **Les explications collées à une phrase chiffrée** (Tarifs : « Le prix est TTC ; un clic le change dans TF Buddy… » ;
-   Commandes fournisseurs : « Une commande à un fournisseur libre part par e-mail… ») : elles partent avec la phrase, ou
-   elles restent seules.
-3. **Les autres lignes grises du même genre** : « Valeur estimée du magasin… » (Efficacité), les notes fixes (« Lu dans
-   TF Buddy. Lecture seule au téléphone… », Boutique ; Campagnes ; Supports) : les garder ou les retirer.
+1. **Les messages « Aucun… » restent** (« Aucun ticket le 18/12. », « Aucune facture en décembre 2026. ») : sans eux,
+   l'écran serait blanc.
+2. **Les explications collées à une phrase chiffrée partent avec elle** (Tarifs, Commandes fournisseurs, Stock,
+   Contrôle…).
+3. **Les notes fixes restent** : elles ne résument pas un tableau (« Valeur estimée du magasin… », Fournisseurs, Appels
+   d'offres, Historique, Nouvelle commande, Boutique, Campagnes, Supports).
+
+Gardé aussi, parce que ce n'est pas un résumé du tableau :
+- **Production › Retours** : l'état du rapprochement (« Rapprochement du 18/12/2026 : validé le … par … »), sans les comptes ;
+- **Commandes › Préparation** : l'heure limite des commandes du lendemain et « changer » ;
+- **Achats › Tarifs** : le lien « tarif PDF » ;
+- **Rapports › Efficacité** : « Pas de ventes en 2025 à comparer. », sous le tableau, quand la colonne de l'an dernier est masquée ;
+- **Caisse › Corrections** : les lignes de filtre avec leur retour (« ‹ toutes les corrections… »).
+
+Captures du code : `code-*.png` (`node capturer.cjs code` ; `ECRANS=8,9,10` pour ce qui reste).
