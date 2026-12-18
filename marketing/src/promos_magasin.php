@@ -1253,7 +1253,7 @@ function wr_promos_magasin(): array
     return pmEnregistrer(body());
 }
 
-/** L'enregistrement lui-même, depuis un corps de requête (17/11/2026 : aussi appelé par les bundles du Coach Vente). */
+/** L'enregistrement lui-même, depuis un corps de requête (17/11/2026 : aussi appelé par les bundles du Spécialiste vente). */
 function pmEnregistrer(array $b): array
 {
     $shop = (int) ($b['shop'] ?? 0);

@@ -29,7 +29,7 @@ declare(strict_types=1);
  *   POST /dashboard/boite/automatisations/essai {shop, auto, tel?}  un essai : l'e-mail à la boîte du magasin, le SMS au numéro donné
  * L'horloge : bmCron (bin/boite_cron.sh, toutes les 10 minutes) appelle amCron().
  *
- * L'ÉQUIPE (17/11/2026, les bundles du Coach Vente : « les adresses de l'équipe, une liste dans les Paramètres ») : les
+ * L'ÉQUIPE (17/11/2026, les bundles du Spécialiste vente : « les adresses de l'équipe, une liste dans les Paramètres ») : les
  * personnes du magasin qui reçoivent la fiche d'une promotion lancée (src/franchise/bundles.php). Table panel_equipe_mail,
  * réglée boîte ouverte comme le reste (ce sont des adresses personnelles) :
  *   POST /dashboard/boite/equipe {shop, action: ajouter|retirer, nom, adresse, id}

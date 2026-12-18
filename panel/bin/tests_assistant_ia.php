@@ -199,7 +199,7 @@ verifie('chaque champ d’un visuel est requis, aucun champ libre', $it['additio
 Db::$reglages['assistantProfesseur'] = json_encode(['modele' => 'claude-opus-5-5', 'effort' => 'medium']);
 verifie('le réglage change le modèle du Professeur', aiaProfesseurModele() === ['modele' => 'claude-opus-5-5', 'effort' => 'medium']);
 
-echo "Le Coach Vente : les prix de la concurrence\n";
+echo "Le Spécialiste vente : les prix de la concurrence\n";
 verifie('le prix au kilo d’une baguette de 280 g à 1,90 €', aivPrixKg(1.9, 'kg', 0.28) === 6.79 && aivPrixKg(4.99, 'g', 500) === 9.98 && aivPrixKg(1.65, 'piece', 1.65) === null);
 verifie('la taille dite', aivTaille('kg', 0.28) === '280 g' && aivTaille('g', 500) === '500 g' && aivTaille('piece', 1.7) === 'la pièce' && aivTaille('cm', 28) === 'Ø 28 cm');
 $B = ['releves' => [
@@ -216,7 +216,7 @@ verifie('mon prix et ma marge face aux concurrents, le plus proche d’abord', $
 verifie('un relevé sans prix est écarté ; la baguette au kilo', $G[1]['concurrents'][0]['prixAuKg'] === 6.79 && $G[1]['concurrents'][0]['taille'] === '280 g' && count($G[1]['concurrents']) === 1);
 verifie('le filtre par produit', count(aivGrouperReleves($B, $prod, 'baguette')) === 1 && aivGrouperReleves($B, $prod, 'tarte') === []);
 
-echo "Le Coach Vente : les points forts et faibles\n";
+echo "Le Spécialiste vente : les points forts et faibles\n";
 // [pid, portion, nom, quantité, ventes, quantité pro, ventes pro] : le magasin, puis le reste du réseau.
 $moi = [[1, 0, 'Croissant', 300, 510.0, 0, 0], [2, 0, 'Baguette', 200, 400.0, 0, 0], [3, 0, 'Tarte au sucre', 10, 90.0, 0, 0]];
 $res = [[1, 0, 'Croissant', 900, 1500.0, 0, 0], [2, 0, 'Baguette', 300, 600.0, 0, 0], [3, 0, 'Tarte au sucre', 200, 1900.0, 0, 0]];
@@ -228,7 +228,7 @@ verifie('les catégories rangées de la plus forte à la plus faible', array_col
 verifie('les meilleures marges : celles qui sont connues', array_column($F['meilleuresMarges'], 'produit') === ['Croissant', 'Tarte au sucre']);
 $D2 = aiaDemande(['donnees' => 'prix_concurrence', 'forme' => 'courbe', 'mesure' => 'ca', 'categorie' => 'croissant', 'comparer' => 'reseau'] + $base);
 verifie('le visuel des prix : en barres, en prix, sans comparaison', $D2['forme'] === 'barres' && $D2['mesure'] === 'prix' && $D2['comparer'] === 'aucune' && $D2['categorie'] === 'croissant');
-verifie('le Coach Vente a ses questions', count(AIV_QUESTIONS['tuiles']) === 4 && str_contains(AM_COACHS['vente']['ton'], 'prix_concurrence') && mb_strlen(AM_COACHS['vente']['ton']) <= 1200);
+verifie('le Spécialiste vente a ses questions', count(AIV_QUESTIONS['tuiles']) === 4 && str_contains(AM_COACHS['vente']['ton'], 'prix_concurrence') && mb_strlen(AM_COACHS['vente']['ton']) <= 1200);
 
 echo "La réponse en PDF\n";
 $png = 'data:image/png;base64,' . base64_encode("\x89PNG\r\n\x1a\n" . str_repeat("\0", 40));
@@ -238,7 +238,7 @@ verifie('les valeurs comme à l’écran', aiaFmt(1234.4, 'ca') === "1\u{00A0}23
 $V['id'] = 7;
 $html = aiaPdfHtml(['titre' => 'Vos semaines', 'resume' => 'Vos clients reviennent.', 'chiffres' => [['valeur' => '12 426', 'libelle' => 'clients']], 'points' => [['titre' => 'La reprise', 'texte' => 'S45 & S46.']],
     'priorites' => [['titre' => 'Midi', 'constat' => 'La vitrine pleine.', 'gain' => '', 'ecran' => 'aucun']], 'conclusion' => 'Gardez l’élan.'],
-    [$V], aiaSources(['ferm']), ['7' => $png], ['magasin' => 'Sombreffe', 'question' => 'Mes clients <par> semaine ?', 'agent' => 'Mr. Pierre', 'le' => '17/11/2026 à 10:42']);
+    [$V], aiaSources(['ferm']), ['7' => $png], ['magasin' => 'Sombreffe', 'question' => 'Mes clients <par> semaine ?', 'agent' => 'Directeur financier', 'le' => '17/11/2026 à 10:42']);
 verifie('le PDF porte la question, la réponse, le graphique et son tableau', str_contains($html, 'Mes clients &lt;par&gt; semaine ?') && str_contains($html, 'Vos semaines') && str_contains($html, '<img src="data:image/png')
     && str_contains($html, '<td>S37</td><td class="n">700</td><td class="n">630</td>') && str_contains($html, 'S45 &amp; S46.'), mb_substr($html, -1500));
 verifie('le PDF dit les documents du manuel lus et la phrase de finition', str_contains($html, 'Fermeture du magasin (v1.2, publié)') && str_contains($html, 'Gardez l’élan.'));

@@ -21,7 +21,7 @@ declare(strict_types=1);
  *    Budget › Paramètres et la table `kpi` ;
  *  - le prix objectif des produits (prix = coût de recette ÷ cible food cost, produits_coef.php) ;
  *  - la valeur du magasin (la matière d'un mois sans mesure, le personnel du modèle) et les couleurs du dashboard ;
- *  - les cibles de départ du Coach Vente (src/coach_objectifs.php) : food cost, personnel, panier, articles.
+ *  - les cibles de départ du Spécialiste vente (src/coach_objectifs.php) : food cost, personnel, panier, articles.
  *
  * FOOD_COST_CIBLE et PERSONNEL_CIBLE sont les valeurs de départ (posées une fois au Catalogue par kpiCibles2026) ;
  * PANIER_CIBLE et ARTICLES_CIBLE, celles du semis du Catalogue. Toutes servent de repli quand le référentiel ne se lit

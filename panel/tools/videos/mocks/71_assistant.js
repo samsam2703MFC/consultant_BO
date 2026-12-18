@@ -55,12 +55,9 @@ const PROF = {
     .concat(Object.entries(M.DOCS.filter(d => d.cat === 'std').reduce((g, d) => { const f = famille[d.moment] || 'Le manuel'; (g[f] = g[f] || []).length < 3 && g[f].push('Explique-moi « ' + d.titre + ' »'); return g; }, {}))),
 };
 const TONS = [
-  { cle: 'pierre', nom: 'Mr. Basile', dit: 'bienveillant, motivateur', avatar: 'avatars/pierre.svg', manuel: false },
-  { cle: 'coach', nom: 'Le Coach', dit: 'à la dure : ici, on joue pour gagner', avatar: 'avatars/coach.svg', manuel: false },
-  { cle: 'vente', nom: 'Coach Vente', dit: 'expert en vente : prix face à la concurrence, bundles, panier', avatar: 'avatars/vente.png', manuel: false },
   { cle: 'professeur', nom: 'Le Professeur', dit: 'le manuel opératoire : gestes, recettes, standards', avatar: 'avatars/professeur.svg', manuel: true },
 ];
-const questions = () => Object.assign({}, AM_QUESTIONS, { tons: TONS, tonDefaut: 'pierre', professeur: PROF, parTon: { professeur: PROF, vente: VENTE }, actif: true });
+const questions = () => Object.assign({}, AM_QUESTIONS, { tons: TONS, tonDefaut: 'professeur', professeur: PROF, parTon: { professeur: PROF, vente: VENTE }, actif: true });
 
 /* Les chiffres, tirés du magasin de démo : huit semaines closes (du lundi 21/09 au dimanche 15/11/2026). */
 const NOMS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], DOW = [1, 2, 3, 4, 5, 6, 0];

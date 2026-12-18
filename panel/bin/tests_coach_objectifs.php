@@ -9,7 +9,7 @@ declare(strict_types=1);
  *   php bin/tests_coach_objectifs.php
  *
  * Les calculs sont purs (coCible, coEtat, coMenus, coCorrespond, coPropositions) ; l'assistant tourne sur un faux
- * modèle pour vérifier que le Coach Vente reçoit ses objectifs, leur état et l'outil prix_a_monter, et le réglage
+ * modèle pour vérifier que le Spécialiste vente reçoit ses objectifs, leur état et l'outil prix_a_monter, et le réglage
  * du cockpit sur une base factice.
  */
 
@@ -53,13 +53,14 @@ $N = coObjectifsNormaux(['foodCost' => 40, 'inconnu' => 3]);
 verifie('toutes les clés présentes, l’inconnue écartée', array_keys($N) === array_keys(CO_OBJECTIFS) && $N['foodCost'] === 40.0 && $N['menus'] === null && !isset($N['inconnu']), json_encode($N));
 verifie('une cible dite à l’oral', coCibleTexte('foodCost', 40.0) === '40 % au plus' && coCibleTexte('panier', 13.5) === '13,5 € au moins' && coCibleTexte('articles', 3.0) === '3 au moins');
 
-echo "Les coachs portent leurs objectifs\n";
+echo "Le Spécialiste vente porte ses objectifs\n";
+// Un agent de l'équipe, Troop muet (les douze restent, sans humeur).
+$agent = static fn (string $id): array => agtChoisir($id, 'x', 4, static fn () => [0, null]);
 $C = amCoachs();
-verifie('le Coach Vente part avec 40 % de food cost, 17 % de personnel, 25 % de clients scannés, 15 % de menus, 3,6 articles et 13 € de panier', $C['vente']['objectifs']['foodCost'] === 40.0 && $C['vente']['objectifs']['personnel'] === 17.0 && $C['vente']['objectifs']['clientsScannes'] === 25.0 && $C['vente']['objectifs']['menus'] === 15.0 && $C['vente']['objectifs']['articles'] === 3.6 && $C['vente']['objectifs']['panier'] === 13.0, json_encode($C['vente']['objectifs']));
-verifie('Mr. Pierre et le Coach n’en suivent aucun au départ', array_filter($C['pierre']['objectifs']) === [] && array_filter($C['coach']['objectifs']) === []);
-$P = amPersona('vente');
-verifie('le personnage du Coach Vente dit ses objectifs et son levier', str_contains($P, 'Food cost : 40 % au plus') && str_contains($P, 'Frais de personnel : 17 % au plus') && str_contains($P, 'Clients scannés : 25 % au moins') && str_contains($P, 'Menus et formules : 15 % au moins') && str_contains($P, 'prix_a_monter'), $P);
-verifie('celui de Mr. Pierre n’en parle pas', !str_contains(amPersona('pierre'), 'objectifs 2026'));
+verifie('le Spécialiste vente part avec 40 % de food cost, 17 % de personnel, 25 % de clients scannés, 15 % de menus, 3,6 articles et 13 € de panier', $C['vente']['objectifs']['foodCost'] === 40.0 && $C['vente']['objectifs']['personnel'] === 17.0 && $C['vente']['objectifs']['clientsScannes'] === 25.0 && $C['vente']['objectifs']['menus'] === 15.0 && $C['vente']['objectifs']['articles'] === 3.6 && $C['vente']['objectifs']['panier'] === 13.0, json_encode($C['vente']['objectifs']));
+verifie('le métier du Spécialiste vente, seul : plus de Mr. Pierre ni de Coach (18/12/2026)', array_keys($C) === ['vente'] && $C['vente']['nom'] === 'Spécialiste vente' && !function_exists('amPersona'));
+$P = amPersonaVente();
+verifie('le métier du Spécialiste vente dit ses objectifs et son levier', str_contains($P, 'Food cost : 40 % au plus') && str_contains($P, 'Frais de personnel : 17 % au plus') && str_contains($P, 'Clients scannés : 25 % au moins') && str_contains($P, 'Menus et formules : 15 % au moins') && str_contains($P, 'prix_a_monter'), $P);
 
 echo "L'état des objectifs face aux mesures du magasin\n";
 $mes = [
@@ -150,7 +151,7 @@ $faux = static function (array $corps, array $c) use (&$appels): array {
     return [json_decode($raw, true), json_decode($raw), null];
 };
 $faits = ['magasin' => 'magasin 4', 'aujourdhui' => date('Y-m-d') . ' (mercredi)', 'mesures' => $mes];
-$Rv = amDemander($faits, 'Où en sont mes objectifs 2026 ?', [], 'vente', 4, $faux);
+$Rv = amDemander($faits, 'Où en sont mes objectifs 2026 ?', [], 'vente', 4, $faux, $agent('specialiste-vente'));
 $premier = $appels[0]['messages'][0]['content'];
 verifie('une réponse', ($Rv['reponse']['titre'] ?? '') === 'Objectifs', json_encode($Rv));
 verifie('le bloc objectifs suit la fiche, hors du cache', count($premier) === 3 && isset($premier[0]['cache_control']) && str_contains($premier[1]['text'], 'Bloc « objectifs »') && !isset($premier[1]['cache_control']), json_encode($premier));
@@ -158,8 +159,8 @@ verifie('il porte le food cost manqué de 3 points', str_contains($premier[1]['t
 verifie('l’outil prix_a_monter est déclaré, à côté de prix_concurrence', in_array('prix_a_monter', array_column($appels[0]['tools'], 'name'), true) && in_array('prix_concurrence', array_column($appels[0]['tools'], 'name'), true));
 verifie('les consignes parlent du lot au prix actuel', str_contains($appels[0]['system'][0]['text'], 'les 4 restent à 4,40 €'));
 $appels = [];
-amDemander($faits, 'Comment va ma journée ?', [], 'pierre', 4, $faux);
-verifie('Mr. Pierre, sans objectif : pas de bloc', count($appels[0]['messages'][0]['content']) === 2, json_encode($appels[0]['messages'][0]['content']));
+amDemander($faits, 'Comment va ma journée ?', [], AM_TON_DEFAUT, 4, $faux, $agent('directeur-financier'));
+verifie('un autre agent, sans objectif : pas de bloc', count($appels[0]['messages'][0]['content']) === 2, json_encode($appels[0]['messages'][0]['content']));
 
 echo "Le réglage du cockpit\n";
 $BODY = ['coachs' => ['vente' => ['objectifs' => ['foodCost' => '38', 'personnel' => '', 'clientsScannes' => '35', 'menus' => '12,5']]], 'qui' => 'Test'];
@@ -180,7 +181,8 @@ $BODY = ['coachs' => ['vente' => ['objectifs' => ['foodCost' => '140']]]];
 $r = @wr_assistant_coachs();
 verifie('une cible hors bornes est refusée', isset($r['error']) && str_contains($r['error'], 'Food cost'), json_encode($r));
 $G = ep_assistant_coachs();
-verifie('le cockpit reçoit les objectifs et les valeurs de départ complètes', isset($G['objectifs']['foodCost']) && $G['defauts']['vente']['objectifs']['foodCost'] === 40.0 && array_key_exists('menus', $G['defauts']['pierre']['objectifs']), json_encode($G['defauts']['vente']['objectifs']));
+verifie('le cockpit reçoit les objectifs et les valeurs de départ complètes', isset($G['objectifs']['foodCost']) && $G['defauts']['vente']['objectifs']['foodCost'] === 40.0 && array_key_exists('menus', $G['defauts']['vente']['objectifs']) && array_keys($G['coachs']) === ['vente']
+    && str_starts_with((string) $G['avatars']['vente'], '/trooper/metiers/') && str_contains((string) $G['avatars']['vente'], 'MET-27_specialiste-vente'), json_encode($G['defauts']['vente']['objectifs']));
 
 // Le catalogue des KPI lus (onglet « KPI » du cockpit, 19/11/2026) : chaque outil donné au modèle y a sa ligne, et
 // chaque ligne pointe vers un axe, un objectif, un outil et une clé de la fiche qui existent.
@@ -209,32 +211,33 @@ verifie('le cockpit reçoit le catalogue et le modèle de chaque assistant',
 echo "Les outils forcés par le coach (les interrupteurs de l’onglet KPI : à la demande ou forcé)\n";
 $tous = array_column(amOutils(), 'name');
 $forcablesP = amOutilsForcables('professeur');
-verifie('un coach peut se voir forcer chaque outil ; le manuel du Professeur ne se force pas (il le reçoit d’office)', count(amOutilsForcables('pierre')) === count($tous)
+verifie('le Spécialiste vente peut se voir forcer chaque outil ; le manuel du Professeur ne se force pas (il le reçoit d’office)', count(amOutilsForcables('vente')) === count($tous)
     && !array_filter($forcablesP, static fn ($n) => str_starts_with($n, 'manuel_')) && in_array('classement_reseau', $forcablesP, true), json_encode($forcablesP));
-$BODY = ['coachs' => ['pierre' => ['outilsForces' => ['produits_vendus', 'inconnu']]]];
+$BODY = ['coachs' => ['vente' => ['outilsForces' => ['produits_vendus', 'inconnu']]]];
 $r = @wr_assistant_coachs();
 verifie('un outil inconnu est refusé', isset($r['error']) && str_contains($r['error'], 'inconnu'), json_encode($r));
 $BODY = ['coachs' => [], 'professeur' => ['outilsForces' => ['manuel_lire']]];
 $r = @wr_assistant_coachs();
 verifie('le manuel du Professeur ne se force pas', isset($r['error']) && str_contains($r['error'], 'manuel_lire'), json_encode($r));
-$BODY = ['coachs' => ['pierre' => ['outilsForces' => ['produits_vendus', 'ventes_par_heure']]], 'professeur' => ['outilsForces' => ['classement_reseau']], 'qui' => 'Test'];
+$BODY = ['coachs' => ['vente' => ['outilsForces' => ['produits_vendus', 'ventes_par_heure']], 'pierre' => ['outilsForces' => ['produits_vendus']], 'coach' => ['ton' => 'Rude.']],
+    'professeur' => ['outilsForces' => ['classement_reseau']], 'qui' => 'Test'];
 $r = wr_assistant_coachs();
 $P3 = $publies(); $reg3 = json_decode(end($P3)[1][1], true);
-verifie('publié : les outils forcés de Mr. Pierre (ordre du catalogue) et du Professeur', ($r['ok'] ?? false) === true
-    && $reg3['pierre']['outilsForces'] === ['ventes_par_heure', 'produits_vendus'] && $reg3['professeur'] === ['outilsForces' => ['classement_reseau']] && !isset($reg3['coach']), json_encode($reg3));
+verifie('publié : les outils forcés du Spécialiste vente (ordre du catalogue) et du Professeur ; Mr. Pierre et le Coach ne s’écrivent plus', ($r['ok'] ?? false) === true
+    && $reg3['vente']['outilsForces'] === ['ventes_par_heure', 'produits_vendus'] && $reg3['professeur'] === ['outilsForces' => ['classement_reseau']] && !isset($reg3['pierre']) && !isset($reg3['coach']), json_encode($reg3));
 $REGLAGES['assistantCoachs'] = $reg3;
 $G = ep_assistant_coachs();
-verifie('relu : le cockpit reçoit les outils forcés de chacun', $G['coachs']['pierre']['outilsForces'] === ['ventes_par_heure', 'produits_vendus'] && $G['coachs']['coach']['outilsForces'] === []
-    && $G['professeur']['outilsForces'] === ['classement_reseau'], json_encode([$G['coachs']['pierre']['outilsForces'], $G['professeur']['outilsForces']]));
+verifie('relu : le cockpit reçoit les outils forcés de chacun', $G['coachs']['vente']['outilsForces'] === ['ventes_par_heure', 'produits_vendus']
+    && $G['professeur']['outilsForces'] === ['classement_reseau'], json_encode([$G['coachs']['vente']['outilsForces'], $G['professeur']['outilsForces']]));
 $appels = [];
-amDemander($faits, 'Ma journée ?', [], 'pierre', 4, $faux);
-verifie('Mr. Pierre : tous les outils restent déclarés, dans leur ordre', array_column($appels[0]['tools'], 'name') === $tous, json_encode(array_column($appels[0]['tools'], 'name')));
+amDemander($faits, 'Ma journée ?', [], 'vente', 4, $faux, $agent('specialiste-vente'));
+verifie('le Spécialiste vente : tous les outils restent déclarés, dans leur ordre', array_column($appels[0]['tools'], 'name') === $tous, json_encode(array_column($appels[0]['tools'], 'name')));
 $perso = end($appels[0]['system'])['text'];
 verifie('sa consigne nomme les forcés, à appeler à chaque question, après le personnage', str_contains($perso, 'Outils forcés par le cockpit : ventes_par_heure, produits_vendus') && str_contains($perso, 'à chaque question')
     && str_starts_with($perso, 'Ton personnage'), $perso);
 $appels = [];
-amDemander($faits, 'Ma journée ?', [], 'coach', 4, $faux);
-verifie('le Coach, sans outil forcé : pas de consigne', array_column($appels[0]['tools'], 'name') === $tous && !str_contains(json_encode($appels[0]['system'], JSON_UNESCAPED_UNICODE), 'Outils forcés'));
+amDemander($faits, 'Ma journée ?', [], AM_TON_DEFAUT, 4, $faux, $agent('acheteur'));
+verifie('un agent du moteur commun, sans outil forcé : pas de consigne', array_column($appels[0]['tools'], 'name') === $tous && !str_contains(json_encode($appels[0]['system'], JSON_UNESCAPED_UNICODE), 'Outils forcés'));
 $appels = [];
 amDemander(['aujourdhui' => date('Y-m-d') . ' (mercredi)', 'sommaire' => '1 · SOP-01 · Ouverture'], 'Comment ouvrir ?', [], 'professeur', 4, $faux);
 verifie('le Professeur : classement_reseau forcé, la consigne en dernier, le manuel toujours déclaré', in_array('manuel_lire', array_column($appels[0]['tools'], 'name'), true)

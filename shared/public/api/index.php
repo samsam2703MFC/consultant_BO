@@ -627,7 +627,7 @@ function route(string $method, string $path): mixed
     if (($c = smsfRoute($method, $path)) !== null) { return $c; }
     // L'assistant › les modèles de graphiques d'un magasin (17/11/2026, src/franchise/assistant_ia.php, tables aia_).
     if (($c = aiaRoute($method, $path)) !== null) { return $c; }
-    // Les bundles du Coach Vente (17/11/2026) : /assistant/magasin/bundles*, onglet Promotions, src/franchise/bundles.php.
+    // Les bundles du Spécialiste vente (17/11/2026) : /assistant/magasin/bundles*, onglet Promotions, src/franchise/bundles.php.
     if (($c = bndRoute($method, $path)) !== null) { return $c; }
     // Le portail Commercial (19/11/2026) : /commercial/… (commercial/src/commercial.php, tables sm_).
     if (($c = smRoute($method, $path)) !== null) { return $c; }

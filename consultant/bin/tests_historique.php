@@ -174,9 +174,10 @@ $faux = static function (array $corps, array $c) use (&$appels, $hier): array {
     return [json_decode($raw, true), json_decode($raw), null];
 };
 $faits = ['magasin' => 'magasin 4', 'luLe' => date('Y-m-d H:i'), 'aujourdhui' => date('Y-m-d') . ' (samedi)'];
-$R = amDemander($faits, 'C’est quoi qu’ils vendent bcp au matin ? J’étais 1er jusqu’à 8 h', [], 'vente', 4, $faux);
+$agent = static fn (string $id): array => agtChoisir($id, 'x', 4, static fn () => [0, null]);   // Troop muet : les douze agents restent
+$R = amDemander($faits, 'C’est quoi qu’ils vendent bcp au matin ? J’étais 1er jusqu’à 8 h', [], 'vente', 4, $faux, $agent('specialiste-vente'));
 verifie('une réponse au deuxième appel', ($R['reponse']['titre'] ?? '') === 'Le panier' && count($appels) === 2, json_encode($R));
-verifie('les dix-neuf outils déclarés : les ventes, le manuel, le Coach Vente, les hausses de prix, le dossier de formation (22/11/2026), le stock théorique (04/12/2026), les offres aux clients (05/12/2026), les impayés des entreprises à la fin (09/12/2026)', array_column($appels[0]['tools'], 'name') === ['classement_reseau', 'ventes_par_heure', 'produits_vendus',
+verifie('les dix-neuf outils déclarés : les ventes, le manuel, le Spécialiste vente, les hausses de prix, le dossier de formation (22/11/2026), le stock théorique (04/12/2026), les offres aux clients (05/12/2026), les impayés des entreprises à la fin (09/12/2026)', array_column($appels[0]['tools'], 'name') === ['classement_reseau', 'ventes_par_heure', 'produits_vendus',
     'manuel_sommaire', 'manuel_chercher', 'manuel_lire', 'prix_concurrence', 'forces_faiblesses', 'promotions_en_cours', 'prix_a_monter', 'dossier_formation', 'formation_lire', 'stock_theorique', 'a_commander', 'ecarts_inventaire', 'prix_matiere', 'appel_offres', 'offres_clients', 'impayes_clients'],
     json_encode(array_column($appels[0]['tools'], 'name')));
 $m = $appels[1]['messages'];
@@ -188,7 +189,7 @@ verifie('l’outil inconnu revient en erreur au modèle', ($res[1]['is_error'] ?
 verifie('le résultat du classement est anonyme', !str_contains($res[0]['content'], 'magasin 2') && str_contains($res[0]['content'], '"ref":"moi"'), $res[0]['content']);
 verifie('les jetons s’additionnent sur les deux appels', $R['usage']['input_tokens'] === 400 && $R['usage']['output_tokens'] === 100 && $R['usage']['cache_read_input_tokens'] === 50, json_encode($R['usage']));
 verifie('les outils appelés sont dits', $R['outils'] === ['classement_reseau', 'outil_absent']);
-verifie('le personnage du Coach Vente est passé, en dernier bloc', str_contains($appels[0]['system'][2]['text'], 'Coach Vente'));
+verifie('le personnage du Spécialiste vente est passé, en dernier bloc', str_contains($appels[0]['system'][2]['text'], 'Spécialiste vente') && !str_contains($appels[0]['system'][2]['text'], 'Coach'));
 verifie('les consignes du manuel et des visuels, mises en cache', str_contains($appels[0]['system'][1]['text'], 'manuel_chercher') && isset($appels[0]['system'][1]['cache_control']));
 verifie('Opus garde le repli côté serveur', ($appels[0]['fallbacks'] ?? null) === 'default');
 
@@ -203,7 +204,7 @@ $tetu = static function (array $corps, array $c) use (&$n): array {
     }
     return [json_decode($raw, true), json_decode($raw), null];
 };
-$R = amDemander($faits, 'test', [], 'pierre', 4, $tetu);
+$R = amDemander($faits, 'test', [], AM_TON_DEFAUT, 4, $tetu, $agent('directeur-financier'));
 verifie('au plus ' . AM_TOURS . ' appels, le dernier répond', $n === AM_TOURS && ($R['reponse']['titre'] ?? '') === 'fin', $n . ' ' . json_encode($R));
 
 echo "\n" . ($ko === 0 ? "Tout est vert : $ok vérifications." : "$ko échec(s), $ok réussite(s).") . "\n";

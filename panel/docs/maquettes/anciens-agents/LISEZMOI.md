@@ -46,3 +46,28 @@ Au dashboard lui-même, les anciens assistants ne se montrent plus depuis le 04/
    statistiques ?
 3. **Le ton de départ** commence par « Coach business de pointe… ». Le récrire en « Spécialiste de la vente au
    comptoir… » ? Seule la valeur de départ change : un ton publié au cockpit reste tel quel.
+
+## Code (18/12/2026, Sam : « Coder avec les recos »)
+
+Les trois recommandations sont codées.
+
+- **Vidéos** : « Les deux coachs », « Le Coach Vente » et « Comparer un prix à la concurrence » sont retirées du registre
+  (`videos.json`, 349 vidéos) avec leurs fichiers et leurs scénarios. Les données de tournage (`mocks/71_assistant.js`)
+  n'ont plus que le Professeur.
+- **Les questions d'avant** : `amNomGarde` (le nom d'une question gardée) et `amParAgent` (« Par agent » du cockpit)
+  réunissent `pierre`, `coach` et `vente` en une ligne « Avant les agents (jusqu'au 04/12/2026) », en gris
+  (`.ac-bar.ancien`), en dernier. Le PDF d'une ancienne réponse dit le même nom.
+- **Le ton** du métier commence par « Spécialiste de la vente au comptoir en boulangerie-pâtisserie. » ; le réglage déjà
+  publié au cockpit garde le sien tant qu'on ne le republie pas. Une publication ne garde plus de clé `pierre` ou `coach`.
+- **Ailleurs** : le portrait de Troop (MET-27) dans l'écran du cockpit et dans les deux écrans des Promotions (bundles) ;
+  le manuel « Chiffres clés » (Formation) dit « Spécialiste vente » et, en néerlandais, « Verkoopspecialist ».
+
+Captures du code : `code-specialiste-vente.png`, `code-kpi.png`, `code-questions.png` (`node panel/docs/maquettes/anciens-agents/capturer-code.cjs`, le vrai gabarit, « Par agent » rendu par `amParAgent`).
+
+Tests verts : `tests_coach_objectifs` (66), `tests_assistant_agents` (125), `tests_assistant_ia`, `tests_bundles`,
+`consultant/bin/tests_historique`, `tests_controles_photos`, `tests_cibles_reseau`, `formation/bin/tests_manuel_chiffres`,
+`tests_equipe_ia`, et les deux tests bloquants de `shared/`.
+
+**Reste à retourner** (les vidéos en ligne montrent encore les anciens assistants) : la série Promotions
+(`scenarios/12-*.js`, `mocks/12_promotions.js`), « L'Assistant IA » (`21-assistant-ia.js`) et « Paramètres »
+(`24-parametres.js`, une phrase sur le Coach Vente).

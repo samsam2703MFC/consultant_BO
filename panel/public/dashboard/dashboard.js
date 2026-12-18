@@ -4395,7 +4395,7 @@
     if (!P) { return h + squelette(3); }
     h += pmResume();
     h += rendPmCanaux();
-    // Les bundles du Coach Vente (17/11/2026, Sam : « enlever le tableau, mettre là un assistant venant de l'Assistant IA
+    // Les bundles du Spécialiste vente (17/11/2026, Sam : « enlever le tableau, mettre là un assistant venant de l'Assistant IA
     // avec une promotion pré-encodée », puis « créer des bundles qui montent la marge » ; maquette docs/maquettes/promo-coach) :
     // la liste des promotions laisse la place au module (bundles.js), monté après le rendu (bndMonter).
     h += '<div id="db-bundles"></div>';
