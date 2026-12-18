@@ -92,7 +92,20 @@ Captures du code et gestes vérifiés (API simulée, rien en ligne) :
 `node consultant/docs/maquettes/visio-sujets/capturer-code.cjs` (`code-1-lien.png` à `code-5-fil.png`). Banc PHP :
 `php consultant/bin/tests_visio_reunion.php`.
 
-Pas fait : la page du lien et les courriels sont en français seulement ; la réponse « proposée d'après l'enregistrement »
+Pas fait : les courriels et le PDF sont en français seulement ; la réponse « proposée d'après l'enregistrement »
 (lot 3) n'est pas branchée ; le formulaire de la page passe par sa route (`POST /visio/reunion/demande`, le même
 `hdkPreparer` que le dashboard). Un expéditeur helpdesk@ envoyé par un serveur SMTP d'un autre domaine peut échouer au
 contrôle SPF : à vérifier à la première confirmation.
+
+## La page du lien en néerlandais (18/12/2026)
+
+Sam : « traduire la page du lien en néerlandais ». La page parle la langue du magasin (« Qui fait quoi », `suLangue`) au
+franchisé et à son équipe, le français au consultant ; « FR · NL » en haut à droite la change, le choix est gardé par le
+navigateur (`rv-langue`) et envoyé au serveur (`?l=`, « l » des envois). Un magasin réglé en anglais ou en allemand : français.
+Le serveur traduit ce qu'il rend (`vioLangue`, `vioT`, `vioJour(…, 'nl')`, `VIO_DOMAINES_NL`, `VIO_STATUTS_NL`, le type par
+`suTypeNom`, les photos par leur `libelle_nl`) ; la page, le reste. Ce que les personnes écrivent (titres, demandes, réponses
+du bureau) reste tel quel. Restent en français : le courriel d'invitation, le compte rendu en PDF et la confirmation, et les
+refus du formulaire du helpdesk (`hdkPreparer`), que la page devance.
+
+`cote-nl.png` (avant / après), `nl-1-en-cours.png`, `nl-2-avant.png`, `nl-3-verslag.png`, `nl-4-telefoon.png`, `nl-5-fr.png` :
+`node consultant/docs/maquettes/visio-sujets/capturer-nl.cjs` (18 vérifications, API simulée).
