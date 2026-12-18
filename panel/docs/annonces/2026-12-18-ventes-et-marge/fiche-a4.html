@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Ventes et marge : mode d’emploi</title>
+<style>
+@font-face { font-family: 'GothamF'; src: url('../../../../shared/public/assets/ds/fonts/Gotham_Light.otf'); font-weight: 300; }
+@font-face { font-family: 'GothamF'; src: url('../../../../shared/public/assets/ds/fonts/Gotham_Book.otf'); font-weight: 400; }
+@font-face { font-family: 'GothamF'; src: url('../../../../shared/public/assets/ds/fonts/Gotham_Medium.otf'); font-weight: 500; }
+@page { size: A4; margin: 12mm 14mm 14mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'GothamF', Arial, sans-serif; font-weight: 300; color: #1c1a17; font-size: 10pt; line-height: 1.4; background: #fff; }
+.hd { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #8D1D2C; padding-bottom: 8px; margin-bottom: 14px; }
+.hd img { height: 34px; }
+.hd .r { text-align: right; font-size: 8.6pt; color: #7a736a; letter-spacing: .08em; text-transform: uppercase; }
+.hd .r b { display: block; font-weight: 500; color: #1c1a17; font-size: 11pt; letter-spacing: .1em; }
+h1 { font-weight: 500; font-size: 18pt; line-height: 1.2; margin: 0 0 6px; }
+.lead { font-size: 10.8pt; color: #5c5852; margin: 0 0 8px; }
+h2 { display: flex; align-items: center; gap: 9px; font-weight: 500; font-size: 12.6pt; margin: 11px 0 5px; }
+h2 .n { width: 22px; height: 22px; border-radius: 50%; background: #8D1D2C; color: #fff; font-size: 10pt; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+p { margin: 0 0 6px; }
+b, strong { font-weight: 500; }
+ol, ul { margin: 0 0 6px; padding-left: 18px; }
+li { margin: 0 0 3px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.img { border: 1px solid #e6e0d8; border-radius: 6px; overflow: hidden; margin: 6px 0 4px; }
+.img img { display: block; width: 100%; }
+.leg { font-size: 8.4pt; color: #7a736a; margin: 0 0 8px; }
+.ac { color: #8D1D2C; font-weight: 500; }
+.note { border-left: 2px solid #8D1D2C; padding: 4px 0 4px 10px; margin: 8px 0; color: #5c5852; }
+table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; }
+th { text-align: left; font-weight: 400; font-size: 8.4pt; letter-spacing: .06em; text-transform: uppercase; color: #7a736a; border-bottom: 1px solid #1c1a17; padding: 4px 8px 5px 0; }
+td { vertical-align: top; border-bottom: 1px solid #e6e0d8; padding: 6px 8px 6px 0; }
+td:first-child { font-weight: 500; white-space: nowrap; width: 24mm; }
+.saut { break-before: page; }
+</style>
+</head>
+<body>
+
+<div class="hd"><img src="logo.png" alt="L’Atelier By"><div class="r"><b>Mode d’emploi</b>Dashboard magasin</div></div>
+<h1>Vos ventes en Excel, et en A4 pour l’atelier</h1>
+<p class="lead">Dans <b>Rapports › Ventes et marge</b>, vous retrouvez ce que vous avez vendu entre deux dates, trié par secteur, catégorie et produit. Vous pouvez l’avoir jour par jour, avec ou sans les prix, en Excel, en CSV, en PDF ou en A4 écrit en grand. Les produits jetés du jour s’y ajoutent quand ils sont encodés.</p>
+
+<div class="cols">
+  <div>
+    <h2><span class="n">1</span>Y arriver</h2>
+    <ol>
+      <li>Ouvrez le dashboard du magasin <b>sur l’ordinateur</b> (pas au téléphone).</li>
+      <li>Dans la colonne de gauche, sous <b>Les chiffres</b>, cliquez sur <b>Rapports</b>.</li>
+      <li>En haut de la page, cliquez sur l’onglet <b>Ventes et marge</b>.</li>
+    </ol>
+    <p class="note">Le dashboard était déjà ouvert avant le 18 décembre ? Rechargez la page (touche <b>F5</b>) pour voir les nouveautés.</p>
+  </div>
+  <div>
+    <div class="img" style="width:58%;margin-left:auto"><img src="g1-rail.png" alt=""></div>
+    <p class="leg" style="text-align:right">La colonne de gauche : Les chiffres › Rapports.</p>
+  </div>
+</div>
+
+<div class="img"><img src="g2-onglets.png" alt=""></div>
+<p class="leg">L’onglet Ventes et marge, la période en haut à droite, la carte des choix et des fichiers.</p>
+
+<h2><span class="n">2</span>Choisir la période</h2>
+<p>En haut à droite : un raccourci (<b>Ce mois-ci</b>, <b>Le mois d’avant</b>, <b>Les 7 derniers jours</b>, <b>Cette année</b>) ou deux dates, <b>Du</b> et <b>au</b>.</p>
+
+<h2><span class="n">3</span>Choisir ce que vous voulez voir</h2>
+<div class="cols" style="grid-template-columns:1fr 1.1fr">
+  <div>
+    <p>Trois listes à cocher : <b>Secteurs</b>, <b>Catégories</b> et <b>Produits</b>.</p>
+    <ul>
+      <li>Cochez un ou plusieurs éléments. L’écran se recalcule tout de suite.</li>
+      <li>Dans une liste, tapez un mot dans <b>Chercher…</b>, puis <b>Cocher les trouvés</b>.</li>
+      <li><b>Tout effacer</b> remet tout.</li>
+    </ul>
+    <p>Les fichiers suivent <b>exactement</b> les mêmes choix.</p>
+    <p class="note">« <b>Sans secteur</b> » : les produits auxquels TF Buddy n’a pas donné de secteur. Pour les ranger, demandez au bureau de compléter le secteur dans TF Buddy.</p>
+  </div>
+  <div>
+    <div class="img"><img src="g3-secteurs.png" alt=""></div>
+    <p class="leg">La liste des secteurs, Boulangerie &amp; Pâtisserie cochée.</p>
+  </div>
+</div>
+
+<div class="saut"></div>
+<div class="hd"><img src="logo.png" alt="L’Atelier By"><div class="r"><b>Mode d’emploi</b>Rapports › Ventes et marge</div></div>
+
+<h2><span class="n">4</span>Régler le fichier</h2>
+<div class="img"><img src="g4-fichier.png" alt=""></div>
+<p class="leg">« Jour par jour » coché, « Prix et marge » décoché : la feuille de l’atelier.</p>
+<ul>
+  <li><b>Jour par jour</b> : chaque jour l’un sous l’autre, au lieu de la somme de la période. Jusqu’à <b>62 jours</b>. Au-delà, la case est grisée et dit pourquoi : raccourcissez la période.</li>
+  <li><b>Prix et marge</b> : décoché, le fichier ne montre que les pièces, sans CA, sans coût, sans marge.</li>
+</ul>
+
+<h2><span class="n">5</span>Les quatre fichiers</h2>
+<table>
+  <thead><tr><th>Bouton</th><th>Ce que vous obtenez</th><th>Pour quoi faire</th></tr></thead>
+  <tbody>
+    <tr><td><span class="ac">Excel</span></td><td>Une ligne par produit (et par jour en jour par jour) : date, secteur, groupe, catégorie, produit, vendus, jetés et, avec les prix, CA hors TVA, coût, marge. Une 2<sup>e</sup> feuille « Total par jour ».</td><td>Trier, filtrer, comparer.</td></tr>
+    <tr><td>A4 en grand</td><td>Le document de la marque, écrit en grand. En jour par jour, <b>un jour par page</b>, avec les jetés.</td><td>L’afficher à l’atelier, préparer la production.</td></tr>
+    <tr><td>CSV</td><td>Les mêmes lignes que l’Excel, en texte.</td><td>Les importer dans un autre logiciel.</td></tr>
+    <tr><td>PDF</td><td>La somme de la période, avec les prix et la marge, selon vos choix.</td><td>Garder une trace, l’envoyer.</td></tr>
+  </tbody>
+</table>
+
+<div class="cols">
+  <div>
+    <h2><span class="n">6</span>Les jetés du jour</h2>
+    <ul>
+      <li>Ils viennent des <b>pertes encodées dans TF Buddy</b>. Ils sont dans les fichiers, pas à l’écran.</li>
+      <li>Un produit jeté sans avoir été vendu a sa ligne, à 0 vendu.</li>
+      <li>Un jour sans aucune perte encodée affiche « <b>—</b> », jamais 0 : encodez vos pertes chaque jour pour un chiffre juste.</li>
+      <li>Dans l’Excel avec les prix, le coût des jetés est à côté. Il n’est pas retiré de la marge.</li>
+    </ul>
+    <h2 style="margin-top:14px"><span class="n">7</span>Bon à savoir</h2>
+    <ul>
+      <li>Les montants sont <b>hors TVA</b>.</li>
+            <li>Une question : <b>Demande au bureau</b>, en haut du dashboard.</li>
+    </ul>
+  </div>
+  <div>
+    <div class="img"><img src="g5-a4.png" alt=""></div>
+    <p class="leg">L’A4 en grand, jour par jour, sans les prix : les pièces vendues et jetées.</p>
+  </div>
+</div>
+<p class="note" style="margin-top:12px"><b>La vidéo</b> (2 min 20) : le bouton rouge <b>▶</b> à côté du titre « Rapports », ou dans la médiathèque : <a href="https://atelierby.be/formation/catalogue/#/videos/v/rapports-marge" style="color:#8D1D2C;font-weight:500;text-decoration:none;white-space:nowrap">atelierby.be/formation/catalogue/#/videos/v/rapports-marge</a></p>
+</body>
+</html>

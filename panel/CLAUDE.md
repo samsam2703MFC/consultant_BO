@@ -342,6 +342,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     sa ligne ; un jour sans aucune perte encodée est « pas encodé », jamais 0 ; leur coût est à côté, pas retiré de la marge.
     **Seuls le n°, le nom, la catégorie et les pièces en sont lus** (`rvfPertesDe` : la réponse porte la fiche du magasin).
   - Tests : `php panel/bin/tests_rapports.php` ; gestes et captures au banc : `node docs/maquettes/rapport-ventes-excel/capturer-code.cjs`.
+  - La vidéo (`27-rapports`, `27-04-ventes-marge`, « Nouveau »), la fiche A4 du franchisé et l'e-mail au réseau :
+    `docs/annonces/2026-12-18-ventes-et-marge/` (écrans du Magasin démo).
 - **Les chiffres › Année : {Y} face à {Y-1} au rapport de caisse** (17/12/2026, Sam : « Max à Gosselies … les données
   chiffrées ne sont pas bonnes », puis « Dans le dashboard Année » ; `docs/maquettes/revenu-n-n1`) : l'écran Analyses ›
   Revenus du panel TF Buddy refait juste, sous la bande des douze mois (`anN1` de `dashboard.js`, `.an-n1-*`). Il lit

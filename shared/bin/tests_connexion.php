@@ -108,6 +108,39 @@ verifier('téléphone seul : non par défaut', erpc_telephone_seule($pdo), false
 erpc_reglage_ecrire($pdo, 'telephone_seule', '1', 'test');
 verifier('téléphone seul : oui', erpc_telephone_seule($pdo), true);
 
+/* --- une connexion pour tout atelierby.be (18/12/2026, Sam : « sauter d'un portail à l'autre sans jamais me
+ * reloguer ») : le cookie vaut pour le domaine parent ; jamais pour une adresse IP ni en local --- */
+$hote = $_SERVER['HTTP_HOST'] ?? null;
+foreach (['atelierby.be' => 'atelierby.be', 'crm.atelierby.be' => 'atelierby.be', 'WWW.AtelierBy.be:443' => 'atelierby.be',
+    'a.b.atelierby.be' => 'atelierby.be', '185.180.206.46' => '', '185.180.206.46:80' => '', 'localhost' => '', 'localhost:8080' => '',
+    '[::1]:8080' => '', 'serveur' => '', '' => '', 'atelierby.be.' => '', '-x.be' => ''] as $h => $attendu) {
+    $_SERVER['HTTP_HOST'] = $h;
+    verifier('domaine du cookie : ' . $h, erpc_domaine_cookie(), $attendu);
+}
+$_SERVER['HTTP_HOST'] = 'crm.atelierby.be';
+verifier('même domaine : atelierby.be', erpc_meme_domaine('atelierby.be'), true);
+verifier('même domaine : www', erpc_meme_domaine('www.atelierby.be'), true);
+verifier('même domaine : faux voisin', erpc_meme_domaine('evilatelierby.be'), false);
+verifier('même domaine : ailleurs', erpc_meme_domaine('atelierby.be.evil.com'), false);
+$_SERVER['HTTP_HOST'] = '185.180.206.46';
+verifier('même domaine : IP, seulement elle-même', [erpc_meme_domaine('185.180.206.46'), erpc_meme_domaine('atelierby.be')], [true, false]);
+
+// Deux cookies erp_s (l'ancien, propre à l'hôte, et le nouveau, du domaine) : le navigateur envoie les deux, PHP ne
+// garde que le premier. La session lit chacun : un ancien périmé ne cache pas le bon.
+$_SERVER['HTTP_HOST'] = 'atelierby.be';
+erpc_session_ouvrir($pdo, (int) $p['id'], time() + 3600);
+$neuf = $_COOKIE[ERPC_COOKIE];
+$vieux = '1.' . str_repeat('a', 48);
+$_COOKIE[ERPC_COOKIE] = $vieux;
+$_SERVER['HTTP_COOKIE'] = 'autre=1; ' . ERPC_COOKIE . '=' . $vieux . '; ' . ERPC_COOKIE . '=' . $neuf;
+verifier('deux cookies : le bon est lu', erpc_session($pdo)['id'] ?? null, $p['id']);
+verifier('cookies lus', erpc_cookies(), [$vieux, $neuf]);
+erpc_sortir($pdo);
+$_COOKIE[ERPC_COOKIE] = $neuf;
+verifier('deux cookies : sortir ferme la bonne session', erpc_session($pdo), null);
+unset($_SERVER['HTTP_COOKIE']);
+if ($hote === null) { unset($_SERVER['HTTP_HOST']); } else { $_SERVER['HTTP_HOST'] = $hote; }
+
 /* --- la copie du CRM (recrutement/, dans ce dépôt depuis le 12/12/2026) : identique --- */
 $crm = getenv('CRM_DEPOT') ?: __DIR__ . '/../../recrutement';
 $copie = $crm . '/app/crm/api/lib/erp_connexion.php';

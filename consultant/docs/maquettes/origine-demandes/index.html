@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Demandes des franchisés · la colonne Origine — avant / après</title>
+<style>
+  :root { --ink:#1c1a17; --muted:#7a736a; --muted2:#5c5852; --line:#e6e0d8; --paper:#faf7f2; --bord:#8D1D2C; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.5 -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:1500px; margin:0 auto; padding:28px 24px 48px; }
+  h1 { font-size:20px; font-weight:400; margin:0; }
+  .sous { color:var(--muted); margin:2px 0 22px; }
+  h2 { font-size:12px; font-weight:400; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:28px 0 10px; }
+  .cote { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
+  .panneau { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .panneau h3 { font-size:13px; font-weight:400; color:var(--muted); margin:0 0 10px; }
+  .panneau img { width:100%; border-radius:8px; border:1px solid var(--line); display:block; }
+  table { border-collapse:collapse; width:100%; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  td, th { text-align:left; padding:9px 12px; border-top:1px solid var(--line); vertical-align:top; font-size:13px; }
+  th { border-top:0; font-weight:400; color:var(--muted); font-size:12px; }
+  .r { display:inline-block; width:120px; text-align:center; border-radius:6px; padding:1px 6px; font-size:12px; background:#EDE7DE; color:var(--muted2); }
+  .r.form { background:#F6EDEE; color:var(--bord); } .r.reu { background:#e4ecf5; color:#2F5D8A; }
+  .note { color:var(--muted2); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Demandes des franchisés · d'où vient chaque demande</h1>
+  <p class="sous">Maquette du 18/12/2026 · le tableau est rendu par le code du cockpit, sur les demandes lues au panel le 15/11 · rien n'est écrit</p>
+
+  <div class="cote">
+    <div class="panneau"><h3>Avant</h3><a href="avant.png"><img src="avant.png" alt="Le tableau aujourd'hui"></a></div>
+    <div class="panneau"><h3>Après</h3><a href="apres.png"><img src="apres.png" alt="Le tableau avec la colonne Origine"></a></div>
+  </div>
+
+  <h2>Les origines</h2>
+  <table>
+    <tr><th style="width:150px">Origine</th><th>Comment le cockpit la connaît</th></tr>
+    <tr><td><span class="r form">Formulaire</span></td><td>Envoyée par le franchisé depuis son dashboard (Assistance › Mes demandes) : le cockpit l'a enregistrée à l'envoi.</td></tr>
+    <tr><td><span class="r reu">Réunion sur place</span></td><td>Créée pendant une réunion dans TF Buddy : la demande porte la réunion et sa date.</td></tr>
+    <tr><td><span class="r reu">Réunion visio</span></td><td>Choisie sur la fiche : TF Buddy ne dit pas si la réunion était en visio.</td></tr>
+    <tr><td><span class="r">Téléphone · E-mail · Visite</span></td><td>Choisies sur la fiche.</td></tr>
+    <tr><td><span class="r">TF Buddy</span></td><td>Saisie directement dans l'ERP, sans réunion.</td></tr>
+    <tr><td><span class="r">Automatique</span></td><td>Créée par le panel lui-même (n° de TVA en double sur le webshop).</td></tr>
+  </table>
+  <p class="note">Sur la fiche, « Origine » se corrige à côté du statut et du consultant ; le choix est gardé par le cockpit et dit qui l'a posé. Un filtre « Toutes les origines » s'ajoute à côté des domaines et des magasins.
+  Illustration : trois demandes sont rangées « Formulaire » et une « Réunion visio » (le formulaire du dashboard est arrivé après la lecture du 15/11).</p>
+</main>
+</body>
+</html>
