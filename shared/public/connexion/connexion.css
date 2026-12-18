@@ -32,3 +32,5 @@ select.cx-pays:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 1px; 
 .cx-pc .cx-der { font-size: 11px; color: var(--faint); margin-top: 8px; }
 .cx-pc.is-off { opacity: .55; pointer-events: none; }
 @media (max-width: 560px) { .cx-grille { grid-template-columns: 1fr; } .cx-code input { width: 38px; } }
+/* Le volet Magasin (18/12/2026, docs/maquettes/acces-dashboard-magasin) : le PIN TF Buddy sous le téléphone. */
+.cx-pin { width: 100%; height: 42px; font-size: 18px; letter-spacing: .3em; }

@@ -2,8 +2,11 @@
  * La page de connexion du cockpit (13/11/2026, src/acces.php).
  *   - Siège : le mot de passe du cockpit. La première fois (ou « mot de passe oublié »), il se crée en prouvant qu'on
  *     tient le compte ERP du cockpit (« Mon compte » : téléphone et mot de passe), que le serveur compare au sien.
- *   - Magasin : le magasin et son code, que le siège génère ici même, une fois connecté (« Codes des magasins »).
- *   - Console franchisé : seulement quand elle répond sur le serveur (même compte que la page RH).
+ *   - Magasin (18/12/2026, src/acces_magasin.php, maquette docs/maquettes/acces-dashboard-magasin) : le téléphone et le
+ *     PIN TF Buddy d'un employé du magasin, puis le code reçu par SMS ; le magasin est celui du compte. La session dure
+ *     24 heures ; les jetons de TF Buddy rendus sont gardés comme la fenêtre du dashboard les garde (`tfb-magasin:{shop}`),
+ *     pour qu'il ne redemande pas la connexion. L'ancien code du magasin est retiré.
+ *   - Console : le siège de la console seulement, quand elle répond sur le serveur (même compte que la page RH).
  * Ensuite la page demandée (?retour=, même origine seulement) se rouvre ; sans retour : le cockpit pour le siège, le
  * dashboard pour un magasin. ?sortir=1 : déconnexion.
  *
@@ -23,8 +26,14 @@
   var API = '../api/cockpit';
   var q = new URLSearchParams(location.search);
   var app = document.getElementById('app');
-  var S = { pays: (function () { try { return localStorage.getItem('atelierby.connexion.pays') === '+48' ? '+48' : '+32'; } catch (e) { return '+32'; } })(), tel: '', etape: 'tel', mobile: '', renvoi: 0, connexion: null, volet: 'siege', creer: false, erreur: null, occupe: false, moi: null, cfg: null, shop: '', codes: null, nouveau: null, bo: 'franchisee' };
-  try { var dernier = localStorage.getItem('acces.volet'); if (dernier === 'magasin' || dernier === 'siege') { S.volet = dernier; } S.shop = localStorage.getItem('acces.shop') || ''; } catch (e) { /* stockage fermé */ }
+  var S = { pays: (function () { try { return localStorage.getItem('atelierby.connexion.pays') === '+48' ? '+48' : '+32'; } catch (e) { return '+32'; } })(), tel: '', etape: 'tel', mobile: '', renvoi: 0, connexion: null, volet: 'siege', creer: false, erreur: null, occupe: false, moi: null, cfg: null, shop: '', bo: 'franchisor', m: { etape: 'tel', mobile: '', challenge: '', renvoi: 0 } };
+  try { var dernier = localStorage.getItem('acces.volet'); if (dernier === 'magasin' || dernier === 'siege') { S.volet = dernier; } } catch (e) { /* stockage fermé */ }
+  // Renvoyé depuis le dashboard d'un magasin : le volet Magasin d'abord.
+  if (versDashboard()) { S.volet = 'magasin'; }
+  /** ?retour= vise-t-il le dashboard d'un magasin (ou le résultat au téléphone) ? */
+  function versDashboard() {
+    try { var u = new URL(q.get('retour') || '', location.href); return u.origin === location.origin && /\/(dashboard|resultat-mobile)\//.test(u.pathname); } catch (e) { return false; }
+  }
 
   function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -72,7 +81,7 @@
     return '';
   }
   function carte(titre, contenu, large) {
-    var portail = portailDuRetour() || (S.volet === 'siege' ? 'Connexion des consultants' : '');
+    var portail = portailDuRetour() || (S.volet === 'siege' ? 'Connexion des consultants' : S.volet === 'magasin' ? 'Dashboard du magasin' : '');
     return '<div class="hr-login"><div class="hr-login__card' + (large ? ' cx-large' : '') + '"><img src="../hr/img/logo.png" alt="L’Atelier By" />'
       + (portail ? '<div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent,#8D1D2C);margin-top:9px">' + esc(portail) + '</div>' : '')
       + '<h1>' + titre + '</h1>' + contenu + '</div></div>';
@@ -128,19 +137,6 @@
       + '<button type="button" class="btn btn--ghost" style="margin-top:.6rem;width:100%" data-act="sortir">Se déconnecter</button>';
     if (m.role === 'siege') {
       h += '<a class="btn btn--ghost" style="margin-top:.6rem;width:100%;justify-content:center" href="comptes/">Consultants et accès aux portails</a>';
-      h += '<h2 style="margin:1.8rem 0 .3rem;font-size:16px;font-weight:400">Codes des magasins</h2>'
-        + '<p class="muted" style="font-size:12px">Chaque magasin ouvre son dashboard avec son code, et seulement le sien. Un nouveau code remplace l’ancien et déconnecte les appareils du magasin. Le code s’affiche une seule fois : notez-le.</p>';
-      if (!S.codes) { h += '<p class="muted">Chargement…</p>'; }
-      else {
-        h += '<div style="margin-top:.6rem;display:flex;flex-direction:column;gap:6px">' + S.codes.map(function (c) {
-          var neuf = S.nouveau && S.nouveau.shop === c.id ? '<div style="margin-top:6px;padding:10px 12px;border-radius:8px;background:#f6efe9;font:600 20px/1.2 ui-monospace,monospace;letter-spacing:2px;text-align:center" data-code="' + esc(c.id) + '">' + esc(S.nouveau.code) + '</div>' : '';
-          return '<div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px">'
-            + '<span style="flex:1">' + esc(c.nom) + '<br><span class="muted" style="font-size:11px">' + (c.defini ? 'code depuis le ' + esc((c.le || '').replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1')) : 'pas de code') + '</span></span>'
-            + '<button type="button" class="btn btn--sm" data-act="code" data-shop="' + esc(c.id) + '">' + (c.defini ? 'Nouveau code' : 'Créer un code') + '</button>'
-            + (c.defini ? '<button type="button" class="btn btn--ghost btn--sm" data-act="retirer" data-shop="' + esc(c.id) + '">Retirer</button>' : '')
-            + '</div>' + neuf + '</div>';
-        }).join('') + '</div>';
-      }
       h += erreur();
     }
     app.innerHTML = carte('Cockpit du réseau', h);
@@ -150,7 +146,8 @@
     if (S.moi && S.moi.connecte && S.moi.source !== 'ouvert') { rendreConnecte(); return; }
     var c = S.cfg || { magasins: [], motDePasse: true };
     var volets = [['siege', 'Siège'], ['magasin', 'Magasin']].concat(c.console ? [['console', 'Console']] : []);
-    var h = S.volet === 'siege' && S.etape === 'code' && !S.creer ? '' : '<div class="hr-login__who" role="radiogroup" aria-label="Qui se connecte">' + volets.map(function (v) {
+    var cache = (S.volet === 'siege' && S.etape === 'code' && !S.creer) || (S.volet === 'magasin' && S.m.etape === 'code');
+    var h = cache ? '' : '<div class="hr-login__who" role="radiogroup" aria-label="Qui se connecte">' + volets.map(function (v) {
         return '<button type="button" class="choice-pill' + (S.volet === v[0] ? ' is-on' : '') + '" data-act="volet" data-volet="' + v[0] + '" aria-pressed="' + (S.volet === v[0]) + '">' + v[1] + '</button>';
       }).join('') + '</div>';
     if (S.volet === 'siege' && !S.creer && S.etape === 'tel') {
@@ -182,23 +179,37 @@
         + erreur() + bouton('Se connecter') + '</form>'
         + '<button type="button" class="btn btn--ghost btn--sm" style="margin-top:.6rem" data-act="creer" data-v="1">Mot de passe oublié ?</button>'
         + '<button type="button" class="btn btn--ghost btn--sm" style="margin:.6rem 0 0 .4rem" data-act="etape" data-e="tel">Avec mon téléphone</button>';
+    } else if (S.volet === 'magasin' && S.m.etape === 'code') {
+      var resteM = Math.max(0, Math.ceil((S.m.renvoi - Date.now()) / 1000));
+      var casesM = '';
+      for (var k = 0; k < 6; k++) { casesM += '<input type="text" inputmode="numeric" ' + (k === 0 ? 'autocomplete="one-time-code" ' : 'autocomplete="off" ') + 'aria-label="Chiffre ' + (k + 1) + '" data-i="' + k + '" />'; }
+      var fin = new Date(Date.now() + 86400000);
+      h += '<form data-form="mcode" novalidate><p class="cx-sous" style="margin-top:14px">Envoyé au <span style="color:var(--ink)">' + esc(masque(S.m.mobile)) + '</span>.</p>'
+        + '<div class="cx-code">' + casesM + '</div>' + erreur() + bouton('Ouvrir le dashboard').replace('class="btn btn--primary"', 'class="btn btn--primary cx-btn"') + '</form>'
+        + '<div class="cx-ligne"><span class="cx-compte">Pas reçu ?</span><span data-renvoi>' + (resteM > 0 ? 'Renvoyer le code dans 0:' + ('0' + resteM).slice(-2) : '<button type="button" class="cx-lien" data-act="mrenvoyer">Renvoyer le code</button>') + '</span></div>'
+        + '<div class="cx-sep"></div><div class="cx-note">Le dashboard de votre magasin s’ouvre ensuite. Fin de session : demain ' + ('0' + fin.getHours()).slice(-2) + ':' + ('0' + fin.getMinutes()).slice(-2) + '.</div>'
+        + '<button type="button" class="btn btn--ghost btn--sm" style="margin-top:10px" data-act="metape">Changer de numéro</button>';
     } else if (S.volet === 'magasin') {
-      h += '<form data-form="magasin" novalidate><label class="field field--grow">Magasin<select name="shop" required>'
-        + '<option value="">Choisir…</option>' + c.magasins.map(function (m) { return '<option value="' + esc(m.id) + '"' + (String(m.id) === String(S.shop) ? ' selected' : '') + '>' + esc(m.nom) + '</option>'; }).join('')
-        + '</select></label>' + champ('Code du magasin', 'code', 'text', 'autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" required')
-        + erreur() + bouton('Ouvrir le dashboard') + '</form>'
-        + '<p class="muted hr-login__note">Le code se demande au siège. Il n’ouvre que le dashboard de ce magasin.</p>';
+      h += '<form data-form="magasin" novalidate><p class="cx-sous" style="margin-top:14px">Votre téléphone et votre code PIN TF Buddy.</p>'
+        + '<label class="field field--grow" for="cx-mtel">Numéro de téléphone</label>'
+        + '<div class="cx-tel">' + listePays('pays', paysDe(S.m.mobile) || S.pays) + '<input id="cx-mtel" type="tel" name="mobile" inputmode="tel" autocomplete="tel" placeholder="' + (S.pays === '+48' ? '728 038 049' : '470 12 34 56') + '" value="' + esc(national(S.m.mobile)) + '" required /></div>'
+        + '<label class="field field--grow" for="cx-pin" style="margin-top:12px">Code PIN</label>'
+        + '<input id="cx-pin" class="cx-pin" type="password" name="pin" inputmode="numeric" autocomplete="current-password" maxlength="8" required />'
+        + erreur() + bouton('Continuer').replace('class="btn btn--primary"', 'class="btn btn--primary cx-btn"') + '</form>'
+        + '<div class="cx-sep"></div><div class="cx-note">Un code vous sera envoyé par SMS. La connexion reste ouverte 24 heures sur cet appareil.</div>';
     } else {
-      var pil = function (bo, t) { return '<button type="button" class="choice-pill' + (S.bo === bo ? ' is-on' : '') + '" data-act="bo" data-bo="' + bo + '">' + t + '</button>'; };
-      h += '<div class="hr-login__who">' + pil('franchisee', 'Franchisé') + pil('franchisor', 'Siège') + '</div>'
-        + '<form data-form="console" novalidate>' + champ('Adresse e-mail', 'email', 'email', 'autocomplete="username" required')
+      // La console : le siège seulement (18/12/2026 : le compte franchisé de la console n'ouvre plus de magasin).
+      h += '<form data-form="console" novalidate>' + champ('Adresse e-mail', 'email', 'email', 'autocomplete="username" required')
         + champ('Mot de passe', 'password', 'password', 'autocomplete="current-password" required') + erreur() + bouton('Se connecter') + '</form>';
     }
-    app.innerHTML = carte(S.volet === 'siege' ? (S.etape === 'code' ? 'Entrez le code reçu' : 'Se connecter') : 'Cockpit du réseau', h);
-    if (S.volet === 'siege' && S.etape === 'code') { var c0 = app.querySelector('.cx-code input'); if (c0) { c0.focus(); } minuterie(); return; }
-    var f = app.querySelector('form input:not([type=hidden]), form select');
-    var vide = app.querySelector(S.volet === 'magasin' && S.shop ? 'input[name="code"]' : 'form input, form select');
-    if (vide || f) { (vide || f).focus(); }
+    var titre = S.volet === 'siege' ? (S.etape === 'code' ? 'Entrez le code reçu' : 'Se connecter')
+      : S.volet === 'magasin' ? (S.m.etape === 'code' ? 'Code reçu par SMS' : 'Se connecter') : 'Cockpit du réseau';
+    app.innerHTML = carte(titre, h);
+    if ((S.volet === 'siege' && S.etape === 'code') || (S.volet === 'magasin' && S.m.etape === 'code')) {
+      var c0 = app.querySelector('.cx-code input'); if (c0) { c0.focus(); } minuterie(); return;
+    }
+    var vide = S.volet === 'magasin' && S.m.mobile ? app.querySelector('input[name="pin"]') : app.querySelector('form input:not([type=hidden]), form select');
+    if (vide) { vide.focus(); }
   }
 
   /**
@@ -242,9 +253,10 @@
     tic = setInterval(function () {
       var el = app.querySelector('[data-renvoi]');
       if (!el) { clearInterval(tic); return; }
-      var reste = Math.max(0, Math.ceil((S.renvoi - Date.now()) / 1000));
-      if (reste > 0) { el.textContent = 'Renvoyer le SMS dans 0:' + ('0' + reste).slice(-2); }
-      else { clearInterval(tic); el.innerHTML = '<button type="button" class="cx-lien" data-act="renvoyer">Renvoyer le SMS</button>'; }
+      var mag = S.volet === 'magasin';
+      var reste = Math.max(0, Math.ceil(((mag ? S.m.renvoi : S.renvoi) - Date.now()) / 1000));
+      if (reste > 0) { el.textContent = (mag ? 'Renvoyer le code dans 0:' : 'Renvoyer le SMS dans 0:') + ('0' + reste).slice(-2); }
+      else { clearInterval(tic); el.innerHTML = mag ? '<button type="button" class="cx-lien" data-act="mrenvoyer">Renvoyer le code</button>' : '<button type="button" class="cx-lien" data-act="renvoyer">Renvoyer le SMS</button>'; }
     }, 1000);
   }
   function envoyerSms() {
@@ -268,13 +280,38 @@
     if (!j.connecte) { throw new Error('Connexion acceptée, mais la session n’est pas lisible ici : ouvrez la page en https.'); }
     location.replace(retour(j));
   }
-  function lireCodes() { return appel('GET', '/acces/codes').then(function (j) { S.codes = j.magasins || []; rendre(); }).catch(function (e) { S.erreur = e.message; rendre(); }); }
+
+  /**
+   * Le magasin est connecté : les jetons de TF Buddy gardés comme la fenêtre du dashboard les garde (tfb-magasin.js,
+   * `tfb-magasin:{shop}`), puis le dashboard de SON magasin (ou la page de ?retour= s'il s'agit de son dashboard).
+   */
+  function apresMagasin(j) {
+    if (j.jetons && j.shop) {
+      try { localStorage.setItem('tfb-magasin:' + j.shop, JSON.stringify(j.jetons)); } catch (e) { /* stockage fermé : le dashboard redemandera TF Buddy */ }
+      try { localStorage.setItem('cockpit.shop', String(j.shop)); } catch (e) { /* rien */ }
+    }
+    return lireMoi().then(function (m) {
+      S.moi = m;
+      if (!m.connecte || m.role !== 'franchise') { throw new Error('Connexion acceptée, mais la session n’est pas lisible ici : ouvrez la page en https.'); }
+      var r = retour(m);
+      try { var u = new URL(r, location.href); var sp = u.searchParams.get('shop'); if (sp && String(sp) !== String(j.shop)) { u.searchParams.set('shop', String(j.shop)); r = u.href; } } catch (e) { /* rien */ }
+      location.replace(r);
+    });
+  }
+  function envoyerMagasin(corps) {
+    S.occupe = true; S.erreur = null; rendre();
+    return appel('POST', '/acces/magasin/telephone', corps).then(function (j) {
+      S.occupe = false;
+      if (j.etape === 'sms') { S.m.challenge = j.challenge; S.m.etape = 'code'; S.m.renvoi = Date.now() + 60000; rendre(); return null; }
+      return apresMagasin(j);
+    }).catch(function (err) { S.erreur = err.message; S.occupe = false; rendre(); });
+  }
 
   function sortir() {
     var m = S.moi || {};
     return appel('POST', '/acces/sortir', {}).catch(function () {})
       .then(function () { return m.source === 'console' && m.bo && S.cfg && S.cfg.console ? consoleAppel(m.bo, 'logout', {}, m.csrf).catch(function () {}) : null; })
-      .then(function () { S.moi = null; S.connexion = null; S.etape = 'tel'; S.codes = null; S.nouveau = null; q.delete('sortir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '')); rendre(); });
+      .then(function () { S.moi = null; S.connexion = null; S.etape = 'tel'; S.m.etape = 'tel'; q.delete('sortir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '')); rendre(); });
   }
 
   app.addEventListener('click', function (e) {
@@ -285,14 +322,12 @@
     if (a === 'creer') { S.creer = b.dataset.v === '1'; S.erreur = null; rendre(); }
     if (a === 'etape') { S.etape = b.dataset.e; S.creer = false; S.erreur = null; rendre(); }
     if (a === 'renvoyer') { envoyerSms(); }
-    if (a === 'bo') { S.bo = b.dataset.bo; S.erreur = null; rendre(); }
     if (a === 'sortir') { sortir(); }
-    if (a === 'code' || a === 'retirer') {
-      if (a === 'retirer' && !confirm('Retirer le code de ce magasin ? Ses appareils seront déconnectés.')) { return; }
-      if (a === 'code' && b.textContent === 'Nouveau code' && !confirm('Un nouveau code remplace l’ancien et déconnecte les appareils du magasin. Continuer ?')) { return; }
+    if (a === 'metape') { S.m.etape = 'tel'; S.m.challenge = ''; S.erreur = null; rendre(); }
+    if (a === 'mrenvoyer') {
       S.erreur = null;
-      appel('POST', '/acces/codes', { shop: b.dataset.shop, retirer: a === 'retirer' })
-        .then(function (j) { S.nouveau = j.code ? { shop: j.shop, code: j.code } : null; return lireCodes(); })
+      appel('POST', '/acces/magasin/sms', { challenge: S.m.challenge })
+        .then(function () { S.m.renvoi = Date.now() + 60000; rendre(); })
         .catch(function (x) { S.erreur = x.message; rendre(); });
     }
   });
@@ -312,7 +347,7 @@
       if (chiffres && i < 5) { cases[i + 1].focus(); }
     }
     var tout = Array.prototype.map.call(cases, function (c) { return c.value; }).join('');
-    if (tout.length === 6 && !S.occupe) { app.querySelector('form[data-form="code"]').requestSubmit(); }
+    if (tout.length === 6 && !S.occupe) { app.querySelector('form[data-form="code"], form[data-form="mcode"]').requestSubmit(); }
   });
   app.addEventListener('keydown', function (e) {
     var t = e.target;
@@ -353,10 +388,20 @@
       if (v('motDePasse') !== v('encore')) { S.erreur = 'Les deux mots de passe ne sont pas les mêmes.'; rendre(); return; }
       envoi = appel('POST', '/acces/siege/creer', { telephone: v('telephone'), motDePasseErp: v('motDePasseErp'), motDePasse: v('motDePasse') });
     } else if (f.dataset.form === 'magasin') {
-      S.shop = v('shop');
-      if (!S.shop || !v('code')) { S.erreur = 'Le magasin et son code sont demandés.'; rendre(); return; }
-      try { localStorage.setItem('acces.shop', S.shop); } catch (x) { /* rien */ }
-      envoi = appel('POST', '/acces/magasin', { shop: S.shop, code: v('code') });
+      S.pays = v('pays') === '+48' ? '+48' : '+32';
+      try { localStorage.setItem('atelierby.connexion.pays', S.pays); } catch (er) { /* stockage fermé */ }
+      S.m.mobile = numeroComplet(v('mobile'), S.pays);
+      if (S.m.mobile.replace(/\D/g, '').length < 8) { S.erreur = 'Entrez le numéro de téléphone.'; rendre(); return; }
+      if (v('pin').replace(/\D/g, '').length < 4) { S.erreur = 'Entrez votre code PIN.'; rendre(); return; }
+      envoyerMagasin({ phone: S.m.mobile, pin: v('pin') });
+      return;
+    } else if (f.dataset.form === 'mcode') {
+      var mc = Array.prototype.map.call(f.querySelectorAll('.cx-code input'), function (c) { return c.value; }).join('');
+      if (mc.length !== 6) { S.erreur = 'Le code a 6 chiffres.'; rendre(); return; }
+      S.occupe = true; S.erreur = null;
+      appel('POST', '/acces/magasin/code', { challenge: S.m.challenge, code: mc, phone: S.m.mobile }).then(apresMagasin)
+        .catch(function (err) { S.erreur = err.message; S.occupe = false; rendre(); });
+      return;
     } else if (f.dataset.form === 'console') {
       envoi = consoleAppel(S.bo, 'login', { email: v('email'), password: v('password') });
     } else { return; }
@@ -374,11 +419,12 @@
       return appel('POST', '/acces/lien', { l: l }).then(apresSms).catch(function (err) { S.occupe = false; S.erreur = err.message; rendre(); });
     }
     if (S.moi.compte && (q.get('choix') === '1' || !q.get('retour')) && q.get('sortir') !== '1') { rendreChoix(); return; }
-    if (S.moi.mode === 'ouvert' && S.moi.siege && !S.moi.compte && q.get('retour') && q.get('sortir') !== '1') { location.replace(retour(null)); return; }
+    // Le banc ouvert repart vers la page demandée, sauf quand c'est le dashboard d'un magasin et que sa connexion est
+    // exigée (18/12/2026) : la garde vient de l'y renvoyer, on reste ici (sinon, une boucle).
+    if (S.moi.mode === 'ouvert' && S.moi.siege && !S.moi.compte && q.get('retour') && q.get('sortir') !== '1' && !(S.moi.magasinExige && versDashboard())) { location.replace(retour(null)); return; }
     if (S.moi.connecte && q.get('sortir') === '1') { sortir(); return; }
     var vrai = S.moi.connecte && S.moi.source !== 'ouvert';   // « ouvert » : personne n'est vraiment connecté
     if (vrai && q.get('retour')) { location.replace(retour(S.moi)); return; }
     rendre();
-    if (vrai && S.moi.role === 'siege') { lireCodes(); }
   }).catch(function (err) { S.erreur = err.message; rendre(); });
 })();

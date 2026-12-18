@@ -1,0 +1,15 @@
+/* La barre du consultant dans le dashboard d'un magasin (18/12/2026, acces-magasin.js ; maquette
+   docs/maquettes/acces-dashboard-magasin, écran 3). Sobre : une bande claire, un filet, le texte et un bouton. */
+.amc-barre { display: flex; align-items: center; gap: 16px; padding: 8px 18px; background: var(--paper); border-bottom: 1px solid var(--line);
+  font-size: 13px; color: var(--muted); }
+.amc-barre b { color: var(--ink); font-weight: 500; }
+.amc-d { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.amc-d label { color: var(--muted); }
+.amc-d select { height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); background: var(--paper);
+  color: var(--ink); font: inherit; }
+.amc-btn { height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px);
+  color: var(--ink); text-decoration: none; }
+.amc-btn:hover { border-color: var(--muted-2); }
+/* le rail du dashboard est fixe à gauche (246 px) : la barre commence après lui */
+body.db-rail-on .amc-barre { margin-left: 246px; padding-left: 24px; }
+@media print { .amc-barre { display: none; } }

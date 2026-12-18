@@ -96,6 +96,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (Sam, 05/12/2026). La TVA ne se règle que dans la structure, la même pour tous : elle sert à lire les frais hors TVA
   face au CA hors TVA (groupes de catégories). Maquettes, choix et captures : `docs/maquettes/frais-fixes/LISEZMOI.md`.
   Tests : `php consultant/bin/tests_frais_fixes.php`.
+- **Accès & usage** (18/12/2026, `src/acces_usage.php`, préfixe `acu` ; écran `assets/js/acces-usage-*.js`,
+  `assets/css/acces-usage.css`, `acu-` ; Franchisés › Accès & usage, siège seul ; maquette
+  `docs/maquettes/acces-dashboard-magasin`) : les minutes du dashboard par magasin et par jour (7, 30, 90 jours), la
+  dernière connexion, les sessions ouvertes ; un magasin en tiroir (ses connexions, ses pages, « Fermer ses sessions ») ;
+  « Données à compléter » (e-mail, téléphone, adresse, TVA, IBAN de la fiche TF Buddy, GSM des Alertes SMS : rempli ou
+  non, jamais la valeur ; « pas lu » si TF Buddy ne répond pas) ; le réglage « Exiger la connexion des magasins »
+  (409 tant que la connexion du siège n'est pas fermée). Captures au banc : `node
+  docs/maquettes/acces-dashboard-magasin/capturer-code.cjs`. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
 - **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
   l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
   galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo
