@@ -336,10 +336,12 @@ $GLOBALS['rep']['GET /shops/3/statistics/daily-summary?date=2026-12-02'] = [200,
 $GLOBALS['rep']['GET /shops/3/statistics/sales/employees/2026-12-02'] = [200, ['success' => true, 'data' => [['display_name' => 'Nadia', 'first_sale_time' => '07:31:00', 'last_sale_time' => '13:02:00', 'money_per_hour' => 15]]]];
 $_GET = ['shop' => 3, 'date' => '2026-12-02'];
 $r = caiRoute('GET', '/dashboard/caisse/resume-jour');
-verifie('le résumé du jour : la route lit les trois, n’écrit rien', $r['ok'] && $r['vendeurs'] === [['nom' => 'Nadia', 'de' => '07:31', 'a' => '13:02']] && !str_contains(json_encode($r), 'money_per_hour') && $r['service'] === ['surPlace' => 4, 'emporter' => 9, 'livraison' => 2] && $r['cout']['complet'] === false && $r['cout']['manquantes'] === 1 && $GLOBALS['envois'] === [], json_encode($r));
+verifie('le résumé du jour : la route lit le service et les vendeurs, n’écrit rien', $r['ok'] && $r['vendeurs'] === [['nom' => 'Nadia', 'de' => '07:31', 'a' => '13:02']] && !str_contains(json_encode($r), 'money_per_hour') && $r['service'] === ['surPlace' => 4, 'emporter' => 9, 'livraison' => 2] && $GLOBALS['envois'] === [], json_encode($r));
+// 18/12/2026 : le pourquoi du coût incomplet est au cockpit (Coût incomplet · TF Buddy) ; le magasin ne le lit plus.
+verifie('le résumé du jour ne dit plus le coût incomplet au magasin', !array_key_exists('cout', $r) && !str_contains(json_encode($r), 'cost_details'), json_encode($r));
 $_GET = ['shop' => 3, 'date' => '2026-11-30'];
 $r = caiRoute('GET', '/dashboard/caisse/resume-jour');
-verifie('TF Buddy muet : ok false, sans erreur', $r['ok'] === false && $r['service'] === null && $r['cout'] === null);
+verifie('TF Buddy muet : ok false, sans erreur', $r['ok'] === false && $r['service'] === null && $r['vendeurs'] === null);
 
 echo "Le compte du magasin seul, et le bon (04/12/2026, audit fonctionnel, bloquant 1.1)\n";
 $GLOBALS['jeton'] = 'j';

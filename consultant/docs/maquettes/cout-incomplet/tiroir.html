@@ -1,0 +1,50 @@
+<!-- Le tiroir d'un emballage (maquette, 18/12/2026). Contenu FICTIF : /packages/{id} n'est pas lisible depuis la session. -->
+<style>
+.cim-voile{position:fixed;inset:0;background:rgba(34,34,34,.18);z-index:50}
+.cim-tir{position:fixed;top:0;right:0;bottom:0;width:640px;background:var(--color-surface);border-left:1px solid var(--color-border-tertiary);z-index:51;overflow:auto;padding:22px 24px;font-size:12.5px}
+.cim-tir h2{font:400 20px var(--font-display);margin:0 0 4px}
+.cim-tir .s{color:var(--color-text-muted);font-size:12px}
+.cim-tir h4{font:400 10px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--color-text-muted);margin:22px 0 6px}
+.cim-tir table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cim-tir th{font:400 10px var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--color-text-muted);text-align:right;padding:6px;border-bottom:1px solid rgba(34,34,34,.10)}
+.cim-tir td{text-align:right;padding:7px 6px;border-bottom:1px solid rgba(34,34,34,.10)}
+.cim-tir .g{text-align:left}
+.cim-tir .ko{color:#C0182B}.cim-tir .mu{color:var(--color-text-muted)}
+.cim-tir .bar{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.cim-tir .x{position:absolute;top:18px;right:20px;font-size:18px;color:var(--color-text-muted)}
+.cim-tir input{width:84px;font:400 12px var(--font-ui);border:1px solid var(--color-border-secondary);border-radius:8px;padding:5px 8px;text-align:right}
+</style>
+<div class="cim-voile"></div>
+<div class="cim-tir">
+  <span class="x">×</span>
+  <h2>Emballage n° 8</h2>
+  <div class="s">5 produits · 32 988 € de ventes sans coût sur 30 jours</div>
+  <h4>Ce qu’il contient, et son prix dans chaque magasin</h4>
+  <table>
+    <thead><tr><th class="g">Matière</th><th>Qté</th><th>Corbais</th><th>Gosselies</th><th>Halle</th><th>Sombreffe</th></tr></thead>
+    <tbody>
+      <tr><td class="g">Sachet cougnou kraft</td><td>1</td><td>0,09 €</td><td class="ko">pas de prix</td><td class="ko">pas de prix</td><td>0,09 €</td></tr>
+      <tr><td class="g">Étiquette ronde Atelier</td><td>1</td><td>0,02 €</td><td>0,02 €</td><td>0,02 €</td><td>0,02 €</td></tr>
+      <tr><td class="g mu">Coût de l’emballage</td><td></td><td>0,11 €</td><td class="ko">incomplet</td><td class="ko">incomplet</td><td>0,11 €</td></tr>
+    </tbody>
+  </table>
+  <h4>Poser le prix qui manque</h4>
+  <table>
+    <tbody><tr><td class="g">Sachet cougnou kraft · prix d’achat HT</td><td><input value="9,00"> € pour <input value="100"> pièces</td></tr></tbody>
+  </table>
+  <div class="s" style="margin-top:6px">Le prix de référence de la matière : les quatre magasins le reçoivent, et TF Buddy refait le coût de l’emballage et des 5 produits.</div>
+  <div class="bar"><span class="cim-act">Vérifier ce qui sera écrit</span><span class="cim-act p">Poser le prix dans TF Buddy</span></div>
+  <h4>Les produits qui le portent</h4>
+  <table>
+    <thead><tr><th class="g">Produit</th><th>recette</th><th>CA sans coût</th><th class="g">Magasins</th></tr></thead>
+    <tbody>
+      <tr><td class="g">Cougnou - Sucre</td><td>0,98 €</td><td>15 889 €</td><td class="g">les 4</td></tr>
+      <tr><td class="g">Cougnou - Sucre &amp; Chocolat</td><td>1,12 €</td><td>14 113 €</td><td class="g">les 4</td></tr>
+      <tr><td class="g">Cinnamon rolls</td><td>1,06 €</td><td>1 464 €</td><td class="g">les 4</td></tr>
+      <tr><td class="g">Baguette Poivre &amp; Sel</td><td>1,52 €</td><td>1 374 €</td><td class="g">les 4</td></tr>
+      <tr><td class="g">Pain au chocolat nappé &amp; crème</td><td class="mu">—</td><td>147 €</td><td class="g">Corbais</td></tr>
+    </tbody>
+  </table>
+  <div class="bar"><span class="cim-act">Changer l’emballage de ces produits ›</span></div>
+  <div class="s" style="margin-top:18px">Ouvre Paramétrage produits, champ « Emballage » : un autre emballage, déjà chiffré.</div>
+</div>
