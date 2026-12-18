@@ -129,7 +129,10 @@ function pafAction(array $p): array
         'retard' => $x['retard'], 'statut' => $statut, 'etat' => pafEtat($statut), 'retour' => $statut === 'reprendre' ? $x['retour'] : null,
         'le' => $evt['quand'] ?? $p['maj_le'], 'par' => $par, 'photoLe' => $photo['prise_a'] ?? null,
         'visite' => $p['visite_id'] !== null ? ['id' => (int) $p['visite_id'], 'le' => $p['v_le'] ?? null, 'consultant' => $p['v_cons'] ?? null, 'mode' => ($p['v_mode'] ?? '') === 'visio' ? 'visio' : 'sur_place'] : null,
-        'source' => str_starts_with((string) $p['point_ref'], 'msp') ? 'msp' : 'visite',
+        'source' => str_starts_with((string) $p['point_ref'], 'msp') ? 'msp' : (str_starts_with((string) ($p['client_id'] ?? ''), 'hdk-tache-') ? 'bureau' : 'visite'),
+        // Une tâche du bureau mise au plan (18/12/2026, helpdesk.php hdkTacheAuPlan) : le numéro de sa demande, que l'écran
+        // écarte des tâches du bureau pour ne pas la montrer deux fois.
+        'tache' => preg_match('/^hdk-tache-(\d+)$/', (string) ($p['client_id'] ?? ''), $mt) ? (int) $mt[1] : null,
         // Décidée en visio (18/12/2026) : pour le franchisé ou le franchiseur (qui la termine), son numéro PA-n.
         'pour' => $x['pour'], 'qui' => $x['qui'], 'numero' => $x['numero']];
 }

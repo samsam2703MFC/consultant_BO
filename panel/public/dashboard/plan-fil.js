@@ -69,12 +69,17 @@
   /** L'état d'une tâche du bureau vu du magasin : à faire (pas de réponse), en cours (répondue, pas résolue), fait. */
   const etatTache = d => !ouverte(d) ? 'fait' : d.tache.reponse ? 'encours' : 'afaire';
 
+  /** Les tâches du bureau, sans celles mises au plan (18/12/2026) : déjà là comme action, elles ne se montrent qu'une fois. */
+  function taches() {
+    const auPlan = new Set(((st.D || {}).actions || []).map(a => a.tache).filter(Boolean));
+    return (st.T || []).filter(d => !auPlan.has(d.id));
+  }
   function evenements() {
     const D = st.D || {}, E = [];
     (D.actions || []).forEach(a => E.push({ genre: 'action', le: a.le, etat: a.etat, a }));
     (D.visites || []).forEach(v => E.push({ genre: 'visite', le: jour(v.le) + ' ' + (v.heure || '00:00'), v }));
     (D.msp || []).forEach(m => E.push({ genre: 'msp', le: jour(m.passage) + ' 00:00', m }));
-    (st.T || []).forEach(d => E.push({ genre: 'tache', le: d.cree || '', etat: etatTache(d), d }));
+    taches().forEach(d => E.push({ genre: 'tache', le: d.cree || '', etat: etatTache(d), d }));
     return E.filter(e => e.le).sort((x, y) => (y.le > x.le) - (y.le < x.le));
   }
   function garder(e) {
@@ -85,7 +90,7 @@
   }
   function compter() {
     const D = st.D || {}, ceMois = (D.aujourdhui || '').slice(0, 7);
-    const A = D.actions || [], T = st.T || [];
+    const A = D.actions || [], T = taches();
     const pv = D.prochaine && D.prochaine.photos ? D.prochaine.photos.filter(p => !p.recue).length : 0;
     return {
       // Les photos à envoyer avant la visio comptent pour une ligne, comme dans « À faire » à droite.
@@ -151,7 +156,7 @@
   }
 
   function action(a) {
-    const vu = a.visite ? (a.visite.mode === 'visio' ? 'visio' : 'visite') + ' du ' + fL(a.visite.le) : a.source === 'msp' ? 'client mystère' : '';
+    const vu = a.visite ? (a.visite.mode === 'visio' ? 'visio' : 'visite') + ' du ' + fL(a.visite.le) : a.source === 'msp' ? 'client mystère' : a.source === 'bureau' ? 'tâche du bureau' : '';
     let k = 'Action du plan', etat = '';
     if (a.statut === 'attente') { k += ' · photo envoyée'; etat = `<span class="paf-att">En cours : à valider${a.visite && a.visite.consultant ? ' par ' + esc(a.visite.consultant) : ' par le consultant'}</span>${a.photoLe ? ' · votre photo du ' + esc(fL(a.photoLe)) : ''}`; }
     else if (a.statut === 'reprendre') { k += a.par ? ' · retour de ' + esc(a.par) : ' · à reprendre'; etat = `<span class="paf-ko">À reprendre${a.retard ? ' · en retard de ' + a.retard + ' jour' + (a.retard > 1 ? 's' : '') : ''}</span>${a.echeance ? ' (délai : ' + esc(fL(a.echeance)) + ')' : ''}`; }
@@ -252,11 +257,11 @@
 
   /** À droite : ce qui est à faire, en cours, fait ce mois-ci. */
   function cote(D) {
-    const A = D.actions || [], T = st.T || [], auj = D.aujourdhui || '', ceMois = auj.slice(0, 7);
+    const A = D.actions || [], T = taches(), auj = D.aujourdhui || '', ceMois = auj.slice(0, 7);
     const r = (titre, sous, droite, cls) => `<div class="paf-r"><div>${esc(titre)}<small>${esc(sous)}</small></div><div class="${cls}">${esc(droite)}</div></div>`;
     const af = [], ec = [], fa = [];
     A.forEach(a => {
-      const vu = a.visite ? (a.visite.mode === 'visio' ? 'visio' : 'visite') + ' du ' + fL(a.visite.le) : 'client mystère';
+      const vu = a.visite ? (a.visite.mode === 'visio' ? 'visio' : 'visite') + ' du ' + fL(a.visite.le) : a.source === 'bureau' ? 'tâche du bureau' : 'client mystère';
       if (a.etat === 'afaire') { af.push([a.retard ? 0 : 1, a.echeance || '9', r(a.titre, 'action · ' + vu, a.retard ? 'en retard de ' + a.retard + ' j' : a.echeance ? 'avant le ' + fJM(a.echeance) : 'à faire', a.retard ? 'paf-ko' : 'paf-att')]); }
       else if (a.etat === 'encours') { ec.push(r(a.titre, a.photoLe ? 'votre photo du ' + fL(a.photoLe) : 'photo envoyée', 'à valider', 'paf-att')); }
       else if (jour(a.le).slice(0, 7) === ceMois) { fa.push(r(a.titre, a.par ? 'validée par ' + a.par : 'validée', fJM(a.le), 'paf-ok')); }

@@ -131,6 +131,8 @@ $aInterne = action('s1', $v1, 'Gardé au siège', 'interne', $heure(-1));
 $aVieux = action('s1', null, 'Fait il y a longtemps', 'valide', date('Y-m-d H:i:s', strtotime('-2 years')));
 $aVoisin = action('s2', $vVoisin, 'Action du voisin', 'ouvert', $heure(-1));
 $aMsp = action('s1', null, 'Suite du client mystère', 'ouvert', $heure(-6), ['ref' => 'msp:3']);
+$aBureau = action('s1', null, 'Repeindre la vitrine', 'ouvert', $heure(-6), ['ref' => 'hdk-812']);
+Db::exec('UPDATE con_visite_action SET client_id = ? WHERE id = ?', ['hdk-tache-812', $aBureau]);
 
 Db::exec('INSERT INTO con_scoring_msp (shop_id, le, passage_le, montrer, obtenu, maximum, rubriques, fichier) VALUES (?,?,?,?,?,?,?,?)', ['s1', $heure(-20), $jour(-20), 1, 80, 100, '{"accueil": 16}', 'uploads/msp/a.pdf']);
 Db::exec('INSERT INTO con_scoring_msp (shop_id, le, passage_le, montrer, obtenu, maximum, rubriques, fichier) VALUES (?,?,?,?,?,?,?,?)', ['s1', $heure(-15), $jour(-15), 0, 40, 100, '{}', 'uploads/msp/cache.pdf']);
@@ -156,6 +158,8 @@ verifie('le commentaire d\'un pas n\'est jamais rendu', !str_contains($json, 'CO
 verifie('la date de la photo de correction', substr((string) $par[$aAttente]['photoLe'], 0, 10) === $jour(-2), (string) $par[$aAttente]['photoLe']);
 verifie('la visite d\'où vient l\'action, en visio ; une suite du client mystère est dite msp', ($par[$aOuvert]['visite']['id'] ?? null) === $v1 && $par[$aOuvert]['visite']['mode'] === 'visio'
     && $par[$aOuvert]['source'] === 'visite' && $par[$aMsp]['source'] === 'msp' && $par[$aMsp]['visite'] === null);
+verifie('une tâche du bureau mise au plan : « bureau », avec le numéro de sa demande ; les autres sans', $par[$aBureau]['source'] === 'bureau' && $par[$aBureau]['tache'] === 812
+    && $par[$aOuvert]['tache'] === null && $par[$aMsp]['tache'] === null);
 
 $vids = array_column($f['visites'], 'id');
 verifie('les rapports envoyés du magasin, pas un brouillon ni un voisin', $vids === [$v1], json_encode($vids));

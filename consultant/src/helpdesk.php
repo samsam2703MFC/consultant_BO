@@ -52,6 +52,8 @@ const HDK_STATUTS = ['NEW' => 'Nouvelle', 'IN_PROGRESS' => 'En cours', 'RESOLVED
 const HDK_ETATS = ['conforme', 'a_suivre', 'non_conforme'];
 /** Les délais que le consultant donne à une demande à sa réception, en jours (Sam, 20/11/2026 : « 2 5 10 30 j +90 »). */
 const HDK_DELAIS = [2, 5, 10, 30, 90];
+/** L'échéance d'une tâche du bureau mise au plan d'action (Sam, 18/12/2026 : « 7 - 14 - 30 - 60 - 90 jours »). */
+const HDK_PLAN_DELAIS = [7, 14, 30, 60, 90];
 /**
  * L'origine d'une demande (18/12/2026, Sam : « rajouter l'origine dans le tableau (formulaire, réunion visio…) », maquette
  * docs/maquettes/origine-demandes, validée « Code la colonne Origine »). Déduite (hdkOrigineDeduite) ou choisie sur la
@@ -842,7 +844,7 @@ function hdkEquipe(): array
 function ep_helpdesk_equipe(): array
 {
     $e = hdkEquipe();
-    return ['consultants' => $e['consultants'], 'erreur' => $e['lu'] ? null : 'Les consultants n’ont pas pu être lus (' . $e['erreur'] . ').', 'delais' => HDK_DELAIS, 'domaines' => HDK_DOMAINES];
+    return ['consultants' => $e['consultants'], 'erreur' => $e['lu'] ? null : 'Les consultants n’ont pas pu être lus (' . $e['erreur'] . ').', 'delais' => HDK_DELAIS, 'delaisPlan' => HDK_PLAN_DELAIS, 'domaines' => HDK_DOMAINES];
 }
 
 /** Le texte du SMS d'une tâche au consultant. Fonction pure. */
@@ -908,8 +910,10 @@ function hdkSmsTache(array $t): array
 }
 
 /**
- * POST /helpdesk/taches {pour: consultant|franchise, shop, qui?, domaine, titre, description, photos[], jours} — siège seul.
+ * POST /helpdesk/taches {pour: consultant|franchise, shop, qui?, domaine, titre, description, photos[], jours, plan?} — siège seul.
  * Rend {ok, id, ref, avertissement} ; un refus de TF Buddy en clair ; sans réponse, 504 « issue incertaine ».
+ * `plan` (18/12/2026, Sam : « une case si c'est dans le plan d'action, si oui une date 7 - 14 - 30 - 60 - 90 jours ») : pour le
+ * franchisé seulement ; l'échéance (HDK_PLAN_DELAIS) sert la tâche et l'action du plan créée avec elle (hdkTacheAuPlan).
  */
 function wr_helpdesk_tache(): array
 {
@@ -923,8 +927,11 @@ function wr_helpdesk_tache(): array
     if ($shop <= 0 || ($mags !== [] && !isset($mags[(string) $shop]) && !isset($mags[$shop]))) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez le magasin.']; }
     $m = $mags[(string) $shop] ?? ($mags[$shop] ?? []);
     $magasin = (string) ($m['court'] ?? ($m['nom'] ?? ('magasin ' . $shop)));
+    $plan = ($b['plan'] ?? false) === true;
+    if ($plan && $pour !== 'franchise') { http_response_code(422); return ['ok' => false, 'error' => 'Le plan d’action est celui d’un magasin : seule une tâche pour le franchisé y entre.']; }
     $j = (int) ($b['jours'] ?? 0);
-    if (!in_array($j, HDK_DELAIS, true)) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez la date limite : ' . implode(', ', HDK_DELAIS) . ' jours.']; }
+    $delais = $plan ? HDK_PLAN_DELAIS : HDK_DELAIS;
+    if (!in_array($j, $delais, true)) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez ' . ($plan ? 'l’échéance' : 'la date limite') . ' : ' . implode(', ', $delais) . ' jours.']; }
     if (!hdkAdmin()) { http_response_code(503); return ['ok' => false, 'error' => 'Le compte administrateur du cockpit (Paramètres › ERP) n’est pas configuré : la tâche n’est pas partie.']; }
     $quiId = null; $quiNom = 'le franchisé';
     if ($pour === 'consultant') {
@@ -967,6 +974,11 @@ function wr_helpdesk_tache(): array
             . ($pour === 'consultant' ? 'elle n’a pas de magasin et peut se lire dans les dashboards ; passez-la « Annulée » et recommencez.' : 'sa date limite manque.')];
     }
     $avert = [];
+    $action = null;
+    if ($plan) {
+        try { $action = hdkTacheAuPlan($id, $ref, (string) $shop, $p['suivi']['titre'], $p['suivi']['description'], $ech, $par); }
+        catch (Throwable $e) { error_log('helpdesk : tâche ' . $id . ' pas mise au plan : ' . $e->getMessage()); $avert[] = 'pas mise au plan d’action (' . $e->getMessage() . ')'; }
+    }
     if ($pour === 'consultant') {
         $a = hdkEnvoi('PATCH', '/cases/' . $id . '/consultant', ['consultant_id' => $quiId]);
         if (!$a['ok']) { $avert[] = 'pas attribuée à ' . $quiNom . ' dans TF Buddy (' . ($a['motif'] !== '' ? $a['motif'] : 'refus') . ') : choisissez-le sur sa fiche'; }
@@ -977,8 +989,29 @@ function wr_helpdesk_tache(): array
     try { $sms = hdkSmsTache(['pour' => $pour, 'shop' => (string) $shop, 'magasin' => $magasin, 'qui' => $quiNom, 'par' => $par, 'domaine' => HDK_DOMAINES[$p['suivi']['domaine']] ?? '', 'titre' => $p['suivi']['titre'], 'description' => $p['suivi']['description'], 'echeance' => $ech, 'ref' => $ref]); }
     catch (Throwable $e) { $sms = ['resume' => 'SMS non parti : ' . $e->getMessage()]; }
     hdkJournal('Tâche du bureau ' . ($ref ?: $id) . ' pour ' . $quiNom . ' (' . $magasin . ') : ' . $p['suivi']['titre'] . ', avant le ' . date('d/m/Y', strtotime($ech)) . ' · ' . $sms['resume']);
-    return ['ok' => true, 'id' => $id, 'ref' => $ref, 'echeance' => $ech,
-        'avertissement' => 'Tâche créée pour ' . $quiNom . ', avant le ' . date('d/m', strtotime($ech)) . '. ' . ucfirst($sms['resume']) . '.' . ($avert !== [] ? ' Attention : ' . implode(' ; ', $avert) . '.' : '')];
+    return ['ok' => true, 'id' => $id, 'ref' => $ref, 'echeance' => $ech, 'action' => $action,
+        'avertissement' => 'Tâche créée pour ' . $quiNom . ', avant le ' . date('d/m', strtotime($ech)) . ($action !== null ? ', au plan d’action (PA-' . $action . ')' : '') . '. '
+            . ucfirst($sms['resume']) . '.' . ($avert !== [] ? ' Attention : ' . implode(' ; ', $avert) . '.' : '')];
+}
+
+/**
+ * Une tâche du bureau mise au plan d'action du magasin (18/12/2026) : une action sans visite, pour le franchisé, P1, à
+ * l'échéance de la tâche ; `client_id` hdk-tache-<case> : jamais deux fois. Le fil du Plan d'action la montre une fois
+ * (l'action porte `tache`, l'écran écarte la tâche du bureau du même numéro). Rend le numéro de l'action.
+ */
+function hdkTacheAuPlan(int $caseId, string $ref, string $shop, string $titre, string $description, string $echeance, string $par): int
+{
+    if (function_exists('ensureVisites')) { ensureVisites(); }
+    $client = 'hdk-tache-' . $caseId;
+    $deja = Db::row('SELECT id FROM con_visite_action WHERE client_id = ?', [$client]);
+    if ($deja !== null) { return (int) $deja['id']; }
+    $now = date('Y-m-d H:i:s');
+    $detail = ($ref !== '' ? 'Tâche du bureau ' . $ref . ' : ' : '') . mb_substr(trim($description), 0, 1800);
+    Db::exec('INSERT INTO con_visite_action (client_id, shop_id, visite_id, point_ref, titre, detail, priorite, assigne, echeance, statut, cree_par, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [$client, $shop, null, 'hdk-' . $caseId, mb_substr(trim($titre), 0, 190), $detail, 'P1', 'franchise', $echeance, 'ouvert', mb_substr($par, 0, 120), $now, $now]);
+    $id = (int) Db::pdo()->lastInsertId();
+    Db::exec('INSERT INTO con_visite_action_evt (plan_id, quand, qui, de_statut, vers_statut, commentaire) VALUES (?,?,?,?,?,?)', [$id, $now, $par, null, 'ouvert', 'tâche du bureau']);
+    return $id;
 }
 
 /**

@@ -19,3 +19,13 @@
 - Pour un consultant, la case est grisée : le plan d'action est celui d'un magasin.
 
 Régénérer : `node maquette.cjs && node planche.cjs` (dans ce dossier).
+
+## Après réel (18/12/2026, « Coder les trois »)
+
+Codé comme recommandé : la case « Dans le plan d'action » (`helpdesk-tpl.js`, `helpdesk-vals.js`), `plan: true` à
+`POST /helpdesk/taches`, l'action créée par `hdkTacheAuPlan` (`consultant/src/helpdesk.php`, échéances `HDK_PLAN_DELAIS`
+7, 14, 30, 60, 90, rendues par `GET /helpdesk/consultants` › `delaisPlan`). Le fil du Plan d'action la dit « tâche du
+bureau » et ne montre pas la tâche du bureau une seconde fois (`plan_fil.php` › `tache`, `plan-fil.js` › `taches()`).
+Une action qui ne s'écrit pas n'empêche pas la tâche : la réponse le dit (`avertissement`).
+Gestes et capture : `node ../helpdesk-nouvelle-tache/capturer-code.cjs` (`code-4-plan.png`). Tests :
+`php consultant/bin/tests_helpdesk_taches.php`, `php consultant/bin/tests_plan_fil.php`.
