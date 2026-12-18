@@ -276,18 +276,25 @@ verifie('la visite lue depuis un autre magasin : rien', ep_aq_visite()['controle
 $_GET = ['jours' => '7'];
 verifie('les résultats du réseau disent qui a contrôlé', in_array('manager', array_column(ep_aq_controles()['controles'], 'role'), true));
 $sq = suQualite(['id' => 31]);
-$html = suQualiteHtml($sq, 'nl', fn ($x) => htmlspecialchars((string) $x));
-verifie('le rapport (PDF) : le bloc en néerlandais, le produit, le lot, la photo intégrée', str_contains($html, 'De kwaliteitscontrole van de producten · 1') && str_contains($html, 'Cougnou Nature')
-    && str_contains($html, 'afgeprijsd') && str_contains($html, 'data:image/png;base64,') && str_contains($html, 'Retombé après cuisson'));
+$html = suQualiteHtml($sq, 'nl', fn ($x) => htmlspecialchars((string) $x), [(string) $sq[0]['ligne']['id'] => ['texte' => 'Oven te heet gezet.']]);
+// La revue du contrôle qualité (18/12/2026) : seulement la photo, le score sur 5 et la note validée au bureau.
+$sc = aqScore((array) $sq[0]['ligne']['n']);
+verifie('le rapport (PDF) : la revue en néerlandais, la photo intégrée, le score, la note ; ni produit ni écarts', str_contains($html, 'Overzicht van de kwaliteitscontrole · ' . $sc . ' / 5')
+    && str_contains($html, 'data:image/png;base64,') && str_contains($html, $sc . ' / 5</div>') && str_contains($html, 'Oven te heet gezet.')
+    && !str_contains($html, 'Cougnou Nature') && !str_contains($html, 'Retombé après cuisson'));
+verifie('le score sur 5 : lu du bilan (5, un de moins par critère à surveiller, 2 au plus avec un non conforme, 1 dès deux)',
+    aqScore(['ok' => 8]) === 5 && aqScore(['ok' => 7, 'mineur' => 1]) === 4 && aqScore(['ok' => 6, 'mineur' => 2]) === 3 && aqScore(['ok' => 7, 'majeur' => 1]) === 2
+    && aqScore(['ok' => 6, 'majeur' => 2]) === 1 && aqScore(['ok' => 0, 'mineur' => 9]) === 1 && aqScore([]) === null && aqMoyenne([4, 5, 2]) === 3.7 && aqMoyenne([null]) === null);
 $vu = suQualiteVue(['id' => 31], 'fr');
 verifie('l\'écran du bureau et la page du franchisé : sans photo intégrée', ($vu['controles'][0]['niveauTxt'] ?? '') === 'Non conforme' && count($vu['controles'][0]['ecarts']) === 5
-    && ($vu['controles'][0]['photo'] ?? false) === true && !str_contains((string) json_encode($vu), 'base64'));
+    && ($vu['controles'][0]['photo'] ?? false) === true && !str_contains((string) json_encode($vu), 'base64')
+    && str_starts_with((string) ($vu['controles'][0]['photoUrl'] ?? ''), '/autocontrole/magasin/photos/') && ($vu['controles'][0]['score'] ?? null) === $sc && ($vu['moyenne'] ?? null) === (float) $sc);
 verifie('une visite sans contrôle : pas de bloc', suQualite(['id' => 77]) === null && suQualiteHtml(null, 'fr', 'htmlspecialchars') === '');
 aqDetacherVisites('visite_id = ?', [31]);
 verifie('visite effacée : ses contrôles restent au magasin, détachés', suQualite(['id' => 31]) === null && (int) Db::row('SELECT COUNT(*) n FROM con_aq_controle WHERE produit_id = 6700139 AND client_id = ?', ['aq-visite-0001'])['n'] === 1);
 verifie('route : GET /autocontrole/magasin/visite', aqRoute('GET', '/autocontrole/magasin/visite') !== null);
 $suivi = (string) file_get_contents(__DIR__ . '/../src/suivi.php');
-verifie('le rapport de visite appelle le bloc (gardé si le module manque)', str_contains($suivi, "if (function_exists('suQualiteHtml')) { \$h .= suQualiteHtml(suQualite(\$v), \$l, \$e); }"));
+verifie('le rapport de visite appelle le bloc (gardé si le module manque)', str_contains($suivi, "if (function_exists('suQualiteHtml')) { \$h .= suQualiteHtml(suQualite(\$v), \$l, \$e, function_exists('rrlNotesQualite') ? rrlNotesQualite(\$v) : []); }"));
 
 echo "Accès\n";
 $acces = (string) file_get_contents(__DIR__ . '/../../shared/src/acces.php');
