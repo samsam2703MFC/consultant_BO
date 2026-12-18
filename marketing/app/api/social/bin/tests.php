@@ -6616,6 +6616,47 @@ check('cm refuser (avec motif) → refusée, le post « Refusé », rien dans la
 check('cm : une publication inconnue → 404, une décision inconnue → 404', $code === 404 && $code2 === 404, json_encode([$code, $code2]));
 [$code, $b] = $fr('GET', '/siege/publications/validations', [], ['statut' => 'refusee']);
 check('cm validations ?statut=refusee : un tableau, la story refusée seule', $code === 200 && array_is_list($b) && array_column($b, 'contentId') === [$cmCorr], json_encode($b));
+// Story Facebook en vidéo (tâche 5) : les trois temps de /{page}/video_stories ; la durée d'une story vidéo bornée (Meta).
+$cmVs = 0;
+Meta::$transport = static function (string $m, string $url, array $p) use (&$cmMeta, $cmMetaAvant, &$cmVs): array {
+    $path = preg_replace('#^https://graph\.facebook\.com/v[\d.]+/#', '', $url);
+    $cmMeta[] = [$m, $path, $p];
+    if ($m === 'POST' && preg_match('#^(\d+)/video_stories$#', $path) && ($p['upload_phase'] ?? '') === 'start') {
+        $cmVs++;
+        return [200, ['video_id' => 'v' . $cmVs, 'upload_url' => 'https://rupload.facebook.com/video-upload/v24.0/v' . $cmVs]];
+    }
+    if ($m === 'POST' && str_starts_with($url, 'https://rupload.facebook.com/')) {
+        return ($p['file_url'] ?? '') !== '' && ($p['access_token'] ?? '') !== '' ? [200, ['success' => true]] : [400, ['error' => ['code' => 100, 'message' => 'file_url ?']]];
+    }
+    if ($m === 'POST' && preg_match('#^(\d+)/video_stories$#', $path) && ($p['upload_phase'] ?? '') === 'finish') {
+        return [200, ['success' => true, 'post_id' => 'st-' . ($p['video_id'] ?? '')]];
+    }
+    return $cmMetaAvant($m, $url, $p);
+};
+check('SOC_STORY_DUREE_MAX : 60 secondes (lu dans la documentation Graph, Page Stories API, « A video story can not exceed 60 seconds »)', SOC_STORY_DUREE_MAX === 60);
+[, $c] = $fr('POST', '/siege/publications/conversations', ['origine' => 'regie', 'filmId' => 'f-long', 'nom' => 'Trop long', 'duree' => 75, 'magasin' => '4']);
+$cmRep((string) $c['id'], 'reseaux', 'fb'); $cmRep((string) $c['id'], 'quand', $cmDemain . ' 11:00'); $cmRep((string) $c['id'], 'boost', '0');
+[$code, $b] = $cmSoum((string) $c['id'], ['video' => $cmVideo]);
+[$code2] = $cmSoum((string) $c['id'], ['video' => $cmVideo, 'duree' => 2]);
+[$code3, $b3] = $cmSoum((string) $c['id'], ['video' => $cmVideo, 'duree' => 59.5]);
+check('cm soumettre : une story vidéo de 75 s → 422 (« 60 secondes »), de 2 s → 422 ; la durée du MP4 rendu (59,5 s) prime', $code === 422 && str_contains((string) $b['error'], '60 secondes')
+    && $code2 === 422 && $code3 === 201, json_encode([$code, $b, $code2, $code3, $b3]));
+$cmVid = $cmPrete($cmDemain . ' 12:00', 'les_deux');
+$cmDec($cmVid, 'approuver');
+Db::exec('UPDATE mar_sa_publication SET prevue_le = ? WHERE content_id = ?', [date('Y-m-d H:i:s', time() - 60), $cmVid]);
+$cmMeta = [];
+socRunQueue($cmVid);
+$cmVsAppels = array_values(array_filter($cmMeta, static fn ($a) => str_contains($a[1], 'video_stories') || str_contains($a[1], 'rupload')));
+$cmFbS = array_values(array_filter($cmFile($cmVid), static fn ($r) => $r['canal'] === 'fb_story'))[0] ?? [];
+$cmIgS = array_values(array_filter($cmFile($cmVid), static fn ($r) => $r['canal'] === 'ig_story'))[0] ?? [];
+$cmIgMedia = array_values(array_filter($cmMeta, static fn ($a) => $a[1] === '17841/media'))[0][2] ?? [];
+check('cm story vidéo approuvée et due : video_stories start, envoi par file_url, puis finish avec le même video_id', count($cmVsAppels) === 3
+    && $cmVsAppels[0][1] === '111/video_stories' && $cmVsAppels[0][2]['upload_phase'] === 'start'
+    && str_starts_with($cmVsAppels[1][1], 'https://rupload.facebook.com/') && $cmVsAppels[1][2]['file_url'] === $cmVideo
+    && $cmVsAppels[2][1] === '111/video_stories' && $cmVsAppels[2][2]['upload_phase'] === 'finish' && $cmVsAppels[2][2]['video_id'] === 'v' . $cmVs, json_encode($cmVsAppels));
+check('cm story vidéo : la ligne fb_story publiée avec l’id de la story ; la story Instagram part en vidéo', ($cmFbS['statut'] ?? '') === 'publie' && ($cmFbS['meta_id'] ?? '') === 'st-v' . $cmVs
+    && ($cmIgS['statut'] ?? '') === 'publie' && ($cmIgMedia['media_type'] ?? '') === 'STORIES' && ($cmIgMedia['video_url'] ?? '') === $cmVideo
+    && !isset($cmIgMedia['image_url']), json_encode([$cmFile($cmVid), $cmIgMedia]));
 /*CMPUB-FIN*/
 
 

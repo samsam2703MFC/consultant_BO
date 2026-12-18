@@ -485,6 +485,16 @@ function socCmPubSoumettre(string $id, array $b): array
         $apercu = isset($b['apercu']) && $b['apercu'] !== '' && $b['apercu'] !== null ? socCmPubMediaRegie($b['apercu'], 'image d’aperçu', ['jpg', 'jpeg', 'png']) : null;
         $r = $c['reponses'];
         $film = (array) $r['film'];
+        // La durée du MP4 rendu (la régie la connaît) prime sur celle du film ; inconnue, Meta tranchera.
+        $duree = isset($b['duree']) && $b['duree'] !== '' && $b['duree'] !== null ? $b['duree'] : ($film['duree'] ?? null);
+        if ($duree !== null) {
+            if (!is_numeric($duree)) { throw new HttpError(422, 'Durée de la vidéo illisible.'); }
+            $duree = round((float) $duree, 1);
+            if ($duree < SOC_STORY_DUREE_MIN || $duree > SOC_STORY_DUREE_MAX) {
+                throw new HttpError(422, 'Une story vidéo dure de ' . SOC_STORY_DUREE_MIN . ' à ' . SOC_STORY_DUREE_MAX . ' secondes chez Meta : celle-ci en dure '
+                    . str_replace('.', ',', (string) $duree) . '.');
+            }
+        }
         $le = $r['quand'] === 'maintenant' ? date('Y-m-d H:i', time() + 900) : (string) $r['quand'];
         if (strtotime($le) <= time()) {
             // L'heure choisie est passée pendant la conversation : on la redemande.
@@ -506,7 +516,7 @@ function socCmPubSoumettre(string $id, array $b): array
             'origine' => 'cm', 'story' => 'seule', 'storyVideo' => $video, 'storyImg' => $apercu, 'filmId' => $film['filmId'],
             'source' => $r['source'], 'conversation' => $c['id'], 'boost' => (int) $r['boost'], 'soumisLe' => date('Y-m-d H:i:s'),
             // Ce que le calendrier du siège montre (CalendrierView) : le nom du film, sa durée, la vidéo écran d'origine.
-            'filmNom' => $film['nom'], 'duree' => $film['duree'], 'sourceVideo' => $film['video'] ?? null,
+            'filmNom' => $film['nom'], 'duree' => $duree, 'sourceVideo' => $film['video'] ?? null,
         ]);
         socItemPut('posts', $post);
         socUnqueue($cid);

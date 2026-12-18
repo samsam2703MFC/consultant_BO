@@ -353,9 +353,22 @@ function socIgAttendre(string $cid, ?string $tok): void
     }
 }
 
-/** L'image d'une story : son visuel 9:16 (`storyImg`, post + story), sinon le visuel du post (story seule). */
+/**
+ * La durée d'une story vidéo, en secondes : de 3 à 60. Lu dans la documentation Graph le 18/12/2026
+ * (developers.facebook.com/docs/page-stories-api : « 3 to 90 seconds » dans les exigences, mais « A video story can not
+ * exceed 60 seconds » pour la publication ; la plus stricte est retenue). Instagram (STORIES) accepte la même vidéo.
+ */
+const SOC_STORY_DUREE_MIN = 3;
+const SOC_STORY_DUREE_MAX = 60;
+
+/**
+ * Le média d'une story : [image, null] ou [null, vidéo]. La vidéo de la story (`storyVideo`, MP4 9:16 rendu par la régie
+ * pour le community manager) d'abord ; sinon son visuel 9:16 (`storyImg`, post + story), sinon le visuel du post (story seule).
+ */
 function socStoryMedia(array $post): array
 {
+    $sv = (string) ($post['storyVideo'] ?? '');
+    if ($sv !== '' && !str_starts_with($sv, 'data:')) { return [null, $sv]; }
     [$imgs, $video] = socMedias($post);
     $img = (string) ($post['storyImg'] ?? '');
     if ($img !== '' && !str_starts_with($img, 'data:')) { return [$img, null]; }
@@ -363,19 +376,64 @@ function socStoryMedia(array $post): array
 }
 
 /**
- * Publie une story sur une Page Facebook : la photo d'abord, non publiée, puis la story
- * (`/{page}/photo_stories`). Une story n'a ni texte ni lien : tout est sur le visuel.
+ * Publie une story sur une Page Facebook. Une photo : la photo d'abord, non publiée, puis la story
+ * (`/{page}/photo_stories`). Une vidéo : les trois temps de `/{page}/video_stories` (socPublishFbVideoStory). Une story
+ * n'a ni texte ni lien : tout est sur le visuel.
  */
 function socPublishFbStory(array $post, array $shop): string
 {
     $pid = (string) $shop['ids']['page_id'];
     if ($pid === '') { throw new MetaError('page_id non renseigné pour ' . $shop['name'], 100); }
     $tok = Meta::pageToken($pid);
-    [$img] = socStoryMedia($post);
-    if ($img === null) { throw new MetaError('une story Facebook demande une image', 100); }
+    [$img, $video] = socStoryMedia($post);
+    if ($img === null && $video !== null) { return socPublishFbVideoStory($pid, (string) $tok, socPublicUrl($video)); }
+    if ($img === null) { throw new MetaError('une story Facebook demande une image ou une vidéo', 100); }
     $p = Meta::call('POST', $pid . '/photos', ['url' => socPublicUrl($img), 'published' => false], $tok);
     $r = Meta::call('POST', $pid . '/photo_stories', ['photo_id' => (string) ($p['id'] ?? '')], $tok);
     return (string) ($r['post_id'] ?? $r['id'] ?? '');
+}
+
+/**
+ * Une story vidéo sur une Page (Page Stories API, vérifiée le 18/12/2026) : `upload_phase=start` rend `video_id` et
+ * `upload_url` ; la vidéo part par son adresse (`file_url`) vers `upload_url` (rupload.facebook.com, en-têtes
+ * `Authorization: OAuth` et `file_url`) ; `upload_phase=finish` avec `video_id` publie et rend `post_id`.
+ * MP4, 9:16, 1080 × 1920 conseillé, 24 à 60 images/s, 3 à 60 secondes (SOC_STORY_DUREE_MAX).
+ */
+function socPublishFbVideoStory(string $pid, string $tok, string $fileUrl): string
+{
+    $s = Meta::call('POST', $pid . '/video_stories', ['upload_phase' => 'start'], $tok);
+    $vid = (string) ($s['video_id'] ?? '');
+    $up = (string) ($s['upload_url'] ?? '');
+    if ($vid === '' || !str_starts_with($up, 'https://')) { throw new MetaError('Meta n’a pas ouvert l’envoi de la story vidéo', 100); }
+    socMetaRupload($up, $tok, $fileUrl);
+    $f = Meta::call('POST', $pid . '/video_stories', ['upload_phase' => 'finish', 'video_id' => $vid], $tok);
+    if (empty($f['success']) && empty($f['post_id'])) { throw new MetaError('Meta n’a pas publié la story vidéo', 100); }
+    return (string) ($f['post_id'] ?? $vid);
+}
+
+/**
+ * Envoie une vidéo hébergée à Meta par son adresse (`file_url`) vers l'`upload_url` d'un envoi ouvert (rupload.facebook.com).
+ * Meta::call ne sait pas poser d'en-têtes : appel à part, par le même transport simulé en recette.
+ */
+function socMetaRupload(string $uploadUrl, string $tok, string $fileUrl): void
+{
+    if (Meta::$transport) {
+        [$code, $body] = (Meta::$transport)('POST', $uploadUrl, ['file_url' => $fileUrl, 'access_token' => $tok]);
+    } else {
+        $ch = curl_init($uploadUrl);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 120, CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_HTTPHEADER => ['Authorization: OAuth ' . $tok, 'file_url: ' . $fileUrl]]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($raw === false) { throw new MetaError('Meta injoignable : ' . $err, 2, 0, true); }
+        $body = json_decode((string) $raw, true);
+    }
+    if ($code >= 200 && $code < 300 && is_array($body) && !empty($body['success'])) { return; }
+    $e = is_array($body) ? ($body['error'] ?? $body['debug_info'] ?? null) : null;
+    $msg = is_array($e) ? (string) ($e['message'] ?? '') : '';
+    throw new MetaError('envoi de la vidéo refusé' . ($msg !== '' ? ' : ' . $msg : ' (HTTP ' . $code . ')'), is_array($e) ? (int) ($e['code'] ?? 0) : 0, $code, $code >= 500);
 }
 
 /** Publie une story Instagram (`media_type` STORIES : image, ou vidéo traitée d'abord). */
