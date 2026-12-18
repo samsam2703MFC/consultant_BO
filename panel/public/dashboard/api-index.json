@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-18T16:34:35Z",
+ "genere": "2026-12-18T16:55:53Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1823,7 +1823,7 @@
    "fichiers": [
     "assistance.js:206",
     "plan-fil.js:11",
-    "plan-fil.js:319"
+    "plan-fil.js:322"
    ],
    "magasin": true,
    "routes": [
@@ -4560,7 +4560,7 @@
     "POST"
    ],
    "fichiers": [
-    "plan-fil.js:307"
+    "plan-fil.js:310"
    ],
    "magasin": true,
    "routes": [
@@ -4602,7 +4602,7 @@
     "POST"
    ],
    "fichiers": [
-    "plan-fil.js:300"
+    "plan-fil.js:303"
    ],
    "magasin": true,
    "routes": [
@@ -4623,7 +4623,7 @@
     "POST"
    ],
    "fichiers": [
-    "plan-fil.js:340"
+    "plan-fil.js:343"
    ],
    "magasin": true,
    "routes": [
