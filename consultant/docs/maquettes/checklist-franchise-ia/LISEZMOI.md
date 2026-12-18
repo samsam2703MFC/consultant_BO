@@ -31,13 +31,14 @@ MAQUETTE : rien du code n'est changé. Les vraies pages au banc, l'après posé 
   accepter » est en haut. Rien ne part sans le clic.
 - Claude par la clé `anthropic_api_key` (`erpCle`), siège et consultant seulement. Sans clé, le bouton le dit.
 
-**La revue du contrôle qualité** (« 1 - 2 - 3 / 5 », compris ainsi : les 3 produits contrôlés pendant la visite, chacun
-noté de 1 à 5 ; puis « il faut seulement la photo, le score et la note du contrôleur ») : pour chaque produit, rien d'autre
-que sa photo (celle de la tablette d'autocontrôle), son score sur 5 et la note du contrôleur (« Pas de note du contrôleur. »
-en gris quand il n'y en a pas). Ni nom de produit ni ligne d'explication.
-- Au consultant : le score se choisit de 1 à 5 sous la photo, la note dessous.
-- Au franchisé : la photo, la note, le score à droite (vert à 3 et plus, bordeaux en dessous). La moyenne est dans le
-  titre ; la case « Contrôle qualité » dit « 3,7 / 5 » au lieu de « 2 produits conformes sur 3 ».
+**La revue du contrôle qualité** (« 1 - 2 - 3 / 5 » ; « seulement la photo, le score et la note du contrôleur » ; puis « le
+but n'est pas de changer la note des contrôles qualité, c'est demander au franchisé pourquoi ça a été fait comme ça, rajouter
+une note (bouton corriger l'orthographe et mettre en forme via IA), valider, c'est tout ») : les 3 produits contrôlés.
+- Au consultant : la photo et le score du contrôle (tablette d'autocontrôle) sont **lus, jamais changés**. Dessous, la
+  note : « Pourquoi ? La réponse du franchisé ». « Corriger via IA » corrige l'orthographe et met en forme, dans la case,
+  sans changer le sens ; « Valider » la garde (« · validée »). Rien d'autre.
+- Au franchisé : la photo, la note validée, le score à droite (vert à 3 et plus, bordeaux en dessous). La moyenne est dans
+  le titre ; la case « Contrôle qualité » dit « 3,7 / 5 » au lieu de « 2 produits conformes sur 3 ».
 
 ## À trancher
 

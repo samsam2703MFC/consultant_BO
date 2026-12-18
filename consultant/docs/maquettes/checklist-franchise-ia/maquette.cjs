@@ -7,7 +7,7 @@
  *      la revue du contrôle qualité : la photo, le score sur 5 et la note du contrôleur de chaque produit).
  *   2. Le consultant : la vraie étape 5 « Le rapport » du cockpit (banc de ../types-visite/lot3/reel-rapport.js, le vrai
  *      code sur SQLite). avant-consultant.png (la carte « La checklist » : les écarts), apres-2-consultant.png (tous les
- *      points et leur réponse, « Corriger via IA », la revue du contrôle qualité : photo, score de 1 à 5, note du contrôleur), apres-3-ia.png
+ *      points et leur réponse, « Corriger via IA », la revue du contrôle qualité : photo et score lus, « Pourquoi ? », Corriger via IA, Valider), apres-3-ia.png
  *      (les propositions de l'IA, à accepter une par une).
  * Sont des EXEMPLES : Magasin A, Consultant A, les points, les réponses et les commentaires.
  *   node consultant/docs/maquettes/checklist-franchise-ia/maquette.cjs */
@@ -165,21 +165,49 @@ const verifier = (nom, ok, detail) => { resultats.push([nom, !!ok]); console.log
     c.querySelector('.mko-ct').style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap';
     c.querySelector('.mko-corps').innerHTML = css + h + (ia ? '<div class="ck-note">L’IA corrige l’orthographe et la tournure, et signale une réponse qui contredit son commentaire. Elle ne change ni une réponse ni une note : rien ne change sans votre clic.</div>' : '');
   }, [css, liste(ia), ia]);
-  // La revue du contrôle qualité (18/12/2026, Sam : « rajouter une revue des contrôles qualité 1 - 2 - 3 / 5 », puis « il faut
-  // seulement la photo, le score et la note du contrôleur ») : les trois produits contrôlés pendant la visite, chacun sa photo
-  // (celle de la tablette d'autocontrôle), son score sur 5 et la note du contrôleur ; rien d'autre.
+  // La revue du contrôle qualité (18/12/2026, Sam : « rajouter une revue des contrôles qualité 1 - 2 - 3 / 5 », « il faut
+  // seulement la photo, le score et la note du contrôleur », puis « le but n'est pas de changer la note des contrôles qualité,
+  // c'est demander au franchisé pourquoi ça a été fait comme ça, rajouter une note (bouton corriger l'orthographe et mettre en
+  // forme via IA), valider, c'est tout ») : pour chaque produit, la photo et le score de la tablette d'autocontrôle, LUS (le
+  // consultant ne les change pas) ; dessous, la note : la réponse du franchisé à « pourquoi ? », « Corriger via IA » (orthographe
+  // et mise en forme, dans la case) et « Valider ».
   const IMG = path.join(R, 'panel/docs/maquettes/posts-autres-produits/img/');
   const photo = f => 'data:image/webp;base64,' + fs.readFileSync(IMG + f).toString('base64');
-  const QC = [[photo('buche-praline.webp'), 4, 'Pâte bien cuite, garniture régulière.'], [photo('eclair-chocolat.webp'), 2, 'Glaçage terne, pâte molle.'], [photo('buche-chocolat.webp'), 5, '']];
-  const notes = n => [1, 2, 3, 4, 5].map(i => `<span style="display:inline-grid;place-items:center;width:24px;height:24px;margin-right:3px;border:1px solid ${i === n ? 'var(--accent)' : 'var(--line)'};border-radius:6px;font-size:12px;${i === n ? 'background:var(--accent);color:#fff' : 'background:#fff;color:var(--ink)'}">${i}</span>`).join('');
-  await p.evaluate(([QC, nh]) => {
-    const c = document.getElementById('ck-carte');
-    c.insertAdjacentHTML('afterend', `<div class="mko-carte" id="qc-carte"><div class="mko-ct"><span class="mko-lab">Revue du contrôle qualité</span><span class="mko-mini">3,7 / 5</span></div><div class="mko-corps">`
-      + QC.map((q, i) => `<div style="display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--row-line,#eee);font-size:12.5px"><img src="${q[0]}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:6px;background:#f2f0ec"><div><div>${nh[i]}</div><div style="margin-top:6px;color:${q[2] ? 'var(--ink)' : 'var(--muted)'}">${q[2] || 'Pas de note du contrôleur.'}</div></div></div>`).join('')
-      + `</div></div>`);
-  }, [QC, QC.map(q => notes(q[1]))]);
-  await poser(false); await coupe('#ck-col', 'apres-2-consultant.png');
-  await poser(true); await coupe('#ck-col', 'apres-3-ia.png');
+  const QC = [[photo('buche-praline.webp'), 4, 'Pâte bien cuite, garniture régulière.'], [photo('eclair-chocolat.webp'), 2, 'Éclairs faits la veille au soir par l’apprenti, le pâtissier était absent. Glaçage refait ce matin.'], [photo('buche-chocolat.webp'), 5, '']];
+  // La note telle que le consultant l'a tapée, puis telle que l'IA la rend (orthographe et mise en forme ; le sens ne change pas).
+  const BRUT = ['', 'eclair fait hier soir par l aprenti , patissier absent. glacage refait ce matin', ''];
+  const cssQc = `<style>
+    #qc-carte .qc-l{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--row-line,#eee);font-size:12.5px}
+    #qc-carte .qc-l:last-child{border-bottom:0}
+    #qc-carte img{width:72px;height:72px;object-fit:cover;border-radius:6px;background:#f2f0ec}
+    #qc-carte .qc-s{display:flex;align-items:baseline;gap:8px}#qc-carte .qc-s b{font-weight:400;font-size:14px}
+    #qc-carte .qc-s small{color:var(--muted);font-size:11.5px}
+    #qc-carte .qc-ok{color:#2e7d4f}#qc-carte .qc-ko{color:var(--accent)}
+    #qc-carte .qc-q{margin-top:6px;color:var(--muted);font-size:11.5px}
+    #qc-carte .qc-t{margin-top:4px;min-height:40px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;line-height:1.4}
+    #qc-carte .qc-t.vide{color:var(--muted)}
+    #qc-carte .qc-b{display:flex;gap:8px;align-items:center;margin-top:6px}
+    #qc-carte .qc-b button{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-size:12.5px;color:var(--ink)}
+    #qc-carte .qc-b button.prim{background:var(--accent);border-color:var(--accent);color:#fff}
+    #qc-carte .qc-b small{color:var(--muted);font-size:11.5px}
+    #qc-carte .qc-v{margin-top:4px;line-height:1.4}#qc-carte .qc-v small{color:#2e7d4f;font-size:11.5px}
+  </style>`;
+  const ligneQc = (q, i, etat) => {
+    const sc = `<div class="qc-s"><b class="${q[1] >= 3 ? 'qc-ok' : 'qc-ko'}">${q[1]} / 5</b><small>score du contrôle</small></div>`;
+    if (i === 0) { return `<div class="qc-l"><img src="${q[0]}" alt="">${'<div>' + sc}<div class="qc-q">Pourquoi ? La réponse du franchisé</div><div class="qc-v">${q[2]} <small>· validée</small></div></div></div>`; }
+    const ia = etat === 'ia' && BRUT[i];
+    const txt = ia ? q[2] : BRUT[i];
+    return `<div class="qc-l"><img src="${q[0]}" alt=""><div>${sc}<div class="qc-q">Pourquoi ? La réponse du franchisé${ia ? ' · corrigée par l’IA' : ''}</div>`
+      + `<div class="qc-t${txt ? '' : ' vide'}">${txt || 'Demandez au franchisé pourquoi c’est fait comme ça…'}</div>`
+      + `<div class="qc-b"><button type="button">Corriger via IA</button><button type="button" class="prim">Valider</button></div></div></div>`;
+  };
+  const poserQc = etat => p.evaluate(h => {
+    const v = document.getElementById('qc-carte'); if (v) { v.remove(); }
+    document.getElementById('ck-carte').insertAdjacentHTML('afterend', h);
+  }, cssQc + `<div class="mko-carte" id="qc-carte"><div class="mko-ct"><span class="mko-lab">Revue du contrôle qualité</span><span class="mko-mini">3,7 / 5</span></div><div class="mko-corps">`
+    + QC.map((q, i) => ligneQc(q, i, etat)).join('') + `</div></div>`);
+  await poser(false); await poserQc('brut'); await coupe('#ck-col', 'apres-2-consultant.png');
+  await poser(true); await poserQc('ia'); await coupe('#ck-col', 'apres-3-ia.png');
   await b.close();
 
   /* ——— 1. Le franchisé : le rapport dans le fil du Plan d'action. ——— */
