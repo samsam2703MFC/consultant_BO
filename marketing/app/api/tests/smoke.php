@@ -5132,6 +5132,22 @@ check('passage : le ticket part au Cockpit, en POST, au jeton de service, pour l
 check('passage : la session du module ne dure pas plus que celle d\'origine',
     ($ouvertPassage['expires'] ?? PHP_INT_MAX) <= $finOrigine, (string) ($ouvertPassage['expires'] ?? 'aucune'));
 
+// La connexion commune (18/12/2026, Sam : « sauter d'un portail à l'autre sans jamais me reloguer ») : sans session, la
+// réponse donne l'« aller » du cockpit vers le Marketing ; le bouton « Se connecter avec mon téléphone » y mène.
+AuthContext::clear();
+$sansSession = call($router, 'GET', '/api/v1/marketing/session');
+check('connexion commune : sans session, l\'adresse de l\'« aller » du cockpit vers le Marketing',
+    ($sansSession['body']['authenticated'] ?? true) === false
+        && ($sansSession['body']['connexion_commune'] ?? null) === 'https://cockpit.recette.invalid/consulant_bo/api/cockpit/acces/aller?vers=marketing',
+    json_encode($sansSession['body'] ?? null));
+$pdo->exec("UPDATE erp_cles SET valeur = '' WHERE cle = 'pil_api_url'");
+$sansAdresse = call($router, 'GET', '/api/v1/marketing/session');
+check('connexion commune : sans adresse publiée par le cockpit, rien (pas de bouton)',
+    array_key_exists('connexion_commune', $sansAdresse['body'] ?? []) && $sansAdresse['body']['connexion_commune'] === null,
+    json_encode($sansAdresse['body'] ?? null));
+$pdo->exec("UPDATE erp_cles SET valeur = 'https://cockpit.recette.invalid/consulant_bo/api/cockpit' WHERE cle = 'pil_api_url'");
+AuthContext::set(1, 'BRAND_ADMIN', 1);
+
 // Le sélecteur des portails (12/12/2026, Sam : « manque drop list ») : le Cockpit rend les portails permis au compte et
 // l'adresse de son « aller » ; la session les garde, GET /session les rend avec leur adresse.
 $cockpitPassage = static fn (): array => [200, (string) json_encode(['ok' => true, 'compteId' => 2, 'nom' => 'Sam Admin', 'sessionExpire' => $finOrigine,
