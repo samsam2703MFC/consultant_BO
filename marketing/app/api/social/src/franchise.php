@@ -1290,6 +1290,9 @@ function sfPostCreer(string $shop, array $b, array $session = []): array
             ? array_map(static fn ($v, $i) => ['src' => $v, 'kind' => 'img', 'name' => 'Carrousel de Trooper ' . ($i + 1) . '/' . count($trCarrousel)], $trCarrousel, array_keys($trCarrousel))
             : [['src' => $visuel, 'kind' => 'img', 'name' => $troop ? 'Visuel de Trooper' : 'Visuel du modèle « ' . $tpl['name'] . ' »']]),
         'trooper' => $infoTr, 'igPost' => $igPost,
+        // Le post animé (18/12/2026, src/anime.php) : rangé par le Social lui-même (la carte de Trooper), jamais pris de l'écran ;
+        // la vidéo part sur la Page, Instagram garde la photo. Pas pour une story, un carrousel ou un dark post.
+        'anime' => $parCm && $format === 'post' && !$dark && !$trCarrousel ? socAnimeDuPost($b['anime'] ?? null) : null,
         // Story : seule (le visuel 9:16 remplace le post dans le fil), ou aussi (le post, puis sa story : `storyImg`).
         'story' => ['post' => null, 'story' => 'seule', 'post_story' => 'aussi'][$format], 'storyImg' => $visuelStory,
         'promo' => $promo, 'product' => $prod['id'] ?? null, 'darkBoutique' => $dark ?: null,

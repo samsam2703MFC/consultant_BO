@@ -28,5 +28,9 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
   verse dans la médiathèque de TF Buddy (pas d'OVH, 18/12/2026). Routes `/api/v1/story-*`, ouvertes aussi à la session du Marketing. Format Story de l'éditeur et
   « Publier en story » : messages `regie:publier-story` / `regie:animation-prete` au Marketing
   (`public/js/story-link.js`). Détail : `README.md`.
-- **Tests** : `npm ci && npm test` (108 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+- **Posts animés du Social** (18/12/2026) : `POST /api/v1/rendus-svg {svg, duree, largeur, hauteur}` → 202,
+  `GET /api/v1/rendus-svg/<id>` : un SVG animé par CSS rejoué image par image (`currentTime`) et rendu en MP4 par la même
+  file et les mêmes fichiers que les stories (`film_id` « svg »). Route **interne** : seulement depuis ce serveur, sans
+  Apache (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded` : 403). Détail : `README.md`.
+- **Tests** : `npm ci && npm test` (109 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
   serveur après livraison.

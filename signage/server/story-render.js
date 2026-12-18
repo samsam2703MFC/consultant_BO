@@ -155,6 +155,28 @@ export function startStoryRender({ filmId, store }) {
   return { id };
 }
 
+// Posts animés du Social (18/12/2026, src/anime.php du Marketing) : un SVG animé
+// par CSS (polices et images incluses), rejoué image par image et rendu en MP4
+// comme une story. Même file, même table (film_id « svg »), mêmes fichiers.
+export const SVG_MAX = 20 * 1024 * 1024;
+export function startSvgRender({ svg, duree, largeur, hauteur }) {
+  const src = String(svg || '').replace(/^\uFEFF/, '').replace(/^\s*<\?xml[^>]*\?>\s*/, '');
+  if (!/^<svg[\s>]/.test(src)) throw new StoryError(422, 'svg attendu : un dessin qui commence par <svg');
+  if (Buffer.byteLength(src) > SVG_MAX) throw new StoryError(413, 'dessin trop lourd (20 Mo au plus)');
+  const d = Number(duree);
+  if (!(d >= 1 && d <= 40)) throw new StoryError(422, 'duree attendue : de 1 à 40 secondes');
+  const w = Math.round(Number(largeur) || 1080);
+  const h = Math.round(Number(hauteur) || 1350);
+  if (w < 200 || w > 1920 || h < 200 || h > 1920 || w % 2 || h % 2) throw new StoryError(422, 'largeur et hauteur attendues : paires, de 200 à 1920');
+  const id = randomBytes(12).toString('hex');
+  const at = nowIso();
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 'svg', '', 'attente', at, at);
+  queue.push({ id, job: { kind: 'svg', svg: src, duration: d, w, h, posterAt: d * 0.6 } });
+  pump();
+  return { id };
+}
+
 export function storyRender(id) {
   const r = getDb().prepare('SELECT * FROM mar_sig_story_render WHERE id = ?').get(String(id));
   if (!r) return null;
@@ -181,7 +203,7 @@ async function renderOne({ id, job }) {
   try {
     const limit = timeoutS();
     const out = await Promise.race([
-      renderFilm(id, job, state),
+      job.kind === 'svg' ? renderSvg(id, job, state) : renderFilm(id, job, state),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new StoryError(500, `le rendu a dépassé ${limit} s : rien n’est rangé`)), limit * 1000); }),
     ]);
     setRow(id, { status: 'pret', url: out.url, apercu: out.apercu, error: '' });
@@ -250,6 +272,12 @@ async function renderFilm(id, job, state) {
   const setup = await page.evaluate((j) => window.__setup(j), { scenes: job.scenes, items: job.items, w: STORY_W, h: STORY_H });
   if (setup.missing && setup.missing.length) throw new StoryError(422, `média absent : ${setup.missing.join(', ')}`);
 
+  return encodeFrames(id, job, state, async (t) => Buffer.from(await page.evaluate((x) => window.__draw(x), t), 'base64'),
+    () => page.close().catch(() => {}));
+}
+
+// Les images 0 … durée × 30 (frame(t) rend un PNG) → MP4 H.264, puis l'image d'aperçu ; rangés dans STORIES_DIR (ou S3).
+async function encodeFrames(id, job, state, frame, closePage) {
   mkdirSync(STORIES_DIR, { recursive: true });
   const mp4 = join(STORIES_DIR, `${id}.mp4`);
   const jpg = join(STORIES_DIR, `${id}.jpg`);
@@ -262,16 +290,15 @@ async function renderFilm(id, job, state) {
     '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp], state, true);
   for (let i = 0; i < frames; i++) {
     if (state.aborted) throw new StoryError(500, 'rendu interrompu');
-    const b64 = await page.evaluate((t) => window.__draw(t), i / STORY_FPS);
-    await writeFrame(enc.p, Buffer.from(b64, 'base64'));
+    await writeFrame(enc.p, await frame(i / STORY_FPS));
   }
   enc.p.stdin.end();
   await enc.done;
-  await page.close().catch(() => {});
+  await closePage();
   if (!existsSync(tmp) || statSync(tmp).size === 0) throw new StoryError(500, 'ffmpeg n’a rien écrit');
   renameSync(tmp, mp4);
   // L'image de la story : celle de la 2e seconde (le milieu pour un film plus court).
-  const at = Math.min(2, job.duration / 2);
+  const at = job.posterAt ?? Math.min(2, job.duration / 2);
   await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-ss', at.toFixed(3), '-i', mp4, '-frames:v', '1', '-q:v', '3', jpg], state).done;
 
   if (s3Configured()) {
@@ -288,6 +315,30 @@ async function renderFilm(id, job, state) {
   }
   const bp = hooks.basePath ? hooks.basePath() : '';
   return { url: `${bp}/stories/${id}.mp4`, apercu: `${bp}/stories/${id}.jpg` };
+}
+
+// Le SVG animé : posé tel quel dans une page vierge, ses animations arrêtées puis
+// calées sur l'instant de chaque image (currentTime) ; capture PNG → ffmpeg.
+async function renderSvg(id, job, state) {
+  await checkFfmpeg();
+  state.browser = await launchChromium();
+  const page = await state.browser.newPage({ viewport: { width: job.w, height: job.h }, deviceScaleFactor: 1 });
+  const css = `html,body{margin:0;padding:0;background:#fff;overflow:hidden}body>svg{display:block;width:${job.w}px;height:${job.h}px}`;
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${job.svg}</body></html>`, { waitUntil: 'load', timeout: 30000 })
+    .catch((e) => { throw new StoryError(422, `dessin illisible : ${String(e.message || e).split('\n')[0].slice(0, 200)}`); });
+  const ok = await page.evaluate(async () => {
+    await document.fonts.ready;
+    for (const a of document.getAnimations()) a.pause();
+    return !!document.querySelector('body > svg');
+  });
+  if (!ok) throw new StoryError(422, 'dessin illisible : aucun <svg> dans la page');
+  return encodeFrames(id, job, state, async (t) => {
+    await page.evaluate((ms) => new Promise((resolve) => {
+      for (const a of document.getAnimations()) a.currentTime = ms;
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    }), t * 1000);
+    return page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: job.w, height: job.h } });
+  }, () => page.close().catch(() => {}));
 }
 
 // /stories/<id>.mp4 ou .jpg servis par la régie (sans stockage S3) : chemin du

@@ -43,3 +43,24 @@ accroche — choisir où va le texte et faire d'un post une courte vidéo, sans 
 Le stockage des textes dans la proposition (`prop.textes[langue]`), la route d'aperçu animé (une image fixe tant que la
 vidéo n'est pas rendue), les limites de longueur de chaque champ, la copie du dashboard du magasin
 (`panel/public/dashboard/dashboard.js`) qui doit suivre.
+
+## Ce qui a été construit (18/12/2026, après « Maquette validée » puis « Coder la maquette »)
+
+Écarts et choix du constructeur, par rapport à ce qui précède :
+
+- **Les textes sont gardés par magasin** (`proposition.textes = {magasin: {accroche?, titre?, bandeau?, pied?}}`), pas
+  par langue : le bandeau (les heures) et le pied (l'adresse) sont ceux de chaque magasin. Le sélecteur FR | NL de la
+  maquette disparaît : la ligne des magasins (Halle · NL, Wavre · FR…) change déjà la langue et le magasin regardé.
+  Un texte vidé, ou remis comme celui de Trooper, n'est plus « changé ». Nettoyés comme la phrase (ni lien, ni @, ni #),
+  bornés à 40 / 45 / 48 / 70 signes.
+- **La place du texte vaut pour La vitrine** (le dessin des autres mises en page a déjà la sienne) : la ligne
+  « Le texte » est grisée ailleurs. À gauche, le titre garde ses deux lignes réservées et la photo toute sa largeur.
+- **Une animation impose La vitrine** ; « Les produits défilent » impose la sélection, dessinée en vitrine où les
+  produits passent l'un après l'autre (2,7 s chacun). Pas d'animation pour « La gamme », un événement, un dark post,
+  une story ou un carrousel de Trooper.
+- **La vidéo** : le moteur rend le SVG animé par CSS (polices et photos incluses, `api/social/src/anime.php`) ; la carte
+  le montre tel quel. À la programmation, il est rangé (`uploads/anime/<sha>.svg`, `post.anime`). La tâche `cm` du cron
+  le fait rendre par la régie (`POST /signage/api/v1/rendus-svg`, interne) dès 36 h avant l'heure, puis verse le MP4
+  dans la médiathèque de TF Buddy (catégorie « Posts animés »). À la publication : `/{page}/videos` avec le lien signé.
+  **Instagram garde la photo** (lot 1). Sans vidéo à l'heure (150 s d'attente, ou trois rendus manqués), le post part en
+  photo : jamais de post perdu, la raison reste dans `anime.erreur`.

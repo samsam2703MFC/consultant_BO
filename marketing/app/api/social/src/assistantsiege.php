@@ -360,6 +360,7 @@ function socCmSiegeApercu(array $b): array
     // Le magasin regardé d'abord : il est dessiné, et la sélection qu'il prend est celle de tous.
     usort($mags, static fn ($a, $c) => ($c['id'] === $voir) <=> ($a['id'] === $voir));
     $pages = []; $vue = null; $autres = null;
+    SocVaTrace::$svg = null; SocVaTrace::$textes = null;
     foreach ($mags as $m) {
         if (!$m['ok']) { $pages[$m['id']] = $m + ['texte' => '', 'titre' => '']; continue; }
         $r = socCmSiegePrete($p, $m, $jour, $phrase, $autres, $vue === null);
@@ -387,9 +388,33 @@ function socCmSiegeApercu(array $b): array
     if (isset($p['modeleAvant'])) { $prop['modeleAvant'] = $p['modeleAvant']; }
     $ig = socIgChoix($p['ig'] ?? null);
     $prop['ig'] = $ig;
-    return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages,
+    // La carte du post (18/12/2026) : les textes changés de chaque magasin (la proposition les garde tous), ceux de Trooper
+    // pour le magasin regardé, et son animation (le SVG animé, que la carte montre tel quel).
+    $prop['textes'] = socVaTextesCarte($p['textes'] ?? null);
+    $carte = socCmCarteDuDessin($n);
+    return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages] + $carte + [
         'options' => socCmSiegeOptions((string) $n['magasin'], ($n['produit'] ?? null) !== null ? (string) $n['produit'] : null, $jour),
         'instagram' => !empty($b['instagram']) ? socCmSiegeInstagram((string) $n['magasin'], $n, $ig) : null];
+}
+
+/**
+ * Ce que la carte reçoit du dessin du magasin regardé (18/12/2026, maquette docs/maquettes/carte-post-textes-animation) :
+ * `textes`, ceux de Trooper (avant ceux de la carte) ; `anime`, le SVG animé et sa durée quand le post est une animation.
+ */
+function socCmCarteDuDessin(array $n): array
+{
+    $x = socAnimeDuDessin(is_string($n['anime'] ?? null) ? (string) $n['anime'] : null);
+    return ['textes' => SocVaTrace::$textes, 'anime' => $x !== null ? ['modele' => (string) $n['anime'], 'svg' => $x[0], 'duree' => $x[1]] : null];
+}
+
+/** Le visuel d'un post à programmer et, s'il est animé, son animation rangée (src/anime.php). */
+function socCmCorpsVisuel(array $corps, string $shop, array $tpl, array $n, ?string $titreGamme = null): array
+{
+    SocVaTrace::$svg = null;
+    $corps['visual'] = sfAbVisuel($shop, $tpl, $n, $titreGamme);
+    $x = socAnimeDuDessin(is_string($n['anime'] ?? null) ? (string) $n['anime'] : null);
+    if ($x !== null) { $corps['anime'] = socAnimeRanger($x[0], (string) $n['anime'], $x[1]); }
+    return $corps;
 }
 
 /**
@@ -425,6 +450,8 @@ function socCmSiegeOptions(?string $shop, ?string $produit, string $jour): array
         'mises' => array_values(array_filter(array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom'], 'detail' => $m['detail']], array_keys(SOC_VA_MISES), SOC_VA_MISES),
             static fn ($m) => $m['id'] !== 'gamme')),
         'phrases' => sfCmPhrases('fr', $jour), 'phraseMax' => SF_CM_PHRASE_MAX, 'autresMax' => SF_CM_AUTRES_MAX,
+        // La carte du post (18/12/2026) : les modèles d'animation, les places du texte, la longueur de chaque texte.
+        'animations' => socAnimeOptions(), 'positions' => SOC_VA_POSITIONS, 'textesMax' => SOC_VA_TEXTES_MAX,
         'promotions' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) ($x['court'] ?: $x['nom']),
             'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'quand' => socPromoCreneauTexte($x, 'fr'), 'vaut' => socPromoVautLe($x, $jour)], $promos ?? []),
         'menus' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) $x['court'], 'detail' => (string) $x['detail']], $menus ?? []),
@@ -503,7 +530,7 @@ function socCmSiegeProgrammer(array $b): array
                     $ig = !empty($tpl['ig']) && $ch[$m['id']]['ig'] && !socIgUnique();
                     if (!$fb && !$ig) { throw new HttpError(422, 'Son modèle n’ouvre pas ces réseaux.'); }
                     $corps = sfAbCorps($n, $fb, $ig);
-                    if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps['visual'] = sfAbVisuel($m['id'], $tpl, $n); }
+                    if ((($tpl['visual']['style'] ?? '') !== 'fixe')) { $corps = socCmCorpsVisuel($corps, $m['id'], $tpl, $n); }
                     // Instagram : son propre post (modèle, images, texte), jamais le visuel ni le texte de Facebook.
                     if ($ig) {
                         $choix = socIgChoix($p['ig'] ?? null);

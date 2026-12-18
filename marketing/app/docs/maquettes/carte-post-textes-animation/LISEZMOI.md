@@ -2,7 +2,8 @@
 
 18/12/2026. Sam, devant Marketing › Créer un post › Trooper (« Ses propositions », l'accroche « Vandaag in de etalage »
 surlignée) : « je dois pouvoir 1. changer les textes 2. avoir des templates de positionnement de texte 3. à ce niveau
-décider si le post est une photo ou une animation (templates d'animation) ». Rien n'est codé.
+décider si le post est une photo ou une animation (templates d'animation) ». Maquette validée, puis codée le même jour
+(voir « Le code » en fin de fichier).
 
 ## Avant (`avant-1-cartes.png`, `avant-2-carte.png`)
 
@@ -44,3 +45,14 @@ remplacé par « À gauche ».
 - `rendre-animations.cjs` : ces SVG animés par CSS dans Chromium, image par image (30 i/s), puis ffmpeg ; les polices de
   la marque sont celles de `api/social/public/fonts`.
 - `banc/planche.py` : la planche.
+
+## Le code (18/12/2026, « Coder la maquette »)
+
+- Carte : `src/views/social/CarteSiege.tsx` (siège et magasin), `trooper-siege.css` ; types `src/lib/social/api-trooper-siege.ts`.
+- Moteur : `api/social/src/visuel_affiche.php` (places du texte, groupes `va-*`, textes changés), `anime.php` (CSS des
+  quatre modèles, vidéo, cron), `assistant.php` (`sfCmNormaliser`), `assistantsiege.php`, `assistantmagasin.php`,
+  `agentboutique.php`, `franchise.php` (`post.anime`), `publish.php` (`/videos`).
+- Régie : `signage/server/story-render.js` (`startSvgRender`), `server/api.js` (`/rendus-svg`, interne).
+
+Écarts avec la maquette : les textes se changent **par magasin** (le FR | NL disparaît : la ligne des magasins change
+la langue) ; la place du texte vaut pour La vitrine ; Instagram garde la photo.

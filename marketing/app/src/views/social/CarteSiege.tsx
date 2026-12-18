@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { dLabel } from '../../lib/social/format'
-import type { Illustrations, InstagramSiege, OptionsSiege, PageSiege, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur } from '../../lib/social/api-trooper-siege'
+import type { AnimationSiege, Illustrations, InstagramSiege, OptionsSiege, PageSiege, PositionTexte, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur, TextesVisuel } from '../../lib/social/api-trooper-siege'
 
 /**
  * La carte d'un post du siège (17/12/2026, maquette docs/maquettes/editeur-unique ; Sam : « les deux éditeurs doivent
@@ -11,6 +11,10 @@ import type { Illustrations, InstagramSiege, OptionsSiege, PageSiege, PostProgra
  * L'éditeur unique (17/12/2026, maquette docs/maquettes/editeur-unique-magasin) : au magasin, pas de ligne des magasins ;
  * pour les deux, le cadeau d'une promotion (en photo, pastille) et l'illustration du produit ; au magasin, le post ou
  * le dark post (son budget pub).
+ * La carte du post (18/12/2026, maquette docs/maquettes/carte-post-textes-animation ; Sam : « changer les textes, des
+ * templates de positionnement du texte, décider si le post est une photo ou une animation ») : Photo | Animation et ses
+ * quatre modèles, la place du texte sur La vitrine, les quatre textes du visuel du magasin regardé (au magasin, un texte
+ * changé fait passer le post « À valider »).
  */
 
 export interface VueCarte {
@@ -19,6 +23,10 @@ export interface VueCarte {
   options: OptionsSiege
   /** Le post Instagram du magasin regardé (le siège, Instagram allumé) ; null : pas demandé. */
   instagram?: InstagramSiege | null
+  /** Les textes de Trooper sur le visuel du magasin regardé. */
+  textes?: TextesVisuel | null
+  /** Le post animé (le SVG animé, montré tel quel) ; null : une photo. */
+  anime?: AnimationSiege | null
 }
 export interface Carte {
   prop: PropositionSiege
@@ -51,6 +59,18 @@ const Schema = ({ id }: { id: string }) => (
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 const listeNoms = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : (l[0] ?? ''))
 const idDe = (x: PropositionSiege['promotion']) => (x == null ? 0 : typeof x === 'number' ? x : x.id)
+const TEXTES: { id: keyof TextesVisuel; nom: string }[] = [
+  { id: 'accroche', nom: 'Accroche' },
+  { id: 'titre', nom: 'Titre' },
+  { id: 'bandeau', nom: 'Bandeau' },
+  { id: 'pied', nom: 'Pied' },
+]
+const POSITIONS: { id: PositionTexte; nom: string }[] = [
+  { id: 'haut', nom: 'En haut' },
+  { id: 'gauche', nom: 'À gauche' },
+  { id: 'bas', nom: 'En bas' },
+]
+const secondes = (n: number) => `${String(Math.round(n * 10) / 10).replace('.', ',')} s`
 const cle = (t: string) => t.replace(/'/g, '’').replace(/\s+/g, ' ').trim().toLowerCase()
 
 export interface CarteSiegeProps {
@@ -92,8 +112,16 @@ export default function CarteSiege(p: CarteSiegeProps) {
   const [pris, setPris] = useState<string[]>([])
   const [illus, setIllus] = useState<{ produit: string; l: Illustrations | null; erreur: string } | null>(null)
   const [texteIg, setTexteIg] = useState<string | null>(null)
-  // Un autre magasin regardé : son texte Instagram à lui.
-  useEffect(() => setTexteIg(null), [c.vu])
+  const [brouillonT, setBrouillonT] = useState<TextesVisuel>({})
+  // Un autre magasin regardé : son texte Instagram et ses textes du visuel à lui.
+  useEffect(() => {
+    setTexteIg(null)
+    setBrouillonT({})
+  }, [c.vu])
+  // Le post animé, montré tel quel : le SVG (ses animations CSS tournent dans une image).
+  const svgAnime = vue?.anime?.svg ?? null
+  const urlAnime = useMemo(() => (svgAnime ? URL.createObjectURL(new Blob([svgAnime], { type: 'image/svg+xml' })) : null), [svgAnime])
+  useEffect(() => () => { if (urlAnime) URL.revokeObjectURL(urlAnime) }, [urlAnime])
 
   const page = vue?.pages.find((x) => x.id === c.vu)
   const selection = prop.mise === 'selection'
@@ -154,6 +182,34 @@ export default function CarteSiege(p: CarteSiegeProps) {
   }
 
   const voirNom = prop.magasins.find((x) => x.id === c.vu)
+
+  // ----- Photo ou animation, la place du texte, les textes du visuel -----
+  const anime = prop.anime ?? null
+  const animations = o?.animations ?? []
+  const vitrine = (prop.mise || 'vitrine') === 'vitrine'
+  const position: PositionTexte = prop.position ?? 'haut'
+  const siens = prop.textes?.[c.vu] ?? {}
+  const trooper = vue?.textes ?? {}
+  const champs = selection && anime !== 'defile' ? TEXTES.filter((t) => t.id === 'bandeau' || t.id === 'pied') : TEXTES
+  const valeurT = (k: keyof TextesVisuel) => brouillonT[k] ?? siens[k] ?? trooper[k] ?? ''
+  const changes = TEXTES.filter((t) => siens[t.id] != null).map((t) => t.nom.toLowerCase())
+  const poserTextes = (nouveaux: TextesVisuel) => {
+    const tous = { ...(prop.textes ?? {}) }
+    if (Object.keys(nouveaux).length) tous[c.vu] = nouveaux
+    else delete tous[c.vu]
+    p.onChanger({ textes: tous })
+  }
+  const envoyerTexte = (k: keyof TextesVisuel) => {
+    const b = brouillonT[k]
+    if (b === undefined) return
+    setBrouillonT(({ [k]: _, ...r }) => r)
+    const v = b.replace(/\s+/g, ' ').trim()
+    const avant = siens[k] ?? null
+    const nouveau = v === '' || v === (trooper[k] ?? '') ? null : v
+    if (nouveau === avant) return
+    const { [k]: _old, ...reste } = siens
+    poserTextes(nouveau === null ? reste : { ...reste, [k]: nouveau })
+  }
 
   // ----- L'illustration du produit (le dashboard : ipvIllus) -----
   const ouvrirIllus = () => {
@@ -222,12 +278,64 @@ export default function CarteSiege(p: CarteSiegeProps) {
       )}
 
       <div className={`tsg__visuel${vue?.image ? '' : ' is-attente'}${c.charge ? ' is-calcul' : ''}`}>
-        {vue?.image ? <img src={vue.image} alt={`Le visuel de ${voirNom?.nom ?? ''}`} /> : <span>{c.charge || !vue ? 'Le visuel se dessine…' : 'Aucun des magasins choisis ne peut publier ce post.'}</span>}
+        {urlAnime ? (
+          <img src={urlAnime} alt={`Le post animé de ${voirNom?.nom ?? ''}`} />
+        ) : vue?.image ? (
+          <img src={vue.image} alt={`Le visuel de ${voirNom?.nom ?? ''}`} />
+        ) : (
+          <span>{c.charge || !vue ? 'Le visuel se dessine…' : 'Aucun des magasins choisis ne peut publier ce post.'}</span>
+        )}
       </div>
       {c.erreurDessin ? <span className="fcm__ko">{c.erreurDessin}</span> : null}
 
       {o && !fait ? (
         <>
+          {/* Le post : une photo ou une animation (et son modèle) */}
+          {animations.length ? (
+            <div className="tsg__rang">
+              <small>Le post</small>
+              <span className="tsg__seg" role="group" aria-label="Photo ou animation">
+                <button type="button" className={!anime ? 'is-on' : ''} aria-pressed={!anime} disabled={ferme} onClick={() => anime && p.onChanger({ anime: null })}>
+                  Photo
+                </button>
+                <button
+                  type="button"
+                  className={anime ? 'is-on' : ''}
+                  aria-pressed={!!anime}
+                  disabled={ferme || !prop.produit}
+                  title={prop.produit ? undefined : 'Une animation montre un produit'}
+                  onClick={() => !anime && p.onChanger({ anime: selection ? 'defile' : animations[0]?.id ?? 'entree' })}
+                >
+                  Animation
+                </button>
+              </span>
+            </div>
+          ) : null}
+          {anime ? (
+            <div className="tsg__rang">
+              <small>Animation{vue?.anime ? ` · ${secondes(vue.anime.duree)}` : ''}</small>
+              <div className="tsg__puces" role="group" aria-label="Le modèle d’animation">
+                {animations.map((a) => {
+                  const off = a.id === 'defile' && !selection
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      className={`${a.id === anime ? 'is-on' : ''}${off ? ' is-off' : ''}`}
+                      aria-pressed={a.id === anime}
+                      disabled={ferme || off}
+                      title={off ? 'Avec « Plusieurs d’une catégorie »' : undefined}
+                      onClick={() => a.id !== anime && p.onChanger({ anime: a.id })}
+                    >
+                      {a.nom}
+                    </button>
+                  )
+                })}
+              </div>
+              <span className="muted fpub__petit">En vidéo sur la Page Facebook{p.libelleReseaux.includes('Instagram') ? ' ; Instagram garde la photo.' : '.'}</span>
+            </div>
+          ) : null}
+
           {/* Mise en page et Prix (ipvMiseRang) */}
           <div className="tsg__rang tsg__mises">
             <small>Mise en page</small>
@@ -239,7 +347,7 @@ export default function CarteSiege(p: CarteSiegeProps) {
                 title={x.nom}
                 aria-label={`Mise en page ${x.nom}`}
                 aria-pressed={x.id === (prop.mise || 'vitrine')}
-                disabled={ferme || (x.id === 'selection' && !selection)}
+                disabled={ferme || (x.id === 'selection' && !selection) || (!!anime && x.id !== (prop.mise || 'vitrine'))}
                 onClick={() => p.onChanger({ mise: x.id })}
               >
                 <Schema id={x.id} />
@@ -256,6 +364,25 @@ export default function CarteSiege(p: CarteSiegeProps) {
             >
               Prix<span className="t" />
             </button>
+          </div>
+
+          {/* La place du texte (La vitrine) */}
+          <div className="tsg__rang">
+            <small>{vitrine || anime === 'defile' ? 'Le texte' : 'Le texte · sur « La vitrine »'}</small>
+            <span className="tsg__seg" role="group" aria-label="Place du texte">
+              {POSITIONS.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  className={vitrine && x.id === position ? 'is-on' : ''}
+                  aria-pressed={vitrine && x.id === position}
+                  disabled={ferme || !vitrine}
+                  onClick={() => x.id !== position && p.onChanger({ position: x.id })}
+                >
+                  {x.nom}
+                </button>
+              ))}
+            </span>
           </div>
 
           {/* Fond et Promo ▾ (ipvFonds, ipvPromoBouton) */}
@@ -324,6 +451,49 @@ export default function CarteSiege(p: CarteSiegeProps) {
                 Lus dans TF Buddy chez {voirNom?.nom ?? 'ce magasin'}. Ils se créent au réseau, pas ici
                 {p.auMagasin ? '.' : ' ; un magasin où la promotion ne vaut pas ne reçoit pas ce post.'}
               </p>
+            </div>
+          ) : null}
+
+          {/* Les textes du visuel du magasin regardé : ceux de Trooper, à changer */}
+          {vue?.textes ? (
+            <div className="tsg__ph tsg__textes">
+              <div className="h">
+                <small>Les textes du visuel{p.auMagasin || !voirNom ? '' : ` · ${voirNom.nom}`}</small>
+                {changes.length ? (
+                  <button type="button" className="tsg__lien" disabled={ferme} onClick={() => { setBrouillonT({}); poserTextes({}) }}>
+                    Reprendre ceux de Trooper
+                  </button>
+                ) : null}
+              </div>
+              {champs.map((t) => (
+                <label key={t.id} className="tsg__champ">
+                  <small>{t.nom}</small>
+                  <input
+                    value={valeurT(t.id)}
+                    maxLength={o.textesMax?.[t.id] ?? 70}
+                    className={siens[t.id] != null ? 'is-change' : ''}
+                    disabled={ferme}
+                    onChange={(e) => setBrouillonT((b) => ({ ...b, [t.id]: e.target.value }))}
+                    onBlur={() => envoyerTexte(t.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        envoyerTexte(t.id)
+                      }
+                    }}
+                  />
+                </label>
+              ))}
+              <div className="n">
+                <span className={changes.length && p.auMagasin ? 'libre' : ''}>
+                  {changes.length
+                    ? `${changes.length > 1 ? 'Changés' : 'Changé'} : ${listeNoms(changes)}${p.auMagasin ? ' ; le post passe « À valider »' : ''}`
+                    : p.auMagasin
+                      ? 'Les textes de Trooper ; changés, le post passe « À valider »'
+                      : 'Les textes de Trooper ; tu peux les changer, magasin par magasin'}
+                </span>
+                {p.auMagasin || !voirNom ? null : <span>{voirNom.langue.toUpperCase()} pour {voirNom.nom}</span>}
+              </div>
             </div>
           ) : null}
 
