@@ -236,6 +236,18 @@ verifie('la visio, ses participants, ses sujets au format du helpdesk', $page['v
     && $page['sujets'][1]['reponse'] === 'On regarde.' && $page['sujets'][0]['domaineNom'] !== '' && $page['formulaire'] === true, json_encode($page, JSON_UNESCAPED_UNICODE));
 verifie('elle se reconnaît dans la liste, sans le lien de personne', ($page['participants'][0]['moi'] ?? false) === true && $aucunJeton($page));
 verifie('ni rapports ni chiffres : seulement cette visio', !isset($page['rapports']) && !isset($page['actions']) && !isset($page['scoring']));
+verifie('le jour en néerlandais', vioJour('2026-12-18', 'nl') === 'vrijdag 18 december' && vioJour('2026-12-18') === 'vendredi 18 décembre');
+$_GET = ['j' => $pj, 'l' => 'nl'];
+$nl = ep_visio_reunion();
+verifie('?l=nl : la page en néerlandais (jour, domaines, statuts)', $nl['langue'] === 'nl' && $nl['visite']['jour'] === vioJour((string) $nl['visite']['le'], 'nl') && !str_contains($nl['visite']['jour'], 'décembre')
+    && $nl['domaines']['product'] === 'Product' && $nl['domaines']['sales'] === 'Verkoop' && !isset($nl['domaines']['webshop_billing_vat_conflict'])
+    && in_array($nl['sujets'][0]['statutNom'], ['Nieuw', 'In behandeling', 'Opgelost', 'Gesloten', 'Geannuleerd', ''], true), json_encode($nl, JSON_UNESCAPED_UNICODE));
+$_GET = ['j' => $pj, 'l' => 'xx'];
+verifie('une langue inconnue : celle du magasin', in_array(ep_visio_reunion()['langue'], VIO_LANGUES, true));
+verifie('le consultant : en français sans choix, le choix l’emporte', vioLangue(['role' => 'consultant'], ['shop_id' => '4']) === 'fr' && vioLangue(['role' => 'consultant'], ['shop_id' => '4'], 'nl') === 'nl');
+$_GET = ['j' => str_repeat('0', 32), 'l' => 'nl'];
+verifie('un lien refusé, dit en néerlandais', str_starts_with(ep_visio_reunion()['message'] ?? '', 'Deze link'));
+$_GET = ['j' => $pj];
 
 echo "Une demande au bureau depuis la page\n";
 $GLOBALS['corps'] = ['j' => $pj, 'domaine' => 'product', 'titre' => 'Bûches en rupture', 'description' => 'Plus de bûche praliné samedi.', 'passage' => false, 'photos' => []];

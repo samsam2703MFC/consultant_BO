@@ -37,6 +37,15 @@ const VIO_PARTICIPANTS_MAX = 20;
 const VIO_ACTIONS_MAX = 12;           // par sujet
 const VIO_DEMANDES_MAX = 15;          // demandes envoyées depuis la page d'une même visio, par participant
 const VIO_EXPEDITEUR = 'helpdesk@atelierby.be';
+/**
+ * La page du lien en néerlandais (18/12/2026, Sam : « traduire la page du lien en néerlandais »). Elle parle la langue du
+ * magasin (suLangue, « Qui fait quoi ») au franchisé et à son équipe, le français au consultant ; « FR · NL » en haut la
+ * change (?l=, gardé par le navigateur). L'anglais et l'allemand du magasin : le français. Le courriel et le PDF : français.
+ */
+const VIO_LANGUES = ['fr', 'nl'];
+const VIO_DOMAINES_NL = ['strategy' => 'Strategie', 'product' => 'Product', 'operational_activities' => 'Operationele activiteiten',
+    'sales' => 'Verkoop', 'app_development' => 'Applicatie', 'social_media' => 'Sociale media'];
+const VIO_STATUTS_NL = ['NEW' => 'Nieuw', 'IN_PROGRESS' => 'In behandeling', 'RESOLVED' => 'Opgelost', 'CLOSED' => 'Gesloten', 'CANCELLED' => 'Geannuleerd'];
 
 function vioTables(): void
 {
@@ -408,11 +417,13 @@ function vioOrigine(int $caseId, string $par): void
 
 function vioE(mixed $v): string { return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
-/** « jeudi 18 décembre » */
-function vioJour(string $date): string
+/** « jeudi 18 décembre » ; en néerlandais « donderdag 18 december ». */
+function vioJour(string $date, string $l = 'fr'): string
 {
-    $j = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-    $m = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $j = $l === 'nl' ? ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag']
+        : ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    $m = $l === 'nl' ? ['', 'januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december']
+        : ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     $t = strtotime($date);
     return $t === false ? $date : $j[(int) date('w', $t)] . ' ' . (int) date('j', $t) . ' ' . $m[(int) date('n', $t)];
 }
@@ -496,10 +507,36 @@ function vioRoutePublique(string $method, string $path): ?array
     return ['error' => 'Route inconnue'];
 }
 
-function vioLienRefus(): array
+function vioLienRefus(?string $l = null): array
 {
     http_response_code(403);
-    return ['error' => 'lien', 'message' => 'Ce lien n’est pas (ou plus) valable. Demandez-le à votre consultant.'];
+    return ['error' => 'lien', 'message' => vioT('lien', $l ?? 'fr')];
+}
+
+/** La langue de la page : celle demandée (?l=, « FR · NL »), sinon le français au consultant, la langue du magasin aux autres. */
+function vioLangue(array $p, array $v, mixed $demandee = null): string
+{
+    if (is_string($demandee) && in_array($demandee, VIO_LANGUES, true)) { return $demandee; }
+    if (($p['role'] ?? '') === 'consultant') { return 'fr'; }
+    $l = function_exists('suLangue') ? suLangue((string) $v['shop_id']) : 'fr';
+    return in_array($l, VIO_LANGUES, true) ? $l : 'fr';
+}
+
+/** Les phrases que le serveur rend à la page du lien. */
+function vioT(string $k, string $l): string
+{
+    static $d = [
+        'lien' => ['fr' => 'Ce lien n’est pas (ou plus) valable. Demandez-le à votre consultant.', 'nl' => 'Deze link is niet (meer) geldig. Vraag hem aan uw consultant.'],
+        'relu' => ['fr' => 'Les sujets n’ont pas pu être relus dans le helpdesk : ce qui s’affiche est ce que la visio en garde.',
+            'nl' => 'De onderwerpen konden niet opnieuw uit de helpdesk gelezen worden: u ziet wat de videoconferentie ervan bewaart.'],
+        'close' => ['fr' => 'La visio est close : votre demande passe par votre dashboard (Assistance).',
+            'nl' => 'De videoconferentie is afgesloten: stuur uw vraag via uw dashboard (Assistance).'],
+        'max' => ['fr' => 'Vous avez déjà envoyé %d demandes depuis cette visio.', 'nl' => 'U hebt al %d vragen verstuurd vanuit deze videoconferentie.'],
+        'photos' => ['fr' => 'les photos sont envoyées par le magasin', 'nl' => 'de foto’s worden door de winkel verstuurd'],
+        'pdf' => ['fr' => 'Le compte rendu n’est pas encore envoyé.', 'nl' => 'Het verslag is nog niet verstuurd.'],
+        'Un consultant' => ['nl' => 'Een consultant'], 'L’équipe' => ['nl' => 'Het team'], 'Le franchisé' => ['nl' => 'De franchisenemer'],
+    ];
+    return $d[$k][$l] ?? $d[$k]['fr'] ?? $k;
 }
 
 /** Un sujet tel que la page le montre : au format du helpdesk (domaine, référence, demande, statut, réponse, date limite). */
@@ -518,29 +555,34 @@ function vioSujetVue(array $s, ?array $d, ?array $ech): array
 function ep_visio_reunion(): array
 {
     $x = vioParJeton((string) ($_GET['j'] ?? ''));
-    if ($x === null) { return vioLienRefus(); }
+    if ($x === null) { return vioLienRefus(in_array($_GET['l'] ?? '', VIO_LANGUES, true) ? (string) $_GET['l'] : null); }
     ['p' => $p, 'v' => $v] = $x;
+    $l = vioLangue($p, $v, $_GET['l'] ?? null);
     $vid = (int) $v['id']; $shop = (string) $v['shop_id'];
     $S = vioSujets($vid, true);
     $D = vioDemandesMagasin($shop);
     $parId = []; foreach ($D ?? [] as $d) { $parId[$d['id']] = $d; }
     $E = hdkEcheances(array_map(static fn ($s) => (int) $s['case_id'], $S));
     $sujets = array_map(static fn ($s) => vioSujetVue($s, $parId[(int) $s['case_id']] ?? null, $E[(int) $s['case_id']] ?? null), $S);
+    if ($l === 'nl') {
+        $sujets = array_map(static fn ($s) => ['domaineNom' => VIO_DOMAINES_NL[$s['domaine']] ?? $s['domaineNom'],
+            'statutNom' => VIO_STATUTS_NL[$s['statut']] ?? $s['statutNom']] + $s, $sujets);
+    }
     $crEnvoye = $v['cr_envoye_le'] ?? null;
-    $out = ['visite' => ['le' => $v['prevu_le'], 'jour' => vioJour((string) $v['prevu_le']), 'heure' => $v['debut_h'],
-            'type' => function_exists('suTypeNom') ? suTypeNom((string) ($v['type_code'] ?? ''), 'fr') : '', 'fin' => vioFin((string) $v['debut_h'], (int) $v['duree_min']),
+    $out = ['langue' => $l, 'visite' => ['le' => $v['prevu_le'], 'jour' => vioJour((string) $v['prevu_le'], $l), 'heure' => $v['debut_h'],
+            'type' => function_exists('suTypeNom') ? suTypeNom((string) ($v['type_code'] ?? ''), $l) : '', 'fin' => vioFin((string) $v['debut_h'], (int) $v['duree_min']),
             'duree' => (int) $v['duree_min'], 'lien' => $v['visio_lien'] ?? null, 'consultant' => $v['consultant_nom'] ?? '', 'magasin' => suCourt($shop),
             'enCours' => vioEnCours($v), 'terminee' => ($v['statut'] ?? '') === 'terminee' || $crEnvoye !== null, 'crEnvoyeLe' => $crEnvoye],
         'moi' => ['nom' => (string) $p['nom'], 'role' => (string) $p['role']],
         'participants' => array_map(static fn ($q) => ['nom' => (string) $q['nom'], 'roleNom' => VIO_ROLES[$q['role']] ?? 'Invité', 'moi' => (int) $q['id'] === (int) $p['id']], vioParticipants($vid)),
-        'sujets' => $sujets, 'domaines' => vioDomaines(), 'formulaire' => $crEnvoye === null,
-        'lu' => date('c'), 'erreur' => $D === null ? 'Les sujets n’ont pas pu être relus dans le helpdesk : ce qui s’affiche est ce que la visio en garde.' : null];
+        'sujets' => $sujets, 'domaines' => $l === 'nl' ? array_intersect_key(VIO_DOMAINES_NL, vioDomaines()) + vioDomaines() : vioDomaines(), 'formulaire' => $crEnvoye === null,
+        'lu' => date('c'), 'erreur' => $D === null ? vioT('relu', $l) : null];
     // Les photos à envoyer avant la visio (lot 2) : pour le magasin, pas pour un consultant.
     $out['photos'] = $p['role'] !== 'consultant' && in_array($v['statut'], ['planifiee', 'confirmee', 'en_cours'], true) && function_exists('suPhotosAvantVisio')
-        ? array_map(static fn ($ph) => ['ref' => $ph['ref'], 'libelle' => $ph['libelle'], 'recue' => (bool) $ph['recue']], suPhotosAvantVisio($v, 'fr')) : [];
+        ? array_map(static fn ($ph) => ['ref' => $ph['ref'], 'libelle' => $ph['libelle'], 'recue' => (bool) $ph['recue']], suPhotosAvantVisio($v, $l)) : [];
     // Après la visio : le compte rendu et les actions du plan décidées (en lecture).
     if ($crEnvoye !== null) {
-        $out['actions'] = array_map('vioActionVue', Db::rows('SELECT * FROM con_visite_action WHERE visite_id = ? AND statut NOT IN (\'propose\', \'interne\') ORDER BY FIELD(priorite, \'P0\', \'P1\', \'P2\'), id', [$vid]));
+        $out['actions'] = array_map(static fn ($a) => ['qui' => vioT($a['qui'], $l)] + $a, array_map('vioActionVue', Db::rows('SELECT * FROM con_visite_action WHERE visite_id = ? AND statut NOT IN (\'propose\', \'interne\') ORDER BY FIELD(priorite, \'P0\', \'P1\', \'P2\'), id', [$vid])));
     }
     return $out;
 }
@@ -568,12 +610,14 @@ function wr_visio_reunion_demande(): array
 {
     $b = body();
     $x = vioParJeton((string) ($b['j'] ?? ''));
-    if ($x === null) { return vioLienRefus(); }
+    $lb = in_array($b['l'] ?? '', VIO_LANGUES, true) ? (string) $b['l'] : null;
+    if ($x === null) { return vioLienRefus($lb); }
     ['p' => $p, 'v' => $v] = $x;
-    if (!empty($v['cr_envoye_le'])) { http_response_code(409); return ['ok' => false, 'error' => 'La visio est close : votre demande passe par votre dashboard (Assistance).']; }
+    $l = vioLangue($p, $v, $lb);
+    if (!empty($v['cr_envoye_le'])) { http_response_code(409); return ['ok' => false, 'error' => vioT('close', $l)]; }
     $vid = (int) $v['id']; $shop = (int) $v['shop_id'];
     $n = (int) (Db::row('SELECT COUNT(*) n FROM con_visio_sujet WHERE visite_id = ? AND source = \'reunion\' AND par = ?', [$vid, (string) $p['nom']])['n'] ?? 0);
-    if ($n >= VIO_DEMANDES_MAX) { http_response_code(429); return ['ok' => false, 'error' => 'Vous avez déjà envoyé ' . VIO_DEMANDES_MAX . ' demandes depuis cette visio.']; }
+    if ($n >= VIO_DEMANDES_MAX) { http_response_code(429); return ['ok' => false, 'error' => sprintf(vioT('max', $l), VIO_DEMANDES_MAX)]; }
     $pr = hdkPreparer($b, $shop);
     if (!$pr['ok']) { return $pr; }
     $pr['corps']['description'] .= "\n\n— Envoyée depuis la visio du " . date('d/m/Y', strtotime((string) $v['prevu_le'])) . ' par ' . $p['nom'] . '.';
@@ -599,8 +643,9 @@ function wr_visio_reunion_photo(): array
 {
     $b = body();
     $x = vioParJeton((string) ($b['j'] ?? ''));
-    if ($x === null) { return vioLienRefus(); }
-    if ($x['p']['role'] === 'consultant') { http_response_code(403); return ['error' => 'les photos sont envoyées par le magasin']; }
+    $lb = in_array($b['l'] ?? '', VIO_LANGUES, true) ? (string) $b['l'] : null;
+    if ($x === null) { return vioLienRefus($lb); }
+    if ($x['p']['role'] === 'consultant') { http_response_code(403); return ['error' => vioT('photos', vioLangue($x['p'], $x['v'], $lb))]; }
     return suPhotoVisioDuMagasin((string) $x['v']['shop_id'], ['visite' => (int) $x['v']['id'], 'ref' => $b['ref'] ?? '', 'data' => $b['data'] ?? '', 'client_id' => $b['client_id'] ?? null]);
 }
 
@@ -609,7 +654,7 @@ function ep_visio_reunion_pdf(): array
 {
     $x = vioParJeton((string) ($_GET['j'] ?? ''));
     if ($x === null) { return vioLienRefus(); }
-    if (empty($x['v']['cr_envoye_le'])) { http_response_code(404); return ['error' => 'Le compte rendu n’est pas encore envoyé.']; }
+    if (empty($x['v']['cr_envoye_le'])) { http_response_code(404); return ['error' => vioT('pdf', vioLangue($x['p'], $x['v'], $_GET['l'] ?? null))]; }
     vioSortiePdf($x['v']);
 }
 
