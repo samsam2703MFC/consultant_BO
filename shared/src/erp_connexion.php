@@ -15,7 +15,8 @@ declare(strict_types=1);
  * Tables `erp_` (communes à tout l'ERP, base commune) :
  *   erp_comptes            un consultant : nom, mobile (E.164, unique), e-mail, portails, administrateur, actif
  *   erp_connexion_codes    un SMS envoyé : empreintes du code et du lien, fin (15 min), essais
- *   erp_sessions           une session par appareil et par hôte : empreinte du secret du cookie erp_s, fin (24 h)
+ *   erp_sessions           une session par appareil : empreinte du secret du cookie erp_s (domaine parent depuis le
+ *                          18/12/2026 : atelierby.be, www et crm la partagent ; propre à l'hôte sur une IP), fin (24 h)
  *   erp_tickets            le passage d'un hôte à l'autre : empreinte, fin (60 s), un seul usage
  *   erp_connexion_essais   les freins (téléphone, adresse IP)
  *   erp_connexion_reglages telephone_seule (1 = les anciennes connexions du siège sont refusées)
@@ -116,12 +117,56 @@ function erpc_https(): bool
     return (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 }
 
+/**
+ * Le domaine du cookie erp_s (18/12/2026, Sam : « sauter d'un portail à l'autre sans jamais me reloguer ») : le domaine
+ * parent de l'hôte (crm.atelierby.be → atelierby.be), pour que la connexion vaille sur atelierby.be, www et crm. '' (le
+ * cookie reste propre à l'hôte) pour une adresse IP, en local ou un nom illisible. Tiré de la requête, jamais écrit en dur.
+ */
+function erpc_domaine_cookie(): string
+{
+    $h = preg_replace('/:\d+$/', '', erpc_hote());
+    if (!is_string($h) || !preg_match('/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/', $h)) { return ''; }
+    return implode('.', array_slice(explode('.', $h), -2));
+}
+
+/** Cet hôte (sans port) est-il celui de la requête, ou un hôte du même domaine que le cookie ? */
+function erpc_meme_domaine(string $hote): bool
+{
+    $h = strtolower(preg_replace('/:\d+$/', '', $hote) ?? '');
+    if ($h === '') { return false; }
+    if ($h === preg_replace('/:\d+$/', '', erpc_hote())) { return true; }
+    $d = erpc_domaine_cookie();
+    return $d !== '' && ($h === $d || str_ends_with($h, '.' . $d)) && (bool) preg_match('/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/', $h);
+}
+
 function erpc_cookie(string $valeur, int $exp): void
 {
     if (PHP_SAPI !== 'cli' && !headers_sent()) {
-        setcookie(ERPC_COOKIE, $valeur, ['expires' => $exp, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => erpc_https()]);
+        $opts = ['expires' => $exp, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => erpc_https()];
+        $d = erpc_domaine_cookie();
+        if ($d !== '') {
+            // L'ancien cookie propre à l'hôte (avant le 18/12/2026) est retiré : le navigateur enverrait les deux.
+            setcookie(ERPC_COOKIE, '', ['expires' => 1] + $opts);
+            $opts['domain'] = $d;
+        }
+        setcookie(ERPC_COOKIE, $valeur, $opts);
     }
     if ($valeur === '') { unset($_COOKIE[ERPC_COOKIE]); } else { $_COOKIE[ERPC_COOKIE] = $valeur; }
+}
+
+/**
+ * Les valeurs du cookie erp_s que la requête porte : celle de $_COOKIE, puis toutes celles de l'en-tête Cookie (un
+ * navigateur qui a l'ancien cookie de l'hôte et le nouveau du domaine envoie les deux ; PHP ne garde que le premier).
+ */
+function erpc_cookies(): array
+{
+    $v = [];
+    if (($_COOKIE[ERPC_COOKIE] ?? '') !== '') { $v[] = (string) $_COOKIE[ERPC_COOKIE]; }
+    foreach (explode(';', (string) ($_SERVER['HTTP_COOKIE'] ?? '')) as $morceau) {
+        $kv = explode('=', trim($morceau), 2);
+        if (count($kv) === 2 && $kv[0] === ERPC_COOKIE && $kv[1] !== '') { $v[] = urldecode($kv[1]); }
+    }
+    return array_values(array_unique($v));
 }
 
 function erpc_hote(): string { return strtolower(substr((string) ($_SERVER['HTTP_HOST'] ?? ''), 0, 190)); }
@@ -141,26 +186,33 @@ function erpc_session_ouvrir(PDO $pdo, int $compteId, int $expire): void
 /** Le compte de la session erp_s (+ session_id, session_expire), ou null : inconnue, expirée, compte inactif. */
 function erpc_session(PDO $pdo): ?array
 {
-    $c = (string) ($_COOKIE[ERPC_COOKIE] ?? '');
-    if (!preg_match('/^(\d{1,12})\.([a-f0-9]{48})$/', $c, $m)) { return null; }
-    erpc_schema($pdo);
-    $st = $pdo->prepare('SELECT * FROM erp_sessions WHERE id = ?');
-    $st->execute([(int) $m[1]]);
-    $s = $st->fetch();
-    if (!$s || !hash_equals((string) $s['jeton_hash'], hash('sha256', $m[2])) || (int) $s['expire'] <= time()) { return null; }
-    $compte = erpc_compte($pdo, (int) $s['compte_id']);
-    if (!$compte || !$compte['actif']) { return null; }
-    if (strtotime((string) $s['vu_le']) < time() - 300) {
-        $pdo->prepare('UPDATE erp_sessions SET vu_le = ? WHERE id = ?')->execute([erpc_maintenant(), (int) $s['id']]);
+    foreach (erpc_cookies() as $c) {
+        if (!preg_match('/^(\d{1,12})\.([a-f0-9]{48})$/', $c, $m)) { continue; }
+        erpc_schema($pdo);
+        $st = $pdo->prepare('SELECT * FROM erp_sessions WHERE id = ?');
+        $st->execute([(int) $m[1]]);
+        $s = $st->fetch();
+        if (!$s || !hash_equals((string) $s['jeton_hash'], hash('sha256', $m[2])) || (int) $s['expire'] <= time()) { continue; }
+        $compte = erpc_compte($pdo, (int) $s['compte_id']);
+        if (!$compte || !$compte['actif']) { return null; }
+        if (strtotime((string) $s['vu_le']) < time() - 300) {
+            $pdo->prepare('UPDATE erp_sessions SET vu_le = ? WHERE id = ?')->execute([erpc_maintenant(), (int) $s['id']]);
+            // Le cookie est reposé (au plus toutes les 5 min) : un ancien cookie propre à l'hôte devient celui du domaine.
+            if (erpc_domaine_cookie() !== '') { erpc_cookie($c, (int) $s['expire']); }
+        }
+        return $compte + ['session_id' => (int) $s['id'], 'session_expire' => (int) $s['expire']];
     }
-    return $compte + ['session_id' => (int) $s['id'], 'session_expire' => (int) $s['expire']];
+    return null;
 }
 
-/** Ferme la session de cet appareil (et retire le cookie). */
+/** Ferme la session de cet appareil — toutes celles des cookies qu'il porte — et retire le cookie. */
 function erpc_sortir(PDO $pdo): void
 {
-    $s = erpc_session($pdo);
-    if ($s) { $pdo->prepare('DELETE FROM erp_sessions WHERE id = ?')->execute([$s['session_id']]); }
+    $fermees = [];
+    while (($s = erpc_session($pdo)) !== null && !in_array($s['session_id'], $fermees, true)) {
+        $pdo->prepare('DELETE FROM erp_sessions WHERE id = ?')->execute([$s['session_id']]);
+        $fermees[] = $s['session_id'];
+    }
     erpc_cookie('', time() - 3600);
 }
 
