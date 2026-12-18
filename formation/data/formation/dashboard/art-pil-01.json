@@ -559,6 +559,20 @@
      "critique": false,
      "photo": "dash-heatmap.jpg",
      "video": null
+    },
+    {
+     "numero": "35",
+     "titre": {
+      "fr": "Face à l’an passé, au rapport de caisse",
+      "nl": "Tegenover vorig jaar, volgens het kasrapport"
+     },
+     "texte": {
+      "fr": "Sous « Les 12 mois » de l’onglet Année, la carte « l’année face à l’année d’avant · au rapport de caisse » : le Z de chaque mois face au même mois un an plus tôt.\nEn tête, quatre chiffres : le CA de l’année, l’évolution (en vert à la hausse, en rouge à la baisse), les tickets, le panier moyen ; sous chacun, le chiffre de l’an passé.\nÀ date égale : seuls les mois clos, vendus les deux années, font le total et l’évolution ; le mois en cours est en gris, sans écart.\nLe tableau, mois par mois : CA, CA de l’an passé, Δ, tickets, panier, dont B2B, personnel et frais sur le CA hors TVA, matière, pertes ; le total en gras sous un filet.\nPersonnel, frais et matière en rouge au-dessus du seuil du réseau ; le survol de l’en-tête de la colonne donne le seuil.\n« … corrigés ensuite » sous un CA : les corrections faites après le Z, hors du chiffre.\nMatière « sur N % du CA » : seules les ventes dont la recette a un coût comptent.\n« N recettes à vérifier » : une recette qui coûte plus du double de son prix hors TVA est écartée du calcul ; elle se corrige dans TF Buddy (le survol la nomme).",
+      "nl": "Onder « Les 12 mois » van het tabblad Jaar, de kaart « het jaar tegenover het jaar ervoor · au rapport de caisse » (volgens het kasrapport): de Z van elke maand tegenover dezelfde maand een jaar eerder.\nBovenaan vier cijfers: de omzet van het jaar, de evolutie (groen bij een stijging, rood bij een daling), de tickets, het gemiddeld ticket; onder elk het cijfer van vorig jaar.\nOp gelijke datum: alleen de afgesloten maanden, in beide jaren verkocht, tellen mee voor het totaal en de evolutie; de lopende maand staat in het grijs, zonder verschil.\nDe tabel, maand per maand: omzet, omzet van vorig jaar, Δ, tickets, ticket, waarvan B2B, personeel en kosten op de omzet exclusief btw, grondstof, verliezen; het totaal in het vet onder een lijn.\nPersoneel, kosten en grondstof in het rood boven de drempel van het netwerk; met de muis over de kolomtitel zie je de drempel.\n« … corrigés ensuite » (nadien gecorrigeerd) onder een omzet: de correcties na de Z, niet in het cijfer.\nGrondstof « sur N % du CA » (op N % van de omzet): alleen de verkopen waarvan het recept een kostprijs heeft, tellen mee.\n« N recettes à vérifier » (N recepten na te kijken): een recept dat meer dan het dubbele van zijn prijs exclusief btw kost, wordt uit de berekening gehaald; het wordt in TF Buddy gecorrigeerd (met de muis erover zie je welk)."
+     },
+     "critique": false,
+     "photo": null,
+     "video": null
     }
    ]
   },
@@ -569,7 +583,7 @@
    },
    "etapes": [
     {
-     "numero": "35",
+     "numero": "36",
      "titre": {
       "fr": "Concurrence",
       "nl": "Concurrentie"
@@ -583,7 +597,7 @@
      "video": null
     },
     {
-     "numero": "36",
+     "numero": "37",
      "titre": {
       "fr": "Temps morts",
       "nl": "Dode tijd"
@@ -605,7 +619,7 @@
    },
    "etapes": [
     {
-     "numero": "37",
+     "numero": "38",
      "titre": {
       "fr": "Promotions",
       "nl": "Promoties"
@@ -619,7 +633,7 @@
      "video": null
     },
     {
-     "numero": "38",
+     "numero": "39",
      "titre": {
       "fr": "Primes",
       "nl": "Premies"
@@ -633,7 +647,7 @@
      "video": null
     },
     {
-     "numero": "39",
+     "numero": "40",
      "titre": {
       "fr": "Au téléphone",
       "nl": "Op de telefoon"
@@ -838,6 +852,25 @@
     ]
    },
    "bonne": 1
+  },
+  {
+   "question": {
+    "fr": "Dans la carte « face à l’an passé, au rapport de caisse » de l’onglet Année, pourquoi le mois en cours n’est-il ni dans le total ni dans l’évolution ?",
+    "nl": "Waarom staat in de kaart « face à l’an passé, au rapport de caisse » (tegenover vorig jaar, volgens het kasrapport) van het tabblad Jaar de lopende maand niet in het totaal en niet in de evolutie?"
+   },
+   "choix": {
+    "fr": [
+     "Parce que son Z n’est pas encore envoyé à la comptabilité",
+     "Parce que ses frais ne sont pas encore encodés",
+     "Parce que la comparaison se fait à date égale : seuls les mois clos, vendus les deux années, comptent"
+    ],
+    "nl": [
+     "Omdat zijn Z nog niet naar de boekhouding is gestuurd",
+     "Omdat zijn kosten nog niet zijn ingevoerd",
+     "Omdat de vergelijking op gelijke datum gebeurt: alleen de afgesloten maanden, in beide jaren verkocht, tellen mee"
+    ]
+   },
+   "bonne": 2
   }
  ]
 }
