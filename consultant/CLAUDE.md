@@ -205,9 +205,19 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   franchisé : sous son magasin, « tâche du bureau » dans Assistance › Mes demandes, où il répond
   (`POST /dashboard/assistance/tache/repondre`, gardée dans `con_hdk_tache` : TF Buddy n'a pas de commentaire sur une
   demande). Toujours « En cours » avec sa date limite ; SMS au consultant (son numéro de « SMS au bureau ») ou au franchisé
-  (`suTel`) ; sans réponse : « issue incertaine », jamais renvoyée. Pas dans le plan d'action. Pas encore vu en ligne : que
+  (`suTel`) ; sans réponse : « issue incertaine », jamais renvoyée. Pas des actions du plan (lues dans son fil, 18/12/2026). Pas encore vu en ligne : que
   TF Buddy accepte `POST /cases` sans `shop_id` avec le compte admin. Tests : `php consultant/bin/tests_helpdesk_taches.php` ;
   gestes : `node consultant/docs/maquettes/helpdesk-nouvelle-tache/capturer-code.cjs`.
+- **Le fil du Plan d'action** (18/12/2026, Sam : « dans le plan d'action on doit pouvoir avoir un fil (comme celui de
+  franchisé suivi) … », puis « Coder avec les recos » ; maquette `docs/maquettes/plan-action-fil`) : `src/plan_fil.php`
+  (préfixe `paf`), écran `panel/public/dashboard/plan-fil.js` (remplace la liste du Plan d'action du dashboard). Routes sous
+  `/dashboard/plan-action/` (session du magasin, son seul magasin) : `GET …/fil?shop=&mois=` (actions sans `propose` ni
+  `interne`, rapports envoyés par `suRapportFranchiseVue` — la vue de « Mon suivi » —, prochaine visite, client mystère
+  montré ; selon `voit` ; 12 mois, 36 au plus ; jamais le commentaire d'un pas ni le fil interne du siège), `POST …/correction`,
+  `…/photo-visio`, `…/lu` (les gestes de « Mon suivi » : `suCorrectionDuMagasin`, `suPhotoVisioDuMagasin`,
+  `suRapportLuParMagasin`, que les routes au jeton appellent aussi). Les tâches du bureau y sont lues par l'écran
+  (`/dashboard/assistance/demandes`), sans devenir des actions. Au téléphone on lit. Tests :
+  `php consultant/bin/tests_plan_fil.php` ; gestes : `node consultant/docs/maquettes/plan-action-fil/capturer-code.cjs`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

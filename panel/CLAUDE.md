@@ -575,6 +575,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   1276 px, et à la largeur de l'écran quand il est ouvert ; sous la vidéo en dessous de 1000 px). Il sait quelle vidéo est
   ouverte (vue `lecteur`) ; ses liens `#/videos/v/<id>` rouvrent le lecteur, les autres vont au catalogue des manuels.
   Connexion par les identifiants de l'ERP dans sa bulle. Détail : `trooper/CLAUDE.md` › Le Formateur.
+- **Plan d'action : le fil** (18/12/2026, `public/dashboard/plan-fil.js` + `.css`, serveur `consultant/src/plan_fil.php`) :
+  la page Plan d'action est un fil (visites, visios et leurs rapports, actions, tâches du bureau, client mystère) avec « À
+  faire », « En cours », « Fait ce mois-ci » ; voir `consultant/CLAUDE.md`. La vue campagne garde `CockpitVisites`.
 - **Pas de phrase de résumé au-dessus d'un tableau** (18/12/2026, Sam : « retirer dans l'ensemble du dashboard » les phrases
   du type « Décembre 2026 : 4 magasins comparés par TF Buddy… », puis « Oui code-le » ; `docs/maquettes/sans-phrases-resume`) :
   les écrans repris de TF Buddy (Rapports, Caisse, Factures, Produits, Production, Achats, Préparation) ne redisent plus

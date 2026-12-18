@@ -55,13 +55,30 @@ et « envoyé le …, lu le … » (l'ouvrir le marque lu, comme dans Mon suivi)
    fil et dans « À faire », sans devenir des actions du plan (pas de priorité P0/P1/P2, pas de validation par photo). *Reco :
    oui, dans le fil, pas dans le plan.*
 
-## Comment ce serait codé
+## Code (18/12/2026, Sam : « Coder avec les recos » — les six recommandations retenues)
 
-- Écran : la branche franchisé de `v_plans()` dans `consultant/public/assets/js/visites.js` (monté par `monterActions` de
-  `panel/public/dashboard/dashboard.js`).
-- Données : les visites et actions de `GET /visites/app?shop=` (rôle franchisé, `viPourFranchise`), les rapports envoyés
-  et la prochaine visite annoncée de ce que lit `ep_suivi_franchise` (`consultant/src/suivi.php`), sans le jeton public
-  (la session du magasin), et les tâches du bureau du magasin (`hdkFiltrerMagasin`, `con_hdk_tache`). Aucune table
-  nouvelle, aucune lecture de TF Buddy en plus.
-- Gestes : `POST /suivi/franchise/correction` (photo), `POST /suivi/franchise/lu`, `POST /dashboard/assistance/tache/repondre`.
-- Le siège voit son Fil du franchisé inchangé.
+- **Écran** : `panel/public/dashboard/plan-fil.js` et `plan-fil.css` (`window.DashPlanFil`), monté par `monterActions` de
+  `panel/public/dashboard/dashboard.js` à la place de `CockpitVisites` pour la vue « Plan d'action » (la vue campagne garde
+  le module des visites). Sobre : ni badge ni pastille, l'état est la couleur du texte ; filtres du design system
+  (`.filter.is-on`, liseré).
+- **Serveur** : `consultant/src/plan_fil.php` (préfixe `paf`), sous `/dashboard/plan-action/` — ouvert à la session du
+  magasin et à son seul magasin par la garde (`/dashboard` est dans `ACCES_FRANCHISE` ; `/visites` et `/suivi` ne le sont
+  pas, d'où des routes neuves plutôt que celles de « Mon suivi »).
+  - `GET /dashboard/plan-action/fil?shop=&mois=` : la prochaine visite annoncée, les actions (jamais `propose` ni `interne` ;
+    une faite seulement si elle a bougé dans la période), les rapports envoyés (la même vue que « Mon suivi »,
+    `suRapportFranchiseVue`, plus l'heure, le mode et les actions de la visite), le client mystère montré ; chacun selon
+    « Ce que voit le franchisé » (`voit`). 12 mois, 36 au plus ; `plusAncien` dit s'il y a plus vieux. Le commentaire d'un
+    pas n'est jamais rendu ; « validée par » est le nom du consultant, jamais celui d'un franchisé.
+  - `POST …/correction`, `…/photo-visio`, `…/lu` : les gestes de « Mon suivi », sortis de leurs routes publiques
+    (`suCorrectionDuMagasin`, `suPhotoVisioDuMagasin`, `suRapportLuParMagasin` dans `suivi.php`) ; les routes au jeton
+    gardent leur contrat. Le journal dit « correction envoyée depuis son dashboard ».
+- **Tâches du bureau** : lues dans `GET /dashboard/assistance/demandes` (celles qui portent `tache`), réponse par
+  `POST /dashboard/assistance/tache/repondre` ; dans le fil et dans « À faire », jamais des actions du plan.
+- **À faire** compte aussi, pour une ligne, les photos à envoyer avant la visio (comme la liste de droite).
+- **Au téléphone** on lit : ni photo, ni réponse (« à l'ordinateur »).
+- **Le siège** : son Fil du franchisé est inchangé ; « Mon suivi » (le lien public) aussi.
+- **Tests** : `php consultant/bin/tests_plan_fil.php` (39 : masquage, `voit`, rapports identiques à « Mon suivi », refus d'un
+  autre magasin, routes). **Gestes au banc** : `node consultant/docs/maquettes/plan-action-fil/capturer-code.cjs` (fausse
+  API des vidéos, `panel/tools/videos/mocks/31_plan_fil.js`) ; captures `code-1-fil.png`, `code-2-rapport.png`,
+  `code-3-correction.png`, `code-4-telephone.png`.
+- **Pas encore vu en ligne.**
