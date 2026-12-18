@@ -32,6 +32,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `/formation/v25` (`ACCES_FRANCHISE_LECTURE`, GET seulement) et reçoit sa vue (`foPourMagasin`, `src/sop.php`) : le
   contenu publié — ni brouillon, ni versions, ni source, ni auteur, ni progression du réseau, ni manques du référentiel.
   Une lecture de plus ouverte aux magasins passe par cette règle. Tests : `php formation/bin/tests_manuels_magasin.php`.
+  Depuis le 18/12/2026, quand la connexion des magasins est exigée, la page du catalogue demande la connexion du magasin
+  (garde `data-magasin="1"`) ; la tablette du poste y lit sans elle, avec le jeton de son appareil (`ACCES_CATALOGUE_TABLETTE`
+  de `shared/src/acces.php`, `data-tablette="1"`).
 - **Médiathèque** (23/11/2026, refaite le 26/11 : sections du rail, pages, onglets, titres, recherche) : le catalogue des
   manuels (`public/formation/catalogue/`, `#/videos`, `#/videos/<page>`) range les vidéos d'instruction du dashboard
   magasin, lues dans leur registre `panel/public/dashboard/videos/videos.json` (fichier public, à l'adresse du cockpit) :

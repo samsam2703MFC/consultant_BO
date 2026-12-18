@@ -30,9 +30,12 @@
   try { var dernier = localStorage.getItem('acces.volet'); if (dernier === 'magasin' || dernier === 'siege') { S.volet = dernier; } } catch (e) { /* stockage fermé */ }
   // Renvoyé depuis le dashboard d'un magasin : le volet Magasin d'abord.
   if (versDashboard()) { S.volet = 'magasin'; }
-  /** ?retour= vise-t-il le dashboard d'un magasin (ou le résultat au téléphone) ? */
+  /**
+   * ?retour= vise-t-il une page du magasin : le dashboard (ou le résultat au téléphone), et depuis le 18/12/2026 le
+   * catalogue de formation, le suivi des visites et l'audit des fournisseurs (src/acces.php, ACCES_APPLICATIONS) ?
+   */
   function versDashboard() {
-    try { var u = new URL(q.get('retour') || '', location.href); return u.origin === location.origin && /\/(dashboard|resultat-mobile)\//.test(u.pathname); } catch (e) { return false; }
+    try { var u = new URL(q.get('retour') || '', location.href); return u.origin === location.origin && /\/(dashboard|resultat-mobile|suivi|audit)\/|\/formation\/catalogue\//.test(u.pathname); } catch (e) { return false; }
   }
 
   function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -308,7 +311,8 @@
       S.moi = m;
       if (!m.connecte || m.role !== 'franchise') { throw new Error('Connexion acceptée, mais la session n’est pas lisible ici : ouvrez la page en https.'); }
       var r = retour(m);
-      try { var u = new URL(r, location.href); var sp = u.searchParams.get('shop'); if (sp && String(sp) !== String(j.shop)) { u.searchParams.set('shop', String(j.shop)); r = u.href; } } catch (e) { /* rien */ }
+      // Le dashboard s'ouvre sur SON magasin ; un lien (suivi, audit) garde le sien : le serveur dit s'il n'est pas le bon.
+      try { var u = new URL(r, location.href); var sp = u.searchParams.get('shop'); if (sp && String(sp) !== String(j.shop) && /\/(dashboard|resultat-mobile)\//.test(u.pathname)) { u.searchParams.set('shop', String(j.shop)); r = u.href; } } catch (e) { /* rien */ }
       location.replace(r);
     });
   }

@@ -44,7 +44,46 @@ const ACCES_TTL_MAGASIN = 86400;   // 24 heures (18/12/2026 ; 90 jours avec l'an
  * vendeuses, la caisse, le planogramme, l'application de production, l'app employé, les photos des SOP et les fichiers
  * déposés. Le dashboard, le résultat au téléphone et tout le reste demandent une session.
  */
-const ACCES_MAGASIN_APPAREILS = ['/tablette', '/caisse', '/planogramme', '/production', '/pwa', '/uploads', '/formation/sop/photo'];
+const ACCES_MAGASIN_APPAREILS = ['/tablette', '/caisse', '/planogramme', '/production', '/pwa', '/uploads', '/formation/sop/photo',
+    // La tablette d'autocontrôle (18/12/2026, Sam : un appareil du magasin, ouvert) : `autocontrole/?shop=`.
+    '/autocontrole/magasin'];
+
+/**
+ * Les lectures annexes des appareils (18/12/2026) : la caisse, la production et la tablette d'autocontrôle lisent la
+ * liste des magasins (`GET /stores`) ; en lecture seulement, ouverte comme leurs propres routes.
+ */
+const ACCES_APPAREILS_LECTURE = ['/stores'];
+
+/**
+ * Le catalogue de formation lu par la tablette du poste (SOP) : elle y ouvre les manuels (« ../catalogue/ »). Quand la
+ * connexion des magasins est exigée, ces lectures passent aussi avec le jeton de l'appareil (PIN du magasin,
+ * formation/src/tablettes.php, en-tête X-Tablette ou son cookie), GET seulement (18/12/2026).
+ */
+const ACCES_CATALOGUE_TABLETTE = ['#^/formation/sop/liste\z#', '#^/formation/sop/fiche/[\w-]{1,32}\z#', '#^/formation/ref\z#',
+    '#^/formation/v25\z#', '#^/formation/ref/fiches(/|\z)#', '#^/formation/mediatheque/liste\z#', '#^/formation/equipe-ia\z#',
+    '#^/formation/recherche(/|\z)#'];
+
+/**
+ * Les applications des magasins et leur accès quand la connexion est exigée (18/12/2026, maquette
+ * docs/maquettes/acces-applications-magasin) : ce que montre Pilotage › Franchisés › Accès & usage. La règle elle-même
+ * est dans les constantes ci-dessus, accesRefus, accesRefusLien et garde.js ; cette liste la décrit.
+ */
+const ACCES_APPLICATIONS = [
+    ['groupe' => 'connexion', 'nom' => 'Dashboard', 'adresse' => '/dashboard/', 'acces' => 'Connexion demandée'],
+    ['groupe' => 'connexion', 'nom' => 'Résultat au téléphone', 'adresse' => '/resultat-mobile/', 'acces' => 'Connexion demandée'],
+    ['groupe' => 'connexion', 'nom' => 'Catalogue de formation', 'adresse' => '/formation/catalogue/', 'acces' => 'Connexion demandée (la tablette du poste y lit avec son PIN)'],
+    ['groupe' => 'connexion', 'nom' => 'Suivi des visites', 'adresse' => '/suivi/', 'acces' => 'Le lien du courriel, puis la connexion du magasin'],
+    ['groupe' => 'connexion', 'nom' => 'Audit des fournisseurs', 'adresse' => '/audit/', 'acces' => 'Le lien du courriel, puis la connexion du magasin'],
+    ['groupe' => 'appareil', 'nom' => 'Caisse', 'adresse' => '/caisse/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Production', 'adresse' => '/production/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Planogramme', 'adresse' => '/planogramme/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Tablette des vendeuses', 'adresse' => '/tablette/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Tablette du poste (SOP)', 'adresse' => '/formation/sop/', 'acces' => 'PIN du magasin, puis PIN de l’employé'],
+    ['groupe' => 'appareil', 'nom' => 'Tablette d’autocontrôle', 'adresse' => '/autocontrole/', 'acces' => 'Ouvert'],
+    ['groupe' => 'personnel', 'nom' => 'App employé', 'adresse' => '/pwa/', 'acces' => 'Le compte de l’employé'],
+    ['groupe' => 'personnel', 'nom' => 'Page du Master', 'adresse' => '/masterzone/', 'acces' => 'Le lien personnel du Master'],
+    ['groupe' => 'personnel', 'nom' => 'Suivi d’ouverture (futur franchisé)', 'adresse' => '/suivi-franchise/', 'acces' => 'Le PIN du futur franchisé'],
+];
 
 /**
  * Les écrans d'un franchisé : le premier segment des routes que lisent le dashboard du magasin, la caisse, la
@@ -344,11 +383,41 @@ function accesMagasinsExige(): bool
     return setting('magasinsConnexion', '') === 'exigee' && function_exists('connexionFermeture') && connexionFermeture();
 }
 
-/** Une route d'appareil installé au magasin (ACCES_MAGASIN_APPAREILS), ouverte même quand la connexion est exigée. */
-function accesRouteAppareil(string $path): bool
+/**
+ * Une route d'appareil installé au magasin (ACCES_MAGASIN_APPAREILS), ouverte même quand la connexion est exigée ; avec
+ * la méthode GET, ses lectures annexes aussi (ACCES_APPAREILS_LECTURE, chemin exact).
+ */
+function accesRouteAppareil(string $path, ?string $method = null): bool
 {
     foreach (ACCES_MAGASIN_APPAREILS as $p) { if ($path === $p || str_starts_with($path, $p . '/')) { return true; } }
-    return false;
+    return $method === 'GET' && in_array($path, ACCES_APPAREILS_LECTURE, true);
+}
+
+/** Une lecture du catalogue de formation par la tablette du poste, avec un jeton d'appareil valable (ACCES_CATALOGUE_TABLETTE). */
+function accesCatalogueTablette(string $path, string $method): bool
+{
+    if ($method !== 'GET' || !function_exists('tabAppareil')) { return false; }
+    $vu = false;
+    foreach (ACCES_CATALOGUE_TABLETTE as $re) { if (preg_match($re, $path) === 1) { $vu = true; break; } }
+    return $vu && tabAppareil() !== null;
+}
+
+/**
+ * Une page à lien du franchisé (suivi des visites, audit des fournisseurs : leur jeton dans l'adresse) quand la
+ * connexion des magasins est exigée (18/12/2026) : le lien ne suffit plus, il faut aussi la session du magasin du lien
+ * (ou celle du siège, qui entre partout). null : passe (le jeton du lien est vérifié ensuite par la route) ;
+ * sinon [code HTTP, réponse].
+ */
+function accesRefusLien(?string $shop): ?array
+{
+    if (!accesMagasinsExige()) { return null; }
+    $id = accesIdentite();
+    if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'magasin', 'message' => 'Connectez-vous : téléphone, PIN et code reçu par SMS.']]; }
+    if (($id['role'] ?? '') === 'siege') { return null; }
+    if ($shop === null || $shop === '' || !in_array($shop, array_map('strval', (array) ($id['shops'] ?? [])), true)) {
+        return [403, ['error' => 'acces', 'message' => 'Ce lien est celui d’un autre magasin que celui de votre connexion.']];
+    }
+    return null;
 }
 
 /* --- Le frein : 8 essais ratés en 15 minutes par clé, puis refus ------------------------------------------------ */
@@ -485,8 +554,10 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
     if (accesMode() === 'ouvert') {
         // Les magasins (18/12/2026) : quand le Pilotage exige leur connexion, une route de magasin (hors appareils
         // installés) demande une session — celle du magasin (son magasin seulement) ou celle du siège (tous).
-        if (accesRouteFranchise($path, $method) && !accesRouteAppareil($path) && accesMagasinsExige()) {
+        if (accesRouteFranchise($path, $method) && !accesRouteAppareil($path, $method) && accesMagasinsExige()) {
             $id = accesIdentite();
+            // La tablette du poste lit les manuels du catalogue avec le jeton de son appareil (18/12/2026).
+            if ($id === null && accesCatalogueTablette($path, $method)) { return null; }
             if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'magasin', 'message' => 'Connectez-vous : téléphone, PIN et code reçu par SMS.']]; }
             return $id['role'] === 'siege' ? null : accesRefusMagasin($id);
         }
@@ -585,7 +656,10 @@ function accesRoute(string $method, string $path): ?array
         $siege = ($id['role'] ?? '') === 'siege';
         $tel = ($id['source'] ?? '') === 'telephone';
         // `magasinExige` (18/12/2026) : une page de magasin (le dashboard) repart vers la connexion sans session.
+        // `tablette` (18/12/2026) : un appareil de la tablette du poste est ouvert dans ce navigateur (jeton du PIN du
+        // magasin) ; le catalogue de formation s'ouvre alors sans la connexion du magasin (garde.js, data-tablette).
         $plus = ['cockpit' => accesCockpit(), 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee), 'magasinExige' => accesMagasinsExige(),
+            'tablette' => function_exists('tabAppareil') && tabAppareil() !== null,
             'compte' => $tel ? ['nom' => $id['nom'], 'portails' => $id['portails'], 'admin' => $id['admin']] : null];
         if ($siege || ($ouvert && !$fermee)) { $plus['portails'] = $tel ? connexionPortailsDe($id['compte']) : accesPortails(); }
         if ($ouvert && !$siege && ($id['role'] ?? '') !== 'franchise') {

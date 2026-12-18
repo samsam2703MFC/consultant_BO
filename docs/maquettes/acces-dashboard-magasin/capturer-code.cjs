@@ -8,6 +8,8 @@
  * code-4-pilotage-usage.png, code-5-pilotage-donnees.png, code-6-pilotage-detail-magasin.png. */
 let pw; try { pw = require('playwright'); } catch (e) { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const path = require('path');
+// Les applications des magasins (18/12/2026) : la liste du serveur lui-même (shared/src/acces.php, ACCES_APPLICATIONS).
+const APPS = JSON.parse(require('child_process').execFileSync('php', ['-r', 'require "' + path.join(__dirname, '../../../shared/src/acces.php') + '"; echo json_encode(ACCES_APPLICATIONS);']).toString());
 const OUT = __dirname, BASE = process.argv[2] || 'http://127.0.0.1:8099/';
 
 /* --- les données fictives ------------------------------------------------------------------------------------------ */
@@ -21,7 +23,7 @@ const PAGES = { 3: [['accueil', 96], ['equipe', 61], ['commandes', 38], ['caisse
   5: [['accueil', 4]], 7: [['accueil', 58], ['equipe', 42], ['achats', 25], ['factures', 20]] };
 function usage(n){
   const J = jours(n);
-  return { jours: J, periode: n, refusSansMagasin: 2, appareils: ['/tablette', '/caisse', '/planogramme', '/production', '/pwa', '/uploads', '/formation/sop/photo'],
+  return { jours: J, periode: n, refusSansMagasin: 2, applications: APPS, appareils: ['/tablette', '/caisse', '/planogramme', '/production', '/pwa', '/uploads', '/formation/sop/photo'],
     reglage: { exigee: true, effectif: true, fermeture: true, mode: 'ouvert' },
     magasins: MAGS.map(([id, nom]) => {
       const p = PROFIL[id], minutes = {};
@@ -67,6 +69,8 @@ const STORES = MAGS.map(([id, nom]) => ({ id: +id, nom, status: 'ouvert' }));
     if (pa === '/franchises/acces-usage') { return r.fulfill({ json: usage(+(u.searchParams.get('jours') || 7)) }); }
     if (pa === '/franchises/acces-usage/donnees') { return r.fulfill({ json: DONNEES }); }
     if (pa === '/franchises/acces-usage/magasin') { return r.fulfill({ json: DETAIL }); }
+    // Les pages à lien (suivi, audit) au banc : un lien fictif, refusé comme le serait un vrai lien inconnu.
+    if (pa.startsWith('/suivi/franchise') || pa.startsWith('/audits/')) { return r.fulfill({ status: 403, json: { error: 'lien' } }); }
     return r.fulfill({ json: {} });
   });
   const shot = async (nom, plein) => {
@@ -110,6 +114,28 @@ const STORES = MAGS.map(([id, nom]) => ({ id: +id, nom, status: 'ouvert' }));
   await p.evaluate(() => { const o = [...document.querySelectorAll('.acu-seg button')].find(e => /30/.test(e.textContent)); o.click(); });
   await p.waitForTimeout(800);
   await shot('code-7-pilotage-usage-30-jours');
+  // 8. Les applications des magasins (18/12/2026), sous les tableaux.
+  await p.evaluate(() => { const o = [...document.querySelectorAll('.acu-seg button')].find(e => /7/.test(e.textContent)); o.click(); });
+  await p.waitForSelector('.acu-apps', { timeout: 10000 });
+  await p.evaluate(() => document.querySelector('.acu-h').scrollIntoView());
+  await shot('code-8-pilotage-applications');
+
+  // 9. La garde des pages à lien et du catalogue (18/12/2026) : où va chaque page, sans session, quand c'est exigé.
+  const va = async (adresse, m) => {
+    moi = Object.assign({ mode: 'ouvert', connecte: true, role: 'siege', siege: true, nom: 'Banc', source: 'ouvert', shops: null, magasinExige: true, tablette: false }, m);
+    await p.goto(BASE + adresse, { waitUntil: 'domcontentloaded' });
+    await p.waitForTimeout(1500);
+    return /\/connexion\/\?retour=/.test(p.url());
+  };
+  const garde = [
+    ['suivi exigé → connexion', await va('suivi/?shop=3&jeton=fictif', {}) === true],
+    ['audit exigé → connexion', await va('audit/?d=1&jeton=fictif', {}) === true],
+    ['catalogue exigé → connexion', await va('formation/catalogue/', {}) === true],
+    ['catalogue exigé, tablette du poste → reste', await va('formation/catalogue/', { tablette: true }) === false],
+    ['suivi pas exigé → reste', await va('suivi/?shop=3&jeton=fictif', { magasinExige: false }) === false],
+    ['suivi, session d’un autre magasin → reste, ?shop inchangé', await va('suivi/?shop=4&jeton=fictif', { role: 'franchise', siege: false, source: 'magasin', shops: ['3'] }) === false && /shop=4/.test(p.url())]];
+  garde.forEach(([q, v]) => console.log(v ? '✓' : '✗', q));
+  if (garde.some(([, v]) => !v)) { err.push('garde'); }
   console.log('erreurs', err.length ? err : 'aucune');
   await b.close();
 })();

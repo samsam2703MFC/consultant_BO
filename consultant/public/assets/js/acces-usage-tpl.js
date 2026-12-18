@@ -55,6 +55,19 @@ function tiroir(T, x){
     <h3 id="acu-t-nom">${esc(T.nom)}</h3>${corps}</aside>`;
 }
 
+/* Les applications des magasins et leur accès quand la connexion est exigée (18/12/2026) ; un serveur d'avant ne les
+   rend pas : la note des appareils d'avant. */
+function applications(R, x){
+  const { esc } = x;
+  if (!R.applications.length) { return `<p class="acu-pied">Toujours ouverts sans connexion, pour les appareils du magasin : ${esc(R.appareils)}.</p>`; }
+  return `<h3 class="acu-h">Les applications des magasins</h3>
+    <div class="card acu-carte acu-apps"><table class="acu-t"><thead><tr><th>Application</th><th>Adresse</th><th>Quand la connexion est exigée</th></tr></thead><tbody>
+    ${R.applications.map(g => `<tr class="acu-grp"><td colspan="3">${esc(g.titre)}</td></tr>`
+      + g.lignes.map(a => `<tr><td>${esc(a.nom)}</td><td class="acu-adr">${esc(a.adresse)}</td><td class="${a.groupe === 'personnel' ? 'faible' : ''}">${esc(a.acces)}</td></tr>`).join('')).join('')}
+    </tbody></table></div>
+    <p class="acu-pied">Case décochée, tout s’ouvre comme avant. Le siège entre partout, dans tous les magasins.</p>`;
+}
+
 export function tplAccesUsage(c, x){
   const { esc } = x;
   const V = c.acu;
@@ -70,7 +83,7 @@ export function tplAccesUsage(c, x){
       <span class="acu-etat ${R.cls}">${R.envoi ? 'Enregistrement…' : esc(R.etat)}</span></div>
     ${V.msg ? `<p class="acu-msg ${V.msg.cls}" role="status">${esc(V.msg.txt)}</p>` : ''}
     ${V.vue === 'usage' ? usage(V, x) : donnees(V, x)}
-    <p class="acu-pied">Toujours ouverts sans connexion, pour les appareils du magasin : ${esc(R.appareils)}.</p>
+    ${applications(R, x)}
     ${tiroir(V.ouvert, x)}
   </div>`;
 }

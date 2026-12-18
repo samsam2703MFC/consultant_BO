@@ -2,9 +2,10 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <!-- L'accès : une session (siège ou console franchisé), comme les pages du cockpit (src/acces.php). Pas de data-siege :
-         un franchisé peut feuilleter les manuels de son magasin. -->
-    <script src="../../assets/js/garde.js" data-api="../api/cockpit"></script>
+    <!-- L'accès : une session (siège ou magasin), comme les pages du cockpit (src/acces.php). Pas de data-siege :
+         un franchisé peut feuilleter les manuels de son magasin. data-magasin (18/12/2026) : quand la connexion des
+         magasins est exigée, la connexion du magasin ; data-tablette : la tablette du poste y lit avec son PIN. -->
+    <script src="../../assets/js/garde.js" data-api="../api/cockpit" data-magasin="1" data-tablette="1"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#8D1D2C" />
     <title>Catalogue des manuels — L'Atelier by</title>

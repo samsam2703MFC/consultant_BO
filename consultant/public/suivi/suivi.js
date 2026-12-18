@@ -74,6 +74,9 @@
   }
   function charger() {
     lire().then(r => {
+      // La connexion du magasin exigée (18/12/2026) : la session a pris fin, on se reconnecte et la page revient.
+      if (r.status === 401 && r.j && r.j.connexion) { location.replace((window.ACCES_CONNEXION || '../connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
+      if (r.status === 403 && r.j && r.j.error === 'acces') { $.innerHTML = '<div class="fr-carte"><p class="fr-mu" style="margin:4px 0">' + esc(r.j.message) + '</p></div>'; return; }
       if (r.status === 403) { $.innerHTML = '<div class="fr-carte">' + LIEN_KO.map(t => '<p class="fr-mu" style="margin:4px 0">' + esc(t) + '</p>').join('') + '</div>'; return; }
       if (!r.ok || !r.j) { $.innerHTML = '<div class="fr-carte fr-mu">' + esc(L.erreur) + '</div>'; return; }
       D = r.j; LG = T[D.langue] ? D.langue : 'fr'; L = T[LG];
