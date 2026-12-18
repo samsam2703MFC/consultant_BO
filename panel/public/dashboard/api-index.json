@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-18T16:55:53Z",
+ "genere": "2026-12-18T18:22:34Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1105,7 +1105,7 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:899",
+     "source": "panel/src/factures.php:951",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     },
     {
@@ -3238,7 +3238,7 @@
    "fichiers": [
     "clients.js:1905",
     "clients.js:1916",
-    "factures.js:976",
+    "factures.js:1003",
     "livraison.js:635"
    ],
    "magasin": true,
@@ -3946,7 +3946,7 @@
     "POST"
    ],
    "fichiers": [
-    "factures.js:81"
+    "factures.js:92"
    ],
    "magasin": true,
    "routes": [
@@ -3956,182 +3956,13 @@
      ],
      "chemin": "/dashboard/factures/document",
      "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:899",
+     "source": "panel/src/factures.php:951",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
     }
    ]
   },
   {
    "chemin": "/dashboard/factures/a-facturer",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:94"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/…",
-     "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/avoir",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:98"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/…",
-     "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/client",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:106"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/…",
-     "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/compte",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:100",
-    "factures.js:1158"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/…",
-     "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/document",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:165"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/document",
-     "handler": "ep_factures_document",
-     "source": "panel/src/factures.php:899",
-     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/emises",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:96"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/…",
-     "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/facture",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:97"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/…",
-     "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/impayees",
-   "methodes": [
-    "GET"
-   ],
-   "fichiers": [
-    "factures.js:99"
-   ],
-   "magasin": true,
-   "routes": [
-    {
-     "methodes": [
-      "GET"
-     ],
-     "chemin": "/dashboard/factures/…",
-     "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
-     "resume": ""
-    }
-   ]
-  },
-  {
-   "chemin": "/dashboard/factures/impayes-clients",
    "methodes": [
     "GET"
    ],
@@ -4146,7 +3977,197 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/avoir",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:109"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/client",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:117"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/compte",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:111",
+    "factures.js:1186"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/document",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:179"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/document",
+     "handler": "ep_factures_document",
+     "source": "panel/src/factures.php:951",
+     "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/emises",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:107"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/facture",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:108"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/impayees",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:110"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/impayes-clients",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:116"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/par-tva",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:119"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1882",
      "resume": ""
     }
    ]
@@ -4157,7 +4178,7 @@
     "GET"
    ],
    "fichiers": [
-    "factures.js:103"
+    "factures.js:114"
    ],
    "magasin": true,
    "routes": [
@@ -4167,7 +4188,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
+     "source": "panel/src/factures.php:1882",
      "resume": ""
     }
    ]
@@ -4178,7 +4199,7 @@
     "GET"
    ],
    "fichiers": [
-    "factures.js:104"
+    "factures.js:115"
    ],
    "magasin": true,
    "routes": [
@@ -4188,7 +4209,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
+     "source": "panel/src/factures.php:1882",
      "resume": ""
     }
    ]
@@ -4199,7 +4220,7 @@
     "GET"
    ],
    "fichiers": [
-    "factures.js:95"
+    "factures.js:106"
    ],
    "magasin": true,
    "routes": [
@@ -4209,7 +4230,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
+     "source": "panel/src/factures.php:1882",
      "resume": ""
     }
    ]
@@ -4220,7 +4241,7 @@
     "POST"
    ],
    "fichiers": [
-    "factures.js:879"
+    "factures.js:906"
    ],
    "magasin": true,
    "routes": [
@@ -4230,7 +4251,7 @@
      ],
      "chemin": "/dashboard/factures/…",
      "handler": "facRoute",
-     "source": "panel/src/factures.php:1830",
+     "source": "panel/src/factures.php:1882",
      "resume": ""
     }
    ]
