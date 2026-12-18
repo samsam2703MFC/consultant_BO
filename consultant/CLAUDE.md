@@ -102,7 +102,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   dernière connexion, les sessions ouvertes ; un magasin en tiroir (ses connexions, ses pages, « Fermer ses sessions ») ;
   « Données à compléter » (e-mail, téléphone, adresse, TVA, IBAN de la fiche TF Buddy, GSM des Alertes SMS : rempli ou
   non, jamais la valeur ; « pas lu » si TF Buddy ne répond pas) ; le réglage « Exiger la connexion des magasins »
-  (409 tant que la connexion du siège n'est pas fermée). Captures au banc : `node
+  (409 tant que la connexion du siège n'est pas fermée) ; « Les applications des magasins » (18/12/2026, `applications`
+  de la réponse, `ACCES_APPLICATIONS` de `shared/src/acces.php`) : chaque application et son accès quand c'est exigé
+  (connexion du magasin, appareil ouvert, lien personnel). Quand c'est exigé, les liens du suivi (`/suivi/`) et de
+  l'audit des fournisseurs (`/audit/`) demandent aussi la connexion du magasin du lien (détail : `shared/CLAUDE.md`). Captures au banc : `node
   docs/maquettes/acces-dashboard-magasin/capturer-code.cjs`. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
 - **Coût incomplet · TF Buddy** (18/12/2026, Sam : « Le résumé du jour (TF Buddy) — take from dashboard franchisé,
   retravailler tout le manquant dans le cockpit de pilotage (recette, emballage…) », puis « Fais avec reco » ; maquette et

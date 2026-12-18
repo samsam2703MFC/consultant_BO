@@ -253,7 +253,9 @@
     try {
       const r = await fetch(API + '/audits/' + qs);
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { $.innerHTML = `<p class="au-err">${esc(r.status === 403 ? M.lien : (j.message || j.error || M.reseau))}</p>`; return; }
+      // La connexion du magasin exigée (18/12/2026) : la session a pris fin, on se reconnecte et la page revient.
+      if (r.status === 401 && j.connexion) { location.replace((window.ACCES_CONNEXION || '../connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
+      if (!r.ok) { $.innerHTML = `<p class="au-err">${esc(r.status === 403 && j.error !== 'acces' ? M.lien : (j.message || j.error || M.reseau))}</p>`; return; }
       S = j; M = MOTS[S.langue] || MOTS.fr; document.documentElement.lang = S.langue || 'fr';
       S.fournisseurs.forEach(f => { rep[f.id] = {}; Object.entries(f.reponses || {}).forEach(([k, v]) => { rep[f.id][k] = { valeur: v.valeur, commentaire: v.commentaire || '' }; }); });
       if (S.termine) aller('fin'); else rendu();

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette — les applications des magasins derrière la connexion du magasin</title>
+<link rel="stylesheet" href="../../../shared/public/assets/ds/global.css">
+<style>
+/* Maquette du 18/12/2026 (proposition, rien n'est codé) : brancher les autres applications des franchisés sur la
+   connexion du magasin (téléphone, PIN, code SMS, 24 h). 1 : Pilotage › Franchisés › Accès & usage, le bloc
+   « Les applications des magasins » remplace la note du bas ; 2 : le lien du courriel (page de suivi) quand la connexion
+   est exigée. Sobre : pas de badge ni de pastille, la couleur du texte dit l'état. */
+body { margin: 0; background: var(--paper); font-family: 'Gotham', Helvetica, Arial, sans-serif; color: var(--ink); }
+.ecran { display: none; min-height: 100vh; }
+body[data-e="1"] #e1, body[data-e="2"] #e2 { display: block; }
+.pil { display: flex; min-height: 100vh; }
+.p-rail { width: 246px; flex: 0 0 246px; background: #fff; border-right: 1px solid var(--line); padding: 18px 0; box-sizing: border-box; }
+.p-rail .logo { margin: 0 20px 4px; height: 24px; display: block; }
+.p-rail .portail { margin: 12px 16px 6px; height: 34px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; padding: 0 12px; font-size: 13px; }
+.p-rail .g { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 18px 22px 6px; }
+.p-rail .i { font-size: 13px; color: var(--muted-2); padding: 7px 22px; }
+.p-rail .i.on { color: var(--accent); background: var(--accent-soft-2); }
+.p-contenu { flex: 1; min-width: 0; }
+.p-entete { background: #fff; border-bottom: 1px solid var(--line); padding: 18px 26px 14px; }
+.p-entete .k { font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.p-entete h2 { margin: 4px 0 0; font-size: 26px; font-weight: 400; }
+.p-corps { padding: 20px 26px; }
+.carte { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; font-size: 13px; }
+.barre { display: flex; gap: 18px; align-items: center; color: var(--muted-2); }
+.barre .on { color: var(--accent); }
+.reglage { display: flex; gap: 12px; align-items: center; }
+.case { width: 15px; height: 15px; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent); }
+.fantome { background: #fff; border: 1px solid var(--line); border-radius: 10px; height: 150px; margin-bottom: 14px; opacity: .55; }
+h3 { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 400; margin: 22px 0 8px; }
+table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 13px; }
+th { font-weight: 400; color: var(--muted); font-size: 11.5px; text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tr.grp td { background: var(--paper); color: var(--muted-2); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 7px 12px; }
+td.adr { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.neuf { color: var(--accent); }
+.faible { color: var(--muted); }
+.ok { color: #3D6B4F; }
+.pied { font-size: 11.5px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+
+/* 2 · le chemin du lien */
+.chemin { display: flex; gap: 26px; align-items: flex-start; justify-content: center; padding: 60px 30px; }
+.cadre { width: 340px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 22px 22px 20px; box-sizing: border-box; font-size: 13px; }
+.cadre .k { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+.cadre h4 { font-size: 18px; font-weight: 400; margin: 10px 0 8px; }
+.cadre p { color: var(--muted-2); line-height: 1.5; margin: 0 0 10px; }
+.cadre .btn { display: flex; justify-content: center; align-items: center; height: 38px; margin-top: 14px; background: var(--accent); color: #fff; border-radius: 8px; }
+.cadre .champ { height: 38px; border: 1px solid var(--line); border-radius: 8px; display: flex; align-items: center; padding: 0 12px; margin-top: 8px; color: var(--muted-2); }
+.cadre .lien { color: var(--accent); text-decoration: underline; }
+.fleche { align-self: center; font-size: 22px; color: var(--muted); }
+.legende { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: -30px; }
+.cadre .bloc { height: 46px; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; background: var(--paper); }
+</style></head>
+<body data-e="1">
+
+<!-- 1 · Accès & usage : « Les applications des magasins » -->
+<section class="ecran" id="e1"><div class="pil">
+  <div class="p-rail"><img class="logo" src="../../../shared/public/assets/img/logo.png" alt="">
+    <div class="portail">Pilotage</div>
+    <div class="g">Franchisés</div><div class="i">Suivi</div><div class="i">Visites</div><div class="i">Formations continues</div><div class="i on">Accès &amp; usage</div>
+    <div class="g">Franchisés Master</div><div class="i">Zones &amp; cheptels</div></div>
+  <div class="p-contenu">
+    <div class="p-entete"><div class="k">Franchisés</div><h2>Accès &amp; usage</h2></div>
+    <div class="p-corps">
+      <div class="carte barre"><span class="on">Usage du dashboard</span><span>Données à compléter</span><span style="margin-left:auto" class="faible">7 j · 30 j · 90 j</span></div>
+      <div class="carte reglage"><span class="case"></span><span>Exiger la connexion des magasins au dashboard</span><span class="ok" style="margin-left:auto">Exigée</span></div>
+      <div class="fantome"></div>
+
+      <h3>Les applications des magasins</h3>
+      <table>
+        <tr><th style="width:30%">Application</th><th style="width:22%">Adresse</th><th>Quand la connexion est exigée</th></tr>
+        <tr class="grp"><td colspan="3">Connexion du magasin · téléphone, PIN, code SMS · 24 h</td></tr>
+        <tr><td>Dashboard</td><td class="adr">/dashboard/</td><td>Connexion demandée</td></tr>
+        <tr><td>Résultat au téléphone</td><td class="adr">/resultat-mobile/</td><td>Connexion demandée</td></tr>
+        <tr><td class="neuf">Catalogue de formation</td><td class="adr">/formation/catalogue/</td><td class="neuf">Connexion demandée (aujourd'hui : ouvert)</td></tr>
+        <tr><td class="neuf">Suivi des visites</td><td class="adr">/suivi/</td><td class="neuf">Le lien du courriel, puis la connexion du magasin (aujourd'hui : le lien seul)</td></tr>
+        <tr><td class="neuf">Audit des fournisseurs</td><td class="adr">/audit/</td><td class="neuf">Le lien du courriel, puis la connexion du magasin (aujourd'hui : le lien seul)</td></tr>
+        <tr class="grp"><td colspan="3">Appareils du magasin · ouverts sans connexion</td></tr>
+        <tr><td>Caisse</td><td class="adr">/caisse/</td><td>Ouvert</td></tr>
+        <tr><td>Production</td><td class="adr">/production/</td><td>Ouvert</td></tr>
+        <tr><td>Planogramme</td><td class="adr">/planogramme/</td><td>Ouvert</td></tr>
+        <tr><td>Tablette des vendeuses</td><td class="adr">/tablette/</td><td>Ouvert</td></tr>
+        <tr><td>Tablette du poste (SOP)</td><td class="adr">/formation/sop/</td><td>PIN du magasin, puis PIN de l'employé</td></tr>
+        <tr><td class="neuf">Tablette d'autocontrôle</td><td class="adr">/autocontrole/</td><td>Ouvert</td></tr>
+        <tr class="grp"><td colspan="3">Liens personnels · pas un magasin, inchangés</td></tr>
+        <tr><td>App employé</td><td class="adr">/pwa/</td><td class="faible">Le compte de l'employé</td></tr>
+        <tr><td>Page du Master</td><td class="adr">/masterzone/</td><td class="faible">Le lien personnel du Master</td></tr>
+        <tr><td>Suivi d'ouverture (futur franchisé)</td><td class="adr">/suivi-franchise/</td><td class="faible">Le PIN du futur franchisé</td></tr>
+      </table>
+      <p class="pied">En rouge : ce qui change. Case décochée, tout reste ouvert comme aujourd'hui. Le siège entre partout, dans tous les magasins.<br>
+        Corrigé au passage : la caisse, la production et la tablette d'autocontrôle lisent aussi la liste des magasins, que la case aurait fermée.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- 2 · Le lien du courriel quand la connexion est exigée -->
+<section class="ecran" id="e2">
+  <div class="chemin">
+    <div class="cadre"><div class="k">Courriel · L'Atelier By</div><h4>L'ordre du jour de votre visite</h4>
+      <p>Bonjour, votre consultant passe jeudi à 10:00. Les points à préparer sont sur votre page de suivi.</p>
+      <p><span class="lien">Ouvrir mon suivi</span></p></div>
+    <div class="fleche">→</div>
+    <div class="cadre"><div class="k">Connexion du magasin</div><h4>Se connecter</h4>
+      <p>Votre téléphone et votre code PIN TF Buddy, puis le code reçu par SMS.</p>
+      <div class="champ">+32 470 12 34 56</div><div class="champ">••••</div><div class="btn">Continuer</div></div>
+    <div class="fleche">→</div>
+    <div class="cadre"><div class="k">Halle · Suivi</div><h4>Votre visite de jeudi</h4>
+      <p>La page de suivi, comme aujourd'hui.</p><div class="bloc"></div><div class="bloc"></div></div>
+  </div>
+  <p class="legende">Déjà connecté sur cet appareil (24 h) : le lien ouvre la page directement. Le lien d'un autre magasin est refusé.</p>
+</section>
+
+</body></html>

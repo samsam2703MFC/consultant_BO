@@ -33,6 +33,17 @@ Ce qui sert à plusieurs domaines (règle de la réorganisation du 19/11/2026) :
   appareils (`ACCES_MAGASIN_APPAREILS` : tablette, caisse, planogramme, production, pwa…) restent ouvertes. Le siège
   entre dans tous les magasins (barre « Vue consultant » du dashboard). Les minutes : `POST /dashboard/presence`, table
   `panel_usage_minute`, une minute par magasin, jamais le siège. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
+  **Les autres applications des magasins** (18/12/2026, Sam : « fais-le » ; maquette `docs/maquettes/acces-applications-magasin`) :
+  quand c'est exigé, le catalogue de formation (`data-magasin="1"` de la garde) demande la même connexion, sauf pour la
+  tablette du poste, qui y lit avec le jeton de son appareil (`ACCES_CATALOGUE_TABLETTE`, GET, `tablette` de `/acces/moi`,
+  `data-tablette="1"`) ; le suivi des visites (`/suivi/`) et l'audit des fournisseurs (`/audit/`) gardent leur lien, mais
+  il faut AUSSI la session du magasin du lien ou du siège (`accesRefusLien`, avant `suRoutePublique` / `auRoutePublique` ;
+  garde `data-magasin="lien"`, qui ne change pas le `?shop` ; 403 pour le lien d'un autre magasin). Restent ouverts : les
+  appareils, dont la tablette d'autocontrôle (`/autocontrole/magasin`) et leur lecture de la liste des magasins (`GET
+  /stores`, `ACCES_APPAREILS_LECTURE`) ; les liens personnels (app employé, page du Master, suivi d'ouverture). La liste
+  montrée au Pilotage : `ACCES_APPLICATIONS`. La page de connexion reste sur le volet Magasin pour ces pages
+  (`versDashboard` de `connexion.js`). `formation/public/formation/garde.js` est la COPIE IDENTIQUE de
+  `shared/public/assets/js/garde.js` (`php shared/bin/tests_portails.php`).
 
 ## Stack
 - **Backend** : PHP ≥ 8.1, sans framework et sans Composer à la racine. PDO MySQL via `shared/src/Db.php`.

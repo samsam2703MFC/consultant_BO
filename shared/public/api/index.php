@@ -425,6 +425,13 @@ try {
     }
 
     // La page du franchisé (suivi/) n'a pas de session du cockpit : le jeton du magasin est sa clé (src/suivi.php).
+    // Quand la connexion des magasins est exigée (18/12/2026), le lien ne suffit plus : la session du magasin du lien (ou
+    // celle du siège) aussi (accesRefusLien) ; le jeton du lien est vérifié ensuite, comme avant.
+    if ((str_starts_with($path, '/suivi/franchise/') || $path === '/suivi/franchise') && accesMagasinsExige()) {
+        $lienShop = $_GET['shop'] ?? (body()['shop'] ?? '');
+        $lienShop = is_scalar($lienShop) ? trim((string) $lienShop) : '';
+        if (($r = accesRefusLien($lienShop)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
+    }
     if (str_starts_with($path, '/suivi/franchise') && ($pub = suRoutePublique($method, $path)) !== null) {
         tempsServeur($tCharge, $tInstall);
         echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -445,6 +452,13 @@ try {
         exit;
     }
     // L'audit des fournisseurs (audit/) : le franchisé répond par son lien personnel, sans session (src/audits.php).
+    // Le même lien et la même session du magasin quand la connexion est exigée (18/12/2026) : le magasin est celui du
+    // destinataire du lien ; un lien illisible est refusé ensuite par la route, comme avant.
+    if ((str_starts_with($path, '/audits/public/') || $path === '/audits/public') && accesMagasinsExige()) {
+        ensureAudits();
+        $lien = auParLien($_GET);
+        if ($lien !== null && ($r = accesRefusLien((string) $lien['dest']['shop_id'])) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
+    }
     if (str_starts_with($path, '/audits/public') && ($pub = auRoutePublique($method, $path)) !== null) {
         tempsServeur($tCharge, $tInstall);
         echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

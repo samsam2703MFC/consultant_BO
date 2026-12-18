@@ -53,3 +53,8 @@
 .acu-tiroir h4 small{letter-spacing:0;text-transform:none;margin-left:6px}
 .acu-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .acu-cx td:last-child{white-space:normal}
+/* Les applications des magasins (18/12/2026) : un titre de section, un tableau rangé par groupe. */
+.acu-h{font:700 10.5px var(--font-ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:22px 0 8px}
+.acu-apps .acu-t td{white-space:normal}
+.acu-apps .acu-t td.acu-adr{color:var(--muted);font-size:12px;white-space:nowrap}
+.acu-apps .acu-t tr.acu-grp td{background:var(--paper);color:var(--muted-2);font:700 10px var(--font-ui);letter-spacing:.12em;text-transform:uppercase;padding:6px 10px}

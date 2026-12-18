@@ -111,7 +111,9 @@ function ep_acces_usage(): array
     }
     $sans = (int) (Db::row("SELECT COUNT(*) n FROM panel_acces_connexion WHERE shop = 0 AND le >= ?", [$du . ' 00:00:00'])['n'] ?? 0);
     return ['jours' => $jours, 'periode' => $n, 'magasins' => $out, 'refusSansMagasin' => $sans, 'reglage' => acuReglage(),
-        'appareils' => ACCES_MAGASIN_APPAREILS];
+        // `applications` (18/12/2026) : chaque application des magasins et son accès quand la connexion est exigée
+        // (shared/src/acces.php, ACCES_APPLICATIONS) ; `appareils` reste pour un onglet du cockpit ouvert avant.
+        'appareils' => ACCES_MAGASIN_APPAREILS, 'applications' => ACCES_APPLICATIONS];
 }
 
 /** Le réglage : exigé (choisi au Pilotage), effectif (il faut aussi la connexion du siège fermée), le mode. */

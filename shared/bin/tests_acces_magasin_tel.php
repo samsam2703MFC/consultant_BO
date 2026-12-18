@@ -85,6 +85,8 @@ function journalAdd(string $a, string $k, ?string $p, string $m, ?string $ts = n
 function ep_stores(): array { return [['id' => 3, 'nom' => 'Gosselies', 'status' => 'Ouvert'], ['id' => 4, 'nom' => 'Halle', 'status' => 'Ouvert'], ['id' => 9, 'nom' => 'Ancien', 'status' => 'Fermé']]; }
 function connexionFermeture(): bool { return (bool) ($GLOBALS['fermeture'] ?? false); }
 function connexionIdentite(): ?array { return $GLOBALS['siege'] ?? null; }
+// La tablette du poste (formation/src/tablettes.php) : un appareil ouvert par le PIN du magasin, ou aucun.
+function tabAppareil(): ?array { return !empty($GLOBALS['tablette']) ? ['acces' => 1, 'magasin' => 1, 'nom' => 'Gosselies', 'shop' => '3'] : null; }
 final class PanelApi { public static function config(): array { return ['base' => $GLOBALS['tfb']]; } public static ?string $jetonImpose = null; }
 
 foreach (['base' => ['cx' => [], 'min' => []], 'reglages' => [], 'corps' => [], 'journal' => [], 'sql' => [], 'tfb' => 'http://127.0.0.1:1'] as $k => $v) { $GLOBALS[$k] = $v; }
@@ -113,8 +115,11 @@ if (($argv[1] ?? '') === '--cas') {
         $exp = time() + 3600;
         $_COOKIE['cockpit_m'] = $c['cookie'] ?? accesCookieMagasin('3', 1, $exp);
     }
-    $_GET = $c['get'] ?? []; $_SERVER['REQUEST_METHOD'] = 'GET';
-    $r = accesRefus('GET', $c['path']);
+    $GLOBALS['tablette'] = $c['tablette'] ?? false;
+    $m = $c['methode'] ?? 'GET';
+    $_GET = $c['get'] ?? []; $_SERVER['REQUEST_METHOD'] = $m;
+    // `lien` : une page à lien du franchisé (suivi, audit) pour ce magasin (accesRefusLien), sinon la garde de l'API.
+    $r = array_key_exists('lien', $c) ? accesRefusLien($c['lien']) : accesRefus($m, $c['path']);
     echo json_encode($r === null ? 200 : $r[0]);
     exit;
 }
@@ -171,6 +176,31 @@ ok('exigée : un cookie à la signature changée ne vaut rien (401)', cas($dash 
     'cookie' => "3.1.$exp." . str_repeat('a', 64)]) === 401);
 ok('exigée : le siège ouvre tous les magasins', cas(['path' => '/dashboard/barre/notifications', 'get' => ['shop' => '4'], 'exigee' => 'exigee', 'fermeture' => true, 'siege' => true]) === 200);
 ok('une session de magasin n’ouvre pas le Pilotage (401 : le siège seul)', cas(['path' => '/franchises/acces-usage', 'fermeture' => true, 'session' => true]) === 401);
+
+echo "\nLes applications des magasins (18/12/2026)\n";
+$ex = ['exigee' => 'exigee', 'fermeture' => true];
+ok('exigée : la caisse, la production et l’autocontrôle lisent la liste des magasins (GET /stores)', cas(['path' => '/stores'] + $ex) === 200);
+ok('exigée : /stores en écriture ne passe pas sans session (401)', cas(['path' => '/stores', 'methode' => 'POST'] + $ex) === 401);
+ok('exigée : sous /stores/…, seule la liste est ouverte (401)', cas(['path' => '/stores/3/x'] + $ex) === 401);
+ok('exigée : la tablette d’autocontrôle reste ouverte', cas(['path' => '/autocontrole/magasin/produits', 'get' => ['shop' => '3']] + $ex) === 200
+    && cas(['path' => '/autocontrole/magasin/controles', 'methode' => 'POST'] + $ex) === 200);
+ok('exigée : le catalogue de formation demande la connexion (401)', cas(['path' => '/formation/sop/liste'] + $ex) === 401
+    && cas(['path' => '/formation/mediatheque/liste'] + $ex) === 401);
+ok('exigée : sa session ouvre le catalogue', cas(['path' => '/formation/sop/liste', 'session' => true] + $ex) === 200);
+ok('exigée : la tablette du poste lit le catalogue avec son jeton', cas(['path' => '/formation/sop/liste', 'tablette' => true] + $ex) === 200
+    && cas(['path' => '/formation/ref/fiches/photo/12', 'tablette' => true] + $ex) === 200 && cas(['path' => '/formation/equipe-ia', 'tablette' => true] + $ex) === 200);
+ok('exigée : le jeton de la tablette n’ouvre rien d’autre (401)', cas($dash + ['tablette' => true] + $ex) === 401
+    && cas(['path' => '/formation/recherche/x', 'methode' => 'POST', 'tablette' => true] + $ex) === 401);
+ok('pas exigée : le lien du suivi suffit, comme avant', cas(['lien' => '3']) === 200 && cas(['lien' => '3', 'fermeture' => true]) === 200);
+ok('exigée : le lien du suivi sans session, 401', cas(['lien' => '3'] + $ex) === 401);
+ok('exigée : le lien de son magasin, avec sa session', cas(['lien' => '3', 'session' => true] + $ex) === 200);
+ok('exigée : le lien d’un autre magasin, 403', cas(['lien' => '4', 'session' => true] + $ex) === 403 && cas(['lien' => '', 'session' => true] + $ex) === 403);
+ok('exigée : le siège ouvre le lien de tous les magasins', cas(['lien' => '4', 'siege' => true] + $ex) === 200);
+ok('exigée : le jeton de la tablette n’ouvre pas un lien (401)', cas(['lien' => '3', 'tablette' => true] + $ex) === 401);
+ok('la liste des applications du Pilotage : trois groupes, chaque ligne complète',
+    count(array_unique(array_column(ACCES_APPLICATIONS, 'groupe'))) === 3
+    && count(array_filter(ACCES_APPLICATIONS, static fn ($a) => count(array_filter([$a['nom'], $a['adresse'], $a['acces']])) === 3)) === count(ACCES_APPLICATIONS));
+
 echo "\nLa garde, mode console\n";
 ok('sans session : 401', cas($dash + ['mode' => 'console']) === 401);
 ok('sa session : son magasin passe, un autre 403', cas($dash + ['mode' => 'console', 'session' => true]) === 200
