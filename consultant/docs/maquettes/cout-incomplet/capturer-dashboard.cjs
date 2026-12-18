@@ -4,8 +4,10 @@
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8098 -t <site> <site>/router.php &
  *   BANC_ACCES=panel php -S 127.0.0.1:8097 panel/docs/maquettes/clients-panel/banc/banc.php &
  *   node consultant/docs/maquettes/cout-incomplet/capturer-dashboard.cjs [apres]
- * « apres » : la variante A, sans la partie coût (le coût incomplet passe au cockpit). */
-const APRES = process.argv[2] === 'apres';
+ * « apres » : la variante A, sans la partie coût (le coût incomplet passe au cockpit).
+ * « code » (18/12/2026) : le dashboard codé, sur la réponse d'avant (avec `cout`, comme un serveur pas encore livré) :
+ * la carte ne la montre plus ; capture code-3-dashboard.png. */
+const MODE = process.argv[2] || '', APRES = MODE === 'apres', CODE = MODE === 'code';
 const pw = require('playwright'), path = require('path');
 const BANC = 'http://127.0.0.1:8097/api/cockpit';
 const RSJ = { ok: true, date: '2026-12-17', service: { surPlace: 46, emporter: 163, livraison: 16 },
@@ -37,9 +39,9 @@ const RSJ = { ok: true, date: '2026-12-17', service: { surPlace: 46, emporter: 1
   const carte = p.locator('.db-card', { hasText: 'Le résumé du jour (TF Buddy)' });
   await carte.waitFor({ timeout: 40000 });
   await p.addStyleTag({ content: '.tu-annonce{display:none!important}' });
-  if (!APRES) { await carte.locator('details').evaluate(e => { e.open = true; }); }
+  if (!APRES && !CODE) { await carte.locator('details').evaluate(e => { e.open = true; }); }
   await carte.scrollIntoViewIfNeeded(); await p.waitForTimeout(800);
   const bb = await carte.boundingBox();
-  await p.screenshot({ path: path.join(__dirname, APRES ? 'apres-3-dashboard-A.png' : 'avant-dashboard-resume-jour.png'), clip: { x: bb.x - 16, y: bb.y - 16, width: bb.width + 32, height: bb.height + 32 } });
+  await p.screenshot({ path: path.join(__dirname, CODE ? 'code-3-dashboard.png' : (APRES ? 'apres-3-dashboard-A.png' : 'avant-dashboard-resume-jour.png')), clip: { x: bb.x - 16, y: bb.y - 16, width: bb.width + 32, height: bb.height + 32 } });
   await b.close();
 })();

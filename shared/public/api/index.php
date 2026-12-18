@@ -68,6 +68,7 @@ require __DIR__ . '/../../../consultant/src/verification_correction.php';   // R
 require __DIR__ . '/../../../consultant/src/verification_matieres_prix.php';   // Recettes à corriger › Matières premières (14/11/2026)
 require __DIR__ . '/../../../consultant/src/verification_matiere_edition.php';   // … › la fiche d'une matière, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/verification_references.php';   // … › références et pertes, par lot (26/11/2026)
+require __DIR__ . '/../../../consultant/src/cout_incomplet.php';   // … › Coût incomplet · TF Buddy : le pourquoi, pour le réseau (18/12/2026)
 require __DIR__ . '/../../../consultant/src/produit_parametrage.php';         // Produits › Paramétrage : la fiche d'un produit, modifiable (14/11/2026)
 require __DIR__ . '/../../../consultant/src/categories_sections.php';        // Produits › Catégories et sections : la zone de chaque catégorie, écrite dans TF Buddy (29/11/2026)
 require __DIR__ . '/../../../consultant/src/completude_erp.php';            // Complétude ERP : les jauges, pondérées par les ventes, tout par l'API (29/11/2026)
@@ -566,6 +567,8 @@ function route(string $method, string $path): mixed
     if (($c = tclRoute($method, $path)) !== null) { return $c; }
     // Franchisés Master (03/12/2026) : zones, cheptels, redevances, actions fantômes, réglages (consultant/src/masters.php).
     if (($c = mstRoute($method, $path)) !== null) { return $c; }
+    // Recettes à corriger › Coût incomplet · TF Buddy (18/12/2026) : pourquoi le coût matière manque, pour le réseau (consultant/src/cout_incomplet.php).
+    if (($c = cinRoute($method, $path)) !== null) { return $c; }
     // Vérification › Frais fixes (05/12/2026) : la structure de marque, le mois de chaque magasin, corriger, effacer (consultant/src/frais_fixes.php).
     if (($c = ffxRoute($method, $path)) !== null) { return $c; }
     // Dashboard › Mon catalogue : relayé à l'API d'intégration du Marketing (src/catalogues_magasin.php).

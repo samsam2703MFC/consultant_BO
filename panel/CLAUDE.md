@@ -637,7 +637,9 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     se cherche dans TF Buddy ; une tournée a jusqu'à six créneaux par jour ; ses arrêts se réordonnent, se retirent,
     s'ajoutent, prennent l'ordre optimisé (`POST /dashboard/livraison/arrets`) ; la fiche de production d'un bureau ; la
     raison d'une fermeture est obligatoire ; licence et redevances en texte en haut (`/dashboard/barre/alertes`) ; le
-    résumé du jour sous le P&L de l'Opérationnel (`/dashboard/caisse/resume-jour`).
+    résumé du jour sous le P&L de l'Opérationnel (`/dashboard/caisse/resume-jour` : services et vendeurs ; plus le coût
+    matière incomplet ni son « pourquoi » depuis le 18/12/2026, variante A : réglages du réseau, traités au cockpit,
+    Complétude ERP › Coût incomplet · TF Buddy, voir `consultant/CLAUDE.md`).
   - **Produits et Production** : le détail En caisse se lit dans `products[0]` ; mouvements (`movement_type`, `direction`,
     filtres, CSV) ; stock à 4 décimales ; tarifs datés, B2B, IT/PL, plusieurs catégories, allergènes, fiche technique ; une
     case vide du modèle prend la proposition de TF Buddy. Le registre de production de TF Buddy, sans doublon : une perte

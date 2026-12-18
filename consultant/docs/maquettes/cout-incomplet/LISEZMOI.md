@@ -7,7 +7,8 @@ Lecture : la carte du dashboard dit au magasin **pourquoi** le coût matière du
 configurée, emballage invalide, matière sans valeur…), mais le magasin ne peut rien y faire (ce sont des réglages du
 réseau). On retire ce « pourquoi » du dashboard et on le traite au cockpit, pour tout le réseau, avec de quoi corriger.
 
-**Rien n'est codé : maquette à valider.**
+Validée le 18/12/2026 (« Fais avec reco » : l'onglet du cockpit, la variante A au dashboard) ; codée le même jour,
+voir « Code » plus bas.
 
 ## Les fichiers
 
@@ -52,7 +53,30 @@ cockpit le lit. Déduction : recette lue par `/shops/{s}/recipes/{id}/cost`, emb
 (19 294 €) pèsent à eux seuls 43 % du manque. Le détail « pas de prix à Gosselies et à Halle » et le contenu du tiroir
 (Sachet cougnou kraft, Étiquette ronde) sont **fictifs** : `/packages/{id}` n'est pas lisible d'ici.
 
-## À trancher
+## Tranché
 
-1. Dashboard : A ou B ?
-2. Coût gardé à la vente : « rien à faire » suffit-il, ou faut-il chercher dans TF Buddy un recalcul des ventes passées ?
+1. Dashboard : A (recommandé), codé.
+2. Coût gardé à la vente : « rien à faire » (recommandé) ; la ligne sort avec les jours.
+
+## Code (18/12/2026)
+
+- Serveur : `consultant/src/cout_incomplet.php` (préfixe `cin`), routes `GET /verification/cout-incomplet` et
+  `GET /verification/cout-incomplet/emballage?id=`, siège seul ; GET seulement, jamais `flatten`. Tests :
+  `php consultant/bin/tests_cout_incomplet.php`.
+- Écran : `consultant/public/assets/js/verification-cout-vals.js`, `verification-cout-tpl.js`, styles `cim-` de
+  `shared/public/assets/css/verification.css`.
+- Dashboard : `ep_caisse_resume_jour` (`panel/src/caisse.php`) ne lit plus `daily-summary` et ne rend plus `cout` ;
+  `opResumeJour` (`dashboard.js`) garde les services et les vendeurs.
+
+| Capture | Ce que c'est |
+|---|---|
+| `code-1-cockpit-cout-incomplet.png` | Le vrai écran, sur l'analyse réelle du 18/12/2026 (lue par le vrai module) |
+| `code-2-cockpit-emballage.png` | Le tiroir de l'emballage n° 8 : son contenu est **FICTIF** (dit dans le tiroir) |
+
+`node consultant/docs/maquettes/cout-incomplet/capturer-code.cjs <analyse.json> <dossier des fixtures>` : l'analyse
+réelle n'est pas dans le dépôt (ventes par produit, dépôt public) ; elle se refait par le module sur l'API de TF Buddy.
+
+Lectures du 18/12/2026 depuis une session cloud : ventes 200, `products/available` 200, `recipes/{id}/cost` 200 (98) ;
+`daily-summary` et `packages/{id}/cost` 401. L'écran le dit (« cause déduite »). Le compte du cockpit en ligne les lit
+peut-être : alors les causes viennent de TF Buddy et le tiroir montre le vrai contenu, sans rien changer au code.
+Chiffres de la capture : 69,1 % du CA a un coût connu ; Emballage 61 375 €, Recette 32 094 €, Coût gardé 26 595 €.

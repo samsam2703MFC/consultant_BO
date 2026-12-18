@@ -104,6 +104,21 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   non, jamais la valeur ; « pas lu » si TF Buddy ne répond pas) ; le réglage « Exiger la connexion des magasins »
   (409 tant que la connexion du siège n'est pas fermée). Captures au banc : `node
   docs/maquettes/acces-dashboard-magasin/capturer-code.cjs`. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
+- **Coût incomplet · TF Buddy** (18/12/2026, Sam : « Le résumé du jour (TF Buddy) — take from dashboard franchisé,
+  retravailler tout le manquant dans le cockpit de pilotage (recette, emballage…) », puis « Fais avec reco » ; maquette et
+  captures `docs/maquettes/cout-incomplet/`) : 3e onglet de Complétude ERP › Recettes à corriger (`vm-bascule`), siège
+  seul. `src/cout_incomplet.php` (préfixe `cin`) lit par l'API de TF Buddy, en GET seulement (jamais `flatten`) : les
+  ventes `COST_INCOMPLETE` de 30 jours (`statistics/sales/product-category-groups`), la raison de chaque produit
+  (`daily-summary › cost_details`, un jour par appel, gardé 40 jours), `products/available` (`id_recipe`, `id_package`),
+  `recipes/{id}/cost` (un jour) et `packages/{id}/cost`. Trois groupes : **Emballages** (une ligne par emballage, le
+  tiroir : ses matières et leur prix par magasin, « Poser le prix » → fiche matière, ses produits), **Recettes** (sans
+  recette, formule, vide, à configurer, emballage dans la recette, matière sans prix, pesé, supplément, portion : les
+  gestes de Recettes à corriger) et **Coût gardé à la vente** (recette complète aujourd'hui : rien à faire). Quand
+  `daily-summary` est refusé, la cause est **déduite** (recette et emballage lus) et c'est écrit. Routes
+  `GET /verification/cout-incomplet[?rafraichir=1]` (analyse gardée 1 h) et `GET /verification/cout-incomplet/emballage?id=`.
+  Écrans `assets/js/verification-cout-{vals,tpl}.js`, styles `cim-` de `verification.css`. Le dashboard ne dit plus le
+  coût (`ep_caisse_resume_jour`, `panel/`). Tests : `php consultant/bin/tests_cout_incomplet.php` ; captures :
+  `node docs/maquettes/cout-incomplet/capturer-code.cjs <analyse.json> <fixtures>`.
 - **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
   l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
   galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo
