@@ -76,6 +76,8 @@ require __DIR__ . '/../../../consultant/src/acces_usage.php';              // Fr
 require __DIR__ . '/../../../consultant/src/frais_fixes.php';              // Vérification › Frais fixes : structure, correction, hors structure (05/12/2026)
 require __DIR__ . '/../../../consultant/src/masters.php';                  // Franchisés Master : zones, cheptels, redevances, actions fantômes, /masterzone/ (03/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
+require __DIR__ . '/../../../consultant/src/visio_reunion.php';             // La visio : lien par participant, sujets du helpdesk, compte rendu, preuve de fin (18/12/2026)
+require __DIR__ . '/../../../consultant/src/helpdesk_courriels.php';        // La boîte helpdesk@ lue en IMAP : preuves de fin des actions (18/12/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
 require __DIR__ . '/../../../consultant/src/fil_franchise.php';             // Le fil du franchisé : notes, photos, captures, étiquettes, fils (19/11/2026)
 require __DIR__ . '/../../../consultant/src/verification_flux.php';
@@ -428,6 +430,13 @@ try {
         exit;
     }
 
+    // La page d'un participant d'une visio (reunion/, 18/12/2026) : pas de session, son lien personnel est sa clé (consultant/src/visio_reunion.php).
+    if (str_starts_with($path, '/visio/reunion') && ($pub = vioRoutePublique($method, $path)) !== null) {
+        tempsServeur($tCharge, $tInstall);
+        echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     // La page du Master (/masterzone/, 03/12/2026) : pas de session du cockpit, son lien personnel est sa clé (consultant/src/masters.php).
     if (($pub = mstRoutePublique($method, $path)) !== null) {
         tempsServeur($tCharge, $tInstall);
@@ -614,6 +623,11 @@ function route(string $method, string $path): mixed
     if (($c = cpgRoute($method, $path)) !== null) { return $c; }
     // Le fil du Plan d'action (18/12/2026, consultant/src/plan_fil.php) : visites, visios, rapports, actions du magasin.
     if (($c = pafRoute($method, $path)) !== null) { return $c; }
+    // La visio (18/12/2026, consultant/src/visio_reunion.php) : participants et sujets, compte rendu, PDF, terminer une action.
+    if (($c = vioRoute($method, $path)) !== null) { return $c; }
+    // La boîte helpdesk@ (18/12/2026, consultant/src/helpdesk_courriels.php) : l'horloge et les courriels à proposer en preuve.
+    if ($method === 'GET' && $path === '/helpdesk/courriels/cron') { return ep_helpdesk_courriels_cron(); }
+    if ($method === 'GET' && $path === '/helpdesk/courriels') { return ep_helpdesk_courriels(); }
     // Se former et aide › Assistance (03/12/2026, panel/src/assistance_tfb.php).
     if (($c = astRoute($method, $path)) !== null) { return $c; }
     // Trésorerie › Redevances (03/12/2026, panel/src/redevances_tfb.php).
