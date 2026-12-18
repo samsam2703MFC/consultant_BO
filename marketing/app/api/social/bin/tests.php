@@ -6391,6 +6391,11 @@ check('vérification : Trooper lit ses missions (GET /verifications), chacune no
 check('vérification : un post inconnu — la vue répond vide, revérifier 404', $code === 200 && $code2 === 404);
 socStateSave(['shops' => [['id' => '4', 'langs' => ['fr']]]]);
 
+echo "Publication par le community manager\n";
+// Les tables du 18/12/2026 (plan docs/superpowers/plans/2026-12-18-publication-fb-ig-agent-cm.md, tâche 1).
+check('tables cm', Db::hasTable('mar_sa_cm_conversation', true) && Db::hasTable('mar_sa_validation', true) && Db::hasTable('mar_sa_releve', true));
+/*CMPUB-FIN*/
+
 echo "Authentification partagée avec le cockpit\n";
 Db::exec("INSERT INTO ceo_app_setting VALUES ('authSecret', ?), ('authPasswordHash', ?)", [json_encode('S3CR3T'), json_encode(password_hash('x', PASSWORD_DEFAULT))]);
 $exp = (string) (time() + 3600);
