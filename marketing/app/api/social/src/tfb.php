@@ -102,6 +102,46 @@ final class Tfb
     }
 
     /**
+     * POST multipart authentifié (18/12/2026 : la story du community manager versée dans la médiathèque de TF Buddy,
+     * `POST /admin/media-library`). $champs : [[nom, valeur], …] ; $fichiers : nom => {octets, type, nom}. Envoyé par
+     * cURL (`CURLStringFile`), comme le versement du Marketing qui passe (MediaTfbService). Un 401 renouvelle le jeton
+     * une fois. Rend le JSON décodé ; TfbError avec le code et le message de TF Buddy sinon. En recette, le transport
+     * reçoit la description de l'envoi en JSON (champs, et pour chaque fichier son type, son nom et sa taille).
+     */
+    public static function envoyer(string $path, array $champs, array $fichiers, string $realm = 'admin', int $timeout = 180): mixed
+    {
+        $url = str_starts_with($path, 'http') ? $path : self::base() . '/' . ltrim($path, '/');
+        for ($essai = 0; $essai < 2; $essai++) {
+            $h = ['Authorization: Bearer ' . self::jeton($realm, $essai > 0)];
+            if (self::$transport) {
+                $desc = ['champs' => $champs, 'fichiers' => array_map(static fn (array $f) => ['type' => (string) $f['type'], 'nom' => (string) $f['nom'],
+                    'taille' => strlen((string) $f['octets'])], $fichiers)];
+                [$code, $b] = (self::$transport)('POST', $url, array_merge($h, ['Content-Type: multipart/form-data']), (string) json_encode($desc));
+            } else {
+                $post = [];
+                foreach ($champs as [$k, $v]) { $post[(string) $k] = (string) $v; }
+                foreach ($fichiers as $k => $f) { $post[(string) $k] = new CURLStringFile((string) $f['octets'], (string) $f['nom'], (string) $f['type']); }
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_POST => true,
+                    CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $h), CURLOPT_POSTFIELDS => $post]);
+                $r = curl_exec($ch);
+                $code = $r === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $b = $r === false ? curl_error($ch) : (string) $r;
+                curl_close($ch);
+            }
+            if ($code === 401 && $essai === 0) { continue; }
+            $j = json_decode((string) $b, true);
+            if ($code < 200 || $code >= 300) {
+                $dit = is_array($j) ? ($j['error']['message'] ?? $j['message'] ?? $j['error']['code'] ?? $j['error'] ?? '') : '';
+                $dit = is_scalar($dit) ? trim((string) $dit) : '';
+                throw new TfbError('POST ' . $path . ' → HTTP ' . $code . ($dit !== '' ? ' (' . mb_substr($dit, 0, 200) . ')' : ''), $code);
+            }
+            return $j;
+        }
+        throw new TfbError('POST ' . $path . ' → 401', 401);
+    }
+
+    /**
      * Plusieurs GET authentifiés, $parallele à la fois (12/12/2026 : les fiches des promotions, lues à chaque fois) :
      * [chemin => JSON décodé, ou null si illisible]. Un 401 renouvelle le jeton et relit ce chemin seul (get).
      */

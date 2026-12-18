@@ -54,7 +54,7 @@ navigateur sans écran rejoue la scène à chaque instant, ffmpeg en fait le MP4
   - la validation (valideur, échéance, décision, motif) ;
   - les relevés J+1 / J+7.
 - **La validation** vaut pour les publications de cet agent dans le Marketing. L'espace boutique ne change pas.
-- **La story** est rendue sur le serveur de la régie : la scène rejouée en 1080 × 1920, navigateur sans écran et ffmpeg, MP4 H.264 à 30 images/s, rangé à côté de la source sur OVH S3.
+- **La story** est rendue sur le serveur de la régie : la scène rejouée en 1080 × 1920, navigateur sans écran et ffmpeg, MP4 H.264 à 30 images/s, versé dans la médiathèque de TF Buddy (18/12/2026 : pas d'OVH).
 - **Aucun prix ni texte d'offre n'est inventé** : le prix est celui du magasin ou de la promotion du réseau en ligne. Une donnée qui manque est demandée.
 
 ## À valider

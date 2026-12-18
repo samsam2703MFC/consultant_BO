@@ -15,6 +15,8 @@ Video Feest et Story Feest de « Écrans LED Promotions Néerlandaises »).
    pour les franchisés, décision du 04/12/2026).
 3. **Vidéo écran vers story** : rendu sur le serveur de la régie (la scène rejouée en 1080 × 1920, navigateur sans écran
    et ffmpeg), MP4 H.264 rangé à côté de la source sur OVH S3, le stockage de la régie (pas Cloudflare R2).
+   **Remplacé le 18/12/2026** (Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy ») : le MP4 reste sur
+   le serveur de la régie et le Social le verse dans la médiathèque de TF Buddy, d'où Meta le reçoit par un lien signé.
 4. **Références** : les maquettes avant / après partent des écrans Claude Design, lus depuis la session par les
    artefacts de Sam (`list_artifacts`, `list_files`, `read_file`) :
    - « Trooper : assistant IA mobile », fichier `project/Trooper SaaS Maquettes.dc.html` : **1j** (questions 1/2 : type,

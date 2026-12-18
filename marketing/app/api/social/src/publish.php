@@ -362,11 +362,14 @@ const SOC_STORY_DUREE_MIN = 3;
 const SOC_STORY_DUREE_MAX = 60;
 
 /**
- * Le média d'une story : [image, null] ou [null, vidéo]. La vidéo de la story (`storyVideo`, MP4 9:16 rendu par la régie
- * pour le community manager) d'abord ; sinon son visuel 9:16 (`storyImg`, post + story), sinon le visuel du post (story seule).
+ * Le média d'une story : [image, null] ou [null, vidéo]. La vidéo de la story (MP4 9:16 rendu par la régie pour le community
+ * manager, versé dans la médiathèque de TF Buddy : `storyTfbId`) d'abord ; sinon son visuel 9:16 (`storyImg`, post + story), sinon le visuel du post (story seule).
  */
 function socStoryMedia(array $post): array
 {
+    // La story du community manager est dans la médiathèque de TF Buddy (18/12/2026) : Meta reçoit un lien signé à l'instant
+    // (15 min, le temps qu'il aille chercher le MP4), jamais la route des écrans qui demande une session.
+    if ((int) ($post['storyTfbId'] ?? 0) > 0) { return [null, socCmPubLienTfb((int) $post['storyTfbId'], 'video')]; }
     $sv = (string) ($post['storyVideo'] ?? '');
     if ($sv !== '' && !str_starts_with($sv, 'data:')) { return [null, $sv]; }
     [$imgs, $video] = socMedias($post);

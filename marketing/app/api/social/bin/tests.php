@@ -6475,37 +6475,79 @@ check('cm : Wavre (sans Instagram) — Facebook seulement, et le magasin du cont
     && array_column($ca['question']['choix'], 'valeur') === ['fb'], json_encode($ca['question']));
 [$code, $b] = $fr('POST', '/siege/publications/conversations/' . $ca['id'] . '/abandon');
 check('cm : abandonner', $code === 200 && $b['statut'] === 'abandonnee');
-// Soumettre au franchiseur (tâche 3) : la vidéo vient du stockage de la régie (réglage regie_s3_base), rien n'entre dans la file.
+// Soumettre au franchiseur (tâche 3) : la vidéo rendue par la régie est versée dans la médiathèque de TF Buddy
+// (18/12/2026, Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy »), rien n'entre dans la file.
 $cmSoum = static fn (string $id, array $b) => $fr('POST', '/siege/publications/conversations/' . $id . '/soumettre', $b);
-$cmS3Avant = socSetting('regie_s3_base');
-socSettingDelete('regie_s3_base');
-[$code, $b] = $cmSoum($cmId, ['video' => 'https://s3.regie.test/atelier/stories/buche.mp4']);
-check('cm soumettre : sans le stockage de la régie réglé → 422, dit pourquoi', $code === 422 && str_contains((string) $b['error'], 'regie_s3_base'), json_encode($b));
-socSettingPut('regie_s3_base', 'https://s3.regie.test/atelier/', false);
-[$code, $b] = $cmSoum($cmId, ['video' => 'http://ailleurs/x.mp4']);
-check('cm soumettre : une vidéo hors du stockage de la régie (http://ailleurs/x.mp4) → 422', $code === 422, json_encode([$code, $b]));
-[$code] = $cmSoum($cmId, ['video' => 'https://s3.regie.test/atelier/stories/buche.mov']);
-[$code2] = $cmSoum($cmId, ['video' => 'https://s3.regie.test/atelier/stories/buche.mp4', 'apercu' => 'https://ailleurs.test/a.jpg']);
-check('cm soumettre : pas un MP4 → 422 ; aperçu hors de la régie → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
-[$code, $b] = $cmSoum($cmRegie, ['video' => 'https://s3.regie.test/atelier/stories/buche.mp4']);
-check('cm soumettre : une question reste (« Quand ? ») → 409', $code === 409 && str_contains((string) $b['error'], 'Quand'), json_encode([$code, $b]));
-$cmVideo = 'https://s3.regie.test/atelier/stories/buche.mp4';
-$cmApercu = 'https://s3.regie.test/atelier/stories/buche.jpg';
+// La régie simulée : ses stories rendues, sur ce serveur (http://127.0.0.1:8080/signage/stories/<rendu>.mp4|.jpg).
+$cmRendu = str_repeat('a1', 12); $cmRenduNonMp4 = str_repeat('b2', 12); $cmRenduRefuse = str_repeat('c3', 12);
+$cmRegieLus = [];
+SocRegie::$transport = static function (string $url) use (&$cmRegieLus, $cmRendu, $cmRenduNonMp4, $cmRenduRefuse): array {
+    $cmRegieLus[] = $url;
+    if (!preg_match('#^http://127\.0\.0\.1:8080/signage/stories/([a-f0-9]{24})\.(mp4|jpg)$#', $url, $m)) { return [404, '']; }
+    if (!in_array($m[1], [$cmRendu, $cmRenduNonMp4, $cmRenduRefuse], true)) { return [404, '404 — introuvable']; }
+    if ($m[2] === 'jpg') { return [200, "\xFF\xD8\xFF\xE0" . str_repeat('j', 64)]; }
+    return [200, $m[1] === $cmRenduNonMp4 ? '<html>pas une vidéo</html>' : "\x00\x00\x00\x18ftypisom" . str_repeat('v', 256)];
+};
+// TF Buddy simulé : la médiathèque (dépôt, liens signés), le reste à la recette générale.
+$cmTfbAvant = Tfb::$transport; $cmTfbEnvois = []; $cmTfbProchain = 900;
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$cmTfbEnvois, &$cmTfbProchain, $cmTfbAvant, $cmRenduRefuse): array {
+    $p = (string) parse_url($url, PHP_URL_PATH);
+    if ($m === 'POST' && $p === '/api/v1/admin/media-library') {
+        $d = json_decode((string) $body, true);
+        $cmTfbEnvois[] = $d;
+        if (str_contains(json_encode($d), $cmRenduRefuse)) { return [422, json_encode(['error' => ['code' => 'MEDIA_INVALID', 'message' => 'Media invalide']])]; }
+        return [200, json_encode(['data' => ['id' => $cmTfbProchain++, 'duplicate' => false]])];
+    }
+    if ($m === 'GET' && preg_match('#^/api/v1/media-library/(\d+)/preview$#', $p, $mm)) {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        return [200, json_encode(['data' => ['url' => 'https://cdn.tfbuddy.test/' . $mm[1] . (isset($q['variant']) ? '-' . $q['variant'] . '.jpg' : '.mp4') . '?sig=1']])];
+    }
+    return $cmTfbAvant($m, $url, $h, $body);
+};
+$cmVideoDe = static fn (string $rendu) => 'https://185.180.206.46/signage/stories/' . $rendu . '.mp4';
+$cmVideo = $cmVideoDe($cmRendu);
+[$code] = $cmSoum($cmId, ['video' => 'http://ailleurs/x.mp4']);
+[$code2] = $cmSoum($cmId, ['video' => 'https://185.180.206.46/signage/stories/' . $cmRendu . '.mov']);
+check('cm soumettre : une vidéo qui n’est pas une story de la régie (…/stories/<rendu>.mp4) → 422, pas un MP4 → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
+[$code, $b] = $cmSoum($cmId, ['video' => $cmVideoDe(str_repeat('d4', 12))]);
+check('cm soumettre : la régie ne rend pas ce rendu → 422, « relancez le rendu », rien de versé', $code === 422 && str_contains((string) $b['error'], 'relancez le rendu') && $cmTfbEnvois === [], json_encode($b));
+[$code, $b] = $cmSoum($cmId, ['video' => $cmVideoDe($cmRenduNonMp4)]);
+check('cm soumettre : le fichier de la régie n’est pas un MP4 → 422, rien de versé', $code === 422 && str_contains((string) $b['error'], 'MP4') && $cmTfbEnvois === [], json_encode($b));
+$cmRegieLus = [];
+[$code, $b] = $cmSoum($cmRegie, ['video' => $cmVideo]);
+check('cm soumettre : une question reste (« Quand ? ») → 409, sans lire la régie ni rien verser', $code === 409 && str_contains((string) $b['error'], 'Quand')
+    && $cmRegieLus === [] && $cmTfbEnvois === [], json_encode([$code, $b]));
+[$code, $b] = $cmSoum($cmId, ['video' => $cmVideoDe($cmRenduRefuse)]);
+[, $cvRef] = $fr('GET', '/siege/publications/conversations/' . $cmId);
+check('cm soumettre : TF Buddy refuse le média → 502 avec sa raison, la conversation reste en cours', $code === 502 && str_contains((string) $b['error'], 'Media invalide')
+    && $cvRef['statut'] === 'en_cours', json_encode([$code, $b]));
+$cmTfbEnvois = [];
+$cmApercu = 'https://185.180.206.46/signage/stories/' . $cmRendu . '.jpg';
 [$code, $b] = $cmSoum($cmId, ['video' => $cmVideo, 'apercu' => $cmApercu]);
 $cmContent = (string) ($b['contentId'] ?? '');
 check('cm soumettre → 201 {contentId}', $code === 201 && $cmContent !== '', json_encode([$code, $b]));
 $cmRow = Db::row('SELECT * FROM mar_sa_content WHERE id = ?', [$cmContent]) ?? [];
 $cmData = json_decode((string) ($cmRow['data'] ?? '{}'), true) ?: [];
-check('cm soumettre : le post est « À valider », Story, data.origine cm, story seule, la vidéo et l’aperçu de la régie', ($cmRow['statut'] ?? '') === 'À valider'
-    && ($cmRow['type'] ?? '') === 'Story' && ($cmData['origine'] ?? '') === 'cm' && ($cmData['story'] ?? '') === 'seule' && ($cmData['storyVideo'] ?? '') === $cmVideo
-    && ($cmData['storyImg'] ?? '') === $cmApercu && ($cmRow['boutiques'] ?? '') === '4' && (int) $cmRow['facebook'] === 1 && (int) $cmRow['instagram'] === 1
+$cmEcranV = '/marketing/social/api/v1/social/siege/publications/medias/' . $cmContent . '/video';
+$cmEcranA = '/marketing/social/api/v1/social/siege/publications/medias/' . $cmContent . '/apercu';
+$cmEnvoi = $cmTfbEnvois[0] ?? [];
+$cmChamps = array_column($cmEnvoi['champs'] ?? [], 1, 0);
+check('cm soumettre : la story est versée dans la médiathèque de TF Buddy (un envoi : MP4 1080 × 1920 et son image, catégorie Stories, usage réseaux sociaux)',
+    count($cmTfbEnvois) === 1 && ($cmChamps['title'] ?? '') === 'Story · Bûche praliné · Halle' && ($cmChamps['category'] ?? '') === 'Stories'
+    && json_decode((string) ($cmChamps['profile'] ?? ''), true) === ['category' => 'Stories', 'usages' => ['social']]
+    && ($cmChamps['video_width'] ?? '') === '1080' && ($cmChamps['video_height'] ?? '') === '1920' && str_contains((string) ($cmChamps['description'] ?? ''), $cmRendu)
+    && ($cmEnvoi['fichiers']['file']['type'] ?? '') === 'video/mp4' && ($cmEnvoi['fichiers']['poster']['type'] ?? '') === 'image/jpeg', json_encode($cmTfbEnvois));
+check('cm soumettre : le post est « À valider », Story, data.origine cm, story seule, le média de TF Buddy et ses liens pour les écrans', ($cmRow['statut'] ?? '') === 'À valider'
+    && ($cmRow['type'] ?? '') === 'Story' && ($cmData['origine'] ?? '') === 'cm' && ($cmData['story'] ?? '') === 'seule' && ($cmData['storyVideo'] ?? '') === $cmEcranV
+    && ($cmData['storyImg'] ?? '') === $cmEcranA && ($cmData['img'] ?? '') === $cmEcranA && (int) ($cmData['storyTfbId'] ?? 0) === 900
+    && ($cmData['storyRendu'] ?? '') === $cmRendu && ($cmRow['boutiques'] ?? '') === '4' && (int) $cmRow['facebook'] === 1 && (int) $cmRow['instagram'] === 1
     && ($cmData['ch']['4'] ?? null) === ['fb' => true, 'ig' => true] && ($cmData['conversation'] ?? '') === $cmId && ($cmData['filmId'] ?? '') === 'f-buche'
     && (int) ($cmData['boost'] ?? -1) === 0 && ($cmData['source'] ?? '') === 'video_ecran' && ($cmData['filmNom'] ?? '') === 'Bûche praliné'
     && ($cmData['duree'] ?? null) === 7.5 && ($cmData['sourceVideo'] ?? '') === 'https://regie.test/media/buche-ecran.mp4', json_encode([$cmRow['statut'] ?? null, $cmData]));
 $cmState = $fr('GET', '/state')[1];
 check('cm : le calendrier du siège reçoit la story dans /state (origine, vidéo, aperçu, source, film, durée) ; params.cm_valideurs = []',
-    count(array_filter($cmState['posts'], static fn ($p) => $p['id'] === $cmContent && ($p['origine'] ?? '') === 'cm' && ($p['storyVideo'] ?? '') === $cmVideo
-        && ($p['storyImg'] ?? '') === $cmApercu && ($p['filmNom'] ?? '') === 'Bûche praliné')) === 1 && ($cmState['params']['cm_valideurs'] ?? null) === []);
+    count(array_filter($cmState['posts'], static fn ($p) => $p['id'] === $cmContent && ($p['origine'] ?? '') === 'cm' && ($p['storyVideo'] ?? '') === $cmEcranV
+        && ($p['storyImg'] ?? '') === $cmEcranA && ($p['filmNom'] ?? '') === 'Bûche praliné')) === 1 && ($cmState['params']['cm_valideurs'] ?? null) === []);
 $cmVal = Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ?', [$cmContent]) ?? [];
 check('cm soumettre : validation en attente, échéance = lundi 11:30, sans boost', ($cmVal['statut'] ?? '') === 'en_attente'
     && ($cmVal['echeance'] ?? '') === $cmLundi . ' 11:30:00' && (int) ($cmVal['boost_centimes'] ?? -1) === 0
@@ -6514,6 +6556,13 @@ check('cm soumettre : rien dans la file de publication', (int) Db::row('SELECT C
 [, $cv] = $fr('GET', '/siege/publications/conversations/' . $cmId);
 [$code] = $cmSoum($cmId, ['video' => $cmVideo]);
 check('cm soumettre : la conversation passe « soumise », avec son post ; la resoumettre → 409', $cv['statut'] === 'soumise' && $cv['contentId'] === $cmContent && $code === 409, json_encode($cv));
+[$code, $rv] = $fr('GET', '/siege/publications/medias/' . $cmContent . '/video');
+[$code2, $ra] = $fr('GET', '/siege/publications/medias/' . $cmContent . '/apercu');
+[$code3] = $fr('GET', '/siege/publications/medias/inconnu/video');
+check('cm : les écrans lisent la story par la route du Social, qui renvoie vers un lien frais de TF Buddy (vidéo : l’original ; aperçu : le poster) ; post inconnu → 404',
+    $code === 302 && $rv instanceof SocRedirection && $rv->url === 'https://cdn.tfbuddy.test/900.mp4?sig=1'
+    && $code2 === 302 && $ra instanceof SocRedirection && $ra->url === 'https://cdn.tfbuddy.test/900-poster.jpg?sig=1' && $code3 === 404,
+    json_encode([$code, $rv instanceof SocRedirection ? $rv->url : $rv, $code2, $code3]));
 $scelleCm = static function (array $d, string $secret): string {
     $b64 = static fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
     $charge = $b64((string) json_encode($d));
@@ -6545,7 +6594,7 @@ $cmDemain = date('Y-m-d', strtotime('+1 day'));
 $cmLigne = array_values(array_filter(is_array($b) && array_is_list($b) ? $b : [], static fn ($v) => $v['contentId'] === $cmContent))[0] ?? [];
 check('cm validations : la story attend, avec son magasin, ses réseaux, son heure (l’échéance) et son boost', $code === 200 && ($cmLigne['statut'] ?? '') === 'en_attente'
     && ($cmLigne['magasin']['nom'] ?? '') === 'Halle' && ($cmLigne['reseaux'] ?? []) === ['fb', 'ig'] && ($cmLigne['echeance'] ?? '') === $cmLundi . ' 11:30'
-    && ($cmLigne['boost'] ?? -1) === 0 && ($cmLigne['storyVideo'] ?? '') === $cmVideo, json_encode($b));
+    && ($cmLigne['boost'] ?? -1) === 0 && ($cmLigne['storyVideo'] ?? '') === $cmEcranV, json_encode($b));
 [$code] = $cmDec($cmContent, 'refuser');
 [$code2] = $cmDec($cmContent, 'corriger', ['motif' => '  ']);
 check('cm refuser ou corriger sans motif → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
@@ -6651,12 +6700,12 @@ $cmVsAppels = array_values(array_filter($cmMeta, static fn ($a) => str_contains(
 $cmFbS = array_values(array_filter($cmFile($cmVid), static fn ($r) => $r['canal'] === 'fb_story'))[0] ?? [];
 $cmIgS = array_values(array_filter($cmFile($cmVid), static fn ($r) => $r['canal'] === 'ig_story'))[0] ?? [];
 $cmIgMedia = array_values(array_filter($cmMeta, static fn ($a) => $a[1] === '17841/media'))[0][2] ?? [];
-check('cm story vidéo approuvée et due : video_stories start, envoi par file_url, puis finish avec le même video_id', count($cmVsAppels) === 3
+check('cm story vidéo approuvée et due : video_stories start, envoi par file_url (le lien signé de TF Buddy, demandé à l’instant), puis finish avec le même video_id', count($cmVsAppels) === 3
     && $cmVsAppels[0][1] === '111/video_stories' && $cmVsAppels[0][2]['upload_phase'] === 'start'
-    && str_starts_with($cmVsAppels[1][1], 'https://rupload.facebook.com/') && $cmVsAppels[1][2]['file_url'] === $cmVideo
+    && str_starts_with($cmVsAppels[1][1], 'https://rupload.facebook.com/') && preg_match('#^https://cdn\.tfbuddy\.test/\d+\.mp4\?sig=1$#', (string) $cmVsAppels[1][2]['file_url'])
     && $cmVsAppels[2][1] === '111/video_stories' && $cmVsAppels[2][2]['upload_phase'] === 'finish' && $cmVsAppels[2][2]['video_id'] === 'v' . $cmVs, json_encode($cmVsAppels));
 check('cm story vidéo : la ligne fb_story publiée avec l’id de la story ; la story Instagram part en vidéo', ($cmFbS['statut'] ?? '') === 'publie' && ($cmFbS['meta_id'] ?? '') === 'st-v' . $cmVs
-    && ($cmIgS['statut'] ?? '') === 'publie' && ($cmIgMedia['media_type'] ?? '') === 'STORIES' && ($cmIgMedia['video_url'] ?? '') === $cmVideo
+    && ($cmIgS['statut'] ?? '') === 'publie' && ($cmIgMedia['media_type'] ?? '') === 'STORIES' && preg_match('#^https://cdn\.tfbuddy\.test/\d+\.mp4\?sig=1$#', (string) ($cmIgMedia['video_url'] ?? ''))
     && !isset($cmIgMedia['image_url']), json_encode([$cmFile($cmVid), $cmIgMedia]));
 // Suivi et relevés J+1 / J+7 (tâche 6). Une publication est datée par sa ligne de file publiée (maj_le).
 $cmIl = static fn (int $secondes) => date('Y-m-d H:i:s', time() - $secondes);
@@ -6713,7 +6762,7 @@ Db::exec('UPDATE mar_sa_content SET campagne_id = NULL WHERE id = ?', [$cmVid]);
 // Ce que la section a changé, remis.
 TroopCm::$transport = $cmTroopAvant; Meta::$transport = $cmMetaAvant; putenv('MAR_SESSION_SECRET'); unset($_COOKIE['mar_session']);
 socSettingPut('reco_cache', $cmRecoAvant, false);
-if ($cmS3Avant === null) { socSettingDelete('regie_s3_base'); } else { socSettingPut('regie_s3_base', $cmS3Avant, false); }
+SocRegie::$transport = null; Tfb::$transport = $cmTfbAvant;
 
 
 
