@@ -6657,7 +6657,63 @@ check('cm story vidéo approuvée et due : video_stories start, envoi par file_u
 check('cm story vidéo : la ligne fb_story publiée avec l’id de la story ; la story Instagram part en vidéo', ($cmFbS['statut'] ?? '') === 'publie' && ($cmFbS['meta_id'] ?? '') === 'st-v' . $cmVs
     && ($cmIgS['statut'] ?? '') === 'publie' && ($cmIgMedia['media_type'] ?? '') === 'STORIES' && ($cmIgMedia['video_url'] ?? '') === $cmVideo
     && !isset($cmIgMedia['image_url']), json_encode([$cmFile($cmVid), $cmIgMedia]));
-/*CMPUB-FIN*/
+// Suivi et relevés J+1 / J+7 (tâche 6). Une publication est datée par sa ligne de file publiée (maj_le).
+$cmIl = static fn (int $secondes) => date('Y-m-d H:i:s', time() - $secondes);
+Db::exec("UPDATE mar_sa_publication SET meta_id = '111_9001', maj_le = ? WHERE content_id = ? AND canal = 'fb_story'", [$cmIl(2 * 86400 + 60), $cmVid]);
+Db::exec("UPDATE mar_sa_publication SET maj_le = ? WHERE content_id = ? AND canal = 'ig_story'", [$cmIl(60), $cmVid]);
+$cmMeta = [];
+$n1 = socCmPubReleves(); $n2 = socCmPubReleves();
+$cmRel = Db::rows('SELECT r.* FROM mar_sa_releve r JOIN mar_sa_publication p ON p.id = r.publication_id WHERE p.content_id = ? ORDER BY r.jour', [$cmVid]);
+check('cm relevés : publiée il y a 2 jours → 1 relevé (J+1) ; relancé → 0', $n1 === 1 && $n2 === 0 && count($cmRel) === 1 && (int) $cmRel[0]['jour'] === 1, json_encode([$n1, $n2, $cmRel]));
+check('cm relevé J+1 : la portée lue chez Meta (personnes), sans motif', (int) ($cmRel[0]['portee'] ?? 0) === 980 && $cmRel[0]['motif'] === null
+    && count(array_filter($cmMeta, static fn ($a) => $a[1] === '111_9001/insights')) >= 1, json_encode($cmRel));
+Db::exec("UPDATE mar_sa_publication SET maj_le = ? WHERE content_id = ? AND canal = 'fb_story'", [$cmIl(8 * 86400 + 60), $cmVid]);
+Db::exec('DELETE r FROM mar_sa_releve r JOIN mar_sa_publication p ON p.id = r.publication_id WHERE p.content_id = ?', [$cmVid]);
+$n1 = socCmPubReleves();
+$cmRel = Db::rows('SELECT r.jour FROM mar_sa_releve r JOIN mar_sa_publication p ON p.id = r.publication_id WHERE p.content_id = ? ORDER BY r.jour', [$cmVid]);
+check('cm relevés : publiée il y a 8 jours → J+1 et J+7', $n1 === 2 && array_map('intval', array_column($cmRel, 'jour')) === [1, 7], json_encode([$n1, $cmRel]));
+// Une story de Wavre (Page 222 : insights refusés) : le relevé est gardé, avec son motif.
+[, $c] = $fr('POST', '/siege/publications/conversations', ['origine' => 'regie', 'filmId' => 'f-buche', 'nom' => 'Bûche praliné', 'duree' => 7.5, 'magasin' => '5']);
+$cmRep((string) $c['id'], 'reseaux', 'fb'); $cmRep((string) $c['id'], 'quand', $cmDemain . ' 13:00'); $cmRep((string) $c['id'], 'boost', '0');
+$cmWavre = (string) ($cmSoum((string) $c['id'], ['video' => $cmVideo])[1]['contentId'] ?? '');
+$cmDec($cmWavre, 'approuver');
+Db::exec("UPDATE mar_sa_publication SET statut = 'publie', meta_id = '222_9002', maj_le = ? WHERE content_id = ?", [$cmIl(86400 + 60), $cmWavre]);
+socCmPubReleves();
+$cmRelW = Db::row('SELECT r.* FROM mar_sa_releve r JOIN mar_sa_publication p ON p.id = r.publication_id WHERE p.content_id = ?', [$cmWavre]) ?? [];
+check('cm relevé : insights refusés (Wavre) → une ligne avec son motif, sans chiffre inventé', (int) ($cmRelW['jour'] ?? 0) === 1 && trim((string) ($cmRelW['motif'] ?? '')) !== ''
+    && $cmRelW['portee'] === null, json_encode($cmRelW));
+// Le suivi : la story Instagram en échec, avec son code ; Facebook publiée, ses relevés.
+$cmIgKo = Meta::$transport;
+Meta::$transport = static function (string $m, string $url, array $p) use ($cmIgKo): array {
+    if ($m === 'POST' && str_ends_with($url, '/17841/media')) { return [400, ['error' => ['code' => 9004, 'message' => 'Le média n’a pas pu être téléchargé']]]; }
+    return $cmIgKo($m, $url, $p);
+};
+$cmKo = $cmPrete($cmDemain . ' 14:00', 'les_deux');
+$cmDec($cmKo, 'approuver');
+Db::exec('UPDATE mar_sa_publication SET prevue_le = ? WHERE content_id = ?', [$cmIl(60), $cmKo]);
+socRunQueue($cmKo);
+Meta::$transport = $cmIgKo;
+[$code, $su] = $fr('GET', '/siege/publications/' . $cmKo . '/suivi');
+$suIg = array_values(array_filter($su['canaux'] ?? [], static fn ($k) => $k['canal'] === 'ig_story'))[0] ?? [];
+$suFb = array_values(array_filter($su['canaux'] ?? [], static fn ($k) => $k['canal'] === 'fb_story'))[0] ?? [];
+check('cm suivi : la story Instagram en échec, avec son code d’erreur ; Facebook publiée', $code === 200 && ($suIg['statut'] ?? '') === 'echec' && ($suIg['code'] ?? 0) === 9004
+    && str_contains((string) ($suIg['erreur'] ?? ''), '9004') && ($suFb['statut'] ?? '') === 'publie' && ($suFb['libelle'] ?? '') === 'Story Facebook · Halle'
+    && ($su['validation']['statut'] ?? '') === 'approuvee' && $su['releves'] === ['j1' => null, 'j7' => null], json_encode($su));
+[$code, $su] = $fr('GET', '/siege/publications/' . $cmVid . '/suivi');
+check('cm suivi : les relevés J+1 et J+7 (portée, interactions, clics, dépense en centimes)', $code === 200 && ($su['releves']['j1']['portee'] ?? null) === 980
+    && array_key_exists('depenseCentimes', (array) $su['releves']['j7']) && array_key_exists('interactions', (array) $su['releves']['j7']), json_encode($su));
+[$code] = $fr('GET', '/siege/publications/cm0000000000000000/suivi');
+check('cm suivi : une publication inconnue → 404', $code === 404);
+// Le retour de la campagne : les relevés J+7 des stories rattachées s'ajoutent aux chiffres du magasin.
+Db::exec("UPDATE mar_sa_content SET campagne_id = 'bo-cm-test' WHERE id = ?", [$cmVid]);
+$cmCamp = socCmPubRelevesCampagne('bo-cm-test');
+check('cm : les relevés J+7 d’une campagne, par magasin (socResultsSync les additionne)', ($cmCamp['4']['reach'] ?? null) === 980 && array_key_exists('spend', $cmCamp['4']), json_encode($cmCamp));
+Db::exec('UPDATE mar_sa_content SET campagne_id = NULL WHERE id = ?', [$cmVid]);
+// Ce que la section a changé, remis.
+TroopCm::$transport = $cmTroopAvant; Meta::$transport = $cmMetaAvant; putenv('MAR_SESSION_SECRET'); unset($_COOKIE['mar_session']);
+socSettingPut('reco_cache', $cmRecoAvant, false);
+if ($cmS3Avant === null) { socSettingDelete('regie_s3_base'); } else { socSettingPut('regie_s3_base', $cmS3Avant, false); }
+
 
 
 echo "Authentification partagée avec le cockpit\n";

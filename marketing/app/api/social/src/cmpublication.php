@@ -27,6 +27,9 @@ declare(strict_types=1);
  *   POST /siege/publications/validations/{contentId}/{approuver|refuser|corriger}  {motif?} → la validation (403 : pas
  *                                                              valideur ; 409 : déjà décidée, ou l'heure prévue passée ;
  *                                                              422 : motif manquant)
+ *   GET  /siege/publications/{contentId}/suivi                {validation, canaux: [{canal, libelle, statut, erreur, code, le,
+ *                                                              releves}], releves: {j1, j7}} (relevé : {portee, interactions,
+ *                                                              clics, depenseCentimes, motif} ou null)
  *
  * Rien ne part chez Meta et rien n'est payé sans validation `approuvee` : l'approbation seule met la story dans la file
  * (socQueue) et engage son boost ; la file elle-même refuse un post `origine: cm` non approuvé (socRunQueue).
@@ -68,6 +71,7 @@ function socCmPubRoute(string $method, string $path): ?array
         $b = body();
         return [200, socCmPubDecider($m[1], $m[2], is_scalar($b['motif'] ?? null) ? (string) $b['motif'] : '')];
     }
+    if ($method === 'GET' && preg_match('#^/siege/publications/([\w.-]{1,64})/suivi$#', $path, $m)) { return [200, socCmPubSuivi($m[1])]; }
     throw new HttpError(404, 'route inconnue : ' . $method . ' ' . $path);
 }
 
@@ -705,4 +709,125 @@ function socCmPubPeutPartir(?array $post): bool
     if ($post === null || ($post['origine'] ?? '') !== 'cm') { return true; }
     $v = Db::row('SELECT statut FROM mar_sa_validation WHERE content_id = ?', [(string) $post['id']]);
     return $v !== null && $v['statut'] === 'approuvee';
+}
+
+/* --- suivi et relevés J+1 / J+7 ------------------------------------------------------------------ */
+
+const SOC_CMPUB_RELEVES = [1, 7];
+
+/** Le compte du calendrier (`fb:<page>` / `ig:<compte>`) d'une ligne de file publiée, ou null. */
+function socCmPubCompte(array $pub, ?array $post): ?string
+{
+    $fb = str_starts_with((string) $pub['canal'], 'fb');
+    $sid = (string) $pub['shop_id'];
+    $s = $sid === 'marque' ? ($fb ? socBrand() : ($post !== null ? socIgCompteReseau($post) : null)) : socShop($sid);
+    $id = (string) ($s['ids'][$fb ? 'page_id' : 'instagram_user_id'] ?? '');
+    return $id !== '' ? ($fb ? 'fb:' : 'ig:') . $id : null;
+}
+
+/**
+ * Le relevé d'une publication : les chiffres de Meta (socCalStats, la publication et son compte) et la pub du post (sur la
+ * ligne Facebook seulement : une pub par post). Ce que Meta ne rend pas reste null, avec son motif ; rien n'est estimé.
+ */
+function socCmPubMesurer(array $pub): array
+{
+    $post = socItem('posts', (string) $pub['content_id']);
+    $fb = str_starts_with((string) $pub['canal'], 'fb');
+    $out = ['portee' => null, 'interactions' => null, 'clics' => null, 'depense' => null, 'motif' => null, 'brut' => null];
+    $compte = socCmPubCompte($pub, $post);
+    $mid = (string) ($pub['meta_id'] ?? '');
+    try {
+        if ($compte === null || $mid === '') { throw new RuntimeException('publication ou compte inconnu'); }
+        $st = socCalStats(($fb ? 'mfb-' : 'mig-') . $mid, $compte);
+        $out['brut'] = $st;
+        $out['portee'] = $st['personnes'];
+        $out['clics'] = $st['clics'];
+        $parts = array_filter([$st['reactions'], $st['commentaires'], $st['partages']], static fn ($x) => $x !== null);
+        $out['interactions'] = $st['interactions'] ?? ($parts ? array_sum($parts) : null);
+        $out['motif'] = $st['motif'];
+    } catch (Throwable $e) {
+        $out['motif'] = 'chiffres illisibles : ' . $e->getMessage();
+    }
+    if ($fb && ($pv = socPpVue((string) $pub['content_id'])) !== null && $pv['statut'] === 'lancee') { $out['depense'] = (int) round($pv['montant'] * 100); }
+    return $out;
+}
+
+/**
+ * Les relevés dus : chaque ligne publiée d'une story du community manager, à J+1 puis J+7 de sa publication (la ligne de file
+ * publiée garde son heure dans `maj_le`), une fois (`INSERT IGNORE` sur publication et jour). Au cron. Rend combien.
+ */
+function socCmPubReleves(int $max = 40): int
+{
+    $n = 0;
+    $rows = Db::rows("SELECT p.* FROM mar_sa_publication p JOIN mar_sa_validation v ON v.content_id = p.content_id
+                      WHERE p.statut = 'publie' AND p.maj_le <= ? AND p.maj_le >= ? ORDER BY p.maj_le LIMIT 500",
+        [date('Y-m-d H:i:s', time() - 86400), date('Y-m-d H:i:s', time() - 30 * 86400)]);
+    foreach ($rows as $pub) {
+        foreach (SOC_CMPUB_RELEVES as $jour) {
+            if ($n >= $max) { return $n; }
+            if (strtotime((string) $pub['maj_le']) + $jour * 86400 > time()) { continue; }
+            if (Db::row('SELECT id FROM mar_sa_releve WHERE publication_id = ? AND jour = ?', [(int) $pub['id'], $jour]) !== null) { continue; }
+            $m = socCmPubMesurer($pub);
+            $n += Db::exec('INSERT IGNORE INTO mar_sa_releve (publication_id, jour, releve_le, portee, interactions, clics, depense_centimes, motif, brut) VALUES (?,?,?,?,?,?,?,?,?)',
+                [(int) $pub['id'], $jour, date('Y-m-d H:i:s'), $m['portee'], $m['interactions'], $m['clics'], $m['depense'],
+                 $m['motif'] !== null ? mb_substr((string) $m['motif'], 0, 300) : null, json_encode($m['brut'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        }
+    }
+    return $n;
+}
+
+/** Des relevés (lignes de mar_sa_releve) d'un même jour → {portee, interactions, clics, depenseCentimes, motif}, ou null. */
+function socCmPubReleveVue(array $lignes): ?array
+{
+    if (!$lignes) { return null; }
+    $somme = static function (string $col) use ($lignes): ?int {
+        $v = array_filter(array_column($lignes, $col), static fn ($x) => $x !== null);
+        return $v ? array_sum(array_map('intval', $v)) : null;
+    };
+    $motifs = array_values(array_unique(array_filter(array_map(static fn ($l) => $l['motif'] !== null ? (string) $l['motif'] : '', $lignes))));
+    return ['portee' => $somme('portee'), 'interactions' => $somme('interactions'), 'clics' => $somme('clics'), 'depenseCentimes' => $somme('depense_centimes'),
+        'motif' => $motifs ? implode(' · ', $motifs) : null, 'le' => max(array_column($lignes, 'releve_le'))];
+}
+
+/** Le suivi d'une story : sa validation, chaque canal (publié, en attente, en échec et pourquoi), ses relevés J+1 et J+7. */
+function socCmPubSuivi(string $contentId): array
+{
+    $v = Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ?', [$contentId]);
+    $post = $v !== null ? socItem('posts', $contentId) : null;
+    if ($v === null || $post === null) { throw new HttpError(404, 'Publication introuvable.'); }
+    $canaux = []; $parJour = [1 => [], 7 => []];
+    foreach (Db::rows('SELECT * FROM mar_sa_publication WHERE content_id = ? ORDER BY canal, shop_id', [$contentId]) as $p) {
+        $sid = (string) $p['shop_id'];
+        $nom = $sid === 'marque' ? (str_starts_with((string) $p['canal'], 'ig') ? 'Instagram du réseau' : 'Page de la marque') : (string) (socShop($sid)['name'] ?? $sid);
+        $rel = [];
+        foreach (Db::rows('SELECT * FROM mar_sa_releve WHERE publication_id = ?', [(int) $p['id']]) as $r) { $rel[(int) $r['jour']] = $r; $parJour[(int) $r['jour']][] = $r; }
+        $canaux[] = ['canal' => (string) $p['canal'], 'libelle' => socCanalNom((string) $p['canal']) . ' · ' . $nom, 'magasin' => $sid, 'statut' => (string) $p['statut'],
+            'erreur' => $p['erreur'] !== null && $p['statut'] === 'echec' ? (string) $p['erreur'] : null,
+            'code' => $p['statut'] === 'echec' && $p['code_erreur'] !== null ? (int) $p['code_erreur'] : null,
+            'le' => (string) ($p['statut'] === 'publie' || $p['statut'] === 'echec' ? $p['maj_le'] : $p['prevue_le']), 'essais' => (int) $p['essais'],
+            'releves' => ['j1' => isset($rel[1]) ? socCmPubReleveVue([$rel[1]]) : null, 'j7' => isset($rel[7]) ? socCmPubReleveVue([$rel[7]]) : null]];
+    }
+    return ['validation' => socCmPubValidationVue($v, $post), 'canaux' => $canaux, 'pub' => socPpVue($contentId),
+        'releves' => ['j1' => socCmPubReleveVue($parJour[1]), 'j7' => socCmPubReleveVue($parJour[7])]];
+}
+
+/**
+ * Les relevés J+7 des stories rattachées à une campagne, par magasin, dans les unités de socResultsSync : {spend (euros),
+ * reach, clicks, eng}. Une ligne `marque` (Instagram du réseau) compte pour le magasin du post.
+ */
+function socCmPubRelevesCampagne(string $campagneId): array
+{
+    $out = [];
+    $rows = Db::rows("SELECT p.shop_id, p.content_id, r.portee, r.interactions, r.clics, r.depense_centimes FROM mar_sa_releve r
+                      JOIN mar_sa_publication p ON p.id = r.publication_id JOIN mar_sa_content c ON c.id = p.content_id
+                      JOIN mar_sa_validation v ON v.content_id = c.id WHERE c.campagne_id = ? AND r.jour = 7", [$campagneId]);
+    foreach ($rows as $r) {
+        $sid = (string) $r['shop_id'];
+        if ($sid === 'marque') { $sid = (string) (((array) (socItem('posts', (string) $r['content_id'])['shops'] ?? []))[0] ?? 'marque'); }
+        $m = $out[$sid] ?? ['spend' => 0.0, 'reach' => 0, 'clicks' => 0, 'eng' => 0];
+        $m['spend'] += (int) $r['depense_centimes'] / 100;
+        $m['reach'] += (int) $r['portee']; $m['clicks'] += (int) $r['clics']; $m['eng'] += (int) $r['interactions'];
+        $out[$sid] = $m;
+    }
+    return $out;
 }

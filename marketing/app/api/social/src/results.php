@@ -112,6 +112,12 @@ function socResultsSync(?string $seule = null): int
                 }
             }
         }
+        // Les stories du community manager rattachées à la campagne : leurs relevés J+7 (src/cmpublication.php).
+        foreach (function_exists('socCmPubRelevesCampagne') ? socCmPubRelevesCampagne((string) $c['id']) : [] as $sid => $x) {
+            $m = $meta[$sid] ?? ['spend' => 0.0, 'reach' => 0, 'impr' => 0, 'clicks' => 0, 'eng' => 0, 'vv' => 0];
+            $m['spend'] += $x['spend']; $m['reach'] += $x['reach']; $m['clicks'] += $x['clicks']; $m['eng'] += $x['eng'];
+            $meta[$sid] = $m;
+        }
         foreach ((array) ($c['shops'] ?? []) as $sid) {
             $shop = $shops[$sid] ?? null;
             if (!$shop) { continue; }
