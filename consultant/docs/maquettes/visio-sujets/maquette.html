@@ -168,6 +168,29 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
 #e7 .radio.on { border: 5px solid var(--accent); }
 #e7 .pied { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 #e7 .adr { font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* ——— Le formulaire du helpdesk (le même que le dashboard : sujet, titre, demande, photos, passage) ——— */
+.hdf .k { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+.hdf .k:first-child { margin-top: 0; }
+.hdf .choix { display: flex; flex-wrap: wrap; gap: 8px; }
+.hdf .choix span { background: #fff; border: 1px solid rgba(34,34,34,.14); border-radius: 10px; padding: 8px 14px; font-size: 12.5px; color: var(--muted-2); }
+.hdf .choix span.on { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent); padding: 7px 13px; }
+.hdf .photos { display: flex; gap: 10px; }
+.hdf .ph { width: 92px; height: 72px; border-radius: 8px; border: 1px solid var(--line); background: #f3f0ea; font-size: 10px; color: var(--muted-2); padding: 6px; line-height: 1.3; }
+.hdf .ph.plus { border: 1.5px dashed rgba(141,29,44,.55); background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12px; }
+.hdf .bas { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+#e3b { width: 860px; background: #f5efea; padding: 28px 34px 34px; border-radius: 14px; }
+#e3b .haut { display: flex; align-items: center; gap: 22px; margin-bottom: 16px; }
+#e3b .haut img { height: 34px; }
+#e3b .haut .t { font-size: 26px; }
+#e3b .haut .s { font-size: 13px; color: var(--muted); }
+#e3b .en-cours { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 20px; font-size: 14px; }
+#e3b .card { margin-top: 16px; border-radius: 14px; padding: 22px 24px; }
+#e3b .sujet-l { display: grid; grid-template-columns: 1fr 160px; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+#e3b .sujet-l:first-of-type { border-top: 0; }
+#e4 .arrive { font-size: 11.5px; color: var(--accent); }
+#e4 .vign { display: flex; gap: 6px; margin-top: 8px; }
+#e4 .vign span { width: 64px; height: 48px; border-radius: 6px; border: 1px solid var(--line); background: #f3f0ea; font-size: 9px; color: var(--muted-2); padding: 4px; }
 </style>
 </head>
 <body>
@@ -227,7 +250,7 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
         <div class="corps">
           <div class="k">Qui reçoit quoi</div>
           <div class="ligne">Consultant A, sur sa tablette <span class="q">à l’envoi</span><br><span class="gris">le dossier du magasin et vos demandes</span></div>
-          <div class="ligne nouveau" style="outline-offset:3px">Les 3 participants, par courriel <span class="q">7 j avant</span><br><span class="gris">l’ordre du jour et le lien de la réunion : le lien de la visio, les 4 sujets, leur réponse</span></div>
+          <div class="ligne nouveau" style="outline-offset:3px">Les 3 participants, par courriel <span class="q">7 j avant</span><br><span class="gris">l’ordre du jour et le lien de la réunion : le lien de la visio, les 4 sujets, leur réponse, et le formulaire du helpdesk</span></div>
           <div class="ligne nouveau" style="outline-offset:3px;margin-top:10px">Les 3 participants, à la fin <span class="q">fin de visio</span><br><span class="gris">le compte rendu en PDF ; chaque action entre dans le plan d’action du magasin</span></div>
           <div class="ligne">Le bureau et le consultant seulement<br><span class="gris">la météo du franchisé, votre mot au consultant</span></div>
         </div>
@@ -253,7 +276,7 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
       <li>Post « limite viennoiseries » <span style="color:#7a736a">· Réseaux sociaux</span></li>
       <li>Renfort du samedi pendant les fêtes <span style="color:#7a736a">· Activités opérationnelles</span></li>
     </ul>
-    <p>Un sujet à ajouter ? Ajoutez-le sur la page, avant la visio.</p>
+    <p>Un sujet à ajouter ? La page a le formulaire du helpdesk, avant et pendant la visio.</p>
     <p>Avec votre accord, la visio sera enregistrée pour écrire le compte rendu : nous vous le demanderons au début de l’appel.</p>
     <p>À la fin de la visio, vous recevrez le compte rendu en PDF : ce qui a été décidé, qui fait quoi et pour quand.</p>
     <p>À bientôt,<br>L’équipe L’Atelier by</p>
@@ -294,13 +317,16 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
       <div><div class="meta">Activités opérationnelles · ajouté par Consultant A le 18/12</div><div class="tt">Renfort du samedi pendant les fêtes</div><div class="desc">Le planning des samedis 26/12 et 02/01 : qui renforce le comptoir ?</div></div>
       <div class="etat"><span class="rouge">Nouvelle</span></div>
     </div>
-    <div style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px">
-      <div class="lab" style="margin:0 0 6px">Ajouter un sujet</div>
-      <div class="ajout">
-        <div class="champ">Domaine ▾</div><div class="champ vide">Le titre du sujet</div>
-        <div></div><div class="champ vide" style="height:58px">Le détail (facultatif)</div>
-        <div></div><div><span class="btn btn--sm">Ajouter à la réunion</span> <span class="aide" style="display:inline;margin-left:8px">il part aussi au bureau, comme une demande</span></div>
-      </div>
+    <div style="border-top:1px solid var(--line);padding-top:16px;margin-top:4px" class="nouveau">
+      <div class="bloc" style="margin-bottom:10px">Une demande au bureau</div>
+      <div class="hdf">
+      <div class="k">Le sujet</div><div class="choix"><span>Stratégie</span><span>Produit</span><span>Activités opérationnelles</span><span>Ventes</span><span>Application</span><span>Réseaux sociaux</span></div>
+      <div class="k">Le titre</div><div class="champ vide">Le titre</div>
+      <div class="k">La demande</div><div class="champ vide" style="height:70px">La demande : ce qui se passe, ce dont vous avez besoin</div>
+      <div class="k">Photos <span style="text-transform:none;letter-spacing:0">facultatif · 4 au plus · une capture d’écran se colle (Ctrl+V)</span></div><div class="photos"><div class="ph plus">+ Ajouter<br>ou coller</div></div>
+      <div class="k">En parler pendant la visio ?</div><div class="choix"><span class="on">Oui, l’ajouter aux sujets</span><span>Non, une réponse du bureau suffit</span></div>
+      <div class="bas"><span class="btn">Envoyer au bureau</span><span class="aide">une demande du helpdesk au nom de Magasin A ; la réponse revient ici et dans le dashboard</span></div>
+    </div>
     </div>
   </div>
 
@@ -308,6 +334,38 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
     <div class="ligne-photo"><span>Photos à envoyer avant la visio · <span class="gris">2 reçues sur 12</span></span><span class="linklike">Ouvrir ▾</span></div>
   </div>
   <div class="card" style="color:var(--muted);font-size:13px">Après la visio : le compte rendu en PDF arrive ici et dans votre boîte ; vos actions sont dans votre plan d’action, avec leur échéance.</div>
+</section>
+
+
+<!-- ═════════ 3b. La même page PENDANT la visio : le formulaire du helpdesk en haut ═════════ -->
+<section class="ecran" id="e3b">
+  <div class="haut">
+    <img src="../../../../shared/public/assets/img/logo.png" alt="">
+    <div><div class="t">Visio · Magasin A</div><div class="s">votre lien personnel · Responsable B</div></div>
+  </div>
+  <div class="en-cours"><span class="dot" style="background:var(--green)"></span>La visio est en cours depuis 14:02<span class="btn" style="margin-left:auto">Revenir à la visio ↗</span></div>
+
+  <div class="card nouveau" style="outline-offset:5px">
+    <div class="bloc" style="font-size:19px">Une demande au bureau</div>
+    <p class="aide" style="margin-bottom:14px">Le même formulaire que dans votre dashboard. Pendant la visio, il est ici, en haut.</p>
+    <div class="hdf">
+      <div class="k">Le sujet</div><div class="choix"><span>Stratégie</span><span>Produit</span><span class="on">Activités opérationnelles</span><span>Ventes</span><span>Application</span><span>Réseaux sociaux</span></div>
+      <div class="k">Le titre</div><div class="champ">Vitrine froide en panne</div>
+      <div class="k">La demande</div><div class="champ" style="height:70px;border-color:var(--accent)">La vitrine froide du comptoir ne descend plus sous 8 °C depuis ce matin. Qui contacter ?</div>
+      <div class="k">Photos <span style="text-transform:none;letter-spacing:0">facultatif · 4 au plus · une capture d’écran se colle (Ctrl+V)</span></div><div class="photos"><div class="ph">photo du thermomètre</div><div class="ph">capture collée · 14:30</div><div class="ph plus">+ Ajouter<br>ou coller</div></div>
+      <div class="k">En parler pendant la visio ?</div><div class="choix"><span class="on">Oui, l’ajouter aux sujets</span><span>Non, une réponse du bureau suffit</span></div>
+      <div class="bas"><span class="btn btn--primary">Envoyer au bureau</span><span class="aide">une demande du helpdesk au nom de Magasin A ; la réponse revient ici et dans le dashboard</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="bloc">Les sujets de la réunion <span class="aide" style="display:inline">· 5</span></div>
+    <div class="sujet-l"><span>Prix du brookie à la part <span class="gris">· Application</span></span><span class="rouge" style="text-align:right">Nouvelle</span></div>
+    <div class="sujet-l"><span>Quiches et tartes grand format <span class="gris">· Réseaux sociaux</span></span><span class="or" style="text-align:right">En cours</span></div>
+    <div class="sujet-l"><span>Post « limite viennoiseries » <span class="gris">· Réseaux sociaux</span></span><span class="rouge" style="text-align:right">Nouvelle</span></div>
+    <div class="sujet-l"><span>Renfort du samedi pendant les fêtes <span class="gris">· Activités opérationnelles</span></span><span class="rouge" style="text-align:right">Nouvelle</span></div>
+    <div class="sujet-l"><span>Vitrine froide en panne <span class="gris">· Activités opérationnelles · envoyé par vous à 14:31, pendant la visio</span></span><span class="rouge" style="text-align:right">Nouvelle<span class="sub">le consultant le voit</span></span></div>
+  </div>
 </section>
 
 <!-- ═════════ 4. Cockpit : la visio au bureau, le compte rendu des sujets ═════════ -->
@@ -363,14 +421,26 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
         <div class="apres">Après la visio <div class="seg"><span class="on">En cours</span><span>Résolue</span></div><span class="linklike">+ Action</span><span class="linklike">+ Question</span></div>
       </div>
     </div>
+    <div class="sujet nouveau" style="outline-offset:4px">
+      <div><div class="tt">Vitrine froide en panne</div><div class="meta">Activités opérationnelles · 20261221-B90E2<br><span class="arrive">arrivé à 14:31 · Responsable B · pendant la visio</span></div>
+        <div class="vign"><span>thermomètre</span><span>capture</span></div></div>
+      <div>
+        <div class="k">Réponse au franchisé</div>
+        <div class="champ">Le frigoriste du contrat passe demain matin ; d’ici là, les produits frais vont dans la chambre froide.</div>
+        <div class="tete-t"><span></span><span>Pour</span><span>Qui</span><span>Action du plan</span><span>Priorité</span><span>Échéance</span><span></span></div>
+        <div class="tache"><span class="type">Action</span><div class="seg"><span>Franchisé</span><span class="on">Franchiseur</span></div><div class="champ">Consultant A ▾</div><div class="champ">Faire venir le frigoriste du contrat de maintenance</div><div class="seg"><span class="on">P0</span><span>P1</span><span>P2</span></div><div class="champ">23/12/2026</div><span class="x">×</span></div>
+        <div class="apres">Après la visio <div class="seg"><span class="on">En cours</span><span>Résolue</span></div><span class="linklike">+ Action</span><span class="linklike">+ Question</span></div>
+      </div>
+    </div>
+
     <div style="border-top:1px solid var(--line);padding-top:12px"><span class="btn btn--sm">+ Sujet venu pendant la visio</span></div>
   </div>
   <div class="pied nouveau" style="outline-offset:4px">
-    <span class="aide">4 sujets · 5 actions du plan : 2 pour le franchisé, 3 pour le franchiseur · « proposé » à valider : 1</span>
+    <span class="aide">5 sujets · 6 actions du plan : 2 pour le franchisé, 4 pour le franchiseur · « proposé » à valider : 1</span>
     <span class="btn" style="margin-left:auto">Aperçu du PDF</span>
     <span class="btn btn--primary" style="opacity:.45">Terminer et envoyer le compte rendu aux 3 participants</span>
   </div>
-  <p class="note-maq">Le bouton se débloque quand la réponse proposée est validée. Il écrit les réponses et les statuts dans le helpdesk, ajoute les 5 actions au plan d’action du magasin, puis envoie le PDF.</p>
+  <p class="note-maq">Le bouton se débloque quand la réponse proposée est validée. Il écrit les réponses et les statuts dans le helpdesk, ajoute les 6 actions au plan d’action du magasin, puis envoie le PDF.</p>
 </section>
 
 <!-- ═════════ 5. Le compte rendu en PDF (A4) ═════════ -->
@@ -388,7 +458,7 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
       <div><div class="doc__label">Date</div><div class="v">21/12/2026</div></div>
       <div><div class="doc__label">Heure</div><div class="v">14:02 – 15:36</div></div>
       <div><div class="doc__label">Type</div><div class="v">Bilan trimestriel</div></div>
-      <div><div class="doc__label">Sujets</div><div class="v">4 · 5 actions</div></div>
+      <div><div class="doc__label">Sujets</div><div class="v">5 · 6 actions</div></div>
     </div>
 
     <h3>Les sujets</h3>
@@ -399,6 +469,7 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
         <tr><td class="doc__ref">20260915-F6D8F</td><td><span style="font-weight:700">Quiches et tartes grand format</span><br>Lancement le 11 janvier : le magasin envoie les photos, le bureau prépare le post et la vitrine.</td><td style="color:#B0792A">En cours</td></tr>
         <tr><td class="doc__ref">20260901-D392D</td><td><span style="font-weight:700">Post « limite viennoiseries »</span><br>D’accord sur le principe ; le format reste à décider.</td><td style="color:#B0792A">En cours</td></tr>
         <tr><td class="doc__ref">20261221-7A41C</td><td><span style="font-weight:700">Renfort du samedi pendant les fêtes</span><br>Deux personnes au comptoir de 10:00 à 14:00 les 26/12 et 02/01.</td><td style="color:#B0792A">En cours</td></tr>
+        <tr><td class="doc__ref">20261221-B90E2</td><td><span style="font-weight:700">Vitrine froide en panne</span> <span style="color:#7a736a">· envoyé pendant la visio</span><br>Le frigoriste du contrat passe demain matin ; d’ici là, les produits frais vont dans la chambre froide.</td><td style="color:#B0792A">En cours</td></tr>
       </tbody>
     </table>
 
@@ -408,6 +479,7 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
       <tbody>
         <tr><td><span class="case"></span></td><td class="des">Mettre le planning des deux samedis dans Mon équipe</td><td>Franchisé</td><td>Responsable B</td><td style="color:#A32014">P0</td><td>23/12/2026</td><td class="doc__ref">PA-1040<br>20261221-7A41C</td></tr>
         <tr><td><span class="case"></span></td><td class="des">Mettre le prix à jour dans TF Buddy</td><td>Franchiseur</td><td>Consultant B</td><td style="color:#A32014">P0</td><td>23/12/2026</td><td class="doc__ref">PA-1042<br>20261012-FB2E3</td></tr>
+        <tr><td><span class="case"></span></td><td class="des">Faire venir le frigoriste du contrat de maintenance</td><td>Franchiseur</td><td>Consultant A</td><td style="color:#A32014">P0</td><td>23/12/2026</td><td class="doc__ref">PA-1045<br>20261221-B90E2</td></tr>
         <tr><td><span class="case"></span></td><td class="des">Envoyer 6 photos des quiches grand format</td><td>Franchisé</td><td>Franchisé A</td><td style="color:#B0792A">P1</td><td>28/12/2026</td><td class="doc__ref">PA-1041<br>20260915-F6D8F</td></tr>
         <tr><td><span class="case"></span></td><td class="des">Répondre : un post chaque matin, ou une affiche fixe au comptoir ?</td><td>Franchiseur</td><td>Consultant A</td><td style="color:#B0792A">P1</td><td>28/12/2026</td><td class="doc__ref">PA-1044<br>20260901-D392D</td></tr>
         <tr><td><span class="case"></span></td><td class="des">Préparer le post et l’affiche vitrine</td><td>Franchiseur</td><td>Consultant A</td><td style="color:#5c5852">P2</td><td>04/01/2027</td><td class="doc__ref">PA-1043<br>20260915-F6D8F</td></tr>
@@ -426,14 +498,14 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
     <div class="de">aux 3 participants · PDF joint</div>
     <div class="marque">L’ATELIER <small>by</small></div>
     <p>Bonjour,</p>
-    <p>Merci pour la visio de cet après-midi. Le compte rendu est joint : 4 sujets et <b style="font-weight:700">5 actions</b>, ajoutées à votre plan d’action.</p>
+    <p>Merci pour la visio de cet après-midi. Le compte rendu est joint : 5 sujets et <b style="font-weight:700">6 actions</b>, ajoutées à votre plan d’action.</p>
     <p>Pour le magasin :</p>
     <ul>
       <li>Mettre le planning des deux samedis dans Mon équipe — Responsable B, P0, pour le <b style="font-weight:700">23/12</b></li>
       <li>Envoyer 6 photos des quiches grand format — Franchisé A, P1, pour le <b style="font-weight:700">28/12</b></li>
     </ul>
     <div class="pj"><i>PDF</i> compte-rendu-visio-magasin-a-2026-12-21.pdf · 1 page</div>
-    <p>Et pour le franchiseur : 3 actions (Consultant A, Consultant B), que vous voyez avancer sur la même page.</p>
+    <p>Et pour le franchiseur : 4 actions (Consultant A, Consultant B), que vous voyez avancer sur la même page.</p>
     <p><a class="bouton" href="#">Voir mon plan d’action</a></p>
     <p>À bientôt,<br>Consultant A · L’Atelier by</p>
   </div>
@@ -486,7 +558,7 @@ tbody td { padding: 11px 12px; border-top: 1px solid var(--row-line); vertical-a
     <p>L’action <b style="font-weight:700">PA-1042</b> du plan d’action de Magasin A est terminée :</p>
     <p style="border:1px solid #e6e0d8;border-radius:8px;padding:12px 14px">Mettre le prix à jour dans TF Buddy<br><span style="color:#7a736a;font-size:13px">Franchiseur · Consultant B · terminée le 22/12/2026 à 10:15 · prévue pour le 23/12/2026<br>Sujet : Prix du brookie à la part (20261012-FB2E3) · visio du 21/12</span></p>
     <div class="pj"><i>PNG</i> capture-prix-brookie.png · la preuve</div>
-    <p>Il reste 4 actions ouvertes de la visio du 21/12, dont 1 pour le 23/12.</p>
+    <p>Il reste 5 actions ouvertes de la visio du 21/12, dont 2 pour le 23/12.</p>
     <p><a class="bouton" href="#">Voir mon plan d’action</a></p>
     <p>À bientôt,<br>L’équipe L’Atelier by</p>
   </div>

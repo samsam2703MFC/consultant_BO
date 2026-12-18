@@ -10,13 +10,14 @@ const COTES = [
   [1, '../types-visite/reel-etape2-visio.png', 'Cockpit › Visites › Créer une visite, étape 2 en visio'],
   [2, '../types-visite/lot3/reel-courriel.png', 'Le courriel de l’ordre du jour'],
   [3, '../types-visite/lot2/reel-page-franchise.png', 'La page que le lien ouvre'],
+  ['3b', '../types-visite/lot2/reel-page-franchise.png', 'La page pendant la visio'],
   [4, '../types-visite/lot3/reel-bureau-visio.png', 'La visio au bureau'],
 ];
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 2 });
   await p.goto(URL_); await p.evaluate(() => document.fonts.ready);
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await p.locator('#e' + n).screenshot({ path: path.join(D, `apres-${n}.png`) });
+  for (const n of [1, 2, 3, '3b', 4, 5, 6, 7, 8]) await p.locator('#e' + n).screenshot({ path: path.join(D, `apres-${n}.png`) });
   for (const [n, avant, titre] of COTES) {
     const c = await b.newPage({ viewport: { width: 2400, height: 800 }, deviceScaleFactor: 1 });
     const f = path.join(D, '_cote.html'); require('fs').writeFileSync(f, `<html><body style="margin:0;padding:24px;background:#efe9e1;font:15px Helvetica,Arial,sans-serif;color:#1c1a17">
