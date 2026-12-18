@@ -12,6 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { snapshotAssets } from '../public/js/assets.js';
 import { scheduledNow, tfbPromoLabel, tfbDiscountedPrice } from '../public/js/renderer.js';
+import { arrivalFromUrl } from '../public/js/story-link.js';
 import { startTfbMock, MOCK_ACCOUNTS } from './tfbuddy-mock.js';
 import { startMarketingMock } from './marketing-mock.js';
 import { startAnthropicMock, MOCK_KEY } from './anthropic-mock.js';
@@ -197,6 +198,16 @@ async function main() {
     if (r.sync.ok === false) return `synchro en erreur : ${r.sync.error}`;
     if (!r.sync.at) return 'compte configuré · première synchro en attente';
     return `${r.bundles.length} bundle(s) · ${r.bundles.filter((b) => b.status === 'ACTIVE').length} actif(s) · ${r.promos.length} autre(s) promotion(s) · synchro ${r.sync.at.slice(0, 16).replace('T', ' ')}`;
+  });
+  await step('Story — arrivée depuis le community manager : ?retour=cm&conv= ouvre la vidéo libre au format Story', async () => {
+    const a = arrivalFromUrl('?cw=libre&orient=story&retour=cm&conv=c0nv-42');
+    if (!a || !a.libre || a.orient !== 'story' || a.conv !== 'c0nv-42') throw new Error(`retour cm : ${JSON.stringify(a)}`);
+    const b = arrivalFromUrl('?retour=cm&conv=ab%3Cscript%3E');
+    if (!b || b.conv !== 'abscript' || b.orient !== 'story') throw new Error(`conv nettoyée : ${JSON.stringify(b)}`);
+    const c = arrivalFromUrl('?cw=libre&orient=portrait');
+    if (!c || c.orient !== 'portrait' || c.conv !== '') throw new Error(`vidéo libre : ${JSON.stringify(c)}`);
+    if (arrivalFromUrl('?retour=cm') !== null || arrivalFromUrl('') !== null || arrivalFromUrl('?orient=story') !== null) throw new Error('ouverture sans demande');
+    return 'retour cm → Story + conversation · conv nettoyée · vidéo libre seule · rien sans demande';
   });
   await step('Créneaux d’un bundle — jour ISO, heure de fin exclue (rendu des écrans)', async () => {
     const m = { bundle: { slots: [1, 2, 3, 4, 5].map((d) => ({ dow: d, from: '06:00', to: '11:00' })) } };

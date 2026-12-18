@@ -392,6 +392,16 @@ le Marketing appelle `/signage/api/v1/…` avec ses cookies, `credentials: 'incl
 l'élément « scènes » de la bibliothèque ; le magasin est l'id de la régie (`storeName` / `erpShopId` acceptés,
 rattachés comme le fait l'assistant vidéo).
 
+Dans la régie : l'éditeur du film a un format **Story** (à côté de Paysage et Portrait) ; l'aperçu montre en
+hachures les 250 px du haut (barre du profil) et les 300 px du bas (champ de réponse), que la story rendue ne
+contient pas. « Publier en story → » (éditeur) et « Publier en story » (accueil) préviennent le Marketing
+(`public/js/story-link.js`) : dans le cadre du Marketing, `postMessage` à la fenêtre parente (origine de la régie
+et origine du Marketing tirée de `/story-config`) ; hors cadre, ouverture de
+`<Marketing>/?ecran=calendar&publier=story&film=<id>&magasin=<id>`. Messages :
+`{type:'regie:publier-story', filmId, storeId}` (null quand inconnus) et, quand l'éditeur a été ouvert par le
+community manager (`/signage/?cw=libre&orient=story&retour=cm&conv=<id>`), `{type:'regie:animation-prete', filmId, conv}`.
+Le Marketing doit vérifier `event.origin` (celle de la régie) avant de lire un message.
+
 Serveur : ffmpeg (apt) et Chromium (`playwright-core install --with-deps chromium`, dans
 `/opt/signage-chromium`, `PLAYWRIGHT_BROWSERS_PATH` posé par `deploy/signage.service`) sont installés par la
 livraison ; une panne y est annoncée sans arrêter le reste. Réglages facultatifs dans
@@ -856,7 +866,7 @@ qui la portent restent visibles ; la liste ne peut pas être vidée.
 ## Tests
 
 ```bash
-npm test              # serveur jetable (BDD temporaire) + TFBuddy, Claude et Marketing simulés + cycle complet — 107 tests
+npm test              # serveur jetable (BDD temporaire) + TFBuddy, Claude et Marketing simulés + cycle complet — 108 tests
 npm run test:live     # lecture seule contre http://localhost:8080 (ou BASE_URL / 1er argument)
 npm run test:live:full            # cycle complet contre l'instance courante (publie réellement)
 node test/live-test.js http://185.180.206.46/signage --password=… --mutate

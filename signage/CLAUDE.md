@@ -24,6 +24,8 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
   rend un film à scènes en 1080 × 1920, MP4 H.264 (`server/story-render.js`, page `public/render-story.html`,
   table `mar_sig_story_render`), par `playwright-core` (Chromium dans `/opt/signage-chromium`,
   `PLAYWRIGHT_BROWSERS_PATH` de l'unité ; `SIG_CHROMIUM_PATH` pour un autre binaire) et ffmpeg, rangé sur OVH S3
-  (`stories/`). Routes `/api/v1/story-*`, ouvertes aussi à la session du Marketing. Détail : `README.md`.
-- **Tests** : `npm ci && npm test` (107 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+  (`stories/`). Routes `/api/v1/story-*`, ouvertes aussi à la session du Marketing. Format Story de l'éditeur et
+  « Publier en story » : messages `regie:publier-story` / `regie:animation-prete` au Marketing
+  (`public/js/story-link.js`). Détail : `README.md`.
+- **Tests** : `npm ci && npm test` (108 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
   serveur après livraison.

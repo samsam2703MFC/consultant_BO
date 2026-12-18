@@ -36,6 +36,12 @@ const TEXT_COLORS = ['#FFFFFF', RUBY, INK, '#FBF8F2', '#B8860B', '#6E4A2B'];
 const ANIM_LABEL = { none: 'fe.anim.none', hand: 'fe.anim.hand', type: 'fe.anim.type', fade: 'fe.anim.fade', slideUp: 'fe.anim.slideUp', slideLeft: 'fe.anim.slideLeft' };
 const FIT_LABEL = { cover: 'fe.fit.cover', contain: 'fe.fit.contain', fill: 'fe.fit.fill', none: 'fe.fit.none' };
 
+// Format de l'aperçu : paysage, portrait ou story (1080 × 1920, composé comme
+// le portrait : mêmes cadres boxP, mêmes positions p ; seules les bandes
+// réservées de Facebook et Instagram s'ajoutent, sur l'aperçu seulement).
+export const isPortrait = (cw) => cw.orient === 'portrait' || cw.orient === 'story';
+export const STORY_BANDS = { top: 250, bottom: 300, h: 1920 };
+
 // ---------------------------------------------------------------------------
 // État : les scènes de l'assistant.
 export const scenesOf = (cw) => (Array.isArray(cw.scenes) ? cw.scenes : []);
@@ -224,8 +230,14 @@ class Stage extends Component {
     } else if (sel) {
       box = html`<div class="fe-sel fe-sel--photo" title=${T('fe.photo.dragTip')}><span class="fe-sel__lbl">${T('fe.layer.photo')} · ${T(FIT_LABEL[sel.fit])} · ${Math.round(props.portrait && sel.p ? sel.p.scale : sel.scale)} %</span></div>`;
     }
+    // Story : les 250 px du haut (barre du profil) et les 300 px du bas (champ
+    // de réponse) hachurés, sur l'aperçu seulement — jamais dans le film rendu.
+    const bands = props.story ? html`
+      <div class="fe-band fe-band--top" style=${`height:${(STORY_BANDS.top / STORY_BANDS.h) * 100}%`}><span>${T('fe.band.top')}</span></div>
+      <div class="fe-band fe-band--bottom" style=${`height:${(STORY_BANDS.bottom / STORY_BANDS.h) * 100}%`}><span>${T('fe.band.bottom')}</span></div>` : '';
     return html`<div class=${'fe-stage' + (props.portrait ? ' fe-stage--p' : '')}>
       <canvas ref=${(el) => { this.cv = el; }} class="fe-canvas"></canvas>
+      ${bands}
       <div class="fe-over" onPointerDown=${(e) => this.down(e, 'move')}>${box}</div>
     </div>`;
   }
@@ -239,7 +251,8 @@ export function filmEditorCard(app, M, setCw, nav) {
   const scene = curScene(cw);
   const idx = clamp(cw.sceneIdx || 0, 0, Math.max(0, scenes.length - 1));
   const sel = curLayer(cw);
-  const portrait = cw.orient === 'portrait';
+  const portrait = isPortrait(cw);
+  const story = cw.orient === 'story';
   const items = previewItems(M, scenes);
   const playT = clamp(cw.playT || 0, 0, scene ? scene.dur : 0);
   const total = scenesDuration(scenes);
@@ -275,7 +288,7 @@ export function filmEditorCard(app, M, setCw, nav) {
   const head = html`
     <div class="cw-card__head">
       <span class="cw-card__title">6 · ${T('fe.title')} — ${T('fe.sceneOf', { i: idx + 1, n: scenes.length })}</span>
-      <span class="cw-card__aside">${T('fe.totalDur', { d: fmtS(total) })} · ${portrait ? T('fe.portrait916') : T('fe.landscape169')}</span>
+      <span class="cw-card__aside">${T('fe.totalDur', { d: fmtS(total) })} · ${story ? T('fe.story1080') : portrait ? T('fe.portrait916') : T('fe.landscape169')}</span>
     </div>`;
   const tabs = html`<div class="fe-scenes">
     ${scenes.map((s, i) => html`<button type="button" key=${s.id} class=${'fe-scn' + (i === idx ? ' is-on' : '')} onClick=${() => goScene(i)}>${T('fe.scene', { i: i + 1 })} <span class="cw-muted">${fmtS(s.dur)}</span></button>`)}
@@ -288,12 +301,16 @@ export function filmEditorCard(app, M, setCw, nav) {
     <span class="fe-flex"></span>
     <span class="cw-seg">
       <button type="button" class=${!portrait ? 'is-on' : ''} onClick=${() => setCw(app, { orient: 'paysage' })}>${T('fe.landscape')}</button>
-      <button type="button" class=${portrait ? 'is-on' : ''} onClick=${() => setCw(app, { orient: 'portrait' })}>${T('fe.portraitBtn')}</button>
+      <button type="button" class=${cw.orient === 'portrait' ? 'is-on' : ''} onClick=${() => setCw(app, { orient: 'portrait' })}>${T('fe.portraitBtn')}</button>
+      <button type="button" class=${story ? 'is-on' : ''} onClick=${() => setCw(app, { orient: 'story' })}>${T('fe.story')}</button>
     </span>
-    <button type="button" class="btn btn--sm" disabled=${!scene} onClick=${() => setCw(app, { playing: !cw.playing, playT: cw.playing ? liveT : (playT >= (scene ? scene.dur - 0.05 : 0) ? 0 : playT) })}>${cw.playing ? `❚❚ ${T('fe.pause')}` : `▶ ${T('fe.play')}`}</button>
+    <span class="fe-tools__play">
+      <button type="button" class="btn btn--sm" disabled=${!scene} onClick=${() => setCw(app, { playing: !cw.playing, playT: cw.playing ? liveT : (playT >= (scene ? scene.dur - 0.05 : 0) ? 0 : playT) })}>${cw.playing ? `❚❚ ${T('fe.pause')}` : `▶ ${T('fe.play')}`}</button>
+      ${nav.publishStory ? html`<button type="button" class="btn btn--sm btn--primary fe-publish" disabled=${!scenes.length || !!cw.storyBusy} title=${T('fe.publishStoryTip')} onClick=${nav.publishStory}>${cw.storyBusy ? T('fe.publishStoryBusy') : `${T('fe.publishStory')} →`}</button>` : ''}
+    </span>
   </div>`;
   const stage = scene ? h(Stage, {
-    scene, items, portrait, playing: !!cw.playing, t: playT, T,
+    scene, items, portrait, story, playing: !!cw.playing, t: playT, T,
     selected: sel,
     onSelect: select,
     onCommit: (l) => editLayer(app, setCw, l.id, l),
@@ -380,7 +397,7 @@ export function filmEditorPanel(app, M, setCw, nlState) {
   const { cw, T } = M;
   const scene = curScene(cw);
   const l = curLayer(cw);
-  const portrait = cw.orient === 'portrait';
+  const portrait = isPortrait(cw);
   if (!scene) return html`<section class="cw-card cw-card--side"><div class="cw-note">${T('fe.noScene')}</div></section>`;
   const setL = (patch) => editLayer(app, setCw, l.id, patch);
   const setA = (patch) => setL({ anim: patch });
@@ -696,7 +713,7 @@ function exportBlock(app, M, setCw, scenes, items) {
   const { cw, T } = M;
   if (!cw.exportOpen && !(cw.exportJob && (cw.exportJob.running || cw.exportJob.media || cw.exportJob.error))) return '';
   const job = cw.exportJob || {};
-  const portrait = cw.orient === 'portrait';
+  const portrait = isPortrait(cw);
   const size = EXPORT_SIZES.find((x) => x.id === (cw.exportSize || 'uhd')) || EXPORT_SIZES[0];
   const W0 = portrait ? size.h : size.w;
   const H0 = portrait ? size.w : size.h;
