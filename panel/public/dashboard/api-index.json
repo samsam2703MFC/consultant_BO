@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-17T07:31:55Z",
+ "genere": "2026-12-18T08:21:27Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -47,7 +47,7 @@
    ],
    "fichiers": [
     "analyse.js:184",
-    "dashboard.js:12248"
+    "dashboard.js:12259"
    ],
    "magasin": true,
    "routes": [
@@ -68,7 +68,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12237"
+    "dashboard.js:12248"
    ],
    "magasin": true,
    "routes": [
@@ -89,7 +89,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5970"
+    "dashboard.js:5975"
    ],
    "magasin": true,
    "routes": [
@@ -110,7 +110,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12211"
+    "dashboard.js:12222"
    ],
    "magasin": true,
    "routes": [
@@ -153,7 +153,7 @@
    ],
    "fichiers": [
     "analyse.js:176",
-    "dashboard.js:12208"
+    "dashboard.js:12219"
    ],
    "magasin": true,
    "routes": [
@@ -174,7 +174,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12508"
+    "dashboard.js:12519"
    ],
    "magasin": true,
    "routes": [
@@ -195,7 +195,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12217"
+    "dashboard.js:12228"
    ],
    "magasin": true,
    "routes": [
@@ -216,7 +216,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:6376"
+    "dashboard.js:6381"
    ],
    "magasin": true,
    "routes": [
@@ -226,7 +226,7 @@
      ],
      "chemin": "/assistant/magasin",
      "handler": "wr_assistant_magasin",
-     "source": "panel/src/assistant_magasin.php:1157",
+     "source": "panel/src/assistant_magasin.php:1115",
      "resume": "shop, question, ton, fil:[{q, r}], origine, conversation} → {reponse:{titre, resume, chiffres, points, priorites, conclusion, suites, visuels, sources}, question, luLe, modele, ton, agent:{id, nom, portrait, humeur, devine}}. `ton` : l'agent de l'équipe choisi"
     }
    ]
@@ -237,7 +237,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8546"
+    "dashboard.js:8557"
    ],
    "magasin": true,
    "routes": [
@@ -258,7 +258,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:8556"
+    "dashboard.js:8567"
    ],
    "magasin": true,
    "routes": [
@@ -279,7 +279,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8615"
+    "dashboard.js:8626"
    ],
    "magasin": true,
    "routes": [
@@ -300,7 +300,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8637"
+    "dashboard.js:8648"
    ],
    "magasin": true,
    "routes": [
@@ -321,7 +321,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8256"
+    "dashboard.js:8258"
    ],
    "magasin": true,
    "routes": [
@@ -331,7 +331,7 @@
      ],
      "chemin": "/assistant/magasin/annonce",
      "handler": "wr_assistant_annonce",
-     "source": "panel/src/assistant_annonce.php:544",
+     "source": "panel/src/assistant_annonce.php:545",
      "resume": "shop, question, choix?} → {annonce, budget} ; {annonce, deja: true} si rien n'est à refaire."
     }
    ]
@@ -342,7 +342,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8286"
+    "dashboard.js:8288"
    ],
    "magasin": true,
    "routes": [
@@ -352,7 +352,7 @@
      ],
      "chemin": "/assistant/magasin/annonce/programmer",
      "handler": "wr_assistant_annonce_programmer",
-     "source": "panel/src/assistant_annonce.php:668",
+     "source": "panel/src/assistant_annonce.php:670",
      "resume": "shop, question, jour, mise?} → {programme} ; {programme, deja: true}. Le clic du franchisé."
     }
    ]
@@ -363,7 +363,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8403"
+    "dashboard.js:8414"
    ],
    "magasin": true,
    "routes": [
@@ -373,7 +373,7 @@
      ],
      "chemin": "/assistant/magasin/annonce/texte",
      "handler": "wr_assistant_annonce_texte",
-     "source": "panel/src/assistant_annonce.php:729",
+     "source": "panel/src/assistant_annonce.php:732",
      "resume": "shop, question, texte} → {annonce, budget} ; {annonce, deja: true} pour le même texte."
     }
    ]
@@ -384,7 +384,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8422"
+    "dashboard.js:8433"
    ],
    "magasin": true,
    "routes": [
@@ -394,7 +394,7 @@
      ],
      "chemin": "/assistant/magasin/annonce/texte/choisir",
      "handler": "wr_assistant_annonce_texte_choisir",
-     "source": "panel/src/assistant_annonce.php:811",
+     "source": "panel/src/assistant_annonce.php:815",
      "resume": "shop, question, version: 0..2 | null} → {annonce}. La version du texte du gérant qui part (null : le texte de Trooper) ; relue par la charte la première fois."
     }
    ]
@@ -405,7 +405,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6186"
+    "dashboard.js:6191"
    ],
    "magasin": true,
    "routes": [
@@ -415,7 +415,7 @@
      ],
      "chemin": "/assistant/magasin/budget",
      "handler": "ep_assistant_budget",
-     "source": "panel/src/assistant_agents.php:529",
+     "source": "panel/src/assistant_agents.php:530",
      "resume": "→ {lu, …le budget, detail} ; {lu: false} quand Troop ne répond pas."
     }
    ]
@@ -426,7 +426,7 @@
     "GET"
    ],
    "fichiers": [
-    "bundles.js:32"
+    "bundles.js:35"
    ],
    "magasin": true,
    "routes": [
@@ -447,7 +447,7 @@
     "GET"
    ],
    "fichiers": [
-    "bundles.js:337"
+    "bundles.js:340"
    ],
    "magasin": true,
    "routes": [
@@ -468,7 +468,7 @@
     "GET"
    ],
    "fichiers": [
-    "bundles.js:328"
+    "bundles.js:331"
    ],
    "magasin": true,
    "routes": [
@@ -489,7 +489,7 @@
     "GET"
    ],
    "fichiers": [
-    "bundles.js:306"
+    "bundles.js:309"
    ],
    "magasin": true,
    "routes": [
@@ -510,7 +510,7 @@
     "GET"
    ],
    "fichiers": [
-    "bundles.js:312"
+    "bundles.js:315"
    ],
    "magasin": true,
    "routes": [
@@ -531,7 +531,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:9092"
+    "dashboard.js:9103"
    ],
    "magasin": true,
    "routes": [
@@ -552,7 +552,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6169"
+    "dashboard.js:6174"
    ],
    "magasin": true,
    "routes": [
@@ -562,7 +562,7 @@
      ],
      "chemin": "/assistant/magasin/equipe",
      "handler": "ep_assistant_equipe",
-     "source": "panel/src/assistant_agents.php:457",
+     "source": "panel/src/assistant_agents.php:458",
      "resume": "→ {magasin, troop, agents: [{id, nom, fonction, rapport, portee, humeur, phrase, portrait, aFaire, questions}], luLe}."
     }
    ]
@@ -573,10 +573,10 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6456",
-    "dashboard.js:6917",
-    "dashboard.js:7643",
-    "dashboard.js:8596"
+    "dashboard.js:6461",
+    "dashboard.js:6919",
+    "dashboard.js:7645",
+    "dashboard.js:8607"
    ],
    "magasin": true,
    "routes": [
@@ -597,7 +597,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:6949"
+    "dashboard.js:6951"
    ],
    "magasin": true,
    "routes": [
@@ -619,9 +619,9 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:7643",
-    "dashboard.js:7871",
-    "dashboard.js:7879"
+    "dashboard.js:7645",
+    "dashboard.js:7873",
+    "dashboard.js:7881"
    ],
    "magasin": true,
    "routes": [
@@ -651,7 +651,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:7193"
+    "dashboard.js:7195"
    ],
    "magasin": true,
    "routes": [
@@ -672,8 +672,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:8018",
-    "dashboard.js:8172"
+    "dashboard.js:8020",
+    "dashboard.js:8174"
    ],
    "magasin": true,
    "routes": [
@@ -694,7 +694,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:6926"
+    "dashboard.js:6928"
    ],
    "magasin": true,
    "routes": [
@@ -715,8 +715,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6898",
-    "dashboard.js:7643"
+    "dashboard.js:6900",
+    "dashboard.js:7645"
    ],
    "magasin": true,
    "routes": [
@@ -737,8 +737,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:6687",
-    "dashboard.js:6984"
+    "dashboard.js:6692",
+    "dashboard.js:6986"
    ],
    "magasin": true,
    "routes": [
@@ -759,8 +759,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:6547",
-    "dashboard.js:6668"
+    "dashboard.js:6552",
+    "dashboard.js:6673"
    ],
    "magasin": true,
    "routes": [
@@ -781,7 +781,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6918"
+    "dashboard.js:6920"
    ],
    "magasin": true,
    "routes": [
@@ -802,8 +802,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6357",
-    "dashboard.js:9351"
+    "dashboard.js:6362",
+    "dashboard.js:9362"
    ],
    "magasin": true,
    "routes": [
@@ -813,7 +813,7 @@
      ],
      "chemin": "/assistant/magasin/questions",
      "handler": "ep_assistant_questions",
-     "source": "panel/src/assistant_magasin.php:1143",
+     "source": "panel/src/assistant_magasin.php:1101",
      "resume": "Les questions toutes prêtes, et si l'assistant est branché (sans clé, le dashboard ne montre pas le bouton)."
     }
    ]
@@ -824,7 +824,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6276"
+    "dashboard.js:6281"
    ],
    "magasin": true,
    "routes": [
@@ -845,7 +845,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:6407"
+    "dashboard.js:6412"
    ],
    "magasin": true,
    "routes": [
@@ -866,7 +866,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:9058"
+    "dashboard.js:9069"
    ],
    "magasin": true,
    "routes": [
@@ -887,7 +887,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5669"
+    "dashboard.js:5674"
    ],
    "magasin": true,
    "routes": [
@@ -908,7 +908,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5935"
+    "dashboard.js:5940"
    ],
    "magasin": true,
    "routes": [
@@ -1141,7 +1141,7 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:831",
+     "source": "panel/src/rapports_tfb.php:852",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
     },
     {
@@ -1177,6 +1177,90 @@
    ]
   },
   {
+   "chemin": "/dashboard/achats/appels-offres",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:103"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/besoin",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:108"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/commande",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:101"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/commandes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:98"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/achats/document",
    "methodes": [
     "GET"
@@ -1193,6 +1277,238 @@
      "chemin": "/dashboard/achats/document",
      "handler": "ep_achats_document",
      "source": "panel/src/achats.php:1350",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/execution",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:99"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/fournisseurs",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:95"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/hors-produit",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:107"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/inventaires",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:105",
+    "achats.js:106"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/livree",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:102"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/lot",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:97"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/matieres",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:94"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/piece",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "dashboard.js:14785"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/stock",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:104"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/tarifs",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:96"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/achats/unites",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "achats.js:100"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/achats/…",
+     "handler": "achRoute",
+     "source": "panel/src/achats.php:2006",
      "resume": ""
     }
    ]
@@ -1302,6 +1618,603 @@
      "handler": "daRoute",
      "source": "panel/src/dashboard_analyse.php:564",
      "resume": "Le routeur du module : null si la route n'est pas la sienne."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/consultants",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:55"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/demande",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:443",
+    "assistance.js:79"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/demandes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:55",
+    "plan-fil.js:62"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/formulaire",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:56"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/piece",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:432",
+    "assistance.js:482"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/reseau",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:461",
+    "assistance.js:55"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/reseau/commentaire",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:473"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/reseau/fiche",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:79"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/reunions",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "assistance.js:56"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/assistance/tache/repondre",
+   "methodes": [
+    "GET",
+    "POST"
+   ],
+   "fichiers": [
+    "assistance.js:206",
+    "plan-fil.js:11",
+    "plan-fil.js:319"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET",
+      "POST"
+     ],
+     "chemin": "/dashboard/assistance/…",
+     "handler": "astRoute",
+     "source": "panel/src/assistance_tfb.php:714",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/barre/alertes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "barre.js:102",
+    "dashboard.js:1686"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/barre/…",
+     "handler": "barRoute",
+     "source": "panel/src/barre_tfb.php:297",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/barre/notifications",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "barre.js:199"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/barre/…",
+     "handler": "barRoute",
+     "source": "panel/src/barre_tfb.php:297",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/barre/notifications/lue",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "barre.js:214"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/barre/…",
+     "handler": "barRoute",
+     "source": "panel/src/barre_tfb.php:297",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/barre/notifications/lues",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "barre.js:206"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/barre/…",
+     "handler": "barRoute",
+     "source": "panel/src/barre_tfb.php:297",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/barre/recherche",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "barre.js:162"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/barre/…",
+     "handler": "barRoute",
+     "source": "panel/src/barre_tfb.php:297",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/exceptions",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:499"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/fuseau",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:498"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/mail",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:505"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/mail/test",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:524"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/mode",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:495"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/paiements",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:52"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/produits",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:52"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/produits/vente",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:367"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/reglages",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:52"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/remises",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:500"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/restriction",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:509"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/restriction/supprimer",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:515"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/boutique/stripe",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "boutique.js:530"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/boutique/…",
+     "handler": "btqRoute",
+     "source": "panel/src/boutique_tfb.php:651",
+     "resume": ""
     }
    ]
   },
@@ -1623,13 +2536,140 @@
    ]
   },
   {
+   "chemin": "/dashboard/caisse/a-corriger",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:79"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/clients",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:396"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/compte",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:606",
+    "caisse.js:84"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/controle",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:83"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/correction",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:82"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/corrections",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:80"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/caisse/document",
    "methodes": [
     "GET"
    ],
    "fichiers": [
     "caisse.js:116",
-    "preparation.js:382"
+    "preparation.js:378"
    ],
    "magasin": true,
    "routes": [
@@ -1641,6 +2681,175 @@
      "handler": "ep_caisse_document",
      "source": "panel/src/caisse.php:678",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une correction, le rapport du Contrôle d'une période ; le reçu d'un ticket facturé est sa facture, recomposée comme aux Factures ; celui d'un ticket non facturé est composé depuis le ti"
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/resume-jour",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "dashboard.js:2765"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/ticket",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:78"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/caisse/tickets",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "caisse.js:77"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/caisse/…",
+     "handler": "caiRoute",
+     "source": "panel/src/caisse.php:1134",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/campagnes/analyse",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "campagnes.js:598"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/campagnes/…",
+     "handler": "cpgRoute",
+     "source": "panel/src/campagnes_tfb.php:616",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/campagnes/enregistrer",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "campagnes.js:570"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/campagnes/…",
+     "handler": "cpgRoute",
+     "source": "panel/src/campagnes_tfb.php:616",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/campagnes/fiche",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "campagnes.js:297",
+    "campagnes.js:68"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/campagnes/…",
+     "handler": "cpgRoute",
+     "source": "panel/src/campagnes_tfb.php:616",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/campagnes/image",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "campagnes.js:608"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/campagnes/…",
+     "handler": "cpgRoute",
+     "source": "panel/src/campagnes_tfb.php:616",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/campagnes/liste",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "campagnes.js:61"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/campagnes/…",
+     "handler": "cpgRoute",
+     "source": "panel/src/campagnes_tfb.php:616",
+     "resume": ""
     }
    ]
   },
@@ -2029,7 +3238,7 @@
    "fichiers": [
     "clients.js:1905",
     "clients.js:1916",
-    "factures.js:981",
+    "factures.js:976",
     "livraison.js:635"
    ],
    "magasin": true,
@@ -2753,6 +3962,91 @@
    ]
   },
   {
+   "chemin": "/dashboard/factures/a-facturer",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:94"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/avoir",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:98"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/client",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:106"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/compte",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:100",
+    "factures.js:1158"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/factures/document",
    "methodes": [
     "GET"
@@ -2770,6 +4064,174 @@
      "handler": "ep_factures_document",
      "source": "panel/src/factures.php:899",
      "resume": "la pièce au gabarit des documents (version A, panel/src/doc_magasin.php) : une facture, une note de crédit (dans la langue choisie), le récapitulatif d'un mois."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/emises",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:96"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/facture",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:97"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/impayees",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:99"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/impayes-clients",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:105"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/peppol",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:103"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/produits",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:104"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/tickets",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "factures.js:95"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/factures/zip",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "factures.js:879"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/factures/…",
+     "handler": "facRoute",
+     "source": "panel/src/factures.php:1830",
+     "resume": ""
     }
    ]
   },
@@ -2967,6 +4429,216 @@
    ]
   },
   {
+   "chemin": "/dashboard/personnel/acces",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "personnel.js:195"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/personnel/…",
+     "handler": "pstRoute",
+     "source": "panel/src/personnel_tfb.php:481",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/personnel/activer",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "personnel.js:159"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/personnel/…",
+     "handler": "pstRoute",
+     "source": "panel/src/personnel_tfb.php:481",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/personnel/creer",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "personnel.js:120"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/personnel/…",
+     "handler": "pstRoute",
+     "source": "panel/src/personnel_tfb.php:481",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/personnel/desactives",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "personnel.js:251"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/personnel/…",
+     "handler": "pstRoute",
+     "source": "panel/src/personnel_tfb.php:481",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/personnel/liste",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "personnel.js:253"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/personnel/…",
+     "handler": "pstRoute",
+     "source": "panel/src/personnel_tfb.php:481",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/personnel/postes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "personnel.js:70"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/personnel/…",
+     "handler": "pstRoute",
+     "source": "panel/src/personnel_tfb.php:481",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/plan-action/correction",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "plan-fil.js:307"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/plan-action/…",
+     "handler": "pafRoute",
+     "source": "consultant/src/plan_fil.php:28",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/plan-action/fil",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "plan-fil.js:58"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/plan-action/…",
+     "handler": "pafRoute",
+     "source": "consultant/src/plan_fil.php:28",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/plan-action/lu",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "plan-fil.js:300"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/plan-action/…",
+     "handler": "pafRoute",
+     "source": "consultant/src/plan_fil.php:28",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/plan-action/photo-visio",
+   "methodes": [
+    "POST"
+   ],
+   "fichiers": [
+    "plan-fil.js:340"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "POST"
+     ],
+     "chemin": "/dashboard/plan-action/…",
+     "handler": "pafRoute",
+     "source": "consultant/src/plan_fil.php:28",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/preparation",
    "methodes": [
     "GET",
@@ -3053,6 +4725,112 @@
    ]
   },
   {
+   "chemin": "/dashboard/production/modele",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "production-tfb.js:67"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/production/…",
+     "handler": "ptfRoute",
+     "source": "panel/src/production_tfb.php:917",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/production/registre",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "production-tfb.js:442",
+    "production-tfb.js:70"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/production/…",
+     "handler": "ptfRoute",
+     "source": "panel/src/production_tfb.php:917",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/production/retours",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "production-tfb.js:69"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/production/…",
+     "handler": "ptfRoute",
+     "source": "panel/src/production_tfb.php:917",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/production/suggestions",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "production-tfb.js:68"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/production/…",
+     "handler": "ptfRoute",
+     "source": "panel/src/production_tfb.php:917",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/production/ventes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "production-tfb.js:331"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/production/…",
+     "handler": "ptfRoute",
+     "source": "panel/src/production_tfb.php:917",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/produits",
    "methodes": [
     "POST"
@@ -3070,6 +4848,69 @@
      "handler": "ep_produits_document",
      "source": "panel/src/produits_tfb.php:754",
      "resume": "le document, composé ici au design system (panel/src/doc_magasin.php, version A) depuis les données de TF Buddy : la liste des prix (FR, NL ou EN ; TTC pour le magasin, HT et TTC pour les entreprises), les produits d'une période, la synthèse et le détail des p"
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/caisse",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:80"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/caisse-detail",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:81"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/cout",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:78"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
     }
    ]
   },
@@ -3095,6 +4936,174 @@
    ]
   },
   {
+   "chemin": "/dashboard/produits/fiche",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:79"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/fiche-technique",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "dashboard.js:12236"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/mouvements",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:84"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/periodes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:82"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/perte-produits",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:86"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/pertes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:85"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/stock",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:83"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/produits/tarifs",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "produits.js:77"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/produits/…",
+     "handler": "pdtRoute",
+     "source": "panel/src/produits_tfb.php:1212",
+     "resume": ""
+    }
+   ]
+  },
+  {
    "chemin": "/dashboard/rapports/document",
    "methodes": [
     "GET"
@@ -3110,8 +5119,496 @@
      ],
      "chemin": "/dashboard/rapports/document",
      "handler": "ep_rapports_document",
-     "source": "panel/src/rapports_tfb.php:831",
+     "source": "panel/src/rapports_tfb.php:852",
      "resume": "| mois= | du=&au= : un fichier de TF Buddy, ou les objectifs composés."
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/efficacite",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "dashboard.js:13428",
+    "rapports.js:88"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1118",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/jour",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "rapports.js:83"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1118",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/marge",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "rapports.js:89"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1118",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/mois",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "rapports.js:84"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1118",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/objectifs",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "rapports.js:85"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1118",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/reseau",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "rapports.js:395",
+    "rapports.js:86"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1118",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/rapports/reseau/mois",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "rapports.js:87"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/rapports/…",
+     "handler": "rptRoute",
+     "source": "panel/src/rapports_tfb.php:1118",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/redevances/fiche",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "redevances.js:45"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/redevances/…",
+     "handler": "redRoute",
+     "source": "panel/src/redevances_tfb.php:223",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/redevances/liste",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "redevances.js:39"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/redevances/…",
+     "handler": "redRoute",
+     "source": "panel/src/redevances_tfb.php:223",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/redevances/payer",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "redevances.js:186"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/redevances/…",
+     "handler": "redRoute",
+     "source": "panel/src/redevances_tfb.php:223",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/redevances/pdf",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "redevances.js:177"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/redevances/…",
+     "handler": "redRoute",
+     "source": "panel/src/redevances_tfb.php:223",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/redevances/verifier",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "redevances.js:197"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/redevances/…",
+     "handler": "redRoute",
+     "source": "panel/src/redevances_tfb.php:223",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/abonnement",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:38"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/abonnement/stripe",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:337"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/abonnement/verifier",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:348"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/appareils",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:369",
+    "reglages.js:37"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/etiquettes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:37",
+    "reglages.js:370"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/modeles",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:378",
+    "reglages.js:38"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/profil",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:38"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/profil/langue",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:389"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/vente",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:37"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/vente/composes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:372"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/reglages/vente/menus",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "reglages.js:371"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/reglages/…",
+     "handler": "rglRoute",
+     "source": "panel/src/reglages_tfb.php:563",
+     "resume": ""
     }
    ]
   },
@@ -3122,9 +5619,9 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:11557",
-    "dashboard.js:11586",
-    "dashboard.js:11598"
+    "dashboard.js:11568",
+    "dashboard.js:11597",
+    "dashboard.js:11609"
    ],
    "magasin": true,
    "routes": [
@@ -3146,7 +5643,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:11595"
+    "dashboard.js:11606"
    ],
    "magasin": true,
    "routes": [
@@ -3167,7 +5664,7 @@
     "POST"
    ],
    "fichiers": [
-    "reseaux.js:41"
+    "reseaux.js:42"
    ],
    "magasin": true,
    "routes": [
@@ -3177,7 +5674,154 @@
      ],
      "chemin": "/dashboard/social/ouvrir…",
      "handler": "dsRoute",
-     "source": "panel/src/dashboard_marketing.php:249",
+     "source": "panel/src/dashboard_marketing.php:250",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/tfb/confirmer",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "tfb-magasin.js:149"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/tfb/…",
+     "handler": "tfbmRoute",
+     "source": "panel/src/tfb_magasin.php:302",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/tfb/connexion",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "tfb-magasin.js:147"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/tfb/…",
+     "handler": "tfbmRoute",
+     "source": "panel/src/tfb_magasin.php:302",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/tfb/deconnexion",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "tfb-magasin.js:266"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/tfb/…",
+     "handler": "tfbmRoute",
+     "source": "panel/src/tfb_magasin.php:302",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/tfb/etat",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "tfb-magasin.js:259"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/tfb/…",
+     "handler": "tfbmRoute",
+     "source": "panel/src/tfb_magasin.php:302",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/tfb/pin",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "tfb-magasin.js:274"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/tfb/…",
+     "handler": "tfbmRoute",
+     "source": "panel/src/tfb_magasin.php:302",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/tfb/renouveler",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "tfb-magasin.js:63"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/tfb/…",
+     "handler": "tfbmRoute",
+     "source": "panel/src/tfb_magasin.php:302",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/tfb/sms",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "tfb-magasin.js:169"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/tfb/…",
+     "handler": "tfbmRoute",
+     "source": "panel/src/tfb_magasin.php:302",
      "resume": ""
     }
    ]
@@ -3209,7 +5853,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2477"
+    "dashboard.js:2479"
    ],
    "magasin": true,
    "routes": [
@@ -3239,7 +5883,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1812"
+    "dashboard.js:1814"
    ],
    "magasin": true,
    "routes": [
@@ -3260,7 +5904,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1894"
+    "dashboard.js:1896"
    ],
    "magasin": true,
    "routes": [
@@ -3281,7 +5925,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:3571"
+    "dashboard.js:3576"
    ],
    "magasin": true,
    "routes": [
@@ -3302,9 +5946,9 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2755",
-    "dashboard.js:3977",
-    "dashboard.js:3981"
+    "dashboard.js:2760",
+    "dashboard.js:3982",
+    "dashboard.js:3986"
    ],
    "magasin": true,
    "routes": [
@@ -3314,7 +5958,7 @@
      ],
      "chemin": "/exploitation/equipe-heures",
      "handler": "ep_exploitation_equipe_heures",
-     "source": "shared/src/endpoints.php:1967",
+     "source": "shared/src/endpoints.php:1984",
      "resume": "les ventes de chaque personne, heure par heure (dashboard magasin, l'équipe du jour, une ligne dépliée ; 20/10/2026)."
     }
    ]
@@ -3325,7 +5969,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10543"
+    "dashboard.js:10554"
    ],
    "magasin": true,
    "routes": [
@@ -3346,7 +5990,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10779"
+    "dashboard.js:10790"
    ],
    "magasin": true,
    "routes": [
@@ -3367,7 +6011,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10790"
+    "dashboard.js:10801"
    ],
    "magasin": true,
    "routes": [
@@ -3472,7 +6116,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:10638"
+    "dashboard.js:10649"
    ],
    "magasin": true,
    "routes": [
@@ -3493,7 +6137,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2264"
+    "dashboard.js:2266"
    ],
    "magasin": true,
    "routes": [
@@ -3514,7 +6158,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2414"
+    "dashboard.js:2416"
    ],
    "magasin": true,
    "routes": [
@@ -3536,7 +6180,7 @@
    ],
    "fichiers": [
     "analyse.js:173",
-    "dashboard.js:2303"
+    "dashboard.js:2305"
    ],
    "magasin": true,
    "routes": [
@@ -3557,12 +6201,12 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10642",
-    "dashboard.js:10761",
+    "dashboard.js:10653",
+    "dashboard.js:10772",
     "dashboard.js:219",
-    "dashboard.js:2756",
-    "dashboard.js:322",
-    "dashboard.js:333"
+    "dashboard.js:2761",
+    "dashboard.js:324",
+    "dashboard.js:335"
    ],
    "magasin": true,
    "routes": [
@@ -3572,7 +6216,7 @@
      ],
      "chemin": "/exploitation/jour",
      "handler": "ep_exploitation_jour",
-     "source": "shared/src/endpoints.php:2043",
+     "source": "shared/src/endpoints.php:2060",
      "resume": "le calcul (exJourCalcul) gardé : trois minutes pour aujourd'hui, un quart d'heure pour hier, une heure avant."
     }
    ]
@@ -3583,7 +6227,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2688"
+    "dashboard.js:2690"
    ],
    "magasin": true,
    "routes": [
@@ -3604,7 +6248,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2630"
+    "dashboard.js:2632"
    ],
    "magasin": true,
    "routes": [
@@ -3625,7 +6269,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1712",
+    "dashboard.js:1714",
     "marketing.js:57"
    ],
    "magasin": true,
@@ -3647,7 +6291,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1815"
+    "dashboard.js:1817"
    ],
    "magasin": true,
    "routes": [
@@ -3743,9 +6387,9 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:322",
-    "dashboard.js:329",
-    "dashboard.js:361"
+    "dashboard.js:324",
+    "dashboard.js:331",
+    "dashboard.js:363"
    ],
    "magasin": true,
    "routes": [
@@ -3766,7 +6410,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2511"
+    "dashboard.js:2513"
    ],
    "magasin": true,
    "routes": [
@@ -3787,7 +6431,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:3475"
+    "dashboard.js:3480"
    ],
    "magasin": true,
    "routes": [
@@ -3808,7 +6452,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:1758"
+    "dashboard.js:1760"
    ],
    "magasin": true,
    "routes": [
@@ -3830,8 +6474,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:4189",
-    "dashboard.js:5181"
+    "dashboard.js:4194",
+    "dashboard.js:5186"
    ],
    "magasin": true,
    "routes": [
@@ -3871,9 +6515,9 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:4995",
-    "dashboard.js:5011",
-    "dashboard.js:5035"
+    "dashboard.js:5000",
+    "dashboard.js:5016",
+    "dashboard.js:5040"
    ],
    "magasin": true,
    "routes": [
@@ -3903,7 +6547,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:4193"
+    "dashboard.js:4198"
    ],
    "magasin": true,
    "routes": [
@@ -3925,8 +6569,8 @@
    ],
    "fichiers": [
     "boite.js:379",
-    "dashboard.js:4964",
-    "dashboard.js:4984",
+    "dashboard.js:4969",
+    "dashboard.js:4989",
     "offres.js:108"
    ],
    "magasin": true,
@@ -3949,7 +6593,7 @@
    ],
    "fichiers": [
     "boite.js:213",
-    "dashboard.js:4191",
+    "dashboard.js:4196",
     "offres.js:91"
    ],
    "magasin": true,
@@ -3971,7 +6615,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:352"
+    "dashboard.js:354"
    ],
    "magasin": true,
    "routes": [
@@ -3981,7 +6625,7 @@
      ],
      "chemin": "/exploitation/rentabilite",
      "handler": "ep_exploitation_rentabilite",
-     "source": "shared/src/endpoints.php:1328",
+     "source": "shared/src/endpoints.php:1335",
      "resume": "le résultat net par jour et par magasin, comme l'« Analyse rentabilité » de la PWA consultant."
     }
    ]
@@ -3992,7 +6636,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:334"
+    "dashboard.js:336"
    ],
    "magasin": true,
    "routes": [
@@ -4013,7 +6657,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5962"
+    "dashboard.js:5967"
    ],
    "magasin": true,
    "routes": [
@@ -4034,7 +6678,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9364"
+    "dashboard.js:9375"
    ],
    "magasin": true,
    "routes": [
@@ -4055,7 +6699,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9366"
+    "dashboard.js:9377"
    ],
    "magasin": true,
    "routes": [
@@ -4076,7 +6720,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9362"
+    "dashboard.js:9373"
    ],
    "magasin": true,
    "routes": [
@@ -4097,7 +6741,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9490"
+    "dashboard.js:9501"
    ],
    "magasin": true,
    "routes": [
@@ -4118,7 +6762,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9372"
+    "dashboard.js:9383"
    ],
    "magasin": true,
    "routes": [
@@ -4160,7 +6804,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9360"
+    "dashboard.js:9371"
    ],
    "magasin": true,
    "routes": [
@@ -4181,7 +6825,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9370"
+    "dashboard.js:9381"
    ],
    "magasin": true,
    "routes": [
@@ -4202,7 +6846,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:9368"
+    "dashboard.js:9379"
    ],
    "magasin": true,
    "routes": [
@@ -4265,7 +6909,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:14710"
+    "dashboard.js:14727"
    ],
    "magasin": true,
    "routes": [
@@ -4287,8 +6931,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:14740",
-    "dashboard.js:2468"
+    "dashboard.js:14757",
+    "dashboard.js:2470"
    ],
    "magasin": true,
    "routes": [
@@ -4309,7 +6953,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:14112"
+    "dashboard.js:14129"
    ],
    "magasin": true,
    "routes": [
@@ -4330,7 +6974,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:14239"
+    "dashboard.js:14256"
    ],
    "magasin": true,
    "routes": [
@@ -4352,7 +6996,7 @@
    ],
    "fichiers": [
     "achats.js:107",
-    "dashboard.js:14110"
+    "dashboard.js:14127"
    ],
    "magasin": true,
    "routes": [
@@ -4374,8 +7018,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:12498",
-    "dashboard.js:9216"
+    "dashboard.js:12509",
+    "dashboard.js:9227"
    ],
    "magasin": true,
    "routes": [
@@ -4385,7 +7029,7 @@
      ],
      "chemin": "/helpdesk/magasin",
      "handler": "ep_helpdesk_magasin",
-     "source": "consultant/src/helpdesk.php:542",
+     "source": "consultant/src/helpdesk.php:565",
      "resume": "les domaines et les demandes du magasin."
     },
     {
@@ -4394,7 +7038,7 @@
      ],
      "chemin": "/helpdesk/magasin",
      "handler": "wr_helpdesk_magasin",
-     "source": "consultant/src/helpdesk.php:643",
+     "source": "consultant/src/helpdesk.php:668",
      "resume": "shop, domaine, titre, description, passage, urgent, photos[]} — la demande part au bureau (compte du cockpit)."
     }
    ]
@@ -4405,7 +7049,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:12003"
+    "dashboard.js:12014"
    ],
    "magasin": true,
    "routes": [
@@ -4490,7 +7134,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2754"
+    "dashboard.js:2759"
    ],
    "magasin": true,
    "routes": [
@@ -4511,7 +7155,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2058"
+    "dashboard.js:2060"
    ],
    "magasin": true,
    "routes": [
@@ -4532,7 +7176,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2256"
+    "dashboard.js:2258"
    ],
    "magasin": true,
    "routes": [
@@ -4553,7 +7197,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:2248"
+    "dashboard.js:2250"
    ],
    "magasin": true,
    "routes": [
@@ -4596,7 +7240,7 @@
    ],
    "fichiers": [
     "clients.js:1328",
-    "dashboard.js:12220"
+    "dashboard.js:12231"
    ],
    "magasin": false,
    "routes": [
@@ -4690,7 +7334,7 @@
      ],
      "chemin": "/produits/analyse",
      "handler": "ep_produits_analyse",
-     "source": "shared/src/endpoints.php:3106",
+     "source": "shared/src/endpoints.php:3129",
      "resume": "Analyse d'une catégorie ou d'une référence dans le temps."
     },
     {
@@ -4699,7 +7343,7 @@
      ],
      "chemin": "/produits/analyse/options",
      "handler": "ep_produits_analyse_options",
-     "source": "shared/src/endpoints.php:3448",
+     "source": "shared/src/endpoints.php:3471",
      "resume": "Vocabulaire analysable — alimenté par les routes qui portent les DONNÉES. C'est le cœur du correctif : le sélecteur était rempli avec les catégories du catalogue (81), alors que les ventes sont ventilées par groupe (12)."
     },
     {
@@ -4708,7 +7352,7 @@
      ],
      "chemin": "/produits/analyse/sonde",
      "handler": "ep_produits_analyse_sonde",
-     "source": "shared/src/endpoints.php:6734",
+     "source": "shared/src/endpoints.php:6774",
      "resume": "Sonde : existe-t-il une source de ventes PAR MAGASIN sous le niveau groupe ? Diagnostic en lecture seule."
     },
     {
@@ -4828,8 +7472,8 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:882",
-    "dashboard.js:894"
+    "dashboard.js:884",
+    "dashboard.js:896"
    ],
    "magasin": true,
    "routes": [
@@ -4859,7 +7503,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:890"
+    "dashboard.js:892"
    ],
    "magasin": true,
    "routes": [
@@ -4880,7 +7524,7 @@
     "POST"
    ],
    "fichiers": [
-    "dashboard.js:908"
+    "dashboard.js:910"
    ],
    "magasin": true,
    "routes": [
@@ -4901,11 +7545,11 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13863",
-    "dashboard.js:2758",
-    "dashboard.js:368",
-    "dashboard.js:369",
-    "dashboard.js:9982"
+    "dashboard.js:13880",
+    "dashboard.js:2763",
+    "dashboard.js:370",
+    "dashboard.js:371",
+    "dashboard.js:9993"
    ],
    "magasin": true,
    "routes": [
@@ -4926,7 +7570,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13654"
+    "dashboard.js:13671"
    ],
    "magasin": true,
    "routes": [
@@ -4936,7 +7580,7 @@
      ],
      "chemin": "/pwa/tasks/detail",
      "handler": "ep_pwa_task_detail",
-     "source": "shared/src/endpoints.php:4761",
+     "source": "shared/src/endpoints.php:4784",
      "resume": ""
     }
    ]
@@ -4947,7 +7591,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:369"
+    "dashboard.js:371"
    ],
    "magasin": true,
    "routes": [
@@ -4968,9 +7612,9 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13571",
-    "dashboard.js:13585",
-    "dashboard.js:9985"
+    "dashboard.js:13588",
+    "dashboard.js:13602",
+    "dashboard.js:9996"
    ],
    "magasin": true,
    "routes": [
@@ -4980,7 +7624,7 @@
      ],
      "chemin": "/pwa/tasks/nc",
      "handler": "ep_pwa_tasks_nc",
-     "source": "shared/src/endpoints.php:4481",
+     "source": "shared/src/endpoints.php:4504",
      "resume": "les non-conformités d'une boutique, sur un jour ou une période."
     }
    ]
@@ -4991,9 +7635,9 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:10196",
-    "dashboard.js:13864",
-    "dashboard.js:13873"
+    "dashboard.js:10207",
+    "dashboard.js:13881",
+    "dashboard.js:13890"
    ],
    "magasin": true,
    "routes": [
@@ -5003,7 +7647,7 @@
      ],
      "chemin": "/pwa/tasks/photos",
      "handler": "ep_pwa_tasks_photos",
-     "source": "shared/src/endpoints.php:4665",
+     "source": "shared/src/endpoints.php:4688",
      "resume": "toutes les photos rendues d'un magasin sur une journée, en UNE lecture."
     }
    ]
@@ -5015,9 +7659,9 @@
     "PUT"
    ],
    "fichiers": [
-    "dashboard.js:10327",
-    "dashboard.js:10351",
-    "dashboard.js:10375"
+    "dashboard.js:10338",
+    "dashboard.js:10362",
+    "dashboard.js:10386"
    ],
    "magasin": true,
    "routes": [
@@ -5039,7 +7683,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:15386"
+    "dashboard.js:15459"
    ],
    "magasin": true,
    "routes": [
@@ -5070,7 +7714,7 @@
      ],
      "chemin": "/stores/perf",
      "handler": "ep_perf",
-     "source": "shared/src/endpoints.php:5555",
+     "source": "shared/src/endpoints.php:5578",
      "resume": ""
     }
    ]
@@ -5156,8 +7800,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:2759",
-    "dashboard.js:375"
+    "dashboard.js:2764",
+    "dashboard.js:377"
    ],
    "magasin": true,
    "routes": [
@@ -5184,7 +7828,7 @@
     "dashboard.js:299",
     "dashboard.js:300",
     "dashboard.js:310",
-    "dashboard.js:351"
+    "dashboard.js:353"
    ],
    "magasin": true,
    "routes": [
@@ -5205,7 +7849,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5397"
+    "dashboard.js:5402"
    ],
    "magasin": true,
    "routes": [
@@ -5226,7 +7870,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:5395"
+    "dashboard.js:5400"
    ],
    "magasin": true,
    "routes": [
@@ -5247,7 +7891,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:368"
+    "dashboard.js:370"
    ],
    "magasin": true,
    "routes": [
@@ -5266,7 +7910,7 @@
      ],
      "chemin": "/ventes/record",
      "handler": "wr_ventes_record",
-     "source": "consultant/src/ventes.php:1665",
+     "source": "consultant/src/ventes.php:1674",
      "resume": "les trois réglages du système."
     }
    ]
@@ -5277,8 +7921,8 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:13290",
-    "dashboard.js:13412"
+    "dashboard.js:13301",
+    "dashboard.js:13429"
    ],
    "magasin": true,
    "routes": [
@@ -5301,7 +7945,7 @@
    "fichiers": [
     "analyse.js:167",
     "analyse.js:169",
-    "dashboard.js:338"
+    "dashboard.js:340"
    ],
    "magasin": true,
    "routes": [
@@ -5322,7 +7966,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:366"
+    "dashboard.js:368"
    ],
    "magasin": true,
    "routes": [
@@ -5332,7 +7976,7 @@
      ],
      "chemin": "/ventes/stock",
      "handler": "ep_ventes_stock",
-     "source": "consultant/src/ventes.php:504",
+     "source": "consultant/src/ventes.php:513",
      "resume": "l'inventaire matière d'UN magasin, tel qu'il est."
     }
    ]
@@ -5343,7 +7987,7 @@
     "GET"
    ],
    "fichiers": [
-    "dashboard.js:368"
+    "dashboard.js:370"
    ],
    "magasin": true,
    "routes": [
