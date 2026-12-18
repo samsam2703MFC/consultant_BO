@@ -167,6 +167,12 @@ function vioAssigne(array $a): string
     return $a['pour'] === 'franchiseur' ? 'consultant' : ($a['qui'] === 'equipe' ? 'equipe' : 'franchise');
 }
 
+/** Les sujets qu'un formulaire propose : ceux du helpdesk du dashboard, sans ceux que le panel crée seul. */
+function vioDomaines(): array
+{
+    return array_diff_key(HDK_DOMAINES, ['webshop_billing_vat_conflict' => true]);
+}
+
 /** La visio est-elle en cours ? De 15 minutes avant le début à 30 minutes après la fin prévue, ou « en cours » sur la tablette. */
 function vioEnCours(array $v, ?int $maintenant = null): bool
 {
@@ -295,7 +301,7 @@ function ep_visio_preparer(): array
         $sujets[] = ['id' => (int) $s['case_id'], 'ref' => (string) $s['case_ref'], 'domaine' => (string) $s['domaine'], 'domaineNom' => HDK_DOMAINES[$s['domaine']] ?? (string) $s['domaine'],
             'titre' => (string) $s['titre'], 'statut' => '', 'statutNom' => '', 'age' => null, 'coche' => (bool) $s['coche'], 'source' => (string) $s['source']];
     }
-    return ['magasin' => ['id' => $shop, 'court' => suCourt($shop)], 'participants' => $parts, 'sujets' => $sujets, 'domaines' => HDK_DOMAINES,
+    return ['magasin' => ['id' => $shop, 'court' => suCourt($shop)], 'participants' => $parts, 'sujets' => $sujets, 'domaines' => vioDomaines(),
         'roles' => VIO_ROLES, 'odjEnvoye' => $v['odj_envoye_le'] ?? null,
         'erreur' => $D === null ? 'Les demandes du helpdesk n’ont pas pu être lues (' . (PanelApi::$lastError ?? 'pas de réponse') . ').' : null];
 }
@@ -503,7 +509,8 @@ function vioSujetVue(array $s, ?array $d, ?array $ech): array
     return ['id' => (int) $s['case_id'], 'ref' => $d['ref'] ?? (string) $s['case_ref'], 'domaine' => $d['domaine'] ?? (string) $s['domaine'],
         'domaineNom' => $d['domaineNom'] ?? (HDK_DOMAINES[$s['domaine']] ?? ''), 'titre' => $d['titre'] ?? (string) $s['titre'], 'description' => mb_substr(trim($desc), 0, 2000),
         'statut' => $d['statut'] ?? '', 'statutNom' => $d['statutNom'] ?? '', 'reponse' => $d['reponse'] ?? '', 'reponseLe' => $d['reponseLe'] ?? null,
-        'echeance' => $ech['echeance'] ?? null, 'arrive' => $s['arrive_le'] !== null ? substr((string) $s['arrive_le'], 11, 5) : null,
+        'echeance' => $ech['echeance'] ?? null, 'cree' => $d !== null && $d['cree'] !== '' ? substr($d['cree'], 0, 10) : null,
+        'ajoutPar' => $s['source'] === 'ajout' && $s['par'] !== '' ? (string) $s['par'] : null, 'arrive' => $s['arrive_le'] !== null ? substr((string) $s['arrive_le'], 11, 5) : null,
         'par' => $s['arrive_le'] !== null ? (string) $s['par'] : null];
 }
 
@@ -520,12 +527,13 @@ function ep_visio_reunion(): array
     $E = hdkEcheances(array_map(static fn ($s) => (int) $s['case_id'], $S));
     $sujets = array_map(static fn ($s) => vioSujetVue($s, $parId[(int) $s['case_id']] ?? null, $E[(int) $s['case_id']] ?? null), $S);
     $crEnvoye = $v['cr_envoye_le'] ?? null;
-    $out = ['visite' => ['le' => $v['prevu_le'], 'jour' => vioJour((string) $v['prevu_le']), 'heure' => $v['debut_h'], 'fin' => vioFin((string) $v['debut_h'], (int) $v['duree_min']),
+    $out = ['visite' => ['le' => $v['prevu_le'], 'jour' => vioJour((string) $v['prevu_le']), 'heure' => $v['debut_h'],
+            'type' => function_exists('suTypeNom') ? suTypeNom((string) ($v['type_code'] ?? ''), 'fr') : '', 'fin' => vioFin((string) $v['debut_h'], (int) $v['duree_min']),
             'duree' => (int) $v['duree_min'], 'lien' => $v['visio_lien'] ?? null, 'consultant' => $v['consultant_nom'] ?? '', 'magasin' => suCourt($shop),
             'enCours' => vioEnCours($v), 'terminee' => ($v['statut'] ?? '') === 'terminee' || $crEnvoye !== null, 'crEnvoyeLe' => $crEnvoye],
         'moi' => ['nom' => (string) $p['nom'], 'role' => (string) $p['role']],
         'participants' => array_map(static fn ($q) => ['nom' => (string) $q['nom'], 'roleNom' => VIO_ROLES[$q['role']] ?? 'Invité', 'moi' => (int) $q['id'] === (int) $p['id']], vioParticipants($vid)),
-        'sujets' => $sujets, 'domaines' => HDK_DOMAINES, 'formulaire' => $crEnvoye === null,
+        'sujets' => $sujets, 'domaines' => vioDomaines(), 'formulaire' => $crEnvoye === null,
         'lu' => date('c'), 'erreur' => $D === null ? 'Les sujets n’ont pas pu être relus dans le helpdesk : ce qui s’affiche est ce que la visio en garde.' : null];
     // Les photos à envoyer avant la visio (lot 2) : pour le magasin, pas pour un consultant.
     $out['photos'] = $p['role'] !== 'consultant' && in_array($v['statut'], ['planifiee', 'confirmee', 'en_cours'], true) && function_exists('suPhotosAvantVisio')
@@ -640,7 +648,9 @@ function vioCompteRendu(array $v, bool $lireHelpdesk = true): array
     }
     $acts = array_map('vioActionVue', Db::rows('SELECT * FROM con_visite_action WHERE visite_id = ? AND client_id LIKE ? ORDER BY id', [$vid, 'vio-' . $vid . '-%']));
     return ['visite' => ['id' => $vid, 'shop' => $shop, 'court' => suCourt($shop), 'le' => $v['prevu_le'], 'jour' => vioJour((string) $v['prevu_le']), 'heure' => $v['debut_h'],
-            'fin' => vioFin((string) $v['debut_h'], (int) $v['duree_min']), 'consultant' => $v['consultant_nom'] ?? '', 'statut' => $v['statut'], 'crEnvoyeLe' => $v['cr_envoye_le'] ?? null],
+            'fin' => vioFin((string) $v['debut_h'], (int) $v['duree_min']), 'consultant' => $v['consultant_nom'] ?? '', 'consultantId' => (string) ($v['consultant_id'] ?? ''),
+            'type' => function_exists('suTypeNom') ? suTypeNom((string) ($v['type_code'] ?? ''), 'fr') : '', 'lien' => $v['visio_lien'] ?? null,
+            'statut' => $v['statut'], 'crEnvoyeLe' => $v['cr_envoye_le'] ?? null],
         'participants' => array_map('vioParticipantVue', vioParticipants($vid)), 'sujets' => $sujets, 'actions' => $acts,
         'consultants' => $cons, 'delais' => vioDelais(), 'statuts' => VIO_STATUTS_CR, 'pour' => VIO_POUR,
         'expediteur' => vioExpediteurAdresse(), 'courrielsActifs' => function_exists('hdcActif') && hdcActif(),

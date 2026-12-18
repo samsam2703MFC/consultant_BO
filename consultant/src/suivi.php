@@ -2085,7 +2085,9 @@ function ep_suivi_franchise(): array
             $ph = $p['photo_id'] ? Db::row('SELECT * FROM con_visite_photo WHERE id = ?', [(int) $p['photo_id']]) : Db::row('SELECT * FROM con_visite_photo WHERE plan_id = ? ORDER BY id DESC LIMIT 1', [(int) $p['id']]);
             $pts[] = ['id' => $x['id'], 'titre' => $x['titre'], 'detail' => $x['detail'], 'priorite' => $x['priorite'], 'echeance' => $x['echeance'], 'retard' => $x['retard'], 'statut' => $x['statut'],
                 'retour' => $p['statut'] === 'reprendre' ? $x['retour'] : null, 'visiteLe' => $p['v_le'], 'consultant' => $p['v_cons'], 'source' => str_starts_with((string) $p['point_ref'], 'msp') ? 'msp' : 'visite',
-                'photo' => $ph ? ['chemin' => $ph['chemin'], 'le' => $ph['prise_a']] : null];
+                'photo' => $ph ? ['chemin' => $ph['chemin'], 'le' => $ph['prise_a']] : null,
+                // Une action du franchiseur (visio, 18/12/2026) se lit ici : le magasin n'y envoie pas de photo.
+                'pour' => $x['pour'] ?? 'franchise', 'qui' => $x['qui'] ?? null, 'numero' => $x['numero'] ?? null];
         }
         $out['points'] = $pts; $out['valides'] = $valides;
     }
