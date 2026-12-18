@@ -101,7 +101,13 @@ matière passe dans les allergènes de chaque produit qui l'utilise (`grouped_al
 Pas dans le plan : les produits sans recette dans TF Buddy (Spéculoos Saint-Nicolas 100 g, Tarte Sucre & Spéculoos,
 les deux Colis Cadeau « Biscuit ») — rien à quoi accrocher l'allergène, il faut d'abord leur recette ; le Rocher Coco
 (noix de coco, sans farine) ; les entremets et mignardises dont la fiche ne dit pas biscuit (Opéra, Forêt Noire,
-Tiramisu, Bagatelle, Chambord, Petit Louis, Réveillon…), à confirmer par Sam.
+Tiramisu, Bagatelle, Chambord, Petit Louis, Réveillon…), à confirmer par Sam — confirmé le même jour, voir plus bas.
 
 Envoi : Actions › « Envoi — étiquettes NL à TF Buddy » › Run workflow, `plan` = `plan_gluten_biscuit.json`, `confirmer`
 = `essai` d'abord, puis `ECRIRE`. Le plan doit être en ligne sur le serveur (mise en ligne du cockpit) avant l'envoi.
+
+Le même jour, Sam : « Oui ajoute-les ». `plan_gluten_entremets.json` ajoute le gluten aux 27 matières de la centrale
+des entremets restants (4/6 personnes et individuels : Chambord, Forêt Noire, Framboise & Chocolat, Passion & Chocolat,
+Petit Louis, Tiramisu, Bombe Chocolat, Bagatelle, Choco & Noisette, Duo Chocolat & Passion, Opéra), des 10 mignardises
+et des 3 entremets Réveillon. Pas le Merveilleux (meringue, crème fouettée, chocolat : pas de biscuit), ni les mousses
+et crèmes en pot. Même envoi, `plan` = `plan_gluten_entremets.json`.
