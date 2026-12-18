@@ -944,6 +944,7 @@ function route(string $method, string $path): mixed
             $path === '/helpdesk/relances/cron'       => ep_helpdesk_relances_cron(),   // l'horloge des relances SMS (20/11/2026)
             $path === '/helpdesk/a-traiter'           => ep_helpdesk_a_traiter(),   // la carte « Demandes à traiter » de l'accueil (21/11/2026)
             $path === '/helpdesk/sms/remise'          => ep_helpdesk_sms_remise(),   // le statut de remise d'un SMS d'essai (21/11/2026)
+            $path === '/helpdesk/consultants'         => ep_helpdesk_equipe(),   // à qui confier une tâche du bureau (18/12/2026)
             (bool) preg_match('#^/helpdesk/demandes/(\d+)/consultants$#', $path, $mh) => ep_helpdesk_consultants((int) $mh[1]),
             // Vérification, lot 2 (31/10/2026) : l'audit des flux et les fuites par magasin.
             $path === '/verification/flux'            => ep_verification_flux(),
@@ -1336,6 +1337,7 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/produits/parametrage') { return wr_produits_parametrage(); }
     if ($method === 'POST' && $path === '/produits/categories-sections') { return wr_produits_categories_sections(); }
     if ($method === 'POST' && $path === '/helpdesk/magasin') { return wr_helpdesk_magasin(); }
+    if ($method === 'POST' && $path === '/helpdesk/taches') { return wr_helpdesk_tache(); }   // une tâche du bureau (18/12/2026)
     if ($method === 'PUT' && $path === '/helpdesk/sms') { return wr_helpdesk_sms(); }
     if ($method === 'POST' && $path === '/helpdesk/sms/essai') { return wr_helpdesk_sms_essai(); }
     if ($method === 'POST' && preg_match('#^/helpdesk/demandes/(\d+)/(repondre|statut|consultant|visite|delai|relances)$#', $path, $m)) {

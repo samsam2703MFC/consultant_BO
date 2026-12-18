@@ -85,6 +85,19 @@ function hdkTable(): void
         case_id INT PRIMARY KEY,
         statut VARCHAR(16) NOT NULL,
         pose_le DATETIME NOT NULL)');
+    // Les tâches du bureau (18/12/2026) : une demande que le bureau crée lui-même, pour un consultant ou pour le franchisé.
+    Db::exec('CREATE TABLE IF NOT EXISTS con_hdk_tache (
+        case_id INT PRIMARY KEY,
+        case_ref VARCHAR(40) NOT NULL DEFAULT \'\',
+        pour VARCHAR(12) NOT NULL,
+        shop_id VARCHAR(32) NOT NULL DEFAULT \'\',
+        qui_id INT NULL,
+        qui_nom VARCHAR(120) NOT NULL DEFAULT \'\',
+        par VARCHAR(120) NOT NULL DEFAULT \'\',
+        cree_le DATETIME NOT NULL,
+        reponse TEXT NULL,
+        reponse_le DATETIME NULL,
+        KEY k_shop (shop_id))');
     $fait = true;
 }
 
@@ -173,7 +186,17 @@ function ep_helpdesk_demandes(): array
     $M = hdkMissions(array_column($D, 'id'));
     $E = hdkEcheances(array_column($D, 'id'));
     $U = hdkUrgentes(array_column($D, 'id'));
-    foreach ($D as &$d) { $d['missions'] = $M[$d['id']] ?? []; $d += hdkEcheanceVue($E[$d['id']] ?? null, $d['ouverte']); $d['urgent'] = isset($U[$d['id']]); } unset($d);
+    // Les tâches du bureau (18/12/2026) : qui l'a créée, pour qui ; le magasin d'une tâche de consultant vient du cockpit.
+    $T = [];
+    try { $T = hdkTaches(array_column($D, 'id')); } catch (Throwable $e) { $T = []; }
+    $noms = [];
+    foreach ((function_exists('viMagasins') ? viMagasins() : []) as $mid => $m) { $noms[(string) $mid] = (string) ($m['nom'] ?? ($m['court'] ?? '')); }
+    foreach ($D as &$d) {
+        $d['missions'] = $M[$d['id']] ?? []; $d += hdkEcheanceVue($E[$d['id']] ?? null, $d['ouverte']); $d['urgent'] = isset($U[$d['id']]);
+        $t = $T[$d['id']] ?? null;
+        $d['tache'] = $t;
+        if ($t !== null && $d['shop'] === '') { $d['shop'] = $t['shop']; $d['magasin'] = $noms[$t['shop']] ?? ('magasin ' . $t['shop']); }
+    } unset($d);
     // Les urgentes encore ouvertes en tête (21/11/2026), puis de la plus récente à la plus ancienne.
     usort($D, static fn ($a, $b) => [(int) ($b['urgent'] && $b['ouverte']), $b['cree']] <=> [(int) ($a['urgent'] && $a['ouverte']), $a['cree']]);
     // Les relances par SMS (20/11/2026) : les envois de chaque demande, la prochaine, ce qui part ces prochains jours.
@@ -197,7 +220,7 @@ function ep_helpdesk_demandes(): array
     $mags = [];
     foreach ((function_exists('viMagasins') ? viMagasins() : []) as $id => $m) { $mags[] = ['id' => (string) $id, 'nom' => $m['court'] ?? $m['nom']]; }
     return ['demandes' => $D, 'domaines' => HDK_DOMAINES, 'statuts' => HDK_STATUTS, 'delais' => HDK_DELAIS, 'relances' => $relances, 'visites' => $visites, 'magasins' => $mags, 'compte' => $admin ? 'admin' : 'consultant',
-        'lu' => date('c'), 'source' => 'helpdesk du panel : GET /cases (compte administrateur du cockpit) · missions : visites du cockpit (con_visite, con_consultant_tache)'];
+        'lu' => date('c'), 'source' => 'helpdesk du panel : GET /cases (compte administrateur du cockpit) · missions : visites du cockpit (con_visite, con_consultant_tache) · tâches du bureau : con_hdk_tache'];
 }
 
 /** GET /helpdesk/demandes/{id}/consultants — les consultants que le panel juge éligibles pour la demande. */
@@ -547,6 +570,8 @@ function ep_helpdesk_magasin(): array
     if (!is_array($r) && hdkAdmin()) { $r = PanelApi::get('/shops/' . $shop . '/cases'); }
     if (!is_array($r)) { return ['domaines' => HDK_DOMAINES, 'demandes' => [], 'erreur' => 'Vos demandes n’ont pas pu être lues (' . (PanelApi::$lastError ?? 'pas de réponse') . ').']; }
     $D = hdkStatutsPoses(array_values(array_filter(array_map('hdkDemande', array_values(array_filter(PanelApi::liste($r) ?: (array_is_list($r) ? $r : []), 'is_array'))), static fn ($d) => $d['shop'] === '' || $d['shop'] === (string) $shop)));
+    // Une tâche du bureau pour un consultant n'est jamais au magasin ; celle pour le franchisé dit « du bureau » (18/12/2026).
+    $D = hdkFiltrerMagasin($D);
     usort($D, static fn ($a, $b) => strcmp($b['cree'], $a['cree']));
     $M = hdkMissions(array_column($D, 'id'));
     $E = hdkEcheances(array_column($D, 'id'));
@@ -657,6 +682,246 @@ function wr_helpdesk_magasin(): array
     $c = is_array($r['res']) ? (vrcDeballer($r['res'], ['data', 'case']) ?? $r['res']) : [];
     $s = hdkSuivre($c, $shop, $p['suivi']);
     return ['ok' => true, 'id' => $s['id'], 'ref' => $s['ref']];
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Les tâches du bureau (18/12/2026, Sam : « je dois aussi pouvoir moi-même rajouter une tâche au helpdesk vers un autre
+ * consultant ou franchisé », puis « Coder avec les recos » ; maquette docs/maquettes/helpdesk-nouvelle-tache).
+ * Une tâche est une demande de TF Buddy que le bureau crée (POST /cases, compte administrateur du cockpit) :
+ * - pour un consultant : envoyée SANS shop_id (le magasin ne la voit pas), attribuée au consultant
+ *   (PATCH /cases/{id}/consultant) ; le cockpit garde son magasin (con_hdk_tache, con_hdk_demande) ;
+ * - pour le franchisé : rangée sous son magasin ; il la lit « du bureau » dans Assistance › Mes demandes et y répond
+ *   (la réponse est gardée ici : TF Buddy n'a pas de commentaire sur une demande) ; le consultant qui l'a créée la passe
+ *   « Résolue ».
+ * Toujours « En cours », avec sa date limite (HDK_DELAIS). Un SMS au consultant (son numéro de « SMS au bureau ») ou au
+ * franchisé (suTel) ; les relances suivent la règle de toutes les demandes. Pas dans le plan d'action pour l'instant.
+ * Sans réponse de TF Buddy : « issue incertaine », jamais renvoyée.
+ * ------------------------------------------------------------------------------------------- */
+
+const HDK_POUR = ['consultant' => 'un consultant', 'franchise' => 'le franchisé'];
+
+/** Une ligne de con_hdk_tache, ramenée à ce que l'écran montre. Fonction pure. */
+function hdkTacheVue(array $r): array
+{
+    return ['pour' => (string) $r['pour'], 'shop' => (string) $r['shop_id'], 'qui' => (string) $r['qui_nom'], 'quiId' => $r['qui_id'] !== null ? (int) $r['qui_id'] : null,
+        'par' => (string) $r['par'], 'cree' => (string) $r['cree_le'], 'reponse' => $r['reponse'] !== null ? (string) $r['reponse'] : null, 'reponseLe' => $r['reponse_le'] ?? null];
+}
+
+/** Les tâches du bureau d'une liste de demandes : [case_id => vue]. */
+function hdkTaches(array $caseIds): array
+{
+    if ($caseIds === []) { return []; }
+    hdkTable();
+    $out = [];
+    foreach (Db::rows('SELECT * FROM con_hdk_tache WHERE case_id IN (' . implode(',', array_map('intval', $caseIds)) . ')') as $r) { $out[(int) $r['case_id']] = hdkTacheVue($r); }
+    return $out;
+}
+
+/**
+ * Ce que le magasin voit de ses demandes : une tâche pour un consultant n'y est jamais (même si TF Buddy la rend, sans
+ * magasin, à tous) ; une tâche pour le franchisé porte `tache` {du: 'bureau', par, reponse, reponseLe}. Fonction pure.
+ */
+function hdkPourMagasin(array $D, array $T): array
+{
+    $out = [];
+    foreach ($D as $d) {
+        $t = $T[(int) ($d['id'] ?? 0)] ?? null;
+        if ($t !== null && $t['pour'] === 'consultant') { continue; }
+        if ($t !== null) { $d['tache'] = ['du' => 'bureau', 'par' => $t['par'], 'reponse' => $t['reponse'], 'reponseLe' => $t['reponseLe']]; }
+        $out[] = $d;
+    }
+    return $out;
+}
+
+/** La même règle, lue en base : les demandes du magasin sans les tâches des consultants, celles du franchisé marquées. */
+function hdkFiltrerMagasin(array $D): array
+{
+    try { $T = hdkTaches(array_values(array_filter(array_map(static fn ($d) => (int) ($d['id'] ?? 0), $D)))); }
+    catch (Throwable $e) {
+        // Illisible : par prudence, une demande sans magasin (une tâche de consultant le serait) ne se montre pas.
+        return array_values(array_filter($D, static fn ($d) => !array_key_exists('shop', $d) || (string) $d['shop'] !== ''));
+    }
+    return hdkPourMagasin($D, $T);
+}
+
+/** Les consultants actifs du panel (GET /panel/consultants, compte administrateur) : [{id: membership_id, nom}]. */
+function hdkEquipe(): array
+{
+    hdkAdmin();
+    PanelApi::$lastError = null;
+    $r = PanelApi::get('/panel/consultants');
+    if (!is_array($r)) { return ['lu' => false, 'consultants' => [], 'erreur' => PanelApi::$lastError ?? 'pas de réponse']; }
+    $L = function_exists('frCkConsultants') ? frCkConsultants(null, $r) : [];
+    return ['lu' => true, 'consultants' => array_values(array_map(static fn ($c) => ['id' => (int) $c['id'], 'nom' => (string) $c['nom']], $L)), 'erreur' => null];
+}
+
+/** GET /helpdesk/consultants — les consultants à qui confier une tâche. */
+function ep_helpdesk_equipe(): array
+{
+    $e = hdkEquipe();
+    return ['consultants' => $e['consultants'], 'erreur' => $e['lu'] ? null : 'Les consultants n’ont pas pu être lus (' . $e['erreur'] . ').', 'delais' => HDK_DELAIS, 'domaines' => HDK_DOMAINES];
+}
+
+/** Le texte du SMS d'une tâche au consultant. Fonction pure. */
+function hdkSmsTacheTexte(array $t): string
+{
+    $suite = [];
+    if (!empty($t['echeance'])) { $suite[] = 'Avant le ' . date('d/m', strtotime((string) $t['echeance'])) . '.'; }
+    $ref = preg_replace('/^CASE-/', '', (string) ($t['ref'] ?? ''));
+    if ($ref !== '') { $suite[] = 'Réf. ' . $ref; }
+    $l = ['Tâche du bureau - ' . $t['magasin'] . ' (' . $t['domaine'] . ')' . (trim((string) ($t['par'] ?? '')) !== '' ? ', de ' . trim((string) $t['par']) : ''), $t['titre'], hdkResume((string) $t['description'])];
+    if ($suite !== []) { $l[] = implode(' ', $suite); }
+    return hdkGsm(implode("\n", array_filter($l, static fn ($x) => trim((string) $x) !== '')));
+}
+
+/** Le texte du SMS d'une tâche au franchisé, en français ou en néerlandais, sans lien. Fonction pure. */
+function hdkSmsTacheFranchiseTexte(string $titre, string $description, ?string $echeance, string $langue = 'fr'): string
+{
+    $titre = hdkCoupe($titre, 70);
+    $desc = hdkResume($description, 180);
+    $avant = $echeance ? date('d/m', strtotime($echeance)) : '';
+    $t = $langue === 'nl'
+        ? "L'Atelier By - Het kantoor vraagt u" . ($titre !== '' ? ' "' . $titre . '"' : '') . ': ' . $desc . ($avant !== '' ? ' Voor ' . $avant . '.' : '') . "\nDetails en antwoord in uw dashboard, Aanvraag aan het kantoor."
+        : "L'Atelier By - Le bureau vous confie une tâche" . ($titre !== '' ? ' "' . $titre . '"' : '') . ' : ' . $desc . ($avant !== '' ? ' Avant le ' . $avant . '.' : '') . "\nDétail et réponse dans votre dashboard, Demande au bureau.";
+    return hdkGsm($t);
+}
+
+/** Les numéros de « SMS au bureau » d'une personne (par son consultant du panel, sinon son nom). Fonction pure. */
+function hdkNumerosDe(array $destinataires, string $nom): array
+{
+    $out = [];
+    foreach ($destinataires as $x) {
+        if (trim((string) ($x['tel'] ?? '')) !== '' && hdkEstConsultant($x, $nom)) { $out[trim((string) $x['tel'])] = (string) ($x['nom'] ?? ''); }
+    }
+    return $out;
+}
+
+/** Le SMS d'une tâche à la personne qui la reçoit ; jamais d'exception. Rend {envoye, resume}. */
+function hdkSmsTache(array $t): array
+{
+    if (!function_exists('smsPartir')) { return ['envoye' => false, 'resume' => 'pas de SMS (module SMS absent)']; }
+    $R = hdkSmsReglage();
+    if ($t['pour'] === 'franchise') {
+        if (!$R['franchise']) { return ['envoye' => false, 'resume' => 'pas de SMS au franchisé (coupé dans SMS au bureau)']; }
+        if (!function_exists('suTel')) { return ['envoye' => false, 'resume' => 'pas de SMS au franchisé (module inconnu)']; }
+        try { $tel = suTel((string) $t['shop']); } catch (Throwable $e) { $tel = ['tel' => null]; }
+        if (($tel['tel'] ?? null) === null) { return ['envoye' => false, 'resume' => 'pas de SMS au franchisé : aucun GSM pour ce magasin (Qui fait quoi)']; }
+        $l = 'fr';
+        try { if (function_exists('suLangue')) { $l = suLangue((string) $t['shop']); } } catch (Throwable $e) { $l = 'fr'; }
+        $r = smsPartir((string) $tel['tel'], hdkSmsTacheFranchiseTexte((string) $t['titre'], (string) $t['description'], $t['echeance'] ?? null, $l));
+        $lisible = function_exists('smsLisible') ? smsLisible($r['a']) : (string) $r['a'];
+        return ['envoye' => (bool) $r['ok'], 'resume' => $r['ok'] ? 'SMS au franchisé (' . $lisible . ')' : 'SMS au franchisé non parti (' . $r['erreur'] . ')'];
+    }
+    if (!$R['actif']) { return ['envoye' => false, 'resume' => 'pas de SMS (SMS au bureau coupés)']; }
+    $nums = hdkNumerosDe($R['destinataires'], (string) $t['qui']);
+    if ($nums === []) { return ['envoye' => false, 'resume' => 'pas de SMS : ' . $t['qui'] . ' n’a pas de numéro dans « SMS au bureau »']; }
+    $texte = hdkSmsTacheTexte($t);
+    $ok = []; $ko = [];
+    foreach ($nums as $tel => $nom) {
+        $r = smsPartir($tel, $texte);
+        if ($r['ok']) { $ok[] = $nom ?: $tel; } else { $ko[] = ($nom ?: $tel) . ' : ' . $r['erreur']; }
+    }
+    return ['envoye' => $ok !== [], 'resume' => ($ok !== [] ? 'SMS à ' . implode(', ', $ok) : '') . ($ko !== [] ? ($ok !== [] ? ' · ' : '') . 'SMS non parti (' . implode(' ; ', $ko) . ')' : '')];
+}
+
+/**
+ * POST /helpdesk/taches {pour: consultant|franchise, shop, qui?, domaine, titre, description, photos[], jours} — siège seul.
+ * Rend {ok, id, ref, avertissement} ; un refus de TF Buddy en clair ; sans réponse, 504 « issue incertaine ».
+ */
+function wr_helpdesk_tache(): array
+{
+    hdkTable();
+    $b = body();
+    $pour = (string) ($b['pour'] ?? '');
+    if (!isset(HDK_POUR[$pour])) { http_response_code(422); return ['ok' => false, 'error' => 'Pour qui est la tâche : un consultant ou le franchisé ?']; }
+    $v = $b['shop'] ?? null;
+    $shop = is_int($v) ? $v : (is_string($v) && ctype_digit($v) ? (int) $v : 0);
+    $mags = function_exists('viMagasins') ? viMagasins() : [];
+    if ($shop <= 0 || ($mags !== [] && !isset($mags[(string) $shop]) && !isset($mags[$shop]))) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez le magasin.']; }
+    $m = $mags[(string) $shop] ?? ($mags[$shop] ?? []);
+    $magasin = (string) ($m['court'] ?? ($m['nom'] ?? ('magasin ' . $shop)));
+    $j = (int) ($b['jours'] ?? 0);
+    if (!in_array($j, HDK_DELAIS, true)) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez la date limite : ' . implode(', ', HDK_DELAIS) . ' jours.']; }
+    if (!hdkAdmin()) { http_response_code(503); return ['ok' => false, 'error' => 'Le compte administrateur du cockpit (Paramètres › ERP) n’est pas configuré : la tâche n’est pas partie.']; }
+    $quiId = null; $quiNom = 'le franchisé';
+    if ($pour === 'consultant') {
+        $quiId = (int) ($b['qui'] ?? 0);
+        if ($quiId <= 0) { http_response_code(422); return ['ok' => false, 'error' => 'Choisissez le consultant.']; }
+        $e = hdkEquipe();
+        if (!$e['lu']) { http_response_code(502); return ['ok' => false, 'error' => 'Les consultants n’ont pas pu être relus (' . $e['erreur'] . ') : la tâche n’est pas partie.']; }
+        $c0 = array_values(array_filter($e['consultants'], static fn ($c) => $c['id'] === $quiId))[0] ?? null;
+        if ($c0 === null) { http_response_code(422); return ['ok' => false, 'error' => 'Ce consultant n’est pas dans l’équipe active du panel.']; }
+        $quiNom = $c0['nom'];
+    }
+    $p = hdkPreparer(['domaine' => $b['domaine'] ?? '', 'titre' => $b['titre'] ?? '', 'description' => $b['description'] ?? '', 'photos' => $b['photos'] ?? []], $shop);
+    if (!$p['ok']) { return $p; }
+    $par = function_exists('accesIdentite') ? trim((string) ((accesIdentite() ?? [])['nom'] ?? '')) : '';
+    $par = mb_substr($par !== '' ? $par : 'Le bureau', 0, 120);
+    $corps = $p['corps'];
+    $corps['description'] .= "\n\n— Tâche du bureau, de " . $par . ($pour === 'consultant' ? ', pour ' . $quiNom . ' (magasin ' . $magasin . ')' : ', pour le franchisé') . '.';
+    // Pour un consultant : pas de magasin dans TF Buddy, le magasin ne la voit pas ; le cockpit le garde.
+    if ($pour === 'consultant') { unset($corps['shop_id']); }
+    $r = hdkEnvoi('POST', '/cases', $corps);
+    if (!$r['ok']) { return hdkEchecDemande($r); }
+    $c = is_array($r['res']) ? (vrcDeballer($r['res'], ['data', 'case']) ?? $r['res']) : [];
+    $id = (int) ($c['id'] ?? 0);
+    $ref = (string) ($c['ref'] ?? '');
+    if ($id <= 0) {
+        hdkJournal('Tâche du bureau « ' . $p['suivi']['titre'] . ' » : TF Buddy a répondu sans numéro');
+        http_response_code(502);
+        return ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => 'TF Buddy a répondu sans le numéro de la tâche : relisez les demandes avant de recommencer.'];
+    }
+    $now = date('Y-m-d H:i:s');
+    $ech = date('Y-m-d', strtotime('+' . $j . ' days'));
+    try {
+        Db::exec('INSERT INTO con_hdk_tache (case_id, case_ref, pour, shop_id, qui_id, qui_nom, par, cree_le) VALUES (?,?,?,?,?,?,?,?)', [$id, $ref, $pour, (string) $shop, $quiId, $quiNom, $par, $now]);
+        Db::exec('INSERT INTO con_hdk_demande (case_id, shop_id, passage, photos, cree_le, delai_jours, echeance, echeance_par, echeance_le) VALUES (?,?,?,?,?,?,?,?,?)',
+            [$id, (string) $shop, 0, json_encode($p['suivi']['liens']), $now, $j, $ech, $par, $now]);
+    } catch (Throwable $e) {
+        error_log('helpdesk : tâche ' . $id . ' non gardée au cockpit : ' . $e->getMessage());
+        hdkJournal('Tâche du bureau ' . ($ref ?: $id) . ' créée dans TF Buddy, mais pas gardée au cockpit : ' . $e->getMessage());
+        return ['ok' => true, 'id' => $id, 'ref' => $ref, 'avertissement' => 'Tâche créée dans TF Buddy (' . ($ref ?: $id) . '), mais le cockpit n’a pas pu la garder : '
+            . ($pour === 'consultant' ? 'elle n’a pas de magasin et peut se lire dans les dashboards ; passez-la « Annulée » et recommencez.' : 'sa date limite manque.')];
+    }
+    $avert = [];
+    if ($pour === 'consultant') {
+        $a = hdkEnvoi('PATCH', '/cases/' . $id . '/consultant', ['consultant_id' => $quiId]);
+        if (!$a['ok']) { $avert[] = 'pas attribuée à ' . $quiNom . ' dans TF Buddy (' . ($a['motif'] !== '' ? $a['motif'] : 'refus') . ') : choisissez-le sur sa fiche'; }
+    }
+    $s = hdkEnvoi('PATCH', '/cases/' . $id . '/status', ['status' => 'IN_PROGRESS']);
+    if (!$s['ok']) { $avert[] = 'pas passée « En cours »'; }
+    $sms = ['resume' => ''];
+    try { $sms = hdkSmsTache(['pour' => $pour, 'shop' => (string) $shop, 'magasin' => $magasin, 'qui' => $quiNom, 'par' => $par, 'domaine' => HDK_DOMAINES[$p['suivi']['domaine']] ?? '', 'titre' => $p['suivi']['titre'], 'description' => $p['suivi']['description'], 'echeance' => $ech, 'ref' => $ref]); }
+    catch (Throwable $e) { $sms = ['resume' => 'SMS non parti : ' . $e->getMessage()]; }
+    hdkJournal('Tâche du bureau ' . ($ref ?: $id) . ' pour ' . $quiNom . ' (' . $magasin . ') : ' . $p['suivi']['titre'] . ', avant le ' . date('d/m/Y', strtotime($ech)) . ' · ' . $sms['resume']);
+    return ['ok' => true, 'id' => $id, 'ref' => $ref, 'echeance' => $ech,
+        'avertissement' => 'Tâche créée pour ' . $quiNom . ', avant le ' . date('d/m', strtotime($ech)) . '. ' . ucfirst($sms['resume']) . '.' . ($avert !== [] ? ' Attention : ' . implode(' ; ', $avert) . '.' : '')];
+}
+
+/**
+ * La réponse du franchisé à une tâche du bureau (depuis son dashboard, Assistance › Mes demandes) : gardée au cockpit
+ * (TF Buddy n'a pas de commentaire sur une demande), lue sur la fiche ; un SMS à qui l'a créée s'il a un numéro dans
+ * « SMS au bureau ». La tâche reste « En cours » : le bureau la passe « Résolue ». Rend {ok, texte} ou une erreur.
+ */
+function hdkRepondreTache(int $shop, int $id, string $texte): array
+{
+    $texte = trim($texte);
+    if ($texte === '') { http_response_code(422); return ['ok' => false, 'error' => 'Écrivez votre réponse.']; }
+    if (mb_strlen($texte) > 4000) { http_response_code(422); return ['ok' => false, 'error' => 'La réponse fait 4 000 caractères au plus.']; }
+    hdkTable();
+    $t = $id > 0 ? Db::row('SELECT * FROM con_hdk_tache WHERE case_id = ?', [$id]) : null;
+    if ($t === null || (string) $t['pour'] !== 'franchise' || (string) $t['shop_id'] !== (string) $shop) { http_response_code(404); return ['ok' => false, 'error' => 'Cette tâche n’existe pas ou n’est pas du magasin.']; }
+    Db::exec('UPDATE con_hdk_tache SET reponse = ?, reponse_le = ? WHERE case_id = ?', [$texte, date('Y-m-d H:i:s'), $id]);
+    $sms = '';
+    try {
+        $R = hdkSmsReglage();
+        $nums = $R['actif'] && function_exists('smsPartir') ? hdkNumerosDe($R['destinataires'], (string) $t['par']) : [];
+        $m = function_exists('viMagasins') ? (viMagasins()[(string) $shop] ?? []) : [];
+        $txt = hdkGsm('Réponse du franchisé - ' . ($m['court'] ?? ($m['nom'] ?? ('magasin ' . $shop))) . "\n" . 'Tâche ' . preg_replace('/^CASE-/', '', (string) $t['case_ref']) . "\n" . hdkResume($texte));
+        foreach ($nums as $tel => $nom) { $r = smsPartir($tel, $txt); $sms .= ' · SMS à ' . ($nom ?: $tel) . ($r['ok'] ? '' : ' non parti'); }
+    } catch (Throwable $e) { $sms = ' · SMS non parti'; }
+    if (function_exists('journalAdd')) { journalAdd('Magasin ' . $shop, 'Helpdesk', null, 'Réponse à la tâche du bureau ' . ((string) $t['case_ref'] ?: $id) . $sms); }
+    return ['ok' => true, 'texte' => 'Réponse envoyée au bureau.'];
 }
 
 /* ---------------------------------------------------------------------------------------------

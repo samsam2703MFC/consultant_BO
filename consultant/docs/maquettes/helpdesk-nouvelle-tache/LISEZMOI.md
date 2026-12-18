@@ -44,3 +44,24 @@ visite, date limite).
 `node consultant/docs/maquettes/helpdesk-nouvelle-tache/generer.cjs` (Playwright) : le vrai gabarit et les vraies valeurs de
 l'écran, l'API simulée. L'après n'ajoute que ce que la maquette propose. Sont des **exemples** : Magasin A à D, Consultant A
 et B, Franchisé B, les demandes, les dates. Rien n'est lu ni écrit en ligne.
+
+
+## Code (18/12/2026, Sam : « Coder avec les recos »)
+
+Les quatre recommandations sont codées telles qu'écrites plus haut.
+
+| Image | Ce qu'elle montre |
+|---|---|
+| `code-1-consultant.png` | Le vrai écran, « + Nouvelle tâche » cliqué, une tâche pour Consultant B (Magasin C, Produit, 5 j). |
+| `code-2-franchise.png` | « Le franchisé » choisi : Magasin B, Réseaux sociaux, 10 j. |
+| `code-3-liste.png` | Après « Créer la tâche » deux fois : le filtre « Tâches du bureau », la colonne « Qui », la ligne grise « tâche du bureau, de … » ; la fiche de la tâche du consultant (« le magasin ne la voit pas », sans « Répondre au franchisé »). |
+
+- Serveur : `consultant/src/helpdesk.php` (`wr_helpdesk_tache`, `ep_helpdesk_equipe`, `hdkFiltrerMagasin`, `hdkRepondreTache`,
+  table `con_hdk_tache`). Routes `POST /helpdesk/taches`, `GET /helpdesk/consultants` (siège), `POST /dashboard/assistance/tache/repondre` (magasin).
+- Le franchisé : `panel/public/dashboard/assistance.js` (`tacheBureau`, `trepondre`) — « tâche du bureau, de … » sous le titre, « À faire avant le … »
+  dans le suivi, et sur la fiche la carte « Tâche du bureau » avec « Votre réponse au bureau ». La réponse se lit sur la fiche du cockpit
+  (« Réponse du franchisé ») et part par SMS à qui a créé la tâche, s'il a un numéro dans « SMS au bureau ».
+- Les images : `node consultant/docs/maquettes/helpdesk-nouvelle-tache/capturer-code.cjs` (mêmes exemples que la maquette, l'écriture simulée,
+  cinq vérifications). Tests : `php consultant/bin/tests_helpdesk_taches.php` (34).
+- **Pas encore vu en ligne** : que TF Buddy accepte `POST /cases` sans `shop_id` avec le compte admin (le contrat le permet : `shop_id`
+  facultatif). À regarder à la première tâche pour un consultant ; si TF Buddy la refuse, l'écran le dit et rien n'est gardé.

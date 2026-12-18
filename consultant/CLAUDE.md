@@ -196,6 +196,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   « · proposé » / « · validé », Valider / Reprendre ; l'écran n'envoie que les champs changés, la phrase par défaut est
   `suRapportPhraseDefaut`). Banc : `php consultant/bin/tests_visites_rapport_auto.php`. Captures du code réel et vérifications :
   `node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js`, `reel-courriel.js`, `reel-rapport.js` (`LISEZMOI.md`, « Après réel »).
+- **Tâches du bureau** (18/12/2026, Sam : « je dois aussi pouvoir moi-même rajouter une tâche au helpdesk vers un autre
+  consultant ou franchisé », puis « Coder avec les recos » ; maquette `docs/maquettes/helpdesk-nouvelle-tache`) : « + Nouvelle
+  tâche » de Franchisés › Demandes des franchisés (`helpdesk-vals.js` `valsNouvelle`, `helpdesk-tpl.js` `nouvelle`) ;
+  `POST /helpdesk/taches` et `GET /helpdesk/consultants` (`/panel/consultants`), siège seul (`src/helpdesk.php`, table
+  `con_hdk_tache`). Pour un consultant : `POST /cases` SANS `shop_id`, attribuée (`PATCH /cases/{id}/consultant`), le magasin
+  gardé au cockpit et jamais montré au magasin (`hdkFiltrerMagasin`, aussi dans `panel/src/assistance_tfb.php`). Pour le
+  franchisé : sous son magasin, « tâche du bureau » dans Assistance › Mes demandes, où il répond
+  (`POST /dashboard/assistance/tache/repondre`, gardée dans `con_hdk_tache` : TF Buddy n'a pas de commentaire sur une
+  demande). Toujours « En cours » avec sa date limite ; SMS au consultant (son numéro de « SMS au bureau ») ou au franchisé
+  (`suTel`) ; sans réponse : « issue incertaine », jamais renvoyée. Pas dans le plan d'action. Pas encore vu en ligne : que
+  TF Buddy accepte `POST /cases` sans `shop_id` avec le compte admin. Tests : `php consultant/bin/tests_helpdesk_taches.php` ;
+  gestes : `node consultant/docs/maquettes/helpdesk-nouvelle-tache/capturer-code.cjs`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

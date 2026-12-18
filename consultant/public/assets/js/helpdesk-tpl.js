@@ -15,17 +15,37 @@ export function tplHelpdesk(c, x){
     <select class="vr-sel" ${x.C(V.poserDom)}>${V.domaines.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>
     <select class="vr-sel" ${x.C(V.poserMag)}>${V.magasins.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>
     <input id="hd-q" class="vm-q" type="search" placeholder="Chercher une demande…" value="${esc(V.q)}" ${x.I(V.poserQ)}><span class="vr-sp"></span>
+    <button class="vr-btn${V.nouvelleOn ? ' hd-nt-on' : ''}" ${x.A(V.nouvelle)}>+ Nouvelle tâche</button>
     <button class="vr-btn" ${x.A(V.relire)}${V.relecture ? ' disabled' : ''}>${V.relecture ? 'Lecture…' : 'Relire'}</button></div>`;
   const ligne = l => `<tr class="${l.on ? 'hd-on' : ''}" ${x.A(l.choisir)}><td class="hd-lis ${l.ton}"></td>
     <td class="g"><span class="hd-ref">${esc(l.ref)}</span><small>${esc(l.le)}</small></td><td class="g">${esc(l.magasin)}<small><span class="hd-dom">${esc(l.domaine)}</span></small></td>
-    <td class="g hd-titre"><b>${l.urgent ? '<span class="hd-urg">URGENT</span> ' : ''}${esc(l.titre)}</b><small>${esc(l.extrait)}</small>${l.visite ? `<small><span class="hd-vis">${esc(l.visite)}</span></small>` : ''}</td><td class="g">${esc(l.consultant)}</td>
+    <td class="g hd-titre"><b>${l.urgent ? '<span class="hd-urg">URGENT</span> ' : ''}${esc(l.titre)}</b><small>${esc(l.extrait)}</small>${l.visite ? `<small><span class="hd-vis">${esc(l.visite)}</span></small>` : ''}${l.tache ? `<small class="hd-dubureau${l.tacheRep ? ' rep' : ''}">${esc(l.tache)}</small>` : ''}</td><td class="g">${esc(l.consultant)}</td>
     <td><span class="hd-st ${l.ton}">${esc(l.statut)}</span>${l.rep ? `<small class="${l.repKo ? 'ko' : ''}">${esc(l.rep)}</small>` : ''}</td>
     <td class="hd-ech ${l.echTon}">${l.ech ? `<span>${esc(l.ech)}</span>${l.echSous ? `<small>${esc(l.echSous)}</small>` : ''}` : ''}</td>
     <td class="hd-rel ${l.relTon}">${l.rel ? `<span>${esc(l.rel)}</span>${l.relSous ? `<small>${esc(l.relSous)}</small>` : ''}` : ''}</td><td class="${l.vieux ? 'hd-vieux' : ''}">${esc(l.age)}</td></tr>`;
-  const table = V.lignes.length ? `<div class="vr-tw"><table class="vr-t hd-t"><thead><tr><th></th><th class="g">Réf.</th><th class="g">Magasin</th><th class="g">Demande</th><th class="g">Consultant</th><th>Statut</th><th>Date limite</th><th>Relance</th><th>Âge</th></tr></thead>
+  const table = V.lignes.length ? `<div class="vr-tw"><table class="vr-t hd-t"><thead><tr><th></th><th class="g">Réf.</th><th class="g">Magasin</th><th class="g">Demande</th><th class="g">Qui</th><th>Statut</th><th>Date limite</th><th>Relance</th><th>Âge</th></tr></thead>
     <tbody>${V.lignes.map(ligne).join('')}</tbody></table></div>` : `<div class="vr-vide">Aucune demande pour ce filtre.</div>`;
   const pied = `<div class="vr-pied"><b>Les demandes des franchisés</b> : le helpdesk du panel (${V.compte === 'admin' ? 'compte administrateur du cockpit' : 'compte consultant : seules les demandes d’un magasin'}). Une demande se lit, s’attribue, reçoit une réponse — le franchisé la lit dans son dashboard — et, quand elle demande un passage, devient une <b>mission de la visite</b> du magasin : deux tâches du consultant (contrôler, puis répondre), que l’application terrain montre sur la fiche de la visite, et ses points à contrôler. À la clôture de la mission, le constat repart en réponse et la demande passe « Résolue » si tout est conforme. <span class="vr-mu">${esc(V.source)}</span></div>`;
-  return `<div data-screen="helpdesk" class="vr hd">${onglets}<div class="vr-card">${kpis}${fil}<div class="hd-cols">${table}${fiche(V.fiche, x)}</div>${sms(V.sms, x)}${pied}</div></div>`;
+  return `<div data-screen="helpdesk" class="vr hd">${onglets}<div class="vr-card">${kpis}${fil}<div class="hd-cols">${table}${V.form ? nouvelle(V.form, x) : fiche(V.fiche, x)}</div>${sms(V.sms, x)}${pied}</div></div>`;
+}
+
+/** Une tâche du bureau (18/12/2026, maquette helpdesk-nouvelle-tache) : le formulaire, à la place de la fiche. */
+function nouvelle(N, x){
+  const { esc } = x;
+  const seg = (lib, l) => `<div class="hd-seg"><span>${esc(lib)}</span>${l.map(o => `<button class="${o.on ? 'on' : ''}" ${x.A(o.choisir)}>${esc(o.nom)}</button>`).join('')}</div>`;
+  const sel = (lib, l, fn, note) => `<label>${esc(lib)}<select class="pp-in" ${x.C(fn)}>${l.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>${note ? `<small>${esc(note)}</small>` : ''}</label>`;
+  return `<aside class="vr-card hd-fiche"><div class="hd-ft"><div><h3>Nouvelle tâche</h3><small>créée par vous · elle entre dans le helpdesk comme une demande</small></div></div>
+    <div class="hd-nt-pour">${seg('Pour', N.pour)}</div>
+    <div class="hd-grille">${sel('Magasin', N.magasins, N.poserMag)}${sel('Qui', N.quis, N.poserQui, N.quiNote)}</div>
+    <div class="hd-grille">${sel('Le sujet', N.domaines, N.poserDom)}<label>&nbsp;</label></div>
+    <label>Le titre<input id="hd-nt-titre" class="pp-in" maxlength="190" value="${esc(N.titre)}" ${x.I(N.poserTitre)}></label>
+    <label>La tâche<textarea id="hd-nt-desc" class="pp-in" rows="4" ${x.I(N.poserDesc)}>${esc(N.description)}</textarea></label>
+    <label>Photos <small>4 au plus</small><div class="hd-nt-ph">${N.photos.map(p => `<span><img src="${esc(p.url)}" alt=""><button class="hd-delai-x" ${x.A(p.retirer)} title="Retirer">✕</button></span>`).join('')}
+      ${N.ajouterPhoto ? `<span class="mko-pied-btn hd-nt-aj">+ Ajouter une photo<input type="file" accept="image/jpeg,image/png,image/webp" multiple ${x.C(N.ajouterPhoto)}></span>` : ''}</div></label>
+    <div class="hd-delai">${seg('Date limite', N.delais)}<small>${esc(N.delaiNote)}</small></div>
+    <div class="vr-mu hd-nt-note">${esc(N.note)}</div>
+    ${N.msg ? `<div class="${N.msgOk ? 'hd-okmsg' : 'rc-ko'}">${N.msgOk ? '' : '✕ '}${esc(N.msg)}</div>` : ''}
+    <div class="hd-act"><span class="vr-sp"></span><button class="rc-btn gris" ${x.A(N.annuler)}>Annuler</button><button class="rc-btn ok" ${x.A(N.creer)}${N.creer ? '' : ' disabled'} title="${esc(N.manque)}">${N.enCours ? 'Envoi…' : 'Créer la tâche'}</button></div></aside>`;
 }
 
 /** Le bloc des relances d'une demande, sur sa fiche (20/11/2026). */
@@ -81,9 +101,10 @@ function fiche(F, x){
       <input id="${esc(p.id)}" class="pp-in" placeholder="Constat…" value="${esc(p.constat)}" ${x.I(p.poser)}${m.cloture ? ' disabled' : ''}></div>`).join('')}
     ${m.cloture ? (m.reponse ? `<pre class="hd-rep">${esc(m.reponse)}</pre>` : '') : `<div class="hd-act"><button class="vx-tog${m.repondre ? ' on' : ''}" ${x.A(m.basculerRepondre)}><i></i>à la clôture, envoyer le constat en réponse au franchisé</button><span class="vr-sp"></span>
       <button class="rc-btn gris" ${x.A(m.enregistrer)}>Enregistrer</button><button class="rc-btn ok" ${x.A(m.cloturer)}${m.cloturer ? '' : ' disabled'} title="${m.manque ? m.manque + ' point(s) à voir' : ''}">Clôturer la mission</button></div>`}</div>`;
-  return `<aside class="vr-card hd-fiche"><div class="hd-ft"><div><span class="hd-ref">${esc(F.ref)}</span>${F.urgent ? ' <span class="hd-urg">URGENT</span>' : ''}<h3>${esc(F.titre)}</h3><small>${esc(F.sous)}</small></div><span class="hd-st ${F.ton}">${esc(F.statut)}</span></div>
+  return `<aside class="vr-card hd-fiche"><div class="hd-ft"><div><span class="hd-ref">${esc(F.ref)}</span>${F.urgent ? ' <span class="hd-urg">URGENT</span>' : ''}<h3>${esc(F.titre)}</h3><small>${esc(F.sous)}</small>${F.tache ? `<small class="hd-dubureau">${esc(F.tache)}</small>` : ''}</div><span class="hd-st ${F.ton}">${esc(F.statut)}</span></div>
     <div class="hd-desc">${esc(F.description)}</div>
     <div class="hd-delai ${F.delaiTon}"><div class="hd-seg"><span>Date limite</span>${F.delais.map(d => `<button class="${d.on ? 'on' : ''}" ${x.A(d.choisir)}${d.choisir ? '' : ' disabled'}>${esc(d.nom)}</button>`).join('')}${F.retirerDelai ? `<button class="hd-delai-x" ${x.A(F.retirerDelai)} title="Retirer la date limite">✕</button>` : ''}</div><small>${esc(F.delaiNote)}</small></div>
+    ${F.tacheRep ? `<div class="hd-dejarep"><b>Réponse du franchisé · ${esc(F.tacheRep.le)}</b>${esc(F.tacheRep.texte)}</div>` : ''}
     ${F.reponse ? `<div class="hd-dejarep"><b>Réponse du bureau${F.reponseLe ? ' · ' + esc(F.reponseLe) : ''}</b>${esc(F.reponse)}</div>` : ''}
     ${F.relances ? relances(F.relances, x) : ''}
     ${msg}
@@ -96,10 +117,10 @@ function fiche(F, x){
       <div class="hd-seg"><span>Quand</span>${F.quand.map(q => `<button class="${q.on ? 'on' : ''}" ${x.A(q.choisir)}>${esc(q.nom)}</button>`).join('')}</div>
       <label>Ce qu’il faut vérifier sur place <small>un point par ligne</small><textarea id="hd-pts" class="pp-in" rows="3" placeholder="Un point à contrôler par ligne…" ${x.I(F.poserPoints)}>${esc(F.points)}</textarea></label>
       <div class="hd-act"><button class="rc-btn" ${x.A(F.ajouter)}${F.ajouter ? '' : ' disabled'}>Ajouter à la visite</button><span class="vr-mu">la demande passe « En cours » ; deux tâches s’ajoutent à la visite</span></div>`}</div>
-    <div class="hd-bloc"><h4>Répondre au franchisé <span>— il la lit dans son dashboard</span></h4>
+    ${F.pourConsultant ? '' : `<div class="hd-bloc"><h4>Répondre au franchisé <span>— il la lit dans son dashboard</span></h4>
       <textarea id="hd-rep" class="pp-in" rows="3" placeholder="La réponse du bureau…" ${x.I(F.poserRep)}>${esc(F.rep)}</textarea>
       <div class="hd-act"><select class="vr-sel" ${x.C(F.poserRepStatut)}>${F.repStatuts.map(o => `<option value="${esc(o.id)}"${o.on ? ' selected' : ''}>${esc(o.nom)}</option>`).join('')}</select><span class="vr-sp"></span>
-        <button class="rc-btn ok" ${x.A(F.repondre)}${F.repondre ? '' : ' disabled'}>Envoyer la réponse</button></div></div></aside>`;
+        <button class="rc-btn ok" ${x.A(F.repondre)}${F.repondre ? '' : ' disabled'}>Envoyer la réponse</button></div></div>`}</aside>`;
 }
 
 /** Les réclamations fournisseur de tous les magasins (20/11/2026) : lecture seule, le fournisseur y répond. */
