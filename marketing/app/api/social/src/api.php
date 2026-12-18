@@ -60,6 +60,7 @@ require_once __DIR__ . '/pubposts.php';
 require_once __DIR__ . '/verifcm.php';
 require_once __DIR__ . '/assistantsiege.php';
 require_once __DIR__ . '/assistantmagasin.php';
+require_once __DIR__ . '/cmpublication.php';
 
 date_default_timezone_set('Europe/Brussels');
 
@@ -114,6 +115,8 @@ function socRoute(string $method, string $path): array
     }
 
     if (($r = sfAdminRoute($method, $path)) !== null) { return $r; }
+    // La publication FB et IG par le community manager : conversation, validation, suivi (18/12/2026, src/cmpublication.php).
+    if (($r = socCmPubRoute($method, $path)) !== null) { return $r; }
     // Trooper dans « Créer un post » du siège, pour tous les magasins (17/12/2026, src/assistantsiege.php).
     if (($r = socCmSiegeRoute($method, $path)) !== null) { return $r; }
     // La vérification des posts par le community manager de la marque (10/12/2026, src/verifcm.php).

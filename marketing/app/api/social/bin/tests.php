@@ -6394,7 +6394,82 @@ socStateSave(['shops' => [['id' => '4', 'langs' => ['fr']]]]);
 echo "Publication par le community manager\n";
 // Les tables du 18/12/2026 (plan docs/superpowers/plans/2026-12-18-publication-fb-ig-agent-cm.md, tâche 1).
 check('tables cm', Db::hasTable('mar_sa_cm_conversation', true) && Db::hasTable('mar_sa_validation', true) && Db::hasTable('mar_sa_releve', true));
+// La conversation, une question à la fois (tâche 2) : ouverte depuis le calendrier au lundi qui vient ; le meilleur
+// créneau est celui de « Ce qui marche » (réglage reco_cache, posé ici : lundi 11:30).
+$cmLundi = date('Y-m-d', strtotime('next monday'));
+$cmRecoAvant = socSetting('reco_cache');
+socSettingPut('reco_cache', ['le' => time(), 'data' => ['conseil' => ['jour' => 'Lundi', 'creneau' => 'Midi (11 – 14 h)', 'date' => $cmLundi, 'heure' => '11:30']]], false);
+$cmRep = static fn (string $id, string $cle, mixed $v) => $fr('POST', '/siege/publications/conversations/' . $id . '/reponses', ['cle' => $cle, 'valeur' => $v]);
+[$code, $cv] = $fr('POST', '/siege/publications/conversations', ['origine' => 'calendrier', 'date' => $cmLundi]);
+$q = $cv['question'] ?? [];
+check('cm question 1', $code === 201 && ($q['cle'] ?? '') === 'type' && ($q['texte'] ?? '') === 'On publie quoi ?'
+    && array_column($q['choix'], 'libelle', 'valeur') === ['post' => 'Post photo', 'story' => 'Story', 'reel' => 'Reel', 'carrousel' => 'Carrousel', 'evenement' => 'Événement'], json_encode($cv));
+check('cm : le jour du calendrier est connu, pas redemandé (« Depuis le calendrier : lundi … »), étape 1 sur 3', str_starts_with((string) $cv['connu'], 'Depuis le calendrier : lundi ')
+    && $cv['etape'] === 1 && ((array) $cv['contexte'])['date'] === $cmLundi, json_encode($cv));
+$cmId = (string) $cv['id'];
+$cmRep($cmId, 'type', 'story');
+[, $cv] = $cmRep($cmId, 'source', 'video_ecran');
+check('cm : « Laquelle ? » — la liste vient de la régie (réponse libre)', ($cv['question']['cle'] ?? '') === 'film' && $cv['question']['libre'] === true
+    && str_starts_with($cv['question']['texte'], 'Laquelle ?'), json_encode($cv['question']));
+[$code] = $cmRep($cmId, 'film', ['filmId' => '../x', 'nom' => 'x']);
+check('cm : un film sans identifiant propre est refusé (422)', $code === 422);
+$cmRep($cmId, 'film', ['filmId' => 'f-buche', 'nom' => 'Bûche praliné', 'duree' => 7.5]);
+[, $cv] = $cmRep($cmId, 'magasin', '4');
+check('cm : après story, vidéo écran, film et magasin, la question des réseaux (Instagram relié : les trois choix), étape 2', ($cv['question']['cle'] ?? '') === 'reseaux'
+    && array_column($cv['question']['choix'], 'valeur') === ['fb', 'ig', 'les_deux'] && $cv['etape'] === 2
+    && str_contains((string) $cv['connu'], 'story · vidéo écran « Bûche praliné » · Halle'), json_encode($cv));
+[, $cv] = $cmRep($cmId, 'reseaux', 'les_deux');
+$q = $cv['question'] ?? [];
+check('cm : « Quand ? » au jour du calendrier — le meilleur créneau (« Lundi … · 11:30 ») et une autre heure, pas « Maintenant »', ($q['cle'] ?? '') === 'quand'
+    && array_column($q['choix'], 'valeur') === ['creneau', 'autre'] && preg_match('/^Lundi \d{1,2} \S+ · 11:30$/u', (string) $q['choix'][0]['libelle']) === 1, json_encode($q));
+[$code, $b] = $cmRep($cmId, 'type', 'story');
+check('cm : répondre à une question déjà passée (type, alors que la question est « Quand ? ») → 409', $code === 409 && str_contains((string) $b['error'], 'Quand'), json_encode([$code, $b]));
+[$code] = $cmRep($cmId, 'quand', '2020-01-01 10:00');
+check('cm : une heure passée est refusée (422)', $code === 422);
+[, $cv] = $cmRep($cmId, 'quand', 'creneau');
+check('cm : le meilleur créneau retenu — lundi 11:30', (((array) $cv['reponses'])['quand'] ?? '') === $cmLundi . ' 11:30' && ($cv['question']['cle'] ?? '') === 'boost', json_encode($cv));
+[$code] = $cmRep($cmId, 'boost', 'abc');
+[$code2] = $cmRep($cmId, 'boost', '50');
+check('cm : boost « abc » → 422, et sous 1 € → 422', $code === 422 && $code2 === 422, json_encode([$code, $code2]));
+[$code, $cv] = $cmRep($cmId, 'boost', '2000');
+check('cm : tout est connu — plus de question, étape 3 (aperçu)', $code === 200 && $cv['question'] === null && $cv['etape'] === 3 && ((array) $cv['reponses'])['boost'] === 2000, json_encode($cv));
+// Depuis la régie (« Publier en story ») : type, source, film et magasin connus, il commence aux réseaux (a2).
+[$code, $cr] = $fr('POST', '/siege/publications/conversations', ['origine' => 'regie', 'filmId' => 'f-buche', 'nom' => 'Bûche praliné', 'duree' => 7.5, 'magasin' => '4']);
+check('cm : ouverte depuis la régie, la première question est celle des réseaux', $code === 201 && ($cr['question']['cle'] ?? '') === 'reseaux'
+    && $cr['connu'] === 'Depuis l’affichage dynamique : story · vidéo écran « Bûche praliné » · Halle', json_encode($cr));
+[$code] = $fr('POST', '/siege/publications/conversations', ['origine' => 'regie', 'filmId' => 'f-buche']);
+check('cm : la régie sans magasin → 422', $code === 422);
+$cmRegie = (string) $cr['id'];
+$cmRep($cmRegie, 'reseaux', 'fb');
+// Reprise sur un autre poste : la dernière conversation en cours, à sa dernière question, ce qui est répondu résumé en tête.
+[$code, $ec] = $fr('GET', '/siege/publications/conversations/en-cours');
+$ec = $ec['conversation'] ?? [];
+check('cm : en-cours rend la même conversation avec ses réponses, à la dernière question (« On reprend … Quand ? »)', $code === 200 && ($ec['id'] ?? '') === $cmRegie
+    && (((array) $ec['reponses'])['reseaux'] ?? '') === 'fb' && ($ec['question']['cle'] ?? '') === 'quand'
+    && str_starts_with((string) $ec['question']['texte'], 'On reprend où on s’était arrêtés.') && str_starts_with((string) $ec['connu'], 'Commencée aujourd’hui à '), json_encode($ec));
+[$code] = $cmRep($cmRegie, 'reseaux', 'les_deux');
+check('cm : (reprise) une réponse à une question déjà répondue est refusée (409), rien n’est reposé', $code === 409
+    && (((array) $fr('GET', '/siege/publications/conversations/' . $cmRegie)[1]['reponses'])['reseaux'] ?? '') === 'fb');
+[$code, $cv] = $fr('POST', '/siege/publications/conversations', ['origine' => 'calendrier']);
+check('cm : sans jour du calendrier, « Maintenant » est proposé à la question « Quand ? »', $code === 201);
+[$code, $cp] = $cmRep((string) $cv['id'], 'type', 'post');
+check('cm : type post → abandonnée, avec la phrase du lot 1', $code === 200 && $cp['statut'] === 'abandonnee' && $cp['question'] === null
+    && ($cp['message'] ?? '') === 'Pas encore : seule la story passe par moi pour l’instant. Utilisez Créer un post.', json_encode($cp));
+[$code] = $cmRep((string) $cv['id'], 'source', 'video_ecran');
+check('cm : une conversation close ne prend plus de réponse (409)', $code === 409);
+[$code, $ca] = $fr('POST', '/siege/publications/conversations', ['origine' => 'calendrier', 'magasin' => '5']);
+$cmRep((string) $ca['id'], 'type', 'story'); $cmRep((string) $ca['id'], 'source', 'animation');
+[, $ca] = $cmRep((string) $ca['id'], 'film', 'creer');
+check('cm : « Mon animation » — « Créer une animation » ouvre l’éditeur, la question attend', ($ca['ouvrir'] ?? '') === 'editeur' && ($ca['question']['cle'] ?? '') === 'film'
+    && in_array('creer', array_column($ca['question']['choix'], 'valeur'), true), json_encode($ca));
+$cmRep((string) $ca['id'], 'film', ['filmId' => 'anim-1', 'nom' => 'Mon animation', 'duree' => 5]);
+[, $ca] = $fr('GET', '/siege/publications/conversations/' . $ca['id']);
+check('cm : Wavre (sans Instagram) — Facebook seulement, et le magasin du contexte n’est pas redemandé', ($ca['question']['cle'] ?? '') === 'reseaux'
+    && array_column($ca['question']['choix'], 'valeur') === ['fb'], json_encode($ca['question']));
+[$code, $b] = $fr('POST', '/siege/publications/conversations/' . $ca['id'] . '/abandon');
+check('cm : abandonner', $code === 200 && $b['statut'] === 'abandonnee');
 /*CMPUB-FIN*/
+
 
 echo "Authentification partagée avec le cockpit\n";
 Db::exec("INSERT INTO ceo_app_setting VALUES ('authSecret', ?), ('authPasswordHash', ?)", [json_encode('S3CR3T'), json_encode(password_hash('x', PASSWORD_DEFAULT))]);

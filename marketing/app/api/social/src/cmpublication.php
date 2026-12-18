@@ -1,0 +1,409 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * La publication Facebook et Instagram par le community manager de Troop (18/12/2026, spec de Sam « Module Marketing :
+ * publication FB et IG par l'agent Community manager », choix du même jour : docs/superpowers/specs/
+ * 2026-12-18-publication-fb-ig-agent-cm-design.md ; maquette validée « Coder la maquette » :
+ * marketing/app/docs/maquettes/publication-agent-cm/ ; plan docs/superpowers/plans/2026-12-18-publication-fb-ig-agent-cm.md).
+ *
+ * Le community manager pose UNE question à la fois ; ce que le point d'entrée sait déjà (le jour cliqué du calendrier, le
+ * film et le magasin de la régie, la campagne) n'est pas redemandé. La conversation est gardée (mar_sa_cm_conversation) :
+ * interrompue, elle reprend à la dernière question, sur ce poste ou un autre. Les questions sont déterministes (pas de
+ * Claude ici) ; seul le community manager de Troop parle à l'écran.
+ *
+ *   POST /siege/publications/conversations                    {origine: calendrier|campagne|regie, date?, campagneId?,
+ *                                                              filmId?, nom?, duree?, source?, magasin?} → 201 la conversation
+ *   GET  /siege/publications/conversations/en-cours           {conversation: la dernière en cours de la personne, ou null}
+ *   GET  /siege/publications/conversations/{id}               la conversation
+ *   POST /siege/publications/conversations/{id}/reponses      {cle, valeur} → la conversation (409 : pas la question en
+ *                                                              cours ; 422 : valeur refusée)
+ *   POST /siege/publications/conversations/{id}/abandon       la conversation, abandonnée
+ *
+ * Lot 1 : seule la story va jusqu'au bout (une vidéo écran du magasin, ou une animation faite dans l'éditeur de film de la
+ * régie) ; un seul magasin. Instagram : au siège seulement (règle du 17/12/2026).
+ */
+
+const SOC_CMPUB_TYPES = ['post' => 'Post photo', 'story' => 'Story', 'reel' => 'Reel', 'carrousel' => 'Carrousel', 'evenement' => 'Événement'];
+const SOC_CMPUB_SOURCES = ['video_ecran' => 'Vidéo écran magasin', 'animation' => 'Mon animation'];
+const SOC_CMPUB_RESEAUX = ['fb' => 'Facebook', 'ig' => 'Instagram', 'les_deux' => 'Les deux'];
+const SOC_CMPUB_ORDRE = ['type', 'source', 'film', 'magasin', 'reseaux', 'quand', 'boost'];
+const SOC_CMPUB_ORIGINES = ['calendrier', 'campagne', 'regie'];
+const SOC_CMPUB_LOT1 = 'Pas encore : seule la story passe par moi pour l’instant. Utilisez Créer un post.';
+const SOC_CMPUB_BOOST_MIN = 100;      // centimes : 1 €
+const SOC_CMPUB_BOOST_MAX = 20000;    // centimes : 200 €, le plafond du mois d'une boutique chez Troop (pub des posts)
+const SOC_CMPUB_JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const SOC_CMPUB_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const SOC_CMPUB_MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+function socCmPubRoute(string $method, string $path): ?array
+{
+    if (!str_starts_with($path, '/siege/publications')) { return null; }
+    if ($method === 'POST' && $path === '/siege/publications/conversations') { return [201, socCmPubOuvrir(body())]; }
+    if ($method === 'GET' && $path === '/siege/publications/conversations/en-cours') { return [200, ['conversation' => socCmPubEnCours()]]; }
+    if (preg_match('#^/siege/publications/conversations/([0-9a-f]{24})(?:/(reponses|abandon))?$#', $path, $m)) {
+        $action = $m[2] ?? '';
+        if ($method === 'GET' && $action === '') { return [200, socCmPubVue(socCmPubLire($m[1]))]; }
+        if ($method === 'POST' && $action === 'reponses') { $b = body(); return [200, socCmPubRepondre($m[1], (string) ($b['cle'] ?? ''), $b['valeur'] ?? null)]; }
+        if ($method === 'POST' && $action === 'abandon') { return [200, socCmPubAbandonner($m[1])]; }
+    }
+    throw new HttpError(404, 'route inconnue : ' . $method . ' ' . $path);
+}
+
+/* --- qui ----------------------------------------------------------------------------------------- */
+
+/**
+ * L'auteur d'une conversation : la personne connectée au Marketing (son identifiant, celui que liste le réglage
+ * `cm_valideurs`), sinon le nom que le module donne à la session (cockpit, hôte, recette).
+ */
+function socCmPubAuteur(): string
+{
+    $s = socSessionMarketingCharge();
+    if ($s !== null && isset($s['u']) && (string) $s['u'] !== '') { return mb_substr((string) $s['u'], 0, 120); }
+    return mb_substr(socUser(), 0, 120);
+}
+
+/* --- dates dites en français --------------------------------------------------------------------- */
+
+/** « lundi 21 décembre ». */
+function socCmPubJourLong(string $jour): string
+{
+    $t = strtotime($jour);
+    return $t ? SOC_CMPUB_JOURS[(int) date('w', $t)] . ' ' . (int) date('j', $t) . ' ' . SOC_CMPUB_MOIS[(int) date('n', $t) - 1] : $jour;
+}
+
+/** « Lundi 21 déc. · 11:30 ». */
+function socCmPubQuandLibelle(string $le): string
+{
+    $t = strtotime($le);
+    if (!$t) { return $le; }
+    return ucfirst(SOC_CMPUB_JOURS[(int) date('w', $t)]) . ' ' . (int) date('j', $t) . ' ' . SOC_CMPUB_MOIS_COURTS[(int) date('n', $t) - 1] . ' · ' . date('H:i', $t);
+}
+
+/** « 19 déc. → 10 janv. ». */
+function socCmPubPeriode(?string $du, ?string $au): string
+{
+    $court = static fn (?string $j) => $j && ($t = strtotime($j)) ? (int) date('j', $t) . ' ' . SOC_CMPUB_MOIS_COURTS[(int) date('n', $t) - 1] : '…';
+    return $court($du) . ' → ' . $court($au);
+}
+
+/** Un montant en centimes, à la belge : « 20 € », « 12,50 € ». */
+function socCmPubEuros(int $centimes): string
+{
+    return socPpEuros($centimes / 100);
+}
+
+/* --- la conversation ----------------------------------------------------------------------------- */
+
+/** Une conversation lue en base, à la personne connectée (sinon 404). */
+function socCmPubLire(string $id, bool $verrou = false): array
+{
+    $r = Db::row('SELECT * FROM mar_sa_cm_conversation WHERE id = ?' . ($verrou ? ' FOR UPDATE' : ''), [$id]);
+    if ($r === null || (string) $r['auteur'] !== socCmPubAuteur()) { throw new HttpError(404, 'Conversation introuvable.'); }
+    return socCmPubLigne($r);
+}
+
+/** Une ligne de mar_sa_cm_conversation → la conversation (contexte et réponses décodés). */
+function socCmPubLigne(array $r): array
+{
+    $ctx = json_decode((string) $r['contexte'], true);
+    $rep = json_decode((string) $r['reponses'], true);
+    return ['id' => (string) $r['id'], 'auteur' => (string) $r['auteur'], 'origine' => (string) $r['origine'], 'contexte' => is_array($ctx) ? $ctx : [],
+        'reponses' => is_array($rep) ? $rep : [], 'statut' => (string) $r['statut'], 'content_id' => $r['content_id'] !== null ? (string) $r['content_id'] : null,
+        'cree_le' => (string) $r['cree_le'], 'maj_le' => (string) $r['maj_le']];
+}
+
+function socCmPubEcrire(array $c): void
+{
+    $json = static fn ($v) => json_encode($v === [] ? new stdClass() : $v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    Db::exec('INSERT INTO mar_sa_cm_conversation (id, auteur, origine, contexte, reponses, statut, content_id, cree_le, maj_le) VALUES (?,?,?,?,?,?,?,?,?)
+              ON DUPLICATE KEY UPDATE contexte = VALUES(contexte), reponses = VALUES(reponses), statut = VALUES(statut), content_id = VALUES(content_id), maj_le = VALUES(maj_le)',
+        [$c['id'], $c['auteur'], $c['origine'], $json($c['contexte']), $json($c['reponses']), $c['statut'], $c['content_id'], $c['cree_le'], date('Y-m-d H:i:s')]);
+}
+
+/** Les magasins qu'on peut viser : Page Facebook reliée ; avec une campagne, ceux de la campagne. */
+function socCmPubMagasins(array $c): array
+{
+    $mags = array_values(array_filter(socCmSiegeMagasins(), static fn ($m) => $m['facebook']));
+    $camp = $c['contexte']['campagne'] ?? null;
+    if (is_array($camp) && $camp['magasins']) { $mags = array_values(array_filter($mags, static fn ($m) => in_array($m['id'], $camp['magasins'], true))); }
+    return $mags;
+}
+
+/** Le magasin choisi (ou donné par le contexte), tel que socCmSiegeMagasins le décrit, ou null. */
+function socCmPubMagasin(array $c): ?array
+{
+    $id = (string) ($c['reponses']['magasin'] ?? '');
+    foreach (socCmSiegeMagasins() as $m) { if ($m['id'] === $id) { return $m; } }
+    return null;
+}
+
+/**
+ * Ouvre une conversation. Ce que son point d'entrée sait est rangé tout de suite parmi les réponses (calendrier : le jour ;
+ * régie : la story, sa source, le film et le magasin ; campagne : ses magasins et sa période bornent les questions).
+ */
+function socCmPubOuvrir(array $b): array
+{
+    $origine = (string) ($b['origine'] ?? '');
+    if (!in_array($origine, SOC_CMPUB_ORIGINES, true)) { throw new HttpError(422, 'D’où part la publication ? calendrier, campagne ou régie.'); }
+    $ctx = []; $rep = [];
+    $date = trim((string) ($b['date'] ?? ''));
+    if ($date !== '') {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date)) { throw new HttpError(422, 'Date illisible : AAAA-MM-JJ.'); }
+        if ($date < date('Y-m-d')) { throw new HttpError(422, 'Ce jour est passé : choisissez aujourd’hui ou plus tard.'); }
+        $ctx['date'] = $date;
+    }
+    if ($origine === 'campagne') {
+        $cid = trim((string) ($b['campagneId'] ?? ''));
+        if (!preg_match('/^[\w.-]{1,64}$/', $cid)) { throw new HttpError(422, 'Quelle campagne ?'); }
+        $op = socOperationParId($cid);
+        if ($op === null) { throw new HttpError(404, 'Campagne introuvable.'); }
+        $ctx['campagneId'] = $cid;
+        $ctx['campagne'] = ['nom' => (string) $op['name'], 'magasins' => array_values(array_map('strval', (array) ($op['shops'] ?? []))),
+            'debut' => $op['start'] ?? null, 'fin' => $op['end'] ?? null];
+    }
+    $c = ['id' => bin2hex(random_bytes(12)), 'auteur' => socCmPubAuteur(), 'origine' => $origine, 'contexte' => $ctx, 'reponses' => [],
+        'statut' => 'en_cours', 'content_id' => null, 'cree_le' => date('Y-m-d H:i:s'), 'maj_le' => date('Y-m-d H:i:s')];
+    if ($origine === 'regie') {
+        // « Publier en story » de la régie : la story, sa source, le film et le magasin sont connus.
+        $source = (string) ($b['source'] ?? 'video_ecran');
+        if (!isset(SOC_CMPUB_SOURCES[$source])) { throw new HttpError(422, 'Source inconnue : vidéo écran ou animation.'); }
+        $film = socCmPubFilm(['filmId' => $b['filmId'] ?? null, 'nom' => $b['nom'] ?? null, 'duree' => $b['duree'] ?? null]);
+        $c['reponses'] = ['type' => 'story', 'source' => $source, 'film' => $film];
+        $c['contexte']['filmId'] = $film['filmId'];
+    }
+    $magasin = trim((string) ($b['magasin'] ?? ''));
+    if ($magasin !== '') {
+        if (!in_array($magasin, array_column(socCmPubMagasins($c), 'id'), true)) { throw new HttpError(422, 'Ce magasin n’a pas de Page Facebook reliée.'); }
+        $c['reponses']['magasin'] = $magasin;
+        $c['contexte']['magasin'] = $magasin;
+    } elseif ($origine === 'regie') {
+        throw new HttpError(422, 'Pour quel magasin ? La régie doit le dire.');
+    }
+    socCmPubEcrire($c);
+    socLog(socUser(), 'Community manager', 'Nouvelle publication (' . $origine . ')');
+    return socCmPubVue($c);
+}
+
+/** Le film d'une réponse : {filmId, nom, duree} (la liste vient de la régie, par le navigateur). */
+function socCmPubFilm(mixed $v): array
+{
+    if (!is_array($v)) { throw new HttpError(422, 'Choisissez une vidéo dans la liste.'); }
+    $id = trim((string) ($v['filmId'] ?? ''));
+    if (!preg_match('/^[\w.:-]{1,64}$/', $id)) { throw new HttpError(422, 'Choisissez une vidéo dans la liste.'); }
+    $duree = $v['duree'] ?? null;
+    if ($duree !== null && $duree !== '' && (!is_numeric($duree) || (float) $duree <= 0 || (float) $duree > 3600)) { throw new HttpError(422, 'Durée du film illisible.'); }
+    return ['filmId' => $id, 'nom' => mb_substr(trim((string) ($v['nom'] ?? '')), 0, 120),
+        'duree' => $duree === null || $duree === '' ? null : round((float) $duree, 1)];
+}
+
+/** Le meilleur créneau à venir (Ce qui marche, src/recommandations.php), sur un jour donné ou le jour conseillé ; ou null. */
+function socCmPubCreneau(?string $jour): ?string
+{
+    try { $r = socRecommandations(); } catch (Throwable $e) { return null; }
+    $c = is_array($r['conseil'] ?? null) ? $r['conseil'] : null;
+    if ($c === null || !preg_match('/^\d{2}:\d{2}$/', (string) ($c['heure'] ?? ''))) { return null; }
+    $d = $jour ?? (string) ($c['date'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) { return null; }
+    $le = $d . ' ' . $c['heure'];
+    return strtotime($le) > time() ? $le : null;
+}
+
+/** La question en cours : {cle, texte, choix [{valeur, libelle}], libre, note?}, ou null quand tout est connu (ou la conversation close). */
+function socCmPubQuestion(array $conv): ?array
+{
+    if (($conv['statut'] ?? '') !== 'en_cours') { return null; }
+    $r = (array) ($conv['reponses'] ?? []);
+    $cle = null;
+    foreach (SOC_CMPUB_ORDRE as $k) { if (!array_key_exists($k, $r)) { $cle = $k; break; } }
+    if ($cle === null) { return null; }
+    $choix = static fn (array $l) => array_map(static fn ($v, $t) => ['valeur' => (string) $v, 'libelle' => $t], array_keys($l), $l);
+    switch ($cle) {
+        case 'type':
+            return ['cle' => 'type', 'texte' => 'On publie quoi ?', 'choix' => $choix(SOC_CMPUB_TYPES), 'libre' => false];
+        case 'source':
+            return ['cle' => 'source', 'texte' => 'À partir de quoi ?', 'choix' => $choix(SOC_CMPUB_SOURCES), 'libre' => false];
+        case 'film':
+            // La liste des films vient de la régie, par le navigateur ; « Créer une animation » ouvre son éditeur.
+            return ($r['source'] ?? '') === 'animation'
+                ? ['cle' => 'film', 'texte' => 'Laquelle ? Les animations faites dans l’éditeur de film.', 'choix' => [['valeur' => 'creer', 'libelle' => 'Créer une animation']],
+                    'libre' => true, 'note' => 'Créer une animation ouvre l’éditeur de film au format Story. Une fois enregistrée, on reprend ici.']
+                : ['cle' => 'film', 'texte' => 'Laquelle ? Les vidéos qui passent en ce moment sur les écrans.', 'choix' => [], 'libre' => true];
+        case 'magasin':
+            $mags = socCmPubMagasins($conv);
+            return ['cle' => 'magasin', 'texte' => 'Pour quel magasin ?', 'choix' => array_map(static fn ($m) => ['valeur' => $m['id'], 'libelle' => $m['nom']], $mags),
+                'libre' => false, 'note' => $mags ? 'Seules les Pages reliées à Meta sont proposées.' : 'Aucune Page de magasin n’est reliée à Meta : rien ne peut partir.'];
+        case 'reseaux':
+            $m = socCmPubMagasin($conv);
+            $l = !empty($m['instagram']) ? SOC_CMPUB_RESEAUX : ['fb' => 'Facebook'];
+            return ['cle' => 'reseaux', 'texte' => 'Sur quels réseaux ?', 'choix' => $choix($l), 'libre' => false]
+                + (empty($m['instagram']) ? ['note' => 'Pas de compte Instagram relié à cette Page : Facebook seulement.'] : []);
+        case 'quand':
+            $q = ['cle' => 'quand', 'texte' => 'Quand ?', 'choix' => [], 'libre' => true];
+            $jour = $conv['contexte']['date'] ?? null;
+            if ($jour === null || $jour === date('Y-m-d')) { $q['choix'][] = ['valeur' => 'maintenant', 'libelle' => 'Maintenant']; }
+            $cr = socCmPubCreneau($jour);
+            if ($cr !== null && socCmPubDansPeriode($conv, $cr) === null) {
+                $q['choix'][] = ['valeur' => 'creneau', 'libelle' => socCmPubQuandLibelle($cr)];
+                $q['note'] = socCmPubQuandLibelle($cr) . ' : le meilleur créneau des Pages sur les ' . SOC_RECO_JOURS . ' derniers jours.';
+            }
+            $q['choix'][] = ['valeur' => 'autre', 'libelle' => $jour !== null ? 'Autre heure' : 'Autre date'];
+            return $q;
+        case 'boost':
+            return ['cle' => 'boost', 'texte' => 'Je la booste ?', 'choix' => [['valeur' => '0', 'libelle' => 'Non'], ['valeur' => '2000', 'libelle' => '20 €'],
+                ['valeur' => '5000', 'libelle' => '50 €'], ['valeur' => 'autre', 'libelle' => 'Autre montant']], 'libre' => true,
+                'note' => 'Un boost passe par la même validation que la story.'];
+    }
+    return null;
+}
+
+/** Hors de la période de la campagne : la phrase qui le dit ; dedans (ou sans campagne) : null. */
+function socCmPubDansPeriode(array $conv, string $le): ?string
+{
+    $camp = $conv['contexte']['campagne'] ?? null;
+    if (!is_array($camp)) { return null; }
+    $j = substr($le, 0, 10);
+    if (($camp['debut'] ?? null) && $j < $camp['debut'] || ($camp['fin'] ?? null) && $j > $camp['fin']) {
+        return 'Hors de la période de la campagne (' . socCmPubPeriode($camp['debut'] ?? null, $camp['fin'] ?? null) . ').';
+    }
+    return null;
+}
+
+/** La valeur d'une réponse, vérifiée pour la question posée (422 sinon). */
+function socCmPubValeur(array $conv, array $q, mixed $v): mixed
+{
+    $permises = array_column($q['choix'], 'valeur');
+    $texte = is_scalar($v) ? trim((string) $v) : '';
+    switch ($q['cle']) {
+        case 'type': case 'source': case 'magasin': case 'reseaux':
+            if (!in_array($texte, $permises, true)) { throw new HttpError(422, 'Choisissez une des réponses proposées.'); }
+            return $texte;
+        case 'film':
+            return socCmPubFilm($v);
+        case 'quand':
+            if ($texte === 'maintenant' && in_array('maintenant', $permises, true)) { return 'maintenant'; }
+            if ($texte === 'creneau' && in_array('creneau', $permises, true)) { return socCmPubCreneau($conv['contexte']['date'] ?? null); }
+            $jour = $conv['contexte']['date'] ?? null;
+            if ($jour !== null && preg_match('/^\d{2}:\d{2}$/', $texte)) { $texte = $jour . ' ' . $texte; }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $texte) || !($t = strtotime($texte)) || date('Y-m-d H:i', $t) !== $texte) {
+                throw new HttpError(422, $jour !== null ? 'Donnez l’heure : HH:MM.' : 'Donnez la date et l’heure : AAAA-MM-JJ HH:MM.');
+            }
+            if ($t <= time()) { throw new HttpError(422, 'Cette heure est passée : choisissez plus tard.'); }
+            if ($jour !== null && substr($texte, 0, 10) !== $jour) { throw new HttpError(422, 'Le jour est celui du calendrier : ' . socCmPubJourLong($jour) . '.'); }
+            if (($hors = socCmPubDansPeriode($conv, $texte)) !== null) { throw new HttpError(422, $hors); }
+            return $texte;
+        case 'boost':
+            if (!preg_match('/^\d{1,6}$/', $texte)) { throw new HttpError(422, 'Le boost : Non, 20 €, 50 €, ou un montant en centimes.'); }
+            $n = (int) $texte;
+            if ($n !== 0 && ($n < SOC_CMPUB_BOOST_MIN || $n > SOC_CMPUB_BOOST_MAX)) {
+                throw new HttpError(422, 'Un boost va de ' . socCmPubEuros(SOC_CMPUB_BOOST_MIN) . ' à ' . socCmPubEuros(SOC_CMPUB_BOOST_MAX) . '.');
+            }
+            return $n;
+    }
+    throw new HttpError(422, 'Question inconnue.');
+}
+
+/**
+ * Répond à la question en cours. 409 : la conversation est close, ou `$cle` n'est pas la question en cours (une réponse
+ * à une question déjà dépassée, venue d'un autre onglet ou d'un autre poste) ; 422 : la valeur n'est pas permise.
+ */
+function socCmPubRepondre(string $id, string $cle, mixed $valeur): array
+{
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        $c = socCmPubLire($id, true);
+        if ($c['statut'] !== 'en_cours') { throw new HttpError(409, 'Cette conversation est close.'); }
+        $q = socCmPubQuestion($c);
+        if ($q === null) { throw new HttpError(409, 'Tout est déjà répondu.'); }
+        if ($cle !== $q['cle']) { throw new HttpError(409, 'Cette question est déjà passée. La question en cours : « ' . $q['texte'] . ' »'); }
+        $extra = [];
+        if ($cle === 'film' && is_scalar($valeur) && (string) $valeur === 'creer') {
+            // « Créer une animation » : l'écran ouvre l'éditeur de film ; la question attend l'animation enregistrée.
+            $pdo->commit();
+            return socCmPubVue($c) + ['ouvrir' => 'editeur'];
+        }
+        $v = socCmPubValeur($c, $q, $valeur);
+        $c['reponses'][$cle] = $v;
+        if ($cle === 'type' && $v !== 'story') {
+            // Lot 1 : la story seule.
+            $c['statut'] = 'abandonnee';
+            $extra['message'] = SOC_CMPUB_LOT1;
+        }
+        socCmPubEcrire($c);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
+    }
+    return socCmPubVue($c) + $extra;
+}
+
+function socCmPubAbandonner(string $id): array
+{
+    $c = socCmPubLire($id);
+    if ($c['statut'] !== 'en_cours') { throw new HttpError(409, 'Cette conversation est close.'); }
+    $c['statut'] = 'abandonnee';
+    socCmPubEcrire($c);
+    return socCmPubVue($c);
+}
+
+/** La dernière conversation en cours de la personne (reprise, écran a7), ou null. */
+function socCmPubEnCours(): ?array
+{
+    $r = Db::row("SELECT * FROM mar_sa_cm_conversation WHERE auteur = ? AND statut = 'en_cours' ORDER BY maj_le DESC, cree_le DESC LIMIT 1", [socCmPubAuteur()]);
+    if ($r === null) { return null; }
+    $v = socCmPubVue(socCmPubLigne($r), true);
+    return $v;
+}
+
+/** Ce qui est déjà connu, en une ligne (« Depuis le calendrier : lundi 21 décembre · story · … »). */
+function socCmPubConnu(array $c, bool $reprise = false): string
+{
+    $ctx = $c['contexte']; $r = $c['reponses'];
+    $morceaux = [];
+    if (($r['type'] ?? null) !== null) { $morceaux[] = mb_strtolower(SOC_CMPUB_TYPES[$r['type']] ?? (string) $r['type']); }
+    if (is_array($r['film'] ?? null)) {
+        $nom = $r['film']['nom'] !== '' ? '« ' . $r['film']['nom'] . ' »' : '';
+        $morceaux[] = trim((($r['source'] ?? '') === 'animation' ? 'animation' : 'vidéo écran') . ' ' . $nom);
+    }
+    if (($m = socCmPubMagasin($c)) !== null) { $morceaux[] = $m['nom']; }
+    if (isset($r['reseaux'])) { $morceaux[] = ['fb' => 'Facebook', 'ig' => 'Instagram', 'les_deux' => 'Facebook et Instagram'][$r['reseaux']] ?? ''; }
+    if (isset($r['quand'])) { $morceaux[] = $r['quand'] === 'maintenant' ? 'maintenant' : socCmPubQuandLibelle((string) $r['quand']); }
+    if (isset($r['boost'])) { $morceaux[] = (int) $r['boost'] > 0 ? 'boost ' . socCmPubEuros((int) $r['boost']) : 'sans boost'; }
+    $tete = match (true) {
+        $reprise => 'Commencée ' . socCmPubDepuis($c['cree_le']),
+        $c['origine'] === 'regie' => 'Depuis l’affichage dynamique',
+        $c['origine'] === 'campagne' => 'Depuis la campagne : ' . ($ctx['campagne']['nom'] ?? '') . ' · '
+            . (count((array) ($ctx['campagne']['magasins'] ?? [])) === count(socReseau()) ? 'tout le réseau' : count((array) ($ctx['campagne']['magasins'] ?? [])) . ' magasin(s)')
+            . ' · ' . socCmPubPeriode($ctx['campagne']['debut'] ?? null, $ctx['campagne']['fin'] ?? null),
+        isset($ctx['date']) => 'Depuis le calendrier : ' . socCmPubJourLong($ctx['date']),
+        default => 'Depuis le calendrier',
+    };
+    $morceaux = array_values(array_filter($morceaux, static fn ($x) => $x !== ''));
+    if (!$morceaux) { return $tete; }
+    return $tete . ($reprise || !str_contains($tete, ':') ? ' : ' : ' · ') . implode(' · ', $morceaux);
+}
+
+/** « hier à 17:12 », « aujourd’hui à 09:05 », « le 14/12 à 10:00 ». */
+function socCmPubDepuis(string $le): string
+{
+    $t = strtotime($le) ?: time();
+    $j = date('Y-m-d', $t);
+    $quand = match ($j) { date('Y-m-d') => 'aujourd’hui', date('Y-m-d', strtotime('-1 day')) => 'hier', default => 'le ' . date('d/m', $t) };
+    return $quand . ' à ' . date('H:i', $t);
+}
+
+/** La conversation telle que l'écran la lit (camelCase). `$reprise` : rouverte, la question le dit. */
+function socCmPubVue(array $c, bool $reprise = false): array
+{
+    $q = socCmPubQuestion($c);
+    if ($q !== null && $reprise) { $q['texte'] = 'On reprend où on s’était arrêtés. ' . $q['texte']; }
+    $etape = $q === null ? 3 : (in_array($q['cle'], ['type', 'source', 'film', 'magasin'], true) ? 1 : 2);
+    $ctx = $c['contexte'];
+    return ['id' => $c['id'], 'origine' => $c['origine'], 'statut' => $c['statut'], 'etape' => $etape, 'connu' => socCmPubConnu($c, $reprise),
+        'reponses' => (object) $c['reponses'], 'question' => $q, 'contentId' => $c['content_id'],
+        'contexte' => (object) array_filter(['date' => $ctx['date'] ?? null, 'campagneId' => $ctx['campagneId'] ?? null, 'filmId' => $ctx['filmId'] ?? null,
+            'magasin' => $ctx['magasin'] ?? null], static fn ($x) => $x !== null),
+        'creeLe' => $c['cree_le'], 'majLe' => $c['maj_le']];
+}
