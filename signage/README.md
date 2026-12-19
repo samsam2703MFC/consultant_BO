@@ -381,7 +381,10 @@ dans le magasin) ou d'une **animation** faite dans l'éditeur du film. La régie
   `/signage/stories/<id>.mp4|jpg` — seuls ces deux fichiers d'un rendu sont servis. Le Social du Marketing les y
   reprend (sur le serveur même) et les verse dans la médiathèque de TF Buddy, d'où Meta les reçoit (18/12/2026,
   Sam : « ovh n'existe pas, tout est via la médiathèque ») ; débit plafonné à 4 Mbit/s (30 Mo pour 60 s, sous les
-  40 Mo de TF Buddy). La branche OVHcloud (`stories/` dans un bucket `public-read`) ne sert que si `SIG_S3_*` est réglé ;
+  40 Mo de TF Buddy). La branche OVHcloud (`stories/` dans un bucket `public-read`) ne sert que si `SIG_S3_*` est réglé :
+  les deux fichiers partent alors dans le bucket et la copie locale est effacée, la régie ne les sert plus à
+  `/stories/…` et le Social, qui ne les relit que là, ne peut pas les verser (story : 422 « La régie ne rend pas la
+  vidéo… » ; post animé : il part en photo) ;
 - un rendu à la fois (file en mémoire), 120 s au plus (`SIG_STORY_TIMEOUT_S`), table `mar_sig_story_render`
   (`attente` → `rendu` → `pret` | `erreur`). Un rendu impossible finit en `erreur` avec la phrase qui le dit
   (« ce film n'a pas de scènes… », « média absent : media/… », « ffmpeg absent du serveur », « Chromium absent
@@ -421,7 +424,9 @@ Le Marketing doit vérifier `event.origin` (celle de la régie) avant de lire un
 
 Serveur : ffmpeg (apt) et Chromium (`playwright-core install --with-deps chromium`, dans
 `/opt/signage-chromium`, `PLAYWRIGHT_BROWSERS_PATH` posé par `deploy/signage.service`) sont installés par la
-livraison ; une panne y est annoncée sans arrêter le reste. Réglages facultatifs dans
+livraison ; une panne y est annoncée sans arrêter le reste. Avant d'installer Chromium (`--with-deps` lance
+`apt-get update`), la livraison accepte qu'un dépôt apt du serveur ait changé de « Label »
+(`Acquire::AllowReleaseInfoChange::Label=true` ; le 18/12/2026, le PPA ondrej/php), et ce changement-là seulement. Réglages facultatifs dans
 `/etc/signage/signage.env` : `SIG_CHROMIUM_PATH` (autre binaire Chromium), `SIG_FFMPEG_PATH`,
 `SIG_STORY_TIMEOUT_S`. En local : `SIG_CHROMIUM_PATH` si le Chromium de Playwright n'est pas installé.
 
@@ -883,7 +888,7 @@ qui la portent restent visibles ; la liste ne peut pas être vidée.
 ## Tests
 
 ```bash
-npm test              # serveur jetable (BDD temporaire) + TFBuddy, Claude et Marketing simulés + cycle complet — 108 tests
+npm test              # serveur jetable (BDD temporaire) + TFBuddy, Claude et Marketing simulés + cycle complet — 109 tests
 npm run test:live     # lecture seule contre http://localhost:8080 (ou BASE_URL / 1er argument)
 npm run test:live:full            # cycle complet contre l'instance courante (publie réellement)
 node test/live-test.js http://185.180.206.46/signage --password=… --mutate

@@ -157,6 +157,82 @@ candidature du CRM ; 7 nov. 2026 : toutes les clés de l'ERP dans **une table co
   et à la demande (`POST /parametres/cles/partager`). Le CRM termine par « Connecter et tester » (jeton de sa
   Page, abonnement de l'application à l'adresse de l'API franchise, nos autres champs gardés).
 
+## Ce qui a changé le 18/12/2026
+
+Maquettes `docs/maquettes/publication-agent-cm/`, `carte-post-textes-animation/`, `heure-24h/` ; spec et plan
+`docs/superpowers/specs/2026-12-18-publication-fb-ig-agent-cm-design.md`, `…/plans/2026-12-18-publication-fb-ig-agent-cm.md`
+et `…/specs/2026-12-18-carte-post-textes-positions-animation-design.md` (racine du dépôt) ; routes : `docs/API_REGISTRY.md`.
+
+- **La publication Facebook et Instagram par le community manager** (`src/cmpublication.php`, écrans
+  `src/views/social/PanneauCm.tsx` et `ValidationCm.tsx`) : un panneau à droite, « Nouvelle publication », où le
+  community manager de Troop (MET-26) pose **une question à la fois**, dans cet ordre : « On publie quoi ? », « À partir
+  de quoi ? » (Vidéo écran magasin, Mon animation), « Pour quel magasin ? » (seules les Pages reliées à Meta), « Laquelle ? »
+  (les films de la régie), « Sur quels réseaux ? » (Instagram seulement si le magasin a son compte, hors Instagram
+  unique), « Quand ? » (Maintenant, le meilleur créneau des Pages, Autre date / Autre heure), « Je la booste ? ». Ce que le
+  point d'entrée sait n'est pas redemandé. On y répond par les boutons, par écrit ou au micro. Les questions sont fixes
+  (pas de Claude ici). La conversation est gardée (`mar_sa_cm_conversation`) : rouverte, elle reprend à la dernière
+  question (« On reprend où on s'était arrêtés. »), sur ce poste ou un autre, avec « Recommencer ».
+  - **Trois points d'entrée** : le Calendrier marketing (« + Nouvelle publication », ou un clic sur un jour à venir, qui
+    n'est plus redemandé), l'assistant campagne (nouvelle étape **« Publications »**, entre Contenus et Budget &
+    validation, jamais bloquante : les posts rattachés à la campagne et « + Nouvelle publication », bornés à ses magasins
+    et à sa période), et la régie (« Publier en story », film et magasin connus ; le magasin arrive par son nom).
+    « Créer une animation » ouvre l'éditeur de film de la régie au format Story dans « Marketing en magasin », sans
+    fermer la conversation, qui reprend quand l'animation est enregistrée.
+  - **Lot 1 : la story seulement**, pour un seul magasin. Un autre type (Post photo, Reel, Carrousel, Événement) clôt la
+    conversation : « Pas encore : seule la story passe par moi pour l'instant. Utilisez Créer un post. » **Pas de boost
+    pour une story** : la question reste, avec « Non » seul (« Le boost d'une story arrive dans une prochaine version :
+    celle-ci part sans boost. »), et le serveur refuse un montant (422).
+  - **Soumettre à validation** : « Voir l'aperçu → » fait rendre la story par la régie (1080 × 1920, MP4 ; 120 s au plus),
+    puis le Social relit le MP4 et son image chez la régie de ce serveur (réglage `regie_interne`, défaut
+    `http://127.0.0.1:8080/signage` ; seul le numéro du rendu est gardé) et les verse dans la **médiathèque de TF Buddy**
+    (compte admin, `POST /admin/media-library`, catégorie « Stories », 40 Mo au plus). Le post (type Story, « À valider »,
+    `origine: cm`, `storyTfbId`) et sa validation en attente (`mar_sa_validation`) sont créés ; rien n'entre dans la file.
+    Story de 3 à 60 s. Les écrans lisent la vidéo et l'image par `GET …/siege/publications/medias/{id}/video|apercu`
+    (renvoi vers un lien de TF Buddy signé 15 min) ; Meta reçoit un lien signé demandé au moment de publier. Plus de
+    stockage S3 : le réglage `regie_s3_base` et son champ, ajoutés le même jour, ont été retirés (plus aucune lecture
+    dans le code).
+  - **Validation et suivi** : au Calendrier éditorial, une story du community manager s'ouvre dans sa fenêtre (« Story à
+    valider » : film et story côte à côte, les bandes de 250 px et 300 px hachurées ; Où, Compte, Quand, Boost, Campagne,
+    Expire en rouge) : **Approuver et programmer**, **Corriger** (renvoie au community manager, qui reprend à « Quand ? »)
+    ou **Refuser** (motif obligatoire pour les deux). L'échéance est l'heure de publication prévue (« Maintenant » =
+    dans 15 minutes) ; passée sans décision, la story est « Expiré » (tâche `cm` du cron). Refus ou expiration : rien
+    n'est publié, rien n'est payé. La file (`socRunQueue`) retire sans l'envoyer toute ligne d'un post `origine: cm` non
+    approuvé. Qui valide : Paramètres & connexions › Droits › « Valider les publications du community manager »
+    (`cm_valideurs`, identifiants du Marketing ; vide : toute session réseau). Une story du community manager ne se
+    déplace pas à la main au calendrier et l'ancien « Approuver » ne s'y applique pas. Après la décision : l'état
+    rendu par Meta réseau par réseau, **« Relancer »** (seulement ce qui a échoué), puis les **Résultats** J+1 et J+7.
+  - **Story Facebook en vidéo** (`src/publish.php`) : `/{page}/video_stories` en trois temps (start, envoi par
+    `file_url`, finish) ; une story photo garde `/{page}/photo_stories`. Instagram : `media_type` STORIES.
+  - **Relevés J+1 / J+7** (`mar_sa_releve`, tâche `cm` du cron, une fois par publication et par jour) : portée,
+    interactions, clics, dépense ; ce que Meta ne rend pas reste vide, avec son motif. Les relevés J+7 des stories
+    rattachées à une campagne comptent dans ses résultats (`socResultsSync`).
+  - **L'espace boutique** n'a pas de validation : la story du réseau pour sa Page apparaît à son calendrier, en lecture
+    seule, « À valider par le réseau » puis « En correction au réseau » selon le cas (`sfPostVue`, `sfEtat`). Aucun
+    message n'est envoyé au franchisé par ce module, bien que la fenêtre de validation dise « Le franchisé … est
+    prévenu ».
+- **La carte du post** (`src/views/social/CarteSiege.tsx`, siège et magasin ; `src/visuel_affiche.php`, `src/anime.php`) :
+  - **« Les textes du visuel »** : Accroche, Titre, Bandeau, Pied, pré-remplis par Trooper, changeables **magasin par
+    magasin** (40, 45, 48 et 70 signes au plus ; ni lien, ni @, ni #), « Reprendre ceux de Trooper ». Au magasin, un texte
+    changé passe le post « À valider ».
+  - **« Le texte »** : En haut, À gauche, En bas — sur « La vitrine » seulement (grisé pour les autres mises en page).
+  - **« Le post » : Photo | Animation** (une animation demande un produit et impose La vitrine) : Le texte entre, Zoom sur
+    le produit, Le prix apparaît, Les produits défilent (avec « Plusieurs d'une catégorie »). Pas d'animation pour La
+    gamme, un événement, un dark post, une story ou un carrousel. La carte montre le SVG animé ; à la programmation il est
+    rangé (`uploads/anime/`), la régie en fait un MP4 1080 × 1350 (route interne `/api/v1/rendus-svg`) dès 36 h avant
+    l'heure, le Social le verse dans la médiathèque de TF Buddy (catégorie « Posts animés ») et la Page Facebook le reçoit
+    en vidéo (`/{page}/videos`). **Instagram garde la photo.** Sans vidéo à l'heure (150 s d'attente, trois rendus
+    manqués), le post part en photo et `anime.erreur` dit pourquoi.
+- **L'heure en 24 h partout** (`src/components/Heure24.tsx`) : une liste « HH:MM » remplace le champ d'heure du
+  navigateur, qui affichait « 11:00 AM » sur un poste réglé en anglais. Par quart d'heure dans les bornes du champ (de
+  06:00 à 22:00 pour les cartes de Trooper), par 5 minutes pour « Planifier » ; une heure déjà enregistrée hors du pas
+  reste proposée. Écrans : les cartes de Trooper (siège et magasin), Publier, l'édition d'un post de Trooper, Planifier,
+  la plage d'une publicité, le repost, la passe de vérification, les heures permises d'un franchisé, « Autre date » du
+  community manager.
+- **« Se connecter avec mon téléphone »** (écran de connexion du Marketing, dont la session ouvre ce module) : sans
+  session, `GET /api/v1/marketing/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing) ; le
+  bouton bordeaux mène à la connexion commune par SMS puis revient connecté ; le compte de l'ERP passe dessous
+  (« Se connecter avec l'ERP »). Sans adresse publiée par le cockpit, l'écran reste celui d'avant.
+
 ## Tout est en base : tables `mar_sa_*`
 
 Toutes les données **et toutes les clés** sont stockées et lues dans la base
@@ -181,6 +257,9 @@ Toutes les données **et toutes les clés** sont stockées et lues dans la base
 | `mar_sa_modele_franchise` | les modèles de post ouverts aux boutiques (espace franchisé) |
 | `mar_sa_repost` | les publications de la Page de la marque vues par le repost automatique : reprises, exclues (et pourquoi) ou retirées, avec le post du module qui les porte (`rp-…`) |
 | `mar_sa_repost_cible` | le sort de chaque publication dans chaque boutique : automatique, à valider, validé, refusé (motif), sans réponse, forcé par le réseau, retiré |
+| `mar_sa_cm_conversation` | la conversation du community manager qui prépare une story (contexte, réponses, statut en_cours / soumise / abandonnee, post créé) — 18/12/2026 |
+| `mar_sa_validation` | la validation d'une story du community manager (en_attente, approuvee, refusee, expiree, a_corriger ; échéance = heure prévue ; qui, quand, motif) — 18/12/2026 |
+| `mar_sa_releve` | les relevés J+1 et J+7 de chaque publication de ces stories (portée, interactions, clics, dépense, motif) — 18/12/2026 |
 | `mar_sa_pub_brouillon` | le brouillon de l'assistant « Nouvelle publicité », un par personne (étape, description complète de la pub, heure) |
 | `mar_sa_activite` | le journal d'activité |
 
@@ -980,6 +1059,7 @@ tables `mar_sa_*`, cron `/etc/cron.d/social` :
 20 5 * * *  php bin/cron.php audit   # audit des appels à l'API
 12 * * * *  php bin/cron.php hors    # publications hors module (Contrôle des publications)
 * * * * *   php bin/cron.php verif   # vérification du community manager (missions, passe de la semaine)
+* * * * *   php bin/cron.php cm      # community manager : validations expirées, relevés J+1 / J+7, vidéos des posts animés
 ```
 
 Développement :
@@ -1026,6 +1106,8 @@ src/
   suivi.php        suivi des boutiques : abonnés gagnés / perdus face au budget (en direct)
   vues.php         vues d'une Page (jour par jour), d'un Instagram et de chaque publication (en direct)
   franchise.php    espace franchisé : règles, modèles, accès, sessions, publication depuis un modèle
+  cmpublication.php  publication par le community manager : conversation, soumission, validation, suivi, relevés
+  anime.php        posts animés : SVG animé, rendu par la régie, versement dans la médiathèque de TF Buddy
   api.php          routes
 bin/               cron.php, deploy.sh, franchisee-build.sh, tests.php
 ```
