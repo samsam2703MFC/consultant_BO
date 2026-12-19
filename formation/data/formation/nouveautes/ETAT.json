@@ -1,9 +1,9 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "48d5a1eb22a8d07543a4a2fdc8622242fac3c4b0",
-  "dernierCommitLuLe": "2026-12-18T05:18:37+01:00",
-  "passeLe": "2026-12-18",
-  "prochainNumero": 30,
+  "dernierCommitLu": "583fe7148c100a4e107b1cc7bd77259217f5b624",
+  "dernierCommitLuLe": "2026-12-19T05:18:29+01:00",
+  "passeLe": "2026-12-19",
+  "prochainNumero": 32,
   "themes": [
     {
       "n": 1,
@@ -602,6 +602,11 @@
           "le": "2026-12-18",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
+        },
+        {
+          "le": "2026-12-19",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
         }
       ]
     },
@@ -629,8 +634,51 @@
           "le": "2026-12-18",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
+        },
+        {
+          "le": "2026-12-19",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
         }
       ]
+    },
+    {
+      "n": 30,
+      "theme": "Se connecter au dashboard du magasin : téléphone, PIN TF Buddy et code SMS (et les applications des magasins derrière la connexion)",
+      "id": "art-connexion-magasin",
+      "fichier": "art-connexion-magasin.json",
+      "sources": [
+        "904ad5e9",
+        "1cfca3c0",
+        "2026-12-18T08:09:08Z Accès du dashboard magasin",
+        "2026-12-18T20:25:16Z Les applications des magasins derrière la connexion du magasin"
+      ],
+      "etat": "redige",
+      "proposeLe": "2026-12-19",
+      "redigeLe": "2026-12-19"
+    },
+    {
+      "n": 31,
+      "theme": "La réunion opérationnelle en visio : participants, sujets du helpdesk, lien par participant, compte rendu, « Terminer l’action » avec sa preuve",
+      "id": "art-visio-reunion",
+      "fichier": "art-visio-reunion.json",
+      "sources": [
+        "f25dfa32",
+        "51f1d073",
+        "03fabaee",
+        "8058d4a7",
+        "34d4c59c",
+        "d7512218",
+        "d7c8618e",
+        "2026-12-18T15:45:03Z Visio",
+        "2026-12-18T17:43:16Z Visio en néerlandais",
+        "2026-12-18T18:47:41Z + Un consultant",
+        "2026-12-18T19:48:44Z Réunion opérationnelle visio et cadre par semaine",
+        "2026-12-18T21:09:13Z (formulaire de la visio au seul consultant)"
+      ],
+      "etat": "redige",
+      "proposeLe": "2026-12-19",
+      "redigeLe": "2026-12-19"
     }
   ],
   "ecartes": [
@@ -1676,6 +1724,95 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-18"
+    },
+    {
+      "sujet": "Le rail commun des sept portails ; passer d’un portail à l’autre sans se reconnecter",
+      "sources": [
+        "2026-12-18T06:22:47Z",
+        "2026-12-18T07:57:52Z"
+      ],
+      "raison": "écrans du siège (portails, connexion commune)",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Dashboard sans phrase de résumé au-dessus des tableaux ; résumé du jour sans coût incomplet ; fil du Plan d’action ; vignette de la visite active",
+      "sources": [
+        "2026-12-18T06:58:22Z",
+        "2026-12-18T16:55:59Z",
+        "2026-12-18T11:03:46Z",
+        "2026-12-18T21:09:13Z"
+      ],
+      "raison": "le dashboard : la routine « SOP du dashboard magasin » (ART-PIL-01, SOP-PIL-01) les reprend",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Trooper : le community manager ne promet plus Instagram aux boutiques",
+      "sources": [
+        "2026-12-18T06:59:59Z"
+      ],
+      "raison": "déjà signalé à 0.0.87 le 18/12 (« plus d’Instagram »)",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Annonce Ventes et marge : fiche A4, e-mail au réseau, lien de la vidéo",
+      "sources": [
+        "2026-12-18T07:45:06Z",
+        "2026-12-18T08:02:00Z"
+      ],
+      "raison": "documentation et annonce (la page est signalée à 0.0.78)",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Demandes des franchisés : la colonne Origine ; tâches du bureau créées au helpdesk",
+      "sources": [
+        "2026-12-18T09:36:26Z",
+        "2026-12-18T11:03:46Z"
+      ],
+      "raison": "écran du siège (helpdesk) ; le côté magasin est signalé à 0.0.82",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Formation : la copie de la garde",
+      "sources": [
+        "2026-12-18T11:02:41Z"
+      ],
+      "raison": "changement interne",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Coût incomplet de TF Buddy au cockpit (Complétude ERP)",
+      "sources": [
+        "2026-12-18T16:55:59Z"
+      ],
+      "raison": "écran du siège",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Allergènes : le gluten des bûches, des produits à biscuit, des entremets, mignardises et Réveillon",
+      "sources": [
+        "2026-12-18T18:32:44Z",
+        "2026-12-18T19:11:03Z"
+      ],
+      "raison": "données des fiches produits et des étiquettes ; la règle d’information (0.0.04) ne change pas",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Marketing et Social : publication FB et IG et stories par le community manager (application Marketing)",
+      "sources": [
+        "71a604f3",
+        "f357a5ae"
+      ],
+      "raison": "application Marketing du siège",
+      "le": "2026-12-19"
+    },
+    {
+      "sujet": "Manuels du 19/12 ; SOP du dashboard magasin v1.21",
+      "sources": [
+        "2026-12-19T04:02:34Z",
+        "2026-12-19T04:18:05Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-19"
     }
   ],
   "misesAJourSignalees": [
@@ -2506,6 +2643,74 @@
         "2026-12-17T13:34:56Z"
       ],
       "le": "2026-12-18"
+    },
+    {
+      "code": "0.0.78",
+      "titre": "Le dashboard : la page Rapports",
+      "change": "Rapports › Ventes et marge : « Choisir » (Secteurs, Catégories, Produits), « Jour par jour » (62 jours au plus), « Prix et marge », PDF, A4 en grand, CSV, Excel ; les jetés du jour dans les fichiers ; vidéos « Les rapports du magasin » et « Ventes et marge » (18/12)",
+      "sources": [
+        "2026-12-18T07:16:08Z",
+        "2026-12-18T07:45:06Z"
+      ],
+      "le": "2026-12-19"
+    },
+    {
+      "code": "0.0.76",
+      "titre": "Le dashboard : la page Factures",
+      "change": "Factures › Émises : la recherche reconnaît un numéro de TVA, l’entreprise du magasin au-dessus du tableau et « Toutes ses factures › » (18/12)",
+      "sources": [
+        "2026-12-18T18:24:37Z"
+      ],
+      "le": "2026-12-19"
+    },
+    {
+      "code": "0.0.36",
+      "titre": "Le dashboard : l’Assistant",
+      "change": "l’Assistant IA réduit aux douze agents de Troop : Mr. Pierre, le Coach et le Coach Vente retirés, leurs vidéos aussi ; anciennes questions sous « Avant les agents (jusqu’au 04/12/2026) » (18/12)",
+      "sources": [
+        "2026-12-18T11:03:46Z"
+      ],
+      "le": "2026-12-19"
+    },
+    {
+      "code": "0.0.82",
+      "titre": "Le dashboard : Se former et aide › Assistance",
+      "change": "les tâches du bureau dans Mes demandes (« Tâche du bureau », « Répondre au bureau ») ; une tâche « Dans le plan d’action » devient une action du plan (18/12)",
+      "sources": [
+        "2026-12-18T11:03:46Z",
+        "2026-12-18T21:09:13Z"
+      ],
+      "le": "2026-12-19"
+    },
+    {
+      "code": "0.0.32",
+      "titre": "La visite du consultant en magasin",
+      "change": "rapport de visite : la checklist entière au bureau (étape 5), « Corriger via IA » des commentaires, la revue du contrôle qualité (photo, score sur 5, « Pourquoi ? La réponse du franchisé ») ; au franchisé la checklist par module (Tout, Écarts, Conformes) (18/12)",
+      "sources": [
+        "2026-12-18T21:09:13Z"
+      ],
+      "le": "2026-12-19"
+    },
+    {
+      "code": "0.0.33",
+      "titre": "Les contrôles en magasin : types et fréquence",
+      "change": "types de visite : × par ligne, « Retirer le module », « Tout retirer », « Tout remettre » ; réglage « Formulaire du helpdesk » ; le type « Réunion opérationnelle visio » ; le cadre par semaine ; « + Checklist TF Buddy » trouve les checklists « Visite · … » (18/12)",
+      "sources": [
+        "2026-12-18T19:05:07Z",
+        "2026-12-18T19:48:44Z",
+        "2026-12-18T20:37:50Z"
+      ],
+      "le": "2026-12-19"
+    },
+    {
+      "code": "0.0.50",
+      "titre": "Le contrôle du consultant : ce qui vous attend",
+      "change": "le franchisé reçoit la checklist entière par module et la revue du contrôle qualité ; la réunion hebdomadaire en visio (voir thème 31) (18/12)",
+      "sources": [
+        "2026-12-18T19:48:44Z",
+        "2026-12-18T21:09:13Z"
+      ],
+      "le": "2026-12-19"
     }
   ],
   "regles": [

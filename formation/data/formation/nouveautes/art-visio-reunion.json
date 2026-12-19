@@ -1,0 +1,334 @@
+{
+  "aConfirmer": [
+    "Sans photo : la création de la visio et le compte rendu sont au cockpit (connexion du siège), la page du lien demande le lien personnel d’un participant (/reunion/?j=) ; aucune capture possible sans identifiant.",
+    "Les délais des priorités : 2, 7 et 14 jours (P0, P1, P2) par défaut dans le code ; ceux de « Qui fait quoi » l’emportent quand ils sont réglés. L’article dit « d’après Qui fait quoi », sans chiffre.",
+    "La boîte helpdesk@atelierby.be n’est lue que si ses accès sont dans les clés : son état au serveur ne se lit pas d’ici. Sans elle, la capture d’écran suffit comme preuve.",
+    "Recoupe en partie « La visite du consultant en magasin » (0.0.32) et « Les contrôles en magasin : types et fréquence » (0.0.33), qui ne parlent pas de la visio : à lier, ou à reprendre dans ces documents, selon Sam.",
+    "La traduction néerlandaise est une traduction de travail, à relire ; les libellés de l’écran restent en français."
+  ],
+  "id": "art-visio-reunion",
+  "code": "",
+  "type": "Article",
+  "dossier": "04",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "consultant",
+  "duree": "10 min de lecture",
+  "titre": {
+    "fr": "La réunion opérationnelle en visio : les participants, les sujets, le compte rendu et la preuve de fin",
+    "nl": "Het operationeel overleg per videoconferentie: de deelnemers, de onderwerpen, het verslag en het bewijs van afronding"
+  },
+  "objectif": {
+    "fr": "Préparer, tenir et clôturer le point hebdomadaire en visio avec le franchisé : un lien par participant, les demandes du helpdesk comme sujets, des actions au plan d’action, chacune terminée avec sa preuve.",
+    "nl": "Het wekelijkse overleg per videoconferentie met de franchisenemer voorbereiden, houden en afsluiten: één link per deelnemer, de vragen van de helpdesk als onderwerpen, acties in het actieplan, elk afgerond met zijn bewijs."
+  },
+  "pour": {
+    "fr": "Les consultants du réseau, qui créent et tiennent la visio ; le franchisé y lira ce qu’il reçoit. Depuis le 18/12/2026.",
+    "nl": "De consultants van het netwerk, die de videoconferentie aanmaken en houden; de franchisenemer leest wat hij ontvangt. Sinds 18/12/2026."
+  },
+  "classement": {
+    "souscat": "D3.4",
+    "phases": [
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.Franchise"
+    ],
+    "formations": [
+      "FO-05"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "Le type « Réunion opérationnelle visio »",
+        "nl": "Het type « Réunion opérationnelle visio »"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Pourquoi ce point",
+            "nl": "Waarom dit overleg"
+          },
+          "texte": {
+            "fr": "Un point consultant / franchisé chaque semaine, en visio, 45 minutes.\nSoutien opérationnel et moral : on part de ce que vit le franchisé, pas des chiffres.\nUn type de visite livré : « Réunion opérationnelle visio », annoncé, sans rapport automatique.\nLe cadre en pose une par semaine dans chaque magasin, tant que le cadre réglé ne nomme pas ce type.\nLa visite due en magasin ne compte pas les visios.",
+            "nl": "Elke week een overleg consultant / franchisenemer, per videoconferentie, 45 minuten.\nOperationele en morele steun: we vertrekken van wat de franchisenemer beleeft, niet van de cijfers.\nEen meegeleverd bezoektype: « Réunion opérationnelle visio », aangekondigd, zonder automatisch rapport.\nHet kader plant er één per week in elke winkel, zolang het ingestelde kader dit type niet noemt.\nHet verschuldigde bezoek in de winkel telt de videoconferenties niet."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "Les 10 questions",
+            "nl": "De 10 vragen"
+          },
+          "texte": {
+            "fr": "4 modules, 10 questions en texte libre, hors score, en français et en néerlandais.\n« Ses problèmes » : les problèmes à régler aujourd’hui, du plus urgent au moins urgent ; ce qui a déjà été essayé ; la situation la plus difficile de la période.\n« Opérationnel » : ce qui revient sans cesse ; la décision repoussée ; la relation difficile (équipe, fournisseur, client).\n« Charge et moral » : ce qui pèse le plus ; où il se sent seul face aux décisions ; ce dont il est le plus content.\n« Repartir avec des solutions » : ce qui le soulagerait d’ici le prochain point, et ce que le consultant fait concrètement pour l’aider.",
+            "nl": "4 modules, 10 vragen met vrije tekst, buiten de score, in het Frans en het Nederlands.\n« Ses problèmes »: de problemen om vandaag op te lossen, van het dringendste tot het minst dringende; wat al geprobeerd werd; de moeilijkste situatie van de periode.\n« Opérationnel »: wat steeds terugkomt; de uitgestelde beslissing; de moeilijke relatie (team, leverancier, klant).\n« Charge et moral »: wat het zwaarst weegt; waar hij zich alleen voelt bij beslissingen; waar hij het meest tevreden over is.\n« Repartir avec des solutions »: wat hem tegen het volgende overleg het meest zou helpen, en wat de consultant concreet doet om te helpen."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Les 6 tâches du consultant",
+            "nl": "De 6 taken van de consultant"
+          },
+          "texte": {
+            "fr": "Avant (la veille) : relire le compte rendu et les actions du dernier point ; relire les demandes ouvertes du helpdesk du magasin.\nPendant : les 10 questions, dans l’ordre ; les 10 dernières minutes pour les actions, qui fait quoi et pour quand.\nAprès : terminer et envoyer le compte rendu aux participants ; dans les 2 jours, faire ce qui a été promis à la question 10.",
+            "nl": "Vooraf (de dag ervoor): het verslag en de acties van het vorige overleg herlezen; de open vragen van de helpdesk van de winkel herlezen.\nTijdens: de 10 vragen, in volgorde; de laatste 10 minuten voor de acties, wie doet wat en tegen wanneer.\nAchteraf: het verslag afronden en naar de deelnemers sturen; binnen 2 dagen doen wat bij vraag 10 beloofd werd."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Créer la visio : participants et sujets",
+        "nl": "De videoconferentie aanmaken: deelnemers en onderwerpen"
+      },
+      "etapes": [
+        {
+          "numero": "4",
+          "titre": {
+            "fr": "Les participants",
+            "nl": "De deelnemers"
+          },
+          "texte": {
+            "fr": "Créer une visite, étape 2, en visio : sous le lien de la visio, la liste des participants.\nLe franchisé et les adresses en copie de Qui fait quoi, le consultant, toute adresse ajoutée.\n« + Un consultant » ajoute un consultant du cockpit qui a une adresse, avec le rôle Consultant.\nMême liste à l’étape « visite » d’une visite déjà créée.",
+            "nl": "Créer une visite, stap 2, per videoconferentie: onder de link, de lijst van de deelnemers.\nDe franchisenemer en de adressen in kopie van Qui fait quoi, de consultant, elk toegevoegd adres.\n« + Un consultant » voegt een consultant van de cockpit met een adres toe, met de rol Consultant.\nDezelfde lijst bij de stap « visite » van een al aangemaakt bezoek."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "5",
+          "titre": {
+            "fr": "Les sujets",
+            "nl": "De onderwerpen"
+          },
+          "texte": {
+            "fr": "Les sujets de la visio sont les demandes du helpdesk du magasin ; les ouvertes sont cochées d’office.\n« + Ajouter un sujet » crée une demande du helpdesk au nom du magasin.\nPourquoi : chaque sujet garde sa trace au helpdesk ; la réponse donnée en visio y repart.",
+            "nl": "De onderwerpen van de videoconferentie zijn de vragen van de helpdesk van de winkel; de open vragen zijn standaard aangevinkt.\n« + Ajouter un sujet » maakt een vraag van de helpdesk aan op naam van de winkel.\nWaarom: elk onderwerp houdt zijn spoor in de helpdesk; het antwoord uit de videoconferentie gaat er terug naartoe."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "6",
+          "titre": {
+            "fr": "Un lien par participant",
+            "nl": "Eén link per deelnemer"
+          },
+          "texte": {
+            "fr": "Chacun reçoit l’ordre du jour avec son lien personnel, sans mot de passe.\nLa page du lien ne montre que cette réunion : la date, « Rejoindre la visio », les participants, les sujets, les photos à envoyer avant la visio ; après, le compte rendu et ses actions.\nNi les rapports ni les chiffres du magasin n’y sont.\nLa page parle la langue du magasin au franchisé et à son équipe, le français au consultant ; « FR · NL » en haut la change.\nLe courriel d’invitation, le compte rendu en PDF et la confirmation restent en français.",
+            "nl": "Iedereen krijgt de agenda met zijn persoonlijke link, zonder wachtwoord.\nDe pagina van de link toont alleen deze vergadering: de datum, « Rejoindre la visio », de deelnemers, de onderwerpen, de foto’s om vóór de videoconferentie te sturen; daarna het verslag en zijn acties.\nDe rapporten en de cijfers van de winkel staan er niet op.\nDe pagina spreekt de taal van de winkel tegen de franchisenemer en zijn team, Frans tegen de consultant; « FR · NL » bovenaan wisselt.\nDe uitnodigingsmail, het verslag in pdf en de bevestiging blijven in het Frans."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "7",
+          "titre": {
+            "fr": "Le formulaire du helpdesk sur la page",
+            "nl": "Het formulier van de helpdesk op de pagina"
+          },
+          "texte": {
+            "fr": "« Une demande au bureau » n’est sur la page que pour le participant consultant, et seulement si le type a « Formulaire du helpdesk » à Oui.\nLe franchisé et son équipe voient les sujets, sans formulaire.\nLeur demande est refusée : « Les demandes de cette visio sont inscrites par votre consultant : la vôtre passe par votre dashboard (Assistance). »\nUne demande envoyée depuis la page devient aussi un sujet de la visio.",
+            "nl": "« Une demande au bureau » staat alleen op de pagina voor de deelnemer consultant, en alleen als het type « Formulaire du helpdesk » op Oui heeft.\nDe franchisenemer en zijn team zien de onderwerpen, zonder formulier.\nHun vraag wordt geweigerd: « Les demandes de cette visio sont inscrites par votre consultant : la vôtre passe par votre dashboard (Assistance). »\nEen vraag die vanaf de pagina vertrekt, wordt ook een onderwerp van de videoconferentie."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Après la visio : le compte rendu et les actions",
+        "nl": "Na de videoconferentie: het verslag en de acties"
+      },
+      "etapes": [
+        {
+          "numero": "8",
+          "titre": {
+            "fr": "Le compte rendu",
+            "nl": "Het verslag"
+          },
+          "texte": {
+            "fr": "Au bureau, sous la visite : pour chaque sujet, la réponse au franchisé et le statut après la visio ; ils repartent au helpdesk.\nDes actions du plan, chacune avec « Pour » (Franchisé ou Franchiseur), « Qui », la priorité (P0, P1, P2) et l’échéance, proposée d’après les délais de Qui fait quoi et modifiable.\n« Terminer et envoyer le compte rendu aux n participants » : le PDF part à chaque participant.\nSans participant, le bouton reste grisé.",
+            "nl": "Op kantoor, onder het bezoek: per onderwerp het antwoord aan de franchisenemer en de status na de videoconferentie; ze gaan terug naar de helpdesk.\nActies van het plan, elk met « Pour » (Franchisé of Franchiseur), « Qui », de prioriteit (P0, P1, P2) en de deadline, voorgesteld volgens de termijnen van Qui fait quoi en aanpasbaar.\n« Terminer et envoyer le compte rendu aux n participants »: de pdf vertrekt naar elke deelnemer.\nZonder deelnemer blijft de knop grijs."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "9",
+          "titre": {
+            "fr": "Les actions au plan d’action",
+            "nl": "De acties in het actieplan"
+          },
+          "texte": {
+            "fr": "Chaque action porte un numéro « PA- » suivi d’un nombre et entre dans le plan d’action du magasin.\nUne action du franchisé : il la corrige au dashboard, avec une photo, et le consultant la valide.\nUne action du franchiseur : le magasin la lit, sans photo à envoyer ; c’est le bureau qui la termine.",
+            "nl": "Elke actie draagt een nummer « PA- » gevolgd door een getal en komt in het actieplan van de winkel.\nEen actie van de franchisenemer: hij corrigeert ze in het dashboard, met een foto, en de consultant valideert ze.\nEen actie van de franchisegever: de winkel leest ze, zonder foto te sturen; het kantoor rondt ze af."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "10",
+          "titre": {
+            "fr": "« Terminer l’action » et sa preuve",
+            "nl": "« Terminer l’action » en zijn bewijs"
+          },
+          "texte": {
+            "fr": "« Terminer » demande une preuve de fin : une capture d’écran, ou un courriel reçu à helpdesk@atelierby.be.\nLa capture : collée (Ctrl+V), glissée ou prise au téléphone.\nUn courriel transféré avec le numéro de l’action (« PA-n ») dans l’objet se rattache tout seul ; sinon on le choisit dans la liste des courriels du magasin.\nSans preuve, le bouton reste grisé.\nÀ la fin, un courriel de confirmation part de helpdesk@ aux participants, la preuve jointe.",
+            "nl": "« Terminer » vraagt een bewijs van afronding: een schermafbeelding, of een e-mail ontvangen op helpdesk@atelierby.be.\nDe schermafbeelding: geplakt (Ctrl+V), gesleept of genomen met de telefoon.\nEen doorgestuurde e-mail met het nummer van de actie (« PA-n ») in het onderwerp wordt vanzelf gekoppeld; anders kies je hem in de lijst van de e-mails van de winkel.\nZonder bewijs blijft de knop grijs.\nOp het einde vertrekt een bevestigingsmail van helpdesk@ naar de deelnemers, met het bewijs als bijlage."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Les 10 dernières minutes de la visio servent aux actions : qui fait quoi et pour quand.",
+      "nl": "De laatste 10 minuten van de videoconferentie dienen voor de acties: wie doet wat en tegen wanneer."
+    },
+    {
+      "fr": "Le compte rendu part aux participants : sans participant, il ne s’envoie pas.",
+      "nl": "Het verslag vertrekt naar de deelnemers: zonder deelnemer wordt het niet verstuurd."
+    },
+    {
+      "fr": "Une action du franchiseur se termine au bureau, avec une preuve : une capture d’écran ou un courriel reçu à helpdesk@.",
+      "nl": "Een actie van de franchisegever wordt op kantoor afgerond, met een bewijs: een schermafbeelding of een e-mail ontvangen op helpdesk@."
+    },
+    {
+      "fr": "Le franchisé pose ses nouvelles demandes par son dashboard (Assistance), pas sur la page de la visio.",
+      "nl": "De franchisenemer stelt zijn nieuwe vragen via zijn dashboard (Assistance), niet op de pagina van de videoconferentie."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Combien de fois la Réunion opérationnelle visio est-elle prévue dans chaque magasin, sans autre réglage du cadre ?",
+        "nl": "Hoe vaak is het operationeel overleg per videoconferentie voorzien in elke winkel, zonder andere instelling van het kader?"
+      },
+      "choix": {
+        "fr": [
+          "Une par mois",
+          "Une par semaine",
+          "Une par trimestre"
+        ],
+        "nl": [
+          "Eén per maand",
+          "Eén per week",
+          "Eén per kwartaal"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "D’où viennent les sujets de la visio ?",
+        "nl": "Waar komen de onderwerpen van de videoconferentie vandaan?"
+      },
+      "choix": {
+        "fr": [
+          "Des demandes du helpdesk du magasin",
+          "Des chiffres du mois",
+          "Du dernier rapport de visite"
+        ],
+        "nl": [
+          "Van de vragen van de helpdesk van de winkel",
+          "Van de cijfers van de maand",
+          "Van het laatste bezoekrapport"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "Qui voit le formulaire « Une demande au bureau » sur la page du lien ?",
+        "nl": "Wie ziet het formulier « Une demande au bureau » op de pagina van de link?"
+      },
+      "choix": {
+        "fr": [
+          "Le franchisé",
+          "Toute l’équipe du magasin",
+          "Le participant consultant, si le type l’autorise"
+        ],
+        "nl": [
+          "De franchisenemer",
+          "Het hele team van de winkel",
+          "De deelnemer consultant, als het type het toelaat"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Que faut-il pour « Terminer l’action » ?",
+        "nl": "Wat is nodig om « Terminer l’action » te doen?"
+      },
+      "choix": {
+        "fr": [
+          "Rien, un clic suffit",
+          "Une capture d’écran ou un courriel reçu à helpdesk@",
+          "La signature du franchisé"
+        ],
+        "nl": [
+          "Niets, één klik volstaat",
+          "Een schermafbeelding of een e-mail ontvangen op helpdesk@",
+          "De handtekening van de franchisenemer"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "En quelle langue part le compte rendu en PDF ?",
+        "nl": "In welke taal vertrekt het verslag in pdf?"
+      },
+      "choix": {
+        "fr": [
+          "En français",
+          "Dans la langue du magasin",
+          "En français et en néerlandais"
+        ],
+        "nl": [
+          "In het Frans",
+          "In de taal van de winkel",
+          "In het Frans en het Nederlands"
+        ]
+      },
+      "bonne": 0
+    }
+  ]
+}

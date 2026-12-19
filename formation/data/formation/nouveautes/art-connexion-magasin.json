@@ -1,0 +1,297 @@
+{
+  "aConfirmer": [
+    "Le réglage « Exiger la connexion des magasins au dashboard » (Pilotage › Franchisés › Accès & usage) est éteint par défaut : son état au serveur ne se lit pas sans la connexion du siège. L’article décrit ce qui se passe quand il est allumé ; éteint, le dashboard s’ouvre comme avant.",
+    "Sans photo pour l’instant : le serveur ne répondait plus pendant la passe du 19/12 (connexion coupée, dès 04:33 UTC) ; la page de connexion en ligne, volet « Magasin », formulaire vide, est à capturer (captures_connexion.js). Pas de photo de l’étape du code SMS ni de la barre « Vue consultant » : elles demandent une vraie connexion.",
+    "Ce qui se passe au bout des 24 heures : la garde des pages renvoie vers la connexion (volet Magasin) puis rouvre la page demandée ; lu dans le code (garde.js), pas vu à l’écran.",
+    "La traduction néerlandaise est une traduction de travail, à relire ; les libellés de l’écran restent en français."
+  ],
+  "id": "art-connexion-magasin",
+  "code": "",
+  "type": "Article",
+  "dossier": "04",
+  "version": "1.0",
+  "statut": "a_valider",
+  "langue_origine": "FR",
+  "poste": "vente",
+  "moment": null,
+  "acces": "responsable",
+  "duree": "6 min de lecture, avec le téléphone du compte TF Buddy à portée de main",
+  "titre": {
+    "fr": "Se connecter au dashboard du magasin : téléphone, PIN TF Buddy et code SMS",
+    "nl": "Inloggen op het dashboard van de winkel: telefoon, pincode TF Buddy en sms-code"
+  },
+  "objectif": {
+    "fr": "Ouvrir le dashboard du magasin quand le réseau demande la connexion, savoir ce qui reste ouvert sans elle, et comprendre ce que voit le siège.",
+    "nl": "Het dashboard van de winkel openen wanneer het netwerk de login vraagt, weten wat zonder login open blijft, en begrijpen wat het hoofdkantoor ziet."
+  },
+  "pour": {
+    "fr": "Franchisé, locataire gérant, manager et adjoint manager (P7 à P12) : ceux qui ouvrent le dashboard du magasin. Depuis le 18/12/2026.",
+    "nl": "Franchisenemer, gerant-huurder, manager en adjunct-manager (P7 tot P12): wie het dashboard van de winkel opent. Sinds 18/12/2026."
+  },
+  "classement": {
+    "souscat": "D7.1",
+    "phases": [
+      "ouverture",
+      "operationnel"
+    ],
+    "postes": [
+      "P7",
+      "P8",
+      "P9",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "competences": [
+      "C-PILOTAGE.Franchise"
+    ],
+    "formations": [
+      "FO-36"
+    ],
+    "checklists": []
+  },
+  "sections": [
+    {
+      "titre": {
+        "fr": "La connexion du magasin",
+        "nl": "De login van de winkel"
+      },
+      "etapes": [
+        {
+          "numero": "1",
+          "titre": {
+            "fr": "Pourquoi une connexion",
+            "nl": "Waarom een login"
+          },
+          "texte": {
+            "fr": "Le dashboard montre les chiffres, les clients et les documents du magasin.\nDepuis le 18/12/2026, le réseau peut demander une connexion pour l’ouvrir.\nLe Pilotage du réseau le décide : réglage « Exiger la connexion des magasins au dashboard », éteint au départ.\nÉteint : le dashboard s’ouvre comme avant, sans connexion.\nAllumé : sans session, le dashboard part vers la page de connexion, volet « Magasin ».",
+            "nl": "Het dashboard toont de cijfers, de klanten en de documenten van de winkel.\nSinds 18/12/2026 kan het netwerk een login vragen om het te openen.\nDe Pilotage van het netwerk beslist: instelling « Exiger la connexion des magasins au dashboard », bij de start uit.\nUit: het dashboard opent zoals vroeger, zonder login.\nAan: zonder sessie gaat het dashboard naar de loginpagina, tabblad « Magasin »."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "2",
+          "titre": {
+            "fr": "La page de connexion",
+            "nl": "De loginpagina"
+          },
+          "texte": {
+            "fr": "La page « Se connecter » a deux volets : « Siège » et « Magasin ».\nLe magasin prend le volet « Magasin ».\nRenvoyé depuis le dashboard, le volet « Magasin » est déjà ouvert.\nSous le titre : « Votre téléphone et votre code PIN TF Buddy. »",
+            "nl": "De pagina « Se connecter » heeft twee tabbladen: « Siège » en « Magasin ».\nDe winkel kiest het tabblad « Magasin ».\nDoorgestuurd vanuit het dashboard staat het tabblad « Magasin » al open.\nOnder de titel: « Votre téléphone et votre code PIN TF Buddy. »"
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "3",
+          "titre": {
+            "fr": "Étape 1 : le téléphone et le PIN",
+            "nl": "Stap 1: de telefoon en de pincode"
+          },
+          "texte": {
+            "fr": "« Numéro de téléphone » : le mobile d’un employé du magasin, celui de son compte TF Buddy.\nDevant le numéro, l’indicatif : Belgique (+32) ou Pologne (+48).\n« Code PIN » : le PIN TF Buddy de ce même employé.\n« Continuer » : un code part par SMS sur ce téléphone.",
+            "nl": "« Numéro de téléphone »: de gsm van een medewerker van de winkel, die van zijn account TF Buddy.\nVoor het nummer, het landnummer: België (+32) of Polen (+48).\n« Code PIN »: de pincode TF Buddy van diezelfde medewerker.\n« Continuer »: er vertrekt een code per sms naar die telefoon."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "4",
+          "titre": {
+            "fr": "Étape 2 : le code reçu par SMS",
+            "nl": "Stap 2: de code per sms"
+          },
+          "texte": {
+            "fr": "Titre « Code reçu par SMS », six cases, le numéro masqué au-dessus.\nLe code tapé, « Ouvrir le dashboard ».\n« Pas reçu ? » : « Renvoyer le code » après le compte à rebours.\n« Changer de numéro » revient à l’étape 1.",
+            "nl": "Titel « Code reçu par SMS », zes vakjes, het gemaskeerde nummer erboven.\nDe code ingetikt, « Ouvrir le dashboard ».\n« Pas reçu ? »: « Renvoyer le code » na het aftellen.\n« Changer de numéro » gaat terug naar stap 1."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "5",
+          "titre": {
+            "fr": "Ensuite",
+            "nl": "Daarna"
+          },
+          "texte": {
+            "fr": "Le dashboard du magasin s’ouvre : le magasin est celui du compte TF Buddy.\nLa connexion reste ouverte 24 heures sur cet appareil ; la page le dit : « Fin de session : demain » et l’heure.\nNi le PIN ni le code ne sont gardés.\nAu bout des 24 heures, la page de connexion revient, puis la page demandée se rouvre.",
+            "nl": "Het dashboard van de winkel opent: de winkel is die van het account TF Buddy.\nDe login blijft 24 uur open op dit toestel; de pagina zegt het: « Fin de session : demain » en het uur.\nNoch de pincode noch de code worden bewaard.\nNa 24 uur komt de loginpagina terug, daarna opent de gevraagde pagina opnieuw."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Ce qui demande la connexion, ce qui reste ouvert",
+        "nl": "Wat de login vraagt, wat open blijft"
+      },
+      "etapes": [
+        {
+          "numero": "6",
+          "titre": {
+            "fr": "Demandent la connexion du magasin",
+            "nl": "Vragen de login van de winkel"
+          },
+          "texte": {
+            "fr": "Quand le réseau l’exige :\nle dashboard et le résultat au téléphone ;\nle catalogue de formation (la tablette du poste y lit avec son PIN) ;\nle suivi des visites et l’audit des fournisseurs : le lien du courriel, puis la connexion du magasin du lien ; le lien d’un autre magasin est refusé.",
+            "nl": "Wanneer het netwerk het eist:\nhet dashboard en het resultaat op de telefoon;\nde opleidingscatalogus (de tablet van de post leest er met zijn pincode);\nde opvolging van de bezoeken en de audit van de leveranciers: de link uit de e-mail, daarna de login van de winkel van de link; de link van een andere winkel wordt geweigerd."
+          },
+          "critique": true,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "7",
+          "titre": {
+            "fr": "Restent ouverts",
+            "nl": "Blijven open"
+          },
+          "texte": {
+            "fr": "Les appareils du magasin : caisse, production, planogramme, tablette des vendeuses, tablette d’autocontrôle.\nLa tablette du poste (SOP) : le PIN du magasin, puis le PIN de l’employé, comme avant.\nLes accès personnels : l’app employé (le compte de l’employé), la page du Master, le suivi d’ouverture du futur franchisé.\nPourquoi : un appareil du magasin sert toute la journée, sans attendre un SMS.",
+            "nl": "De toestellen van de winkel: kassa, productie, planogram, tablet van de verkoopsters, tablet van de autocontrole.\nDe tablet van de post (SOP): de pincode van de winkel, daarna de pincode van de medewerker, zoals vroeger.\nDe persoonlijke toegangen: de app voor medewerkers (het account van de medewerker), de pagina van de Master, de opvolging van de opening van de toekomstige franchisenemer.\nWaarom: een toestel van de winkel dient de hele dag, zonder op een sms te wachten."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    },
+    {
+      "titre": {
+        "fr": "Les refus et le siège",
+        "nl": "De weigeringen en het hoofdkantoor"
+      },
+      "etapes": [
+        {
+          "numero": "8",
+          "titre": {
+            "fr": "Quand la connexion est refusée",
+            "nl": "Wanneer de login geweigerd wordt"
+          },
+          "texte": {
+            "fr": "« Numéro de téléphone invalide : au format international (+32…, +48…). »\n« Ce compte TF Buddy ne dit pas son magasin : connectez le compte d’un employé du magasin. »\n« Ce compte TF Buddy n’est pas celui d’un magasin ouvert du réseau. »\n« Trop d’essais depuis cet appareil. Réessayez dans un quart d’heure. » (de même pour un téléphone).",
+            "nl": "« Numéro de téléphone invalide : au format international (+32…, +48…). » (ongeldig nummer: internationaal formaat)\n« Ce compte TF Buddy ne dit pas son magasin : connectez le compte d’un employé du magasin. » (het account zegt zijn winkel niet: log in met het account van een medewerker van de winkel)\n« Ce compte TF Buddy n’est pas celui d’un magasin ouvert du réseau. » (geen open winkel van het netwerk)\n« Trop d’essais depuis cet appareil. Réessayez dans un quart d’heure. » (te veel pogingen: opnieuw over een kwartier; idem voor een telefoon)."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        },
+        {
+          "numero": "9",
+          "titre": {
+            "fr": "Ce que voit le siège",
+            "nl": "Wat het hoofdkantoor ziet"
+          },
+          "texte": {
+            "fr": "Un consultant connecté entre dans le dashboard de tous les magasins.\nEn haut, la barre « Vue consultant » et son nom, le menu « Magasin » et « Retour au Pilotage ».\nUn magasin ne voit jamais cette barre.\nLes minutes d’usage : une session du magasin compte une minute quand l’onglet est visible et qu’on s’en est servi dans les deux dernières minutes ; un dashboard laissé ouvert ne compte pas.\nLe Pilotage les lit dans Franchisés › Accès & usage ; les minutes du siège ne comptent pas.",
+            "nl": "Een ingelogde consultant komt in het dashboard van alle winkels.\nBovenaan de balk « Vue consultant » en zijn naam, het menu « Magasin » en « Retour au Pilotage ».\nEen winkel ziet die balk nooit.\nDe gebruiksminuten: een sessie van de winkel telt een minuut wanneer het tabblad zichtbaar is en het de laatste twee minuten gebruikt werd; een dashboard dat open blijft staan telt niet.\nDe Pilotage leest ze in Franchisés › Accès & usage; de minuten van het hoofdkantoor tellen niet."
+          },
+          "critique": false,
+          "photo": null,
+          "video": null
+        }
+      ]
+    }
+  ],
+  "points_critiques": [
+    {
+      "fr": "Le téléphone et le PIN sont ceux du compte TF Buddy d’un employé du magasin : le dashboard ouvert est celui de son magasin.",
+      "nl": "De telefoon en de pincode zijn die van het account TF Buddy van een medewerker van de winkel: het geopende dashboard is dat van zijn winkel."
+    },
+    {
+      "fr": "La connexion vaut 24 heures sur l’appareil où elle a été faite.",
+      "nl": "De login geldt 24 uur op het toestel waar hij gedaan werd."
+    },
+    {
+      "fr": "Caisse, production, planogramme et tablettes restent ouverts : la connexion ne bloque pas le travail du magasin.",
+      "nl": "Kassa, productie, planogram en tablets blijven open: de login blokkeert het werk van de winkel niet."
+    }
+  ],
+  "quiz": [
+    {
+      "question": {
+        "fr": "Combien de temps dure la connexion du magasin sur un appareil ?",
+        "nl": "Hoe lang duurt de login van de winkel op een toestel?"
+      },
+      "choix": {
+        "fr": [
+          "Une heure",
+          "24 heures",
+          "Une semaine"
+        ],
+        "nl": [
+          "Een uur",
+          "24 uur",
+          "Een week"
+        ]
+      },
+      "bonne": 1
+    },
+    {
+      "question": {
+        "fr": "Qu’est-ce qu’on tape à la première étape du volet « Magasin » ?",
+        "nl": "Wat tik je in bij de eerste stap van het tabblad « Magasin »?"
+      },
+      "choix": {
+        "fr": [
+          "Le téléphone et le PIN TF Buddy d’un employé du magasin",
+          "L’adresse e-mail du magasin et un mot de passe",
+          "Le code du magasin"
+        ],
+        "nl": [
+          "De telefoon en de pincode TF Buddy van een medewerker van de winkel",
+          "Het e-mailadres van de winkel en een wachtwoord",
+          "De code van de winkel"
+        ]
+      },
+      "bonne": 0
+    },
+    {
+      "question": {
+        "fr": "La connexion est exigée : qu’est-ce qui reste ouvert sans elle ?",
+        "nl": "De login is verplicht: wat blijft er zonder open?"
+      },
+      "choix": {
+        "fr": [
+          "Le dashboard",
+          "Le suivi des visites",
+          "La caisse et la tablette des vendeuses"
+        ],
+        "nl": [
+          "Het dashboard",
+          "De opvolging van de bezoeken",
+          "De kassa en de tablet van de verkoopsters"
+        ]
+      },
+      "bonne": 2
+    },
+    {
+      "question": {
+        "fr": "Qui voit la barre « Vue consultant » en haut du dashboard ?",
+        "nl": "Wie ziet de balk « Vue consultant » bovenaan het dashboard?"
+      },
+      "choix": {
+        "fr": [
+          "Le franchisé",
+          "Un consultant du siège connecté",
+          "Toute l’équipe"
+        ],
+        "nl": [
+          "De franchisenemer",
+          "Een ingelogde consultant van het hoofdkantoor",
+          "Het hele team"
+        ]
+      },
+      "bonne": 1
+    }
+  ]
+}
