@@ -143,14 +143,22 @@ function viOutilLire(string $k, int $sid, string $shop, string $auj, callable $d
                         . ($ouv ? ' · ' . $ouv . ' passée' . ($ouv > 1 ? 's' : '') . ' encore ouverte' . ($ouv > 1 ? 's' : '') : '')
                         . (!empty($v['derniere']) ? ' · la dernière pour le ' . $dm((string) $v['derniere']) : '')];
             }
-            $t = Db::row("SELECT SUM(pick_up_datetime >= ?) n30, MAX(pick_up_datetime) derniere,
-                    SUM(issuing_timestamp IS NULL AND (order_status IS NULL OR order_status <> 'picked_up') AND non_collection_id_reason IS NULL AND pick_up_datetime < ?) ouvertes
-                  FROM client_order WHERE id_shop = ?", [$il30, $auj, $sid]);
-            if ($t === null || ($t['derniere'] ?? null) === null) { return null; }
-            $n = (int) $t['n30']; $ouv = (int) $t['ouvertes'];
+            // Sinon l'API de TF Buddy (18/12/2026, « 100 % TF Buddy », lot A) : plus de lecture de la table client_order.
+            $c = viOutilApi('/shops/' . $sid . '/client-orders?date_from=' . $il30);
+            if ($c === null) { return ['etat' => null, 'texte' => 'commandes clients : TF Buddy ne répond pas']; }
+            $n = 0; $ouv = 0; $der = null;
+            foreach ($c as $o) {
+                $q = (string) ($o['pick_up_datetime'] ?? '');
+                if ($q === '') { continue; }
+                if ($der === null || $q > $der) { $der = $q; }
+                if (substr($q, 0, 10) >= $il30) { $n++; }
+                $remise = ($o['issuing_timestamp'] ?? null) !== null || (string) ($o['order_status'] ?? '') === 'picked_up';
+                if (!$remise && ($o['non_collection_id_reason'] ?? null) === null && substr($q, 0, 10) < $auj) { $ouv++; }
+            }
+            if ($der === null) { return null; }
             return ['etat' => $ouv > 0 ? 'att' : ($n > 0 ? 'ok' : null),
                 'texte' => $n . ' commande' . ($n > 1 ? 's' : '') . ' encodée' . ($n > 1 ? 's' : '') . ' sur 30 jours' . ($ouv ? ' · ' . $ouv . ' passée' . ($ouv > 1 ? 's' : '') . ' encore ouverte' . ($ouv > 1 ? 's' : '') : '')
-                    . ' · la dernière pour le ' . $dm((string) $t['derniere'])];
+                    . ' · la dernière pour le ' . $dm($der)];
         case 'taches':
             // Le relevé quotidien des tâches du panel (con_tache_jour, journées révolues) et les notes du contrôle qualité.
             if (function_exists('tachesSuiviTables')) { tachesSuiviTables(); }
@@ -169,15 +177,28 @@ function viOutilLire(string $k, int $sid, string $shop, string $auj, callable $d
             return ['etat' => $n >= 22 ? 'ok' : ($n >= 8 ? 'att' : 'ko'),
                 'texte' => 'clôturée ' . $n . ' soir' . ($n > 1 ? 's' : '') . ' sur 30' . (!empty($t['derniere']) ? ' · la dernière le ' . $dm((string) $t['derniere']) : '')];
         case 'fournisseurs':
-            // Les commandes fournisseurs du panel (material_order) : le panel n'a pas de route pour elles, la base est la
-            // source (même lecture que Commandes et ventes, src/commandes.php).
-            $t = Db::row('SELECT SUM(order_date >= ?) n, MAX(order_date) derniere FROM material_order WHERE id_shop = ?', [$il30, $sid]);
-            if ($t === null) { return null; }
-            $n = (int) ($t['n'] ?? 0);
-            return ['etat' => $n > 0 ? 'ok' : (!empty($t['derniere']) ? 'ko' : null),
-                'texte' => $n . ' commande' . ($n > 1 ? 's' : '') . ' au panel sur 30 jours' . (!empty($t['derniere']) ? ' · la dernière le ' . $dm((string) $t['derniere']) : ' · aucune au panel')];
+            // Les commandes fournisseurs en cours, par l'API de TF Buddy (18/12/2026, lot A : plus de lecture de la table
+            // material_order) : GET /consultant/shops/{s}/material-orders rend les commandes actives seulement, pas
+            // l'historique ; « aucune en cours » n'est donc pas une faute.
+            $r = viOutilApi('/consultant/shops/' . $sid . '/material-orders', 'orders');
+            if ($r === null) { return ['etat' => null, 'texte' => 'commandes fournisseurs : TF Buddy ne répond pas'];  }
+            $n = count($r); $der = null;
+            foreach ($r as $o) { $d = (string) ($o['order_date'] ?? $o['created_at'] ?? ''); if ($d !== '' && ($der === null || $d > $der)) { $der = $d; } }
+            return ['etat' => $n > 0 ? 'ok' : null,
+                'texte' => $n > 0 ? $n . ' commande' . ($n > 1 ? 's' : '') . ' fournisseur en cours au panel' . ($der !== null ? ' · la dernière passée le ' . $dm($der) : '')
+                    : 'aucune commande fournisseur en cours au panel'];
     }
     return null;
+}
+
+/** Une liste lue par l'API de TF Buddy (PanelApi), ou null quand elle ne répond pas. $cle : la liste dans un objet. */
+function viOutilApi(string $chemin, ?string $cle = null): ?array
+{
+    if (!class_exists('PanelApi') || !PanelApi::configured()) { return null; }
+    $r = PanelApi::sondeGet($chemin, 20);
+    if ((int) ($r['code'] ?? 0) !== 200 || !is_array($r['corps'] ?? null)) { return null; }
+    $l = $cle !== null ? ($r['corps'][$cle] ?? null) : (array_is_list($r['corps']) ? $r['corps'] : ($r['corps']['data'] ?? null));
+    return is_array($l) ? array_values(array_filter($l, 'is_array')) : null;
 }
 
 /* --- Dans le rapport ----------------------------------------------------------------------------------------------- */

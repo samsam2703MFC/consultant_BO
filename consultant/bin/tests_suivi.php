@@ -458,18 +458,55 @@ verifie('signée ou annulée : plus dans la liste', suNonSigneeGroupe($vNs('term
     && suNonSigneeGroupe($vNs('annulee', '2026-11-25'), false, $jour) === null);
 verifie('sans base : la liste est vide, pas d’erreur', suNonSignees() === [] && suNonSignees('c1') === []);
 
-// Les absences de Mon équipe dans l'équipe de la visite (27/11/2026, panel/src/equipe_absences.php) : la table locale
-// du planning en doublure, et les absences payées du jour.
-function venteEmployes(): array { return [12 => ['nom' => 'Lina V.', 'shop' => '4'], 13 => ['nom' => 'Emma D.', 'shop' => '4'], 14 => ['nom' => 'Max P.', 'shop' => '4']]; }
+// Les absences de Mon équipe dans l'équipe de la visite (27/11/2026, panel/src/equipe_absences.php) : le planning du jour
+// par l'API de TF Buddy (18/12/2026 : plus de repli sur la table franchisee_employee_schedule), et les absences payées du jour.
 function eqaAbsencesDuJour(array $shops, string $date): array { return ['id' => [], 'cle' => ['4' => ['13|07:00' => 'cp', '14|06:00' => 'maladie']]]; }
-$GLOBALS['DB_ROWS'] = static fn ($sql, $a) => str_contains($sql, 'franchisee_employee_schedule') ? [
-    ['id_employee' => 12, 'start_hour' => '06:00:00', 'end_hour' => '13:00:00'], ['id_employee' => 13, 'start_hour' => '07:00:00', 'end_hour' => '14:00:00'],
-    ['id_employee' => 14, 'start_hour' => '06:00:00', 'end_hour' => '10:00:00'], ['id_employee' => 14, 'start_hour' => '15:00:00', 'end_hour' => '19:00:00']] : [];
+// Un PanelApi de banc, déclaré ici seulement : configuré le temps de ce test.
+if (!class_exists('PanelApi')) {
+    final class PanelApi {
+        public static bool $on = false; public static ?array $sch = null; public static array $lus = [];
+        public static function configured(): bool { return self::$on; }
+        public static function getParallele(array $chemins, int $n = 2): array { self::$lus = array_merge(self::$lus, array_values($chemins)); return ['sch' => self::$sch, 'emp' => []]; }
+        public static array $sonde = [];
+        public static function sondeGet(string $p, int $t = 12): array { self::$lus[] = $p; foreach (self::$sonde as $re => $c) { if (preg_match($re, $p)) { return ['code' => 200, 'corps' => $c]; } } return ['code' => 500, 'corps' => null]; }
+        public static function __callStatic(string $m, array $a): mixed { return null; }
+    }
+}
+function analyseListe(mixed $r): array { return is_array($r) ? (array_is_list($r) ? $r : (array) ($r['data'] ?? [])) : []; }
+$GLOBALS['DB_ROWS'] = static function ($sql, $a) { if (str_contains($sql, 'franchisee_employee_schedule')) { throw new RuntimeException('lecture SQL du planning'); } return []; };
+PanelApi::$on = true;
+PanelApi::$sch = [
+    ['id_schedule' => 1, 'id_employee' => 12, 'display_name' => 'Lina V.', 'start_hour' => '06:00:00', 'end_hour' => '13:00:00', 'work_date' => '2026-11-19', 'id_shop' => 4],
+    ['id_schedule' => 2, 'id_employee' => 13, 'display_name' => 'Emma D.', 'start_hour' => '07:00:00', 'end_hour' => '14:00:00', 'work_date' => '2026-11-19', 'id_shop' => 4],
+    ['id_schedule' => 3, 'id_employee' => 14, 'display_name' => 'Max P.', 'start_hour' => '06:00:00', 'end_hour' => '10:00:00', 'work_date' => '2026-11-19', 'id_shop' => 4],
+    ['id_schedule' => 4, 'id_employee' => 14, 'display_name' => 'Max P.', 'start_hour' => '15:00:00', 'end_hour' => '19:00:00', 'work_date' => '2026-11-19', 'id_shop' => 4]];
 $EQV = viEquipeJour(4, '2026-11-19');
+verifie('la visite : le planning vient de TF Buddy (/shops/4/schedule), pas de la table', $EQV['source'] === 'panel' && in_array('/shops/4/schedule?date=2026-11-19', PanelApi::$lus, true), json_encode($EQV, JSON_UNESCAPED_UNICODE));
 $parV = array_column($EQV['personnes'], null, 'nom');
 verifie('la visite : une absence de Mon équipe, avec son motif, sans créneau de présence', ($parV['Emma D.']['absence'] ?? null) === 'cp' && $parV['Emma D.']['creneaux'] === [] && $parV['Emma D.']['absHeures'] === [['07:00', '14:00']], json_encode($EQV, JSON_UNESCAPED_UNICODE));
 verifie('la visite : présente à un autre service ce jour-là, elle compte présente', !isset($parV['Max P.']['absence']) && $parV['Max P.']['creneaux'] === [['15:00', '19:00']]);
 verifie('la visite : les absentes en dernier, les autres par heure d’arrivée', array_column($EQV['personnes'], 'nom') === ['Lina V.', 'Max P.', 'Emma D.'], json_encode(array_column($EQV['personnes'], 'nom')));
+PanelApi::$sch = null;
+$EQ0 = viEquipeJour(4, '2026-11-20');
+verifie('TF Buddy muet : planning indisponible, aucun repli sur la table', $EQ0['source'] === null && $EQ0['personnes'] === [] && $EQ0['erreur'] === 'planning du panel indisponible', json_encode($EQ0, JSON_UNESCAPED_UNICODE));
+// Les outils de la visite par l'API (18/12/2026, lot A) : commandes clients et fournisseurs, plus de lecture de tables.
+$GLOBALS['DB_ROWS'] = static function ($sql, $a) { if (preg_match('/client_order|material_order/', $sql)) { throw new RuntimeException('lecture SQL des commandes'); } return []; };
+$GLOBALS['DB_ROW'] = $GLOBALS['DB_ROWS'];
+$dmT = static fn (?string $d): string => $d ? date('d/m', strtotime($d)) : '';
+PanelApi::$sonde = ['~/shops/4/client-orders\?date_from=2026-11-19$~' => [
+    ['pick_up_datetime' => '2026-12-10 10:00:00', 'order_status' => 'picked_up', 'issuing_timestamp' => '2026-12-10 10:05:00'],
+    ['pick_up_datetime' => '2026-12-15 11:00:00', 'order_status' => 'new', 'issuing_timestamp' => null, 'non_collection_id_reason' => null],
+    ['pick_up_datetime' => '2026-12-22 09:00:00', 'order_status' => 'new', 'issuing_timestamp' => null]],
+  '~/consultant/shops/4/material-orders$~' => ['orders' => [['order_date' => '2026-12-12'], ['order_date' => '2026-12-16']], 'suppliers' => [], 'summary' => []]];
+$oc = viOutilLire('commandes', 4, '4', '2026-12-19', $dmT);
+verifie('outils : commandes clients par /shops/{s}/client-orders, une passée encore ouverte', $oc['etat'] === 'att' && str_starts_with($oc['texte'], '3 commandes encodées sur 30 jours · 1 passée encore ouverte · la dernière pour le 22/12'), json_encode($oc, JSON_UNESCAPED_UNICODE));
+$of = viOutilLire('fournisseurs', 4, '4', '2026-12-19', $dmT);
+verifie('outils : commandes fournisseurs par /consultant/shops/{s}/material-orders', $of['etat'] === 'ok' && $of['texte'] === '2 commandes fournisseur en cours au panel · la dernière passée le 16/12', json_encode($of, JSON_UNESCAPED_UNICODE));
+PanelApi::$sonde = [];
+$o0 = viOutilLire('fournisseurs', 4, '4', '2026-12-19', $dmT);
+verifie('outils : TF Buddy muet, dit tel quel, sans repli sur la base', $o0['etat'] === null && str_contains($o0['texte'], 'TF Buddy ne répond pas'), json_encode($o0, JSON_UNESCAPED_UNICODE));
+unset($GLOBALS['DB_ROW']);
+PanelApi::$on = false;
 unset($GLOBALS['DB_ROWS']);
 
 // --- le lien de visio dans l'ordre du jour -------------------------------------------

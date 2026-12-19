@@ -376,6 +376,8 @@ function wr_visio_put(string $id): array
         }
     }
     $out = ['ok' => true, 'participants' => array_map('vioParticipantVue', vioParticipants($vid))];
+    // Les sujets cochés sont rattachés à la réunion de TF Buddy, l'ordre du jour de la réunion suit (lot A ; jamais bloquant).
+    if (is_array($b['sujets'] ?? null) && function_exists('vsySynchroniser')) { $out['tfb'] = vsySynchroniser($vid); }
     // L'ordre du jour déjà parti : les nouveaux reçoivent leur lien maintenant ; les autres l'ont déjà.
     if (!empty($v['odj_envoye_le']) && in_array($v['statut'], ['planifiee', 'confirmee', 'en_cours'], true)) {
         $out['invitations'] = vioInviter(viVisiteParId((string) $vid), false);
@@ -413,6 +415,7 @@ function wr_visio_sujet(): array
     if ($v !== null && $s['id'] > 0) {
         Db::exec('INSERT INTO con_visio_sujet (visite_id, case_id, case_ref, titre, domaine, coche, source, par, cree_le) VALUES (?,?,?,?,?,?,?,?,?)',
             [(int) $v['id'], $s['id'], $s['ref'], $sujet['titre'], $sujet['domaine'], 1, 'ajout', $qui, date('Y-m-d H:i:s')]);
+        if (function_exists('vsySynchroniser')) { vsySynchroniser((int) $v['id']); }
     }
     return ['ok' => true, 'sujet' => $sujet];
 }

@@ -208,6 +208,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   trouve aussi les checklists « Visite · … » ; une tâche de visite y garde son module (`module` / `moduleNom` de
   `GET /visites/checklists-tfb/{id}/taches`), sans « Dans le module » quand toutes ont le leur : rien ne se déplace dans TF
   Buddy. Geste et captures : `node consultant/docs/maquettes/reunion-visio/capturer-checklist.cjs`.
+- **Visites 100 % TF Buddy, lot A** (18/12/2026, Sam : « je ne veux que du 100 % TF Buddy », puis « Coder le lot A » ; la
+  liste des manques et le détail : `docs/visites-100-tfbuddy.md`) : le nom, le néerlandais et le module d'un contrôle sont lus
+  dans TF Buddy (`vtControleSelonTfb`) ; une visio est une réunion TF Buddy et ses sujets cochés y sont rattachés, une visite
+  terminée laisse ses points OK / écart en `task-reviews` au cron des visites (`src/visites_tfb_sync.php`, préfixe `vsy` ;
+  `con_visite.tfb_reunion_id`, `tfb_sync`, `tfb_revues_dues` ; réglage `visitesTfbSynchro` ; jamais bloquant, porte
+  `vtEcrituresOuvertes`) ; le planning et les commandes de la visite par l'API (`visites_equipe.php`, `viOutilApi`). Bancs :
+  `php consultant/bin/tests_visites_tfb_sync.php`, `tests_visites_tfb.php`, `tests_suivi.php`.
 - **Rapport automatique** (10/12/2026, lot 3, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
   pour un type de visite à `rapportAuto` (figé dans la visite à la création, colonne `con_visite.rapport_auto`, avec
   `enreg_accord_le` / `enreg_accord_par`, `VC_SCHEMA` 3), la visite est enregistrée avec l'accord du franchisé, transcrite, et

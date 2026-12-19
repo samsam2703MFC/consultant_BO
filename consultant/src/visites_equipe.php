@@ -7,8 +7,9 @@ declare(strict_types=1);
  *
  * La tablette lit le planning du jour du magasin (GET /visites/equipe/{shop}) : la route du planning du panel,
  * /shops/{id}/schedule?date=, la même que l'Opérationnel du dashboard ; ses postes de travail viennent de
- * /shops/{id}/employees. Si le panel ne répond pas : la table synchronisée (franchisee_employee_schedule), marquée comme
- * telle. Le consultant note chaque personne vue ; la note se garde sur la visite (con_visite.personnel, viPersonnel).
+ * /shops/{id}/employees. Tout par l'API de TF Buddy (18/12/2026, Sam : « 100 % TF Buddy », lot A de
+ * consultant/docs/visites-100-tfbuddy.md) : si elle ne répond pas, le planning est dit indisponible, sans repli sur la table
+ * franchisee_employee_schedule. Le consultant note chaque personne vue ; la note se garde sur la visite (con_visite.personnel, viPersonnel).
  *
  * Les absences de Mon équipe (27/11/2026, Sam : « fais aussi le consultant » ; panel/src/equipe_absences.php) : le service
  * d'une absence payée reste au planning du panel ; la personne n'est pas là. Elle est rendue avec son motif (`absence`) et
@@ -56,18 +57,7 @@ function viEquipeJour(int $shop, string $date): array
                     'fin' => substr((string) ($r['end_hour'] ?? ''), 0, 5), 'postes' => $postes[$emp] ?? [], 'sid' => (int) ($r['id_schedule'] ?? $r['id'] ?? 0)];
             }
         } else { $erreur = 'planning du panel indisponible'; }
-    }
-    if ($source === null) {
-        try {
-            $emps = function_exists('venteEmployes') ? venteEmployes() : [];
-            foreach (Db::rows('SELECT id_employee, start_hour, end_hour FROM franchisee_employee_schedule WHERE work_date = ? ORDER BY start_hour', [$date]) as $r) {
-                $e = $emps[(int) $r['id_employee']] ?? null;
-                if ($e === null || (string) ($e['shop'] ?? '') !== (string) $shop) { continue; }
-                $source = 'table locale';
-                $personnes[] = ['emp' => (int) $r['id_employee'], 'nom' => (string) $e['nom'], 'debut' => substr((string) $r['start_hour'], 0, 5), 'fin' => substr((string) $r['end_hour'], 0, 5), 'postes' => []];
-            }
-        } catch (Throwable $e) { $erreur = $erreur ?? 'planning illisible'; }
-    }
+    } else { $erreur = 'TF Buddy n’est pas configuré (Paramètres › ERP)'; }
     // Les absences payées du jour (Mon équipe) : par service, sinon par personne et heure de début.
     $abs = function_exists('eqaAbsencesDuJour') ? eqaAbsencesDuJour([$shop], $date) : ['id' => [], 'cle' => []];
     // Une personne à deux services dans la journée : une seule ligne, ses deux créneaux ; un service d'absence n'est pas

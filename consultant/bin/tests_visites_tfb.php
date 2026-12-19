@@ -1025,6 +1025,32 @@ verifie('formulaire : déplacement refusé → 424 avant la checklist, module et
     && !array_filter(ecritsEn(), static fn (string $e): bool => str_starts_with($e, 'POST ' . $cl)), json_encode([$r['erreur'], ecritsEn()], JSON_UNESCAPED_UNICODE));
 PanelApi::$refuse = [];
 
+echo "TF Buddy d'abord : nom, néerlandais, module (18/12/2026, lot A)\n";
+formRemettre();
+PanelApi::$reponses['/tasks'] = [
+    ['id' => 7101, 'name' => 'Vitrine nette (TF Buddy)', 'is_active' => 1, 'subcategory' => ['name' => vtModuleNom('visuel')]],
+    ['id' => 7102, 'name' => 'Sol', 'is_active' => 1, 'subcategory' => ['name' => 'Une sous-catégorie inconnue']],
+    ['id' => 7103, 'name' => 'Caisse du magasin', 'is_active' => 1, 'subcategory' => ['name' => vtModuleNom('visuel')]]];
+controle(7101, ['visite_seule' => 1, 'module' => 'hygiene', 'nom' => 'Vitrine (gardé)', 'nom_nl' => 'Etalage (gardé)']);
+controle(7102, ['visite_seule' => 1, 'module' => 'hygiene', 'nom' => 'Sol (gardé)']);
+controle(7103, ['visite_seule' => 0, 'module' => 'hygiene']);
+oublierCache();
+$c0 = vtControle(7101);
+verifie('TF Buddy pas encore lu : con_controle sert de repli', $c0['module'] === 'hygiene' && $c0['nom'] === 'Vitrine (gardé)' && $c0['nomNl'] === 'Etalage (gardé)', json_encode($c0, JSON_UNESCAPED_UNICODE));
+cacheRelu();
+$cs = vtControles([7101, 7102, 7103]);
+verifie('tâche de visite : nom et module = ceux de TF Buddy (sa sous-catégorie)', $cs[7101]['nom'] === 'Vitrine nette (TF Buddy)' && $cs[7101]['module'] === 'visuel'
+    && vtControle(7101)['module'] === 'visuel', json_encode($cs[7101], JSON_UNESCAPED_UNICODE));
+verifie('sous-catégorie au nom inconnu : le module gardé reste', $cs[7102]['module'] === 'hygiene' && $cs[7102]['nom'] === 'Sol', json_encode($cs[7102], JSON_UNESCAPED_UNICODE));
+verifie('tâche du magasin : son module reste un rangement du cockpit', $cs[7103]['module'] === 'hygiene', json_encode($cs[7103], JSON_UNESCAPED_UNICODE));
+$vue = array_column(ep_visites_controles()['controles'], null, 'tache');
+verifie('GET /visites/controles : le module et le nom de TF Buddy', $vue[7101]['module'] === 'visuel' && $vue[7101]['nom'] === 'Vitrine nette (TF Buddy)', json_encode($vue[7101] ?? null, JSON_UNESCAPED_UNICODE));
+PanelApi::$ecrits = [];
+viSettingSet('visitesTypes', [['code' => 'hygiene', 'nom' => 'Hygiène', 'formulaire' => [['tache' => 7101, 'module' => 'visuel', 'nom' => 'Vitrine']]]]);
+$r = vtEcrireFormulaire('hygiene', [['tache' => 7101, 'module' => 'visuel', 'nouvelle' => null]]);
+verifie('formulaire : la tâche déjà dans la bonne sous-catégorie chez TF Buddy n’est pas déplacée', !array_filter(ecritsEn(), static fn (string $e): bool => str_starts_with($e, 'PATCH /tasks/')),
+    json_encode([$r['erreur'] ?? null, ecritsEn()], JSON_UNESCAPED_UNICODE));
+
 echo "recherche des tâches\n";
 formRemettre();
 PanelApi::$reponses['/tasks'] = [['id' => 5001, 'name' => 'Étiquettes allergènes', 'is_active' => 1, 'frequency' => 'DAILY'],
