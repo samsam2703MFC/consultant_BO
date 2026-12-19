@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { dLabel } from '../../lib/social/format'
-import type { AnimationSiege, Illustrations, InstagramSiege, OptionsSiege, PageSiege, PositionTexte, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur, TextesVisuel } from '../../lib/social/api-trooper-siege'
+import { codeCompo, compoDuCode } from '../../lib/social/api-trooper-siege'
+import type { AnimationSiege, CompoAnimation, ComposerAnimation, Illustrations, InstagramSiege, LangueSiege, OptionsSiege, PageSiege, PositionTexte, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur, TextesVisuel } from '../../lib/social/api-trooper-siege'
 import Heure24 from '../../components/Heure24'
 
 /**
@@ -16,6 +17,10 @@ import Heure24 from '../../components/Heure24'
  * templates de positionnement du texte, décider si le post est une photo ou une animation ») : Photo | Animation et ses
  * quatre modèles, la place du texte sur La vitrine, les quatre textes du visuel du magasin regardé (au magasin, un texte
  * changé fait passer le post « À valider »).
+ * Un post par ligne, FR et NL (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl ; Sam : « un post par ligne, le
+ * texte en français pour tous les magasins en français, le texte en néerlandais pour tous les magasins néerlandais, une
+ * visualisation du post en français et une en néerlandais ») : au siège, une vignette par langue avec son texte et les
+ * textes de son visuel (rangés par langue), puis les réglages communs ; plus d'onglets par magasin.
  */
 
 export interface VueCarte {
@@ -28,6 +33,8 @@ export interface VueCarte {
   textes?: TextesVisuel | null
   /** Le post animé (le SVG animé, montré tel quel) ; null : une photo. */
   anime?: AnimationSiege | null
+  /** Au siège : un visuel par langue, FR puis NL. */
+  langues?: LangueSiege[]
 }
 export interface Carte {
   prop: PropositionSiege
@@ -95,6 +102,9 @@ export interface CarteSiegeProps {
   pub?: PubEditeur | null
   /** Les illustrations du produit chez le magasin regardé. */
   onIllustrations?: (produit: string) => Promise<Illustrations>
+  /** Mes animations (le siège) : enregistrer une composition sous un nom ; son id. */
+  onEnregistrerAnimation?: (nom: string, compo: CompoAnimation) => Promise<string>
+  onRetirerAnimation?: (id: string) => Promise<void>
 }
 
 export default function CarteSiege(p: CarteSiegeProps) {
@@ -114,6 +124,9 @@ export default function CarteSiege(p: CarteSiegeProps) {
   const [illus, setIllus] = useState<{ produit: string; l: Illustrations | null; erreur: string } | null>(null)
   const [texteIg, setTexteIg] = useState<string | null>(null)
   const [brouillonT, setBrouillonT] = useState<TextesVisuel>({})
+  const [igOuvert, setIgOuvert] = useState(false)
+  // Au siège, la carte est une ligne : une vignette par langue (la maquette posts-en-lignes-fr-nl).
+  const lignes = !p.auMagasin
   // Un autre magasin regardé : son texte Instagram et ses textes du visuel à lui.
   useEffect(() => {
     setTexteIg(null)
@@ -187,6 +200,12 @@ export default function CarteSiege(p: CarteSiegeProps) {
   // ----- Photo ou animation, la place du texte, les textes du visuel -----
   const anime = prop.anime ?? null
   const animations = o?.animations ?? []
+  // Composer son animation (19/12/2026) : une composition `c:…`, ou une de « Mes animations » (`reseau`).
+  const compoCur = compoDuCode(anime)
+  const reseauCur = animations.find((a) => a.id === anime && a.reseau) ?? null
+  const modeles = animations.filter((a) => !a.reseau)
+  const mesAnimations = animations.filter((a) => a.reseau)
+  const composer = () => p.onChanger({ anime: codeCompo(reseauCur?.compo ?? compoCur ?? { texte: 'monte', photo: 'recule', prix: 'pop', ambiance: 'aucune', duree: 8 }) })
   const vitrine = (prop.mise || 'vitrine') === 'vitrine'
   const position: PositionTexte = prop.position ?? 'haut'
   const siens = prop.textes?.[c.vu] ?? {}
@@ -194,6 +213,13 @@ export default function CarteSiege(p: CarteSiegeProps) {
   const champs = selection && anime !== 'defile' ? TEXTES.filter((t) => t.id === 'bandeau' || t.id === 'pied') : TEXTES
   const valeurT = (k: keyof TextesVisuel) => brouillonT[k] ?? siens[k] ?? trooper[k] ?? ''
   const changes = TEXTES.filter((t) => siens[t.id] != null).map((t) => t.nom.toLowerCase())
+  /** Au siège : les textes d'une langue, pour tous ses magasins. */
+  const poserLangue = (l: string, nouveaux: TextesVisuel) => {
+    const tous = { ...(prop.textes ?? {}) }
+    if (Object.keys(nouveaux).length) tous[l] = nouveaux
+    else delete tous[l]
+    p.onChanger({ textes: tous })
+  }
   const poserTextes = (nouveaux: TextesVisuel) => {
     const tous = { ...(prop.textes ?? {}) }
     if (Object.keys(nouveaux).length) tous[c.vu] = nouveaux
@@ -252,23 +278,26 @@ export default function CarteSiege(p: CarteSiegeProps) {
         )}
       </div>
 
-      {p.auMagasin ? null : (
-      <div className="tsg__magasins" role="group" aria-label="Voir le post d’un magasin">
-        {prop.magasins.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            className={`tsg__magasin${x.id === c.vu ? ' is-on' : ''}${x.ok ? '' : ' is-ko'}`}
-            disabled={!x.ok || ferme}
-            title={x.ok ? `Voir le post de ${x.nom}` : `${x.nom} : ${x.raison ?? ''}`}
-            onClick={() => p.onVoir(x.id)}
-          >
-            {x.nom} · {x.langue.toUpperCase()}
-          </button>
-        ))}
-      </div>
-      )}
-
+      {lignes ? (
+        vue?.langues?.length ? (
+          vue.langues.map((l) => (
+            <BlocLangue
+              key={l.langue}
+              l={l}
+              siens={prop.textes?.[l.langue] ?? {}}
+              champs={champs}
+              textesMax={o?.textesMax}
+              ferme={ferme}
+              charge={!!c.charge}
+              onPoser={(t) => poserLangue(l.langue, t)}
+            />
+          ))
+        ) : (
+          <div className={`tsg__visuel is-attente${c.charge ? ' is-calcul' : ''}`}>
+            <span>{c.charge || !vue ? 'Le visuel se dessine…' : 'Aucun des magasins choisis ne peut publier ce post.'}</span>
+          </div>
+        )
+      ) : (
       <div className={`tsg__visuel${vue?.image ? '' : ' is-attente'}${c.charge ? ' is-calcul' : ''}`}>
         {urlAnime ? (
           <img src={urlAnime} alt={`Le post animé de ${voirNom?.nom ?? ''}`} />
@@ -278,10 +307,11 @@ export default function CarteSiege(p: CarteSiegeProps) {
           <span>{c.charge || !vue ? 'Le visuel se dessine…' : 'Aucun des magasins choisis ne peut publier ce post.'}</span>
         )}
       </div>
+      )}
       {c.erreurDessin ? <span className="fcm__ko">{c.erreurDessin}</span> : null}
 
       {o && !fait ? (
-        <>
+        <div className="tsg__reglages">
           {/* Le post : une photo ou une animation (et son modèle) */}
           {animations.length ? (
             <div className="tsg__rang">
@@ -304,10 +334,10 @@ export default function CarteSiege(p: CarteSiegeProps) {
             </div>
           ) : null}
           {anime ? (
-            <div className="tsg__rang">
+            <div className="tsg__rang tsg__anime">
               <small>Animation{vue?.anime ? ` · ${secondes(vue.anime.duree)}` : ''}</small>
               <div className="tsg__puces" role="group" aria-label="Le modèle d’animation">
-                {animations.map((a) => {
+                {modeles.map((a) => {
                   const off = a.id === 'defile' && !selection
                   return (
                     <button
@@ -323,8 +353,57 @@ export default function CarteSiege(p: CarteSiegeProps) {
                     </button>
                   )
                 })}
+                {o.composer && !p.auMagasin ? (
+                  <button type="button" className={compoCur ? 'is-on' : ''} aria-pressed={!!compoCur} disabled={ferme} onClick={() => !compoCur && composer()}>
+                    Composer…
+                  </button>
+                ) : null}
               </div>
-              <span className="muted fpub__petit">En vidéo sur la Page Facebook{p.libelleReseaux.includes('Instagram') ? ' ; Instagram garde la photo.' : '.'}</span>
+              {mesAnimations.length ? (
+                <>
+                  <small>Mes animations</small>
+                  <div className="tsg__puces" role="group" aria-label="Mes animations">
+                    {mesAnimations.map((a) => (
+                      <button key={a.id} type="button" className={a.id === anime ? 'is-on' : ''} aria-pressed={a.id === anime} disabled={ferme} onClick={() => a.id !== anime && p.onChanger({ anime: a.id })}>
+                        {a.nom}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {compoCur && o.composer ? (
+                <Composer
+                  compo={compoCur}
+                  choix={o.composer}
+                  ferme={ferme}
+                  onChanger={(c) => p.onChanger({ anime: codeCompo(c) })}
+                  onEnregistrer={p.onEnregistrerAnimation ? async (nom) => p.onChanger({ anime: await p.onEnregistrerAnimation!(nom, compoCur) }) : undefined}
+                />
+              ) : null}
+              <span className="tsg__anime-pied">
+                <span className="muted fpub__petit">En vidéo sur la Page Facebook{p.libelleReseaux.includes('Instagram') ? ' ; Instagram garde la photo.' : '.'}</span>
+                {reseauCur && !p.auMagasin ? (
+                  <>
+                    <button type="button" className="tsg__lien" disabled={ferme} onClick={composer}>
+                      La modifier
+                    </button>
+                    {p.onRetirerAnimation ? (
+                      <button
+                        type="button"
+                        className="tsg__lien"
+                        disabled={ferme}
+                        onClick={async () => {
+                          if (!window.confirm(`Retirer « ${reseauCur.nom} » de Mes animations ? Les posts déjà programmés la gardent.`)) return
+                          await p.onRetirerAnimation!(reseauCur.id)
+                          composer()
+                        }}
+                      >
+                        Retirer
+                      </button>
+                    ) : null}
+                  </>
+                ) : null}
+              </span>
             </div>
           ) : null}
 
@@ -446,8 +525,8 @@ export default function CarteSiege(p: CarteSiegeProps) {
             </div>
           ) : null}
 
-          {/* Les textes du visuel du magasin regardé : ceux de Trooper, à changer */}
-          {vue?.textes ? (
+          {/* Les textes du visuel du magasin regardé : ceux de Trooper, à changer (au siège : dans chaque langue) */}
+          {vue?.textes && !lignes ? (
             <div className="tsg__ph tsg__textes">
               <div className="h">
                 <small>Les textes du visuel{p.auMagasin || !voirNom ? '' : ` · ${voirNom.nom}`}</small>
@@ -761,10 +840,10 @@ export default function CarteSiege(p: CarteSiegeProps) {
               ) : null}
             </div>
           ) : null}
-        </>
+        </div>
       ) : null}
 
-      {page ? (
+      {page && !lignes ? (
         <>
           <span className="tsg__libelle">
             Texte · {p.auMagasin ? '' : `${page.nom} · `}
@@ -774,7 +853,29 @@ export default function CarteSiege(p: CarteSiegeProps) {
           {p.noteReseau ? <span className="muted fpub__petit">{p.noteReseau}</span> : null}
         </>
       ) : null}
-      {vue?.instagram && !p.auMagasin ? (
+      {vue?.instagram && lignes ? (
+        <button type="button" className="tsg__lien tsg__ig-ouvrir" aria-expanded={igOuvert} onClick={() => setIgOuvert(!igOuvert)}>
+          Instagram · son propre post {igOuvert ? '▾' : '▸'}
+        </button>
+      ) : null}
+      {vue?.instagram && lignes && igOuvert ? (
+        <div className="tsg__magasins" role="group" aria-label="Le post Instagram d’un magasin">
+          {prop.magasins.map((y) => (
+            <button
+              key={y.id}
+              type="button"
+              className={`tsg__magasin${y.id === c.vu ? ' is-on' : ''}${y.ok ? '' : ' is-ko'}`}
+              disabled={!y.ok || ferme}
+              title={y.ok ? `Le post Instagram de ${y.nom}` : `${y.nom} : ${y.raison ?? ''}`}
+              onClick={() => p.onVoir(y.id)}
+            >
+              {y.nom} · {y.langue.toUpperCase()}
+            </button>
+          ))}
+          {p.noteReseau ? <span className="muted fpub__petit">{p.noteReseau}</span> : null}
+        </div>
+      ) : null}
+      {vue?.instagram && !p.auMagasin && igOuvert ? (
         <SectionInstagram
           ig={vue.instagram}
           nom={page?.nom ?? ''}
@@ -927,6 +1028,191 @@ function SectionInstagram(p: {
           <span className="muted">Dans le texte (📍) : l’API d’Instagram ne pose pas le lieu.</span>
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Le post d'une langue, au siège (la maquette posts-en-lignes-fr-nl) : sa vignette (le premier de ses magasins, ou son
+ * animation), les magasins qui le reçoivent, son texte, et les textes de son visuel pour toute la langue. L'accroche et le
+ * titre sont ceux de Trooper ; le bandeau et le pied, vides, gardent les heures et l'adresse de chaque magasin.
+ */
+function BlocLangue(p: {
+  l: LangueSiege
+  siens: TextesVisuel
+  champs: { id: keyof TextesVisuel; nom: string }[]
+  textesMax?: Partial<Record<keyof TextesVisuel, number>>
+  ferme: boolean
+  charge: boolean
+  onPoser: (t: TextesVisuel) => void
+}) {
+  const { l, siens } = p
+  const trooper = l.textes ?? {}
+  const [brouillon, setBrouillon] = useState<TextesVisuel>({})
+  const svg = l.anime?.svg ?? null
+  const url = useMemo(() => (svg ? URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })) : null), [svg])
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
+  const propre = (k: keyof TextesVisuel) => k === 'bandeau' || k === 'pied'
+  const valeur = (k: keyof TextesVisuel) => brouillon[k] ?? siens[k] ?? (propre(k) ? '' : (trooper[k] ?? ''))
+  const envoyer = (k: keyof TextesVisuel) => {
+    const b = brouillon[k]
+    if (b === undefined) return
+    setBrouillon(({ [k]: _, ...r }) => r)
+    const v = b.replace(/\s+/g, ' ').trim()
+    const nouveau = v === '' || v === (trooper[k] ?? '') ? null : v
+    if (nouveau === (siens[k] ?? null)) return
+    const { [k]: _old, ...reste } = siens
+    p.onPoser(nouveau === null ? reste : { ...reste, [k]: nouveau })
+  }
+  const change = TEXTES.some((t) => siens[t.id] != null)
+  const nom = l.langue.toUpperCase()
+  return (
+    <div className="tsg__langue">
+      <div className={`tsg__visuel${l.image ? '' : ' is-attente'}${p.charge ? ' is-calcul' : ''}`}>
+        {url ? (
+          <img src={url} alt={`Le post animé en ${nom}`} />
+        ) : l.image ? (
+          <img src={l.image} alt={`Le visuel en ${nom}`} />
+        ) : (
+          <span>{p.charge ? 'Le visuel se dessine…' : l.raison || 'Pas de visuel'}</span>
+        )}
+      </div>
+      <div className="tsg__langue-corps">
+        <p className="tsg__langue-qui">
+          <b>{nom}</b> {l.noms.join(', ')}
+        </p>
+        <p className="fcm__texte is-entier">{l.texte}</p>
+        {l.textes ? (
+          <>
+            <div className="tsg__langue-champs">
+              {p.champs.map((t) => (
+                <label key={t.id}>
+                  <small>{t.nom}</small>
+                  <input
+                    value={valeur(t.id)}
+                    placeholder={propre(t.id) ? (trooper[t.id] ?? '') : undefined}
+                    maxLength={p.textesMax?.[t.id] ?? 70}
+                    className={siens[t.id] != null ? 'is-change' : ''}
+                    disabled={p.ferme}
+                    aria-label={`${t.nom} en ${nom}`}
+                    onChange={(e) => setBrouillon((b) => ({ ...b, [t.id]: e.target.value }))}
+                    onBlur={() => envoyer(t.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        envoyer(t.id)
+                      }
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="tsg__langue-note">
+              <span>{p.champs.some((t) => propre(t.id)) ? 'Bandeau et pied vides : les heures et l’adresse de chaque magasin.' : ''}</span>
+              {change ? (
+                <button type="button" className="tsg__lien" disabled={p.ferme} onClick={() => { setBrouillon({}); p.onPoser({}) }}>
+                  Reprendre ceux de Trooper
+                </button>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/** Les parties d'une animation et leurs mouvements (19/12/2026, api/social/src/anime.php). */
+const PARTIES: { id: 'texte' | 'photo' | 'prix' | 'ambiance'; nom: string }[] = [
+  { id: 'texte', nom: 'Le texte' },
+  { id: 'photo', nom: 'La photo' },
+  { id: 'prix', nom: 'Le prix' },
+  { id: 'ambiance', nom: 'Ambiance' },
+]
+
+/**
+ * Composer son animation : le mouvement de chaque partie, l'ambiance, la durée ; chaque choix redessine l'aperçu. Au siège,
+ * la composition s'enregistre sous un nom dans « Mes animations », pour tout le réseau.
+ */
+function Composer(p: {
+  compo: CompoAnimation
+  choix: ComposerAnimation
+  ferme: boolean
+  onChanger: (c: CompoAnimation) => void
+  onEnregistrer?: (nom: string) => Promise<void>
+}) {
+  const { compo } = p
+  const [nom, setNom] = useState('')
+  const [erreur, setErreur] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const enregistrer = async () => {
+    const n = nom.replace(/\s+/g, ' ').trim()
+    if (!n || !p.onEnregistrer) return
+    setEnvoi(true)
+    setErreur('')
+    try {
+      await p.onEnregistrer(n)
+      setNom('')
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : String(e))
+    } finally {
+      setEnvoi(false)
+    }
+  }
+  return (
+    <div className="tsg__compose">
+      {PARTIES.map((x) => (
+        <div key={x.id} className="tsg__compose-rang">
+          <small>{x.nom}</small>
+          <div className="tsg__puces" role="group" aria-label={x.nom}>
+            {p.choix[x.id].map((y) => (
+              <button
+                key={y.id}
+                type="button"
+                className={compo[x.id] === y.id ? 'is-on' : ''}
+                aria-pressed={compo[x.id] === y.id}
+                disabled={p.ferme}
+                onClick={() => compo[x.id] !== y.id && p.onChanger({ ...compo, [x.id]: y.id })}
+              >
+                {y.nom}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="tsg__compose-rang">
+        <small>Durée</small>
+        <div className="tsg__puces" role="group" aria-label="Durée">
+          {p.choix.durees.map((d) => (
+            <button key={d} type="button" className={compo.duree === d ? 'is-on' : ''} aria-pressed={compo.duree === d} disabled={p.ferme} onClick={() => compo.duree !== d && p.onChanger({ ...compo, duree: d })}>
+              {d} s
+            </button>
+          ))}
+        </div>
+      </div>
+      {p.onEnregistrer ? (
+        <div className="tsg__compose-nom">
+          <input
+            className="fpub__champ"
+            value={nom}
+            maxLength={40}
+            placeholder="Son nom, pour Mes animations"
+            aria-label="Le nom de l’animation"
+            disabled={p.ferme || envoi}
+            onChange={(e) => setNom(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void enregistrer()
+              }
+            }}
+          />
+          <button type="button" className="btn btn--sm" disabled={p.ferme || envoi || !nom.trim()} onClick={() => void enregistrer()}>
+            Enregistrer
+          </button>
+        </div>
+      ) : null}
+      {erreur ? <span className="fcm__ko">{erreur}</span> : null}
     </div>
   )
 }
