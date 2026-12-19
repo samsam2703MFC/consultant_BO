@@ -1,7 +1,7 @@
 // Troop — le back office (29/11/2026, Sam : « un vrai back office avec qui a accès à quoi, tous les postes et fonctions,
 // complet et super paramétrable, avec les humeurs, les danses… »). Une page, ses sections, l'API api/admin.php (le PDG,
 // connecté pour de vrai). Chaque changement s'enregistre tout de suite. Chaque poste a sa page et ses onglets
-// (#poste:<id>/<onglet>, une entrée par poste dans le rail).
+// (#poste:<id>/<onglet>, une entrée par poste dans la bande des postes ; le rail commun des portails depuis le 17/12/2026).
 (function () {
   'use strict';
   const $ = s => document.querySelector(s);
@@ -53,7 +53,7 @@
 
   // --- la connexion : compte du siège dans l'ERP (ou le mot de passe du siège du cockpit)
   function connexion() {
-    $('#menu').hidden = true;
+    $('#menu').hidden = true; $('#tete').hidden = true;
     $('#corps').innerHTML = `<div class="carte connexion"><h1>Back office de Troop</h1><p class="aide">Connecte-toi avec ton compte du siège dans l'ERP (téléphone et mot de passe de l'ERP).</p>
       <form id="cx"><div class="ligne"><label class="champ">Téléphone<input type="tel" id="cx-tel" autocomplete="username" placeholder="+32 470 00 00 00" required></label>
       <label class="champ">Mot de passe<input type="password" id="cx-mdp" autocomplete="current-password" required></label>
@@ -64,7 +64,7 @@
         body: JSON.stringify({ realm: 'admin', telephone: $('#cx-tel').value, mot_de_passe: $('#cx-mdp').value }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { $('#cx-err').textContent = j.erreur || 'Connexion refusée.'; return; }
-      $('#menu').hidden = false; charger();
+      charger();
     };
   }
 
@@ -1220,6 +1220,52 @@
   });
   $('#corps').addEventListener('change', e => { const x = e.target.closest('[data-partage]'); if (x && posteId()) enregistrer({ op: 'savoir_partage', id: +x.dataset.partage, partage: x.checked }, x.checked ? 'Partagée.' : 'Gardée au siège.'); });
 
+  // --- le rail commun des portails (17/12/2026, docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md, annexe
+  // « Agents IA ») : rail.js le dessine (logo, liste des portails, groupes, compte au pied, tiroir sous 1024 px) ; les
+  // entrées sans adresse sont des boutons data-s (le clic de #menu les mène à leur section). « Tous les postes » porte
+  // les pages des postes (poste-<id>) et le nombre de propositions à valider, en chiffre. La barre « Troop · Back office »
+  // n'est plus : « Ouvrir Troop ↗ » est dans Applications, le compte et « Se déconnecter » (la session de Troop) au pied.
+  const ent = (id, label, ico, x) => ({ id, label, ico, attrs: `data-s="${id}"`, ...x });
+  function railDef(tout) {
+    return {
+      portail: 'agents',
+      groupes: [
+        { titre: 'Qui', items: [ent('acces', 'Accès', 'cadenas'), ent('personnes', 'Personnes', 'groupe'), ent('budget', 'Budget', 'fonds')] },
+        { titre: 'Les postes', items: [ent('bilan', 'Bilan des agents', 'bilan'),
+          ent('postes', 'Tous les postes', 'board', { n: tout, ecrans: S.postes.map(p => 'poste-' + p.id) }), ent('rapports', 'Tous les rapports', 'rapport')] },
+        { titre: 'Troop', items: [ent('humeurs', 'Humeurs', 'humeur'), ent('danses', 'Danses', 'etincelle'),
+          { label: 'Réglages de Troop', ico: 'reglages', href: '../#reglages' }] },
+        { titre: 'Suivi', items: [ent('consommation', 'Consommation', 'analyse'), ent('direct', 'En direct', 'direct'), ent('activite', 'Activité', 'journal')] },
+        { titre: 'Applications', items: [{ label: 'Ouvrir Troop', ico: 'messages', href: '../', ext: true }] },
+      ],
+      compte: S.moi ? { nom: S.moi.nom, role: S.moi.profil_nom } : null,
+      // la déconnexion de Troop (sa session à lui) ; entré par le cookie du siège du cockpit, il n'y a rien à fermer ici
+      quitter: S.moi && S.moi.session ? {} : null,
+    };
+  }
+  // L'écran ouvert, compté au cockpit par l'API de Troop (op usage_ecran ; la clé agents-<écran>, la page d'un poste :
+  // agents-poste-<id>) : une fois tant qu'on reste sur cet écran ; en arrière-plan, son échec ne se voit pas. Le rail se déclare
+  // (op usage_rail) au plus une fois par jour, comme Rail.declarer. Ni l'un ni l'autre en mode cadre : le cockpit compte
+  // déjà l'écran qui le montre.
+  const usage = corps => { try { fetch('../api/admin.php', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' },
+    body: JSON.stringify(corps) }).catch(() => {}); } catch (e) { /* la mesure ne se voit pas */ } };
+  let vueComptee = null;
+  function compter(ecran) {
+    if (CADRE || ecran === vueComptee) return;
+    vueComptee = ecran;
+    usage({ op: 'usage_ecran', section: ecran });
+  }
+  let railDeclare = false;
+  function declarer(def) {
+    if (CADRE || railDeclare) return;
+    railDeclare = true;
+    const k = 'rail-declare-agents', d = new Date(), jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    try { if (localStorage.getItem(k) === jour) return; localStorage.setItem(k, jour); } catch (e) { /* stockage fermé : une fois par page */ }
+    const entrees = [];
+    def.groupes.forEach(g => g.items.forEach(it => { if (it.id && !it.ext) entrees.push({ id: it.id, label: it.label, groupe: g.titre, ...(it.ecrans && it.ecrans.length ? { ecrans: it.ecrans } : {}) }); }));
+    usage({ op: 'usage_rail', entrees });
+  }
+
   function rendre() {
     const att = id => M.fo(id).propositions.length, tout = S.postes.reduce((n, p) => n + att(p.id), 0);
     // la bande des postes (en haut, horizontale) : chacun à son humeur mesurée, son score et ses propositions à valider
@@ -1229,21 +1275,30 @@
           <span class="av"><img src="${h ? M.humeur(p, h) : '../' + esc(p.portrait)}" alt=""><span class="doux ${h ? 'h' + h : ''}">${h ? J.pct(m.score) : p.actif ? 'à mesurer' : 'inactif'}</span></span><b>${esc(p.nom)}</b>
           ${att(p.id) ? `<span class="pastille">${att(p.id)}</span>` : ''}</button>`; }).join('');
     { const on = $('#bande-postes .bp.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    $('#menu [data-s="postes"]').textContent = 'Tous les postes' + (tout ? ` (${tout})` : '');
-    $('#menu').hidden = false;
+    const ecran = posteId() ? 'poste-' + posteId() : (SECTIONS[section] ? section : 'acces');   // une section inconnue montre l'Accès
+    const def = railDef(tout);
+    $('#menu').innerHTML = window.Rail ? window.Rail.html(def, ecran) : '';
+    $('#menu').hidden = false; $('#tete').hidden = false;
     const html = posteId() ? pagePoste(posteId()) : (SECTIONS[section] || SECTIONS.acces)();
-    document.querySelectorAll('#menu button').forEach(b => b.classList.toggle('on', b.dataset.s === section));
     $('#corps').innerHTML = html;
     auParent({ troop: 'section', section: section + (posteId() ? '/' + onglet : '') });   // à chaque page : aller() change d'adresse sans hashchange
-    $('#qui').innerHTML = S.moi ? `${esc(S.moi.nom)} · ${esc(S.moi.profil_nom)}${S.moi.session ? ' <button class="btn petit" id="sortir">Se déconnecter</button>' : ''}` : '';
     suivreDirect();
-    const s = $('#sortir'); if (s) s.onclick = async () => { await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }); location.reload(); };
     brancher();
+    compter(ecran);
+    declarer(def);
   }
 
   async function charger() { try { S = await api(); rendre(); } catch (e) { if (!['connexion', 'refusé'].includes(e.message)) $('#corps').innerHTML = `<div class="alerte">${esc(e.message)}</div>`; } }
 
-  $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || !S) return; aller(b.dataset.s + (b.dataset.s.startsWith('poste:') ? '/' + onglet : '')); });
+  // le bouton Menu du tiroir (rail.js), en tête de l'en-tête de la page
+  if (window.Rail) $('#tete').insertAdjacentHTML('afterbegin', window.Rail.boutonMenu());
+  $('#menu').addEventListener('click', async e => {
+    if (e.target.closest('[data-rail="quitter"]')) {
+      await fetch('../api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: '{"op":"deconnexion"}' }).catch(() => {});
+      location.reload(); return;
+    }
+    const b = e.target.closest('[data-s]'); if (!b || !S) return; aller(b.dataset.s + (b.dataset.s.startsWith('poste:') ? '/' + onglet : ''));
+  });
   $('#bande-postes').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || !S) return; aller(b.dataset.s + (b.dataset.s.startsWith('poste:') ? '/' + onglet : '')); });
   window.addEventListener('hashchange', () => { const [s, o] = decodeURIComponent(location.hash.slice(1) || 'acces').split('/'); section = s; onglet = o || 'resume'; if (S) { rendre(); window.scrollTo(0, 0); } });
   charger();

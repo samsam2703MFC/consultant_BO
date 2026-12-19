@@ -122,7 +122,7 @@ echo "La page\n";
 [$code] = http('admin.php?direct=1');
 ok('sans connexion du siège : 401', $code === 401);
 $js = (string) file_get_contents("$site/admin/admin.js");
-ok('la section « En direct » relue toutes les 3 s', str_contains($js, "admin.php?direct=1") && str_contains($js, '3000') && str_contains((string) file_get_contents("$site/admin/index.html"), 'data-s="direct"'));
+ok('la section « En direct » relue toutes les 3 s', str_contains($js, "admin.php?direct=1") && str_contains($js, '3000') && str_contains($js, "ent('direct', 'En direct'"));   // son entrée dans le rail commun (17/12/2026)
 
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

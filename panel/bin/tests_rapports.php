@@ -739,7 +739,115 @@ verifie('15 : sans catalogue lisible, le taux lu sur chaque ligne : 395,00 €',
 $GLOBALS['rep'] = []; $GLOBALS['lus'] = [];
 $srcR15 = (string) file_get_contents(__DIR__ . '/../src/rapports_tfb.php');
 verifie('15 : sales_net n’est plus lu qu’en un endroit (rptCaHtLigne : le taux, et le dernier recours)', substr_count($srcR15, "\$l['sales_net']") === 3 && !str_contains($srcR15, "(float) (\$l['sales_net'] ?? 0)")
-    && str_contains($srcR15, 'rptMatiereDe($d, $taux)') && str_contains($srcR15, 'rptMargeDe($d, rptTauxTva($shop))'));
+    && str_contains($srcR15, 'rptMatiereDe($d, $taux)') && str_contains($srcR15, 'rptMargeDe($d, rptTauxTva($shop), $choix)'));
+
+echo "\nVentes et marge : les choix, jour par jour, les jetés, l’Excel et l’A4 (18/12/2026, Sam : « Coder avec les recos »)\n";
+$c = rvfChoix('{"s":[" Traiteur ","Traiteur",3,""],"c":["' . str_repeat('x', 121) . '","Sandwichs"],"p":["12",7,0,-2,"x",7]}');
+verifie('choix : les noms nettoyés, une fois ; trop longs, vides et nombres écartés ; les n° > 0 seulement', $c === ['s' => ['Traiteur'], 'c' => ['Sandwichs'], 'p' => [12, 7]], json_encode($c));
+verifie('choix : illisible ou absent → tout (listes vides)', rvfChoix('{pas du json') === ['s' => [], 'c' => [], 'p' => []] && rvfChoix(null) === ['s' => [], 'c' => [], 'p' => []] && rvfChoixVide(rvfChoix('')));
+$lv = static fn (int $id, string $nom, string $g, string $cat, ?string $sec, float $q, float $ttc, string $cout, int $inc = 0) => ['group_name' => $g, 'category_name' => $cat, 'product_id' => $id,
+    'product_name' => $nom, 'product_portion_label' => null, 'sector_name' => $sec, 'sold_qty' => number_format($q, 3, '.', ''), 'sales_value' => number_format($ttc, 2, '.', ''),
+    'sales_net' => number_format($ttc / 1.06, 2, '.', ''), 'total_cost' => $cout, 'cost_unknown' => $inc, 'margin_status' => $inc ? 'COST_INCOMPLETE' : 'COMPLETE'];
+$J1 = [$lv(1, 'Baguette', 'Pains', 'Tradition', 'Boulangerie', 10, 10.6, '3.00'), $lv(2, 'Croissant', 'Viennoiseries', 'Pur beurre', 'Boulangerie', 5, 5.3, '1.50'),
+    $lv(3, 'Espresso', 'Boissons', 'Cafés', null, 4, 8.48, '0', 1)];
+$J2 = [$lv(1, 'Baguette', 'Pains', 'Tradition', 'Boulangerie', 8, 8.48, '2.40'), $lv(3, 'Espresso', 'Boissons', 'Cafés', null, 2, 4.24, '0', 1)];
+$Vc = rptMargeDe($J1, [], rvfChoix(['s' => ['Boulangerie'], 'c' => [], 'p' => []]));
+verifie('choix : le PDF et l’écran filtrés par secteur ; un secteur vide de TF Buddy est « Sans secteur »', $Vc['resume']['n'] === 2 && $Vc['resume']['ca'] === 15.0
+    && rptMargeDe($J1, [], rvfChoix(['s' => ['Sans secteur']]))['resume']['n'] === 1 && rptMargeDe($J1, [], rvfChoix(['p' => [2]]))['resume']['ca'] === 5.0, json_encode($Vc['resume']));
+$GLOBALS['rep'] = ['GET /shops/3/statistics/sales/product-category-groups?date_from=2026-12-14&date_to=2026-12-15' => [200, array_merge($J1, $J2)]];
+$E = lit('marge', ['du' => '2026-12-14', 'au' => '2026-12-15']);
+verifie('écran : `produits` à plat (n°, secteur, groupe, catégorie), `joursMax`, et le contrat d’avant (resume, groupes sans produits)', ($E['ok'] ?? false) && $E['joursMax'] === 62
+    && count($E['produits']) === 5 && array_keys($E['produits'][0]) === ['id', 'secteur', 'groupe', 'cat', 'nom', 'qte', 'ca', 'cout'] && in_array('Sans secteur', array_column($E['produits'], 'secteur'), true)
+    && isset($E['resume'], $E['groupes'][0]['tot']) && !isset($E['groupes'][0]['categories'][0]['produits']), json_encode($E['produits'][0] ?? null));
+// Jour par jour : une lecture des ventes et une des pertes par jour. Le 14 : 2 baguettes et 3 pains d’épices (jamais vendus) jetés ;
+// le 15 : rien d’encodé. La réponse des pertes porte la fiche du magasin : rien n’en sort.
+$fichePerte = ['shop' => ['id' => 3, 'email_password' => 'LEURRE-MDP', 'bank_iban' => 'BE00LEURRE']];
+$q = static fn (string $d): string => 'date_from=' . $d . '&date_to=' . $d;
+$GLOBALS['rep'] = ['GET /shops/3/statistics/sales/product-category-groups?' . $q('2026-12-14') => [200, ['data' => $J1]],
+    'GET /shops/3/statistics/sales/product-category-groups?' . $q('2026-12-15') => [200, $J2],
+    'GET /shops/3/products/waste?' . $q('2026-12-14') => [200, ['data' => $fichePerte + ['period_summary' => ['total_waste_qty' => 5], 'grouped_products' => [
+        ['category_name' => 'Tradition', 'products' => [['id_product' => 1, 'product_name' => 'Baguette', 'waste_qty' => '2.000', 'sold_qty' => 10], ['id_product' => 2, 'product_name' => 'Croissant', 'waste_qty' => 0]]],
+        ['category_name' => 'Biscuits', 'products' => [['id_product' => 9, 'product_name' => 'Pain d’épices', 'waste_qty' => 3]]]]]]],
+    'GET /shops/3/products/waste?' . $q('2026-12-15') => [200, ['data' => $fichePerte + ['period_summary' => ['total_waste_qty' => 0], 'grouped_products' => []]]]];
+$GLOBALS['lus'] = [];
+$D = rvfDonnees(3, '2026-12-14', '2026-12-15', true);
+verifie('jour par jour : quatre lectures (ventes et pertes de chaque jour), de front', count($GLOBALS['lus']) === 4 && !isset($D['erreur']), json_encode($GLOBALS['lus']));
+$par = []; foreach ($D['lignes'] ?? [] as $l) { $par[$l['date'] . '|' . $l['id']] = $l; }
+verifie('jour par jour : les jetés au produit du jour, 0 pour un vendu pas jeté, son coût = coût ÷ vendus × jetés', ($par['2026-12-14|1']['jetes'] ?? null) === 2.0 && ($par['2026-12-14|2']['jetes'] ?? null) === 0.0
+    && ($par['2026-12-14|1']['coutJ'] ?? null) === 0.6, json_encode($par['2026-12-14|1'] ?? null));
+verifie('jour par jour : un produit jeté sans être vendu a sa ligne, 0 vendu, nom et catégorie des pertes', ($par['2026-12-14|9']['qte'] ?? null) === 0.0 && $par['2026-12-14|9']['jetes'] === 3.0
+    && $par['2026-12-14|9']['cat'] === 'Biscuits' && $par['2026-12-14|9']['secteur'] === 'Sans secteur' && $par['2026-12-14|9']['seulJete'] === true);
+verifie('jour par jour : un jour sans perte encodée → jetés « pas encodé » (null), pas 0', array_key_exists('2026-12-15|1', $par) && $par['2026-12-15|1']['jetes'] === null && ($D['pertes'] ?? null) === ['2026-12-14' => 'oui', '2026-12-15' => 'non'], json_encode([$D['pertes'] ?? null, array_keys($par)]));
+verifie('pertes : la fiche du magasin ne sort pas (ni mot de passe ni banque)', !str_contains(json_encode($D), 'LEURRE'));
+verifie('pertes : la phrase dit les jours sans perte encodée', rvfPertesPhrase($D['pertes']) === 'Pertes : rien d’encodé le 15/12.' && rvfPertesPhrase(['periode' => 'illisible']) === 'Les pertes n’ont pas pu être lues dans TF Buddy.');
+$GLOBALS['lus'] = [];
+verifie('jour par jour : 63 jours refusés, sans lecture', (rvfDonnees(3, '2026-10-01', '2026-12-02', true)['erreur'][0] ?? 0) === 400 && $GLOBALS['lus'] === []);
+$Q2 = ['GET /shops/3/statistics/sales/product-category-groups?date_from=2026-12-14&date_to=2026-12-15' => [200, [$lv(1, 'Baguette', 'Pains', 'Tradition', 'Boulangerie', 18, 19.08, '5.40'), $J1[1],
+    $lv(3, 'Espresso', 'Boissons', 'Cafés', null, 6, 12.72, '0', 1)]]];
+$GLOBALS['rep'] = $Q2 + $GLOBALS['rep']; $GLOBALS['lus'] = [];
+$S = rvfDonnees(3, '2026-12-14', '2026-12-15', false);
+$s1 = array_values(array_filter($S['lignes'], static fn ($l) => $l['id'] === 1));
+verifie('la somme : une lecture des ventes de la période, les pertes jour par jour (62 jours au plus), additionnées', count($GLOBALS['lus']) === 3 && count($s1) === 1 && $s1[0]['jetes'] === 2.0 && $s1[0]['date'] === null, json_encode($s1));
+$o = ['choix' => rvfChoix(null), 'jour' => true, 'prix' => true, 'du' => '2026-12-14', 'au' => '2026-12-15', 'magasin' => 'Gosselies'];
+$F = rvfFeuilles($D, $o);
+verifie('Excel : jour par jour, deux feuilles ; les colonnes de la maquette', count($F) === 2 && $F[0]['entetes'] === ['Date', 'Jour', 'Secteur', 'Groupe', 'Catégorie', 'Produit', 'Vendus', 'Jetés', 'CA HT', 'Coût matière', 'Marge', 'Marge %', 'Coût des jetés', 'Coût connu']
+    && $F[0]['formats'][0] === 'date' && $F[1]['nom'] === 'Total par jour', json_encode($F[0]['entetes']));
+verifie('Excel : triées par date, secteur (« Sans secteur » en dernier), groupe, catégorie, produit', array_map(static fn ($r) => $r[0] . ' ' . $r[5], $F[0]['lignes']) === ['2026-12-14 Baguette', '2026-12-14 Croissant', '2026-12-14 Espresso', '2026-12-14 Pain d’épices', '2026-12-15 Baguette', '2026-12-15 Espresso'], json_encode(array_column($F[0]['lignes'], 5)));
+verifie('Excel : « Total par jour » dit « pas encodé » le 15', $F[1]['lignes'][1][3] === 'pas encodé' && $F[1]['lignes'][0][3] === 5.0, json_encode($F[1]['lignes']));
+$Fs = rvfFeuilles($D, ['prix' => false, 'jour' => false, 'choix' => rvfChoix(['s' => ['Boulangerie']])] + $o);
+verifie('Excel sans prix, la somme, un secteur : six colonnes, les choix dans la note, pas de « hors TVA »', $Fs[0]['entetes'] === ['Secteur', 'Groupe', 'Catégorie', 'Produit', 'Vendus', 'Jetés'] && count($F) === 2 && count($Fs) === 1
+    && count($Fs[0]['lignes']) === 2 && str_contains($Fs[0]['note'], 'Secteurs : Boulangerie') && !str_contains($Fs[0]['note'], 'hors TVA'), json_encode($Fs[0]['lignes']));
+if (class_exists('ZipArchive')) {
+    $x = xlsxClasseur($F); $tmp = tempnam(sys_get_temp_dir(), 'rvf'); file_put_contents($tmp, $x);
+    $z = new ZipArchive(); $z->open($tmp); $f1 = (string) $z->getFromName('xl/worksheets/sheet1.xml'); $st = (string) $z->getFromName('xl/styles.xml'); $z->close(); @unlink($tmp);
+    verifie('Excel : la date en date d’Excel (n° 46370 = 14/12/2026, jj/mm/aaaa), rien de la fiche du magasin', str_contains($f1, '<v>46370</v>') && str_contains($st, 'dd/mm/yyyy') && !str_contains($x, 'LEURRE'));
+}
+$A4 = rvfA4Html($D, ['prix' => false] + $o);
+verifie('A4 : un jour par page, l’en-tête répété, « — » et la note pour un jour sans perte encodée, 20 % plus grand', substr_count($A4, '<div class="saut"></div>') === 1 && substr_count($A4, 'class="hd"') === 2
+    && str_contains($A4, 'Pas de perte encodée ce jour') && str_contains($A4, 'body{font-size:13.2px}') && str_contains($A4, 'Lundi <span>14 décembre 2026') && !str_contains($A4, 'CA HT') && !str_contains($A4, 'LEURRE'));
+verifie('A4 avec prix : la colonne CA HT', str_contains(rvfA4Html($D, $o), 'CA HT'));
+verifie('options : un onglet pas rechargé (sans paramètre) → tout, la somme, avec les prix', rvfOptions([]) === ['choix' => ['s' => [], 'c' => [], 'p' => []], 'jour' => false, 'prix' => true]
+    && rvfOptions(['jour' => '1', 'prix' => '0'])['jour'] === true && rvfOptions(['prix' => '0'])['prix'] === false);
+$err = null;
+verifie('fichiers : marge-xlsx et marge-a4 connus, sans original de TF Buddy ; leurs dates contrôlées', rptFichierDe(3, 'marge-xlsx', ['du' => '2026-12-14', 'au' => '2026-12-15'])[2] === 'xlsx'
+    && rptFichierDe(3, 'marge-a4', ['du' => '2026-12-14', 'au' => '2026-12-15'])[0] === '' && rptFichierDe(3, 'marge-a4', ['du' => '2026-12-15', 'au' => '2026-12-14'], $err) === null);
+$GLOBALS['rep'] = []; $GLOBALS['lus'] = [];
+$srcD = (string) file_get_contents(__DIR__ . '/../src/rapport_ventes_fichiers.php');
+verifie('les pertes se lisent par l’API (products/waste), jamais en SQL ; jamais flatten', str_contains($srcD, "/products/waste?") && !preg_match('/\bDb::|SELECT\s/i', $srcD) && !str_contains($srcD, 'flatten'));
+// L'écran : les choix filtrent et recomptent sans relire TF Buddy (node, rapports.js tel quel).
+if ($node !== '') {
+    $h = tempnam(sys_get_temp_dir(), 'rvf') . '.cjs';
+    file_put_contents($h, <<<'JS'
+const fs = require('fs'), vm = require('vm'), SRC = fs.readFileSync(process.argv[2], 'utf8');
+const ec = {}, lus = []; let rendu = null;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const D = { ok: true, du: '2026-12-14', au: '2026-12-15', joursMax: 62, resume: { n: 3 }, groupes: [], produits: [
+  { id: 1, secteur: 'Boulangerie', groupe: 'Pains', cat: 'Tradition', nom: 'Baguette', qte: 18, ca: 17, cout: 5.4 },
+  { id: 2, secteur: 'Boulangerie', groupe: 'Viennoiseries', cat: 'Pur beurre', nom: 'Croissant', qte: 5, ca: 5, cout: 1.5 },
+  { id: 3, secteur: 'Sans secteur', groupe: 'Boissons', cat: 'Cafés', nom: 'Espresso', qte: 6, ca: 12, cout: null }] };
+const el = () => ({ className: '', set innerHTML(v) { rendu = v; }, get innerHTML() { return rendu; }, addEventListener(t, f) { ec[t] = f; }, contains() { return true; }, querySelector() { return null; }, querySelectorAll() { return []; } });
+const window = { DashTfb: { esc, client: () => ({ entetes: () => Promise.resolve({}), LIEN: '', maj: t => t, connecter() {}, attente: t => t, refus: t => t,
+  get: (p, prm) => { lus.push(p); return Promise.resolve(D); } }) } };
+const ctx = { window, document: { createElement: el, activeElement: null, body: el(), addEventListener() {} }, URLSearchParams, setTimeout, clearTimeout, Promise, Date, Intl, console };
+vm.runInNewContext(SRC, ctx);
+window.DashRapports.racine('3', { apiBase: '/api', onglet: 'marge' });
+setTimeout(() => {
+  const ca = () => (/kpi__value">([^<]*)</.exec(rendu) || [])[1];
+  const out = { avant: ca(), lus: lus.length };
+  ec.change({ type: 'change', target: { dataset: { ch: 's' }, value: 'Boulangerie', checked: true } });
+  out.secteur = ca(); out.lignes = (rendu.match(/rpt-grp/g) || []).length;
+  out.prm = (/data-type="marge-xlsx" data-prm="([^"]*)"/.exec(rendu) || [])[1];
+  out.lus2 = lus.length;
+  process.stdout.write(JSON.stringify(out));
+}, 20);
+JS);
+    $r = json_decode((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($h) . ' ' . escapeshellarg(__DIR__ . '/../public/dashboard/rapports.js') . ' 2>&1'), true);
+    @unlink($h);
+    $prm = is_array($r) ? json_decode(html_entity_decode((string) ($r['prm'] ?? ''), ENT_QUOTES), true) : null;
+    verifie('écran : un secteur coché recompte le CA (34 → 22) et le tableau, sans relire TF Buddy', is_array($r) && preg_match('/^34,00/u', (string) $r['avant']) === 1 && preg_match('/^22,00/u', (string) $r['secteur']) === 1
+        && $r['lignes'] === 2 && $r['lus'] === $r['lus2'], json_encode($r, JSON_UNESCAPED_UNICODE));
+    verifie('écran : l’Excel part avec les choix, jour=0, prix=1', is_array($prm) && json_decode((string) ($prm['choix'] ?? ''), true) === ['s' => ['Boulangerie'], 'c' => [], 'p' => []] && ($prm['jour'] ?? '') === '0' && ($prm['prix'] ?? '') === '1', json_encode($prm));
+}
 
 echo "\nL'écran des rapports, « aujourd'hui » du dashboard, le téléphone (05/12/2026, audit complet, part 3 : B6, B7, D1, D4)\n";
 $rjs = (string) file_get_contents(__DIR__ . '/../public/dashboard/rapports.js');

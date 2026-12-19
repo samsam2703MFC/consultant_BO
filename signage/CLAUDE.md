@@ -20,5 +20,17 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
 - **Avec le module Marketing** (dépôt `marketing`) : par HTTP seulement. Le module affiche la régie dans un cadre
   (`VITE_SIGNAGE_BASE`, `/signage/` par défaut) ; la régie lui demande qui est connecté par sa route de session
   (`server/marketing-sso.js`). Aucun fichier de l'un n'est lu par l'autre.
-- **Tests** : `npm ci && npm test` (101 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+- **Stories Facebook / Instagram** (18/12/2026, publication par le community manager du Marketing) : la régie
+  rend un film à scènes en 1080 × 1920, MP4 H.264 (`server/story-render.js`, page `public/render-story.html`,
+  table `mar_sig_story_render`), par `playwright-core` (Chromium dans `/opt/signage-chromium`,
+  `PLAYWRIGHT_BROWSERS_PATH` de l'unité ; `SIG_CHROMIUM_PATH` pour un autre binaire) et ffmpeg (4 Mbit/s au plus : 30 Mo pour
+  60 s), gardé sur le serveur (`data/stories/`, servi à `/signage/stories/<id>.mp4|jpg`) : le Social l'y reprend et le
+  verse dans la médiathèque de TF Buddy (pas d'OVH, 18/12/2026). Routes `/api/v1/story-*`, ouvertes aussi à la session du Marketing. Format Story de l'éditeur et
+  « Publier en story » : messages `regie:publier-story` / `regie:animation-prete` au Marketing
+  (`public/js/story-link.js`). Détail : `README.md`.
+- **Posts animés du Social** (18/12/2026) : `POST /api/v1/rendus-svg {svg, duree, largeur, hauteur}` → 202,
+  `GET /api/v1/rendus-svg/<id>` : un SVG animé par CSS rejoué image par image (`currentTime`) et rendu en MP4 par la même
+  file et les mêmes fichiers que les stories (`film_id` « svg »). Route **interne** : seulement depuis ce serveur, sans
+  Apache (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded` : 403). Détail : `README.md`.
+- **Tests** : `npm ci && npm test` (109 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
   serveur après livraison.

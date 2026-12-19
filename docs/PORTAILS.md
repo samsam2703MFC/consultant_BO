@@ -48,6 +48,42 @@ AI ». Ce sont les portails entre lesquels le SIÈGE passe, par une liste dérou
   application à part : il garde son API, ses tables `crm_`, sa livraison (`recrutement-deploy.yml`) et ses adresses.
 - Conception : `docs/superpowers/specs/2026-12-12-selecteur-portails-design.md`.
 
+### Le rail commun et les compteurs (17/12/2026, Sam : « il faut que la structure et le rail soient les mêmes », puis « ajoute les compteurs »)
+
+- **Un même rail pour les sept portails** : logo, liste des portails (le sélecteur ci-dessus, qui sert de titre),
+  recherche là où elle existe, au plus une action, groupes, pied de compte ; 246 px, haut et pied fixes, tiroir sous
+  1024 px. `shared/public/assets/js/rail.js` + `css/rail.css` font référence, copiés tels quels dans
+  `formation/public/formation/` et `trooper/public/trooper/admin/` (le Commercial les charge par `/commercial/assets/`) ;
+  le Marketing et le CRM ont `Rail.tsx` et sa copie de `rail.css` (`marketing/app/src/components/` et
+  `src/styles/`, `recrutement/app/crm/web/src/`).
+  `php shared/bin/tests_portails.php` vérifie les copies ; dessin et règles : `docs/DESIGN_SYSTEM.md` §8 ; le contenu de
+  chaque rail : l'annexe de la spec.
+- **Les compteurs** : chaque portail compte l'ouverture de ses écrans dans le registre du cockpit, table
+  `ceo_ecran_vue` (par jour, par écran, par personne), une fois tant qu'on reste sur l'écran ; la mesure part en
+  arrière-plan, son échec ne se voit pas. Clé `<portail>-<écran>` (`[A-Za-z0-9_-]`, 40 caractères au plus :
+  `formation-accueil`, `marketing-social-cal`, `agents-poste-<id>`) ; les clés du **Pilotage n'ont pas de préfixe** (une
+  clé sans préfixe connu est la sienne : les lignes d'avant le 17/12/2026 restent lisibles). Routes du cockpit :
+  `POST /ecrans/vue` {ecran, qui} ; `POST /ecrans/rail` {portail, entrees} (le rail se déclare au plus une fois par jour :
+  ses entrées, leur groupe et, pour une entrée à onglets, ses écrans ; gardé dans `ceo_app_setting` sous `rail:<portail>`,
+  fusionné à la liste gardée, une entrée non redéclarée depuis 7 jours ne se montre plus) ; `GET /ecrans/vues?jours=30|90&portail=<clé>`.
+  Module : `shared/src/usage_portails.php`.
+- **Qui compte** : toute identité du siège connectée, quel que soit son portail (`/ecrans/vue` et `/ecrans/rail` sont
+  « communs » dans la matrice) ; une identité de magasin ne compte rien. Le Pilotage, la Formation, Ouvertures et le
+  Commercial appellent l'API du cockpit qu'ils appellent déjà (`rail.js`, `Rail.vue` / `Rail.declarer` ; le cockpit par
+  `vueEcran`). Les autres relaient par leur API : le **Marketing** (`POST /api/v1/marketing/usage/ecran|rail`,
+  `UsageController.php`) et le **CRM** (`POST /usage/ecran|rail`, `lib/usage_relais.php`) appellent le cockpit de
+  serveur à serveur avec le jeton des portails (`X-Service-Token`), qui n'admet que leurs clés (`marketing-…`,
+  `recrutement-…`) ; **Troop** relaie par son back office (`api/admin.php`, ops `usage_ecran` et `usage_rail`) avec le
+  lien du siège (cookie signé, `tr_cockpit_api`). Les compteurs sont **réservés au siège** : l'espace boutique du
+  Marketing, une session de franchisé ou le mode cadre (`?cadre=cockpit`) ne comptent pas.
+- **L'écran « Usage des portails »** (Pilotage › Administration › Journal & diagnostic, `#/journal/usage`, à la place
+  d'« Usage de la console ») : un portail et une période (30 / 90 jours) ; une ligne par entrée du rail déclaré, rangée
+  comme le rail, ses onglets dessous ; ouvertures, personnes, dernière ouverture ; une entrée jamais ouverte en gris ;
+  « Hors du rail » pour un écran ouvert par un lien. Les boutons (vu / cliqué) restent pour le Pilotage seul.
+- Spec et plan : `docs/superpowers/specs|plans/2026-12-17-rail-unifie-portails*` ; maquettes `docs/maquettes/rail-unifie/`.
+  Tests : `php shared/bin/tests_usage_portails.php`, `node shared/bin/tests_rail.cjs`, `node shared/bin/tests_usage_ecran.cjs`,
+  `php trooper/tests/usage.php` ; l'essai des sept rails dans un navigateur : `node shared/bin/essai_rails.cjs`.
+
 ### La connexion commune (12/12/2026, Sam : « un log in général pour tous les consultants, une matrice des accès ; l'accès
 par le numéro de téléphone et un SMS »)
 
@@ -79,6 +115,21 @@ par le numéro de téléphone et un SMS »)
   Le cockpit y rend aussi les portails permis au compte et l'adresse de son « aller » vue du navigateur (`cockpitUrl` +
   `api/cockpit/acces/aller`) : la session du Marketing les garde (`p`, `a` du cookie signé) et chaque lien de son
   sélecteur passe par cet « aller ».
+- **Sans se reconnecter d'un portail à l'autre** (18/12/2026, Sam : « sauter d'un portail à l'autre sans jamais me
+  reloguer » ; audit et maquette `docs/maquettes/passage-portails/`) :
+  · le cookie `erp_s` vaut pour le **domaine parent** (`erpc_domaine_cookie` : atelierby.be, donc www et crm aussi) ; sur
+    une adresse IP ou localhost il reste propre à l'hôte. Un ancien cookie propre à l'hôte est retiré à l'écriture et
+    les deux sont lus (`erpc_cookies`, le premier valide gagne) ; une session lue est réécrite au domaine
+    (`erpc_session`, au plus toutes les 5 min) ; « se déconnecter » ferme toutes les sessions lues ;
+  · l'« aller » rendu avec le ticket est ABSOLU (`connexionCockpitAbsolu` : `cockpitUrl`, sinon `pil_api_url` en https),
+    jamais l'IP vue par le Marketing ; la page de connexion aussi (le `?retour=` d'un « aller » sans session y revient) ;
+  · `?retour=` accepte un chemin, le même hôte, ou une adresse https d'un hôte du même domaine (`erpc_meme_domaine`,
+    `connexionRetour` ; `permise()` de `connexion.js`) — jamais un autre site ni de l'http vers un autre hôte ;
+  · le CRM ouvre sa session tout seul depuis `erp_s` (`GET /session`, `crm_ouvrir_depuis_erp`, la règle du ticket :
+    portail `recrutement`, compte actif, rattachement par mot de passe une fois) ; sa déconnexion ferme aussi `erp_s` ;
+  · le Marketing propose « Se connecter avec mon téléphone » (bordeaux) au-dessus du compte de l'ERP : `GET …/session`
+    sans session rend `connexion_commune` = `pil_api_url` + `/acces/aller?vers=marketing` (null sans adresse publiée).
+    Son adresse reste l'IP en http (décision de Sam, 18/12/2026) : la connexion commune s'y fait par le ticket.
 - **Tables `erp_`** (communes) : `erp_comptes`, `erp_connexion_codes`, `erp_sessions`, `erp_tickets`,
   `erp_connexion_essais`, `erp_connexion_reglages`. **`shared/src/erp_connexion.php`** = COPIE IDENTIQUE dans le CRM
   (`app/crm/api/lib/erp_connexion.php`). Le SMS part par le CRM (SMSAPI, `POST …/integration/recrutement/sms-connexion`).

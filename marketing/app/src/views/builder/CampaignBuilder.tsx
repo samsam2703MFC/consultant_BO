@@ -9,7 +9,7 @@ import { staffBonusCeiling } from './StaffBonus'
 import LeverKpi from './LeverKpi'
 import Annexes from './Annexes'
 import TrackingStep from './TrackingStep'
-import { HUBS, HubAttached, HubHeader, HubStepper, HubSummary, LaunchBoard, SocialChannels, Traceability, hubIndexOf } from './Hub'
+import { HUBS, HubAttached, HubHeader, HubStepper, HubSummary, LaunchBoard, PublicationsCampagne, SocialChannels, Traceability, hubIndexOf } from './Hub'
 import PricingStep from './PricingStep'
 import PhotosStep from './PhotosStep'
 import OfferErpPromotions from './OfferErpPromotions'
@@ -25,7 +25,7 @@ import Aide from '../../components/Aide'
 import Erreur from '../../components/Erreur'
 
 /**
- * Assistant de création de campagne, en huit étapes.
+ * Assistant de création de campagne, en neuf étapes.
  *
  * Le découpage suit celui de la maquette de référence
  * (design_handoff_marketing_franchise/design/Reseau.dc.html) : cadrage, offre,
@@ -436,8 +436,8 @@ interface Step {
 }
 
 const STEPS: Step[] = [
-  // L'ordre suit les huit étapes de l'assistant (Hub.tsx, HUBS) : cadrage, cible, produits &
-  // offre, supports, contenus, budget & validation, planning, récap.
+  // L'ordre suit les neuf étapes de l'assistant (Hub.tsx, HUBS) : cadrage, cible, produits &
+  // offre, supports, contenus, publications, budget & validation, planning, récap.
   {
     key: 'framing',
     label: 'Type & cadrage',
@@ -562,6 +562,13 @@ const STEPS: Step[] = [
       d.image_url.trim() !== '' && d.format_ids.length === 0
         ? 'Choisissez au moins un format à décliner, ou retirez le visuel.'
         : null,
+  },
+  {
+    // Les publications Facebook et Instagram de la campagne, préparées par le community manager et validées par le
+    // franchiseur (18/12/2026). Jamais bloquante : une campagne peut se lancer sans publication.
+    key: 'publications',
+    label: 'Publications',
+    blocking: () => null,
   },
   {
     key: 'budget',
@@ -838,6 +845,7 @@ export default function CampaignBuilder({
                 <Traceability draft={draft} campaignId={savedId} />
               </>
             ) : null}
+            {here === 'publications' ? <PublicationsCampagne campaignId={savedId} /> : null}
             {here === 'budget' ? <BudgetStep {...shared} shops={shops.data ?? []} /> : null}
             {here === 'planning' ? <PlanningStep {...shared} /> : null}
             {here === 'review' ? (

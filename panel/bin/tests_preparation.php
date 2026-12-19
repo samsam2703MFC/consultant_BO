@@ -331,7 +331,7 @@ echo "Le code de la page (05/12/2026, audit complet, part 1)\n";
 $js = (string) file_get_contents(__DIR__ . '/../public/dashboard/preparation.js');
 verifie('A7 : une heure limite inchangée ne s’écrit pas', (bool) preg_match("/case 'coup-ok':.*?h === G\.heure && z === \(G\.fuseau \|\| 'Europe\/Brussels'\)\) \{ st\.coupure = null; rendre\(\); break; \}\s*ecrire\('reglages'/s", $js));
 verifie('A8 : le jour et l’heure de Bruxelles (aujourd’hui, l’heure du retrait proposée)', str_contains($js, "timeZone: 'Europe/Brussels'") && str_contains($js, 'const AUJ = () => BXL().j;') && str_contains($js, 'BXL(new Date(Date.now() + 60 * 60000))') && !str_contains($js, 'd.getHours()).padStart(2, \'0\') + \':\' + String(d.getMinutes()).padStart(2, \'0\'); };'));
-verifie('B5 : le total dit la commande en attente qu’il laisse de côté', str_contains($js, "(sans \${R.attente} \${pl(R.attente, 'commande', 'commandes')} en attente de paiement)") && substr_count($js, 'en attente de paiement') === 1);
+verifie('B5 retiré (18/12/2026, Sam : plus de phrase de résumé au-dessus des tableaux) : ni total ni commande en attente au-dessus de la liste, l’heure limite reste', !str_contains($js, '(sans ${R.attente}') && str_contains($js, '<span class="prp-coupure">${coup}'));
 $css = (string) file_get_contents(__DIR__ . '/../public/dashboard/preparation.css') . file_get_contents(__DIR__ . '/../public/dashboard/production-tfb.css');
 verifie('D4 : ni 500 ni 600 dans la Préparation et la Production', !preg_match('/font-weight:\s*[56]00/', $css));
 

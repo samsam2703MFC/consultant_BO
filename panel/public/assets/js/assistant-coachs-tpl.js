@@ -9,8 +9,7 @@ function tplCoachs(a, x){
   if (!a.coachs) { return ''; }
   const carte = c => `<section class="ac-coach">
     <header class="ac-tete">${c.avatar ? `<img src="${esc(c.avatar)}" width="56" height="56" alt="">` : '<span class="ac-sans"></span>'}
-      <div><b class="ac-nom">${esc(c.nom)}</b>${c.modifie ? '<i class="fi-pt" title="modifié, pas encore publié"></i>' : ''}
-        <span class="ac-def">Son métier : le ton, les objectifs 2026, ce qu’il vérifie. Son nom, son portrait et son humeur viennent de Troop.</span></div>
+      <div><b class="ac-nom">${esc(c.nom)}</b>${c.modifie ? '<i class="fi-pt" title="modifié, pas encore publié"></i>' : ''}</div>
       <button class="fi-lien" ${x.A(c.departs)}>Valeurs de départ</button></header>
     <div class="fi-liste ac-bloc"><h4>Le ton</h4><textarea class="ac-txt" rows="4" maxlength="1200" ${x.C(c.setTon)}>${esc(c.ton)}</textarea></div>
     <div class="fi-liste ac-bloc ac-obj"><div class="ac-axe-h"><h4>Objectifs 2026</h4><span class="ac-lab">vide : il ne le suit pas</span></div>
@@ -19,9 +18,9 @@ function tplCoachs(a, x){
       ${c.levierPrix ? '<p class="ac-non">Levier du food cost : les produits vendus sous la médiane des boulangeries concurrentes montent à la médiane, avec un lot qui garde le prix actuel pour qui prend plus.</p>' : ''}</div>
     ${c.axes.map(ax => `<div class="fi-liste ac-bloc ac-axe ${esc(ax.niveau)}"><div class="ac-axe-h"><h4>${esc(ax.lib)}</h4>
       <span class="ac-seg">${ax.choisir.map(n => `<button class="${n.on ? 'on' : ''}" ${x.A(n.go)}>${esc(n.lib)}</button>`).join('')}</span></div>
-      ${ax.niveau === 'non' ? `<p class="ac-non">Il n’en parle que si le franchisé le lui demande${ax.cle === 'controles' ? ', sauf les notes des photos de contrôle : tous les coachs les reprennent dans leur bilan' : ''}.</p>` : `<label class="ac-lab">Ce qu’il vérifie</label><textarea class="ac-txt" rows="3" maxlength="800" ${x.C(ax.setVerifie)}>${esc(ax.verifie)}</textarea>`}</div>`).join('')}
+      ${ax.niveau === 'non' ? `<p class="ac-non">Il n’en parle que si le franchisé le lui demande${ax.cle === 'controles' ? ', sauf les notes des photos de contrôle : tous les agents les reprennent dans leur bilan' : ''}.</p>` : `<label class="ac-lab">Ce qu’il vérifie</label><textarea class="ac-txt" rows="3" maxlength="800" ${x.C(ax.setVerifie)}>${esc(ax.verifie)}</textarea>`}</div>`).join('')}
   </section>`;
-  return `<p class="fi-pf-intro">Au dashboard des magasins, les douze agents de Troop remplacent Mr. Pierre, le Coach, le Coach Vente et le Professeur (04/12/2026) : leurs postes, leurs questions et leurs humeurs se règlent au back office de Troop. Reste ici le métier du Spécialiste vente, repris du Coach Vente : son ton, ce qu’il vérifie et les objectifs 2026 qu’il suit. Les chiffres viennent toujours de la fiche du magasin.</p>
+  return `<p class="fi-pf-intro">Le métier du Spécialiste vente : son ton, ce qu’il vérifie, les objectifs 2026 qu’il suit. Son nom, son portrait, ses questions et son humeur se règlent au back office de Troop.</p>
     <div class="ac-grille">${a.coachs.map(carte).join('')}</div>
     <p class="ac-non">Ce qu’il lit, KPI par KPI, et ce qu’il en fait : l’onglet <button class="fi-lien" ${x.A(a.ongletK)}>KPI</button>.</p>`;
 }
@@ -55,7 +54,7 @@ function tplQuestions(a, x){
   if (a.qIndispo) { return per + `<div class="fi-vide">${esc(a.qIndispo)}</div>`; }
   const q = a.q;
   if (!q) { return per; }
-  const barres = (L, cle) => L.length ? L.map(r => `<div class="ac-bar"><span>${esc(r[cle])}</span><b>${esc(r.n)}</b></div>`).join('') : '<p class="ac-non">Rien encore.</p>';
+  const barres = (L, cle) => L.length ? L.map(r => `<div class="ac-bar${r.ancien ? ' ancien' : ''}"><span>${esc(r[cle])}</span><b>${esc(r.n)}</b></div>`).join('') : '<p class="ac-non">Rien encore.</p>';
   return `${per}<p class="fi-pf-intro">Chaque question posée au dashboard est gardée : le magasin, l’agent qui a répondu, d’où elle vient, la réponse.</p>
     <div class="ac-kpis"><div><b>${esc(q.total)}</b><span>questions</span></div><div><b>${esc(q.magasins)}</b><span>magasins</span></div><div><b>${esc(q.duree)}</b><span>de réponse en moyenne</span></div><div><b>${esc(q.echecs)}</b><span>sans réponse</span></div></div>
     <div class="ac-trois"><section class="fi-grp"><h3>Par agent</h3><div class="fi-liste ac-pad">${barres(q.parCoach, 'coach')}</div></section>

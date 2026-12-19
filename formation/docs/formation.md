@@ -1043,6 +1043,15 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   nouveau (401 « Connectez-vous avec votre téléphone. ») : la fiche reste en v1.18 au serveur. SOP-PIL-01 v1.12 inchangée.
   Captures non refaites (garde d'accès, https coupé ; `dashboard.js` servi identique à la branche de déploiement). NL à
   relire. À décider : les couleurs de la carte (le code : rouge `--stop` ; la note de l'écran dit « bordeaux »).
+- **19/12/2026 — ART-PIL-01 v1.21 écrite, NON encodée** (dashboard jusqu'à `593f0b3f` du 18/12, 17 commits depuis
+  `57e7a57a`) : le fil du Plan d'action (`28e730fa`, « Mon plan d'action » : la prochaine visite, le fil par mois, À faire
+  / En cours / Fait ce mois-ci), la vignette de la visite active en tête de l'Opérationnel (`54611267`), « Coût matière
+  incomplet » et « Pourquoi » retirés du résumé du jour de TF Buddy (`6290ffc5`) — parties 2 et 11. Hors champ : accès
+  du dashboard par téléphone, PIN et SMS, agents de l'Assistant, Rapports › Ventes et marge, phrases de résumé des
+  tableaux, Factures par n° de TVA, Assistance. Encodage refusé de nouveau (401 « Connectez-vous avec votre téléphone. ») :
+  la fiche reste en v1.18 au serveur. SOP-PIL-01 v1.12 inchangée. Captures non refaites (garde d'accès ; fichiers servis
+  identiques à la branche de déploiement). NL à relire. À décider : une partie pour le Plan d'action ; l'accès de
+  l'encodeur.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)

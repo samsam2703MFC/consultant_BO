@@ -253,14 +253,14 @@ $TROOP['sans'] = [];
 echo "L'agent qui répond\n";
 $TROOP['recu'] = [];
 $a = agtChoisir('directeur-financier', 'Où en est mon mois ?', 2, $troop);
-verifie('l’agent choisi par le magasin : lui, sans demander à Troop qui la question regarde', $a['id'] === 'directeur-financier' && $a['devine'] === false && array_column($TROOP['recu'], 'op') === ['equipe'] && agtMoteur($a) === 'pierre');
+verifie('l’agent choisi par le magasin : lui, sans demander à Troop qui la question regarde', $a['id'] === 'directeur-financier' && $a['devine'] === false && array_column($TROOP['recu'], 'op') === ['equipe'] && agtMoteur($a) === 'commun');
 $a = agtChoisir('', 'Que publier sur Facebook ?', 2, $troop);
 verifie('sans agent choisi : celui que la question regarde, d’après Troop', $a['id'] === 'community-manager' && $a['devine'] === true && end($TROOP['recu'])['op'] === 'concerne');
 $TROOP['concerne'] = null;
 verifie('une question que personne ne revendique, ou un agent inconnu : l’assistant de direction', agtChoisir('', 'Bonjour', 2, $troop)['id'] === 'assistant-direction' && agtChoisir('pierre', 'Bonjour', 2, $troop)['id'] === 'assistant-direction');
 verifie('un navigateur resté sur l’écran d’avant (« professeur », « vente ») : leur successeur répond', agtChoisir('professeur', 'x', 2, $troop)['id'] === 'formateur' && agtChoisir('vente', 'x', 2, $troop)['id'] === 'specialiste-vente');
 verifie('les moteurs : le Formateur répond avec le manuel, le Spécialiste vente avec les prix et les bundles, les autres avec la fiche',
-    agtMoteur(agtChoisir('formateur', 'x', 2, $troop)) === 'professeur' && agtMoteur(agtChoisir('specialiste-vente', 'x', 2, $troop)) === 'vente' && agtMoteur(agtChoisir('acheteur', 'x', 2, $troop)) === 'pierre');
+    agtMoteur(agtChoisir('formateur', 'x', 2, $troop)) === 'professeur' && agtMoteur(agtChoisir('specialiste-vente', 'x', 2, $troop)) === 'vente' && agtMoteur(agtChoisir('acheteur', 'x', 2, $troop)) === 'commun');
 verifie('la clé gardée avec la question tient dans 20 caractères et reste propre à chaque agent', count(array_unique(array_map('agtCleGardee', array_keys(AGT_AGENTS)))) === 12
     && max(array_map(static fn ($k) => strlen(agtCleGardee($k)), array_keys(AGT_AGENTS))) <= 20 && agtNomsGardes()['responsable-producti']['nom'] === 'Responsable production');
 
@@ -296,8 +296,8 @@ $appels = [];
 $a = agtChoisir('specialiste-vente', 'Quel bundle créer ?', 2, $troop);
 amDemander($faits, 'Quel bundle créer ?', [], agtMoteur($a), 2, $faux, $a);
 $sys = implode("\n", array_column($appels[0]['system'], 'text'));
-verifie('le Spécialiste vente garde le métier du Coach Vente (prix, bundles), ses objectifs 2026 et leur état, sous son nom', str_contains($sys, 'Tu es Spécialiste vente') && !str_contains($sys, 'Tu es Coach Vente')
-    && str_contains($sys, 'expert de la vente au comptoir') && str_contains($sys, 'Food cost : 40 % au plus') && str_contains($appels[0]['messages'][0]['content'][1]['text'] ?? '', 'Bloc « objectifs »')
+verifie('le Spécialiste vente garde le métier du Coach Vente d’avant (prix, bundles), ses objectifs 2026 et leur état, sous son nom', str_contains($sys, 'Tu es Spécialiste vente') && !str_contains($sys, 'Coach')
+    && str_contains($sys, 'Ton métier : Spécialiste de la vente au comptoir') && str_contains($sys, 'Food cost : 40 % au plus') && str_contains($appels[0]['messages'][0]['content'][1]['text'] ?? '', 'Bloc « objectifs »')
     && in_array('prix_a_monter', array_column($appels[0]['tools'], 'name'), true), $sys);
 $appels = [];
 $a = agtChoisir('formateur', 'Comment ouvrir le magasin ?', 2, $troop);
@@ -305,8 +305,9 @@ amDemander(['aujourdhui' => date('Y-m-d') . ' (vendredi)', 'sommaire' => '1 · S
 $sys = implode("\n", array_column($appels[0]['system'], 'text'));
 verifie('le Formateur est l’agent du manuel (le Professeur d’avant), sous son nom', str_contains($sys, AIA_SYSTEME_PROF) && str_contains($sys, 'tu t\'appelles Formateur') && str_contains($appels[0]['messages'][0]['content'][0]['text'], 'Sommaire du manuel'), mb_substr($sys, -300));
 $appels = [];
-amDemander($faits, 'Ma journée ?', [], 'pierre', 2, $faux);
-verifie('sans agent (un appel d’avant) : le coach, comme avant', str_contains(implode("\n", array_column($appels[0]['system'], 'text')), 'Tu es Mr. Pierre'));
+$R = amDemander($faits, 'Ma journée ?', [], 'pierre', 2, $faux);
+verifie('sans agent (un appel d’avant, « pierre ») : pas d’appel au modèle, Mr. Pierre et le Coach sont retirés (18/12/2026)', $appels === [] && isset($R['erreur'])
+    && array_keys(AM_COACHS) === ['vente'] && !is_file(__DIR__ . '/../public/dashboard/avatars/pierre.svg') && !is_file(__DIR__ . '/../public/dashboard/avatars/coach.svg'), json_encode($R));
 
 echo "Les questions toutes prêtes\n";
 $Q = ep_assistant_questions();

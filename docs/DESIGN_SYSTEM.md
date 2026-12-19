@@ -609,47 +609,43 @@ Décidé par Sam le 26/11/2026 (« adapte ce style à tout le dashboard ») à p
 
 ## 8. Le rail (page ouverte seule)
 
+**Le rail commun des portails** (17/12/2026, spec `docs/superpowers/specs/2026-12-17-rail-unifie-portails-design.md`) :
+les sept portails du siège (Pilotage, Formation, Ouvertures, Commercial, Agents IA, Marketing, Recrutement) ont le même
+rail. On ne l'écrit pas à la main : on le rend à partir d'une définition.
+
+- **Les fichiers** : `shared/public/assets/js/rail.js` et `shared/public/assets/css/rail.css` font référence
+  (`Rail.html(def, actif)`, `Rail.boutonMenu()`, `Rail.vue(…)`, `Rail.declarer(…)`) ; copies identiques dans
+  `formation/public/formation/` (Formation et Ouvertures) et `trooper/public/trooper/admin/` ; le Commercial les charge
+  par son alias `/commercial/assets/`. Le Marketing et le CRM ont l'équivalent React, `Rail.tsx` (`<Rail>`,
+  `<BoutonMenu />`), avec sa copie de `rail.css` : `marketing/app/src/components/Rail.tsx` et `src/styles/rail.css`, dans le CRM
+  `recrutement/app/crm/web/src/Rail.tsx` et `src/rail.css`. Une copie qui diverge fait échouer `php shared/bin/tests_portails.php`.
+- **De haut en bas** : le logo (26 px, sans sous-titre) ; le nom du module, porté par la liste des portails
+  (`portails.js` / `Portails.tsx`), qui sert de titre et de sélecteur ; la recherche « Rechercher partout… » là où elle
+  existe (Pilotage, Recrutement), indice « Ctrl K » ; **au plus une action** (`sidebar__action` : « Nouveau bureau »,
+  « Nouvelle campagne », « Nouveau candidat ») ; les groupes et leurs entrées, du quotidien au rare, Administration puis
+  Applications (liens ↗ vers une autre application) en dernier ; le pied : nom, rôle, bouton carré « Se déconnecter »
+  (icône) et « <Portail> · v<build> ». Le haut et le pied restent en place : **seuls les groupes défilent**.
+- **Des onglets, pas des sous-écrans** : une entrée qui mène à plusieurs écrans voisins les porte en onglets de page
+  (§7.7 ; `ecrans` de l'entrée) ; l'onglet ouvert allume son entrée. Pas de sous-menu dans le rail.
+- 246 px partout ; Gotham 400, le 700 pour l'entrée active seule ; une icône par entrée (§8.4, le jeu `ICO` de
+  `rail.js`) ; aucune bande de couleur sur un bord.
+- **Mode incorporé** (§9, `html.is-embedded`) : `rail.css` cache le rail, le bouton Menu et le voile. Le back office de
+  Troop ouvert dans le cockpit (`?cadre=cockpit`) n'a pas de rail non plus.
+- L'essai des sept rails dans un navigateur (mesures, défilement, tiroir, comptage, registre en panne) :
+  `node shared/bin/essai_rails.cjs`.
+
 ### 8.1 Structure et mesures
 
-```css
-.sidebar { flex: 0 0 246px; background: #fff; border-right: 1px solid var(--line); overflow-y: auto; padding-bottom: 24px; }
+**`shared/public/assets/css/rail.css` fait foi** (et ses copies, §8) : le cadre à haut (`rail__haut`) et pied
+(`rail__bas`, `rail__compte`, `rail__quitter`, `rail__version`) fixes, les groupes qui défilent (`rail__groupes`), les
+entrées (`sidebar__item`, `sidebar__count`), l'action (`sidebar__action`), la recherche (`sidebar__search`,
+`rail__kbd`), le bouton Menu, le tiroir et son voile. On ne recopie pas ces règles ici : on lit `rail.css`. Les
+anciennes classes du rail (`sidebar__brand`, `sidebar__kicker`, `sidebar__account`) ne sont plus rendues.
 
-.sidebar__head { padding: 20px 16px 8px; }
-.sidebar__logo { height: 26px; display: block; }   /* img/logo.png (708 × 121), copié depuis marketing/public/img/ */
-.sidebar__kicker { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent);
-  font-weight: 400; margin-top: 9px; }              /* « Module Social », « Cockpit »… */
-
-.sidebar__back { padding: 6px 12px 4px; }
-.sidebar__back a { display: flex; align-items: center; gap: 9px; background: var(--paper); border-radius: 10px;
-  padding: 11px 13px; font-size: 13px; color: var(--muted-2); text-decoration: none; }   /* « Retour à l’ERP » */
-
-.sidebar__brand { margin: 10px 12px 0; padding: 8px 10px; font-size: 13px; font-weight: 400; color: var(--ink);
-  background: var(--table-head); border-radius: 9px; }   /* enseigne du périmètre : se lit, ne se choisit pas */
-
-.sidebar__groups { padding: 2px 12px 0; }
-.sidebar__group { margin-top: 18px; }
-.sidebar__group-label { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint);
-  font-weight: 400; padding: 0 10px 8px; }
-
-.sidebar__action { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 12px 8px;
-  padding: 9px 12px; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 400;
-  font-size: 13px; text-decoration: none; }        /* au plus un par rail : la création principale du module */
-.sidebar__action:hover, .sidebar__action.is-active { background: #6f1622; color: #fff; }
-
-.sidebar__item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 9px;
-  font-size: 13px; font-weight: 400; color: var(--muted-2); text-decoration: none; transition: all 0.15s; }
-.sidebar__item:hover { background: var(--paper); }
-.sidebar__item.is-active { background: rgba(141, 29, 44, 0.08); color: var(--accent); font-weight: 700; }  /* le seul gras du rail */
-
-.sidebar__item:focus-visible, .sidebar__back a:focus-visible, .sidebar__action:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.sidebar__account { display: grid; gap: 4px; margin: 18px 16px 0; padding: 10px 12px; border: 1px solid var(--line);
-  border-radius: 10px; font-size: 12px; }
-.sidebar__account.is-dev { border-color: rgba(141, 29, 44, 0.45); background: rgba(141, 29, 44, 0.04); }
-.sidebar__account-who { color: var(--ink); font-weight: 400; }
-.sidebar__account.is-dev .sidebar__account-who { color: var(--accent); }
-```
+**Une exception, au Pilotage** : quand la configuration donne `meta.erpUrl`, le cockpit pose encore, sous la liste des
+portails, le lien « Retour à l’ERP » en carte (`sidebar__back` : fond `--paper`, coins de 10 px ; sa règle est restée
+dans `shared/public/assets/ds/global.css`, pas dans `rail.css`). Sans `erpUrl`, pas de lien. Aucun autre portail ne
+l'a : ne le recopie pas ailleurs.
 
 | Entrée du rail | Fond | Texte + icône | Graisse |
 |---|---|---|---|
@@ -662,21 +658,23 @@ Mesures : entrée ≈ 34 px de haut, **accolées** (aucun espace entre elles), i
 
 ### 8.2 HTML
 
+Rendu par `Rail.html(def, actif)` (ou `<Rail def actif …>`) : ne le recopie pas, passe une définition.
+
 ```html
-<nav class="sidebar" aria-label="Navigation principale">
-  <div class="sidebar__head">
-    <img class="sidebar__logo" src="{racine du module}img/logo.png" alt="L'Atelier By">
-    <div class="sidebar__kicker">Module Social</div>
+<nav class="sidebar rail" data-rail="formation" aria-label="Navigation Formation">
+  <div class="rail__haut">
+    <div class="sidebar__head"><img class="sidebar__logo" src="img/logo.png" alt="L’Atelier By"></div>
+    <!-- la liste des portails, la recherche, l'action -->
   </div>
-  <div class="sidebar__back"><a href="{adresse de l'ERP, configuration}"><svg …><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Retour à l’ERP</a></div>
-  <div class="sidebar__groups">
+  <div class="sidebar__groups rail__groupes">
     <div class="sidebar__group">
-      <div class="sidebar__group-label">Pilotage</div>
-      <a class="sidebar__item is-active" aria-current="page" href="…"><svg …><path d="…"/></svg>Tableau de bord</a>
-      <a class="sidebar__item" href="…"><svg …><path d="…"/></svg>Calendrier</a>
+      <div class="sidebar__group-label">Formation</div>
+      <a class="sidebar__item is-active" aria-current="page" href="#/accueil"><svg class="ico" …><path d="…"/></svg><span class="sidebar__item-label">Accueil</span></a>
     </div>
   </div>
+  <div class="rail__bas"><div class="rail__compte">…</div><span class="rail__version">Formation · v1217</span></div>
 </nav>
+<div class="rail-voile" data-rail="voile"></div>
 ```
 
 ### 8.3 Comportement
@@ -686,12 +684,15 @@ Mesures : entrée ≈ 34 px de haut, **accolées** (aucun espace entre elles), i
 - Groupes dans l'ordre de l'usage : piloter → le cœur du module → les canaux → le budget → les **paramètres en
   dernier** ; 2 à 6 entrées par groupe ; libellés au nom de la chose (« Médiathèque », « Avis & fiches Google »).
 - Une entrée que le rôle ne peut pas ouvrir n'est **pas affichée** (pas grisée).
-- Compteurs (ex. « 3 posts à valider ») : le Marketing n'en a pas. Si ce module en a d'utiles, garde
-  l'information sous la forme d'un nombre en 11 px `--accent`, poussé à droite (`margin-left: auto`), sans
-  pastille pleine — et **signale-le** comme écart à valider.
-- Le rail est prévu pour un poste de travail (≥ 1024 px). N'invente pas de tiroir mobile : signale le besoin.
-- Le lien « Retour à l’ERP » du Marketing n'a pas encore de destination : ne copie pas ce manque, prends
-  l'adresse dans la configuration, ou signale qu'elle n'existe pas.
+- Compteurs (ex. « 3 posts à valider ») : un nombre en 11 px `--accent`, poussé à droite (`sidebar__count`, le `n` de
+  l'entrée), sans pastille ; rien à 0.
+- **Sous 1024 px, le rail devient un tiroir** : il se cache, et le bouton « Menu » (`Rail.boutonMenu()` /
+  `<BoutonMenu />`, rectangle à coins arrondis, trois traits), en tête de l'en-tête de la page, l'ouvre par-dessus la
+  page, avec un voile. Échap, le voile ou le choix d'une entrée le ferment ; une fenêtre élargie au-delà de 1023 px le
+  ferme aussi. Ouvert, le focus va à l'entrée active ; fermé, il revient au bouton Menu. L'état est la classe
+  `rail-ouvert` de `<html>` : n'en invente pas d'autre.
+- Le lien « Retour à l’ERP » n'existe plus qu'au Pilotage, et seulement quand `meta.erpUrl` le règle (§8.1) ; le
+  Marketing y a mis la liste des portails à la place.
 
 ### 8.4 Catalogue d'icônes (tracés `d`, à réutiliser pour les mêmes notions)
 

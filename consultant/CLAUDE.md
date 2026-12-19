@@ -96,6 +96,32 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   (Sam, 05/12/2026). La TVA ne se règle que dans la structure, la même pour tous : elle sert à lire les frais hors TVA
   face au CA hors TVA (groupes de catégories). Maquettes, choix et captures : `docs/maquettes/frais-fixes/LISEZMOI.md`.
   Tests : `php consultant/bin/tests_frais_fixes.php`.
+- **Accès & usage** (18/12/2026, `src/acces_usage.php`, préfixe `acu` ; écran `assets/js/acces-usage-*.js`,
+  `assets/css/acces-usage.css`, `acu-` ; Franchisés › Accès & usage, siège seul ; maquette
+  `docs/maquettes/acces-dashboard-magasin`) : les minutes du dashboard par magasin et par jour (7, 30, 90 jours), la
+  dernière connexion, les sessions ouvertes ; un magasin en tiroir (ses connexions, ses pages, « Fermer ses sessions ») ;
+  « Données à compléter » (e-mail, téléphone, adresse, TVA, IBAN de la fiche TF Buddy, GSM des Alertes SMS : rempli ou
+  non, jamais la valeur ; « pas lu » si TF Buddy ne répond pas) ; le réglage « Exiger la connexion des magasins »
+  (409 tant que la connexion du siège n'est pas fermée) ; « Les applications des magasins » (18/12/2026, `applications`
+  de la réponse, `ACCES_APPLICATIONS` de `shared/src/acces.php`) : chaque application et son accès quand c'est exigé
+  (connexion du magasin, appareil ouvert, lien personnel). Quand c'est exigé, les liens du suivi (`/suivi/`) et de
+  l'audit des fournisseurs (`/audit/`) demandent aussi la connexion du magasin du lien (détail : `shared/CLAUDE.md`). Captures au banc : `node
+  docs/maquettes/acces-dashboard-magasin/capturer-code.cjs`. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
+- **Coût incomplet · TF Buddy** (18/12/2026, Sam : « Le résumé du jour (TF Buddy) — take from dashboard franchisé,
+  retravailler tout le manquant dans le cockpit de pilotage (recette, emballage…) », puis « Fais avec reco » ; maquette et
+  captures `docs/maquettes/cout-incomplet/`) : 3e onglet de Complétude ERP › Recettes à corriger (`vm-bascule`), siège
+  seul. `src/cout_incomplet.php` (préfixe `cin`) lit par l'API de TF Buddy, en GET seulement (jamais `flatten`) : les
+  ventes `COST_INCOMPLETE` de 30 jours (`statistics/sales/product-category-groups`), la raison de chaque produit
+  (`daily-summary › cost_details`, un jour par appel, gardé 40 jours), `products/available` (`id_recipe`, `id_package`),
+  `recipes/{id}/cost` (un jour) et `packages/{id}/cost`. Trois groupes : **Emballages** (une ligne par emballage, le
+  tiroir : ses matières et leur prix par magasin, « Poser le prix » → fiche matière, ses produits), **Recettes** (sans
+  recette, formule, vide, à configurer, emballage dans la recette, matière sans prix, pesé, supplément, portion : les
+  gestes de Recettes à corriger) et **Coût gardé à la vente** (recette complète aujourd'hui : rien à faire). Quand
+  `daily-summary` est refusé, la cause est **déduite** (recette et emballage lus) et c'est écrit. Routes
+  `GET /verification/cout-incomplet[?rafraichir=1]` (analyse gardée 1 h) et `GET /verification/cout-incomplet/emballage?id=`.
+  Écrans `assets/js/verification-cout-{vals,tpl}.js`, styles `cim-` de `verification.css`. Le dashboard ne dit plus le
+  coût (`ep_caisse_resume_jour`, `panel/`). Tests : `php consultant/bin/tests_cout_incomplet.php` ; captures :
+  `node docs/maquettes/cout-incomplet/capturer-code.cjs <analyse.json> <fixtures>`.
 - **Checklist « Période de Fêtes »** (04/12/2026, Sam) : `bin/checklist_periode_fetes.php` crée au panel, par le moteur de
   l'assistant Tâches (`tkConstruire`) et le compte du cockpit, « 1.2.03 · Période de Fêtes » : dégustations de bûches et de
   galettes samedi et dimanche, photo des bons de commande sur le comptoir chaque jour, toutes à 11:00, obligatoires, photo
@@ -170,7 +196,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   description, sans elle TF Buddy rend 201 et `inserted_id` 0 sans rien garder) ;
   les 5 conflits relevés (références materiel, tenues, prix, obligatoires d'Ouverture ; module msp) sont tranchés par Sam
   (10/12/2026, `VTT_RESOLUTIONS`) : Ouverture a ses références `*_ouverture`, « Client mystère » son module `mystere` (néerlandais
-  « Mysterieklant ») ; `ECRIRE` refuse toujours (sortie 2) tant qu'un autre conflit reste. Maquettes et captures réelles : `docs/maquettes/types-visite/lot2/`. L'assistant des types (10/12/2026, Sam ; conception `docs/superpowers/specs/2026-12-10-visites-assistant-types-design.md`) : « + Nouveau type » et « Assistant du type » construisent un type en 4 étapes (le type, partir de rien, d'un type ou de checklists TF Buddy lues par `GET /visites/checklists-tfb` et `GET /visites/checklists-tfb/{id}/taches`, les contrôles, vérifier et écrire par `PUT /visites/cadre` puis `PUT /visites/types/{code}/formulaire` et les réglages changés ; porte fermée : l'étape 4 n'écrit rien, bouton grisé, d'après `ecrituresOuvertes` de `GET /visites/controles`), et « + Checklist TF Buddy » en reprend une dans le type ouvert ; écrans `assets/js/suivi-assistant.js` et `suivi-assistant-tpl.js`, captures et vérifications `docs/maquettes/types-visite/assistant/reel.js`. Le visuel de l'ajout (17/12/2026, `docs/maquettes/checklists-visuel/LISEZMOI.md`) : une barre « Contrôles » (+ Tâche, + Checklist TF Buddy, + Module) au-dessus de la liste, l'ajout ouvert dessous, un seul module par checklist reprise, des modules repliables avec « + ici ». Les questions écrites (17/12/2026, Sam, `src/visites_questions_ia.php`, `docs/maquettes/types-visite/questions/LISEZMOI.md`) : 4e source de l'étape 2, « De questions écrites » — une question par ligne, mise en forme par Claude (`POST /visites/questions-ia` mode `forme`, siège seul, rien d'écrit ; 503 sans clé Anthropic : l'écran fait alors la mise en forme simple, sans IA) ou proposée (mode `proposer`) ; les questions gardées deviennent des tâches de visite à créer, écrites à l'étape 4. Tests : `php consultant/bin/tests_visites_questions_ia.php`, `node consultant/docs/maquettes/types-visite/questions/reel.js`. Changer le module d'une tâche de visite la déplace dans sa sous-catégorie TF Buddy (`vtPatchTache` avec `sousCategorie`, depuis `PUT /visites/controles/{tache}` et `PUT /visites/types/{code}/formulaire` ; refus : 424, le module du cockpit ne change pas) ; une tâche du magasin, jamais.
+  « Mysterieklant ») ; `ECRIRE` refuse toujours (sortie 2) tant qu'un autre conflit reste. Maquettes et captures réelles : `docs/maquettes/types-visite/lot2/`. L'assistant des types (10/12/2026, Sam ; conception `docs/superpowers/specs/2026-12-10-visites-assistant-types-design.md`) : « + Nouveau type » et « Assistant du type » construisent un type en 4 étapes (le type, partir de rien, d'un type ou de checklists TF Buddy lues par `GET /visites/checklists-tfb` et `GET /visites/checklists-tfb/{id}/taches`, les contrôles, vérifier et écrire par `PUT /visites/cadre` puis `PUT /visites/types/{code}/formulaire` et les réglages changés ; porte fermée : l'étape 4 n'écrit rien, bouton grisé, d'après `ecrituresOuvertes` de `GET /visites/controles`), et « + Checklist TF Buddy » en reprend une dans le type ouvert ; écrans `assets/js/suivi-assistant.js` et `suivi-assistant-tpl.js`, captures et vérifications `docs/maquettes/types-visite/assistant/reel.js`. Le visuel de l'ajout (17/12/2026, `docs/maquettes/checklists-visuel/LISEZMOI.md`) : une barre « Contrôles » (+ Tâche, + Checklist TF Buddy, + Module) au-dessus de la liste, l'ajout ouvert dessous, un seul module par checklist reprise, des modules repliables avec « + ici ». Les questions écrites (17/12/2026, Sam, `src/visites_questions_ia.php`, `docs/maquettes/types-visite/questions/LISEZMOI.md`) : 4e source de l'étape 2, « De questions écrites » — une question par ligne, mise en forme par Claude (`POST /visites/questions-ia` mode `forme`, siège seul, rien d'écrit ; 503 sans clé Anthropic : l'écran fait alors la mise en forme simple, sans IA) ou proposée (mode `proposer`) ; les questions gardées deviennent des tâches de visite à créer, écrites à l'étape 4. Tests : `php consultant/bin/tests_visites_questions_ia.php`, `node consultant/docs/maquettes/types-visite/questions/reel.js`. Retirer (18/12/2026, `docs/maquettes/types-visite/retirer-helpdesk/`) : × par ligne, « Retirer le module », « Tout retirer », « Tout remettre » ; une tâche retirée sort de la checklist « Visite · … » à l'enregistrement et reste dans TF Buddy ; un type sans contrôle ne s'enregistre pas (422 au serveur, bouton grisé). Le réglage « Formulaire du helpdesk » du type (`formulaireHelpdesk`, oui par défaut) ouvre ou non le formulaire de la page du lien d'une visio. Changer le module d'une tâche de visite la déplace dans sa sous-catégorie TF Buddy (`vtPatchTache` avec `sousCategorie`, depuis `PUT /visites/controles/{tache}` et `PUT /visites/types/{code}/formulaire` ; refus : 424, le module du cockpit ne change pas) ; une tâche du magasin, jamais.
+- **Réunion opérationnelle visio** (18/12/2026, Sam : « Point consultant / franchisé en visio », 10 questions, la checklist
+  principale de la réunion hebdomadaire de 45 min ; maquette `docs/maquettes/reunion-visio/`) : 9e type livré,
+  `reunion_visio` (`vcTypeReunionVisio`), visio, 45 min, annoncée, formulaire du helpdesk à Oui, sans rapport automatique ;
+  4 modules (`rv_*`), 10 questions en texte libre (hors score, FR et NL), 6 tâches. Le cadre compte aussi par semaine
+  (`VC_PAR`, attendu du mois = nb × ses lundis) ; le type pose d'office « 1 / sem. » dans chaque magasin (`cadreDefaut`,
+  `vcCadreParDefaut`, lignes `defaut`) tant que le cadre réglé ne le nomme pas ; la visite due ne compte pas les types en
+  visio. Dans TF Buddy : l'action « visites-types-tfb » (essai, ECRIRE). Banc : `php consultant/bin/tests_visites_types.php`.
+  Reprise dans un autre type (18/12/2026, Sam : « je load une checklist et les tâches qui vont avec ») : « + Checklist TF Buddy »
+  trouve aussi les checklists « Visite · … » ; une tâche de visite y garde son module (`module` / `moduleNom` de
+  `GET /visites/checklists-tfb/{id}/taches`), sans « Dans le module » quand toutes ont le leur : rien ne se déplace dans TF
+  Buddy. Geste et captures : `node consultant/docs/maquettes/reunion-visio/capturer-checklist.cjs`.
 - **Rapport automatique** (10/12/2026, lot 3, Sam ; conception `docs/superpowers/specs/2026-12-09-visites-types-controles-rapport-design.md`) :
   pour un type de visite à `rapportAuto` (figé dans la visite à la création, colonne `con_visite.rapport_auto`, avec
   `enreg_accord_le` / `enreg_accord_par`, `VC_SCHEMA` 3), la visite est enregistrée avec l'accord du franchisé, transcrite, et
@@ -196,6 +233,70 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   « · proposé » / « · validé », Valider / Reprendre ; l'écran n'envoie que les champs changés, la phrase par défaut est
   `suRapportPhraseDefaut`). Banc : `php consultant/bin/tests_visites_rapport_auto.php`. Captures du code réel et vérifications :
   `node consultant/docs/maquettes/types-visite/lot3/reel-tablette.js`, `reel-courriel.js`, `reel-rapport.js` (`LISEZMOI.md`, « Après réel »).
+- **Tâches du bureau** (18/12/2026, Sam : « je dois aussi pouvoir moi-même rajouter une tâche au helpdesk vers un autre
+  consultant ou franchisé », puis « Coder avec les recos » ; maquette `docs/maquettes/helpdesk-nouvelle-tache`) : « + Nouvelle
+  tâche » de Franchisés › Demandes des franchisés (`helpdesk-vals.js` `valsNouvelle`, `helpdesk-tpl.js` `nouvelle`) ;
+  `POST /helpdesk/taches` et `GET /helpdesk/consultants` (`/panel/consultants`), siège seul (`src/helpdesk.php`, table
+  `con_hdk_tache`). Pour un consultant : `POST /cases` SANS `shop_id`, attribuée (`PATCH /cases/{id}/consultant`), le magasin
+  gardé au cockpit et jamais montré au magasin (`hdkFiltrerMagasin`, aussi dans `panel/src/assistance_tfb.php`). Pour le
+  franchisé : sous son magasin, « tâche du bureau » dans Assistance › Mes demandes, où il répond
+  (`POST /dashboard/assistance/tache/repondre`, gardée dans `con_hdk_tache` : TF Buddy n'a pas de commentaire sur une
+  demande). Toujours « En cours » avec sa date limite ; SMS au consultant (son numéro de « SMS au bureau ») ou au franchisé
+  (`suTel`) ; sans réponse : « issue incertaine », jamais renvoyée. Pas des actions du plan (lues dans son fil, 18/12/2026), sauf
+  cochée « Dans le plan d'action » (18/12/2026, Sam ; `docs/maquettes/helpdesk-tache-plan`) : pour le franchisé seul
+  (422 pour un consultant), l'échéance est alors 7, 14, 30, 60 ou 90 jours (`HDK_PLAN_DELAIS`, `delaisPlan` de
+  `GET /helpdesk/consultants`) et `hdkTacheAuPlan` crée aussi l'action (`con_visite_action`, `client_id`
+  `hdk-tache-<n°>`, une fois ; « tâche du bureau » dans le fil, qui ne montre pas la tâche une seconde fois). Pas encore vu en ligne : que
+  TF Buddy accepte `POST /cases` sans `shop_id` avec le compte admin. Tests : `php consultant/bin/tests_helpdesk_taches.php` ;
+  gestes : `node consultant/docs/maquettes/helpdesk-nouvelle-tache/capturer-code.cjs`.
+- **Le fil du Plan d'action** (18/12/2026, Sam : « dans le plan d'action on doit pouvoir avoir un fil (comme celui de
+  franchisé suivi) … », puis « Coder avec les recos » ; maquette `docs/maquettes/plan-action-fil`) : `src/plan_fil.php`
+  (préfixe `paf`), écran `panel/public/dashboard/plan-fil.js` (remplace la liste du Plan d'action du dashboard). Routes sous
+  `/dashboard/plan-action/` (session du magasin, son seul magasin) : `GET …/fil?shop=&mois=` (actions sans `propose` ni
+  `interne`, rapports envoyés par `suRapportFranchiseVue` — la vue de « Mon suivi » —, prochaine visite, client mystère
+  montré ; selon `voit` ; 12 mois, 36 au plus ; jamais le commentaire d'un pas ni le fil interne du siège), `POST …/correction`,
+  `…/photo-visio`, `…/lu` (les gestes de « Mon suivi » : `suCorrectionDuMagasin`, `suPhotoVisioDuMagasin`,
+  `suRapportLuParMagasin`, que les routes au jeton appellent aussi). La visite active (18/12/2026, maquette
+  `panel/docs/maquettes/visite-active`) : `GET …/visite-active?shop=` (`pafVisiteActive` : la visite du jour, annoncée et
+  montrée si `voit.prochaine`, sinon une fois commencée ; en cours 15 minutes avant jusqu'à 30 après la fin ; jamais de
+  jeton) et `POST …/sujets {shop, visite}` (`pafLienSujets` : le lien de la page des sujets du participant franchisé). Les tâches du bureau y sont lues par l'écran
+  (`/dashboard/assistance/demandes`), sans devenir des actions. Au téléphone on lit. Tests :
+  `php consultant/bin/tests_plan_fil.php` ; gestes : `node consultant/docs/maquettes/plan-action-fil/capturer-code.cjs`.
+- **Visio : lien, sujets, compte rendu, preuve** (18/12/2026, Sam, puis « Coder avec les recos » ; maquettes et choix
+  `docs/maquettes/visio-sujets/LISEZMOI.md`) : `src/visio_reunion.php` (préfixe `vio`), `src/helpdesk_courriels.php` (`hdc`).
+  Une visite en visio a ses participants (`con_visio_participant`, un jeton par personne, **jamais rendu au cockpit**, R31) et
+  ses sujets (`con_visio_sujet`, les demandes du helpdesk du magasin, ouvertes cochées par défaut). L'ordre du jour d'une visio
+  à participants part à chacun avec son lien (`/reunion/?j=`, page publique : la réunion seule, le formulaire du helpdesk tel
+  quel, les photos avant la visio ; routes `/visio/reunion…` avant la garde). Au bureau, `assets/js/visio-cr.js` sous la
+  visite (visites/) : la réponse et le statut après la visio de chaque sujet (repartent au helpdesk), les actions (Pour
+  franchisé ou franchiseur, Qui, P0/P1/P2, échéance d'après `suRegles` › delais) ; « Terminer et envoyer » est rejouable
+  (client_id `vio-<visite>-<clé>`) puis 409, le PDF part à chaque participant. Une action est `PA-<id>` ; celle du franchiseur
+  (`con_visite_action.pour`) se lit chez le magasin, sans photo (409 sur `POST /suivi/franchise/correction` et `PUT /plans`).
+  `POST /plans/{id}/terminer` exige une preuve (capture d'écran, photo genre `preuve`, ou courriel reçu à helpdesk@), puis
+  la confirmation part de helpdesk@ aux participants (une fois, `confirme_le`). La boîte helpdesk@ est relevée par IMAP au
+  cron du helpdesk (`GET /helpdesk/courriels/cron?jeton=`) dès que ses clés existent (`helpdesk_imap_serveur`,
+  `helpdesk_imap_utilisateur`, `helpdesk_imap_mot_de_passe`, `helpdesk_courriel`) ; « PA-n » dans l'objet rattache le
+  courriel. La page du lien parle français et néerlandais (18/12/2026 : la langue du magasin, le français au consultant,
+  « FR · NL » en haut, `?l=` ; `vioLangue`, `vioT`) ; courriels et PDF en français. Le formulaire n'y est que si le type de la visite a « Formulaire du helpdesk » à Oui (`vioFormulaireHelpdesk`, 18/12/2026 ; sinon 409), et pour le seul participant consultant (18/12/2026, Sam : « c'est le consultant qui remplit le helpdesk, donc le franchisé a seulement la vue » : 409 pour les autres, la phrase « Une question de plus ? » du courriel au consultant seul). Tests : `php consultant/bin/tests_visio_reunion.php` ;
+  gestes : `node docs/maquettes/visio-sujets/capturer-etape2.cjs`, `capturer-code.cjs`, `capturer-nl.cjs`.
+- **Relecture du rapport : la checklist entière, la revue du contrôle qualité** (18/12/2026, Sam, puis « Coder avec les
+  recos » ; maquette et captures `docs/maquettes/checklist-franchise-ia/LISEZMOI.md`) : `src/rapport_relecture.php` (préfixe
+  `rrl`). À l'étape 5, la carte « La checklist » liste tous les points (`suChecklistPoints`) ; « Corriger via IA »
+  (`POST /suivi/rapport/{id}/corriger`, Claude, orthographe et mise en forme seulement, rien d'écrit) propose dans des cases,
+  « Valider » garde (`POST …/commentaires`, dans `con_visite.rapport` › `commentaires` ; la tablette n'est jamais réécrite).
+  La revue du contrôle qualité : la photo et le score sur 5 lus (`aqScore`, déduit du bilan : 5, −1 par « à surveiller »,
+  2 au plus avec un non conforme, 1 avec deux), la note « Pourquoi ? » du franchisé corrigée par l'IA puis validée
+  (`POST …/qualite`, `qualiteNotes`). Tout est refusé (409) une fois le rapport envoyé. Le franchisé (fil du Plan d'action,
+  « Mon suivi », PDF) lit la checklist par module (`suChecklistFranchise`) et la revue (photo, score, note ; sans photo
+  sur la page au lien, qui n'a pas de session). Tests : `php consultant/bin/tests_rapport_relecture.php`,
+  `php consultant/bin/tests_autocontrole.php` ; gestes : `node docs/maquettes/checklist-franchise-ia/capturer-code.cjs`.
+- **Origine des demandes du helpdesk** (18/12/2026, Sam ; `docs/maquettes/origine-demandes/LISEZMOI.md`) : colonne
+  « Origine » après « Réf. » dans Demandes des franchisés, son filtre et son choix sur la fiche. Déduite
+  (`hdkOrigineDeduite` : Automatique pour `webshop_billing_vat_conflict`, Formulaire quand la ligne de `con_hdk_demande` a
+  ses photos, Réunion sur place sur `meeting_title` / `meeting_date`, sinon TF Buddy) ou choisie (`POST
+  /helpdesk/demandes/{id}/origine`, `HDK_ORIGINES`, colonnes `origine`, `origine_par`, `origine_le`) : le choix l'emporte.
+  Une ligne que le cockpit crée pour autre chose que le formulaire a toujours `photos` NULL. Tests :
+  `php consultant/bin/tests_helpdesk.php`, `node consultant/docs/maquettes/origine-demandes/verifier.cjs`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

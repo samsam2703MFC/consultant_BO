@@ -37,6 +37,7 @@ use Marketing\Controller\SessionController;
 use Marketing\Controller\SettingsController;
 use Marketing\Controller\ShopSupportController;
 use Marketing\Controller\UploadController;
+use Marketing\Controller\UsageController;
 use Marketing\Support\Router;
 
 return static function (Router $router): void {
@@ -63,6 +64,7 @@ return static function (Router $router): void {
     $catalogues = new CatalogueController();
     $shopCatalogues = new CatalogueIntegrationController();
     $mediaFiles = new MediaFileController();
+    $usage      = new UsageController();
 
     // Session — publique : elle ne dit que si l'appelant est authentifié.
     // Le front s'en sert pour savoir s'il est embarqué dans l'ERP, auquel cas
@@ -73,6 +75,11 @@ return static function (Router $router): void {
     $router->delete('/api/v1/marketing/session', [$session, 'close'], true);
     // Le passage depuis le cockpit (ticket d'une minute de la connexion commune) : publique, comme la connexion.
     $router->post('/api/v1/marketing/session/ticket', [$session, 'ticket'], true);
+    // Les compteurs du rail commun (17/12/2026) : l'écran ouvert et les entrées du rail, relayés au Cockpit (POST
+    // /ecrans/vue et /ecrans/rail, jeton des portails) avec le nom du consultant. Session exigée ; un Cockpit muet ne se
+    // voit pas (200 {ok: true}).
+    $router->post('/api/v1/marketing/usage/ecran', [$usage, 'ecran']);
+    $router->post('/api/v1/marketing/usage/rail', [$usage, 'rail']);
 
     // ── Vitrine ────────────────────────────────────────────────────────────
     // La seule route publique du module, et la seule écrite au format du

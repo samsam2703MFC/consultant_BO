@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Tests des bundles du Coach Vente (src/franchise/bundles.php, 17/11/2026) — sans base, sans réseau, sans panel.
+ * Tests des bundles du Spécialiste vente (src/franchise/bundles.php, 17/11/2026) — sans base, sans réseau, sans panel.
  *
  *   php bin/tests_bundles.php
  *

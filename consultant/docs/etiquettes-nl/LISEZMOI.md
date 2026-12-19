@@ -82,3 +82,32 @@ trois produits (le nom français ne change pas) :
 
 Envoi : Actions › « Envoi — étiquettes NL à TF Buddy » › Run workflow, `plan` = `plan_feesttaart.json`, `confirmer` =
 `essai` puis `ECRIRE`. Avec ce plan, seules ces traductions partent (`--seulement=traductions --sans-matieres`).
+
+## Gluten des bûches et des produits à biscuit (18/12/2026)
+
+Demande de Sam du 18/12/2026 : « rajouter gluten comme allergène dans toutes les bûches et partout où il y a du
+biscuit ». `plan_gluten_biscuit.json` ajoute le gluten (et rien d'autre, rien n'est retiré) à 23 matières de la cuisine
+centrale qui ne l'avaient pas, relevées le 18/12 par l'API (`/shops/2/recipes/{id}/cost`, allergènes de chaque matière) :
+
+- les 6 bases de bûches (chocolat, praliné, cheesecake ; 16 cm et individuelle), qui n'avaient aucun allergène ;
+- les 8 entremets dont la fiche du webshop dit « sur un biscuit » ou « biscuit aux amandes » (Duo Chocolat, Duo
+  Framboise & Passion, Bombe Chocolat, Bombe Citron en 120 Ø ; Duo Chocolat, Duo Framboise & Passion, Javanais,
+  Misérable en individuel) ;
+- les crèmes glacées Spéculoos (200 et 600 ml) et les 7 Melocakes qui ne l'avaient pas (le Melocake Spéculoos l'a déjà).
+
+Les biscuits de la Biscuiterie, les cookies, financiers, sablés et plaques de biscuit l'avaient déjà. Le gluten d'une
+matière passe dans les allergènes de chaque produit qui l'utilise (`grouped_allergens` : étiquettes, webshop).
+
+Pas dans le plan : les produits sans recette dans TF Buddy (Spéculoos Saint-Nicolas 100 g, Tarte Sucre & Spéculoos,
+les deux Colis Cadeau « Biscuit ») — rien à quoi accrocher l'allergène, il faut d'abord leur recette ; le Rocher Coco
+(noix de coco, sans farine) ; les entremets et mignardises dont la fiche ne dit pas biscuit (Opéra, Forêt Noire,
+Tiramisu, Bagatelle, Chambord, Petit Louis, Réveillon…), à confirmer par Sam — confirmé le même jour, voir plus bas.
+
+Envoi : Actions › « Envoi — étiquettes NL à TF Buddy » › Run workflow, `plan` = `plan_gluten_biscuit.json`, `confirmer`
+= `essai` d'abord, puis `ECRIRE`. Le plan doit être en ligne sur le serveur (mise en ligne du cockpit) avant l'envoi.
+
+Le même jour, Sam : « Oui ajoute-les ». `plan_gluten_entremets.json` ajoute le gluten aux 27 matières de la centrale
+des entremets restants (4/6 personnes et individuels : Chambord, Forêt Noire, Framboise & Chocolat, Passion & Chocolat,
+Petit Louis, Tiramisu, Bombe Chocolat, Bagatelle, Choco & Noisette, Duo Chocolat & Passion, Opéra), des 10 mignardises
+et des 3 entremets Réveillon. Pas le Merveilleux (meringue, crème fouettée, chocolat : pas de biscuit), ni les mousses
+et crèmes en pot. Même envoi, `plan` = `plan_gluten_entremets.json`.

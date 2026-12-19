@@ -1,0 +1,21 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Ventes et marge : avant / après</title><style>
+body { margin: 0; padding: 28px; background: #F7F3EC; font: 14px/1.4 Arial, sans-serif; color: #222; width: 2300px; }
+h1 { font-size: 22px; margin: 0 0 4px; } p.s { margin: 0 0 18px; color: #666; }
+.g { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 28px; }
+h2 { font-size: 16px; margin: 0 0 8px; color: #8D1D2C; } img { width: 100%; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+ol { margin: 6px 0 0 18px; padding: 0; color: #444; }
+</style><body>
+<h1>Les chiffres › Rapports › Ventes et marge · avant / après</h1>
+<p class="s">Banc, montants FICTIFS. L’après est posé sur la page d’aujourd’hui ; rien n’est encore codé.</p>
+<div class="g"><div><h2>Avant</h2><img src="avant.png"></div><div><h2>Après</h2><img src="apres.png">
+<ol><li>Trois listes à cocher : secteurs, catégories, produits (chacune limitée par la précédente, avec une recherche).</li>
+<li>« Jour par jour » : chaque jour l’un sous l’autre au lieu de la somme de la période.</li>
+<li>« Prix et marge » : décoché, le fichier n’a que les quantités.</li><li>Un bouton Excel (.xlsx) et un « A4 en grand » (pour l’atelier), à côté du PDF et du CSV.</li><li>Les poubelles du jour : à côté des pièces vendues, les pièces jetées, si le magasin a encodé ses pertes ce jour-là (sinon « pas encodé »).</li></ol></div></div>
+<div class="g2"><div><h2>La liste des secteurs, ouverte</h2><img src="secteurs.png"></div><div><h2>La liste des produits, avec une recherche</h2><img src="produits.png"></div></div>
+<h2 style="margin-top:28px">L’A4 en grand, pour l’atelier : le gabarit des documents, texte 20 % plus grand</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:28px;align-items:start">
+<div><p class="s">☑ Jour par jour · ☐ Prix et marge · une page par jour (page 1 sur 4)</p><img src="a4-atelier-jour-par-jour-1.png"></div>
+<div><p class="s">Un jour sans perte encodée : la colonne Jetés dit « — » (page 3)</p><img src="a4-atelier-jour-par-jour-3.png"></div>
+<div><p class="s">☐ Jour par jour · ☑ Prix et marge · la période (1 page)</p><img src="a4-periode-avec-prix-1.png"></div></div>
+</body></html>

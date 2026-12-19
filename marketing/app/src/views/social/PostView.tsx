@@ -42,6 +42,7 @@ import * as Montages from './montage'
 import type { DiapoBilan, GabaritBilan, LigneBilan, Montage } from './montage'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
 import { CarteVerificationPost } from './VerificationCm'
+import Heure24 from '../../components/Heure24'
 
 /**
  * « Créer un post » — l'écran du module Social & Ads (social/public/SA Post.dc.html et son studio
@@ -4284,7 +4285,7 @@ function Post({ etat, serveur, avis, props }: { etat: EtatSocial; serveur: Serve
                   {later ? (
                     <>
                       <input type="date" className="pst__champ" aria-label="Date de publication" value={s.date} disabled={locked} onChange={(e) => put({ date: e.target.value })} />
-                      <input type="time" className="pst__champ" aria-label="Heure de publication" value={s.time} disabled={locked} onChange={(e) => put({ time: e.target.value })} />
+                      <Heure24 className="pst__champ" pas={5} aria-label="Heure de publication" value={s.time} disabled={locked} onChange={(v) => put({ time: v })} />
                     </>
                   ) : null}
                 </div>

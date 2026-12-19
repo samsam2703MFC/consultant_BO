@@ -172,8 +172,11 @@ export async function s3Call(c, method, key = '', opts = {}) {
 
 // ---- opérations utiles à la médiathèque --------------------------------------
 export const objectKey = (c, filename) => `${c.prefix}${filename}`;
-export function putObject(c, key, body, { contentType = 'application/octet-stream', length = null } = {}) {
-  return s3Call(c, 'PUT', key, { body, length, headers: { 'content-type': contentType }, timeoutMs: 120000 });
+// acl : « public-read » pour un objet que tout le monde doit pouvoir lire (une
+// story que Meta va chercher) ; sans acl, l'objet suit le bucket (privé).
+export function putObject(c, key, body, { contentType = 'application/octet-stream', length = null, acl = '' } = {}) {
+  const headers = { 'content-type': contentType, ...(acl ? { 'x-amz-acl': acl } : {}) };
+  return s3Call(c, 'PUT', key, { body, length, headers, timeoutMs: 120000 });
 }
 export async function headObject(c, key) {
   const r = await s3Call(c, 'HEAD', key, { ok: [404] });

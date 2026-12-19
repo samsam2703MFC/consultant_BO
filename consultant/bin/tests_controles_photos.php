@@ -134,16 +134,12 @@ $n = count(PanelApi::$lus);
 $L = cqmJournees([[9, $auj]]);
 verifie('la journée lue par la fiche n’est pas relue au panel', count(PanelApi::$lus) === $n && ($L['jours'][9][$auj][0]['note'] ?? null) === 3);
 
-// --- les coachs -----------------------------------------------------------------------------
-echo "Les trois coachs\n";
+// --- les agents (18/12/2026 : Mr. Pierre, le Coach et le Coach Vente sont retirés) -------------------
+echo "Les agents\n";
 verifie('la règle commune est dans le message système', str_contains(AM_SYSTEME, 'controlesPhotos') && str_contains(AM_SYSTEME, 'Tous les personnages les reprennent'));
-foreach (array_keys(AM_COACHS) as $k) {
-    verifie(AM_COACHS[$k]['nom'] . ' : le personnage parle des photos de contrôle', str_contains(amPersona($k), 'photo'));
-}
-verifie('« n’en parle pas » garde l’exception des photos (Coach Vente)', str_contains(amPersona('vente'), "sauf les résultats des contrôles en photo"));
-verifie('l’exception ne touche que les contrôles', !str_contains(amPersona('vente'), "Budget : n'en parle"), amPersona('vente'));
-Db::exec('INSERT INTO panel_aia_reglage (cle, valeur, maj_le) VALUES (?, ?, ?)', ['assistantCoachs', json_encode(['pierre' => ['accents' => ['controles' => ['niveau' => 'non', 'verifie' => 'Rien.']]]]), date('Y-m-d H:i:s')]);
-verifie('un coach réglé sur « n’en parle pas » au cockpit garde l’exception', str_contains(amPersona('pierre'), 'sauf les résultats des contrôles en photo'));
+verifie('le métier du Spécialiste vente ne dit pas de taire les photos', !str_contains(amPersonaVente(), "n'en parle"), amPersonaVente());
+Db::exec('INSERT INTO panel_aia_reglage (cle, valeur, maj_le) VALUES (?, ?, ?)', ['assistantCoachs', json_encode(['vente' => ['accents' => ['controles' => ['niveau' => 'non', 'verifie' => 'Rien.']]]]), date('Y-m-d H:i:s')]);
+verifie('les contrôles réglés sur « n’en parle pas » au cockpit : le métier n’en dit rien, la règle commune reste', !str_contains(amPersonaVente(), 'Rien.') && str_contains(AM_SYSTEME, 'Tous les personnages les reprennent'), amPersonaVente());
 verifie('une question toute prête porte sur les photos', in_array('Mes photos de contrôle sont-elles conformes ?', array_merge(...array_map(static fn ($g) => $g[1], AM_QUESTIONS['groupes'])), true));
 
 // --- le Professeur ----------------------------------------------------------------------------

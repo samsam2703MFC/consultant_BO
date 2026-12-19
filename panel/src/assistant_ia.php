@@ -1158,13 +1158,12 @@ function wr_aia_pdf(): array
     if ($sid <= 0) { http_response_code(422); return ['error' => 'magasin manquant']; }
     aiaSchema();
     $qid = ctype_digit((string) ($b['question'] ?? '')) ? (int) $b['question'] : 0;
-    $agents = (function_exists('amCoachs') ? amCoachs() : []) + ['professeur' => AIA_PROF];
     if ($qid > 0) {
         $q = Db::row('SELECT id, cree_le, coach, question, reponse FROM panel_aia_question WHERE id = ? AND shop_id = ?', [$qid, $sid]);
         $r = $q !== null ? json_decode((string) $q['reponse'], true) : null;
         if (!is_array($r)) { http_response_code(404); return ['error' => 'réponse inconnue pour ce magasin']; }
         $V = Db::rows('SELECT id, resultat FROM panel_aia_visuel WHERE question_id = ? AND shop_id = ? AND resultat IS NOT NULL ORDER BY id', [$qid, $sid]);
-        $meta = ['question' => (string) $q['question'], 'agent' => (string) ($agents[$q['coach']]['nom'] ?? $q['coach']), 'le' => date('d/m/Y à H:i', strtotime((string) $q['cree_le']))];
+        $meta = ['question' => (string) $q['question'], 'agent' => function_exists('amNomGarde') ? amNomGarde((string) $q['coach']) : (string) $q['coach'], 'le' => date('d/m/Y à H:i', strtotime((string) $q['cree_le']))];
         $sources = aiaSources($r['sources'] ?? []);
     } else {
         $ids = array_values(array_filter(array_map('intval', is_array($b['visuels'] ?? null) ? array_slice($b['visuels'], 0, 4) : []), static fn ($x) => $x > 0));

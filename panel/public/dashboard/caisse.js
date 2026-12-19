@@ -163,10 +163,8 @@
     const cpt = { tous: S.n, pro: T.filter(t => t.client && t.client.pro).length, part: T.filter(t => t.client && !t.client.pro).length, facturer: S.aFacturer, differes: S.differes, remises: S.remises, corriges: S.corriges };
     const V = T.filter(t => garde(t, st.filtre) && trouveTicket(t));
     const vus = st.plus || st.q ? V : V.slice(0, PAS);
-    // Payonic (n° 7, décision 20 de l'audit du 04/12/2026) : sa part, après le webshop ; « non payé ou autre » avant.
-    const P = S.paiements, parts = [['espèces', P['espèces']], ['carte', P.carte], ['webshop', P.webshop], ['payonic', P.payonic], ['différé', P['différé']], ['non payé ou autre', P.autre]].filter(x => x[1] > 0);
-    const res = S.n ? resume(`<b>${S.n} ${pl(S.n, 'ticket', 'tickets')}</b> · ${fE(S.total)} TTC · panier moyen ${fE(S.panier)}${parts.length ? ' · ' + parts.map(x => x[0] + ' ' + fE(x[1])).join(', ') : ''}.${S.corriges ? ` <span class="cai-bleu">${S.corriges} ${pl(S.corriges, 'ticket corrigé', 'tickets corrigés')}.</span>` : ''}`)
-      : resume(`Aucun ticket le ${fJ(st.jour)}.`);
+    // Plus de phrase de résumé au-dessus de la liste (18/12/2026, Sam) : seul un jour sans ticket le dit.
+    const res = S.n ? '' : resume(`Aucun ticket le ${fJ(st.jour)}.`);
     const corps = vus.map(t => ligneTicket(t, t.id === st.ouvert)).join('')
       + (vus.length < V.length ? `<tr><td colspan="9" class="cai-plus"><button type="button" class="linklike" data-act="plus">${V.length - vus.length} de plus</button></td></tr>` : '')
       + (!V.length && S.n ? `<tr><td colspan="9" class="cai-plus">Aucun ticket ${st.q ? 'pour cette recherche' : 'dans ce filtre'}.</td></tr>` : '');
@@ -286,9 +284,8 @@
     const selon = D.selon === 'vente' ? ' (ventes de la période)' : '';
     const tous = st.cTicket ? `<p class="cai-res">Les corrections du ticket n° <b>${esc(st.cTicket)}</b>, tous mois confondus, lues dans TF Buddy. <button type="button" class="linklike" data-act="c-mois">‹ ${esc(st.cDu ? 'la période' : nomMois(st.mois))}</button></p>`
       : tq.length >= 3 && /^\d+$/.test(String(st.cQ).trim()) ? `<p class="cai-aide">Ce mois-ci seulement. <button type="button" class="linklike" data-act="c-ticket" data-v="${esc(tq)}">Chercher le ticket n° ${esc(tq)} dans tous les mois</button></p>` : '';
-    const S = D.resume, modes = Object.entries(S.parMode);
-    const res = resume(S.reglees ? `<b>${S.reglees} ${pl(S.reglees, 'correction réglée', 'corrections réglées')}</b> ${enP}${selon} · − ${fE(S.rendu)} rendus${modes.length ? ' (' + modes.map(([k, v]) => k + ' ' + fE(v)).join(', ') + ')' : ''}${S.annulees ? ` · ${S.annulees} ${pl(S.annulees, 'annulée', 'annulées')}` : ''}. Une correction se fait depuis un ticket (Tickets › détail › Corriger) ; l’annuler remet le ticket comme avant.`
-      : `Aucune correction réglée ${enP}${selon}. Une correction se fait depuis un ticket (Tickets › détail › Corriger).`);
+    const S = D.resume;
+    const res = S.reglees ? '' : resume(`Aucune correction réglée ${enP}${selon}. Une correction se fait depuis un ticket (Tickets › détail › Corriger).`);
     const corps = C.map(ligneCorrection).join('');
     // (05/12/2026, audit complet, part 4, B12) TF Buddy rend les corrections par pages : au-delà de 5 pages de 100, ou une page
     // illisible, la liste s'arrête, et le dit.
@@ -327,9 +324,7 @@
       && (!st.fStatut || p.statut === st.fStatut) && (!st.fType || p.type === st.fType) && (!st.fPar || p.par === st.fPar) && (+st.fScore === 0 || (p.score || 0) >= +st.fScore));
     const filtres = `<div class="cai-filtres">${menu('fstatut', STATUTS_F, st.fStatut, 'Statut')}${menu('ftype', [['', 'Toute ressemblance'], ...Object.entries(TYPE)], st.fType, 'Ressemblance')}${parNoms.length > 1 || st.fPar ? menu('fpar', [['', 'Tous les vendeurs'], ...parNoms.map(n => [n, n])], st.fPar, 'Vendeur') : ''}${menu('fscore', SCORES, st.fScore, 'Score')}</div>`;
     const sc = n => n == null ? '—' : `<span class="${n >= 90 ? 'cai-ko' : n >= 70 ? 'cai-att' : ''}">${n}</span>`;
-    const jours = Math.round((new Date(D.au) - new Date(D.du)) / 864e5) + 1;
-    const res = resume(P.length ? `<b>${P.length} ${pl(P.length, 'paire', 'paires')}</b> du ${fD(D.du)} au ${fD(D.au)} (${jours} ${pl(jours, 'jour', 'jours')}), <span class="${D.nouvelles ? 'cai-att' : ''}">${D.nouvelles} à vérifier</span>, <span class="${D.paiementDifferent ? 'cai-ko' : ''}">${D.paiementDifferent} payées autrement</span>. Le plus suspect : les mêmes produits payés autrement (espèces contre carte). La plupart des autres sont deux clients à la suite au coup de feu.`
-      : `Aucune paire du ${fD(D.du)} au ${fD(D.au)}. « Analyser » cherche les tickets semblables de la période.`);
+    const res = P.length ? '' : resume(`Aucune paire du ${fD(D.du)} au ${fD(D.au)}. « Analyser » cherche les tickets semblables de la période.`);
     // (05/12/2026, audit complet, part 4, B13) L'heure, le n° et le montant des tickets ne se lisent que sur 14 jours portant
     // des paires (les plus récents) : les autres jours le disent.
     const sans = D.joursSansDetail > 0 ? `<p class="cai-aide cai-att">Heure, n° et montant des tickets lus sur les 14 jours les plus récents qui portent des paires : ${D.joursSansDetail} ${pl(D.joursSansDetail, 'jour plus ancien reste', 'jours plus anciens restent')} sans ce détail. Resserrez la période pour le voir.</p>` : '';

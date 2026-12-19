@@ -22,6 +22,28 @@ Ce qui sert à plusieurs domaines (règle de la réorganisation du 19/11/2026) :
   entier positif ni une chaîne de chiffres, ou passé sous une clé voisine (`id_shop`, `store`, `Shop`… :
   `ACCES_CLES_VOISINES`), rend 400 « Magasin illisible » avant tout gestionnaire (05/12/2026, audit complet, part 9 ;
   `php shared/bin/tests_acces_magasin.php`).
+- **La connexion du magasin au dashboard** (18/12/2026, Sam : « téléphone, PIN et code SMS », « token 24 h », « moi du
+  consultant je peux entrer dans tous » ; maquette `docs/maquettes/acces-dashboard-magasin`, « Valider et coder ») :
+  `src/acces_magasin.php` (préfixe `amg`). La page `/connexion/`, volet Magasin : téléphone et PIN TF Buddy, puis le code
+  SMS (`POST /acces/magasin/telephone|code|sms`, par TF Buddy `/panel/auth/*`) ; le magasin du jeton doit être du réseau.
+  Une session `panel_acces_connexion` de 24 h, cookie signé `m2|shop|sid|exp`, SameSite=Strict (aucun autre site ne
+  l'emporte) ; ni PIN ni code gardés. Les anciens codes des magasins (`/acces/magasin`, `/acces/codes`) répondent 410 ; le
+  compte franchisé de la console n'ouvre plus de magasin. Le réglage `magasinsConnexion` (« exigee », Pilotage ›
+  Franchisés › Accès & usage) ne vaut que si la connexion du siège est fermée (`accesMagasinsExige`) ; les routes des
+  appareils (`ACCES_MAGASIN_APPAREILS` : tablette, caisse, planogramme, production, pwa…) restent ouvertes. Le siège
+  entre dans tous les magasins (barre « Vue consultant » du dashboard). Les minutes : `POST /dashboard/presence`, table
+  `panel_usage_minute`, une minute par magasin, jamais le siège. Tests : `php shared/bin/tests_acces_magasin_tel.php`.
+  **Les autres applications des magasins** (18/12/2026, Sam : « fais-le » ; maquette `docs/maquettes/acces-applications-magasin`) :
+  quand c'est exigé, le catalogue de formation (`data-magasin="1"` de la garde) demande la même connexion, sauf pour la
+  tablette du poste, qui y lit avec le jeton de son appareil (`ACCES_CATALOGUE_TABLETTE`, GET, `tablette` de `/acces/moi`,
+  `data-tablette="1"`) ; le suivi des visites (`/suivi/`) et l'audit des fournisseurs (`/audit/`) gardent leur lien, mais
+  il faut AUSSI la session du magasin du lien ou du siège (`accesRefusLien`, avant `suRoutePublique` / `auRoutePublique` ;
+  garde `data-magasin="lien"`, qui ne change pas le `?shop` ; 403 pour le lien d'un autre magasin). Restent ouverts : les
+  appareils, dont la tablette d'autocontrôle (`/autocontrole/magasin`) et leur lecture de la liste des magasins (`GET
+  /stores`, `ACCES_APPAREILS_LECTURE`) ; les liens personnels (app employé, page du Master, suivi d'ouverture). La liste
+  montrée au Pilotage : `ACCES_APPLICATIONS`. La page de connexion reste sur le volet Magasin pour ces pages
+  (`versDashboard` de `connexion.js`). `formation/public/formation/garde.js` est la COPIE IDENTIQUE de
+  `shared/public/assets/js/garde.js` (`php shared/bin/tests_portails.php`).
 
 ## Stack
 - **Backend** : PHP ≥ 8.1, sans framework et sans Composer à la racine. PDO MySQL via `shared/src/Db.php`.
@@ -53,7 +75,9 @@ défaut par une PR, puis avancer.
 - **La connexion commune des consultants** (12/12/2026) : `src/connexion.php` (routes `/acces/telephone|code|lien|aller|ticket|comptes|reglages` ; `POST /acces/ticket` : l'échange du ticket par
   l'application Marketing, au jeton de service seul)
   et `src/erp_connexion.php` (copie IDENTIQUE dans le CRM) ; tables `erp_comptes`… ; page `/connexion/`, matrice
-  `/connexion/comptes/`. Voir `docs/PORTAILS.md` (« La connexion commune »).
+  `/connexion/comptes/`. Voir `docs/PORTAILS.md` (« La connexion commune »). Depuis le 18/12/2026 le cookie `erp_s` vaut
+  pour le domaine parent (atelierby.be, www, crm ; propre à l'hôte sur une IP) et l'« aller » du ticket est absolu : on
+  passe d'un portail à l'autre sans se reconnecter (« Sans se reconnecter d'un portail à l'autre », même document).
 - Aucune URL, clé, scope ou identifiant écrit en dur dans le code : `erp_cles`, environnement ou `config.php`.
 - Ne jamais journaliser une clé privée, un jeton, une assertion JWT ou un NISS en clair.
 - **Le jeton de Trooper** (04/12/2026) : Trooper (dépôt WSB, `trooper/`) appelle l'API du cockpit en HTTPS avec l'en-tête

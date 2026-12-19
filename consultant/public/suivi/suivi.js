@@ -12,34 +12,34 @@
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const LOC = { fr: 'fr-BE', nl: 'nl-BE', en: 'en-GB', de: 'de-BE' };
   const T = {
-    fr: { pvT: 'Photos à envoyer avant la visio', pvN: '{n} reçues sur {m}', pvAvant: 'avant le', pvRecue: 'reçue', pvBtn: 'Photo', pvEnvoi: 'Envoi…', visio: 'En visio', titre: 'Mon suivi', maj: 'mis à jour le', pro: 'Votre prochaine visite', avec: 'avec', sujets: 'Ce que nous regarderons ensemble', aucunePro: 'Aucune visite annoncée pour le moment.',
+    fr: { ckT: 'La checklist', ckTout: 'Tout', ckEcarts: 'Écarts', ckConf: 'Conformes', ckOk: 'Conforme', ckKo: 'Écart', ckNa: 'Sans objet', pvT: 'Photos à envoyer avant la visio', pvN: '{n} reçues sur {m}', pvAvant: 'avant le', pvRecue: 'reçue', pvBtn: 'Photo', pvEnvoi: 'Envoi…', visio: 'En visio', titre: 'Mon suivi', maj: 'mis à jour le', pro: 'Votre prochaine visite', avec: 'avec', sujets: 'Ce que nous regarderons ensemble', aucunePro: 'Aucune visite annoncée pour le moment.',
       points: 'Vos points à travailler', aucunPoint: 'Aucun point ouvert : bravo.', pour: 'pour le', retard: 'en retard de {n} j', st_ouvert: 'à corriger', st_reprendre: 'à reprendre', st_escalade: 'urgent',
       st_attente: 'photo envoyée, en attente de validation', retour: 'Le bureau demande', photo: 'Prendre la photo de la correction', autre: 'Changer de photo', mot: 'Un mot pour le bureau (facultatif)',
-      envoyer: 'Envoyer la correction', envoi: 'Envoi…', envoye: 'Envoyé : le bureau valide votre photo.', vide: 'Ajoutez une photo ou un mot.', visite: 'visite du', msp: 'client mystère',
+      envoyer: 'Envoyer la correction', envoi: 'Envoi…', envoye: 'Envoyé : le bureau valide votre photo.', parFr: 'par le franchiseur', vide: 'Ajoutez une photo ou un mot.', visite: 'visite du', msp: 'client mystère',
       valides: 'Validés ce mois-ci', rapports: 'Vos rapports de visite', ogT: 'Les outils de gestion', ogPrec: 'audit précédent', ogRap: 'Rappel', evalT: 'Évaluation rapide', evMoy: 'moyenne', evPrec: 'visite précédente', evPrem: 'première évaluation', aucunRap: 'Pas encore de rapport.', conformes: 'points conformes', nouveau: 'nouveau', positif: 'Ce qui va bien', vu: 'Vu sur place',
       causes: 'Les causes', reco: 'Recommandation', ptsRap: 'Les points à travailler', photos: 'Les photos', ancien: 'Visite faite avant les rapports en ligne : demandez le détail à votre consultant.',
       mspT: 'Client mystère', pdf: 'Le rapport (PDF)', scoring: 'Scoring du trimestre', rang: '{r}ᵉ sur {m}', prec: 'précédent',
       postes: { google: 'Note Google', taches: 'Tâches', msp: 'Client mystère', budget: 'Budget' }, postesDef: 'Chaque poste vaut 5 : la note Google, vos tâches, le client mystère, le budget.', erreur: 'La page ne répond pas. Réessayez dans un instant.', min: 'min' },
-    nl: { pvT: 'Foto’s om te sturen vóór de videoconferentie', pvN: '{n} ontvangen op {m}', pvAvant: 'vóór', pvRecue: 'ontvangen', pvBtn: 'Foto', pvEnvoi: 'Verzenden…', visio: 'Per video', titre: 'Mijn opvolging', maj: 'bijgewerkt op', pro: 'Uw volgende bezoek', avec: 'met', sujets: 'Wat we samen bekijken', aucunePro: 'Momenteel geen aangekondigd bezoek.',
+    nl: { ckT: 'De checklist', ckTout: 'Alles', ckEcarts: 'Afwijkingen', ckConf: 'In orde', ckOk: 'In orde', ckKo: 'Afwijking', ckNa: 'Niet van toepassing', pvT: 'Foto’s om te sturen vóór de videoconferentie', pvN: '{n} ontvangen op {m}', pvAvant: 'vóór', pvRecue: 'ontvangen', pvBtn: 'Foto', pvEnvoi: 'Verzenden…', visio: 'Per video', titre: 'Mijn opvolging', maj: 'bijgewerkt op', pro: 'Uw volgende bezoek', avec: 'met', sujets: 'Wat we samen bekijken', aucunePro: 'Momenteel geen aangekondigd bezoek.',
       points: 'Uw werkpunten', aucunPoint: 'Geen open punten: proficiat.', pour: 'tegen', retard: '{n} d. te laat', st_ouvert: 'te verbeteren', st_reprendre: 'opnieuw te doen', st_escalade: 'dringend',
       st_attente: 'foto verstuurd, wacht op goedkeuring', retour: 'Het kantoor vraagt', photo: 'Foto van de verbetering nemen', autre: 'Andere foto', mot: 'Een woordje voor het kantoor (optioneel)',
-      envoyer: 'Verbetering versturen', envoi: 'Versturen…', envoye: 'Verstuurd: het kantoor keurt uw foto goed.', vide: 'Voeg een foto of een woordje toe.', visite: 'bezoek van', msp: 'mystery shopper',
+      envoyer: 'Verbetering versturen', envoi: 'Versturen…', envoye: 'Verstuurd: het kantoor keurt uw foto goed.', parFr: 'door de franchisegever', vide: 'Voeg een foto of een woordje toe.', visite: 'bezoek van', msp: 'mystery shopper',
       valides: 'Goedgekeurd deze maand', rapports: 'Uw bezoekverslagen', ogT: 'De beheertools', ogPrec: 'vorige audit', ogRap: 'Herinnering', evalT: 'Snelle evaluatie', evMoy: 'gemiddelde', evPrec: 'vorig bezoek', evPrem: 'eerste evaluatie', aucunRap: 'Nog geen verslag.', conformes: 'punten in orde', nouveau: 'nieuw', positif: 'Wat goed gaat', vu: 'Ter plaatse gezien',
       causes: 'De oorzaken', reco: 'Aanbeveling', ptsRap: 'De werkpunten', photos: 'De foto’s', ancien: 'Bezoek van vóór de online verslagen: vraag de details aan uw consultant.',
       mspT: 'Mystery shopper', pdf: 'Het verslag (PDF)', scoring: 'Kwartaalscore', rang: '{r}e van {m}', prec: 'vorige',
       postes: { google: 'Google-score', taches: 'Taken', msp: 'Mystery shopper', budget: 'Budget' }, postesDef: 'Elk onderdeel telt voor 5: de Google-score, uw taken, de mystery shopper, het budget.', erreur: 'De pagina antwoordt niet. Probeer het zo meteen opnieuw.', min: 'min' },
-    en: { pvT: 'Photos to send before the video call', pvN: '{n} received out of {m}', pvAvant: 'before', pvRecue: 'received', pvBtn: 'Photo', pvEnvoi: 'Sending…', visio: 'By video call', titre: 'My follow-up', maj: 'updated', pro: 'Your next visit', avec: 'with', sujets: 'What we will look at together', aucunePro: 'No visit announced for now.',
+    en: { ckT: 'The checklist', ckTout: 'All', ckEcarts: 'Gaps', ckConf: 'Compliant', ckOk: 'Compliant', ckKo: 'Gap', ckNa: 'Not applicable', pvT: 'Photos to send before the video call', pvN: '{n} received out of {m}', pvAvant: 'before', pvRecue: 'received', pvBtn: 'Photo', pvEnvoi: 'Sending…', visio: 'By video call', titre: 'My follow-up', maj: 'updated', pro: 'Your next visit', avec: 'with', sujets: 'What we will look at together', aucunePro: 'No visit announced for now.',
       points: 'Your points to work on', aucunPoint: 'No open points: well done.', pour: 'by', retard: '{n} d late', st_ouvert: 'to fix', st_reprendre: 'to redo', st_escalade: 'urgent',
       st_attente: 'photo sent, awaiting approval', retour: 'The office asks', photo: 'Take a photo of the fix', autre: 'Change photo', mot: 'A note for the office (optional)',
-      envoyer: 'Send the fix', envoi: 'Sending…', envoye: 'Sent: the office will review your photo.', vide: 'Add a photo or a note.', visite: 'visit of', msp: 'mystery shopper',
+      envoyer: 'Send the fix', envoi: 'Sending…', envoye: 'Sent: the office will review your photo.', parFr: 'by the franchisor', vide: 'Add a photo or a note.', visite: 'visit of', msp: 'mystery shopper',
       valides: 'Approved this month', rapports: 'Your visit reports', ogT: 'The management tools', ogPrec: 'previous audit', ogRap: 'Reminder', evalT: 'Quick assessment', evMoy: 'average', evPrec: 'previous visit', evPrem: 'first assessment', aucunRap: 'No report yet.', conformes: 'points compliant', nouveau: 'new', positif: 'What is going well', vu: 'Seen on site',
       causes: 'The causes', reco: 'Recommendation', ptsRap: 'Points to work on', photos: 'Photos', ancien: 'Visit made before online reports: ask your consultant for the details.',
       mspT: 'Mystery shopper', pdf: 'The report (PDF)', scoring: 'Quarterly score', rang: 'rank {r} of {m}', prec: 'previous',
       postes: { google: 'Google rating', taches: 'Tasks', msp: 'Mystery shopper', budget: 'Budget' }, postesDef: 'Each part is worth 5: the Google rating, your tasks, the mystery shopper, the budget.', erreur: 'The page is not responding. Try again in a moment.', min: 'min' },
-    de: { pvT: 'Fotos vor der Videokonferenz senden', pvN: '{n} von {m} erhalten', pvAvant: 'bis zum', pvRecue: 'erhalten', pvBtn: 'Foto', pvEnvoi: 'Senden…', visio: 'Per Video', titre: 'Meine Betreuung', maj: 'aktualisiert am', pro: 'Ihr nächster Besuch', avec: 'mit', sujets: 'Was wir gemeinsam ansehen', aucunePro: 'Derzeit kein angekündigter Besuch.',
+    de: { ckT: 'Die Checkliste', ckTout: 'Alle', ckEcarts: 'Abweichungen', ckConf: 'Konform', ckOk: 'Konform', ckKo: 'Abweichung', ckNa: 'Nicht zutreffend', pvT: 'Fotos vor der Videokonferenz senden', pvN: '{n} von {m} erhalten', pvAvant: 'bis zum', pvRecue: 'erhalten', pvBtn: 'Foto', pvEnvoi: 'Senden…', visio: 'Per Video', titre: 'Meine Betreuung', maj: 'aktualisiert am', pro: 'Ihr nächster Besuch', avec: 'mit', sujets: 'Was wir gemeinsam ansehen', aucunePro: 'Derzeit kein angekündigter Besuch.',
       points: 'Ihre Arbeitspunkte', aucunPoint: 'Keine offenen Punkte: bravo.', pour: 'bis zum', retard: '{n} T. überfällig', st_ouvert: 'zu beheben', st_reprendre: 'nachzubessern', st_escalade: 'dringend',
       st_attente: 'Foto gesendet, wartet auf Freigabe', retour: 'Das Büro bittet', photo: 'Foto der Korrektur aufnehmen', autre: 'Anderes Foto', mot: 'Eine Notiz für das Büro (optional)',
-      envoyer: 'Korrektur senden', envoi: 'Senden…', envoye: 'Gesendet: das Büro prüft Ihr Foto.', vide: 'Fügen Sie ein Foto oder eine Notiz hinzu.', visite: 'Besuch vom', msp: 'Testkauf',
+      envoyer: 'Korrektur senden', envoi: 'Senden…', envoye: 'Gesendet: das Büro prüft Ihr Foto.', parFr: 'vom Franchisegeber', vide: 'Fügen Sie ein Foto oder eine Notiz hinzu.', visite: 'Besuch vom', msp: 'Testkauf',
       valides: 'Diesen Monat freigegeben', rapports: 'Ihre Besuchsberichte', ogT: 'Die Verwaltungswerkzeuge', ogPrec: 'letztes Audit', ogRap: 'Hinweis', evalT: 'Schnellbewertung', evMoy: 'Durchschnitt', evPrec: 'letzter Besuch', evPrem: 'erste Bewertung', aucunRap: 'Noch kein Bericht.', conformes: 'Punkte konform', nouveau: 'neu', positif: 'Was gut läuft', vu: 'Vor Ort gesehen',
       causes: 'Die Ursachen', reco: 'Empfehlung', ptsRap: 'Die Arbeitspunkte', photos: 'Die Fotos', ancien: 'Besuch vor den Online-Berichten: fragen Sie Ihren Berater nach den Details.',
       mspT: 'Testkauf', pdf: 'Der Bericht (PDF)', scoring: 'Quartalsbewertung', rang: 'Platz {r} von {m}', prec: 'vorher',
@@ -74,6 +74,9 @@
   }
   function charger() {
     lire().then(r => {
+      // La connexion du magasin exigée (18/12/2026) : la session a pris fin, on se reconnecte et la page revient.
+      if (r.status === 401 && r.j && r.j.connexion) { location.replace((window.ACCES_CONNEXION || '../connexion/') + '?retour=' + encodeURIComponent(location.href)); return; }
+      if (r.status === 403 && r.j && r.j.error === 'acces') { $.innerHTML = '<div class="fr-carte"><p class="fr-mu" style="margin:4px 0">' + esc(r.j.message) + '</p></div>'; return; }
       if (r.status === 403) { $.innerHTML = '<div class="fr-carte">' + LIEN_KO.map(t => '<p class="fr-mu" style="margin:4px 0">' + esc(t) + '</p>').join('') + '</div>'; return; }
       if (!r.ok || !r.j) { $.innerHTML = '<div class="fr-carte fr-mu">' + esc(L.erreur) + '</div>'; return; }
       D = r.j; LG = T[D.langue] ? D.langue : 'fr'; L = T[LG];
@@ -131,10 +134,12 @@
     const cls = p.priorite === 'P0' ? 'p0' : p.priorite === 'P1' ? 'p1' : '';
     const st = p.statut === 'attente' ? `<span class="fr-st att">${esc(L.st_attente)}</span>` : `<span class="fr-st ${p.statut === 'reprendre' ? 'vio' : (p.statut === 'escalade' || p.retard ? 'ko' : '')}">${esc(L['st_' + p.statut] || p.statut)}</span>`;
     const quand = [p.echeance ? L.pour + ' ' + fD(p.echeance) : '', p.retard ? L.retard.replace('{n}', p.retard) : '', p.source === 'msp' ? (p.detail ? '' : L.msp) : (p.visiteLe ? L.visite + ' ' + fD(p.visiteLe) : '')].filter(Boolean).join(' · ');
-    const peut = ['ouvert', 'reprendre', 'escalade'].includes(p.statut);
+    // Une action du franchiseur (visio) se lit : le magasin n'y envoie pas de photo (18/12/2026).
+    const fr = p.pour === 'franchiseur';
+    const peut = !fr && ['ouvert', 'reprendre', 'escalade'].includes(p.statut);
     const ph = etat.photo[p.id];
     const m = etat.msg[p.id];
-    return `<div class="fr-pt"><div class="h"><span class="fr-p ${cls}">${esc(p.priorite)}</span><b>${esc(p.titre)}</b></div>${st}
+    return `<div class="fr-pt"><div class="h"><span class="fr-p ${cls}">${esc(p.priorite)}</span><b>${esc(p.titre)}</b></div>${fr ? `<span class="fr-mu">${esc([p.numero, L.parFr, p.qui].filter(Boolean).join(' · '))}</span>` : st}
       ${p.detail ? `<div style="font-size:13px">${esc(p.detail)}</div>` : ''}<div class="fr-mu">${esc(quand)}</div>
       ${p.retour ? `<div class="fr-retour"><b>${esc(L.retour)} :</b> ${esc(p.retour)}</div>` : ''}
       ${p.statut === 'attente' && p.photo ? `<img class="ph" src="${esc(src(p.photo.chemin))}" alt="">` : ''}
@@ -158,14 +163,29 @@
     const og = O ? `<div><h3>${esc(L.ogT)}</h3>${O.score != null ? `<p><b class="fr-evm">${esc(O.score)}</b> / 100${O.precedent && O.precedent.score != null ? `<span class="fr-mu"> · ${esc(L.ogPrec)} ${esc(fD(O.precedent.le))} : ${esc(O.precedent.score)}</span>` : ''}</p>` : ''}
       <div class="fr-ev">${O.lignes.map(x => `<b>${esc(x.nom)}</b><span class="n${x.v === 'ok' ? ' ok' : x.v === 'part' ? ' att' : x.v === 'ko' ? ' ko' : ''}">${esc(x.verdict)}</span><span class="fr-mu">${esc(x.com || '')}</span>`).join('')}</div>
       <p class="fr-og-rap"><b>(i) ${esc(L.ogRap)}</b><br>${esc(O.rappel)}</p></div>` : '';
-    // Le contrôle qualité des produits (26/11/2026) : titre, niveaux et décisions déjà dans la langue du franchisé (suQualiteVue).
+    // La revue du contrôle qualité (18/12/2026, maquette consultant/docs/maquettes/checklist-franchise-ia) : le score sur 5 et la
+    // note du contrôleur validée au bureau, le titre déjà dans la langue du franchisé (suQualiteVue). Pas de photo : la page au
+    // lien n'a pas de session, la photo du contrôle n'est servie qu'au siège et au magasin connecté.
     const Q = r.qualite;
-    const aq = Q && Q.controles && Q.controles.length ? `<div><h3>${esc(Q.titre)}</h3>
-      <div class="fr-ev">${Q.controles.map(k => `<b>${esc(k.produit)}</b><span class="n${k.niveau === 'ok' ? ' ok' : k.niveau === 'mineur' ? ' att' : ' ko'}">${esc(k.niveauTxt)}</span><span class="fr-mu">${esc(k.decision)}${(k.ecarts || []).map(e => '<br>' + esc(e.libelle + (e.reponse ? ' : ' + e.reponse : '') + (e.prochaine ? ' — ' + e.prochaine : ''))).join('')}</span>`).join('')}</div></div>` : '';
-    return `<details class="fr-rap" data-rap="${r.id}"${nouveau ? ' data-nouveau="1"' : ''}>${sum}<div class="c">${ev}${og}${aq}${bloc(L.positif, r.positif)}${bloc(L.vu, r.diagnostic)}
+    const aq = Q && Q.controles && Q.controles.length ? `<div><h3>${esc(Q.titre)}${Q.moyenne != null ? ' · ' + esc(nf(Q.moyenne)) + ' / 5' : ''}</h3>
+      <div class="fr-ev">${Q.controles.map(k => `<b>${esc(k.produit)}</b><span class="n${k.score == null ? '' : k.score >= 3 ? ' ok' : ' ko'}">${k.score != null ? k.score + ' / 5' : '—'}</span><span class="fr-mu">${esc(k.note || '')}</span>`).join('')}</div></div>` : '';
+    const ck = checklist(r);
+    return `<details class="fr-rap" data-rap="${r.id}"${nouveau ? ' data-nouveau="1"' : ''}>${sum}<div class="c">${ck}${ev}${og}${aq}${bloc(L.positif, r.positif)}${bloc(L.vu, r.diagnostic)}
       ${r.causes && r.causes.length ? `<div><h3>${esc(L.causes)}</h3><p>${r.causes.map(esc).join(' · ')}</p></div>` : ''}${bloc(L.reco, r.reco)}
       ${r.points && r.points.length ? `<div><h3>${esc(L.ptsRap)}</h3><ul>${r.points.map(p => `<li><b>${esc(p.priorite)}</b> · ${esc(p.titre)}${p.echeance ? ' — ' + esc(L.pour) + ' ' + esc(fD(p.echeance)) : ''}</li>`).join('')}</ul></div>` : ''}
       ${r.photos && r.photos.length ? `<div><h3>${esc(L.photos)}</h3>${annotees(r.photos)}<div class="fr-phs">${r.photos.filter(p => !(p.reperes || []).length).map(p => `<a href="${esc(src(p.chemin))}" target="_blank" rel="noopener"><img src="${esc(src(p.chemin))}" alt="" loading="lazy"></a>`).join('')}</div></div>` : ''}</div></details>`;
+  }
+  // La checklist entière (18/12/2026, Sam : « du côté franchisé ils doivent aussi pouvoir voir l'entièreté de la checklist
+  // et les réponses données ») : module par module (replié sans écart), Tout / Écarts / Conformes, la réponse et le commentaire.
+  function checklist(r) {
+    const M = (r.checklist && r.checklist.modules) || [];
+    if (!M.length) { return ''; }
+    const rep = p => p.reponse || (p.note != null ? p.note + ' / 5' : p.valeur != null ? p.valeur + ' %' : p.etat === 'ok' ? L.ckOk : p.etat === 'na' ? L.ckNa : p.etat === 'ko' ? L.ckKo : '');
+    const nE = M.reduce((n, m) => n + m.ecarts, 0);
+    return `<div class="fr-ck" data-f="tout"><h3>${esc(L.ckT)} · ${esc(r.checklist.ok + ' / ' + r.checklist.total + ' ' + L.conformes)}</h3>
+      <div class="fr-ckf">${[['tout', L.ckTout], ['ecarts', L.ckEcarts + ' · ' + nE], ['conformes', L.ckConf]].map(([k, l]) => `<button type="button" class="fr-btn${k === 'tout' ? ' on' : ''}" data-ckf="${k}">${esc(l)}</button>`).join('')}</div>
+      ${M.map(m => `<details class="fr-ckm${m.ecarts ? ' e' : ''}${m.ok ? '' : ' o0'}"${m.ecarts ? ' open' : ''}><summary><b>${esc(m.nom)}</b><span class="n${m.ecarts ? ' ko' : ' ok'}">${m.ok} / ${m.total}</span></summary>
+        ${m.points.map(p => `<div class="fr-ckp${p.ecart ? ' e' : p.etat === 'na' ? ' na' : ''}"><span>${esc(p.libelle)}${p.commentaire ? `<small class="fr-mu">${esc(p.commentaire)}</small>` : ''}</span><span class="n${p.ecart ? ' ko' : p.etat === 'na' ? '' : ' ok'}">${esc(rep(p))}</span></div>`).join('')}</details>`).join('')}</div>`;
   }
   // Les photos annotées par le consultant (05/11/2026) : en grand, les cadres numérotés posés dessus, chaque remarque dessous.
   function annotees(ps) {
@@ -201,6 +221,12 @@
       }, () => { etat.pv[ref] = L.erreur; rendre(); });
     }));
     $.querySelectorAll('[data-mot]').forEach(t => t.addEventListener('input', () => { etat.mot[t.getAttribute('data-mot')] = t.value; }));
+    // Le filtre de la checklist : sans relire la page (les rapports ouverts restent ouverts) ; un filtre ouvre les modules.
+    $.querySelectorAll('[data-ckf]').forEach(b => b.addEventListener('click', () => {
+      const c = b.closest('.fr-ck'), f = b.getAttribute('data-ckf'); c.setAttribute('data-f', f);
+      c.querySelectorAll('[data-ckf]').forEach(x => x.classList.toggle('on', x === b));
+      if (f !== 'tout') { c.querySelectorAll('.fr-ckm').forEach(d => { d.open = true; }); }
+    }));
     $.querySelectorAll('[data-envoyer]').forEach(b => b.addEventListener('click', () => {
       const id = b.getAttribute('data-envoyer');
       if (APERCU) { return; }

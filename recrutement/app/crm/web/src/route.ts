@@ -57,8 +57,9 @@ export type Route = {
 /** Écrans où `?candidat=` ouvre l'assistant franchisé (et `?fiche=` la fiche). */
 export const PAGES_ASSISTANT = new Set(['contrats', 'franchises'])
 
-/** Anciens noms de page encore lus (liens déjà envoyés) : « Manuel opératoire » est devenu le Manuel du réseau (6 nov. 2026). */
-const ALIAS_PAGES: Record<string, string> = { 'manuel-operatoire': 'manuel-du-reseau' }
+/** Anciens noms de page encore lus (liens déjà envoyés) : « Manuel opératoire » est devenu le Manuel du réseau (6 nov. 2026) ;
+ *  `#/retours` et `#/biens` (17/12/2026, rail commun) : les onglets Retours et Biens proposés de l'entrée « Agences ». */
+const ALIAS_PAGES: Record<string, string> = { 'manuel-operatoire': 'manuel-du-reseau', retours: 'retours-agences', biens: 'biens-proposes' }
 
 const dec = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 const enc = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':').replace(/%40/g, '@')
@@ -80,6 +81,13 @@ export function lireRoute(hash: string): Route | null {
   }
   if (segs[i] !== undefined) r.id = segs.slice(i).join('/')
   return r
+}
+
+/** L'écran (la vue d'App.tsx) que désigne un lien `#/…` ; null = inconnu. */
+export function vueDeRoute(r: Route): string | null {
+  if (r.page === 'nouveaux' || r.page === 'questionnaires') return 'parcours'
+  if (r.page === 'emplacements') return r.section === 'locations' ? 'locations' : 'emplacements'
+  return Object.keys(PAGES).find((k) => PAGES[k] === r.page && k !== 'locations') ?? null
 }
 
 /** Écrit l'adresse d'un écran. */

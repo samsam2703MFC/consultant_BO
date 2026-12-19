@@ -92,6 +92,11 @@ export interface Session {
   /** La connexion par l'ERP peut s'ouvrir sur ce serveur (adresse de l'ERP et secret de session présents). */
   login_ready?: boolean
   /**
+   * Sans session : l'« aller » du cockpit vers le Marketing (18/12/2026), qui passe par la connexion commune des portails
+   * (SMS) et revient avec un ticket ; null tant que le cockpit n'a pas publié son adresse.
+   */
+  connexion_commune?: string | null
+  /**
    * Les portails du siège permis au compte venu du cockpit (12/12/2026), chacun par l'« aller » du cockpit ; une adresse
    * inconnue vaut null (portail grisé). Vide pour une connexion par l'ERP : le rail ne montre pas de sélecteur.
    */
@@ -141,6 +146,64 @@ export const ticketPassage: Promise<string | null> = (async () => {
 
 export function closeSession(): Promise<{ message: string }> {
   return request(`${BASE}/session`, { method: 'DELETE', anonymous: true })
+}
+
+// ---------------------------------------------------------------------------
+// Compteurs du rail (17/12/2026, rail commun des portails)
+// ---------------------------------------------------------------------------
+
+/*
+ * Ce qui sert et ce qui dort : chaque écran ouvert est compté au registre du cockpit, et le rail s'y déclare. Le
+ * navigateur n'a pas la session du cockpit : l'API du module relaie (POST …/usage/ecran et …/usage/rail). La mesure ne
+ * bloque, ne retarde ni n'affiche rien : ses erreurs sont avalées.
+ */
+
+let dernierEcran: string | null = null
+
+/** Compte l'ouverture d'un écran (une route du module), une fois tant que l'appel précédent portait le même écran. */
+export function compterEcran(ecran: string): void {
+  if (!ecran || dernierEcran === ecran) return
+  dernierEcran = ecran
+  request(`${BASE}/usage/ecran`, { method: 'POST', body: { ecran } }).catch(() => { /* la mesure ne se voit pas */ })
+}
+
+const CLE_DECLARE = 'rail-declare-marketing'
+let declare = false
+
+function jourLocal(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function stockage(): Storage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null // stockage fermé (navigation privée) : la mémoire de la page suffit
+  }
+}
+
+/**
+ * Déclare les entrées du rail, au plus une fois par jour (localStorage, la même clé que rail.js) et jamais deux fois par
+ * page. Un échec du réseau ou du serveur (5xx) oublie le jour : la prochaine page redéclare.
+ */
+export function declarerRail(entrees: Array<{ id: string; label: string; groupe: string; ecrans?: string[] }>): void {
+  if (declare) return
+  const jour = jourLocal()
+  const s = stockage()
+  try {
+    if (s?.getItem(CLE_DECLARE) === jour) return
+    s?.setItem(CLE_DECLARE, jour)
+  } catch {
+    /* stockage plein ou fermé : on déclare quand même, une fois par page */
+  }
+  declare = true
+  request(`${BASE}/usage/rail`, { method: 'POST', body: { entrees } }).catch((cause: unknown) => {
+    // Un refus (4xx : session en lecture seule…) garde le jour ; une panne (réseau, 5xx) l'oublie.
+    const status = cause && typeof (cause as { status?: unknown }).status === 'number' ? (cause as { status: number }).status : 0
+    if (status >= 400 && status < 500) return
+    try { s?.removeItem(CLE_DECLARE) } catch { /* rien */ }
+  })
 }
 
 // ---------------------------------------------------------------------------

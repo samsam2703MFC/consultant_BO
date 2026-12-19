@@ -87,11 +87,24 @@ function connexionNoter(string $cle): void
  */
 function connexionPage(): string
 {
+    $c = connexionCockpitAbsolu();
+    if ($c !== '') { return $c . 'connexion/'; }
     $c = function_exists('accesCockpit') ? (accesCockpit() ?? '/') : '/';
-    if (preg_match('#^https?://[^/\s"\'<>]+#i', $c)) { return rtrim($c, '/') . '/connexion/'; }
-    $pil = function_exists('erpCle') ? erpCle('pil_api_url') : '';
-    if (preg_match('#^(https://[a-z0-9.-]+(?::\d+)?(?:/[^\s"\'<>]*)?)/api/cockpit/?$#i', $pil, $m)) { return rtrim($m[1], '/') . '/connexion/'; }
     if (preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/', erpc_hote())) { return 'http://' . erpc_hote() . rtrim($c, '/') . '/connexion/'; }
+    return '';
+}
+
+/**
+ * L'adresse absolue du cockpit, finie par « / » : la configuration (cockpitUrl absolue), sinon l'adresse publiée
+ * (pil_api_url d'erp_cles, https) ; '' si inconnue. Jamais l'en-tête Host. Elle sert au lien du SMS et à l'« aller »
+ * que le Marketing reçoit (18/12/2026) : le Marketing est servi sur l'adresse IP, où la connexion d'atelierby.be ne vaut pas.
+ */
+function connexionCockpitAbsolu(): string
+{
+    $c = function_exists('accesCockpit') ? (accesCockpit() ?? '/') : '/';
+    if (preg_match('#^https?://[^/\s"\'<>]+#i', $c)) { return rtrim($c, '/') . '/'; }
+    $pil = function_exists('erpCle') ? erpCle('pil_api_url') : '';
+    if (preg_match('#^(https://[a-z0-9.-]+(?::\d+)?(?:/[^\s"\'<>]*)?)/api/cockpit/?$#i', $pil, $m)) { return rtrim($m[1], '/') . '/'; }
     return '';
 }
 
@@ -168,14 +181,21 @@ function connexionEnvoyerCode(array $compte, string $retour = ''): bool
     return connexionSmsEnvoyer((string) $compte['telephone'], connexionTexteSms($code, $page . '?l=' . $lien));
 }
 
-/** ?retour= : gardé seulement s'il est sur cet hôte (un chemin, ou une adresse https de cet hôte). */
+/**
+ * ?retour= : gardé s'il est un chemin de cet hôte, une adresse de cet hôte, ou une adresse https d'un hôte du même
+ * domaine que le cookie (18/12/2026 : demandée depuis crm.atelierby.be, la connexion y ramène). Jamais un autre site.
+ */
 function connexionRetour(string $r): string
 {
     $r = trim($r);
     if ($r === '' || strlen($r) > 500 || preg_match('#[\s"\'<>\\\\]#', $r)) { return ''; }
     if (preg_match('#^/(?!/)#', $r)) { return $r; }
-    $h = parse_url($r, PHP_URL_HOST);
-    return preg_match('#^https?://#i', $r) && is_string($h) && strtolower($h) === preg_replace('/:\d+$/', '', erpc_hote()) ? $r : '';
+    if (!preg_match('#^https?://#i', $r)) { return ''; }
+    $u = parse_url($r);
+    $h = strtolower((string) ($u['host'] ?? ''));
+    if ($h === '' || isset($u['user']) || isset($u['pass'])) { return ''; }
+    if ($h === preg_replace('/:\d+$/', '', erpc_hote())) { return $r; }
+    return strtolower((string) ($u['scheme'] ?? '')) === 'https' && erpc_meme_domaine($h) ? $r : '';
 }
 
 /** La session ouverte : la réponse rendue à la page (nom, portails permis, retour). */
@@ -208,6 +228,9 @@ function connexionIdentite(): ?array
 /** Le portail d'une route de l'API du cockpit. */
 function connexionPortailDe(string $path): string
 {
+    // Les compteurs des écrans (17/12/2026, src/usage_portails.php) : chaque portail compte ses écrans et déclare son
+    // rail, quelle que soit la méthode — commun à tout le siège. La lecture (/ecrans/vues) reste au Pilotage.
+    if ($path === '/ecrans/vue' || $path === '/ecrans/rail') { return 'commun'; }
     // Le suivi des ouvertures (16/12/2026) : son API vit sous /formation/suivi-franchise, son portail est Ouvertures.
     if ($path === '/formation/suivi-franchise' || str_starts_with($path, '/formation/suivi-franchise/')) { return 'ouvertures'; }
     if ($path === '/formation' || str_starts_with($path, '/formation/')) { return 'formation'; }
@@ -373,7 +396,8 @@ function connexionRoute(string $method, string $path): ?array
         if (!erpc_permis($e['compte'], $portail)) { http_response_code(403); return ['error' => 'portail', 'message' => 'Vous n’avez pas accès à ce portail.']; }
         // Le sélecteur des portails du Marketing (12/12/2026, Sam : « manque drop list ») : les portails permis au compte, et
         // l'adresse d'« aller » du cockpit vue du navigateur (même serveur), par où chaque lien passe ; null si inconnue.
-        $c = function_exists('accesCockpit') ? accesCockpit() : null;
+        // Absolue (18/12/2026) : relative, elle se lisait sur l'adresse IP du Marketing, où la connexion ne vaut pas.
+        $c = connexionCockpitAbsolu() ?: (function_exists('accesCockpit') ? accesCockpit() : null);
         return ['ok' => true, 'compteId' => $e['compte']['id'], 'nom' => (string) $e['compte']['nom'], 'sessionExpire' => $e['session_expire'],
             'portails' => array_values(array_filter(ERPC_PORTAILS, static fn (string $k): bool => erpc_permis($e['compte'], $k))),
             'aller' => $c !== null ? $c . 'api/cockpit/acces/aller' : null];

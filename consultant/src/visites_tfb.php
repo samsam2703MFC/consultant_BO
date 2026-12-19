@@ -1021,7 +1021,8 @@ function ep_visites_taches_tfb(): array
 
 /**
  * GET /visites/checklists-tfb?q= (siège ; lecture seule, ouverte porte fermée) : les checklists de TF Buddy dont le nom contient
- * `q` (sans accents ni casse), hors celles « Visite · … » (les formulaires des types), par nom, 20 au plus. Chacune :
+ * `q` (sans accents ni casse), par nom, 20 au plus ; celles « Visite · … » (les formulaires des types) comprises depuis le
+ * 18/12/2026 (Sam : « suivre le process des API : je load une checklist et les tâches qui vont avec »). Chacune :
  * {checklist, nom, taches (celles que la liste porte, 0 sinon), quand (l'heure `execution_time` telle que TF Buddy la rend,
  * '' sinon : rien de calculé)}. Lecture refusée : 424.
  */
@@ -1034,7 +1035,7 @@ function ep_visites_checklists_tfb(): array
     foreach ($liste as $c) {
         $id = (int) ($c['id'] ?? $c['checklist_id'] ?? 0);
         $nom = trim((string) ($c['name'] ?? ''));
-        if ($id <= 0 || $nom === '' || str_starts_with($nom, VT_CHECKLIST_PREFIXE)) { continue; }
+        if ($id <= 0 || $nom === '') { continue; }
         if ($q !== '' && !str_contains(vtNorme($nom), $q)) { continue; }
         $trouvees[] = ['checklist' => $id, 'nom' => $nom, 'taches' => is_array($c['tasks'] ?? null) ? count($c['tasks']) : 0, 'quand' => trim((string) ($c['execution_time'] ?? ''))];
     }
@@ -1046,7 +1047,8 @@ function ep_visites_checklists_tfb(): array
  * GET /visites/checklists-tfb/{id}/taches?type= (siège ; lecture seule) : les tâches d'une checklist de TF Buddy dans son ordre,
  * chacune comme ep_visites_taches_tfb (tache, nom, nomNl, actif, photoRequise, sousCategorie, frequence, magasin, dejaDans) et
  * `photo` / `reponse` : ceux de con_controle si la tâche y est ; sinon `obligatoire` si TF Buddy demande la photo, `aucune`
- * sinon, et `etat`. Une tâche absente du cache relit le cache une fois, puis reste `introuvable` (avec le nom de la checklist) ;
+ * sinon, et `etat`. `module` / `moduleNom` : ceux d'une tâche de visite seulement (con_controle), null sinon — reprise dans un
+ * autre type, elle garde son module (sa sous-catégorie TF Buddy ne bouge pas). Une tâche absente du cache relit le cache une fois, puis reste `introuvable` (avec le nom de la checklist) ;
  * pas de relecture si le cache a été relu depuis moins de VT_RELECTURE_MIN (une tâche supprimée ne relit pas tout à chaque ouverture).
  * 424 si TF Buddy refuse ; 404 si la checklist n'est pas dans sa liste.
  */
@@ -1078,6 +1080,8 @@ function ep_visites_checklist_tfb_taches(int $id): array
             'photoRequise' => $photoRequise, 'sousCategorie' => (string) ($tf['sousCategorie'] ?? ''), 'frequence' => $tf['frequence'] ?? null,
             'magasin' => $c === null || !$c['visiteSeule'], 'dejaDans' => $dans[$t] ?? null,
             'photo' => $c !== null ? $c['photo'] : ($photoRequise ? 'obligatoire' : 'aucune'), 'reponse' => $c !== null ? $c['reponse'] : 'etat',
+            'module' => $c !== null && $c['visiteSeule'] && $c['module'] !== '' ? $c['module'] : null,
+            'moduleNom' => $c !== null && $c['visiteSeule'] && $c['module'] !== '' ? vtModuleNom($c['module']) : null,
             'introuvable' => $tf === null];
     }
     return ['checklist' => $id, 'nom' => trim((string) ($cl['name'] ?? '')), 'taches' => $out, 'type' => $type !== null ? $code : null];

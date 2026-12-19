@@ -1118,17 +1118,18 @@ function caiVendeursDe($e): ?array
     return $out ? array_slice($out, 0, 12) : null;
 }
 
-/** GET /dashboard/caisse/resume-jour?shop=&date= — sur place, à emporter, livraison ; le coût incomplet et ses raisons ;
- *  la première et la dernière vente de chacun. */
+/** GET /dashboard/caisse/resume-jour?shop=&date= — sur place, à emporter, livraison ; la première et la dernière vente de
+ *  chacun. Le coût incomplet et ses raisons n'en sont plus (18/12/2026, Sam : « take from dashboard franchisé » — le magasin
+ *  n'y peut rien, ce sont des réglages du réseau) : ils vivent au cockpit, Recettes à corriger › Coût incomplet · TF Buddy
+ *  (consultant/src/cout_incomplet.php), qui garde `caiCoutDe` et `CAI_COUT_RAISONS` comme référence des mots. */
 function ep_caisse_resume_jour(int $shop): array
 {
     $date = achDate($_GET['date'] ?? '') ?? date('Y-m-d');
-    $P = achParallele(['h' => '/shops/' . $shop . '/statistics/sales/hourly-distribution/' . $date, 'd' => '/shops/' . $shop . '/statistics/daily-summary?date=' . $date,
+    $P = achParallele(['h' => '/shops/' . $shop . '/statistics/sales/hourly-distribution/' . $date,
         'e' => '/shops/' . $shop . '/statistics/sales/employees/' . $date], 20);
-    $h = $P['h'] ?? null; $d = $P['d'] ?? null; $e = $P['e'] ?? null;
-    $j = $d !== null ? pclDonnee($d) : null;
-    return ['ok' => $h !== null || $j !== null || $e !== null, 'date' => $date, 'service' => $h !== null ? caiServiceDe(pclDonnee($h)) : null,
-        'cout' => is_array($j) ? caiCoutDe($j) : null, 'vendeurs' => $e !== null ? caiVendeursDe(pclDonnee($e)) : null];
+    $h = $P['h'] ?? null; $e = $P['e'] ?? null;
+    return ['ok' => $h !== null || $e !== null, 'date' => $date, 'service' => $h !== null ? caiServiceDe(pclDonnee($h)) : null,
+        'vendeurs' => $e !== null ? caiVendeursDe(pclDonnee($e)) : null];
 }
 
 function caiRoute(string $method, string $path): ?array

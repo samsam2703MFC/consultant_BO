@@ -61,6 +61,8 @@ entière, pour attraper une colonne ajoutée plus tard.
 | POST | `…/session` **@public** | — | `{ phone, password, read_only? }` → connexion par les identifiants de l'ERP ; pose le cookie de session signé (`read_only: true` : session en lecture seule, 10/12/2026) |
 | DELETE | `…/session` **@public** | — | ferme la session (efface le cookie) ; sans session, ne fait rien |
 | POST | `…/session/ticket` **@public** | — | `{ ticket }` → le passage depuis le cockpit (12/12/2026) : le ticket d'une minute de la connexion commune (`?erp_ticket=`) est présenté au Cockpit (`POST /acces/ticket`, jeton de service), qui vérifie le portail Marketing ; pose le même cookie signé, qui ne dure pas plus que la session d'origine. 401 ticket échu ou servi, 403 portail non permis, 422 illisible |
+| POST | `…/usage/ecran` | session | `{ ecran }` → `{ ok: true }` : compte l'ouverture d'un écran du rail (17/12/2026), relayée au Cockpit (`POST /ecrans/vue`, jeton des portails) sous la clé `marketing-<écran>`, avec le nom du consultant. Un Cockpit muet, en panne ou qui refuse rend quand même 200. 422 écran illisible (`[A-Za-z0-9_-]`, 30 caractères au plus). Écart : verbe d'action, réponse hors enveloppe |
+| POST | `…/usage/rail` | session | `{ entrees: [{ id, label, groupe, ecrans? }] }` → `{ ok: true }` : déclare les entrées du rail au Cockpit (`POST /ecrans/rail`, portail `marketing`), qui les fusionne ; au plus une fois par jour depuis le navigateur. 422 entrées absentes. Même écart |
 | GET | `…/references` | — | objet de listes (référentiels du module) |
 | GET | `…/shops` | tenant | tableau — chaque boutique porte `erp_shop_id` (identifiant TFBuddy, `null` si non relié) |
 | GET | `…/brands` | — | tableau |
@@ -1687,3 +1689,50 @@ la capture en pièce) et e-mail de Trooper au franchisé, consultant en copie ; 
 machine, capture en `data:` (gardée en base : les adresses des CDN de Meta expirent), collection non paginée (60 jours,
 500 au plus). Recette : section « Posts publiés hors module » de `api/social/bin/tests.php` (26 contrôles) et
 `marketing/bin/tests_social_hors_module.php` côté cockpit (26 contrôles).
+
+## Publication Facebook et Instagram par le community manager (18/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-18-publication-fb-ig-agent-cm-design.md` (racine), maquette validée
+`marketing/app/docs/maquettes/publication-agent-cm/`, plan `docs/superpowers/plans/2026-12-18-publication-fb-ig-agent-cm.md`.
+Module `api/social/src/cmpublication.php` ; tables `mar_sa_cm_conversation`, `mar_sa_validation`, `mar_sa_releve`.
+Session du Marketing (réseau), sous `{social}/api/v1/social`, réponses en camelCase :
+
+| Route | Rôle |
+|---|---|
+| `POST /siege/publications/conversations` | `{origine: calendrier\|campagne\|regie, date?, campagneId?, filmId?, nom?, duree?, video?, source?, magasin?}` → 201 la conversation `{id, origine, statut, etape, connu, reponses, question, contentId, contexte, creeLe, majLe, message?}` ; ce que le contexte donne n'est pas redemandé ; 404 campagne inconnue, 422 (origine, date passée, magasin sans Page reliée, régie sans magasin) |
+| `GET /siege/publications/conversations/en-cours` | `{conversation}` : la dernière en cours de la personne (question préfixée « On reprend où on s'était arrêtés. »), ou `null` |
+| `GET /siege/publications/conversations/{id}` | la conversation (404 : une autre personne, ou inconnue) |
+| `POST /siege/publications/conversations/{id}/reponses` | `{cle, valeur}` ; ordre type, source, magasin, film, reseaux, quand, boost ; 409 : pas la question en cours, ou close ; 422 : valeur non permise ; `film: 'creer'` rend `ouvrir: 'editeur'` sans rien enregistrer ; un type autre que `story` : `abandonnee` et `message` |
+| `POST /siege/publications/conversations/{id}/abandon` | la conversation, abandonnée (409 si close) |
+| `POST /siege/publications/conversations/{id}/soumettre` | `{video, apercu?, duree?}` (`video` : une story de la régie, `…/stories/<rendu 24 hexa>.mp4` ; story de 3 à 60 s) → 201 `{contentId, statut, echeance, conversation}` ; le MP4 et son image sont relus chez la régie de ce serveur (réglage `regie_interne`, défaut `http://127.0.0.1:8080/signage`) et versés dans la médiathèque de TF Buddy (`POST /admin/media-library`, compte admin ; 40 Mo au plus) avant le post « À valider » et sa validation en attente, rien dans la file ; 409 question restante, 422 média ou durée, 502 refus de TF Buddy (sa raison) |
+| `GET /siege/publications/medias/{contentId}/video` \| `apercu` | 302 vers un lien frais de la médiathèque de TF Buddy (signé 15 min ; vidéo : l'original, aperçu : le poster, sinon la vignette) ; 404 post sans story versée, 502 TF Buddy sans lien |
+| `GET /siege/publications/validations?statut=` | tableau (en_attente par défaut ; approuvee, refusee, expiree, a_corriger, toutes ; 200 au plus) |
+| `POST /siege/publications/validations/{contentId}/approuver` \| `refuser` \| `corriger` | `{motif}` (obligatoire pour refuser et corriger, 422) → la validation ; 403 hors `cm_valideurs` ; 409 déjà décidée, ou l'heure prévue passée (« L'heure prévue est passée : rien n'est publié. », expirée) ; approuver met la story dans la file et engage son boost chez Troop (`pub_engager`, 402 / 422 de Troop rendus tels quels) |
+| `GET /siege/publications/{contentId}/suivi` | `{validation, canaux: [{canal, libelle, magasin, statut, erreur, code, le, essais, releves}], pub, releves: {j1, j7}}` ; relevé `{portee, interactions, clics, depenseCentimes, motif, le}` ou `null` ; « Relancer » reste `POST /posts/{id}/relancer` (`socRetry`) |
+
+Réglages (`POST /parametres`, relus dans `/state` › `params`) : `regie_interne` (la régie vue de ce serveur),
+`cm_valideurs` (identifiants du Marketing ; vide : toute session réseau). Cron `bin/cron.php cm` (chaque minute) :
+expiration des validations échues, relevés J+1 / J+7 (`INSERT IGNORE`). La file (`socRunQueue`) retire sans l'envoyer
+toute ligne d'un post `origine: cm` dont la validation n'est pas approuvée.
+
+Écarts au standard : chemin sans segment `{app}` (préfixe `/siege/…` du Social, antérieur au standard), pas d'enveloppe
+`{success, data, meta}`, erreurs `{error}` sans code machine, collections non paginées (200 au plus). Recette : section
+« Publication par le community manager » de `api/social/bin/tests.php`.
+
+## La carte du post : textes, place du texte, photo ou animation (18/12/2026)
+
+Maquette `marketing/app/docs/maquettes/carte-post-textes-animation/`, spec
+`docs/superpowers/specs/2026-12-18-carte-post-textes-positions-animation-design.md` (racine). Aucune route nouvelle
+côté Social : les routes de l'éditeur unique gagnent des champs.
+
+| Route | Ajout |
+|---|---|
+| `POST /siege/assistant/apercu`, `POST /franchise/assistant/apercu` | la proposition peut porter `textes` (`{magasin: {accroche?, titre?, bandeau?, pied?}}`, nettoyés et bornés), `position` (`haut`\|`gauche`\|`bas`, La vitrine ; autre valeur : `haut`) et `anime` (`entree`\|`zoom`\|`prix`\|`defile`, sinon null). La réponse gagne `textes` (ceux de Trooper sur le visuel du magasin regardé) et `anime` (`{modele, svg, duree}` : le SVG animé par CSS, ou null) ; `options` gagne `animations` (`[{id, nom}]`), `positions`, `textesMax`. Au magasin, seuls ses textes sont gardés |
+| `POST /siege/assistant/posts`, `POST /franchise/assistant/posts` | un post animé garde `anime` (`{modele, fichier: uploads/anime/<32 hexa>.svg, duree, essais}`, puis `rendu`, `tfbId`, `erreur`) ; au magasin, un texte changé passe le post « À valider » |
+
+Régie (`signage/`) : `POST /api/v1/rendus-svg {svg, duree, largeur, hauteur}` → 202 `{id, status}`,
+`GET /api/v1/rendus-svg/{id}` ; route interne (demande de ce serveur, sans en-tête de mandataire ; sinon 403).
+Cron `bin/cron.php cm` : `animations: {touches, pretes}`. Publication : `/{page}/videos` avec le lien signé de la
+médiathèque de TF Buddy ; sans vidéo, la photo. Écarts au standard : ceux des routes qu'elles complètent.
+Recette : « La carte du post » et « Posts animés » dans `api/social/bin/tests.php` ; « Post animé » dans le
+`npm test` de la régie.

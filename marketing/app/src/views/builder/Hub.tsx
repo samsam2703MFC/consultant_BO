@@ -4,10 +4,13 @@ import { useAsync, formatDate, formatEur, formatNumber } from '../../lib/useAsyn
 import type { References, SocialAttached } from '../../lib/api/module'
 import type { Draft } from './CampaignBuilder'
 import { encreLisible } from '../../lib/couleurs'
+import { useSocial } from '../../lib/social/store'
+import { ouvrirPanneauCm } from '../social/PanneauCm'
+import '../social/panneau-cm.css'
 
 /**
- * L'assistant « hub » : huit étapes qui suivent la vie d'une campagne (maquette validée
- * le 04/11/2026) — on la cadre, on dit à qui elle parle, ce qu'elle vend, sur quels
+ * L'assistant « hub » : neuf étapes qui suivent la vie d'une campagne (maquette validée
+ * le 04/11/2026 ; « Publications » ajoutée le 18/12/2026) — on la cadre, on dit à qui elle parle, ce qu'elle vend, sur quels
  * supports (en boutique, extérieur, réseaux sociaux, Google, direct), avec quel message
  * décliné partout, ce qu'elle coûte, quand, puis ce qu'elle donne.
  *
@@ -22,6 +25,8 @@ export const HUBS: Array<{ label: string; keys: string[] }> = [
   { label: 'Produits & offre', keys: ['offer', 'objectives', 'pricing', 'vouchers', 'photos'] },
   { label: 'Supports', keys: ['communication', 'tracking'] },
   { label: 'Contenus', keys: ['content', 'medias'] },
+  // Les publications Facebook et Instagram de la campagne, préparées par le community manager (18/12/2026).
+  { label: 'Publications', keys: ['publications'] },
   { label: 'Budget & validation', keys: ['budget'] },
   { label: 'Planning', keys: ['planning'] },
   { label: 'Récap', keys: ['review', 'leads'] },
@@ -383,6 +388,87 @@ export function SocialChannels({ campaignId, voirClics }: { campaignId: number |
           </p>
         </div>
       </div>
+    </div>
+  )
+}
+
+const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+
+/**
+ * L'étape « Publications » (maquette a4, 18/12/2026) : les posts du module Social rattachés à la campagne
+ * (`bo-<id>`), et « + Nouvelle publication », qui ouvre le community manager avec ce que la campagne sait déjà
+ * (type, magasins, période). Jamais bloquante. L'état se lit à la couleur du texte, sans pastille.
+ */
+export function PublicationsCampagne({ campaignId }: { campaignId: number | null }) {
+  const { etat, chargement, erreur } = useSocial()
+  const cle = campaignId === null ? null : `bo-${campaignId}`
+  const posts = cle && etat ? etat.posts.filter((p) => p.campaign === cle && !p.dark) : []
+  const nom = (id: string) => etat?.shops.find((s) => s.id === id)?.name ?? id
+  const quand = (p: Record<string, unknown>) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(p.date ?? ''))
+    if (!m) return '—'
+    const t = /^\d{2}:\d{2}$/.test(String(p.time ?? '')) ? ` · ${String(p.time)}` : ''
+    return `${Number(m[3])} ${MOIS_COURTS[Number(m[2]) - 1]}${t}`
+  }
+  const couleur = (statut: string) => (/valider|échec|refus|expir/i.test(statut) ? 'rouge' : /publi/i.test(statut) ? 'vert' : '')
+
+  return (
+    <div className="pub pub--nu">
+      <h3>
+        Publications de la campagne
+        <span className="sp" />
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          disabled={cle === null}
+          title={cle === null ? 'Enregistrez d’abord la campagne (étape suivante, puis revenez ici).' : undefined}
+          onClick={() => cle && ouvrirPanneauCm({ origine: 'campagne', campagneId: cle })}
+        >
+          + Nouvelle publication
+        </button>
+      </h3>
+      {posts.length ? (
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Magasins</th>
+              <th>Réseaux</th>
+              <th>État</th>
+            </tr>
+          </thead>
+          <tbody>
+            {posts.map((p) => {
+              const shops = Array.isArray(p.shops) ? (p.shops as string[]) : []
+              const statut = String(p.status ?? '')
+              return (
+                <tr key={p.id}>
+                  <td>{quand(p)}</td>
+                  <td>{String(p.type ?? 'Post')}</td>
+                  <td>{shops.length ? shops.map(nom).join(', ') : 'Réseau'}</td>
+                  <td>{[p.fb ? 'Facebook' : '', p.ig ? 'Instagram' : ''].filter(Boolean).join(', ') || '—'}</td>
+                  <td className={couleur(statut)}>{statut || '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p className="vide">
+          {cle === null
+            ? 'Les publications se rattachent à la campagne une fois enregistrée.'
+            : chargement === 'attente'
+              ? 'Lecture du module Social…'
+              : chargement === 'erreur'
+                ? `Module Social injoignable : ${erreur ?? ''}`
+                : 'Aucune publication pour cette campagne.'}
+        </p>
+      )}
+      <p className="vide">
+        Le community manager prépare chaque publication ; le franchiseur la valide. Leur retour (J+1, J+7) remonte dans
+        celui de la campagne.
+      </p>
     </div>
   )
 }

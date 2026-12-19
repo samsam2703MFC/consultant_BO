@@ -120,19 +120,15 @@
     if (!D && !st.err) { return '<div class="cai-vide card">Lecture des commandes du jour dans TF Buddy…</div>'; }
     if (!D || !D.ok) { return refus(); }
     const R = D.resume, G = D.reglages;
-    const coup = !G || !G.configure ? '<span class="cai-att">pas d’heure limite pour les commandes du lendemain</span>'
-      : `commandes du lendemain jusqu’à <b>${esc(G.heure)}</b>${G.fuseau && G.fuseau !== 'Europe/Brussels' ? ` <span class="cai-faible">(heure de ${esc(nomFuseau(G.fuseau))})</span>` : ''}${D.date === AUJ() && G.passee ? ' <span class="cai-faible">(passée)</span>' : ''}`;
+    const coup = !G || !G.configure ? '<span class="cai-att">Pas d’heure limite pour les commandes du lendemain</span>'
+      : `Commandes du lendemain jusqu’à <b>${esc(G.heure)}</b>${G.fuseau && G.fuseau !== 'Europe/Brussels' ? ` <span class="cai-faible">(heure de ${esc(nomFuseau(G.fuseau))})</span>` : ''}${D.date === AUJ() && G.passee ? ' <span class="cai-faible">(passée)</span>' : ''}`;
     const fz = st.coupure ? (FUSEAUX.some(f => f[0] === st.coupure.fuseau) ? FUSEAUX : [...FUSEAUX, [st.coupure.fuseau, st.coupure.fuseau]]) : [];
     const coupForm = st.coupure ? ` <span class="prp-coup"><input class="input prp-h" type="time" id="prp-coup" value="${esc(st.coupure.heure)}" aria-label="Heure limite">
       <select class="input prp-h" id="prp-fuseau" aria-label="Fuseau horaire">${fz.map(([k, l]) => `<option value="${esc(k)}"${k === st.coupure.fuseau ? ' selected' : ''}>heure de ${esc(l)}</option>`).join('')}</select>
       <button type="button" class="btn btn--sm btn--primary${st.busy ? ' is-busy' : ''}" data-act="coup-ok"${st.busy ? ' disabled' : ''}>Enregistrer</button><button type="button" class="linklike" data-act="coup-annuler">annuler</button></span>`
       : ` <button type="button" class="linklike" data-act="coup">changer</button>`;
-    // Le total dit à côté de lui la commande qu'il laisse de côté (paiement en ligne en attente), pour que la Liste (qui la compte) et
-    // la Préparation ne semblent pas se contredire (05/12/2026, audit complet, part 1, B5).
-    const sansAtt = R.attente ? ` <span class="cai-att">(sans ${R.attente} ${pl(R.attente, 'commande', 'commandes')} en attente de paiement)</span>` : '';
-    const res = `<p class="cai-res"><b>${R.commandes} ${pl(R.commandes, 'commande', 'commandes')}</b> · ${fE(R.montant)}${sansAtt} · <b>${R.aPreparer}</b> à préparer
-      (${R.nouvelle} ${pl(R.nouvelle, 'nouvelle', 'nouvelles')}, ${R.production} en production) · ${R.prete} ${pl(R.prete, 'prête', 'prêtes')} · ${R.remise} ${pl(R.remise, 'remise', 'remises')}${R.nonretiree ? ` · <span class="cai-ko">${R.nonretiree} pas ${pl(R.nonretiree, 'retirée', 'retirées')}</span>` : ''}
-      <span class="prp-coupure">· ${coup}${G ? coupForm : ''}</span></p>`;
+    // Plus de phrase de résumé au-dessus de la liste (18/12/2026, Sam) : reste l'heure limite des commandes du lendemain.
+    const res = `<p class="cai-res"><span class="prp-coupure">${coup}${G ? coupForm : ''}</span></p>`;
     const q = norm(st.q);
     const L = D.commandes.filter(c => garde(c, st.filtre) && (!st.source || c.canal === st.source)
       && (!q || norm(c.client + ' ' + (c.payeur || '') + ' ' + (c.bureau || '') + ' ' + c.id + ' ' + (c.ref || '') + ' ' + (c.bon || '')).includes(q)));

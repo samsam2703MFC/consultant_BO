@@ -7,6 +7,7 @@ import { useAsync } from '../lib/useAsync'
 import { encreLisible } from '../lib/couleurs'
 import Aide from '../components/Aide'
 import Erreur from '../components/Erreur'
+import { ouvrirPanneauCm } from './social/PanneauCm'
 
 /**
  * Calendrier marketing : tout ce qui est prévu ou en cours, au même endroit.
@@ -129,6 +130,22 @@ export default function CalendarView({
   const [hover, setHover] = useState<{ lane: Lane; date: string } | null>(null)
   const [version, setVersion] = useState(0)
   const agendaRef = useRef<HTMLDivElement>(null)
+
+  // « Publier en story » de la régie, hors de son cadre : `?ecran=calendar&publier=story&film=<id>&magasinNom=<nom>` ouvre
+  // le community manager avec le film et le magasin déjà connus (il commence aux réseaux, écran a2).
+  useEffect(() => {
+    if (!network) return
+    const q = new URLSearchParams(window.location.search)
+    const film = q.get('film') ?? ''
+    if (q.get('publier') !== 'story' || !/^[\w-]{1,80}$/.test(film)) return
+    const nom = (q.get('magasinNom') ?? '').slice(0, 120)
+    ouvrirPanneauCm({ origine: 'regie', filmId: film, magasinNom: nom || undefined })
+    // L'adresse est consommée : un rechargement n'ouvre pas une seconde conversation.
+    q.delete('publier')
+    q.delete('film')
+    q.delete('magasinNom')
+    window.history.replaceState(null, '', `${window.location.pathname}?${q.toString()}`)
+  }, [network])
 
   const from = anchor
   const to = iso(new Date(parse(anchor).getFullYear(), parse(anchor).getMonth() + 2, 0, 12))
@@ -525,6 +542,11 @@ export default function CalendarView({
           Aujourd’hui
         </button>
         <span className="mc-spacer" />
+        {network ? (
+          <button type="button" className="btn btn--primary btn--sm" onClick={() => ouvrirPanneauCm({ origine: 'calendrier' })}>
+            + Nouvelle publication
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn--ghost btn--sm"
@@ -590,8 +612,12 @@ export default function CalendarView({
                       key={d}
                       type="button"
                       className={`mc-day${wd === 0 || wd === 6 ? ' is-we' : ''}${wd === 1 ? ' is-mon' : ''}${d === today ? ' is-today' : ''}`}
-                      onClick={() => setPicked(d)}
-                      title={`${JOURS[wd]} ${short(d)} — voir la semaine`}
+                      onClick={() => {
+                        setPicked(d)
+                        // Un jour à venir : le community manager s'ouvre avec ce jour, qu'il ne redemande pas (écran a1).
+                        if (network && d >= today) ouvrirPanneauCm({ origine: 'calendrier', date: d })
+                      }}
+                      title={`${JOURS[wd]} ${short(d)} — ${network && d >= today ? 'voir la semaine et préparer une publication' : 'voir la semaine'}`}
                     >
                       {wd === 1 ? parse(d).getDate() : ''}
                     </button>

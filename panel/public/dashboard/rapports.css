@@ -72,3 +72,35 @@
   .rpt-g-t { flex-wrap: wrap; }
   .rpt-g-per { order: 3; flex-basis: 100%; }
 }
+
+/* Ventes et marge : les choix (18/12/2026, maquette docs/maquettes/rapport-ventes-excel). Une carte de trois lignes :
+ * Choisir (trois listes à cocher), Période, Le fichier (deux cases, quatre boutons). Le choisi en couleur du texte. */
+.rpt-choix { display: grid; gap: 12px; padding: 14px 16px; margin: 10px 0 14px; }
+.rpt-l { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.rpt-lab { font-size: 12px; color: var(--muted); min-width: 64px; }
+.rpt-dd-w { position: relative; }
+.rpt-dd { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 220px; max-width: 360px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; text-align: left; }
+.rpt-dd > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpt-dd .v { color: var(--muted); }
+.rpt-dd .v.on { color: var(--accent); }
+.rpt-dd .fl { color: var(--faint); font-size: 11px; }
+.rpt-dd.ouvert, .rpt-dd:focus-visible { border-color: var(--accent); outline: none; }
+.rpt-pop { position: absolute; top: calc(100% + 4px); left: 0; width: 320px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; z-index: 30; display: grid; gap: 6px; }
+.rpt-pop input[type=search] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 13px; }
+.rpt-tout { display: flex; gap: 12px; padding: 0 2px; }
+.rpt-tout .linklike { font-size: 12px; }
+.rpt-pop ul { list-style: none; margin: 0; padding: 0; max-height: 290px; overflow: auto; }
+.rpt-pop li label { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 13px; border-radius: 6px; cursor: pointer; }
+.rpt-pop li label:hover { background: var(--paper); }
+.rpt-pop li.rpt-h { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 8px 4px 2px; }
+.rpt-pop li.rpt-rien { font-size: 13px; color: var(--muted); padding: 6px 4px; }
+.rpt-pop .rpt-n { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rpt-pop mark { background: none; color: var(--accent); font-weight: 600; }
+.rpt-pied { border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; color: var(--muted); }
+.rpt-choix input[type=checkbox] { accent-color: var(--accent); }
+.rpt-cb { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.rpt-cb .sub { color: var(--faint); font-size: 12px; }
+.rpt-cb.off { color: var(--muted); cursor: default; }
+.rpt-sep { flex: 1; }
+.rpt-eff { font-size: 12px; }
+.rpt-choix .btn + .btn { margin-left: -4px; }

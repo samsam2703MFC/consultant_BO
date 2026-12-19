@@ -76,8 +76,10 @@ const TR_ROLES = [
         "cockpit « Mon équipe », Formation (examens)", "heures face au budget (17 à 20 % du CA), formations réussies, postes à pourvoir", "dans le budget = H1–H2 ; hors budget = H4–H5"],
     'directeur-financier' => ['Directeur financier', 'MET-25', "ventes, chiffre d'affaires, marges, coûts, prix, impayés et rappels de paiement, budget de Troop",
         'cockpit ventes, marges, produits, rappels de paiement des magasins (/reseau/rappels-paiement)', "CA face à l'an passé, marge, panier moyen, dépenses, impayés des entreprises et rappels", "CA de +10 % ou plus = H1 ; +0 à 10 % = H2 ; stable = H3 ; 0 à −10 % = H4 ; −10 % ou pire = H5"],
-    'community-manager' => ['Community manager', 'MET-26', "Facebook, Instagram, posts, liens Instagram ou Facebook partagés, commentaires, messages, avis Google",
-        'module Social, posts Facebook, liens partagés (lire_lien_social)', "posts publiés, engagement, note Google, messages sans réponse", "engagement en hausse et tout répondu = H1 ; bad buzz ou messages en souffrance = H5"],
+    // Depuis le 17/12/2026 (Sam : « retire Instagram des autres modules du magasin ») : une boutique publie sur sa Page
+    // Facebook ; Instagram reste au siège (un post à part sur le compte de chaque magasin), ses messages privés aussi.
+    'community-manager' => ['Community manager', 'MET-26', "posts Facebook (la Page de chaque magasin), posts Instagram du siège (un post à part sur le compte de chaque magasin), liens Instagram ou Facebook partagés, commentaires, avis Google",
+        'module Social, posts Facebook et Instagram, liens partagés (lire_lien_social)', "posts publiés, engagement, note Google, commentaires sans réponse", "engagement en hausse et tout répondu = H1 ; bad buzz ou commentaires en souffrance = H5"],
     'specialiste-vente' => ['Spécialiste vente et planogramme', 'MET-27', "vente en magasin, vendeurs, panier moyen, articles par ticket, ventes croisées, planogramme, rayons, mise en avant, offres et devis des magasins",
         'cockpit ventes (réseau, classement des vendeurs, ventes croisées), planogramme, photos des rayons, suivi des offres (/reseau/offres-suivi)', "panier moyen, articles par ticket, classement des vendeurs, planogramme et rayons à jour, offres qui attendent les magasins et offres converties",
         "panier et articles par ticket au-dessus des seuils du cockpit, rayons à jour = H1 ; sous le seuil critique = H5"],

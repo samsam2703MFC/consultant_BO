@@ -192,8 +192,7 @@
     const outils = recherche('pdt-tq', st.t.q, 'Produit ou catégorie');
     const [D, vide] = pret('tarifs', 'les tarifs');
     if (!D) { return tete(outils) + vide; }
-    const S = D.resume, q = norm(st.t.q);
-    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.horsMax ? ` · <span class="cai-ko">${S.horsMax} au-dessus du maximum</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}`);
+    const q = norm(st.t.q);
     const sous = (o, max) => o.horsMax != null ? `<span class="sub cai-ko">maximum du réseau ${fE(max)}</span>` : `<span class="sub">coût ${o.cout != null ? fE(o.cout) + (o.coutEtat === 'partiel' ? ' <span class="cai-att">partiel</span>' : '') : '<span class="cai-att">à compléter</span>'}</span>`;
     const prix = (o, portions) => o.prix > 0 ? `<span class="${o.horsMax != null ? 'cai-ko' : ''}">${fE(o.prix)}</span>` : portions ? '<span class="cai-faible">par portion</span>' : '<span class="cai-ko">sans prix</span>';
     let h = '', cat = null;
@@ -202,7 +201,7 @@
       h += `<tr><td>${esc(p.nom)}${sous(p, p.max)}</td><td class="num">${prix(p, p.portions.length)}</td><td class="num">${coefTxt(p.coef, p.coefEtat, p.coefCible)}</td></tr>`;
       p.portions.forEach(o => { h += `<tr class="pdt-portion"><td>${esc(o.nom)}${sous(o, o.max)}</td><td class="num">${prix(o, false)}</td><td class="num">${coefTxt(o.coef, o.coefEtat, p.coefCible)}</td></tr>`; });
     });
-    return tete(outils) + res + carte(`<table class="pdt-t pdt-lec"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Coef.</th></tr></thead><tbody>${h || '<tr><td colspan="3" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
+    return tete(outils) + carte(`<table class="pdt-t pdt-lec"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Coef.</th></tr></thead><tbody>${h || '<tr><td colspan="3" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
       + '<p class="cai-aide">Lecture seule au téléphone. Le prix se change à l’ordinateur (Vendre › Produits › Tarifs), le coût élément par élément aussi.</p>';
   }
   function pageTarifs() {
@@ -213,7 +212,6 @@
     const S = D.resume, L = D.produits;
     const cats = [...new Set(L.map(p => p.categorie))];
     const outils2 = `<select class="input cai-sel" data-champ="tcat" aria-label="Catégorie"><option value="">Toutes les catégories</option>${cats.map(c => `<option${c === st.t.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>` + outils;
-    const res = resume(`<b>${S.n} ${pl(S.n, 'produit', 'produits')}</b> en vente le ${fD(D.date)}/${String(D.date).slice(0, 4)}${S.sansPrix ? ` · <span class="cai-ko">${S.sansPrix} sans prix</span>` : ''}${S.horsMax ? ` · <span class="cai-ko">${S.horsMax} au-dessus du maximum du réseau</span>` : ''}${S.sousCoef ? ` · <span class="cai-ko">${S.sousCoef} sous le coefficient de leur catégorie</span>` : ''}${S.margeNegative ? ` · <span class="cai-ko">${S.margeNegative} à marge négative</span>` : ''}${S.coutManquant ? ` · <span class="cai-att">${S.coutManquant} au coût à compléter</span>` : ''}. Le prix est TTC ; un clic le change dans TF Buddy, pour toutes les périodes, arrondi aux 5 centimes, après un aperçu.`);
     const filtres = `<div class="pdt-filtres">${seg('tfiltre', T_FILTRES.filter(([k, , c]) => k === 'tous' || k === st.t.filtre || S[c] > 0).map(([k, l, c]) => [k, l + ' ' + S[c]]), st.t.filtre)}<span class="cai-btns"><button type="button" class="btn btn--sm" data-act="tarifs-pdf">Liste des prix…</button><button type="button" class="btn btn--sm btn--ghost" data-act="allergenes-pdf">Allergènes</button><button type="button" class="btn btn--sm btn--ghost" data-act="recalc">Recalculer les coûts</button></span></div>`;
     // Recalculer les coûts (lot 4) : une confirmation, le compte du magasin ; les coûts et les marges sont relus après.
     const recalc = st.t.recalc ? `<div class="cai-msg pdt-confirme"><span>Recalculer dans TF Buddy le coût de toutes les recettes du magasin, aux tarifs des matières d’aujourd’hui ? Les coûts, coefficients et marges ci-dessous suivent.</span>
@@ -234,7 +232,7 @@
       });
     });
     if (!V.length) { h = `<tr><td colspan="${nc}" class="cai-plus">Aucun produit ne correspond.</td></tr>`; }
-    return tete(outils2) + res + filtres + recalc + carte(`<table class="pdt-t"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Maximum</th>${conc ? '<th class="num" title="les prix relevés chez les concurrents, 180 jours">Concurrents</th>' : ''}<th class="num">Coût</th><th class="num">Coef.</th><th class="num">Conseillé</th><th class="num">Marge</th><th>Caisse</th><th class="num">TVA</th></tr></thead><tbody>${h}</tbody></table>`)
+    return tete(outils2) + filtres + recalc + carte(`<table class="pdt-t"><thead><tr><th>Produit</th><th class="num">Prix TTC</th><th class="num">Maximum</th>${conc ? '<th class="num" title="les prix relevés chez les concurrents, 180 jours">Concurrents</th>' : ''}<th class="num">Coût</th><th class="num">Coef.</th><th class="num">Conseillé</th><th class="num">Marge</th><th>Caisse</th><th class="num">TVA</th></tr></thead><tbody>${h}</tbody></table>`)
       + `<p class="cai-aide">Coefficient : le prix TTC divisé par le coût TTC, face à celui de la catégorie (vert au-dessus, ocre à 70 % au moins, bordeaux en dessous). Conseillé : le coût × le coefficient de la catégorie. Le maximum et la marge attendue sont fixés par le réseau${conc ? ' ; les concurrents : les prix relevés ces 180 jours (Vendre › Concurrence), le détail au survol' : ''}. Un clic sur un produit ouvre sa fiche.</p>${sansMagasin('changer un prix')}`;
   }
 
@@ -243,15 +241,14 @@
     const outils = recherche('pdt-cq', st.c.q, 'Produit ou catégorie');
     const [D, vide] = pret('caisse', 'ce que la caisse peut vendre');
     if (!D) { return tete(outils) + vide; }
-    const S = D.resume, R2 = Object.entries(S.raisons).slice(0, 3);
-    const res = resume(`<b>${S.vendables} ${pl(S.vendables, 'produit vendable', 'produits vendables')}</b> sur ${S.n} le ${fD(D.date)}${S.non ? ` · <span class="cai-ko">${S.non} pas en caisse</span>${R2.length ? ` : ${R2.map(([t, n]) => `${esc(manque(t))} (${n})`).join(', ')}` : ''}` : ''}. TF Buddy refait ce contrôle à chaque vente.`);
+    const S = D.resume;
     const filtres = `<div class="pdt-filtres">${seg('cfiltre', [['non', 'Pas en caisse ' + S.non], ['oui', 'Vendables ' + S.vendables], ['tous', 'Tous ' + S.n]], st.c.filtre)}</div>`;
     const q = norm(st.c.q);
     const V = D.produits.filter(p => (st.c.filtre === 'tous' || (st.c.filtre === 'oui') === p.dispo) && (!q || norm(p.nom).includes(q) || norm(p.categorie).includes(q)));
     if (st.lecture) {
       const L = V.map(p => `<tr><td>${esc(p.nom)}<span class="sub">${esc(p.categorie)}</span></td><td>${p.dispo ? '<span class="cai-ok">vendable</span>' : `<span class="cai-ko">${p.raisons.length ? esc(p.raisons.map(manque).join(' · ')) : 'pas en caisse'}</span>`}</td></tr>`).join('')
         || '<tr><td colspan="2" class="cai-plus">Aucun produit ne correspond.</td></tr>';
-      return tete(outils) + res + filtres + carte(`<table class="pdt-lec"><thead><tr><th>Produit</th><th>Ce qui manque</th></tr></thead><tbody>${L}</tbody></table>`)
+      return tete(outils) + filtres + carte(`<table class="pdt-lec"><thead><tr><th>Produit</th><th>Ce qui manque</th></tr></thead><tbody>${L}</tbody></table>`)
         + '<p class="cai-aide">Lecture seule. TF Buddy refait ce contrôle à chaque vente ; le prix, la période ou le stock se règlent à l’ordinateur.</p>';
     }
     const lignes = V.map(p => {
@@ -260,7 +257,7 @@
         <td>${p.raisons.length ? esc(p.raisons.map(manque).join(' · ')) : '<span class="cai-faible">—</span>'}</td><td class="cai-act"><button type="button" class="linklike" data-act="cdet" data-id="${p.id}">${o ? 'fermer' : 'détail'}</button></td></tr>`
         + (o ? `<tr class="cai-det"><td colspan="5">${detailCaisse(p.id)}</td></tr>` : '');
     }).join('') || `<tr><td colspan="5" class="cai-plus">Aucun produit ne correspond.</td></tr>`;
-    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Produit</th><th>Catégorie</th><th>Caisse</th><th>Ce qui manque</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`)
+    return tete(outils) + filtres + carte(`<table><thead><tr><th>Produit</th><th>Catégorie</th><th>Caisse</th><th>Ce qui manque</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`)
       + `<p class="cai-aide">Ouvrir un produit à la vente se règle au réseau ; le magasin règle le prix (Tarifs) et le stock (Stock).</p>`;
   }
   /** Un contrôle raté, dit par ce qui manque. */
@@ -289,14 +286,13 @@
     const V = D.periodes.filter(p => (st.p.filtre === 'toutes' || p.enCours) && (st.p.rec === 'toutes' || (st.p.rec === 'rec') === p.recurrente)
       && (!q || norm(p.nom).includes(q) || norm(p.description).includes(q)));
     const nRec = D.periodes.filter(p => p.recurrente).length;
-    const res = resume(`<b>${S.enCours} ${pl(S.enCours, 'période en cours', 'périodes en cours')}</b> sur ${S.n}. Une période dit quand un produit se vend : toute l’année, chaque année à la même saison, ou une fois. Elles se règlent au réseau ; un produit se vend tant qu’une de ses périodes est en cours.`);
     const n = st.p.coches.length;
     const filtres = `<div class="pdt-filtres">${seg('pfiltre', [['encours', 'En cours ' + S.enCours], ['toutes', 'Toutes ' + S.n]], st.p.filtre)}${seg('prec', [['toutes', 'Tous les types'], ['rec', 'Chaque année ' + nRec], ['une', 'Une fois ' + (S.n - nRec)]], st.p.rec)}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="periodes-pdf"${n ? '' : ' disabled'}>PDF des périodes cochées${n ? ' (' + n + ')' : ''}</button></div>`;
     const lignes = V.map(p => `<tr><td><label class="cai-case"><input type="checkbox" data-champ="pcoche" data-id="${p.id}"${st.p.coches.includes(p.id) ? ' checked' : ''} aria-label="Cocher ${esc(p.nom)}"></label> ${esc(p.nom)}${p.description ? `<span class="sub">${esc(p.description)}</span>` : ''}</td><td>${quand(p)}</td>
       <td>${!p.active ? '<span class="cai-faible">inactive</span>' : p.enCours ? '<span class="cai-ok">en cours</span>' : '<span class="cai-faible">pas aujourd’hui</span>'}</td>
       <td class="num">${p.produits == null ? '—' : p.produits}</td><td>${p.webshop ? (p.photo ? 'oui' : 'oui<span class="sub cai-att pdt-nw">sans image</span>') : '<span class="cai-faible">—</span>'}</td>
       <td class="cai-act"><button type="button" class="linklike" data-act="periode-pdf" data-id="${p.id}">PDF</button></td></tr>`).join('') || `<tr><td colspan="6" class="cai-plus">${D.periodes.length ? 'Aucune période ne correspond.' : 'Aucune période.'}</td></tr>`;
-    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Période</th><th>Quand</th><th>Aujourd’hui</th><th class="num">Produits du magasin</th><th>Webshop</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
+    return tete(outils) + filtres + carte(`<table><thead><tr><th>Période</th><th>Quand</th><th>Aujourd’hui</th><th class="num">Produits du magasin</th><th>Webshop</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`);
   }
 
   /* ── Stock ──────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -329,7 +325,6 @@
     if (!D) { return tete(outils) + vide; }
     const S = D.resume;
     const nonSuivis = D.produits.filter(s => !s.suivi).length;
-    const res = resume(`<b>${S.n} ${pl(S.n, 'produit suivi', 'produits suivis')}</b>${S.jamais ? ` · <span class="cai-att">${S.jamais} jamais ${pl(S.jamais, 'compté', 'comptés')} (pas vendables)</span>` : ''}${S.vides ? ` · <span class="cai-ko">${S.vides} sans stock disponible</span>` : ''}${S.reserves ? ` · ${S.reserves} avec des pièces réservées` : ''}. La production et les ventes le font bouger ; le comptage le remet au nombre compté.`);
     const filtres = `<div class="pdt-filtres">${seg('sfiltre', [['tous', 'Suivis ' + S.n], ['jamais', 'Jamais comptés ' + S.jamais], ['vides', 'Sans stock ' + S.vides], ['nonsuivis', 'Non suivis ' + nonSuivis]]
       .filter(([k]) => k === 'tous' || k === st.s.filtre || (k === 'jamais' ? S.jamais : k === 'vides' ? S.vides : nonSuivis) > 0), st.s.filtre)}</div>`;
     // La recherche du panel (editor.twig) : un nom, ou « #123 » pour un produit précis.
@@ -347,7 +342,7 @@
         <td class="num ${s.initialise !== null && (s.dispo || 0) <= 0 ? 'cai-ko' : ''}">${s.initialise === null ? '—' : fQ(s.dispo)}</td><td>${s.initialise ? fD(s.initialise) : '<span class="cai-faible">—</span>'}</td>
         <td class="cai-act">${compter}${e ? '' : ` <button type="button" class="linklike cai-faible" data-act="vers-mv" data-id="${s.id}">mouvements</button>`}</td></tr>`;
     }).join('') || `<tr><td colspan="6" class="cai-plus">Aucun produit ne correspond.</td></tr>`;
-    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Produit</th><th class="num">En stock</th><th class="num">Réservé</th><th class="num">Disponible</th><th>1er comptage</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`)
+    return tete(outils) + filtres + carte(`<table><thead><tr><th>Produit</th><th class="num">En stock</th><th class="num">Réservé</th><th class="num">Disponible</th><th>1er comptage</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`)
       + `<p class="cai-aide">Compter : le nombre sur place, pas un ajout (une pièce entamée : 12,25). Si une vente ou une production a fait bouger le stock entre-temps, TF Buddy refuse et la liste se relit.</p>${sansMagasin('compter le stock')}`;
   }
   const MV_TYPES = [['', 'Tous les types'], ['PRODUCTION', 'Production'], ['SALE', 'Ventes'], ['WASTE', 'Pertes'], ['RETURN', 'Retours'], ['ADJUSTMENT', 'Comptages']];
@@ -356,8 +351,6 @@
       + `<input class="input cai-q" type="search" id="pdt-mq" placeholder="Produit ou #numéro, Entrée" value="${esc(st.s.mqTape != null ? st.s.mqTape : st.s.mq)}" aria-label="Chercher un produit">`;
     const [D, vide] = pret(cleMv(), 'les mouvements de stock');
     if (!D) { return tete(outils) + vide; }
-    const S = D.resume;
-    const res = resume(`Du ${fD(D.du)} au ${fD(D.au)} : ${S.recus != null ? `<b>${fQ(S.recus)} entrés</b>` : ''}${S.vendus != null ? ` · ${fQ(S.vendus)} vendus` : ''}${S.jetes != null ? ` · <span class="${S.jetes ? 'cai-ko' : ''}">${fQ(S.jetes)} jetés</span>` : ''}${S.comptages != null ? ` · ${S.comptages} ${pl(S.comptages, 'comptage', 'comptages')}` : ''}${S.incomplets ? ` · <span class="cai-ko">${S.incomplets} ${pl(S.incomplets, 'mouvement incomplet', 'mouvements incomplets')} (stock avant et après non relevé)</span>` : ''}.`);
     const raisons = Object.entries(D.raisons || {});
     const filtres = `<div class="pdt-filtres">${seg('ssens', [['all', 'Tous'], ['in', 'Entrées'], ['out', 'Sorties']], st.s.sens)}<select class="input cai-sel" data-champ="stype" aria-label="Type">${MV_TYPES.map(([k, l]) => `<option value="${k}"${k === st.s.type ? ' selected' : ''}>${l}</option>`).join('')}</select>`
       + `<select class="input cai-sel" data-champ="sraison" aria-label="Raison"><option value="">Toutes les raisons</option>${raisons.map(([k, l]) => `<option value="${esc(k)}"${k === st.s.raison ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
@@ -372,7 +365,7 @@
         <td class="cai-act"><button type="button" class="linklike" data-act="mv-det" data-v="${esc(m.id)}">${o ? 'fermer' : 'détail'}</button></td></tr>${det}`;
     }).join('') || `<tr><td colspan="7" class="cai-plus">Aucun mouvement ne correspond.</td></tr>`;
     const pages = st.s.pile.length || D.suite ? `<div class="cai-fin">${st.s.pile.length ? '<button type="button" class="btn btn--sm btn--ghost" data-act="mv-prec">‹ Précédents</button>' : ''}<span class="cai-sp"></span>${D.suite ? `<button type="button" class="btn btn--sm" data-act="mv-suiv" data-v="${esc(D.suite)}">Suivants ›</button>` : ''}</div>` : '';
-    return tete(outils) + res + filtres + carte(`<table><thead><tr><th>Quand</th><th>Produit</th><th>Mouvement</th><th class="num">Quantité</th><th class="num">Stock</th><th>Qui</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + pages;
+    return tete(outils) + filtres + carte(`<table><thead><tr><th>Quand</th><th>Produit</th><th>Mouvement</th><th class="num">Quantité</th><th class="num">Stock</th><th>Qui</th><th></th></tr></thead><tbody>${lignes}</tbody></table>`) + pages;
   }
   /** Relire les mouvements depuis la première page (un filtre a changé). */
   function mvDuDebut() { st.s.pile = []; st.s.curseur = ''; st.s.ouvert = null; rendre(); R.mouvements(); }
@@ -403,10 +396,8 @@
       + (st.w.decl ? '' : '<button type="button" class="btn btn--sm btn--primary" data-act="declarer">Déclarer une perte</button>');
     const [D, vide] = pret('pertes|' + st.w.du + '|' + st.w.au, 'les pertes');
     if (!D) { return tete(outils) + declaration() + vide; }
-    const S = D.resume;
     if (!D.categories.length) { return tete(outils) + declaration() + resume(`Aucune perte déclarée du ${fD(D.du)} au ${fD(D.au)}.`); }
     // Lot 4 : le total vendu de la période et la part de TF Buddy (le coût des recettes jetées sur le chiffre d'affaires net).
-    const res = resume(`Du ${fD(D.du)} au ${fD(D.au)} : <b>${fQ(S.jetes)} ${pl(S.jetes, 'produit jeté', 'produits jetés')}</b>${S.vendus != null ? ` pour ${fQ(S.vendus)} vendus` : ''}, <span class="cai-ko">${fE(S.valeur)} de ventes perdues (HT)</span>${S.pctCa != null ? `, ${nf(S.pctCa, 1)} % du chiffre d’affaires` : ''} · coût des recettes ${fE(S.cout)}${S.pctRecette != null ? `, ${nf(S.pctRecette, 1)} % du chiffre d’affaires` : ''}${S.raison ? ` · raison la plus fréquente : ${esc(S.raison)}` : ''}.`);
     const filtres = `<div class="pdt-filtres">${seg('wfiltre', [['tous', 'Tous'], ['5', 'Plus de 5 % jetés'], ['2', '2 à 5 %'], ['0', '0 à 2 %']], st.w.filtre)}${recherche('pdt-wq', st.w.q, 'Produit')}<span class="cai-sp"></span><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes">Synthèse PDF</button><button type="button" class="btn btn--sm" data-act="pertes-pdf" data-v="pertes-detail">Détail PDF</button></div>`;
     const q = norm(st.w.q);
     const garde = p => (st.w.filtre === '5' ? p.pct > 5 : st.w.filtre === '2' ? p.pct > 2 && p.pct <= 5 : st.w.filtre === '0' ? p.pct != null && p.pct <= 2 : true) && (!q || norm(p.nom).includes(q));
@@ -422,7 +413,7 @@
       h += P.map(p => `<tr><td>${esc(p.nom)}</td><td class="num">${fQ(p.jetes)}</td><td class="num">${fQ(p.vendus)}</td><td class="num ${pctCls(p.pct)}">${fP(p.pct)}</td><td class="num">${fE(p.valeur)}</td><td class="num">${p.cout ? fE(p.cout) : '<span class="cai-faible">—</span>'}</td><td>${p.raison ? esc(p.raison) : '—'}</td></tr>`).join('');
     });
     const th = (cle, lib, num) => `<th class="${num ? 'num' : ''}"><button type="button" class="linklike pdt-tri${k === cle ? ' pdt-on' : ''}" data-act="wtri" data-v="${cle}" aria-label="Trier par ${esc(lib.toLowerCase())}">${lib}${k === cle ? (sens < 0 ? ' ↓' : ' ↑') : ''}</button></th>`;
-    return tete(outils) + declaration() + res + filtres + carte(`<table><thead><tr>${th('nom', 'Produit')}${th('jetes', 'Jetés', 1)}${th('vendus', 'Vendus', 1)}${th('pct', 'Jetés / vendus', 1)}${th('valeur', 'Ventes perdues HT', 1)}${th('cout', 'Coût recette', 1)}<th>Raison principale</th></tr></thead><tbody>${h || '<tr><td colspan="7" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
+    return tete(outils) + declaration() + filtres + carte(`<table><thead><tr>${th('nom', 'Produit')}${th('jetes', 'Jetés', 1)}${th('vendus', 'Vendus', 1)}${th('pct', 'Jetés / vendus', 1)}${th('valeur', 'Ventes perdues HT', 1)}${th('cout', 'Coût recette', 1)}<th>Raison principale</th></tr></thead><tbody>${h || '<tr><td colspan="7" class="cai-plus">Aucun produit ne correspond.</td></tr>'}</tbody></table>`)
       + '<p class="cai-aide">Une perte se déclare ici, ou le soir à la Clôture de la Production ; les retours physiques et la caisse en déclarent aussi.</p>';
   }
   function wPer() {

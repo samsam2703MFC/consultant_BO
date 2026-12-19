@@ -133,6 +133,10 @@ verifier('portail commercial', connexionPortailDe('/commercial/rdv'), 'commercia
 verifier('portail prospection', connexionPortailDe('/prospection/liste'), 'commercial');
 verifier('portail démarchage', connexionPortailDe('/scouting/demarchage'), 'commercial');
 verifier('portail pilotage', connexionPortailDe('/settings'), 'pilotage');
+verifier('portail des compteurs : commun', connexionPortailDe('/ecrans/vue'), 'commun');
+verifier('portail des rails déclarés : commun', connexionPortailDe('/ecrans/rail'), 'commun');
+verifier('portail de la lecture des compteurs : pilotage', connexionPortailDe('/ecrans/vues'), 'pilotage');
+verifier('portail commun : chemin exact seulement', connexionPortailDe('/ecrans/vue/x'), 'pilotage');
 
 /* --- la garde, mode ouvert + un administrateur : siège seulement --- */
 $_COOKIE = ['erp_s' => $cookiePierre];
@@ -207,6 +211,28 @@ verifier('Host forgé, adresse inconnue : aucun SMS', count($GLOBALS['sms']), $n
 $GLOBALS['cles']['pil_api_url'] = 'https://cockpit.exemple.be/consulant_bo/api/cockpit';
 $_SERVER['HTTP_HOST'] = 'cockpit.exemple.be';
 
+/* --- le retour après la connexion (18/12/2026) : une page https du même domaine (crm, www…) est gardée ; jamais un
+ * autre site, ni du http vers un autre hôte --- */
+$_SERVER['HTTP_HOST'] = 'atelierby.be';
+verifier('retour : chemin', connexionRetour('/formation/'), '/formation/');
+verifier('retour : même hôte', connexionRetour('https://atelierby.be/commercial/'), 'https://atelierby.be/commercial/');
+verifier('retour : sous-domaine en https', connexionRetour('https://crm.atelierby.be/#/candidats'), 'https://crm.atelierby.be/#/candidats');
+verifier('retour : www en https', connexionRetour('https://www.atelierby.be/consulant_bo/'), 'https://www.atelierby.be/consulant_bo/');
+verifier('retour : sous-domaine en http, refusé', connexionRetour('http://crm.atelierby.be/'), '');
+verifier('retour : faux voisin', connexionRetour('https://evilatelierby.be/'), '');
+verifier('retour : autre site', connexionRetour('https://atelierby.be.evil.com/'), '');
+verifier('retour : identifiants dans l’adresse', connexionRetour('https://x@crm.atelierby.be/'), '');
+verifier('retour : //', connexionRetour('//evil.com/'), '');
+$_SERVER['HTTP_HOST'] = '185.180.206.46';
+verifier('retour : IP, seulement elle-même', [connexionRetour('http://185.180.206.46/trooper/admin/'), connexionRetour('https://crm.atelierby.be/')], ['http://185.180.206.46/trooper/admin/', '']);
+$_SERVER['HTTP_HOST'] = 'cockpit.exemple.be';
+
+/* --- l'adresse absolue du cockpit (l'« aller » donné au Marketing) : la configuration, sinon pil_api_url --- */
+verifier('cockpit absolu : pil_api_url', connexionCockpitAbsolu(), 'https://cockpit.exemple.be/consulant_bo/');
+$GLOBALS['cles']['pil_api_url'] = '';
+verifier('cockpit absolu : inconnu', connexionCockpitAbsolu(), '');
+$GLOBALS['cles']['pil_api_url'] = 'https://cockpit.exemple.be/consulant_bo/api/cockpit';
+
 /* --- relecture 2 : un code arrivé à 5 essais est mort, même s'il est juste --- */
 $pdo->exec('DELETE FROM erp_connexion_essais');
 appel('POST', '/acces/telephone', ['telephone' => '+32470111222']);
@@ -227,10 +253,11 @@ verifier('autre adresse : le SMS du consultant part', count($GLOBALS['sms']), $n
 $_COOKIE = [];
 verifier('le code d’avant reste valable', appel('POST', '/acces/code', ['telephone' => '+32470111222', 'code' => $codeAvant])[0], 200);
 
-/* --- relecture 5 : les codes des magasins demandent le Pilotage --- */
+/* --- relecture 5 : les codes des magasins demandaient le Pilotage ; retirés le 18/12/2026 (connexion par TF Buddy) --- */
 $pdo->exec("INSERT INTO erp_comptes (nom, telephone, portails, admin, actif, cree_le) VALUES ('Formatrice', '+32479000111', 'formation', 0, 1, '2026-12-12 08:00:00')");
 erpc_session_ouvrir($pdo, (int) erpc_compte_par_tel($pdo, '+32479000111')['id'], time() + 3600);
-verifier('codes des magasins : Formation seule refusée', appel('GET', '/acces/codes')[0], 403);
+verifier('codes des magasins : retirés (410)', appel('GET', '/acces/codes')[0], 410);
+verifier('ancien code du magasin : retiré (410)', appel('POST', '/acces/magasin', ['shop' => '3', 'code' => 'ABCD-EFGH'])[0], 410);
 
 /* --- relecture 8 : une écriture sans corps JSON est refusée (CSRF par formulaire) --- */
 $_SERVER['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
@@ -252,7 +279,7 @@ verifier('ticket : portail inconnu, 422', appel('POST', '/acces/ticket', ['ticke
 [$c, $r] = appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing']);
 verifier('ticket : échangé (ni le jeton faux ni le portail inconnu ne l’ont consommé)', $c, 200);
 verifier('ticket : le compte, sans son téléphone, ses portails et l’« aller » du cockpit', $r, ['ok' => true, 'compteId' => $samCompte['id'], 'nom' => 'Sam Admin', 'sessionExpire' => $fin,
-    'portails' => array_values(array_filter(ERPC_PORTAILS, static fn ($k) => erpc_permis($samCompte, $k))), 'aller' => '/consulant_bo/api/cockpit/acces/aller']);
+    'portails' => array_values(array_filter(ERPC_PORTAILS, static fn ($k) => erpc_permis($samCompte, $k))), 'aller' => 'https://cockpit.exemple.be/consulant_bo/api/cockpit/acces/aller']);
 verifier('ticket : un seul usage', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 401);
 $t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
 verifier('ticket : Marketing non permis, 403', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[0], 403);
@@ -320,6 +347,50 @@ $pdo->exec('DROP TRIGGER semis_casse');
 verifier('semis en panne : réglage déjà écrit', erpc_reglage($pdo, 'ouvertures_seme'), '1');
 verifier('semis en panne : pas de second passage', connexionOuverturesSemer($pdo), 0);
 verifier('semis en panne : Fanny toujours sans Ouvertures', erpc_permis(erpc_compte($pdo, $fanny['id']), 'ouvertures'), false);
+
+/* --- les compteurs des sept portails (17/12/2026, src/usage_portails.php) : tout le siège compte, un magasin jamais --- */
+// Fanny n'a plus que Formation (le retrait ci-dessus).
+$_COOKIE = [];
+erpc_session_ouvrir($pdo, $fanny['id'], $finO);
+verifier('compteurs : Formation seule, le compte', connexionIdentite()['portails'] ?? null, ['formation']);
+verifier('compteurs : Formation seule compte un écran', accesRefusPortail(connexionIdentite(), '/ecrans/vue', 'POST'), null);
+verifier('compteurs : Formation seule déclare son rail', accesRefusPortail(connexionIdentite(), '/ecrans/rail', 'POST'), null);
+$r = accesRefusPortail(connexionIdentite(), '/ecrans/vues', 'GET');
+verifier('compteurs : Formation seule ne lit pas l’usage (403)', $r[0] ?? null, 403);
+verifier('compteurs : refus du portail Pilotage', [$r[1]['error'] ?? null, $r[1]['portail'] ?? null], ['portail', 'pilotage']);
+$_COOKIE = [];
+erpc_session_ouvrir($pdo, $olivia['id'], $finO);
+verifier('compteurs : Ouvertures seul compte un écran', accesRefusPortail(connexionIdentite(), '/ecrans/vue', 'POST'), null);
+$_COOKIE = [];
+// Le jeton des portails, sans identité : la vraie erpRouteIntegration (shared/src/erp_cles.php, processus à part : ses
+// dépendances sont ici des doublures) ouvre les deux écritures, jamais la lecture ; la garde laisse alors passer.
+$code = 'require ' . var_export(dirname(__DIR__) . '/src/erp_cles.php', true) . '; foreach ([["POST", "/ecrans/vue"], ["POST", "/ecrans/rail"], ["GET", "/ecrans/vues"], ["POST", "/ecrans/vues"], ["GET", "/ecrans/vue"]] as [$m, $p]) echo erpRouteIntegration($m, $p) ? 1 : 0;';
+$eo = [];
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $eo);
+verifier('compteurs : jeton des portails, routes d’intégration', implode('', $eo), '11000');
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = str_repeat('j', 40);
+$service = str_starts_with(implode('', $eo), '1') && erpJetonServiceOk();
+verifier('compteurs : jeton valide sans identité, la garde passe', accesRefus('POST', '/ecrans/vue', $service), null);
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+// Une session de magasin (cookie cockpit_m signé, mode console) : processus à part, accesIdentite se souvient de la
+// première identité lue. POST /ecrans/vue et /ecrans/rail : 403, réservés au siège.
+$code = <<<'PHP'
+final class Db { public static function config(): array { return ['acces' => 'console']; }
+    public static function row(string $q, array $p = []): ?array { return str_contains($q, 'panel_acces_connexion') && $p === [5, 12] ? ['id' => 5] : null; } }
+$GLOBALS['r'] = ['authSecret' => str_repeat('s', 40)];
+function setting(string $k, mixed $d = null): mixed { return $GLOBALS['r'][$k] ?? $d; }
+function authSecret(): string { return $GLOBALS['r']['authSecret']; }
+function authOk(): bool { return false; }
+function authEnabled(): bool { return true; }
+function authIsSetup(): bool { return true; }
+PHP;
+$code .= 'require ' . var_export(dirname(__DIR__) . '/src/acces.php', true) . ';'
+    . '$exp = time() + 3600; $_COOKIE["cockpit_m"] = accesCookieMagasin("12", 5, $exp);'
+    . 'echo json_encode([accesIdentite()["role"] ?? null, accesRefus("POST", "/ecrans/vue")[0] ?? null, accesRefus("POST", "/ecrans/rail")[0] ?? null]);';
+$eo = [];
+exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $eo);
+verifier('compteurs : une session de magasin est refusée', implode('', $eo), '["franchise",403,403]');
+
 verifier('ERP_ALIAS_PORTAILS : ouvertures', str_contains((string) file_get_contents(dirname(__DIR__) . '/src/erp_cles.php'), "'ouvertures'"), true);
 
 if ($echecs) { fwrite(STDERR, "ÉCHECS :\n- " . implode("\n- ", $echecs) . "\n"); exit(1); }

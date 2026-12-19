@@ -7,7 +7,7 @@ export type CrmState = {
   seen?: number
 }
 export type CrmUser = { name: string; email: string; role: string }
-export type Session = { authenticated: boolean; user: CrmUser | null }
+export type Session = { authenticated: boolean; user: CrmUser | null; lier?: string }
 
 export type OppKind = 'avail' | 'dip' | 'signed' | 'works' | 'prospect' | 'open'
 export type Opportunity = {
@@ -38,13 +38,67 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   return r
 }
 
+// ---------------------------------------------------------------------------
+// Compteurs du rail commun (17/12/2026)
+// ---------------------------------------------------------------------------
+/*
+ * Ce qui sert et ce qui dort : chaque écran ouvert est compté au registre du cockpit, et le rail s'y déclare. Le
+ * navigateur n'a pas la session du cockpit : l'API du CRM relaie (POST /usage/ecran et /usage/rail, lib/usage_relais.php).
+ * La mesure ne bloque, ne retarde ni n'affiche rien : `fetch` seul (un refus ne déclenche pas la déconnexion d'apiFetch),
+ * ses erreurs sont avalées, rien n'est attendu.
+ */
+let dernierEcran: string | null = null
+
+/** Compte l'ouverture d'un écran, une fois tant qu'on n'en sort pas (même écran que l'appel précédent : rien). */
+export function compterEcran(ecran: string): void {
+  if (!ecran || dernierEcran === ecran) return
+  dernierEcran = ecran
+  try {
+    void fetch(`${BASE}/usage/ecran`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ecran }) })
+      .catch(() => { /* la mesure ne se voit pas */ })
+  } catch { /* fetch absent ou refusé : rien */ }
+}
+
+/** Oublie le dernier écran compté (déconnexion : la prochaine session recompte l'écran où elle arrive). */
+export function oublierEcranCompte(): void { dernierEcran = null }
+
+const CLE_DECLARE = 'rail-declare-recrutement'
+let railDeclare = false
+
+function jourLocal(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Déclare les entrées du rail, au plus une fois par jour (localStorage, la clé de rail.js) et jamais deux fois par page.
+ * Un échec du réseau ou du serveur (5xx) oublie le jour : la prochaine page redéclare ; un refus (4xx) le garde.
+ */
+export function declarerRail(entrees: Array<{ id: string; label: string; groupe: string; ecrans?: string[] }>): void {
+  if (railDeclare || !entrees.length) return
+  const jour = jourLocal()
+  let s: Storage | null = null
+  try { s = window.localStorage } catch { s = null }
+  try {
+    if (s?.getItem(CLE_DECLARE) === jour) return
+    s?.setItem(CLE_DECLARE, jour)
+  } catch { /* stockage plein ou fermé : on déclare quand même, une fois par page */ }
+  railDeclare = true
+  const oublier = () => { try { s?.removeItem(CLE_DECLARE) } catch { /* rien */ } }
+  try {
+    void fetch(`${BASE}/usage/rail`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entrees }) })
+      .then((r) => { if (r.status >= 500) oublier() }, oublier)
+  } catch { oublier() }
+}
+
 /** Current session state — whether a consultant is signed in, and who. */
 export async function getSession(): Promise<Session> {
   try {
     const r = await fetch(`${BASE}/session`, { credentials: 'include' })
     if (!r.ok) return { authenticated: false, user: null }
     const d = await r.json()
-    return { authenticated: !!(d && d.authenticated), user: (d && d.user) || null }
+    // Ouverte par la connexion commune de l'appareil (18/12/2026), un compte du CRM peut demander à être relié : `lier`.
+    return { authenticated: !!(d && d.authenticated), user: (d && d.user) || null, ...(d && d.lier ? { lier: String(d.lier) } : {}) }
   } catch {
     return { authenticated: false, user: null }
   }

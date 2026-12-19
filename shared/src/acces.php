@@ -10,11 +10,16 @@ declare(strict_types=1);
  *   - le SIÈGE : le mot de passe du cockpit (src/auth.php, cookie signé cockpit_s, 30 jours). Il se crée, ou se
  *     réinitialise, en prouvant qu'on tient le compte ERP du cockpit (« Mon compte » : téléphone et mot de passe
  *     du compte admin ou du compte consultant, comparés à ceux que le serveur garde ; rien n'est affiché) ;
- *   - un MAGASIN : le code de ce magasin, que le siège génère depuis la page de connexion (haché dans
- *     ceo_app_setting.accesCodes ; cookie signé cockpit_m, 90 jours ; régénérer le code ferme les sessions) ;
- *   - un compte de la console franchisé (dépôt WebShop, comptes bo_users, comme la page RH), quand elle répond :
- *     ses cookies de session sont relayés à {console}/bo/franchisee/me puis /bo/franchisor/me, la réponse gardée
- *     60 secondes (dossier temporaire, par empreinte du cookie).
+ *   - un MAGASIN : depuis le 18/12/2026 (Sam : « il faut qu'il puisse se connecter via le form de base, téléphone, code
+ *     PIN et ensuite leur code SMS ; ils ne peuvent pas avoir leur accès via d'autres sites ; le token tient 24 h »), un
+ *     employé du magasin se connecte à la page de connexion par le compte TF Buddy de son magasin (téléphone, PIN, code
+ *     SMS : src/acces_magasin.php). La session est une ligne de `panel_acces_connexion` ; le cookie signé cockpit_m
+ *     (« shop.sid.exp.sig », 24 h, SameSite Strict) la désigne et ne vaut que tant qu'elle est ouverte en base (le
+ *     Pilotage peut la fermer). L'ancien code du magasin (ceo_app_setting.accesCodes) n'ouvre plus rien ;
+ *   - un compte du SIÈGE de la console franchisé (dépôt WebShop, comptes bo_users, comme la page RH), quand elle répond :
+ *     ses cookies de session sont relayés à {console}/bo/franchisor/me, la réponse gardée 60 secondes (dossier
+ *     temporaire, par empreinte du cookie). Le compte franchisé de la console n'ouvre plus de magasin (18/12/2026 : un
+ *     magasin n'entre que par la page de connexion).
  * Le siège ouvre tout. Un magasin (ou un franchisé) n'ouvre que les écrans des magasins (ACCES_FRANCHISE) et que
  * SES magasins : tout paramètre de magasin d'une requête (shop, shopId, magasin…) doit en faire partie, sinon 403.
  *
@@ -31,7 +36,54 @@ declare(strict_types=1);
 const ACCES_COOKIES = ['franchisee' => 'fb_franchisee_session', 'franchisor' => 'fb_franchisor_session'];
 const ACCES_TTL = 60;
 const ACCES_COOKIE_MAGASIN = 'cockpit_m';
-const ACCES_TTL_MAGASIN = 7776000;   // 90 jours
+const ACCES_TTL_MAGASIN = 86400;   // 24 heures (18/12/2026 ; 90 jours avec l'ancien code du magasin)
+
+/**
+ * Les routes de magasin qui restent ouvertes même quand le réglage `magasinsConnexion` exige la connexion des magasins
+ * (18/12/2026) : celles des appareils installés au magasin, qui n'ont pas de page de connexion — la tablette des
+ * vendeuses, la caisse, le planogramme, l'application de production, l'app employé, les photos des SOP et les fichiers
+ * déposés. Le dashboard, le résultat au téléphone et tout le reste demandent une session.
+ */
+const ACCES_MAGASIN_APPAREILS = ['/tablette', '/caisse', '/planogramme', '/production', '/pwa', '/uploads', '/formation/sop/photo',
+    // La tablette d'autocontrôle (18/12/2026, Sam : un appareil du magasin, ouvert) : `autocontrole/?shop=`.
+    '/autocontrole/magasin'];
+
+/**
+ * Les lectures annexes des appareils (18/12/2026) : la caisse, la production et la tablette d'autocontrôle lisent la
+ * liste des magasins (`GET /stores`) ; en lecture seulement, ouverte comme leurs propres routes.
+ */
+const ACCES_APPAREILS_LECTURE = ['/stores'];
+
+/**
+ * Le catalogue de formation lu par la tablette du poste (SOP) : elle y ouvre les manuels (« ../catalogue/ »). Quand la
+ * connexion des magasins est exigée, ces lectures passent aussi avec le jeton de l'appareil (PIN du magasin,
+ * formation/src/tablettes.php, en-tête X-Tablette ou son cookie), GET seulement (18/12/2026).
+ */
+const ACCES_CATALOGUE_TABLETTE = ['#^/formation/sop/liste\z#', '#^/formation/sop/fiche/[\w-]{1,32}\z#', '#^/formation/ref\z#',
+    '#^/formation/v25\z#', '#^/formation/ref/fiches(/|\z)#', '#^/formation/mediatheque/liste\z#', '#^/formation/equipe-ia\z#',
+    '#^/formation/recherche(/|\z)#'];
+
+/**
+ * Les applications des magasins et leur accès quand la connexion est exigée (18/12/2026, maquette
+ * docs/maquettes/acces-applications-magasin) : ce que montre Pilotage › Franchisés › Accès & usage. La règle elle-même
+ * est dans les constantes ci-dessus, accesRefus, accesRefusLien et garde.js ; cette liste la décrit.
+ */
+const ACCES_APPLICATIONS = [
+    ['groupe' => 'connexion', 'nom' => 'Dashboard', 'adresse' => '/dashboard/', 'acces' => 'Connexion demandée'],
+    ['groupe' => 'connexion', 'nom' => 'Résultat au téléphone', 'adresse' => '/resultat-mobile/', 'acces' => 'Connexion demandée'],
+    ['groupe' => 'connexion', 'nom' => 'Catalogue de formation', 'adresse' => '/formation/catalogue/', 'acces' => 'Connexion demandée (la tablette du poste y lit avec son PIN)'],
+    ['groupe' => 'connexion', 'nom' => 'Suivi des visites', 'adresse' => '/suivi/', 'acces' => 'Le lien du courriel, puis la connexion du magasin'],
+    ['groupe' => 'connexion', 'nom' => 'Audit des fournisseurs', 'adresse' => '/audit/', 'acces' => 'Le lien du courriel, puis la connexion du magasin'],
+    ['groupe' => 'appareil', 'nom' => 'Caisse', 'adresse' => '/caisse/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Production', 'adresse' => '/production/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Planogramme', 'adresse' => '/planogramme/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Tablette des vendeuses', 'adresse' => '/tablette/', 'acces' => 'Ouvert'],
+    ['groupe' => 'appareil', 'nom' => 'Tablette du poste (SOP)', 'adresse' => '/formation/sop/', 'acces' => 'PIN du magasin, puis PIN de l’employé'],
+    ['groupe' => 'appareil', 'nom' => 'Tablette d’autocontrôle', 'adresse' => '/autocontrole/', 'acces' => 'Ouvert'],
+    ['groupe' => 'personnel', 'nom' => 'App employé', 'adresse' => '/pwa/', 'acces' => 'Le compte de l’employé'],
+    ['groupe' => 'personnel', 'nom' => 'Page du Master', 'adresse' => '/masterzone/', 'acces' => 'Le lien personnel du Master'],
+    ['groupe' => 'personnel', 'nom' => 'Suivi d’ouverture (futur franchisé)', 'adresse' => '/suivi-franchise/', 'acces' => 'Le PIN du futur franchisé'],
+];
 
 /**
  * Les écrans d'un franchisé : le premier segment des routes que lisent le dashboard du magasin, la caisse, la
@@ -208,8 +260,9 @@ function accesIdentite(): ?array
     // vaut tant que la matrice ne l'a pas retiré (« Retirer les anciennes connexions »).
     if (function_exists('connexionIdentite') && ($tel = connexionIdentite()) !== null) { return $memo = $tel; }
     if (authOk() && !(function_exists('connexionTelephoneSeule') && connexionTelephoneSeule())) { return $memo = ['role' => 'siege', 'source' => 'motdepasse', 'nom' => 'Siège', 'shops' => null, 'bo' => null, 'csrf' => null]; }
-    if (($shop = accesMagasinConnecte()) !== null) {
-        return $memo = ['role' => 'franchise', 'source' => 'code', 'nom' => accesNomMagasin($shop), 'shops' => [$shop], 'bo' => null, 'csrf' => null];
+    if (($m = accesMagasinSession()) !== null) {
+        return $memo = ['role' => 'franchise', 'source' => 'magasin', 'nom' => accesNomMagasin($m['shop']), 'shops' => [$m['shop']],
+            'sid' => $m['sid'], 'bo' => null, 'csrf' => null];
     }
     return $memo = accesIdentiteConsole();
 }
@@ -226,7 +279,8 @@ function accesIdentiteConsole(): ?array
         if (is_array($c) && array_key_exists('qui', $c)) { return is_array($c['qui']) ? $c['qui'] : null; }
     }
     $id = null; $muette = false;
-    foreach (['franchisee' => 'franchise', 'franchisor' => 'siege'] as $bo => $role) {
+    // Le compte franchisé de la console n'ouvre plus de magasin (18/12/2026) : seul le siège de la console est lu.
+    foreach (['franchisor' => 'siege'] as $bo => $role) {
         if (!isset($_COOKIE[ACCES_COOKIES[$bo]])) { continue; }
         [$code, $j] = accesConsoleGet($base . '/bo/' . $bo . '/me', $cookie);
         if ($code === 0) { $muette = true; continue; }
@@ -258,7 +312,7 @@ function accesConsoleDispo(): bool
     return $ok;
 }
 
-/* --- Les magasins : un code par magasin ------------------------------------------------------------------------- */
+/* --- Les magasins : la session d'un magasin ------------------------------------------------------------------------- */
 
 /** Les magasins ouverts du réseau : [id => nom]. */
 function accesMagasins(): array
@@ -278,42 +332,93 @@ function accesMagasins(): array
 
 function accesNomMagasin(string $shop): string { return accesMagasins()[$shop] ?? ('Magasin ' . $shop); }
 
-/** Les codes : [shop => ['hash' => …, 'gen' => n, 'le' => 'Y-m-d H:i']]. */
-function accesCodes(): array
-{
-    $c = setting('accesCodes', []);
-    return is_array($c) ? $c : [];
-}
-
 function accesSigne(string $quoi): string { return hash_hmac('sha256', $quoi, authSecret()); }
 
-/** Le magasin de la session (cookie cockpit_m signé, code toujours valide), ou null. */
-function accesMagasinConnecte(): ?string
+/** La valeur du cookie d'une session de magasin : « shop.sid.exp.signature » (18/12/2026). */
+function accesCookieMagasin(string $shop, int $sid, int $exp): string
 {
-    $c = (string) ($_COOKIE[ACCES_COOKIE_MAGASIN] ?? '');
-    if (!preg_match('/^(\d{1,6})\.(\d{1,4})\.(\d{10})\.([a-f0-9]{64})$/', $c, $m) || authSecret() === '') { return null; }
-    [, $shop, $gen, $exp, $sig] = $m;
-    if ((int) $exp < time() || !hash_equals(accesSigne("m|$shop|$gen|$exp"), $sig)) { return null; }
-    $code = accesCodes()[$shop] ?? null;
-    return is_array($code) && !empty($code['hash']) && (int) ($code['gen'] ?? -1) === (int) $gen ? $shop : null;
+    return "$shop.$sid.$exp." . accesSigne("m2|$shop|$sid|$exp");
 }
 
-function accesCookie(string $nom, string $valeur, int $exp): void
+/**
+ * La session de magasin de la requête : ['shop' => …, 'sid' => …] ou null. Le cookie cockpit_m doit être signé, pas
+ * échu, ET sa ligne de `panel_acces_connexion` ouverte (ni fermée par le Pilotage ou la déconnexion, ni échue). Un cookie
+ * de l'ancien code du magasin (« shop.gen.exp.sig », signé « m|… ») ne vaut plus rien.
+ */
+function accesMagasinSession(): ?array
 {
-    setcookie($nom, $valeur, ['expires' => $exp, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax',
+    $c = (string) ($_COOKIE[ACCES_COOKIE_MAGASIN] ?? '');
+    if (!preg_match('/^(\d{1,6})\.(\d{1,10})\.(\d{10})\.([a-f0-9]{64})$/', $c, $m) || authSecret() === '') { return null; }
+    [, $shop, $sid, $exp, $sig] = $m;
+    if ((int) $exp < time() || !hash_equals(accesSigne("m2|$shop|$sid|$exp"), $sig)) { return null; }
+    return accesSessionMagasinOuverte((int) $sid, $shop) ? ['shop' => $shop, 'sid' => (int) $sid] : null;
+}
+
+/** Le magasin de la session, ou null. */
+function accesMagasinConnecte(): ?string { return accesMagasinSession()['shop'] ?? null; }
+
+/** La ligne de session est-elle ouverte en base ? Sans table (pas encore créée) ou sans base : non. */
+function accesSessionMagasinOuverte(int $sid, string $shop): bool
+{
+    try {
+        $r = Db::row("SELECT id FROM panel_acces_connexion WHERE id = ? AND shop = ? AND resultat = 'ok' AND ferme_le IS NULL AND expire > NOW()", [$sid, (int) $shop]);
+        return is_array($r) && (int) ($r['id'] ?? 0) === $sid;
+    } catch (Throwable $e) { return false; }
+}
+
+function accesCookie(string $nom, string $valeur, int $exp, string $samesite = 'Lax'): void
+{
+    setcookie($nom, $valeur, ['expires' => $exp, 'path' => '/', 'httponly' => true, 'samesite' => $samesite,
         'secure' => (($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')]);
 }
 
-/** Un code lisible au comptoir : 8 caractères sans 0/O ni 1/I/L, en deux groupes (« K7PM-4QXT »). */
-function accesNouveauCode(): string
+/**
+ * La connexion des magasins est-elle exigée (réglage `magasinsConnexion` = « exigee », Pilotage › Franchisés › Accès &
+ * usage) ? Elle ne vaut que si la connexion commune du siège est fermée (un administrateur existe) : sans elle, le siège
+ * ne pourrait plus prouver qu'il est le siège et ne verrait plus les dashboards.
+ */
+function accesMagasinsExige(): bool
 {
-    $a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    $c = '';
-    for ($i = 0; $i < 8; $i++) { $c .= $a[random_int(0, strlen($a) - 1)]; }
-    return substr($c, 0, 4) . '-' . substr($c, 4);
+    if (accesMode() !== 'ouvert') { return true; }
+    return setting('magasinsConnexion', '') === 'exigee' && function_exists('connexionFermeture') && connexionFermeture();
 }
 
-function accesNormaliserCode(string $c): string { return strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $c)); }
+/**
+ * Une route d'appareil installé au magasin (ACCES_MAGASIN_APPAREILS), ouverte même quand la connexion est exigée ; avec
+ * la méthode GET, ses lectures annexes aussi (ACCES_APPAREILS_LECTURE, chemin exact).
+ */
+function accesRouteAppareil(string $path, ?string $method = null): bool
+{
+    foreach (ACCES_MAGASIN_APPAREILS as $p) { if ($path === $p || str_starts_with($path, $p . '/')) { return true; } }
+    return $method === 'GET' && in_array($path, ACCES_APPAREILS_LECTURE, true);
+}
+
+/** Une lecture du catalogue de formation par la tablette du poste, avec un jeton d'appareil valable (ACCES_CATALOGUE_TABLETTE). */
+function accesCatalogueTablette(string $path, string $method): bool
+{
+    if ($method !== 'GET' || !function_exists('tabAppareil')) { return false; }
+    $vu = false;
+    foreach (ACCES_CATALOGUE_TABLETTE as $re) { if (preg_match($re, $path) === 1) { $vu = true; break; } }
+    return $vu && tabAppareil() !== null;
+}
+
+/**
+ * Une page à lien du franchisé (suivi des visites, audit des fournisseurs : leur jeton dans l'adresse) quand la
+ * connexion des magasins est exigée (18/12/2026) : le lien ne suffit plus, il faut aussi la session du magasin du lien
+ * (ou celle du siège, qui entre partout). null : passe (le jeton du lien est vérifié ensuite par la route) ;
+ * sinon [code HTTP, réponse].
+ */
+function accesRefusLien(?string $shop): ?array
+{
+    if (!accesMagasinsExige()) { return null; }
+    $id = accesIdentite();
+    if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'magasin', 'message' => 'Connectez-vous : téléphone, PIN et code reçu par SMS.']]; }
+    if (($id['role'] ?? '') === 'siege') { return null; }
+    if ($shop === null || $shop === '' || !in_array($shop, array_map('strval', (array) ($id['shops'] ?? [])), true)) {
+        return [403, ['error' => 'acces', 'message' => 'Ce lien est celui d’un autre magasin que celui de votre connexion.']];
+    }
+    return null;
+}
 
 /* --- Le frein : 8 essais ratés en 15 minutes par clé, puis refus ------------------------------------------------ */
 
@@ -447,6 +552,15 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
     if (function_exists('trooperRequete') && trooperRequete()) { return $service ? null : trooperFerme(); }
     if ($service || accesHorloge($path) || accesRecette()) { return null; }
     if (accesMode() === 'ouvert') {
+        // Les magasins (18/12/2026) : quand le Pilotage exige leur connexion, une route de magasin (hors appareils
+        // installés) demande une session — celle du magasin (son magasin seulement) ou celle du siège (tous).
+        if (accesRouteFranchise($path, $method) && !accesRouteAppareil($path, $method) && accesMagasinsExige()) {
+            $id = accesIdentite();
+            // La tablette du poste lit les manuels du catalogue avec le jeton de son appareil (18/12/2026).
+            if ($id === null && accesCatalogueTablette($path, $method)) { return null; }
+            if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'magasin', 'message' => 'Connectez-vous : téléphone, PIN et code reçu par SMS.']]; }
+            return $id['role'] === 'siege' ? null : accesRefusMagasin($id);
+        }
         // Siège seulement (12/12/2026) : dès qu'un administrateur de la connexion commune existe, les routes du siège
         // demandent une session ; celles des magasins restent ouvertes, comme depuis le 13/11/2026.
         if (function_exists('connexionFermeture') && connexionFermeture() && !accesRouteFranchise($path, $method)) {
@@ -457,11 +571,17 @@ function accesRefus(string $method, string $path, bool $service = false): ?array
         return authEnabled() && !authOk() ? [401, ['error' => 'auth', 'setup' => authIsSetup()]] : null;
     }
     $id = accesIdentite();
-    if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous : mot de passe du siège ou code du magasin.']]; }
+    if ($id === null) { return [401, ['error' => 'auth', 'connexion' => 'acces', 'message' => 'Connectez-vous : mot de passe du siège, ou téléphone et PIN du magasin.']]; }
     if ($id['role'] === 'siege') { return accesRefusPortail($id, $path, $method); }
     if (!accesRouteFranchise($path, $method)) {
         return [403, ['error' => 'acces', 'message' => 'Cet écran est réservé au siège.']];
     }
+    return accesRefusMagasin($id);
+}
+
+/** Les magasins d'une requête d'un franchisé : seulement les siens. */
+function accesRefusMagasin(array $id): ?array
+{
     // Un magasin illisible (décimal, booléen, objet, chaîne vide…) ou une clé voisine : refusé, jamais ignoré
     // (05/12/2026, audit complet, part 9, B1 et A6).
     $demandes = accesMagasinsDemandes($illisible);
@@ -481,6 +601,8 @@ function accesRefusPortail(array $id, string $path, string $method = 'GET'): ?ar
 {
     if (($id['source'] ?? '') !== 'telephone' || !function_exists('connexionPortailDe')) { return null; }
     $p = connexionPortailDe($path);
+    // « commun » (17/12/2026) : les compteurs des écrans, ouverts à toute identité du siège, quel que soit son portail.
+    if ($p === 'commun') { return null; }
     $ps = (array) ($id['portails'] ?? []);
     if (in_array($p, $ps, true)) { return null; }
     // Ouvertures (16/12/2026) se sert des écrans pré-ouverture de l'application de Formation : il lit tout /formation/,
@@ -505,19 +627,20 @@ function accesEcritureOuvertures(string $path): bool
  *                          cockpit (accesCockpit), où la garde trouve la connexion et le dashboard
  *   POST /acces/siege      {motDePasse} — la connexion du siège
  *   POST /acces/siege/creer {telephone, motDePasseErp, motDePasse} — créer ou réinitialiser le mot de passe du siège
- *   POST /acces/magasin    {shop, code} — la connexion d'un magasin
+ *   POST /acces/magasin/telephone|code|sms — la connexion d'un magasin par TF Buddy (src/acces_magasin.php, 18/12/2026)
+ *   POST /acces/magasin    l'ancien code du magasin : 410, retiré le 18/12/2026
  *   POST /acces/sortir     — fermer la session (siège, magasin, et l'identité de console gardée)
- *   GET  /acces/codes      (siège) les magasins et leur code : défini ou non, depuis quand — jamais le code
- *   POST /acces/codes      (siège) {shop} : un nouveau code, rendu une seule fois ; {shop, retirer: true} : le retirer
+ *   GET|POST /acces/codes  les codes des magasins : 410, retirés le 18/12/2026
  */
 function accesRoute(string $method, string $path): ?array
 {
     if (!str_starts_with($path, '/acces/')) { return null; }
     if (function_exists('connexionRoute') && ($r = connexionRoute($method, $path)) !== null) { return $r; }
+    if (function_exists('amgRoute') && ($r = amgRoute($method, $path)) !== null) { return $r; }
     $ouvert = accesMode() === 'ouvert';
     if ($method === 'GET' && $path === '/acces/config') {
         $mags = [];
-        foreach (accesMagasins() as $id => $nom) { $mags[] = ['id' => (string) $id, 'nom' => $nom, 'code' => !empty(accesCodes()[$id]['hash'])]; }
+        foreach (accesMagasins() as $id => $nom) { $mags[] = ['id' => (string) $id, 'nom' => $nom]; }
         return ['mode' => accesMode(), 'motDePasse' => authIsSetup(), 'magasins' => $mags,
             'console' => accesConsoleDispo() ? accesConsolePublique() : null,
             // La connexion commune (12/12/2026) : l'ancien mot de passe du siège est-il encore proposé ?
@@ -532,7 +655,11 @@ function accesRoute(string $method, string $path): ?array
         $fermee = function_exists('connexionFermeture') && connexionFermeture();
         $siege = ($id['role'] ?? '') === 'siege';
         $tel = ($id['source'] ?? '') === 'telephone';
-        $plus = ['cockpit' => accesCockpit(), 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee),
+        // `magasinExige` (18/12/2026) : une page de magasin (le dashboard) repart vers la connexion sans session.
+        // `tablette` (18/12/2026) : un appareil de la tablette du poste est ouvert dans ce navigateur (jeton du PIN du
+        // magasin) ; le catalogue de formation s'ouvre alors sans la connexion du magasin (garde.js, data-tablette).
+        $plus = ['cockpit' => accesCockpit(), 'fermeture' => $fermee, 'siege' => $siege || ($ouvert && !$fermee), 'magasinExige' => accesMagasinsExige(),
+            'tablette' => function_exists('tabAppareil') && tabAppareil() !== null,
             'compte' => $tel ? ['nom' => $id['nom'], 'portails' => $id['portails'], 'admin' => $id['admin']] : null];
         if ($siege || ($ouvert && !$fermee)) { $plus['portails'] = $tel ? connexionPortailsDe($id['compte']) : accesPortails(); }
         if ($ouvert && !$siege && ($id['role'] ?? '') !== 'franchise') {
@@ -572,55 +699,18 @@ function accesRoute(string $method, string $path): ?array
         authIssue();
         return ['ok' => true];
     }
-    if ($method === 'POST' && $path === '/acces/magasin') {
-        $shop = (string) ($b['shop'] ?? '');
-        if (!isset(accesMagasins()[$shop])) { http_response_code(422); return ['error' => 'Choisissez le magasin.']; }
-        if (accesFreine('m' . $shop)) { http_response_code(429); return ['error' => 'Trop d’essais pour ce magasin. Réessayez dans un quart d’heure.']; }
-        $code = accesCodes()[$shop] ?? null;
-        if (empty($code['hash'])) { http_response_code(401); return ['error' => 'Ce magasin n’a pas encore de code : demandez-le au siège.']; }
-        if (!password_verify(accesNormaliserCode((string) ($b['code'] ?? '')), (string) $code['hash'])) {
-            accesEchec('m' . $shop);
-            http_response_code(401);
-            return ['error' => 'Code incorrect.'];
-        }
-        $exp = time() + ACCES_TTL_MAGASIN; $gen = (int) $code['gen'];
-        accesCookie(ACCES_COOKIE_MAGASIN, "$shop.$gen.$exp." . accesSigne("m|$shop|$gen|$exp"), $exp);
-        return ['ok' => true, 'shop' => $shop];
+    // L'ancien code du magasin (13/11/2026) est retiré le 18/12/2026 : un magasin se connecte par TF Buddy.
+    if ($path === '/acces/magasin' || $path === '/acces/codes') {
+        http_response_code(410);
+        return ['error' => 'Le code du magasin est retiré : le magasin se connecte avec le téléphone et le PIN de TF Buddy, puis le code reçu par SMS.'];
     }
     if ($method === 'POST' && $path === '/acces/sortir') {
         accesOublier();
         authClear();
         if (function_exists('connexionPdo')) { try { erpc_sortir(connexionPdo()); } catch (Throwable $e) { /* rien à fermer */ } }
-        accesCookie(ACCES_COOKIE_MAGASIN, '', time() - 3600);
+        if (function_exists('amgFermerCourante')) { amgFermerCourante('deconnexion'); }
+        accesCookie(ACCES_COOKIE_MAGASIN, '', time() - 3600, 'Strict');
         return ['ok' => true];
-    }
-    if ($path === '/acces/codes') {
-        $id = $ouvert && !(function_exists('connexionFermeture') && connexionFermeture()) ? ['role' => 'siege'] : accesIdentite();
-        if (($id['role'] ?? '') !== 'siege') { http_response_code($id === null ? 401 : 403); return ['error' => 'Réservé au siège.']; }
-        // Connecté par téléphone : les codes des magasins sont au Pilotage (relecture du 12/12/2026).
-        if (($id['source'] ?? '') === 'telephone' && !in_array('pilotage', (array) ($id['portails'] ?? []), true)) { http_response_code(403); return ['error' => 'Réservé au Pilotage.']; }
-        $codes = accesCodes();
-        if ($method === 'GET') {
-            $out = [];
-            foreach (accesMagasins() as $sid => $nom) { $out[] = ['id' => (string) $sid, 'nom' => $nom, 'defini' => !empty($codes[$sid]['hash']), 'le' => $codes[$sid]['le'] ?? null]; }
-            return ['magasins' => $out];
-        }
-        if ($method === 'POST') {
-            $shop = (string) ($b['shop'] ?? '');
-            if (!isset(accesMagasins()[$shop])) { http_response_code(422); return ['error' => 'Magasin inconnu.']; }
-            $gen = (int) ($codes[$shop]['gen'] ?? 0) + 1;
-            if (!empty($b['retirer'])) {
-                // La génération reste comptée : un ancien cookie ne redevient jamais valable.
-                $codes[$shop] = ['hash' => null, 'gen' => $gen, 'le' => date('Y-m-d H:i')];
-                $nouveau = null;
-            } else {
-                $nouveau = accesNouveauCode();
-                $codes[$shop] = ['hash' => password_hash(accesNormaliserCode($nouveau), PASSWORD_DEFAULT), 'gen' => $gen, 'le' => date('Y-m-d H:i')];
-            }
-            Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', ['accesCodes', json_encode($codes)]);
-            journalAdd('CEO', 'Sécurité', null, ($nouveau ? 'Nouveau code d’accès' : 'Code d’accès retiré') . ' : ' . accesNomMagasin($shop));
-            return ['ok' => true, 'shop' => $shop, 'code' => $nouveau];
-        }
     }
     http_response_code(404);
     return ['error' => 'route inconnue'];

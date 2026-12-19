@@ -1004,6 +1004,11 @@ function wr_suivi_preparation(string $id): array
 /** L'ordre du jour d'une visite annoncée, au franchisé. */
 function suOdjEnvoyer(array $v): array
 {
+    // Une visio qui a ses participants : chacun reçoit son lien personnel, à la place de l'ordre du jour du franchisé
+    // (visio_reunion.php, 18/12/2026). Sans participants gardés, l'ordre du jour d'avant.
+    if (function_exists('vioOdjVisio') && ($r = vioOdjVisio($v)) !== null) {
+        return $r;
+    }
     $shop = (string) $v['shop_id']; $l = suLangue($shop);
     $r = suEnvoyerFranchise($shop, 'annonce', suVarsVisite($v, $l));
     if ($r['envoye']) {
@@ -1025,28 +1030,75 @@ function suRapportContenu(array $v): array
         'diagnostic' => (string) ($v['diagnostic'] ?? ''), 'reco' => (string) ($v['reco'] ?? '')];
 }
 
-/** Les points de la checklist d'une visite : conformes, non conformes, écarts. */
-function suChecklistBilan(array $v): array
+/**
+ * Tous les points répondus de la checklist d'une visite, dans l'ordre de ses modules, dans une langue : le libellé, la
+ * réponse lue, le commentaire (celui corrigé au bureau s'il y en a un, `commentaires` du rapport : rapport_relecture.php),
+ * conforme ou écart (`nc`). Un point sans aucune réponse n'y est pas.
+ */
+function suChecklistPoints(array $v, string $l = 'fr'): array
 {
     $seuil = (int) viSeuils()['planoOrange'];
-    $pts = array_map('viPointLigne', Db::rows('SELECT * FROM con_visite_point WHERE visite_id = ?', [(int) $v['id']]));
     // Les questions de la visite (sa copie gelée, sinon son type, sinon la liste standard) : la réponse d'un choix se lit par son libellé.
-    $defs = [];
-    foreach (viChecklistVisite($v) as $m) { foreach ((array) ($m['points'] ?? []) as $pt) { if (isset($pt['ref'])) { $defs[$pt['ref']] = $pt; } } }
+    $defs = []; $ordre = []; $mods = []; $i = 0;
+    foreach (viChecklistVisite($v) as $m) {
+        $mid = (string) ($m['id'] ?? '');
+        $mods[$mid] = (string) ($l === 'nl' && !empty($m['nom_nl']) ? $m['nom_nl'] : ($m['nom'] ?? $mid));
+        foreach ((array) ($m['points'] ?? []) as $pt) { if (isset($pt['ref'])) { $defs[$pt['ref']] = $pt; $ordre[$pt['ref']] = $i++; } }
+    }
     // Les photos du jour ont leur question, quel que soit le type (src/visites_questions.php, viPhotosNormalise).
     if (function_exists('viPhotos')) { foreach (viPhotos()['points'] as $pt) { $defs[$pt['ref']] = $pt; } }
     // La charte de communication aussi : un support par question, Oui / Non avec sa photo.
     if (function_exists('viCharte')) { foreach (viCharte()['points'] as $pt) { $defs[$pt['ref']] = $pt; } }
+    $corr = function_exists('rrlCommentaires') ? rrlCommentaires($v) : [];
+    $out = [];
+    foreach (Db::rows('SELECT * FROM con_visite_point WHERE visite_id = ? ORDER BY id', [(int) $v['id']]) as $row) {
+        $p = viPointLigne($row);
+        $def = $defs[$p['ref']] ?? [];
+        $reponse = function_exists('viReponseTexte') ? viReponseTexte($def, $p['reponse'] ?? null, $l) : '';
+        $fait = $p['etat'] !== '' || $p['note'] !== null || $p['valeur'] !== null;
+        $com = array_key_exists((string) $p['ref'], $corr) ? $corr[(string) $p['ref']] : (string) ($p['commentaire'] ?? '');
+        if (!$fait && $reponse === '' && trim($com) === '') { continue; }
+        $nc = $p['etat'] !== 'na' && ($p['etat'] === 'ko' || ($p['note'] !== null && $p['note'] <= 2) || ($p['valeur'] !== null && $p['valeur'] < $seuil));
+        $out[] = ['ref' => $p['ref'], 'module' => $p['module'], 'moduleNom' => $mods[(string) $p['module']] ?? (string) $p['module'],
+            'libelle' => $def ? (viLibelle($def, $l) ?: (string) $p['libelle']) : (string) $p['libelle'], 'libelleFr' => (string) $p['libelle'],
+            'etat' => $p['etat'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'reponse' => $reponse,
+            'commentaire' => $com, 'commentaireTablette' => (string) ($p['commentaire'] ?? ''), 'corrige' => array_key_exists((string) $p['ref'], $corr),
+            'fait' => $fait, 'nc' => $nc, '_o' => $ordre[$p['ref']] ?? (1000 + count($out))];
+    }
+    usort($out, static fn ($a, $b) => $a['_o'] <=> $b['_o']);
+    return array_map(static function ($x) { unset($x['_o']); return $x; }, $out);
+}
+
+/** Les points de la checklist d'une visite : conformes, non conformes, écarts ; `points` : tous (suChecklistPoints). */
+function suChecklistBilan(array $v): array
+{
+    $pts = suChecklistPoints($v, 'fr');
     $ok = 0; $ko = 0; $na = 0; $ecarts = [];
     foreach ($pts as $p) {
-        $fait = $p['etat'] !== '' || $p['note'] !== null || $p['valeur'] !== null;
         if ($p['etat'] === 'na') { $na++; continue; }
-        $nc = $p['etat'] === 'ko' || ($p['note'] !== null && $p['note'] <= 2) || ($p['valeur'] !== null && $p['valeur'] < $seuil);
-        if ($nc) { $ko++; $ecarts[] = ['ref' => $p['ref'], 'module' => $p['module'], 'libelle' => $p['libelle'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'commentaire' => $p['commentaire'],
-            'reponse' => function_exists('viReponseTexte') ? viReponseTexte($defs[$p['ref']] ?? [], $p['reponse'] ?? null) : '']; }
-        elseif ($fait) { $ok++; }
+        if ($p['nc']) { $ko++; $ecarts[] = ['ref' => $p['ref'], 'module' => $p['module'], 'libelle' => $p['libelleFr'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'commentaire' => $p['commentaire'],
+            'reponse' => $p['reponse']]; }
+        elseif ($p['fait']) { $ok++; }
     }
-    return ['total' => $ok + $ko, 'ok' => $ok, 'ko' => $ko, 'na' => $na, 'ecarts' => $ecarts];
+    return ['total' => $ok + $ko, 'ok' => $ok, 'ko' => $ko, 'na' => $na, 'ecarts' => $ecarts, 'points' => $pts];
+}
+
+/**
+ * La checklist entière telle que le franchisé la lit (18/12/2026, Sam : « du côté franchisé ils doivent aussi pouvoir voir
+ * l'entière checklist et tâches et les réponses données ») : module par module, ses conformes sur son total, chaque point
+ * avec sa réponse et son commentaire. Les modules sans écart se replient à l'écran.
+ */
+function suChecklistFranchise(array $v, string $l): array
+{
+    $mods = [];
+    foreach (suChecklistPoints($v, $l) as $p) {
+        $k = (string) $p['module'];
+        $mods[$k] ??= ['nom' => $p['moduleNom'], 'ok' => 0, 'total' => 0, 'ecarts' => 0, 'points' => []];
+        if ($p['etat'] !== 'na' && ($p['fait'] || $p['nc'])) { $mods[$k]['total']++; if ($p['nc']) { $mods[$k]['ecarts']++; } else { $mods[$k]['ok']++; } }
+        $mods[$k]['points'][] = ['libelle' => $p['libelle'], 'etat' => $p['etat'], 'note' => $p['note'], 'valeur' => $p['valeur'], 'reponse' => $p['reponse'],
+            'commentaire' => $p['commentaire'], 'ecart' => $p['nc']];
+    }
+    return array_values($mods);
 }
 
 function suRapportDelai(array $v): ?array
@@ -1581,7 +1633,7 @@ function suRapportHtml(array $v, string $l): string
     // L'audit des outils de gestion (17/11/2026) : chaque outil, son verdict, sa remarque, et le rappel encadré (seul sans audit).
     $h .= suOutilsHtml(suOutils($v), $l, $e);
     // Le contrôle qualité des produits de la visite (26/11/2026, consultant/src/autocontrole.php).
-    if (function_exists('suQualiteHtml')) { $h .= suQualiteHtml(suQualite($v), $l, $e); }
+    if (function_exists('suQualiteHtml')) { $h .= suQualiteHtml(suQualite($v), $l, $e, function_exists('rrlNotesQualite') ? rrlNotesQualite($v) : []); }
     $sec = static fn (string $t, string $corps): string => '<div style="margin:0 0 12px"><div style="font-weight:400;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a736a;margin:0 0 3px">' . htmlspecialchars($t, ENT_QUOTES, 'UTF-8') . '</div>' . $corps . '</div>';
     if ($c['positif'] !== '') { $h .= $sec(suL('positif', $l), '<div>' . nl2br($e($c['positif'])) . '</div>'); }
     $vu = [];
@@ -1825,13 +1877,13 @@ function ep_suivi_tableau(): array
         $der = Db::row('SELECT * FROM con_visite WHERE shop_id = ? AND statut = \'terminee\' ORDER BY prevu_le DESC, id DESC LIMIT 1', [$sid]);
         $derRap = Db::row('SELECT id, prevu_le, rapport_statut, rapport_envoye_le, rapport_lu_le FROM con_visite WHERE shop_id = ? AND statut = \'terminee\' AND rapport_statut IS NOT NULL ORDER BY prevu_le DESC, id DESC LIMIT 1', [$sid]);
         $pp = array_values(array_filter($plans, static fn ($p) => $p['shop'] === $sid));
-        $cad = array_values(array_filter($attendu, static fn ($l) => $l['shop'] === $sid && $l['par'] === 'mois'));
+        $cad = array_values(array_filter($attendu, static fn ($l) => $l['shop'] === $sid && $l['par'] !== 'trimestre'));
         $s = $scPar[$sid] ?? null; $roles = suMagasinRegle($sid, $regles);
         // Le consultant responsable et la langue des courriels : l'assistant de « Visites » les propose d'office (26/10/2026).
         $lg = suLangue($sid, $roles);
         $franchises[] = ['id' => $sid, 'court' => $b['court'], 'feu' => $b['feu'], 'motifs' => array_slice($b['motifs'], 0, 3), 'due' => $b['due'], 'responsable' => $roles['responsableNom'],
             'responsableId' => $roles['responsable'], 'langue' => $lg, 'langueNom' => SU_LANGUES[$lg] ?? $lg,
-            'derniere' => $der ? ['id' => (int) $der['id'], 'le' => $der['prevu_le'], 'typeNom' => suTypeNom((string) (($der['type_code'] ?? '') ?: 'reguliere'), 'fr'), 'checklist' => suChecklistBilan($der)] : null,
+            'derniere' => $der ? ['id' => (int) $der['id'], 'le' => $der['prevu_le'], 'typeNom' => suTypeNom((string) (($der['type_code'] ?? '') ?: 'reguliere'), 'fr'), 'checklist' => array_diff_key(suChecklistBilan($der), ['points' => true])] : null,
             'rapport' => $derRap ? ['id' => (int) $derRap['id'], 'le' => $derRap['prevu_le'], 'statut' => $derRap['rapport_statut'], 'envoyeLe' => $derRap['rapport_envoye_le'], 'luLe' => $derRap['rapport_lu_le']] : null,
             'points' => ['n' => count($pp), 'p0' => count(array_filter($pp, static fn ($p) => $p['priorite'] === 'P0')), 'attente' => count(array_filter($pp, static fn ($p) => $p['statut'] === 'attente')),
                 'retard' => count(array_filter($pp, static fn ($p) => $p['retard'] > 0)), 'escalade' => count(array_filter($pp, static fn ($p) => $p['statut'] === 'escalade'))],
@@ -2080,45 +2132,24 @@ function ep_suivi_franchise(): array
             $ph = $p['photo_id'] ? Db::row('SELECT * FROM con_visite_photo WHERE id = ?', [(int) $p['photo_id']]) : Db::row('SELECT * FROM con_visite_photo WHERE plan_id = ? ORDER BY id DESC LIMIT 1', [(int) $p['id']]);
             $pts[] = ['id' => $x['id'], 'titre' => $x['titre'], 'detail' => $x['detail'], 'priorite' => $x['priorite'], 'echeance' => $x['echeance'], 'retard' => $x['retard'], 'statut' => $x['statut'],
                 'retour' => $p['statut'] === 'reprendre' ? $x['retour'] : null, 'visiteLe' => $p['v_le'], 'consultant' => $p['v_cons'], 'source' => str_starts_with((string) $p['point_ref'], 'msp') ? 'msp' : 'visite',
-                'photo' => $ph ? ['chemin' => $ph['chemin'], 'le' => $ph['prise_a']] : null];
+                'photo' => $ph ? ['chemin' => $ph['chemin'], 'le' => $ph['prise_a']] : null,
+                // Une action du franchiseur (visio, 18/12/2026) se lit ici : le magasin n'y envoie pas de photo.
+                'pour' => $x['pour'] ?? 'franchise', 'qui' => $x['qui'] ?? null, 'numero' => $x['numero'] ?? null];
         }
         $out['points'] = $pts; $out['valides'] = $valides;
     }
     if ($voit['rapports']) {
         $raps = [];
         foreach (Db::rows('SELECT * FROM con_visite WHERE shop_id = ? AND statut = \'terminee\' AND (rapport_statut = \'envoye\' OR (rapport_statut IS NULL AND prevu_le >= ?)) ORDER BY prevu_le DESC, id DESC LIMIT 12', [$shop, date('Y-m-d', strtotime('-180 days'))]) as $v) {
-            $ck = suChecklistBilan($v); $ancien = ($v['rapport_statut'] ?? null) === null;
-            $r = suJson($v['rapport'] ?? null); $c = suRapportContenu($v);
-            $plans = $ancien ? [] : array_values(array_filter(suRapportPlans($v, $r), static fn ($p) => $p['inclus'] && $p['statut'] !== 'interne'));
-            // Les repères posés à la tablette, avec leur couleur et leur gravité dans la langue du magasin.
-            $nivC = []; foreach (viReperesNiveaux() as $x) { $nivC[(int) $x['n']] = $x['couleur']; }
-            $photos = $ancien ? [] : array_map(static fn ($p) => ['chemin' => $p['chemin'], 'genre' => $p['genre'],
-                'reperes' => array_map(static fn ($x) => ['x' => $x['x'], 'y' => $x['y'], 'l' => $x['l'], 'h' => $x['h'], 'txt' => (string) ($x['txt'] ?? ''),
-                    'couleur' => $nivC[(int) ($x['niveau'] ?? 3)] ?? '#B0792A', 'grav' => suL('rp_' . (int) ($x['niveau'] ?? 3), $l), 'n' => (int) ($x['niveau'] ?? 3)], array_values((array) ($p['reperes'] ?? [])))],
-                array_values(array_filter(suRapportPhotos($v, $r), static fn ($p) => $p['inclus'])));
-            $raps[] = ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
-                'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']], 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportPhraseDefaut($v, null, $ck)),
-                'positif' => $ancien ? '' : $c['positif'], 'reco' => $c['reco'], 'causes' => $ancien ? [] : array_map(static fn ($k) => suL('c_' . $k, $l), $c['causes']),
-                'diagnostic' => $ancien ? '' : $c['diagnostic'], 'points' => array_map(static fn ($p) => ['titre' => $p['titre'], 'priorite' => $p['priorite'], 'echeance' => $p['echeance']], $plans),
-                'photos' => $photos, 'evaluation' => $ancien ? null : suEvalVue($v, $l), 'outils' => $ancien ? null : suOutilsVue($v, $l), 'qualite' => $ancien || !function_exists('suQualiteVue') ? null : suQualiteVue($v, $l), 'envoyeLe' => $v['rapport_envoye_le'] ?? null, 'luLe' => $v['rapport_lu_le'] ?? null];
+            $raps[] = suRapportFranchiseVue($v, $l);
         }
         $out['rapports'] = $raps;
     }
     if ($voit['prochaine']) {
-        $out['prochaine'] = null;
-        foreach (Db::rows('SELECT * FROM con_visite WHERE shop_id = ? AND statut IN (\'planifiee\', \'confirmee\') AND prevu_le >= ? ORDER BY prevu_le, debut_h LIMIT 6', [$shop, date('Y-m-d')]) as $v) {
-            if (!suAnnoncee($v)) { continue; }
-            $photos = suPhotosAvantVisio($v, $l);
-            $out['prochaine'] = ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'h' => $v['debut_h'], 'duree' => (int) $v['duree_min'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
-                'visio' => ($v['mode'] ?? '') === 'visio' && trim((string) ($v['visio_lien'] ?? '')) !== '' ? trim((string) $v['visio_lien']) : null,
-                'photos' => $photos, 'photosAvant' => $photos ? date('Y-m-d', strtotime((string) $v['prevu_le'] . ' -1 day')) : null,
-                'sujets' => array_values(array_map(static fn ($p) => $p['libelle'], array_filter(suPrep($v)['points'], static fn ($p) => $p['odj'])))];
-            break;
-        }
+        $out['prochaine'] = suProchaineFranchise($shop, $l);
     }
     if ($voit['msp']) {
-        $out['msp'] = array_map(static fn ($m) => ['passage' => $m['passage'], 'obtenu' => (float) $m['obtenu'], 'maximum' => (float) $m['maximum'], 'rubriques' => array_filter($m['rub'], static fn ($x) => $x !== null), 'fichier' => $m['fichier']],
-            array_values(array_filter(array_map('suMspLigne', Db::rows('SELECT * FROM con_scoring_msp WHERE shop_id = ? ORDER BY COALESCE(passage_le, DATE(le)) DESC LIMIT 4', [$shop])), static fn ($m) => $m['montrer'])));
+        $out['msp'] = suMspFranchise($shop, 4);
     }
     if ($voit['scoring']) {
         $s = suScoring($shop);
@@ -2130,6 +2161,50 @@ function ep_suivi_franchise(): array
     if ($voit['journalier']) { $out['journalier'] = suJournalier($shop); }
     if ($voit['journal']) { $out['journal'] = suJournalFranchise($shop, $voit); }
     return $out;
+}
+
+/**
+ * Un rapport envoyé, tel que le franchisé le lit (sa page « Mon suivi » et le fil du Plan d'action du dashboard) : la
+ * checklist, la phrase, ce qui va bien, la reco, les causes, les points retenus, les photos et leurs repères, l'évaluation,
+ * les outils, la qualité. Un rapport d'avant le circuit (`rapport_statut` vide) n'a que sa reco.
+ */
+function suRapportFranchiseVue(array $v, string $l): array
+{
+    $ck = suChecklistBilan($v); $ancien = ($v['rapport_statut'] ?? null) === null;
+    $r = suJson($v['rapport'] ?? null); $c = suRapportContenu($v);
+    $plans = $ancien ? [] : array_values(array_filter(suRapportPlans($v, $r), static fn ($p) => $p['inclus'] && $p['statut'] !== 'interne'));
+    // Les repères posés à la tablette, avec leur couleur et leur gravité dans la langue du magasin.
+    $nivC = []; foreach (viReperesNiveaux() as $x) { $nivC[(int) $x['n']] = $x['couleur']; }
+    $photos = $ancien ? [] : array_map(static fn ($p) => ['chemin' => $p['chemin'], 'genre' => $p['genre'],
+        'reperes' => array_map(static fn ($x) => ['x' => $x['x'], 'y' => $x['y'], 'l' => $x['l'], 'h' => $x['h'], 'txt' => (string) ($x['txt'] ?? ''),
+            'couleur' => $nivC[(int) ($x['niveau'] ?? 3)] ?? '#B0792A', 'grav' => suL('rp_' . (int) ($x['niveau'] ?? 3), $l), 'n' => (int) ($x['niveau'] ?? 3)], array_values((array) ($p['reperes'] ?? [])))],
+        array_values(array_filter(suRapportPhotos($v, $r), static fn ($p) => $p['inclus'])));
+    return ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
+        'checklist' => ['ok' => $ck['ok'], 'total' => $ck['total']] + ($ancien ? [] : ['modules' => suChecklistFranchise($v, $l)]), 'ancien' => $ancien, 'phrase' => $ancien ? '' : ($c['phrase'] ?: suRapportPhraseDefaut($v, null, $ck)),
+        'positif' => $ancien ? '' : $c['positif'], 'reco' => $c['reco'], 'causes' => $ancien ? [] : array_map(static fn ($k) => suL('c_' . $k, $l), $c['causes']),
+        'diagnostic' => $ancien ? '' : $c['diagnostic'], 'points' => array_map(static fn ($p) => ['titre' => $p['titre'], 'priorite' => $p['priorite'], 'echeance' => $p['echeance']], $plans),
+        'photos' => $photos, 'evaluation' => $ancien ? null : suEvalVue($v, $l), 'outils' => $ancien ? null : suOutilsVue($v, $l), 'qualite' => $ancien || !function_exists('suQualiteVue') ? null : suQualiteVue($v, $l), 'envoyeLe' => $v['rapport_envoye_le'] ?? null, 'luLe' => $v['rapport_lu_le'] ?? null];
+}
+
+/** La prochaine visite annoncée au magasin (la première, en date), telle que le franchisé la lit ; null s'il n'y en a pas. */
+function suProchaineFranchise(string $shop, string $l): ?array
+{
+    foreach (Db::rows('SELECT * FROM con_visite WHERE shop_id = ? AND statut IN (\'planifiee\', \'confirmee\') AND prevu_le >= ? ORDER BY prevu_le, debut_h LIMIT 6', [$shop, date('Y-m-d')]) as $v) {
+        if (!suAnnoncee($v)) { continue; }
+        $photos = suPhotosAvantVisio($v, $l);
+        return ['id' => (int) $v['id'], 'le' => $v['prevu_le'], 'h' => $v['debut_h'], 'duree' => (int) $v['duree_min'], 'type' => suTypeNom((string) (($v['type_code'] ?? '') ?: 'reguliere'), $l), 'consultant' => $v['consultant_nom'],
+            'visio' => ($v['mode'] ?? '') === 'visio' && trim((string) ($v['visio_lien'] ?? '')) !== '' ? trim((string) $v['visio_lien']) : null,
+            'photos' => $photos, 'photosAvant' => $photos ? date('Y-m-d', strtotime((string) $v['prevu_le'] . ' -1 day')) : null,
+            'sujets' => array_values(array_map(static fn ($p) => $p['libelle'], array_filter(suPrep($v)['points'], static fn ($p) => $p['odj'])))];
+    }
+    return null;
+}
+
+/** Les derniers passages client mystère montrés au franchisé ($n au plus). */
+function suMspFranchise(string $shop, int $n): array
+{
+    return array_map(static fn ($m) => ['passage' => $m['passage'], 'obtenu' => (float) $m['obtenu'], 'maximum' => (float) $m['maximum'], 'rubriques' => array_filter($m['rub'], static fn ($x) => $x !== null), 'fichier' => $m['fichier']],
+        array_values(array_filter(array_map('suMspLigne', Db::rows('SELECT * FROM con_scoring_msp WHERE shop_id = ? ORDER BY COALESCE(passage_le, DATE(le)) DESC LIMIT ' . max(1, min(60, $n)), [$shop])), static fn ($m) => $m['montrer'])));
 }
 
 /**
@@ -2201,9 +2276,20 @@ function wr_suivi_franchise_correction(): array
     $b = body();
     $shop = suFranchiseShop($b);
     if ($shop === null) { http_response_code(403); return ['error' => 'lien']; }
+    return suCorrectionDuMagasin($shop, $b, 'sa page');
+}
+
+/**
+ * La correction d'un point par le magasin (sa page « Mon suivi », ou le fil du Plan d'action du dashboard, $depuis le dit au
+ * journal) : { plan, data (photo), commentaire, client_id }. Le point passe « attente », le bureau valide.
+ */
+function suCorrectionDuMagasin(string $shop, array $b, string $depuis): array
+{
     $p = Db::row('SELECT * FROM con_visite_action WHERE id = ? AND shop_id = ?', [(int) ($b['plan'] ?? 0), $shop]);
     if ($p === null) { http_response_code(404); return ['error' => 'point inconnu']; }
     if (!in_array($p['statut'], ['ouvert', 'reprendre', 'escalade'], true)) { http_response_code(409); return ['error' => 'ce point n’attend pas de correction (' . $p['statut'] . ')']; }
+    // Une action du franchiseur (décidée en visio) se lit : c'est le consultant qui la termine (visio_reunion.php).
+    if (($p['pour'] ?? null) === 'franchiseur') { http_response_code(409); return ['error' => 'cette action est au franchiseur : le consultant la termine']; }
     $com = mb_substr(trim((string) ($b['commentaire'] ?? '')), 0, 1000);
     $photoId = null;
     if (!empty($b['data'])) {
@@ -2218,7 +2304,7 @@ function wr_suivi_franchise_correction(): array
     Db::exec('UPDATE con_visite_action SET statut = \'attente\', photo_id = COALESCE(?, photo_id), maj_le = ? WHERE id = ?', [$photoId, $now, (int) $p['id']]);
     Db::exec('INSERT INTO con_visite_action_evt (plan_id, quand, qui, de_statut, vers_statut, commentaire, photo_id) VALUES (?,?,?,?,?,?,?)', [(int) $p['id'], $now, $qui, $p['statut'], 'attente', $com !== '' ? $com : null, $photoId]);
     viNotifier('admin', 'Correction reçue — ' . suCourt($shop), $p['titre'] . ' : photo à valider', '#/franchises', 'valider-' . $p['id']);
-    journalAdd($qui, 'Plan d’action', null, suCourt($shop) . ' : « ' . $p['titre'] . ' » ' . $p['statut'] . ' → attente (correction envoyée depuis sa page)');
+    journalAdd($qui, 'Plan d’action', null, suCourt($shop) . ' : « ' . $p['titre'] . ' » ' . $p['statut'] . ' → attente (correction envoyée depuis ' . $depuis . ')');
     return ['ok' => true, 'plan' => viPlanLigne(Db::row('SELECT * FROM con_visite_action WHERE id = ?', [(int) $p['id']]))];
 }
 
@@ -2235,6 +2321,12 @@ function wr_suivi_franchise_photo_visio(): array
     $b = body();
     $shop = suFranchiseShop($b);
     if ($shop === null) { http_response_code(403); return ['error' => 'lien']; }
+    return suPhotoVisioDuMagasin($shop, $b);
+}
+
+/** Une photo à envoyer avant la visio, par le magasin (sa page ou le fil du dashboard) : { visite, ref, data, client_id }. */
+function suPhotoVisioDuMagasin(string $shop, array $b): array
+{
     $v = viVisiteParId((string) (int) ($b['visite'] ?? 0));
     if ($v === null || (string) $v['shop_id'] !== $shop) { http_response_code(404); return ['error' => 'visite inconnue']; }
     if (($v['mode'] ?? '') !== 'visio') { http_response_code(409); return ['error' => 'cette visite n’est pas en visio']; }
@@ -2255,7 +2347,13 @@ function wr_suivi_franchise_lu(): array
     $b = body();
     $shop = suFranchiseShop($b);
     if ($shop === null) { http_response_code(403); return ['error' => 'lien']; }
-    $v = Db::row('SELECT id, rapport_lu_le FROM con_visite WHERE id = ? AND shop_id = ? AND rapport_statut = \'envoye\'', [(int) ($b['visite'] ?? 0), $shop]);
+    return suRapportLuParMagasin($shop, (int) ($b['visite'] ?? 0));
+}
+
+/** Le rapport envoyé d'une visite du magasin est ouvert : lu une fois, la première date gardée. */
+function suRapportLuParMagasin(string $shop, int $visite): array
+{
+    $v = Db::row('SELECT id, rapport_lu_le FROM con_visite WHERE id = ? AND shop_id = ? AND rapport_statut = \'envoye\'', [$visite, $shop]);
     if ($v === null) { return ['ok' => true, 'deja' => true]; }
     if ($v['rapport_lu_le'] === null) { Db::exec('UPDATE con_visite SET rapport_lu_le = ? WHERE id = ?', [date('Y-m-d H:i:s'), (int) $v['id']]); }
     return ['ok' => true];
@@ -2299,7 +2397,7 @@ function ep_suivi_regles(): array
     foreach ($mags as $sid => $m) {
         $sid = (string) $sid; $mr = suMagasinRegle($sid, $regles); $ad = suAdresse($sid, $mr);
         $cad = [];
-        foreach (function_exists('vcCadreDe') ? vcCadreDe($sid) : [] as $l) { $cad[] = ($types[$l['type']]['nom'] ?? $l['type']) . ' ' . $l['nb'] . ' / ' . ($l['par'] === 'mois' ? 'mois' : 'trim.') . ($l['auto'] ? ' (fréquence)' : ''); }
+        foreach (function_exists('vcCadreDe') ? vcCadreDe($sid) : [] as $l) { $cad[] = ($types[$l['type']]['nom'] ?? $l['type']) . ' ' . vcRythme($l) . ($l['auto'] ? ' (fréquence)' : ''); }
         $tel = suTel($sid, ['tel' => ''] + $mr);
         $magasins[] = ['id' => $sid, 'court' => $m['court'], 'nom' => $m['nom'], 'regle' => $mr, 'adresse' => $ad, 'langueDefaut' => suLangueDefaut($sid), 'langue' => suLangue($sid, $mr), 'cadre' => $cad,
             // Le GSM des alertes de leads, quand « Qui fait quoi » n'en donne pas : c'est lui qui recevra le SMS.
@@ -2312,9 +2410,9 @@ function ep_suivi_regles(): array
     $val = Db::rows('SELECT e1.quand recu, MIN(e2.quand) traite FROM con_visite_action_evt e1 JOIN con_visite_action_evt e2 ON e2.plan_id = e1.plan_id AND e2.quand >= e1.quand AND e2.vers_statut IN (\'valide\', \'reprendre\')
                      WHERE e1.vers_statut = \'attente\' AND e1.quand >= ? GROUP BY e1.id, e1.quand', [date('Y-m-d', strtotime('-60 days'))]);
     $hv = array_map(static fn ($r) => (strtotime((string) $r['traite']) - strtotime((string) $r['recu'])) / 3600, $val);
-    $faites = array_sum(array_map(static fn ($l) => $l['par'] === 'mois' ? $l['faites'] : 0, $attendu));
-    $att = array_sum(array_map(static fn ($l) => $l['par'] === 'mois' ? $l['attendu'] : 0, $attendu));
-    $pla = array_sum(array_map(static fn ($l) => $l['par'] === 'mois' ? $l['planifiees'] : 0, $attendu));
+    $faites = array_sum(array_map(static fn ($l) => $l['par'] !== 'trimestre' ? $l['faites'] : 0, $attendu));
+    $att = array_sum(array_map(static fn ($l) => $l['par'] !== 'trimestre' ? $l['attendu'] : 0, $attendu));
+    $pla = array_sum(array_map(static fn ($l) => $l['par'] !== 'trimestre' ? $l['planifiees'] : 0, $attendu));
     $couverts = count(array_filter($magasins, static fn ($m) => $m['regle']['responsable'] !== ''));
     return ['regles' => $regles, 'magasins' => $magasins, 'personnes' => suPersonnes($regles), 'consultants' => viConsultants(), 'droits' => SU_DROITS,
         'langues' => SU_LANGUES, 'modeles' => suModeles(), 'smtp' => class_exists('Smtp') && Smtp::configured(),

@@ -14,7 +14,7 @@ require_once __DIR__ . '/../../shared/src/cibles_reseau.php';   // la cible du f
  *
  *  1. LES OBJECTIFS (CO_OBJECTIFS). Chaque coach porte les siens (AM_COACHS[…]['objectifs']), réglés au cockpit
  *     (ERP franchisé › Assistant · coachs) ; une cible vide : le coach ne suit pas cet objectif. Valeurs de départ :
- *     le Coach Vente seul, 40 % de food cost, 17 % de frais de personnel, 25 % de clients scannés, 15 % de menus, et
+ *     le Spécialiste vente seul, 40 % de food cost, 17 % de frais de personnel, 25 % de clients scannés, 15 % de menus, et
  *     les articles par ticket et le panier du Catalogue des KPI (les cibles du réseau, src/cibles_reseau.php).
  *
  *  2. LES MESURES du magasin (coMesures), dans la fiche de faits, avec les définitions du cockpit :
@@ -29,14 +29,14 @@ require_once __DIR__ . '/../../shared/src/cibles_reseau.php';   // la cible du f
  *     Le mois en cours ET le mois dernier : le premier est le plus frais, le second le plus sûr (début de mois).
  *     Une mesure sans source reste null, jamais zéro.
  *
- *  3. LES PROPOSITIONS DE PRIX (outil prix_a_monter, à côté de prix_concurrence du Coach Vente, qui montre les relevés
+ *  3. LES PROPOSITIONS DE PRIX (outil prix_a_monter, à côté de prix_concurrence du Spécialiste vente, qui montre les relevés
  *     produit par produit : src/franchise/assistant_vente.php). Nos produits vendus plus de 5 % sous la médiane des
  *     boulangeries concurrentes du magasin (relevés du module Benchmark de TFBuddy, hors supermarchés : le verdict de
  *     l'onglet Concurrence du dashboard, mêmes règles de rapprochement) : le prix monte à la médiane, arrondi aux
  *     5 cents sans la dépasser, et un LOT garde le prix actuel à la pièce pour qui prend plus (4 croissants à 4,40 €
  *     quand la pièce passe de 1,10 € à 1,30 €). Le client fidèle garde son prix en prenant plus, le client de
  *     passage paie le prix du marché : le food cost baisse et le panier monte. Deux relevés au moins par produit.
- *     Les relevés : la lecture du Coach Vente (aivBenchmark, celle de l'onglet Concurrence), sinon le module Benchmark ;
+ *     Les relevés : la lecture du Spécialiste vente (aivBenchmark, celle de l'onglet Concurrence), sinon le module Benchmark ;
  *     le calcul est gardé six heures dans panel_aia_cache.
  *
  * Le coach ne change rien : il propose. Le prix se change au panel ; le lot se pose dans Promotions.
@@ -420,7 +420,7 @@ function coPropositions(array $produits, array $releves, array $volumes): array
 }
 
 /**
- * Les relevés de prix des concurrents d'un magasin : la lecture du Coach Vente (aivBenchmark : celle de l'onglet
+ * Les relevés de prix des concurrents d'un magasin : la lecture du Spécialiste vente (aivBenchmark : celle de l'onglet
  * Concurrence si elle a moins d'une semaine, sinon gardée un jour), sinon le module Benchmark de TFBuddy, lu ici ;
  * null si rien ne se lit.
  */

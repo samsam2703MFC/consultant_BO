@@ -38,31 +38,31 @@ const AGT_DEFAUT = 'assistant-direction';   // une question que personne ne reve
  * Le nom, le portrait et l'humeur viennent de Troop ; le nom écrit ici ne sert que si Troop est muet.
  */
 const AGT_AGENTS = [
-    'controle-qualite' => ['nom' => 'Contrôle qualité', 'code' => 'MET-23', 'fonction' => 'Tâches, notes des contrôles, réclamations', 'moteur' => 'coach',
+    'controle-qualite' => ['nom' => 'Contrôle qualité', 'code' => 'MET-23', 'fonction' => 'Tâches, notes des contrôles, réclamations', 'moteur' => 'commun',
         'questions' => ['Où en sont mes contrôles ?', 'Quelles tâches n’ont pas été faites cette semaine ?', 'Mes réclamations aux fournisseurs avancent-elles ?']],
-    'assistant-technique' => ['nom' => 'Assistant technique', 'code' => 'MET-28', 'fonction' => 'Vos photos : comptoirs, cuisson, étiquettes', 'moteur' => 'coach',
+    'assistant-technique' => ['nom' => 'Assistant technique', 'code' => 'MET-28', 'fonction' => 'Vos photos : comptoirs, cuisson, étiquettes', 'moteur' => 'commun',
         'questions' => ['Mes photos de contrôle sont-elles conformes ?', 'Quelles photos dois-je refaire ?', 'Qu’a relevé le consultant sur mes photos ?']],
-    'assistant-direction' => ['nom' => 'Assistant de direction', 'code' => 'MET-21', 'fonction' => 'Ce qui reste à faire, les rappels', 'moteur' => 'coach',
+    'assistant-direction' => ['nom' => 'Assistant de direction', 'code' => 'MET-21', 'fonction' => 'Ce qui reste à faire, les rappels', 'moteur' => 'commun',
         'questions' => ['Comment va ma journée ?', 'Que dois-je faire en premier aujourd’hui ?', 'Comment s’est passée ma semaine ?']],
-    'recruteur' => ['nom' => 'Spécialiste R.H.', 'code' => 'MET-24', 'fonction' => 'Horaires, heures, budget de l’équipe', 'moteur' => 'coach',
+    'recruteur' => ['nom' => 'Spécialiste R.H.', 'code' => 'MET-24', 'fonction' => 'Horaires, heures, budget de l’équipe', 'moteur' => 'commun',
         'questions' => ['Mes salaires collent-ils à mes ventes ?', 'Quel jour ai-je trop d’heures ?', 'Mon équipe est-elle bien placée aux heures de pointe ?']],
     // Les offres aux clients (05/12/2026, maquette docs/maquettes/assistant-offres ; Sam : « la concurrence est un point
     // important de la gestion commerciale ») : quatre questions, la concurrence gardée.
     'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Offres, bureaux, livraison, panier', 'moteur' => 'vente',
         'questions' => ['Où en sont mes offres ?', 'Comment faire monter mon panier ?', 'Mes prix sont-ils bien placés face à la concurrence ?', 'Quel bundle créer cette semaine ?']],
-    'responsable-production' => ['nom' => 'Responsable production', 'code' => 'MET-31', 'fonction' => 'Plan de production, invendus, recettes', 'moteur' => 'coach',
+    'responsable-production' => ['nom' => 'Responsable production', 'code' => 'MET-31', 'fonction' => 'Plan de production, invendus, recettes', 'moteur' => 'commun',
         'questions' => ['Combien d’invendus cette semaine ?', 'Quels produits dois-je produire en moins ?', 'Qu’est-ce que je vends le plus le matin ?']],
-    'directeur-financier' => ['nom' => 'Directeur financier', 'code' => 'MET-25', 'fonction' => 'Ventes, marges, coûts, impayés', 'moteur' => 'coach',
+    'directeur-financier' => ['nom' => 'Directeur financier', 'code' => 'MET-25', 'fonction' => 'Ventes, marges, coûts, impayés', 'moteur' => 'commun',
         'questions' => ['Où en sont mes impayés ?', 'Où en est mon mois face au budget ?', 'Mon food cost tient-il ?', 'Comment je me situe dans le réseau ?']],
-    'specialiste-marketing' => ['nom' => 'Spécialiste marketing', 'code' => 'MET-22', 'fonction' => 'Promotions, bundles, carte de fidélité', 'moteur' => 'coach',
+    'specialiste-marketing' => ['nom' => 'Spécialiste marketing', 'code' => 'MET-22', 'fonction' => 'Promotions, bundles, carte de fidélité', 'moteur' => 'commun',
         'questions' => ['Qui sont mes clients fidèles ?', 'Combien de clients sont reconnus en caisse ?', 'Quelle promotion a le mieux marché ?']],
-    'community-manager' => ['nom' => 'Community manager', 'code' => 'MET-26', 'fonction' => 'Facebook, avis Google', 'moteur' => 'coach',
+    'community-manager' => ['nom' => 'Community manager', 'code' => 'MET-26', 'fonction' => 'Facebook, avis Google', 'moteur' => 'commun',
         'questions' => ['Que publier cette semaine ?', 'Quels produits mettre en avant sur mes réseaux ?', 'Quel est mon meilleur jour pour publier ?']],
-    'acheteur' => ['nom' => 'Acheteur', 'code' => 'MET-30', 'fonction' => 'Commandes, fournisseurs, stock', 'moteur' => 'coach',
+    'acheteur' => ['nom' => 'Acheteur', 'code' => 'MET-30', 'fonction' => 'Commandes, fournisseurs, stock', 'moteur' => 'commun',
         'questions' => ['Quelles matières vont me manquer cette semaine ?', 'Ai-je des livraisons à réceptionner ?', 'Mes pertes sont-elles trop hautes ?']],
     'formateur' => ['nom' => 'Formateur', 'code' => 'MET-32', 'fonction' => 'Formations de produit, procédures', 'moteur' => 'manuel',
         'questions' => ['Comment ouvrir le magasin ?', 'Que faut-il vérifier à la fermeture ?', 'Quelles règles d’hygiène au comptoir ?']],
-    'animateur-reseau' => ['nom' => 'Animateur réseau', 'code' => 'MET-29', 'fonction' => 'Visites, plan d’action, demandes au bureau', 'moteur' => 'coach',
+    'animateur-reseau' => ['nom' => 'Animateur réseau', 'code' => 'MET-29', 'fonction' => 'Visites, plan d’action, demandes au bureau', 'moteur' => 'commun',
         'questions' => ['Que puis-je améliorer ?', 'Quels points de ma dernière visite restent ouverts ?', 'Comment je me situe dans le réseau ?']],
 ];
 
@@ -628,7 +628,7 @@ function agtCadre(array $a): string
     return rtrim($t);
 }
 
-/** Le moteur d'avant qui répond pour un agent : « professeur » (le manuel), « vente » (prix, bundles, objectifs 2026) ou le coach commun. */
+/** Le moteur qui répond pour un agent : « professeur » (le manuel), « vente » (prix, bundles, objectifs 2026) ou le commun (AM_TON_DEFAUT). */
 function agtMoteur(array $agent): string
 {
     return ['manuel' => 'professeur', 'vente' => 'vente'][$agent['moteur'] ?? ''] ?? AM_TON_DEFAUT;

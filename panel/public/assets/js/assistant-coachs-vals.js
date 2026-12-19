@@ -3,8 +3,8 @@
  * « garde toutes les demandes dans une table, pour après créer des agents spécifiques »).
  *
  * Trois onglets :
- *  - Coachs : Mr. Pierre, le Coach et le Coach Vente, coachs business de pointe au ton différent. Pour chacun : nom,
- *    accroche, ton, pour le budget, le trafic et les contrôles qualité, le poids (accent fort, suivi, n'en parle pas)
+ *  - Spécialiste vente (le Coach Vente jusqu'au 04/12/2026 ; Mr. Pierre et le Coach retirés le 18/12/2026) : son
+ *    métier — le ton, pour le budget, le trafic et les contrôles qualité, le poids (accent fort, suivi, n'en parle pas)
  *    et ce qu'il vérifie, et ses objectifs 2026 (18/11/2026 : food cost, personnel, clients scannés, menus, articles
  *    par ticket, panier ; une cible vide n'est pas suivie). Un brouillon reste un brouillon jusqu'à « Publier »
  *    (POST /assistant/coachs). GET /assistant/coachs.
@@ -118,9 +118,8 @@ export function valsAssistantCoachs(app, common){
   if (d) {
     const B = S.ascB || {};
     a.niveaux = Object.keys(d.niveaux).map(n => ({ cle: n, lib: d.niveaux[n] }));
-    // 04/12/2026 : les douze agents de Troop remplacent les assistants au dashboard. Seul le métier du Coach Vente agit
-    // encore (le Spécialiste vente le reprend : ton, objectifs 2026, ce qu'il vérifie) ; Mr. Pierre et le Coach ne sont
-    // plus montrés. La publication renvoie toujours les trois, tels quels (publier lit d.coachs).
+    // Les douze agents de Troop répondent au dashboard (04/12/2026) ; le serveur ne rend plus que le métier du Spécialiste
+    // vente (18/12/2026 : Mr. Pierre et le Coach retirés), avec son portrait de Troop.
     a.coachs = Object.keys(d.coachs).filter(k => k === 'vente').map(k => {
       const c = d.coachs[k], b = B[k] || {}, def = d.defauts[k];
       const v = ch => b[ch] != null ? b[ch] : c[ch];

@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * Le sélecteur des quatre portails (12/12/2026, docs/superpowers/specs/2026-12-12-selecteur-portails-design.md) :
  *   - accesPortailsDe (shared/src/acces.php) : les adresses rendues à /acces/moi pour le siège ;
- *   - le composant existe en deux copies identiques (Formation sert ses fichiers depuis son dossier).
+ *   - le composant existe en copies identiques (Formation et Troop servent leurs fichiers depuis leur dossier) ;
+ *   - le rail commun (rail.js, rail.css, 17/12/2026) aussi.
  *
  *   php shared/bin/tests_portails.php   (0 : tout passe ; 1 : la liste des échecs)
  */
@@ -52,7 +53,17 @@ foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/form
           'css' => ['shared/public/assets/css/portails.css', 'formation/public/formation/portails.css'],
           'js troop' => ['shared/public/assets/js/portails.js', 'trooper/public/trooper/admin/portails.js'],
           'css troop' => ['shared/public/assets/css/portails.css', 'trooper/public/trooper/admin/portails.css'],
-          'garde' => ['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js']] as $k => [$a, $b]) {
+          'garde' => ['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js'],
+          // Le rail commun (17/12/2026) : même composant, même dessin, dans chaque portail qui sert ses fichiers.
+          'rail js' => ['shared/public/assets/js/rail.js', 'formation/public/formation/rail.js'],
+          'rail css' => ['shared/public/assets/css/rail.css', 'formation/public/formation/rail.css'],
+          'rail js troop' => ['shared/public/assets/js/rail.js', 'trooper/public/trooper/admin/rail.js'],
+          'rail css troop' => ['shared/public/assets/css/rail.css', 'trooper/public/trooper/admin/rail.css'],
+          // L'application Marketing (React) : Rail.tsx et sa copie de rail.css, au même dessin.
+          'rail css marketing' => ['shared/public/assets/css/rail.css', 'marketing/app/src/styles/rail.css'],
+          // Le CRM du Recrutement (React) : le même Rail.tsx que le Marketing, et sa copie de rail.css.
+          'rail css recrutement' => ['shared/public/assets/css/rail.css', 'recrutement/app/crm/web/src/rail.css'],
+          'rail tsx recrutement' => ['marketing/app/src/components/Rail.tsx', 'recrutement/app/crm/web/src/Rail.tsx']] as $k => [$a, $b]) {
     $fa = @file_get_contents("$racine/$a"); $fb = @file_get_contents("$racine/$b");
     verifier("copie $k présente", is_string($fa) && is_string($fb), true);
     verifier("copies $k identiques", $fa === $fb, true);
@@ -64,9 +75,57 @@ $fo = $page('formation/public/formation/index.html');
 verifier('Formation : sa garde à côté', str_contains($fo, 'src="garde.js"') && !str_contains($fo, '../assets/js/garde.js'), true);
 $co = $page('commercial/public/commercial/index.html');
 verifier('Commercial : portails.js et portails.css chargés', str_contains($co, 'assets/js/portails.js') && str_contains($co, 'assets/css/portails.css'), true);
-verifier('Commercial : le rail pose le sélecteur', str_contains($page('commercial/public/commercial/commercial.js'), "Portails.html('commercial')"), true);
+// Depuis le rail commun (17/12/2026) : rail.js pose le sélecteur du portail de sa définition (portail: 'commercial').
+$cj = $page('commercial/public/commercial/commercial.js');
+verifier('Commercial : le rail pose le sélecteur', str_contains($cj, "portail: 'commercial'") && str_contains($cj, 'Rail.html(')
+    && str_contains($co, 'src="assets/js/rail.js"'), true);
 $tr = $page('trooper/public/trooper/admin/index.html');
-verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'data-portails="agents"') && str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"'), true);
+// Depuis le rail commun (17/12/2026) : rail.js pose le sélecteur du portail de sa définition (portail: 'agents', admin.js).
+$tj = $page('trooper/public/trooper/admin/admin.js');
+verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"')
+    && str_contains($tr, 'src="rail.js"') && str_contains($tr, 'href="rail.css"') && str_contains($tj, "portail: 'agents'") && str_contains($tj, 'Rail.html('), true);
+
+// Le Marketing (17/12/2026) : Rail.tsx porte le jeu d'icônes de rail.js (mêmes noms, mêmes tracés), et le rail du
+// Marketing le rend avec sa copie de rail.css.
+$icones = static function (string $f, string $debut, string $fin): array {
+    $t = (string) @file_get_contents($f);
+    $i = strpos($t, $debut);
+    if ($i === false) { return []; }
+    $bloc = substr($t, $i, (int) strpos($t, $fin, $i) - $i);
+    preg_match_all("/^\\s*(\\w+): '([^']*)',?\\s*$/m", $bloc, $m, PREG_SET_ORDER);
+    $out = [];
+    foreach ($m as $x) { $out[$x[1]] = $x[2]; }
+    return $out;
+};
+$icoJs = $icones("$racine/shared/public/assets/js/rail.js", 'var ICO = {', "\n  };");
+$icoTsx = $icones("$racine/marketing/app/src/components/Rail.tsx", 'export const ICO: Record<string, string> = {', "\n}\n");
+verifier('Marketing : Rail.tsx a les icônes de rail.js', count($icoJs) > 50 && $icoTsx === $icoJs, true);
+$ms = $page('marketing/app/src/components/Sidebar.tsx');
+verifier('Marketing : le rail commun et sa copie de rail.css', str_contains($ms, "portail: 'marketing'") && str_contains($ms, '<Rail')
+    && str_contains($ms, "import '../styles/rail.css'"), true);
+
+// Le Recrutement (17/12/2026) : le rail commun dans le CRM (Navigation.tsx rend <Rail>, def du portail `recrutement`),
+// sa copie de rail.css chargée par l'entrée de l'application (Rail.tsx reste ainsi la copie identique du Marketing).
+$rn = $page('recrutement/app/crm/web/src/Navigation.tsx');
+$ra = $page('recrutement/app/crm/web/src/App.tsx');
+$rm = $page('recrutement/app/crm/web/src/main.tsx');
+verifier('Recrutement : le rail commun et sa copie de rail.css', str_contains($rn, '<Rail ') && str_contains($ra, "portail: 'recrutement'")
+    && str_contains($rm, "import './rail.css'") && !str_contains($rn, 'crm-nav-favs'), true);
+
+// Le sélecteur du CRM (crm_portails_de, recrutement/app/crm/api/index.php — lu ici sans charger le CRM) : le Marketing sans
+// adresse https passe par l'« aller » du Cockpit (18/12/2026, « Marketing — Adresse inconnue » au CRM).
+$crm = $page('recrutement/app/crm/api/index.php');
+if (preg_match('/^function crm_portails_de\(.*?^}$/ms', $crm, $m)) {
+    eval($m[0]);
+    $c = $urls(crm_portails_de('https://h.be/consulant_bo/api/cockpit', '', ''));
+    verifier('CRM : Marketing sans adresse → aller du Cockpit', $c['marketing'], 'https://h.be/consulant_bo/api/cockpit/acces/aller?vers=marketing');
+    verifier('CRM : Marketing en http → aller du Cockpit', $urls(crm_portails_de('https://h.be/consulant_bo/api/cockpit', 'http://185.180.206.46/marketing/api', ''))['marketing'],
+        'https://h.be/consulant_bo/api/cockpit/acces/aller?vers=marketing');
+    verifier('CRM : Marketing en https → sa page', $urls(crm_portails_de('https://h.be/consulant_bo/api/cockpit', 'https://m.be/marketing/api', ''))['marketing'], 'https://m.be/marketing/');
+    verifier('CRM : sans Cockpit https, Marketing grisé', $urls(crm_portails_de('http://10.0.0.1/api/cockpit', '', ''))['marketing'], null);
+} else {
+    verifier('CRM : crm_portails_de introuvable', false, true);
+}
 
 if ($echecs) { fwrite(STDERR, "ÉCHEC\n - " . implode("\n - ", $echecs) . "\n"); exit(1); }
 echo "OK — sélecteur des portails\n";

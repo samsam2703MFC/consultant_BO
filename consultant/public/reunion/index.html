@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Visio — L'Atelier by</title>
+<!-- La page d'un participant d'une visio (18/12/2026, docs/maquettes/visio-sujets, écrans 3 et 3b) : ce que son lien
+     personnel ouvre, sans mot de passe — la visio (le jour, « Rejoindre la visio »), les participants, les sujets au format
+     du helpdesk (domaine, référence, demande, statut, réponse du bureau, date limite), le formulaire du helpdesk du
+     dashboard tel quel (« Une demande au bureau »), les photos à envoyer avant la visio ; après, le compte rendu et le plan
+     d'action, en lecture. Rien d'autre du magasin : ni rapports ni chiffres. Le lien porte ?j= (un jeton par participant).
+     Chemins RELATIFS : la page vit sous /reunion/, l'API sous ../api/cockpit (routes publiques /visio/reunion). -->
+<link rel="icon" href="../assets/img/logo.png">
+<link rel="stylesheet" href="../assets/ds/global.css">
+<style>
+  body{margin:0;background:var(--color-background,#F6F1EC);color:var(--color-text,var(--ink));font-family:var(--font-ui)}
+  .rv{max-width:760px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}
+  .rv-hd{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.rv-hd img{height:30px}
+  .rv-lg{margin-left:auto;display:flex;align-items:center;gap:2px;font-size:13px;color:var(--color-text-muted)}
+  .rv-lg button{border:none;background:none;padding:6px 6px;font:400 13px var(--font-ui);color:var(--color-text-muted);cursor:pointer}.rv-lg button.on{color:var(--color-text,var(--ink));cursor:default}
+  .rv-hd h1{font:400 26px/1.1 var(--font-display);margin:0}.rv-hd small{display:block;font-size:12.5px;color:var(--color-text-muted)}
+  .rv-carte{background:var(--color-surface,#fff);border:1px solid var(--color-border-tertiary,#e5ddd5);border-radius:12px;padding:16px 18px}
+  .rv-carte h2{font:400 21px/1.15 var(--font-display);margin:0 0 4px}
+  .rv-mu{font-size:12.5px;color:var(--color-text-muted)}
+  .rv-quand{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .rv-quand b.d{display:block;font:400 22px/1.2 var(--font-display)}
+  .rv-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--color-border-secondary,#cfc5bb);background:var(--color-surface,#fff);border-radius:6px;min-height:40px;padding:0 16px;font:400 13.5px var(--font-ui);color:var(--color-text,var(--ink));cursor:pointer;text-decoration:none}
+  .rv-btn.prim{background:var(--color-primary,var(--accent));border-color:var(--color-primary,var(--accent));color:#fff}.rv-btn:disabled{opacity:.55;cursor:default}
+  .rv-encours{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+  .rv-encours b{color:var(--color-primary,var(--accent));font-weight:400}
+  .rv-sj{border-top:1px solid var(--color-border-tertiary,#e5ddd5);padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:4px 16px}
+  .rv-sj:first-of-type{margin-top:10px}
+  .rv-sj .m{font-size:11.5px;color:var(--color-text-muted)}.rv-sj .t{font-size:15px}.rv-sj .q{font-size:13px;color:var(--color-text-muted);white-space:pre-line}
+  .rv-sj .s{text-align:right;font-size:13px}.rv-sj .s small{display:block;font-size:12px;color:var(--color-text-muted)}
+  .rv-sj .rep{grid-column:1/2;background:var(--color-background-secondary,#F8F5F1);border:1px solid var(--color-border-tertiary,#e5ddd5);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:4px;white-space:pre-line}
+  .rv-sj .rep small{display:block;font-size:11.5px;color:var(--color-text-muted)}
+  .ko{color:var(--stop)}.att{color:var(--prize-ink)}.ok{color:var(--green)}
+  .rv-form{display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--color-border-tertiary,#e5ddd5)}
+  .rv-form h3{font:400 17px var(--font-ui);margin:0}
+  .rv-lab{font:400 10.5px var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}.rv-lab i{font-style:normal;text-transform:none;letter-spacing:0}
+  .rv-choix{display:flex;gap:8px;flex-wrap:wrap}
+  .rv-choix button{border:1px solid var(--color-border-secondary,#cfc5bb);background:var(--color-surface,#fff);border-radius:8px;min-height:40px;padding:0 14px;font:400 13.5px var(--font-ui);color:inherit;cursor:pointer}
+  .rv-choix button.on{border:2px solid var(--color-primary,var(--accent));color:var(--color-primary,var(--accent));padding:0 13px}
+  .rv-form input[type=text],.rv-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--color-border-secondary,#cfc5bb);border-radius:8px;padding:9px 11px;font:14px/1.45 var(--font-ui);background:var(--color-surface,#fff);color:inherit}
+  .rv-form textarea{min-height:90px}
+  .rv-photos{display:flex;gap:8px;flex-wrap:wrap}.rv-photos .ph{position:relative}.rv-photos img{width:96px;height:96px;object-fit:cover;border-radius:8px;display:block}
+  .rv-photos .ph button{position:absolute;top:4px;right:4px;border:none;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer}
+  .rv-photos label.aj{width:96px;height:96px;border:1px dashed var(--color-primary,var(--accent));border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--color-primary,var(--accent));font-size:13px;cursor:pointer}
+  .rv-photos label.aj input{display:none}
+  .rv-env{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .rv-msg{font-size:13px}
+  .rv-pv{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--color-border-tertiary,#e5ddd5);font-size:13.5px}
+  .rv-pv input{display:none}
+  details.rv-carte summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;font-size:14.5px}details.rv-carte summary::-webkit-details-marker{display:none}
+  .rv-act{border-top:1px solid var(--color-border-tertiary,#e5ddd5);padding:9px 0;display:grid;grid-template-columns:70px 1fr auto;gap:2px 12px;font-size:13.5px}
+  .rv-act .n{color:var(--color-text-muted);font-size:12px}.rv-act small{grid-column:2/3;font-size:12px;color:var(--color-text-muted)}.rv-act .e{text-align:right;font-size:12.5px}
+  .rv-carte p a{color:var(--color-primary,var(--accent))}
+  details.rv-carte summary>span:last-child{white-space:nowrap}
+  @media (max-width:560px){.rv-hd>div:not(.rv-lg){order:2;flex-basis:100%}.rv-sj{grid-template-columns:1fr}.rv-sj .s{text-align:left}.rv-act{grid-template-columns:1fr}.rv-act small{grid-column:auto}.rv-act .e{text-align:left}}
+</style>
+</head>
+<body>
+<main class="rv" id="rv"><div class="rv-carte rv-mu">Lecture de la visio…</div></main>
+<script src="reunion.js"></script>
+</body>
+</html>

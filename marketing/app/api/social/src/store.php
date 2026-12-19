@@ -210,7 +210,8 @@ function socStateGet(): array
         'results' => socResults(),
         'catalogue' => socCatalogue(),
         'margin' => (float) (socSetting('marge') ?? ($d['margin'] ?? 0.62)),
-        'params' => socParams(),
+        // cm_valideurs : qui valide les publications du community manager (page Droits), [] tant qu'il n'est pas réglé.
+        'params' => socParams() + ['cm_valideurs' => []],
     ];
 }
 

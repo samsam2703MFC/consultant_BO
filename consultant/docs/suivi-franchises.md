@@ -13,7 +13,7 @@ Maquette d'origine : `consultant/docs/maquettes/suivi-franchises/`. Routes : `sh
 | 2. Ordre du jour | courriel | visite **annoncée** : il part tout seul à J−2 (réglable), dans la langue du magasin, avec les points cochés « ordre du jour ». Visite **inopinée** : rien ne part et le franchisé ne la voit pas sur sa page |
 | 3. Visiter | tablette, `controle/#controle/{id}` (l'app Visites en mode tablette ; le QR code de la fiche de visite, dans Visites, y mène directement — une visite pas encore démarrée l'annonce en tête, « ▶ Démarrer la visite » d'un toucher) | **la visite en six temps** (26/10/2026, ordre validé par Sam : on fait le tour debout, on vérifie sur place ce qui avait été décidé, puis on s'assoit avec le franchisé pour les chiffres, qui mènent aux décisions). La barre du bas montre les six temps (étapes faites sur le total, « ! » quand quelque chose bloque) ; en tête, les étapes du temps en cours en assistant horizontal (numérotées, reliées, la faite en vert). En bas à droite, « Suivant » : tant que l'étape n'est pas remplie, il refuse et dit ce qui reste (réglage « Suivant bloqué ») ; les photos, la checklist et les contrôles du jour passent d'eux-mêmes à l'étape suivante une seconde après le dernier point (réglage « passe d'elle-même », un toucher annule) ; les étapes à lire ne bloquent jamais, la barre du bas et les étapes en tête restent libres. Le score de la visite (26/10/2026, maquette A) : chaque question dit si elle compte dans le score (oui par défaut, jamais pour le texte libre) et son poids ×1, ×2, ×3 ; le score sur 100 se fige à la fin de la visite ; la tablette ne le montre qu'avant les signatures — la visite précédente du même type face à celle-ci, module par module —, puis il est dans le rapport (bureau et franchisé). Réglages › Checklist (26/10/2026) : chaque question a son type de réponse — OK / Écart / N/A, Oui / Non, note de 1 à 5, pourcentage, nombre (bornes et unité : hors des bornes, écart), choix unique, choix multiples (chaque réponse peut être marquée « écart »), texte libre —, son libellé en français et en néerlandais, une précision facultative, la photo attendue. La tablette entière s'ouvre dans la langue de la visite, celle du magasin (Halle en néerlandais) : écrans, boutons, messages, dates et checklist (26/10/2026 ; `assets/js/visites-nl.js` traduit l'écran rendu, les données saisies restent telles quelles) ; FR \| NL d'un toucher dans la barre du haut, sur chaque écran — dans une visite, il change la langue de cette visite ; l'accueil et l'agenda gardent la dernière langue choisie ; le point proposé au franchisé part dans cette langue, le bureau lit la réponse dans les écarts du rapport. Réglages › Contrôle guidé : le sens du contrôle (l'ordre des six temps, par glisser-déposer ou ↑ ↓, réglage `ordreTemps`) et, étape par étape, bloquante oui ou non (`etapesBloquantes`) — une étape bloquante pas remplie arrête tout ce qui la suit, y compris la barre du bas et les étapes en tête ; revenir en arrière reste libre. Le module Produit liste les obligatoires du magasin une par une, Oui / Non (avec « vue en caisse »), et « Toutes les autres sont là ». Chaque photo du jour est une question (27/10/2026) : sous la photo, sa réponse — OK / Écart / N/A par défaut, ou le type réglé dans Réglages › Checklist, bloc « Les photos du jour » en tête (type, libellés FR et NL, précision, choix, score, poids ; trois questions fixes, communes à tous les types) — et une remarque ; l'étape n'est remplie que photos prises et réponses données (« Reste : 1 réponse à donner ») ; la réponse compte dans le score et un écart part dans le rapport et les points proposés. Sur un point de checklist, la photo prise se voit en vignette (un toucher l'agrandit). **Toute photo ouverte en grand s'annote** (05/11/2026, maquette `consultant/docs/maquettes/reperes-photos/`, comme dans Contrôle des tâches) : « Annoter la photo », on glisse le doigt pour tracer un cadre numéroté, à la gravité du barème des tâches (exemplaire → critique), avec sa remarque ; la vignette porte « ✎ n » ; les repères partent dans le rapport (photo annotée en tête de la section Photos, cadres posés, remarques dessous), à l'écran du bureau et sur la page du franchisé (`PUT /visites/photos/{id}/reperes`, `con_visite_photo.reperes`). **1 · Extérieur** : la façade et l'arrière en photo, « L'extérieur » (les points de checklist qui se regardent dehors : façade, enseigne, terrasse…). **2 · Intérieur** : la photo de l'intérieur, l'expérience client (présente, cuisson, accueil), **l'équipe en poste** (05/11/2026, maquette `panel/docs/maquettes/equipe-en-poste/` — le planning du jour lu au panel, `GET /visites/equipe/{shop}` ; chaque personne en poste notée de 1 à 5 avec une remarque et trois contrôles éclair Oui / Non : en tenue de travail, SBAM, expérience client ; « pas vue » ; une personne absente ce jour-là dans Mon équipe (depuis le 27/11/2026 : maladie, congé payé, congé de circonstance, absence) n'est pas en poste : elle est rangée sous « Aussi au planning aujourd’hui », avec ses heures, « absente ce jour (Mon équipe) » et son motif (« malade », « en congé payé »…), et n'est pas à noter ; non bloquante par défaut ; interne, carte au rapport du bureau, jamais au franchisé ; `con_visite.personnel`), les modules de la checklist (Produit qui commence par « Les produits obligatoires sont là », Hygiène, Visuel, Planogramme, Assortiment…), les contrôles en photo du jour. **3 · Suivi de projet** : le dossier du bureau (seulement s'il a été envoyé), « Demandé par le bureau », les points décidés aux visites précédentes encore ouverts (le plus en retard d'abord ; photo de la correction, confirmer, escalader), les non-conformes d'une revisite, la checklist du consultant. **4 · Analyse**, assis avec le franchisé : en tête, **les outils de gestion** (17/11/2026, maquette `consultant/docs/maquettes/audit-outils-gestion/` — sept outils : plan de trésorerie, commandes dans l'ordinateur, étiquettes sur les commandes et sur les produits, tâches et checklists, revue du soir, commandes fournisseurs au panel ; pour chacun ce que le cockpit lit tout seul (`GET /visites/outils/{shop}`), le verdict Suivi / En partie / Pas suivi / N/A, la remarque — obligatoire sans « Suivi » —, la preuve en photo ; un « pas suivi » propose un point P1, un « en partie » un P2, aux délais du réseau ; le score sur 100 face au dernier audit ; **le (i)** à côté du titre et la synthèse portent le rappel de la marque, « en ne suivant pas les outils mis en place, aucun effort ne sera fait de la part de la marque en cas de problème ou de manquement de gestion », à lire avec le franchisé et à cocher ; étape bloquante par défaut ; `con_visite.outils`, `consultant/src/visites_outils.php`), puis KPI et santé du magasin (les quatre chiffres clés, le CA face au budget — en tête, le mois, le trimestre et l'année en trois jauges (05/11/2026, maquette `panel/docs/maquettes/budget-tablette/` : réalisé, attendu à date, au rythme actuel, écart ; un toucher ouvre l'onglet), puis cinq onglets — jour, semaine, mois, trimestre, année, arrêtés à la veille —, chacun avec son mini P&L (CA, coût matière, marge brute, invendus, personnel, frais généraux, résultat net face aux seuils de la Table KPI), le CA par ETP, l'année face à l'an passé, la structure des ventes et la structure du CA par canal — comptoir, B2B face à son plafond de 40 %, click & collect, livraison bureau —, le comptoir et les alertes ; `GET /visites/kpi/{shop}`, `GET /visites/budget/{shop}`), les six leviers (le mois, ou l'évolution de l'année : une barre fine par mois et par levier, le meilleur et le pire mois, la moyenne face au réseau), le trafic et Google, les tâches des derniers mois (faites sur demandées, les tâches notées sous 4 avec leur photo et les repères du contrôleur ; `GET /visites/taches/{shop}`), le client mystère. **5 · Développement** : le CA sous le budget — plus de 10 % sous l'attendu (réglage `caOrange`), le consultant note avec le franchisé **pourquoi**, le franchisé donne **trois pistes** et l'horizon (le mois prochain ou la fin du trimestre) ; l'étape reste marquée et « Terminer » y ramène tant que ce n'est pas noté ; les pistes deviennent des points à travailler à cette échéance (`budgetCa` sur la visite) —, vu sur place et recommandation, points à travailler. **6 · Météo et fin** : la météo du franchisé (le temps en un toucher, puis ses finances — 28/10/2026 : comment il se sent financièrement, de « À l'aise » à « Très inquiet », et « Tout est payé à temps ? » Oui / Non ; si non, ce qui est en retard — factures L'Atelier, autres fournisseurs, loyer, salaires et ONSS, TVA et impôts, banque et leasing, autre — et le détail, obligatoire : quoi, combien, depuis quand, ce qu'il prévoit ; l'étape n'est remplie qu'avec la réponse et, si non, le détail, et « Terminer » y ramène tant que le détail manque ; le bureau le lit dans la dernière météo du dossier —, puis le détail facultatif ; interne, jamais dans le rapport), **l'évaluation rapide** (05/11/2026, maquette `consultant/docs/maquettes/evaluation-rapide/`) — six axes notés de 1 à 5 avec le franchisé : propreté, capacité métier, management, développement commercial, contact client, respect des normes ; un commentaire par axe ; le radar se dessine à chaque note, la dernière évaluation du magasin en pointillé ; étape bloquante par défaut (Réglages › Contrôle guidé) ; elle part dans le rapport : le radar, la moyenne face à la précédente, chaque note et son commentaire, au PDF, à l'écran du bureau et sur la page du franchisé (`con_visite.evaluation`, `consultant/src/visites_evaluation.php`, `suEvalHtml`) —, les deux signatures (le consultant et le franchisé, côte à côte dans le rapport), terminer. Hors ligne, tout attend dans la file |
 | 4. Brouillon | automatique | « Terminer » envoie le brouillon au bureau ; les points sont **proposés**, le franchisé ne voit encore rien |
-| 5. Adapter et envoyer | cockpit, Visites (l'assistant : étape 5) | le bureau relit, corrige, choisit les points et les photos qui partent (les autres restent **internes**), voit l'aperçu, envoie : courriel avec copies, PDF joint quand le moteur PDF répond, notification, page du franchisé. Délai : 48 h après la visite (réglable) ; dépassé, un rappel au bureau ou l'envoi tel quel |
+| 5. Adapter et envoyer | cockpit, Visites (l'assistant : étape 5) | le bureau relit, corrige (depuis le 18/12/2026 : tous les points de la checklist, « Corriger via IA », la revue du contrôle qualité), choisit les points et les photos qui partent (les autres restent **internes**), voit l'aperçu, envoie : courriel avec copies, PDF joint quand le moteur PDF répond, notification, page du franchisé. Délai : 48 h après la visite (réglable) ; dépassé, un rappel au bureau ou l'envoi tel quel |
 | 6. Corriger | page du franchisé, puis Points et corrections | le franchisé envoie la photo de sa correction ; le bureau l'accepte ou la renvoie « à reprendre » avec un mot et un nouveau délai ; le consultant ferme le point sur place |
 
 Un changement de date ou une annulation d'une visite annoncée dont l'ordre du jour est parti envoie le courriel
@@ -50,7 +50,8 @@ visio est toujours annoncée ; le lien de visio part dans l'ordre du jour, l'inv
 - **L'assistant des types** (10/12/2026) : « + Nouveau type » et « Assistant du type » construisent un type en quatre
   étapes — 1 le type ; 2 partir de rien, d'un type existant ou de checklists TF Buddy (lues, jamais modifiées) ; 3 les
   contrôles ; 4 vérifier, puis « Écrire dans TF Buddy ». L'assistant repart du type tel qu'il est à l'écran,
-  modifications non enregistrées comprises. Dans un type ouvert, « + Checklist TF Buddy » en reprend une.
+  modifications non enregistrées comprises. Dans un type ouvert, « + Checklist TF Buddy » en reprend une ; depuis le
+  18/12/2026, elle trouve aussi les checklists « Visite · … » (voir plus bas).
 - **Écritures dans TF Buddy** : fermées tant que l'essai sur l'environnement de test de TF Buddy n'a pas conclu ; à
   l'étape 4, « Écrire dans TF Buddy » est alors grisé, un encadré dit pourquoi, et rien n'est écrit, pas même le type.
   L'essai a conclu le 10/12/2026 (écritures ouvertes) ; les 8 types ont été passés le même jour (6 checklists
@@ -89,10 +90,110 @@ bureau relit avant tout envoi. Sans accord, la visite et le rapport sont ceux d'
   brouillon, ou après deux échecs, avec « Pas de brouillon : à rédiger à la main » et la raison.
 - **L'audio** est effacé dès la transcription faite, au plus tard après 7 jours ; il est gardé hors du site.
 
+## Ce qui a changé le 18/12/2026
+
+### La visio : un lien par participant, les sujets, le compte rendu, la preuve
+
+Maquettes, choix et captures du code : `consultant/docs/maquettes/visio-sujets/LISEZMOI.md`. Code :
+`consultant/src/visio_reunion.php`, `consultant/public/reunion/`, `consultant/public/assets/js/suivi-visio.js`,
+`visio-cr.js`. Tests : `php consultant/bin/tests_visio_reunion.php`.
+
+- **Créer une visite, étape 2, en visio** : sous le lien de la visio, **les participants** (le franchisé et la copie de
+  Qui fait quoi, le consultant, toute adresse ajoutée) et **les sujets de la visio** : les demandes du helpdesk du
+  magasin, les ouvertes cochées par défaut. « + Ajouter un sujet » crée une demande du helpdesk au nom du magasin.
+  « + Un consultant » ajoute un consultant du cockpit qui a une adresse, avec le rôle Consultant ; il reçoit son lien
+  comme les autres. Même liste à l'étape « visite » d'une visite déjà créée.
+- **Un lien par participant** : l'ordre du jour part à chacun avec son lien, `/reunion/?j=`, sans mot de passe. La page
+  ne montre que cette réunion : la date, « Rejoindre la visio », les participants, les sujets au format du helpdesk, les
+  photos à envoyer avant la visio ; après, le compte rendu et ses actions. Les rapports et les chiffres du magasin n'y
+  sont pas. Le jeton d'un participant n'est jamais rendu au cockpit.
+- **Le formulaire du helpdesk** (« Une demande au bureau », les champs du dashboard) n'est sur cette page que pour le
+  **participant consultant**, et seulement si le type de la visite a « Formulaire du helpdesk » à Oui. Le franchisé et
+  son équipe voient les sujets, sans formulaire ; leur demande est refusée (« Les demandes de cette visio sont inscrites
+  par votre consultant : la vôtre passe par votre dashboard (Assistance). »). La phrase « Une question de plus ? » du
+  courriel ne part qu'au consultant. Une demande envoyée depuis la page devient aussi un sujet de la visio.
+- **La langue** : la page parle la langue du magasin au franchisé et à son équipe, le français au consultant ;
+  « FR · NL » en haut la change (le choix est gardé par le navigateur). Un magasin en anglais ou en allemand : français.
+  Ce que les personnes écrivent reste tel quel. Le courriel d'invitation, le compte rendu en PDF et la confirmation
+  restent en français.
+- **Le compte rendu, au bureau** (sous la visite) : pour chaque sujet, la réponse au franchisé et le statut après la
+  visio, qui repartent au helpdesk ; des actions du plan, chacune avec Pour (Franchisé ou Franchiseur), Qui, la priorité
+  (P0, P1, P2) et l'échéance (d'après les délais de Qui fait quoi, modifiable). « Terminer et envoyer le compte rendu aux
+  n participants » : le PDF part à chaque participant. Sans participant, le bouton est grisé. Chaque action porte un
+  numéro `PA-<n°>` et entre dans le plan d'action du magasin (`con_visite_action`). Une action du franchiseur se lit
+  chez le magasin, sans photo à envoyer : c'est le bureau qui la termine.
+- **« Terminer l'action »** demande une preuve : une capture d'écran (collée, glissée ou prise au téléphone) ou un
+  courriel reçu à helpdesk@atelierby.be. Un courriel transféré avec le numéro de l'action (« PA-n ») dans l'objet se
+  rattache tout seul ; sinon on le choisit dans la liste des courriels du magasin. Sans preuve, le bouton reste grisé.
+  À la fin, un courriel de confirmation part de helpdesk@ aux participants, la preuve jointe. La boîte helpdesk@ n'est
+  lue que si ses accès sont dans les clés ; sans eux, la capture d'écran suffit.
+
+### Types de visite
+
+Code : `consultant/public/assets/js/suivi-vals.js`, `suivi-tpl.js`, `consultant/src/visites_cadre.php`. Maquettes :
+`consultant/docs/maquettes/types-visite/retirer-helpdesk/`, `consultant/docs/maquettes/reunion-visio/`.
+
+- **Retirer** : × par ligne, « Retirer le module » sur un module, « Tout retirer » dans la barre « Contrôles ».
+  « Tout remettre » rend la liste enregistrée. Rien n'est écrit avant l'enregistrement du type. Une tâche retirée sort
+  de la checklist « Visite · … » et reste dans TF Buddy. Un type sans contrôle ne s'enregistre pas (bouton grisé).
+- **« Formulaire du helpdesk »** (Oui ou Non, Oui par défaut ; visio seulement) : ouvre ou non le formulaire de la page
+  du lien d'une visio.
+- **« Réunion opérationnelle visio »** : un 9e type livré, en visio, 45 min, annoncé, formulaire du helpdesk à Oui, sans
+  rapport automatique ; 4 modules, 10 questions en texte libre (hors score, en français et en néerlandais), 6 tâches.
+- **Le cadre par semaine** : une ligne du cadre se compte aussi par semaine (en plus du mois et du trimestre). La
+  Réunion opérationnelle visio pose d'office une par semaine dans chaque magasin, tant que le cadre réglé ne la nomme
+  pas. La visite due ne compte pas les types en visio.
+- **« + Checklist TF Buddy »** trouve aussi les checklists « Visite · … » (comme celle de la Réunion opérationnelle
+  visio) et charge leurs tâches, chacune avec son module. Rien ne se déplace dans TF Buddy.
+
+### Le rapport de visite : la checklist entière, « Corriger via IA », la revue du contrôle qualité
+
+Maquette et captures du code : `consultant/docs/maquettes/checklist-franchise-ia/LISEZMOI.md`. Code :
+`consultant/src/rapport_relecture.php`, `consultant/public/assets/js/suivi-tpl.js`, `panel/public/dashboard/plan-fil.js`,
+`consultant/public/suivi/suivi.js`. Tests : `php consultant/bin/tests_rapport_relecture.php`.
+
+- **Au bureau, étape 5**, la carte « La checklist » liste tous les points avec leur réponse, plus seulement les écarts.
+  « Corriger via IA » relit les commentaires (orthographe et mise en forme seulement) et propose le texte dans des cases
+  qu'on peut reprendre ; « Valider » garde. Ni une réponse ni une note ne change, et la tablette n'est jamais réécrite.
+- **La revue du contrôle qualité** (les produits contrôlés pendant la visite) : la photo et le score sur 5 sont lus,
+  jamais changés. Le score est déduit du bilan du contrôle : 5, moins 1 par point « à surveiller » ; 2 au plus avec un
+  non conforme, 1 avec deux. Dessous, « Pourquoi ? La réponse du franchisé » : la note, « Corriger via IA », puis
+  « Valider ».
+- Une fois le rapport envoyé, plus rien ne se corrige.
+- **Au franchisé** (dashboard › Plan d'action, « Mon suivi », PDF) : la checklist entière, module par module, la
+  réponse de chaque point et le commentaire relu ; les filtres « Tout », « Écarts », « Conformes » ; les modules sans
+  écart sont repliés. La revue du contrôle qualité : photo, note et score. Sur la page au lien (« Mon suivi »), la revue
+  est sans photo.
+
+### Le helpdesk : les tâches du bureau, l'origine des demandes
+
+Code : `consultant/src/helpdesk.php`, `consultant/public/assets/js/helpdesk-vals.js`, `helpdesk-tpl.js`. Tests :
+`php consultant/bin/tests_helpdesk_taches.php`, `php consultant/bin/tests_helpdesk.php`.
+
+- **« + Nouvelle tâche »** (Franchisés › Demandes des franchisés) : le bureau crée une tâche pour un consultant ou pour
+  le franchisé. Pour un consultant, le magasin n'est pas montré au magasin. Pour le franchisé, elle arrive dans
+  Assistance › Mes demandes, où il répond. SMS au consultant ou au franchisé.
+- **« Dans le plan d'action »** : pour une tâche du franchisé seulement. Cochée, l'échéance est de 7, 14, 30, 60 ou
+  90 jours, et la tâche devient aussi une action du plan d'action du magasin.
+- **La colonne « Origine »** de Demandes des franchisés (Formulaire, Réunion visio, Réunion sur place, Téléphone,
+  E-mail, Visite, TF Buddy, Automatique) : déduite, ou choisie sur la fiche, avec son filtre. Le choix l'emporte.
+
+### Les applications des magasins derrière la connexion du magasin
+
+Code : `shared/src/acces.php` (`ACCES_APPLICATIONS`, `accesRefusLien`), `consultant/public/assets/js/acces-usage-tpl.js`.
+
+- Quand le Pilotage exige la connexion des magasins (Franchisés › Accès & usage, « Exiger la connexion des
+  magasins ») : le suivi des visites (`/suivi/`) et l'audit des fournisseurs (`/audit/`) gardent leur lien, mais
+  demandent aussi la connexion du magasin du lien (ou du siège) ; le lien d'un autre magasin est refusé. Le catalogue de
+  formation demande la connexion, sauf la tablette du poste, qui y lit avec son PIN.
+- Restent ouverts : les appareils du magasin (caisse, production, planogramme, tablette des vendeuses, tablette
+  d'autocontrôle) et les liens personnels (app employé, page du Master, suivi d'ouverture).
+- Accès & usage a un bloc « Les applications des magasins » : chaque application et son accès quand c'est exigé.
+
 ## Annoncée ou inopinée
 
 Chaque type de visite le porte (Qui fait quoi) : régulière, production,
-bilan, ouverture et suivi de plan d'action sont annoncés ; hygiène et qualité, client mystère et revisite sont
+bilan, ouverture, suivi de plan d'action et Réunion opérationnelle visio (18/12/2026) sont annoncés ; hygiène et qualité, client mystère et revisite sont
 inopinés. Le bureau peut changer une visite précise en la préparant. Une inopinée n'envoie aucun courriel, n'apparaît
 ni sur la page du franchisé ni dans son application, et le rappel de la veille ne part pas.
 
@@ -127,7 +228,8 @@ rien ne part et l'écran dit pourquoi ; le résultat est gardé sur la visite (`
 ## La page du franchisé
 
 `suivi/?shop=&jeton=` : sans mot de passe, le jeton est propre au magasin (changer le réglage `visitesJeton` invalide
-tous les liens). C'est la seule page du franchisé : elle reprend l'ancienne « Mon suivi » (`dashboard/suivi.html`).
+tous les liens). Depuis le 18/12/2026, quand le Pilotage exige la connexion des magasins (Accès & usage), il faut aussi
+la connexion du magasin du lien (ou du siège). C'est la seule page du franchisé : elle reprend l'ancienne « Mon suivi » (`dashboard/suivi.html`).
 Elle parle la langue du magasin et montre, selon les réglages de Qui fait quoi :
 
 - sa prochaine visite annoncée et ses sujets ;
@@ -137,7 +239,8 @@ Elle parle la langue du magasin et montre, selon les réglages de Qui fait quoi 
 - **chaque jour** : tâches sur 30 jours (jour par jour), notes du consultant, infractions, invendus, réclamations
   fournisseur, objectifs, remarques à l'équipe, note Google, CA de la semaine, comptoir — chaque tuile se déplie,
   « Tout voir » ouvre la liste complète. Les lectures sont celles de la fiche franchisé, gardées cinq minutes ;
-- ses rapports de visite (marqués lus à l'ouverture), ses passages client mystère montrés, son scoring ;
+- ses rapports de visite (marqués lus à l'ouverture ; depuis le 18/12/2026 avec la checklist entière par module et la
+  revue du contrôle qualité, sans photo), ses passages client mystère montrés, son scoring ;
 - le journal des 60 jours, sans ce qui reste interne (points proposés ou gardés au bureau, rapports encore en
   brouillon, passages client mystère non montrés).
 
@@ -150,6 +253,9 @@ ouverte ; sans session, elle dit au franchisé de demander son lien personnel.
 - `php bin/tests_fil.php` : le fil du franchisé — étiquettes, dates, fils (ouvert par un problème, fermé par une suite, rouvert), pièces rangées dans le dossier privé ou refusées sans rien écrire, lecture d'un magasin (visites, rapports, client mystère), cartes (base SQLite en mémoire).
 - `php bin/tests_suivi.php` : rendu des courriels, modèles des quatre langues, dates longues, évaluation rapide (notes, radar, bloc du rapport), notes du client
   mystère, langue d'un magasin, jeton, le SMS de la validation (texte des quatre langues, GSM, copie) (sans base).
+- 18/12/2026 : `php bin/tests_visio_reunion.php` (la visio), `php bin/tests_rapport_relecture.php` (la relecture du
+  rapport), `php bin/tests_visites_types.php` (les types, la Réunion opérationnelle visio, le cadre par semaine),
+  `php bin/tests_helpdesk_taches.php` et `php bin/tests_helpdesk.php` (tâches du bureau, origine).
 - Le parcours complet se rejoue sur une base locale : planifier, préparer, ordre du jour, visite sur tablette,
   brouillon, adapter, envoyer, correction du franchisé, validation, client mystère et ses suites, horloge.
 

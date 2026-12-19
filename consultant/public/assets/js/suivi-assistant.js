@@ -9,9 +9,10 @@
 
 /* --- calculs purs ------------------------------------------------------------------------------------------------------------ */
 
-// Le module proposé pour une checklist : son nom sans le numéro de tête (« 1.2.03 · »), son code par moduleCode.
+// Le module proposé pour une checklist : son nom sans le numéro de tête (« 1.2.03 · ») ni « Visite · » (le formulaire d'un type,
+// 18/12/2026), son code par moduleCode.
 export function moduleDeChecklist(nom, moduleCode){
-  const n = String(nom || '').replace(/^[\d.]+\s*·\s*/, '').trim();
+  const n = String(nom || '').replace(/^[\d.]+\s*·\s*/, '').replace(/^Visite\s*·\s*/, '').trim();
   return { code: moduleCode(n), nom: n };
 }
 
@@ -111,7 +112,10 @@ export const quandLib = q => String(q || '').trim().replace(/^(\d{1,2}:\d{2}):\d
  * État : svTyCl = {code, q, ouverte: id|null, coches: {tache: bool}, module: code|null} — UN module pour toute la checklist (17/12/2026,
  * maquette checklists-visuel ; par défaut celui qui porte son nom, nouveau s'il le faut). F : le formulaire à l'écran (svFormF[code], ou
  * les lignes de l'assistant), ordonné. Une tâche en pause, introuvable chez TF Buddy ou déjà là est grisée, non cochable. h.ajouterLignes
- * (l'assistant) reçoit les tâches prises et le module ; sinon elles entrent dans le formulaire (h.majForm). Ajouter ferme le panneau. */
+ * (l'assistant) reçoit les tâches prises et le module ; sinon elles entrent dans le formulaire (h.majForm). Ajouter ferme le panneau.
+ * Une tâche de visite (celles d'une checklist « Visite · … », 18/12/2026, Sam : « je load une checklist et les tâches qui vont avec »)
+ * garde son module (`t.module`, `t.moduleNom` du serveur) : la changer la déplacerait dans TF Buddy, sous les autres types aussi. Le
+ * module choisi ne vaut que pour les autres ; quand toutes ont le leur, le choix n'est pas montré. */
 export function checklistVals(app, code, F, h){
   const T = app.state.svTyCl && app.state.svTyCl.code === code ? app.state.svTyCl : { code, q: '', ouverte: null, coches: {}, module: null };
   const maj = patch => app.setState({ svTyCl: Object.assign({}, app.state.svTyCl && app.state.svTyCl.code === code ? app.state.svTyCl : T, patch) });
@@ -139,31 +143,37 @@ export function checklistVals(app, code, F, h){
   const nouveau = !!M.code && !F.modules.includes(M.code);
   const module = T.module && (F.modules.includes(T.module) || (nouveau && T.module === M.code)) ? T.module : (M.code || dernier);
   const dans = {}; F.lignes.forEach(l => { if (l.tache) { dans[l.tache] = l.module; } });
+  const sienDe = t => t.module ? String(t.module) : null;
   // Une checklist qui liste deux fois la même tâche : une seule ligne.
   const vues = {};
   const lignes = d.taches.filter(t => { if (vues[t.tache]) { return false; } vues[t.tache] = true; return true; }).map(t => {
     const off = t.introuvable ? 'introuvable' : !t.actif ? 'pause' : dans[t.tache] ? 'dans' : '';
     const photo = t.photo || 'aucune';
     return { tache: t.tache, nom: t.nom || 'Tâche n° ' + t.tache, t, off: !!off,
-      ou: off === 'introuvable' ? 'introuvable chez TF Buddy' : off === 'pause' ? 'en pause dans TF Buddy' : t.magasin ? 'aussi au magasin' : 'visite seulement',
+      ou: off === 'introuvable' ? 'introuvable chez TF Buddy' : off === 'pause' ? 'en pause dans TF Buddy' : t.magasin ? 'aussi au magasin'
+        : sienDe(t) ? 'visite seulement · ' + (t.moduleNom || h.nomMod(t.module)) : 'visite seulement',
       photo: photo === 'aucune' ? '—' : 'photo ' + photo, photoMu: photo === 'aucune', reponse: h.reponseLib({ type: t.reponse || 'etat' }),
       dans: off === 'dans' ? 'déjà dans « ' + h.nomMod(dans[t.tache]) + ' »' : '',
-      coche: !off && T.coches[t.tache] !== false, module,
+      coche: !off && T.coches[t.tache] !== false, module: sienDe(t) || module,
       basculer: () => { const c0 = (app.state.svTyCl || T).coches || {}; maj({ coches: Object.assign({}, c0, { [t.tache]: c0[t.tache] === false }) }); } };
   });
   const prises = lignes.filter(l => l.coche);
+  // Les modules propres des tâches de visite prises : {code: nom}.
+  const siens = {}; prises.forEach(l => { if (sienDe(l.t)) { siens[l.module] = l.t.moduleNom || h.nomMod(l.module); } });
+  const sansSien = lignes.filter(l => !l.off && !sienDe(l.t));
   const ajouter = () => {
     // Ce que l'écran montre d'une tâche que la liste des contrôles ne connaît pas encore (une tâche du magasin jamais en visite) :
     // le même `vu` que l'assistant (score compté, ×1), pour que le type, l'assistant et le type enregistré disent la même chose.
-    const venues = prises.map(l => ({ tache: l.tache, module, nom: l.t.nom || '', vu: vuDe(l.t) }));
-    if (h.ajouterLignes) { h.ajouterLignes(venues, module, nouveau && module === M.code ? M.nom : null, numeroDe(d.nom)); }
+    const venues = prises.map(l => ({ tache: l.tache, module: l.module, nom: l.t.nom || '', vu: vuDe(l.t) }));
+    if (h.ajouterLignes) { h.ajouterLignes(venues, module, nouveau && module === M.code ? M.nom : null, numeroDe(d.nom), siens); }
     else {
       h.majForm(f => {
         const dejaMods = f.modules.slice(), noms = Object.assign({}, f.noms);
         const lignes2 = fusionnerSources([{ de: 'type', lignes: f.lignes }, { de: String(d.checklist), lignes: venues }])
           .map(l => { const o = Object.assign({}, l); delete o.de; delete o.garde; return o; });
         // Un module nouveau prend son nom dans `noms`, comme « + Module » : il part avec le formulaire (moduleNom).
-        lignes2.forEach(l => { if (!dejaMods.includes(l.module)) { dejaMods.push(l.module); if (l.module === M.code) { noms[l.module] = M.nom; } } });
+        lignes2.forEach(l => { if (!dejaMods.includes(l.module)) { dejaMods.push(l.module);
+          if (siens[l.module]) { noms[l.module] = siens[l.module]; } else if (l.module === M.code) { noms[l.module] = M.nom; } } });
         return Object.assign({}, f, { modules: dejaMods, noms, lignes: lignes2 });
       });
     }
@@ -173,10 +183,11 @@ export function checklistVals(app, code, F, h){
   const magasin = lignes.some(l => !l.off && l.t.magasin);
   // Le module d'une tâche du magasin ne vaut que dans le cockpit : TF Buddy ne la déplace jamais (une tâche de visite, si).
   out.ouverte = { nom: d.nom, etat: '', ko: false, lignes, fermer,
-    dans: { opts: F.modules.map(m => ({ v: m, nom: h.nomMod(m), on: m === module })).concat(nouveau ? [{ v: M.code, nom: M.nom + ' · nouveau module', on: module === M.code }] : []),
+    dans: !sansSien.length && lignes.some(l => !l.off) ? null : { opts: F.modules.map(m => ({ v: m, nom: h.nomMod(m), on: m === module })).concat(nouveau ? [{ v: M.code, nom: M.nom + ' · nouveau module', on: module === M.code }] : []),
       set: e => maj({ module: e.target.value }) },
     ajouter: { n: prises.length, fn: prises.length ? ajouter : null },
-    aide: magasin ? 'La visite contrôle les tâches du magasin telles quelles ; leur module ne vaut que dans le cockpit.'
+    aide: !sansSien.length && lignes.some(l => !l.off) ? 'Chaque tâche garde son module : TF Buddy ne les déplace pas.'
+      : magasin ? 'La visite contrôle les tâches du magasin telles quelles ; leur module ne vaut que dans le cockpit.'
       : 'Elles entrent dans « Visite · ' + h.typeNom + ' » à l’enregistrement.' };
   return out;
 }
@@ -194,7 +205,7 @@ export function checklistVals(app, code, F, h){
  *   nomsModules, profils, recherche(code, F, {nomMod, ajouter(t, module), creer(q, module)}) }. */
 const AS_ETAPES = ['Le type', 'Partir de', 'Les contrôles', 'Vérifier et écrire'];
 const typeDe = t => ({ code: t.code, nom: t.nom || '', mode: t.mode || 'sur_place', duree: t.duree || 90, annoncee: t.annoncee !== false,
-  rapportAuto: !!t.rapportAuto, profil: t.profil || '', actif: t.actif !== false });
+  rapportAuto: !!t.rapportAuto, formulaireHelpdesk: t.formulaireHelpdesk !== false, profil: t.profil || '', actif: t.actif !== false });
 // « Vient de » d'une checklist : son numéro (« 1.2.03 »), sinon son nom.
 const numeroDe = nom => { const m = String(nom || '').match(/^([\d.]+)\s*·/); return m ? m[1] : String(nom || ''); };
 const lignesDuType = t => (t && Array.isArray(t.formulaire) ? t.formulaire : []).map(l => ({ k: 't' + l.tache, tache: l.tache, module: l.module, nom: l.nom || '' }));
@@ -249,10 +260,13 @@ function sourcesLignes(app, h, A, d){
     if (!r) { etats[id] = { txt: 'Lecture des tâches de « ' + c.nom + ' »…', ko: false }; refus = refus || etats[id].txt; return; }
     if (r.error || !Array.isArray(r.taches)) { etats[id] = { txt: c.nom + ' : ' + (r.error || 'réponse illisible.'), ko: true }; refus = refus || etats[id].txt; return; }
     const M = moduleDeChecklist(r.nom || c.nom, h.moduleCode), mod = M.code || 'checklist';
-    if (!noms[mod]) { noms[mod] = M.nom || c.nom; }
     // Une tâche en pause ou introuvable chez TF Buddy n'est pas proposée.
-    listes.push({ de: numeroDe(r.nom || c.nom), lignes: r.taches.filter(t => t.actif && !t.introuvable)
-      .map(t => ({ k: 't' + t.tache, tache: t.tache, module: mod, nom: t.nom || '', vu: vuDe(t) })) });
+    // Une tâche de visite garde son module (18/12/2026) : le changer la déplacerait dans TF Buddy.
+    const prises = r.taches.filter(t => t.actif && !t.introuvable);
+    prises.forEach(t => { if (t.module && !noms[t.module]) { noms[t.module] = t.moduleNom || t.module; } });
+    if (prises.some(t => !t.module) && !noms[mod]) { noms[mod] = M.nom || c.nom; }
+    listes.push({ de: numeroDe(r.nom || c.nom), lignes: prises
+      .map(t => ({ k: 't' + t.tache, tache: t.tache, module: t.module || mod, nom: t.nom || '', vu: vuDe(t) })) });
   });
   // Les questions écrites, gardées : des tâches de visite à créer (créées à la dernière étape, comme « + Tâche » › créer). Leur clé
   // change quand la question est retouchée ici (`v`) : une ligne déjà réglée à l'étape 3 n'est pas écrasée par l'ancienne version.
@@ -395,6 +409,8 @@ export function assistantVals(app, d, h){
       setDuree: e => { const n = e.target.value === '' ? NaN : Number(e.target.value); if (!Number.isInteger(n) || n < 15 || n > 480) { e.target.value = T.duree; return; } majT({ duree: n }); },
       annoncer: () => majT({ annoncee: true }), inopiner: () => majT({ annoncee: false }), inopineeOff: T.mode === 'visio' ? 'Une visio est toujours annoncée' : '',
       auto: () => majT({ rapportAuto: true }), manuel: () => majT({ rapportAuto: false }),
+      formulaireHelpdesk: T.formulaireHelpdesk !== false, helpdeskOff: T.mode === 'sur_place' ? 'Visio seulement' : '',
+      helpdeskOui: () => majT({ formulaireHelpdesk: true }), helpdeskNon: () => majT({ formulaireHelpdesk: false }),
       profils: [{ v: '', nom: 'Tous les profils', on: !T.profil }].concat((h.profils || []).map(p => ({ v: p.code, nom: p.nom, on: T.profil === p.code }))),
       setProfil: e => majT({ profil: e.target.value }) };
     out.suivant = { refus, fn: () => refus ? refuser(refus) : majA(a => Object.assign({}, a, { etape: 1, type: Object.assign({}, a.type, { nom: a.type.nom.trim() }) })) };
@@ -473,10 +489,13 @@ export function assistantVals(app, d, h){
             nouvelle: { nom: q, nomNl: '', photo: 'facultative', reponse: 'etat', choix: [], min: '', max: '', unite: '', score: true, poids: 1 } }]) })); } },
       checklist: () => h.checklistVals(A.code, A, { lire: h.lire, moduleCode: h.moduleCode, norme: h.norme, reponseLib: h.reponseLib, pl: h.pl, nomMod, message: h.message,
         typeNom: T.nom.trim() || 'Nouveau type',
-        ajouterLignes: (venues, m, nomNouveau, de) => majLignes(a => {
+        ajouterLignes: (venues, m, nomNouveau, de, siens) => majLignes(a => {
           const deja = {}; a.lignes.forEach(x => { if (x.tache) { deja[x.tache] = true; } });
           const neuves = venues.filter(v => !deja[v.tache]).map(v => Object.assign({ k: 't' + v.tache, nouvelle: null, de, garde: true, manuel: true }, v));
-          return Object.assign({}, moduleNouveau(a, m, nomNouveau), { lignes: a.lignes.concat(neuves) });
+          // Le module choisi seulement s'il sert ; ceux des tâches de visite (leur nom connu) entrent aussi.
+          let b = neuves.some(v => v.module === m) ? moduleNouveau(a, m, nomNouveau) : a;
+          Object.keys(siens || {}).forEach(c => { if (neuves.some(v => v.module === c)) { b = moduleNouveau(b, c, h.nomsModules[c] ? null : siens[c]); } });
+          return Object.assign({}, b, { lignes: a.lignes.concat(neuves) });
         }) }),
       moduleAjouter: (c, nom) => majA(a => moduleNouveau(a, c, nom)) });
     const lignes = A.lignes.map(l => {
@@ -553,7 +572,7 @@ function reglageAvant(l, h){
 function ecritureDe(A, h){
   const T = A.type;
   const type = { code: A.code, nom: T.nom.trim(), duree: T.duree, profil: T.profil || '', actif: T.actif !== false, dynamique: null, annoncee: T.annoncee !== false,
-    mode: T.mode, rapportAuto: !!T.rapportAuto };
+    mode: T.mode, rapportAuto: !!T.rapportAuto, formulaireHelpdesk: T.formulaireHelpdesk !== false };
   const form = h.formCorps({ modules: A.modules, noms: A.noms, lignes: A.lignes.filter(l => l.garde !== false) });
   return { type, form, empreinte: JSON.stringify([type, form]) };
 }
@@ -588,7 +607,7 @@ function assistantResume(A, d, h, nomMod){
   const compte = (ls, fin) => ls.length ? ls.length + (sourcesDe(ls) ? ', de ' + sourcesDe(ls) : '') + ' — ' + fin : '0';
   const visite = gardees.filter(l => l.tache && !duMagasin(l, h)), magasin = gardees.filter(l => l.tache && duMagasin(l, h)), crees = gardees.filter(l => l.nouvelle);
   const resume = [
-    ['Type', [T.nom.trim(), h.MODE_LIB[T.mode] || T.mode, T.duree + ' min', T.annoncee ? 'annoncée' : 'inopinée', 'rapport automatique : ' + (T.rapportAuto ? 'oui' : 'non')].join(' · ')],
+    ['Type', [T.nom.trim(), h.MODE_LIB[T.mode] || T.mode, T.duree + ' min', T.annoncee ? 'annoncée' : 'inopinée', 'rapport automatique : ' + (T.rapportAuto ? 'oui' : 'non')].concat(T.mode === 'sur_place' ? [] : ['formulaire du helpdesk : ' + (T.formulaireHelpdesk !== false ? 'oui' : 'non')]).join(' · ')],
     ['Checklist TF Buddy', '« ' + nomCl + ' » — ' + (existe ? 'existante' : 'nouvelle')],
     ['Contrôles', gardees.length + ', dans ' + h.pl(mods.length, 'module') + ' : ' + mods.map(m => nomMod(m) + ' ' + gardees.filter(l => l.module === m).length).join(', ')],
     ['Tâches de visite reprises', compte(visite, 'aucune recréée')],

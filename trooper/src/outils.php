@@ -378,9 +378,16 @@ function tr_chemin_formation(string $chemin): string {
     return $chemin;
 }
 
+/** Le domaine « usage » (17/12/2026, rail unifié des portails) : les seules écritures permises pour compter les
+ *  ouvertures du back office (portail « Agents IA ») — l'écran ouvert et la déclaration du rail, en POST. */
+const TR_USAGE_ROUTES = ['/ecrans/vue', '/ecrans/rail'];
+
 function tr_cockpit_api(string $methode, string $chemin, array $params = [], $corps = null, string $domaine = 'formation', int $delai = 60): array {
     $base = rtrim((string) (getenv('TROOPER_COCKPIT_URL') ?: 'http://127.0.0.1'), '/');
-    if ($domaine === 'cockpit') {
+    if ($domaine === 'usage') {
+        if ($methode !== 'POST' || !in_array($chemin, TR_USAGE_ROUTES, true)) throw new InvalidArgumentException('usage : POST /ecrans/vue ou /ecrans/rail seulement');
+        $url = $base . rtrim((string) (getenv('TROOPER_COCKPIT_CHEMIN') ?: '/consulant_bo'), '/') . '/api/cockpit' . $chemin;
+    } elseif ($domaine === 'cockpit') {
         if ($methode !== 'GET') throw new InvalidArgumentException('les données du cockpit sont en lecture seule');
         $chemin = tr_chemin_cockpit($chemin);
         $url = $base . rtrim((string) (getenv('TROOPER_COCKPIT_CHEMIN') ?: '/consulant_bo'), '/') . '/api/cockpit' . $chemin;

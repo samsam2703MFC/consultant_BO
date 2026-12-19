@@ -2969,14 +2969,20 @@ function wr_campagne_objectifs(int $id): array
  * Compté, jamais journalisé : ouvrir un écran n'est pas une action, et le
  * journal deviendrait illisible. L'écriture est agrégée par jour et par
  * personne — un compteur, pas un historique de navigation.
+ *
+ * Les sept portails (17/12/2026, src/usage_portails.php) : la clé porte son
+ * portail (« formation-accueil ») ; tout le siège compte, le jeton des portails
+ * ne compte que les clés du Marketing et du Recrutement (403 sinon). L'acteur
+ * est le nom de la session par téléphone, à défaut `qui`.
  */
 function wr_ecran_vue(): array
 {
     ensureEcranVues();
     $b = body();
-    $ecran = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($b['ecran'] ?? ''));
+    $ecran = is_scalar($b['ecran'] ?? null) ? usageCle((string) $b['ecran']) : '';
     if ($ecran === '') { http_response_code(422); return ['error' => 'écran attendu']; }
-    $acteur = mb_substr(trim((string) ($b['qui'] ?? '')), 0, 80);
+    if (!usageCleAdmise($ecran, usageModeRequete())) { http_response_code(403); return ['error' => 'clé refusée']; }
+    $acteur = usageVueActeur(function_exists('accesIdentite') ? accesIdentite() : null, is_scalar($b['qui'] ?? null) ? (string) $b['qui'] : '');
     Db::exec('INSERT INTO ceo_ecran_vue (ecran, jour, acteur, n) VALUES (?,?,?,1)
               ON DUPLICATE KEY UPDATE n = n + 1', [$ecran, date('Y-m-d'), $acteur]);
     return ['ok' => true];

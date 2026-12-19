@@ -246,6 +246,24 @@ Back office → Suivi → **En direct**, relu toutes les 3 secondes :
 - **Le texte du gérant** : quand le franchisé écrit son texte (« Mon texte » au dashboard), Troop le corrige
   (orthographe, accents, ponctuation, jamais le sens) et écrit trois versions — corrigé, court, chaleureux — dans chaque
   langue de la Page, 500 caractères au plus, sans lien, @, # ni montant hors des faits. Au budget du mois de la boutique.
+- **Le back office prend le rail commun des portails** (portail « Agents IA ») : logo, liste des portails, groupes
+  Qui · Les postes · Troop · Suivi · Applications (« Ouvrir Troop »), le compte de la session au pied et « Se
+  déconnecter », un tiroir sous 1024 px (bouton Menu). La barre « Troop · Back office » du haut n'est plus ; la bande des
+  postes reste en tête de la page. Chaque écran ouvert est compté au cockpit (écran « Usage des portails ») ; rien n'est
+  compté quand le back office est montré dans le cockpit.
+
+## Ce qui a changé le 18/12/2026
+
+- **Le community manager ne promet plus Instagram aux boutiques** : une boutique publie sur sa Page Facebook ; Instagram
+  reste au siège (un post à part sur le compte de chaque magasin), les messages privés aussi. Son poste (ce qu'il prend,
+  ce dont il rend compte : commentaires sans réponse au lieu de messages), sa fiche d'origine (responsabilités, KPI,
+  sources) et les consignes des boutiques (« Créer un post », message du magasin, correcteur du texte du gérant, post
+  d'une affiche) parlent de la Page Facebook. Une fiche déjà réécrite au back office garde sa version.
+- **L'Assistant IA du dashboard n'a plus que les douze agents de Troop** : Mr. Pierre, le Coach et le Coach Vente sont
+  effacés (seul reste le métier du Spécialiste vente, son ton réécrit, avec son portrait de Troop) ; une question sans
+  agent n'est plus posée au modèle. Les questions posées avant à ces trois-là se lisent « Avant les agents (jusqu'au
+  04/12/2026) », en gris, en dernier. Le changement est dans le dashboard (`panel/CLAUDE.md`) ; aucun fichier de
+  `trooper/` ne change.
 
 ## La voix et la dictée
 
@@ -315,4 +333,5 @@ php trooper/tests/recettes.php
 php trooper/tests/formateur.php
 php trooper/tests/boutiques.php
 php trooper/tests/equipe_boutique.php
+php trooper/tests/usage.php          # les compteurs du rail du back office
 ```

@@ -151,7 +151,6 @@
   }
 
   FS.ecrans.rfcontinue = ecran;
-  FS.icones.rfcontinue = 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5';
   const initAvant = FS.init, apresAvant = FS.apres;
   FS.init = function (ctx, root) { initAvant.call(FS, ctx, root); C = ctx; brancher(root); };
   FS.apres = function (e, a) { apresAvant.call(FS, e, a); };

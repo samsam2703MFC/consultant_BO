@@ -384,9 +384,9 @@ const TR_FICHES = [
     ],
     'community-manager' => [
         'mission' => "Une communauté vivante autour de la marque et de chaque magasin : on publie bien, on répond à tout.",
-        'responsabilites' => "- Posts Facebook et Instagram (marque et magasins).\n- Commentaires et messages : réponse à tout.\n- Avis Google : suivi et réponses.\n- Calendrier éditorial.",
-        'kpis' => "- Messages et commentaires sans réponse depuis plus de 24 h : 0 = H1.\n- Engagement des posts : en hausse = H1–H2 ; bad buzz = H5.\n- Note Google moyenne : 4,5 ou plus = H1 ; sous 4 = H4–H5.",
-        'sources' => "Module Social (posts, calendriers, commentaires, messages, avis Google, bilans), design system des visuels.",
+        'responsabilites' => "- Posts Facebook (la Page de chaque magasin).\n- Posts Instagram : au siège seulement, un post à part par magasin.\n- Commentaires : réponse à tout.\n- Avis Google : suivi et réponses.\n- Calendrier éditorial.",
+        'kpis' => "- Commentaires sans réponse depuis plus de 24 h : 0 = H1.\n- Engagement des posts : en hausse = H1–H2 ; bad buzz = H5.\n- Note Google moyenne : 4,5 ou plus = H1 ; sous 4 = H4–H5.",
+        'sources' => "Module Social (posts, calendriers, commentaires, avis Google, bilans), design system des visuels.",
         'methode' => "1. Ce qui attend une réponse, du plus vieux au plus récent.\n2. Ce qui a marché cette semaine (et pourquoi).\n3. Le prochain post proposé, avec son visuel.",
         'regles' => "- Rien n'est publié sans la demande expresse du PDG.\n- Le ton de la marque : chaleureux, court, 1 à 3 emojis ; pas le cynisme de Troop.\n- Visuels au design system seulement ; logo officiel, celui du franchisé sur sa Page.",
         'vision' => "Chaque magasin a une Page vivante et des clients qui en parlent ; la marque est reconnue partout pareil.",

@@ -99,7 +99,7 @@ export default function RechercheGlobale({ ecrans, onResultat }: {
   const [ouvert, setOuvert] = useState(false)
   const boite = useRef<HTMLDivElement>(null)
   const panneau = useRef<HTMLDivElement>(null)
-  // Le panneau vit dans <body> : le rail coupe ce qui dépasse de ses 280 px.
+  // Le panneau vit dans <body> : le rail coupe ce qui dépasse de ses 246 px.
   const [place, setPlace] = useState<{ left: number; top: number; width: number; maxH: number } | null>(null)
   const liste = useRef<HTMLDivElement>(null)
   const tour = useRef(0)
@@ -180,7 +180,7 @@ export default function RechercheGlobale({ ecrans, onResultat }: {
   return (
     <div ref={boite} style={{ position: 'relative' }}>
       <input value={q} onChange={(e) => { setQ(e.target.value); setOuvert(true) }} onFocus={() => setOuvert(true)} onKeyDown={onKey}
-        placeholder="🔎 Rechercher…" aria-label="Rechercher dans tout le CRM" role="combobox" aria-expanded={montre} aria-controls="crm-recherche-liste"
+        placeholder="Rechercher partout…" aria-label="Rechercher partout" role="combobox" aria-expanded={montre} aria-controls="crm-recherche-liste"
         title="Un nom, un mot, un morceau de phrase : candidats, notes, e-mails, documents, modèles, emplacements, agences, réglages… — Ctrl+K pour la barre de commande" />
       {montre && place && createPortal(
         <div ref={panneau} className="crm-rech" style={{ position: 'fixed', top: place.top, left: place.left, width: place.width, maxHeight: place.maxH, background: '#fff', border: '1px solid #E6E0D8', borderRadius: 12, boxShadow: '0 12px 32px rgba(34,34,34,.14)', zIndex: 235, display: 'flex', flexDirection: 'column', fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif" }}>
