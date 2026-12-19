@@ -70,3 +70,4 @@
 2026-12-18T20:05Z carte du post : textes, place du texte, photo ou animation (posts animés)
 2026-12-18T20:58Z l'heure en 24 h partout (Heure24)
 2026-12-18T21:09Z un post par ligne, FR et NL (Créer un post › Trooper)
+2026-12-19T06:14Z composer son animation, Mes animations

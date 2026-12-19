@@ -605,6 +605,8 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
               auMagasin={auMagasin}
               pub={pub}
               onIllustrations={(produit) => api.illustrations(produit, c.vu)}
+              onEnregistrerAnimation={api.animations ? async (nom, compo) => (await api.animations!.enregistrer(nom, compo)).id : undefined}
+              onRetirerAnimation={api.animations ? async (id) => void (await api.animations!.retirer(id)) : undefined}
               catalogue={catalogue?.cle === cleCatalogue ? catalogue.l : null}
               catalogueErreur={catalogue?.cle === cleCatalogue ? catalogue.erreur : ''}
               onCatalogue={lireCatalogue}

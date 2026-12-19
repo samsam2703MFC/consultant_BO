@@ -173,3 +173,14 @@
 .tsg__cartes--lignes .tsg__reglages > .tsg__mises, .tsg__cartes--lignes .tsg__reglages > .tsg__ph, .tsg__cartes--lignes .tsg__reglages > .tsg__menu,
 .tsg__cartes--lignes .tsg__reglages > .tsg__cadeau { grid-column: 1 / -1; }
 .tsg__ig-ouvrir { align-self: flex-start; margin-top: 10px; }
+
+/* Composer son animation, Mes animations (19/12/2026, api/social/src/anime.php). */
+.tsg__anime > small + .tsg__puces { margin-top: 4px; }
+.tsg__anime > .tsg__puces + small { display: block; margin-top: 8px; }
+.tsg__anime-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
+.tsg__compose { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.tsg__compose-rang { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 8px; }
+.tsg__compose-rang > small { color: var(--muted); }
+.tsg__compose-nom { display: flex; gap: 8px; align-items: center; }
+.tsg__compose-nom .fpub__champ { flex: 1; min-width: 0; }
+.tsg__cartes--lignes .tsg__reglages > .tsg__anime { grid-column: 1 / -1; }

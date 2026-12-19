@@ -85,6 +85,12 @@ ceux de la racine du dépôt.
   `textes.nl`, pour tous les magasins de la langue ; ceux d'un magasin les complètent). Plus d'onglets par magasin ; le
   post Instagram de chaque magasin se choisit sous « Instagram · son propre post ». L'heure est en 24 h partout
   (`src/components/Heure24.tsx` : une liste « HH:MM », pas le champ natif qui suit la langue du système).
+- **Composer son animation, Mes animations** (19/12/2026, Sam : « développer plus les possibilités d'animations » ; « Oui
+  code it ») : sur la carte, « Composer… » choisit le mouvement du texte, de la photo et du prix, une ambiance (neige,
+  étoiles dorées, confettis, cœurs, reflet) et la durée (6, 8, 10 s) ; `anime` vaut alors `c:texte.photo.prix.ambiance.duree`
+  (`SOC_ANIME_COMPO`, `socAnimeCssCompo`, `socAnimeAmbiance` de `api/social/src/anime.php` ; ambiance tirée toujours
+  pareil, le SVG rangé ne change pas). Le siège l'enregistre sous un nom (« Mes animations », réglage `animations_reseau`,
+  routes `…/siege/assistant/animations`, `m-<8 hex>`) ; les magasins la choisissent, sans composer ni retirer.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

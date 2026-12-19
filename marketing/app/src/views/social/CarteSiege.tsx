@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { dLabel } from '../../lib/social/format'
-import type { AnimationSiege, Illustrations, InstagramSiege, LangueSiege, OptionsSiege, PageSiege, PositionTexte, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur, TextesVisuel } from '../../lib/social/api-trooper-siege'
+import { codeCompo, compoDuCode } from '../../lib/social/api-trooper-siege'
+import type { AnimationSiege, CompoAnimation, ComposerAnimation, Illustrations, InstagramSiege, LangueSiege, OptionsSiege, PageSiege, PositionTexte, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur, TextesVisuel } from '../../lib/social/api-trooper-siege'
 import Heure24 from '../../components/Heure24'
 
 /**
@@ -101,6 +102,9 @@ export interface CarteSiegeProps {
   pub?: PubEditeur | null
   /** Les illustrations du produit chez le magasin regardé. */
   onIllustrations?: (produit: string) => Promise<Illustrations>
+  /** Mes animations (le siège) : enregistrer une composition sous un nom ; son id. */
+  onEnregistrerAnimation?: (nom: string, compo: CompoAnimation) => Promise<string>
+  onRetirerAnimation?: (id: string) => Promise<void>
 }
 
 export default function CarteSiege(p: CarteSiegeProps) {
@@ -196,6 +200,12 @@ export default function CarteSiege(p: CarteSiegeProps) {
   // ----- Photo ou animation, la place du texte, les textes du visuel -----
   const anime = prop.anime ?? null
   const animations = o?.animations ?? []
+  // Composer son animation (19/12/2026) : une composition `c:…`, ou une de « Mes animations » (`reseau`).
+  const compoCur = compoDuCode(anime)
+  const reseauCur = animations.find((a) => a.id === anime && a.reseau) ?? null
+  const modeles = animations.filter((a) => !a.reseau)
+  const mesAnimations = animations.filter((a) => a.reseau)
+  const composer = () => p.onChanger({ anime: codeCompo(reseauCur?.compo ?? compoCur ?? { texte: 'monte', photo: 'recule', prix: 'pop', ambiance: 'aucune', duree: 8 }) })
   const vitrine = (prop.mise || 'vitrine') === 'vitrine'
   const position: PositionTexte = prop.position ?? 'haut'
   const siens = prop.textes?.[c.vu] ?? {}
@@ -324,10 +334,10 @@ export default function CarteSiege(p: CarteSiegeProps) {
             </div>
           ) : null}
           {anime ? (
-            <div className="tsg__rang">
+            <div className="tsg__rang tsg__anime">
               <small>Animation{vue?.anime ? ` · ${secondes(vue.anime.duree)}` : ''}</small>
               <div className="tsg__puces" role="group" aria-label="Le modèle d’animation">
-                {animations.map((a) => {
+                {modeles.map((a) => {
                   const off = a.id === 'defile' && !selection
                   return (
                     <button
@@ -343,8 +353,57 @@ export default function CarteSiege(p: CarteSiegeProps) {
                     </button>
                   )
                 })}
+                {o.composer && !p.auMagasin ? (
+                  <button type="button" className={compoCur ? 'is-on' : ''} aria-pressed={!!compoCur} disabled={ferme} onClick={() => !compoCur && composer()}>
+                    Composer…
+                  </button>
+                ) : null}
               </div>
-              <span className="muted fpub__petit">En vidéo sur la Page Facebook{p.libelleReseaux.includes('Instagram') ? ' ; Instagram garde la photo.' : '.'}</span>
+              {mesAnimations.length ? (
+                <>
+                  <small>Mes animations</small>
+                  <div className="tsg__puces" role="group" aria-label="Mes animations">
+                    {mesAnimations.map((a) => (
+                      <button key={a.id} type="button" className={a.id === anime ? 'is-on' : ''} aria-pressed={a.id === anime} disabled={ferme} onClick={() => a.id !== anime && p.onChanger({ anime: a.id })}>
+                        {a.nom}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {compoCur && o.composer ? (
+                <Composer
+                  compo={compoCur}
+                  choix={o.composer}
+                  ferme={ferme}
+                  onChanger={(c) => p.onChanger({ anime: codeCompo(c) })}
+                  onEnregistrer={p.onEnregistrerAnimation ? async (nom) => p.onChanger({ anime: await p.onEnregistrerAnimation!(nom, compoCur) }) : undefined}
+                />
+              ) : null}
+              <span className="tsg__anime-pied">
+                <span className="muted fpub__petit">En vidéo sur la Page Facebook{p.libelleReseaux.includes('Instagram') ? ' ; Instagram garde la photo.' : '.'}</span>
+                {reseauCur && !p.auMagasin ? (
+                  <>
+                    <button type="button" className="tsg__lien" disabled={ferme} onClick={composer}>
+                      La modifier
+                    </button>
+                    {p.onRetirerAnimation ? (
+                      <button
+                        type="button"
+                        className="tsg__lien"
+                        disabled={ferme}
+                        onClick={async () => {
+                          if (!window.confirm(`Retirer « ${reseauCur.nom} » de Mes animations ? Les posts déjà programmés la gardent.`)) return
+                          await p.onRetirerAnimation!(reseauCur.id)
+                          composer()
+                        }}
+                      >
+                        Retirer
+                      </button>
+                    ) : null}
+                  </>
+                ) : null}
+              </span>
             </div>
           ) : null}
 
@@ -1059,6 +1118,101 @@ function BlocLangue(p: {
           </>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+/** Les parties d'une animation et leurs mouvements (19/12/2026, api/social/src/anime.php). */
+const PARTIES: { id: 'texte' | 'photo' | 'prix' | 'ambiance'; nom: string }[] = [
+  { id: 'texte', nom: 'Le texte' },
+  { id: 'photo', nom: 'La photo' },
+  { id: 'prix', nom: 'Le prix' },
+  { id: 'ambiance', nom: 'Ambiance' },
+]
+
+/**
+ * Composer son animation : le mouvement de chaque partie, l'ambiance, la durée ; chaque choix redessine l'aperçu. Au siège,
+ * la composition s'enregistre sous un nom dans « Mes animations », pour tout le réseau.
+ */
+function Composer(p: {
+  compo: CompoAnimation
+  choix: ComposerAnimation
+  ferme: boolean
+  onChanger: (c: CompoAnimation) => void
+  onEnregistrer?: (nom: string) => Promise<void>
+}) {
+  const { compo } = p
+  const [nom, setNom] = useState('')
+  const [erreur, setErreur] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const enregistrer = async () => {
+    const n = nom.replace(/\s+/g, ' ').trim()
+    if (!n || !p.onEnregistrer) return
+    setEnvoi(true)
+    setErreur('')
+    try {
+      await p.onEnregistrer(n)
+      setNom('')
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : String(e))
+    } finally {
+      setEnvoi(false)
+    }
+  }
+  return (
+    <div className="tsg__compose">
+      {PARTIES.map((x) => (
+        <div key={x.id} className="tsg__compose-rang">
+          <small>{x.nom}</small>
+          <div className="tsg__puces" role="group" aria-label={x.nom}>
+            {p.choix[x.id].map((y) => (
+              <button
+                key={y.id}
+                type="button"
+                className={compo[x.id] === y.id ? 'is-on' : ''}
+                aria-pressed={compo[x.id] === y.id}
+                disabled={p.ferme}
+                onClick={() => compo[x.id] !== y.id && p.onChanger({ ...compo, [x.id]: y.id })}
+              >
+                {y.nom}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="tsg__compose-rang">
+        <small>Durée</small>
+        <div className="tsg__puces" role="group" aria-label="Durée">
+          {p.choix.durees.map((d) => (
+            <button key={d} type="button" className={compo.duree === d ? 'is-on' : ''} aria-pressed={compo.duree === d} disabled={p.ferme} onClick={() => compo.duree !== d && p.onChanger({ ...compo, duree: d })}>
+              {d} s
+            </button>
+          ))}
+        </div>
+      </div>
+      {p.onEnregistrer ? (
+        <div className="tsg__compose-nom">
+          <input
+            className="fpub__champ"
+            value={nom}
+            maxLength={40}
+            placeholder="Son nom, pour Mes animations"
+            aria-label="Le nom de l’animation"
+            disabled={p.ferme || envoi}
+            onChange={(e) => setNom(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void enregistrer()
+              }
+            }}
+          />
+          <button type="button" className="btn btn--sm" disabled={p.ferme || envoi || !nom.trim()} onClick={() => void enregistrer()}>
+            Enregistrer
+          </button>
+        </div>
+      ) : null}
+      {erreur ? <span className="fcm__ko">{erreur}</span> : null}
     </div>
   )
 }

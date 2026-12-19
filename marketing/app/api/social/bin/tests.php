@@ -5878,6 +5878,48 @@ check('carte : une animation (zoom) — La vitrine imposée, le SVG animé (ses 
     json_encode([$cA, $rA['proposition']['mise'] ?? null, $rA['anime']['modele'] ?? null, $rA['anime']['duree'] ?? null, $rA['error'] ?? null]));
 [$cI, $rI] = $svgDe(array_replace($sp1, ['anime' => 'feu-artifice']));
 check('carte : une animation inconnue est ignorée (photo)', $cI === 200 && array_key_exists('anime', $rI) && $rI['anime'] === null && ($rI['proposition']['anime'] ?? null) === null, json_encode([$cI, $rI['anime'] ?? null]));
+// Composer son animation et « Mes animations » (19/12/2026, src/anime.php).
+$compoT = 'c:devoile.recule.tampon.neige.8';
+[$cC, $rC] = $svgDe(array_replace($sp1, ['anime' => $compoT]));
+$svgC = (string) ($rC['anime']['svg'] ?? '');
+check('animation composée : le texte se dévoile, la photo recule, le prix tamponne, la neige tombe ; 8 s ; la carte garde la composition',
+    $cC === 200 && ($rC['proposition']['anime'] ?? '') === $compoT && (float) ($rC['anime']['duree'] ?? 0) === 8.0 && str_contains($svgC, '@keyframes vc-t-titre')
+    && str_contains($svgC, 'clip-path:inset') && str_contains($svgC, '@keyframes vc-p') && str_contains($svgC, 'rotate(-14deg)') && str_contains($svgC, 'class="va-ambiance"')
+    && substr_count($svgC, 'animation:vc-neige') >= 40 && str_contains($svgC, '@font-face') && ($rC['proposition']['mise'] ?? '') === 'vitrine'
+    && count($rC['options']['composer']['ambiance'] ?? []) === 6 && ($rC['options']['composer']['durees'] ?? null) === [6, 8, 10],
+    json_encode([$cC, $rC['proposition']['anime'] ?? null, $rC['anime']['duree'] ?? null, $rC['error'] ?? null]));
+[, $rC2] = $svgDe(array_replace($sp1, ['anime' => $compoT]));
+check('animation composée : le même dessin donne le même SVG (l’ambiance tirée toujours pareil)', ($rC2['anime']['svg'] ?? null) === $svgC, '');
+[$cK1, $rK1] = $svgDe(array_replace($sp1, ['anime' => 'c:danse.recule.pop.aucune.8']));
+[$cK2, $rK2] = $svgDe(array_replace($sp1, ['anime' => 'c:monte.recule.pop.aucune.7']));
+check('animation composée : un choix inconnu ou une durée hors 6, 8, 10 → une photo', $cK1 === 200 && $rK1['anime'] === null && $cK2 === 200 && $rK2['anime'] === null,
+    json_encode([$rK1['anime'] ?? 'x', $rK2['anime'] ?? 'x']));
+socSettingPut('animations_reseau', [], false); // un passage précédent arrêté en route ne laisse rien
+$compoA = ['texte' => 'monte', 'photo' => 'flotte', 'prix' => 'bat', 'ambiance' => 'etoiles', 'duree' => 6];
+[$cS, $rS] = $fr('POST', '/siege/assistant/animations', ['nom' => '  Bûche   de Noël ', 'compo' => $compoA]);
+$idS = (string) ($rS['id'] ?? '');
+[$cS2, $rS2] = $fr('POST', '/siege/assistant/animations', ['nom' => 'bûche de noël', 'compo' => $compoA]);
+[$cS3] = $fr('POST', '/siege/assistant/animations', ['nom' => 'Autre', 'compo' => array_replace($compoA, ['photo' => 'x'])]);
+[$cS4] = $fr('POST', '/siege/assistant/animations', ['nom' => '', 'compo' => $compoA]);
+[$cL, $rLs] = $fr('GET', '/siege/assistant/animations');
+check('Mes animations : enregistrée sous son nom (id m-…, code de sa composition) ; même nom 409 ; composition incomplète ou sans nom 422 ; la liste la rend',
+    $cS === 201 && preg_match('/^m-[a-f0-9]{8}$/', $idS) === 1 && ($rS['nom'] ?? '') === 'Bûche de Noël' && ($rS['code'] ?? '') === 'c:monte.flotte.bat.etoiles.6'
+    && $cS2 === 409 && $cS3 === 422 && $cS4 === 422 && $cL === 200 && in_array($idS, array_column($rLs['animations'] ?? [], 'id'), true),
+    json_encode([$cS, $rS, $cS2, $cS3, $cS4]));
+[$cM, $rM] = $svgDe(array_replace($sp1, ['anime' => $idS]));
+$optM = array_column($rM['options']['animations'] ?? [], null, 'id');
+check('Mes animations : proposée sur la carte à côté des modèles (avec sa composition), et dessinée (6 s, étoiles)',
+    $cM === 200 && ($rM['proposition']['anime'] ?? '') === $idS && (float) ($rM['anime']['duree'] ?? 0) === 6.0 && str_contains((string) ($rM['anime']['svg'] ?? ''), 'vc-etoile')
+    && ($optM[$idS]['reseau'] ?? false) === true && ($optM[$idS]['compo']['photo'] ?? '') === 'flotte' && isset($optM['zoom']), json_encode([$cM, $rM['anime']['duree'] ?? null]));
+[$code, $prM] = $fr('POST', '/siege/assistant/posts', ['propositions' => [array_replace($sp1, ['produit' => 'p2', 'anime' => $idS, 'heure' => '10:30', 'magasins' => ['4'], 'jour' => $siJ2])]]);
+$postM = socItem('posts', (string) ($prM['posts'][0]['ids'][0] ?? '')) ?? [];
+[$cX1] = $fr('DELETE', '/siege/assistant/animations/' . $idS);
+[$cX2] = $fr('DELETE', '/siege/assistant/animations/' . $idS);
+[, $rX3] = $svgDe(array_replace($sp1, ['anime' => $idS]));
+check('Mes animations : programmée, le post garde son animation rangée ; retirée (puis 404), la carte repasse en photo et le post garde la sienne',
+    $code === 201 && ($postM['anime']['modele'] ?? '') === $idS && (float) ($postM['anime']['duree'] ?? 0) === 6.0 && $cX1 === 200 && $cX2 === 404 && $rX3['anime'] === null
+    && is_file(socUploadsDir() . '/' . substr((string) ($postM['anime']['fichier'] ?? 'x/x'), 8)), json_encode([$code, $prM, $postM['anime'] ?? null, $cX1, $cX2]));
+if (($postM['id'] ?? '') !== '') { socItemDelete('posts', (string) $postM['id']); socUnqueue((string) $postM['id']); }
 [$cD, $rD, $svgD] = $svgDe(array_replace($sel, ['anime' => 'defile']));
 check('carte : « Les produits défilent » — deux produits l’un après l’autre (2,7 s chacun), sur la vitrine', $cD === 200 && ($rD['anime']['modele'] ?? '') === 'defile'
     && abs((float) ($rD['anime']['duree'] ?? 0) - 5.4) < 0.01 && str_contains($svgD, 'va-produit-0') && str_contains($svgD, 'va-produit-1'), json_encode([$cD, $rD['anime']['duree'] ?? null, $rD['error'] ?? null, $rD['pages'] ?? null]));
