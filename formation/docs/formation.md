@@ -1793,6 +1793,17 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   votre téléphone. » ; ils restent « redige », v1.0, non encodés.
 - Quatre mises à jour signalées (0.0.87, 0.0.52, 0.0.78, 0.0.33), sept sujets écartés (`ETAT.json`).
 
+### Passe du 19/12/2026 (publication automatique impossible : 401, puis serveur injoignable)
+
+- Thème 30, « Se connecter au dashboard du magasin : téléphone, PIN TF Buddy et code SMS » (`art-connexion-magasin`) —
+  rédigé, v1.0, non encodé (bouton Franchisé ; D7.1, FO-36 ; 9 parties, sans photo, 4 questions).
+- Thème 31, « La réunion opérationnelle en visio : les participants, les sujets, le compte rendu et la preuve de fin »
+  (`art-visio-reunion`) — rédigé, v1.0, non encodé (bouton Consultant ; D3.4, FO-05 ; 10 parties, sans photo : cockpit
+  et page du lien derrière une connexion ou un lien personnel ; 5 questions).
+- Thèmes 28 et 29 : nouvel essai d'encodage, refusé 401 « Connectez-vous avec votre téléphone. ». Le serveur ne répond
+  plus ensuite (dès 04:33 UTC) : ni capture, ni simulation de l'encodeur pour 30 et 31.
+- Sept mises à jour signalées (0.0.78, 0.0.76, 0.0.36, 0.0.82, 0.0.32, 0.0.33, 0.0.50), dix sujets écartés (`ETAT.json`).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
