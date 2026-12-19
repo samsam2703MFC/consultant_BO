@@ -249,7 +249,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   franchisé : sous son magasin, « tâche du bureau » dans Assistance › Mes demandes, où il répond
   (`POST /dashboard/assistance/tache/repondre`, gardée dans `con_hdk_tache` : TF Buddy n'a pas de commentaire sur une
   demande). Toujours « En cours » avec sa date limite ; SMS au consultant (son numéro de « SMS au bureau ») ou au franchisé
-  (`suTel`) ; sans réponse : « issue incertaine », jamais renvoyée. Pas des actions du plan (lues dans son fil, 18/12/2026). Pas encore vu en ligne : que
+  (`suTel`) ; sans réponse : « issue incertaine », jamais renvoyée. Pas des actions du plan (lues dans son fil, 18/12/2026), sauf
+  cochée « Dans le plan d'action » (18/12/2026, Sam ; `docs/maquettes/helpdesk-tache-plan`) : pour le franchisé seul
+  (422 pour un consultant), l'échéance est alors 7, 14, 30, 60 ou 90 jours (`HDK_PLAN_DELAIS`, `delaisPlan` de
+  `GET /helpdesk/consultants`) et `hdkTacheAuPlan` crée aussi l'action (`con_visite_action`, `client_id`
+  `hdk-tache-<n°>`, une fois ; « tâche du bureau » dans le fil, qui ne montre pas la tâche une seconde fois). Pas encore vu en ligne : que
   TF Buddy accepte `POST /cases` sans `shop_id` avec le compte admin. Tests : `php consultant/bin/tests_helpdesk_taches.php` ;
   gestes : `node consultant/docs/maquettes/helpdesk-nouvelle-tache/capturer-code.cjs`.
 - **Le fil du Plan d'action** (18/12/2026, Sam : « dans le plan d'action on doit pouvoir avoir un fil (comme celui de
@@ -259,7 +263,10 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   `interne`, rapports envoyés par `suRapportFranchiseVue` — la vue de « Mon suivi » —, prochaine visite, client mystère
   montré ; selon `voit` ; 12 mois, 36 au plus ; jamais le commentaire d'un pas ni le fil interne du siège), `POST …/correction`,
   `…/photo-visio`, `…/lu` (les gestes de « Mon suivi » : `suCorrectionDuMagasin`, `suPhotoVisioDuMagasin`,
-  `suRapportLuParMagasin`, que les routes au jeton appellent aussi). Les tâches du bureau y sont lues par l'écran
+  `suRapportLuParMagasin`, que les routes au jeton appellent aussi). La visite active (18/12/2026, maquette
+  `panel/docs/maquettes/visite-active`) : `GET …/visite-active?shop=` (`pafVisiteActive` : la visite du jour, annoncée et
+  montrée si `voit.prochaine`, sinon une fois commencée ; en cours 15 minutes avant jusqu'à 30 après la fin ; jamais de
+  jeton) et `POST …/sujets {shop, visite}` (`pafLienSujets` : le lien de la page des sujets du participant franchisé). Les tâches du bureau y sont lues par l'écran
   (`/dashboard/assistance/demandes`), sans devenir des actions. Au téléphone on lit. Tests :
   `php consultant/bin/tests_plan_fil.php` ; gestes : `node consultant/docs/maquettes/plan-action-fil/capturer-code.cjs`.
 - **Visio : lien, sujets, compte rendu, preuve** (18/12/2026, Sam, puis « Coder avec les recos » ; maquettes et choix
@@ -277,8 +284,19 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   cron du helpdesk (`GET /helpdesk/courriels/cron?jeton=`) dès que ses clés existent (`helpdesk_imap_serveur`,
   `helpdesk_imap_utilisateur`, `helpdesk_imap_mot_de_passe`, `helpdesk_courriel`) ; « PA-n » dans l'objet rattache le
   courriel. La page du lien parle français et néerlandais (18/12/2026 : la langue du magasin, le français au consultant,
-  « FR · NL » en haut, `?l=` ; `vioLangue`, `vioT`) ; courriels et PDF en français. Le formulaire n'y est que si le type de la visite a « Formulaire du helpdesk » à Oui (`vioFormulaireHelpdesk`, 18/12/2026 ; sinon 409). Tests : `php consultant/bin/tests_visio_reunion.php` ;
+  « FR · NL » en haut, `?l=` ; `vioLangue`, `vioT`) ; courriels et PDF en français. Le formulaire n'y est que si le type de la visite a « Formulaire du helpdesk » à Oui (`vioFormulaireHelpdesk`, 18/12/2026 ; sinon 409), et pour le seul participant consultant (18/12/2026, Sam : « c'est le consultant qui remplit le helpdesk, donc le franchisé a seulement la vue » : 409 pour les autres, la phrase « Une question de plus ? » du courriel au consultant seul). Tests : `php consultant/bin/tests_visio_reunion.php` ;
   gestes : `node docs/maquettes/visio-sujets/capturer-etape2.cjs`, `capturer-code.cjs`, `capturer-nl.cjs`.
+- **Relecture du rapport : la checklist entière, la revue du contrôle qualité** (18/12/2026, Sam, puis « Coder avec les
+  recos » ; maquette et captures `docs/maquettes/checklist-franchise-ia/LISEZMOI.md`) : `src/rapport_relecture.php` (préfixe
+  `rrl`). À l'étape 5, la carte « La checklist » liste tous les points (`suChecklistPoints`) ; « Corriger via IA »
+  (`POST /suivi/rapport/{id}/corriger`, Claude, orthographe et mise en forme seulement, rien d'écrit) propose dans des cases,
+  « Valider » garde (`POST …/commentaires`, dans `con_visite.rapport` › `commentaires` ; la tablette n'est jamais réécrite).
+  La revue du contrôle qualité : la photo et le score sur 5 lus (`aqScore`, déduit du bilan : 5, −1 par « à surveiller »,
+  2 au plus avec un non conforme, 1 avec deux), la note « Pourquoi ? » du franchisé corrigée par l'IA puis validée
+  (`POST …/qualite`, `qualiteNotes`). Tout est refusé (409) une fois le rapport envoyé. Le franchisé (fil du Plan d'action,
+  « Mon suivi », PDF) lit la checklist par module (`suChecklistFranchise`) et la revue (photo, score, note ; sans photo
+  sur la page au lien, qui n'a pas de session). Tests : `php consultant/bin/tests_rapport_relecture.php`,
+  `php consultant/bin/tests_autocontrole.php` ; gestes : `node docs/maquettes/checklist-franchise-ia/capturer-code.cjs`.
 - **Origine des demandes du helpdesk** (18/12/2026, Sam ; `docs/maquettes/origine-demandes/LISEZMOI.md`) : colonne
   « Origine » après « Réf. » dans Demandes des franchisés, son filtre et son choix sur la fiche. Déduite
   (`hdkOrigineDeduite` : Automatique pour `webshop_billing_vat_conflict`, Formulaire quand la ligne de `con_hdk_demande` a

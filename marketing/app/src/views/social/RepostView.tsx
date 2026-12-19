@@ -8,6 +8,7 @@ import { gesteRepost, lireRepost } from '../../lib/social/api-repost'
 import type { CaseRepost, GesteRepost, ReglageRepost, StatutCase, VueRepost } from '../../lib/social/api-repost'
 import Aide from '../../components/Aide'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
+import Heure24 from '../../components/Heure24'
 
 /**
  * Repost automatique — l'écran « Repost » du module Social (SA Repost.dc.html), réécrit dans le Marketing
@@ -691,9 +692,9 @@ export default function RepostView() {
                       <Aide texte="Hors de la plage, le repost attend son ouverture suivante. Une même publication ne part jamais deux fois sur une Page." />
                     </span>
                     <span className="rp__plage">
-                      <input type="time" value={brouillon.de ?? '07:00'} aria-label="Début de la plage" onChange={(e) => setD((y) => void (y.de = e.target.value))} />
+                      <Heure24 value={brouillon.de ?? '07:00'} aria-label="Début de la plage" onChange={(v) => setD((y) => void (y.de = v))} />
                       et
-                      <input type="time" value={brouillon.a ?? '21:00'} aria-label="Fin de la plage" onChange={(e) => setD((y) => void (y.a = e.target.value))} />
+                      <Heure24 value={brouillon.a ?? '21:00'} aria-label="Fin de la plage" onChange={(v) => setD((y) => void (y.a = v))} />
                     </span>
                   </div>
                 </div>

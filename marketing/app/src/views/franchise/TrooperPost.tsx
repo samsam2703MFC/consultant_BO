@@ -9,6 +9,7 @@ import { CHAMPS_DIAPO, FAMILLES, GABARITS_BILAN, carrouselPossible, carrouselPro
 import type { BudgetsPub, ChampDiapo, GrillePub, OptionPub, DiapoTr, DonneesVisuel, Famille, LienPartage, ProduitTr, Proposition, Propositions, TextesTr, TextesVisuel } from '../../lib/franchise/trooper'
 import { GABARITS_BILAN as MODELES_BILAN } from '../social/montage'
 import type { DiapoBilan, GabaritBilan } from '../social/montage'
+import Heure24 from '../../components/Heure24'
 
 /**
  * « Créer un post » avec Trooper, le community manager du réseau (04/12/2026 ; maquette : docs/maquettes/trooper-cm/).
@@ -1407,7 +1408,7 @@ export default function TrooperPost({ etat, modele, onMoiMeme, onSemaine, onCale
           <Bloc titre="Date et heure" aide={`Jours ouverts : ${(r.jours || []).map((j) => DAYS[j]).join(', ')} · entre ${r.heureMin} et ${r.heureMax}`}>
             <div className="fpub__inline">
               <input type="date" className="fpub__champ" min={minDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)} />
-              <input type="time" className="fpub__champ" min={r.heureMin} max={r.heureMax} step={900} value={time} onChange={(e) => setTime(e.target.value)} />
+              <Heure24 className="fpub__champ" min={r.heureMin} max={r.heureMax} value={time} aria-label="Heure de publication" onChange={(v) => setTime(v)} />
               {canaux.map(([k, label, , conn, on, set]) => (
                 <label key={k} className="fpub__puce">
                   <input type="checkbox" checked={on && conn} disabled={!conn} onChange={() => set(!on)} /> {label}

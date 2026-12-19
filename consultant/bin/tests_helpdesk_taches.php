@@ -184,10 +184,33 @@ verifie('un SMS à qui l’a créée (Sam)', array_column(MdSms::$partis, 'a') =
 $V = hdkFiltrerMagasin([['id' => 701, 'shop' => '7']]);
 verifie('le magasin la relit', ($V[0]['tache']['reponse'] ?? '') === 'Les six photos sont dans les pièces jointes.');
 
+echo "Dans le plan d'action (18/12/2026)\n";
+Db::exec('CREATE TABLE con_visite_action (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT, shop_id TEXT, visite_id INTEGER, point_ref TEXT, titre TEXT, detail TEXT, priorite TEXT, assigne TEXT, echeance TEXT, statut TEXT, cree_par TEXT, cree_le TEXT, maj_le TEXT)');
+Db::exec('CREATE TABLE con_visite_action_evt (id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id INTEGER, quand TEXT, qui TEXT, de_statut TEXT, vers_statut TEXT, commentaire TEXT)');
+$n0 = count($posts());
+$r = tache(['pour' => 'consultant', 'shop' => 4, 'qui' => 31, 'plan' => true, 'jours' => 14]);
+verifie('pour un consultant : refusée, rien ne part', $r['ok'] === false && count($posts()) === $n0 && str_contains($r['error'], 'seule une tâche pour le franchisé'), json_encode($r, JSON_UNESCAPED_UNICODE));
+$r = tache(['pour' => 'franchise', 'shop' => 4, 'plan' => true, 'jours' => 5]);
+verifie('une date limite hors des échéances du plan (5 j) : refusée', $r['ok'] === false && count($posts()) === $n0 && str_contains($r['error'], '7, 14, 30, 60, 90'), json_encode($r, JSON_UNESCAPED_UNICODE));
+$r = tache(['pour' => 'franchise', 'shop' => 4, 'plan' => true, 'jours' => 60, 'titre' => 'Repeindre la vitrine', 'description' => 'Le blanc s’écaille à gauche.']);
+$cid = (int) ($r['id'] ?? 0);
+$A = Db::rows('SELECT * FROM con_visite_action');
+verifie('créée, avec une action du plan', $r['ok'] === true && count($A) === 1 && $r['action'] === (int) $A[0]['id'] && str_contains($r['avertissement'], 'au plan d’action (PA-' . $A[0]['id'] . ')'), json_encode($r, JSON_UNESCAPED_UNICODE));
+$a = $A[0] ?? [];
+verifie('l’action : sans visite, pour le franchisé, P1, la même échéance (60 j), son numéro de demande', ($a['client_id'] ?? '') === 'hdk-tache-' . $cid && ($a['point_ref'] ?? '') === 'hdk-' . $cid && $a['visite_id'] === null
+    && $a['shop_id'] === '4' && $a['assigne'] === 'franchise' && $a['priorite'] === 'P1' && $a['statut'] === 'ouvert' && $a['echeance'] === date('Y-m-d', strtotime('+60 days'))
+    && $a['titre'] === 'Repeindre la vitrine' && str_starts_with((string) $a['detail'], 'Tâche du bureau CASE-') && $a['cree_par'] === 'Sam V.', json_encode($a, JSON_UNESCAPED_UNICODE));
+verifie('la date limite de la demande est cette échéance', (int) Db::row('SELECT delai_jours FROM con_hdk_demande WHERE case_id = ?', [$cid])['delai_jours'] === 60);
+verifie('son premier pas : « tâche du bureau »', Db::row('SELECT commentaire FROM con_visite_action_evt WHERE plan_id = ?', [(int) $a['id']])['commentaire'] === 'tâche du bureau');
+verifie('jamais deux fois', hdkTacheAuPlan($cid, 'x', '4', 'Repeindre', '', '2027-01-01', 'Sam V.') === (int) $a['id'] && count(Db::rows('SELECT id FROM con_visite_action')) === 1);
+$r = tache(['pour' => 'franchise', 'shop' => 4, 'jours' => 10]);
+verifie('sans la case : aucune action', $r['ok'] === true && count(Db::rows('SELECT id FROM con_visite_action')) === 1 && $r['action'] === null);
+verifie('les échéances du plan sont données à l’écran', ep_helpdesk_equipe()['delaisPlan'] === [7, 14, 30, 60, 90]);
+
 echo "Sans réponse de TF Buddy\n";
 PanelApi::$envois = []; PanelApi::$echecCases = ['pas de réponse (HTTP 0)', null];
 $r = tache(['pour' => 'franchise', 'shop' => 4]);
-verifie('504 « issue incertaine », un seul envoi, rien de gardé', $r['ok'] === false && !empty($r['incertain']) && count($posts()) === 1 && Db::row('SELECT COUNT(*) n FROM con_hdk_tache')['n'] == 2, json_encode($r, JSON_UNESCAPED_UNICODE));
+verifie('504 « issue incertaine », un seul envoi, rien de gardé', $r['ok'] === false && !empty($r['incertain']) && count($posts()) === 1 && Db::row('SELECT COUNT(*) n FROM con_hdk_tache')['n'] == 4, json_encode($r, JSON_UNESCAPED_UNICODE));
 PanelApi::$envois = []; PanelApi::$echecCases = ['HTTP 422', ['message' => 'title too long']];
 $r = tache(['pour' => 'franchise', 'shop' => 4]);
 verifie('un refus dit en clair', $r['ok'] === false && str_contains($r['error'], 'title too long') && empty($r['incertain']), json_encode($r, JSON_UNESCAPED_UNICODE));

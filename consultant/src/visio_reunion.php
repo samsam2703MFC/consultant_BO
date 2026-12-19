@@ -233,9 +233,14 @@ function vioParJeton(string $jeton): ?array
     return ['p' => $p, 'v' => $v];
 }
 
-/** Le formulaire du helpdesk sur la page du lien : le réglage du type de la visite, lu à chaque ouverture (18/12/2026, Sam). */
-function vioFormulaireHelpdesk(array $v): bool
+/**
+ * Le formulaire du helpdesk sur la page du lien : le réglage du type de la visite, lu à chaque ouverture (18/12/2026, Sam),
+ * et, pour un participant ($p), seulement s'il est consultant — « c'est le consultant qui remplit le helpdesk, donc le
+ * franchisé a seulement la vue » (18/12/2026, Sam). Sans $p : le réglage du type seul.
+ */
+function vioFormulaireHelpdesk(array $v, ?array $p = null): bool
 {
+    if ($p !== null && ($p['role'] ?? '') !== 'consultant') { return false; }
     $t = function_exists('vcType') ? vcType((string) ($v['type_code'] ?? '')) : null;
     return $t === null || !empty($t['formulaireHelpdesk']);
 }
@@ -451,7 +456,7 @@ function vioCourrielInvitation(array $v, array $p, array $sujets): array
     $court = suCourt((string) $v['shop_id']);
     $quand = vioJour((string) $v['prevu_le']) . ' à ' . (string) $v['debut_h'];
     $sujet = 'Visio ' . $court . ' · ' . $quand;
-    $form = vioFormulaireHelpdesk($v);
+    $form = vioFormulaireHelpdesk($v, $p);
     $liste = $sujets === [] ? docMailP($form ? 'Aucun sujet n’est encore inscrit : vous pouvez en ajouter un depuis la page.' : 'Aucun sujet n’est encore inscrit.')
         : '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0 0 14px">'
           . implode('', array_map(static fn ($s) => '<tr><td style="padding:6px 12px 6px 0;border-bottom:1px solid ' . DOC_LINE . ';font-family:' . DOC_FONT . ';font-size:12px;color:' . DOC_MUTED . ';white-space:nowrap">'
@@ -544,6 +549,8 @@ function vioT(string $k, string $l): string
             'nl' => 'De videoconferentie is afgesloten: stuur uw vraag via uw dashboard (Assistance).'],
         'sansForm' => ['fr' => 'Le formulaire du helpdesk n’est pas ouvert pour cette visio : votre demande passe par votre dashboard (Assistance).',
             'nl' => 'Het helpdeskformulier is niet open voor deze videoconferentie: stuur uw vraag via uw dashboard (Assistance).'],
+        'vue' => ['fr' => 'Les demandes de cette visio sont inscrites par votre consultant : la vôtre passe par votre dashboard (Assistance).',
+            'nl' => 'De vragen van deze videoconferentie worden door uw consultant ingevoerd: stuur de uwe via uw dashboard (Assistance).'],
         'max' => ['fr' => 'Vous avez déjà envoyé %d demandes depuis cette visio.', 'nl' => 'U hebt al %d vragen verstuurd vanuit deze videoconferentie.'],
         'photos' => ['fr' => 'les photos sont envoyées par le magasin', 'nl' => 'de foto’s worden door de winkel verstuurd'],
         'pdf' => ['fr' => 'Le compte rendu n’est pas encore envoyé.', 'nl' => 'Het verslag is nog niet verstuurd.'],
@@ -588,7 +595,7 @@ function ep_visio_reunion(): array
             'enCours' => vioEnCours($v), 'terminee' => ($v['statut'] ?? '') === 'terminee' || $crEnvoye !== null, 'crEnvoyeLe' => $crEnvoye],
         'moi' => ['nom' => (string) $p['nom'], 'role' => (string) $p['role']],
         'participants' => array_map(static fn ($q) => ['nom' => (string) $q['nom'], 'roleNom' => VIO_ROLES[$q['role']] ?? 'Invité', 'moi' => (int) $q['id'] === (int) $p['id']], vioParticipants($vid)),
-        'sujets' => $sujets, 'domaines' => $l === 'nl' ? array_intersect_key(VIO_DOMAINES_NL, vioDomaines()) + vioDomaines() : vioDomaines(), 'formulaire' => $crEnvoye === null && vioFormulaireHelpdesk($v),
+        'sujets' => $sujets, 'domaines' => $l === 'nl' ? array_intersect_key(VIO_DOMAINES_NL, vioDomaines()) + vioDomaines() : vioDomaines(), 'formulaire' => $crEnvoye === null && vioFormulaireHelpdesk($v, $p),
         'lu' => date('c'), 'erreur' => $D === null ? vioT('relu', $l) : null];
     // Les photos à envoyer avant la visio (lot 2) : pour le magasin, pas pour un consultant.
     $out['photos'] = $p['role'] !== 'consultant' && in_array($v['statut'], ['planifiee', 'confirmee', 'en_cours'], true) && function_exists('suPhotosAvantVisio')
@@ -628,7 +635,8 @@ function wr_visio_reunion_demande(): array
     ['p' => $p, 'v' => $v] = $x;
     $l = vioLangue($p, $v, $lb);
     if (!empty($v['cr_envoye_le'])) { http_response_code(409); return ['ok' => false, 'error' => vioT('close', $l)]; }
-    if (!vioFormulaireHelpdesk($v)) { http_response_code(409); return ['ok' => false, 'error' => vioT('sansForm', $l)]; }
+    if (($p['role'] ?? '') !== 'consultant') { http_response_code(409); return ['ok' => false, 'error' => vioT('vue', $l)]; }
+    if (!vioFormulaireHelpdesk($v, $p)) { http_response_code(409); return ['ok' => false, 'error' => vioT('sansForm', $l)]; }
     $vid = (int) $v['id']; $shop = (int) $v['shop_id'];
     $n = (int) (Db::row('SELECT COUNT(*) n FROM con_visio_sujet WHERE visite_id = ? AND source = \'reunion\' AND par = ?', [$vid, (string) $p['nom']])['n'] ?? 0);
     if ($n >= VIO_DEMANDES_MAX) { http_response_code(429); return ['ok' => false, 'error' => sprintf(vioT('max', $l), VIO_DEMANDES_MAX)]; }

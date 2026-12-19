@@ -1043,6 +1043,15 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   nouveau (401 « Connectez-vous avec votre téléphone. ») : la fiche reste en v1.18 au serveur. SOP-PIL-01 v1.12 inchangée.
   Captures non refaites (garde d'accès, https coupé ; `dashboard.js` servi identique à la branche de déploiement). NL à
   relire. À décider : les couleurs de la carte (le code : rouge `--stop` ; la note de l'écran dit « bordeaux »).
+- **19/12/2026 — ART-PIL-01 v1.21 écrite, NON encodée** (dashboard jusqu'à `593f0b3f` du 18/12, 17 commits depuis
+  `57e7a57a`) : le fil du Plan d'action (`28e730fa`, « Mon plan d'action » : la prochaine visite, le fil par mois, À faire
+  / En cours / Fait ce mois-ci), la vignette de la visite active en tête de l'Opérationnel (`54611267`), « Coût matière
+  incomplet » et « Pourquoi » retirés du résumé du jour de TF Buddy (`6290ffc5`) — parties 2 et 11. Hors champ : accès
+  du dashboard par téléphone, PIN et SMS, agents de l'Assistant, Rapports › Ventes et marge, phrases de résumé des
+  tableaux, Factures par n° de TVA, Assistance. Encodage refusé de nouveau (401 « Connectez-vous avec votre téléphone. ») :
+  la fiche reste en v1.18 au serveur. SOP-PIL-01 v1.12 inchangée. Captures non refaites (garde d'accès ; fichiers servis
+  identiques à la branche de déploiement). NL à relire. À décider : une partie pour le Plan d'action ; l'accès de
+  l'encodeur.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
@@ -1776,6 +1785,24 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   session de la connexion commune) ; ils restent « redige » dans `ETAT.json`, à encoder dès que la routine a un accès.
 - Captures : `data/formation/nouveautes/captures_cartes_mails.js` (lecture seule). Sept mises à jour signalées, huit
   sujets écartés (`ETAT.json`).
+
+### Passe du 18/12/2026 (publication automatique refusée : 401)
+
+- Aucun nouveau thème dans les mises en ligne du 17/12 (jusqu'à `48d5a1eb`).
+- Thèmes 28 (`art-dash-cartes`) et 29 (`art-dash-mails`) : nouvel essai d'encodage, refusé 401 « Connectez-vous avec
+  votre téléphone. » ; ils restent « redige », v1.0, non encodés.
+- Quatre mises à jour signalées (0.0.87, 0.0.52, 0.0.78, 0.0.33), sept sujets écartés (`ETAT.json`).
+
+### Passe du 19/12/2026 (publication automatique impossible : 401, puis serveur injoignable)
+
+- Thème 30, « Se connecter au dashboard du magasin : téléphone, PIN TF Buddy et code SMS » (`art-connexion-magasin`) —
+  rédigé, v1.0, non encodé (bouton Franchisé ; D7.1, FO-36 ; 9 parties, sans photo, 4 questions).
+- Thème 31, « La réunion opérationnelle en visio : les participants, les sujets, le compte rendu et la preuve de fin »
+  (`art-visio-reunion`) — rédigé, v1.0, non encodé (bouton Consultant ; D3.4, FO-05 ; 10 parties, sans photo : cockpit
+  et page du lien derrière une connexion ou un lien personnel ; 5 questions).
+- Thèmes 28 et 29 : nouvel essai d'encodage, refusé 401 « Connectez-vous avec votre téléphone. ». Le serveur ne répond
+  plus ensuite (dès 04:33 UTC) : ni capture, ni simulation de l'encodeur pour 30 et 31.
+- Sept mises à jour signalées (0.0.78, 0.0.76, 0.0.36, 0.0.82, 0.0.32, 0.0.33, 0.0.50), dix sujets écartés (`ETAT.json`).
 
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 

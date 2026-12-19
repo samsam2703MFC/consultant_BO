@@ -36,7 +36,7 @@ const DATA = { '/helpdesk/demandes': { demandes: DEMANDES, domaines: { strategy:
   '/helpdesk/sms': { actif: true, fournisseur: true, franchise: true, destinataires: [{ nom: 'Consultant A', tel: '+32470000001', consultant: 'Consultant A' }, { nom: 'Consultant B', tel: '+32470000002', consultant: 'Consultant B' }],
     relances: { actif: true, jours: 2, heure: '09:00', ouvres: true, quelles: 'sans_reponse', aQui: 'consultant', regrouper: true, plafond: 5 }, dernier: null, derniereRelance: null },
   '/helpdesk/demandes/31/consultants': { consultants: [{ id: 11, nom: 'Consultant A' }, { id: 12, nom: 'Consultant B' }] },
-  '/helpdesk/consultants': { consultants: [{ id: 11, nom: 'Consultant A' }, { id: 12, nom: 'Consultant B' }], erreur: null, delais: [2, 5, 10, 30, 90] },
+  '/helpdesk/consultants': { consultants: [{ id: 11, nom: 'Consultant A' }, { id: 12, nom: 'Consultant B' }], erreur: null, delais: [2, 5, 10, 30, 90], delaisPlan: [7, 14, 30, 60, 90] },
 };
 
 const fichier = u => { const p = new URL(u).pathname; return PUBLICS.map(b => path.join(RACINE, b, p)).find(f => fs.existsSync(f)); };
@@ -102,6 +102,7 @@ export async function write(src, m, p, c) {
   await p.locator('#hd-nt-desc').fill('À la visite de lundi : goûter la bûche praliné, vérifier la crème utilisée et la fiche technique avec l’équipe.');
   await cliche('code-1-consultant');
   verifie('le formulaire dit que le magasin ne la voit pas', (await p.locator('.hd-nt-note').textContent()).includes('Le magasin ne la voit pas'));
+  verifie('pour un consultant, « Dans le plan d’action » est grisée', await p.locator('aside.hd-fiche .hd-nt-plan input').isDisabled());
   await p.locator('aside.hd-fiche .hd-seg button', { hasText: 'Le franchisé' }).click();
   await choisir('Magasin', '2'); await choisir('Le sujet', 'social_media');
   await p.locator('#hd-nt-titre').fill('Envoyer 6 photos des quiches grand format');
@@ -121,5 +122,21 @@ export async function write(src, m, p, c) {
   verifie('la liste filtrée sur « Tâches du bureau » : les deux', (await p.locator('.hd-t tbody tr').count()) === 2);
   verifie('la ligne dit « tâche du bureau, de … »', (await p.locator('.hd-t small.hd-dubureau').first().textContent()).startsWith('tâche du bureau, de'));
   await cliche('code-3-liste');
+  // « Dans le plan d'action » (18/12/2026) : pour le franchisé, l'échéance 7 à 90 jours, 14 par défaut.
+  await p.getByRole('button', { name: '+ Nouvelle tâche' }).click(); await p.waitForTimeout(300);
+  await p.locator('aside.hd-fiche .hd-seg button', { hasText: 'Le franchisé' }).click();
+  await choisir('Magasin', '2'); await choisir('Le sujet', 'product');
+  await p.locator('#hd-nt-titre').fill('Repeindre la vitrine');
+  await p.locator('#hd-nt-desc').fill('Le blanc s’écaille à gauche de la porte.');
+  verifie('la case, décochée : la date limite de toujours', !(await p.locator('aside.hd-fiche .hd-nt-plan input').isChecked()) && (await p.locator('aside.hd-fiche .hd-delai .hd-seg span').textContent()) === 'Date limite');
+  await p.locator('aside.hd-fiche .hd-nt-plan input').check(); await p.waitForTimeout(200);
+  const segs = await p.locator('aside.hd-fiche .hd-delai .hd-seg button').allTextContents();
+  verifie('cochée : « Échéance » 7, 14, 30, 60, 90 j, 14 j choisi', (await p.locator('aside.hd-fiche .hd-delai .hd-seg span').textContent()) === 'Échéance' && segs.join(',') === '7 j,14 j,30 j,60 j,90 j'
+    && (await p.locator('aside.hd-fiche .hd-delai .hd-seg button.on').textContent()) === '14 j');
+  verifie('la note dit l’action du plan', (await p.locator('aside.hd-fiche .hd-delai small').textContent()).includes('une action du plan de Magasin B, pour le franchisé'));
+  await cliche('code-4-plan');
+  await p.getByRole('button', { name: 'Créer la tâche' }).click(); await p.waitForTimeout(400);
+  const e2 = (await p.evaluate(() => window.ECRIT)).filter(x => x[1] === '/helpdesk/taches').pop() || [];
+  verifie('POST /helpdesk/taches avec plan et l’échéance', e2[2] && e2[2].plan === true && e2[2].jours === 14 && e2[2].pour === 'franchise');
   await b.close();
 })();

@@ -17,6 +17,7 @@ import {
 } from '../../lib/social/api-cm-publication'
 import type { ChoixCm, ConversationCm, FilmChoisi, FilmStory, OuvertureCm, QuestionCm, RenduStory } from '../../lib/social/api-cm-publication'
 import './panneau-cm.css'
+import Heure24 from '../../components/Heure24'
 
 /**
  * Le community manager prépare une story Facebook / Instagram (maquette validée le 18/12/2026, écrans a1, a2, a4, a7,
@@ -459,7 +460,10 @@ export default function PanneauCm({ origine, date, campagneId, filmId, magasin: 
             {autre === q.cle ? (
               <div className="cmp-saisie">
                 {q.cle === 'quand' ? (
-                  <input type="datetime-local" aria-label="Date et heure" value={champAutre} onChange={(e) => setChampAutre(e.target.value)} />
+                  <>
+                    <input type="date" aria-label="Date" value={champAutre.slice(0, 10)} onChange={(e) => setChampAutre(`${e.target.value}T${champAutre.slice(11, 16)}`)} />
+                    <Heure24 vide aria-label="Heure" value={champAutre.slice(11, 16)} onChange={(v) => setChampAutre(`${champAutre.slice(0, 10)}T${v}`)} />
+                  </>
                 ) : (
                   <input type="number" min={1} max={200} step={1} aria-label="Montant en euros" placeholder="Montant en €" value={champAutre} onChange={(e) => setChampAutre(e.target.value)} />
                 )}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { dLabel } from '../../lib/social/format'
 import type { AnimationSiege, Illustrations, InstagramSiege, OptionsSiege, PageSiege, PositionTexte, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur, TextesVisuel } from '../../lib/social/api-trooper-siege'
+import Heure24 from '../../components/Heure24'
 
 /**
  * La carte d'un post du siège (17/12/2026, maquette docs/maquettes/editeur-unique ; Sam : « les deux éditeurs doivent
@@ -240,16 +241,7 @@ export default function CarteSiege(p: CarteSiegeProps) {
         <div>
           <span className="fpub__fort">{dLabel(prop.jour)}</span>
           <span className="muted fpub__petit">
-            <input
-              className="tsg__heure"
-              type="time"
-              min="06:00"
-              max="22:00"
-              value={prop.heure}
-              disabled={ferme}
-              aria-label="Heure du post"
-              onChange={(e) => p.onHeure(e.target.value)}
-            />{' '}
+            <Heure24 className="tsg__heure" min="06:00" max="22:00" value={prop.heure} disabled={ferme} aria-label="Heure du post" onChange={(v) => p.onHeure(v)} />{' '}
             · {p.libelleReseaux}
           </span>
         </div>

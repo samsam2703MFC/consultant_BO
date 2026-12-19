@@ -29,7 +29,7 @@
 /* La carte du siège = la carte d'un post prêt du dashboard du magasin (17/12/2026, maquette docs/maquettes/editeur-unique ;
    panel/public/dashboard/dashboard.css, .ipv-fonds, .ipv-mises, .pp-prix, .pp-promo, .pp-menu, .ipv-ph). Le visuel en 4:5 ;
    pas de badge, pas d'ombre : la choisie en liseré bordeaux, l'état par la couleur du texte. */
-.tsg__heure { font: inherit; font-size: inherit; color: inherit; border: 0; border-bottom: 1px dashed var(--line); background: none; padding: 0; width: 5.8em; }
+.tsg__heure { font: inherit; font-size: inherit; color: inherit; border: 0; border-bottom: 1px dashed var(--line); background: none; padding: 0 2px; width: auto; }
 .tsg__heure:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tsg__visuel { width: 100%; aspect-ratio: 4 / 5; border-radius: 8px; background: var(--chip); overflow: hidden; position: relative; }
 .tsg__visuel img { display: block; width: 100%; height: 100%; object-fit: cover; }

@@ -405,17 +405,32 @@ function tplRapport(r, x){
     `<div class="sv-sc"><b class="${esc(Og.ton)}">${esc(Og.score)}</b><span>/ 100</span><em>${esc(Og.prec)}</em>${Og.ecart ? `<i class="${esc(Og.ecart.cls)}">${esc(Og.ecart.txt)}</i>` : ''}</div>
     <div class="sv-og">${Og.lignes.map(l => `<span class="nom">${esc(l.nom)}</span><b class="${esc(l.cls)}">${esc(l.verdict)}</b><span class="com">${esc(l.com)}${l.lu ? `<small>lu : ${esc(l.lu)}</small>` : ''}</span>`).join('')}</div>
     <div class="sv-og-rap"><b>(i)</b> ${esc(Og.rappel)}</div>`) : '';
-  // Le contrôle qualité des produits (26/11/2026) : contrôlés à la tablette d'autocontrôle pendant la visite.
+  // La revue du contrôle qualité (18/12/2026, maquette docs/maquettes/checklist-franchise-ia) : la photo et le score, lus ;
+  // la note « Pourquoi ? » du franchisé, corrigée par l'IA (orthographe, mise en forme), validée.
   const Aq = r.qualite;
-  const qualite = Aq ? carte('Le contrôle qualité des produits', 'dans le rapport et le courriel, avec la photo · ' + esc(Aq.resume),
-    `<div class="sv-og">${Aq.lignes.map(l => `<span class="nom">${esc(l.produit)}</span><b class="${esc(l.cls)}">${esc(l.niveau)}</b><span class="com">${esc(l.com)}${l.ecarts.map(e => `<small>${esc(e)}</small>`).join('')}</span>`).join('')}</div>`) : '';
+  const qualite = Aq ? carte(esc(Aq.titre), Aq.moyenne ? 'moyenne ' + esc(Aq.moyenne) : '',
+    Aq.lignes.map(l => `<div class="sv-rq">${l.src ? `<img src="${esc(l.src)}" alt="" loading="lazy">` : '<span class="sv-rq-sans">sans photo</span>'}
+      <div class="sv-rq-d"><div class="sv-rq-h"><b class="${esc(l.cls)}">${esc(l.score)}</b><span class="mko-mu">${esc(l.produit || '')}</span></div>
+      ${l.edition ? `<label class="sv-rq-l">Pourquoi ? La réponse du franchisé${l.ia ? '<span class="va">&nbsp;· corrigée par l’IA</span>' : ''}</label>
+        <textarea class="mko-inp sv-ta" rows="2" ${x.I(l.setVal)}>${esc(l.val)}</textarea>
+        <div class="sv-rq-a"><button ${x.A(l.corriger)} class="cx-btn"${l.corriger && !l.busy ? '' : ' disabled'}>Corriger via IA</button><button ${x.A(l.valider)} class="cx-btn prim"${l.busy ? ' disabled' : ''}>Valider</button></div>`
+      : l.note ? `<div class="sv-rq-n">${esc(l.note)}<span class="va">&nbsp;· validée</span>${l.modifier ? ` <button ${x.A(l.modifier)} class="sva-l3-lien">Modifier</button>` : ''}</div>`
+      : '<div class="mko-mu">Pas de note.</div>'}</div></div>`).join('')) : '';
   // L'équipe en poste (05/11/2026) : notée à la tablette, interne — elle ne part pas au franchisé.
   const Pe = r.personnel;
   const personnel = Pe ? carte('L’équipe en poste', 'interne · ne part pas au franchisé',
     `<div class="sv-sc"><b>${esc(Pe.moyenne)}</b><span>/ 5 · moyenne</span><em>${esc(Pe.nVus + ' personne' + (Pe.nVus > 1 ? 's' : '') + ' notée' + (Pe.nVus > 1 ? 's' : '') + (Pe.nPasVus ? ' · ' + Pe.nPasVus + ' pas vue' + (Pe.nPasVus > 1 ? 's' : '') : ''))}</em></div>
     <div class="sv-eq">${Pe.personnes.map(p => `<div class="r${p.pasVu ? ' pv' : ''}"><span class="nom">${esc(p.nom)}<small>${esc(p.heures)}</small></span>${p.pasVu ? '<em class="mko-mu">pas vue</em>' : `<b class="${esc(p.ton)}">${esc(p.note)}</b>`}
       <span class="ck">${p.checks.map(c => `<i class="${esc(c.cls)}">${esc(c.txt)}</i>`).join('')}</span>${p.com ? `<span class="com">${esc(p.com)}</span>` : ''}</div>`).join('')}</div>`) : '';
-  const ck = carte('La checklist', esc(r.checklist), r.ecarts.length ? `<ul class="sv-ul">${r.ecarts.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<div class="mko-mu">Aucun écart relevé.</div>');
+  // La checklist entière (18/12/2026) : chaque point, sa réponse, son commentaire ; « Corriger via IA » propose, « Valider » garde.
+  const K = r.ck;
+  const ck = carte('La checklist', esc(r.checklist), K && K.modules.length ? `${K.modules.map(m => `<div class="sv-ck-m">${esc(m.nom)}</div>${m.points.map(p => `<div class="sv-ck">
+      <span class="sv-ck-l">${esc(p.libelle)}</span><b class="${esc(p.cls)}">${esc(p.rep)}</b>
+      ${p.prop != null ? `<div class="sv-ck-c"><label class="sv-rq-l">Commentaire<span class="va">&nbsp;· corrigé par l’IA</span></label><textarea class="mko-inp sv-ta" rows="2" ${x.I(p.setProp)}>${esc(p.prop)}</textarea></div>`
+        : p.com ? `<div class="sv-ck-c mko-mu">${esc(p.com)}${p.corrige ? '<span class="va">&nbsp;· relu</span>' : ''}</div>` : ''}</div>`).join('')}`).join('')}
+    <div class="sv-rq-a">${K.nProp ? `<button ${x.A(K.annuler)} class="cx-btn">Annuler</button><button ${x.A(K.valider)} class="cx-btn prim"${K.occupe ? ' disabled' : ''}>Valider</button>`
+      : K.ia ? `<button ${x.A(K.ia)} class="cx-btn"${K.busy ? ' disabled' : ''}>${K.busy ? 'Correction…' : 'Corriger via IA'}</button>` : ''}</div>`
+    : r.ecarts.length ? `<ul class="sv-ul">${r.ecarts.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<div class="mko-mu">Aucun point relevé.</div>');
   const envoi = carte('L’envoi', esc(r.statut),
     `<div class="sv-kv"><span>À</span><b class="${r.a ? '' : 'ko'}">${esc(r.a || 'aucune adresse — réglez-la dans Qui fait quoi')}</b><span>Langue</span><b>${esc(r.langue)}</b><span>En copie</span><b>${esc(r.copies)}</b>${r.sms ? `<span>SMS</span><b class="${r.sms.ko ? 'ko' : ''}">${esc(r.sms.a)}</b>` : ''}<span>Envoie</span><b>${esc(r.envoie || '—')}</b></div>
     ${r.delai ? `<div class="${r.delaiKo ? 'ko' : 'att'}" style="font-weight:400;font-size:12.5px;margin-top:8px">${esc(r.delai)}</div>` : ''}${L && L.envoiNote ? `<div class="sva-l3-att" style="margin-top:4px">${esc(L.envoiNote)}</div>` : ''}

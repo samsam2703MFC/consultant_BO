@@ -51,7 +51,7 @@ function reunion(l, etat) {
     langue: l,
     visite: { le: '2026-12-18', jour: fr ? 'vendredi 18 décembre' : 'vrijdag 18 december', heure: '14:00', fin: '15:00', duree: 60, type: fr ? 'Régulière' : 'Regulier bezoek',
       lien: 'https://meet.example.test/abc-defg', consultant: 'Loic V.', magasin: 'Halle', enCours, terminee: apres, crEnvoyeLe: apres ? '2026-12-18 15:10:00' : null },
-    moi: { nom: 'Franchisé A', role: 'franchise' },
+    moi: { nom: 'Franchisé A', role: 'franchise' },   // le formulaire montré pour sa traduction : en ligne, il n’est qu’au consultant (18/12/2026)
     participants: [{ nom: 'Franchisé A', moi: true }, { nom: 'Manager A' }, { nom: 'Loic V.' }],
     sujets: apres || enCours ? sujets : sujets.slice(0, 2), domaines: DOM[l], formulaire: !apres, lu: '2026-12-18T14:21:00+01:00', erreur: null,
     photos: apres ? [] : [{ ref: 'frigo', libelle: fr ? 'Le frigo boissons, thermomètre visible' : 'De drankenkoelkast, thermometer zichtbaar', recue: true },

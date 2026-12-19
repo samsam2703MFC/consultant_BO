@@ -3,6 +3,7 @@ import { addDays, media } from '../../lib/franchise/store'
 import type { EtatFranchise, Modele } from '../../lib/franchise/store'
 import { detoureeCle, estFixe, photoModeDe, produitDe } from './saisie'
 import type { Saisie } from './saisie'
+import Heure24 from '../../components/Heure24'
 
 /**
  * « Modifier » une proposition du community manager, dans sa carte (04/12/2026) : ce que son modèle laisse choisir
@@ -125,7 +126,7 @@ export default function EditionCm({ etat, t, s, ws, onChange }: EditionCmProps) 
         <span className="fcm__libelle" title={`Entre ${r.heureMin} et ${r.heureMax}`}>
           Heure
         </span>
-        <input type="time" className="fpub__champ fcm__heure" value={s.time} min={r.heureMin} max={r.heureMax} step={900} onChange={(e) => onChange({ time: e.target.value })} />
+        <Heure24 className="fpub__champ fcm__heure" value={s.time} min={r.heureMin} max={r.heureMax} aria-label="Heure de publication" onChange={(v) => onChange({ time: v })} />
       </div>
 
       {Number(t.free) > 0 ? (

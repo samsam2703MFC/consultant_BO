@@ -36,6 +36,7 @@ import type { Etape, Format, Offres, OffreActive, Saisie } from './saisie'
 import type { VisuelHandle } from './VisuelPost'
 import TrooperPost from './TrooperPost'
 import Erreur from '../../components/Erreur'
+import Heure24 from '../../components/Heure24'
 
 export interface PublierViewProps {
   /**
@@ -966,7 +967,7 @@ function Publier({ etat, props, depart, onTrooper }: { etat: EtatFranchise; prop
               <Section titre="Quand et où">
                 <div className="fpub__inline">
                   <input type="date" className="fpub__champ" value={s.date} min={minDate} max={maxDate} onChange={(e) => S({ date: e.target.value })} />
-                  <input type="time" className="fpub__champ" value={s.time} min={r.heureMin} max={r.heureMax} step={900} onChange={(e) => S({ time: e.target.value })} />
+                  <Heure24 className="fpub__champ" value={s.time} min={r.heureMin} max={r.heureMax} aria-label="Heure de publication" onChange={(v) => S({ time: v })} />
                   {canaux.map((c) => (
                     <label key={c.k} className={`fpub__canal${c.dis ? ' is-off' : ''}`}>
                       <input type="checkbox" checked={c.on} disabled={c.dis} onChange={() => S({ [c.k]: !s[c.k] } as Partial<Saisie>)} />
