@@ -27,11 +27,13 @@
                         <div class="text-muted small">Data dokumentu</div>
                         <div><?= htmlspecialchars($document['date'], ENT_QUOTES, 'UTF-8') ?></div>
                     </div>
+                    <?php if (!empty($document['pdf_url'])): ?>
                     <div class="col-md-5 text-md-end">
                         <button id="download-proforma-pdf" class="btn btn-outline-primary" type="button">
                             <i class="bi bi-file-earmark-pdf"></i> Otwórz PDF dokumentu
                         </button>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -71,7 +73,7 @@
                     </div>
                     <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div>
-                            <span class="text-muted small d-block">Załącznik : PDF dokumentu wskazanego powyżej, dołączany w chwili przygotowania wiadomości. Treść zostaje zapisana jako niezmienna kopia ; edycja nie zmienia szablonu.</span>
+                            <span class="text-muted small d-block"><?= !empty($document['pdf_url']) ? 'Załącznik : PDF dokumentu wskazanego powyżej, dołączany w chwili przygotowania wiadomości.' : 'Bez załącznika.' ?> Treść zostaje zapisana jako niezmienna kopia ; edycja nie zmienia szablonu.</span>
                             <span id="edit-feedback" class="text-muted small">Treść pochodzi z wybranego szablonu.</span>
                         </div>
                         <div class="d-flex flex-wrap gap-2">
