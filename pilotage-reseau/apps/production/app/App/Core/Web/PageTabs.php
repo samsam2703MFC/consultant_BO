@@ -54,6 +54,8 @@ final class PageTabs
         'production' => ['label' => 'Produkcja', 'section' => 'Produkcja', 'icon' => 'bi-gear-wide-connected', 'tabs' => [
             ['/workshop/sheet', 'Arkusz tygodnia', 'bi-table'],
             ['/workshop/gantt', 'Plan tygodnia', 'bi-calendar-week'],
+            // Asystent produkcji : produkt po produkcie — produkować czy nie, ile, stan i dlaczego (tydzień bieżący).
+            ['/production/assistant', 'Asystent produkcji', 'bi-clipboard-check'],
             ['/workshop/team-sheet', 'Plan zespołów i listy dnia (PDF)', 'bi-printer'],
             // Prognoza 13 tygodni [220] : kroczące tygodnie, gamy sezonowe panelu TF Buddy, zakupy, zatwierdzenie w poniedziałek.
             ['/production/forecast', 'Prognoza 13 tygodni', 'bi-graph-up'],

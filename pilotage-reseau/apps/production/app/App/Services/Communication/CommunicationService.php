@@ -47,7 +47,11 @@ class CommunicationService
         'monthly_report' => 'Raport miesięczny : podsumowanie sprzedaży i cel obrotu (automatyczne)',
         'management_report' => 'Raport miesięczny zarządu : rentowność, marża, reklamacje (PDF, wewnętrzny)',
         'buy_request' => 'Zakupy tygodnia : zapytanie ofertowe do dostawcy (pozycje, warunki, link do cen)',
+        'shipment_shortage' => 'Przeprosiny za braki w dostawie (Wyślij dzień : produkty zamówione, a niezaładowane ; Logistyka)',
     ];
+
+    /** Źródła wiadomości bez załącznika PDF (przeprosiny za braki : sama treść). */
+    private const SOURCES_WITHOUT_PDF = ['shortage'];
 
     public function __construct(
         private CommunicationTemplateRepository $templates,
@@ -65,7 +69,8 @@ class CommunicationService
         private CommunicationMessageAttachmentRepository $attachments,
         private CommunicationIncomingMessageRepository $incoming,
         private SalesGoalEmailContextService $salesGoalContexts,
-        private \App\Services\Client\SalesGoalPdfService $salesGoalPdf
+        private \App\Services\Client\SalesGoalPdfService $salesGoalPdf,
+        private ShipmentShortageEmailContextService $shortageContexts
     ) {}
 
     public function templates(): array { return $this->templates->getAllForManagement(); }
@@ -160,6 +165,7 @@ class CommunicationService
             'proforma_reminder_1' => 'Przypomnienie proformy 1/5', 'proforma_reminder_2' => 'Przypomnienie proformy 2/5', 'proforma_reminder_3' => 'Przypomnienie proformy 3/5',
             'proforma_reminder_4' => 'Przypomnienie proformy 4/5', 'proforma_reminder_5' => 'Przypomnienie proformy 5/5',
             'sales_goal' => 'Cel obrotu (franczyza)',
+            'shipment_shortage' => 'Przeprosiny za braki w dostawie',
         ];
         return array_merge($context, ['templates' => $templates, 'message_type' => $messageType, 'message_type_label' => $labels[$messageType] ?? 'Wiadomość']);
     }
@@ -234,6 +240,7 @@ class CommunicationService
             'next_try_at' => $action === 'queue' ? date('Y-m-d H:i:s') : null,
         ]);
         $id = (int) $messageIdDb;
+        if (in_array($source, self::SOURCES_WITHOUT_PDF, true)) return ['id' => $id, 'status' => $action === 'queue' ? 'queued' : 'draft'];
         try {
             $pdf = $this->generateSourcePdf($source, $sourceId, $params);
             $content = (string)($pdf['file_string'] ?? '');
@@ -291,6 +298,7 @@ class CommunicationService
             'invoice' => $this->documentContexts->forInvoice($sourceId),
             'wdt' => $this->documentContexts->forWdt($sourceId),
             'difference' => $this->contexts->forDifference($sourceId),
+            'shortage' => $this->shortageContexts->forCustomer($sourceId, (string) ($params['date'] ?? '')),
             default => throw new CustomException('Nieprawidłowe źródło dokumentu.', 'errors', 422),
         };
     }
