@@ -1804,6 +1804,14 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   plus ensuite (dès 04:33 UTC) : ni capture, ni simulation de l'encodeur pour 30 et 31.
 - Sept mises à jour signalées (0.0.78, 0.0.76, 0.0.36, 0.0.82, 0.0.32, 0.0.33, 0.0.50), dix sujets écartés (`ETAT.json`).
 
+### Passe du 20/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Aucun nouveau thème : depuis `583fe714` du 19/12, cinq mises en ligne, toutes écartées (lot A des visites 100 % TF Buddy :
+  changement interne ; deux de l'ERP production ; deux de documentation des routines).
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : le module, l'API et le dashboard rendent 503 « upstream
+  connect error … connection timeout » pendant toute la passe (04:27–04:35 UTC). Pour 28 et 29, le dernier refus connu
+  reste le 401 « Connectez-vous avec votre téléphone. » (les écritures du module demandent la connexion commune).
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,

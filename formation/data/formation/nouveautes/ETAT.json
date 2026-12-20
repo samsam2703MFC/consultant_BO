@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "583fe7148c100a4e107b1cc7bd77259217f5b624",
-  "dernierCommitLuLe": "2026-12-19T05:18:29+01:00",
-  "passeLe": "2026-12-19",
+  "dernierCommitLu": "3181b5826712383a5993ab68ed71c61d64e1cc63",
+  "dernierCommitLuLe": "2026-12-20T04:58:33+01:00",
+  "passeLe": "2026-12-20",
   "prochainNumero": 32,
   "themes": [
     {
@@ -607,6 +607,11 @@
           "le": "2026-12-19",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
+        },
+        {
+          "le": "2026-12-20",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
         }
       ]
     },
@@ -639,6 +644,11 @@
           "le": "2026-12-19",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'}"
+        },
+        {
+          "le": "2026-12-20",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
         }
       ]
     },
@@ -655,7 +665,14 @@
       ],
       "etat": "redige",
       "proposeLe": "2026-12-19",
-      "redigeLe": "2026-12-19"
+      "redigeLe": "2026-12-19",
+      "essais": [
+        {
+          "le": "2026-12-20",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
+        }
+      ]
     },
     {
       "n": 31,
@@ -678,7 +695,14 @@
       ],
       "etat": "redige",
       "proposeLe": "2026-12-19",
-      "redigeLe": "2026-12-19"
+      "redigeLe": "2026-12-19",
+      "essais": [
+        {
+          "le": "2026-12-20",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
+        }
+      ]
     }
   ],
   "ecartes": [
@@ -1813,6 +1837,43 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-19"
+    },
+    {
+      "sujet": "Visites 100 % TF Buddy, lot A : noms et module des contrôles lus dans TF Buddy, la visio recopiée en réunion TF Buddy, les points de la visite en revues de tâche, planning et commandes par l'API",
+      "sources": [
+        "aa916841",
+        "6ad9eb64",
+        "2026-12-19T06:02:12Z"
+      ],
+      "raison": "changement interne (synchronisation avec TF Buddy derrière la porte des écritures, « jamais bloquant », pas encore vu en ligne) : aucun écran ni geste nouveau ; le thème 31 n'en dépend pas",
+      "le": "2026-12-20"
+    },
+    {
+      "sujet": "ERP production : Asystent produkcji (/production/assistant)",
+      "sources": [
+        "2f8ce730",
+        "2026-12-19T12:26:35Z"
+      ],
+      "raison": "atelier de production (écran en polonais)",
+      "le": "2026-12-20"
+    },
+    {
+      "sujet": "ERP production : e-mail d'excuses pour les produits manquants (Wyślij dzień)",
+      "sources": [
+        "05a0a085",
+        "2026-12-19T13:06:20Z"
+      ],
+      "raison": "atelier de production (écran en polonais)",
+      "le": "2026-12-20"
+    },
+    {
+      "sujet": "Manuel opératoire : thèmes 30 et 31 rédigés (source) ; Manuels du 20/12",
+      "sources": [
+        "2026-12-19T04:48:27Z",
+        "2026-12-20T03:57:46Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-20"
     }
   ],
   "misesAJourSignalees": [
