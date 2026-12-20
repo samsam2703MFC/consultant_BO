@@ -190,6 +190,39 @@ Code : `shared/src/acces.php` (`ACCES_APPLICATIONS`, `accesRefusLien`), `consult
   d'autocontrôle) et les liens personnels (app employé, page du Master, suivi d'ouverture).
 - Accès & usage a un bloc « Les applications des magasins » : chaque application et son accès quand c'est exigé.
 
+## Ce qui a changé le 19/12/2026 : les visites passent par TF Buddy (lot A)
+
+Détail technique et ce qui manque encore : `consultant/docs/visites-100-tfbuddy.md` § 5. Code :
+`consultant/src/visites_tfb_sync.php`, `visites_tfb.php`, `visites_equipe.php`, `visites_outils.php`.
+
+- **Contrôles** (onglet Contrôles, types de visite, tablette) : le nom d'un contrôle, son néerlandais et, pour une tâche
+  de visite, son module sont ceux de TF Buddy (le module = la sous-catégorie TF Buddy, quand elle porte le nom d'un
+  module connu). Le réglage du cockpit ne sert plus que tant que TF Buddy n'a pas été lu, et pour ce que TF Buddy ne
+  garde pas (réponse, score, poids, photo facultative). Une tâche du magasin garde le module du cockpit.
+- **Une visite en visio est aussi une réunion de TF Buddy** : planifiée, confirmée ou en cours, elle y est créée sous le
+  magasin (titre « Visite · <type> — <magasin> », date, heure, durée, lien de la visio, ordre du jour = le type et les
+  sujets cochés). Déplacée ou lien changé : la réunion suit ; annulée, effacée ou repassée sur place : la réunion est
+  annulée ; terminée : elle reste. Les **sujets cochés** de la visio sont rattachés à cette réunion, les décochés en sont
+  détachés. Les participants n'y sont pas inscrits.
+- **Une visite terminée laisse ses résultats dans TF Buddy** : chaque point OK ou en écart d'un contrôle TF Buddy devient
+  une revue de tâche dans la checklist « Visite · … » du type (acceptée ou non, la note de 1 à 5 s'il y en a une, le
+  commentaire, le jour de la visite). Elles partent au cron des visites, pas au moment de terminer (3 visites par
+  passage) ; un point corrigé après la fin repart ; un refus est retenté 3 passages. Pas de revue pour un point « sans
+  objet », sans réponse, hors TF Buddy, ni pour un type sans checklist TF Buddy.
+- **Rien de cela ne bloque un geste du cockpit** : une écriture refusée est gardée sur la visite et repart au changement
+  suivant. Les écritures restent fermées tant que la porte de TF Buddy l'est ; le réglage `visitesTfbSynchro` à `false`
+  coupe tout.
+- **L'équipe en poste** (tablette, temps 2) : le planning du jour vient de TF Buddy seulement. S'il ne répond pas, la carte
+  dit « planning du panel indisponible » (« TF Buddy n’est pas configuré (Paramètres › ERP) » sans configuration) ; il n'y
+  a plus de liste de repli « table locale ».
+- **Les outils de gestion** (tablette, temps 4) : les commandes dans l'ordinateur et les commandes fournisseurs sont lues
+  par TF Buddy. Muet, la ligne le dit (« commandes clients : TF Buddy ne répond pas », « commandes fournisseurs : TF
+  Buddy ne répond pas »). Les commandes fournisseurs sont désormais **celles en cours** au panel, pas l'historique de 30
+  jours : « N commandes fournisseur en cours au panel · la dernière passée le … », ou « aucune commande fournisseur en
+  cours au panel », qui n'est plus compté comme une faute.
+- Pas encore vu en ligne (19/12/2026) : que la réunion se voie au panel du magasin, et que les revues de tâche soient
+  acceptées pour tous les magasins.
+
 ## Annoncée ou inopinée
 
 Chaque type de visite le porte (Qui fait quoi) : régulière, production,
@@ -256,6 +289,8 @@ ouverte ; sans session, elle dit au franchisé de demander son lien personnel.
 - 18/12/2026 : `php bin/tests_visio_reunion.php` (la visio), `php bin/tests_rapport_relecture.php` (la relecture du
   rapport), `php bin/tests_visites_types.php` (les types, la Réunion opérationnelle visio, le cadre par semaine),
   `php bin/tests_helpdesk_taches.php` et `php bin/tests_helpdesk.php` (tâches du bureau, origine).
+- 19/12/2026 : `php bin/tests_visites_tfb_sync.php` (réunion, sujets, revues de tâche), `php bin/tests_visites_tfb.php`
+  (contrôles lus dans TF Buddy), `php bin/tests_suivi.php`.
 - Le parcours complet se rejoue sur une base locale : planifier, préparer, ordre du jour, visite sur tablette,
   brouillon, adapter, envoyer, correction du franchisé, validation, client mystère et ses suites, horloge.
 

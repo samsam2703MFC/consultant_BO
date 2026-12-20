@@ -47,6 +47,8 @@ Rien de neuf à brancher sauf la dernière ligne : ce sont des lectures que le c
 | Revue du soir | les soirs clôturés sur 30, la dernière | `ceo_revue_soir`, `GET /soir/revue` |
 | Commandes fournisseurs | les commandes sur 30 jours, la dernière | `material_order` : **le panel n'a pas de route** (`/material-orders` répond 404, voir `src/commandes.php`) — à demander à TF Buddy, ou à lire en base comme aujourd'hui |
 
+Depuis le 19/12/2026 (lot A de `docs/visites-100-tfbuddy.md`), la ligne « Commandes fournisseurs » lit `GET /consultant/shops/{s}/material-orders` : les commandes **en cours** seulement, la dernière passée ; « aucune commande fournisseur en cours au panel » n'est plus une faute. Les commandes dans l'ordinateur, quand elles ne viennent pas de la revue du soir, sont lues par `GET /shops/{s}/client-orders` (plus de lecture de la table). TF Buddy muet : la ligne le dit.
+
 Panel muet : la ligne dit « pas de donnée » et le consultant répond seul, comme la revue du soir.
 
 ## Dans le rapport
