@@ -11,6 +11,8 @@ return function(RouteCollector $r) {
     $r->addRoute('GET', '/ajax/production/tomorrow', ['controller' => $tp, 'method' => 'data']);
     $r->addRoute('POST', '/ajax/production/tomorrow/move', ['controller' => $tp, 'method' => 'move']);
     $r->addRoute('POST', '/ajax/production/tomorrow/confirm', ['controller' => $tp, 'method' => 'confirm']);
+    // Asystent produkcji : tydzień bieżący, produkować czy nie, ilość, stan i powód (tylko odczyt).
+    $r->addRoute('GET', '/production/assistant', ['controller' => App\Controllers\Web\Production\ProductionAssistantController::class, 'method' => 'index']);
     $yr = App\Controllers\Web\Production\YieldReviewController::class;
     $r->addRoute('GET', '/production/yield-review', ['controller' => $yr, 'method' => 'index']);
     $r->addRoute('GET', '/ajax/production/yield-review', ['controller' => $yr, 'method' => 'data']);

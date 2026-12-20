@@ -30,6 +30,9 @@ return function (RouteCollector $r) {
     $r->addRoute('GET', '/communication/compose/wdt/{id:\\d+}', ['controller' => $controller, 'method' => 'composeWdt']);
     $r->addRoute('GET', '/communication/compose/sales-goal/{id:\\d+}', ['controller' => $controller, 'method' => 'composeSalesGoal']);
     $r->addRoute('POST', '/ajax/communication/compose/sales-goal/{id:\\d+}', ['controller' => $controller, 'method' => 'saveSalesGoalMessage']);
+    // Przeprosiny za braki w dostawie : strona pod prawem « shipping » (Wyślij dzień), zapis jak inne wiadomości.
+    $r->addRoute('GET', '/shipping/shortage-email/{id:\\d+}', ['controller' => $controller, 'method' => 'composeShortage']);
+    $r->addRoute('POST', '/ajax/communication/compose/shortage/{id:\\d+}', ['controller' => $controller, 'method' => 'saveShortageMessage']);
     $r->addRoute('POST', '/ajax/communication/compose/wdt/{id:\\d+}', ['controller' => $controller, 'method' => 'saveWdtMessage']);
     $r->addRoute('GET', '/communication/compose/reminder/proforma/{id:\\d+}', ['controller' => $controller, 'method' => 'composeReminderProforma']);
     $r->addRoute('POST', '/ajax/communication/compose/reminder/proforma/{id:\\d+}', ['controller' => $controller, 'method' => 'saveReminderProformaMessage']);

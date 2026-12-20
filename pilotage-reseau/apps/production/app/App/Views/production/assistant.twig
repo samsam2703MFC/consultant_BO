@@ -1,0 +1,132 @@
+{% extends "layouts/base.twig" %}
+
+{% macro n(v) %}{% if v is null %}—{% elseif v == v|round %}{{ v|number_format(0, ',', ' ') }}{% else %}{{ v|number_format(1, ',', ' ') }}{% endif %}{% endmacro %}
+{% block title %}Asystent produkcji{% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading at-profit-head">
+        <div class="page-title">
+            <h3>Asystent produkcji</h3>
+            <p class="text-subtitle text-muted mb-0">
+                Produkcja › Asystent produkcji{% if page %} · tydzień {{ page.from|date('d.m') }}–{{ page.to|date('d.m.Y') }} · przeliczono {{ page.computed_at|date('d.m H:i') }} (stan magazynu, zamówienia i zlecenia w toku odczytane teraz){% endif %}
+            </p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a class="btn btn-outline-primary" href="{{ root }}/workshop/gantt"><i class="bi bi-calendar-week"></i> Plan tygodnia</a>
+            <a class="btn btn-primary" href="{{ root }}/production/assistant" id="paRecalc"><i class="bi bi-arrow-clockwise"></i> Przelicz teraz</a>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+{% import _self as f %}
+{# Asystent produkcji : App\Services\Workshop\Planning\ProductionAssistantService (te same reguły co plan tygodnia, bez
+   zapisu). Filtry i wyszukiwanie : assets/js/production/assistant.js. #}
+<section class="section">
+{% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+{% elseif page %}
+    {% set s = page.summary %}
+    <div class="at-tiles">
+        <div class="at-tile at-tile-ok">
+            <span class="at-tile-label"><i class="bi bi-play-circle"></i> Produkować</span>
+            <strong class="at-tile-value">{{ s.produce }}</strong>
+            <span class="at-tile-meta">{{ f.n(s.produce_cartons) }} kart.{% if s.produce_semi %} + półprodukty : {{ s.produce_semi }}{% endif %}</span>
+        </div>
+        <div class="at-tile">
+            <span class="at-tile-label"><i class="bi bi-pause-circle"></i> Nie produkować</span>
+            <strong class="at-tile-value">{{ s.skip }}</strong>
+            <span class="at-tile-meta">stan wystarcza albo brak zamówień</span>
+        </div>
+        <div class="at-tile {{ s.below_min ? 'at-tile-danger' : '' }}">
+            <span class="at-tile-label"><i class="bi bi-arrow-down-circle"></i> Poniżej stanu min.</span>
+            <strong class="at-tile-value">{{ s.below_min }}</strong>
+            <span class="at-tile-meta">uzupełnienie magazynu w tym tygodniu</span>
+        </div>
+        <div class="at-tile {{ (s.check or s.late) ? 'at-tile-warn' : '' }}">
+            <span class="at-tile-label"><i class="bi bi-exclamation-circle"></i> Do sprawdzenia</span>
+            <strong class="at-tile-value">{{ s.check }}</strong>
+            <span class="at-tile-meta">karty bez stanu maks.{% if s.late %} · produkty z zamówieniem po terminie : {{ s.late }}{% endif %}</span>
+        </div>
+    </div>
+
+    {% if page.plan %}
+        <p class="at-note"><i class="bi bi-info-circle"></i> Na ten tydzień jest plan ({{ page.plan.status }}, wersja {{ page.plan.version }}) : plan tygodnia liczy ilości z planu. Asystent pokazuje potrzeby wyliczone teraz — różnica oznacza, że od zatwierdzenia coś się zmieniło.</p>
+    {% endif %}
+    {% for note in page.notes %}
+        <p class="at-note"><i class="bi bi-exclamation-triangle"></i> {{ note }}</p>
+    {% endfor %}
+
+    <div class="at-table-bar">
+        <div class="at-tabs" role="group" aria-label="Filtr decyzji" id="paTabs">
+            <button type="button" class="active" data-filter="all" aria-pressed="true">Wszystkie <span class="at-tab-count">{{ s.all }}</span></button>
+            <button type="button" data-filter="produce" aria-pressed="false">Produkować <span class="at-tab-count">{{ s.produce }}</span></button>
+            <button type="button" data-filter="skip" aria-pressed="false">Nie produkować <span class="at-tab-count">{{ s.skip }}</span></button>
+            <button type="button" data-filter="check" aria-pressed="false">Do sprawdzenia <span class="at-tab-count">{{ s.check }}</span></button>
+        </div>
+        <label class="at-table-search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <span class="visually-hidden">Szukaj produktu</span>
+            <input type="search" class="form-control" id="paSearch" placeholder="Szukaj produktu lub grupy">
+        </label>
+    </div>
+
+    <div class="card"><div class="card-body p-2"><div class="table-responsive">
+    <table class="table table-hover align-middle" id="paTable">
+        <thead>
+        <tr>
+            <th scope="col">Produkt</th>
+            <th scope="col">Decyzja</th>
+            <th scope="col" class="text-end">Do produkcji</th>
+            <th scope="col" class="text-end">Na zamówienia</th>
+            <th scope="col" class="text-end">Na magazyn</th>
+            <th scope="col" class="text-end">Stan wolny</th>
+            <th scope="col" class="text-end">W toku</th>
+            <th scope="col" class="text-end">Min / maks</th>
+            <th scope="col">Dlaczego</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for r in page.rows %}
+        <tr data-decision="{{ r.decision }}" data-search="{{ (r.name ~ ' ' ~ r.group)|lower }}">
+            <th scope="row" class="fw-semibold">
+                {{ r.name }}
+                <div class="small text-muted fw-normal">{{ r.group ? r.group ~ ' · ' : '' }}{{ r.mode }}</div>
+            </th>
+            <td>
+                {% if r.decision == 'produce' %}<span class="at-pill at-pill-ok">{{ decisions.produce }}</span>
+                {% elseif r.decision == 'check' %}<span class="at-pill at-pill-warn">{{ decisions.check }}</span>
+                {% else %}<span class="at-pill at-pill-muted">{{ decisions.skip }}</span>{% endif %}
+            </td>
+            <td class="text-end fw-semibold text-nowrap">{% if r.decision == 'check' %}?{% else %}{{ f.n(r.to_make) }}{% if r.to_make > 0 %} {{ r.unit }}{% endif %}{% endif %}</td>
+            <td class="text-end">{{ f.n(r.for_orders) }}</td>
+            <td class="text-end">{{ f.n(r.for_stock) }}</td>
+            <td class="text-end">{{ f.n(r.free) }}</td>
+            <td class="text-end">{{ f.n(r.in_production) }}</td>
+            <td class="text-end text-nowrap">{% if r.mode == 'MTS' %}{{ f.n(r.min) }} / {{ f.n(r.max) }}{% else %}—{% endif %}</td>
+            <td class="small">
+                {{ r.reason }}
+                {% if r.decision == 'check' %}<a class="at-link" href="{{ root }}/workshop/stock/mts">Uzupełnij kartę</a>{% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="at-empty">Brak aktywnych produktów z kartą planowania.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="at-empty" id="paNone" hidden>Brak produktów dla tego filtra.</p>
+    </div></div></div>
+
+    <p class="at-note">
+        <strong>Jak liczy asystent.</strong> Te same reguły co plan tygodnia. Na zamówienia : zamówione kartony − stan wolny
+        (najbliższe wyjazdy najpierw), w górę do pełnej partii. Na magazyn (MTS) : gdy stan wolny + zlecenia w toku − zamówienia
+        z magazynu jest poniżej min., uzupełnienie do min. (nigdy ponad maks.). Półprodukty : z receptur produktów do zrobienia.
+        Ilości produktów w kartonach. « Przelicz teraz » odczytuje dane na nowo i niczego nie zapisuje.
+    </p>
+{% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ root }}/assets/js/production/assistant.js?v={{ asset_v() }}"></script>
+{% endblock %}
