@@ -1,6 +1,6 @@
 # Posts des fêtes 2026 — L'Atelier By Gosselies (Max & Sandra)
 
-Préparés le 21/12/2026. Page Facebook de la boutique seule. Visuels 1080 × 1350 (`post-*.png`), photos réelles du webshop (TF Buddy).
+Préparés le 21/12/2026. Page Facebook de la boutique seule. Visuels 1080 × 1350 (`post-*.png`) : logo « Gosselies by Max et Sandra » (Drive, `LA_gosselies_by_Max_et_Sandra_logo_RGB.png`) et illustrations au trait de la marque (`marketing/app/api/social/public/img/illus/`).
 Les textes suivent la charte (`marketing/docs/charte-communication.md`) : vouvoiement, pas de lien ni de #, deux émojis au plus.
 
 **QR code** : le lien du bon de commande reçu était coupé (`drive.google.com/.../1OQkj5rr0jHjc9uu1Moi.../view...`). Une fois le lien complet connu :

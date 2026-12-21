@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 
 const ici = __dirname;
 const fonts = path.resolve(ici, '../../../../shared/public/assets/ds/fonts');
-const logo = path.resolve(ici, '../../../../shared/public/assets/img/logo.png');
+const logo = path.join(ici, 'logo-gosselies-max-sandra.png');
 const { posts } = JSON.parse(fs.readFileSync(path.join(ici, 'posts.json'), 'utf8'));
 const qr = path.join(ici, 'qr.png');
 const aQr = fs.existsSync(qr);
@@ -26,12 +26,11 @@ function page(p) {
 @font-face{font-family:Playwrite;src:url(${url(fonts + '/PlaywriteDEVA-Regular.ttf')})}
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Gotham;position:relative;overflow:hidden}
-.logo{position:absolute;top:64px;left:0;right:0;text-align:center}
-.logo img{width:400px}
-.ville{position:absolute;top:172px;left:0;right:0;text-align:center;font-weight:500;font-size:24px;letter-spacing:.32em;color:#78554B}
+.logo{position:absolute;top:48px;left:0;right:0;text-align:center}
+.logo img{width:480px}
 /* titre : deux lignes réservées, rien ne bouge en dessous */
-.titre{position:absolute;top:220px;left:80px;right:80px;height:200px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Vank;font-size:84px;line-height:96px;color:#8D1D2C}
-.bloc{position:absolute;top:440px;left:80px;right:80px;height:250px;display:flex;align-items:center;justify-content:center}
+.titre{position:absolute;top:232px;left:80px;right:80px;height:200px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Vank;font-size:84px;line-height:96px;color:#8D1D2C}
+.bloc{position:absolute;top:448px;left:80px;right:80px;height:250px;display:flex;align-items:center;justify-content:center}
 .h{width:100%;border-collapse:collapse;font-size:34px}
 .h td{padding:13px 0;border-bottom:1px solid #E2D6C4;font-weight:300}
 .h tr:last-child td{border-bottom:0}
@@ -39,7 +38,7 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 .h b,.ferme b{font-weight:500;color:#8D1D2C}
 .ferme{font-size:72px;font-weight:300;text-align:center}
 .photos{position:absolute;top:720px;left:60px;right:60px;display:flex;gap:16px}
-.photos img{width:228px;height:228px;object-fit:cover;border-radius:18px;background:#E5E5E5}
+.photos img{width:228px;height:228px;object-fit:contain}
 .pied{position:absolute;top:1010px;left:80px;right:80px;height:260px;display:flex;align-items:center;gap:44px}
 .qr{width:240px;height:240px;flex:none;background:#fff;border-radius:18px;padding:16px;display:flex;align-items:center;justify-content:center}
 .qr img{width:208px;height:208px}
@@ -49,10 +48,9 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 .txt .main{font-family:Playwrite;font-size:34px;line-height:60px;color:#8D1D2C;margin-top:22px}
 </style></head><body>
 <div class="logo"><img src="${url(logo)}"></div>
-<div class="ville">GOSSELIES</div>
 <div class="titre">${p.titre.replace("Demain, ", "Demain,<br>")}</div>
 <div class="bloc">${corps}</div>
-<div class="photos">${p.photos.map((f) => `<img src="${url(path.join(ici, 'photos', f + '.jpg'))}">`).join('')}</div>
+<div class="photos">${p.illustrations.map((f) => `<img src="${url(path.join(ici, 'illus', f + '.png'))}">`).join('')}</div>
 <div class="pied">
   ${aQr ? `<div class="qr"><img src="${url(qr)}"></div>` : `<div class="qr vide">QR code<br>à venir</div>`}
   <div class="txt"><div class="l1">Bon de commande des fêtes</div><div class="l2">Scannez le QR code<br>ou demandez-le au comptoir</div><div class="main">${p.manuscrit}</div></div>
