@@ -16,8 +16,8 @@ const url = (f) => 'file://' + f;
 
 function page(p) {
   const corps = p.horaires
-    ? `<table class="h">${p.horaires.map(([j, h]) => `<tr><td>${j}</td><td>fermeture à <b>${h}</b></td></tr>`).join('')}</table>`
-    : `<div class="ferme">Nous fermons à <b>${p.fermeture}</b></div>`;
+    ? `<table class="h">${p.horaires.map(([j, h]) => `<tr><td>${j}</td><td>ouvert jusqu'à <b>${h}</b></td></tr>`).join('')}</table>`
+    : `<div class="ferme"><div class="jour">${p.jour}</div>jusqu'à <b>${p.ouvert}</b></div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:Vank;src:url(${url(fonts + '/GC_Vank.ttf')})}
 @font-face{font-family:Gotham;font-weight:500;src:url(${url(fonts + '/Gotham_Medium.otf')})}
@@ -36,9 +36,10 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 .h tr:last-child td{border-bottom:0}
 .h td:last-child{text-align:right}
 .h b,.ferme b{font-weight:500;color:#8D1D2C}
-.ferme{font-size:72px;font-weight:300;text-align:center}
-.photos{position:absolute;top:720px;left:60px;right:60px;display:flex;gap:16px}
-.photos img{width:228px;height:228px;object-fit:contain}
+.ferme{font-size:76px;font-weight:300;text-align:center;line-height:1.15}
+.jour{font-size:44px;font-weight:400;margin-bottom:10px}
+.photos{position:absolute;top:716px;left:60px;right:60px;height:270px;display:flex;justify-content:center}
+.photos img{width:270px;height:270px;object-fit:contain}
 .pied{position:absolute;top:1010px;left:80px;right:80px;height:260px;display:flex;align-items:center;gap:44px}
 .qr{width:240px;height:240px;flex:none;background:#fff;border-radius:18px;padding:16px;display:flex;align-items:center;justify-content:center}
 .qr img{width:208px;height:208px}
@@ -48,9 +49,9 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 .txt .main{font-family:Playwrite;font-size:34px;line-height:60px;color:#8D1D2C;margin-top:22px}
 </style></head><body>
 <div class="logo"><img src="${url(logo)}"></div>
-<div class="titre">${p.titre.replace("Demain, ", "Demain,<br>")}</div>
+<div class="titre">${p.titre.replace("Demain, ", "Demain,<br>").replace(" pendant", "<br>pendant")}</div>
 <div class="bloc">${corps}</div>
-<div class="photos">${p.illustrations.map((f) => `<img src="${url(path.join(ici, 'illus', f + '.png'))}">`).join('')}</div>
+<div class="photos"><img src="${url(path.join(ici, 'illus', p.illustration + '.png'))}"></div>
 <div class="pied">
   ${aQr ? `<div class="qr"><img src="${url(qr)}"></div>` : `<div class="qr vide">QR code<br>à venir</div>`}
   <div class="txt"><div class="l1">Bon de commande des fêtes</div><div class="l2">Scannez le QR code<br>ou demandez-le au comptoir</div><div class="main">${p.manuscrit}</div></div>

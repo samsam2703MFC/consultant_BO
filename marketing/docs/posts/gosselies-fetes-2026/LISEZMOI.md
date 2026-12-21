@@ -22,15 +22,15 @@ Le fichier Drive doit être partagé « Tous les utilisateurs disposant du lien 
 
 ## 1-horaires — lundi 21/12/2026, dès que possible (au plus tard mardi 22/12 à 10h00)
 
-Visuel : `post-1-horaires.png` · 455 caractères
+Visuel : `post-1-horaires.png` · 484 caractères
 
 ```text
-Les fêtes approchent : voici nos horaires chez L'Atelier By Gosselies.
+Bonne nouvelle : nous sommes ouverts pendant les fêtes chez L'Atelier By Gosselies.
 
-Jeudi 24 décembre : fermeture à 16h00
-Vendredi 25 décembre : fermeture à 13h00
-Jeudi 31 décembre : fermeture à 16h00
-Vendredi 1er janvier : fermeture à 13h00
+Jeudi 24 décembre : ouverts jusqu'à 16h00
+Vendredi 25 décembre : ouverts jusqu'à 13h00
+Jeudi 31 décembre : ouverts jusqu'à 16h00
+Vendredi 1er janvier : ouverts jusqu'à 13h00
 
 N'oubliez pas de commander : cougnous, galettes, bûches, gâteaux de l'an… Scannez le QR code de l'image pour ouvrir notre bon de commande des fêtes, ou demandez-le au comptoir.
 
@@ -39,10 +39,10 @@ Toute l'équipe vous souhaite de belles fêtes 🎄
 
 ## 2-rappel-24 — mercredi 23/12/2026 à 10h00
 
-Visuel : `post-2-rappel-24.png` · 283 caractères
+Visuel : `post-2-rappel-24.png` · 296 caractères
 
 ```text
-Petit rappel : demain, jeudi 24 décembre, nous fermons à 16h00.
+Petit rappel : demain, jeudi 24 décembre, nous sommes ouverts jusqu'à 16h00.
 
 Pensez à votre commande des fêtes : cougnous, bûches, galettes, gâteaux de l'an… Scannez le QR code de l'image pour ouvrir notre bon de commande, ou passez nous voir au comptoir.
 
@@ -51,10 +51,10 @@ Pensez à votre commande des fêtes : cougnous, bûches, galettes, gâteaux de l
 
 ## 3-rappel-25 — jeudi 24/12/2026 à 8h00
 
-Visuel : `post-3-rappel-25.png` · 340 caractères
+Visuel : `post-3-rappel-25.png` · 358 caractères
 
 ```text
-Petit rappel : demain, vendredi 25 décembre, nous fermons à 13h00. Aujourd'hui, nous fermons à 16h00.
+Petit rappel : demain, jour de Noël, nous sommes ouverts jusqu'à 13h00. Aujourd'hui, nous sommes ouverts jusqu'à 16h00.
 
 Pour le Nouvel An, pensez déjà à votre gâteau de l'an ou à votre galette : scannez le QR code de l'image pour ouvrir notre bon de commande, ou demandez-le au comptoir.
 
@@ -63,10 +63,10 @@ Joyeux Noël de la part de toute l'équipe de L'Atelier By Gosselies 🎄
 
 ## 4-rappel-31 — mercredi 30/12/2026 à 10h00
 
-Visuel : `post-4-rappel-31.png` · 236 caractères
+Visuel : `post-4-rappel-31.png` · 249 caractères
 
 ```text
-Petit rappel : demain, jeudi 31 décembre, nous fermons à 16h00.
+Petit rappel : demain, jeudi 31 décembre, nous sommes ouverts jusqu'à 16h00.
 
 Gâteau de l'an, galette, cougnou… Scannez le QR code de l'image pour ouvrir notre bon de commande, ou passez nous voir au comptoir.
 
@@ -75,10 +75,10 @@ Gâteau de l'an, galette, cougnou… Scannez le QR code de l'image pour ouvrir n
 
 ## 5-rappel-01 — jeudi 31/12/2026 à 8h00
 
-Visuel : `post-5-rappel-01.png` · 334 caractères
+Visuel : `post-5-rappel-01.png` · 351 caractères
 
 ```text
-Petit rappel : demain, vendredi 1er janvier, nous fermons à 13h00. Aujourd'hui, nous fermons à 16h00.
+Petit rappel : demain, 1er janvier, nous sommes ouverts jusqu'à 13h00. Aujourd'hui, nous sommes ouverts jusqu'à 16h00.
 
 Les galettes vous attendent pour bien commencer l'année. Le bon de commande est toujours là : scannez le QR code de l'image, ou demandez-le au comptoir.
 
