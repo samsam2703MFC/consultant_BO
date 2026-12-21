@@ -804,3 +804,4 @@
 2026-12-19T12:26:35Z ERP production : Asystent produkcji (/production/assistant) — semaine en cours, produire ou non, quantité, stock, raison, « Przelicz teraz » (Sam : « Coder l'assistant », puis « Mets en ligne », 19/12/2026)
 2026-12-19T13:06:20Z ERP production : e-mail d'excuses pour les produits manquants (Wyślij dzień, étape 2, « E-mail z przeprosinami », fr / nl / pl / en, compte Logistyka, migration 278) + Asystent produkcji (Sam : « Coder l'e-mail », puis « Mets en ligne », 19/12/2026)
 2026-12-20T03:57:46Z Manuels du 20/12 : suivi des franchisés et outils de gestion, visites passées par TF Buddy lot A (documentation seulement)
+2026-12-21T03:57:39Z Manuels du 21/12 : ERP production, Asystent produkcji et e-mail d'excuses pour les produits manquants (documentation seulement)
