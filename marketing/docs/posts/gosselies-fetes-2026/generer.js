@@ -36,17 +36,17 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 .jour{font-size:44px;font-weight:400;margin-bottom:10px}
 .photos{position:absolute;top:750px;left:60px;right:60px;height:240px;display:flex;justify-content:center}
 .photos img{width:240px;height:240px;object-fit:contain}
-.pied{position:absolute;top:1020px;left:80px;right:80px;height:250px;display:flex;align-items:center;justify-content:center;text-align:center}
+.pied{position:absolute;top:1010px;left:80px;right:80px;height:160px;display:flex;align-items:center;justify-content:center;text-align:center}
 .txt .l1{font-weight:500;font-size:34px;line-height:42px}
 .txt .l2{font-weight:300;font-size:26px;line-height:34px;margin-top:8px;color:#5c5852}
-.txt .main{font-family:Playwrite;font-size:34px;line-height:60px;color:#8D1D2C;margin-top:22px}
+.txt .main{font-family:Playwrite;font-size:44px;line-height:70px;color:#8D1D2C}
 </style></head><body>
 <div class="logo"><img src="${url(logo)}"></div>
 <div class="titre">${p.titre.replace("Demain, ", "Demain,<br>").replace(" pendant", "<br>pendant")}</div>
 <div class="bloc">${corps}</div>
 <div class="photos"><img src="${url(path.join(ici, 'illus', p.illustration + '.png'))}"></div>
 <div class="pied">
-  <div class="txt"><div class="l1">Bon de commande des fêtes</div><div class="l2">Disponible au comptoir</div><div class="main">${p.manuscrit}</div></div>
+  <div class="txt"><div class="main">${p.manuscrit}</div></div>
 </div>
 </body></html>`;
 }
