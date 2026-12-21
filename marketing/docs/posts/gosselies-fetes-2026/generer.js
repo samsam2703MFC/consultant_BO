@@ -46,7 +46,7 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 <div class="bloc">${corps}</div>
 <div class="photos"><img src="${url(path.join(ici, 'illus', p.illustration + '.png'))}"></div>
 <div class="pied">
-  <div class="txt"><div class="l1">Bon de commande des fêtes</div><div class="l2">Demandez-le au comptoir</div><div class="main">${p.manuscrit}</div></div>
+  <div class="txt"><div class="l1">Bon de commande des fêtes</div><div class="l2">Disponible au comptoir</div><div class="main">${p.manuscrit}</div></div>
 </div>
 </body></html>`;
 }
