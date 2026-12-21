@@ -45,3 +45,19 @@ Produits liés : une liste par produit tenue dans le webshop (comme la liste des
 le produit au panier sans fermer la fiche.
 
 À noter : la photo du plateau en ligne montre d'autres fromages (manchego, brie, chèvre, bleu) que ceux de la description.
+
+## Version compacte (21/12/2026, Sam : « refaire l'UX pour voir si on peut compresser le tout »)
+
+- `compact-bureau.png` : toute la fiche tient sans défiler sur un écran de 900 px de haut.
+- `compact-telephone.png` : avant, après (haut), après (bas) sur iPhone 14.
+- `rendu-compact.js` : le script qui la pose sur la page en ligne.
+
+Ce qui change par rapport à la première maquette :
+- **Femme enceinte** : une seule case, le détail (« fromages au lait pasteurisé, sans charcuterie crue ») en gris sur la même ligne.
+- **Allergies** : petites cases à la suite (4 lignes au lieu de 7), toujours à choix multiple.
+- **Remarque** : un champ d'une ligne, sans titre (« Remarque (facultatif) » dans le champ).
+- **Avec ce plateau** : 4 vignettes sur une rangée (sur téléphone, la rangée défile de côté).
+- « Allergènes non renseignés » reste juste sous la description.
+
+Hauteur de la fiche (partie qui défile) : 1 029 px → 619 px sur ordinateur (−40 %), 1 081 px → 685 px sur téléphone (−37 %) ;
+la fiche actuelle, sans ces blocs, fait 151 px (ordinateur) et 179 px (téléphone).
