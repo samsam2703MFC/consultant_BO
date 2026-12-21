@@ -1812,6 +1812,14 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   connect error … connection timeout » pendant toute la passe (04:27–04:35 UTC). Pour 28 et 29, le dernier refus connu
   reste le 401 « Connectez-vous avec votre téléphone. » (les écritures du module demandent la connexion commune).
 
+### Passe du 21/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Aucun nouveau thème : depuis `3181b582` du 20/12, une seule mise en ligne, écartée (`ecd82a5c`, Manuels du 21/12 :
+  documentation des routines, ERP production).
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : le module, l'API et le dashboard rendent 503 « upstream
+  connect error … connection timeout » pendant toute la passe (04:27–04:33 UTC), deuxième jour de suite. Pour 28 et 29,
+  le dernier refus connu reste le 401 « Connectez-vous avec votre téléphone. ».
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,

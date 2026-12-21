@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "3181b5826712383a5993ab68ed71c61d64e1cc63",
-  "dernierCommitLuLe": "2026-12-20T04:58:33+01:00",
-  "passeLe": "2026-12-20",
+  "dernierCommitLu": "397e7bd7be3be46dca7f318f370a018b5d651640",
+  "dernierCommitLuLe": "2026-12-21T04:57:55+01:00",
+  "passeLe": "2026-12-21",
   "prochainNumero": 32,
   "themes": [
     {
@@ -612,6 +612,11 @@
           "le": "2026-12-20",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
+        },
+        {
+          "le": "2026-12-21",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
         }
       ]
     },
@@ -649,6 +654,11 @@
           "le": "2026-12-20",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
+        },
+        {
+          "le": "2026-12-21",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
         }
       ]
     },
@@ -671,6 +681,11 @@
           "le": "2026-12-20",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
+        },
+        {
+          "le": "2026-12-21",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
         }
       ]
     },
@@ -701,6 +716,11 @@
           "le": "2026-12-20",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error … connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:35 UTC)"
+        },
+        {
+          "le": "2026-12-21",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
         }
       ]
     }
@@ -1874,6 +1894,15 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-20"
+    },
+    {
+      "sujet": "Manuels du 21/12 : ERP production, Asystent produkcji et e-mail d'excuses pour les produits manquants",
+      "sources": [
+        "ecd82a5c",
+        "2026-12-21T03:57:39Z"
+      ],
+      "raison": "documentation des routines (ERP production)",
+      "le": "2026-12-21"
     }
   ],
   "misesAJourSignalees": [
