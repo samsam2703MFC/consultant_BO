@@ -1,0 +1,98 @@
+{
+  "boutique": "L'Atelier By Halle",
+  "magasin": "Halle",
+  "langue": "nl",
+  "page": "Page Facebook de L'Atelier By Halle (néerlandais seul)",
+  "posts": [
+    {
+      "id": "1-openingsuren",
+      "publier": "mardi 22/12/2026 à 10h00",
+      "programme": {
+        "date": "2026-12-22",
+        "heure": "10:00"
+      },
+      "titre": "Wij zijn open tijdens de feestdagen",
+      "horaires": [
+        [
+          "Donderdag 24 december",
+          "6u – 18u"
+        ],
+        [
+          "Vrijdag 25 december",
+          "7u – 14u30"
+        ],
+        [
+          "Donderdag 31 december",
+          "6u – 18u"
+        ],
+        [
+          "Vrijdag 1 januari",
+          "7u – 17u"
+        ]
+      ],
+      "illustration": "flocon",
+      "manuscrit": "Vergeet niet te bestellen",
+      "texte": "Goed nieuws: wij zijn open tijdens de feestdagen bij L'Atelier By Halle.\n\nDonderdag 24 december: van 6u tot 18u\nVrijdag 25 december: van 7u tot 14u30\nDonderdag 31 december: van 6u tot 18u\nVrijdag 1 januari: van 7u tot 17u\n\nVergeet niet te bestellen: cougnous, kerststronken, driekoningentaarten, nieuwjaarstaarten… Onze bestelbon voor de feestdagen ligt klaar aan de toonbank.\n\nHet hele team wenst u fijne feestdagen 🎄"
+    },
+    {
+      "id": "2-herinnering-24",
+      "publier": "mercredi 23/12/2026 à 10h00",
+      "programme": {
+        "date": "2026-12-23",
+        "heure": "10:00"
+      },
+      "titre": "Morgen zijn wij open",
+      "jour": "Donderdag 24 december",
+      "van": "6u",
+      "tot": "18u",
+      "illustration": "part",
+      "manuscrit": "Vergeet niet te bestellen",
+      "texte": "Kleine herinnering: morgen, donderdag 24 december, zijn wij open van 6u tot 18u.\n\nDenk aan uw bestelling voor de feestdagen: cougnous, kerststronken, driekoningentaarten, nieuwjaarstaarten… Onze bestelbon ligt klaar aan de toonbank.\n\nTot morgen bij L'Atelier By Halle 🎄"
+    },
+    {
+      "id": "3-herinnering-25",
+      "publier": "jeudi 24/12/2026 à 8h00",
+      "programme": {
+        "date": "2026-12-24",
+        "heure": "08:00"
+      },
+      "titre": "Morgen zijn wij open",
+      "jour": "Vrijdag 25 december",
+      "van": "7u",
+      "tot": "14u30",
+      "illustration": "sapin",
+      "manuscrit": "Zalig Kerstfeest",
+      "texte": "Kleine herinnering: morgen, op Kerstmis, zijn wij open van 7u tot 14u30. Vandaag zijn wij open van 6u tot 18u.\n\nDenk nu al aan uw nieuwjaarstaart of uw driekoningentaart: onze bestelbon ligt klaar aan de toonbank.\n\nZalig Kerstfeest van het hele team van L'Atelier By Halle 🎄"
+    },
+    {
+      "id": "4-herinnering-31",
+      "publier": "mercredi 30/12/2026 à 10h00",
+      "programme": {
+        "date": "2026-12-30",
+        "heure": "10:00"
+      },
+      "titre": "Morgen zijn wij open",
+      "jour": "Donderdag 31 december",
+      "van": "6u",
+      "tot": "18u",
+      "illustration": "gateau",
+      "manuscrit": "Vergeet niet te bestellen",
+      "texte": "Kleine herinnering: morgen, donderdag 31 december, zijn wij open van 6u tot 18u.\n\nNieuwjaarstaart, driekoningentaart, cougnou… Onze bestelbon ligt klaar aan de toonbank.\n\nTot morgen bij L'Atelier By Halle ✨"
+    },
+    {
+      "id": "5-herinnering-01",
+      "publier": "jeudi 31/12/2026 à 8h00",
+      "programme": {
+        "date": "2026-12-31",
+        "heure": "08:00"
+      },
+      "titre": "Morgen zijn wij open",
+      "jour": "Vrijdag 1 januari",
+      "van": "7u",
+      "tot": "17u",
+      "illustration": "couronne",
+      "manuscrit": "Gelukkig Nieuwjaar",
+      "texte": "Kleine herinnering: morgen, 1 januari, zijn wij open van 7u tot 17u. Vandaag zijn wij open van 6u tot 18u.\n\nOnze driekoningentaarten staan klaar om het jaar goed te beginnen. Onze bestelbon ligt nog altijd klaar aan de toonbank.\n\nHet hele team van L'Atelier By Halle wenst u een gelukkig 2027 ✨"
+    }
+  ]
+}
