@@ -1,0 +1,56 @@
+{
+  "boutique": "L'Atelier By Gosselies",
+  "page": "Page Facebook de L'Atelier By Gosselies (Max & Sandra)",
+  "posts": [
+    {
+      "id": "1-horaires",
+      "publier": "lundi 21/12/2026, dès que possible (au plus tard mardi 22/12 à 10h00)",
+      "titre": "Nos horaires des fêtes",
+      "horaires": [
+        ["Jeudi 24 décembre", "16h00"],
+        ["Vendredi 25 décembre", "13h00"],
+        ["Jeudi 31 décembre", "16h00"],
+        ["Vendredi 1er janvier", "13h00"]
+      ],
+      "photos": ["p4100001", "p6700147", "p4100013", "p6700154"],
+      "manuscrit": "N'oubliez pas de commander",
+      "texte": "Les fêtes approchent : voici nos horaires chez L'Atelier By Gosselies.\n\nJeudi 24 décembre : fermeture à 16h00\nVendredi 25 décembre : fermeture à 13h00\nJeudi 31 décembre : fermeture à 16h00\nVendredi 1er janvier : fermeture à 13h00\n\nN'oubliez pas de commander : cougnous, galettes, bûches, gâteaux de l'an… Scannez le QR code de l'image pour ouvrir notre bon de commande des fêtes, ou demandez-le au comptoir.\n\nToute l'équipe vous souhaite de belles fêtes 🎄"
+    },
+    {
+      "id": "2-rappel-24",
+      "publier": "mercredi 23/12/2026 à 10h00",
+      "titre": "Demain, jeudi 24 décembre",
+      "fermeture": "16h00",
+      "photos": ["p4100003", "p4100007", "p6700147", "p4100011"],
+      "manuscrit": "N'oubliez pas de commander",
+      "texte": "Petit rappel : demain, jeudi 24 décembre, nous fermons à 16h00.\n\nPensez à votre commande des fêtes : cougnous, bûches, galettes, gâteaux de l'an… Scannez le QR code de l'image pour ouvrir notre bon de commande, ou passez nous voir au comptoir.\n\nÀ demain chez L'Atelier By Gosselies 🎄"
+    },
+    {
+      "id": "3-rappel-25",
+      "publier": "jeudi 24/12/2026 à 8h00",
+      "titre": "Demain, vendredi 25 décembre",
+      "fermeture": "13h00",
+      "photos": ["p4100001", "p4100011", "p4100007", "p6700147"],
+      "manuscrit": "Joyeux Noël",
+      "texte": "Petit rappel : demain, vendredi 25 décembre, nous fermons à 13h00. Aujourd'hui, nous fermons à 16h00.\n\nPour le Nouvel An, pensez déjà à votre gâteau de l'an ou à votre galette : scannez le QR code de l'image pour ouvrir notre bon de commande, ou demandez-le au comptoir.\n\nJoyeux Noël de la part de toute l'équipe de L'Atelier By Gosselies 🎄"
+    },
+    {
+      "id": "4-rappel-31",
+      "publier": "mercredi 30/12/2026 à 10h00",
+      "titre": "Demain, jeudi 31 décembre",
+      "fermeture": "16h00",
+      "photos": ["p6700299", "p6700154", "p6700298", "p4100013"],
+      "manuscrit": "N'oubliez pas de commander",
+      "texte": "Petit rappel : demain, jeudi 31 décembre, nous fermons à 16h00.\n\nGâteau de l'an, galette, cougnou… Scannez le QR code de l'image pour ouvrir notre bon de commande, ou passez nous voir au comptoir.\n\nÀ demain chez L'Atelier By Gosselies ✨"
+    },
+    {
+      "id": "5-rappel-01",
+      "publier": "jeudi 31/12/2026 à 8h00",
+      "titre": "Demain, vendredi 1er janvier",
+      "fermeture": "13h00",
+      "photos": ["p4100013", "p6700154", "p6700299", "p4100001"],
+      "manuscrit": "Belle année 2027",
+      "texte": "Petit rappel : demain, vendredi 1er janvier, nous fermons à 13h00. Aujourd'hui, nous fermons à 16h00.\n\nLes galettes vous attendent pour bien commencer l'année. Le bon de commande est toujours là : scannez le QR code de l'image, ou demandez-le au comptoir.\n\nToute l'équipe de L'Atelier By Gosselies vous souhaite une belle année 2027 ✨"
+    }
+  ]
+}
