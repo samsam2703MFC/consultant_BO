@@ -22,21 +22,21 @@ function page(p) {
 @font-face{font-family:Playwrite;src:url(${url(fonts + '/PlaywriteDEVA-Regular.ttf')})}
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Gotham;position:relative;overflow:hidden}
-.logo{position:absolute;top:48px;left:0;right:0;text-align:center}
-.logo img{width:480px}
+.logo{position:absolute;top:92px;left:0;right:0;text-align:center}
+.logo img{width:440px}
 /* titre : deux lignes réservées, rien ne bouge en dessous */
-.titre{position:absolute;top:232px;left:80px;right:80px;height:200px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Vank;font-size:84px;line-height:96px;color:#8D1D2C}
-.bloc{position:absolute;top:448px;left:80px;right:80px;height:250px;display:flex;align-items:center;justify-content:center}
+.titre{position:absolute;top:282px;left:80px;right:80px;height:192px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Vank;font-size:80px;line-height:92px;color:#8D1D2C}
+.bloc{position:absolute;top:490px;left:80px;right:80px;height:240px;display:flex;align-items:center;justify-content:center}
 .h{width:100%;border-collapse:collapse;font-size:34px}
-.h td{padding:13px 0;border-bottom:1px solid #E2D6C4;font-weight:300}
+.h td{padding:11px 0;border-bottom:1px solid #E2D6C4;font-weight:300}
 .h tr:last-child td{border-bottom:0}
 .h td:last-child{text-align:right}
 .h b,.ferme b{font-weight:500;color:#8D1D2C}
 .ferme{font-size:76px;font-weight:300;text-align:center;line-height:1.15}
 .jour{font-size:44px;font-weight:400;margin-bottom:10px}
-.photos{position:absolute;top:716px;left:60px;right:60px;height:270px;display:flex;justify-content:center}
-.photos img{width:270px;height:270px;object-fit:contain}
-.pied{position:absolute;top:1010px;left:80px;right:80px;height:260px;display:flex;align-items:center;justify-content:center;text-align:center}
+.photos{position:absolute;top:750px;left:60px;right:60px;height:240px;display:flex;justify-content:center}
+.photos img{width:240px;height:240px;object-fit:contain}
+.pied{position:absolute;top:1020px;left:80px;right:80px;height:250px;display:flex;align-items:center;justify-content:center;text-align:center}
 .txt .l1{font-weight:500;font-size:34px;line-height:42px}
 .txt .l2{font-weight:300;font-size:26px;line-height:34px;margin-top:8px;color:#5c5852}
 .txt .main{font-family:Playwrite;font-size:34px;line-height:60px;color:#8D1D2C;margin-top:22px}
