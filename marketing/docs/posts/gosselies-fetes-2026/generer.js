@@ -1,4 +1,4 @@
-// Dessine les visuels des posts des fêtes de L'Atelier By Gosselies (1080 × 1350, Facebook).
+// Dessine les visuels des posts des fêtes de L'Atelier By Gosselies (1080 × 1080 : Facebook l’affiche en entier, sans recadrage).
 // Usage : node generer.js            (depuis ce dossier)
 const fs = require('fs');
 const path = require('path');
@@ -21,25 +21,23 @@ function page(p) {
 @font-face{font-family:Gotham;font-weight:400;src:url(${url(fonts + '/Gotham_Book.otf')})}
 @font-face{font-family:Playwrite;src:url(${url(fonts + '/PlaywriteDEVA-Regular.ttf')})}
 *{margin:0;padding:0;box-sizing:border-box}
-body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Gotham;position:relative;overflow:hidden}
-.logo{position:absolute;top:92px;left:0;right:0;text-align:center}
-.logo img{width:440px}
+body{width:1080px;height:1080px;background:#F5EFE4;color:#222222;font-family:Gotham;position:relative;overflow:hidden}
+.logo{position:absolute;top:64px;left:0;right:0;text-align:center}
+.logo img{width:380px}
 /* titre : deux lignes réservées, rien ne bouge en dessous */
-.titre{position:absolute;top:282px;left:80px;right:80px;height:192px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Vank;font-size:80px;line-height:92px;color:#8D1D2C}
-.bloc{position:absolute;top:490px;left:80px;right:80px;height:240px;display:flex;align-items:center;justify-content:center}
-.h{width:100%;border-collapse:collapse;font-size:34px}
-.h td{padding:11px 0;border-bottom:1px solid #E2D6C4;font-weight:300}
+.titre{position:absolute;top:218px;left:80px;right:80px;height:148px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Vank;font-size:66px;line-height:74px;color:#8D1D2C}
+.bloc{position:absolute;top:384px;left:150px;right:150px;height:200px;display:flex;align-items:center;justify-content:center}
+.h{width:100%;border-collapse:collapse;font-size:28px}
+.h td{padding:9px 0;border-bottom:1px solid #E2D6C4;font-weight:300}
 .h tr:last-child td{border-bottom:0}
 .h td:last-child{text-align:right}
 .h b,.ferme b{font-weight:500;color:#8D1D2C}
-.ferme{font-size:76px;font-weight:300;text-align:center;line-height:1.15}
-.jour{font-size:44px;font-weight:400;margin-bottom:10px}
-.photos{position:absolute;top:750px;left:60px;right:60px;height:240px;display:flex;justify-content:center}
-.photos img{width:240px;height:240px;object-fit:contain}
-.pied{position:absolute;top:1010px;left:80px;right:80px;height:160px;display:flex;align-items:center;justify-content:center;text-align:center}
-.txt .l1{font-weight:500;font-size:34px;line-height:42px}
-.txt .l2{font-weight:300;font-size:26px;line-height:34px;margin-top:8px;color:#5c5852}
-.txt .main{font-family:Playwrite;font-size:44px;line-height:70px;color:#8D1D2C}
+.ferme{font-size:64px;font-weight:300;text-align:center;line-height:1.15}
+.jour{font-size:38px;font-weight:400;margin-bottom:8px}
+.photos{position:absolute;top:612px;left:60px;right:60px;height:210px;display:flex;justify-content:center}
+.photos img{width:210px;height:210px;object-fit:contain}
+.pied{position:absolute;top:850px;left:80px;right:80px;height:150px;display:flex;align-items:center;justify-content:center;text-align:center}
+.txt .main{font-family:Playwrite;font-size:40px;line-height:64px;color:#8D1D2C}
 </style></head><body>
 <div class="logo"><img src="${url(logo)}"></div>
 <div class="titre">${p.titre.replace("Demain, ", "Demain,<br>").replace(" pendant", "<br>pendant")}</div>
@@ -53,7 +51,7 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 
 (async () => {
   const b = await chromium.launch();
-  const pg = await b.newPage({ viewport: { width: 1080, height: 1350 }, deviceScaleFactor: 1 });
+  const pg = await b.newPage({ viewport: { width: 1080, height: 1080 }, deviceScaleFactor: 1 });
   for (const p of posts) {
     const tmp = path.join(require('os').tmpdir(), `post-${p.id}.html`);
     fs.writeFileSync(tmp, page(p));
