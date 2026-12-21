@@ -1,7 +1,5 @@
 // Dessine les visuels des posts des fêtes de L'Atelier By Gosselies (1080 × 1350, Facebook).
 // Usage : node generer.js            (depuis ce dossier)
-// Le QR code : qr.png dans ce dossier (python3 -c "import qrcode; qrcode.make('<lien>', border=1).save('qr.png')").
-// Sans qr.png, un cadre « QR code à venir » est dessiné à sa place.
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -10,8 +8,6 @@ const ici = __dirname;
 const fonts = path.resolve(ici, '../../../../shared/public/assets/ds/fonts');
 const logo = path.join(ici, 'logo-gosselies-max-sandra.png');
 const { posts } = JSON.parse(fs.readFileSync(path.join(ici, 'posts.json'), 'utf8'));
-const qr = path.join(ici, 'qr.png');
-const aQr = fs.existsSync(qr);
 const url = (f) => 'file://' + f;
 
 function page(p) {
@@ -40,10 +36,7 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 .jour{font-size:44px;font-weight:400;margin-bottom:10px}
 .photos{position:absolute;top:716px;left:60px;right:60px;height:270px;display:flex;justify-content:center}
 .photos img{width:270px;height:270px;object-fit:contain}
-.pied{position:absolute;top:1010px;left:80px;right:80px;height:260px;display:flex;align-items:center;gap:44px}
-.qr{width:240px;height:240px;flex:none;background:#fff;border-radius:18px;padding:16px;display:flex;align-items:center;justify-content:center}
-.qr img{width:208px;height:208px}
-.qr.vide{border:3px dashed #B8B2A8;background:transparent;color:#7a736a;font-size:22px;text-align:center}
+.pied{position:absolute;top:1010px;left:80px;right:80px;height:260px;display:flex;align-items:center;justify-content:center;text-align:center}
 .txt .l1{font-weight:500;font-size:34px;line-height:42px}
 .txt .l2{font-weight:300;font-size:26px;line-height:34px;margin-top:8px;color:#5c5852}
 .txt .main{font-family:Playwrite;font-size:34px;line-height:60px;color:#8D1D2C;margin-top:22px}
@@ -53,8 +46,7 @@ body{width:1080px;height:1350px;background:#F5EFE4;color:#222222;font-family:Got
 <div class="bloc">${corps}</div>
 <div class="photos"><img src="${url(path.join(ici, 'illus', p.illustration + '.png'))}"></div>
 <div class="pied">
-  ${aQr ? `<div class="qr"><img src="${url(qr)}"></div>` : `<div class="qr vide">QR code<br>à venir</div>`}
-  <div class="txt"><div class="l1">Bon de commande des fêtes</div><div class="l2">Scannez le QR code<br>ou demandez-le au comptoir</div><div class="main">${p.manuscrit}</div></div>
+  <div class="txt"><div class="l1">Bon de commande des fêtes</div><div class="l2">Demandez-le au comptoir</div><div class="main">${p.manuscrit}</div></div>
 </div>
 </body></html>`;
 }

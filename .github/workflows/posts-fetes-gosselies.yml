@@ -1,0 +1,43 @@
+name: Marketing — posts des fêtes de Gosselies
+
+# Verse les posts des fêtes 2026 de L'Atelier By Gosselies dans le module Social du Marketing (calendrier du siège), par
+# l'API d'intégration du community manager. Le lot : marketing/docs/posts/gosselies-fetes-2026/ (posts.json, visuels,
+# ordre.json : « essai » lit les Pages, « programmer » crée et programme). Le script marketing/tools/posts_fetes_gosselies.php
+# tourne sur le cockpit déployé. Lancé quand ordre.json change.
+
+on:
+  push:
+    branches: [claude/epic-ritchie-c9ue2w]
+    paths: ['marketing/docs/posts/gosselies-fetes-2026/ordre.json']
+
+concurrency:
+  group: posts-fetes-gosselies
+  cancel-in-progress: false
+
+jobs:
+  posts:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Les posts, au module Social en ligne
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          L=marketing/docs/posts/gosselies-fetes-2026
+          S="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+          R=/tmp/posts-fetes-gosselies
+          sshpass -e ssh -p "$SSH_PORT" $S "$SSH_USER@$SSH_HOST" "rm -rf $R && mkdir -p $R"
+          sshpass -e scp -P "$SSH_PORT" $S $L/posts.json $L/ordre.json $L/post-*.png "$SSH_USER@$SSH_HOST:$R/"
+          set +e
+          sshpass -e ssh -p "$SSH_PORT" $S "$SSH_USER@$SSH_HOST" \
+            "chmod -R a+rX $R && cd /var/www/consulant_bo && timeout 300 runuser -u www-data -- php -- /var/www/consulant_bo $R; rc=\$?; rm -rf $R; exit \$rc" \
+            < marketing/tools/posts_fetes_gosselies.php > sortie.txt 2>&1
+          rc=$?
+          set -e
+          cat sortie.txt
+          { echo "## Posts des fêtes de Gosselies (code $rc)"; echo '```'; cat sortie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
