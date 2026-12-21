@@ -14,7 +14,7 @@ Horaires donnés par Sam : 24/12 6u–18u, 25/12 7u–14u30, 31/12 6u–18u, 01/
 
 ## 1-openingsuren — mardi 22/12/2026 à 10h00
 
-Visuel : `post-1-openingsuren.png` · 473 caractères
+Visuel : `post-1-openingsuren.png` · 492 caractères
 
 ```text
 Goed nieuws: wij zijn open tijdens de feestdagen bij L'Atelier By Halle.
@@ -24,7 +24,7 @@ Vrijdag 25 december: van 7u tot 14u30
 Donderdag 31 december: van 6u tot 18u
 Vrijdag 1 januari: van 7u tot 17u
 
-Vergeet niet te bestellen: cougnous, kerststronken, driekoningentaarten, nieuwjaarstaarten… Onze bestelbon voor de feestdagen ligt klaar aan de toonbank.
+Vergeet niet te bestellen: cougnous, kerststronken, nieuwjaarstaarten, en vanaf 1 januari driekoningentaarten… Onze bestelbon voor de feestdagen ligt klaar aan de toonbank.
 Of bestel online: https://webshop.atelierby.be/?shop=4
 
 Het hele team wenst u fijne feestdagen 🎄
@@ -32,12 +32,12 @@ Het hele team wenst u fijne feestdagen 🎄
 
 ## 2-herinnering-24 — mercredi 23/12/2026 à 10h00
 
-Visuel : `post-2-herinnering-24.png` · 324 caractères
+Visuel : `post-2-herinnering-24.png` · 343 caractères
 
 ```text
 Kleine herinnering: morgen, donderdag 24 december, zijn wij open van 6u tot 18u.
 
-Denk aan uw bestelling voor de feestdagen: cougnous, kerststronken, driekoningentaarten, nieuwjaarstaarten… Onze bestelbon ligt klaar aan de toonbank.
+Denk aan uw bestelling voor de feestdagen: cougnous, kerststronken, nieuwjaarstaarten, en vanaf 1 januari driekoningentaarten… Onze bestelbon ligt klaar aan de toonbank.
 Of bestel online: https://webshop.atelierby.be/?shop=4
 
 Tot morgen bij L'Atelier By Halle 🎄
@@ -45,12 +45,12 @@ Tot morgen bij L'Atelier By Halle 🎄
 
 ## 3-herinnering-25 — jeudi 24/12/2026 à 8h00
 
-Visuel : `post-3-herinnering-25.png` · 329 caractères
+Visuel : `post-3-herinnering-25.png` · 352 caractères
 
 ```text
 Kleine herinnering: morgen, op Kerstmis, zijn wij open van 7u tot 14u30. Vandaag zijn wij open van 6u tot 18u.
 
-Denk nu al aan uw nieuwjaarstaart of uw driekoningentaart: onze bestelbon ligt klaar aan de toonbank.
+Denk nu al aan uw nieuwjaarstaart, en aan uw driekoningentaart (vanaf 1 januari): onze bestelbon ligt klaar aan de toonbank.
 Of bestel online: https://webshop.atelierby.be/?shop=4
 
 Zalig Kerstfeest van het hele team van L'Atelier By Halle 🎄
@@ -58,12 +58,12 @@ Zalig Kerstfeest van het hele team van L'Atelier By Halle 🎄
 
 ## 4-herinnering-31 — mercredi 30/12/2026 à 10h00
 
-Visuel : `post-4-herinnering-31.png` · 261 caractères
+Visuel : `post-4-herinnering-31.png` · 280 caractères
 
 ```text
 Kleine herinnering: morgen, donderdag 31 december, zijn wij open van 6u tot 18u.
 
-Nieuwjaarstaart, driekoningentaart, cougnou… Onze bestelbon ligt klaar aan de toonbank.
+Nieuwjaarstaart, cougnou, en vanaf 1 januari driekoningentaart… Onze bestelbon ligt klaar aan de toonbank.
 Of bestel online: https://webshop.atelierby.be/?shop=4
 
 Tot morgen bij L'Atelier By Halle ✨
@@ -71,12 +71,12 @@ Tot morgen bij L'Atelier By Halle ✨
 
 ## 5-herinnering-01 — jeudi 31/12/2026 à 8h00
 
-Visuel : `post-5-herinnering-01.png` · 349 caractères
+Visuel : `post-5-herinnering-01.png` · 362 caractères
 
 ```text
 Kleine herinnering: morgen, 1 januari, zijn wij open van 7u tot 17u. Vandaag zijn wij open van 6u tot 18u.
 
-Onze driekoningentaarten staan klaar om het jaar goed te beginnen. Onze bestelbon ligt nog altijd klaar aan de toonbank.
+Vanaf morgen staan onze driekoningentaarten klaar om het jaar goed te beginnen. Onze bestelbon ligt nog altijd klaar aan de toonbank.
 Of bestel online: https://webshop.atelierby.be/?shop=4
 
 Het hele team van L'Atelier By Halle wenst u een gelukkig 2027 ✨

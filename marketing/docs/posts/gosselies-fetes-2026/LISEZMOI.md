@@ -20,7 +20,7 @@ dans le calendrier Social jusqu'à leur heure.
 
 ## 1-horaires — mardi 22/12/2026 à 10h00
 
-Visuel : `post-1-horaires.png` · 441 caractères
+Visuel : `post-1-horaires.png` · 476 caractères
 
 ```text
 Bonne nouvelle : nous sommes ouverts pendant les fêtes chez L'Atelier By Gosselies.
@@ -30,55 +30,55 @@ Vendredi 25 décembre : ouverts jusqu'à 13h00
 Jeudi 31 décembre : ouverts jusqu'à 16h00
 Vendredi 1er janvier : ouverts jusqu'à 13h00
 
-N'oubliez pas de commander : cougnous, galettes, bûches, gâteaux de l'an… Notre bon de commande des fêtes est disponible au comptoir.
+N'oubliez pas de commander : cougnous, bûches, gâteaux de l'an, et dès le 1er janvier les galettes des rois… Notre bon de commande des fêtes est disponible au comptoir.
 
 Toute l'équipe vous souhaite de belles fêtes 🎄
 ```
 
 ## 2-rappel-24 — mercredi 23/12/2026 à 10h00
 
-Visuel : `post-2-rappel-24.png` · 258 caractères
+Visuel : `post-2-rappel-24.png` · 293 caractères
 
 ```text
 Petit rappel : demain, jeudi 24 décembre, nous sommes ouverts jusqu'à 16h00.
 
-Pensez à votre commande des fêtes : cougnous, bûches, galettes, gâteaux de l'an… Notre bon de commande des fêtes est disponible au comptoir.
+Pensez à votre commande des fêtes : cougnous, bûches, gâteaux de l'an, et dès le 1er janvier les galettes des rois… Notre bon de commande des fêtes est disponible au comptoir.
 
 À demain chez L'Atelier By Gosselies 🎄
 ```
 
 ## 3-rappel-25 — jeudi 24/12/2026 à 8h00
 
-Visuel : `post-3-rappel-25.png` · 325 caractères
+Visuel : `post-3-rappel-25.png` · 356 caractères
 
 ```text
 Petit rappel : demain, jour de Noël, nous sommes ouverts jusqu'à 13h00. Aujourd'hui, nous sommes ouverts jusqu'à 16h00.
 
-Pour le Nouvel An, pensez déjà à votre gâteau de l'an ou à votre galette : notre bon de commande des fêtes est disponible au comptoir.
+Pour le Nouvel An, pensez déjà à votre gâteau de l'an, et à votre galette des rois (dès le 1er janvier) : notre bon de commande des fêtes est disponible au comptoir.
 
 Joyeux Noël de la part de toute l'équipe de L'Atelier By Gosselies 🎄
 ```
 
 ## 4-rappel-31 — mercredi 30/12/2026 à 10h00
 
-Visuel : `post-4-rappel-31.png` · 211 caractères
+Visuel : `post-4-rappel-31.png` · 245 caractères
 
 ```text
 Petit rappel : demain, jeudi 31 décembre, nous sommes ouverts jusqu'à 16h00.
 
-Gâteau de l'an, galette, cougnou… Notre bon de commande des fêtes est disponible au comptoir.
+Gâteau de l'an, cougnou, et dès le 1er janvier la galette des rois… Notre bon de commande des fêtes est disponible au comptoir.
 
 À demain chez L'Atelier By Gosselies ✨
 ```
 
 ## 5-rappel-01 — jeudi 31/12/2026 à 8h00
 
-Visuel : `post-5-rappel-01.png` · 324 caractères
+Visuel : `post-5-rappel-01.png` · 345 caractères
 
 ```text
 Petit rappel : demain, 1er janvier, nous sommes ouverts jusqu'à 13h00. Aujourd'hui, nous sommes ouverts jusqu'à 16h00.
 
-Les galettes vous attendent pour bien commencer l'année. Notre bon de commande des fêtes est toujours disponible au comptoir.
+Dès demain, les galettes des rois vous attendent pour bien commencer l'année. Notre bon de commande des fêtes est toujours disponible au comptoir.
 
 Toute l'équipe de L'Atelier By Gosselies vous souhaite une belle année 2027 ✨
 ```
