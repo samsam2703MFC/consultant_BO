@@ -1,7 +1,7 @@
 # Posts des fêtes 2026 — L'Atelier By Halle (néerlandais)
 
 Préparés le 21/12/2026, sur le modèle de Gosselies (`../gosselies-fetes-2026/`). Page Facebook de la boutique seule, en néerlandais seul.
-Visuels carrés 1080 × 1080 (`post-*.png`, `node generer.js`) : logo officiel et « HALLE » dessous (le logo propre à Halle, `LA_locations_halle_logo.zip` du Drive, dépasse 10 Mo et n'a pas pu être lu), une illustration au trait de la marque par post.
+Visuels carrés 1080 × 1080 (`post-*.png`, `node generer.js`) : le logo de Halle envoyé par Sam le 22/12/2026 (`logo-halle.png`, « Zoet - Zout - Altijd mee », « Hal », fond blanc fondu sur le crème), une illustration au trait de la marque par post.
 Horaires donnés par Sam : 24/12 6u–18u, 25/12 7u–14u30, 31/12 6u–18u, 01/01 7u–17u. Textes au vouvoiement (« u »), sans #, avec le lien du webshop de Halle (`https://webshop.atelierby.be/?shop=4`, demandé par Sam le 21/12/2026, à la place de la règle « pas de lien » de la charte).
 
 | # | Publier | Visuel |

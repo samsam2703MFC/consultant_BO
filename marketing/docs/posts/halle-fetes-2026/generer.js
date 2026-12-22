@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 
 const ici = __dirname;
 const fonts = path.resolve(ici, '../../../../shared/public/assets/ds/fonts');
-const logo = path.resolve(ici, '../../../../shared/public/assets/img/logo.png');
+const logo = path.join(ici, 'logo-halle.png'); // logo de Halle envoyé par Sam le 22/12/2026 (fond blanc, fondu par multiply)
 const { posts } = JSON.parse(fs.readFileSync(path.join(ici, 'posts.json'), 'utf8'));
 const url = (f) => 'file://' + f;
 
@@ -23,8 +23,7 @@ function page(p) {
 *{margin:0;padding:0;box-sizing:border-box}
 body{width:1080px;height:1080px;background:#F5EFE4;color:#222222;font-family:Gotham;position:relative;overflow:hidden}
 .logo{position:absolute;top:64px;left:0;right:0;text-align:center}
-.logo img{width:380px}
-.ville{margin-top:14px;font-weight:300;font-size:26px;letter-spacing:.42em;color:#5c5852;padding-left:.42em}
+.logo img{width:340px;mix-blend-mode:multiply}
 /* titre : deux lignes réservées, rien ne bouge en dessous */
 .titre{position:absolute;top:218px;left:80px;right:80px;height:148px;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Vank;font-size:66px;line-height:74px;color:#8D1D2C}
 .bloc{position:absolute;top:384px;left:150px;right:150px;height:200px;display:flex;align-items:center;justify-content:center}
@@ -40,7 +39,7 @@ body{width:1080px;height:1080px;background:#F5EFE4;color:#222222;font-family:Got
 .pied{position:absolute;top:850px;left:80px;right:80px;height:150px;display:flex;align-items:center;justify-content:center;text-align:center}
 .txt .main{font-family:Playwrite;font-size:40px;line-height:64px;color:#8D1D2C}
 </style></head><body>
-<div class="logo"><img src="${url(logo)}"><div class="ville">HALLE</div></div>
+<div class="logo"><img src="${url(logo)}"></div>
 <div class="titre">${p.titre.replace("Morgen ", "Morgen<br>").replace(" tijdens", "<br>tijdens")}</div>
 <div class="bloc">${corps}</div>
 <div class="photos"><img src="${url(path.join(ici, 'illus', p.illustration + '.png'))}"></div>
