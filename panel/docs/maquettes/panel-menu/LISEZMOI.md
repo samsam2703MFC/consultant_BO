@@ -1,6 +1,6 @@
 # Le menu du panel TF Buddy (TFB-Panel) au dessin du rail commun (22/12/2026)
 
-**À valider avant de coder.** Vraies vues du panel, données fictives : `inventaires-avant-apres.png`, `clients-avant-apres.png`, `mobile-avant-apres.png`.
+**Validé et codé le 22/12/2026** (TFB-Panel, captures `code-*.png`). Vraies vues du panel, données fictives : `inventaires-avant-apres.png`, `clients-avant-apres.png`, `mobile-avant-apres.png`.
 
 Le rail commun (`docs/DESIGN_SYSTEM.md` §8) n'a pas de sous-menu. Le panel a 65 pages sur trois niveaux : à plat, la liste serait trop longue.
 **Proposé** : le dessin du rail commun, avec des rubriques qui se plient.
@@ -12,6 +12,6 @@ Le rail commun (`docs/DESIGN_SYSTEM.md` §8) n'a pas de sous-menu. Le panel a 65
 5. **Libellés** : « Disponibilité à la vente » et « Périodes de disponibilité », en polonais sur la plupart des pages, sont traduits.
 
 Pas touché : les pages, leurs adresses, les droits, la recherche d'une page, les écrans PWA.
-Le nom du magasin : à lire dans la session ou, à défaut, le contexte magasin (`PanelShopContext`) ; à confirmer en codant.
+Le nom du magasin vient du contexte magasin (`shopContext.shop_name`).
 
 Refaire : pages de `../panel-standard-design/generer.php`, puis `node captures.cjs <TFB-Panel/public> <pages> <logo> <sortie>`.
