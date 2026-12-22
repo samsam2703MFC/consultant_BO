@@ -2,7 +2,7 @@
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
   "dernierCommitLu": "397e7bd7be3be46dca7f318f370a018b5d651640",
   "dernierCommitLuLe": "2026-12-21T04:57:55+01:00",
-  "passeLe": "2026-12-21",
+  "passeLe": "2026-12-22",
   "prochainNumero": 32,
   "themes": [
     {
@@ -617,6 +617,11 @@
           "le": "2026-12-21",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
+        },
+        {
+          "le": "2026-12-22",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
         }
       ]
     },
@@ -659,6 +664,11 @@
           "le": "2026-12-21",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
+        },
+        {
+          "le": "2026-12-22",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
         }
       ]
     },
@@ -686,6 +696,11 @@
           "le": "2026-12-21",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
+        },
+        {
+          "le": "2026-12-22",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
         }
       ]
     },
@@ -721,6 +736,11 @@
           "le": "2026-12-21",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:27 à 04:33 UTC ; connexion directe au port 80 : délai dépassé)"
+        },
+        {
+          "le": "2026-12-22",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
         }
       ]
     }

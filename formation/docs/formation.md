@@ -1820,6 +1820,16 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   connect error … connection timeout » pendant toute la passe (04:27–04:33 UTC), deuxième jour de suite. Pour 28 et 29,
   le dernier refus connu reste le 401 « Connectez-vous avec votre téléphone. ».
 
+### Passe du 22/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Rien de nouveau depuis `397e7bd7` du 21/12 : aucune mise en ligne.
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : 503 « upstream connect error … connection timeout » au
+  module, à l'API et au dashboard (04:26–04:28 UTC), troisième jour de suite. Pour 28 et 29, le dernier refus connu reste
+  le 401 « Connectez-vous avec votre téléphone. ».
+- Le serveur ne répond pas non plus à GitHub (« ssh: connect to host … port 22: Connection timed out ») : les cinq
+  livraisons du cockpit lancées du 19/12 06:03 au 21/12 03:58 UTC ont échoué au transfert ; celle du 19/12 04:18 a échoué
+  à l'étape de l'ERP. Ce que la branche de déploiement porte depuis n'est donc pas forcément en ligne.
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
