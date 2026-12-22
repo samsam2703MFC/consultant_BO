@@ -161,6 +161,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   posé par le plan, jamais repris du modèle (Sam, « Poser le gluten », 11/12/2026). `POST /products` en production veut aussi
   `nutriscore`, `allergene`, `expected_margin`… (sans eux : HTTP 500 `FAILED_INSERT_PRODUCT`). Lancé par
   `.github/workflows/creer-produit.yml` (essai, ECRIRE). Tests : `php consultant/bin/tests_creer_produit.php`.
+- **Créer une promotion** (22/12/2026, Sam : plateaux de fromage, 1 pain tradition ou 1 baguette offert par 2 personnes,
+  arrondi vers le haut, sans le pain noix & sésame) : `bin/creer_promotion.php` crée dans TF Buddy, avec le compte admin du
+  cockpit, les promotions « achetez X, recevez Y » d'un plan (`docs/promotions/*.json`) : `POST /admin/promotions/buy-x-get-y`,
+  relue par `GET …/{id}` ; une promotion du même nom n'est pas recréée, et réécrite (`PATCH`) seulement avec `--remplacer` ;
+  `--magasin=` la limite à un magasin pour l'essai. Chaque produit du plan est relu sous le nom que le plan lui donne, un
+  produit « exclus » ne peut pas y être offert. Arrondi par deux promotions (A par paire, B pour le plateau resté seul),
+  à vérifier au premier essai : `docs/promotions/LISEZMOI.md`. Lancé par `.github/workflows/creer-promotion.yml` (essai,
+  ECRIRE, magasin, REMPLACER). Tests : `php consultant/bin/tests_creer_promotion.php`.
 - **Photo du webshop et médiathèque** (12/12/2026, Sam : « Canneloni ricotta epinard, à mettre online webshop et sur la
   médiathèque », « rajoute aussi les info 1 et 2 si pas visible ») : `bin/photo_webshop.php` écrit dans TF Buddy, avec le compte
   admin du cockpit, d'après un plan (`docs/produits/photos/*.json`, la photo à côté) : `information_1` / `information_2` s'ils sont
