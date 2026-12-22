@@ -1,0 +1,30 @@
+{% extends "report/sale/base.twig" %}
+{% block page_heading %}<h3>{{ translations.reports }}</h3>{% endblock %}
+{% block content %}
+<style>
+.vx-l{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-bottom:20px}.vx-l>div{position:relative;width:260px}
+.fb-sales-reports .report-generator{max-width:none}
+.vx-d{display:flex!important;justify-content:space-between;text-align:left;width:100%}
+.vx-m{position:absolute;top:calc(100% + 6px);left:0;width:330px;background:#fff;border:1px solid var(--fb-border);border-radius:12px;padding:12px;z-index:5}
+.vx-m label{display:flex;gap:10px;padding:7px 4px;align-items:center;margin:0}.vx-m label span{margin-left:auto;color:#6c757d}
+.vx-a{display:flex;gap:16px;padding:10px 4px 4px}
+.vx-c{display:flex;gap:28px;align-items:center;flex-wrap:wrap}.vx-c label{display:flex;gap:8px;align-items:center;margin:0}
+.vx-c .report-actions{margin-left:auto}
+</style>
+<section class="card fb-card" style="overflow:visible"><div class="card-header fb-card-header"><h4 class="card-title">{{ translations.margin_in_selected_data_range }}</h4></div>
+<div class="card-body fb-card-body report-generator">
+<div class="vx-l">
+<div><label class="form-label">{{ translations.date_from }}</label><input class="form-control" type="date" value="{{ dateFrom }}"></div>
+<div><label class="form-label">{{ translations.date_to }}</label><input class="form-control" type="date" value="{{ dateTo }}"></div></div>
+<div class="vx-l">
+<div><label class="form-label">Secteurs</label><button class="form-control vx-d">{{ ouvert ? 'Boulangerie & Pâtisserie' : 'Tous' }}<span>▾</span></button>
+{% if ouvert %}<div class="vx-m"><input class="form-control" placeholder="Chercher un secteur…"><div class="vx-a"><a href="#">Tout cocher</a><a href="#">Tout décocher</a></div>
+{% for n,q in {'Boulangerie & Pâtisserie':20,'Epicerie':3,'Traiteur':5,'Sans secteur':6} %}<label><input class="form-check-input m-0" type="checkbox"{{ loop.first ? ' checked' }}>{{ n }}<span>{{ q }} produits</span></label>{% endfor %}</div>{% endif %}</div>
+<div><label class="form-label">Catégories</label><button class="form-control vx-d">Toutes<span>▾</span></button></div>
+<div><label class="form-label">Produits</label><button class="form-control vx-d">Tous<span>▾</span></button></div></div>
+<div class="vx-c">
+<label><input class="form-check-input m-0" type="checkbox">Jour par jour</label>
+<label><input class="form-check-input m-0" type="checkbox" checked>Prix et marge</label>
+<div class="report-actions"><button class="btn btn-outline-primary">PDF</button><button class="btn btn-outline-primary">A4 en grand</button><button class="btn btn-outline-primary">CSV</button><button class="btn btn-primary">Excel</button></div></div>
+</div></section>
+{% endblock %}
