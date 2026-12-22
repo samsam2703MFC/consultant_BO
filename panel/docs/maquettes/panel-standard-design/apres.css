@@ -1,0 +1,53 @@
+/* Maquette : le panel TF Buddy au design system commun (docs/DESIGN_SYSTEM.md). Chargée après toutes les feuilles du panel. */
+@font-face{font-family:'Atelier';src:url('/panel/assets/fonts/franchise-ui/Gotham_Medium.otf') format('opentype');font-weight:300 600}
+@font-face{font-family:'Atelier';src:url('/panel/assets/fonts/franchise-ui/Gotham_Regular.otf') format('opentype');font-weight:700 900}
+:root{--fb-primary:#8D1D2C;--fb-primary-hover:#6f1622;--fb-bg:#faf7f2;--fb-surface:#fff;--fb-soft:#FBF9F5;--fb-text:#1c1a17;--fb-muted:#7a736a;--fb-border:#e6e0d8;--fb-control-border:#e6e0d8;--fb-success:#3f7a52;--fb-warning:#7A5207;--fb-secondary:#F6E7CE;--fb-font:'Atelier',system-ui,sans-serif;--fb-display:'Atelier',system-ui,sans-serif;--fb-rail:246px;--fb-radius:12px}
+/* Rail (§8) */
+.fb-shell #sidebar .sidebar-wrapper{border-right:1px solid var(--fb-border)}
+.fb-shell #sidebar .menu a,.fb-shell #sidebar .menu>.sidebar-item>.sidebar-link{font-size:13px!important;font-weight:400;color:#5c5852;border-radius:9px;min-height:34px}
+.fb-shell #sidebar .menu .submenu a{font-size:12.5px!important;min-height:32px;color:#5c5852}
+.fb-shell #sidebar .menu a:hover,.fb-shell #sidebar .menu .submenu a:hover{background:var(--fb-bg);color:#5c5852}
+.fb-shell #sidebar .menu a[aria-current=page],.fb-shell #sidebar .menu .submenu a[aria-current=page]{background:rgba(141,29,44,.08);color:var(--fb-primary);font-weight:700}
+.fb-shell #sidebar .menu a[aria-current=page]:before{content:none}
+.fb-shell #sidebar .menu .submenu{border-left:0}
+.fb-shell #sidebar .menu .fb-nav-heading,.fb-shell #sidebar .menu .sidebar-title{font:400 10px/1.4 var(--fb-font);letter-spacing:.14em;color:#7a736a}
+.fb-rail-search input{height:36px;border:1px solid var(--fb-border);border-radius:8px;background:#fff;font-size:13px}
+/* Barre du haut (§7.1) */
+.fb-ui #main>header .navbar{background:#fff!important;border-bottom:1px solid var(--fb-border);padding:10px 24px}
+.fb-ui #main .navbar .navbar-search-shell{border:1px solid var(--fb-border)!important;border-radius:8px!important;background:#fff!important}
+.fb-ui #main .navbar .quick-tags a{border:1px solid var(--fb-border);border-radius:8px;font:400 12px/1.4 var(--fb-font);padding:6px 11px!important;color:#5c5852!important}
+/* Page */
+.fb-ui #main #main-content{padding:22px 24px 40px}
+.fb-ui h1,.fb-ui .fb-page-header h1,.fb-ui .fb-page-header h3{font:400 26px/1.2 var(--fb-font);letter-spacing:-.01em}
+.fb-ui h2{font:400 15px/1.35 var(--fb-font)}
+.fb-ui h4,.fb-ui h5{font-weight:400;font-size:15px}
+.fb-ui b,.fb-ui strong,.fb-ui th,.fb-ui label,.fb-ui .form-label{font-weight:400}
+.fb-ui label,.fb-ui .form-label{font-size:12px}
+/* Cartes, boutons, champs, tableaux (§7.3 à §7.8) */
+.fb-ui .fb-card,.fb-ui .card,.fb-ui .table-responsive,.fb-ui .fb-contact,.fb-ui .fb-order-hub-card{border:1px solid var(--fb-border);box-shadow:none}
+.fb-ui .fb-card-header{border-bottom:1px solid var(--fb-border);font-weight:400}
+.fb-ui .btn{font:400 13px/1.2 var(--fb-font);border:1px solid var(--fb-border);border-radius:8px;min-height:36px;padding:7px 16px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.fb-ui .btn[hidden],.fb-ui .btn.d-none{display:none!important}
+.fb-ui .btn-sm{font-size:12px;min-height:30px;padding:5px 11px}
+.fb-ui .btn-primary{border-color:var(--fb-primary)}
+.fb-ui .btn-outline-primary:hover,.fb-ui .btn-outline-secondary:hover,.fb-ui .btn-secondary:hover{background:#fff;color:var(--fb-text);border-color:#5c5852}
+.fb-toolbar .btn[aria-current=page],.fb-ui .btn[aria-pressed=true],.fb-ui .btn-check:checked+.btn{background:rgba(141,29,44,.05);border-color:var(--fb-primary);color:var(--fb-primary)}
+.fb-ui .form-control,.fb-ui .form-select,.fb-ui input[type=date]{border:1px solid var(--fb-border);border-radius:8px}
+.fb-ui .form-control:focus,.fb-ui .form-select:focus{box-shadow:none;outline:2px solid var(--fb-primary);outline-offset:1px}
+.fb-ui .table th{font:400 10.5px/1.5 var(--fb-font);background:#FBF9F5;border-bottom:1px solid var(--fb-border);padding:10px 14px}
+.fb-ui .table td{border-bottom:1px solid rgba(34,34,34,.06)}
+.fb-ui .table .btn-group>.btn{border-radius:8px}
+/* Ni pastille ni bande de couleur : l'état est un mot de couleur */
+.fb-badge,.fb-ui .badge{border-radius:6px;font-weight:400}
+.fb-ui .fb-badge[data-status]{background:none;padding:0}
+.fb-kpi{border:1px solid var(--fb-border);border-top:1px solid var(--fb-border)}
+.fb-kpi>div{font-size:10.5px;letter-spacing:.08em}
+.fb-kpi strong{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+/* Page par page : ce que les vues écrivent en dur (ici Commandes clients et Rapports) */
+.fb-ui .card-title,.fb-ui h4.card-title{font-weight:400;font-size:15px}
+.fb-ui .bi-plus-lg{display:none} /* l'icône n'existe pas dans la police d'icônes du panel : un vide aujourd'hui */
+.fb-shell #sidebar .menu .submenu a{letter-spacing:normal}
+.fb-ui .fb-filters .btn-primary{background:#fff;color:var(--fb-text);border-color:var(--fb-border)}
+.fb-ui .fb-order-source-badge,.fb-ui .fb-order-date-presets .badge{border:1px solid var(--fb-border);border-radius:8px;background:#fff;color:#5c5852;font:400 12.5px/1.3 var(--fb-font);padding:8px 13px}
+.fb-ui .fb-order-source-badge[aria-pressed=true]{background:rgba(141,29,44,.05);border-color:var(--fb-primary);color:var(--fb-primary)}
+.fb-ui .report-generator .btn-primary~.btn-primary{background:#fff;color:var(--fb-text);border-color:var(--fb-border)}
