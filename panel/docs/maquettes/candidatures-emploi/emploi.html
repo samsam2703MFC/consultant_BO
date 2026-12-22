@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- MAQUETTE : la page « Travailler chez nous » du site public (dépôt landing). Rien ne part. Styles : ds.css de la landing. -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Travailler chez nous · L'Atelier By</title>
+<link rel="stylesheet" href="/landing/global.css"><link rel="stylesheet" href="/landing/ds.css">
+<style>
+*{box-sizing:border-box}body{margin:0;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+.em{max-width:calc(var(--ds-max) + 2*var(--ds-gutter));margin:0 auto;padding:clamp(24px,4vw,48px) var(--ds-gutter) 72px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(28px,4vw,56px);align-items:start}
+.em__g{position:sticky;top:calc(var(--ds-head-h) + 28px)}
+.em__g h1{margin:0 0 16px;font:400 clamp(44px,5vw,68px)/.98 var(--font-title);color:var(--color-text)}
+.em__g p{margin:0 0 26px;font-size:16px;line-height:1.6;color:var(--color-text-muted);max-width:36ch}
+.em__g img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--radius-lg)}
+.em__f{background:var(--color-surface);border-radius:var(--radius-lg);padding:clamp(20px,3vw,40px);display:grid;grid-template-columns:minmax(0,1fr);gap:34px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;margin:0 0 14px;font:400 26px/1.1 var(--font-title);color:var(--color-text)}
+.aide{margin:-6px 0 14px;font-size:13.5px;line-height:1.5;color:var(--color-text-muted)}
+.ch{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ch--2{grid-template-columns:repeat(2,minmax(0,1fr))}.ch--5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.ch label{position:relative;display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:52px;padding:11px 14px;border:1px solid var(--ds-field-border);border-radius:var(--ds-field-radius);cursor:pointer;font-size:15px;line-height:1.3;transition:border-color .2s,background .2s}
+.ch--2 label{padding:15px 18px}
+.ch label small{font-size:13px;line-height:1.4;color:var(--color-text-muted)}
+.ch label:hover{border-color:var(--color-primary)}
+.ch input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}
+.ch label:has(input:checked){border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary);background:#fbf5f3;color:var(--color-primary)}
+.ch label:has(input:focus-visible){outline:2px solid var(--color-primary);outline-offset:2px}
+.cond{margin-top:12px;padding:16px 18px;border-radius:var(--ds-field-radius);background:var(--color-bg-secondary);display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;font-size:14.5px;line-height:1.45}
+.cond>span{flex:1 1 260px}.cond .fld{width:130px;min-height:44px}
+.cond .ch{grid-template-columns:76px 76px}.cond .ch label{min-height:44px;padding:8px;text-align:center;background:#fff}
+.disp{width:100%;border-collapse:separate;border-spacing:6px;margin:0 -6px;width:calc(100% + 12px);table-layout:fixed}
+.disp th{font:400 13px/1 var(--font-ui);color:var(--color-text-muted);padding:0 0 4px}.disp th[scope=row]{text-align:left;width:92px;padding:0 0 0 0}
+.disp col:first-child{width:92px}
+.disp td{padding:0}.disp button{width:100%;height:44px;border:1px solid var(--ds-field-border);border-radius:var(--radius-md);background:#fff;cursor:pointer;color:transparent;display:grid;place-items:center}
+.disp button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.disp button:hover{border-color:var(--color-primary)}.disp button[aria-pressed=true]{background:var(--color-primary);border-color:var(--color-primary);color:#fff}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.fg .pl{grid-column:1/-1}
+.lab{display:block;margin-bottom:7px;font-size:13.5px;color:var(--color-text)}.lab i{font-style:normal;color:var(--color-text-muted)}
+.fld{width:100%;min-height:var(--ds-field-h);padding:0 16px;border:1px solid var(--ds-field-border);border-radius:var(--ds-field-radius);background:#fff;color:var(--color-text);font:400 15px/1.4 var(--font-ui);outline:0}
+textarea.fld{padding:13px 16px;min-height:96px;resize:vertical;display:block}
+.fld:focus{border-color:var(--color-primary);box-shadow:0 0 0 4px rgba(141,29,44,.1)}
+.fld.ko{border-color:var(--color-danger)}
+.cv{display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 16px;border:1px dashed rgba(34,34,34,.28);border-radius:var(--ds-field-radius);cursor:pointer;position:relative;font-size:14.5px}
+.cv svg{width:20px;height:20px;fill:none;stroke:var(--color-primary);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cv small{display:block;font-size:13px;color:var(--color-text-muted);margin-top:2px}.cv input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.ok{display:flex;gap:12px;align-items:flex-start;font-size:13.5px;line-height:1.5;color:var(--color-text-muted);cursor:pointer}.ok input{accent-color:var(--color-primary);width:20px;height:20px;flex:none;margin:0}
+.fin{display:grid;gap:16px;justify-items:start}.err{margin:0;color:var(--color-danger);font-size:14px}
+.merci h2{margin:0 0 14px;font:400 44px/1 var(--font-title)}.merci p{margin:0 0 14px;font-size:16px;line-height:1.6;color:var(--color-text-muted);max-width:52ch}.merci p b{font-weight:500;color:var(--color-text)}
+@media(max-width:900px){.em{grid-template-columns:minmax(0,1fr);gap:22px}.em__g{position:static}.em__g img{display:none}.em__g p{margin:0}.ch{grid-template-columns:repeat(2,minmax(0,1fr))}.ch--5 label:last-child{grid-column:1/-1}}
+@media(max-width:560px){.em{padding-left:12px;padding-right:12px}.em__g{padding:0 8px}.ch--2{grid-template-columns:minmax(0,1fr)}.fg{grid-template-columns:minmax(0,1fr)}.fld{font-size:16px}.fin .ds-btn{width:100%;white-space:normal}.disp{border-spacing:4px;margin:0 -4px;width:calc(100% + 8px)}.disp th[scope=row]{font-size:12px}.disp col:first-child{width:54px}}
+</style></head><body><div class="page">
+<header class="nav"><div class="nav__in"><a class="nav__logo" href="#"><img src="/landing/img/brand/logo.png" alt="L'Atelier By, accueil" height="30"></a>
+<nav class="nav__links" aria-label="Menu principal"><a href="#">Gammes</a><a href="#">Nos produits</a><a href="#">Boutiques</a><a href="#">Livraison bureau</a><a href="#" class="is-on">Emploi</a></nav>
+<div class="nav__right"><div class="ds-seg"><button type="button" class="is-on">FR</button><button type="button">NL</button></div><a class="ds-btn ds-btn--sm ds-btn--secondary" href="#">Commander</a><button class="burger" type="button" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></div></header>
+<main class="em">
+<div class="em__g"><h1>Travailler <span id="hv">chez nous</span></h1><p>Votre candidature arrive directement dans la boutique choisie. C’est elle qui vous rappelle.</p><img src="/landing/img/highlights/pains-boules.webp" alt=""></div>
+<form class="em__f" id="f" novalidate>
+<fieldset><legend>Quelle boutique ?</legend><div class="ch" id="b"></div></fieldset>
+<fieldset><legend>Quel contrat ?</legend><div class="ch ch--2" id="c"></div>
+<div class="cond" id="q-flexi" hidden><span>Avez-vous déjà un emploi à 4/5 au moins, ou êtes-vous pensionné·e ?</span><div class="ch"><label><input type="radio" name="fx" value="oui">Oui</label><label><input type="radio" name="fx" value="non">Non</label></div></div>
+<div class="cond" id="q-etudiant" hidden><label for="hr" style="flex:1 1 260px">Combien d’heures étudiant vous reste-t-il cette année ?</label><input class="fld" id="hr" inputmode="numeric" placeholder="ex. 320"></div></fieldset>
+<fieldset><legend>Quel travail ?</legend><div class="ch ch--5" id="p"></div></fieldset>
+<fieldset><legend>Quand êtes-vous libre ?</legend><table class="disp"><colgroup><col><col><col><col><col><col><col><col></colgroup><thead><tr><td></td></tr></thead><tbody></tbody></table>
+<div class="fg" style="margin-top:14px"><div><label class="lab" for="d">À partir du</label><input class="fld" id="d" type="date"></div></div></fieldset>
+<fieldset><legend>Vous</legend><div class="fg">
+<div><label class="lab" for="pr">Prénom</label><input class="fld" id="pr" autocomplete="given-name"></div><div><label class="lab" for="no">Nom</label><input class="fld" id="no" autocomplete="family-name"></div>
+<div><label class="lab" for="te">Téléphone</label><input class="fld" id="te" type="tel" autocomplete="tel" placeholder="+32 …"></div><div><label class="lab" for="ma">E-mail</label><input class="fld" id="ma" type="email" autocomplete="email" placeholder="vous@exemple.be"></div>
+<div class="pl"><span class="lab">CV <i>(facultatif)</i></span><label class="cv"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span id="cvt">Choisir un fichier<small>PDF ou photo, 5 Mo au plus</small></span><input type="file" id="cv" accept=".pdf,image/*" aria-label="Choisir un CV"></label></div>
+<div class="pl"><label class="lab" for="me">Un mot pour la boutique <i>(facultatif)</i></label><textarea class="fld" id="me" maxlength="1000"></textarea></div></div></fieldset>
+<div class="fin"><label class="ok"><input type="checkbox" id="ac"><span>J’accepte que la boutique garde ma candidature six mois pour me recontacter.</span></label><p class="err" id="er" role="alert" hidden></p><button class="ds-btn" type="submit" id="go">Envoyer ma candidature</button></div>
+</form>
+<div class="em__f merci" id="m" hidden tabindex="-1"></div>
+</main></div>
+<script>
+const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const B=['Gosselies','Halle','Sombreffe','Wavre'],C=[['Temps plein','38 heures par semaine'],['Temps partiel','Un horaire fixe, plus court'],['Flexi-job','En plus d’un emploi ou de la pension'],['Étudiant','Week-ends et vacances']],P=['Vente','Cuisson','Sandwichs','Livraison','Peu importe'],J=['Lu','Ma','Me','Je','Ve','Sa','Di'];
+let ouverts=C.map(x=>x[0]);
+const radio=(n,v,s)=>`<label><input type="radio" name="${n}" value="${v}">${v}${s?`<small>${s}</small>`:''}</label>`;
+$('#b').innerHTML=B.map(x=>radio('b',x)).join('');$('#p').innerHTML=P.map(x=>radio('p',x)).join('');
+function contrats(){$('#c').innerHTML=C.filter(x=>ouverts.includes(x[0])).map(x=>radio('c',...x)).join('')}contrats();
+document.querySelector('.disp thead tr').innerHTML+=J.map(j=>`<th scope="col">${j}</th>`).join('');
+document.querySelector('.disp tbody').innerHTML=['Matin','Après-midi'].map((m,r)=>`<tr><th scope="row">${m}</th>${J.map((j,i)=>`<td><button type="button" aria-pressed="false" aria-label="${j} ${m.toLowerCase()}" data-d="${r}-${i}"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg></button></td>`).join('')}</tr>`).join('');
+const val=n=>(document.querySelector(`[name=${n}]:checked`)||{}).value||'';
+function maj(){const b=val('b'),c=val('c');$('#hv').textContent=b?'à '+b:'chez nous';$('#go').textContent=b?'Envoyer à la boutique de '+b:'Envoyer ma candidature';$('#q-flexi').hidden=c!=='Flexi-job';$('#q-etudiant').hidden=c!=='Étudiant'}
+$('#f').addEventListener('change',maj);
+$('#cv').addEventListener('change',e=>{const f=e.target.files[0];$('#cvt').innerHTML=f?esc(f.name)+'<small>Changer de fichier</small>':'Choisir un fichier<small>PDF ou photo, 5 Mo au plus</small>'});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');if(e.target.closest('a[href="#"]'))e.preventDefault()});
+window.choisir=(n,v)=>{const x=document.querySelector(`[name=${n}][value="${v}"]`);if(x){x.checked=true;maj()}};
+window.remplir=()=>{choisir('b','Gosselies');choisir('c','Flexi-job');choisir('fx','oui');choisir('p','Vente');['0-5','0-6','1-5','1-4'].forEach(k=>$(`[data-d="${k}"]`).setAttribute('aria-pressed','true'));$('#d').value='2027-01-09';$('#pr').value='Sarah';$('#no').value='Exemple';$('#te').value='+32 470 00 00 00';$('#ma').value='sarah@exemple.be';$('#me').value='J’ai travaillé deux ans dans une boulangerie. Je suis libre le week-end toute l’année.';$('#cvt').innerHTML='CV-Sarah-Exemple.pdf<small>Changer de fichier</small>';window.cvNom='CV-Sarah-Exemple.pdf';$('#ac').checked=true};
+$('#f').addEventListener('submit',e=>{e.preventDefault();const man=[];['pr','no','te','ma'].forEach(k=>{const v=$('#'+k).value.trim(),ko=!v||(k==='ma'&&!/^\S+@\S+\.\S+$/.test(v));$('#'+k).classList.toggle('ko',ko);if(ko)man.push({pr:'votre prénom',no:'votre nom',te:'votre téléphone',ma:'une adresse e-mail valide'}[k])});
+if(!val('c'))man.unshift('le contrat');if(!val('b'))man.unshift('la boutique');if(!$('#ac').checked)man.push('votre accord');$('#er').hidden=!man.length;$('#er').textContent='Il manque : '+man.join(', ')+'.';if(man.length)return;
+const f=$('#cv').files[0],d={b:val('b'),c:val('c'),p:val('p')||'Peu importe',fx:val('c')==='Flexi-job'?val('fx'):'',hr:val('c')==='Étudiant'?$('#hr').value:'',disp:[...document.querySelectorAll('[data-d][aria-pressed=true]')].map(x=>x.dataset.d),des:$('#d').value,pr:$('#pr').value.trim(),no:$('#no').value.trim(),te:$('#te').value.trim(),ma:$('#ma').value.trim(),me:$('#me').value.trim(),cv:f?f.name:(window.cvNom||'')};
+$('#f').hidden=true;$('#m').hidden=false;$('#m').innerHTML=`<div><h2>C’est envoyé, ${esc(d.pr)}.</h2><p>La boutique de <b>${d.b}</b> a reçu votre candidature (${d.c.toLowerCase()}). Elle vous rappelle au <b>${esc(d.te)}</b>.</p><p>Une copie part à ${esc(d.ma)}.</p><button type="button" class="ds-btn ds-btn--secondary" onclick="document.querySelector('#m').hidden=true;document.querySelector('#f').hidden=false">Postuler dans une autre boutique</button></div>`;$('#m').focus({preventScroll:true});scrollTo(0,0);parent!==window&&parent.postMessage({quoi:'candidature',d},'*')});
+addEventListener('message',e=>{const m=e.data||{};if(m.quoi==='boutique')choisir('b',m.b);if(m.quoi==='contrats'){const c=val('c');ouverts=m.l;contrats();choisir('c',c);maj()}if(m.quoi==='remplir')remplir()});
+const u=new URLSearchParams(location.search);if(u.get('boutique'))choisir('b',u.get('boutique'));
+</script></body></html>
