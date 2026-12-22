@@ -1,0 +1,61 @@
+name: Sonde — Les posts publiés un jour par une Page (lecture seule)
+
+# « Récupérer les posts de dimanche de Atelier by Harmonie » (Sam, 22/12/2026). Le script
+# marketing/app/api/social/bin/sonde_posts_jour.php est envoyé par stdin et tourne sur la copie déployée de l'API Social
+# (/var/www/social), qui a l'accès Meta. Rien n'est écrit ni publié. Le rapport et les images partent en artefact.
+
+on:
+  push:
+    branches: [claude/beautiful-gauss-q305ef]
+    paths: ['marketing/app/api/social/bin/sonde_posts_jour.php', '.github/workflows/sonde-posts-jour.yml']
+  workflow_dispatch:
+    inputs:
+      jour:
+        description: 'Jour (AAAA-MM-JJ, heure de Bruxelles)'
+        required: true
+      page:
+        description: 'Nom de la Page (mots séparés par |)'
+        required: false
+        default: 'harmonie|sombreffe'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonde-posts-jour
+  cancel-in-progress: true
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      JOUR: ${{ inputs.jour || '2026-12-20' }}
+      PAGE: ${{ inputs.page || 'harmonie|sombreffe' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire les posts du jour
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          j=$(printf '%s' "$JOUR" | tr -cd '0-9-')
+          p=$(printf '%s' "$PAGE" | tr -cd 'A-Za-z0-9 |-')
+          mkdir -p posts
+          set +e
+          sshpass -e ssh -p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+            "$SSH_USER@$SSH_HOST" "timeout 120 php -- /var/www/social '$j' '$p'" < marketing/app/api/social/bin/sonde_posts_jour.php > posts/rapport.txt 2>&1
+          rc=$?
+          set -e
+          cat posts/rapport.txt
+          grep '^MEDIA ' posts/rapport.txt | while read -r _ n _ u; do curl -sSfL -m 30 -o "posts/$n.jpg" "$u" || echo "image $n non reçue"; done || true
+          resume=$(head -c 12000 posts/rapport.txt | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          echo "::notice title=Posts du jour::$resume"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: posts-du-jour
+          path: posts/
+          retention-days: 7
