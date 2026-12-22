@@ -1,6 +1,6 @@
 # TFB-Panel : un onglet « Commandes » dans l'export des ventes (22/12/2026)
 
-**À valider avant de coder.** Données fictives. `carte-avant.png`, `carte-apres.png`, `onglet-commandes.png` / `.xlsx`
+**Validée (« Coder la maquette ») et codée le 22/12/2026**, ThaiZu/TFB-Panel, pull request 105. Données fictives. `carte-avant.png`, `carte-apres.png`, `onglet-commandes.png` / `.xlsx`
 (écrit par le vrai `XlsxWriter` du panel : `php generer.php <autoload du panel> <sortie.xlsx>`).
 
 - Un neuvième onglet. Les huit autres, les totaux et le CSV des lignes ne changent pas.
