@@ -1,0 +1,13 @@
+/* Proposé. Une action principale est bordeaux, une action secondaire blanche au filet gris ; plus de bouton vert. */
+.fb-shell .btn-success{background:var(--fb-primary)!important;border-color:var(--fb-primary)!important;color:#fff!important}
+.fb-shell .btn-outline-success{background:var(--fb-surface)!important;border-color:var(--fb-border)!important;color:var(--fb-text)!important}
+/* Une icône d'illustration : gris, sans fond. */
+.fb-shell #main :is(.stat-icon,.stats-icon,.kpi-icon,.team-stat-icon,.icon-bubble,.info-icon,.pos-header-icon,.rounded-circle.bg-opacity-10){background:transparent!important;color:var(--fb-text-2)!important}
+.fb-shell #main :is(.stat-icon,.stats-icon,.kpi-icon,.team-stat-icon,.icon-bubble,.info-icon,.pos-header-icon,.rounded-circle.bg-opacity-10) i{color:inherit!important}
+.fb-shell #main :is(h1,h2,h3,h4,h5,h6,.card-title,.card-header,.nav-link) i[class*=text-]{color:var(--fb-text-2)!important}
+.fb-shell #main :is(.stat-icon,.stats-icon,.kpi-icon,.team-stat-icon,.icon-bubble,.pos-header-icon,.rounded-circle.bg-opacity-10){width:22px!important;min-width:22px;padding:0!important;font-size:18px!important;justify-content:center}
+/* Un chiffre sans état est noir. */
+.fb-shell #main .stat-icon~* :is(.text-primary,.text-info,.text-warning,.text-success),.fb-shell #main .stat-icon+div>*:first-child{color:var(--fb-text)!important}
+/* Écran scanner : une seule action pleine par étape. */
+.fb-shell #main .mq-second{background:var(--fb-surface)!important;border-color:var(--fb-border)!important;color:var(--fb-text)!important}
+.fb-shell #main .mq-vide{background:var(--fb-surface)!important;border-color:var(--fb-border)!important}
