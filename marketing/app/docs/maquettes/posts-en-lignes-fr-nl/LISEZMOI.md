@@ -4,7 +4,7 @@
 avec le texte en français (pour tous les magasins en français) et le texte en néerlandais pour tous les magasins
 néerlandais, avec une visualisation du post en français et une visualisation en néerlandais ».
 
-**Maquette : rien n'est codé.** `avant.png` est l'écran actuel. `apres.png` montre les mêmes cartes, rangées en lignes.
+**Maquette validée par Sam (« Les deux »), codée le même jour** (voir « Le code »). `avant.png` est l'écran actuel. `apres.png` montre les mêmes cartes, rangées en lignes.
 Les deux sont capturés sur le banc local avec le vrai moteur (`node capturer.cjs avant | apres`).
 
 ## Ce qui change
@@ -27,3 +27,13 @@ Les deux sont capturés sur le banc local avec le vrai moteur (`node capturer.cj
 
 - La vignette montre le premier magasin de la langue (Corbais pour le français). Les autres magasins de la langue ont le
   même visuel, avec leur adresse et leurs heures.
+
+## Le code
+
+- API : `socCmSiegeLangues` (`api/social/src/assistantsiege.php`) dessine le premier magasin de chaque langue ; la réponse
+  de `POST /siege/assistant/apercu` gagne `langues`. `sfCmNormaliser` (`assistant.php`) lit les textes de la langue du
+  magasin, complétés par les siens. Recette : deux tests (`bin/tests.php`, « un visuel par langue », « les textes d'une
+  langue »).
+- Écran : `BlocLangue` et `.tsg__reglages` (`src/views/social/CarteSiege.tsx`), `.tsg__cartes--lignes`
+  (`trooper-siege.css`). L'éditeur du magasin garde sa carte.
+- Instagram : les onglets par magasin sont sous « Instagram · son propre post ▸ ».

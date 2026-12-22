@@ -28,21 +28,91 @@ const SOC_ANIME_AVANCE_H = 36;
 const SOC_ANIME_ESSAIS = 3;
 const SOC_ANIME_TFB_CATEGORIE = 'Posts animés';
 
-/** Un modèle d'animation reconnu, sinon null (une photo). */
+/**
+ * Composer son animation (19/12/2026, Sam : « je dois pouvoir développer plus les possibilités d'animations » ; « Oui code
+ * it ») : une animation se compose partie par partie — le texte, la photo, le prix, une ambiance par-dessus, la durée.
+ * Une composition s'écrit `c:texte.photo.prix.ambiance.duree` (c:monte.recule.pop.neige.8) : la carte la garde telle quelle
+ * dans `anime`, comme un modèle. Enregistrée sous un nom (« Mes animations », un réglage du réseau `animations_reseau`,
+ * src/assistantsiege.php), elle devient `m-<8 hex>`, proposée au siège, aux magasins, à côté des modèles.
+ */
+const SOC_ANIME_COMPO = [
+    'texte' => ['fixe' => 'Fixe', 'monte' => 'Monte', 'fondu' => 'En fondu', 'devoile' => 'Se dévoile', 'machine' => 'Machine à écrire'],
+    'photo' => ['fixe' => 'Fixe', 'recule' => 'Recule', 'approche' => 'S’approche', 'flotte' => 'Flotte', 'glisse' => 'Glisse', 'tourne' => 'Tourne doucement'],
+    'prix' => ['fixe' => 'Fixe', 'pop' => 'Apparaît', 'bat' => 'Bat', 'tampon' => 'Coup de tampon', 'retourne' => 'Se retourne'],
+    'ambiance' => ['aucune' => 'Aucune', 'neige' => 'Neige', 'etoiles' => 'Étoiles dorées', 'confettis' => 'Confettis', 'coeurs' => 'Cœurs', 'reflet' => 'Reflet brillant'],
+];
+const SOC_ANIME_DUREES = [6, 8, 10];
+/** Les animations enregistrées du réseau : au plus tant. */
+const SOC_ANIME_RESEAU_MAX = 40;
+
+/** Une composition relue (`{texte, photo, prix, ambiance, duree}`), sinon null. */
+function socAnimeCompoNette(mixed $c): ?array
+{
+    if (!is_array($c)) { return null; }
+    $out = [];
+    foreach (SOC_ANIME_COMPO as $k => $choix) {
+        $v = (string) ($c[$k] ?? '');
+        if (!isset($choix[$v])) { return null; }
+        $out[$k] = $v;
+    }
+    $d = (int) ($c['duree'] ?? 0);
+    if (!in_array($d, SOC_ANIME_DUREES, true)) { return null; }
+    return $out + ['duree' => $d];
+}
+
+/** Une composition écrite pour la carte : `c:texte.photo.prix.ambiance.duree`. */
+function socAnimeCompoCode(array $c): string
+{
+    return 'c:' . $c['texte'] . '.' . $c['photo'] . '.' . $c['prix'] . '.' . $c['ambiance'] . '.' . $c['duree'];
+}
+
+/** Les animations enregistrées du réseau (`[{id, nom, compo, cree}]`). */
+function socAnimeReseau(): array
+{
+    $l = socSetting('animations_reseau', []);
+    return array_values(array_filter(is_array($l) ? $l : [], static fn ($x) => is_array($x) && preg_match('/^m-[a-f0-9]{8}$/', (string) ($x['id'] ?? ''))
+        && socAnimeCompoNette($x['compo'] ?? null) !== null));
+}
+
+/** La composition d'une animation (`c:…` ou une enregistrée `m-…`) ; null pour un modèle (ou rien). */
+function socAnimeCompoDe(string $v): ?array
+{
+    if (str_starts_with($v, 'c:')) {
+        $p = explode('.', substr($v, 2));
+        return count($p) === 5 ? socAnimeCompoNette(array_combine(['texte', 'photo', 'prix', 'ambiance', 'duree'], $p)) : null;
+    }
+    if (preg_match('/^m-[a-f0-9]{8}$/', $v)) {
+        foreach (socAnimeReseau() as $x) { if ($x['id'] === $v) { return socAnimeCompoNette($x['compo']); } }
+    }
+    return null;
+}
+
+/** Un modèle d'animation reconnu (un des quatre, une composition, une enregistrée), sinon null (une photo). */
 function socAnimeModele(mixed $v): ?string
 {
-    return is_string($v) && isset(SOC_ANIME_MODELES[$v]) ? $v : null;
+    if (!is_string($v) || strlen($v) > 60) { return null; }
+    return isset(SOC_ANIME_MODELES[$v]) || socAnimeCompoDe($v) !== null ? $v : null;
 }
 
-/** Les modèles, pour la carte. */
+/** Les modèles, pour la carte : les quatre, puis les animations enregistrées du réseau (avec leur composition). */
 function socAnimeOptions(): array
 {
-    return array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom']], array_keys(SOC_ANIME_MODELES), SOC_ANIME_MODELES);
+    return array_merge(array_map(static fn ($k, $m) => ['id' => $k, 'nom' => $m['nom']], array_keys(SOC_ANIME_MODELES), SOC_ANIME_MODELES),
+        array_map(static fn ($x) => ['id' => $x['id'], 'nom' => (string) $x['nom'], 'compo' => socAnimeCompoNette($x['compo']), 'reseau' => true], socAnimeReseau()));
 }
 
-/** La durée d'un modèle pour `$n` produits (le défilement : 2,7 s chacun). */
+/** Ce que « Composer » propose : les choix de chaque partie, les durées. */
+function socAnimeComposer(): array
+{
+    $l = static fn (array $c) => array_map(static fn ($k, $n) => ['id' => $k, 'nom' => $n], array_keys($c), $c);
+    return ['texte' => $l(SOC_ANIME_COMPO['texte']), 'photo' => $l(SOC_ANIME_COMPO['photo']), 'prix' => $l(SOC_ANIME_COMPO['prix']),
+        'ambiance' => $l(SOC_ANIME_COMPO['ambiance']), 'durees' => SOC_ANIME_DUREES];
+}
+
+/** La durée d'un modèle pour `$n` produits (le défilement : 2,7 s chacun ; une composition : la sienne). */
 function socAnimeDuree(string $modele, int $n = 1): float
 {
+    if (($c = socAnimeCompoDe($modele)) !== null) { return (float) $c['duree']; }
     $d = (float) SOC_ANIME_MODELES[$modele]['duree'];
     return $modele === 'defile' ? round($d * max(2, $n), 2) : $d;
 }
@@ -68,6 +138,7 @@ function socAnimePolices(): string
  */
 function socAnimeCss(string $modele, int $n = 1): string
 {
+    if (($c = socAnimeCompoDe($modele)) !== null) { return socAnimePolices() . socAnimeCssCompo($c); }
     $D = socAnimeDuree($modele, $n);
     $pc = static fn (float $s): string => rtrim(rtrim(number_format(max(0.0, min(100.0, $s / $D * 100)), 2, '.', ''), '0'), '.') . '%';
     $doux = 'animation-timing-function:cubic-bezier(.2,.7,.2,1)';
@@ -112,13 +183,144 @@ function socAnimeCssDefile(int $n, float $D, callable $pc, callable $anim): stri
     return $css;
 }
 
-/** Le SVG du dessin avec son animation : le CSS posé dans le SVG, juste après sa balise. */
+/** Le SVG du dessin avec son animation : le CSS posé dans le SVG, juste après sa balise ; l'ambiance, par-dessus tout. */
 function socAnimeSvg(string $svg, string $modele, int $n = 1): string
 {
     $i = strpos($svg, '<svg');
     $j = $i === false ? false : strpos($svg, '>', $i);
     if ($j === false) { throw new RuntimeException('dessin sans balise svg'); }
-    return substr($svg, 0, $j + 1) . '<style><![CDATA[' . socAnimeCss($modele, $n) . ']]></style>' . substr($svg, $j + 1);
+    $out = substr($svg, 0, $j + 1) . '<style><![CDATA[' . socAnimeCss($modele, $n) . ']]></style>' . substr($svg, $j + 1);
+    $c = socAnimeCompoDe($modele);
+    if ($c !== null && $c['ambiance'] !== 'aucune' && ($k = strrpos($out, '</svg>')) !== false) {
+        $W = preg_match('/<svg[^>]*\swidth="(\d+)/', $svg, $m) ? (int) $m[1] : 1080;
+        $H = preg_match('/<svg[^>]*\sheight="(\d+)/', $svg, $m) ? (int) $m[1] : 1350;
+        $out = substr($out, 0, $k) . socAnimeAmbiance($c['ambiance'], (float) $c['duree'], $W, $H) . substr($out, $k);
+    }
+    return $out;
+}
+
+/**
+ * Le CSS d'une composition : chaque partie son mouvement, sur toute la durée (ou une fraction entière, pour boucler sans
+ * à-coup). Les temps sont ceux des modèles (le texte d'abord, le prix ensuite, le bandeau à la fin).
+ */
+function socAnimeCssCompo(array $c): string
+{
+    $D = (float) $c['duree'];
+    $pc = static fn (float $s, float $sur = 0.0): string => rtrim(rtrim(number_format(max(0.0, min(100.0, $s / ($sur > 0 ? $sur : $D) * 100)), 2, '.', ''), '0'), '.') . '%';
+    $doux = 'animation-timing-function:cubic-bezier(.2,.7,.2,1)';
+    $rebond = 'animation-timing-function:cubic-bezier(.3,1.6,.5,1)';
+    $anim = static fn (string $sel, string $nom, float $duree = 0.0, string $fin = 'linear'): string => $sel . '{animation:' . $nom . ' ' . ($duree > 0 ? $duree : $D) . 's ' . $fin . ' infinite both}';
+    $css = '';
+    // Le texte : l'accroche, le titre et sa ligne, puis le bandeau.
+    $temps = ['accroche' => [0.3, 1.1], 'titre' => [0.7, 1.7], 'sous' => [0.9, 1.9], 'bandeau' => [2.3, 3.1]];
+    foreach ($temps as $el => [$de, $a]) {
+        $nom = 'vc-t-' . $el;
+        $etapes = match ($c['texte']) {
+            'monte' => '0%,' . $pc($de) . '{opacity:0;transform:translateY(40px);' . $doux . '}' . $pc($a) . ',100%{opacity:1;transform:none}',
+            'fondu' => '0%,' . $pc($de) . '{opacity:0}' . $pc($a + 0.3) . ',100%{opacity:1}',
+            'devoile' => '0%,' . $pc($de) . '{clip-path:inset(-30px 100% -30px -30px);' . $doux . '}' . $pc($a + 0.2) . ',100%{clip-path:inset(-30px -30px -30px -30px)}',
+            'machine' => '0%,' . $pc($de) . '{clip-path:inset(-30px 100% -30px -30px);animation-timing-function:steps(16,end)}' . $pc($a + 0.6) . ',100%{clip-path:inset(-30px -30px -30px -30px)}',
+            default => '',
+        };
+        if ($etapes !== '') { $css .= '@keyframes ' . $nom . '{' . $etapes . '}' . $anim('.va-' . $el, $nom); }
+    }
+    // La photo (ses produits aussi, sur une sélection).
+    $photo = '.va-photo,.va-produit';
+    $centre = $photo . '{transform-box:fill-box;transform-origin:center}';
+    $css .= match ($c['photo']) {
+        'recule' => $centre . '@keyframes vc-p{0%{transform:scale(1.25);' . $doux . '}' . $pc($D * 0.9) . ',100%{transform:scale(1)}}' . $anim($photo, 'vc-p'),
+        'approche' => $centre . '@keyframes vc-p{0%{transform:scale(1);animation-timing-function:ease-in-out}' . $pc($D * 0.9) . ',100%{transform:scale(1.15)}}' . $anim($photo, 'vc-p'),
+        'flotte' => '@keyframes vc-p{0%,100%{transform:translateY(0);animation-timing-function:ease-in-out}50%{transform:translateY(-16px);animation-timing-function:ease-in-out}}' . $anim($photo, 'vc-p', $D / 2),
+        'glisse' => '@keyframes vc-p{0%,' . $pc(0.2) . '{opacity:0;transform:translateX(320px);' . $doux . '}' . $pc(1.3) . ',100%{opacity:1;transform:none}}' . $anim($photo, 'vc-p'),
+        'tourne' => $centre . '@keyframes vc-p{0%,100%{transform:rotate(-3deg);animation-timing-function:ease-in-out}50%{transform:rotate(3deg);animation-timing-function:ease-in-out}}' . $anim($photo, 'vc-p'),
+        default => '',
+    };
+    // Le prix (sa pastille tourne autour de son centre : `transform-origin` posé par le dessin).
+    $css .= match ($c['prix']) {
+        'pop' => '@keyframes vc-x{0%,' . $pc(1.8) . '{opacity:0;transform:scale(0);' . $rebond . '}' . $pc(2.4) . ',100%{opacity:1;transform:scale(1)}}' . $anim('.va-prix', 'vc-x'),
+        'bat' => '@keyframes vc-x{0%,' . $pc(1.0) . '{opacity:0;transform:scale(0);' . $rebond . '}' . $pc(1.6) . '{opacity:1;transform:scale(1)}'
+            . $pc(3.0) . '{transform:scale(1)}' . $pc(3.3) . '{transform:scale(1.12)}' . $pc(3.6) . '{transform:scale(1)}'
+            . $pc(4.6) . '{transform:scale(1)}' . $pc(4.9) . '{transform:scale(1.12)}' . $pc(5.2) . ',100%{opacity:1;transform:scale(1)}}' . $anim('.va-prix', 'vc-x'),
+        'tampon' => '@keyframes vc-x{0%,' . $pc(1.6) . '{opacity:0;transform:scale(2.4) rotate(-14deg);animation-timing-function:cubic-bezier(.6,0,.9,.4)}'
+            . $pc(1.9) . '{opacity:1;transform:scale(.94) rotate(-7deg);' . $rebond . '}' . $pc(2.2) . ',100%{opacity:1;transform:scale(1) rotate(-7deg)}}' . $anim('.va-prix', 'vc-x'),
+        'retourne' => '@keyframes vc-x{0%,' . $pc(1.4) . '{opacity:0;transform:scaleX(0)}' . $pc(1.7) . '{opacity:1;transform:scaleX(-1)}' . $pc(2.1) . '{transform:scaleX(.6)}'
+            . $pc(2.4) . ',100%{opacity:1;transform:scaleX(1)}}' . $anim('.va-prix', 'vc-x'),
+        default => '',
+    };
+    return $css;
+}
+
+/** Un nombre au hasard, mais toujours le même pour la même graine (le SVG rangé ne change pas d'un dessin à l'autre). */
+function socAnimeHasard(int &$graine, float $de, float $a): float
+{
+    $graine = ($graine * 1103515245 + 12345) & 0x7FFFFFFF;
+    return $de + ($graine / 0x7FFFFFFF) * ($a - $de);
+}
+
+/** L'ambiance, par-dessus le dessin : ses éléments et leur CSS (chacun boucle sur la durée ou une de ses fractions). */
+function socAnimeAmbiance(string $quoi, float $D, int $W, int $H): string
+{
+    $g = crc32($quoi) & 0xFFFF;
+    $n = static fn (float $x): string => rtrim(rtrim(number_format($x, 1, '.', ''), '0'), '.');
+    $els = ''; $css = '';
+    switch ($quoi) {
+        case 'neige':
+            // Des flocons qui tombent en se balançant ; un trait léger les montre aussi sur les fonds clairs.
+            $P = $D / 2;
+            $css .= '@keyframes vc-neige{0%{transform:translate(0,0)}50%{transform:translate(22px,' . $n(($H + 60) / 2) . 'px)}100%{transform:translate(0,' . ($H + 60) . 'px)}}';
+            for ($k = 0; $k < 46; $k++) {
+                $r = socAnimeHasard($g, 4, 11); $x = socAnimeHasard($g, 10, $W - 10); $retard = socAnimeHasard($g, 0, $P);
+                $els .= '<circle cx="' . $n($x) . '" cy="-30" r="' . $n($r) . '" fill="#FFFFFF" fill-opacity=".95" stroke="#B8A58F" stroke-width="1.8"'
+                    . ' style="animation:vc-neige ' . $n($P) . 's linear infinite;animation-delay:-' . $n($retard) . 's"/>';
+            }
+            break;
+        case 'etoiles':
+            // Des étoiles dorées qui scintillent, plutôt sur les bords.
+            $css .= '@keyframes vc-etoile{0%,100%{opacity:0;transform:scale(.2)}50%{opacity:1;transform:scale(1)}}';
+            for ($k = 0; $k < 22; $k++) {
+                $bord = $k % 4;
+                $x = $bord === 0 ? socAnimeHasard($g, 30, 170) : ($bord === 1 ? socAnimeHasard($g, $W - 170, $W - 30) : socAnimeHasard($g, 40, $W - 40));
+                $y = $bord === 2 ? socAnimeHasard($g, 30, 170) : ($bord === 3 ? socAnimeHasard($g, $H - 260, $H - 120) : socAnimeHasard($g, 60, $H - 120));
+                $t = socAnimeHasard($g, 10, 22); $retard = socAnimeHasard($g, 0, 2);
+                $d = 'M0,-' . $n($t) . ' L' . $n($t * .22) . ',-' . $n($t * .22) . ' L' . $n($t) . ',0 L' . $n($t * .22) . ',' . $n($t * .22) . ' L0,' . $n($t)
+                    . ' L-' . $n($t * .22) . ',' . $n($t * .22) . ' L-' . $n($t) . ',0 L-' . $n($t * .22) . ',-' . $n($t * .22) . ' Z';
+                $els .= '<g transform="translate(' . $n($x) . ',' . $n($y) . ')"><path d="' . $d . '" fill="#C8A24A" style="transform-box:fill-box;transform-origin:center;'
+                    . 'animation:vc-etoile 2s ease-in-out infinite;animation-delay:-' . $n($retard) . 's"/></g>';
+            }
+            break;
+        case 'confettis':
+            $P = $D / 2;
+            $css .= '@keyframes vc-confetti{0%{transform:translate(0,0) rotate(0deg)}100%{transform:translate(-30px,' . ($H + 60) . 'px) rotate(720deg)}}';
+            $couleurs = ['#8D1D2C', '#F2C49B', '#C8A24A', '#2B2B2B', '#E8D9C4'];
+            for ($k = 0; $k < 40; $k++) {
+                $x = socAnimeHasard($g, 10, $W - 10); $retard = socAnimeHasard($g, 0, $P); $w = socAnimeHasard($g, 10, 18);
+                $els .= '<rect x="' . $n($x) . '" y="-30" width="' . $n($w) . '" height="' . $n($w * .45) . '" rx="2" fill="' . $couleurs[$k % count($couleurs)] . '"'
+                    . ' style="transform-box:fill-box;transform-origin:center;animation:vc-confetti ' . $n($P) . 's linear infinite;animation-delay:-' . $n($retard) . 's"/>';
+            }
+            break;
+        case 'coeurs':
+            // Des cœurs qui montent du bas en se balançant.
+            $css .= '@keyframes vc-coeur{0%{opacity:0;transform:translate(0,0)}10%{opacity:.85}50%{transform:translate(26px,-' . $n(($H + 120) / 2) . 'px)}'
+                . '90%{opacity:.85}100%{opacity:0;transform:translate(0,-' . ($H + 120) . 'px)}}';
+            for ($k = 0; $k < 16; $k++) {
+                $x = socAnimeHasard($g, 30, $W - 60); $t = socAnimeHasard($g, 0.9, 1.8); $retard = socAnimeHasard($g, 0, $D);
+                $els .= '<g transform="translate(' . $n($x) . ',' . ($H + 40) . ') scale(' . $n($t) . ')"><path d="M15,27 C5,19 0,13 0,8 C0,3 4,0 8,0 C11,0 13,2 15,5 C17,2 19,0 22,0 C26,0 30,3 30,8 C30,13 25,19 15,27 Z"'
+                    . ' fill="#8D1D2C" style="animation:vc-coeur ' . $n($D) . 's ease-in-out infinite;animation-delay:-' . $n($retard) . 's"/></g>';
+            }
+            break;
+        case 'reflet':
+            // Un reflet de lumière passe sur le visuel, une fois par boucle.
+            $css .= '@keyframes vc-reflet{0%,' . rtrim(rtrim(number_format(1.4 / $D * 100, 2, '.', ''), '0'), '.') . '%{transform:translateX(-' . ($W + 300) . 'px) skewX(-18deg)}'
+                . rtrim(rtrim(number_format(2.6 / $D * 100, 2, '.', ''), '0'), '.') . '%,100%{transform:translateX(' . ($W + 300) . 'px) skewX(-18deg)}}';
+            $els .= '<defs><linearGradient id="vc-reflet-g" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+                . '<stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>'
+                . '<rect x="' . (int) ($W / 2 - 130) . '" y="-100" width="260" height="' . ($H + 200) . '" fill="url(#vc-reflet-g)"'
+                . ' style="animation:vc-reflet ' . $n($D) . 's ease-in-out infinite both"/>';
+            break;
+        default:
+            return '';
+    }
+    return '<g class="va-ambiance" pointer-events="none"><style><![CDATA[' . $css . ']]></style>' . $els . '</g>';
 }
 
 /** Le nombre de produits qui défilent dans un dessin (ses groupes `va-produit-N`). */

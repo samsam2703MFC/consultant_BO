@@ -43,6 +43,12 @@ declare(strict_types=1);
  * reste en Facebook. En Instagram unique (un seul compte, celui de la marque), pas d'Instagram ici : un post par magasin,
  * à son prix et dans sa langue, n'a pas sa place sur le compte du réseau.
  *   POST /siege/assistant/voix | /ecoute   comme chez le franchisé
+ *
+ * Mes animations (19/12/2026, src/anime.php : composer son animation) : les compositions enregistrées sous un nom, pour
+ * tout le réseau (réglage `animations_reseau`), proposées sur la carte à côté des modèles, au siège et aux magasins.
+ *   GET    /siege/assistant/animations       → {animations: [{id, nom, compo}], composer}
+ *   POST   /siege/assistant/animations       {nom, compo: {texte, photo, prix, ambiance, duree}} → 201 {id, nom, compo, code}
+ *   DELETE /siege/assistant/animations/{id}  → {id} ; les posts déjà programmés gardent leur animation rangée
  */
 
 const SOC_CMS_BOUTIQUE = 'siege';
@@ -60,6 +66,7 @@ function socCmSiegeRoute(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/siege/assistant/illustrations') {
         return [200, sfAbIllustrations(socCmSiegeChoisis([(string) ($_GET['magasin'] ?? '')])[0], (string) ($_GET['produit'] ?? ''))];
     }
+    if ($path === '/siege/assistant/animations' || str_starts_with($path, '/siege/assistant/animations/')) { return socCmSiegeAnimations($method, $path); }
     if ($method === 'POST' && $path === '/siege/assistant/voix') {
         $d = TroopCm::exiger(TroopCm::appeler(['op' => 'voix'] + socCmSiegeQui(false), 60));
         return [200, ['audio' => (string) ($d['audio'] ?? '')]];
@@ -376,6 +383,9 @@ function socCmSiegeApercu(array $b): array
             'voir' => null, 'image' => null, 'pages' => $pages, 'options' => socCmSiegeOptions(null, null, $jour)];
     }
     $n = $vue;
+    // Ce que la carte reçoit du dessin du magasin regardé : à lire avant tout autre dessin (SocVaTrace).
+    $carte = socCmCarteDuDessin($n);
+    $langues = socCmSiegeLangues($p, $mags, $pages, $jour, $phrase, $autres, $n, $carte);
     $prop = array_diff_key($n, array_flip(['magasin', 'image', 'canaux', 'texte', 'titre', 'erreurs', 'phraseSelection', 'accrocheSelection', 'phraseLibre', 'jour', 'heure']))
         + ['jour' => $jour, 'heure' => socCmSiegeHeure((string) ($p['heure'] ?? '')),
             'phraseSelection' => ($n['mise'] ?? null) === 'selection' ? $phrase['fr'] : null,
@@ -391,10 +401,77 @@ function socCmSiegeApercu(array $b): array
     // La carte du post (18/12/2026) : les textes changés de chaque magasin (la proposition les garde tous), ceux de Trooper
     // pour le magasin regardé, et son animation (le SVG animé, que la carte montre tel quel).
     $prop['textes'] = socVaTextesCarte($p['textes'] ?? null);
-    $carte = socCmCarteDuDessin($n);
-    return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages] + $carte + [
+    return ['proposition' => $prop, 'voir' => (string) $n['magasin'], 'image' => $n['image'], 'pages' => $pages, 'langues' => $langues] + $carte + [
         'options' => socCmSiegeOptions((string) $n['magasin'], ($n['produit'] ?? null) !== null ? (string) $n['produit'] : null, $jour),
         'instagram' => !empty($b['instagram']) ? socCmSiegeInstagram((string) $n['magasin'], $n, $ig) : null];
+}
+
+/** Mes animations : lire, enregistrer, retirer (voir l'en-tête). */
+function socCmSiegeAnimations(string $method, string $path): array
+{
+    $liste = socAnimeReseau();
+    $vue = static fn (array $x): array => ['id' => $x['id'], 'nom' => (string) $x['nom'], 'compo' => socAnimeCompoNette($x['compo'])];
+    if ($method === 'GET' && $path === '/siege/assistant/animations') {
+        return [200, ['animations' => array_map($vue, $liste), 'composer' => socAnimeComposer()]];
+    }
+    if ($method === 'POST' && $path === '/siege/assistant/animations') {
+        $b = body();
+        $nom = trim((string) preg_replace('/\s+/u', ' ', is_string($b['nom'] ?? null) ? $b['nom'] : ''));
+        $compo = socAnimeCompoNette($b['compo'] ?? null);
+        $err = [];
+        if ($nom === '' || mb_strlen($nom) > 40) { $err[] = 'Un nom de 1 à 40 caractères.'; }
+        if ($compo === null) { $err[] = 'Une composition complète : le texte, la photo, le prix, l’ambiance et la durée.'; }
+        if ($err !== []) { throw new HttpError(422, implode(' ', $err)); }
+        $cle = static fn (string $t): string => mb_strtolower(trim($t));
+        foreach ($liste as $x) { if ($cle((string) $x['nom']) === $cle($nom)) { throw new HttpError(409, 'Une animation porte déjà ce nom.'); } }
+        if (count($liste) >= SOC_ANIME_RESEAU_MAX) { throw new HttpError(422, 'Le réseau a déjà ' . SOC_ANIME_RESEAU_MAX . ' animations : retires-en une.'); }
+        $x = ['id' => 'm-' . bin2hex(random_bytes(4)), 'nom' => $nom, 'compo' => $compo, 'cree' => gmdate('c')];
+        $liste[] = $x;
+        socSettingPut('animations_reseau', $liste, false);
+        return [201, $vue($x) + ['code' => socAnimeCompoCode($compo)]];
+    }
+    if ($method === 'DELETE' && preg_match('#^/siege/assistant/animations/(m-[a-f0-9]{8})$#', $path, $m)) {
+        $reste = array_values(array_filter($liste, static fn ($x) => $x['id'] !== $m[1]));
+        if (count($reste) === count($liste)) { throw new HttpError(404, 'Animation inconnue.'); }
+        socSettingPut('animations_reseau', $reste, false);
+        return [200, ['id' => $m[1]]];
+    }
+    throw new HttpError(405, 'méthode non permise');
+}
+
+/**
+ * Un visuel par langue (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl ; Sam : « un post par ligne, avec le
+ * texte en français pour tous les magasins en français et le texte en néerlandais pour tous les magasins néerlandais, une
+ * visualisation du post en français et une en néerlandais ») : pour chaque langue des magasins qui peuvent publier, dans
+ * l'ordre FR puis NL, le premier de ses magasins dessiné (le magasin regardé pour sa langue, déjà dessiné), son texte, les
+ * textes de Trooper sur le visuel et son animation, et les noms des magasins de la langue.
+ */
+function socCmSiegeLangues(array $p, array $mags, array $pages, string $jour, array $phrase, ?array $autres, array $n, array $carte): array
+{
+    $parId = array_column($mags, null, 'id');
+    $vu = (string) $n['magasin'];
+    $out = [];
+    // SocVaTrace reste le dessin du magasin regardé.
+    $trace = [SocVaTrace::$svg, SocVaTrace::$textes];
+    foreach (['fr', 'nl'] as $l) {
+        $ok = array_values(array_filter($pages, static fn ($x) => $x['ok'] && $x['langue'] === $l));
+        if ($ok === []) { continue; }
+        $noms = array_map(static fn ($x) => (string) $x['nom'], $ok);
+        $ici = array_values(array_filter($ok, static fn ($x) => $x['id'] === $vu))[0] ?? null;
+        if ($ici !== null) {
+            $out[] = ['langue' => $l, 'magasin' => $vu, 'noms' => $noms, 'image' => $n['image'], 'texte' => (string) $ici['texte'], 'raison' => null] + $carte;
+            continue;
+        }
+        $m = $parId[$ok[0]['id']] ?? null;
+        SocVaTrace::$svg = null; SocVaTrace::$textes = null;
+        $r = $m !== null ? socCmSiegePrete($p, $m, $jour, $phrase, $autres, true) : ['ok' => false, 'raison' => 'magasin introuvable', 'n' => null];
+        $x = $r['n'] !== null && $r['ok'] ? $r['n'] : null;
+        $out[] = ['langue' => $l, 'magasin' => (string) $ok[0]['id'], 'noms' => $noms, 'image' => $x['image'] ?? null,
+            'texte' => (string) ($x['texte'] ?? $ok[0]['texte']), 'raison' => $x === null ? (string) ($r['raison'] ?? '') : null]
+            + ($x !== null ? socCmCarteDuDessin($x) : ['textes' => null, 'anime' => null]);
+    }
+    [SocVaTrace::$svg, SocVaTrace::$textes] = $trace;
+    return $out;
 }
 
 /**
@@ -451,7 +528,7 @@ function socCmSiegeOptions(?string $shop, ?string $produit, string $jour): array
             static fn ($m) => $m['id'] !== 'gamme')),
         'phrases' => sfCmPhrases('fr', $jour), 'phraseMax' => SF_CM_PHRASE_MAX, 'autresMax' => SF_CM_AUTRES_MAX,
         // La carte du post (18/12/2026) : les modèles d'animation, les places du texte, la longueur de chaque texte.
-        'animations' => socAnimeOptions(), 'positions' => SOC_VA_POSITIONS, 'textesMax' => SOC_VA_TEXTES_MAX,
+        'animations' => socAnimeOptions(), 'composer' => socAnimeComposer(), 'positions' => SOC_VA_POSITIONS, 'textesMax' => SOC_VA_TEXTES_MAX,
         'promotions' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) ($x['court'] ?: $x['nom']),
             'libelle' => (string) $x['libelle'], 'du' => $x['du'] ?: null, 'au' => $x['au'] ?: null, 'quand' => socPromoCreneauTexte($x, 'fr'), 'vaut' => socPromoVautLe($x, $jour)], $promos ?? []),
         'menus' => array_map(static fn ($x) => ['id' => (int) $x['id'], 'nom' => (string) $x['nom'], 'court' => (string) $x['court'], 'detail' => (string) $x['detail']], $menus ?? []),

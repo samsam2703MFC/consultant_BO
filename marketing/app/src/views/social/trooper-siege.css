@@ -151,3 +151,36 @@
 .tsg__champ input.is-change { border-color: var(--accent); }
 .tsg__champ input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
 .tsg__textes .h .tsg__lien { margin-left: auto; }
+
+/* Un post par ligne, FR et NL (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl) : au siège, une vignette par
+   langue avec son texte et ses textes du visuel, puis les réglages communs sur deux colonnes. */
+.tsg__reglages { display: contents; }
+.fcm__cartes.tsg__cartes--lignes { display: flex; flex-direction: column; gap: 14px; }
+.tsg__cartes--lignes > .tsg__carte { align-self: stretch; }
+.tsg__langue { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.tsg__langue .tsg__visuel { margin: 0; }
+.tsg__langue-qui { font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+.tsg__langue-qui b { color: var(--ink); font-weight: 600; margin-right: 4px; }
+.tsg__langue .fcm__texte { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; }
+.tsg__langue-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.tsg__langue-champs label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.tsg__langue-champs input { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; width: 100%; box-sizing: border-box; color: var(--ink); background: #fff; }
+.tsg__langue-champs input::placeholder { color: var(--muted); opacity: .85; }
+.tsg__langue-champs input.is-change { border-color: var(--accent); }
+.tsg__langue-note { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+.tsg__cartes--lignes .tsg__reglages { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 22px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tsg__cartes--lignes .tsg__reglages > * { margin: 0; min-width: 0; }
+.tsg__cartes--lignes .tsg__reglages > .tsg__mises, .tsg__cartes--lignes .tsg__reglages > .tsg__ph, .tsg__cartes--lignes .tsg__reglages > .tsg__menu,
+.tsg__cartes--lignes .tsg__reglages > .tsg__cadeau { grid-column: 1 / -1; }
+.tsg__ig-ouvrir { align-self: flex-start; margin-top: 10px; }
+
+/* Composer son animation, Mes animations (19/12/2026, api/social/src/anime.php). */
+.tsg__anime > small + .tsg__puces { margin-top: 4px; }
+.tsg__anime > .tsg__puces + small { display: block; margin-top: 8px; }
+.tsg__anime-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
+.tsg__compose { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.tsg__compose-rang { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 8px; }
+.tsg__compose-rang > small { color: var(--muted); }
+.tsg__compose-nom { display: flex; gap: 8px; align-items: center; }
+.tsg__compose-nom .fpub__champ { flex: 1; min-width: 0; }
+.tsg__cartes--lignes .tsg__reglages > .tsg__anime { grid-column: 1 / -1; }

@@ -85,6 +85,36 @@ export interface TextesVisuel {
   pied?: string
 }
 /** Un post animé : le SVG animé par CSS (polices et images incluses), que la carte montre tel quel, et sa durée. */
+/** Une animation composée partie par partie (19/12/2026) : elle s'écrit `c:texte.photo.prix.ambiance.duree`. */
+export interface CompoAnimation {
+  texte: string
+  photo: string
+  prix: string
+  ambiance: string
+  duree: number
+}
+export interface ComposerAnimation {
+  texte: { id: string; nom: string }[]
+  photo: { id: string; nom: string }[]
+  prix: { id: string; nom: string }[]
+  ambiance: { id: string; nom: string }[]
+  durees: number[]
+}
+export const codeCompo = (c: CompoAnimation) => `c:${c.texte}.${c.photo}.${c.prix}.${c.ambiance}.${c.duree}`
+export const compoDuCode = (v: string | null | undefined): CompoAnimation | null => {
+  const m = /^c:([a-z]+)\.([a-z]+)\.([a-z]+)\.([a-z]+)\.(\d+)$/.exec(v ?? '')
+  return m ? { texte: m[1], photo: m[2], prix: m[3], ambiance: m[4], duree: Number(m[5]) } : null
+}
+/** Mes animations : une composition enregistrée pour tout le réseau. */
+export interface AnimationReseau {
+  id: string
+  nom: string
+  compo: CompoAnimation
+}
+export const enregistrerAnimation = (nom: string, compo: CompoAnimation) =>
+  socialApi<AnimationReseau & { code: string }>('POST', '/siege/assistant/animations', { nom, compo })
+export const retirerAnimation = (id: string) => socialApi<{ id: string }>('DELETE', `/siege/assistant/animations/${encodeURIComponent(id)}`)
+
 export interface AnimationSiege {
   modele: string
   svg: string
@@ -164,7 +194,10 @@ export interface OptionsSiege {
   promosLues: boolean
   menusLus: boolean
   /** La carte du post (18/12/2026) : les modèles d'animation, les places du texte, la longueur de chaque texte. */
-  animations?: { id: string; nom: string }[]
+  /** Les modèles, puis « Mes animations » du réseau (`reseau`, avec leur composition). */
+  animations?: { id: string; nom: string; compo?: CompoAnimation | null; reseau?: boolean }[]
+  /** Ce que « Composer » propose (19/12/2026, api/social/src/anime.php). */
+  composer?: ComposerAnimation
   positions?: PositionTexte[]
   textesMax?: Partial<Record<keyof TextesVisuel, number>>
 }
@@ -214,6 +247,23 @@ export interface ApercuSiege {
   /** Les textes de Trooper sur le visuel du magasin regardé (avant ceux de la carte). */
   textes?: TextesVisuel | null
   /** Le post animé du magasin regardé ; null : une photo. */
+  anime?: AnimationSiege | null
+  /** Un visuel par langue, FR puis NL (18/12/2026, maquette docs/maquettes/posts-en-lignes-fr-nl). */
+  langues?: LangueSiege[]
+}
+/** Le post d'une langue : le premier de ses magasins dessiné, pour tous les magasins de la langue. */
+export interface LangueSiege {
+  langue: 'fr' | 'nl'
+  /** Le magasin dessiné. */
+  magasin: string
+  /** Les magasins de la langue qui reçoivent ce post. */
+  noms: string[]
+  image: string | null
+  texte: string
+  /** Pas de visuel : pourquoi. */
+  raison: string | null
+  /** Les textes de Trooper sur ce visuel. */
+  textes?: TextesVisuel | null
   anime?: AnimationSiege | null
 }
 export interface ProduitSiege {
@@ -307,6 +357,8 @@ export interface EtatEditeur extends Omit<EtatSiege, 'calendrier'> {
 }
 export interface ApiEditeur {
   mode: 'siege' | 'magasin'
+  /** Mes animations (le siège seulement : un réglage du réseau). */
+  animations?: { enregistrer: (nom: string, compo: CompoAnimation) => Promise<AnimationReseau & { code: string }>; retirer: (id: string) => Promise<{ id: string }> }
   lire: () => Promise<EtatEditeur>
   demander: (corps: object) => Promise<ReponseSiege>
   /** `instagram` : le siège seulement (le magasin n'a pas Instagram). */
@@ -322,6 +374,7 @@ export interface ApiEditeur {
 
 export const apiSiege: ApiEditeur = {
   mode: 'siege',
+  animations: { enregistrer: enregistrerAnimation, retirer: retirerAnimation },
   lire: lireTrooperSiege,
   demander: demanderSiege,
   apercu: apercuSiege,
