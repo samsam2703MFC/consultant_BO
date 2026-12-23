@@ -1,0 +1,368 @@
+{
+ "version": "2026-12-21",
+ "objet": "Plateaux fromages : fromages et grammage par personne ; tartes de 28 cm, tartes aux fruits frais et quiches : pour 8 à 10 personnes — information_1 (FR) et information_2 (NL)",
+ "decision": "Sam, 21/12/2026 : « dans la description des plateaux fromages mettre une description des types de fromages et du grammage par personne, et le mettre pour toutes les tartes et les quiches entre 8 et 10 personnes » ; composition « comme le plateau apéritif » ; tartes de 28 cm et toutes les quiches",
+ "produits": [
+  {
+   "id": 2200001,
+   "nom": "Plateau de fromage",
+   "information_1": "Plateau de fromages à partager : comté, gruyère, tomme de montagne, mimolette et vieux gouda, 250 g par personne (50 g de chacun). Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Kaasplateau om te delen: comté, gruyère, bergtomme, mimolette en oude gouda, 250 g per persoon (50 g van elk). Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel.",
+   "source": "composition du plateau apéritif (recette TF Buddy 206), choix de Sam du 21/12/2026"
+  },
+  {
+   "id": 2200004,
+   "nom": "Plateau de fromage & salaisons",
+   "information_1": "Plateau à partager : 250 g de fromages par personne (comté, gruyère, tomme de montagne, mimolette, vieux gouda) et 100 g de salaisons italiennes. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Plateau om te delen: 250 g kaas per persoon (comté, gruyère, bergtomme, mimolette, oude gouda) en 100 g Italiaanse charcuterie. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel.",
+   "source": "composition du plateau apéritif (recette TF Buddy 206), choix de Sam du 21/12/2026"
+  },
+  {
+   "id": 2200002,
+   "nom": "Plateau apéritif",
+   "information_1": "Plateau apéritif : 250 g de fromages par personne (comté, gruyère, tomme de montagne, mimolette, vieux gouda) et 100 g de salaisons italiennes. Avec ½ pain tradition ou ½ baguette par personne, au choix en magasin.",
+   "information_2": "Aperitiefplateau: 250 g kaas per persoon (comté, gruyère, bergtomme, mimolette, oude gouda) en 100 g Italiaanse charcuterie. Met ½ traditiebrood of ½ stokbrood per persoon, naar keuze in de winkel.",
+   "source": "recette TF Buddy 206 : 5 fromages × 50 g, 4 salaisons × 25 g par personne"
+  },
+  {
+   "id": 6700237,
+   "nom": "Abricot",
+   "information_1": "Tarte aux abricots sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Abrikozentaart op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux abricots sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Abrikozentaart op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700238,
+   "nom": "Abricot & Cerise",
+   "information_1": "Tarte aux abricots et aux cerises sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Taart met abrikozen en kersen op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux abricots et aux cerises sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Taart met abrikozen en kersen op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700239,
+   "nom": "Abricot & Rhubarbe",
+   "information_1": "Tarte aux abricots et à la rhubarbe sur une pâte levée, avec des amandes. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Taart met abrikozen en rabarber op gerezen deeg, met amandelen. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux abricots et à la rhubarbe sur une pâte levée, avec des amandes. Une tarte de 28 cm.",
+   "avant_2": "Taart met abrikozen en rabarber op gerezen deeg, met amandelen. Een taart van 28 cm."
+  },
+  {
+   "id": 6700231,
+   "nom": "Brookie",
+   "information_1": "Brookie : un brownie au chocolat noir et une pâte à cookie, avec noix de pécan et noisettes. Format de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Brookie: een brownie van pure chocolade en koekjesdeeg, met pecannoten en hazelnoten. Formaat van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Brookie : un brownie au chocolat noir et une pâte à cookie, avec noix de pécan et noisettes. Format de 28 cm.",
+   "avant_2": "Brookie: een brownie van pure chocolade en koekjesdeeg, met pecannoten en hazelnoten. Formaat van 28 cm."
+  },
+  {
+   "id": 6700230,
+   "nom": "Brownies",
+   "information_1": "Brownie au chocolat noir. Format de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Brownie van pure chocolade. Formaat van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Brownie au chocolat noir. Format de 28 cm.",
+   "avant_2": "Brownie van pure chocolade. Formaat van 28 cm."
+  },
+  {
+   "id": 6700279,
+   "nom": "Bréslienne",
+   "information_1": "Tarte flan à la brésilienne : un flan aux œufs et au lait sur une pâte sucrée, avec de la crème fraîche et des éclats de noisettes caramélisées. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Vlaaitaart op zijn Braziliaans: een vla van eieren en melk op zoet deeg, met verse room en stukjes gekarameliseerde hazelnoot. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte flan à la brésilienne : un flan aux œufs et au lait sur une pâte sucrée, avec de la crème fraîche et des éclats de noisettes caramélisées. Une tarte de 28 cm.",
+   "avant_2": "Vlaaitaart op zijn Braziliaans: een vla van eieren en melk op zoet deeg, met verse room en stukjes gekarameliseerde hazelnoot. Een taart van 28 cm."
+  },
+  {
+   "id": 6700234,
+   "nom": "Cerise",
+   "information_1": "Tarte aux cerises sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Kersentaart op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux cerises sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Kersentaart op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700280,
+   "nom": "Flan Breton",
+   "information_1": "Flan breton : un flan aux œufs et au lait sur une pâte sucrée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Bretoense vlaai: een vla van eieren en melk op zoet deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Flan breton : un flan aux œufs et au lait sur une pâte sucrée. Une tarte de 28 cm.",
+   "avant_2": "Bretoense vlaai: een vla van eieren en melk op zoet deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700285,
+   "nom": "Frangipane",
+   "information_1": "Tarte à la frangipane, une crème d'amandes moelleuse sur une pâte sucrée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Frangipanetaart: een smeuïge amandelcrème op zoet deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte à la frangipane, une crème d'amandes moelleuse sur une pâte sucrée. Une tarte de 28 cm.",
+   "avant_2": "Frangipanetaart: een smeuïge amandelcrème op zoet deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700240,
+   "nom": "Frangipane & Abricots",
+   "information_1": "Tarte à la frangipane et aux abricots, sur une pâte sucrée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Frangipanetaart met abrikozen op zoet deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte à la frangipane et aux abricots, sur une pâte sucrée. Une tarte de 28 cm.",
+   "avant_2": "Frangipanetaart met abrikozen op zoet deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700241,
+   "nom": "Frangipane & Poire",
+   "information_1": "Tarte à la frangipane et aux poires, sur une pâte sucrée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Frangipanetaart met peren op zoet deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte à la frangipane et aux poires, sur une pâte sucrée. Une tarte de 28 cm.",
+   "avant_2": "Frangipanetaart met peren op zoet deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700284,
+   "nom": "Frangipane & Pommes",
+   "information_1": "Tarte à la frangipane et aux pommes, sur une pâte sucrée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Frangipanetaart met appel op zoet deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte à la frangipane et aux pommes, sur une pâte sucrée. Une tarte de 28 cm.",
+   "avant_2": "Frangipanetaart met appel op zoet deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700233,
+   "nom": "Fromage",
+   "information_1": "Tarte au fromage blanc, crémeuse, sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Romige kaastaart met verse kaas op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte au fromage blanc, crémeuse, sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Romige kaastaart met verse kaas op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700242,
+   "nom": "Groseille",
+   "information_1": "Tarte aux groseilles vertes, parfumée à la cannelle, sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Taart met kruisbessen, op smaak gebracht met kaneel, op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux groseilles vertes, parfumée à la cannelle, sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Taart met kruisbessen, op smaak gebracht met kaneel, op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700243,
+   "nom": "Moelleux au chocolat",
+   "information_1": "Moelleux au chocolat noir, en tarte. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Smeuïge taart van pure chocolade. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Moelleux au chocolat noir, en tarte. Une tarte de 28 cm.",
+   "avant_2": "Smeuïge taart van pure chocolade. Een taart van 28 cm."
+  },
+  {
+   "id": 6700283,
+   "nom": "Plusieurs Fruits",
+   "information_1": "Tarte aux fruits : poires, abricots et cerises, sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Fruittaart met peren, abrikozen en kersen op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux fruits : poires, abricots et cerises, sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Fruittaart met peren, abrikozen en kersen op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700244,
+   "nom": "Poires & Chocolat",
+   "information_1": "Tarte aux poires et au chocolat, sur une crème pâtissière et une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Taart met peren en chocolade, op banketbakkersroom en gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux poires et au chocolat, sur une crème pâtissière et une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Taart met peren en chocolade, op banketbakkersroom en gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700229,
+   "nom": "Pommes Amandes",
+   "information_1": "Tarte aux pommes et aux amandes, sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Taart met appel en amandelen op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux pommes et aux amandes, sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Taart met appel en amandelen op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700232,
+   "nom": "Pommes Parisienne",
+   "information_1": "Tarte parisienne aux pommes : des pommes et une crème pâtissière sous une couche moelleuse aux amandes. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Parisiennetaart met appel: appel en banketbakkersroom onder een smeuïge laag met amandelen. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte parisienne aux pommes : des pommes et une crème pâtissière sous une couche moelleuse aux amandes. Une tarte de 28 cm.",
+   "avant_2": "Parisiennetaart met appel: appel en banketbakkersroom onder een smeuïge laag met amandelen. Een taart van 28 cm."
+  },
+  {
+   "id": 6700228,
+   "nom": "Pommes Tranches",
+   "information_1": "Tarte aux pommes en tranches sur une crème pâtissière. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Taart met appelschijfjes op banketbakkersroom. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux pommes en tranches sur une crème pâtissière. Une tarte de 28 cm.",
+   "avant_2": "Taart met appelschijfjes op banketbakkersroom. Een taart van 28 cm."
+  },
+  {
+   "id": 6700235,
+   "nom": "Rhubarbe",
+   "information_1": "Tarte à la rhubarbe sur une pâte levée, avec des amandes. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Rabarbertaart op gerezen deeg, met amandelen. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte à la rhubarbe sur une pâte levée, avec des amandes. Une tarte de 28 cm.",
+   "avant_2": "Rabarbertaart op gerezen deeg, met amandelen. Een taart van 28 cm."
+  },
+  {
+   "id": 6700245,
+   "nom": "Rhubarbe & Fraises",
+   "information_1": "Tarte à la rhubarbe et aux fraises sur une pâte levée. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Taart met rabarber en aardbeien op gerezen deeg. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte à la rhubarbe et aux fraises sur une pâte levée. Une tarte de 28 cm.",
+   "avant_2": "Taart met rabarber en aardbeien op gerezen deeg. Een taart van 28 cm."
+  },
+  {
+   "id": 6700248,
+   "nom": "Rhubarbe Parisienne",
+   "information_1": "Tarte parisienne à la rhubarbe, sous une couche moelleuse aux amandes. Une tarte de 28 cm, pour 8 à 10 personnes.",
+   "information_2": "Parisiennetaart met rabarber, onder een smeuïge laag met amandelen. Een taart van 28 cm, voor 8 tot 10 personen.",
+   "avant_1": "Tarte parisienne à la rhubarbe, sous une couche moelleuse aux amandes. Une tarte de 28 cm.",
+   "avant_2": "Parisiennetaart met rabarber, onder een smeuïge laag met amandelen. Een taart van 28 cm."
+  },
+  {
+   "id": 1121004,
+   "nom": "Tarte Banane",
+   "information_1": "Tarte aux bananes sur une crème pâtissière, avec de la crème fraîche. Pour 8 à 10 personnes.",
+   "information_2": "Bananentaart op banketbakkersroom, met verse room. Voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux bananes sur une crème pâtissière, avec de la crème fraîche.",
+   "avant_2": "Bananentaart op banketbakkersroom, met verse room."
+  },
+  {
+   "id": 1121003,
+   "nom": "Tarte TuttiFrutti",
+   "information_1": "Tarte aux fruits frais sur une crème pâtissière : ananas, fraises, groseilles, kiwis et melon, avec de la crème fraîche. Pour 8 à 10 personnes.",
+   "information_2": "Taart met vers fruit op banketbakkersroom: ananas, aardbeien, aalbessen, kiwi en meloen, met verse room. Voor 8 tot 10 personen.",
+   "avant_1": "Tarte aux fruits frais sur une crème pâtissière : ananas, fraises, groseilles, kiwis et melon, avec de la crème fraîche.",
+   "avant_2": "Taart met vers fruit op banketbakkersroom: ananas, aardbeien, aalbessen, kiwi en meloen, met verse room."
+  },
+  {
+   "id": 1410005,
+   "nom": "Quiche Grecque",
+   "information_1": "Quiche grecque aux épinards, tomates, fromage de type feta et olives noires, parfumée à l'ail et au thym. Pour 8 à 10 personnes.",
+   "information_2": "Griekse quiche met spinazie, tomaten, kaas van het fetatype en zwarte olijven, op smaak gebracht met look en tijm. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche grecque aux épinards, tomates, fromage de type feta et olives noires, parfumée à l'ail et au thym.",
+   "avant_2": "Griekse quiche met spinazie, tomaten, kaas van het fetatype en zwarte olijven, op smaak gebracht met look en tijm."
+  },
+  {
+   "id": 1410004,
+   "nom": "Quiche Jambon & Chicons",
+   "information_1": "Quiche au jambon et aux chicons, dans un appareil crémeux aux œufs. Pour 8 à 10 personnes.",
+   "information_2": "Quiche met ham en witloof in een romige eiervulling. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche au jambon et aux chicons, dans un appareil crémeux aux œufs.",
+   "avant_2": "Quiche met ham en witloof in een romige eiervulling."
+  },
+  {
+   "id": 1410003,
+   "nom": "Quiche Lorraine",
+   "information_1": "Quiche lorraine au jambon, fromage et poireaux, dans un appareil crémeux aux œufs. Pour 8 à 10 personnes.",
+   "information_2": "Quiche lorraine met ham, kaas en prei in een romige eiervulling. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche lorraine au jambon, fromage et poireaux, dans un appareil crémeux aux œufs.",
+   "avant_2": "Quiche lorraine met ham, kaas en prei in een romige eiervulling."
+  },
+  {
+   "id": 1410012,
+   "nom": "Quiche Montagnarde",
+   "information_1": "Quiche montagnarde aux pommes de terre, lard et fromage fumé, avec une note de champignons. Pour 8 à 10 personnes.",
+   "information_2": "Bergquiche met aardappelen, spek en gerookte kaas, met een vleugje champignon. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche montagnarde aux pommes de terre, lard et fromage fumé, avec une note de champignons.",
+   "avant_2": "Bergquiche met aardappelen, spek en gerookte kaas, met een vleugje champignon."
+  },
+  {
+   "id": 1410016,
+   "nom": "Quiche Poulet & Gorgonzola",
+   "information_1": "Quiche fondante au poulet et au gorgonzola, avec épinards et brocoli. Pour 8 à 10 personnes.",
+   "information_2": "Smeuïge quiche met kip en gorgonzola, met spinazie en broccoli. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche fondante au poulet et au gorgonzola, avec épinards et brocoli.",
+   "avant_2": "Smeuïge quiche met kip en gorgonzola, met spinazie en broccoli."
+  },
+  {
+   "id": 1410015,
+   "nom": "Quiche aux champignons",
+   "information_1": "Quiche aux champignons de Paris et aux oignons, dans un appareil crémeux aux œufs. Pour 8 à 10 personnes.",
+   "information_2": "Quiche met champignons en uien in een romige eiervulling. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche aux champignons de Paris et aux oignons, dans un appareil crémeux aux œufs.",
+   "avant_2": "Quiche met champignons en uien in een romige eiervulling."
+  },
+  {
+   "id": 1410013,
+   "nom": "Quiche boeufs & curry de légumes",
+   "information_1": "Quiche au bœuf et aux légumes au curry (poivrons, courgettes, tomates), avec une touche fruitée de poire. Pour 8 à 10 personnes.",
+   "information_2": "Quiche met rundvlees en currygroenten (paprika, courgette, tomaat), met een fruitig toetsje peer. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche au bœuf et aux légumes au curry (poivrons, courgettes, tomates), avec une touche fruitée de poire.",
+   "avant_2": "Quiche met rundvlees en currygroenten (paprika, courgette, tomaat), met een fruitig toetsje peer."
+  },
+  {
+   "id": 1410010,
+   "nom": "Quiche feta, aubergines & citron",
+   "information_1": "Quiche aux aubergines et courgettes, au fromage de type feta et au zeste de citron. Pour 8 à 10 personnes.",
+   "information_2": "Quiche met aubergine en courgette, kaas van het fetatype en citroenschil. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche aux aubergines et courgettes, au fromage de type feta et au zeste de citron.",
+   "avant_2": "Quiche met aubergine en courgette, kaas van het fetatype en citroenschil."
+  },
+  {
+   "id": 1410008,
+   "nom": "Quiche légumes du soleil – ⌀ 19 cm",
+   "information_1": "Quiche aux légumes façon tian, avec carottes, aubergines et courgettes, de 19 cm. Pour 8 à 10 personnes.",
+   "information_2": "Groentequiche op zijn tian, met wortelen, aubergine en courgette, van 19 cm. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche aux légumes façon tian, avec carottes, aubergines et courgettes, de 19 cm.",
+   "avant_2": "Groentequiche op zijn tian, met wortelen, aubergine en courgette, van 19 cm."
+  },
+  {
+   "id": 1410007,
+   "nom": "Quiche roquette, chèvre & miel",
+   "information_1": "Quiche au fromage de chèvre, à la roquette et au miel, entre sucré et salé. Pour 8 à 10 personnes.",
+   "information_2": "Quiche met geitenkaas, rucola en honing, zoet en zout tegelijk. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche au fromage de chèvre, à la roquette et au miel, entre sucré et salé.",
+   "avant_2": "Quiche met geitenkaas, rucola en honing, zoet en zout tegelijk."
+  },
+  {
+   "id": 1410006,
+   "nom": "Quiche saumon & épinards",
+   "information_1": "Quiche au saumon et aux épinards, avec une pointe de brocoli et d'aneth. Pour 8 à 10 personnes.",
+   "information_2": "Quiche met zalm en spinazie, met een vleugje broccoli en dille. Voor 8 tot 10 personen.",
+   "avant_1": "Quiche au saumon et aux épinards, avec une pointe de brocoli et d'aneth.",
+   "avant_2": "Quiche met zalm en spinazie, met een vleugje broccoli en dille."
+  }
+ ],
+ "non_envoyes": [
+  {
+   "id": 1150023,
+   "nom": "Bleuet",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 6700282,
+   "nom": "Flan Brésilienne",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 6700281,
+   "nom": "Flan Framboise",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 6700286,
+   "nom": "Frangipane & Cerises",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 6700246,
+   "nom": "Riz",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 6700247,
+   "nom": "Riz Croustillant",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 1121005,
+   "nom": "Tarte Banane - Fraises",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 1121001,
+   "nom": "Tarte Fraises",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 1410001,
+   "nom": "Quiche au Fromage Fumé, Tomate & Basilic",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  },
+  {
+   "id": 1410011,
+   "nom": "Quiche lardons, chèvre & tomates",
+   "raison": "Pas encore de description dans TF Buddy (texte laissé de côté dans fiches-webshop ou fiches-quiches, pour la raison qui y est écrite) : « pour 8 à 10 personnes » s'ajoutera avec sa description."
+  }
+ ]
+}
