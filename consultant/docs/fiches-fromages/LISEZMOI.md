@@ -12,3 +12,7 @@ nom dit.
 
 Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-fromages`, `confirmer` =
 `essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.
+
+Depuis le 21/12/2026, les trois plateaux de fromages (2200001, 2200002, 2200004) ont un texte plus récent, avec les fromages
+et le grammage par personne, dans `../fiches-portions/LISEZMOI.md`. Renvoyer ce plan avec
+`REMPLACER` après `fiches-portions` remettrait l'ancien texte, sans la portion ; sans `REMPLACER`, un texte différent est sauté.

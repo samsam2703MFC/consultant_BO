@@ -45,3 +45,7 @@ ou de celle de la cuisine centrale (ERP SLFood) pour ses produits (`source`).
 
 Envoi : Actions › « Envoi — fiches produits à TF Buddy » › Run workflow, `plan` = `fiches-webshop`, `confirmer` =
 `essai` puis `ECRIRE`. Tests : `php consultant/bin/tests_fiches_produits.php`.
+
+Depuis le 21/12/2026, 25 produits de ce plan (tartes et formats de 28 cm, tartes aux fruits frais) ont un texte plus récent,
+avec « pour 8 à 10 personnes », dans `../fiches-portions/LISEZMOI.md`. Renvoyer ce plan avec
+`REMPLACER` après `fiches-portions` remettrait l'ancien texte, sans la portion ; sans `REMPLACER`, un texte différent est sauté.

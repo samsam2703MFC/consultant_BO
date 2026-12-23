@@ -29,3 +29,7 @@ Le 16/12/2026 (plan 2026-12-16), Sam : « ça doit être une description commerc
 recettes reste dans le plan (`ingredients_fr`, `ingredients_nl`), elle n'est pas envoyée. Envoi avec `remplacer` = `REMPLACER`.
 Le même jour : plus de « cuit », « fini » ni « réchauffé » en boutique dans les textes (Sam, « éviter les cuit en boutique et fini en boutique »).
 Toujours le 16/12/2026 : pas de texte pompeux, une description simple et gourmande sans exagérer (Sam).
+
+Depuis le 21/12/2026, les 11 quiches envoyées par ce plan ont un texte plus récent, avec « Pour 8 à 10 personnes », dans
+`../fiches-portions/LISEZMOI.md`. Renvoyer ce plan avec
+`REMPLACER` après `fiches-portions` remettrait l'ancien texte, sans la portion ; sans `REMPLACER`, un texte différent est sauté.
