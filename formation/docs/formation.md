@@ -1830,6 +1830,15 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   livraisons du cockpit lancées du 19/12 06:03 au 21/12 03:58 UTC ont échoué au transfert ; celle du 19/12 04:18 a échoué
   à l'étape de l'ERP. Ce que la branche de déploiement porte depuis n'est donc pas forcément en ligne.
 
+### Passe du 23/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : 503 « upstream connect error … connection timeout » au
+  module, à l'API et au dashboard (04:26–04:29 UTC), quatrième jour de suite.
+- La livraison du 22/12 et celle du 23/12 ont échoué elles aussi ; celle du 23/12 : « ssh: connect to host … port 22:
+  Connection timed out ». Dernière livraison réussie du cockpit : 19/12 04:03 UTC.
+- Thème 32, « à rédiger » : le pain offert avec les plateaux de fromage. Les promotions ne sont pas encore créées dans
+  TF Buddy et l'arrondi reste à vérifier sur des paniers d'essai.
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
