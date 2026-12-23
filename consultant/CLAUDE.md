@@ -161,6 +161,13 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   posé par le plan, jamais repris du modèle (Sam, « Poser le gluten », 11/12/2026). `POST /products` en production veut aussi
   `nutriscore`, `allergene`, `expected_margin`… (sans eux : HTTP 500 `FAILED_INSERT_PRODUCT`). Lancé par
   `.github/workflows/creer-produit.yml` (essai, ECRIRE). Tests : `php consultant/bin/tests_creer_produit.php`.
+- **Composer un produit** (23/12/2026, Sam : recettes et allergènes des « Zakouskis » n° 6700300, d'après sa fiche) :
+  `bin/composer_produit.php` donne à un produit existant, d'après un plan (`docs/compositions/*.json`), son texte `allergene`
+  (contient et traces : TF Buddy n'a pas de champ « traces »), une matière à la pièce par composant avec ses allergènes
+  (`POST /materials`, sans prix : le coût reste incomplet) et sa recette (`POST /recipes`), dont viennent les ingrédients et
+  les allergènes du webshop. Les pièces par boîte se disent au lancement, jamais devinées ; sans elles, seul le texte
+  s'écrit. Une recette déjà là n'est jamais remplacée. Lancé par `.github/workflows/composer-produit.yml` (essai, ECRIRE).
+  Tests : `php consultant/bin/tests_composer_produit.php`.
 - **Créer une promotion** (22/12/2026, Sam : plateaux de fromage, 1 pain tradition ou 1 baguette offert par 2 personnes,
   arrondi vers le haut, sans le pain noix & sésame) : `bin/creer_promotion.php` crée dans TF Buddy, avec le compte admin du
   cockpit, les promotions « achetez X, recevez Y » d'un plan (`docs/promotions/*.json`) : `POST /admin/promotions/buy-x-get-y`,

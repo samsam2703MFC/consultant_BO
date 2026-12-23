@@ -1,0 +1,103 @@
+{
+  "version": "2026-12-23",
+  "source": "Sam, 23/12/2026 : fiche PDF « Zakouskis — Ingrédients & allergènes » (6 recettes, tableau des 14 allergènes). « ingredients_fr » et « traces_fr » recopient la fiche ; ils restent ici, TF Buddy ne reçoit que les intitulés, les allergènes et le texte « allergene ». La fiche ne donne ni quantités ni prix : les pièces se disent au lancement (champ « pieces »).",
+  "produit": {
+    "id": 6700300,
+    "nom": "Zakouskis"
+  },
+  "allergene": "Contient : céréales contenant du gluten (blé), lait, œufs, poissons (saumon). Traces possibles : autres céréales contenant du gluten (seigle, orge, avoine, épeautre, blé de Khorasan), crustacés, mollusques, soja, fruits à coque, céleri, moutarde, graines de sésame.",
+  "magasin_relecture": 2,
+  "matiere": {
+    "id_category": 63000,
+    "source_type": "CENTRAL",
+    "tva": 6
+  },
+  "composants": [
+    {
+      "cle": "champignons",
+      "nom": "Feuilleté aux champignons",
+      "allergenes": [
+        "cereals_gluten",
+        "milk"
+      ],
+      "ingredients_fr": {
+        "Feuilleté": "Farine de blé, huiles végétales de palme et de navette, eau, sel, protéine de pois.",
+        "Garniture": "Champignons, échalotes, crème à 35 % de MG (lait), lait entier, persil, ciboulette, sel et poivre.",
+        "Roux blanc": "Farine de blé et graisse de palme.",
+        "Bouillon de légumes": "Maltodextrine, sel, extrait de levure, arômes, sucre, huile de tournesol, oignon, épices (racine de livèche, ail, curcuma) et jus de carotte."
+      },
+      "traces_fr": "Seigle, orge, avoine, épeautre et blé de Khorasan."
+    },
+    {
+      "cle": "asperges",
+      "nom": "Feuilleté aux asperges",
+      "allergenes": [
+        "cereals_gluten",
+        "milk"
+      ],
+      "ingredients_fr": {
+        "Feuilleté": "Farine de blé, huiles végétales de palme et de navette, eau, sel, protéine de pois.",
+        "Garniture": "Asperges, crème à 35 % de MG (lait), lait entier, ciboulette, sel et poivre.",
+        "Roux blanc": "Farine de blé et graisse de palme.",
+        "Bouillon de légumes": "Maltodextrine, sel, extrait de levure, arômes, sucre, huile de tournesol, oignon, épices (racine de livèche, ail, curcuma) et jus de carotte."
+      },
+      "traces_fr": "Seigle, orge, avoine, épeautre et blé de Khorasan."
+    },
+    {
+      "cle": "saumon",
+      "nom": "Corolle aux deux saumons",
+      "allergenes": [
+        "cereals_gluten",
+        "milk",
+        "eggs",
+        "fish"
+      ],
+      "ingredients_fr": {
+        "Corolle": "Eau, farine de blé, blanc d’œuf déshydraté, huile de tournesol, œufs en poudre, sel et levure désactivée. Les œufs proviennent de poules élevées en plein air.",
+        "Garniture": "Saumon frais et saumon fumé, ciboulette, aneth, persil, crème à 35 % de MG (lait), blanc d’œuf, poivre et sel."
+      },
+      "traces_fr": "Crustacés, soja, fruits à coque et mollusques (corolle)."
+    },
+    {
+      "cle": "risotto",
+      "nom": "Gaufrette de risotto et crème de marrons",
+      "allergenes": [
+        "cereals_gluten",
+        "milk"
+      ],
+      "ingredients_fr": {
+        "Gaufrette": "Riz arborio, huile, échalote, sel, poivre et farine de tapioca.",
+        "Crème de marrons": "Marrons cuits, crème à 35 % de MG (lait) et lait entier.",
+        "Roux blanc": "Farine de blé et graisse de palme."
+      },
+      "traces_fr": null
+    },
+    {
+      "cle": "croque",
+      "nom": "Croque-monsieur à la dinde halal",
+      "allergenes": [
+        "cereals_gluten",
+        "milk"
+      ],
+      "ingredients_fr": {
+        "Pain de mie": "Farine de blé (farine de blé, gluten de blé, farine de malt), eau, huile de tournesol, levure, sucre, lait écrémé en poudre, sel, farine de fèves, gluten de blé, émulsifiants (E471, E481), acidifiant (E330) et antioxydant (E300).",
+        "Garniture": "Filet de dinde halal, gouda (lait) et beurre végétal."
+      },
+      "traces_fr": "Œufs, soja, fruits à coque, céleri, moutarde et graines de sésame (pain de mie)."
+    },
+    {
+      "cle": "tartiflette",
+      "nom": "Tartelette façon tartiflette",
+      "allergenes": [
+        "cereals_gluten",
+        "milk"
+      ],
+      "ingredients_fr": {
+        "Coupelle": "Farine de blé, huile de colza, émulsifiant (E471), eau, sel, fibres de blé, sirop de sucre inverti, épaississant (E401) et correcteur d’acidité (E327).",
+        "Garniture": "Lardinettes de dinde halal, fromage à tartiflette (lait), crème à 35 % de MG (lait), lait entier, sel et poivre.",
+        "Roux blanc": "Farine de blé et graisse de palme."
+      },
+      "traces_fr": null
+    }
+  ]
+}
