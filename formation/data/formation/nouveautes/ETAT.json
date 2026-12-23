@@ -1,9 +1,9 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "397e7bd7be3be46dca7f318f370a018b5d651640",
-  "dernierCommitLuLe": "2026-12-21T04:57:55+01:00",
-  "passeLe": "2026-12-22",
-  "prochainNumero": 32,
+  "dernierCommitLu": "f798bd60f1b63a167494c191c97939e99d18bd94",
+  "dernierCommitLuLe": "2026-12-23T05:00:16+01:00",
+  "passeLe": "2026-12-23",
+  "prochainNumero": 33,
   "themes": [
     {
       "n": 1,
@@ -622,6 +622,11 @@
           "le": "2026-12-22",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
+        },
+        {
+          "le": "2026-12-23",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -669,6 +674,11 @@
           "le": "2026-12-22",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
+        },
+        {
+          "le": "2026-12-23",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -701,6 +711,11 @@
           "le": "2026-12-22",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
+        },
+        {
+          "le": "2026-12-23",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -741,8 +756,25 @@
           "le": "2026-12-22",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; depuis GitHub, le port 22 est en délai dépassé depuis le 19/12"
+        },
+        {
+          "le": "2026-12-23",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
+    },
+    {
+      "n": 32,
+      "theme": "Le pain offert avec les plateaux de fromage : 1 pain tradition ou 1 baguette pour 2 personnes, arrondi vers le haut, sans le pain noix & sésame",
+      "id": "art-pain-offert-plateau",
+      "sources": [
+        "2679e212",
+        "2026-12-22T07:44:27Z Promotions : créer les promotions « achetez X, recevez Y » depuis le cockpit"
+      ],
+      "etat": "a_rediger",
+      "proposeLe": "2026-12-23",
+      "note": "À rédiger quand les promotions existent dans TF Buddy : l'action « Promotions — créer une promotion dans TF Buddy » (creer-promotion.yml) n'a encore jamais tourné au 23/12, et l'arrondi reste à vérifier sur des paniers d'essai à Corbais (consultant/docs/promotions/LISEZMOI.md). Vérifier d'abord au module qu'aucun document ne couvre déjà le sujet."
     }
   ],
   "ecartes": [
@@ -1923,6 +1955,34 @@
       ],
       "raison": "documentation des routines (ERP production)",
       "le": "2026-12-21"
+    },
+    {
+      "sujet": "Fiches produits du webshop : plateaux de fromage (fromages, grammage par personne), tartes et quiches « pour 8 à 10 personnes »",
+      "sources": [
+        "b7fffe19",
+        "2026-12-22T07:44:27Z"
+      ],
+      "raison": "textes des fiches produits, sans geste nouveau en magasin ; envoi à TF Buddy pas encore lancé (dernier run de l'action le 16/12)",
+      "le": "2026-12-23"
+    },
+    {
+      "sujet": "Maquette du webshop : femme enceinte, allergies, remarque, produits liés",
+      "sources": [
+        "33976f92",
+        "6fffa614",
+        "93eb632c"
+      ],
+      "raison": "maquette, rien n'est codé",
+      "le": "2026-12-23"
+    },
+    {
+      "sujet": "Manuels du 23/12 : promotions créées d'après un plan, fiches et portions",
+      "sources": [
+        "31836f63",
+        "2026-12-23T03:59:57Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-23"
     }
   ],
   "misesAJourSignalees": [
