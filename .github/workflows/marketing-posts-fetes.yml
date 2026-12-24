@@ -30,6 +30,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: marketing/app/docs/maquettes/posts-fetes-2026
+      - name: Le serveur répond-il ?
+        run: |
+          ouvert() { timeout 12 bash -c "exec 3<>/dev/tcp/$SSH_HOST/$1" 2>/dev/null; }
+          for p in 80 443 "$SSH_PORT"; do ouvert "$p" && echo "port $p : ouvert" || echo "port $p : pas de réponse"; done | tee ports.txt
+          for u in http://$SSH_HOST/marketing/ https://$SSH_HOST/social/api/v1/social/status; do
+            echo "$u : HTTP $(curl -sk -m 15 -o /dev/null -w '%{http_code}' "$u")"
+          done | tee -a ports.txt
+          { echo '## Le serveur'; echo '```'; cat ports.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          for i in 1 2 3 4; do ouvert "$SSH_PORT" && exit 0; sleep 15; done
+          echo "::error title=Serveur::le port $SSH_PORT ne répond pas : rien n'a été lu ni déposé"; exit 1
       - name: Le dépôt, au Social en ligne
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
