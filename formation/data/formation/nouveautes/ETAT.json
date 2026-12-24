@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "f798bd60f1b63a167494c191c97939e99d18bd94",
-  "dernierCommitLuLe": "2026-12-23T05:00:16+01:00",
-  "passeLe": "2026-12-23",
+  "dernierCommitLu": "1bab2818b33d77bbc90034b79f41e7873be1e1ce",
+  "dernierCommitLuLe": "2026-12-24T04:58:46+01:00",
+  "passeLe": "2026-12-24",
   "prochainNumero": 33,
   "themes": [
     {
@@ -627,6 +627,11 @@
           "le": "2026-12-23",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-24",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:25 à 04:28 UTC) ; la livraison du 24/12 (run 51505024441) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -679,6 +684,11 @@
           "le": "2026-12-23",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-24",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:25 à 04:28 UTC) ; la livraison du 24/12 (run 51505024441) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -716,6 +726,11 @@
           "le": "2026-12-23",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-24",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:25 à 04:28 UTC) ; la livraison du 24/12 (run 51505024441) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -761,6 +776,11 @@
           "le": "2026-12-23",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:26 à 04:28 UTC) ; la livraison du 23/12 (run 51242824179) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-24",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, de 04:25 à 04:28 UTC) ; la livraison du 24/12 (run 51505024441) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -1983,6 +2003,24 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-23"
+    },
+    {
+      "sujet": "Composer un produit existant dans TF Buddy, plan Zakouskis (recettes et allergènes, n° 6700300)",
+      "sources": [
+        "1d329426",
+        "2026-12-23T06:29:10Z"
+      ],
+      "raison": "action lancée par le siège, sans écran ni geste nouveau en magasin ; jamais lancée au 24/12 (rien n'est écrit dans TF Buddy)",
+      "le": "2026-12-24"
+    },
+    {
+      "sujet": "Manuels du 24/12 : composer un produit existant, plan Zakouskis",
+      "sources": [
+        "15898d06",
+        "2026-12-24T03:58:30Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-24"
     }
   ],
   "misesAJourSignalees": [

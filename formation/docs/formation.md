@@ -1839,6 +1839,15 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - Thème 32, « à rédiger » : le pain offert avec les plateaux de fromage. Les promotions ne sont pas encore créées dans
   TF Buddy et l'arrondi reste à vérifier sur des paniers d'essai.
 
+### Passe du 24/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : 503 « upstream connect error … connection timeout » au
+  module, à l'API et au dashboard (04:25–04:28 UTC), cinquième passe de suite.
+- La livraison du cockpit du 24/12 03:58 UTC a échoué : « ssh: connect to host … port 22: Connection timed out ».
+  Dernière livraison réussie : 19/12 04:03 UTC.
+- Aucun nouveau thème : « composer un produit existant » (plan Zakouskis) est une action du siège, pas encore lancée.
+- Thème 32 toujours « à rédiger » : l'action qui crée les promotions n'a pas encore tourné.
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
