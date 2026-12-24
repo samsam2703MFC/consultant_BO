@@ -201,7 +201,7 @@
    "jour": "2026-12-27",
    "heure": "11:00",
    "mise": "vitrine",
-   "fond": "noir",
+   "fond": "ruby",
    "produits": [
     6700154
    ],
@@ -377,8 +377,8 @@
    "serie": "nouvel-an",
    "jour": "2026-12-30",
    "heure": "11:00",
-   "mise": "selection",
-   "fond": "noir",
+   "mise": "groupe",
+   "fond": "creme",
    "produits": [
     1610006,
     1610004,
@@ -438,7 +438,7 @@
    "jour": "2026-12-31",
    "heure": "11:00",
    "mise": "vitrine",
-   "fond": "noir",
+   "fond": "abricot",
    "produits": [
     4100013
    ],
@@ -583,7 +583,7 @@
    "jour": "2027-01-05",
    "heure": "11:00",
    "mise": "plein",
-   "fond": "noir",
+   "fond": "ruby",
    "produits": [
     4100013
    ],
