@@ -1,0 +1,78 @@
+name: Produits — composer un produit dans TF Buddy
+
+# Lance sur le serveur le script DÉPLOYÉ consultant/bin/composer_produit.php (23/12/2026, demande de Sam : recettes et
+# allergènes des « Zakouskis » n° 6700300) : le texte des allergènes du produit, une matière par composant avec ses
+# allergènes, puis la recette du produit, tout relu, avec le compte admin du cockpit. Le plan est
+# consultant/docs/compositions/{plan}.json ; le rapport reste sur le serveur (/var/lib/consulant_bo/prive/produits/).
+#
+# À LA MAIN seulement. « essai » ne fait que lire. Sans « pieces », ECRIRE ne pose que le texte des allergènes (sortie 1).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "essai (rien n'est écrit) ou ECRIRE"
+        required: true
+        default: "essai"
+        type: choice
+        options: [essai, ECRIRE]
+      pieces:
+        description: "Pièces de chaque composant dans une boîte : 4, ou clé:nombre pour tous (champignons:4, asperges:4, saumon:2…)"
+        required: false
+        default: ""
+      plan:
+        description: "Le plan, sans .json (consultant/docs/compositions/)"
+        required: true
+        default: "zakouskis"
+
+concurrency:
+  group: composer-produit
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  produit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 1 (les pièces manquent, un refus, un doublon, une relecture différente) : le détail est dans la sortie ;
+      # sortie 2 : rien n'a pu être lu (compte, plan, produit).
+      - name: Essai ou écriture, depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          ACTION: ${{ github.event.inputs.action }}
+          PLAN: ${{ github.event.inputs.plan }}
+          PIECES: ${{ github.event.inputs.pieces }}
+        run: |
+          if [ "${ACTION}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="ecriture"; else MODE=""; NOM="essai"; fi
+          # Le nom du plan entre dans la commande : des minuscules, des chiffres et des tirets, rien d'autre.
+          if ! printf '%s' "${PLAN}" | grep -Eq '^[a-z0-9][a-z0-9-]{0,60}$'; then
+            echo "::error title=Plan::nom de plan refusé (minuscules, chiffres et tirets seulement)"; exit 2
+          fi
+          PIECES64=""
+          if [ -n "${PIECES}" ]; then PIECES64="--pieces64=$(printf '%s' "${PIECES}" | base64 -w0)"; fi
+          echo "mode : ${NOM} — plan : ${PLAN}"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /var/lib/consulant_bo/prive/produits && chmod 700 /var/lib/consulant_bo/prive/produits && \
+             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/composer_produit.php ${MODE} ${PIECES64} \
+               --plan=consultant/docs/compositions/${PLAN}.json \
+               --rapport=/var/lib/consulant_bo/prive/produits/composition_${PLAN}_${NOM}_\$(date +%Y%m%d_%H%M).json; \
+             rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"
