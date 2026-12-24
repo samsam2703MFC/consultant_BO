@@ -15,7 +15,7 @@ PRODUITS = {
     6700299: ('Chocolat', 'Chocolade'), 6700154: ('Chocolat & praliné', 'Chocolade & praliné'),
     6700298: ('Cheesecake citron & fruits des bois', 'Cheesecake citroen & bosvruchten'),
     1210003: ('Noisettes', 'Hazelnoten'), 1210011: ('Noix & raisins', 'Noten & rozijnen'),
-    1210005: ('4 céréales', '4 granen'), 1210004: ('Oignons & lardons', 'Ui & spek'),
+    1210005: ('4 céréales', '4 granen'),
     1610006: ('Croissant', 'Croissant'), 1610004: ('Pain au chocolat', 'Chocoladebroodje'), 6700170: ('Couque au beurre', 'Boterkoek'),
 }
 G = 4100013
@@ -25,12 +25,12 @@ def p(id, serie, jour, heure, mise, fond, produits, fr, nl, tfr, tnl):
             'visuel': {'fr': dict(zip(k, fr)), 'nl': dict(zip(k, nl))}, 'texte': {'fr': tfr, 'nl': tnl}}
 NA, GA = 'nouvel-an', 'galette'
 POSTS = [
- p('na-1-trio', NA, '2026-12-26', '11:00', 'trio', 'creme', [6700299, 6700298, 6700154],
+ p('na-1-trio', NA, '2026-12-26', '11:00', 'bandes', 'abricot', [6700299, 6700154, 6700298],
    ('Pour finir l’année en douceur', 'Nos gâteaux de Réveillon', 'À commander pour le 31 décembre'),
    ('Voor uw oudejaarsavond', 'Onze feesttaarten', 'Nu bestellen, afhalen op 31 december'),
    "Quel gâteau pour votre réveillon du Nouvel An ?\n{liste}\n{commande}",
    "Welke taart kiest u voor oudejaarsavond?\n{liste}\n{commande}"),
- p('na-2-chocolat', NA, '2026-12-26', '17:00', 'vitrine', 'abricot', [6700299],
+ p('na-2-chocolat', NA, '2026-12-26', '17:00', 'vitrine', 'creme', [6700299],
    ('Pour finir l’année en douceur', 'Réveillon Chocolat', 'À commander pour le 31 décembre'),
    ('Voor uw oudejaarsavond', 'Feesttaart Chocolade', 'Nu bestellen, afhalen op 31 december'),
    "Pour les amateurs de chocolat : notre gâteau de réveillon tout chocolat.\n{commande}",
@@ -40,17 +40,17 @@ POSTS = [
    ('Voor uw oudejaarsavond', 'Feesttaart Chocolade & Praliné', 'Nu bestellen, afhalen op 31 december'),
    "Chocolat, praliné et ganache aux noisettes caramélisées : notre gâteau de réveillon.\n{commande}",
    "Chocolade, praliné en een ganache met gekarameliseerde hazelnoten: onze feesttaart voor oudejaarsavond.\n{commande}"),
- p('na-4-cheesecake', NA, '2026-12-28', '11:00', 'vitrine', 'ruby', [6700298],
+ p('na-4-cheesecake', NA, '2026-12-28', '11:00', 'vitrine', 'abricot', [6700298],
    ('Pour votre soir de réveillon', 'Cheesecake Citron & Fruits des Bois', 'À commander pour le 31 décembre'),
    ('Voor uw oudejaarsavond', 'Cheesecake Citroen & Bosvruchten', 'Nu bestellen, afhalen op 31 december'),
    "Envie de fraîcheur après le repas ? Notre gâteau de réveillon façon cheesecake, au citron et aux fruits des bois.\n{commande}",
    "Zin in een fris dessert na het feestmaal? Onze cheesecake met citroen en bosvruchten, voor uw oudejaarsavond.\n{commande}"),
- p('na-5-pains', NA, '2026-12-29', '11:00', 'duo', 'ruby', [1210003, 1210011],
+ p('na-5-pains', NA, '2026-12-29', '11:00', 'vitrine', 'ruby', [1210003, 1210011, 1210005],
    ('Nos pains Tradition', 'Le pain de vos repas de fêtes', 'À commander pour le 31 décembre'),
    ('Onze traditiebroden', 'Het brood voor uw feestmaal', 'Nu bestellen, afhalen op 31 december'),
    "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n{liste}\n{commande}",
    "Kaas, foie gras, schotels om te delen: bij elk feestgerecht past een traditiebrood.\n{liste}\n{commande}"),
- p('na-6-viennoiseries', NA, '2026-12-30', '11:00', 'duo', 'creme', [1610004, 1610006],
+ p('na-6-viennoiseries', NA, '2026-12-30', '11:00', 'vitrine', 'creme', [1610004, 1610006],
    ('Commandez vos viennoiseries', 'Le petit-déjeuner du 1er janvier', 'À retirer le 1er janvier au matin'),
    ('Bestel uw koffiekoeken', 'Uw nieuwjaarsontbijt', 'Af te halen op 1 januari, ’s ochtends'),
    "Commencez l’année en douceur : commandez vos viennoiseries pour le 1er janvier au matin.\n{liste}\n{commande}",
@@ -61,9 +61,9 @@ POSTS = [
    ('Binnenkort in de winkel', 'De driekoningentaart komt eraan', 'Verkrijgbaar vanaf 1 januari'),
    "La galette des rois arrive : elle sera en boutique dès le 1er janvier.\nÀ la frangipane, pur beurre.\n{commande}",
    "De driekoningentaart komt eraan: vanaf 1 januari in de winkel.\nMet frangipane en roomboter.\n{commande}"),
- p('ga-02', GA, '2026-12-28', '17:00', 'etiquette', 'creme', [G],
-   ('Commandez la vôtre', 'Galette Frangipane', 'Disponible dès le 1er janvier'),
-   ('Bestel uw taart nu al', 'Driekoningentaart', 'Verkrijgbaar vanaf 1 januari'),
+ p('ga-02', GA, '2026-12-28', '17:00', 'table', 'ruby', [G],
+   ('Pour bien commencer l’année', 'Commandez votre galette des rois', 'Disponible dès le 1er janvier'),
+   ('Voor een zoet begin van het jaar', 'Bestel uw driekoningentaart', 'Verkrijgbaar vanaf 1 januari'),
    "Vous recevez pour la nouvelle année ? Pensez à la galette des rois, disponible dès le 1er janvier.\n{commande}",
    "Krijgt u bezoek met Nieuwjaar? Denk aan de driekoningentaart, verkrijgbaar vanaf 1 januari.\n{commande}"),
  p('ga-03', GA, '2026-12-29', '17:00', 'horizon', 'abricot', [G],
@@ -112,8 +112,8 @@ POSTS = [
    "Aujourd’hui, c’est l’Épiphanie : bonne fête des Rois !\nLa galette à la frangipane vous attend en boutique.",
    "Vandaag is het Driekoningen: een fijne feestdag!\nDe driekoningentaart met frangipane ligt voor u klaar in de winkel."),
 ]
-# Les produits cités dans le texte ; le visuel n'en montre que deux au plus (Sam, 24/12/2026), sauf les trois gâteaux « ensemble » qu'il a demandés.
-LISTE = {'na-1-trio': [6700299, 6700154, 6700298], 'na-5-pains': [1210003, 1210011, 1210005, 1210004], 'na-6-viennoiseries': [1610006, 1610004, 6700170]}
+# Les produits cités dans le texte. Sur le visuel : un ou deux (Sam, 24/12/2026), sauf les trois gâteaux « ensemble » et les « 3 pains avec le nom du pain ».
+LISTE = {'na-1-trio': [6700299, 6700154, 6700298], 'na-5-pains': [1210003, 1210011, 1210005], 'na-6-viennoiseries': [1610006, 1610004, 6700170]}
 WEB = 'https://webshop.atelierby.be'   # l'accueil commun, « Choisissez votre boutique »
 def texte(post, L, web):
     nl = L == 'nl'
@@ -128,6 +128,8 @@ for q in POSTS:
     for L in ('fr', 'nl'):
         v = q['visuel'][L]; mx = {'accroche': 40, 'titre': 45, 'bandeau': 52 if q['mise'] == 'horizon' else 48}
         for k in mx: assert len(v[k]) <= mx[k], (q['id'], L, k, len(v[k]))
+    if len(q['produits']) > 1:
+        for n, L in enumerate(('fr', 'nl')): q['visuel'][L]['noms'] = [PRODUITS[i][n] for i in q['produits']]
     q['textes'] = {'fr': texte(q, 'fr', True), 'nl': texte(q, 'nl', True)}
     # Gosselies n'est pas sur le webshop : sa Page reçoit le même texte, sans la commande en ligne.
     q['textesMagasins'] = {s['id']: texte(q, s['langue'], s['webshop']) for s in SHOPS}

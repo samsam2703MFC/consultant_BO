@@ -32,23 +32,33 @@
    "serie": "nouvel-an",
    "jour": "2026-12-26",
    "heure": "11:00",
-   "mise": "trio",
-   "fond": "creme",
+   "mise": "bandes",
+   "fond": "abricot",
    "produits": [
     6700299,
-    6700298,
-    6700154
+    6700154,
+    6700298
    ],
    "visuel": {
     "fr": {
      "accroche": "Pour finir l’année en douceur",
      "titre": "Nos gâteaux de Réveillon",
-     "bandeau": "À commander pour le 31 décembre"
+     "bandeau": "À commander pour le 31 décembre",
+     "noms": [
+      "Chocolat",
+      "Chocolat & praliné",
+      "Cheesecake citron & fruits des bois"
+     ]
     },
     "nl": {
      "accroche": "Voor uw oudejaarsavond",
      "titre": "Onze feesttaarten",
-     "bandeau": "Nu bestellen, afhalen op 31 december"
+     "bandeau": "Nu bestellen, afhalen op 31 december",
+     "noms": [
+      "Chocolade",
+      "Chocolade & praliné",
+      "Cheesecake citroen & bosvruchten"
+     ]
     }
    },
    "textes": {
@@ -68,7 +78,7 @@
    "jour": "2026-12-26",
    "heure": "17:00",
    "mise": "vitrine",
-   "fond": "abricot",
+   "fond": "creme",
    "produits": [
     6700299
    ],
@@ -167,7 +177,7 @@
    "jour": "2026-12-28",
    "heure": "11:00",
    "mise": "vitrine",
-   "fond": "ruby",
+   "fond": "abricot",
    "produits": [
     6700298
    ],
@@ -199,20 +209,20 @@
    "serie": "galette",
    "jour": "2026-12-28",
    "heure": "17:00",
-   "mise": "etiquette",
-   "fond": "creme",
+   "mise": "table",
+   "fond": "ruby",
    "produits": [
     4100013
    ],
    "visuel": {
     "fr": {
-     "accroche": "Commandez la vôtre",
-     "titre": "Galette Frangipane",
+     "accroche": "Pour bien commencer l’année",
+     "titre": "Commandez votre galette des rois",
      "bandeau": "Disponible dès le 1er janvier"
     },
     "nl": {
-     "accroche": "Bestel uw taart nu al",
-     "titre": "Driekoningentaart",
+     "accroche": "Voor een zoet begin van het jaar",
+     "titre": "Bestel uw driekoningentaart",
      "bandeau": "Verkrijgbaar vanaf 1 januari"
     }
    },
@@ -232,33 +242,44 @@
    "serie": "nouvel-an",
    "jour": "2026-12-29",
    "heure": "11:00",
-   "mise": "duo",
+   "mise": "vitrine",
    "fond": "ruby",
    "produits": [
     1210003,
-    1210011
+    1210011,
+    1210005
    ],
    "visuel": {
     "fr": {
      "accroche": "Nos pains Tradition",
      "titre": "Le pain de vos repas de fêtes",
-     "bandeau": "À commander pour le 31 décembre"
+     "bandeau": "À commander pour le 31 décembre",
+     "noms": [
+      "Noisettes",
+      "Noix & raisins",
+      "4 céréales"
+     ]
     },
     "nl": {
      "accroche": "Onze traditiebroden",
      "titre": "Het brood voor uw feestmaal",
-     "bandeau": "Nu bestellen, afhalen op 31 december"
+     "bandeau": "Nu bestellen, afhalen op 31 december",
+     "noms": [
+      "Hazelnoten",
+      "Noten & rozijnen",
+      "4 granen"
+     ]
     }
    },
    "textes": {
-    "fr": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\n– Oignons & lardons\nCommandez en boutique ou en ligne : https://webshop.atelierby.be\n\n#latelierby",
-    "nl": "Kaas, foie gras, schotels om te delen: bij elk feestgerecht past een traditiebrood.\n– Hazelnoten\n– Noten & rozijnen\n– 4 granen\n– Ui & spek\nBestel in de winkel of online: https://webshop.atelierby.be\n\n#latelierby"
+    "fr": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\nCommandez en boutique ou en ligne : https://webshop.atelierby.be\n\n#latelierby",
+    "nl": "Kaas, foie gras, schotels om te delen: bij elk feestgerecht past een traditiebrood.\n– Hazelnoten\n– Noten & rozijnen\n– 4 granen\nBestel in de winkel of online: https://webshop.atelierby.be\n\n#latelierby"
    },
    "textesMagasins": {
-    "2": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\n– Oignons & lardons\nCommandez en boutique ou en ligne : https://webshop.atelierby.be\n\n#latelierby",
-    "3": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\n– Oignons & lardons\nCommandez en boutique.\n\n#latelierby",
-    "4": "Kaas, foie gras, schotels om te delen: bij elk feestgerecht past een traditiebrood.\n– Hazelnoten\n– Noten & rozijnen\n– 4 granen\n– Ui & spek\nBestel in de winkel of online: https://webshop.atelierby.be\n\n#latelierby",
-    "5": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\n– Oignons & lardons\nCommandez en boutique ou en ligne : https://webshop.atelierby.be\n\n#latelierby"
+    "2": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\nCommandez en boutique ou en ligne : https://webshop.atelierby.be\n\n#latelierby",
+    "3": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\nCommandez en boutique.\n\n#latelierby",
+    "4": "Kaas, foie gras, schotels om te delen: bij elk feestgerecht past een traditiebrood.\n– Hazelnoten\n– Noten & rozijnen\n– 4 granen\nBestel in de winkel of online: https://webshop.atelierby.be\n\n#latelierby",
+    "5": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes\n– Noix & raisins\n– 4 céréales\nCommandez en boutique ou en ligne : https://webshop.atelierby.be\n\n#latelierby"
    }
   },
   {
@@ -299,7 +320,7 @@
    "serie": "nouvel-an",
    "jour": "2026-12-30",
    "heure": "11:00",
-   "mise": "duo",
+   "mise": "vitrine",
    "fond": "creme",
    "produits": [
     1610004,
@@ -309,12 +330,20 @@
     "fr": {
      "accroche": "Commandez vos viennoiseries",
      "titre": "Le petit-déjeuner du 1er janvier",
-     "bandeau": "À retirer le 1er janvier au matin"
+     "bandeau": "À retirer le 1er janvier au matin",
+     "noms": [
+      "Pain au chocolat",
+      "Croissant"
+     ]
     },
     "nl": {
      "accroche": "Bestel uw koffiekoeken",
      "titre": "Uw nieuwjaarsontbijt",
-     "bandeau": "Af te halen op 1 januari, ’s ochtends"
+     "bandeau": "Af te halen op 1 januari, ’s ochtends",
+     "noms": [
+      "Chocoladebroodje",
+      "Croissant"
+     ]
     }
    },
    "textes": {
