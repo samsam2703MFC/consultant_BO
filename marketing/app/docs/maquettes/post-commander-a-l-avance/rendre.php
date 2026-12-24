@@ -1,5 +1,5 @@
 <?php
-// Les quatre posts « commander à l'avance » de Halle (24/12/2026), dessinés avec les briques du moteur du Marketing (visuel_affiche.php).
+// Les cinq posts « commander à l'avance » de Halle (24/12/2026), dessinés avec les briques du moteur du Marketing (visuel_affiche.php).
 //   php rendre.php [dossier de sortie] [début du nom d'un post]
 class HttpError extends Exception { public int $status; function __construct(int $c, string $m) { $this->status = $c; parent::__construct($m, $c); } }
 function socMediaType(string $b): ?string { $i = @getimagesizefromstring($b); return $i ? $i['mime'] : null; }
@@ -22,51 +22,18 @@ const POSTS = [
     '3-vijf-koffiekoeken' => ['fond' => 'creme', 'accroche' => 'Elke bestelling telt', 'titre' => 'Ook 5 koffiekoeken|maken een verschil',
         'gras' => 'Online bestellen kan tot 22 uur de avond voordien.', 'fin' => 'Wij werken toch ’s nachts.',
         'koeken' => [1610004 => [88, 790, 330], 6700170 => [650, 790, 340], 1610008 => [382, 762, 318], 1610006 => [96, 966, 496], 1610005 => [560, 966, 426]]],
-    '4-feestdagen' => ['fond' => 'abricot', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
-        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
-        'koeken' => [6700154 => [90, 930, 520], 6700139 => [520, 964, 470]]],
-    // « changer le 4 » (Sam, 24/12/2026) : trois autres versions, au choix.
-    '4a-dates' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
-        'dates' => [['25', 'december'], ['1', 'januari']],
-        'gras' => 'Alles kan besteld worden, ook voor die dagen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
-        'koeken' => [6700154 => [408, 972, 270], 1610006 => [96, 966, 330], 6700139 => [690, 978, 280]]],
-    '4b-gateau' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
-        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
-        'koeken' => [6700154 => [245, 966, 590]]],
-    '4c-rayon' => ['fond' => 'abricot', 'accroche' => 'Samen zorgen we ervoor', 'titre' => 'Niemand voor|een leeg rek',
-        'gras' => 'Bestel vooraf, ook voor 25 december en 1 januari.', 'fin' => 'We zijn die dagen open.',
-        'koeken' => [1210003 => [90, 712, 330], 1210011 => [376, 712, 330], 1210005 => [662, 712, 330],
-            1610004 => [96, 966, 218], 1610008 => [320, 966, 216], 6700170 => [540, 966, 228], 1610005 => [764, 966, 232]]],
-    // « encore 2 autres, avec des produits type viennoiserie, baguette et pain, tu peux en faire 3 » (Sam, 24/12/2026).
-    // tournes : [id, centre x, centre y, largeur, angle], posés derrière les koeken.
-    '4d-table' => ['fond' => 'creme', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
-        'gras' => 'Brood, stokbrood en koffiekoeken.', 'fin' => 'Alles kan besteld worden, ook voor die dagen.',
-        'tournes' => [[1300003, 214, 716, 385, -70], [1300023, 872, 690, 300, -8]],
-        'koeken' => [1200002 => [276, 806, 276], 1200003 => [520, 812, 290], 1610004 => [104, 972, 262], 1610006 => [330, 976, 420], 6700170 => [716, 972, 270]]],
-    '4e-dates' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
-        'dates' => [['25', 'december'], ['1', 'januari']],
-        'gras' => 'Bestel uw brood, stokbrood en koffiekoeken.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
-        'tournes' => [[1300003, 560, 828, 590, 47]],
-        'koeken' => [1200003 => [92, 980, 214], 1200006 => [296, 984, 268], 1610004 => [556, 982, 176], 1610006 => [716, 984, 270]]],
-    '4f-trio' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
-        'noms' => [[230, 'Brood'], [540, 'Stokbrood'], [850, 'Koffiekoeken']],
-        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
-        'tournes' => [[1300003, 492, 692, 300, -50], [1300023, 590, 692, 245, -26]],
-        'koeken' => [1200002 => [122, 698, 218], 1200003 => [112, 908, 232], 1610004 => [742, 706, 222], 1610006 => [692, 906, 322]]],
-    // « style a et b mais je préfère un produit, max 2 par photo » (Sam, 24/12/2026).
-    '4g-dates-koffiekoeken' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
+    // Choisis par Sam parmi dix versions (« A1 et B2 », 24/12/2026) : un produit par visuel, deux au plus.
+    '4-feestdagen' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
         'dates' => [['25', 'december'], ['1', 'januari']],
         'gras' => 'Alles kan besteld worden, ook voor die dagen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
         'koeken' => [1610004 => [640, 974, 236], 1610006 => [190, 974, 470]]],
-    '4h-dates-stokbrood' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
-        'dates' => [['25', 'december'], ['1', 'januari']],
+    // « mixed » (Sam) : les dates de A1, le fond et le grand produit de B2 ; le produit entre les deux dates.
+    '4-feestdagen-mix' => ['fond' => 'ruby', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
+        'dates' => [['25', 'december'], ['1', 'januari']], 'placesDates' => [216, 910, 770, 832], 'placeEn' => [790, 704, 58],
         'gras' => 'Alles kan besteld worden, ook voor die dagen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
-        'tournes' => [[1300003, 540, 852, 570, 47]], 'koeken' => []],
-    '4i-brood' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
-        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
-        'koeken' => [1200003 => [322, 966, 436]]],
-    '4j-chocoladekoek' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
-        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
+        'koeken' => [1610004 => [364, 884, 374]]],
+    '5-nieuwjaar' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 1 januari',
+        'gras' => 'U kunt voor die dag alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
         'koeken' => [1610004 => [308, 966, 464]]],
 ];
 $out = $argv[1] ?? __DIR__ . '/visuels';
@@ -87,20 +54,19 @@ foreach (POSTS as $nom => $q) {
         $png = __DIR__ . "/photos/$id.png"; $det = is_file($png);
         return socVaRogner(socVaImageDe(['detoure' => $det, 'img' => socVisImagePrete((string) file_get_contents($det ? $png : __DIR__ . "/photos/$id.webp"))])['produit']);
     };
-    foreach ($q['tournes'] ?? [] as $i => [$id, $cx, $cy, $w, $angle]) {
-        $im = $image($id); $h = $w * $im['h'] / $im['w'];
-        $o[] = '<g filter="url(#ombre)"><g transform="rotate(' . $angle . " $cx $cy)\">" . socVaImageDans($defs, $im, true, false, $p, $cx - $w / 2, $cy - $h / 2, $w, $h, "t$i") . '</g></g>';
-    }
     foreach ($q['koeken'] as $id => [$x, $bas, $w]) {
         $im = $image($id); $h = $w * $im['h'] / $im['w'];
         $o[] = '<g filter="url(#ombre)">' . socVaImageDans($defs, $im, true, false, $p, $x, $bas - $h, $w, $h, "k$id") . '</g>';
     }
-    foreach ($q['noms'] ?? [] as [$x, $nomProduit]) { $o[] = socVaTexte('Gotham Medium', 30, $p['accent'], 966, $nomProduit, 0, $x); }
+    // placesDates : centre de la première date, de la seconde, ligne de base du jour, du mois.
+    [$x1, $x2, $yJour, $yMois] = $q['placesDates'] ?? [310, 770, 650, 706];
     foreach ($q['dates'] ?? [] as $i => [$jour, $mois]) {
-        $o[] = socVaTexte('GC VANK', 270, $p['accent'], 650, $jour, 0, 310 + $i * 460);
-        $o[] = socVaTexte('Gotham Medium', 40, $p['accent'], 706, $mois, 0, 310 + $i * 460);
+        $o[] = socVaTexte('GC VANK', 270, $p['accent'], $yJour, $jour, 0, $i ? $x2 : $x1);
+        $o[] = socVaTexte('Gotham Medium', 40, $p['accent'], $yMois, $mois, 0, $i ? $x2 : $x1);
     }
-    if (isset($q['dates'])) { $o[] = socVaTexte('Playwrite DE VA Light', 70, $p['accent'], 584, 'en'); }
+    // « en » toujours écrit entre les deux dates : sans lui, on lirait « du 25/12 au 01/01 ».
+    [$xEn, $yEn, $tEn] = $q['placeEn'] ?? [540, 584, 70];
+    if (isset($q['dates'])) { $o[] = socVaTexte('Playwrite DE VA Light', $tEn, $p['accent'], $yEn, 'en', 0, $xEn); }
     if (isset($q['pastille'])) { $o[] = socVaPastille(880, 520, $q['pastille'], $p); }
     $o[] = socVaTexte('Gotham Medium', 32, $p['accent'], 1040, $q['gras']);
     $o[] = socVaTexte('Gotham Light', 27, $p['encre'], 1088, $q['fin']);

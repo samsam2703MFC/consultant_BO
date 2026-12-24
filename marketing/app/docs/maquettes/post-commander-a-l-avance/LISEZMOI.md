@@ -1,4 +1,4 @@
-# Halle : commander à l'avance sur le webshop, quatre posts
+# Halle : commander à l'avance sur le webshop, cinq posts
 
 24/12/2026. Sam : « faire un post pour rappeler au client que nous vous invitons aux commandes webshop », puis quatre
 stories en néerlandais du magasin de Halle (« Waarom vragen we om vooraf te bestellen? »), puis « faire 4 postes » : un
@@ -6,25 +6,20 @@ post Facebook (1080 × 1350) par story. Rien n'est déposé au calendrier ni pub
 
 | Post | Visuel et texte | Date proposée |
 |---|---|---|
-| 4. Ouvert le 25/12 et le 01/01 | `4-feestdagen` | jeudi 24/12, avant 22:00 |
+| 4. Ouvert le 25/12 et le 01/01 | `4-feestdagen-mix` (texte `4-feestdagen`) | jeudi 24/12, avant 22:00 |
 | 1. Pourquoi commander à l'avance | `1-waarom` | samedi 26/12, 19:00 |
 | 2. Chaque nuit, la production | `2-elke-nacht` | lundi 28/12, 19:00 |
 | 3. Même 5 koffiekoeken comptent | `3-vijf-koffiekoeken` | mercredi 30/12, 19:00 |
+| 5. Ouvert le 01/01 | `5-nieuwjaar` | jeudi 31/12, 17:00 |
 
 19:00 : les posts de fin d'année prennent 11:00 et 17:00, et le client a encore trois heures avant 22:00.
 
-Sam, 24/12/2026 : « changer le 4 ». Trois autres versions, au choix, avec le même texte (`textes/4-feestdagen.txt`) :
-`4a-dates` (les dates en très grand), `4b-gateau` (un seul gâteau, fond Ruby), `4c-rayon` (« Niemand voor een leeg rek »).
+Le 4 a eu dix versions le 24/12/2026 (« changer le 4 », « je préfère un produit, max 2 par photo ») ; Sam a gardé « A1 et B2 ».
+puis « mixed » : `4-feestdagen-mix` a les dates de A1, le fond et le grand produit de B2. A1 reste en réserve (`4-feestdagen`) ; B2,
+sans le 25/12, devient le 5, pour le 1er janvier. Les versions écartées sont dans l'historique git.
 
-Puis : « encore 2 autres, avec des produits type viennoiserie, baguette et pain, tu peux en faire 3 ». `4d-table` (tout ensemble, fond
-Crème), `4e-dates` (les dates en grand, la baguette dessous), `4f-trio` (trois colonnes : Brood, Stokbrood, Koffiekoeken, fond Ruby).
-Tous ces produits se commandent au webshop de Halle pour le 25/12 et le 01/01. `detourer.py` : la baguette et le pain farinés.
-
-Puis : « style a et b mais je préfère un produit, max 2 par photo ». Style A, les dates : `4g-dates-koffiekoeken`,
-`4h-dates-stokbrood`. Style B, un seul produit sur Ruby : `4i-brood`, `4j-chocoladekoek`.
-
-- `visuels/` : dessinés par `rendre.php` avec les briques du moteur (`api/social/src/visuel_affiche.php`) ; `planche.jpg`
-  les montre ensemble. Pas de noir dans les textes.
+- `visuels/` : dessinés par `rendre.php` avec les briques du moteur (`api/social/src/visuel_affiche.php`). Pas de noir
+  dans les textes.
 - `textes/` : les textes, prêts à coller. `photos/` : photos du webshop de Halle, détourées.
 
 ## Vérifié sur le webshop de Halle, le 24/12/2026 à 15:22
@@ -53,3 +48,6 @@ le week-end et les jours de fête, les 22 h.
    aussi le 25 décembre et le 1er janvier, et vous pouvez tout commander pour ces jours-là : sur le webshop, en magasin ou
    par téléphone. Partagez avec votre famille, vos amis, vos voisins et vos collègues : ensemble, faisons en sorte que
    personne ne trouve un rayon vide. À bientôt ! L'équipe de L'Atelier By Halle.
+5. **Commencez la nouvelle année avec des viennoiseries fraîches.** Le 1er janvier, nous sommes ouverts, et vous pouvez tout
+   commander pour ce jour-là. Sur le webshop, jusqu'à 22 h la veille ; en magasin ou par téléphone, c'est possible aussi.
+   Merci de votre confiance, bonne fin d'année et à bientôt ! L'équipe de L'Atelier By Halle.
