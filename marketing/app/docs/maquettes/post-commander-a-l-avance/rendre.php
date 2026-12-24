@@ -25,6 +25,18 @@ const POSTS = [
     '4-feestdagen' => ['fond' => 'abricot', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
         'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
         'koeken' => [6700154 => [90, 930, 520], 6700139 => [520, 964, 470]]],
+    // « changer le 4 » (Sam, 24/12/2026) : trois autres versions, au choix.
+    '4a-dates' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
+        'dates' => [['25', 'december'], ['1', 'januari']],
+        'gras' => 'Alles kan besteld worden, ook voor die dagen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
+        'koeken' => [6700154 => [408, 972, 270], 1610006 => [96, 966, 330], 6700139 => [690, 978, 280]]],
+    '4b-gateau' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
+        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
+        'koeken' => [6700154 => [245, 966, 590]]],
+    '4c-rayon' => ['fond' => 'abricot', 'accroche' => 'Samen zorgen we ervoor', 'titre' => 'Niemand voor|een leeg rek',
+        'gras' => 'Bestel vooraf, ook voor 25 december en 1 januari.', 'fin' => 'We zijn die dagen open.',
+        'koeken' => [1210003 => [90, 712, 330], 1210011 => [376, 712, 330], 1210005 => [662, 712, 330],
+            1610004 => [96, 966, 218], 1610008 => [320, 966, 216], 6700170 => [540, 966, 228], 1610005 => [764, 966, 232]]],
 ];
 $out = $argv[1] ?? __DIR__ . '/visuels';
 @mkdir($out, 0777, true);
@@ -45,6 +57,11 @@ foreach (POSTS as $nom => $q) {
         $h = $w * $im['h'] / $im['w'];
         $o[] = '<g filter="url(#ombre)">' . socVaImageDans($defs, $im, true, false, $p, $x, $bas - $h, $w, $h, "k$id") . '</g>';
     }
+    foreach ($q['dates'] ?? [] as $i => [$jour, $mois]) {
+        $o[] = socVaTexte('GC VANK', 270, $p['accent'], 672, $jour, 0, 310 + $i * 460);
+        $o[] = socVaTexte('Gotham Medium', 40, $p['accent'], 732, $mois, 0, 310 + $i * 460);
+    }
+    if (isset($q['dates'])) { $o[] = socVaTexte('Playwrite DE VA Light', 70, $p['accent'], 604, 'en'); }
     if (isset($q['pastille'])) { $o[] = socVaPastille(880, 520, $q['pastille'], $p); }
     $o[] = socVaTexte('Gotham Medium', 32, $p['accent'], 1040, $q['gras']);
     $o[] = socVaTexte('Gotham Light', 27, $p['encre'], 1088, $q['fin']);

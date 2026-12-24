@@ -13,6 +13,9 @@ post Facebook (1080 × 1350) par story. Rien n'est déposé au calendrier ni pub
 
 19:00 : les posts de fin d'année prennent 11:00 et 17:00, et le client a encore trois heures avant 22:00.
 
+Sam, 24/12/2026 : « changer le 4 ». Trois autres versions, au choix, avec le même texte (`textes/4-feestdagen.txt`) :
+`4a-dates` (les dates en très grand), `4b-gateau` (un seul gâteau, fond Ruby), `4c-rayon` (« Niemand voor een leeg rek »).
+
 - `visuels/` : dessinés par `rendre.php` avec les briques du moteur (`api/social/src/visuel_affiche.php`) ; `planche.jpg`
   les montre ensemble. Pas de noir dans les textes.
 - `textes/` : les textes, prêts à coller. `photos/` : photos du webshop de Halle, détourées.
