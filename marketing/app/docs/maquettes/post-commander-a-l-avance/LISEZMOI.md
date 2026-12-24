@@ -16,6 +16,10 @@ post Facebook (1080 × 1350) par story. Rien n'est déposé au calendrier ni pub
 Sam, 24/12/2026 : « changer le 4 ». Trois autres versions, au choix, avec le même texte (`textes/4-feestdagen.txt`) :
 `4a-dates` (les dates en très grand), `4b-gateau` (un seul gâteau, fond Ruby), `4c-rayon` (« Niemand voor een leeg rek »).
 
+Puis : « encore 2 autres, avec des produits type viennoiserie, baguette et pain, tu peux en faire 3 ». `4d-table` (tout ensemble, fond
+Crème), `4e-dates` (les dates en grand, la baguette dessous), `4f-trio` (trois colonnes : Brood, Stokbrood, Koffiekoeken, fond Ruby).
+Tous ces produits se commandent au webshop de Halle pour le 25/12 et le 01/01. `detourer.py` : la baguette et le pain farinés.
+
 - `visuels/` : dessinés par `rendre.php` avec les briques du moteur (`api/social/src/visuel_affiche.php`) ; `planche.jpg`
   les montre ensemble. Pas de noir dans les textes.
 - `textes/` : les textes, prêts à coller. `photos/` : photos du webshop de Halle, détourées.
