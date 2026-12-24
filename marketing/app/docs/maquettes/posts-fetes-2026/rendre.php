@@ -8,8 +8,9 @@ function socNomDePage(string $nom): string { return trim($nom); }
 $GLOBALS['reg'] = [];
 function socSetting(string $k) { return $GLOBALS['reg'][$k] ?? null; }
 function socSettingPut(string $k, $v, bool $s = false): void { $GLOBALS['reg'][$k] = $v; }
-// 1080 × 1260 : Facebook n'affiche pas plus haut (aperçu de la Page envoyé par Sam, 24/12/2026 : 45 px coupés en haut et en bas d'un 1080 × 1350).
-const HAUT = 1260;
+// L'aperçu de Facebook coupe 7 % de la hauteur, quel que soit le format (captures de la Page de Halle envoyées par Sam, 24/12/2026 :
+// 1350 et 1260 px, 45 px perdus en haut et en bas). Le contenu tient donc dans 1080 × 1260, au milieu d'un 1080 × 1350 : seul du fond est coupé.
+const MARGE = 45;
 [, $D, $fPlan, $out] = $argv;
 $seul = $argv[4] ?? ''; $seuleLangue = $argv[5] ?? '';
 @mkdir($out, 0777, true);
@@ -72,7 +73,7 @@ const PLACES = [
 function bandes(array $o, array $produits, array $v, ?array $logo): string
 {
     $C = SOC_VA_FONDS; $p = $C['abricot'];
-    $o[] = '<rect width="1080" height="1260" fill="' . $p['fond'] . '"/>';
+    $o[] = '<rect y="-60" width="1080" height="1400" fill="' . $p['fond'] . '"/>';
     $o[] = socVaLogoA($logo, 365, 50, 350, 60);
     $o[] = '<rect x="512" y="132" width="56" height="2" fill="' . $p['accent'] . '"/>';
     socVaAccroche($o, $v['accroche'], $p, 194);
@@ -88,28 +89,27 @@ function bandes(array $o, array $produits, array $v, ?array $logo): string
         $t = 74; while ($t > 44 && max(array_map(static fn ($q) => socVaLargeur('display', $t, $q), $l)) > 500) { $t -= 2; }
         foreach ($l as $k => $q) { $o[] = socVaTexte('GC VANK', $t, $C[$f]['accent'], $y + 139 + $t * 0.36 + ($k - (count($l) - 1) / 2) * $t * 1.2, $q, 0, $x); }
     }
-    $o[] = '<rect y="1178" width="1080" height="82" fill="' . $C['ruby']['fond'] . '"/>';
+    $o[] = '<rect y="1178" width="1080" height="200" fill="' . $C['ruby']['fond'] . '"/>';
     $o = array_merge($o, $photos);
     $o[] = ligne($v['bandeau'], 540, 1228, $C['ruby']['accent'], 'middle');
     return fin($o);
 }
 const PHOTO = [90.0, 420.0, 900.0, 654.0];   // la place du produit : la même que le titre tienne sur une ou deux lignes
 
-/** Le SVG fini, à la hauteur de ces posts. */
+/** Le SVG fini : le contenu descendu de la marge du haut ; les fonds débordent en haut et en bas. */
 function fin(array $o): string
 {
-    return str_replace([' height="1350" viewBox', '0 0 1080 1350'], [' height="' . HAUT . '" viewBox', '0 0 1080 ' . HAUT], socVaFin([OMBRE], $o));
+    return socVaFin([OMBRE], array_merge(['<g transform="translate(0 ' . MARGE . ')">'], $o, ['</g>']));
 }
 /** Un visuel : `$v` = accroche, titre, bandeau. */
 function visuel(string $id, string $mise, array $produits, array $v, ?array $logo, array $p): string
 {
     if ($mise === 'bandes') { return bandes([], $produits, $v, $logo); }
     $o = []; $g = (int) $produits[0]; [$x, $y, $w, $h] = PHOTO;
-    $plat = '<rect width="1080" height="1260" fill="' . $p['fond'] . '"/>';
+    $plat = '<rect y="-60" width="1080" height="1400" fill="' . $p['fond'] . '"/>';
     $court = static fn (float $yy, string $c): string => '<rect x="512" y="' . $yy . '" width="56" height="2" fill="' . $c . '"/>';
-    $tete = static function (bool $cadre = true) use (&$o, $v, $logo, $p, $plat, $court): void {
+    $tete = static function () use (&$o, $v, $logo, $p, $plat, $court): void {
         $o[] = $plat;
-        if ($cadre) { $o[] = '<rect x="30" y="30" width="1020" height="1200" rx="12" fill="none" stroke="' . $p['accent'] . '" stroke-width="2"/>'; }
         $o[] = socVaLogoA($logo, 365, 66, 350, 60);
         $o[] = $court(150, $p['accent']);
         socVaAccroche($o, $v['accroche'], $p, 218);
@@ -123,7 +123,7 @@ function visuel(string $id, string $mise, array $produits, array $v, ?array $log
         $o[] = ligne($v['bandeau'], 78, 1194, $p['encre']);
     } elseif ($mise === 'horizon') {
         // La galette se lève au bas du visuel, comme un soleil de nouvel an.
-        $tete(false);
+        $tete();
         $o[] = socVaTexte('GC VANK', socVaTaille('display', mb_strtoupper($v['titre']), 150, 90, 900) ?? 90, $p['accent'], 330, mb_strtoupper($v['titre']));
         foreach (deuxLignes('script', 40, $v['bandeau']) as $i => $t) { $o[] = socVaTexte('Playwrite DE VA Light', 40, $p['accent'], 420 + $i * 62, $t); }
         $o[] = pose($g, -76, 546, 1232);
@@ -144,7 +144,7 @@ function visuel(string $id, string $mise, array $produits, array $v, ?array $log
         $o[] = ligne($v['bandeau'], 540, 1210, SOC_VA_FONDS['creme']['accent'], 'middle');
     } elseif ($mise === 'etiquette') {
         // Le produit, et dessous son étiquette de vitrine.
-        $tete(false);
+        $tete();
         $o[] = pose($g, 90, 256, 900, 672);
         $o[] = '<rect x="80" y="956" width="920" height="164" rx="14" fill="' . $p['bandeau'] . '"/><rect x="94" y="970" width="892" height="136" rx="8" fill="none" stroke="' . $p['bandeauTexte'] . '" stroke-opacity=".45" stroke-width="2"/>';
         $t = socVaTaille('display', mb_strtoupper($v['titre']), 100, 60, 820) ?? 60.0;
@@ -152,8 +152,8 @@ function visuel(string $id, string $mise, array $produits, array $v, ?array $log
         $o[] = ligne($v['bandeau'], 540, 1186, $p['accent'], 'middle');
     } else {
         // Le produit (ou deux, trois, leur nom dessous) sous le titre, le bandeau en bas.
-        $tete($mise !== 'deux-tons');
-        if ($mise === 'deux-tons') { array_splice($o, 1, 0, ['<rect y="740" width="1080" height="520" fill="' . $p['bandeau'] . '"/>']); }
+        $tete();
+        if ($mise === 'deux-tons') { array_splice($o, 1, 0, ['<rect y="740" width="1080" height="640" fill="' . $p['bandeau'] . '"/>']); }
         titre($o, $v['titre'], 236, $p['accent']);
         if (isset(PLACES[$id])) {
             foreach (PLACES[$id] as $i => [$px, $sol, $pw, $cx]) {
