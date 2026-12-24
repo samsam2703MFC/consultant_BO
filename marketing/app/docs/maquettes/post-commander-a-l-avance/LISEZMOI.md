@@ -20,6 +20,8 @@ sans le 25/12, devient le 5, pour le 1er janvier. Les versions écartées sont d
 
 - `visuels/` : dessinés par `rendre.php` avec les briques du moteur (`api/social/src/visuel_affiche.php`). Pas de noir
   dans les textes.
+- `logos/` : le logo néerlandais de Halle, « ZOET - ZOUT - ALTIJD MEE » (Sam, 24/12/2026 : « utiliser le logo en néerlandais ») :
+  `halle.png` sur fond clair, `halle-blanc.png` sur Ruby. Le filet et « Halle » en font partie : ne pas les écrire une seconde fois.
 - `textes/` : les textes, prêts à coller. `photos/` : photos du webshop de Halle, détourées.
 
 ## Vérifié sur le webshop de Halle, le 24/12/2026 à 15:22

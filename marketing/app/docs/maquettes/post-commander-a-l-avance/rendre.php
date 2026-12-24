@@ -45,7 +45,12 @@ foreach (POSTS as $nom => $q) {
     $defs = ['<filter id="ombre" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="13"/><feOffset dy="14" result="b"/>'
         . '<feFlood flood-color="' . ($q['fond'] === 'ruby' ? '#4A0C15' : '#5A3214') . '" flood-opacity="' . ($q['fond'] === 'ruby' ? '0.6' : '0.38') . '"/><feComposite in2="b" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'];
     $o = [];
-    socVaTete($o, ['shop' => $shop], socVaLogo($q['fond']), $p);
+    // Le logo néerlandais de Halle (en couleur : le fichier de Sam ; en blanc : la charte de la marque, p. 37) : « ZOET - ZOUT - ALTIJD MEE », le filet et « Halle » en font
+    // partie. Il remplace le logo français, la ville et le petit filet de la tête commune ; jamais recomposé (charte, p. 58).
+    socVaTete($o, ['shop' => ['name' => '']], null, $p);
+    array_pop($o);
+    $o[] = '<image x="350" y="70" width="380" height="115" preserveAspectRatio="xMidYMid meet" xlink:href="data:image/png;base64,'
+        . base64_encode((string) file_get_contents(__DIR__ . '/logos/halle' . ($p['logoBlanc'] ? '-blanc' : '') . '.png')) . '"/>';
     $y = socVaAccroche($o, $q['accroche'], $p);
     $lignes = explode('|', $q['titre']);   // « | » : où couper un titre sur deux lignes (mêmes places que socVaTitre)
     if (count($lignes) === 1) { socVaTitre($o, $q['titre'], $y, $p['accent']); }
