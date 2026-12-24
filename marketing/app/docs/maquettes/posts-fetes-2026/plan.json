@@ -1,0 +1,639 @@
+{
+ "source": "Demande de Sam du 24/12/2026 ; prix, noms et photos lus chez TF Buddy le 24/12/2026.",
+ "magasins": [
+  {
+   "id": "2",
+   "nom": "Corbais",
+   "langue": "fr",
+   "adresse": "Grand Route 20, 1435 Corbais",
+   "tel": "010.65.83.83",
+   "webshop": true
+  },
+  {
+   "id": "3",
+   "nom": "Gosselies",
+   "langue": "fr",
+   "adresse": "Rue du Pircha 202, 6041 Gosselies",
+   "tel": "071.218.001",
+   "webshop": false
+  },
+  {
+   "id": "4",
+   "nom": "Halle",
+   "langue": "nl",
+   "adresse": "Auguste Demaeghtlaan 227, 1500 Halle",
+   "tel": "02.779.97.64",
+   "webshop": true
+  },
+  {
+   "id": "5",
+   "nom": "Sombreffe",
+   "langue": "fr",
+   "adresse": "Chaussée de Nivelles 136/D, 5140 Sombreffe",
+   "tel": "071.195.862",
+   "webshop": true
+  }
+ ],
+ "produits": {
+  "6700299": {
+   "fr": "Chocolat",
+   "nl": "Chocolade"
+  },
+  "6700154": {
+   "fr": "Chocolat & Praliné",
+   "nl": "Chocolade & Praliné"
+  },
+  "6700298": {
+   "fr": "Cheesecake Citron & Fruits des Bois",
+   "nl": "Cheesecake Citroen & Bosvruchten"
+  },
+  "4100013": {
+   "fr": "Galette Frangipane",
+   "nl": "Frangipane Galette"
+  },
+  "1210003": {
+   "fr": "Noisettes",
+   "nl": "Hazelnoten"
+  },
+  "1210011": {
+   "fr": "Noix & Raisins",
+   "nl": "Noten & Rozijnen"
+  },
+  "1210005": {
+   "fr": "4 Céréales",
+   "nl": "4 Granen"
+  },
+  "1210004": {
+   "fr": "Oignons & Lardons",
+   "nl": "Ui & Spek"
+  },
+  "1610006": {
+   "fr": "Croissant",
+   "nl": "Croissant"
+  },
+  "1610004": {
+   "fr": "Pain au Chocolat",
+   "nl": "Chocoladebroodje"
+  },
+  "6700170": {
+   "fr": "Couque au Beurre",
+   "nl": "Boterkoek"
+  }
+ },
+ "prix": {
+  "2": {
+   "6700299": "19,90",
+   "6700154": "19,90",
+   "6700298": "19,90",
+   "4100013": "24,90",
+   "1210003": "3,60",
+   "1210011": "3,60",
+   "1210005": "3,60",
+   "1210004": "3,60",
+   "1610006": "1,75",
+   "1610004": "1,85",
+   "6700170": "1,70"
+  },
+  "3": {
+   "6700299": "26,00",
+   "6700154": "26,00",
+   "6700298": "26,00",
+   "4100013": "24,90",
+   "1210003": "3,70",
+   "1210011": "3,70",
+   "1210005": "3,70",
+   "1210004": "3,70",
+   "1610006": "1,70",
+   "1610004": "1,70",
+   "6700170": "1,90"
+  },
+  "4": {
+   "6700299": "24,90",
+   "6700154": "24,90",
+   "6700298": "24,90",
+   "4100013": "24,90",
+   "1210003": "3,90",
+   "1210011": "3,90",
+   "1210005": "3,90",
+   "1210004": "3,90",
+   "1610006": "1,80",
+   "1610004": "1,90",
+   "6700170": "1,80"
+  },
+  "5": {
+   "6700299": "19,90",
+   "6700154": "19,90",
+   "6700298": "19,90",
+   "4100013": "19,90",
+   "1210003": "3,90",
+   "1210011": "3,90",
+   "1210005": "3,90",
+   "1210004": "3,90",
+   "1610006": "1,70",
+   "1610004": "1,80",
+   "6700170": "1,70"
+  }
+ },
+ "posts": [
+  {
+   "id": "na-1-trio",
+   "serie": "nouvel-an",
+   "jour": "2026-12-26",
+   "heure": "11:00",
+   "mise": "selection",
+   "fond": "creme",
+   "produits": [
+    6700299,
+    6700154,
+    6700298
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Pour votre soir de réveillon",
+     "titre": "Nos gâteaux de Réveillon",
+     "bandeau": "À commander pour le 31 décembre"
+    },
+    "nl": {
+     "accroche": "Voor uw oudejaarsavond",
+     "titre": "Onze feesttaarten",
+     "bandeau": "Te bestellen voor 31 december"
+    }
+   },
+   "textes": {
+    "2": "Quel gâteau pour votre réveillon du Nouvel An ?\n– Chocolat : 19,90 €\n– Chocolat & Praliné : 19,90 €\n– Cheesecake Citron & Fruits des Bois : 19,90 €\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Quel gâteau pour votre réveillon du Nouvel An ?\n– Chocolat : 26,00 €\n– Chocolat & Praliné : 26,00 €\n– Cheesecake Citron & Fruits des Bois : 26,00 €\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Welke taart kiest u voor oudejaarsavond?\n– Chocolade: 24,90 €\n– Chocolade & Praliné: 24,90 €\n– Cheesecake Citroen & Bosvruchten: 24,90 €\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Quel gâteau pour votre réveillon du Nouvel An ?\n– Chocolat : 19,90 €\n– Chocolat & Praliné : 19,90 €\n– Cheesecake Citron & Fruits des Bois : 19,90 €\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "na-2-chocolat",
+   "serie": "nouvel-an",
+   "jour": "2026-12-26",
+   "heure": "17:00",
+   "mise": "vitrine",
+   "fond": "abricot",
+   "produits": [
+    6700299
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Pour votre soir de réveillon",
+     "titre": "Réveillon Chocolat",
+     "bandeau": "À commander pour le 31 décembre"
+    },
+    "nl": {
+     "accroche": "Voor uw oudejaarsavond",
+     "titre": "Feesttaart Chocolade",
+     "bandeau": "Te bestellen voor 31 december"
+    }
+   },
+   "textes": {
+    "2": "Pour les amateurs de chocolat : notre gâteau de Réveillon tout chocolat, à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Pour les amateurs de chocolat : notre gâteau de Réveillon tout chocolat, à 26,00 €.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Voor wie van chocolade houdt: onze feesttaart vol chocolade, 24,90 €.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Pour les amateurs de chocolat : notre gâteau de Réveillon tout chocolat, à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "na-3-praline",
+   "serie": "nouvel-an",
+   "jour": "2026-12-27",
+   "heure": "11:00",
+   "mise": "vitrine",
+   "fond": "noir",
+   "produits": [
+    6700154
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Pour votre soir de réveillon",
+     "titre": "Réveillon Chocolat & Praliné",
+     "bandeau": "À commander pour le 31 décembre"
+    },
+    "nl": {
+     "accroche": "Voor uw oudejaarsavond",
+     "titre": "Feesttaart Chocolade & Praliné",
+     "bandeau": "Te bestellen voor 31 december"
+    }
+   },
+   "textes": {
+    "2": "Chocolat, praliné et une ganache aux noisettes caramélisées : notre gâteau de Réveillon, à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Chocolat, praliné et une ganache aux noisettes caramélisées : notre gâteau de Réveillon, à 26,00 €.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Chocolade, praliné en een ganache met gekarameliseerde hazelnoten: onze feesttaart, 24,90 €.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Chocolat, praliné et une ganache aux noisettes caramélisées : notre gâteau de Réveillon, à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-01",
+   "serie": "galette",
+   "jour": "2026-12-27",
+   "heure": "17:00",
+   "mise": "vitrine",
+   "fond": "creme",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Bientôt en vitrine",
+     "titre": "La galette des rois arrive",
+     "bandeau": "Disponible dès le 1er janvier"
+    },
+    "nl": {
+     "accroche": "Binnenkort in de etalage",
+     "titre": "De driekoningentaart komt eraan",
+     "bandeau": "Verkrijgbaar vanaf 1 januari"
+    }
+   },
+   "textes": {
+    "2": "La galette des rois arrive : elle sera chez L’Atelier By Corbais dès le 1er janvier.\nÀ la frangipane, pur beurre, à 24,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "La galette des rois arrive : elle sera chez L’Atelier By Gosselies dès le 1er janvier.\nÀ la frangipane, pur beurre, à 24,90 €.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "De driekoningentaart komt eraan: vanaf 1 januari bij L’Atelier By Halle.\nMet frangipane en pure boter, 24,90 €.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "La galette des rois arrive : elle sera chez L’Atelier By Sombreffe dès le 1er janvier.\nÀ la frangipane, pur beurre, à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "na-4-cheesecake",
+   "serie": "nouvel-an",
+   "jour": "2026-12-28",
+   "heure": "11:00",
+   "mise": "vitrine",
+   "fond": "ruby",
+   "produits": [
+    6700298
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Pour votre soir de réveillon",
+     "titre": "Cheesecake Citron & Fruits des Bois",
+     "bandeau": "À commander pour le 31 décembre"
+    },
+    "nl": {
+     "accroche": "Voor uw oudejaarsavond",
+     "titre": "Cheesecake Citroen & Bosvruchten",
+     "bandeau": "Te bestellen voor 31 december"
+    }
+   },
+   "textes": {
+    "2": "Envie de fraîcheur après le repas ? Notre gâteau de Réveillon façon cheesecake, au citron et aux fruits des bois, à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Envie de fraîcheur après le repas ? Notre gâteau de Réveillon façon cheesecake, au citron et aux fruits des bois, à 26,00 €.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Zin in iets fris na het feestmaal? Onze feesttaart in cheesecakestijl, met citroen en bosvruchten, 24,90 €.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Envie de fraîcheur après le repas ? Notre gâteau de Réveillon façon cheesecake, au citron et aux fruits des bois, à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-02",
+   "serie": "galette",
+   "jour": "2026-12-28",
+   "heure": "17:00",
+   "mise": "etiquette",
+   "fond": "creme",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Commandez la vôtre",
+     "titre": "Galette Frangipane",
+     "bandeau": "Disponible dès le 1er janvier"
+    },
+    "nl": {
+     "accroche": "Bestel de uwe",
+     "titre": "Frangipane Galette",
+     "bandeau": "Verkrijgbaar vanaf 1 januari"
+    }
+   },
+   "textes": {
+    "2": "Vous recevez pour la nouvelle année ? Commandez déjà votre galette des rois, disponible dès le 1er janvier à 24,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Vous recevez pour la nouvelle année ? Commandez déjà votre galette des rois, disponible dès le 1er janvier à 24,90 €.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Krijgt u bezoek met Nieuwjaar? Bestel nu al uw driekoningentaart, verkrijgbaar vanaf 1 januari voor 24,90 €.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Vous recevez pour la nouvelle année ? Commandez déjà votre galette des rois, disponible dès le 1er janvier à 19,90 €.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "na-5-pains",
+   "serie": "nouvel-an",
+   "jour": "2026-12-29",
+   "heure": "11:00",
+   "mise": "selection",
+   "fond": "abricot",
+   "produits": [
+    1210003,
+    1210011,
+    1210005,
+    1210004
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Nos pains Tradition",
+     "titre": "Le pain de vos repas de fêtes",
+     "bandeau": "À commander pour le 31 décembre"
+    },
+    "nl": {
+     "accroche": "Onze traditiebroden",
+     "titre": "Het brood voor uw feestmaal",
+     "bandeau": "Te bestellen voor 31 december"
+    }
+   },
+   "textes": {
+    "2": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes : 3,60 €\n– Noix & Raisins : 3,60 €\n– 4 Céréales : 3,60 €\n– Oignons & Lardons : 3,60 €\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes : 3,70 €\n– Noix & Raisins : 3,70 €\n– 4 Céréales : 3,70 €\n– Oignons & Lardons : 3,70 €\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Kaas, foie gras, schotels om te delen: bij elk feestgerecht past een traditiebrood.\n– Hazelnoten: 3,90 €\n– Noten & Rozijnen: 3,90 €\n– 4 Granen: 3,90 €\n– Ui & Spek: 3,90 €\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Fromages, foie gras, plateaux à partager : il y a un pain Tradition pour chaque plat de fête.\n– Noisettes : 3,90 €\n– Noix & Raisins : 3,90 €\n– 4 Céréales : 3,90 €\n– Oignons & Lardons : 3,90 €\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-03",
+   "serie": "galette",
+   "jour": "2026-12-29",
+   "heure": "17:00",
+   "mise": "mot",
+   "fond": "abricot",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "",
+     "titre": "Dès le 1er janvier",
+     "bandeau": "Pur beurre, généreuse en frangipane et à partager."
+    },
+    "nl": {
+     "accroche": "",
+     "titre": "Vanaf 1 januari",
+     "bandeau": "Pure boter, veel frangipane en om samen te delen."
+    }
+   },
+   "textes": {
+    "2": "Notre galette des rois, c’est simple : du beurre, une frangipane généreuse et l’envie de partager.\nDès le 1er janvier chez L’Atelier By Corbais.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Notre galette des rois, c’est simple : du beurre, une frangipane généreuse et l’envie de partager.\nDès le 1er janvier chez L’Atelier By Gosselies.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Onze driekoningentaart is eenvoudig: boter, veel frangipane en zin om te delen.\nVanaf 1 januari bij L’Atelier By Halle.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Notre galette des rois, c’est simple : du beurre, une frangipane généreuse et l’envie de partager.\nDès le 1er janvier chez L’Atelier By Sombreffe.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "na-6-viennoiseries",
+   "serie": "nouvel-an",
+   "jour": "2026-12-30",
+   "heure": "11:00",
+   "mise": "selection",
+   "fond": "noir",
+   "produits": [
+    1610006,
+    1610004,
+    6700170
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Commandez vos viennoiseries",
+     "titre": "Le petit-déjeuner du 1er janvier",
+     "bandeau": "À retirer le 1er janvier au matin"
+    },
+    "nl": {
+     "accroche": "Bestel uw koffiekoeken",
+     "titre": "Uw ontbijt op 1 januari",
+     "bandeau": "Af te halen op 1 januari in de ochtend"
+    }
+   },
+   "textes": {
+    "2": "Commencez l’année en douceur : commandez vos viennoiseries pour le 1er janvier au matin.\n– Croissant : 1,75 €\n– Pain au Chocolat : 1,85 €\n– Couque au Beurre : 1,70 €\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Commencez l’année en douceur : commandez vos viennoiseries pour le 1er janvier au matin.\n– Croissant : 1,70 €\n– Pain au Chocolat : 1,70 €\n– Couque au Beurre : 1,90 €\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Begin het jaar rustig: bestel nu uw koffiekoeken voor de ochtend van 1 januari.\n– Croissant: 1,80 €\n– Chocoladebroodje: 1,90 €\n– Boterkoek: 1,80 €\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Commencez l’année en douceur : commandez vos viennoiseries pour le 1er janvier au matin.\n– Croissant : 1,70 €\n– Pain au Chocolat : 1,80 €\n– Couque au Beurre : 1,70 €\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-04",
+   "serie": "galette",
+   "jour": "2026-12-30",
+   "heure": "17:00",
+   "mise": "plein",
+   "fond": "ruby",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Plus que deux jours",
+     "titre": "Galette des rois",
+     "bandeau": "Disponible dès le 1er janvier"
+    },
+    "nl": {
+     "accroche": "Nog twee dagen",
+     "titre": "Driekoningentaart",
+     "bandeau": "Verkrijgbaar vanaf 1 januari"
+    }
+   },
+   "textes": {
+    "2": "Plus que deux jours avant la galette des rois.\nÀ la frangipane, pur beurre, à 24,90 €, dès le 1er janvier.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Plus que deux jours avant la galette des rois.\nÀ la frangipane, pur beurre, à 24,90 €, dès le 1er janvier.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Nog twee dagen tot de driekoningentaart.\nMet frangipane en pure boter, 24,90 €, vanaf 1 januari.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Plus que deux jours avant la galette des rois.\nÀ la frangipane, pur beurre, à 19,90 €, dès le 1er janvier.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-05",
+   "serie": "galette",
+   "jour": "2026-12-31",
+   "heure": "11:00",
+   "mise": "vitrine",
+   "fond": "noir",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Bon réveillon !",
+     "titre": "Demain, la galette est là",
+     "bandeau": "Dès le 1er janvier en boutique"
+    },
+    "nl": {
+     "accroche": "Prettig eindejaar!",
+     "titre": "Morgen is de driekoningentaart er",
+     "bandeau": "Vanaf 1 januari in de winkel"
+    }
+   },
+   "textes": {
+    "2": "Bon réveillon à toutes et à tous ! Et dès demain matin, la galette des rois vous attend chez L’Atelier By Corbais.\n\n#latelierby #Corbais",
+    "3": "Bon réveillon à toutes et à tous ! Et dès demain matin, la galette des rois vous attend chez L’Atelier By Gosselies.\n\n#latelierby #Gosselies",
+    "4": "Een prettig eindejaar voor iedereen! En vanaf morgenochtend ligt de driekoningentaart klaar bij L’Atelier By Halle.\n\n#latelierby #Halle",
+    "5": "Bon réveillon à toutes et à tous ! Et dès demain matin, la galette des rois vous attend chez L’Atelier By Sombreffe.\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-06",
+   "serie": "galette",
+   "jour": "2027-01-01",
+   "heure": "08:00",
+   "mise": "vitrine",
+   "fond": "ruby",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Bonne année !",
+     "titre": "La galette des rois est là",
+     "bandeau": "En vitrine dès ce matin"
+    },
+    "nl": {
+     "accroche": "Gelukkig Nieuwjaar!",
+     "titre": "De driekoningentaart is er",
+     "bandeau": "Vanaf vanochtend in de etalage"
+    }
+   },
+   "textes": {
+    "2": "Bonne année ! Toute l’équipe de Corbais vous souhaite une année gourmande.\nLa galette des rois est en vitrine dès ce matin, à 24,90 €.\n\n#latelierby #Corbais",
+    "3": "Bonne année ! Toute l’équipe de Gosselies vous souhaite une année gourmande.\nLa galette des rois est en vitrine dès ce matin, à 24,90 €.\n\n#latelierby #Gosselies",
+    "4": "Gelukkig Nieuwjaar! Het hele team van Halle wenst u een lekker jaar.\nDe driekoningentaart ligt vanaf vanochtend in de etalage, voor 24,90 €.\n\n#latelierby #Halle",
+    "5": "Bonne année ! Toute l’équipe de Sombreffe vous souhaite une année gourmande.\nLa galette des rois est en vitrine dès ce matin, à 19,90 €.\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-07",
+   "serie": "galette",
+   "jour": "2027-01-02",
+   "heure": "09:00",
+   "mise": "prix",
+   "fond": "creme",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "En vitrine ce week-end",
+     "titre": "Galette des rois",
+     "bandeau": "À la frangipane, pur beurre"
+    },
+    "nl": {
+     "accroche": "Dit weekend in de etalage",
+     "titre": "Driekoningentaart",
+     "bandeau": "Met frangipane en pure boter"
+    }
+   },
+   "textes": {
+    "2": "En famille ou entre amis, ce week-end, on partage la galette des rois : 24,90 € chez L’Atelier By Corbais.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "En famille ou entre amis, ce week-end, on partage la galette des rois : 24,90 € chez L’Atelier By Gosselies.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Met familie of vrienden: dit weekend delen we de driekoningentaart, 24,90 € bij L’Atelier By Halle.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "En famille ou entre amis, ce week-end, on partage la galette des rois : 19,90 € chez L’Atelier By Sombreffe.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-08",
+   "serie": "galette",
+   "jour": "2027-01-03",
+   "heure": "09:00",
+   "mise": "deux-tons",
+   "fond": "creme",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "C’est dimanche",
+     "titre": "On tire les rois ?",
+     "bandeau": "En vitrine aujourd’hui"
+    },
+    "nl": {
+     "accroche": "Het is zondag",
+     "titre": "Wie wordt koning?",
+     "bandeau": "Vandaag in de etalage"
+    }
+   },
+   "textes": {
+    "2": "Dimanche en famille : et si on tirait les rois ?\nLa galette à la frangipane vous attend chez L’Atelier By Corbais, à 24,90 €.\n\n#latelierby #Corbais",
+    "3": "Dimanche en famille : et si on tirait les rois ?\nLa galette à la frangipane vous attend chez L’Atelier By Gosselies, à 24,90 €.\n\n#latelierby #Gosselies",
+    "4": "Zondag met de familie: wie wordt vandaag koning?\nDe driekoningentaart met frangipane wacht op u bij L’Atelier By Halle, 24,90 €.\n\n#latelierby #Halle",
+    "5": "Dimanche en famille : et si on tirait les rois ?\nLa galette à la frangipane vous attend chez L’Atelier By Sombreffe, à 19,90 €.\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-09",
+   "serie": "galette",
+   "jour": "2027-01-04",
+   "heure": "09:00",
+   "mise": "etiquette",
+   "fond": "abricot",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Pour bien commencer la semaine",
+     "titre": "La galette des collègues",
+     "bandeau": "À partager au bureau"
+    },
+    "nl": {
+     "accroche": "Een goed begin van de week",
+     "titre": "Taart voor de collega’s",
+     "bandeau": "Om te delen op kantoor"
+    }
+   },
+   "textes": {
+    "2": "Pour bien commencer la semaine, la galette se partage aussi au bureau.\nÀ 24,90 € chez L’Atelier By Corbais.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Pour bien commencer la semaine, la galette se partage aussi au bureau.\nÀ 24,90 € chez L’Atelier By Gosselies.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Een goed begin van de week: de driekoningentaart deelt u ook op kantoor.\n24,90 € bij L’Atelier By Halle.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Pour bien commencer la semaine, la galette se partage aussi au bureau.\nÀ 19,90 € chez L’Atelier By Sombreffe.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-10",
+   "serie": "galette",
+   "jour": "2027-01-05",
+   "heure": "11:00",
+   "mise": "plein",
+   "fond": "noir",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Demain, c’est l’Épiphanie",
+     "titre": "Pensez à la galette",
+     "bandeau": "À commander pour demain"
+    },
+    "nl": {
+     "accroche": "Morgen is het Driekoningen",
+     "titre": "Denk aan de taart",
+     "bandeau": "Te bestellen voor morgen"
+    }
+   },
+   "textes": {
+    "2": "Demain, c’est l’Épiphanie. Pensez à votre galette des rois : 24,90 € chez L’Atelier By Corbais.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=2\n\n#latelierby #Corbais",
+    "3": "Demain, c’est l’Épiphanie. Pensez à votre galette des rois : 24,90 € chez L’Atelier By Gosselies.\nCommandez en boutique.\n\n#latelierby #Gosselies",
+    "4": "Morgen is het Driekoningen. Denk aan uw driekoningentaart: 24,90 € bij L’Atelier By Halle.\nBestel in de winkel of online: https://webshop.atelierby.be/?shop=4\n\n#latelierby #Halle",
+    "5": "Demain, c’est l’Épiphanie. Pensez à votre galette des rois : 19,90 € chez L’Atelier By Sombreffe.\nCommandez en boutique ou en ligne : https://webshop.atelierby.be/?shop=5\n\n#latelierby #Sombreffe"
+   }
+  },
+  {
+   "id": "ga-11",
+   "serie": "galette",
+   "jour": "2027-01-06",
+   "heure": "08:00",
+   "mise": "vitrine",
+   "fond": "abricot",
+   "produits": [
+    4100013
+   ],
+   "visuel": {
+    "fr": {
+     "accroche": "Aujourd’hui, c’est l’Épiphanie",
+     "titre": "Bonne fête des rois",
+     "bandeau": "La galette vous attend en boutique"
+    },
+    "nl": {
+     "accroche": "Vandaag is het Driekoningen",
+     "titre": "Fijne Driekoningen",
+     "bandeau": "De taart wacht op u in de winkel"
+    }
+   },
+   "textes": {
+    "2": "Aujourd’hui, c’est l’Épiphanie : bonne fête des rois !\nLa galette à la frangipane vous attend chez L’Atelier By Corbais, à 24,90 €.\n\n#latelierby #Corbais",
+    "3": "Aujourd’hui, c’est l’Épiphanie : bonne fête des rois !\nLa galette à la frangipane vous attend chez L’Atelier By Gosselies, à 24,90 €.\n\n#latelierby #Gosselies",
+    "4": "Vandaag is het Driekoningen: een fijne feestdag!\nDe driekoningentaart met frangipane wacht op u bij L’Atelier By Halle, 24,90 €.\n\n#latelierby #Halle",
+    "5": "Aujourd’hui, c’est l’Épiphanie : bonne fête des rois !\nLa galette à la frangipane vous attend chez L’Atelier By Sombreffe, à 19,90 €.\n\n#latelierby #Sombreffe"
+   }
+  }
+ ]
+}
