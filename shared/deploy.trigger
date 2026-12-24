@@ -808,3 +808,4 @@
 2026-12-22T07:44:27Z Promotions : créer les promotions « achetez X, recevez Y » depuis le cockpit (creer_promotion.php, action creer-promotion.yml), premier plan : plateaux de fromage, 1 pain tradition ou 1 baguette offert par 2 personnes, arrondi vers le haut, sans le pain noix & sésame ; fiches des plateaux, tartes et quiches (plan fiches-portions) (Sam : « prépare l'envoi des promotions depuis le cockpit », puis « Ouvrir la PR », 22/12/2026)
 2026-12-23T03:59:57Z Manuels du 23/12 : promotions créées d'après un plan, fiches produits et portions (documentation seulement)
 2026-12-23T06:29:10Z Produits : composer un produit existant (composer_produit.php, action composer-produit.yml), premier plan : Zakouskis n° 6700300, six recettes et leurs allergènes d'après la fiche de Sam (23/12/2026)
+2026-12-24T03:58:30Z Manuels du 24/12 : composer un produit existant, plan Zakouskis (documentation seulement)
