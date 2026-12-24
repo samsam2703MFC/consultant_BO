@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Posts de fin d’année</title>
-<meta name="claude:search" content="Calendrier de publications Facebook de L’Atelier By pour le Nouvel An et la galette des rois, du 26 décembre 2026 au 6 janvier 2027. On choisit un magasin et on relit chaque visuel avec sa date, son heure et sa légende. Planning de contenu, calendrier éditorial.">
+<meta name="claude:search" content="Calendrier de publications Facebook de L’Atelier By pour le Nouvel An et la galette des rois, du 26 décembre 2026 au 6 janvier 2027. On choisit la langue et on relit chaque visuel avec sa date, son heure et sa légende. Planning de contenu, calendrier éditorial.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Figtree:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b1a19);--ink:light-dark(#222120,#f5efe4);--doux:light-dark(#6b6460,#b9afa6);--trait:light-dark(#e7ddd0,#3a3633);--fort:light-dark(#8d1d2c,#f2c79e);--surFort:light-dark(#fff,#222120);--champ:light-dark(#f5efe4,#262422)}
@@ -17,9 +17,9 @@ header>div,main>div{max-width:1240px;margin:auto}
 h1{font:400 clamp(38px,6vw,52px)/1 "Bebas Neue",Impact,sans-serif;margin:0;color:var(--fort)}
 header p{margin:6px 0 0;padding-bottom:20px;color:var(--doux)}
 nav{position:sticky;top:0;z-index:2;background:var(--champ);padding:0 max(5vw,16px) 14px}
-nav>div{max-width:1240px;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-@media(max-width:420px){nav button{font-size:14px;padding:0 2px}}
-@media(min-width:760px){nav>div{grid-template-columns:repeat(4,160px)}}
+nav>div{max-width:1240px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+nav button{padding:9px 6px}nav small{display:block;font-weight:400;font-size:13px;line-height:1.3;margin-top:4px}
+@media(min-width:760px){nav>div{grid-template-columns:repeat(2,260px)}}
 button{font:600 15px/1 Figtree,system-ui,sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--trait);background:var(--bg);color:var(--ink);cursor:pointer;padding:0 6px}
 button:focus-visible{outline:3px solid var(--fort);outline-offset:2px}
 button[aria-pressed=true]{background:var(--fort);color:var(--surFort);border-color:var(--fort)}
@@ -30,29 +30,31 @@ article{display:flex;flex-direction:column}
 article img{display:block;width:100%;height:auto;aspect-ratio:4/5;border-radius:8px;background:var(--champ)}
 h3{font-size:17px;font-weight:600;margin:12px 0 4px}
 article p{margin:0 0 12px;white-space:pre-line;overflow-wrap:anywhere;font-size:15px}
+article a{color:var(--fort)}
 article button{margin-top:auto;align-self:start;padding:0 16px}
 </style>
 </head>
 <body>
-<header><div><h1>Posts de fin d’année</h1><p>17 posts Facebook par magasin, du 26 décembre au 6 janvier. Rien n’est encore programmé.</p></div></header>
-<nav aria-label="Magasin"><div id="magasins"></div></nav>
+<header><div><h1>Posts de fin d’année</h1><p>17 posts Facebook, du 26 décembre au 6 janvier, sans prix ni nom de magasin. Rien n’est encore programmé.</p></div></header>
+<nav aria-label="Langue"><div id="langues"></div></nav>
 <main><div id="posts"></div></main>
 <script>
 {
 const D=/*DONNEES*/null;
-const $=i=>document.getElementById(i), cle=m=>m.nom.toLowerCase();
+const $=i=>document.getElementById(i);
+const mise=t=>e(t).replace(/https:\/\/\S+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const jour=j=>{const [a,m,d]=j.split('-').map(Number);const t=new Date(a,m-1,d).toLocaleDateString('fr-BE',{weekday:'long',day:'numeric',month:'long'});return (t[0].toUpperCase()+t.slice(1)).replace(/ 1 janvier/,' 1er janvier')};
 const SERIES=[['nouvel-an','Nouvel An'],['galette','Galette des rois']];
 let vu='';
 function dessiner(){
-  const m=D.magasins.find(x=>'#'+cle(x)===location.hash)||D.magasins[0];
+  const m=D.langues.find(x=>'#'+x.id===location.hash)||D.langues[0];
   if(vu===m.id)return; vu=m.id;
-  $('magasins').innerHTML=D.magasins.map(x=>`<button type="button" id="m-${e(cle(x))}" aria-pressed="${x===m}">${e(x.nom)}</button>`).join('');
+  $('langues').innerHTML=D.langues.map(x=>`<button type="button" id="m-${e(x.id)}" aria-pressed="${x===m}">${e(x.nom)}<small>${e(x.pour)}</small></button>`).join('');
   $('posts').innerHTML=SERIES.map(([s,n])=>`<h2>${n}</h2><div class="grille">`+D.posts.filter(p=>p.serie===s).map(p=>
-    `<article><img loading="lazy" width="1080" height="1350" src="img/${e(p.id)}-${e(m.id)}.jpg" alt="Visuel du ${e(jour(p.jour))}"><h3>${e(jour(p.jour))}, ${e(p.heure.replace(':',' h '))}</h3><p>${e(p.textes[m.id])}</p><button type="button" data-id="${e(p.id)}">Copier le texte</button></article>`).join('')+'</div>').join('');
+    `<article lang="${e(m.id)}"><img loading="lazy" width="1080" height="1350" src="img/${e(p.id)}-${e(m.id)}.jpg" alt="Visuel du ${e(jour(p.jour))}"><h3 lang="fr">${e(jour(p.jour))}, ${e(p.heure.replace(':',' h '))}</h3><p>${mise(p.textes[m.id])}</p><button type="button" lang="fr" data-id="${e(p.id)}">Copier le texte</button></article>`).join('')+'</div>').join('');
 }
-$('magasins').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;location.hash=b.id.slice(2);dessiner();$('m-'+location.hash.slice(1))?.focus()});
+$('langues').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;location.hash=b.id.slice(2);dessiner();$('m-'+location.hash.slice(1))?.focus()});
 $('posts').addEventListener('click',async v=>{const b=v.target.closest('button[data-id]');if(!b)return;
   try{await navigator.clipboard.writeText(D.posts.find(p=>p.id===b.dataset.id).textes[vu]);b.textContent='Copié'}catch{b.textContent='Copie refusée'}
   setTimeout(()=>b.textContent='Copier le texte',1600)});

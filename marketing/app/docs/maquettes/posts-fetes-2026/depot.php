@@ -45,14 +45,14 @@ $n = 0; $la = 0; $tard = 0; $controle = false;
 foreach ($plan['posts'] as $p) {
     foreach ($plan['magasins'] as $m) {
         $id = "fetes26-{$p['id']}-{$m['id']}";
-        $f = "$src/visuels/{$p['id']}-{$m['id']}.jpg";
-        $texte = (string) ($p['textes'][$m['id']] ?? '');
+        $f = "$src/visuels/{$p['id']}-{$m['langue']}.jpg";
+        $texte = (string) ($p['textesMagasins'][$m['id']] ?? '');
         if ($texte === '' || !is_file($f)) { echo "ARRÊT : texte ou visuel manquant pour $id\n"; exit(1); }
         if (($x = socItem('posts', $id)) !== null) { $la++; continue; }
         if (strtotime("{$p['jour']} {$p['heure']}") < time() + 600) { $tard++; continue; }
         if ($mode !== 'deposer' || $n >= $max) { continue; }
         $img = 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents($f));
-        $titre = $p['visuel'][$m['langue']]['titre'] . ' · ' . $m['nom'];
+        $titre = $p['visuel'][$m['langue']]['titre'] . ' · ' . $m['nom'];   // le titre au calendrier, jamais publié : ni le visuel ni le texte ne nomment le magasin
         // Le texte dans `text` seul, à Halle aussi : la fiche du calendrier n'affiche que lui, et socMessage le prend pour toute langue.
         $post = ['id' => $id, 'type' => 'Produit', 'title' => $titre, 'status' => 'À valider', 'author' => 'Siège, posts de fin d’année',
             'date' => $p['jour'], 'time' => $p['heure'], 'text' => $texte, 'textNl' => '', 'link' => '', 'langs' => $shops[$m['id']]['langs'] ?? ['fr'],
