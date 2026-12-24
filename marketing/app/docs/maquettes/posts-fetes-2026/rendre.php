@@ -84,7 +84,7 @@ function bandes(array $o, array $produits, array $v, ?array $logo): string
         $nom = mb_strtoupper($v['noms'][$i]); $x = $gauche ? 772 : 308;
         $l = socVaLargeur('display', 74, $nom) <= 480 ? [$nom] : deuxLignes('display', 74, $nom);
         $t = 74; while ($t > 44 && max(array_map(static fn ($q) => socVaLargeur('display', $t, $q), $l)) > 500) { $t -= 2; }
-        foreach ($l as $k => $q) { $o[] = socVaTexte('GC VANK', $t, $C[$f]['accent'], $y + 148 + $t * 0.36 + ($k - (count($l) - 1) / 2) * $t * 1.06, $q, 0, $x); }
+        foreach ($l as $k => $q) { $o[] = socVaTexte('GC VANK', $t, $C[$f]['accent'], $y + 148 + $t * 0.36 + ($k - (count($l) - 1) / 2) * $t * 1.2, $q, 0, $x); }
     }
     $o[] = '<rect y="1260" width="1080" height="90" fill="' . $C['ruby']['fond'] . '"/>';
     $o = array_merge($o, $photos);

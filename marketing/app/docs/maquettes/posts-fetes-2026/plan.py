@@ -16,7 +16,7 @@ PRODUITS = {
     6700298: ('Cheesecake citron & fruits des bois', 'Cheesecake citroen & bosvruchten'),
     1210003: ('Noisettes', 'Hazelnoten'), 1210011: ('Noix & raisins', 'Noten & rozijnen'),
     1210005: ('4 céréales', '4 granen'),
-    1610006: ('Croissant', 'Croissant'), 1610004: ('Pain au chocolat', 'Chocoladebroodje'), 6700170: ('Couque au beurre', 'Boterkoek'),
+    1610006: ('Croissant', 'Croissant'), 1610004: ('Pain au chocolat', 'Chocoladekoek'), 6700170: ('Couque au beurre', 'Boterkoek'),
 }
 G = 4100013
 def p(id, serie, jour, heure, mise, fond, produits, fr, nl, tfr, tnl):
