@@ -53,6 +53,21 @@ const POSTS = [
         'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
         'tournes' => [[1300003, 492, 692, 300, -50], [1300023, 590, 692, 245, -26]],
         'koeken' => [1200002 => [122, 698, 218], 1200003 => [112, 908, 232], 1610004 => [742, 706, 222], 1610006 => [692, 906, 322]]],
+    // « style a et b mais je préfère un produit, max 2 par photo » (Sam, 24/12/2026).
+    '4g-dates-koffiekoeken' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
+        'dates' => [['25', 'december'], ['1', 'januari']],
+        'gras' => 'Alles kan besteld worden, ook voor die dagen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
+        'koeken' => [1610004 => [640, 974, 236], 1610006 => [190, 974, 470]]],
+    '4h-dates-stokbrood' => ['fond' => 'abricot', 'accroche' => 'Ook met de feestdagen', 'titre' => 'We zijn open',
+        'dates' => [['25', 'december'], ['1', 'januari']],
+        'gras' => 'Alles kan besteld worden, ook voor die dagen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
+        'tournes' => [[1300003, 540, 852, 570, 47]], 'koeken' => []],
+    '4i-brood' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
+        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
+        'koeken' => [1200003 => [322, 966, 436]]],
+    '4j-chocoladekoek' => ['fond' => 'ruby', 'accroche' => 'Bedankt voor uw vertrouwen', 'titre' => 'Open op 25 december|en 1 januari',
+        'gras' => 'U kunt voor die dagen alles bestellen.', 'fin' => 'In de webshop, in de winkel of telefonisch.',
+        'koeken' => [1610004 => [308, 966, 464]]],
 ];
 $out = $argv[1] ?? __DIR__ . '/visuels';
 @mkdir($out, 0777, true);

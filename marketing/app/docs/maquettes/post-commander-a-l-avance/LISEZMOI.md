@@ -20,6 +20,9 @@ Puis : « encore 2 autres, avec des produits type viennoiserie, baguette et pain
 Crème), `4e-dates` (les dates en grand, la baguette dessous), `4f-trio` (trois colonnes : Brood, Stokbrood, Koffiekoeken, fond Ruby).
 Tous ces produits se commandent au webshop de Halle pour le 25/12 et le 01/01. `detourer.py` : la baguette et le pain farinés.
 
+Puis : « style a et b mais je préfère un produit, max 2 par photo ». Style A, les dates : `4g-dates-koffiekoeken`,
+`4h-dates-stokbrood`. Style B, un seul produit sur Ruby : `4i-brood`, `4j-chocoladekoek`.
+
 - `visuels/` : dessinés par `rendre.php` avec les briques du moteur (`api/social/src/visuel_affiche.php`) ; `planche.jpg`
   les montre ensemble. Pas de noir dans les textes.
 - `textes/` : les textes, prêts à coller. `photos/` : photos du webshop de Halle, détourées.
