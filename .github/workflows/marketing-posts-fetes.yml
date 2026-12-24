@@ -1,0 +1,46 @@
+name: Marketing — les posts de fin d'année 2026, à valider
+
+# Dépose dans le calendrier du Social les posts de marketing/app/docs/maquettes/posts-fetes-2026, « À valider » (Sam,
+# 24/12/2026) : aucun n'entre dans la file de publication, chacun attend « Approuver » dans le calendrier. L'ordre est
+# depot.json : mode « essai » (lecture seule) ou « deposer », et le nombre de posts au plus.
+
+on:
+  push:
+    branches: [claude/clever-bardeen-ypi51n]
+    paths: ['marketing/app/docs/maquettes/posts-fetes-2026/depot.json']
+
+concurrency:
+  group: marketing-posts-fetes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  depot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST || secrets.DEPLOY_HOST || '185.180.206.46' }}
+      SSH_USER: ${{ secrets.SSH_USER || secrets.DEPLOY_USER || 'root' }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      SSHPASS: ${{ secrets.SSH_PASSWORD || secrets.DEPLOY_PASSWORD || secrets.DEPLOY_SSH_PASSWORD }}
+      D: marketing/app/docs/maquettes/posts-fetes-2026
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: marketing/app/docs/maquettes/posts-fetes-2026
+      - name: Le dépôt, au Social en ligne
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          mode=$(jq -r '.mode' $D/depot.json); max=$(jq -r '.max' $D/depot.json)
+          case "$mode" in essai|deposer) ;; *) echo "mode refusé"; exit 2;; esac
+          printf '%s' "$max" | grep -Eq '^[0-9]{1,2}$' || { echo "nombre refusé"; exit 2; }
+          set +e
+          tar -C $D -cf - plan.json depot.php visuels | sshpass -e ssh -p "$SSH_PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+            "$SSH_USER@$SSH_HOST" "t=\$(mktemp -d /tmp/posts-fetes.XXXXXX) && tar -C \$t -xf - && chown -R www-data \$t && timeout 400 runuser -u www-data -- php \$t/depot.php /var/www/social \$t $mode $max; rc=\$?; rm -rf \"\$t\"; exit \$rc" > sortie.txt 2>&1
+          rc=$?
+          set -e
+          cat sortie.txt
+          { echo "## Posts de fin d'année, $mode (code $rc)"; echo '```'; cat sortie.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc

@@ -113,12 +113,15 @@ POSTS = [
    "Aujourd’hui, c’est l’Épiphanie : bonne fête des rois !\nLa galette à la frangipane vous attend chez L’Atelier By {ville}, à {prix} €.",
    "Vandaag is het Driekoningen: een fijne feestdag!\nDe driekoningentaart met frangipane wacht op u bij L’Atelier By {ville}, {prix} €."),
 ]
+# Sam, 24/12/2026 : « tout les prix sont a 24.90 » — les gâteaux de Réveillon et la galette, dans les quatre magasins ; TF Buddy en a d'autres ce jour-là
+# (gâteaux 19,90 à Corbais et Sombreffe, 26,00 à Gosselies ; galette 19,90 à Sombreffe). Les pains et les viennoiseries gardent leur prix TF Buddy.
+PRIX_SAM = {i: 24.90 for i in (6700299, 6700154, 6700298, G)}
 prix = {}
 for s in SHOPS:
     cat = {q['id']: q for q in json.load(open(f"{D}/p{s['id']}.json"))}
     prix[s['id']] = {}
     for i in PRODUITS:
-        v = float(cat[i]['portion_price'])
+        v = PRIX_SAM.get(i, float(cat[i]['portion_price']))
         assert v > 0, (s['nom'], i)
         prix[s['id']][str(i)] = f"{v:.2f}".replace('.', ',')
 def texte(post, s):
@@ -135,7 +138,7 @@ for q in POSTS:
         for k in mx: assert len(v[k]) <= mx[k], (q['id'], L, k, len(v[k]))
     q['textes'] = {s['id']: texte(q, s) for s in SHOPS}
     del q['texte']
-json.dump({'source': 'Demande de Sam du 24/12/2026 ; prix, noms et photos lus chez TF Buddy le 24/12/2026.', 'magasins': SHOPS,
+json.dump({'source': 'Demande de Sam du 24/12/2026 ; noms, photos et prix lus chez TF Buddy le 24/12/2026, sauf les gâteaux de Réveillon et la galette : 24,90 € partout (Sam).', 'magasins': SHOPS,
            'produits': {str(k): {'fr': a, 'nl': b} for k, (a, b) in PRODUITS.items()}, 'prix': prix, 'posts': sorted(POSTS, key=lambda q: (q['jour'], q['heure']))},
           open('plan.json', 'w'), ensure_ascii=False, indent=1)
 print(len(POSTS), 'posts ×', len(SHOPS), 'magasins')
