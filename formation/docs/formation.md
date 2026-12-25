@@ -1848,6 +1848,14 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - Aucun nouveau thème : « composer un produit existant » (plan Zakouskis) est une action du siège, pas encore lancée.
 - Thème 32 toujours « à rédiger » : l'action qui crée les promotions n'a pas encore tourné.
 
+### Passe du 25/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Rien de nouveau depuis 1bab2818 du 24/12 : aucune mise en ligne, aucun nouveau thème.
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : 503 « upstream connect error … connection timeout » au
+  module, à l'API et au dashboard (vers 04:27 UTC), sixième passe de suite. Dernière livraison réussie du cockpit :
+  19/12 04:03 UTC.
+- Thème 32 toujours « à rédiger ».
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
