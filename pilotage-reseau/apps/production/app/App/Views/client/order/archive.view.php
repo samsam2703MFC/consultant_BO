@@ -1,9 +1,9 @@
 <?php $this->view("page_components/header"); ?>
 <?php
 // Wysyłka → sklep (ProductionApp) : nouvel envoi possible pour une commande « W transporcie » d'un client intégré, avec WDT
-// (ou facture), tant que la boutique n'a pas commencé la réception.
+// (ou facture) et une référence franchise, tant que la boutique n'a pas commencé la réception.
 $canResend = static fn(array $row): bool => (int) $row['status'] === \App\Domain\Client\Order\CustomerOrderStatus::IN_TRANSIT
-    && (int) ($row['integrated_customer'] ?? 0) === 1 && (!empty($row['id_wdt']) || !empty($row['id_invoice']))
+    && (int) ($row['integrated_customer'] ?? 0) === 1 && trim((string) ($row['reference'] ?? '')) !== '' && (!empty($row['id_wdt']) || !empty($row['id_invoice']))
     && empty($row['franchise_receipt_locked']) && empty($row['franchise_delivered_at'])
     && !in_array($row['franchise_status'] ?? null, ['CANCELLED', 'DELIVERED', 'ARCHIVED'], true);
 $syncLabels = ['pending' => 'oczekuje', 'processing' => 'w trakcie', 'sent' => 'potwierdzona', 'failed' => 'błąd — ponów po sprawdzeniu'];

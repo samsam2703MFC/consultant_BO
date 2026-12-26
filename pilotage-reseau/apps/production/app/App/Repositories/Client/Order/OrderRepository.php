@@ -57,7 +57,9 @@ class OrderRepository extends BaseRepository
                     throw new \App\Exceptions\CustomException('ORDER_ALREADY_DELIVERED', 'errors', 409);
                 }
                 if ($changesMembership && $row['shipment_key']) {
-                    throw new \DomainException('Nie można zmienić składu wysłanej dostawy.');
+                    // CustomException (et non DomainException comme l'ERP d'origine) : nos contrôleurs (handleAction)
+                    // en affichent le message, une autre exception y deviendrait une erreur interne.
+                    throw new \App\Exceptions\CustomException('Nie można zmienić składu wysłanej dostawy.', 'errors', 409);
                 }
             }
             $result = $write();
