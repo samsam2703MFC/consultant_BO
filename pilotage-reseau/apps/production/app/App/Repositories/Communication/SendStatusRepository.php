@@ -20,7 +20,7 @@ final class SendStatusRepository extends WorkshopRepository
     /** Une tentative de plus après « Ponów » : nombre de tentatives remis à (maximum du worker − 1). */
     public const EMAIL_ATTEMPTS = 5;       // CommunicationEmailDeliveryWorker::RETRY_DELAYS
     public const FRANCHISE_ATTEMPTS = 6;   // MAX_ATTEMPTS de Bin/worker_outbox.php
-    public const SHIPMENT_ATTEMPTS = 6;    // $maxAttempts de Bin/shipments_retry.php
+    public const SHIPMENT_ATTEMPTS = 6;    // ShipmentOutboxRepository::MAX_ATTEMPTS (Bin/shipments_retry.php)
     public const MONITORING_ATTEMPTS = 8;  // CronDiscordNotificationWorker::MAX_ATTEMPTS
 
     /** Clés du payload outbox qu'on peut montrer (jamais secret, auth_token, callback_url, s3_key). */
