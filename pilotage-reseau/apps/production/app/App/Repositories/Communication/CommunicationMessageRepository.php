@@ -163,8 +163,19 @@ class CommunicationMessageRepository extends BaseRepository
         );
     }
 
+    /** E-mail z WZ (shipment_notice) interrompu en cours d'envoi : pas de nouvel essai automatique (ProductionApp). */
+    public const STALE_SHIPMENT_NOTICE = 'Przerwana wysyłka e-maila z WZ. Sprawdź skrzynkę nadawczą przed ponowieniem.';
+
+    /**
+     * Messages restés « processing » plus de 15 minutes (worker arrêté) : remis en file, sauf l'e-mail avec le WZ
+     * (shipment_notice), qui passe en « failed » : le serveur SMTP l'a peut-être déjà accepté, un nouvel essai
+     * automatique risquerait un doublon chez le client (reprise de ProductionApp).
+     */
     public function resetStaleLocks(): void
     {
-        $this->executeStatement("UPDATE communication_message SET status = 'queued', locked_at = NULL, locked_by = NULL WHERE status = 'processing' AND locked_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
+        $this->executeStatement("UPDATE communication_message SET
+            status = CASE WHEN message_type = 'shipment_notice' THEN 'failed' ELSE 'queued' END,
+            error_message = CASE WHEN message_type = 'shipment_notice' THEN :stale ELSE error_message END,
+            locked_at = NULL, locked_by = NULL WHERE status = 'processing' AND locked_at < DATE_SUB(NOW(), INTERVAL 15 MINUTE)", ['stale' => self::STALE_SHIPMENT_NOTICE]);
     }
 }

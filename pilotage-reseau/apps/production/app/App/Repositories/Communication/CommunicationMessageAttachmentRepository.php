@@ -10,7 +10,7 @@ class CommunicationMessageAttachmentRepository extends BaseRepository
 
     public function forMessage(int $messageId): array
     {
-        return $this->query('SELECT filename, mime_type, content FROM communication_message_attachment WHERE id_message = :id ORDER BY id', ['id' => $messageId]) ?: [];
+        return $this->query('SELECT filename, mime_type, content_sha256, content FROM communication_message_attachment WHERE id_message = :id ORDER BY id', ['id' => $messageId]) ?: [];
     }
 
     public function metadataForMessage(int $messageId): array
