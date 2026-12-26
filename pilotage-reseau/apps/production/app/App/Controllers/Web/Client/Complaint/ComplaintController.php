@@ -36,6 +36,12 @@ class ComplaintController extends BaseController
             $data['complaints'] = array_values(array_filter($data['complaints'] ?? [], fn($c) => (int) ($c['id_customer'] ?? 0) === $clientId));
             $data['client_filter'] = ['id' => $clientId, 'name' => $data['complaints'][0]['customer_name'] ?? ('#' . $clientId)];
         }
+        // ?shipment= (lien depuis l'archive, à côté des palettes) : réclamations de cette livraison.
+        $shipment = (string) ($_GET['shipment'] ?? '');
+        if (preg_match('/^[1-9][0-9]{0,63}$/D', $shipment)) {
+            $data['complaints'] = array_values(array_filter($data['complaints'] ?? [], fn($c) => (string) ($c['delivery_shipment_key'] ?? '') === $shipment));
+            $data['shipment_filter'] = ['key' => $shipment, 'document' => $data['complaints'][0]['invoice_num'] ?? null];
+        }
         $data['next_shipping'] = $this->complaintService->getNextShippingDates();
         // [243] Przełącznik « Lista / Wykres » : dane osi czasu (błąd nie blokuje listy).
         try {

@@ -631,6 +631,9 @@ class ComplaintService
             'accepted_value' => $acc !== null ? ComplaintRepository::value($acc, $ppc, $price) : null,
             'attachments' => $attachments,
             'shipped' => $shipped,
+            // Réclamation de livraison (migration 282) : livraison, palette, palette retrouvée par la boutique.
+            'delivery' => !empty($r['delivery_shipment_key']) ? ['shipment_key' => (string) $r['delivery_shipment_key'],
+                'pallet_id' => (string) $r['delivery_pallet_id'], 'withdrawn_at' => $r['delivery_withdrawn_at']] : null,
         ];
     }
 
