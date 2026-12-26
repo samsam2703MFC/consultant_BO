@@ -480,7 +480,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const noticeErr = (r.notices || []).filter((n) => n.status === 'error');
             stateHtml = '<span class="at-run-state at-run-ok"><i class="bi bi-check-circle-fill"></i> Utworzono · wysyłka #' + r.id + '</span>' +
                 '<span class="at-run-msg">Zamówienia : « W transporcie »' + (queued ? ' · powiadomienie sklepu w kolejce' : '') +
-                (noticeErr.length ? ' · <span class="text-danger">sklep bez powiadomienia (' + esc(noticeErr[0].code || 'błąd') + ')</span>' : '') + '</span>';
+                (noticeErr.length ? ' · <span class="text-danger">sklep bez powiadomienia (' + esc(noticeErr[0].message || noticeErr[0].code || 'błąd') + ')</span>' : '') + '</span>';
             action = '<button type="button" class="btn btn-sm btn-outline-primary" data-pdf="' + r.id + '"><i class="bi bi-file-earmark-arrow-down"></i> Dokumenty (PDF)</button>';
         } else if (r.status === 'unknown') {
             stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-question-circle-fill"></i> Odpowiedź nieczytelna</span><span class="at-run-msg">Sprawdź na liście „Wysyłki i dokumenty”, czy dokumenty powstały, zanim spróbujesz ponownie.</span>';
