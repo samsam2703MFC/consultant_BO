@@ -1,6 +1,6 @@
-# Réunion 2026 · Objectif 2027 : ce qui a manqué, ce qu'on vise
+# Réunion 2026 · Objectif 2027 : les lacunes et les objectifs
 
->! [Le but de 2027] Une meilleure offre et les mêmes process dans tous les magasins, pour gagner plus sans travailler plus.
+>! [Le but de 2027] Les mêmes produits et les mêmes process dans tous les magasins, et plus de marge pour chaque magasin.
 
 [[2col]]
 
@@ -28,15 +28,16 @@
 | Toute l'équipe sur tablette | 1er mars |
 | Invendus déclarés, moins de 5 % jetés | 1er mars |
 | Gâteau à la part dans tous les magasins | 2e trimestre |
-| Ouverture d'Anderlues, puis de Dour | mars, juin |
+| Ouverture d'Anderlues, sous réserve | mars |
+| Webshop et fidélité dans tous les magasins | 2027 |
 | Tous les supports à la charte | fin juin |
 | Food cost à 42 % | fin 2027 |
 | Frais de personnel sous 17 % | fin 2027 |
-| Premier robot de cuisson installé | 2027 |
+| Premier robot de cuisson installé | fin 2027 |
 
 [[fin]]
 
->! [L'objectif chiffré] 60 % de marge brute pour chaque franchisé, contre 48 % aujourd'hui.
+>! [L'objectif chiffré] 60 % de marge brute pour chaque magasin en 2030, contre 48 % aujourd'hui. 51,4 % dès 2027 avec les quiches et tartes à 24,90 €.
 
 >? [Ce qu'on attend de votre magasin]
 - [ ] Toute l'équipe sur tablette au 1er mars
@@ -44,4 +45,4 @@
 - [ ] Invendus déclarés chaque jour
 - [ ] Comptoir selon le planogramme, prix conseillés en caisse
 
-~ Le détail est dans le rapport de 6 pages et ses annexes.
+~ Dour ouvre en 2028. Le détail est dans le dossier de réunion et ses annexes.

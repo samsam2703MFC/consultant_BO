@@ -1,6 +1,6 @@
-# Objectif 2027 : une meilleure offre, le même standard partout, un réseau qui grandit
+# Réunion Objectif 2027
 
->! [Le but de 2027] Une meilleure offre et les mêmes process dans tous les magasins, pour gagner plus sans travailler plus.
+>! [Le but de 2027] Les mêmes produits et les mêmes process dans tous les magasins, et plus de marge pour chaque magasin.
 
 Ce qui est décidé :
 
@@ -8,10 +8,11 @@ Ce qui est décidé :
 - Quiches et tartes entières à 24,90 €.
 - Une gamme plus courte, dès janvier.
 - La tablette obligatoire pour toute l'équipe au 1er mars.
-- Deux ouvertures : Anderlues et Dour.
-- L'installation du premier robot de cuisson en 2027.
+- Webshop et fidélité dans tous les magasins.
+- Anderlues ouvre en mars, sous réserve. Dour suit en 2028.
+- Le premier robot de cuisson installé avant fin 2027.
 
->! [L'objectif chiffré] 60 % de marge brute pour chaque franchisé, contre 48 % aujourd'hui.
+>! [L'objectif chiffré] 60 % de marge brute pour chaque magasin en 2030, contre 48 % aujourd'hui. En 2027, les quiches et tartes à 24,90 € la portent à 51,4 %.
 
 >? [Ce qu'on attend de votre magasin]
 - [ ] Toute l'équipe sur tablette au 1er mars
@@ -24,7 +25,7 @@ Ce qui est décidé :
 ## 1. Où en est le réseau {Réseau | ce qui marche, ce qui bloque}
 
 >! [En bref]
-- Les ventes progressent peu : la marge viendra du produit.
+- Les ventes progressent peu. La marge doit venir du produit.
 - Les outils sont peu utilisés.
 - La gamme est trop longue.
 
@@ -63,18 +64,29 @@ Ce qui est décidé :
 | Invendus déclarés partout, moins de 5 % jetés | 1er mars |
 | Produits qui ne se vendent pas : coupés | janvier |
 | Tous les supports à la charte | fin juin |
-| Installation du premier robot de cuisson | 2027 |
+| Webshop et fidélité dans tous les magasins | 2027 |
+| Écrans dans chaque magasin | fin juin |
+| Tournées fixes pour les bureaux, 3 entreprises par magasin | 2027 |
+| Début du RFID | 2027 |
+| Premier robot de cuisson installé | fin 2027 |
 
 ## 3. La marge : produit, gamme et prix {Marge | gâteau à la part, gamme courte, prix}
 
 >! [En bref]
 - Le gâteau à la part : moins de pertes, un comptoir toujours rempli.
 - Une gamme plus courte et des prix conseillés communs.
-- Des prix d'achat plus bas, à chaque ouverture.
+- Des prix d'achat en baisse à partir du 7e magasin, en 2028.
 
 ### Les produits de 2027
 
-Gâteau à la part · Focaccia al taglio · Sandwich du mois · Pain livré cru, cuit en magasin · Madeleines, melocake, financiers livrés crus · Premier robot de cuisson, installé en 2027 · Boissons, dont le thé glacé · Glaces faites par le réseau · Tartissière à monter en magasin · Snacking et offre sur place
+- Gâteau à la part, 3,90 €
+- Quiches et tartes entières à 24,90 €
+- Début des glaces
+- Un nouveau produit par saison, un ancien retiré
+- Tubes de biscuits, en juin
+- Premier robot de cuisson, fin d'année
+
+~ Pain cuit en magasin et boissons du réseau : 2029.
 
 ### Le gâteau à la part
 
@@ -97,12 +109,12 @@ Gâteau à la part · Focaccia al taglio · Sandwich du mois · Pain livré cru,
 - Une grille de prix conseillés, chargée en caisse.
 - Question ouverte : des prix identiques partout ? Le franchiseur ne peut pas les imposer.
 
-### Comment on arrive à 60 % de marge
+### Comment on arrive à 60 % de marge, en 2030
 
 1. Quiches et tartes entières à 24,90 €.
 2. Viennoiserie et pain achetés moins cher.
 3. Plus de magasins, donc plus de volume à l'usine.
-4. Une baisse des prix d'achat à chaque ouverture.
+4. À partir du 7e magasin (2028), les prix d'achat baissent de 5 % à chaque ouverture, jusqu'au 11e (2030).
 5. Tout produit trop cher en matière est repris en production par la centrale.
 6. Les mêmes conditions pour tous : redevance, application, paiement chaque semaine.
 
@@ -159,14 +171,15 @@ Gâteau à la part · Focaccia al taglio · Sandwich du mois · Pain livré cru,
 ## 5. Vendre plus {Ventes | webshop, fidélité, campagnes, charte, écrans}
 
 >! [En bref]
-- Un compte client et la même fidélité partout.
+- Webshop et fidélité dans tous les magasins en 2027.
 - Chaque campagne se prépare deux mois avant.
-- Une seule charte graphique, et des écrans en magasin.
+- Une seule charte graphique, et des écrans dans chaque magasin en juin.
 
 ### Webshop, entreprises et fidélité
 
 - Le même catalogue et les mêmes prix en ligne.
 - Les entreprises commandent en ligne.
+- Tournées fixes pour les bureaux, 3 entreprises par magasin.
 - Un client devient fidèle après quatre bonnes visites.
 
 ### Les campagnes 2027
@@ -183,7 +196,7 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 
 ### Les écrans en magasin
 
-- Le marketing passe sur 2 ou 3 écrans par magasin.
+- 2 ou 3 écrans par magasin, en place fin juin.
 - Campagnes et prix s'affichent le même jour partout.
 
 >? [Pour votre magasin]
@@ -194,10 +207,9 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 ## 6. Le développement du réseau {Développement | Anderlues, Dour, zones à l'étude}
 
 >! [En bref]
-- Anderlues ouvre en mars, Dour en juin.
+- Anderlues ouvre en mars 2027, sous réserve : 5 magasins fin 2027.
+- Dour et Thuin (disponible) en 2028, puis deux ouvertures par an.
 - Chaque nouveau magasin ouvre avec le standard complet.
-- Plus de magasins, c'est de meilleurs prix pour tous.
-- Le premier robot de cuisson est installé en 2027.
 
 - Zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.
 
@@ -234,9 +246,8 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 
 ## 9. Pour finir {Pour finir | ce que 2027 apporte à chacun}
 
-- Plus de marge, sans travail en plus.
-- Un magasin plus facile à financer ou à revendre.
-- Les mêmes outils partout.
-- Un réseau qui grandit.
+- Les recettes chiffrées et les invendus déclarés donnent la vraie marge de chaque produit.
+- Un magasin qui suit le standard se finance et se revend plus facilement.
+- Les mêmes outils partout, donc les mêmes chiffres à comparer.
 
 ~ En fin de réunion, les fournisseurs rejoignent la salle pour les résultats de l'audit.

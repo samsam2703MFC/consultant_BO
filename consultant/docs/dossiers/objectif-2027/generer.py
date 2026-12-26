@@ -58,15 +58,15 @@ def fig_patisserie():
 def fig_feuille_de_route():
     voies = ['Gamme pâtisserie', 'Réseau et process', 'Outils (développement continu)']
     trim = [('T1 2027', 'janv. – mars', [['Recettes complètes au panel', 'Prix usine du gâteau 10 parts', 'Test à la part : 1 magasin', 'Coupes de gamme arrêtées', 'Kit décor anniversaire unique'],
-                                        ['Corbais et Sombreffe : 80 % des tâches sur la tablette', 'Avenant +0,5 % signé', 'Tenue et packaging choisis', 'Charte graphique validée', 'Anderlues : formation, puis ouverture en mars'],
+                                        ['Corbais et Sombreffe : 80 % des tâches sur la tablette', 'Avenant +0,5 % signé', 'Tenue et packaging choisis', 'Charte graphique validée', 'Anderlues : ouverture en mars, sous réserve'],
                                         ['Cockpit : coefficient réel par produit, 4+1 compris']]),
             ('T2 2027', 'avr. – juin', [['Vente à la part : 4 magasins', 'Grille de prix unique', 'Entremets revus à ×3'],
-                                       ['Majoration en vigueur', 'Dour : formation en mai, ouverture en juin', 'Tenue et packaging en place', 'Catalogue, mails, cartes de visite à la charte', 'Planogramme commun dans tous les magasins'],
+                                       ['Majoration en vigueur', 'Webshop et fidélité dans tous les magasins', 'Tubes de biscuits en juin', 'Écrans dans chaque magasin', 'Tenue et packaging en place', 'Catalogue, mails, cartes de visite à la charte', 'Planogramme commun dans tous les magasins'],
                                        ['Tablette : invendus à la part', 'Parcours stagiaire 4 semaines']]),
             ('T3 2027', 'juil. – sept.', [['Reste de la gamme à ×3', 'Bilan des marges à 6 mois'], ['Contrôle des SOP au scoring trimestriel'],
                                          ['Alerte sous 80 % de tâches', 'Brouillon de mise en demeure']]),
             ('T4 2027', 'oct. – déc.', [['Gamme des fêtes à ×3', 'Bilan 2027, gamme 2028'], ['Décision sur la grille de redevances', 'Installation du premier robot de cuisson'],
-                                       ['Commande à l’usine depuis la tablette']])]
+                                       ['Commande à l’usine depuis la tablette', 'Début du RFID']])]
     rows = ['<tr><th class="q"></th>' + ''.join(f'<th>{H(v)}</th>' for v in voies) + '</tr>']
     for n, (t, mois, cases) in enumerate(trim):
         rows.append(f'<tr><td class="q"><span class="qt">{H(t)}</span><span class="qm">{H(mois)}</span></td>' +

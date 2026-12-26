@@ -275,6 +275,8 @@ Une case vide : le produit n'est pas au tarif du magasin.
 
 La simulation part des pièces vendues et des prix encaissés en septembre 2026 dans les quatre magasins, et des coûts de recette du panel lus en décembre 2026 comme prix d'achat franchisé. Le magasin type fait 49 081 € HT de ventes par mois ; avec les quiches et tartes à 24,90 €, il passe à 53 176 €.
 
+Calendrier (dossier du réseau 2027-2033, 26/12/2026) : en 2027, seules les quiches et tartes passent à 24,90 € ; les prix d'achat baissent ensuite de 5 % à chaque ouverture, du 7e magasin (2028) au 11e (2030). Les prix visés ci-dessous sont ceux de l'objectif final.
+
 Pourquoi les quiches et tartes ne suffisent pas seules : les 137 autres produits sont à 42 % de matière. Même achetées gratuitement, les quiches et tartes au prix actuel ne ramènent pas le mix à 33 %. À 24,90 €, il faudrait les acheter à environ 0,35 € pièce.
 
 | Quiche ou tarte à 24,90 €, achetée au plus | Marge brute sur le mix | Manque encore, par mois et par magasin |
@@ -305,7 +307,7 @@ Les prix d'achat à négocier sur les plus gros volumes (HT la pièce) :
 | Pain au chocolat | 0,801 € | 0,602 € | −25 % |
 | Croissant | 0,691 € | 0,563 € | −19 % |
 
-Ce que l'accord rapporte au franchisé, par tranche de 10 000 € de ventes HT par mois, une fois Dour ouvert :
+Ce que l'accord rapporte au franchisé, par tranche de 10 000 € de ventes HT par mois, une fois l'objectif atteint (11e magasin, 2030) :
 
 | Par 10 000 € de ventes HT, par mois | Il paie déjà 5 % | Il ne paie pas de redevance |
 | --- | --- | --- |
@@ -754,7 +756,7 @@ Budget des écrans (iiyama ProLite LH4364UHS à 599 € l'écran) :
 | --- | --- | --- |
 | Par magasin | 2 à 3 | 1 198 à 1 797 € |
 | Les 4 magasins actuels | 8 à 12 | 4 792 à 7 188 € |
-| Avec Anderlues et Dour (6 magasins) | 12 à 18 | 7 188 à 10 782 € |
+| Avec Anderlues (5 magasins, fin 2027) | 10 à 15 | 5 990 à 8 985 € |
 
 Hors logiciel d'affichage, supports muraux et installation, à chiffrer. Le nombre d'écrans de chaque magasin suit la règle d'un écran par 80 m² de surface totale.
 
@@ -830,7 +832,7 @@ Chiffres lus le 7 novembre 2026, en lecture seule, sur l'API du cockpit (donnée
 - Scoring trimestriel (tâches rendues, atteinte du budget) et grille de redevances de novembre 2026.
 - Dossier produits de Halle du 9 octobre 2026 pour les références à revoir. Ventes par produit sur 12 mois (décembre 2025 → novembre 2026) pour la saisonnalité et le book des assortiments. Cadre, types et grille des visites (application Visites), fonds marketing et campagnes, canaux de vente du cockpit, lus le 12 novembre 2026.
 
-La simulation à 33 % de matière (partie 3 et annexe B5) a été faite les 11 et 12 décembre 2026 : volumes et prix encaissés de septembre 2026, coûts de recette du panel de décembre 2026.
+La simulation à 33 % de matière (partie 3 et annexe B5) a été faite les 11 et 12 décembre 2026 : volumes et prix encaissés de septembre 2026, coûts de recette du panel de décembre 2026. Dates des ouvertures et des baisses alignées sur le dossier du réseau 2027-2033 du 26/12/2026.
 
 Réserves :
 
