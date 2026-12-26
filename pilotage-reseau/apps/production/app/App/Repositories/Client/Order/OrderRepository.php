@@ -229,6 +229,8 @@ class OrderRepository extends BaseRepository
                     AND co2.order_batch_key = co.order_batch_key) as batch_total,
                 COALESCE(co.order_type, 'STANDARD') as order_type,
                 co.supplement_push_status,
+                co.reference,
+                co.shipment_stage,
                 if(
                     cust.franchisee_uid is not null AND
                     cust.credentials is not null, 
@@ -290,6 +292,13 @@ class OrderRepository extends BaseRepository
         return is_array($rows) && (int) ($rows[0]['count_pending'] ?? 0) === count($orderIds);
     }
 
+    /** Dernière lecture d'un statut chez une boutique (franchise_checked_at), pour l'archive. */
+    public function lastFranchiseCheck(): ?string
+    {
+        $rows = $this->query('SELECT MAX(franchise_checked_at) AS at FROM customer_order');
+        return is_array($rows) && !empty($rows[0]['at']) ? (string) $rows[0]['at'] : null;
+    }
+
     /** Zwraca zrealizowane i wysłane zamówienia wraz z kluczami dokumentów. */
     public function getArchived(array $filters = []): array
     {
@@ -323,7 +332,7 @@ class OrderRepository extends BaseRepository
         // Livraison groupée (franchise_shipment) et dernier message de la file pour sa commande tête (ou la commande).
         $sql = "SELECT co.id, co.reference, co.status, co.order_description, co.id_customer,
                     co.franchise_delivered_at, co.shipment_revision, co.shipment_changed_at, co.franchise_status, co.franchise_status_at,
-                    co.franchise_checked_at, co.shipment_key, co.franchise_receipt_locked, fs.id_lead_order, fs.id_invoice, cust.franchisee_uid,
+                    co.franchise_checked_at, co.shipment_key, co.franchise_receipt_locked, fs.id_lead_order, fs.id_invoice, fs.delivery_json, cust.franchisee_uid,
                     (SELECT s.status FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_status,
                     (SELECT s.last_error FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_error,
                     DATE(co.create_order_date) AS create_date, TIME(co.create_order_date) AS create_order_time,
