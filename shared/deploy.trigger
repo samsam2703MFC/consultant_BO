@@ -813,3 +813,4 @@
 2026-12-26T14:25:56Z ERP production : tri des palettes prêtes par client ou par jour (Daty palet et impression)
 2026-12-26T14:30:18Z ERP production : impression de toutes les palettes avec leur composition (en préparation comprises)
 2026-12-26T16:45:09Z ERP production : reprise de ProductionApp (Przelicz różnice, livraisons WDT versionnées et groupées, statut des magasins, e-mail WZ multilingue)
+2026-12-26T17:10:28Z ERP production : réclamations de livraison par palette (migration 282)

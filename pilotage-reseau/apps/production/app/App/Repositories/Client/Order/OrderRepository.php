@@ -314,6 +314,11 @@ class OrderRepository extends BaseRepository
                 $params[$filter] = $filters[$filter];
             }
         }
+        // Une livraison (lien depuis une réclamation de palette) : clé contrôlée par le contrôleur, liée ici.
+        if (!empty($filters['shipment']) && preg_match('/^[1-9][0-9]{0,63}$/D', (string) $filters['shipment'])) {
+            $where[] = 'co.shipment_key = :shipment';
+            $params['shipment'] = (string) $filters['shipment'];
+        }
         if (($filters['document'] ?? '') === 'proforma') $where[] = 'co.id_proforma IS NOT NULL';
         elseif (($filters['document'] ?? '') === 'wdt') $where[] = 'co.id_wdt IS NOT NULL';
         elseif (($filters['document'] ?? '') === 'none') $where[] = 'co.id_proforma IS NULL AND co.id_wdt IS NULL';
