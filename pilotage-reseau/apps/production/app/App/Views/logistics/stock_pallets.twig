@@ -28,7 +28,7 @@
 .sp-shipped .sp-card{margin:0}
 @media (max-width:1100px){.sp-flow{grid-template-columns:1fr}}
 .sp-col{background:var(--at-surface-2,#F8F4EE);border-radius:14px;padding:10px;min-width:0}
-.sp-ch{margin:2px 4px 10px;font-size:13px}.sp-ch b{font-size:20px;margin-left:6px;font-variant-numeric:tabular-nums}.sp-ch small{display:block;color:var(--at-muted)}
+.sp-ch{margin:2px 4px 10px;font-size:13px}.sp-print{float:right;border:1px solid var(--at-line);border-radius:8px;padding:2px 8px;font-size:12px;color:var(--at-brand,#8D1D2C);text-decoration:none;background:#fff}.sp-print:hover{border-color:var(--at-brand,#8D1D2C)}.sp-ch b{font-size:20px;margin-left:6px;font-variant-numeric:tabular-nums}.sp-ch small{display:block;color:var(--at-muted)}
 .sp-card{display:block;background:#fff;border:1px solid var(--at-line);border-radius:10px;padding:8px 10px;margin-bottom:7px;font-size:13px;color:inherit;text-decoration:none}
 a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
 .sp-card.is-sel{outline:2px solid var(--at-brand,#8D1D2C)}
@@ -134,10 +134,10 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
     {# --- Palety w budowie / gotowe --- #}
     {% for col in [
         {title: 'Na paletach — w budowie', list: building, cartons: building_cartons, empty: 'Żadna paleta nie jest w budowie.'},
-        {title: 'Gotowe do wysyłki', list: ready, cartons: ready_cartons, empty: 'Brak palet gotowych do wysyłki.'}
+        {title: 'Gotowe do wysyłki', list: ready, cartons: ready_cartons, empty: 'Brak palet gotowych do wysyłki.', print: true}
     ] %}
     <div class="sp-col">
-        <div class="sp-ch">{{ col.title }} <b>{{ col.list|length }}</b><small>palet · {{ col.cartons }} kartonów</small></div>
+        <div class="sp-ch">{% if col.print is defined and col.list|length %}<a class="sp-print" href="{{ root }}/logistics/stock/ready/print{{ q ? '?q=' ~ q|url_encode }}" target="_blank" rel="noopener" title="Lista palet gotowych do wysyłki : wg dnia i klienta, ze składem, do druku"><i class="bi bi-printer"></i> Drukuj</a>{% endif %}{{ col.title }} <b>{{ col.list|length }}</b><small>palet · {{ col.cartons }} kartonów</small></div>
         {% for p in col.list|slice(0, 8) %}
             {% include 'logistics/_stock_pallet_card.twig' %}
         {% else %}

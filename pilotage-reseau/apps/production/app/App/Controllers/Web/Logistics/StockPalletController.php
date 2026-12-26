@@ -41,6 +41,16 @@ final class StockPalletController extends BaseController
         $this->view('logistics/stock_pallets', $data);
     }
 
+    /** GET /logistics/stock/ready/print?q=&date= : Gotowe do wysyłki, liste à imprimer (même filtre client que la page). */
+    public function readyPrint()
+    {
+        $q = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 80);
+        // « P-123 » cherche une palette sur la page : ici, seul un nom de client filtre la liste.
+        $client = $q !== '' && !preg_match('/^(?:p-?\s*)?\d+$/i', $q) ? $q : null;
+        $day = isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $_GET['date']) ? (string) $_GET['date'] : null;
+        $this->view('logistics/stock_ready_print', $this->stock->readyForPrint($client, $day) + ['q' => $q, 'printed_at' => date('Y-m-d H:i')]);
+    }
+
     /** [430] GET /ajax/logistics/stock/orders/{id} : commandes ouvertes du produit (en retard / cette semaine / plus tard). */
     public function productOrders($id)
     {

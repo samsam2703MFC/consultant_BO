@@ -8,6 +8,7 @@ return function(RouteCollector $r) {
     $r->addRoute('GET', '/logistics/week', ['controller' => $c, 'method' => 'week']);
     // [296] Stany i palety : magazyn → palety w budowie → gotowe → wysłane, skład palety, śledzenie partii.
     $r->addRoute('GET', '/logistics/stock', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'index']);
+    $r->addRoute('GET', '/logistics/stock/ready/print', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'readyPrint']);
     $r->addRoute('GET', '/ajax/logistics/stock/orders/{id:\d+}', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'productOrders']);
     $r->addRoute('POST', '/ajax/logistics/stock/orders/close', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'closeLateOrders']);
     $r->addRoute('DELETE', '/ajax/logistics/stock/pallets/{id:\d+}', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'deletePallet']);
