@@ -87,11 +87,12 @@
                     <li><i class="bi bi-check2-square"></i><span><strong>Palety „dokumenty wygenerowane”</strong><small>dzień klienta znika z listy gotowych</small></span></li>
                     <li><i class="bi bi-send-check"></i><span><strong>Zamówienia dnia : « W transporcie »</strong><small>bez « Oznacz jako wysłane » ; « Zrealizowane », gdy kierowca potwierdzi dostawę na tablecie</small></span></li>
                     <li><i class="bi bi-shop"></i><span><strong>Powiadomienie sklepu franczyzy</strong><small>« wysłane » z towarem z WDT — do kolejki, wysyłka w ciągu 5 minut (Stan wysyłek)</small></span></li>
+                    <li><i class="bi bi-envelope-check"></i><span><strong>E-mail z WZ dla klienta spoza sieci</strong><small>w języku klienta, raz na WDT — do kolejki (szkic, gdy wysyłka automatyczna jest wyłączona)</small></span></li>
                 </ul>
 
                 <div class="at-note at-note-safe">
                     <i class="bi bi-shield-check"></i><strong>Tworzenie dokumentów nie wysyła faktur do KSeF.</strong>
-                    Jedyne, co wychodzi samo, to powiadomienie « wysłane » do sklepów franczyzy (kolejka, ponów w Stan wysyłek). Po sprawdzeniu dokumentów wyślesz wszystkie WDT dnia
+                    Wychodzą same tylko powiadomienia z kolumny « Powiadomienie » : « wysłane » do sklepów franczyzy i e-mail z WZ do zaznaczonych klientów spoza sieci (kolejka, ponów w Stan wysyłek). Po sprawdzeniu dokumentów wyślesz wszystkie WDT dnia
                     do KSeF jednym przyciskiem na końcu asystenta (z potwierdzeniem) albo pojedynczo na stronie <a href="{{ root }}/shipments">Wysyłki i dokumenty</a>.
                     Statusy KSeF odświeżają się same co 5 minut ; WDT niewysłane lub odrzucone : <a href="{{ root }}/shipments?type=ksef-pending">Wysyłki i dokumenty › KSeF : nieprzyjęte</a>.
                     <ul>
@@ -248,7 +249,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             if (state.step === 1) await toClients();
             else if (state.step === 2) await toCarriers();
-            else if (state.step === 3) toSummary();
+            else if (state.step === 3) await toSummary();
             else if (state.step === 4) await runAll();
         } finally {
             if (state.step !== 4) nextBtn.disabled = false;
@@ -442,7 +443,29 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     /* --- 4. Podsumowanie ------------------------------------------------------ */
-    function toSummary() {
+    // Kontrola przed wysyłką (ProductionApp : ShipmentDispatchService::preview) : jakie powiadomienie dostanie klient.
+    // Tylko odczyt ; dokumenty powstają niezależnie od wyniku. E-mail z WZ wychodzi tylko dla zaznaczonych.
+    function channelCell(c) {
+        const k = c.control;
+        if (!k) return '<span class="at-pill at-pill-muted">Nie sprawdzono</span>';
+        const note = (t) => t ? '<span class="at-run-msg">' + esc(t) + '</span>' : '';
+        if (k.channel === 'shop') return '<span class="at-pill at-pill-ok"><i class="bi bi-shop"></i> Sklep (dane z WDT)</span>'
+            + note((k.references || []).length ? 'Zamówienia : ' + k.references.join(', ') : '') + note(k.reason);
+        if (k.channel === 'email') return '<span class="at-pill ' + (k.draft ? 'at-pill-warn' : 'at-pill-ok') + '"><i class="bi bi-envelope"></i> E-mail z WZ · ' + esc((k.language || '').toUpperCase()) + (k.draft ? ' · szkic' : '') + '</span>'
+            + note(k.recipient) + note(k.reason)
+            + '<label class="d-block small mt-1"><input type="checkbox" class="form-check-input me-1" data-mail="' + c.id + '"' + (c.mail !== false ? ' checked' : '') + '> ' + (k.draft ? 'przygotuj e-mail z WZ' : 'wyślij e-mail z WZ') + '</label>';
+        if (k.channel === 'distribution') return '<span class="at-pill at-pill-muted"><i class="bi bi-envelope"></i> E-mail z WZ · Dystrybucja dokumentów</span>' + note(k.reason);
+        return '<span class="at-pill at-pill-warn"><i class="bi bi-exclamation-triangle"></i> Brak powiadomienia</span>' + note(k.reason);
+    }
+
+    async function loadControl(list) {
+        const res = await api('/ajax/shipments/dispatch-control', { data: { shipping_date: state.date, client_ids: list.map((c) => c.id).join(',') } });
+        const data = res.ok && res.data && typeof res.data === 'object' ? res.data : {};
+        list.forEach((c) => { c.control = data[c.id] || null; });
+        return res.ok;
+    }
+
+    async function toSummary() {
         const list = included();
         const bad = list.filter((c) => !c.carrier.id_carrier || !c.carrier.id_vehicle || (c.carrier.id_carrier_sec && !c.carrier.id_sec_vehicle));
         if (bad.length) {
@@ -450,17 +473,22 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         const regis = (sel) => (sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '');
+        setHint('Sprawdzanie powiadomień…');
+        let controlled = false;
+        try { controlled = await loadControl(list); } catch (err) { list.forEach((c) => { c.control = null; }); }
         const rows = list.map((c) => {
             const row = box.querySelector('[data-carrier-row="' + c.id + '"]');
             const st = completeness(c);
             const sec = c.carrier.id_carrier_sec ? '<span class="at-run-msg">+ ' + esc(carrierName(c.carrier.id_carrier_sec)) + ' · ' + esc(regis(row.querySelector('[data-field="id_sec_vehicle"]'))) + '</span>' : '';
             return '<tr><td><strong>' + esc(c.company) + '</strong></td>' +
                 '<td>' + esc(carrierName(c.carrier.id_carrier)) + ' · ' + esc(regis(row.querySelector('[data-field="id_vehicle"]'))) + sec + '</td>' +
-                '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td></tr>';
+                '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
+                '<td>' + channelCell(c) + '</td></tr>';
         }).join('');
         const skipped = state.clients.filter((c) => !c.include);
         document.getElementById('swSummary').innerHTML =
-            '<div class="table-responsive"><table class="table"><thead><tr><th>Klient</th><th>Przewoźnik · pojazd</th><th>Kompletność palet</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            '<div class="table-responsive"><table class="table"><thead><tr><th>Klient</th><th>Przewoźnik · pojazd</th><th>Kompletność palet</th><th>Powiadomienie po wysyłce</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+            (controlled ? '' : '<div class="at-note at-note-warn"><i class="bi bi-exclamation-triangle"></i>Nie udało się sprawdzić powiadomień. Dokumenty możesz utworzyć ; e-mail z WZ nie zostanie przygotowany.</div>') +
             (list.some((c) => !(c.pending && c.pending.all_complete)) ? '<div class="at-note at-note-warn"><i class="bi bi-exclamation-triangle"></i>U części klientów zeskanowane kartony różnią się od zamówienia. Dokumenty powstaną z tego, co jest na paletach, a różnice trafią do dokumentu różnic.</div>' : '') +
             (skipped.length ? '<p class="at-run-msg">Pominięci w tym przebiegu: ' + esc(skipped.map((c) => c.company).join(', ')) + '.</p>' : '');
         document.getElementById('swConfirm').checked = false;
@@ -468,6 +496,23 @@ document.addEventListener('DOMContentLoaded', function () {
         show(4);
     }
     document.getElementById('swConfirm').addEventListener('change', (e) => { if (state.step === 4) nextBtn.disabled = !e.target.checked; });
+    document.getElementById('swSummary').addEventListener('change', (e) => {
+        if (!e.target.dataset.mail) return;
+        const c = state.clients.find((x) => x.id === +e.target.dataset.mail);
+        if (c) c.mail = e.target.checked;
+    });
+    // E-mail z WZ : tylko klient z kanałem « e-mail » w kontroli i zaznaczony (serwer sprawdza wszystko ponownie).
+    const wantsMail = (c) => !!(c.control && c.control.channel === 'email' && c.mail !== false);
+    const MAIL_STATES = {
+        queued: ['at-run-ok', 'e-mail z WZ w kolejce'], draft: ['text-warning', 'e-mail z WZ zapisany jako szkic (wysyłka automatyczna wyłączona)'],
+        existing: ['text-muted', 'e-mail z WZ już istnieje'], distribution: ['text-muted', 'WZ wysyła Dystrybucja dokumentów'],
+        skipped: ['text-muted', 'bez e-maila z WZ'], error: ['text-danger', 'e-mail z WZ nieprzygotowany']
+    };
+    const mailNote = (m) => {
+        if (!m || !MAIL_STATES[m.status]) return '';
+        const [cls, text] = MAIL_STATES[m.status];
+        return ' · <span class="' + cls + '">' + esc(text) + (m.reason && m.status !== 'draft' ? ' (' + esc(m.reason) + ')' : '') + '</span>';
+    };
 
     /* --- 5. Tworzenie, klient po kliencie ------------------------------------------ */
     function runRow(c) {
@@ -480,7 +525,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const noticeErr = (r.notices || []).filter((n) => n.status === 'error');
             stateHtml = '<span class="at-run-state at-run-ok"><i class="bi bi-check-circle-fill"></i> Utworzono · wysyłka #' + r.id + '</span>' +
                 '<span class="at-run-msg">Zamówienia : « W transporcie »' + (queued ? ' · powiadomienie sklepu w kolejce' : '') +
-                (noticeErr.length ? ' · <span class="text-danger">sklep bez powiadomienia (' + esc(noticeErr[0].message || noticeErr[0].code || 'błąd') + ')</span>' : '') + '</span>';
+                (noticeErr.length ? ' · <span class="text-danger">sklep bez powiadomienia (' + esc(noticeErr[0].message || noticeErr[0].code || 'błąd') + ')</span>' : '') + mailNote(r.mail) + '</span>';
             action = '<button type="button" class="btn btn-sm btn-outline-primary" data-pdf="' + r.id + '"><i class="bi bi-file-earmark-arrow-down"></i> Dokumenty (PDF)</button>';
         } else if (r.status === 'unknown') {
             stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-question-circle-fill"></i> Odpowiedź nieczytelna</span><span class="at-run-msg">Sprawdź na liście „Wysyłki i dokumenty”, czy dokumenty powstały, zanim spróbujesz ponownie.</span>';
@@ -510,7 +555,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     id_carrier_vehicle: c.carrier.id_vehicle,
                     id_carrier_sec: c.carrier.id_carrier_sec || '-1',
                     id_carrier_sec_vehicle: c.carrier.id_carrier_sec ? c.carrier.id_sec_vehicle : '',
-                    late_order_ids: c.late ? [...c.late] : []
+                    late_order_ids: c.late ? [...c.late] : [],
+                    shipment_mail: wantsMail(c)
                 }
             });
         } catch (err) {
@@ -518,7 +564,7 @@ document.addEventListener('DOMContentLoaded', function () {
             renderRun();
             return;
         }
-        if (res.ok && res.id) c.result = { status: 'ok', id: +res.id, notices: Array.isArray(res.shop_notices) ? res.shop_notices : [] };
+        if (res.ok && res.id) c.result = { status: 'ok', id: +res.id, notices: Array.isArray(res.shop_notices) ? res.shop_notices : [], mail: res.shipment_mail || null };
         else if (res.ok) c.result = { status: 'unknown' };
         else c.result = { status: 'fail', message: explain(res) };
         renderRun();
@@ -550,6 +596,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const fail = state.runList.filter((c) => c.result && c.result.status === 'fail');
         const unknown = state.runList.filter((c) => c.result && c.result.status === 'unknown');
         const queuedAll = ok.reduce((n, c) => n + (c.result.notices || []).filter((x) => x.status === 'queued').length, 0);
+        const mailsQueued = ok.filter((c) => c.result.mail && c.result.mail.status === 'queued').length;
+        const mailsDraft = ok.filter((c) => c.result.mail && c.result.mail.status === 'draft').length;
         document.getElementById('swRunLead').textContent = 'Gotowe.';
         const done = document.getElementById('swRunDone');
         done.hidden = false;
@@ -559,6 +607,8 @@ document.addEventListener('DOMContentLoaded', function () {
             (fail.length ? ' Bez dokumentów: ' + esc(fail.map((c) => c.company).join(', ')) + '.' : '') +
             (ok.length ? ' Zamówienia tych klientów mają status « W transporcie » ; « Zrealizowane » po potwierdzeniu kierowcy.' : '') +
             (queuedAll ? ' Powiadomienia sklepów franczyzy w kolejce : ' + queuedAll + ' (wysyłka w ciągu 5 minut, Stan wysyłek).' : '') +
+            (mailsQueued ? ' E-maile z WZ w kolejce : ' + mailsQueued + '.' : '') +
+            (mailsDraft ? ' E-maile z WZ zapisane jako szkic : ' + mailsDraft + ' (wyślesz je w « Wysyłki i dokumenty »).' : '') +
             ' Nic nie zostało wysłane do KSeF.</div>' +
             '<div class="d-flex flex-wrap gap-2">' +
             (ok.length ? '<button type="button" class="btn btn-primary" id="swAllPdf"><i class="bi bi-file-earmark-arrow-down"></i> Pobierz wszystkie dokumenty (' + ok.length + ' PDF)</button>' : '') +

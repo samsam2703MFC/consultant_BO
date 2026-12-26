@@ -37,6 +37,16 @@ return function(RouteCollector $r) {
         'method' => 'ajaxGetPendingProducts'
     ]);
 
+    // Wyślij dzień : avis prévu pour chaque client (sklep, e-mail z WZ, brak) ; Wysyłki : « Wyślij e-mail WZ » (file).
+    $r->addRoute('GET', '/ajax/shipments/dispatch-control', [
+        'controller' => App\Controllers\Web\Shipping\ShipmentMailController::class,
+        'method' => 'control'
+    ]);
+    $r->addRoute('POST', '/ajax/shipments/{id:\d+}/shipment-mail', [
+        'controller' => App\Controllers\Web\Shipping\ShipmentMailController::class,
+        'method' => 'send'
+    ]);
+
     $r->addRoute('GET', '/ajax/complaints/clients', [
         'controller' => App\Controllers\Web\Shipping\ShippingController::class,
         'method' => 'ajaxGetComplaintCustomersByDate'

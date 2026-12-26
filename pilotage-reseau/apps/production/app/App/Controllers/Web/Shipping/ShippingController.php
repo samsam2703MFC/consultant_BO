@@ -91,7 +91,8 @@ class ShippingController extends BaseController
             return $this->json(['message' => implode(", ", $this->errors) ?: 'Nie udało się utworzyć dokumentów wysyłki'], 500);
         }
 
-        return $this->json(['id' => $idShippingLog, 'shop_notices' => $this->shippingService->lastShopNotices()]);
+        return $this->json(['id' => $idShippingLog, 'shop_notices' => $this->shippingService->lastShopNotices(),
+            'shipment_mail' => $this->shippingService->lastShipmentMail()]);
     }
 
     public function ajaxNewComplaint()
