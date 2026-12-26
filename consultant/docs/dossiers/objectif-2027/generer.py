@@ -353,6 +353,8 @@ def rendre(md):
             rub = ''
             if mn and not COMPACT: rub = '<div class="ruban">' + ''.join(f'<span{" class=\"on\"" if k == mn.group(1) else ""}>{k} {H(c)}</span>' for k, c in PARTIES) + '</div>'
             blocs.append(f'<h2 class="saut">{rub}{inline(t)}</h2>' if saut else f'<h2>{inline(t)}</h2>'); i += 1; continue
+        if l.strip() in ('[[2col]]', '[[col]]', '[[fin]]'):
+            blocs.append({'[[2col]]': '<div class="cols"><div>', '[[col]]': '</div><div>', '[[fin]]': '</div></div>'}[l.strip()]); i += 1; continue
         if l.strip() == '{{sommaire}}': blocs.append('@@SOMMAIRE@@'); i += 1; continue
         if l.startswith('{{') and l.strip().endswith('}}'): blocs.append(FIGURES[l.strip()[2:-2]]()); i += 1; continue
         if l.startswith('$$'): blocs.append(f'<div class="formule">{inline(l[2:].strip())}</div>'); i += 1; continue
@@ -466,6 +468,7 @@ table.som{{font-size:11px;margin:0}} table.som td{{padding:5px 4px;border-bottom
 table.som td.no{{width:26px;color:{MUTED}}} table.som td.pg{{width:40px;text-align:right}}
 table.som .q{{display:block;font-size:8.5px;color:{MUTED};margin-top:1px}}
 table.som tr.ann td{{font-size:10px}} table.som.compact td{{padding:2px 4px;font-size:10px;border-bottom:1px solid rgba(34,34,34,.06)}} table.som.compact .q{{display:inline;margin-left:6px}} table.som tr.sep td{{border:0;padding-top:14px;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:{MUTED}}}
+.cols{{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:4px 0 6px}} .cols h3{{margin-top:4px}}
 .losange{{display:inline-block;width:8px;height:8px;border:1.5px solid {RUBY};transform:rotate(45deg);margin:0 10px 0 6px;vertical-align:middle}}
 '''
 
@@ -496,7 +499,8 @@ def pages_des_titres(pdf):
     return pages
 
 DOCS = [('rapport.md', 'Objectif-2027-rapport-reunion.pdf', 'Rapport de réunion', True),
-        ('annexes.md', 'Objectif-2027-annexes.pdf', 'Annexes du rapport', False)]
+        ('annexes.md', 'Objectif-2027-annexes.pdf', 'Annexes du rapport', False),
+        ('synthese.md', 'Objectif-2027-une-page.pdf', 'Rapport de réunion', True)]
 
 def main():
     global SOURCE, PDF_OUT, TYPE, COMPACT
