@@ -11,6 +11,7 @@ return function(RouteCollector $r) {
     $r->addRoute('GET', '/logistics/stock/ready/print', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'readyPrint']);
     $r->addRoute('GET', '/ajax/logistics/stock/orders/{id:\d+}', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'productOrders']);
     $r->addRoute('POST', '/ajax/logistics/stock/orders/close', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'closeLateOrders']);
+    $r->addRoute('POST', '/ajax/logistics/stock/pallets/date', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'changeDate']);
     $r->addRoute('DELETE', '/ajax/logistics/stock/pallets/{id:\d+}', ['controller' => App\Controllers\Web\Logistics\StockPalletController::class, 'method' => 'deletePallet']);
     // [303] Asystent « Transport dla zamówień » (makieta 56) : zadanie obowiązkowe Logistyki, gdy zamówienia dziś / jutro nie mają transportu.
     $r->addRoute('GET', '/logistics/transport-wizard', ['controller' => App\Controllers\Web\Logistics\TransportWizardController::class, 'method' => 'index']);

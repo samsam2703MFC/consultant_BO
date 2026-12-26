@@ -272,6 +272,42 @@ final class StockPalletRepository extends WorkshopRepository
         }
     }
 
+    /**
+     * Daty palet : nouveau jour d'expédition pour des palettes PRÊTES (statut 2) — jamais en préparation (le scanner
+     * d'entrepôt la remplit encore) ni parties. last_update_date bouge pour que les tableaux du jour se relisent ; une ligne
+     * par palette dans n_pallet_date_change. Une transaction.
+     * @param list<int> $ids
+     * @return list<array{id: int, id_customer: int, old_date: string}> palettes changées (déjà à ce jour : ignorées)
+     */
+    public function changeDate(array $ids, string $newDate, ?string $reason, ?int $userId): array
+    {
+        if ($ids === []) return [];
+        $own = !$this->db->inTransaction();
+        if ($own) $this->db->beginTransaction();
+        try {
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $st = $this->db->prepare("SELECT id_palet, id_customer, delivery_date FROM palets_delivery WHERE id_palet IN ({$in}) AND status = 2 FOR UPDATE");
+            $st->execute($ids);
+            $changed = [];
+            foreach ($st->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+                $old = substr((string) $r['delivery_date'], 0, 10);
+                if ($old === $newDate) continue;
+                $changed[] = ['id' => (int) $r['id_palet'], 'id_customer' => (int) $r['id_customer'], 'old_date' => $old];
+            }
+            $up = $this->db->prepare('UPDATE palets_delivery SET delivery_date = ?, last_update_date = NOW() WHERE id_palet = ? AND status = 2');
+            $log = $this->db->prepare('INSERT INTO n_pallet_date_change (id_palet, id_customer, old_date, new_date, reason, created_by) VALUES (?, ?, ?, ?, ?, ?)');
+            foreach ($changed as $c) {
+                $up->execute([$newDate, $c['id']]);
+                $log->execute([$c['id'], $c['id_customer'] ?: null, $c['old_date'] !== '' ? $c['old_date'] : null, $newDate, $reason, $userId]);
+            }
+            if ($own) $this->db->commit();
+            return $changed;
+        } catch (\Throwable $e) {
+            if ($own && $this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
     private function clientFilter(?string $client): array
     {
         $client = trim((string) $client);

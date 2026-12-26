@@ -34,9 +34,11 @@ final class StockPalletController extends BaseController
         $made = isset($_GET['made']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $_GET['made']) ? (string) $_GET['made'] : null;
         $data = $this->stock->overview(mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 80), $id('pallet'), $id('product'), $made);
         // [327] Wysłane w osobnej zakładce : główny widok = magazyn → w budowie → gotowe.
-        $data['tab'] = in_array($_GET['tab'] ?? '', ['shipped', 'expiring', 'general'], true) ? $_GET['tab'] : 'flow';
+        $data['tab'] = in_array($_GET['tab'] ?? '', ['shipped', 'expiring', 'general', 'dates'], true) ? $_GET['tab'] : 'flow';
         // [334] Stan ogólny : stan − zamówione → zostaje po wysyłce, względem stanu maks.
         // Tryb MTS / MTO i stan maks. zapisywane przez API kart produktów (te same reguły i uprawnienia co strona Produkty).
+        // Daty palet : bornes du nouveau jour d'expédition (aujourd'hui → +N jours, la même règle côté serveur).
+        if ($data['tab'] === 'dates') $data += ['today' => date('Y-m-d'), 'max_date' => date('Y-m-d', strtotime('+' . StockPalletService::DATE_CHANGE_MAX_DAYS . ' days'))];
         if ($data['tab'] === 'general') $data += ['general' => $this->stock->generalStock(), 'api_base' => $this->config->webApiBase(ROOT), 'session_user' => (int) user('id')];
         $this->view('logistics/stock_pallets', $data);
     }
@@ -79,6 +81,21 @@ final class StockPalletController extends BaseController
             $skipped = count(array_unique(array_map('intval', $ids))) - count($closed);
             return $this->json(['closed' => $closed, 'message' => count($closed) . ' zam. ' . ($action === 'archived' ? 'zarchiwizowanych' : 'oznaczonych jako wysłane')
                 . ($skipped > 0 ? ' ; ' . $skipped . ' pominiętych (już zamknięte albo nie zaległe)' : '') . '.']);
+        } catch (\Throwable $e) {
+            return $this->jsonError($e);
+        }
+    }
+
+    /** POST /ajax/logistics/stock/pallets/date {ids, date, reason?} : Daty palet, nouveau jour d'expédition des palettes prêtes. */
+    public function changeDate()
+    {
+        try {
+            $in = $this->getJson(Request::createFromGlobals());
+            $r = $this->stock->changeDates(is_array($in['ids'] ?? null) ? $in['ids'] : [], (string) ($in['date'] ?? ''),
+                isset($in['reason']) ? (string) $in['reason'] : null, $this->userId());
+            $day = date('d.m.Y', strtotime($r['date']));
+            return $this->json($r + ['message' => $r['changed'] . ' pal. przeniesionych na ' . $day
+                . ($r['skipped'] > 0 ? ' ; ' . $r['skipped'] . ' pominiętych (w budowie, wysłane albo już na ten dzień)' : '') . '.']);
         } catch (\Throwable $e) {
             return $this->jsonError($e);
         }
