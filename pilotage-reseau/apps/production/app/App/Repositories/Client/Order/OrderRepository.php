@@ -335,6 +335,8 @@ class OrderRepository extends BaseRepository
                     co.franchise_checked_at, co.shipment_key, co.franchise_receipt_locked, fs.id_lead_order, fs.id_invoice, fs.delivery_json, cust.franchisee_uid,
                     (SELECT s.status FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_status,
                     (SELECT s.last_error FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_error,
+                    (SELECT m.status FROM communication_message m WHERE m.id_wdt = co.id_wdt AND m.id_customer = co.id_customer
+                        AND m.message_type = 'shipment_notice' ORDER BY m.id DESC LIMIT 1) AS shipment_mail_status,
                     DATE(co.create_order_date) AS create_date, TIME(co.create_order_date) AS create_order_time,
                     DATE(co.expected_shipping_date) AS expected_shipping_date, co.id_proforma, co.id_wdt,
                     cust.company, " . $this->statusLabelSql() . " AS status_name,
