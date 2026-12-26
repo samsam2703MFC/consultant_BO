@@ -811,3 +811,4 @@
 2026-12-24T03:58:30Z Manuels du 24/12 : composer un produit existant, plan Zakouskis (documentation seulement)
 2026-12-26T14:18:32Z ERP production : impression des palettes « Gotowe do wysyłki » et onglet « Daty palet » (changement du jour d'expédition, migration 279)
 2026-12-26T14:25:56Z ERP production : tri des palettes prêtes par client ou par jour (Daty palet et impression)
+2026-12-26T14:30:18Z ERP production : impression de toutes les palettes avec leur composition (en préparation comprises)
