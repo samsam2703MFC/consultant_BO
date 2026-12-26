@@ -75,7 +75,7 @@ $check(str_contains($html, 'stock/ready/print?by=day') && str_contains($html, 'p
 $byC = $twig->render('logistics/stock_pallets.twig', ['sort' => 'client', 'dir' => 'desc'] + $data);
 $check(str_contains($byC, 'class="sp-seg is-on" href="/erp/logistics/stock?tab=dates&sort=client&dir=asc"') && str_contains($byC, 'stock/ready/print?by=client') && str_contains($byC, 'bi-sort-up'), 'tri par client actif : bouton marqué, impression par client');
 $ctlSrc = $src('App/Controllers/Web/Logistics/StockPalletController.php');
-$check(str_contains($ctlSrc, 'StockPalletService::sortReady($data[\'ready\'], $sort, $dir === \'desc\')') && str_contains($ctlSrc, 'readyForPrint($client, $day, $by)'), 'contrôleur : tri de l’onglet, ordre de l’impression');
+$check(str_contains($ctlSrc, 'StockPalletService::sortReady($data[\'ready\'], $sort, $dir === \'desc\')') && str_contains($ctlSrc, 'readyForPrint($client, $day, $by, '), 'contrôleur : tri de l’onglet, ordre de l’impression');
 $flow = $twig->render('logistics/stock_pallets.twig', ['tab' => 'flow'] + $data);
 $check(!str_contains($flow, 'id="spDates"') && str_contains($flow, 'Skład palety P-20'), 'onglet Magazyn i palety : composition en bas, comme avant');
 
