@@ -62,13 +62,16 @@ class ShippingService
 
     /**
      * Documents d'un client pour un jour (WZ, CMR, WDT, différences) ; les commandes du jour passent « W transporcie »
-     * dans la même transaction, puis l'avis aux boutiques intégrées est mis en file (Stan wysyłek › Sklepy franczyzy (wysyłki)).
+     * dans la même transaction, puis l'avis aux boutiques intégrées est mis en file (Stan wysyłek › Sklepy franczyzy (wysyłki)) :
+     * une livraison groupée par WDT (OrderFulfilmentService::queueShopNotices).
      */
     public function insertNewShipping($data)
     {
         $shipped = [];
+        $wdtId = 0;
+        $integrated = false;
         $this->lastShopNotices = [];
-        $id = $this->transactionManager->execute(function () use ($data, &$shipped) {
+        $id = $this->transactionManager->execute(function () use ($data, &$shipped, &$wdtId, &$integrated) {
 
             $carrier_sec_data = [
                 'id_carrier_sec' => null,
@@ -200,6 +203,8 @@ class ShippingService
                 throw new CustomException("INSERT_WDT_FAILED", 'errors', 500);
             }
             $wdtInsertedId = $resInsertWDT;
+            $wdtId = (int) $wdtInsertedId;
+            $integrated = !empty($customer_data['franchisee_uid']);
 
             if ($customer_data['franchisee_uid'] == null) {
                 $resInsertWDTProduct = $this->wdtProductRepository->insertSelectForStandardShipping([
@@ -290,10 +295,14 @@ class ShippingService
 
             return $shipmentLogId;
         });
-        // Après la validation : un avis non mis en file ne doit jamais annuler les documents.
-        if ($id && $shipped) {
+        // Après la validation : un avis non mis en file ne doit jamais annuler les documents. Une seule livraison pour tout
+        // le WDT (commandes du jour avec référence franchise, contrat groupé) ; l'étape de l'assistant vaut confirmation.
+        if ($id && $wdtId > 0 && ($shipped || $integrated)) {
             try {
-                $this->lastShopNotices = $this->fulfilment->queueShopNotices($shipped);
+                $orderIds = $this->clientOrderRepository->idsByWdt($wdtId);
+                $this->lastShopNotices = $orderIds ? $this->fulfilment->queueShopNotices($orderIds)
+                    // Second départ du jour sans commande à rattacher : le sklep ne reçoit rien pour ce WDT.
+                    : [['id_order' => 0, 'status' => 'error', 'code' => 'WDT_WITHOUT_ORDERS', 'message' => 'WDT bez zamówień do powiadomienia sklepu (zamówienia dnia już wysłane).']];
             } catch (\Throwable $e) {
                 $this->lastShopNotices = [['id_order' => 0, 'status' => 'error', 'code' => 'SHOP_NOTICE_FAILED']];
             }

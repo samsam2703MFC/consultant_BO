@@ -826,18 +826,14 @@ class OrderService
     }
 
     /**
-     * « Oznacz jako wysłane i powiadom » : statut « W transporcie » (même règle que Wyślij dzień) et avis à la
-     * boutique mis en file (webhook_outbox_shipments) — il part au prochain passage de la file, sans attendre ici.
+     * « Oznacz jako wysłane i powiadom » / « Wyślij ponownie dane z WDT » (archive) : tout le WDT de la commande part en une
+     * livraison (commandes « W transporcie », même règle que Wyślij dzień), ou une nouvelle version d'une livraison déjà
+     * envoyée ; mis en file (webhook_outbox_shipments), il part au prochain passage de la file, sans attendre ici.
+     * Commande sans WDT : MISSING_INVOICE, comme avant. @return array{mode:string, order_ids:list<int>}
      */
     public function notifyIntegrated($id)
     {
-        $order = $this->orderRepository->first(['id' => $id]);
-        if (!$order) throw new CustomException("MISSING_ORDER", 'errors', 404);
-        if (empty($order['id_wdt'])) throw new CustomException("MISSING_INVOICE", 'errors', 404);
-        $notice = $this->fulfilment->queueShopNotices([(int) $id])[0];
-        if ($notice['status'] === 'error') throw new CustomException($notice['code'] ?? 'PUSH_IN_TRANSIT_ERROR', 'errors', 500);
-        $this->fulfilment->markShipped((int) $id, 'Oznacz jako wysłane i powiadom');
-        return true;
+        return $this->fulfilment->notifyShop((int) $id, 'Oznacz jako wysłane i powiadom');
     }
 
 //    public function newFromCollector($data)

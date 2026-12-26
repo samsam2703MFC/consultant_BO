@@ -116,7 +116,9 @@ class OrderController extends BaseController
         $orders = $this->orderService->getArchived($filters);
         $groups = [];
         foreach ($orders as $order) {
-            $key = !empty($order['id_wdt']) ? 'wdt-' . $order['id_wdt'] : 'order-' . $order['id'];
+            // Livraison groupée (une clé pour plusieurs commandes), sinon WDT, sinon la commande seule.
+            $key = !empty($order['shipment_key']) ? 'shipment-' . $order['shipment_key']
+                : (!empty($order['id_wdt']) ? 'wdt-' . $order['id_wdt'] : 'order-' . $order['id']);
             if (!isset($groups[$key])) {
                 $groups[$key] = ['wdt_id' => $order['id_wdt'], 'orders' => [], 'weight' => 0];
             }
@@ -452,20 +454,37 @@ class OrderController extends BaseController
         }
     }
 
+    /**
+     * Archive : « Powiadom sklep » (WDT jamais envoyé : tout le WDT, une livraison) et « Wyślij ponownie dane z WDT »
+     * (nouvelle version). Réponse sans détail technique : messages de l'ERP d'origine ou codes traduits.
+     */
     public function ajaxNotifyIntegrated($id)
     {
-        $request = Request::createFromGlobals();
-        $data = $this->getJson($request);
-
+        $data = $this->getJson(Request::createFromGlobals());
         if (empty($data)) {
             return $this->json(['message' => 'Brak danych wejściowych'], 400);
         }
-
-        $result = $this->handleAction(function () use ($id) {
-            return $this->orderService->notifyIntegrated($id);
-        }, default: false);
-
-        return $this->handleAjaxResponse($result, 'Zamówienie zaktualizowane', 'Nie udało się zaktualizować zamówienia');
+        try {
+            $result = $this->orderService->notifyIntegrated((int) $id);
+            $count = count($result['order_ids']);
+            return $this->json(['ok' => true, 'mode' => $result['mode'], 'order_ids' => $result['order_ids'], 'message' => $result['mode'] === 'resend'
+                ? 'Nowa wersja danych z WDT czeka na wysyłkę do sklepu (Stan wysyłek).'
+                : 'Dane z WDT (' . $count . ' ' . ($count === 1 ? 'zamówienie' : 'zamówienia') . ') czekają na wysyłkę do sklepu (Stan wysyłek).']);
+        } catch (\DomainException $e) {
+            return $this->json(['ok' => false, 'message' => $e->getMessage()], 409);
+        } catch (\Throwable $e) {
+            error_log('[shipment] order=' . (int) $id . ' ' . get_class($e) . ' ' . $e->getMessage());
+            $message = match ($e->getMessage()) {
+                'MISSING_INVOICE', 'EMPTY_WDT' => 'Brak dokumentu WDT lub pozycji na fakturze.',
+                'ORDER_ALREADY_DELIVERED' => 'Sklep już przyjął tę dostawę.',
+                'MISSING_CLIENT_CREDENTIALS' => 'Uzupełnij dane integracji klienta.',
+                'CLIENT_NOT_INTEGRATED' => 'Klient nie ma sklepu franczyzy.',
+                'MISSING_ORDER_KEY' => 'Brak numeru zamówienia z franczyzy.',
+                'SHIPMENT_SCOPE_CHANGED' => 'Zmieniono zamówienia dostawy. Odśwież stronę i spróbuj ponownie.',
+                default => 'Nie udało się zapisać wysyłki. Sprawdź dane zamówienia i ponów próbę.',
+            };
+            return $this->json(['ok' => false, 'message' => $message], 422);
+        }
     }
 
     public function ajaxGetOrdersFromFranchise()
