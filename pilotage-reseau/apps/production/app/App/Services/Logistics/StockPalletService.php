@@ -294,6 +294,69 @@ final class StockPalletService
         ];
     }
 
+    /**
+     * Gotowe do wysyłki — liste à imprimer : les palettes prêtes (statut 2), par jour d'expédition puis par client, avec
+     * leur composition (produit, cartons, partie, date limite), la commande du jour et le camion prévu s'il est connu.
+     * $client : même filtre que la recherche de la page ; $day (AAAA-MM-JJ) : un seul jour d'expédition.
+     */
+    public function readyForPrint(?string $client = null, ?string $day = null): array
+    {
+        $ready = array_values(array_filter($this->repo->openPallets($client), static fn($p) => (int) $p['status'] === 2));
+        $allDays = array_values(array_unique(array_map(static fn($p) => substr((string) $p['delivery_date'], 0, 10), $ready)));
+        sort($allDays);
+        if ($day !== null) $ready = array_values(array_filter($ready, static fn($p) => substr((string) $p['delivery_date'], 0, 10) === $day));
+        $cards = $this->withOrders(array_map([$this, 'card'], $ready));
+        $compositions = [];
+        foreach ($cards as $c) $compositions[$c['id']] = $this->repo->composition($c['id']);
+        $pairs = [];
+        foreach ($cards as $c) $pairs[substr($c['delivery_date'], 0, 10) . '|' . $c['id_customer']] = [substr($c['delivery_date'], 0, 10), $c['id_customer']];
+        $print = self::readyGroups($cards, $compositions, $this->repo->departures(array_values($pairs)));
+        return $print + ['all_days' => $allDays, 'day' => $day, 'client' => $client];
+    }
+
+    /**
+     * Regroupement de la liste à imprimer (sans base) : jours par date, clients par nom, palettes par numéro.
+     * @param list<array> $cards cartes de palettes (card + withOrders) ; $compositions id palette → lignes de composition() ;
+     *        $departures lignes de departures() (ship_date, id_customer, vehicle)
+     */
+    public static function readyGroups(array $cards, array $compositions, array $departures): array
+    {
+        $vehicles = [];
+        foreach ($departures as $d) {
+            if (!empty($d['vehicle'])) $vehicles[substr((string) $d['ship_date'], 0, 10) . '|' . (int) $d['id_customer']] = (string) $d['vehicle'];
+        }
+        $days = [];
+        foreach ($cards as $c) {
+            $date = substr($c['delivery_date'], 0, 10);
+            $c['lines'] = array_map(static fn(array $r) => [
+                'name' => (string) $r['name'], 'cartons' => (int) $r['cartons'],
+                'made_on' => self::date($r['made_on'] ?? null), 'expires' => self::date($r['expires'] ?? null),
+            ], $compositions[$c['id']] ?? []);
+            $days[$date] ??= ['date' => $date, 'pallets' => 0, 'cartons' => 0, 'customers' => []];
+            $cust = &$days[$date]['customers'][$c['id_customer']];
+            $cust ??= ['name' => $c['customer'], 'vehicle' => $vehicles[$date . '|' . $c['id_customer']] ?? null, 'orders' => [], 'pallets' => [], 'cartons' => 0];
+            $cust['pallets'][] = $c;
+            $cust['cartons'] += $c['cartons'];
+            $cust['orders'] = array_values(array_unique(array_merge($cust['orders'], $c['orders'] ?? [])));
+            unset($cust);
+            $days[$date]['pallets']++;
+            $days[$date]['cartons'] += $c['cartons'];
+        }
+        ksort($days);
+        foreach ($days as &$d) {
+            foreach ($d['customers'] as &$cu) usort($cu['pallets'], static fn($a, $b) => $a['id'] <=> $b['id']);
+            unset($cu);
+            $d['customers'] = array_values($d['customers']);
+            usort($d['customers'], static fn($a, $b) => strcasecmp($a['name'], $b['name']));
+        }
+        unset($d);
+        return [
+            'days' => array_values($days),
+            'pallets' => (int) array_sum(array_column($days, 'pallets')),
+            'cartons' => (int) array_sum(array_column($days, 'cartons')),
+        ];
+    }
+
     /** Carte d'une palette (colonnes, suivi de partie). */
     /** [346] Winieta palety : zamówienie(a) klienta na dzień wysyłki palety (puste = brak zamówienia). */
     private function withOrders(array $cards): array
