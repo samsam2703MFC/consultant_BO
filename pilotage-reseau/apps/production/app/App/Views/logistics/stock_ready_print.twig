@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gotowe do wysyłki{{ day ? ' — ' ~ day|date('d.m.Y') }}</title>
-{# Gotowe do wysyłki — lista do druku (Stany i palety) : palety gotowe wg dnia wysyłki i klienta, skład, partia, pojazd.
+{# Gotowe do wysyłki — lista do druku (Stany i palety) : palety gotowe wg dnia i klienta albo wg klienta i dnia, skład, partia, pojazd.
    Ten sam wygląd co Lista załadunku (logistics/loading_list.twig). #}
 <style>
     :root { --text: #222; --muted: #666; --line: #ccc; }
@@ -36,11 +36,15 @@
 <body>
 <div class="actions">
     <button type="button" onclick="window.print()">Drukuj</button>
-    {% set qs = q ? '&q=' ~ q|url_encode : '' %}
+    {% set qs = (q ? '&q=' ~ q|url_encode : '') %}
+    {% set base = root ~ '/logistics/stock/ready/print?by=' %}
+    <span class="sub">Kolejność :</span>
+    <a href="{{ base }}day{{ day ? '&date=' ~ day }}{{ qs }}" class="{{ by == 'day' ? 'on' }}">wg dnia</a>
+    <a href="{{ base }}client{{ day ? '&date=' ~ day }}{{ qs }}" class="{{ by == 'client' ? 'on' }}">wg klienta</a>
     {% if all_days|length > 1 %}
         <span class="sub">Dzień wysyłki :</span>
-        <a href="{{ root }}/logistics/stock/ready/print{{ q ? '?q=' ~ q|url_encode }}" class="{{ not day ? 'on' }}">wszystkie</a>
-        {% for d in all_days %}<a href="{{ root }}/logistics/stock/ready/print?date={{ d }}{{ qs }}" class="{{ d == day ? 'on' }}">{{ d|date('d.m') }}</a>{% endfor %}
+        <a href="{{ base }}{{ by }}{{ qs }}" class="{{ not day ? 'on' }}">wszystkie</a>
+        {% for d in all_days %}<a href="{{ base }}{{ by }}&date={{ d }}{{ qs }}" class="{{ d == day ? 'on' }}">{{ d|date('d.m') }}</a>{% endfor %}
     {% endif %}
     <a href="{{ root }}/logistics/stock{{ q ? '?q=' ~ q|url_encode }}">← Stany i palety</a>
 </div>
@@ -48,14 +52,18 @@
 <h1>Gotowe do wysyłki{{ day ? ' — ' ~ day|day_pl }}</h1>
 <div class="meta">{{ pallets }} palet · {{ cartons|number_format(0, ',', ' ') }} kartonów{% if client %} · klient « {{ client }} »{% endif %} · wydruk {{ printed_at|date('d.m.Y H:i') }}</div>
 
-{% for d in days %}
+{% for sct in sections %}
 <section class="day">
-    <h2>Wysyłka {{ d.date|day_pl }} <small>· {{ d.pallets }} palet · {{ d.cartons|number_format(0, ',', ' ') }} kartonów · {{ d.customers|length }} klientów</small></h2>
+    {% if by == 'day' %}
+    <h2>Wysyłka {{ sct.date|day_pl }} <small>· {{ sct.pallets }} palet · {{ sct.cartons|number_format(0, ',', ' ') }} kartonów · {{ sct.groups|length }} klientów</small></h2>
+    {% else %}
+    <h2>{{ sct.name }} <small>· {{ sct.pallets }} palet · {{ sct.cartons|number_format(0, ',', ' ') }} kartonów · {{ sct.groups|length }} {{ sct.groups|length == 1 ? 'dzień' : 'dni' }} wysyłki</small></h2>
+    {% endif %}
     <table>
         <thead><tr><th class="box" title="Załadowano">✓</th><th>Paleta</th><th>Skład (produkt — kartony · partia · ważne do)</th><th class="num">Kart.</th></tr></thead>
         <tbody>
-        {% for c in d.customers %}
-            <tr class="cust"><td colspan="4"><strong>{{ c.name }}</strong> — {{ c.pallets|length }} pal. · {{ c.cartons }} kart.
+        {% for c in sct.groups %}
+            <tr class="cust"><td colspan="4"><strong>{{ by == 'day' ? c.name : 'Wysyłka ' ~ c.date|day_pl }}</strong> — {{ c.pallets|length }} pal. · {{ c.cartons }} kart.
                 {%- if c.orders %} · zam. {% for o in c.orders %}#{{ o }}{{ not loop.last ? ', ' }}{% endfor %}{% else %} · <em>brak zamówienia na ten dzień</em>{% endif %}
                 {%- if c.vehicle %} · pojazd {{ c.vehicle }}{% endif %}</td></tr>
             {% for p in c.pallets %}
@@ -77,6 +85,6 @@
     <p>Brak palet gotowych do wysyłki{{ day ? ' na ' ~ day|date('d.m.Y') }}{{ client ? ' dla klienta « ' ~ client ~ ' »' }}.</p>
 {% endfor %}
 
-{% if days %}<div class="sign"><div>Magazyn (podpis)</div><div>Kierowca (podpis)</div></div>{% endif %}
+{% if sections %}<div class="sign"><div>Magazyn (podpis)</div><div>Kierowca (podpis)</div></div>{% endif %}
 </body>
 </html>

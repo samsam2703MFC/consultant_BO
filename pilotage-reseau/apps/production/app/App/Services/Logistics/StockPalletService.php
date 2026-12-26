@@ -324,11 +324,12 @@ final class StockPalletService
     }
 
     /**
-     * Gotowe do wysyłki — liste à imprimer : les palettes prêtes (statut 2), par jour d'expédition puis par client, avec
-     * leur composition (produit, cartons, partie, date limite), la commande du jour et le camion prévu s'il est connu.
-     * $client : même filtre que la recherche de la page ; $day (AAAA-MM-JJ) : un seul jour d'expédition.
+     * Gotowe do wysyłki — liste à imprimer : les palettes prêtes (statut 2) avec leur composition (produit, cartons,
+     * partie, date limite), la commande du jour et le camion prévu s'il est connu.
+     * $client : même filtre que la recherche de la page ; $day (AAAA-MM-JJ) : un seul jour d'expédition ;
+     * $by : « day » (par jour, puis client) ou « client » (par client, puis jour).
      */
-    public function readyForPrint(?string $client = null, ?string $day = null): array
+    public function readyForPrint(?string $client = null, ?string $day = null, string $by = 'day'): array
     {
         $ready = array_values(array_filter($this->repo->openPallets($client), static fn($p) => (int) $p['status'] === 2));
         $allDays = array_values(array_unique(array_map(static fn($p) => substr((string) $p['delivery_date'], 0, 10), $ready)));
@@ -339,51 +340,77 @@ final class StockPalletService
         foreach ($cards as $c) $compositions[$c['id']] = $this->repo->composition($c['id']);
         $pairs = [];
         foreach ($cards as $c) $pairs[substr($c['delivery_date'], 0, 10) . '|' . $c['id_customer']] = [substr($c['delivery_date'], 0, 10), $c['id_customer']];
-        $print = self::readyGroups($cards, $compositions, $this->repo->departures(array_values($pairs)));
+        $print = self::readyGroups($cards, $compositions, $this->repo->departures(array_values($pairs)), $by);
         return $print + ['all_days' => $allDays, 'day' => $day, 'client' => $client];
     }
 
     /**
-     * Regroupement de la liste à imprimer (sans base) : jours par date, clients par nom, palettes par numéro.
+     * Regroupement de la liste à imprimer (sans base). $by = « day » : sections par jour (ordre des dates), groupes par
+     * client (ordre alphabétique) ; « client » : sections par client, groupes par jour. Palettes par numéro.
+     * Section : key, date (jour ou null), name (client ou null), pallets, cartons, groups. Groupe : date, name, vehicle
+     * (camion du jour pour ce client), orders, pallets (cartes + lines), cartons.
      * @param list<array> $cards cartes de palettes (card + withOrders) ; $compositions id palette → lignes de composition() ;
      *        $departures lignes de departures() (ship_date, id_customer, vehicle)
      */
-    public static function readyGroups(array $cards, array $compositions, array $departures): array
+    public static function readyGroups(array $cards, array $compositions, array $departures, string $by = 'day'): array
     {
+        $by = $by === 'client' ? 'client' : 'day';
         $vehicles = [];
         foreach ($departures as $d) {
             if (!empty($d['vehicle'])) $vehicles[substr((string) $d['ship_date'], 0, 10) . '|' . (int) $d['id_customer']] = (string) $d['vehicle'];
         }
-        $days = [];
+        $sections = [];
         foreach ($cards as $c) {
             $date = substr($c['delivery_date'], 0, 10);
             $c['lines'] = array_map(static fn(array $r) => [
                 'name' => (string) $r['name'], 'cartons' => (int) $r['cartons'],
                 'made_on' => self::date($r['made_on'] ?? null), 'expires' => self::date($r['expires'] ?? null),
             ], $compositions[$c['id']] ?? []);
-            $days[$date] ??= ['date' => $date, 'pallets' => 0, 'cartons' => 0, 'customers' => []];
-            $cust = &$days[$date]['customers'][$c['id_customer']];
-            $cust ??= ['name' => $c['customer'], 'vehicle' => $vehicles[$date . '|' . $c['id_customer']] ?? null, 'orders' => [], 'pallets' => [], 'cartons' => 0];
-            $cust['pallets'][] = $c;
-            $cust['cartons'] += $c['cartons'];
-            $cust['orders'] = array_values(array_unique(array_merge($cust['orders'], $c['orders'] ?? [])));
-            unset($cust);
-            $days[$date]['pallets']++;
-            $days[$date]['cartons'] += $c['cartons'];
+            [$sKey, $gKey] = $by === 'day' ? [$date, (string) $c['id_customer']] : [(string) $c['id_customer'], $date];
+            $sections[$sKey] ??= ['key' => $sKey, 'date' => $by === 'day' ? $date : null, 'name' => $by === 'client' ? $c['customer'] : null,
+                'pallets' => 0, 'cartons' => 0, 'groups' => []];
+            $g = &$sections[$sKey]['groups'][$gKey];
+            $g ??= ['date' => $date, 'name' => $c['customer'], 'vehicle' => $vehicles[$date . '|' . $c['id_customer']] ?? null, 'orders' => [], 'pallets' => [], 'cartons' => 0];
+            $g['pallets'][] = $c;
+            $g['cartons'] += $c['cartons'];
+            $g['orders'] = array_values(array_unique(array_merge($g['orders'], $c['orders'] ?? [])));
+            unset($g);
+            $sections[$sKey]['pallets']++;
+            $sections[$sKey]['cartons'] += $c['cartons'];
         }
-        ksort($days);
-        foreach ($days as &$d) {
-            foreach ($d['customers'] as &$cu) usort($cu['pallets'], static fn($a, $b) => $a['id'] <=> $b['id']);
-            unset($cu);
-            $d['customers'] = array_values($d['customers']);
-            usort($d['customers'], static fn($a, $b) => strcasecmp($a['name'], $b['name']));
+        $byDate = static fn($a, $b) => strcmp((string) $a['date'], (string) $b['date']);
+        $byName = static fn($a, $b) => strcasecmp((string) $a['name'], (string) $b['name']);
+        foreach ($sections as &$s) {
+            foreach ($s['groups'] as &$g) usort($g['pallets'], static fn($a, $b) => $a['id'] <=> $b['id']);
+            unset($g);
+            $s['groups'] = array_values($s['groups']);
+            usort($s['groups'], $by === 'day' ? $byName : $byDate);
         }
-        unset($d);
+        unset($s);
+        $sections = array_values($sections);
+        usort($sections, $by === 'day' ? $byDate : $byName);
         return [
-            'days' => array_values($days),
-            'pallets' => (int) array_sum(array_column($days, 'pallets')),
-            'cartons' => (int) array_sum(array_column($days, 'cartons')),
+            'by' => $by,
+            'sections' => $sections,
+            'pallets' => (int) array_sum(array_column($sections, 'pallets')),
+            'cartons' => (int) array_sum(array_column($sections, 'cartons')),
         ];
+    }
+
+    /**
+     * Daty palet : ordre de la liste. « date » : jour d'expédition, puis client ; « client » : client, puis jour.
+     * Palette par numéro en dernier. $desc inverse la première clé seulement (la seconde reste croissante).
+     */
+    public static function sortReady(array $cards, string $sort, bool $desc = false): array
+    {
+        $day = static fn($c) => substr((string) $c['delivery_date'], 0, 10);
+        usort($cards, static function ($a, $b) use ($sort, $desc, $day) {
+            $d = strcmp($day($a), $day($b));
+            $n = strcasecmp((string) $a['customer'], (string) $b['customer']);
+            [$first, $second] = $sort === 'client' ? [$n, $d] : [$d, $n];
+            return ($desc ? -$first : $first) ?: $second ?: ((int) $a['id'] <=> (int) $b['id']);
+        });
+        return $cards;
     }
 
     /** Carte d'une palette (colonnes, suivi de partie). */

@@ -38,19 +38,28 @@ final class StockPalletController extends BaseController
         // [334] Stan ogólny : stan − zamówione → zostaje po wysyłce, względem stanu maks.
         // Tryb MTS / MTO i stan maks. zapisywane przez API kart produktów (te same reguły i uprawnienia co strona Produkty).
         // Daty palet : bornes du nouveau jour d'expédition (aujourd'hui → +N jours, la même règle côté serveur).
-        if ($data['tab'] === 'dates') $data += ['today' => date('Y-m-d'), 'max_date' => date('Y-m-d', strtotime('+' . StockPalletService::DATE_CHANGE_MAX_DAYS . ' days'))];
+        // Tri : par jour (puis client) ou par client (puis jour), croissant ou décroissant.
+        if ($data['tab'] === 'dates') {
+            $sort = ($_GET['sort'] ?? '') === 'client' ? 'client' : 'date';
+            $dir = ($_GET['dir'] ?? '') === 'desc' ? 'desc' : 'asc';
+            $data['ready'] = StockPalletService::sortReady($data['ready'], $sort, $dir === 'desc');
+            $data['building'] = StockPalletService::sortReady($data['building'], $sort, $dir === 'desc');
+            $data += ['today' => date('Y-m-d'), 'max_date' => date('Y-m-d', strtotime('+' . StockPalletService::DATE_CHANGE_MAX_DAYS . ' days')),
+                'sort' => $sort, 'dir' => $dir];
+        }
         if ($data['tab'] === 'general') $data += ['general' => $this->stock->generalStock(), 'api_base' => $this->config->webApiBase(ROOT), 'session_user' => (int) user('id')];
         $this->view('logistics/stock_pallets', $data);
     }
 
-    /** GET /logistics/stock/ready/print?q=&date= : Gotowe do wysyłki, liste à imprimer (même filtre client que la page). */
+    /** GET /logistics/stock/ready/print?q=&date=&by=day|client : Gotowe do wysyłki, liste à imprimer (même filtre client que la page). */
     public function readyPrint()
     {
         $q = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 80);
         // « P-123 » cherche une palette sur la page : ici, seul un nom de client filtre la liste.
         $client = $q !== '' && !preg_match('/^(?:p-?\s*)?\d+$/i', $q) ? $q : null;
         $day = isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $_GET['date']) ? (string) $_GET['date'] : null;
-        $this->view('logistics/stock_ready_print', $this->stock->readyForPrint($client, $day) + ['q' => $q, 'printed_at' => date('Y-m-d H:i')]);
+        $by = ($_GET['by'] ?? '') === 'client' ? 'client' : 'day';
+        $this->view('logistics/stock_ready_print', $this->stock->readyForPrint($client, $day, $by) + ['q' => $q, 'printed_at' => date('Y-m-d H:i')]);
     }
 
     /** [430] GET /ajax/logistics/stock/orders/{id} : commandes ouvertes du produit (en retard / cette semaine / plus tard). */
