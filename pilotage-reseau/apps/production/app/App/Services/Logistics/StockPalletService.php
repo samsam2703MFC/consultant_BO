@@ -327,11 +327,12 @@ final class StockPalletService
      * Gotowe do wysyłki — liste à imprimer : les palettes prêtes (statut 2) avec leur composition (produit, cartons,
      * partie, date limite), la commande du jour et le camion prévu s'il est connu.
      * $client : même filtre que la recherche de la page ; $day (AAAA-MM-JJ) : un seul jour d'expédition ;
-     * $by : « day » (par jour, puis client) ou « client » (par client, puis jour).
+     * $by : « day » (par jour, puis client) ou « client » (par client, puis jour) ;
+     * $all : aussi les palettes en préparation (statut 1), toutes les palettes encore chez nous avec leur composition.
      */
-    public function readyForPrint(?string $client = null, ?string $day = null, string $by = 'day'): array
+    public function readyForPrint(?string $client = null, ?string $day = null, string $by = 'day', bool $all = false): array
     {
-        $ready = array_values(array_filter($this->repo->openPallets($client), static fn($p) => (int) $p['status'] === 2));
+        $ready = array_values(array_filter($this->repo->openPallets($client), static fn($p) => $all || (int) $p['status'] === 2));
         $allDays = array_values(array_unique(array_map(static fn($p) => substr((string) $p['delivery_date'], 0, 10), $ready)));
         sort($allDays);
         if ($day !== null) $ready = array_values(array_filter($ready, static fn($p) => substr((string) $p['delivery_date'], 0, 10) === $day));
@@ -341,7 +342,8 @@ final class StockPalletService
         $pairs = [];
         foreach ($cards as $c) $pairs[substr($c['delivery_date'], 0, 10) . '|' . $c['id_customer']] = [substr($c['delivery_date'], 0, 10), $c['id_customer']];
         $print = self::readyGroups($cards, $compositions, $this->repo->departures(array_values($pairs)), $by);
-        return $print + ['all_days' => $allDays, 'day' => $day, 'client' => $client];
+        return $print + ['all_days' => $allDays, 'day' => $day, 'client' => $client, 'all' => $all,
+            'building' => count(array_filter($cards, static fn($c) => (int) $c['status'] === 1))];
     }
 
     /**

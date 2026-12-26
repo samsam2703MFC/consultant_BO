@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gotowe do wysyłki{{ day ? ' — ' ~ day|date('d.m.Y') }}</title>
+<title>{{ all ? 'Palety ze składem' : 'Gotowe do wysyłki' }}{{ day ? ' — ' ~ day|date('d.m.Y') }}</title>
 {# Gotowe do wysyłki — lista do druku (Stany i palety) : palety gotowe wg dnia i klienta albo wg klienta i dnia, skład, partia, pojazd.
    Ten sam wygląd co Lista załadunku (logistics/loading_list.twig). #}
 <style>
@@ -13,10 +13,12 @@
     h2 { font-size: 15px; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 2px solid var(--text); }
     h2 small { font-weight: normal; color: var(--muted); font-size: 12.5px; }
     .meta { color: var(--muted); margin-bottom: 12px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; }
+    th:nth-child(2) { width: 130px; } th:nth-child(4) { width: 60px; }
     th, td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; }
     th { background: #f2f2f2; font-size: 11.5px; }
     .num { text-align: right; white-space: nowrap; }
+    .tag { border: 1px solid #999; border-radius: 4px; padding: 0 4px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
     .box { width: 28px; text-align: center; font-size: 16px; }
     .cust td { background: #fafafa; border-top: 2px solid #999; }
     .lines { margin: 0; padding: 0; list-style: none; }
@@ -36,8 +38,11 @@
 <body>
 <div class="actions">
     <button type="button" onclick="window.print()">Drukuj</button>
-    {% set qs = (q ? '&q=' ~ q|url_encode : '') %}
+    {% set qs = (q ? '&q=' ~ q|url_encode : '') ~ (all ? '&all=1' : '') %}
     {% set base = root ~ '/logistics/stock/ready/print?by=' %}
+    <span class="sub">Palety :</span>
+    <a href="{{ base }}{{ by }}{{ day ? '&date=' ~ day }}{{ q ? '&q=' ~ q|url_encode }}" class="{{ not all ? 'on' }}">gotowe do wysyłki</a>
+    <a href="{{ base }}{{ by }}{{ day ? '&date=' ~ day }}{{ q ? '&q=' ~ q|url_encode }}&all=1" class="{{ all ? 'on' }}">wszystkie (też w budowie)</a>
     <span class="sub">Kolejność :</span>
     <a href="{{ base }}day{{ day ? '&date=' ~ day }}{{ qs }}" class="{{ by == 'day' ? 'on' }}">wg dnia</a>
     <a href="{{ base }}client{{ day ? '&date=' ~ day }}{{ qs }}" class="{{ by == 'client' ? 'on' }}">wg klienta</a>
@@ -49,8 +54,8 @@
     <a href="{{ root }}/logistics/stock{{ q ? '?q=' ~ q|url_encode }}">← Stany i palety</a>
 </div>
 
-<h1>Gotowe do wysyłki{{ day ? ' — ' ~ day|day_pl }}</h1>
-<div class="meta">{{ pallets }} palet · {{ cartons|number_format(0, ',', ' ') }} kartonów{% if client %} · klient « {{ client }} »{% endif %} · wydruk {{ printed_at|date('d.m.Y H:i') }}</div>
+<h1>{{ all ? 'Wszystkie palety ze składem' : 'Gotowe do wysyłki' }}{{ day ? ' — ' ~ day|day_pl }}</h1>
+<div class="meta">{{ pallets }} palet{% if all %} (w tym {{ building }} w budowie){% endif %} · {{ cartons|number_format(0, ',', ' ') }} kartonów{% if client %} · klient « {{ client }} »{% endif %} · wydruk {{ printed_at|date('d.m.Y H:i') }}</div>
 
 {% for sct in sections %}
 <section class="day">
@@ -69,7 +74,7 @@
             {% for p in c.pallets %}
                 <tr>
                     <td class="box">☐</td>
-                    <td><strong>{{ p.code }}</strong><br><span class="sub">{{ p.products }} prod.</span></td>
+                    <td><strong>{{ p.code }}</strong>{% if p.status == 1 %} <span class="tag">w budowie</span>{% endif %}<br><span class="sub">{{ p.products }} prod.</span></td>
                     <td><ul class="lines">
                         {% for l in p.lines %}<li><span>{{ l.name }} — <b>{{ l.cartons }}</b></span><small>{{ l.made_on ? l.made_on|date('d.m') : '—' }} · {{ l.expires ? l.expires|date('d.m.Y') : '—' }}</small></li>
                         {% else %}<li class="sub">Paleta bez kartonów.</li>{% endfor %}
@@ -82,7 +87,7 @@
     </table>
 </section>
 {% else %}
-    <p>Brak palet gotowych do wysyłki{{ day ? ' na ' ~ day|date('d.m.Y') }}{{ client ? ' dla klienta « ' ~ client ~ ' »' }}.</p>
+    <p>{{ all ? 'Brak palet' : 'Brak palet gotowych do wysyłki' }}{{ day ? ' na ' ~ day|date('d.m.Y') }}{{ client ? ' dla klienta « ' ~ client ~ ' »' }}.</p>
 {% endfor %}
 
 {% if sections %}<div class="sign"><div>Magazyn (podpis)</div><div>Kierowca (podpis)</div></div>{% endif %}

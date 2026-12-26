@@ -65,16 +65,26 @@ $check(str_contains($ctl, "function readyPrint") && !preg_match('/readyPrint[\s\
 // Rendu de la page d'impression.
 $twig = new \Twig\Environment(new \Twig\Loader\FilesystemLoader($root . '/App/Views'), ['autoescape' => 'html', 'strict_variables' => true]);
 $twig->addFilter(new \Twig\TwigFilter('day_pl', static fn($d) => 'dzień ' . substr((string) $d, 0, 10)));
-$html = $twig->render('logistics/stock_ready_print.twig', $g + ['all_days' => ['2026-12-28', '2026-12-29'], 'day' => null, 'client' => null, 'q' => '', 'printed_at' => '2026-12-26 10:00', 'root' => '/erp']);
+$html = $twig->render('logistics/stock_ready_print.twig', $g + ['all_days' => ['2026-12-28', '2026-12-29'], 'day' => null, 'client' => null, 'q' => '', 'printed_at' => '2026-12-26 10:00', 'root' => '/erp', 'all' => false, 'building' => 0]);
 $check(str_contains($html, 'Gotowe do wysyłki') && str_contains($html, 'window.print()') && substr_count($html, '<section class="day">') === 2, 'page : titre, bouton, une section par jour');
 $check(str_contains($html, 'P-10') && str_contains($html, 'Croissant 60 g') && str_contains($html, 'zam. #71, #72') && str_contains($html, 'pojazd WGM TEST1'), 'page : palette, composition, commandes, camion');
 $check(str_contains($html, 'brak zamówienia na ten dzień') && substr_count($html, '☐') === 4, 'page : client sans commande signalé, une case par palette');
 $check(str_contains($html, 'href="/erp/logistics/stock/ready/print?by=day&date=2026-12-28"'), 'page : un lien par jour pour n’imprimer qu’un jour');
 $check(str_contains($html, 'href="/erp/logistics/stock/ready/print?by=client"') && str_contains($html, '<h2>Wysyłka dzień 2026-12-28'), 'page par jour : lien vers l’ordre par client, titres de jour');
-$byClient = $twig->render('logistics/stock_ready_print.twig', $k + ['all_days' => [], 'day' => null, 'client' => null, 'q' => '', 'printed_at' => '2026-12-26 10:00', 'root' => '/erp']);
+$byClient = $twig->render('logistics/stock_ready_print.twig', $k + ['all_days' => [], 'day' => null, 'client' => null, 'q' => '', 'printed_at' => '2026-12-26 10:00', 'root' => '/erp', 'all' => false, 'building' => 0]);
 $check(str_contains($byClient, '<h2>alfa <small>· 3 palet') && str_contains($byClient, '<strong>Wysyłka dzień 2026-12-27</strong>') && substr_count($byClient, '<section class="day">') === 3, 'page par client : une section par client, ses jours dedans');
-$empty = $twig->render('logistics/stock_ready_print.twig', ['by' => 'day', 'sections' => [], 'pallets' => 0, 'cartons' => 0, 'all_days' => [], 'day' => '2026-12-28', 'client' => 'Klient <b>', 'q' => 'Klient <b>', 'printed_at' => '2026-12-26 10:00', 'root' => '/erp']);
+$empty = $twig->render('logistics/stock_ready_print.twig', ['by' => 'day', 'sections' => [], 'pallets' => 0, 'cartons' => 0, 'all_days' => [], 'day' => '2026-12-28', 'client' => 'Klient <b>', 'q' => 'Klient <b>', 'printed_at' => '2026-12-26 10:00', 'root' => '/erp', 'all' => false, 'building' => 0]);
 $check(str_contains($empty, 'Brak palet gotowych do wysyłki na 28.12.2026') && str_contains($empty, 'Klient &lt;b&gt;') && !str_contains($empty, 'Klient <b>'), 'page vide : message, nom échappé');
+
+// Toutes les palettes (all=1) : palettes en préparation comprises, marquées « w budowie ».
+$cards[1]['status'] = 1;
+$all = StockPalletService::readyGroups($cards, $compositions, $departures);
+$allHtml = $twig->render('logistics/stock_ready_print.twig', $all + ['all_days' => [], 'day' => null, 'client' => null, 'q' => '', 'printed_at' => '2026-12-26 10:00', 'root' => '/erp', 'all' => true, 'building' => 1]);
+$check(str_contains($allHtml, '<h1>Wszystkie palety ze składem') && str_contains($allHtml, '4 palet (w tym 1 w budowie)') && substr_count($allHtml, '<span class="tag">w budowie</span>') === 1, 'toutes les palettes : titre, nombre en préparation, palette marquée');
+$check(str_contains($allHtml, 'print?by=client&amp;all=1') && str_contains($allHtml, 'class="on">wszystkie (też w budowie)'), 'toutes les palettes : choix gardé dans les liens');
+$check(str_contains($page, 'stock/ready/print?by=day&all=1') && str_contains($page, 'Drukuj wszystkie palety'), 'bouton « Drukuj wszystkie palety » en haut de Stany i palety');
+$svc = (string) file_get_contents($root . '/App/Services/Logistics/StockPalletService.php');
+$check(str_contains($svc, "\$all || (int) \$p['status'] === 2") && str_contains((string) file_get_contents($root . '/App/Controllers/Web/Logistics/StockPalletController.php'), "(\$_GET['all'] ?? '') === '1'"), 'all=1 : statuts 1 et 2 ; sinon seulement prêtes');
 
 echo $fail ? "stock_ready_print_test: {$fail} FAILED\n" : "stock_ready_print_test: OK\n";
 exit($fail ? 1 : 0);
