@@ -108,6 +108,10 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
 .sp-drow{cursor:pointer}.sp-drow:hover td{background:var(--at-surface-2,#F8F4EE)}.sp-drow.is-sel td{background:#f6efe6}
 #spDates{overflow-x:auto}#spDates .sp-dtable td{vertical-align:middle;white-space:normal}.sp-dtable td:nth-child(5){font-size:12.5px;max-width:170px}.sp-dtable td:first-child{width:30px}
 .sp-dcell{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sp-dcell .form-control{width:140px}
+.sp-sortbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+.sp-seg{border:1px solid var(--at-line);border-radius:8px;padding:3px 10px;font-size:12.5px;color:var(--at-ink,#2B2622);text-decoration:none;background:#fff}
+.sp-seg.is-on{background:var(--at-brand,#8D1D2C);border-color:var(--at-brand,#8D1D2C);color:#fff}
+.sp-sort{color:inherit;text-decoration:none;white-space:nowrap}.sp-sort i{opacity:.45;font-size:11px}.sp-sort.is-on{color:var(--at-brand,#8D1D2C)}.sp-sort.is-on i{opacity:1}
 .sp-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--at-line);background:var(--at-surface-2,#F8F4EE);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:13px}
 .sp-bulk .form-control{width:auto}.sp-bulk [data-sp-bulk-reason]{min-width:200px}
 .sp-day small{display:block;color:var(--at-muted);font-size:10.5px}.sp-day.on{background:var(--at-brand,#8D1D2C);border-color:var(--at-brand,#8D1D2C);color:#fff}.sp-day.on small{color:rgba(255,255,255,.8)}
@@ -167,9 +171,18 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
 {# --- Daty palet : lista palet, klient i dzień wysyłki do zmiany ; klik w wiersz → skład palety obok. Tylko palety gotowe :
        w budowie skaner magazynu jeszcze je wypełnia. Każda zmiana w dzienniku n_pallet_date_change. --- #}
 {% set qs = q ? '&q=' ~ q|url_encode : '' %}
+{% set sortQs = '&sort=' ~ sort ~ '&dir=' ~ dir %}
+{% macro sortLink(label, key, sort, dir, base) %}{% set on = sort == key %}<a class="sp-sort{{ on ? ' is-on' }}" href="{{ base }}&sort={{ key }}&dir={{ on and dir == 'asc' ? 'desc' : 'asc' }}" title="Sortuj : {{ key == 'client' ? 'klient, potem dzień' : 'dzień, potem klient' }}">{{ label }} <i class="bi {{ on ? (dir == 'asc' ? 'bi-sort-down-alt' : 'bi-sort-up') : 'bi-arrow-down-up' }}"></i></a>{% endmacro %}
+{% set sortBase = root ~ '/logistics/stock?tab=dates' ~ qs %}
 <div class="sp-dates">
     <div class="card"><div class="card-body" id="spDates">
         <div class="sp-k"><span>Palety gotowe — dzień wysyłki</span><span>{{ ready|length }} pal. · {{ ready_cartons }} kart.</span></div>
+        <div class="sp-sortbar">
+            <span class="sp-sub">Sortuj :</span>
+            <a class="sp-seg{{ sort == 'date' ? ' is-on' }}" href="{{ sortBase }}&sort=date&dir=asc">wg dnia, potem klient</a>
+            <a class="sp-seg{{ sort == 'client' ? ' is-on' }}" href="{{ sortBase }}&sort=client&dir=asc">wg klienta, potem dzień</a>
+            {% if ready %}<a class="sp-seg ms-auto" href="{{ root }}/logistics/stock/ready/print?by={{ sort == 'client' ? 'client' : 'day' }}{{ qs }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Drukuj w tej kolejności</a>{% endif %}
+        </div>
         <p class="sp-sub mb-2">Zmień datę w wierszu i kliknij « Zapisz » — albo zaznacz kilka palet i przenieś je razem. Kliknij wiersz : skład palety obok. Każda zmiana zostaje w dzienniku.</p>
         <div class="sp-bulk" data-sp-bulk hidden>
             <b data-sp-bulk-n>0</b> zaznaczonych · nowa data
@@ -178,10 +191,10 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
             <button type="button" class="btn btn-sm btn-primary" data-sp-bulk-go disabled>Przenieś</button>
         </div>
         <table class="sp-table sp-dtable">
-            <thead><tr><th><input type="checkbox" data-sp-all aria-label="Zaznacz wszystkie palety gotowe"></th><th>Paleta</th><th>Klient</th><th class="n">Kart.</th><th>Zamówienie</th><th>Dzień wysyłki</th></tr></thead>
+            <thead><tr><th><input type="checkbox" data-sp-all aria-label="Zaznacz wszystkie palety gotowe"></th><th>Paleta</th><th>{{ _self.sortLink('Klient', 'client', sort, dir, sortBase) }}</th><th class="n">Kart.</th><th>Zamówienie</th><th>{{ _self.sortLink('Dzień wysyłki', 'date', sort, dir, sortBase) }}</th></tr></thead>
             <tbody>
             {% for p in ready %}{% set d = p.delivery_date|date('Y-m-d') %}
-                <tr class="sp-drow{{ pallet and pallet.id == p.id ? ' is-sel' }}" data-id="{{ p.id }}" data-href="{{ root }}/logistics/stock?tab=dates&pallet={{ p.id }}{{ qs }}">
+                <tr class="sp-drow{{ pallet and pallet.id == p.id ? ' is-sel' }}" data-id="{{ p.id }}" data-href="{{ root }}/logistics/stock?tab=dates&pallet={{ p.id }}{{ qs }}{{ sortQs }}">
                     <td><input type="checkbox" data-sp-pick value="{{ p.id }}" aria-label="Zaznacz {{ p.code }}"></td>
                     <td><b>{{ p.code }}</b><br><small class="sp-sub">{{ p.products }} prod.</small></td>
                     <td class="sp-cust">{{ p.customer }}</td>
@@ -202,7 +215,7 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
             <table class="sp-table sp-dtable">
                 <tbody>
                 {% for p in building %}
-                    <tr class="sp-drow{{ pallet and pallet.id == p.id ? ' is-sel' }}" data-href="{{ root }}/logistics/stock?tab=dates&pallet={{ p.id }}{{ qs }}">
+                    <tr class="sp-drow{{ pallet and pallet.id == p.id ? ' is-sel' }}" data-href="{{ root }}/logistics/stock?tab=dates&pallet={{ p.id }}{{ qs }}{{ sortQs }}">
                         <td></td><td><b>{{ p.code }}</b></td><td class="sp-cust">{{ p.customer }}</td><td class="n">{{ p.cartons }}</td>
                         <td class="sp-sub">w budowie</td><td>{{ p.delivery_date|date('d.m.Y') }}</td>
                     </tr>

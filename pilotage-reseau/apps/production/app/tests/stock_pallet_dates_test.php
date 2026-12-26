@@ -30,6 +30,14 @@ foreach (['', '26.12.2026', '2026-02-30', '2026-13-01', '2026-12-26 10:00', "202
     $check(S::dateError($bad, $today) === 'Podaj datę (RRRR-MM-DD).', 'format refusé : « ' . $bad . ' »');
 }
 
+// 1b. Tri de la liste : par jour puis client, par client puis jour, sens inversé sur la première clé.
+$c = fn(int $id, string $day, string $cust) => ['id' => $id, 'delivery_date' => $day, 'customer' => $cust];
+$list = [$c(1, '2026-12-29', 'beta'), $c(2, '2026-12-28', 'Zeta'), $c(3, '2026-12-28', 'Alfa'), $c(4, '2026-12-29', 'Alfa'), $c(5, '2026-12-28', 'alfa')];
+$check(array_column(S::sortReady($list, 'date'), 'id') === [3, 5, 2, 4, 1], 'tri par jour, puis client, puis numéro');
+$check(array_column(S::sortReady($list, 'client'), 'id') === [3, 5, 4, 1, 2], 'tri par client (sans majuscules), puis jour');
+$check(array_column(S::sortReady($list, 'date', true), 'id') === [4, 1, 3, 5, 2], 'jour décroissant, clients toujours A→Z');
+$check(array_column(S::sortReady($list, 'client', true), 'id') === [2, 1, 3, 5, 4], 'client Z→A, jours toujours croissants');
+
 // 2. Route, droit, onglet, règles d'écriture.
 $routes = $src('App/Core/Routes/Logistics/LogisticsRoutes.php');
 $check(str_contains($routes, "addRoute('POST', '/ajax/logistics/stock/pallets/date'") && str_contains($routes, "'method' => 'changeDate'"), 'route POST /ajax/logistics/stock/pallets/date');
@@ -51,7 +59,7 @@ $p = fn(int $id, int $status, string $day, string $cust, array $orders) => ['id'
     'delivery_date' => $day, 'id_customer' => 1, 'customer' => $cust, 'cartons' => 12, 'products' => 2, 'orders' => $orders, 'first_at' => null, 'last_at' => null];
 $detail = $p(20, 2, '2026-12-28', 'Klient <A>', [71]) + ['lines' => [['id_product' => 9, 'name' => 'Croissant 60 g', 'cartons' => 12, 'made_on' => '2026-12-22', 'expires' => '2027-03-01']],
     'layers' => [['name' => 'Croissant 60 g', 'cartons' => 12, 'pct' => 100.0]], 'vehicle' => 'WGM TEST1', 'steps' => [['label' => 'zaczęta', 'at' => null]]];
-$data = ['tab' => 'dates', 'today' => '2026-12-26', 'max_date' => '2027-03-26', 'q' => '', 'root' => '/erp', 'ready' => [$p(20, 2, '2026-12-28', 'Klient <A>', [71]), $p(21, 2, '2026-12-24', 'Klient B', [])],
+$data = ['tab' => 'dates', 'sort' => 'date', 'dir' => 'asc', 'today' => '2026-12-26', 'max_date' => '2027-03-26', 'q' => '', 'root' => '/erp', 'ready' => [$p(20, 2, '2026-12-28', 'Klient <A>', [71]), $p(21, 2, '2026-12-24', 'Klient B', [])],
     'building' => [$p(22, 1, '2026-12-26', 'Klient C', [])], 'ready_cartons' => 24, 'building_cartons' => 12, 'pallet' => $detail, 'trace' => null,
     'groups' => [], 'in_store' => 0, 'products' => 0, 'expiring' => [], 'expiry_days' => 30, 'shipped' => ['total' => 0, 'days' => [], 'since' => '2026-11-26', 'customers' => 0, 'more' => 0]];
 $html = $twig->render('logistics/stock_pallets.twig', $data);
@@ -62,6 +70,12 @@ $check(str_contains($html, 'W budowie — na tablecie pakowania') && !str_contai
 $check(str_contains($html, 'Skład palety P-20') && str_contains($html, 'Croissant 60 g') && str_contains($html, 'sp-drow is-sel'), 'composition de la palette choisie à droite, ligne marquée');
 $check(str_contains($html, 'Klient &lt;A&gt;') && !str_contains($html, 'Klient <A>'), 'nom du client échappé');
 $check(substr_count($html, 'Skład palety P-20') === 1, 'composition affichée une seule fois sur cet onglet');
+$check(str_contains($html, 'href="/erp/logistics/stock?tab=dates&sort=date&dir=desc"') && str_contains($html, 'href="/erp/logistics/stock?tab=dates&sort=client&dir=asc"'), 'en-têtes triables : jour (inverse au clic), client');
+$check(str_contains($html, 'stock/ready/print?by=day') && str_contains($html, 'pallet=20&amp;sort=date&amp;dir=asc'), 'impression dans le même ordre, tri gardé au clic sur une palette');
+$byC = $twig->render('logistics/stock_pallets.twig', ['sort' => 'client', 'dir' => 'desc'] + $data);
+$check(str_contains($byC, 'class="sp-seg is-on" href="/erp/logistics/stock?tab=dates&sort=client&dir=asc"') && str_contains($byC, 'stock/ready/print?by=client') && str_contains($byC, 'bi-sort-up'), 'tri par client actif : bouton marqué, impression par client');
+$ctlSrc = $src('App/Controllers/Web/Logistics/StockPalletController.php');
+$check(str_contains($ctlSrc, 'StockPalletService::sortReady($data[\'ready\'], $sort, $dir === \'desc\')') && str_contains($ctlSrc, 'readyForPrint($client, $day, $by)'), 'contrôleur : tri de l’onglet, ordre de l’impression');
 $flow = $twig->render('logistics/stock_pallets.twig', ['tab' => 'flow'] + $data);
 $check(!str_contains($flow, 'id="spDates"') && str_contains($flow, 'Skład palety P-20'), 'onglet Magazyn i palety : composition en bas, comme avant');
 
