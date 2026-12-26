@@ -58,7 +58,12 @@ try {
     $pdo->exec("CREATE TABLE document_wdt_product (id INT AUTO_INCREMENT PRIMARY KEY, id_document_wdt INT, id_palette INT NULL, id_product INT, ppc INT NULL,
         quantity INT NULL, price_carton DECIMAL(10,2) NULL, total_net DECIMAL(10,2) NULL) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE document_invoice (id INT PRIMARY KEY, doc_num VARCHAR(40), id_customer INT) ENGINE=InnoDB");
-    $pdo->exec("CREATE TABLE final_product (id INT PRIMARY KEY, name VARCHAR(80), ppc INT NULL) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE final_product (id INT PRIMARY KEY, name VARCHAR(80), ppc INT NULL, weight INT NULL) ENGINE=InnoDB");
+    // Archive (OrderRepository::getArchived) : lignes, file des envois, e-mail avec le WZ.
+    $pdo->exec("CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton INT) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE webhook_outbox_shipments (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, shop_uid VARCHAR(64), url VARCHAR(500), event_id CHAR(64) UNIQUE, payload_json MEDIUMTEXT,
+        status VARCHAR(16), attempts INT NOT NULL DEFAULT 0, next_try DATETIME, last_error VARCHAR(500) NULL, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE communication_message (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, message_type VARCHAR(64), id_customer INT NULL, id_wdt INT NULL, status VARCHAR(20)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, complaint_uuid CHAR(36) NULL, complaint_key VARCHAR(64) NULL,
         complaint_type ENUM('PRODUCT','NON_PRODUCT') NOT NULL DEFAULT 'PRODUCT',
         complaint_reason ENUM('size_or_weight_issue','broken_packaging','product_quality','delivery_issue','other') NOT NULL,
@@ -240,6 +245,47 @@ try {
     // 6. Affichage.
     $check(ComplaintReasonTranslator::translate('MISSING_PALLET') === 'Brak palety' && ComplaintReasonTranslator::translate('DELIVERY_DIFFERENCE') === 'Rozbieżność przy przyjęciu dostawy',
         'motifs traduits (codes gardés en base)');
+
+    // Archive : réclamations à côté des palettes de la livraison, lien vers la réclamation ; filtre d'une livraison.
+    defined('ROOT') || define('ROOT', '/erp');
+    $claims = $complaints->deliveryClaims(['77', '88', 'x', '900000000000000000055']);
+    $check(array_map('strval', array_keys($claims)) === ['77', '900000000000000000055'] && array_column($claims['77'], 'complaint_key') === ['CLM-1', 'CLM-6', 'CLM-2', 'CLM-4'],
+        'réclamations par livraison (clés invalides ignorées), par palette');
+    $orders = new OrderRepository($pdo);
+    $pdo->exec("UPDATE franchise_shipment SET delivery_json = '" . json_encode(['shipment_key' => '77', 'wdt_number' => 'WDT/10/2026', 'status' => 'RECEIVED_WITH_ISSUES',
+        'locked' => true, 'received' => 1, 'total' => 2, 'updated_at' => '2026-12-22 09:00:00', 'notes' => [['kind' => 'MISSING', 'pallet_id' => '17', 'complaint_key' => 'CLM-1', 'note' => 'Brak']]]) . "' WHERE shipment_key = '77'");
+    $only = $orders->getArchived(['shipment' => '77']);
+    $check(array_column($only, 'id') !== [] && array_unique(array_column($only, 'shipment_key')) === ['77'] && count($orders->getArchived(['shipment' => '77 OR 1=1'])) === count($orders->getArchived()),
+        'archive ?shipment= : seulement la livraison ; valeur hors forme ignorée');
+    $groups = [];
+    foreach ($only as $o) { $groups['shipment-77'] ??= ['wdt_id' => $o['id_wdt'], 'orders' => [], 'weight' => 0]; $groups['shipment-77']['orders'][] = $o; }
+    $render = static function (string $view, array $vars): string {
+        $page = new class { public function view(string $n): void {} public function render(string $file, array $vars): string { extract($vars); ob_start(); include $file; return (string) ob_get_clean(); } };
+        return $page->render($view, $vars);
+    };
+    $html = $render($root . '/App/Views/client/order/archive.view.php', ['groups' => array_values($groups), 'clients' => [], 'deliveryClaims' => $claims, 'shipmentLimit' => 100,
+        'lastStatusCheck' => null, 'filters' => ['client_id' => '', 'date_from' => '', 'date_to' => '', 'document' => '', 'shipment' => '77', 'sort' => 'shipping_date', 'direction' => 'desc']]);
+    $id1 = (int) $row('CLM-1')['id'];
+    $check(str_contains($html, 'id="shipment-77"') && str_contains($html, 'Reklamacje dostawy (4)') && str_contains($html, 'Paleta 17 · Brak palety · wycofana przez sklep')
+        && str_contains($html, 'Paleta 18 · Rozbieżność przy przyjęciu dostawy · Nowa') && str_contains($html, 'href="/erp/franchise-complaints?shipment=77#complaint-' . $id1 . '">CLM-1</a>')
+        && str_contains($html, 'Dostawa : 77'), 'archive : réclamations à côté des palettes, note de la boutique liée à la réclamation, filtre affiché');
+    $check(!str_contains($html, 'rounded-pill') && !str_contains($html, 'badge-pill') && !str_contains($html, 'rounded-circle'), 'archive : pas de pastilles rondes');
+
+    // Liste des réclamations : livraison, palette, retrait, lien vers l'archive.
+    $_GET = [];
+    $list = $service->getComplaints();
+    $html = $render($root . '/App/Views/client/complaint/overview.view.php', ['complaints' => $list, 'next_shipping' => [], 'chart' => null, 'root' => '/erp',
+        'shipment_filter' => ['key' => '77', 'document' => 'WDT/10/2026']]);
+    $check(str_contains($html, 'id="complaint-' . $id1 . '"') && str_contains($html, 'Reklamacja dostawy') && str_contains($html, 'paleta 17') && str_contains($html, 'bez palet (faktura)')
+        && str_contains($html, 'wycofana przez sklep ·') && str_contains($html, 'href="/erp/client-orders/archive?shipment=77#shipment-77"') && str_contains($html, 'Dostawa : WDT/10/2026')
+        && str_contains($html, 'Brak palety') && str_contains($html, 'Rozbieżność przy przyjęciu dostawy'), 'liste : type, livraison, palette, retrait, lien vers l\'archive, filtre');
+    $check(!str_contains($html, 'rounded-pill') && !str_contains($html, 'badge-pill') && !str_contains($html, 'rounded-circle'), 'liste : pas de pastilles rondes');
+    $d = $service->detail($id1);
+    $check($d['delivery'] === ['shipment_key' => '77', 'pallet_id' => '17', 'withdrawn_at' => $row('CLM-1')['delivery_withdrawn_at']] && $service->detail((int) $row('NP-1')['id'])['delivery'] === null
+        && ComplaintService::withoutAmounts($d)['delivery'] === $d['delivery'], 'fenêtre de détail : livraison et palette (aussi sans montants)');
+    $ctl = (string) file_get_contents($root . '/App/Controllers/Web/Client/Complaint/ComplaintController.php');
+    $check(str_contains($ctl, "\$_GET['shipment']") && str_contains((string) file_get_contents($root . '/public/assets/js/client/complaints-chart.js'), 'palety w archiwum'),
+        'contrôleur : filtre ?shipment= ; graphique : lien vers l\'archive');
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS $db");
     ini_set('error_log', (string) $previousLog);

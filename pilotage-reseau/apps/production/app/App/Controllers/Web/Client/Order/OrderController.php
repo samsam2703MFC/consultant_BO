@@ -36,7 +36,8 @@ class OrderController extends BaseController
         private \App\Services\Shipping\ShippingIssueService $shippingIssues,
         private \App\Services\Client\Order\OrderPaymentService $payments,
         private \App\Services\Organization\PageAccessService $access,
-        private \App\Services\Logistics\LogisticsService $logistics
+        private \App\Services\Logistics\LogisticsService $logistics,
+        private \App\Repositories\Complaint\ComplaintRepository $complaints
     )
     {
     }
@@ -110,6 +111,8 @@ class OrderController extends BaseController
             'date_from' => $_GET['date_from'] ?? '',
             'date_to' => $_GET['date_to'] ?? '',
             'document' => $_GET['document'] ?? '',
+            // ?shipment= : une livraison (lien depuis une réclamation de palette).
+            'shipment' => preg_match('/^[1-9][0-9]{0,63}$/D', (string) ($_GET['shipment'] ?? '')) ? (string) $_GET['shipment'] : '',
             'sort' => $_GET['sort'] ?? 'shipping_date',
             'direction' => $_GET['direction'] ?? 'desc',
         ];
@@ -132,6 +135,13 @@ class OrderController extends BaseController
         $data['shipmentLabels'] = CustomerOrderStatus::FRANCHISE;
         $data['shipmentLimit'] = \App\Services\Client\Order\ShipmentStatusPullService::LATEST_LIMIT;
         $data['lastStatusCheck'] = $this->orderService->lastFranchiseCheck();
+        // Réclamations de livraison (palettes) des livraisons affichées ; une erreur n'empêche pas l'archive.
+        try {
+            $data['deliveryClaims'] = $this->complaints->deliveryClaims(array_filter(array_map(fn($g) => $g['orders'][0]['shipment_key'] ?? null, $data['groups'])));
+        } catch (\Throwable $e) {
+            error_log('[archive] delivery claims unavailable');
+            $data['deliveryClaims'] = [];
+        }
         $this->view("client/order/archive", $data);
     }
     private function loadOrdersFromFranchisee()
