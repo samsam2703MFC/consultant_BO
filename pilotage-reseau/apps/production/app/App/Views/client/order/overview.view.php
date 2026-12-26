@@ -236,6 +236,10 @@
                                         <!-- Opis -->
                                         <td class="text-muted">
                                             <?= htmlspecialchars($pending[$i]['order_description'] ?? '') ?>
+                                            <?php /* Étape envoyée à la boutique (Bin/shipments_retry.php --statuses : liste de compléments → W przygotowaniu). */ ?>
+                                            <?php if ((int) ($pending[$i]['integrated_customer'] ?? 0) === 1 && ($pending[$i]['shipment_stage'] ?? 'NEW') !== 'NEW'): ?>
+                                                <div class="small mt-1"><span class="at-pill">Sklep : <?= htmlspecialchars(\App\Domain\Client\Order\CustomerOrderStatus::STAGES[$pending[$i]['shipment_stage']] ?? (string) $pending[$i]['shipment_stage']) ?></span></div>
+                                            <?php endif; ?>
                                         </td>
 
                                         <!-- Data zamówienia -->

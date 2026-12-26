@@ -128,6 +128,10 @@ class OrderController extends BaseController
         $data['filters'] = $filters;
         $data['groups'] = array_values($groups);
         $data['clients'] = $this->orderService->getClientsWithOrders();
+        // Statuts lus chez les boutiques (Bin/shipments_retry.php --statuses, toutes les heures).
+        $data['shipmentLabels'] = CustomerOrderStatus::FRANCHISE;
+        $data['shipmentLimit'] = \App\Services\Client\Order\ShipmentStatusPullService::LATEST_LIMIT;
+        $data['lastStatusCheck'] = $this->orderService->lastFranchiseCheck();
         $this->view("client/order/archive", $data);
     }
     private function loadOrdersFromFranchisee()

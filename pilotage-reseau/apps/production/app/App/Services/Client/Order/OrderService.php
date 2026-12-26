@@ -92,7 +92,14 @@ class OrderService
     public function getClientsWithOrders(): array
     {
         return $this->orderRepository->getClientsWithOrders();
-    }    public function validateOrderFromApi($data)
+    }
+
+    /** Dernière lecture réussie d'un statut chez une boutique (Bin/shipments_retry.php --statuses), ou null. */
+    public function lastFranchiseCheck(): ?string
+    {
+        return $this->orderRepository->lastFranchiseCheck();
+    }
+    public function validateOrderFromApi($data)
     {
         $existedByReference = $this->orderRepository->first(['reference' => $data['order_key']]);
         if (isset($existedByReference) && !empty($existedByReference)) {
