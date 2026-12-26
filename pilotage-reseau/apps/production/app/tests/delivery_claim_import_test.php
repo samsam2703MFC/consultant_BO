@@ -123,7 +123,7 @@ try {
         'appNotificationService' => $notices] as $field => $object) {
         $reflection->getProperty($field)->setValue($service, $object);
     }
-    $collector = new class(new ClientRepository($pdo), $service, $complaints, new ComplaintAttachmentRepository($pdo)) extends ComplaintCollectorService {
+    $collector = new class(new ClientRepository($pdo), $service, $complaints, new ComplaintAttachmentRepository($pdo), new \App\Repositories\Complaint\ComplaintShopSyncRepository($pdo)) extends ComplaintCollectorService {
         public array $calls = [];
         /** @var array<string, list<array>> réponses du pull par boutique */
         public array $items = [];

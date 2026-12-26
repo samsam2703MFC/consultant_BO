@@ -237,6 +237,20 @@ php tests/tfb_api_test.php    # bout en bout sur une base jetable erp_tfb_test
 - **ERP** : Tablety › « Tablet hali : kroki i strefy » (`/production/hala`, droit `hala` : Jakość, Kierownik produkcji) — étapes de chaque groupe et strefy sprzątania. Schładzanie hors limites et jours sans sprzątanie complet : éléments du « HACCP miesiąca ».
 - Tables `n_hala_*` (migrations 247–249). Test : `php tests/hala_tablet_test.php`.
 
+## Asystent produkcji : produire ou non, cette semaine (19/12/2026)
+
+- Produkcja › « Asystent produkcji » (`/production/assistant`, droit `production` : Kierownik produkcji ; le CEO lit) : pour la semaine en cours, produit par produit, faut-il produire, combien et pourquoi. Mêmes règles que le plan de la semaine (`PlanningService::compute`), quantités en cartons ; la page ne modifie rien.
+- Quatre compteurs : **Produkować** (nombre de produits, cartons, semi-finis), **Nie produkować** (stock suffisant ou pas de commande), **Poniżej stanu min.** (réassort du stock cette semaine), **Do sprawdzenia** (fiche MTS sans stock maximum, et produits avec une commande en retard).
+- Tableau : produit (groupe, MTO / MTS), décision, à produire, pour les commandes, pour le stock, stock libre, en cours, min / max (MTS), « Dlaczego » (par exemple : commandes − stock, complément jusqu'à la partie entière, premier départ, commandes en retard ; semi-fini tiré des recettes ; sous le minimum, ou sous le minimum sans place en chambre froide). Une ligne « Do sprawdzenia » affiche « ? » et le lien « Uzupełnij kartę » (`/workshop/stock/mts`).
+- Filtres Wszystkie / Produkować / Nie produkować / Do sprawdzenia et recherche par produit ou groupe. Notes au-dessus du tableau : plan déjà enregistré pour la semaine (le plan de la semaine compte alors ses quantités), produits commandés sans fiche de planification (absents du tableau), chambre froide qui limite le réassort.
+- « Przelicz teraz » recharge la page (stock, commandes et production en cours relus) ; « Plan tygodnia » ouvre `/workshop/gantt`. Entrée aussi dans la recherche de pages. Test : `php tests/production_assistant_test.php`.
+
+## Wyślij dzień : e-mail d'excuses pour les produits manquants (19/12/2026)
+
+- Wyślij dzień, étape 2 : un client dont au moins un produit a été chargé en moins que commandé a le lien « E-mail z przeprosinami » (nouvel onglet, `/shipping/shortage-email/{client}?date=…`, droit `shipping`).
+- Le lien ouvre le formulaire d'e-mail habituel, avec le modèle dans la langue du client (fr, nl, pl, en) : la liste des produits manquants, une ligne par produit (cartons manquants, commandés, chargés ; les surplus n'y sont pas), destinataire pris dans la fiche du client. Pas de pièce jointe : le formulaire n'a pas de bouton PDF et indique « Bez załącznika ». Envoi depuis le compte Logistyka, seulement après le clic d'envoi ; le retour mène à Wyślij dzień du même jour.
+- Modèles par défaut créés par la migration 278 (type `shipment_shortage`), modifiables dans Komunikacja › Szablony. Test : `php tests/shipment_shortage_email_test.php`.
+
 ## Points ouverts (données réelles à fournir)
 
 Les écrans existent ; ce qui manque, ce sont les données réelles de l'atelier (la copie de test tourne sur une démo réaliste).
