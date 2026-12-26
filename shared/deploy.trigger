@@ -812,3 +812,4 @@
 2026-12-26T14:18:32Z ERP production : impression des palettes « Gotowe do wysyłki » et onglet « Daty palet » (changement du jour d'expédition, migration 279)
 2026-12-26T14:25:56Z ERP production : tri des palettes prêtes par client ou par jour (Daty palet et impression)
 2026-12-26T14:30:18Z ERP production : impression de toutes les palettes avec leur composition (en préparation comprises)
+2026-12-26T16:45:09Z ERP production : reprise de ProductionApp (Przelicz różnice, livraisons WDT versionnées et groupées, statut des magasins, e-mail WZ multilingue)
