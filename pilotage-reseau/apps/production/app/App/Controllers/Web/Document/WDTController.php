@@ -36,7 +36,9 @@ class WDTController extends BaseController
         try {
             $result = $this->WDTService->updateProduct($id, $idProduct, $data);
         } catch (\Throwable $exception) {
-            return $this->json(['message' => $exception->getMessage()], 422);
+            $message = $exception->getMessage() === 'ORDER_ALREADY_DELIVERED'
+                ? 'Sklep już przyjął tę dostawę : pozycji WDT nie można zmieniać.' : $exception->getMessage();
+            return $this->json(['message' => $message], $exception->getMessage() === 'ORDER_ALREADY_DELIVERED' ? 409 : 422);
         }
 
         return $this->handleAjaxResponse($result, 'Cena zaktualizowana', 'Nie udało się zaktualizować ceny');

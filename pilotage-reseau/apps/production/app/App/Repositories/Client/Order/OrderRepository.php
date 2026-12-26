@@ -39,6 +39,122 @@ class OrderRepository extends BaseRepository
         'supplement_order_key'
     ];
 
+    /**
+     * Garde d'écriture (ProductionApp) : une commande reçue par la boutique (statut 6, franchise_delivered_at, réception
+     * commencée) ne change plus ; une commande déjà dans une livraison envoyée (shipment_key) ne change plus de WDT, de
+     * client, de référence ni de statut. Lecture verrouillante, dans la transaction de l'appelant s'il en a une.
+     */
+    private function shipmentWritable(mixed $id, string $column, callable $write, bool $changesMembership): bool
+    {
+        if (!in_array($column, array_merge(['id'], $this->allowedColumns), true)) { throw new \RuntimeException('INVALID_ORDER_COLUMN'); }
+        $own = !$this->db->inTransaction();
+        if ($own) $this->db->beginTransaction();
+        try {
+            $q = $this->db->prepare('SELECT status,franchise_delivered_at,franchise_receipt_locked,shipment_key FROM customer_order WHERE `' . $column . '`=? FOR UPDATE');
+            $q->execute([$id]);
+            foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                if ((int) $row['status'] === CustomerOrderStatus::DELIVERED || !empty($row['franchise_delivered_at']) || !empty($row['franchise_receipt_locked'])) {
+                    throw new \App\Exceptions\CustomException('ORDER_ALREADY_DELIVERED', 'errors', 409);
+                }
+                if ($changesMembership && $row['shipment_key']) {
+                    throw new \DomainException('Nie można zmienić składu wysłanej dostawy.');
+                }
+            }
+            $result = $write();
+            if ($own) $this->db->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            if ($own && $this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    public function update(mixed $id, array $data, $id_column = 'id'): bool
+    {
+        return $this->shipmentWritable($id, $id_column, fn() => parent::update($id, $data, $id_column),
+            (bool) array_intersect(['id_wdt', 'id_customer', 'reference', 'status'], array_keys($data)));
+    }
+
+    public function delete(int $id, $id_column = 'id'): bool
+    {
+        return $this->shipmentWritable($id, $id_column, fn() => parent::delete($id, $id_column), true);
+    }
+
+    /** Toutes les commandes d'un WDT (aussi exclues ou déjà envoyées), dans un ordre de verrouillage stable. */
+    public function shipmentOrders(int $wdt, bool $lock): array
+    {
+        $q = $this->db->prepare('SELECT * FROM customer_order WHERE id_wdt=? ORDER BY id' . ($lock ? ' FOR UPDATE' : ''));
+        $q->execute([$wdt]);
+        return $q->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    /** Le journal d'expédition (clé de la livraison) et le WDT du client : exactement un, sinon pas d'envoi. */
+    public function shipmentDocument(int $wdt, int $customer, bool $lock): array
+    {
+        $q = $this->db->prepare('SELECT sl.id,sl.shipment_date,w.doc_num FROM shipment_log sl
+            JOIN document_wdt w ON w.id=sl.id_wdt AND w.id_customer=sl.id_customer
+            WHERE sl.id_wdt=? AND sl.id_customer=?' . ($lock ? ' FOR UPDATE' : ''));
+        $q->execute([$wdt, $customer]);
+        $rows = $q->fetchAll(\PDO::FETCH_ASSOC);
+        if (count($rows) !== 1 || (int) $rows[0]['id'] <= 0 || trim((string) $rows[0]['doc_num']) === '') {
+            throw new \DomainException('Brak jednoznacznego wpisu wysyłki i dokumentu WDT dla tego klienta.');
+        }
+        return $rows[0];
+    }
+
+    /** Lignes de factures ordinaires : jamais déduites des commandes ; sans les colonnes, refus explicite. */
+    private function requireInvoiceSource(): void
+    {
+        try {
+            $this->db->query('SELECT id_document_invoice,id_product,product_name,quantity,ppc,single_price
+                FROM document_invoice_product WHERE 1=0');
+        } catch (\PDOException $e) {
+            if (!in_array($e->getCode(), ['42S22', '42S02'], true) &&
+                !str_contains($e->getMessage(), 'no such column') && !str_contains($e->getMessage(), 'no such table')) {
+                throw $e;
+            }
+            throw new \DomainException('Brak danych pozycji zwykłych faktur. Sprawdź strukturę bazy lub przypisz WDT.', 0, $e);
+        }
+    }
+
+    /** Factures du client avec lignes, pas encore livrées (livraison sans WDT, choisie par l'opérateur). */
+    public function availableInvoices(int $customer): array
+    {
+        $this->requireInvoiceSource();
+        $q = $this->db->prepare('SELECT i.id,i.doc_num,i.invoiced_date FROM document_invoice i
+            WHERE i.id_customer=? AND NOT EXISTS (SELECT 1 FROM franchise_shipment f WHERE f.id_invoice=i.id)
+            AND EXISTS (SELECT 1 FROM document_invoice_product p WHERE p.id_document_invoice=i.id)
+            ORDER BY i.id DESC');
+        $q->execute([$customer]);
+        return $q->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    public function shipmentInvoice(int $id, int $customer, bool $lock): array
+    {
+        $this->requireInvoiceSource();
+        $suffix = $lock ? ' FOR UPDATE' : '';
+        $q = $this->db->prepare('SELECT i.id,i.doc_num,f.shipment_key FROM document_invoice i
+            LEFT JOIN franchise_shipment f ON f.id_invoice=i.id
+            WHERE i.id=? AND i.id_customer=?' . $suffix);
+        $q->execute([$id, $customer]);
+        $invoice = $q->fetch(\PDO::FETCH_ASSOC);
+        if (!$invoice || trim((string) $invoice['doc_num']) === '') {
+            throw new \DomainException('Wybierz fakturę tego klienta.');
+        }
+        $q = $this->db->prepare('SELECT id_product, product_name AS name, quantity, ppc, single_price AS price_carton
+            FROM document_invoice_product WHERE id_document_invoice=? ORDER BY id_product, single_price, ppc, product_name, quantity' . $suffix);
+        $q->execute([$id]);
+        $invoice['rows'] = $q->fetchAll(\PDO::FETCH_ASSOC);
+        return $invoice;
+    }
+
+    public function lockForShipment(int $id): array
+    {
+        $q = $this->db->prepare('SELECT * FROM customer_order WHERE id=? FOR UPDATE');
+        $q->execute([$id]);
+        return $q->fetch(\PDO::FETCH_ASSOC) ?: [];
+    }
+
     /** Domówienia remises en file depuis Stan wysyłek (« Ponów ») : en attente depuis moins d'un jour. */
     public function requeuedSupplementIds(): array
     {
@@ -202,7 +318,12 @@ class OrderRepository extends BaseRepository
         $sort = $sorts[$filters['sort'] ?? 'shipping_date'] ?? $sorts['shipping_date'];
         $direction = strtolower($filters['direction'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
 
-        $sql = "SELECT co.id, co.reference, co.status, co.order_description,
+        // Livraison groupée (franchise_shipment) et dernier message de la file pour sa commande tête (ou la commande).
+        $sql = "SELECT co.id, co.reference, co.status, co.order_description, co.id_customer,
+                    co.franchise_delivered_at, co.shipment_revision, co.shipment_changed_at, co.franchise_status, co.franchise_status_at,
+                    co.franchise_checked_at, co.shipment_key, co.franchise_receipt_locked, fs.id_lead_order, fs.id_invoice, cust.franchisee_uid,
+                    (SELECT s.status FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_status,
+                    (SELECT s.last_error FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_error,
                     DATE(co.create_order_date) AS create_date, TIME(co.create_order_date) AS create_order_time,
                     DATE(co.expected_shipping_date) AS expected_shipping_date, co.id_proforma, co.id_wdt,
                     cust.company, " . $this->statusLabelSql() . " AS status_name,
@@ -212,6 +333,7 @@ class OrderRepository extends BaseRepository
                            WHERE cop.id_order = co.id), 2) AS total_sum_kg
                 FROM customer_order co
                 INNER JOIN customer cust ON co.id_customer = cust.id
+                LEFT JOIN franchise_shipment fs ON fs.shipment_key = co.shipment_key
                 WHERE " . implode(' AND ', $where) . "
                 ORDER BY " . $sort . " " . $direction . ", co.id DESC";
         return $this->query($sql, $params);
@@ -362,14 +484,32 @@ class OrderRepository extends BaseRepository
         return !empty($res) ? $res[0]['id_proforma'] : null;
     }
 
+    /**
+     * Wyślij dzień : le WDT du jour pour les commandes du client encore « Oczekujące », ou marquées « wysłane » à la main sans
+     * documents (« W transporcie » sans WDT) ; jamais pour une commande déjà sur un WDT, dans une livraison envoyée
+     * (shipment_key, révision) ou reçue par la boutique (ProductionApp : un second départ le même jour laisse intactes les
+     * commandes déjà parties). Contrairement à l'ERP d'origine, un jour sans commande à rattacher ne bloque pas les
+     * documents (ShippingService le signale). Toujours true (même contrat qu'avant).
+     */
     public function updateWdtIdByShippingDateAndCustomer($wdtId, $shippingDate, $customerId)
     {
-        $sql = "UPDATE customer_order SET id_wdt = :wdt_id WHERE expected_shipping_date = :shipping_date AND id_customer = :id_customer";
+        $sql = "UPDATE customer_order SET id_wdt = :wdt_id WHERE expected_shipping_date = :shipping_date AND id_customer = :id_customer
+                AND (status = :pending OR (status = :transit AND id_wdt IS NULL))
+                AND shipment_key IS NULL AND shipment_revision = 0 AND franchise_delivered_at IS NULL AND franchise_receipt_locked = 0";
         return $this->customUpdate($sql, [
             'wdt_id' => $wdtId,
             'shipping_date' => $shippingDate,
-            'id_customer' => $customerId
+            'id_customer' => $customerId,
+            'pending' => CustomerOrderStatus::PENDING,
+            'transit' => CustomerOrderStatus::IN_TRANSIT,
         ]);
+    }
+
+    /** Commandes rattachées à ce WDT (id). */
+    public function idsByWdt(int $wdtId): array
+    {
+        $rows = $this->query('SELECT id FROM customer_order WHERE id_wdt = :wdt ORDER BY id', ['wdt' => $wdtId]);
+        return is_array($rows) ? array_map(fn($r) => (int) $r['id'], $rows) : [];
     }
 
     /** Nazwa statusu z CustomerOrderStatus (tabela customer_order_status_type ma stare nazwy : « Paletyzowane » dla 3). */

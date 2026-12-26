@@ -275,6 +275,7 @@ class OrderController extends BaseController
     public function editOrder($id)
     {
         $data['row'] = $this->orderService->getById($id);
+        if ($this->receivedByShop($data['row'] ?? [])) return;
 
 
         $data['client'] = $this->clientService->getById($data['row']['id_customer']);
@@ -344,6 +345,7 @@ class OrderController extends BaseController
     public function deleteOrder($id)
     {
         $data['row'] = $this->orderService->getById($id);
+        if ($this->receivedByShop($data['row'] ?? [])) return;
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
             $success = $this->handleAction(function () use ($id) {
                 $this->orderService->delete($id);
@@ -357,6 +359,15 @@ class OrderController extends BaseController
         }
 
         $this->view("client/order/delete", $data);
+    }
+
+    /** Dostawa przyjęta przez sklep (ProductionApp) : edycja i usuwanie zablokowane, odpowiedź 409 zamiast formularza. */
+    private function receivedByShop(array $row): bool
+    {
+        if ((int) ($row['status'] ?? 0) !== CustomerOrderStatus::DELIVERED && empty($row['franchise_delivered_at']) && empty($row['franchise_receipt_locked'])) return false;
+        http_response_code(409);
+        echo 'Dostawa została przyjęta przez sklep. Edycja zamówienia jest zablokowana.';
+        return true;
     }
 
     private function getOldDataFromPostRequest($data)
