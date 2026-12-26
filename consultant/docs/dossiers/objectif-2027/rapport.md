@@ -74,16 +74,7 @@ Ce qui est décidé :
 
 ### Les produits de 2027
 
-- Gâteau à la part
-- Focaccia al taglio
-- Sandwich du mois
-- Pain livré cru, cuit en magasin
-- Madeleines, melocake, financiers livrés crus
-- Le premier robot de cuisson, installé en 2027
-- Boissons, dont le thé glacé
-- Glaces faites par le réseau
-- Tartissière à monter en magasin
-- Snacking et offre sur place
+Gâteau à la part · Focaccia al taglio · Sandwich du mois · Pain livré cru, cuit en magasin · Madeleines, melocake, financiers livrés crus · Premier robot de cuisson, installé en 2027 · Boissons, dont le thé glacé · Glaces faites par le réseau · Tartissière à monter en magasin · Snacking et offre sur place
 
 ### Le gâteau à la part
 

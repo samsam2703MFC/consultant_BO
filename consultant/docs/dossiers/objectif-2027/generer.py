@@ -347,11 +347,11 @@ def rendre(md):
             t = l[3:].strip(); court, sous = '', ''
             m = re.match(r'^(.*?)\s*\{(.*?)\s*\|\s*(.*?)\}$', t)
             if m: t, court, sous = m.group(1), m.group(2), m.group(3)
-            saut = bool(re.match(r'^(Annexes |Sources)', t)) or (not COMPACT and bool(re.match(r'^\d+\. ', t)))   # nouvelle page
+            saut = bool(re.match(r'^(Annexes |Sources)', t)) or (COMPACT is not True and bool(re.match(r'^\d+\. ', t)))   # nouvelle page
             if court: SOMMAIRE.append((t, court, sous))
             mn = re.match(r'^(\d+)\. ', t)
             rub = ''
-            if mn and not COMPACT: rub = '<div class="ruban">' + ''.join(f'<span{" class=\"on\"" if k == mn.group(1) else ""}>{k} {H(c)}</span>' for k, c in PARTIES) + '</div>'
+            if mn and COMPACT is not True: rub = '<div class="ruban">' + ''.join(f'<span{" class=\"on\"" if k == mn.group(1) else ""}>{k} {H(c)}</span>' for k, c in PARTIES) + '</div>'
             blocs.append(f'<h2 class="saut">{rub}{inline(t)}</h2>' if saut else f'<h2>{inline(t)}</h2>'); i += 1; continue
         if l.strip() in ('[[2col]]', '[[col]]', '[[fin]]'):
             blocs.append({'[[2col]]': '<div class="cols"><div>', '[[col]]': '</div><div>', '[[fin]]': '</div></div>'}[l.strip()]); i += 1; continue
@@ -480,11 +480,13 @@ def sommaire_html(pages):
         no, nom, cl = (m.group(1), m.group(2), '') if m else ((ma.group(1), ma.group(2), ' class="ann"') if ma else ('', t, ' class="ann"'))
         rows.append(f'<tr{cl}><td class="no">{H(no)}</td><td>{inline(nom)}' + (f'<span class="q">{inline(sous)}</span>' if sous else '') +
                     f'</td><td class="pg">{H(pages.get(t, "··"))}</td></tr>')
-    if COMPACT:
+    if COMPACT is True:
         return '<div class="label" style="font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:#7a736a;margin:10px 0 2px">Sommaire</div><table class="som compact">' + ''.join(rows) + '</table>'
     qui = ('<h3>Qui lit quoi</h3><table class="court"><thead><tr><th>Vous êtes</th><th>À lire en priorité</th></tr></thead><tbody>'
            '<tr><td>Franchisé et son équipe</td><td>page 1, parties 3, 4 et 8</td></tr><tr><td>Consultant, siège</td><td>tout, annexes comprises</td></tr>'
            '<tr><td>Fournisseur</td><td>page 1, parties 3 (prix d’achat) et 7</td></tr></tbody></table>')
+    if COMPACT == 'dossier':
+        return '<h3>Le déroulé de la réunion</h3><table class="som compact">' + ''.join(rows) + '</table>'
     return '<h2>Sommaire</h2><table class="som">' + ''.join(rows) + '</table>'
 
 def pages_des_titres(pdf):
@@ -500,7 +502,8 @@ def pages_des_titres(pdf):
 
 DOCS = [('rapport.md', 'Objectif-2027-rapport-reunion.pdf', 'Rapport de réunion', True),
         ('annexes.md', 'Objectif-2027-annexes.pdf', 'Annexes du rapport', False),
-        ('synthese.md', 'Objectif-2027-une-page.pdf', 'Rapport de réunion', True)]
+        ('synthese.md', 'Objectif-2027-une-page.pdf', 'Rapport de réunion', True),
+        ('rapport.md', 'Objectif-2027-dossier-reunion.pdf', 'Dossier de réunion', 'dossier')]
 
 def main():
     global SOURCE, PDF_OUT, TYPE, COMPACT
