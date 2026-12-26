@@ -215,6 +215,35 @@ final class StockPalletService
         return ['cartons' => count($ids), 'mode' => $mode];
     }
 
+    /** Daty palet : nouveau jour au plus tard N jours après aujourd'hui. */
+    public const DATE_CHANGE_MAX_DAYS = 90;
+
+    /**
+     * Daty palet : change le jour d'expédition de palettes prêtes (statut 2), une ou plusieurs à la fois.
+     * Nouveau jour : d'aujourd'hui à +DATE_CHANGE_MAX_DAYS. Les palettes en préparation, parties ou déjà à ce jour sont ignorées.
+     * @return array{changed: int, skipped: int, date: string}
+     */
+    public function changeDates(array $ids, string $date, ?string $reason, ?int $userId, ?DateTimeImmutable $today = null): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', array_slice($ids, 0, 200)), static fn(int $i) => $i > 0)));
+        if ($ids === []) throw new CustomException('Wybierz palety.', 'errors', 422);
+        $error = self::dateError($date, $today ?? new DateTimeImmutable('today'));
+        if ($error !== null) throw new CustomException($error, 'errors', 422);
+        $reason = $reason !== null && trim($reason) !== '' ? mb_substr(trim($reason), 0, 255) : null;
+        $changed = $this->repo->changeDate($ids, $date, $reason, $userId);
+        return ['changed' => count($changed), 'skipped' => count($ids) - count($changed), 'date' => $date];
+    }
+
+    /** Nouveau jour d'expédition refusé : le message, sinon null (AAAA-MM-JJ, d'aujourd'hui à +DATE_CHANGE_MAX_DAYS). */
+    public static function dateError(string $date, DateTimeImmutable $today): ?string
+    {
+        $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? DateTimeImmutable::createFromFormat('!Y-m-d', $date) : false;
+        if ($d === false || $d->format('Y-m-d') !== $date) return 'Podaj datę (RRRR-MM-DD).';
+        if ($d < $today->setTime(0, 0)) return 'Data wysyłki nie może być w przeszłości.';
+        if ($d > $today->setTime(0, 0)->modify('+' . self::DATE_CHANGE_MAX_DAYS . ' days')) return 'Najwyżej ' . self::DATE_CHANGE_MAX_DAYS . ' dni naprzód.';
+        return null;
+    }
+
     /**
      * Une partie (produit + jour d'étiquette) : palettes et clients, cartons encore au magasin. Sans jour : les derniers
      * jours de fabrication du produit (le plus récent est choisi).

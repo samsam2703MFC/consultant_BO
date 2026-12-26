@@ -100,6 +100,16 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
 .sp-del{display:flex;flex-direction:column;gap:8px;border:1px solid rgba(196,30,58,.3);background:rgba(196,30,58,.04);border-radius:10px;padding:12px;margin-bottom:12px;font-size:13px}
 .sp-del label{display:flex;gap:8px;align-items:center;margin:0}
 .sp-del [data-sp-del-go]{background:var(--at-danger,#C41E3A);border-color:var(--at-danger,#C41E3A);color:#fff}
+.sp-dates{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1200px){.sp-dates{grid-template-columns:1fr}}
+.sp-dates .card{margin:0}
+.sp-dates .sp-pal{grid-template-columns:1fr}.sp-dates .sp-stack{width:100%;max-width:320px;height:150px}
+.sp-dates>.card:last-child{position:sticky;top:12px}
+.sp-drow{cursor:pointer}.sp-drow:hover td{background:var(--at-surface-2,#F8F4EE)}.sp-drow.is-sel td{background:#f6efe6}
+#spDates{overflow-x:auto}#spDates .sp-dtable td{vertical-align:middle;white-space:normal}.sp-dtable td:nth-child(5){font-size:12.5px;max-width:170px}.sp-dtable td:first-child{width:30px}
+.sp-dcell{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sp-dcell .form-control{width:140px}
+.sp-bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--at-line);background:var(--at-surface-2,#F8F4EE);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:13px}
+.sp-bulk .form-control{width:auto}.sp-bulk [data-sp-bulk-reason]{min-width:200px}
 .sp-day small{display:block;color:var(--at-muted);font-size:10.5px}.sp-day.on{background:var(--at-brand,#8D1D2C);border-color:var(--at-brand,#8D1D2C);color:#fff}.sp-day.on small{color:rgba(255,255,255,.8)}
 </style>
 
@@ -110,6 +120,7 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
 {% macro spTab(on, href, label, count) %}<a class="at-page-tab{{ on ? ' active' }}" href="{{ href }}"{{ on ? ' aria-current="page"' }}>{{ label }}{% if count is not null %} <span class="text-muted">{{ count }}</span>{% endif %}</a>{% endmacro %}
 <nav class="at-page-tabs" aria-label="Widok">
     {{ _self.spTab(tab == 'flow', root ~ '/logistics/stock', 'Magazyn i palety', building|length + ready|length) }}
+    {{ _self.spTab(tab == 'dates', root ~ '/logistics/stock?tab=dates' ~ (q ? '&q=' ~ q|url_encode), 'Daty palet', ready|length) }}
     {{ _self.spTab(tab == 'general', root ~ '/logistics/stock?tab=general', 'Stan ogólny', null) }}
     {{ _self.spTab(tab == 'shipped', root ~ '/logistics/stock?tab=shipped', 'Wysłane', shipped.total) }}
     {{ _self.spTab(tab == 'expiring', root ~ '/logistics/stock?tab=expiring', 'Ważne < ' ~ expiry_days ~ ' dni', expiring|length) }}
@@ -151,6 +162,56 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
     </div>
     {% endfor %}
 
+</div>
+{% elseif tab == 'dates' %}
+{# --- Daty palet : lista palet, klient i dzień wysyłki do zmiany ; klik w wiersz → skład palety obok. Tylko palety gotowe :
+       w budowie skaner magazynu jeszcze je wypełnia. Każda zmiana w dzienniku n_pallet_date_change. --- #}
+{% set qs = q ? '&q=' ~ q|url_encode : '' %}
+<div class="sp-dates">
+    <div class="card"><div class="card-body" id="spDates">
+        <div class="sp-k"><span>Palety gotowe — dzień wysyłki</span><span>{{ ready|length }} pal. · {{ ready_cartons }} kart.</span></div>
+        <p class="sp-sub mb-2">Zmień datę w wierszu i kliknij « Zapisz » — albo zaznacz kilka palet i przenieś je razem. Kliknij wiersz : skład palety obok. Każda zmiana zostaje w dzienniku.</p>
+        <div class="sp-bulk" data-sp-bulk hidden>
+            <b data-sp-bulk-n>0</b> zaznaczonych · nowa data
+            <input type="date" class="form-control form-control-sm" min="{{ today }}" max="{{ max_date }}" data-sp-bulk-date aria-label="Nowy dzień wysyłki zaznaczonych palet">
+            <input class="form-control form-control-sm" maxlength="255" placeholder="Powód (opcjonalnie)" data-sp-bulk-reason aria-label="Powód zmiany">
+            <button type="button" class="btn btn-sm btn-primary" data-sp-bulk-go disabled>Przenieś</button>
+        </div>
+        <table class="sp-table sp-dtable">
+            <thead><tr><th><input type="checkbox" data-sp-all aria-label="Zaznacz wszystkie palety gotowe"></th><th>Paleta</th><th>Klient</th><th class="n">Kart.</th><th>Zamówienie</th><th>Dzień wysyłki</th></tr></thead>
+            <tbody>
+            {% for p in ready %}{% set d = p.delivery_date|date('Y-m-d') %}
+                <tr class="sp-drow{{ pallet and pallet.id == p.id ? ' is-sel' }}" data-id="{{ p.id }}" data-href="{{ root }}/logistics/stock?tab=dates&pallet={{ p.id }}{{ qs }}">
+                    <td><input type="checkbox" data-sp-pick value="{{ p.id }}" aria-label="Zaznacz {{ p.code }}"></td>
+                    <td><b>{{ p.code }}</b><br><small class="sp-sub">{{ p.products }} prod.</small></td>
+                    <td class="sp-cust">{{ p.customer }}</td>
+                    <td class="n">{{ p.cartons }}</td>
+                    <td>{% if p.orders %}Zam. {% for o in p.orders %}#{{ o }}{{ not loop.last ? ' + ' }}{% endfor %}{% else %}<span class="text-danger" title="Brak otwartego zamówienia klienta na dzień wysyłki palety">brak zamówienia</span>{% endif %}</td>
+                    <td><span class="sp-dcell"><input type="date" class="form-control form-control-sm" value="{{ d }}" data-old="{{ d }}" min="{{ today }}" max="{{ max_date }}" data-sp-date aria-label="Dzień wysyłki {{ p.code }}">
+                        <button type="button" class="btn btn-sm btn-primary" data-sp-save hidden><i class="bi bi-check-lg"></i> Zapisz</button></span>
+                        {% if d < today %}<small class="text-danger d-block">dzień minął — przenieś</small>{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="sp-sub">Brak palet gotowych do wysyłki.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% if building %}
+            <div class="sp-k mt-3"><span>W budowie — na tablecie pakowania</span><span>{{ building|length }} pal.</span></div>
+            <p class="sp-sub mb-2">Datę zmienisz po zamknięciu palety : skaner magazynu jeszcze ją wypełnia.</p>
+            <table class="sp-table sp-dtable">
+                <tbody>
+                {% for p in building %}
+                    <tr class="sp-drow{{ pallet and pallet.id == p.id ? ' is-sel' }}" data-href="{{ root }}/logistics/stock?tab=dates&pallet={{ p.id }}{{ qs }}">
+                        <td></td><td><b>{{ p.code }}</b></td><td class="sp-cust">{{ p.customer }}</td><td class="n">{{ p.cartons }}</td>
+                        <td class="sp-sub">w budowie</td><td>{{ p.delivery_date|date('d.m.Y') }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div></div>
+    {% include 'logistics/_stock_pallet_detail.twig' %}
 </div>
 {% elseif tab == 'general' %}
 {# --- [334] Stan ogólny : stan − zamówione = zostaje po wysyłce. Tryb : na stan (MTS) — wskaźnik względem stanu maks. ;
@@ -225,48 +286,10 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
 <p><a class="sp-more" href="{{ root }}/shipments">{% if shipped.more %}+ {{ shipped.more }} dni · {% endif %}Historia ▸</a></p>
 {% endif %}
 
+{% if tab != 'dates' %}
 <div class="sp-split">
     {# --- Skład palety --- #}
-    <div class="card"><div class="card-body">
-        {% if pallet %}
-            <div class="sp-k"><span>Skład palety {{ pallet.code }} · <span class="sp-cust">{{ pallet.customer }}</span></span>
-                <span class="d-flex gap-2 align-items-center"><span class="sp-pill {{ statusClass[pallet.status] ?? 'sp-s0' }}">{{ pallet.state }}</span>
-                {% if pallet.status in [1, 2] %}<button type="button" class="btn btn-sm btn-outline-danger" data-sp-del-open><i class="bi bi-trash"></i> Usuń paletę</button>{% endif %}</span></div>
-            {% if pallet.status in [1, 2] %}
-            <div class="sp-del" data-sp-del="{{ pallet.id }}" hidden>
-                <b>Usunąć paletę {{ pallet.code }} ({{ pallet.cartons }} kart.) ?</b>
-                <label><input type="radio" name="spDelMode" value="stock" checked> Kartony wracają do magazynu</label>
-                <label><input type="radio" name="spDelMode" value="delete"> Usuń też kartony</label>
-                <input class="form-control form-control-sm" data-sp-del-reason maxlength="255" placeholder="Powód (opcjonalnie)">
-                <span class="d-flex gap-2"><button type="button" class="btn btn-sm btn-danger" data-sp-del-go>Usuń</button><button type="button" class="btn btn-sm btn-light" data-sp-del-open>Anuluj</button></span>
-            </div>
-            {% endif %}
-            <div class="sp-steps">
-                {% for s in pallet.steps %}<div class="{{ s.at ? 'on' }}"><b>{{ s.at ? s.at|date('d.m H:i') : '—' }}</b>{{ s.label }}</div>{% endfor %}
-            </div>
-            <div class="sp-pal">
-                <div>
-                    <div class="sp-stack">
-                        {% for l in pallet.layers %}<div class="{{ l.other is defined ? 'sp-lo' : 'sp-l' ~ loop.index0 }}" style="flex:{{ max(l.pct, 6) }} 0 0" title="{{ l.name }} : {{ l.cartons }} kart.">{{ l.name|length > 16 ? l.name|slice(0, 15) ~ '…' : l.name }} ×{{ l.cartons }}</div>{% endfor %}
-                    </div>
-                    <div class="sp-sub" style="text-align:center;margin-top:6px">{{ pallet.cartons }} kartonów · {{ pallet.products }} produktów<br>dzień wysyłki {{ pallet.delivery_date|date('d.m.Y') }}{% if pallet.vehicle %}<br><i class="bi bi-truck"></i> {{ pallet.vehicle }}{% endif %}</div>
-                </div>
-                <table class="sp-table">
-                    <thead><tr><th>Produkt</th><th class="n">Kart.</th><th title="Dzień produkcji (etykieta kartonu)">Partia</th><th>Ważne do</th></tr></thead>
-                    <tbody>
-                    {% for l in pallet.lines %}
-                        <tr><td>{{ l.name }}</td><td class="n">{{ l.cartons }}</td><td>{% if l.made_on %}<a href="{{ root }}/workshop/traceability?product={{ l.id_product }}&made={{ l.made_on }}#lot" title="Śledzenie partii">{{ l.made_on|date('d.m.Y') }}</a>{% else %}—{% endif %}</td><td>{{ l.expires ? l.expires|date('d.m.Y') : '—' }}</td></tr>
-                    {% else %}
-                        <tr><td colspan="4" class="sp-sub">Paleta bez kartonów.</td></tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        {% else %}
-            <div class="sp-k"><span>Skład palety</span></div>
-            <div class="sp-hint"><i class="bi bi-hand-index"></i> Kliknij paletę w kolumnie (w budowie albo gotową) albo wpisz jej numer (P-123) w wyszukiwarce : produkty, partie, daty ważności i warstwy palety.</div>
-        {% endif %}
-    </div></div>
+    {% include 'logistics/_stock_pallet_detail.twig' %}
 
     {# [350] Śledzenie partii → Produkcja › Partie i identyfikowalność (numery partii z tabletów + palety i klienci). #}
     <div class="card"><div class="card-body d-flex flex-wrap align-items-center gap-2 justify-content-between">
@@ -274,6 +297,7 @@ a.sp-card:hover{border-color:var(--at-brand,#8D1D2C)}
         <a class="btn btn-outline-primary btn-sm" href="{{ root }}/workshop/traceability#lot"><i class="bi bi-upc-scan"></i> Produkcja › Partie i identyfikowalność</a>
     </div></div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -287,6 +311,43 @@ document.querySelectorAll('.sp-vig[data-href]').forEach(v => {
     v.addEventListener('click', go);
     v.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e); });
 });
+(() => {
+    // Daty palet : zmiana dnia wysyłki (jedna paleta albo zaznaczone), klik w wiersz → skład palety obok.
+    const box = document.getElementById('spDates');
+    if (!box) return;
+    const move = (ids, date, reason, btn) => {
+        btn.disabled = true;
+        at.send('/ajax/logistics/stock/pallets/date', 'POST', {ids, date, reason}).then((res) => {
+            at.notify(res.ok, res.message || (res.ok ? 'Zapisano' : 'Błąd'));
+            if (res.ok) window.setTimeout(() => window.location.reload(), 700);
+            else btn.disabled = false;
+        });
+    };
+    document.querySelectorAll('.sp-drow[data-href]').forEach(tr => tr.addEventListener('click', (e) => {
+        if (e.target.closest('input, button, a, label')) return;
+        window.location.href = tr.dataset.href;
+    }));
+    box.querySelectorAll('[data-sp-date]').forEach(inp => {
+        const save = inp.parentElement.querySelector('[data-sp-save]');
+        inp.addEventListener('input', () => { save.hidden = !inp.value || inp.value === inp.dataset.old; });
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !save.hidden) save.click(); });
+        save.addEventListener('click', () => move([Number(inp.closest('tr').dataset.id)], inp.value, null, save));
+    });
+    const bulk = box.querySelector('[data-sp-bulk]'), picks = [...box.querySelectorAll('[data-sp-pick]')], all = box.querySelector('[data-sp-all]');
+    const go = bulk.querySelector('[data-sp-bulk-go]'), date = bulk.querySelector('[data-sp-bulk-date]');
+    const chosen = () => picks.filter(p => p.checked).map(p => Number(p.value));
+    const refresh = () => {
+        const n = chosen().length;
+        bulk.hidden = n === 0;
+        bulk.querySelector('[data-sp-bulk-n]').textContent = n;
+        go.disabled = n === 0 || !date.value;
+        if (all) all.checked = n > 0 && n === picks.length;
+    };
+    picks.forEach(p => p.addEventListener('change', refresh));
+    if (all) all.addEventListener('change', () => { picks.forEach(p => { p.checked = all.checked; }); refresh(); });
+    date.addEventListener('input', refresh);
+    go.addEventListener('click', () => move(chosen(), date.value, bulk.querySelector('[data-sp-bulk-reason]').value, go));
+})();
 (() => {
     // [333] Usunięcie palety : kartony do magazynu albo usunięte (potwierdzenie w ramce).
     const box = document.querySelector('[data-sp-del]');
