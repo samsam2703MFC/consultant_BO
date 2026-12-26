@@ -57,6 +57,8 @@ return function(RouteCollector $r) {
     $r->addRoute('POST', '/ajax/shipments/differences/{id:\d+}/close', ['controller' => $issues, 'method' => 'close']);
     $r->addRoute('POST', '/ajax/shipments/differences/{id:\d+}/reopen', ['controller' => $issues, 'method' => 'reopen']);
     $r->addRoute('POST', '/ajax/shipments/differences/{id:\d+}/nc', ['controller' => $issues, 'method' => 'nc']);
+    // Przelicz różnice : document de différences recalculé depuis les sources (port ProductionApp 3795081).
+    $r->addRoute('POST', '/ajax/shipments/{id:\d+}/difference/rebuild', ['controller' => App\Controllers\Web\Shipping\DifferenceRebuildController::class, 'method' => 'apply']);
     $r->addRoute('POST', '/ajax/shipments/{id:\d+}/ksef/send', ['controller'=>App\Controllers\Web\Shipping\KsefSubmissionController::class,'method'=>'send']);
     $r->addRoute('POST', '/ajax/shipments/ksef/refresh-statuses', ['controller'=>App\Controllers\Web\Shipping\KsefSubmissionController::class,'method'=>'refreshStatuses']);
     $r->addRoute('GET', '/ajax/shipments/{id:\d+}/ksef/upo', ['controller'=>App\Controllers\Web\Shipping\KsefSubmissionController::class,'method'=>'upo']);
