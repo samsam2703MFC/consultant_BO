@@ -164,6 +164,10 @@ class ComplaintCollectorService
                     'complaint_type' => $complaintType,
                     'complaint_key' => $payload['complaint_key'],
                     'complaint_uuid' => $complaintUuid,
+                    // Réclamation de livraison par palette (ProductionApp) : {shipment_key, pallet_id, wdt_number}, et
+                    // event PALLET_FOUND quand la boutique retrouve la palette (ComplaintService::insertFromCollector).
+                    'delivery' => $payload['delivery'] ?? null,
+                    'event' => $payload['event'] ?? null,
                     'order_key' => $payload['order_key'] ?? null,
                     'product_sku' => $payload['supplier_sku'] ?? null,
                     'product_quantity' => $payload['product_quantity'] ?? null,
@@ -206,7 +210,8 @@ class ComplaintCollectorService
         return true;
     }
 
-    private function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
+    /** Appel HTTP de la boutique (protégé : remplacé par les tests, comme dans ProductionApp). */
+    protected function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
     {
         $headers = array_merge([
             'Content-Type: application/json',
