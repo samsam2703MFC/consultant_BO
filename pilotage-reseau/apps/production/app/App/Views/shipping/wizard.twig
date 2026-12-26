@@ -453,7 +453,7 @@ document.addEventListener('DOMContentLoaded', function () {
             + note((k.references || []).length ? 'Zamówienia : ' + k.references.join(', ') : '') + note(k.reason);
         if (k.channel === 'email') return '<span class="at-pill ' + (k.draft ? 'at-pill-warn' : 'at-pill-ok') + '"><i class="bi bi-envelope"></i> E-mail z WZ · ' + esc((k.language || '').toUpperCase()) + (k.draft ? ' · szkic' : '') + '</span>'
             + note(k.recipient) + note(k.reason)
-            + '<label class="d-block small mt-1"><input type="checkbox" class="form-check-input me-1" data-mail="' + c.id + '"' + (c.mail !== false ? ' checked' : '') + '> ' + (k.draft ? 'przygotuj e-mail z WZ' : 'wyślij e-mail z WZ') + '</label>';
+            + '<label class="d-block small mt-1"><input type="checkbox" class="form-check-input me-1" data-mail="' + c.id + '"' + (c.mail === true ? ' checked' : '') + '> ' + (k.draft ? 'przygotuj e-mail z WZ' : 'wyślij e-mail z WZ') + '</label>';
         if (k.channel === 'distribution') return '<span class="at-pill at-pill-muted"><i class="bi bi-envelope"></i> E-mail z WZ · Dystrybucja dokumentów</span>' + note(k.reason);
         return '<span class="at-pill at-pill-warn"><i class="bi bi-exclamation-triangle"></i> Brak powiadomienia</span>' + note(k.reason);
     }
@@ -502,7 +502,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (c) c.mail = e.target.checked;
     });
     // E-mail z WZ : tylko klient z kanałem « e-mail » w kontroli i zaznaczony (serwer sprawdza wszystko ponownie).
-    const wantsMail = (c) => !!(c.control && c.control.channel === 'email' && c.mail !== false);
+    const wantsMail = (c) => !!(c.control && c.control.channel === 'email' && c.mail === true); // case décochée par défaut (décision du 26.12.2026)
     const MAIL_STATES = {
         queued: ['at-run-ok', 'e-mail z WZ w kolejce'], draft: ['text-warning', 'e-mail z WZ zapisany jako szkic (wysyłka automatyczna wyłączona)'],
         existing: ['text-muted', 'e-mail z WZ już istnieje'], distribution: ['text-muted', 'WZ wysyła Dystrybucja dokumentów'],
