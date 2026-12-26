@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Logistics;
 
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -32,7 +33,7 @@ final class LogisticsPlanRepository extends WorkshopRepository
              LEFT JOIN final_product_ppwr_sales_packaging sp ON sp.id_final_product = fp.id
              LEFT JOIN category_product cat ON cat.id = fp.id_category
              WHERE co.expected_shipping_date >= ? AND co.expected_shipping_date < DATE_ADD(?, INTERVAL 1 DAY)
-               AND co.status IN (1, 2, 3, 5) AND cop.quantity_carton > 0
+               AND co.status IN (' . implode(', ', CustomerOrderStatus::countedValues()) . ') AND cop.quantity_carton > 0
              ORDER BY co.id_customer, ship_date',
             [$from, $to]
         );

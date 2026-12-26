@@ -129,8 +129,8 @@
                                         <div class="card-body">
                                             <h6 class="text-muted mb-2">Status</h6>
                                             <h5 class="mb-0">
-                                                <span class="badge bg-<?=$row['status'] == 1 ? 'warning' : ($row['status'] == 2 ? 'success' : 'info')?>">
-                                                    <?=$row['status'] == 1 ? 'Oczekujące' : ($row['status'] == 2 ? 'Zrealizowane' : 'W transporcie')?>
+                                                <span class="badge bg-<?=$row['status'] == 1 ? 'warning' : (in_array((int) $row['status'], \App\Domain\Client\Order\CustomerOrderStatus::deliveredValues(), true) ? 'success' : 'info')?>">
+                                                    <?= htmlspecialchars(\App\Domain\Client\Order\CustomerOrderStatus::labels()[(int) $row['status']] ?? 'W transporcie') ?>
                                                 </span>
                                             </h5>
                                         </div>
