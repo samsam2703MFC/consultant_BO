@@ -809,3 +809,4 @@
 2026-12-23T03:59:57Z Manuels du 23/12 : promotions créées d'après un plan, fiches produits et portions (documentation seulement)
 2026-12-23T06:29:10Z Produits : composer un produit existant (composer_produit.php, action composer-produit.yml), premier plan : Zakouskis n° 6700300, six recettes et leurs allergènes d'après la fiche de Sam (23/12/2026)
 2026-12-24T03:58:30Z Manuels du 24/12 : composer un produit existant, plan Zakouskis (documentation seulement)
+2026-12-26T14:18:32Z ERP production : impression des palettes « Gotowe do wysyłki » et onglet « Daty palet » (changement du jour d'expédition, migration 279)
