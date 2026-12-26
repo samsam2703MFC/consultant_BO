@@ -7,7 +7,8 @@ namespace App\Domain\Client\Order;
  * Jedna definicja zamówienia otwartego dla Dzisiaj, Stanów magazynowych, kart produktów, planowania, Rentowności,
  * logistyki, reklamacji i e-maili :
  *  - otwarte = nowe (status 1) i jeszcze bez WDT ; « Tak, wysłano » (status 3) i « Nie » (status 5) zamykają zamówienie ;
- *    Wyślij dzień przestawia zamówienia dnia na « W transporcie » (3), potwierdzenie kierowcy na « Zrealizowane » (2) ;
+ *    Wyślij dzień przestawia zamówienia dnia na « W transporcie » (3), potwierdzenie kierowcy na « Zrealizowane » (2),
+ *    przyjęcie dostawy przez sklep franczyzy na « Przyjęte przez sklep » (6) ;
  *  - lista zamówień (Oczekujące) = otwarte ; Archiwum zamówień = zamknięte (closedSql), bez historycznego statusu 4 ;
  *  - ilości (produkcja, magazyn, palety, wartość) bez zamówień GRATIS — nie są skanowane ani paletyzowane ;
  *  - dni wysyłki : wszystkie zamówienia otwarte (także gratisy, które jadą z dostawą).
@@ -61,7 +62,7 @@ final class OpenOrders
     public static function loadingSql(string $alias = 'co'): string
     {
         return "({$alias}.status = " . CustomerOrderStatus::PENDING . " OR {$alias}.status = " . CustomerOrderStatus::IN_TRANSIT
-            . " OR {$alias}.status = " . CustomerOrderStatus::COMPLETED . ")";
+            . " OR {$alias}.status = " . CustomerOrderStatus::COMPLETED . " OR {$alias}.status = " . CustomerOrderStatus::DELIVERED . ")";
     }
 
     /** Stan magazynu do porównania z zamówieniami : kartony wolne (1) i już na paletach (2). */

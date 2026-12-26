@@ -13,6 +13,8 @@ final class CustomerOrderStatus
     public const IN_TRANSIT = 3;
     public const UNDEFINED_LEGACY = 4;
     public const ARCHIVED = 5;
+    /** Livraison reçue par la boutique du franchisé (migration 280, même code que l'ERP d'origine). */
+    public const DELIVERED = 6;
 
     public static function labels(): array
     {
@@ -22,11 +24,12 @@ final class CustomerOrderStatus
             self::IN_TRANSIT => 'W transporcie',
             self::UNDEFINED_LEGACY => 'Nieokreślony status historyczny',
             self::ARCHIVED => 'Zarchiwizowane',
+            self::DELIVERED => 'Przyjęte przez sklep',
         ];
     }
 
     public static function archivalValues(): array
     {
-        return [self::COMPLETED, self::IN_TRANSIT, self::ARCHIVED];
+        return [self::COMPLETED, self::IN_TRANSIT, self::ARCHIVED, self::DELIVERED];
     }
 }
