@@ -278,6 +278,7 @@ $check(str_contains($ctl, "str_starts_with((string) \$request->headers->get('Con
 $wizard = (string) file_get_contents($root . '/App/Views/shipping/wizard.twig');
 $check(str_contains($wizard, "/ajax/shipments/dispatch-control") && str_contains($wizard, 'shipment_mail: wantsMail(c)') && str_contains($wizard, 'Powiadomienie po wysyłce')
     && !str_contains($wizard, 'rounded-pill') && !str_contains($wizard, 'rounded-circle'), 'assistant : colonne « Powiadomienie », choix de l\'e-mail, sans pastilles rondes');
+$check(str_contains($wizard, "c.mail === true ? ' checked'") && str_contains($wizard, "c.mail === true);") && !str_contains($wizard, 'c.mail !== false'), 'wizard : case « e-mail z WZ » décochée par défaut, envoi seulement si cochée');
 $list = (string) file_get_contents($root . '/App/Views/document/shipping/overview.view.php');
 $check(str_contains($list, 'sendShipmentMail(') && str_contains($list, "/shipment-mail'"), 'Wysyłki i dokumenty : « Wyślij e-mail WZ »');
 $check(str_contains((string) file_get_contents($root . '/App/Repositories/Client/Order/OrderRepository.php'), 'AS shipment_mail_status')
