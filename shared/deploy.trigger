@@ -815,3 +815,4 @@
 2026-12-26T16:45:09Z ERP production : reprise de ProductionApp (Przelicz różnice, livraisons WDT versionnées et groupées, statut des magasins, e-mail WZ multilingue)
 2026-12-26T17:10:28Z ERP production : réclamations de livraison par palette (migration 282)
 2026-12-27T03:59:00Z Manuels du 27/12 : ERP production, palettes, livraisons aux boutiques, e-mail avec le WZ, réclamations par palette (documentation seulement)
+2026-12-27T09:52:54Z Marketing : versement de vidéos et photos étiquetées dans la médiathèque de TF Buddy (raclette, 10 médias)
