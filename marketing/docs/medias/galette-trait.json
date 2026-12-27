@@ -1,0 +1,16 @@
+{
+  "source": "Dessins au trait de la galette des rois, redessinés en grand depuis le film d'Épiphanie (Sam, 27/12/2026 : « export le hardline galette pour le mettre sur le webshop donc 1:1 en png », « et envoyer dans la médiathèque »)",
+  "produit": 4100013,
+  "nom": "Galette Frangipane",
+  "categorie": "Galettes",
+  "saison": "winter",
+  "usages": ["webshop", "social"],
+  "dossier": "marketing/docs/medias/galette-trait",
+  "etiquettes": ["épiphanie", "illustration au trait", "carré 1:1", "fond transparent"],
+  "medias": [
+    {"fichier": "galette-trait-ruby.png", "titre": "Galette des rois · trait Ruby", "description": "Dessin au trait de la galette, rouge Ruby de la charte, 2000 × 2000, fond transparent.", "etiquettes": ["ruby"]},
+    {"fichier": "galette-trait-couronne-ruby.png", "titre": "Galette des rois et couronne · trait Ruby", "description": "Dessin au trait de la galette coiffée de sa couronne, rouge Ruby de la charte, 2000 × 2000, fond transparent.", "etiquettes": ["ruby", "couronne"]},
+    {"fichier": "galette-trait-noir.png", "titre": "Galette des rois · trait noir", "description": "Dessin au trait de la galette, en noir comme les illustrations du catalogue, 2000 × 2000, fond transparent.", "etiquettes": ["noir"]},
+    {"fichier": "galette-trait-couronne-noir.png", "titre": "Galette des rois et couronne · trait noir", "description": "Dessin au trait de la galette coiffée de sa couronne, en noir comme les illustrations du catalogue, 2000 × 2000, fond transparent.", "etiquettes": ["noir", "couronne"]}
+  ]
+}
