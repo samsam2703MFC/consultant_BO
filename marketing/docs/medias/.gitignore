@@ -1,0 +1,5 @@
+# Le dépôt est public : les vidéos et les photos d'un plan n'y entrent qu'avec l'accord de Sam (git add -f).
+*.mp4
+*.jpg
+*.png
+*.webp
