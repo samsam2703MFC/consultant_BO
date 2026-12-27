@@ -17,6 +17,6 @@
     {"fichier": "raclette-photo-table-dressee.jpg", "titre": "Raclette · table dressée (photo)", "description": "Image tirée de la vidéo : la meule sous l'appareil, pommes de terre, salade, fromages. Texte incrusté effacé.", "etiquettes": ["photo", "ambiance"]},
     {"fichier": "raclette-photo-charcuterie.jpg", "titre": "Raclette · charcuterie (photo)", "description": "Image tirée de la vidéo : la charcuterie dans la boîte.", "etiquettes": ["photo", "gros plan", "charcuterie"]},
     {"fichier": "raclette-photo-boite-ouverte.jpg", "titre": "Raclette · boîte ouverte (photo)", "description": "Image tirée de la vidéo : fromages, charcuterie et pommes de terre prêts à emporter.", "etiquettes": ["photo", "produit fini"]},
-    {"fichier": "raclette-montage-9x16.mp4", "titre": "Raclette · montage 9 s", "description": "Montage à la charte, sans son : « Soirée raclette ? », « On prépare votre plateau », « Plateau raclette, sur commande ».", "etiquettes": ["montage", "à valider"]}
+    {"fichier": "raclette-montage-9x16.mp4", "titre": "Raclette · montage 13 s", "description": "Montage plein écran sans son, un texte au trait par plan : « Soirée raclette ? » jusqu'à « Plateau raclette sur commande ».", "etiquettes": ["montage", "à valider"]}
   ]
 }
