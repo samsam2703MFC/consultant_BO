@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "1bab2818b33d77bbc90034b79f41e7873be1e1ce",
-  "dernierCommitLuLe": "2026-12-24T04:58:46+01:00",
-  "passeLe": "2026-12-26",
+  "dernierCommitLu": "960969dcaf4ba7476ab9aefd82b4f1772af6b593",
+  "dernierCommitLuLe": "2026-12-27T04:59:09+01:00",
+  "passeLe": "2026-12-27",
   "prochainNumero": 33,
   "themes": [
     {
@@ -642,6 +642,11 @@
           "le": "2026-12-26",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 26/12 vers 04:27 UTC)"
+        },
+        {
+          "le": "2026-12-27",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 27/12 de 04:26 à 04:28 UTC) ; les cinq livraisons du 26/12 et celle du 27/12 (run 52053806363) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -709,6 +714,11 @@
           "le": "2026-12-26",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 26/12 vers 04:27 UTC)"
+        },
+        {
+          "le": "2026-12-27",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 27/12 de 04:26 à 04:28 UTC) ; les cinq livraisons du 26/12 et celle du 27/12 (run 52053806363) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -761,6 +771,11 @@
           "le": "2026-12-26",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 26/12 vers 04:27 UTC)"
+        },
+        {
+          "le": "2026-12-27",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 27/12 de 04:26 à 04:28 UTC) ; les cinq livraisons du 26/12 et celle du 27/12 (run 52053806363) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -821,6 +836,11 @@
           "le": "2026-12-26",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 26/12 vers 04:27 UTC)"
+        },
+        {
+          "le": "2026-12-27",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 27/12 de 04:26 à 04:28 UTC) ; les cinq livraisons du 26/12 et celle du 27/12 (run 52053806363) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -2061,6 +2081,36 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-24"
+    },
+    {
+      "sujet": "ERP production : palettes prêtes (impression, « Daty palet », tri), « Przelicz różnice », livraisons WDT versionnées et groupées, statut des magasins, e-mail WZ, réclamations de livraison par palette",
+      "sources": [
+        "018fb3f9",
+        "34e1e372",
+        "d6188e5d",
+        "cf59db5f",
+        "0c0e639b",
+        "30cce44f",
+        "5412cc10",
+        "dd301f40",
+        "dc3ad07c",
+        "2026-12-26T14:18:32Z",
+        "2026-12-26T14:25:56Z",
+        "2026-12-26T14:30:18Z",
+        "2026-12-26T16:45:09Z",
+        "2026-12-26T17:10:28Z"
+      ],
+      "raison": "atelier de production (pilotage-reseau/apps/production), écrans en polonais ; aucun écran du magasin ne change dans ce dépôt. Livraisons en échec au 27/12 : pas encore au serveur",
+      "le": "2026-12-27"
+    },
+    {
+      "sujet": "Manuels du 27/12 : ERP production, palettes, livraisons aux boutiques, e-mail avec le WZ, réclamations par palette",
+      "sources": [
+        "b53236b1",
+        "2026-12-27T03:59:00Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-27"
     }
   ],
   "misesAJourSignalees": [
