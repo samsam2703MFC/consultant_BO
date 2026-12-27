@@ -29,6 +29,36 @@ class WDTProductRepository extends BaseRepository
         'price_per_piece'
     ];
 
+    /** Une commande de ce WDT est reçue par la boutique (statut 6, date de réception ou réception commencée). */
+    public function isReceivedByShop(int $idWdt): bool
+    {
+        $q = $this->db->prepare('SELECT id FROM customer_order WHERE id_wdt=? AND (status=6 OR franchise_delivered_at IS NOT NULL OR franchise_receipt_locked=1) LIMIT 1');
+        $q->execute([$idWdt]);
+        return $q->fetchColumn() !== false;
+    }
+
+    /** Modification des lignes seulement avant la réception par la boutique (commandes du WDT verrouillées pendant l'écriture). */
+    private function editBeforeReceipt(int $idWdt, callable $edit): mixed
+    {
+        $own = !$this->db->inTransaction();
+        if ($own) $this->db->beginTransaction();
+        try {
+            $q = $this->db->prepare('SELECT status,franchise_delivered_at,franchise_receipt_locked FROM customer_order WHERE id_wdt=? FOR UPDATE');
+            $q->execute([$idWdt]);
+            foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+                if ((int) $row['status'] === 6 || !empty($row['franchise_delivered_at']) || !empty($row['franchise_receipt_locked'])) {
+                    throw new \App\Exceptions\CustomException('ORDER_ALREADY_DELIVERED', 'errors', 409);
+                }
+            }
+            $result = $edit();
+            if ($own) $this->db->commit();
+            return $result;
+        } catch (\Throwable $e) {
+            if ($own && $this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
     public function getProductsByIdWdt($id)
     {
         $sql = "SELECT
@@ -58,6 +88,13 @@ class WDTProductRepository extends BaseRepository
         return $this->query($sql, ['id_document_wdt' => $id]);
     }
 
+    /** Lignes du WDT pour le message à la boutique : sans regroupement (même produit à deux prix, gratis), palette comprise. */
+    public function getShipmentRows(int $idWdt): array
+    {
+        return $this->query('SELECT id_palette,id_product,name,quantity,ppc,price_carton FROM document_wdt_product WHERE id_document_wdt=:id ORDER BY id_palette,id_product,price_carton,ppc,name,quantity'
+            . ($this->db->inTransaction() ? ' FOR UPDATE' : ''), ['id' => $idWdt]) ?: [];
+    }
+
     public function getGroupedByProducts($idWdt)
     {
         $sql = "SELECT 
@@ -81,6 +118,11 @@ class WDTProductRepository extends BaseRepository
     }
 
     public function updatePrice($data)
+    {
+        return $this->editBeforeReceipt((int) ($data['id_document_wdt'] ?? 0), fn() => $this->updatePriceBeforeReceipt($data));
+    }
+
+    private function updatePriceBeforeReceipt($data)
     {
         $sql = "UPDATE document_wdt_product SET 
                                 price_carton = :price_carton,
@@ -176,6 +218,11 @@ class WDTProductRepository extends BaseRepository
     }
 
     public function updateProduct($idWdt, $idProduct, $data)
+    {
+        return $this->editBeforeReceipt((int) $idWdt, fn() => $this->updateProductBeforeReceipt($idWdt, $idProduct, $data));
+    }
+
+    private function updateProductBeforeReceipt($idWdt, $idProduct, $data)
     {
         $data['id_document_wdt'] = $idWdt;
         $data['id_product'] = $idProduct;

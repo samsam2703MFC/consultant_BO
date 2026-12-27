@@ -7,6 +7,9 @@ $compensationLabels = [
     'REPLACEMENT' => 'Wymiana produktu',
     'CREDIT'      => 'Kredyt na konto',
 ];
+// Réclamation de livraison (réception des palettes chez la boutique) : palette du WDT ou livraison sur facture (« loose »).
+$palletLabel = static fn(?string $p): string => $p === 'loose' ? 'bez palet (faktura)' : 'paleta ' . (string) $p;
+$archiveUrl = static fn(string $key): string => ROOT . '/client-orders/archive?shipment=' . rawurlencode($key) . '#shipment-' . rawurlencode($key);
 $statusCounts = array_count_values(array_map(fn($c) => $c['acceptance_status'] ?: 'NEW', $complaints ?? []));
 $nextShipping = $next_shipping ?? [];
 ?>
@@ -71,6 +74,10 @@ $nextShipping = $next_shipping ?? [];
                 <?php if (!empty($client_filter)): ?>
                     <div class="at-chips mb-2"><a class="at-chip is-used" href="<?= ROOT ?>/franchise-complaints"><i class="bi bi-x"></i> Klient : <?= htmlspecialchars((string) $client_filter['name']) ?></a></div>
                 <?php endif; ?>
+                <?php if (!empty($shipment_filter)): ?>
+                    <div class="at-chips mb-2" data-shipment-filter><a class="at-chip is-used" href="<?= ROOT ?>/franchise-complaints"><i class="bi bi-x"></i> Dostawa : <?= htmlspecialchars((string) ($shipment_filter['document'] ?? $shipment_filter['key'])) ?></a>
+                        <a class="at-chip" href="<?= $archiveUrl((string) $shipment_filter['key']) ?>"><i class="bi bi-archive"></i> Palety w archiwum</a></div>
+                <?php endif; ?>
                 <div class="at-tabs mt-2" id="status-tabs" role="tablist" aria-label="Filtruj po statusie">
                     <?php foreach (['NEW' => 'Nowe', 'IN_REVIEW' => 'W weryfikacji', 'ACCEPTED' => 'Przyjęte', 'REJECTED' => 'Odrzucone', 'ALL' => 'Wszystkie'] as $code => $label): ?>
                         <?php $n = $code === 'ALL' ? count($complaints ?? []) : ($statusCounts[$code] ?? 0); ?>
@@ -102,6 +109,12 @@ $nextShipping = $next_shipping ?? [];
                             $isNonProduct = $complaintType === 'NON_PRODUCT';
                             $typeBadgeClass = $isNonProduct ? 'bg-dark' : 'bg-info text-dark';
                             $typeBadgeText = $isNonProduct ? 'Inna reklamacja' : 'Reklamacja produktowa';
+                            // Réclamation de livraison : livraison, palette, retrait par la boutique (palette retrouvée).
+                            $deliveryKey = (string) ($complaint['delivery_shipment_key'] ?? '');
+                            $isDelivery = $deliveryKey !== '';
+                            $deliveryPallet = $complaint['delivery_pallet_id'] ?? null;
+                            $withdrawnAt = $complaint['delivery_withdrawn_at'] ?? null;
+                            if ($isDelivery) $typeBadgeText = 'Reklamacja dostawy';
 
                             $customerName = $complaint['customer_name'] ?? '-';
                             $reason       = ComplaintReasonTranslator::translate($complaint['complaint_reason'] ?? null);
@@ -164,7 +177,7 @@ $nextShipping = $next_shipping ?? [];
                             ];
                             ?>
 
-                            <div class="accordion-item mb-2 border rounded-3 complaint-item"
+                            <div class="accordion-item mb-2 border rounded-3 complaint-item" id="complaint-<?= $cid ?>"
                                  data-status="<?= htmlspecialchars($accStatus ?: 'NEW') ?>">
                                 <h2 class="accordion-header" id="heading-<?= $cid ?>">
                                     <button class="accordion-button collapsed"
@@ -200,6 +213,17 @@ $nextShipping = $next_shipping ?? [];
                                                 </div>
                                             </div>
 
+                                            <?php if ($isDelivery): ?>
+                                                <!-- Wiersz 2 : dostawa i paleta (przyjęcie w sklepie) -->
+                                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-delivery-claim>
+                                                    <span class="text-muted small me-1">Dostawa:</span>
+                                                    <span class="fw-bold"><?= htmlspecialchars((string) ($invoiceNum ?? $deliveryKey)) ?></span>
+                                                    <span class="at-pill"><i class="bi bi-box-seam"></i> <?= htmlspecialchars($palletLabel($deliveryPallet)) ?></span>
+                                                    <?php if ($withdrawnAt): ?>
+                                                        <span class="at-pill at-pill-muted" title="Sklep odnalazł paletę i wycofał zgłoszenie"><i class="bi bi-arrow-counterclockwise"></i> wycofana przez sklep · <?= htmlspecialchars(date('d.m.Y H:i', strtotime((string) $withdrawnAt))) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
                                             <?php if (!$isNonProduct): ?>
                                                 <!-- Wiersz 2: produkt -->
                                                 <div class="d-flex flex-wrap align-items-center gap-1 mb-2">
@@ -290,7 +314,7 @@ $nextShipping = $next_shipping ?? [];
                                             <div class="col-12 col-lg-5">
                                                 <div class="card border mb-0">
                                                     <div class="card-header bg-light py-2">
-                                                        <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i>Faktura i daty</h6>
+                                                        <h6 class="mb-0"><i class="bi bi-info-circle me-2"></i><?= $isDelivery ? 'Dostawa i daty' : 'Faktura i daty' ?></h6>
                                                     </div>
                                                     <div class="card-body">
                                                         <dl class="row mb-0">
@@ -332,6 +356,19 @@ $nextShipping = $next_shipping ?? [];
 
                                                             <dt class="col-sm-5 text-muted fw-normal">Data zgłoszenia</dt>
                                                             <dd class="col-sm-7"><?= htmlspecialchars($reportedAt) ?></dd>
+                                                            <?php if ($isDelivery): ?>
+                                                                <dt class="col-sm-5 text-muted fw-normal">Dokument dostawy</dt>
+                                                                <dd class="col-sm-7"><span class="fw-semibold"><?= htmlspecialchars((string) ($invoiceNum ?? '—')) ?></span>
+                                                                    <?php if ($wdtId): ?><a href="<?= $root ?? '' ?>/ajax/wdt-documents/<?= (int) $wdtId ?>/document" class="btn btn-sm btn-outline-primary ms-1" target="_blank"><i class="bi bi-file-earmark-arrow-down me-1"></i>WDT</a><?php endif; ?></dd>
+                                                                <dt class="col-sm-5 text-muted fw-normal">Paleta</dt>
+                                                                <dd class="col-sm-7"><?= htmlspecialchars($palletLabel($deliveryPallet)) ?></dd>
+                                                                <dt class="col-sm-5 text-muted fw-normal">Przyjęcie w sklepie</dt>
+                                                                <dd class="col-sm-7"><a href="<?= $archiveUrl($deliveryKey) ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-archive me-1"></i>Dostawa i palety w archiwum</a></dd>
+                                                                <?php if ($withdrawnAt): ?>
+                                                                    <dt class="col-sm-5 text-muted fw-normal">Wycofana przez sklep</dt>
+                                                                    <dd class="col-sm-7"><?= htmlspecialchars((string) $withdrawnAt) ?> — paleta odnaleziona, zgłoszenie zamknięte</dd>
+                                                                <?php endif; ?>
+                                                            <?php endif; ?>
                                                         </dl>
                                                     </div>
                                                 </div>
@@ -929,7 +966,20 @@ $nextShipping = $next_shipping ?? [];
     (function initStatusFilter(){
         let saved = 'NEW';
         try { saved = localStorage.getItem('complaints_status_filter') || 'NEW'; } catch (_) {}
-        applyStatusFilter(saved);
+        // Lien vers une réclamation (#complaint-…, depuis l'archive) ou filtre d'une livraison : toutes, la réclamation ouverte.
+        const target = /^#complaint-\d+$/.test(location.hash) ? document.querySelector(location.hash) : null;
+        if (target || document.querySelector('[data-shipment-filter]')) {
+            const keep = saved;
+            applyStatusFilter('ALL');
+            try { localStorage.setItem('complaints_status_filter', keep); } catch (_) {}
+        } else {
+            applyStatusFilter(saved);
+        }
+        if (target) {
+            const panel = target.querySelector('.accordion-collapse');
+            if (panel && window.bootstrap) (bootstrap.Collapse.getOrCreateInstance ? bootstrap.Collapse.getOrCreateInstance(panel) : new bootstrap.Collapse(panel, { toggle: false })).show();
+            target.scrollIntoView({ block: 'start' });
+        }
     })();
 
 </script>

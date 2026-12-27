@@ -30,6 +30,8 @@ class ShippingService
 {
     /** Avis aux boutiques de la dernière expédition créée (insertNewShipping), pour la réponse de l'assistant. */
     private array $lastShopNotices = [];
+    /** E-mail avec le WZ de la dernière expédition (client hors réseau), pour la réponse de l'assistant. */
+    private ?array $lastShipmentMail = null;
 
     public function __construct(
         private ShippingLogRepository                    $shippingLogRepository,
@@ -55,20 +57,27 @@ class ShippingService
         private ShipmentPackagingService                 $shipmentPackagingService,
         private OrderFulfilmentService                   $fulfilment,
         private \App\Repositories\Client\Complaint\ReturnsRepository $returns,
-        private \App\Repositories\Document\CmrSignatureRepository $cmrSignatures
+        private \App\Repositories\Document\CmrSignatureRepository $cmrSignatures,
+        private \App\Services\Client\Order\ShipmentMailService $shipmentMail
     )
     {
     }
 
     /**
      * Documents d'un client pour un jour (WZ, CMR, WDT, différences) ; les commandes du jour passent « W transporcie »
-     * dans la même transaction, puis l'avis aux boutiques intégrées est mis en file (Stan wysyłek › Sklepy franczyzy (wysyłki)).
+     * dans la même transaction, puis l'avis aux boutiques intégrées est mis en file (Stan wysyłek › Sklepy franczyzy (wysyłki)) :
+     * une livraison groupée par WDT (OrderFulfilmentService::queueShopNotices). Client hors réseau : e-mail avec le WZ
+     * (ShipmentMailService), seulement si l'assistant l'a demandé (shipment_mail = true), lui aussi après la validation.
      */
     public function insertNewShipping($data)
     {
         $shipped = [];
+        $wdtId = 0;
+        $integrated = false;
+        $network = false;
         $this->lastShopNotices = [];
-        $id = $this->transactionManager->execute(function () use ($data, &$shipped) {
+        $this->lastShipmentMail = null;
+        $id = $this->transactionManager->execute(function () use ($data, &$shipped, &$wdtId, &$integrated, &$network) {
 
             $carrier_sec_data = [
                 'id_carrier_sec' => null,
@@ -200,6 +209,9 @@ class ShippingService
                 throw new CustomException("INSERT_WDT_FAILED", 'errors', 500);
             }
             $wdtInsertedId = $resInsertWDT;
+            $wdtId = (int) $wdtInsertedId;
+            $integrated = !empty($customer_data['franchisee_uid']);
+            $network = $integrated || !empty($customer_data['franchise_network_id']);
 
             if ($customer_data['franchisee_uid'] == null) {
                 $resInsertWDTProduct = $this->wdtProductRepository->insertSelectForStandardShipping([
@@ -290,12 +302,28 @@ class ShippingService
 
             return $shipmentLogId;
         });
-        // Après la validation : un avis non mis en file ne doit jamais annuler les documents.
-        if ($id && $shipped) {
+        // Après la validation : un avis non mis en file ne doit jamais annuler les documents. Une seule livraison pour tout
+        // le WDT (commandes du jour avec référence franchise, contrat groupé) ; l'étape de l'assistant vaut confirmation.
+        if ($id && $wdtId > 0 && ($shipped || $integrated)) {
             try {
-                $this->lastShopNotices = $this->fulfilment->queueShopNotices($shipped);
+                $orderIds = $this->clientOrderRepository->idsByWdt($wdtId);
+                $this->lastShopNotices = $orderIds ? $this->fulfilment->queueShopNotices($orderIds)
+                    // Second départ du jour sans commande à rattacher : le sklep ne reçoit rien pour ce WDT.
+                    : [['id_order' => 0, 'status' => 'error', 'code' => 'WDT_WITHOUT_ORDERS', 'message' => 'WDT bez zamówień do powiadomienia sklepu (zamówienia dnia już wysłane).']];
             } catch (\Throwable $e) {
                 $this->lastShopNotices = [['id_order' => 0, 'status' => 'error', 'code' => 'SHOP_NOTICE_FAILED']];
+            }
+        }
+        // E-mail avec le WZ (client hors réseau) : après la validation, jamais bloquant, une fois par WDT. Sans choix
+        // explicite de l'assistant (shipment_mail = true), rien n'est préparé.
+        if ($id && $wdtId > 0 && !$network) {
+            try {
+                $user = \App\Core\Helpers\GlobalRegistry::get('user');
+                $this->lastShipmentMail = $this->shipmentMail->forShipment((int) $id, ($data['shipment_mail'] ?? false) === true,
+                    $user ? 'Wyślij dzień : ' . $user->getDisplayName() : 'Wyślij dzień');
+            } catch (\Throwable $e) {
+                error_log('[shipment-mail] ' . get_class($e));
+                $this->lastShipmentMail = ['status' => 'error', 'reason' => 'Nie udało się przygotować e-maila z WZ.'];
             }
         }
         return $id;
@@ -305,6 +333,12 @@ class ShippingService
     public function lastShopNotices(): array
     {
         return $this->lastShopNotices;
+    }
+
+    /** @return ?array{status:string, reason:?string} null : client du réseau (pas d'e-mail WZ) */
+    public function lastShipmentMail(): ?array
+    {
+        return $this->lastShipmentMail;
     }
 
     public function insertNewComplaint($data)

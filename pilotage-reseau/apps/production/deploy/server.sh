@@ -479,6 +479,10 @@ if [[ -f "$IMPORT_OK" ]]; then
     # aws_* ou .env AWS_*), les proformas attendent ; system.auto_send = 0 : rien ne part.
     poller_line="${poller_line}
 */5 * * * * ${CRON_RUN} Bin/worker_outbox.php >> /var/log/production-erp-mail.log 2>&1"
+    # Statuts des boutiques, toutes les heures (comme l'ERP d'origine) : « W przygotowaniu » (liste de compléments) puis
+    # réception des livraisons (statut 6, palettes) — Bin/shipments_retry.php --statuses ; system.auto_send = 0 : rien.
+    poller_line="${poller_line}
+0 * * * * ${CRON_RUN} Bin/shipments_retry.php --statuses >> /var/log/production-erp-mail.log 2>&1"
   fi
   # E-mails : la copie contient de vraies adresses de clients, rien n'en part (log_only),
   # sauf choix explicite ERP_MAIL_MODE=redirect avec ERP_MAIL_REDIRECT_TO (recette).
@@ -502,7 +506,7 @@ if [[ -f "$IMPORT_OK" ]]; then
 10 6 * * * ${CRON_RUN} Bin/forecast_panel_read.php >> /var/log/production-erp-mail.log 2>&1
 # Zadania stanowisk : zadania automatyczne (cron), zaliczenie po kreatorach, przypomnienia i przełożeni
 */5 * * * * ${CRON_RUN} Bin/task_cron.php >> /var/log/production-erp-mail.log 2>&1
-# Boutiques des franchisés (si rebranchées : deploy/boutiques.reconnect) : commandes et réclamations toutes les 5 minutes
+# Boutiques des franchisés (si rebranchées : deploy/boutiques.reconnect) : commandes et réclamations toutes les 5 minutes, statuts des livraisons toutes les heures
 ${poller_line}
 # HR : bilan des notes du mois à l'administrateur, le dernier jour du mois après 18 h (une fois)
 5 18 * * * ${CRON_RUN} Bin/hr_month_summary.php >> /var/log/production-erp-mail.log 2>&1

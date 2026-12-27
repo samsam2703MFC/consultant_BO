@@ -120,6 +120,14 @@ class ComplaintService
     public function update($id, $data)
     {
         return $this->transactionManager->execute(function () use ($id, $data) {
+            // Réclamation verrouillée (décisions concurrentes) ; palette retrouvée par la boutique : plus de décision.
+            $before = $this->complaintRepository->lockForDecision((int) $id);
+            if (!$before) {
+                throw new CustomException('COMPLAINT_NOT_FOUND', 'errors', 404);
+            }
+            if (!empty($before['delivery_withdrawn_at'])) {
+                throw new CustomException('PALLET_ALREADY_FOUND', 'errors', 409);
+            }
 
             if(isset($data['acceptance_status']) && $data['acceptance_status'] == "REJECTED"){
                 $data['closed_on'] = date("Y-m-d H:i:s");
@@ -249,13 +257,31 @@ class ComplaintService
             if (!$exists) {
                 $exists = $this->complaintRepository->first(['complaint_key' => $data['complaint_key']]);
             }
+
+            // La boutique est celle qui a été interrogée (shop_uid du pull), jamais une valeur du message.
+            $client = $this->clientRepository->first(['franchisee_uid' => $data['franchisee_uid']]);
+            $delivery = $data['delivery'] ?? null;
+            $found = ($data['event'] ?? null) === 'PALLET_FOUND';
+            $claim = ($found || $delivery !== null) ? self::deliveryClaimShape($data, $complaintType) : null;
+
+            // Reprise d'une réclamation déjà importée : même boutique, même clé, même livraison et même palette.
+            if ($exists && (!$client || (int) $exists['id_customer'] !== (int) $client['id']
+                    || (string) $exists['complaint_key'] !== (string) $data['complaint_key']
+                    || ($exists['delivery_shipment_key'] ?? null) !== ($claim['shipment_key'] ?? null)
+                    || ($exists['delivery_pallet_id'] ?? null) !== ($claim['pallet_id'] ?? null)
+                    || ($claim !== null && (string) $exists['invoice_num'] !== $claim['wdt_number']))) {
+                throw new CustomException('COMPLAINT_SCOPE_MISMATCH', 'errors', 409);
+            }
+
+            if ($found) {
+                return $this->withdrawPalletClaim($data, $client, $exists, $claim);
+            }
+
             if ($exists) {
                 $this->syncCollectorAttachments((int) $exists['id'], $attachments);
                 return $exists['id']; // nic nie robimy ponownie
             }
 
-
-            $client = $this->clientRepository->first(['franchisee_uid' => $data['franchisee_uid']]);
             if (!isset($client) || empty($client)) {
                 throw new CustomException("CLIENT_NOT_FOUND", 'errors', 500);
             }
@@ -266,6 +292,12 @@ class ComplaintService
                     'reference' => $data['order_key'],
                     'id_customer' => $client['id']
                 ]);
+            }
+
+            if ($claim !== null) {
+                $claim = $this->checkDeliveryClaim($claim, $client);
+                $existedOrder = $this->deliveryClaimOrder($claim, $existedOrder ?: null);
+                return $this->insertNonProductFromCollector($data, $client, $existedOrder, $attachments, $claim);
             }
 
             if ($complaintType === 'NON_PRODUCT') {
@@ -343,9 +375,9 @@ class ComplaintService
         });
     }
 
-    private function insertNonProductFromCollector(array $data, array $client, ?array $order, array $attachments): int
+    private function insertNonProductFromCollector(array $data, array $client, ?array $order, array $attachments, ?array $claim = null, bool $notify = true): int
     {
-        $idComplaint = $this->complaintRepository->insert([
+        $row = [
             'complaint_uuid' => $data['complaint_uuid'] ?? null,
             'complaint_key' => $data['complaint_key'],
             'complaint_type' => 'NON_PRODUCT',
@@ -353,23 +385,139 @@ class ComplaintService
             'requested_action' => null,
             'id_customer' => $client['id'],
             'id_order' => $order['id'] ?? null,
-            'invoice_num' => null,
+            'invoice_num' => $claim['wdt_number'] ?? null,
             'id_product' => null,
             'client_comment' => $data['description'] ?? '',
             'product_quantity' => null,
             'single_purchase_price' => null,
             'acceptance_status' => 'NEW',
             'reported_at' => $data['reported_at'] ?? null
-        ]);
+        ];
+        if ($claim !== null) {
+            // Colonnes de la migration 282 : seulement pour une réclamation de livraison (les autres n'en dépendent pas).
+            $row['delivery_shipment_key'] = $claim['shipment_key'];
+            $row['delivery_pallet_id'] = $claim['pallet_id'];
+        }
+        $idComplaint = $this->complaintRepository->insert($row);
 
         if (!$idComplaint) {
             throw new CustomException("INSERT_COMPLAINT_ERROR", 'errors', 500);
         }
+        if ($claim !== null) {
+            // Base sans la migration 282 en mode non strict : un code tronqué ou une clé perdue annule l'import.
+            $saved = $this->complaintRepository->first(['id' => $idComplaint]);
+            if (($saved['complaint_reason'] ?? null) !== $data['reason_code'] || ($saved['delivery_shipment_key'] ?? null) !== $claim['shipment_key']
+                || ($saved['delivery_pallet_id'] ?? null) !== $claim['pallet_id']) {
+                throw new CustomException('DELIVERY_CLAIM_SCHEMA_NOT_READY', 'errors', 500);
+            }
+        }
 
         $this->syncCollectorAttachments((int) $idComplaint, $attachments);
-        $this->notifyNewComplaint((int) $idComplaint, $data, $client, null);
+        if ($notify) {
+            $this->notifyNewComplaint((int) $idComplaint, $data, $client, $claim['wdt_number'] ?? null);
+        }
 
         return (int) $idComplaint;
+    }
+
+    /**
+     * Forme d'une réclamation de livraison (contrat de ProductionApp) : NON_PRODUCT, delivery = {shipment_key (texte de
+     * chiffres), pallet_id (numéro de palette ou « loose »), wdt_number (numéro du document)}, code de motif texte.
+     * @return array{shipment_key:string, pallet_id:string, wdt_number:string}
+     */
+    public static function deliveryClaimShape(array $data, string $complaintType): array
+    {
+        $d = $data['delivery'] ?? null;
+        if (!is_array($d) || $complaintType !== 'NON_PRODUCT'
+            || !is_string($d['shipment_key'] ?? null) || !preg_match('/^[1-9][0-9]{0,63}$/D', $d['shipment_key'])
+            || !is_string($d['pallet_id'] ?? null) || !preg_match(ComplaintRepository::DELIVERY_PALLET_PATTERN, $d['pallet_id'])
+            || !is_string($d['wdt_number'] ?? null) || trim($d['wdt_number']) === '' || mb_strlen($d['wdt_number']) > 255
+            || !is_string($data['complaint_key'] ?? null) || trim($data['complaint_key']) === ''
+            || !is_string($data['reason_code'] ?? null) || !preg_match('/^[A-Za-z0-9_]{1,64}$/D', $data['reason_code'])) {
+            throw new CustomException('INVALID_DELIVERY_CLAIM', 'errors', 422);
+        }
+        return ['shipment_key' => $d['shipment_key'], 'pallet_id' => $d['pallet_id'], 'wdt_number' => trim($d['wdt_number'])];
+    }
+
+    /**
+     * Nouvelle réclamation de livraison contrôlée dans nos données : livraison connue (franchise_shipment), de cette
+     * boutique (shop_uid et client de la commande tête), même numéro de document, palette présente sur une ligne du WDT
+     * (« loose » seulement pour une livraison sur facture). Le numéro gardé est celui de notre document.
+     */
+    private function checkDeliveryClaim(array $claim, array $client): array
+    {
+        $shipment = $this->complaintRepository->deliveryShipment($claim['shipment_key']);
+        if (!$shipment) {
+            throw new CustomException('DELIVERY_SHIPMENT_UNKNOWN', 'errors', 422);
+        }
+        if ((string) $shipment['shop_uid'] !== (string) $client['franchisee_uid'] || (int) $shipment['lead_customer'] !== (int) $client['id']) {
+            throw new CustomException('DELIVERY_SHOP_MISMATCH', 'errors', 409);
+        }
+        $document = $shipment['id_wdt'] !== null ? $shipment['wdt_doc_num'] : $shipment['invoice_doc_num'];
+        if ($document === null || trim((string) $document) !== $claim['wdt_number']) {
+            throw new CustomException('DELIVERY_DOCUMENT_MISMATCH', 'errors', 409);
+        }
+        $onDocument = $shipment['id_wdt'] !== null
+            ? $claim['pallet_id'] !== 'loose' && $this->complaintRepository->palletOnWdt((int) $shipment['id_wdt'], $claim['pallet_id'])
+            : $claim['pallet_id'] === 'loose';
+        if (!$onDocument) {
+            throw new CustomException('DELIVERY_PALLET_UNKNOWN', 'errors', 422);
+        }
+        return $claim + ['id_lead_order' => (int) $shipment['id_lead_order']];
+    }
+
+    /** Commande de la réclamation : celle de order_key si elle est de cette livraison, sinon la commande tête. */
+    private function deliveryClaimOrder(array $claim, ?array $order): array
+    {
+        if ($order !== null) {
+            if ($this->complaintRepository->orderShipmentKey((int) $order['id']) !== $claim['shipment_key']) {
+                throw new CustomException('DELIVERY_ORDER_MISMATCH', 'errors', 409);
+            }
+            return $order;
+        }
+        return ['id' => $claim['id_lead_order']];
+    }
+
+    /**
+     * Palette retrouvée par la boutique (event PALLET_FOUND, motif MISSING_PALLET) : la réclamation est fermée
+     * (REJECTED, closed_on, delivery_withdrawn_at, mention dans le commentaire), jamais supprimée. Le message peut
+     * précéder la réclamation d'origine : une réclamation déjà fermée est alors créée, la suivante n'est pas rouverte.
+     * Une réclamation déjà décidée chez nous n'est pas fermée : PALLET_WITHDRAWAL_REQUIRES_REVIEW (à voir à la main).
+     */
+    private function withdrawPalletClaim(array $data, array $client, array $exists, array $claim): int
+    {
+        if (!$client || ($data['reason_code'] ?? '') !== 'MISSING_PALLET') {
+            throw new CustomException('INVALID_PALLET_WITHDRAWAL', 'errors', 422);
+        }
+        if ($exists) {
+            $id = (int) $exists['id'];
+        } else {
+            $checked = $this->checkDeliveryClaim($claim, $client);
+            $order = null;
+            if (!empty($data['order_key'])) {
+                $order = $this->orderRepository->first(['reference' => $data['order_key'], 'id_customer' => $client['id']]) ?: null;
+            }
+            $id = $this->insertNonProductFromCollector($data, $client, $this->deliveryClaimOrder($checked, $order), [], $checked, false);
+        }
+        $row = $this->complaintRepository->lockForDecision($id);
+        if (!$row || (int) $row['id_customer'] !== (int) $client['id'] || $row['complaint_reason'] !== 'MISSING_PALLET'
+            || (string) $row['complaint_key'] !== (string) $data['complaint_key']) {
+            throw new CustomException('INVALID_PALLET_WITHDRAWAL', 'errors', 409);
+        }
+        if (!empty($row['delivery_withdrawn_at'])) {
+            return $id;
+        }
+        if (!in_array($row['acceptance_status'] ?: 'NEW', ['NEW', 'IN_REVIEW'], true)) {
+            throw new CustomException('PALLET_WITHDRAWAL_REQUIRES_REVIEW', 'errors', 409);
+        }
+        $now = date('Y-m-d H:i:s');
+        if (!$this->complaintRepository->update($id, [
+            'acceptance_status' => 'REJECTED', 'closed_on' => $now, 'delivery_withdrawn_at' => $now,
+            'client_comment' => "Wycofano zgłoszenie – sklep odnalazł paletę.\n" . ($row['client_comment'] ?? ''),
+        ])) {
+            throw new CustomException('UPDATE_COMPLAINT_ERROR', 'errors', 500);
+        }
+        return $id;
     }
 
     /** Nowa reklamacja od franczyzobiorcy : powiadomienie w dzwonku (raz na reklamację). */
@@ -507,6 +655,9 @@ class ComplaintService
             'accepted_value' => $acc !== null ? ComplaintRepository::value($acc, $ppc, $price) : null,
             'attachments' => $attachments,
             'shipped' => $shipped,
+            // Réclamation de livraison (migration 282) : livraison, palette, palette retrouvée par la boutique.
+            'delivery' => !empty($r['delivery_shipment_key']) ? ['shipment_key' => (string) $r['delivery_shipment_key'],
+                'pallet_id' => (string) $r['delivery_pallet_id'], 'withdrawn_at' => $r['delivery_withdrawn_at']] : null,
         ];
     }
 

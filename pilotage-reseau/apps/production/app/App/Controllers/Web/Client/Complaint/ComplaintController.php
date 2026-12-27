@@ -38,6 +38,12 @@ class ComplaintController extends BaseController
             $data['complaints'] = array_values(array_filter($data['complaints'] ?? [], fn($c) => (int) ($c['id_customer'] ?? 0) === $clientId));
             $data['client_filter'] = ['id' => $clientId, 'name' => $data['complaints'][0]['customer_name'] ?? ('#' . $clientId)];
         }
+        // ?shipment= (lien depuis l'archive, à côté des palettes) : réclamations de cette livraison.
+        $shipment = (string) ($_GET['shipment'] ?? '');
+        if (preg_match('/^[1-9][0-9]{0,63}$/D', $shipment)) {
+            $data['complaints'] = array_values(array_filter($data['complaints'] ?? [], fn($c) => (string) ($c['delivery_shipment_key'] ?? '') === $shipment));
+            $data['shipment_filter'] = ['key' => $shipment, 'document' => $data['complaints'][0]['invoice_num'] ?? null];
+        }
         // Decyzja → sklep (29.11.2026) : le dernier envoi de chaque décision au panel, accepté ou non (n_complaint_shop_sync).
         if (is_array($data['complaints'])) {
             $sync = $this->shopSync->byComplaintIds(array_column($data['complaints'], 'id'));

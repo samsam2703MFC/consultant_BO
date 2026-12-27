@@ -4,8 +4,9 @@ declare(strict_types=1);
  * Audit 2, lot B : boucler l'expédition.
  *  - une seule définition de commande ouverte : liste « Oczekujące » = sans WDT ; une commande avec WDT est dans l'archive ;
  *  - Wyślij dzień : commandes de la WDT « W transporcie » (journal), avis boutique mis en file (pas d'envoi direct),
- *    même contenu = même avis ; client sans boutique ignoré ; boutique sans identifiants signalée ;
- *  - « Oznacz jako wysłane i powiadom » : même règle ; livraison confirmée par le chauffeur → « Zrealizowane » ;
+ *    une livraison groupée et versionnée par WDT (ProductionApp), jamais deux premières expéditions ; client sans
+ *    boutique ignoré ; boutique sans identifiants signalée ;
+ *  - « Oznacz jako wysłane i powiadom » : tout le WDT, même règle ; livraison confirmée par le chauffeur → « Zrealizowane » ;
  *  - file des avis : sans clé valable rien ne part, un échec est reporté (adresse locale fermée, aucun envoi externe) ;
  *  - avis de livraison : un seul par client, jour et canal (automate et page), « wyślij ponownie » seulement à la main ;
  *  - onglets : Dzień wysyłki (sans /logistics/week, onglet « Ciężarówki » avec le plan 12 tygodni [200]), Magazyn, Opakowania.
@@ -103,8 +104,8 @@ try {
         $pdo->exec("INSERT INTO shipment_log (id, shipment_date, id_customer, id_wz, id_cmr, id_wdt, id_diff, id_employee) VALUES ({$id}, '2026-10-27', {$cid}, 1, 801, {$wdt}, 1, 1)");
     }
     $pdo->exec("INSERT INTO document_cmr (id, id_document_wz, id_customer, id_carrier) VALUES (801, 1, 61, 0)");
-    $pdo->exec("INSERT INTO document_wdt_product (id, id_document_wdt, id_product, name, quantity, price_carton, ppc) VALUES
-        (1, 501, 7, 'Bagietka', 12, 30, 20), (2, 501, 8, 'Rogal', 5, 25, 24), (3, 506, 7, 'Bagietka', 3, 30, 20)");
+    $pdo->exec("INSERT INTO document_wdt_product (id, id_document_wdt, id_palette, id_product, name, quantity, price_carton, ppc) VALUES
+        (1, 501, 1, 7, 'Bagietka', 12, 30, 20), (2, 501, 1, 8, 'Rogal', 5, 25, 24), (3, 506, 2, 7, 'Bagietka', 3, 30, 20)");
 
     $builder = new DI\ContainerBuilder();
     $builder->addDefinitions([PDO::class => $pdo]);
@@ -134,21 +135,22 @@ try {
     $row = $pdo->query('SELECT * FROM webhook_outbox_shipments')->fetch();
     $payload = json_decode($row['payload_json'], true);
     expectLotB($row['status'] === 'pending' && (int) $row['id_order'] === 101 && $row['shop_uid'] === 'SHOP61' && $row['url'] === 'http://127.0.0.1:9/webhooks/material-orders/shipment/sent'
-        && $payload['order_key'] === 'ORD-101' && array_column($payload['products'], 'sku') === [7, 8] && $payload['carrier']['name'] === 'Produkcja', 'queued notice: WDT goods, carrier, shop address');
-    $fulfilment->queueShopNotices([101]);
-    expectLotB((int) $pdo->query('SELECT COUNT(*) FROM webhook_outbox_shipments')->fetchColumn() === 1, 'same content = same notice (no duplicate)');
+        && $payload['order_key'] === 'ORD-101' && $payload['order_keys'] === ['ORD-101'] && $payload['shipment_key'] === '701' && $payload['revision'] === 1
+        && array_column($payload['products'], 'sku') === ['7', '8'] && $payload['carrier']['name'] === 'Produkcja', 'queued notice: one WDT delivery, its lines, carrier, shop address');
+    $again = $fulfilment->queueShopNotices([101]);
+    expectLotB($again[0]['code'] === 'SHIPMENT_REJECTED' && (int) $pdo->query('SELECT COUNT(*) FROM webhook_outbox_shipments')->fetchColumn() === 1, 'a WDT already sent is never sent again as a first delivery');
 
     // --- « Oznacz jako wysłane i powiadom »
-    expectLotB($container->get(OrderService::class)->notifyIntegrated(106) === true && $status(106) === CustomerOrderStatus::IN_TRANSIT
+    expectLotB($container->get(OrderService::class)->notifyIntegrated(106) === ['mode' => 'first', 'order_ids' => [106]] && $status(106) === CustomerOrderStatus::IN_TRANSIT
         && (int) $pdo->query('SELECT COUNT(*) FROM webhook_outbox_shipments WHERE id_order = 106')->fetchColumn() === 1, 'manual mark-as-sent: same rule, notice queued');
 
     // --- File des avis : échec reporté (adresse locale fermée), clé manquante = rien ne part
     $pdo->exec("INSERT INTO webhook_outbox_shipments (id_order, shop_uid, url, event_id, payload_json, status, attempts, next_try) VALUES (103, 'SHOP63', 'http://127.0.0.1:9/x', 'e-nokey', '{}', 'pending', 0, NOW())");
     $result = $container->get(ShipmentOutboxDispatcher::class)->dispatchDue(10);
-    expectLotB($result === ['sent' => 0, 'postponed' => 3, 'failed' => 0], 'nothing delivered: closed local port and missing key are postponed');
+    expectLotB($result === ['sent' => 0, 'postponed' => 3, 'failed' => 0, 'busy' => 0, 'errors' => 0], 'nothing delivered: closed local port and missing key are postponed');
     $nokey = $pdo->query("SELECT status, attempts, last_error, next_try > NOW() AS later FROM webhook_outbox_shipments WHERE event_id = 'e-nokey'")->fetch();
-    expectLotB($nokey['status'] === 'pending' && (int) $nokey['attempts'] === 1 && str_contains($nokey['last_error'], 'Missing or invalid secret') && (int) $nokey['later'] === 1, 'retry later with backoff');
-    expectLotB($container->get(ShipmentOutboxDispatcher::class)->dispatchDue(10) === ['sent' => 0, 'postponed' => 0, 'failed' => 0], 'not due again before the backoff');
+    expectLotB($nokey['status'] === 'pending' && (int) $nokey['attempts'] === 1 && $nokey['last_error'] === 'SHIPMENT_INVALID_CREDENTIALS' && (int) $nokey['later'] === 1, 'retry later with backoff');
+    expectLotB($container->get(ShipmentOutboxDispatcher::class)->dispatchDue(10) === ['sent' => 0, 'postponed' => 0, 'failed' => 0, 'busy' => 0, 'errors' => 0], 'not due again before the backoff');
 
     // --- Livraison confirmée par le chauffeur
     expectLotB($fulfilment->markDelivered('2026-10-27', 61, 'test') === [101, 106] && $status(101) === CustomerOrderStatus::COMPLETED && $status(106) === CustomerOrderStatus::COMPLETED,

@@ -32,8 +32,84 @@ class ComplaintRepository extends BaseRepository
         'production_response',
         'closed_on',
         'notified_at',
-        'reported_at'
+        'reported_at',
+        // Réclamation de livraison par palette (migration 282).
+        'delivery_shipment_key',
+        'delivery_pallet_id',
+        'delivery_withdrawn_at'
     ];
+
+    /** Pallet : numéro de palette du WDT (comme InTransitPusher) ou « loose » (livraison sur facture, sans palette). */
+    public const DELIVERY_PALLET_PATTERN = '/^(loose|[1-9][0-9]{0,63})$/D';
+
+    /**
+     * Verrou d'une réclamation pour une décision ou une palette retrouvée (repris de ProductionApp) : les écritures
+     * concurrentes (décision, import répété après une réponse perdue) passent l'une après l'autre.
+     */
+    public function lockForDecision(int $id): array
+    {
+        if (!$this->db->inTransaction()) {
+            throw new \LogicException('COMPLAINT_DECISION_TRANSACTION_REQUIRED');
+        }
+        $stmt = $this->db->prepare('SELECT * FROM complaint WHERE id = ? FOR UPDATE');
+        $stmt->execute([$id]);
+        return $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Livraison d'une réclamation de palette, lue dans nos données : franchise_shipment (280), boutique, client de la
+     * commande tête, numéro du document (WDT ou facture). Les erreurs SQL remontent (l'import n'est pas confirmé).
+     */
+    public function deliveryShipment(string $shipmentKey): array
+    {
+        $stmt = $this->db->prepare('SELECT f.shipment_key, f.id_wdt, f.id_invoice, f.id_lead_order, f.shop_uid,
+                lo.id_customer AS lead_customer, w.doc_num AS wdt_doc_num, i.doc_num AS invoice_doc_num
+            FROM franchise_shipment f
+            LEFT JOIN customer_order lo ON lo.id = f.id_lead_order
+            LEFT JOIN document_wdt w ON w.id = f.id_wdt
+            LEFT JOIN document_invoice i ON i.id = f.id_invoice
+            WHERE f.shipment_key = ?');
+        $stmt->execute([$shipmentKey]);
+        return $stmt->fetch(\PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /** La palette figure-t-elle sur une ligne du WDT (document_wdt_product.id_palette) ? */
+    public function palletOnWdt(int $wdtId, string $palletId): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM document_wdt_product WHERE id_document_wdt = ? AND id_palette = ? LIMIT 1');
+        $stmt->execute([$wdtId, $palletId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /** Clé de livraison d'une commande (customer_order.shipment_key), pour rattacher la réclamation. */
+    public function orderShipmentKey(int $orderId): ?string
+    {
+        $stmt = $this->db->prepare('SELECT shipment_key FROM customer_order WHERE id = ?');
+        $stmt->execute([$orderId]);
+        $key = $stmt->fetchColumn();
+        return $key === false || $key === null ? null : (string) $key;
+    }
+
+    /**
+     * Réclamations de livraison des livraisons données (archive : à côté des palettes), par clé de livraison.
+     * @param list<string> $shipmentKeys
+     * @return array<string, list<array>>
+     */
+    public function deliveryClaims(array $shipmentKeys): array
+    {
+        $keys = array_values(array_unique(array_filter(array_map('strval', $shipmentKeys), static fn($k) => preg_match('/^[1-9][0-9]{0,63}$/D', $k))));
+        if (!$keys) return [];
+        $in = implode(',', array_fill(0, count($keys), '?'));
+        $stmt = $this->db->prepare("SELECT id, complaint_key, complaint_reason, COALESCE(acceptance_status, 'NEW') AS acceptance_status,
+                delivery_shipment_key, delivery_pallet_id, delivery_withdrawn_at, reported_at
+            FROM complaint WHERE delivery_shipment_key IN ($in) ORDER BY delivery_shipment_key, delivery_pallet_id, id");
+        $stmt->execute($keys);
+        $out = [];
+        foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            $out[(string) $row['delivery_shipment_key']][] = $row;
+        }
+        return $out;
+    }
 
 
 //getPendingById
@@ -100,6 +176,7 @@ class ComplaintRepository extends BaseRepository
             "SELECT c.id, c.complaint_type, c.complaint_reason, c.requested_action, c.compensation_method, c.invoice_num, c.id_product,
                     c.product_quantity, c.accepted_quantity, c.client_comment, c.single_purchase_price, COALESCE(c.acceptance_status, 'NEW') AS status,
                     c.reported_at, c.acceptance_timestamp, c.production_response, cust.company AS customer, p.name AS product,
+                    c.delivery_shipment_key, c.delivery_pallet_id, c.delivery_withdrawn_at,
                     wdt.id AS wdt_id, wdt.established_date AS invoice_date, " . self::ppcSql('c') . " AS ppc,
                     (SELECT CONCAT(DATE_FORMAT(s.seen_at, '%d.%m.%Y %H:%i'), ' · ', COALESCE(g.name_pl, ''), ' · ', COALESCE(TRIM(CONCAT(pe.name, ' ', pe.surname)), ''))
                        FROM n_complaint_seen s LEFT JOIN n_prod_group g ON g.id = s.id_group LEFT JOIN n_prod_employee e ON e.id = s.id_employee
@@ -186,6 +263,7 @@ class ComplaintRepository extends BaseRepository
         $sql = "SELECT
                     c.id,
                     c.complaint_uuid,
+                    c.complaint_key,
                     c.complaint_reason,
                     c.complaint_type,
                     c.requested_action,
@@ -206,6 +284,10 @@ class ComplaintRepository extends BaseRepository
                     c.production_response,
                     wdt.established_date as invoice_date,
                     wdt.id as wdt_id,
+                    c.closed_on,
+                    c.delivery_shipment_key,
+                    c.delivery_pallet_id,
+                    c.delivery_withdrawn_at,
                     (SELECT CONCAT(DATE_FORMAT(s.seen_at, '%d.%m.%Y %H:%i'), ' · ', COALESCE(g.name_pl, ''), ' · ', COALESCE(TRIM(CONCAT(pe.name, ' ', pe.surname)), ''))
                        FROM n_complaint_seen s LEFT JOIN n_prod_group g ON g.id = s.id_group LEFT JOIN n_prod_employee e ON e.id = s.id_employee
                        LEFT JOIN production_employee pe ON pe.id = e.id_production_employee WHERE s.id_complaint = c.id ORDER BY s.seen_at LIMIT 1) AS seen_label
