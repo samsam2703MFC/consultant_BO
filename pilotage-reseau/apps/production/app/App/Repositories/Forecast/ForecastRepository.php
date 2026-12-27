@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Forecast;
 
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -24,7 +25,7 @@ final class ForecastRepository extends WorkshopRepository
             'SELECT cop.id_product AS product_id, DATE(co.expected_shipping_date) AS ship_date, SUM(cop.quantity_carton) AS cartons
              FROM customer_order co JOIN customer_order_product cop ON cop.id_order = co.id
              WHERE co.expected_shipping_date >= ? AND co.expected_shipping_date < DATE_ADD(?, INTERVAL 1 DAY)
-               AND co.status IN (1, 2, 3, 5) AND COALESCE(co.is_freebie, 0) = 0 AND cop.quantity_carton > 0
+               AND co.status IN (' . implode(', ', CustomerOrderStatus::countedValues()) . ') AND COALESCE(co.is_freebie, 0) = 0 AND cop.quantity_carton > 0
              GROUP BY cop.id_product, DATE(co.expected_shipping_date)',
             [$from, $to]
         ));
@@ -42,7 +43,7 @@ final class ForecastRepository extends WorkshopRepository
                     DATE_SUB(DATE(co.expected_shipping_date), INTERVAL WEEKDAY(co.expected_shipping_date) DAY) AS monday, SUM(cop.quantity_carton) AS cartons
              FROM customer_order co JOIN customer_order_product cop ON cop.id_order = co.id
              WHERE co.expected_shipping_date >= ? AND co.expected_shipping_date < DATE_ADD(?, INTERVAL 1 DAY)
-               AND co.status IN (1, 2, 3, 5) AND COALESCE(co.is_freebie, 0) = 0 AND cop.quantity_carton > 0
+               AND co.status IN (' . implode(', ', CustomerOrderStatus::countedValues()) . ') AND COALESCE(co.is_freebie, 0) = 0 AND cop.quantity_carton > 0
              GROUP BY cop.id_product, COALESCE(co.id_customer, 0), monday',
             [$from, $to]
         ));

@@ -186,7 +186,7 @@ final class ManagerRepository extends WorkshopRepository
                         AND NOT EXISTS (SELECT 1 FROM customer_order_product p WHERE p.id_order = o.id AND p.expected_quantity_carton < p.quantity_carton)) AS otif
              FROM customer_order o
              LEFT JOIN document_wdt w ON w.id = o.id_wdt
-             WHERE o.status IN (2, 3) AND o.expected_shipping_date BETWEEN ? AND ? AND o.expected_shipping_date <= CURDATE()",
+             WHERE o.status IN (2, 3, 6) AND o.expected_shipping_date BETWEEN ? AND ? AND o.expected_shipping_date <= CURDATE()",
             [$from, $to]
         )[0];
         return ['orders' => (int) $r['n'], 'on_time' => (int) $r['on_time'], 'otif' => (int) $r['otif']];

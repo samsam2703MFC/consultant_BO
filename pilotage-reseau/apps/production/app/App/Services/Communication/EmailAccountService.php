@@ -16,7 +16,7 @@ final class EmailAccountService
     /** [341] Type de message → usage ; tout le reste part du compte finance. */
     private const TYPE_PURPOSE = [
         'delivery_details' => 'logistics', 'delivery_planned' => 'logistics', 'shipment_sent' => 'logistics', 'order_confirmation' => 'logistics',
-        'shipment_shortage' => 'logistics',
+        'shipment_shortage' => 'logistics', 'shipment_notice' => 'logistics',
         'supplier_nc' => 'production', 'buy_request' => 'production', 'supplier_order' => 'production',
         'tender_request' => 'production', 'tender_award' => 'production',
     ];

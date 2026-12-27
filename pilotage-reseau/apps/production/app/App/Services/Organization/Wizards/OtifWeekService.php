@@ -255,7 +255,7 @@ final class OtifWeekService
         $document = self::date($r['shipment_date'] ?? null) ?? ($wdt ? self::date($r['wdt_at'] ?? null) : null);
         $stop = $ctx['stops'][$cid . '|' . (self::date($r['shipment_date'] ?? null) ?? $expected)] ?? null;
         $deliveredOn = $stop !== null && $stop['status'] === 'delivered' ? self::date($stop['recorded_at']) : null;
-        $shipped = $wdt !== null || in_array($status, [CustomerOrderStatus::COMPLETED, CustomerOrderStatus::IN_TRANSIT], true) || $logged !== null || $statusAt !== null || $deliveredOn !== null;
+        $shipped = $wdt !== null || in_array($status, [CustomerOrderStatus::COMPLETED, CustomerOrderStatus::IN_TRANSIT, CustomerOrderStatus::DELIVERED], true) || $logged !== null || $statusAt !== null || $deliveredOn !== null;
 
         $real = array_values(array_filter([$logged, $statusAt]));
         $shipDay = null;

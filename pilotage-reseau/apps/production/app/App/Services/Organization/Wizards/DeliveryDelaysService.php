@@ -115,7 +115,8 @@ final class DeliveryDelaysService
             $open = (int) $r['is_open'] === 1;
             $shippedDay = self::date($r['shipped_at']);
             $stop = $stops[$cid . '|' . ($shippedDay ?? $ship)] ?? null;
-            $delivered = (int) $r['raw_status'] === CustomerOrderStatus::COMPLETED || ($stop !== null && $stop['status'] === 'delivered');
+            // Livrée : confirmée par le chauffeur (2) ou reçue par la boutique du franchisé (6).
+            $delivered = in_array((int) $r['raw_status'], CustomerOrderStatus::deliveredValues(), true) || ($stop !== null && $stop['status'] === 'delivered');
             $inTransit = !$open && (int) $r['status'] === CustomerOrderStatus::IN_TRANSIT && !$delivered;
             $upcoming = $ship >= $today && $ship <= $next;
             if (!$upcoming && !$open && !$inTransit) continue; // parti et livré : plus rien à suivre
@@ -324,7 +325,7 @@ final class DeliveryDelaysService
             $out[] = ['code' => 'in_transit_long', 'reason' => 'W transporcie od ' . $o['transit_label'] . ' (' . $o['transit_days'] . ' ' . self::pl($o['transit_days'], 'dzień', 'dni', 'dni') . ') — brak potwierdzenia dostawy'];
         }
         $stop = $o['stop'] ?? null;
-        if ($stop !== null && $stop['status'] === 'problem' && (int) ($o['status'] ?? 0) !== CustomerOrderStatus::COMPLETED && empty($o['delivered'])) {
+        if ($stop !== null && $stop['status'] === 'problem' && !in_array((int) ($o['status'] ?? 0), CustomerOrderStatus::deliveredValues(), true) && empty($o['delivered'])) {
             $out[] = ['code' => 'delivery_problem', 'reason' => 'problem przy dostawie ' . $stop['at'] . ($stop['reason'] ? ' : ' . $stop['reason'] : '') . ($stop['note'] ? ' — ' . $stop['note'] : '')];
         }
         return $out;

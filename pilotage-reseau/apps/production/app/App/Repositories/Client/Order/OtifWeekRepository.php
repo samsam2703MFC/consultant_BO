@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Client\Order;
 
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -30,13 +31,14 @@ final class OtifWeekRepository extends WorkshopRepository
         LEFT JOIN document_wdt w ON w.id = co.id_wdt";
 
     /**
-     * Commandes (sans gratis) dues entre $from et $to : « Oczekujące », « W transporcie », « Zrealizowane », et
+     * Commandes (sans gratis) dues entre $from et $to : « Oczekujące », « W transporcie », « Zrealizowane », « Przyjęte przez
+     * sklep » (6, livrée comme 2), et
      * « Zarchiwizowane » (5) — celles-ci sont comptées à part quand elles n'ont pas de WDT (réponse « Nie » : pas
      * expédiées, hors mesure). Le statut historique 4 est exclu, comme partout (OpenOrders).
      */
     public function orders(string $from, string $to): array
     {
-        return $this->all(self::SELECT . " WHERE COALESCE(co.is_freebie, 0) = 0 AND co.status IN (1, 2, 3, 5) AND co.expected_shipping_date IS NOT NULL
+        return $this->all(self::SELECT . " WHERE COALESCE(co.is_freebie, 0) = 0 AND co.status IN (" . implode(', ', CustomerOrderStatus::countedValues()) . ") AND co.expected_shipping_date IS NOT NULL
               AND DATE(co.expected_shipping_date) BETWEEN ? AND ?
             ORDER BY co.expected_shipping_date, company, co.id", [$from, $to]);
     }
@@ -47,7 +49,7 @@ final class OtifWeekRepository extends WorkshopRepository
         $ids = self::ids($ids);
         if (!$ids) return [];
         $in = implode(',', array_fill(0, count($ids), '?'));
-        return $this->all(self::SELECT . " WHERE COALESCE(co.is_freebie, 0) = 0 AND co.status IN (1, 2, 3, 5) AND co.id IN ({$in}) ORDER BY co.id", $ids);
+        return $this->all(self::SELECT . " WHERE COALESCE(co.is_freebie, 0) = 0 AND co.status IN (" . implode(', ', CustomerOrderStatus::countedValues()) . ") AND co.id IN ({$in}) ORDER BY co.id", $ids);
     }
 
     /**

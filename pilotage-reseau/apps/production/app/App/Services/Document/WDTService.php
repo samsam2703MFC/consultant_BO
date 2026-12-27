@@ -128,6 +128,8 @@ class WDTService implements IDocument
 
     public function isLockedForEditing(int $wdtId): bool
     {
+        // Reçu par la boutique du franchisé : lignes figées (comme après KSeF).
+        if ($this->wdtProductRepository->isReceivedByShop($wdtId)) return true;
         $submission = $this->ksefSubmissions->findByWdtId($wdtId);
         return in_array($submission['status'] ?? null, ['submitted', 'processing', 'accepted', 'rejected'], true);
     }

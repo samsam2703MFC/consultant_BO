@@ -1,0 +1,42 @@
+{# Skład palety (Stany i palety) : en-tête, suppression, étapes, couches, composition. Variables : pallet, root, statusClass. #}
+    <div class="card"><div class="card-body">
+        {% if pallet %}
+            <div class="sp-k"><span>Skład palety {{ pallet.code }} · <span class="sp-cust">{{ pallet.customer }}</span></span>
+                <span class="d-flex gap-2 align-items-center"><span class="sp-pill {{ statusClass[pallet.status] ?? 'sp-s0' }}">{{ pallet.state }}</span>
+                {% if pallet.status in [1, 2] %}<button type="button" class="btn btn-sm btn-outline-danger" data-sp-del-open><i class="bi bi-trash"></i> Usuń paletę</button>{% endif %}</span></div>
+            {% if pallet.status in [1, 2] %}
+            <div class="sp-del" data-sp-del="{{ pallet.id }}" hidden>
+                <b>Usunąć paletę {{ pallet.code }} ({{ pallet.cartons }} kart.) ?</b>
+                <label><input type="radio" name="spDelMode" value="stock" checked> Kartony wracają do magazynu</label>
+                <label><input type="radio" name="spDelMode" value="delete"> Usuń też kartony</label>
+                <input class="form-control form-control-sm" data-sp-del-reason maxlength="255" placeholder="Powód (opcjonalnie)">
+                <span class="d-flex gap-2"><button type="button" class="btn btn-sm btn-danger" data-sp-del-go>Usuń</button><button type="button" class="btn btn-sm btn-light" data-sp-del-open>Anuluj</button></span>
+            </div>
+            {% endif %}
+            <div class="sp-steps">
+                {% for s in pallet.steps %}<div class="{{ s.at ? 'on' }}"><b>{{ s.at ? s.at|date('d.m H:i') : '—' }}</b>{{ s.label }}</div>{% endfor %}
+            </div>
+            <div class="sp-pal">
+                <div>
+                    <div class="sp-stack">
+                        {% for l in pallet.layers %}<div class="{{ l.other is defined ? 'sp-lo' : 'sp-l' ~ loop.index0 }}" style="flex:{{ max(l.pct, 6) }} 0 0" title="{{ l.name }} : {{ l.cartons }} kart.">{{ l.name|length > 16 ? l.name|slice(0, 15) ~ '…' : l.name }} ×{{ l.cartons }}</div>{% endfor %}
+                    </div>
+                    <div class="sp-sub" style="text-align:center;margin-top:6px">{{ pallet.cartons }} kartonów · {{ pallet.products }} produktów<br>dzień wysyłki {{ pallet.delivery_date|date('d.m.Y') }}{% if pallet.vehicle %}<br><i class="bi bi-truck"></i> {{ pallet.vehicle }}{% endif %}</div>
+                </div>
+                <table class="sp-table">
+                    <thead><tr><th>Produkt</th><th class="n">Kart.</th><th title="Dzień produkcji (etykieta kartonu)">Partia</th><th>Ważne do</th></tr></thead>
+                    <tbody>
+                    {% for l in pallet.lines %}
+                        <tr><td>{{ l.name }}</td><td class="n">{{ l.cartons }}</td><td>{% if l.made_on %}<a href="{{ root }}/workshop/traceability?product={{ l.id_product }}&made={{ l.made_on }}#lot" title="Śledzenie partii">{{ l.made_on|date('d.m.Y') }}</a>{% else %}—{% endif %}</td><td>{{ l.expires ? l.expires|date('d.m.Y') : '—' }}</td></tr>
+                    {% else %}
+                        <tr><td colspan="4" class="sp-sub">Paleta bez kartonów.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="sp-k"><span>Skład palety</span></div>
+            <div class="sp-hint"><i class="bi bi-hand-index"></i> Kliknij paletę w kolumnie (w budowie albo gotową) albo wpisz jej numer (P-123) w wyszukiwarce : produkty, partie, daty ważności i warstwy palety.</div>
+        {% endif %}
+    </div></div>
+

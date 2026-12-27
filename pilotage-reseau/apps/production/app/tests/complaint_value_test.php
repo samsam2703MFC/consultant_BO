@@ -21,7 +21,9 @@ $pdo->exec('CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40))'
 $pdo->exec('CREATE TABLE document_wdt_product (id INT AUTO_INCREMENT PRIMARY KEY, id_document_wdt INT, id_product INT, ppc DECIMAL(10,2) NULL, price_carton DECIMAL(10,2))');
 $pdo->exec("CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, complaint_type VARCHAR(16) DEFAULT 'PRODUCT', complaint_reason VARCHAR(64) NULL, id_customer INT NULL,
     invoice_num VARCHAR(40) NULL, id_product INT NULL, product_quantity DECIMAL(10,2), accepted_quantity DECIMAL(10,2) NULL, single_purchase_price DECIMAL(10,2),
-    acceptance_status VARCHAR(16), reported_at DATETIME, acceptance_timestamp DATETIME NULL)");
+    acceptance_status VARCHAR(16), reported_at DATETIME, acceptance_timestamp DATETIME NULL, complaint_key VARCHAR(64) NULL, closed_on DATETIME NULL)");
+// Colonnes de livraison (lues par getAll et detailRow) : migration 282.
+foreach (\App\Services\Workshop\Migration\MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/282_delivery_complaints.sql')) as $sql) $pdo->exec($sql);
 $pdo->exec('CREATE TABLE customer (id INT PRIMARY KEY, company VARCHAR(80))');
 $pdo->exec('CREATE TABLE n_prod_item (id INT PRIMARY KEY, id_final_product INT)');
 $pdo->exec('CREATE TABLE n_prod_product_settings (id_item INT, id_primary_group INT)');

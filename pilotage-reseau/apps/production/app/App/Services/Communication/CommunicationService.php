@@ -48,6 +48,7 @@ class CommunicationService
         'management_report' => 'Raport miesięczny zarządu : rentowność, marża, reklamacje (PDF, wewnętrzny)',
         'buy_request' => 'Zakupy tygodnia : zapytanie ofertowe do dostawcy (pozycje, warunki, link do cen)',
         'shipment_shortage' => 'Przeprosiny za braki w dostawie (Wyślij dzień : produkty zamówione, a niezaładowane ; Logistyka)',
+        'shipment_notice' => 'Wysyłka zamówienia : e-mail z WZ dla klienta spoza sieci (Wyślij dzień ; Logistyka)',
     ];
 
     /** Źródła wiadomości bez załącznika PDF (przeprosiny za braki : sama treść). */

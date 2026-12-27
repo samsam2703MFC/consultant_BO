@@ -61,13 +61,18 @@ final class CommunicationEmailDeliveryWorker
         try {
             $account = $message['id_email_account'] ? $this->accounts->find((int)$message['id_email_account']) : [];
             if (($account === [] || empty($account['is_active'])) && $this->policy->requiresAccount()) throw new \RuntimeException('Konto nadawcze wiadomości nie jest aktywne.');
+            $attachments = $this->attachments->forMessage((int)$message['id']);
+            // E-mail z WZ (ProductionApp) : jamais sans son unique PDF intact (empreinte enregistrée à la mise en file).
+            if (($message['message_type'] ?? '') === 'shipment_notice' && !self::validShipmentPdf($attachments)) {
+                throw new \RuntimeException('Brak prawidłowego dokumentu WZ (PDF) w wiadomości.');
+            }
             $providerId = $this->transport->send(
                 $account,
                 $message['recipient_email'],
                 $message['subject_text'],
                 $message['body_text'],
                 $message['message_id_header'],
-                $this->attachments->forMessage((int)$message['id']),
+                $attachments,
                 $this->footers->forMessage($message)
             );
             $this->messages->markSent((int)$message['id'], $providerId);
@@ -85,6 +90,16 @@ final class CommunicationEmailDeliveryWorker
             $this->messages->recordAttempt((int)$message['id'], $attempt, 'failed', null, $e->getMessage(), $started);
             return ['status' => $final ? 'failed' : 'queued', 'message' => $final ? 'Wysyłka nie powiodła się po ostatniej próbie: ' . $e->getMessage() : 'Wysyłka nie powiodła się. Wiadomość pozostaje w kolejce i zostanie ponowiona przez cron.'];
         }
+    }
+
+    /** Une seule pièce jointe, PDF, dont le contenu correspond à l'empreinte enregistrée. */
+    public static function validShipmentPdf(array $attachments): bool
+    {
+        if (count($attachments) !== 1) return false;
+        $a = $attachments[0];
+        $content = (string) ($a['content'] ?? '');
+        return ($a['mime_type'] ?? '') === 'application/pdf' && str_starts_with($content, '%PDF')
+            && hash_equals((string) ($a['content_sha256'] ?? ''), hash('sha256', $content));
     }
 
     private function paidReminder(array $message): bool
