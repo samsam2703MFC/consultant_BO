@@ -1,0 +1,22 @@
+{
+  "source": "Raceltte.mp4 (vidéo de Sam, 27/12/2026), découpée sans le son",
+  "produit": 2200003,
+  "nom": "Plateau Raclette - Classique",
+  "categorie": "Fromages & Salaisons",
+  "saison": "winter",
+  "usages": ["social"],
+  "dossier": "marketing/docs/medias/raclette",
+  "etiquettes": ["raclette", "vertical 9:16", "sans visage"],
+  "medias": [
+    {"fichier": "raclette-1-decoupe-meule.mp4", "titre": "Raclette · découpe de la meule", "description": "Plan d'une seconde : le couteau dans la meule de raclette, en atelier.", "etiquettes": ["plan court", "geste", "fromage"]},
+    {"fichier": "raclette-2-tranchage-fromage.mp4", "titre": "Raclette · tranchage du fromage", "description": "Plan d'une seconde : une tranche sort de la trancheuse, le fromage aux grains devant.", "etiquettes": ["plan court", "geste", "fromage"]},
+    {"fichier": "raclette-3-tranches-de-fromage.mp4", "titre": "Raclette · tranches de fromage", "description": "Plan d'une seconde : les tranches de fromage posées à la main.", "etiquettes": ["plan court", "geste", "gros plan", "fromage"]},
+    {"fichier": "raclette-4-charcuterie-en-boite.mp4", "titre": "Raclette · charcuterie en boîte", "description": "Plan d'une seconde : la charcuterie disposée dans la boîte.", "etiquettes": ["plan court", "geste", "gros plan", "charcuterie"]},
+    {"fichier": "raclette-5-fermeture-boite.mp4", "titre": "Raclette · fermeture de la boîte", "description": "Plan d'une seconde : la boîte se ferme.", "etiquettes": ["plan court", "geste", "emballage"]},
+    {"fichier": "raclette-6-boite-ouverte.mp4", "titre": "Raclette · boîte ouverte", "description": "Plan d'une seconde : fromages, charcuterie et pommes de terre prêts à emporter.", "etiquettes": ["plan court", "produit fini", "gros plan"]},
+    {"fichier": "raclette-photo-table-dressee.jpg", "titre": "Raclette · table dressée (photo)", "description": "Image tirée de la vidéo : la meule sous l'appareil, pommes de terre, salade, fromages. Texte incrusté effacé.", "etiquettes": ["photo", "ambiance"]},
+    {"fichier": "raclette-photo-charcuterie.jpg", "titre": "Raclette · charcuterie (photo)", "description": "Image tirée de la vidéo : la charcuterie dans la boîte.", "etiquettes": ["photo", "gros plan", "charcuterie"]},
+    {"fichier": "raclette-photo-boite-ouverte.jpg", "titre": "Raclette · boîte ouverte (photo)", "description": "Image tirée de la vidéo : fromages, charcuterie et pommes de terre prêts à emporter.", "etiquettes": ["photo", "produit fini"]},
+    {"fichier": "raclette-montage-9x16.mp4", "titre": "Raclette · montage 9 s", "description": "Montage à la charte, sans son : « Soirée raclette ? », « On prépare votre plateau », « Plateau raclette, sur commande ».", "etiquettes": ["montage", "à valider"]}
+  ]
+}
