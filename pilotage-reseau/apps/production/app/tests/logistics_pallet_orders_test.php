@@ -31,20 +31,22 @@ $pallets = array_map(fn($p) => $p + ['load' => null], $calc['carton_types'][0]['
 $c = ['id' => 5, 'name' => 'Klient testowy', 'pallets' => 3, 'weight_kg' => 300, 'missing_cpp' => 0, 'tour_id' => null, 'tour_member' => false,
     'vehicle_id' => null, 'vehicle_source' => null, 'stop' => null, 'tour_vehicles' => [],
     'carton_types' => [['name' => 'Karton', 'pallets' => $pallets]],
-    'product_orders' => [7 => [['id' => 101, 'reference' => 'REF-A', 'freebie' => false, 'cartons' => 64.0, 'closed' => ''], ['id' => 102, 'reference' => '', 'freebie' => true, 'cartons' => 32.0, 'closed' => 'z WDT, w archiwum zamówień']]]];
+    'product_orders' => [7 => [['id' => 101, 'reference' => 'REF-A', 'freebie' => false, 'cartons' => 64.0, 'closed' => ''], ['id' => 102, 'reference' => '', 'freebie' => true, 'cartons' => 32.0, 'closed' => 'z WDT · archiwum']]]];
 $html = $twig->render('logistics/_customer_card.twig', ['c' => $c, 'root' => '/erp', 'date' => '2027-01-01', 'delivery' => [], 'tour_options' => [], 'vehicles' => [], 'all_vehicles' => []]);
 $check(substr_count($html, 'class="lt-pd-orders"') === 3, 'bloc « z zamówień » dans le détail de chaque palette');
 $check(str_contains($html, 'href="/erp/client-orders/101/edit" target="_blank" rel="noopener"') && str_contains($html, 'href="/erp/client-orders/102/edit" target="_blank" rel="noopener"'), 'lien vers chaque commande, dans un nouvel onglet');
-$check(str_contains($html, '#101 · REF-A') && str_contains($html, '(gratis)') && str_contains($html, 'z 2 zamówień') && str_contains($html, 'razem 96 kart.'), 'numéro, référence, gratis, total');
-$check(substr_count($html, '<b>Bagietka test</b> — ') === 3, 'une ligne par produit et par palette');
+$check(str_contains($html, '>#101</a>') && str_contains($html, 'class="lt-pd-ref" title="REF-A">REF-A<') && str_contains($html, '(gratis)')
+    && str_contains($html, 'z 2 zamówień') && preg_match('~<tr class="lt-pd-osum"><td colspan="2">Razem</td><td class="n">96</td></tr>~', $html) === 1, 'numéro, référence, gratis, total');
+$check(substr_count($html, '<caption><b>Bagietka test</b> — ') === 3 && substr_count($html, 'lt-pd-otable') === 3, 'un tableau par produit et par palette');
+$check(preg_match('~>#101</a>.*?<td>Oczekujące</td>\s*<td class="n">64</td>~s', $html) === 1, 'une ligne par commande : numéro, statut, kartony');
 $tbl = strpos($html, '</table>'); $ord = strpos($html, 'lt-pd-orders'); $btn = strpos($html, 'lt-pd-btns');
 $check($tbl !== false && $tbl < $ord && $ord < $btn, 'sous le tableau de la palette, dans la même colonne que lui');
 
-$check(substr_count($html, 'lt-pd-closed') === 3 && str_contains($html, '(z WDT, w archiwum zamówień)'), 'commande déjà wysłana signalée, commande ouverte non');
+$check(substr_count($html, 'lt-pd-closed') === 3 && str_contains($html, '<span class="lt-pd-closed">z WDT · archiwum</span>'), 'commande déjà wysłana signalée, commande ouverte non');
 $check(\App\Services\Logistics\LogisticsService::closedLabel(1, false) === ''
-    && \App\Services\Logistics\LogisticsService::closedLabel(1, true) === 'z WDT, w archiwum zamówień'
-    && \App\Services\Logistics\LogisticsService::closedLabel(3, false) === 'W transporcie, w archiwum zamówień'
-    && \App\Services\Logistics\LogisticsService::closedLabel(6, true) === 'Przyjęte przez sklep, w archiwum zamówień', 'statut de la commande fermée');
+    && \App\Services\Logistics\LogisticsService::closedLabel(1, true) === 'z WDT · archiwum'
+    && \App\Services\Logistics\LogisticsService::closedLabel(3, false) === 'W transporcie · archiwum'
+    && \App\Services\Logistics\LogisticsService::closedLabel(6, true) === 'Przyjęte przez sklep · archiwum', 'statut de la commande fermée');
 $check(str_contains((string) file_get_contents($root . '/App/Repositories/Logistics/LogisticsRepository.php'), 'co.id_wdt AS order_wdt'), 'le chargement lit la WDT de la commande');
 
 echo $fail ? "\n$fail FAIL\n" : "\nlogistics_pallet_orders_test: OK\n";
