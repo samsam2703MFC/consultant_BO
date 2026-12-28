@@ -820,3 +820,4 @@
 2026-12-28T14:40:31Z ERP production : détail d'une palette, commandes d'origine des kartony
 2026-12-28T14:49:52Z ERP production : commande d'une palette dans un nouvel onglet
 2026-12-28T15:05:47Z ERP production : commande déjà wysłana signalée sur la palette, utilisateur dans le journal
+2026-12-28T15:18:22Z ERP production : commande archivée hors de la logistique d'un autre jour
