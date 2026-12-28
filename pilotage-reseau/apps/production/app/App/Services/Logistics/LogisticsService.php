@@ -101,6 +101,11 @@ final class LogisticsService
             $byCustomer[$id]['order_list'][$oid]['cartons'] += (float) $l['cartons'];
             if ((int) $l['cpp'] > 0) $byCustomer[$id]['order_list'][$oid]['pallets'] += (float) $l['cartons'] / (int) $l['cpp'];
             $byCustomer[$id]['lines'][] = $l;
+            // Détail d'une palette : de quelles commandes viennent les kartony de chaque produit (même produit sur plusieurs commandes).
+            $pid = (int) $l['product_id'];
+            $byCustomer[$id]['product_orders'][$pid][$oid] ??= ['id' => $oid, 'reference' => (string) ($l['order_reference'] ?? ''),
+                'freebie' => (int) ($l['order_freebie'] ?? 0) === 1, 'cartons' => 0.0];
+            $byCustomer[$id]['product_orders'][$pid][$oid]['cartons'] += (float) $l['cartons'];
             $cpp = (int) $l['cpp'];
             $layers = (int) $l['cpl'] * (int) $l['lpp'];
             if ($cpp <= 0 || ($layers > 0 && $layers !== $cpp)) {
@@ -142,6 +147,7 @@ final class LogisticsService
                 'id' => $id, 'name' => $c['name'], 'town' => $c['town'], 'country' => $c['country'],
                 'orders' => count($c['orders']), 'order_ids' => array_keys($c['orders']),
                 'order_list' => array_values(array_map(fn($o) => ['id' => $o['id'], 'cartons' => round($o['cartons'], 1), 'pallets' => round($o['pallets'], 1)], $c['order_list'] ?? [])),
+                'product_orders' => array_map(fn($orders) => array_values(array_map(fn($o) => ['cartons' => round($o['cartons'], 1)] + $o, $orders)), $c['product_orders'] ?? []),
                 // [331] Kolejność dostaw zmieniona na ten dzień (inna niż stała trasa).
                 'stop_custom' => $a !== null && $a['stop'] !== null && $tourId !== null && $a['stop'] !== ($stops[$tourId][$id] ?? null),
                 'palletised' => count(array_filter($c['orders'], fn($s) => $s >= 3)) === count($c['orders']),
