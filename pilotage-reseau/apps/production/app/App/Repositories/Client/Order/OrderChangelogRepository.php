@@ -33,7 +33,8 @@ class OrderChangelogRepository extends BaseRepository
                     coc.created_at,
                     u.name          AS user_name,
                     u.surname       AS user_surname,
-                    u.displayed_name
+                    u.displayed_name,
+                    u.login         AS user_login
                 FROM {$this->table} coc
                 LEFT JOIN user u ON u.id = coc.id_user
                 WHERE coc.id_order = :id_order
