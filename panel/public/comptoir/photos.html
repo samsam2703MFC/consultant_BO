@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Le siège : un franchisé est renvoyé à son dashboard (data-siege). -->
+<script src="../assets/js/garde.js" data-api="../api/cockpit" data-siege="1"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Photos des produits — cockpit</title>
+<!-- La bibliothèque de photos par produit (panel/src/comptoir_photos.php). -->
+<link rel="icon" href="../assets/img/logo.png">
+<link rel="stylesheet" href="../assets/ds/global.css">
+<link rel="stylesheet" href="comptoir.css">
+</head>
+<body>
+<header class="topbar"><div><p class="topbar__kicker"><a href="reglages.html">Caméras du comptoir</a></p><h1>Photos des produits</h1></div><div class="topbar__actions ds-form" id="actions"></div></header>
+<main class="app__body ds-form" id="page"><p class="muted">Lecture…</p></main>
+<div class="ct-voile" id="voile" hidden></div>
+<script src="photos.js"></script>
+</body>
+</html>

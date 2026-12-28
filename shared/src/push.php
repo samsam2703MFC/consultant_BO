@@ -179,7 +179,7 @@ function pushEnvoyerAvec(array $ab, array $charge, ?array $vapid): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 20,
         CURLOPT_HTTPHEADER => [
-            'TTL: ' . PUSH_TTL,
+            'TTL: ' . (int) ($charge['ttl'] ?? PUSH_TTL),   // `ttl` : une alerte qui perd son sens plus vite (28/12/2026, le comptoir)
             'Urgency: ' . PUSH_URGENCE,
             'Content-Type: application/octet-stream',
             'Content-Encoding: aes128gcm',

@@ -1105,6 +1105,44 @@ function pdtIncertain(string $quoi): array
     return ['ok' => false, 'incertain' => true, 'relire' => true, 'error' => 'TF Buddy n’a pas répondu : issue incertaine pour ' . $quoi . '. Relisez avant de recommencer, rien n’est renvoyé.'];
 }
 
+/**
+ * Le nombre compté d'un produit, écrit dans le stock de TF Buddy : l'unique écrivain du stock, pour l'écran Produits › Stock
+ * et pour la caméra du comptoir (panel/src/comptoir_camera.php, 28/12/2026). `$b` : compte, confirme, cle, attendu,
+ * attenduInit, attenduMouvement.
+ */
+function pdtCompterStock(int $shop, int $id, array $b): array
+{
+    $mal = static function (string $m): array { http_response_code(400); return ['error' => $m]; };
+    if ($id <= 0) { return $mal('produit manquant'); }
+    $t = str_replace(',', '.', trim(is_scalar($b['compte'] ?? null) ? (string) $b['compte'] : ''));
+    // StockService::save : `^\d{1,8}(?:\.\d{1,4})?$` (une pièce entamée se compte : 12,25).
+    if (!preg_match('/^\d{1,8}(?:\.\d{1,4})?$/', $t)) { return $mal('le nombre compté : 0 ou plus, au plus quatre décimales'); }
+    $t = pdtEnvoi((float) $t);
+    if (empty($b['confirme'])) { return $mal('confirmez que c’est le nombre compté, pas un ajout'); }
+    $cle = (string) ($b['cle'] ?? '');
+    if (!preg_match('/^[a-zA-Z0-9_-]{16,100}$/', $cle)) { return $mal('clé de comptage manquante'); }
+    if (($x = btqBonMagasin($shop, 'le comptage du stock')) !== null) { return $x; }
+    [$L, $r] = pdtStockLu($shop);
+    if ($L === null) { return achEchec($r, 'la lecture du stock'); }
+    $s = null;
+    foreach ($L as $x) { if ($x['id'] === $id) { $s = $x; } }
+    if ($s === null) { return caiPasAMoi('Ce produit n’est pas dans le stock du magasin.'); }
+    if (!$s['piece']) { return $mal('un produit vendu au poids ou à la découpe ne se compte pas ici'); }
+    // Ce que l'écran a lu : si le stock a bougé depuis, TF Buddy refuse (409) et l'écran relit.
+    $att = $b['attendu'] ?? null;
+    $corps = ['in_stock' => $t, 'expected_in_stock' => is_numeric($att) ? rtrim(rtrim(number_format((float) $att, 4, '.', ''), '0'), '.') : rtrim(rtrim(number_format((float) $s['stock'], 4, '.', ''), '0'), '.'),
+        'expected_initialized_at' => array_key_exists('attenduInit', $b) ? ($b['attenduInit'] === null ? null : (string) $b['attenduInit']) : $s['initialise'],
+        'expected_movement_id' => preg_match('/^(0|[1-9]\d{0,18})$/', (string) ($b['attenduMouvement'] ?? '')) ? (string) $b['attenduMouvement'] : $s['mouvement'],
+        'idempotency_key' => $cle];
+    if ($corps['expected_in_stock'] === '') { $corps['expected_in_stock'] = '0'; }
+    [$ok, $r, $x] = pdtEcrireMagasin($shop, 'le comptage du stock', 'POST', '/panel/shops/' . $shop . '/inventory/' . $id, $corps, 30);
+    if ($x !== null) { return $x; }
+    if (!$ok) { return pdtEchec($r, 'ce comptage'); }
+    $c = is_array($r['corps'] ?? null) ? (achObjet($r['corps']) ?? []) : [];
+    tfaJournal('produits', $shop, 'stock de ' . $s['nom'] . ' compté : ' . $t . ' (avant ' . ($s['stock'] === null ? '—' : $s['stock']) . ')');
+    return ['ok' => true, 'id' => $id, 'nom' => $s['nom'], 'stock' => pdtNb($c['in_stock'] ?? null) ?? (float) $t, 'avant' => $s['stock']];
+}
+
 /** POST /dashboard/produits/{action}. */
 function wr_produits(string $action): array
 {
@@ -1174,36 +1212,7 @@ function wr_produits(string $action): array
             tfaJournal('produits', $shop, 'coûts des recettes recalculés' . ($n !== null ? ' (' . $n . ')' : ''));
             return ['ok' => true, 'n' => $n];
         }
-        case 'stock': {
-            if ($id <= 0) { return $mal('produit manquant'); }
-            $t = str_replace(',', '.', trim(is_scalar($b['compte'] ?? null) ? (string) $b['compte'] : ''));
-            // StockService::save : `^\d{1,8}(?:\.\d{1,4})?$` (une pièce entamée se compte : 12,25).
-            if (!preg_match('/^\d{1,8}(?:\.\d{1,4})?$/', $t)) { return $mal('le nombre compté : 0 ou plus, au plus quatre décimales'); }
-            $t = pdtEnvoi((float) $t);
-            if (empty($b['confirme'])) { return $mal('confirmez que c’est le nombre compté, pas un ajout'); }
-            $cle = (string) ($b['cle'] ?? '');
-            if (!preg_match('/^[a-zA-Z0-9_-]{16,100}$/', $cle)) { return $mal('clé de comptage manquante'); }
-            if (($x = btqBonMagasin($shop, 'le comptage du stock')) !== null) { return $x; }
-            [$L, $r] = pdtStockLu($shop);
-            if ($L === null) { return achEchec($r, 'la lecture du stock'); }
-            $s = null;
-            foreach ($L as $x) { if ($x['id'] === $id) { $s = $x; } }
-            if ($s === null) { return caiPasAMoi('Ce produit n’est pas dans le stock du magasin.'); }
-            if (!$s['piece']) { return $mal('un produit vendu au poids ou à la découpe ne se compte pas ici'); }
-            // Ce que l'écran a lu : si le stock a bougé depuis, TF Buddy refuse (409) et l'écran relit.
-            $att = $b['attendu'] ?? null;
-            $corps = ['in_stock' => $t, 'expected_in_stock' => is_numeric($att) ? rtrim(rtrim(number_format((float) $att, 4, '.', ''), '0'), '.') : rtrim(rtrim(number_format((float) $s['stock'], 4, '.', ''), '0'), '.'),
-                'expected_initialized_at' => array_key_exists('attenduInit', $b) ? ($b['attenduInit'] === null ? null : (string) $b['attenduInit']) : $s['initialise'],
-                'expected_movement_id' => preg_match('/^(0|[1-9]\d{0,18})$/', (string) ($b['attenduMouvement'] ?? '')) ? (string) $b['attenduMouvement'] : $s['mouvement'],
-                'idempotency_key' => $cle];
-            if ($corps['expected_in_stock'] === '') { $corps['expected_in_stock'] = '0'; }
-            [$ok, $r, $x] = pdtEcrireMagasin($shop, 'le comptage du stock', 'POST', '/panel/shops/' . $shop . '/inventory/' . $id, $corps, 30);
-            if ($x !== null) { return $x; }
-            if (!$ok) { return pdtEchec($r, 'ce comptage'); }
-            $c = is_array($r['corps'] ?? null) ? (achObjet($r['corps']) ?? []) : [];
-            tfaJournal('produits', $shop, 'stock de ' . $s['nom'] . ' compté : ' . $t . ' (avant ' . ($s['stock'] === null ? '—' : $s['stock']) . ')');
-            return ['ok' => true, 'id' => $id, 'nom' => $s['nom'], 'stock' => pdtNb($c['in_stock'] ?? null) ?? (float) $t, 'avant' => $s['stock']];
-        }
+        case 'stock': return pdtCompterStock($shop, $id, $b);
     }
     http_response_code(404);
     return ['error' => 'action inconnue'];

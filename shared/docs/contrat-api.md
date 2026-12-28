@@ -6792,3 +6792,36 @@ session ; 503 `{"error":"suivi_franchise_eteint"}` tant que `sf.actif` ≠ 1, ja
 `/suivi-franchise/api/…`, ou par le relais du CRM (`/crm/api/app/*`, `/crm/api/formation-app/*`, réglage
 `sf_apps_cockpit` du CRM) — seulement GET, POST, DELETE et HEAD, 20 s d'attente (45 s pour `/app/projet`,
 `/formation-app/rapport`, `/formation-app/attestation`).
+
+## Comptoir · la caméra (28/12/2026, panel/src/comptoir_camera.php, comptoir_photos.php, tables `panel_cam_*`)
+
+**La caméra** — `POST /comptoir-camera/photo` : l'image en corps brut, ou un fichier de formulaire. Jeton de la caméra dans
+l'en-tête `X-Camera-Jeton` ou en mot de passe HTTP. JPEG, PNG ou WebP, 12 Mo au plus. 202 reçue ; 401 jeton inconnu ; 413 trop
+lourde ; 422 pas une image ; 429 trop de photos en attente. L'horloge (`GET /comptoir-camera/cron?jeton=`) la lit ensuite.
+
+**Le magasin** — `/dashboard/comptoir/…`, `shop` obligatoire :
+
+| Route | Rôle |
+|---|---|
+| `GET etat` | chaque bac : quantité (null sans comptage depuis 15 min), attendu, visuel, manque prévu, alertes, fournées |
+| `GET photo?releve=` | la photo d'un relevé (JPEG) |
+| `POST fournee` `reserve` `recompter` `controle` | `{shop, bac, quantite}` |
+| `POST repondre` | `{shop, alerte, reponse: four|non, quantite}` |
+| `GET stock?bac=` | le stock de TF Buddy, ce qui le remplacerait, et la clé d'envoi (compte TF Buddy du magasin) |
+| `POST stock` | `{shop, bac, quantite, attendu, attenduInit, attenduMouvement, cle, confirme}` ; une clé ne sert qu'une fois |
+
+**Le siège** — `/comptoir-camera/…` :
+
+| Route | Rôle |
+|---|---|
+| `GET reglages`, `PUT reglages` | caméras, bacs, mesure ; règles et modèle |
+| `GET produits` | le catalogue |
+| `POST cameras`, `PUT cameras/{id}` | ajouter, renommer, arrêter |
+| `POST cameras/{id}/jeton` | un nouveau jeton, montré une fois |
+| `GET`, `POST cameras/{id}/photo-reglage` | la voir ; en envoyer une (`photo`, data-URL) ou demander la prochaine |
+| `POST cameras/{id}/proposer` | l'IA propose les bacs, sans rien enregistrer |
+| `PUT cameras/{id}/bacs` | le mappage entier ; un bac absent est éteint |
+| `POST bacs/{id}/essai` | l'IA compte, sans rien enregistrer |
+| `GET bibliotheque`, `GET bibliotheque/{produit}` | les photos par produit |
+| `POST bibliotheque/{produit}` | `{nombre, visuel, raison, montree}` et `photo`, `lecture` ou `bac` |
+| `PUT`, `DELETE exemples/{id}`, `POST exemples/{id}/essai`, `GET exemples/{id}/photo`, `GET lectures/{id}/photo` | corriger ou valider, retirer, vérifier, voir |

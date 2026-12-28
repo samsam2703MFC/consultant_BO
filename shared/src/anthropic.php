@@ -601,6 +601,31 @@ final class Anthropic
         return null;
     }
 
+    /**
+     * Une lecture d'images en réponse contrainte par un schéma (28/12/2026, la caméra du comptoir : panel/src/comptoir_ia.php).
+     * `$contenu` : les blocs du message (texte, images en base64). `$modele` : celui des Paramètres quand il est vide.
+     * Rend ['json' => tableau|null, 'erreur' => texte|null, 'modele', 'usage'].
+     */
+    public static function lireImages(array $contenu, array $schema, string $modele = '', int $max = 6000, string $effort = 'medium', int $delai = 60): array
+    {
+        $c = self::config();
+        $modele = $modele !== '' ? $modele : $c['modele'];
+        $vide = ['json' => null, 'erreur' => null, 'modele' => $modele, 'usage' => null];
+        if ($c['cle'] === '') { return ['erreur' => 'clé Anthropic absente (Paramètres › Assistance IA)'] + $vide; }
+        [$code, $rep] = self::http(['model' => $modele, 'max_tokens' => $max,
+            'output_config' => ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
+            'messages' => [['role' => 'user', 'content' => $contenu]]], $c['cle'], [], $delai);
+        $vide['usage'] = is_array($rep) ? ($rep['usage'] ?? null) : null;
+        if (($err = self::erreurReponse($code, $rep)) !== null) { return ['erreur' => $err] + $vide; }
+        // Seule une réponse finie est lue : coupée, ou hors du schéma, elle est écartée, jamais devinée.
+        if (($rep['stop_reason'] ?? '') !== 'end_turn') { return ['erreur' => 'réponse incomplète de l’IA (' . (string) ($rep['stop_reason'] ?? '?') . ')'] + $vide; }
+        $txt = '';
+        foreach ((array) ($rep['content'] ?? []) as $b) { if (($b['type'] ?? '') === 'text') { $txt .= (string) ($b['text'] ?? ''); } }
+        $j = json_decode($txt, true);
+        return is_array($j) ? ['json' => $j, 'erreur' => null, 'modele' => (string) ($rep['model'] ?? $modele), 'usage' => $vide['usage']]
+            : ['erreur' => 'réponse non exploitable de l’IA'] + $vide;
+    }
+
     /** Les essais remplacent l'appel réseau par cette fonction : fn(array $corps, array $entetes): [code, réponse]. */
     public static ?Closure $transport = null;
 

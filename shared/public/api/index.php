@@ -225,6 +225,7 @@ require __DIR__ . '/../../../panel/src/production_tfb.php';            // Produc
 require __DIR__ . '/../../../panel/src/preparation_tfb.php';           // Commandes › Préparation et Nouvelle commande, lues et écrites dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/rapports_tfb.php';              // Les chiffres › Rapports : rapports de ventes et objectifs, lus dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/personnel_tfb.php';             // Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches en retard, dans TF Buddy (03/12/2026)
+require __DIR__ . '/../../../panel/src/comptoir_camera.php';           // La caméra du comptoir : photo, comptage, mappage des produits, alerte de recuisson, envoi au stock (28/12/2026, tables panel_cam_)
 require __DIR__ . '/../../../panel/src/concurrents_tfb.php';           // Vendre › Concurrence › Gérer les concurrents : corriger, désactiver, supprimer, dans TF Buddy (04/12/2026)
 require __DIR__ . '/../../../panel/src/boutique_tfb.php';              // Marketing › Boutique en ligne : réglages, Stripe, demandes de livraison, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/boutique_produits.php';         // Boutique en ligne › Produits : le tableau du webshop, « En vente ici », un magasin ne coupe que lui (05/12/2026)
@@ -363,6 +364,11 @@ try {
     // (panel/src/bureaux_dev.php : limite par IP et par magasin, champ piège). Le webshop l'envoie en text/plain (sendBeacon).
     if ($method === 'POST' && $path === '/bureau-hors-zone') {
         echo json_encode(bdvPublicHorsZone(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+    // Une photo de la caméra du comptoir (28/12/2026) : la caméra n'a pas de session, son jeton est sa clé (camDuJeton).
+    if ($method === 'POST' && $path === '/comptoir-camera/photo') {
+        echo json_encode(camRecevoir(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
     // Le flux ICS d'un consultant : Google Agenda le relit sans session — le jeton de l'adresse est sa clé.
@@ -625,6 +631,8 @@ function route(string $method, string $path): mixed
     if (($c = facRoute($method, $path)) !== null) { return $c; }
     // Produits (03/12/2026) : les menus Tarifs, Disponibilité à la vente, Périodes, Stock et Pertes du panel TF Buddy (panel/src/produits_tfb.php).
     if (($c = pdtRoute($method, $path)) !== null) { return $c; }
+    // La caméra du comptoir (28/12/2026, panel/src/comptoir_camera.php) : /dashboard/comptoir/… au magasin, /comptoir-camera/… au siège.
+    if (($c = camRoute($method, $path)) !== null) { return $c; }
     // Production (03/12/2026) : le modèle de la semaine, le rapprochement du jour et les retours du panel TF Buddy (panel/src/production_tfb.php).
     if (($c = ptfRoute($method, $path)) !== null) { return $c; }
     // Commandes › Préparation (03/12/2026) : le hub des commandes clients du panel TF Buddy (panel/src/preparation_tfb.php).

@@ -1,6 +1,9 @@
 # La caméra du comptoir : visuel, quantité, alerte de recuisson (28/12/2026)
 
-État : à approuver par Sam. Rien n'est construit, rien n'est acheté.
+État : construit le 28/12/2026 sur demande de Sam (« écris l'entièreté du module, avec le module de comptage, de mappage de
+produits, tout ce qui est nécessaire, le module de post API, avec les tests », puis « rajouter pour chaque produit la
+bibliothèque d'entraînement des photos »). Pas en ligne, aucune caméra achetée, aucune photo réelle lue. Ce qui a changé
+en construisant est au § « Construit », qui prime sur le reste du document.
 
 ## Intention
 Sam : « analyse de caméra IP en live pour reconnaître des produits (croissants), les compter en shop, et alimenter le
@@ -37,7 +40,7 @@ sur ce que le plan suppose. Un test : Gosselies (magasin 3), le croissant nature
 6. **Mesure** : à la fin du test, un tableau dit si le comptage est assez juste pour continuer.
 
 ## Non-objectifs
-- Écrire dans le stock de TF Buddy, ouvrir ou fermer la vente, toucher au webshop.
+- Écrire tout seul dans le stock de TF Buddy : une personne confirme chaque envoi (§ Construit). Ouvrir ou fermer la vente.
 - Compter la réserve ou le four par caméra ; suivre d'autres produits ou d'autres magasins pendant le test.
 - Une vidéo en direct à l'écran, la détection de vol, reconnaître ou suivre des personnes.
 - Entraîner notre propre modèle. Les photos gardées peuvent y servir plus tard, sur décision de Sam.
@@ -102,14 +105,14 @@ gardée comme « pas comptée » et ne sert ni au stock ni à l'alerte. Un bac v
 illisible. Une erreur ou un refus de l'IA est une photo pas comptée ; elle n'est pas rejouée, la suivante arrive.
 
 **Le modèle** se choisit sur des photos réelles, pas sur le prix : les mêmes 60 photos comptées à la main passent sur
-Claude Opus 5.6 et sur deux modèles moins chers ; Sam choisit. Ordre de grandeur pour un bac, 144 photos par jour,
+trois modèles de prix différents ; Sam choisit. Ordre de grandeur pour un bac, 144 photos par jour,
 30 jours, sans compter les photos sautées (3 300 jetons lus et 500 écrits par photo : une hypothèse, à mesurer) :
 
 | Modèle | Par mois |
 |---|---|
-| Claude Opus 5.6 | environ 100 $ |
-| Claude Sonnet 5.6 | environ 50 $ |
-| Claude Haiku 5.5 | environ 3 $ |
+| Haut de gamme | environ 100 $ |
+| Milieu de gamme | environ 50 $ |
+| Entrée de gamme | environ 3 $ |
 
 Un plafond de 200 lectures par jour et par bac arrête les appels ; l'écran le dit. Pendant le test, ce coût est suivi à
 part et ne prend pas dans le budget IA du magasin.
@@ -154,7 +157,7 @@ Comptoir                                            photo de 10 h 15
 ┌──────────────────────────┐   Croissants
 │                          │   6 au comptoir      Visuel conforme
 │      photo du bac        │   0 en réserve  [modifier]
-│                          │   Calcul du cockpit : 19
+│                          │
 └──────────────────────────┘   Manque prévu vers 11 h
 
    Enfourner 20 croissants     [ C'est au four ]  [ Pas nécessaire ]
@@ -185,7 +188,7 @@ Code : `panel/src/comptoir_camera.php`, `panel/public/dashboard/comptoir.js`, `p
 La caméra est dans un lieu ouvert au public où travaille du personnel. Avant la pose, Sam fait confirmer par un conseil
 ce que les règles belges demandent (déclaration, pictogramme, information du personnel, registre, durée). Le module est
 fait pour le minimum : bac seul, pas de son, originale effacée, photo avec une personne effacée, 30 jours. Le recadrage
-part chez Anthropic, qui peut le garder jusqu'à 30 jours avec Claude Opus 5.6 : à mentionner dans le registre.
+part chez Anthropic, qui peut le garder jusqu'à 30 jours selon le modèle : à mentionner dans le registre.
 
 ## 9. Le test
 **Préalable : le serveur du cockpit.** Les mises en ligne échouent (encore le 28/12/2026). Rien ne démarre avant.
@@ -217,3 +220,46 @@ zone, l'ordre des écrans du siège.
 Les seuils (5 pièces et 25 %, 60 min, rappel à 20 min), les 30 jours, les critères de réussite, le coût hors du budget IA
 du magasin pendant le test, l'entrée « Comptoir » dans La journée, et « vérifier le visuel » compris comme la cuisson et
 la présentation comparées à une photo de référence.
+
+## Construit (28/12/2026)
+| Partie | Où |
+|---|---|
+| Le calcul, sans base ni réseau | `panel/src/comptoir_calcul.php` |
+| L'image, le comptage, la proposition de mappage | `panel/src/comptoir_ia.php`, `Anthropic::lireImages` |
+| La bibliothèque de photos par produit | `panel/src/comptoir_photos.php` |
+| Réception, tables, horloge, alertes, envoi au stock, routes | `panel/src/comptoir_camera.php` |
+| Les écrans | `panel/public/comptoir/` : `index.html` (magasin), `reglages.html` et `photos.html` (siège) |
+| L'horloge, le compte SFTP | `panel/bin/comptoir_cron.sh`, `panel/bin/comptoir_compte_sftp.sh` |
+| Les tests | `panel/bin/tests_comptoir_camera.php`, `panel/bin/tests_comptoir_ia.php` |
+
+### Ce qui diffère du document
+- **Deux entrées pour la photo** : le SFTP, et `POST /comptoir-camera/photo` avec le jeton de la caméra (en-tête
+  `X-Camera-Jeton`, ou mot de passe HTTP). Le jeton est montré une fois, seule son empreinte est gardée.
+- **Le mappage** : un bac = une zone dessinée + un produit + les produits vendus depuis le même bac avec leurs pièces
+  (« Croissants (x4) » = 4). L'IA propose les bacs d'une photo ; le siège vérifie et enregistre. Un produit dans deux bacs du
+  même magasin est refusé : ses ventes seraient déduites deux fois.
+- **L'envoi au stock de TF Buddy** : une personne voit l'avant et l'après, puis confirme. Jamais automatique : l'horloge n'a
+  pas de compte TF Buddy du magasin, et un stock à zéro peut fermer la vente. Le comptage doit avoir moins de 15 minutes.
+- **La bibliothèque** remplace les références par bac. Une photo *montrée* est jointe aux lectures (quatre au plus, le même bac
+  d'abord) ; les autres sont des *témoins*, que l'IA compte sans les avoir vues. Le contrôle d'un magasin propose sa photo,
+  le siège valide. Chaque exemple montré ajoute une image par lecture : le coût ci-dessus est à mesurer de nouveau.
+- **Le dashboard n'est pas touché** : la page est à part, `/comptoir/?shop=N`. Le lien viendra après la maquette avant / après.
+- Les alertes d'un bac sont **en silence** au départ : notées, pas envoyées, tant que le siège ne coche pas « Alertes ».
+- `pfSuivi` n'est pas modifié : le besoin est calculé par `camBesoin`, avec la prévision et les réglages de la production.
+
+### Choix de Claude sur les questions restées ouvertes
+1. Une cuisson prévue ne compte jamais comme stock à venir ; seule une fournée annoncée compte.
+2. « Enfourner N » couvre de la sortie du four à la cuisson prévue suivante, sinon à la fin des ventes, arrondi à la plaque.
+3. Le départ de l'attendu ne bouge qu'à une arrivée, un recomptage, ou 30 minutes sans réponse au recomptage.
+4. Un nombre qui monte prend d'abord dans la réserve ; le reste est une fournée vue.
+5. Une fournée annoncée compte jusqu'à 20 minutes après son heure.
+6. La prévision de l'horloge est la moyenne des derniers mêmes jours : le Modèle de TF Buddy demande le compte du magasin.
+7. La notification ouvre la page ; on répond là.
+8. La photo de réglage, entière, se garde 24 heures au plus et ne se voit qu'au siège.
+9. Le compte SFTP se crée à la main, en root, par le script.
+10. Une commande est tenue pour prise au comptoir à son heure de retrait.
+11. Un contrôle à la main mesure la caméra sans la corriger ; il se compare à un comptage de moins de 6 minutes.
+
+### Pas fait
+- Prévenir le siège par notification quand une caméra n'envoie plus rien : l'écran des réglages le dit, rien ne part.
+- Un quota de disque par compte SFTP : le ménage efface les fichiers à chaque minute, sans plafond entre deux passages.

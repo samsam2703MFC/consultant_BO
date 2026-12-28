@@ -210,6 +210,12 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   les factures de la période de ce client et, au-dessus, l'entreprise du magasin qui le porte (`GET /dashboard/factures/par-tva`, la liste
   des entreprises de `pclListe`, liste blanche `{id, nom, tva, ville}`, pas de VIES) avec « Toutes ses factures › », la vue client toutes
   années. Une lecture, aucune écriture.
+- **La caméra du comptoir** (`src/comptoir_camera.php`, `comptoir_calcul.php`, `comptoir_ia.php`, `comptoir_photos.php`,
+  `public/comptoir/`, tables `panel_cam_*`, 28/12/2026) : une photo toutes les 5 minutes, l'IA compte et juge le visuel, le
+  nombre est comparé aux ventes, une alerte dit combien enfourner. Le mappage et la bibliothèque de photos sont au siège
+  seulement. L'envoi au stock passe par `pdtCompterStock`, l'unique écrivain du stock TF Buddy, et une personne confirme.
+  Le calcul reste pur (`comptoir_calcul.php`). Les photos sont dans le dossier privé, jamais sous `uploads/`. Conception :
+  `docs/superpowers/specs/2026-12-28-camera-comptoir-recuisson-design.md`.
 - **Produits** (`src/produits_tfb.php`, `public/dashboard/produits.js`, 03/12/2026, module 4 du transfert, « fais tout » ;
   `docs/maquettes/produits`) : la page Vendre › Produits garde **Développement** (`rendProduits` ; au téléphone, Tarifs et En caisse en lecture depuis le 04/12/2026)
   et reçoit cinq onglets repris du menu Produits du panel TF Buddy (`?pr=`) — **Tarifs** (le prix de chaque produit et
