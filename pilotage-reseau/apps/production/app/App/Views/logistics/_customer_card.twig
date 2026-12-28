@@ -76,10 +76,22 @@
             <div class="lt-pd-orders">
                 {% for i in p.items %}{% set po = i.product_id is defined and i.product_id is not null ? (c.product_orders[i.product_id] ?? []) : [] %}
                     {% if po and i.product_id not in seen %}{% set seen = seen|merge([i.product_id]) %}
-                        <div class="at-sub"><b>{{ i.product }}</b> — {{ po|length > 1 ? 'z ' ~ po|length ~ ' zamówień' : 'z zamówienia' }} :
-                            {% for o in po %}<a href="{{ root }}/client-orders/{{ o.id }}/edit" target="_blank" rel="noopener" title="Otwórz zamówienie w nowej karcie">#{{ o.id }}{{ o.reference ? ' · ' ~ o.reference : '' }}</a>{{ o.freebie ? ' (gratis)' : '' }}{% if o.closed is defined and o.closed %} <span class="lt-pd-closed">({{ o.closed }})</span>{% endif %} {{ o.cartons|number_format(0, ',', ' ') }} kart.{{ loop.last ? '' : ' · ' }}{% endfor %}
-                            {% if po|length > 1 %} — razem {{ po|reduce((s, o) => s + o.cartons, 0)|number_format(0, ',', ' ') }} kart.{% endif %}
-                        </div>
+                        {# Un tableau par produit : une commande par ligne, la référence longue en petit, coupée (entière au survol). #}
+                        <table class="lt-pd-table lt-pd-otable">
+                            <caption><b>{{ i.product }}</b> — {{ po|length > 1 ? 'z ' ~ po|length ~ ' zamówień' : 'z zamówienia' }}</caption>
+                            <thead><tr><th>Zamówienie</th><th>Status</th><th class="n">Kartony</th></tr></thead>
+                            <tbody>
+                            {% for o in po %}
+                                <tr>
+                                    <td><a href="{{ root }}/client-orders/{{ o.id }}/edit" target="_blank" rel="noopener" title="Otwórz zamówienie w nowej karcie">#{{ o.id }}</a>{{ o.freebie ? ' (gratis)' : '' }}
+                                        {% if o.reference %}<span class="lt-pd-ref" title="{{ o.reference }}">{{ o.reference }}</span>{% endif %}</td>
+                                    <td>{% if o.closed is defined and o.closed %}<span class="lt-pd-closed">{{ o.closed }}</span>{% else %}Oczekujące{% endif %}</td>
+                                    <td class="n">{{ o.cartons|number_format(0, ',', ' ') }}</td>
+                                </tr>
+                            {% endfor %}
+                            {% if po|length > 1 %}<tr class="lt-pd-osum"><td colspan="2">Razem</td><td class="n">{{ po|reduce((s, o) => s + o.cartons, 0)|number_format(0, ',', ' ') }}</td></tr>{% endif %}
+                            </tbody>
+                        </table>
                     {% endif %}
                 {% endfor %}
             </div>

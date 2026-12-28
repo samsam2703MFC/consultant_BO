@@ -794,8 +794,8 @@ final class LogisticsService
     public static function closedLabel(int $status, bool $hasWdt): string
     {
         if ($status === CustomerOrderStatus::PENDING) {
-            return $hasWdt ? 'z WDT, w archiwum zamówień' : '';
+            return $hasWdt ? 'z WDT · archiwum' : '';
         }
-        return (CustomerOrderStatus::labels()[$status] ?? 'zamknięte') . ', w archiwum zamówień';
+        return (CustomerOrderStatus::labels()[$status] ?? 'zamknięte') . ' · archiwum';
     }
 }
