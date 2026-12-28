@@ -77,7 +77,7 @@
                 {% for i in p.items %}{% set po = i.product_id is defined and i.product_id is not null ? (c.product_orders[i.product_id] ?? []) : [] %}
                     {% if po and i.product_id not in seen %}{% set seen = seen|merge([i.product_id]) %}
                         <div class="at-sub"><b>{{ i.product }}</b> — {{ po|length > 1 ? 'z ' ~ po|length ~ ' zamówień' : 'z zamówienia' }} :
-                            {% for o in po %}<a href="{{ root }}/client-orders/{{ o.id }}/edit" title="Otwórz zamówienie">#{{ o.id }}{{ o.reference ? ' · ' ~ o.reference : '' }}</a>{{ o.freebie ? ' (gratis)' : '' }} {{ o.cartons|number_format(0, ',', ' ') }} kart.{{ loop.last ? '' : ' · ' }}{% endfor %}
+                            {% for o in po %}<a href="{{ root }}/client-orders/{{ o.id }}/edit" target="_blank" rel="noopener" title="Otwórz zamówienie w nowej karcie">#{{ o.id }}{{ o.reference ? ' · ' ~ o.reference : '' }}</a>{{ o.freebie ? ' (gratis)' : '' }} {{ o.cartons|number_format(0, ',', ' ') }} kart.{{ loop.last ? '' : ' · ' }}{% endfor %}
                             {% if po|length > 1 %} — razem {{ po|reduce((s, o) => s + o.cartons, 0)|number_format(0, ',', ' ') }} kart.{% endif %}
                         </div>
                     {% endif %}
