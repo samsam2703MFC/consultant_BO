@@ -94,9 +94,9 @@ foreach ([
     "CREATE TABLE carton_stock (id_carton INT AUTO_INCREMENT PRIMARY KEY, id_product INT, status TINYINT, date_add DATE, date_pallet DATETIME NULL, expiration_date DATE DEFAULT '2000-01-01', batch_number VARCHAR(20) NULL)",
     'CREATE TABLE carton_pallet_connection (id_key INT AUTO_INCREMENT PRIMARY KEY, id_carton INT, id_palet INT)',
     'CREATE TABLE palets_delivery (id_palet INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, delivery_date DATE, status INT, last_update_date DATETIME NULL)',
-    'CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40), id_customer INT, established_date DATE)',
+    'CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40), id_customer INT, established_date DATE, shipping_date DATE NULL)',
     'CREATE TABLE document_wdt_product (id INT AUTO_INCREMENT PRIMARY KEY, id_document_wdt INT, id_product INT)',
-    'CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, expected_shipping_date DATETIME, status INT, is_freebie TINYINT NULL)',
+    'CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, expected_shipping_date DATETIME, status INT, is_freebie TINYINT NULL, id_wdt INT NULL, update_status_date DATETIME NULL)',
     'CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton DECIMAL(10,2))',
 ] as $sql) $pdo->exec($sql);
 $migrate = function (string $file) use ($pdo) { foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/' . $file)) as $sql) $pdo->exec($sql); };
@@ -301,7 +301,7 @@ for ($i = 0; $i < 2; $i++) { $ins->execute([20, 2, $today]); $con->execute([(int
 for ($i = 0; $i < 4; $i++) $ins->execute([20, 1, $today]);
 $ins->execute([20, 1, date('Y-m-d', strtotime('-9 days'))]);                                    // autre partie : hors fenêtre
 $cartonId = (int) $q("SELECT MIN(id_carton) FROM carton_stock WHERE id_product = 20 AND status = 1 AND date_add = '{$today}'");
-$pdo->exec("INSERT INTO document_wdt VALUES (900, 'WDT/11/2026/0042', 4, '{$tomorrow}')");
+$pdo->exec("INSERT INTO document_wdt (id, doc_num, id_customer, established_date) VALUES (900, 'WDT/11/2026/0042', 4, '{$tomorrow}')");
 $pdo->exec('INSERT INTO document_wdt_product (id_document_wdt, id_product) VALUES (900, 20)');
 $sc = $trace->scan(strtolower("{$d6}-piek-02"), $kp);
 $check($sc['kind'] === 'lot' && $sc['lot']['id'] === 1, 'scan: batch code (case-insensitive) → batch');

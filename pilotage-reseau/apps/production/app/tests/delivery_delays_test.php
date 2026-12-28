@@ -47,7 +47,7 @@ foreach ([
     'CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton DECIMAL(10,2))',
     "CREATE TABLE customer_order_changelog (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT NOT NULL, id_user INT NULL, action_type ENUM('create','update','delete') NOT NULL,
         source ENUM('web','api','collector','system') NOT NULL DEFAULT 'web', changed_fields JSON NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-    'CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40), invoiced_date DATE NULL)',
+    'CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40), invoiced_date DATE NULL, shipping_date DATE NULL)',
     'CREATE TABLE shipment_log (id INT AUTO_INCREMENT PRIMARY KEY, shipment_date DATE, id_customer INT, id_wz INT NULL, id_cmr INT NULL, id_wdt INT NULL, id_diff INT NULL, id_employee INT NULL, insert_timestamp DATETIME NULL)',
     'CREATE TABLE palets_delivery (id_palet INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, delivery_date DATE, status INT, last_update_date DATETIME NULL)',
     "CREATE TABLE picking_list_generation (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, source ENUM('api','web') NOT NULL DEFAULT 'web', selected_order_ids_json JSON NOT NULL, generated_at DATETIME NOT NULL)",
@@ -138,7 +138,7 @@ $order(313, 1, '2026-11-24', [10 => 2], ['freebie' => 1]);              // grati
 $order(314, 1, '2026-11-24', [10 => 2], ['status' => 5]);               // archivée : absente
 $order(315, 3, '2026-11-01', [10 => 5]);                                // hors fenêtre (14 jours) : absente
 $order(316, 1, '2026-11-24', [10 => 40], ['status' => 3, 'since' => '2026-11-24 07:30:00', 'wdt' => 86]); // partie ce matin : listée, sans signal
-$pdo->exec("INSERT INTO document_wdt VALUES (81, 'WDT/81/2026', '2026-11-19'), (82, 'WDT/82/2026', '2026-11-18'), (83, 'WDT/83/2026', '2026-11-23'), (84, 'WDT/84/2026', '2026-11-20'),
+$pdo->exec("INSERT INTO document_wdt (id, doc_num, invoiced_date) VALUES (81, 'WDT/81/2026', '2026-11-19'), (82, 'WDT/82/2026', '2026-11-18'), (83, 'WDT/83/2026', '2026-11-23'), (84, 'WDT/84/2026', '2026-11-20'),
     (85, 'WDT/85/2026', '2026-11-21'), (86, 'WDT/86/2026', '2026-11-24')");
 $pdo->exec("INSERT INTO shipment_log (shipment_date, id_customer, id_wdt) VALUES ('2026-11-19', 3, 81), ('2026-11-18', 2, 82), ('2026-11-23', 1, 83), ('2026-11-20', 4, 84), ('2026-11-21', 5, 85), ('2026-11-24', 1, 86)");
 $pdo->exec("INSERT INTO n_delivery_stop (ship_date, id_customer, status, reason, note, recorded_at) VALUES ('2026-11-20', 4, 'problem', 'closed', 'Sklep zamknięty, nikt nie odebrał', '2026-11-21 06:40:00'),

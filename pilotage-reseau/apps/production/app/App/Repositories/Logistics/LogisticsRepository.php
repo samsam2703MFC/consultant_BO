@@ -88,8 +88,8 @@ final class LogisticsRepository extends WorkshopRepository
     public function shippingDates(string $from, int $limit = 30): array
     {
         return $this->all(
-            "SELECT DATE(co.expected_shipping_date) AS ship_date, COUNT(*) AS orders, COUNT(DISTINCT co.id_customer) AS customers
-             FROM customer_order co WHERE " . OpenOrders::loadingSql('co') . " AND co.expected_shipping_date >= ?
+            "SELECT " . OpenOrders::loadingDateSql('co') . " AS ship_date, COUNT(*) AS orders, COUNT(DISTINCT co.id_customer) AS customers
+             FROM customer_order co WHERE " . OpenOrders::loadingSql('co') . " AND " . OpenOrders::loadingDateSql('co') . " >= ?
              GROUP BY ship_date ORDER BY ship_date LIMIT " . max(1, $limit),
             [$from]
         );
@@ -115,7 +115,7 @@ final class LogisticsRepository extends WorkshopRepository
              LEFT JOIN carton_dimension cd ON cd.id = sp.id_outer_raw_material
              LEFT JOIN raw_material rm ON rm.id = sp.id_outer_raw_material
              LEFT JOIN category_product cat ON cat.id = fp.id_category
-             WHERE DATE(co.expected_shipping_date) = ? AND " . OpenOrders::loadingSql('co') . " AND cop.quantity_carton > 0
+             WHERE " . OpenOrders::loadingDateSql('co') . " = ? AND " . OpenOrders::loadingSql('co') . " AND cop.quantity_carton > 0
              ORDER BY customer, co.id, fp.name",
             [$date]
         );
