@@ -5,6 +5,8 @@
     <div class="lt-detail-info">
         <strong class="lt-detail-name">{{ c.name }}</strong>
         <span class="at-sub">{{ c.pallets }} pal. · {{ c.weight_kg|number_format(0, ',', ' ') }} kg</span>
+        {% set rl = c.real ?? null %}
+        {% if rl %}<span class="at-sub lt-real-sum">Rzeczywiste z hali : <b>{{ rl.count }} / {{ c.pallets }}</b>{% if rl.count %} · {{ rl.ready + rl.shipped }} gotowe{{ rl.building ? ' · ' ~ rl.building ~ ' w budowie' : '' }}{% endif %}{% if rl.extra %} · <span class="lt-rp-extra-t">{{ rl.extra }} ponad projekcję</span>{% endif %}</span>{% endif %}
         {% if d %}<a class="badge {{ d.status == 'delivered' ? 'bg-success' : (d.status == 'arrived' ? 'bg-info text-dark' : 'bg-danger') }}" href="{{ root }}/logistics/deliveries?date={{ date }}">{{ d.status == 'delivered' ? 'dostarczono ' ~ d.recorded_at|date('H:i') : (d.status == 'arrived' ? 'na miejscu' : 'problem') }}</a>{% endif %}
         {% set heavy = c.carton_types|reduce((n, ct) => n + ct.pallets|filter(p => p.load.over_kg ?? false)|length, 0) %}
         {% if heavy %}<span class="tag-stop">{{ heavy }} za ciężkie</span>{% endif %}
@@ -27,7 +29,17 @@
                     </span>
                     <span class="lt-base"></span>
                     <b class="lt-pn">{{ loop.index }}{% if ld and ld.over_kg %} <i class="bi bi-exclamation-triangle" aria-hidden="true"></i><span class="visually-hidden"> za ciężka</span>{% endif %}</b>
+                    {# Vraie palette de la hala associée à cette palette projetée (RealPalletMatcher). #}
+                    {% set rp = c.real.match[loop.index0] ?? null %}
+                    {% if rp %}<span class="lt-rp lt-rp-{{ rp.status }}" title="{{ rp.state }}">{{ rp.code }}{% if rp.status == 1 and rp.fill %}<br>{{ rp.fill.cartons }}/{{ rp.fill.of }}{% endif %}</span>
+                    {% else %}<span class="lt-rp lt-rp-0">brak</span>{% endif %}
                 </button></li>
+            {% endfor %}
+            {% for rp in (c.real.pallets ?? [])|filter(r => r.target is null) %}
+                <li><a class="lt-pal lt-pal-extra" href="{{ root }}/logistics/stock?pallet={{ rp.id }}" title="Paleta z hali ponad projekcję : {{ rp.items|map(i => i.product ~ ' ' ~ i.cartons)|join(', ') ?: 'pusta' }}">
+                    <span class="lt-box"><i style="flex:1 0 0;background:#b9b1a8"></i></span><span class="lt-base"></span>
+                    <b class="lt-pn">+</b><span class="lt-rp lt-rp-extra">{{ rp.code }}</span>
+                </a></li>
             {% endfor %}
         </ol>
         <div class="lt-edit">
@@ -102,4 +114,39 @@
             </div>
         </div>
     {% endfor %}
+    {% if c.real is defined and (c.real.count or c.real.products|length) %}
+        {# Palettes de la hala et produits : commandé, déjà sur palette, reste à palettiser. #}
+        <div class="lt-real">
+            <table class="lt-pd-table">
+                <caption>Palety z hali ({{ date|date('d.m') }})</caption>
+                <thead><tr><th>Paleta</th><th>Stan</th><th>Zawartość</th><th class="n">Waga</th><th>Projekcja</th></tr></thead>
+                <tbody>
+                {% for rp in c.real.pallets %}
+                    <tr>
+                        <td><a href="{{ root }}/logistics/stock?pallet={{ rp.id }}" target="_blank" rel="noopener">{{ rp.code }}</a></td>
+                        <td><span class="lt-rp lt-rp-in lt-rp-{{ rp.status }}">{{ rp.state }}</span>{% if rp.status == 1 and rp.last %}<div class="lt-small">ostatni skan {{ rp.last|date('H:i') }}</div>{% endif %}</td>
+                        <td class="lt-wrap">{{ rp.items|map(i => i.product ~ ' ' ~ i.cartons)|join(' · ') ?: '— pusta —' }}{% if rp.status == 1 and rp.fill %} <span class="lt-small">/ {{ rp.fill.of }}</span>{% endif %}
+                            {% if rp.unordered %}<div class="lt-rp-extra-t">bez zamówienia na ten dzień : {{ rp.unordered|join(', ') }}</div>{% endif %}</td>
+                        <td class="n">{{ rp.kg|number_format(0, ',', ' ') }} kg</td>
+                        <td>{{ rp.target is not null ? 'nr ' ~ (rp.target + 1) : '' }}{% if rp.target is null %}<span class="lt-rp-extra-t">ponad projekcję</span>{% endif %}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" class="lt-small">Hala nie otworzyła jeszcze żadnej palety dla tego klienta na ten dzień.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <table class="lt-pd-table">
+                <caption>Produkty : zamówione / na paletach</caption>
+                <thead><tr><th>Produkt</th><th class="n">Zamówione</th><th class="n">Na paletach</th><th class="n">Do spaletyzowania</th></tr></thead>
+                <tbody>
+                {% for pr in c.real.products %}
+                    <tr><td>{{ pr.product }}</td><td class="n">{{ pr.ordered|number_format(0, ',', ' ') }}</td><td class="n">{{ pr.on_pallets }}</td>
+                        <td class="n {{ pr.left > 0 ? 'lt-left' : 'lt-done' }}">{{ pr.left|number_format(0, ',', ' ') }}{% if pr.over > 0 %} <span class="lt-rp-extra-t">+{{ pr.over|number_format(0, ',', ' ') }} za dużo</span>{% endif %}</td></tr>
+                {% endfor %}
+                {% set sumO = c.real.products|reduce((s, p) => s + p.ordered, 0) %}{% set sumR = c.real.products|reduce((s, p) => s + p.on_pallets, 0) %}{% set sumL = c.real.products|reduce((s, p) => s + p.left, 0) %}
+                <tr class="lt-pd-osum"><td>Razem</td><td class="n">{{ sumO|number_format(0, ',', ' ') }}</td><td class="n">{{ sumR }}</td><td class="n {{ sumL > 0 ? 'lt-left' : 'lt-done' }}">{{ sumL|number_format(0, ',', ' ') }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
 </article>
