@@ -52,6 +52,7 @@ foreach ([
     "CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, reference VARCHAR(60) NULL, order_description TEXT NULL, status INT DEFAULT 1, expected_shipping_date DATETIME NULL,
         create_order_date DATETIME, update_status_date DATETIME NULL, is_freebie TINYINT DEFAULT 0, order_type ENUM('STANDARD','SUPPLEMENT') NOT NULL DEFAULT 'STANDARD', id_wdt INT NULL, id_proforma INT NULL)",
     'CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton DECIMAL(10,2))',
+    'CREATE TABLE document_wdt (id INT PRIMARY KEY, shipping_date DATE NULL)',
     'CREATE TABLE carrier (id INT PRIMARY KEY, name VARCHAR(80), active TINYINT DEFAULT 1)',
     "CREATE TABLE carrier_vehicle (id INT PRIMARY KEY, id_carrier INT, regis_num VARCHAR(20), driver_name VARCHAR(40) DEFAULT '', driver_surname VARCHAR(40) DEFAULT '', driver_phone VARCHAR(30) DEFAULT '', driver_email VARCHAR(80) DEFAULT '')",
     'CREATE TABLE n_vehicle (id_carrier_vehicle INT PRIMARY KEY, pallet_places INT NULL, max_load_kg INT NULL, departure_time TIME NULL, trips_per_week INT NULL, active TINYINT DEFAULT 1, notes VARCHAR(255) NULL, id_driver INT NULL, updated_by INT NULL)',

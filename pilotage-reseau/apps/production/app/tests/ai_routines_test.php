@@ -77,7 +77,7 @@ foreach ([
     'CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton DECIMAL(10,2), expected_quantity_carton DECIMAL(10,2) NULL)',
     "CREATE TABLE customer_order_changelog (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT NOT NULL, id_user INT NULL, action_type ENUM('create','update','delete') NOT NULL,
         source ENUM('web','api','collector','system') NOT NULL DEFAULT 'web', changed_fields JSON NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-    'CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40), invoiced_date DATE NULL)',
+    'CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40), invoiced_date DATE NULL, shipping_date DATE NULL)',
     'CREATE TABLE shipment_log (id INT AUTO_INCREMENT PRIMARY KEY, shipment_date DATE, id_customer INT, id_wz INT NULL, id_cmr INT NULL, id_wdt INT NULL, id_diff INT NULL, id_employee INT NULL, insert_timestamp DATETIME NULL)',
     'CREATE TABLE palets_delivery (id_palet INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, delivery_date DATE, status INT, last_update_date DATETIME NULL)',
     "CREATE TABLE picking_list_generation (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, source ENUM('api','web') NOT NULL DEFAULT 'web', selected_order_ids_json JSON NOT NULL, generated_at DATETIME NOT NULL)",
@@ -170,14 +170,14 @@ $pdo->prepare("INSERT INTO customer_order_changelog (id_order, id_user, action_t
 $order(601, 2, $day(-2), [10 => 12], ['created' => $day(-5) . ' 09:00:00']);
 $order(602, 4, $day(-4), [10 => 8], ['created' => $day(-6) . ' 09:00:00', 'status' => 3, 'since' => $day(-4) . ' 20:00:00', 'wdt' => 91]);
 $order(603, 1, $T, [10 => 30], ['created' => $day(-3) . ' 09:00:00']);
-$pdo->exec("INSERT INTO document_wdt VALUES (91, 'WDT/0091/2026', '" . $day(-4) . "')");
+$pdo->exec("INSERT INTO document_wdt (id, doc_num, invoiced_date) VALUES (91, 'WDT/0091/2026', '" . $day(-4) . "')");
 $pdo->exec("INSERT INTO shipment_log (id, shipment_date, id_customer, id_wdt) VALUES (90, '" . $day(-4) . "', 4, 91)");
 $pdo->prepare("INSERT INTO n_delivery_stop (ship_date, id_customer, status, reason, note, recorded_at) VALUES (?, 4, 'problem', 'closed', 'Pani Ewa Malinowska nie odebrała, tel. 600 123 456', ?)")
     ->execute([$day(-4), $day(-3) . ' 06:40:00']);
 $pdo->prepare('INSERT INTO n_shipping_assignment (ship_date, id_customer, id_tour, tour_set, id_carrier_vehicle, vehicle_set) VALUES (?, 1, 1, 1, 1, 1)')->execute([$T]);
 // Faktury i KSeF dnia : sans WDT, rejetée par KSeF (message avec NIP et nom du client), acceptée.
 $pdo->exec("INSERT INTO shipment_log (id, shipment_date, id_customer, id_wdt) VALUES (701, '{$T}', 5, NULL), (702, '{$T}', 6, 202), (703, '{$T}', 1, 203)");
-$pdo->exec("INSERT INTO document_wdt VALUES (202, 'WDT/0202/2026', '{$T}'), (203, 'WDT/0203/2026', '{$T}')");
+$pdo->exec("INSERT INTO document_wdt (id, doc_num, invoiced_date) VALUES (202, 'WDT/0202/2026', '{$T}'), (203, 'WDT/0203/2026', '{$T}')");
 $ks = $pdo->prepare('INSERT INTO ksef_submission (id_document_wdt, id_shipment_log, status, environment, ksef_number, error_code, error_message, submitted_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
 $ks->execute([202, 702, 'rejected', 'production', null, '450', 'Błąd : NIP nabywcy 5851234567 niezgodny z danymi (Hotel Wisłoujście, recepcja@wisloujscie.pl)', $T . ' 08:00:00', $T . ' 08:00:00']);
 $ks->execute([203, 703, 'accepted', 'production', '5260001111-20261123-0A1B2C-01', null, null, $T . ' 08:00:00', $T . ' 08:00:00']);
