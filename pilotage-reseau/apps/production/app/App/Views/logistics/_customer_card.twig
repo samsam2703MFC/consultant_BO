@@ -59,6 +59,7 @@
                 </div>
                 <div class="lt-base"></div>
             </div>
+            <div>
             <table class="lt-pd-table">
                 <thead><tr><th>Paleta {{ loop.index }}</th><th class="n">Kartony</th><th class="n">Waga</th></tr></thead>
                 <tbody>
@@ -70,6 +71,19 @@
                     <td class="n"><b class="{{ ld.over_kg ? 'lt-warn' : '' }}">{{ ld.kg|number_format(0, ',', ' ') }} / {{ ld.max_kg|number_format(0, ',', ' ') }} kg</b></td></tr>{% endif %}
                 </tbody>
             </table>
+            {# Z zamówień : skąd są kartony każdego produktu tej palety (kilka zamówień tego samego dnia sumuje się). #}
+            {% set seen = [] %}
+            <div class="lt-pd-orders">
+                {% for i in p.items %}{% set po = i.product_id is defined and i.product_id is not null ? (c.product_orders[i.product_id] ?? []) : [] %}
+                    {% if po and i.product_id not in seen %}{% set seen = seen|merge([i.product_id]) %}
+                        <div class="at-sub"><b>{{ i.product }}</b> — {{ po|length > 1 ? 'z ' ~ po|length ~ ' zamówień' : 'z zamówienia' }} :
+                            {% for o in po %}<a href="{{ root }}/client-orders/{{ o.id }}/edit" title="Otwórz zamówienie">#{{ o.id }}{{ o.reference ? ' · ' ~ o.reference : '' }}</a>{{ o.freebie ? ' (gratis)' : '' }} {{ o.cartons|number_format(0, ',', ' ') }} kart.{{ loop.last ? '' : ' · ' }}{% endfor %}
+                            {% if po|length > 1 %} — razem {{ po|reduce((s, o) => s + o.cartons, 0)|number_format(0, ',', ' ') }} kart.{% endif %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            </div>
             <div class="lt-pd-btns">
                 {% if p.kind == 'stack' and p.mixed_id is defined %}<a class="btn btn-outline-primary btn-sm" href="{{ root }}/products/cartons/mixed/label?pallet={{ p.mixed_id }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Etykieta</a>{% endif %}
                 {% if p.kind != 'full' %}<a class="btn btn-outline-primary btn-sm" href="{{ root }}/products/cartons/mixed?date={{ date }}&amp;customer={{ c.id }}"><i class="bi bi-layers"></i> Warstwy</a>{% endif %}
