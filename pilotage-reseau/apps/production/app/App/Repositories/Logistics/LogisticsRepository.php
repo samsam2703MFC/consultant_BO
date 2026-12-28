@@ -146,6 +146,29 @@ final class LogisticsRepository extends WorkshopRepository
         return $out;
     }
 
+    /**
+     * Vraies palettes du jour (tablette de la hala) : une ligne par palette et par produit, cartons dont c'est la dernière
+     * palette (un carton déplacé ne compte qu'une fois). Palette encore vide : une ligne sans produit.
+     * @return list<array{id_palet:int, id_customer:?int, customer:?string, status:int, last_update_date:?string, id_product:?int, product:?string, ppc:?float, weight_g:?float, cartons:int}>
+     */
+    public function realPallets(string $date): array
+    {
+        return $this->all(
+            "SELECT pd.id_palet, pd.id_customer, COALESCE(NULLIF(TRIM(cu.company), ''), TRIM(CONCAT(cu.name, ' ', cu.surname))) AS customer,
+                    pd.status, pd.last_update_date, cs.id_product, fp.name AS product, fp.ppc, fp.weight AS weight_g, COUNT(cs.id_carton) AS cartons
+             FROM palets_delivery pd
+             LEFT JOIN customer cu ON cu.id = pd.id_customer
+             LEFT JOIN carton_pallet_connection cpc ON cpc.id_palet = pd.id_palet
+                 AND cpc.id_key = (SELECT MAX(x.id_key) FROM carton_pallet_connection x WHERE x.id_carton = cpc.id_carton)
+             LEFT JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
+             LEFT JOIN final_product fp ON fp.id = cs.id_product
+             WHERE pd.delivery_date = ?
+             GROUP BY pd.id_palet, pd.id_customer, customer, pd.status, pd.last_update_date, cs.id_product, fp.name, fp.ppc, fp.weight
+             ORDER BY pd.id_customer, pd.id_palet, fp.name",
+            [$date]
+        );
+    }
+
     /** @return array<int,int> klient => palety zeskanowane na ten dzień */
     public function scannedPallets(string $date): array
     {

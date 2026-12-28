@@ -63,6 +63,8 @@ foreach ([
         stop_order INT NULL, plan_set TINYINT DEFAULT 0, updated_by INT NULL, PRIMARY KEY (ship_date, id_customer))',
     'CREATE TABLE document_cmr (id INT PRIMARY KEY, id_customer INT, id_carrier_vehicle INT NULL)',
     'CREATE TABLE palets_delivery (id_palet INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, delivery_date DATE, status INT, last_update_date DATETIME NULL)',
+    'CREATE TABLE IF NOT EXISTS carton_pallet_connection (id_key INT AUTO_INCREMENT PRIMARY KEY, id_carton INT, id_palet INT)',
+    'CREATE TABLE IF NOT EXISTS carton_stock (id_carton INT AUTO_INCREMENT PRIMARY KEY, id_product INT, status INT)',
     'CREATE TABLE n_mixed_pallet (id INT PRIMARY KEY, ship_date DATE, id_customer INT, pallet VARCHAR(20), height_mm INT NULL, kg DECIMAL(8,2) NULL, confirmed_at DATETIME, confirmed_by INT NULL)',
     'CREATE TABLE n_mixed_pallet_item (id INT AUTO_INCREMENT PRIMARY KEY, id_mixed_pallet INT, position INT, id_final_product INT, cartons INT, layers INT, per_layer INT)',
     // n_delivery_notice exactement comme docs/db/n_schema.sql (migration 062, renommée et réindexée en 070).

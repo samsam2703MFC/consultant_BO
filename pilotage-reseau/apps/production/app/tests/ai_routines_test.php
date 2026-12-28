@@ -80,6 +80,8 @@ foreach ([
     'CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40), invoiced_date DATE NULL, shipping_date DATE NULL)',
     'CREATE TABLE shipment_log (id INT AUTO_INCREMENT PRIMARY KEY, shipment_date DATE, id_customer INT, id_wz INT NULL, id_cmr INT NULL, id_wdt INT NULL, id_diff INT NULL, id_employee INT NULL, insert_timestamp DATETIME NULL)',
     'CREATE TABLE palets_delivery (id_palet INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, delivery_date DATE, status INT, last_update_date DATETIME NULL)',
+    'CREATE TABLE IF NOT EXISTS carton_pallet_connection (id_key INT AUTO_INCREMENT PRIMARY KEY, id_carton INT, id_palet INT)',
+    'CREATE TABLE IF NOT EXISTS carton_stock (id_carton INT AUTO_INCREMENT PRIMARY KEY, id_product INT, status INT)',
     "CREATE TABLE picking_list_generation (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, source ENUM('api','web') NOT NULL DEFAULT 'web', selected_order_ids_json JSON NOT NULL, generated_at DATETIME NOT NULL)",
     "CREATE TABLE n_delivery_stop (id INT AUTO_INCREMENT PRIMARY KEY, ship_date DATE NOT NULL, id_customer INT NOT NULL, id_carrier_vehicle INT NULL, status ENUM('arrived','delivered','problem') NOT NULL,
         reason ENUM('closed','refused','damaged','missing','late','other') NULL, note VARCHAR(500) NULL, recorded_at DATETIME NOT NULL, UNIQUE KEY (ship_date, id_customer))",
