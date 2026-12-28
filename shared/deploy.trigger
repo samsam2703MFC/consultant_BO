@@ -816,3 +816,4 @@
 2026-12-26T17:10:28Z ERP production : réclamations de livraison par palette (migration 282)
 2026-12-27T03:59:00Z Manuels du 27/12 : ERP production, palettes, livraisons aux boutiques, e-mail avec le WZ, réclamations par palette (documentation seulement)
 2026-12-27T09:52:54Z Marketing : versement de vidéos et photos étiquetées dans la médiathèque de TF Buddy (raclette, 10 médias)
+2026-12-28T03:58:36Z Manuels du 28/12 : verser des vidéos et photos étiquetées dans la médiathèque de TF Buddy (documentation seulement)
