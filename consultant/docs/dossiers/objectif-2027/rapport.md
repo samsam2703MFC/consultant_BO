@@ -11,6 +11,7 @@ Ce qui est décidé :
 - Webshop et fidélité dans tous les magasins.
 - Anderlues ouvre en mars, sous réserve. Dour suit en 2028.
 - Le premier robot de cuisson installé avant fin 2027.
+- La marque aide aux transformations d'un magasin seulement s'il respecte tout le standard.
 
 >! [L'objectif chiffré] 60 % de marge brute pour chaque magasin en 2030, contre 48 % aujourd'hui. En 2027, les quiches et tartes à 24,90 € la portent à 51,4 %.
 
@@ -69,6 +70,15 @@ Ce qui est décidé :
 | Tournées fixes pour les bureaux, 3 entreprises par magasin | 2027 |
 | Début du RFID | 2027 |
 | Premier robot de cuisson installé | fin 2027 |
+
+### L'aide de la marque aux transformations
+
+La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, ou prendre en charge une partie des transformations d'un magasin, seulement si tous ces points sont respectés :
+
+- les procédures et les produits du réseau ;
+- l'utilisation stricte du module Social media de l'application ;
+- un scoring positif ;
+- une évaluation trimestrielle positive.
 
 ## 3. La marge : produit, gamme et prix {Marge | gâteau à la part, gamme courte, prix}
 

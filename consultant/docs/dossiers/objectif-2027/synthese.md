@@ -39,6 +39,8 @@
 
 >! [L'objectif chiffré] 60 % de marge brute pour chaque magasin en 2030, contre 48 % aujourd'hui. 51,4 % dès 2027 avec les quiches et tartes à 24,90 €.
 
+> [L'aide de la marque aux transformations] Elle n'est pas obligatoire. La marque investit, ou prend en charge une partie des transformations, seulement si tout est respecté : procédures et produits, utilisation stricte du module Social media de l'application, scoring positif, évaluation trimestrielle positive.
+
 >? [Ce qu'on attend de votre magasin]
 - [ ] Toute l'équipe sur tablette au 1er mars
 - [ ] Toutes les recettes chiffrées fin janvier
