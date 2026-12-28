@@ -818,3 +818,4 @@
 2026-12-27T09:52:54Z Marketing : versement de vidéos et photos étiquetées dans la médiathèque de TF Buddy (raclette, 10 médias)
 2026-12-28T03:58:36Z Manuels du 28/12 : verser des vidéos et photos étiquetées dans la médiathèque de TF Buddy (documentation seulement)
 2026-12-28T14:40:31Z ERP production : détail d'une palette, commandes d'origine des kartony
+2026-12-28T14:49:52Z ERP production : commande d'une palette dans un nouvel onglet
