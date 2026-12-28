@@ -1,6 +1,7 @@
 <?php
 namespace App\Services\Logistics;
 
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Domain\Product\ProductLogistics;
 use App\Exceptions\CustomException;
 use App\Repositories\Logistics\LogisticsRepository;
@@ -104,7 +105,10 @@ final class LogisticsService
             // Détail d'une palette : de quelles commandes viennent les kartony de chaque produit (même produit sur plusieurs commandes).
             $pid = (int) $l['product_id'];
             $byCustomer[$id]['product_orders'][$pid][$oid] ??= ['id' => $oid, 'reference' => (string) ($l['order_reference'] ?? ''),
-                'freebie' => (int) ($l['order_freebie'] ?? 0) === 1, 'cartons' => 0.0];
+                'freebie' => (int) ($l['order_freebie'] ?? 0) === 1, 'cartons' => 0.0,
+                // Une commande déjà wysłana (WDT, W transporcie, Zrealizowane, Przyjęte) compte encore dans le chargement du jour :
+                // on le dit, sinon elle semble manquer dans « Zamówienia » (qui ne montre que les commandes ouvertes).
+                'closed' => self::closedLabel((int) ($l['status'] ?? 0), !empty($l['order_wdt']))];
             $byCustomer[$id]['product_orders'][$pid][$oid]['cartons'] += (float) $l['cartons'];
             $cpp = (int) $l['cpp'];
             $layers = (int) $l['cpl'] * (int) $l['lpp'];
@@ -784,5 +788,14 @@ final class LogisticsService
         if (array_key_exists('active', $input)) $data['active'] = filter_var($input['active'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
         if (array_key_exists('notes', $input)) $data['notes'] = mb_substr(trim((string) $input['notes']), 0, 255) ?: null;
         return $data;
+    }
+
+    /** Commande hors de la liste « Zamówienia » (déjà wysłana) : son statut, sinon '' pour une commande ouverte. */
+    public static function closedLabel(int $status, bool $hasWdt): string
+    {
+        if ($status === CustomerOrderStatus::PENDING) {
+            return $hasWdt ? 'z WDT, w archiwum zamówień' : '';
+        }
+        return (CustomerOrderStatus::labels()[$status] ?? 'zamknięte') . ', w archiwum zamówień';
     }
 }

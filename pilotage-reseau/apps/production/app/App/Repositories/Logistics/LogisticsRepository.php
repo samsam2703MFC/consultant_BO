@@ -99,7 +99,7 @@ final class LogisticsRepository extends WorkshopRepository
     public function dayLines(string $date): array
     {
         return $this->all(
-            "SELECT co.id AS order_id, co.status, co.id_customer, co.reference AS order_reference, IFNULL(co.is_freebie, 0) AS order_freebie,
+            "SELECT co.id AS order_id, co.status, co.id_customer, co.reference AS order_reference, IFNULL(co.is_freebie, 0) AS order_freebie, co.id_wdt AS order_wdt,
                     COALESCE(NULLIF(TRIM(cu.company), ''), TRIM(CONCAT(cu.name, ' ', cu.surname))) AS customer,
                     cu.fac_town AS town, cu.fac_country AS country,
                     cop.id_product AS product_id, fp.name AS product, cop.quantity_carton AS cartons,
