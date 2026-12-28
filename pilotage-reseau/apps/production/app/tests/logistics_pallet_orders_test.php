@@ -34,7 +34,7 @@ $c = ['id' => 5, 'name' => 'Klient testowy', 'pallets' => 3, 'weight_kg' => 300,
     'product_orders' => [7 => [['id' => 101, 'reference' => 'REF-A', 'freebie' => false, 'cartons' => 64.0], ['id' => 102, 'reference' => '', 'freebie' => true, 'cartons' => 32.0]]]];
 $html = $twig->render('logistics/_customer_card.twig', ['c' => $c, 'root' => '/erp', 'date' => '2027-01-01', 'delivery' => [], 'tour_options' => [], 'vehicles' => [], 'all_vehicles' => []]);
 $check(substr_count($html, 'class="lt-pd-orders"') === 3, 'bloc « z zamówień » dans le détail de chaque palette');
-$check(str_contains($html, 'href="/erp/client-orders/101/edit"') && str_contains($html, 'href="/erp/client-orders/102/edit"'), 'lien vers chaque commande');
+$check(str_contains($html, 'href="/erp/client-orders/101/edit" target="_blank" rel="noopener"') && str_contains($html, 'href="/erp/client-orders/102/edit" target="_blank" rel="noopener"'), 'lien vers chaque commande, dans un nouvel onglet');
 $check(str_contains($html, '#101 · REF-A') && str_contains($html, '(gratis)') && str_contains($html, 'z 2 zamówień') && str_contains($html, 'razem 96 kart.'), 'numéro, référence, gratis, total');
 $check(substr_count($html, '<b>Bagietka test</b> — ') === 3, 'une ligne par produit et par palette');
 $tbl = strpos($html, '</table>'); $ord = strpos($html, 'lt-pd-orders'); $btn = strpos($html, 'lt-pd-btns');
