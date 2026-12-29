@@ -1,6 +1,6 @@
 # Proposer un horaire à partir des fiches
 
-Date : 29/12/2026. État : **à valider par Sam**, rien n'est codé. Maquettes : `panel/docs/maquettes/proposition-horaire/`.
+Date : 29/12/2026. État : **validé par Sam le 29/12/2026 (« Coder la maquette »), codé le même jour**, pas en ligne. Maquettes : `panel/docs/maquettes/proposition-horaire/`.
 
 ## Pourquoi
 

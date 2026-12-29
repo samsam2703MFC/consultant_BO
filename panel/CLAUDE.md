@@ -8,7 +8,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   magasin (`/production`), le résultat au téléphone, l'app employés (`/employee`), les primes et les grands prix. Le
   pointage (l'app, `/borne`, la caisse) est retiré le 19/11/2026 ; ses tables `panel_mot_pointage` et `_borne` restent.
 - **Tables** : `panel_*` (`panel_aia_*` pour l'assistant, `panel_mot_*` pour l'app employés et les primes,
-  `panel_boite_*` pour la boîte mail, `panel_equipe_*` pour Mon équipe : la matrice A B C D, les roulements, les options du magasin, les tâches posées dans les temps morts, les absences (`panel_equipe_absence`) ; `panel_tournee*` : les tournées de la page Commandes jusqu'au 03/12/2026, restées en base, ni lues ni écrites).
+  `panel_boite_*` pour la boîte mail, `panel_equipe_*` pour Mon équipe : la matrice A B C D, les roulements, les options du magasin, les tâches posées dans les temps morts, les absences (`panel_equipe_absence`), les conditions d'horaire (`panel_equipe_souhait`) ; `panel_tournee*` : les tournées de la page Commandes jusqu'au 03/12/2026, restées en base, ni lues ni écrites).
 - **Code** : `src/` (les anciens `panel/src/*` et les modules propres au dashboard), `panel/apps/employee/` (l'app
   employés, dépendances commises dans `vendor/`), écrans `public/`. L'index de l'API du dashboard :
   `panel/public/dashboard/api-index.json`, régénéré par `python3 panel/tools/dashboard-api-index.py` après chaque route.
@@ -26,6 +26,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Le chiffre de l'assistant** (`src/equipe_chiffre.php`, 29/11/2026) : dans l'assistant de la semaine, le CA d'un jour à venir est le même jour N-1
   (364 jours plus tôt) × le coefficient des 8 dernières semaines (« N-1 +6 % »), d'où la fourchette de budget (cible → palier rouge) ; l'étape 1 le montre en
   tableau, sans badge (variante A) ; les grosses commandes N-1 (250 € et plus) pour info ; les propositions coupent d'abord dans les temps morts. Sans N-1, le budget du mois.
+  **L'horaire proposé** (option `proposition`, 29/12/2026, Sam : « en fonction du CA, du jour… ça nous pond un horaire », « Coder la
+  maquette » ; `docs/maquettes/proposition-horaire`, conception `docs/superpowers/specs/2026-12-29-proposition-horaire-design.md`) :
+  `src/equipe_horaire.php` (préfixe `eqh`), un calcul, sans modèle d'IA : mêmes données, même horaire.
+  - Les conditions de chacun sont dans l'onglet « Horaire » de sa fiche (jours, heures, week-ends, avec qui, seul·e au
+    comptoir, ouvrir, fermer), chiffrées dans `panel_equipe_souhait`, préremplies par les disponibilités de l'app ; lues par le
+    magasin ou le siège seulement, jamais au journal ni au modèle d'IA. Seul·e au comptoir : seulement si la fiche le dit.
+  - Les créneaux : le comptoir de l'ouverture à la fermeture, la production d'habitude (les semaines passées), des renforts dans
+    le budget du jour. « Jamais » ne se force pas : un créneau que personne ne peut tenir reste vide et dit pourquoi ; « à éviter »
+    se prend en dernier et se dit.
+  - L'assistant de la semaine : la première carte, puis « L'horaire proposé » (un absent : l'horaire se refait ; « Choisir
+    quelqu'un »). Rien dans TF Buddy avant la dernière étape. `GET /dashboard/equipe/semaine/proposer`,
+    `GET|POST /dashboard/equipe/personne/horaire`.
+  - Le **Spécialiste R.H.** de l'Assistant IA : « Propose-moi l'horaire… » (`horaire` à la FIN d'`amSchema`) ; `eqhAssistant` refait
+    le même calcul et écrit la réponse à la place du modèle ; la réponse gardée ne nomme personne ; « Ouvrir l'horaire proposé »
+    ouvre l'étape 2 (`DashEquipe.proposer`).
+  - L'écran ne dit jamais qu'un horaire est légal : temps partiel, étudiants et mineurs sont à voir avec le secrétariat social.
+    Un jour fermé exceptionnellement (1er janvier) n'est pas connu du calcul : ses services se retirent à la main.
+  - Tests : `php panel/bin/tests_equipe_horaire.php` ; gestes : `node docs/maquettes/proposition-horaire/capturer-code.cjs`.
   **Les horaires coupés** (option `coupes`, 29/11/2026, « libre pour les franchisés ») : chaque magasin l'allume et règle ses seuils ; l'assistant peut couper un service en deux sur un creux habituel.
   **Deux lignes dans la fenêtre d'un service** (09/12/2026, Sam : « je peux mettre 2 lignes dans l'éditeur, il compte alors comme 2 blocs » ; maquette
   `docs/maquettes/editeur-deux-lignes` validée : « 1 oui 2 oui ») : sans option, la fenêtre porte tous les services de la personne ce jour-là en lignes ; tirer dans un
