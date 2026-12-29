@@ -148,7 +148,7 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 >! [En bref]
 - Tout se fait sur la tablette.
 - Le même comptoir partout.
-- Des contrôles réguliers, et une sanction si les outils ne sont pas utilisés.
+- Des contrôles obligatoires, exigés par la marque, et une sanction si les outils ne sont pas utilisés.
 
 ### La tablette, obligatoire au 1er mars
 
@@ -162,6 +162,8 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 
 - Un seul plan du comptoir pour tout le réseau, sur la tablette.
 - Chaque changement arrive le même jour partout.
+
+> [La confiance n'exclut pas le contrôle] Faire confiance à son équipe ne remplace pas le contrôle. C'est la marque qui l'exige. Vu les résultats de 2026, le contrôle devient une obligation.
 
 ### Les contrôles
 

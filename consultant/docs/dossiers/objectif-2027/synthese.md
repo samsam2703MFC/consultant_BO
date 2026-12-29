@@ -53,7 +53,7 @@
 
 [[col]]
 
-> [Tenir notre ligne] Par rapport à il y a 20 ans, tout va beaucoup plus vite et les tendances changent très vite. Nous devons tenir notre ligne, toujours.
+> [Tenir notre ligne] Par rapport à il y a 20 ans, tout va beaucoup plus vite et les tendances changent très vite. Nous devons tenir notre ligne, toujours. La confiance n'exclut pas le contrôle : la marque l'exige.
 
 [[fin]]
 
