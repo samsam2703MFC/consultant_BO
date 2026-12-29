@@ -35,11 +35,11 @@
 
 | Quoi | Comment | Quand |
 | --- | --- | --- |
-| Suivi du magasin | visio avec le consultant, chiffres relus avant l'appel, actions notées | chaque semaine ou tous les 15 jours (proposition) |
-| Contrôle | visite de constatation sur la tablette | fréquence à fixer |
+| Suivi du magasin | visio avec le consultant, chiffres relus avant l'appel, actions notées | tous les 15 jours (magasins de plus de 3 ans ou sans problème) ; chaque semaine pour ceux qui en ont besoin |
+| Contrôle | visite de constatation : suivi des procédures, sur la tablette | fréquence à fixer |
 | Formation | nouveaux franchisés formés dans nos magasins | avant l'ouverture |
 | Campagnes | supports et prix conseillés fournis | 8 semaines avant |
-| Questions | une demande écrite, par le helpdesk de l'application | délai de réponse à fixer (proposition) |
+| Questions | une demande écrite, par le helpdesk de l'application | délai de réponse à fixer |
 
 >! [Ce que le franchiseur ne fait pas] Il ne gère pas le quotidien du magasin : équipe, planning, petits problèmes. C'est le rôle du franchisé.
 
@@ -49,4 +49,4 @@
 - [ ] Poser ses questions par écrit, au bon endroit
 - [ ] Appliquer les consignes de la marque
 
-~ Les lignes marquées « proposition » ne sont pas encore décidées.
+~ Le délai de réponse aux questions n'est pas encore décidé.
