@@ -7,7 +7,7 @@ if (src.split('window.DashEquipe = {').length !== 2) { console.log('KO  equipe.j
 const el = () => new Proxy(function () {}, { get: (t, k) => k === 'querySelectorAll' ? () => [] : k === 'isConnected' ? true : k === Symbol.toPrimitive ? () => '' : k === 'classList' ? { add() {}, remove() {}, toggle() {} } : k === 'style' || k === 'dataset' ? {} : k in t ? t[k] : () => null, set: (t, k, v) => { t[k] = v; return true; } });
 const w = { location: { search: '', hash: '' }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} } };
 const ctx = { window: w, document: { addEventListener() {}, createElement: el, querySelector: () => null, body: el(), activeElement: null }, localStorage: w.localStorage, location: w.location, navigator: {}, console, setTimeout, clearTimeout, setInterval: () => 0, URLSearchParams, Intl, Date, Math, JSON, Promise, fetch: () => new Promise(() => {}) };
-vm.createContext(ctx); vm.runInContext(src.replace('window.DashEquipe = {', 'window.__t = { st, asPropositions, asRetenus, asPlanningAbs, asAppliquer, asRefaire, rendAssistant, asProposee, asQuatre };\n  window.DashEquipe = {'), ctx);
+vm.createContext(ctx); vm.runInContext(src.replace('window.DashEquipe = {', 'window.__t = { st, asPropositions, asRetenus, asPlanningAbs, asAppliquer, asRefaire, rendAssistant, asProposee, asQuatre, asPlTaches };\n  window.DashEquipe = {'), ctx);
 const T = w.__t, st = T.st, J = [...Array(7)].map((_, i) => '2027-01-' + String(4 + i).padStart(2, '0'));
 const V = { id: 1, nom: 'Vente', secteur: null }, B = { id: 2, nom: 'Boulanger', secteur: 3 }, pers = (id, nom, postes) => ({ id, nom, actif: true, taux: 15, postes, secteurs: postes.map(p => p.secteur).filter(Boolean), contrat: null, franchise: false });
 const sv = (cle, employe, de, a, section) => ({ cle, employe, date: J[0], de, a, section, sectionNom: section, role: 'base' });
@@ -53,6 +53,8 @@ h = T.asProposee(r.A, r.P)[0]; verif('… et « à revoir » dit les heures sans
 r = lundi([Object.assign({}, Anna, { contrat: 'temporary_work' }), Bob], [trois[0]], { 1: c('c', { seul: true }), 2: c('c', { seul: true }) }, { etats: { 1: 'a' }, motifs: { 1: 'nonpaye' } });
 r.P.jours[0].services = [{ id: 50, employe: 1, de: '06:45', a: '12:15' }]; r.A.PAmemo = null; r.A.Pmemo = null; r.A.props = T.asPropositions(T.asPlanningAbs(r.A, r.P), T.asRetenus(r.A), null, null, r.A.H.conditions);
 h = T.asQuatre(r.A, r.P)[0]; verif('l’absente non payée déjà au planning : son remplaçant reste', r.A.props.length === 0 && /<td class="num">1<\/td>/.test(h) && /à retirer par « Absence ou congé » : Anna X/.test(h), [r.A.props.map(p => p.t), h.match(/eqp-note[^<]*<?/g)]);
+verif('… et ne reçoit pas de tâche', T.asPlTaches(r.A, r.P).jours[0].services.length === 0);
+r.P.aujourdhui = J[1]; r.A.PAmemo = null; verif('… un jour déjà passé, travaillé, reste compté', T.asPlanningAbs(r.A, r.P).jours[0].services.length === 1 && !/à retirer par/.test(T.asQuatre(r.A, r.P)[0])); r.P.aujourdhui = '2026-12-29'; r.A.PAmemo = null;
 r.A.base = 'recopie'; r.A.R = { propositions: [] }; verif('la semaine passée : inchangée', T.asPlanningAbs(r.A, r.P).jours[0].services.length === 1); r.A.base = 'proposition';
 // Le recalcul en échec ne ferme pas les autres bases.
 r.A.hErr = 'le panel ne répond pas'; r.A.chargement = false; const suite = () => /data-eqp-as-suite="1" disabled/.test(T.rendAssistant());

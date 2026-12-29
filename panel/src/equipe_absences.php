@@ -557,7 +557,7 @@ function wr_equipe_absence_annuler(): array
         if (($x = eqpBonMagasin($shop, 'les écritures du planning')) !== null) { return $x; }
     }
     @set_time_limit(180);
-    $ok = 0; $echecs = []; $dernier = null; $rentre = [];
+    $ok = 0; $echecs = []; $dernier = null;
     foreach ($L as $l) {
         // Une absence non payée : son service revient au panel ; sans lui, l'absence reste.
         if (!$l['payee']) {
@@ -576,20 +576,7 @@ function wr_equipe_absence_annuler(): array
         }
         Db::exec('DELETE FROM panel_equipe_absence WHERE shop_id = ? AND id = ?', [(string) $shop, $l['id']]);
         $ok++;
-        $k = $l['employe'] . '|' . $l['du'] . '|' . $l['au'] . '|' . $l['motif'];
-        $rentre[$k] = min($rentre[$k] ?? '9999-12-31', $l['date']);
         if ($dernier !== null) { break; }
-    }
-    // Rentrée plus tôt : ce qui reste de l'absence finit la veille du premier jour annulé, s'il n'en reste rien après
-    // (29/12/2026 : l'horaire proposé compte une absence par sa période).
-    foreach ($rentre as $k => $jour) {
-        [$emp, $du, $au, $motif] = explode('|', $k);
-        try {
-            $q = ' FROM panel_equipe_absence WHERE shop_id = ? AND employe_id = ? AND periode_du = ? AND periode_au = ? AND motif = ?'; $v = [(string) $shop, (int) $emp, $du, $au, $motif];
-            if ($jour > $du && Db::rows('SELECT id' . $q . ' AND jour >= ? LIMIT 1', [...$v, $jour]) === []) {
-                Db::exec('UPDATE panel_equipe_absence SET periode_au = ? WHERE shop_id = ? AND employe_id = ? AND periode_du = ? AND periode_au = ? AND motif = ?', [date('Y-m-d', strtotime($jour . ' -1 day')), ...$v]);
-            }
-        } catch (Throwable $e) { /* la période reste : la personne ne serait pas proposée ces jours-là */ }
     }
     if ($ok > 0) {
         try { journalAdd('Magasin ' . $shop, 'Planning', null, 'Mon équipe : absence annulée (' . $ok . ' service' . ($ok > 1 ? 's' : '') . ', employé ' . $L[0]['employe'] . ')'); }

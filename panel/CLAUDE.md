@@ -46,8 +46,8 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     fermeture exceptionnelle n'est pas connue : ses services se retirent à la main.
   - Ce qui ne se lit pas ne passe jamais pour « libre » : un jour du planning, les absences, les postes ou les conditions
     muets, rien ne se propose (`error`) ; une fiche illisible, la personne n'est pas placée et c'est dit. Une absence compte par
-    sa période (`eqhAbsences`), même posée avant la semaine planifiée ; annuler la fin d'une absence l'écourte
-    (`wr_equipe_absence_annuler`) ; les week-ends du mois, avant et après. Sans session du magasin, l'écran dit de se connecter.
+    sa période (`eqhAbsences`), même posée avant la semaine planifiée (annuler
+    une partie d'une absence ne change pas sa période : l'écourter à l'annulation effacerait un congé pas encore planifié) ; les week-ends du mois, avant et après. Sans session du magasin, l'écran dit de se connecter.
   - Étapes 2 à 4 : chaque service compte dans la section de son créneau (`asSection`, `asComptoir`), pas dans les postes de la
     personne ; une proposition du chiffre respecte seul·e, ouvrir, fermer et les heures minimum ; « à revoir » dit qui reste seul·e.
     Un absent non payé déjà au planning n'y compte plus ; ses services restent dans TF Buddy, l'étape 4 dit de les retirer.

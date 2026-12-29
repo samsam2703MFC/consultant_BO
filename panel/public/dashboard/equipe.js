@@ -1251,14 +1251,14 @@
    *  l'incapacité (`P.suites`, la suite d'une maladie). Leur coût reste ; elles ne sont pas des présences. */
   function asPlanningAbs(A, P) {
     const Q = asPlanning(A, P), S = asPayes(A, P), sig = asSig(A);
-    // L'horaire proposé s'est refait sans les absents : un service déjà au planning d'un absent non payé n'est plus une présence.
+    // L'horaire proposé s'est refait sans les absents : un service à venir, déjà au planning, d'un absent non payé n'est plus une présence.
     const np = id => A.base === 'proposition' && A.etats[id] === 'a' && !S.has(id);
     if (A.PAmemo && A.PAmemo.Q === Q && A.PAmemo.sig === sig) { return A.PAmemo.R; }
     const LA = asAbsents(A, P), au = plus(A.du, 6);
     const ligne = (J, id, emp, de, a) => { const mo = asMotif(A, emp), s = (P.suites || {})[emp];
       return { id, service: id, employe: emp, motif: mo, payee: true, jour: jourDe(J.date, mo === 'maladie' && s ? s.debut : A.du), du: A.du, au, de, a }; };
     const R = !S.size && !(Q.employes || []).some(e => np(e.id)) ? Q : Object.assign({}, Q, { jours: Q.jours.map(J0 => {
-      const J = (J0.services || []).some(s => np(s.employe)) ? Object.assign({}, J0, { _abs: null, services: J0.services.filter(s => !np(s.employe)) }) : J0;
+      const J = J0.date >= (P.aujourdhui || '') && (J0.services || []).some(s => np(s.employe)) ? Object.assign({}, J0, { _abs: null, services: J0.services.filter(s => !np(s.employe)) }) : J0;
       const M = LA.filter(p => p.date === J.date), D = (J.services || []).filter(s => S.has(s.employe));
       if (!M.length && !D.length) { return J; }
       return Object.assign({}, J, { _abs: null, services: [...(J.services || []), ...M.map(p => ({ id: 'aa' + p.k, employe: p.employe, de: hh(p.de), a: hh(p.a) }))],
@@ -1549,7 +1549,7 @@
     const L = asAppliquer(asRetenus(A), A.props, A.coches), B = asBilan(P, L), eq = equipeDe(P), nT = L.length + LA.length;
     const longs = L.filter(p => { const h = horsDuree(P, p.de, p.a); return h && !(p.coupe && h === 'court'); });   // une partie d'horaire coupé n'est pas « trop courte »
     const absNp = Object.keys(A.etats).filter(k => A.etats[k] === 'a' && !Sp.has(+k)).map(k => (eq.get(+k) || {}).nom).filter(Boolean);
-    const dejaNp = A.base === 'proposition' ? [...eq.values()].filter(e => A.etats[e.id] === 'a' && !Sp.has(e.id) && P0.jours.some(J => (J.services || []).some(s => s.employe === e.id))).map(e => e.nom) : [];
+    const dejaNp = A.base === 'proposition' ? [...eq.values()].filter(e => A.etats[e.id] === 'a' && !Sp.has(e.id) && P0.jours.some(J => J.date >= (P0.aujourdhui || '') && (J.services || []).some(s => s.employe === e.id))).map(e => e.nom) : [];
     const absP = [...Sp].filter(k => eq.get(k)).map(k => eq.get(k).nom + ' (' + ABS_MOTIFS[asMotif(A, k)].nom.toLowerCase() + ')'), rev = Object.keys(A.etats).filter(k => A.etats[k] === 'r').map(k => (eq.get(+k) || {}).nom).filter(Boolean);
     const lignes = B.CJ.map((C, i) => { const K = A.base === 'proposition' ? asComptoir(A, P, L, C, P.jours[i].date) : null, cpt = K ? { trous: K.trous } : C.lin.find(l => l.comptoir), vides = C.lin.filter(l => !l.comptoir && l.vide && C.sv.length);
       return `<tr><td>${esc(court(P.jours[i].date))}</td><td class="num">${C.presents}</td><td class="num">${fH(C.h)}</td><td>${C.pct != null && C.h ? marq(P, C.pct) : '—'}</td><td>${C.sv.length && ((cpt && cpt.trous.length) || (K && K.seuls.length)) ? [...cpt.trous.map(([a, b]) => `<span class="eqp-as-ko"${K ? ' title="Personne au comptoir"' : ''}>${hc(a)}–${hc(b)}</span>`), ...(K ? K.seuls : []).map(s => `<span class="eqp-as-ko" title="Sa fiche ne permet pas d’être seul·e au comptoir">${esc(((eq.get(s.employe) || {}).nom || '').split(' ')[0])} seul·e ${hc(s.de)}–${hc(s.a)}</span>`)].join(', ') : (C.sv.length ? '<span class="eqp-as-ok">✓</span>' : '—')}</td><td>${vides.length ? vides.map(l => `<span class="eqp-as-ko">${esc(l.nom)}</span>`).join(', ') : (C.sv.length ? '<span class="eqp-as-ok">✓</span>' : '—')}</td></tr>`; }).join('');
@@ -1640,6 +1640,7 @@
   }
   /** L'étape « Les temps morts » de l'assistant. */
   function asTaches(A, P) {
+    P = asPlTaches(A, P);
     if (!A.T) { return [`<p class="eqp-as-q">Les temps morts du comptoir</p><div class="eqp-err">Les temps morts ne se lisent pas : ${esc(A.Terr || '—')}. Les tâches gardent leur heure.</div>`, '']; }
     const L = asAppliquer(asRetenus(A), A.props, A.coches), R = asPoser(P, L, A.T, A.tOff), eq = equipeDe(P), cfg = new Map((A.T.taches || []).map(t => [t.code, t]));
     const pr = id => (((eq.get(id) || {}).nom) || '').split(' ')[0];
@@ -1669,7 +1670,9 @@
     return [corps, `<b>${R.places.length}</b> tâche${R.places.length > 1 ? 's' : ''} posée${R.places.length > 1 ? 's' : ''} dans les creux · ${R.nonPlaces.length} garde${R.nonPlaces.length > 1 ? 'nt' : ''} leur heure`];
   }
   /** Garder les tâches posées (après la création de la semaine) : leur nombre, ou null. */
-  const asGarderTaches = (A, P, L) => (st.opts.taches && A.T ? envoyer('POST', '/dashboard/equipe/semaine/taches', { du: A.du, places: asPoser(P, L, A.T, A.tOff).places }).then(r => r.places).catch(() => null) : Promise.resolve(null));
+  /** Le planning où les tâches se posent : dans l'horaire proposé, un absent n'en reçoit pas. */
+  const asPlTaches = (A, P) => A.base === 'proposition' ? asPlanningAbs(A, P) : P;
+  const asGarderTaches = (A, P, L) => (st.opts.taches && A.T ? envoyer('POST', '/dashboard/equipe/semaine/taches', { du: A.du, places: asPoser(asPlTaches(A, P), L, A.T, A.tOff).places }).then(r => r.places).catch(() => null) : Promise.resolve(null));
   /** La ligne du jour : les tâches posées dans les creux ; les fixes, et celles restées à leur heure, en pointillé. */
   function ligneTaches(P, J, C, X, W, H0, H1) {
     const TC = P.taches; if (!TC) { return ''; }
