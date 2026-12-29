@@ -3216,6 +3216,15 @@ body.ia-ouvert{overflow:hidden}
 .ia-ferme [data-iaq]{opacity:.45;pointer-events:none}
 /* Une question sans réponse : la proposition de la transmettre au bureau (05/12/2026, maquette
    docs/maquettes/assistant-sans-reponse-helpdesk), sous la réponse ou sous l'erreur. */
+/* L'horaire proposé par le Spécialiste R.H. (29/12/2026, maquette panel/docs/maquettes/proposition-horaire). */
+.ia-ho{margin-top:12px}
+.ia-ho-l{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--row-line);font-size:13px}
+.ia-ho-l span+span{text-align:right}
+.ia-ho-l .bon{color:var(--green)}
+.ia-ho-l .ko{color:var(--stop)}
+.ia-ho-l .so{color:var(--prize-ink)}
+.ia-ho p{margin:-4px 0 9px;font-size:12px;color:var(--muted)}
+.ia-ho .btn{margin-top:12px}
 .ia-hd{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--color-border-tertiary);font-size:13px}
 .ia-hd p{margin:0}.ia-hd .m{display:block;font-size:12px;color:var(--color-text-muted);margin-top:2px}.ia-hd .b{display:flex;gap:8px;flex:none}
 .ia-hd .ok{color:var(--green)}.ia-hd .att{color:var(--prize-ink)}.ia-hd .ko{display:block;color:var(--stop);margin-bottom:4px}

@@ -53,6 +53,19 @@ verif('Fatima absente : aucun service, et pas dans les choix', !in_array(2, arra
 $r = eqhResume($R, $R['_plan']);
 verif('le résumé : les mêmes services et trous', $r['services'] === count($R['services']) && count($r['trous']) === count($R['trous']) && $r['cout'] === round($r['heures'] * 15, 2) && $r['ca'] === 13100.0, $r);
 verif('le résumé : le budget de la cible au rouge', is_array($r['budget']) && $r['budget'][0] < $r['budget'][1], $r['budget']);
+verif('le résumé : rien au planning avant, donc rien de « déjà »', $r['deja'] === 0, $r['deja']);
+// Le Spécialiste R.H. : le même calcul, sa réponse écrite par le serveur.
+$RH = ['id' => 'recruteur'];
+$dem = static fn (string $sem = '', string $d = 'oui') => ['titre' => 'Inventé', 'resume' => 'Emma fera 40 h.', 'chiffres' => [['valeur' => '40 h', 'libelle' => 'Emma']], 'points' => [['titre' => 'x', 'texte' => 'y']], 'priorites' => [['titre' => 'x', 'constat' => '', 'gain' => '', 'ecran' => 'planning']], 'visuels' => [['x' => 1]], 'suites' => ['?'], 'sansReponse' => true, 'horaire' => ['demande' => $d, 'semaine' => $sem]];
+verif('un autre agent, ou une autre question : pas d’horaire', eqhAssistant($dem(), ['id' => 'acheteur'], 4) === null && eqhAssistant($dem('', 'non'), $RH, 4) === null && eqhAssistant(['titre' => 'x'], $RH, 4) === null);
+foreach ([['2026-12-02', '2026-11-30'], ['2026-11-19', '2026-11-16'], ['', '2026-11-23'], ['2026-11-15', '2026-11-23'], ['2027-11-01', '2026-11-23'], ['2026-02-31', '2026-11-23'], ['lundi', '2026-11-23']] as [$dit2, $veut]) {
+    verif("la semaine « $dit2 » : $veut", eqhSemaineVoulue($dit2, '2026-11-19') === $veut, eqhSemaineVoulue($dit2, '2026-11-19'));
+}
+verif('la semaine dite', eqhSemaineDite('2026-11-30') === '30 novembre au 6 décembre' && eqhSemaineDite('2026-12-07') === '7 au 13 décembre' && eqhSemaineDite('2026-12-28') === '28 décembre au 3 janvier' && eqhSemaineDite('2027-02-01') === '1er au 7 février', eqhSemaineDite('2027-02-01'));
+$ph = ['du' => '2026-11-30', 'heures' => 157.5, 'budget' => [145.8, 171.6], 'fichesVides' => 0, 'trous' => [['date' => '2026-12-02', 'de' => '12:45', 'section' => 'Comptoir', 'pourquoi' => 'Inès ne peut pas être seul·e']]];
+verif('la phrase de la maquette', eqhPhrase($ph) === 'L’horaire du 30 novembre au 6 décembre est prêt : 157,5 h pour un budget de 145,8 à 171,6 h. Il reste un trou, mercredi après-midi au comptoir.', eqhPhrase($ph));
+$ph['trous'][] = ['date' => '2026-12-03', 'de' => '05:00', 'section' => 'Pâtisserie', 'pourquoi' => '']; $ph['budget'] = null; $ph['fichesVides'] = 2;
+verif('deux trous, pas de budget, des fiches vides', eqhPhrase($ph) === 'L’horaire du 30 novembre au 6 décembre est prêt : 157,5 h. Il reste 2 trous : mercredi après-midi au comptoir, jeudi matin en pâtisserie. 2 personnes n’ont encore aucune condition sur leur fiche.', eqhPhrase($ph));
 // La semaine en partie remplie : ce qui est au planning reste, le reste se propose autour.
 PanelApi::$reponses['/shops/4/schedule?date=' . $J(0)] = [$sv(1, 2, $J(0), '06:45', '13:00')];
 $R2 = eqhSemaine(4, $DU);
@@ -105,7 +118,19 @@ verif('le siège lit l’horaire proposé ; le planning brut ne sort pas', $c ==
 verif('aucune condition ni remarque dans la proposition', !str_contains(json_encode($r), 'SECRET') && !str_contains(json_encode($r), 'EEEEE'));
 foreach (['', '2026-13-01', $J(1), $J(7 * 40)] as $faux) { [, $c] = $appel('GET', $S, ['shop' => '4', 'du' => $faux]); verif('du refusé : « ' . $faux . ' »', $c === 422, $c); }
 [, $c] = $appel('GET', $S, ['shop' => '4', 'du' => $DU, 'absents' => '1;2']); verif('absents refusés', $c === 422, $c);
-Db::$options = '{"assistant":true}';
+// Le Spécialiste R.H., bout à bout : les chiffres sont ceux de la route, rien du modèle ne reste.
+$rh = eqhAssistant($dem($J(2)), $RH, 4); $txt = json_encode($rh['reponse'], JSON_UNESCAPED_UNICODE);
+verif('le Spécialiste R.H. : la semaine, les services et les trous de la route', $rh['horaire']['du'] === $DU && $rh['horaire']['services'] === count($r['services']) && count($rh['horaire']['trous']) === count($r['trous']), $rh['horaire']);
+verif('sa réponse : le texte du serveur, plus rien du modèle', str_starts_with($rh['reponse']['titre'], 'L’horaire du ') && str_contains($rh['reponse']['resume'], 'est prêt') && !str_contains($txt, '40 h') && $rh['reponse']['chiffres'] === [] && $rh['reponse']['priorites'] === [] && $rh['reponse']['suites'] === [] && $rh['reponse']['sansReponse'] === false, $rh['reponse']);
+verif('la réponse gardée ne nomme personne ; l’horaire de l’écran ne porte ni condition ni remarque', !preg_match('/Emma|Fatima|Karim|Inès|Marc/u', $txt) && !preg_match('/SECRET|EEEEE|JJJJJ/', json_encode($rh['horaire'])), $txt);
+$QUI = ['role' => 'magasin', 'nom' => 'Zoé', 'shops' => ['5']]; $x = eqhAssistant($dem(), $RH, 4);
+verif('une session d’un autre magasin : pas d’horaire', $x['horaire'] === null && str_contains($x['reponse']['resume'], 'session de ce magasin'), $x);
+$QUI = null; verif('sans session : pas d’horaire', eqhAssistant($dem(), $RH, 4)['horaire'] === null);
+$QUI = ['role' => 'siege', 'nom' => 'Siège', 'shops' => []];
+$g0 = PanelApi::$reponses; PanelApi::$reponses = []; $x = eqhAssistant($dem(), $RH, 4); PanelApi::$reponses = $g0;
+verif('le panel muet : pas d’horaire, c’est dit', $x['horaire'] === null && $x['reponse']['resume'] !== '', $x);
+Db::$options = '{"assistant":true}'; $x = eqhAssistant($dem(), $RH, 4);
+verif('option éteinte : il dit où l’allumer', $x['horaire'] === null && str_contains($x['reponse']['resume'], 'Mon équipe › Options'), $x);
 foreach ([$P, $S] as $p) { [$r, $c] = $appel('GET', $p, ['shop' => '4', 'id' => '1', 'du' => $DU]); verif('option éteinte : ' . $p, $c >= 400 && !isset($r['services']) && !isset($r['conditions']), [$c, $r]); }
 $ecrits = array_filter(Db::$exec, static fn ($x) => !str_contains($x[0], 'ceo_app_setting') && !str_contains($x[0], 'CREATE TABLE') && !str_contains($x[0], 'panel_equipe_souhait'));
 verif('rien d’autre n’est écrit', $ecrits === [], $ecrits);

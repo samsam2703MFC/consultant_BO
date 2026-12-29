@@ -45,7 +45,7 @@ const AGT_AGENTS = [
     'assistant-direction' => ['nom' => 'Assistant de direction', 'code' => 'MET-21', 'fonction' => 'Ce qui reste à faire, les rappels', 'moteur' => 'commun',
         'questions' => ['Comment va ma journée ?', 'Que dois-je faire en premier aujourd’hui ?', 'Comment s’est passée ma semaine ?']],
     'recruteur' => ['nom' => 'Spécialiste R.H.', 'code' => 'MET-24', 'fonction' => 'Horaires, heures, budget de l’équipe', 'moteur' => 'commun',
-        'questions' => ['Mes salaires collent-ils à mes ventes ?', 'Quel jour ai-je trop d’heures ?', 'Mon équipe est-elle bien placée aux heures de pointe ?']],
+        'questions' => ['Propose-moi l’horaire de la semaine prochaine', 'Mes salaires collent-ils à mes ventes ?', 'Quel jour ai-je trop d’heures ?', 'Mon équipe est-elle bien placée aux heures de pointe ?']],
     // Les offres aux clients (05/12/2026, maquette docs/maquettes/assistant-offres ; Sam : « la concurrence est un point
     // important de la gestion commerciale ») : quatre questions, la concurrence gardée.
     'specialiste-vente' => ['nom' => 'Spécialiste vente', 'code' => 'MET-27', 'fonction' => 'Offres, bureaux, livraison, panier', 'moteur' => 'vente',
@@ -624,6 +624,11 @@ function agtCadre(array $a): string
         $t .= "- Quand le franchisé nomme des produits ou une famille à mettre en avant dans ses posts (« des posts sur les croissants et les couques », « un post sur le pain pour samedi »), tu écris dans « produits.noms » chaque nom tel qu'il le dit, un par élément, sans en ajouter ni en inventer, et tu remplis « posts » comme d'habitude. Sauf pour un message à faire passer (ci-dessus) : alors « produits.noms » reste vide. Tu ne connais pas son catalogue : le serveur cherche ces noms dans la gamme en cours, les campagnes du réseau et le webshop du magasin, coche ce qu'il trouve à droite et demande quand plusieurs produits répondent ; tu ne cites donc ni produit ni prix qu'il n'a pas nommé, et tu dis en une phrase que tu coches ce que tu as compris. « produits.prix » : « sans » s'il demande des posts sans prix, « avec » s'il veut le prix, sinon « inchange ». Toute autre question : noms vide, prix « inchange ».\n";
     } else {
         $t .= "- « posts » : nombre « 0 », idee vide. « affiche » : format « aucune », demande vide. « produits » : noms vide, prix « inchange ». « message » vide. Préparer des posts et composer des affiches est le métier du community manager : une telle demande lui est passée.\n";
+    }
+    if ($id === 'recruteur') {
+        $t .= "- Proposer un horaire est ta fonction. Quand le franchisé te demande de faire, préparer ou proposer l'horaire ou le planning d'une semaine, tu ne le composes pas et tu n'appelles aucun outil : tu remplis « horaire » — « demande » vaut « oui », « semaine » est le lundi de la semaine voulue au format AAAA-MM-JJ (vide s'il ne la dit pas : la semaine prochaine) — et tu annonces en une phrase dans « resume » que tu le calcules ; tout le reste est vide. Le calcul est fait par le serveur, sur le CA prévu de chaque jour et la fiche de chacun ; il s'affiche à droite et s'ouvre dans l'assistant de la semaine. Tu n'inventes aucun service, tu n'en changes et n'en écris aucun, et tu ne dis jamais qu'un horaire est légal. Une question sur un horaire existant (trop d'heures, les salaires, les heures de pointe) n'est pas une demande d'horaire : demande « non », semaine vide, et tu réponds.\n";
+    } else {
+        $t .= "- « horaire » : demande « non », semaine vide. Proposer un horaire est le métier du Spécialiste R.H. : une telle demande lui est passée.\n";
     }
     return rtrim($t);
 }

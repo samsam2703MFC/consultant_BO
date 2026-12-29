@@ -230,7 +230,7 @@ function amSchema(): array
     $txt = ['type' => 'string'];
     return [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts', 'affiche', 'produits', 'message'],
+        'required' => ['titre', 'resume', 'chiffres', 'points', 'priorites', 'conclusion', 'suites', 'visuels', 'sources', 'sansReponse', 'autrePoste', 'posts', 'affiche', 'produits', 'message', 'horaire'],
         'properties' => [
             'titre' => $txt,
             'resume' => $txt,
@@ -269,6 +269,10 @@ function amSchema(): array
             // dire, ses mots, rien d'ajouté. Trooper le relit contre les données du réseau, l'écrit, la charte du réseau le
             // relit. Vide pour toute autre question.
             'message' => $txt,
+            // Le Spécialiste R.H. propose un horaire (29/12/2026, src/equipe_horaire.php, eqhAssistant) : il dit seulement
+            // qu'on le lui demande et pour quelle semaine ; le serveur le calcule. « non » pour toute autre question.
+            'horaire' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['demande', 'semaine'],
+                'properties' => ['demande' => ['type' => 'string', 'enum' => ['non', 'oui']], 'semaine' => $txt]],
         ],
     ];
 }
@@ -1134,6 +1138,12 @@ function wr_assistant_magasin(): array
     // L'agent répond, ou passe la question au poste dont c'est le métier, qui répond (amRepondre). La question est gardée
     // sous l'agent qui répond ; ce qu'a coûté le premier compte aussi (référence « -passe »).
     ['r' => $r, 'agent' => $agent, 'faits' => $faits, 'passe' => $passe, 'premier' => $premier] = amRepondre($agent, $q, $fil, $sid, $faitsDe);
+    // L'horaire demandé au Spécialiste R.H. (29/12/2026) : le calcul écrit la réponse, avant qu'elle soit gardée. Le modèle
+    // n'en lit rien et n'en écrit rien ; le détail (les noms, les raisons) part à l'écran seul, il n'est pas gardé.
+    $horaire = null;
+    if (is_array($r['reponse'] ?? null) && function_exists('eqhAssistant') && ($H = eqhAssistant($r['reponse'], $agent, $sid)) !== null) {
+        $r['reponse'] = $H['reponse']; $horaire = $H['horaire'];
+    }
     $garde = agtCleGardee($agent['id']);
     $conv = aiaConversation($sid, $garde, (string) ($b['conversation'] ?? ''), $q);
     $ms = (int) round((microtime(true) - $t0) * 1000);
@@ -1158,7 +1168,8 @@ function wr_assistant_magasin(): array
     return ['reponse' => $reponse, 'question' => $qid, 'luLe' => $faits['luLe'] ?? null, 'modele' => $r['modele'], 'ton' => $agent['id'],
         'agent' => $de, 'budget' => $budget] + ($passe !== null ? ['passe' => $passe] : []) + ($posts !== null ? ['posts' => $posts] : [])
         + ($affiche !== null ? ['affiche' => $affiche] : []) + ($produits !== null ? ['produits' => $produits] : [])
-        + ($annonce !== null ? ['annonce' => $annonce] : []);   // `annonce` (16/12/2026) : le message du magasin à écrire
+        + ($annonce !== null ? ['annonce' => $annonce] : [])   // `annonce` (16/12/2026) : le message du magasin à écrire
+        + ($horaire !== null ? ['horaire' => $horaire] : []);   // `horaire` (29/12/2026) : l'horaire proposé, en chiffres
 }
 
 /**
@@ -1238,7 +1249,7 @@ function amReponseDe(array $reponse, array $agent): array
         $P[] = $p;
     }
     $reponse['priorites'] = $P;
-    unset($reponse['autrePoste'], $reponse['posts'], $reponse['affiche'], $reponse['produits'], $reponse['message']);
+    unset($reponse['autrePoste'], $reponse['posts'], $reponse['affiche'], $reponse['produits'], $reponse['message'], $reponse['horaire']);
     return $reponse;
 }
 

@@ -226,7 +226,13 @@ function generique(q, ton) {
   return { titre: q.replace(/\s*\?$/, ''), resume: ton === 'professeur' ? 'Le manuel opératoire répond à cette question dans les documents ci-dessous.' : 'Voici ce que disent les chiffres de votre magasin, lus à 15 h 40.',
     chiffres: [], points: [], visuels: [], priorites: [], conclusion: '', suites: [], sources: ton === 'professeur' ? [source('ouv-mag')] : [] };
 }
+/** L'horaire proposé (29/12/2026) : le vrai calcul (horaire_demo.php), à la forme de la réponse du serveur (eqhAssistant). */
+function horaire() {
+  const H = require('./20_equipe').horairePropose('2026-11-30', [], 'resume');
+  return { horaire: H.horaire, reponse: H.reponse, question: 700 + (++VID % 100), luLe: '2026-11-19 15:40', modele: 'claude-opus-5-5', ton: 'recruteur', agent: { id: 'recruteur', nom: 'Spécialiste R.H.', portrait: null, humeur: null, devine: false } };
+}
 function repondre(c) {
+  if (/propose-moi l.horaire/i.test(String(c.question || ''))) { return horaire(); }
   const q = String(c.question || ''), ton = c.ton || 'pierre';
   let r;
   if (/croissant/i.test(q) && ton === 'vente') { r = croissant(); }

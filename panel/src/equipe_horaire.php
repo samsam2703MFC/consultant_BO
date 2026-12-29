@@ -717,23 +717,84 @@ function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = n
 function eqhResume(array $R, array $P): array
 {
     $taux = []; foreach ($P['employes'] as $e) { $taux[$e['id']] = $e['franchise'] ? 0.0 : (float) $e['taux']; }
-    $h = 0.0; $hP = 0.0; $cout = 0.0; $ca = 0.0; $gens = []; $hCa = 0.0; $hPCa = 0.0; $coutCa = 0.0;
+    $h = 0.0; $deja = 0; $cout = 0.0; $ca = 0.0; $gens = []; $hCa = 0.0; $hPCa = 0.0; $coutCa = 0.0;
     foreach ($P['jours'] as $J) {
         $base = $J['ca'] > 0 ? $J['ca'] : $J['objectif']; $ca += (float) $base;
         $hors = array_flip(array_column($J['absences'], 'service'));
         foreach ([...array_filter($J['services'], static fn ($s) => !isset($hors[$s['id']])), ...array_filter($R['services'], static fn ($s) => $s['date'] === $J['date'])] as $s) {
             $x = (eqpMinutes($s['a']) - eqpMinutes($s['de'])) / 60; $t = $taux[$s['employe']] ?? 0.0;
-            $h += $x; $cout += $x * $t; $gens[$s['employe']] = 1;
+            $deja += isset($s['id']) ? 1 : 0; $h += $x; $cout += $x * $t; $gens[$s['employe']] = 1;
             if ($base > 0) { $hCa += $x; $coutCa += $x * $t; if ($t > 0) { $hPCa += $x; } }
         }
     }
     $moy = $hPCa > 0 ? $coutCa / $hPCa : null;
-    $b = static fn (float $p) => $ca > 0 && $moy ? round($hCa - $hPCa + $p / 100 * $ca / $moy, 1) : null;
-    return ['du' => $R['du'], 'au' => date('Y-m-d', strtotime($R['du'] . ' +6 days')), 'services' => count($R['services']), 'personnes' => count($gens), 'heures' => round($h, 1),
+    $demi = static fn (float $x): float => round($x * 2) / 2;   // à la demi-heure, comme l'assistant de la semaine
+    $b = static fn (float $p) => $ca > 0 && $moy ? $demi($hCa - $hPCa + $p / 100 * $ca / $moy) : null;
+    return ['du' => $R['du'], 'au' => date('Y-m-d', strtotime($R['du'] . ' +6 days')), 'services' => count($R['services']), 'deja' => $deja, 'personnes' => count($gens), 'heures' => $demi($h),
         'budget' => $b($P['budget']['cible']) !== null ? [$b($P['budget']['cible']), $b($P['budget']['rouge'])] : null, 'cout' => round($cout, 2), 'ca' => round($ca, 2),
         'pct' => $ca > 0 && $coutCa > 0 ? round($coutCa / $ca * 100, 1) : null, 'cible' => $P['budget']['cible'], 'rouge' => $P['budget']['rouge'],
         'trous' => array_map(static fn ($t) => ['date' => $t['date'], 'de' => $t['de'], 'a' => $t['a'], 'section' => $t['sectionNom'], 'renfort' => $t['role'] === 'renfort', 'pourquoi' => $t['pourquoi']], $R['trous']),
         'souhaits' => array_map(static fn ($s) => ['nom' => $s['nom'], 'quand' => $s['quand'], 'dit' => $s['dit']], $R['souhaits']), 'fichesVides' => count($R['fiches']['vides']), 'motif' => $R['motif']];
+}
+
+/** Une date dite : « 30 novembre » (l'année quand elle n'est pas celle d'aujourd'hui). */
+function eqhJourDit(string $d, bool $mois = true): string
+{
+    $t = strtotime($d);
+    return ((int) date('j', $t) === 1 ? '1er' : date('j', $t)) . ($mois ? ' ' . ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][(int) date('n', $t) - 1] : '');
+}
+
+/** « 30 novembre au 6 décembre », « 7 au 13 décembre ». */
+function eqhSemaineDite(string $du): string
+{
+    $au = date('Y-m-d', strtotime($du . ' +6 days'));
+    return eqhJourDit($du, substr($du, 0, 7) !== substr($au, 0, 7)) . ' au ' . eqhJourDit($au);
+}
+
+/** La semaine que le modèle a comprise, ramenée à son lundi ; illisible, passée ou trop loin : la semaine prochaine. */
+function eqhSemaineVoulue(string $dit, string $auj): string
+{
+    $lundi = static fn (string $d): string => date('Y-m-d', strtotime($d . ' -' . ((int) date('N', strtotime($d)) - 1) . ' days'));
+    $dit = trim($dit); $t = preg_match('/^\d{4}-\d{2}-\d{2}\z/', $dit) ? strtotime($dit) : false;
+    if ($t !== false && date('Y-m-d', $t) === $dit) {
+        $l = $lundi($dit);
+        if ($l >= $lundi($auj) && strtotime($l) - strtotime($auj) <= 120 * 86400) { return $l; }
+    }
+    return date('Y-m-d', strtotime($lundi($auj) . ' +7 days'));
+}
+
+/** Ce que dit le Spécialiste R.H. de l'horaire calculé (pur) : des heures et des créneaux, aucun nom ni aucune condition. */
+function eqhPhrase(array $S): string
+{
+    $n = static fn (float $x): string => str_replace('.', ',', (string) round($x, 1));
+    $t = 'L’horaire du ' . eqhSemaineDite($S['du']) . ' est prêt : ' . $n($S['heures']) . ' h' . ($S['budget'] !== null ? ' pour un budget de ' . $n($S['budget'][0]) . ' à ' . $n($S['budget'][1]) . ' h' : '') . '.';
+    $k = count($S['trous']);
+    $ou = static fn (array $x): string => EQH_JOURS_NOMS[(int) date('N', strtotime($x['date'])) - 1] . ' ' . (eqpMinutes($x['de']) < EQH_MIDI ? 'matin' : 'après-midi') . (mb_strtolower($x['section']) === 'comptoir' ? ' au ' : ' en ') . mb_strtolower($x['section']);
+    if ($k === 1) { $t .= ' Il reste un trou, ' . $ou($S['trous'][0]) . '.'; }
+    elseif ($k > 1) { $t .= ' Il reste ' . $k . ' trous' . ($k <= 3 ? ' : ' . implode(', ', array_map($ou, $S['trous'])) : '') . '.'; }
+    return $t . ($S['fichesVides'] > 0 ? ' ' . ($S['fichesVides'] === 1 ? 'Une personne n’a' : $S['fichesVides'] . ' personnes n’ont') . ' encore aucune condition sur leur fiche.' : '');
+}
+
+/**
+ * « Propose-moi l'horaire » au Spécialiste R.H. de l'Assistant IA (29/12/2026) : le même calcul que l'assistant de la
+ * semaine. Rend la réponse réécrite par le serveur (gardée et dite) et l'horaire en chiffres pour l'écran seul ; null :
+ * un autre agent, ou une autre question. Rien n'est écrit au planning.
+ */
+function eqhAssistant(array $reponse, array $agent, int $sid, ?string $auj = null): ?array
+{
+    if (($agent['id'] ?? '') !== 'recruteur' || !is_array($reponse['horaire'] ?? null) || ($reponse['horaire']['demande'] ?? '') !== 'oui') { return null; }
+    $auj ??= date('Y-m-d'); $du = eqhSemaineVoulue((string) ($reponse['horaire']['semaine'] ?? ''), $auj);
+    // Rien de ce que le modèle a écrit ne reste : ni chiffre, ni service, ni priorité.
+    $dire = static fn (string $resume, ?array $h = null): array => ['horaire' => $h, 'reponse' => ['titre' => 'L’horaire du ' . eqhSemaineDite($du), 'resume' => $resume, 'chiffres' => [], 'points' => [],
+        'priorites' => [], 'conclusion' => '', 'suites' => [], 'visuels' => [], 'sources' => [], 'sansReponse' => false] + $reponse];
+    if (profilEquipeRefus((string) $sid) !== null) { return $dire('Je ne montre l’horaire de l’équipe qu’à une session de ce magasin ou du siège.'); }
+    if (!(eqpOptions($sid)['proposition'] ?? false)) { return $dire('Proposer un horaire est éteint dans votre magasin. Allumez « Proposer un horaire » dans Mon équipe › Options, remplissez l’onglet Horaire des fiches, puis redemandez-le-moi.'); }
+    if (!class_exists('PanelApi') || !PanelApi::configured()) { return $dire('Je ne peux pas calculer l’horaire : le planning ne se lit pas pour l’instant.'); }
+    try { $R = eqhSemaine($sid, $du, [], $auj); } catch (Throwable $e) { return $dire('Je n’ai pas pu calculer l’horaire : le planning n’a pas répondu. Réessayez dans un moment.'); }
+    if (isset($R['error'])) { return $dire('Je n’ai pas pu calculer l’horaire : ' . $R['error'] . '.'); }
+    if ($R['motif'] !== null) { return $dire('Rien à proposer pour la semaine du ' . eqhSemaineDite($du) . ' : ' . $R['motif'] . '.'); }
+    $S = eqhResume($R, $R['_plan']);
+    return $dire(eqhPhrase($S), $S);
 }
 
 /* ── Les routes ────────────────────────────────────────────────────────────────────────────────────────────────── */

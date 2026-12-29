@@ -145,7 +145,7 @@ verifie('vide : rien ; un autre agent : rien', agnAnnonce(['message' => ' '], ['
 verifie('un nombre que le franchisé n’a pas écrit n’entre pas : le message redevient sa question',
     agnMessage(['message' => 'La galette à −30 %'], 'Un post sur la galette') === 'Un post sur la galette' && agnMessage(['message' => 'Jusqu’au 20'], 'jusqu’au 20 décembre') === 'Jusqu’au 20');
 $S = amSchema();
-verifie('le schéma de la réponse finit par « message », requis', end($S['required']) === 'message' && ($S['properties']['message']['type'] ?? '') === 'string');
+verifie('« message » est au schéma de la réponse, requis', in_array('message', $S['required'], true) && ($S['properties']['message']['type'] ?? '') === 'string');
 $cm = agtCadre(['id' => 'community-manager']); $autre = agtCadre(['id' => 'acheteur']);
 verifie('la consigne du community manager dit le message, ses mots, rien d’ajouté ; les autres : « message » vide',
     str_contains($cm, 'MESSAGE à faire passer') && str_contains($cm, 'sans rien ajouter') && str_contains($autre, '« message » vide'));

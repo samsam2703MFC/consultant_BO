@@ -1,6 +1,6 @@
 /* « Proposer un horaire », le VRAI écran codé : l'épreuve au navigateur, et les captures code-*.png (CAPTURES=1).
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> <site>/router.php &
- *   CAPTURES=1 node panel/docs/maquettes/proposition-horaire/capturer-code.cjs
+ *   CAPTURES=1 node panel/docs/maquettes/proposition-horaire/capturer-code.cjs      (SCENE=1 à 5 : une partie seule)
  * Fausse API des vidéos (« Magasin démo »), mais le vrai calcul (panel/tools/videos/horaire_demo.php). */
 const { chromium } = require('playwright'); const path = require('path');
 const { DEMO, nouveauContexte } = require('../../../tools/videos/mock');
@@ -21,8 +21,17 @@ let ok = 0, ko = 0; const verif = (t, v, vu) => { if (v) { ok++; } else { ko++; 
   const txt = (p, s) => p.locator(s).first().innerText();
   const sans = async (p, t) => verif(t + ' : aucune erreur de script', !p.erreurs.length, p.erreurs);
 
+  /** L'équipe des agents, avec leurs vrais noms et questions (AGT_AGENTS), et leurs portraits. */
+  const RAC = path.join(__dirname, '../../../..'), fs = require('fs');
+  const equipeIA = async q => {
+    const DEF = JSON.parse(require('child_process').execFileSync('php', ['-r', 'require "panel/src/assistant_agents.php"; echo json_encode(AGT_AGENTS, JSON_UNESCAPED_UNICODE);'], { cwd: RAC }));
+    await q.route('**/trooper/metiers/*.svg', r => { const x = path.join(RAC, 'trooper/public/trooper/metiers', path.basename(new URL(r.request().url()).pathname)); return fs.existsSync(x) ? r.fulfill({ contentType: 'image/svg+xml', body: fs.readFileSync(x) }) : r.fulfill({ status: 404, body: '' }); });
+    await q.route('**/api/cockpit/assistant/magasin/equipe*', r => r.fulfill({ json: { magasin: 'Magasin démo', troop: true, agents: Object.entries(DEF).map(([id, a]) => ({ id, nom: a.nom, fonction: a.fonction, manuel: false, rapport: false, portee: 'magasin', humeur: 2, humeurNom: 'content', score: null, mesureA: '15:25', phrase: '', portrait: `/trooper/metiers/trooper_M04-direction_${a.code}_${id}_H2-content.svg`, aFaire: [], questions: a.questions })) } }));
+  };
+  let p; const scene = n => !process.env.SCENE || process.env.SCENE === String(n);
+  if (scene(1)) {
   // 1. La fiche d'Emma : ses cases, un clic, enregistrer ; ce que l'app dit autrement.
-  let p = await page(S => { S.souhaits = {}; });
+  p = await page(S => { S.souhaits = {}; });
   await p.getByText('Emma Garnier').first().click(); await p.waitForTimeout(300); await p.locator('[data-eqp-fiche]').first().click(); await p.click('[data-eqp-fp-onglet="horaire"]'); await p.waitForSelector('.eqp-ho-g');
   await photo(p, 'code-1-fiche-horaire', '.eqp-fp');
   verif('la fiche : 14 cases', await p.locator('[data-eqp-ho-case]').count() === 14);
@@ -39,6 +48,8 @@ let ok = 0, ko = 0; const verif = (t, v, vu) => { if (v) { ok++; } else { ko++; 
   p = await page(S => { S.options.proposition = false; });
   await p.locator('[data-eqp-fiche]').first().click(); await p.waitForSelector('.eqp-fp-tabs'); verif('option éteinte : pas d’onglet Horaire', await p.locator('[data-eqp-fp-onglet="horaire"]').count() === 0); await p.context().close();
 
+  }
+  if (scene(2)) {
   // 2. L'assistant : la carte, l'horaire, un absent, un créneau donné à quelqu'un, jusqu'à la création.
   p = await page(); await p.click('[data-eqp-onglet="planning"]'); for (let i = 0; i < 2; i++) { await p.click('[data-eqp-pas="7"]'); await p.waitForTimeout(400); }
   await p.evaluate(() => document.querySelector('[data-eqp-assistant]').click()); await p.waitForSelector('.eqp-as-choix'); await photo(p, 'code-2-partir-de-quoi', '.eqp-as');
@@ -63,10 +74,30 @@ let ok = 0, ko = 0; const verif = (t, v, vu) => { if (v) { ok++; } else { ko++; 
   await p.evaluate(() => window.DashEquipe.proposer('2026-11-30')); await p.waitForSelector('.eqp-as-choix, .eqp-as-ho'); await p.waitForTimeout(400); await photo(p, 'code-5-deja-remplie', '.eqp-as'); await sans(p, 'la semaine remplie');
   const t5 = await txt(p, '.eqp-as-main'); verif('la semaine remplie ne se repropose pas en entier', !/2\d services · 1\d\d/.test(t5), t5.slice(0, 600)); await p.context().close();
 
+  }
+  if (scene(3)) {
   // 3. Aucune fiche remplie : personne n'est mis seul au comptoir, et c'est dit.
   p = await page(S => { S.sansSouhaits = true; }); await assistant(p).catch(() => {}); await photo(p, 'code-6-fiches-vides', '.eqp-as');
   verif('aucune fiche : dit', /ne disent rien/.test(await txt(p, '.eqp-as-main')), (await txt(p, '.eqp-as-main')).slice(0, 400)); await sans(p, 'aucune fiche'); await p.context().close();
+  }
+  if (scene(4)) {
   // 4. Le téléphone : rien ne dépasse.
   p = await page(null, { width: 390, height: 844 }); await assistant(p); const l = await p.evaluate(() => { const m = document.querySelector('.eqp-as-main'); return [m.scrollWidth, m.clientWidth]; }); verif('au téléphone, rien ne dépasse', l[0] <= l[1] + 1, l); await photo(p, 'code-7-telephone', '.eqp-as'); await sans(p, 'le téléphone');
+  }
+  if (scene(5)) {
+  // 5. Le Spécialiste R.H. : la question, le résumé du même calcul, et le bouton qui ouvre l'assistant à l'étape 2.
+  for (const vp of [null, { width: 1000, height: 900 }]) {   // le bureau, puis une tablette ; au téléphone, l'Assistant IA n'a pas de page
+    p = await page(null, vp); const tel = !!vp;
+    await equipeIA(p);
+    await p.goto(`http://127.0.0.1:8099/dashboard/?shop=${DEMO.shop}&vue=assistant`); await p.addStyleTag({ content: '.tu-annonce,.db-maj{display:none!important}' });
+    await p.getByText('Spécialiste R.H.').first().click(); await p.waitForTimeout(500);
+    const q = p.getByText('Propose-moi l’horaire de la semaine prochaine').first(); await q.scrollIntoViewIfNeeded(); await q.click(); await p.waitForSelector('.ia-ho');
+    const t = await txt(p, '.ia-ho');
+    verif('R.H. : services, heures, coût, trou, souhait', /27 · 10 personnes/.test(t) && /157,5 h · budget 146–171,5 h/.test(t) && /18,4 % du CA prévu/.test(t) && /Mercredi 12:45–19:15, comptoir\s+personne/.test(t) && /David, dimanche matin\s+à éviter, mais personne d’autre/.test(t), t);
+    if (!tel) { await photo(p, 'code-8-specialiste-rh', '#db-ia-page'); } else { const d = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); verif('R.H. sur une tablette : rien ne dépasse', d[0] <= d[1] + 1, d); }
+    await p.click('[data-iahoraire]'); await p.waitForSelector('.eqp-as-ho'); verif('R.H. : le bouton ouvre l’horaire proposé, à la bonne semaine', /30 novembre au 6 décembre/.test(await p.locator('.eqp-as').innerText()));
+    verif('R.H. : rien au planning', !p.recus.some(x => /^POST/.test(x))); await sans(p, 'le Spécialiste R.H.'); await p.context().close();
+  }
+  }
   await b.close(); console.log(ok + ' ok, ' + ko + ' KO'); process.exit(ko ? 1 : 0);
 })().catch(e => { console.log('ARRÊT', e.message.slice(0, 700)); process.exit(1); });

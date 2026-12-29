@@ -412,7 +412,7 @@
     if (vue === 'taches' && f) { S.date = AUJ; if (f === 'retours') { S.tjAllerRet = true; } else { S.tjF = f; } S.intention = null; }
     if (vue === 'ops' && f) { S.date = AUJ; S.cqFiltre = f; S.cqRaz = true; S.intention = null; agVers('op-cq'); }
     if (vue === 'reclamation' && f) { S.rcFiltre = f; S.rcFour = ''; agVers('rc-hist'); }
-    if (vue === 'equipe') { S.eqpOng = intention && intention.onglet === 'planning' ? 'planning' : null; S.intention = null; }
+    if (vue === 'equipe') { S.eqpOng = intention && intention.onglet === 'planning' ? 'planning' : null; S.eqpProp = (intention && intention.proposer) || null; S.intention = null; }
     if (vue === 'production' && intention && PF_PAGES.some(([k]) => k === intention.onglet)) { S.pfPage = intention.onglet; S.intention = null; }
     if (vue === 'fidelite' && intention && (intention.onglet === 'c' || intention.onglet === 'p')) { S.fdOnglet = intention.onglet; S.fdClient = null; S.intention = null; }
     if (vue === 'formation') { S.fcOuvrir = /^\d+$/.test(f) ? +f : null; }
@@ -6299,6 +6299,7 @@
   }
   function agAllerLier(racine) {
     racine.querySelectorAll('[data-agaller]').forEach(e => e.addEventListener('click', () => agAller(e.dataset.agaller, e.dataset.agidee)));
+    racine.querySelectorAll('[data-iahoraire]').forEach(e => e.addEventListener('click', () => { if (IA.ouvert) { iaFermer(); } allerVers('equipe', { onglet: 'planning', proposer: e.dataset.iahoraire }); }));
   }
   /** Le bouton d'un agent : une page du dashboard, ou sa fonction faite sur place (« fn:… », le bouton principal ; au
    * téléphone on lit, elle se fait à l'ordinateur). */
@@ -6373,7 +6374,7 @@
     IA.fil.push(t); IA.saisie = ''; IA.onglet = 'rep'; IPV.ouvert = false; IAB.ouvert = false; // la réponse prend la place des posts prêts et du brief (gardés)
     iaRendre();
     ecrire('/assistant/magasin', { shop: S.shop, question: q, fil, ton: t.ton, origine: origine || 'libre', conversation: iaConv() })
-      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; t.produitsDem = d.produits || null; t.annonceDem = d.annonce || null; iaBudgetRecu(d.budget); })
+      .then(d => { t.r = d.reponse; t.luLe = d.luLe; t.qid = d.question; if (d.agent && d.agent.id) { t.agent = d.agent; t.ton = d.agent.id; } t.passe = d.passe || null; t.postsDem = d.posts || null; t.afficheDem = d.affiche || null; t.produitsDem = d.produits || null; t.annonceDem = d.annonce || null; t.horaire = d.horaire || null; iaBudgetRecu(d.budget); })
       .catch(e => {
         // Une question tombée en erreur garde son numéro (elle peut partir au bureau) ; le budget épuisé ferme la question.
         const c = e.corps || {};
@@ -9012,12 +9013,29 @@
     return h + iaReponse(true);
   }
   /** La dernière réponse, en grand ; `conv` : avec « Continuer en conversation » (la fenêtre). '' sans question. */
+  /** L'horaire proposé par le Spécialiste R.H. (29/12/2026, panel/src/equipe_horaire.php, eqhAssistant) : le calcul de
+   *  l'assistant de la semaine en quelques lignes ; le bouton l'ouvre à l'étape 2. Rien n'est écrit au planning d'ici. */
+  function iaHoraire(t) {
+    const H = t.horaire;
+    if (!H) { return ''; }
+    const h = v => (Math.round(v * 10) / 10).toLocaleString('fr-BE'), J = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    const l = (a, b, c) => `<div class="ia-ho-l"><span>${esc(a)}</span><span${c ? ` class="${c}"` : ''}>${esc(b)}</span></div>`;
+    const ton = (v, max) => v > max ? 'ko' : 'bon', nb = (n, m) => n + ' ' + m + (n > 1 ? 's' : '');
+    return `<div class="ia-ho">${l('Services', (H.deja ? `${H.services} à créer, ${H.deja} au planning` : H.services) + ' · ' + nb(H.personnes, 'personne'))}
+      ${l('Heures', h(H.heures) + ' h' + (H.budget ? ` · budget ${h(H.budget[0])}–${h(H.budget[1])} h` : ''), H.budget ? ton(H.heures, H.budget[1]) : '')}
+      ${H.pct === null ? '' : l('Coût', `${Math.round(H.cout).toLocaleString('fr-BE')} € · ${H.pct.toLocaleString('fr-BE', { minimumFractionDigits: 1 })} % du CA prévu`, ton(H.pct, H.rouge))}
+      ${H.trous.map(x => l(`${J[new Date(x.date + 'T12:00:00').getDay()]} ${x.de}–${x.a}, ${x.section.toLowerCase()}`, 'personne', 'ko') + `<p>${esc(x.pourquoi)}</p>`).join('')}
+      ${H.souhaits.map(x => l(`${x.nom}, ${x.quand}`, 'à éviter, ' + (/^Personne/.test(x.dit) ? 'mais personne d’autre' : 'pour les heures minimum de chacun'), 'so')).join('')}
+      <button type="button" class="btn btn--primary" data-iahoraire="${esc(H.du)}">Ouvrir l’horaire proposé</button></div>`;
+  }
   function iaReponse(conv) {
     const dern = IA.fil[IA.fil.length - 1], k = IA.fil.length - 1;
     if (!dern) { return ''; }
     if (dern.attente) { return `<div class="ia-rep"><p class="ia-att"><span class="ia-av">${iaVisage(dern, 64, true)}</span>${esc(iaNomTon(dern) || 'L’agent concerné')} ${iaLit(dern)} « ${esc(dern.q)} »</p></div>`; }
     if (dern.err) { return `<div class="ia-rep">${iaPasse(dern)}<p class="db-err">${esc(dern.err)}</p>${iaBureau(dern, k)}</div>`; }
     const r = dern.r, qui = dern.modele ? 'Mes modèles' : (iaNomTon(dern) ? iaNomTon(dern) + (dern.agent && dern.agent.devine ? ' vous répond' : '') : '');
+    // L'horaire proposé : sa phrase est déjà dans la conversation à gauche (la page) ; dans la fenêtre, elle le précède.
+    if (dern.horaire) { return `<section class="ia-rep">${iaPasse(dern)}<div class="ia-rep-h"><h3>${esc(r.titre)}</h3><span>${esc(qui)}</span></div>${conv ? `<p class="ia-res">${esc(r.resume)}</p>` : ''}${iaHoraire(dern)}</section>`; }
     return `<section class="ia-rep">${iaPasse(dern)}<div class="ia-rep-h"><h3>${esc(r.titre || dern.q)}</h3><span>${[qui, dern.luLe ? 'chiffres lus à ' + esc(dern.luLe.slice(11, 16)) : ''].filter(Boolean).map(esc).join(' · ')}</span></div>
       <p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + k)}${iaPrios(r, false)}${iaSources(r)}${iaFin(r)}
       ${iaPostsBloc(dern, k)}${iaAnnonceBloc(dern, k)}${iaAfficheBloc(dern, k)}${iaSuites(r)}${iaBureau(dern, k)}
@@ -9206,7 +9224,7 @@
       if (t.attente) { return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 64, true)}</span><div class="ia-bulle ia"><p class="ia-att">${esc(iaNomTon(t) || 'L’agent concerné')} ${iaLit(t)}</p></div></div>`; }
       if (t.err) { return h + `<div class="ia-bulle ia">${iaPasse(t)}<p class="db-err">${esc(t.err)}</p>${iaBureau(t, i)}</div>`; }
       const r = t.r;
-      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaPasse(t)}${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaPostsBloc(t, i)}${iaAnnonceBloc(t, i)}${iaAfficheBloc(t, i)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
+      return h + `<div class="ia-ligne"><span class="ia-av">${iaVisage(t, 72)}</span><div class="ia-bulle ia">${iaPasse(t)}${iaNomTon(t) && !t.modele ? `<p class="ia-qui">${esc(iaNomTon(t))}</p>` : ''}<p class="ia-res">${esc(r.resume)}</p>${iaHoraire(t)}${iaChiffres(r)}${iaPoints(r)}${iaVisuels(r, 'f' + i)}${iaPrios(r, true)}${iaSources(r)}${iaFin(r)}${iaPostsBloc(t, i)}${iaAnnonceBloc(t, i)}${iaAfficheBloc(t, i)}${iaBureau(t, i)}<p class="ia-src">${t.luLe ? `Chiffres du magasin lus à ${esc(t.luLe.slice(11, 16))}` : ''}${iaBoutonPdf(i, 'ia-lien')}</p></div></div>${i === IA.fil.length - 1 ? iaSuites(r) : ''}`;
     }).join('') || `<p class="ia-vide">Choisissez une question à gauche, ou posez la vôtre en bas.</p>`;
     return `<div class="ia-corps">${gauche}<section class="ia-conv"><div class="ia-fil">${fil}</div>${iaSaisie(false)}<p class="ia-pied2">Les réponses sont rédigées par l’agent à partir des chiffres du magasin et du manuel opératoire. Vérifiez avant d’agir.</p></section></div>`;
   }
@@ -11198,6 +11216,8 @@
     if (id === 'db-mod-mob') { p.appendChild(el); } else { p.replaceWith(el); }
     // « Ouvrir le planning » d'un agent (05/12/2026) : l'onglet Planning, dit une fois.
     if (S.eqpOng && window.DashEquipe.onglet) { window.DashEquipe.onglet(S.eqpOng); S.eqpOng = null; }
+    // « Ouvrir l'horaire proposé » du Spécialiste R.H. (29/12/2026) : l'assistant de la semaine à l'étape 2, une fois.
+    if (S.eqpProp && window.DashEquipe.proposer) { const du = S.eqpProp; S.eqpProp = null; window.DashEquipe.proposer(du); }
   }
   /** La page des primes, onglet de Mon équipe (24/11/2026, « mettre les primes dans l'icône Mon équipe, après le
    *  planning ») : la rangée d'onglets du module (equipe.js), Primes allumé ; Responsabilités et Planning y ramènent. */

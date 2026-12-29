@@ -30,6 +30,7 @@ final class PanelApi
 }
 function setting(string $k, mixed $d = null): mixed { global $D; return str_starts_with($k, 'eqcChiffre:') ? ['le' => time(), 'r' => ['coef' => ['valeur' => $D['coef']], 'jours' => $D['n1']]] : $d; }
 function analyseListe($r): array { return is_array($r) ? $r : []; }
+function profilEquipeRefus(?string $shop): ?array { return null; }
 function profilDechiffrer(string $c): ?string { return $c; }
 function profilLire(int $id): array { return []; }
 function tmJours(int $s, array $jours): array { return array_combine($jours, array_map(static fn ($d) => ['t' => [$d]], $jours)); }
@@ -42,6 +43,6 @@ function tmMesure(array $t): array
 foreach (['equipe', 'equipe_fiche', 'equipe_absences', 'equipe_chiffre', 'equipe_horaire'] as $f) { require __DIR__ . '/../../src/' . $f . '.php'; }
 
 $R = eqhSemaine(4, $D['du'], $D['absents'], $D['auj']);
-if ($D['quoi'] === 'resume') { $R = eqhResume($R, $R['_plan']); }
+if ($D['quoi'] === 'resume') { $R = eqhAssistant(['horaire' => ['demande' => 'oui', 'semaine' => $D['du']]], ['id' => 'recruteur'], 4, $D['auj']); }
 unset($R['_plan']);
 echo json_encode($R, JSON_UNESCAPED_UNICODE);
