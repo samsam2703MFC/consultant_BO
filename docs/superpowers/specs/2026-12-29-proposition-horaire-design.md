@@ -68,6 +68,13 @@ ni ne change aucun service.
 - Une option « Proposer un horaire » dans Mon équipe › Options, éteinte par défaut, comme les autres.
 - Tests : chaque règle « jamais forcé » a le sien, plus « mêmes données, même horaire » et « un trou dit pourquoi ».
 
+## Après la relecture
+
+- Ce qui ne se lit pas (planning d'un jour, absences, conditions) arrête la proposition et le dit ; une fiche illisible n'est
+  pas « libre partout ».
+- Un férié légal est signalé ; le magasin dit s'il ferme. Une autre fermeture exceptionnelle n'est pas connue du calcul.
+- L'étape « Le chiffre » et « à revoir » respectent les mêmes règles du comptoir que le calcul.
+
 ## Hors de cette étape
 
 - Que l'employé écrive ses autres conditions dans l'app (il garde ses disponibilités).

@@ -21,8 +21,8 @@ declare(strict_types=1);
  * temps partiel, des étudiants et des mineurs ne sont PAS vérifiées : l'écran ne dit jamais que l'horaire est légal.
  *
  *   GET  /dashboard/equipe/personne/horaire?shop=&id=              les conditions d'une personne
- *   POST /dashboard/equipe/personne/horaire {shop, id, conditions}
- *   GET  /dashboard/equipe/semaine/proposer?shop=&du=&absents=1,2  l'horaire proposé de la semaine
+ *   POST /dashboard/equipe/personne/horaire {shop, id, conditions, app}   app : les disponibilités de l'app que l'écran a montrées
+ *   GET  /dashboard/equipe/semaine/proposer?shop=&du=&absents=1,2&fermes=2027-01-01  l'horaire proposé de la semaine
  * Les trois demandent l'option « Proposer un horaire » et une session du magasin ou du siège (profilEquipeRefus) : une
  * condition est une donnée personnelle. « Jamais avec » ne sort pas du dashboard du magasin.
  */
@@ -124,7 +124,7 @@ function ensureEquipeSouhait(): void
     $fait = true;
 }
 
-/** Les fiches gardées d'un magasin (ou d'une personne) : employé → {conditions, app, maj}. Une fiche illisible est passée. */
+/** Les fiches gardées d'un magasin (ou d'une personne) : employé → {conditions, app, maj}, ou {illisible} quand elle ne se déchiffre pas. */
 function eqhGardees(int $shop, ?int $id = null): array
 {
     ensureEquipeSouhait();
@@ -133,6 +133,7 @@ function eqhGardees(int $shop, ?int $id = null): array
         $c = profilDechiffrer((string) $r['donnees']);
         $d = $c !== null ? json_decode($c, true) : null;
         if (is_array($d) && is_array($d['conditions'] ?? null)) { $out[(int) $r['employe_id']] = ['conditions' => $d['conditions'], 'app' => is_array($d['app'] ?? null) ? $d['app'] : null, 'maj' => (string) $r['maj_le']]; }
+        else { $out[(int) $r['employe_id']] = ['illisible' => true]; }
     }
     return $out;
 }
@@ -203,6 +204,8 @@ function eqhCreneauxJour(array $J): array
     $dejaC = array_values(array_map(static fn ($s) => [$s[1], $s[2]], array_filter($deja, static fn ($s) => $s[0] === 'c')));
     $C = [];
     $mettre = static function (string $s, int $de, int $a, string $role, bool $ouvre = false, bool $ferme = false) use (&$C, $J, $debut): void {
+        // Le comptoir déjà ouvert aujourd'hui : ce qui en reste, dès une heure. Un service de production commencé ne se propose plus.
+        if ($role === 'base' && $de < $debut && $a - $debut >= 60) { $de = (int) (ceil($debut / 15) * 15); $ouvre = false; }
         if ($a > $de && $de >= $debut) { $C[] = ['j' => $J['j'], 'date' => $J['date'], 'de' => $de, 'a' => $a, 'section' => $s, 'role' => $role, 'ouvre' => $ouvre, 'ferme' => $ferme]; }
     };
     // Le comptoir : au moins une personne, de l'ouverture à la fermeture, en services de même durée qui se croisent un quart d'heure.
@@ -270,7 +273,7 @@ function eqhCreneauxJour(array $J): array
 /**
  * Le placement (pur, déterministe). `$P` : id → {sections, c (eqhConditions), absent: bool, absences: [j => true],
  * deja: [[j, de, a, section], …], we: week-ends déjà faits ce mois-ci, hWe et hF: week-ends et fermetures des 4 semaines
- * d'avant, veille: fin du dernier service de la veille (minutes, relatives au lundi 0 h ; négatif) ou null, lendemain:
+ * d'avant, illisible: true quand sa fiche ne se lit pas (jamais placé·e), veille: fin du dernier service de la veille (minutes, relatives au lundi 0 h ; négatif) ou null, lendemain:
  * début du service du lundi d'après ou null}. `$C` : eqhCreneauxJour de la semaine.
  */
 final class EqhPlacement
@@ -314,6 +317,7 @@ final class EqhPlacement
     {
         if (!in_array($c['section'], $p['sections'], true)) { return ['poste', null]; }
         if ($p['absent'] || isset($p['absences'][$c['j']])) { return ['absent', null]; }
+        if (!empty($p['illisible'])) { return ['fiche', null]; }
         if ($p['c'][$c['de'] < EQH_MIDI ? 'mat' : 'am'][$c['j']] === 'J') { return ['jamais', null]; }
         if ($c['ouvre'] && $p['c']['ouvrir'] === false) { return ['ouvrir', null]; }
         if ($c['ferme'] && $p['c']['fermer'] === false) { return ['fermer', null]; }
@@ -462,7 +466,7 @@ final class EqhPlacement
                     $p = $this->X[$k];
                     $paires = [];
                     if ($p !== 0 && in_array($p, $cands[$i], true)) { foreach ($cands[$k] as $q) { if ($q !== $p) { $paires[] = [$p, $q]; } } }
-                    elseif ($p === 0 && $this->C[$i]['j'] === $this->C[$k]['j']) { foreach ($cands[$i] as $a) { foreach ($cands[$k] as $q) { if ($a !== $q) { $paires[] = [$a, $q]; } } } }
+                    elseif ($p === 0 && $this->C[$i]['j'] === $this->C[$k]['j']) { [$A, $Q] = $this->aDeux($i, $k, $cands); foreach ($A as $a) { foreach ($Q as $q) { if ($a !== $q) { $paires[] = [$a, $q]; } } } }
                     foreach ($paires as $x) {
                         $n = $this->essayer([$i, $k], $x);
                         if ($n === null) { continue; }
@@ -474,6 +478,19 @@ final class EqhPlacement
             if ($c === $c0) { break; }
         }
         return $c;
+    }
+
+    /** Pour deux créneaux vides d'un même jour remplis ensemble : qui peut tenir chacun, sachant qui y serait seul·e un moment. */
+    private function aDeux(int $i, int $k, array $cands): array
+    {
+        $L = $this->dejaC[$this->C[$i]['j']] ?? []; $o = [];
+        foreach ($this->C as $n => $d) { if ($this->X[$n] !== 0 && $d['j'] === $this->C[$i]['j'] && $d['section'] === 'c') { $L[] = [$d['de'], $d['a']]; } }
+        foreach ([[$i, $k], [$k, $i]] as [$x, $y]) {
+            $c = $this->C[$x]; $d = $this->C[$y];
+            $seule = $c['section'] === 'c' && eqhTrous($d['section'] === 'c' ? [...$L, [$d['de'], $d['a']]] : $L, $c['de'], $c['a']) !== [];
+            $o[] = $seule ? array_filter($cands[$x], fn ($id) => $this->P[$id]['c']['seul'] === true) : $cands[$x];
+        }
+        return $o;
     }
 
     /** Remet ces créneaux à ces personnes si rien d'interdit n'en sort ; rend le coût, ou null (et tout reste comme avant). */
@@ -524,6 +541,7 @@ function eqhDit(string $motif, array $noms, ?string $autre = null): string
         'seul' => $q . ($s ? ' ne peuvent pas être seuls' : ' ne peut pas être seul·e'),
         'jamais' => $q . ' : jamais à ce moment',
         'absent' => $q . ' : absence',
+        'fiche' => $q . ' : fiche illisible',
         'deja' => $q . ($s ? ' travaillent' : ' travaille') . ' déjà ce jour-là',
         'ouvrir' => $q . ($s ? ' n’ouvrent pas' : ' n’ouvre pas'),
         'fermer' => $q . ($s ? ' ne ferment pas' : ' ne ferme pas'),
@@ -543,7 +561,7 @@ function eqhPourquoi(array $raisons): string
     $g = [];
     foreach ($raisons as [$nom, $m, $autre]) { if ($m !== 'poste') { $g[$m . '|' . $autre][] = $nom; } }
     if ($g === []) { return 'Personne n’a ce poste.'; }
-    $ordre = ['seul', 'jamais', 'absent', 'deja', 'ouvrir', 'fermer', 'weekend', 'jours', 'heures', 'repos', 'avec'];
+    $ordre = ['seul', 'jamais', 'absent', 'fiche', 'deja', 'ouvrir', 'fermer', 'weekend', 'jours', 'heures', 'repos', 'avec'];
     uksort($g, static fn ($a, $b) => array_search(strtok($a, '|'), $ordre, true) <=> array_search(strtok($b, '|'), $ordre, true) ?: strcmp($a, $b));
     $t = [];
     foreach ($g as $k => $n) { [$m, $a] = explode('|', $k, 2); $t[] = eqhDit($m, $n, $a !== '' ? $a : null); }
@@ -578,15 +596,50 @@ function eqhPasse(int $shop, array $dates, string $auj): array
     return $out;
 }
 
-/** Les conditions de chaque personne : employé → eqhConditions. L'app se lit seulement pour qui le magasin n'a rien gardé. */
+/**
+ * Les conditions de chaque personne : employé → eqhConditions, plus `illisible`. L'app se lit seulement pour qui le magasin
+ * n'a rien gardé. Une fiche qui ne se lit pas n'est pas « libre partout » : la personne n'est pas placée, et c'est dit. La
+ * base qui ne répond pas : l'exception monte, rien ne se propose.
+ */
 function eqhEquipe(int $shop, array $ids): array
 {
-    try { $G = eqhGardees($shop); } catch (Throwable $e) { $G = []; }
-    $out = [];
+    $G = eqhGardees($shop); $out = [];
     foreach ($ids as $id) {
-        $app = null;
-        if (!isset($G[$id])) { try { $app = eqhApp(profilLire($id)); } catch (Throwable $e) { /* sans profil : rien de dit */ } }
-        $out[$id] = eqhConditions($G[$id]['conditions'] ?? null, $app);
+        $app = null; $illisible = !empty($G[$id]['illisible']);
+        if (!isset($G[$id])) { try { $app = eqhApp(profilLire($id)); } catch (Throwable $e) { $illisible = true; } }
+        $out[$id] = eqhConditions($G[$id]['conditions'] ?? null, $app) + ['illisible' => $illisible];
+    }
+    return $out;
+}
+
+/**
+ * Qui est absent quels jours de la semaine : employé → [j => true]. Une absence a une ligne par service qu'elle touche :
+ * posée avant que la semaine soit planifiée, elle n'en a aucune ici. C'est donc sa période qui compte, tous motifs.
+ */
+function eqhAbsences(int $shop, string $du): array
+{
+    ensureEquipeAbsences();
+    $au = date('Y-m-d', strtotime($du . ' +6 days')); $out = [];
+    foreach (Db::rows('SELECT DISTINCT employe_id, periode_du, periode_au FROM panel_equipe_absence WHERE shop_id = ? AND periode_du <= ? AND periode_au >= ?', [(string) $shop, $au, $du]) as $r) {
+        for ($j = 0; $j < 7; $j++) { $d = date('Y-m-d', strtotime($du . ' +' . $j . ' days')); if ($d >= (string) $r['periode_du'] && $d <= (string) $r['periode_au']) { $out[(int) $r['employe_id']][$j] = true; } }
+    }
+    return $out;
+}
+
+/** Les jours fériés légaux d'une semaine : [{date, nom}]. Le magasin peut ouvrir : c'est lui qui le dit. */
+function eqhFeries(array $jours): array
+{
+    $out = [];
+    foreach ($jours as $d) {
+        $a = (int) substr($d, 0, 4);
+        // Pâques (Meeus, calendrier grégorien) : trois fériés en dépendent.
+        $g = $a % 19; $s = intdiv($a, 100); $h = ($s - intdiv($s, 4) - intdiv(8 * $s + 13, 25) + 19 * $g + 15) % 30;
+        $i = $h - intdiv($h, 28) * (1 - intdiv(29, $h + 1) * intdiv(21 - $g, 11)); $w = ($a + intdiv($a, 4) + $i + 2 - $s + intdiv($s, 4)) % 7; $l = $i - $w;
+        $m = 3 + intdiv($l + 40, 44); $paques = sprintf('%04d-%02d-%02d', $a, $m, $l + 28 - 31 * intdiv($m, 4));
+        $x = static fn (int $n): string => date('Y-m-d', strtotime($paques . ' +' . $n . ' days'));
+        $nom = ['01-01' => 'Nouvel An', '05-01' => 'fête du Travail', '07-21' => 'fête nationale', '08-15' => 'Assomption', '11-01' => 'Toussaint', '11-11' => 'Armistice', '12-25' => 'Noël'][substr($d, 5)]
+            ?? [$x(1) => 'lundi de Pâques', $x(39) => 'Ascension', $x(50) => 'lundi de Pentecôte'][$d] ?? null;
+        if ($nom !== null) { $out[] = ['date' => $d, 'nom' => $nom]; }
     }
     return $out;
 }
@@ -600,13 +653,15 @@ function eqhPrenoms(array $noms): array
 }
 
 /**
- * L'horaire proposé d'une semaine : `$absents`, les personnes que l'assistant marque absentes toute la semaine. Rien n'est
- * écrit. Rend {du, services, trous, souhaits, fiches, sansPoste, conditions, motif} ; `motif` dit pourquoi il n'y a rien à
- * proposer. `_plan` : le planning lu (pour eqhResume), retiré par la route.
+ * L'horaire proposé d'une semaine : `$absents`, les personnes que l'assistant marque absentes toute la semaine ;
+ * `$fermes`, les jours où le magasin ne l'ouvre pas. Rien n'est écrit. Rend {du, services, trous, souhaits, fiches,
+ * sansPoste, feries, conditions, motif} ; `motif` dit pourquoi il n'y a rien à proposer. `_plan` : le planning lu (pour
+ * eqhResume), retiré par la route. Une lecture dont une règle dépend n'a pas répondu (le planning d'un jour, les absences,
+ * les conditions) : {error}, jamais un horaire qui l'ignorerait.
  */
-function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = null): array
+function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = null, array $fermes = []): array
 {
-    $auj ??= date('Y-m-d');   // un autre jour : la démo seulement (panel/tools/videos/horaire_demo.php)
+    $maint = eqpMaintenantBxl(); $auj ??= substr($maint, 0, 10);   // un autre jour : la démo seulement (panel/tools/videos/horaire_demo.php)
     $P = eqpPlanningDonnees($shop, $du, 7);
     if (isset($P['error'])) { return $P; }
     $jours = array_column($P['jours'], 'date');
@@ -615,11 +670,23 @@ function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = n
     $hab = []; $dates = [];
     foreach ($jours as $j => $d) { $x = $d; while (count($hab[$j] ?? []) < 4) { $x = $moins($x, 7); if ($x < $auj) { $hab[$j][] = $x; $dates[$x] = 1; } } }
     for ($i = 1; $i <= 28; $i++) { $dates[$moins($du, $i)] = 1; }
-    $suivant = date('Y-m-d', strtotime($du . ' +7 days')); $dates[$suivant] = 1;
+    $suivant = date('Y-m-d', strtotime($du . ' +7 days')); $dates[$suivant] = 1; $samedi = $jours[5];
+    // Les autres week-ends du mois, avant et après : le maximum d'une fiche les compte tous.
+    $weMois = [];
+    for ($i = -28; $i <= 28; $i += 7) { $s = date('Y-m-d', strtotime($samedi . ' ' . ($i < 0 ? '' : '+') . $i . ' days')); if ($i !== 0 && substr($s, 0, 7) === substr($samedi, 0, 7)) { foreach ([$s, date('Y-m-d', strtotime($s . ' +1 day'))] as $d) { $weMois[$d] = $s; $dates[$d] = 1; } } }
     $passe = eqhPasse($shop, array_keys($dates), $auj);
+    if ($jours[6] >= $auj) {
+        // Ce dont une règle dépend (repos, jours, heures, week-ends) et ce qu'il y a à tenir : muet, on ne propose rien.
+        $muets = array_column(array_filter($P['jours'], static fn ($J) => !$J['lu']), 'date');
+        foreach ([$moins($du, 1), $suivant, ...array_keys($weMois)] as $d) { if (!is_array($passe[$d] ?? null)) { $muets[] = $d; } }
+        foreach ($jours as $j => $d) { if ($d >= $auj && array_filter($hab[$j], static fn ($h) => is_array($passe[$h] ?? null)) === []) { array_push($muets, ...$hab[$j]); } }
+        if ($muets !== []) { sort($muets); return eqpErreur(502, 'le planning du ' . eqhJourDit($muets[0]) . (count(array_unique($muets)) > 1 ? ' (et d’autres jours)' : '') . ' n’a pas répondu ; réessayez dans un moment', ['motif' => 'planning_muet']); }
+        try { $periodes = eqhAbsences($shop, $du); } catch (Throwable $e) { return eqpErreur(502, 'les absences de l’équipe ne se lisent pas ; réessayez dans un moment', ['motif' => 'absences_muettes']); }
+    }
     // Les sections de tous, partis compris : un boulanger parti la semaine passée laisse son créneau à tenir.
     $L = eqpLire($shop, ['emp', 'ws']); $secteurDe = []; $sections = [];
-    foreach ($L['ws'] ?? [] as $w) { $secteurDe[(int) ($w['id'] ?? 0)] = (int) ($w['sector_id'] ?? 0) ?: null; }
+    if (!is_array($L['ws'] ?? null)) { return eqpErreur(502, 'les postes de TF Buddy n’ont pas répondu ; réessayez dans un moment', ['motif' => 'postes_muets']); }
+    foreach ($L['ws'] as $w) { $secteurDe[(int) ($w['id'] ?? 0)] = (int) ($w['sector_id'] ?? 0) ?: null; }
     foreach ($L['emp'] ?? [] as $r) { $e = eqpPersonne($r); $sections[$e['id']] = eqhSections(array_map(static fn ($w) => $w + ['secteur' => $secteurDe[$w['id']] ?? null], $e['postes'])); }
     $gens = []; $taux = [];
     foreach ($P['employes'] as $e) {
@@ -630,24 +697,26 @@ function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = n
     }
     $noms = eqhPrenoms(array_map(static fn ($e) => $e['nom'], $gens)); $moy = $taux !== [] ? array_sum($taux) / count($taux) : null;
     $sectNoms = ['c' => 'comptoir']; foreach ($P['secteurs'] as $s) { $sectNoms['s' . $s['id']] = mb_strtolower($s['nom']); }
-    $cond = eqhEquipe($shop, array_keys($gens)); $ouv = (array) $P['ouvertures']; $absents = array_flip($absents);
+    try { $cond = eqhEquipe($shop, array_keys($gens)); } catch (Throwable $e) { return eqpErreur(502, 'les conditions de l’équipe ne se lisent pas ; réessayez dans un moment', ['motif' => 'conditions_muettes']); }
+    $ouv = (array) $P['ouvertures']; $absents = array_flip($absents);
     // Chacun : ce qu'il a déjà cette semaine, et d'où il vient.
-    $samedi = $jours[5]; $gens2 = []; $deja = array_fill(0, 7, []);
+    // Qui n'a ni comptoir ni production y est aussi, sans section : jamais placé, mais « jamais avec » compte ses services.
+    $gens2 = []; $deja = array_fill(0, 7, []);
     foreach ($gens as $id => $e) {
-        if (($sections[$id] ?? []) === []) { continue; }
         $we = []; $hWe = 0; $hF = 0; $veille = null; $lendemain = null;
         foreach ($passe as $d => $S) {
             foreach ($S ?? [] as [$emp, $de, $a]) {
                 if ($emp !== $id) { continue; }
                 if ($d === $suivant) { $lendemain = min($lendemain ?? 1440, $de); continue; }
                 if ($d === $moins($du, 1)) { $veille = max($veille ?? -1440, $a - 1440); }
+                if (isset($weMois[$d])) { $we[$weMois[$d]] = 1; }
                 if ($d >= $du || $d < $moins($du, 28)) { continue; }
                 $w = (int) date('N', strtotime($d));
-                if ($w >= 6) { $hWe++; $s = $w === 6 ? $d : $moins($d, 1); if (substr($s, 0, 7) === substr($samedi, 0, 7)) { $we[$s] = 1; } }
-                if ($sections[$id][0] === 'c' && isset($ouv[(string) $w]) && $a >= $ouv[(string) $w][1] - 30) { $hF++; }
+                if ($w >= 6) { $hWe++; }
+                if (($sections[$id][0] ?? '') === 'c' && isset($ouv[(string) $w]) && $a >= $ouv[(string) $w][1] - 30) { $hF++; }
             }
         }
-        $gens2[$id] = ['sections' => $sections[$id], 'c' => $cond[$id], 'absent' => isset($absents[$id]), 'absences' => [], 'deja' => [], 'we' => count($we), 'hWe' => $hWe, 'hF' => $hF, 'veille' => $veille, 'lendemain' => $lendemain];
+        $gens2[$id] = ['sections' => $sections[$id], 'c' => $cond[$id], 'illisible' => $cond[$id]['illisible'], 'absent' => isset($absents[$id]), 'absences' => $periodes[$id] ?? [], 'deja' => [], 'we' => count($we), 'hWe' => $hWe, 'hF' => $hF, 'veille' => $veille, 'lendemain' => $lendemain];
     }
     foreach ($P['jours'] as $j => $J) {
         $hors = [];
@@ -667,7 +736,7 @@ function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = n
     foreach ($P['jours'] as $j => &$J) {
         $d = $J['date'];
         if (!($J['ca'] > 0) && ($n1[$d] ?? null) !== null) { $J['objectif'] = round($n1[$d] * $coef, 2); }
-        if ($d < $auj || !$J['lu']) { continue; }
+        if ($d < $auj || in_array($d, $fermes, true)) { continue; }
         $S = [];
         foreach ($hab[$j] as $h) { if (is_array($passe[$h] ?? null)) { $S[] = array_values(array_filter(array_map(static fn ($s) => [$sections[$s[0]][0] ?? '', $s[1], $s[2]], $passe[$h]), static fn ($s) => $s[0] !== '')); } }
         $H = eqhHabitude($S); $habitudes = $habitudes || $H !== [];
@@ -676,7 +745,7 @@ function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = n
         $ca = $J['ca'] > 0 ? $J['ca'] : $J['objectif'];
         array_push($C, ...eqhCreneauxJour(['j' => $j, 'date' => $d, 'ouverture' => $o, 'sansHeures' => $sansHeures, 'habitude' => $H, 'tickets' => $tk,
             'budgetH' => $ca > 0 && $moy !== null ? $P['budget']['cible'] / 100 * $ca / $moy : null, 'deja' => $deja[$j], 'duree' => [$P['durees']['min'], $P['durees']['max']],
-            'debut' => $d === $auj ? eqpMinutes(date('H:i')) : 0]));
+            'debut' => $d === substr($maint, 0, 10) ? eqpMinutes(substr($maint, 11, 5)) : 0]));
     }
     unset($J);
     $R = eqhPlacer($gens2, $C);
@@ -697,16 +766,17 @@ function eqhSemaine(int $shop, string $du, array $absents = [], ?string $auj = n
         $raisons = []; $choix = [];
         foreach ($R['motifs'][$i] as $id => $m) {
             $raisons[] = [$noms[$id], $m[0] ?? '?', isset($m[1]) ? $noms[$m[1]] ?? '' : null];
-            if (($m[0] ?? '') !== 'absent' && !isset($pris[$id][$c['j']])) { $choix[] = ['id' => $id, 'nom' => $gens[$id]['nom'], 'dit' => $m === null ? '' : trim(substr(eqhDit($m[0], ['§'], isset($m[1]) ? $noms[$m[1]] ?? '' : null), 2), ' :'), 'poste' => ($m[0] ?? '') !== 'poste']; }
+            if (($m[0] ?? '') !== 'absent' && $sections[$id] !== [] && !isset($pris[$id][$c['j']])) { $choix[] = ['id' => $id, 'nom' => $gens[$id]['nom'], 'dit' => $m === null ? '' : trim(substr(eqhDit($m[0], ['§'], isset($m[1]) ? $noms[$m[1]] ?? '' : null), 2), ' :'), 'poste' => ($m[0] ?? '') !== 'poste']; }
         }
         usort($choix, static fn ($a, $b) => [$b['poste'], $a['nom']] <=> [$a['poste'], $b['nom']]);
         $out['trous'][] = $l + ['pourquoi' => eqhPourquoi($raisons), 'choix' => $choix];
     }
-    $avec = array_intersect_key($gens, $gens2);
-    $out['fiches'] = ['total' => count($avec), 'vides' => array_values(array_map(static fn ($id) => $noms[$id], array_filter(array_keys($avec), static fn ($id) => !$cond[$id]['remplie'])))];
-    $out['sansPoste'] = array_values(array_map(static fn ($id) => $noms[$id], array_keys(array_diff_key($gens, $gens2))));
-    $out['conditions'] = (object) array_map(static fn ($p) => ['hMin' => $p['c']['hMin'], 'hMax' => $p['c']['hMax'], 'seul' => $p['c']['seul'] === true], $gens2);
-    $out['motif'] = $C !== [] ? null : ($jours[6] < $auj ? 'cette semaine est passée' : (array_filter($deja) !== [] ? 'tout est déjà tenu' : ($sansHeures && !$habitudes ? 'ni heures d’ouverture ni planning connus : il faut des ventes ou un planning des semaines passées' : 'rien à tenir cette semaine')));
+    $avec = array_filter($gens, static fn ($id) => $sections[$id] !== [], ARRAY_FILTER_USE_KEY); $nomme = static fn (callable $f) => array_values(array_map(static fn ($id) => $noms[$id], array_filter(array_keys($avec), $f)));
+    $out['fiches'] = ['total' => count($avec), 'vides' => $nomme(static fn ($id) => !$cond[$id]['remplie'] && !$cond[$id]['illisible']), 'illisibles' => $nomme(static fn ($id) => $cond[$id]['illisible'])];
+    $out['sansPoste'] = array_values(array_map(static fn ($id) => $noms[$id], array_keys(array_diff_key($gens, $avec))));
+    $out['feries'] = array_values(array_filter(eqhFeries($jours), static fn ($f) => $f['date'] >= $auj));
+    $out['conditions'] = (object) array_map(static fn ($p) => ['hMin' => $p['c']['hMin'], 'hMax' => $p['c']['hMax'], 'seul' => $p['c']['seul'] === true, 'ouvrir' => $p['c']['ouvrir'] !== false, 'fermer' => $p['c']['fermer'] !== false, 'section' => $p['sections'][0] ?? ''], $gens2);
+    $out['motif'] = $C !== [] ? null : ($jours[6] < $auj ? 'cette semaine est passée' : (array_filter($deja) !== [] ? 'tout est déjà tenu' : ($sansHeures && !$habitudes ? 'ni heures d’ouverture ni planning connus : il faut des ventes ou un planning des semaines passées' : ($fermes !== [] ? 'le magasin est fermé les jours qui restent' : 'rien à tenir cette semaine'))));
     return $out + ['_plan' => $P];
 }
 
@@ -734,7 +804,7 @@ function eqhResume(array $R, array $P): array
         'budget' => $b($P['budget']['cible']) !== null ? [$b($P['budget']['cible']), $b($P['budget']['rouge'])] : null, 'cout' => round($cout, 2), 'ca' => round($ca, 2),
         'pct' => $ca > 0 && $coutCa > 0 ? round($coutCa / $ca * 100, 1) : null, 'cible' => $P['budget']['cible'], 'rouge' => $P['budget']['rouge'],
         'trous' => array_map(static fn ($t) => ['date' => $t['date'], 'de' => $t['de'], 'a' => $t['a'], 'section' => $t['sectionNom'], 'renfort' => $t['role'] === 'renfort', 'pourquoi' => $t['pourquoi']], $R['trous']),
-        'souhaits' => array_map(static fn ($s) => ['nom' => $s['nom'], 'quand' => $s['quand'], 'dit' => $s['dit']], $R['souhaits']), 'fichesVides' => count($R['fiches']['vides']), 'motif' => $R['motif']];
+        'souhaits' => array_map(static fn ($s) => ['nom' => $s['nom'], 'quand' => $s['quand'], 'dit' => $s['dit']], $R['souhaits']), 'fichesVides' => count($R['fiches']['vides']), 'fichesIllisibles' => count($R['fiches']['illisibles']), 'feries' => $R['feries'], 'motif' => $R['motif']];
 }
 
 /** Une date dite : « 30 novembre » (l'année quand elle n'est pas celle d'aujourd'hui). */
@@ -772,6 +842,8 @@ function eqhPhrase(array $S): string
     $ou = static fn (array $x): string => EQH_JOURS_NOMS[(int) date('N', strtotime($x['date'])) - 1] . ' ' . (eqpMinutes($x['de']) < EQH_MIDI ? 'matin' : 'après-midi') . (mb_strtolower($x['section']) === 'comptoir' ? ' au ' : ' en ') . mb_strtolower($x['section']);
     if ($k === 1) { $t .= ' Il reste un trou, ' . $ou($S['trous'][0]) . '.'; }
     elseif ($k > 1) { $t .= ' Il reste ' . $k . ' trous' . ($k <= 3 ? ' : ' . implode(', ', array_map($ou, $S['trous'])) : '') . '.'; }
+    foreach ($S['feries'] ?? [] as $f) { $t .= ' ' . ucfirst(EQH_JOURS_NOMS[(int) date('N', strtotime($f['date'])) - 1]) . ' ' . eqhJourDit($f['date']) . ' est férié : si le magasin ferme, dites-le dans l’horaire proposé.'; }
+    if (($k = $S['fichesIllisibles'] ?? 0) > 0) { $t .= $k === 1 ? ' La fiche d’une personne ne se lit pas : elle n’est pas placée.' : ' Les fiches de ' . $k . ' personnes ne se lisent pas : elles ne sont pas placées.'; }
     return $t . ($S['fichesVides'] > 0 ? ' ' . ($S['fichesVides'] === 1 ? 'Une personne n’a' : $S['fichesVides'] . ' personnes n’ont') . ' encore aucune condition sur leur fiche.' : '');
 }
 
@@ -791,7 +863,8 @@ function eqhAssistant(array $reponse, array $agent, int $sid, ?string $auj = nul
     if (!(eqpOptions($sid)['proposition'] ?? false)) { return $dire('Proposer un horaire est éteint dans votre magasin. Allumez « Proposer un horaire » dans Mon équipe › Options, remplissez l’onglet Horaire des fiches, puis redemandez-le-moi.'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return $dire('Je ne peux pas calculer l’horaire : le planning ne se lit pas pour l’instant.'); }
     try { $R = eqhSemaine($sid, $du, [], $auj); } catch (Throwable $e) { return $dire('Je n’ai pas pu calculer l’horaire : le planning n’a pas répondu. Réessayez dans un moment.'); }
-    if (isset($R['error'])) { return $dire('Je n’ai pas pu calculer l’horaire : ' . $R['error'] . '.'); }
+    // La question a sa réponse : le code du refus (eqpErreur) n'est pas celui de l'assistant.
+    if (isset($R['error'])) { http_response_code(200); return $dire('Je n’ai pas pu calculer l’horaire : ' . $R['error'] . '.'); }
     if ($R['motif'] !== null) { return $dire('Rien à proposer pour la semaine du ' . eqhSemaineDite($du) . ' : ' . $R['motif'] . '.'); }
     $S = eqhResume($R, $R['_plan']);
     return $dire(eqhPhrase($S), $S);
@@ -816,7 +889,9 @@ function ep_equipe_proposer(): array
     $a = (string) ($_GET['absents'] ?? '');
     if ($a !== '' && !preg_match('/^\d{1,9}(,\d{1,9}){0,99}\z/', $a)) { return eqpErreur(422, 'absents : des identifiants'); }
     if (!class_exists('PanelApi') || !PanelApi::configured()) { return eqpErreur(503, 'compte du panel non configuré'); }
-    $R = eqhSemaine($shop, $du, $a === '' ? [] : array_map('intval', explode(',', $a)));
+    $f = (string) ($_GET['fermes'] ?? ''); $fermes = $f === '' ? [] : explode(',', $f);
+    if (array_diff($fermes, array_map(static fn ($i) => date('Y-m-d', strtotime($du . ' +' . $i . ' days')), range(0, 6))) !== []) { return eqpErreur(422, 'fermes : des jours de la semaine, AAAA-MM-JJ'); }
+    $R = eqhSemaine($shop, $du, $a === '' ? [] : array_map('intval', explode(',', $a)), null, $fermes);
     unset($R['_plan']);
     return $R;
 }
@@ -837,17 +912,25 @@ function ep_equipe_horaire(?array $b = null): array
     if ($b !== null) {
         [$c, $refus] = eqhLireConditions($b['conditions'] ?? null, $id, array_keys($equipe));
         if ($refus !== null) { return eqpErreur(422, $refus, ['motif' => 'condition_invalide']); }
+        // Ce que l'écran a montré de l'app, pas ce qu'elle dit maintenant : un changement fait entre-temps reste signalé.
+        $vu = $app;
+        if (array_key_exists('app', $b)) {
+            $vu = $b['app'];
+            if ($vu !== null && (!is_array($vu) || !preg_match('/^[OJ]{7}\z/', is_string($vu['mat'] ?? null) ? $vu['mat'] : '') || !preg_match('/^[OJ]{7}\z/', is_string($vu['am'] ?? null) ? $vu['am'] : ''))) { return eqpErreur(422, 'app : les disponibilités montrées', ['motif' => 'condition_invalide']); }
+            $vu = $vu === null ? null : ['mat' => $vu['mat'], 'am' => $vu['am']];
+        }
         try {
             ensureEquipeSouhait();
             Db::exec('INSERT INTO panel_equipe_souhait (shop_id, employe_id, donnees, maj_le, maj_par) VALUES (?, ?, ?, NOW(), ?) ON DUPLICATE KEY UPDATE donnees = VALUES(donnees), maj_le = NOW(), maj_par = VALUES(maj_par)',
-                [(string) $shop, $id, profilChiffrer((string) json_encode(['conditions' => $c, 'app' => $app], JSON_UNESCAPED_UNICODE)), eqpQui()]);
+                [(string) $shop, $id, profilChiffrer((string) json_encode(['conditions' => $c, 'app' => $vu], JSON_UNESCAPED_UNICODE)), eqpQui()]);
         } catch (Throwable $e) { return eqpErreur(500, 'les conditions n’ont pas été gardées'); }
         // Le journal dit qui, jamais quoi : une condition est une donnée personnelle.
         try { journalAdd('Magasin ' . $shop, 'Équipe', null, 'Conditions d’horaire ' . (preg_match('/^[aeiouyhàâéèêëîïôûü]/iu', $moi['nom']) ? 'd’' : 'de ') . $moi['nom'] . ' modifiées'); } catch (Throwable $e) { /* le journal ne bloque pas */ }
     }
     try { $g = eqhGardees($shop, $id)[$id] ?? null; } catch (Throwable $e) { return eqpErreur(500, 'les conditions ne se lisent pas'); }
+    $illisible = !empty($g['illisible']); if ($illisible) { $g = null; }
     $c = eqhConditions($g['conditions'] ?? null, $app); $remplie = $c['remplie']; unset($c['remplie']);
-    return ['id' => $id, 'conditions' => $c, 'remplie' => $remplie, 'gardee' => $g !== null, 'app' => $app, 'appChange' => $g !== null ? eqhAppChange($g['app'] ?? ['mat' => 'JJJJJJJ', 'am' => 'JJJJJJJ'], $app) : [], 'maj' => $g['maj'] ?? null,
+    return ['id' => $id, 'conditions' => $c, 'remplie' => $remplie, 'gardee' => $g !== null, 'illisible' => $illisible, 'app' => $app, 'appChange' => $g !== null ? eqhAppChange($g['app'] ?? ['mat' => 'JJJJJJJ', 'am' => 'JJJJJJJ'], $app) : [], 'maj' => $g['maj'] ?? null,
         'equipe' => array_values(array_map(static fn ($e) => ['id' => $e['id'], 'nom' => $e['nom']], array_filter($equipe, static fn ($e) => $e['actif'] && $e['id'] !== $id)))];
 }
 

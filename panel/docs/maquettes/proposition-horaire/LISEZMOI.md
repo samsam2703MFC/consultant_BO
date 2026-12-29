@@ -32,6 +32,8 @@ images, `SCENE=1` à `5` n'en joue qu'une partie.
 | `code-5-deja-remplie.png`, `code-6-fiches-vides.png` | une semaine déjà tenue ; aucune fiche remplie |
 | `code-7-telephone.png` | l'horaire proposé au téléphone |
 | `code-8-specialiste-rh.png` | la réponse du Spécialiste R.H. |
+| `code-9-jour-ferie.png` | un jour férié : « Le magasin ferme » le retire du calcul et du budget |
+| `code-10-a-revoir.png` | « à revoir » : qui reste seul·e au comptoir, ou personne |
 
 Écarts avec la maquette : « Propose-moi l'horaire de la semaine prochaine » est la première des questions toutes prêtes du
 Spécialiste R.H. ; les chiffres viennent du vrai calcul (budget 146–171,5 h, 18,4 %).

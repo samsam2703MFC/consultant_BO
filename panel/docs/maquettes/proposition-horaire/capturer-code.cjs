@@ -1,6 +1,6 @@
 /* « Proposer un horaire », le VRAI écran codé : l'épreuve au navigateur, et les captures code-*.png (CAPTURES=1).
  *   php shared/bin/assembler_public.php <site> && php -S 127.0.0.1:8099 -t <site> <site>/router.php &
- *   CAPTURES=1 node panel/docs/maquettes/proposition-horaire/capturer-code.cjs      (SCENE=1 à 5 : une partie seule)
+ *   CAPTURES=1 node panel/docs/maquettes/proposition-horaire/capturer-code.cjs      (SCENE=1 à 6 : une partie seule)
  * Fausse API des vidéos (« Magasin démo »), mais le vrai calcul (panel/tools/videos/horaire_demo.php). */
 const { chromium } = require('playwright'); const path = require('path');
 const { DEMO, nouveauContexte } = require('../../../tools/videos/mock');
@@ -44,7 +44,9 @@ let ok = 0, ko = 0; const verif = (t, v, vu) => { if (v) { ok++; } else { ko++; 
   verif('relu tel quel', await p.inputValue('[data-eqp-ho="hMax"]') === '22,5'); await sans(p, 'la fiche'); await p.context().close();
   p = await page(S => { S.appVu = { 205: { mat: 'JOOOOOO', am: 'JJJJJOO' } }; });
   await p.getByText('Emma Garnier').first().click(); await p.waitForTimeout(300); await p.locator('[data-eqp-fiche]').first().click(); await p.click('[data-eqp-fp-onglet="horaire"]'); await p.waitForSelector('.eqp-ho-app');
-  verif('l’app a changé : c’est dit', /lundi matin : libre/.test(await txt(p, '.eqp-ho-app')), await txt(p, '.eqp-ho-app')); await sans(p, 'l’app a changé'); await p.context().close();
+  verif('l’app a changé : c’est dit', /lundi matin : libre/.test(await txt(p, '.eqp-ho-app')), await txt(p, '.eqp-ho-app')); await p.fill('[data-eqp-ho="hMax"]', '19'); await p.click('[data-eqp-ho-app="garder"]'); await p.waitForSelector('.eqp-fp .eqp-flash.ok');
+  verif('« Garder les miennes » : la saisie en cours reste, l’avis part', await p.inputValue('[data-eqp-ho="hMax"]') === '19' && !(await p.isDisabled('[data-eqp-ho-enr]')) && await p.locator('.eqp-ho-app').count() === 0 && p.S.souhaits[205].hMax !== 19, p.S.souhaits[205]);
+  await sans(p, 'l’app a changé'); await p.context().close();
   p = await page(S => { S.options.proposition = false; });
   await p.locator('[data-eqp-fiche]').first().click(); await p.waitForSelector('.eqp-fp-tabs'); verif('option éteinte : pas d’onglet Horaire', await p.locator('[data-eqp-fp-onglet="horaire"]').count() === 0); await p.context().close();
 
@@ -98,6 +100,20 @@ let ok = 0, ko = 0; const verif = (t, v, vu) => { if (v) { ok++; } else { ko++; 
     await p.click('[data-iahoraire]'); await p.waitForSelector('.eqp-as-ho'); verif('R.H. : le bouton ouvre l’horaire proposé, à la bonne semaine', /30 novembre au 6 décembre/.test(await p.locator('.eqp-as').innerText()));
     verif('R.H. : rien au planning', !p.recus.some(x => /^POST/.test(x))); await sans(p, 'le Spécialiste R.H.'); await p.context().close();
   }
+  }
+  if (scene(6)) {
+  // 6. La semaine de Noël : le férié est dit, le magasin ferme d'un clic ; « à revoir » dit ce qui reste au comptoir.
+  p = await page(); await p.click('[data-eqp-onglet="planning"]'); for (let i = 0; i < 5; i++) { await p.click('[data-eqp-pas="7"]'); await p.waitForTimeout(400); }
+  await p.evaluate(() => document.querySelector('[data-eqp-assistant]').click()); await p.waitForSelector('.eqp-as-choix'); verif('étape 1 : le férié annoncé', /Vendredi 25 décembre est férié/.test(await txt(p, '.eqp-as-c.on')), await txt(p, '.eqp-as-c.on'));
+  await p.click('[data-eqp-as-suite]'); await p.waitForSelector('[data-eqp-as-ferme]'); const heures = () => p.locator('.eqp-as-p.tt .eqp-as-sem').first().innerText();
+  verif('le férié : l’horaire est proposé', !/0 h/.test((await heures()).split('\n')[4]), await heures());
+  await p.click('[data-eqp-as-ferme]'); await p.waitForTimeout(100); await p.waitForFunction(() => !document.querySelector('.eqp-as-ho[aria-busy]'));
+  verif('le magasin ferme : ni CA ni budget ce jour-là', (await p.locator('.eqp-as-p.tt .eqp-as-sem').nth(2).innerText()).split('\n')[4].trim() === '—');
+  verif('le magasin ferme : plus rien le vendredi', (await heures()).split('\n')[4].trim() === '0 h' && /magasin fermé, rien de proposé/.test(await txt(p, '.eqp-as-ho')), await heures()); await photo(p, 'code-9-jour-ferie', '.eqp-as');
+  const gens = await p.locator('[data-eqp-as-etat="r"]').evaluateAll(L => L.map(x => x.dataset.emp)); let vu = '';
+  for (const id of gens) { await p.click(`[data-eqp-as-etat="r"][data-emp="${id}"]`); await p.waitForTimeout(60); vu = await txt(p, '.eqp-as-ho'); if (/tant que/.test(vu)) { break; } }
+  verif('« à revoir » : le comptoir découvert est dit', /(personne|seul·e) au comptoir tant que .* est à revoir/.test(vu), vu.slice(-600)); await photo(p, 'code-10-a-revoir', '.eqp-as');
+  await p.click('[data-eqp-as-suite]'); await p.waitForSelector('.eqp-as-msg'); await p.click('[data-eqp-as-suite]'); await p.waitForSelector('.eqp-as-verif'); verif('… et à la vérification', await p.locator('.eqp-as-tab .eqp-as-ko').count() > 0); await sans(p, 'la semaine de Noël'); await p.context().close();
   }
   await b.close(); console.log(ok + ' ok, ' + ko + ' KO'); process.exit(ko ? 1 : 0);
 })().catch(e => { console.log('ARRÊT', e.message.slice(0, 700)); process.exit(1); });

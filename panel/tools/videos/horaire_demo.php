@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * L'horaire proposé de la démo (29/12/2026) : le VRAI calcul (panel/src/equipe_horaire.php) sur l'équipe fictive de
- * mocks/20_equipe.js, qui l'appelle. L'entrée, en JSON sur stdin : {quoi, auj, du, absents, employes, postes, produits,
+ * mocks/20_equipe.js, qui l'appelle. L'entrée, en JSON sur stdin : {quoi, auj, du, absents, fermes, employes, postes, produits,
  * planning: {date: [service…]}, ouvertures, tickets: {date: {h7: n}}, conditions: {id: …}, n1: [{date, caN1}], coef}.
  * Le panel, la base et les réglages sont des doublures : aucun réseau, aucune donnée réelle.
  */
@@ -42,7 +42,7 @@ function tmMesure(array $t): array
 }
 foreach (['equipe', 'equipe_fiche', 'equipe_absences', 'equipe_chiffre', 'equipe_horaire'] as $f) { require __DIR__ . '/../../src/' . $f . '.php'; }
 
-$R = eqhSemaine(4, $D['du'], $D['absents'], $D['auj']);
+$R = eqhSemaine(4, $D['du'], $D['absents'], $D['auj'], $D['fermes'] ?? []);
 if ($D['quoi'] === 'resume') { $R = eqhAssistant(['horaire' => ['demande' => 'oui', 'semaine' => $D['du']]], ['id' => 'recruteur'], 4, $D['auj']); }
 unset($R['_plan']);
 echo json_encode($R, JSON_UNESCAPED_UNICODE);

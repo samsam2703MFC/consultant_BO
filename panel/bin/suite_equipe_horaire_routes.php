@@ -42,7 +42,7 @@ verif('le dimanche fermé : rien', array_filter($tous, static fn ($s) => $s['dat
 verif('les clés sont uniques', count(array_unique(array_column($tous, 'cle'))) === count($tous));
 verif('le livreur n’est pas placé, et c’est dit', $R['sansPoste'] === ['Marc'] && !in_array(5, array_column($R['services'], 'employe'), true), $R['sansPoste']);
 verif('ni l’inactive ni celui d’un autre magasin', array_intersect([6, 9], array_column($R['services'], 'employe')) === []);
-verif('les fiches vides', $R['fiches'] === ['total' => 4, 'vides' => ['Inès', 'Karim']], $R['fiches']);
+verif('les fiches vides', $R['fiches'] === ['total' => 4, 'vides' => ['Inès', 'Karim'], 'illisibles' => []], $R['fiches']);
 verif('un créneau vide dit pourquoi et propose qui', $R['trous'] !== [] && $R['trous'][0]['pourquoi'] !== '' && is_array($R['trous'][0]['choix']), $R['trous'][0] ?? null);
 verif('le CA du lundi : N-1 × coefficient', abs($R['_plan']['jours'][0]['objectif'] - 1100.0) < 0.01 && $R['_plan']['jours'][1]['objectif'] === 2000.0);
 $pris = [];
@@ -76,6 +76,42 @@ $R3 = eqhSemaine(4, $DU);
 $lun = array_values(array_filter([...$R3['services'], ...$R3['trous']], static fn ($s) => $s['date'] === $J(0) && $s['role'] === 'base'));
 verif('la personne au planning est absente ce jour-là : le matin se repropose, à quelqu’un d’autre', count($lun) === 2 && !in_array(2, array_column($lun, 'employe'), true), $dit($lun));
 Db::$abs = []; unset(PanelApi::$reponses['/shops/4/schedule?date=' . $J(0)]);
+// Une absence posée avant que la semaine soit planifiée : aucune ligne cette semaine, seule sa période le dit.
+Db::$abs = [['id' => 2, 'employe_id' => 2, 'jour' => $J(-3), 'service_id' => 900, 'de' => '06:45', 'a' => '13:00', 'motif' => 'cp', 'payee' => 1, 'certificat' => 0, 'periode_du' => $J(-3), 'periode_au' => $J(2), 'remplacant_id' => null, 'remplacant_service' => null, 'externe_nom' => null, 'externe_taux' => null]];
+$X = eqhSemaine(4, $DU);
+$jF = array_column(array_filter($X['services'], static fn ($s) => $s['employe'] === 2), 'date'); sort($jF);
+verif('en congé jusqu’au mercredi : pas placée avant jeudi, placée ensuite', $jF !== [] && $jF[0] >= $J(3), $jF);
+verif('en congé : pas dans les choix non plus', array_filter($X['trous'], static fn ($t) => $t['date'] < $J(3) && in_array(2, array_column($t['choix'], 'id'), true)) === []);
+Db::$abs = [];
+// Ce qui ne se lit pas ne passe jamais pour « libre ».
+$g1 = Db::$souhaits; Db::$souhaits['4:2']['donnees'] = 'illisible';
+$X = eqhSemaine(4, $DU);
+verif('une fiche illisible : la personne n’est pas placée, et c’est dit', !in_array(2, array_column($X['services'], 'employe'), true) && $X['fiches']['illisibles'] === ['Fatima'] && !in_array('Fatima', $X['fiches']['vides'], true), $X['fiches']);
+Db::$souhaits = $g1;
+foreach (['panel_equipe_souhait' => 'conditions', 'panel_equipe_absence' => 'absences'] as $table => $mot) { Db::$panne = $table; $X = eqhSemaine(4, $DU); Db::$panne = ''; verif('la base muette (' . $mot . ') : pas de proposition, dit', !isset($X['services']) && str_contains((string) ($X['error'] ?? ''), $mot), $X); }
+foreach ([$J(2) => 'un jour de la semaine', $J(-1) => 'la veille', $J(7) => 'le lendemain'] as $d => $nom) {
+    if ($d < $auj) { continue; }   // la veille passée est gardée une heure
+    $k = '/shops/4/schedule?date=' . $d; $a0 = PanelApi::$reponses[$k] ?? null; PanelApi::$reponses[$k] = static fn () => null; $X = eqhSemaine(4, $DU);
+    if ($a0 === null) { unset(PanelApi::$reponses[$k]); } else { PanelApi::$reponses[$k] = $a0; }
+    verif('le planning muet, ' . $nom . ' : pas de proposition, dit', !isset($X['services']) && str_contains((string) ($X['error'] ?? ''), 'n’a pas répondu'), $X);
+}
+// « Jamais avec » quelqu'un sans poste reconnu, déjà au planning.
+$g1 = Db::$souhaits; $cond(2, ['seul' => true, 'jamaisAvec' => 5]); PanelApi::$reponses['/shops/4/schedule?date=' . $J(1)] = [$sv(50, 5, $J(1), '06:00', '20:00')];
+$X = eqhSemaine(4, $DU);
+verif('jamais avec le livreur : pas placée le jour où il est là', !in_array($J(1) . '2', array_map(static fn ($s) => $s['date'] . $s['employe'], $X['services']), true) && $X['sansPoste'] === ['Marc'] && !in_array(5, array_column($X['services'], 'employe'), true) && array_filter($X['trous'], static fn ($t) => str_contains($t['pourquoi'], 'Marc :') || in_array(5, array_column($t['choix'], 'id'), true)) === [], $dit($X['services']));
+unset(PanelApi::$reponses['/shops/4/schedule?date=' . $J(1)]); Db::$souhaits = $g1;
+// Les week-ends du mois : ceux déjà planifiés plus tard comptent aussi.
+$mois = date('Y-m-d', strtotime('first monday of +2 months')); $w = static fn (int $n) => date('Y-m-d', strtotime($mois . ' +' . $n . ' days'));
+$cond(2, ['mat' => 'JJJJJOJ', 'am' => 'JJJJJJJ', 'seul' => true, 'weekends' => 1]); $sam = static fn (array $X) => count(array_filter($X['services'], static fn ($s) => $s['employe'] === 2 && $s['date'] >= $w(5)));
+$x0 = $sam(eqhSemaine(4, $mois)); PanelApi::$reponses['/shops/4/schedule?date=' . $w(12)] = [$sv(60, 2, $w(12), '07:00', '12:00')]; $x1 = $sam(eqhSemaine(4, $mois)); unset(PanelApi::$reponses['/shops/4/schedule?date=' . $w(12)]);
+verif('un week-end par mois : celui de la semaine d’après compte', $x0 === 1 && $x1 === 0, [$x0, $x1]);
+Db::$souhaits = $g1;
+// Un jour où le magasin ferme.
+$X = eqhSemaine(4, $DU, [], null, [$J(4)]);
+verif('le magasin ferme le vendredi : rien ce jour-là, le reste oui', array_filter([...$X['services'], ...$X['trous']], static fn ($s) => $s['date'] === $J(4)) === [] && $X['services'] !== []);
+verif('le férié est signalé, pas décidé', array_column(eqhSemaine(4, '2026-12-28', [], '2026-12-28')['feries'] ?? [], 'nom') === ['Nouvel An']);
+$X = eqhSemaine(4, $DU);
+verif('le même horaire qu’au début', $X['services'] === $R['services'] && $X['trous'] === $R['trous']);
 // Ni ticket, ni planning : rien à proposer, et pourquoi.
 $FERME = true; $REGLAGES = []; $garde = PanelApi::$reponses;
 PanelApi::$reponses = array_filter($garde, static fn ($k) => !str_contains($k, '/schedule'), ARRAY_FILTER_USE_KEY);
@@ -99,6 +135,13 @@ verif('le journal dit qui, jamais quoi', count($JOURNAL) === 1 && str_contains(j
 $PROFILS[1] = $g([0, 1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0]);
 [$r] = $appel('GET', $P, ['shop' => '4', 'id' => '1']);
 verif('l’app a changé depuis : signalé, rien d’écrasé', $r['conditions']['mat'] === 'OOOOOOO' && array_column($r['appChange'], 'dit') === ['lundi matin : plus libre'], $r['appChange']);
+// L'app a encore changé pendant que la fiche était ouverte : ce que l'écran n'a pas montré reste signalé.
+$PROFILS[1] = $g([0, 0, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0]);
+[$r, $c] = $appel('POST', $P, [], ['app' => ['mat' => 'JOOOOOO', 'am' => 'JJJJJJJ']] + $corps);
+verif('gardé avec l’app que l’écran a vue : le changement d’après est signalé', $c === 200 && array_column($r['appChange'], 'dit') === ['mardi matin : plus libre'], $r['appChange'] ?? $r);
+[$r, $c] = $appel('POST', $P, [], ['app' => ['mat' => 'X', 'am' => '']] + $corps); verif('une app fausse : 422', $c === 422, [$c, $r]);
+$avant = Db::$souhaits['4:1']; Db::$souhaits['4:1']['donnees'] = 'illisible'; [$r] = $appel('GET', $P, ['shop' => '4', 'id' => '1']); Db::$souhaits['4:1'] = $avant;
+verif('la fiche illisible le dit', $r['illisible'] === true && $r['gardee'] === false, $r);
 [$r, $c] = $appel('POST', $P, [], ['conditions' => ['mat' => 'NON'] + $corps['conditions']] + $corps);
 verif('une disponibilité fausse : 422', $c === 422, [$c, $r]);
 [$r, $c] = $appel('POST', $P, [], ['conditions' => ['jamaisAvec' => 9] + $corps['conditions']] + $corps);
@@ -118,6 +161,8 @@ verif('le siège lit l’horaire proposé ; le planning brut ne sort pas', $c ==
 verif('aucune condition ni remarque dans la proposition', !str_contains(json_encode($r), 'SECRET') && !str_contains(json_encode($r), 'EEEEE'));
 foreach (['', '2026-13-01', $J(1), $J(7 * 40)] as $faux) { [, $c] = $appel('GET', $S, ['shop' => '4', 'du' => $faux]); verif('du refusé : « ' . $faux . ' »', $c === 422, $c); }
 [, $c] = $appel('GET', $S, ['shop' => '4', 'du' => $DU, 'absents' => '1;2']); verif('absents refusés', $c === 422, $c);
+foreach (['demain', $J(9), $J(1) . ',x'] as $faux) { [, $c] = $appel('GET', $S, ['shop' => '4', 'du' => $DU, 'fermes' => $faux]); verif('fermes refusé : « ' . $faux . ' »', $c === 422, $c); }
+[$x, $c] = $appel('GET', $S, ['shop' => '4', 'du' => $DU, 'fermes' => $J(0) . ',' . $J(1)]); verif('deux jours fermés par la route', $c === 200 && min(array_column($x['services'], 'date')) === $J(2), $c);
 // Le Spécialiste R.H., bout à bout : les chiffres sont ceux de la route, rien du modèle ne reste.
 $rh = eqhAssistant($dem($J(2)), $RH, 4); $txt = json_encode($rh['reponse'], JSON_UNESCAPED_UNICODE);
 verif('le Spécialiste R.H. : la semaine, les services et les trous de la route', $rh['horaire']['du'] === $DU && $rh['horaire']['services'] === count($r['services']) && count($rh['horaire']['trous']) === count($r['trous']), $rh['horaire']);

@@ -42,8 +42,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     le même calcul et écrit la réponse à la place du modèle ; la réponse gardée ne nomme personne ; « Ouvrir l'horaire proposé »
     ouvre l'étape 2 (`DashEquipe.proposer`).
   - L'écran ne dit jamais qu'un horaire est légal : temps partiel, étudiants et mineurs sont à voir avec le secrétariat social.
-    Un jour fermé exceptionnellement (1er janvier) n'est pas connu du calcul : ses services se retirent à la main.
-  - Tests : `php panel/bin/tests_equipe_horaire.php` ; gestes : `node docs/maquettes/proposition-horaire/capturer-code.cjs`.
+    Un férié légal (`eqhFeries`) est signalé : « Le magasin ferme » le retire du calcul et du budget (`&fermes=`). Une autre
+    fermeture exceptionnelle n'est pas connue : ses services se retirent à la main.
+  - Ce qui ne se lit pas ne passe jamais pour « libre » : un jour du planning, les absences, les postes ou les conditions
+    muets, rien ne se propose (`error`) ; une fiche illisible, la personne n'est pas placée et c'est dit. Une absence compte par
+    sa période (`eqhAbsences`), même posée avant la semaine planifiée ; les week-ends du mois, avant et après.
+  - Étapes 2 à 4 : chaque service compte dans la section de son créneau (`asSection`, `asComptoir`), pas dans les postes de la
+    personne ; une proposition du chiffre respecte seul·e, ouvrir, fermer et les heures minimum ; « à revoir » dit qui reste seul·e.
+  - Tests : `php panel/bin/tests_equipe_horaire.php` (il lance `epreuve_equipe_horaire.cjs`, l'écran sans navigateur) ; gestes : `node docs/maquettes/proposition-horaire/capturer-code.cjs`.
   **Les horaires coupés** (option `coupes`, 29/11/2026, « libre pour les franchisés ») : chaque magasin l'allume et règle ses seuils ; l'assistant peut couper un service en deux sur un creux habituel.
   **Deux lignes dans la fenêtre d'un service** (09/12/2026, Sam : « je peux mettre 2 lignes dans l'éditeur, il compte alors comme 2 blocs » ; maquette
   `docs/maquettes/editeur-deux-lignes` validée : « 1 oui 2 oui ») : sans option, la fenêtre porte tous les services de la personne ce jour-là en lignes ; tirer dans un

@@ -20,8 +20,11 @@ final class Db
     public static array $souhaits = [];   // 'shop:emp' => [employe_id, donnees, maj_le]
     public static array $exec = [];
     public static array $abs = [];
+    public static string $panne = '';     // une lecture de cette table échoue
     public static function rows(string $sql, array $a = []): array
     {
+        if (self::$panne !== '' && str_contains($sql, 'FROM ' . self::$panne)) { throw new RuntimeException('base muette'); }
+        if (str_contains($sql, 'DISTINCT employe_id, periode_du')) { return array_values(array_filter(self::$abs, static fn ($r) => $r['periode_du'] <= $a[1] && $r['periode_au'] >= $a[2])); }
         if (str_contains($sql, 'FROM panel_equipe_souhait')) {
             return array_values(array_filter(self::$souhaits, static fn ($r, $k) => count($a) > 1 ? $k === $a[0] . ':' . $a[1] : str_starts_with($k, $a[0] . ':'), ARRAY_FILTER_USE_BOTH));
         }
@@ -235,7 +238,17 @@ $x = $H(eqhCreneauxJour(['tickets' => $tk, 'budgetH' => 17.0] + $J0));
 verif('le renfort à la pointe quand le budget le paie', $x === ['c 06:45–13:00 base o', 'c 09:00–13:00 renfort', 'c 12:45–19:15 base f'], $x);
 verif('pas de renfort quand le budget ne le paie pas', count(eqhCreneauxJour(['tickets' => $tk, 'budgetH' => 16.0] + $J0)) === 2);
 verif('un gros budget ne remplit pas le magasin', count(eqhCreneauxJour(['tickets' => $tk, 'budgetH' => 200.0] + $J0)) <= 5, $H(eqhCreneauxJour(['tickets' => $tk, 'budgetH' => 200.0] + $J0)));
-verif('la journée en cours : rien avant maintenant', $H(eqhCreneauxJour(['debut' => 700] + $J0)) === ['c 12:45–19:15 base f']);
+verif('la journée en cours : ce qui reste du créneau, sans l’ouverture', $H(eqhCreneauxJour(['debut' => 700] + $J0)) === ['c 11:45–13:00 base', 'c 12:45–19:15 base f'], $H(eqhCreneauxJour(['debut' => 700] + $J0)));
+verif('la journée en cours : moins d’une heure de reste ne se propose pas', $H(eqhCreneauxJour(['debut' => 730] + $J0)) === ['c 12:45–19:15 base f']);
+// Vingt personnes sans condition : la recherche reste courte (sept secondes avant le 29/12/2026).
+$P20 = []; for ($i = 1; $i <= 20; $i++) { $P20[$i] = pers(['seul' => null], ['sections' => $i % 4 ? ['c'] : ['s1', 'c']]); }
+$C20 = []; for ($j = 0; $j < 7; $j++) { foreach ([[405, 780, 'c', 'base'], [765, 1155, 'c', 'base'], [540, 780, 'c', 'renfort'], [600, 840, 'c', 'renfort'], [960, 1200, 'c', 'renfort'], [300, 660, 's1', 'production']] as [$x, $y, $s, $r]) { $C20[] = ['j' => $j, 'date' => 'x', 'de' => $x, 'a' => $y, 'section' => $s, 'role' => $r, 'ouvre' => $x === 405, 'ferme' => $y === 1155]; } }
+$t0 = microtime(true); $R20 = eqhPlacer($P20, $C20); $dt = microtime(true) - $t0;
+verif('vingt fiches vides : moins de deux secondes, le même horaire deux fois', $dt < 2 && eqhPlacer($P20, $C20)['X'] === $R20['X'], round($dt, 2));
+$R1 = eqhPlacer([1 => pers([], ['illisible' => true]), 2 => pers()], [$C20[0], ['j' => 1] + $C20[0]]);
+verif('une fiche illisible : jamais placée', !in_array(1, $R1['X'], true) && $R1['X'] === [2, 2], $R1['X']);
+$fer = static fn (string $a) => array_values(array_filter(array_map(static fn ($n) => date('Y-m-d', strtotime($a . '-01-01 +' . $n . ' days')), range(0, 364)), static fn ($d) => eqhFeries([$d]) !== []));
+verif('les dix jours fériés de 2027', $fer('2027') === ['2027-01-01', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-07-21', '2027-08-15', '2027-11-01', '2027-11-11', '2027-12-25'], $fer('2027'));
 
 // --- 4. Les conditions ---------------------------------------------------------------------------------------------
 const PROFIL_J = ["lu", "ma", "me", "je", "ve", "sa", "di"];
@@ -261,6 +274,9 @@ verif('eqhPourquoi : personne à ce poste', eqhPourquoi([['A', 'poste', null]]) 
 verif('eqhPourquoi : groupé, dans l’ordre', eqhPourquoi([['A', 'jamais', null], ['B', 'seul', null], ['C', 'jamais', null], ['D', 'avec', 'E'], ['F', 'jamais', null]]) === 'B ne peut pas être seul·e ; A, C et F : jamais à ce moment ; D : jamais avec E.', eqhPourquoi([['A', 'jamais', null], ['B', 'seul', null], ['C', 'jamais', null], ['D', 'avec', 'E'], ['F', 'jamais', null]]));
 
 require __DIR__ . '/suite_equipe_horaire_routes.php';
+
+// L'écran : les propositions du chiffre, « à revoir », le jour férié (equipe.js, dans Node).
+if (trim((string) shell_exec('command -v node')) !== '') { exec('node ' . escapeshellarg(__DIR__ . '/epreuve_equipe_horaire.cjs') . ' 2>&1', $sortie, $code); foreach ($sortie as $l) { echo $l . "\n"; } verif('l’écran (epreuve_equipe_horaire.cjs)', $code === 0); }
 
 ob_end_flush();
 echo "$ok épreuves passées" . ($ko ? ", $ko KO" : '') . "\n";

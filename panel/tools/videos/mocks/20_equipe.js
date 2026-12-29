@@ -353,10 +353,10 @@ function ficheHoraire(id) {
   const change = c && app && a0 ? ['mat', 'am'].flatMap(k => [...app[k]].map((v, j) => [k, j, v]).filter(([, j, v]) => a0[k][j] !== v)).map(([k, j, v]) => ({ jour: j, moment: k, valeur: v, dit: `${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][j]} ${k === 'mat' ? 'matin' : 'après-midi'} : ${v === 'O' ? 'libre' : 'plus libre'}` })) : [];
   return { id, conditions: c || cond((app || {}).mat || 'OOOOOOO', (app || {}).am || 'OOOOOOO', null, null, null, { jours: null }), remplie: !!(c || app), gardee: !!c, app, appChange: change, maj: c ? '2026-11-18 09:00:00' : null, equipe: EQUIPE.filter(x => x.id !== id).map(x => ({ id: x.id, nom: x.nom })) };
 }
-function horairePropose(du, absents, quoi) {
+function horairePropose(du, absents, quoi, fermes) {
   const jours = []; for (let i = -28; i <= 7; i++) { jours.push(plus(du, i)); } for (let i = -56; i < -28; i++) { jours.push(plus(du, i)); }
   const N1 = [1520, 1610, 1580, 1700, 1890, 2450, 2150], sem = [1, 2, 3, 4, 5, 6, 7].map(w => plus('2026-11-16', w - 1));
-  const D = { quoi: quoi || 'semaine', auj: AUJ, du, absents, coef: 1.06, n1: N1.map((ca, i) => ({ date: plus(du, i), caN1: ca })), ouvertures: OUVERTURES, tickets: Object.fromEntries(sem.map(d => [wd(d), tempsMorts(d).habitude.ticketsHeure])),
+  const D = { quoi: quoi || 'semaine', auj: AUJ, du, absents, fermes: fermes || [], coef: 1.06, n1: N1.map((ca, i) => ({ date: plus(du, i), caN1: ca })), ouvertures: OUVERTURES, tickets: Object.fromEntries(sem.map(d => [wd(d), tempsMorts(d).habitude.ticketsHeure])),
     employes: EQUIPE.map(e => ({ id: e.id, id_shop: 4, name: e.nom.split(' ')[0], surname: e.nom.split(' ').slice(1).join(' '), active: true, money_per_hour: e.taux, workstations: S.postes[e.id].map(id => ({ id, name: posteDe(id).nom })) })),
     postes: POSTES.map(x => ({ id: x.id, name: x.nom, sector_id: x.secteur })), produits: SECTEURS.map(s => ({ sector_id: s.id, sector_name: s.nom })),
     planning: Object.fromEntries(jours.map(d => [d, servicesDu(d).map(s => ({ id_schedule: s.id, id_employee: s.employe, id_shop: 4, work_date: d, start_hour: s.de, end_hour: s.a }))])),
@@ -372,7 +372,7 @@ module.exports = function (m, p, q, c) {
     if (m === 'POST') { S.souhaits[c.id] = c.conditions; S.sansSouhaits = false; (S.appVu = S.appVu || {})[c.id] = APP[c.id]; }
     return ficheHoraire(+(m === 'GET' ? q.get('id') : c.id));
   }
-  if (p === '/dashboard/equipe/semaine/proposer') { return horairePropose(q.get('du'), (q.get('absents') || '').split(',').filter(Boolean).map(Number)); }
+  if (p === '/dashboard/equipe/semaine/proposer') { return horairePropose(q.get('du'), (q.get('absents') || '').split(',').filter(Boolean).map(Number), null, (q.get('fermes') || '').split(',').filter(Boolean)); }
   if (p === '/dashboard/equipe/statut' && m === 'POST') { if (!['employe', 'ouvrier'].includes(c.statut)) { return err(422, 'statut : employe ou ouvrier'); } S.statuts[c.employe] = c.statut; return { ok: true, employe: c.employe, statut: c.statut }; }
   if (p === '/dashboard/equipe/carte' && m === 'GET') { return carte(); }
   // La fiche d'une personne (24/11/2026, panel/src/equipe_fiche.php) : identité, évaluations, ventes des 12 semaines.
