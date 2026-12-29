@@ -43,6 +43,17 @@ r.A.props = []; h = T.asQuatre(r.A, r.P)[0]; verif('… et à la vérification',
 r = lundi([Anna, Bob, Carl], [trois[0], trois[2]], { 1: c('c'), 2: c('c', { seul: true }), 3: c('s3') }, { etats: { 2: 'r' } });
 h = T.asProposee(r.A, r.P)[0]; verif('à revoir : personne au comptoir, dit', /Lundi 4 janvier 07:00–12:00 : personne au comptoir/.test(h), h.match(/tant que[^<]*/g));
 r.A.etats = {}; h = T.asProposee(r.A, r.P)[0]; verif('sans « à revoir » : rien de plus', !/tant que/.test(h));
+// Sans heures d'ouverture connues : les heures d'habitude tiennent lieu d'ouverture, rien n'est « hors de l'ouverture ».
+const sansH = (gens, sv, cond, plus) => { const x = lundi(gens, sv, cond, plus); x.P.ouvertures = {}; x.A.PAmemo = null; x.A.Pmemo = null; x.props = T.asPropositions(T.asPlanningAbs(x.A, x.P), T.asRetenus(x.A), null, null, cond); x.L = T.asAppliquer(T.asRetenus(x.A), x.props, new Set(x.props.map((_, i) => i))); return x; };
+r = sansH([Anna, Bob, Carl], [sv('b', 1, '06:45', '12:45', 'c'), sv('r', 2, '12:30', '18:30', 'c'), sv('p', 3, '06:45', '12:45', 's3')], { 1: c('c', { seul: true }), 2: c('c', { seul: true }), 3: c('s3') });
+verif('sans heures connues : le comptoir ne se vide pas', noms(r) === '1,2,3' && r.props.length === 0, r.props.map(p => p.t));
+r = sansH([Anna, Bob], [sv('b', 1, '06:45', '12:45', 'c'), sv('r', 2, '12:30', '18:30', 'c')], { 1: c('c', { seul: true }), 2: c('c', { seul: true }) }, { etats: { 2: 'r' } });
+h = T.asProposee(r.A, r.P)[0]; verif('… et « à revoir » dit les heures sans personne', /12:45–18:30 : personne au comptoir/.test(h), h.match(/tant que[^<]*/g));
+// Une absence non payée de quelqu'un déjà au planning : plus une présence, son remplacement tient.
+r = lundi([Object.assign({}, Anna, { contrat: 'temporary_work' }), Bob], [trois[0]], { 1: c('c', { seul: true }), 2: c('c', { seul: true }) }, { etats: { 1: 'a' }, motifs: { 1: 'nonpaye' } });
+r.P.jours[0].services = [{ id: 50, employe: 1, de: '06:45', a: '12:15' }]; r.A.PAmemo = null; r.A.Pmemo = null; r.A.props = T.asPropositions(T.asPlanningAbs(r.A, r.P), T.asRetenus(r.A), null, null, r.A.H.conditions);
+h = T.asQuatre(r.A, r.P)[0]; verif('l’absente non payée déjà au planning : son remplaçant reste', r.A.props.length === 0 && /<td class="num">1<\/td>/.test(h) && /à retirer par « Absence ou congé » : Anna X/.test(h), [r.A.props.map(p => p.t), h.match(/eqp-note[^<]*<?/g)]);
+r.A.base = 'recopie'; r.A.R = { propositions: [] }; verif('la semaine passée : inchangée', T.asPlanningAbs(r.A, r.P).jours[0].services.length === 1); r.A.base = 'proposition';
 // Le recalcul en échec ne ferme pas les autres bases.
 r.A.hErr = 'le panel ne répond pas'; r.A.chargement = false; const suite = () => /data-eqp-as-suite="1" disabled/.test(T.rendAssistant());
 verif('le recalcul en échec : « Continuer » attend', suite()); r.A.base = 'vide'; verif('une autre base : « Continuer » marche', !suite());

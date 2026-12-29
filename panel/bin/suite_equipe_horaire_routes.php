@@ -88,6 +88,8 @@ $g1 = Db::$souhaits; Db::$souhaits['4:2']['donnees'] = 'illisible';
 $X = eqhSemaine(4, $DU);
 verif('une fiche illisible : la personne n’est pas placée, et c’est dit', !in_array(2, array_column($X['services'], 'employe'), true) && $X['fiches']['illisibles'] === ['Fatima'] && !in_array('Fatima', $X['fiches']['vides'], true), $X['fiches']);
 Db::$souhaits = $g1;
+$p1 = $PROFILS; unset(Db::$souhaits['4:2']); $PROFILS[2] = ['illisible']; $X = eqhSemaine(4, $DU); $PROFILS = $p1; Db::$souhaits = $g1;
+verif('un profil de l’app illisible : pas « libre partout »', !in_array(2, array_column($X['services'], 'employe'), true) && $X['fiches']['illisibles'] === ['Fatima'], $X['fiches']);
 foreach (['panel_equipe_souhait' => 'conditions', 'panel_equipe_absence' => 'absences'] as $table => $mot) { Db::$panne = $table; $X = eqhSemaine(4, $DU); Db::$panne = ''; verif('la base muette (' . $mot . ') : pas de proposition, dit', !isset($X['services']) && str_contains((string) ($X['error'] ?? ''), $mot), $X); }
 foreach ([$J(2) => 'un jour de la semaine', $J(-1) => 'la veille', $J(7) => 'le lendemain'] as $d => $nom) {
     if ($d < $auj) { continue; }   // la veille passée est gardée une heure
@@ -140,6 +142,10 @@ $PROFILS[1] = $g([0, 0, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0]);
 [$r, $c] = $appel('POST', $P, [], ['app' => ['mat' => 'JOOOOOO', 'am' => 'JJJJJJJ']] + $corps);
 verif('gardé avec l’app que l’écran a vue : le changement d’après est signalé', $c === 200 && array_column($r['appChange'], 'dit') === ['mardi matin : plus libre'], $r['appChange'] ?? $r);
 [$r, $c] = $appel('POST', $P, [], ['app' => ['mat' => 'X', 'am' => '']] + $corps); verif('une app fausse : 422', $c === 422, [$c, $r]);
+$g1 = Db::$souhaits; $p1 = $PROFILS; unset(Db::$souhaits['4:2']); $PROFILS[2] = ['illisible']; [$r] = $appel('GET', $P, ['shop' => '4', 'id' => '2']); $PROFILS = $p1; Db::$souhaits = $g1;
+verif('le profil de l’app illisible : la fiche le dit', $r['appIllisible'] === true && $r['gardee'] === false && $r['illisible'] === false, $r);
+$q1 = $QUI; $QUI = null; [$r, $c] = $appel('GET', $P, ['shop' => '4', 'id' => '1']); $QUI = $q1;
+verif('sans session : une phrase, pas un code', $c === 401 && str_contains($r['error'], 'connectez-vous') && $r['motif'] === 'auth', [$c, $r]);
 $avant = Db::$souhaits['4:1']; Db::$souhaits['4:1']['donnees'] = 'illisible'; [$r] = $appel('GET', $P, ['shop' => '4', 'id' => '1']); Db::$souhaits['4:1'] = $avant;
 verif('la fiche illisible le dit', $r['illisible'] === true && $r['gardee'] === false, $r);
 [$r, $c] = $appel('POST', $P, [], ['conditions' => ['mat' => 'NON'] + $corps['conditions']] + $corps);

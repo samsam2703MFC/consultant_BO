@@ -46,9 +46,11 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     fermeture exceptionnelle n'est pas connue : ses services se retirent à la main.
   - Ce qui ne se lit pas ne passe jamais pour « libre » : un jour du planning, les absences, les postes ou les conditions
     muets, rien ne se propose (`error`) ; une fiche illisible, la personne n'est pas placée et c'est dit. Une absence compte par
-    sa période (`eqhAbsences`), même posée avant la semaine planifiée ; les week-ends du mois, avant et après.
+    sa période (`eqhAbsences`), même posée avant la semaine planifiée ; annuler la fin d'une absence l'écourte
+    (`wr_equipe_absence_annuler`) ; les week-ends du mois, avant et après. Sans session du magasin, l'écran dit de se connecter.
   - Étapes 2 à 4 : chaque service compte dans la section de son créneau (`asSection`, `asComptoir`), pas dans les postes de la
     personne ; une proposition du chiffre respecte seul·e, ouvrir, fermer et les heures minimum ; « à revoir » dit qui reste seul·e.
+    Un absent non payé déjà au planning n'y compte plus ; ses services restent dans TF Buddy, l'étape 4 dit de les retirer.
   - Tests : `php panel/bin/tests_equipe_horaire.php` (il lance `epreuve_equipe_horaire.cjs`, l'écran sans navigateur) ; gestes : `node docs/maquettes/proposition-horaire/capturer-code.cjs`.
   **Les horaires coupés** (option `coupes`, 29/11/2026, « libre pour les franchisés ») : chaque magasin l'allume et règle ses seuils ; l'assistant peut couper un service en deux sur un creux habituel.
   **Deux lignes dans la fenêtre d'un service** (09/12/2026, Sam : « je peux mettre 2 lignes dans l'éditeur, il compte alors comme 2 blocs » ; maquette

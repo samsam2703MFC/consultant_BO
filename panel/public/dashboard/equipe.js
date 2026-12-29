@@ -1222,14 +1222,18 @@
   /** La section que tient un service de l'horaire proposé : celle de son créneau ; déjà au planning, la première de la
    *  personne (comme le calcul). Un boulanger qui sait vendre ne tient pas le comptoir pendant qu'il est au fournil. */
   const asSection = (cond, L, s) => { const p = L.find(x => 'as' + x.k === s.id); return p && p.section != null ? p.section : (cond[s.employe] || {}).section || ''; };
+  /** Aucune heure d'ouverture connue (aucun ticket lu) : rien ne dit alors qu'une heure est « hors de l'ouverture ». */
+  const sansHeures = P => !Object.keys(P.ouvertures || {}).length;
   /** Le comptoir d'un jour de l'horaire proposé : `trous`, les heures d'ouverture sans personne ; `seuls`, qui y est sans
-   *  personne d'autre alors que sa fiche ne dit pas que c'est possible. `C` : le jour calculé (calculJour). */
-  function asComptoir(A, L, C) {
+   *  personne d'autre alors que sa fiche ne dit pas que c'est possible. `C` : le jour calculé (calculJour), `d` sa date.
+   *  Sans heures d'ouverture connues : les heures des créneaux du comptoir que le calcul a bâtis sur l'habitude. */
+  function asComptoir(A, P, L, C, d) {
     const cond = A.H.conditions, S = C.sv.filter(s => asSection(cond, L, s) === 'c'), pts = [...new Set(S.flatMap(s => [s.de, s.a]))].sort((a, b) => a - b), seuls = [];
     pts.slice(1).forEach((b, i) => { const a = pts[i], l = S.filter(s => s.de <= a && s.a >= b), id = l.length === 1 ? l[0].employe : 0, der = seuls[seuls.length - 1];
       if (!id || !cond[id] || cond[id].seul) { return; }
       if (der && der.employe === id && der.a === a) { der.a = b; } else { seuls.push({ employe: id, de: a, a: b }); } });
-    return { trous: C.ouv ? trous(S.map(s => [s.de, s.a]), C.ouv[0], C.ouv[1]) : [], seuls };
+    const cv = S.map(s => [s.de, s.a]), tenir = C.ouv ? [C.ouv] : sansHeures(P) ? [...A.H.services, ...A.H.trous].filter(t => t.date === d && t.section === 'c' && t.role === 'base').map(t => [mn(t.de), mn(t.a)]) : [];
+    return { trous: fusion(tenir.flatMap(([a, b]) => trous(cv, a, b))), seuls };
   }
   /** Ce dont dépendent les étapes d'après : la base, les états, les motifs, l'horaire proposé et ses choix. */
   const asSig = A => [A.base, JSON.stringify(A.etats), JSON.stringify(A.motifs || {}), A.hv, JSON.stringify(A.choix)].join('|');
@@ -1247,11 +1251,14 @@
    *  l'incapacité (`P.suites`, la suite d'une maladie). Leur coût reste ; elles ne sont pas des présences. */
   function asPlanningAbs(A, P) {
     const Q = asPlanning(A, P), S = asPayes(A, P), sig = asSig(A);
+    // L'horaire proposé s'est refait sans les absents : un service déjà au planning d'un absent non payé n'est plus une présence.
+    const np = id => A.base === 'proposition' && A.etats[id] === 'a' && !S.has(id);
     if (A.PAmemo && A.PAmemo.Q === Q && A.PAmemo.sig === sig) { return A.PAmemo.R; }
     const LA = asAbsents(A, P), au = plus(A.du, 6);
     const ligne = (J, id, emp, de, a) => { const mo = asMotif(A, emp), s = (P.suites || {})[emp];
       return { id, service: id, employe: emp, motif: mo, payee: true, jour: jourDe(J.date, mo === 'maladie' && s ? s.debut : A.du), du: A.du, au, de, a }; };
-    const R = !S.size ? Q : Object.assign({}, Q, { jours: Q.jours.map(J => {
+    const R = !S.size && !(Q.employes || []).some(e => np(e.id)) ? Q : Object.assign({}, Q, { jours: Q.jours.map(J0 => {
+      const J = (J0.services || []).some(s => np(s.employe)) ? Object.assign({}, J0, { _abs: null, services: J0.services.filter(s => !np(s.employe)) }) : J0;
       const M = LA.filter(p => p.date === J.date), D = (J.services || []).filter(s => S.has(s.employe));
       if (!M.length && !D.length) { return J; }
       return Object.assign({}, J, { _abs: null, services: [...(J.services || []), ...M.map(p => ({ id: 'aa' + p.k, employe: p.employe, de: hh(p.de), a: hh(p.a) }))],
@@ -1310,7 +1317,8 @@
       const jours = B.CJ.map((C, i) => [P.jours[i], C]).filter(([, C]) => C.pct != null && C.pct > cible).sort((x, y) => y[1].pct - x[1].pct);
       let best = null;
       for (const [J, C] of jours) {
-        const ouv = (P.ouvertures || {})[wd(J.date)] || null, jc = court(J.date);
+        const cv = cond && sansHeures(P) ? C.sv.filter(s => asSection(cond, L, s) === 'c') : [], jc = court(J.date);
+        const ouv = (P.ouvertures || {})[wd(J.date)] || (cv.length ? [Math.min(...cv.map(s => s.de)), Math.max(...cv.map(s => s.a))] : null);
         for (const p of L.filter(x => x.date === J.date)) {
           const e = eq.get(p.employe) || {}, sp = cond ? asSection(cond, L, { id: 'as' + p.k, employe: p.employe }) : null, taux = e.taux || 0;
           const g = cond ? (sp === 'c' ? 'Comptoir' : secteurNom(P, +sp.slice(1))) : sec.get(p.employe) || 'Sans poste', cpt = cond ? sp === 'c' : comptoir(e);
@@ -1482,7 +1490,7 @@
     // « À revoir » n'est pas créé : ce que ses services laissent au comptoir se dit tout de suite.
     const Lrev = L.filter(p => A.etats[p.employe] === 'r'), nomDe = id => esc(((eq.get(id) || {}).nom || '').split(' ')[0]);
     const revoir = B.CJ.map((C, i) => { const d = P.jours[i].date, R = Lrev.filter(p => p.date === d && p.section === 'c'); if (!R.length) { return ''; }
-      const K = asComptoir(A, Lr, C), dans = (a, b) => R.some(p => p.de < b && p.a > a), T = K.trous.filter(([a, b]) => dans(a, b)), S = K.seuls.filter(s => dans(s.de, s.a)), qui = [...new Set(R.map(p => nomDe(p.employe)))].join(', ');
+      const K = asComptoir(A, P, Lr, C, d), dans = (a, b) => R.some(p => p.de < b && p.a > a), T = K.trous.filter(([a, b]) => dans(a, b)), S = K.seuls.filter(s => dans(s.de, s.a)), qui = [...new Set(R.map(p => nomDe(p.employe)))].join(', ');
       return [...T.map(([a, b]) => `<b class="ko">${asJourDit(d)} ${hh(a)}–${hh(b)} : personne au comptoir</b> tant que ${qui} est à revoir.`), ...S.map(s => `<b class="ko">${asJourDit(d)} ${hh(s.de)}–${hh(s.a)} : ${nomDe(s.employe)} seul·e au comptoir</b> tant que ${qui} est à revoir ; sa fiche ne le permet pas.`)].map(x => `<div class="eqp-as-tr"><span>${x}</span></div>`).join(''); }).join('');
     const note = asFiches(H).trim(), abs = gens.filter(e => A.etats[e.id] === 'a'), rev = gens.filter(e => A.etats[e.id] === 'r'), noms = X => X.map(e => '<b>' + esc(e.nom.split(' ')[0]) + '</b>').join(', ');
     const corps = `<div class="eqp-as-ho"${A.hCharge ? ' aria-busy="true"' : ''}><p class="eqp-as-q">L’horaire proposé</p><p class="eqp-as-qs">${A.hCharge ? 'L’horaire se refait…' : 'Selon le CA de chaque jour, les postes à tenir et la fiche de chacun. Marquez un absent : l’horaire se refait.'}</p>
@@ -1536,20 +1544,21 @@
   }
   /** 4 — Vérifier et créer. */
   function asQuatre(A, P) {
-    const LA = asAbsents(A, P), Sp = asPayes(A, P);
+    const LA = asAbsents(A, P), Sp = asPayes(A, P), P0 = P;
     P = asPlanningAbs(A, P);
     const L = asAppliquer(asRetenus(A), A.props, A.coches), B = asBilan(P, L), eq = equipeDe(P), nT = L.length + LA.length;
     const longs = L.filter(p => { const h = horsDuree(P, p.de, p.a); return h && !(p.coupe && h === 'court'); });   // une partie d'horaire coupé n'est pas « trop courte »
     const absNp = Object.keys(A.etats).filter(k => A.etats[k] === 'a' && !Sp.has(+k)).map(k => (eq.get(+k) || {}).nom).filter(Boolean);
+    const dejaNp = A.base === 'proposition' ? [...eq.values()].filter(e => A.etats[e.id] === 'a' && !Sp.has(e.id) && P0.jours.some(J => (J.services || []).some(s => s.employe === e.id))).map(e => e.nom) : [];
     const absP = [...Sp].filter(k => eq.get(k)).map(k => eq.get(k).nom + ' (' + ABS_MOTIFS[asMotif(A, k)].nom.toLowerCase() + ')'), rev = Object.keys(A.etats).filter(k => A.etats[k] === 'r').map(k => (eq.get(+k) || {}).nom).filter(Boolean);
-    const lignes = B.CJ.map((C, i) => { const K = A.base === 'proposition' ? asComptoir(A, L, C) : null, cpt = K ? { trous: K.trous } : C.lin.find(l => l.comptoir), vides = C.lin.filter(l => !l.comptoir && l.vide && C.sv.length);
+    const lignes = B.CJ.map((C, i) => { const K = A.base === 'proposition' ? asComptoir(A, P, L, C, P.jours[i].date) : null, cpt = K ? { trous: K.trous } : C.lin.find(l => l.comptoir), vides = C.lin.filter(l => !l.comptoir && l.vide && C.sv.length);
       return `<tr><td>${esc(court(P.jours[i].date))}</td><td class="num">${C.presents}</td><td class="num">${fH(C.h)}</td><td>${C.pct != null && C.h ? marq(P, C.pct) : '—'}</td><td>${C.sv.length && ((cpt && cpt.trous.length) || (K && K.seuls.length)) ? [...cpt.trous.map(([a, b]) => `<span class="eqp-as-ko"${K ? ' title="Personne au comptoir"' : ''}>${hc(a)}–${hc(b)}</span>`), ...(K ? K.seuls : []).map(s => `<span class="eqp-as-ko" title="Sa fiche ne permet pas d’être seul·e au comptoir">${esc(((eq.get(s.employe) || {}).nom || '').split(' ')[0])} seul·e ${hc(s.de)}–${hc(s.a)}</span>`)].join(', ') : (C.sv.length ? '<span class="eqp-as-ok">✓</span>' : '—')}</td><td>${vides.length ? vides.map(l => `<span class="eqp-as-ko">${esc(l.nom)}</span>`).join(', ') : (C.sv.length ? '<span class="eqp-as-ok">✓</span>' : '—')}</td></tr>`; }).join('');
     const R = A.res;
     const corps = `<p class="eqp-as-q">Vérifier et créer</p><p class="eqp-as-qs">La semaine telle qu’elle sera au panel : ce qui y est déjà, et les ${nT} service${nT > 1 ? 's' : ''} que l’assistant va créer.</p>
       <div class="eqp-as-verif"><div class="eqp-as-kpi"><span>Budget de la semaine</span><b>${B.pct != null ? marq(P, B.pct) : '—'}</b><em>${fE(B.coutCa)} pour ${fE(B.ca)} de CA</em></div><div class="eqp-as-kpi"><span>Heures</span><b>${fH(B.h)}</b><em>${B.trop != null ? (B.trop > 0.25 ? fHn(B.trop) + ' h au-dessus du budget' : 'dans le budget') : '—'}</em></div>
         <div class="eqp-as-kpi"><span>Durées</span><b>${longs.length ? longs.length + ' hors de ' + fHn(DUREES(P).min) + '–' + fHn(DUREES(P).max) + ' h' : '<span class="eqp-as-ok">✓</span> toutes'}</b><em>${longs.length ? esc(longs.slice(0, 3).map(p => ((eq.get(p.employe) || {}).nom || '').split(' ')[0] + ' ' + court(p.date)).join(', ')) : 'entre ' + fHn(DUREES(P).min) + ' et ' + fHn(DUREES(P).max) + ' h'}</em></div></div>
       <table class="eqp-as-tab"><thead><tr><th>Jour</th><th class="num">Pers.</th><th class="num">Heures</th><th>Budget</th><th>Comptoir</th><th>Secteurs</th></tr></thead><tbody>${lignes}</tbody></table>
-      ${absP.length || absNp.length || rev.length ? `<p class="eqp-note" style="margin-top:10px">${absP.length ? 'Absence payée posée sur la semaine (ses services créés, son coût reste) : ' + esc(absP.join(', ')) + '. ' : ''}${absNp.length ? 'Absence non payée, rien n’est créé : ' + esc(absNp.join(', ')) + '. ' : ''}${rev.length ? 'À revoir : la fenêtre ' + esc(deNom(rev[0].split(' ')[0])) + ' s’ouvre après la création, pour placer ses jours à la main' + (rev.length > 1 ? ', puis les autres (' + esc(rev.slice(1).map(x => x.split(' ')[0]).join(', ')) + ')' : '') + '.' : ''}</p>` : ''}
+      ${absP.length || absNp.length || rev.length ? `<p class="eqp-note" style="margin-top:10px">${absP.length ? 'Absence payée posée sur la semaine (ses services créés, son coût reste) : ' + esc(absP.join(', ')) + '. ' : ''}${absNp.length ? 'Absence non payée, rien n’est créé : ' + esc(absNp.join(', ')) + '. ' : ''}${dejaNp.length ? 'Déjà au planning cette semaine, à retirer par « Absence ou congé » : ' + esc(dejaNp.join(', ')) + '. ' : ''}${rev.length ? 'À revoir : la fenêtre ' + esc(deNom(rev[0].split(' ')[0])) + ' s’ouvre après la création, pour placer ses jours à la main' + (rev.length > 1 ? ', puis les autres (' + esc(rev.slice(1).map(x => x.split(' ')[0]).join(', ')) + ')' : '') + '.' : ''}</p>` : ''}
       ${R && R.echecs && R.echecs.length ? `<div class="eqp-err">${R.crees} créé${R.crees > 1 ? 's' : ''} ; refusés par le panel : ${esc(R.echecs.map(x => x.nom.split(' ')[0] + ' ' + x.date.slice(5) + ' ' + x.de + '–' + x.a + ' (' + x.motif + ')').join(' ; '))}${R.arret ? ' — ' + esc(R.arret) : ''}</div>` : ''}`;
     const nA = Sp.size, hT = [...L, ...LA].reduce((x, p) => x + (p.a - p.de) / 60, 0);
     return [corps, `<b>${nT}</b> service${nT > 1 ? 's' : ''} à créer · ${fHn(hT)} h${nA ? ' · ' + nA + ' absence' + (nA > 1 ? 's' : '') + ' à poser' : ''}`, nT ? `Créer ${nT} service${nT > 1 ? 's' : ''} au panel` + (nA ? ' et poser ' + (nA > 1 ? 'les absences' : 'l’absence') : '') : (nA ? 'Poser ' + (nA > 1 ? 'les absences' : 'l’absence') : rev.length ? 'Placer ' + rev[0].split(' ')[0] + ' ›' : 'Rien à créer'), !nT && !nA && !rev.length];
@@ -2097,26 +2106,27 @@
   /* L'onglet « Horaire » (29/12/2026, panel/src/equipe_horaire.php) : ce que la personne veut et peut, pour l'horaire proposé.
    * Gardé dans le dashboard, chiffré ; « jamais avec » n'est visible que du magasin. */
   const HO_J = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], HO_M = { mat: 'matin', am: 'après-midi' };
+  const hoDis = () => st.fp && st.fp.envoi ? ' disabled' : '';   // rien ne se change pendant l'envoi : la réponse remplace la saisie
   const HO_V = { O: ['o', 'oui'], E: ['s', 'à éviter'], J: ['x', 'jamais'] }, HO_SUITE = { O: 'E', E: 'J', J: 'O' };
   function hoForm(r) {
     const c = r.conditions, n = v => v == null ? '' : String(v).replace('.', ','), b = v => v == null ? '' : v ? 'oui' : 'non', q = v => (r.equipe || []).some(e => e.id === v) ? String(v) : '';
     return { mat: c.mat, am: c.am, hMin: n(c.hMin), hMax: n(c.hMax), jours: n(c.jours), weekends: n(c.weekends), seul: b(c.seul), ouvrir: b(c.ouvrir), fermer: b(c.fermer), avec: q(c.avec), jamaisAvec: q(c.jamaisAvec), remarque: c.remarque || '' };
   }
-  const hoChange = f => !!f.HO && (!!f.HO.illisible || JSON.stringify(f.ho) !== JSON.stringify(hoForm(f.HO)));
-  const hoBouton = (k, j, v) => `<button type="button" class="${HO_V[v][0]}" data-eqp-ho-case="${k}${j}" aria-label="${HO_J[j]} ${HO_M[k]} : ${HO_V[v][1]}">${HO_V[v][1]}</button>`;
+  const hoChange = f => !!f.HO && (!!f.HO.illisible || (!!f.HO.appIllisible && !f.HO.gardee) || JSON.stringify(f.ho) !== JSON.stringify(hoForm(f.HO)));
+  const hoBouton = (k, j, v) => `<button type="button" class="${HO_V[v][0]}" data-eqp-ho-case="${k}${j}"${hoDis()} aria-label="${HO_J[j]} ${HO_M[k]} : ${HO_V[v][1]}">${HO_V[v][1]}</button>`;
   function fpHoraire(p) {
     const f = st.fp, r = f.HO, F = f.ho;
     if (f.HOerr) { return `<div class="eqp-err">Les conditions ne se lisent pas : ${esc(f.HOerr)} <button type="button" class="linklike" data-eqp-ho-relire="1">Réessayer</button></div>`; }
     if (!r) { return '<div class="eqp-attente">Lecture des conditions…</div>'; }
     const nom = p.prenom || p.nom, ch = (l, v, aide, k) => `<div class="eqp-fp-ch"><label${k ? ` for="eqp-ho-${k}"` : ''}>${l}</label>${v}${aide ? `<div class="aide">${aide}</div>` : ''}</div>`;
-    const num = (k, ph, l) => `<input class="input" id="eqp-ho-${k}" data-eqp-ho="${k}" inputmode="decimal" value="${esc(F[k])}" placeholder="${ph}"${l ? ` aria-label="${l}"` : ''}>`;
-    const on = (k, def) => `<select class="input" id="eqp-ho-${k}" data-eqp-ho="${k}">${r.conditions[k] == null ? `<option value="">Pas dit (compté ${def})</option>` : ''}<option value="oui"${F[k] === 'oui' ? ' selected' : ''}>Oui</option><option value="non"${F[k] === 'non' ? ' selected' : ''}>Non</option></select>`;
-    const qui = k => `<select class="input" id="eqp-ho-${k}" data-eqp-ho="${k}"><option value="">—</option>${r.equipe.map(e => `<option value="${e.id}"${F[k] === String(e.id) ? ' selected' : ''}>${esc(e.nom)}</option>`).join('')}</select>`;
-    const src = r.illisible ? 'Les conditions gardées ne se lisent plus : remettez-les et enregistrez.' : r.gardee ? 'Réglé par le magasin ; un clic change une case.' : r.app ? `Coché par ${esc(nom)} dans l’app employés ; un clic change une case.` : 'Rien de dit : libre partout. Un clic change une case.';
-    const app = r.appChange.length ? `<div class="eqp-ho-app"><span>${esc(nom)} a changé ses disponibilités dans l’app : ${esc(r.appChange.map(x => x.dit).join(' ; '))}.</span><button type="button" class="btn btn--sm" data-eqp-ho-app="reprendre">Reprendre</button><button type="button" class="linklike" data-eqp-ho-app="garder"${f.envoi ? ' disabled' : ''}>Garder les miennes</button></div>` : '';
+    const num = (k, ph, l) => `<input class="input" id="eqp-ho-${k}" data-eqp-ho="${k}" inputmode="decimal" value="${esc(F[k])}" placeholder="${ph}"${l ? ` aria-label="${l}"` : ''}${hoDis()}>`;
+    const on = (k, def) => `<select class="input" id="eqp-ho-${k}" data-eqp-ho="${k}"${hoDis()}>${r.conditions[k] == null ? `<option value="">Pas dit (compté ${def})</option>` : ''}<option value="oui"${F[k] === 'oui' ? ' selected' : ''}>Oui</option><option value="non"${F[k] === 'non' ? ' selected' : ''}>Non</option></select>`;
+    const qui = k => `<select class="input" id="eqp-ho-${k}" data-eqp-ho="${k}"${hoDis()}><option value="">—</option>${r.equipe.map(e => `<option value="${e.id}"${F[k] === String(e.id) ? ' selected' : ''}>${esc(e.nom)}</option>`).join('')}</select>`;
+    const src = r.illisible ? 'Les conditions gardées ne se lisent plus : remettez-les et enregistrez.' : r.gardee ? 'Réglé par le magasin ; un clic change une case.' : r.appIllisible ? 'Ses disponibilités de l’app ne se lisent pas : mettez-les ici et enregistrez.' : r.app ? `Coché par ${esc(nom)} dans l’app employés ; un clic change une case.` : 'Rien de dit : libre partout. Un clic change une case.';
+    const app = r.appChange.length ? `<div class="eqp-ho-app"><span>${esc(nom)} a changé ses disponibilités dans l’app : ${esc(r.appChange.map(x => x.dit).join(' ; '))}.</span><button type="button" class="btn btn--sm" data-eqp-ho-app="reprendre"${hoDis()}>Reprendre</button><button type="button" class="linklike" data-eqp-ho-app="garder"${hoDis()}>Garder les miennes</button></div>` : '';
     return `<div class="eqp-fp-cols"><div><h4>Disponibilités</h4>${app}<div class="eqp-ho-g"><span></span>${HO_J.map(x => `<span class="j">${x.slice(0, 3)}</span>`).join('')}${['mat', 'am'].map(k => `<span class="l">${k === 'mat' ? 'Matin' : 'Après-midi'}</span>${[...F[k]].map((v, j) => hoBouton(k, j, v)).join('')}`).join('')}</div>
         <p class="eqp-note" style="margin:0 0 16px">${src} Un service qui commence avant midi est du matin.</p>
-        <h4>Avec qui</h4>${ch('De préférence avec', qui('avec'), '', 'avec')}${ch('Jamais avec', qui('jamaisAvec'), 'visible du magasin seulement, jamais dans l’app', 'jamaisAvec')}${ch('Remarque', `<input class="input" id="eqp-ho-remarque" data-eqp-ho="remarque" maxlength="200" value="${esc(F.remarque)}">`, 'pour vous : le calcul ne la lit pas', 'remarque')}</div>
+        <h4>Avec qui</h4>${ch('De préférence avec', qui('avec'), '', 'avec')}${ch('Jamais avec', qui('jamaisAvec'), 'visible du magasin seulement, jamais dans l’app', 'jamaisAvec')}${ch('Remarque', `<input class="input" id="eqp-ho-remarque" data-eqp-ho="remarque" maxlength="200" value="${esc(F.remarque)}"${hoDis()}>`, 'pour vous : le calcul ne la lit pas', 'remarque')}</div>
       <div><h4>Combien</h4>${ch('Heures par semaine', `<div class="eqp-ho-2">de ${num('hMin', '—', 'Heures par semaine, au moins')} à ${num('hMax', '38', 'Heures par semaine, au plus')} h</div>`)}${ch('Jours par semaine', `<div class="eqp-ho-2">${num('jours', '5')} au plus</div>`, '', 'jours')}${ch('Week-ends par mois', `<div class="eqp-ho-2">${num('weekends', '—')} au plus</div>`, '', 'weekends')}
         <h4 style="margin-top:14px">Ce ${/^[aeiouhàâéèêëîïôöùûü]/i.test(nom) ? 'qu’' : 'que '}${esc(nom)} peut faire</h4>${ch('Seul·e au comptoir', on('seul', 'non'), '', 'seul')}${ch('Ouvrir le magasin', on('ouvrir', 'oui'), '', 'ouvrir')}${ch('Fermer le magasin', on('fermer', 'oui'), '', 'fermer')}</div></div>`;
   }

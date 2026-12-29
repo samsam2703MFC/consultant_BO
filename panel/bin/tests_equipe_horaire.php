@@ -61,7 +61,7 @@ function body(): array { global $CORPS; return $CORPS; }
 function analyseListe($r): array { return is_array($r) && array_is_list($r) ? $r : (is_array($r['data'] ?? null) ? $r['data'] : []); }
 function journalAdd(...$a): void { global $JOURNAL; $JOURNAL[] = $a; }
 function accesIdentite(): ?array { global $QUI; return $QUI; }
-function profilLire(int $emp): array { global $PROFILS; return $PROFILS[$emp] ?? []; }
+function profilLire(int $emp, bool $strict = false): array { global $PROFILS; if ($strict && ($PROFILS[$emp] ?? []) === ['illisible']) { throw new RuntimeException('profil illisible'); } return $PROFILS[$emp] ?? []; }
 function profilChiffrer(string $c): string { return 'v1:' . base64_encode(strrev($c)); }
 function profilDechiffrer(string $c): ?string { return str_starts_with($c, 'v1:') ? strrev((string) base64_decode(substr($c, 3))) : null; }
 function profilEquipeRefus(?string $shop): ?array
@@ -239,6 +239,9 @@ verif('le renfort à la pointe quand le budget le paie', $x === ['c 06:45–13:0
 verif('pas de renfort quand le budget ne le paie pas', count(eqhCreneauxJour(['tickets' => $tk, 'budgetH' => 16.0] + $J0)) === 2);
 verif('un gros budget ne remplit pas le magasin', count(eqhCreneauxJour(['tickets' => $tk, 'budgetH' => 200.0] + $J0)) <= 5, $H(eqhCreneauxJour(['tickets' => $tk, 'budgetH' => 200.0] + $J0)));
 verif('la journée en cours : ce qui reste du créneau, sans l’ouverture', $H(eqhCreneauxJour(['debut' => 700] + $J0)) === ['c 11:45–13:00 base', 'c 12:45–19:15 base f'], $H(eqhCreneauxJour(['debut' => 700] + $J0)));
+verif('la journée en cours : des quarts d’heure, renforts compris', array_filter(eqhCreneauxJour(['debut' => 611, 'tickets' => [10 => 9, 11 => 40, 12 => 40, 13 => 5, 14 => 5, 15 => 5, 16 => 5, 17 => 5, 18 => 5], 'budgetH' => 40] + $J0), static fn ($c) => $c['de'] % 15 !== 0 || $c['de'] < 611) === []);
+verif('la journée en cours : un trou déjà passé ne se propose plus', eqhCreneauxJour(['debut' => 542, 'deja' => [['c', 510, 780], ['c', 765, 1155]]] + $J0) === [], $H(eqhCreneauxJour(['debut' => 542, 'deja' => [['c', 510, 780], ['c', 765, 1155]]] + $J0)));
+verif('une production qui finit à minuit : 23:59, jamais 24:00', eqhHabitude([[['s1', 1080, 1439]], [['s1', 1080, 1440]]]) === ['s1' => [[1080, 1439]]]);
 verif('la journée en cours : moins d’une heure de reste ne se propose pas', $H(eqhCreneauxJour(['debut' => 730] + $J0)) === ['c 12:45–19:15 base f']);
 // Vingt personnes sans condition : la recherche reste courte (sept secondes avant le 29/12/2026).
 $P20 = []; for ($i = 1; $i <= 20; $i++) { $P20[$i] = pers(['seul' => null], ['sections' => $i % 4 ? ['c'] : ['s1', 'c']]); }

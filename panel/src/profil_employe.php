@@ -310,14 +310,16 @@ function profilCorrections(array $p): array
    Lecture, écriture
    ====================================================================== */
 
-/** Le profil d'un employé, déchiffré : [] s'il n'a encore rien rempli. */
-function profilLire(int $emp): array
+/** Le profil d'un employé, déchiffré : [] s'il n'a encore rien rempli. `$strict` : un profil gardé qui ne se déchiffre pas lève
+ *  une exception au lieu de passer pour vide (l'horaire proposé, 29/12/2026). */
+function profilLire(int $emp, bool $strict = false): array
 {
     profilTable();
     $r = Db::row('SELECT donnees FROM panel_mot_profil WHERE id_employee = ?', [$emp]);
     if ($r === null) { return []; }
     $c = profilDechiffrer((string) $r['donnees']);
     $p = $c !== null ? json_decode($c, true) : null;
+    if ($strict && !is_array($p)) { throw new RuntimeException('profil illisible'); }
     return is_array($p) ? $p : [];
 }
 

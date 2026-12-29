@@ -181,7 +181,7 @@ function eqhHabitude(array $jours): array
         for ($i = 0; $i < $k; $i++) {
             $de = []; $a = [];
             foreach ($J as $L) { sort($L); if (isset($L[$i])) { $de[] = $L[$i][0]; $a[] = $L[$i][1]; } }
-            if ($de !== []) { $out[$s][] = [(int) (round($med($de) / 15) * 15), (int) (round($med($a) / 15) * 15)]; }
+            if ($de !== []) { $out[$s][] = [(int) (round($med($de) / 15) * 15), min(1439, (int) (round($med($a) / 15) * 15))]; }
         }
     }
     ksort($out);
@@ -195,17 +195,16 @@ function eqhHabitude(array $jours): array
  *   habitude       : eqhHabitude ; la section « c » ne sert que sans aucune heure d'ouverture connue (`sansHeures`)
  *   tickets        : heure → tickets moyens ; budgetH : les heures que le CA du jour paie, ou null
  *   deja           : [[section, de, a], …] les présences déjà au planning ; duree : [min, max] d'un service, en heures
- *   debut          : la minute avant laquelle rien ne se propose (la journée en cours), 0 sinon
+ *   debut          : la minute avant laquelle rien ne se propose (la journée en cours, au quart d'heure suivant), 0 sinon
  */
 function eqhCreneauxJour(array $J): array
 {
     [$dMin, $dMax] = [(int) round($J['duree'][0] * 60), (int) round($J['duree'][1] * 60)];
-    $deja = $J['deja'] ?? []; $debut = (int) ($J['debut'] ?? 0);
+    $deja = $J['deja'] ?? []; $debut = (int) (ceil(($J['debut'] ?? 0) / 15) * 15);
     $dejaC = array_values(array_map(static fn ($s) => [$s[1], $s[2]], array_filter($deja, static fn ($s) => $s[0] === 'c')));
     $C = [];
     $mettre = static function (string $s, int $de, int $a, string $role, bool $ouvre = false, bool $ferme = false) use (&$C, $J, $debut): void {
-        // Le comptoir déjà ouvert aujourd'hui : ce qui en reste, dès une heure. Un service de production commencé ne se propose plus.
-        if ($role === 'base' && $de < $debut && $a - $debut >= 60) { $de = (int) (ceil($debut / 15) * 15); $ouvre = false; }
+        // Un service de production commencé ne se propose plus.
         if ($a > $de && $de >= $debut) { $C[] = ['j' => $J['j'], 'date' => $J['date'], 'de' => $de, 'a' => $a, 'section' => $s, 'role' => $role, 'ouvre' => $ouvre, 'ferme' => $ferme]; }
     };
     // Le comptoir : au moins une personne, de l'ouverture à la fermeture, en services de même durée qui se croisent un quart d'heure.
@@ -223,6 +222,8 @@ function eqhCreneauxJour(array $J): array
         foreach ($H as $i => [$x, $y]) { $base[] = [$x, $y, $i === 0, $y === $fin]; }
     }
     foreach ($base as [$x, $y, $ouvre, $ferme]) {
+        // Le comptoir déjà ouvert aujourd'hui : ce qui en reste, dès une heure ; un trou déjà passé ne compte plus.
+        if ($x < $debut) { if ($y - $debut < 60) { continue; } $x = $debut; $ouvre = false; }
         $T = array_values(array_filter(eqhTrous($dejaC, $x, $y), static fn ($t) => $t[1] - $t[0] > EQH_MARGE));
         if ($T === []) { continue; }
         // En partie tenu par quelqu'un déjà au planning : le morceau qui manque, étiré à la durée minimale dans le créneau.
@@ -606,7 +607,7 @@ function eqhEquipe(int $shop, array $ids): array
     $G = eqhGardees($shop); $out = [];
     foreach ($ids as $id) {
         $app = null; $illisible = !empty($G[$id]['illisible']);
-        if (!isset($G[$id])) { try { $app = eqhApp(profilLire($id)); } catch (Throwable $e) { $illisible = true; } }
+        if (!isset($G[$id])) { try { $app = eqhApp(profilLire($id, true)); } catch (Throwable $e) { $illisible = true; } }
         $out[$id] = eqhConditions($G[$id]['conditions'] ?? null, $app) + ['illisible' => $illisible];
     }
     return $out;
@@ -908,7 +909,8 @@ function ep_equipe_horaire(?array $b = null): array
     foreach ($L as $x) { if ((int) ($x['id_shop'] ?? 0) === $shop) { $e = eqpPersonne($x); $equipe[$e['id']] = $e; } }
     $moi = $equipe[$id] ?? null;
     if ($moi === null) { return eqpErreur(404, 'cette personne n’est pas de l’équipe du magasin', ['motif' => 'employe_inconnu']); }
-    try { $app = eqhApp(profilLire($id)); } catch (Throwable $e) { $app = null; }
+    $appIllisible = false;
+    try { $app = eqhApp(profilLire($id, true)); } catch (Throwable $e) { $app = null; $appIllisible = true; }
     if ($b !== null) {
         [$c, $refus] = eqhLireConditions($b['conditions'] ?? null, $id, array_keys($equipe));
         if ($refus !== null) { return eqpErreur(422, $refus, ['motif' => 'condition_invalide']); }
@@ -930,7 +932,7 @@ function ep_equipe_horaire(?array $b = null): array
     try { $g = eqhGardees($shop, $id)[$id] ?? null; } catch (Throwable $e) { return eqpErreur(500, 'les conditions ne se lisent pas'); }
     $illisible = !empty($g['illisible']); if ($illisible) { $g = null; }
     $c = eqhConditions($g['conditions'] ?? null, $app); $remplie = $c['remplie']; unset($c['remplie']);
-    return ['id' => $id, 'conditions' => $c, 'remplie' => $remplie, 'gardee' => $g !== null, 'illisible' => $illisible, 'app' => $app, 'appChange' => $g !== null ? eqhAppChange($g['app'] ?? ['mat' => 'JJJJJJJ', 'am' => 'JJJJJJJ'], $app) : [], 'maj' => $g['maj'] ?? null,
+    return ['id' => $id, 'conditions' => $c, 'remplie' => $remplie, 'gardee' => $g !== null, 'illisible' => $illisible, 'appIllisible' => $appIllisible, 'app' => $app, 'appChange' => $g !== null ? eqhAppChange($g['app'] ?? ['mat' => 'JJJJJJJ', 'am' => 'JJJJJJJ'], $app) : [], 'maj' => $g['maj'] ?? null,
         'equipe' => array_values(array_map(static fn ($e) => ['id' => $e['id'], 'nom' => $e['nom']], array_filter($equipe, static fn ($e) => $e['actif'] && $e['id'] !== $id)))];
 }
 
@@ -943,6 +945,9 @@ function eqhRoute(string $method, string $path): ?array
     $b = $post ? body() : null; $shop = eqpShop($b);
     if ($shop <= 0) { return eqpErreur(400, 'shop manquant'); }
     // Des données personnelles : une session du magasin ou du siège, comme les fiches de l'app (profil_employe.php).
-    if (($r = profilEquipeRefus((string) $shop)) !== null) { http_response_code($r[0]); return $r[1]; }
+    if (($r = profilEquipeRefus((string) $shop)) !== null) {
+        // L'écran montre `error` : une phrase, pas le code du refus.
+        return eqpErreur($r[0], $r[0] === 401 ? 'connectez-vous d’abord avec le téléphone et le PIN du magasin (page Connexion), ou avec le siège' : 'votre session est celle d’un autre magasin', ['motif' => $r[1]['error'] ?? 'acces']);
+    }
     return $path === '/dashboard/equipe/semaine/proposer' ? ep_equipe_proposer() : ep_equipe_horaire($b);
 }

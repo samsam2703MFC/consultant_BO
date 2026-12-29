@@ -31,8 +31,11 @@ final class Db
     public static array $maladies = [];
     public static array $lignesAbs = [];
     public static ?Throwable $panne = null;
+    public static array $tableAbs = [];       // panel_equipe_absence, ses lignes entières (annuler une absence)
     public static function rows(string $sql, array $a = []): array
     {
+        if (str_contains($sql, 'SELECT * FROM panel_equipe_absence WHERE shop_id = ? AND id IN')) { return array_values(array_filter(self::$tableAbs, static fn ($r) => in_array($r['id'], array_slice($a, 1), false))); }
+        if (str_contains($sql, 'SELECT id FROM panel_equipe_absence')) { return array_values(array_filter(self::$tableAbs, static fn ($r) => [$r['employe_id'], $r['periode_du'], $r['periode_au'], $r['motif']] === array_slice($a, 1, 4) && $r['jour'] >= $a[5])); }
         if (str_contains($sql, 'FROM panel_equipe_absence WHERE jour = ? AND payee = 1')) { return self::$absJour; }
         if (str_contains($sql, 'SELECT DISTINCT employe_id, periode_du, periode_au, meme_maladie FROM panel_equipe_absence')) {
             [$depuis, $jusque] = array_slice($a, -2); $emps = array_map('intval', array_slice($a, 1, -2));
@@ -52,7 +55,12 @@ final class Db
         if (str_contains($sql, 'panel_equipe_options')) { return self::$options !== null ? ['options' => self::$options] : null; }
         return self::$rows[($a[0] ?? '') . ':' . ($a[1] ?? '') . '-' . ($a[2] ?? '')] ?? null;
     }
-    public static function exec(string $sql, array $a = []): void { if (self::$panne !== null) { throw self::$panne; } self::$exec[] = [$sql, $a]; }
+    public static function exec(string $sql, array $a = []): void
+    {
+        if (self::$panne !== null) { throw self::$panne; }
+        self::$exec[] = [$sql, $a];
+        if (str_starts_with($sql, 'DELETE FROM panel_equipe_absence')) { self::$tableAbs = array_values(array_filter(self::$tableAbs, static fn ($r) => $r['id'] !== $a[1])); }
+    }
 }
 $REGLAGES = [];
 function setting(string $k, mixed $d = null): mixed { global $REGLAGES; return $REGLAGES[$k] ?? $d; }
@@ -921,6 +929,17 @@ foreach ([['motif' => 'vacances'], ['au' => date('Y-m-d', strtotime('+200 days')
     $CORPS = array_merge(['shop' => 1, 'employe' => 201, 'du' => $j1, 'au' => $j2, 'motif' => 'maladie'], $x);
     verifie('refusé avant toute écriture : ' . ['un motif inconnu', 'trop loin', 'une période à l’envers', 'un extérieur sans taux', 'un remplacement hors période'][$k], isset(wr_equipe_absence()['error']) && $MAG['appels'] === []);
 }
+
+// Annuler une partie d'une absence (29/12/2026) : rentrée plus tôt, la période de ce qui reste finit la veille.
+$abs = static fn (int $id, string $j) => ['id' => $id, 'employe_id' => 201, 'jour' => $j, 'service_id' => 900 + $id, 'de' => '07:00', 'a' => '13:00', 'motif' => 'cp', 'payee' => 1, 'certificat' => 0, 'periode_du' => '2027-01-04', 'periode_au' => '2027-01-17', 'remplacant_id' => null, 'remplacant_service' => null, 'externe_nom' => null, 'externe_taux' => null];
+$annuler = static function (array $ids) use ($abs): array {
+    global $CORPS; Db::$tableAbs = [$abs(1, '2027-01-05'), $abs(2, '2027-01-07'), $abs(3, '2027-01-12'), $abs(4, '2027-01-14')]; Db::$exec = [];
+    $CORPS = ['shop' => 1, 'ids' => $ids]; $r = wr_equipe_absence_annuler();
+    return [$r['annulees'] ?? null, array_column(array_values(array_filter(Db::$exec, static fn ($x) => str_starts_with($x[0], 'UPDATE panel_equipe_absence SET periode_au'))), 1)];
+};
+verifie('la fin annulée : ce qui reste finit la veille', $annuler([3, 4]) === [2, [['2027-01-11', '1', 201, '2027-01-04', '2027-01-17', 'cp']]], json_encode($annuler([3, 4])));
+verifie('un jour annulé au milieu ou au début : la période reste', $annuler([2]) === [1, []] && $annuler([1]) === [1, []]);
+verifie('toute l’absence annulée : plus rien à écourter que le vide', $annuler([1, 2, 3, 4])[0] === 4 && Db::$tableAbs === []);
 
 // Le planning imprimé : l'absente porte son motif (pas ses heures), le remplaçant « remplace … ».
 $jrs = [];

@@ -1,5 +1,5 @@
 {
- "genere": "2026-12-29T17:49:54Z",
+ "genere": "2026-12-29T18:03:56Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -3472,9 +3472,9 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1573",
-    "equipe.js:2470",
-    "equipe.js:2487"
+    "equipe.js:1582",
+    "equipe.js:2480",
+    "equipe.js:2497"
    ],
    "magasin": true,
    "routes": [
@@ -3537,8 +3537,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1751",
-    "equipe.js:1793"
+    "equipe.js:1760",
+    "equipe.js:1802"
    ],
    "magasin": true,
    "routes": [
@@ -3581,8 +3581,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1833",
-    "equipe.js:1880"
+    "equipe.js:1842",
+    "equipe.js:1889"
    ],
    "magasin": true,
    "routes": [
@@ -3603,8 +3603,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1890",
-    "equipe.js:1900"
+    "equipe.js:1899",
+    "equipe.js:1909"
    ],
    "magasin": true,
    "routes": [
@@ -3625,7 +3625,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1840"
+    "equipe.js:1849"
    ],
    "magasin": true,
    "routes": [
@@ -3646,8 +3646,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1841",
-    "equipe.js:2131"
+    "equipe.js:1850",
+    "equipe.js:2141"
    ],
    "magasin": true,
    "routes": [
@@ -3668,8 +3668,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1842",
-    "equipe.js:2083"
+    "equipe.js:1851",
+    "equipe.js:2092"
    ],
    "magasin": true,
    "routes": [
@@ -3690,7 +3690,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1843"
+    "equipe.js:1852"
    ],
    "magasin": true,
    "routes": [
@@ -3712,7 +3712,7 @@
    ],
    "fichiers": [
     "equipe.js:124",
-    "equipe.js:2344"
+    "equipe.js:2354"
    ],
    "magasin": true,
    "routes": [
@@ -3775,7 +3775,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1800"
+    "equipe.js:1809"
    ],
    "magasin": true,
    "routes": [
@@ -3817,7 +3817,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1580"
+    "equipe.js:1589"
    ],
    "magasin": true,
    "routes": [
@@ -3839,7 +3839,7 @@
    ],
    "fichiers": [
     "equipe.js:1168",
-    "equipe.js:1683"
+    "equipe.js:1692"
    ],
    "magasin": true,
    "routes": [
@@ -3883,7 +3883,7 @@
    ],
    "fichiers": [
     "equipe.js:1164",
-    "equipe.js:1682"
+    "equipe.js:1691"
    ],
    "magasin": true,
    "routes": [
@@ -3926,7 +3926,7 @@
    ],
    "fichiers": [
     "equipe.js:1169",
-    "equipe.js:1663"
+    "equipe.js:1672"
    ],
    "magasin": true,
    "routes": [
@@ -3969,7 +3969,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:2498"
+    "equipe.js:2508"
    ],
    "magasin": true,
    "routes": [
