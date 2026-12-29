@@ -52,6 +52,41 @@
 body:has(.cnq-tir) .mb-tabs{display:none}
 @media (max-width:640px){.cnq-tir{padding:18px 16px 26px}.cnq-form,.cnq-form-el{grid-template-columns:minmax(0,1fr)}.cnq-form-el label.lg2{grid-column:auto}}
 @media print{.cnq-fond,.cnq-tir{display:none}}
-/* « corriger » sur une ligne de relevé de la page Concurrence (dashboard.js) : un lien, pas un bouton encadré */
-button[data-bmcorr]{background:none;border:0;padding:0;font:inherit;font-size:12px;color:var(--muted-2);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+/* La page Concurrence resserrée (29/12/2026, docs/maquettes/concurrence-compacte) : la liste à gauche, le produit ouvert à droite. */
+.bmc-o{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.bmc-o .sp{flex:1}.bmc-o .bm-choix{margin-left:0}
+.bmc-o .bm-cherche input{width:190px}
+.bmc{display:grid;grid-template-columns:minmax(0,1fr) 366px;gap:12px;align-items:start;margin-bottom:12px;font-family:var(--font-ui)}
+.bmc *{box-sizing:border-box}
+.bmc-c{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.bmc table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.bmc .bm-tab thead th{position:static;box-shadow:none;background:none;white-space:nowrap;font:400 10px var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 8px}
+.bmc .bm-tab td{padding:0 8px;height:23px;font-size:12.5px;line-height:1.1;vertical-align:middle;border-top:1px solid var(--row-line);white-space:nowrap}
+.bmc .bm-tab .n{text-align:right}
+.bmc .mu,.bmc small{color:var(--muted)}.bmc small{font-size:11px}
+.bmc .bm-tab td.nom{max-width:0;width:40%;overflow:hidden;text-overflow:ellipsis}.bmc .bm-tab td.chez{max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.bmc .bm-tab td.i{width:34px;padding:0 0 0 10px}.bmc td.i img,.bmc td.i i{display:block;width:26px;height:19px;object-fit:cover;border-radius:3px}.bmc td.i i{background:var(--chip)}
+.bmc tr[data-bmp]{cursor:pointer}.bmc tr[data-bmp]:hover td{background:var(--paper)}.bmc tr[data-bmp]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bmc .bm-tab tr.on td,.bmc .bm-tab tr.nous td{background:var(--chip)}.bmc tr.nous td{color:var(--color-primary)}.bmc tr.hors td,.bmc tr.hors button[data-bmcorr]{color:var(--muted)}
+.bmc .wa{color:var(--prize-ink)}.bmc .ok{color:var(--green)}.bmc svg{display:block}
+.bmc-d{padding:14px 16px}.bmc-d h3{margin:0;font:400 17px var(--font-ui)}.bmc-d h4{margin:12px 0 4px;font:400 12.5px var(--font-ui);color:var(--muted)}
+.bmc-d ol{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5}.bmc-d p{font-size:12.5px;margin:0}
+.bmc-r{display:flex;gap:18px;margin:8px 0 10px}.bmc-r div{font-size:11px;color:var(--muted)}.bmc-r b{display:block;font:400 17px var(--font-ui);color:var(--ink);margin-bottom:1px;white-space:nowrap}
+.bmc-r b.wa{color:var(--prize-ink)}.bmc-r b.ok{color:var(--green)}
+.bmc-p{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}.bmc-p figure{margin:0;min-width:0}.bmc-p img{display:block;width:100%;height:78px;object-fit:cover;border-radius:6px}
+.bmc-p figcaption{font-size:10.5px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bmc-d .bm-tab td{height:26px;padding:0 4px}.bmc-d .bm-tab thead th{padding:4px}.bmc-d .bm-tab td.nom{width:auto}.bmc-d .bm-tab td.nom,.bmc-d .bm-tab th:first-child{width:52%}
+.bmc-a{display:flex;gap:8px;align-items:center;margin-top:12px}.bmc-a .linklike{margin-left:auto;font-size:12px}
+.bmc-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.bmc-f select{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:400 12.5px var(--font-ui);background:#fff;color:var(--ink)}
+.bmc-f label{position:relative;overflow:hidden}.bmc-f input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.bmc-f label:focus-within{outline:2px solid var(--accent)}
+.bmc-fl{flex-basis:100%;display:flex;justify-content:space-between;font-size:12.5px}
+@media (max-width:1100px) and (min-width:561px){.bmc{grid-template-columns:minmax(0,1fr)}}
+/* Au téléphone : les rayons défilent, la liste a cinq colonnes, la fiche prend toute la largeur. */
+.bmc-m{overflow-x:auto;margin:0 0 10px;scrollbar-width:none}.bmc-m::-webkit-scrollbar{display:none}.bmc-m .bm-choix{display:inline-flex;white-space:nowrap;margin-left:0}.bmc-m .linklike{font-size:14px;padding:6px 0}
+.bmc.tel{display:block}.bmc.tel .bmc-c{margin-bottom:12px}.bmc.tel .bm-tab td{height:38px;padding:0 5px}.bmc.tel .bm-tab thead th{padding:6px 5px}
+.bmc.tel .bm-tab td:last-child,.bmc.tel .bm-tab th:last-child{padding-right:10px}.bmc.tel .bm-tab td.i{width:42px;padding-left:8px}.bmc.tel td.i img,.bmc.tel td.i i{width:34px;height:26px}
+.bmc.tel .bmc-d .bm-tab td{height:36px}.bmc.tel .bmc-d .bm-tab td.nom,.bmc.tel .bmc-d .bm-tab th:first-child{width:62%}.bmc.tel .bmc-a .db-btn,.bmc.tel .bmc-f .db-btn{padding:10px 14px}
+.mob .bm-grille input,.mob .bm-grille select,.mob .bmc-f select{font-size:16px}
+/* Un prix relevé se corrige en le touchant (tiroir, dans TF Buddy) */
+button[data-bmcorr]{background:none;border:0;padding:0;font:inherit;color:inherit;font-variant-numeric:tabular-nums;text-decoration:underline dotted var(--muted);text-underline-offset:3px;cursor:pointer}
 button[data-bmcorr]:hover{color:var(--accent)}

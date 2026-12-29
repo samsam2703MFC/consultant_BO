@@ -1073,6 +1073,8 @@ function ep_benchmark_magasin(): array
         try { $parCp = biClassement($shop)['magasins'][0] ?? null; } catch (Throwable $e) { $parCp = null; }
     }
     return ['shop' => $shop, 'lu' => date('Y-m-d H:i'), 'releves' => $releves, 'referentiel' => $referentiel, 'concurrents' => $concurrents, 'parCp' => $parCp,
+        // La page Concurrence (29/12/2026, panel/src/concurrence_tfb.php) : une ligne par produit du magasin, l'A4 la reprend.
+        'comparatif' => $erreur === null && function_exists('ccrComparatif') ? ccrComparatif($shop, $releves, $concurrents) : null,
         'familles' => $familles, 'kpi' => $a['kpi'] ?? null, 'produits' => $a['products'] ?? [], 'erreur' => $erreur];
 }
 
