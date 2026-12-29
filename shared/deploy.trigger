@@ -817,3 +817,9 @@
 2026-12-27T03:59:00Z Manuels du 27/12 : ERP production, palettes, livraisons aux boutiques, e-mail avec le WZ, réclamations par palette (documentation seulement)
 2026-12-27T09:52:54Z Marketing : versement de vidéos et photos étiquetées dans la médiathèque de TF Buddy (raclette, 10 médias)
 2026-12-28T03:58:36Z Manuels du 28/12 : verser des vidéos et photos étiquetées dans la médiathèque de TF Buddy (documentation seulement)
+2026-12-28T14:40:31Z ERP production : détail d'une palette, commandes d'origine des kartony
+2026-12-28T14:49:52Z ERP production : commande d'une palette dans un nouvel onglet
+2026-12-28T15:05:47Z ERP production : commande déjà wysłana signalée sur la palette, utilisateur dans le journal
+2026-12-28T15:18:22Z ERP production : commande archivée hors de la logistique d'un autre jour
+2026-12-28T15:24:18Z ERP production : commandes d'une palette en tableau
+2026-12-28T15:52:05Z ERP production : vraies palettes de la hala face à la projection

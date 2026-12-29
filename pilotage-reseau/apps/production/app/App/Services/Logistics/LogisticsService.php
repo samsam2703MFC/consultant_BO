@@ -1,6 +1,7 @@
 <?php
 namespace App\Services\Logistics;
 
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Domain\Product\ProductLogistics;
 use App\Exceptions\CustomException;
 use App\Repositories\Logistics\LogisticsRepository;
@@ -101,6 +102,14 @@ final class LogisticsService
             $byCustomer[$id]['order_list'][$oid]['cartons'] += (float) $l['cartons'];
             if ((int) $l['cpp'] > 0) $byCustomer[$id]['order_list'][$oid]['pallets'] += (float) $l['cartons'] / (int) $l['cpp'];
             $byCustomer[$id]['lines'][] = $l;
+            // Détail d'une palette : de quelles commandes viennent les kartony de chaque produit (même produit sur plusieurs commandes).
+            $pid = (int) $l['product_id'];
+            $byCustomer[$id]['product_orders'][$pid][$oid] ??= ['id' => $oid, 'reference' => (string) ($l['order_reference'] ?? ''),
+                'freebie' => (int) ($l['order_freebie'] ?? 0) === 1, 'cartons' => 0.0,
+                // Une commande déjà wysłana (WDT, W transporcie, Zrealizowane, Przyjęte) compte encore dans le chargement du jour :
+                // on le dit, sinon elle semble manquer dans « Zamówienia » (qui ne montre que les commandes ouvertes).
+                'closed' => self::closedLabel((int) ($l['status'] ?? 0), !empty($l['order_wdt']))];
+            $byCustomer[$id]['product_orders'][$pid][$oid]['cartons'] += (float) $l['cartons'];
             $cpp = (int) $l['cpp'];
             $layers = (int) $l['cpl'] * (int) $l['lpp'];
             if ($cpp <= 0 || ($layers > 0 && $layers !== $cpp)) {
@@ -113,6 +122,8 @@ final class LogisticsService
         $last = $this->repo->lastVehicles(array_keys($byCustomer));
         $scanned = $this->repo->scannedPallets($date);
         $stacks = $this->repo->mixedPallets($date);
+        // Vraies palettes de la hala (client et jour choisis à l'ouverture sur la tablette), face à la projection.
+        $real = RealPalletMatcher::group($this->repo->realPallets($date), $tare);
         $vehicles = [];
         foreach ($this->repo->vehicles() as $v) $vehicles[(int) $v['id']] = $v;
         [$tours, $members, $stops] = $this->tourMap($date);
@@ -122,6 +133,16 @@ final class LogisticsService
             // Ten sam produkt z kilku zamówień klienta : jedna pozycja (pełne palety liczone łącznie).
             $c['lines'] = self::merge($c['lines']);
             $calc = $this->palletize($c['lines'], $stacks[$id] ?? []);
+            $projected = [];
+            foreach ($calc['carton_types'] as $ct) foreach ($ct['pallets'] as $p) $projected[] = $p;
+            $ordered = [];
+            foreach ($c['lines'] as $l) {
+                $ordered[(int) $l['product_id']] ??= ['name' => (string) $l['product'], 'cartons' => 0.0];
+                $ordered[(int) $l['product_id']]['cartons'] += (float) $l['cartons'];
+            }
+            $realC = RealPalletMatcher::match($projected, $real[$id] ?? [], array_map(fn($o) => $o['cartons'], $ordered));
+            $realC['products'] = RealPalletMatcher::products($ordered, $real[$id] ?? []);
+            $realC['cartons'] = array_sum(array_column($realC['pallets'], 'cartons'));
             $a = $assignments[$id] ?? null;
             [$tourId, $tourSource] = match (true) {
                 $a !== null && $a['tour_set'] => [$a['tour'], 'day'],
@@ -142,10 +163,12 @@ final class LogisticsService
                 'id' => $id, 'name' => $c['name'], 'town' => $c['town'], 'country' => $c['country'],
                 'orders' => count($c['orders']), 'order_ids' => array_keys($c['orders']),
                 'order_list' => array_values(array_map(fn($o) => ['id' => $o['id'], 'cartons' => round($o['cartons'], 1), 'pallets' => round($o['pallets'], 1)], $c['order_list'] ?? [])),
+                'product_orders' => array_map(fn($orders) => array_values(array_map(fn($o) => ['cartons' => round($o['cartons'], 1)] + $o, $orders)), $c['product_orders'] ?? []),
                 // [331] Kolejność dostaw zmieniona na ten dzień (inna niż stała trasa).
                 'stop_custom' => $a !== null && $a['stop'] !== null && $tourId !== null && $a['stop'] !== ($stops[$tourId][$id] ?? null),
                 'palletised' => count(array_filter($c['orders'], fn($s) => $s >= 3)) === count($c['orders']),
                 'scanned' => $scanned[$id] ?? 0,
+                'real' => $realC,
                 'vehicle_id' => $vehicleId, 'vehicle_source' => $source, 'stop' => $stop,
                 'tour_id' => $tourId, 'tour_source' => $tourSource, 'tour_member' => $tourId !== null && array_key_exists($id, $stops[$tourId] ?? []),
                 'tour_vehicles' => $tourVehicles,
@@ -257,6 +280,10 @@ final class LogisticsService
             if ($t['customers'] && !$t['vehicles']) $warnings[] = "Trasa {$t['name']} nie ma pojazdu w użyciu — dodaj pojazd w zakładce Trasy.";
         }
         if ($unassigned) $warnings[] = count($unassigned) . ' klient(ów) bez pojazdu.';
+        // Vraies palettes d'un client qui n'a aucune commande ce jour-là : en trop, à vérifier sur la tablette.
+        $orphans = [];
+        foreach ($real as $cid => $list) if (!isset($customers[$cid])) foreach ($list as $p) $orphans[] = $p;
+        foreach ($orphans as $p) $warnings[] = "Paleta {$p['code']} (" . ($p['customer'] !== '' ? $p['customer'] : 'bez klienta') . ") na ten dzień, a klient nie ma zamówień — sprawdź klienta i dzień palety na hali.";
         $missing = count(array_filter($products, fn($p) => $p['issue'] === 'missing'));
         if ($missing) $warnings[] = "{$missing} produkt(ów) bez kartonów na paletę — ich palety nie są policzone, uzupełnij poniżej.";
 
@@ -271,6 +298,7 @@ final class LogisticsService
             'no_tour' => array_column($noTour, 'id'),
             'tour_options' => array_values(array_map(fn($t) => ['id' => $t['id'], 'name' => $t['name'], 'active' => (bool) (int) $t['active']], $tours)),
             'products' => array_values($products),
+            'real_orphans' => $orphans,
             'carton_types' => array_values($cartonTypes),
             'warnings' => $warnings,
             'totals' => [
@@ -280,6 +308,11 @@ final class LogisticsService
                 'pallets' => array_sum(array_column($customers, 'pallets')),
                 'weight_kg' => array_sum(array_column($customers, 'weight_kg')),
                 'scanned' => array_sum(array_column($customers, 'scanned')),
+                'real' => array_sum(array_map(fn($c) => $c['real']['count'], $customers)) + count($orphans),
+                'real_ready' => array_sum(array_map(fn($c) => $c['real']['ready'] + $c['real']['shipped'], $customers)),
+                'real_building' => array_sum(array_map(fn($c) => $c['real']['building'], $customers)),
+                'real_cartons' => array_sum(array_map(fn($c) => $c['real']['cartons'], $customers)),
+                'real_extra' => array_sum(array_map(fn($c) => $c['real']['extra'], $customers)) + count($orphans),
                 'places' => array_sum(array_map(fn($t) => $t['customers'] ? (int) $t['places'] : 0, $fleet)),
             ],
             'settings' => ['mixed' => $mixed, 'tare_kg' => $tare, 'leftover_max' => $leftoverMax, 'default_departure' => $defaultDeparture, 'loading_min' => $loadingMin],
@@ -778,5 +811,14 @@ final class LogisticsService
         if (array_key_exists('active', $input)) $data['active'] = filter_var($input['active'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
         if (array_key_exists('notes', $input)) $data['notes'] = mb_substr(trim((string) $input['notes']), 0, 255) ?: null;
         return $data;
+    }
+
+    /** Commande hors de la liste « Zamówienia » (déjà wysłana) : son statut, sinon '' pour une commande ouverte. */
+    public static function closedLabel(int $status, bool $hasWdt): string
+    {
+        if ($status === CustomerOrderStatus::PENDING) {
+            return $hasWdt ? 'z WDT · archiwum' : '';
+        }
+        return (CustomerOrderStatus::labels()[$status] ?? 'zamknięte') . ' · archiwum';
     }
 }
