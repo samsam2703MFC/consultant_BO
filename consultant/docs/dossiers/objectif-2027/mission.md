@@ -39,14 +39,14 @@
 | Contrôle | visite de constatation : suivi des procédures, sur la tablette | fréquence à fixer |
 | Formation | nouveaux franchisés formés dans nos magasins | avant l'ouverture |
 | Campagnes | supports et prix conseillés fournis | 8 semaines avant |
-| Questions | une demande écrite, par le helpdesk de l'application | délai de réponse à fixer |
+| Questions | par le helpdesk de l'application, plus par WhatsApp : un SMS prévient les personnes concernées, la demande et son suivi gardent une trace | délai de réponse à fixer |
 
 >! [Ce que le franchiseur ne fait pas] Il ne gère pas le quotidien du magasin : équipe, planning, petits problèmes. C'est le rôle du franchisé.
 
 >? [Ce qu'on attend du franchisé]
 - [ ] Régler lui-même le quotidien de son magasin
 - [ ] Préparer la visio avec ses chiffres
-- [ ] Poser ses questions par écrit, au bon endroit
+- [ ] Poser ses questions par le helpdesk, pas par WhatsApp
 - [ ] Appliquer les consignes de la marque
 
 ~ Le délai de réponse aux questions n'est pas encore décidé.

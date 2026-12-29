@@ -86,6 +86,8 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 
 > [Le plus important] Un chiffre d'affaires sain, avec des marges saines. Pour y arriver, on suit toujours les consignes de la franchise et de la marque.
 
+>> [Rester dans la franchise, c'est un choix] Chaque franchisé décide lui-même s'il veut continuer dans la franchise. S'il reste, il suit la structure et les contrôles de la marque. La marque ne met pas en place de structure chez ceux qui vont à contre-courant.
+
 > [Tenir notre ligne] Par rapport au business d'il y a 20 ans, c'est la dynamique qui change. Elle est extrêmement rapide en ce moment, et les tendances changent très vite. Nous devons tenir notre ligne, toujours.
 
 ## 3. La marge : produit, gamme et prix {Marge | gâteau à la part, gamme courte, prix}
@@ -175,6 +177,13 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 
 1. Mise en demeure.
 2. Sans amélioration : redevance majorée, jusqu'à ce que le magasin remonte.
+
+### Les demandes au bureau
+
+- Plus de WhatsApp : toute demande passe par le helpdesk de l'application.
+- Un SMS prévient les personnes concernées.
+- La demande et son suivi gardent une trace.
+- Un problème que le magasin peut régler seul, il le règle seul.
 
 ### Nouveaux franchisés et achats
 
