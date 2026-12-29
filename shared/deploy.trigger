@@ -823,3 +823,4 @@
 2026-12-28T15:18:22Z ERP production : commande archivée hors de la logistique d'un autre jour
 2026-12-28T15:24:18Z ERP production : commandes d'une palette en tableau
 2026-12-28T15:52:05Z ERP production : vraies palettes de la hala face à la projection
+2026-12-29T03:58:54Z Manuels du 29/12 : ERP production, Plan dnia (commandes d'une palette, vraies palettes de la hala) et historique d'une commande (documentation seulement)
