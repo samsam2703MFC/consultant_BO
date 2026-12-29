@@ -1874,6 +1874,15 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - Aucun nouveau thème : le versement des médias de la raclette est un outil du siège, le reste est de la documentation.
 - Thème 32 toujours « à rédiger » : l'action qui crée les promotions n'a pas encore tourné.
 
+### Passe du 29/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : 503 « upstream connect error … connection timeout » au
+  module, à l'API et au dashboard (04:26 à 04:28 UTC), dixième passe de suite.
+- Les six livraisons du 28/12 après-midi et celle du 29/12 ont échoué ; la dernière : « ssh: connect to host … port 22:
+  Connection timed out ». Dernière livraison réussie du cockpit : 19/12 04:03 UTC.
+- Aucun nouveau thème : les mises en ligne du 28/12 concernent l'ERP production, celle du 29/12 la documentation.
+- Thème 32 toujours « à rédiger » : l'action qui crée les promotions n'a pas encore tourné.
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
