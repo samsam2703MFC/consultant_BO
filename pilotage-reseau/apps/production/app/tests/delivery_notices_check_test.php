@@ -52,6 +52,7 @@ foreach ([
     "CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, reference VARCHAR(60) NULL, order_description TEXT NULL, status INT DEFAULT 1, expected_shipping_date DATETIME NULL,
         create_order_date DATETIME, update_status_date DATETIME NULL, is_freebie TINYINT DEFAULT 0, order_type ENUM('STANDARD','SUPPLEMENT') NOT NULL DEFAULT 'STANDARD', id_wdt INT NULL, id_proforma INT NULL)",
     'CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton DECIMAL(10,2))',
+    'CREATE TABLE document_wdt (id INT PRIMARY KEY, shipping_date DATE NULL)',
     'CREATE TABLE carrier (id INT PRIMARY KEY, name VARCHAR(80), active TINYINT DEFAULT 1)',
     "CREATE TABLE carrier_vehicle (id INT PRIMARY KEY, id_carrier INT, regis_num VARCHAR(20), driver_name VARCHAR(40) DEFAULT '', driver_surname VARCHAR(40) DEFAULT '', driver_phone VARCHAR(30) DEFAULT '', driver_email VARCHAR(80) DEFAULT '')",
     'CREATE TABLE n_vehicle (id_carrier_vehicle INT PRIMARY KEY, pallet_places INT NULL, max_load_kg INT NULL, departure_time TIME NULL, trips_per_week INT NULL, active TINYINT DEFAULT 1, notes VARCHAR(255) NULL, id_driver INT NULL, updated_by INT NULL)',
@@ -62,6 +63,8 @@ foreach ([
         stop_order INT NULL, plan_set TINYINT DEFAULT 0, updated_by INT NULL, PRIMARY KEY (ship_date, id_customer))',
     'CREATE TABLE document_cmr (id INT PRIMARY KEY, id_customer INT, id_carrier_vehicle INT NULL)',
     'CREATE TABLE palets_delivery (id_palet INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, delivery_date DATE, status INT, last_update_date DATETIME NULL)',
+    'CREATE TABLE IF NOT EXISTS carton_pallet_connection (id_key INT AUTO_INCREMENT PRIMARY KEY, id_carton INT, id_palet INT)',
+    'CREATE TABLE IF NOT EXISTS carton_stock (id_carton INT AUTO_INCREMENT PRIMARY KEY, id_product INT, status INT)',
     'CREATE TABLE n_mixed_pallet (id INT PRIMARY KEY, ship_date DATE, id_customer INT, pallet VARCHAR(20), height_mm INT NULL, kg DECIMAL(8,2) NULL, confirmed_at DATETIME, confirmed_by INT NULL)',
     'CREATE TABLE n_mixed_pallet_item (id INT AUTO_INCREMENT PRIMARY KEY, id_mixed_pallet INT, position INT, id_final_product INT, cartons INT, layers INT, per_layer INT)',
     // n_delivery_notice exactement comme docs/db/n_schema.sql (migration 062, renommée et réindexée en 070).

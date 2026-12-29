@@ -25,7 +25,7 @@ final class LogisticsBoardRepository extends WorkshopRepository
              JOIN customer_order_product cop ON cop.id_order = co.id
              JOIN final_product fp ON fp.id = cop.id_product
              LEFT JOIN category_product cat ON cat.id = fp.id_category
-             WHERE DATE(co.expected_shipping_date) = ? AND " . OpenOrders::loadingSql('co') . " AND cop.quantity_carton > 0
+             WHERE " . OpenOrders::loadingDateSql('co') . " = ? AND " . OpenOrders::loadingSql('co') . " AND cop.quantity_carton > 0
              GROUP BY co.id_customer, cop.id_product, fp.name, fp.ppc, cat.name
              ORDER BY cat.name, fp.name",
             [$date]
