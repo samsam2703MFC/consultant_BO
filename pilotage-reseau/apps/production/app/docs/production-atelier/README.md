@@ -291,6 +291,24 @@ php tests/tfb_api_test.php    # bout en bout sur une base jetable erp_tfb_test
 - **Palette retrouvée** par la boutique : la réclamation encore ouverte est fermée toute seule (statut Odrzucona, « wycofana przez sklep » avec la date) et ne peut plus être décidée. Si une décision était déjà prise, elle n'est pas modifiée : le cas est à revoir à la main.
 - Schéma : migration 282. Test : `php tests/delivery_claim_import_test.php`.
 
+## Plan dnia (Dzień wysyłki) : commandes d'une palette, vraies palettes de la hala (28/12/2026)
+
+- **D'où viennent les kartony d'une palette** (`/logistics`, clic sur une palette de la carte client) : sous le contenu de la palette, un tableau par produit avec une ligne par commande du jour (numéro, « (gratis) », référence, statut, kartony), puis « Razem » s'il y en a plusieurs. Les kartony sont ceux de toute la journée du client pour ce produit, pas seulement ceux de cette palette. Le numéro ouvre la commande dans un nouvel onglet.
+- Une commande déjà partie compte dans le chargement de son jour, mais « Zamówienia » ne la montre plus : son statut est écrit en rouge avec « · archiwum » (par exemple « W transporcie · archiwum »).
+- **Jour d'une commande** (Plan dnia, tablette logistique, liste des jours d'envoi) : une commande avec WDT compte au jour d'expédition de sa WDT, même si sa date d'envoi est changée ensuite dans le formulaire (WDT sans date : la date d'envoi). Une commande fermée sans WDT dont la date d'envoi a été repoussée après sa fermeture ne compte plus dans aucun jour.
+- **Vraies palettes de la hala** : une palette ouverte sur la tablette porte un client et un jour ; elle est rapprochée des palettes calculées depuis les commandes.
+  - Tuile « Palety rzeczywiste (hala) » : vraies palettes / palettes calculées, « gotowe », « w budowie », kartony, et « ponad projekcję » (en trop).
+  - Sous chaque palette calculée : le numéro de la vraie palette (`P-…`), en vert si elle est prête ou partie, en orange avec kartony / prévus si elle est en construction ; « brak » s'il n'y en a pas.
+  - Palette en trop, sans place dans le calcul : dessinée à part, en pointillés rouges, avec un lien vers Stany i palety.
+  - Par client, « Palety z hali » (état, dernier scan d'une palette en construction, contenu, poids, palette calculée correspondante, « bez zamówienia na ten dzień » pour un produit non commandé) et « Produkty : zamówione / na paletach » (commandé, sur palettes, « Do spaletyzowania », « za dużo »).
+  - Une palette d'un client sans commande ce jour-là donne une alerte : vérifier le client et le jour de la palette sur la hala.
+- Règle de rapprochement (`RealPalletMatcher`) : une palette d'un seul produit va à une palette pleine calculée du même produit ; sinon à la palette libre qui partage le plus de kartony. Une palette ouverte encore vide prend la première place libre. Un carton déplacé ne compte que sur sa dernière palette. L'écran ne modifie rien.
+- Tests : `php tests/logistics_pallet_orders_test.php`, `php tests/logistics_loading_day_test.php`, `php tests/logistics_real_pallets_test.php`.
+
+## Historia zmian d'une commande : nom de l'utilisateur (28/12/2026)
+
+- `/client-orders/{id}/changelog` : un compte sans nom affiché ni nom apparaît avec son identifiant de connexion, ou « Użytkownik #id » si le compte n'existe plus. « System / API » ne désigne plus que les écritures sans utilisateur. Test : `php tests/order_changelog_user_test.php`.
+
 ## Points ouverts (données réelles à fournir)
 
 Les écrans existent ; ce qui manque, ce sont les données réelles de l'atelier (la copie de test tourne sur une démo réaliste).
