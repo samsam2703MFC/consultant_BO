@@ -2,6 +2,8 @@
 
 >! [Le but de 2027] Les mêmes produits et les mêmes process dans tous les magasins, et plus de marge pour chaque magasin.
 
+>! [Le plus important] Un chiffre d'affaires sain, avec des marges saines. Pour y arriver, on suit toujours les consignes de la franchise et de la marque.
+
 Ce qui est décidé :
 
 - Le gâteau à la part remplace l'assortiment de pâtisserie.
@@ -12,6 +14,7 @@ Ce qui est décidé :
 - Anderlues ouvre en mars, sous réserve. Dour suit en 2028.
 - Le premier robot de cuisson installé avant fin 2027.
 - La marque aide aux transformations d'un magasin seulement s'il respecte tout le standard.
+- Les posts passent uniquement par le module Social media de l'application ; un post publié en dehors est supprimé.
 
 >! [L'objectif chiffré] 60 % de marge brute pour chaque magasin en 2030, contre 48 % aujourd'hui. En 2027, les quiches et tartes à 24,90 € la portent à 51,4 %.
 
@@ -46,6 +49,7 @@ Ce qui est décidé :
 - Les invendus ne sont pas déclarés partout.
 - Les prix changent d'un magasin à l'autre.
 - Des commandes fournisseurs en retard ou sans réponse.
+- Environ 20 000 € dépensés en marketing et réseaux sociaux, mais des posts publiés hors charte, écrits avec ChatGPT.
 
 ~ Chiffres magasin par magasin : annexes A1 à A4.
 
@@ -76,9 +80,13 @@ Ce qui est décidé :
 La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, ou prendre en charge une partie des transformations d'un magasin, seulement si tous ces points sont respectés :
 
 - les procédures et les produits du réseau ;
-- l'utilisation stricte du module Social media de l'application ;
+- l'utilisation stricte du module Social media de l'application (partie 5) ;
 - un scoring positif ;
 - une évaluation trimestrielle positive.
+
+> [Le plus important] Un chiffre d'affaires sain, avec des marges saines. Pour y arriver, on suit toujours les consignes de la franchise et de la marque.
+
+> [Tenir notre ligne] Par rapport au business d'il y a 20 ans, c'est la dynamique qui change. Elle est extrêmement rapide en ce moment, et les tendances changent très vite. Nous devons tenir notre ligne, toujours.
 
 ## 3. La marge : produit, gamme et prix {Marge | gâteau à la part, gamme courte, prix}
 
@@ -184,6 +192,7 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 - Webshop et fidélité dans tous les magasins en 2027.
 - Chaque campagne se prépare deux mois avant.
 - Une seule charte graphique, et des écrans dans chaque magasin en juin.
+- Les réseaux sociaux passent uniquement par le module Social media de l'application.
 
 ### Webshop, entreprises et fidélité
 
@@ -191,6 +200,12 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 - Les entreprises commandent en ligne.
 - Tournées fixes pour les bureaux, 3 entreprises par magasin.
 - Un client devient fidèle après quatre bonnes visites.
+
+### Les réseaux sociaux
+
+- On publie uniquement par le module Social media de l'application, avec le design system en place.
+- Un post Facebook publié en dehors du module est supprimé automatiquement.
+- Respecter le module est une condition de l'aide de la marque aux transformations (partie 2).
 
 ### Les campagnes 2027
 
@@ -213,6 +228,7 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 - [ ] Prévoir une prise réseau et une prise électrique par écran
 - [ ] Lancer les campagnes aux dates prévues
 - [ ] N'utiliser que les supports à la charte
+- [ ] Publier uniquement par le module Social media
 
 ## 6. Le développement du réseau {Développement | Anderlues, Dour, zones à l'étude}
 

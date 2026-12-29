@@ -353,8 +353,8 @@ def rendre(md):
             rub = ''
             if mn and COMPACT is not True: rub = '<div class="ruban">' + ''.join(f'<span{" class=\"on\"" if k == mn.group(1) else ""}>{k} {H(c)}</span>' for k, c in PARTIES) + '</div>'
             blocs.append(f'<h2 class="saut">{rub}{inline(t)}</h2>' if saut else f'<h2>{inline(t)}</h2>'); i += 1; continue
-        if l.strip() in ('[[2col]]', '[[col]]', '[[fin]]'):
-            blocs.append({'[[2col]]': '<div class="cols"><div>', '[[col]]': '</div><div>', '[[fin]]': '</div></div>'}[l.strip()]); i += 1; continue
+        if l.strip() in ('[[2col]]', '[[3col]]', '[[col]]', '[[fin]]'):
+            blocs.append({'[[2col]]': '<div class="cols"><div>', '[[3col]]': '<div class="cols c3"><div>', '[[col]]': '</div><div>', '[[fin]]': '</div></div>'}[l.strip()]); i += 1; continue
         if l.strip() == '{{sommaire}}': blocs.append('@@SOMMAIRE@@'); i += 1; continue
         if l.startswith('{{') and l.strip().endswith('}}'): blocs.append(FIGURES[l.strip()[2:-2]]()); i += 1; continue
         if l.startswith('$$'): blocs.append(f'<div class="formule">{inline(l[2:].strip())}</div>'); i += 1; continue
@@ -468,7 +468,7 @@ table.som{{font-size:11px;margin:0}} table.som td{{padding:5px 4px;border-bottom
 table.som td.no{{width:26px;color:{MUTED}}} table.som td.pg{{width:40px;text-align:right}}
 table.som .q{{display:block;font-size:8.5px;color:{MUTED};margin-top:1px}}
 table.som tr.ann td{{font-size:10px}} table.som.compact td{{padding:2px 4px;font-size:10px;border-bottom:1px solid rgba(34,34,34,.06)}} table.som.compact .q{{display:inline;margin-left:6px}} table.som tr.sep td{{border:0;padding-top:14px;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:{MUTED}}}
-.cols{{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:4px 0 6px}} .cols h3{{margin-top:4px}}
+.cols{{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:4px 0 6px}} .cols h3{{margin-top:4px}} .cols.c3{{grid-template-columns:1fr 1fr 1fr;gap:16px}} .vous ul.taches{{columns:2;column-gap:24px}}
 .losange{{display:inline-block;width:8px;height:8px;border:1.5px solid {RUBY};transform:rotate(45deg);margin:0 10px 0 6px;vertical-align:middle}}
 '''
 
@@ -525,7 +525,8 @@ def composer(titre, corps):
     refs = [('Réunion', META['reunion']), ('Chiffres lus le', META['chiffres']), ('Version', version), ('Magasins', META['magasins'])]
     entete = (f'<div class="head"><img src="{LOGO}" alt="L’Atelier By"><div class="type"><b>{TYPE}</b>'
               f'Objectif 2027 · {H(version)}</div></div><h1>{inline(titre)}</h1>'
-              '<div class="refs">' + ''.join(f'<div><div class="label">{H(k)}</div><div class="v">{H(v)}</div></div>' for k, v in refs) + '</div>')
+              + ('' if SOURCE.endswith('synthese.md') else   # la page A4 : pas de bloc de références, la place manque
+              '<div class="refs">' + ''.join(f'<div><div class="label">{H(k)}</div><div class="v">{H(v)}</div></div>' for k, v in refs) + '</div>'))
     doc = f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>{H(titre)}</title><style>{CSS}</style></head><body>{entete}{corps}</body></html>'
     open(HTML_OUT, 'w', encoding='utf-8').write(doc)
     pied = ('<div style="width:100%;margin:0 14mm;padding-top:6px;border-top:1px solid #e6e0d8;font:7.5px/1.6 Helvetica,Arial,sans-serif;'
