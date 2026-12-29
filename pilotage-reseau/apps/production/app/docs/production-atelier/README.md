@@ -302,7 +302,7 @@ php tests/tfb_api_test.php    # bout en bout sur une base jetable erp_tfb_test
   - Palette en trop, sans place dans le calcul : dessinée à part, en pointillés rouges, avec un lien vers Stany i palety.
   - Par client, « Palety z hali » (état, dernier scan d'une palette en construction, contenu, poids, palette calculée correspondante, « bez zamówienia na ten dzień » pour un produit non commandé) et « Produkty : zamówione / na paletach » (commandé, sur palettes, « Do spaletyzowania », « za dużo »).
   - Une palette d'un client sans commande ce jour-là donne une alerte : vérifier le client et le jour de la palette sur la hala.
-- Règle de rapprochement (`RealPalletMatcher`) : une palette d'un seul produit va à une palette pleine calculée du même produit ; sinon à la palette libre qui partage le plus de kartony. Une palette ouverte encore vide prend la première place libre. Un carton déplacé ne compte que sur sa dernière palette. L'écran ne modifie rien.
+- Règle de rapprochement (`RealPalletMatcher`) : une palette d'un seul produit va à une palette pleine calculée du même produit ; sinon à la palette libre qui partage le plus de kartony. Une palette ouverte encore vide prend la première place libre. Un carton déplacé ne compte que sur sa dernière palette. Ce rapprochement ne modifie rien.
 - Tests : `php tests/logistics_pallet_orders_test.php`, `php tests/logistics_loading_day_test.php`, `php tests/logistics_real_pallets_test.php`.
 
 ## Historia zmian d'une commande : nom de l'utilisateur (28/12/2026)
