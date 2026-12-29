@@ -929,3 +929,49 @@ button.eqp-sv.rp{box-shadow:inset 0 0 0 1.5px var(--green)}
 .eqp-fp-nvt td{padding:4px 6px;border-top:1px solid var(--line)}
 .eqp-fp-nvt select{min-width:180px}
 .eqp-fp-nva{display:flex;gap:8px;margin-top:10px}
+/* L'horaire proposé (29/12/2026) : l'onglet « Horaire » de la fiche et l'étape 2 de l'assistant. L'état se lit par la
+   couleur du texte ; un créneau sans personne est en tirets rouges. */
+.eqp-ho-g{display:grid;grid-template-columns:78px repeat(7,minmax(0,1fr));gap:4px;margin:2px 0 8px}
+.eqp-ho-g>*{display:flex;align-items:center;justify-content:center;min-height:30px;padding:0 2px;border:0;border-radius:6px;font:inherit;font-size:11.5px;line-height:1.15;text-align:center}
+.eqp-ho-g button{cursor:pointer}
+.eqp-ho-g .j{min-height:20px;color:var(--muted)}
+.eqp-ho-g .l{justify-content:flex-start;font-size:12.5px;color:var(--muted-2)}
+.eqp-ho-g .o{background:rgba(63,122,82,.1);color:var(--green)}
+.eqp-ho-g .s{background:var(--chip);color:var(--prize-ink)}
+.eqp-ho-g .x{background:rgba(141,29,44,.07);color:var(--stop)}
+.eqp-ho-2{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted-2)}
+.eqp-fp-ch .eqp-ho-2 .input{width:64px;text-align:center}
+.eqp-ho-app{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px;font-size:12.5px;color:var(--prize-ink)}
+.eqp-ho-app span{flex:1 1 200px}
+.eqp-as-ho .eqp-as-p,.eqp-as-ho .eqp-as-tete{grid-template-columns:34px 128px 1fr 236px;padding-top:6px;padding-bottom:6px}
+.eqp-as-ho[aria-busy] .eqp-as-pers{opacity:.5}
+.eqp-as-ho .eqp-as-tete .j+span{text-align:right}
+.eqp-as-ho .eqp-as-seg{justify-self:end}
+.eqp-as-ho .eqp-as-seg button{padding:5px 8px;font-size:11.5px}
+.eqp-as-ho .eqp-as-sem span{height:31px;flex-direction:column;line-height:1.2;font-size:10.5px}
+.eqp-as-ho .eqp-as-sem i{font-style:normal}
+.eqp-as-ho .eqp-as-sem span.ko{background:#fff;border:1px dashed var(--stop);color:var(--stop)}
+.eqp-as-ho .eqp-as-sem span.nu{background:none}
+.eqp-as-ho .eqp-as-sem span.so{color:var(--prize-ink)}
+.eqp-as-ho .nm b.ko{color:var(--stop)}
+.eqp-as-ho .tt{border-top-color:var(--line);padding-top:3px;padding-bottom:3px}
+.eqp-as-ho .tt+.tt{border-top:0}
+.eqp-as-ho .tt .eqp-as-sem span{height:20px;background:none;font-size:11.5px;color:var(--ink)}
+.eqp-as-ho .tt .fin{text-align:right;font-size:12px}
+.eqp-as-ho .tt .bon,.eqp-as-ho .tt .eqp-as-sem .bon{color:var(--green)}
+.eqp-as-ho .tt .trop,.eqp-as-ho .tt .eqp-as-sem .trop{color:var(--stop)}
+.eqp-as-ho .tt .eqp-as-sem .mu{color:var(--muted)}
+.eqp-as-ho .tt .eqp-as-sem span{white-space:nowrap;letter-spacing:-.02em;font-size:11px}
+.eqp .eqp-as-ho .eqp-as-p .eqp-as-motif{width:100%;max-width:100%;padding-right:20px;font-size:11.5px}
+.eqp-as-tr{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:8px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--muted-2)}
+.eqp-as-tr b{font-weight:400;color:var(--ink)}
+.eqp-as-tr b.ko{color:var(--stop)}
+.eqp-as-tr b.so{color:var(--prize-ink)}
+.eqp-as-tr .btn{flex:none}
+.eqp-as-tr .input{flex:0 1 300px;width:auto;min-width:0;font-size:12.5px}
+@media (max-width:860px){
+  .eqp-as-ho .eqp-as-p,.eqp-as-ho .eqp-as-tete{grid-template-columns:30px 1fr}
+  .eqp-as-ho .eqp-as-seg{grid-column:1/-1;justify-self:start}
+  .eqp-as-ho .eqp-as-tete>span:not(.eqp-as-sem):not(.j){display:none}
+  .eqp-as-tr{flex-wrap:wrap}
+}

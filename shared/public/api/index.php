@@ -209,6 +209,7 @@ require __DIR__ . '/../../../panel/src/dashboard_analyse.php';  // Vendre › An
 require __DIR__ . '/../../../panel/src/briefing.php';           // Les chiffres › Briefing du lundi : la semaine close sur une feuille A4, et les défis de la semaine (12/12/2026)
 require __DIR__ . '/../../../panel/src/equipe.php';             // Mon équipe : la carte des responsabilités, le planning et son budget d'heures (23/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_chiffre.php';     // Mon équipe : le chiffre N-1 de l'assistant de la semaine (29/11/2026)
+require __DIR__ . '/../../../panel/src/equipe_horaire.php';     // Mon équipe : les conditions de chacun et l'horaire proposé (29/12/2026)
 require __DIR__ . '/../../../panel/src/equipe_fiche.php';       // Mon équipe › la fiche d'une personne : identité, contrat, taux, évaluations, ventes (24/11/2026)
 require __DIR__ . '/../../../panel/src/equipe_absences.php';    // Mon équipe › absences, congés et remplacements : le coût reste, le remplaçant s'ajoute (27/11/2026)
 require __DIR__ . '/../../../panel/src/commandes_tournees.php';        // Commandes : webshop, comptoir, bureau, liées aux tournées et aux bureaux à livrer (24/11/2026)

@@ -65,7 +65,7 @@
   const st = { shop: null, api: '../api/cockpit', el: null, aller: null, bureau: null, primes: null, onglet: 'resp',
     R: null, Rerr: null, sel: null, q: '', secteur: '', tousProduits: false, mod: null,
     PJ: null, PS: null, PM: null, Perr: null, vue: 'tableau', ouvrir: null, jour: AUJ, lundi: lundiDe(AUJ), mois: moisDe(AUJ), edit: null, edSection: null, as: null, glisse: null,
-    opts: { assistant: false, taches: false, matrice: false, recopie: false }, O: null, optMod: false,
+    opts: { assistant: false, taches: false, matrice: false, recopie: false, proposition: false }, propDu: null, O: null, optMod: false,
     pdf: null, rec: null, M: null, mat: null, flash: null, occupe: false, fp: null, des: null, desOuv: false,
     // La vue Liste de Responsabilités (04/12/2026, audit E, gênants 3 et 7) : toute l'équipe, lue par personnel.js.
     L: null, Lerr: null, rv: 'carte', lStatut: 'actives', lTri: 'nom', lSens: 1 };
@@ -129,8 +129,8 @@
   /** Les options du magasin (23/11/2026, « ces modules doivent être dans une option, pas dans le module principal ») :
    *  éteintes par défaut ; la matrice ne se lit que si son option est allumée. */
   function lireOptions() {
-    return lire('/dashboard/equipe/options').then(r => { st.O = r.liste || []; st.opts = Object.assign({ assistant: false, taches: false, matrice: false, recopie: false, coupes: false }, r.options || {}); st.coupes = r.coupes || null; if (st.opts.matrice) { lireMatrice(); } else { st.M = null; } })
-      .catch(() => { st.O = null; }).finally(rendre);
+    return lire('/dashboard/equipe/options').then(r => { st.O = r.liste || []; st.opts = Object.assign({ assistant: false, taches: false, matrice: false, recopie: false, coupes: false, proposition: false }, r.options || {}); st.coupes = r.coupes || null; if (st.opts.matrice) { lireMatrice(); } else { st.M = null; } })
+      .catch(() => { st.O = null; }).finally(() => { rendre(); ouvrirPropose(); });
   }
   /** Le planning affiché : le jour, le mois, sinon la semaine. */
   const planVue = () => st.vue === 'jour' ? st.PJ : st.vue === 'mois' ? st.PM : st.PS;
@@ -399,7 +399,7 @@
   }
   /** « Préparer la semaine » : les outils des options allumées ; aucun, pas de menu. */
   function menuSemaine() {
-    const L = [st.opts.assistant ? '<button type="button" class="btn btn--sm" data-eqp-assistant="1">Assistant de la semaine</button>' : '',
+    const L = [st.opts.assistant || st.opts.proposition ? '<button type="button" class="btn btn--sm" data-eqp-assistant="1">Assistant de la semaine</button>' : '',
       st.opts.recopie ? '<button type="button" class="btn btn--sm" data-eqp-recopier="1">Recopier la semaine précédente</button>' : '',
       st.opts.matrice ? `<button type="button" class="btn btn--sm" data-eqp-generer="1">Shift maker <span class="eqp-essai">(test)</span></button><button type="button" class="btn btn--sm" data-eqp-matrice="1"${st.M ? '' : ' disabled'}>Matrice A B C D</button>` : ''].join('');
     return L ? `<details class="eqp-menu"><summary class="btn">Préparer la semaine ▾</summary><div class="eqp-menu-l">${L}</div></details>` : '';
@@ -690,7 +690,7 @@
         return `<td class="${auj(J).trim()}${x.vide || x.trous.length ? ' trou-c' : ''}"><span class="eqp-mini l">${ouv(i)}${x.cv.map(([a, b]) => `<span class="eqp-cv" style="left:${X(a)};width:${W(a, b)}"></span>`).join('')}${x.vide ? '<span class="eqp-trou" style="left:0;width:100%"></span>' : ''}${x.trous.map(([a, b]) => `<span class="eqp-trou" style="left:${X(a)};width:${W(a, b)}" title="${hh(a)}–${hh(b)}"></span>`).join('')}</span>${x.vide ? '<span class="eqp-tr">personne</span>' : x.trous.length ? `<span class="eqp-tr">${x.trous.map(([a, b]) => hcl(a) + '–' + hcl(b)).join(', ')}</span>` : ''}</td>`; }).join('')}<td></td><td></td></tr>`).join('');
     const vide = nSv ? '' : (() => {
       const taux = (P.employes || []).filter(e => e.actif && e.taux > 0).map(e => e.taux), moy = taux.length ? taux.reduce((a, b) => a + b, 0) / taux.length : 0, bud = ca ? P.budget.cible / 100 * ca : 0;
-      return `<div class="eqp-vide7"><b>Aucun service au planning cette semaine.</b> ${st.opts.assistant ? '<button type="button" class="btn btn--sm" data-eqp-assistant="1">Lancer l’assistant de la semaine</button> Il part de la semaine passée et l’ajuste au chiffre prévu ; ou cliquez' : 'Cliquez'} une case pour ajouter un service${st.opts.recopie ? ', ou recopiez la semaine précédente (« Préparer la semaine »)' : ''}.${bud ? `<div class="eqp-vide7-b">Budget de la semaine à ${String(P.budget.cible).replace('.', ',')} % : <b>${fE(bud)}</b> de personnel pour ${fE(ca)} de CA prévu${moy ? `, soit environ <b>${fH(bud / moy)}</b> au taux moyen de l’équipe (${fEh(moy)})` : ''}.</div>` : ''}</div>`;
+      return `<div class="eqp-vide7"><b>Aucun service au planning cette semaine.</b> ${st.opts.assistant || st.opts.proposition ? '<button type="button" class="btn btn--sm" data-eqp-assistant="1">Lancer l’assistant de la semaine</button> Il part de la semaine passée et l’ajuste au chiffre prévu ; ou cliquez' : 'Cliquez'} une case pour ajouter un service${st.opts.recopie ? ', ou recopiez la semaine précédente (« Préparer la semaine »)' : ''}.${bud ? `<div class="eqp-vide7-b">Budget de la semaine à ${String(P.budget.cible).replace('.', ',')} % : <b>${fE(bud)}</b> de personnel pour ${fE(ca)} de CA prévu${moy ? `, soit environ <b>${fH(bud / moy)}</b> au taux moyen de l’équipe (${fEh(moy)})` : ''}.</div>` : ''}</div>`;
     })();
     const leg = lin.length ? '<span class="eqp-leg">' + (CJ.some(c => c.abs.length) ? '<span><i class="ab"></i>absence payée : le coût reste</span><span><i class="rp"></i>remplaçant·e : son coût s’ajoute</span>' : '') + '<span><i class="c"></i>quelqu’un du secteur est là</span><span><i class="t"></i>trou : comptoir vide pendant l’ouverture, ou secteur vide</span><span><i class="o"></i>ouverture (d’après les tickets)</span></span>' : '';
     return vide + res + `<section class="card eqp-tab eqp-sem"><div class="eqp-table"><table><thead>${tete}${nSv ? pal + pistes : ''}</thead><tbody>${lignes}</tbody></table></div></section>
@@ -1127,12 +1127,40 @@
   /** Les étapes de l'assistant : « Les temps morts » seulement avec son option. */
   const asEtapes = () => ['base', 'qui', 'chiffre', ...(st.opts.taches ? ['taches'] : []), 'verif'];
   const fHn = x => { const r = Math.round(x * 2) / 2; return (Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ',')); };
-  function ouvrirAssistant() {
-    const du = st.lundi, A = { du, etape: 1, max: 1, base: null, R: null, G: null, T: null, N: null, Rerr: null, Gerr: null, Terr: null, Nerr: null, chargement: true, etats: {}, props: null, coches: new Set(), tOff: new Set(), sig: '', occupe: false, err: null, res: null };
+  /** Les deux premières étapes changent de nom avec l'option « Proposer un horaire » (29/12/2026). */
+  const asDef = (A, id) => id === 'base' && st.opts.proposition ? ['Partir de quoi ?', 'un horaire proposé, la semaine passée, rien'] : id === 'qui' && A.base === 'proposition' ? ['L’horaire proposé', 'qui, quand ; absents, à revoir'] : AS_DEF[id];
+  /** L'horaire proposé (29/12/2026, option « proposition » ; panel/src/equipe_horaire.php ; maquette
+   *  panel/docs/maquettes/proposition-horaire/) : le serveur calcule, l'assistant montre. `A.H` l'horaire en cours, `A.H0`
+   *  celui d'avant tout absent (les services d'un absent payé viennent de lui) ; un absent marqué refait `A.H`.
+   *  `A.choix` : les créneaux vides donnés à quelqu'un par « Choisir quelqu'un » (clé du créneau → personne). */
+  const asAbsIds = A => Object.keys(A.etats).filter(k => A.etats[k] === 'a').map(Number).sort((a, b) => a - b).join(',');
+  function asRefaire(A) {
+    const abs = asAbsIds(A);
+    if (A.base !== 'proposition' || !A.H0 || abs === A.hAbs) { return; }
+    const n = ++A.hSeq; A.hAbs = abs; A.hErr = null;
+    const poser = H => { A.H = H; A.hv++; A.hCharge = false;
+      // Un choix qui ne vaut plus (créneau tenu ou disparu, personne prise ce jour-là) s'efface.
+      Object.keys(A.choix).forEach(k => { const t = H.trous.find(x => x.cle === k); if (!t || !t.choix.some(c => c.id === A.choix[k])) { delete A.choix[k]; } }); };
+    if (!abs) { poser(A.H0); return; }
+    A.hCharge = true;
+    lire('/dashboard/equipe/semaine/proposer', { du: A.du, absents: abs }).then(H => { if (st.as === A && n === A.hSeq) { poser(H); } })
+      .catch(e => { if (st.as === A && n === A.hSeq) { A.hCharge = false; A.hAbs = null; A.hErr = e.message; } }).finally(rendre);
+  }
+  /** Les personnes à qui donner un créneau vide : celles du serveur, sans celles déjà choisies ce jour-là. */
+  const asChoix = (A, t) => t.choix.filter(c => A.etats[c.id] !== 'a' && !A.H.trous.some(x => x.cle !== t.cle && x.date === t.date && A.choix[x.cle] === c.id));
+  /** Ouvrir l'assistant sur l'horaire proposé d'une semaine (le Spécialiste R.H.), dès que les options sont lues. */
+  function ouvrirPropose() {
+    if (!st.propDu || !st.el || !st.O) { return; }
+    const du = st.propDu; st.propDu = null; st.onglet = 'planning'; st.vue = 'tableau'; st.edit = null; st.lundi = lundiDe(du);
+    if (st.opts.proposition) { ouvrirAssistant(2); } else { chargerVue(); rendre(); }
+  }
+  function ouvrirAssistant(etape) {
+    const du = st.lundi, A = { du, etape: 1, max: 1, H: null, H0: null, Herr: null, hAbs: '', hSeq: 0, hv: 0, hCharge: false, hErr: null, choix: {}, choisir: null, base: null, R: null, G: null, T: null, N: null, Rerr: null, Gerr: null, Terr: null, Nerr: null, chargement: true, etats: {}, props: null, coches: new Set(), tOff: new Set(), sig: '', occupe: false, err: null, res: null };
     st.as = A;
     if (!st.PS || st.PS.du !== du) { st.PS = null; lirePlanning('semaine'); }
     Promise.all([
       lire('/dashboard/equipe/semaine/recopie', { du }).then(r => { A.R = r; }).catch(e => { A.Rerr = e.message; }),
+      st.opts.proposition ? lire('/dashboard/equipe/semaine/proposer', { du }).then(r => { A.H = A.H0 = r; }).catch(e => { A.Herr = e.message; }) : null,
       // Le chiffre N-1 (29/11/2026) : sans lui, l'assistant garde le budget du mois.
       lire('/dashboard/equipe/semaine/chiffre', { du }).then(r => { A.N = r && Array.isArray(r.jours) ? r : null; }).catch(e => { A.Nerr = e.message; }),
       st.opts.matrice ? lire('/dashboard/equipe/semaine/generer', { du }).then(r => { A.G = r; }).catch(e => { A.Gerr = e.message; }) : null,
@@ -1140,7 +1168,8 @@
     ]).then(() => {
       if (st.as !== A) { return; }
       A.chargement = false;
-      A.base = A.R && A.R.propositions.length ? 'recopie' : A.G && A.G.propositions.length ? 'matrice' : 'vide';
+      A.base = A.H && A.H.services.length ? 'proposition' : A.R && A.R.propositions.length ? 'recopie' : A.G && A.G.propositions.length ? 'matrice' : 'vide';
+      if (etape === 2 && A.base === 'proposition') { A.etape = 2; A.max = 2; }
       rendre();
     });
     rendre();
@@ -1178,9 +1207,16 @@
   /** Les services que la base propose : {k, employe, date, de, a} (minutes). */
   function asBase(A) {
     if (A.base === 'recopie' && A.R) { return A.R.propositions.map(p => ({ k: 'r' + p.source, employe: p.employe, date: p.date, de: mn(p.de), a: mn(p.a) })); }
+    if (A.base === 'proposition' && A.H) {
+      const l = (p, k, id) => ({ k: k + p.cle, employe: id, date: p.date, de: mn(p.de), a: mn(p.a) }), abs = id => A.etats[id] === 'a';
+      return [...A.H.services.filter(p => !abs(p.employe)).map(p => l(p, 'h', p.employe)), ...A.H.trous.filter(t => A.choix[t.cle] && !abs(A.choix[t.cle])).map(t => l(t, 'h', A.choix[t.cle])),
+        ...A.H0.services.filter(p => abs(p.employe)).map(p => l(p, 'h0', p.employe))];
+    }
     if (A.base === 'matrice' && A.G) { return A.G.propositions.map(p => ({ k: String(p.cle), employe: p.employe, date: p.date, de: mn(p.de), a: mn(p.a) })); }
     return [];
   }
+  /** Ce dont dépendent les étapes d'après : la base, les états, les motifs, l'horaire proposé et ses choix. */
+  const asSig = A => [A.base, JSON.stringify(A.etats), JSON.stringify(A.motifs || {}), A.hv, JSON.stringify(A.choix)].join('|');
   /** Ce que l'assistant ajuste après « qui adapter » : la base sans les absents ni les « à revoir ». */
   const asRetenus = A => asBase(A).filter(p => (A.etats[p.employe] || 'c') === 'c');
   /** Le motif d'un « Absent·e » de l'étape 2 : congé payé tant qu'on ne l'a pas changé (05/12/2026, audit complet, part 2,
@@ -1194,7 +1230,7 @@
    *  semaine entière (les services de la base et ceux déjà au planning), le jour de maladie compté depuis le début de
    *  l'incapacité (`P.suites`, la suite d'une maladie). Leur coût reste ; elles ne sont pas des présences. */
   function asPlanningAbs(A, P) {
-    const Q = asPlanning(A, P), S = asPayes(A, P), sig = A.base + '|' + JSON.stringify(A.etats) + '|' + JSON.stringify(A.motifs || {});
+    const Q = asPlanning(A, P), S = asPayes(A, P), sig = asSig(A);
     if (A.PAmemo && A.PAmemo.Q === Q && A.PAmemo.sig === sig) { return A.PAmemo.R; }
     const LA = asAbsents(A, P), au = plus(A.du, 6);
     const ligne = (J, id, emp, de, a) => { const mo = asMotif(A, emp), s = (P.suites || {})[emp];
@@ -1241,8 +1277,10 @@
    * Les horaires coupés (option, `coupes` {partie, coupure, amplitude} en heures, ou null) : garder le début et la fin d'un
    * service, retirer le milieu sur un creux habituel (élargi au quart d'heure, puis jusqu'à la coupure minimale) tenu par
    * d'autres, chaque partie d'au moins `partie` heures, la journée de la personne d'au plus `amplitude` heures.
+   * `seuls` (l'horaire proposé, 29/12/2026) : qui peut être seul·e au comptoir ; retirer des heures n'y laisse personne
+   * d'autre seul. null : sans cette règle (la semaine passée, la matrice).
    */
-  function asPropositions(P, L0, creux, coupes) {
+  function asPropositions(P, L0, creux, coupes, seuls) {
     const eq = equipeDe(P), sec = new Map(); groupes(P, eq).forEach(([g, Ls]) => Ls.forEach(e => sec.set(e.id, g)));
     const D = DUREES(P), cible = P.budget.cible, props = [];
     const zones = (date, a, b) => ((creux || {})[date] || []).filter(([x, y]) => Math.min(b, y) > Math.max(a, x)).map(([x, y]) => [Math.max(a, x), Math.min(b, y)]);
@@ -1260,7 +1298,8 @@
           if (!taux) { continue; }
           const autresSec = C.sv.filter(s => s.employe !== p.employe && sec.get(s.employe) === g), autresCpt = C.sv.filter(s => s.employe !== p.employe && comptoir(eq.get(s.employe) || {}));
           const secReq = !cpt || g !== 'Comptoir', hors = t => !ouv || t + 15 <= ouv[0] || t >= ouv[1];
-          const couvert = t => (!cpt || hors(t) || autresCpt.some(s => s.de <= t && s.a >= t + 15)) && (!secReq || autresSec.some(s => s.de <= t && s.a >= t + 15));
+          const seulOk = t => { if (!seuls || !cpt) { return true; } const l = autresCpt.filter(s => s.de <= t && s.a >= t + 15); return l.length !== 1 || l[0].employe < 0 || seuls.has(l[0].employe); };
+          const couvert = t => seulOk(t) && (!cpt || hors(t) || autresCpt.some(s => s.de <= t && s.a >= t + 15)) && (!secReq || autresSec.some(s => s.de <= t && s.a >= t + 15));
           const qui = (a, b) => [...new Set([...(cpt ? autresCpt : []), ...(secReq ? autresSec : [])].filter(s => s.de < b && s.a > a).map(s => ((eq.get(s.employe) || {}).nom || '').split(' ')[0]).filter(Boolean))];
           const lieu = cpt && !secReq ? 'le comptoir' : (cpt ? 'le comptoir et « ' + g + ' »' : '« ' + g + ' »');
           const pr = ((e.nom || '').split(' ')[0]) || 'Employé ' + p.employe;
@@ -1313,7 +1352,7 @@
   function rendAssistant() {
     const A = st.as; if (!A) { return ''; }
     const P = st.PS && st.PS.du === A.du ? st.PS : null;
-    const rail = `<aside class="eqp-as-rail"><h2>Assistant de la semaine</h2><span class="sub">du ${dt(A.du).getDate()} ${MOIS[dt(A.du).getMonth()]} au ${esc(long(plus(A.du, 6)).replace(/^\S+ /, '').replace(/ \d{4}$/, ''))}</span>${asEtapes().map(id => AS_DEF[id]).map(([t, s], i) => {
+    const rail = `<aside class="eqp-as-rail"><h2>Assistant de la semaine</h2><span class="sub">du ${dt(A.du).getDate()} ${MOIS[dt(A.du).getMonth()]} au ${esc(long(plus(A.du, 6)).replace(/^\S+ /, '').replace(/ \d{4}$/, ''))}</span>${asEtapes().map(id => asDef(A, id)).map(([t, s], i) => {
       const n = i + 1, cl = n < A.etape ? 'fait' : n === A.etape ? 'ici' : 'apres';
       return `<${n <= A.max && n !== A.etape ? 'button type="button" data-eqp-as-etape="' + n + '"' : 'div'} class="eqp-as-et ${cl}"><i>${n < A.etape ? '✓' : n}</i><b>${t}</b><small>${s}</small></${n <= A.max && n !== A.etape ? 'button' : 'div'}>`;
     }).join('')}</aside>`;
@@ -1321,7 +1360,7 @@
     const id = asEtapes()[A.etape - 1];
     if (A.chargement || !P) { corps = '<div class="eqp-attente">Lecture de la semaine passée, de la matrice et du planning…</div>'; suiteOff = true; }
     else if (id === 'base') { [corps, res] = asUne(A, P); }
-    else if (id === 'qui') { [corps, res] = asDeux(A, P); }
+    else if (id === 'qui') { [corps, res] = A.base === 'proposition' ? asProposee(A, P) : asDeux(A, P); suiteOff = A.hCharge || !!A.hErr; }
     else if (id === 'chiffre') { [corps, res] = asTrois(A, P); suite = st.opts.taches ? 'Continuer ›' : 'Vérifier ›'; }
     else if (id === 'taches') { [corps, res] = asTaches(A, P); suite = 'Vérifier ›'; }
     else { [corps, res, suite, suiteOff] = asQuatre(A, P); }
@@ -1360,14 +1399,66 @@
     const hL = L => fHn(L.reduce((x, p) => x + (p.a - p.de) / 60, 0));
     const R = A.R, G = A.G, LR = R ? asBase(Object.assign({}, A, { base: 'recopie' })) : [], LG = G ? asBase(Object.assign({}, A, { base: 'matrice' })) : [];
     const carte = (k, t, k2, d, extra, off) => `<button type="button" class="eqp-as-c${A.base === k ? ' on' : ''}" data-eqp-as-base="${k}"${off ? ' disabled' : ''}><span class="eqp-as-r"></span><span class="t">${t}</span><span class="k">${k2}</span><span class="d">${d}</span>${extra || ''}</button>`;
-    const corps = `<p class="eqp-as-q">Reprendre la semaine passée ?</p><p class="eqp-as-qs">${deja ? `La semaine porte déjà ${deja} service${deja > 1 ? 's' : ''} : ils restent tels quels ; l’assistant ajoute ce qui manque.` : 'La semaine est vide.'} L’assistant part d’une base, puis vous aide à l’ajuster au chiffre prévu. Rien n’est écrit au panel avant la dernière étape.</p>
+    // L'horaire proposé (29/12/2026) : ce qu'il contient, ce qui reste vide, les fiches qui n'ont rien dit.
+    const H = A.H, LH = H ? asBase(Object.assign({}, A, { base: 'proposition' })) : [], sv = n => `${n} service${n > 1 ? 's' : ''}`;
+    const carteH = carte('proposition', 'Proposer un horaire', H && !H.motif ? `${sv(LH.length)} · ${hL(LH)} h · ${new Set(LH.map(p => p.employe)).size} personnes` : '—',
+      !H ? 'L’horaire ne se calcule pas : ' + esc(A.Herr || '—') : H.motif ? 'Rien à proposer : ' + esc(H.motif) + '.' : `Construit sur le CA de chaque jour et la fiche de chacun : ses jours, ses heures, seul·e ou non au comptoir.${H.trous.length ? ` ${H.trous.length} créneau${H.trous.length > 1 ? 'x' : ''} sans personne, à voir à l’étape suivante.` : ''}${asFiches(H)}`, '', !H || !!H.motif);
+    const corps = `<p class="eqp-as-q">${st.opts.proposition ? 'Partir de quoi ?' : 'Reprendre la semaine passée ?'}</p><p class="eqp-as-qs">${deja ? `La semaine porte déjà ${deja} service${deja > 1 ? 's' : ''} : ils restent tels quels ; l’assistant ajoute ce qui manque.` : 'La semaine est vide.'} L’assistant part d’une base, puis vous aide à l’ajuster au chiffre prévu. Rien n’est écrit au panel avant la dernière étape.</p>
       <div class="eqp-as-choix">
+        ${!st.opts.proposition ? '' : carteH}
         ${carte('recopie', R ? `Oui, reprendre la semaine du ${dt(R.source.du).getDate()} au ${esc(long(R.source.au).replace(/^\S+ /, '').replace(/ \d{4}$/, ''))}` : 'Oui, reprendre la semaine passée', R ? `${LR.length} service${LR.length > 1 ? 's' : ''} · ${hL(LR)} h · ${new Set(LR.map(p => p.employe)).size} personnes` : '—',
           R ? `Chacun garde ses jours et ses heures, sept jours plus tard.${R.ecartes.length ? ' ' + R.ecartes.length + ' écarté' + (R.ecartes.length > 1 ? 's' : '') + ' (déjà au planning, chevauche, plus dans l’équipe).' : ''}` : 'Impossible de lire la semaine passée : ' + esc(A.Rerr || '—'), R && LR.length ? (asPlanning(A, P).chiffre === 'n1' ? asTableau(A, P, LR) : jours(LR)) : '', !R || !LR.length)}
         ${!st.opts.matrice ? '' : carte('matrice', 'Non, partir de la matrice A B C D', G ? `${LG.length} service${LG.length > 1 ? 's' : ''} · ${hL(LG)} h` : '—', G ? `Le shift maker : la semaine ${G.cycle || ''} du roulement, matin ou après-midi selon la lettre de chacun.${(G.sansLettre || []).length ? ' Sans lettre, à placer ensuite : ' + esc(G.sansLettre.map(x => x.nom.split(' ')[0]).join(', ')) + '.' : ''}` : 'La matrice n’est pas lisible : ' + esc(A.Gerr || '—'), '', !G || !LG.length)}
         ${carte('vide', 'Non, partir d’une semaine vide', '0 service', 'Vous placez chacun vous-même, jour par jour, personne par personne, en tirant sa ligne.', '', false)}
       </div>`;
     return [corps, asPied(A, P, asBase(A))];
+  }
+  /** Les fiches qui n'ont rien dit, et les personnes sans poste : pourquoi l'horaire les traite ainsi. */
+  const asFiches = H => { const n = H.fiches.vides.length, liste = L => esc(L.length > 1 ? L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1] : L[0] || '');
+    return `${n ? ` ${n === 1 ? 'Une fiche ne dit rien' : n + ' fiches sur ' + H.fiches.total + ' ne disent rien'} (${liste(H.fiches.vides)}) : libre partout, mais jamais seul·e au comptoir.` : ''}${H.sansPoste.length ? ` Sans poste au comptoir ni en production, pas ${H.sansPoste.length > 1 ? 'placés' : 'placé·e'} : ${liste(H.sansPoste)}.` : ''}`; };
+  /** 2 — L'horaire proposé (29/12/2026) : qui travaille quand, ce qui reste vide et pourquoi, ce qui est « à éviter ». */
+  function asProposee(A, P) {
+    const L = asBase(A), H = A.H, eq = equipeDe(P), Q = asPlanningAbs(A, P), B = asBilan(Q, asRetenus(A)), Lr = asRetenus(A), LA = asAbsents(A, P);
+    const gens = (P.employes || []).filter(e => e.actif !== false || L.some(p => p.employe === e.id)), souhait = new Set(H.souhaits.map(s => s.employe + s.date));
+    const deux = (cl, de, a, t) => `<span class="${cl}"${t ? ` title="${esc(t)}"` : ''}><i>${hh(de)}</i><i>${hh(a)}</i></span>`, heure = (de, a) => fHn((a - de) / 60) + ' h';
+    const veut = id => { const c = H.conditions[id]; if (!c) { return ''; } const f = x => fHn(x); return c.hMin != null && c.hMax != null ? ` · veut ${f(c.hMin)}–${f(c.hMax)}` : c.hMin != null ? ` · veut ${f(c.hMin)} au moins` : c.hMax != null ? ` · ${f(c.hMax)} au plus` : ''; };
+    const ligne = e => {
+      const s = A.etats[e.id] || 'c', mes = L.filter(p => p.employe === e.id), deja = P.jours.map(J => (J.services || []).filter(x => x.employe === e.id));
+      const h = mes.reduce((x, p) => x + (p.a - p.de) / 60, 0) + deja.flat().reduce((x, d) => x + (mn(d.a) - mn(d.de)) / 60, 0);
+      const cases = P.jours.map((J, i) => { const p = mes.find(x => x.date === J.date), d = deja[i][0];
+        return p ? deux((p.de < 720 ? 'm' : 'a') + (s !== 'a' && souhait.has(e.id + J.date) ? ' so' : ''), p.de, p.a, heure(p.de, p.a)) : d ? deux('deja', mn(d.de), mn(d.a), 'Déjà au planning, gardé tel quel') : '<span>—</span>'; }).join('');
+      const motif = s === 'a' ? `<select class="input eqp-as-motif" data-eqp-as-motif="${e.id}" aria-label="Motif de l’absence">${Object.entries(ABS_MOTIFS).map(([k, m]) => `<option value="${k}"${asMotif(A, e.id) === k ? ' selected' : ''}>${esc(m.nom)}${absPayee(k, e) ? '' : ' (non payée)'}</option>`).join('')}</select>` : '';
+      return `<div class="eqp-as-p${s === 'a' ? ' abs' : ''}"><span class="eqp-av">${esc(ini(e.nom))}</span><span class="nm"><b>${esc(e.nom)}</b><small>${h ? fHn(h) + ' h' : 'rien de proposé'}${veut(e.id)}</small>${motif}</span><div class="eqp-as-sem">${cases}</div>
+        <span class="eqp-as-seg">${[['c', mes.length ? 'Comme proposé' : 'Rien', ''], ['a', 'Absent·e', 'abs'], ['r', 'À revoir', 'rev']].map(([v, l, cl]) => `<button type="button" class="${s === v ? 'on ' + cl : ''}" data-eqp-as-etat="${v}" data-emp="${e.id}">${l}</button>`).join('')}</span></div>`;
+    };
+    // Les créneaux sans personne : une ligne de plus dès qu'un jour en a deux.
+    const vides = H.trous.filter(t => !A.choix[t.cle]), parJour = P.jours.map(J => vides.filter(t => t.date === J.date)), nL = Math.max(0, ...parJour.map(x => x.length)), sect = L => [...new Set(L.map(t => t.sectionNom))].join(', ');
+    const personne = Array.from({ length: nL }, (_, k) => { const r = parJour.map(x => x[k]);
+      return `<div class="eqp-as-p"><span></span><span class="nm"><b class="ko">Personne</b><small>${esc(sect(r.filter(Boolean)))} à couvrir</small></span><div class="eqp-as-sem">${r.map(t => t ? deux('ko', mn(t.de), mn(t.a), t.sectionNom) : '<span class="nu"></span>').join('')}</div><span></span></div>`; }).join('');
+    // Les totaux du jour : les heures dans la fourchette du budget en vert, au-dessus en rouge (comme l'étape 1).
+    const F = B.CJ.map(C => C.objectif ? fourchette(Q, C.objectif, B.moy, C.h - C.hP, C.coutAbs) : null), FS = B.ca ? fourchette(Q, B.ca, B.moy, B.hCa - B.hPCa, B.cAbsCa) : null;
+    const etat = (h, f) => !f || f.h1 == null ? '' : h > f.h1 + 0.25 ? 'trop' : h >= f.h0 - 0.25 ? 'bon' : '';
+    const bud = f => !f ? '—' : f.h1 == null ? fE(f.e0) : fHn(f.h0) + '–' + fHn(f.h1);
+    const tot = (lib, cases, fin) => `<div class="eqp-as-p tt"><span></span><span class="nm"><small>${lib}</small></span><div class="eqp-as-sem">${cases.join('')}</div><span class="fin">${fin}</span></div>`;
+    const totaux = tot('Heures', B.CJ.map((C, i) => `<span class="${etat(C.h, F[i])}">${fHn(C.h)} h</span>`), `<span class="${etat(B.hCa, FS)}">${fHn(B.h)} h</span>`)
+      + tot('Budget', F.map(f => `<span class="mu">${bud(f)}</span>`), FS ? bud(FS) + (FS.h1 != null ? ' h' : '') : '—')
+      + tot('CA prévu', B.CJ.map(C => `<span class="mu">${C.objectif ? fE(C.objectif) : '—'}</span>`), B.ca ? fE(B.ca) : '—');
+    const jourDit = d => JOURS[dt(d).getDay()].replace(/^./, c => c.toUpperCase()), quoi = t => `${jourDit(t.date)} ${esc(t.de)}–${esc(t.a)}, ${esc(t.sectionNom)}`;
+    const trou = t => {
+      const id = A.choix[t.cle];
+      if (id) { return `<div class="eqp-as-tr"><span><b>${quoi(t)} : ${esc((eq.get(id) || {}).nom || '')}, choisi·e par vous.</b></span><button type="button" class="btn btn--sm" data-eqp-as-dechoisir="${esc(t.cle)}">Retirer</button></div>`; }
+      const C = asChoix(A, t);
+      return `<div class="eqp-as-tr"><span><b class="ko">${quoi(t)} : personne${t.role === 'renfort' ? ' en renfort' : ''}.</b> ${esc(t.pourquoi)}</span>${!C.length ? '' : A.choisir === t.cle
+        ? `<select class="input" data-eqp-as-choisi="${esc(t.cle)}" aria-label="Qui pour ce créneau ?"><option value="">Choisir…</option>${C.map(c => `<option value="${c.id}">${esc(c.nom)}${c.dit ? ' (' + esc(c.dit) + ')' : ''}</option>`).join('')}</select>`
+        : `<button type="button" class="btn btn--sm" data-eqp-as-choisir="${esc(t.cle)}">Choisir quelqu’un</button>`}</div>`;
+    };
+    const note = asFiches(H).trim(), abs = gens.filter(e => A.etats[e.id] === 'a'), rev = gens.filter(e => A.etats[e.id] === 'r'), noms = X => X.map(e => '<b>' + esc(e.nom.split(' ')[0]) + '</b>').join(', ');
+    const corps = `<div class="eqp-as-ho"${A.hCharge ? ' aria-busy="true"' : ''}><p class="eqp-as-q">L’horaire proposé</p><p class="eqp-as-qs">${A.hCharge ? 'L’horaire se refait sans la personne absente…' : 'Selon le CA de chaque jour, les postes à tenir et la fiche de chacun. Marquez un absent : l’horaire se refait.'}</p>
+      ${A.hErr ? `<div class="eqp-err">L’horaire ne s’est pas refait : ${esc(A.hErr)} <button type="button" class="linklike" data-eqp-as-refaire="1">Réessayer</button></div>` : ''}
+      <div class="eqp-as-pers"><div class="eqp-as-tete"><span></span><span>Personne</span><span class="j">${P.jours.map(J => `<span>${esc(court(J.date))}</span>`).join('')}</span><span>Cette semaine</span></div>${personne}${gens.map(ligne).join('')}${totaux}</div>
+      ${H.trous.map(trou).join('')}${H.souhaits.filter(s => A.etats[s.employe] !== 'a').map(s => `<div class="eqp-as-tr"><span><b class="so">${esc(s.nom)}, ${esc(s.quand)} : « à éviter ».</b> ${esc(s.dit)}</span></div>`).join('')}
+      ${note ? `<p class="eqp-note" style="margin-top:10px">${note}</p>` : ''}</div>`;
+    return [corps, [abs.length ? noms(abs) + ' absent' + (abs.length > 1 ? 's' : '') : '', rev.length ? noms(rev) + ' à revoir' : '', `<b>${Lr.length}</b> service${Lr.length > 1 ? 's' : ''} · ${fHn(Lr.reduce((x, p) => x + (p.a - p.de) / 60, 0))} h à créer`, B.pct != null ? `${fE(B.coutCa)}, soit ${fP(B.pct)} du CA prévu` : '', LA.length ? `${fHn(LA.reduce((x, p) => x + (p.a - p.de) / 60, 0))} h d’absence payée` : ''].filter(Boolean).join(' · ')];
   }
   /** 2 — Qui adapter ? */
   function asDeux(A, P) {
@@ -1435,7 +1526,7 @@
   function asAller(n) {
     const A = st.as; if (!A || A.occupe) { return; }
     const P = st.PS && st.PS.du === A.du ? st.PS : null; if (!P) { return; }
-    if (n >= 3) { const sig = A.base + '|' + JSON.stringify(A.etats) + '|' + JSON.stringify(A.motifs || {}); if (sig !== A.sig || !A.props) { A.props = asPropositions(asPlanningAbs(A, P), asRetenus(A), A.N ? Object.fromEntries(A.N.jours.map(x => [x.date, x.creux || []])) : null, st.opts.coupes ? coupesDe() : null); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
+    if (n >= 3) { const sig = asSig(A); if (sig !== A.sig || !A.props) { A.props = asPropositions(asPlanningAbs(A, P), asRetenus(A), A.N ? Object.fromEntries(A.N.jours.map(x => [x.date, x.creux || []])) : null, st.opts.coupes ? coupesDe() : null, A.base === 'proposition' ? new Set(Object.keys(A.H.conditions).filter(k => A.H.conditions[k].seul).map(Number)) : null); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
     A.etape = n; A.max = Math.max(A.max, n); A.err = null; rendre();
   }
   function asCreer() {
@@ -1694,6 +1785,8 @@
    * compétences et postes, primes (la page des primes). Le téléphone, le PIN et la désactivation restent au panel. */
   const fD = (n, d) => (Math.round(n * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',');
   const FP_ONGLETS = [['identite', 'Identité et contrat'], ['cout', 'Heures et coût'], ['evaluations', 'Évaluations'], ['ventes', 'Ventes'], ['competences', 'Compétences et postes'], ['primes', 'Primes']];
+  /** Les onglets de la fiche : « Horaire » seulement avec l'option « Proposer un horaire » (29/12/2026). */
+  const fpOnglets = () => st.opts.proposition ? [FP_ONGLETS[0], ['horaire', 'Horaire'], ...FP_ONGLETS.slice(1)] : FP_ONGLETS;
   const FP_CHAMPS = ['prenom', 'nomFamille', 'affiche', 'langue', 'contrat', 'role', 'taux'];
   // Les étoiles : une note entière telle quelle ; une moyenne arrondie au plus proche, 4,5 montrant 4 étoiles (pas 5).
   const etoiles = (n, cl) => { const k = Math.max(0, Math.min(5, Math.floor((n || 0) + 0.25))); return `<span class="eqp-fp-et${cl ? ' ' + cl : ''}" aria-label="${k} sur 5">${'★'.repeat(k)}<i>${'★'.repeat(5 - k)}</i></span>`; };
@@ -1713,6 +1806,7 @@
   function fpCharger() {
     const f = st.fp; if (!f) { return; }
     if (f.onglet === 'evaluations' && !f.EV && !f.EVerr) { lire('/dashboard/equipe/personne/evaluations', { id: f.id }).then(r => { if (st.fp === f) { f.EV = r; } }).catch(e => { if (st.fp === f) { f.EVerr = e.message; } }).finally(rendre); }
+    if (f.onglet === 'horaire' && !f.HO && !f.HOerr) { lire('/dashboard/equipe/personne/horaire', { id: f.id }).then(r => { if (st.fp === f) { f.HO = r; f.ho = hoForm(r); } }).catch(e => { if (st.fp === f) { f.HOerr = e.message; } }).finally(rendre); }
     if (f.onglet === 'competences' && !f.NV && !f.NVerr) { lireMagasin('/dashboard/equipe/personne/niveaux', { id: f.id }).then(r => { if (st.fp === f) { f.NV = r; } }).catch(e => { if (st.fp === f) { f.NVerr = e.message; f.NVrefus = !!(e.j && (e.j.refus || e.j.sansMagasin)); } }).finally(rendre); }
     if (f.onglet === 'ventes' && !f.VT && !f.VTerr) { lire('/dashboard/equipe/personne/ventes', { id: f.id }).then(r => { if (st.fp === f) { f.VT = r; } }).catch(e => { if (st.fp === f) { f.VTerr = e.message; } }).finally(rendre); }
     if ((f.onglet === 'cout' || f.onglet === 'identite') && (!st.PM || st.PM.du !== st.mois) && !st.Perr) { lirePlanning('mois'); }
@@ -1968,6 +2062,42 @@
         <div style="margin-top:12px"><button class="btn btn--sm" type="button" data-eqp-fp-postes="1">Modifier ses postes de travail</button></div>
         <p class="eqp-note">Les postes de travail disent ses produits et ses secteurs (onglet Responsabilités). Une compétence s’acquiert par la formation, dans TF Buddy.</p></div></div>`;
   }
+  /* L'onglet « Horaire » (29/12/2026, panel/src/equipe_horaire.php) : ce que la personne veut et peut, pour l'horaire proposé.
+   * Gardé dans le dashboard, chiffré ; « jamais avec » n'est visible que du magasin. */
+  const HO_J = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'], HO_M = { mat: 'matin', am: 'après-midi' };
+  const HO_V = { O: ['o', 'oui'], E: ['s', 'à éviter'], J: ['x', 'jamais'] }, HO_SUITE = { O: 'E', E: 'J', J: 'O' };
+  function hoForm(r) {
+    const c = r.conditions, n = v => v == null ? '' : String(v).replace('.', ','), b = v => v == null ? '' : v ? 'oui' : 'non', q = v => (r.equipe || []).some(e => e.id === v) ? String(v) : '';
+    return { mat: c.mat, am: c.am, hMin: n(c.hMin), hMax: n(c.hMax), jours: n(c.jours), weekends: n(c.weekends), seul: b(c.seul), ouvrir: b(c.ouvrir), fermer: b(c.fermer), avec: q(c.avec), jamaisAvec: q(c.jamaisAvec), remarque: c.remarque || '' };
+  }
+  const hoChange = f => !!f.HO && JSON.stringify(f.ho) !== JSON.stringify(hoForm(f.HO));
+  const hoBouton = (k, j, v) => `<button type="button" class="${HO_V[v][0]}" data-eqp-ho-case="${k}${j}" aria-label="${HO_J[j]} ${HO_M[k]} : ${HO_V[v][1]}">${HO_V[v][1]}</button>`;
+  function fpHoraire(p) {
+    const f = st.fp, r = f.HO, F = f.ho;
+    if (f.HOerr) { return `<div class="eqp-err">Les conditions ne se lisent pas : ${esc(f.HOerr)} <button type="button" class="linklike" data-eqp-ho-relire="1">Réessayer</button></div>`; }
+    if (!r) { return '<div class="eqp-attente">Lecture des conditions…</div>'; }
+    const nom = p.prenom || p.nom, ch = (l, v, aide, k) => `<div class="eqp-fp-ch"><label${k ? ` for="eqp-ho-${k}"` : ''}>${l}</label>${v}${aide ? `<div class="aide">${aide}</div>` : ''}</div>`;
+    const num = (k, ph, l) => `<input class="input" id="eqp-ho-${k}" data-eqp-ho="${k}" inputmode="decimal" value="${esc(F[k])}" placeholder="${ph}"${l ? ` aria-label="${l}"` : ''}>`;
+    const on = (k, def) => `<select class="input" id="eqp-ho-${k}" data-eqp-ho="${k}">${r.conditions[k] == null ? `<option value="">Pas dit (compté ${def})</option>` : ''}<option value="oui"${F[k] === 'oui' ? ' selected' : ''}>Oui</option><option value="non"${F[k] === 'non' ? ' selected' : ''}>Non</option></select>`;
+    const qui = k => `<select class="input" id="eqp-ho-${k}" data-eqp-ho="${k}"><option value="">—</option>${r.equipe.map(e => `<option value="${e.id}"${F[k] === String(e.id) ? ' selected' : ''}>${esc(e.nom)}</option>`).join('')}</select>`;
+    const src = r.gardee ? 'Réglé par le magasin ; un clic change une case.' : r.app ? `Coché par ${esc(nom)} dans l’app employés ; un clic change une case.` : 'Rien de dit : libre partout. Un clic change une case.';
+    const app = r.appChange.length ? `<div class="eqp-ho-app"><span>${esc(nom)} a changé ses disponibilités dans l’app : ${esc(r.appChange.map(x => x.dit).join(' ; '))}.</span><button type="button" class="btn btn--sm" data-eqp-ho-app="reprendre">Reprendre</button><button type="button" class="linklike" data-eqp-ho-app="garder"${f.envoi ? ' disabled' : ''}>Garder les miennes</button></div>` : '';
+    return `<div class="eqp-fp-cols"><div><h4>Disponibilités</h4>${app}<div class="eqp-ho-g"><span></span>${HO_J.map(x => `<span class="j">${x.slice(0, 3)}</span>`).join('')}${['mat', 'am'].map(k => `<span class="l">${k === 'mat' ? 'Matin' : 'Après-midi'}</span>${[...F[k]].map((v, j) => hoBouton(k, j, v)).join('')}`).join('')}</div>
+        <p class="eqp-note" style="margin:0 0 16px">${src} Un service qui commence avant midi est du matin.</p>
+        <h4>Avec qui</h4>${ch('De préférence avec', qui('avec'), '', 'avec')}${ch('Jamais avec', qui('jamaisAvec'), 'visible du magasin seulement, jamais dans l’app', 'jamaisAvec')}${ch('Remarque', `<input class="input" id="eqp-ho-remarque" data-eqp-ho="remarque" maxlength="200" value="${esc(F.remarque)}">`, 'pour vous : le calcul ne la lit pas', 'remarque')}</div>
+      <div><h4>Combien</h4>${ch('Heures par semaine', `<div class="eqp-ho-2">de ${num('hMin', '—', 'Heures par semaine, au moins')} à ${num('hMax', '38', 'Heures par semaine, au plus')} h</div>`)}${ch('Jours par semaine', `<div class="eqp-ho-2">${num('jours', '5')} au plus</div>`, '', 'jours')}${ch('Week-ends par mois', `<div class="eqp-ho-2">${num('weekends', '—')} au plus</div>`, '', 'weekends')}
+        <h4 style="margin-top:14px">Ce ${/^[aeiouhàâéèêëîïôöùûü]/i.test(nom) ? 'qu’' : 'que '}${esc(nom)} peut faire</h4>${ch('Seul·e au comptoir', on('seul', 'non'), '', 'seul')}${ch('Ouvrir le magasin', on('ouvrir', 'oui'), '', 'ouvrir')}${ch('Fermer le magasin', on('fermer', 'oui'), '', 'fermer')}</div></div>`;
+  }
+  /** Garder les conditions ; `F` : le formulaire à envoyer (« Garder les miennes » renvoie ce qui est déjà gardé). */
+  function hoEnregistrer(F) {
+    const f = st.fp; if (!f || !f.HO || f.envoi) { return; }
+    const n = v => { const t = String(v).trim().replace(',', '.'); return t === '' ? null : /^\d+(\.\d+)?$/.test(t) ? +t : NaN; }, b = v => v === '' ? null : v === 'oui', q = v => v ? +v : null;
+    const c = { mat: F.mat, am: F.am, hMin: n(F.hMin), hMax: n(F.hMax), jours: n(F.jours), weekends: n(F.weekends), seul: b(F.seul), ouvrir: b(F.ouvrir), fermer: b(F.fermer), avec: q(F.avec), jamaisAvec: q(F.jamaisAvec), remarque: F.remarque };
+    if (['hMin', 'hMax', 'jours', 'weekends'].some(k => Number.isNaN(c[k]))) { f.msg = ['err', 'Les heures, les jours et les week-ends sont des nombres.']; rendre(); return; }
+    f.envoi = true; f.msg = null; rendre();
+    envoyer('POST', '/dashboard/equipe/personne/horaire', { id: f.id, conditions: c }).then(r => { if (st.fp === f) { f.HO = r; f.ho = hoForm(r); f.msg = ['ok', 'Gardé dans le dashboard.']; } })
+      .catch(e => { if (st.fp === f) { f.msg = ['err', 'Pas gardé : ' + point(e.message)]; } }).finally(() => { if (st.fp === f) { f.envoi = false; } rendre(); });
+  }
   function rendFichePersonne() {
     const f = st.fp; if (!f) { return ''; }
     const F = f.F, p = F && F.personne;
@@ -1975,7 +2105,7 @@
         <div class="eqp-fp-chips">${(p.fonctions.length ? p.fonctions : p.roles).slice(0, 2).map(x => `<span class="chip chip--neutral">${esc(x)}</span>`).join('')}${p.contrat ? `<span class="chip chip--neutral">${esc(F.choix.contrats[p.contrat])}</span>` : ''}${p.franchise ? '<span class="chip chip--neutral">Franchisé·e</span>' : ''}<span class="chip ${p.actif ? 'chip--ok' : 'chip--draft'}">${p.actif ? 'Active' : 'Désactivée'}</span></div></div>
         <button type="button" class="eqp-fo-x" data-eqp-fp-fermer="1" aria-label="Fermer">×</button></div>`
       : `<div class="eqp-fp-tete"><div class="eqp-fp-nm">${f.Ferr ? 'La fiche ne se lit pas' : 'Lecture de la fiche…'}</div><button type="button" class="eqp-fo-x" data-eqp-fp-fermer="1" aria-label="Fermer">×</button></div>`;
-    const nav = `<nav class="page-tabs eqp-fp-tabs" aria-label="La fiche">${FP_ONGLETS.map(([k, l]) => `<button type="button" class="page-tabs__tab${f.onglet === k ? ' is-on' : ''}" data-eqp-fp-onglet="${k}">${l}${k === 'evaluations' && f.EV && f.EV.aNoter.length ? ` <span class="page-tabs__count">${f.EV.aNoter.length} à noter</span>` : ''}</button>`).join('')}</nav>`;
+    const nav = `<nav class="page-tabs eqp-fp-tabs" aria-label="La fiche">${fpOnglets().map(([k, l]) => `<button type="button" class="page-tabs__tab${f.onglet === k ? ' is-on' : ''}" data-eqp-fp-onglet="${k}">${l}${k === 'evaluations' && f.EV && f.EV.aNoter.length ? ` <span class="page-tabs__count">${f.EV.aNoter.length} à noter</span>` : ''}</button>`).join('')}</nav>`;
     let corps = '', pied = '';
     if (f.Ferr) { corps = `<div class="eqp-err">${esc(f.Ferr)} <button type="button" class="linklike" data-eqp-fp-relire="1">Réessayer</button></div>`; }
     else if (!p) { corps = '<div class="eqp-attente">Lecture de la fiche…</div>'; }
@@ -1983,6 +2113,11 @@
       corps = fpIdentite(p, F.choix);
       const n = Object.keys(fpChange()).length;
       pied = `<span class="eqp-note">Écrit dans TF Buddy ; rien n’est envoyé avant « Enregistrer ».</span><span class="eqp-sp"></span><button class="btn" type="button" data-eqp-fp-reset="1"${n && !f.envoi ? '' : ' disabled'}>Annuler</button><button class="btn btn--primary" type="button" data-eqp-fp-enr="1"${n && !f.envoi && p.actif ? '' : ' disabled'}>${f.envoi ? 'Enregistrement…' : 'Enregistrer'}</button>`;
+    }
+    else if (f.onglet === 'horaire') {
+      corps = fpHoraire(p);
+      const n = hoChange(f) && !f.envoi;
+      pied = `<span class="eqp-note">Gardé dans le dashboard, pas dans TF Buddy.</span><span class="eqp-sp"></span><button class="btn" type="button" data-eqp-ho-reset="1"${n ? '' : ' disabled'}>Annuler</button><button class="btn btn--primary" type="button" data-eqp-ho-enr="1"${n ? '' : ' disabled'}>${f.envoi ? 'Enregistrement…' : 'Enregistrer'}</button>`;
     }
     else if (f.onglet === 'cout') { corps = fpCout(p); }
     else if (f.onglet === 'evaluations') { corps = fpEvaluations(); }
@@ -2007,6 +2142,16 @@
     });
     on('[data-eqp-fp-reset]', 'click', () => { f.form = fpForm(f.F.personne); f.msg = null; rendre(); });
     on('[data-eqp-fp-enr]', 'click', fpEnregistrer);
+    // L'onglet Horaire : la case et les boutons du pied changent sur place, le champ en cours garde le curseur.
+    const hoPied = () => { const n = hoChange(f) && !f.envoi; ['[data-eqp-ho-enr]', '[data-eqp-ho-reset]'].forEach(s => { const b = el.querySelector(s); if (b) { b.disabled = !n; } }); };
+    on('[data-eqp-ho-case]', 'click', e => { const b = e.currentTarget, m = /^(mat|am)(\d)$/.exec(b.dataset.eqpHoCase), k = m[1], j = +m[2], v = HO_SUITE[f.ho[k][j]];
+      f.ho[k] = f.ho[k].slice(0, j) + v + f.ho[k].slice(j + 1); b.className = HO_V[v][0]; b.textContent = HO_V[v][1]; b.setAttribute('aria-label', `${HO_J[j]} ${HO_M[k]} : ${HO_V[v][1]}`); hoPied(); });
+    on('[data-eqp-ho]', 'input', e => { f.ho[e.target.dataset.eqpHo] = e.target.value; hoPied(); });
+    on('[data-eqp-ho-reset]', 'click', () => { f.ho = hoForm(f.HO); f.msg = null; rendre(); });
+    on('[data-eqp-ho-enr]', 'click', () => hoEnregistrer(f.ho));
+    on('[data-eqp-ho-relire]', 'click', () => { f.HOerr = null; fpCharger(); rendre(); });
+    on('[data-eqp-ho-app]', 'click', e => { if (e.currentTarget.dataset.eqpHoApp === 'garder') { hoEnregistrer(hoForm(f.HO)); return; }
+      f.HO.appChange.forEach(x => { f.ho[x.moment] = f.ho[x.moment].slice(0, x.jour) + x.valeur + f.ho[x.moment].slice(x.jour + 1); }); rendre(); });
     on('[data-eqp-fp-anoter]', 'click', e => { const b = e.currentTarget; f.note = { service: +b.dataset.eqpFpAnoter, date: b.dataset.date, note: 0, mot: '' }; f.msg = null; rendre(); });
     on('[data-eqp-fp-etoile]', 'click', e => { f.note.note = +e.currentTarget.dataset.eqpFpEtoile; rendre(); });
     on('[data-eqp-fp-mot]', 'input', e => { f.note.mot = e.target.value; });
@@ -2438,12 +2583,17 @@
     on('[data-eqp-as-tache]', 'click', e => { const c = e.currentTarget.dataset.eqpAsTache, O = st.as.tOff; if (O.has(c)) { O.delete(c); } else { O.add(c); } rendre(); });
     on('[data-eqp-assistant]', 'click', e => { const d = e.currentTarget.closest('details'); if (d) { d.open = false; } ouvrirAssistant(); });
     on('[data-eqp-as-fermer]', 'click', () => asFermer());
-    on('[data-eqp-as-base]', 'click', e => { st.as.base = e.currentTarget.dataset.eqpAsBase; st.as.max = 1; rendre(); });
-    on('[data-eqp-as-etat]', 'click', e => { const b = e.currentTarget; st.as.etats[+b.dataset.emp] = b.dataset.eqpAsEtat; st.as.max = 2; rendre(); });
+    on('[data-eqp-as-base]', 'click', e => { st.as.base = e.currentTarget.dataset.eqpAsBase; st.as.max = 1; asRefaire(st.as); rendre(); });
+    on('[data-eqp-as-etat]', 'click', e => { const b = e.currentTarget; st.as.etats[+b.dataset.emp] = b.dataset.eqpAsEtat; st.as.max = 2; asRefaire(st.as); rendre(); });
+    // L'horaire proposé (29/12/2026) : donner un créneau vide à quelqu'un, le reprendre, refaire après un échec.
+    on('[data-eqp-as-choisir]', 'click', e => { st.as.choisir = e.currentTarget.dataset.eqpAsChoisir; rendre(); const s = el.querySelector('[data-eqp-as-choisi]'); if (s) { s.focus(); } });
+    on('[data-eqp-as-choisi]', 'change', e => { const A = st.as, id = +e.target.value; if (id) { A.choix[e.target.dataset.eqpAsChoisi] = id; A.choisir = null; A.max = 2; rendre(); } });
+    on('[data-eqp-as-dechoisir]', 'click', e => { delete st.as.choix[e.currentTarget.dataset.eqpAsDechoisir]; st.as.max = 2; rendre(); });
+    on('[data-eqp-as-refaire]', 'click', () => { asRefaire(st.as); rendre(); });
     // Le motif d'un absent (05/12/2026, audit complet, part 2, A6) : l'état change sans redessiner la fenêtre (le choix
     // n'est pas perdu) ; seul le pied se récrit. Les étapes suivantes se recalculent (la signature compte les motifs).
     on('[data-eqp-as-motif]', 'change', e => { const A = st.as; if (!A) { return; } A.motifs = Object.assign({}, A.motifs, { [+e.target.dataset.eqpAsMotif]: e.target.value });
-      const P = st.PS && st.PS.du === A.du ? st.PS : null, r = el.querySelector('.eqp-as-pied .res'); if (P && r) { r.innerHTML = asDeux(A, P)[1]; } });
+      const P = st.PS && st.PS.du === A.du ? st.PS : null, r = el.querySelector('.eqp-as-pied .res'); if (P && r) { r.innerHTML = (A.base === 'proposition' ? asProposee : asDeux)(A, P)[1]; } });
     on('[data-eqp-as-prop]', 'click', e => { const i = +e.currentTarget.dataset.eqpAsProp, C = st.as.coches; if (C.has(i)) { C.delete(i); } else { C.add(i); } rendre(); });
     on('[data-eqp-as-suite]', 'click', () => asAller(st.as.etape + 1));
     on('[data-eqp-as-retour]', 'click', () => asAller(st.as.etape - 1));
@@ -2553,5 +2703,7 @@
     /** L'onglet à montrer (24/11/2026) : la page des primes y revient par sa rangée d'onglets. Avant le premier rendu,
      *  l'onglet attend racine() (qui lit la semaine du planning) ; après, la vue du planning se lit si besoin. */
     onglet(k) { if (k !== 'resp' && k !== 'planning') { return; } st.onglet = k; st.edit = null; if (st.el && k === 'planning') { chargerVue(); } },
+    /** L'horaire proposé de la semaine du lundi `du` (29/12/2026, le bouton du Spécialiste R.H.) : l'assistant s'ouvre dessus. */
+    proposer(du) { if (/^\d{4}-\d{2}-\d{2}$/.test(String(du || ''))) { st.propDu = du; st.onglet = 'planning'; ouvrirPropose(); } },
   };
 })();

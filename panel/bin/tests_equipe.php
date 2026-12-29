@@ -590,7 +590,7 @@ verifie('les tâches à heure fixe, pour la ligne du jour', array_column(eqpTach
 
 echo "Les options (éteintes par défaut)\n";
 Db::$options = null;
-verifie('sans réglage, toutes éteintes', eqpOptions(1) === ['assistant' => false, 'taches' => false, 'matrice' => false, 'recopie' => false, 'coupes' => false], json_encode(eqpOptions(1)));
+verifie('sans réglage, toutes éteintes', eqpOptions(1) === ['assistant' => false, 'taches' => false, 'matrice' => false, 'recopie' => false, 'proposition' => false, 'coupes' => false], json_encode(eqpOptions(1)));
 $_GET = ['shop' => '1', 'du' => date('Y-m-d', strtotime('monday next week'))];
 $r = eqpRoute('GET', '/dashboard/equipe/semaine/recopie');
 verifie('éteinte, la recopie est refusée (403, motif option)', ($r['motif'] ?? '') === 'option' && ($r['option'] ?? '') === 'recopie', json_encode($r));
@@ -605,13 +605,13 @@ Db::$options = null; Db::$exec = [];
 $CORPS = ['shop' => 1, 'options' => ['taches' => true, 'assistant' => true]];
 $r = wr_equipe_options();
 $up = array_values(array_filter(Db::$exec, static fn ($x) => str_starts_with($x[0], 'INSERT INTO panel_equipe_options')));
-verifie('allumer deux options : gardé, les autres restent éteintes', ($r['options'] ?? null) === ['assistant' => true, 'taches' => true, 'matrice' => false, 'recopie' => false, 'coupes' => false] && count($up) === 1 && json_decode($up[0][1][1], true)['taches'] === true, json_encode([$r, Db::$exec]));
+verifie('allumer deux options : gardé, les autres restent éteintes', ($r['options'] ?? null) === ['assistant' => true, 'taches' => true, 'matrice' => false, 'recopie' => false, 'proposition' => false, 'coupes' => false] && count($up) === 1 && json_decode($up[0][1][1], true)['taches'] === true, json_encode([$r, Db::$exec]));
 $CORPS = ['shop' => 1, 'options' => ['inconnue' => true]];
 verifie('une option inconnue : refusée', isset(wr_equipe_options()['error']));
 $CORPS = ['shop' => 1, 'options' => ['taches' => 'oui']];
 verifie('une valeur qui n’est pas vrai ou faux : refusée', isset(wr_equipe_options()['error']));
 $_GET = ['shop' => '1'];
-verifie('la liste des options pour l’écran : cinq, avec leur nom ; les horaires coupés en dernier', count(ep_equipe_options()['liste'] ?? []) === 5 && ep_equipe_options()['liste'][0]['nom'] === 'Assistant de la semaine' && ep_equipe_options()['liste'][4]['nom'] === 'Horaires coupés');
+verifie('la liste des options pour l’écran : six, avec leur nom ; les horaires coupés en dernier', count(ep_equipe_options()['liste'] ?? []) === 6 && ep_equipe_options()['liste'][0]['nom'] === 'Assistant de la semaine' && ep_equipe_options()['liste'][4]['nom'] === 'Proposer un horaire' && ep_equipe_options()['liste'][5]['nom'] === 'Horaires coupés');
 
 echo "Les horaires coupés (29/11/2026, « libre pour les franchisés »)\n";
 verifie('les réglages de départ : partie 3 h, coupure 1 h, amplitude 12 h', ep_equipe_options()['coupes'] === ['partie' => 3.0, 'coupure' => 1.0, 'amplitude' => 12.0], json_encode(ep_equipe_options()['coupes'] ?? null));

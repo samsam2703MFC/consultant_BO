@@ -64,6 +64,8 @@ const EQP_OPTIONS = [
     'taches' => ['nom' => 'Tâches dans les temps morts', 'dit' => 'Les checklists sans heure fixe posées dans les creux habituels du comptoir, à quelqu’un du comptoir présent : une étape de l’assistant et une ligne au jour.'],
     'matrice' => ['nom' => 'Matrice A B C D et shift maker', 'dit' => 'Quatre roulements sur deux semaines, la lettre de chacun dans sa fiche, les créneaux matin et après-midi, et le shift maker (test).'],
     'recopie' => ['nom' => 'Recopier la semaine précédente', 'dit' => 'Dans « Préparer la semaine » : la semaine d’avant reportée de sept jours, aperçu puis création.'],
+    // L'horaire proposé à partir des fiches (29/12/2026, panel/src/equipe_horaire.php).
+    'proposition' => ['nom' => 'Proposer un horaire', 'dit' => 'Les conditions de chacun sur sa fiche (onglet Horaire), et l’assistant de la semaine propose un horaire construit sur le CA de chaque jour et ces conditions.'],
     // Les horaires coupés (29/11/2026, Sam : « rajoute aussi les horaires coupés », « libre pour les franchisés ») : chaque
     // magasin l'allume et règle ses seuils (eqpCoupes) ; le réseau n'impose rien.
     'coupes' => ['nom' => 'Horaires coupés', 'dit' => 'L’assistant peut couper un service en deux dans un temps mort habituel : la personne garde son début et sa fin, le milieu est retiré. Deux services au panel.'],
@@ -89,7 +91,7 @@ function ensureEquipeOptions(): void
     if ($fait) { return; }
     Db::exec('CREATE TABLE IF NOT EXISTS panel_equipe_options ('
         . 'shop_id VARCHAR(16) NOT NULL PRIMARY KEY,'
-        . 'options TEXT NOT NULL,'                  // {assistant: bool, taches: bool, matrice: bool, recopie: bool, coupes: bool}
+        . 'options TEXT NOT NULL,'                  // {assistant: bool, taches: bool, matrice: bool, recopie: bool, coupes: bool, proposition: bool}
         . 'maj_le DATETIME NOT NULL'
         . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     $fait = true;
@@ -101,12 +103,13 @@ function eqpOptionsRoute(string $method, string $path): array
     return match (true) {
         $path === '/dashboard/equipe/matrice', $path === '/dashboard/equipe/roulement', $path === '/dashboard/equipe/semaine/generer' && $method !== 'GET' => ['matrice'],
         $path === '/dashboard/equipe/semaine/generer' => ['matrice', 'assistant'],      // l'aperçu sert aussi l'assistant
-        $path === '/dashboard/equipe/semaine/recopie' && $method === 'GET' => ['recopie', 'assistant'],
+        $path === '/dashboard/equipe/semaine/recopie' && $method === 'GET' => ['recopie', 'assistant', 'proposition'],
         $path === '/dashboard/equipe/semaine/recopie' => ['recopie'],
-        $path === '/dashboard/equipe/semaine/creer' => ['assistant'],
-        $path === '/dashboard/equipe/semaine/chiffre' => ['assistant'],      // le chiffre N-1 de l'assistant (29/11/2026)
+        $path === '/dashboard/equipe/semaine/creer' => ['assistant', 'proposition'],
+        $path === '/dashboard/equipe/semaine/chiffre' => ['assistant', 'proposition'],      // le chiffre N-1 de l'assistant (29/11/2026)
         $path === '/dashboard/equipe/semaine/taches' => ['taches'],
         $path === '/dashboard/equipe/coupes' => ['coupes'],
+        $path === '/dashboard/equipe/semaine/proposer', $path === '/dashboard/equipe/personne/horaire' => ['proposition'],   // l'horaire proposé (29/12/2026)
         default => [],
     };
 }
@@ -198,6 +201,8 @@ function eqpRoute(string $method, string $path): ?array
     if (function_exists('eqaRoute') && ($c = eqaRoute($method, $path)) !== null) { return $c; }
     // Le chiffre de l'assistant de la semaine : le N-1, le coefficient, les grosses commandes (29/11/2026, panel/src/equipe_chiffre.php).
     if (function_exists('eqcRoute') && ($c = eqcRoute($method, $path)) !== null) { return $c; }
+    // Les conditions de chacun et l'horaire proposé (29/12/2026, panel/src/equipe_horaire.php).
+    if (function_exists('eqhRoute') && ($c = eqhRoute($method, $path)) !== null) { return $c; }
     if ($method === 'GET' && $path === '/dashboard/equipe/carte') { return ep_equipe_carte(); }
     if ($method === 'POST' && $path === '/dashboard/equipe/postes') { return wr_equipe_postes(); }
     if ($method === 'GET' && $path === '/dashboard/equipe/planning') { return ep_equipe_planning(); }

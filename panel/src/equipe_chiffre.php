@@ -187,6 +187,12 @@ function ep_equipe_chiffre(): array
     if ($t === false || date('Y-m-d', $t) !== $du || (int) date('N', $t) !== 1 || abs($t - time()) > 400 * 86400) {
         return eqpErreur(422, 'du : le lundi de la semaine, AAAA-MM-JJ, à un an au plus');
     }
+    return eqcGarde($shop, $du);
+}
+
+/** Le chiffre d'une semaine, gardé une heure (la route, et l'horaire proposé : panel/src/equipe_horaire.php). */
+function eqcGarde(int $shop, string $du): array
+{
     $cle = 'eqcChiffre:' . $shop . ':' . $du;
     $g = setting($cle);
     if (is_array($g) && is_array($g['r'] ?? null) && time() - (int) ($g['le'] ?? 0) <= EQC_GARDE) { return $g['r']; }

@@ -70,7 +70,7 @@ const hh = x => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 6
 const bruit = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of s) { h = Math.imul(h ^ c.charCodeAt(0), 16777619); } return ((h >>> 0) % 2001) / 1000 - 1; };
 
 /* ── l'état ── */
-const S = { fiches: {}, evals: {}, services: {}, ca: {}, absences: [], prochainAbs: 1, statuts: {}, options: { assistant: false, taches: false, matrice: false, recopie: false, coupes: false }, coupes: { partie: 3, coupure: 1, amplitude: 12 }, prochainId: 90001,
+const S = { fiches: {}, evals: {}, services: {}, ca: {}, absences: [], prochainAbs: 1, statuts: {}, options: { assistant: false, taches: false, matrice: false, recopie: false, proposition: false, coupes: false }, coupes: { partie: 3, coupure: 1, amplitude: 12 }, prochainId: 90001,
   postes: Object.fromEntries(EQUIPE.map(e => [e.id, e.postes.slice()])), matrice: null,
   roulements: { 201: 'B', 202: 'A', 203: 'A', 204: 'D', 205: 'C', 206: 'D', 207: 'C', 208: 'B', 209: 'C', 210: 'A' } };
 const COMPTOIR_IDS = new Set([201, 204, 205, 206, 208, 210]);
@@ -244,6 +244,7 @@ const OPTIONS_LISTE = [
   { cle: 'taches', nom: 'Tâches dans les temps morts', dit: 'Les checklists sans heure fixe posées dans les creux habituels du comptoir, à quelqu’un du comptoir présent : une étape de l’assistant et une ligne au jour.' },
   { cle: 'matrice', nom: 'Matrice A B C D et shift maker', dit: 'Quatre roulements sur deux semaines, la lettre de chacun dans sa fiche, les créneaux matin et après-midi, et le shift maker (test).' },
   { cle: 'recopie', nom: 'Recopier la semaine précédente', dit: 'Dans « Préparer la semaine » : la semaine d’avant reportée de sept jours, aperçu puis création.' },
+  { cle: 'proposition', nom: 'Proposer un horaire', dit: 'Les conditions de chacun sur sa fiche (onglet Horaire), et l’assistant de la semaine propose un horaire construit sur le CA de chaque jour et ces conditions.' },
   { cle: 'coupes', nom: 'Horaires coupés', dit: 'L’assistant peut couper un service en deux dans un temps mort habituel : la personne garde son début et sa fin, le milieu est retiré. Deux services au panel.' },
 ];
 
@@ -337,10 +338,41 @@ function fiche(m, p, id, c) {
   return undefined;
 }
 
+/* L'horaire proposé (29/12/2026) : les conditions inventées de la maquette panel/docs/maquettes/proposition-horaire/, et le
+ * vrai calcul du serveur (horaire_demo.php, qui charge panel/src/equipe_horaire.php). Emma a coché ses jours dans l'app. */
+const cond = (mat, am, hMin, hMax, seul, plus1) => Object.assign({ mat, am, hMin, hMax, jours: 5, weekends: null, seul, ouvrir: null, fermer: null, avec: null, jamaisAvec: null, remarque: '' }, plus1);
+const SOUHAITS = { 201: cond('OOJOOOJ', 'OOJOOOJ', 18, 26, true), 202: cond('OJOOOOO', 'OOOOOOO', 16, 26, false), 203: cond('OOOOOOE', 'OOOOOOO', 10, 20, false), 204: cond('OOOOOOE', 'EEEEEEE', 10, 20, false),
+  205: cond('OOOOOOE', 'JJJJJOO', 18, 24, true, { fermer: false, weekends: 2, avec: 210, remarque: 'Cours du soir le jeudi' }), 206: cond('OOOOOJJ', 'OOJOOJJ', 19, 30, true), 207: cond('OOOOOOJ', 'OOOOOOO', 10, 20, false),
+  208: cond('JJJJJOO', 'JJOJOOO', 8, 16, false), 209: cond('OOOOOJJ', 'OOOOOOO', 8, 18, false), 210: cond('OOJOOOO', 'OOJOOOO', 15, 25, true) };
+const APP = { 205: { mat: 'OOOOOOO', am: 'JJJJJOO' } };
+S.souhaits = {}; S.sansSouhaits = false;   // une épreuve peut vider les fiches
+const souhaitDe = id => S.sansSouhaits ? null : S.souhaits[id] || SOUHAITS[id] || null;
+function ficheHoraire(id) {
+  const e = EQUIPE.find(x => x.id === id); if (!e) { return err(404, 'cette personne n’est pas de l’équipe du magasin'); }
+  const c = souhaitDe(id), app = APP[id] || null, a0 = c && S.appVu !== undefined ? S.appVu[id] : app;
+  const change = c && app && a0 ? ['mat', 'am'].flatMap(k => [...app[k]].map((v, j) => [k, j, v]).filter(([, j, v]) => a0[k][j] !== v)).map(([k, j, v]) => ({ jour: j, moment: k, valeur: v, dit: `${['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'][j]} ${k === 'mat' ? 'matin' : 'après-midi'} : ${v === 'O' ? 'libre' : 'plus libre'}` })) : [];
+  return { id, conditions: c || cond((app || {}).mat || 'OOOOOOO', (app || {}).am || 'OOOOOOO', null, null, null, { jours: null }), remplie: !!(c || app), gardee: !!c, app, appChange: change, maj: c ? '2026-11-18 09:00:00' : null, equipe: EQUIPE.filter(x => x.id !== id).map(x => ({ id: x.id, nom: x.nom })) };
+}
+function horairePropose(du, absents, quoi) {
+  const jours = []; for (let i = -28; i <= 7; i++) { jours.push(plus(du, i)); } for (let i = -56; i < -28; i++) { jours.push(plus(du, i)); }
+  const N1 = [1520, 1610, 1580, 1700, 1890, 2450, 2150], sem = [1, 2, 3, 4, 5, 6, 7].map(w => plus('2026-11-16', w - 1));
+  const D = { quoi: quoi || 'semaine', auj: AUJ, du, absents, coef: 1.06, n1: N1.map((ca, i) => ({ date: plus(du, i), caN1: ca })), ouvertures: OUVERTURES, tickets: Object.fromEntries(sem.map(d => [wd(d), tempsMorts(d).habitude.ticketsHeure])),
+    employes: EQUIPE.map(e => ({ id: e.id, id_shop: 4, name: e.nom.split(' ')[0], surname: e.nom.split(' ').slice(1).join(' '), active: true, money_per_hour: e.taux, workstations: S.postes[e.id].map(id => ({ id, name: posteDe(id).nom })) })),
+    postes: POSTES.map(x => ({ id: x.id, name: x.nom, sector_id: x.secteur })), produits: SECTEURS.map(s => ({ sector_id: s.id, sector_name: s.nom })),
+    planning: Object.fromEntries(jours.map(d => [d, servicesDu(d).map(s => ({ id_schedule: s.id, id_employee: s.employe, id_shop: 4, work_date: d, start_hour: s.de, end_hour: s.a }))])),
+    conditions: Object.fromEntries(EQUIPE.filter(e => souhaitDe(e.id)).map(e => [e.id, { conditions: souhaitDe(e.id), app: null }])) };
+  return JSON.parse(require('child_process').execFileSync('php', [require('path').join(__dirname, '..', 'horaire_demo.php')], { input: JSON.stringify(D), maxBuffer: 1 << 24 }).toString());
+}
+
 module.exports = function (m, p, q, c) {
   if (!p.startsWith('/dashboard/equipe')) { return undefined; }
   c = (c && typeof c === 'object') ? c : {};
   if (p === '/dashboard/equipe/absence') { return absenceRoute(m, c); }
+  if (p === '/dashboard/equipe/personne/horaire') {
+    if (m === 'POST') { S.souhaits[c.id] = c.conditions; S.sansSouhaits = false; (S.appVu = S.appVu || {})[c.id] = APP[c.id]; }
+    return ficheHoraire(+(m === 'GET' ? q.get('id') : c.id));
+  }
+  if (p === '/dashboard/equipe/semaine/proposer') { return horairePropose(q.get('du'), (q.get('absents') || '').split(',').filter(Boolean).map(Number)); }
   if (p === '/dashboard/equipe/statut' && m === 'POST') { if (!['employe', 'ouvrier'].includes(c.statut)) { return err(422, 'statut : employe ou ouvrier'); } S.statuts[c.employe] = c.statut; return { ok: true, employe: c.employe, statut: c.statut }; }
   if (p === '/dashboard/equipe/carte' && m === 'GET') { return carte(); }
   // La fiche d'une personne (24/11/2026, panel/src/equipe_fiche.php) : identité, évaluations, ventes des 12 semaines.
@@ -417,3 +449,4 @@ module.exports = function (m, p, q, c) {
   }
   return undefined;
 };
+module.exports.etat = S; module.exports.horairePropose = horairePropose;   // pour les captures et les épreuves
