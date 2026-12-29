@@ -503,7 +503,9 @@ def pages_des_titres(pdf):
 DOCS = [('rapport.md', 'Objectif-2027-rapport-reunion.pdf', 'Rapport de réunion', True),
         ('annexes.md', 'Objectif-2027-annexes.pdf', 'Annexes du rapport', False),
         ('synthese.md', 'Objectif-2027-une-page.pdf', 'Rapport de réunion', True),
-        ('rapport.md', 'Objectif-2027-dossier-reunion.pdf', 'Dossier de réunion', 'dossier')]
+        ('rapport.md', 'Objectif-2027-dossier-reunion.pdf', 'Dossier de réunion', 'dossier'),
+        ('mission.md', 'Objectif-2027-mission-du-franchiseur.pdf', 'Note de la marque', True),
+        ('master.md', 'Objectif-2027-systeme-des-masters.pdf', 'Note de la marque', True)]
 
 def main():
     global SOURCE, PDF_OUT, TYPE, COMPACT
@@ -525,7 +527,7 @@ def composer(titre, corps):
     refs = [('Réunion', META['reunion']), ('Chiffres lus le', META['chiffres']), ('Version', version), ('Magasins', META['magasins'])]
     entete = (f'<div class="head"><img src="{LOGO}" alt="L’Atelier By"><div class="type"><b>{TYPE}</b>'
               f'Objectif 2027 · {H(version)}</div></div><h1>{inline(titre)}</h1>'
-              + ('' if SOURCE.endswith('synthese.md') else   # la page A4 : pas de bloc de références, la place manque
+              + ('' if os.path.basename(SOURCE) in ('synthese.md', 'mission.md', 'master.md') else   # la page A4 : pas de bloc de références, la place manque
               '<div class="refs">' + ''.join(f'<div><div class="label">{H(k)}</div><div class="v">{H(v)}</div></div>' for k, v in refs) + '</div>'))
     doc = f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>{H(titre)}</title><style>{CSS}</style></head><body>{entete}{corps}</body></html>'
     open(HTML_OUT, 'w', encoding='utf-8').write(doc)
