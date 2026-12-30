@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "19b7ceb9cfa93c38201bc2150fe9066ea953d646",
-  "dernierCommitLuLe": "2026-12-29T04:58:58+01:00",
-  "passeLe": "2026-12-29",
+  "dernierCommitLu": "874f16f1b18edc8eb82dd50edcc0c8a0905b6b93",
+  "dernierCommitLuLe": "2026-12-30T05:01:21+01:00",
+  "passeLe": "2026-12-30",
   "prochainNumero": 33,
   "themes": [
     {
@@ -657,6 +657,11 @@
           "le": "2026-12-29",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 29/12 de 04:26 à 04:28 UTC) ; les six livraisons du 28/12 après-midi et celle du 29/12 (run 52445150268) échouent aussi, la dernière sur : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-30",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -739,6 +744,11 @@
           "le": "2026-12-29",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 29/12 de 04:26 à 04:28 UTC) ; les six livraisons du 28/12 après-midi et celle du 29/12 (run 52445150268) échouent aussi, la dernière sur : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-30",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -806,6 +816,11 @@
           "le": "2026-12-29",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 29/12 de 04:26 à 04:28 UTC) ; les six livraisons du 28/12 après-midi et celle du 29/12 (run 52445150268) échouent aussi, la dernière sur : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-30",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -881,6 +896,11 @@
           "le": "2026-12-29",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 29/12 de 04:26 à 04:28 UTC) ; les six livraisons du 28/12 après-midi et celle du 29/12 (run 52445150268) échouent aussi, la dernière sur : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-30",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -2202,6 +2222,15 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-29"
+    },
+    {
+      "sujet": "Manuels du 30/12 : dashboard magasin, mode d'emploi de la page Concurrence",
+      "sources": [
+        "7259d6628",
+        "2026-12-30T04:01:04Z"
+      ],
+      "raison": "documentation des routines",
+      "le": "2026-12-30"
     }
   ],
   "misesAJourSignalees": [
@@ -3100,6 +3129,16 @@
         "2026-12-18T21:09:13Z"
       ],
       "le": "2026-12-19"
+    },
+    {
+      "code": "0.0.46",
+      "titre": "Le dashboard : l’onglet Concurrence",
+      "change": "page resserrée : une ligne par produit (Nous, Milieu, Écart, Rang, Position, Min.), le produit ouvert à droite avec photos et prix par enseigne, « + Relevé », « + Photo », « PDF A4 », onglets Cougnou et Galette ; « Top 10 réseau », son verdict et « À corriger » retirés (29/12, pas encore livré au serveur)",
+      "sources": [
+        "3450f80d9",
+        "2026-12-29T19:33:30Z"
+      ],
+      "le": "2026-12-30"
     }
   ],
   "regles": [
