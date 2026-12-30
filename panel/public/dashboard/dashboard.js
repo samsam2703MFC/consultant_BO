@@ -65,7 +65,7 @@
     anQ: null, anPli: {},
     mo: ['exp', 'ctrl'].includes(q.get('mo')) ? q.get('mo') : 'exp', rgOuvert: false,
     opVitTout: false, opVie: 'S', opOuv: {}, fiche: null,
-    bmF: ['top', 'cougnou', 'galette', 'produit'].includes(q.get('bmf')) ? q.get('bmf') : 'top', bmP: q.get('bmp') || null, bmQ: '', bmForm: null, bmMsg: null, bmEnvoi: false,
+    bmF: ['sandwiches', 'salades', 'plats', 'boulangerie', 'patisserie', 'autres', 'cougnou', 'galette'].includes(q.get('bmf')) ? q.get('bmf') : 'top', bmP: q.get('bmp') || null, bmQ: '', bmPhoto: null, bmProches: false, bmForm: null, bmMsg: null, bmEnvoi: false,
     pmF: 'actives', pmSorte: 'tout', pmQ: '', pmW: null, pmMsg: null, pmC: null, pmCanJ: 30, pmCanM: 'n',
     prVue: 'mois', prFiltre: 'toutes', prM: null, prY: null, prTri: null, prTriAn: null, prOuv: {},
     pushEtat: 'inconnu', pushMotif: '', pushOccupe: false,
@@ -160,7 +160,7 @@
    * quelques secondes (`_cache`, 06/10/2026) et refait le calcul en arrière-plan. Pas les photos
    * (leurs liens expirent), ni les notes, objectifs, promotions et pro (lus vite, écrits ici).
    */
-  const CACHE_AUX = { 'pd': 900, 'bm': 900, 'bmTop': 900, 'opSuivi': 90, 'valo': 600, 'notif': 120, 's6': 600, 's12': 600, 'm12': 600, 'an12': 600, 'stock': 120, 'taches': 120, 'tj': 120, 'record': 600, 'tend': 300, 'tachesP': 600, 'cmd': 120, 'rentab': 600, 'canaux': 300, 'offres': 300, 'inv': 300, 'invd': 120, 'nc': 300, 'fiche': 900, 'pmProd': 600, 'pmCan': 300, 'lev': 900, 'b2bd': 120, 'cmdd': 60, 'cqph': 300 };
+  const CACHE_AUX = { 'pd': 900, 'bm': 900, 'bmTop': 900, 'bmNos': 900, 'opSuivi': 90, 'valo': 600, 'notif': 120, 's6': 600, 's12': 600, 'm12': 600, 'an12': 600, 'stock': 120, 'taches': 120, 'tj': 120, 'record': 600, 'tend': 300, 'tachesP': 600, 'cmd': 120, 'rentab': 600, 'canaux': 300, 'offres': 300, 'inv': 300, 'invd': 120, 'nc': 300, 'fiche': 900, 'pmProd': 600, 'pmCan': 300, 'lev': 900, 'b2bd': 120, 'cmdd': 60, 'cqph': 300 };
   const avecCache = (cle, path) => { const n = CACHE_AUX[String(cle).split('|')[0]]; return n ? path + (path.includes('?') ? '&' : '?') + '_cache=' + n : path; };
   /**
    * « ↻ Relire » relit tout (05/12/2026, Sam : « dans le refresh du dashboard faire un reload de tout le dashboard, de toutes
@@ -303,7 +303,7 @@
     // Les promotions du magasin : la liste, et les prix et coûts de recette pour le coefficient du lot.
     // Et où elles s'appliquent : comptoir, click & collect, livraison (18/10/2026).
     // Le panel est relu à chaque ouverture de l'onglet (21/10/2026, Sam) : voir pmRelire().
-    if (S.vue === 'concurrence') { lireAux(cleBM(), cheminBM(), force); lireAux(clePMP(), cheminPMP(), force); lireAux('bmTop', '/analyse/produits?mois=3', force); rendre(); return; }
+    if (S.vue === 'concurrence') { lireAux(cleBM(), cheminBM(), force); lireAux(cleBMPh(), '/dashboard/concurrents/photos?shop=' + encodeURIComponent(S.shop), force); lireAux(clePMP(), cheminPMP(), force); lireAux('bmTop', '/analyse/produits?mois=3', force); rendre(); return; }
     if (S.vue === 'promos') { S.pmRelu = null; lireAux(clePM(), cheminPM(), force); lireAux(clePMP(), cheminPMP(), force); lireAux(clePMC(), cheminPMC(), force); rendre(); return; }
     const kr = cleRes(), ks = cleSt();
     if (S.vue === 'annee') {
@@ -461,7 +461,7 @@
     if (S.vue === 'fidelite' && S.fdOnglet === 'c' && !S.fdClient) { u.searchParams.set('pub', S.fdPub); } else { u.searchParams.delete('pub'); }
     // Vendre › Analyse garde sa période et sa page dans l'adresse (analyse.js) ; hors de l'onglet, elles s'effacent.
     if (S.vue !== 'analyse') { ['per', 'a', 'du', 'au', 'produit', 'famille'].forEach(k => u.searchParams.delete(k)); }
-    if (S.vue === 'concurrence') { u.searchParams.set('bmf', S.bmF); if (S.bmF === 'produit' && S.bmP) { u.searchParams.set('bmp', S.bmP); } else { u.searchParams.delete('bmp'); } } else { u.searchParams.delete('bmf'); u.searchParams.delete('bmp'); }
+    if (S.vue === 'concurrence') { u.searchParams.set('bmf', S.bmF); if (S.bmP) { u.searchParams.set('bmp', S.bmP); } else { u.searchParams.delete('bmp'); } } else { u.searchParams.delete('bmf'); u.searchParams.delete('bmp'); }
     history.replaceState(null, '', u.toString());
     // La page ouverte, pour la bulle des vidéos d'instruction (tutos.js, 23/11/2026).
     window.dispatchEvent(new CustomEvent('dashboard:vue', { detail: { vue: S.vue } }));
@@ -1670,7 +1670,7 @@
    * 30 minutes, compte du magasin connecté). Au téléphone on lit ; on écrit à l'ordinateur, sauf payer les redevances. */
   const MB_LIVRE = 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5';
   const MB_PLUS = [['La journée', [['commandes', 'Commandes', 'commandes', 'webshop, comptoir, bureau'], ['tournees', 'Tournées', 'camion', 'le jour de livraison, l’itinéraire'], ['bureaux', 'Bureaux', 'immeuble', 'dont les demandes hors zone']]],
-    ['Vendre', [['produits', 'Produits', 'bundles', 'Tarifs, En caisse · lecture']]], ['Marketing', [['boutique', 'Boutique en ligne', 'boutique', 'réglages et paiements · lecture']]],
+    ['Vendre', [['produits', 'Produits', 'bundles', 'Tarifs, En caisse · lecture'], ['concurrence', 'Concurrence', 'analyse', 'nos prix face aux enseignes']]], ['Marketing', [['boutique', 'Boutique en ligne', 'boutique', 'réglages et paiements · lecture']]],
     ['Argent', [['redevances', 'Redevances', 'fonds', 'les factures, payer par carte']]], ['Aide', [['demande', 'Demande au bureau', 'assistance', '']]]];
   function mbPlusMot(v) {
     const n = c => c ? c[0] : 0;
@@ -5656,10 +5656,11 @@
   }
 
   /* ==========================================================================
-   * Onglet « Concurrence » (07/11/2026, maquette docs/maquettes/benchmark-concurrence) : le magasin face à
-   * ses concurrents. Deux familles saisonnières (cougnou au kilo, galette des rois ramenée à notre Ø à surface
-   * égale) et n'importe quel produit, cherché dans le catalogue du magasin. Les prix viennent du module
-   * Benchmark de TFBuddy (relevés du réseau et du cockpit) :
+   * Vendre › Concurrence (07/11/2026 ; resserrée le 29/12/2026, maquette docs/maquettes/concurrence-compacte, Sam :
+   * « copresser au maximum ») : une ligne par produit du magasin qui a un prix de concurrent, le produit ouvert à droite
+   * (au téléphone, sur sa fiche) avec les photos et les enseignes. Cougnou et galette des rois se comparent au kilo ou à
+   * notre Ø, dans leur onglet. Le comparatif (`comparatif`) est calculé au serveur, panel/src/concurrence_tfb.php, qui en
+   * tire aussi l'A4 :
    *   ../api/cockpit/benchmarks/magasin?shop=            (relevés, familles, contrôles web — lent, gardé 15 min)
    *   ../api/cockpit/exploitation/promos-magasin/produits?shop= (nos produits, prix TTC — partagé avec Promotions)
    *   POST ../api/cockpit/benchmarks/releve              (un prix vu en magasin, posé dans TFBuddy)
@@ -5670,180 +5671,140 @@
   const BM_VIDES = new Set(['avec', 'sans', 'pour', 'aux', 'des', 'les', 'une', 'piece', 'pieces', 'ind', 'mini', 'grand', 'petit', 'nature', 'sucre']);
   /** Le mot qui porte le produit (« Cougnou - Sucre & Chocolat » → cougnou), pour retrouver les relevés sans lien. */
   function bmMotCle(nom) { return BM_NORM(nom).split(' ').find(w => w.length >= 4 && !BM_VIDES.has(w)) || BM_NORM(nom).split(' ')[0] || ''; }
-  /** Tous les mots qui comptent (« Croissant Jambon & Fromage » → croissant, jambon, fromage) : un relevé les porte tous, ou il n'est que « proche ». */
-  function bmMots(nom) { const m = BM_NORM(nom).split(' ').filter(w => w.length >= 4 && !BM_VIDES.has(w)); return m.length ? m : [bmMotCle(nom)]; }
   function bmProduits() { const P = S.aux[clePMP()]; return P && Array.isArray(P.produits) ? P.produits : []; }
-  /** Le prix payé (promo comprise) ramené à la mesure : €/kg, € à notre Ø, ou € la pièce. */
+  /** Le prix payé (promo comprise) ramené à la mesure d'une famille : €/kg, ou € à notre Ø. */
   function bmValeur(r, mesure, ref) {
     const p = r.promo > 0 ? r.promo : r.prix, t = +r.taille || 0;
     if (!(p > 0)) { return null; }
     if (mesure === 'diametre') { return r.unite === 'cm' && t > 0 && ref > 0 ? p * (ref / t) ** 2 : null; }
-    if (mesure === 'poids') { return r.unite === 'g' && t > 0 ? p / t * 1000 : (r.unite === 'kg' && t > 0 ? p / t : null); }
-    return p;
+    return r.unite === 'g' && t > 0 ? p / t * 1000 : (r.unite === 'kg' && t > 0 ? p / t : null);
   }
   const bmMed = v => { const a = v.filter(x => x != null).sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; };
-  /** Ce que l'onglet compare : la famille choisie ou le produit cherché. */
-  function bmSujet() {
-    const D = S.aux[cleBM()] || {}, F = D.familles || {};
-    if (S.bmF === 'produit') {
-      const p = bmProduits().find(x => String(x.id) === String(S.bmP));
-      if (!p) { return null; }
-      const mot = bmMotCle(p.nom), mots = bmMots(p.nom), lie = r => r.monProduit != null && String(r.monProduit) === String(p.id);
-      const regle = BM_TOP_REGLES.find(x => x[0].test(BM_NORM(p.nom)));
-      const exact = r => lie(r) || (regle ? regle[1].test(BM_NORM(r.produit)) && !regle[2].test(BM_NORM(r.produit)) : mots.every(w => BM_NORM(r.produit).includes(w))), proche = r => !exact(r) && mot && BM_NORM(r.produit).includes(mot);
-      const src = (D.releves || []).some(exact) || !(D.referentiel || []).some(exact) ? (D.releves || []) : (D.referentiel || []);
-      return { cle: 'produit', titre: p.nom, mesure: 'piece', unite: '€ la pièce', ref: p.prixTtc, nous: [{ nom: p.nom, prix: p.prixTtc }], tailleRef: null,
-        releves: src.filter(exact), proches: src.filter(proche), source: src === (D.releves || []) ? 'api' : 'referentiel', mot: mots.join(' + '), produit: p, web: null, constats: [] };
+  const BM_FAM = ['cougnou', 'galette'];
+  const BM_GMS = /delhaize|carrefour|colruyt|aldi|lidl|intermarch|\bmatch\b|\bspar\b|okay|cora|proxy|bio-planet|albert heijn|\bah\b|jumbo/i;
+  const bmEstGms = r => /gms|super|hyper|^market$/i.test(r.type || '') || BM_GMS.test(r.concurrent || '');
+  const bmPct = v => { if (v == null) { return '–'; } const r = Math.round(v); return (r > 0 ? '+ ' : r < 0 ? '− ' : '') + Math.abs(r) + ' %'; };
+  /** Plus cher que le milieu de plus de 5 % : or, à regarder ; moins cher de plus de 5 % : vert. */
+  const bmTon = v => v == null ? '' : v > 5 ? 'wa' : v < -5 ? 'ok' : '';
+  const bmVu = d => d ? d.slice(5, 7) + '/' + d.slice(2, 4) : '';
+  /** Les lignes du comparatif (le serveur les calcule : panel/src/concurrence_tfb.php), le plus vendu du réseau d'abord. */
+  function bmComparatif() {
+    const D = S.aux[cleBM()], A = S.aux.bmTop, L = D && Array.isArray(D.comparatif) ? D.comparatif : null;
+    if (!L) { return null; }
+    const q = {}; ((A && A.produits) || []).forEach(p => { q[p.pid] = p.total || 0; });
+    return L.slice().sort((a, b) => (q[b.id] || 0) - (q[a.id] || 0));
+  }
+  function bmDuGroupe(L) { return S.bmF === 'top' ? L : L.filter(x => x.groupe === S.bmF); }
+  /** Le produit ouvert : celui choisi ; à l'ordinateur, le premier de la liste sinon. Un produit sans prix relevé s'ouvre aussi. */
+  function bmChoisi(L) {
+    if (S.bmP) {
+      const x = L.find(l => String(l.id) === String(S.bmP)); if (x) { return x; }
+      const p = bmProduits().find(l => String(l.id) === String(S.bmP));
+      return p ? { id: p.id, nom: p.nom, prix: p.prixTtc, poids: '', milieu: null, ecart: null, rang: null, sur: null, prixVus: [] } : null;
     }
-    const f = F[S.bmF];
+    return estMobile() ? null : bmDuGroupe(L)[0] || null;
+  }
+  /** La famille de fête ouverte (cougnou au kilo, galette ramenée à notre Ø) : nos chiffres et ses relevés. */
+  function bmFamille() {
+    const D = S.aux[cleBM()] || {}, f = (D.familles || {})[S.bmF];
     if (!f) { return null; }
     const re = new RegExp(f.motif, 'i'), api = (D.releves || []).filter(r => re.test(r.produit + ' ' + (r.monProduitNom || '')));
-    const refe = (D.referentiel || []).filter(r => r.famille === S.bmF);
     // Les relevés web du cockpit complètent ceux de TFBuddy tant qu'ils n'y sont pas encore.
     const vus = new Set(api.map(r => BM_NORM(r.concurrent) + '|' + BM_NORM(r.produit)));
-    const releves = api.concat(refe.filter(r => !vus.has(BM_NORM(r.concurrent) + '|' + BM_NORM(r.produit))));
-    const n0 = (f.nous || []).find(x => x.reference) || (f.nous || [])[0] || {};
-    const tRef = f.tailleRef, refV = bmValeur({ prix: n0.prix, unite: f.mesure === 'diametre' ? 'cm' : 'g', taille: n0.taille || tRef }, f.mesure, tRef);
-    return { cle: S.bmF, titre: f.libelle, mesure: f.mesure, unite: f.mesure === 'diametre' ? '€ à Ø ' + tRef + ' cm' : '€/kg', ref: refV, nous: f.nous || [], tailleRef: tRef,
-      tailleConfirmee: f.tailleConfirmee, releves, source: api.length ? (refe.length > api.length ? 'mixte' : 'api') : 'referentiel', web: f.web, constats: f.constats || [], saison: f.saison };
+    const R = api.concat((D.referentiel || []).filter(r => r.famille === S.bmF && !vus.has(BM_NORM(r.concurrent) + '|' + BM_NORM(r.produit))));
+    const n0 = (f.nous || []).find(x => x.reference) || (f.nous || [])[0] || {}, diam = f.mesure === 'diametre', t = f.tailleRef;
+    const ref = bmValeur({ prix: n0.prix, unite: diam ? 'cm' : 'g', taille: n0.taille || t }, f.mesure, t);
+    const L = R.map(r => Object.assign({}, r, { v: bmValeur(r, f.mesure, t) })).sort((a, b) => (a.v ?? 1e9) - (b.v ?? 1e9));
+    const V = L.filter(r => r.v != null && !bmEstGms(r)).map(r => r.v), m = bmMed(V);
+    return { titre: f.libelle, diam, taille: t, confirmee: f.tailleConfirmee, nous: n0, prods: f.nous || [], ref, L, milieu: m, ecart: ref != null && m ? (ref - m) / m * 100 : null,
+      rang: ref != null && V.length ? V.filter(v => v < ref - .001).length + 1 : null, sur: V.length + 1, web: f.web, constats: f.constats || [] };
   }
-  /**
-   * Le top 10 du réseau (quantités vendues, 4 magasins, 3 derniers mois — /analyse/produits) face aux concurrents
-   * de CE magasin. Les relevés de terrain du réseau portent des noms courts (« chocolat », « sandw », « nappes ») :
-   * chaque produit a ses motifs, et ce qui les contredit (un sandwich garni n'est pas un petit pain).
-   */
-  const BM_TOP_REGLES = [
-    [/pain au chocolat nappe|chocolat nappe/, /nappe|double|dubbel|glace/, /mini/],
-    [/mini.*croissant/, /mini croissant/, /jambon|amande/],
-    [/mini.*chocolat/, /mini (pain au )?chocolat|mini couque/, /nappe/],
-    [/pain au chocolat|chocolatine/, /^(pain au )?chocolat$|pain au chocolat|chocoladekoek|chocolatine/, /nappe|mini|double|dubbel|amande|croissant/],
-    [/^croissant$/, /^croissant( beurre| nature)?$/, /mini|jambon|amande|creme|fromage/],
-    [/^sandwich$/, /^sandw(ich)?( mou| nature| blanc| wit)?$|^petit pain|^pain sandwich$|^zachte sandwich/, /garni|plateau/],
-    [/baguette/, /baguette/, /garni|poulet|jambon|mini|sandwich|plateau|demie|demi/],
-    [/pistolet/, /pistolet/, /garni|jambon|fromage|mini/],
-    [/pain dore|pain blanc/, /pain (dore|blanc)|wit brood|witbrood|carre blanc|pain de mie/, /mini|sandwich/],
-    [/cereale/, /cereal|granen|multigrain/, /mini|sandwich|couque/],
-    [/demi gris|pain gris/, /demi gris|pain gris|grijs/, /mini/],
-    [/couque au beurre/, /couque au beurre|boterkoek/, /mini/],
-  ];
-  function bmTopListe() {
-    const A = S.aux.bmTop;
-    if (!A || !Array.isArray(A.produits)) { return null; }
-    return A.produits.slice().sort((a, b) => (b.total || 0) - (a.total || 0)).slice(0, 10);
+
+  /* Les photos : les nôtres viennent des recettes de TF Buddy ; celles des enseignes (et la nôtre, si on en pose une) sont ajoutées ici. */
+  const cleBMPh = () => 'bmPh|' + S.shop, cleBMNos = () => 'bmNos|' + S.shop;
+  function bmPhotosLire(L) {
+    const k = cleBMNos();
+    if (L.length && !S.aux[k] && !S.enCours[k] && !S.err[k]) { lireAux(k, '/dashboard/concurrents/nos-photos?shop=' + encodeURIComponent(S.shop) + '&produits=' + L.map(x => x.id).slice(0, 150).join(',')); }
   }
-  function bmTopRelevés(p) {
-    const D = S.aux[cleBM()] || {}, n = BM_NORM(p.nom), r = BM_TOP_REGLES.find(x => x[0].test(n));
-    return (D.releves || []).filter(x => x.prix > 0 && !/cougn|galette|frangipane/.test(BM_NORM(x.produit)) && !/plateau/.test(BM_NORM(x.produit))
-      && ((x.monProduit != null && String(x.monProduit) === String(p.pid)) || (r ? (r[1].test(BM_NORM(x.produit)) && !r[2].test(BM_NORM(x.produit))) : bmMots(p.nom).every(w => BM_NORM(x.produit).includes(w)))));
+  const bmPhotos = pid => ((S.aux[cleBMPh()] || {}).photos || []).filter(p => String(p.produit) === String(pid));
+  const bmPhotoUrl = p => API + '/dashboard/concurrents/photo?shop=' + encodeURIComponent(S.shop) + '&id=' + p.id;
+  function bmNotrePhoto(pid) { const p = bmPhotos(pid).find(x => !x.concurrent); return p ? bmPhotoUrl(p) : ((S.aux[cleBMNos()] || {}).photos || {})[pid] || null; }
+  const bmVignette = u => u ? `<img src="${esc(u)}" alt="" loading="lazy">` : '<i></i>';
+
+  /** Où nous sommes, du moins cher au plus cher : un point par enseigne, notre prix en trait. */
+  function bmPosition(x) {
+    const v = x.prixVus.filter(l => l.compte).map(l => l.prix), W = 112;
+    if (!v.length) { return ''; }
+    const a = Math.min(...v, x.prix), b = Math.max(...v, x.prix), X = q => (b > a ? 5 + (q - a) / (b - a) * (W - 10) : W / 2).toFixed(1);
+    return `<svg width="${W}" height="14" aria-hidden="true"><line x1="5" x2="${W - 5}" y1="7" y2="7" stroke="#e6e0d8" stroke-width="3" stroke-linecap="round"/>${v.map(q => `<circle cx="${X(q)}" cy="7" r="2.6" fill="#B8B2A8"/>`).join('')}<rect x="${(X(x.prix) - 1.5).toFixed(1)}" y="1" width="3" height="12" fill="var(--color-primary)"/></svg>`;
   }
-  const BM_GMS = /delhaize|carrefour|colruyt|aldi|lidl|intermarch|\bmatch\b|\bspar\b|okay|cora|proxy|bio-planet|albert heijn|\bah\b|jumbo/i;
-  const bmEstGms = r => /gms|super|hyper/i.test(r.type || '') || BM_GMS.test(r.concurrent || '');
-  function rendTop10() {
-    const A = S.aux.bmTop, T = bmTopListe(), Pm = bmProduits();
-    if (S.err.bmTop && !A) { return `<div class="db-err">Ventes du réseau : ${esc(S.err.bmTop)}</div>`; }
-    if (!T || !S.aux[cleBM()]) { return squelette(3); }
-    const prix = id => { const x = Pm.find(q => String(q.id) === String(id)); return x ? x.prixTtc : null; };
-    let nAu = 0, nSous = 0, nSur = 0;
-    const ac = [], sansR = [];
-    const lignes = T.map((p, i) => {
-      const Rt = bmTopRelevés(p), pp = r => r.promo > 0 ? r.promo : r.prix;
-      // Le verdict se lit face aux boulangeries (artisans, chaînes, stations) ; les supermarchés ont leur colonne.
-      const R = Rt.filter(r => !bmEstGms(r)), v = R.map(pp), m = bmMed(v), nous = prix(p.pid), mg = bmMed(Rt.filter(bmEstGms).map(pp));
-      const e = nous != null && m ? (nous - m) / m * 100 : null;
-      // Le verdict, un mot dans sa colonne (26/11/2026) : au-dessus en or (à regarder), en dessous en vert, l'écart sans couleur.
-      const verdict = e == null ? '<span class="bm-v mu">pas de relevé</span>' : (e > 5 ? '<span class="bm-v wa"><i class="ac-ic ac-prize" aria-hidden="true"></i>au-dessus</span>' : (e < -5 ? '<span class="bm-v ok"><i class="ac-ic ac-green" aria-hidden="true"></i>en dessous</span>' : '<span class="bm-v">au prix du marché</span>'));
-      if (e != null) { if (e > 5) { nSur++; ac.push({ sig: 'prize', txt: `${esc(p.nom)} : ${'+' + nf(e, 0)} % au-dessus du marché`, attr: `data-ac="bm-top-${esc(p.pid)}" title="la ligne du produit dans le tableau"` }); } else if (e < -5) { nSous++; } else { nAu++; } }
-      else { sansR.push({ sig: 'prize', txt: `${esc(p.nom)} : pas de relevé`, attr: `data-bmtop="${esc(p.pid)}" title="ouvrir le produit : ses relevés, + relevé terrain"` }); }
-      const mi = v.length ? Math.min(...v) : null, ma = v.length ? Math.max(...v) : null;
-      const W = 150, x = val => ma > mi ? 6 + (val - mi) / (ma - mi) * (W - 12) : W / 2;
-      const bar = v.length && nous != null ? `<svg width="${W}" height="18" viewBox="0 0 ${W} 18"><line x1="6" x2="${W - 6}" y1="9" y2="9" stroke="#e6e0d8" stroke-width="4" stroke-linecap="round"/>${v.map(val => `<circle cx="${x(val).toFixed(1)}" cy="9" r="3" fill="#B8B2A8"/>`).join('')}<line x1="${Math.max(3, Math.min(W - 3, x(nous))).toFixed(1)}" x2="${Math.max(3, Math.min(W - 3, x(nous))).toFixed(1)}" y1="1" y2="17" stroke="var(--color-primary)" stroke-width="2.5"/></svg>` : '';
-      return `<tr data-bmtop="${p.pid}" id="bm-top-${esc(p.pid)}" class="bm-cl"><td class="n mu">${i + 1}</td><td>${esc(p.nom)}<div class="db-mini">${esc(p.cat || '')} · ${nf(p.total || 0, 0)} vendus · ${fE(p.ca)}</div></td>
-        <td class="n">${fU(nous)}</td><td class="n">${fU(m)}</td><td class="n mu">${fU(mg)}</td><td class="n">${v.length ? fU(mi) + ' – ' + fU(ma) : '—'}</td><td>${bar}</td><td class="n">${v.length}${Rt.length > v.length ? ` <span class="mu">+ ${Rt.length - v.length}</span>` : ''}</td><td class="n">${e == null ? '—' : (e > 0 ? '+' : e < 0 ? '−' : '') + nf(Math.abs(e), 0) + ' %'}</td><td>${verdict}</td></tr>`;
-    }).join('');
-    const per = A.bornes && A.bornes.length ? fD(A.bornes[0][0]) + '/' + A.bornes[0][0].slice(2, 4) + ' → ' + fD(A.bornes[A.bornes.length - 1][1]) + '/' + A.bornes[A.bornes.length - 1][1].slice(2, 4) : '3 mois';
-    // Le résumé (26/11/2026, DESIGN_SYSTEM.md §7.13) remplace les six tuiles : la part du top 10 au prix du marché en chiffre
-    // clé, le reste en une ligne ; les pièces vendues du réseau passent dans la tête du tableau. « À corriger » : les produits
-    // au-dessus du marché (le bouton mène à leur ligne) et ceux sans relevé (le bouton ouvre le produit, où se pose un relevé).
-    const nRel = T.reduce((a, p) => a + bmTopRelevés(p).length, 0), nSans = sansR.length;
-    let h = acBloc(ac.concat(sansR), true, { v: `${nAu} sur ${T.length}`, q: `de nos produits les plus vendus au prix du marché (à ± 5 % de la médiane des boulangeries)`,
-      s: `${nSur} au-dessus · ${nSous} en dessous${nSans ? ' · ' + nSans + ' sans relevé' : ''} · ${nRel} prix relevés chez les concurrents du magasin (TFBuddy)` });
-    h += `<div class="db-card"><div class="ct"><span class="db-lab">Nos 10 produits les plus vendus face aux concurrents du magasin</span><span class="db-mini">${nf(T.reduce((a, p) => a + (p.total || 0), 0), 0)} pièces vendues · 4 magasins du réseau · ${per} · prix à la pièce, promo comprise · position et verdict face aux boulangeries (artisans, chaînes, stations), hors supermarchés · relevés : boulangeries + supermarchés · cliquer une ligne pour le détail</span></div>
-      <div class="bm-defil"><table class="db-pro-tab bm-tab"><thead><tr><th class="n">#</th><th>Produit</th><th class="n">Nous</th><th class="n">Médiane boulangeries</th><th class="n">Médiane supermarchés</th><th class="n">Fourchette</th><th>Position</th><th class="n">Relevés</th><th class="n">Écart</th><th>Verdict</th></tr></thead><tbody>${lignes}</tbody></table></div></div>`;
-    return h;
+  const bmRang = x => x.rang == null ? '–' : `${x.rang}<small> / ${x.sur}</small>`;
+  function bmTable(L, choisi) {
+    const tel = estMobile();
+    return `<div class="bmc-c"><table class="bm-tab"><thead><tr><th colspan="2">Produit</th><th class="n">Nous</th>${tel ? '' : '<th class="n">Milieu</th>'}<th class="n">Écart</th><th class="n">Rang</th>${tel ? '' : '<th>Position</th><th class="n">Min.</th><th>Chez</th>'}</tr></thead><tbody>${L.map(x =>
+      `<tr data-bmp="${+x.id}" tabindex="0"${choisi && String(choisi.id) === String(x.id) ? ' class="on" aria-current="true"' : ''}><td class="i">${bmVignette(bmNotrePhoto(x.id))}</td><td class="nom" title="${esc(x.nom)}">${esc(x.nom)}</td><td class="n">${fU(x.prix)}</td>${tel ? '' : `<td class="n">${x.milieu == null ? '–' : fU(x.milieu)}</td>`}<td class="n ${bmTon(x.ecart)}">${bmPct(x.ecart)}</td><td class="n">${bmRang(x)}</td>${tel ? '' : `<td>${bmPosition(x)}</td><td class="n">${x.min == null ? '–' : fU(x.min)}</td><td class="mu chez" title="${esc(x.chez)}">${esc(x.chez || '–')}</td>`}</tr>`).join('')
+      || `<tr><td colspan="9" class="mu">Aucun prix de concurrent dans ce rayon.</td></tr>`}</tbody></table></div>`;
   }
+  const bmChiffres = (nous, x, u) => `<div class="bmc-r"><div><b>${nous == null ? '–' : fU(nous)}</b>notre prix${u}</div><div><b>${x.milieu == null ? '–' : fU(x.milieu)}</b>prix du milieu</div><div><b class="${bmTon(x.ecart)}">${bmPct(x.ecart)}</b>écart</div><div><b>${x.rang == null ? '–' : x.rang + ' / ' + x.sur}</b>rang</div></div>`;
+  /** Un prix relevé : le toucher ouvre sa correction dans TF Buddy (concurrents.js). */
+  const bmPrix = (l, v) => l.id && l.observation && window.DashConcurrents ? `<button type="button" data-bmcorr="${+l.observation}:${+l.id}" title="corriger ce prix">${fU(v)}</button>` : fU(v);
+  function bmDetail(x) {
+    const moi = nomShop(), L = x.prixVus.concat(x.prix == null ? [] : [{ nous: 1, nom: moi, prix: x.prix, poids: x.poids, vuLe: '' }]).sort((a, b) => a.prix - b.prix || (a.nous ? -1 : 1));
+    const Ph = bmPhotos(x.id), n0 = bmNotrePhoto(x.id), noms = {};
+    x.prixVus.forEach(l => { noms[l.concurrentId] = l.nom; }); (((S.aux[cleBM()] || {}).concurrents) || []).forEach(c => { noms[c.id] = noms[c.id] || c.nom; });
+    const F = (n0 ? [[moi, n0]] : []).concat(Ph.filter(p => p.concurrent).map(p => [noms[p.concurrent] || 'concurrent', bmPhotoUrl(p)]));
+    // Les relevés au nom voisin, pas comptés : on les rattache à notre produit en les corrigeant.
+    const mot = bmMotCle(x.nom), dedans = new Set(x.prixVus.map(l => l.id));
+    const Pr = mot.length < 4 ? [] : ((S.aux[cleBM()] || {}).releves || []).filter(r => r.prix > 0 && !bmEstGms(r) && !dedans.has(r.id) && String(r.monProduit || '') !== String(x.id) && BM_NORM(r.produit).includes(mot)).sort((a, b) => a.prix - b.prix);
+    return `<div class="bmc-c bmc-d"><h3>${esc(x.nom)}</h3>${bmChiffres(x.prix, x, '')}
+      ${F.length ? `<div class="bmc-p">${F.map(f => `<figure><a href="${esc(f[1])}" target="_blank" rel="noopener"><img src="${esc(f[1])}" alt="${esc(x.nom + ', ' + f[0])}" loading="lazy"></a><figcaption>${esc(f[0])}</figcaption></figure>`).join('')}</div>` : ''}
+      ${x.prixVus.length ? `<table class="bm-tab"><thead><tr><th>Enseigne</th><th class="n">Prix</th><th class="n">Poids</th><th class="n">Vu</th></tr></thead><tbody>${L.map(l => `<tr class="${l.nous ? 'nous' : l.compte ? '' : 'hors'}"${l.nous ? '' : ` title="${esc(l.produit + (l.promo ? ' · promo' : '') + (l.vieux ? ' · plus de 3 ans, pas compté' : l.compte ? '' : ' · pas compté'))}"`}><td class="nom">${esc(l.nom)}${l.ville ? ` <small>${esc(l.ville)}</small>` : ''}</td><td class="n">${l.nous ? fU(l.prix) : bmPrix(l, l.prix)}</td><td class="n">${l.poids ? esc(l.poids) : '<span class="mu">–</span>'}</td><td class="n mu">${bmVu(l.vuLe)}</td></tr>`).join('')}</tbody></table>`
+        : '<p class="mu">Aucun prix de concurrent pour ce produit.</p>'}
+      <div class="bmc-a"><button type="button" class="db-btn" data-bmform="1">+ Relevé</button><button type="button" class="db-btn" data-bmphoto="1" aria-expanded="${!!S.bmPhoto}">+ Photo</button>${Pr.length ? `<button type="button" class="linklike" data-bmproches="1" aria-expanded="${!!S.bmProches}">${Pr.length} prix proche${Pr.length > 1 ? 's' : ''}</button>` : ''}</div>
+      ${S.bmPhoto ? bmPhotoForm(x, Ph, noms) : ''}
+      ${S.bmProches && Pr.length ? `<table class="bm-tab"><tbody>${Pr.map(r => `<tr><td class="nom" title="${esc(r.produit)}">${esc(r.produit)} <small>${esc(r.concurrent)}</small></td><td class="n">${bmPrix(r, r.promo > 0 ? r.promo : r.prix)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+  }
+  function bmPhotoForm(x, Ph, noms) {
+    const deja = new Set(x.prixVus.map(l => l.concurrentId));
+    const C = Object.keys(noms).map(Number).filter(Boolean).sort((a, b) => (deja.has(b) - deja.has(a)) || String(noms[a]).localeCompare(noms[b]));
+    return `<div class="bmc-f"><select data-bmphc="1" aria-label="Enseigne">${[[0, nomShop()]].concat(C.map(c => [c, noms[c]])).map(o => `<option value="${o[0]}"${String(S.bmPhoto.c) === String(o[0]) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
+      <label class="db-btn">${S.bmEnvoi ? 'Envoi…' : 'Choisir la photo'}<input type="file" accept="image/jpeg,image/png,image/webp" data-bmphf="${+x.id}"${S.bmEnvoi ? ' disabled' : ''}></label>
+      ${Ph.map(p => `<div class="bmc-fl"><span>${esc(p.concurrent ? noms[p.concurrent] || 'concurrent' : nomShop())}</span><button type="button" class="linklike" data-bmphx="${+p.id}">Retirer</button></div>`).join('')}</div>`;
+  }
+  /** Cougnou, galette des rois : les relevés au kilo (ou à notre Ø) avec le nôtre à sa place ; à droite nos chiffres et ce qui reste à faire. */
+  function bmFamilleRendue(X) {
+    const u = X.diam ? '€ à Ø ' + X.taille : '€/kg', V = {}; ((S.aux[cleBM()] || {}).concurrents || []).forEach(c => { V[c.id] = c.ville; });
+    const L = X.L.concat(X.ref == null ? [] : [{ nous: 1, concurrent: nomShop(), produit: X.nous.nom, unite: X.diam ? 'cm' : 'g', taille: X.nous.taille || X.taille, prix: X.nous.prix, v: X.ref }]).sort((a, b) => (a.v ?? 1e9) - (b.v ?? 1e9));
+    const tel = estMobile();
+    const lien = r => { const l = r.lien || ((r.notes || '').match(/https?:\/\/\S+/) || [])[0]; return l && /^https?:/i.test(l) ? `<a href="${esc(l)}" target="_blank" rel="noopener">${esc(r.concurrent)}</a>` : esc(r.concurrent); };
+    const g = `<div class="bmc-c"><table class="bm-tab"><thead><tr><th>Enseigne</th>${tel ? '' : '<th>Produit</th>'}<th class="n">${X.diam ? 'Ø' : 'Poids'}</th><th class="n">Prix</th><th class="n">${esc(u)}</th></tr></thead><tbody>${L.map(r =>
+      `<tr class="${r.nous ? 'nous' : r.v == null || bmEstGms(r) ? 'hors' : ''}"><td class="nom">${r.nous ? esc(r.concurrent) : lien(r)}${V[r.concurrentId] ? ` <small>${esc(V[r.concurrentId])}</small>` : ''}</td>${tel ? '' : `<td class="nom" title="${esc(r.produit)}">${esc(r.produit)}</td>`}<td class="n">${+r.taille > 0 && r.unite !== 'piece' ? nf(+r.taille, 0) + ' ' + esc(r.unite) : '<span class="mu">–</span>'}</td><td class="n">${r.nous ? fU(r.prix) : bmPrix(r, r.promo > 0 ? r.promo : r.prix)}</td><td class="n">${r.v == null ? '–' : fU(r.v)}</td></tr>`).join('')}</tbody></table></div>`;
+    const af = X.constats.concat(X.confirmee || X.diam ? [] : ['Confirmer le poids de référence, ≈ ' + X.taille + ' g']).concat(X.web ? X.web.controles.filter(c => !c.ok).map(c => 'atelierby.be : ' + c.libelle) : []);
+    const d = `<div class="bmc-c bmc-d"><h3>${esc(X.titre)}</h3>${bmChiffres(X.ref, X, X.diam ? ', Ø ' + X.taille + ' cm' : ' au kilo')}${af.length ? `<h4>À faire</h4><ol>${af.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : ''}
+      <div class="bmc-a"><button type="button" class="db-btn" data-bmform="1">+ Relevé</button></div></div>`;
+    return `<div class="bmc${tel ? ' tel' : ''}">${tel ? d + g : g + d}</div>`;
+  }
+  const BM_GROUPES = [['sandwiches', 'Sandwiches'], ['salades', 'Salades'], ['plats', 'Plats'], ['boulangerie', 'Boulangerie'], ['patisserie', 'Pâtisserie'], ['autres', 'Autres']];
   function rendConcurrence() {
-    const D = S.aux[cleBM()], k = cleBM();
-    // Le titre est celui de la barre (26/11/2026, comme Tâches et Temps morts) : ici, les sujets, la recherche, le relevé terrain.
-    let h = `<div class="db-sec bm-outils"><span class="db-ong bm-choix">${[['top', 'Top 10 réseau'], ['cougnou', 'Cougnou'], ['galette', 'Galette des rois']].map(o => `<button data-bmf="${o[0]}" class="${S.bmF === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}${S.bmF === 'produit' && S.bmP ? `<button class="on">${esc((bmProduits().find(x => String(x.id) === String(S.bmP)) || {}).nom || 'Produit')}</button>` : ''}</span>
-      <span class="bm-cherche"><input type="search" placeholder="Aller chercher un produit…" data-bmq="1" value="${esc(S.bmQ || '')}" autocomplete="off"><span id="bm-res" class="bm-res"></span></span>
-      <small>prix comparable, position et visibilité face aux concurrents du magasin</small><button class="db-btn" data-bmform="1">+ Relevé terrain</button>${window.DashConcurrents ? '<button class="db-btn" data-bmgerer="1">Gérer les concurrents</button><button class="db-btn" data-bmprix="1">Prix comparés</button>' : ''}</div>`;
-    if (S.bmMsg) { h += `<div class="db-alerte bm-msg">${S.bmMsg}</div>`; }
-    if (S.bmForm) { h += bmFormulaire(); }
+    const D = S.aux[cleBM()], k = cleBM(), tel = estMobile();
+    // Une réponse gardée d'avant le 29/12/2026 n'a pas de comparatif : relue une fois.
+    if (D && D.comparatif === undefined && !S.bmRelu) { S.bmRelu = true; lireAux(k, cheminBM() + '&rafraichir=1', true); }
+    const L = bmComparatif(), fam = BM_FAM.includes(S.bmF);
+    // Un onglet par rayon qui a des prix, puis les deux familles de fête.
+    const G = [['top', 'Tous']].concat(BM_GROUPES.filter(g => S.bmF === g[0] || (L || []).some(x => x.groupe === g[0])), [['cougnou', 'Cougnou'], ['galette', 'Galette']]);
+    const seg = `<span class="db-ong bm-choix">${G.map(o => `<button type="button" data-bmf="${o[0]}" class="${S.bmF === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</span>`;
+    const x = L && !fam ? bmChoisi(L) : null;
+    let h = tel ? `<div class="bmc-m">${x ? `<button type="button" class="linklike" data-bmretour="1">‹ ${esc((G.find(g => g[0] === S.bmF) || G[0])[1])}</button>` : seg}</div>`
+      : `<div class="bmc-o bm-outils">${seg}<span class="bm-cherche"><input type="search" placeholder="Un produit…" aria-label="Chercher un produit" data-bmq="1" value="${esc(S.bmQ || '')}" autocomplete="off"><span id="bm-res" class="bm-res"></span></span><span class="sp"></span>${window.DashConcurrents ? '<button type="button" class="db-btn" data-bmgerer="1">Concurrents</button>' : ''}${fam || !L || !window.DashDoc ? '' : '<button type="button" class="db-btn" data-bmpdf="1">PDF A4</button>'}<button type="button" class="db-btn" data-bmform="1">+ Relevé</button></div>`;
+    if (S.bmMsg) { h += `<div class="db-alerte bm-msg" role="status">${S.bmMsg}</div>`; }
+    if (S.bmForm) { h += bmFormulaire(x); }
     if (S.err[k] && !D) { return h + `<div class="db-err">Concurrence : ${esc(S.err[k])}</div>`; }
-    if (S.bmF === 'top') { return h + rendTop10() + bmParCp(D); }
-    if (!D) { return h + squelette(3); }
-    const X = bmSujet();
-    if (!X) { return h + `<div class="db-alerte">Ce produit n’est pas dans le catalogue du magasin.</div>`; }
-    const L = X.releves.map(r => Object.assign({}, r, { v: bmValeur(r, X.mesure, X.tailleRef) }));
-    const comp = L.filter(r => r.v != null), ref = X.ref;
-    const ec = v => ref != null && v ? (ref - v) / v * 100 : null;
-    const types = ['GMS', 'Artisan', 'Chaîne'], lib = { GMS: 'supermarchés', Artisan: 'artisans', 'Chaîne': 'chaînes, stations' };
-    // Les relevés du réseau n'ont souvent pas de type : l'enseigne le dit (supermarchés ; stations et chaînes).
-    const GMS_RE = /delhaize|carrefour|colruyt|aldi|lidl|intermarch|\bmatch\b|\bspar\b|okay|cora|proxy|louis delhaize|bio-planet|ah |albert heijn|jumbo/i, CH_RE = /lukoil|total|shell|\bq8\b|esso|texaco|paul\b|pain quotidien|panos|exki|starbucks|pain d.antan|fleur du pain|louise/i;
-    // Les types du panel (bakery, confectionery, market, other ; 04/12/2026) se lisent comme les anciens mots du cockpit.
-    const typeDe = r => types.includes(r.type) ? r.type : (/gms|super|hyper|^market$/i.test(r.type) || GMS_RE.test(r.concurrent) ? 'GMS' : (/cha[iî]ne|station|^other$/i.test(r.type) || CH_RE.test(r.concurrent) ? 'Chaîne' : 'Artisan'));
-    const pct = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), 0) + ' %';
-    // Le résumé (26/11/2026, DESIGN_SYSTEM.md §7.13) remplace les six tuiles : notre prix en chiffre clé, les médianes, les relevés
-    // moins chers et la visibilité web en une ligne. « À corriger » : la taille à confirmer, les contrôles web qui manquent et les
-    // points « À faire » du benchmark ; chaque bouton mène à son bloc, encadré un instant.
-    const nous0 = (X.nous.find(x => x.reference) || X.nous[0] || {});
-    const meds = types.map(ty => { const v = comp.filter(r => typeDe(r) === ty).map(r => r.v), m = bmMed(v); return m == null ? lib[ty] + ' : aucun relevé' : `${lib[ty]} ${fU(m)} (nous ${pct(ec(m))})`; });
-    const moins = ref != null ? comp.filter(r => r.v < ref).length : 0;
-    const AC = [];
-    if (X.cle !== 'produit' && !X.tailleConfirmee) { AC.push({ sig: 'prize', txt: `Taille de référence à confirmer : ≈ ${X.tailleRef} g`, attr: 'data-ac="bm-rel" title="les relevés et leur taille"' }); }
-    if (X.web) { const n = X.web.total - X.web.ok; if (n > 0) { AC.push({ sig: 'prize', txt: `Visibilité web : ${n} contrôle${n > 1 ? 's' : ''} sur ${X.web.total} à faire`, attr: 'data-ac="bm-web" title="les contrôles atelierby.be"' }); } }
-    if (X.constats.length) { AC.push({ sig: 'prize', txt: `À faire : ${X.constats.length} point${X.constats.length > 1 ? 's' : ''} tiré${X.constats.length > 1 ? 's' : ''} du benchmark`, attr: 'data-ac="bm-afaire" title="la liste À faire"' }); }
-    h += acBloc(AC, true, { v: fU(ref), q: X.cle === 'produit' ? 'notre prix · ' + X.titre : `notre ${X.cle === 'galette' ? 'galette' : 'cougnou'}, ${X.unite} · ${fU(nous0.prix)} pour ${X.mesure === 'diametre' ? 'Ø ' + X.tailleRef + ' cm' : '≈ ' + X.tailleRef + ' g'}`,
-      s: `médianes : ${meds.join(' · ')} · ${comp.length ? moins + ' relevé' + (moins > 1 ? 's' : '') + ' sur ' + comp.length + ' moins cher' + (moins > 1 ? 's' : '') + ' que nous' : 'rien à comparer'}${X.web ? ' · visibilité web ' + X.web.ok + ' / ' + X.web.total : ' · ' + L.length + ' relevé' + (L.length > 1 ? 's' : '') + (X.source === 'api' ? ' dans TFBuddy' : ' du relevé web')}` });
-    // L'échelle
-    if (comp.length && ref != null) {
-      const hi = Math.max(ref, ...comp.map(r => r.v)), max = hi > 10 ? Math.ceil(hi / 5) * 5 : Math.ceil(hi) || 1, W = 1180, x = v => 60 + v / max * (W - 80), ty = { GMS: 28, Artisan: 50, 'Chaîne': 72 };
-      const col = { GMS: '#B8B2A8', Artisan: 'var(--prize)', 'Chaîne': 'var(--muted-2)' };
-      let s = '';
-      const pas = max > 40 ? 10 : (max > 10 ? 5 : 1);
-      for (let v = 0; v <= max; v += pas) { s += `<line x1="${x(v)}" x2="${x(v)}" y1="16" y2="82" stroke="#e6e0d8"/><text x="${x(v)}" y="96" font-size="10" text-anchor="middle" fill="#7a736a">${v} €</text>`; }
-      types.forEach(k2 => { s += `<text x="0" y="${ty[k2] + 4}" font-size="10" fill="#7a736a">${lib[k2]}</text>`; });
-      comp.forEach(r => { s += `<circle cx="${x(r.v).toFixed(1)}" cy="${ty[typeDe(r)]}" r="5.5" fill="${col[typeDe(r)]}" fill-opacity=".85"><title>${esc(r.concurrent + ' — ' + r.produit + ' : ' + fU(r.v))}</title></circle>`; });
-      s += `<line x1="${x(ref)}" x2="${x(ref)}" y1="10" y2="84" stroke="var(--color-primary)" stroke-width="2.5"/><rect x="${x(ref) - 36}" y="0" width="72" height="15" rx="3" fill="var(--color-primary)"/><text x="${x(ref)}" y="11" font-size="10" text-anchor="middle" fill="#fff">nous ${nf(ref, 2)} €</text>`;
-      h += `<div class="db-card"><div class="ct"><span class="db-lab">Où nous situons-nous — ${esc(X.unite)}</span><span class="db-mini">${comp.length} relevé${comp.length > 1 ? 's' : ''} comparable${comp.length > 1 ? 's' : ''} · ${X.mesure === 'diametre' ? 'prix × (Ø ' + X.tailleRef + ' / Ø)²' : (X.mesure === 'poids' ? 'prix ÷ poids' : 'prix de la pièce, promo comprise')} · survol = le relevé</span></div>
-        <div style="padding:12px 16px 4px"><svg viewBox="0 0 ${W} 102" width="100%" style="display:block">${s}</svg></div>
-        <div class="db-leg"><span><i style="background:#B8B2A8"></i>supermarché</span><span><i style="background:var(--prize)"></i>artisan</span><span><i style="background:var(--muted-2)"></i>chaîne</span><span><i style="background:var(--color-primary)"></i>notre prix</span></div></div>`;
-    }
-    // Les relevés
-    const lignes = L.slice().sort((a, b) => (a.v ?? 1e9) - (b.v ?? 1e9)).map(r => {
-      const e = ec(r.v), pos = r.v == null ? `<span class="mu">${r.unite === 'g' && X.mesure === 'diametre' ? 'vendu au poids' : 'taille non publiée'}</span>` : (Math.abs(e) < .5 ? '<span class="mu">même prix</span>' : `<span class="${e > 0 ? 'wa' : 'ok'}">nous ${pct(e)}</span>`);
-      const lien = r.lien || ((r.notes || '').match(/https?:\/\/\S+/) || [])[0];
-      return `<tr><td>${esc(r.concurrent)}<div class="db-mini">${esc(typeDe(r))}${r.cp ? ' · <span class="bm-cp">CP ' + esc(r.cp) + '</span>' : ''}${r.distance != null ? ' · ' + nf(r.distance, 0) + ' km' : ''} · ${r.source === 'api' ? 'TFBuddy' : 'relevé web'}${r.vuLe ? ' · ' + fD(r.vuLe) + '/' + r.vuLe.slice(2, 4) : ''}</div></td>
-        <td>${esc(r.produit)}${r.monProduit ? '' : ' <span class="db-mini">non rattaché</span>'}</td><td class="n">${r.unite === 'piece' || !r.taille ? (r.unite === 'piece' ? '<span class="mu">à la pièce</span>' : '—') : nf(+r.taille, 0) + ' ' + esc(r.unite)}</td>
-        <td class="n">${fU(r.prix)}${r.promo ? `<div class="db-mini">promo ${fU(r.promo)}</div>` : ''}</td><td class="n"><b>${r.v == null ? '—' : fU(r.v)}</b></td><td class="n">${pos}</td><td class="n">${lien ? `<a class="db-lien" href="${esc(lien)}" target="_blank" rel="noopener">source ↗</a>` : ''}${r.source === 'api' && r.id && r.observation && window.DashConcurrents ? ` <button type="button" class="linklike db-lien" data-bmcorr="${+r.observation}:${+r.id}">corriger</button>` : ''}</td></tr>`;
-    }).join('');
-    h += `<div class="db-card" id="bm-rel"><div class="ct"><span class="db-lab">${esc(X.titre)} — les concurrents du magasin</span><span class="db-mini">${L.length} relevé${L.length > 1 ? 's' : ''} · ${X.source === 'api' ? 'module Benchmark de TFBuddy' : (X.source === 'mixte' ? 'TFBuddy + relevé web du cockpit' : 'relevé web du cockpit (pas encore dans TFBuddy)')}${X.mot ? ' · rattachés à ce produit ou contenant « ' + esc(X.mot) + ' »' : ''}</span></div>
-      ${L.length ? `<div class="bm-defil"><table class="db-pro-tab bm-tab"><thead><tr><th>Concurrent</th><th>Produit</th><th class="n">${X.mesure === 'diametre' ? 'Ø' : 'Taille'}</th><th class="n">Prix</th><th class="n">${esc(X.unite)}</th><th class="n">Écart</th><th></th></tr></thead><tbody>${lignes}</tbody></table></div>`
-        : `<div class="bm-vide">Aucun prix concurrent relevé pour ce produit. <button class="db-btn" data-bmform="1">+ Ajouter un relevé terrain</button></div>`}</div>`;
-    if (X.proches && X.proches.length) {
-      const pl = X.proches.slice().sort((a, b) => a.prix - b.prix).map(r => `<tr><td>${esc(r.concurrent)}<div class="db-mini">${esc(typeDe(r))}${r.distance != null ? ' · ' + nf(r.distance, 0) + ' km' : ''}${r.vuLe ? ' · ' + fD(r.vuLe) + '/' + r.vuLe.slice(2, 4) : ''}</div></td><td>${esc(r.produit)}</td><td class="n">${fU(r.prix)}</td></tr>`).join('');
-      h += `<div class="db-card"><div class="ct"><span class="db-lab">Produits proches</span><span class="db-mini">${X.proches.length} relevé${X.proches.length > 1 ? 's' : ''} contenant « ${esc(bmMotCle(X.titre))} » sans être le même produit · pour information, hors médianes</span></div>
-        <div class="bm-defil"><table class="db-pro-tab bm-tab"><thead><tr><th>Concurrent</th><th>Produit</th><th class="n">Prix</th></tr></thead><tbody>${pl}</tbody></table></div></div>`;
-    }
-    // Visibilité web et à faire (familles)
-    if (X.web || X.constats.length) {
-      const ctrl = X.web ? X.web.controles.map(c => `<div class="bm-l"><span class="${c.ok ? 'ok' : 'wa'} bm-st">${c.ok ? '✓ fait' : '✗ manque'}</span><span>${esc(c.libelle)}${c.detail && c.cle !== 'page' ? `<div class="db-mini">${esc(c.detail.slice(0, 90))}</div>` : ''}</span></div>`).join('') : '';
-      h += `<div class="bm-bas"><div class="db-card" id="bm-web"><div class="ct"><span class="db-lab">Visibilité web — atelierby.be</span><span class="db-mini">${X.web ? 'lu le ' + esc(X.web.lu_le) : ''}</span></div>${ctrl}</div>
-        <div class="db-card" id="bm-afaire"><div class="ct"><span class="db-lab">À faire</span><span class="db-mini">tiré du benchmark</span></div>${X.constats.map((c, i) => `<div class="bm-l"><span class="mu bm-st">${i + 1}</span><span>${esc(c)}</span></div>`).join('')}</div></div>`;
-    }
-    h += bmParCp(D);
-    h += `<div class="db-mini bm-pied">Lu le ${esc(D.lu || '')}${D.kpi ? ' · TFBuddy : ' + (D.kpi.comparisons_count || 0) + ' comparaison(s) rattachée(s) sur 90 jours' : ''}${D.erreur ? ' · <span class="ko">' + esc(D.erreur) + '</span>' : ''}</div>`;
-    return h;
+    if (!D || (D.comparatif === undefined && S.enCours[k])) { return h + squelette(3); }
+    if (fam) { const X = bmFamille(); h += X ? bmFamilleRendue(X) : '<p class="mu">Pas de relevé pour cette famille.</p>'; }
+    else if (!L) { h += `<div class="db-err">Les prix des concurrents ne se lisent pas dans TF Buddy${D.erreur ? ' : ' + esc(D.erreur) : ''}.</div>`; }
+    else if (tel) { bmPhotosLire(L); h += `<div class="bmc tel">${x ? bmDetail(x) : bmTable(bmDuGroupe(L), null)}</div>`; }
+    else { bmPhotosLire(L); h += `<div class="bmc">${bmTable(bmDuGroupe(L), x)}${x ? bmDetail(x) : ''}</div>`; }
+    return h + (tel ? '' : bmParCp(D));
   }
   /**
    * Les concurrents du magasin rangés par code postal (14/11/2026, « rajouter dans Concurrence les codes postaux avec les
@@ -5867,17 +5828,17 @@
       ${ouvert ? `<div class="bm-defil"><table class="db-pro-tab bm-tab"><thead><tr><th>Concurrent</th><th>Code postal</th><th>Classement</th></tr></thead><tbody>${lignes}</tbody></table></div>` : ''}</div>`;
   }
   /** Le formulaire d'un prix vu en magasin — posé dans TFBuddy, rattaché au produit affiché. */
-  function bmFormulaire() {
-    const D = S.aux[cleBM()] || {}, F = S.bmForm, X = bmSujet() || {}, p = X.produit || null;
+  function bmFormulaire(x) {
+    const D = S.aux[cleBM()] || {}, F = S.bmForm, X = BM_FAM.includes(S.bmF) ? bmFamille() : null;
     const opts = (D.concurrents || []).slice().sort((a, b) => a.nom.localeCompare(b.nom)).map(c => `<option value="${c.id}" ${String(F.cid) === String(c.id) ? 'selected' : ''}>${esc(c.nom)}${c.cp ? ' · ' + esc(c.cp) : ''}${c.ville ? ' ' + esc(c.ville) : ''}</option>`).join('');
-    const nousOpts = (X.cle === 'produit' ? [p] : (X.nous || []).filter(n => n.id)).filter(Boolean).map(n => `<option value="${n.id}">${esc(n.nom)}</option>`).join('');
+    const nousOpts = (X ? X.prods.filter(n => n.id) : x ? [x] : []).map(n => `<option value="${n.id}" ${String(F.pid || '') === String(n.id) ? 'selected' : ''}>${esc(n.nom)}</option>`).join('');
     return `<div class="db-card bm-form"><div class="ct"><span class="db-lab">Relevé terrain — un prix vu chez un concurrent</span><span class="db-mini">posé dans le module Benchmark de TFBuddy, daté d’aujourd’hui</span><button class="db-btn" data-bmferme="1">Fermer</button></div>
       <div class="bm-grille">
         <label>Concurrent<select data-bmc="cid"><option value="">— nouveau concurrent —</option>${opts}</select></label>
         <label>Nouveau : nom<input data-bmc="cnom" value="${esc(F.cnom || '')}" placeholder="Boulangerie Dupont"></label>
         <label>Nouveau : code postal<input data-bmc="ccp" inputmode="numeric" maxlength="4" value="${esc(F.ccp || '')}" placeholder="5140"></label>
         <label>Type<select data-bmc="ctype">${[['bakery', 'Boulangerie'], ['confectionery', 'Pâtisserie, confiserie'], ['market', 'Supermarché'], ['other', 'Autre (chaîne, station…)']].map(x => `<option value="${x[0]}" ${F.ctype === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></label>
-        <label>Notre produit<select data-bmc="pid">${nousOpts || '<option value="">—</option>'}</select></label>
+        <label>Notre produit<select data-bmc="pid">${nousOpts}<option value="" ${F.pid === '' ? 'selected' : ''}>—</option></select></label>
         <label class="lg">Produit vu<input data-bmc="nom" value="${esc(F.nom || '')}" placeholder="Cougnou sucre 250 g"></label>
         <label>Prix (€)<input data-bmc="prix" inputmode="decimal" value="${esc(F.prix || '')}"></label>
         <label>Promo (€)<input data-bmc="promo" inputmode="decimal" value="${esc(F.promo || '')}"></label>
@@ -5898,7 +5859,39 @@
     const L = bmProduits().filter(p => BM_NORM(p.nom + ' ' + (p.cat || '')).includes(n)).slice(0, 12);
     box.innerHTML = L.length ? L.map(p => `<button data-bmp="${p.id}"><span>${esc(p.nom)}</span><small>${esc(p.cat || '')} · ${p.prixTtc != null ? fU(p.prixTtc) : 'sans prix'}</small></button>`).join('')
       : `<div class="mu">${bmProduits().length ? 'Aucun produit du magasin ne correspond.' : 'Catalogue du magasin en lecture…'}</div>`;
-    box.querySelectorAll('[data-bmp]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); S.bmF = 'produit'; S.bmP = b.dataset.bmp; S.bmQ = ''; S.bmMsg = null; S.bmForm = null; urlMaj(); rendre(); }));
+    box.querySelectorAll('[data-bmp]').forEach(b => b.addEventListener('mousedown', e => { e.preventDefault(); bmOuvrir(b.dataset.bmp); }));
+  }
+  /** Ouvrir un produit : à droite de la liste, ou sa fiche au téléphone. Venu de la recherche, on repasse sur « Tous ». */
+  function bmOuvrir(id, deLaListe) {
+    if (!deLaListe) { S.bmF = 'top'; }
+    if (estMobile() && !S.bmP) { S.bmHaut = mbY(); }
+    S.bmP = id; S.bmQ = ''; S.bmMsg = null; S.bmForm = null; S.bmPhoto = null; S.bmProches = false; urlMaj(); rendre();
+    if (estMobile()) { mbAller(0); }
+  }
+  /** La photo réduite avant l'envoi (1200 px au plus grand côté, JPEG) : rien d'autre du fichier ne part, ni lieu ni appareil. */
+  function bmReduire(f) {
+    return new Promise((ok, ko) => {
+      const u = URL.createObjectURL(f), im = new Image();
+      im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('la photo ne se lit pas')); };
+      im.onload = () => {
+        const r = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .82));
+      };
+      im.src = u;
+    });
+  }
+  function bmPhotoBrancher() {
+    const envoi = (p, dit) => p.then(r => { S.aux[cleBMPh()] = r; S.bmMsg = null; if (dit) { S.bmPhoto = null; } }).catch(e => { S.bmMsg = '<span class="ko">La photo : ' + esc(e.message) + '</span>'; }).finally(() => { S.bmEnvoi = false; rendre(); });
+    $.querySelectorAll('[data-bmphoto]').forEach(b => b.addEventListener('click', () => { S.bmPhoto = S.bmPhoto ? null : { c: 0 }; rendre(); }));
+    $.querySelectorAll('[data-bmphc]').forEach(s => s.addEventListener('change', () => { S.bmPhoto.c = +s.value; }));
+    $.querySelectorAll('[data-bmphf]').forEach(i => i.addEventListener('change', () => {
+      const f = i.files && i.files[0]; if (!f || S.bmEnvoi) { return; }
+      const corps = { shop: +S.shop, produit: +i.dataset.bmphf, concurrent: +S.bmPhoto.c };
+      S.bmEnvoi = true; rendre();
+      envoi(bmReduire(f).then(data => ecrireTfb('/dashboard/concurrents/photo', Object.assign(corps, { data }))), true);
+    }));
+    $.querySelectorAll('[data-bmphx]').forEach(b => b.addEventListener('click', () => { if (!S.bmEnvoi) { S.bmEnvoi = true; envoi(ecrireTfb('/dashboard/concurrents/photo/retirer', { shop: +S.shop, id: +b.dataset.bmphx })); } }));
   }
   function bmBrancher() {
     $.querySelectorAll('[data-bmcp]').forEach(b => {
@@ -5906,22 +5899,31 @@
       b.addEventListener('click', basculer);
       b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(); } });
     });
-    $.querySelectorAll('[data-bmtop]').forEach(tr => tr.addEventListener('click', () => { S.bmF = 'produit'; S.bmP = tr.dataset.bmtop; S.bmForm = null; urlMaj(); rendre(); }));
-    $.querySelectorAll('[data-bmf]').forEach(b => b.addEventListener('click', () => { S.bmF = b.dataset.bmf; S.bmP = null; S.bmMsg = null; S.bmForm = null; urlMaj(); rendre(); }));   // changer de sujet ferme le relevé en cours (26/11/2026 : il restait ouvert, unité et produit d'avant)
+    $.querySelectorAll('tr[data-bmp]').forEach(tr => {
+      tr.addEventListener('click', () => bmOuvrir(tr.dataset.bmp, true));
+      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bmOuvrir(tr.dataset.bmp, true); } });
+    });
+    $.querySelectorAll('[data-bmretour]').forEach(b => b.addEventListener('click', () => { S.bmP = null; S.bmForm = null; S.bmPhoto = null; S.bmMsg = null; urlMaj(); rendre(); mbAller(S.bmHaut || 0); }));
+    $.querySelectorAll('[data-bmproches]').forEach(b => b.addEventListener('click', () => { S.bmProches = !S.bmProches; rendre(); }));
+    $.querySelectorAll('[data-bmpdf]').forEach(b => b.addEventListener('click', () => { S.bmMsg = null; window.DashDoc.ouvrir({ url: API + '/dashboard/concurrents/document?shop=' + encodeURIComponent(S.shop) + (S.bmF === 'top' ? '' : '&groupe=' + S.bmF),
+      titre: 'Nos prix face aux concurrents', err: m => { S.bmMsg = '<span class="ko">Le PDF ne s’est pas fait : ' + esc(m) + '</span>'; rendre(); } }); }));
+    bmPhotoBrancher();
+    $.querySelectorAll('[data-bmf]').forEach(b => b.addEventListener('click', () => { S.bmF = b.dataset.bmf; S.bmP = null; S.bmMsg = null; S.bmForm = null; S.bmPhoto = null; urlMaj(); rendre(); }));   // changer de sujet ferme le relevé en cours (26/11/2026 : il restait ouvert, unité et produit d'avant)
     const q = $.querySelector('[data-bmq]');
     if (q) { q.addEventListener('input', () => { S.bmQ = q.value; bmChercher(q.value); }); q.addEventListener('focus', () => bmChercher(q.value)); q.addEventListener('blur', () => setTimeout(() => { const b = document.getElementById('bm-res'); if (b) { b.innerHTML = ''; } }, 150)); }
     $.querySelectorAll('[data-bmform]').forEach(b => b.addEventListener('click', () => {
-      const X = bmSujet() || {}; S.bmForm = { unite: X.mesure === 'diametre' ? 'cm' : (X.mesure === 'poids' ? 'g' : 'piece'), ctype: 'bakery', nom: X.cle === 'produit' ? X.titre : '' }; S.bmMsg = null; rendre(); }));
+      const fam = BM_FAM.includes(S.bmF), x = fam ? null : bmChoisi(bmComparatif() || []);
+      S.bmForm = { unite: S.bmF === 'galette' ? 'cm' : (fam ? 'g' : 'piece'), ctype: 'bakery', nom: x ? x.nom : '', pid: x ? String(x.id) : undefined }; S.bmMsg = null; rendre();
+      const f = $.querySelector('.bm-form'); if (f) { f.scrollIntoView({ block: 'nearest' }); } }));
     // Gérer les concurrents, corriger un prix relevé (04/12/2026, audit E : concurrents.js, dans TF Buddy) ; l'écran relit après.
     const bmApres = () => lireAux(cleBM(), cheminBM() + '&rafraichir=1', true);
     $.querySelectorAll('[data-bmgerer]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, apres: bmApres })));
-    $.querySelectorAll('[data-bmprix]').forEach(b => b.addEventListener('click', () => window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, vue: 'prix', apres: bmApres })));
     $.querySelectorAll('[data-bmcorr]').forEach(b => b.addEventListener('click', () => { const [o, i] = b.dataset.bmcorr.split(':').map(Number); window.DashConcurrents.ouvrir({ shop: +S.shop, api: API, observation: o, element: i, apres: bmApres }); }));
     $.querySelectorAll('[data-bmferme]').forEach(b => b.addEventListener('click', () => { S.bmForm = null; rendre(); }));
     $.querySelectorAll('[data-bmc]').forEach(el => el.addEventListener('change', bmLireForm));
     $.querySelectorAll('[data-bmenv]').forEach(b => b.addEventListener('click', () => {
       bmLireForm(); const F = S.bmForm || {};
-      const corps = { shop: +S.shop, nom: F.nom, prix: F.prix, promo: F.promo || null, unite: F.unite, taille: F.taille || null, qualite: F.qualite || null, notes: F.notes || '', produitId: F.pid ? +F.pid : (($.querySelector('[data-bmc="pid"]') || {}).value || null) };
+      const corps = { shop: +S.shop, nom: F.nom, prix: F.prix, promo: F.promo || null, unite: F.unite, taille: F.taille || null, qualite: F.qualite || null, notes: F.notes || '', produitId: +F.pid || null };
       if (F.cid) { corps.concurrentId = +F.cid; } else { corps.concurrent = { nom: F.cnom, type: F.ctype, cp: F.ccp || '' }; }
       if (!corps.nom || !(+String(corps.prix).replace(',', '.') > 0) || (!F.cid && !F.cnom)) { S.bmMsg = 'Indiquez le concurrent, le produit vu et son prix.'; rendre(); return; }
       // Le lot 4 de la reprise (04/12/2026, audit E, confort 11) : la promo jamais au-dessus du prix, la qualité de 0 à 10, comme le panel.
@@ -11902,7 +11904,7 @@
       // Les Réglages TF Buddy restent à l'ordinateur (règle du téléphone) : le téléphone le dit, au lieu d'ouvrir la journée
       // sans rien dire (05/12/2026, audit complet, part 9, A4).
       if (S.vue === 'reglages') { $.innerHTML = mbEntete({ boutons: 'aucun', sous: 'Réglages TF Buddy' }) + '<div class="mb-sc"><div style="flex:1 0 auto;padding:12px"><p class="muted">Les réglages se font à l’ordinateur.</p></div></div>' + mbOnglets(); $.classList.add('mob'); brancher(); return; }
-      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock', 'assistance', 'produits', 'boutique', 'redevances'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
+      if (!['ops', 'jour', 'semaine', 'reclamation', 'primes', 'taches', 'coffre', 'formation', 'equipe', 'commandes', 'tournees', 'sites', 'bureaux', 'membres', 'clients', 'actions', 'stock', 'assistance', 'produits', 'boutique', 'redevances', 'concurrence'].includes(S.vue)) { S.vue = 'jour'; urlMaj(); charger(false); }
       // Le coffre-fort et Formations et suivi (22/11/2026) : la même page qu'au bureau, en une colonne, sous l'en-tête du téléphone.
       // L'Assistance (03/12/2026) : « ✉ Demande au bureau » du téléphone y mène (une seule voie vers le bureau).
       if (S.vue === 'coffre' || S.vue === 'formation' || S.vue === 'equipe' || S.vue === 'commandes' || S.vue === 'clients' || LIV_VUES.includes(S.vue) || S.vue === 'stock' || S.vue === 'assistance' || ['produits', 'boutique', 'redevances'].includes(S.vue)) {
@@ -11914,6 +11916,12 @@
         else if (S.vue === 'redevances') { const p = document.getElementById('db-mod-mob'); if (p && window.DashRedevances) { p.appendChild(window.DashRedevances.racine(S.shop, { apiBase: API, mobile: true })); } }
         else { const p = document.getElementById('db-mod-mob'); if (p && window.DashCoffre) { p.appendChild(window.DashCoffre.racine(S.shop, { apiBase: API, aller: allerVers })); } }
         return;
+      }
+      // La concurrence (29/12/2026) : la liste, puis la fiche d'un produit ; un prix ou une photo se prend chez le concurrent.
+      if (S.vue === 'concurrence') {
+        const g = bmGarder(), top = $.querySelector('.bmc-m') ? mbY() : 0, g0 = $.querySelector('.bmc-m'), x0 = g0 ? g0.scrollLeft : 0;
+        $.innerHTML = mbEntete({ boutons: 'relire', sous: 'Concurrence' }) + '<div class="mb-sc"><div style="flex:1 0 auto;padding:12px">' + rendConcurrence() + '</div></div>' + mbOnglets();
+        $.classList.add('mob'); brancher(); bmBrancher(); bmRestaurer(g); const m = $.querySelector('.bmc-m'); if (m) { m.scrollLeft = x0; } mbAller(top); return;
       }
       // Les tâches et les checklists (08/11/2026) : la même page qu'au bureau, en une colonne.
       if (S.vue === 'taches') { const top = mbY(); $.innerHTML = rendTachesMobile() + cqLoupe(true); $.classList.add('mob'); brancher(); tjBrancher(); cqRestaurer(cqPos); if (S.tjHaut !== S.date) { S.tjHaut = S.date; mbAller(0); } else { mbAller(top); }

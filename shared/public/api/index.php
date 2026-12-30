@@ -226,6 +226,7 @@ require __DIR__ . '/../../../panel/src/preparation_tfb.php';           // Comman
 require __DIR__ . '/../../../panel/src/rapports_tfb.php';              // Les chiffres › Rapports : rapports de ventes et objectifs, lus dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/personnel_tfb.php';             // Mon équipe › Nouvelle personne, désactiver, réactiver ; Tâches en retard, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/concurrents_tfb.php';           // Vendre › Concurrence › Gérer les concurrents : corriger, désactiver, supprimer, dans TF Buddy (04/12/2026)
+require __DIR__ . '/../../../panel/src/concurrence_tfb.php';           // Vendre › Concurrence : le comparatif par produit, les photos, l'A4 (29/12/2026)
 require __DIR__ . '/../../../panel/src/boutique_tfb.php';              // Marketing › Boutique en ligne : réglages, Stripe, demandes de livraison, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/boutique_produits.php';         // Boutique en ligne › Produits : le tableau du webshop, « En vente ici », un magasin ne coupe que lui (05/12/2026)
 require __DIR__ . '/../../../panel/src/campagnes_tfb.php';             // Mon marketing · Campagnes locales, Mon catalogue · Supports marketing, dans TF Buddy (03/12/2026)
@@ -317,6 +318,7 @@ try {
     //   production   la liste de production : le modèle de la semaine en PDF (production_tfb.php)
     //   preparation  les fiches de préparation et de production, ou le PDF d'une tournée de TF Buddy (preparation_tfb.php)
     //   rapports     les rapports de ventes de TF Buddy, tels quels, et les objectifs du mois composés (rapports_tfb.php)
+    //   concurrents  nos prix face aux concurrents, et la photo d'un produit (concurrence_tfb.php, 29/12/2026)
     $docTfb = $method !== 'GET' ? null : match (true) {
         $path === '/dashboard/achats/document'      => ep_achats_document(...),
         $path === '/dashboard/caisse/document'      => ep_caisse_document(...),
@@ -325,6 +327,8 @@ try {
         $path === '/dashboard/production/document'  => ep_production_document(...),
         $path === '/dashboard/preparation/document' => ep_preparation_document(...),
         $path === '/dashboard/rapports/document'    => ep_rapports_document(...),
+        $path === '/dashboard/concurrents/document' => ep_concurrents_document(...),
+        $path === '/dashboard/concurrents/photo'    => ep_concurrents_photo(...),
         default => null,
     };
     if ($docTfb !== null) {
