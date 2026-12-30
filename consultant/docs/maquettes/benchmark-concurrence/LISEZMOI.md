@@ -34,3 +34,6 @@ node pilotage-reseau/docs/maquettes/benchmark-concurrence/generer.js
 **Codé (07/11/2026)** : `public/dashboard/dashboard.js` (onglet `vue=concurrence`, `rendConcurrence`), avec en
 plus la recherche d'un produit du catalogue du magasin (« Aller chercher un produit… ») et le formulaire
 « + Relevé terrain ». Serveur : `GET /benchmarks/magasin?shop=`, `POST /benchmarks/releve` (`src/benchmark.php`).
+
+**Remplacée (29/12/2026)** : la page a été resserrée, cette maquette n'est plus l'écran servi. Mode d'emploi de la page
+actuelle : `panel/docs/concurrence.md` ; maquette : `panel/docs/maquettes/concurrence-compacte/`.
