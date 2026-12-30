@@ -825,3 +825,4 @@
 2026-12-28T15:52:05Z ERP production : vraies palettes de la hala face à la projection
 2026-12-29T03:58:54Z Manuels du 29/12 : ERP production, Plan dnia (commandes d'une palette, vraies palettes de la hala) et historique d'une commande (documentation seulement)
 2026-12-29T19:33:30Z Dashboard magasin : la page Concurrence resserrée (ordinateur, téléphone, photos, A4)
+2026-12-30T04:01:04Z Manuels du 30/12 : dashboard magasin, mode d'emploi de la page Concurrence (documentation seulement)
