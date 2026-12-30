@@ -99,14 +99,7 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 
 ### Les produits de 2027
 
-- Gâteau à la part, 3,90 €
-- Quiches et tartes entières à 24,90 €
-- Début des glaces
-- Un nouveau produit par saison, un ancien retiré
-- Tubes de biscuits, en juin
-- Premier robot de cuisson, fin d'année
-
-~ Pain cuit en magasin et boissons du réseau : 2029.
+Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Début des glaces · Un nouveau produit par saison, un ancien retiré · Tubes de biscuits, en juin · Premier robot de cuisson, fin d'année. Pain cuit en magasin et boissons du réseau : 2029.
 
 ### Le gâteau à la part
 
@@ -137,11 +130,15 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 4. À partir du 7e magasin (2028), les prix d'achat baissent de 5 % à chaque ouverture, jusqu'au 11e (2030).
 5. Tout produit trop cher en matière est repris en production par la centrale.
 6. Les mêmes conditions pour tous : redevance, application, paiement chaque semaine.
+7. Le paiement intégré par Stripe, une condition pour avoir droit aux 33 % : moins de frais de suivi des factures et de l'argent.
+
+~ Conseil : avec le paiement intégré, organisez-vous dès maintenant avec votre banque pour un crédit de caisse ou d'exploitation.
 
 >? [Pour votre magasin]
 - [ ] Toutes les recettes chiffrées fin janvier
 - [ ] Prix conseillés chargés en caisse
 - [ ] Quiches et tartes entières à 24,90 €
+- [ ] Voir sa banque pour un crédit de caisse ou d'exploitation
 
 ~ Calculs et chiffres : annexes B1 à B9.
 
