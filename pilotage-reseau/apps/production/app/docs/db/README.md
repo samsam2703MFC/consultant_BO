@@ -1962,6 +1962,18 @@ tâches de poste `n_position_task.title_pl`, descriptions des paramètres `n_pro
 - Tâche « Ścieżka cen (czwartek) » : poste KIEROWNIK_PRODUKCJI, hebdomadaire jeudi, 20 min, `auto_code = price_path_done`
   (`n_wizard_done`) : publication planifiée dans la semaine ou « Sprawdzone — bez zmian w tym tygodniu ».
 
+## Plan zapasu na okres (migration 283)
+
+- Page `/production/stock-plan` (`PeriodStockPlanService`, droit « production ») : pour une période (décembre, Pâques, été, libre),
+  cartons à avoir au congélateur chaque lundi. Prévision par produit et semaine = même période l'an passé (−52 semaines ; de Pâques
+  à Pâques si Pâques est dans la période) × progression des clients comparables (8 dernières semaines pleines) + nouveaux magasins
+  (magasin moyen × part) ; les commandes déjà passées l'emportent si elles sont plus grandes. Clients exclus : ceux de la Prévision 13 semaines.
+- `PeriodStockPlanner` calcule à rebours : ce qui dépasse les heures d'une semaine est produit plus tôt, dans la limite de la DLC
+  (`stock_plan.shelf_pct` % de `final_product.shelf_life`) et jamais pour un produit « nie mrozić ».
+- `n_stock_plan` : plan validé, un par période (`period_from`, `period_to`), revalidation = remplacement ; `params` = hypothèses
+  (rechargées à l'ouverture), `payload` = photo des chiffres. Rien d'autre n'est modifié (ni min./maks., ni achats).
+- Paramètres : `stock_plan.buffer_days` (2), `build_weeks` (4), `shelf_pct` (50), `new_shop_share` (80).
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

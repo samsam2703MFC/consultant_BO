@@ -72,6 +72,13 @@ return function(RouteCollector $r) {
     $r->addRoute('POST', '/ajax/forecast/panel-links/{id:\d+}', ['controller' => $fc, 'method' => 'link']);
     $r->addRoute('POST', '/ajax/forecast/clients/{id:\d+}', ['controller' => $fc, 'method' => 'client']);
 
+    // Plan zapasu na okres : ten sam okres rok temu, progresja, nowe sklepy, zdolność → zapas w zamrażarce w każdy poniedziałek.
+    $ps = App\Controllers\Web\Production\PeriodStockPlanController::class;
+    $r->addRoute('GET', '/production/stock-plan', ['controller' => $ps, 'method' => 'index']);
+    $r->addRoute('GET', '/production/stock-plan/pdf', ['controller' => $ps, 'method' => 'pdf']);
+    $r->addRoute('GET', '/ajax/production/stock-plan', ['controller' => $ps, 'method' => 'data']);
+    $r->addRoute('POST', '/ajax/production/stock-plan/approve', ['controller' => $ps, 'method' => 'approve']);
+
     // [352] Partie i identyfikowalność : Partie surowców (KSeF + przyjęcia), Kontrola wejść produkcji, Próbki (QR, zadanie dnia).
     $lc = App\Controllers\Web\Production\LotControlController::class;
     $r->addRoute('GET', '/workshop/traceability/lots', ['controller' => $lc, 'method' => 'materialLots']);
