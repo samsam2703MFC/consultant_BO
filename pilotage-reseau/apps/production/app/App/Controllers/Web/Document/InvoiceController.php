@@ -27,10 +27,10 @@ class InvoiceController extends BaseController
             $priceList = $this->priceListService->getPriceListByClient($id);
         } catch (\App\Exceptions\CustomException $e) {
             if ($e->getMessage() === 'MISSING_CLIENT') throw $e;
-            // Cennik franczyzy (panel) niedostępny : faktura dalej możliwa, ceny z zamówienia albo ręcznie.
+            // Cennik franczyzy (panel) niedostępny : faktura dalej możliwa, z cenami ERP do sprawdzenia.
             error_log('[invoice create] price list: ' . $e->getMessage());
-            $priceList = [];
-            $this->errors[] = 'Cennik klienta (panel franczyzy) jest teraz niedostępny — ceny z zamówienia albo do wpisania.';
+            $priceList = $this->priceListService->local((int) $id);
+            $this->errors[] = 'Cennik sklepu jest teraz niedostępny : ceny pochodzą z cennika klienta w ERP albo z cennika standardowego. Sprawdź je przed zapisem.';
         }
         $active = [];
         foreach ($priceList as $price){
@@ -52,29 +52,36 @@ class InvoiceController extends BaseController
             } else {
                 $prices = [];
                 foreach ($active as $price) $prices[(int) $price->getIdProduct()] = $price;
+                $agreed = fn($id) => isset($prices[$id]) && $prices[$id]->getPriceSource() !== 'standard';
                 $lines = [];
                 foreach ($source['lines'] as $l) {
                     $pl = $prices[(int) $l['id_product']] ?? null;
                     $lines[(int) $l['id_product']] = [
                         'id' => (int) $l['id_product'], 'product_name' => $l['name'], 'quantity' => (int) $l['quantity'],
-                        'single_price' => $pl ? (float) $pl->getPriceNet() : (float) ($l['price'] ?? 0),
+                        // Bez ceny klienta : najpierw cena zapisana na zamówieniu, potem standardowa.
+                        'single_price' => !$agreed((int) $l['id_product']) && (float) ($l['price'] ?? 0) > 0 ? round((float) $l['price'], 2) : round((float) ($pl ? $pl->getPriceNet() : 0), 2),
                         'tax_perc' => $pl ? (float) $pl->getVatRate() : 0, 'ppc' => $pl ? (int) $pl->getPackageSize() : (int) ($l['ppc'] ?? 0),
                     ];
                 }
                 $data['old_values'] = ['invoice_product' => $lines];
                 $data['prefill_label'] = $source['label'];
-                $data['prefill_missing_price'] = count(array_filter($lines, fn($l) => !isset($prices[$l['id']])));
+                $data['prefill_missing_price'] = count(array_filter($lines, fn($l) => !$agreed($l['id'])));
             }
         }
 
         if($_SERVER['REQUEST_METHOD'] == "POST"){
             $data['old_values'] = $_POST;
             $_POST['id_client'] = $id;
-            $this->handleAction(function () {
+            $result = $this->handleAction(function () {
                 $this->invoiceService->insertNewInvoice($_POST);
                 header('Location: ' . ROOT . '/invoice-documents');
                 exit;
             }, default: false);
+            // Powód odmowy na ekranie : wcześniej strona wracała bez słowa.
+            $code = (int) ($result['code'] ?? 500);
+            $this->errors[] = $code >= 500 || empty($result['error']) ? 'Faktura nie została zapisana. Spróbuj ponownie ; jeśli błąd się powtarza, zgłoś go administratorowi.' : $result['error'];
+            $data['ask_zero'] = $code === InvoiceService::ZERO_PRICE || !empty($_POST['confirm_zero']);
+            $data['ask_duplicate'] = $code === InvoiceService::DUPLICATE || !empty($_POST['confirm_duplicate']);
         }
 
         $this->view('document/invoice/new', $data);

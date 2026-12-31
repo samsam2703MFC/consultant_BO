@@ -35,19 +35,27 @@ class InvoiceService implements IDocument
         $this->invoiceProductRepository = $invoiceProductRepository;
     }
 
+    /**
+     * Nowa faktura : linie sprawdzone, numer i zapis pod blokadą (dwie osoby naraz = dwa różne numery).
+     * confirm_zero = cena 0 potwierdzona ; confirm_duplicate = druga taka sama faktura potwierdzona.
+     */
     public function insertNewInvoice($data)
     {
-        return $this->transactionManager->execute(function () use ($data) {
-
-
+        $lines = self::lines($data);
+        return $this->invoiceRepository->withNumberLock(fn() => $this->transactionManager->execute(function () use ($data, $lines) {
             $erp_company_data = $this->erpCompanyDataRepository->first(['id' => 1]);
             $customer_data = $this->clientRepository->first(['id' => $data['id_client']]);
+            if (!$erp_company_data) throw new CustomException('Brak danych firmy w ustawieniach : uzupełnij je przed wystawieniem faktury.', 'errors', 409);
+            if (!$customer_data) throw new CustomException('Nie znaleziono klienta.', 'errors', 404);
+            if ($customer_data['tax_number'] === null) throw new CustomException('Uzupełnij NIP / VAT w karcie klienta, potem wystaw fakturę.', 'errors', 422);
 
-            $resInvNum = $this->invoiceRepository->getInvoiceNumer();
-            if (!$resInvNum) {
-                throw new CustomException("INVOICE_NUMBER_ERROR", 'errors', 404);
+            if (empty($data['confirm_duplicate'])) {
+                $twin = $this->invoiceRepository->recentTwin((int) $customer_data['id'], $lines);
+                if ($twin !== null) {
+                    throw new CustomException("Taka sama faktura została zapisana przed chwilą ({$twin}). Druga nie powstała. Jeśli ma powstać, zaznacz « Wystaw drugą taką samą fakturę ».", 'errors', self::DUPLICATE);
+                }
             }
-            $invNum = $resInvNum[0]['inv_num'];
+            $invNum = $this->invoiceRepository->getInvoiceNumer((int) date('Y'));
 
             $resInsert = $this->invoiceRepository->insert([
                 "doc_num" => $invNum,
@@ -65,30 +73,66 @@ class InvoiceService implements IDocument
                 "invoiced_date" => date("Y-m-d"),
             ]);
             if (!$resInsert) {
-                throw new CustomException("INVOICE_INSERT_ERROR", 'errors', 404);
+                throw new CustomException('Nie udało się zapisać faktury. Spróbuj ponownie.', 'errors', 500);
             }
             $inserted_invoice_id = $resInsert;
 
-            foreach ($data['invoice_product'] as $product) {
-                $product['single_price'] = str_replace(",", ".", $product['single_price']);
-                $product['quantity'] = str_replace(",", ".", $product['quantity']);
-                $product['ppc'] = str_replace(",", ".", $product['ppc']);
-
+            foreach ($lines as $productId => $product) {
                 $resInsertProduct = $this->invoiceProductRepository->insertSelect([
                     "id_document_invoice" => $inserted_invoice_id,
                     "quantity" => $product['quantity'],
                     "single_price" => $product['single_price'],
                     "tax_perc" => $product['tax_perc'],
                     "ppc" => $product['ppc'],
-                    "id_product" => $product['id']
+                    "id_product" => $productId
                 ]);
                 if (!$resInsertProduct) {
-                    throw new CustomException("INVOICE_PRODUCT_INSERT_ERROR", 'errors', 404);
+                    throw new CustomException("Nie udało się zapisać produktu {$product['name']} : faktura nie powstała. Spróbuj ponownie.", 'errors', 500);
                 }
             }
 
             return $inserted_invoice_id;
-        });
+        }));
+    }
+
+    /** Kod odmowy, po której formularz pokazuje potwierdzenie. */
+    public const DUPLICATE = 409;
+    public const ZERO_PRICE = 428;
+
+    /**
+     * Linie formularza sprawdzone przed zapisem : bez tego puste pole dawało 0 kartonów albo cenę 0 na fakturze.
+     * @return array<int, array{name: string, quantity: int, single_price: string, tax_perc: int, ppc: int}> produkt => linia
+     */
+    private static function lines(array $data): array
+    {
+        $rows = is_array($data['invoice_product'] ?? null) ? $data['invoice_product'] : [];
+        if (!$rows) throw new CustomException('Dodaj co najmniej jeden produkt do faktury.', 'errors', 422);
+        $number = static function ($value): ?float {
+            $value = is_scalar($value) ? str_replace([' ', "\u{00A0}", ','], ['', '', '.'], trim((string) $value)) : '';
+            return is_numeric($value) ? (float) $value : null;
+        };
+        $lines = [];
+        $zero = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            $name = trim((string) ($row['product_name'] ?? '')) ?: "#{$id}";
+            if ($id <= 0) throw new CustomException('Jedna linia nie ma produktu : usuń ją i dodaj ponownie.', 'errors', 422);
+            if (isset($lines[$id])) throw new CustomException("Produkt {$name} jest na fakturze dwa razy : zostaw jedną linię.", 'errors', 422);
+            $quantity = $number($row['quantity'] ?? null);
+            if ($quantity === null || $quantity <= 0 || floor($quantity) !== $quantity) throw new CustomException("{$name} : podaj całkowitą liczbę kartonów większą od 0.", 'errors', 422);
+            $price = $number($row['single_price'] ?? null);
+            if ($price === null || $price < 0) throw new CustomException("{$name} : podaj cenę za karton.", 'errors', 422);
+            $vat = $number($row['tax_perc'] ?? 0);
+            if ($vat === null || $vat < 0 || $vat > 100 || floor($vat) !== $vat) throw new CustomException("{$name} : stawka VAT to liczba całkowita od 0 do 100.", 'errors', 422);
+            $ppc = $number($row['ppc'] ?? null);
+            if ($ppc === null || $ppc < 0 || floor($ppc) !== $ppc) throw new CustomException("{$name} : podaj liczbę sztuk w kartonie.", 'errors', 422);
+            if (round($price, 2) == 0.0) $zero[] = $name;
+            $lines[$id] = ['name' => $name, 'quantity' => (int) $quantity, 'single_price' => number_format($price, 2, '.', ''), 'tax_perc' => (int) $vat, 'ppc' => (int) $ppc];
+        }
+        if ($zero && empty($data['confirm_zero'])) {
+            throw new CustomException('Cena 0 : ' . implode(', ', $zero) . '. Popraw cenę albo zaznacz, że te produkty są bezpłatne.', 'errors', self::ZERO_PRICE);
+        }
+        return $lines;
     }
 
     /** Korekty kwoty wpisane ręcznie dla pojedynczych faktur (numer => kwota). */

@@ -1,4 +1,15 @@
-<?php $this->view("page_components/header"); ?>
+<?php
+$this->view("page_components/header");
+$h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+// Jedna lista dla wyboru produktu i dla skryptu : id => produkt.
+$productMap = [];
+foreach (($price_list ?? []) as $item) {
+    $productMap[(int) $item->getIdProduct()] = [
+        'id' => (int) $item->getIdProduct(), 'name' => (string) $item->getProductName(), 'single_price' => round((float) $item->getPriceNet(), 2),
+        'tax_perc' => (float) $item->getVatRate(), 'ppc' => (int) $item->getPackageSize(), 'source' => $item->getPriceSource(),
+    ];
+}
+?>
 
 <div class="page-heading">
     <div class="page-title">
@@ -100,7 +111,7 @@
             <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
             <span>
                 Klient posiada przypisany cennik zewnętrzny. Produkty nieobecne w cenniku zewnętrznym
-                lub oznaczone jako nieaktywne otrzymają cenę z <strong>cennika ogólnego</strong>.
+                lub oznaczone jako nieaktywne otrzymają cenę klienta z ERP albo <strong>cenę standardową</strong>.
             </span>
         </div>
         <?php endif; ?>
@@ -119,14 +130,18 @@
                 <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-magic"></i> Wypełnij linie</button>
             </form>
             <?php if (!empty($prefill_label)): ?>
-                <div class="alert alert-light-primary small mt-2 mb-0"><i class="bi bi-info-circle"></i> Linie z <?= htmlspecialchars($prefill_label, ENT_QUOTES, 'UTF-8') ?> : sprawdź ilości i ceny przed zapisem<?= !empty($prefill_missing_price) ? ' — ' . (int) $prefill_missing_price . ' produkt(y) bez ceny w cenniku klienta (cena z zamówienia albo 0)' : '' ?>.</div>
+                <div class="alert alert-light-primary small mt-2 mb-0"><i class="bi bi-info-circle"></i> Linie z <?= htmlspecialchars($prefill_label, ENT_QUOTES, 'UTF-8') ?> : sprawdź ilości i ceny przed zapisem<?= !empty($prefill_missing_price) ? ' — ' . (int) $prefill_missing_price . ' produkt(y) bez ceny uzgodnionej z klientem (cena z zamówienia albo standardowa)' : '' ?>.</div>
             <?php endif; ?>
         </div></div>
+
+        <?php if (!empty($errors)): ?>
+            <div class="alert alert-danger" role="alert"><?= implode('<br>', array_map($h, $errors)) ?></div>
+        <?php endif; ?>
 
         <div class="card">
 
             <div class="card-body">
-                <form method="POST">
+                <form method="POST" id="invoiceForm">
                     <div class="row">
                         <div class="col-12">
                             <table class="table table-hover">
@@ -144,10 +159,10 @@
                                     <?php foreach ($old_values['invoice_product'] as $old_product): ?>
                                         <tr>
                                             <td>
-                                                <?= $old_product['id'] ?>
+                                                <?= (int) $old_product['id'] ?>
                                                 <input type="hidden"
-                                                       name="invoice_product[<?= $old_product['id'] ?>][id]"
-                                                       value="<?= $old_product['id'] ?>">
+                                                       name="invoice_product[<?= (int) $old_product['id'] ?>][id]"
+                                                       value="<?= (int) $old_product['id'] ?>">
                                             </td>
                                             <td>
                                                 <?= htmlspecialchars((string) $old_product['product_name'], ENT_QUOTES, 'UTF-8') ?>
@@ -156,24 +171,24 @@
                                                        value="<?= htmlspecialchars((string) $old_product['product_name'], ENT_QUOTES, 'UTF-8') ?>">
                                             </td>
                                             <td>
-                                                <input type="text" class="form-control"
-                                                       name="invoice_product[<?= $old_product['id'] ?>][quantity]"
-                                                       value="<?= $old_product['quantity'] ?>" required>
+                                                <input type="number" class="form-control" min="1" step="1"
+                                                       name="invoice_product[<?= (int) $old_product['id'] ?>][quantity]"
+                                                       value="<?= $h($old_product['quantity']) ?>" required>
                                             </td>
                                             <td>
-                                                <input type="number" class="form-control" step="0.01"
-                                                       name="invoice_product[<?= $old_product['id'] ?>][single_price]"
-                                                       value="<?= $old_product['single_price'] ?>">
+                                                <input type="number" class="form-control" min="0" step="0.01" data-price
+                                                       name="invoice_product[<?= (int) $old_product['id'] ?>][single_price]"
+                                                       value="<?= $h($old_product['single_price']) ?>" required>
                                             </td>
                                             <td>
-                                                <input type="number" class="form-control" step="1"
-                                                       name="invoice_product[<?= $old_product['id'] ?>][tax_perc]"
-                                                       value="<?= $old_product['tax_perc'] ?>">
+                                                <input type="number" class="form-control" min="0" max="100" step="1"
+                                                       name="invoice_product[<?= (int) $old_product['id'] ?>][tax_perc]"
+                                                       value="<?= $h($old_product['tax_perc']) ?>" required>
                                             </td>
                                             <td>
-                                                <input type="number" class="form-control" step="1"
-                                                       name="invoice_product[<?= $old_product['id'] ?>][ppc]"
-                                                       value="<?= $old_product['ppc'] ?>">
+                                                <input type="number" class="form-control" min="0" step="1"
+                                                       name="invoice_product[<?= (int) $old_product['id'] ?>][ppc]"
+                                                       value="<?= $h($old_product['ppc']) ?>" required>
                                             </td>
                                             <td>
                                                 <button class="btn btn-danger" type="button"
@@ -188,26 +203,33 @@
                                 <tr>
                                     <td colspan="2">
                                         <select class="form-select choices" name="product">
-                                            <?php if (!empty($price_list)): ?>
-                                                <?php foreach ($price_list as $product): ?>
-                                                    <option value="<?= $product->getIdProduct() ?>"><?= $product->getProductName() ?></option>
-                                                <?php endforeach; ?>
-                                            <?php endif; ?>
+                                            <option value=""><?= $productMap ? 'Wybierz produkt' : 'Brak aktywnych produktów' ?></option>
+                                            <?php foreach ($productMap as $product): ?>
+                                                <option value="<?= $product['id'] ?>"><?= $h($product['name']) ?></option>
+                                            <?php endforeach; ?>
                                         </select>
                                     </td>
-                                    <td><input class="form-control" aria-label="Ilość kartonów nowego produktu"></td>
+                                    <td><input type="number" min="1" step="1" class="form-control" aria-label="Ilość kartonów nowego produktu"></td>
                                     <td>
                                         <button class="btn btn-outline-primary" type="button" onclick="add(this)">Dodaj</button>
                                     </td>
-                                    <td colspan="3"></td>
+                                    <td colspan="3" class="text-danger small" id="addMessage" role="alert"></td>
                                 </tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
+                    <?php if (!empty($ask_zero)): ?>
+                        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="confirmZero" name="confirm_zero" value="1">
+                            <label class="form-check-label" for="confirmZero">Produkty z ceną 0 są bezpłatne</label></div>
+                    <?php endif; ?>
+                    <?php if (!empty($ask_duplicate)): ?>
+                        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="confirmDuplicate" name="confirm_duplicate" value="1">
+                            <label class="form-check-label" for="confirmDuplicate">Wystaw drugą taką samą fakturę</label></div>
+                    <?php endif; ?>
                     <div class="row">
                         <div class="col-4">
-                            <button class="btn btn-primary">Utwórz fakturę</button>
+                            <button class="btn btn-primary" id="invoiceSubmit">Utwórz fakturę</button>
                         </div>
                     </div>
                 </form>
@@ -220,23 +242,8 @@
 
 <script>
 
-    // Mapa id_product => dane produktu, zbudowana po stronie PHP
-    const PRODUCT_MAP = <?php
-        $map = [];
-        if (!empty($price_list)) {
-            foreach ($price_list as $item) {
-                if (!$item->getIsActive()) continue;
-                $map[(int)$item->getIdProduct()] = [
-                    'id'           => (int)$item->getIdProduct(),
-                    'name'         => $item->getProductName(),
-                    'single_price' => (float)$item->getPriceNet(),
-                    'tax_perc'     => (float)$item->getVatRate(),
-                    'ppc'          => (int)$item->getPackageSize(),
-                ];
-            }
-        }
-        echo json_encode($map, JSON_UNESCAPED_UNICODE);
-    ?>;
+    // Mapa id_product => dane produktu : ta sama lista co w polu wyboru.
+    const PRODUCT_MAP = <?= json_encode((object) $productMap, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 
     // Uzupełnij pola w wierszu dodawania po wyborze produktu z selecta
     document.addEventListener('DOMContentLoaded', function () {
@@ -269,7 +276,8 @@
         // Wstaw informację o cenie i ppc jako podpowiedź pod selectem
         const info = document.createElement('small');
         info.className = 'text-muted price-hint d-block mt-1';
-        info.textContent = `Cena: ${p.single_price.toFixed(2)} | VAT: ${p.tax_perc}% | Sztuk/karton: ${p.ppc}`;
+        const source = {client: 'cena klienta', shop: 'cena ze sklepu', standard: 'cena standardowa, brak ceny klienta'}[p.source] || '';
+        info.textContent = `Cena: ${p.single_price.toFixed(2)}${source ? ` (${source})` : ''} | VAT: ${p.tax_perc}% | Sztuk/karton: ${p.ppc}`;
         select.closest('td').appendChild(info);
     }
 
@@ -287,34 +295,25 @@
         const row       = button.closest('tr');
         const select    = row.querySelector('select[name="product"]');
         const productId = parseInt(select.value, 10);
+        const message   = document.getElementById('addMessage');
+        message.textContent = '';
 
+        if (!PRODUCT_MAP[productId]) {
+            message.textContent = Object.keys(PRODUCT_MAP).length ? 'Wybierz produkt z listy.' : 'Brak aktywnych produktów do wyboru.';
+            return;
+        }
         if (isExistInTable("product_table", productId)) {
-            alert("Produkt został już wybrany");
+            message.textContent = 'Ten produkt jest już na fakturze : zmień ilość w jego linii.';
             return;
         }
 
         const quantityInput = row.querySelector('input.form-control');
         const quantity      = quantityInput ? quantityInput.value : '';
 
-        if (!quantity || quantity <= 0) {
-            alert("Podaj ilość kartonów");
+        if (!/^[1-9]\d*$/.test(quantity)) {
+            message.textContent = 'Podaj całkowitą liczbę kartonów większą od 0.';
             return;
         }
-
-        // if (!PRODUCT_MAP[productId]) {
-        //     // Fallback – produkt nie ma ceny w liście, użyj AJAX jak wcześniej
-        //     const customer = document.getElementById("customer").value;
-        //     api(`/ajax/clients/${customer}/products/${productId}/price`)
-        //         .then(function (res) {
-        //             if (!res.ok) { showSnack(false); return; }
-        //             insertIntoTable(res.data, row);
-        //             select.selectedIndex = 0;
-        //             if (quantityInput) quantityInput.value = '';
-        //             const hint = row.querySelector('.price-hint');
-        //             if (hint) hint.remove();
-        //         });
-        //     return;
-        // }
 
         const p = PRODUCT_MAP[productId];
         insertIntoTable({
@@ -340,11 +339,14 @@
 
         const new_row = table.insertRow(table.rows.length);
         new_row.insertCell(0).innerHTML = `${product_data.id} <input type="hidden" name="invoice_product[${product_data.id}][id]" value="${product_data.id}">`;
-        new_row.insertCell(1).innerHTML = `${product_data.name} <input type="hidden" name="invoice_product[${product_data.id}][product_name]" value="${product_data.name}">`;
-        new_row.insertCell(2).innerHTML = `<input type="text" class="form-control" name="invoice_product[${product_data.id}][quantity]" value="${quantity}" required>`;
-        new_row.insertCell(3).innerHTML = `<input type="text" class="form-control" name="invoice_product[${product_data.id}][single_price]" value="${product_data.single_price}" required>`;
-        new_row.insertCell(4).innerHTML = `<input type="text" class="form-control" name="invoice_product[${product_data.id}][tax_perc]" value="${product_data.tax_perc ?? 0}" required>`;
-        new_row.insertCell(5).innerHTML = `<input type="text" class="form-control" name="invoice_product[${product_data.id}][ppc]" value="${product_data.ppc}" required>`;
+        const name_cell = new_row.insertCell(1);
+        name_cell.innerHTML = `<input type="hidden" name="invoice_product[${product_data.id}][product_name]">`;
+        name_cell.firstChild.value = product_data.name;
+        name_cell.prepend(product_data.name + ' ');
+        new_row.insertCell(2).innerHTML = `<input type="number" min="1" step="1" class="form-control" name="invoice_product[${product_data.id}][quantity]" value="${quantity}" required>`;
+        new_row.insertCell(3).innerHTML = `<input type="number" min="0" step="0.01" data-price class="form-control" name="invoice_product[${product_data.id}][single_price]" value="${product_data.single_price}" required>`;
+        new_row.insertCell(4).innerHTML = `<input type="number" min="0" max="100" step="1" class="form-control" name="invoice_product[${product_data.id}][tax_perc]" value="${product_data.tax_perc ?? 0}" required>`;
+        new_row.insertCell(5).innerHTML = `<input type="number" min="0" step="1" class="form-control" name="invoice_product[${product_data.id}][ppc]" value="${product_data.ppc}" required>`;
         new_row.insertCell(6).innerHTML = `<button class="btn btn-danger btn-sm" type="button" onclick="removeProduct(this)" aria-label="Usuń produkt ${String(product_data.name).replace(/[&<>"']/g, '')}"><i class="bi bi-trash" aria-hidden="true"></i></button>`;
 
         if (!quantityOverride && input) input.value = '';
@@ -353,5 +355,18 @@
     function removeProduct(button) {
         button.parentNode.parentNode.remove();
     }
+
+    // Jeden zapis na formularz : przycisk zablokowany po wysłaniu (powrót « wstecz » go odblokowuje).
+    document.getElementById('invoiceForm').addEventListener('submit', function (event) {
+        const submit = document.getElementById('invoiceSubmit');
+        const message = document.getElementById('addMessage');
+        if (!document.getElementById('product_table').rows.length) {
+            event.preventDefault();
+            message.textContent = 'Dodaj co najmniej jeden produkt do faktury.';
+            return;
+        }
+        submit.disabled = true;
+    });
+    window.addEventListener('pageshow', () => { document.getElementById('invoiceSubmit').disabled = false; });
 
 </script>
