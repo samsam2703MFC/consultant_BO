@@ -182,9 +182,17 @@ try {
     $check($status(101) === 1 && $r['id_proforma'] && $pfOf(101)['status'] === 'issued' && (int) $pfOf(101)['id'] === $r['id_proforma'] && $jobs($pfOf(101)['uuid'])[0]['status'] === 'pending',
         'restored : pending again with a new proforma, queued for the shop');
     $check(str_contains((string) $col("SELECT GROUP_CONCAT(changed_fields) FROM customer_order_changelog WHERE id_order = 101"), 'Przywrócone do realizacji'), 'restored : written in the history');
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status, order_description, expected_shipping_date, create_order_date, invoice_num) SELECT 98, id_customer, NULL, 1, '', '2026-01-05', NOW(), '' FROM customer_order WHERE id = 107");
+    $check($refused(fn() => $fulfilment->completeWithoutWdt(98, 'x')) instanceof DomainException && $status(98) === 1, 'not shipped yet : cannot be completed');
+    $check($fulfilment->closeLate([98], 'shipped', date('Y-m-d'), null, 'Już wyjechało wcześniej') === [98] && $status(98) === 3, 'late order closed as already left : in transit, no WDT');
+    $fulfilment->completeWithoutWdt(98, 'Dostarczone (potwierdzone w biurze)');
+    $check($status(98) === 2 && str_contains((string) $col("SELECT GROUP_CONCAT(changed_fields) FROM customer_order_changelog WHERE id_order = 98"), 'potwierdzone w biurze'), 'delivered by hand : completed, written in the history');
+    $check($refused(fn() => $fulfilment->completeWithoutWdt(98, 'x')) instanceof DomainException && $refused(fn() => $fulfilment->completeWithoutWdt(106, 'x')) instanceof DomainException && $status(106) === 3, 'twice, or with a WDT : refused');
+    $pdo->exec('DELETE FROM customer_order WHERE id = 98');
     $check($fulfilment->restore(107, 'x') === ['id_proforma' => null] && $status(107) === 1, 'marked shipped by mistake (no WDT) : restored');
     $order(109, 1, 'ORD-109', ['status' => 3]);
     $pdo->exec("INSERT INTO webhook_outbox_shipments (id_order, shop_uid, url, event_id, payload_json) VALUES (109, 'shop-1', 'x', 'e', '{}')");
+    $check($refused(fn() => $fulfilment->completeWithoutWdt(109, 'x')) instanceof DomainException && $status(109) === 3, 'shop already told : the shop confirms, not the office');
     $check($refused(fn() => $fulfilment->restore(106, 'x')) instanceof DomainException && $refused(fn() => $fulfilment->restore(109, 'x')) instanceof DomainException
         && $refused(fn() => $fulfilment->restore(101, 'x')) instanceof DomainException && $status(106) === 3 && $status(109) === 3, 'WDT, shop already told, already pending : refused');
     $order(110, 2, '', ['status' => 2]);
@@ -214,7 +222,12 @@ try {
     };
     $web->open('editOrder', 999);
     $check(array_key_exists('row', $web->seen) && $web->seen['row'] === null && str_contains($web->html(), 'Zamówienie nie istnieje'), 'edit of a missing order : page with the message');
+    $order(97, 2, '', ['status' => 3]);
+    $web->open('editOrder', 97); $check(str_contains($web->html(), '/client-orders/97/delivered') && str_contains($web->html(), '/client-orders/97/restore'), 'order left without a WDT : « Dostarczone » and « Przywróć » on its page');
+    $r1 = $web->ajaxCompleteOrder(97); $r2 = $web->ajaxCompleteOrder(97);
+    $check($r1->getStatusCode() === 200 && $status(97) === 2 && $r2->getStatusCode() >= 400 && str_contains((string) json_decode($r2->getContent(), true)['message'], 'nie jest w transporcie'), '« Dostarczone » : completed ; twice : clear refusal');
     $web->open('editOrder', 106);
+    $check(!str_contains($web->html(), '/client-orders/106/delivered'), 'order with a WDT : the driver confirms, no button');
     $html = $web->html();
     $check(str_contains($html, 'Tylko do odczytu') && !str_contains($html, 'id="orderForm"') && !str_contains($html, '/client-orders/106/delete') && str_contains($html, '/client-orders/106/changelog'), 'order with WDT : read-only page with history, no form, no delete');
     $told = !str_contains($html, 'nie dostanie automatycznej informacji');

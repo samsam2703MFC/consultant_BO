@@ -108,8 +108,11 @@
                             <tfoot class="table-light"><tr><th scope="row" colspan="3" class="text-end">Suma netto</th><td class="text-end"><strong><?= number_format($sum, 2, ',', ' ') ?> EUR</strong></td></tr></tfoot>
                         </table></div>
                         <div class="d-flex flex-wrap gap-2">
+                            <?php if (!empty($can_complete)): ?>
+                                <button type="button" class="btn btn-primary" data-tl-post="/ajax/client-orders/<?= (int) $row['id'] ?>/delivered" data-tl-confirm="Potwierdzić, że klient dostał zamówienie #<?= (int) $row['id'] ?>? Zmieni status na « Zrealizowane »."><i class="bi bi-check-lg"></i> Dostarczone</button>
+                            <?php endif; ?>
                             <?php if (!empty($can_restore)): ?>
-                                <button type="button" class="btn btn-primary" data-tl-post="/ajax/client-orders/<?= (int) $row['id'] ?>/restore" data-tl-confirm="Przywrócić zamówienie #<?= (int) $row['id'] ?> do realizacji? Wróci do oczekujących, a anulowana proforma zostanie zastąpiona nową."><i class="bi bi-arrow-counterclockwise"></i> Przywróć do realizacji</button>
+                                <button type="button" class="btn <?= !empty($can_complete) ? 'btn-outline-primary' : 'btn-primary' ?>" data-tl-post="/ajax/client-orders/<?= (int) $row['id'] ?>/restore" data-tl-confirm="Przywrócić zamówienie #<?= (int) $row['id'] ?> do realizacji? Wróci do oczekujących, a anulowana proforma zostanie zastąpiona nową."><i class="bi bi-arrow-counterclockwise"></i> Przywróć do realizacji</button>
                             <?php endif; ?>
                             <a href="<?= ROOT ?>/client-orders" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Zamówienia</a>
                             <a href="<?= ROOT ?>/client-orders/archive" class="btn btn-outline-secondary">Archiwum zamówień</a>

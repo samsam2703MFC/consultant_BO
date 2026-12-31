@@ -68,7 +68,7 @@ class OrderFulfilmentService
             $shop = array_values(array_filter($late, fn(int $id) => $this->inTransit->shopOrder($this->orders->first(['id' => $id]))));
             if ($shop !== []) {
                 throw new CustomException('Zamówienie #' . implode(', #', $shop) . ' : sklep klienta czeka na tę dostawę i musi dostać o niej informację. '
-                    . 'Zmień datę wysyłki zamówienia na dzień wyjazdu i wyślij je w « Wyślij dzień », albo użyj « Wyślij z fakturą » na liście zamówień.', 'errors', 409);
+                    . 'Jeśli jedzie teraz, wybierz w « Wyślij dzień » « jedzie teraz — w tym WDT » ; jeśli już wyjechało, użyj « Wyślij z fakturą » na liście zamówień.', 'errors', 409);
             }
             $this->apply($late, CustomerOrderStatus::IN_TRANSIT, [CustomerOrderStatus::PENDING], $reason);
             return $late;
@@ -197,6 +197,30 @@ class OrderFulfilmentService
         $ids = $this->orders->deliverableIds($shipDate, $customerId);
         $this->apply($ids, CustomerOrderStatus::COMPLETED, [CustomerOrderStatus::PENDING, CustomerOrderStatus::IN_TRANSIT], $reason);
         return $ids;
+    }
+
+    /**
+     * « Dostarczone » (karta zamówienia, archiwum) : commande partie sans WDT (« już wyjechało wcześniej », « Oznacz jako
+     * wysłane ») → « Zrealizowane ». La tablette du chauffeur ne ferme que les commandes d'un WDT : celle-ci attendrait sans fin.
+     */
+    public function completeWithoutWdt(int $orderId, string $reason): void
+    {
+        $this->tx->execute(function () use ($orderId, $reason): void {
+            $order = $this->orders->lockForShipment($orderId);
+            if (!$order) throw new CustomException('MISSING_ORDER', 'errors', 404);
+            $why = $this->completeBlock($order);
+            if ($why !== null) throw new \DomainException($why);
+            $this->apply([$orderId], CustomerOrderStatus::COMPLETED, [CustomerOrderStatus::IN_TRANSIT], $reason);
+        });
+    }
+
+    /** Pourquoi la livraison ne se confirme pas à la main ici (polonais), ou null. */
+    public function completeBlock(array $order): ?string
+    {
+        if ((int) $order['status'] !== CustomerOrderStatus::IN_TRANSIT) return 'Zamówienie nie jest w transporcie. Odśwież stronę.';
+        if (!empty($order['id_wdt'])) return 'Zamówienie ma WDT : dostawę potwierdza kierowca na tablecie.';
+        if ($this->inTransit->orderAnnounced($order)) return 'Sklep klienta dostał informację o tej dostawie : przyjęcie potwierdza sklep.';
+        return null;
     }
 
     /**

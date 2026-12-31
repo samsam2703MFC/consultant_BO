@@ -364,6 +364,7 @@ class OrderController extends BaseController
         // Zamknięte zamówienie : strona do odczytu (oś, pozycje, historia), zapis odrzucony z powodem.
         $data['edit_block'] = OrderService::editBlock($row);
         $data['can_restore'] = $this->fulfilment->restoreBlock($row) === null;
+        $data['can_complete'] = $this->fulfilment->completeBlock($row) === null;
         $data['can_delete'] = $this->orderService->deleteBlock($row) === null;
 
         $data['client'] = $this->clientService->getById($data['row']['id_customer']);
@@ -491,6 +492,17 @@ class OrderController extends BaseController
                 . ($result['id_proforma'] ? ' Wystawiono nową proformę : wyślij ją klientowi.' : '')]);
         } catch (\Throwable $e) {
             if ($e instanceof CustomException && $e->getMessage() === 'MISSING_CLIENT_TAX_NUMBER') return $this->json(['ok' => false, 'message' => ProformaService::reasonText($e)], 422);
+            return $this->shipmentError($e, (int) $id);
+        }
+    }
+
+    /** POST /ajax/client-orders/{id}/delivered : « Dostarczone » dla zamówienia, które wyjechało bez WDT. */
+    public function ajaxCompleteOrder($id)
+    {
+        try {
+            $this->fulfilment->completeWithoutWdt((int) $id, 'Dostarczone (potwierdzone w biurze)');
+            return $this->json(['ok' => true, 'message' => 'Zamówienie #' . (int) $id . ' zrealizowane.']);
+        } catch (\Throwable $e) {
             return $this->shipmentError($e, (int) $id);
         }
     }
