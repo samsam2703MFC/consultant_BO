@@ -204,6 +204,9 @@ try {
     $web->open('editOrder', 106);
     $html = $web->html();
     $check(str_contains($html, 'Tylko do odczytu') && !str_contains($html, 'id="orderForm"') && !str_contains($html, '/client-orders/106/delete') && str_contains($html, '/client-orders/106/changelog'), 'order with WDT : read-only page with history, no form, no delete');
+    $told = !str_contains($html, 'nie dostanie automatycznej informacji');
+    $order(119, 1); $web->open('editOrder', 119); $manual = str_contains($web->html(), 'nie dostanie automatycznej informacji');
+    $web->open('editOrder', 109); $check($told && $manual && !str_contains($web->html(), 'nie dostanie automatycznej'), 'order typed by hand for a shop client : the page says that the shop will not be told');
     $post = ['expected_shipping_date' => $day, 'order_description' => 'nowy opis', 'products' => [['id_product' => 10, 'quantity' => 9, 'price' => 25]]];
     $web->open('editOrder', 106, 'POST', $post);
     $check(http_response_code() === 409 || str_contains(implode(' ', $web->seen['errors']), 'nie zostały zapisane'), 'saving it : told that nothing was saved');

@@ -375,6 +375,9 @@ class OrderController extends BaseController
             unset($_SESSION['order_created']);
         }
         $data['client_type'] = !is_null($data['client']['franchisee_uid']) ? 'franchisee' : 'standard';
+        // Klient ze sklepem, zamówienie bez numeru sklepu (wpisane ręcznie, domówienie) : jego wysyłka nie trafia do sklepu (InTransitPusher).
+        $data['shop_not_told'] = !empty($data['client']['franchisee_uid']) && trim((string) ($row['reference'] ?? '')) === ''
+            && in_array((int) $row['status'], [CustomerOrderStatus::PENDING, CustomerOrderStatus::IN_TRANSIT], true);
         if ($data['edit_block'] !== null) {
             $data['price_list'] = [];
             if ($_SERVER['REQUEST_METHOD'] === 'POST') {

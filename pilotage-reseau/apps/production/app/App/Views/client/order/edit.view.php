@@ -85,6 +85,9 @@
                         </div>
                     </div>
 
+                    <?php if (!empty($shop_not_told)): ?>
+                        <div class="alert alert-warning" role="alert"><i class="bi bi-shop me-2"></i>To zamówienie wpisano ręcznie, więc sklep klienta nie dostanie automatycznej informacji o jego wysyłce. Przekaż mu datę i dokumenty e-mailem albo telefonicznie.</div>
+                    <?php endif; ?>
                     <?php if (!empty($row) && !empty($edit_block)): ?>
                         <!-- Zamknięte zamówienie : do odczytu, z powodem i dalszą drogą. -->
                         <div class="alert alert-warning" role="alert"><i class="bi bi-lock me-2"></i><strong>Tylko do odczytu.</strong> <?= esc($edit_block) ?></div>
