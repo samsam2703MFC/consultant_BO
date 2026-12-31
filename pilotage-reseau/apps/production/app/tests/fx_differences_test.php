@@ -127,6 +127,9 @@ $check(FxDifferenceService::diff(980, 4.2600, 4.2310) === 28.42 && FxDifferenceS
 $check(BankStatementService::norm('FV/2026/11/0088 — zapłata') === 'FV2026110088ZAPATA' && BankStatementService::inTitle('PF202611012PRZEDPATA', 'PF/2026/11/012')
     && !BankStatementService::inTitle('PF202611012PRZEDPATA', 'PF/2026/11/01') && !BankStatementService::inTitle('X1234567', '123456') && BankStatementService::inTitle('ZAPLATA1234567', '1234567')
     && !BankStatementService::inTitle('FV1', 'FV/1'), 'title: normalized numbers, no digit glued before/after, 6 characters at least');
+$check(BankStatementService::inTitle('zapłata 202651123/2', '202651123/2') && !BankStatementService::inTitle('zapłata 202651123/2', '2026511232') && !BankStatementService::inTitle('202651123 - 2', '2026511232')
+    && BankStatementService::inTitle('FV 2026511232/EUR', '2026511232') && BankStatementService::inTitle('FV 20265 11232', '2026511232') && BankStatementService::inTitle('202651123 z 2026-12-18', '202651123')
+    && BankStatementService::inTitle('202651123 + 202651124', '202651123') && BankStatementService::inTitle('202651123 + 202651124', '202651124') && !BankStatementService::inTitle('2026511234', '202651123'), 'title: « 202651123/2 » (client 123) is never « 2026511232 » (client 1232)');
 $check(BankStatementService::shortRefs('FV 0150 + 0151 — jeden przelew 2026') === ['150', '151'] && BankStatementService::lastGroup('FV/2026/11/0150') === '150'
     && BankStatementService::lastGroup('ABC') === null, 'title: short invoice numbers (years skipped), last digit group of a number');
 $check(BankStatementService::words('Sklep Testowy A SPRL') === ['sklep', 'testowy', 'a'] && BankStatementService::num('1 250,00') === 1250.0 && BankStatementService::num('4.2105') === 4.2105
@@ -368,6 +371,28 @@ $check($uR['status'] === 'parsed' && $uR['lines'] === 1 && $uR['other'] === 7 &&
     && count($lR) === 1 && $lR[0]['booked_on'] === '2026-11-23' && (float) $lR[0]['amount'] === 77.0 && $lR[0]['currency'] === 'EUR' && $lR[0]['source'] === 'pdf'
     && str_starts_with((string) $lR[0]['payer_enc'], 'p1:') && !str_contains((string) $lR[0]['title_enc'], '777'),
     '[444] ING EUR statement read : 1 customer credit kept (7 kantor / transfer debits counted), period from the header, payer and title encrypted');
+
+// --- Deuxième WDT de la semaine (« /2 ») : client 123 « 202648123/2 » et client 1232 « 2026481232 », mêmes chiffres.
+$pdo->exec("INSERT INTO customer (id, company, default_currency) VALUES (123, 'Piekarnia Alfa', 'EUR'), (1232, 'Cukiernia Beta', 'EUR')");
+$wdt(901, '202648123', 123, '2026-11-23', 100);
+$wdt(902, '202648123/2', 123, '2026-11-24', 200);
+$wdt(903, '2026481232', 1232, '2026-11-24', 200);
+$fresh = new BankStatementService($repo, $cipher, new IngStatementParser());
+$pay = function (string $title, string $amount, ?string $payer = null) use ($fresh, $line, $u2, $pdo, $today): array {
+    $id = $fresh->saveLine(null, ['account' => 'EUR', 'id_statement' => $u2['id'], 'booked_on' => $today, 'amount' => $amount, 'currency' => 'EUR', 'payer' => $payer, 'title' => $title], 7, $today);
+    $l = $line($id);
+    $docs = array_map('intval', $pdo->query("SELECT id_doc FROM n_fx_allocation WHERE id_line = {$id} ORDER BY id_doc")->fetchAll(PDO::FETCH_COLUMN));
+    $pdo->exec("DELETE FROM n_fx_allocation WHERE id_line = {$id}"); $pdo->exec("DELETE FROM n_bank_statement_line WHERE id = {$id}");
+    return [(int) $l['id_customer'], $l['match_state'], $docs];
+};
+$check(($r = $pay('WDT 202648123/2', '200')) === [123, 'matched', [902]], '« /2 » in the title : second invoice of client 123, not client 1232 : ' . json_encode($r));
+$check(($r = $pay('WDT 202648123 + 202648123/2', '300')) === [123, 'matched', [901, 902]], 'both invoices of the week in one transfer : ' . json_encode($r));
+$check(($r = $pay('WDT 202648123', '100')) === [123, 'matched', [901]], 'first invoice alone : ' . json_encode($r));
+$check(($r = $pay('WDT 2026481232', '200', 'Cukiernia Beta SPRL')) === [1232, 'matched', [903]], 'no slash : the payer decides (client 1232) : ' . json_encode($r));
+$check(($r = $pay('WDT 2026481232', '200', 'Piekarnia Alfa'))[2] === [902], 'no slash : the payer decides (client 123, slash dropped by the bank) : ' . json_encode($r));
+$check(($r = $pay('202648123 + 2026481232', '300', 'Piekarnia Alfa'))[1] === 'matched' && $r[0] === 123, 'payer with two of its numbers : ' . json_encode($r));
+$check(($r = $pay('202648123 + FV/2026/11/0142', '300', 'Piekarnia Alfa'))[1] === 'to_confirm', 'invoices of two different clients : still to confirm : ' . json_encode($r));
+$check(($r = $pay('WDT 2026481232', '200'))[1] === 'to_confirm' && $r[2] === [], 'no slash, payer unknown : to confirm, nothing guessed : ' . json_encode($r));
 
 $pdo->exec("DROP DATABASE {$db}");
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";

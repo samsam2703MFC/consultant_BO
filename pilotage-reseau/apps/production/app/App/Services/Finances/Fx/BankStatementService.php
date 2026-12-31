@@ -313,14 +313,27 @@ final class BankStatementService
         $found = [];
         if ($norm !== '') {
             [$w, $p] = $this->repo->docsInTitle($norm, $since);
-            foreach (array_merge($w, $p) as $d) if (self::inTitle($norm, (string) $d['doc_num'])) $found[$d['kind'] . ':' . $d['id']] = $d;
+            foreach (array_merge($w, $p) as $d) if (self::inTitle($title, (string) $d['doc_num'])) $found[$d['kind'] . ':' . $d['id']] = $d;
             foreach (PaymentProofParser::parse($title, (string) $line['booked_on'])['numbers'] as $fp) {
                 foreach ($p as $d) if (self::norm((string) $d['doc_num']) === self::norm($fp)) $found['proforma:' . $d['id']] = $d;
             }
-            // Numéro plus court contenu dans un plus long trouvé (« PF/1/01 » dans « PF/1/012 ») : on garde le long.
+            // Numéro plus court contenu dans un plus long trouvé (« PF/1/01 » dans « PF/1/012 ») : on garde le long, sauf si le
+            // court est aussi cité à part (« 202651123 + 202651123/2 » : les deux factures).
             foreach ($found as $k => $d) foreach ($found as $k2 => $d2) {
-                if ($k !== $k2 && strlen(self::norm((string) $d2['doc_num'])) > strlen(self::norm((string) $d['doc_num'])) && str_contains(self::norm((string) $d2['doc_num']), self::norm((string) $d['doc_num']))) unset($found[$k]);
+                $long = self::norm((string) $d2['doc_num']);
+                $short = self::norm((string) $d['doc_num']);
+                if (strlen($long) <= strlen($short) || !str_contains($long, $short)) continue;
+                $alone = array_filter(self::places($title, (string) $d['doc_num']), fn($p) => !array_filter(self::places($title, (string) $d2['doc_num']),
+                    fn($q) => $p >= $q && $p + strlen($short) <= $q + strlen($long)));
+                if (!$alone) unset($found[$k]);
             }
+        }
+        // Titre sans « / » : « 2026511232 » = client 1232, ou 2e facture du client 123. Le payeur tranche entre ces deux numéros
+        // (jamais entre deux numéros vraiment différents) ; payeur inconnu : à confirmer.
+        $byPayer = $customerId === null && count($found) > 1 && $payer !== null ? $this->customerByPayer($payer) : null;
+        if ($byPayer !== null) {
+            $own = array_map(fn($d) => self::norm((string) $d['doc_num']), array_filter($found, fn($d) => (int) $d['id_customer'] === $byPayer));
+            $found = array_filter($found, fn($d) => (int) $d['id_customer'] === $byPayer || !in_array(self::norm((string) $d['doc_num']), $own, true));
         }
         $owners = array_values(array_unique(array_map(fn($d) => (int) $d['id_customer'], $found)));
         if ($customerId === null && count($owners) === 1) $customerId = $owners[0];
@@ -459,19 +472,42 @@ final class BankStatementService
         return strtoupper((string) preg_replace('/[^0-9A-Za-z]/', '', $s));
     }
 
-    /** Numéro (6 caractères normalisés au moins) dans le titre normalisé, sans chiffre collé avant ou après. */
-    public static function inTitle(string $normTitle, string $docNum): bool
+    /** Numéro (6 caractères au moins, ponctuation ignorée) dans le titre, sans chiffre collé avant ou après. */
+    public static function inTitle(string $title, string $docNum): bool
+    {
+        return self::places($title, $docNum) !== [];
+    }
+
+    /**
+     * Où le numéro est cité (positions dans le titre normalisé). Un chiffre voisin n'est « collé » que si rien ne l'en sépare
+     * dans le titre écrit : « 202651123 + 202651124 » cite les deux.
+     * Numéro WDT = semaine + client, puis « /2 » pour la deuxième expédition : « 202651123/2 » (client 123) et « 2026511232 »
+     * (client 1232) ont les mêmes chiffres. Un numéro fait seulement de chiffres n'est jamais lu là où « / » ou « - » les coupe.
+     * @return list<int>
+     */
+    private static function places(string $title, string $docNum): array
     {
         $n = self::norm($docNum);
-        if (strlen($n) < 6) return false;
-        for ($pos = 0; ($p = strpos($normTitle, $n, $pos)) !== false; $pos = $p + 1) {
-            $before = $p > 0 ? $normTitle[$p - 1] : '';
-            $after = $normTitle[$p + strlen($n)] ?? '';
-            if (ctype_digit($n[0]) && $before !== '' && ctype_digit($before)) continue;
-            if (ctype_digit(substr($n, -1)) && $after !== '' && ctype_digit($after)) continue;
-            return true;
+        $len = strlen($n);
+        if ($len < 6) return [];
+        $chars = '';
+        $gap = [];
+        $sep = '';
+        foreach (str_split($title) as $c) {
+            if (!ctype_alnum($c)) { $sep .= $c; continue; }
+            $gap[strlen($chars)] = $sep;
+            $chars .= strtoupper($c);
+            $sep = '';
         }
-        return false;
+        $out = [];
+        for ($pos = 0; ($p = strpos($chars, $n, $pos)) !== false; $pos = $p + 1) {
+            $end = $p + $len;
+            if ($p > 0 && $gap[$p] === '' && ctype_digit($n[0]) && ctype_digit($chars[$p - 1])) continue;
+            if (isset($chars[$end]) && $gap[$end] === '' && ctype_digit($n[$len - 1]) && ctype_digit($chars[$end])) continue;
+            if (ctype_digit($docNum) && strpbrk(implode('', array_slice($gap, $p + 1, $len - 1)), '/-') !== false) continue;
+            $out[] = $p;
+        }
+        return $out;
     }
 
     /** Nombres de 3 chiffres et plus du titre, zéros de tête retirés, sans les années (19xx, 20xx). @return list<string> */
