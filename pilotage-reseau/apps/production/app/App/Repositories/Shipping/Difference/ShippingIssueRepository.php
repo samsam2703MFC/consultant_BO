@@ -67,6 +67,35 @@ final class ShippingIssueRepository extends WorkshopRepository
             ORDER BY d.established_date, d.id", [$since, $minAmount]);
     }
 
+    /**
+     * Documents dont la dernière lettre au client annonce un montant qui n'est plus le bon, parce que la marchandise comptée a
+     * changé depuis (second départ du jour, prix corrigé). Un paiement reçu après la lettre ne la rend pas fausse. $since :
+     * aussi les documents sans cas en cours, depuis ce jour.
+     * @return array<int, array{id_customer: ?int, established_date: string, issue: ?int, status: ?string, auto: bool, letter: float, amount: float, currency: string}>
+     */
+    public function outdatedLetters(?string $since = null): array
+    {
+        $rows = $this->all("SELECT d.id, d.id_customer, d.established_date, m.variables_json, i.id AS issue, i.status, i.decision IS NULL AND " . OrderShippingDifferenceProductRepository::autoNoteSql('i.note') . " AS auto,
+                COALESCE((SELECT SUM(COALESCE(p.invoiced_total_amount, p.invoiced_quantity * p.price_during_invoicing)) FROM document_order_shipping_difference_products p WHERE p.id_document_order_shipping_difference = d.id), 0) AS shipped,
+                COALESCE((SELECT " . self::amountSql() . " FROM document_order_shipping_difference_products p WHERE p.id_document_order_shipping_difference = d.id), 0) AS amount
+            FROM communication_message m JOIN document_order_shipping_difference d ON d.id = m.id_difference
+            LEFT JOIN n_shipping_issue i ON i.id_difference = d.id
+            WHERE m.id_difference IS NOT NULL AND m.status IN ('queued', 'processing', 'sent')
+              AND NOT EXISTS (SELECT 1 FROM communication_message n WHERE n.id_difference = m.id_difference AND n.id > m.id AND n.status IN ('queued', 'processing', 'sent'))
+              AND (i.status IN ('open', 'decided')" . ($since !== null ? ' OR d.established_date >= ?' : '') . ')', $since !== null ? [$since] : []);
+        $out = [];
+        foreach ($rows as $r) {
+            $said = json_decode((string) $r['variables_json'], true)['difference'] ?? [];
+            if (!isset($said['shipped'], $said['amount'], $said['type'])) continue; // list sprzed tej funkcji
+            $letter = ($said['type'] === 'zwrot' ? -1 : 1) * (float) $said['amount'];
+            if (abs((float) $r['shipped'] - (float) $said['shipped']) < 0.005 || abs((float) $r['amount'] - $letter) < 0.005) continue;
+            $out[(int) $r['id']] = ['id_customer' => $r['id_customer'] !== null ? (int) $r['id_customer'] : null, 'established_date' => (string) $r['established_date'],
+                'issue' => $r['issue'] !== null ? (int) $r['issue'] : null, 'status' => $r['status'], 'auto' => (bool) $r['auto'],
+                'letter' => round($letter, 2), 'amount' => round((float) $r['amount'], 2), 'currency' => strtoupper((string) ($said['currency'] ?? 'EUR'))];
+        }
+        return $out;
+    }
+
     /** Problèmes de livraison (tablette chauffeur) depuis $since, pas encore dans la file. */
     public function newDeliveryProblems(string $since): array
     {
@@ -186,7 +215,7 @@ final class ShippingIssueRepository extends WorkshopRepository
     public function amountChanges(float $minAmount): array
     {
         $covered = self::ON_PROFORMA;
-        return $this->all("SELECT x.*, {$covered} AS on_proforma FROM (SELECT i.id, i.status, " . self::amountSql('i.id_difference') . " AS amount, " . self::unpaidSql('i.id_difference') . " AS unpaid FROM n_shipping_issue i
+        return $this->all("SELECT x.*, {$covered} AS on_proforma FROM (SELECT i.id, i.status, i.id_difference, " . self::amountSql('i.id_difference') . " AS amount, " . self::unpaidSql('i.id_difference') . " AS unpaid FROM n_shipping_issue i
                 LEFT JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = i.id_difference
                 WHERE i.source = 'difference' AND i.decision IS NULL AND (i.status = 'open' OR (i.status = 'done' AND " . OrderShippingDifferenceProductRepository::autoNoteSql('i.note') . "))
                 GROUP BY i.id, i.status, i.id_difference) x

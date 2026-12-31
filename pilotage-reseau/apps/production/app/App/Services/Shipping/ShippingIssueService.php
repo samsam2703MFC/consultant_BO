@@ -51,6 +51,17 @@ final class ShippingIssueService
             $this->insert('difference', ['id_difference' => (int) $d['id']], $d['id_customer'], (string) $d['established_date'], $due, $admin ?: null);
             $out['differences']++;
         }
+        // List do klienta podaje kwotę, która już nie obowiązuje : sprawa jest otwarta, dopóki nie wyjdzie poprawiony list albo ktoś jej nie rozstrzygnie.
+        $outdated = $this->repo->outdatedLetters($since);
+        foreach ($outdated as $differenceId => $l) {
+            if ($l['issue'] === null) {
+                $admin ??= $this->repo->ownerFor('ADMINISTRACJA') ?? 0;
+                $this->insert('difference', ['id_difference' => $differenceId], $l['id_customer'], $l['established_date'], $due, $admin ?: null);
+                $out['differences']++;
+            } elseif ($l['status'] === 'done' && $l['auto']) {
+                $this->repo->update($l['issue'], ['status' => 'open', 'closed_at' => null, 'note' => null, 'due_on' => $due]);
+            }
+        }
         $logistics = null;
         foreach ($this->repo->newDeliveryProblems($since) as $s) {
             $logistics ??= $this->repo->ownerFor('LOGISTYKA') ?? 0;
@@ -66,6 +77,7 @@ final class ShippingIssueService
         // Wpłata po wysyłce (także częściowa) przelicza dokument różnic : nic do rozliczenia albo resztę ma nieopłacona proforma → sprawa zamyka się sama ; kwota wraca → otwiera się.
         foreach ($this->repo->amountChanges($min) as $c) {
             $open = $c['status'] === 'open';
+            if ($open && isset($outdated[(int) $c['id_difference']])) continue;
             $this->repo->update((int) $c['id'], $open ? ['status' => 'done', 'closed_at' => $now->format('Y-m-d H:i:s'), 'note' => $c['on_proforma'] && abs((float) $c['amount']) >= 0.005 ? OrderShippingDifferenceProductRepository::ON_PROFORMA : OrderShippingDifferenceProductRepository::NOTHING_LEFT]
                 : ['status' => 'open', 'closed_at' => null, 'note' => null, 'due_on' => $due]);
             if ($open) $out['closed']++;
@@ -79,7 +91,8 @@ final class ShippingIssueService
         $now ??= new DateTimeImmutable();
         $today = $now->format('Y-m-d');
         $status = isset(self::STATUSES[$filter]) ? $filter : null;
-        $items = array_map(fn($r) => $this->present($r, $today), $this->repo->list($status, $mine && $userId ? $userId : null));
+        $outdated = $this->repo->outdatedLetters();
+        $items = array_map(fn($r) => $this->present($r, $today) + ['letter_outdated' => $r['status'] !== 'done' && isset($outdated[(int) $r['id_difference']]) ? self::outdatedText($outdated[(int) $r['id_difference']]) : null], $this->repo->list($status, $mine && $userId ? $userId : null));
         return [
             'filter' => $status ?? 'all',
             'mine' => $mine,
@@ -197,6 +210,13 @@ final class ShippingIssueService
     {
         if ($issue['source'] === 'delivery') return 'delivery';
         return (float) $issue['amount'] < 0 ? 'refund' : 'collect';
+    }
+
+    /** Kwota z ostatniego listu do klienta i kwota teraz. */
+    public static function outdatedText(array $l): string
+    {
+        $money = fn(float $v) => ($v < 0 ? 'zwrot ' : ($v > 0 ? 'dopłata ' : '')) . number_format(abs($v), 2, ',', ' ') . ' ' . ($l['currency'] === 'EUR' ? '€' : $l['currency']);
+        return 'List do klienta podaje : ' . $money($l['letter']) . ', a teraz jest : ' . $money($l['amount']) . '. Wyślij klientowi poprawiony dokument.';
     }
 
     private function present(array $r, string $today): array

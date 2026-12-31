@@ -49,7 +49,10 @@ class PaymentReminderContextService
         if (!$wdt || !$client) throw new CustomException('Nie znaleziono danych klienta lub faktury WDT.', 'errors', 404);
 
         // Ta sama kwota co w PDF i w kolejce różnic : sumy pozycji minus wpłaty spoza tabeli (część proformy, nadpłata).
-        $cents = \App\Services\Document\OrderShippingDifferenceService::differenceSummary($this->productRepository->getAllByDifferenceId($differenceId))['difference_cents'];
+        $lines = $this->productRepository->getAllByDifferenceId($differenceId);
+        $cents = \App\Services\Document\OrderShippingDifferenceService::differenceSummary($lines)['difference_cents'];
+        // Wysłany towar w chwili listu : gdy się zmieni (drugi odjazd, cena), kwota z listu jest nieaktualna (ShippingIssueRepository::outdatedLetters).
+        $shipped = array_sum(array_map(fn($l) => (float) ($l['invoiced_total_amount'] ?? $l['invoiced_quantity'] * $l['price_during_invoicing']), $lines));
         $amount = round($cents / 100 - $this->productRepository->settlementOf($differenceId)['received'], 2);
         return [
             'id_customer' => (int)$difference['id_customer'], 'id_difference' => $differenceId, 'id_wdt' => (int)$log['id_wdt'],
@@ -65,7 +68,7 @@ class PaymentReminderContextService
                 'client' => ['company' => $client['company'], 'contact_name' => trim(($client['name'] ?? '') . ' ' . ($client['surname'] ?? ''))],
                 'document' => ['number' => (string)$differenceId, 'date' => (string)($difference['established_date'] ?? '')],
                 'invoice' => ['number' => $wdt['doc_num'], 'date' => (string)($wdt['invoiced_date'] ?? $wdt['established_date'] ?? '')],
-                'difference' => ['amount' => number_format(abs($amount), 2, '.', ''), 'currency' => $wdt['currency'] ?? 'EUR', 'type' => $amount >= 0 ? 'dopłata' : 'zwrot'],
+                'difference' => ['amount' => number_format(abs($amount), 2, '.', ''), 'currency' => $wdt['currency'] ?? 'EUR', 'type' => $amount >= 0 ? 'dopłata' : 'zwrot', 'shipped' => number_format($shipped, 2, '.', '')],
                 'company' => ['name' => 'ATELIER WRO01 SP. Z O.O.'], 'today' => ['date' => date('Y-m-d')]
             ]
         ];

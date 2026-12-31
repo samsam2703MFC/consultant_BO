@@ -15,6 +15,7 @@ use App\Services\Communication\PaymentReminderAutoService;
 use App\Services\Document\DifferenceRebuildService;
 use App\Services\Document\ProformaPaidService;
 use App\Services\Document\ProformaService;
+use App\Services\Shipping\ShippingIssueService;
 
 /**
  * Kreator « Płatności dnia » [230] (Administracja, codziennie) — trzy kroki :
@@ -73,12 +74,14 @@ final class PaymentsDayService
         $paid = $this->repo->paymentsRecorded($day);
         $paidSum = array_sum(array_map(fn($p) => (float) ($p['amount'] ?? 0), $paid));
         $diffs = [];
+        $outdated = $this->issues->outdatedLetters();
         foreach (['open', 'decided'] as $status) {
             foreach ($this->issues->list($status, null, 100) as $i) {
                 $amount = $i['amount'] !== null ? round((float) $i['amount'], 2) : null;
                 $diffs[] = ['id' => (int) $i['id'], 'source' => $i['source'], 'client' => $i['customer'], 'status' => $i['status'], 'decision' => $i['decision'],
                     'amount' => $amount, 'currency' => $i['currency'] ?: 'EUR', 'kind' => $i['source'] === 'delivery' ? 'delivery' : ($amount !== null && $amount < 0 ? 'refund' : 'extra'),
-                    'opened_on' => $i['opened_on'], 'due_on' => $i['due_on'], 'owner' => $i['owner_name'], 'wdt' => $i['wdt_number'], 'reason' => $i['reason']];
+                    'opened_on' => $i['opened_on'], 'due_on' => $i['due_on'], 'owner' => $i['owner_name'], 'wdt' => $i['wdt_number'], 'reason' => $i['reason'],
+                    'letter' => isset($outdated[(int) $i['id_difference']]) ? ShippingIssueService::outdatedText($outdated[(int) $i['id_difference']]) : null];
             }
         }
         foreach ($this->repo->surpluses($day) as $s) {

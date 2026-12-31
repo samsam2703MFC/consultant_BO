@@ -39,6 +39,7 @@ final class OutgoingMessageService
             'id_proforma' => $links['id_proforma'] ?? null,
             'id_invoice' => $links['id_invoice'] ?? null,
             'id_wdt' => $links['id_wdt'] ?? null,
+            'id_difference' => $links['id_difference'] ?? null,
             'id_email_account' => $account['id'] ?? null,
             'recipient_email' => $message['recipient'],
             'sender_email' => $account['from_email'] ?? null,

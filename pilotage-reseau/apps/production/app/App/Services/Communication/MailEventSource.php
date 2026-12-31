@@ -297,7 +297,7 @@ final class MailEventSource
             'emails' => $this->emails($client),
             'variables' => $variables,
             'attachment' => null,
-            'links' => ['id_wdt' => $context['id_wdt'] ?? null],
+            'links' => ['id_wdt' => $context['id_wdt'] ?? null, 'id_difference' => $differenceId],
             'docs' => ['diff' => ['id' => $differenceId]],
         ];
     }

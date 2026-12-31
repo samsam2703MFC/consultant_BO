@@ -447,6 +447,34 @@ try {
     $paid($pf, 55.0);
     $check($case($s) === ['open', -11.5], 'payée de nouveau : le cas revient ' . json_encode($case($s)));
 
+    // Lettre automatique partie entre les deux départs : le cas reste visible jusqu'à la lettre corrigée.
+    $letter = function (int $shipment) use ($c, $diffId): int {
+        $x = $c->get(App\Services\Communication\MailEventSource::class)->context('difference_issued', ['id' => $diffId($shipment)]);
+        return $c->get(App\Services\Communication\OutgoingMessageService::class)->queue(['message_type' => 'delivery_difference', 'template' => [], 'recipient' => 'client@example.invalid', 'subject' => 'x', 'body' => 'x',
+            'variables' => $x['variables'], 'id_customer' => $x['id_customer'], 'links' => $x['links'], 'created_by' => 'automat:DIFFERENCE_TO_CLIENT']);
+    };
+    $notice = fn(int $shipment): ?string => array_column($issues->overview('all', false, null)['items'], 'letter_outdated', 'id_difference')[$diffId($shipment)] ?? null;
+    foreach (['cas pas encore dans la file' => false, 'cas déjà dans la file' => true] as $label => $seen) {
+        $d = $seen ? '2026-12-21' : '2026-12-20';
+        $order(14, $d, [1 => 4, 2 => 3], ['id_proforma' => $proforma(14, 'paid', [1 => [4, 46.0], 2 => [3, 75.0]])]);
+        $pallet(14, $d, 2, [1 => 4]); $s = (int) $try($input(14, $d));
+        if ($seen) $check($case($s) === ['open', -75.0], '75,00 à rendre');
+        $letter($s);
+        if ($seen) $check($case($s) === ['open', -75.0] && $notice($s) === null, 'lettre juste : pas d\'avertissement');
+        $pallet(14, $d, 2, [2 => 3]); $try($input(14, $d));
+        $check($case($s) === ['open', 0.0] && str_contains((string) $notice($s), 'zwrot 75,00 €') && str_contains((string) $notice($s), 'teraz jest : 0,00 €'), $label . ' : la lettre promet 75,00 qui ne sont plus dus, le cas reste à décider ' . json_encode([$case($s), $notice($s)], JSON_UNESCAPED_UNICODE));
+        $check(in_array($diffId($s), array_map(fn($x) => (int) $one("SELECT id_difference FROM n_shipping_issue WHERE id = {$x['id']}"), array_filter($pay->data('2026-12-20')['differences'], fn($x) => ($x['letter'] ?? null) !== null)), true), $label . ' : dit aussi dans Płatności dnia');
+        $letter($s);
+        $check($case($s) === ['done', 0.0] && $notice($s) === null, $label . ' : lettre corrigée partie, le cas se ferme tout seul');
+    }
+    // Un paiement après la lettre ne la rend pas fausse.
+    $d = '2026-12-22';
+    $pf = $proforma(14, 'issued', [1 => [10, 115.0]]);
+    $order(14, $d, [1 => 10], ['id_proforma' => $pf]);
+    $pallet(14, $d, 2, [1 => 10]); $s = (int) $try($input(14, $d));
+    $letter($s); $paid($pf, 115.0);
+    $check($asked($s) === 0.0 && $case($s) === null, 'somme demandée puis payée : aucun cas ' . json_encode($case($s)));
+
     // Commande réduite sous la somme déjà payée : le trop-perçu suit la nouvelle proforma jusqu'au dokument różnic.
     $d = '2026-12-17';
     $old = $proforma(15, 'issued', [1 => [10, 115.0]]);
