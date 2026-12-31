@@ -145,7 +145,7 @@
             || p.photos.some(x => x.state !== 'ok'));
         const quiet = D.people.filter(p => !problems.includes(p));
         const rows = (showAll ? D.people : problems).map(dayRow).join('');
-        const table = D.people.length ? `<div class="tm-card tm-scroll"><table class="table tm-table">
+        const table = D.people.length ? `<div class="tm-card tm-scroll"><table class="table tm-table tm-day">
             <thead><tr><th>Pracownik</th><th>Grupa</th><th class="text-center">Wejście</th><th class="text-center">Wyjście</th><th class="text-end">Godziny</th>
                 <th class="text-end">Plan</th><th class="text-end">Różnica</th><th class="tm-col-reason">Powód nadgodzin / nieobecności</th>${D.clothes ? '<th>Odzież</th>' : ''}<th>Stan</th></tr></thead>
             <tbody>${rows || ''}

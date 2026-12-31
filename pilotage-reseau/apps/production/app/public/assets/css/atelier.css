@@ -3782,6 +3782,10 @@ button.rk-bar { cursor: pointer; } button.rk-bar:hover { background: #faf6f2; } 
 .tm-group { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .tm-group::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--g); }
 .tm-col-reason { min-width: 240px; }
+/* Dzień : z kolumną « Odzież » wszystko (razem ze stanem) mieści się od 1280 px bez przewijania. */
+.tm-table.tm-day > thead > tr > th, .tm-table.tm-day > tbody > tr > td { padding-left: 7px; padding-right: 7px; }
+.tm-table.tm-day > thead > tr > th { letter-spacing: .02em; }
+.tm-day .tm-col-reason { min-width: 170px; white-space: normal !important; }
 .tm-reason { display: grid; gap: 4px; max-width: 320px; }
 .tm-need-select { outline: 2px solid #B0792A; outline-offset: -1px; }
 .tm-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 18px; }
