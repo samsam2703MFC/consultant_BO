@@ -25,6 +25,8 @@
     }
 
     const t = (k, p) => api.t(k, p);
+    // Katalog sieci franczyzowej : null bez aktywnego połączenia (moduł niewczytany), wtedy nic się nie zmienia.
+    const catalog = el.dataset.catalog && window.TfbFranchiseCatalog ? window.TfbFranchiseCatalog(el, api, ui) : null;
     // Postes où l'étape a une température : four, pousse, froid, surgélation (comme l'API).
     const TEMPERATURE_TYPES = ['four', 'fermentation', 'froid', 'surgelation'];
     const wsType = (id) => (state.workstations.find(w => w.id === id) || {}).type;
@@ -69,18 +71,22 @@
     const openCats = () => { try { return new Set(JSON.parse(window.sessionStorage.getItem(OPEN_KEY) || '[]')); } catch (e) { return new Set(); } };
     const keepOpen = (set) => { try { window.sessionStorage.setItem(OPEN_KEY, JSON.stringify([...set])); } catch (e) { /* stockage indisponible */ } };
 
+    const listShown = () => listData && el.querySelector('[data-filters] [name=erp]');
+
     async function renderList() {
         const params = new URLSearchParams(location.hash.split('?')[1] || '');
         const group = params.get('group_id') || '';
         // Produkty nieaktywne w ERP (dawne listy produktów ERP) : erp=inactive albo erp=all.
         const erp = ['inactive', 'all'].includes(params.get('erp')) ? params.get('erp') : '';
-        if (!listData || listData.group !== group || listData.erp !== erp) {
+        const reload = !listData || listData.group !== group || listData.erp !== erp;
+        if (reload) {
             el.innerHTML = header(newProductBtn()) + viewTabs('list') + `<p class="text-muted">${esc(t('loading'))}</p>`;
             const q = group ? '?group_id=' + group : '';
             const qo = new URLSearchParams({...(group ? {group_id: group} : {}), ...(erp ? {erp} : {})}).toString();
             const [cards, overview] = await Promise.all([api.list('/produits/items' + q), api.get('/produits/stock-overview' + (qo ? '?' + qo : ''))]);
             listData = {group, erp, cards: cards.data, overview};
         }
+        if (catalog) await catalog.load(params.get('network'), reload);
         drawList(params);
         // Z ekranu « gotowe » [201] : wiersz produktu zaznaczony.
         const focus = params.get('focus');
@@ -96,17 +102,18 @@
         const erp = listData.erp;
         const n = (v, d) => ui.fmt(v, d ?? 1, api.lang);
         const cardOf = new Map(listData.cards.filter(c => c.final_product_id).map(c => [c.final_product_id, c]));
+        const inCatalog = params.get('catalog') || '';
         const keep = (name, card) => (!search || name.toLowerCase().includes(search)) && (!status || (card && card.settings.status === status));
         const cats = type === 'semi' ? [] : listData.overview.categories.filter(c => !category || String(c.id ?? 0) === category).map(c => ({key: 'c' + (c.id ?? 0), name: c.name || t('st.no_category'),
-            rows: c.items.map(i => ({semi: false, i, card: cardOf.get(i.final_product_id) || null})).filter(r => keep(r.i.name, r.card))}));
-        if (type !== 'product' && !category && erp !== 'inactive') cats.push({key: 'semi', name: t('list.semi'),
+            rows: c.items.map(i => ({semi: false, i, card: cardOf.get(i.final_product_id) || null})).filter(r => keep(r.i.name, r.card) && (!catalog || catalog.matches(r.i.final_product_id, inCatalog)))}));
+        if (type !== 'product' && !category && erp !== 'inactive' && !(catalog && inCatalog)) cats.push({key: 'semi', name: t('list.semi'),
             rows: listData.cards.filter(c => c.item_type === 'semi').map(c => ({semi: true, i: null, card: c})).filter(r => keep(r.card.name, r.card))});
         const shown = cats.filter(c => c.rows.length);
         const params0 = listData.overview.params;
         const overviewItems = listData.overview.categories.flatMap(c => c.items);
         const mtsCount = overviewItems.filter(i => i.mode === 'MTS').length;
         const opened = openCats();
-        const isOpen = (c) => search !== '' || category !== '' || opened.has(c.key);
+        const isOpen = (c) => search !== '' || category !== '' || (catalog && inCatalog) || opened.has(c.key);
         const batchOf = (r) => r.semi ? r.card.settings.batch_multiple : r.i.batch;
         const link = (r) => r.card ? `#/item/${r.card.id}/${r.card.settings.status === 'validated' ? 8 : Math.max(1, r.card.settings.wizard_step)}` : `#/product/${r.i.final_product_id}`;
         // Menu ⋯ produktu : dawna lista produktów ERP (receptura, karta techniczna, pracochłonność, aktywność, usunięcie).
@@ -118,6 +125,7 @@
                     : `<button type="button" role="menuitem" disabled><i class="bi bi-file-earmark-arrow-down"></i>${esc(t('row.no_recipe'))}</button>`}
                 <div class="tfb-workload" title="${esc(t('row.workload_help'))}"><span>${esc(t('row.workload'))}</span>${[1, 2, 3, 4, 5].map(v => `<button type="button" role="menuitem" data-act="workload" data-value="${v}" class="${(i.workload_points ?? 3) === v ? 'active' : ''}" aria-pressed="${(i.workload_points ?? 3) === v}">${v}</button>`).join('')}</div>
                 ${canToggle ? `<button type="button" role="menuitem" data-act="active"><i class="bi ${i.erp_active ? 'bi-toggle-off' : 'bi-toggle-on'}"></i>${esc(t(i.erp_active ? 'row.deactivate' : 'row.activate'))}</button>` : ''}
+                ${catalog ? catalog.menu() : ''}
                 <hr>
                 <a role="menuitem" class="at-more-danger" href="${root}/products/${i.final_product_id}/delete"><i class="bi bi-trash"></i>${esc(t('row.delete'))}</a>
             </div></div>`;
@@ -131,7 +139,7 @@
             const inactive = r.semi ? r.card.erp.active === false : !r.i.erp_active;
             return `<tr data-row="${r.semi ? 's' + r.card.id : 'p' + r.i.final_product_id}">
                 <td><a href="${link(r)}"><strong>${esc(name)}</strong></a>${inactive ? ` <span class="badge bg-secondary">${esc(t('erp.inactive'))}</span>` : ''}
-                    <div class="small text-muted">${esc(groupName(groupId))}${ppc ? ' · ' + esc(t('st.ppc', {ppc})) : ''}</div></td>
+                    <div class="small text-muted">${esc(groupName(groupId))}${ppc ? ' · ' + esc(t('st.ppc', {ppc})) : ''}</div>${catalog && !r.semi ? catalog.badge(r.i.final_product_id) : ''}</td>
                 <td class="text-center">${r.semi ? '<span class="text-muted">—</span>' : `<div class="form-check form-switch d-inline-block m-0" title="${esc(r.i.never_frozen ? t('f.never_frozen') : t('st.toggle_help'))}">
                     <input class="form-check-input" type="checkbox" role="switch" data-mts ${r.i.mode === 'MTS' ? 'checked' : ''} ${r.i.never_frozen ? 'disabled' : ''} aria-label="${esc(t('mode.MTS'))}"></div>
                     <div class="small ${r.i.mode === 'MTS' ? 'text-success' : 'text-muted'}">${esc(r.i.mode === 'MTS' ? t('st.mts') : t('st.mto'))}</div>`}</td>
@@ -161,6 +169,7 @@
                 <select class="form-select form-select-sm" name="category" aria-label="${esc(t('list.category'))}"><option value="">${esc(t('list.category'))}: ${esc(t('all'))}</option>
                     ${state.erp.categories.map(c => `<option value="${c.id}" ${category === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
                 <select class="form-select form-select-sm" name="erp" aria-label="${esc(t('list.erp'))}">${['', 'inactive', 'all'].map(v => `<option value="${v}" ${erp === v ? 'selected' : ''}>${esc(t('list.erp'))}: ${esc(t('list.erp.' + (v || 'active')))}</option>`).join('')}</select>
+                ${catalog ? catalog.filters(params) : ''}
             </form>
             <div class="tfb-stock-bar card"><div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
                 <div>${esc(t('st.params', {min: n(params0.min_weeks), max: n(params0.max_weeks), weeks: params0.weeks}))}
@@ -238,6 +247,7 @@
                 if (data.workload_points) i.workload_points = data.workload_points; else i.erp_active = data.active === 1;
                 drawList(params);
                 ui.notify(true, t('saved'));
+                if (catalog && 'active' in data) catalog.afterSave(i.final_product_id).then(() => { if (listShown()) renderList(); });
             } catch (err) { ui.notify(false, err.message); }
         };
         const rows = shown.flatMap(c => c.rows);
@@ -245,6 +255,7 @@
             const r = rows.find(x => (x.semi ? 's' + x.card.id : 'p' + x.i.final_product_id) === tr.dataset.row);
             tr.querySelector('[data-mts]')?.addEventListener('change', (e) => modeSwitch(e.target, r.i, (i, body, ok) => save(r, body, ok)));
             tr.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => erpAction(r.i, b)));
+            tr.querySelector('[data-catalog-open]')?.addEventListener('click', () => catalog.open(r.i.final_product_id, r.i.name, () => { if (listShown()) drawList(params); }));
             const input = tr.querySelector('[data-batch]');
             input.addEventListener('change', () => {
                 const v = ui.num(input.value);
@@ -831,6 +842,7 @@
                 ${state.erp.label_types.map(v => `<option value="${v}" ${v === e.label_type ? 'selected' : ''}>${esc(t('p.label_type.' + v))}</option>`).join('')}</select></label>
             <label>${esc(t('p.shelf_life'))}<input class="form-control" name="shelf_life" data-field="shelf_life" type="number" min="1" max="3650" step="1" inputmode="numeric" required value="${e.shelf_life ?? ''}"></label>
             <p class="form-text tfb-full">${esc(t('p.help'))}</p>
+            ${catalog && item.can_edit ? catalog.notice() : ''}
             ${nav(1)}</form>
             ${item.final_product_id ? '<section class="tfb-media" data-media></section>' : ''}`;
         if (item.final_product_id) mediaBlock(body.querySelector('[data-media]'), item.final_product_id);
@@ -842,6 +854,8 @@
             for (const f of ['category_id', 'section_id', 'shelf_life']) { const v = ui.num(form[f].value); if (v !== null) data[f] = v; }
             try {
                 await api.put(`/produits/items/${item.id}/product`, data);
+                // Tylko pola, które są w katalogu sieci ; ekran nie czeka na odpowiedź sieci.
+                if (catalog && (data.name !== e.name || (data.category_id ?? e.category_id) !== e.category_id || (data.shelf_life ?? e.shelf_life) !== e.shelf_life)) catalog.afterSave(item.final_product_id);
                 await saveSettings(form, {}, 2);
             } catch (err) { fail(form, err); }
         });
@@ -937,6 +951,7 @@
                 ${out(t('l.labour_carton'), c.labour_s_per_carton ? ui.duration(c.labour_s_per_carton, api) : '—')}
             </div>
             <p class="form-text tfb-full">${esc(t('help.logistics'))}</p>
+            ${catalog && item.can_edit ? catalog.notice() : ''}
             ${nav(2)}</form>`;
         const form = body.querySelector('[data-form]');
         // Sprawdzenie : sztuk w opakowaniu × opakowań w kartonie = sztuk w kartonie (nie blokuje zapisu).
@@ -961,6 +976,7 @@
             data.storage = form.storage.value || null;
             try {
                 await api.put(`/produits/items/${item.id}/logistics`, data);
+                if (catalog && ['weight', 'ppc'].some(f => f in data && Number(data[f]) !== Number(e[f] ?? 0))) catalog.afterSave(item.final_product_id);
                 await saveSettings(form, {}, 3);
             } catch (err) { fail(form, err); }
         });
@@ -1819,7 +1835,16 @@
             else if (path === '/stock') await renderStock();
             else if (path === '/levels') await renderLevels();
             else if (path === '/categories') await renderCategories();
-            else if ((m = path.match(/^\/product\/(\d+)$/))) await openProduct(Number(m[1]), Number(new URLSearchParams(hash.split('?')[1] || '').get('step')) || 1);
+            else if ((m = path.match(/^\/product\/(\d+)$/))) {
+                const q = new URLSearchParams(hash.split('?')[1] || '');
+                const step = Number(q.get('step')) || 1;
+                // Produkt właśnie utworzony : najpierw adres bez created, żeby odświeżenie strony nie wysłało go drugi raz.
+                if (q.get('created') === '1') {
+                    history.replaceState(null, '', `#${path}?step=${step}`);
+                    if (catalog) catalog.afterSave(Number(m[1]));
+                }
+                await openProduct(Number(m[1]), step);
+            }
             else if ((m = path.match(/^\/item\/(\d+)\/([1-9])$/))) await renderItem(Number(m[1]), Number(m[2]));
             else await renderList();
         } catch (err) {

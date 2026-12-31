@@ -6,6 +6,13 @@ return function(RouteCollector $r) {
     // Listy produktów ERP (wszystkie / kategorii) : lista w Kartach produktów (filtry kategorii i aktywności w ERP).
     $r->addRoute('GET', '/products/all', ['redirect' => '/workshop/products#/?erp=all']);
 
+    // Katalog sieci franczyzowej : stan, porównanie i wysyłka jednego produktu ; publish-saved = po zapisie (gdy włączone).
+    $sync = App\Controllers\Web\Product\ProductSynchronizationController::class;
+    $r->addRoute('GET', '/ajax/products/catalog-states', ['controller' => $sync, 'method' => 'states']);
+    $r->addRoute('POST', '/ajax/products/{id:\d+}/synchronize', ['controller' => $sync, 'method' => 'synchronize']);
+    $r->addRoute('POST', '/ajax/products/{id:\d+}/compare', ['controller' => $sync, 'method' => 'compare']);
+    $r->addRoute('POST', '/ajax/products/{id:\d+}/publish-saved', ['controller' => $sync, 'method' => 'publishSaved']);
+
     $r->addRoute('GET', '/products/new', [
         'controller' => App\Controllers\Web\Product\ProductController::class,
         'method'     => 'newProduct'

@@ -25,7 +25,7 @@
 {% if tablet ?? false %}<nav class="tfb-tablet-bar"><a href="{{ root }}/tablet/quality">← Tablet jakości</a><span>Karty produktów — te same co w ERP</span></nav>{% endif %}
 <section class="section tfb">
     {# Application du module atelier : tout passe par l'API, rien n'est lu en base ici. #}
-    <div id="tfbProducts" class="tfb-app" data-root="{{ root }}" data-api-base="{{ api_base }}" data-user="{{ session_user }}" data-labels="workshop" data-can-toggle="{{ can_toggle ? 1 : 0 }}"{% if start_view is defined %} data-start-view="{{ start_view }}"{% endif %}>
+    <div id="tfbProducts" class="tfb-app" data-root="{{ root }}" data-api-base="{{ api_base }}" data-user="{{ session_user }}" data-labels="workshop" data-can-toggle="{{ can_toggle ? 1 : 0 }}"{% if start_view is defined %} data-start-view="{{ start_view }}"{% endif %}{% if catalog ?? null %} data-catalog="{{ catalog|json_encode }}"{% endif %}>
         {# [456] Plus de région « live » sur toute l'application (chaque redessin était relu) ; les messages passent par ui.notify. #}
         <p class="text-muted">Wczytywanie…</p>
     </div>
@@ -37,5 +37,6 @@
 <script src="{{ root }}/assets/js/pallet-views.js?v={{ asset_v() }}"></script>
 {# [460] C-13 : okno « Nowy półprodukt » wspólne z listą półproduktów i asystentem produktu. #}
 <script src="{{ root }}/assets/js/product/semi-quick.js?v={{ asset_v() }}"></script>
+{% if catalog ?? null %}<script src="{{ root }}/assets/js/workshop/franchise-catalog.js?v={{ asset_v() }}"></script>{% endif %}
 <script src="{{ root }}/assets/js/workshop/products.js?v={{ asset_v() }}"></script>
 {% endblock %}

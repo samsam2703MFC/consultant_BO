@@ -152,6 +152,9 @@
                             </div>
 
                         </div>
+                        <?php if (!empty($catalog_targets)): ?>
+                            <p class="form-text mt-3 mb-0"><i class="bi bi-diagram-3" aria-hidden="true"></i> Po zapisie produkt trafi też do katalogu sieci: <?= htmlspecialchars(implode(', ', $catalog_targets), ENT_QUOTES, 'UTF-8') ?>. Cen sprzedaży do sieci nie wysyłamy.</p>
+                        <?php endif; ?>
                         <div class="row mt-4">
                             <div class="col-12">
                                 <button class="btn btn-primary">Utwórz</button>

@@ -202,6 +202,7 @@
                     <i class="bi bi-shield-check"></i><strong>Produkt i receptura powstaną razem, w jednej transakcji.</strong>
                     Jeśli zapis receptury (lub jej spłaszczenie, etykieta czy przeliczenie kosztu) się nie uda, produkt też nie zostanie utworzony — nic nie zostanie zapisane.
                     Po zapisie asystent przechodzi do karty produktu: logistyka kartonu i palety, produkcja na zamówienie czy na stan, grupa i wypiek, etapy pracy z czasami (Gantt), ceny (standardowa, klientów, PPWR, Belgia) i zatwierdzenie. Kalkulacja receptury jest dostępna w kroku „Receptura”.
+                    {% if catalog_targets ?? [] %}<br>Produkt trafi też do katalogu sieci: {{ catalog_targets|join(', ') }}. Cen sprzedaży do sieci nie wysyłamy.{% endif %}
                 </div>
             </div>
 

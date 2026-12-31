@@ -9,6 +9,7 @@ use App\Domain\Client\Order\OpenOrders;
 use App\Domain\Stock\ToProduce;
 
 use App\Repositories\Analysis\WdtSalesRepository;
+use App\Repositories\Integration\FranchiseCatalogState;
 
 /**
  * Articles planifiables (n_prod_item) : un produit fini ou un semi-fini de l'ERP, avec ses
@@ -157,6 +158,7 @@ final class ItemRepository extends WorkshopRepository
         if (!$data) return;
         $set = implode(', ', array_map(fn($c) => "{$c} = ?", array_keys($data)));
         $this->db->prepare("UPDATE final_product SET {$set} WHERE id = ?")->execute([...array_values($data), $finalProductId]);
+        FranchiseCatalogState::markProduct($this->db, $finalProductId, $data);
     }
 
     /** Kartony produktu wysłane (WDT bez duplikatów) w ostatnich $days dniach, bez dzisiaj. */
@@ -275,6 +277,7 @@ final class ItemRepository extends WorkshopRepository
         if (!$data) return;
         $set = implode(', ', array_map(fn($c) => "{$c} = ?", array_keys($data)));
         $this->db->prepare("UPDATE final_product SET {$set} WHERE id = ?")->execute([...array_values($data), $finalProductId]);
+        FranchiseCatalogState::markProduct($this->db, $finalProductId, $data);
     }
 
     public function steps(int $itemId): array

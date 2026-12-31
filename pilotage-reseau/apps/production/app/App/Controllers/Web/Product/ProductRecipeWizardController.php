@@ -34,7 +34,8 @@ class ProductRecipeWizardController extends BaseController
         private \App\Repositories\Workshop\RecipeProducerRepository $producers,
         private RecipeUnitCheckService     $unitCheck,
         private \App\Services\DevCard\DevCardCostService $cardCost,
-        private \App\Repositories\Workshop\DevCardRepository $cards
+        private \App\Repositories\Workshop\DevCardRepository $cards,
+        private \App\Services\Integration\FranchiseApplicationService $franchise
     )
     {
     }
@@ -61,6 +62,8 @@ class ProductRecipeWizardController extends BaseController
             // Zakresy logistyki — ta sama walidacja co Karta produktu (App\Domain\Product\ProductLogistics)
             'logisticsRanges' => \App\Domain\Product\ProductLogistics::RANGES,
             'shelfLife' => \App\Domain\Product\ProductLogistics::SHELF_LIFE,
+            // Sieci, do których nowy produkt pójdzie po zapisie (pusta lista = wysyłka po zapisie wyłączona).
+            'catalog_targets' => array_column($this->franchise->autoPushTargets(), 'name'),
         ]);
     }
 
@@ -144,7 +147,7 @@ class ProductRecipeWizardController extends BaseController
         }
 
         // Ciąg dalszy w tym samym kreatorze : karta produktu od logistyki (tryb, grupa, etapy i czasy).
-        return $this->json($created + ['redirect' => ROOT . '/workshop/products#/product/' . $created['id_product'] . '?step=2']);
+        return $this->json($created + ['redirect' => ROOT . '/workshop/products#/product/' . $created['id_product'] . '?step=2&created=1']);
     }
 
     /** GET /ajax/products/recipe-check : produkty, których receptura wygląda na 1 sztukę zamiast 1 kartonu [201]. */
