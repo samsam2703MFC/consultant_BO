@@ -341,7 +341,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     + '<option value="now"' + (c.lateShip.has(o.id) ? ' selected' : '') + '>jedzie teraz — w tym WDT</option>'
                     + (o.shop ? '' : '<option value="past"' + (c.late.has(o.id) ? ' selected' : '') + '>już wyjechało wcześniej — tylko zamknij</option>') + '</select>'
                     + (o.shop ? '<span class="text-muted"><i class="bi bi-shop"></i> Sklep czeka na tę dostawę. Jeśli wyjechała wcześniej, użyj « Wyślij z fakturą » na liście zamówień.</span>' : '') + '</label>').join('')
-                + '<span class="d-block small text-muted" style="margin:4px 0 0 18px">« Już wyjechało » : zamówienie zostanie zamknięte bez WDT.</span></div>' : '';
+                + (late.some((o) => !o.shop) ? '<span class="d-block small text-muted" style="margin:4px 0 0 18px">« Już wyjechało » : zamówienie zostanie zamknięte bez WDT.</span>' : '') + '</div>' : '';
             // Żadnego zamówienia na ten dzień : przeniesione po spakowaniu palet. Można dołączyć to z późniejszą datą.
             c.early ??= new Set();
             const later = p.next_orders || [];
@@ -736,7 +736,19 @@ document.addEventListener('DOMContentLoaded', function () {
         renderDone();
     }
 
+    // Pasek etapów dnia u góry strony : ten sam co po odświeżeniu, żeby nie mówił « 0 / 4 » po utworzeniu dokumentów.
+    async function refreshDaySteps() {
+        const bar = document.querySelector('.at-day-steps');
+        if (!bar) return;
+        try {
+            const r = await fetch(location.pathname + '?date=' + encodeURIComponent(state.date), { credentials: 'same-origin' });
+            const fresh = r.ok ? new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('.at-day-steps') : null;
+            if (fresh) bar.replaceWith(fresh);
+        } catch (err) { /* tylko informacja : zostaje poprzedni pasek */ }
+    }
+
     function renderDone() {
+        refreshDaySteps();
         const ok = state.runList.filter((c) => c.result && c.result.status === 'ok');
         const fail = state.runList.filter((c) => c.result && c.result.status === 'fail');
         const unknown = state.runList.filter((c) => c.result && c.result.status === 'unknown');
