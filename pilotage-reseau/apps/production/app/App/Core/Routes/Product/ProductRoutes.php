@@ -4,6 +4,7 @@ use FastRoute\RouteCollector;
 return function(RouteCollector $r) {
 
     // Listy produktów ERP (wszystkie / kategorii) : lista w Kartach produktów (filtry kategorii i aktywności w ERP).
+    $r->addRoute('GET', '/products', ['redirect' => '/workshop/products#/?erp=all']);
     $r->addRoute('GET', '/products/all', ['redirect' => '/workshop/products#/?erp=all']);
 
     $r->addRoute('GET', '/products/new', [
