@@ -1,4 +1,8 @@
-<?php $this->view("page_components/header"); ?>
+<?php
+$this->view("page_components/header");
+$h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+$belowPdf = array_filter($rows ?: [], fn($r) => $r['is_available'] && $r['price'] > 0 && $r['price'] < $pdf_min_price);
+?>
 <style>
     .price-warning {
         color: #f39c12; /* żółty */
@@ -30,6 +34,19 @@
                 <h4 class="card-title">Edytuj cenę produktu</h4>
             </div>
             <div class="card-body">
+                <?php if (!empty($notice)): ?>
+                    <div class="alert alert-success" role="status"><?= $h($notice) ?></div>
+                <?php endif; ?>
+                <?php if ($rows === false): ?>
+                    <div class="alert alert-danger" role="alert">Nie udało się odczytać cennika. Odśwież stronę.</div>
+                <?php endif; ?>
+                <?php if (!empty($shop)): ?>
+                    <div class="alert alert-warning" role="note">Cena nie trafia do sklepu. Ten klient zamawia po cenach ze swojego sklepu, więc zmiana tutaj zmienia tylko cennik w ERP.
+                        Cenę w sklepie zmienia <?php if ($shop['path']): ?><a href="<?= ROOT . $h($shop['path']) ?>"><?= $h($shop['screen']) ?></a><?php else: ?><?= $h($shop['screen']) ?> (brak dostępu : poproś administratora)<?php endif; ?>.</div>
+                <?php endif; ?>
+                <?php if ($belowPdf): ?>
+                    <p class="text-muted small mb-2">Cennik PDF pomija produkty z ceną poniżej <?= (int) $pdf_min_price ?> € : u tego klienta <?= count($belowPdf) ?>.</p>
+                <?php endif; ?>
                 <div class="row">
                     <div class="col-2"></div>
                     <div class="col-8">
@@ -39,7 +56,7 @@
 
                     <div class="col-4"></div>
                     <div class="col-4 text-center">
-                        <h4 id="client_name"><?=$client['company']?></h4>
+                        <h4 id="client_name"><?= $h($client['company'] ?? '') ?></h4>
                     </div>
                 </div>
                 <div class="row mt-5">
@@ -98,10 +115,11 @@
                                             <?php endif; ?>
                                         </td>
                                         <td><?= $row['id'] ?></td>
-                                        <td><?= $row['name'] ?></td>
+                                        <td><?= $h($row['name']) ?></td>
                                         <td>
-                                            <input type="number" class="form-control" min="0" step="0.01"
-                                                   value="<?= $row['price'] ?>" disabled>
+                                            <input type="number" class="form-control" min="0" step="0.01" aria-label="Cena : <?= $h($row['name']) ?>"
+                                                   value="<?= $row['price'] ?>" data-saved="<?= $row['price'] ?>" disabled>
+                                            <?php if ($row['price_source'] === 'standard'): ?><small class="text-muted" data-standard>standardowa, brak ceny klienta</small><?php endif; ?>
                                         </td>
                                         <td>
                                             <button class="btn btn-warning" type="button" onclick="enableUpdate(this)">
@@ -110,6 +128,9 @@
                                             <button class="btn btn-success" type="button"
                                                     onclick="saveNewPrice('<?= $row['id'] ?>', '<?= $row['id_customer'] ?>', this)"
                                                     style="display: none">Zapisz
+                                            </button>
+                                            <button class="btn btn-outline-secondary" type="button" onclick="cancelUpdate(this)"
+                                                    style="display: none">Anuluj
                                             </button>
                                         </td>
                                     </tr>
@@ -147,79 +168,97 @@
         }
     }
 
-    function disableProduct(id_product, id_client, btn){
-        api(`/ajax/clients/${id_client}/products/${id_product}/status`, {
-            method: 'PATCH',
-            data: {available: 0}
-        })
-            .then(function (res) {
-                showSnack(res);
-                if (res) {
-                    const row = btn.parentNode.parentNode;
-                    row.classList.add("bg-light-danger");
-                    row.classList.add("prod-inactive");
-                    btn.parentNode.innerHTML = `<button class="btn btn-success btn-sm" onclick="enableProduct(${id_product}, ${id_client}, this)"> <i class="icon dripicons-return"></button>`;
+    // Cena 0 przechodzi dopiero po potwierdzeniu (serwer odpowiada 428).
+    const ZERO_PRICE = 428;
+    async function patchPrice(url, data) {
+        let res = await api(url, {method: 'PATCH', data});
+        if (!res.ok && res.status === ZERO_PRICE) {
+            const answer = await Swal.fire({
+                title: 'Cena 0', text: res.message, icon: 'warning', showCancelButton: true,
+                confirmButtonText: 'Tak, produkt bezpłatny', cancelButtonText: 'Anuluj'
+            });
+            if (!answer.isConfirmed) return null;
+            res = await api(url, {method: 'PATCH', data: {...data, confirm_zero: 1}});
+        }
+        return res;
+    }
 
-                    if(!document.getElementById("show-inactive").checked){
-                        row.classList.add("hideRow");
-                    }
-                }
-            })
+    function priceSaved(row, price) {
+        const input = row.querySelector("input[type='number']");
+        input.value = Number(price).toFixed(2);
+        input.dataset.saved = input.value;
+        row.querySelector('[data-standard]')?.remove();
+    }
+
+    async function setAvailable(id_product, id_client, btn, available) {
+        const row = btn.closest('tr');
+        btn.disabled = true;
+        let res = null;
+        try {
+            res = await patchPrice(`/ajax/clients/${id_client}/products/${id_product}/status`, {available});
+        } catch (err) {
+            res = {ok: false};
+        }
+        btn.disabled = false;
+        if (!res) return;
+        showSnack(res.ok, res.message, res.message);
+        if (!res.ok) return;
+        // Pierwsze włączenie zapisuje cenę standardową jako cenę klienta.
+        if (res.price !== undefined) priceSaved(row, res.price);
+        row.classList.toggle('bg-light-danger', !available);
+        row.classList.toggle('prod-inactive', !available);
+        row.classList.toggle('hideRow', !available && !document.getElementById('show-inactive').checked);
+        btn.parentNode.innerHTML = available
+            ? `<button class="btn btn-danger btn-sm" onclick="disableProduct(${id_product}, ${id_client}, this)"> <i class="icon dripicons-trash"></i></button>`
+            : `<button class="btn btn-success btn-sm" onclick="enableProduct(${id_product}, ${id_client}, this)"> <i class="icon dripicons-return"></i></button>`;
+        checkZeroPrices();
+    }
+
+    function disableProduct(id_product, id_client, btn){
+        return setAvailable(id_product, id_client, btn, 0);
     }
 
     function enableProduct(id_product, id_client, btn){
-        api(`/ajax/clients/${id_client}/products/${id_product}/status`, {
-            method: 'PATCH',
-            data: {available: 1}
-        })
-            .then(function (res) {
-                showSnack(res);
-                if (res) {
-                    btn.parentNode.parentNode.classList.remove("bg-light-danger");
-                    btn.parentNode.parentNode.classList.remove("prod-inactive");
-                    btn.parentNode.parentNode.classList.remove("prod-hideRow");
-                    btn.parentNode.innerHTML = `<button class="btn btn-danger btn-sm" onclick="disableProduct(${id_product}, ${id_client}, this)"> <i class="icon dripicons-trash"></button>`;
+        return setAvailable(id_product, id_client, btn, 1);
+    }
 
-                    checkZeroPrices();
-                }
-            })
+    function editMode(row, on) {
+        const [edit, save, cancel] = row.cells[5].querySelectorAll('button');
+        edit.style.display = on ? 'none' : 'inline-block';
+        save.style.display = cancel.style.display = on ? 'inline-block' : 'none';
+        const input = row.querySelector("input[type='number']");
+        input.disabled = !on;
+        if (on) input.focus();
     }
 
     function enableUpdate(btn) {
-        let previousColInput = btn.parentNode.previousSibling.previousSibling.children[0];
-        let saveBtn = btn.parentNode.children[1];
-        btn.style.display = "none";
-        saveBtn.style.display = "inline-block";
-        previousColInput.disabled = false;
+        editMode(btn.closest('tr'), true);
     }
 
-    function disableUpdate(btn) {
-        let previousColInput = btn.parentNode.previousSibling.previousSibling.children[0];
-        let enableBtn = btn.parentNode.children[0];
-        btn.style.display = "none";
-        enableBtn.style.display = "inline-block";
-        previousColInput.disabled = true;
+    function cancelUpdate(btn) {
+        const input = btn.closest('tr').querySelector("input[type='number']");
+        input.value = input.dataset.saved;
+        editMode(btn.closest('tr'), false);
     }
 
-    function saveNewPrice(id_product, id_customer, btn) {
-        const data = {
-            "id_final_product": id_product,
-            "id_customer": id_customer,
-            "price": btn.parentNode.parentNode.children[4].children[0].value
+    async function saveNewPrice(id_product, id_customer, btn) {
+        const row = btn.closest('tr');
+        const input = row.querySelector("input[type='number']");
+        btn.disabled = true;
+        let res = null;
+        try {
+            res = await patchPrice(`/ajax/clients/${id_customer}/products/${id_product}/price`, {price: input.value});
+        } catch (err) {
+            res = {ok: false};
         }
-
-        api(`/ajax/clients/${id_customer}/products/${id_product}/price`, {
-            method: 'PATCH',
-            data
-        })
-            .then(function (res) {
-            showSnack(res);
-            if (res) {
-                disableUpdate(btn);
-                checkZeroPrices();
-
-            }
-        })
+        btn.disabled = false;
+        if (!res) return;
+        showSnack(res.ok, res.message, res.message);
+        // Odmowa : pole zostaje otwarte z wpisaną wartością, « Anuluj » przywraca zapisaną cenę.
+        if (!res.ok) return;
+        priceSaved(row, input.value);
+        editMode(row, false);
+        checkZeroPrices();
     }
 
     async function getPriceListByClientCSV(idCustomer, btn){
@@ -320,9 +359,9 @@
 
         for (let i = 0; i < tr.length; i++) {
             const tds = tr[i].getElementsByTagName("td");
-            if (tds.length >= 2) {
-                const skuText = (tds[1].textContent || tds[1].innerText).toUpperCase();
-                const nameText = (tds[2].textContent || tds[2].innerText).toUpperCase();
+            if (tds.length >= 4) {
+                const skuText = tds[2].textContent.toUpperCase();
+                const nameText = tds[3].textContent.toUpperCase();
 
                 // sprawdzenie, czy którakolwiek kolumna zawiera filtr
                 if (skuText.indexOf(filter) > -1 || nameText.indexOf(filter) > -1) {

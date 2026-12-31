@@ -21,7 +21,9 @@
         const n = (v, d = 0) => v === null || v === undefined ? '—' : ui.fmt(v, d, api.lang);
         // Ceny i kwoty zawsze z 2 miejscami (23,50 zł/kg), jak w oknie podwyżki.
         const f2 = (v) => Number(v).toLocaleString(api.lang === 'fr' ? 'fr-FR' : 'pl-PL', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-        const money = (v) => v === null || v === undefined ? '—' : `${f2(v)} zł`;
+        const money = (v, c) => v === null || v === undefined ? '—' : `${f2(v)} ${!c || c === 'PLN' ? 'zł' : c}`;
+        // Kwoty w różnych walutach osobno (złote i waluty się nie sumują).
+        const moneyList = (list) => list && list.length ? list.map(x => money(x.net, x.currency)).join(' + ') : money(0);
         const day = (s) => s ? `${s.slice(8, 10)}.${s.slice(5, 7)}` : '—';
         const pct = (v) => v === null || v === undefined ? '—' : `${v > 0 ? '+' : (v < 0 ? '−' : '')}${n(Math.abs(v), 1)} %`;
         const hashStep = () => Number(new URLSearchParams(location.hash.replace(/^#/, '')).get('ws')) || 1;
@@ -115,13 +117,14 @@
             if (r.other) out.push(['', t('kw.r.other', {n: r.other})]);
             if (inv.counts.disputed) out.push(['bad', t('kw.r.disputed', {n: inv.counts.disputed})]);
             if (!inv.supplier) out.push(['bad', t('kw.no_supplier')]);
+            if (inv.control.no_fx_rate) out.push(['bad', t('inv.next.fx', {currency: inv.currency})]);
             if (inv.service_guess) out.unshift(['svc', t('kw.looks_service', {c: inv.service_guess.label})]);
             if (!out.length) out.push(['ok', t('kw.all_known')]);
             return out.map(([c, s]) => `<span class="kw-badge ${c}">${esc(s)}</span>`).join('');
         };
         const statusOf = (inv) => inv.wizard_ready ? `<span class="kw-badge ok">✓ ${esc(t('kw.ready'))}</span>`
             : (inv.counts.todo ? `<span class="kw-badge">${esc(t('kw.todo_n', {n: inv.counts.todo}))}</span>`
-                : (inv.counts.disputed ? `<span class="kw-badge bad">${esc(t('kw.disputed'))}</span>` : `<span class="kw-badge bad">${esc(t('kw.no_supplier'))}</span>`));
+                : (inv.counts.disputed ? `<span class="kw-badge bad">${esc(t('kw.disputed'))}</span>` : `<span class="kw-badge bad">${esc(!inv.supplier || !inv.control.no_fx_rate ? t('kw.no_supplier') : t('inv.next.fx', {currency: inv.currency}))}</span>`));
         // « Usługa → Finanse » (okno klasyfikacji : kategoria kalkulatora kosztów, miesiąc, reguła dostawcy — invoice-classify.js).
         const toFinance = (inv, small) => inv.movable && W.can_write && window.TfbInvoiceClassify
             ? `<button type="button" class="kw-btn ${small ? 'kw-sm' : ''} ${inv.service_guess ? 'kw-svc' : 'ghost'}" data-kw-service="${inv.id}" title="${esc(t('kw.to_finance_help'))}"><i class="bi bi-arrow-right-square"></i> ${esc(t('kw.to_finance'))}</button>` : '';
@@ -134,16 +137,16 @@
             const R = T.reasons;
             const rs = [R.new && t('kw.r.new', {n: R.new}), R.price && t('kw.r.price', {n: R.price}), R.qty && t('kw.r.qty', {n: R.qty}), R.other && t('kw.r.other', {n: R.other})].filter(Boolean).join(' · ');
             const rows = W.invoices.map(i => `<tr class="tfb-supply-click" data-kw-open="${i.id}"><td><b>${esc(i.number || t('inv.no_number'))}</b><small>${esc(t('inv.source.' + i.source))}${i.is_correction ? ' · ' + esc(t('kw.correction')) : ''}</small></td>
-                <td>${esc(seller(i))}${!i.supplier && i.seller_nip ? `<small>NIP ${esc(i.seller_nip)}</small>` : ''}</td><td>${day(i.issue_date)}</td><td class="r tfb-num">${money(i.total_net)}</td>
+                <td>${esc(seller(i))}${!i.supplier && i.seller_nip ? `<small>NIP ${esc(i.seller_nip)}</small>` : ''}</td><td>${day(i.issue_date)}</td><td class="r tfb-num">${money(i.total_net, i.currency)}</td>
                 <td>${i.order ? esc(i.order.code) : '—'}</td><td class="text-nowrap">${bar(i)}</td><td><span class="kw-do">${remarks(i)}</span></td>
                 <td class="r"><span class="kw-do kw-end">${i.service_guess ? toFinance(i, true) : ''}${statusOf(i)}</span></td></tr>`).join('');
             return `<div class="kw-card"><h5>${esc(t('kw.s1.title'))} ${W.last_ksef ? `<span class="kw-badge ok">${esc(t('kw.last_ksef', {d: day(W.last_ksef.slice(0, 10)), h: W.last_ksef.slice(11, 16)}))}</span>` : ''}</h5>
                 <p class="kw-lead">${esc(t('kw.s1.lead'))}</p>
-                <div class="kw-tiles"><div><span>${esc(t('kw.t.invoices'))}</span><b>${T.invoices}</b><small>${money(T.net)} ${esc(t('kw.net'))}</small></div>
+                <div class="kw-tiles"><div><span>${esc(t('kw.t.invoices'))}</span><b>${T.invoices}</b><small>${moneyList(T.net_by_currency)} ${esc(t('kw.net'))}</small></div>
                     <div><span>${esc(t('kw.t.lines'))}</span><b>${T.lines}</b><small>${esc(t('kw.t.lines_help'))}</small></div>
                     <div class="ok"><span>${esc(t('kw.t.auto'))}</span><b>${T.auto + T.checked}</b><small>${esc(t('kw.t.auto_help', {a: T.auto, c: T.checked}))}</small></div>
                     <div class="${T.todo ? 'todo' : 'ok'}"><span>${esc(t('kw.t.todo'))}</span><b>${T.todo}</b><small>${esc(rs || t('kw.nothing'))}${T.disputed ? ' · ' + esc(t('kw.r.disputed', {n: T.disputed})) : ''}</small></div>
-                    <div class="${T.ready ? 'ok' : ''}"><span>${esc(t('kw.t.ready'))}</span><b>${T.ready}</b><small>${money(T.ready_net)}</small></div></div>
+                    <div class="${T.ready ? 'ok' : ''}"><span>${esc(t('kw.t.ready'))}</span><b>${T.ready}</b><small>${moneyList(T.ready_net_by_currency)}</small></div></div>
                 ${T.services ? `<div class="kw-note warn mb-2">${esc(t('kw.services_note', {n: T.services}))}</div>` : ''}
                 ${W.invoices.length ? `<div class="table-responsive"><table class="kw-t"><thead><tr><th>${esc(t('inv.col.number'))}</th><th>${esc(t('col.supplier'))}</th><th>${esc(t('inv.col.date'))}</th>
                     <th class="r">${esc(t('inv.col.net'))}</th><th>${esc(t('inv.col.order'))}</th><th>${esc(t('kw.col.checked'))}</th><th>${esc(t('kw.col.remarks'))}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
@@ -179,7 +182,7 @@
             return `<tr class="${done(l) ? 'okrow' : ''} ${isCur ? 'cur' : ''} tfb-supply-click" data-kw-line="${k}"><td>${done(l) ? '✓' : num}</td>
                 <td><b>${esc(l.name)}</b>${l.code ? `<small>${esc(l.code)}</small>` : ''}</td><td class="r tfb-num">${n(l.quantity, l.quantity % 1 ? 2 : 0)} ${esc(l.unit || '')}</td>
                 <td>${l.material ? `${esc(l.material.name)}<small>${qtyBase(l)}</small>` : `<span class="kw-badge new">${esc(t('kw.pick_material'))}</span>`}</td>
-                <td class="r tfb-num">${l.material ? perDisplay(l, l.control.price_base) : (l.unit_price !== null ? `${f2(l.unit_price)} zł/${esc(l.unit || 'szt')}` : '—')}${l.control.catalog_price ? `<small>${esc(t('kw.base'))} ${perDisplay(l, l.control.catalog_price)}</small>` : ''}</td>
+                <td class="r tfb-num">${l.material ? perDisplay(l, l.control.price_base) : (l.unit_price !== null ? `${esc(money(l.unit_price, inv.currency))}/${esc(l.unit || 'szt')}` : '—')}${l.control.catalog_price ? `<small>${esc(t('kw.base'))} ${perDisplay(l, l.control.catalog_price)}</small>` : ''}</td>
                 <td class="r tfb-num ${gap !== null && gap > 3 ? 'kw-up' : (gap !== null && gap < -3 ? 'kw-down' : '')}">${pct(gap)}</td>
                 <td><small class="d-inline">${orderTxt(l)}</small></td><td class="r">${badgeOf(l)}</td></tr>`;
         }
@@ -210,7 +213,8 @@
                 <div><h6>${esc(t('kw.unit'))}</h6><div class="kw-conv">1 ${esc(l.unit || 'szt')} = <input class="kw-in" inputmode="decimal" data-kw-factor value="${factor ? String(Math.round(factor / s0 * 10000) / 10000).replace('.', ',') : ''}" placeholder="${esc(t('kw.auto_factor'))}" aria-label="${esc(t('inv.factor'))}" ${write ? '' : 'disabled'}>
                     <span class="kw-do">${units.map(([u, s]) => `<button type="button" class="kw-chip ${u === u0 ? 'on' : ''}" data-kw-unit="${s}">${u}</button>`).join('')}</span></div>
                     ${qtyNote !== null ? `<div class="kw-note ${qtyNote}">${esc(t('kw.qty_note', {q: qtyBase(l), o: n(c.ordered / (displayOf(l)?.f || 1), 1), r: n((c.received || 0) / (displayOf(l)?.f || 1), 1), u: displayOf(l)?.unit || ''}))}${inv.order ? ' · ' + esc(inv.order.code) : ''}</div>` : (l.material ? `<div class="kw-note">${esc(t('kw.qty_is', {q: qtyBase(l)}))}${inv.order ? '' : ' · ' + esc(t('kw.no_order'))}</div>` : '')}</div>
-                <div><h6>${esc(t('kw.price'))}</h6><div class="kw-price"><span>${esc(t('kw.invoice'))}</span><b>${l.unit_price !== null ? `${f2(l.unit_price)} zł / ${esc(l.unit || 'szt')}` : '—'}</b>
+                <div><h6>${esc(t('kw.price'))}</h6><div class="kw-price"><span>${esc(t('kw.invoice'))}</span><b>${l.unit_price !== null ? `${esc(money(l.unit_price, inv.currency))} / ${esc(l.unit || 'szt')}` : '—'}</b>
+                    ${inv.fx ? `<span></span><small>${esc(t('inv.fx', {rate: n(inv.fx.rate, 4), table: inv.fx.table, date: day(inv.fx.date)}))}</small>` : ''}
                     ${l.material ? `<span>${esc(t('kw.per_unit', {u: displayOf(l).unit}))}</span><b>${perDisplay(l, c.price_base)}</b>` : ''}
                     ${c.catalog_price ? `<span>${esc(t('kw.base_price'))}</span><b>${perDisplay(l, c.catalog_price)}</b><span>${esc(t('kw.change'))}</span><b class="${c.catalog_gap_pct > 0 ? 'kw-up' : 'kw-down'}">${pct(c.catalog_gap_pct)}${l.up ? ' · ' + esc(t('kw.recipes', {n: l.up.recipes})) : ''}</b>` : ''}
                     ${c.order_price ? `<span>${esc(t('kw.order_price'))}${inv.order ? ' ' + esc(inv.order.code) : ''}</span><b>${perDisplay(l, c.order_price)}</b>` : ''}</div>
@@ -238,7 +242,7 @@
             const groups = W.invoices.map(inv => {
                 const vis = inv.lines.filter(l => lineVisible(l) || key(inv, l) === cur);
                 if (!vis.length) return '';
-                return `<tr class="inv"><td colspan="8"><span>${esc(inv.number || t('inv.no_number'))} · ${esc(seller(inv))}</span><small>${day(inv.issue_date)} · ${money(inv.total_net)} ${esc(t('kw.net'))}${inv.order ? ' · ' + esc(t('kw.order_short', {c: inv.order.code})) : ''} · ${esc(t('kw.checked_of', {d: inv.counts.auto + inv.counts.checked, n: inv.counts.lines}))}</small>${inv.service_guess ? ` <span class="kw-badge svc">${esc(t('kw.looks_service', {c: inv.service_guess.label}))}</span>` : ''}${supplierPick(inv)}<span class="kw-inv-act">${toFinance(inv, true)}</span></td></tr>`
+                return `<tr class="inv"><td colspan="8"><span>${esc(inv.number || t('inv.no_number'))} · ${esc(seller(inv))}</span><small>${day(inv.issue_date)} · ${money(inv.total_net, inv.currency)} ${esc(t('kw.net'))}${inv.order ? ' · ' + esc(t('kw.order_short', {c: inv.order.code})) : ''} · ${esc(t('kw.checked_of', {d: inv.counts.auto + inv.counts.checked, n: inv.counts.lines}))}</small>${inv.service_guess ? ` <span class="kw-badge svc">${esc(t('kw.looks_service', {c: inv.service_guess.label}))}</span>` : ''}${supplierPick(inv)}<span class="kw-inv-act">${toFinance(inv, true)}</span></td></tr>`
                     + vis.map(l => { if (!done(l)) num++; return lineRow(inv, l, num) + (key(inv, l) === cur ? panel(inv, l) : ''); }).join('');
             }).join('');
             return `<div class="kw-card"><h5>${esc(t('kw.s2.title'))} <span class="kw-badge">${esc(t('kw.s2.badge', {i: T.invoices, n: T.lines}))}</span></h5>
@@ -260,7 +264,9 @@
             const ready = W.invoices.filter(i => i.wizard_ready);
             const waiting = W.invoices.filter(i => !i.wizard_ready);
             const sel = ready.filter(i => chosen.has(i.id));
-            const sum = sel.reduce((a, i) => a + (i.total_net || 0), 0);
+            const sums = {};
+            sel.forEach(i => { sums[i.currency || 'PLN'] = (sums[i.currency || 'PLN'] || 0) + (i.total_net || 0); });
+            const sum = moneyList(Object.entries(sums).map(([currency, net]) => ({currency, net})));
             const prices = sel.reduce((a, i) => a + i.plan.prices.filter(p => !p.kept).length, 0);
             const receive = sel.filter(i => i.plan.receive).length;
             // [349] Efekt nowych cen / miesiąc (zużycie z 3 miesięcy × zmiana), bez cen « tylko ta dostawa ».
@@ -269,9 +275,9 @@
             const effSum = sel.reduce((a, i) => a + effOf(i), 0);
             const priceTxt = (i) => i.plan.prices_done ? t('kw.prices_done') : (i.plan.prices.length
                 ? i.plan.prices.slice(0, 3).map(p => `${p.name.slice(0, 22)} ${p.kept ? t('kw.kept') : pct(p.pct)}`).join(' · ') + (i.plan.prices.length > 3 ? ` · +${i.plan.prices.length - 3}` : '') : t('kw.prices_same'));
-            const recvTxt = (i) => i.plan.receive === 'order' ? t('kw.recv_order', {c: i.order.code}) : (i.plan.receive === 'invoice' ? t('kw.recv_invoice') : t('kw.recv_none'));
+            const recvTxt = (i) => i.plan.receive === 'order' ? t('kw.recv_order', {c: i.order.code}) : (i.plan.receive === 'invoice' ? t('kw.recv_invoice') : t(i.control.order_closed ? 'kw.recv_closed' : 'kw.recv_none'));
             const row = (i, ok) => `<tr class="${ok ? '' : 'okrow'}"><td>${ok ? `<input type="checkbox" class="form-check-input kw-box" data-kw-pick="${i.id}" ${chosen.has(i.id) ? 'checked' : ''} aria-label="${esc(i.number || '')}" ${W.can_write ? '' : 'disabled'}>` : ''}</td>
-                <td><b>${esc(i.number || t('inv.no_number'))}</b><small>${day(i.issue_date)}</small></td><td>${esc(seller(i))}</td><td class="r tfb-num">${money(i.total_net)}</td><td class="text-nowrap">${bar(i)}</td>
+                <td><b>${esc(i.number || t('inv.no_number'))}</b><small>${day(i.issue_date)}</small></td><td>${esc(seller(i))}</td><td class="r tfb-num">${money(i.total_net, i.currency)}</td><td class="text-nowrap">${bar(i)}</td>
                 <td>${ok ? esc(priceTxt(i)) : ''}${ok && effTxt(effOf(i)) ? `<small class="${effOf(i) > 0 ? 'kw-up' : 'kw-down'}">${esc(t('kw.imp.effect_short', {v: effTxt(effOf(i))}))}</small>` : ''}</td><td>${ok ? esc(recvTxt(i)) : ''}${ok && i.warnings.length ? `<div class="kw-do mt-1">${i.warnings.map(w => `<span class="kw-badge warn">${WARN(w)}</span>`).join('')}</div>` : ''}</td>
                 <td class="r">${ok ? `<span class="kw-badge ok">${esc(t('kw.will_accept'))}</span>` : `<button type="button" class="kw-btn ghost kw-sm" data-kw-goto="${i.id}">${statusOf(i)}</button>`}</td></tr>`;
             return `<div class="kw-card"><h5>${esc(t('kw.s3.title'))} <span class="kw-badge ok">${esc(t('kw.s3.ready', {n: ready.length}))}</span>${waiting.length ? `<span class="kw-badge">${esc(t('kw.s3.waiting', {n: waiting.length}))}</span>` : ''}</h5>
@@ -281,7 +287,7 @@
                     <tbody>${ready.map(i => row(i, true)).join('')}${waiting.map(i => row(i, false)).join('')}</tbody></table></div>` : `<p class="at-empty mb-0">${esc(t('kw.empty'))}</p>`}
                 ${sel.length ? `<div class="kw-note">${esc(t('kw.s3.summary', {p: prices, r: receive, n: sel.length}))}${effTxt(effSum) ? ` <b class="${effSum > 0 ? 'kw-up' : 'kw-down'}">${esc(t('kw.imp.effect_total', {v: effTxt(effSum)}))}</b>` : ''}</div>` : ''}
                 <div class="kw-foot"><button type="button" class="kw-btn" data-kw-step="2">← ${esc(t('kw.back_lines'))}</button>
-                    <span class="kw-do">${W.can_write && ready.length ? `<button type="button" class="kw-btn pri" data-kw-process ${sel.length ? '' : 'disabled'}>${esc(t('kw.process', {n: sel.length, s: money(sum)}))}</button>` : ''}
+                    <span class="kw-do">${W.can_write && ready.length ? `<button type="button" class="kw-btn pri" data-kw-process ${sel.length ? '' : 'disabled'}>${esc(t('kw.process', {n: sel.length, s: sum}))}</button>` : ''}
                     <a class="kw-btn ${ready.length && W.can_write ? '' : 'pri'}" href="${api.root}/finances/price-wizard#step=2" data-kw-path-next>${esc(t('kw.path.next'))} →</a></span></div></div>`;
         }
 
@@ -524,11 +530,14 @@
                 if (!go) return;
                 const res = await act(() => api.post('/supply/invoices/wizard/process', {ids}));
                 if (res) {
-                    ui.notify(!res.errors.length, t('kw.processed', {n: res.processed.length}) + (res.errors.length ? ' ' + t('kw.process_errors', {list: res.errors.map(x => (x.number || '#' + x.id) + ' (' + x.code + ')').join(', ')}) : ''));
+                    // « order_closed », « not_in_order » : zaakceptowana, ale towar nie wszedł na stan — z numerem faktury.
+                    const noStock = res.processed.filter(x => ['order_closed', 'not_in_order'].includes(x.stock_skipped));
+                    const stockTxt = noStock.length ? ' ' + t('kw.stock_skipped', {list: noStock.map(x => x.number || '#' + x.id).join(', ')}) : '';
+                    ui.notify(!res.errors.length && !noStock.length, t('kw.processed', {n: res.processed.length}) + stockTxt + (res.errors.length ? ' ' + t('kw.process_errors', {list: res.errors.map(x => (x.number || '#' + x.id) + ' (' + x.code + ')').join(', ')}) : ''));
                     loadPath();
                     // Nowe ceny surowców w kartotece → ścieżka cen [351], krok 2 : ceny katalogowe (przeliczenie receptur przy wejściu).
                     if (res.processed.length && window.Swal) {
-                        const next = await Swal.fire({icon: 'success', title: t('kw.processed', {n: res.processed.length}), text: t('kw.next_prices'), showCancelButton: true,
+                        const next = await Swal.fire({icon: 'success', title: t('kw.processed', {n: res.processed.length}), text: t('kw.next_prices') + stockTxt, showCancelButton: true,
                             confirmButtonText: t('kw.go_prices'), cancelButtonText: t('kw.stay'), confirmButtonColor: '#8e1f2f'});
                         if (next.isConfirmed) window.location.href = api.root + '/finances/price-wizard#step=2';
                     }

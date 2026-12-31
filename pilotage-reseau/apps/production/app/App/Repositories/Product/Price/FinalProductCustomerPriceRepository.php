@@ -21,45 +21,33 @@ class FinalProductCustomerPriceRepository extends BaseRepository
         'available'
     ];
 
+    /**
+     * Cennik klienta : cena uzgodniona, a bez niej cena standardowa (ta sama reguła co zamówienie i WDT ; wcześniej ekran
+     * pokazywał 0). price_source : client albo standard. Cena 0 wpisana u klienta zostaje 0 — ekran ją zgłasza.
+     */
     public function selectProductPriceArrByCustomer($idClient)
     {
-        $sql = "SELECT DISTINCT 
+        $sql = "SELECT
                     fp.id,
                     fp.name,
                     :id_customer as id_customer,
-                    IFNULL(fpcp.price, 0) as price,
+                    IFNULL(fpcp.price, fp.standard_price) as price,
+                    IF(fpcp.price IS NULL, 'standard', 'client') as price_source,
                     fp.ppc as pieces_per_carton,
-                    IF(fpcp.available IS NULL, 0, fpcp.available) as is_available
+                    IFNULL(fpcp.available, 0) as is_available
                 FROM final_product fp
-                LEFT JOIN (SELECT id_final_product, price, available FROM final_product_customer_price WHERE id_customer = :id_customer) fpcp
-                ON fp.id = fpcp.id_final_product
+                LEFT JOIN final_product_customer_price fpcp
+                    ON fpcp.id_final_product = fp.id AND fpcp.id_customer = :id_customer_price
                 WHERE fp.active = 1
-                GROUP BY fp.id
                 ORDER BY fp.name";
-        return $this->query($sql, ['id_customer' => $idClient]);
+        return $this->query($sql, ['id_customer' => $idClient, 'id_customer_price' => $idClient]);
     }
 
+    /** Ten sam cennik dla zamówienia i faktury : is_active = produkt włączony u klienta. @return list<PriceListItemModel> */
     public function getActiveByClient($clientId)
     {
-        $sql = "SELECT DISTINCT 
-                    fp.id,
-                    fp.name,
-                    :id_customer as id_customer,
-                    IFNULL(fpcp.price, 0) as price,
-                    fp.ppc as pieces_per_carton,
-                    IF(fpcp.available IS NULL, 0, fpcp.available) as is_available
-                FROM final_product fp
-                LEFT JOIN (SELECT id_final_product, price, available FROM final_product_customer_price WHERE id_customer = :id_customer) fpcp
-                ON fp.id = fpcp.id_final_product
-                WHERE fp.active = 1
-                GROUP BY fp.id
-                ORDER BY fp.name";
-        $resp = $this->query($sql, ['id_customer' => $clientId]);
-
-        if(empty($resp)) return [];
-
         $casted = [];
-        foreach($resp as $item){
+        foreach ($this->selectProductPriceArrByCustomer($clientId) ?: [] as $item) {
             $casted[] = new PriceListItemModel([
                 'id_product' => $item['id'],
                 'sku' => $item['id'],
@@ -68,12 +56,20 @@ class FinalProductCustomerPriceRepository extends BaseRepository
                 'vat_rate' => '0',
                 'package_size' => $item['pieces_per_carton'],
                 'package_unit' => 'pcs',
-                'is_active' => 1,
+                'is_active' => (int) $item['is_available'],
                 'valid_from' => date('Y-m-d'),
+                'price_source' => $item['price_source'],
             ]);
         }
 
         return $casted;
+    }
+
+    /** Cena standardowa produktu ; null : nie ma takiego produktu. */
+    public function standardPrice(int $productId): ?float
+    {
+        $rows = $this->query('SELECT standard_price FROM final_product WHERE id = :id', ['id' => $productId]);
+        return $rows ? (float) $rows[0]['standard_price'] : null;
     }
 
     public function getByIdCustomer($data)
@@ -104,17 +100,6 @@ class FinalProductCustomerPriceRepository extends BaseRepository
                 WHERE fp.active = 1 AND fpcp.available = 1
                 ORDER BY fp.name";
         return $this->query($sql, $data);
-    }
-
-
-    public function increatePriceByMultipier($id_customer, $multiplier)
-    {
-        $sql = "UPDATE final_product_customer_price fpcp
-                SET fpcp.price = ROUND(fpcp.price * :multiplier,2)
-                WHERE id_customer = :id_customer";
-        return $this->query($sql, [
-            'multiplier' => $multiplier,
-            'id_customer' => $id_customer]);
     }
 
     public function getProductPriceByCustomer($id_product)

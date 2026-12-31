@@ -62,6 +62,22 @@ class WDTProductRepository extends BaseRepository
         }
     }
 
+    /**
+     * Produkty, które na WDT miałyby cenę 0 (cena klienta 0 albo brak ceny klienta i standardowej), bez produktów z zamówień
+     * darmowych. $rows : selectForStandardShipping. @param list<int> $orderIds zamówienia tej wysyłki @return list<string> nazwy
+     */
+    public function zeroPriced(array $rows, array $orderIds): array
+    {
+        $zero = [];
+        foreach ($rows as $row) if ((float) $row['price_carton'] <= 0) $zero[(int) $row['id_product']] = (string) $row['name'];
+        if ($zero === []) return [];
+        $free = $this->db->query('SELECT DISTINCT cop.id_product FROM customer_order co JOIN customer_order_product cop ON cop.id_order = co.id
+            WHERE co.is_freebie = 1 AND co.id IN (' . PaletDeliveryRepository::idList($orderIds) . ')')->fetchAll(\PDO::FETCH_COLUMN);
+        $names = array_values(array_diff_key($zero, array_flip($free)));
+        sort($names);
+        return $names;
+    }
+
     public function getProductsByIdWdt($id)
     {
         $sql = "SELECT

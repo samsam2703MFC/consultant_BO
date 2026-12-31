@@ -41,7 +41,7 @@ foreach ([
     'CREATE TABLE n_wdt_superseded (id_document_wdt INT PRIMARY KEY, superseded_by INT NOT NULL, reason VARCHAR(255) NOT NULL)',
     'CREATE TABLE document_proforma (id INT PRIMARY KEY, doc_num VARCHAR(40), established_date DATE NULL, id_customer INT, status VARCHAR(20) NULL)',
     'CREATE TABLE document_proforma_product (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT, total_price_net DECIMAL(12,2))',
-    'CREATE TABLE n_proforma_payment (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT NOT NULL, paid_on DATE NOT NULL, amount DECIMAL(12,2) NULL, recorded_by INT NULL, recorded_at DATETIME NOT NULL, UNIQUE KEY (id_proforma))',
+    'CREATE TABLE n_proforma_payment (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT NOT NULL, paid_on DATE NOT NULL, amount DECIMAL(12,2) NULL, recorded_by INT NULL, recorded_at DATETIME NOT NULL, cancelled_at DATETIME NULL)',
     'CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, id_proforma INT NULL, id_wdt INT NULL)',
     "CREATE TABLE n_prod_param (code VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL, default_value TEXT NOT NULL, value_type ENUM('int','decimal','string','bool','time','json') NOT NULL,
         unit VARCHAR(16) NULL, description_pl VARCHAR(255) NOT NULL, description_fr VARCHAR(255) NOT NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, updated_by INT NULL)",

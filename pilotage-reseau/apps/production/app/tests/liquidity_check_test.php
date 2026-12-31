@@ -35,6 +35,7 @@ $pdo->exec('CREATE TABLE user (id INT PRIMARY KEY, login VARCHAR(40), displayed_
 $pdo->exec('CREATE TABLE customer (id INT PRIMARY KEY, company VARCHAR(80), payment_termin INT NULL, default_currency VARCHAR(3) NULL)');
 $pdo->exec('CREATE TABLE document_proforma (id INT PRIMARY KEY, doc_num VARCHAR(40), established_date DATE NULL, id_customer INT, status VARCHAR(20) NULL)');
 $pdo->exec('CREATE TABLE document_proforma_product (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT, total_price_net DECIMAL(12,2))');
+$pdo->exec('CREATE TABLE n_proforma_payment (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT, amount DECIMAL(12,2) NULL, cancelled_at DATETIME NULL)');
 $pdo->exec('CREATE TABLE communication_message (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT NULL, message_type VARCHAR(60), status VARCHAR(20), created_at DATETIME)');
 $pdo->exec("CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, status INT DEFAULT 1, expected_shipping_date DATE NULL, create_order_date DATETIME NULL,
     is_freebie TINYINT DEFAULT 0, id_wdt INT NULL, id_proforma INT NULL)");

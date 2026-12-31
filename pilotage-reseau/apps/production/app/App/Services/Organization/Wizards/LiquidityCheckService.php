@@ -8,6 +8,7 @@ use App\Exceptions\CustomException;
 use App\Repositories\Finances\LiquidityCheckRepository;
 use App\Repositories\Organization\LightWizardRepository;
 use App\Repositories\Workshop\ParamRepository;
+use App\Services\Finances\PaymentTerms;
 use App\Services\Payroll\PayrollService;
 
 /**
@@ -138,7 +139,7 @@ final class LiquidityCheckService
         };
         foreach ($rows as $r) {
             $id = $client($r);
-            $terms = $r['payment_termin'] !== null && $r['payment_termin'] !== '' ? (int) $r['payment_termin'] : $set['client_terms_days'];
+            $terms = PaymentTerms::days($r['payment_termin'], $set['client_terms_days']);
             $issued = substr((string) $r['established_date'], 0, 10);
             $due = self::addDays($issued, $terms);
             $amount = $pln((float) $r['amount'], $r['currency']);
@@ -172,7 +173,7 @@ final class LiquidityCheckService
             if ($ship !== null && $ship >= $today && ($c['next_ship'] === null || $ship < $c['next_ship'])) $c['next_ship'] = $ship;
             unset($c);
             if ($o['id_proforma'] !== null || $ship === null || $ship < $today || $value <= 0) continue;
-            $terms = $o['payment_termin'] !== null && $o['payment_termin'] !== '' ? (int) $o['payment_termin'] : $set['client_terms_days'];
+            $terms = PaymentTerms::days($o['payment_termin'], $set['client_terms_days']);
             $expected = self::addDays($ship, $terms);
             $week = self::weekIndex($expected, $weeks);
             if ($week === null) continue;

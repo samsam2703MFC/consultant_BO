@@ -191,6 +191,16 @@ try {
     $svc->reject(7, $v3['proof']['id'], null);
     expectPay($pdo->query("SELECT status FROM n_payment_proof WHERE id = {$v3['proof']['id']}")->fetchColumn() === 'rejected'
         && $pdo->query('SELECT status FROM document_proforma WHERE id = 14')->fetchColumn() === 'issued', 'odrzucone : proforma dalej do zapłaty');
+
+    // --- Wpłata mniejsza niż proforma : część zapisana, reszta dalej do zapłaty ; za duża tylko po potwierdzeniu
+    $v4 = $svc->readContent(7, $mailRow(505), 2, 'skan2.png', 'image/png', $png, "Kwota: 10,00 EUR\nTytuł FP-00005/01/09/2026");
+    $full = (float) array_column($v4['proformas'], null, 'id')[14]['amount'];
+    expectPayFail(fn() => $svc->confirm(7, $v4['proof']['id'], ['proformas' => [14], 'amount' => $full + 5]), 422, 'więcej niż do zapłaty : bez potwierdzenia odmowa');
+    expectPay($pdo->query("SELECT status FROM n_payment_proof WHERE id = {$v4['proof']['id']}")->fetchColumn() === 'to_check', 'po odmowie potwierdzenie dalej czeka');
+    $res = $svc->confirm(7, $v4['proof']['id'], ['proformas' => [14], 'amount' => 10]);
+    expectPay($res['paid'] === 0 && abs($res['partial'][14] - ($full - 10)) < 0.001 && $pdo->query('SELECT status FROM document_proforma WHERE id = 14')->fetchColumn() === 'issued', 'wpłata częściowa : proforma czeka na resztę');
+    $v5 = $svc->readContent(7, $mailRow(505), 3, 'skan3.png', 'image/png', $png, 'Tytuł FP-00005/01/09/2026');
+    expectPay(array_column($v5['proformas'], null, 'id')[14]['amount'] === round($full - 10, 2), 'następne potwierdzenie : podpowiada saldo');
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS {$testDb}");
 }

@@ -96,6 +96,9 @@ try {
     $builder = new DI\ContainerBuilder();
     $builder->addDefinitions([
         PDO::class => $pdo,
+        App\Services\Finances\Fx\NbpHttpClient::class => new class implements App\Services\Finances\Fx\NbpHttpClient {
+            public function get(string $url): array { throw new RuntimeException('no NBP in tests'); }
+        },
         App\Services\Workshop\Supply\KsefInvoiceSource::class => new class ($docs, $xml) implements App\Services\Workshop\Supply\KsefInvoiceSource {
             public function __construct(private array $docs, private $xml) {}
             public function search(string $from, string $to): array { return []; }

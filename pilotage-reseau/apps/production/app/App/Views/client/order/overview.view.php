@@ -302,6 +302,9 @@
                                                     <?php else: ?>
                                                         <span class="tag-warn" data-pay-state="unpaid" title="<?= $payTitle ?>">Nieopłacona</span>
                                                     <?php endif; ?>
+                                                    <?php if (($payState['part_paid'] ?? 0) > 0): ?>
+                                                        <div class="small">wpłacono <?= number_format($payState['part_paid'], 2, ',', ' ') ?> · zostaje <?= number_format($payState['balance'], 2, ',', ' ') ?> €</div>
+                                                    <?php endif; ?>
                                                     <div><a class="small at-pay-link" href="<?= ROOT ?>/communication/payment-reminders?proforma=<?= (int) $idProforma ?>">Przypomnienia płatności <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
                                                 <?php endif; ?>
                                             <?php else: ?>
@@ -545,11 +548,16 @@
         downloadPDF(`/ajax/proforma-documents/${idProforma}/document`);
     }
 
+    // Proforma zapłacona częściowo : pytanie z brakującą kwotą, zanim zostanie zamknięta jako opłacona.
+    const askPartial = async (text) => (await Swal.fire({title: 'Brakuje części kwoty', text, icon: 'warning', showCancelButton: true, confirmButtonText: 'Zamknij bez reszty', cancelButtonText: 'Anuluj', focusCancel: true})).isConfirmed;
+
     // [312] Płatność : przełącznik (bez przeładowania) i przypomnienie e-mail / SMS.
     document.querySelectorAll('[data-paid-toggle]').forEach((box) => box.addEventListener('change', async () => {
         const paid = box.checked;
         box.disabled = true;
-        const r = await api(`/ajax/client-orders/${box.dataset.paidToggle}/paid`, {method: 'POST', data: {paid}});
+        let r = await api(`/ajax/client-orders/${box.dataset.paidToggle}/paid`, {method: 'POST', data: {paid}});
+        if (!r.ok && r.data && r.data.partial && (await askPartial(r.data.message))) r = await api(`/ajax/client-orders/${box.dataset.paidToggle}/paid`, {method: 'POST', data: {paid, close_balance: true}});
+        else if (!r.ok && r.data && r.data.partial) { box.checked = !paid; box.disabled = false; return; }
         box.disabled = false;
         const cell = box.closest('td');
         if (!r.ok) {
@@ -605,7 +613,11 @@
         });
         if (!confirmation.isConfirmed) return;
 
-        const response = await api(`/ajax/proforma-documents/${idProforma}/paid`, { method: 'POST' });
+        let response = await api(`/ajax/proforma-documents/${idProforma}/paid`, { method: 'POST' });
+        if (!response.ok && response.data && response.data.partial) {
+            if (!(await askPartial(response.data.message))) return;
+            response = await api(`/ajax/proforma-documents/${idProforma}/paid`, { method: 'POST', data: { close_balance: true } });
+        }
         if (!response.ok) {
             await Swal.fire('Błąd', response.message || 'Nie udało się oznaczyć proformy jako opłaconej.', 'error');
             return;

@@ -10661,7 +10661,7 @@
                         "$ref": "#/components/responses/Error500"
                     }
                 },
-                "description": "Le fournisseur choisi est mémorisé pour le NIP du vendeur. INVOICE_CLOSED (409) : facture acceptée ou contestée.",
+                "description": "Le fournisseur choisi est mémorisé pour le NIP du vendeur. INVOICE_CLOSED (409) : facture acceptée ou contestée ; INVOICE_STOCK_DONE (409) : quantités déjà en stock, la commande ne change plus.",
                 "parameters": [
                     {
                         "name": "id",
@@ -11177,7 +11177,7 @@
                         "$ref": "#/components/responses/Error500"
                     }
                 },
-                "description": "En un clic et tout ou rien : prix vers les fiches matières (si pas encore importés), quantités en stock (si pas encore reçues : commande liée ou commande « reçue » créée), acceptation. prices / stock / accept (défaut true) choisissent les étapes. INVOICE_NO_LINES, INVOICE_UNMAPPED, INVOICE_NO_SUPPLIER (422) ; INVOICE_PRICE_UP_PENDING (409) : prix d'une matière au-dessus du prix de base (fiche matière, calcul des recettes) sans décision — POST …/price-decisions d'abord, force n'y change rien ; INVOICE_NEEDS_CONFIRMATION (409) : écarts avec la commande, écart de prix au-delà de supply.invoice_price_alert_pct ou total différent — renvoyer avec force = true. Réponse : la facture + processed.",
+                "description": "En un clic et tout ou rien : prix vers les fiches matières (si pas encore importés), quantités en stock (si pas encore reçues : commande liée ou commande « reçue » créée), acceptation. prices / stock / accept (défaut true) choisissent les étapes. INVOICE_NO_LINES, INVOICE_UNMAPPED, INVOICE_NO_SUPPLIER (422) ; INVOICE_NO_FX_RATE, INVOICE_NO_FX_DATE (422) : facture en devise sans cours NBP, rien n'est écrit ; INVOICE_PRICE_UP_PENDING (409) : prix d'une matière au-dessus du prix de base (fiche matière, calcul des recettes) sans décision — POST …/price-decisions d'abord, force n'y change rien ; INVOICE_NEEDS_CONFIRMATION (409) : écarts avec la commande, écart de prix au-delà de supply.invoice_price_alert_pct ou total différent — renvoyer avec force = true. Réponse : la facture + processed (stock_skipped : pourquoi rien n'est entré en stock — already_received, not_in_order, order_closed).",
                 "parameters": [
                     {
                         "name": "id",
@@ -11352,7 +11352,7 @@
                         "$ref": "#/components/responses/Error500"
                     }
                 },
-                "description": "Quantités et prix nets de la facture enregistrés comme réception de la commande liée (lignes reliées à ses matières). Sans commande : une commande « reçue » est créée depuis la facture (les quantités entrent dans le stock) et liée à elle. INVOICE_NO_SUPPLIER, INVOICE_NOTHING_TO_RECEIVE (422) ; INVOICE_CORRECTION (409) : facture de correction, stock inchangé.",
+                "description": "Quantités et prix nets de la facture enregistrés comme réception de la commande liée (lignes reliées à ses matières). Sans commande : une commande « reçue » est créée depuis la facture (les quantités entrent dans le stock) et liée à elle. Déjà reçu sans facture (page Dostawy) : déduit ; reçu avec une autre facture de la commande : pas déduit. INVOICE_NO_FX_RATE, INVOICE_NO_SUPPLIER, INVOICE_NOTHING_TO_RECEIVE (422) ; INVOICE_CORRECTION (409) : facture de correction, stock inchangé.",
                 "parameters": [
                     {
                         "name": "id",
@@ -39557,6 +39557,28 @@
                                 "currency": {
                                     "type": "string"
                                 },
+                                "fx": {
+                                    "type": "object",
+                                    "nullable": true,
+                                    "description": "facture en devise : cours moyen NBP du dernier jour ouvré avant la date de la facture (null : PLN ou cours inconnu) ; prix des matières et stock en zł",
+                                    "properties": {
+                                        "rate": {
+                                            "type": "number"
+                                        },
+                                        "date": {
+                                            "type": "string",
+                                            "format": "date",
+                                            "nullable": true
+                                        },
+                                        "table": {
+                                            "type": "string"
+                                        }
+                                    }
+                                },
+                                "stock_at": {
+                                    "type": "string",
+                                    "nullable": true
+                                },
                                 "total_net": {
                                     "type": "number",
                                     "nullable": true
@@ -39643,6 +39665,14 @@
                                         "total_mismatch": {
                                             "type": "boolean"
                                         },
+                                        "no_fx_rate": {
+                                            "type": "boolean",
+                                            "description": "devise sans cours : prix et stock bloqués"
+                                        },
+                                        "order_closed": {
+                                            "type": "boolean",
+                                            "description": "commande fermée, quantités de la facture absentes du stock"
+                                        },
                                         "price_jumps": {
                                             "type": "integer",
                                             "description": "lignes dont le prix au kg s'écarte de la fiche matière de plus de supply.invoice_price_alert_pct (drapeau price_jump ; pas pour une hausse déjà décidée)"
@@ -39673,7 +39703,8 @@
                                                     "no_lines",
                                                     "unmapped",
                                                     "no_supplier",
-                                                    "price_up"
+                                                    "price_up",
+                                                    "no_fx_rate"
                                                 ]
                                             }
                                         },
@@ -39685,6 +39716,7 @@
                                                     "gaps",
                                                     "price_jump",
                                                     "total_mismatch",
+                                                    "order_closed",
                                                     "correction"
                                                 ]
                                             }
@@ -39857,6 +39889,28 @@
                     "currency": {
                         "type": "string"
                     },
+                    "fx": {
+                        "type": "object",
+                        "nullable": true,
+                        "description": "facture en devise : cours moyen NBP du dernier jour ouvré avant la date de la facture (null : PLN ou cours inconnu) ; prix des matières et stock en zł",
+                        "properties": {
+                            "rate": {
+                                "type": "number"
+                            },
+                            "date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                            },
+                            "table": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "stock_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "total_net": {
                         "type": "number",
                         "nullable": true
@@ -39978,6 +40032,14 @@
                             "total_mismatch": {
                                 "type": "boolean"
                             },
+                            "no_fx_rate": {
+                                "type": "boolean",
+                                "description": "devise sans cours : prix et stock bloqués"
+                            },
+                            "order_closed": {
+                                "type": "boolean",
+                                "description": "commande fermée, quantités de la facture absentes du stock"
+                            },
                             "price_jumps": {
                                 "type": "integer",
                                 "description": "lignes dont le prix au kg s'écarte de la fiche matière de plus de supply.invoice_price_alert_pct (drapeau price_jump ; pas pour une hausse déjà décidée)"
@@ -40097,6 +40159,9 @@
                     "lines_editable": {
                         "type": "boolean"
                     },
+                    "currency_editable": {
+                        "type": "boolean"
+                    },
                     "can_receive": {
                         "type": "boolean"
                     },
@@ -40116,7 +40181,8 @@
                                         "no_lines",
                                         "unmapped",
                                         "no_supplier",
-                                        "price_up"
+                                        "price_up",
+                                        "no_fx_rate"
                                     ]
                                 }
                             },
@@ -40128,6 +40194,7 @@
                                         "gaps",
                                         "price_jump",
                                         "total_mismatch",
+                                        "order_closed",
                                         "correction"
                                     ]
                                 }
@@ -40450,6 +40517,12 @@
                         "type": "string",
                         "format": "date",
                         "nullable": true
+                    },
+                    "currency": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3,
+                        "description": "PDF, scan ou saisie seulement, avant les prix et le stock (INVOICE_LINES_READ_ONLY, INVOICE_CURRENCY_USED)"
                     },
                     "note": {
                         "type": "string",

@@ -130,7 +130,7 @@ final class PricePublicationService
             error_log('[price-publication] site ' . $customerId . ': ' . $e->getMessage());
         }
         if ($ok) {
-            $this->repo->updateClient($publicationId, $customerId, ['site_status' => 'sent', 'site_note' => null, 'site_at' => $now,
+            $this->repo->updateClient($publicationId, $customerId, ['site_status' => 'sent', 'site_note' => $this->pusher->omitted() !== '' ? mb_substr($this->pusher->omitted(), 0, 250) : null, 'site_at' => $now,
                 'site_attempts' => $attempts + 1, 'site_version' => $this->repo->pricelistVersion($customerId)]);
             return 'sent';
         }

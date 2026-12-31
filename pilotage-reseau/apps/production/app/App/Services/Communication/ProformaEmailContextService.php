@@ -1,20 +1,24 @@
 <?php
 namespace App\Services\Communication;
 
+use App\Domain\Payments\ProformaBalance;
 use App\Exceptions\CustomException;
 use App\Repositories\Client\ClientRepository;
 use App\Repositories\Document\Proforma\ProformaProductRepository;
 use App\Repositories\Document\Proforma\ProformaRepository;
+use App\Repositories\Finances\PaymentsDayRepository;
 
 class ProformaEmailContextService
 {
     public function __construct(
         private ProformaRepository $proformas,
         private ProformaProductRepository $products,
-        private ClientRepository $clients
+        private ClientRepository $clients,
+        private PaymentsDayRepository $payments
     ) {}
 
-    public function forProforma(int $proformaId): array
+    /** @param bool $reminder rappel de paiement : montant = reste à payer (versements enregistrés déduits), pas le total du document. */
+    public function forProforma(int $proformaId, bool $reminder = false): array
     {
         $proforma = $this->proformas->first(['id' => $proformaId]);
         if ($proforma === []) {
@@ -30,6 +34,8 @@ class ProformaEmailContextService
         foreach ($this->products->getByIdProforma($proformaId) ?: [] as $product) {
             $amount += (float) ($product['total_price_net'] ?? 0);
         }
+
+        if ($reminder && ($a = $this->payments->amounts($proformaId)) !== null) $amount = ProformaBalance::of($a['total'], $a['paid'])['balance'];
 
         $contactName = trim(($client['name'] ?? '') . ' ' . ($client['surname'] ?? ''));
         $recipient = (string) (

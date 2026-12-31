@@ -12,7 +12,7 @@
     <div class="page-heading at-profit-head at-dash-head">
         <div class="page-title">
             <h3>Rentowność</h3>
-            <p class="text-subtitle text-muted">{{ period.label }}{% if current %} · stan na {{ period.to|date('d.m') }}, {{ (period.elapsed * 100)|round }} % okresu{% endif %}</p>
+            <p class="text-subtitle text-muted">{{ period.label }}{% if current %} · stan na {{ period.to|date('d.m') }}, {{ (period.elapsed * 100)|round }} % okresu{% endif %}. {% include 'finances/_wdt_only.twig' %}</p>
         </div>
         {% include 'dashboard/_period.twig' with {period_base: '/dashboard'} %}
     </div>

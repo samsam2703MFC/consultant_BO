@@ -2,6 +2,7 @@
 namespace App\Repositories\Document\Proforma;
 
 use App\Core\Helpers\BaseRepository;
+use App\Domain\Payments\ProformaBalance;
 
 /**
  * User class
@@ -86,20 +87,31 @@ class ProformaRepository extends BaseRepository
         OR dp.id IN (SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(l.changed_fields, '$.snapshot.id_proforma')) AS UNSIGNED)
             FROM customer_order_changelog l WHERE l.action_type = 'delete' AND l.changed_fields IS NOT NULL))";
 
-    /** Nieopłacone proformy do przypomnienia : bez gratisów (suma 0) i bez zamówień, które nie zostały wysłane. */
+    /**
+     * Nieopłacone proformy do przypomnienia : bez gratisów (suma 0) i bez zamówień, które nie zostały wysłane.
+     * total_price_net = kwota dokumentu, paid_amount = zapisane wpłaty (Płatności dnia), balance = reszta do zapłaty
+     * (ProformaBalance), payment_termin = termin klienta (null = parametr).
+     */
     public function getUnpaidForReminder(): array
     {
-        return $this->query(
-            "SELECT dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company,
-                    COALESCE(SUM(dpp.total_price_net), 0) AS total_price_net
+        $rows = $this->query(
+            "SELECT dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin,
+                    COALESCE(SUM(dpp.total_price_net), 0) AS total_price_net, " . ProformaBalance::paidSql('dp.id') . " AS paid_amount
              FROM document_proforma dp
              INNER JOIN customer c ON c.id = dp.id_customer
              LEFT JOIN document_proforma_product dpp ON dpp.id_proforma = dp.id
              WHERE LOWER(COALESCE(dp.status, 'issued')) NOT IN ('paid', 'cancelled', 'archived') AND NOT " . self::CANCELLED_ORDER_SQL . "
-             GROUP BY dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company
+             GROUP BY dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin
              HAVING total_price_net > 0
              ORDER BY dp.established_date DESC, dp.id DESC"
         ) ?: [];
+        foreach ($rows as &$row) {
+            $b = ProformaBalance::of((float) $row['total_price_net'], (float) $row['paid_amount']);
+            $row['paid_amount'] = $b['paid'];
+            $row['balance'] = $b['balance'];
+        }
+        unset($row);
+        return $rows;
     }
 
 
@@ -165,12 +177,16 @@ class ProformaRepository extends BaseRepository
         return $st->fetch(\PDO::FETCH_ASSOC) ?: [];
     }
 
-    /** Wpłata zapisana w Płatnościach dnia albo potwierdzenie wpłaty (nieodrzucone) dla tej proformy. */
+    /**
+     * Wpłata zapisana w Płatnościach dnia (cofnięte się nie liczą) albo zatwierdzone potwierdzenie wpłaty, które nie ma wpłaty
+     * w Płatnościach dnia.
+     */
     public function hasRecordedPayment(int $id): bool
     {
-        $st = $this->db->prepare("SELECT EXISTS (SELECT 1 FROM n_proforma_payment WHERE id_proforma = ?)
-            OR EXISTS (SELECT 1 FROM n_payment_proof_proforma l JOIN n_payment_proof pr ON pr.id = l.id_proof WHERE l.id_proforma = ? AND pr.status <> 'rejected')");
-        $st->execute([$id, $id]);
+        $st = $this->db->prepare("SELECT EXISTS (SELECT 1 FROM n_proforma_payment WHERE id_proforma = ? AND cancelled_at IS NULL)
+            OR (NOT EXISTS (SELECT 1 FROM n_proforma_payment WHERE id_proforma = ?)
+                AND EXISTS (SELECT 1 FROM n_payment_proof_proforma l JOIN n_payment_proof pr ON pr.id = l.id_proof WHERE l.id_proforma = ? AND pr.status <> 'rejected'))");
+        $st->execute([$id, $id, $id]);
         return (bool) $st->fetchColumn();
     }
 

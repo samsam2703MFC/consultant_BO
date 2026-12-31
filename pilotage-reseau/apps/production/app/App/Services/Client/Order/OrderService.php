@@ -55,6 +55,7 @@ class OrderService
         private PickingListAuditService $pickingListAuditService,
         private AppNotificationService $appNotificationService,
         private \App\Repositories\Client\Order\OrderCollectIssueRepository $collectIssues,
+        private \App\Services\Document\ProformaPaidService $proformaPaid,
     )
     {
         $this->orderRepository = $orderRepository;
@@ -346,6 +347,17 @@ class OrderService
         return $this->orderProductRepository->getById($idOrder);
     }
 
+    /** Produkty z ceną 0 w zamówieniu, które nie jest darmowe : zapis tylko po potwierdzeniu (confirm_zero). @return list<int> */
+    public static function zeroPriceProducts(array $data): array
+    {
+        if (!empty($data['is_freebie']) || !empty($data['standard_price_list'])) return [];
+        $ids = [];
+        foreach (is_array($data['products'] ?? null) ? $data['products'] : [] as $p) {
+            if (is_array($p) && round((float) str_replace(',', '.', (string) ($p['price'] ?? 0)), 2) <= 0) $ids[] = (int) ($p['id_product'] ?? 0);
+        }
+        return $ids;
+    }
+
     public function validate($data)
     {
         $errors = [];
@@ -362,6 +374,9 @@ class OrderService
             if (!is_array($p) || (int) ($p['id_product'] ?? 0) <= 0 || !is_numeric($p['quantity'] ?? null) || (float) $p['quantity'] <= 0 || floor((float) $p['quantity']) != (float) $p['quantity']) {
                 $errors['quantity'] = "Podaj liczbę kartonów każdego produktu";
             }
+        }
+        if (self::zeroPriceProducts(is_array($data) ? $data : []) && empty($data['confirm_zero'])) {
+            $errors['zero_price'] = "Potwierdź cenę 0";
         }
 
         if (empty($errors)) {
@@ -576,9 +591,13 @@ class OrderService
             if (!$context['is_stale']) {
                 throw new CustomException("PROFORMA_NOT_STALE", 'errors', 422);
             }
-            // Stara proforma nie trafi już do sklepu ani do przypomnień ; nowa idzie do sklepu (insertFromOrder).
-            $this->proformaService->cancelUnpaid((int) $order['id_proforma'], 'Proforma zastąpiona nową po zmianie zamówienia.');
-            return (int) $this->proformaService->insertFromOrder($idOrder);
+            // Stara proforma nie trafi już do sklepu ani do przypomnień ; nowa idzie do sklepu (insertFromOrder). Wpłaty częściowe
+            // starej liczą się przy nowej ; gdy ją pokrywają, nowa jest od razu opłacona.
+            $oldProformaId = (int) $order['id_proforma'];
+            $this->proformaService->cancelUnpaid($oldProformaId, 'Proforma zastąpiona nową po zmianie zamówienia.', true);
+            $newProformaId = (int) $this->proformaService->insertFromOrder($idOrder);
+            $this->proformaPaid->movePayments($oldProformaId, $newProformaId);
+            return $newProformaId;
         });
     }
 

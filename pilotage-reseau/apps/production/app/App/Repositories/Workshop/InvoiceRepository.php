@@ -11,7 +11,14 @@ final class InvoiceRepository extends WorkshopRepository
 {
     protected string $table = 'n_inv';
     protected array $writable = ['source', 'kind', 'cost_category', 'service_month', 'cost_amount', 'id_rule', 'ksef_number', 'id_supplier', 'seller_nip', 'seller_name', 'number',
-        'issue_date', 'currency', 'total_net', 'total_gross', 'is_correction', 'id_po', 'status', 'note', 'decided_by', 'decided_at', 'prices_imported_at', 'prices_imported_by', 'created_by'];
+        'issue_date', 'currency', 'total_net', 'total_gross', 'is_correction', 'id_po', 'status', 'note', 'decided_by', 'decided_at', 'prices_imported_at', 'prices_imported_by', 'created_by',
+        'fx_rate', 'fx_rate_date', 'fx_table_no', 'stock_at'];
+
+    /** SQL : kurs do zł faktury ($i = alias n_inv) — 1 dla PLN, NULL gdy kursu brak (kwota nie wchodzi do porównań w zł). */
+    public static function rateSql(string $i = 'i'): string
+    {
+        return "IF(COALESCE(NULLIF({$i}.currency, ''), 'PLN') = 'PLN', 1, {$i}.fx_rate)";
+    }
 
     /**
      * Lista faktur : rodzaj goods (surowce i opakowania) albo service (koszty firmy), status (null = wszystkie poza odrzuconymi) ;
@@ -93,6 +100,28 @@ final class InvoiceRepository extends WorkshopRepository
         return $this->all('SELECT i.*, s.name AS supplier_name, p.code AS po_code, p.status AS po_status, f.filename, f.mime
                            FROM n_inv i LEFT JOIN supplier s ON s.id = i.id_supplier LEFT JOIN n_po p ON p.id = i.id_po
                            LEFT JOIN n_inv_file f ON f.id_inv = i.id WHERE i.id = ?', [$id])[0] ?? null;
+    }
+
+    /** Blokada faktury i jej zamówienia do końca transakcji (podwójne kliknięcie, dwie faktury jednego zamówienia naraz). */
+    public function lock(int $id): void
+    {
+        $po = $this->all('SELECT id_po FROM n_inv WHERE id = ? FOR UPDATE', [$id])[0]['id_po'] ?? null;
+        if ($po !== null) $this->all('SELECT id FROM n_po WHERE id = ? FOR UPDATE', [(int) $po]);
+    }
+
+    /**
+     * Ilości (jednostki bazowe) policzone na innych fakturach tego zamówienia : zaakceptowanych albo już przyjętych na stan.
+     * @return array<int, float> surowiec => ilość
+     */
+    public function coveredByOthers(int $orderId, int $exceptInvoice): array
+    {
+        $out = [];
+        foreach ($this->all("SELECT l.id_raw_material, SUM(l.quantity * COALESCE(NULLIF(l.factor, 0), 1)) AS qty
+                             FROM n_inv_line l JOIN n_inv i ON i.id = l.id_inv
+                             WHERE i.id_po = ? AND i.id <> ? AND i.kind = 'goods' AND i.is_correction = 0 AND i.status <> 'rejected' AND l.id_raw_material IS NOT NULL
+                               AND (i.status = 'accepted' OR i.stock_at IS NOT NULL)
+                             GROUP BY l.id_raw_material", [$orderId, $exceptInvoice]) as $r) $out[(int) $r['id_raw_material']] = (float) $r['qty'];
+        return $out;
     }
 
     public function findDuplicate(?string $ksefNumber, ?string $sellerNip, ?string $number): ?int

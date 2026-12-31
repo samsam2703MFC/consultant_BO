@@ -14,7 +14,7 @@
     <div class="page-heading at-profit-head">
         <div class="page-title">
             <h3>Klienci : wolumen i marża</h3>
-            <p class="text-subtitle text-muted">Sprzedaż WDT klient po kliencie, porównanie z N-1{{ current ? ' (styczeń – ' ~ months_pl[last_month - 1] ~ ')' : '' }}, marża i należności.</p>
+            <p class="text-subtitle text-muted">Sprzedaż WDT klient po kliencie, porównanie z N-1{{ current ? ' (styczeń – ' ~ months_pl[last_month - 1] ~ ')' : '' }}, marża i należności. {% include 'finances/_wdt_only.twig' %}</p>
         </div>
         <form method="get" action="{{ root }}/finances/clients" class="at-profit-period d-flex gap-2">
             <select name="year" class="form-select" onchange="this.form.submit()" aria-label="Rok">

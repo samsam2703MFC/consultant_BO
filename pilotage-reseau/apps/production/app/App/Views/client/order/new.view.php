@@ -259,7 +259,8 @@
                                                                                  data-name="<?= htmlspecialchars($productName) ?>"
                                                                                  data-price="<?= $priceNet ?>"
                                                                                  data-package="<?= $packageSize ?> <?= $packageUnit ?>"
-                                                                                 data-active="<?= $isActive ?>">
+                                                                                 data-active="<?= $isActive ?>"
+                                                                                 data-source="<?= is_object($item) ? $item->getPriceSource() : '' ?>">
                                                                             </div>
                                                                         <?php endforeach; ?>
                                                                     <?php endif; ?>
@@ -344,7 +345,8 @@
                 name: item.dataset.name,
                 price: parseFloat(item.dataset.price || 0),
                 package: item.dataset.package,
-                active: item.dataset.active === '1'
+                active: item.dataset.active === '1',
+                source: item.dataset.source
             };
         });
 
@@ -512,8 +514,6 @@
 
         // Filter products
         const results = Object.values(priceListData).filter(product => {
-            if (!product.active) return false;
-
             const skuMatch = product.sku.toLowerCase().includes(queryLower);
             const nameMatch = product.name.toLowerCase().includes(queryLower);
 
@@ -557,6 +557,7 @@
                         <span class="search-result-price">
                             ${formatPrice(product.price)} EUR
                         </span>
+                        ${priceNote(product) ? `<span class="text-muted small">${priceNote(product)}</span>` : ''}
                         ${product.package ? `
                             <span class="search-result-package">
                                 <i class="bi bi-box"></i> ${product.package}
@@ -628,6 +629,7 @@
         selectedDisplay.innerHTML = `
             <code>${product.sku}</code> ${product.name}
             <span class="badge bg-success">${formatPrice(product.price)} EUR</span>
+            ${priceNote(product) ? `<span class="text-muted small">${priceNote(product)}</span>` : ''}
             ${product.package ? `<small class="text-muted">(${product.package})</small>` : ''}
         `;
         selectedInfo.style.display = 'block';
@@ -857,6 +859,32 @@
         return total;
     }
 
+    // Skąd cena i czy produkt jest włączony w cenniku klienta (wcześniej : 0,00 bez słowa).
+    function priceNote(product) {
+        return [
+            product.price <= 0 ? 'brak ceny' : (product.source === 'standard' ? 'cena standardowa, brak ceny klienta' : ''),
+            product.active ? '' : 'wyłączony w cenniku klienta'
+        ].filter(Boolean).join(' · ');
+    }
+
+    // Cena 0 poza zamówieniem darmowym : pytanie przed zapisem, odpowiedź idzie z formularzem.
+    function zeroPriceAccepted(form) {
+        const free = document.getElementById('is_freebie')?.checked || document.querySelector('input[type="hidden"][name="is_freebie"][value="1"]');
+        const zero = free ? [] : [...document.querySelectorAll('[data-product-row]')].filter((row) => !(parseFloat(row.querySelector('input[name$="[price]"]')?.value) > 0));
+        let field = form.querySelector('input[name="confirm_zero"]');
+        if (!zero.length) { field?.remove(); return true; }
+        const names = zero.map((row) => row.cells[1].querySelector('strong')?.textContent.trim() || row.cells[0].textContent.trim());
+        if (!confirm(`Cena 0,00 EUR : ${names.join(', ')}. WDT z ceną 0 powstanie tylko dla zamówienia darmowego. Zapisać mimo to?`)) return false;
+        if (!field) {
+            field = document.createElement('input');
+            field.type = 'hidden';
+            field.name = 'confirm_zero';
+            form.appendChild(field);
+        }
+        field.value = '1';
+        return true;
+    }
+
     /**
      * Format price with Polish locale
      */
@@ -933,6 +961,10 @@
         if (hasInvalidQuantity) {
             e.preventDefault();
             showNotification('Proszę wprowadzić poprawne ilości dla wszystkich produktów', 'danger');
+            return false;
+        }
+        if (!zeroPriceAccepted(this)) {
+            e.preventDefault();
             return false;
         }
 

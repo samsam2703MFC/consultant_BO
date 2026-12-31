@@ -2087,6 +2087,57 @@ boutique), à « Oczekujące » avec une nouvelle proforma. Une commande archiv�
 - `document_wz_product.weight_unit` passe à trois décimales (poids d'une pièce au gramme) ; anciennes lignes inchangées.
 - À appliquer avant (ou avec) le code : sans ces tables, aucune expédition ne se crée.
 
+## Płatności dnia : une ligne par versement (migration 302)
+
+- `n_proforma_payment` : une ligne par versement (l'index unique par proforma est retiré). `cancelled_at` / `cancelled_by` :
+  « Cofnij wpłatę », la ligne reste mais ne compte plus. `request_key` : clé d'un envoi de l'écran, unique par proforma — un
+  double clic ou une reprise après coupure n'écrit pas un second versement. Toute lecture filtre `cancelled_at IS NULL`.
+- Reste à payer = lignes de la proforma − versements : `App\Domain\Payments\ProformaBalance` (tolérance 0,01), seule règle pour
+  Płatności dnia, rappels (e-mail et SMS), confirmations de virement, Płynność, liste des commandes. La proforma passe à `paid` quand
+  les versements couvrent son montant ; la fermer avant demande une confirmation, et le journal garde la somme manquante (`missing`).
+- « Opłacona » annulée après un versement complet : tout le montant est de nouveau dû, un nouveau versement remplace l'ancien.
+- Proforma refaite après un changement de commande : les versements partiels passent sur la nouvelle.
+- « Po terminie » : `App\Services\Finances\PaymentTerms` (date de la proforma + `customer.payment_termin`, sinon
+  `liquidity.client_terms_days`), le même calcul partout. Les rappels 1–5 restent comptés depuis la date de la proforma.
+
+## Factures d'achat : devise et entrée en stock (migration 303)
+
+- `n_inv.fx_rate` / `fx_rate_date` / `fx_table_no` : cours moyen NBP du dernier jour ouvré avant la date de la facture (`n_fx_rate`,
+  même service que les Różnice kursowe). Les lignes restent dans la devise du document ; prix des matières, réceptions, historique,
+  comparaisons et valeur par fournisseur en zł (`App\Services\Workshop\Supply\InvoiceFx`, SQL : `InvoiceRepository::rateSql()`). Sans cours :
+  `INVOICE_NO_FX_RATE`, ni prix ni stock — jamais 1 pour 1. Les factures déjà traitées reçoivent leur cours s'il est connu ; leurs prix
+  enregistrés ne changent pas.
+- `n_inv.stock_at` : quantités de la facture entrées en stock. Pour la facture suivante d'une même commande, seules les réceptions
+  sans facture (page Dostawy, tablette) sont déduites ; celles déjà couvertes par une autre facture acceptée ou reçue ne le sont pas.
+
+À revoir par le propriétaire (lecture seule) — prix de matière venus d'une facture en devise avant ce correctif :
+
+```sql
+SELECT i.id, i.number, i.currency, i.issue_date, rm.id AS surowiec, rm.name, rm.price_per_unit, l.net_value / (l.quantity * COALESCE(NULLIF(l.factor, 0), 1)) AS cena_faktury, i.fx_rate
+FROM n_inv i JOIN n_inv_line l ON l.id_inv = i.id JOIN raw_material rm ON rm.id = l.id_raw_material
+WHERE i.currency <> 'PLN' AND i.kind = 'goods' AND (i.prices_imported_at IS NOT NULL OR i.id_po IS NOT NULL) ORDER BY i.issue_date;
+```
+
+## Cennik client : une seule règle de prix (sans migration)
+
+- `final_product_customer_price` : prix convenu, sinon `final_product.standard_price` — même règle sur l'écran du cennik, la commande, la
+  facture et le WDT. Activer un produit enregistre le prix standard, jamais 0 ; prix 0 = confirmation explicite, et le WDT à 0 n'existe que
+  pour une commande gratuite (`WDTProductRepository::zeroPriced`).
+- « Podnieś wszystkie ceny » : aperçu puis enregistrement de cet aperçu ; `n_product_price_change.source = 'client_raise'`.
+- Boutique connectée : le prix du cennik ERP n'y arrive pas (`ShopPriceRoute` indique l'écran à utiliser). `PricelistPusher` n'envoie que
+  les produits actifs chez le client et à prix > 0, jamais une liste vide ni sans devise.
+
+À revoir par le propriétaire (lecture seule) — prix à 0 déjà enregistrés, avec la dernière commande du produit par ce client :
+
+```sql
+SELECT c.id AS klient, c.company, fp.id AS produkt, fp.name, fp.standard_price, p.available,
+       (SELECT MAX(o.expected_shipping_date) FROM customer_order o JOIN customer_order_product op ON op.id_order = o.id
+        WHERE o.id_customer = c.id AND op.id_product = fp.id) AS ostatnie_zamowienie
+FROM final_product_customer_price p JOIN customer c ON c.id = p.id_customer AND c.active = 1
+JOIN final_product fp ON fp.id = p.id_final_product AND fp.active = 1
+WHERE p.price <= 0 ORDER BY p.available DESC, ostatnie_zamowienie DESC, c.company, fp.name;
+```
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

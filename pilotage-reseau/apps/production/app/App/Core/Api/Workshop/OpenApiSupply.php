@@ -86,7 +86,7 @@ final class OpenApiSupply
                     . "Drapeaux : unmapped, not_in_order, qty_over_received, qty_over_ordered, qty_under_received, price_over, price_under (tolérances 1 % / 0,5 %). Suggestions de matières pour les lignes non reliées."],
             'GET /supply/invoices/{id:\d+}/file' => ['tag' => $t, 'id' => 'getPurchaseInvoiceFile', 'summary' => 'Plik faktury (PDF / XML) w base64 / Fichier de la facture (base64)', 'response' => 'InvoiceFile', 'errors' => [404]],
             'PATCH /supply/invoices/{id:\d+}' => ['tag' => $t, 'id' => 'updatePurchaseInvoice', 'summary' => 'Dostawca, zamówienie, numer, data / Fournisseur, commande, numéro, date', 'body' => 'PurchaseInvoiceInput', 'response' => 'PurchaseInvoice', 'errors' => [400, 404, 409, 422],
-                'description' => 'Le fournisseur choisi est mémorisé pour le NIP du vendeur. INVOICE_CLOSED (409) : facture acceptée ou contestée.'],
+                'description' => 'Le fournisseur choisi est mémorisé pour le NIP du vendeur. INVOICE_CLOSED (409) : facture acceptée ou contestée ; INVOICE_STOCK_DONE (409) : quantités déjà en stock, la commande ne change plus.'],
             'PUT /supply/invoices/{id:\d+}/lines' => ['tag' => $t, 'id' => 'savePurchaseInvoiceLines', 'summary' => 'Linie faktury PDF (całość) / Lignes de la facture PDF', 'body' => 'PurchaseInvoiceLinesInput', 'response' => 'PurchaseInvoice', 'errors' => [400, 404, 409, 422],
                 'description' => 'Factures PDF ou saisies seulement (INVOICE_LINES_READ_ONLY pour KSeF / XML).'],
             'PUT /supply/invoices/{id:\d+}/lines/{lineId:\d+}/map' => ['tag' => $t, 'id' => 'mapPurchaseInvoiceLine', 'summary' => 'Przypisz nazwę dostawcy do surowca / Relier le nom du fournisseur à une matière', 'body' => 'InvoiceLineMapInput', 'response' => 'PurchaseInvoice', 'errors' => [400, 404, 409, 422],
@@ -95,15 +95,15 @@ final class OpenApiSupply
                 'description' => 'Plusieurs lignes en un appel (matière + facteur) ; facteur absent : unités, poids lu dans le nom (« WOREK 25KG » → 25 000 g) ou conditionnement de la matière. remember (défaut true) : mémorisé pour le fournisseur.'],
             'POST /supply/invoices/{id:\d+}/process' => ['tag' => $t, 'id' => 'processPurchaseInvoice', 'summary' => 'Zatwierdź fakturę (ceny, stan, akceptacja) / Valider la facture (prix, stock, acceptation)', 'body' => 'InvoiceProcessInput', 'response' => 'PurchaseInvoice', 'errors' => [400, 404, 409, 422],
                 'description' => "En un clic et tout ou rien : prix vers les fiches matières (si pas encore importés), quantités en stock (si pas encore reçues : commande liée ou commande « reçue » créée), acceptation. prices / stock / accept (défaut true) choisissent les étapes. "
-                    . "INVOICE_NO_LINES, INVOICE_UNMAPPED, INVOICE_NO_SUPPLIER (422) ; INVOICE_PRICE_UP_PENDING (409) : prix d'une matière au-dessus du prix de base (fiche matière, calcul des recettes) sans décision — POST …/price-decisions d'abord, force n'y change rien ; "
-                    . "INVOICE_NEEDS_CONFIRMATION (409) : écarts avec la commande, écart de prix au-delà de supply.invoice_price_alert_pct ou total différent — renvoyer avec force = true. Réponse : la facture + processed."],
+                    . "INVOICE_NO_LINES, INVOICE_UNMAPPED, INVOICE_NO_SUPPLIER (422) ; INVOICE_NO_FX_RATE, INVOICE_NO_FX_DATE (422) : facture en devise sans cours NBP, rien n'est écrit ; INVOICE_PRICE_UP_PENDING (409) : prix d'une matière au-dessus du prix de base (fiche matière, calcul des recettes) sans décision — POST …/price-decisions d'abord, force n'y change rien ; "
+                    . "INVOICE_NEEDS_CONFIRMATION (409) : écarts avec la commande, écart de prix au-delà de supply.invoice_price_alert_pct ou total différent — renvoyer avec force = true. Réponse : la facture + processed (stock_skipped : pourquoi rien n'est entré en stock — already_received, not_in_order, order_closed)."],
             'POST /supply/invoices/{id:\d+}/price-decisions' => ['tag' => $t, 'id' => 'decidePurchaseInvoicePrices', 'summary' => 'Podwyżki cen : nowa cena bazowa albo bez zmian / Hausses de prix : nouveau prix de base ou inchangé', 'body' => 'InvoicePriceDecisionInput', 'response' => 'PurchaseInvoice', 'errors' => [400, 404, 409, 422],
                 'description' => "Une hausse au-dessus du prix de base (raw_material.price_per_unit, celui du calcul des recettes) au-delà de supply.invoice_price_up_pct (0 = toute hausse) n'est jamais appliquée automatiquement. "
                     . "accept : le prix de la facture deviendra le prix de base (recettes recalculées) à la validation ou à l'import des prix ; keep : le prix de base ne change pas, la facture peut être acceptée. "
                     . "raw_material_ids : matières choisies (défaut : toutes celles sans décision). Qui et quand sont gardés ; une nouvelle correspondance, un autre facteur ou un prix plus haut annulent la décision. INVOICE_NO_PRICE_UP (409) : rien à décider ; INVOICE_CLOSED (409). Réponse : la facture + decided."],
             'POST /supply/invoices/{id:\d+}/decision' => ['tag' => $t, 'id' => 'decidePurchaseInvoice', 'summary' => 'Zaakceptuj / reklamacja / Accepter / contester', 'body' => 'InvoiceDecisionInput', 'response' => 'PurchaseInvoice', 'errors' => [400, 404, 422]],
             'POST /supply/invoices/{id:\d+}/receive' => ['tag' => $t, 'id' => 'receiveFromPurchaseInvoice', 'summary' => 'Przyjęcie dostawy wg faktury / Réception d\'après la facture', 'response' => 'PurchaseInvoice', 'errors' => [404, 409, 422],
-                'description' => 'Quantités et prix nets de la facture enregistrés comme réception de la commande liée (lignes reliées à ses matières). Sans commande : une commande « reçue » est créée depuis la facture (les quantités entrent dans le stock) et liée à elle. INVOICE_NO_SUPPLIER, INVOICE_NOTHING_TO_RECEIVE (422) ; INVOICE_CORRECTION (409) : facture de correction, stock inchangé.'],
+                'description' => 'Quantités et prix nets de la facture enregistrés comme réception de la commande liée (lignes reliées à ses matières). Sans commande : une commande « reçue » est créée depuis la facture (les quantités entrent dans le stock) et liée à elle. Déjà reçu sans facture (page Dostawy) : déduit ; reçu avec une autre facture de la commande : pas déduit. INVOICE_NO_FX_RATE, INVOICE_NO_SUPPLIER, INVOICE_NOTHING_TO_RECEIVE (422) ; INVOICE_CORRECTION (409) : facture de correction, stock inchangé.'],
             'POST /supply/invoices/{id:\d+}/prices' => ['tag' => $t, 'id' => 'importInvoicePrices', 'summary' => 'Ostatnie ceny z faktury do surowców / Derniers prix de la facture vers les matières', 'body' => 'InvoicePricesInput', 'response' => 'PurchaseInvoice', 'errors' => [400, 404, 409, 422],
                 'description' => "Prix net de la facture par unité de base (moyenne pondérée si plusieurs lignes d'une matière) → prix de la fiche matière, fournisseur de la facture comme fournisseur courant ; historique des prix et recalcul des coûts des recettes (comme la mise à jour manuelle). line_ids : lignes choisies (défaut : toutes les lignes reliées). "
                     . "INVOICE_PRICE_UP_PENDING (409) : hausse au-dessus du prix de base sans décision ; INVOICE_CORRECTION (409) : facture de correction ; décision keep : matière laissée au prix de base (kept). "
@@ -134,8 +134,8 @@ final class OpenApiSupply
         $nStr = ['type' => 'string', 'nullable' => true];
         $date = ['type' => 'string', 'format' => 'date'];
         $ready = ['type' => 'object', 'nullable' => true, 'description' => 'factures ouvertes : ok = prête pour « Valider la facture » et l\'automatique', 'properties' => [
-            'ok' => ['type' => 'boolean'], 'blockers' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['no_lines', 'unmapped', 'no_supplier', 'price_up']]],
-            'warnings' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['gaps', 'price_jump', 'total_mismatch', 'correction']]], 'unmapped' => ['type' => 'integer'],
+            'ok' => ['type' => 'boolean'], 'blockers' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['no_lines', 'unmapped', 'no_supplier', 'price_up', 'no_fx_rate']]],
+            'warnings' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['gaps', 'price_jump', 'total_mismatch', 'order_closed', 'correction']]], 'unmapped' => ['type' => 'integer'],
             'price_ups' => ['type' => 'integer', 'description' => 'matières au-dessus du prix de base sans décision (bloquant : price_up)'],
         ]];
         $auto = ['type' => 'object', 'description' => 'paramètres supply.invoice_auto_prices / _full, supply.invoice_price_alert_pct, supply.invoice_price_up_pct et prices.cost_max_months', 'properties' => [
@@ -162,7 +162,8 @@ final class OpenApiSupply
             'id' => ['type' => 'integer'], 'source' => ['type' => 'string', 'enum' => ['ksef', 'xml', 'pdf', 'manual', 'ocr']], 'ksef_number' => $nStr, 'number' => $nStr, 'issue_date' => $nDate,
             'seller_nip' => $nStr, 'seller_name' => $nStr, 'supplier' => ['type' => 'object', 'nullable' => true, 'properties' => ['id' => ['type' => 'integer'], 'name' => ['type' => 'string']]],
             'is_correction' => ['type' => 'boolean', 'description' => 'facture de correction (KSeF KOR, « faktura korygująca », total négatif) : ni prix de base, ni historique des prix, ni stock ; avertissement correction'],
-            'currency' => ['type' => 'string'], 'total_net' => $nNum, 'total_gross' => $nNum,
+            'currency' => ['type' => 'string'], 'fx' => ['type' => 'object', 'nullable' => true, 'description' => 'facture en devise : cours moyen NBP du dernier jour ouvré avant la date de la facture (null : PLN ou cours inconnu) ; prix des matières et stock en zł',
+                'properties' => ['rate' => $num, 'date' => $nDate, 'table' => ['type' => 'string']]], 'stock_at' => $nStr, 'total_net' => $nNum, 'total_gross' => $nNum,
             'order' => ['type' => 'object', 'nullable' => true, 'properties' => ['id' => ['type' => 'integer'], 'code' => ['type' => 'string'], 'status' => ['type' => 'string']]],
             'kind' => ['type' => 'string', 'enum' => ['goods', 'service'], 'description' => 'goods : matières et emballages (Zaopatrzenie) ; service : coût de l\'entreprise (Finances)'],
             'status' => ['type' => 'string', 'enum' => [...InvoiceService::STATUSES, 'rejected']], 'file' => ['type' => 'object', 'nullable' => true, 'properties' => ['filename' => ['type' => 'string'], 'mime' => ['type' => 'string']]],
@@ -171,6 +172,7 @@ final class OpenApiSupply
         $control = ['type' => 'object', 'properties' => [
             'state' => ['type' => 'string', 'enum' => ['no_lines', 'unmapped', 'no_order', 'gaps', 'clean']], 'lines' => ['type' => 'integer'], 'mapped' => ['type' => 'integer'],
             'issues' => ['type' => 'integer'], 'value_gap' => $num, 'lines_net' => $num, 'total_mismatch' => ['type' => 'boolean'],
+            'no_fx_rate' => ['type' => 'boolean', 'description' => 'devise sans cours : prix et stock bloqués'], 'order_closed' => ['type' => 'boolean', 'description' => 'commande fermée, quantités de la facture absentes du stock'],
             'price_jumps' => ['type' => 'integer', 'description' => 'lignes dont le prix au kg s\'écarte de la fiche matière de plus de supply.invoice_price_alert_pct (drapeau price_jump ; pas pour une hausse déjà décidée)'],
             'price_ups' => ['type' => 'integer', 'description' => 'matières au-dessus du prix de base sans décision (lignes : drapeau price_up)'],
             'price_ups_decided' => ['type' => 'integer', 'description' => 'hausses décidées (drapeaux price_up_accept, price_up_keep)'],
@@ -281,7 +283,7 @@ final class OpenApiSupply
                     'suggestions' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['raw_material_id' => ['type' => 'integer'], 'name' => ['type' => 'string'], 'score' => $num, 'base_unit' => ['type' => 'string'], 'factor' => $num]]],
                 ]]],
                 'orders' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true]], 'suppliers' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true]],
-                'can_write' => ['type' => 'boolean'], 'editable' => ['type' => 'boolean'], 'lines_editable' => ['type' => 'boolean'], 'can_receive' => ['type' => 'boolean'],
+                'can_write' => ['type' => 'boolean'], 'editable' => ['type' => 'boolean'], 'lines_editable' => ['type' => 'boolean'], 'currency_editable' => ['type' => 'boolean'], 'can_receive' => ['type' => 'boolean'],
                 'ready' => $ready, 'auto' => $auto,
                 'price_refs' => ['type' => 'object', 'description' => 'par matière (id) : prix précédent (hors cette facture) et fournisseur le moins cher sur 12 mois', 'additionalProperties' => ['type' => 'object', 'properties' => [
                     'previous' => ['type' => 'object', 'nullable' => true, 'additionalProperties' => true], 'best' => ['type' => 'object', 'nullable' => true, 'additionalProperties' => true], 'suppliers' => ['type' => 'integer'],
@@ -312,7 +314,8 @@ final class OpenApiSupply
                 'ocr_text' => ['type' => 'string', 'nullable' => true, 'maxLength' => 200000, 'description' => 'texte lu par OCR (scan, photo) ; vide = image enregistrée, lignes à saisir'],
             ]],
             'PurchaseInvoiceInput' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
-                'supplier_id' => ['type' => 'integer', 'nullable' => true], 'po_id' => ['type' => 'integer', 'nullable' => true], 'number' => $nStr, 'issue_date' => $nDate, 'note' => $nStr,
+                'supplier_id' => ['type' => 'integer', 'nullable' => true], 'po_id' => ['type' => 'integer', 'nullable' => true], 'number' => $nStr, 'issue_date' => $nDate,
+                'currency' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 3, 'description' => 'PDF, scan ou saisie seulement, avant les prix et le stock (INVOICE_LINES_READ_ONLY, INVOICE_CURRENCY_USED)'], 'note' => $nStr,
             ]],
             'PurchaseInvoiceLinesInput' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['lines'], 'properties' => ['lines' => ['type' => 'array', 'items' => ['type' => 'object', 'required' => ['name', 'quantity'], 'properties' => [
                 'name' => ['type' => 'string'], 'code' => $nStr, 'quantity' => $num, 'unit' => $nStr, 'unit_price' => $nNum, 'net_value' => $nNum, 'vat_rate' => $nStr,

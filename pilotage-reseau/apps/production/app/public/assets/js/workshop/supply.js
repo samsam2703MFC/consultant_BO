@@ -811,6 +811,8 @@
     const unitScale = (u, base) => (u === 'kg' || u === 'l' ? 1000 : 1) / (base === 'kg' || base === 'l' ? 1000 : 1);
     const fullDay = (s) => s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}` : '—';
     const cur = (v, c) => v === null || v === undefined ? '—' : `${n(v, 2)} ${!c || c === 'PLN' ? 'zł' : c}`;
+    // Kwoty w różnych walutach osobno : « 12 000,00 zł + 800,00 EUR ».
+    const curList = (list) => list && list.length ? list.map(x => cur(x.net, x.currency)).join(' + ') : cur(0);
     const signed = (v, f) => `${v > 0 ? '+' : ''}${f(v)}`;
     const pct = (v) => signed(v, x => `${n(x, 1)} %`);
     const ctrlBadge = (c) => `<span class="badge ${STATE_CLS[c.state] || 'bg-secondary'}" title="${esc(t('inv.state_help.' + c.state))}">${esc(t('inv.state.' + c.state))}</span>`
@@ -827,6 +829,7 @@
         if (r.ok) return w ? `<button type="button" class="btn btn-sm btn-success text-nowrap" data-quick-process="${i.id}"><i class="bi bi-check2-all"></i> ${esc(t('inv.act.process_short'))}</button>` : '';
         if (r.blockers.includes('no_supplier')) return `<span class="badge bg-warning text-dark">${esc(t('inv.next.supplier'))}</span>`;
         if (r.blockers.includes('unmapped')) return `<span class="badge bg-warning text-dark">${esc(t('inv.next.map', {n: r.unmapped}))}</span>`;
+        if (r.blockers.includes('no_fx_rate')) return `<span class="badge bg-danger">${esc(t('inv.next.fx', {currency: i.currency}))}</span>`;
         if (r.blockers.includes('price_up')) return w ? `<button type="button" class="btn btn-sm btn-danger text-nowrap" data-quick-pu="${i.id}"><i class="bi bi-graph-up-arrow"></i> ${esc(t('inv.next.price_up', {n: r.price_ups}))}</button>`
             : `<span class="badge bg-danger"><i class="bi bi-graph-up-arrow"></i> ${esc(t('inv.next.price_up', {n: r.price_ups}))}</span>`;
         if (r.blockers.length) return `<span class="badge bg-light text-dark">${esc(t('inv.next.lines'))}</span>`;
@@ -887,7 +890,7 @@
                     <i class="bi ${{goods: 'bi-basket', service: 'bi-arrow-right-square', rejected: 'bi-slash-circle'}[x]}"></i> ${esc(t('inv.kind.' + x))}${x === 'goods' ? '' : ` <span class="tfb-num">${x === 'service' ? cnt.service.open + cnt.service.accepted : cnt.rejected}</span>`}</button>`).join('')}</div>
                 <a href="#tab=invoices&inv=rules" class="btn btn-sm btn-link ms-auto" data-rules><i class="bi bi-funnel"></i> ${esc(t('inv.rules', {n: cnt.rules}))}</a></div>`;
         const tiles = `<div class="at-tiles tfb-inv-tiles">
-                <div class="at-tile ${k.open ? 'at-tile-warn' : 'at-tile-ok'}"><span class="at-tile-label">${esc(t('inv.kpi.open'))}</span><span class="at-tile-value tfb-num">${k.open}</span><span class="at-tile-meta">${esc(cur(k.open_net))}</span></div>
+                <div class="at-tile ${k.open ? 'at-tile-warn' : 'at-tile-ok'}"><span class="at-tile-label">${esc(t('inv.kpi.open'))}</span><span class="at-tile-value tfb-num">${k.open}</span><span class="at-tile-meta">${esc(curList(k.open_net_by_currency))}</span></div>
                 <div class="at-tile ${k.ready ? 'at-tile-ok' : ''}"><span class="at-tile-label">${esc(t('inv.kpi.ready'))}</span><span class="at-tile-value tfb-num">${k.ready}</span><span class="at-tile-meta">${esc(t('inv.kpi.ready_help'))}</span></div>
                 <div class="at-tile ${k.price_ups ? 'at-tile-danger' : ''}"><span class="at-tile-label">${esc(t('inv.kpi.price_ups'))}</span><span class="at-tile-value tfb-num">${k.price_ups}</span><span class="at-tile-meta">${esc(t('inv.kpi.price_ups_help'))}</span></div>
                 <a class="at-tile ${k.services_suspected ? 'at-tile-warn' : ''}" href="${d.can_finance ? api.root + '/finances/costs' : '#tab=invoices&ik=service'}" ${d.can_finance ? '' : 'data-ikind-link="service"'}>
@@ -999,7 +1002,7 @@
     }
 
     // Wynik « Zatwierdź fakturę » : co zrobiono (ceny, stan, akceptacja).
-    const processedText = (p) => [p.prices ? t('inv.done.prices', {n: p.prices}) : null, p.stock ? t('inv.done.stock') : null, p.accepted ? t('inv.done.accepted') : null]
+    const processedText = (p) => [p.prices ? t('inv.done.prices', {n: p.prices}) : null, p.stock ? t('inv.done.stock') : (p.stock_skipped ? t('inv.done.skip.' + p.stock_skipped) : null), p.accepted ? t('inv.done.accepted') : null]
         .filter(Boolean).join(' · ') + (p.prices_skipped && p.prices_skipped.length ? ' ' + t('inv.prices_skipped', {list: p.prices_skipped.join(', ')}) : '')
         + (p.prices_kept && p.prices_kept.length ? ' ' + t('inv.prices_kept', {list: p.prices_kept.join(', ')}) : '')
         + (p.prices_held && p.prices_held.length ? ' ' + t('inv.prices_held', {list: p.prices_held.join(', ')}) : '');
@@ -1332,7 +1335,9 @@
             : `<div>${orderLink || (i.supplier ? '—' : `<span class="small text-muted">${esc(t('inv.pick_supplier_first'))}</span>`)}</div>`;
         const idFields = edit && ['pdf', 'ocr', 'manual'].includes(i.source)
             ? `<div class="col-md-2"><label class="form-label small mb-0">${esc(t('inv.f.number'))}</label><input class="form-control form-control-sm" data-inv-field="number" data-field="number" value="${esc(i.number || '')}" maxlength="80"></div>
-               <div class="col-md-2"><label class="form-label small mb-0">${esc(t('inv.f.issue_date'))}</label><input class="form-control form-control-sm" type="date" data-inv-field="issue_date" data-field="issue_date" value="${esc(i.issue_date || '')}"></div>` : '';
+               <div class="col-md-2"><label class="form-label small mb-0">${esc(t('inv.f.issue_date'))}</label><input class="form-control form-control-sm" type="date" data-inv-field="issue_date" data-field="issue_date" value="${esc(i.issue_date || '')}"></div>
+               ${i.currency_editable ? `<div class="col-md-1"><label class="form-label small mb-0">${esc(t('inv.f.currency'))}</label><select class="form-select form-select-sm" data-inv-field="currency" data-field="currency">
+                   ${[...new Set(['PLN', 'EUR', 'USD', 'GBP', 'CZK', 'CHF', i.currency || 'PLN'])].map(c => `<option ${c === (i.currency || 'PLN') ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>` : ''}` : '';
         const summary = {
             no_lines: t('inv.sum.no_lines'),
             unmapped: t('inv.sum.unmapped', {n: c.lines - c.mapped, lines: c.lines}),
@@ -1369,7 +1374,9 @@
                     <div class="col-md-3"><label class="form-label small mb-0">${esc(t('inv.col.order'))}</label>${orderField}</div>
                     ${idFields}
                     <div class="col-md-2"><label class="form-label small mb-0">${esc(t('inv.totals'))}</label><div>${esc(cur(i.total_net, i.currency))}
-                        <span class="small text-muted">· ${esc(t('inv.gross', {v: cur(i.total_gross, i.currency)}))}</span></div></div></div>
+                        <span class="small text-muted">· ${esc(t('inv.gross', {v: cur(i.total_gross, i.currency)}))}</span></div>
+                        ${i.fx ? `<div class="small text-muted" title="${esc(t('inv.fx_help'))}">${esc(t('inv.fx', {rate: n(i.fx.rate, 4), table: i.fx.table, date: fullDay(i.fx.date)}))}</div>` : ''}</div></div>
+                ${c.no_fx_rate ? `<div class="alert alert-danger py-2 small mb-2"><i class="bi bi-currency-exchange"></i> ${esc(t('inv.fx_none', {currency: i.currency}))}</div>` : ''}
                 ${kindBar(i)}
                 ${i.source === 'ocr' && edit ? `<div class="alert alert-warning py-2 small mb-2"><i class="bi bi-eye"></i> ${esc(t('inv.ocr.check'))}</div>` : ''}
                 ${i.is_correction ? `<div class="alert alert-secondary py-2 small mb-2"><i class="bi bi-arrow-counterclockwise"></i> ${esc(t('inv.correction_help'))}</div>` : ''}
@@ -1410,7 +1417,8 @@
         const items = [
             ['supplier', closed || !!i.supplier, i.supplier ? i.supplier.name : t('inv.step.supplier_todo')],
             ['map', closed || (c.lines > 0 && c.mapped === c.lines), c.lines && c.mapped < c.lines ? t('inv.next.map', {n: c.lines - c.mapped}) : t('inv.step.map_done', {n: c.lines})],
-            ['check', closed || (c.lines > 0 && c.mapped === c.lines && !r.warnings.length && !r.price_ups), c.mapped < c.lines ? t('inv.step.check_wait')
+            ['check', closed || (c.lines > 0 && c.mapped === c.lines && !r.warnings.length && !r.price_ups && !c.no_fx_rate), c.mapped < c.lines ? t('inv.step.check_wait')
+                : c.no_fx_rate ? t('inv.next.fx', {currency: i.currency})
                 : r.price_ups ? t('inv.step.price_up', {n: r.price_ups})
                 : r.warnings.length ? r.warnings.map(x => t('inv.warn.' + x)).join(' · ') : (c.state === 'no_order' ? t('inv.state.no_order') : t('inv.state.clean'))],
             ['done', i.status === 'accepted', i.status === 'accepted' ? t('inv.status.accepted') : i.status === 'disputed' ? t('inv.status.disputed') : t('inv.step.done_todo')],
@@ -1433,6 +1441,7 @@
                 <span class="small text-muted">${esc(t('inv.map_all_help'))}</span></div>`;
         }
         if (r.blockers.includes('no_supplier')) return `<div class="tfb-inv-quick"><span class="small text-warning"><i class="bi bi-arrow-up"></i> ${esc(t('inv.next.supplier_help'))}</span></div>`;
+        if (r.blockers.includes('no_fx_rate')) return '';   // komunikat z powodem jest nad liniami
         if (r.blockers.includes('price_up')) return `<div class="tfb-inv-quick is-warn">${i.editable ? `<button type="button" class="btn btn-danger" data-pu-modal><i class="bi bi-graph-up-arrow"></i> ${esc(t('pu.open', {n: r.price_ups}))}</button>` : ''}
             <span class="small text-danger"><i class="bi bi-graph-up-arrow"></i> ${esc(t('inv.price_up.first', {n: r.price_ups}))}</span></div>`;
         const opt = (k, on, enabled, label) => `<label class="form-check form-check-inline small mb-0"><input class="form-check-input" type="checkbox" data-step="${k}" ${on ? 'checked' : ''} ${enabled ? '' : 'disabled'}> ${esc(label)}</label>`;
@@ -1483,9 +1492,12 @@
     function importBox(i) {
         if (!i.can_import_prices && !i.can_receive && !i.prices_imported_at) return '';
         const byMaterial = new Map();
+        // Kartoteka jest w zł : faktura w walucie przeliczona kursem NBP, bez kursu bez ceny.
+        const rate = !i.currency || i.currency === 'PLN' ? 1 : (i.fx ? i.fx.rate : null);
         for (const l of i.lines) {
             if (!l.material || !l.control.quantity_base) continue;
-            const net = l.net_value ?? (l.unit_price !== null ? l.unit_price * l.quantity : null);
+            const own = l.net_value ?? (l.unit_price !== null ? l.unit_price * l.quantity : null);
+            const net = own !== null && rate !== null ? own * rate : null;
             const m = byMaterial.get(l.material.id) || {material: l.material, qty: 0, value: 0, priced: 0, catalog: l.control.catalog_price};
             m.qty += l.control.quantity_base;
             if (net !== null) { m.value += net; m.priced += l.control.quantity_base; }
@@ -1522,7 +1534,7 @@
             : `<span class="text-muted">—</span>`;
         const flags = k.flags.map(f => `<span class="badge ${FLAG_CLS[f] || 'bg-secondary'}">${esc(t('inv.flag.' + f))}</span>`).join(' ');
         const ours = !m ? '<td></td><td></td>' : `<td class="text-end text-nowrap">${esc(q(u, k.quantity_base))}
-                ${k.ordered !== null ? `<div class="small text-muted">${esc(t('inv.ordered_received', {ordered: q(u, k.ordered), received: k.received > 0 ? q(u, k.received) : '—'}))}</div>` : ''}
+                ${k.ordered !== null ? `<div class="small text-muted">${esc(t('inv.ordered_received', {ordered: q(u, k.ordered), received: k.received > 0 ? q(u, k.received) : '—'}))}${k.invoiced_before ? `<br>${esc(t('inv.invoiced_before', {q: q(u, k.invoiced_before)}))}` : ''}</div>` : ''}
                 ${k.qty_gap_pct ? `<div class="small ${k.flags.some(f => f.startsWith('qty_')) ? 'text-danger' : 'text-muted'}">${esc(pct(k.qty_gap_pct))}</div>` : ''}</td>
             <td class="text-end text-nowrap">${esc(unitPrice(u, k.price_base))}
                 ${k.order_price !== null ? `<div class="small text-muted">${esc(t('inv.order_price', {price: unitPrice(u, k.order_price)}))}</div>`

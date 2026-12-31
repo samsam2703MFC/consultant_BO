@@ -162,8 +162,8 @@ final class FxDifferenceRepository extends WorkshopRepository
         return "SELECT p.id, p.doc_num, p.id_customer, p.established_date AS doc_date, p.status,
                 UPPER(COALESCE(NULLIF(TRIM(c.default_currency), ''), 'EUR')) AS currency,
                 (SELECT ROUND(SUM(pp.total_price_net), 2) FROM document_proforma_product pp WHERE pp.id_proforma = p.id) AS total,
-                (SELECT pd.paid_on FROM n_proforma_payment pd WHERE pd.id_proforma = p.id) AS pd_paid_on,
-                (SELECT pd.amount FROM n_proforma_payment pd WHERE pd.id_proforma = p.id) AS pd_amount, c.company AS customer_name
+                (SELECT MAX(pd.paid_on) FROM n_proforma_payment pd WHERE pd.id_proforma = p.id AND pd.cancelled_at IS NULL) AS pd_paid_on,
+                (SELECT SUM(pd.amount) FROM n_proforma_payment pd WHERE pd.id_proforma = p.id AND pd.cancelled_at IS NULL) AS pd_amount, c.company AS customer_name
             FROM document_proforma p LEFT JOIN customer c ON c.id = p.id_customer";
     }
 

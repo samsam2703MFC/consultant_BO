@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Finances;
 
+use App\Domain\Payments\ProformaBalance;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -29,17 +30,22 @@ final class PaymentProofRepository extends WorkshopRepository
         )[0] ?? null;
     }
 
-    /** Proformy niezapłacone klienta : numer, data, kwota (netto, €), dni, wysłane przypomnienia. */
+    /** Proformy niezapłacone klienta : numer, data, kwota (netto, €), saldo (balance), dni, wysłane przypomnienia. */
     public function unpaid(int $customerId): array
     {
-        return $this->all(
+        return self::withBalance($this->all(
             "SELECT p.id, p.doc_num, p.established_date, p.id_customer, p.status,
                     (SELECT ROUND(SUM(pp.total_price_net), 2) FROM document_proforma_product pp WHERE pp.id_proforma = p.id) AS total,
-                    DATEDIFF(CURDATE(), p.established_date) AS days,
+                    " . ProformaBalance::paidSql('p.id') . " AS paid, DATEDIFF(CURDATE(), p.established_date) AS days,
                     (SELECT COUNT(*) FROM communication_message cm WHERE cm.id_proforma = p.id AND cm.message_type LIKE 'proforma_reminder%') AS reminders
              FROM document_proforma p WHERE p.id_customer = ? AND " . self::UNPAID . ' HAVING total > 0 ORDER BY p.established_date, p.id',
             [$customerId]
-        );
+        ));
+    }
+
+    private static function withBalance(array $rows): array
+    {
+        return array_map(fn(array $r): array => ['balance' => ProformaBalance::of((float) $r['total'], (float) $r['paid'])['balance']] + $r, $rows);
     }
 
     /** Liczba proform niezapłaconych klienta. */
@@ -53,14 +59,14 @@ final class PaymentProofRepository extends WorkshopRepository
     {
         if (!$numbers) return [];
         $in = implode(',', array_fill(0, count($numbers), '?'));
-        return $this->all(
+        return self::withBalance($this->all(
             "SELECT p.id, p.doc_num, p.established_date, p.id_customer, p.status, c.company,
                     (SELECT ROUND(SUM(pp.total_price_net), 2) FROM document_proforma_product pp WHERE pp.id_proforma = p.id) AS total,
-                    DATEDIFF(CURDATE(), p.established_date) AS days,
+                    " . ProformaBalance::paidSql('p.id') . " AS paid, DATEDIFF(CURDATE(), p.established_date) AS days,
                     (SELECT COUNT(*) FROM communication_message cm WHERE cm.id_proforma = p.id AND cm.message_type LIKE 'proforma_reminder%') AS reminders
              FROM document_proforma p LEFT JOIN customer c ON c.id = p.id_customer WHERE p.doc_num IN ({$in})",
             array_values($numbers)
-        );
+        ));
     }
 
     /** Nasze rachunki z danych firmy (proforma, WZ, WDT). @return list<string> */
@@ -126,6 +132,14 @@ final class PaymentProofRepository extends WorkshopRepository
         if (!$f) return;
         $this->db->prepare('UPDATE n_payment_proof SET ' . implode(', ', array_map(fn($c) => "{$c} = ?", array_keys($f))) . ' WHERE id = ?')
             ->execute([...array_values($f), $id]);
+    }
+
+    /** Potwierdzenie bierze jedna osoba : false = ktoś już je zatwierdził albo odrzucił. */
+    public function claim(int $id): bool
+    {
+        $s = $this->db->prepare("UPDATE n_payment_proof SET status = 'confirmed' WHERE id = ? AND status = 'to_check'");
+        $s->execute([$id]);
+        return $s->rowCount() === 1;
     }
 
     public function linkProforma(int $proofId, int $proformaId, ?float $amount): void

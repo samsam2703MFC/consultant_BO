@@ -24,7 +24,8 @@ class InvoiceProductRepository extends BaseRepository
         'ppc'
     ];
 
-    public function insertSelect($data)
+    /** Linia faktury ; false, gdy produktu już nie ma (wcześniej linia znikała bez słowa). */
+    public function insertSelect($data): bool
     {
         $sql = "INSERT INTO `document_invoice_product`(
                             `id_document_invoice`,
@@ -47,7 +48,9 @@ class InvoiceProductRepository extends BaseRepository
                             :ppc
                         FROM final_product fp
                         WHERE fp.id = :id_product";
-        return $this->query($sql, $data);
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($data);
+        return $stmt->rowCount() === 1;
     }
 
     public function getByInvoiceId($id)

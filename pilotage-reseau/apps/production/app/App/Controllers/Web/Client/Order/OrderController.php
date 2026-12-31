@@ -299,6 +299,7 @@ class OrderController extends BaseController
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
         }
+        $zeroPrice = $this->zeroPriceError($data['price_list']);
 
 
 
@@ -340,7 +341,7 @@ class OrderController extends BaseController
                 }
 
             } else {
-                $this->errors[] = self::INCOMPLETE_ORDER;
+                if (!$zeroPrice || !$this->orderService->validate(['confirm_zero' => 1] + $_POST)) $this->errors[] = self::INCOMPLETE_ORDER;
                 $oldData = $this->getOldDataFromPostRequest($data);
                 $data = array_merge($data, $oldData);
             }
@@ -399,6 +400,7 @@ class OrderController extends BaseController
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
         }
+        $zeroPrice = $this->zeroPriceError($data['price_list']);
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
             if ($this->savedForm()['same'] ?? false) $this->redirect('/client-orders');
@@ -446,7 +448,7 @@ class OrderController extends BaseController
                     $this->redirect('/client-orders');
                 }
             } else {
-                $this->errors[] = self::INCOMPLETE_ORDER;
+                if (!$zeroPrice || !$this->orderService->validate(['confirm_zero' => 1] + $_POST)) $this->errors[] = self::INCOMPLETE_ORDER;
                 $data = array_merge($data, ['row_products' => []], $this->getOldDataFromPostRequest($data));
             }
         }
@@ -490,6 +492,19 @@ class OrderController extends BaseController
             if ($e instanceof CustomException && $e->getMessage() === 'MISSING_CLIENT_TAX_NUMBER') return $this->json(['ok' => false, 'message' => ProformaService::reasonText($e)], 422);
             return $this->shipmentError($e, (int) $id);
         }
+    }
+
+    /** Cena 0 poza zamówieniem darmowym : powód odmowy z nazwami produktów (przeglądarka pyta już przed wysłaniem). */
+    private function zeroPriceError(array $priceList): bool
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($_POST['confirm_zero'])) return false;
+        $ids = OrderService::zeroPriceProducts($_POST);
+        if (!$ids) return false;
+        $names = [];
+        foreach ($priceList as $item) if (in_array((int) $item->getIdProduct(), $ids, true)) $names[] = (string) $item->getProductName();
+        $this->errors[] = 'Cena 0 : ' . implode(', ', $names ?: array_map(fn($id) => '#' . $id, $ids))
+            . '. Zapisz ponownie i potwierdź cenę 0, zaznacz zamówienie darmowe albo wpisz cenę w cenniku klienta.';
+        return true;
     }
 
     private function getOldDataFromPostRequest($data)
@@ -630,10 +645,13 @@ class OrderController extends BaseController
     {
         try {
             // [462] Stan wprost (true / false) : brak pola nie może już cofnąć « opłacona ».
-            $paid = $this->getJson(Request::createFromGlobals())['paid'] ?? null;
+            $in = $this->getJson(Request::createFromGlobals());
+            $paid = $in['paid'] ?? null;
             if (!is_bool($paid)) return $this->json(['message' => 'Brak stanu płatności (opłacona : tak / nie).'], 422);
-            return $this->json($this->payments->setPaid((int) $id, $paid, user('id') ? (int) user('id') : null));
+            return $this->json($this->payments->setPaid((int) $id, $paid, user('id') ? (int) user('id') : null, ($in['close_balance'] ?? null) === true));
         } catch (CustomException $e) {
+            // Wpłacono tylko część : ekran pyta, czy zamknąć bez reszty (close_balance).
+            if ($e->getMessage() === \App\Services\Document\ProformaPaidService::PARTIAL) return $this->json(['message' => $this->payments->partialText((int) $id), 'partial' => true], 409);
             $reason = \App\Services\Document\ProformaPaidService::reasonText($e->getMessage());
             $message = match (true) { $reason === $e->getMessage() => $reason, $reason === 'błąd zapisu' => 'Nie udało się zapisać płatności.',
                 default => 'Proforma ' . $reason . ' — nie można jej oznaczyć jako opłaconej.' };

@@ -173,6 +173,13 @@ class ShippingService
             . '. Zdejmij te kartony albo poproś Jakość o zwolnienie partii.' : null;
     }
 
+    /** Produits à 0 sur le WDT (hors commandes gratuites), ou null. */
+    private function zeroPriceText(array $rows, array $orderIds): ?string
+    {
+        $zero = $this->wdtProductRepository->zeroPriced($rows, array_map('intval', $orderIds));
+        return $zero ? 'Na WDT byłaby cena 0 : ' . implode(', ', $zero) . '. Wpisz cenę w cenniku klienta albo oznacz zamówienie jako darmowe.' : null;
+    }
+
     /**
      * Contrôle avant l'envoi : ce qui empêchera la création (blocked) ou fera refuser la facture plus tard (warning).
      * Lecture seule. @return array{blocked?:string, warning?:string}
@@ -181,7 +188,13 @@ class ShippingService
     {
         $customer = $this->clientRepository->first(['id' => $customerId]);
         if ($customer && $customer['tax_number'] === null) return ['blocked' => self::NO_VAT];
-        if ($held = $this->heldText($this->paletDeliveryRepository->lockReady($customerId, $date, false))) return ['blocked' => $held];
+        $pallets = $this->paletDeliveryRepository->lockReady($customerId, $date, false);
+        if ($held = $this->heldText($pallets)) return ['blocked' => $held];
+        if ($customer && empty($customer['franchisee_uid']) && $pallets) {
+            // Zaległe zamówienie darmowe może jeszcze dołączyć do wysyłki : liczone tutaj, sprawdzane dokładnie przy tworzeniu.
+            $orders = [...array_column($this->clientOrderRepository->ordersForWdt($customerId, $date), 'id'), ...array_column($this->clientOrderRepository->lateOpenOrders($customerId, $date), 'id')];
+            if ($zero = $this->zeroPriceText($this->wdtProductRepository->selectForStandardShipping($customerId, $pallets), $orders)) return ['blocked' => $zero];
+        }
         return $customer && trim((string) $customer['tax_number']) === '' ? ['warning' => 'Klient ma pusty numer VAT : KSeF odrzuci fakturę WDT. Uzupełnij go w kartotece klienta przed wysyłką.'] : [];
     }
 
@@ -249,6 +262,12 @@ class ShippingService
             // Pozycje WDT przed pierwszym zapisem : brak ceny sklepu zatrzymuje wszystko, zanim powstanie jakikolwiek dokument.
             $rows = $this->wdtProductRepository->selectForStandardShipping($customerId, $pallets);
             if (!empty($customer_data['franchisee_uid']) && $shopPrices === null) throw new CustomException('Palety zmieniły się w trakcie tworzenia. Nic nie powstało, spróbuj ponownie.', 'errors', 409);
+            // Cena 0 z cennika ERP : żaden dokument nie powstaje. Sklep franczyzy ma własny cennik (ShipmentPrices).
+            if ($shopPrices === null) {
+                $sent = array_diff(array_map(static fn($o) => (int) $o['id'], $this->clientOrderRepository->ordersForWdt($customerId, $date)), $excluded);
+                $late = is_array($data['late_ship_ids'] ?? null) ? $this->clientOrderRepository->lateOpenIds($data['late_ship_ids'], $date, $customerId) : [];
+                if ($zero = $this->zeroPriceText($rows, [...$sent, ...$late])) throw new CustomException($zero . ' Dokumenty nie powstały.', 'errors', 409);
+            }
             $priced = $shopPrices !== null ? $this->prices->apply($rows, $shopPrices, $confirmed) : ['rows' => $rows, 'source' => 'card', 'reason' => null, 'stored' => []];
 
             $resInsertSelectWz = $this->wzRepository->insertSelect([

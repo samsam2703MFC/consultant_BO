@@ -188,17 +188,18 @@ class ProformaService implements IDocument
     /**
      * Anuluje nieopłaconą proformę (zamówienie nie zostanie wysłane, usunięte albo proforma zastąpiona) : status « cancelled »,
      * przypomnienia i wysyłka do sklepu z kolejki wycofane. Opłacona albo z zapisaną wpłatą : odmowa, nic się nie zmienia.
+     * $replaced : nowa proforma przejmie wpłaty częściowe (ProformaPaidService::movePayments), więc nie blokują.
      * @return bool false, gdy nie było nic do anulowania
      */
-    public function cancelUnpaid(int $id, string $why): bool
+    public function cancelUnpaid(int $id, string $why, bool $replaced = false): bool
     {
-        return $this->transactionManager->execute(function () use ($id, $why): bool {
+        return $this->transactionManager->execute(function () use ($id, $why, $replaced): bool {
             $proforma = $this->proformaRepository->lockById($id);
             if (!$proforma) return false;
             if (ProformaSnapshotPolicy::isPaid($proforma)) {
                 throw new CustomException('Proforma ' . $proforma['doc_num'] . ' jest opłacona : najpierw rozlicz wpłatę z klientem. Jeśli to pomyłka, użyj « Cofnij « opłacona » » na liście zamówień i spróbuj ponownie.', 'errors', 409);
             }
-            if ($this->proformaRepository->hasRecordedPayment($id)) {
+            if (!$replaced && $this->proformaRepository->hasRecordedPayment($id)) {
                 throw new CustomException('Dla proformy ' . $proforma['doc_num'] . ' zapisano wpłatę (Płatności dnia albo potwierdzenie z poczty) : najpierw rozlicz ją z klientem.', 'errors', 409);
             }
             if (strtolower(trim((string) $proforma['status'])) === 'cancelled') return false;

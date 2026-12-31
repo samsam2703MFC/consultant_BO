@@ -58,6 +58,7 @@ final class InvoiceService
         private CostCategories $categories,
         private FinanceRepository $finance,
         private InvoicePriceImpactService $impact,
+        private InvoiceFx $fx,
     ) {
     }
 
@@ -88,13 +89,28 @@ final class InvoiceService
         }
         $month = date('Y-m');
         return ['invoices' => $rows, 'kind' => $kind, 'counts' => $this->counts(),
-            'kpi' => ['open' => count($open), 'open_net' => round(array_sum(array_map(fn($i) => (float) ($i['total_net'] ?? 0), $open)), 2),
+            'kpi' => ['open' => count($open), 'open_net' => self::netPln($open), 'open_net_by_currency' => self::netByCurrency($open),
                 'ready' => count(array_filter($open, fn($i) => $i['ready'] && $i['ready']['ok'])),
                 'price_ups' => array_sum(array_map(fn($i) => (int) ($i['control']['price_ups'] ?? 0), $open)),
                 'services_suspected' => count(array_filter($open, fn($i) => $i['service_guess'] !== null)),
                 'services_month' => $month, 'services_month_count' => (int) array_sum(array_column($this->finance->serviceTotals([$month]), 'n')),
                 'services_open' => $this->finance->openServices()],
             'categories' => CostCategories::present($cats), 'can_write' => $context->can('prod.supply.write'), 'can_finance' => $context->can('prod.finance.read'), 'auto' => $this->autoMode()];
+    }
+
+    /** Suma netto osobno dla każdej waluty (złote pierwsze) : kwot w różnych walutach nie dodaje się do siebie. @return list<array{currency: string, net: float}> */
+    public static function netByCurrency(array $invoices): array
+    {
+        $sum = ['PLN' => 0.0];
+        foreach ($invoices as $i) $sum[InvoiceFx::currency($i)] = ($sum[InvoiceFx::currency($i)] ?? 0.0) + (float) ($i['total_net'] ?? 0);
+        if (count($sum) > 1 && $sum['PLN'] === 0.0) unset($sum['PLN']);
+        return array_map(fn($c) => ['currency' => $c, 'net' => round($sum[$c], 2)], array_keys($sum));
+    }
+
+    /** Suma netto faktur w złotych (inne waluty osobno : netByCurrency). */
+    private static function netPln(array $invoices): float
+    {
+        return round(array_sum(array_map(fn($i) => InvoiceFx::isForeign($i) ? 0.0 : (float) ($i['total_net'] ?? 0), $invoices)), 2);
     }
 
     /** Liczby przełącznika : surowce (do walidacji, zatwierdzone, reklamacje), usługi (do sprawdzenia, zatwierdzone), odrzucone, reguły. */
@@ -128,6 +144,8 @@ final class InvoiceService
     {
         $i = $this->load($id);
         $lines = $this->repo->lines($id);
+        // Faktura w walucie bez kursu : brakujące dni pobierane z NBP przy otwarciu (tylko tabele kursów, faktura bez zmian).
+        if ($i['status'] === 'open' && $i['kind'] === 'goods') $this->fx->rate($i, true);
         $control = $this->control($i, $lines);
         $lang = $context->translator->lang();
         $materials = $this->repo->materials();
@@ -147,11 +165,12 @@ final class InvoiceService
             'ready' => $goods ? $this->readiness($i, $control) : null, 'auto' => $this->autoMode(),
             // Historia cen : poprzednia cena i najtańszy dostawca z 12 miesięcy dla każdego surowca faktury.
             'price_refs' => (object) $this->history->refs($mapped, $id),
-            'price_ups' => $this->presentUps($this->priceUps($lines, !empty($i['is_correction'])), $lines, $lang),
+            'price_ups' => $this->presentUps($this->priceUps($i, $lines), $lines, $lang),
             'orders' => $i['id_supplier'] ? $this->candidates((int) $i['id_supplier'], $lines) : [],
             'suppliers' => $goods ? $this->supplierChoices($i) : [],
             'text' => in_array($i['source'], ['pdf', 'ocr'], true) ? $this->repo->fileText($id) : null,
             'can_write' => $context->can('prod.supply.write'), 'editable' => $goods && $context->can('prod.supply.write'),
+            'currency_editable' => in_array($i['source'], self::EDITABLE_SOURCES, true) && $goods && $context->can('prod.supply.write') && $i['prices_imported_at'] === null && $i['stock_at'] === null,
             'lines_editable' => in_array($i['source'], self::EDITABLE_SOURCES, true) && $goods && $context->can('prod.supply.write'),
             // Ilości : do zamówienia (wysłane / częściowo przyjęte) albo — bez zamówienia — przez zamówienie utworzone z faktury.
             'can_receive' => $context->can('prod.supply.write') && $this->canReceive($i, $control),
@@ -182,18 +201,24 @@ final class InvoiceService
     {
         $po = [];
         if ($inv['id_po']) foreach ($this->supply->lines((int) $inv['id_po']) as $pl) $po[(int) $pl['id_raw_material']] = $pl;
+        // Ilości z innych faktur tego zamówienia : ta faktura jest porównywana tylko z resztą.
+        $covered = $inv['id_po'] ? $this->repo->coveredByOthers((int) $inv['id_po'], (int) $inv['id']) : [];
+        // Ceny i wartości do porównań w zł (faktura w walucie : kurs NBP) ; suma linii zostaje w walucie dokumentu.
+        $pln = $this->fx->inPln($inv, $lines);
         $out = [];
         $issues = 0;
         $mapped = 0;
         $jumps = 0;
         $gap = 0.0;
         $sum = 0.0;
-        $ups = $this->priceUps($lines, !empty($inv['is_correction']));
-        foreach ($lines as $l) {
+        $closed = $inv['id_po'] && $inv['stock_at'] === null && !in_array($inv['po_status'], ['sent', 'partial'], true);
+        $missing = false;
+        $ups = $this->priceUps($inv, $lines);
+        foreach ($lines as $k => $l) {
             $flags = [];
-            $net = $l['net_value'] !== null ? (float) $l['net_value'] : ($l['unit_price'] !== null ? (float) $l['unit_price'] * (float) $l['quantity'] : null);
-            $sum += (float) ($net ?? 0);
-            $c = ['quantity_base' => null, 'price_base' => null, 'ordered' => null, 'received' => null, 'order_price' => null, 'catalog_price' => null,
+            $sum += (float) (self::lineNet($l) ?? 0);
+            $net = self::lineNet($pln[$k]);
+            $c = ['quantity_base' => null, 'price_base' => null, 'ordered' => null, 'received' => null, 'invoiced_before' => null, 'order_price' => null, 'catalog_price' => null,
                 'qty_gap_pct' => null, 'price_gap_pct' => null, 'catalog_gap_pct' => null, 'value_gap' => null, 'flags' => []];
             if ($l['id_raw_material'] === null) {
                 $flags[] = 'unmapped';
@@ -221,12 +246,17 @@ final class InvoiceService
                         $received = (float) $pl['received_qty'];
                         $c['ordered'] = $ordered;
                         $c['received'] = $received;
-                        $ref = $received > 0 ? $received : $ordered;
+                        $before = $covered[(int) $l['id_raw_material']] ?? 0.0;
+                        if ($before > 0) $c['invoiced_before'] = round($before, 3);
+                        // Przyjęte bez faktury ; gdy wszystko już zafakturowane — reszta zamówienia.
+                        $free = max(0.0, $received - $before);
+                        if ($closed && $qtyBase > $free * (1 + self::QTY_TOL) + 0.0005) $missing = true;
+                        $ref = $free > 0 ? $free : max(0.0, $ordered - $before);
                         if ($ref > 0) {
                             $c['qty_gap_pct'] = round(($qtyBase - $ref) / $ref * 100, 2);
-                            if ($qtyBase > $ref * (1 + self::QTY_TOL)) $flags[] = $received > 0 ? 'qty_over_received' : 'qty_over_ordered';
-                            elseif ($received > 0 && $qtyBase < $ref * (1 - self::QTY_TOL)) $flags[] = 'qty_under_received';
-                        }
+                            if ($qtyBase > $ref * (1 + self::QTY_TOL)) $flags[] = $free > 0 ? 'qty_over_received' : 'qty_over_ordered';
+                            elseif ($free > 0 && $qtyBase < $ref * (1 - self::QTY_TOL)) $flags[] = 'qty_under_received';
+                        } elseif ($before > 0) $flags[] = 'qty_over_ordered';
                         $orderPrice = $pl['unit_price'] !== null ? (float) $pl['unit_price'] : null;
                         $c['order_price'] = $orderPrice;
                         if ($orderPrice !== null && $orderPrice > 0 && $priceBase !== null) {
@@ -245,7 +275,9 @@ final class InvoiceService
         }
         $totalMismatch = $inv['total_net'] !== null && $lines && abs((float) $inv['total_net'] - $sum) > 0.05;
         $state = !$lines ? 'no_lines' : ($mapped < count($lines) ? 'unmapped' : (!$inv['id_po'] ? 'no_order' : ($issues > 0 || $totalMismatch ? 'gaps' : 'clean')));
-        return ['lines' => $out, 'summary' => ['state' => $state, 'lines' => count($lines), 'mapped' => $mapped, 'issues' => $issues, 'value_gap' => round($gap, 2),
+        // Waluta bez kursu : cen i wartości w zł nie da się policzyć — ani cen, ani przyjęcia na stan (nigdy 1 : 1).
+        $noRate = $lines && empty($inv['is_correction']) && $this->fx->rate($inv) === null;
+        return ['lines' => $out, 'summary' => ['state' => $state, 'no_fx_rate' => $noRate, 'order_closed' => $missing, 'lines' => count($lines), 'mapped' => $mapped, 'issues' => $issues, 'value_gap' => round($gap, 2),
             'lines_net' => round($sum, 2), 'total_mismatch' => $totalMismatch, 'price_jumps' => $jumps,
             'price_ups' => count(array_filter($ups, fn($u) => $u['decision'] === null)), 'price_ups_decided' => count(array_filter($ups, fn($u) => $u['decision'] !== null))]];
     }
@@ -257,9 +289,10 @@ final class InvoiceService
      * od zatwierdzenia ; nowe przypisanie albo przelicznik ją kasuje.
      * @return array<int, array{price: float, catalog: float, new_catalog: float, qty: float, decision: ?string, by: ?string, at: ?string}>
      */
-    private function priceUps(array $lines, bool $correction = false): array
+    private function priceUps(array $inv, array $lines): array
     {
-        if ($correction) return [];
+        if (!empty($inv['is_correction'])) return [];
+        $lines = $this->fx->inPln($inv, $lines);
         $byMaterial = [];
         foreach ($lines as $l) if ($l['id_raw_material'] !== null) $byMaterial[(int) $l['id_raw_material']][] = $l;
         $out = [];
@@ -277,6 +310,12 @@ final class InvoiceService
                 'by' => $decision !== null ? ($first['price_ok_name'] ?? null) : null, 'at' => $decision !== null ? ($first['price_ok_at'] ?? null) : null];
         }
         return $out;
+    }
+
+    /** Wartość netto linii : z faktury albo cena × ilość. */
+    private static function lineNet(array $l): ?float
+    {
+        return $l['net_value'] !== null ? (float) $l['net_value'] : ($l['unit_price'] !== null ? (float) $l['unit_price'] * (float) $l['quantity'] : null);
     }
 
     /** Cena za jednostkę bazową, jaka trafiłaby do kartoteki : cena opakowania (2 miejsca) ÷ opakowanie, 5 miejsc — jak applyPrices. */
@@ -306,10 +345,13 @@ final class InvoiceService
         if ($inv['id_supplier'] === null) $blockers[] = 'no_supplier';
         // Podwyżka ponad cenę bazową bez decyzji : ani automat, ani « Zatwierdź fakturę » (także z potwierdzeniem).
         if (($s['price_ups'] ?? 0) > 0) $blockers[] = 'price_up';
+        if (!empty($s['no_fx_rate'])) $blockers[] = 'no_fx_rate';
         $warnings = [];
         if ($s['issues'] > 0 && $s['mapped'] === $s['lines']) $warnings[] = 'gaps';
         if ($s['price_jumps'] > 0) $warnings[] = 'price_jump';
         if ($s['total_mismatch']) $warnings[] = 'total_mismatch';
+        // Zamówienie już zamknięte, a towaru z faktury nie ma na stanie : akceptacja nic nie doda, dopiero po potwierdzeniu.
+        if (!empty($s['order_closed']) && empty($inv['is_correction'])) $warnings[] = 'order_closed';
         // Faktura korygująca : akceptacja po potwierdzeniu (nigdy automatycznie), ceny i stan bez zmian.
         if (!empty($inv['is_correction'])) $warnings[] = 'correction';
         return ['ok' => !$blockers && !$warnings, 'blockers' => $blockers, 'warnings' => $warnings, 'unmapped' => $s['lines'] - $s['mapped'], 'price_ups' => $s['price_ups'] ?? 0];
@@ -319,7 +361,7 @@ final class InvoiceService
     private function canReceive(array $inv, array $control): bool
     {
         return $inv['status'] === 'open' && $inv['kind'] === 'goods' && empty($inv['is_correction']) && $control['summary']['mapped'] > 0
-            && ($inv['id_po'] !== null ? in_array($inv['po_status'], ['sent', 'partial'], true) : $inv['id_supplier'] !== null);
+            && ($inv['id_po'] !== null ? in_array($inv['po_status'], ['sent', 'partial'], true) : $inv['id_supplier'] !== null && $inv['stock_at'] === null);
     }
 
     private function alertPct(): float
@@ -495,8 +537,9 @@ final class InvoiceService
         $rule = $p['seller_nip'] ? $this->repo->rule((string) $p['seller_nip']) : null;
         $kind = $rule ? ($rule['action'] === 'service' ? ['kind' => 'service', 'cost_category' => $rule['cost_category'], 'service_month' => self::monthOf($p['issue_date'] ?? null), 'id_rule' => (int) $rule['id']]
             : ['status' => 'rejected', 'note' => 'Reguła dostawcy : odrzucona', 'id_rule' => (int) $rule['id']]) : [];
-        return $this->tx->execute(function () use ($p, $source, $ksefNumber, $file, $supplierId, $context, $kind) {
-            $id = $this->repo->insert($kind + ['source' => $source, 'ksef_number' => $ksefNumber, 'id_supplier' => $supplierId, 'seller_nip' => $p['seller_nip'],
+        $fx = $this->fx->columns(['currency' => $p['currency'], 'issue_date' => $p['issue_date']]);
+        return $this->tx->execute(function () use ($p, $source, $ksefNumber, $file, $supplierId, $context, $kind, $fx) {
+            $id = $this->repo->insert($kind + $fx + ['source' => $source, 'ksef_number' => $ksefNumber, 'id_supplier' => $supplierId, 'seller_nip' => $p['seller_nip'],
                 'seller_name' => $p['seller_name'] !== null ? mb_substr($p['seller_name'], 0, 255) : null, 'number' => $p['number'] !== null ? mb_substr($p['number'], 0, 80) : null,
                 'issue_date' => $p['issue_date'], 'currency' => $p['currency'] ?: 'PLN', 'total_net' => $p['total_net'], 'total_gross' => $p['total_gross'],
                 // Faktura korygująca : linie « przed korektą » to nie zakupy — bez cen i stanu.
@@ -591,14 +634,28 @@ final class InvoiceService
     public function update(int $id, array $body, ApiContext $context): array
     {
         $inv = $this->open($id);
-        $v = (new Validator($body, true))->only(['supplier_id', 'po_id', 'number', 'issue_date', 'note'])
-            ->integer('supplier_id', false, 1, null, true)->integer('po_id', false, 1, null, true)->string('number', 80, false, true)->date('issue_date')->string('note', 1000, false, true);
+        $v = (new Validator($body, true))->only(['supplier_id', 'po_id', 'number', 'issue_date', 'currency', 'note'])
+            ->integer('supplier_id', false, 1, null, true)->integer('po_id', false, 1, null, true)->string('number', 80, false, true)->date('issue_date')->string('currency', 3, false, false)->string('note', 1000, false, true);
+        if ($v->value('currency') !== null && !$v->hasError('currency') && !preg_match('/^[A-Za-z]{3}$/', (string) $v->value('currency'))) $v->add('currency', 'INVALID_CHOICE', ['allowed' => 'PLN, EUR, …']);
         $supplierId = $v->provided('supplier_id') ? $v->value('supplier_id') : ($inv['id_supplier'] !== null ? (int) $inv['id_supplier'] : null);
         if ($v->value('supplier_id') !== null && !$v->hasError('supplier_id') && !$this->repo->supplierExists((int) $v->value('supplier_id'))) $v->add('supplier_id', 'REFERENCE_NOT_FOUND', ['id' => (string) $v->value('supplier_id')]);
         if ($v->value('po_id') !== null && !$v->hasError('po_id') && ($supplierId === null || !$this->repo->orderOfSupplier((int) $v->value('po_id'), (int) $supplierId))) $v->add('po_id', 'REFERENCE_NOT_FOUND', ['id' => (string) $v->value('po_id')]);
         $v->throwIfInvalid();
         $data = [];
-        foreach (['supplier_id' => 'id_supplier', 'po_id' => 'id_po', 'number' => 'number', 'issue_date' => 'issue_date', 'note' => 'note'] as $in => $col) if ($v->provided($in)) $data[$col] = $v->value($in);
+        foreach (['supplier_id' => 'id_supplier', 'po_id' => 'id_po', 'number' => 'number', 'issue_date' => 'issue_date', 'currency' => 'currency', 'note' => 'note'] as $in => $col) if ($v->provided($in)) $data[$col] = $v->value($in);
+        if (isset($data['currency'])) $data['currency'] = strtoupper((string) $data['currency']);
+        // Waluta z e-faktury jest pewna ; z PDF / skanu / wpisanej można ją poprawić, dopóki ceny i ilości nie zostały użyte.
+        if (isset($data['currency']) && $data['currency'] !== InvoiceFx::currency($inv)) {
+            if (!in_array($inv['source'], self::EDITABLE_SOURCES, true)) throw new ApiException('INVOICE_LINES_READ_ONLY', 409);
+            if ($inv['prices_imported_at'] !== null || $inv['stock_at'] !== null) throw new ApiException('INVOICE_CURRENCY_USED', 409);
+        }
+        $newPo = array_key_exists('id_po', $data) ? $data['id_po'] : $inv['id_po'];
+        if (array_key_exists('id_supplier', $data) && (string) $data['id_supplier'] !== (string) $inv['id_supplier'] && !array_key_exists('id_po', $data)) $newPo = null;
+        // Ilości już na stanie : inne zamówienie (albo jego brak) przyjęłoby ten sam towar drugi raz.
+        if ($inv['stock_at'] !== null && (string) $newPo !== (string) $inv['id_po']) throw new ApiException('INVOICE_STOCK_DONE', 409);
+        // Inna data albo waluta : nowy kurs, dopóki faktura nie została użyta (ceny, stan).
+        $fresh = array_intersect_key($data, ['issue_date' => 1, 'currency' => 1]) + $inv;
+        if (($fresh['issue_date'] !== $inv['issue_date'] || $fresh['currency'] !== $inv['currency']) && $inv['prices_imported_at'] === null && $inv['stock_at'] === null) $data += $this->fx->columns($fresh);
         if (array_key_exists('id_supplier', $data) && (string) $data['id_supplier'] !== (string) $inv['id_supplier'] && !array_key_exists('id_po', $data)) $data['id_po'] = null;
         $this->tx->execute(function () use ($id, $inv, $data, $context) {
             if ($data) $this->repo->update($id, $data);
@@ -805,16 +862,19 @@ final class InvoiceService
     /** @param list<string> $steps */
     private function runProcess(int $id, array $steps, bool $force, ApiContext $context, string $action): array
     {
-        $inv = $this->open($id);
-        $control = $this->control($inv, $this->repo->lines($id));
-        $ready = $this->readiness($inv, $control);
-        if (in_array('no_lines', $ready['blockers'], true)) throw new ApiException('INVOICE_NO_LINES', 422);
-        if (in_array('unmapped', $ready['blockers'], true)) throw new ApiException('INVOICE_UNMAPPED', 422, [], ['n' => $ready['unmapped']]);
-        if (in_array('no_supplier', $ready['blockers'], true)) throw new ApiException('INVOICE_NO_SUPPLIER', 422);
-        if (in_array('price_up', $ready['blockers'], true)) throw new ApiException('INVOICE_PRICE_UP_PENDING', 409, [], ['n' => $ready['price_ups']]);
-        if ($ready['warnings'] && !$force) throw new ApiException('INVOICE_NEEDS_CONFIRMATION', 409, [], ['warnings' => implode(', ', $ready['warnings'])]);
-        return $this->tx->execute(function () use ($id, $inv, $control, $steps, $force, $context, $action, $ready) {
-            $out = ['prices' => 0, 'prices_skipped' => [], 'prices_kept' => [], 'prices_held' => [], 'stock' => false, 'accepted' => false];
+        $this->rateFor($this->open($id));
+        return $this->tx->execute(function () use ($id, $steps, $force, $context, $action) {
+            // Podwójne kliknięcie albo dwie osoby : drugi zapis czeka i widzi fakturę już zamkniętą (INVOICE_CLOSED).
+            $inv = $this->locked($id);
+            $control = $this->control($inv, $this->repo->lines($id));
+            $ready = $this->readiness($inv, $control);
+            if (in_array('no_lines', $ready['blockers'], true)) throw new ApiException('INVOICE_NO_LINES', 422);
+            if (in_array('unmapped', $ready['blockers'], true)) throw new ApiException('INVOICE_UNMAPPED', 422, [], ['n' => $ready['unmapped']]);
+            if (in_array('no_supplier', $ready['blockers'], true)) throw new ApiException('INVOICE_NO_SUPPLIER', 422);
+            if (in_array('no_fx_rate', $ready['blockers'], true)) throw $this->noRate($inv);
+            if (in_array('price_up', $ready['blockers'], true)) throw new ApiException('INVOICE_PRICE_UP_PENDING', 409, [], ['n' => $ready['price_ups']]);
+            if ($ready['warnings'] && !$force) throw new ApiException('INVOICE_NEEDS_CONFIRMATION', 409, [], ['warnings' => implode(', ', $ready['warnings'])]);
+            $out = ['prices' => 0, 'prices_skipped' => [], 'prices_kept' => [], 'prices_held' => [], 'stock' => false, 'stock_skipped' => null, 'accepted' => false];
             // Linie bez ceny, ilości już przyjęte albo spoza zamówienia : krok pominięty, reszta wykonana.
             if (in_array('prices', $steps, true) && $inv['prices_imported_at'] === null) {
                 try {
@@ -827,12 +887,19 @@ final class InvoiceService
                     if (!in_array($e->errorCode(), ['INVOICE_NO_PRICES', 'INVOICE_CORRECTION'], true)) throw $e;
                 }
             }
-            if (in_array('stock', $steps, true) && $this->canReceive($inv, $control)) {
-                try {
-                    $this->applyReceive($inv, $context);
-                    $out['stock'] = true;
-                } catch (ApiException $e) {
-                    if (!in_array($e->errorCode(), ['INVOICE_ALREADY_RECEIVED', 'INVOICE_NOTHING_TO_RECEIVE'], true)) throw $e;
+            if (in_array('stock', $steps, true) && empty($inv['is_correction'])) {
+                if ($this->canReceive($inv, $control)) {
+                    try {
+                        $this->applyReceive($inv, $context);
+                        $out['stock'] = true;
+                    } catch (ApiException $e) {
+                        if (!in_array($e->errorCode(), ['INVOICE_ALREADY_RECEIVED', 'INVOICE_NOTHING_TO_RECEIVE'], true)) throw $e;
+                        $out['stock_skipped'] = $e->errorCode() === 'INVOICE_ALREADY_RECEIVED' ? 'already_received' : 'not_in_order';
+                    }
+                } else {
+                    // Zamówienie zamknięte (przyjęte w całości, anulowane, szkic) : nic nie doszło na stan — powiedziane na ekranie.
+                    $left = $inv['id_po'] !== null && $inv['stock_at'] === null ? $this->toReceive($inv) : ['lines' => [], 'mapped' => true];
+                    $out['stock_skipped'] = $left['lines'] ? 'order_closed' : ($left['mapped'] ? 'already_received' : 'not_in_order');
                 }
             }
             if (in_array('accept', $steps, true)) {
@@ -875,7 +942,7 @@ final class InvoiceService
         $ids = $body['raw_material_ids'] ?? null;
         if ($ids !== null && (!is_array($ids) || !$ids || array_filter($ids, fn($x) => !is_int($x)))) $v->add('raw_material_ids', 'NOT_ARRAY');
         $v->throwIfInvalid();
-        $ups = $this->priceUps($this->repo->lines($id), !empty($inv['is_correction']));
+        $ups = $this->priceUps($inv, $this->repo->lines($id));
         $chosen = $ids === null ? array_keys(array_filter($ups, fn($u) => $u['decision'] === null)) : array_values(array_unique($ids));
         $unknown = array_values(array_filter($chosen, fn($mid) => !isset($ups[$mid])));
         if ($unknown) throw ApiException::validation([['field' => 'raw_material_ids', 'code' => 'INVALID_CHOICE', 'params' => ['allowed' => implode(', ', array_keys($ups)) ?: '—']]]);
@@ -894,7 +961,7 @@ final class InvoiceService
     {
         $out = [];
         foreach ($this->repo->invoices('open') as $inv) {
-            $n = count(array_filter($this->priceUps($this->repo->lines((int) $inv['id']), !empty($inv['is_correction'])), fn($u) => $u['decision'] === null));
+            $n = count(array_filter($this->priceUps($inv, $this->repo->lines((int) $inv['id'])), fn($u) => $u['decision'] === null));
             if ($n > 0) $out[] = ['id' => (int) $inv['id'], 'number' => $inv['number'], 'issue_date' => $inv['issue_date'],
                 'supplier' => trim((string) ($inv['supplier_name'] ?? '')) ?: $inv['seller_name'], 'total_net' => $inv['total_net'], 'currency' => $inv['currency'], 'materials' => $n];
         }
@@ -1060,39 +1127,71 @@ final class InvoiceService
     /** Przyjęcie dostawy wg faktury : ilości i ceny netto z faktury do zamówienia (linie przypisane do jego surowców). */
     public function receive(int $id, ApiContext $context): array
     {
-        $inv = $this->open($id);
-        if (!empty($inv['is_correction'])) throw new ApiException('INVOICE_CORRECTION', 409);
-        $this->applyReceive($inv, $context);
+        $this->rateFor($this->open($id));
+        $this->tx->execute(function () use ($id, $context) {
+            $inv = $this->locked($id);
+            if (!empty($inv['is_correction'])) throw new ApiException('INVOICE_CORRECTION', 409);
+            $this->applyReceive($inv, $context);
+        });
         return $this->detail($id, $context);
     }
 
     private function applyReceive(array $inv, ApiContext $context): void
     {
         $id = (int) $inv['id'];
+        if ($this->fx->rate($inv) === null) throw $this->noRate($inv);
         if ($inv['id_po'] === null) { $this->receiveWithoutOrder($inv, $context); return; }
+        ['lines' => $lines, 'mapped' => $mapped] = $this->toReceive($inv);
+        if (!$lines) throw $mapped ? new ApiException('INVOICE_ALREADY_RECEIVED', 409) : new ApiException('INVOICE_NOTHING_TO_RECEIVE', 422);
+        $day = $inv['issue_date'] && $inv['issue_date'] <= date('Y-m-d') ? $inv['issue_date'] : date('Y-m-d');
+        $this->orders->receive((int) $inv['id_po'], ['received_on' => $day, 'lines' => $lines], $context);
+        $this->repo->update($id, ['stock_at' => date('Y-m-d H:i:s')]);
+    }
+
+    /**
+     * Ilości tej faktury, których jeszcze nie ma na stanie (linie zamówienia, ceny w zł). Odejmowane jest tylko to, co przyjęto na
+     * zamówienie bez faktury (strona Dostawy, tablet) : przyjęcia policzone na innych fakturach tego zamówienia należą do nich,
+     * więc druga faktura dostawy w dwóch częściach wchodzi na stan.
+     * @return array{lines: list<array{id: int, quantity: float, unit_price: ?float}>, mapped: bool}
+     */
+    private function toReceive(array $inv): array
+    {
         $po = [];
         $already = [];
+        $covered = $this->repo->coveredByOthers((int) $inv['id_po'], (int) $inv['id']);
         foreach ($this->supply->lines((int) $inv['id_po']) as $pl) {
-            $po[(int) $pl['id_raw_material']] = (int) $pl['id'];
-            $already[(int) $pl['id_raw_material']] = (float) ($pl['received_qty'] ?? 0);
+            $mid = (int) $pl['id_raw_material'];
+            $po[$mid] = (int) $pl['id'];
+            $already[$mid] = max(0.0, (float) ($pl['received_qty'] ?? 0) - ($covered[$mid] ?? 0.0));
         }
-        // Pas de double réception : ce qui est déjà reçu sur la commande (page Dostawy ou facture précédente) est déduit.
         $lines = [];
         $mapped = false;
-        foreach ($this->repo->lines($id) as $l) {
+        foreach ($this->fx->inPln($inv, $this->repo->lines((int) $inv['id'])) as $l) {
             if ($l['id_raw_material'] === null || !isset($po[(int) $l['id_raw_material']])) continue;
             $mapped = true;
             $mid = (int) $l['id_raw_material'];
             $qty = (float) $l['quantity'] * (float) ($l['factor'] ?: 1);
-            $net = $l['net_value'] !== null ? (float) $l['net_value'] : null;
+            $net = self::lineNet($l);
             $left = $qty - $already[$mid];
             $already[$mid] = max(0.0, $already[$mid] - $qty);
             if ($left <= 0.0005) continue;
-            $lines[] = ['id' => $po[$mid], 'quantity' => round($left, 3), 'unit_price' => $net !== null && $qty > 0 ? $net / $qty : null];
+            $lines[] = ['id' => $po[$mid], 'quantity' => round($left, 3), 'unit_price' => $net !== null && $net > 0 && $qty > 0 ? $net / $qty : null];
         }
-        if (!$lines) throw $mapped ? new ApiException('INVOICE_ALREADY_RECEIVED', 409) : new ApiException('INVOICE_NOTHING_TO_RECEIVE', 422);
-        $day = $inv['issue_date'] && $inv['issue_date'] <= date('Y-m-d') ? $inv['issue_date'] : date('Y-m-d');
-        $this->orders->receive((int) $inv['id_po'], ['received_on' => $day, 'lines' => $lines], $context);
+        return ['lines' => $lines, 'mapped' => $mapped];
+    }
+
+    /** Kurs faktury w walucie : brakujące dni pobrane z NBP (przed transakcją) i kurs zapisany na fakturze. */
+    private function rateFor(array $inv): void
+    {
+        if (!InvoiceFx::isForeign($inv) || (float) ($inv['fx_rate'] ?? 0) > 0) return;
+        $fx = $this->fx->columns($inv);
+        if ($fx['fx_rate'] !== null) $this->repo->update((int) $inv['id'], $fx);
+    }
+
+    /** Brak kursu : nic nie zapisano ; komunikat mówi, co zrobić (data faktury albo kurs NBP). */
+    private function noRate(array $inv): ApiException
+    {
+        return new ApiException(empty($inv['issue_date']) ? 'INVOICE_NO_FX_DATE' : 'INVOICE_NO_FX_RATE', 422, [], ['currency' => InvoiceFx::currency($inv), 'date' => (string) $inv['issue_date']]);
     }
 
     /**
@@ -1102,7 +1201,8 @@ final class InvoiceService
     private function receiveWithoutOrder(array $inv, ApiContext $context): void
     {
         if ($inv['id_supplier'] === null) throw new ApiException('INVOICE_NO_SUPPLIER', 422);
-        $lines = $this->materialLines($this->repo->lines((int) $inv['id']));
+        if ($inv['stock_at'] !== null) throw new ApiException('INVOICE_ALREADY_RECEIVED', 409);
+        $lines = $this->materialLines($this->fx->inPln($inv, $this->repo->lines((int) $inv['id'])));
         if (!$lines) throw new ApiException('INVOICE_NOTHING_TO_RECEIVE', 422);
         $day = $inv['issue_date'] && $inv['issue_date'] <= date('Y-m-d') ? $inv['issue_date'] : date('Y-m-d');
         $this->tx->execute(function () use ($inv, $lines, $day, $context) {
@@ -1112,7 +1212,7 @@ final class InvoiceService
                 $lineId = $this->supply->insertLine($po, $mid, $l['quantity'], $m && (float) $m['package_size'] > 0 ? (float) $m['package_size'] : null, $l['price']);
                 $this->supply->addReceipt($lineId, $day, $l['quantity'], $l['price'], $context->userId);
             }
-            $this->repo->update((int) $inv['id'], ['id_po' => $po]);
+            $this->repo->update((int) $inv['id'], ['id_po' => $po, 'stock_at' => date('Y-m-d H:i:s')]);
             $this->audit->record($context, 'receive', 'purchase_invoice', (int) $inv['id'], null, ['order_id' => $po, 'lines' => count($lines), 'received_on' => $day]);
         });
     }
@@ -1130,8 +1230,12 @@ final class InvoiceService
         $wanted = $body['line_ids'] ?? null;
         if ($wanted !== null && (!is_array($wanted) || array_filter($wanted, fn($x) => !is_int($x)))) $v->add('line_ids', 'NOT_ARRAY');
         $v->throwIfInvalid();
-        $rows = array_filter($this->repo->lines($id), fn($l) => $wanted === null || in_array((int) $l['id'], $wanted, true));
-        $res = $this->applyPrices($inv, $rows, $context);
+        $this->rateFor($inv);
+        $res = $this->tx->execute(function () use ($id, $wanted, $context) {
+            $this->repo->lock($id);
+            $rows = array_filter($this->repo->lines($id), fn($l) => $wanted === null || in_array((int) $l['id'], $wanted, true));
+            return $this->applyPrices($this->load($id), $rows, $context);
+        });
         return $this->detail($id, $context) + ['imported_prices' => $res['changes'], 'skipped' => $res['skipped'], 'kept' => $res['kept'], 'held' => $res['held']];
     }
 
@@ -1140,10 +1244,11 @@ final class InvoiceService
     {
         $id = (int) $inv['id'];
         if (!empty($inv['is_correction'])) throw new ApiException('INVOICE_CORRECTION', 409);
-        $lines = array_filter($this->materialLines($rows), fn($l) => $l['price'] !== null && $l['price'] > 0);
+        if ($this->fx->rate($inv) === null) throw $this->noRate($inv);
+        $lines = array_filter($this->materialLines($this->fx->inPln($inv, $rows)), fn($l) => $l['price'] !== null && $l['price'] > 0);
         if (!$lines) throw new ApiException('INVOICE_NO_PRICES', 422);
         // Podwyżka ponad cenę bazową : tylko po decyzji ; « keep » = cena bazowa bez zmian.
-        $ups = $this->priceUps($rows);
+        $ups = $this->priceUps($inv, $rows);
         $pending = array_filter($ups, fn($u) => $u['decision'] === null);
         if ($pending) throw new ApiException('INVOICE_PRICE_UP_PENDING', 409, [], ['n' => count($pending)]);
         $changes = [];
@@ -1287,27 +1392,31 @@ final class InvoiceService
         $invoices = [];
         $this->wizardCats = $this->categories->all();
         $effectChanges = [];
-        $t = ['invoices' => 0, 'net' => 0.0, 'lines' => 0, 'auto' => 0, 'checked' => 0, 'todo' => 0, 'disputed' => 0, 'safe' => 0, 'ready' => 0, 'ready_net' => 0.0, 'services' => 0,
+        $t = ['invoices' => 0, 'net' => 0.0, 'net_by_currency' => [], 'lines' => 0, 'auto' => 0, 'checked' => 0, 'todo' => 0, 'disputed' => 0, 'safe' => 0, 'ready' => 0, 'ready_net' => 0.0, 'ready_net_by_currency' => [], 'no_fx_rate' => 0, 'services' => 0,
             'reasons' => ['new' => 0, 'price' => 0, 'qty' => 0, 'other' => 0]];
         foreach ($this->repo->invoices('open') as $inv) {
             $lines = $this->repo->lines((int) $inv['id']);
             $needSuggest = (bool) array_filter($lines, fn($l) => $l['id_raw_material'] === null);
             if ($needSuggest) $materials ??= $this->repo->materials();
             if ($inv['id_supplier'] === null) $suppliers ??= $this->repo->suppliers();
+            $this->fx->rate($inv, true);
             $w = $this->wizardInvoice($inv, $lines, $lang, $materials ?? [], $suppliers ?? []);
             $effectChanges += $this->priceChanges($w);
             $invoices[] = $w;
             $t['invoices']++;
-            $t['net'] += (float) ($w['total_net'] ?? 0);
+            if ($w['control']['no_fx_rate']) $t['no_fx_rate']++;
             foreach (['lines', 'auto', 'checked', 'todo', 'disputed', 'safe'] as $k) $t[$k] += $w['counts'][$k];
             foreach ($w['lines'] as $l) if ($l['state'] === 'todo') $t['reasons'][$l['reason']]++;
-            if ($w['wizard_ready']) { $t['ready']++; $t['ready_net'] += (float) ($w['total_net'] ?? 0); }
+            if ($w['wizard_ready']) $t['ready']++;
             if ($w['service_guess'] !== null) $t['services']++;
         }
         // Do sprawdzenia najpierw (najwięcej pozycji), gotowe na końcu ; w tym samym stanie — najstarsze najpierw.
         usort($invoices, fn($a, $b) => [$a['wizard_ready'], -$a['counts']['todo'], $a['issue_date'] ?? '', $a['id']] <=> [$b['wizard_ready'], -$b['counts']['todo'], $b['issue_date'] ?? '', $b['id']]);
-        $t['net'] = round($t['net'], 2);
-        $t['ready_net'] = round($t['ready_net'], 2);
+        $readyOnes = array_filter($invoices, fn($w) => $w['wizard_ready']);
+        $t['net'] = self::netPln($invoices);
+        $t['net_by_currency'] = self::netByCurrency($invoices);
+        $t['ready_net'] = self::netPln($readyOnes);
+        $t['ready_net_by_currency'] = self::netByCurrency($readyOnes);
         // [349] Efekt miesięczny nowych cen (zużycie × zmiana) przy cenach do kartoteki — krok 3 i podsumowanie.
         $effects = $this->impact->monthlyEffects($effectChanges);
         foreach ($invoices as &$w) {
@@ -1342,7 +1451,8 @@ final class InvoiceService
         foreach ($this->repo->invoices('open') as $inv) {
             $w = $this->wizardInvoice($inv, $this->repo->lines((int) $inv['id']), $lang, [], [], true);
             $s['invoices']++;
-            $s['todo'] += $w['counts']['todo'];
+            // Waluta bez kursu : faktura czeka, nawet gdy wszystkie linie są przypisane.
+            $s['todo'] += $w['counts']['todo'] ?: (int) $w['control']['no_fx_rate'];
             $s['disputed'] += $w['counts']['disputed'];
             if ($w['wizard_ready']) $s['ready']++;
             $d = $inv['issue_date'] ?? substr((string) $inv['created_at'], 0, 10);
@@ -1361,7 +1471,7 @@ final class InvoiceService
     {
         $control = $this->control($inv, $lines);
         $ups = [];
-        foreach ($this->presentUps($this->priceUps($lines, !empty($inv['is_correction'])), $lines, $lang) as $u) $ups[$u['raw_material_id']] = $u;
+        foreach ($this->presentUps($this->priceUps($inv, $lines), $lines, $lang) as $u) $ups[$u['raw_material_id']] = $u;
         $orderMaterials = $inv['id_po'] ? array_map(fn($l) => (int) $l['id_raw_material'], $this->supply->lines((int) $inv['id_po'])) : [];
         $counts = ['lines' => count($lines), 'auto' => 0, 'checked' => 0, 'todo' => 0, 'disputed' => 0, 'safe' => 0];
         $out = [];
@@ -1384,7 +1494,7 @@ final class InvoiceService
             }
         }
         $ready = $this->readiness($inv, $control);
-        $wizardReady = $counts['lines'] > 0 && $counts['todo'] === 0 && $counts['disputed'] === 0 && $inv['id_supplier'] !== null;
+        $wizardReady = $counts['lines'] > 0 && $counts['todo'] === 0 && $counts['disputed'] === 0 && $inv['id_supplier'] !== null && !$control['summary']['no_fx_rate'];
         $choices = [];
         if ($inv['id_supplier'] === null) {
             $choices = array_map(fn($s) => ['id' => (int) $s['id'], 'name' => trim((string) $s['name']),
@@ -1468,7 +1578,7 @@ final class InvoiceService
         if ($current === null) throw new ApiException('INVOICE_UNMAPPED', 422, [], ['n' => 1]);
         $this->tx->execute(function () use ($inv, $line, $current, $body, $note, $context, $id) {
             // Podwyżka ponad cenę bazową : decyzja przy sprawdzeniu (dla wszystkich linii tego surowca na fakturze).
-            $up = $this->priceUps($this->repo->lines($id), !empty($inv['is_correction']))[$current] ?? null;
+            $up = $this->priceUps($inv, $this->repo->lines($id))[$current] ?? null;
             $price = $body['price'] ?? null;
             if ($up !== null && $price === null && $up['decision'] === null) throw new ApiException('INVOICE_PRICE_UP_PENDING', 409, [], ['n' => 1]);
             if ($up !== null && $price !== null && $price !== $up['decision']) {
@@ -1546,13 +1656,20 @@ final class InvoiceService
         return $i;
     }
 
+    /** Faktura zablokowana do końca transakcji (z zamówieniem) i sprawdzona ponownie : otwarta, towarowa. */
+    private function locked(int $id): array
+    {
+        $this->repo->lock($id);
+        return $this->open($id);
+    }
+
     private function summary(array $i): array
     {
         return [
             'id' => (int) $i['id'], 'source' => $i['source'], 'kind' => $i['kind'] ?? 'goods', 'ksef_number' => $i['ksef_number'], 'number' => $i['number'], 'issue_date' => $i['issue_date'],
             'seller_nip' => $i['seller_nip'], 'seller_name' => $i['seller_name'], 'is_correction' => !empty($i['is_correction']),
             'supplier' => $i['id_supplier'] !== null ? ['id' => (int) $i['id_supplier'], 'name' => trim((string) ($i['supplier_name'] ?? ''))] : null,
-            'currency' => $i['currency'], 'total_net' => $i['total_net'] !== null ? (float) $i['total_net'] : null, 'total_gross' => $i['total_gross'] !== null ? (float) $i['total_gross'] : null,
+            'currency' => $i['currency'], 'fx' => $this->fx->present($i), 'stock_at' => $i['stock_at'] ?? null, 'total_net' => $i['total_net'] !== null ? (float) $i['total_net'] : null, 'total_gross' => $i['total_gross'] !== null ? (float) $i['total_gross'] : null,
             'order' => $i['id_po'] !== null ? ['id' => (int) $i['id_po'], 'code' => $i['po_code'], 'status' => $i['po_status']] : null,
             'status' => $i['status'], 'file' => $i['filename'] !== null ? ['filename' => $i['filename'], 'mime' => $i['mime']] : null, 'created_at' => $i['created_at'],
         ];

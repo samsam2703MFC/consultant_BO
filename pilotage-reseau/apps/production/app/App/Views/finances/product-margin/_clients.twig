@@ -59,6 +59,11 @@
                 </div>
             </div>
 
+            {% if cp_shop %}
+                <div class="alert alert-warning mt-2 mb-2" role="note">Cena nie trafia do sklepu. Ten klient zamawia po cenach ze swojego sklepu, więc podwyżka zapisana tutaj zmienia tylko cennik w ERP.
+                    Cenę w sklepie zmienia {% if cp_shop.path %}<a href="{{ root }}{{ cp_shop.path }}">{{ cp_shop.screen }}</a>{% else %}{{ cp_shop.screen }} (brak dostępu : poproś administratora){% endif %}.</div>
+            {% endif %}
+
             <div class="table-responsive cp-table-wrap">
                 <table class="cp-t">
                     <thead><tr>
@@ -109,6 +114,7 @@
 
             <div class="cp-foot">
                 <a class="cp-btn" href="{{ root }}/ajax/clients/{{ c.id }}/price-list" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Cennik PDF klienta</a>
+                <span class="cp-note m-0">PDF bez produktów z ceną poniżej 10 €</span>
                 {% if changes is not empty %}
                     <button type="button" class="cp-btn is-pri" data-cp-apply>Zastosuj u klienta <span data-cp-count>({{ changes|length }})</span></button>
                     <span class="cp-sum">Zaznaczone : <b class="cp-up" data-cp-sum>+{{ c.month_eur|number_format(0, ',', ' ') }} €</b> / mies.</span>

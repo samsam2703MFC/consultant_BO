@@ -32,7 +32,7 @@ final class SupplierReviewRepository extends WorkshopRepository
     {
         $out = [];
         foreach ($this->all(
-            "SELECT id_supplier, SUM(total_net) AS value, COUNT(*) AS n FROM n_inv
+            "SELECT id_supplier, SUM(total_net * " . \App\Repositories\Workshop\InvoiceRepository::rateSql('n_inv') . ") AS value, COUNT(*) AS n FROM n_inv
              WHERE kind = 'goods' AND status <> 'rejected' AND id_supplier IS NOT NULL AND issue_date >= ? AND issue_date < ? GROUP BY id_supplier", [$from, $to]) as $r) {
             $out[(int) $r['id_supplier']] = ['value' => (float) $r['value'], 'count' => (int) $r['n']];
         }
@@ -93,7 +93,7 @@ final class SupplierReviewRepository extends WorkshopRepository
              WHERE r.received_on >= ? AND r.received_on < ? GROUP BY l.id_raw_material", [$from, $to]) as $r) $rec[(int) $r['id_raw_material']] = (float) $r['v'];
         $inv = [];
         foreach ($this->all(
-            "SELECT l.id_raw_material, SUM(l.net_value) AS v FROM n_inv_line l JOIN n_inv i ON i.id = l.id_inv
+            "SELECT l.id_raw_material, SUM(l.net_value * " . \App\Repositories\Workshop\InvoiceRepository::rateSql() . ") AS v FROM n_inv_line l JOIN n_inv i ON i.id = l.id_inv
              WHERE i.kind = 'goods' AND i.status <> 'rejected' AND l.id_raw_material IS NOT NULL AND i.issue_date >= ? AND i.issue_date < ? GROUP BY l.id_raw_material", [$from, $to]) as $r) $inv[(int) $r['id_raw_material']] = (float) $r['v'];
         $out = [];
         foreach ($rec + $inv as $id => $_) $out[$id] = max($rec[$id] ?? 0.0, $inv[$id] ?? 0.0);

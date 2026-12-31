@@ -6,6 +6,7 @@ use App\Exceptions\CustomException;
 use App\Repositories\Analysis\MarginRecalcRepository;
 use App\Repositories\Product\FinalProductRepository;
 use App\Services\Finances\ClientPriceService;
+use App\Services\Finances\ShopPriceRoute;
 use App\Services\Finances\ProductMarginService;
 use App\Services\Finances\PriceWizardService;
 use App\Services\Finances\StorePrice\StoreSellabilityService;
@@ -23,6 +24,7 @@ class CategoryMarginController extends BaseController
         private MarginRecalcRepository               $recalc,
         private StoreSellabilityService              $sellability,
         private ClientPriceService                   $clientPrices,
+        private ShopPriceRoute                       $shopPrices,
     ) {
     }
 
@@ -40,10 +42,13 @@ class CategoryMarginController extends BaseController
         $userId    = user('id') ? (int) user('id') : null;
         $client    = (int) $request->query->get('client', 0);
 
+        $cp = $view === 'clients' ? $this->clientPrices->overview($result ?: [], $client > 0 ? $client : null) : null;
         $this->view('finances/product-margin/categories', [
             'view'                   => $view,
             'be'                     => $view === 'be' ? $this->sellability->forCategories($result ?: [], $userId) : null,
-            'cp'                     => $view === 'clients' ? $this->clientPrices->overview($result ?: [], $client > 0 ? $client : null) : null,
+            'cp'                     => $cp,
+            // Klient ze sklepem : cena zmieniona tutaj nie trafia do sklepu.
+            'cp_shop'                => !empty($cp['client']) ? $this->shopPrices->forClient((int) $cp['client']['id']) : null,
             'cp_admin'               => $view === 'clients' && $this->clientPrices->isAdmin($userId),
             'selected_months'        => $months,
             'available_months_count' => $available,

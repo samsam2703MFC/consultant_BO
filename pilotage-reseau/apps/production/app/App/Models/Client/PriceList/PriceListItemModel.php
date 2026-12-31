@@ -12,6 +12,8 @@ class PriceListItemModel implements \JsonSerializable
     private $package_unit;
     private $is_active;
     private $valid_from;
+    /** client = cena uzgodniona z klientem, shop = cennik jego sklepu, standard = brak ceny klienta. */
+    private $price_source;
 
     public function __construct(array $data)
     {
@@ -24,8 +26,13 @@ class PriceListItemModel implements \JsonSerializable
         $this->package_unit = $data['package_unit'];
         $this->is_active = $data['is_active'];
         $this->valid_from = $data['valid_from'];
+        $this->price_source = $data['price_source'] ?? 'shop';
     }
 
+    public function getPriceSource()
+    {
+        return $this->price_source;
+    }
     public function getPriceNet()
     {
         return $this->price_net;
