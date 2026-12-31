@@ -78,7 +78,7 @@ final class DocumentDistributionRepository extends WorkshopRepository
     {
         return $this->all(
             'SELECT sl.id, sl.id_customer, sl.id_wz, sl.id_cmr, sl.id_wdt, sl.id_diff, sl.shipment_date, sl.insert_timestamp, c.company,
-                    wz.doc_num AS wz_number, wdt.doc_num AS wdt_number, ks.status AS ksef_status, COALESCE(ks.resolved_at, ks.updated_at) AS ksef_at,
+                    wz.doc_num AS wz_number, wdt.doc_num AS wdt_number, IF(ks.environment = \'production\', ks.status, NULL) AS ksef_status, COALESCE(ks.resolved_at, ks.updated_at) AS ksef_at,
                     EXISTS (SELECT 1 FROM document_order_shipping_difference_products p WHERE p.id_document_order_shipping_difference = sl.id_diff
                             AND p.invoiced_quantity * p.price_during_invoicing <> p.quantity_ordered * p.price_during_ordering) AS has_difference,
                     EXISTS (SELECT 1 FROM document_order_shipping_difference_products p WHERE p.id_document_order_shipping_difference = sl.id_diff) AS diff_rows

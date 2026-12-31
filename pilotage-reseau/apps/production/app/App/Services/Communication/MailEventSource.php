@@ -72,11 +72,14 @@ final class MailEventSource
         }
 
         if ($rule['event'] === 'wdt_ksef_accepted') {
+            // Seulement le vrai KSeF : une acceptation dans l'environnement de test n'écrit jamais à un client.
             $stmt = $this->db->prepare("SELECT s.id_document_wdt AS id FROM ksef_submission s
-                    WHERE s.status = 'accepted' AND COALESCE(s.resolved_at, s.updated_at) >= :since
+                    WHERE s.status = 'accepted' AND s.environment = 'production' AND COALESCE(s.resolved_at, s.updated_at) >= :since AND COALESCE(s.submitted_at, s.created_at) >= :sent
                       AND " . sprintf($notDone, 's.id_document_wdt') . "
                     ORDER BY s.id LIMIT {$limit}");
-            $stmt->execute(['rule' => $rule['id'], 'since' => $rule['enabled_at'] ?: date('Y-m-d H:i:s')]);
+            // Envoyée à KSeF avant l'activation mais acceptée après : un ancien document, ne part pas non plus.
+            $since = $rule['enabled_at'] ?: date('Y-m-d H:i:s');
+            $stmt->execute(['rule' => $rule['id'], 'since' => $since, 'sent' => $since]);
             return array_map(fn($r) => ['key' => "wdtksef:{$r['id']}", 'ref' => ['id' => (int) $r['id']]], $stmt->fetchAll(PDO::FETCH_ASSOC));
         }
         if ($rule['event'] === 'price_list_changed') return $this->priceCandidates($rule, $limit);
@@ -295,6 +298,13 @@ final class MailEventSource
         $context = $this->customerContext($customerId, (int) $stmt->fetchColumn() > 0 ? ['summary' => $ref, 'goal' => $ref] : []);
         $context['variables']['report'] = ['month' => $month, 'period' => $month, 'documents' => ''];
         return $context;
+    }
+
+    /** Règle (ré)activée : les tarifs d'aujourd'hui deviennent l'état connu, un changement antérieur ne part pas. */
+    public function acknowledgePresent(string $event): void
+    {
+        if ($event !== 'price_list_changed') return;
+        foreach ($this->priceHashes() as $customerId => $hash) $this->acknowledge($event, ['id_customer' => $customerId, 'hash' => $hash]);
     }
 
     /** Clients dont le tarif a changé depuis le dernier passage ; un client vu pour la première fois est seulement noté. */
