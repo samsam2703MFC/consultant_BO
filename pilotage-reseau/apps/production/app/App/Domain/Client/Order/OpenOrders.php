@@ -28,6 +28,16 @@ final class OpenOrders
             . CustomerOrderStatus::PENDING . " AND {$alias}.id_wdt IS NOT NULL))";
     }
 
+    /**
+     * Zamówienia liczone w historii popytu (prognoza, plan zapasu, plan logistyki) : wszystkie statusy oprócz historycznego 4 i
+     * bez zarchiwizowanych bez wysłania (status 5 bez WDT) — tak samo jak OTIF ; 5 z WDT zostaje, bo towar wyjechał.
+     */
+    public static function countedSql(string $alias = 'co'): string
+    {
+        return "({$alias}.status IN (" . implode(', ', CustomerOrderStatus::countedValues()) . ") AND NOT ({$alias}.status = "
+            . CustomerOrderStatus::ARCHIVED . " AND {$alias}.id_wdt IS NULL))";
+    }
+
     /** Status pokazywany : « Oczekujące » z WDT (wysłane przed automatycznym statusem Wyślij dzień) = « W transporcie ». */
     public static function effectiveStatusSql(string $alias = 'co'): string
     {

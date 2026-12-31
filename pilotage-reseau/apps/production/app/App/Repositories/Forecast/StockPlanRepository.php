@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Forecast;
 
-use App\Domain\Client\Order\CustomerOrderStatus;
+use App\Domain\Client\Order\OpenOrders;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -115,6 +115,6 @@ final class StockPlanRepository extends WorkshopRepository
 
     private static function counted(): string
     {
-        return 'co.status IN (' . implode(', ', CustomerOrderStatus::countedValues()) . ') AND COALESCE(co.is_freebie, 0) = 0 AND cop.quantity_carton > 0';
+        return OpenOrders::countedSql('co') . ' AND COALESCE(co.is_freebie, 0) = 0 AND cop.quantity_carton > 0';
     }
 }
