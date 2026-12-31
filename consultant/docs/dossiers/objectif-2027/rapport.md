@@ -243,6 +243,7 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 >! [En bref]
 - Anderlues ouvre en mars 2027, sous réserve : 5 magasins fin 2027.
 - Dour et Thuin (disponible) en 2028, puis deux ouvertures par an.
+- À Dour : une place réservée au retrait en voiture, pour charger vite les commandes du webshop.
 - Chaque nouveau magasin ouvre avec le standard complet.
 
 - Zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.
