@@ -168,4 +168,10 @@ final class DocumentLabels
         if ($decimals > 0 && abs($value - round($value)) < 0.00001) $decimals = 0;
         return number_format($value, $decimals, ',', ' ');
     }
+
+    /** Nazwa pliku : numer dokumentu może mieć ukośnik (2026491/2). */
+    public static function fileName(string $name): string
+    {
+        return trim((string) preg_replace('~[/\\\\"\r\n]+~', '-', $name));
+    }
 }

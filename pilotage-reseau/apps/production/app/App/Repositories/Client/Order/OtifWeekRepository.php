@@ -9,7 +9,7 @@ use App\Repositories\Workshop\WorkshopRepository;
 /**
  * Asystent « Terminowość tygodnia (OTIF) » [375] : lecture des commandes clients (customer_order, lignes
  * customer_order_product), de leur expédition (WDT document_wdt et ses lignes document_wdt_product — construites à
- * partir des cartons réellement mis sur les palettes du client et du jour, WDTProductRepository::insertSelectForStandardShipping ;
+ * partir des cartons réellement mis sur les palettes du client et du jour, WDTProductRepository::selectForStandardShipping ;
  * journal d'expédition shipment_log : date du document et heure réelle d'enregistrement insert_timestamp), de
  * l'historique (customer_order_changelog : date d'expédition avant / après, passage « W transporcie »), de la tablette
  * chauffeur (n_delivery_stop), des réclamations (complaint), des décisions des assistants n°1, 3 et 5 (n_order_check,

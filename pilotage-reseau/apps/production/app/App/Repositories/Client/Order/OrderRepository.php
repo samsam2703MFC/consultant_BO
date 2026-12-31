@@ -526,11 +526,26 @@ class OrderRepository extends BaseRepository
         return $this->customUpdate($sql, ['wdt_id' => $wdtId] + self::wdtOrdersParams($shippingDate, $customerId));
     }
 
-    private const WDT_ORDERS = 'expected_shipping_date = :shipping_date AND id_customer = :id_customer
+    /**
+     * Zamówienia zaległe, których towar jedzie z tą wysyłką : dołączone do jej WDT (te same zabezpieczenia co WDT_ORDERS).
+     * @return list<int> dołączone
+     */
+    public function attachLateToWdt(int $wdtId, array $ids, string $before, int $customerId): array
+    {
+        $late = $this->lateOpenIds($ids, $before, $customerId);
+        if ($late === []) return [];
+        $in = implode(',', $late);
+        $this->customUpdate("UPDATE customer_order SET id_wdt = :wdt WHERE id IN ({$in}) AND status = :pending AND id_wdt IS NULL AND shipment_key IS NULL
+            AND shipment_revision = 0 AND franchise_delivered_at IS NULL AND franchise_receipt_locked = 0", ['wdt' => $wdtId, 'pending' => CustomerOrderStatus::PENDING]);
+        return array_values(array_intersect($late, $this->idsByWdt($wdtId)));
+    }
+
+    /** Zamówienia, które obejmie WDT tego dnia (parametry : wdtOrdersParams). */
+    public const WDT_ORDERS = 'expected_shipping_date = :shipping_date AND id_customer = :id_customer
         AND (status = :pending OR (status = :transit AND id_wdt IS NULL))
         AND shipment_key IS NULL AND shipment_revision = 0 AND franchise_delivered_at IS NULL AND franchise_receipt_locked = 0';
 
-    private static function wdtOrdersParams($shippingDate, $customerId): array
+    public static function wdtOrdersParams($shippingDate, $customerId): array
     {
         return ['shipping_date' => $shippingDate, 'id_customer' => $customerId, 'pending' => CustomerOrderStatus::PENDING, 'transit' => CustomerOrderStatus::IN_TRANSIT];
     }

@@ -27,6 +27,12 @@ return function(RouteCollector $r) {
         'method' => 'ajaxNewShipping'
     ]);
 
+    // Po utracie połączenia : czy dokumenty tego żądania powstały (Wyślij dzień, zwroty) ; tylko odczyt.
+    $r->addRoute('GET', '/ajax/shipments/request-state', [
+        'controller' => App\Controllers\Web\Shipping\ShippingController::class,
+        'method' => 'ajaxRequestState'
+    ]);
+
     $r->addRoute('GET', '/ajax/shipments/clients', [
         'controller' => App\Controllers\Web\Shipping\ShippingController::class,
         'method' => 'ajaxGetClients'

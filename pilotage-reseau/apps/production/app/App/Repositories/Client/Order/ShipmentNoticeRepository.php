@@ -61,7 +61,7 @@ class ShipmentNoticeRepository
                                   JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
                                   JOIN final_product fp ON fp.id = cs.id_product
                                   LEFT JOIN n_intrastat_code c ON c.item_kind = 'product' AND c.item_id = fp.id AND TRIM(c.cn_code) <> ''
-                                  WHERE pd.id_customer = ? AND DATE(pd.delivery_date) = ? AND pd.status > 1 AND c.item_id IS NULL
+                                  WHERE pd.id_customer = ? AND DATE(pd.delivery_date) = ? AND pd.status = 2 AND c.item_id IS NULL
                                   ORDER BY fp.name");
         $st->execute([$customerId, $date]);
         return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));

@@ -47,6 +47,14 @@ class ComplaintProductPendingRepository extends BaseRepository
         return $this->query($sql, $data);
     }
 
+    /** Sztuki czekające na zamiennik, wiersz zablokowany do końca transakcji. @return array{pending:int, ppc:int}|null */
+    public function lockPending(int $id): ?array
+    {
+        $rows = $this->query('SELECT cpp.pending_product_qty AS pending, fp.ppc FROM complaint_product_pending cpp
+            INNER JOIN final_product fp ON fp.id = cpp.id_final_product WHERE cpp.id = :id FOR UPDATE', ['id' => $id]);
+        return $rows ? array_map('intval', $rows[0]) : null;
+    }
+
     public function insertToSendLog($data)
     {
         $sql = "INSERT INTO complaint_product_to_send_log (

@@ -13,6 +13,7 @@ use App\Repositories\Document\Cmr\CMRPackagesRepository;
 use App\Repositories\Document\Proforma\ProformaProductRepository;
 use App\Repositories\Document\Wdt\WDTProductRepository;
 use App\Repositories\Document\Wz\WZProductRepository;
+use App\Repositories\Shipping\PaletDeliveryRepository;
 use App\Services\Client\Order\ShipmentMailService;
 use App\Services\Document\CMRService;
 use App\Services\Shipping\ShipmentDispatchControlService;
@@ -60,15 +61,13 @@ $codes = fn(string $table, string $where, string $column = 'code') => $pdo->quer
 $expected = [1 => '19059080', 2 => '19059090'];
 
 $wz = new WZProductRepository($pdo);
-$wz->insertSelectForStandardShipping(['id_wz' => 1, 'id_customer' => 5, 'shipping_date' => '2026-12-01']);
+$pallets = (new PaletDeliveryRepository($pdo))->lockReady(5, '2026-12-01');
+$wz->insertSelectForStandardShipping(['id_wz' => 1], $pallets);
 expectCn($codes('document_wz_product', 'id_document_wz = 1') === $expected, 'WZ: own CN code, else the shared one: ' . json_encode($codes('document_wz_product', 'id_document_wz = 1')));
-$wz->insertSelectForComplaintShipping(['id_wz' => 2, 'id_customer' => 5, 'shipping_date' => '2026-12-01']);
+$wz->insertSelectForComplaintShipping(['id_wz' => 2], $pdo->query('SELECT id FROM carton_stock_complaint WHERE id_customer = 5')->fetchAll(PDO::FETCH_COLUMN));
 expectCn($codes('document_wz_product', 'id_document_wz = 2') === $expected, 'replacement WZ: same rule');
-$day = ['id_document_wdt' => 1, 'shipping_date' => '2026-12-01', 'id_customer' => 5, 'id_customer_price' => 5];
-$wdt = new WDTProductRepository($pdo);
-expectCn(count($wdt->selectForStandardShipping($day)) === 3 && array_column($wdt->selectForStandardShipping($day), 'code', 'id_product') === $expected, 'WDT of a shop with its own prices: same rule');
-$wdt->insertSelectForStandardShipping($day);
-expectCn($codes('document_wdt_product', 'id_document_wdt = 1') === $expected, 'WDT: same rule');
+$rows = (new WDTProductRepository($pdo))->selectForStandardShipping(5, $pallets);
+expectCn(count($rows) === 3 && array_column($rows, 'code', 'id_product') === $expected, 'WDT: same rule: ' . json_encode(array_column($rows, 'code', 'id_product')));
 (new ProformaProductRepository($pdo))->insertFromOrder(1, 7);
 expectCn($codes('document_proforma_product', 'id_proforma = 1', 'code_stat') === $expected, 'proforma: same rule: ' . json_encode($codes('document_proforma_product', 'id_proforma = 1', 'code_stat')));
 $cmr = new CMRPackagesRepository($pdo);
@@ -91,9 +90,9 @@ $pdo->exec("INSERT INTO shipment_packaging_record (id, id_shipment_log, status) 
 $pdo->exec("INSERT INTO shipment_packaging_item (id_shipment_packaging_record, id_product, total_weight_g, calculation_status) VALUES
     (1, 1, 300, 'COMPLETE'), (1, 2, 145, 'COMPLETE'), (2, 1, 300, 'COMPLETE'), (2, 2, NULL, 'MISSING_WEIGHT')");
 $cmr->insertSelectBasedOnWz(['id_document_cmr' => 2, 'id_document_wz' => 1]);
-$cmr->completeWeights(1, 1, 5, '2026-12-01');
-$cmr->completeWeights(1, 1, 5, '2026-12-01');
-$cmr->completeWeights(2, 2, 5, '2026-12-01');
+$cmr->completeWeights(1, 1, count($pallets));
+$cmr->completeWeights(1, 1, count($pallets));
+$cmr->completeWeights(2, 2, count($pallets));
 $weights = fn(int $id) => array_map(fn($k) => $cmr->getByIdCMR($id)[0][$k], ['net_weight', 'gross_weight', 'pallet_count']);
 expectCn(array_map('floatval', $weights(1)) === [11.0, 11.45, 2.0], 'CMR: gross = net 11 kg + packaging 0.445 kg, 2 pallets: ' . json_encode($weights(1)));
 expectCn($weights(2)[0] === null && (float) $weights(2)[1] === 11.0 && (int) $weights(2)[2] === 2, 'CMR: packaging weight incomplete, net weight kept: ' . json_encode($weights(2)));

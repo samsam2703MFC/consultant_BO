@@ -62,6 +62,46 @@ final class DifferenceRebuildService
         }
     }
 
+    /**
+     * Même calcul dans la transaction ouverte de l'appelant (prix corrigé sur le WDT, proforma payée après l'expédition).
+     * Un refus laisse le document tel quel sans annuler l'opération de l'appelant ; un interblocage lui est rendu.
+     * @return ?string null = recalculé, sinon la raison (phrase pour l'écran)
+     */
+    public function refresh(int $differenceId): ?string
+    {
+        $db = $this->db;
+        $db->exec('SAVEPOINT difference_refresh');
+        try {
+            $this->applyPlan($this->plan($differenceId));
+            $db->exec('RELEASE SAVEPOINT difference_refresh');
+            return null;
+        } catch (Throwable $e) {
+            if ($e instanceof \PDOException && in_array((int) ($e->errorInfo[1] ?? 0), [1205, 1213], true)) throw $e;
+            $db->exec('ROLLBACK TO SAVEPOINT difference_refresh');
+            error_log('[difference-refresh] ' . $differenceId . ' : ' . $e->getMessage());
+            return $e instanceof RuntimeException && !$e instanceof \PDOException ? $e->getMessage() : 'Błąd zapisu.';
+        }
+    }
+
+    /**
+     * Proforma payée après l'expédition : ses dokumenty różnic comptent maintenant la somme payée. Les écarts déjà réglés
+     * dans la file (n_shipping_issue « done ») ne bougent plus. Transaction de l'appelant ouverte.
+     */
+    public function afterPayment(int $proformaId): void
+    {
+        try {
+            $st = $this->db->prepare("SELECT l.id_diff FROM shipment_log l WHERE l.id_diff > 0
+                AND EXISTS (SELECT 1 FROM customer_order o WHERE o.id_wdt = l.id_wdt AND o.id_proforma = ?)
+                AND NOT EXISTS (SELECT 1 FROM n_shipping_issue i WHERE i.id_difference = l.id_diff AND i.status = 'done')");
+            $st->execute([$proformaId]);
+            $ids = $st->fetchAll(PDO::FETCH_COLUMN);
+        } catch (\PDOException $e) {
+            error_log('[difference-refresh] proforma ' . $proformaId . ' : ' . $e->getMessage());
+            return;
+        }
+        foreach ($ids as $id) $this->refresh((int) $id);
+    }
+
     private function summarize(array $plan): array
     {
         $before = array_column($plan['before'], null, 'id_product');

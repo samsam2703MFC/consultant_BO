@@ -20,14 +20,16 @@ use App\Repositories\Shipping\Difference\OrderShippingDifferenceProductRepositor
 use App\Repositories\Shipping\Difference\OrderShippingDifferenceRepository;
 use App\Repositories\Shipping\Log\ShippingLogRepository;
 use App\Repositories\Shipping\PaletDeliveryRepository;
+use App\Repositories\Shipping\ShipmentRequestRepository;
 use App\Repositories\Stock\Complaint\CartonStockComplaintRepository;
-use App\Services\Client\PriceList\ExternalPriceListService;
-use App\Services\Document\WZService;
+use App\Repositories\Workshop\LotHoldRepository;
 use App\Services\Document\DifferenceSettlementService;
 use App\Services\Client\Order\OrderFulfilmentService;
 
 class ShippingService
 {
+    private const NO_VAT = 'Klient nie ma numeru VAT. Uzupełnij go w kartotece klienta, potem utwórz dokumenty.';
+
     /** Avis aux boutiques de la dernière expédition créée (insertNewShipping), pour la réponse de l'assistant. */
     private array $lastShopNotices = [];
     /** E-mail avec le WZ de la dernière expédition (client hors réseau), pour la réponse de l'assistant. */
@@ -50,7 +52,7 @@ class ShippingService
         private OrderShippingDifferenceProductRepository $orderShippingDifferenceProductRepository,
         private PaletDeliveryRepository                  $paletDeliveryRepository,
         private OrderRepository                          $clientOrderRepository,
-        private ExternalPriceListService                 $externalPriceListService,
+        private ShipmentPrices                           $prices,
         private ComplaintShipmentLogRepository           $complaintShipmentLogRepository,
         private CartonStockComplaintRepository           $cartonStockComplaintRepository,
         private DifferenceSettlementService              $differenceSettlementService,
@@ -58,7 +60,9 @@ class ShippingService
         private OrderFulfilmentService                   $fulfilment,
         private \App\Repositories\Client\Complaint\ReturnsRepository $returns,
         private \App\Repositories\Document\CmrSignatureRepository $cmrSignatures,
-        private \App\Services\Client\Order\ShipmentMailService $shipmentMail
+        private \App\Services\Client\Order\ShipmentMailService $shipmentMail,
+        private ShipmentRequestRepository                $requests,
+        private LotHoldRepository                        $holds
     )
     {
     }
@@ -69,15 +73,134 @@ class ShippingService
      * une livraison groupée par WDT (OrderFulfilmentService::queueShopNotices). Client hors réseau : e-mail avec le WZ
      * (ShipmentMailService), seulement si l'assistant l'a demandé (shipment_mail = true), lui aussi après la validation.
      * exclude_order_ids : commandes du jour qui ne partent pas ; sans ce champ, toutes partent (comme avant).
+     * late_ship_ids : commandes en retard qui partent avec cette expédition (rattachées au WDT) ; late_order_ids : déjà
+     * parties plus tôt, seulement fermées.
+     *
+     * Palettes : seulement celles prêtes et pas encore parties (statut 2), la même liste pour tous les documents. Une seule
+     * création à la fois par client et jour ; request_key (clé de l'écran) déjà utilisée → l'expédition existante.
      */
     public function insertNewShipping($data)
     {
+        [$customerId, $date, $key] = self::request($data);
+        return $this->requests->exclusive(ShipmentRequestRepository::SHIPMENT, $customerId, $date, function () use ($data, $customerId, $date, $key) {
+            $this->lastShopNotices = [];
+            $this->lastShipmentMail = null;
+            $existing = $this->existing(ShipmentRequestRepository::SHIPMENT, $key, $customerId, $date);
+            if ($existing !== null) {
+                $shipment = $this->shippingLogRepository->first(['id' => $existing]);
+                $customer = $this->clientRepository->first(['id' => $customerId]);
+                // Coupure entre la validation et les avis : ils sont repris ici, jamais en double.
+                $this->notify($existing, (int) ($shipment['id_wdt'] ?? 0), $data, true, !empty($customer['franchisee_uid']), !empty($customer['franchisee_uid']) || !empty($customer['franchise_network_id']));
+                return $existing;
+            }
+            return $this->createShipping($data, $customerId, $date, $key);
+        });
+    }
+
+    /** Client, jour et clé de la demande, vérifiés. @return array{0:int, 1:string, 2:string} */
+    private static function request(mixed $data): array
+    {
+        $customerId = is_array($data) ? (int) ($data['id_customer'] ?? 0) : 0;
+        $date = is_array($data) && is_string($data['shipping_date'] ?? null) ? $data['shipping_date'] : '';
+        $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($customerId <= 0 || !$d || $d->format('Y-m-d') !== $date) throw new CustomException('Wybierz klienta i dzień wysyłki.', 'errors', 422);
+        $key = $data['request_key'] ?? null;
+        // Sans clé (ancien écran resté ouvert) : la ligne existe quand même ; les palettes déjà parties protègent d'un doublon.
+        if ($key === null || $key === '') $key = 'auto-' . bin2hex(random_bytes(16));
+        if (!is_string($key) || !preg_match('/^[A-Za-z0-9-]{16,64}$/D', $key)) throw new CustomException('Nieprawidłowy klucz żądania. Odśwież stronę i spróbuj ponownie.', 'errors', 422);
+        return [$customerId, $date, $key];
+    }
+
+    /** Expédition déjà créée avec cette clé, ou null. */
+    private function existing(string $kind, string $key, int $customerId, string $date): ?int
+    {
+        $r = $this->requests->byKey($key);
+        if ($r === null) return null;
+        if ($r['kind'] !== $kind || (int) $r['id_customer'] !== $customerId || $r['shipping_date'] !== $date) {
+            throw new CustomException('Ten klucz żądania należy do innej wysyłki. Odśwież stronę i spróbuj ponownie.', 'errors', 409);
+        }
+        return (int) $r['id_shipment'];
+    }
+
+    /**
+     * Que s'est-il passé (connexion perdue) ? state : created (id) | running | none ; others : autres expéditions du jour.
+     * @return array{state:string, id:?int, others:list<array>}
+     */
+    public function requestState(string $kind, mixed $customerId, mixed $date, mixed $key): array
+    {
+        [$customerId, $date, $key] = self::request(['id_customer' => $customerId, 'shipping_date' => $date, 'request_key' => $key]);
+        // L'ordre compte : une création qui finit entre les deux lectures est vue par la seconde.
+        $running = $this->requests->running($kind, $customerId, $date);
+        $id = $this->existing($kind, $key, $customerId, $date);
+        $others = array_values(array_filter($this->requests->ofDay($kind, $customerId, $date), static fn($s) => $s['id'] !== $id));
+        return ['state' => $id !== null ? 'created' : ($running ? 'running' : 'none'), 'id' => $id, 'others' => $others];
+    }
+
+    /** @return list<array{id:int, wdt:?string, created_at:?string}> expéditions déjà créées pour ce client ce jour-là */
+    public function shipmentsOfDay(int $customerId, string $date): array
+    {
+        return $this->requests->ofDay(ShipmentRequestRepository::SHIPMENT, $customerId, $date);
+    }
+
+    /** @return list<int> palettes de ce jour encore en préparation (absentes des documents) */
+    public function openPallets(int $customerId, string $date): array
+    {
+        return $this->paletDeliveryRepository->openPallets($customerId, $date);
+    }
+
+    /** Palettes à expédier, verrouillées ; refus clair quand rien ne peut partir. @return list<int> */
+    private function readyPallets(int $customerId, string $date): array
+    {
+        $pallets = $this->paletDeliveryRepository->lockReady($customerId, $date);
+        if (!$pallets) {
+            $done = $this->shipmentsOfDay($customerId, $date);
+            throw new CustomException($done
+                ? 'Palety tego klienta na ten dzień już wyjechały (wysyłka #' . $done[0]['id'] . ($done[0]['wdt'] ? ', WDT ' . $done[0]['wdt'] : '') . '). Nie ma nic nowego do wysłania.'
+                : 'Klient nie ma gotowych palet na ten dzień. Zamknij paletę na tablecie pakowania i spróbuj ponownie.', 'errors', 409);
+        }
+        if ($this->paletDeliveryRepository->cartonsOn($pallets) === 0) {
+            throw new CustomException('Na gotowych paletach nie ma żadnego kartonu (paleta ' . implode(', ', $pallets) . '). Zeskanuj kartony i spróbuj ponownie.', 'errors', 409);
+        }
+        if ($held = $this->heldText($pallets)) throw new CustomException($held, 'errors', 409);
+        return $pallets;
+    }
+
+    /** Parties bloquées par la qualité sur ces palettes, ou null. */
+    private function heldText(array $pallets): ?string
+    {
+        $held = $this->holds->heldOnPallets($pallets);
+        return $held ? 'Na paletach są wstrzymane partie : ' . implode(' ; ', array_map(static fn($h) => $h['product'] . ', partia ' . ($h['lot_code'] ?: '—') . ', paleta ' . $h['id_palet'], $held))
+            . '. Zdejmij te kartony albo poproś Jakość o zwolnienie partii.' : null;
+    }
+
+    /**
+     * Contrôle avant l'envoi : ce qui empêchera la création (blocked) ou fera refuser la facture plus tard (warning).
+     * Lecture seule. @return array{blocked?:string, warning?:string}
+     */
+    public function obstacles(int $customerId, string $date): array
+    {
+        $customer = $this->clientRepository->first(['id' => $customerId]);
+        if ($customer && $customer['tax_number'] === null) return ['blocked' => self::NO_VAT];
+        if ($held = $this->heldText($this->paletDeliveryRepository->lockReady($customerId, $date, false))) return ['blocked' => $held];
+        return $customer && trim((string) $customer['tax_number']) === '' ? ['warning' => 'Klient ma pusty numer VAT : KSeF odrzuci fakturę WDT. Uzupełnij go w kartotece klienta przed wysyłką.'] : [];
+    }
+
+    /** Données sans lesquelles un document serait vide : dites avant d'écrire quoi que ce soit. */
+    private static function assertComplete(array $customer, array $company, array $carrier, array $vehicle): void
+    {
+        if (!$customer) throw new CustomException('Nie znaleziono klienta.', 'errors', 404);
+        if ($customer['tax_number'] === null) throw new CustomException(self::NO_VAT, 'errors', 422);
+        if (!$company) throw new CustomException('Brak danych firmy na dokumentach (Ustawienia). Uzupełnij je, potem utwórz dokumenty.', 'errors', 422);
+        if (!$carrier || !$vehicle) throw new CustomException('Wybierz przewoźnika i pojazd z listy (wybrany już nie istnieje).', 'errors', 422);
+    }
+
+    private function createShipping(array $data, int $customerId, string $date, string $key)
+    {
+        $data['id_customer'] = $customerId;
         $shipped = [];
         $wdtId = 0;
         $integrated = false;
         $network = false;
-        $this->lastShopNotices = [];
-        $this->lastShipmentMail = null;
         // Commandes du jour décochées dans l'assistant (repris de ProductionApp) : ni WDT, ni statut, ni avis à la boutique ;
         // absentes aussi du document de différences. Les marchandises des documents restent celles des palettes.
         $excluded = array_values(array_filter(array_map('intval', is_array($data['exclude_order_ids'] ?? null) ? $data['exclude_order_ids'] : [])));
@@ -85,7 +208,13 @@ class ShippingService
             $day = array_map('intval', array_column($this->clientOrderRepository->ordersForWdt((int) $data['id_customer'], (string) $data['shipping_date']), 'id'));
             if ($day && !array_diff($day, $excluded)) throw new CustomException('Zostaw co najmniej jedno zamówienie tego dnia albo pomiń klienta.', 'errors', 422);
         }
-        $id = $this->transactionManager->execute(function () use ($data, $excluded, &$shipped, &$wdtId, &$integrated, &$network) {
+        $customer = $this->clientRepository->first(['id' => $customerId]);
+        // Cennik de la boutique avant la transaction : jusqu'à 20 s d'attente sans aucun verrou sur les tables.
+        $shopPrices = !empty($customer['franchisee_uid']) && $this->requests->hasReadyPallets($customerId, $date) ? $this->prices->fetch($customerId, $date) : null;
+        $confirmed = is_array($data['confirm_stored_prices'] ?? null) ? array_map('intval', $data['confirm_stored_prices']) : [];
+        // Pas de fonction fléchée ici : elle copierait $shipped, $wdtId… et aucun avis ne partirait.
+        $create = function () use ($data, $excluded, $customerId, $date, $key, $shopPrices, $confirmed, &$shipped, &$wdtId, &$integrated, &$network) {
+            $pallets = $this->readyPallets($customerId, $date);
 
             $carrier_sec_data = [
                 'id_carrier_sec' => null,
@@ -99,6 +228,7 @@ class ShippingService
             if (isset($data['id_carrier_sec']) && $data['id_carrier_sec'] != "-1") {
                 $carrier_sec_resp = $this->carrierRepository->first(['id' => $data['id_carrier_sec']]);
                 $carrier_sec_vehicle_resp = $this->carrierVehicleRepository->first(['id' => $data['id_carrier_sec_vehicle']]);
+                if (!$carrier_sec_resp || !$carrier_sec_vehicle_resp) throw new CustomException('Wybierz dodatkowego przewoźnika i jego pojazd z listy.', 'errors', 422);
                 $carrier_sec_data = [
                     'id_carrier_sec' => $data['id_carrier_sec'],
                     'carrier_sec_name' => $carrier_sec_resp['name'],
@@ -114,6 +244,12 @@ class ShippingService
 
             $erp_company_data = $this->erpCompanyDataRepository->first(['id' => 1]);
             $customer_data = $this->clientRepository->first(['id' => $data['id_customer']]);
+            self::assertComplete($customer_data, $erp_company_data, $carrier_data, $carrier_vehicle_data);
+
+            // Pozycje WDT przed pierwszym zapisem : brak ceny sklepu zatrzymuje wszystko, zanim powstanie jakikolwiek dokument.
+            $rows = $this->wdtProductRepository->selectForStandardShipping($customerId, $pallets);
+            if (!empty($customer_data['franchisee_uid']) && $shopPrices === null) throw new CustomException('Palety zmieniły się w trakcie tworzenia. Nic nie powstało, spróbuj ponownie.', 'errors', 409);
+            $priced = $shopPrices !== null ? $this->prices->apply($rows, $shopPrices, $confirmed) : ['rows' => $rows, 'source' => 'card', 'reason' => null, 'stored' => []];
 
             $resInsertSelectWz = $this->wzRepository->insertSelect([
                 "id_customer" => $data['id_customer'],
@@ -136,10 +272,8 @@ class ShippingService
             $wzInsertedId = $resInsertSelectWz;
 
             $resInsertWzProduct = $this->wzProductRepository->insertSelectForStandardShipping([
-                "id_customer" => $data['id_customer'],
-                "shipping_date" => $data['shipping_date'],
                 "id_wz" => $wzInsertedId
-            ]);
+            ], $pallets);
             if (!$resInsertWzProduct) {
                 throw new CustomException("INSERT_WZ_PRODUCT_FAILED", 'errors', 500);
             }
@@ -189,8 +323,9 @@ class ShippingService
                 throw new CustomException("INSERT_CMR_PACKAGES_FAILED", 'errors', 500);
             }
 
+            $wdtNumber = $this->wdtRepository->nextNumber($customerId, $date);
             $resInsertWDT = $this->wdtRepository->insertSelectForStandardShipping([
-                "id_customer_num" => $data['id_customer'],
+                "doc_num" => $wdtNumber,
                 "id_customer" => $data['id_customer'],
                 "consignor_name" => $erp_company_data['wdt_company_name'],
                 "consignor_address_1" => $erp_company_data['wdt_company_address_1'],
@@ -205,12 +340,8 @@ class ShippingService
                 "consignee_nip" => $customer_data['tax_number'],
                 "invoiced_date" => $data['shipping_date'],
                 "shipping_date" => $data['shipping_date'],
-                "id_customer_pd" => $data['id_customer'],
-                "shipping_date_pd" => $data['shipping_date'],
-                "shipping_date_week" => $data['shipping_date'],
-                "id_customer_total_net_price_1" => $data['id_customer'],
-                "id_customer_total_net_price_2" => $data['id_customer'],
-                "shipping_date_total_net_price" => $data['shipping_date'],
+                "palette_nums" => implode(',', array_map(static fn(int $p) => ' ' . $p, $pallets)),
+                "total_net" => number_format(array_sum(array_map(static fn($r) => (float) $r['total_net'], $priced['rows'])), 2, '.', ''),
                 "id_document_wz" => $wzInsertedId
             ]);
             if (!$resInsertWDT) {
@@ -218,30 +349,14 @@ class ShippingService
             }
             $wdtInsertedId = $resInsertWDT;
             $wdtId = (int) $wdtInsertedId;
+            $this->wdtRepository->reserveNumber($wdtNumber, $wdtId);
             $integrated = !empty($customer_data['franchisee_uid']);
             $network = $integrated || !empty($customer_data['franchise_network_id']);
 
-            if ($customer_data['franchisee_uid'] == null) {
-                $resInsertWDTProduct = $this->wdtProductRepository->insertSelectForStandardShipping([
-                    'id_document_wdt' => $wdtInsertedId,
-                    'shipping_date' => $data['shipping_date'],
-                    'id_customer' => $data['id_customer'],
-                    'id_customer_price' => $data['id_customer'],
-                ]);
-            } else {
-                $products = $this->getProductsWithExternalPrices($wdtInsertedId, $data['shipping_date'], $data['id_customer'], $data['id_customer']);
-                $resInsertWDTProduct = true;
-                foreach ($products as $product) {
-                    $inserted = $this->wdtProductRepository->insert($product);
-                    if (!$inserted) {
-                        $resInsertWDTProduct = false;
-                        break;
-                    }
+            foreach ($priced['rows'] as $product) {
+                if (!$this->wdtProductRepository->insert(['id_document_wdt' => $wdtId] + $product)) {
+                    throw new CustomException("INSERT_WDT_PRODUCT_FAILED", 'errors', 500);
                 }
-            }
-
-            if (!$resInsertWDTProduct) {
-                throw new CustomException("INSERT_WDT_PRODUCT_FAILED", 'errors', 500);
             }
 
             $resInsertDifference = $this->orderShippingDifferenceRepository->insert([
@@ -284,17 +399,21 @@ class ShippingService
                 (int)$wzInsertedId,
                 1
             );
-            $this->cmrPackagesRepository->completeWeights((int) $cmrInsertedId, (int) $shipmentLogId, (int) $data['id_customer'], (string) $data['shipping_date']);
+            $this->cmrPackagesRepository->completeWeights((int) $cmrInsertedId, (int) $shipmentLogId, count($pallets));
 
-            $resUpdatePalettDelivery = $this->paletDeliveryRepository->updateStatusByDateAndCustomer($data['shipping_date'], $data['id_customer'], 3);
-            if (!$resUpdatePalettDelivery) {
+            if (!$this->paletDeliveryRepository->markShipped($pallets)) {
                 throw new CustomException("UPDATE_PALET_DELIVERY_FAILED", 'errors', 500);
             }
+            $this->requests->insert(['request_key' => $key, 'kind' => ShipmentRequestRepository::SHIPMENT, 'id_shipment' => (int) $shipmentLogId, 'id_customer' => $customerId,
+                'shipping_date' => $date, 'pallet_ids' => json_encode($pallets), 'price_source' => $priced['source'], 'price_reason' => $priced['reason'],
+                'stored_price_products' => $priced['stored'] ? json_encode($priced['stored']) : null, 'created_by' => $issuer ?: null]);
 
             $resUpdateOrder = $this->clientOrderRepository->updateWdtIdByShippingDateAndCustomer($wdtInsertedId, $data['shipping_date'], $data['id_customer'], $excluded);
             if (!$resUpdateOrder) {
                 throw new CustomException("UPDATE_ORDER_FAILED", 'errors', 500);
             }
+            // Commandes en retard dont la marchandise part aujourd'hui : dans ce WDT (différences, avis à la boutique, livraison).
+            $lateShipped = is_array($data['late_ship_ids'] ?? null) ? $this->clientOrderRepository->attachLateToWdt((int) $wdtInsertedId, $data['late_ship_ids'], $date, $customerId) : [];
 
             $resInsertShippingDifferenceProduct = $this->differenceSettlementService->storeForWdt((int) $diffInsertedId, (int) $wdtInsertedId);
             if (!$resInsertShippingDifferenceProduct) {
@@ -302,23 +421,42 @@ class ShippingService
             }
 
             $shipped = $this->fulfilment->markShippedByWdt((int) $wdtInsertedId, 'Wyślij dzień : dokumenty wysyłki ' . $data['shipping_date']);
-            // [442] Commandes en retard du client cochées dans l'assistant : fermées avec cette expédition (« W transporcie »),
-            // sans rattachement au WDT (ni ses produits ni le document de différences ne changent).
+            // [442] Commandes en retard déjà parties plus tôt (« już wyjechało ») : seulement fermées (« W transporcie »), sans
+            // rattachement au WDT (ni ses produits ni le document de différences ne changent) ni avis à la boutique.
             if (!empty($data['late_order_ids']) && is_array($data['late_order_ids'])) {
+                $data['late_order_ids'] = array_diff(array_map('intval', $data['late_order_ids']), $lateShipped);
                 $this->fulfilment->closeLate($data['late_order_ids'], 'shipped', (string) $data['shipping_date'], (int) $data['id_customer'],
                     'Wyślij dzień ' . $data['shipping_date'] . ' : zaległe zamówienie zamknięte razem z wysyłką (WDT ' . (int) $wdtInsertedId . ')');
             }
 
             return $shipmentLogId;
-        });
+        };
+        $id = $this->requests->numbering(fn() => $this->transactionManager->execute($create));
+        $this->notify((int) $id, $wdtId, $data, (bool) $shipped, $integrated, $network);
+        return $id;
+    }
+
+    /** Avis après la validation : boutique (file) ou e-mail avec le WZ ; ne lève jamais, et rejouable sans doublon. */
+    private function notify(int $id, int $wdtId, array $data, bool $shipped, bool $integrated, bool $network): void
+    {
         // Après la validation : un avis non mis en file ne doit jamais annuler les documents. Une seule livraison pour tout
         // le WDT (commandes du jour avec référence franchise, contrat groupé) ; l'étape de l'assistant vaut confirmation.
         if ($id && $wdtId > 0 && ($shipped || $integrated)) {
             try {
                 $orderIds = $this->clientOrderRepository->idsByWdt($wdtId);
-                $this->lastShopNotices = $orderIds ? $this->fulfilment->queueShopNotices($orderIds)
+                // Déjà annoncée (demande rejouée) : la livraison garde sa clé, rien n'est remis en file.
+                $announced = array_values(array_filter($orderIds, fn(int $o) => !empty($this->clientOrderRepository->first(['id' => $o])['shipment_key'])));
+                $this->lastShopNotices = $announced ? array_map(static fn(int $o) => ['id_order' => $o, 'status' => 'queued', 'code' => null], $announced)
+                    : ($orderIds ? $this->fulfilment->queueShopNotices($orderIds)
                     // Second départ du jour sans commande à rattacher : le sklep ne reçoit rien pour ce WDT.
-                    : [['id_order' => 0, 'status' => 'error', 'code' => 'WDT_WITHOUT_ORDERS', 'message' => 'WDT bez zamówień do powiadomienia sklepu (zamówienia dnia już wysłane).']];
+                    : [['id_order' => 0, 'status' => 'error', 'code' => 'WDT_WITHOUT_ORDERS', 'message' => 'WDT bez zamówień do powiadomienia sklepu (zamówienia dnia już wysłane).']]);
+                foreach ($this->lastShopNotices as &$n) {
+                    // Domówienie : l'avis ne connaît que « reference » ; sans clé, la boutique ne sait pas qu'il est parti.
+                    if (!in_array($n['code'], ['NOT_IN_SHIPMENT', 'MISSING_ORDER_KEY'], true) || !$n['id_order']) continue;
+                    if (empty($this->clientOrderRepository->first(['id' => $n['id_order']])['supplement_order_key'])) continue;
+                    $n = ['id_order' => $n['id_order'], 'status' => 'error', 'code' => 'SUPPLEMENT_NOT_ANNOUNCED', 'message' => 'domówienie #' . $n['id_order'] . ' : sklep nie wie, że wyjechało — powiadom go sam'];
+                }
+                unset($n);
             } catch (\Throwable $e) {
                 $this->lastShopNotices = [['id_order' => 0, 'status' => 'error', 'code' => 'SHOP_NOTICE_FAILED']];
             }
@@ -335,7 +473,6 @@ class ShippingService
                 $this->lastShipmentMail = ['status' => 'error', 'reason' => 'Nie udało się przygotować e-maila z WZ.'];
             }
         }
-        return $id;
     }
 
     /** @return list<array{id_order:int, status:string, code:?string}> */
@@ -350,9 +487,20 @@ class ShippingService
         return $this->lastShipmentMail;
     }
 
+    /** WZ i CMR zwrotu : te same zasady co insertNewShipping (jedno tworzenie naraz, klucz żądania, tylko kartony jeszcze niewysłane). */
     public function insertNewComplaint($data)
     {
-        return $this->transactionManager->execute(function () use ($data) {
+        [$customerId, $date, $key] = self::request($data);
+        $kind = ShipmentRequestRepository::RETURN;
+        return $this->requests->exclusive($kind, $customerId, $date, fn() => $this->existing($kind, $key, $customerId, $date)
+            ?? $this->requests->numbering(fn() => $this->createComplaint($data, $customerId, $date, $key)));
+    }
+
+    private function createComplaint(array $data, int $customerId, string $date, string $key)
+    {
+        return $this->transactionManager->execute(function () use ($data, $customerId, $date, $key) {
+            $cartons = $this->cartonStockComplaintRepository->lockReady($customerId, $date);
+            if (!$cartons) throw new CustomException('Ten klient nie ma kartonów zwrotu czekających na wysyłkę tego dnia (dokumenty mogły już powstać). Odśwież stronę.', 'errors', 409);
 
             $carrier_sec_data = [
                 'id_carrier_sec' => null,
@@ -366,6 +514,7 @@ class ShippingService
             if (isset($data['id_carrier_sec']) && $data['id_carrier_sec'] != "-1") {
                 $carrier_sec_resp = $this->carrierRepository->first(['id' => $data['id_carrier_sec']]);
                 $carrier_sec_vehicle_resp = $this->carrierVehicleRepository->first(['id' => $data['id_carrier_sec_vehicle']]);
+                if (!$carrier_sec_resp || !$carrier_sec_vehicle_resp) throw new CustomException('Wybierz dodatkowego przewoźnika i jego pojazd z listy.', 'errors', 422);
                 $carrier_sec_data = [
                     'id_carrier_sec' => $data['id_carrier_sec'],
                     'carrier_sec_name' => $carrier_sec_resp['name'],
@@ -381,6 +530,7 @@ class ShippingService
 
             $erp_company_data = $this->erpCompanyDataRepository->first(['id' => 1]);
             $customer_data = $this->clientRepository->first(['id' => $data['id_customer']]);
+            self::assertComplete($customer_data, $erp_company_data, $carrier_data, $carrier_vehicle_data);
 
             $resInsertSelectWz = $this->wzRepository->insertSelect([
                 "id_customer" => $data['id_customer'],
@@ -403,10 +553,8 @@ class ShippingService
             $wzInsertedId = $resInsertSelectWz;
 
             $resInsertWzProduct = $this->wzProductRepository->insertSelectForComplaintShipping([
-                "id_customer" => $data['id_customer'],
-                "shipping_date" => $data['shipping_date'],
                 "id_wz" => $wzInsertedId
-            ]);
+            ], $cartons);
             if (!$resInsertWzProduct) {
                 throw new CustomException("INSERT_WZ_PRODUCT_FAILED", 'errors', 500);
             }
@@ -467,72 +615,15 @@ class ShippingService
             }
             $shipmentLogId = $resInsertShipmentLog;
 
-            $resUpdatePalettDelivery = $this->cartonStockComplaintRepository->updateStatusByDateAndCustomer($data['shipping_date'], $data['id_customer'], 2);
-            if (!$resUpdatePalettDelivery) {
+            if (!$this->cartonStockComplaintRepository->markShipped($cartons)) {
                 throw new CustomException("UPDATE_PALET_DELIVERY_FAILED", 'errors', 500);
             }
+            $user = function_exists('user') ? (int) (user('id') ?: 0) : 0;
+            $this->requests->insert(['request_key' => $key, 'kind' => ShipmentRequestRepository::RETURN, 'id_shipment' => (int) $shipmentLogId, 'id_customer' => $customerId,
+                'shipping_date' => $date, 'created_by' => $user ?: null]);
 
             return $shipmentLogId;
         });
     }
 
-
-    private function getProductsWithExternalPrices($id_document_wdt, $shipping_date, $id_customer, $id_customer_price)
-    {
-        $priceList = $this->externalPriceListService->getPriceListForClientByDate($id_customer, $shipping_date);
-        $shippingProducts = $this->wdtProductRepository->selectForStandardShipping([
-            'id_document_wdt'   => $id_document_wdt,
-            'shipping_date'     => $shipping_date,
-            'id_customer'       => $id_customer,
-            'id_customer_price' => $id_customer_price,
-        ]);
-
-        // Brak listy cenowej – zwróć produkty z cenami standardowymi
-        if (empty($priceList)) {
-            return $shippingProducts;
-        }
-
-        // Zbuduj lookup: id_product => PriceListItemModel
-        // Uwzględniamy tylko aktywne pozycje z ceną > 0
-        $priceMap = [];
-        foreach ($priceList as $item) {
-            if ($item->getIsActive() && $item->getPriceNet() > 0) {
-                $priceMap[(int)$item->getIdProduct()] = $item;
-            }
-        }
-
-        // Mapuj ceny na produkty zamówienia
-        foreach ($shippingProducts as &$product) {
-            $productId = (int)$product['id_product'];
-
-            if (!isset($priceMap[$productId])) {
-                // Produkt nie istnieje w liście cenowej – zostaje cena standardowa
-                continue;
-            }
-
-            /** @var \App\Models\Client\PriceList\PriceListItemModel $priceItem */
-            $priceItem   = $priceMap[$productId];
-            $priceNet    = (float)$priceItem->getPriceNet();
-            // Cennik klienta = ceny netto (HTVA) ; WDT to dostawa wewnątrzwspólnotowa : zawsze 0 % (« 0 WDT », jak w KSeF),
-            // stawka VAT z cennika (np. 6 % dla sklepu w Belgii) nie trafia na WDT.
-            $vatRate     = 0.0;
-            $quantity    = (int)$product['quantity'];
-            $ppc         = (int)$product['ppc'];
-
-            $totalNet    = $priceNet * $quantity;
-            $totalTva    = 0.0;
-            $priceBrut   = $priceNet;
-            $pricePerPiece = $ppc > 0 ? round($priceNet / $ppc, 2) : 0;
-
-            $product['price_carton']        = $priceNet;
-            $product['total_net']           = $totalNet;
-            $product['total_tva']           = $totalTva;
-            $product['price_brut']          = $priceBrut;
-            $product['tva_perc']            = $vatRate;
-            $product['price_per_piece']     = $pricePerPiece;
-        }
-        unset($product);
-
-        return $shippingProducts;
-    }
 }

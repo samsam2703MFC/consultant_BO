@@ -82,9 +82,23 @@ class ComplaintService
         return $this->complaintRepository->first(['id' => $id]) ?: [];
     }
 
+    /** Zamiennik zaplanowany do wysłania : najwyżej tyle kartonów, ile jeszcze czeka (ostatni karton może być niepełny). */
     public function realise($id, $data)
     {
+        $cartons = filter_var($data['carton_qty'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($data['shipping_date'] ?? ''));
+        if ($cartons === false) throw new CustomException('Podaj liczbę kartonów (co najmniej 1).', 'errors', 422);
+        if (!$date || $date->format('Y-m-d') !== $data['shipping_date']) throw new CustomException('Podaj datę wysyłki.', 'errors', 422);
+        $data['carton_qty'] = $cartons;
         return $this->transactionManager->execute(function () use ($id, $data) {
+            $need = $this->complaintProductPendingRepository->lockPending((int) $id);
+            if (!$need || $need['pending'] <= 0) {
+                throw new CustomException('Ten zamiennik jest już zaplanowany : nic więcej nie czeka. Sprawdź listę « Zwroty do wysłania ».', 'errors', 409);
+            }
+            $max = (int) ceil($need['pending'] / max(1, $need['ppc']));
+            if ($data['carton_qty'] > $max) {
+                throw new CustomException('Czeka tylko ' . $need['pending'] . ' szt., czyli najwyżej ' . $max . ' kart. Zmniejsz liczbę kartonów.', 'errors', 422);
+            }
 
             $resInsertLog = $this->complaintProductPendingRepository->insertToSendLog([
                 'carton_qty' => $data['carton_qty'],

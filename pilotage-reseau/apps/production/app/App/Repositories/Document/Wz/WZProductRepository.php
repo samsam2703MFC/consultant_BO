@@ -3,6 +3,7 @@ namespace App\Repositories\Document\Wz;
 
 use App\Core\Helpers\BaseRepository;
 use App\Repositories\Document\ProductCnCode;
+use App\Repositories\Shipping\PaletDeliveryRepository;
 
 /**
  * ShipmentLogModel class
@@ -30,7 +31,8 @@ class WZProductRepository extends BaseRepository
         return $this->query($sql, ['id_document_wz' => $id]);
     }
 
-    public function insertSelectForStandardShipping($data)
+    /** $palletIds : palety wysyłki (PaletDeliveryRepository::lockReady). */
+    public function insertSelectForStandardShipping($data, array $palletIds)
     {
         $sql = "INSERT INTO `document_wz_product`(
                                   `id_document_wz`, 
@@ -47,8 +49,8 @@ class WZProductRepository extends BaseRepository
                            fp.name, 
                            " . ProductCnCode::sql('cs.id_product') . ", 
                            COUNT(cs.id_product), 
-                           TRUNCATE((fp.weight/1000),2), 
-                           TRUNCATE(COUNT(cs.id_product) * ((fp.weight)/1000) * fp.ppc, 2), 
+                           ROUND(fp.weight/1000, 3), 
+                           ROUND(COUNT(cs.id_product) * fp.weight * fp.ppc / 1000, 2), 
                            fp.ppc
                     FROM carton_stock cs
                         INNER JOIN final_product fp
@@ -57,14 +59,14 @@ class WZProductRepository extends BaseRepository
                             ON cs.id_carton = cpc.id_carton
                         INNER JOIN palets_delivery pd
                             ON cpc.id_palet = pd.id_palet
-                            
-                            WHERE pd.id_customer = :id_customer AND DATE(pd.delivery_date) = :shipping_date AND pd.status > 1
+                            WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ")
                             GROUP BY cs.id_product
                             ORDER BY fp.name";
         return $this->customInsert($sql, $data);
     }
 
-    public function insertSelectForComplaintShipping($data)
+    /** $rowIds : kartony zwrotu czekające na wysyłkę (CartonStockComplaintRepository::lockReady). */
+    public function insertSelectForComplaintShipping($data, array $rowIds)
     {
         $sql = "INSERT INTO `document_wz_product`(
                                   `id_document_wz`, 
@@ -81,17 +83,15 @@ class WZProductRepository extends BaseRepository
                            fp.name, 
                            " . ProductCnCode::sql('cs.id_product') . ", 
                            COUNT(cs.id_product), 
-                           TRUNCATE((fp.weight/1000),2), 
-                           TRUNCATE(COUNT(cs.id_product) * ((fp.weight)/1000) * fp.ppc, 2), 
+                           ROUND(fp.weight/1000, 3), 
+                           ROUND(COUNT(cs.id_product) * fp.weight * fp.ppc / 1000, 2), 
                            fp.ppc
                     FROM carton_stock_complaint csc
                         INNER JOIN carton_stock cs
                             ON csc.id_carton = cs.id_carton
                         INNER JOIN final_product fp
                             ON cs.id_product = fp.id
-                            WHERE csc.id_customer = :id_customer 
-                              AND DATE(csc.shipping_date) = :shipping_date 
-                              AND csc.status = 1
+                            WHERE csc.id IN (" . PaletDeliveryRepository::idList($rowIds) . ")
                             GROUP BY cs.id_product
                             ORDER BY fp.name";
         return $this->customInsert($sql, $data);

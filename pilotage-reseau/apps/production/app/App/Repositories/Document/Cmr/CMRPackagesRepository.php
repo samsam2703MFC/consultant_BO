@@ -49,17 +49,15 @@ class CMRPackagesRepository extends BaseRepository
     }
 
     /**
-     * Nowy CMR po zapisaniu ewidencji opakowań wysyłki : liczba palet, a gdy masa wszystkich opakowań jest znana, prawdziwa masa
+     * Nowy CMR po zapisaniu ewidencji opakowań wysyłki : liczba palet tej wysyłki, a gdy masa wszystkich opakowań jest znana, prawdziwa masa
      * brutto (netto + opakowania, bez palet). Bez kompletu danych gross_weight zostaje masą netto (net_weight = NULL).
      */
-    public function completeWeights(int $cmrId, int $shipmentId, int $customerId, string $shippingDate): void
+    public function completeWeights(int $cmrId, int $shipmentId, int $pallets): void
     {
         $evidence = $this->query("SELECT COUNT(*) AS items, SUM(i.calculation_status = 'COMPLETE') AS complete, SUM(i.total_weight_g) AS grams
                 FROM shipment_packaging_record r
                 JOIN shipment_packaging_item i ON i.id_shipment_packaging_record = r.id
                 WHERE r.id_shipment_log = :shipment", ['shipment' => $shipmentId])[0] ?? [];
-        $pallets = $this->query('SELECT COUNT(*) AS n FROM palets_delivery WHERE id_customer = :customer AND DATE(delivery_date) = :day AND status > 1',
-            ['customer' => $customerId, 'day' => $shippingDate])[0]['n'] ?? 0;
         $known = (int) ($evidence['items'] ?? 0) > 0 && (int) $evidence['items'] === (int) $evidence['complete'];
         foreach ($this->getByIdCMR($cmrId) ?: [] as $package) {
             $net = round((float) $package['gross_weight'], 2);
@@ -68,7 +66,7 @@ class CMRPackagesRepository extends BaseRepository
             $this->query('UPDATE document_cmr_packages SET net_weight = :net, gross_weight = :gross, pallet_count = :pallets
                     WHERE id_document_cmr = :cmr AND net_weight IS NULL',
                 ['net' => $gross !== null ? $net : null, 'gross' => $gross !== null ? number_format($gross, 2, '.', '') : $package['gross_weight'],
-                    'pallets' => (int) $pallets ?: null, 'cmr' => $cmrId]);
+                    'pallets' => $pallets ?: null, 'cmr' => $cmrId]);
         }
     }
 }
