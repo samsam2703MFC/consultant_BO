@@ -46,7 +46,7 @@ try {
 $testDb = 'erp_packaging_evidence_test';
 $pdo->exec("DROP DATABASE IF EXISTS {$testDb}");
 $pdo->exec("CREATE DATABASE {$testDb} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
-foreach (['shipment_log', 'complaint_shipping_log', 'shipment_packaging_record', 'shipment_packaging_item', 'document_wz', 'document_wz_product', 'final_product',
+foreach (['shipment_log', 'complaint_shipping_log', 'shipment_packaging_record', 'shipment_packaging_item', 'document_wz', 'document_wdt', 'document_wz_product', 'final_product',
           'final_product_ppwr_sales_packaging', 'product_recipe', 'flattened_recipe_ingredient', 'raw_material', 'unit', 'raw_material_ppwr_profile', 'raw_material_ppwr_dimension',
           'customer', 'n_prod_param', 'ksef_submission', 'communication_message'] as $table) {
     $pdo->exec("CREATE TABLE {$testDb}.{$table} LIKE {$source}.{$table}");
