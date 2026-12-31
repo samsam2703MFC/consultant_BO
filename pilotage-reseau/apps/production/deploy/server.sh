@@ -519,7 +519,7 @@ if [[ -f "$IMPORT_OK" ]]; then
     # réception des livraisons (statut 6, palettes) — Bin/shipments_retry.php --statuses ; system.auto_send = 0 : rien.
     poller_line="${poller_line}
 0 * * * * ${CRON_RUN} Bin/shipments_retry.php --statuses >> /var/log/production-erp-mail.log 2>&1"
-    # Catalogue des réseaux franchisés, toutes les heures : compare avec l'ERP, en lecture seule — Bin/franchise_checks.php ;
+    # Prix des magasins et catalogue des réseaux franchisés, toutes les heures : compare avec l'ERP, en lecture seule — Bin/franchise_checks.php ;
     # aucune connexion active ou system.auto_send = 0 : rien.
     poller_line="${poller_line}
 20 * * * * ${CRON_RUN} Bin/franchise_checks.php >> /var/log/production-erp-mail.log 2>&1"
