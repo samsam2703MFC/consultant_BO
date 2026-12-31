@@ -513,19 +513,18 @@ $pdo->exec("UPDATE n_tour SET weekdays = 127 & ~(1 << (" . date('N', strtotime($
 check($toured[1] === $d1 . ' 15:00:00' && array_column($b['data']['lines'], 'due_at', 'item_id')[1] === $d1 . ' 19:00:00', 'MTO due before the earliest tour departure of its customers');
 $pdo->exec('DELETE FROM n_tour');
 $m = $byItem[$itemId]['mts'];
-check($m['free_stock'] == 180.0 && $m['available'] == 0.0 && $m['min'] == 60.0 && $m['max'] == 300.0 && $m['reason'] === 'below_min' && $byItem[$itemId]['qty_mts'] == 300.0,
-    'MTS (simple rule): free stock 3 cartons − 3 ordered = 0 available, below min 60 → refill up to max 300');
-check($byItem[$itemId]['qty_batch'] == 20.0 && $byItem[$itemId]['qty_proposed'] == 320.0 && $byItem[$itemId]['batches'] === 2,
-    'week rounded to whole batches: 300 → 2 batches of 160 = 320 (20 more for stock)');
-// Partie zrobione w tym okresie (kartony dodane od początku okresu) nie zmniejszają potrzeby okresu.
+check($m['free_stock'] == 180.0 && $m['available'] == 0.0 && $m['min'] == 60.0 && $m['max'] == 300.0 && $m['reason'] === 'below_min' && $byItem[$itemId]['qty_mts'] == 60.0,
+    'MTS (simple rule): free stock 3 cartons − 3 ordered = 0 available, below min 60 → refill up to the min [399] (max 300 = never more)');
+check($byItem[$itemId]['qty_batch'] == 100.0 && $byItem[$itemId]['qty_proposed'] == 160.0 && $byItem[$itemId]['batches'] === 1,
+    'week rounded to whole batches: 60 → 1 batch of 160 (100 more for stock)');
+// [389] Liczy się prawdziwy stan, także kartony zrobione w tym okresie : 5 kartonów − 3 zamówione = 120 szt. ≥ min 60, nic do zrobienia.
 $pdo->exec("INSERT INTO carton_stock (id_carton, batch_number, id_product, status, date_add) VALUES (5, 2, 501, 1, CURDATE()), (6, 2, 501, 1, CURDATE())");
 [, $made] = $call('GET', '/planning/demand' . $period, null, $lead);
-$madeLine = array_column($made['data']['lines'], null, 'item_id')[$itemId] ?? null;
-check($madeLine && $madeLine['mts']['free_stock'] == 300.0 && $madeLine['mts']['made'] == 120.0 && $madeLine['mts']['available'] == 0.0 && $madeLine['qty_mts'] == 300.0,
-    'cartons made this week stay counted in the week: 2 more cartons in stock, the need of the week does not drop');
+check(isset($made['data']['lines']) && !in_array($itemId, array_column($made['data']['lines'], 'item_id'), true),
+    'cartons made this week count in the stock [389]: 2 more cartons, available 120 above the min 60, nothing left to produce');
 $pdo->exec('DELETE FROM carton_stock WHERE id_carton IN (5, 6)');
-check(abs($byItem[$semiId]['qty_semi'] - 320 / 60 * 2.0 * 1.01) < 0.001 && $byItem[$semiId]['qty_proposed'] == 15.0 && $byItem[$semiId]['parents'][0]['item_id'] === $itemId,
-    'semi-finished from the BOM: 5.33 cartons × 2 kg + 1 % loss (P2) = 10.77 kg, rounded to a 5 kg batch multiple');
+check(abs($byItem[$semiId]['qty_semi'] - 160 / 60 * 2.0 * 1.01) < 0.001 && $byItem[$semiId]['qty_proposed'] == 10.0 && $byItem[$semiId]['parents'][0]['item_id'] === $itemId,
+    'semi-finished from the BOM: 2.67 cartons × 2 kg + 1 % loss (P2) = 5.39 kg, rounded to a 5 kg batch multiple');
 check(in_array('FREEZER_CAPACITY_NOT_SET', array_column($b['data']['warnings'], 'code'), true), 'freezer capacity not set is reported');
 
 // Surgélateur : 1 carton libre au-delà des 3 cartons présents
@@ -545,7 +544,7 @@ check($s === 201 && $plan['data']['status'] === 'proposed' && count($plan['data'
 $planId = $plan['data']['id'];
 $lines = [];
 foreach ($plan['data']['lines'] as $l) $lines[$l['item_id']] = $l;
-check($lines[$itemId]['batch_size'] == 160 && $lines[$itemId]['batches'] === 2 && $lines[$semiId]['batch_size'] == 5 && $lines[$semiId]['batches'] === 3
+check($lines[$itemId]['batch_size'] == 160 && $lines[$itemId]['batches'] === 1 && $lines[$semiId]['batch_size'] == 5 && $lines[$semiId]['batches'] === 2
     && $byItem[$itemId]['batch_size'] == 160 && $byItem[$itemId]['ppc'] === 60, 'plan and proposal show the production batch (number and size)');
 [$s, $b] = $call('PATCH', "/planning/plans/{$planId}/lines/{$lines[1]['id']}", ['qty_final' => 200, 'adjust_reason' => 'x'], $access);
 check($s === 422 && $codes($b) === ['qty_final:BELOW_ORDERS'], 'never below the customer orders');
@@ -561,7 +560,7 @@ check($s === 200 && $b['data']['status'] === 'validated' && count($b['data']['or
 $orders = [];
 foreach ($b['data']['orders'] as $o) $orders[$o['origin']] = $o;
 check($orders['MTO']['quantity'] == 288.0 && $orders['MTO']['customer_orders'] === 2 && $orders['MTO']['due_at'] === $d1 . ' 19:00:00', 'MTO order linked to its 2 customer orders, due before departure');
-check($orders['MTS']['quantity'] == 320.0 && $orders['MTS']['priority'] > $orders['MTO']['priority'], 'MTS order after MTO in priority');
+check($orders['MTS']['quantity'] == 160.0 && $orders['MTS']['priority'] > $orders['MTO']['priority'], 'MTS order after MTO in priority');
 check($orders['SEMI']['parent_order_id'] === $orders['MTS']['id'] && $orders['SEMI']['due_at'] < $orders['MTS']['due_at'], 'semi-finished order tied to its parent and due before it starts');
 check(preg_match('/^OF-\d{8}-\d{3}$/', $orders['MTO']['code']) === 1, 'order codes');
 [$s, $b] = $call('POST', "/planning/plans/{$planId}/validate", null, $access);
@@ -2008,7 +2007,8 @@ $withCroissant = array_values(array_filter($ts['data']['teams'] ?? [], fn($t) =>
 $team = $withCroissant[0] ?? null;
 $blocksSorted = $team && array_reduce($team['days'], fn($ok, $d) => $ok && array_map(fn($b) => $b['time'] ?? '99:99', $d['blocks']) === array_values(array_map(fn($b) => $b['time'] ?? '99:99', $d['blocks'])), true);
 check($s === 200 && $ts['data']['days'] && $team && count($team['days']) === count($ts['data']['days']) && $blocksSorted
-    && array_sum(array_map(fn($d) => count($d['blocks']), $team['days'])) === array_sum(array_map(fn($p) => count($p['days']), $team['products'])),
+    // [386] « proposed » : reste réparti par calcul (en italique), pas un bloc posé sur le tableau de la semaine.
+    && array_sum(array_map(fn($d) => count($d['blocks']), $team['days'])) === array_sum(array_map(fn($p) => count(array_filter($p['days'], fn($d) => $d['quantity'] - ($d['proposed'] ?? 0) > 0.001)), $team['products'])),
     'team sheet: teams producing this week, a calendar of the production days with the blocks of the week board, product table');
 check(!array_filter($team['products'], fn($r) => abs($r['quantity'] - array_sum(array_column($r['days'], 'quantity')) - $r['unassigned_qty']) > 0.01 || !array_key_exists('need', $r)
         || abs($r['direct'] + $r['stock'] - $r['quantity']) > 0.01),

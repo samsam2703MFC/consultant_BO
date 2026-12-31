@@ -30,6 +30,7 @@ $commercial = [
     'App/Repositories/Client/Order/CustomersNoOrderRepository.php',  // clients sans commande
     'App/Repositories/Client/Order/OrderDayCheckRepository.php',     // moyenne de commande du client
     'App/Repositories/Forecast/ForecastRepository.php',              // historique des ventes (un gratis = renvoi, pas une vente)
+    'App/Repositories/Forecast/StockPlanRepository.php',             // Plan zapasu na okres : même historique des ventes que ForecastRepository
     'App/Repositories/Shipping/Difference/OrderShippingDifferenceProductRepository.php', // document de différences
     'App/Services/Document/RebuildDifferenceProducts.php', // recalcul du document de différences (Przelicz różnice)
     'App/Repositories/Logistics/DeliveryDelaysRepository.php',       // suivi client : le gratis part avec ses commandes

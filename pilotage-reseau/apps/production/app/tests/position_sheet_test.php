@@ -65,8 +65,11 @@ try {
 
     // --- Karty z migracji : biuro i pracownia, przełożony, treść PL / FR
     $positions = $tasks->positions();
-    expectPos(count($positions) === 12 && count(array_filter($positions, fn($p) => $p['kind'] === 'atelier')) === 7, '5 office + 7 workshop positions');
-    expectPos(count(array_filter($positions, fn($p) => $p['sheet_state'] === 'draft')) === 12, 'every position has a sheet to validate');
+    // Structure du 23.11.2026 (migration 212) : Zarząd et Kierownik operacyjny ajoutés, Zakupy et Jakość rattachés à d'autres postes (inactifs).
+    $active = array_filter($positions, fn($p) => (int) $p['active'] === 1);
+    expectPos(count($active) === 12 && count(array_filter($active, fn($p) => $p['kind'] === 'atelier')) === 7
+        && array_values(array_column(array_filter($positions, fn($p) => !(int) $p['active']), 'code')) === ['ZAKUPY', 'JAKOSC'], '5 office + 7 workshop positions, 2 closed ones kept');
+    expectPos(array_column(array_filter($positions, fn($p) => $p['sheet_state'] !== 'draft'), 'sheet_state', 'code') === ['ZARZAD' => 'empty'], 'every position has a sheet to validate (Zarząd : not written yet)');
     $baker = $sheets->sheet($id('PIEKARZ'));
     expectPos($baker['filled'] && $baker['version'] === 1 && $baker['validated_at'] === null, 'baker sheet filled, version 1, not validated');
     expectPos($baker['position']['reports_to']['name_pl'] === 'Brygadzista zmiany' && $baker['position']['kind_label'][1] === 'Atelier', 'baker reports to the shift leader');
