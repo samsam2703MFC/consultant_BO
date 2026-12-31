@@ -49,10 +49,17 @@ final class CommunicationEmailDeliveryWorker
         return $this->deliver($message);
     }
 
-    /** @return array{status:string,message:string} */
+    /**
+     * Une tentative. Avant l'acceptation par le serveur : une erreur reporte le message. Après : le message ne repart
+     * plus jamais seul (repris de ProductionApp pour le WZ, étendu à tous les types : le client recevrait deux fois
+     * la même proforma ou facture). @return array{status:string,message:string}
+     */
     private function deliver(array $message): array
     {
         $started = date('Y-m-d H:i:s');
+        $id = (int)$message['id'];
+        $attempt = (int)$message['attempts'];
+        $lost = ['status' => 'failed', 'message' => 'Próba wysyłki straciła ważność. Sprawdź historię wiadomości.'];
         // [462] Rappel de paiement d'une proforma payée entre-temps : il ne part pas (décision du 04.12.2026).
         if ($this->paidReminder($message)) {
             $this->messages->markCancelled((int)$message['id'], CommunicationMessageRepository::CANCEL_PAID);
@@ -66,6 +73,8 @@ final class CommunicationEmailDeliveryWorker
             if (($message['message_type'] ?? '') === 'shipment_notice' && !self::validShipmentPdf($attachments)) {
                 throw new \RuntimeException('Brak prawidłowego dokumentu WZ (PDF) w wiadomości.');
             }
+            $footer = $this->footers->forMessage($message);
+            if (!$this->messages->beginTransport($id, $attempt)) return $lost;
             $providerId = $this->transport->send(
                 $account,
                 $message['recipient_email'],
@@ -73,22 +82,39 @@ final class CommunicationEmailDeliveryWorker
                 $message['body_text'],
                 $message['message_id_header'],
                 $attachments,
-                $this->footers->forMessage($message)
+                $footer
             );
-            $this->messages->markSent((int)$message['id'], $providerId);
-            // Proforma naprawdę wysłana klientowi (nie tryb zapisu) : status « wysłana » na liście proform i w Dzisiaj.
-            if (($message['message_type'] ?? '') === 'proforma' && !empty($message['id_proforma']) && !MailDeliveryPolicy::isLogOnly($providerId)) {
-                $this->proformas->markSentToClient((int)$message['id_proforma'], 'email');
-            }
-            $this->messages->recordAttempt((int)$message['id'], (int)$message['attempts'], 'sent', $providerId, null, $started);
-            return ['status' => 'sent', 'message' => 'Wiadomość została wysłana.'];
         } catch (\Throwable $e) {
-            $attempt = (int)$message['attempts'];
             $final = $attempt >= count(self::RETRY_DELAYS);
             $delay = self::RETRY_DELAYS[min($attempt - 1, count(self::RETRY_DELAYS) - 1)];
-            $this->messages->scheduleRetry($message, $e->getMessage(), $delay, $final);
-            $this->messages->recordAttempt((int)$message['id'], $attempt, 'failed', null, $e->getMessage(), $started);
+            if (!$this->messages->scheduleRetry($message, $e->getMessage(), $delay, $final)) return $lost;
+            $this->messages->recordAttempt($id, $attempt, 'failed', null, $e->getMessage(), $started);
             return ['status' => $final ? 'failed' : 'queued', 'message' => $final ? 'Wysyłka nie powiodła się po ostatniej próbie: ' . $e->getMessage() : 'Wysyłka nie powiodła się. Wiadomość pozostaje w kolejce i zostanie ponowiona przez cron.'];
+        }
+
+        try {
+            $this->messages->markSent($id, $providerId, $attempt);
+        } catch (\Throwable $e) {
+            error_log('[mail] accepted by SMTP, confirmation not stored, message ' . $id . ' (' . get_class($e) . ')');
+            // Base coupée aussi pour cette écriture : la marque de beginTransport suffit (resetStaleLocks → « failed »).
+            $this->quietly($id, fn() => $this->messages->markUnconfirmed($id, $providerId, $attempt));
+            return ['status' => 'failed', 'message' => CommunicationMessageRepository::ACCEPTED_UNCONFIRMED];
+        }
+        // Proforma naprawdę wysłana klientowi (nie tryb zapisu) : status « wysłana » na liście proform i w Dzisiaj.
+        if (($message['message_type'] ?? '') === 'proforma' && !empty($message['id_proforma']) && !MailDeliveryPolicy::isLogOnly($providerId)) {
+            $this->quietly($id, fn() => $this->proformas->markSentToClient((int)$message['id_proforma'], 'email'));
+        }
+        $this->quietly($id, fn() => $this->messages->recordAttempt($id, $attempt, 'sent', $providerId, null, $started));
+        return ['status' => 'sent', 'message' => 'Wiadomość została wysłana.'];
+    }
+
+    /** Suites d'un envoi déjà accepté : une erreur est notée, elle ne change plus le résultat. */
+    private function quietly(int $id, callable $write): void
+    {
+        try {
+            $write();
+        } catch (\Throwable $e) {
+            error_log('[mail] after delivery, message ' . $id . ': ' . get_class($e));
         }
     }
 

@@ -263,6 +263,97 @@ try {
     $check($col('SELECT status FROM communication_message WHERE id = ' . (int) $r['id_message']) === 'failed'
         && $col('SELECT error_message FROM communication_message WHERE id = ' . (int) $r['id_message']) === CommunicationMessageRepository::STALE_SHIPMENT_NOTICE
         && $col("SELECT status FROM communication_message WHERE message_type = 'wdt'") === 'queued', 'envoi interrompu : e-mail WZ en « failed » (pas de doublon), autres messages remis en file');
+
+    // 6b. Accepté par le serveur de courrier = jamais renvoyé seul (repris de ProductionApp, étendu à tous les types).
+    $pdo->exec("UPDATE communication_message SET status = 'cancelled' WHERE status IN ('queued', 'processing')");
+    $pdo->exec("CREATE TABLE document_proforma (id INT PRIMARY KEY, status VARCHAR(20), is_sent_to_client TINYINT DEFAULT 0, sent_to_client_at DATETIME NULL, send_method VARCHAR(20) NULL) ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO document_proforma (id, status) VALUES (31, 'issued')");
+    $queue = function (string $type, ?int $proforma = null) use ($pdo): int {
+        $pdo->prepare("INSERT INTO communication_message (message_type, id_proforma, id_email_account, recipient_email, subject_text, body_text, variables_json, status, next_try_at, message_id_header)
+            VALUES (?, ?, (SELECT MIN(id) FROM communication_email_account WHERE is_active = 1), 'x@example.invalid', 'S', 'B', '{}', 'queued', NOW(), CONCAT('<', UUID(), '@example.invalid>'))")->execute([$type, $proforma]);
+        return (int) $pdo->lastInsertId();
+    };
+    $row = fn(int $id) => $pdo->query("SELECT status, attempts, error_message, provider_message_id, locked_by FROM communication_message WHERE id = {$id}")->fetch();
+    $attempts = fn(int $id) => (int) $col("SELECT COUNT(*) FROM communication_message_attempt WHERE id_message = {$id}");
+    $repo = new CommunicationMessageRepository($pdo);
+    // Transport factice : $during simule ce qui se passe pendant l'envoi.
+    $during = null;
+    $calls = 0;
+    $live = new class($during, $calls) implements SmtpTransport {
+        public function __construct(private &$during, private &$calls) {}
+        public function send(array $account, string $to, string $subject, string $body, string $messageId, array $attachments = [], ?string $footer = null): string
+        { $this->calls++; if ($this->during) ($this->during)(); return 'provider-' . $this->calls; }
+    };
+    $makeWorker = function (CommunicationMessageRepository $messagesRepo) use ($pdo, $live, $policy) {
+        $footers = (new ReflectionClass(MailFooterService::class))->newInstanceWithoutConstructor();
+        (new ReflectionProperty(MailFooterService::class, 'params'))->setValue($footers, new App\Repositories\Workshop\ParamRepository($pdo));
+        return new CommunicationEmailDeliveryWorker($messagesRepo, new CommunicationMessageAttachmentRepository($pdo), new EmailAccountRepository($pdo),
+            $live, $policy, new App\Repositories\Document\Proforma\ProformaRepository($pdo), $footers);
+    };
+    $once = $makeWorker($repo);
+
+    $id = $queue('proforma', 31);
+    $r = $once->processMessageNow($id);
+    $check($r['status'] === 'sent' && $row($id)['status'] === 'sent' && $attempts($id) === 1 && (int) $col('SELECT is_sent_to_client FROM document_proforma WHERE id = 31') === 1,
+        'envoi normal : message « sent », proforma notée envoyée, une tentative dans l\'historique');
+
+    // La suite de l'envoi échoue (table d'historique absente) : le message reste envoyé.
+    $pdo->exec('RENAME TABLE communication_message_attempt TO attempt_off');
+    $id = $queue('invoice');
+    $r = $once->processMessageNow($id);
+    $pdo->exec('RENAME TABLE attempt_off TO communication_message_attempt');
+    $check($r['status'] === 'sent' && $row($id)['status'] === 'sent', 'historique non écrit après acceptation : le message reste « sent », pas de nouvel essai');
+
+    // Accepté, mais « sent » non enregistré.
+    $broken = new class($pdo) extends CommunicationMessageRepository {
+        public function markSent(int $id, string $providerMessageId, int $attempt): void { throw new RuntimeException('base'); }
+    };
+    $id = $queue('invoice');
+    $before = $calls;
+    $r = $makeWorker($broken)->processMessageNow($id);
+    $m = $row($id);
+    $check($r['status'] === 'failed' && str_contains($r['message'], 'przyjął') && $m['status'] === 'failed' && $m['error_message'] === CommunicationMessageRepository::ACCEPTED_UNCONFIRMED
+        && $m['provider_message_id'] === 'provider-' . $calls, 'accepté mais non confirmé en base : « failed » avec la raison, identifiant du serveur gardé');
+    $once->processDue(10);
+    $check($calls === $before + 1, '... et la file ne le renvoie pas');
+
+    // Base coupée pour les deux écritures : la marque posée avant l'envoi suffit.
+    $dead = new class($pdo) extends CommunicationMessageRepository {
+        public function markSent(int $id, string $providerMessageId, int $attempt): void { throw new RuntimeException('base'); }
+        public function markUnconfirmed(int $id, string $providerMessageId, int $attempt): void { throw new RuntimeException('base'); }
+    };
+    $id = $queue('proforma', 31);
+    $r = $makeWorker($dead)->processMessageNow($id);
+    $check($r['status'] === 'failed' && $row($id)['status'] === 'processing' && $row($id)['locked_by'] === CommunicationMessageRepository::TRANSPORT_STARTED, 'base coupée après l\'acceptation : message laissé « processing », marqué');
+    $pdo->exec("UPDATE communication_message SET locked_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE id = {$id}");
+    $before = $calls;
+    $once->processDue(10);
+    $check($calls === $before && $row($id)['status'] === 'failed' && $row($id)['error_message'] === CommunicationMessageRepository::STALE_TRANSPORT, 'verrou expiré après remise au serveur : « failed », jamais remis en file (tout type)');
+
+    // Refus du serveur : report puis échec, comme avant.
+    $during = function () { throw new RuntimeException('refus'); };
+    $id = $queue('invoice');
+    $r = $once->processMessageNow($id);
+    $check($r['status'] === 'queued' && $row($id)['status'] === 'queued' && $row($id)['error_message'] === 'refus' && $row($id)['locked_by'] === null && $attempts($id) === 1, 'refus du serveur : nouvel essai prévu');
+    $pdo->exec("UPDATE communication_message SET attempts = 50, next_try_at = NOW() WHERE id = {$id}");
+    $r = $once->processMessageNow($id);
+    $check($r['status'] === 'failed' && $row($id)['status'] === 'failed', 'dernière tentative refusée : « failed »');
+    $during = null;
+
+    // Worker en retard : son message a été repris par un autre.
+    $id = $queue('invoice');
+    $late = $repo->claimById($id, 'worker-a');
+    $pdo->exec("UPDATE communication_message SET locked_at = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE id = {$id}");
+    $repo->resetStaleLocks();
+    $pdo->exec("UPDATE communication_message SET next_try_at = NOW() WHERE id = {$id}");
+    $new = $repo->claimById($id, 'worker-b');
+    $check((int) $new['attempts'] === 2 && !$repo->beginTransport($id, (int) $late['attempts']) && !$repo->scheduleRetry($late, 'x', 60, false), 'worker en retard : n\'envoie pas et ne reporte pas le message repris');
+    $refused = false;
+    try { $repo->markSent($id, 'p', (int) $late['attempts']); } catch (RuntimeException) { $refused = true; }
+    $check($refused && $row($id)['status'] === 'processing' && $row($id)['locked_by'] === 'worker-b', '... ni ne confirme à la place de l\'autre');
+    $check($repo->beginTransport($id, 2), 'le worker qui tient le message peut envoyer');
+    $repo->markSent($id, 'p2', 2);
+    $check($row($id)['status'] === 'sent', '... et confirmer');
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS $db");
 }
