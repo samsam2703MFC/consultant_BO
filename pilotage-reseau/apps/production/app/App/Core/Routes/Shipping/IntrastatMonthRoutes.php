@@ -10,5 +10,6 @@ return function (RouteCollector $r) {
     $r->addRoute('POST', '/ajax/intrastat/month/decision', ['controller' => $c, 'method' => 'decision']);
     $r->addRoute('POST', '/ajax/intrastat/month/code', ['controller' => $c, 'method' => 'code']);
     $r->addRoute('POST', '/ajax/intrastat/month/rate', ['controller' => $c, 'method' => 'rate']);
+    $r->addRoute('POST', '/ajax/intrastat/month/thresholds', ['controller' => $c, 'method' => 'thresholds']);
     $r->addRoute('POST', '/ajax/intrastat/month/finish', ['controller' => $c, 'method' => 'finish']);
 };
