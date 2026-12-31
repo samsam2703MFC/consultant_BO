@@ -285,6 +285,15 @@ $check(str_contains((string) file_get_contents($root . '/App/Repositories/Client
     && str_contains((string) file_get_contents($root . '/App/Views/client/order/archive.view.php'), "shipment_mail_status"), 'archive : statut de l\'e-mail WZ');
 $check(EmailAccountService::purposeOf('shipment_notice') === 'logistics' && isset(App\Services\Communication\CommunicationService::TEMPLATE_TYPES['shipment_notice']),
     'type de modèle déclaré (Komunikacja › Szablony), compte Logistyka');
+// Komunikacja › Szablony : chaque variable de l'e-mail (sauf l'étiquette fixe « WZ ») est proposée, et l'aperçu de nos quatre modèles est complet.
+$tpl = (string) file_get_contents($root . '/App/Views/communication/templates.view.php');
+$palette = preg_match('/shipment_notice: \\[(.*?)\\n    \\]/s', $tpl, $m) && preg_match_all("/\\['([a-z_.]+)', '[^']+'\\]/", $m[1], $keys) ? $keys[1] : [];
+$known = [];
+foreach ((new ReflectionMethod(ShipmentMailService::class, 'variables'))->invoke((new ReflectionClass(ShipmentMailService::class))->newInstanceWithoutConstructor(),
+    ['wz_number' => 'WZ/1', 'consignor_name' => 'Atelier Exemple'], []) as $group => $values) foreach (array_keys($values) as $key) $known[] = "{$group}.{$key}";
+sort($known); sort($palette);
+$check($palette === array_values(array_diff($known, ['document.label'])), 'éditeur de modèles : exactement les variables de l\'e-mail WZ');
+$check(str_contains($tpl, "type === 'shipment_notice'") && str_contains($tpl, 'data.shipment = {date:'), 'aperçu : date d\'expédition remplie');
 
 echo $fail === 0 ? "shipment_mail_test: OK\n" : "shipment_mail_test: {$fail} FAIL\n";
 exit($fail === 0 ? 0 : 1);
