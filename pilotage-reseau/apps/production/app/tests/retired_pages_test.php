@@ -20,6 +20,7 @@ $redirects = [
     '/material-suppliers/7/delete' => '/material-suppliers/7/edit',
     '/product-categories/4/products/new' => '/products/new',
     '/price-lists/clients' => '/clients',
+    '/hr/recipe-competencies' => '/production-employees',
 ];
 // Adresses d'écriture ou de données sans écran : plus aucune réponse.
 $gone = [
@@ -35,6 +36,7 @@ $gone = [
     'GET /ajax/translate/status', 'GET /ajax/settings/ai', 'POST /ajax/test-products/quick',
     'GET /ajax/forecast',
     'POST /ajax/materials/7/recalculate-related-recipe-costs',
+    'GET /ajax/recipe-competencies', 'GET /ajax/recipes/7/competencies', 'POST /ajax/recipes/7/competencies/sync',
 ];
 // Fichiers et dossiers supprimés.
 $files = [
@@ -64,6 +66,7 @@ $files = [
     'public/assets/css/bootstrap.rtl.css', 'public/assets/css/pages/dripicons.rtl.css', 'public/assets/css/pages/auth.rtl.css',
     'public/assets/scss', 'public/assets/images/samples', 'public/assets/images/faces',
     'public/assets/js/tree_graph', 'public/assets/css/tree_graph',
+    'App/Controllers/Web/Recipe/RecipeCompetencyController.php',
 ];
 
 $fail = 0;
