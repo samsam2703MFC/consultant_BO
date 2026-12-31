@@ -56,6 +56,7 @@ $files = [
     'public/assets/js/pages/horizontal-layout.js', 'public/assets/js/pages/form-editor.js', 'public/assets/css/app.rtl.css',
     'public/assets/css/bootstrap.rtl.css', 'public/assets/css/pages/dripicons.rtl.css', 'public/assets/css/pages/auth.rtl.css',
     'public/assets/scss', 'public/assets/images/samples', 'public/assets/images/faces',
+    'public/assets/js/tree_graph', 'public/assets/css/tree_graph',
 ];
 
 $fail = 0;
