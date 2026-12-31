@@ -2038,6 +2038,18 @@ connexion active n'est plus servi par `PricelistPusher` (`FranchisePriceChannel`
 n'est pas reliée à un réseau. L'assistant prix liste alors les prix à reporter à la main. Envois et lectures dans `cron_runs` : `price_sync`,
 `price_reconciliation`.
 
+## Intrastat déclaré et masse du CMR (migration 300)
+
+| Colonne | Contenu |
+|---|---|
+| `n_intrastat_review.declared_value_pln`, `declared_mass_kg`, `declared_lines` | chiffres de la déclaration au moment de la décision ; l'assistant signale « Korekta do złożenia » s'ils changent ensuite. NULL = décision antérieure à la migration |
+| `n_intrastat_code.origin_country` | pays d'origine (2 lettres), saisi dans l'assistant Intrastat |
+| `document_cmr_packages.net_weight` | masse nette (kg) ; rempli seulement quand `gross_weight` contient la vraie masse brute (nette + emballages, sans palettes). NULL = `gross_weight` contient la masse nette et le CMR l'imprime comme telle |
+| `document_cmr_packages.pallet_count` | nombre de palettes de l'expédition ; NULL = inconnu |
+
+`n_intrastat_code.cn_code` (migration 239) est aussi le code CN imprimé sur les nouveaux WZ, WDT, proformas et CMR (`ProductCnCode`) ;
+sans code, le code commun d'avant est gardé et le contrôle avant expédition avertit.
+
 ## Évidence BDO des expéditions (migration 301)
 
 | Colonne / réglage | Contenu |

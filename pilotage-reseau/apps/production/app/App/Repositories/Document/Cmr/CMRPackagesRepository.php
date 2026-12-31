@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Document\Cmr;
 use App\Core\Helpers\BaseRepository;
+use App\Repositories\Document\ProductCnCode;
 
 /**
  * ShipmentLogModel class
@@ -39,7 +40,7 @@ class CMRPackagesRepository extends BaseRepository
                             SUM(dwp.quantity),
                             'Carton',
                             'Bakery Products',
-                            '19059090',         
+                            COALESCE(GROUP_CONCAT(DISTINCT NULLIF(TRIM(dwp.code), '') ORDER BY dwp.code SEPARATOR ', '), '" . ProductCnCode::FALLBACK . "'),
                             SUM(dwp.weight_total),         
                             0         
                     FROM document_wz_product dwp

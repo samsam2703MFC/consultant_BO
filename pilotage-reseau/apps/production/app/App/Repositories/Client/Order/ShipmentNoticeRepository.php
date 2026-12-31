@@ -52,6 +52,21 @@ class ShipmentNoticeRepository
         return $st->fetch(PDO::FETCH_ASSOC) ?: [];
     }
 
+    /** @return list<string> produits des palettes du jour sans code CN propre (le code commun sera imprimé). */
+    public function productsWithoutCnCode(string $date, int $customerId): array
+    {
+        $st = $this->db->prepare("SELECT DISTINCT fp.name
+                                  FROM palets_delivery pd
+                                  JOIN carton_pallet_connection cpc ON cpc.id_palet = pd.id_palet
+                                  JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
+                                  JOIN final_product fp ON fp.id = cs.id_product
+                                  LEFT JOIN n_intrastat_code c ON c.item_kind = 'product' AND c.item_id = fp.id AND TRIM(c.cn_code) <> ''
+                                  WHERE pd.id_customer = ? AND DATE(pd.delivery_date) = ? AND pd.status > 1 AND c.item_id IS NULL
+                                  ORDER BY fp.name");
+        $st->execute([$customerId, $date]);
+        return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     /** Nombre d'expéditions de ce WDT pour ce client : le WZ joint doit être unique (ProductionApp : sinon refus). */
     public function shipmentsOfWdt(int $wdtId, int $customerId): int
     {

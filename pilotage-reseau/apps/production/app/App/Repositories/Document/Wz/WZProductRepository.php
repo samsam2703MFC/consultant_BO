@@ -2,6 +2,7 @@
 namespace App\Repositories\Document\Wz;
 
 use App\Core\Helpers\BaseRepository;
+use App\Repositories\Document\ProductCnCode;
 
 /**
  * ShipmentLogModel class
@@ -44,7 +45,7 @@ class WZProductRepository extends BaseRepository
                            :id_wz, 
                            cs.id_product, 
                            fp.name, 
-                           '19059090', 
+                           " . ProductCnCode::sql('cs.id_product') . ", 
                            COUNT(cs.id_product), 
                            TRUNCATE((fp.weight/1000),2), 
                            TRUNCATE(COUNT(cs.id_product) * ((fp.weight)/1000) * fp.ppc, 2), 
@@ -78,7 +79,7 @@ class WZProductRepository extends BaseRepository
                            :id_wz, 
                            cs.id_product, 
                            fp.name, 
-                           '19059090', 
+                           " . ProductCnCode::sql('cs.id_product') . ", 
                            COUNT(cs.id_product), 
                            TRUNCATE((fp.weight/1000),2), 
                            TRUNCATE(COUNT(cs.id_product) * ((fp.weight)/1000) * fp.ppc, 2), 

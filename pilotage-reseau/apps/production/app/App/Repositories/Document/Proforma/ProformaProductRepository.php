@@ -4,6 +4,7 @@ namespace App\Repositories\Document\Proforma;
 
 use App\Models\ApiCURL;
 use App\Core\Helpers\BaseRepository;
+use App\Repositories\Document\ProductCnCode;
 
 /**
  * User class
@@ -81,7 +82,7 @@ class ProformaProductRepository extends BaseRepository
                         :id_proforma,
                         fp.id as id_product,
                         fp.name as product_name,
-                        '19059090',
+                        " . ProductCnCode::sql('fp.id') . ",
                         cop.quantity_carton,
                         {$pricePerCarton},
                         {$totalPriceNet} as total_carton_price,
