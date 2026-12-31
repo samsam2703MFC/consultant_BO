@@ -57,7 +57,7 @@ class OrderShippingDifferenceRepository extends BaseRepository
                             COALESCE(products.invoiced_quantity, 0) * COALESCE(products.price_during_invoicing, 0))
                         - COALESCE(products.ordered_total_amount,
                             COALESCE(products.quantity_ordered, 0) * COALESCE(products.price_during_ordering, 0))
-                    ) AS difference_amount
+                    ) - MAX(" . OrderShippingDifferenceProductRepository::receivedSql('diff.id') . ") AS difference_amount
                 FROM (SELECT d.id FROM document_order_shipping_difference d
                       JOIN shipment_log l ON l.id_diff = d.id
                       JOIN document_wdt w ON w.id = l.id_wdt

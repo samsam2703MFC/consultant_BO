@@ -176,7 +176,7 @@
             detail.className = 'si-lines';
             detail.innerHTML = '<td colspan="7"><table><thead><tr><th>Produkt</th><th class="n">Opłacone</th><th class="n">Wysłane</th><th class="n">Cena</th><th class="n">Różnica</th><th>Powód</th></tr></thead><tbody>'
                 + (lines.length ? lines.map(l => `<tr><td>${at.esc(l.product_name)}</td><td class="n">${at.esc(l.quantity_ordered)}</td><td class="n">${at.esc(l.invoiced_quantity)}</td>`
-                    + `<td class="n">${at.esc(Number(l.price_during_invoicing || l.price_during_ordering).toLocaleString('pl-PL', {minimumFractionDigits: 2}))}</td>`
+                    + `<td class="n">${l.id_product === null ? '' : at.esc(Number(l.price_during_invoicing || l.price_during_ordering).toLocaleString('pl-PL', {minimumFractionDigits: 2}))}</td>`
                     + `<td class="n ${Number(l.amount) > 0 ? 'si-pos' : 'si-neg'}">${money(Number(l.amount))}</td><td>${at.esc(l.difference_reason) || '<span class="text-muted">—</span>'}</td></tr>`).join('')
                     : '<tr><td colspan="6" class="text-muted">Brak różnic w pozycjach.</td></tr>')
                 + '</tbody></table></td>';

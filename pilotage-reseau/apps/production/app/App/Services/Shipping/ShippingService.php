@@ -62,7 +62,8 @@ class ShippingService
         private \App\Repositories\Document\CmrSignatureRepository $cmrSignatures,
         private \App\Services\Client\Order\ShipmentMailService $shipmentMail,
         private ShipmentRequestRepository                $requests,
-        private LotHoldRepository                        $holds
+        private LotHoldRepository                        $holds,
+        private \App\Services\Document\DifferenceRebuildService $differences
     )
     {
     }
@@ -434,10 +435,12 @@ class ShippingService
             // Commandes en retard dont la marchandise part aujourd'hui : dans ce WDT (différences, avis à la boutique, livraison).
             $lateShipped = is_array($data['late_ship_ids'] ?? null) ? $this->clientOrderRepository->attachLateToWdt((int) $wdtInsertedId, $data['late_ship_ids'], $date, $customerId) : [];
 
-            $resInsertShippingDifferenceProduct = $this->differenceSettlementService->storeForWdt((int) $diffInsertedId, (int) $wdtInsertedId);
+            $resInsertShippingDifferenceProduct = $this->differenceSettlementService->storeForWdt((int) $diffInsertedId, (int) $wdtInsertedId, true);
             if (!$resInsertShippingDifferenceProduct) {
                 throw new CustomException("INSERT_SHIPPING_DIFFERENCE_PRODUCT_FAILED", 'errors', 500);
             }
+            // Drugi odjazd tego dnia bez własnych zamówień : liczy się w dokumencie różnic pierwszego (jedno pismo do klienta, nie dwa sprzeczne).
+            if ($this->orderShippingDifferenceProductRepository->leadDifferenceOfWdt((int) $wdtInsertedId) !== null) $this->differences->refresh((int) $diffInsertedId);
 
             $shipped = $this->fulfilment->markShippedByWdt((int) $wdtInsertedId, 'Wyślij dzień : dokumenty wysyłki ' . $data['shipping_date']);
             // [442] Commandes en retard déjà parties plus tôt (« już wyjechało ») : seulement fermées (« W transporcie »), sans

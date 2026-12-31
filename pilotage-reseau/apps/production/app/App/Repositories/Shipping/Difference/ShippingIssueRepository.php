@@ -15,22 +15,34 @@ final class ShippingIssueRepository extends WorkshopRepository
     protected array $writable = ['source', 'id_difference', 'id_delivery_stop', 'id_customer', 'opened_on', 'due_on', 'id_owner', 'status',
         'decision', 'note', 'id_order', 'id_nc', 'decided_by', 'decided_at', 'closed_by', 'closed_at'];
 
-    /** Montant d'un document de différences (WDT − proforma payée, devise du WDT) : positif = le client doit payer. */
-    private const AMOUNT = "SUM(COALESCE(p.invoiced_total_amount, p.invoiced_quantity * p.price_during_invoicing)
-        - COALESCE(p.ordered_total_amount, p.quantity_ordered * p.price_during_ordering))";
+    /**
+     * Montant d'un document de différences (WDT − proforma payée − autres sommes reçues, devise du WDT) : positif = le client
+     * doit payer. Autres sommes : partie d'une proforma pas encore payée, trop-perçu (n_shipping_difference_settlement).
+     */
+    private static function amountSql(): string
+    {
+        return "(SUM(COALESCE(p.invoiced_total_amount, p.invoiced_quantity * p.price_during_invoicing)
+            - COALESCE(p.ordered_total_amount, p.quantity_ordered * p.price_during_ordering))
+            - MAX(" . OrderShippingDifferenceProductRepository::receivedSql('p.id_document_order_shipping_difference') . "))";
+    }
 
     /**
      * Documents de différences depuis $since, pas encore dans la file, avec une proforma payée (au moins une ligne
-     * commandée) et un montant d'au moins $minAmount en valeur absolue.
+     * commandée) et un montant d'au moins $minAmount en valeur absolue. Aussi : trop-perçu d'une proforma payée en partie, et
+     * second départ du jour sans commande, quand l'écart du premier est déjà réglé.
      */
     public function newDifferences(string $since, float $minAmount): array
     {
-        return $this->all("SELECT d.id, d.id_customer, d.established_date, " . self::AMOUNT . " AS amount
+        return $this->all("SELECT d.id, d.id_customer, d.established_date, " . self::amountSql() . " AS amount
             FROM document_order_shipping_difference d
             JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = d.id
             WHERE d.established_date >= ? AND NOT EXISTS (SELECT 1 FROM n_shipping_issue i WHERE i.id_difference = d.id)
             GROUP BY d.id, d.id_customer, d.established_date
-            HAVING SUM(p.quantity_ordered > 0) > 0 AND ABS(amount) >= ?
+            HAVING (SUM(p.quantity_ordered > 0) > 0 OR amount < 0 OR EXISTS (SELECT 1 FROM shipment_log l JOIN document_wdt w ON w.id = l.id_wdt
+                    JOIN document_wdt f ON f.id_customer = w.id_customer AND f.shipping_date = w.shipping_date AND f.id < w.id
+                    JOIN customer_order fo ON fo.id_wdt = f.id
+                    WHERE l.id_diff = d.id AND NOT EXISTS (SELECT 1 FROM customer_order o WHERE o.id_wdt = w.id)))
+                AND ABS(amount) >= ?
             ORDER BY d.established_date, d.id", [$since, $minAmount]);
     }
 
@@ -69,7 +81,7 @@ final class ShippingIssueRepository extends WorkshopRepository
             LEFT JOIN n_delivery_stop s ON s.id = i.id_delivery_stop
             LEFT JOIN n_nc nc ON nc.id = i.id_nc
             LEFT JOIN (
-                SELECT p.id_document_order_shipping_difference AS id, " . self::AMOUNT . " AS amount,
+                SELECT p.id_document_order_shipping_difference AS id, " . self::amountSql() . " AS amount,
                     SUM(p.quantity_ordered <> p.invoiced_quantity OR p.price_during_ordering <> p.price_during_invoicing) AS lines_changed
                 FROM document_order_shipping_difference_products p
                 WHERE p.id_document_order_shipping_difference IN (SELECT id_difference FROM n_shipping_issue WHERE id_difference IS NOT NULL)
@@ -89,7 +101,7 @@ final class ShippingIssueRepository extends WorkshopRepository
 
     public function one(int $id): ?array
     {
-        $rows = $this->all("SELECT i.*, (SELECT " . self::AMOUNT . " FROM document_order_shipping_difference_products p
+        $rows = $this->all("SELECT i.*, (SELECT " . self::amountSql() . " FROM document_order_shipping_difference_products p
                 WHERE p.id_document_order_shipping_difference = i.id_difference) AS amount
             FROM n_shipping_issue i WHERE i.id = ?", [$id]);
         return $rows[0] ?? null;
@@ -104,6 +116,12 @@ final class ShippingIssueRepository extends WorkshopRepository
             FROM document_order_shipping_difference_products p
             WHERE p.id_document_order_shipping_difference = ? AND (p.quantity_ordered <> p.invoiced_quantity OR p.price_during_ordering <> p.price_during_invoicing)
             ORDER BY p.product_name", [$differenceId]);
+    }
+
+    /** Sommes reçues hors du tableau (partie d'une proforma, trop-perçu). */
+    public function received(int $differenceId): float
+    {
+        return (float) $this->all('SELECT ' . OrderShippingDifferenceProductRepository::receivedSql('d.id') . ' AS received FROM document_order_shipping_difference d WHERE d.id = ?', [$differenceId])[0]['received'];
     }
 
     /**
@@ -139,13 +157,22 @@ final class ShippingIssueRepository extends WorkshopRepository
             WHERE i.status = 'decided' AND i.id_order IS NOT NULL");
     }
 
+    /** Montant recalculé après un paiement : cas ouverts tombés à zéro, et cas fermés ainsi qui ont de nouveau un montant. */
+    public function amountChanges(float $minAmount): array
+    {
+        return $this->all("SELECT i.id, i.status, " . self::amountSql() . " AS amount FROM n_shipping_issue i
+            JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = i.id_difference
+            WHERE i.source = 'difference' AND i.decision IS NULL AND (i.status = 'open' OR (i.status = 'done' AND i.note = '" . OrderShippingDifferenceProductRepository::NOTHING_LEFT . "'))
+            GROUP BY i.id, i.status HAVING (i.status = 'open' AND ABS(amount) < 0.005) OR (i.status = 'done' AND ABS(amount) >= ?)", [$minAmount]);
+    }
+
     /** Compteurs de la file : à décider, en cours, en retard ; montants ouverts à rembourser / à encaisser. */
     public function counters(string $today): array
     {
         $rows = $this->all("SELECT i.status, COUNT(*) AS n, SUM(i.status = 'open' AND i.due_on < ?) AS late,
                 SUM(CASE WHEN x.amount < 0 THEN -x.amount ELSE 0 END) AS to_refund, SUM(CASE WHEN x.amount > 0 THEN x.amount ELSE 0 END) AS to_collect
             FROM n_shipping_issue i
-            LEFT JOIN (SELECT p.id_document_order_shipping_difference AS id, " . self::AMOUNT . " AS amount
+            LEFT JOIN (SELECT p.id_document_order_shipping_difference AS id, " . self::amountSql() . " AS amount
                 FROM document_order_shipping_difference_products p
                 WHERE p.id_document_order_shipping_difference IN (SELECT id_difference FROM n_shipping_issue WHERE id_difference IS NOT NULL AND status <> 'done')
                 GROUP BY p.id_document_order_shipping_difference) x ON x.id = i.id_difference

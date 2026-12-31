@@ -47,6 +47,9 @@ class OrderShippingDifferenceService implements IDocument
             'none' => "Aucun montant n'est à payer ni à rembourser pour la facture {doc}.",
             'free' => "Produits offerts (non comptés ci-dessus) : {list}.",
             'unpaid' => "La proforma {list} n'est pas encore payée. Payez-la une seule fois : si vous la réglez, ne réglez pas en plus le montant ci-dessus.",
+            'received' => "Paiement déjà reçu, non compté dans le tableau : {amount}. Il est déduit du montant ci-dessous.",
+            'with' => "Ce tableau comprend aussi les produits de la facture {list} (deuxième départ du même jour).",
+            'moved' => "Les produits de la facture {doc} sont comptés dans le document d'écarts de la facture {list} (premier départ du même jour).",
             'bye' => 'Cordialement,',
         ],
         'nl' => [
@@ -61,6 +64,9 @@ class OrderShippingDifferenceService implements IDocument
             'none' => "Voor factuur {doc} is er niets te betalen of terug te betalen.",
             'free' => "Gratis producten (hierboven niet meegerekend): {list}.",
             'unpaid' => "Proforma {list} is nog niet betaald. Betaal slechts één keer: als u de proforma betaalt, betaal dan niet ook het bedrag hierboven.",
+            'received' => "Reeds ontvangen betaling, niet in de tabel meegerekend: {amount}. Dit bedrag is hieronder afgetrokken.",
+            'with' => "Deze tabel bevat ook de producten van factuur {list} (tweede vertrek van dezelfde dag).",
+            'moved' => "De producten van factuur {doc} zijn meegerekend in het verschillendocument van factuur {list} (eerste vertrek van dezelfde dag).",
             'bye' => 'Met vriendelijke groeten,',
         ],
         'pl' => [
@@ -75,6 +81,9 @@ class OrderShippingDifferenceService implements IDocument
             'none' => "Dla faktury {doc} nie ma nic do zapłaty ani do zwrotu.",
             'free' => "Produkty gratis (nieliczone powyżej): {list}.",
             'unpaid' => "Proforma {list} nie jest jeszcze opłacona. Prosimy zapłacić tylko raz: po opłaceniu proformy nie trzeba płacić kwoty powyżej.",
+            'received' => "Wpłata już otrzymana, nieujęta w tabeli: {amount}. Jest odjęta od kwoty poniżej.",
+            'with' => "Tabela obejmuje też produkty z faktury {list} (drugi odjazd tego samego dnia).",
+            'moved' => "Produkty z faktury {doc} są policzone w dokumencie różnic faktury {list} (pierwszy odjazd tego samego dnia).",
             'bye' => 'Z poważaniem,',
         ],
         'en' => [
@@ -89,6 +98,9 @@ class OrderShippingDifferenceService implements IDocument
             'none' => "Nothing is to be paid or refunded for invoice {doc}.",
             'free' => "Free products (not counted above): {list}.",
             'unpaid' => "Proforma {list} has not been paid yet. Please pay only once: if you pay the proforma, do not also pay the amount above.",
+            'received' => "Payment already received, not included in the table: {amount}. It is deducted from the amount below.",
+            'with' => "This table also includes the products of invoice {list} (second departure on the same day).",
+            'moved' => "The products of invoice {doc} are counted in the differences document of invoice {list} (first departure on the same day).",
             'bye' => 'Kind regards,',
         ],
     ];
@@ -132,13 +144,18 @@ class OrderShippingDifferenceService implements IDocument
         $pdf->brandTable($columns, $rows);
 
         foreach ($text['outro'] as $paragraph) $pdf->brandText($paragraph);
-        $amount = $cents(abs($summary['difference_cents']));
-        $pdf->brandCallout($fill($summary['difference_cents'] < 0 ? $text['refund'] : ($summary['difference_cents'] > 0 ? $text['pay'] : $text['none']), ['{amount}' => $amount, '{doc}' => $wdt['doc_num']]));
+        if (!empty($data['companions'])) $pdf->brandText($fill($text['with'], ['{list}' => implode(', ', $data['companions'])]));
+        if (!empty($data['settledWdt'])) $pdf->brandText($fill($text['moved'], ['{doc}' => $wdt['doc_num'], '{list}' => $data['settledWdt']]));
+        $received = DifferenceAmountCalculator::toCents(number_format((float) ($data['received'] ?? 0), 2, '.', ''));
+        if ($received !== 0) $pdf->brandText($fill($text['received'], ['{amount}' => $cents($received)]), ['style' => 'B']);
+        $due = $summary['difference_cents'] - $received;
+        $amount = $cents(abs($due));
+        $pdf->brandCallout($fill($due < 0 ? $text['refund'] : ($due > 0 ? $text['pay'] : $text['none']), ['{amount}' => $amount, '{doc}' => $wdt['doc_num']]));
         if (!empty($data['free'])) {
             $names = array_column($data['wdtProducts'] ?? [], 'product_name', 'id_product');
             $pdf->brandText($fill($text['free'], ['{list}' => implode(', ', array_map(fn($id, $n) => ($names[$id] ?? '#' . $id) . ' × ' . $n, array_keys($data['free']), $data['free']))]));
         }
-        if (!empty($data['unpaid']) && $summary['difference_cents'] > 0) $pdf->brandText($fill($text['unpaid'], ['{list}' => implode(', ', $data['unpaid'])]), ['style' => 'B']);
+        if (!empty($data['unpaid']) && $due > 0) $pdf->brandText($fill($text['unpaid'], ['{list}' => implode(', ', $data['unpaid'])]), ['style' => 'B']);
 
         $pdf->brandText($text['bye'], ['after' => 1]);
         $pdf->brandText($wdt['consignor_name'], ['style' => 'B']);
@@ -192,7 +209,7 @@ class OrderShippingDifferenceService implements IDocument
             throw new CustomException("WDT_DATA_NOT_FOUND", 'errors', 404);
         }
 
-
+        $settlement = $this->orderShippingDifferenceProductRepository->settlementOf($id);
         $this->renderDocument($pdf, [
             'differenceData' => $differenceData,
             'diffProductData' => $diffProductData,
@@ -200,6 +217,9 @@ class OrderShippingDifferenceService implements IDocument
             'free' => $this->orderShippingDifferenceProductRepository->getFreeQuantitiesByWdt((int) $wdtData['id']),
             'wdtProducts' => $this->orderShippingDifferenceProductRepository->getShippedProductsByWdt((int) $wdtData['id']),
             'unpaid' => $this->orderShippingDifferenceProductRepository->getUnpaidProformasByWdt((int) $wdtData['id']),
+            'received' => $settlement['received'],
+            'settledWdt' => $settlement['settled_wdt'],
+            'companions' => array_values($this->orderShippingDifferenceProductRepository->companionsOfWdt((int) $wdtData['id'])),
             'lang' => $this->clientRepository->communicationLang((int) $wdtData['id_customer'])
         ]);
 

@@ -148,7 +148,7 @@ class ClientSpaceRepository extends BaseRepository
                       FROM document_cmr m WHERE m.id_customer = :c AND DATE(m.established_date) >= :from AND m.doc_num LIKE :q",
             'difference' => "SELECT d.id, DATE(d.established_date) AS date, CONCAT('Różnice ', COALESCE(w.doc_num, CONCAT('#', d.id))) AS number,
                                     (SELECT SUM(dp.invoiced_total_amount - dp.ordered_total_amount) FROM document_order_shipping_difference_products dp
-                                     WHERE dp.id_document_order_shipping_difference = d.id) AS amount,
+                                     WHERE dp.id_document_order_shipping_difference = d.id) - " . \App\Repositories\Shipping\Difference\OrderShippingDifferenceProductRepository::receivedSql('d.id') . " AS amount,
                                     'EUR' AS currency, NULL AS status, NULL AS note
                              FROM document_order_shipping_difference d
                              LEFT JOIN shipment_log sl ON sl.id_diff = d.id

@@ -31,6 +31,13 @@ final class ProformaBalance
         return ['paid' => $paid, 'balance' => round($total - $paid, 2), 'reverted' => false];
     }
 
+    /** Nadpłata proformy opłaconej : wpłacone ponad jej kwotę (0 = brak). */
+    public static function surplus(float $total, float $paid): float
+    {
+        $over = round($paid - $total, 2);
+        return $over > self::TOLERANCE ? $over : 0.0;
+    }
+
     public static function covers(float $total, float $paid): bool
     {
         return round($total - $paid, 2) <= self::TOLERANCE;

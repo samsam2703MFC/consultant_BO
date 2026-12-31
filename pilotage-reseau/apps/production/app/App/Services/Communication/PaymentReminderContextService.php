@@ -48,10 +48,9 @@ class PaymentReminderContextService
         $client = $this->clientRepository->first(['id' => $difference['id_customer']]);
         if (!$wdt || !$client) throw new CustomException('Nie znaleziono danych klienta lub faktury WDT.', 'errors', 404);
 
-        $amount = 0.0;
-        foreach ($this->productRepository->getAllByDifferenceId($differenceId) as $item) {
-            $amount += ((float)$item['invoiced_quantity'] * (float)$item['price_during_invoicing']) - ((float)$item['quantity_ordered'] * (float)$item['price_during_ordering']);
-        }
+        // Ta sama kwota co w PDF i w kolejce różnic : sumy pozycji minus wpłaty spoza tabeli (część proformy, nadpłata).
+        $cents = \App\Services\Document\OrderShippingDifferenceService::differenceSummary($this->productRepository->getAllByDifferenceId($differenceId))['difference_cents'];
+        $amount = round($cents / 100 - $this->productRepository->settlementOf($differenceId)['received'], 2);
         return [
             'id_customer' => (int)$difference['id_customer'], 'id_difference' => $differenceId, 'id_wdt' => (int)$log['id_wdt'],
             'difference_amount' => $amount,

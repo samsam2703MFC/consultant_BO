@@ -9,6 +9,8 @@ use App\Repositories\Shipping\Difference\OrderShippingDifferenceProductRepositor
  * Builds a difference document from immutable paid-proforma snapshots and WDT output.
  * Produits gratuits (commandes « gratis » du WDT) : retirés du facturé, ils ne sont jamais un montant à payer. Seuls les
  * cartons partis en plus du payé peuvent être gratuits : un gratuit resté à l'usine ne crée pas de remboursement.
+ * Drugi odjazd dnia bez własnych zamówień : jego produkty liczą się w dokumencie pierwszego (własny dokument bez pozycji).
+ * Wpłaty spoza tabeli (część proformy, nadpłata) : n_shipping_difference_settlement.received.
  */
 final class DifferenceSettlementService
 {
@@ -16,10 +18,17 @@ final class DifferenceSettlementService
     {
     }
 
-    public function storeForWdt(int $differenceId, int $wdtId): bool
+    /** $alone : bez łączenia z pierwszym odjazdem dnia (nowa wysyłka ; łączy ją DifferenceRebuildService::refresh, który przelicza oba dokumenty). */
+    public function storeForWdt(int $differenceId, int $wdtId, bool $alone = false): bool
     {
+        $lead = $alone ? null : $this->products->leadDifferenceOfWdt($wdtId);
+        if ($lead !== null) {
+            $this->products->storeSettlement($differenceId, 0.0, $lead);
+            return $this->products->insertSettlementProducts($differenceId, []);
+        }
+        $this->products->storeSettlement($differenceId, $this->products->getReceivedByWdt($wdtId), null);
         $paid = $this->products->getPaidProformaProductsByWdt($wdtId);
-        $shipped = $this->products->getShippedProductsByWdt($wdtId);
+        $shipped = $this->shipped($wdtId);
         $free = $this->products->getFreeQuantitiesByWdt($wdtId);
         $byProduct = [];
 
@@ -66,5 +75,23 @@ final class DifferenceSettlementService
         }
 
         return $this->products->insertSettlementProducts($differenceId, array_values($byProduct));
+    }
+
+    /** Produkty tego WDT i drugich odjazdów rozliczanych razem z nim. */
+    private function shipped(int $wdtId): array
+    {
+        $rows = $this->products->getShippedProductsByWdt($wdtId);
+        foreach (array_keys($this->products->companionsOfWdt($wdtId)) as $other) {
+            foreach ($this->products->getShippedProductsByWdt((int) $other) as $row) {
+                $same = array_search((int) $row['id_product'], array_map('intval', array_column($rows, 'id_product')), true);
+                if ($same === false) { $rows[] = $row; continue; }
+                $quantity = (int) $rows[$same]['invoiced_quantity'] + (int) $row['invoiced_quantity'];
+                $total = round((float) $rows[$same]['invoiced_total_amount'] + (float) $row['invoiced_total_amount'], 2);
+                $rows[$same]['invoiced_quantity'] = (string) $quantity;
+                $rows[$same]['invoiced_total_amount'] = number_format($total, 2, '.', '');
+                $rows[$same]['price_during_invoicing'] = number_format($quantity ? $total / $quantity : 0, 4, '.', '');
+            }
+        }
+        return $rows;
     }
 }

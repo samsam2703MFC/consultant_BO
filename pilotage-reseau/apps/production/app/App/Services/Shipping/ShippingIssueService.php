@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services\Shipping;
 
 use App\Exceptions\CustomException;
+use App\Repositories\Shipping\Difference\OrderShippingDifferenceProductRepository;
 use App\Repositories\Shipping\Difference\ShippingIssueRepository;
 use App\Repositories\Workshop\ParamRepository;
 use App\Services\Purchasing\NcService;
@@ -62,6 +63,13 @@ final class ShippingIssueService
             $this->repo->update((int) $done['id'], ['status' => 'done', 'closed_at' => $now->format('Y-m-d H:i:s')]);
             $out['closed']++;
         }
+        // Wpłata po wysyłce (także częściowa) przelicza dokument różnic : nic do rozliczenia → sprawa zamyka się sama ; kwota wraca → otwiera się.
+        foreach ($this->repo->amountChanges($min) as $c) {
+            $open = $c['status'] === 'open';
+            $this->repo->update((int) $c['id'], $open ? ['status' => 'done', 'closed_at' => $now->format('Y-m-d H:i:s'), 'note' => OrderShippingDifferenceProductRepository::NOTHING_LEFT]
+                : ['status' => 'open', 'closed_at' => null, 'note' => null, 'due_on' => $due]);
+            if ($open) $out['closed']++;
+        }
         return $out;
     }
 
@@ -88,7 +96,12 @@ final class ShippingIssueService
     public function lines(int $id): array
     {
         $issue = $this->find($id);
-        return $issue['source'] === 'difference' ? $this->repo->differenceLines((int) $issue['id_difference']) : [];
+        if ($issue['source'] !== 'difference') return [];
+        $lines = $this->repo->differenceLines((int) $issue['id_difference']);
+        $received = $this->repo->received((int) $issue['id_difference']);
+        if ($received != 0.0) $lines[] = ['id_product' => null, 'product_name' => 'Wpłata poza tabelą (część proformy albo nadpłata)', 'quantity_ordered' => '', 'invoiced_quantity' => '',
+            'price_during_ordering' => null, 'price_during_invoicing' => null, 'amount' => -$received, 'difference_reason' => null];
+        return $lines;
     }
 
     public function assign(int $id, ?int $ownerId, ?int $userId): array

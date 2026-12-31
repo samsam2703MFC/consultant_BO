@@ -62,6 +62,17 @@ final class PaymentsDayRepository extends WorkshopRepository
     }
 
     /** Nowa proforma w miejsce anulowanej : wpłaty przechodzą na nową. @return int liczba wpłat */
+    /** Nadpłacone proformy, których towar jeszcze nie wyjechał (po wysyłce nadpłatę pokazuje dokument różnic) ; wpłaty z ostatnich 90 dni. */
+    public function surpluses(string $day): array
+    {
+        return $this->all("SELECT x.* FROM (SELECT dp.id, dp.doc_num, dp.id_customer, c.company, MIN(pay.paid_on) AS paid_on, SUM(pay.amount) AS paid,
+                (SELECT COALESCE(SUM(p.total_price_net), 0) FROM document_proforma_product p WHERE p.id_proforma = dp.id) AS total
+            FROM n_proforma_payment pay JOIN document_proforma dp ON dp.id = pay.id_proforma JOIN customer c ON c.id = dp.id_customer
+            WHERE pay.cancelled_at IS NULL AND pay.paid_on >= DATE_SUB(?, INTERVAL 90 DAY) AND LOWER(TRIM(dp.status)) = 'paid'
+              AND NOT EXISTS (SELECT 1 FROM customer_order o JOIN shipment_log l ON l.id_wdt = o.id_wdt AND l.id_diff > 0 WHERE o.id_proforma = dp.id AND o.id_wdt > 0)
+            GROUP BY dp.id, dp.doc_num, dp.id_customer, c.company) x WHERE x.paid - x.total > 0.011 ORDER BY x.paid_on, x.id", [$day]);
+    }
+
     public function movePayments(int $fromProformaId, int $toProformaId): int
     {
         $s = $this->db->prepare('UPDATE n_proforma_payment SET id_proforma = ? WHERE id_proforma = ? AND cancelled_at IS NULL');
