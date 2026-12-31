@@ -39,26 +39,6 @@ return function(RouteCollector $r) {
     $r->addRoute('GET', '/test-product-stages/{id:\d+}/edit', ['redirect' => '/test-products/pipeline']);
     $r->addRoute('GET', '/test-product-stages/{id:\d+}/delete', ['redirect' => '/test-products/pipeline']);
 
-    $r->addRoute('POST', '/test-product-stages/new', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'newStage'
-    ]);
-
-    $r->addRoute('POST', '/test-product-stages/{id:\d+}/edit', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'editStage'
-    ]);
-
-    $r->addRoute('POST', '/test-product-stages/{id:\d+}/delete', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'deleteStage'
-    ]);
-
-    $r->addRoute('PATCH', '/ajax/test-product-stages/prio', [
-        'controller' => App\Controllers\Web\Product\TestProductStageController::class,
-        'method'     => 'ajaxUpdatePriority'
-    ]);
-
     // Nowe produkty (CRM) : tablica etapów, karta produktu (grupa i jej tablet, testy, etap, wprowadzenie), film, notatki, zdjęcia.
     $d = App\Controllers\Web\Product\DevProductController::class;
     $r->addRoute('GET', '/test-products/pipeline', ['controller' => $d, 'method' => 'pipeline']);

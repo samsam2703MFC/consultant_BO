@@ -1,8 +1,8 @@
 <?php
 /**
  * [450] Audit UX du 04.12.2026, lot 1 (bugs vérifiés) : étape 9 de la fiche produit atteignable, liste des recettes en CSV
- * (plus de faux .pdf), liens morts retirés, /test-product-stages et /allergens/aliases sous un droit (pages et écritures
- * ajax), lang="pl", action principale des formulaires en btn-primary (btn-success / btn-warning rendus blancs par ds.css).
+ * (plus de faux .pdf), liens morts retirés, /test-product-stages (retirée depuis, redirigée) et /allergens/aliases
+ * sous un droit (pages et écritures ajax), lang="pl", action principale des formulaires en btn-primary (btn-success / btn-warning rendus blancs par ds.css).
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
@@ -20,8 +20,8 @@ $check(str_contains($r, "'receptury_produktow_gotowych.csv'") && !str_contains($
 $check(!str_contains($src('App/Views/product/test_product/overview.view.php'), 'synchronizeInFranchisee') && !str_contains($src('App/Views/employee/production/delete.view.php'), '/Employee/production'), 'dead links removed (Prześlij do franczyzy, Powrót to /Employee/production)');
 $check(PageAccess::keyFor('/test-product-stages') === 'products' && PageAccess::keyFor('/test-product-stages/3/edit') === 'products' && PageAccess::keyFor('/allergens/aliases') === 'materials',
     'pages without a right before : /test-product-stages (products), /allergens/aliases (materials)');
-$check(str_contains($src('App/Controllers/Web/Alias/AllergenController.php'), "canSee(\$userId, '/allergens/aliases')") && str_contains($src('App/Controllers/Web/Product/TestProductStageController.php'), "'/test-product-stages')) return \$this->json(['message' => 'Brak dostępu.'], 403)"),
-    'ajax writes of these pages check the same right (App checks pages only)');
+$check(str_contains($src('App/Controllers/Web/Alias/AllergenController.php'), "canSee(\$userId, '/allergens/aliases')"),
+    'ajax writes of the allergen aliases check the same right (App checks pages only)');
 foreach (['App/Views/layouts/base.twig', 'App/Views/page_components/header.view.php', 'App/Views/auth/login.view.php'] as $f) $check(str_contains($src($f), '<html lang="pl">'), "{$f} : lang=\"pl\"");
 $main = 0;
 foreach (['user/new.view.php', 'user/edit.view.php', 'material/material/new.view.php', 'material/material/edit.view.php', 'recipe/_form.view.php', 'client/client/new.view.php', 'client/client/edit.view.php', 'client/order/new.view.php', 'product/product/new.view.php', 'logistics/vehicles.twig'] as $f) {
