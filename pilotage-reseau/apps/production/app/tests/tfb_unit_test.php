@@ -346,6 +346,9 @@ $b = ManagerIndicators::sectionBonus(24000, 'development', 0.5, 1.2);
 check(abs($b['share'] - 1800) < 1e-9 && abs($b['amount'] - 2160) < 1e-9, 'semester section, half the period present: 24 000 × 30 % × 6/12 × 0.5 = 1 800, × 1.2');
 check(ManagerIndicators::sectionPeriod('development', '2026-Q3') === null && ManagerIndicators::sectionPeriod('development', '2026-Q4')['from'] === '2026-07-01'
     && ManagerIndicators::sectionPeriod('logistics', '2026-Q1') === ['key' => '2026-Q1', 'from' => '2026-01-01', 'to' => '2026-03-31'], 'periods: quarter, semester only in Q2 and Q4');
+check(ManagerIndicators::endMonthsBefore('2026-12-31', 6) === '2026-06-30' && ManagerIndicators::endMonthsBefore('2027-06-30', 6) === '2026-12-31' && ManagerIndicators::endMonthsBefore('2026-11-12', 6) === '2026-05-12',
+    'new products cohort: ends on 30.06 for the second half-year, on 31.12 for the first (none counted twice or forgotten)');
+check(ManagerIndicators::provisional('2026-12-31', '2026-12-31') && ManagerIndicators::provisional('2026-12-31', '2026-10-01') && !ManagerIndicators::provisional('2026-12-31', '2027-01-01'), 'bonus provisional until the last day of the period included (31.12)');
 check(array_sum(ManagerIndicators::DEFAULT_MISSION_HOURS) == ManagerIndicators::DEFAULT_MONTHLY_HOURS && array_keys(ManagerIndicators::DEFAULT_MISSION_HOURS) === ManagerIndicators::MISSIONS,
     'default hours: every mission, 168 h a month in total');
 check(array_sum(array_column(ManagerIndicators::SECTIONS, 'weight')) === 100, 'section weights add up to 100 %');

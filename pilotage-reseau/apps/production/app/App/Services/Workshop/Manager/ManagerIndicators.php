@@ -109,4 +109,17 @@ final class ManagerIndicators
         $to = date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $endMonth)));
         return ['key' => $months === 6 ? $year . '-H' . ($q / 2) : $quarter, 'from' => $from, 'to' => $to];
     }
+
+    /** Koniec okresu przesunięty o n miesięcy wstecz : 31.12 → 30.06 i 30.06 → 31.12 (samo « -6 months » daje 1.07 i 30.12). */
+    public static function endMonthsBefore(string $to, int $months): string
+    {
+        $next = date('Y-m-d', strtotime($to . ' +1 day'));
+        return date('Y-m-d', strtotime(date('Y-m-d', strtotime("{$next} -{$months} months")) . ' -1 day'));
+    }
+
+    /** Wynik tymczasowy : okres trwa, także ostatniego dnia (sprzedaż i godziny tego dnia jeszcze niepełne). */
+    public static function provisional(string $to, string $today): bool
+    {
+        return $to >= $today;
+    }
 }
