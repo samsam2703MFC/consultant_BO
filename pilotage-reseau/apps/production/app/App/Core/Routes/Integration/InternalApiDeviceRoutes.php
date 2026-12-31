@@ -9,10 +9,6 @@ return function (RouteCollector $r): void {
         'method' => 'overview',
     ]);
     $r->addRoute('GET', '/settings/api-devices/new', ['redirect' => '/devices/new']);
-    $r->addRoute('POST', '/settings/api-devices/new', [
-        'controller' => App\Controllers\Web\Integration\InternalApiDeviceController::class,
-        'method' => 'create',
-    ]);
     $r->addRoute('GET', '/devices/new', [
         'controller' => App\Controllers\Web\Integration\InternalApiDeviceController::class,
         'method' => 'create',

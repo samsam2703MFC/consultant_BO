@@ -21,7 +21,6 @@ return function (RouteCollector $r) {
     $r->addRoute('POST', '/ajax/communication/email-settings/test', ['controller' => $controller, 'method' => 'testEmailSettings']);
     $r->addRoute('POST', '/ajax/communication/email-settings/sync', ['controller' => $controller, 'method' => 'syncEmailAccounts']);
     $r->addRoute('POST', '/communication/templates', ['controller' => $controller, 'method' => 'saveTemplate']);
-    $r->addRoute('POST', '/communication/templates/{id:\\d+}', ['controller' => $controller, 'method' => 'saveTemplate']);
     $r->addRoute('GET', '/communication/compose/proforma/{id:\\d+}', ['controller' => $controller, 'method' => 'composeProforma']);
     $r->addRoute('POST', '/ajax/communication/compose/proforma/{id:\\d+}', ['controller' => $controller, 'method' => 'saveProformaMessage']);
     $r->addRoute('GET', '/communication/compose/invoice/{id:\\d+}', ['controller' => $controller, 'method' => 'composeInvoice']);

@@ -173,11 +173,10 @@ class CommunicationController extends BaseController
         try { $this->view('communication/message', ['message' => $this->service->message($id)]); }
         catch (\Throwable $e) { $this->errors[] = $e->getMessage(); $this->messages(); }
     }
-    public function saveTemplate(?int $id = null)
+    public function saveTemplate()
     {
         try {
-            $postedId = isset($_POST['template_id']) && ctype_digit((string)$_POST['template_id']) ? (int)$_POST['template_id'] : null;
-            $templateId = $id ?: $postedId;
+            $templateId = isset($_POST['template_id']) && ctype_digit((string)$_POST['template_id']) ? (int)$_POST['template_id'] : null;
             $this->service->saveTemplate($_POST, $templateId, $this->author());
             $status = $templateId ? 'updated' : 'created';
             header('Location: ' . ROOT . '/communication/templates?template_saved=' . $status);
