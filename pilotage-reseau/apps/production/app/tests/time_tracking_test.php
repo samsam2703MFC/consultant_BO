@@ -130,6 +130,7 @@ try {
     $openClock = (int) $pdo->lastInsertId();
 
     $now = strtotime('2026-11-12 18:00:00');
+    $pdo->exec('SET TIMESTAMP = ' . $now); // signatures datées par la base (NOW()) : même jour que le test
     $build = function () use ($pdo) {
         $b = new DI\ContainerBuilder();
         // Aucun envoi réel : le transport SMTP du test refuse tout appel (les messages restent dans la file).
@@ -185,7 +186,7 @@ try {
     expectTm($time->day('2026-11-02', $now)['validated'] === null && $count("SELECT COUNT(*) FROM n_prod_audit_log WHERE entity = 'clock' AND action = 'correct'") === 2, 'correction logged, day to validate again');
     $time->validateDay('2026-11-02', 3, $now);
     $manual = $time->addClock(13, '2026-11-04 06:00', '2026-11-04 14:00', 'Zapomniane odbicie', 3);
-    expectTm($manual['source'] === 'manual' && str_starts_with(refusal(fn() => $time->addClock(13, '2026-11-20 06:00', '2026-11-20 14:00', 'x', 3)), '422'), 'manual clock (not in the future)');
+    expectTm($manual['source'] === 'manual' && str_starts_with(refusal(fn() => $time->addClock(13, date('Y-m-d', strtotime('+2 days')) . ' 06:00', date('Y-m-d', strtotime('+2 days')) . ' 14:00', 'x', 3)), '422'), 'manual clock (not in the future)');
 
     // --- Semaine : au-delà de 40 h (paramètre abaissé à 30 h pour le test)
     $pdo->exec("UPDATE n_prod_param SET value = '1800' WHERE code = 'time.week_plan_min'");

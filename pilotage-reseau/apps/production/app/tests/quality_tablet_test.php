@@ -38,6 +38,8 @@ $pdo->exec("DROP DATABASE IF EXISTS {$dbName}");
 $pdo->exec("CREATE DATABASE {$dbName} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
 $pdo->exec("USE {$dbName}");
 $pdo->exec("SET time_zone = '" . date('P') . "'");
+// L'horloge de la base est à midi : les signaux du matin (09:40, 10:20…) précèdent les contrôles, quelle que soit l'heure du test.
+$pdo->exec('SET TIMESTAMP = ' . strtotime('today 12:00'));
 
 foreach ([
     'CREATE TABLE user (id INT PRIMARY KEY, login VARCHAR(40), displayed_name VARCHAR(80) NULL, email VARCHAR(120) NULL)',
