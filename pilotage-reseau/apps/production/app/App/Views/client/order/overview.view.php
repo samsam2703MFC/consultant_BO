@@ -237,8 +237,11 @@
                                         <td class="text-muted">
                                             <?= htmlspecialchars($pending[$i]['order_description'] ?? '') ?>
                                             <?php /* Étape envoyée à la boutique (Bin/shipments_retry.php --statuses : liste de compléments → W przygotowaniu). */ ?>
-                                            <?php if ((int) ($pending[$i]['integrated_customer'] ?? 0) === 1 && ($pending[$i]['shipment_stage'] ?? 'NEW') !== 'NEW'): ?>
-                                                <div class="small mt-1"><span class="at-pill">Sklep : <?= htmlspecialchars(\App\Domain\Client\Order\CustomerOrderStatus::STAGES[$pending[$i]['shipment_stage']] ?? (string) $pending[$i]['shipment_stage']) ?></span></div>
+                                            <?php /* Commande attendue par la boutique du franchisé : même règle que InTransitPusher::shopOrder. */
+                                            $shopOrder = (int) ($pending[$i]['integrated_customer'] ?? 0) === 1 && trim((string) ($pending[$i]['reference'] ?? '')) !== '';
+                                            $stage = (string) ($pending[$i]['shipment_stage'] ?? 'NEW');
+                                            if ($stage !== 'NEW'): ?>
+                                                <div class="small mt-1"><span class="at-pill"><?= $shopOrder ? 'Sklep' : 'Etap' ?> : <?= htmlspecialchars(\App\Domain\Client\Order\CustomerOrderStatus::STAGES[$stage] ?? $stage) ?></span></div>
                                             <?php endif; ?>
                                         </td>
 
@@ -362,12 +365,22 @@
                                                                 <?php endif; ?>
                                                             </button>
                                                         <?php endif; ?>
-                                                        <?php /* Wyślij dzień oznacza zamówienia dnia jako wysłane i powiadamia sklep ; tu : wysyłka poza asystentem (bez WDT). */ ?>
+                                                        <?php foreach (\App\Domain\Client\Order\CustomerOrderStatus::STAGES as $code => $label): if ($code === $stage) continue; ?>
+                                                            <button type="button" role="menuitem" onclick="setOrderStage(<?= (int) $pending[$i]['id'] ?>, '<?= $code ?>', this)"<?php if ($shopOrder): ?>
+                                                                    data-at-confirm="Zmienić etap na « <?= $label ?> »? Sklep klienta zobaczy go od razu." data-at-confirm-ok="Zmień"<?php endif; ?>>
+                                                                <i class="bi bi-flag"></i>Etap : <?= $label ?>
+                                                            </button>
+                                                        <?php endforeach; ?>
+                                                        <?php /* Wyślij dzień oznacza zamówienia dnia jako wysłane i powiadamia sklep ; tu : wysyłka poza asystentem (bez WDT). Sklep franczyzy musi dostać dane dostawy, więc wybiera się fakturę. */ ?>
+                                                        <?php if ($shopOrder): ?>
+                                                        <button type="button" role="menuitem" onclick="shipWithInvoice(<?= (int) $pending[$i]['id'] ?>, this)"><i class="bi bi-receipt"></i>Wyślij z fakturą (bez WDT)…</button>
+                                                        <?php else: ?>
                                                         <button type="button" role="menuitem" onclick="updateStatus(<?= $pending[$i]['id'] ?>, this)"
-                                                                data-at-confirm="<?= $pending[$i]['integrated_customer'] == 1 ? 'Oznaczyć zamówienie jako wysłane bez dokumentów? Sklep klienta dostaje powiadomienie tylko z Wyślij dzień (WDT).' : 'Oznaczyć zamówienie jako wysłane?' ?>" data-at-confirm-ok="Oznacz">
+                                                                data-at-confirm="Oznaczyć zamówienie jako wysłane?" data-at-confirm-ok="Oznacz">
                                                             <i class="bi bi-check2-circle"></i>Oznacz jako wysłane
                                                         </button>
-                                                        <button type="button" role="menuitem" onclick="archiveOrder(<?= $pending[$i]['id'] ?>, this)"><i class="bi bi-archive"></i>Archiwizuj…</button>
+                                                        <?php endif; ?>
+                                                        <button type="button" role="menuitem" data-shop-order="<?= $shopOrder ? 1 : 0 ?>" onclick="archiveOrder(<?= $pending[$i]['id'] ?>, this)"><i class="bi bi-archive"></i>Archiwizuj…</button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -679,24 +692,77 @@
         )
     }
 
-    function updateStatus(id_order, btn) {
-        const data = {
-            "id_order": id_order,
-            "status": 3
+    // Une livraison groupée (WDT) ferme plusieurs commandes : la liste est relue.
+    function orderLeft(response, row) {
+        showSnack(true, null, response.message);
+        if ((response.order_ids || []).length > 1) setTimeout(() => location.reload(), 1200); else row?.remove();
+    }
+
+    async function updateStatus(idOrder, btn) {
+        btn.disabled = true;
+        try {
+            const response = await api(`/ajax/client-orders/${idOrder}`, { method: 'PATCH', data: { status: <?= (int) $orderStatusCodes['in_transit'] ?> } });
+            if (response.ok) return orderLeft(response, btn.closest('tr'));
+            showSnack(false, response.message);
+        } catch (error) {
+            showSnack(false);
+        } finally {
+            btn.disabled = false;
         }
+    }
 
-        api(`/ajax/client-orders/${id_order}`, {
-            method: 'PATCH',
-            data
-        })
-            .then(data => {
-                showSnack(data.ok)
-                if (data.ok) {
-                    btn.closest('tr')?.remove();
-                }
-            })
-            .catch(error => console.error('Error:', error));
+    async function setOrderStage(idOrder, stage, btn) {
+        btn.disabled = true;
+        try {
+            const response = await api(`/ajax/client-orders/${idOrder}/stage`, { method: 'POST', data: { stage } });
+            showSnack(response.ok, response.message, response.message);
+            if (response.ok) setTimeout(() => location.reload(), 900);
+        } catch (error) {
+            showSnack(false);
+        } finally {
+            btn.disabled = false;
+        }
+    }
 
+    // Commande d'un franchisé sans WDT : la boutique reçoit le contenu d'une facture ordinaire (une livraison sans palettes).
+    async function shipWithInvoice(idOrder, btn) {
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+        const url = `/ajax/client-orders/${idOrder}/shop-dispatch`;
+        const refuse = (response) => Swal.fire({ icon: 'warning', title: 'Nie wysłano', html: `<p>${esc(response.message || 'Nie udało się. Spróbuj ponownie.')}</p>
+            <p class="small text-muted mb-0">Zwykła droga : <a href="<?= ROOT ?>/shipping/wizard">Wyślij dzień</a> tworzy WZ, CMR i WDT oraz sam powiadamia sklep.</p>` });
+        const row = btn.closest('tr');
+        btn.disabled = true;
+        try {
+            const list = await api(url);
+            if (!list.ok) return refuse(list);
+            const choice = await Swal.fire({
+                title: 'Wybierz fakturę tej dostawy',
+                text: 'Sklep dostanie wszystkie pozycje faktury jako jedną dostawę bez palet. WZ, CMR i WDT nie powstaną.',
+                input: 'select',
+                inputOptions: new Map(list.preview.invoices.map((i) => [String(i.id), `${esc(i.doc_num)} · ${esc(String(i.invoiced_date || '').slice(0, 10))}`])),
+                inputPlaceholder: 'Faktura…',
+                inputValidator: (v) => v ? undefined : 'Wybierz fakturę.',
+                showCancelButton: true, confirmButtonText: 'Dalej', cancelButtonText: 'Anuluj'
+            });
+            if (!choice.isConfirmed) return;
+            const details = await api(`${url}?invoice_id=${encodeURIComponent(choice.value)}`);
+            if (!details.ok) return refuse(details);
+            const p = details.preview;
+            const confirmed = await Swal.fire({
+                title: 'Wysłać dane dostawy do sklepu?',
+                html: `<p class="mb-1">Zamówienie <strong>${esc(p.orders[0].reference)}</strong>, faktura <strong>${esc(p.wdt_number)}</strong>, pozycji : ${esc(p.lines)}.</p>
+                    <p class="small text-muted mb-0">Zamówienie przejdzie do « W transporcie ». Tej faktury nie można użyć do drugiej dostawy.</p>`,
+                icon: 'question', showCancelButton: true, confirmButtonText: 'Wyślij', cancelButtonText: 'Anuluj'
+            });
+            if (!confirmed.isConfirmed) return;
+            const response = await api(url, { method: 'POST', data: { invoice_id: p.invoice_id, confirmation: p.confirmation } });
+            if (!response.ok) return refuse(response);
+            orderLeft(response, row);
+        } catch (error) {
+            showSnack(false);
+        } finally {
+            btn.disabled = false;
+        }
     }
 
     async function archiveOrder(idOrder, button) {
@@ -711,6 +777,8 @@
             cancelButtonText: 'Anuluj'
         });
         if (!result.isConfirmed && !result.isDenied) return;
+        // La boutique du franchisé attend la livraison : envoi avec une facture, pas un simple changement de statut.
+        if (result.isConfirmed && button.dataset.shopOrder === '1') return shipWithInvoice(idOrder, button);
 
         const status = result.isConfirmed
             ? <?= (int) $orderStatusCodes['in_transit'] ?>
@@ -719,13 +787,9 @@
         try {
             const response = await api(`/ajax/client-orders/${idOrder}`, {
                 method: 'PATCH',
-                data: { id_order: idOrder, status }
+                data: { status }
             });
-            if (response.ok) {
-                button.closest('tr')?.remove();
-                showSnack(true, status === 3 ? 'Zamówienie oznaczono jako wysłane.' : 'Zamówienie zarchiwizowano.');
-                return;
-            }
+            if (response.ok) return orderLeft(response, button.closest('tr'));
             showSnack(false, response.error || response.message || 'Nie udało się zarchiwizować zamówienia.');
         } catch (error) {
             console.error('Archive order error:', error);

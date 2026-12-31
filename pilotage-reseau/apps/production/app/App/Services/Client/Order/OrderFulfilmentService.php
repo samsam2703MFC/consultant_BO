@@ -18,6 +18,8 @@ use App\Repositories\Client\Order\OrderRepository;
  */
 class OrderFulfilmentService
 {
+    private const NOT_PENDING = 'Zamówienie nie oczekuje już na wysyłkę. Odśwież listę.';
+
     public function __construct(
         private OrderRepository $orders,
         private OrderChangelogRepository $changelog,
@@ -48,7 +50,56 @@ class OrderFulfilmentService
         return $late;
     }
 
-    /** « Oznacz jako wysłane » (liste des commandes) : une commande, même règle. */
+    /**
+     * « Oznacz jako wysłane » / « Tak, wysłano » (liste des commandes). Une commande attendue par la boutique d'un
+     * franchisé ne part jamais sans lui être annoncée : avec WDT, avis de toute la livraison ; sans document, refus (la
+     * boutique resterait en attente sans fin). Les autres commandes changent seulement de statut.
+     * @return array{mode:string, order_ids:list<int>} mode : local | first
+     */
+    public function shipFromList(int $orderId, string $reason): array
+    {
+        $order = $this->pendingOrder($orderId);
+        if ($this->inTransit->shopOrder($order)) {
+            if (empty($order['id_wdt'])) {
+                throw new \DomainException('Sklep klienta czeka na tę dostawę : utwórz dokumenty w « Wyślij dzień » (WDT) albo użyj « Wyślij z fakturą ».');
+            }
+            return $this->notifyShop($orderId, $reason);
+        }
+        if (!$this->markShipped($orderId, $reason)) throw new \DomainException(self::NOT_PENDING);
+        return ['mode' => 'local', 'order_ids' => [$orderId]];
+    }
+
+    /** « Archiwizuj » → « Nie » (liste) : la commande ne partira pas. */
+    public function archiveWithoutShipping(int $orderId, string $reason): void
+    {
+        $this->pendingOrder($orderId);
+        if ($this->apply([$orderId], CustomerOrderStatus::ARCHIVED, [CustomerOrderStatus::PENDING], $reason) === 0) throw new \DomainException(self::NOT_PENDING);
+    }
+
+    /** Expédition d'une commande de franchisé sur facture ordinaire, sans WDT ni palettes : factures, puis contenu. */
+    public function previewInvoiceShipment(int $orderId, ?int $invoiceId): array
+    {
+        return $this->inTransit->previewInvoice($this->pendingOrder($orderId), $invoiceId);
+    }
+
+    /** Met en file la livraison confirmée (jeton de l'aperçu) ; la commande passe « W transporcie » dans la même transaction. */
+    public function shipWithInvoice(int $orderId, int $invoiceId, string $confirmation): string
+    {
+        $preview = $this->previewInvoiceShipment($orderId, $invoiceId);
+        $this->inTransit->pushInTransit($orderId, ['confirmation' => $confirmation, 'order_ids' => [$orderId], 'invoice_id' => $invoiceId]);
+        $this->log([$orderId], CustomerOrderStatus::IN_TRANSIT, 'Wysyłka z fakturą ' . $preview['wdt_number'] . ' (bez WDT), sklep w kolejce powiadomień');
+        return (string) $preview['wdt_number'];
+    }
+
+    private function pendingOrder(int $orderId): array
+    {
+        $order = $this->orders->first(['id' => $orderId]);
+        if (!$order) throw new CustomException('MISSING_ORDER', 'errors', 404);
+        if ((int) $order['status'] !== CustomerOrderStatus::PENDING) throw new \DomainException(self::NOT_PENDING);
+        return $order;
+    }
+
+    /** Une commande « Oczekujące » → « W transporcie », sans avis (voir shipFromList). */
     public function markShipped(int $orderId, string $reason): bool
     {
         return $this->apply([$orderId], CustomerOrderStatus::IN_TRANSIT, [CustomerOrderStatus::PENDING], $reason) > 0;
@@ -118,7 +169,7 @@ class OrderFulfilmentService
         $order = $this->orders->first(['id' => $orderId]);
         if (!$order) throw new CustomException('MISSING_ORDER', 'errors', 404);
         if (empty($order['id_wdt']) && empty($order['shipment_key'])) {
-            // Sans WDT : pas d'envoi depuis la liste (le choix d'une facture de ProductionApp n'est pas repris ici).
+            // Sans WDT : la facture se choisit dans la liste des commandes (shipWithInvoice).
             throw new CustomException('MISSING_INVOICE', 'errors', 404);
         }
         if ($this->inTransit->wasDispatched($order)) {

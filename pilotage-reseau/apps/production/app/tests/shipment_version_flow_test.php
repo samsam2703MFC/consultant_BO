@@ -48,7 +48,7 @@ try {
     // Schéma minimal (colonnes lues par ces classes) ; customer_order en utf8mb3_polish_ci comme une base ancienne.
     $pdo->exec("CREATE TABLE customer (id INT PRIMARY KEY, company VARCHAR(100), franchisee_uid VARCHAR(64) NULL, credentials TEXT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE customer_order (id INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, reference VARCHAR(64) NULL, invoice_num VARCHAR(64) NULL, status INT NOT NULL DEFAULT 1,
-        order_description VARCHAR(255) NULL, expected_shipping_date DATETIME NULL, create_order_date DATETIME NULL, update_status_date DATETIME NULL, id_proforma INT NULL, id_wdt INT NULL)
+        order_description VARCHAR(255) NULL, expected_shipping_date DATETIME NULL, create_order_date DATETIME NULL, update_status_date DATETIME NULL, id_proforma INT NULL, id_wdt INT NULL, is_freebie TINYINT NULL)
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_polish_ci");
     $pdo->exec("CREATE TABLE customer_order_status_type (id INT PRIMARY KEY, name VARCHAR(64)) ENGINE=InnoDB");
     // Archive : statut de l'e-mail avec le WZ (shipment_notice), lu par OrderRepository::getArchived.
@@ -62,6 +62,7 @@ try {
     $pdo->exec("CREATE TABLE document_cmr (id INT PRIMARY KEY, id_carrier INT, id_carrier_vehicle INT) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE carrier (id INT PRIMARY KEY, name VARCHAR(100), phone VARCHAR(30)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE carrier_vehicle (id INT PRIMARY KEY, regis_num VARCHAR(20), driver_phone VARCHAR(30)) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE document_invoice (id INT PRIMARY KEY, id_customer INT, doc_num VARCHAR(50)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE webhook_outbox_shipments (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, shop_uid VARCHAR(64), url VARCHAR(500), event_id CHAR(64) UNIQUE, payload_json MEDIUMTEXT,
         status VARCHAR(16), attempts INT NOT NULL DEFAULT 0, next_try DATETIME, last_error VARCHAR(500) NULL, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     foreach (MigrationRunner::splitStatements((string) file_get_contents($root . '/migrations/tfb/280_shipment_versions_grouped.sql')) as $sql) $pdo->exec($sql);
@@ -194,6 +195,27 @@ try {
         && $col('SELECT shipment_key FROM customer_order WHERE id=9') === null, 'ligne WDT sans palette : avis refusé avec le message, rien en file');
     $pdo->exec('UPDATE document_wdt_product SET id_palette=9 WHERE id_document_wdt=40');
     $check($fulfilment->notifyShop(9, 'x')['mode'] === 'first' && $col('SELECT shipment_key FROM customer_order WHERE id=9') === '800', 'palette ajoutée : « Wyślij dane z WDT » envoie le WDT');
+
+    // 6b. Commande du jour décochée dans l'assistant : ni WDT, ni statut, ni avis ; elle part avec le WDT suivant.
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status, expected_shipping_date) VALUES
+        (61, 9, 'ORD-61', 1, '2027-01-04 00:00:00'), (62, 9, 'ORD-62', 1, '2027-01-04 00:00:00'), (63, 8, 'H-63', 1, '2027-01-04 00:00:00'), (64, 9, 'ORD-64', 5, '2027-01-04 00:00:00')");
+    foreach ([[60, 1000], [61, 1001]] as [$w, $sl]) {
+        $pdo->exec("INSERT INTO document_wdt VALUES ($w, 9, 'WDT/$w/2027'); INSERT INTO shipment_log (id, id_wdt, id_customer, shipment_date) VALUES ($sl, $w, 9, '2027-01-04');
+            INSERT INTO document_wdt_product (id_document_wdt, id_palette, id_product, name, quantity, ppc, price_carton) VALUES ($w, 7, 42, 'Croissant', 1, 8, 12.50)");
+    }
+    $check(array_map('intval', array_column($orders->ordersForWdt(9, '2027-01-04'), 'id')) === [61, 62], 'assistant : commandes du client que prendra le WDT du jour');
+    $orders->updateWdtIdByShippingDateAndCustomer(60, '2027-01-04', 9, [62, 0]);
+    $check($fulfilment->markShippedByWdt(60, 'x') === [61] && $col('SELECT id_wdt FROM customer_order WHERE id=62') === null && $status(62) === 1, 'commande décochée : reste ouverte, sans WDT');
+    $fulfilment->queueShopNotices($orders->idsByWdt(60));
+    $check(json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=61'), true)['order_keys'] === ['ORD-61'] && (int) $col('SELECT COUNT(*) FROM webhook_outbox_shipments WHERE id_order=62') === 0,
+        'boutique : seulement les commandes parties');
+    $check(array_map('intval', array_column($orders->ordersForWdt(9, '2027-01-04'), 'id')) === [62], 'commandes déjà parties hors du choix suivant');
+    $orders->updateWdtIdByShippingDateAndCustomer(61, '2027-01-04', 9);
+    $fulfilment->markShippedByWdt(61, 'x');
+    $check($fulfilment->queueShopNotices([62])[0]['status'] === 'queued' && $status(62) === 3 && $col('SELECT shipment_key FROM customer_order WHERE id=62') === '1001', 'WDT suivant : la commande laissée part, annoncée à la boutique');
+    $service = (string) file_get_contents($root . '/App/Services/Shipping/ShippingService.php');
+    $check(strpos($service, 'if ($day && !array_diff($day, $excluded)) throw') < strpos($service, '$this->transactionManager->execute(') && str_contains($service, "\$data['id_customer'], \$excluded)"),
+        'Wyślij dzień : choix appliqué au WDT, refus avant tout document si plus aucune commande');
 
     // 7. Archive et outils de la file.
     $arch = array_column($orders->getArchived(), null, 'id');

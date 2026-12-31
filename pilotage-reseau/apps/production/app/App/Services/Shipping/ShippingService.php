@@ -68,6 +68,7 @@ class ShippingService
      * dans la même transaction, puis l'avis aux boutiques intégrées est mis en file (Stan wysyłek › Sklepy franczyzy (wysyłki)) :
      * une livraison groupée par WDT (OrderFulfilmentService::queueShopNotices). Client hors réseau : e-mail avec le WZ
      * (ShipmentMailService), seulement si l'assistant l'a demandé (shipment_mail = true), lui aussi après la validation.
+     * exclude_order_ids : commandes du jour qui ne partent pas ; sans ce champ, toutes partent (comme avant).
      */
     public function insertNewShipping($data)
     {
@@ -77,7 +78,14 @@ class ShippingService
         $network = false;
         $this->lastShopNotices = [];
         $this->lastShipmentMail = null;
-        $id = $this->transactionManager->execute(function () use ($data, &$shipped, &$wdtId, &$integrated, &$network) {
+        // Commandes du jour décochées dans l'assistant (repris de ProductionApp) : ni WDT, ni statut, ni avis à la boutique ;
+        // absentes aussi du document de différences. Les marchandises des documents restent celles des palettes.
+        $excluded = array_values(array_filter(array_map('intval', is_array($data['exclude_order_ids'] ?? null) ? $data['exclude_order_ids'] : [])));
+        if ($excluded) {
+            $day = array_map('intval', array_column($this->clientOrderRepository->ordersForWdt((int) $data['id_customer'], (string) $data['shipping_date']), 'id'));
+            if ($day && !array_diff($day, $excluded)) throw new CustomException('Zostaw co najmniej jedno zamówienie tego dnia albo pomiń klienta.', 'errors', 422);
+        }
+        $id = $this->transactionManager->execute(function () use ($data, $excluded, &$shipped, &$wdtId, &$integrated, &$network) {
 
             $carrier_sec_data = [
                 'id_carrier_sec' => null,
@@ -282,7 +290,7 @@ class ShippingService
                 throw new CustomException("UPDATE_PALET_DELIVERY_FAILED", 'errors', 500);
             }
 
-            $resUpdateOrder = $this->clientOrderRepository->updateWdtIdByShippingDateAndCustomer($wdtInsertedId, $data['shipping_date'], $data['id_customer']);
+            $resUpdateOrder = $this->clientOrderRepository->updateWdtIdByShippingDateAndCustomer($wdtInsertedId, $data['shipping_date'], $data['id_customer'], $excluded);
             if (!$resUpdateOrder) {
                 throw new CustomException("UPDATE_ORDER_FAILED", 'errors', 500);
             }

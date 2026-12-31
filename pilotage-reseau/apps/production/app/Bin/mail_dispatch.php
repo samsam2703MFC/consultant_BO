@@ -86,7 +86,7 @@ try {
     }
     // Avis « wysłane » aux boutiques (mis en file par Wyślij dzień) : sans clé de boutique valable, rien ne part (report).
     try {
-        $shopNotices = !$auto ? $off : $container->get(App\Services\Client\Order\ShipmentOutboxDispatcher::class)->dispatchDue(50);
+        $shopNotices = !$auto ? $off : $container->get(App\Services\Client\Order\ShipmentSyncRuns::class)->export(50);
     } catch (Throwable $e) {
         fwrite(STDERR, 'mail_dispatch shop notices: ' . $e->getMessage() . PHP_EOL);
         $shopNotices = ['error' => $e->getMessage()];
