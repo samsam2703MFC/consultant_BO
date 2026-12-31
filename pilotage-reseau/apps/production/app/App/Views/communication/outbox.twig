@@ -66,7 +66,7 @@
 
     {% if retry_shops %}
     <div class="ss-bar" data-retry-shops>
-        {% for s in retry_shops %}<button type="button" class="btn btn-sm btn-outline-secondary" data-retry-shop="{{ s.id }}" data-count="{{ s.count }}" data-name="{{ s.name }}"><i class="bi bi-arrow-repeat"></i> {{ s.name }} : ponów wszystkie ({{ s.count }})</button>{% endfor %}
+        {% for s in retry_shops %}<button type="button" class="btn btn-sm btn-outline-secondary" data-retry-shop="{{ s.id }}" data-items="{{ s.count }}" data-name="{{ s.name }}"><i class="bi bi-arrow-repeat"></i> {{ s.name }} : ponów wszystkie ({{ s.count }})</button>{% endfor %}
     </div>
     {% endif %}
     <div class="card">
@@ -149,7 +149,7 @@
         at.send(url(b, 'retry'), 'POST', {}).then(reload).then(res => { if (!res.ok) b.disabled = !!res.reload; });
     }));
     document.querySelectorAll('[data-retry-shop]').forEach(b => b.addEventListener('click', () => {
-        if (!confirm('Ponowić wszystkie wysyłki do sklepu « ' + b.dataset.name + ' » (' + b.dataset.count + ') ? Wyjdą przy najbliższym przebiegu zadania planowanego.')) return;
+        if (!confirm('Ponowić wszystkie wysyłki do sklepu « ' + b.dataset.name + ' » (' + b.dataset.items + ') ? Wyjdą przy najbliższym przebiegu zadania planowanego.')) return;
         b.disabled = true;
         at.send('/ajax/communication/outbox/shop/' + b.dataset.retryShop + '/retry-all', 'POST', {}).then(reload).then(res => { if (!res.ok) b.disabled = false; });
     }));
