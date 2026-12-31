@@ -236,6 +236,9 @@ function bancRapports(string $m, string $chem, array $Q, $b, bool $magasin): ?ar
         return [200, ['success' => true, 'data' => $L]];
     }
     if ($chem === '/panel/shops/3/insights') {
+        // Comme en vrai (31/12/2026) : une route `/panel/…` ne répond qu'au compte TF Buddy du magasin ; sans lui, le
+        // franchisé n'a pas la comparaison des magasins (`tests_rapports.php` le vérifie côté cockpit).
+        if (!$magasin) { return [401, ['status' => 'error', 'description' => 'INVALID_TOKEN', 'code' => 'INVALID_TOKEN']]; }
         $I = bancRptInsights((int) ($Q['year'] ?? date('Y')), (int) ($Q['month'] ?? date('n')));
         return $I === null ? [422, ['success' => false, 'error' => 'INSUFFICIENT_DATA']] : [200, ['success' => true, 'data' => $I]];
     }

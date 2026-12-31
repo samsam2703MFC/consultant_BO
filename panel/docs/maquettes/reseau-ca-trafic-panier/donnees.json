@@ -1,0 +1,148 @@
+{
+  "source": "GET https://atelierby.tfbuddy.com/api/v1/shops/{s}/statistics/sales/kpis?date_from&date_to",
+  "lu": "2026-12-31, session cloud, GET de lecture seule par le proxy",
+  "magasins": {
+    "2": "Corbais",
+    "3": "Gosselies",
+    "4": "Halle",
+    "5": "Sombreffe"
+  },
+  "periodes": {
+    "mois": {
+      "du": "2026-12-01",
+      "au": "2026-12-30",
+      "shops": {
+        "2": {
+          "tickets": 9305,
+          "ca": 176834.04,
+          "products": 41017.001,
+          "avg_basket": 19,
+          "products_per_ticket": 4.41
+        },
+        "3": {
+          "tickets": 4779,
+          "ca": 78083.3,
+          "products": 21917,
+          "avg_basket": 16.34,
+          "products_per_ticket": 4.59
+        },
+        "4": {
+          "tickets": 5125,
+          "ca": 71815.64,
+          "products": 24775,
+          "avg_basket": 14.01,
+          "products_per_ticket": 4.83
+        },
+        "5": {
+          "tickets": 5310,
+          "ca": 72963.15,
+          "products": 23196,
+          "avg_basket": 13.74,
+          "products_per_ticket": 4.37
+        }
+      }
+    },
+    "moisN1": {
+      "du": "2025-12-01",
+      "au": "2025-12-30",
+      "shops": {
+        "2": {
+          "tickets": 9344,
+          "ca": 171814.9,
+          "products": 39808,
+          "avg_basket": 18.39,
+          "products_per_ticket": 4.26
+        },
+        "3": {
+          "tickets": 4490,
+          "ca": 71513.55,
+          "products": 16683,
+          "avg_basket": 15.93,
+          "products_per_ticket": 3.72
+        },
+        "4": {
+          "tickets": 0,
+          "ca": 0,
+          "products": 0,
+          "avg_basket": null,
+          "products_per_ticket": null
+        },
+        "5": {
+          "tickets": 5005,
+          "ca": 59119.12,
+          "products": 18426,
+          "avg_basket": 11.81,
+          "products_per_ticket": 3.68
+        }
+      }
+    },
+    "annee": {
+      "du": "2026-01-01",
+      "au": "2026-12-30",
+      "shops": {
+        "2": {
+          "tickets": 103262,
+          "ca": 1841682.86,
+          "products": 426422.997,
+          "avg_basket": 17.84,
+          "products_per_ticket": 4.13
+        },
+        "3": {
+          "tickets": 49166,
+          "ca": 695916.47,
+          "products": 191303,
+          "avg_basket": 14.15,
+          "products_per_ticket": 3.89
+        },
+        "4": {
+          "tickets": 44701,
+          "ca": 558502.98,
+          "products": 205466,
+          "avg_basket": 12.49,
+          "products_per_ticket": 4.6
+        },
+        "5": {
+          "tickets": 53917,
+          "ca": 658610.3,
+          "products": 206004,
+          "avg_basket": 12.22,
+          "products_per_ticket": 3.82
+        }
+      }
+    },
+    "anneeN1": {
+      "du": "2025-01-01",
+      "au": "2025-12-30",
+      "shops": {
+        "2": {
+          "tickets": 106371,
+          "ca": 1794508.01,
+          "products": 439607,
+          "avg_basket": 16.87,
+          "products_per_ticket": 4.13
+        },
+        "3": {
+          "tickets": 45064,
+          "ca": 653128.31,
+          "products": 195154,
+          "avg_basket": 14.49,
+          "products_per_ticket": 4.33
+        },
+        "4": {
+          "tickets": 0,
+          "ca": 0,
+          "products": 0,
+          "avg_basket": null,
+          "products_per_ticket": null
+        },
+        "5": {
+          "tickets": 37877,
+          "ca": 438475.21,
+          "products": 145293,
+          "avg_basket": 11.58,
+          "products_per_ticket": 3.84
+        }
+      }
+    }
+  }
+}
