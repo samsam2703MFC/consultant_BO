@@ -138,6 +138,9 @@ try {
     $f = $by['franchise:11'];
     expectSs($f['what'] === 'Proforma FP-7 · zamówienie ORD-1' && $f['customer'] === 'Klient A' && $f['customer_id'] === 51 && $f['kind_label'] === 'Proforma → sklep (plik PDF)',
         'franchise: proforma number from its uuid, order, shop customer');
+    $net = App\Services\Communication\SendStatusService::networkText('shipment', "Failed to connect to 127.0.0.1 port 9999 after 0 ms: Couldn't connect to server");
+    expectSs($net === 'Sklep nie odpowiada, spróbuj za kilka minut.' && App\Services\Communication\SendStatusService::networkText('shipment', 'HTTP 503: niedostępny') === null
+        && str_starts_with((string) App\Services\Communication\SendStatusService::networkText('email', 'Connection timed out'), 'Serwer odbiorcy'), 'no connection : Polish sentence, other errors unchanged');
     expectSs(str_starts_with($f['error'], 'AWS PutObject : HTTP 403 AccessDenied') && !str_contains($f['error'], 'arn:') && !str_contains($f['error'], '901170572175'),
         'AWS error summarised without the account or IAM user');
     $dump = json_encode($o['items']);

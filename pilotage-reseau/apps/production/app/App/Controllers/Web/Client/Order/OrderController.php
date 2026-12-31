@@ -295,7 +295,7 @@ class OrderController extends BaseController
                 // Bez połączenia z systemem franczyzy (np. kopia testowa bez danych dostępowych) zamówienie
                 // ma się otworzyć: cennik zostaje pusty, a użytkownik widzi dlaczego.
                 $data['price_list'] = [];
-                $this->errors[] = 'Cennik franczyzobiorcy jest niedostępny (' . $e->getMessage() . '): nie można teraz dodać produktów do zamówienia.';
+                $this->errors[] = self::priceListDown($e->getMessage());
             }
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
@@ -397,7 +397,7 @@ class OrderController extends BaseController
                 // Bez połączenia z systemem franczyzy (np. kopia testowa bez danych dostępowych) zamówienie
                 // ma się otworzyć: cennik zostaje pusty, a użytkownik widzi dlaczego.
                 $data['price_list'] = [];
-                $this->errors[] = 'Cennik franczyzobiorcy jest niedostępny (' . $e->getMessage() . '): nie można teraz dodać produktów do zamówienia.';
+                $this->errors[] = self::priceListDown($e->getMessage());
             }
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
@@ -512,6 +512,14 @@ class OrderController extends BaseController
         } catch (\Throwable $e) {
             return $this->shipmentError($e, (int) $id);
         }
+    }
+
+    /** Cennik sklepu nieodczytany : zdanie bez kodu technicznego (kod jest w dzienniku serwera, ExternalPriceListService). */
+    private static function priceListDown(string $code): string
+    {
+        return (in_array($code, ['INVALID_WEBHOOK_URL', 'INVALID_SECRET', 'MISSING_CLIENT_CREDENTIALS', 'CLIENT_NOT_INTEGRATED'], true)
+            ? 'Brak danych połączenia ze sklepem w karcie klienta.' : 'Sklep nie odpowiada, spróbuj za kilka minut.')
+            . ' Bez jego cennika nie można dodać produktów do zamówienia.';
     }
 
     /** Cena 0 poza zamówieniem darmowym : powód odmowy z nazwami produktów (przeglądarka pyta już przed wysłaniem). */

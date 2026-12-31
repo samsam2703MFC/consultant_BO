@@ -381,7 +381,7 @@ final class SendStatusService
             'id' => (int) $row['id'], 'kind' => (string) $row['kind'], 'status' => (string) $row['status'],
             'state' => $error ? 'error' : 'stuck',
             'attempts' => $row['attempts'] === null ? null : (int) $row['attempts'],
-            'error' => self::sanitize((string) ($row['error'] ?? '')),
+            'error' => self::sanitize((string) ($row['error'] ?? '')), 'error_text' => self::networkText($source, (string) ($row['error'] ?? '')),
             'created_at' => $row['created_at'], 'last_at' => (string) $row['last_at'],
             // Réessayé tout seul plus tard (plusieurs refus déjà) : quand.
             'retry_at' => $next && strtotime((string) $next) > $now->getTimestamp() ? (string) $next : null,
@@ -389,6 +389,13 @@ final class SendStatusService
             'customer' => $extra['customer'] ?? null, 'customer_id' => $extra['customer_id'] ?? null, 'recipient' => $extra['recipient'] ?? null,
             'can_retry' => !in_array($source, ['shops', 'departure'], true) && ($error || ($next && strtotime((string) $next) > $now->getTimestamp())), 'can_resolve' => $error, 'last_action' => null,
         ];
+    }
+
+    /** Brak połączenia (tekst curl po angielsku) : zdanie po polsku, oryginał zostaje w « szczegóły ». Inny błąd : null. */
+    public static function networkText(string $source, string $error): ?string
+    {
+        if (!preg_match('/failed to connect|could not resolve|couldn\'t connect|connection (refused|reset|timed out)|timed? ?out|empty reply from server|ssl (connect|certificate)|network is unreachable/i', $error)) return null;
+        return (in_array($source, [...self::TO_SHOP, 'shops'], true) ? 'Sklep nie odpowiada' : 'Serwer odbiorcy nie odpowiada') . ', spróbuj za kilka minut.';
     }
 
     /** Message d'erreur montrable : sans jetons, signatures ni paramètres de requête, 300 caractères au plus. */
