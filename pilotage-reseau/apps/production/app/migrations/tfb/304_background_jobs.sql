@@ -35,3 +35,17 @@ DEALLOCATE PREPARE stmt;
 -- Stan wysyłek : dziennik działań dla decyzji reklamacji (wartość dodana na końcu, istniejące bez zmian).
 ALTER TABLE n_send_issue_action
     MODIFY source ENUM('email','franchise','shipment','monitoring','automation','shops','supplement','complaint') NOT NULL;
+
+-- MySQL 8 : 259 i 260 utworzyły tabele bez COLLATE (utf8mb4_0900_ai_ci) ; porównanie z tabelą complaint (« Ponów » w « Stan
+-- wysyłek ») kończyło się błędem 1267. Kolacja jak w pozostałych tabelach ; na MariaDB już jest taka, nic się nie zmienia.
+SET @c := (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_complaint_shop_sync' AND TABLE_COLLATION <> 'utf8mb4_general_ci');
+SET @sql := IF(@c = 1, 'ALTER TABLE n_complaint_shop_sync CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci', 'DO 0');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @c := (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_complaint_external_decision' AND TABLE_COLLATION <> 'utf8mb4_general_ci');
+SET @sql := IF(@c = 1, 'ALTER TABLE n_complaint_external_decision CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci', 'DO 0');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
