@@ -1980,6 +1980,10 @@ tâches de poste `n_position_task.title_pl`, descriptions des paramètres `n_pro
 `result_json` (compteurs et codes d'erreur ; jamais de contenu, d'adresse ni de secret). Écrit par `CronRunService::track()`, qui
 tient un verrou de base par opération et par portée ; lu par `SynchronizationStatusService`. Repris de l'ERP d'origine, même forme.
 
+## Récupération des boutiques : réclamations et confirmations (migration 286)
+
+`n_order_collect_issue.kind` accepte quatre natures de plus, montrées dans Stan wysyłek › Sklepy : `ack` (la boutique n'a pas confirmé les commandes prises ou refusées), `complaint_pull`, `complaint_import`, `complaint_ack` (la même chose pour les réclamations ; `order_key` = clé CMP-… de la réclamation, uuid à défaut ; `done` ou `fail` pour les deux `ack`). Mêmes règles que la migration 090 : un cas par boutique et par objet, fermé seul au succès suivant. Sans la migration, l'import marche : le cas reste seulement dans le journal du serveur.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

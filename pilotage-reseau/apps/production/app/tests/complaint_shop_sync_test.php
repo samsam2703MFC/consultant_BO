@@ -19,6 +19,10 @@ require_once __DIR__ . '/../App/Repositories/Complaint/ComplaintRepository.php';
 require_once __DIR__ . '/../App/Repositories/Complaint/ComplaintShopSyncRepository.php';
 require_once __DIR__ . '/../App/Repositories/Client/Complaint/ComplaintAttachmentRepository.php';
 require_once __DIR__ . '/../App/Services/Client/Complaint/ComplaintService.php';
+require_once __DIR__ . '/../App/Repositories/Workshop/WorkshopRepository.php';
+require_once __DIR__ . '/../App/Repositories/Client/Order/OrderCollectIssueRepository.php';
+require_once __DIR__ . '/../App/Services/Client/CollectorRunReport.php';
+require_once __DIR__ . '/../App/Services/Client/CollectorRetryBatch.php';
 require_once __DIR__ . '/../App/Services/Client/Complaint/ComplaintCollectorService.php';
 
 use App\Repositories\Client\ClientRepository;
@@ -66,6 +70,28 @@ final class MemSync extends ComplaintShopSyncRepository
     public function recordExternal(array $row): void { $this->external[] = $row; }
 }
 /** Le panel simulé : rend la réponse préparée et garde ce qui lui a été envoyé. */
+/** Stan wysyłek (n_order_collect_issue) en mémoire ; $broken : table absente, l'import continue. */
+final class MemIssuesPdo extends PDO
+{
+    public array $open = [];
+    public array $closed = [];
+    public bool $broken = false;
+    public function __construct() {}
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        if ($this->broken) { throw new PDOException('n_order_collect_issue missing'); }
+        return new class($this, $query) extends PDOStatement {
+            public function __construct(private MemIssuesPdo $o, private string $sql) {}
+            public function execute(?array $params = null): bool
+            {
+                if (str_starts_with($this->sql, 'INSERT')) { $this->o->open[] = [$params[2], $params[3], $params[6]]; }
+                else { $this->o->closed[] = [$params[1], $params[2] ?? null]; }
+                return true;
+            }
+        };
+    }
+}
+
 final class PanelStub extends ComplaintCollectorService
 {
     public array $reply = [200, '{"ok":true}', null];
@@ -119,7 +145,8 @@ $sync = new MemSync();
 $ref = new ReflectionClass(PanelStub::class);
 $svc = $ref->newInstanceWithoutConstructor();
 $parent = new ReflectionClass(ComplaintCollectorService::class);
-foreach (['complaintRepository' => $complaints, 'clientRepository' => $clients, 'shopSync' => $sync] as $prop => $val) {
+foreach (['complaintRepository' => $complaints, 'clientRepository' => $clients, 'shopSync' => $sync,
+    'issues' => new App\Repositories\Client\Order\OrderCollectIssueRepository($issuesPdo = new MemIssuesPdo())] as $prop => $val) {
     $parent->getProperty($prop)->setValue($svc, $val);
 }
 
@@ -189,6 +216,21 @@ check(count($R['errors']) === 1 && str_contains($R['errors'][0], 'Max & Sandra S
 $T = ComplaintCollectorService::reportText($R);
 check(str_contains($T, 'Ze sklepów : 4') && str_contains($T, 'Nowe w ERP (1)') && str_contains($T, 'Już były w ERP (1)')
     && str_contains($T, 'CMP-3-4E6379CA342BBDBF — zamówienie sklepu nie istnieje w ERP (ORDER_NOT_FOUND)'), 'le texte du rapport', $T);
+check(array_map(fn($c) => [$c[0], $c[1]], $issuesPdo->open) === [['complaint_import', 'CMP-3-4E6379CA342BBDBF'], ['complaint_import', 'u-x'], ['complaint_ack', 'done']]
+    && str_contains($issuesPdo->open[0][2], 'zamówienie sklepu nie istnieje w ERP') && in_array(['complaint_import', 'CMP-3-5C8897DBD356F500'], $issuesPdo->closed, true),
+    'les échecs sont notés dans Stan wysyłek, le cas d’une réclamation passée se ferme', json_encode($issuesPdo->open));
+$issuesPdo->broken = true;
+$R = $svc->runManualCollector();
+check(count($R['known']) + count($R['new']) === 2 && count($R['failed']) === 2, 'sans la table, l’import continue', json_encode($R));
+$issuesPdo->broken = false;
+$why = fn(string $code) => ComplaintCollectorService::reportText(['shops' => 1, 'pulled' => 1, 'failed' => [['key' => 'CMP-1', 'reason' => $code]]]);
+foreach (['COMPLAINT_SCOPE_MISMATCH' => 'innego sklepu, dostawy lub palety', 'INVALID_DELIVERY_CLAIM' => 'niepełne dane dostawy', 'INVALID_PALLET_WITHDRAWAL' => 'nieprawidłowe wycofanie',
+    'PALLET_WITHDRAWAL_REQUIRES_REVIEW' => 'sprawdź ręcznie', 'DELIVERY_CLAIM_SCHEMA_NOT_READY' => 'brak migracji bazy'] as $code => $text) {
+    check(str_contains($why($code), $text), "réclamation de livraison : {$code} dit en clair", $why($code));
+}
+$svc->byUrl = ['/complaints/pull' => [200, '<html>Maintenance</html>', null]];
+$R = $svc->runManualCollector();
+check(count($R['errors']) === 1 && str_contains($R['errors'][0], 'bez listy reklamacji'), 'une page qui n’est pas du JSON n’est pas « rien à prendre »', json_encode($R['errors']));
 $svc->byUrl = ['/complaints/pull' => [200, '{"items":[]}', null]];
 $R = $svc->runManualCollector();
 check($R['pulled'] === 0 && str_contains(ComplaintCollectorService::reportText($R), 'Sklepy nie mają reklamacji do pobrania'), 'rien à prendre : dit comme tel', ComplaintCollectorService::reportText($R));

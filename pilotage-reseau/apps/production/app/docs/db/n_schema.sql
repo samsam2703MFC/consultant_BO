@@ -622,7 +622,7 @@ CREATE TABLE `n_order_collect_issue` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `id_customer` int(11) DEFAULT NULL,
   `shop_uid` varchar(64) NOT NULL DEFAULT '',
-  `kind` enum('config','pull','import','unknown_product') NOT NULL,
+  `kind` enum('config','pull','import','unknown_product','ack','complaint_pull','complaint_import','complaint_ack') NOT NULL,
   `order_key` varchar(128) DEFAULT NULL,
   `id_order` int(11) DEFAULT NULL,
   `dedup_key` char(64) NOT NULL,

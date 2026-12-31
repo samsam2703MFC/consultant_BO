@@ -13,13 +13,18 @@ final class CollectorRunReport
         'INSERT_COMPLAINT_ATTACHMENT_ERROR', 'INSERT_COMPLAINT_ERROR', 'INSERT_ORDER_ERROR',
         'INSERT_ORDER_PRODUCT_ERROR', 'INSERT_PROFORMA_ERROR'];
 
+    /** Reasons known only to this ERP: shown in the history, never sent to the shop API (see receiptCode). */
+    private const LOCAL_CODES = ['BAD_DATE', 'COMPLAINT_SCOPE_MISMATCH', 'INVALID_DELIVERY_CLAIM', 'DELIVERY_CLAIM_SCHEMA_NOT_READY',
+        'DELIVERY_SHIPMENT_UNKNOWN', 'DELIVERY_SHOP_MISMATCH', 'DELIVERY_DOCUMENT_MISMATCH', 'DELIVERY_PALLET_UNKNOWN',
+        'DELIVERY_ORDER_MISMATCH', 'INVALID_PALLET_WITHDRAWAL', 'PALLET_WITHDRAWAL_REQUIRES_REVIEW', 'UPDATE_COMPLAINT_ERROR'];
+
     /** Bounded, allowlisted history diagnostics; never persist payloads, URLs or exception messages. */
     public static function safeErrors(mixed $errors): array
     {
         if (!is_array($errors)) { return []; }
         $safe=[];
         $phases=['clients','configuration','collect','pull','item','import','ack_done','ack_fail'];
-        $codes=array_merge(self::IMPORT_CODES,['IMPORT_FAILED','CLIENTS_UNAVAILABLE','INVALID_CREDENTIALS_JSON',
+        $codes=array_merge(self::IMPORT_CODES,self::LOCAL_CODES,['IMPORT_FAILED','CLIENTS_UNAVAILABLE','INVALID_CREDENTIALS_JSON',
             'INVALID_WEBHOOK_URL','INVALID_SECRET','MISSING_SHOP_UID','COLLECT_FAILED','COLLECT_EXCEPTION',
             'TRANSPORT_ERROR','HTTP_ERROR','INVALID_JSON','INVALID_RESPONSE','INVALID_RETRY_RESPONSE',
             'INVALID_ITEM','RETRY_PROTOCOL_MISMATCH']);
@@ -100,28 +105,60 @@ final class CollectorRunReport
         return $items;
     }
 
-    public function acknowledge(int $httpCode, string $body, ?string $transportError, string $action, int $keysCount): void
+    /**
+     * $strict: the reply must be {"ok":true,"updated":n}. Off for an API that did not announce the retry protocol: its exact
+     * reply is not documented, so any 2xx counts as before, unless it says "ok": false or is not JSON at all (error page).
+     */
+    public function acknowledge(int $httpCode, string $body, ?string $transportError, string $action, int $keysCount, bool $strict = true): bool
     {
         if ($transportError || $httpCode < 200 || $httpCode >= 300) {
             $this->error('ack_' . $action, $transportError ? 'TRANSPORT_ERROR' : 'HTTP_ERROR', $httpCode);
-            return;
+            return false;
         }
         $decoded = json_decode($body, true);
-        if (json_last_error() !== JSON_ERROR_NONE) {
+        if (json_last_error() !== JSON_ERROR_NONE && ($strict || trim($body) !== '')) {
             $this->error('ack_' . $action, 'INVALID_JSON', $httpCode);
-            return;
+            return false;
         }
-        if (!is_array($decoded) || ($decoded['ok'] ?? null) !== true
-            || !isset($decoded['updated']) || !is_int($decoded['updated']) || $decoded['updated'] < 0) {
+        $valid = $strict
+            ? is_array($decoded) && ($decoded['ok'] ?? null) === true && is_int($decoded['updated'] ?? null) && $decoded['updated'] >= 0
+            : !is_array($decoded) || ($decoded['ok'] ?? null) !== false;
+        if (!$valid) {
             $this->error('ack_' . $action, 'INVALID_RESPONSE', $httpCode);
-            return;
+            return false;
         }
         // Count accepted keys, not changed rows: an idempotent ACK may return updated=0.
         $this->increment('ack_' . $action, $keysCount);
+        return true;
     }
 
+    /** Our importers add a detail after the code ("BAD_DATE: 30.11.2026"): only the code is kept. */
     public static function exceptionCode(\Throwable $exception): string
     {
-        return in_array($exception->getMessage(), self::IMPORT_CODES, true) ? $exception->getMessage() : 'IMPORT_FAILED';
+        $code = explode(':', $exception->getMessage(), 2)[0];
+        return in_array($code, self::IMPORT_CODES, true) || in_array($code, self::LOCAL_CODES, true) ? $code : 'IMPORT_FAILED';
+    }
+
+    /** The code sent back to the shop API in a failure receipt: only codes shared by both sides. */
+    public static function receiptCode(\Throwable $exception): string
+    {
+        $code = self::exceptionCode($exception);
+        if ($code === 'BAD_DATE') { return 'INVALID_ORDER_DATE'; }
+        return in_array($code, self::IMPORT_CODES, true) ? $code : 'IMPORT_FAILED';
+    }
+
+    /** What is missing on the client card to reach its shop (code), or null. */
+    public static function configurationError(array $client): ?string
+    {
+        $credentials = json_decode((string) ($client['credentials'] ?? ''), true);
+        if (!is_array($credentials)) { return 'INVALID_CREDENTIALS_JSON'; }
+        $url = $credentials['webhooks_base_url'] ?? null;
+        $secret = $credentials['secret'] ?? null;
+        return match (true) {
+            !is_string($url) || !filter_var($url, FILTER_VALIDATE_URL) => 'INVALID_WEBHOOK_URL',
+            !is_string($secret) || !preg_match('/^[0-9a-f]{64}$/iD', $secret) => 'INVALID_SECRET',
+            (string) ($client['franchisee_uid'] ?? '') === '' => 'MISSING_SHOP_UID',
+            default => null,
+        };
     }
 }
