@@ -104,7 +104,7 @@ try {
     $check((new FinalProductRepository($pdo))->update(1, ['name' => 'Tarta']) === true, 'przed migracją : zapis produktu działa');
 
     $migrate = function () use ($pdo, $file): void {
-        foreach (['284_synchronization_history', '287_franchise_connection', '288_final_product_soft_delete'] as $m)
+        foreach (['284_synchronization_history', '287_franchise_connection', '288_final_product_soft_delete', '292_franchise_prices'] as $m)
             foreach (MigrationRunner::splitStatements($file("migrations/tfb/{$m}.sql")) as $st) $pdo->exec($st);
     };
     $migrate();

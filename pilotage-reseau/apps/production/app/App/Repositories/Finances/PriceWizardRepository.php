@@ -196,6 +196,7 @@ final class PriceWizardRepository extends WorkshopRepository
                 (SELECT COUNT(*) FROM n_price_publication_client c WHERE c.id_publication = p.id AND c.email_status = 'queued') AS emails_queued,
                 (SELECT COUNT(*) FROM n_price_publication_client c WHERE c.id_publication = p.id AND c.site = 1) AS sites,
                 (SELECT COUNT(*) FROM n_price_publication_client c WHERE c.id_publication = p.id AND c.site_status = 'sent') AS sites_sent,
+                (SELECT COUNT(*) FROM n_price_publication_client c WHERE c.id_publication = p.id AND c.site_status = 'network') AS sites_network,
                 (SELECT COUNT(*) FROM n_price_publication_client c WHERE c.id_publication = p.id AND c.site_status IN ('failed', 'no_site')) AS sites_failed,
                 (SELECT COUNT(*) FROM n_price_publication_item i WHERE i.id_publication = p.id AND i.status = 'skipped') AS skipped
             FROM n_price_publication p LEFT JOIN user u ON u.id = p.created_by LEFT JOIN user cu ON cu.id = p.cancelled_by

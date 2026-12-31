@@ -3,24 +3,33 @@ namespace App\Services\Finances;
 
 use App\Exceptions\CustomException;
 use App\Repositories\Client\ClientRepository;
+use App\Repositories\Integration\FranchisePriceChannel;
 
 class PricelistPusher
 {
+    /** Ceny tego sklepu ustawia Cennik franczyzowy : druga droga nadpisałaby je całym cennikiem. */
+    public const NETWORK_PRICES = 'NETWORK_PRICE_SCHEDULE';
 
     private ClientProductPriceService $clientProductPriceService;
     private ClientRepository $clientRepository;
+    private FranchisePriceChannel $channel;
 
     public function __construct(
         ClientProductPriceService $clientProductPriceService,
-        ClientRepository $clientRepository
+        ClientRepository $clientRepository,
+        FranchisePriceChannel $channel
     )
     {
+        $this->channel = $channel;
         $this->clientProductPriceService = $clientProductPriceService;
         $this->clientRepository = $clientRepository;
     }
 
     public function pushPriceList($idClient)
     {
+        if (isset($this->channel->customers()[(int) $idClient])) {
+            throw new CustomException(self::NETWORK_PRICES, 'errors', 409);
+        }
 // 1) Klient i podstawowe dane
         $client = $this->clientRepository->first(['id' => $idClient]);
         if (!$client || empty($client['franchisee_uid'])) {

@@ -6,6 +6,7 @@ namespace App\Services\Finances;
 use App\Exceptions\CustomException;
 use App\Repositories\Communication\CommunicationTemplateRepository;
 use App\Repositories\Finances\PriceWizardRepository;
+use App\Repositories\Integration\FranchisePriceChannel;
 use App\Services\Communication\MailEventSource;
 use App\Services\Communication\OutgoingMessageService;
 use App\Services\Communication\TemplateRenderer;
@@ -16,7 +17,9 @@ use App\Services\Product\Price\ClientPriceListService;
  *  1. e-mail z cennikiem od daty (PDF w języku klienta) notice_days przed datą — adres wg Dystrybucji dokumentów ;
  *  2. w dniu zmiany : ceny standardowe i ceny klientów z planu (tylko gdy w bazie jest nadal cena z planu) ;
  *     klient, który dostał już e-mail z tym cennikiem, nie dostaje drugiego « nowy cennik » (stan cennika zapisany) ;
- *  3. cennik na stronę franczyzy (webhook cennika, PricelistPusher) : ponowienia co przebieg, najwyżej SITE_ATTEMPTS.
+ *  3. cennik na stronę franczyzy (webhook cennika, PricelistPusher) : ponowienia co przebieg, najwyżej SITE_ATTEMPTS ;
+ *     klient sieci z aktywnym połączeniem (FranchisePriceChannel) : nic nie idzie (« network »), cenę w sklepie ustawia osoba
+ *     w Cenniku franczyzowym — detail() podaje, które produkty.
  * Kopia testowa : poczta log_only, klucze franczyzy wyczyszczone → strona « no_site », nic nie wychodzi.
  * [351] Ścieżka cen, krok 4 : « Wyślij teraz » (sendNow) kolejkuje e-maile publikacji od razu, przez notice().
  */
@@ -34,6 +37,7 @@ final class PricePublicationService
         private PricelistPusher $pusher,
         private MailEventSource $events,
         private PriceWizardService $wizard,
+        private FranchisePriceChannel $channel,
     ) {
     }
 
@@ -50,8 +54,7 @@ final class PricePublicationService
             if ($this->apply($id) !== null) $out['applied']++;
         }
         foreach ($this->repo->pendingSites() as $s) {
-            $this->pushSite((int) $s['id_publication'], (int) $s['id_customer'], (int) $s['site_attempts']);
-            $out['sites']++;
+            if ($this->pushSite((int) $s['id_publication'], (int) $s['id_customer'], (int) $s['site_attempts']) !== 'network') $out['sites']++;
         }
         return $out;
     }
@@ -114,6 +117,10 @@ final class PricePublicationService
         try {
             $ok = $this->pusher->pushPriceList($customerId);
         } catch (CustomException $e) {
+            if ($e->getMessage() === PricelistPusher::NETWORK_PRICES) {
+                $this->repo->updateClient($publicationId, $customerId, ['site_status' => 'network', 'site_note' => 'Cenę w sklepie ustawia się w Cenniku franczyzowym.', 'site_at' => $now]);
+                return 'network';
+            }
             $note = in_array($e->getMessage(), ['MISSING_CLIENT', 'MISSING_CLIENT_CREDENTIALS'], true)
                 ? 'Brak połączenia ze stroną franczyzy (klucz webhooka cennika).' : $e->getMessage();
             $this->repo->updateClient($publicationId, $customerId, ['site_status' => 'no_site', 'site_note' => mb_substr($note, 0, 250), 'site_at' => $now, 'site_attempts' => $attempts + 1]);
@@ -136,12 +143,18 @@ final class PricePublicationService
     /** Lista publikacji (zaplanowane najpierw). */
     public function publications(): array
     {
-        return array_map(fn($p) => $p + ['notice_date' => date('Y-m-d', strtotime($p['effective_date'] . ' -' . (int) $p['notice_days'] . ' days'))], $this->repo->publications());
+        $network = $this->channel->customers();
+        return array_map(function (array $p) use ($network): array {
+            // Zaplanowana : decyduje dzień zmiany, tu stan na dziś.
+            if ($p['status'] === 'planned' && $network) $p['sites_network'] = count(array_filter($this->repo->clients((int) $p['id']), fn($c) => (int) $c['site'] && isset($network[(int) $c['id_customer']])));
+            return $p + ['notice_date' => date('Y-m-d', strtotime($p['effective_date'] . ' -' . (int) $p['notice_days'] . ' days'))];
+        }, $this->repo->publications());
     }
 
     /**
      * Szczegóły : ceny standardowe, klienci (e-mail, strona) i liczba cen klientów ; [351] krok 4 ścieżki : język
      * i adres e-maila klienta (wysłany : adres z wysyłki, czekający : adres wg Dystrybucji dokumentów), data e-maila.
+     * network_prices : ceny do ustawienia ręcznie w Cenniku franczyzowym.
      */
     public function detail(int $id): array
     {
@@ -153,16 +166,38 @@ final class PricePublicationService
         $rows = $this->repo->clients($id);
         $customers = $this->repo->customers(array_map(fn($c) => (int) $c['id_customer'], $rows));
         $clients = [];
+        $network = $p['status'] === 'cancelled' ? [] : $this->channel->customers();
+        // Zakończone starą drogą przed włączeniem połączenia (wysłane albo nie) : stara cena nie wraca jako podpowiedź.
+        foreach ($rows as $c) if (!(int) $c['site'] || !in_array($c['site_status'], [null, 'retry', 'network'], true)) unset($network[(int) $c['id_customer']]);
         foreach ($rows as $c) {
             $cu = $customers[(int) $c['id_customer']] ?? [];
             $lang = strtolower((string) ($cu['communication_lang'] ?? ''));
             $address = '';
             if ($c['email_status'] === 'queued') $address = (string) $c['email_note'];
             elseif ((int) $c['email'] === 1 && $c['email_status'] === null && $cu) $address = $this->wizard->priceAddress((int) $c['id_customer'], $cu);
-            $clients[] = $c + ['prices' => $perClient[(int) $c['id_customer']] ?? 0, 'lang' => in_array($lang, ['fr', 'nl', 'pl', 'en'], true) ? $lang : 'fr', 'address' => $address];
+            $clients[] = $c + ['prices' => $perClient[(int) $c['id_customer']] ?? 0, 'lang' => in_array($lang, ['fr', 'nl', 'pl', 'en'], true) ? $lang : 'fr', 'address' => $address,
+                'network' => $network[(int) $c['id_customer']]['network'] ?? null];
         }
         $p['notice_date'] = date('Y-m-d', strtotime($p['effective_date'] . ' -' . (int) $p['notice_days'] . ' days'));
-        return ['publication' => $p, 'standard' => $standard, 'clients' => $clients];
+        return ['publication' => $p, 'standard' => $standard, 'clients' => $clients, 'network_prices' => self::networkPrices($items, $network)];
+    }
+
+    /**
+     * Produkty publikacji do ustawienia w Cenniku franczyzowym : sieć ma tam jedną cenę dla wszystkich sklepów, więc cenę
+     * podpowiadamy tylko, gdy jej klienci mają w publikacji tę samą.
+     * @return list<array{connection_id:int, network:string, id_product:int, name:string, price:?string}>
+     */
+    private static function networkPrices(array $items, array $network): array
+    {
+        $out = [];
+        foreach ($items as $i) {
+            if (($n = $network[(int) $i['id_customer']] ?? null) === null) continue;
+            $key = $n['connection_id'] . ':' . $i['id_product'];
+            $price = number_format((float) $i['new_price'], 2, '.', '');
+            $out[$key] ??= $n + ['id_product' => (int) $i['id_product'], 'name' => (string) $i['name'], 'price' => $price];
+            if ($out[$key]['price'] !== $price) $out[$key]['price'] = null;
+        }
+        return array_values($out);
     }
 
     /**
