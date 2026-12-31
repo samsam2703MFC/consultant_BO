@@ -38,7 +38,7 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
         if (url.pathname === '/ajax/shipments/clients') return json(route, 200, [1, 2, 3].map((id) => ({ id_customer: id, company: 'Klient ' + id })));
         if (url.pathname === '/ajax/shipments/pending-products') return json(route, 200, { products: [{ id_product: 1, product_name: 'Bułka', quantity_ordered: 2, quantity_scanned: 2, quantity_diff: 0 }],
-            has_pallets: true, all_complete: true, other_dates: [], day_orders: [], shipped_today: q.get('client_id') === '2' ? [{ id: 90, wdt: '2026512' }] : [],
+            has_pallets: true, all_complete: true, other_dates: [], open_pallets: q.get('client_id') === '3' ? [44] : [], day_orders: [], shipped_today: q.get('client_id') === '2' ? [{ id: 90, wdt: '2026512' }] : [],
             late_orders: q.get('client_id') === '1' ? [{ id: 71, shipping_date: '2026-12-10', cartons: 1, reference: '' }, { id: 72, shipping_date: '2026-12-09', cartons: 2, reference: '' }] : [] });
         if (url.pathname === '/ajax/shipments/planned-vehicles') return json(route, 200, { data: { 1: { id_carrier: 1, id_vehicle: 5 }, 2: { id_carrier: 1, id_vehicle: 5 }, 3: { id_carrier: 1, id_vehicle: 5 } } });
         if (url.pathname === '/ajax/shipments/last-carrier') return json(route, 200, { data: null });
@@ -71,6 +71,7 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
     await next();
     await page.waitForSelector('[data-late="1:71"]');
     check((await page.innerText('#swClients')).includes('ma już wysyłkę na ten dzień (#90, WDT 2026512)'), 'wcześniejsza wysyłka dnia pokazana');
+    check((await page.innerText('#swClients')).includes('Paleta w przygotowaniu (#44)'), 'paleta w przygotowaniu : ostrzeżenie');
     await page.selectOption('[data-late="1:71"]', 'now');
     await page.selectOption('[data-late="1:72"]', 'past');
     if (process.argv[2]) await page.screenshot({ path: process.argv[2].replace('.png', '-1.png'), fullPage: true });

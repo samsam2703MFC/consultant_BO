@@ -142,6 +142,12 @@ class ShippingService
         return $this->requests->ofDay(ShipmentRequestRepository::SHIPMENT, $customerId, $date);
     }
 
+    /** @return list<int> palettes de ce jour encore en préparation (absentes des documents) */
+    public function openPallets(int $customerId, string $date): array
+    {
+        return $this->paletDeliveryRepository->openPallets($customerId, $date);
+    }
+
     /** Palettes à expédier, verrouillées ; refus clair quand rien ne peut partir. @return list<int> */
     private function readyPallets(int $customerId, string $date): array
     {
@@ -206,7 +212,8 @@ class ShippingService
         // Cennik de la boutique avant la transaction : jusqu'à 20 s d'attente sans aucun verrou sur les tables.
         $shopPrices = !empty($customer['franchisee_uid']) && $this->requests->hasReadyPallets($customerId, $date) ? $this->prices->fetch($customerId, $date) : null;
         $confirmed = is_array($data['confirm_stored_prices'] ?? null) ? array_map('intval', $data['confirm_stored_prices']) : [];
-        $id = $this->requests->numbering(fn() => $this->transactionManager->execute(function () use ($data, $excluded, $customerId, $date, $key, $shopPrices, $confirmed, &$shipped, &$wdtId, &$integrated, &$network) {
+        // Pas de fonction fléchée ici : elle copierait $shipped, $wdtId… et aucun avis ne partirait.
+        $create = function () use ($data, $excluded, $customerId, $date, $key, $shopPrices, $confirmed, &$shipped, &$wdtId, &$integrated, &$network) {
             $pallets = $this->readyPallets($customerId, $date);
 
             $carrier_sec_data = [
@@ -422,7 +429,8 @@ class ShippingService
             }
 
             return $shipmentLogId;
-        }));
+        };
+        $id = $this->requests->numbering(fn() => $this->transactionManager->execute($create));
         $this->notify((int) $id, $wdtId, $data, (bool) $shipped, $integrated, $network);
         return $id;
     }
@@ -441,6 +449,13 @@ class ShippingService
                     : ($orderIds ? $this->fulfilment->queueShopNotices($orderIds)
                     // Second départ du jour sans commande à rattacher : le sklep ne reçoit rien pour ce WDT.
                     : [['id_order' => 0, 'status' => 'error', 'code' => 'WDT_WITHOUT_ORDERS', 'message' => 'WDT bez zamówień do powiadomienia sklepu (zamówienia dnia już wysłane).']]);
+                foreach ($this->lastShopNotices as &$n) {
+                    // Domówienie : l'avis ne connaît que « reference » ; sans clé, la boutique ne sait pas qu'il est parti.
+                    if (!in_array($n['code'], ['NOT_IN_SHIPMENT', 'MISSING_ORDER_KEY'], true) || !$n['id_order']) continue;
+                    if (empty($this->clientOrderRepository->first(['id' => $n['id_order']])['supplement_order_key'])) continue;
+                    $n = ['id_order' => $n['id_order'], 'status' => 'error', 'code' => 'SUPPLEMENT_NOT_ANNOUNCED', 'message' => 'domówienie #' . $n['id_order'] . ' : sklep nie wie, że wyjechało — powiadom go sam'];
+                }
+                unset($n);
             } catch (\Throwable $e) {
                 $this->lastShopNotices = [['id_order' => 0, 'status' => 'error', 'code' => 'SHOP_NOTICE_FAILED']];
             }

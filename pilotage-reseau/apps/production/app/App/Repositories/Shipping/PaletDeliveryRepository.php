@@ -66,6 +66,13 @@ class PaletDeliveryRepository extends BaseRepository
         return $this->query($sql, ['shipping_date' => $shippingDate]);
     }
 
+    /** Palety klienta jeszcze w przygotowaniu tego dnia : nie wejdą do dokumentów. @return list<int> */
+    public function openPallets(int $customerId, string $deliveryDate): array
+    {
+        $rows = $this->query('SELECT id_palet FROM palets_delivery WHERE id_customer = :customer AND delivery_date = :day AND status = 1 ORDER BY id_palet', ['customer' => $customerId, 'day' => $deliveryDate]);
+        return array_map('intval', array_column(is_array($rows) ? $rows : [], 'id_palet'));
+    }
+
     /**
      * Porównuje to, co obejmą dokumenty : produkty zamówień, które weźmie WDT tego dnia (bez wysłanych i anulowanych),
      * z kartonami na paletach gotowych i jeszcze niewysłanych.

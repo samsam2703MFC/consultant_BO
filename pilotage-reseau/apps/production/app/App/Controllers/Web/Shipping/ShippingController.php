@@ -61,6 +61,7 @@ class ShippingController extends BaseController
                 'reference' => $o['reference'], 'description' => $o['order_description']], $this->orders->ordersForWdt($clientId, (string) $shippingDate)),
             // Wcześniejsza wysyłka tego dnia : nowe dokumenty obejmą tylko palety, które jeszcze nie wyjechały.
             'shipped_today' => $this->shippingService->shipmentsOfDay($clientId, (string) $shippingDate),
+            'open_pallets'  => $this->shippingService->openPallets($clientId, (string) $shippingDate),
             // [442] Zaległe zamówienia klienta (data przed dniem wysyłki, nadal otwarte) : do zamknięcia razem z wysyłką.
             'late_orders'   => array_map(fn($o) => ['id' => (int) $o['id'], 'shipping_date' => $o['shipping_date'], 'cartons' => (float) $o['cartons'],
                 'freebie' => (int) $o['is_freebie'] === 1, 'reference' => $o['reference']], $this->orders->lateOpenOrders($clientId, (string) $shippingDate)),

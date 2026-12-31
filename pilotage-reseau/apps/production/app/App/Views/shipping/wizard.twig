@@ -335,6 +335,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     + '<option value="now"' + (c.lateShip.has(o.id) ? ' selected' : '') + '>jedzie teraz — w tym WDT</option>'
                     + '<option value="past"' + (c.late.has(o.id) ? ' selected' : '') + '>już wyjechało wcześniej — tylko zamknij</option></select></label>').join('')
                 + '<span class="d-block small text-muted" style="margin:4px 0 0 18px">« Już wyjechało » : bez WDT, sklep nie dostanie powiadomienia o tym zamówieniu.</span></div>' : '';
+            const open = p.open_pallets || [];
+            const openBox = open.length ? '<span class="at-run-msg text-warning"><i class="bi bi-exclamation-triangle"></i> Paleta w przygotowaniu (' + open.map((id) => '#' + id).join(', ') + ') : nie wejdzie do dokumentów, dopóki nie zamkniesz jej na tablecie pakowania.</span>' : '';
             const before = p.shipped_today || [];
             const beforeBox = before.length ? '<span class="at-run-msg text-warning"><i class="bi bi-info-circle"></i> Ten klient ma już wysyłkę na ten dzień (' + esc(before.map((s) => '#' + s.id + (s.wdt ? ', WDT ' + s.wdt : '')).join(' ; ')) + '). Nowe dokumenty obejmą tylko palety, które jeszcze nie wyjechały.</span>' : '';
             // Commandes que prendra le WDT du jour : décocher celle qui ne part pas (repris de ProductionApp). Une seule commande : décocher le client.
@@ -351,7 +353,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('');
             return '<tr data-client="' + c.id + '">' +
                 '<td style="width:36px"><input type="checkbox" class="form-check-input" data-include="' + c.id + '"' + (c.include ? ' checked' : '') + (p.has_pallets ? '' : ' disabled') + ' aria-label="Wysyłaj: ' + esc(c.company) + '"></td>' +
-                '<td><strong>' + esc(c.company) + '</strong>' + (other ? '<span class="at-run-msg text-warning"><i class="bi bi-calendar-event"></i> Inne aktywne zamówienia: ' + esc(other) + '</span>' : '') + beforeBox + dayBox + lateBox + replacementsNote(c.id) + '</td>' +
+                '<td><strong>' + esc(c.company) + '</strong>' + (other ? '<span class="at-run-msg text-warning"><i class="bi bi-calendar-event"></i> Inne aktywne zamówienia: ' + esc(other) + '</span>' : '') + openBox + beforeBox + dayBox + lateBox + replacementsNote(c.id) + '</td>' +
                 '<td class="text-end">' + ordered + '</td><td class="text-end">' + scanned + '</td>' +
                 '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
                 '<td class="text-end">' + (p.products.length ? '<button type="button" class="at-link-btn" data-products="' + c.id + '">Produkty (' + p.products.length + ')</button>' : '') +

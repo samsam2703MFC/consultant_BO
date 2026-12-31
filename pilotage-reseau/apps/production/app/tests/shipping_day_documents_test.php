@@ -12,7 +12,7 @@
  * 9. Prix corrigé sur le WDT : ligne, en-tête et dokument różnic ; KSeF rejeté modifiable, accepté non.
  * 10. Gratuits jamais réclamés dans le dokument różnic ; proforma payée après l'expédition : document recalculé, sauf écart déjà réglé.
  * 11. Montant des e-mails (WDT et facture) = total du PDF.
- * 7. Retours : même clé, rien à envoyer, cartons partis une seule fois. 8. Poids au gramme sur le WZ.
+ * 7. Retours : même clé, rien à envoyer, cartons partis une seule fois ; zamiennik planifié une seule fois. 8. Poids au gramme sur le WZ.
  *
  *   php tests/shipping_day_documents_test.php
  */
@@ -142,7 +142,7 @@ try {
     $check($cartons('document_wz_product', 'id_document_wz', (int) $log['id_wz']) === 4 && $cartons('document_wdt_product', 'id_document_wdt', (int) $log['id_wdt']) === 4
         && $cartons('document_cmr_packages', 'id_document_cmr', (int) $log['id_cmr']) === 4, 'WZ, CMR et WDT : les 4 cartons de la palette prête, ni la palette en préparation ni celle déjà partie');
     $check(trim($wdt['palette_nums']) === (string) $p1, 'numéros de palettes : ' . $wdt['palette_nums']);
-    $check((int) $one("SELECT status FROM palets_delivery WHERE id_palet = {$open}") === 1, 'la palette en préparation le reste');
+    $check((int) $one("SELECT status FROM palets_delivery WHERE id_palet = {$open}") === 1 && $service->openPallets(11, $day) === [$open], 'la palette en préparation le reste, et l\'assistant la signale');
     $check((int) $one("SELECT status FROM palets_delivery WHERE id_palet = {$p1}") === 3 && (int) $one("SELECT id_wdt FROM customer_order WHERE id = {$o1}") === (int) $wdt['id'], 'palette partie, commande dans le WDT');
     $check($wdt['total_net'] === '59.50' && (float) $one("SELECT SUM(total_net) FROM document_wdt_product WHERE id_document_wdt = {$wdt['id']}") === 59.5, 'en-tête = lignes : 3 × 11,50 + 25,00 = 59,50');
     $pdo->exec("UPDATE palets_delivery SET status = 2 WHERE id_palet = {$open}");
@@ -152,6 +152,9 @@ try {
     $second = $try($input(11, $day));
     $w2 = $wdtOf((int) $second);
     $check(is_int($second) && $cartons('document_wdt_product', 'id_document_wdt', (int) $w2['id']) === 5, 'seconde expédition du jour : seulement la palette restée');
+
+    // Avis après la création (e-mail avec le WZ pour un client hors réseau, file de la boutique pour un franchisé)
+    $check($service->lastShipmentMail() !== null, 'client hors réseau : e-mail avec le WZ examiné après la création ' . json_encode($service->lastShipmentMail(), JSON_UNESCAPED_UNICODE));
 
     // 2. Refus clairs, rien d'écrit
     $before = $docs();
@@ -261,6 +264,38 @@ try {
     $check($z > 0 && (int) $service->insertNewComplaint($input(15, $day, ['request_key' => $rk])) === $z && (int) $one('SELECT COUNT(*) FROM complaint_shipping_log') === 1, 'retour envoyé deux fois avec la même clé : un seul WZ + CMR');
     try { $service->insertNewComplaint($input(15, $day)); $check(false, 'retour déjà parti refusé'); } catch (CustomException $e) { $check($e->getCode() === 409, 'retour déjà parti : ' . $e->getMessage()); }
     $check($service->requestState('return', 15, $day, $rk)['id'] === $z, 'après coupure : le retour est retrouvé');
+
+    $svcZip = $c->get(App\Services\Shipping\ComplaintDocumentService::class);
+    foreach (['WZ_PRINT_COUNT', 'CMR_PRINT_COUNT'] as $n) defined($n) || define($n, 1);
+    $check(($n = $svcZip->generateDocumentsInOneFile($z)['filename']) === 'DOKUMENTY_DOSTAWY_ZWROT_' . $day . '_Klient 15.pdf', 'fichier du retour : nom du client — ' . $n);
+
+    // Zamiennik : 20 pièces en attente, cartons de 7 → 3 au plus, une seule fois
+    $complaints = $c->get(App\Services\Client\Complaint\ComplaintService::class);
+    $pend = $row('complaint_product_pending', ['id_customer' => 15, 'id_final_product' => 1, 'pending_product_qty' => 20]);
+    $plan = function (array $data) use ($complaints, $pend): string { try { $complaints->realise($pend, $data); return 'ok'; } catch (CustomException $e) { return $e->getMessage(); } };
+    $check(str_contains($r = $plan(['carton_qty' => '4', 'shipping_date' => '2026-12-20']), 'najwyżej 3'), 'plus de cartons que le besoin : ' . $r);
+    $check($plan(['carton_qty' => '0', 'shipping_date' => '2026-12-20']) !== 'ok' && $plan(['carton_qty' => '1', 'shipping_date' => 'jutro']) !== 'ok', 'quantité ou date illisible : refus');
+    $check($plan(['carton_qty' => '3', 'shipping_date' => '2026-12-20']) === 'ok' && str_contains($r = $plan(['carton_qty' => '3', 'shipping_date' => '2026-12-20']), 'już zaplanowany')
+        && (int) $one('SELECT SUM(carton_qty) FROM complaint_product_to_send_log') === 3, 'formulaire envoyé deux fois : une seule ligne à produire — ' . $r);
+
+    // Domówienie d'une boutique : pas de clé « reference », l'écran le dit
+    $d = '2026-12-14';
+    $pallet(21, $d, 2, [1 => 1]);
+    $sup = $order(21, $d, [1 => 1], ['supplement_order_key' => 'SUPP-TEST-1', 'reference' => '']);
+    $shop->error = null; $shop->prices = [1 => 10.0];
+    $r = $try($input(21, $d));
+    $check(($service->lastShopNotices()[0]['code'] ?? '') === 'SUPPLEMENT_NOT_ANNOUNCED' && $service->lastShopNotices()[0]['id_order'] === $sup, 'domówienie : absence d\'avis dite, ' . $said($r) . ' ' . json_encode($service->lastShopNotices(), JSON_UNESCAPED_UNICODE));
+
+    // Commande de la boutique (clé « reference ») : mise en file une seule fois, demande rejouée comprise
+    $d = '2026-12-16';
+    $pallet(21, $d, 2, [1 => 1]);
+    $ref = $order(21, $d, [1 => 1], ['reference' => 'ORD-TEST-1']);
+    $kk = 'boutique-0123456789';
+    $first21 = $try($input(21, $d, ['request_key' => $kk]));
+    $n1 = $service->lastShopNotices();
+    $again = $try($input(21, $d, ['request_key' => $kk]));
+    $check($n1 == [['id_order' => $ref, 'status' => 'queued', 'code' => null]] && $again === $first21 && $service->lastShopNotices() == $n1 && (int) $one("SELECT COUNT(*) FROM webhook_outbox_shipments WHERE id_order = {$ref}") === 1,
+        'boutique : un avis en file, pas deux ' . json_encode($n1, JSON_UNESCAPED_UNICODE));
 
     // 8. Poids : 85 g par pièce, 7 pièces, 3 cartons = 1,785 kg
     $wz = $all("SELECT weight_unit, weight_total FROM document_wz_product WHERE id_document_wz = {$log['id_wz']} AND id_product = 1")[0];
