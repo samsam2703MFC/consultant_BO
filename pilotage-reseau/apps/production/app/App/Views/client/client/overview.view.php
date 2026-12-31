@@ -54,6 +54,10 @@
                 </div>
             </div>
 
+            <p class="small text-muted px-3 mb-2" id="clients-active-help">
+                Zmiana « Aktywny » zapisuje się od razu. Nieaktywny klient jest pomijany przy pobieraniu zamówień i reklamacji ze sklepów ; jego dokumenty zostają w systemie.
+            </p>
+
             <div class="card-body px-0 py-0 at-table-pad">
                 <table class="table table-sm table-hover mb-0" id="clients-table" data-at-table>
                     <thead>
@@ -82,9 +86,7 @@
                                         <?php endif; ?>
                                         <?= htmlspecialchars($row['company']) ?>
                                     </div>
-                                    <?php if (!$isActive): ?>
-                                        <span class="badge bg-secondary mt-1" style="font-size:.62rem;">nieaktywny</span>
-                                    <?php endif; ?>
+                                    <span class="badge bg-secondary mt-1" style="font-size:.62rem;" data-inactive <?= $isActive ? 'hidden' : '' ?>>nieaktywny</span>
                                 </td>
 
                                 <td class="client-meta">
@@ -108,7 +110,7 @@
 
                                 <td class="col-fixed text-center">
                                     <div class="form-switch d-flex justify-content-center">
-                                        <input class="form-check-input" type="checkbox" role="switch"
+                                        <input class="form-check-input" type="checkbox" role="switch" aria-describedby="clients-active-help"
                                                name="active" aria-label="Aktywny — <?= htmlspecialchars((string) $row['company']) ?>"
                                                onchange="update(<?= $row['id'] ?>, this);"
                                                value="<?= $row['active'] ?>"
@@ -183,12 +185,21 @@
         window.location.href = url.toString();
     }
 
-    function update(id, control) {
-        const data = { id };
-        data[control.name] = Number(control.checked);
-        api(`/ajax/clients/${id}`, { method: 'PATCH', data })
-            .then(data => showSnack(data.ok, data.message))
-            .catch(error => console.error('Error:', error));
+    /** Przełącznik zablokowany na czas zapisu ; po błędzie wraca do stanu zapisanego, żeby ekran nie pokazywał nieprawdy. */
+    async function update(id, control) {
+        const wanted = control.checked;
+        control.disabled = true;
+        try {
+            const res = await api(`/ajax/clients/${id}`, { method: 'PATCH', data: { id, [control.name]: Number(wanted) } });
+            if (!res.ok) throw new Error(res.message || '');
+            control.closest('tr').querySelector('[data-inactive]').hidden = wanted;
+            showSnack(true, '', wanted ? 'Klient aktywny.' : 'Klient nieaktywny : zamówienia i reklamacje nie będą pobierane.');
+        } catch (e) {
+            control.checked = !wanted;
+            showSnack(false, 'Nie zapisano zmiany. ' + (e instanceof TypeError ? 'Sprawdź połączenie i spróbuj ponownie.' : e.message));
+        } finally {
+            control.disabled = false;
+        }
     }
 
 </script>
