@@ -566,7 +566,7 @@ class OrderService
      * ceny) się różnią, stara jest anulowana i powstaje nowa ze wszystkimi pozycjami. Opłacona zostaje bez zmian
      * (różnice rozlicza dokument różnic). Zwraca numer nowej proformy albo null, gdy nic nie trzeba było robić.
      */
-    /** @return array{id:int, number:string}|null nowa proforma (id do wysyłki, numer) albo null */
+    /** @return array{id:int, number:string, surplus:float}|null nowa proforma (id do wysyłki, numer) albo null */
     public function refreshUnpaidProformaIfStale(int $idOrder): ?array
     {
         $order = $this->orderRepository->getById($idOrder);
@@ -574,7 +574,7 @@ class OrderService
         $context = $this->getProformaContext($order);
         if (!$context['has_proforma'] || $context['is_paid'] || !$context['is_stale']) return null;
         $newId = $this->regenerateUnpaidProforma($idOrder);
-        return ['id' => $newId, 'number' => (string) ($this->proformaRepository->first(['id' => $newId])['doc_num'] ?? $newId)];
+        return ['id' => $newId, 'number' => (string) ($this->proformaRepository->first(['id' => $newId])['doc_num'] ?? $newId), 'surplus' => $this->proformaPaid->surplus($newId)];
     }
 
     public function regenerateUnpaidProforma(int $idOrder): int
