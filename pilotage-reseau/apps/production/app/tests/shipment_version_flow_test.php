@@ -210,6 +210,14 @@ try {
         && json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=10'), true)['order_keys'] === ['ORD-10', 'ORD-11'], 'commande terminée : la boutique reçoit la livraison, le statut et sa date restent');
     $check(!str_contains($archive(), 'data-resend-wdt="10"') && $refused(fn() => $fulfilment->notifyShop(10, 'x')) !== null, 'un seul envoi : plus de bouton, plus de second message');
 
+    // 6a bis. Prix corrigé sur le WDT après l'avis : la boutique a l'ancien prix jusqu'au nouvel envoi.
+    $check($wdt->orderWithOldShopPrices(40) === null, 'WDT inchangé : la boutique a les bons prix');
+    $pdo->exec('UPDATE document_wdt_product SET price_carton=13.10 WHERE id_document_wdt=40');
+    $check($wdt->orderWithOldShopPrices(40) === 9, 'prix corrigé : la page du WDT propose le nouvel envoi');
+    $check($fulfilment->notifyShop(9, 'x')['mode'] === 'resend' && $wdt->orderWithOldShopPrices(40) === null
+        && json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=9 ORDER BY id DESC LIMIT 1'), true)['products'][0]['price_net'] === '13.10', 'nouvelle version en file : nouveau prix');
+    $check($wdt->orderWithOldShopPrices(99) === null, 'boutique jamais prévenue : rien à signaler');
+
     // 6b. Commande du jour décochée dans l'assistant : ni WDT, ni statut, ni avis ; elle part avec le WDT suivant.
     $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status, expected_shipping_date) VALUES
         (61, 9, 'ORD-61', 1, '2027-01-04 00:00:00'), (62, 9, 'ORD-62', 1, '2027-01-04 00:00:00'), (63, 8, 'H-63', 1, '2027-01-04 00:00:00'), (64, 9, 'ORD-64', 5, '2027-01-04 00:00:00')");

@@ -14,6 +14,8 @@ $locked = !empty($isLocked);
         <div class="card">
             <div class="card-body">
                 <?php if ($locked): ?><div class="alert alert-warning"><span class="tag-warn">Zablokowane</span> <?= $e($lockReason ?? 'Pozycje tej faktury są zablokowane.') ?></div><?php endif; ?>
+                <?php if (!empty($shopOrder)): ?><div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="status"><span>Sklep ma jeszcze stare ceny tej dostawy. Po wszystkich poprawkach wyślij mu dane z WDT ponownie.</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-send-shop="<?= (int) $shopOrder ?>"><i class="bi bi-arrow-repeat me-1"></i>Wyślij ponownie dane z WDT</button></div><?php endif; ?>
                 <?php if (!empty($errors)): ?>
                     <div class="alert alert-danger" role="alert"><?= implode("<br>", array_map($e, $errors)) ?></div>
                 <?php endif; ?>
@@ -56,6 +58,18 @@ $locked = !empty($isLocked);
 <?php $this->view("page_components/footer"); ?>
 
 <script type="text/javascript">
+    document.querySelectorAll('[data-send-shop]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            btn.disabled = true;
+            api(`/ajax/client-orders/${btn.dataset.sendShop}/notify-integrated`, {method: 'PATCH', data: {id_order: +btn.dataset.sendShop}}).then(function (res) {
+                showSnack(res.ok, res.error || res.message || 'Nie zapisano wysyłki do sklepu.', res.message);
+                if (res.ok) setTimeout(function () { location.reload(); }, 1500); else btn.disabled = false;
+            }).catch(function () {
+                showSnack(false, 'Brak połączenia z serwerem. Spróbuj ponownie.');
+                btn.disabled = false;
+            });
+        });
+    });
     document.querySelectorAll('[data-save-price]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             const row = btn.closest('tr');

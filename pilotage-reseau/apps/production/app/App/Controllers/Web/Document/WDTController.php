@@ -22,6 +22,7 @@ class WDTController extends BaseController
         $data['rows'] = $this->WDTService->getProductsByIdWdt($id);
         $data['lockReason'] = $this->WDTService->lockReason((int) $id);
         $data['isLocked'] = $data['lockReason'] !== null;
+        $data['shopOrder'] = $this->WDTService->orderWithOldShopPrices((int) $id);
 
         $this->view("document/wdt/edit_products", $data);
     }
@@ -46,7 +47,8 @@ class WDTController extends BaseController
         }
 
         return $this->json(['message' => 'Cena zapisana. Wartość faktury : ' . number_format((float) $result['total_net'], 2, ',', ' ') . ' €.'
-            . ($result['warning'] ? ' ' . $result['warning'] : ''), 'total_net' => $result['total_net'], 'warning' => $result['warning']], 200);
+            . ($result['warning'] ? ' ' . $result['warning'] : '')
+            . ($this->WDTService->orderWithOldShopPrices((int) $id) !== null ? ' Sklep ma jeszcze starą cenę : po poprawkach wyślij mu dane ponownie.' : ''), 'total_net' => $result['total_net'], 'warning' => $result['warning']], 200);
     }
 
     public function ajaxGenerateWDTDocument($id)
