@@ -8,6 +8,7 @@ return function(RouteCollector $r) {
         'method'     => 'index'
     ]);
 
+    $r->addRoute('GET', '/login', ['redirect' => '/home']);   // bez sesji : ekran logowania (App), z sesją : strona startowa
     $r->addRoute('GET', '/logout', [
         'controller' => App\Controllers\Web\Auth\LogoutController::class,
         'method'     => 'logout'

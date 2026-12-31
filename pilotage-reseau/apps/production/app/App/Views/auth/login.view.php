@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Logowanie · Produkcja · L'Atelier</title>
+    <link rel="icon" href="<?=ROOT?>/assets/images/atelier-logo.png" type="image/png">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/bootstrap.css">
     <link rel="stylesheet" href="<?=ROOT?>/assets/vendors/bootstrap-icons/bootstrap-icons.css?v=1.11.3">
     <link rel="stylesheet" href="<?=ROOT?>/assets/css/app.css">

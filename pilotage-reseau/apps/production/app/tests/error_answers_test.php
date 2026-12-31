@@ -93,6 +93,18 @@ $r = $erp->request('GET', '/nie-ma-takiej/strony', $admin);
 $check($r['status'] === 404 && $r['location'] === null && $menu($r['body']) && str_contains($r['body'], 'Tej strony nie ma.'), 'unknown address : « not found » page with the menu, not the start page');
 $r = $erp->request('GET', '/assets/brak.png', $admin);
 $check($r['status'] === 404 && !str_contains($r['body'], '<html'), 'missing file : short 404');
+// --- adres zapamiętany przed zalogowaniem : tylko strona, która istnieje
+$erp->db->prepare('UPDATE user SET password = ? WHERE id = 9001')->execute([App\Core\Security\Passwords::forStorage('Haslo12345')]);
+foreach (['/favicon.ico' => '/home', '/apple-touch-icon.png' => '/home', '/nie-ma-takiej/strony' => '/home', '/login' => '/login', '/organization/access?x=1' => '/organization/access?x=1'] as $first => $landing) {
+    preg_match('/ERPSESSID=([^;]+)/', $erp->request('GET', '/')['headers'], $m);
+    $r = $erp->request('GET', $first, $m[1]);
+    $check($r['status'] === 302 && parse_url((string) $r['location'], PHP_URL_PATH) === '/', "{$first} sans session : écran de connexion");
+    $r = $erp->request('POST', '/', $m[1], ['login' => 'test9001', 'password' => 'Haslo12345'], ['X-Form: 1']);
+    $check(str_ends_with((string) $r['location'], $landing), "{$first}, puis connexion : {$landing} (got {$r['location']})");
+}
+$r = $erp->request('GET', '/login', $admin);
+$check($r['status'] === 302 && str_ends_with((string) $r['location'], '/home'), '/login avec session : page de départ');
+$check(str_contains($erp->request('GET', '/')['body'], 'rel="icon"'), 'écran de connexion : icône déclarée');
 $erp->close();
 @unlink($log);
 echo $fail ? "error_answers_test: {$fail} FAIL\n" : "error_answers_test: OK\n";

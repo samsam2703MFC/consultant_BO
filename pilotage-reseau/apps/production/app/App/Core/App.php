@@ -94,6 +94,11 @@ class App
 		\App\Core\Web\Rail::$only = $access->railMenu($userId);
 	}
 
+	private static function dispatcher(): Dispatcher
+	{
+		return \FastRoute\simpleDispatcher(require __DIR__ . '/Routes/routes.php');
+	}
+
 	private function splitURL()
 	{
 		$URL = $_GET['url'] ?? 'login';
@@ -131,7 +136,8 @@ class App
                 return;
             }
             // [354] Strona otwierana bez sesji (np. kod QR procedury) : po zalogowaniu wraca się na nią, nie na /home.
-            if ($method === 'GET' && $uri !== '/' && !str_starts_with($uri, '/ajax/')) {
+            // Tylko istniejąca strona : przeglądarka sama pyta o /favicon.ico i po zalogowaniu lądowało się na « Tej strony nie ma ».
+            if ($method === 'GET' && $uri !== '/' && !str_starts_with($uri, '/ajax/') && self::dispatcher()->dispatch('GET', $uri)[0] === Dispatcher::FOUND) {
                 $_SESSION['AFTER_LOGIN'] = $uri . (($q = (string) ($_SERVER['QUERY_STRING'] ?? '')) !== '' ? '?' . preg_replace('/(^|&)url=[^&]*&?/', '$1', $q) : '');
             }
             header('Location: ' . ROOT . '/');
@@ -145,11 +151,7 @@ class App
             session_write_close();
         }
 
-        $dispatcher = \FastRoute\simpleDispatcher(
-            require __DIR__ . '/Routes/routes.php'
-        );
-
-        $routeInfo = $dispatcher->dispatch($method, $uri);
+        $routeInfo = self::dispatcher()->dispatch($method, $uri);
 
         switch ($routeInfo[0]) {
             case Dispatcher::FOUND:
