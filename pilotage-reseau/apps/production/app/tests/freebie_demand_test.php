@@ -33,6 +33,7 @@ $commercial = [
     'App/Repositories/Forecast/StockPlanRepository.php',             // Plan zapasu na okres : même historique des ventes que ForecastRepository
     'App/Repositories/Shipping/Difference/OrderShippingDifferenceProductRepository.php', // document de différences
     'App/Services/Document/RebuildDifferenceProducts.php', // recalcul du document de différences (Przelicz różnice)
+    'App/Repositories/Shipping/Difference/ShippingIssueRepository.php', // valeur restant à payer sur la proforma, même règle que le document de différences
     'App/Repositories/Logistics/DeliveryDelaysRepository.php',       // suivi client : le gratis part avec ses commandes
 ];
 $root = realpath(__DIR__ . '/..');
