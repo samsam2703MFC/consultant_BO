@@ -67,6 +67,11 @@ return function(RouteCollector $r) {
         'method'     => 'ajaxUpdateOrder'
     ]);
 
+    // Commande d'un franchisé expédiée sur facture ordinaire (sans WDT) ; étape avant l'expédition.
+    $r->addRoute('GET', '/ajax/client-orders/{id:\d+}/shop-dispatch', ['controller' => \App\Controllers\Web\Client\Order\OrderController::class, 'method' => 'ajaxInvoiceShipmentPreview']);
+    $r->addRoute('POST', '/ajax/client-orders/{id:\d+}/shop-dispatch', ['controller' => \App\Controllers\Web\Client\Order\OrderController::class, 'method' => 'ajaxShipWithInvoice']);
+    $r->addRoute('POST', '/ajax/client-orders/{id:\d+}/stage', ['controller' => \App\Controllers\Web\Client\Order\OrderController::class, 'method' => 'ajaxSetStage']);
+
 
     $r->addRoute('GET', '/client-orders/{id:\d+}/delete', [
         'controller' => \App\Controllers\Web\Client\Order\OrderController::class,

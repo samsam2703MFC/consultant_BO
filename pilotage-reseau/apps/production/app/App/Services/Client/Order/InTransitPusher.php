@@ -265,6 +265,23 @@ class InTransitPusher
         });
     }
 
+    /** Commande que la boutique du client attend : client intégré (identifiant et clé) et référence franchise. */
+    public function shopOrder(array $order): bool
+    {
+        if (trim((string) ($order['reference'] ?? '')) === '' || empty($order['id_customer'])) return false;
+        $client = $this->clientRepository->first(['id' => $order['id_customer']]);
+        return $client && !empty($client['franchisee_uid']) && isset($client['credentials']);
+    }
+
+    /** Aperçu de l'expédition sur facture (commande sans WDT) : factures disponibles, puis lignes de la facture choisie. */
+    public function previewInvoice(array $order, ?int $invoiceId): array
+    {
+        if (!$this->shopOrder($order)) { throw new CustomException('CLIENT_NOT_INTEGRATED', 'errors', 422); }
+        if (!empty($order['id_wdt'])) { throw new DomainException('Zamówienie ma już WDT : powiadom sklep z archiwum zamówień.'); }
+        $client = $this->clientRepository->first(['id' => $order['id_customer']]);
+        return $this->preview($order, $client, $invoiceId === null ? [] : ['invoice_id' => $invoiceId]);
+    }
+
     /** Une livraison existe déjà pour cette commande (clé) ou un message pour son WDT : seul un nouvel envoi est possible. */
     public function wasDispatched(array $order): bool
     {

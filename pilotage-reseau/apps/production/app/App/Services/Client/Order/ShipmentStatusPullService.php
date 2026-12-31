@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services\Client\Order;
 
+use App\Core\AutoSend;
 use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Domain\Client\Order\OpenOrders;
 use PDO;
@@ -261,7 +262,8 @@ class ShipmentStatusPullService
      * « W przygotowaniu » chez la boutique : dans l'ERP d'origine, l'étape est choisie à la main dans la liste des
      * commandes ; ici, le seul fait qui y correspond est la liste de compléments (picking_list_generation, celle de la
      * frise « W produkcji ») qui contient la commande. Une commande ouverte (OpenOrders::sql), d'un client intégré,
-     * avec référence franchise, à l'étape NEW et jamais expédiée passe PREPARING — une seule fois, jamais en arrière.
+     * avec référence franchise, à l'étape NEW et jamais expédiée passe PREPARING — une seule fois, jamais en arrière,
+     * et jamais par-dessus une étape choisie à la main (setStage : shipment_changed_at rempli, aussi pour NEW).
      * READY (« Gotowe do wysyłki ») n'est pas envoyé : les palettes sont par client et par jour, pas par commande.
      * Comme l'ERP d'origine : la commande reste verrouillée pendant l'appel (pas d'expédition entre les deux), l'étape
      * n'est notée qu'après la confirmation de la boutique. @return array{sent:int, failed:int, skipped:int, errors:array<string,int>}
@@ -272,7 +274,7 @@ class ShipmentStatusPullService
         $open = OpenOrders::sql('o');
         $eligible = "$open AND o.shipment_stage = 'NEW' AND o.shipment_key IS NULL AND o.shipment_revision = 0
             AND o.franchise_receipt_locked = 0 AND o.franchise_delivered_at IS NULL
-            AND (o.franchise_status IS NULL OR o.franchise_status = 'NEW') AND o.reference <> ''";
+            AND o.shipment_changed_at IS NULL AND (o.franchise_status IS NULL OR o.franchise_status = 'NEW') AND o.reference <> ''";
         $ids = $this->db->query("SELECT o.id FROM customer_order o JOIN customer c ON c.id = o.id_customer
                 WHERE $eligible AND c.franchisee_uid <> '' AND c.credentials IS NOT NULL
                   AND EXISTS (SELECT 1 FROM picking_list_generation g
@@ -314,12 +316,54 @@ class ShipmentStatusPullService
         return $report;
     }
 
-    /** Journal de la commande (source system), dans la transaction en cours. */
-    private function log(array $ids, array $after, string $reason): void
+    /**
+     * Étape choisie à la main dans la liste des commandes (repris de ProductionApp : ShipmentDispatchService::change).
+     * Commande d'une boutique : la boutique confirme d'abord, rien n'est noté sinon (commande verrouillée pendant
+     * l'appel). Autres commandes : repère interne. @return bool true = boutique informée
+     */
+    public function setStage(int $id, string $stage, ?int $userId = null): bool
     {
-        $insert = $this->db->prepare("INSERT INTO customer_order_changelog (id_order, id_user, action_type, source, changed_fields) VALUES (?, NULL, 'update', 'system', ?)");
+        if (!isset(CustomerOrderStatus::STAGES[$stage])) { throw new \DomainException('Wybierz prawidłowy etap zamówienia.'); }
+        $final = "'" . implode("', '", CustomerOrderStatus::FRANCHISE_FINAL) . "'";
+        $this->db->beginTransaction();
+        try {
+            $q = $this->db->prepare('SELECT o.id_customer, o.reference, o.shipment_stage FROM customer_order o WHERE o.id = ? AND ' . OpenOrders::sql('o') . "
+                AND o.shipment_key IS NULL AND o.shipment_revision = 0 AND o.franchise_receipt_locked = 0 AND o.franchise_delivered_at IS NULL
+                AND (o.franchise_status IS NULL OR o.franchise_status NOT IN ($final)) FOR UPDATE");
+            $q->execute([$id]);
+            $order = $q->fetch(PDO::FETCH_ASSOC);
+            if (!$order) { throw new \DomainException('Zamówienie nie oczekuje już na wysyłkę. Odśwież listę.'); }
+            if ($order['shipment_stage'] === $stage) { $this->db->commit(); return false; }
+            $c = $this->db->prepare('SELECT franchisee_uid, credentials FROM customer WHERE id = ?');
+            $c->execute([$order['id_customer']]);
+            $shop = $c->fetch(PDO::FETCH_ASSOC) ?: [];
+            $informs = !empty($shop['franchisee_uid']) && isset($shop['credentials']) && trim((string) $order['reference']) !== '';
+            if ($informs) {
+                if (!AutoSend::enabled($this->db)) {
+                    throw new \DomainException('Automatyczna wysyłka jest wyłączona (Ustawienia › Parametry) : sklep nie dostałby nowego etapu. Nic nie zmieniono.');
+                }
+                try {
+                    $this->progress($shop, (string) $order['reference'], $stage);
+                } catch (\Throwable $e) {
+                    throw new \DomainException('Sklep nie potwierdził zmiany etapu. Nic nie zmieniono ; spróbuj ponownie za chwilę.', 0, $e);
+                }
+            }
+            $this->db->prepare('UPDATE customer_order SET shipment_stage = ?, shipment_changed_at = NOW() WHERE id = ?')->execute([$stage, $id]);
+            $this->log([$id], ['shipment_stage' => $stage], 'Etap « ' . CustomerOrderStatus::STAGES[$stage] . ' » wybrany na liście zamówień' . ($informs ? ', potwierdzony przez sklep' : ''), $userId, 'web');
+            $this->db->commit();
+            return $informs;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) { $this->db->rollBack(); }
+            throw $e;
+        }
+    }
+
+    /** Journal de la commande, dans la transaction en cours. */
+    private function log(array $ids, array $after, string $reason, ?int $userId = null, string $source = 'system'): void
+    {
+        $insert = $this->db->prepare("INSERT INTO customer_order_changelog (id_order, id_user, action_type, source, changed_fields) VALUES (?, ?, 'update', ?, ?)");
         foreach ($ids as $id) {
-            $insert->execute([$id, json_encode(['after' => $after, 'reason' => $reason], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+            $insert->execute([$id, $userId, $source, json_encode(['after' => $after, 'reason' => $reason], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
         }
     }
 

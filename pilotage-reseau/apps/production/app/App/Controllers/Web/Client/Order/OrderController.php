@@ -38,7 +38,9 @@ class OrderController extends BaseController
         private \App\Services\Organization\PageAccessService $access,
         private \App\Services\Logistics\LogisticsService $logistics,
         private \App\Repositories\Complaint\ComplaintRepository $complaints,
-        private \App\Services\Client\Order\ShipmentSyncRuns $shipmentRuns
+        private \App\Services\Client\Order\ShipmentSyncRuns $shipmentRuns,
+        private \App\Services\Client\Order\OrderFulfilmentService $fulfilment,
+        private \App\Services\Client\Order\ShipmentStatusPullService $shipmentStatuses
     )
     {
     }
@@ -423,18 +425,93 @@ class OrderController extends BaseController
         return $newData;
     }
 
+    /**
+     * PATCH /ajax/client-orders/{id} {status} : « Oznacz jako wysłane » (3) ou « Archiwizuj » sans départ (5) depuis la
+     * liste, rien d'autre — toute autre colonne envoyée ici était écrite telle quelle dans la commande.
+     */
     public function ajaxUpdateOrder($id)
     {
-        $request = Request::createFromGlobals();
-        $data = $this->getJson($request);
-
+        $data = $this->getJson(Request::createFromGlobals());
         if (empty($data)) {
             return $this->json(['message' => 'Brak danych wejściowych'], 400);
         }
+        $status = $data['status'] ?? null;
+        if (array_diff(array_keys($data), ['id_order', 'status']) || !in_array($status, [CustomerOrderStatus::IN_TRANSIT, CustomerOrderStatus::ARCHIVED], true)) {
+            return $this->json(['ok' => false, 'message' => 'Wybierz prawidłowy status zamówienia.'], 422);
+        }
+        try {
+            if ($status === CustomerOrderStatus::ARCHIVED) {
+                $this->fulfilment->archiveWithoutShipping((int) $id, 'Zarchiwizowane z listy zamówień bez wysyłki');
+                return $this->json(['ok' => true, 'order_ids' => [(int) $id], 'message' => 'Zamówienie zarchiwizowano bez wysyłki.']);
+            }
+            $result = $this->fulfilment->shipFromList((int) $id, 'Oznaczone jako wysłane na liście zamówień');
+            return $this->json(['ok' => true, 'order_ids' => $result['order_ids'], 'message' => $result['mode'] === 'local'
+                ? 'Zamówienie oznaczono jako wysłane.' : 'Dane z WDT czekają na wysyłkę do sklepu (Stan wysyłek).']);
+        } catch (\Throwable $e) {
+            return $this->shipmentError($e, (int) $id);
+        }
+    }
 
-        $result = $this->orderService->update($id, $data);
+    /** GET /ajax/client-orders/{id}/shop-dispatch[?invoice_id=] : factures du client, puis contenu de la livraison et son jeton. */
+    public function ajaxInvoiceShipmentPreview($id)
+    {
+        $invoice = $_GET['invoice_id'] ?? null;
+        if ($invoice !== null && !(is_string($invoice) && ctype_digit($invoice) && (int) $invoice > 0)) {
+            return $this->json(['ok' => false, 'message' => 'Wybierz fakturę klienta.'], 422);
+        }
+        try {
+            return $this->json(['ok' => true, 'preview' => $this->fulfilment->previewInvoiceShipment((int) $id, $invoice === null ? null : (int) $invoice)]);
+        } catch (\Throwable $e) {
+            return $this->shipmentError($e, (int) $id);
+        }
+    }
 
-        return $this->handleAjaxResponse($result, 'Zamówienie zaktualizowane', 'Nie udało się zaktualizować zamówienia');
+    /** POST /ajax/client-orders/{id}/shop-dispatch {invoice_id, confirmation} : la livraison confirmée part dans la file. */
+    public function ajaxShipWithInvoice($id)
+    {
+        $data = $this->getJson(Request::createFromGlobals());
+        if (!is_int($data['invoice_id'] ?? null) || $data['invoice_id'] < 1 || !is_string($data['confirmation'] ?? null)) {
+            return $this->json(['ok' => false, 'message' => 'Wybierz fakturę klienta.'], 422);
+        }
+        try {
+            $number = $this->fulfilment->shipWithInvoice((int) $id, $data['invoice_id'], $data['confirmation']);
+            return $this->json(['ok' => true, 'message' => 'Dostawa z fakturą ' . $number . ' czeka na wysyłkę do sklepu (Stan wysyłek).']);
+        } catch (\Throwable $e) {
+            return $this->shipmentError($e, (int) $id);
+        }
+    }
+
+    /** POST /ajax/client-orders/{id}/stage {stage} : Oczekujące / W przygotowaniu / Gotowe do wysyłki. */
+    public function ajaxSetStage($id)
+    {
+        $stage = $this->getJson(Request::createFromGlobals())['stage'] ?? null;
+        try {
+            $informed = $this->shipmentStatuses->setStage((int) $id, is_string($stage) ? $stage : '', user('id') ? (int) user('id') : null);
+            return $this->json(['ok' => true, 'message' => $informed ? 'Etap zapisany, sklep go potwierdził.' : 'Etap zapisany.']);
+        } catch (\Throwable $e) {
+            return $this->shipmentError($e, (int) $id);
+        }
+    }
+
+    /** Erreur d'expédition en clair : message de l'ERP (DomainException) ou code traduit, jamais de détail technique. */
+    private function shipmentError(\Throwable $e, int $id): Response
+    {
+        if ($e instanceof \DomainException) {
+            return $this->json(['ok' => false, 'message' => $e->getMessage()], 409);
+        }
+        error_log('[shipment] order=' . $id . ' ' . get_class($e) . ' ' . $e->getMessage());
+        $message = match ($e->getMessage()) {
+            'MISSING_ORDER' => 'Nie znaleziono zamówienia.',
+            'MISSING_INVOICE', 'EMPTY_WDT' => 'Brak dokumentu WDT lub pozycji na fakturze.',
+            'ORDER_ALREADY_DELIVERED' => 'Sklep już przyjął tę dostawę.',
+            'MISSING_CLIENT_CREDENTIALS' => 'Uzupełnij dane integracji klienta.',
+            'CLIENT_NOT_INTEGRATED' => 'Klient nie ma sklepu franczyzy.',
+            'MISSING_ORDER_KEY' => 'Brak numeru zamówienia z franczyzy.',
+            'SHIPMENT_SCOPE_CHANGED' => 'Zmieniono zamówienia dostawy. Odśwież stronę i spróbuj ponownie.',
+            'Nie można zmienić składu wysłanej dostawy.' => 'Nie można zmienić składu wysłanej dostawy.',
+            default => 'Nie udało się zapisać wysyłki. Sprawdź dane zamówienia i ponów próbę.',
+        };
+        return $this->json(['ok' => false, 'message' => $message], 422);
     }
 
     /** [312] POST /ajax/client-orders/{id}/paid {paid: bool} : przełącznik opłacona / nieopłacona (proforma zamówienia). */
@@ -486,20 +563,8 @@ class OrderController extends BaseController
             return $this->json(['ok' => true, 'mode' => $result['mode'], 'order_ids' => $result['order_ids'], 'message' => $result['mode'] === 'resend'
                 ? 'Nowa wersja danych z WDT czeka na wysyłkę do sklepu (Stan wysyłek).'
                 : 'Dane z WDT (' . $count . ' ' . ($count === 1 ? 'zamówienie' : 'zamówienia') . ') czekają na wysyłkę do sklepu (Stan wysyłek).']);
-        } catch (\DomainException $e) {
-            return $this->json(['ok' => false, 'message' => $e->getMessage()], 409);
         } catch (\Throwable $e) {
-            error_log('[shipment] order=' . (int) $id . ' ' . get_class($e) . ' ' . $e->getMessage());
-            $message = match ($e->getMessage()) {
-                'MISSING_INVOICE', 'EMPTY_WDT' => 'Brak dokumentu WDT lub pozycji na fakturze.',
-                'ORDER_ALREADY_DELIVERED' => 'Sklep już przyjął tę dostawę.',
-                'MISSING_CLIENT_CREDENTIALS' => 'Uzupełnij dane integracji klienta.',
-                'CLIENT_NOT_INTEGRATED' => 'Klient nie ma sklepu franczyzy.',
-                'MISSING_ORDER_KEY' => 'Brak numeru zamówienia z franczyzy.',
-                'SHIPMENT_SCOPE_CHANGED' => 'Zmieniono zamówienia dostawy. Odśwież stronę i spróbuj ponownie.',
-                default => 'Nie udało się zapisać wysyłki. Sprawdź dane zamówienia i ponów próbę.',
-            };
-            return $this->json(['ok' => false, 'message' => $message], 422);
+            return $this->shipmentError($e, (int) $id);
         }
     }
 

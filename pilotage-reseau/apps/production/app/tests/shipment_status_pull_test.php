@@ -203,6 +203,38 @@ try {
     try { $pull->progress(['franchisee_uid' => 'shop-9', 'credentials' => $creds], 'P-20', 'IN_TRANSIT'); } catch (\Throwable $e) { $refused = $e->getMessage(); }
     $check($refused === 'INVALID_PROGRESS_STAGE', 'progress : seulement NEW, PREPARING, READY');
 
+    // 5b. Étape choisie à la main (repris de ProductionApp) : la boutique confirme avant que rien ne soit noté.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS n_prod_param (code VARCHAR(64) PRIMARY KEY, value VARCHAR(255)) ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status, expected_shipping_date) VALUES (901, 9, 'ORD-901', 1, '2027-01-05'), (902, 8, 'H-902', 1, '2027-01-05'), (903, 9, 'ORD-903', 3, '2027-01-05')");
+    $manual = new class($pdo) extends ShipmentStatusPullService {
+        public array $calls = [];
+        public ?array $reply = null;
+        protected function send(string $url, string $raw, array $headers): array
+        { $this->calls[] = [$url, $raw]; return $this->reply ?? [200, json_encode(['ok' => true] + json_decode($raw, true)), 0]; }
+    };
+    $stageOf = fn(int $id) => $pdo->query("SELECT shipment_stage FROM customer_order WHERE id = $id")->fetchColumn();
+    $refusal = function (int $id, string $stage) use ($manual): string { try { $manual->setStage($id, $stage); return ''; } catch (DomainException $e) { return $e->getMessage(); } };
+    $check($manual->setStage(901, 'READY', 5) === true && $stageOf(901) === 'READY' && count($manual->calls) === 1 && str_ends_with($manual->calls[0][0], '/webhooks/material-orders/progress')
+        && json_decode($manual->calls[0][1], true) === ['order_key' => 'ORD-901', 'status' => 'READY'], 'étape à la main : confirmée par la boutique, puis notée');
+    $entry = $pdo->query('SELECT id_user, source, changed_fields FROM customer_order_changelog WHERE id_order = 901')->fetch();
+    $check((int) $entry['id_user'] === 5 && $entry['source'] === 'web' && str_contains($entry['changed_fields'], 'Gotowe do wysyłki'), 'journal : utilisateur et étape');
+    $check($manual->setStage(901, 'READY') === false && count($manual->calls) === 1, 'même étape : aucun appel');
+    $manual->reply = [503, '', 0];
+    $check(str_contains($refusal(901, 'PREPARING'), 'nie potwierdził') && $stageOf(901) === 'READY', 'boutique muette : étape inchangée');
+    $manual->reply = null;
+    $manual->calls = [];
+    $pdo->exec("REPLACE INTO n_prod_param VALUES ('system.auto_send', '0')");
+    $check(str_contains($refusal(901, 'PREPARING'), 'wyłączona') && $manual->calls === [] && $stageOf(901) === 'READY', 'envoi automatique coupé : rien ne part, étape inchangée');
+    $check($manual->setStage(902, 'PREPARING') === false && $manual->calls === [] && $stageOf(902) === 'PREPARING', 'client sans boutique : repère interne, sans envoi');
+    $pdo->exec("DELETE FROM n_prod_param");
+    $check($refusal(903, 'READY') !== '' && $refusal(901, 'IN_TRANSIT') !== '' && $manual->calls === [], 'commande déjà partie ou étape inconnue : refusées');
+    $manual->setStage(901, 'NEW');
+    $manual->calls = [];
+    $pdo->exec("INSERT INTO picking_list_generation (selected_order_ids_json) VALUES ('[901]')");
+    $manual->pushPreparing();
+    $check($stageOf(901) === 'NEW' && !array_filter($manual->calls, fn($c) => str_contains($c[1], 'ORD-901')), 'retour à « Oczekujące » choisi à la main : la liste de compléments ne le change plus');
+    $pdo->exec('DELETE FROM customer_order WHERE id IN (901, 902, 903)');
+
     // 6. Archive : statut de la boutique, palettes, notes ; dernière lecture.
     $orders = new OrderRepository($pdo);
     $arch = array_column($orders->getArchived(), null, 'id');
