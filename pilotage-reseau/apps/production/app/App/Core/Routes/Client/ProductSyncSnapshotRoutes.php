@@ -7,14 +7,4 @@ return function(RouteCollector $r) {
         'controller' => \App\Controllers\Web\Client\PriceList\FranchiseProductSnapshotController::class,
         'method' => 'refresh',
     ]);
-
-    $r->addRoute('GET', '/ajax/clients/{id:\d+}/franchise-product-snapshot/latest-successful', [
-        'controller' => \App\Controllers\Web\Client\PriceList\FranchiseProductSnapshotController::class,
-        'method' => 'latestSuccessful',
-    ]);
-
-    $r->addRoute('GET', '/ajax/clients/{id:\d+}/franchise-product-snapshot/latest-attempt', [
-        'controller' => \App\Controllers\Web\Client\PriceList\FranchiseProductSnapshotController::class,
-        'method' => 'latestAttempt',
-    ]);
 };
