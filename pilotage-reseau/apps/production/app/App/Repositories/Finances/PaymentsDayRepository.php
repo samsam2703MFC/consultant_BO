@@ -61,7 +61,6 @@ final class PaymentsDayRepository extends WorkshopRepository
         return $s->rowCount() === 1;
     }
 
-    /** Nowa proforma w miejsce anulowanej : wpłaty przechodzą na nową. @return int liczba wpłat */
     /** Nadpłacone proformy, których towar jeszcze nie wyjechał (po wysyłce nadpłatę pokazuje dokument różnic) ; wpłaty z ostatnich 90 dni. */
     public function surpluses(string $day): array
     {
@@ -73,6 +72,7 @@ final class PaymentsDayRepository extends WorkshopRepository
             GROUP BY dp.id, dp.doc_num, dp.id_customer, c.company) x WHERE x.paid - x.total > 0.011 ORDER BY x.paid_on, x.id", [$day]);
     }
 
+    /** Nowa proforma w miejsce anulowanej : wpłaty przechodzą na nową. @return int liczba wpłat */
     public function movePayments(int $fromProformaId, int $toProformaId): int
     {
         $s = $this->db->prepare('UPDATE n_proforma_payment SET id_proforma = ? WHERE id_proforma = ? AND cancelled_at IS NULL');
