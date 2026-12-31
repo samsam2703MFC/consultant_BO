@@ -268,7 +268,7 @@ class RecipeController extends BaseController
         $respDoc = $this->recipeCostService->getRecipeFinalCostsCsv();
 
         if (!$respDoc) {
-            return $this->json($respDoc, $respDoc['code']);
+            return $this->json(['success' => false, 'message' => 'Brak receptur z kosztami do eksportu.'], 404);
         }
 
         $pdfData  = $respDoc['file_string'];

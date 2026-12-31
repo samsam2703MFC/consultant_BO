@@ -93,6 +93,9 @@ $r = $erp->request('GET', '/nie-ma-takiej/strony', $admin);
 $check($r['status'] === 404 && $r['location'] === null && $menu($r['body']) && str_contains($r['body'], 'Tej strony nie ma.'), 'unknown address : « not found » page with the menu, not the start page');
 $r = $erp->request('GET', '/assets/brak.png', $admin);
 $check($r['status'] === 404 && !str_contains($r['body'], '<html'), 'missing file : short 404');
+$erp->db->exec('UPDATE final_product SET id_recipe = NULL');
+$r = $erp->request('GET', '/ajax/recipes/final-recipes/costs/csv', $admin, null, ['Accept: text/csv']);
+$check($r['status'] === 404 && ($r['json']['message'] ?? '') === 'Brak receptur z kosztami do eksportu.', 'coûts des recettes sans aucune recette : 404 et la raison (got ' . $r['status'] . ')');
 // --- adres zapamiętany przed zalogowaniem : tylko strona, która istnieje
 $erp->db->prepare('UPDATE user SET password = ? WHERE id = 9001')->execute([App\Core\Security\Passwords::forStorage('Haslo12345')]);
 foreach (['/favicon.ico' => '/home', '/apple-touch-icon.png' => '/home', '/nie-ma-takiej/strony' => '/home', '/login' => '/login', '/organization/access?x=1' => '/organization/access?x=1'] as $first => $landing) {
