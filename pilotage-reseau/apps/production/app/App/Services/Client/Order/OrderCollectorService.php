@@ -7,6 +7,8 @@ use App\Repositories\Client\ClientRepository;
 use App\Repositories\Client\Order\OrderCollectIssueRepository;
 use App\Repositories\Client\Order\OrderRepository;
 use App\Repositories\Document\Proforma\ProformaOutboxRepository;
+use App\Services\Client\CollectorRetryBatch;
+use App\Services\Client\CollectorRunReport;
 use App\Services\Document\ProformaService;
 
 class OrderCollectorService
@@ -22,22 +24,39 @@ class OrderCollectorService
     {
     }
 
-    public function runCollector(int $limit = 50)
+    /**
+     * Un passage complet. Rend les compteurs et codes d'erreur gardés dans l'historique (CollectorRunReport::toArray), ou
+     * ['busy' => true] si un autre passage est en cours ; le bilan en clair pour l'écran est dans lastReport().
+     */
+    public function runCollector(int $limit = 50): array
     {
+        return $this->pass('order_collector', $limit);
+    }
+
+    private function pass(string $tag, int $limit): array
+    {
+        $this->report = self::EMPTY_REPORT;
+        $this->run = new CollectorRunReport();
         $franchiseeClients = $this->clientRepository->getFranchisee();
-        if (empty($franchiseeClients)) {
-            return;
+        if (!is_array($franchiseeClients)) {
+            $this->run->error('clients', 'CLIENTS_UNAVAILABLE');
+            return $this->run->toArray();
         }
-        // [445] Le bouton « Pobierz zamówienia » est en cours : ce passage est sauté (le suivant dans 5 minutes).
+        if (!$franchiseeClients) {
+            return $this->run->toArray();
+        }
+        // [445] Un passage à la fois (cron ou bouton) : deux passages simultanés importaient la même commande deux fois.
         if (!$this->issues->tryCollectorLock()) {
-            error_log(date('Y-m-d H:i:s') . '[order_collector] skipped: another collection is running');
-            return;
+            error_log(date('Y-m-d H:i:s') . '[' . $tag . '] skipped: another collection is running');
+            return ['busy' => true];
         }
+        $this->report['shops'] = count($franchiseeClients);
         try {
-            $this->collectAll($franchiseeClients, 'order_collector', $limit);
+            $this->collectAll($franchiseeClients, $tag, $limit);
         } finally {
             $this->issues->releaseCollectorLock();
         }
+        return $this->run->toArray();
     }
 
     /**
@@ -47,25 +66,29 @@ class OrderCollectorService
      */
     public function runManualCollector(int $limit = 50): array
     {
-        $franchiseeClients = $this->clientRepository->getFranchisee();
-        if (empty($franchiseeClients)) {
-            throw new CustomException("MISSING_FRANCHISE", 'errors', 500);
-        }
-        // [445] Un passage à la fois (cron ou bouton) : deux passages simultanés importaient la même commande deux fois.
-        if (!$this->issues->tryCollectorLock()) {
+        $run = $this->pass('order_manual_collector', $limit);
+        if (!empty($run['busy'])) {
             throw new CustomException('COLLECTOR_BUSY', 'errors', 409);
         }
-        $this->report = ['shops' => count($franchiseeClients), 'not_configured' => 0, 'unreachable' => 0, 'answered' => 0, 'imported' => 0, 'failed' => 0, 'failures' => [], 'errors' => []];
-        try {
-            $this->collectAll($franchiseeClients, 'order_manual_collector', $limit);
-        } finally {
-            $this->issues->releaseCollectorLock();
+        if ($run['clients_total'] === 0) {
+            throw new CustomException($run['ok'] ? 'MISSING_FRANCHISE' : 'CLIENTS_UNAVAILABLE', 'errors', 500);
         }
         return $this->report;
     }
 
-    /** Bilan du dernier passage (runManualCollector). [445] failures : « commande — raison » ; errors : « boutique — raison ». */
-    private array $report = ['shops' => 0, 'not_configured' => 0, 'unreachable' => 0, 'answered' => 0, 'imported' => 0, 'failed' => 0, 'failures' => [], 'errors' => []];
+    /** Bilan en clair du dernier passage. [445] failures : « commande — raison » ; errors : « boutique — raison ». */
+    public function lastReport(): array
+    {
+        return $this->report;
+    }
+
+    private const EMPTY_REPORT = ['shops' => 0, 'not_configured' => 0, 'unreachable' => 0, 'answered' => 0, 'imported' => 0, 'failed' => 0,
+        'retry_waiting' => 0, 'retry_failed' => 0, 'failures' => [], 'errors' => []];
+    private array $report = self::EMPTY_REPORT;
+
+    /** Compteurs et codes d'erreur du passage (historique), et ceux de la boutique en cours. */
+    private ?CollectorRunReport $run = null;
+    private ?CollectorRunReport $shopRun = null;
 
     /** [445] Raisons d'échec d'un import, en clair (polonais, comme l'écran). */
     private const IMPORT_REASONS = [
@@ -73,6 +96,10 @@ class OrderCollectorService
         'INSERT_ORDER_ERROR' => 'zapis zamówienia nieudany',
         'INSERT_ORDER_PRODUCT_ERROR' => 'zapis pozycji nieudany',
         'INSERT_PROFORMA_ERROR' => 'proforma nie została utworzona',
+        'INVALID_ORDER_DATA' => 'niepełne dane zamówienia',
+        'INVALID_ORDER_PRODUCTS' => 'nieprawidłowa lista produktów',
+        'INVALID_ORDER_PRODUCT_QUANTITY' => 'nieprawidłowa ilość kartonów',
+        'INVALID_ORDER_PRODUCT_PRICE' => 'nieprawidłowa cena',
         'BAD_DATE' => 'zła data od sklepu',
         'bad-row-shape' => 'nieprawidłowe dane od sklepu',
     ];
@@ -94,6 +121,7 @@ class OrderCollectorService
         if ($r['answered'] > 0) $parts[] = 'Odpowiedziały : ' . $r['answered'] . ', nowe zamówienia : ' . $r['imported'] . ($r['failed'] ? ', odrzucone : ' . $r['failed'] : '') . '.';
         if ($r['not_configured'] > 0) $parts[] = 'Bez adresu lub klucza sklepu w karcie klienta : ' . $r['not_configured'] . ' — nic nie pobrano z tych sklepów.';
         if ($r['unreachable'] > 0) $parts[] = 'Nie odpowiadają : ' . $r['unreachable'] . '.';
+        if (($r['retry_waiting'] ?? 0) + ($r['retry_failed'] ?? 0) > 0) $parts[] = 'Ponowienia w sklepach — czekają : ' . (int) ($r['retry_waiting'] ?? 0) . ', nieudane : ' . (int) ($r['retry_failed'] ?? 0) . '.';
         // [445] Pourquoi : chaque commande refusée et chaque boutique en erreur, avec la raison.
         foreach (array_slice($r['failures'] ?? [], 0, 15) as $f) $parts[] = "\n• " . $f;
         foreach (array_slice($r['errors'] ?? [], 0, 15) as $e) $parts[] = "\n• " . $e;
@@ -109,34 +137,37 @@ class OrderCollectorService
     {
         foreach ($franchiseeClients as $franchiseeClient) {
             $clientId = (int) $franchiseeClient['id'];
-            $credentials = json_decode($franchiseeClient['credentials'] ?? '', true) ?? [];
-            $secretHex = $credentials['secret'] ?? null;
-            $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
             $shopUid = (string) ($franchiseeClient['franchisee_uid'] ?? '');
             $who = trim((string) ($franchiseeClient['company'] ?? '')) ?: ('klient #' . $clientId);
+            $this->shopRun = new CollectorRunReport();
+            $this->run->increment('clients_total');
 
-            $config = match (true) {
-                !$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL) => ['missing or invalid webhook_base_url', 'Brak adresu webhooków sklepu w karcie klienta — zamówienia nie są pobierane.'],
-                !$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex) => ['missing or invalid secret', 'Brak lub zły klucz sklepu w karcie klienta — zamówienia nie są pobierane.'],
-                $shopUid === '' => ['missing shop_uid', 'Brak identyfikatora sklepu (franchisee_uid) — zamówienia nie są pobierane.'],
-                default => null,
-            };
-            if ($config !== null) {
-                error_log(date('Y-m-d H:i:s') . '[' . $tag . '] ' . $config[0] . ' for client id=' . $clientId);
-                $this->issues->record('config', $shopUid, $clientId, null, $config[1]);
+            $missing = CollectorRunReport::configurationError($franchiseeClient);
+            if ($missing !== null) {
+                $text = match ($missing) {
+                    'INVALID_SECRET' => 'Brak lub zły klucz sklepu w karcie klienta — zamówienia nie są pobierane.',
+                    'MISSING_SHOP_UID' => 'Brak identyfikatora sklepu (franchisee_uid) — zamówienia nie są pobierane.',
+                    default => 'Brak adresu webhooków sklepu w karcie klienta — zamówienia nie są pobierane.',
+                };
+                error_log(date('Y-m-d H:i:s') . '[' . $tag . '] ' . $missing . ' for client id=' . $clientId);
+                $this->issues->record('config', $shopUid, $clientId, null, $text);
                 $this->report['not_configured']++;
-                $this->report['errors'][] = $who . ' : ' . $config[1];
-                continue;
+                $this->report['errors'][] = $who . ' : ' . $text;
+                $this->shopRun->error('configuration', $missing);
+            } else {
+                $credentials = json_decode($franchiseeClient['credentials'], true);
+                try {
+                    $this->collectFromClient($shopUid, $credentials['webhooks_base_url'], $credentials['secret'], $limit, $clientId, $who);
+                } catch (\Throwable $e) {
+                    error_log(date('Y-m-d H:i:s') . '[' . $tag . '] collect error for ' . $shopUid . ': ' . $e->getMessage());
+                    $this->issues->record('pull', $shopUid, $clientId, null, 'Błąd pobierania zamówień : ' . $e->getMessage());
+                    $this->report['unreachable']++;
+                    $this->report['errors'][] = $who . ' : błąd pobierania — ' . self::reasonText($e->getMessage());
+                    $this->shopRun->error('collect', 'COLLECT_EXCEPTION');
+                }
             }
-
-            try {
-                $this->collectFromClient($shopUid, $webhookBaseUrl, $secretHex, $limit, $clientId, $who);
-            } catch (\Throwable $e) {
-                error_log(date('Y-m-d H:i:s') . '[' . $tag . '] collect error for ' . $shopUid . ': ' . $e->getMessage());
-                $this->issues->record('pull', $shopUid, $clientId, null, 'Błąd pobierania zamówień : ' . $e->getMessage());
-                $this->report['unreachable']++;
-                $this->report['errors'][] = $who . ' : błąd pobierania — ' . self::reasonText($e->getMessage());
-            }
+            $this->run->increment($this->shopRun->ok() ? 'clients_succeeded' : 'clients_failed');
+            $this->run->merge($this->shopRun, $clientId);
         }
     }
 
@@ -149,9 +180,12 @@ class OrderCollectorService
             throw new CustomException("MISSING_CLIENT_CREDENTIALS", 'errors', 500);
         }
 
-        // 1) BODY do PULL
+        $run = $this->shopRun = new CollectorRunReport();
+
+        // 1) BODY do PULL — retry_protocol : cet ERP sait rendre les reçus de reprise ; une boutique qui ne connaît pas ce champ l'ignore.
         $pullBody = [
             'shop_uid' => $shopUid,
+            'retry_protocol' => 2,
             'batch' => max(1, min($limit, 200)),
         ];
         $raw = json_encode($pullBody, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -166,6 +200,7 @@ class OrderCollectorService
             'X-Signature: ' . $sig,
         ]);
 
+        $items = $run->readItems($code, (string) $body, $curlErr);
         if ($curlErr || $code < 200 || $code >= 300) {
             error_log(date('Y-m-d H:i:s') . '[order_collector] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl);
             $this->issues->record('pull', $shopUid, $clientId, null, 'Sklep nie odpowiada na pobieranie zamówień : ' . ($curlErr ?: 'HTTP ' . $code));
@@ -173,20 +208,30 @@ class OrderCollectorService
             $this->report['errors'][] = ($who ?? $shopUid) . ' : sklep nie odpowiada — ' . ($curlErr ?: 'HTTP ' . $code . self::bodyHint((string) $body));
             return false;
         }
-        $resp = json_decode($body, true);
         // [445] Réponse 2xx illisible (page HTML, maintenance…) : une erreur de la boutique (avant, elle passait pour
         // « rien à récupérer » et fermait les erreurs ouvertes).
-        if (!is_array($resp)) {
-            $this->issues->record('pull', $shopUid, $clientId, null, 'Sklep odpowiedział, ale odpowiedź nie jest JSON-em — nic nie pobrano.');
+        // Pareil pour un JSON sans liste « items » : ce n'est pas une file vide.
+        if ($items === null) {
+            $json = is_array(json_decode($body, true));
+            $this->issues->record('pull', $shopUid, $clientId, null, $json ? 'Sklep odpowiedział, ale bez listy zamówień — nic nie pobrano.' : 'Sklep odpowiedział, ale odpowiedź nie jest JSON-em — nic nie pobrano.');
             $this->report['unreachable']++;
-            $this->report['errors'][] = ($who ?? $shopUid) . ' : odpowiedź sklepu nieczytelna (nie JSON)' . self::bodyHint((string) $body);
+            $this->report['errors'][] = ($who ?? $shopUid) . ($json ? ' : odpowiedź sklepu bez listy zamówień' : ' : odpowiedź sklepu nieczytelna (nie JSON)') . self::bodyHint((string) $body);
+            return false;
+        }
+        try {
+            $retry = new CollectorRetryBatch($body, $items, $run);
+        } catch (\InvalidArgumentException) {
+            $run->error('pull', 'INVALID_RETRY_RESPONSE');
+            $this->issues->record('pull', $shopUid, $clientId, null, 'Sklep podał nieprawidłowe dane ponowień — nic nie pobrano.');
+            $this->report['unreachable']++;
+            $this->report['errors'][] = ($who ?? $shopUid) . ' : nieprawidłowe dane ponowień ze sklepu — nic nie pobrano';
             return false;
         }
         // La boutique répond : ses erreurs de configuration et de récupération sont réglées.
         $this->issues->close(['config', 'pull'], $shopUid);
         $this->report['answered']++;
-        $items = $resp['items'] ?? [];
-        if (!is_array($items) || !$items) {
+        foreach (['retry_waiting', 'retry_failed'] as $k) $this->report[$k] += $run->toArray()[$k];
+        if (!$items) {
             return true; // nic do roboty
         }
 
@@ -195,18 +240,30 @@ class OrderCollectorService
         $doneKeys = [];
         $failKeys = [];
         $failReasons = [];
+        $sentReasons = []; // dit à la boutique : un code connu avec son détail, jamais le texte brut d'une erreur interne
+        // Reçus du protocole 2 (rang de la ligne → commande importée ou refusée) ; vides quand la boutique ne l'annonce pas.
+        $doneReceipts = [];
+        $failReceipts = [];
 
-        foreach ($items as $item) {
-            $orderKey = $item['order_key'] ?? ($item['payload']['order_key'] ?? null);
+        foreach ($items as $itemIndex => $item) {
+            $item = is_array($item) ? $item : [];
             $payload = $item['payload'] ?? null;
-            if (!$payload && isset($item['payload_json'])) {
+            $orderKey = $item['order_key'] ?? (is_array($payload) ? ($payload['order_key'] ?? null) : null);
+            if (!$payload && is_string($item['payload_json'] ?? null)) {
                 $payload = json_decode($item['payload_json'], true);
             }
+            if (!is_string($orderKey) || $orderKey === '') $orderKey = null;
 
-            if (!$orderKey || !is_array($payload)) {
-                if ($orderKey) {
+            if ($orderKey === null || !is_array($payload)) {
+                $run->increment('invalid_items');
+                $run->error('item', 'INVALID_ITEM', null, $itemIndex, $orderKey);
+                if ($retry->enabled()) $failReceipts[] = $retry->receipt($itemIndex, 'INVALID_ITEM');
+                if ($orderKey === null) {
+                    // Sans numéro, la ligne ne peut pas être refusée par sa clé : elle est au moins dite.
+                    $this->report['errors'][] = ($who ?? $shopUid) . ' : zamówienie bez numeru — ' . self::reasonText('bad-row-shape');
+                } else {
                     $failKeys[] = $orderKey;
-                    $failReasons[$orderKey] = 'bad-row-shape';
+                    $failReasons[$orderKey] = $sentReasons[$orderKey] = 'bad-row-shape';
                     $this->issues->record('import', $shopUid, $clientId, (string) $orderKey, 'Zamówienie ' . $orderKey . ' odrzucone : nieprawidłowe dane od sklepu.');
                     $this->report['failures'][] = ($who ?? $shopUid) . ' · ' . $orderKey . ' — ' . self::reasonText('bad-row-shape');
                 }
@@ -215,7 +272,7 @@ class OrderCollectorService
 
             try {
                 // Twoja logika – idempotentnie po order_key!
-                $this->orderService->insertOrderFromCollector([
+                $idOrder = $this->orderService->insertOrderFromCollector([
                     'franchisee_uid' => $shopUid,
                     'order_batch_key' => $payload['order_batch_key'] ?? null,
                     'batch_index' => $payload['batch_index'] ?? null,
@@ -227,11 +284,18 @@ class OrderCollectorService
                     'callback_url' => "/webhooks/material-orders/confirmation",
                     'secret' => $secretHex
                 ]);
+                if (!$idOrder) throw new CustomException('INSERT_ORDER_ERROR', 'errors', 500);
+                $run->increment('imported');
                 $doneKeys[] = $orderKey;
+                if ($retry->enabled()) $doneReceipts[] = $retry->receipt($itemIndex);
                 $this->issues->close(['import'], $shopUid, (string) $orderKey);
             } catch (\Throwable $e) {
+                $run->increment('import_failed');
+                $run->error('import', CollectorRunReport::exceptionCode($e), null, $itemIndex, $orderKey);
+                if ($retry->enabled()) $failReceipts[] = $retry->receipt($itemIndex, CollectorRunReport::receiptCode($e));
                 $failKeys[] = $orderKey;
                 $failReasons[$orderKey] = substr(preg_replace('/\s+/', ' ', $e->getMessage()), 0, 200);
+                $sentReasons[$orderKey] = CollectorRunReport::exceptionCode($e) === 'IMPORT_FAILED' ? 'IMPORT_FAILED' : $failReasons[$orderKey];
                 error_log(date('Y-m-d H:i:s') . '[order_collector] import failed for ' . $orderKey . ': ' . $e->getMessage());
                 $this->issues->record('import', $shopUid, $clientId, (string) $orderKey, 'Zamówienie ' . $orderKey . ' nie zostało zaimportowane : ' . $failReasons[$orderKey]);
                 $this->report['failures'][] = ($who ?? $shopUid) . ' · ' . $orderKey . ' — ' . self::reasonText($failReasons[$orderKey]);
@@ -242,48 +306,44 @@ class OrderCollectorService
         $this->report['imported'] += count(array_unique($doneKeys));
         $this->report['failed'] += count(array_unique($failKeys));
 
-        // 5) ACK (DONE)
+        // 5) ACK (DONE) — nic nie psujemy, gdy się nie uda : import MUSI być idempotentny
         if ($doneKeys) {
-            $ackBody = [
-                'order_keys' => array_values(array_unique($doneKeys)),
-                'action' => 'done',
-            ];
-            $ackRaw = json_encode($ackBody, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            $ackSig = hash_hmac('sha256', $ackRaw, hex2bin($secretHex));
-            $ackUrl = rtrim($baseUrl, '/') . '/webhooks/material-orders/ack';
-
-            [$ackCode, , $ackErr] = $this->httpPostJson($ackUrl, $ackRaw, [
-                'X-Shop-Uid: ' . $shopUid,
-                'X-Signature: ' . $ackSig,
-            ]);
-            if ($ackErr || $ackCode < 200 || $ackCode >= 300) {
-                // nic nie psujemy – import MUSI być idempotentny
-                error_log(date('Y-m-d H:i:s') . '[order_collector] ack(done) failed code=' . $ackCode . ' err=' . $ackErr);
-            }
+            $doneKeys = array_values(array_unique($doneKeys));
+            $this->acknowledge($retry, 'done', ['order_keys' => $doneKeys, 'action' => 'done'], $doneReceipts, $doneKeys, $shopUid, $baseUrl, $secretHex, $clientId, $who);
         }
 
         // 6) ACK (FAIL)
-        if ($failKeys) {
-            $reason = $this->compactReasons($failReasons);
-            $ackBody = [
-                'order_keys' => array_values(array_unique($failKeys)),
-                'action' => 'fail',
-                'reason' => $reason,
-            ];
-            $ackRaw = json_encode($ackBody, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            $ackSig = hash_hmac('sha256', $ackRaw, hex2bin($secretHex));
-            $ackUrl = rtrim($baseUrl, '/') . '/webhooks/material-orders/ack';
-
-            [$ackCode, , $ackErr] = $this->httpPostJson($ackUrl, $ackRaw, [
-                'X-Shop-Uid: ' . $shopUid,
-                'X-Signature: ' . $ackSig,
-            ]);
-            if ($ackErr || $ackCode < 200 || $ackCode >= 300) {
-                error_log(date('Y-m-d H:i:s') . '[order_collector] ack(fail) failed code=' . $ackCode . ' err=' . $ackErr);
-            }
+        if ($failKeys || $failReceipts) {
+            $failKeys = array_values(array_unique($failKeys));
+            $this->acknowledge($retry, 'fail', ['order_keys' => $failKeys, 'action' => 'fail', 'reason' => $this->compactReasons($sentReasons)],
+                $failReceipts, $failKeys, $shopUid, $baseUrl, $secretHex, $clientId, $who);
         }
 
         return true;
+    }
+
+    /** Confirme à la boutique les commandes prises (done) ou refusées (fail) ; une confirmation ratée est dite, la commande reste importée. */
+    private function acknowledge(CollectorRetryBatch $retry, string $action, array $body, array $receipts, array $keys, string $shopUid,
+                                 string $baseUrl, string $secretHex, ?int $clientId, ?string $who): void
+    {
+        $raw = json_encode($retry->attach($body, $receipts), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        [$code, $reply, $err] = $this->httpPostJson(rtrim($baseUrl, '/') . '/webhooks/material-orders/ack', $raw, [
+            'X-Shop-Uid: ' . $shopUid,
+            'X-Signature: ' . hash_hmac('sha256', $raw, hex2bin($secretHex)),
+        ]);
+        $ok = $retry->acknowledge($this->shopRun, (int) $code, (string) $reply, $err, $action, count($receipts ?: $keys));
+        $what = $action === 'done' ? 'przyjęcia zamówień' : 'odrzucenia zamówień';
+        if (!$ok) {
+            error_log(date('Y-m-d H:i:s') . '[order_collector] ack(' . $action . ') failed code=' . $code . ' err=' . $err);
+            $this->report['errors'][] = ($who ?? $shopUid) . ' : sklep nie potwierdził ' . $what . ' — ' . ($err ?: 'HTTP ' . $code . self::bodyHint((string) $reply));
+        }
+        try {
+            if ($ok) $this->issues->close(['ack'], $shopUid, $action);
+            else $this->issues->record('ack', $shopUid, $clientId, $action, 'Sklep nie potwierdził ' . $what . ' (' . ($err ?: 'HTTP ' . $code) . ') — ' . ($action === 'done' ? 'zamówienia są w ERP, ' : '') . 'próba przy następnym pobraniu.');
+        } catch (\Throwable $e) {
+            // Avant la migration 286 la nature « ack » n'existe pas : le journal ne doit pas arrêter l'import des autres boutiques.
+            error_log(date('Y-m-d H:i:s') . '[order_collector] issue not recorded: ' . $e->getMessage());
+        }
     }
 
     /**
@@ -319,7 +379,8 @@ class OrderCollectorService
         return $t !== '' ? ' : ' . mb_substr($t, 0, 120) : '';
     }
 
-    private function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
+    /** Appel HTTP de la boutique (protégé : remplacé par les tests). */
+    protected function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
     {
         $headers = array_merge([
             'Content-Type: application/json',

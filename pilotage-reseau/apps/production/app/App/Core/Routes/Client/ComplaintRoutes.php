@@ -96,4 +96,10 @@ return function(RouteCollector $r) {
         'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
         'method'     => 'ajaxGetComplaintsFromFranchise'
     ]);
+
+    // Ostatnie pobranie ze sklepów (przycisk i zadanie co 5 minut) : pasek na liście reklamacji.
+    $r->addRoute('GET', '/ajax/franchise-complaints/synchronization-status', [
+        'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
+        'method'     => 'ajaxSynchronizationStatus'
+    ]);
 };

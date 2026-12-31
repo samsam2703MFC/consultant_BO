@@ -2002,6 +2002,12 @@ chaque enregistrement du client (`ClientService::assertLanguage`, 422).
 - Échec inattendu d'une décision : l'écran donne un numéro, retrouvé dans `App/Log/complaint_decisions.log` et le journal PHP
   (classe, fichier, ligne, SQLSTATE ; jamais le texte de l'exception).
 
+## Récupération des boutiques : réclamations et confirmations (migration 286)
+
+`n_order_collect_issue.kind` accepte quatre natures de plus, montrées dans Stan wysyłek › Sklepy : `ack` (la boutique n'a pas confirmé les commandes prises ou refusées), `complaint_pull`, `complaint_import`, `complaint_ack` (la même chose pour les réclamations ; `order_key` = clé CMP-… de la réclamation, uuid à défaut ; `done` ou `fail` pour les deux `ack`). Mêmes règles que la migration 090 : un cas par boutique et par objet, fermé seul au succès suivant. Sans la migration, l'import marche : le cas reste seulement dans le journal du serveur.
+
+`cron_runs` garde 90 jours des passages suivis (`orders_import`, `complaints_import`… et `poller`), purgés par `Bin/poller.php`.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

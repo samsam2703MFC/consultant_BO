@@ -119,6 +119,11 @@ class OrderService
 //    public function insertFromApiWithProforma($data)
     public function insertOrderFromCollector($data)
     {
+        if (!is_array($data) || !is_string($data['franchisee_uid'] ?? null) || trim($data['franchisee_uid']) === ''
+            || !is_string($data['order_key'] ?? null) || trim($data['order_key']) === '' || strlen($data['order_key']) > 255
+            || (isset($data['order_description']) && !is_string($data['order_description']))) {
+            throw new CustomException('INVALID_ORDER_DATA', 'errors', 422);
+        }
         return $this->transactionManager->execute(function () use ($data) {
             $client = $this->clientRepository->first(['franchisee_uid' => $data['franchisee_uid']]);
             if (!isset($client) || empty($client)) {
@@ -135,6 +140,8 @@ class OrderService
             if (empty($data['products']) || !is_array($data['products'])) {
                 throw new CustomException("INSERT_ORDER_PRODUCT_ERROR: zamówienie bez pozycji", 'errors', 422);
             }
+
+            [$lines, $unknown] = $this->collectorLines($data['products']);
 
             $clientCredentials = json_decode($client['credentials'] ?? '', true);
             $webhookBaseUrl = $clientCredentials['webhooks_base_url'] ?? "";
@@ -160,30 +167,17 @@ class OrderService
                 'source'      => 'api',
             ]);
 
-            foreach ($data['products'] as $orderProduct) {
-                //$product = $this->finalProductCustomerPriceRepository->getByClientAndProduct($client['id'], $orderProduct['sku']);
-                $product = $this->productRepository->first(['id' => $orderProduct['sku']]);
-
-                // Produit inconnu : la ligne reste hors commande (comme avant) mais le cas va dans Stan wysyłek.
-                if (!isset($product) || empty($product)) {
-                    $sku = (string) ($orderProduct['sku'] ?? '');
-                    $this->collectIssues->record('unknown_product', (string) $data['franchisee_uid'], (int) $client['id'], (string) $data['order_key'],
-                        'Zamówienie ' . $data['order_key'] . ' : produkt SKU ' . ($sku !== '' ? $sku : '?') . (isset($orderProduct['name']) ? ' (' . $orderProduct['name'] . ')' : '')
-                        . ' nie istnieje w ERP — pozycja pominięta (' . (int) ($orderProduct['pack_quantity'] ?? 0) . ' kart.). Dodaj ją ręcznie do zamówienia.',
-                        (int) $idOrder, $sku);
-                    continue;
-                }
-
-                $resInsertProduct = $this->orderProductRepository->insert([
-                    'id_order' => $idOrder,
-                    'id_product' => $product['id'],
-                    'quantity_carton' => $orderProduct['pack_quantity'],
-                    'expected_quantity_carton' => $orderProduct['pack_quantity'],
-                    'reason_of_missing' => "",
- //                   'purchase_price' => $product['single_price']
-                    'purchase_price' => $orderProduct['pack_price_net']
-                ]);
-                if (!$resInsertProduct) {
+            // Produit inconnu : la ligne reste hors commande (comme avant) mais le cas va dans Stan wysyłek.
+            foreach ($unknown as $orderProduct) {
+                $sku = is_scalar($orderProduct['sku'] ?? null) ? (string) $orderProduct['sku'] : '';
+                $name = is_string($orderProduct['name'] ?? null) ? ' (' . $orderProduct['name'] . ')' : '';
+                $this->collectIssues->record('unknown_product', (string) $data['franchisee_uid'], (int) $client['id'], (string) $data['order_key'],
+                    'Zamówienie ' . $data['order_key'] . ' : produkt SKU ' . ($sku !== '' ? $sku : '?') . $name
+                    . ' nie istnieje w ERP — pozycja pominięta (' . (int) (self::collectorNumber($orderProduct['pack_quantity'] ?? null) ?? 0) . ' kart.). Dodaj ją ręcznie do zamówienia.',
+                    (int) $idOrder, $sku);
+            }
+            foreach ($lines as $line) {
+                if (!$this->orderProductRepository->insert(['id_order' => $idOrder] + $line)) {
                     throw new CustomException("INSERT_ORDER_PRODUCT_ERROR", 'errors', 500);
                 }
             }
@@ -193,6 +187,9 @@ class OrderService
             } catch (CustomException $e) {
                 // [445] La raison réelle est gardée (avant : « INSERT_PROFORMA_ERROR » seul, impossible à diagnostiquer).
                 throw new CustomException("INSERT_PROFORMA_ERROR: " . $e->getMessage(), 'errors', 500);
+            }
+            if (!$idProforma) {
+                throw new CustomException('INSERT_PROFORMA_ERROR', 'errors', 500);
             }
 
 
@@ -228,6 +225,51 @@ class OrderService
 
             return $idOrder;
         });
+    }
+
+    /**
+     * Lignes d'une commande de boutique, contrôlées avant toute écriture : [lignes à insérer, lignes au produit inconnu].
+     * Le SKU est le numéro du produit ici : « 12abc » n'est pas le produit 12. Une quantité (cartons entiers) ou un prix
+     * illisible sur un de nos produits refuse la commande entière, avec le SKU en cause ; un produit inconnu ne la bloque pas.
+     */
+    private function collectorLines(array $products): array
+    {
+        $lines = [];
+        $unknown = [];
+        foreach ($products as $p) {
+            if (!is_array($p)) {
+                throw new CustomException('INVALID_ORDER_PRODUCTS', 'errors', 422);
+            }
+            $sku = is_int($p['sku'] ?? null) || is_string($p['sku'] ?? null) ? trim((string) $p['sku']) : '';
+            $product = preg_match('/^[0-9]+$/D', $sku) ? $this->productRepository->first(['id' => $sku]) : [];
+            if (!$product) {
+                $unknown[] = $p;
+                continue;
+            }
+            $quantity = self::collectorNumber($p['pack_quantity'] ?? null);
+            if ($quantity === null || $quantity <= 0 || $quantity > 2147483647 || floor($quantity) !== $quantity) {
+                throw new CustomException('INVALID_ORDER_PRODUCT_QUANTITY: SKU ' . $sku, 'errors', 422);
+            }
+            $price = self::collectorNumber($p['pack_price_net'] ?? null);
+            if ($price === null || $price < 0 || $price > 99999999.99) {
+                throw new CustomException('INVALID_ORDER_PRODUCT_PRICE: SKU ' . $sku, 'errors', 422);
+            }
+            $lines[] = [
+                'id_product' => $product['id'],
+                'quantity_carton' => $p['pack_quantity'],
+                'expected_quantity_carton' => $p['pack_quantity'],
+                'reason_of_missing' => "",
+                'purchase_price' => $p['pack_price_net'],
+            ];
+        }
+        return [$lines, $unknown];
+    }
+
+    private static function collectorNumber(mixed $value): ?float
+    {
+        if ((!is_int($value) && !is_float($value) && !is_string($value)) || !is_numeric($value)) return null;
+        $number = (float) $value;
+        return is_finite($number) ? $number : null;
     }
 
     /** Proforma wystawiona od razu dla zamówienia wpisanego ręcznie (kreator « Nowe zamówienie ») ; zwraca jej id. */

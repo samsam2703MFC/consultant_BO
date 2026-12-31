@@ -123,7 +123,8 @@ try {
         'appNotificationService' => $notices] as $field => $object) {
         $reflection->getProperty($field)->setValue($service, $object);
     }
-    $collector = new class(new ClientRepository($pdo), $service, $complaints, new ComplaintAttachmentRepository($pdo), new \App\Repositories\Complaint\ComplaintShopSyncRepository($pdo)) extends ComplaintCollectorService {
+    $collector = new class(new ClientRepository($pdo), $service, $complaints, new ComplaintAttachmentRepository($pdo), new \App\Repositories\Complaint\ComplaintShopSyncRepository($pdo),
+        new \App\Repositories\Client\Order\OrderCollectIssueRepository($pdo)) extends ComplaintCollectorService {
         public array $calls = [];
         /** @var array<string, list<array>> réponses du pull par boutique */
         public array $items = [];
@@ -168,9 +169,9 @@ try {
     ];
     $collector->collectFromClient('shop-9', 'https://shop9.example.invalid/', $secret);
     $pull = $collector->calls[0];
-    $check($pull['url'] === 'https://shop9.example.invalid/webhooks/material-suppliers/complaints/pull' && $pull['raw'] === '{"shop_uid":"shop-9","batch":50}'
+    $check($pull['url'] === 'https://shop9.example.invalid/webhooks/material-suppliers/complaints/pull' && $pull['raw'] === '{"shop_uid":"shop-9","retry_protocol":2,"batch":50}'
         && $pull['headers'] === ['X-Shop-Uid: shop-9', 'X-Signature: ' . hash_hmac('sha256', $pull['raw'], hex2bin($secret))],
-        'pull : POST …/complaints/pull, corps et signature HMAC inchangés');
+        'pull : POST …/complaints/pull, corps (protocole de reprise annoncé) et signature HMAC');
     $check($acks() === ['u-1', 'u-2', 'u-3'], 'ACK done : seulement les trois réclamations importées (les refus restent chez la boutique)');
     $r1 = $row('CLM-1'); $r2 = $row('CLM-2'); $r3 = $row('CLM-3');
     $check($r1['complaint_type'] === 'NON_PRODUCT' && $r1['complaint_reason'] === 'MISSING_PALLET' && $r1['requested_action'] === null && $r1['invoice_num'] === 'WDT/10/2026'

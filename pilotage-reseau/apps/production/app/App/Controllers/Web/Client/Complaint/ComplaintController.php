@@ -33,6 +33,8 @@ class ComplaintController extends BaseController
         private ComplaintCollectorService $complaintCollectorService,
         private PageAccessService $access,
         private ComplaintShopSyncRepository $shopSync,
+        private \App\Services\Client\CollectorSynchronizationService $synchronization,
+        private \App\Services\Cron\SynchronizationStatusService $syncStatus,
     )
     {
 
@@ -370,14 +372,32 @@ class ComplaintController extends BaseController
     public function ajaxGetComplaintsFromFranchise()
     {
         // « Pobierz nowe » (29.11.2026) : le rapport — reçues, entrées, déjà là, échecs et pourquoi.
-        $report = $this->complaintCollectorService->runManualCollector();
-        if (!is_array($report)) {
-            return $this->handleAjaxResponse($report, 'Reklamacje zaktualizowane', 'Nie udało się zaktualizować reklamacji');
+        // Même passage, même verrou et même historique que l'import automatique.
+        try {
+            $run = $this->synchronization->complaints(user('id') ? (int) user('id') : null);
+        } catch (\Throwable $e) {
+            error_log(date('Y-m-d H:i:s') . ' [complaint_manual_collector] ' . $e->getMessage());
+            return $this->json(['message' => 'Pobieranie reklamacji przerwane przez błąd serwera. Reklamacje już pobrane są zapisane.'], 500);
         }
+        if (!empty($run['result']['busy'])) {
+            return $this->json(['message' => 'Pobieranie reklamacji już trwa (automatyczne co 5 minut albo inny użytkownik) — odśwież stronę za minutę.', 'busy' => true], 409);
+        }
+        $report = $run['report'];
         return $this->json([
             'message' => ComplaintCollectorService::reportText($report),
             'problems' => !empty($report['failed']) || !empty($report['errors']),
             'report' => $report,
         ]);
+    }
+
+    /** Ostatnie pobranie reklamacji ze sklepów (page_components/synchronization_status) : liczniki i kody, bez danych połączeń. */
+    public function ajaxSynchronizationStatus()
+    {
+        if (!$this->access->canSee(user('id') ? (int) user('id') : null, '/franchise-complaints')) {
+            return $this->json(['message' => 'Brak uprawnień.'], 403);
+        }
+        $response = $this->json($this->syncStatus->latest('complaints_import'));
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
     }
 }

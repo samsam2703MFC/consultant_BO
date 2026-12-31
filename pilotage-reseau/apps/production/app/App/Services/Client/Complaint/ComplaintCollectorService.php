@@ -6,6 +6,9 @@ use App\Repositories\Client\ClientRepository;
 use App\Repositories\Client\Complaint\ComplaintAttachmentRepository;
 use App\Repositories\Complaint\ComplaintRepository;
 use App\Repositories\Complaint\ComplaintShopSyncRepository;
+use App\Repositories\Client\Order\OrderCollectIssueRepository;
+use App\Services\Client\CollectorRetryBatch;
+use App\Services\Client\CollectorRunReport;
 use GuzzleHttp\Psr7\CachingStream;
 
 class ComplaintCollectorService
@@ -16,7 +19,12 @@ class ComplaintCollectorService
      * « Reklamacje zaktualizowane » quoi qu'il arrive ; des réclamations restaient « nouvelles » au panel sans jamais
      * arriver dans l'ERP, sans que personne le voie.
      */
-    private array $report = [];
+    private const EMPTY_REPORT = ['shops' => 0, 'pulled' => 0, 'new' => [], 'known' => [], 'failed' => [], 'errors' => [], 'retry_waiting' => 0, 'retry_failed' => 0];
+    private array $report = self::EMPTY_REPORT;
+
+    /** Compteurs et codes d'erreur du passage (historique, cron_runs), et ceux de la boutique en cours. */
+    private ?CollectorRunReport $run = null;
+    private ?CollectorRunReport $shopRun = null;
 
     /** Les raisons d'échec d'un import, en clair. */
     private const IMPORT_REASONS = [
@@ -28,6 +36,23 @@ class ComplaintCollectorService
         'CLIENT_NOT_FOUND' => 'nieznany klient (franchisee_uid)',
         'INVALID_COMPLAINT_TYPE' => 'nieznany typ reklamacji',
         'INVALID_ROW' => 'niepełne dane ze sklepu',
+        'IMPORT_FAILED' => 'zapis w ERP nieudany',
+        'INSERT_COMPLAINT_ERROR' => 'zapis reklamacji nieudany',
+        'INVALID_COMPLAINT_ATTACHMENT' => 'nieprawidłowy załącznik',
+        'COMPLAINT_ATTACHMENT_MISMATCH' => 'załącznik należy do innej reklamacji',
+        'INSERT_COMPLAINT_ATTACHMENT_ERROR' => 'zapis załącznika nieudany',
+        // Réclamations de livraison (par palette) : ComplaintService::insertFromCollector.
+        'COMPLAINT_SCOPE_MISMATCH' => 'reklamacja istnieje już dla innego sklepu, dostawy lub palety',
+        'INVALID_DELIVERY_CLAIM' => 'niepełne dane dostawy lub palety',
+        'DELIVERY_SHIPMENT_UNKNOWN' => 'dostawy ze sklepu nie ma w ERP',
+        'DELIVERY_SHOP_MISMATCH' => 'dostawa należy do innego sklepu',
+        'DELIVERY_DOCUMENT_MISMATCH' => 'numer dokumentu nie pasuje do dostawy',
+        'DELIVERY_PALLET_UNKNOWN' => 'tej palety nie ma w dostawie',
+        'DELIVERY_ORDER_MISMATCH' => 'zamówienie nie należy do tej dostawy',
+        'INVALID_PALLET_WITHDRAWAL' => 'nieprawidłowe wycofanie zgłoszenia palety',
+        'PALLET_WITHDRAWAL_REQUIRES_REVIEW' => 'sklep odnalazł paletę, ale reklamacja jest już rozpatrzona — sprawdź ręcznie',
+        'UPDATE_COMPLAINT_ERROR' => 'zapis zmiany reklamacji nieudany',
+        'DELIVERY_CLAIM_SCHEMA_NOT_READY' => 'brak migracji bazy dla reklamacji dostaw',
     ];
 
     public function __construct(
@@ -35,98 +60,93 @@ class ComplaintCollectorService
         private ComplaintService $complaintService,
         private ComplaintRepository $complaintRepository,
         private ComplaintAttachmentRepository $complaintAttachmentRepository,
-        private ComplaintShopSyncRepository $shopSync
+        private ComplaintShopSyncRepository $shopSync,
+        private OrderCollectIssueRepository $issues
     )
     {
     }
 
 
-    public function runCollector(int $limit = 50)
+    /**
+     * Un passage complet (cron et bouton, même boucle). Rend les compteurs et codes d'erreur gardés dans l'historique
+     * (CollectorRunReport::toArray) ; le rapport en clair pour l'écran est dans lastReport().
+     */
+    public function runCollector(int $limit = 50): array
     {
+        $this->report = self::EMPTY_REPORT;
+        $this->run = new CollectorRunReport();
         $franchiseeClients = $this->clientRepository->getFranchisee();
-        if (empty($franchiseeClients)) {
-            return;
+        if (!is_array($franchiseeClients)) {
+            $this->run->error('clients', 'CLIENTS_UNAVAILABLE');
+            $this->report['errors'][] = 'nie można odczytać listy sklepów';
+            return $this->run->toArray();
+        }
+        if (!$franchiseeClients) {
+            $this->report['errors'][] = 'brak klientów franczyzy z połączeniem do sklepu';
         }
 
         foreach ($franchiseeClients as $franchiseeClient) {
-            $credentials = json_decode($franchiseeClient['credentials'] ?? '', true) ?? [];
-            $secretHex = $credentials['secret'] ?? null;
-            $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
+            $clientId = (int) $franchiseeClient['id'];
+            $who = trim((string) ($franchiseeClient['company'] ?? '')) ?: ('klient #' . $clientId);
+            $this->shopRun = new CollectorRunReport();
+            $this->run->increment('clients_total');
 
-            if (!$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL)) {
-                error_log(date('Y-m-d H:i:s') . '[collector] missing or invalid webhook_base_url for client id=' . $franchiseeClient['id']);
-                continue;
+            $missing = CollectorRunReport::configurationError($franchiseeClient);
+            if ($missing !== null) {
+                // Stan wysyłek : le même défaut y est déjà noté par la récupération des commandes (« config »).
+                error_log(date('Y-m-d H:i:s') . '[collector] ' . $missing . ' for client id=' . $clientId);
+                $this->shopRun->error('configuration', $missing);
+                $this->report['errors'][] = $who . ' : ' . match ($missing) {
+                    'INVALID_SECRET' => 'brak klucza sklepu',
+                    'MISSING_SHOP_UID' => 'brak identyfikatora sklepu',
+                    default => 'brak adresu sklepu',
+                };
+            } else {
+                $credentials = json_decode($franchiseeClient['credentials'], true);
+                $shopUid = (string) $franchiseeClient['franchisee_uid'];
+                $this->report['shops']++;
+                try {
+                    $this->collectFromClient($shopUid, $credentials['webhooks_base_url'], $credentials['secret'], $limit, $who, $clientId);
+                } catch (\Throwable $e) {
+                    error_log(date('Y-m-d H:i:s') . '[collector] collect error for ' . $shopUid . ': ' . $e->getMessage());
+                    $this->report['errors'][] = $who . ' : ' . $e->getMessage();
+                    $this->shopRun->error('collect', 'COLLECT_EXCEPTION');
+                    $this->issue('complaint_pull', $shopUid, $clientId, null, 'Pobieranie reklamacji przerwane : ' . $e->getMessage());
+                }
             }
-            if (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
-                error_log(date('Y-m-d H:i:s') . '[collector] missing or invalid secret for client id=' . $franchiseeClient['id']);
-                continue;
-            }
-
-            // Skąd shopUid? Najlepiej z kolumny klienta:
-            $shopUid = $franchiseeClient['franchisee_uid'] ?? null;
-
-            if (!$shopUid) {
-                // bez shop_uid nie jedziemy dalej
-                error_log(date('Y-m-d H:i:s') . '[collector] missing shop_uid for client id=' . $franchiseeClient['id']);
-                continue;
-            }
-
-            try {
-                $this->collectFromClient($shopUid, $webhookBaseUrl, $secretHex, $limit);
-            } catch (\Throwable $e) {
-                error_log(date('Y-m-d H:i:s') . '[collector] collect error for ' . $shopUid . ': ' . $e->getMessage());
-            }
+            $this->run->increment($this->shopRun->ok() ? 'clients_succeeded' : 'clients_failed');
+            $this->run->merge($this->shopRun, $clientId);
         }
+        return $this->run->toArray();
     }
 
     public function runManualCollector(int $limit = 50)
     {
-        $this->report = ['shops' => 0, 'pulled' => 0, 'new' => [], 'known' => [], 'failed' => [], 'errors' => []];
-        $franchiseeClients = $this->clientRepository->getFranchisee();
-
-        if (empty($franchiseeClients)) {
-            $this->report['errors'][] = 'brak klientów franczyzy z połączeniem do sklepu';
-            return $this->report;
-        }
-
-        foreach ($franchiseeClients as $franchiseeClient) {
-            $credentials = json_decode($franchiseeClient['credentials'] ?? '', true) ?? [];
-            $secretHex = $credentials['secret'] ?? null;
-            $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
-            $who = trim((string) ($franchiseeClient['company'] ?? '')) ?: ('klient #' . $franchiseeClient['id']);
-
-
-            if (!$webhookBaseUrl || !filter_var($webhookBaseUrl, FILTER_VALIDATE_URL)) {
-                error_log(date('Y-m-d H:i:s') . '[collector] missing or invalid webhook_base_url for client id=' . $franchiseeClient['id']);
-                $this->report['errors'][] = $who . ' : brak adresu sklepu';
-                continue;
-            }
-            if (!$secretHex || !preg_match('/^[0-9a-f]{64}$/i', $secretHex)) {
-                error_log(date('Y-m-d H:i:s') . '[collector] missing or invalid secret for client id=' . $franchiseeClient['id']);
-                $this->report['errors'][] = $who . ' : brak klucza sklepu';
-                continue;
-            }
-
-            // Skąd shopUid? Najlepiej z kolumny klienta:
-            $shopUid = $franchiseeClient['franchisee_uid'] ?? null;
-
-            if (!$shopUid) {
-                // bez shop_uid nie jedziemy dalej
-                error_log(date('Y-m-d H:i:s') . '[collector] missing shop_uid for client id=' . $franchiseeClient['id']);
-                $this->report['errors'][] = $who . ' : brak identyfikatora sklepu';
-                continue;
-            }
-
-            $this->report['shops']++;
-            try {
-                $this->collectFromClient($shopUid, $webhookBaseUrl, $secretHex, $limit, $who);
-            } catch (\Throwable $e) {
-                error_log(date('Y-m-d H:i:s') . '[collector] collect error for ' . $shopUid . ': ' . $e->getMessage());
-                $this->report['errors'][] = $who . ' : ' . $e->getMessage();
-            }
-        }
-
+        $this->runCollector($limit);
         return $this->report;
+    }
+
+    /** Le rapport en clair du dernier passage (voir $report). */
+    public function lastReport(): array
+    {
+        return $this->report;
+    }
+
+    /** Note (ou ferme, $message null) un cas dans Stan wysyłek › Sklepy ; un journal impossible n'arrête pas l'import. */
+    private function issue(string $kind, string $shopUid, ?int $clientId, ?string $key, ?string $message): void
+    {
+        try {
+            if ($message === null) $this->issues->close([$kind], $shopUid, $key);
+            else $this->issues->record($kind, $shopUid, $clientId, $key, $message);
+        } catch (\Throwable $e) {
+            error_log(date('Y-m-d H:i:s') . '[complaint_collector] issue not recorded: ' . $e->getMessage());
+        }
+    }
+
+    /** « ORDER_NOT_FOUND » → « zamówienie sklepu nie istnieje w ERP » ; un code inconnu reste « błąd ». */
+    private static function reasonText(string $code): string
+    {
+        return self::IMPORT_REASONS[$code] ?? 'błąd';
     }
 
     /** Le rapport de « Pobierz nowe », en une phrase par ligne (polonais, comme l'écran). */
@@ -147,8 +167,11 @@ class ComplaintCollectorService
             $lines[] = 'Nie zaimportowane (' . count($r['failed']) . ') :';
             foreach ($r['failed'] as $f) {
                 $code = (string) ($f['reason'] ?? '');
-                $lines[] = '• ' . ($f['key'] ?? '?') . ' — ' . (self::IMPORT_REASONS[$code] ?? 'błąd') . ' (' . $code . ')';
+                $lines[] = '• ' . ($f['key'] ?? '?') . ' — ' . self::reasonText($code) . ' (' . $code . ')';
             }
+        }
+        if (($r['retry_waiting'] ?? 0) + ($r['retry_failed'] ?? 0) > 0) {
+            $lines[] = 'Ponowienia w sklepach — czekają : ' . (int) ($r['retry_waiting'] ?? 0) . ', nieudane : ' . (int) ($r['retry_failed'] ?? 0) . '.';
         }
         foreach ($r['errors'] ?? [] as $e) {
             $lines[] = 'Błąd : ' . $e;
@@ -156,7 +179,7 @@ class ComplaintCollectorService
         return implode("\n", $lines);
     }
 
-    public function collectFromClient(string $shopUid, string $baseUrl, ?string $secretHex, int $limit = 50, ?string $who = null): bool
+    public function collectFromClient(string $shopUid, string $baseUrl, ?string $secretHex, int $limit = 50, ?string $who = null, ?int $clientId = null): bool
     {
         if (!$baseUrl || !filter_var($baseUrl, FILTER_VALIDATE_URL)) {
             throw new CustomException("MISSING_CLIENT_CREDENTIALS", 'errors', 500);
@@ -165,9 +188,12 @@ class ComplaintCollectorService
             throw new CustomException("MISSING_CLIENT_CREDENTIALS", 'errors', 500);
         }
 
-        // 1) BODY do PULL
+        $run = $this->shopRun = new CollectorRunReport();
+
+        // 1) BODY do PULL — retry_protocol : cet ERP sait rendre les reçus de reprise ; une boutique qui ne connaît pas ce champ l'ignore.
         $pullBody = [
             'shop_uid' => $shopUid,
+            'retry_protocol' => 2,
             'batch' => max(1, min($limit, 200)),
         ];
         $raw = json_encode($pullBody, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -182,35 +208,65 @@ class ComplaintCollectorService
             'X-Signature: ' . $sig,
         ]);
 
+        $items = $run->readItems($code, (string) $body, $curlErr);
         if ($curlErr || $code < 200 || $code >= 300) {
+            $why = ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr);
             error_log(date('Y-m-d H:i:s') . '[complaint_collector] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl);
-            $this->report['errors'][] = ($who ?? $shopUid) . ' : pobieranie nieudane — ' . ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr);
+            $this->report['errors'][] = ($who ?? $shopUid) . ' : pobieranie nieudane — ' . $why;
+            $this->issue('complaint_pull', $shopUid, $clientId, null, 'Sklep nie odpowiada na pobieranie reklamacji : ' . $why);
             return false;
         }
-
-        $resp = json_decode($body, true) ?: [];
-        $items = $resp['items'] ?? [];
-        $this->report['pulled'] = ($this->report['pulled'] ?? 0) + (is_array($items) ? count($items) : 0);
+        // Réponse 2xx sans liste « items » (page HTML, maintenance…) : une erreur de la boutique, pas « rien à prendre ».
+        $why = $items === null ? 'odpowiedź sklepu bez listy reklamacji' : null;
+        try {
+            $retry = $items === null ? null : new CollectorRetryBatch($body, $items, $run);
+        } catch (\InvalidArgumentException) {
+            $run->error('pull', 'INVALID_RETRY_RESPONSE');
+            $why = 'nieprawidłowe dane ponowień ze sklepu';
+        }
+        if ($why !== null) {
+            $this->report['errors'][] = ($who ?? $shopUid) . ' : ' . $why . ' — nic nie pobrano';
+            $this->issue('complaint_pull', $shopUid, $clientId, null, 'Pobieranie reklamacji : ' . $why . ' — nic nie pobrano.');
+            return false;
+        }
+        $this->issue('complaint_pull', $shopUid, $clientId, null, null);
+        $this->report['pulled'] += count($items);
+        foreach (['retry_waiting', 'retry_failed'] as $k) $this->report[$k] += $run->toArray()[$k];
         if (!$items) {
             return true; // nic do roboty
         }
 
         // 4) Import
         $doneKeys = [];
+        // Refus : dits à la boutique seulement si elle annonce le protocole 2 (elle repropose alors la réclamation) ; sinon, comme
+        // avant, une réclamation refusée n'est simplement pas confirmée.
+        $failKeys = [];
+        $doneReceipts = [];
+        $failReceipts = [];
 
-        foreach ($items as $item) {
-            $complaintUuid = $item['complaint_uuid'] ?? ($item['payload']['complaint_uuid'] ?? null);
+        foreach ($items as $itemIndex => $item) {
+            $item = is_array($item) ? $item : [];
             $payload = $item['payload'] ?? null;
-            if (!$payload && isset($item['payload_json'])) {
+            $complaintUuid = $item['complaint_uuid'] ?? (is_array($payload) ? ($payload['complaint_uuid'] ?? null) : null);
+            if (!$payload && is_string($item['payload_json'] ?? null)) {
                 $payload = json_decode($item['payload_json'], true);
             }
+            if (!is_string($complaintUuid) || $complaintUuid === '') $complaintUuid = null;
+            $key = is_array($payload) && is_string($payload['complaint_key'] ?? null) ? $payload['complaint_key'] : '';
 
-            if (!$complaintUuid || !is_array($payload)) {
+            if ($complaintUuid === null || $key === '') {
                 error_log(date('Y-m-d H:i:s') . '[complaint_collector] invalid row shape');
-                $this->report['failed'][] = ['key' => (string) ($payload['complaint_key'] ?? $complaintUuid ?? '?'), 'reason' => 'INVALID_ROW'];
+                $shown = $key !== '' ? $key : $complaintUuid;
+                $run->increment('invalid_items');
+                $run->error('item', 'INVALID_ITEM', null, $itemIndex, $shown);
+                $this->report['failed'][] = ['key' => $shown ?? '?', 'reason' => 'INVALID_ROW'];
+                $this->issue('complaint_import', $shopUid, $clientId, $shown, 'Reklamacja ' . ($shown ?? 'bez numeru') . ' odrzucona : ' . self::reasonText('INVALID_ROW') . '.');
+                if ($retry->enabled()) {
+                    $failReceipts[] = $retry->receipt($itemIndex, 'INVALID_ITEM');
+                    if ($complaintUuid !== null) $failKeys[] = $complaintUuid;
+                }
                 continue;
             }
-            $key = (string) ($payload['complaint_key'] ?? $complaintUuid);
 
             try {
                 $complaintType = $payload['complaint_type'] ?? 'PRODUCT';
@@ -220,10 +276,10 @@ class ComplaintCollectorService
 
                 // Już w ERP ? (insertFromCollector la reconnaît par uuid, puis par clé)
                 $known = $this->complaintRepository->first(['complaint_uuid' => $complaintUuid])
-                    ?: ($key !== '' ? $this->complaintRepository->first(['complaint_key' => $key]) : []);
+                    ?: $this->complaintRepository->first(['complaint_key' => $key]);
 
                 // 1 Import samej reklamacji
-                $this->complaintService->insertFromCollector([
+                $idComplaint = $this->complaintService->insertFromCollector([
                     'franchisee_uid' => $shopUid,
                     'complaint_type' => $complaintType,
                     'complaint_key' => $payload['complaint_key'],
@@ -243,38 +299,55 @@ class ComplaintCollectorService
                     'secret' => $secretHex
                 ], $payload['attachments'] ?? []);
 
+                if (!$idComplaint) {
+                    throw new CustomException('INSERT_COMPLAINT_ERROR', 'errors', 500);
+                }
+
+                $run->increment('imported');
                 $doneKeys[] = $complaintUuid;
+                if ($retry->enabled()) $doneReceipts[] = $retry->receipt($itemIndex);
+                $this->issue('complaint_import', $shopUid, $clientId, $key, null);
                 $this->report[$known ? 'known' : 'new'][] = $key;
             } catch (\Throwable $e) {
                 error_log(date('Y-m-d H:i:s') . '[complaint_collector] import failed for ' . $complaintUuid . ': ' . $e->getMessage());
+                $run->increment('import_failed');
+                $run->error('import', CollectorRunReport::exceptionCode($e), null, $itemIndex, $key);
                 $this->report['failed'][] = ['key' => $key, 'reason' => $e->getMessage()];
+                $this->issue('complaint_import', $shopUid, $clientId, $key, 'Reklamacja ' . $key . ' nie została zaimportowana : '
+                    . (isset(self::IMPORT_REASONS[$e->getMessage()]) ? self::reasonText($e->getMessage()) : $e->getMessage()) . '.');
+                if ($retry->enabled()) {
+                    $failKeys[] = $complaintUuid;
+                    $failReceipts[] = $retry->receipt($itemIndex, CollectorRunReport::receiptCode($e));
+                }
                 continue;
             }
         }
 
-        // 5) ACK (DONE)
-        if ($doneKeys) {
-            $ackBody = [
-                'complaint_uids' => array_values(array_unique($doneKeys)),
-                'action' => 'done',
-            ];
-            $ackRaw = json_encode($ackBody, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            $ackSig = hash_hmac('sha256', $ackRaw, hex2bin($secretHex));
-            $ackUrl = rtrim($baseUrl, '/') . '/webhooks/material-suppliers/complaints/ack';
-
-            [$ackCode, , $ackErr] = $this->httpPostJson($ackUrl, $ackRaw, [
-                'X-Shop-Uid: ' . $shopUid,
-                'X-Signature: ' . $ackSig,
-            ]);
-
-            if ($ackErr || $ackCode < 200 || $ackCode >= 300) {
-                // nic nie psujemy – import MUSI być idempotentny
-                error_log(date('Y-m-d H:i:s') . '[complaint_collector] ack(done) failed code=' . $ackCode . ' err=' . $ackErr);
-                $this->report['errors'][] = ($who ?? $shopUid) . ' : potwierdzenie (ACK) nieudane — HTTP ' . $ackCode . ($ackErr ? ' ' . $ackErr : '');
-            }
-        }
+        // 5) ACK (DONE, puis FAIL avec le protocole 2) — nic nie psujemy, gdy się nie uda : import MUSI być idempotentny
+        if ($doneKeys) $this->acknowledge($retry, 'done', $doneKeys, $doneReceipts, $shopUid, $baseUrl, $secretHex, $clientId, $who);
+        if ($failReceipts) $this->acknowledge($retry, 'fail', $failKeys, $failReceipts, $shopUid, $baseUrl, $secretHex, $clientId, $who);
 
         return true;
+    }
+
+    /** Confirme à la boutique les réclamations prises (done) ou refusées (fail) ; une confirmation ratée est dite, rien n'est repris. */
+    private function acknowledge(CollectorRetryBatch $retry, string $action, array $keys, array $receipts, string $shopUid, string $baseUrl,
+                                 string $secretHex, ?int $clientId, ?string $who): void
+    {
+        $keys = array_values(array_unique($keys));
+        $raw = json_encode($retry->attach(['complaint_uids' => $keys, 'action' => $action], $receipts), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        [$code, $reply, $err] = $this->httpPostJson(rtrim($baseUrl, '/') . '/webhooks/material-suppliers/complaints/ack', $raw, [
+            'X-Shop-Uid: ' . $shopUid,
+            'X-Signature: ' . hash_hmac('sha256', $raw, hex2bin($secretHex)),
+        ]);
+        if ($retry->acknowledge($this->shopRun, (int) $code, (string) $reply, $err, $action, count($receipts ?: $keys))) {
+            $this->issue('complaint_ack', $shopUid, $clientId, $action, null);
+            return;
+        }
+        $what = $action === 'done' ? 'przyjęcia reklamacji' : 'odrzucenia reklamacji';
+        error_log(date('Y-m-d H:i:s') . '[complaint_collector] ack(' . $action . ') failed code=' . $code . ' err=' . $err);
+        $this->report['errors'][] = ($who ?? $shopUid) . ' : potwierdzenie (ACK) ' . $what . ' nieudane — HTTP ' . $code . ($err ? ' ' . $err : '');
+        $this->issue('complaint_ack', $shopUid, $clientId, $action, 'Sklep nie potwierdził ' . $what . ' (' . ($err ?: 'HTTP ' . $code) . ') — próba przy następnym pobraniu.');
     }
 
     /** Appel HTTP de la boutique (protégé : remplacé par les tests, comme dans ProductionApp). */
@@ -555,6 +628,8 @@ class ComplaintCollectorService
             'status' => $status, 'response' => $response, 'compensation' => $product ? $method : null,
             'qty' => $product && $status === 'ACCEPTED' ? (float) $q : null, 'sent' => $r['sent'], 'code' => $r['code'],
             'message' => $message, 'id_user' => $userId]);
+        // Décidée par sa clé : son import refusé n'est plus à traiter (Stan wysyłek › Sklepy).
+        if ($r['sent']) $this->issue('complaint_import', (string) $client['franchisee_uid'], $idCustomer, $key, null);
         return ['key' => $key, 'sent' => $r['sent'], 'code' => $r['code'], 'message' => $message];
     }
 

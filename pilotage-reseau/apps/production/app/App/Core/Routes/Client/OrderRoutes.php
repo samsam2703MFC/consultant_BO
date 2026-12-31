@@ -99,6 +99,12 @@ return function(RouteCollector $r) {
         'method'     => 'ajaxGetOrdersFromFranchise'
     ]);
 
+    // Ostatnie pobranie ze sklepów (przycisk i zadanie co 5 minut) : pasek na liście zamówień.
+    $r->addRoute('GET', '/ajax/client-orders/synchronization-status', [
+        'controller' => \App\Controllers\Web\Client\Order\OrderController::class,
+        'method'     => 'ajaxSynchronizationStatus'
+    ]);
+
     $r->addRoute('GET', '/clients/{id:\d+}/orders/create', [
         'controller' => \App\Controllers\Web\Client\Order\OrderController::class,
         'method'     => 'createOrderForClient'

@@ -23,7 +23,7 @@ final class SendStatusService
         'shipment' => ['label' => 'Sklepy franczyzy (wysyłki)', 'icon' => 'bi-truck', 'worker' => 'Bin/shipments_retry.php'],
         'automation' => ['label' => 'E-maile automatyczne (reguły)', 'icon' => 'bi-lightning-charge', 'worker' => 'Bin/mail_dispatch.php'],
         'monitoring' => ['label' => 'Monitoring zadań (Discord)', 'icon' => 'bi-activity', 'worker' => 'Bin/cron_discord_notification_worker.php'],
-        'shops' => ['label' => 'Zamówienia ze sklepów (pobieranie)', 'icon' => 'bi-cloud-download', 'worker' => 'Bin/monitored_poller.php'],
+        'shops' => ['label' => 'Zamówienia i reklamacje ze sklepów (pobieranie)', 'icon' => 'bi-cloud-download', 'worker' => 'Bin/poller.php'],
         'supplement' => ['label' => 'Domówienia → sklep', 'icon' => 'bi-cart-plus', 'worker' => 'Bin/mail_dispatch.php'],
     ];
     public const FILTERS = ['todo' => 'Do obsłużenia', 'error' => 'Błędy', 'stuck' => 'Czeka', 'resolved' => 'Rozwiązane'];
@@ -31,6 +31,8 @@ final class SendStatusService
         'proforma.upload' => 'Proforma → sklep (plik PDF)', 'proforma.notify' => 'Proforma → sklep (powiadomienie)',
         'complaint.update' => 'Reklamacja → sklep (decyzja)', 'shipment.sent' => 'Wysyłka → sklep', 'cron.notify' => 'Powiadomienie o zadaniu',
         'config' => 'Sklep : konfiguracja', 'pull' => 'Sklep : pobieranie zamówień', 'import' => 'Sklep : zamówienie odrzucone',
+        'ack' => 'Sklep : brak potwierdzenia zamówień', 'complaint_pull' => 'Sklep : pobieranie reklamacji',
+        'complaint_import' => 'Sklep : reklamacja odrzucona', 'complaint_ack' => 'Sklep : brak potwierdzenia reklamacji',
         'unknown_product' => 'Sklep : nieznany produkt', 'supplement.push' => 'Domówienie → sklep',
     ];
     private const ERROR_HINTS = [
@@ -213,11 +215,14 @@ final class SendStatusService
         }
 
         foreach ($this->repo->shops($since) as $c) {
+            // Confirmation non reçue : order_key porte seulement « done » / « fail », rien à montrer.
+            $object = !$c['order_key'] || in_array($c['kind'], ['ack', 'complaint_ack'], true) ? ''
+                : ($c['kind'] === 'complaint_import' ? 'Reklamacja ' : 'Zamówienie ') . $c['order_key'];
             $out[] = $this->item('shops', $c, [
                 'kind_label' => self::KINDS[$c['kind']] ?? self::humanize((string) $c['kind']),
-                'what' => trim(($c['order_key'] ? 'Zamówienie ' . $c['order_key'] : '') . ((int) $c['attempts'] > 1 ? ' · ' . (int) $c['attempts'] . '× od ' . date('d.m H:i', strtotime((string) $c['created_at'])) : '')),
+                'what' => trim($object . ((int) $c['attempts'] > 1 ? ' · ' . (int) $c['attempts'] . '× od ' . date('d.m H:i', strtotime((string) $c['created_at'])) : '')),
                 'customer' => $c['customer'], 'customer_id' => $c['id_customer'] ? (int) $c['id_customer'] : null,
-                'url' => $c['id_order'] ? '/client-orders/' . (int) $c['id_order'] . '/edit' : ($c['id_customer'] ? '/clients/' . (int) $c['id_customer'] . '/edit' : null),
+                'url' => $c['kind'] === 'complaint_import' ? '/franchise-complaints' : ($c['id_order'] ? '/client-orders/' . (int) $c['id_order'] . '/edit' : ($c['id_customer'] ? '/clients/' . (int) $c['id_customer'] . '/edit' : null)),
                 'error_state' => true,
             ], $now);
         }

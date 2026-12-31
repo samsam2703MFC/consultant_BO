@@ -101,6 +101,15 @@ final class CronRunService
         return ['run_id'=>$runId, 'status'=>$status, 'ok'=>$ok, 'result'=>$result];
     }
 
+    /** Bounds the history (three rows every five minutes). A row that still has its notification is kept. */
+    public function purge(int $days = 90): void
+    {
+        $jobs = [...self::SYNC_JOBS, 'poller'];
+        $q = $this->pdo->prepare('DELETE FROM cron_runs WHERE job_name IN (' . implode(',', array_fill(0, count($jobs), '?')) . ')
+            AND started_at < ? AND NOT EXISTS (SELECT 1 FROM cron_notification_outbox n WHERE n.cron_run_id = cron_runs.id) LIMIT 2000');
+        $q->execute([...$jobs, date('Y-m-d H:i:s', strtotime('-' . max(1, $days) . ' days'))]);
+    }
+
     private function historyReady(): bool
     {
         try {
