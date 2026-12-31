@@ -71,7 +71,7 @@ final class OrderCreationService
         try {
             return ['id' => $orderId, 'proforma_id' => $this->orders->issueProforma($orderId), 'problems' => []];
         } catch (\Throwable $e) {
-            return ['id' => $orderId, 'proforma_id' => null, 'problems' => ['Proforma : ' . $e->getMessage() . ' — wystaw ją przyciskiem na liście zamówień.']];
+            return ['id' => $orderId, 'proforma_id' => null, 'problems' => ['Zamówienie jest zapisane, ale bez proformy : ' . ProformaService::reasonText($e) . ' Potem użyj « Wystaw proformę » na osi zamówienia.']];
         }
     }
 

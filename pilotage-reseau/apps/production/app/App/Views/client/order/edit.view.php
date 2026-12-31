@@ -68,8 +68,9 @@
                 </ol>
             <?php endif; ?>
             <div class="card">
-                <div class="card-header">
-                    <h4 class="card-title">Szczegóły zamówienia</h4>
+                <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h4 class="card-title mb-0">Szczegóły zamówienia</h4>
+                    <?php if (!empty($row)): ?><a class="btn btn-sm btn-outline-secondary" href="<?= ROOT ?>/client-orders/<?= (int) $row['id'] ?>/changelog"><i class="bi bi-clock-history"></i> Historia zmian</a><?php endif; ?>
                 </div>
                 <div class="card-body">
 
@@ -77,16 +78,44 @@
                         <div class="col-12">
                             <?php if(!empty($errors)):?>
                                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                                    <strong>Błąd!</strong> <?=implode("<br>", $errors)?>
+                                    <strong>Błąd!</strong> <?=implode("<br>", array_map('esc', $errors))?>
                                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
                                 </div>
                             <?php endif; ?>
                         </div>
                     </div>
 
-                    <?php if(!empty($row)): ?>
+                    <?php if (!empty($row) && !empty($edit_block)): ?>
+                        <!-- Zamknięte zamówienie : do odczytu, z powodem i dalszą drogą. -->
+                        <div class="alert alert-warning" role="alert"><i class="bi bi-lock me-2"></i><strong>Tylko do odczytu.</strong> <?= esc($edit_block) ?></div>
+                        <dl class="row mb-3">
+                            <dt class="col-sm-3">Klient</dt><dd class="col-sm-9"><?= esc($client['company'] ?? '') ?></dd>
+                            <dt class="col-sm-3">Numer zamówienia</dt><dd class="col-sm-9"><?= (int) $row['id'] ?><?= !empty($row['reference']) ? ' · Ref: ' . esc($row['reference']) : '' ?></dd>
+                            <dt class="col-sm-3">Data wysyłki</dt><dd class="col-sm-9"><?= esc($row['expected_shipping_date']) ?></dd>
+                            <dt class="col-sm-3">Status</dt><dd class="col-sm-9"><?= esc(\App\Domain\Client\Order\CustomerOrderStatus::labels()[(int) $row['status']] ?? '—') ?></dd>
+                            <?php if (!empty($row['order_description'])): ?><dt class="col-sm-3">Komentarz</dt><dd class="col-sm-9"><?= nl2br(esc($row['order_description'])) ?></dd><?php endif; ?>
+                        </dl>
+                        <div class="table-responsive"><table class="table">
+                            <thead class="table-light"><tr><th scope="col">Nazwa produktu</th><th scope="col" class="text-end">Ilość (karton)</th><th scope="col" class="text-end">Cena netto</th><th scope="col" class="text-end">Wartość</th></tr></thead>
+                            <tbody>
+                            <?php $sum = 0.0; foreach ($row_products ?? [] as $p): $value = (float) $p['purchase_price'] * (float) $p['quantity_carton']; $sum += $value; ?>
+                                <tr><td><?= esc($p['name'] ?? '') ?></td><td class="text-end"><?= esc($p['quantity_carton']) ?></td><td class="text-end"><?= number_format((float) $p['purchase_price'], 2, ',', ' ') ?> EUR</td><td class="text-end"><?= number_format($value, 2, ',', ' ') ?> EUR</td></tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                            <tfoot class="table-light"><tr><th scope="row" colspan="3" class="text-end">Suma netto</th><td class="text-end"><strong><?= number_format($sum, 2, ',', ' ') ?> EUR</strong></td></tr></tfoot>
+                        </table></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php if (!empty($can_restore)): ?>
+                                <button type="button" class="btn btn-primary" data-tl-post="/ajax/client-orders/<?= (int) $row['id'] ?>/restore" data-tl-confirm="Przywrócić zamówienie #<?= (int) $row['id'] ?> do realizacji? Wróci do oczekujących, a anulowana proforma zostanie zastąpiona nową."><i class="bi bi-arrow-counterclockwise"></i> Przywróć do realizacji</button>
+                            <?php endif; ?>
+                            <a href="<?= ROOT ?>/client-orders" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Zamówienia</a>
+                            <a href="<?= ROOT ?>/client-orders/archive" class="btn btn-outline-secondary">Archiwum zamówień</a>
+                            <?php if (!empty($can_delete)): ?><a href="<?= ROOT ?>/client-orders/<?= (int) $row['id'] ?>/delete" class="btn btn-link text-danger ms-auto">Usuń zamówienie</a><?php endif; ?>
+                        </div>
+                    <?php elseif(!empty($row)): ?>
 
                         <form method="POST" id="orderForm">
+                            <input type="hidden" name="form_token" value="<?= esc($form_token ?? '') ?>">
                             <input type="hidden" name="paid_change_mode" id="paidChangeMode" value="current">
                             <?php if (!empty($proforma_context['has_proforma']) && !empty($proforma_context['is_paid'])): ?>
                                 <div class="alert alert-warning" role="alert">
@@ -248,26 +277,26 @@
                                                             ?>
                                                                 <tr data-product-row>
                                                                     <td class="align-middle">
-                                                                        <code><?=$old_product['id_product']?></code>
+                                                                        <code><?= (int) $old_product['id_product'] ?></code>
                                                                     </td>
                                                                     <td class="align-middle">
-                                                                        <strong><?=$old_product['product_name']?></strong>
+                                                                        <strong><?= esc($old_product['product_name']) ?></strong>
                                                                     </td>
                                                                     <td>
-                                                                        <input type="hidden" name="products[<?=$index?>][id_product]" value="<?=$old_product['id_product']?>">
+                                                                        <input type="hidden" name="products[<?=$index?>][id_product]" value="<?= (int) $old_product['id_product'] ?>">
                                                                         <input type="number" class="form-control quantity-input"
                                                                                name="products[<?=$index?>][quantity]"
-                                                                               value="<?=$old_product['quantity_carton']?>"
+                                                                               value="<?= esc((string) $old_product['quantity_carton']) ?>"
                                                                                min="1" step="1" required
-                                                                               data-price="<?=$old_product['price_net']?>">
+                                                                               data-price="<?= (float) $old_product['price_net'] ?>">
                                                                     </td>
                                                                     <td class="align-middle">
-                                                                        <span class="text-muted"><?=number_format($old_product['price_net'], 2, ',', ' ')?> EUR</span>
+                                                                        <span class="text-muted"><?=number_format((float) $old_product['price_net'], 2, ',', ' ')?> EUR</span>
                                                                         <input type="hidden" name="products[<?=$index?>][price]"
-                                                                               value="<?=$old_product['price_net']?>">
+                                                                               value="<?= (float) $old_product['price_net'] ?>">
                                                                     </td>
                                                                     <td class="align-middle">
-                                                                        <strong class="line-total"><?=number_format($old_product['price_net'] * $old_product['quantity_carton'], 2, ',', ' ')?> EUR</strong>
+                                                                        <strong class="line-total"><?=number_format((float) $old_product['price_net'] * (float) $old_product['quantity_carton'], 2, ',', ' ')?> EUR</strong>
                                                                     </td>
                                                                     <td class="text-center align-middle">
                                                                         <button type="button" class="btn btn-sm btn-danger" onclick="removeRow(this)" title="Usuń produkt">
@@ -385,6 +414,9 @@
                                     <a href="<?=ROOT?>/clients/<?= (int) $client['id'] ?>/invoices/create?order=<?= (int) $row['id'] ?>" class="btn btn-outline-primary btn-lg float-end">
                                         <i class="bi bi-receipt-cutoff"></i> Faktura (inna) z zamówienia
                                     </a>
+                                    <?php if (!empty($can_delete)): ?>
+                                        <div class="mt-3"><a href="<?= ROOT ?>/client-orders/<?= (int) $row['id'] ?>/delete" class="btn btn-link btn-sm text-danger px-0">Usuń zamówienie</a></div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 
@@ -419,11 +451,12 @@ document.querySelectorAll('[data-tl-post]').forEach((b) => b.addEventListener('c
     if (b.dataset.tlConfirm && !confirm(b.dataset.tlConfirm)) return;
     b.disabled = true;
     try {
+        const refused = 'Nie zapisano. Odśwież stronę i spróbuj ponownie.';
         const r = await fetch('<?= ROOT ?>' + b.dataset.tlPost, {method: 'POST', credentials: 'same-origin', headers: {'Accept': 'application/json', 'Content-Type': 'application/json'}, body: '{}'});
         const body = await r.json().catch(() => ({}));
-        (typeof showSnack === 'function' ? showSnack(r.ok, body.message || (r.ok ? 'Zapisano' : 'Błąd'), body.message || '') : alert(body.message || (r.ok ? 'Zapisano' : 'Błąd')));
-        if (r.ok) setTimeout(() => location.reload(), 600); else b.disabled = false;
-    } catch (e) { b.disabled = false; }
+        showSnack(r.ok, body.message || refused, body.message || 'Zapisano.');
+        if (r.ok) setTimeout(() => location.reload(), 900); else b.disabled = false;
+    } catch (e) { showSnack(false, 'Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.'); b.disabled = false; }
 }));
 
     const paidProformaEdit = <?= !empty($proforma_context['is_paid']) ? 'true' : 'false' ?>;
@@ -948,6 +981,13 @@ document.querySelectorAll('[data-tl-post]').forEach((b) => b.addEventListener('c
         }, 5000);
     }
 
+    // Jeden zapis na formularz : przycisk zablokowany po poprawnym wysłaniu (powrót « wstecz » go odblokowuje).
+    function lockSubmit(form) {
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = true;
+    }
+    window.addEventListener('pageshow', () => document.querySelectorAll('#orderForm button[type="submit"]').forEach((b) => { b.disabled = false; }));
+
     /**
      * Form validation before submit
      */
@@ -977,6 +1017,7 @@ document.querySelectorAll('[data-tl-post]').forEach((b) => b.addEventListener('c
         }
 
         if (!paidProformaEdit || confirmedPaidProformaSubmit) {
+            lockSubmit(this);
             return true;
         }
 
@@ -984,6 +1025,7 @@ document.querySelectorAll('[data-tl-post]').forEach((b) => b.addEventListener('c
         const changes = getPaidProformaChanges();
         if (!changes.hasChanges) {
             confirmedPaidProformaSubmit = true;
+            lockSubmit(this);
             this.submit();
             return true;
         }
@@ -1009,6 +1051,7 @@ document.querySelectorAll('[data-tl-post]').forEach((b) => b.addEventListener('c
             if (!confirmed) return false;
         }
         confirmedPaidProformaSubmit = true;
+        lockSubmit(this);
         this.submit();
         return true;
     });

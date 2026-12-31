@@ -2,6 +2,7 @@
 
 namespace App\Services\Client\Order;
 
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Repositories\Client\Order\OrderRepository;
 
 /**
@@ -30,11 +31,15 @@ class OrderTimelineService
         $stages = [];
         $stages[] = $this->stage('Przyjęte', 'bi-inbox', 'done', 'wpłynęło ' . $this->date($f['create_order_date']));
 
-        if (empty($f['id_proforma'])) {
+        if (empty($f['id_proforma']) && (int) $f['status'] === CustomerOrderStatus::ARCHIVED && empty($f['id_wdt'])) {
+            $stages[] = $this->stage('Proforma', 'bi-receipt', 'todo', 'brak');
+        } elseif (empty($f['id_proforma'])) {
             $stages[] = $this->stage('Proforma', 'bi-receipt', 'todo', 'brak', null,
                 ['label' => 'Wystaw proformę', 'post' => '/ajax/client-orders/' . $id . '/proforma', 'confirm' => 'Wystawić proformę zamówienia #' . $id . ' ?']);
         } elseif ($f['proforma_status'] === 'cancelled') {
-            $stages[] = $this->stage('Proforma', 'bi-receipt', 'warn', $f['proforma_num'] . ' · anulowana');
+            $stages[] = $this->stage('Proforma', 'bi-receipt', 'warn', $f['proforma_num'] . ' · anulowana', null,
+                (int) $f['status'] === CustomerOrderStatus::ARCHIVED ? null
+                    : ['label' => 'Wystaw nową proformę', 'post' => '/ajax/client-orders/' . $id . '/proforma', 'confirm' => 'Wystawić nową proformę zamówienia #' . $id . ' ?']);
         } elseif ($f['proforma_status'] === 'archived') {
             $stages[] = $this->stage('Proforma', 'bi-receipt', 'done', $f['proforma_num'] . ' · zarchiwizowana');
         } else {

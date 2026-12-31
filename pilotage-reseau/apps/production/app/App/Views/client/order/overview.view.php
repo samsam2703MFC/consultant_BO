@@ -506,7 +506,6 @@
             confirmButtonText: "Tak",
             cancelButtonText: "Anuluj"
         });
-        console.log(confirmResult);
         if (!confirmResult.isConfirmed) {
             return;
         }
@@ -518,16 +517,15 @@
             method: "POST"
         });
 
-        if (res) {
+        if (res.ok) {
             Swal.fire({
                 icon: "success",
-                title: "Sukces",
-                html: "Proforma została wygenerowana"
+                title: "Zapisano",
+                text: res.message
             });
 
             // Pobierz dokumenty, przekazując ID nowej wysyłki
-            await downloadPDF(`/ajax/proforma-documents/${res.data}/document`);
-
+            await downloadPDF(`/ajax/proforma-documents/${res.id}/document`);
 
             //reload after 1 sec
             await new Promise(resolve => setTimeout(resolve, 1000));
@@ -537,7 +535,7 @@
             Swal.fire({
                 icon: "error",
                 title: "Błąd",
-                html: res.message || "Wystąpił błąd podczas generowania proformy"
+                text: res.message || "Nie udało się wystawić proformy. Odśwież listę i spróbuj ponownie."
             });
             btn.disabled = false;
         }
@@ -679,7 +677,7 @@
     async function getPickingList() {
         const checkboxes = document.querySelectorAll('input[name="order[]"]:checked');
         if (checkboxes.length === 0) {
-            showSnack("Nie wybrano żadnego zamówienia do wygenerowania PDF");
+            showSnack(false, "Zaznacz przynajmniej jedno zamówienie.");
             return;
         }
 
@@ -770,12 +768,12 @@
     async function archiveOrder(idOrder, button) {
         const result = await Swal.fire({
             title: 'Archiwizacja zamówienia',
-            text: 'Czy zamówienie zostało wysłane do klienta?',
+            text: 'Czy zamówienie zostało wysłane do klienta? « Nie » archiwizuje je jako niewysłane i anuluje jego nieopłaconą proformę. Można je potem przywrócić w Archiwum.',
             icon: 'question',
             showCancelButton: true,
             showDenyButton: true,
             confirmButtonText: 'Tak, wysłano',
-            denyButtonText: 'Nie',
+            denyButtonText: 'Nie, nie wysłano',
             cancelButtonText: 'Anuluj'
         });
         if (!result.isConfirmed && !result.isDenied) return;
@@ -809,10 +807,10 @@
             data: {id_order}
         })
         .then(data => {
-            showSnack(data.ok, data.ok ? null : data.error);
+            showSnack(data.ok, data.message || 'Domówienie nie dotarło do sklepu. Spróbuj ponownie.', data.message);
             btn.disabled = false;
         })
-        .catch(err => { showSnack(false, err.error); btn.disabled = false; });
+        .catch(() => { showSnack(false, 'Brak połączenia z serwerem. Spróbuj ponownie.'); btn.disabled = false; });
     }
 
 </script>

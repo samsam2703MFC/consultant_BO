@@ -35,13 +35,14 @@
                     <div class="col-12">
                         <?php if(!empty($errors)):?>
                             <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                                <strong>Błąd!</strong> <?=implode("<br>", $errors)?>
+                                <strong>Błąd!</strong> <?=implode("<br>", array_map('esc', $errors))?>
                                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
                             </div>
                         <?php endif; ?>
                     </div>
                 </div>
                     <form method="POST" id="orderForm">
+                        <input type="hidden" name="form_token" value="<?= esc($form_token ?? '') ?>">
                         <?php if (!empty($prefill['issue'])): ?><input type="hidden" name="shipping_issue_id" value="<?= (int) $prefill['issue'] ?>"><?php endif; ?>
                         <?php if (!empty($prefill['parent_order_id'])): ?><input type="hidden" name="parent_order_id" value="<?= (int) $prefill['parent_order_id'] ?>"><?php endif; ?>
                         <!-- Client Selection or Info -->
@@ -180,26 +181,26 @@
                                                         <?php foreach($old_products as $index => $old_product): ?>
                                                             <tr data-product-row>
                                                                 <td class="align-middle">
-                                                                    <code><?=$old_product['id_product']?></code>
+                                                                    <code><?= (int) $old_product['id_product'] ?></code>
                                                                 </td>
                                                                 <td class="align-middle">
-                                                                    <strong><?=$old_product['product_name']?></strong>
+                                                                    <strong><?= esc($old_product['product_name']) ?></strong>
                                                                 </td>
                                                                 <td>
-                                                                    <input type="hidden" form="orderForm" name="products[<?=$index?>][id_product]" value="<?=$old_product['id_product']?>">
+                                                                    <input type="hidden" form="orderForm" name="products[<?=$index?>][id_product]" value="<?= (int) $old_product['id_product'] ?>">
                                                                     <input type="number" form="orderForm" class="form-control quantity-input"
                                                                            name="products[<?=$index?>][quantity]"
-                                                                           value="<?=$old_product['quantity_carton']?>"
+                                                                           value="<?= esc((string) $old_product['quantity_carton']) ?>"
                                                                            min="1" step="1" required
-                                                                           data-price="<?=$old_product['price_net']?>">
+                                                                           data-price="<?= (float) $old_product['price_net'] ?>">
                                                                 </td>
                                                                 <td class="align-middle">
-                                                                    <span class="text-muted"><?=number_format($old_product['price_net'], 2, ',', ' ')?> EUR</span>
+                                                                    <span class="text-muted"><?=number_format((float) $old_product['price_net'], 2, ',', ' ')?> EUR</span>
                                                                     <input type="hidden" form="orderForm" name="products[<?=$index?>][price]"
-                                                                           value="<?=$old_product['price_net']?>">
+                                                                           value="<?= (float) $old_product['price_net'] ?>">
                                                                 </td>
                                                                 <td class="align-middle">
-                                                                    <strong class="line-total"><?=number_format($old_product['price_net'] * $old_product['quantity_carton'], 2, ',', ' ')?> EUR</strong>
+                                                                    <strong class="line-total"><?=number_format((float) $old_product['price_net'] * (float) $old_product['quantity_carton'], 2, ',', ' ')?> EUR</strong>
                                                                 </td>
                                                                 <td class="text-center align-middle">
                                                                     <button type="button" class="btn btn-sm btn-danger" onclick="removeRow(this)" title="Usuń produkt">
@@ -900,6 +901,13 @@
         }, 5000);
     }
 
+    // Jeden zapis na formularz : przycisk zablokowany po poprawnym wysłaniu (powrót « wstecz » go odblokowuje).
+    function lockSubmit(form) {
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = true;
+    }
+    window.addEventListener('pageshow', () => document.querySelectorAll('#orderForm button[type="submit"]').forEach((b) => { b.disabled = false; }));
+
     /**
      * Form validation before submit
      */
@@ -928,6 +936,7 @@
             return false;
         }
 
+        lockSubmit(this);
         return true;
     });
 
