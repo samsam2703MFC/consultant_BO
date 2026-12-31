@@ -79,10 +79,20 @@ $erp->db->exec('RENAME TABLE n_page_access TO n_page_access_x');
 $r = $erp->request('GET', '/organization/access', $admin);
 $check($r['status'] === 500 && preg_match('/numer ([0-9A-F]{8})/', $r['body'], $m) === 1 && !str_contains($r['body'], 'SQLSTATE'), 'page that fails : 500, sentence with a number (status ' . $r['status'] . ')');
 $check(isset($m[1]) && str_contains($erp->log(), $m[1]), 'the number is in the server log');
+$menu = fn(string $body) => str_contains($body, 'id="sidebar"') && str_contains($body, '</html>');
+$check($menu($r['body']) && !str_contains($erp->log(), 'errors/failed : '), 'this page is an ERP page with its menu, not bare text');
 $erp->db->exec('RENAME TABLE n_page_access_x TO n_page_access');
 $erp->db->exec('RENAME TABLE n_margin_recalc_run TO n_margin_recalc_run_x');
 $r = $erp->request('GET', '/ajax/price-wizard/costs', $admin);
 $check($r['status'] === 500 && str_contains($r['json']['message'] ?? '', 'podaj administratorowi numer'), 'background call that fails : JSON with the sentence (status ' . $r['status'] . ')');
+foreach (['/task-forms/999999' => 'Nie znaleziono protokołu.', '/purchasing/tenders/999999' => 'Nie znaleziono zapytania ofertowego.', '/test-products/999999/tablet' => 'Nie znaleziono produktu testowego.'] as $path => $text) {
+    $r = $erp->request('GET', $path, $admin);
+    $check($r['status'] === 404 && $menu($r['body']) && str_contains($r['body'], $text) && !str_contains($r['body'], 'błąd ERP'), "{$path} : 404, the real reason, the menu (status {$r['status']})");
+}
+$r = $erp->request('GET', '/nie-ma-takiej/strony', $admin);
+$check($r['status'] === 404 && $r['location'] === null && $menu($r['body']) && str_contains($r['body'], 'Tej strony nie ma.'), 'unknown address : « not found » page with the menu, not the start page');
+$r = $erp->request('GET', '/assets/brak.png', $admin);
+$check($r['status'] === 404 && !str_contains($r['body'], '<html'), 'missing file : short 404');
 $erp->close();
 @unlink($log);
 echo $fail ? "error_answers_test: {$fail} FAIL\n" : "error_answers_test: OK\n";
