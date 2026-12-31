@@ -10,7 +10,6 @@ use App\Services\Material\MaterialCategoryService;
 use App\Services\Material\MaterialPriceService;
 use App\Services\Material\MaterialService;
 use App\Services\Material\MaterialSupplierService;
-use App\Services\Recipe\RecipeCostRecalculationService;
 use App\Services\Product\Category\ProductCategoryService;
 use App\Services\Utils\UnitService;
 use App\Services\Workshop\Supply\PriceHistoryService;
@@ -24,7 +23,6 @@ class PriceController extends BaseController
         private MaterialPriceService         $materialPriceService,
         private MaterialSupplierService $materialSupplierService,
         private UnitService             $unitService,
-        private RecipeCostRecalculationService $recipeCostRecalculationService,
         private ParamRepository $params,
         private PriceHistoryService $priceHistory,
     )
@@ -79,13 +77,5 @@ class PriceController extends BaseController
             $history = null;
         }
         return $this->json(['rows' => $this->materialPriceService->history((int) $idMaterial), 'history' => $history]);
-    }
-
-    #[Route('POST', '/ajax/materials/{idMaterial:\d+}/recalculate-related-recipe-costs')]
-    public function ajaxRecalculateRelatedRecipeCosts($idMaterial)
-    {
-        // Pozostawiony jako ręczny trigger (np. z panelu administracyjnego)
-        $result = $this->recipeCostRecalculationService->recalculateForMaterial((int)$idMaterial);
-        return $this->json($result);
     }
 }
