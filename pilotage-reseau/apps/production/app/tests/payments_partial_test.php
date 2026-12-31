@@ -157,6 +157,15 @@ try {
     $paid->movePayments(2, 6);
     $check($pf($pay->data($today), 6)['balance'] == 30.0 && $status(6) === 'issued', 'zmienione zamówienie : wpłata 150 przy nowej proformie, zostaje 30');
 
+    $check($paid->replacedText(2, 6) === '', 'wpłaty przeniesione : nic do powiedzenia');
+    // « Opłacona » cofnięta, potem nowa proforma : wpłata zostaje przy starej, operator to widzi
+    $pay->markPaid([['id' => 6, 'amount' => 30]], $today, 7);
+    $paid->unmark(6, 7, 'client_orders');
+    $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, established_date, status) VALUES (7, 'PF-7', 2, '{$today}', 'issued')");
+    $pdo->exec("INSERT INTO document_proforma_product (id_proforma, id_product, product_name, quantity, total_price_net) VALUES (7, 1, 'A', 1, 240)");
+    $paid->movePayments(6, 7);
+    $check($pf($pay->data($today), 7)['balance'] == 240.0 && str_contains($paid->replacedText(6, 7), '180,00 €'), 'cofnięta « opłacona » : wpłata zostaje przy anulowanej, zdanie o tym — ' . $paid->replacedText(6, 7));
+
     $check($status(3) === 'paid' && $rows(3) === [], 'proforma opłacona wcześniej : bez zmian');
     $refused(fn() => $pay->markPaid([['id' => 5, 'amount' => 3]], $today, 7, "x'"), 422, 'zły klucz');
 } finally {

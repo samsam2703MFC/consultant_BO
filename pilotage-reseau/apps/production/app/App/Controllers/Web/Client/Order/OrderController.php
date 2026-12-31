@@ -443,7 +443,7 @@ class OrderController extends BaseController
                     try {
                         $new = $this->orderService->refreshUnpaidProformaIfStale((int) $id);
                         if ($new !== null) {
-                            array_unshift($problems, "Proforma zaktualizowana do zamówienia #" . (int) $id . " : nowa proforma {$new['number']} (poprzednia anulowana)." . ($new['surplus'] > 0 ? ' ' . \App\Services\Document\ProformaPaidService::surplusText($new['surplus']) : ''));
+                            array_unshift($problems, "Proforma zaktualizowana do zamówienia #" . (int) $id . " : nowa proforma {$new['number']} (poprzednia anulowana)." . ($new['notice'] !== '' ? ' ' . $new['notice'] : ''));
                             // [344] Od razu : wyślij nową proformę klientowi.
                             $_SESSION['order_notice_link'] = ['label' => 'Wyślij nową proformę klientowi', 'url' => '/communication/compose/proforma/' . (int) $new['id']];
                         }

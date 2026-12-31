@@ -116,6 +116,20 @@ final class ProformaPaidService
     }
 
     /**
+     * Zdanie dla operatora po wymianie proformy ('' = nic do powiedzenia) : nadpłata na nowej albo wpłata, która została przy
+     * anulowanej (« opłacona » cofnięta, movePayments jej nie przenosi) i której nowa proforma nie liczy.
+     */
+    public function replacedText(int $fromId, int $toId): string
+    {
+        $surplus = $this->surplus($toId);
+        if ($surplus > 0) return self::surplusText($surplus);
+        $kept = round(array_sum(array_map(fn($p) => (float) $p['amount'], $this->payments->activePayments([$fromId])[$fromId] ?? [])), 2);
+        if ($kept <= 0) return '';
+        return 'Uwaga : przy anulowanej proformie została zapisana wpłata ' . number_format($kept, 2, ',', ' ') . ' € (« opłacona » była cofnięta), a nowa proforma prosi o całą kwotę. '
+            . 'Jeśli klient naprawdę zapłacił, zapisz tę wpłatę przy nowej proformie (Płatności dnia).';
+    }
+
+    /**
      * Nowa proforma w miejsce anulowanej (zmienione zamówienie) : wpłaty częściowe przechodzą na nową, a gdy pokrywają jej
      * kwotę, jest opłacona. Wpłata proformy cofniętej do « wystawiona » zostaje przy starej (historia).
      */

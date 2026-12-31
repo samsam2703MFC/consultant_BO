@@ -91,11 +91,12 @@ class ProformaController extends BaseController
     public function ajaxRegenerateUnpaidProforma($idOrder): Response
     {
         try {
+            $oldProformaId = (int) ($this->orderService->getById((int) $idOrder)['id_proforma'] ?? 0);
             $newProformaId = $this->orderService->regenerateUnpaidProforma((int) $idOrder);
-            $surplus = $this->paid->surplus($newProformaId);
+            $notice = $this->paid->replacedText($oldProformaId, $newProformaId);
             return $this->json([
                 'data' => $newProformaId,
-                'message' => 'Poprzednia proforma została anulowana, a nowa została wygenerowana z aktualnego zamówienia.' . ($surplus > 0 ? ' ' . \App\Services\Document\ProformaPaidService::surplusText($surplus) : '')
+                'message' => 'Poprzednia proforma została anulowana, a nowa została wygenerowana z aktualnego zamówienia.' . ($notice !== '' ? ' ' . $notice : '')
             ], 200);
         } catch (\Throwable $exception) {
             $code = $exception instanceof CustomException ? (int) $exception->getCode() : 500;
