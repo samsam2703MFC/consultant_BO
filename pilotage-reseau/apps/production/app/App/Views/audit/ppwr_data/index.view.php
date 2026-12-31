@@ -37,7 +37,7 @@ $packagingTypeLabels = ['CARTON_BOX' => 'Pudełko kartonowe', 'BAG' => 'Worek / 
                         <tr>
                             <td><?= htmlspecialchars($material['material_name']) ?></td>
                             <td><?= htmlspecialchars($material['identification_number'] ?? '—') ?></td>
-                            <td class="text-end"><?= $material['packaging_unit_weight_g'] !== null ? number_format((float)$material['packaging_unit_weight_g'], 2, ',', ' ') : '—' ?></td>
+                            <td class="text-end"><?= \App\Services\Shipping\ShipmentPackagingCalculator::isGramUnit($material['unit_name'] ?? null) ? 'z receptury' : ($material['packaging_unit_weight_g'] !== null ? number_format((float)$material['packaging_unit_weight_g'], 2, ',', ' ') : '—') ?></td>
                             <td><?= htmlspecialchars($levelLabels[$material['packaging_level'] ?? ''] ?? '—') ?></td>
                             <td><?= htmlspecialchars($materialLabels[$material['dominant_material'] ?? ''] ?? '—') ?></td>
                             <td><span class="badge <?= $material['computed_status'] === 'COMPLETE' ? 'bg-success' : 'bg-warning text-dark' ?>"><?= $material['computed_status'] === 'COMPLETE' ? 'Kompletny' : 'Wymaga danych' ?></span></td>
@@ -85,7 +85,8 @@ $packagingTypeLabels = ['CARTON_BOX' => 'Pudełko kartonowe', 'BAG' => 'Worek / 
             <div class="row g-3">
                 <div class="col-md-6"><label class="form-label" for="identification_number">Numer identyfikacyjny surowca</label><input class="form-control" maxlength="255" id="identification_number"><div class="form-text">Numer własny albo numer dostawcy używany do identyfikacji tego opakowania.</div></div>
                 <div class="col-md-6"><label class="form-label" for="identification_source">Źródło numeru</label><select class="form-select" id="identification_source"><option value="">Wybierz</option><option value="OWN">Numer własny</option><option value="SUPPLIER">Numer dostawcy</option></select></div>
-                <div class="col-md-6"><label class="form-label" for="packaging_unit_weight_g">Masa jednego elementu opakowania [g]</label><input class="form-control" type="number" min="0.001" step="0.001" id="packaging_unit_weight_g"><div class="form-text">Wspólna wartość dla BDO i PPWR — zapisuje się w kartotece surowca.</div></div>
+                <div class="col-md-6 d-none" id="ppwrGramInfo"><div class="form-label">Masa opakowania</div><div class="form-text">Materiał liczony w gramach : masa wynika z ilości zapisanej w recepturze. Nie wpisuj masy jednej sztuki.</div></div>
+                <div class="col-md-6" id="ppwrUnitWeight"><label class="form-label" for="packaging_unit_weight_g">Masa jednego elementu opakowania [g]</label><input class="form-control" type="number" min="0.001" step="0.001" id="packaging_unit_weight_g"><div class="form-text">Wspólna wartość dla BDO i PPWR — zapisuje się w kartotece surowca.</div></div>
                 <div class="col-md-6"><label class="form-label" for="packaging_level">Domyślna rola opakowania</label><select class="form-select" id="packaging_level"><option value="">Wybierz</option><?php foreach ($levelLabels as $value => $label): ?><option value="<?= $value ?>"><?= $label ?></option><?php endforeach; ?></select><div class="form-text">Rola jest wskazówką dla materiału. Ostateczna klasyfikacja następuje w konfiguracji produktu.</div></div>
                 <div class="col-md-6"><label class="form-label" for="packaging_type">Typ opakowania</label><select class="form-select" id="packaging_type"><option value="">Wybierz</option><?php foreach ($packagingTypeLabels as $value => $label): ?><option value="<?= $value ?>"><?= $label ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-6"><label class="form-label" for="dominant_material">Materiał dominujący</label><select class="form-select" id="dominant_material"><option value="">Wybierz</option><?php foreach ($materialLabels as $value => $label): ?><option value="<?= $value ?>"><?= $label ?></option><?php endforeach; ?></select><div class="form-text" id="dominantMaterialHint">Materiał stanowiący największą część masy opakowania. Dla plastiku uruchamia dane o recyklacie.</div></div>
@@ -224,6 +225,9 @@ $packagingTypeLabels = ['CARTON_BOX' => 'Pudełko kartonowe', 'BAG' => 'Worek / 
             document.getElementById(field).value = wholeNumber(material[field]);
         });
         document.getElementById('packaging_unit_weight_g').value = decimalWithoutTrailingZeros(material.packaging_unit_weight_g);
+        const isGram = ['g', 'gram', 'gramy'].includes((material.unit_name || '').trim().toLowerCase());
+        document.getElementById('ppwrUnitWeight').classList.toggle('d-none', isGram);
+        document.getElementById('ppwrGramInfo').classList.toggle('d-none', !isGram);
         calculateOuterVolume();
         document.getElementById('ppwrError').classList.add('d-none');
         toggleConditionalFields();

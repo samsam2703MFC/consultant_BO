@@ -535,7 +535,7 @@ class ShipmentPackagingService
     private function normaliseUnit(string $unit): string
     {
         $unit = mb_strtolower(trim($unit));
-        return in_array($unit, ['g', 'gram', 'gramy'], true) ? 'g' : $unit;
+        return ShipmentPackagingCalculator::isGramUnit($unit) ? 'g' : $unit;
     }
 
     private function ppwrCalculationData(array $input, int $cartons, string $unit): array

@@ -43,6 +43,7 @@ final class PpwrMonthRepository extends WorkshopRepository
         if (!$this->hasTable('raw_material') || !$this->hasTable('raw_material_ppwr_profile')) return null;
         $dim = $this->hasTable('raw_material_ppwr_dimension');
         $sup = $this->hasTable('supplier') && $this->hasColumn('raw_material', 'id_current_supplier');
+        $unit = $this->hasTable('unit') && $this->hasColumn('raw_material', 'id_unit');
         $usage = $this->hasTable('flattened_recipe_ingredient') && $this->hasTable('final_product')
             ? '(SELECT COUNT(DISTINCT fp.id) FROM flattened_recipe_ingredient fri JOIN final_product fp ON fp.id_recipe = fri.recipe_id AND fp.active = 1 WHERE fri.material_id = rm.id)' : 'NULL';
         return $this->all("SELECT rm.id AS id_raw_material, rm.name AS material_name, rm.bdo_material_category, rm.packaging_unit_weight_g, rm.packaging_usage_type,
@@ -51,8 +52,9 @@ final class PpwrMonthRepository extends WorkshopRepository
                 p.updated_at AS profile_updated_at,
                 " . ($dim ? 'd.outer_volume_cm3' : 'NULL') . " AS outer_volume_cm3,
                 " . ($sup ? 's.id' : 'NULL') . " AS id_supplier, " . ($sup ? 's.name' : 'NULL') . " AS supplier_name, " . ($sup ? 's.email' : 'NULL') . " AS supplier_email,
-                {$usage} AS active_products
+                {$usage} AS active_products, " . ($unit ? 'u.name' : 'NULL') . " AS unit_name
             FROM raw_material rm
+            " . ($unit ? 'LEFT JOIN unit u ON u.id = rm.id_unit' : '') . "
             LEFT JOIN raw_material_ppwr_profile p ON p.id_raw_material = rm.id
             " . ($dim ? 'LEFT JOIN raw_material_ppwr_dimension d ON d.id_raw_material_ppwr_profile = p.id AND d.is_active = 1' : '') . "
             " . ($sup ? 'LEFT JOIN supplier s ON s.id = rm.id_current_supplier' : '') . "

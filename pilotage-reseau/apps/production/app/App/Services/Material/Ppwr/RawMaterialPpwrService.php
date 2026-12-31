@@ -4,6 +4,7 @@ namespace App\Services\Material\Ppwr;
 
 use App\Exceptions\CustomException;
 use App\Repositories\Material\Ppwr\RawMaterialPpwrRepository;
+use App\Services\Shipping\ShipmentPackagingCalculator;
 
 class RawMaterialPpwrService
 {
@@ -44,19 +45,21 @@ class RawMaterialPpwrService
 
         $profileData = $this->normaliseProfile($payload);
         $dimensionData = $this->normaliseDimension($payload);
-        $unitWeight = $this->positiveDecimal($payload, 'packaging_unit_weight_g');
+        // Materiał w gramach nie ma masy jednej sztuki : wpisana wartość nie jest zapisywana.
+        $gram = ShipmentPackagingCalculator::isGramUnit($material['unit_name'] ?? null);
+        $unitWeight = $gram ? null : $this->positiveDecimal($payload, 'packaging_unit_weight_g');
         $existing = $this->repository->getProfileByMaterialId($materialId);
         $profileId = $existing
             ? (int)$existing['id']
             : (int)$this->repository->insert(['id_raw_material' => $materialId]);
 
-        $auditRow = array_merge($profileData, $dimensionData, ['id_profile' => $profileId, 'packaging_unit_weight_g' => $unitWeight]);
+        $auditRow = array_merge($profileData, $dimensionData, ['id_profile' => $profileId, 'packaging_unit_weight_g' => $unitWeight, 'unit_name' => $material['unit_name'] ?? null]);
         $issues = self::issues($auditRow);
         $profileData['verification_status'] = empty($issues) ? 'COMPLETE' : 'REQUIRES_DATA';
 
         $this->repository->update($profileId, $profileData);
         $this->repository->saveActiveDimension($profileId, $dimensionData);
-        $this->repository->updatePackagingUnitWeight($materialId, $unitWeight);
+        if (!$gram) $this->repository->updatePackagingUnitWeight($materialId, $unitWeight);
 
         return [
             'id_profile' => $profileId,
@@ -118,7 +121,7 @@ class RawMaterialPpwrService
     }
 
     /**
-     * Braki profilu PPWR opakowania (kody) : jedna reguła dla rejestru PPWR i asystenta « PPWR i opakowania » [397].
+     * Braki profilu PPWR opakowania (kody ; unit_name = jednostka surowca, masa sztuki nie dotyczy gramów) : jedna reguła dla rejestru PPWR i asystenta « PPWR i opakowania » [397].
      * @return list<string>
      */
     public static function issues(array $row): array
@@ -126,7 +129,7 @@ class RawMaterialPpwrService
         $issues = [];
         if (empty($row['identification_number'])) $issues[] = 'MISSING_IDENTIFICATION_NUMBER';
         if (empty($row['identification_source'])) $issues[] = 'MISSING_IDENTIFICATION_SOURCE';
-        if (empty($row['packaging_unit_weight_g'])) $issues[] = 'MISSING_UNIT_WEIGHT';
+        if (empty($row['packaging_unit_weight_g']) && !ShipmentPackagingCalculator::isGramUnit($row['unit_name'] ?? null)) $issues[] = 'MISSING_UNIT_WEIGHT';
         if (empty($row['id_profile']) || empty($row['packaging_level'])) $issues[] = 'MISSING_PACKAGING_LEVEL';
         if (empty($row['packaging_type'])) $issues[] = 'MISSING_PACKAGING_TYPE';
         if (empty($row['dominant_material'])) $issues[] = 'MISSING_DOMINANT_MATERIAL';

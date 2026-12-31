@@ -5,12 +5,17 @@ namespace App\Services\Shipping;
 /** Pure calculation rules used for packaging snapshots. */
 class ShipmentPackagingCalculator
 {
+    /** Materiał liczony w gramach : masa wynika z receptury, bez masy jednej sztuki. */
+    public static function isGramUnit(?string $unit): bool
+    {
+        return in_array(mb_strtolower(trim((string)$unit)), ['g', 'gram', 'gramy'], true);
+    }
+
     /** @return array{packaging_units_total:float,total_weight_g:?float,requires_unit_weight:bool} */
     public static function calculate(float|int $shippedCartons, float|int $unitsPerCarton, string $unit, float|int|null $unitWeightG): array
     {
         $totalUnits = round((float)$shippedCartons * (float)$unitsPerCarton, 6);
-        $normalisedUnit = mb_strtolower(trim($unit));
-        if (in_array($normalisedUnit, ['g', 'gram', 'gramy'], true)) {
+        if (self::isGramUnit($unit)) {
             return [
                 'packaging_units_total' => $totalUnits,
                 'total_weight_g' => round($totalUnits, 4),
