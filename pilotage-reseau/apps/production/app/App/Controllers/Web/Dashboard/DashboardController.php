@@ -31,6 +31,7 @@ class DashboardController extends BaseController
         private GroupWeekProfitService $groupWeeks,
         private \App\Services\Organization\PageAccessService $access,
         private \App\Services\Workshop\Supply\InvoiceService $invoices,
+        private \App\Services\Cron\CronHealthService $cronHealth,
     ) {}
 
     /** Strona startowa: rentowność produkcji (sprzedaż a koszt personelu na dział, brakująca sprzedaż do celu). */
@@ -111,6 +112,8 @@ class DashboardController extends BaseController
         } catch (\Throwable $e) {
             error_log('[today] invoice assistant: ' . $e->getMessage());
         }
+        // Zadania w tle zatrzymane, skrzynka nie odpowiada, nieudana aktualizacja : widzi administrator.
+        $data['system_alerts'] = $this->access->isAdmin($userId) ? $this->cronHealth->alerts() : [];
         $data['show_minutes'] = $this->access->showTaskMinutes($userId);
         if (!$data['show_minutes'] && is_array($data['week'])) $data['week'] = self::withoutMinutes($data['week']);
         $this->view('dashboard/dashboard', $data);

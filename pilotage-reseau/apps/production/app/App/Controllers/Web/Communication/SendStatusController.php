@@ -14,7 +14,8 @@ class SendStatusController extends BaseController
 {
     use JsonErrors;
 
-    public function __construct(private SendStatusService $status)
+    public function __construct(private SendStatusService $status, private \App\Services\Cron\CronHealthService $cron,
+        private \App\Services\Cron\SynchronizationStatusService $sync)
     {
     }
 
@@ -23,7 +24,14 @@ class SendStatusController extends BaseController
     {
         $q = fn(string $k) => is_string($_GET[$k] ?? null) ? $_GET[$k] : null;
         $days = ctype_digit((string) $q('days')) ? (int) $q('days') : null;
-        $this->view('communication/outbox', $this->status->overview($q('filter') ?? 'todo', $q('source'), $days));
+        try {
+            $jobs = $this->cron->jobs();
+        } catch (\Throwable $e) {
+            error_log('[send-status] cron : ' . $e->getMessage());
+            $jobs = [];
+        }
+        $this->view('communication/outbox', $this->status->overview($q('filter') ?? 'todo', $q('source'), $days)
+            + ['collector' => $this->sync->collector(), 'jobs' => $jobs]);
     }
 
     /** POST /ajax/communication/outbox/{source}/{id}/retry */

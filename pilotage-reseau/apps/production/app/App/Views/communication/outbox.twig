@@ -35,6 +35,7 @@
 .ss-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
 </style>
 <section class="section">
+    <div class="at-note {{ collector.on ? 'at-note-safe' : 'at-note-warn' }}" role="status" data-collector="{{ collector.on ? 'on' : 'off' }}"><i class="bi {{ collector.on ? 'bi-cloud-download' : 'bi-cloud-slash' }}" aria-hidden="true"></i><strong>{{ collector.text }}</strong> {{ collector.note }}</div>
     <div class="ss-tiles">
         {% for key, t in tiles %}
             <a class="ss-tile {{ source == key ? 'is-on' }}" href="{{ root }}/communication/outbox?filter={{ filter }}&days={{ days }}{{ source == key ? '' : '&source=' ~ key }}">
@@ -108,6 +109,29 @@
                 Na serwerze testowym e-maile są tylko zapisywane, a dane dostępowe sklepów są wyczyszczone.</p>
         </div>
     </div>
+    {% if jobs %}
+    {% set late = jobs|filter(j => j.state in ['stopped', 'failing'])|length %}
+    <details class="card" data-jobs{{ late ? ' open' }}>
+        <summary class="card-body">Zadania w tle : {{ late ? late|plural_pl('zadanie', 'zadania', 'zadań') ~ ' do sprawdzenia' : 'wszystkie działają' }}</summary>
+        <div class="card-body pt-0 table-responsive">
+            <table class="ss-table">
+                <thead><tr><th>Zadanie</th><th>Kiedy</th><th>Ostatni przebieg</th><th>Ostatni udany</th><th>Stan</th></tr></thead>
+                <tbody>
+                {% for j in jobs %}
+                    <tr data-job="{{ j.code }}">
+                        <td>{{ j.label }}<div class="ss-sub">{{ j.code }}</div></td>
+                        <td>{{ j.every }}</td>
+                        <td>{{ j.last_end ? j.last_end|date('d.m.Y H:i') : 'jeszcze nie' }}</td>
+                        <td>{{ j.last_success ? j.last_success|date('d.m.Y H:i') : '—' }}</td>
+                        <td>{% if j.state == 'stopped' %}<span class="ss-err">nie działa</span>{% elseif j.state == 'failing' %}<span class="ss-err">kończy się błędem</span>{% elseif j.state == 'off' %}<span class="ss-sub">wyłączone na tym serwerze</span>{% else %}działa{% endif %}
+                            {% if j.error %}<div class="ss-error">{{ j.error }}</div>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% endif %}
 </section>
 {% include 'page_components/ajax_helpers.twig' %}
 <script>

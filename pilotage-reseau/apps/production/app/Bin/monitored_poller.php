@@ -19,6 +19,8 @@ if (file_exists($root . '/.env')) {
 $container = require __DIR__ . '/../App/Core/bootstrap.php';
 // [295] Interrupteur des envois automatiques (Ustawienia › Parametry, system.auto_send) : à 0, ce script ne fait rien.
 if (App\Core\AutoSend::skip(defined('POLLER_SCRIPT') ? POLLER_SCRIPT : 'monitored_poller')) exit(0);
+// Ten ERP obsługuje sklepy ? (Ustawienia › Parametry, shops.collector) : sklep oddaje zamówienie tylko raz, jednemu ERP.
+if (App\Core\ShopCollector::skip(defined('POLLER_SCRIPT') ? POLLER_SCRIPT : 'monitored_poller')) exit(0);
 $runner = $container->get(CronRunService::class);
 
 // Każdy import ma własny wpis w historii (orders_import, complaints_import) ; kod wyjścia 1, gdy choć jeden się nie udał.

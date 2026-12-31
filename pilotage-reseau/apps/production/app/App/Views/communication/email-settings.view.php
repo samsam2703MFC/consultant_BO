@@ -20,6 +20,7 @@ $e = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); ?>
         <?php if (!$new): ?><span class="form-text mb-0">Ostatnie pobranie odpowiedzi : <?= !empty($a['last_synced_at']) ? $e(date('d.m.Y H:i', strtotime($a['last_synced_at']))) : '—' ?></span><?php endif; ?>
     </div>
     <div class="card-body">
+    <?php if (!$new && !empty($syncErrors[(int) $a['id']])): ?><div class="alert alert-danger" role="alert">Odpowiedzi z tego adresu nie są pobierane. Powód : <?= $e($syncErrors[(int) $a['id']]) ?> Popraw login lub hasło IMAP, zapisz i kliknij « Pobierz odpowiedzi teraz ».</div><?php endif; ?>
     <form method="post" action="<?= ROOT ?>/communication/email-settings" class="row g-3">
         <input type="hidden" name="purpose" value="<?= $e($purpose) ?>">
         <div class="col-md-4"><label class="form-label" for="es-<?= $e($purpose) ?>-name">Nazwa konfiguracji</label><input class="form-control" id="es-<?= $e($purpose) ?>-name" name="name" required value="<?= $e($a['name'] ?? ('OVH ' . $meta['hint'])) ?>"></div>

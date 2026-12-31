@@ -15,6 +15,7 @@
 
     const input = (p) => {
         if (p.value_type === 'bool') return `<select class="form-select form-select-sm" data-v><option value="1" ${p.value ? 'selected' : ''}>tak</option><option value="0" ${p.value ? '' : 'selected'}>nie</option></select>`;
+        if (p.choices) return `<select class="form-select form-select-sm" data-v>${p.choices.map(c => `<option ${c === p.value ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
         if (p.value_type === 'json') return `<code class="small">${esc(JSON.stringify(p.value)).slice(0, 120)}</code>`;
         const type = p.value_type === 'time' ? 'time' : (['int', 'decimal'].includes(p.value_type) ? 'number' : 'text');
         const step = p.value_type === 'decimal' ? 'any' : '1';

@@ -82,8 +82,9 @@ final class ParamService
                 }
                 return (string) json_encode($raw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             default:
-                if ($param['code'] === 'api.default_language') {
-                    $v->choice('value', ['pl', 'fr']);
+                $choices = $param['code'] === 'api.default_language' ? ['pl', 'fr'] : (ParamRules::CHOICES[$param['code']] ?? null);
+                if ($choices !== null) {
+                    $v->choice('value', $choices);
                 } else {
                     $v->string('value', 255);
                 }
@@ -117,6 +118,7 @@ final class ParamService
             'is_default' => $row['value'] === $row['default_value'],
             'value_type' => $row['value_type'],
             'unit' => $row['unit'],
+            'choices' => ParamRules::CHOICES[$row['code']] ?? null,
             'description' => $row['description_' . $lang],
             'description_pl' => $row['description_pl'],
             'description_fr' => $row['description_fr'],

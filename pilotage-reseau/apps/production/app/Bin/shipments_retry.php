@@ -40,6 +40,7 @@ try {
 // [295] Interrupteur des envois automatiques (Ustawienia › Parametry, system.auto_send) : à 0, ce script ne fait rien.
 if (App\Core\AutoSend::skip($option === '--statuses' ? 'shipments_retry --statuses' : 'shipments_retry')) exit(0);
 if ($option === '--statuses') {
+    if (App\Core\ShopCollector::skip('shipments_retry --statuses')) exit(0);
     // Une passe à la fois (le cron horaire peut chevaucher une passe lente : délais de 15 s par boutique).
     $lock = fopen(sys_get_temp_dir() . '/erp_shipment_statuses.lock', 'c');
     if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {

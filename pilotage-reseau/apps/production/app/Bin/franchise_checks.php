@@ -11,7 +11,7 @@ use App\Services\Integration\FranchisePriceCheckService;
 require __DIR__ . '/../public/vendor/autoload.php';
 $root = dirname(__DIR__);
 if (file_exists($root . '/.env')) Dotenv\Dotenv::createImmutable($root)->safeLoad();
-if (App\Core\AutoSend::skip('franchise_checks')) exit(0);
+if (App\Core\AutoSend::skip('franchise_checks') || App\Core\ShopCollector::skip('franchise_checks')) exit(0);
 
 // Jeden przebieg naraz : przy wolnej sieci następna godzina może zacząć się wcześniej.
 $lock = fopen(sys_get_temp_dir() . '/erp_franchise_checks.lock', 'c');

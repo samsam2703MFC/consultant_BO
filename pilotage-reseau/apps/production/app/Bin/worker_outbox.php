@@ -12,6 +12,7 @@ use Aws\S3\S3Client;
 // bucket et clé du PDF), complaint.update (réponse à une réclamation). Lancé par cron toutes les 5 minutes (deploy/server.sh,
 // avec la récupération des commandes). Conditions :
 //  - interrupteur des envois automatiques (Ustawienia › Parametry, system.auto_send) : à 0, rien ne part ;
+//  - cet ERP s'occupe des boutiques (shops.collector, App\Core\ShopCollector) ;
 //  - un seul passage à la fois (verrou MySQL nommé) ; un travail resté « processing » plus de 15 minutes (passage coupé)
 //    repart en file ;
 //  - clés S3 (.env AWS_* ou erp_cles : aws_access_key_id, aws_secret_access_key, aws_s3_bucket, aws_region) absentes :
@@ -31,7 +32,7 @@ $workerId = 'outbox-worker-' . getmypid();
 // ─── Infra init ─────────────────────────────────────────────────────────────────
 $pdo = app_service(PDO::class);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-if (App\Core\AutoSend::skip('worker_outbox')) exit(0);
+if (App\Core\AutoSend::skip('worker_outbox') || App\Core\ShopCollector::skip('worker_outbox', $pdo)) exit(0);
 if ((int) $pdo->query("SELECT GET_LOCK('erp_outbox_worker', 0)")->fetchColumn() !== 1) exit(0);
 
 // Passage précédent coupé en plein travail : ses travaux reprennent.

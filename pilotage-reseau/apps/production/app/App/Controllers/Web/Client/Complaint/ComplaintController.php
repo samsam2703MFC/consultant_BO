@@ -68,6 +68,7 @@ class ComplaintController extends BaseController
         $data['franchise_clients'] = $this->complaintService->franchiseClients();
         $data['external_decisions'] = $this->shopSync->externalAll(30);
         $data['next_shipping'] = $this->complaintService->getNextShippingDates();
+        $data['collector'] = $this->syncStatus->collector();
         // [243] Przełącznik « Lista / Wykres » : dane osi czasu (błąd nie blokuje listy).
         try {
             $data['chart'] = $this->complaintService->chart();
@@ -373,6 +374,8 @@ class ComplaintController extends BaseController
     {
         // « Pobierz nowe » (29.11.2026) : le rapport — reçues, entrées, déjà là, échecs et pourquoi.
         // Même passage, même verrou et même historique que l'import automatique.
+        $collector = $this->syncStatus->collector();
+        if ($collector['refuse']) return $this->json(['message' => $collector['text'] . ' ' . $collector['note']], 409);
         try {
             $run = $this->synchronization->complaints(user('id') ? (int) user('id') : null);
         } catch (\Throwable $e) {

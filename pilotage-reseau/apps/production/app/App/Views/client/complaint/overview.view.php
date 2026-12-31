@@ -64,7 +64,7 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                 </div>
             </div>
 
-            <?php $this->view('page_components/synchronization_status', ['sync_kind' => 'complaints']); ?>
+            <?php $this->view('page_components/synchronization_status', ['sync_kind' => 'complaints', 'collector' => $collector ?? null]); ?>
             <div class="card-body">
 
                 <?php if (!empty($errors)): ?>

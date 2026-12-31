@@ -324,7 +324,7 @@ final class OpenApiSpec
                     'code' => ['type' => 'string', 'example' => 'load.target_pct'], 'value' => ['description' => 'typé selon value_type'],
                     'default_value' => ['description' => 'typé selon value_type'], 'is_default' => ['type' => 'boolean'],
                     'value_type' => ['type' => 'string', 'enum' => ['int', 'decimal', 'string', 'bool', 'time', 'json']],
-                    'unit' => ['type' => 'string', 'nullable' => true], 'description' => ['type' => 'string'],
+                    'unit' => ['type' => 'string', 'nullable' => true], 'choices' => ['type' => 'array', 'nullable' => true, 'items' => ['type' => 'string'], 'description' => 'valeurs admises (paramètres à choix)'], 'description' => ['type' => 'string'],
                     'description_pl' => ['type' => 'string'], 'description_fr' => ['type' => 'string'], 'updated_at' => $ts,
                 ]],
                 'ParamInput' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['value'], 'properties' => [

@@ -46,7 +46,7 @@
                 </div>
             </div>
 
-            <?php $this->view('page_components/synchronization_status', ['sync_kind' => 'orders']); ?>
+            <?php $this->view('page_components/synchronization_status', ['sync_kind' => 'orders', 'collector' => $collector ?? null]); ?>
             <div class="card-body px-0 pb-0">
                 <form method="POST">
 

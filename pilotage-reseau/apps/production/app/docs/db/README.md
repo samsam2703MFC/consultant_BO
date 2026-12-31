@@ -2038,6 +2038,17 @@ connexion active n'est plus servi par `PricelistPusher` (`FranchisePriceChannel`
 n'est pas reliée à un réseau. L'assistant prix liste alors les prix à reporter à la main. Envois et lectures dans `cron_runs` : `price_sync`,
 `price_reconciliation`.
 
+## Zadania w tle : ostatni przebieg i ustawienie « ten ERP obsługuje sklepy » (304)
+
+| Table / colonne | Contenu |
+|---|---|
+| `n_job_state` | dernier passage de chaque tâche du cron (`Bin/cron.php`) : début, fin, dernier passage réussi, code de sortie, échecs de suite, dernière erreur (sans secret). `mailbox:<id>` : relevé des réponses d'un compte e-mail. `_since` : date d'installation, référence des tâches jamais passées |
+| `n_prod_param` `shops.collector` | `auto` (départ, comme avant : oui, sauf en cohabitation), `tak`, `nie` : cet ERP prend-il les commandes et réclamations des boutiques, leur envoie-t-il proformas et lectures de statuts ? |
+| `n_complaint_shop_sync.attempts`, `next_try_at`, `decided_qty` | décision non reçue par la boutique : essais de suite, prochain essai automatique (vide : aucun), quantité acceptée au moment de l'essai |
+
+Surveillance : `App\Services\Cron\CronHealthService` (« Dzisiaj » pour les administrateurs, tableau de Stan wysyłek), liste des tâches et
+délais : `CronSchedule`. Réglage : `App\Core\ShopCollector`.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

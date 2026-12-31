@@ -19,7 +19,7 @@ class CommunicationController extends BaseController
     public function templates() { $this->view('communication/templates', ['templates' => $this->service->templates(), 'languages' => $this->service->languages(), 'templateTypes' => $this->service->templateTypes()]); }
     /** [341] Un compte d'envoi par usage : finance (accounting@), logistyka@, produkcja@. */
     public function emailSettings() { $this->view('communication/email-settings', ['accounts' => $this->emailAccounts->byPurpose(), 'purposes' => EmailAccountService::PURPOSES,
-        'positions' => $this->emailAccounts->positions()]); }
+        'positions' => $this->emailAccounts->positions(), 'syncErrors' => $this->imapSync->errors()]); }
     public function saveEmailSettings()
     {
         try {

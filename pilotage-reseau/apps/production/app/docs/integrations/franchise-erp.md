@@ -47,6 +47,7 @@ FROM customer_order WHERE id_wdt IS NOT NULL AND reference <> '' GROUP BY id_wdt
 ```
 
 5. Arrêter les tâches cron de l'ERP d'origine : deux ERP ne doivent jamais lire ni envoyer pour les mêmes boutiques.
+   L'ERP qui s'en occupe a `shops.collector` = `tak` (ou `auto` hors cohabitation), l'autre `nie` (Ustawienia › Parametry).
 6. Remettre `system.auto_send` = 1. En cohabitation, suivre d'abord « Bascule » dans `deploy/SERVEUR_LOCAL.md`.
 
 ### Tâches cron
@@ -56,8 +57,16 @@ FROM customer_order WHERE id_wdt IS NOT NULL AND reference <> '' GROUP BY id_wdt
 | Fréquence | Commande | Condition |
 |---|---|---|
 | 5 min | `Bin/mail_dispatch.php` (e-mails, livraisons, prix publiés) | toujours |
-| 5 min | `Bin/poller.php`, `Bin/worker_outbox.php` | `deploy/boutiques.reconnect` présent, hors cohabitation |
-| 1 h | `Bin/shipments_retry.php --statuses` | idem |
+| 5 min | `Bin/poller.php`, `Bin/worker_outbox.php` | `shops.collector` : `tak`, ou `auto` hors cohabitation |
+| 1 h | `Bin/shipments_retry.php --statuses`, `Bin/franchise_checks.php` | idem |
+
+Les quatre tâches des boutiques sont dans le cron dès que `deploy/boutiques.reconnect` existe, sur chaque serveur ; le réglage
+`shops.collector` est lu à chaque passage (`App\Core\ShopCollector`) et affiché sur « Zamówienia » et « Stan wysyłek ». Avec `nie`,
+les boutons « Pobierz zamówienia » et « Pobierz nowe » sont refusés aussi.
+
+Chaque tâche passe par `Bin/cron.php` : heure et nom de la tâche dans le journal (`/var/log/production-erp-mail.log`, une semaine
+par fichier, 8 gardées), un seul passage à la fois, dernier passage dans `n_job_state`. Une tâche qui ne passe plus est signalée
+aux administrateurs sur « Dzisiaj » (`App\Services\Cron\CronHealthService` ; liste et délais : `CronSchedule`).
 
 `Bin/pricelist_sync.php` ne fait plus rien : supprimer un ancien cron qui l'appelle. Envoi réel des e-mails : `MAIL_DELIVERY_MODE`
 (`log_only`, `redirect`, `live`).

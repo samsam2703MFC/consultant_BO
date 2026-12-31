@@ -113,8 +113,10 @@ PHPBIN="php"
 if [[ -n "$APV" ]] && command -v "php${APV}" >/dev/null; then PHPBIN="php${APV}"; fi
 [[ "$PHP_DOCKER" != "1" ]] || PHPBIN="/usr/local/bin/php-erp"
 # Tâches cron : www-data avec le PHP du serveur ; en conteneur, root lance docker exec -u www-data.
-CRON_RUN="www-data cd ${ERP_TARGET}/app && ${PHPBIN}"
-[[ "$PHP_DOCKER" != "1" ]] || CRON_RUN="root cd ${ERP_TARGET}/app && ERP_PHP_USER=www-data ${PHPBIN}"
+# Bin/cron.php lance le script : heure sur chaque ligne du journal, un seul passage à la fois, dernier passage réussi noté
+# (n_job_state) — « Dzisiaj » prévient les administrateurs quand une tâche ne tourne plus.
+CRON_RUN="www-data cd ${ERP_TARGET}/app && ${PHPBIN} Bin/cron.php"
+[[ "$PHP_DOCKER" != "1" ]] || CRON_RUN="root cd ${ERP_TARGET}/app && ERP_PHP_USER=www-data ${PHPBIN} Bin/cron.php"
 
 # --- 2. Refuser de livrer du code qui ne se charge pas -------------------
 log "Contrôle de syntaxe avec le PHP d'Apache ($("$PHPBIN" -r 'echo PHP_VERSION;'))…"
@@ -519,14 +521,16 @@ if [[ -f "$IMPORT_OK" ]]; then
   # dans la base de l'ERP (le mot de passe n'apparaît jamais dans les logs ; un compte saisi dans l'ERP est gardé).
   ( cd "$ERP_TARGET/app" && COCKPIT_CFG="$COCKPIT_CFG" "$PHPBIN" Bin/store_price_cockpit_account.php ) \
     || warn "Compte API du panel (prix magasin) : copie depuis le cockpit en échec — à saisir dans l'ERP (Ustawienia → Konto API panelu)."
-  # Boutiques des franchisés : rebranchement (décision du 12/11/2026 — l'ancien ERP est arrêté, cette copie prend les
-  # commandes). Interrupteur : deploy/boutiques.reconnect (date de la décision). Adresses et clés des boutiques reprises
+  # Boutiques des franchisés. Un seul ERP doit prendre les commandes : la boutique les donne une fois. C'est le réglage
+  # shops.collector (Ustawienia › Parametry : auto, tak, nie) qui le dit, sur chaque serveur, et chaque tâche le lit avant de
+  # commencer. « auto » : ce serveur les prend, sauf en cohabitation, où l'ERP d'origine les garde.
+  # Rebranchement de la copie en ligne (décision du 12/11/2026) : deploy/boutiques.reconnect (date de la décision). Adresses et clés des boutiques reprises
   # de la sauvegarde importée (table customer seule, base temporaire, rien n'est écrit dans les journaux), une fois par
   # décision et par import ; ensuite récupération des commandes et réclamations toutes les 5 minutes (Bin/poller.php).
   # Les e-mails (log_only) et KSeF (test, sans jeton) restent coupés.
   RECONNECT_FLAG="$SRC/deploy/boutiques.reconnect"
   poller_line=""
-  # Cohabitation : l'ERP d'origine (et le serveur en ligne) gardent les boutiques — pas de récupération ici.
+  # Cohabitation : les adresses et clés sont déjà dans la base de l'ERP d'origine, rien n'est repris.
   if [[ -f "$RECONNECT_FLAG" && "$COHAB" != "1" ]]; then
     want="$(tr -d '[:space:]' < "$RECONNECT_FLAG")|$(cat "$IMPORT_OK" 2>/dev/null)"
     done_mark="$ERP_IMPORT_DIR/.boutiques_reconnect"
@@ -567,6 +571,9 @@ if [[ -f "$IMPORT_OK" ]]; then
         "${ADMIN[@]}" -e "DROP DATABASE IF EXISTS \`${tmpdb}\`;"
       fi
     fi
+  fi
+  # Les lignes sont posées partout ; shops.collector décide si elles font quelque chose.
+  if [[ -f "$RECONNECT_FLAG" ]]; then
     poller_line="*/5 * * * * ${CRON_RUN} Bin/poller.php >> /var/log/production-erp-mail.log 2>&1"
     # [446] File « boutiques » (outbox) : proformas (S3 puis boutique) et réponses aux réclamations. Sans clés S3 (erp_cles
     # aws_* ou .env AWS_*), les proformas attendent ; system.auto_send = 0 : rien ne part.
@@ -603,7 +610,7 @@ if [[ -f "$IMPORT_OK" ]]; then
 10 6 * * * ${CRON_RUN} Bin/forecast_panel_read.php >> /var/log/production-erp-mail.log 2>&1
 # Zadania stanowisk : zadania automatyczne (cron), zaliczenie po kreatorach, przypomnienia i przełożeni
 */5 * * * * ${CRON_RUN} Bin/task_cron.php >> /var/log/production-erp-mail.log 2>&1
-# Boutiques des franchisés (si rebranchées : deploy/boutiques.reconnect) : commandes et réclamations toutes les 5 minutes, statuts des livraisons toutes les heures
+# Boutiques des franchisés (si ce serveur s'en occupe : Ustawienia › Parametry, shops.collector) : commandes et réclamations toutes les 5 minutes, statuts des livraisons toutes les heures
 ${poller_line}
 # HR : bilan des notes du mois à l'administrateur, le dernier jour du mois après 18 h (une fois)
 5 18 * * * ${CRON_RUN} Bin/hr_month_summary.php >> /var/log/production-erp-mail.log 2>&1
@@ -618,6 +625,20 @@ ${poller_line}
 CRON
   chmod 644 /etc/cron.d/production-erp-mail
   touch /var/log/production-erp-mail.log && chown www-data:www-data /var/log/production-erp-mail.log
+  # Journal des tâches : une semaine par fichier, 8 gardées (sinon il grossit sans fin).
+  cat > /etc/logrotate.d/production-erp-mail <<'ROT'
+/var/log/production-erp-mail.log {
+  weekly
+  maxsize 50M
+  rotate 8
+  compress
+  delaycompress
+  missingok
+  notifempty
+  create 0640 www-data www-data
+}
+ROT
+  chmod 644 /etc/logrotate.d/production-erp-mail
   # Prognoza 13 tygodni : pierwszy odczyt panelu (tylko GET ; potem cron w poniedziałek) — błąd nie zatrzymuje wdrożenia.
   # Sous www-data comme le cron (11/12/2026) : lancé en root, il laissait un verrou que le cron ne pouvait plus ouvrir.
   if [[ "$PHP_DOCKER" == "1" ]]; then as_www=(env ERP_PHP_USER=www-data); else as_www=(runuser -u www-data --); fi
