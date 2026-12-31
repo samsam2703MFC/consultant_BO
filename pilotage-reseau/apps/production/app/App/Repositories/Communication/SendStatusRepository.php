@@ -85,6 +85,20 @@ final class SendStatusRepository extends WorkshopRepository
             ORDER BY w.id DESC LIMIT 500", [$stuckBefore, $stuckBefore, $since]);
     }
 
+    /** Wysyłki do sklepu franczyzy z WDT bez żadnego zamówienia (drugi odjazd dnia) : sklep nie dostał o nich niczego. */
+    public function unannouncedDepartures(string $since): array
+    {
+        return $this->all("SELECT l.id, 'shipment.unannounced' AS kind, 'failed' AS status, NULL AS attempts, l.insert_timestamp AS created_at, l.insert_timestamp AS last_at, NULL AS next_try_at,
+                'Sklep nie wie o tej wysyłce : nie ma do niej zamówienia. Napisz albo zadzwoń do sklepu, co jedzie, potem « Rozwiązane ».' AS error,
+                l.shipment_date, l.id_customer, c.company AS customer, w.doc_num,
+                (SELECT COALESCE(SUM(p.quantity), 0) FROM document_wdt_product p WHERE p.id_document_wdt = w.id) AS cartons
+            FROM shipment_log l JOIN document_wdt w ON w.id = l.id_wdt JOIN customer c ON c.id = l.id_customer
+            WHERE l.insert_timestamp >= ? AND c.franchisee_uid <> ''
+              AND NOT EXISTS (SELECT 1 FROM customer_order o WHERE o.id_wdt = w.id)
+              AND NOT EXISTS (SELECT 1 FROM n_wdt_superseded s WHERE s.id_document_wdt = w.id)
+            ORDER BY l.id DESC LIMIT 500", [$since]);
+    }
+
     /** E-mails automatiques non partis : échec, ou cas sauté pour une raison à corriger (sauf $ignoredReasons). */
     public function automation(string $since, array $ignoredReasons): array
     {
@@ -203,6 +217,7 @@ final class SendStatusRepository extends WorkshopRepository
             'email' => 'SELECT status FROM communication_message WHERE id = ?',
             'franchise' => 'SELECT status FROM outbox WHERE id = ?',
             'shipment' => 'SELECT status FROM webhook_outbox_shipments WHERE id = ?',
+            'departure' => "SELECT IF(EXISTS (SELECT 1 FROM customer_order o WHERE o.id_wdt = l.id_wdt), 'sent', 'failed') AS status FROM shipment_log l WHERE l.id = ?",
             'complaint' => "SELECT IF(sent = 1, 'sent', 'failed') AS status FROM n_complaint_shop_sync WHERE id_complaint = ?",
             'automation' => 'SELECT status FROM n_mail_dispatch WHERE id = ?',
             'shops' => "SELECT IF(closed_at IS NULL, 'failed', 'closed') AS status FROM n_order_collect_issue WHERE id = ?",

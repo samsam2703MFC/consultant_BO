@@ -95,6 +95,11 @@ try {
     $pdo->exec("INSERT INTO webhook_outbox_shipments (id, id_order, shop_uid, url, event_id, payload_json, status, attempts, next_try, last_error, created_at, updated_at) VALUES
         (21, 99, '{$shop}', 'https://hook.test/ship?token=zzz', 'e21', '{}', 'failed', 6, '2026-10-24 08:00:00', 'HTTP 500 ', '2026-10-23 08:00:00', '2026-10-24 08:00:00'),
         (22, 98, '{$shop}', 'https://hook.test/ship', 'e22', '{}', 'sent', 1, '2026-10-22 08:00:00', NULL, '2026-10-22 08:00:00', '2026-10-22 08:00:01')");
+    // Second départ sans commande vers une boutique (61), vers un client ordinaire (62), et départ avec commande (63).
+    $pdo->exec("INSERT INTO document_wdt (id, doc_num, id_customer) VALUES (61, '20264351/2', 51), (62, '20264352/2', 52), (63, '20264351', 51)");
+    $pdo->exec("INSERT INTO document_wdt_product (id_document_wdt, id_product, name, quantity) VALUES (61, 1, 'x', 4)");
+    $pdo->exec("INSERT INTO shipment_log (id, shipment_date, id_customer, id_wdt, insert_timestamp) VALUES (61, '2026-10-21', 51, 61, '2026-10-21 09:00:00'), (62, '2026-10-21', 52, 62, '2026-10-21 09:00:00'), (63, '2026-10-21', 51, 63, '2026-10-21 08:00:00')");
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, id_wdt) VALUES (163, 51, 63)");
     $pdo->exec("INSERT INTO complaint (id, complaint_key, complaint_type, complaint_reason, id_customer, acceptance_status, accepted_quantity) VALUES (41, 'CMP-3-AB', 'PRODUCT', 'DAMAGED', 51, 'ACCEPTED', 6)");
     $pdo->exec("INSERT INTO n_complaint_shop_sync (id_complaint, sent, http_code, message, sent_status, sent_qty, attempted_at, attempts, next_try_at, decided_qty) VALUES
         (41, 0, 503, 'HTTP 503: niedostępny', 'ACCEPTED', 1, '2026-10-23 07:00:01', 7, NULL, 6)");
@@ -114,7 +119,7 @@ try {
 
     // --- Vue d'ensemble : erreurs (toutes les tentatives faites) et files bloquées, 30 derniers jours
     $o = $status->overview('todo', null, null, $now);
-    expectSs($o['counts']['error'] === 6 && $o['counts']['stuck'] === 2 && $o['counts']['todo'] === 8 && $o['counts']['resolved'] === 0,
+    expectSs($o['counts']['error'] === 7 && $o['counts']['stuck'] === 2 && $o['counts']['todo'] === 9 && $o['counts']['resolved'] === 0,
         'errors: e-mail, franchise, shipment webhook, complaint decision, failed + skipped-with-a-reason rule ; stuck: queued e-mail and franchise job past 30 min');
     $t = $o['tiles'];
     expectSs([$t['email']['errors'], $t['email']['stuck'], $t['franchise']['errors'], $t['franchise']['stuck'], $t['shipment']['errors'], $t['complaint']['errors'], $t['automation']['errors']]
@@ -122,7 +127,7 @@ try {
     expectSs($t['email']['last_success'] === '2026-10-24 10:00:05' && $t['franchise']['last_success'] === '2026-10-21 08:00:05' && $t['shipment']['last_success'] === '2026-10-22 08:00:01',
         'last successful send per queue');
     $states = array_column($o['items'], 'state');
-    expectSs($states === array_merge(array_fill(0, 6, 'error'), ['stuck', 'stuck']), 'errors first, then what waits');
+    expectSs($states === array_merge(array_fill(0, 7, 'error'), ['stuck', 'stuck']), 'errors first, then what waits');
     $by = [];
     foreach ($o['items'] as $i) $by[$i['source'] . ':' . $i['id']] = $i;
     expectSs(!isset($by['email:3']) && !isset($by['email:4']) && !isset($by['email:5']) && !isset($by['franchise:13']) && !isset($by['automation:52']) && !isset($by['automation:54']),
@@ -147,6 +152,14 @@ try {
     expectSs($o['retry_shops'] === [['id' => 51, 'name' => 'Klient A', 'count' => 3]], 'one button per shop with several failed sends (waiting jobs not counted)');
     expectSs($by['automation:53']['error'] === 'Brak adresu e-mail klienta.' && str_contains($by['automation:53']['what'], '(pominięty)') && $by['automation:51']['kind_label'] === 'Proforma',
         'automatic e-mail: failed and skipped for a reason to fix');
+
+    expectSs($by['departure:61']['customer'] === 'Klient A' && str_contains($by['departure:61']['what'], '20264351/2') && str_contains($by['departure:61']['what'], 'kartonów : 4')
+        && str_contains($by['departure:61']['error'], 'Sklep nie wie') && !$by['departure:61']['can_retry'] && !isset($by['departure:62'], $by['departure:63']),
+        'second departure without an order: the shop does not know, what to do is written');
+    refusedSs(fn() => $status->retry('departure', 61, 1), 409, 'nothing to send again for it');
+    $status->resolve('departure', 61, 'Zadzwoniono do sklepu', 1);
+    expectSs(!in_array('departure', array_column($status->overview('todo', null, null, $now)['items'], 'source'), true), 'told by phone: resolved');
+    $pdo->exec('DELETE FROM shipment_log WHERE id IN (61, 62, 63)');
 
     // --- Filtres et fenêtre
     expectSs(count($status->overview('stuck', null, null, $now)['items']) === 2, 'filter: waiting');

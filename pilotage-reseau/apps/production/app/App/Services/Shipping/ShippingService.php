@@ -471,7 +471,7 @@ class ShippingService
                 $this->lastShopNotices = $announced ? array_map(static fn(int $o) => ['id_order' => $o, 'status' => 'queued', 'code' => null], $announced)
                     : ($orderIds ? $this->fulfilment->queueShopNotices($orderIds)
                     // Second départ du jour sans commande à rattacher : le sklep ne reçoit rien pour ce WDT.
-                    : [['id_order' => 0, 'status' => 'error', 'code' => 'WDT_WITHOUT_ORDERS', 'message' => 'WDT bez zamówień do powiadomienia sklepu (zamówienia dnia już wysłane).']]);
+                    : [['id_order' => 0, 'status' => 'error', 'code' => 'WDT_WITHOUT_ORDERS', 'message' => 'WDT bez zamówienia : sklep nie wie o tej wysyłce, napisz albo zadzwoń do niego (lista : Stan wysyłek)']]);
                 foreach ($this->lastShopNotices as &$n) {
                     // Domówienie : l'avis ne connaît que « reference » ; sans clé, la boutique ne sait pas qu'il est parti.
                     if (!in_array($n['code'], ['NOT_IN_SHIPMENT', 'MISSING_ORDER_KEY'], true) || !$n['id_order']) continue;
