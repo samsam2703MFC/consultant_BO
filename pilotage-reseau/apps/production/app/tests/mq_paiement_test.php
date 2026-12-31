@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   2. Idempotence : relancer ne change rien (ni statut ni journal).
  *   3. Verrou : une proforma verrouillée par une autre connexion n'est pas marquée deux fois (attente, puis « déjà payée »).
  *   4. /client-orders (l'ancien interrupteur, gardé pour qui ne voit pas Przypomnienia) : l'ancien OrderPaymentService
- *      (git HEAD avant [462], chargé tel quel sous un autre namespace) et le nouveau donnent la même base pour
+ *      (avant [462], copie figée : tests/support/old_order_payment.php) et le nouveau donnent la même base pour
  *      « opłacona », « cofnij », gratis, sans proforma ; le nouveau journalise.
  *   5. État de la colonne Płatność (paymentStates) : opłacona, przypomnienie n/5, po terminie n dni (termin du client,
  *      sinon liquidity.client_terms_days), archiwalna.
@@ -210,55 +210,36 @@ $other->commit();
 $check($paid->markOne(8, 7, 'payment_reminders') === 'already' && count($journal()) === 4, 'après l\'autre enregistrement : « déjà payée », rien d\'écrit');
 $pdo->exec('SET SESSION innodb_lock_wait_timeout = 50');
 
-// --- 4. /client-orders : ancien OrderPaymentService (git HEAD avant [462]) contre le nouveau ------------------------
-$app = realpath(__DIR__ . '/..');
-$top = trim((string) shell_exec('git -C ' . escapeshellarg($app) . ' rev-parse --show-toplevel 2>/dev/null'));
-$rel = $top !== '' ? substr($app, strlen($top) + 1) : '';
-// Dernier commit avant [462] (branche claude/mq-f) : le code d'origine des deux gestes.
-$base = trim((string) shell_exec('git -C ' . escapeshellarg($app) . ' rev-parse --verify --quiet 11ca077e^{commit} 2>/dev/null'));
-$load = function (string $file) use ($app, $rel, $base): ?string {
-    if ($base === '' || $rel === '') return null;
-    $code = shell_exec('git -C ' . escapeshellarg($app) . ' show ' . escapeshellarg($base . ':' . $rel . '/' . $file) . ' 2>/dev/null');
-    return is_string($code) && $code !== '' ? $code : null;
+// --- 4. /client-orders : ancien OrderPaymentService (avant [462], copie figée) contre le nouveau --------------------
+require __DIR__ . '/support/old_order_payment.php';
+$scenario = function (object $svc, bool $isNew): array {
+    $r = [];
+    $call = function (callable $fn) use (&$r) { try { $r[] = $fn(); } catch (Throwable $e) { $r[] = get_class($e) . ':' . $e->getMessage() . ':' . $e->getCode(); } };
+    $set = fn(int $o, bool $p) => $isNew ? $svc->setPaid($o, $p, 7) : $svc->setPaid($o, $p);
+    $call(fn() => $set(101, true));   // issued → opłacona
+    $call(fn() => $set(101, true));   // déjà opłacona
+    $call(fn() => $set(102, false));  // cofnij (PF-2 payée, wpłata Płatności dnia gardée)
+    $call(fn() => $set(102, false));  // déjà nieopłacona
+    $call(fn() => $set(103, true));   // anulowana
+    $call(fn() => $set(104, true));   // sans proforma
+    $call(fn() => $set(105, true));   // gratis
+    $call(fn() => $set(999, true));   // pas de commande
+    return $r;
 };
-$oldSvc = $load('App/Services/Client/Order/OrderPaymentService.php');
-$oldRepo = $load('App/Repositories/Client/Order/OrderPaymentRepository.php');
-if ($oldSvc === null || $oldRepo === null || str_contains($oldSvc, 'ProformaPaidService')) {
-    $check(false, 'ancien OrderPaymentService introuvable dans git (commit sans [462])');
-} else {
-    // Code d'origine tel quel, sous le namespace OldPay (declare retiré : eval ne l'accepte pas en tête).
-    eval('?>' . str_replace(['declare(strict_types=1);', 'namespace App\Repositories\Client\Order;'], ['', 'namespace OldPay;'], $oldRepo));
-    eval('?>' . str_replace(['declare(strict_types=1);', 'namespace App\Services\Client\Order;', 'use App\Repositories\Client\Order\OrderPaymentRepository;'],
-        ['', 'namespace OldPay;', 'use OldPay\OrderPaymentRepository;'], $oldSvc));
-    $scenario = function (object $svc, bool $isNew): array {
-        $r = [];
-        $call = function (callable $fn) use (&$r) { try { $r[] = $fn(); } catch (Throwable $e) { $r[] = get_class($e) . ':' . $e->getMessage() . ':' . $e->getCode(); } };
-        $set = fn(int $o, bool $p) => $isNew ? $svc->setPaid($o, $p, 7) : $svc->setPaid($o, $p);
-        $call(fn() => $set(101, true));   // issued → opłacona
-        $call(fn() => $set(101, true));   // déjà opłacona
-        $call(fn() => $set(102, false));  // cofnij (PF-2 payée, wpłata Płatności dnia gardée)
-        $call(fn() => $set(102, false));  // déjà nieopłacona
-        $call(fn() => $set(103, true));   // anulowana
-        $call(fn() => $set(104, true));   // sans proforma
-        $call(fn() => $set(105, true));   // gratis
-        $call(fn() => $set(999, true));   // pas de commande
-        return $r;
-    };
-    $fixture();
-    $oldOut = $scenario($container()->get(OldPay\OrderPaymentService::class), false);
-    $oldDb = $snapshot();
-    $fixture();
-    $newOut = $scenario($container()->get(OrderPaymentService::class), true);
-    $newDb = $snapshot();
-    $check($oldDb === $newDb, '/client-orders : base identique à l\'ancien interrupteur (opłacona, cofnij, refus)');
-    $norm = fn(array $o) => array_map(fn($x) => is_string($x) ? preg_replace('/^[^:]*:/', '', $x) : $x, $o);
-    $check($norm($oldOut) === $norm($newOut), '/client-orders : mêmes réponses et mêmes refus (messages et codes)');
-    $st = array_column($newDb['document_proforma'], 'status', 'id');
-    $check($st[1] === 'paid' && $st[2] === 'issued' && count($newDb['n_proforma_payment']) === 1, 'opłacona puis cofnij : statuts ; la wpłata de Płatności dnia reste (comme avant : question ouverte)');
-    $j = $journal();
-    $check(array_map(fn($r) => $r['action'] . ':' . $r['entity_id'], $j) === ['paid:1', 'unpaid:2'] && json_decode($j[1]['after_json'], true) === ['status' => 'issued', 'source' => 'client_orders'],
-        'journal : opłacona et cofnij, une fois chacun');
-}
+$fixture();
+$oldOut = $scenario($container()->get(OldPay\OrderPaymentService::class), false);
+$oldDb = $snapshot();
+$fixture();
+$newOut = $scenario($container()->get(OrderPaymentService::class), true);
+$newDb = $snapshot();
+$check($oldDb === $newDb, '/client-orders : base identique à l\'ancien interrupteur (opłacona, cofnij, refus)');
+$norm = fn(array $o) => array_map(fn($x) => is_string($x) ? preg_replace('/^[^:]*:/', '', $x) : $x, $o);
+$check($norm($oldOut) === $norm($newOut), '/client-orders : mêmes réponses et mêmes refus (messages et codes)');
+$st = array_column($newDb['document_proforma'], 'status', 'id');
+$check($st[1] === 'paid' && $st[2] === 'issued' && count($newDb['n_proforma_payment']) === 1, 'opłacona puis cofnij : statuts ; la wpłata de Płatności dnia reste (comme avant : question ouverte)');
+$j = $journal();
+$check(array_map(fn($r) => $r['action'] . ':' . $r['entity_id'], $j) === ['paid:1', 'unpaid:2'] && json_decode($j[1]['after_json'], true) === ['status' => 'issued', 'source' => 'client_orders'],
+    'journal : opłacona et cofnij, une fois chacun');
 
 // --- 5. État de la colonne Płatność --------------------------------------------------------------------------------
 $fixture();
