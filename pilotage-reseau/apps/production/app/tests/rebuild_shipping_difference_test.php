@@ -24,6 +24,7 @@ $db->exec("CREATE TABLE document_order_shipping_difference (id INTEGER PRIMARY K
     CREATE TABLE document_proforma (id INTEGER PRIMARY KEY, status TEXT, id_customer INTEGER);
     CREATE TABLE document_proforma_product (id_proforma INTEGER, id_product INTEGER, product_name TEXT, quantity NUMERIC, total_price_net NUMERIC);
     CREATE TABLE document_wdt_product (id_document_wdt INTEGER, id_product INTEGER, name TEXT, quantity NUMERIC, total_net NUMERIC);
+    CREATE TABLE customer_order_product (id_order INTEGER, id_product INTEGER, quantity_carton NUMERIC);
     CREATE TABLE document_order_shipping_difference_products (
         id INTEGER PRIMARY KEY AUTOINCREMENT, id_document_order_shipping_difference INTEGER,
         id_product INTEGER, product_name TEXT, quantity_ordered NUMERIC, price_during_ordering NUMERIC,

@@ -38,7 +38,8 @@ class ProformaService implements IDocument
         OrderRepository           $orderRepository,
         ErpCompanyDataRepository  $erpCompanyDataRepository,
         ClientRepository          $clientRepository,
-        private CommunicationMessageRepository $messages
+        private CommunicationMessageRepository $messages,
+        private DifferenceRebuildService $differences
     )
     {
         $this->proformaRepository = $proformaRepository;
@@ -246,6 +247,8 @@ class ProformaService implements IDocument
             // [462] Décision du 04.12.2026 : opłacona → les rappels de paiement encore en file ne partent pas
             // (tous les chemins : Przypomnienia, Zamówienia klientów, Płatności dnia, potwierdzenie wpłaty).
             if ($done) $this->messages->cancelQueuedProformaReminders($id);
+            // Déjà expédiée : le dokument różnic réclamait toute la facture, il compte maintenant cette proforma.
+            if ($done) $this->differences->afterPayment($id);
             return $done;
         });
     }

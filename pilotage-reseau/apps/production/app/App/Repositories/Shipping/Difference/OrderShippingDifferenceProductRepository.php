@@ -39,19 +39,46 @@ class OrderShippingDifferenceProductRepository extends BaseRepository
     /** @return array<int, array<string, mixed>> */
     public function getPaidProformaProductsByWdt(int $wdtId): array
     {
-        $sql = "SELECT dpp.id_product, MAX(dpp.product_name) AS product_name,
-                    SUM(dpp.quantity) AS quantity_ordered,
-                    ROUND(SUM(dpp.total_price_net) / NULLIF(SUM(dpp.quantity), 0), 4) AS price_during_ordering,
-                    ROUND(SUM(dpp.total_price_net), 2) AS ordered_total_amount
-                FROM customer_order co
-                INNER JOIN document_proforma dp ON dp.id = co.id_proforma
-                INNER JOIN document_proforma_product dpp ON dpp.id_proforma = dp.id
-                WHERE co.id_wdt = :id_wdt
-                  AND LOWER(COALESCE(dp.status, '')) = 'paid'
-                  AND IFNULL(co.is_freebie, 0) = 0
-                GROUP BY dpp.id_product
+        // EXISTS : une proforma compte une fois, même si plusieurs commandes du WDT s'y rattachent.
+        $sql = "SELECT p.id_product, MAX(p.product_name) AS product_name,
+                    SUM(p.quantity) AS quantity_ordered,
+                    ROUND(SUM(p.total_price_net) / NULLIF(SUM(p.quantity), 0), 4) AS price_during_ordering,
+                    ROUND(SUM(p.total_price_net), 2) AS ordered_total_amount
+                FROM document_proforma d
+                INNER JOIN document_proforma_product p ON p.id_proforma = d.id
+                WHERE LOWER(COALESCE(d.status, '')) = 'paid'
+                  AND EXISTS (SELECT 1 FROM customer_order o
+                      WHERE o.id_proforma = d.id AND o.id_wdt = :id_wdt AND IFNULL(o.is_freebie, 0) = 0)
+                GROUP BY p.id_product
                 ORDER BY product_name";
-        return $this->query($sql, ['id_wdt' => $wdtId]) ?: [];
+        return $this->rows($sql, $wdtId);
+    }
+
+    /** Cartons gratuits (commandes « gratis » de ce WDT) par produit. @return array<int, int> */
+    public function getFreeQuantitiesByWdt(int $wdtId): array
+    {
+        if (!$this->rows('SELECT id FROM customer_order WHERE id_wdt = :id_wdt AND IFNULL(is_freebie, 0) <> 0', $wdtId)) return [];
+        $rows = $this->rows("SELECT cop.id_product, SUM(cop.quantity_carton) AS quantity FROM customer_order_product cop
+            INNER JOIN customer_order co ON co.id = cop.id_order
+            WHERE co.id_wdt = :id_wdt AND IFNULL(co.is_freebie, 0) <> 0 GROUP BY cop.id_product", $wdtId);
+        return array_map('intval', array_column($rows, 'quantity', 'id_product'));
+    }
+
+    /** Proformas de ce WDT encore à payer. @return list<string> numéros */
+    public function getUnpaidProformasByWdt(int $wdtId): array
+    {
+        return array_map('strval', array_column($this->rows("SELECT d.doc_num FROM document_proforma d
+            WHERE LOWER(TRIM(COALESCE(d.status, 'issued'))) NOT IN ('paid', 'cancelled', 'archived')
+              AND EXISTS (SELECT 1 FROM customer_order o WHERE o.id_proforma = d.id AND o.id_wdt = :id_wdt AND IFNULL(o.is_freebie, 0) = 0)
+            ORDER BY d.id", $wdtId), 'doc_num'));
+    }
+
+    /** Une lecture ratée n'est jamais « aucune ligne » : le document réclamerait un faux montant. */
+    private function rows(string $sql, int $wdtId): array
+    {
+        $rows = $this->query($sql, ['id_wdt' => $wdtId]);
+        if (!is_array($rows)) throw new \RuntimeException('Nie udało się odczytać pozycji do dokumentu różnic.');
+        return $rows;
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -65,7 +92,7 @@ class OrderShippingDifferenceProductRepository extends BaseRepository
                 WHERE id_document_wdt = :id_wdt
                 GROUP BY id_product
                 ORDER BY product_name";
-        return $this->query($sql, ['id_wdt' => $wdtId]) ?: [];
+        return $this->rows($sql, $wdtId);
     }
 
     /** @param list<array<string, mixed>> $rows */

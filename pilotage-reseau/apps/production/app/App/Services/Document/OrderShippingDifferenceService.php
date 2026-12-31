@@ -44,6 +44,9 @@ class OrderShippingDifferenceService implements IDocument
                 "Nous vous remercions de votre compréhension et de votre coopération."],
             'refund' => "Nous vous remboursons le montant suivant : {amount}, pour que le montant payé en acompte soit adéquat avec le montant de la facture {doc}.",
             'pay' => "Nous vous demandons de régler la différence de {amount} avec la mention « Facture : {doc} ».",
+            'none' => "Aucun montant n'est à payer ni à rembourser pour la facture {doc}.",
+            'free' => "Produits offerts (non comptés ci-dessus) : {list}.",
+            'unpaid' => "La proforma {list} n'est pas encore payée. Payez-la une seule fois : si vous la réglez, ne réglez pas en plus le montant ci-dessus.",
             'bye' => 'Cordialement,',
         ],
         'nl' => [
@@ -55,6 +58,9 @@ class OrderShippingDifferenceService implements IDocument
                 "Wij danken u voor uw begrip en uw medewerking."],
             'refund' => "Wij betalen u het volgende bedrag terug: {amount}, zodat het betaalde voorschot overeenkomt met het bedrag van factuur {doc}.",
             'pay' => "Wij vragen u het verschil van {amount} te betalen met de vermelding « Factuur: {doc} ».",
+            'none' => "Voor factuur {doc} is er niets te betalen of terug te betalen.",
+            'free' => "Gratis producten (hierboven niet meegerekend): {list}.",
+            'unpaid' => "Proforma {list} is nog niet betaald. Betaal slechts één keer: als u de proforma betaalt, betaal dan niet ook het bedrag hierboven.",
             'bye' => 'Met vriendelijke groeten,',
         ],
         'pl' => [
@@ -66,6 +72,9 @@ class OrderShippingDifferenceService implements IDocument
                 "Dziękujemy za zrozumienie i współpracę."],
             'refund' => "Zwracamy Państwu kwotę {amount}, aby wpłacona zaliczka odpowiadała kwocie faktury {doc}.",
             'pay' => "Prosimy o dopłatę różnicy {amount} z tytułem przelewu « Faktura: {doc} ».",
+            'none' => "Dla faktury {doc} nie ma nic do zapłaty ani do zwrotu.",
+            'free' => "Produkty gratis (nieliczone powyżej): {list}.",
+            'unpaid' => "Proforma {list} nie jest jeszcze opłacona. Prosimy zapłacić tylko raz: po opłaceniu proformy nie trzeba płacić kwoty powyżej.",
             'bye' => 'Z poważaniem,',
         ],
         'en' => [
@@ -77,6 +86,9 @@ class OrderShippingDifferenceService implements IDocument
                 "Thank you for your understanding and cooperation."],
             'refund' => "We are refunding the following amount: {amount}, so that the prepayment matches the amount of invoice {doc}.",
             'pay' => "Please pay the difference of {amount} with the reference « Invoice: {doc} ».",
+            'none' => "Nothing is to be paid or refunded for invoice {doc}.",
+            'free' => "Free products (not counted above): {list}.",
+            'unpaid' => "Proforma {list} has not been paid yet. Please pay only once: if you pay the proforma, do not also pay the amount above.",
             'bye' => 'Kind regards,',
         ],
     ];
@@ -121,7 +133,12 @@ class OrderShippingDifferenceService implements IDocument
 
         foreach ($text['outro'] as $paragraph) $pdf->brandText($paragraph);
         $amount = $cents(abs($summary['difference_cents']));
-        $pdf->brandCallout($fill($summary['difference_cents'] < 0 ? $text['refund'] : $text['pay'], ['{amount}' => $amount, '{doc}' => $wdt['doc_num']]));
+        $pdf->brandCallout($fill($summary['difference_cents'] < 0 ? $text['refund'] : ($summary['difference_cents'] > 0 ? $text['pay'] : $text['none']), ['{amount}' => $amount, '{doc}' => $wdt['doc_num']]));
+        if (!empty($data['free'])) {
+            $names = array_column($data['wdtProducts'] ?? [], 'product_name', 'id_product');
+            $pdf->brandText($fill($text['free'], ['{list}' => implode(', ', array_map(fn($id, $n) => ($names[$id] ?? '#' . $id) . ' × ' . $n, array_keys($data['free']), $data['free']))]));
+        }
+        if (!empty($data['unpaid']) && $summary['difference_cents'] > 0) $pdf->brandText($fill($text['unpaid'], ['{list}' => implode(', ', $data['unpaid'])]), ['style' => 'B']);
 
         $pdf->brandText($text['bye'], ['after' => 1]);
         $pdf->brandText($wdt['consignor_name'], ['style' => 'B']);
@@ -180,10 +197,13 @@ class OrderShippingDifferenceService implements IDocument
             'differenceData' => $differenceData,
             'diffProductData' => $diffProductData,
             'wdtData' => $wdtData,
+            'free' => $this->orderShippingDifferenceProductRepository->getFreeQuantitiesByWdt((int) $wdtData['id']),
+            'wdtProducts' => $this->orderShippingDifferenceProductRepository->getShippedProductsByWdt((int) $wdtData['id']),
+            'unpaid' => $this->orderShippingDifferenceProductRepository->getUnpaidProformasByWdt((int) $wdtData['id']),
             'lang' => $this->clientRepository->communicationLang((int) $wdtData['id_customer'])
         ]);
 
-        return ['file_string' => $pdf, "filename" => 'ROZNICE_' . $wdtData['doc_num'] . '.pdf'];
+        return ['file_string' => $pdf, "filename" => DocumentLabels::fileName('ROZNICE_' . $wdtData['doc_num'] . '.pdf')];
     }
 
     public function generateDocumentPDF(int $id): array
