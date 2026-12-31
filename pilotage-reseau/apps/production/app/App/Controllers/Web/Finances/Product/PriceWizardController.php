@@ -33,7 +33,7 @@ final class PriceWizardController extends BaseController
     {
         $boot = ['is_admin' => $this->wizard->isAdmin($this->userId()), 'params' => $this->wizard->params(),
             'franchise_prices' => PageAccess::visible('/price-lists/franchise')];
-        $this->view('finances/price-wizard', ['boot' => json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)]);
+        $this->view('finances/price-wizard', ['auto_send' => \App\Core\AutoSend::enabled(), 'boot' => json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)]);
     }
 
     /** GET /ajax/price-wizard/costs : krok 1. */

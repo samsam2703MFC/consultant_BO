@@ -92,8 +92,9 @@ try {
         $shopNotices = ['error' => $e->getMessage()];
     }
     // Kreator cen [218] : e-maile « nowe ceny od » (X dni przed), nowe ceny w dniu zmiany, cennik na stronę franczyzy (à part aussi).
+    // Envois coupés : les prix changent quand même à leur date, rien ne part.
     try {
-        $prices = !$auto ? $off : $container->get(App\Services\Finances\PricePublicationService::class)->run();
+        $prices = $container->get(App\Services\Finances\PricePublicationService::class)->run(null, $auto) + ($auto ? [] : ['sending' => $off['skipped']]);
     } catch (Throwable $e) {
         fwrite(STDERR, 'mail_dispatch price publications: ' . $e->getMessage() . PHP_EOL);
         $prices = ['error' => $e->getMessage()];

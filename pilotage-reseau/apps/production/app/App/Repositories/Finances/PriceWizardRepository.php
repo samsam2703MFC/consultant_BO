@@ -229,8 +229,17 @@ final class PriceWizardRepository extends WorkshopRepository
         return $this->all("SELECT pc.id_publication, pc.id_customer, p.effective_date FROM n_price_publication_client pc
             JOIN n_price_publication p ON p.id = pc.id_publication
             WHERE p.status = 'planned' AND p.notify_email = 1 AND pc.email = 1 AND pc.email_status IS NULL
-              AND DATE_SUB(p.effective_date, INTERVAL p.notice_days DAY) <= ?
-            ORDER BY p.effective_date, pc.id_publication, pc.id_customer LIMIT 200", [$today]);
+              AND DATE_SUB(p.effective_date, INTERVAL p.notice_days DAY) <= ? AND p.effective_date >= ?
+            ORDER BY p.effective_date, pc.id_publication, pc.id_customer LIMIT 200", [$today, $today]);
+    }
+
+    /** E-maile zastosowanej publikacji, które nie wyszły przed dniem zmiany : pominięte, z powodem. */
+    public function skipNotices(int $publicationId, string $note): void
+    {
+        $this->db->prepare("UPDATE n_price_publication_client pc JOIN n_price_publication p ON p.id = pc.id_publication
+            SET pc.email_status = 'skipped', pc.email_note = ?, pc.email_at = ?
+            WHERE pc.id_publication = ? AND p.status = 'applied' AND p.notify_email = 1 AND pc.email = 1 AND pc.email_status IS NULL")
+            ->execute([$note, date('Y-m-d H:i:s'), $publicationId]);
     }
 
     /** Publikacje do zastosowania (data ≤ dziś). @return list<int> */
@@ -297,12 +306,14 @@ final class PriceWizardRepository extends WorkshopRepository
     }
 
     /** Strona franczyzy do wysłania : publikacje zastosowane, klient z flagą strony, jeszcze niewysłane. @return list<array> */
-    public function pendingSites(): array
+    /** @param list<int> $retryMinutes minuty do następnej próby, wg liczby nieudanych */
+    public function pendingSites(array $retryMinutes): array
     {
+        $wait = 'ELT(LEAST(GREATEST(pc.site_attempts, 1), ' . count($retryMinutes) . '), ' . implode(', ', array_map('intval', $retryMinutes)) . ')';
         return $this->all("SELECT pc.id_publication, pc.id_customer, pc.site_attempts FROM n_price_publication_client pc
             JOIN n_price_publication p ON p.id = pc.id_publication
-            WHERE p.status = 'applied' AND pc.site = 1 AND (pc.site_status IS NULL OR pc.site_status = 'retry')
-            ORDER BY pc.id_publication, pc.id_customer LIMIT 100");
+            WHERE p.status = 'applied' AND pc.site = 1 AND (pc.site_status IS NULL OR (pc.site_status = 'retry' AND (pc.site_at IS NULL OR pc.site_at <= DATE_SUB(?, INTERVAL {$wait} MINUTE))))
+            ORDER BY pc.id_publication, pc.id_customer LIMIT 100", [date('Y-m-d H:i:s')]);
     }
 
     public function updateClient(int $publicationId, int $customerId, array $data): void

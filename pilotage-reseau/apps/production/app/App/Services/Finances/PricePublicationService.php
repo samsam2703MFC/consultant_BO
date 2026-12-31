@@ -17,15 +17,20 @@ use App\Services\Product\Price\ClientPriceListService;
  *  1. e-mail z cennikiem od daty (PDF w języku klienta) notice_days przed datą — adres wg Dystrybucji dokumentów ;
  *  2. w dniu zmiany : ceny standardowe i ceny klientów z planu (tylko gdy w bazie jest nadal cena z planu) ;
  *     klient, który dostał już e-mail z tym cennikiem, nie dostaje drugiego « nowy cennik » (stan cennika zapisany) ;
- *  3. cennik na stronę franczyzy (webhook cennika, PricelistPusher) : ponowienia co przebieg, najwyżej SITE_ATTEMPTS ;
+ *  3. cennik na stronę franczyzy (webhook cennika, PricelistPusher) : ponowienia coraz rzadziej (SITE_RETRY_MINUTES), przez ok. 2 dni ;
  *     klient sieci z aktywnym połączeniem (FranchisePriceChannel) : nic nie idzie (« network »), cenę w sklepie ustawia osoba
  *     w Cenniku franczyzowym — detail() podaje, które produkty.
+ * system.auto_send = 0 : ceny zmieniają się w swoim dniu, ale nic nie wychodzi (e-maile, strona franczyzy). E-mail, którego
+ * nie wysłano przed dniem zmiany, już nie wychodzi (« nowe ceny od » z minioną datą) : pominięty, z powodem.
  * Kopia testowa : poczta log_only, klucze franczyzy wyczyszczone → strona « no_site », nic nie wychodzi.
  * [351] Ścieżka cen, krok 4 : « Wyślij teraz » (sendNow) kolejkuje e-maile publikacji od razu, przez notice().
  */
 final class PricePublicationService
 {
+    /** Minuty do następnej próby po n-tej nieudanej ; po ostatniej (razem ok. 52 h) → failed. */
+    public const SITE_RETRY_MINUTES = [4, 5, 15, 30, 60, 120, 240, 480, 720, 720, 720];
     public const SITE_ATTEMPTS = 12;
+    private const TOO_LATE = 'Nie wysłano : dzień zmiany cen już minął (wysyłki automatyczne były wyłączone albo zadanie nie działało).';
     private const AUTHOR = 'price-wizard';
 
     public function __construct(
@@ -41,19 +46,27 @@ final class PricePublicationService
     ) {
     }
 
-    /** Przebieg dispatchera. @return array{notices: int, applied: int, sites: int} */
-    public function run(?string $today = null): array
+    /** Przebieg dispatchera ; $send = false (system.auto_send = 0) : tylko zmiana cen. @return array{notices: int, applied: int, sites: int} */
+    public function run(?string $today = null, bool $send = true): array
     {
         $today ??= date('Y-m-d');
         $out = ['notices' => 0, 'applied' => 0, 'sites' => 0];
+        if (!$send) {
+            foreach ($this->repo->duePublications($today) as $id) {
+                if ($this->apply($id) !== null) $out['applied']++;
+                $this->repo->skipNotices($id, self::TOO_LATE);
+            }
+            return $out;
+        }
         foreach ($this->repo->dueNotices($today) as $n) {
             $this->notice((int) $n['id_publication'], (int) $n['id_customer'], (string) $n['effective_date']);
             $out['notices']++;
         }
         foreach ($this->repo->duePublications($today) as $id) {
             if ($this->apply($id) !== null) $out['applied']++;
+            $this->repo->skipNotices($id, self::TOO_LATE);
         }
-        foreach ($this->repo->pendingSites() as $s) {
+        foreach ($this->repo->pendingSites(self::SITE_RETRY_MINUTES) as $s) {
             if ($this->pushSite((int) $s['id_publication'], (int) $s['id_customer'], (int) $s['site_attempts']) !== 'network') $out['sites']++;
         }
         return $out;
