@@ -67,6 +67,7 @@ $files = [
     'public/assets/scss', 'public/assets/images/samples', 'public/assets/images/faces',
     'public/assets/js/tree_graph', 'public/assets/css/tree_graph',
     'App/Controllers/Web/Recipe/RecipeCompetencyController.php',
+    'Bin/cost_analysis_section_smoke.php',
 ];
 
 $fail = 0;
