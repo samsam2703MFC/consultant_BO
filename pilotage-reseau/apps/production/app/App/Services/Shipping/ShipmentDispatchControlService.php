@@ -16,7 +16,7 @@ use App\Services\Client\Order\ShipmentMailService;
  *  - distribution : le WZ part déjà avec la Dystrybucja dokumentów (pas de second e-mail) ;
  *  - none  : rien ne partira, avec la raison (franchisé sans intégration, boutique sans identifiants, commandes sans
  *            référence, pas d'adresse…).
- * Rien n'est bloqué ici : les documents se créent comme avant ; seule la notification dépend de ce contrôle.
+ * Rien n'est bloqué ici : seule la notification dépend de ce contrôle. Ce qui empêche les documents : ShippingService::obstacles.
  */
 final class ShipmentDispatchControlService
 {
@@ -49,7 +49,7 @@ final class ShipmentDispatchControlService
         if (!$customer) return ['channel' => 'none', 'reason' => 'Nie znaleziono klienta.'];
         if (!empty($customer['franchisee_uid'])) {
             if (!self::credentialsValid($customer['credentials'] ?? null)) {
-                return ['channel' => 'none', 'reason' => 'Sklep bez danych dostępowych (klucz lub adres) : dokumenty powstaną, sklep nie dostanie danych z WDT.'];
+                return ['channel' => 'none', 'reason' => 'Sklep bez danych dostępowych (klucz lub adres) : cennika nie można pobrać, więc przy tworzeniu trzeba będzie potwierdzić ceny z kartoteki ; sklep nie dostanie danych z WDT.'];
             }
             $orders = $this->repo->ordersToShip($date, $id);
             $refs = array_values(array_unique(array_filter(array_column($orders, 'reference'), static fn($r) => $r !== '')));

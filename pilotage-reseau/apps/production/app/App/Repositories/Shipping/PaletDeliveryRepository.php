@@ -4,6 +4,7 @@ namespace App\Repositories\Shipping;
 
 use App\Domain\Client\Order\OpenOrders;
 use App\Core\Helpers\BaseRepository;
+use App\Repositories\Client\Order\OrderRepository;
 use Model;
 
 /**
@@ -11,6 +12,10 @@ use Model;
  */
 class PaletDeliveryRepository extends BaseRepository
 {
+
+    /** Paleta gotowa do dokumentów (1 = w przygotowaniu, 3 = wysłana). */
+    public const READY = 2;
+    public const SHIPPED = 3;
 
     protected string $table = 'palets_delivery';
 
@@ -62,8 +67,8 @@ class PaletDeliveryRepository extends BaseRepository
     }
 
     /**
-     * Porównuje produkty zamówione przez klienta na daną datę wysyłki
-     * z produktami faktycznie zeskanowanymi na paletach.
+     * Porównuje to, co obejmą dokumenty : produkty zamówień, które weźmie WDT tego dnia (bez wysłanych i anulowanych),
+     * z kartonami na paletach gotowych i jeszcze niewysłanych.
      * Zwraca listę produktów z ilościami: zamówioną i zeskanowaną.
      */
     public function getPendingProductsPreview($shippingDate, $customerId)
@@ -79,9 +84,7 @@ class PaletDeliveryRepository extends BaseRepository
                 LEFT JOIN (
                     SELECT cop.id_product, SUM(cop.quantity_carton) AS quantity_ordered
                     FROM customer_order_product cop
-                    INNER JOIN customer_order co ON cop.id_order = co.id
-                    WHERE co.id_customer     = :id_customer_order
-                      AND DATE(co.expected_shipping_date) = :shipping_date_order
+                    WHERE cop.id_order IN (SELECT id FROM customer_order WHERE " . OrderRepository::WDT_ORDERS . ")
                     GROUP BY cop.id_product
                 ) ordered ON fp.id = ordered.id_product
 
@@ -92,7 +95,7 @@ class PaletDeliveryRepository extends BaseRepository
                     INNER JOIN palets_delivery pd           ON cpc.id_palet  = pd.id_palet
                     WHERE pd.id_customer     = :id_customer_scan
                       AND DATE(pd.delivery_date) = :shipping_date_scan
-                      AND pd.status > 1
+                      AND pd.status = " . self::READY . "
                     GROUP BY cs.id_product
                 ) scanned ON fp.id = scanned.id_product
 
@@ -100,11 +103,9 @@ class PaletDeliveryRepository extends BaseRepository
                 ORDER BY fp.name";
 
         return $this->query($sql, [
-            'id_customer_order'   => $customerId,
-            'shipping_date_order' => $shippingDate,
             'id_customer_scan'    => $customerId,
             'shipping_date_scan'  => $shippingDate,
-        ]);
+        ] + OrderRepository::wdtOrdersParams($shippingDate, $customerId));
     }
 
     /**
@@ -130,16 +131,36 @@ class PaletDeliveryRepository extends BaseRepository
         ]);
     }
 
-    public function updateStatusByDateAndCustomer($deliveryDate, $customerId, $status)
+    /**
+     * Palety, które pojadą : gotowe i jeszcze niewysłane, zablokowane do końca transakcji. Ta sama lista służy WZ, CMR, WDT
+     * i zmianie statusu. $lock = false : tylko odczyt (kontrola przed wysyłką). @return list<int>
+     */
+    public function lockReady(int $customerId, string $deliveryDate, bool $lock = true): array
     {
-        $sql = "UPDATE palets_delivery 
-                SET status = :status 
-                WHERE delivery_date = :delivery_date AND id_customer = :id_customer";
-        return $this->customUpdate($sql, [
-            'status' => $status,
-            'delivery_date' => $deliveryDate,
-            'id_customer' => $customerId
-        ]);
+        $st = $this->db->prepare('SELECT id_palet FROM palets_delivery WHERE delivery_date = ? AND id_customer = ? AND status = ? ORDER BY id_palet' . ($lock ? ' FOR UPDATE' : ''));
+        $st->execute([$deliveryDate, $customerId, self::READY]);
+        return array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /** Kartony na tych paletach. */
+    public function cartonsOn(array $palletIds): int
+    {
+        return (int) $this->db->query('SELECT COUNT(*) FROM carton_pallet_connection cpc JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
+            WHERE cpc.id_palet IN (' . self::idList($palletIds) . ') LOCK IN SHARE MODE')->fetchColumn();
+    }
+
+    /** Oznacza dokładnie te palety jako wysłane ; false, gdy któraś zmieniła się w międzyczasie. */
+    public function markShipped(array $palletIds): bool
+    {
+        $st = $this->db->prepare('UPDATE palets_delivery SET status = ? WHERE id_palet IN (' . self::idList($palletIds) . ') AND status = ?');
+        $st->execute([self::SHIPPED, self::READY]);
+        return $st->rowCount() === count($palletIds);
+    }
+
+    /** Lista identyfikatorów do « IN (…) » ; pusta → 0 (nic). */
+    public static function idList(array $ids): string
+    {
+        return implode(',', array_map('intval', $ids)) ?: '0';
     }
 
 }

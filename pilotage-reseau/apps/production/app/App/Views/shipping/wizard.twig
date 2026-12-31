@@ -96,7 +96,7 @@
                     do KSeF jednym przyciskiem na końcu asystenta (z potwierdzeniem) albo pojedynczo na stronie <a href="{{ root }}/shipments">Wysyłki i dokumenty</a>.
                     Statusy KSeF odświeżają się same co 5 minut ; WDT niewysłane lub odrzucone : <a href="{{ root }}/shipments?type=ksef-pending">Wysyłki i dokumenty › KSeF : nieprzyjęte</a>.
                     <ul>
-                        <li>Dla klientów franczyzowych ceny na WDT są odczytywane z cennika franczyzy — tak samo jak w trybie klasycznym; to tylko odczyt cennika.</li>
+                        <li>Dla klientów franczyzowych ceny na WDT są odczytywane z cennika franczyzy ; to tylko odczyt cennika. Gdy sklep nie poda ceny, asystent zapyta, czy użyć cen z kartoteki klienta.</li>
                         <li>Dokumenty powstają kolejno, osobno dla każdego klienta: błąd u jednego klienta nie cofa dokumentów pozostałych.</li>
                     </ul>
                 </div>
@@ -163,12 +163,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const box = document.getElementById('shipWizard');
     const CARRIERS = JSON.parse(box.dataset.carriers || '[]');
-    // P8 : zamienniki z reklamacji klienta (spakowane wychodzą z jego WZ i dostają « Wysłane » automatycznie).
+    // P8 : zamienniki z reklamacji klienta (spakowane dostają « Wysłane » przy jego WZ ; WZ ich nie wymienia).
     const REPLACEMENTS = JSON.parse(box.dataset.replacements || '{}');
     const replacementsNote = (id) => {
         const list = REPLACEMENTS[id] || [];
         if (!list.length) return '';
-        return '<span class="at-run-msg"><i class="bi bi-box-arrow-up"></i> Zamienniki z reklamacji : ' + list.map((r) => esc(r.product) + ' ×' + r.cartons + (r.packed ? ' (spakowany — wyjdzie z tym WZ)' : ' (do spakowania)')).join(', ') + '</span>';
+        return '<span class="at-run-msg"><i class="bi bi-box-arrow-up"></i> Zamienniki z reklamacji : ' + list.map((r) => esc(r.product) + ' ×' + r.cartons + (r.packed ? ' (spakowany — dostanie « Wysłane », ale nie ma go na WZ)' : ' (do spakowania)')).join(', ') + '</span>';
     };
     const backBtn = box.querySelector('[data-wizard-back]');
     const nextBtn = box.querySelector('[data-wizard-next]');
@@ -206,6 +206,24 @@ document.addEventListener('DOMContentLoaded', function () {
         if (raw) return raw.replace(/^Nieoczekiwany błąd:\s*/, '');
         return 'serwer odpowiedział kodem ' + res.status;
     };
+    // Klucz żądania : ten sam przy każdym ponowieniu — serwer oddaje istniejące dokumenty zamiast tworzyć drugie.
+    const newKey = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID()
+        : 'k-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    // Brak odpowiedzi albo błąd serwera : najpierw pytamy, co powstało. Zwraca {state: 'created'|'none'|'unknown', id, others}.
+    async function askServer(kind, clientId, date, key) {
+        for (let i = 0; i < 30; i++) {
+            let r = null;
+            try { r = await api('/ajax/shipments/request-state', { data: { kind: kind, client_id: clientId, shipping_date: date, request_key: key } }); } catch (err) { r = null; }
+            if (r && r.ok && r.data && r.data.state) {
+                if (r.data.state !== 'running') return r.data;
+            } else if (i >= 3) {
+                break;   // serwer nadal nie odpowiada
+            }
+            await pause(2000);
+        }
+        return { state: 'unknown', id: null, others: [] };
+    }
     const setHint = (text, error) => { hint.textContent = text || ''; hint.classList.toggle('is-error', !!error); };
     const included = () => state.clients.filter((c) => c.include);
     const carrierName = (id) => (CARRIERS.find((c) => c.id === +id) || {}).name || '';
@@ -306,12 +324,19 @@ document.addEventListener('DOMContentLoaded', function () {
             const scanned = p.products.reduce((s, x) => s + (+x.quantity_scanned || 0), 0);
             const other = (p.other_dates || []).map((d) => dayPl(d.shipping_date) + ' (' + d.order_count + ' zam.)').join(', ');
             // [442] Zaległe zamówienia klienta (data przed dniem wysyłki, nadal otwarte) : zaznaczone zamykają się razem z wysyłką.
-            c.late ??= new Set();
+            c.late ??= new Set();       // już wyjechały wcześniej : tylko zamknąć
+            c.lateShip ??= new Set();   // jadą teraz : w tym WDT
             c.skip ??= new Set();
             const late = (p.late_orders || []);
-            const lateBox = late.length ? '<div class="at-run-msg" style="margin-top:6px"><span class="text-danger"><i class="bi bi-exclamation-circle"></i> Zaległe, nadal otwarte (' + late.length + ') — zaznacz te, które wyjechały, żeby je zamknąć z tą wysyłką :</span>'
-                + late.map((o) => '<label class="d-block small" style="margin:2px 0 0 18px"><input type="checkbox" class="form-check-input me-1" data-late="' + c.id + ':' + o.id + '"' + (c.late.has(o.id) ? ' checked' : '') + '> '
-                    + '#' + o.id + ' · ' + esc(dayPl(o.shipping_date)) + ' · ' + esc(String(o.cartons)) + ' kart.' + (o.freebie ? ' · GRATIS' : '') + (o.reference ? ' · ' + esc(o.reference) : '') + '</label>').join('') + '</div>' : '';
+            const lateBox = late.length ? '<div class="at-run-msg" style="margin-top:6px"><span class="text-danger"><i class="bi bi-exclamation-circle"></i> Zaległe, nadal otwarte (' + late.length + ') — wybierz, co się z nimi stało :</span>'
+                + late.map((o) => '<label class="d-flex flex-wrap align-items-center gap-2 small" style="margin:4px 0 0 18px">#' + o.id + ' · ' + esc(dayPl(o.shipping_date)) + ' · ' + esc(String(o.cartons)) + ' kart.' + (o.freebie ? ' · GRATIS' : '') + (o.reference ? ' · ' + esc(o.reference) : '')
+                    + '<select class="form-select form-select-sm w-auto" data-late="' + c.id + ':' + o.id + '" aria-label="Zaległe zamówienie #' + o.id + '">'
+                    + '<option value="">zostaje otwarte</option>'
+                    + '<option value="now"' + (c.lateShip.has(o.id) ? ' selected' : '') + '>jedzie teraz — w tym WDT</option>'
+                    + '<option value="past"' + (c.late.has(o.id) ? ' selected' : '') + '>już wyjechało wcześniej — tylko zamknij</option></select></label>').join('')
+                + '<span class="d-block small text-muted" style="margin:4px 0 0 18px">« Już wyjechało » : bez WDT, sklep nie dostanie powiadomienia o tym zamówieniu.</span></div>' : '';
+            const before = p.shipped_today || [];
+            const beforeBox = before.length ? '<span class="at-run-msg text-warning"><i class="bi bi-info-circle"></i> Ten klient ma już wysyłkę na ten dzień (' + esc(before.map((s) => '#' + s.id + (s.wdt ? ', WDT ' + s.wdt : '')).join(' ; ')) + '). Nowe dokumenty obejmą tylko palety, które jeszcze nie wyjechały.</span>' : '';
             // Commandes que prendra le WDT du jour : décocher celle qui ne part pas (repris de ProductionApp). Une seule commande : décocher le client.
             const day = p.day_orders || [];
             const dayBox = p.has_pallets && day.length > 1 ? '<details class="at-run-msg" style="margin-top:6px"' + (c.skip.size ? ' open' : '') + '><summary>Zamówienia tego dnia : ' + (day.length - c.skip.size) + ' z ' + day.length + ' w tej dostawie</summary>'
@@ -326,7 +351,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('');
             return '<tr data-client="' + c.id + '">' +
                 '<td style="width:36px"><input type="checkbox" class="form-check-input" data-include="' + c.id + '"' + (c.include ? ' checked' : '') + (p.has_pallets ? '' : ' disabled') + ' aria-label="Wysyłaj: ' + esc(c.company) + '"></td>' +
-                '<td><strong>' + esc(c.company) + '</strong>' + (other ? '<span class="at-run-msg text-warning"><i class="bi bi-calendar-event"></i> Inne aktywne zamówienia: ' + esc(other) + '</span>' : '') + dayBox + lateBox + replacementsNote(c.id) + '</td>' +
+                '<td><strong>' + esc(c.company) + '</strong>' + (other ? '<span class="at-run-msg text-warning"><i class="bi bi-calendar-event"></i> Inne aktywne zamówienia: ' + esc(other) + '</span>' : '') + beforeBox + dayBox + lateBox + replacementsNote(c.id) + '</td>' +
                 '<td class="text-end">' + ordered + '</td><td class="text-end">' + scanned + '</td>' +
                 '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
                 '<td class="text-end">' + (p.products.length ? '<button type="button" class="at-link-btn" data-products="' + c.id + '">Produkty (' + p.products.length + ')</button>' : '') +
@@ -343,7 +368,12 @@ document.addEventListener('DOMContentLoaded', function () {
         if (e.target.dataset.late) {
             const [cid, oid] = e.target.dataset.late.split(':').map(Number);
             const cl = state.clients.find((x) => x.id === cid);
-            if (cl) { cl.late ??= new Set(); e.target.checked ? cl.late.add(oid) : cl.late.delete(oid); }
+            if (cl) {
+                cl.late.delete(oid);
+                cl.lateShip.delete(oid);
+                if (e.target.value === 'now') cl.lateShip.add(oid);
+                if (e.target.value === 'past') cl.late.add(oid);
+            }
             return;
         }
         if (e.target.dataset.dayOrder) {
@@ -471,6 +501,12 @@ document.addEventListener('DOMContentLoaded', function () {
     // Commandes décochées à l'étape 2 : hors de la livraison annoncée à la boutique.
     const leftOut = (c) => c.skip || new Set();
     const refs = (k, c) => (k.references || []).filter((r) => !((c.pending && c.pending.day_orders) || []).some((o) => leftOut(c).has(o.id) && o.reference === r));
+    // Przeszkoda wykryta przed wysyłką : partia wstrzymana przez Jakość, brak numeru VAT.
+    const obstacle = (c) => {
+        const k = c.control || {};
+        return k.blocked ? '<span class="at-run-msg text-danger"><i class="bi bi-exclamation-octagon"></i> Dokumenty nie powstaną. ' + esc(k.blocked) + '</span>'
+            : (k.warning ? '<span class="at-run-msg text-warning"><i class="bi bi-exclamation-triangle"></i> ' + esc(k.warning) + '</span>' : '');
+    };
     function channelCell(c) {
         const k = c.control;
         if (!k) return '<span class="at-pill at-pill-muted">Nie sprawdzono</span>';
@@ -507,7 +543,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const st = completeness(c);
             const sec = c.carrier.id_carrier_sec ? '<span class="at-run-msg">+ ' + esc(carrierName(c.carrier.id_carrier_sec)) + ' · ' + esc(regis(row.querySelector('[data-field="id_sec_vehicle"]'))) + '</span>' : '';
             const left = [...leftOut(c)].map((id) => '#' + id).join(', ');
-            return '<tr><td><strong>' + esc(c.company) + '</strong>' + (left ? '<span class="at-run-msg text-warning">Nie jadą : ' + left + '</span>' : '') + '</td>' +
+            const lateNow = [...(c.lateShip || [])].map((id) => '#' + id).join(', ');
+            const latePast = [...(c.late || [])].map((id) => '#' + id).join(', ');
+            return '<tr><td><strong>' + esc(c.company) + '</strong>' + (left ? '<span class="at-run-msg text-warning">Nie jadą : ' + left + '</span>' : '')
+                + (lateNow ? '<span class="at-run-msg">Zaległe jadące teraz : ' + lateNow + '</span>' : '') + (latePast ? '<span class="at-run-msg">Zaległe tylko do zamknięcia : ' + latePast + '</span>' : '') + obstacle(c) + '</td>' +
                 '<td>' + esc(carrierName(c.carrier.id_carrier)) + ' · ' + esc(regis(row.querySelector('[data-field="id_vehicle"]'))) + sec + '</td>' +
                 '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
                 '<td>' + channelCell(c) + '</td></tr>';
@@ -550,12 +589,19 @@ document.addEventListener('DOMContentLoaded', function () {
         else if (r.status === 'ok') {
             const queued = (r.notices || []).filter((n) => n.status === 'queued').length;
             const noticeErr = (r.notices || []).filter((n) => n.status === 'error');
-            stateHtml = '<span class="at-run-state at-run-ok"><i class="bi bi-check-circle-fill"></i> Utworzono · wysyłka #' + r.id + '</span>' +
+            stateHtml = '<span class="at-run-state at-run-ok"><i class="bi bi-check-circle-fill"></i> ' + (r.recovered ? 'Dokumenty już istnieją' : 'Utworzono') + ' · wysyłka #' + r.id + '</span>' +
                 '<span class="at-run-msg">Zamówienia : « W transporcie »' + (queued ? ' · powiadomienie sklepu w kolejce' : '') +
                 (noticeErr.length ? ' · <span class="text-danger">sklep bez powiadomienia (' + esc(noticeErr[0].message || noticeErr[0].code || 'błąd') + ')</span>' : '') + mailNote(r.mail) + '</span>';
             action = '<button type="button" class="btn btn-sm btn-outline-primary" data-pdf="' + r.id + '"><i class="bi bi-file-earmark-arrow-down"></i> Dokumenty (PDF)</button>';
         } else if (r.status === 'unknown') {
-            stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-question-circle-fill"></i> Odpowiedź nieczytelna</span><span class="at-run-msg">Sprawdź na liście „Wysyłki i dokumenty”, czy dokumenty powstały, zanim spróbujesz ponownie.</span>';
+            stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-question-circle-fill"></i> Brak odpowiedzi serwera</span><span class="at-run-msg">Nie wiadomo, czy dokumenty powstały. Gdy połączenie wróci, kliknij « Sprawdź ».</span>';
+            action = '<button type="button" class="btn btn-sm btn-outline-primary" data-check="' + c.id + '"><i class="bi bi-arrow-repeat"></i> Sprawdź</button>';
+        } else if (r.status === 'prices') {
+            stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-exclamation-triangle-fill"></i> Ceny do potwierdzenia</span><span class="at-run-msg">' + esc(r.message) + '</span>'
+                + '<div class="at-sub-table"><table class="table table-sm mb-1"><thead><tr><th>Produkt</th><th class="text-end">Cena z kartoteki / karton</th></tr></thead><tbody>'
+                + r.products.map((x) => '<tr><td>' + esc(x.name) + '</td><td class="text-end">' + esc(money(x.price)) + '</td></tr>').join('') + '</tbody></table></div>';
+            action = '<div class="d-flex flex-column gap-2"><button type="button" class="btn btn-sm btn-outline-primary" data-again="' + c.id + '"><i class="bi bi-arrow-repeat"></i> Pobierz cennik ponownie</button>'
+                + '<button type="button" class="btn btn-sm btn-outline-dark" data-stored="' + c.id + '">Użyj cen z kartoteki</button></div>';
         } else {
             stateHtml = '<span class="at-run-state at-run-fail"><i class="bi bi-x-circle-fill"></i> Błąd — dokumenty nie powstały</span><span class="at-run-msg">' + esc(r.message) + '</span>';
         }
@@ -568,10 +614,24 @@ document.addEventListener('DOMContentLoaded', function () {
             state.runList.map(runRow).join('') + '</tbody></table></div>';
     }
 
-    async function runOne(c) {
+    // Wynik po utracie połączenia : istniejące dokumenty, pewność, że nic nie powstało, albo nadal nie wiadomo.
+    async function settle(c, message) {
+        const s = await askServer('shipment', c.id, state.date, c.key);
+        if (s.state === 'none') {
+            const other = s.others.length ? ' Uwaga : klient ma dziś inną wysyłkę (#' + s.others.map((o) => o.id).join(', #') + ').' : '';
+            c.result = { status: 'fail', message: message + other };
+        } else if (s.state === 'created') {
+            await runOne(c, true);   // ten sam klucz : serwer oddaje istniejące dokumenty i stan powiadomień
+            return;
+        } else c.result = { status: 'unknown' };
+        renderRun();
+    }
+
+    async function runOne(c, recovered) {
+        c.key = c.key || newKey();
         c.result = { status: 'running' };
         renderRun();
-        let res;
+        let res = null;
         try {
             res = await api('/ajax/shipments', {
                 method: 'POST',
@@ -582,21 +642,38 @@ document.addEventListener('DOMContentLoaded', function () {
                     id_carrier_vehicle: c.carrier.id_vehicle,
                     id_carrier_sec: c.carrier.id_carrier_sec || '-1',
                     id_carrier_sec_vehicle: c.carrier.id_carrier_sec ? c.carrier.id_sec_vehicle : '',
+                    request_key: c.key,
+                    confirm_stored_prices: c.storedPrices || [],
                     late_order_ids: c.late ? [...c.late] : [],
+                    late_ship_ids: c.lateShip ? [...c.lateShip] : [],
                     exclude_order_ids: [...leftOut(c)],
                     shipment_mail: wantsMail(c)
                 }
             });
         } catch (err) {
-            c.result = { status: 'fail', message: 'brak połączenia z serwerem' };
-            renderRun();
+            res = null;
+        }
+        if (res && res.ok && res.id) c.result = { status: 'ok', id: +res.id, recovered: !!recovered, notices: Array.isArray(res.shop_notices) ? res.shop_notices : [], mail: res.shipment_mail || null };
+        else if (res && res.code === 'SHOP_PRICES_UNCONFIRMED') c.result = { status: 'prices', message: explain(res), products: res.products || [] };
+        else if (res && !res.ok && res.status < 500) c.result = { status: 'fail', message: explain(res) };
+        else if (recovered) c.result = { status: 'unknown' };   // dokumenty istnieją, ale serwer znów nie odpowiada
+        else {
+            await settle(c, res && res.message ? explain(res) : 'Połączenie zostało przerwane, dokumenty nie powstały. Możesz ponowić.');
             return;
         }
-        if (res.ok && res.id) c.result = { status: 'ok', id: +res.id, notices: Array.isArray(res.shop_notices) ? res.shop_notices : [], mail: res.shipment_mail || null };
-        else if (res.ok) c.result = { status: 'unknown' };
-        else c.result = { status: 'fail', message: explain(res) };
         renderRun();
     }
+
+    // Jeden klient poza kolejką (sprawdzenie, ponowne pobranie cennika, potwierdzone ceny).
+    async function runSingle(c, work) {
+        if (state.running) return;
+        state.running = true;
+        document.getElementById('swRunDone').hidden = true;
+        await work(c);
+        state.running = false;
+        renderDone();
+    }
+    const money = (v) => Number(v || 0).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
     async function runAll(retry) {
         if (state.running) return;
@@ -623,6 +700,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const ok = state.runList.filter((c) => c.result && c.result.status === 'ok');
         const fail = state.runList.filter((c) => c.result && c.result.status === 'fail');
         const unknown = state.runList.filter((c) => c.result && c.result.status === 'unknown');
+        const prices = state.runList.filter((c) => c.result && c.result.status === 'prices');
         const queuedAll = ok.reduce((n, c) => n + (c.result.notices || []).filter((x) => x.status === 'queued').length, 0);
         const mailsQueued = ok.filter((c) => c.result.mail && c.result.mail.status === 'queued').length;
         const mailsDraft = ok.filter((c) => c.result.mail && c.result.mail.status === 'draft').length;
@@ -630,9 +708,11 @@ document.addEventListener('DOMContentLoaded', function () {
         const done = document.getElementById('swRunDone');
         done.hidden = false;
         done.innerHTML =
-            '<div class="at-note ' + (fail.length || unknown.length ? 'at-note-warn' : 'at-note-safe') + '"><i class="bi ' + (fail.length ? 'bi-exclamation-triangle' : 'bi-check-circle') + '"></i>' +
+            '<div class="at-note ' + (fail.length || unknown.length || prices.length ? 'at-note-warn' : 'at-note-safe') + '"><i class="bi ' + (fail.length || unknown.length || prices.length ? 'bi-exclamation-triangle' : 'bi-check-circle') + '"></i>' +
             '<strong>Utworzono dokumenty dla ' + ok.length + ' z ' + state.runList.length + ' ' + (state.runList.length === 1 ? 'klienta' : 'klientów') + '.</strong>' +
             (fail.length ? ' Bez dokumentów: ' + esc(fail.map((c) => c.company).join(', ')) + '.' : '') +
+            (prices.length ? ' Czekają na decyzję o cenach : ' + esc(prices.map((c) => c.company).join(', ')) + '.' : '') +
+            (unknown.length ? ' Do sprawdzenia : ' + esc(unknown.map((c) => c.company).join(', ')) + '.' : '') +
             (ok.length ? ' Zamówienia tych klientów mają status « W transporcie » ; « Zrealizowane » po potwierdzeniu kierowcy.' : '') +
             (queuedAll ? ' Powiadomienia sklepów franczyzy w kolejce : ' + queuedAll + ' (wysyłka w ciągu 5 minut, Stan wysyłek).' : '') +
             (mailsQueued ? ' E-maile z WZ w kolejce : ' + mailsQueued + '.' : '') +
@@ -675,6 +755,16 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('swRun').addEventListener('click', (e) => {
         const b = e.target.closest('[data-pdf]');
         if (b) downloadPDF('/ajax/shipments/' + b.dataset.pdf + '/documents/grouped');
+        const one = e.target.closest('[data-check], [data-again], [data-stored]');
+        if (!one || state.running) return;
+        const c = state.runList.find((x) => x.id === +(one.dataset.check || one.dataset.again || one.dataset.stored));
+        if (!c) return;
+        if (one.dataset.check) runSingle(c, async () => { c.result = { status: 'running' }; renderRun(); await settle(c, 'Dokumenty nie powstały. Możesz ponowić.'); });
+        else if (one.dataset.again) runSingle(c, runOne);
+        else if (confirm('Utworzyć fakturę WDT dla ' + c.company + ' po cenach zapisanych w kartotece klienta, a nie po cenach sklepu ? Decyzja zostanie zapisana przy wysyłce.')) {
+            c.storedPrices = c.result.products.map((x) => +x.id_product);
+            runSingle(c, runOne);
+        }
     });
     document.getElementById('swRunDone').addEventListener('click', async (e) => {
         if (e.target.closest('#swRetry')) { await runAll(true); return; }
@@ -717,17 +807,29 @@ document.addEventListener('DOMContentLoaded', function () {
             target.innerHTML = v.html;
             target.disabled = !e.target.value;
         }));
+        let rtKey = { scope: '', key: '' };
         $('rtCreate').addEventListener('click', async (e) => {
             const btn = e.currentTarget;
             if (!rt.value || !$('rtClient').value) { msg('Wybierz datę i klienta zwrotu.', true); return; }
             if (!$('rtCarrier').value || !$('rtVehicle').value) { msg('Wybierz przewoźnika i pojazd.', true); return; }
             btn.disabled = true;
             msg('Tworzenie WZ i CMR zwrotu…');
-            const r = await api('/ajax/complaints', { method: 'POST', data: {
+            const scope = rt.value + '|' + $('rtClient').value;
+            if (rtKey.scope !== scope) rtKey = { scope: scope, key: newKey() };
+            let r = null;
+            try { r = await api('/ajax/complaints', { method: 'POST', data: {
+                request_key: rtKey.key,
                 shipping_date: rt.value, id_customer: $('rtClient').value,
                 id_carrier: $('rtCarrier').value, id_carrier_vehicle: $('rtVehicle').value,
                 id_carrier_sec: $('rtCarrierSec').value || '-1', id_carrier_sec_vehicle: $('rtCarrierSec').value ? $('rtVehicleSec').value : ''
-            } });
+            } }); } catch (err) { r = null; }
+            if (!r || (!r.ok && r.status >= 500) || (r.ok && !r.id)) {
+                msg('Brak odpowiedzi serwera, sprawdzam, czy dokumenty powstały…');
+                const s = await askServer('return', $('rtClient').value, rt.value, rtKey.key);
+                if (s.state === 'created') r = { ok: true, id: s.id };
+                else if (s.state === 'none') r = { ok: false, message: (r && r.message) || 'połączenie zostało przerwane, dokumenty nie powstały. Możesz ponowić.' };
+                else { msg('Nie wiadomo, czy dokumenty powstały. Gdy połączenie wróci, kliknij ponownie : drugi raz nie powstaną.', true); btn.disabled = false; return; }
+            }
             if (r.ok && r.id) {
                 msg('Dokumenty zwrotu utworzone (#' + r.id + '), pobieranie PDF…');
                 await downloadPDF('/ajax/complaints/' + r.id + '/documents/grouped');

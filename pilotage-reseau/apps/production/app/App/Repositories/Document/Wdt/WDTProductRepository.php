@@ -2,6 +2,8 @@
 namespace App\Repositories\Document\Wdt;
 
 use App\Core\Helpers\BaseRepository;
+use App\Exceptions\CustomException;
+use App\Repositories\Shipping\PaletDeliveryRepository;
 
 /**
  * ShipmentLogModel class
@@ -47,7 +49,7 @@ class WDTProductRepository extends BaseRepository
             $q->execute([$idWdt]);
             foreach ($q->fetchAll(\PDO::FETCH_ASSOC) as $row) {
                 if ((int) $row['status'] === 6 || !empty($row['franchise_delivered_at']) || !empty($row['franchise_receipt_locked'])) {
-                    throw new \App\Exceptions\CustomException('ORDER_ALREADY_DELIVERED', 'errors', 409);
+                    throw new CustomException('ORDER_ALREADY_DELIVERED', 'errors', 409);
                 }
             }
             $result = $edit();
@@ -133,61 +135,10 @@ class WDTProductRepository extends BaseRepository
     }
 
 
-    public function insertSelectForStandardShipping($data)
-    {
-        $sql = "INSERT INTO `document_wdt_product`(
-                                   `id_document_wdt`, 
-                                   `id_palette`, 
-                                   `id_product`,
-                                   `name`, 
-                                   `code`, 
-                                   `quantity`,
-                                   `price_carton`,
-                                   `total_net`, 
-                                   `total_tva`,
-                                   `price_brut`,
-                                   `tva_perc`,
-                                   `weight_carton`,
-                                   `weight_carton_total`, 
-                                   `ppc`,
-                                   `price_per_piece`) 
-                    SELECT 
-                        :id_document_wdt,
-                        pd.id_palet,
-                        cs.id_product,
-                        fp.name,
-                        '19059090',
-                        COUNT(cs.id_product),
-                        IFNULL(fpcp.price, fp.standard_price),
-                        ((IFNULL(fpcp.price, fp.standard_price)) * COUNT(cs.id_product)),
-                        0,
-                        0,
-                        0,
-                        ((fp.weight * fp.ppc)/1000),
-                        (COUNT(cs.id_product)*((fp.weight*fp.ppc)/1000)),
-                        fp.ppc,
-                        TRUNCATE((IFNULL(fpcp.price, fp.standard_price)/fp.ppc),2)
-                    FROM palets_delivery pd
-                    INNER JOIN carton_pallet_connection cpc
-                    ON pd.id_palet = cpc.id_palet
-                    INNER JOIN carton_stock cs
-                    ON cpc.id_carton = cs.id_carton
-                    INNER JOIN final_product fp
-                    ON cs.id_product = fp.id
-                    LEFT JOIN (SELECT * FROM final_product_customer_price WHERE id_customer = :id_customer_price) fpcp
-                    ON fp.id = fpcp.id_final_product
-                    
-                    WHERE DATE(pd.delivery_date) = DATE(:shipping_date) AND pd.id_customer = :id_customer
-                    
-                    GROUP BY pd.id_palet, fp.id
-                    ORDER BY pd.id_palet, fp.name;";
-        return $this->customInsert($sql, $data);
-    }
-
-    public function selectForStandardShipping($data)
+    /** Pozycje WDT z palet wysyłki (PaletDeliveryRepository::lockReady), w cenach z kartoteki klienta ; ceny sklepu dochodzą potem (ShipmentPrices). */
+    public function selectForStandardShipping(int $customerId, array $palletIds): array
     {
         $sql = "SELECT 
-                        :id_document_wdt as id_document_wdt,
                         pd.id_palet as id_palette,
                         cs.id_product as id_product,
                         fp.name as name,
@@ -211,10 +162,20 @@ class WDTProductRepository extends BaseRepository
                     ON cs.id_product = fp.id
                     LEFT JOIN (SELECT * FROM final_product_customer_price WHERE id_customer = :id_customer_price) fpcp
                     ON fp.id = fpcp.id_final_product
-                    WHERE DATE(pd.delivery_date) = DATE(:shipping_date) AND pd.id_customer = :id_customer
+                    WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ")
                     GROUP BY pd.id_palet, fp.id
-                    ORDER BY pd.id_palet, fp.name;";
-        return $this->query($sql, $data);
+                    ORDER BY pd.id_palet, fp.name" . ($this->db->inTransaction() ? ' LOCK IN SHARE MODE' : '');
+        $rows = $this->query($sql, ['id_customer_price' => $customerId]);
+        if (!is_array($rows)) throw new CustomException('SELECT_WDT_PRODUCTS_FAILED', 'errors', 500);
+        return $rows;
+    }
+
+    /** Suma pozycji = kwota dokumentu. */
+    public function totalNet(int $idWdt): string
+    {
+        $st = $this->db->prepare('SELECT COALESCE(SUM(total_net), 0) FROM document_wdt_product WHERE id_document_wdt = ?');
+        $st->execute([$idWdt]);
+        return number_format((float) $st->fetchColumn(), 2, '.', '');
     }
 
     public function updateProduct($idWdt, $idProduct, $data)

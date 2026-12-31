@@ -2038,6 +2038,20 @@ connexion active n'est plus servi par `PricelistPusher` (`FranchisePriceChannel`
 n'est pas reliée à un réseau. L'assistant prix liste alors les prix à reporter à la main. Envois et lectures dans `cron_runs` : `price_sync`,
 `price_reconciliation`.
 
+## Expéditions créées une seule fois, numéros de WDT (migrations 296, 297)
+
+| Table | Contenu |
+|---|---|
+| `n_shipment_request` | une ligne par expédition créée (`kind` : `shipment` = WZ, CMR, WDT ; `return` = WZ et CMR d'un retour) : clé de l'écran (`request_key`, unique), palettes parties, origine des prix (`price_source` : `card` fiche du client, `shop` cennik de la boutique, `stored` prix de la fiche confirmés, avec `price_reason` et les produits), auteur |
+| `n_wdt_number` | numéros de WDT donnés depuis la migration, uniques ; `document_wdt` garde ses doublons anciens |
+
+- Une expédition ne prend que les palettes prêtes et pas encore parties (`palets_delivery.status` = 2), la même liste pour WZ, CMR,
+  WDT et le passage à 3. Verrous nommés : client + jour (cennik de la boutique compris), puis numérotation. Même clé → documents
+  existants. Code : `ShippingService`, `ShipmentRequestRepository`, `ShipmentPrices`.
+- Numéro de WDT : année et semaine ISO de la date d'expédition + numéro du client ; déjà pris → `/2`, `/3`…
+- `document_wz_product.weight_unit` passe à trois décimales (poids d'une pièce au gramme) ; anciennes lignes inchangées.
+- À appliquer avant (ou avec) le code : sans ces tables, aucune expédition ne se crée.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

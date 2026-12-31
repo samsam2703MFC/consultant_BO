@@ -63,6 +63,29 @@ class WDTRepository extends BaseRepository
 
     }
 
+    /**
+     * Numer WDT : rok i tydzień ISO daty wysyłki + numer klienta (« 202651123 »). Zajęty (druga wysyłka tygodnia, stary
+     * dokument) → « 202651123/2 », « /3 »… Wołać w ShipmentRequestRepository::numbering, w transakcji tworzenia ; potem
+     * reserveNumber.
+     */
+    public function nextNumber(int $customerId, string $shippingDate): string
+    {
+        $base = (new \DateTimeImmutable($shippingDate))->format('oW') . $customerId;
+        $st = $this->db->prepare("SELECT doc_num FROM document_wdt WHERE id_customer = ? AND (doc_num = ? OR doc_num LIKE ?)
+            UNION SELECT doc_num FROM n_wdt_number WHERE doc_num = ? OR doc_num LIKE ?");
+        $st->execute([$customerId, $base, $base . '/%', $base, $base . '/%']);
+        $taken = array_flip($st->fetchAll(\PDO::FETCH_COLUMN));
+        if (!isset($taken[$base])) return $base;
+        for ($n = 2; isset($taken[$base . '/' . $n]); $n++);
+        return $base . '/' . $n;
+    }
+
+    /** Numer użyty raz na zawsze (klucz n_wdt_number) ; powtórka zatrzymuje całą transakcję. */
+    public function reserveNumber(string $number, int $idWdt): void
+    {
+        $this->db->prepare('INSERT INTO n_wdt_number (doc_num, id_document_wdt) VALUES (?, ?)')->execute([$number, $idWdt]);
+    }
+
     public function insertSelectForStandardShipping($data)
     {
         $sql = "INSERT INTO `document_wdt`(
@@ -85,7 +108,7 @@ class WDTRepository extends BaseRepository
                           `palette_nums`,
                           `total_net`) 
                      SELECT 
-                            CONCAT(YEAR(NOW()), RIGHT(CONCAT('000',WEEK(:shipping_date_week)+1),2) ,:id_customer_num),
+                            :doc_num,
                         	:id_customer,
                         	:consignor_name, 
                             :consignor_address_1, 
@@ -101,23 +124,8 @@ class WDTRepository extends BaseRepository
                             :invoiced_date,
                             :shipping_date,
                             SUM(dwp.weight_total),
-                            (SELECT GROUP_CONCAT(' ',id_palet) FROM palets_delivery WHERE id_customer = :id_customer_pd AND DATE(delivery_date) = :shipping_date_pd),
-                            (
-                                SELECT 
-                                    SUM(x.price)
-                                FROM (SELECT
-                                (COUNT(cs.id_product)*IFNULL(fpcp.price, fp.standard_price)) as price
-                                FROM palets_delivery pd
-                                INNER JOIN carton_pallet_connection cpc
-                                ON pd.id_palet = cpc.id_palet
-                                INNER JOIN carton_stock cs
-                                ON cpc.id_carton = cs.id_carton
-                                INNER JOIN final_product fp
-                                ON cs.id_product = fp.id
-                                LEFT JOIN (SELECT * FROM final_product_customer_price WHERE id_customer = :id_customer_total_net_price_1) fpcp
-                                ON fp.id = fpcp.id_final_product
-                                WHERE pd.id_customer = :id_customer_total_net_price_2 AND DATE(pd.delivery_date) = :shipping_date_total_net_price
-                                GROUP BY cs.id_product)x)
+                            :palette_nums,
+                            :total_net
                             FROM document_wz_product dwp
                             WHERE dwp.id_document_wz = :id_document_wz";
         return $this->customInsert($sql, $data);

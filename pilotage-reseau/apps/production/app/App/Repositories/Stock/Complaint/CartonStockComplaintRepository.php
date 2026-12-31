@@ -32,15 +32,19 @@ class CartonStockComplaintRepository extends BaseRepository
         return $this->query($sql, ['shipping_date' => $date]);
     }
 
-    public function updateStatusByDateAndCustomer($shippingDate, $customerId, $status)
+    /** Kartony czekające na wysyłkę tego dnia, zablokowane do końca transakcji. @return list<int> */
+    public function lockReady(int $customerId, string $shippingDate): array
     {
-        $sql = "UPDATE carton_stock_complaint 
-                SET status = :status 
-                WHERE shipping_date = :shipping_date AND id_customer = :id_customer";
-        return $this->customUpdate($sql, [
-            'status' => $status,
-            'shipping_date' => $shippingDate,
-            'id_customer' => $customerId
-        ]);
+        $st = $this->db->prepare('SELECT id FROM carton_stock_complaint WHERE id_customer = ? AND shipping_date = ? AND status = 1 ORDER BY id FOR UPDATE');
+        $st->execute([$customerId, $shippingDate]);
+        return array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /** Te kartony wyjechały (WZ i CMR wystawione). */
+    public function markShipped(array $ids): bool
+    {
+        $st = $this->db->prepare('UPDATE carton_stock_complaint SET status = 2 WHERE status = 1 AND id IN (' . (implode(',', array_map('intval', $ids)) ?: '0') . ')');
+        $st->execute();
+        return $st->rowCount() === count($ids);
     }
 }
