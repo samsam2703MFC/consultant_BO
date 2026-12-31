@@ -42,6 +42,15 @@ try {
     $check($v['available'] && $v['latest']['status'] === 'success' && $v['last_success'] !== null, 'odczyt stanu');
     $q = $a->prepare('SELECT IS_FREE_LOCK(?)'); $q->execute([$one->syncLock('catalog_sync', 'connection:5')]);
     $check((int) $q->fetchColumn() === 1, 'blokada zwolniona');
+    // Purge : seulement les passages suivis, anciens et sans notification en attente.
+    $a->exec("INSERT INTO cron_runs (job_name, status, started_at) VALUES ('orders_import', 'success', NOW() - INTERVAL 100 DAY), ('poller', 'failed', NOW() - INTERVAL 100 DAY),
+        ('poller', 'success', NOW() - INTERVAL 100 DAY), ('orders_import', 'success', NOW() - INTERVAL 10 DAY), ('inne', 'success', NOW() - INTERVAL 100 DAY)");
+    preg_match('/CREATE TABLE[^;]*cron_notification_outbox[^;]*;/s', (string) file_get_contents(__DIR__ . '/../migrations/029_cron_monitoring.sql'), $m);
+    $a->exec($m[0]);
+    $a->exec("INSERT INTO cron_notification_outbox (cron_run_id, payload_json, status, next_try_at) SELECT id, '{}', 'pending', NOW() FROM cron_runs WHERE job_name = 'poller' AND status = 'failed'");
+    $one->purge();
+    $check($a->query("SELECT GROUP_CONCAT(CONCAT(job_name, ':', status) ORDER BY id) FROM cron_runs WHERE started_at < NOW() - INTERVAL 1 DAY")->fetchColumn()
+        === 'poller:failed,orders_import:success,inne:success', 'purge : 90 dni, tylko śledzone zadania, bez wpisów z powiadomieniem');
     $check($one->run('legacy', fn() => null, [], false) === 0, 'run() bez zmian');
 } finally { $root->exec("DROP DATABASE IF EXISTS {$db}"); }
 echo $fail ? "synchronization_history_mysql_test: {$fail} FAIL\n" : "synchronization_history_mysql_test: OK\n";
