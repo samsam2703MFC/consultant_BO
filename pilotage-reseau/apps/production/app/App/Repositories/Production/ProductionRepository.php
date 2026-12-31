@@ -2,7 +2,6 @@
 namespace App\Repositories\Production;
 
 use App\Core\Helpers\BaseRepository;
-use App\Repositories\Document\DocumentRepository;
 
 /**
  * Production sections model class

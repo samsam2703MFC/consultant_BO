@@ -6,7 +6,6 @@ use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Domain\Client\Order\OpenOrders;
 
 use App\Core\Helpers\BaseRepository;
-use App\Repositories\Document\DocumentRepository;
 
 /**
  * Order model class

@@ -36,13 +36,13 @@ $files = [
     'App/Controllers/Web/Recipe/PreparationStepController.php', 'App/Services/Recipe/PreparationStepService.php', 'App/Views/recipe/recipe/preparation-steps.view.php',
     'App/Views/supplier/material/delete.view.php',
     'App/Views/product/price/client_overview.view.php',
-];
-// Noms qui ne doivent plus être cités dans App, Bin et public/assets (expressions régulières).
-$names = [
-    'TestProductStage(Controller|Service|Repository)', 'product/test_product_stage',
-    'PreparationStep(Controller|Service)', 'recipe/recipe/preparation-steps',
-    'supplier/material/delete',
-    'product/price/client_overview',
+    'App/Exceptions/DatabaseException.php', 'App/Models/Client/PriceList/FranchiseProductSnapshotItemModel.php', 'App/Models/Client/PriceList/FranchiseProductSnapshotModel.php',
+    'App/Services/Utils/ErpCompanyOtherSettingsService.php', 'App/Repositories/Company/ErpCompanyOtherSettingsRepository.php', 'App/Services/Production/ProductionService.php',
+    'App/Services/Production/Cost/CostMediaTypeService.php', 'App/Services/Logistics/Sms/LogOnlySmsTransport.php', 'App/Services/Product/Test/TestProductChangelogService.php',
+    'App/Repositories/Material/MaterialAliasRepository.php', 'App/Repositories/Client/Complaint/ComplaintReasonRepository.php', 'App/Repositories/Client/Complaint/FranchiseeFeedbackRepository.php',
+    'App/Repositories/Complaint/ComplaintCompensationMethodRepository.php', 'App/Repositories/Analysis/MargeRepository.php', 'App/Repositories/Document/DocumentRepository.php',
+    'App/Repositories/Document/Product/ProductCardRepository.php', 'App/Repositories/Product/Recipe/RecipeInstructionRepository.php', 'App/Repositories/Product/Price/FinalProductFranchiseeRepository.php',
+    'App/Controllers/_404.php', 'App/Views/pdf/requirement_list.template.php',
 ];
 
 $fail = 0;
@@ -63,6 +63,12 @@ foreach ($gone as $line) {
 }
 foreach ($files as $f) $check(!file_exists($root . '/' . $f), "{$f} existe encore");
 
+// Nom sous lequel le code citerait un fichier supprimé : classe complète, nom de vue ou adresse du fichier public.
+$names = array_map(fn(string $f) => preg_quote(match (true) {
+    str_starts_with($f, 'App/Views/') => substr(preg_replace('/\.(view\.php|twig)$/', '', $f), 10),
+    str_starts_with($f, 'App/') => str_replace('/', '\\', preg_replace('/\.php$/', '', $f)),
+    default => preg_replace('#^public/#', '', $f),
+}, '#') . '(?![\w-])', $files);
 $pattern = '#' . implode('|', $names) . '#';
 foreach (['App', 'Bin', 'public/assets', 'public/index.php', 'public/api.php'] as $dir) {
     $it = is_dir("{$root}/{$dir}") ? new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/{$dir}", FilesystemIterator::SKIP_DOTS)) : [new SplFileInfo("{$root}/{$dir}")];

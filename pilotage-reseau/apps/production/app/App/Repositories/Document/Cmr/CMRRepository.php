@@ -3,7 +3,6 @@
 namespace App\Repositories\Document\Cmr;
 
 use App\Core\Helpers\BaseRepository;
-use App\Repositories\Document\DocumentRepository;
 
 /**
  * ShipmentLogModel class

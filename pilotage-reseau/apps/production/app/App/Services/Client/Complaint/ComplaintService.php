@@ -11,7 +11,6 @@ use App\Repositories\Client\Order\OrderRepository;
 use App\Repositories\Complaint\ComplaintRepository;
 use App\Repositories\Complaint\Product\ComplaintProductPendingRepository;
 use App\Repositories\Complaint\Product\ComplaintProductToSendLogRepository;
-use App\Repositories\Document\DocumentRepository;
 use App\Repositories\Document\Wdt\WDTProductRepository;
 use App\Repositories\Document\Wdt\WDTRepository;
 use App\Repositories\File\FileAttachmentRepository;
