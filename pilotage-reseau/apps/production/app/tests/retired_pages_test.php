@@ -35,7 +35,7 @@ $gone = [
     'POST /ajax/communication/automations/dispatches/7/retry',
     'GET /ajax/communication/differences/7/compose', 'POST /ajax/communication/payment-reminders/draft',
     'POST /communication/templates/7', 'POST /settings/api-devices/new',
-    'GET /ajax/translate/status', 'GET /ajax/settings/ai', 'POST /ajax/test-products/quick',
+    'GET /ajax/settings/ai', 'POST /ajax/test-products/quick',
     'GET /ajax/forecast',
     'POST /ajax/materials/7/recalculate-related-recipe-costs',
     'GET /ajax/recipe-competencies', 'GET /ajax/recipes/7/competencies', 'POST /ajax/recipes/7/competencies/sync',

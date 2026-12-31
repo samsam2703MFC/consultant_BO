@@ -33,7 +33,7 @@ que chaque lien, appel, vue et fichier cité existe.
 | `POST /ajax/communication/automations/dispatches/{id}/retry` | Bouton de relance dans la liste des envois |
 | `GET /ajax/communication/differences/{id}/compose`, `POST /ajax/communication/payment-reminders/draft` | Fenêtre de rédaction des rappels |
 | `POST /communication/templates/{id}`, `POST /settings/api-devices/new` | `POST /communication/templates`, `POST /devices/new` |
-| `GET /ajax/translate/status`, `GET /ajax/settings/ai` | État affiché par la page elle-même |
+| `GET /ajax/settings/ai` | État affiché par la page elle-même |
 | `POST /ajax/test-products/quick` | Création depuis le tableau de développement |
 | `GET /ajax/forecast` | La page de prévision contient déjà ces données |
 | `POST /ajax/materials/{id}/recalculate-related-recipe-costs` | Recalcul fait à chaque prix enregistré ; recalcul général dans Ustawienia |
