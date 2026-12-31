@@ -510,19 +510,31 @@ class OrderRepository extends BaseRepository
      * (shipment_key, révision) ou reçue par la boutique (ProductionApp : un second départ le même jour laisse intactes les
      * commandes déjà parties). Contrairement à l'ERP d'origine, un jour sans commande à rattacher ne bloque pas les
      * documents (ShippingService le signale). Toujours true (même contrat qu'avant).
+     * @param list<int> $except commandes décochées dans l'assistant : elles restent ouvertes, sans WDT
      */
-    public function updateWdtIdByShippingDateAndCustomer($wdtId, $shippingDate, $customerId)
+    public function updateWdtIdByShippingDateAndCustomer($wdtId, $shippingDate, $customerId, array $except = [])
     {
-        $sql = "UPDATE customer_order SET id_wdt = :wdt_id WHERE expected_shipping_date = :shipping_date AND id_customer = :id_customer
-                AND (status = :pending OR (status = :transit AND id_wdt IS NULL))
-                AND shipment_key IS NULL AND shipment_revision = 0 AND franchise_delivered_at IS NULL AND franchise_receipt_locked = 0";
-        return $this->customUpdate($sql, [
-            'wdt_id' => $wdtId,
-            'shipping_date' => $shippingDate,
-            'id_customer' => $customerId,
-            'pending' => CustomerOrderStatus::PENDING,
-            'transit' => CustomerOrderStatus::IN_TRANSIT,
-        ]);
+        $except = array_filter(array_map('intval', $except), static fn(int $id): bool => $id > 0);
+        $sql = 'UPDATE customer_order SET id_wdt = :wdt_id WHERE ' . self::WDT_ORDERS . ($except ? ' AND id NOT IN (' . implode(',', $except) . ')' : '');
+        return $this->customUpdate($sql, ['wdt_id' => $wdtId] + self::wdtOrdersParams($shippingDate, $customerId));
+    }
+
+    private const WDT_ORDERS = 'expected_shipping_date = :shipping_date AND id_customer = :id_customer
+        AND (status = :pending OR (status = :transit AND id_wdt IS NULL))
+        AND shipment_key IS NULL AND shipment_revision = 0 AND franchise_delivered_at IS NULL AND franchise_receipt_locked = 0';
+
+    private static function wdtOrdersParams($shippingDate, $customerId): array
+    {
+        return ['shipping_date' => $shippingDate, 'id_customer' => $customerId, 'pending' => CustomerOrderStatus::PENDING, 'transit' => CustomerOrderStatus::IN_TRANSIT];
+    }
+
+    /** Commandes que le prochain WDT de ce jour prendrait (même règle) : choix dans l'assistant Wyślij dzień. */
+    public function ordersForWdt(int $customerId, string $shippingDate): array
+    {
+        $rows = $this->query('SELECT id, reference, order_description, COALESCE(is_freebie, 0) AS is_freebie,
+                (SELECT COALESCE(SUM(cop.quantity_carton), 0) FROM customer_order_product cop WHERE cop.id_order = customer_order.id) AS cartons
+            FROM customer_order WHERE ' . self::WDT_ORDERS . ' ORDER BY id', self::wdtOrdersParams($shippingDate, $customerId));
+        return is_array($rows) ? $rows : [];
     }
 
     /** Commandes rattachées à ce WDT (id). */
