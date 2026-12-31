@@ -39,7 +39,8 @@ class ShipmentPpwrPdfService
             'lines' => [$wz['consignee_address_1'] ?? '', $wz['consignee_address_2'] ?? ''],
         ]);
         if (($data['record']['ppwr_evidence_basis'] ?? null) === 'CURRENT_DATA_RECONSTRUCTION') {
-            $pdf->brandCallout('Uwaga: raport PPWR odtworzono po wysyłce z bieżącej receptury i bieżących profili PPWR. Nie jest to historyczny stan danych z dnia wysyłki.');
+            $on = !empty($data['record']['ppwr_generated_at']) ? ' (' . date('d.m.Y', strtotime((string)$data['record']['ppwr_generated_at'])) . ')' : '';
+            $pdf->brandCallout('Uwaga: całość albo część raportu PPWR odtworzono po wysyłce' . $on . ' z bieżącej receptury i bieżących profili PPWR. Nie jest to historyczny stan danych z dnia wysyłki.');
         }
 
         $pdf->brandSection('Łączna masa wysłanych opakowań według materiału dominującego PPWR');

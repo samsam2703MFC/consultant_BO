@@ -127,9 +127,12 @@ class DocumentController extends BaseController
             $result = $this->shipmentPackagingService->createCurrentPpwrEvidence((int)$id);
             return $this->json([
                 'data' => $result,
-                'message' => $result['reconstructed']
-                    ? 'Przygotowano raport PPWR z danych bieżących.'
-                    : 'Raport PPWR korzysta z zapisanego snapshotu wysyłki.',
+                'message' => match (true) {
+                    $result['remaining'] > 0 => 'Raport PPWR ma braki. Uzupełnione pozycje: ' . $result['updated'] . ', nadal bez kompletnych danych: ' . $result['remaining']
+                        . '. Uzupełnij surowce w Rejestrze PPWR i kliknij ponownie.',
+                    $result['reconstructed'] => 'Przygotowano raport PPWR z danych bieżących.',
+                    default => 'Raport PPWR korzysta z danych zapisanych przy wysyłce.',
+                },
             ]);
         } catch (CustomException $exception) {
             return $this->json(['message' => $exception->getMessage()], $exception->getCode() ?: 422);
@@ -164,6 +167,27 @@ class DocumentController extends BaseController
         } catch (\Throwable $exception) {
             error_log((string)$exception);
             return $this->json(['message' => 'Nie udało się pobrać brakujących danych BDO.'], 500);
+        }
+    }
+
+    /** « Uzupełnij z bieżących danych » : braki BDO z bieżącej receptury i kartoteki surowca, kompletne pozycje bez zmian. */
+    public function ajaxCompletePackagingEvidence($id)
+    {
+        try {
+            $result = $this->shipmentPackagingService->completeBdoFromCurrentData((int)$id);
+            return $this->json([
+                'data' => $result,
+                'message' => match (true) {
+                    $result['remaining'] === 0 => 'Dane BDO są kompletne dla tej wysyłki.',
+                    $result['updated'] > 0 => 'Uzupełnione pozycje: ' . $result['updated'] . '. Nadal z brakami: ' . $result['remaining'] . '.',
+                    default => 'W bieżących danych nic nowego. Nadal z brakami: ' . $result['remaining'] . '. Uzupełnij recepturę albo dane opakowania.',
+                },
+            ]);
+        } catch (CustomException $exception) {
+            return $this->json(['message' => $exception->getMessage()], $exception->getCode() ?: 422);
+        } catch (\Throwable $exception) {
+            error_log((string)$exception);
+            return $this->json(['message' => 'Nie udało się uzupełnić ewidencji BDO.'], 500);
         }
     }
 

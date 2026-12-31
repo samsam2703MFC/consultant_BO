@@ -52,7 +52,8 @@ $service = new ShipmentPackagingService(
     new PpwrSnapshotSourceRepository(),
     $emptyLogRepository,
     $emptyWzRepository,
-    $emptyMaterialRepository
+    $emptyMaterialRepository,
+    (new ReflectionClass(App\Core\TransactionManager::class))->newInstanceWithoutConstructor()
 );
 
 $item = $service->calculateItems(999)[0];

@@ -33,6 +33,11 @@ return function(RouteCollector $r) {
         'method'     => 'ajaxGetMissingPackagingItems'
     ]);
 
+    $r->addRoute('POST', '/ajax/shipments/{id:\d+}/packaging-evidence/complete', [
+        'controller' => App\Controllers\Web\Shipping\DocumentController::class,
+        'method'     => 'ajaxCompletePackagingEvidence'
+    ]);
+
     $r->addRoute('PATCH', '/ajax/shipments/{shipmentId:\d+}/packaging-evidence/items/{itemId:\d+}', [
         'controller' => App\Controllers\Web\Shipping\DocumentController::class,
         'method'     => 'ajaxUpdateMissingPackagingItem'

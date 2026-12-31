@@ -35,7 +35,7 @@ class ShipmentPackagingPdfService
             'lines' => [$wz['consignee_address_1'] ?? '', $wz['consignee_address_2'] ?? ''],
         ]);
         if (($data['record']['evidence_basis'] ?? 'SHIPMENT_SNAPSHOT') === 'CURRENT_DATA_RECONSTRUCTION') {
-            $pdf->brandCallout('Uwaga: ewidencję utworzono po wysyłce na podstawie bieżącej receptury i bieżących danych opakowań. Nie odtwarza ona danych historycznych z dnia wysyłki.');
+            $pdf->brandCallout('Uwaga: całość albo część ewidencji utworzono po wysyłce na podstawie bieżącej receptury i bieżących danych opakowań. Nie odtwarza ona danych historycznych z dnia wysyłki.');
         }
 
         $rows = [];
@@ -47,7 +47,8 @@ class ShipmentPackagingPdfService
                 $item['source_unit_snapshot'] ?: '—',
                 $item['packaging_units_total'] !== null ? $this->numberWithoutIntegerDecimals($item['packaging_units_total']) : '—',
                 $item['total_weight_g'] !== null ? $this->numberWithoutIntegerDecimals($item['total_weight_g']) : '—',
-                $this->itemStatusLabel($item['calculation_status']),
+                $this->itemStatusLabel($item['calculation_status'])
+                    . (!empty($item['recalculated_at']) ? ', uzup. ' . date('d.m.Y', strtotime((string)$item['recalculated_at'])) : ''),
             ];
         }
         // brandTable sam łamie strony całymi wierszami i powtarza nagłówek

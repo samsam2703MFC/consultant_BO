@@ -17,4 +17,16 @@ class ShipmentPackagingRecordRepository extends BaseRepository
     {
         return $this->first(['id_shipment_log' => $shipmentId]);
     }
+
+    /** Blokada wysyłki przed utworzeniem ewidencji (jedna na wysyłkę). */
+    public function lockShipment(int $shipmentId): void
+    {
+        $this->query('SELECT id FROM shipment_log WHERE id = :id FOR UPDATE', ['id' => $shipmentId]);
+    }
+
+    /** Blokada ewidencji do końca transakcji : dwa kliknięcia naraz nie liczą tych samych pozycji dwa razy. */
+    public function lock(int $recordId): void
+    {
+        $this->query('SELECT id FROM shipment_packaging_record WHERE id = :id FOR UPDATE', ['id' => $recordId]);
+    }
 }

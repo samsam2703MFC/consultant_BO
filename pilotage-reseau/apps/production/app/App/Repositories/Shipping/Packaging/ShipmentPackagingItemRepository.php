@@ -20,7 +20,8 @@ class ShipmentPackagingItemRepository extends BaseRepository
         'ppwr_outer_volume_cm3_snapshot', 'ppwr_inner_volume_cm3_snapshot', 'bdo_material_category_snapshot',
         'packaging_usage_type_snapshot', 'source_unit_snapshot', 'units_per_carton_snapshot',
         'shipped_cartons', 'packaging_units_total', 'ppwr_packaging_units_total', 'unit_weight_g_snapshot',
-        'total_weight_g', 'ppwr_total_weight_g', 'calculation_status', 'ppwr_calculation_status'
+        'total_weight_g', 'ppwr_total_weight_g', 'calculation_status', 'ppwr_calculation_status',
+        'recalculated_at'
     ];
 
     public function getByRecordId(int $recordId): array

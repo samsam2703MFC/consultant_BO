@@ -48,7 +48,7 @@ $pdo->exec("DROP DATABASE IF EXISTS {$testDb}");
 $pdo->exec("CREATE DATABASE {$testDb} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
 foreach (['shipment_log', 'complaint_shipping_log', 'shipment_packaging_record', 'shipment_packaging_item', 'document_wz', 'document_wz_product', 'final_product',
           'final_product_ppwr_sales_packaging', 'product_recipe', 'flattened_recipe_ingredient', 'raw_material', 'unit', 'raw_material_ppwr_profile', 'raw_material_ppwr_dimension',
-          'customer', 'n_prod_param'] as $table) {
+          'customer', 'n_prod_param', 'ksef_submission', 'communication_message'] as $table) {
     $pdo->exec("CREATE TABLE {$testDb}.{$table} LIKE {$source}.{$table}");
 }
 $pdo->exec("USE {$testDb}");
@@ -127,6 +127,83 @@ try {
     try { $container->get(App\Services\Workshop\Referentiel\ParamService::class)->update('company.bdo_number', ['value' => '12345'], new App\Core\Api\Workshop\ApiContext('t', new App\Core\Api\Workshop\Translator('pl'), 1)); $error = null; } catch (App\Core\Api\Workshop\ApiException $error) {}
     expectEvidence($error !== null && ($error->fieldErrors()[0]['code'] ?? '') === 'INVALID_BDO_NUMBER', 'BDO number refused unless 9 digits');
     $pdo->exec("UPDATE n_prod_param SET value = default_value WHERE code = 'company.bdo_number'");
+
+    // --- Uzupełnianie braków po wysyłce (okno « Uzupełnij » i dane bieżące). Druga wysyłka, ewidencja z dnia wysyłki.
+    $ins('unit', ['id' => 1, 'name' => 'szt']);
+    $ins('unit', ['id' => 2, 'name' => 'g']);
+    $pdo->exec("SET SESSION sql_mode = ''");
+    $material = fn(int $id, string $name, array $row = []) => $ins('raw_material', $row + ['id' => $id, 'name' => $name, 'id_unit' => 1, 'is_part_of_package' => 1]);
+    $material(41, 'Karton A', ['bdo_material_category' => 'PAPER_CARDBOARD', 'packaging_usage_type' => 'SINGLE_USE', 'packaging_unit_weight_g' => 100]);
+    $material(42, 'Tacka B', ['bdo_material_category' => 'PLASTIC', 'packaging_usage_type' => 'SINGLE_USE']);
+    $material(43, 'Folia C', ['id_unit' => 2]);
+    $ins('raw_material_ppwr_profile', ['id' => 1, 'id_raw_material' => 41, 'identification_number' => 'K-A', 'dominant_material' => 'PAPER_CARDBOARD']);
+    $ins('product_recipe', ['id' => 1, 'name' => 'Przepis 1', 'id_type' => 2]);
+    $ins('product_recipe', ['id' => 2, 'name' => 'Przepis 2', 'id_type' => 2]);
+    foreach ([[41, 1], [42, 6], [43, 2.5]] as [$m, $q]) $ins('flattened_recipe_ingredient', ['recipe_id' => 1, 'material_id' => $m, 'quantity' => $q]);
+    $ins('final_product', ['id' => 7, 'name' => 'Tarta', 'id_recipe' => 1, 'ppc' => 6]);
+    $ins('final_product', ['id' => 8, 'name' => 'Nowość', 'id_recipe' => null, 'ppc' => 4]);
+    $ins('document_wz', ['id' => 2, 'doc_num' => 'WZ/2/2026', 'consignor_name' => 'Zakład', 'consignee_name' => 'Klient testowy']);
+    $ins('document_wz_product', ['id_document_wz' => 2, 'id_product' => 7, 'name' => 'Tarta', 'quantity' => 10]);
+    $ins('document_wz_product', ['id_document_wz' => 2, 'id_product' => 8, 'name' => 'Nowość', 'quantity' => 3]);
+    $ins('document_wz_product', ['id_document_wz' => 2, 'id_product' => 8, 'name' => 'Nowość', 'quantity' => 2]);
+    $ins('shipment_log', ['id' => 2, 'shipment_date' => '2026-12-01', 'id_customer' => 5, 'id_wz' => 2, 'id_wdt' => 2]);
+    $pdo->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+    $service->createSnapshot(2, 2);
+    $items = fn(int $shipment = 2) => $pdo->query("SELECT i.* FROM shipment_packaging_item i JOIN shipment_packaging_record r ON r.id = i.id_shipment_packaging_record WHERE r.id_shipment_log = {$shipment} ORDER BY i.id")->fetchAll();
+    $by = fn(string $name) => array_values(array_filter($items(), fn($i) => $i['material_name_snapshot'] === $name && (int) $i['id_product'] === 7))[0] ?? null;
+    $record = fn(int $shipment = 2) => $one('SELECT * FROM shipment_packaging_record WHERE id_shipment_log = ?', [$shipment]);
+    $karton = $by('Karton A');
+    expectEvidence($karton['calculation_status'] === 'COMPLETE' && $karton['ppwr_calculation_status'] === 'COMPLETE' && (float) $karton['total_weight_g'] === 1000.0, 'shipment day: carton complete');
+    $missing = array_column($service->getMissingItemsForShipment(2), null, 'id');
+    expectEvidence(count($missing) === 4 && array_count_values(array_column($missing, 'issue')) === ['MISSING_RECIPE' => 2, 'MISSING_CATEGORY' => 1, 'MISSING_WEIGHT' => 1], '4 gaps on the shipment: ' . json_encode($missing));
+    expectEvidence($missing[(int) $by('Folia C')['id']]['requires_unit_weight'] === false && $missing[(int) $by('Tacka B')['id']]['requires_unit_weight'] === true, 'unit weight asked only for pieces');
+
+    // Okno : masa wpisana ręcznie, tylko dla tej wysyłki ; ta sama masa uzupełnia PPWR (profil nadal brakuje).
+    $r = $service->updateMissingItemForShipment(2, (int) $by('Tacka B')['id'], ['bdo_material_category' => 'PLASTIC', 'packaging_usage_type' => 'SINGLE_USE', 'packaging_unit_weight_g' => '5', 'update_material' => false]);
+    $tacka = $by('Tacka B');
+    expectEvidence($r === ['record_status' => 'REQUIRES_DATA', 'material_updated' => false, 'remaining' => 3] && (float) $tacka['total_weight_g'] === 300.0 && $tacka['recalculated_at'] !== null, 'window: BDO mass 10 x 6 x 5 g: ' . json_encode([$r, $tacka]));
+    expectEvidence((float) $tacka['ppwr_total_weight_g'] === 300.0 && $tacka['ppwr_calculation_status'] === 'MISSING_PROFILE', 'window: the same mass completes PPWR');
+    expectEvidence($one('SELECT packaging_unit_weight_g AS w FROM raw_material WHERE id = 42')['w'] === null, 'window: material card untouched when not asked');
+    try { $service->updateMissingItemForShipment(2, (int) $tacka['id'], ['bdo_material_category' => 'WOOD', 'packaging_usage_type' => 'REUSABLE', 'packaging_unit_weight_g' => '9']); $code = 0; } catch (App\Exceptions\CustomException $e) { $code = $e->getCode(); }
+    expectEvidence($code === 409 && $by('Tacka B')['bdo_material_category_snapshot'] === 'PLASTIC', 'a complete line is never overwritten');
+
+    // Dane bieżące : nic nowego → nic zmienionego, ewidencja nadal z dnia wysyłki.
+    $r = $service->completeBdoFromCurrentData(2);
+    expectEvidence($r === ['updated' => 0, 'remaining' => 3, 'record_status' => 'REQUIRES_DATA'] && $record()['evidence_basis'] === 'SHIPMENT_SNAPSHOT', 'nothing new: record unchanged: ' . json_encode($r));
+    // Receptura dodana i folia uzupełniona po wysyłce ; masa kartonu zmieniona : pozycja kompletna zostaje przy starej.
+    $pdo->exec('UPDATE final_product SET id_recipe = 2 WHERE id = 8');
+    foreach ([[41, 1], [42, 4]] as [$m, $q]) $ins('flattened_recipe_ingredient', ['recipe_id' => 2, 'material_id' => $m, 'quantity' => $q]);
+    $pdo->exec("UPDATE raw_material SET bdo_material_category = 'PLASTIC', packaging_usage_type = 'SINGLE_USE' WHERE id = 43");
+    $pdo->exec('UPDATE raw_material SET packaging_unit_weight_g = 120 WHERE id = 41');
+    $pdo->exec('UPDATE raw_material SET packaging_unit_weight_g = 7 WHERE id = 42');
+    $pdo->exec('DELETE FROM flattened_recipe_ingredient WHERE recipe_id = 1 AND material_id = 43');    // folia już nie w recepturze : liczona nadal z tego, co wysłano
+    $r = $service->completeBdoFromCurrentData(2);
+    expectEvidence($r === ['updated' => 3, 'remaining' => 0, 'record_status' => 'GENERATED'], 'recipe added after shipping: ' . json_encode($r));
+    expectEvidence((float) $by('Folia C')['total_weight_g'] === 25.0 && $by('Folia C')['recalculated_at'] !== null, 'film in grams: 10 x 2.5 g');
+    $kept = $items();
+    expectEvidence((float) $by('Karton A')['total_weight_g'] === 1000.0 && $by('Karton A')['recalculated_at'] === null, 'a complete line keeps the mass of the shipment day');
+    $new = array_map(fn($i) => [$i['material_name_snapshot'], (int) $i['shipped_cartons'], (float) $i['total_weight_g']], array_values(array_filter($kept, fn($i) => (int) $i['id_product'] === 8)));
+    sort($new);
+    expectEvidence($new === [['Karton A', 2, 240.0], ['Karton A', 3, 360.0], ['Tacka B', 2, 56.0], ['Tacka B', 3, 84.0]], 'each WZ line of the new product gets its packaging once: ' . json_encode($new));
+    expectEvidence($record()['status'] === 'GENERATED' && $record()['evidence_basis'] === 'CURRENT_DATA_RECONSTRUCTION', 'record complete and marked as completed from current data');
+    $count = count($items());
+    expectEvidence($service->completeBdoFromCurrentData(2)['updated'] === 0 && count($items()) === $count, 'second click: nothing added');
+    $text = evidencePdfText($container->get(ShipmentPackagingPdfService::class)->generateDocumentPDF(2)['file_string']);
+    expectEvidence($text === null || (str_contains($text, 'uzup. ' . date('d.m.Y')) && str_contains($text, 'całość albo część ewidencji')), 'PDF shows completed lines: ' . $text);
+
+    // PPWR : braki uzupełniane także przy danych z dnia wysyłki ; pozycje kompletne bez zmian.
+    $pdo->exec("UPDATE shipment_packaging_record SET ppwr_evidence_basis = 'SHIPMENT_SNAPSHOT', ppwr_generated_at = '2026-12-01 08:00:00' WHERE id_shipment_log = 2");
+    $before = $by('Karton A');
+    $r = $service->createCurrentPpwrEvidence(2);
+    expectEvidence($r['updated'] === 0 && $r['remaining'] === 4 && $r['reconstructed'] === false && $record()['ppwr_evidence_basis'] === 'SHIPMENT_SNAPSHOT', 'PPWR without new profiles: nothing changed, gaps told: ' . json_encode($r));
+    $ins('raw_material_ppwr_profile', ['id' => 2, 'id_raw_material' => 42, 'identification_number' => 'T-B', 'dominant_material' => 'PLASTIC']);
+    $ins('raw_material_ppwr_profile', ['id' => 3, 'id_raw_material' => 43, 'dominant_material' => 'PLASTIC']);
+    $r = $service->createCurrentPpwrEvidence(2);
+    expectEvidence($r['updated'] === 3 && $r['remaining'] === 1 && $r['reconstructed'] === true && $record()['ppwr_evidence_basis'] === 'CURRENT_DATA_RECONSTRUCTION', 'PPWR gaps filled from the profiles: ' . json_encode($r));
+    expectEvidence($by('Tacka B')['ppwr_dominant_material_snapshot'] === 'PLASTIC' && (float) $by('Tacka B')['ppwr_total_weight_g'] === 300.0 && $by('Folia C')['ppwr_calculation_status'] === 'MISSING_IDENTIFIER' && $by('Folia C')['ppwr_dominant_material_snapshot'] === 'PLASTIC', 'PPWR: profile added, mass of the shipment kept');
+    expectEvidence(array_diff_assoc($before, $by('Karton A')) === [], 'PPWR: a complete line is untouched');
+    $list = array_column($container->get(App\Repositories\Shipping\Log\ShippingLogRepository::class)->getAll() ?: [], null, 'id');
+    expectEvidence((int) $list[2]['packaging_issue_count'] === 0 && (int) $list[2]['ppwr_issue_count'] === 1, 'shipment list: gaps counted per side: ' . json_encode($list[2]));
 
     // --- (dalsze sprawdzenia)
 } finally {
