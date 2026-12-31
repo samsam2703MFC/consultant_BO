@@ -162,11 +162,6 @@ class DevCardController extends BaseController
         $this->view('settings/ai', $state);
     }
 
-    public function settingsState()
-    {
-        return $this->run(fn() => $this->ai->state($this->userId()));
-    }
-
     public function saveKey()
     {
         return $this->run(fn() => $this->ai->saveKey((string) ($this->input()['key'] ?? ''), $this->userId()));

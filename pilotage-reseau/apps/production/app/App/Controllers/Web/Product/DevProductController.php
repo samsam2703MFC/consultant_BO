@@ -69,17 +69,6 @@ class DevProductController extends BaseController
         $this->view('product/test_product/tablet', $data);
     }
 
-    /** Nowy produkt w rozwoju z tablicy : nazwa, grupa, data docelowa, notatki. */
-    public function create()
-    {
-        try {
-            $id = $this->dev->create($this->getJson(Request::createFromGlobals()), $this->userId());
-            return $this->json(['message' => 'Dodano produkt.', 'data' => ['id' => $id, 'url' => '/test-products/' . $id . '/tablet']], 201);
-        } catch (\Throwable $e) {
-            return $this->jsonError($e);
-        }
-    }
-
     public function planTrial($id)
     {
         try {

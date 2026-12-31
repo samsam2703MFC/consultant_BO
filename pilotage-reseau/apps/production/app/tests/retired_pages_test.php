@@ -32,6 +32,8 @@ $gone = [
     'POST /ajax/communication/automations/dispatches/7/retry',
     'GET /ajax/communication/differences/7/compose', 'POST /ajax/communication/payment-reminders/draft',
     'POST /communication/templates/7', 'POST /settings/api-devices/new',
+    'GET /ajax/translate/status', 'GET /ajax/settings/ai', 'POST /ajax/test-products/quick',
+    'GET /ajax/forecast',
 ];
 // Fichiers et dossiers supprimés.
 $files = [

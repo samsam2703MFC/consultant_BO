@@ -35,11 +35,6 @@ final class ForecastController extends BaseController
         $this->view('production/forecast', ['boot' => json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)]);
     }
 
-    public function data()
-    {
-        return $this->respond(fn() => ['data' => $this->forecast->page()]);
-    }
-
     public function approve()
     {
         return $this->respond(fn() => ['message' => 'Prognoza zatwierdzona — zadanie tygodnia zaliczone.', 'data' => $this->forecast->approve($this->userId(), $this->input()['note'] ?? null)]);

@@ -109,11 +109,6 @@ class MailController extends BaseController
         return $this->run(fn() => $this->mail->contactLang($this->mailUser(), mb_substr((string) ($_GET['email'] ?? ''), 0, 1000)));
     }
 
-    public function translateStatus()
-    {
-        return $this->run(fn() => ['configured' => $this->translator->configured(), 'to' => DeepLTranslator::TO]);
-    }
-
     /** Dowolny tekst (odpowiedź, stopka, treść wiadomości w Komunikacji) na wybrany język. */
     public function translateText()
     {

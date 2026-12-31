@@ -28,7 +28,6 @@ return function (RouteCollector $r) {
     // Tłumacz DeepL (klucz DEEPL_API_KEY w .env serwera) : wiadomość przychodząca, odpowiedź w języku klienta, dowolny tekst.
     $r->addRoute('POST', '/ajax/mail/messages/{id:\d+}/translate', ['controller' => $c, 'method' => 'translateMessage']);
     $r->addRoute('GET', '/ajax/mail/contact-lang', ['controller' => $c, 'method' => 'contactLang']);
-    $r->addRoute('GET', '/ajax/translate/status', ['controller' => $c, 'method' => 'translateStatus']);
     $r->addRoute('POST', '/ajax/translate', ['controller' => $c, 'method' => 'translateText']);
     // Ustawienia › Stopki e-maili i tłumacz (administrator)
     $f = App\Controllers\Web\Settings\MailFooterController::class;

@@ -45,7 +45,6 @@ return function(RouteCollector $r) {
     // [460] C-15 : dawne statusy → etapy (jeden ekran, prawo « products » : prefiks /test-products), znika po zatwierdzeniu wszystkich.
     $r->addRoute('GET', '/test-products/statuses', ['controller' => $d, 'method' => 'statuses']);
     $r->addRoute('POST', '/test-products/statuses', ['controller' => $d, 'method' => 'saveStatuses']);
-    $r->addRoute('POST', '/ajax/test-products/quick', ['controller' => $d, 'method' => 'create']);
     $r->addRoute('POST', '/ajax/test-products/{id:\d+}/trials', ['controller' => $d, 'method' => 'planTrial']);
     $r->addRoute('DELETE', '/ajax/test-products/{id:\d+}/trials/{trialId:\d+}', ['controller' => $d, 'method' => 'cancelTrial']);
     $r->addRoute('PUT', '/ajax/test-products/{id:\d+}/stage', ['controller' => $d, 'method' => 'setStage']);
@@ -85,7 +84,6 @@ return function(RouteCollector $r) {
     $r->addRoute('DELETE', '/ajax/dev-cards/{id:\d+}', ['controller' => $v, 'method' => 'delete']);
     // Ustawienia › Asystent AI : klucz Anthropic (zaszyfrowany, tylko 4 ostatnie znaki widoczne), model, prompt w wersjach.
     $r->addRoute('GET', '/settings/ai', ['controller' => $v, 'method' => 'settings']);
-    $r->addRoute('GET', '/ajax/settings/ai', ['controller' => $v, 'method' => 'settingsState']);
     $r->addRoute('PUT', '/ajax/settings/ai/key', ['controller' => $v, 'method' => 'saveKey']);
     $r->addRoute('POST', '/ajax/settings/ai/test', ['controller' => $v, 'method' => 'testKey']);
     $r->addRoute('PUT', '/ajax/settings/ai/model', ['controller' => $v, 'method' => 'saveModel']);

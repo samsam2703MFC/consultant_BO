@@ -65,7 +65,6 @@ return function(RouteCollector $r) {
     // Prognoza 13 tygodni [220] : zamówienia, N-1 × trend, gamy sezonowe panelu TF Buddy (tylko odczyt), zakupy, zatwierdzenie w poniedziałek.
     $fc = App\Controllers\Web\Production\ForecastController::class;
     $r->addRoute('GET', '/production/forecast', ['controller' => $fc, 'method' => 'index']);
-    $r->addRoute('GET', '/ajax/forecast', ['controller' => $fc, 'method' => 'data']);
     $r->addRoute('POST', '/ajax/forecast/approve', ['controller' => $fc, 'method' => 'approve']);
     $r->addRoute('POST', '/ajax/forecast/reopen', ['controller' => $fc, 'method' => 'reopen']);
     $r->addRoute('POST', '/ajax/forecast/panel-refresh', ['controller' => $fc, 'method' => 'refresh']);
