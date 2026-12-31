@@ -28,6 +28,21 @@ class ComplaintShopSyncRepository extends BaseRepository
         }
     }
 
+    /**
+     * Nouvelle forme du message de décision exigée (n_prod_param complaints.shop_strict, migration 285) ? Non par défaut : la
+     * réponse réelle de l'API des boutiques n'a pas été vérifiée.
+     */
+    public function strictContract(): bool
+    {
+        try {
+            $st = $this->db->prepare("SELECT value FROM n_prod_param WHERE code = 'complaints.shop_strict'");
+            $st->execute();
+            return trim((string) $st->fetchColumn()) === '1';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     /** @return array<int, array> id_complaint => ligne */
     public function byComplaintIds(array $ids): array
     {

@@ -76,6 +76,8 @@ final class ParamRules
         // jours en arrière des réclamations acceptées contrôlées
         'complaints_review.open_days' => [1, 60, true],
         'complaints_review.lookback_days' => [7, 365, true],
+        // Décision de réclamation → boutique : 1 = nouveau message (clé hors du corps) et confirmation explicite exigée [285]
+        'complaints.shop_strict' => [0, 1, true],
         // [380] HACCP miesiąca : mois en arrière des ruptures de la chaîne du froid non traitées, mois précédents de la tendance
         'haccp_month.backlog_months' => [1, 36, true],
         'haccp_month.trend_months' => [1, 12, true],

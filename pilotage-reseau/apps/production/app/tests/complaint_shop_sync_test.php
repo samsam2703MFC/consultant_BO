@@ -19,6 +19,7 @@ require_once __DIR__ . '/../App/Repositories/Complaint/ComplaintRepository.php';
 require_once __DIR__ . '/../App/Repositories/Complaint/ComplaintShopSyncRepository.php';
 require_once __DIR__ . '/../App/Repositories/Client/Complaint/ComplaintAttachmentRepository.php';
 require_once __DIR__ . '/../App/Services/Client/Complaint/ComplaintService.php';
+require_once __DIR__ . '/../App/Services/Client/Complaint/ComplaintUpdateMessage.php';
 require_once __DIR__ . '/../App/Services/Client/Complaint/ComplaintCollectorService.php';
 
 use App\Repositories\Client\ClientRepository;
@@ -64,6 +65,8 @@ final class MemSync extends ComplaintShopSyncRepository
     }
     public array $external = [];
     public function recordExternal(array $row): void { $this->external[] = $row; }
+    public bool $strict = false;
+    public function strictContract(): bool { return $this->strict; }
 }
 /** Le panel simulé : rend la réponse préparée et garde ce qui lui a été envoyé. */
 final class PanelStub extends ComplaintCollectorService
@@ -164,6 +167,56 @@ $r = $svc->sendComplaintUpdate(61);
 check($r['message'] === 'HTTP 500: Server Error', 'une page d’erreur HTML : son texte seulement', $r['message']);
 check(ComplaintCollectorService::panelMessage('') === 'sklep nie podał powodu', 'un corps vide : « sklep nie podał powodu »');
 check(ComplaintCollectorService::panelMessage('{"error":{"message":"Invalid signature"}}') === 'Invalid signature', 'error.message du panel');
+
+echo "Le message contrôlé (ComplaintUpdateMessage), forme d'aujourd'hui par défaut\n";
+$svc->reply = [200, '{"message":"zapisano"}', null];
+$r = $svc->sendComplaintUpdate(61);
+$b = end($svc->calls)['body'];
+check($r['sent'] === true && $b['secret'] === $secret && !array_intersect(['update_contract', 'complaint_type', 'shop_uid'], array_keys($b)), 'par défaut : mêmes champs qu’avant, tout 2xx vaut succès', json_encode(array_keys($b)));
+$complaints->rows[65] = ['id' => 65, 'compensation_method' => 'CREDIT', 'accepted_quantity' => '2.000'] + $complaints->rows[61];
+$svc->sendComplaintUpdate(65);
+$b = end($svc->calls)['body'];
+check($b['compensation_method'] === 'CREDIT_NOTE' && $b['accepted_qty'] === 2, '« Kredyt na konto » : CREDIT_NOTE, le mot du panel', json_encode($b['compensation_method']));
+$complaints->rows[66] = ['id' => 66, 'acceptance_status' => 'REJECTED', 'compensation_method' => '', 'closed_on' => '2026-11-24 10:00:00'] + $complaints->rows[61];
+$svc->sendComplaintUpdate(66);
+$b = end($svc->calls)['body'];
+check($b['accepted_qty'] === 0 && $b['compensation_method'] === null && $b['closed_on'] === '2026-11-24 10:00:00', 'refus : 0 accepté, même si la réclamation portait 6', json_encode($b['accepted_qty']));
+$complaints->rows[67] = ['id' => 67, 'acceptance_status' => 'IN_REVIEW', 'compensation_method' => null, 'accepted_quantity' => null] + $complaints->rows[61];
+check($svc->sendComplaintUpdate(67)['sent'] === true && end($svc->calls)['body']['accepted_qty'] === 0, '« en vérification » sans quantité : 0, comme avant');
+$complaints->rows[68] = ['id' => 68, 'accepted_quantity' => 9] + $complaints->rows[61];
+$n = count($svc->calls);
+$r = $svc->sendComplaintUpdate(68);
+check($r['sent'] === false && !$r['skipped'] && str_contains($r['message'], 'większa niż zgłoszona') && count($svc->calls) === $n && end($sync->records)['idComplaint'] === 68, 'plus que signalé : pas envoyé, dit et gardé', json_encode($r));
+$svc->reply = [422, '{"message":"bad body","received":{"secret":"' . $secret . '"}} ' . $secret, null];
+check(!str_contains($svc->sendComplaintUpdate(61)['message'], $secret), 'la clé renvoyée par la boutique n’est jamais affichée');
+
+echo "Réglage complaints.shop_strict à 1\n";
+$sync->strict = true;
+$svc->reply = [200, '{"message":"zapisano"}', null];
+$r = $svc->sendComplaintUpdate(61);
+$b = end($svc->calls)['body'];
+check(!str_contains(end($svc->calls)['raw'], $secret) && $b['update_contract'] === 2 && $b['shop_uid'] === 'shop-3', 'clé de la boutique hors du corps, contrat 2', json_encode(array_keys($b)));
+check(in_array('X-Signature: ' . hash_hmac('sha256', end($svc->calls)['raw'], hex2bin($secret)), end($svc->calls)['headers'], true), 'toujours signé');
+check($r['sent'] === false && str_contains($r['message'], 'nie potwierdził'), 'un 200 sans confirmation n’est pas un succès', json_encode($r));
+foreach (['{"ok":true,"updated":true}' => true, '{"ok":true,"updated":0}' => true, '{"ok":true}' => false, '{"ok":false,"updated":true}' => false, '<html>ok</html>' => false] as $reply => $want) {
+    $svc->reply = [200, $reply, null];
+    check($svc->sendComplaintUpdate(61)['sent'] === $want, 'réponse ' . $reply . ($want ? ' : confirmé' : ' : pas confirmé'));
+}
+$sync->strict = false;
+
+// Contrôles du message (portés de complaint_update_contract_test).
+$whole = ['update_contract' => 2, 'complaint_type' => 'PRODUCT', 'complaint_key' => 'CMP-1', 'franchisee_uid' => 'shop-3', 'acceptance_status' => 'ACCEPTED', 'production_response' => '', 'closed_on' => null, 'compensation_method' => null, 'accepted_qty' => 1];
+$codeOf = function (array $p): string { try { App\Services\Client\Complaint\ComplaintUpdateMessage::fromPayload($p); return ''; } catch (DomainException $e) { return $e->getMessage(); } };
+check($codeOf($whole) === '', 'message complet : accepté');
+foreach (['complaint_type', 'complaint_key', 'franchisee_uid', 'acceptance_status', 'production_response', 'closed_on'] as $f) {
+    check($codeOf(array_diff_key($whole, [$f => 1])) === 'INVALID_COMPLAINT_UPDATE', "sans {$f} : refusé");
+}
+foreach ([['closed_on' => '2026-02-30 10:00:00'], ['closed_on' => '0000-00-00 00:00:00'], ['complaint_key' => "CMP\n1"], ['acceptance_status' => 'DONE']] as $bad) {
+    check($codeOf($bad + $whole) === 'INVALID_COMPLAINT_UPDATE', 'refusé : ' . json_encode($bad));
+}
+foreach ([['accepted_qty' => -1], ['accepted_qty' => 'abc'], ['accepted_qty' => null], ['acceptance_status' => 'REJECTED']] as $bad) {
+    check($codeOf($bad + $whole) === 'INVALID_COMPLAINT_ACCEPTED_QUANTITY', 'quantité refusée : ' . json_encode($bad));
+}
 
 echo "« Pobierz nowe » : le rapport\n";
 $parent->getProperty('complaintService')->setValue($svc, new ImportStub($complaints));
