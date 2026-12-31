@@ -144,8 +144,17 @@ try {
     $pdo->exec("INSERT INTO erp_company_other_settings (id, exchange_rate_euro) VALUES (1, 4.3)");
     $pdo->exec("INSERT INTO final_product (id, name, id_recipe, ppc, standard_price, pre_calculated_raw_price_per_carton, active) VALUES (5001, 'Chleb słodowy', 77, 10, 20, 30, 1), (5002, 'Stary chleb', 78, 10, 20, 30, 0)");
     $pdo->exec("INSERT INTO flattened_recipe_ingredient (recipe_id, material_id, quantity) VALUES (77, 901, 500), (78, 901, 900)");
-    $pdo->exec("INSERT INTO customer_order (id, expected_shipping_date) VALUES (601, CURDATE() - INTERVAL 10 DAY)");
+    $pdo->exec("INSERT INTO customer_order (id, expected_shipping_date, status) VALUES (601, CURDATE() - INTERVAL 10 DAY, 3)");
     $pdo->exec("INSERT INTO customer_order_product (id_order, id_product, quantity_carton) VALUES (601, 5001, 30)");
+    // Zarchiwizowane bez wysłania (602) nie jest liczone, zarchiwizowane z WDT (603) tak.
+    $costs = $c->get(App\Repositories\Purchasing\MaterialCostRepository::class);
+    $used = $costs->consumption(3)[901] ?? 0.0;
+    $pdo->exec("INSERT INTO customer_order (id, expected_shipping_date, status, id_wdt) VALUES (602, CURDATE() - INTERVAL 9 DAY, 5, NULL), (603, CURDATE() - INTERVAL 9 DAY, 5, 77)");
+    $pdo->exec("INSERT INTO customer_order_product (id_order, id_product, quantity_carton) VALUES (602, 5001, 500)");
+    expectWiz($used > 0 && abs(($costs->consumption(3)[901] ?? 0.0) - $used) < 1e-6, 'material use: an order archived without shipping does not count');
+    $pdo->exec("INSERT INTO customer_order_product (id_order, id_product, quantity_carton) VALUES (603, 5001, 30)");
+    expectWiz(abs(($costs->consumption(3)[901] ?? 0.0) - 2 * $used) < 1e-6, 'material use: an order archived with a WDT counts');
+    $pdo->exec('DELETE FROM customer_order_product WHERE id_order = 603');
     $impact = $c->get(App\Services\Workshop\Supply\InvoicePriceImpactService::class);
     $im = $impact->impact(901, 0.0058, 0.0052, $m1['id'], 7);
     $pr = $im['products'][0] ?? null;

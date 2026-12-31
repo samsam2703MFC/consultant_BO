@@ -1,6 +1,7 @@
 <?php
 namespace App\Repositories\Purchasing;
 
+use App\Domain\Client\Order\OpenOrders;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -45,7 +46,7 @@ final class MaterialCostRepository extends WorkshopRepository
             'SELECT fri.material_id, SUM(c.cartons * fri.quantity * ' . \App\Services\Material\MaterialLoss::factorSql('rm') . ') AS qty
              FROM (SELECT cop.id_product, SUM(cop.quantity_carton) AS cartons
                    FROM customer_order co JOIN customer_order_product cop ON cop.id_order = co.id
-                   WHERE co.expected_shipping_date >= CURDATE() - INTERVAL ? MONTH
+                   WHERE co.expected_shipping_date >= CURDATE() - INTERVAL ? MONTH AND ' . OpenOrders::countedSql('co') . '
                    GROUP BY cop.id_product) c
              JOIN final_product fp ON fp.id = c.id_product
              JOIN flattened_recipe_ingredient fri ON fri.recipe_id = fp.id_recipe
@@ -104,7 +105,7 @@ final class MaterialCostRepository extends WorkshopRepository
              JOIN product_recipe pr ON pr.id = fri.recipe_id
              LEFT JOIN (SELECT cop.id_product, SUM(cop.quantity_carton) AS cartons
                         FROM customer_order co JOIN customer_order_product cop ON cop.id_order = co.id
-                        WHERE co.expected_shipping_date >= CURDATE() - INTERVAL ? MONTH
+                        WHERE co.expected_shipping_date >= CURDATE() - INTERVAL ? MONTH AND ' . OpenOrders::countedSql('co') . '
                         GROUP BY cop.id_product) sold ON sold.id_product = fp.id
              WHERE fri.material_id = ?
              ORDER BY cartons DESC, fp.name',

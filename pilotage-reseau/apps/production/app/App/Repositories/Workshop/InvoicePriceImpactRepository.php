@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Workshop;
 
+use App\Domain\Client\Order\OpenOrders;
 use App\Services\Material\MaterialLoss;
 
 /**
@@ -28,7 +29,7 @@ final class InvoicePriceImpactRepository extends WorkshopRepository
              JOIN raw_material rm ON rm.id = fri.material_id
              LEFT JOIN (SELECT cop.id_product, SUM(cop.quantity_carton) AS cartons
                         FROM customer_order co JOIN customer_order_product cop ON cop.id_order = co.id
-                        WHERE co.expected_shipping_date >= CURDATE() - INTERVAL ? MONTH
+                        WHERE co.expected_shipping_date >= CURDATE() - INTERVAL ? MONTH AND ' . OpenOrders::countedSql('co') . '
                         GROUP BY cop.id_product) o ON o.id_product = fp.id
              WHERE fri.material_id = ?
              GROUP BY fp.id, fp.name, fp.ppc, fp.standard_price, fp.pre_calculated_raw_price_per_carton, o.cartons, rm.waste_perc',
