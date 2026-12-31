@@ -525,11 +525,16 @@ $nextShipping = $next_shipping ?? [];
         setTimeout(() => location.reload(), 5000);
     }
 
+    // Bez odpowiedzi serwera nie wiadomo, czy decyzja jest zapisana.
+    const UNCONFIRMED = 'Nie potwierdzono wyniku. Odśwież reklamację przed ponowieniem.';
+
     function patchComplaint(id, payload) {
-        return api(`/ajax/franchise-complaints/${id}`, { method: 'PATCH', data: payload }).then(result => {
-            if (!result.ok) throw new Error(result.description || result.message || 'Błąd aktualizacji');
-            return result;
-        });
+        return api(`/ajax/franchise-complaints/${id}`, { method: 'PATCH', data: payload })
+            .catch(err => { console.error(err); throw new Error(UNCONFIRMED); })
+            .then(result => {
+                if (!result.ok) throw new Error(result.description || result.message || UNCONFIRMED);
+                return result;
+            });
     }
 
     // „Uznaj” jednym oknem: ilość i forma rekompensaty są już wypełnione.
@@ -814,24 +819,15 @@ $nextShipping = $next_shipping ?? [];
     function updateComplaint(id, payload, btn, successMsg) {
         if (btn) btn.disabled = true;
 
-        api(`/ajax/franchise-complaints/${id}`, {
-            method: 'PATCH',
-            data: payload
-        })
+        patchComplaint(id, payload)
             .then(result => {
-                if (result.ok) {
-                    const problem = shopProblem(result);
-                    if (problem) { savedButShopRefused(problem); return; }
-                    showSnack(true, result.description || successMsg || 'Zapisano');
-                    setTimeout(() => location.reload(), 800);
-                } else {
-                    showSnack(false, result.description || 'Błąd aktualizacji');
-                    if (btn) btn.disabled = false;
-                }
+                const problem = shopProblem(result);
+                if (problem) { savedButShopRefused(problem); return; }
+                showSnack(true, result.description || successMsg || 'Zapisano');
+                setTimeout(() => location.reload(), 800);
             })
             .catch(err => {
-                console.error(err);
-                showSnack(false, 'Błąd komunikacji');
+                showSnack(false, err.message || UNCONFIRMED);
                 if (btn) btn.disabled = false;
             });
     }

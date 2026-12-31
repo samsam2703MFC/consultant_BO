@@ -5,6 +5,7 @@ namespace App\Controllers\Web\Client\Complaint;
 
 use App\Core\Route;
 use App\Core\Web\BaseController;
+use App\Exceptions\CustomException;
 use App\Repositories\Complaint\ComplaintShopSyncRepository;
 use App\Services\Client\Complaint\ComplaintCollectorService;
 use App\Services\Client\Complaint\ComplaintService;
@@ -15,7 +16,16 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ComplaintController extends BaseController
 {
-
+    /** Décision refusée ou impossible : ce que voit l'utilisateur (codes de ComplaintService). */
+    private const DECISION_ERRORS = [
+        'COMPLAINT_NOT_FOUND' => 'Nie znaleziono reklamacji.',
+        'PALLET_ALREADY_FOUND' => 'Sklep odnalazł paletę — zgłoszenie jest już zamknięte.',
+        'REPLACEMENT_CORRECTION_REQUIRES_REVIEW' => 'Ta reklamacja jest już uznana jako wymiana, a towar czeka w « Zwroty do wysłania » albo już pojechał. '
+            . 'Nie można jej cofnąć ani zmniejszyć ilości — odśwież stronę i sprawdź wysyłkę zamiennika.',
+        'INVALID_COMPLAINT_ACCEPTED_QUANTITY' => 'Podaj ilość uznaną : pełne sztuki, od 0 do ilości zgłoszonej.',
+        'INVALID_COMPLAINT_COMPENSATION' => 'Wybierz rekompensatę z listy : wymiana produktu, zwrot pieniędzy albo kredyt na konto.',
+        'INVALID_COMPLAINT_UPDATE' => 'Niepoprawne dane decyzji. Odśwież stronę i spróbuj ponownie.',
+    ];
 
     public function __construct(
         private ComplaintService $complaintService,
@@ -104,22 +114,90 @@ class ComplaintController extends BaseController
     #[Route('PATCH', '/ajax/franchise-complaints/{id:\d+}')]
     public function ajaxUpdateFranchiseComplaint($id)
     {
-        $request = Request::createFromGlobals();
-        $data = $this->getJson($request);
-
+        try {
+            $data = $this->getJson(Request::createFromGlobals());
+        } catch (\TypeError) {
+            $data = [];
+        }
         if (empty($data)) {
             return $this->json(['message' => 'Brak danych wejściowych'], 400);
         }
 
-        $resp = $this->complaintService->update($id, $data);
-        if(!$resp){
-            return $this->json(['message' => 'Nie udało się zapisać decyzji.'], 500);
+        try {
+            if (!$this->complaintService->update($id, $data)) {
+                throw new CustomException('UPDATE_COMPLAINT_ERROR', 'errors', 500);
+            }
+        } catch (\Throwable $e) {
+            if ($e instanceof CustomException && isset(self::DECISION_ERRORS[$e->getMessage()])) {
+                $text = self::DECISION_ERRORS[$e->getMessage()];
+                return $this->json(['saved' => false, 'message' => $text, 'description' => $text], $e->getCode() >= 400 && $e->getCode() <= 499 ? $e->getCode() : 400);
+            }
+            $number = $this->reportDecisionFailure('save', (int) $id, false, $e);
+            $text = 'Nie zapisano decyzji. Spróbuj ponownie, a jeśli błąd wróci, podaj wsparciu numer błędu : ' . $number . '.';
+            return $this->json(['saved' => false, 'diagnostic_id' => $number, 'message' => $text, 'description' => $text], 503);
         }
 
         // La décision est enregistrée ; « shop » dit si le panel des franchisés l'a acceptée (sinon : son message,
         // et « Wyślij ponownie do sklepu » sur la réclamation).
-        $shop = $this->complaintCollectorService->sendComplaintUpdate($id);
+        $shop = $this->sendToShop((int) $id, null, $data['acceptance_status'] ?? null);
         return $this->json(['saved' => true, 'shop' => $shop]);
+    }
+
+    /**
+     * Envoi de la décision enregistrée ; une panne de notre côté n'efface pas « saved » : elle devient un refus gardé sur la
+     * réclamation, avec le numéro d'erreur et le bouton « Wyślij ponownie do sklepu ».
+     */
+    private function sendToShop(int $id, ?float $shopQty, ?string $status): array
+    {
+        try {
+            return $this->complaintCollectorService->sendComplaintUpdate($id, $shopQty);
+        } catch (\Throwable $e) {
+            $text = 'błąd wysyłania w ERP, numer błędu : ' . $this->reportDecisionFailure('shop', $id, true, $e);
+            $this->shopSync->record($id, false, null, $text, $status, null);
+            return ['sent' => false, 'skipped' => false, 'code' => null, 'message' => $text];
+        }
+    }
+
+    /** Une ligne de diagnostic sans texte d'exception ni donnée de la réclamation ; rend le numéro montré à l'utilisateur. */
+    private function reportDecisionFailure(string $step, int $id, bool $saved, \Throwable $e): string
+    {
+        $number = bin2hex(random_bytes(8));
+        $line = ['event' => 'complaint_decision_failed', 'step' => $step, 'diagnostic_id' => $number, 'complaint_id' => $id, 'saved' => $saved,
+            'exception' => get_class($e), 'file' => basename($e->getFile()), 'line' => $e->getLine()];
+        // Seuls nos codes d'erreur sont repris ; le texte d'une exception peut contenir une requête ou un secret.
+        if (($e instanceof CustomException || $e instanceof \LogicException) && preg_match('/^[A-Z][A-Z0-9_]{2,80}$/D', $e->getMessage())) {
+            $line['reason'] = $e->getMessage();
+        }
+        if ($e instanceof \PDOException) {
+            $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+            if (preg_match('/^[A-Z0-9]{5}$/D', $sqlState)) $line['sqlstate'] = $sqlState;
+            if (is_int($e->errorInfo[1] ?? null)) $line['driver_code'] = $e->errorInfo[1];
+        }
+        $line['trace'] = array_map(static fn(array $f) => ['file' => basename($f['file'] ?? ''), 'line' => $f['line'] ?? null, 'function' => $f['function'] ?? ''],
+            array_slice($e->getTrace(), 0, 8));
+        try {
+            $this->writeDecisionDiagnostic($line);
+        } catch (\Throwable) {
+            // Le journal en panne ne remplace pas la réponse.
+        }
+        return $number;
+    }
+
+    /** Deux destinations indépendantes : un fichier à part et le journal PHP. */
+    protected function writeDecisionDiagnostic(array $diagnostic): void
+    {
+        $line = '[complaint-decision] ' . json_encode($diagnostic, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        try {
+            @file_put_contents($this->decisionDiagnosticLogPath(), date('Y-m-d H:i:s ') . $line . PHP_EOL, FILE_APPEND | LOCK_EX);
+        } catch (\Throwable) {
+        }
+        error_log($line);
+    }
+
+    /** À côté de mysql_error.log (dossier gardé et rendu à www-data par la livraison). */
+    protected function decisionDiagnosticLogPath(): string
+    {
+        return dirname(__DIR__, 4) . '/Log/complaint_decisions.log';
     }
 
     /**
@@ -157,8 +235,13 @@ class ComplaintController extends BaseController
         $id = user('id');
         $results = [];
         foreach ($keys as $key) {
-            $results[] = $this->complaintCollectorService->sendExternalDecision($idCustomer, $key, $status, $response, $product,
-                $d['compensation'] ?? null, $qty, $id ? (int) $id : null);
+            try {
+                $results[] = $this->complaintCollectorService->sendExternalDecision($idCustomer, $key, $status, $response, $product,
+                    $d['compensation'] ?? null, $qty, $id ? (int) $id : null);
+            } catch (\Throwable $e) {
+                $results[] = ['key' => $key, 'sent' => false, 'code' => null,
+                    'message' => 'Błąd wysyłania w ERP, numer błędu : ' . $this->reportDecisionFailure('external', 0, false, $e) . '.'];
+            }
         }
         return $this->json(['results' => $results, 'sent' => count(array_filter($results, fn($r) => $r['sent']))]);
     }
@@ -192,7 +275,7 @@ class ComplaintController extends BaseController
             }
         }
 
-        $shop = $this->complaintCollectorService->sendComplaintUpdate((int) $id, $shopQty);
+        $shop = $this->sendToShop((int) $id, $shopQty, $status);
         return $this->json(['resent' => true, 'shop' => $shop]);
     }
 
