@@ -305,6 +305,8 @@ try {
     $order(120, 1, '', ['order_type' => 'SUPPLEMENT', 'is_freebie' => 1, 'supplement_push_status' => 'pending']); $proformas->insertFromOrder(120);
     $check($jobs($pfOf(120)['uuid']) === [], 'supplement not known by the shop yet : its proforma waits');
     $check($push->push(120) && $push->sent[0]['products'][0]['name'] === 'Croissant' && (float) $push->sent[0]['products'][0]['pack_price_net'] === 0.0, 'free supplement : product name and price 0');
+    $check((float) $push->sent[0]['products'][0]['pack_size_in_base_unit'] === (float) $col('SELECT p.ppc FROM customer_order_product c JOIN final_product p ON p.id = c.id_product WHERE c.id_order = 120 LIMIT 1')
+        && (float) $push->sent[0]['products'][0]['pack_size_in_base_unit'] > 1, 'pieces per carton, as the shop counts its order (cartons × pack size), never 1');
     $check(json_decode($jobs($pfOf(120)['uuid'])[0]['payload_json'] ?? '{}', true)['order_key'] === $push->sent[0]['order_key'], 'accepted supplement : its proforma is queued under the same key');
     $order(121, 1, '', ['order_type' => 'SUPPLEMENT']); $push->push(121);
     $check((float) $push->sent[1]['products'][0]['pack_price_net'] === 25.0, 'paid supplement : its price');
