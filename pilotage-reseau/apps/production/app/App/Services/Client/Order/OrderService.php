@@ -356,6 +356,17 @@ class OrderService
         return $this->orderProductRepository->getById($idOrder);
     }
 
+    /** Produkty z ceną 0 w zamówieniu, które nie jest darmowe : zapis tylko po potwierdzeniu (confirm_zero). @return list<int> */
+    public static function zeroPriceProducts(array $data): array
+    {
+        if (!empty($data['is_freebie']) || !empty($data['standard_price_list'])) return [];
+        $ids = [];
+        foreach (is_array($data['products'] ?? null) ? $data['products'] : [] as $p) {
+            if (is_array($p) && round((float) str_replace(',', '.', (string) ($p['price'] ?? 0)), 2) <= 0) $ids[] = (int) ($p['id_product'] ?? 0);
+        }
+        return $ids;
+    }
+
     public function validate($data)
     {
         $errors = [];
@@ -367,7 +378,9 @@ class OrderService
         if (empty($data['products'])) {
             $errors['empty_data'] = "Wprowadź przynajmniej jeden produkt";
         }
-
+        if (self::zeroPriceProducts(is_array($data) ? $data : []) && empty($data['confirm_zero'])) {
+            $errors['zero_price'] = "Potwierdź cenę 0";
+        }
 
         if (empty($errors)) {
             return true;

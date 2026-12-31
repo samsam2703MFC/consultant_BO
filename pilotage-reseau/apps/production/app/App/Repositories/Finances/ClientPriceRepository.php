@@ -31,6 +31,14 @@ final class ClientPriceRepository extends WorkshopRepository
             $this->all($sql, $customerId !== null ? [$customerId] : []));
     }
 
+    /** Cały cennik klienta (aktywne produkty, także wyłączone u klienta), z ceną 0 włącznie. @return list<array{id_product: int, name: string, price: float, available: bool}> */
+    public function priceList(int $customerId): array
+    {
+        return array_map(fn(array $r) => ['id_product' => (int) $r['id'], 'name' => (string) $r['name'], 'price' => (float) $r['price'], 'available' => (bool) $r['available']],
+            $this->all('SELECT fp.id, fp.name, p.price, p.available FROM final_product_customer_price p JOIN final_product fp ON fp.id = p.id_final_product AND fp.active = 1
+                WHERE p.id_customer = ? ORDER BY fp.name, fp.id', [$customerId]));
+    }
+
     /** Ostatnia podwyżka wg marży od $since : [klient][produkt] => data. @return array<int, array<int, string>> */
     public function lastRaises(string $source, string $since, ?int $customerId = null): array
     {
@@ -45,14 +53,14 @@ final class ClientPriceRepository extends WorkshopRepository
     /**
      * Nowe ceny jednego klienta : tylko gdy cena w bazie jest nadal równa obecnej (nikt jej nie zmienił w międzyczasie)
      * i tylko w górę ; każda zmiana w historii cen. @param array<int, array{old: float, new: float}> $changes
-     * @return list<int> produkty zmienione
+     * $onlyAvailable = false : także produkty wyłączone u klienta. @return list<int> produkty zmienione
      */
-    public function raise(int $customerId, array $changes, string $source, ?int $userId): array
+    public function raise(int $customerId, array $changes, string $source, ?int $userId, bool $onlyAvailable = true): array
     {
         $own = !$this->db->inTransaction();
         if ($own) $this->db->beginTransaction();
         try {
-            $upd = $this->db->prepare('UPDATE final_product_customer_price SET price = ? WHERE id_customer = ? AND id_final_product = ? AND price = ? AND available = 1');
+            $upd = $this->db->prepare('UPDATE final_product_customer_price SET price = ? WHERE id_customer = ? AND id_final_product = ? AND price = ?' . ($onlyAvailable ? ' AND available = 1' : ''));
             $log = $this->db->prepare('INSERT INTO n_product_price_change (id_final_product, id_customer, old_price, new_price, source, changed_by, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
             $now = date('Y-m-d H:i:s');
             $done = [];

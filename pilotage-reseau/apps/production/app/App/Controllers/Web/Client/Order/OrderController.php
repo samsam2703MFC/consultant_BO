@@ -265,6 +265,7 @@ class OrderController extends BaseController
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
         }
+        $this->zeroPriceError($data['price_list']);
 
 
 
@@ -324,6 +325,7 @@ class OrderController extends BaseController
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
         }
+        $this->zeroPriceError($data['price_list']);
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
             if ($this->orderService->validate($_POST)) {
@@ -390,6 +392,18 @@ class OrderController extends BaseController
         http_response_code(409);
         echo 'Dostawa została przyjęta przez sklep. Edycja zamówienia jest zablokowana.';
         return true;
+    }
+
+    /** Cena 0 poza zamówieniem darmowym : powód odmowy z nazwami produktów (przeglądarka pyta już przed wysłaniem). */
+    private function zeroPriceError(array $priceList): void
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !empty($_POST['confirm_zero'])) return;
+        $ids = OrderService::zeroPriceProducts($_POST);
+        if (!$ids) return;
+        $names = [];
+        foreach ($priceList as $item) if (in_array((int) $item->getIdProduct(), $ids, true)) $names[] = htmlspecialchars((string) $item->getProductName(), ENT_QUOTES, 'UTF-8');
+        $this->errors[] = 'Cena 0 : ' . implode(', ', $names ?: array_map(fn($id) => '#' . $id, $ids))
+            . '. Zapisz ponownie i potwierdź cenę 0, zaznacz zamówienie darmowe albo wpisz cenę w cenniku klienta.';
     }
 
     private function getOldDataFromPostRequest($data)

@@ -22,6 +22,7 @@ $prices=new class extends FinalProductCustomerPriceRepository {
     }
     public function updatePrice($idClient,$idProduct,$price) { $this->rows["$idClient|$idProduct"]['price']=$price; return true; }
     public function updateAvailable($idClient,$idProduct,$available) { $this->rows["$idClient|$idProduct"]['available']=$available; return true; }
+    public function standardPrice(int $productId): ?float { return 21.4; }
     public function selectProductPriceArrByCustomer($idClient) { return [
         ['id'=>5,'name'=>'Produkt','price'=>'12.50','pieces_per_carton'=>6,'is_available'=>1],
         ['id'=>6,'name'=>'Ukryty','price'=>'99','pieces_per_carton'=>1,'is_available'=>0],
@@ -57,7 +58,7 @@ retiredPriceCheck($prices->rows['11|5']['price']==='15.25','Existing price must 
 $service->updateAvailable(11,5,['available'=>1]);
 retiredPriceCheck($prices->rows['11|5']['available']===1,'Existing availability must still update');
 $service->updateAvailable(11,8,['available'=>1]);
-retiredPriceCheck($prices->rows['11|8']['price']===0 && $prices->rows['11|8']['available']===1,'New availability keeps zero default price');
+retiredPriceCheck($prices->rows['11|8']['price']==='21.40' && $prices->rows['11|8']['available']===1,'New availability stores the standard price, never 0');
 retiredPriceCheck(!$db->inTransaction() && $db->commits===4,'Successful edits commit their transactions');
 $prices->fail=true;
 try { $service->updateForClient(11,9,['id_customer'=>11,'id_final_product'=>9,'price'=>1]); throw new LogicException('Failure was swallowed'); }

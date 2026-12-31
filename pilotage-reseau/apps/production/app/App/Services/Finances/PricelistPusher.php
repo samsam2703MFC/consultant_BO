@@ -13,6 +13,7 @@ class PricelistPusher
     private ClientProductPriceService $clientProductPriceService;
     private ClientRepository $clientRepository;
     private FranchisePriceChannel $channel;
+    private string $omitted = '';
 
     public function __construct(
         ClientProductPriceService $clientProductPriceService,
@@ -25,8 +26,16 @@ class PricelistPusher
         $this->clientRepository = $clientRepository;
     }
 
+    /** Produkty pominięte w ostatniej wysyłce (wyłączone albo z ceną 0), do pokazania ; pusty tekst : wszystkie wysłane. */
+    public function omitted(): string
+    {
+        return $this->omitted;
+    }
+
+    /** Wysyła tylko produkty włączone u klienta i z ceną większą od 0 : sklep zamawiałby resztę po 0,00. */
     public function pushPriceList($idClient)
     {
+        $this->omitted = '';
         if (isset($this->channel->customers()[(int) $idClient])) {
             throw new CustomException(self::NETWORK_PRICES, 'errors', 409);
         }
@@ -52,22 +61,32 @@ class PricelistPusher
         $currentVersion = (int)($client['pricelist_version'] ?? 0);
 
         // 2) Zbuduj snapshot (upewnij się, że kolejność jest stabilna!)
-        $items = $this->clientProductPriceService->selectProductPriceArrByCustomer($idClient);
+        $items = $this->clientProductPriceService->selectProductPriceArrByCustomer($idClient) ?: [];
 
         $sendedElements = [];
+        $disabled = 0;
+        $zero = [];
 
-        foreach ($items as &$it) {
+        foreach ($items as $it) {
+            if (empty($it['is_available'])) { $disabled++; continue; }
+            if (round((float) $it['price'], 2) <= 0) { $zero[] = (string) $it['name']; continue; }
             $sendedElements[] = [
                 'name' => $it['name'],
                 'price_net' => round((float)$it['price'], 2),
                 'sku' => $it['id']
             ];
         }
-        usort($sendedElements, fn($a,$b) => strcmp($a['sku'],$b['sku']));     // stabilna kolejność
+        usort($sendedElements, fn($a,$b) => strcmp((string) $a['sku'], (string) $b['sku']));     // stabilna kolejność
+        $this->omitted = implode(' ', array_filter([
+            $zero ? 'Bez ceny (nie wysłano) : ' . implode(', ', array_slice($zero, 0, 5)) . (count($zero) > 5 ? ' i ' . (count($zero) - 5) . ' innych' : '') . '.' : '',
+            $disabled ? "Wyłączone u klienta (nie wysłano) : {$disabled}." : '',
+        ]));
+        if (!$sendedElements) {
+            throw new CustomException('Cennik nie został wysłany : klient nie ma żadnego włączonego produktu z ceną.', 'errors', 422);
+        }
 
-
-
-        $currency = $client['default_currency'] ?: 'PLN';
+        $currency = trim((string) ($client['default_currency'] ?? ''));
+        if ($currency === '') throw new CustomException('Cennik nie został wysłany : brak waluty w karcie klienta.', 'errors', 422);
 
         // 3) HASH TREŚCI (bez pola version) → decyduje czy bumpować
         $contentRaw  = json_encode(['currency' => $currency, 'items' => $sendedElements],
@@ -79,7 +98,7 @@ class PricelistPusher
 
         $payload = [
             // opcjonalnie, jeśli chcesz "ostatni wygrywa": 'version' => pricelistRepoBumpVersion($clientId),
-            'currency' => $client['default_currency'] ?: 'PLN',
+            'currency' => $currency,
             'version'  => $version,
             'items'    => $sendedElements,
         ];

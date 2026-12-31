@@ -2069,6 +2069,26 @@ FROM n_inv i JOIN n_inv_line l ON l.id_inv = i.id JOIN raw_material rm ON rm.id 
 WHERE i.currency <> 'PLN' AND i.kind = 'goods' AND (i.prices_imported_at IS NOT NULL OR i.id_po IS NOT NULL) ORDER BY i.issue_date;
 ```
 
+## Cennik client : une seule règle de prix (sans migration)
+
+- `final_product_customer_price` : prix convenu, sinon `final_product.standard_price` — même règle sur l'écran du cennik, la commande, la
+  facture et le WDT. Activer un produit enregistre le prix standard, jamais 0 ; prix 0 = confirmation explicite, et le WDT à 0 n'existe que
+  pour une commande gratuite (`WDTProductRepository::zeroPriceOnWz`).
+- « Podnieś wszystkie ceny » : aperçu puis enregistrement de cet aperçu ; `n_product_price_change.source = 'client_raise'`.
+- Boutique connectée : le prix du cennik ERP n'y arrive pas (`ShopPriceRoute` indique l'écran à utiliser). `PricelistPusher` n'envoie que
+  les produits actifs chez le client et à prix > 0, jamais une liste vide ni sans devise.
+
+À revoir par le propriétaire (lecture seule) — prix à 0 déjà enregistrés, avec la dernière commande du produit par ce client :
+
+```sql
+SELECT c.id AS klient, c.company, fp.id AS produkt, fp.name, fp.standard_price, p.available,
+       (SELECT MAX(o.expected_shipping_date) FROM customer_order o JOIN customer_order_product op ON op.id_order = o.id
+        WHERE o.id_customer = c.id AND op.id_product = fp.id) AS ostatnie_zamowienie
+FROM final_product_customer_price p JOIN customer c ON c.id = p.id_customer AND c.active = 1
+JOIN final_product fp ON fp.id = p.id_final_product AND fp.active = 1
+WHERE p.price <= 0 ORDER BY p.available DESC, ostatnie_zamowienie DESC, c.company, fp.name;
+```
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

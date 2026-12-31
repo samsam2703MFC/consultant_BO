@@ -59,6 +59,24 @@ class WDTProductRepository extends BaseRepository
         }
     }
 
+    /**
+     * Produkty z tego WZ, które na WDT miałyby cenę 0 (cena klienta 0 albo brak ceny klienta i standardowej), bez produktów
+     * z zamówień darmowych. @param list<int> $orderIds zamówienia tej wysyłki @return list<string> nazwy
+     */
+    public function zeroPriceOnWz(int $wzId, int $customerId, array $orderIds): array
+    {
+        $orders = implode(',', array_map('intval', $orderIds)) ?: '0';
+        $st = $this->db->prepare("SELECT DISTINCT fp.name FROM document_wz_product wp
+            JOIN final_product fp ON fp.id = wp.id_product
+            LEFT JOIN final_product_customer_price p ON p.id_customer = ? AND p.id_final_product = wp.id_product
+            WHERE wp.id_document_wz = ? AND IFNULL(p.price, fp.standard_price) <= 0
+              AND NOT EXISTS (SELECT 1 FROM customer_order co JOIN customer_order_product cop ON cop.id_order = co.id
+                  WHERE co.id IN ({$orders}) AND co.is_freebie = 1 AND cop.id_product = wp.id_product)
+            ORDER BY fp.name");
+        $st->execute([$customerId, $wzId]);
+        return $st->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
     public function getProductsByIdWdt($id)
     {
         $sql = "SELECT

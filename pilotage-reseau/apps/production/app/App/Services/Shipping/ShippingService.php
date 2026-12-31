@@ -146,6 +146,13 @@ class ShippingService
             // P8 : les remplacements de réclamation emballés pour ce client partent avec ce WZ → « Wysłane ».
             $this->returns->markShippedWithWz((int) $data['id_customer'], (string) $data['shipping_date']);
 
+            // Cena z cennika ERP równa 0 : żaden dokument nie powstaje. Sklep franczyzy ma własny cennik.
+            if (empty($customer_data['franchisee_uid'])) {
+                $sent = array_map(fn($o) => (int) $o['id'], $this->clientOrderRepository->ordersForWdt((int) $data['id_customer'], (string) $data['shipping_date']));
+                $zero = $this->wdtProductRepository->zeroPriceOnWz((int) $wzInsertedId, (int) $data['id_customer'], array_diff($sent, $excluded));
+                if ($zero) throw new CustomException('Na WDT byłaby cena 0 : ' . implode(', ', $zero) . '. Wpisz cenę w cenniku klienta albo oznacz zamówienie jako darmowe. Dokumenty nie powstały.', 'errors', 409);
+            }
+
             $resInsertCMR = $this->cmrRepository->insertSelect([
                 "id_document_wz" => $wzInsertedId,
                 "id_customer" => $data['id_customer'],

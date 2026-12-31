@@ -10,6 +10,9 @@ use App\Services\Utils\TCPDFService;
 
 class ClientPriceListService implements IDocument
 {
+    /** Cennik PDF pomija produkty poniżej tej ceny (EUR / karton) ; ekrany cennika to mówią. */
+    public const PDF_MIN_PRICE = 10;
+
     private PriceListRepository $priceListRepository;
     private ClientRepository $clientRepository;
     
@@ -38,7 +41,7 @@ class ClientPriceListService implements IDocument
         $rows = [];
         $lastCategory = null;
         foreach ($data['productPriceData'] as $item) {
-            if ($item['price'] < 10) continue;
+            if ($item['price'] < self::PDF_MIN_PRICE) continue;
             if ($item['id_category'] !== $lastCategory) {
                 $rows[] = ['_group' => $item['category_name']];
                 $lastCategory = $item['id_category'];

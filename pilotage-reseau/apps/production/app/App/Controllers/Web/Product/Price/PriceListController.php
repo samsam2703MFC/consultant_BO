@@ -5,8 +5,11 @@ namespace App\Controllers\Web\Product\Price;
 use App\Core\Web\BaseController;
 use App\Core\Web\JsonErrors;
 use App\Core\Web\PageAccess;
+use App\Exceptions\CustomException;
 use App\Services\Client\ClientService;
+use App\Services\Finances\ClientPriceRaiseService;
 use App\Services\Finances\ClientProductPriceService;
+use App\Services\Finances\ShopPriceRoute;
 use App\Services\Finances\StandardPriceService;
 use App\Services\Product\Price\ClientPriceListService;
 use App\Services\Product\Price\GeneralPriceListPdfService;
@@ -32,7 +35,9 @@ class PriceListController extends BaseController
         ProductService             $productService,
         GeneralPriceListPdfService $generalPriceListPdfService,
         private StandardPriceService $standardPriceService,
-        private GeneralPriceListService $generalPrices
+        private GeneralPriceListService $generalPrices,
+        private ClientPriceRaiseService $raises,
+        private ShopPriceRoute $shopPrices
     )
     {
         $this->clientPriceListService     = $clientPriceListService;
@@ -54,6 +59,10 @@ class PriceListController extends BaseController
         $data['id_customer'] = $id;
         $data['rows'] = $this->clientProductPriceService->selectProductPriceArrByCustomer($id);
         $data['client'] = $this->clientService->getById($id);
+        $data['shop'] = $this->shopPrices->forClient((int) $id);
+        $data['pdf_min_price'] = ClientPriceListService::PDF_MIN_PRICE;
+        $data['notice'] = $_SESSION['price_list_notice'] ?? null;
+        unset($_SESSION['price_list_notice']);
 
         $this->view("product/price/client_price_list", $data);
     }
@@ -67,19 +76,42 @@ class PriceListController extends BaseController
 
     }
 
+    /** Krok 1 : procent ; krok 2 : podgląd cen ; zapis tylko z odciskiem podglądu (step=save). */
     public function raiseAllForClientsPricePanel($idClient)
     {
         $data['id_customer'] = $idClient;
+        $data['client'] = $this->clientService->getById($idClient);
+        $data['shop'] = $this->shopPrices->forClient((int) $idClient);
+        $data['max_percent'] = ClientPriceRaiseService::MAX_PERCENT;
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
-            $this->handleAction(function () use ($idClient) {
-                $this->clientProductPriceService->increatePriceByPercentage($idClient, $_POST['percentage']);
-                header('Location: ' . ROOT . "/clients/{$idClient}/price-list");
-                exit;
-            }, default: false);
+            $percent = $_POST['percentage'] ?? '';
+            try {
+                if (($_POST['step'] ?? '') === 'save') {
+                    $userId = user('id');
+                    $result = $this->raises->apply((int) $idClient, $percent, (string) ($_POST['token'] ?? ''), $userId ? (int) $userId : null);
+                    $_SESSION['price_list_notice'] = $result['message'];
+                    header('Location: ' . ROOT . "/clients/{$idClient}/price-list");
+                    return;
+                }
+            } catch (\Throwable $e) {
+                $this->errors[] = $this->raiseError($e);
+            }
+            try {
+                $data['preview'] = $this->raises->preview((int) $idClient, $percent);
+            } catch (\Throwable $e) {
+                if (!$this->errors) $this->errors[] = $this->raiseError($e);
+            }
         }
 
         $this->view("product/price/groupRaising", $data);
+    }
+
+    private function raiseError(\Throwable $e): string
+    {
+        if ($e instanceof CustomException && $e->getCode() < 500) return $e->getMessage();
+        error_log('[client price raise] ' . $e->getMessage());
+        return 'Nie udało się podnieść cen : żadna cena nie została zmieniona. Spróbuj ponownie.';
     }
 
     public function ajaxGetPriceListByClientId($id)
@@ -88,8 +120,9 @@ class PriceListController extends BaseController
             return $this->clientPriceListService->generateDocumentPDF($id);
         }, default: false);
 
-        if (!$resp || !is_array($resp)) {
-            return $this->json(['message' => 'Wystąpił błąd przy generowaniu listy produkcyjnej'], 500);
+        if (!is_string($resp['file_string'] ?? null)) {
+            return $this->json(['message' => ($resp['error'] ?? '') === 'PRICE_LIST_DATA_NOT_FOUND'
+                ? 'Klient nie ma włączonych produktów z ceną : włącz je w jego cenniku.' : 'Nie udało się przygotować cennika PDF. Spróbuj ponownie.'], $this->failureCode($resp));
         }
 
         $pdfData = $resp['file_string'];
@@ -115,12 +148,12 @@ class PriceListController extends BaseController
             return $this->json(['message' => 'Brak danych wejściowych'], 400);
         }
 
-        $success = $this->handleAction(function () use ($idClient, $idProduct, $data) {
-            $this->clientProductPriceService->updateForClient($idClient, $idProduct, $data);
-            return true;
-        }, default: false);
-
-        return $this->handleAjaxResponse($success, 'Aktualizacja powiodła się', 'Nie udało się zaktualizować');
+        try {
+            $this->clientProductPriceService->updateForClient((int) $idClient, (int) $idProduct, $data);
+            return $this->json(['message' => 'Cena zapisana.']);
+        } catch (\Throwable $e) {
+            return $this->jsonError($e);
+        }
     }
 
     /** PATCH /ajax/products/{id}/standard-price : cennik ogólny, ceny klientów idących za standardową razem z nią. */
@@ -142,8 +175,8 @@ class PriceListController extends BaseController
             return $this->clientProductPriceService->getByClientAndProduct($idClient, $idProduct);
         }, default: false);
 
-        if ($price === false) {
-            return $this->json(['message' => 'Nie udało się pobrać ceny'], 500);
+        if (!isset($price['single_price'])) {
+            return $this->json(['message' => 'Nie udało się pobrać ceny'], $this->failureCode($price));
         }
 
         return $this->json($price);
@@ -156,8 +189,8 @@ class PriceListController extends BaseController
             return $this->clientProductPriceService->getByClientAndProductCSV($id);
         }, default: false);
 
-        if (!$respDoc) {
-            return $this->json($respDoc, $respDoc['code']);
+        if (!is_string($respDoc['file_string'] ?? null)) {
+            return $this->json(['message' => 'Nie udało się przygotować cennika. Spróbuj ponownie.'], $this->failureCode($respDoc));
         }
 
         $pdfData = $respDoc['file_string'];
@@ -185,8 +218,8 @@ class PriceListController extends BaseController
                 return $this->clientProductPriceService->getByClientAndProductJSON($id);
             }, default: false);
 
-            if ($jsonData === false) {
-                return $this->json(['error' => 'Nie udało się pobrać cennika'], 500);
+            if (!isset($jsonData['client'])) {
+                return $this->json(['message' => 'Nie udało się przygotować cennika. Spróbuj ponownie.'], $this->failureCode($jsonData));
             }
 
             // Nazwa pliku
@@ -332,11 +365,18 @@ class PriceListController extends BaseController
             return $this->json(['message' => 'Brak danych wejściowych'], 400);
         }
 
-        $success = $this->handleAction(function () use ($idClient, $idProduct, $data) {
-            $this->clientProductPriceService->updateAvailable($idClient, $idProduct, $data);
-            return true;
-        }, default: false);
+        try {
+            $result = $this->clientProductPriceService->updateAvailable((int) $idClient, (int) $idProduct, $data);
+            return $this->json(['message' => (int) $data['available'] === 1 ? 'Produkt włączony u klienta.' : 'Produkt wyłączony u klienta.', 'price' => $result['price']]);
+        } catch (\Throwable $e) {
+            return $this->jsonError($e);
+        }
+    }
 
-        return $this->handleAjaxResponse($success, 'Aktualizacja powiodła się', 'Nie udało się zaktualizować');
+    /** Kod HTTP odmowy z handleAction : nigdy 200 dla nieudanej operacji. */
+    private function failureCode(mixed $result): int
+    {
+        $code = is_array($result) ? (int) ($result['code'] ?? 500) : 500;
+        return $code >= 400 && $code <= 599 ? $code : 500;
     }
 }

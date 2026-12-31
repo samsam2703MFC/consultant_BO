@@ -75,7 +75,7 @@
                 <strong class="at-tile-value">{{ docs.counts[key] ?? 0 }}</strong><span class="at-tile-meta">pokaż wszystkie</span></a>
         {% endfor %}
         <a class="at-tile" href="{{ root }}/franchise-complaints?client={{ client.id }}"><span class="at-tile-label">Reklamacje</span><strong class="at-tile-value">{{ docs.counts.complaint ?? 0 }}</strong><span class="at-tile-meta">lista reklamacji</span></a>
-        <a class="at-tile" href="#" onclick="downloadPDF('/ajax/clients/{{ client.id }}/price-list'); return false;"><span class="at-tile-label">Cennik klienta</span><strong class="at-tile-value">PDF</strong><span class="at-tile-meta">aktualne ceny</span></a>
+        <a class="at-tile" title="Bez produktów z ceną poniżej 10 €" href="#" onclick="downloadPDF('/ajax/clients/{{ client.id }}/price-list'); return false;"><span class="at-tile-label">Cennik klienta</span><strong class="at-tile-value">PDF</strong><span class="at-tile-meta">aktualne ceny</span></a>
         <a class="at-tile" target="_blank" href="{{ root }}/ajax/clients/{{ client.id }}/sales-summary/export/pdf?date_from={{ 'now'|date_modify('-12 months')|date('Y-m-d') }}&date_to={{ 'now'|date('Y-m-d') }}"><span class="at-tile-label">Podsumowanie sprzedaży</span><strong class="at-tile-value">PDF</strong><span class="at-tile-meta">12 miesięcy</span></a>
     </div>
 
