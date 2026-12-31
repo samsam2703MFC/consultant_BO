@@ -8,7 +8,7 @@ chemins (`migration_proposals/…`, lignes `docker exec`) ne valent pas ici. Dé
 | Échange | Départ | Chez nous |
 |---|---|---|
 | Commandes des boutiques | l'ERP les demande, toutes les 5 min ou « Pobierz » | `Bin/poller.php` |
-| Réclamations | idem ; réponses renvoyées à la boutique | `Bin/poller.php`, `Bin/worker_outbox.php` |
+| Réclamations | idem ; réponse envoyée dès la décision, ou par la file si `complaints.shop_queue` = 1 (0 par défaut ; demande le contrat 3 côté franchise, voir [db/README](../db/README.md), migration 293) | `Bin/poller.php`, `Bin/worker_outbox.php` |
 | Livraison (WDT, palettes) | file d'attente après « Wyślij dzień » | `Bin/mail_dispatch.php` (ou `Bin/shipments_retry.php` à la main) |
 | Préparation, puis réception | toutes les heures | `Bin/shipments_retry.php --statuses` |
 | Tarif publié par le kreator cen | au jour prévu | `Bin/mail_dispatch.php` |

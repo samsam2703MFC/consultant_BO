@@ -5,9 +5,13 @@
  * attendent).
  *  - clés S3 : .env (AWS_*) d'abord, sinon erp_cles (portail pil puis commun), sinon rien ;
  *  - sans clés S3 : les réponses aux réclamations partent, les proformas restent en file sans tentative perdue ;
- *  - un travail resté « processing » (passage coupé) repart ; system.auto_send = 0 : rien ne part.
+ *  - un travail resté « processing » (passage coupé) repart, sauf s'il est tenu par un autre programme ; en cours au moment de
+ *    la panne, il compte une tentative et finit en erreur au lieu de boucler ; system.auto_send = 0 : rien ne part ;
+ *  - une vieille décision ne part plus après une plus récente, un message incomplet passe en erreur tout de suite, pause et
+ *    « --inspect » (lecture seule) ;
  *  - proforma annulée : retirée de la file sans être envoyée ; boutique avertie : la proforma garde son statut.
- * Base : TFB_TEST_DSN (le script lancé lit la même base de test, jamais celle du .env) ; erp_outbox_test (TFB_TEST_OUTBOX_DB) recréée puis supprimée.
+ * Base : TFB_TEST_DSN (le script lancé lit la même base de test, jamais celle du .env) ; erp_outbox_test (TFB_TEST_OUTBOX_DB) recréée
+ * puis supprimée.
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
@@ -26,11 +30,16 @@ $root->exec("CREATE TABLE outbox (id INT AUTO_INCREMENT PRIMARY KEY, type VARCHA
     attempts INT DEFAULT 0, last_error TEXT NULL, locked_at DATETIME NULL, locked_by VARCHAR(64) NULL, next_try_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
 $root->exec('CREATE TABLE n_prod_param (code VARCHAR(80) PRIMARY KEY, value TEXT)');
-$root->exec('CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, complaint_key VARCHAR(64), notified_at DATETIME NULL)');
+$root->exec("CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, id_customer INT DEFAULT 1, complaint_key VARCHAR(64), complaint_type VARCHAR(16) DEFAULT 'PRODUCT', acceptance_status VARCHAR(16) DEFAULT 'ACCEPTED',
+    accepted_quantity INT DEFAULT 3, product_quantity DECIMAL(12,3) DEFAULT 5, compensation_method VARCHAR(16) DEFAULT 'CREDIT', production_response TEXT NULL, closed_on DATETIME NULL, notified_at DATETIME NULL)");
+$root->exec("CREATE TABLE customer (id INT PRIMARY KEY, franchisee_uid VARCHAR(64), credentials TEXT NULL)");
+$root->exec("INSERT INTO customer VALUES (1, 'SHOP-A', NULL)");
+$root->exec("CREATE TABLE n_complaint_shop_sync (id_complaint INT NOT NULL PRIMARY KEY, sent TINYINT(1), http_code INT NULL, message VARCHAR(500) NULL, sent_status VARCHAR(16) NULL, sent_qty DECIMAL(10,3) NULL, attempted_at DATETIME)");
+$root->exec("CREATE TABLE complaint_delivery_control (complaint_id INT NOT NULL PRIMARY KEY, mode VARCHAR(16) NOT NULL DEFAULT 'paused', latest_job_id BIGINT NULL, delivered_job_id BIGINT NULL, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
 $root->exec('CREATE TABLE erp_cles (portail VARCHAR(16), cle VARCHAR(64), valeur TEXT)');
 $root->exec("CREATE TABLE document_proforma (id INT AUTO_INCREMENT PRIMARY KEY, uuid VARCHAR(40), status VARCHAR(25), notified_at DATETIME NULL, is_sent_to_franchise TINYINT DEFAULT 0)");
 $root->exec("INSERT INTO document_proforma (uuid, status) VALUES ('u-1', 'issued'), ('u-2', 'cancelled'), ('u-3', 'issued')");
-$root->exec("INSERT INTO complaint (complaint_key) VALUES ('C-1'), ('C-2')");
+$root->exec("INSERT INTO complaint (complaint_key, production_response) VALUES ('C-1', 'ok'), ('C-2', 'ok'), ('C-3', 'ok'), ('C-4', 'ok')");
 
 // --- Clés S3
 $check(ProformaStorageConfig::resolve($root, ['AWS_REGION' => 'eu-north-1', 'AWS_ACCESS_KEY_ID' => '', 'AWS_S3_BUCKET' => '']) === null, 'S3 : empty .env (server copy) and no erp_cles keys → not configured');
@@ -45,27 +54,25 @@ $root->exec('DELETE FROM erp_cles');
 // --- Boutique simulée
 $tmp = sys_get_temp_dir() . '/tfb_outbox_' . getmypid();
 @mkdir($tmp);
-file_put_contents("$tmp/router.php", "<?php file_put_contents(__DIR__ . '/calls.log', parse_url(\$_SERVER['REQUEST_URI'], PHP_URL_PATH) . ' ' . (\$_SERVER['HTTP_X_SIGNATURE'] ?? '') . ' ' . file_get_contents('php://input') . \"\\n\", FILE_APPEND); http_response_code(200); echo '{}';");
-// Même après une erreur fatale, la boutique simulée s'arrête : restée en vie, elle garde le verrou du test et bloque les suivants.
-$srv = null;
-register_shutdown_function(function () use (&$srv, $tmp) { if (is_resource($srv)) proc_terminate($srv); array_map('unlink', glob("$tmp/*") ?: []); @rmdir($tmp); });
+file_put_contents("$tmp/router.php", "<?php file_put_contents(__DIR__ . '/calls.log', parse_url(\$_SERVER['REQUEST_URI'], PHP_URL_PATH) . ' ' . (\$_SERVER['HTTP_X_SIGNATURE'] ?? '') . ' ' . file_get_contents('php://input') . \"\\n\", FILE_APPEND); \$c = is_file(__DIR__ . '/status') ? (int) file_get_contents(__DIR__ . '/status') : 200; http_response_code(\$c); echo \$c === 200 ? '{}' : json_encode(['message' => 'odmowa ' . (json_decode(file_get_contents('php://input'), true)['complaint_key'] ?? '')]);");
 $port = testErpPort();
 $srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", "$tmp/router.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+register_shutdown_function(static function () use ($srv): void { if (is_resource($srv)) proc_terminate($srv); }); // même quand le test s'arrête en route
 for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) usleep(100000);
 
 $secret = str_repeat('cd', 32);
 $job = fn(string $type, array $p, string $dedup, string $status = 'pending', string $locked = 'NULL') => $root->prepare("INSERT INTO outbox (type, payload_json, dedup_key, status, locked_at) VALUES (?, ?, ?, ?, {$locked})")
     ->execute([$type, json_encode($p), $dedup, $status]);
-$complaint = fn(string $key) => ['franchisee_uid' => 'SHOP-A', 'complaint_key' => $key, 'compensation_method' => 'credit', 'acceptance_status' => 'accepted', 'production_response' => 'ok',
-    'closed_on' => '2026-11-29', 'secret' => $secret, 'callback_url' => "http://127.0.0.1:$port/webhooks/complaints/update", 'proforma_uuid' => ''];
+$complaint = fn(string $key) => ['franchisee_uid' => 'SHOP-A', 'complaint_key' => $key, 'compensation_method' => 'CREDIT', 'acceptance_status' => 'ACCEPTED', 'production_response' => 'ok',
+    'accepted_qty' => 3, 'closed_on' => null, 'secret' => $secret, 'callback_url' => "http://127.0.0.1:$port/webhooks/complaints/update"];
 $job('proforma.upload', ['proforma_uuid' => 'u-1', 'franchisee_code' => 'A', 'franchisee_uid' => 'SHOP-A', 'order_key' => 'K-1', 's3_key' => 'proformas/x.pdf', 'secret' => $secret, 'callback_url' => "http://127.0.0.1:$port/c"], 'K-1|u-1');
 $job('complaint.update', $complaint('C-1'), 'C-1');
 $job('complaint.update', $complaint('C-2'), 'C-2', 'processing', 'NOW() - INTERVAL 1 HOUR');
 
-$run = function () use ($db): string {
+$run = function (string ...$args) use ($db): string {
     // Clés S3 vides : celles d'un .env de serveur ne sont jamais reprises par le script lancé ici.
     $env = testErpEnv($db) + ['AWS_ACCESS_KEY_ID' => '', 'AWS_SECRET_ACCESS_KEY' => '', 'AWS_S3_BUCKET' => ''];
-    $p = proc_open([...testErpPhp(), __DIR__ . '/../Bin/worker_outbox.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, __DIR__ . '/..', $env);
+    $p = proc_open([...testErpPhp(), __DIR__ . '/../Bin/worker_outbox.php', ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, __DIR__ . '/..', $env);
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     proc_close($p);
     return $out;
@@ -84,8 +91,8 @@ $out = $run();
 $calls = (string) @file_get_contents("$tmp/calls.log");
 $check($rows() === [['K-1|u-1', 'pending', 0], ['C-1', 'done', 0], ['C-2', 'done', 0]], 'without S3 keys : complaint replies sent (also the one left « processing » by a cut pass), proforma waits with no attempt used');
 $check(str_contains($out, 'S3 not configured') && str_contains($out, '1 proforma upload(s) waiting') && !str_contains($out, $secret), 'cron log : why the proformas wait ; no key in the log');
-$sig = hash_hmac('sha256', (string) json_encode(['shop_uid' => 'SHOP-A', 'complaint_key' => 'C-1', 'compensation_method' => 'credit', 'acceptance_status' => 'accepted',
-    'production_response' => 'ok', 'closed_on' => '2026-11-29', 'franchisee_uid' => 'SHOP-A'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), hex2bin($secret));
+$sig = hash_hmac('sha256', (string) json_encode(['update_contract' => 2, 'complaint_type' => 'PRODUCT', 'shop_uid' => 'SHOP-A', 'complaint_key' => 'C-1', 'acceptance_status' => 'ACCEPTED',
+    'production_response' => 'ok', 'closed_on' => null, 'franchisee_uid' => 'SHOP-A', 'compensation_method' => 'CREDIT_NOTE', 'accepted_qty' => 3], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), hex2bin($secret));
 $check(substr_count($calls, '/webhooks/complaints/update') === 2 && str_contains($calls, $sig), 'shop called once per reply, signed body (HMAC of the shop key)');
 $check((int) $root->query("SELECT COUNT(*) FROM complaint WHERE notified_at IS NOT NULL")->fetchColumn() === 2, 'complaints marked notified');
 
@@ -109,6 +116,73 @@ $job('complaint.update', $complaint('C-1'), 'C-1b');
 $run();
 $check($root->query("SELECT status FROM outbox WHERE dedup_key = 'C-1b'")->fetchColumn() === 'pending', 'second pass while one runs : exits without touching the queue');
 $lock = null;
+$root->exec("DELETE FROM outbox WHERE type = 'complaint.update'");
+$calls = fn(): int => substr_count((string) @file_get_contents("$tmp/calls.log"), "\n");
+$one = fn(string $dedup): array => $root->query("SELECT status, attempts, last_error, TIMESTAMPDIFF(SECOND, NOW(), next_try_at) AS wait, id FROM outbox WHERE dedup_key = '{$dedup}'")->fetch();
+
+// Décision remplacée depuis, message incomplet d'un ancien ERP, client inconnu.
+$before = $calls();
+$job('complaint.update', ['acceptance_status' => 'IN_REVIEW'] + $complaint('C-1'), 'old');
+$job('complaint.update', array_diff_key($complaint('C-2'), ['accepted_qty' => 1]), 'incomplete');
+$job('complaint.update', ['secret' => 'x'] + $complaint('C-2'), 'badkey');
+$out = $run();
+$check($one('old')['status'] === 'done' && $one('old')['last_error'] === 'SUPERSEDED_COMPLAINT_UPDATE' && $calls() === $before, 'an older decision left in the queue is filed, never sent after a newer one');
+$check($one('incomplete')['status'] === 'dead' && $one('incomplete')['last_error'] === 'LEGACY_COMPLAINT_UPDATE_REQUIRES_REPAIR' && $one('badkey')['status'] === 'dead' && (int) $one('badkey')['attempts'] === 1, 'a message that can never pass : error at once, not six tries');
+
+// Boutique en panne : reprise plus tard, raison sur la réclamation, rien de la boutique au journal.
+file_put_contents("$tmp/status", '503');
+$job('complaint.update', $complaint('C-1'), 'down');
+$out = $run();
+$check($one('down')['status'] === 'pending' && (int) $one('down')['attempts'] === 1 && $one('down')['last_error'] === 'callback_failed' && $one('down')['wait'] >= 0, 'shop down : one try counted, next one later');
+$check(str_contains((string) $root->query('SELECT message FROM n_complaint_shop_sync WHERE id_complaint = 1')->fetchColumn(), 'odmowa C-1') && !str_contains($out, 'odmowa') && !str_contains($out, '127.0.0.1'), 'reason kept on the complaint, no shop answer nor address in the log');
+$root->exec("UPDATE outbox SET attempts = 5, next_try_at = NOW() WHERE dedup_key = 'down'");
+$run();
+$check($one('down')['status'] === 'dead' && (int) $one('down')['attempts'] === 6, 'sixth try : visible error, no more');
+unlink("$tmp/status");
+
+// Panne du serveur pendant un travail.
+$before = $calls();
+$job('complaint.update', $complaint('C-3'), 'crash', 'processing', 'NOW() - INTERVAL 1 HOUR');
+$root->exec("UPDATE outbox SET locked_by = 'outbox-worker-1-aa#run', attempts = 1 WHERE dedup_key = 'crash'");
+$run();
+$check($one('crash')['status'] === 'pending' && (int) $one('crash')['attempts'] === 2 && $one('crash')['wait'] > 200 && $calls() === $before, 'job running when the server stopped : one try counted, taken again after the others');
+$root->exec("UPDATE outbox SET status = 'processing', locked_by = 'outbox-worker-1-aa#run', locked_at = NOW() - INTERVAL 1 HOUR, attempts = 5 WHERE dedup_key = 'crash'");
+$run();
+$check($one('crash')['status'] === 'dead' && $one('crash')['last_error'] === 'OUTBOX_LEASE_EXPIRED' && $calls() === $before, 'a job that stops the server every time ends as a visible error, no endless loop');
+
+// Travail encore tenu par un autre programme (ERP d'origine sur la même base) : pas de second envoi.
+$job('complaint.update', $complaint('C-3'), 'held', 'processing', 'NOW() - INTERVAL 1 HOUR');
+$root->exec("UPDATE outbox SET locked_by = 'other' WHERE dedup_key = 'held'");
+$other = testErpServer();
+$other->query("SELECT GET_LOCK('obx:" . substr(hash('sha256', $db . '|' . $one('held')['id']), 0, 60) . "', 0)")->fetchAll();
+$run();
+$check($one('held')['status'] === 'processing' && $calls() === $before, 'job still held by another program : left alone, not sent twice');
+$inspect = json_decode($run('--inspect'), true);
+$check(count($inspect['processing']) === 1 && $inspect['processing'][0]['active'] === true && $one('held')['status'] === 'processing', '--inspect : shows it as active, changes nothing');
+$other = null;
+$run();
+$check($one('held')['status'] === 'done' && $calls() === $before + 1, 'released : sent once');
+
+// Propriétaire perdu en route : il ne ferme ni ne rouvre le travail d'un autre.
+$lease = new App\Services\Utils\OutboxJobLease($root);
+$job('complaint.update', $complaint('C-3'), 'lost', 'processing', 'NOW()');
+$root->exec("UPDATE outbox SET locked_by = 'someone-else' WHERE dedup_key = 'lost'");
+$ran = false;
+$check($lease->run((int) $one('lost')['id'], 'me', function () use (&$ran) { $ran = true; }) === false && !$ran, 'job taken over by another pass : not processed');
+$root->exec("DELETE FROM outbox WHERE dedup_key = 'lost'");
+
+// Décision de la file durable (contrat 3) : pause sans tentative perdue ; sans confirmation du numéro d'envoi, pas « livrée ».
+$job('complaint.update', ['update_contract' => 3, 'complaint_type' => 'PRODUCT', 'delivery_event' => str_repeat('a', 64)] + $complaint('C-4'), 'v3');
+$id = (int) $one('v3')['id'];
+$root->exec("UPDATE outbox SET payload_json = JSON_SET(payload_json, '$.delivery_sequence', {$id}) WHERE id = {$id}");
+$root->exec("INSERT INTO complaint_delivery_control (complaint_id, mode, latest_job_id) VALUES (4, 'paused', {$id})");
+$before = $calls();
+$run();
+$check($one('v3')['status'] === 'pending' && (int) $one('v3')['attempts'] === 0 && $calls() === $before, 'paused complaint : waits, no try lost, shop not called');
+$root->exec("UPDATE complaint_delivery_control SET mode = 'queued'"); $root->exec("UPDATE outbox SET next_try_at = NOW() WHERE id = {$id}");
+$run();
+$check($one('v3')['status'] === 'pending' && $calls() === $before + 1 && $root->query('SELECT delivered_job_id FROM complaint_delivery_control')->fetchColumn() === null, 'shop answering 200 without confirming the delivery number : not taken as delivered');
+$check(str_contains($run('--unknown'), 'Nieznany argument'), 'unknown argument refused');
 
 $src = (string) file_get_contents(__DIR__ . '/../../deploy/server.sh');
 $check(str_contains($src, '*/5 * * * * ${CRON_RUN} Bin/worker_outbox.php >> /var/log/production-erp-mail.log 2>&1') && strpos($src, 'Bin/worker_outbox.php >>') > strpos($src, 'poller_line="*/5'),

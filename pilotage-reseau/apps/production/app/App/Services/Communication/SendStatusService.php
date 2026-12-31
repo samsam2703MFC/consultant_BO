@@ -38,6 +38,13 @@ final class SendStatusService
     private const ERROR_HINTS = [
         'callback_failed' => ' — sklep nie przyjął powiadomienia (adres albo klucz sklepu)', 'UPDATE_FAILED' => ' — sklep odrzucił aktualizację',
         'missing_webhook_base_url' => ' — brak adresu API sklepu w karcie klienta', 'missing_franchisee_uid' => ' — brak identyfikatora sklepu w karcie klienta',
+        // Décisions des réclamations et travaux interrompus (Bin/worker_outbox.php).
+        'LEGACY_COMPLAINT_UPDATE_REQUIRES_REPAIR' => ' — stary zapis decyzji bez uznanej ilości, nie wysłano : na reklamacji kliknij « Wyślij ponownie do sklepu »',
+        'INVALID_COMPLAINT_UPDATE' => ' — niepełne dane decyzji : na reklamacji kliknij « Wyślij ponownie do sklepu »',
+        'INVALID_COMPLAINT_CALLBACK_CREDENTIALS' => ' — zły adres albo klucz sklepu : popraw kartę klienta, potem na reklamacji « Wyślij ponownie do sklepu »',
+        'COMPLAINT_SHOP_CHANGED' => ' — zmieniono sklep w karcie klienta : na reklamacji kliknij « Wyślij ponownie do sklepu »',
+        'complaint_delivery_paused' => ' — wysyłka tej reklamacji jest wstrzymana', 'complaint_update_source_unavailable' => ' — nie ma już tej reklamacji albo klienta w ERP',
+        'OUTBOX_LEASE_EXPIRED' => ' — wysyłka przerwana w trakcie (zatrzymany serwer), sprawdź i ponów', 'OUTBOX_PROCESSING_FAILED' => ' — błąd w ERP podczas wysyłki, ponów',
     ];
     private const AWS_HINTS = [
         'AccessDenied' => ' — brak uprawnień do zapisu w S3 (klucze AWS / polityka IAM)', 'InvalidAccessKeyId' => ' — nieznany klucz AWS',

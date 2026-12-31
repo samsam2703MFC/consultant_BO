@@ -2161,6 +2161,35 @@ jours. Les factures plus anciennes que la dernière connue moins 7 jours sont im
 Les adresses `/ajax/` de KSeF demandent le droit de leur page (`settings`, `ksef_purchases`, `shipping`), sinon 403. Tests : faux KSeF en
 mémoire (`tests/support/fake_ksef.php`), jamais le vrai.
 
+## Kolejka decyzji reklamacji / File des décisions de réclamation (migration 293)
+
+Paramètre `complaints.shop_queue` (0 par défaut). À 0, rien ne change : la décision est enregistrée puis envoyée tout de suite à la
+boutique. À 1, chaque nouvelle décision est enregistrée **avec** son envoi, dans la même transaction (`ComplaintDecisionService`),
+et `Bin/worker_outbox.php` (cron existant, toutes les 5 minutes) l'envoie, six tentatives au plus. Une décision plus récente
+remplace celle qui attend ; la boutique doit confirmer le numéro exact de l'envoi, un simple 200 ne suffit pas.
+
+| Table | Contenu |
+|---|---|
+| `complaint_delivery_control` | une ligne par réclamation passée dans la file (aucune à la migration) : `mode` (`queued`, `paused`), `latest_job_id` = envoi de la décision en cours (`outbox.id`), `delivered_job_id` = dernier envoi confirmé. Mêmes nom et colonnes que l'ERP d'origine, qui lit la même table |
+
+- **Avant de mettre 1** : l'API des boutiques doit accepter `update_contract: 3` et répondre `ok`, `updated`, `superseded`,
+  `delivery_sequence` et `delivery_event`. Sinon toutes les décisions finissent en erreur dans Stan wysyłek. Essayer sur une copie.
+- Remise à 0 : seulement pour les réclamations jamais passées par la file. Les autres y restent, sinon une boutique recevrait deux
+  décisions sans ordre. Ne jamais effacer une ligne de cette table ni une ligne `complaint.v3|…` de `outbox` : la décision suivante
+  serait refusée.
+- `system.auto_send` = 0 ou cron arrêté : les décisions attendent, l'écran le dit.
+- Suspendre une réclamation (ni décision, ni envoi) : `UPDATE complaint_delivery_control SET mode = 'paused' WHERE complaint_id = …;`
+  reprendre : `mode = 'queued'`. Pas d'écran pour cela.
+- `payload_json.erp_accepted_qty` : quantité de l'ERP quand la boutique compte dans une autre unité ; jamais envoyée. L'ERP d'origine
+  ne la connaît pas : tant que les deux tournent sur la même base, un tel renvoi doit partir d'ici.
+
+Protection de la file `outbox`, active quel que soit le paramètre (`OutboxJobLease`) : un verrou MySQL par ligne (même nom que l'ERP
+d'origine), pris pendant l'envoi. Une ligne restée `processing` plus de 15 minutes repart seulement si plus personne ne la tient ; si
+elle était en cours d'envoi (`locked_by` finit par `#run`), elle compte une tentative et finit en erreur à la sixième. Une vieille
+décision remplacée est classée `done` avec `SUPERSEDED_COMPLAINT_UPDATE`, sans envoi ; un ancien message sans quantité acceptée passe en
+erreur (`LEGACY_COMPLAINT_UPDATE_REQUIRES_REPAIR`), à renvoyer depuis la réclamation. État de la file, sans rien envoyer :
+`php Bin/worker_outbox.php --inspect`. Passages suivis : `cron_runs`, `complaint_decisions_export`.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

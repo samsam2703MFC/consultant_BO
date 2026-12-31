@@ -6,8 +6,10 @@ namespace App\Controllers\Web\Client\Complaint;
 use App\Core\Route;
 use App\Core\Web\BaseController;
 use App\Exceptions\CustomException;
+use App\Repositories\Complaint\ComplaintDeliveryRepository;
 use App\Repositories\Complaint\ComplaintShopSyncRepository;
 use App\Services\Client\Complaint\ComplaintCollectorService;
+use App\Services\Client\Complaint\ComplaintDecisionService;
 use App\Services\Client\Complaint\ComplaintService;
 use App\Services\Client\Complaint\DocumentService;
 use App\Services\Organization\PageAccessService;
@@ -19,6 +21,7 @@ class ComplaintController extends BaseController
     /** Décision refusée ou impossible : ce que voit l'utilisateur (codes de ComplaintService). */
     private const DECISION_ERRORS = [
         'COMPLAINT_NOT_FOUND' => 'Nie znaleziono reklamacji.',
+        'COMPLAINT_DELIVERY_PAUSED' => 'Wysyłka tej reklamacji do sklepu jest wstrzymana — nic nie zmieniono. Poproś administratora o jej wznowienie.',
         'PALLET_ALREADY_FOUND' => 'Sklep odnalazł paletę — zgłoszenie jest już zamknięte.',
         'REPLACEMENT_CORRECTION_REQUIRES_REVIEW' => 'Ta reklamacja jest już uznana jako wymiana, a towar czeka w « Zwroty do wysłania » albo już pojechał. '
             . 'Nie można jej cofnąć ani zmniejszyć ilości — odśwież stronę i sprawdź wysyłkę zamiennika.',
@@ -35,6 +38,8 @@ class ComplaintController extends BaseController
         private ComplaintShopSyncRepository $shopSync,
         private \App\Services\Client\CollectorSynchronizationService $synchronization,
         private \App\Services\Cron\SynchronizationStatusService $syncStatus,
+        private ComplaintDecisionService $decisions,
+        private ComplaintDeliveryRepository $delivery,
     )
     {
 
@@ -58,9 +63,13 @@ class ComplaintController extends BaseController
         }
         // Decyzja → sklep (29.11.2026) : le dernier envoi de chaque décision au panel, accepté ou non (n_complaint_shop_sync).
         if (is_array($data['complaints'])) {
-            $sync = $this->shopSync->byComplaintIds(array_column($data['complaints'], 'id'));
+            $ids = array_column($data['complaints'], 'id');
+            $sync = $this->shopSync->byComplaintIds($ids);
+            $delivery = $this->delivery->states($ids);
+            if ($delivery) $data['delivery_waiting_text'] = $this->decisions->waitingText();
             foreach ($data['complaints'] as &$c) {
                 $c['shop_sync'] = $sync[(int) ($c['id'] ?? 0)] ?? null;
+                $c['delivery'] = $delivery[(int) ($c['id'] ?? 0)] ?? null; // null : hors de la file (envoi direct)
             }
             unset($c);
         }
@@ -126,9 +135,7 @@ class ComplaintController extends BaseController
         }
 
         try {
-            if (!$this->complaintService->update($id, $data)) {
-                throw new CustomException('UPDATE_COMPLAINT_ERROR', 'errors', 500);
-            }
+            $queued = $this->decisions->save((int) $id, $data);
         } catch (\Throwable $e) {
             if ($e instanceof CustomException && isset(self::DECISION_ERRORS[$e->getMessage()])) {
                 $text = self::DECISION_ERRORS[$e->getMessage()];
@@ -140,8 +147,8 @@ class ComplaintController extends BaseController
         }
 
         // La décision est enregistrée ; « shop » dit si le panel des franchisés l'a acceptée (sinon : son message,
-        // et « Wyślij ponownie do sklepu » sur la réclamation).
-        $shop = $this->sendToShop((int) $id, null, $data['acceptance_status'] ?? null);
+        // et « Wyślij ponownie do sklepu » sur la réclamation). Décision en file (complaints.shop_queue) : elle part toute seule.
+        $shop = $queued ?? $this->sendToShop((int) $id, null, $data['acceptance_status'] ?? null);
         return $this->json(['saved' => true, 'shop' => $shop]);
     }
 
@@ -149,11 +156,14 @@ class ComplaintController extends BaseController
      * Envoi de la décision enregistrée ; une panne de notre côté n'efface pas « saved » : elle devient un refus gardé sur la
      * réclamation, avec le numéro d'erreur et le bouton « Wyślij ponownie do sklepu ».
      */
-    private function sendToShop(int $id, ?float $shopQty, ?string $status): array
+    private function sendToShop(int $id, ?float $shopQty, ?string $status, bool $resend = false): array
     {
         try {
-            return $this->complaintCollectorService->sendComplaintUpdate($id, $shopQty);
+            return ($resend ? $this->decisions->resend($id, $shopQty) : null) ?? $this->complaintCollectorService->sendComplaintUpdate($id, $shopQty);
         } catch (\Throwable $e) {
+            if ($e->getMessage() === 'COMPLAINT_DELIVERY_PAUSED') {
+                return ['sent' => false, 'skipped' => true, 'code' => null, 'message' => self::DECISION_ERRORS['COMPLAINT_DELIVERY_PAUSED']];
+            }
             $text = 'błąd wysyłania w ERP, numer błędu : ' . $this->reportDecisionFailure('shop', $id, true, $e);
             $this->shopSync->record($id, false, null, $text, $status, null);
             return ['sent' => false, 'skipped' => false, 'code' => null, 'message' => $text];
@@ -277,8 +287,20 @@ class ComplaintController extends BaseController
             }
         }
 
-        $shop = $this->sendToShop((int) $id, $shopQty, $status);
+        $shop = $this->sendToShop((int) $id, $shopQty, $status, true);
         return $this->json(['resent' => true, 'shop' => $shop]);
+    }
+
+    /** GET ?ids=1,2,3 — état de l'envoi des décisions en file (au plus 100), relu par la liste tant qu'une décision attend. */
+    #[Route('GET', '/ajax/franchise-complaints/delivery')]
+    public function ajaxDeliveryStates()
+    {
+        if (!$this->access->canSee(user('id') ? (int) user('id') : null, '/franchise-complaints')) {
+            return $this->json(['message' => 'Brak uprawnień.'], 403);
+        }
+        $response = $this->json(['states' => (object) $this->delivery->states(array_slice(explode(',', (string) ($_GET['ids'] ?? '')), 0, 100))]);
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
     }
 
     public function ajaxUpdatePendingShipment($id)

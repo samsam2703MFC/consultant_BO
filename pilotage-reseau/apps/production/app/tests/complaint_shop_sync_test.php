@@ -17,6 +17,7 @@ require_once __DIR__ . '/../App/Core/Helpers/BaseRepository.php';
 require_once __DIR__ . '/../App/Repositories/Client/ClientRepository.php';
 require_once __DIR__ . '/../App/Repositories/Complaint/ComplaintRepository.php';
 require_once __DIR__ . '/../App/Repositories/Complaint/ComplaintShopSyncRepository.php';
+require_once __DIR__ . '/../App/Repositories/Complaint/ComplaintDeliveryRepository.php';
 require_once __DIR__ . '/../App/Repositories/Client/Complaint/ComplaintAttachmentRepository.php';
 require_once __DIR__ . '/../App/Services/Client/Complaint/ComplaintService.php';
 require_once __DIR__ . '/../App/Services/Client/Complaint/ComplaintUpdateMessage.php';
@@ -148,7 +149,11 @@ $sync = new MemSync();
 $ref = new ReflectionClass(PanelStub::class);
 $svc = $ref->newInstanceWithoutConstructor();
 $parent = new ReflectionClass(ComplaintCollectorService::class);
-foreach (['complaintRepository' => $complaints, 'clientRepository' => $clients, 'shopSync' => $sync,
+$delivery = new class extends App\Repositories\Complaint\ComplaintDeliveryRepository { // aucune réclamation dans la file durable
+    public function __construct() {}
+    public function control(int $id, bool $lock = false): ?array { return null; }
+};
+foreach (['complaintRepository' => $complaints, 'clientRepository' => $clients, 'shopSync' => $sync, 'delivery' => $delivery,
     'issues' => new App\Repositories\Client\Order\OrderCollectIssueRepository($issuesPdo = new MemIssuesPdo())] as $prop => $val) {
     $parent->getProperty($prop)->setValue($svc, $val);
 }

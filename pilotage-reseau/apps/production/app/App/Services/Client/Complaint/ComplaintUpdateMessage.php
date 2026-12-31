@@ -28,6 +28,27 @@ final class ComplaintUpdateMessage
         return $message;
     }
 
+    /** La décision telle que la boutique la reçoit ; $shopQty : quantité acceptée dans l'unité de la boutique, sinon celle de l'ERP. */
+    public static function forShop(array $complaint, string $shopUid, ?float $shopQty = null): array
+    {
+        if (($complaint['complaint_type'] ?? 'PRODUCT') === 'PRODUCT') {
+            // Une réclamation « en vérification » n'a pas encore de quantité : 0.
+            $complaint['accepted_quantity'] = $shopQty ?? $complaint['accepted_quantity'] ?? 0;
+            $complaint['compensation_method'] = ($complaint['compensation_method'] ?? '') !== '' ? $complaint['compensation_method'] : null;
+        }
+        return self::fromComplaint($complaint, $shopUid);
+    }
+
+    /** Décision contenue dans un message en file, avec la quantité de l'ERP : à comparer avec forShop() de la réclamation actuelle. */
+    public static function snapshot(array $payload): array
+    {
+        if (isset($payload['accepted_qty'], $payload['erp_accepted_qty'])) { $payload['accepted_qty'] = $payload['erp_accepted_qty']; }
+        $message = self::fromPayload($payload);
+        unset($message['delivery_sequence'], $message['delivery_event']);
+        $message['update_contract'] = 2;
+        return $message;
+    }
+
     public static function fromPayload(array $payload): array
     {
         if (isset($payload['update_contract']) && !in_array($payload['update_contract'], [2,3], true)) {

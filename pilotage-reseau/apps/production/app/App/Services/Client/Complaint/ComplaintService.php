@@ -16,7 +16,6 @@ use App\Repositories\Document\Wdt\WDTRepository;
 use App\Repositories\File\FileAttachmentRepository;
 use App\Repositories\Product\FinalProductRepository;
 use App\Repositories\Shipping\Complaint\ComplaintShipmentLogRepository;
-use App\Repositories\Utils\OutboxRepository;
 use App\Services\Client\ClientService;
 use App\Services\Notification\AppNotificationService;
 use App\Services\S3UrlService;
@@ -40,7 +39,6 @@ class ComplaintService
         private WDTRepository                       $wdtRepository,
         private FinalProductRepository              $productRepository,
         private WDTProductRepository                $wdtProductRepository,
-        private OutboxRepository                    $outboxRepository,
         private ComplaintAttachmentRepository       $complaintAttachmentRepository,
         private S3UrlService                        $s3UrlService,
         private AppNotificationService              $appNotificationService
@@ -212,46 +210,6 @@ class ComplaintService
             && ($complaint['acceptance_status'] ?? '') === 'ACCEPTED'
             && ($complaint['compensation_method'] ?? '') === 'REPLACEMENT'
                 ? (int) ($complaint['accepted_quantity'] ?? 0) : 0;
-    }
-
-    public function sendComplaintUpdate($id)
-    {
-        $complaint = $this->complaintRepository->first(['id' => $id]);
-        if (!$complaint) {
-            throw new CustomException("COMPLAINT_NOT_FOUND", 'errors', 500);
-        }
-        $client = $this->clientRepository->first(['id' => $complaint['id_customer']]);
-        if (!isset($client) || empty($client)) {
-            throw new CustomException("CLIENT_NOT_FOUND", 'errors', 500);
-        }
-        $clientCredentials = json_decode($client['credentials'] ?? '', true);
-        if(!isset($clientCredentials) || empty($clientCredentials)){
-            return true;
-        }
-
-        $webhookBaseUrl = $clientCredentials['webhooks_base_url'] ?? "";
-        $dedup = $complaint['complaint_key'] . "|" . uuidv4();
-
-        try {
-            return $this->outboxRepository->insert([
-                'type' => 'complaint.update',
-                'payload_json' => json_encode([
-                    'complaint_key' => $complaint['complaint_key'],
-                    'compensation_method' => $complaint['compensation_method'],
-                    'acceptance_status' => $complaint['acceptance_status'],
-                    'production_response' => $complaint['production_response'] ?? '',
-                    'closed_on' => $complaint['closed_on'] ?? null,
-                    'franchisee_uid' => $client['franchisee_uid'],
-                    'secret' => $clientCredentials['secret'] ?? '',
-                    'callback_url' => $webhookBaseUrl . "/webhooks/material-suppliers/complaints/update"
-                ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                'dedup_key' => $dedup
-            ]);
-        } catch (\Throwable $e) {
-            error_log(date('Y-m-d H:i:s') . '[complaint_collector] outbox insert failed: ' . $e->getMessage());
-        }
-
-        return false;
     }
 
     public function updatePendingShipment($id, $data)
