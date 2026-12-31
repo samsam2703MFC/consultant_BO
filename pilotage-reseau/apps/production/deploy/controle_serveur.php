@@ -12,7 +12,7 @@ declare(strict_types=1);
  * Un fichier est « à nous » quand son contenu est celui de la dernière livraison (--etat), d'une version quelconque de
  * l'historique Git (--connus : premier passage, serveur jamais contrôlé), d'une livraison interrompue pendant la copie (--encours)
  * ou d'un écart déjà repris dans le dépôt (--repris).
- * Empreinte = celle de Git (sha1 du blob). Hors contrôle : .env, journaux, vendor/ (composer.lock), DEPLOYED.
+ * Empreinte = celle de Git (sha1 du blob). Hors contrôle : .env, journaux (App/Log), vendor/ (composer.lock), DEPLOYED.
  */
 
 const PREFIXES = ['pilotage-reseau/apps/production/app/', 'apps/production/app/'];
@@ -32,7 +32,7 @@ function fichiers(string $root): array
     $root = rtrim($root, '/') . '/';
     if (!is_dir($root)) return [];
     $out = [];
-    $skip = fn(string $rel): bool => $rel === '.env' || $rel === 'DEPLOYED' || $rel === 'public/vendor' || str_ends_with($rel, '.log') || basename($rel) === 'cron_log.txt';
+    $skip = fn(string $rel): bool => $rel === '.env' || $rel === 'DEPLOYED' || $rel === 'public/vendor' || $rel === 'App/Log' || str_ends_with($rel, '.log') || basename($rel) === 'cron_log.txt';
     $it = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
         fn($f) => !$skip(substr($f->getPathname(), strlen($root)))));
     foreach ($it as $f) $out[substr($f->getPathname(), strlen($root))] = empreinte($f->getPathname());
