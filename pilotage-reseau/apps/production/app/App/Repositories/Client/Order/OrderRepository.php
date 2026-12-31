@@ -321,7 +321,8 @@ class OrderRepository extends BaseRepository
         }
         if (($filters['document'] ?? '') === 'proforma') $where[] = 'co.id_proforma IS NOT NULL';
         elseif (($filters['document'] ?? '') === 'wdt') $where[] = 'co.id_wdt IS NOT NULL';
-        elseif (($filters['document'] ?? '') === 'none') $where[] = 'co.id_proforma IS NULL AND co.id_wdt IS NULL';
+        elseif (($filters['document'] ?? '') === 'invoice') $where[] = 'fs.id_invoice IS NOT NULL';
+        elseif (($filters['document'] ?? '') === 'none') $where[] = 'co.id_proforma IS NULL AND co.id_wdt IS NULL AND fs.id_invoice IS NULL';
 
         $sorts = [
             'client' => 'cust.company',
@@ -337,7 +338,7 @@ class OrderRepository extends BaseRepository
         // Livraison groupée (franchise_shipment) et dernier message de la file pour sa commande tête (ou la commande).
         $sql = "SELECT co.id, co.reference, co.status, co.order_description, co.id_customer,
                     co.franchise_delivered_at, co.shipment_revision, co.shipment_changed_at, co.franchise_status, co.franchise_status_at,
-                    co.franchise_checked_at, co.shipment_key, co.franchise_receipt_locked, fs.id_lead_order, fs.id_invoice, fs.delivery_json, cust.franchisee_uid,
+                    co.franchise_checked_at, co.shipment_key, co.franchise_receipt_locked, fs.id_lead_order, fs.id_invoice, inv.doc_num AS invoice_number, fs.delivery_json, cust.franchisee_uid,
                     (SELECT s.status FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_status,
                     (SELECT s.last_error FROM webhook_outbox_shipments s WHERE s.id_order = COALESCE(fs.id_lead_order, co.id) ORDER BY s.id DESC LIMIT 1) AS shipment_sync_error,
                     (SELECT m.status FROM communication_message m WHERE m.id_wdt = co.id_wdt AND m.id_customer = co.id_customer
@@ -352,6 +353,7 @@ class OrderRepository extends BaseRepository
                 FROM customer_order co
                 INNER JOIN customer cust ON co.id_customer = cust.id
                 LEFT JOIN franchise_shipment fs ON fs.shipment_key = co.shipment_key
+                LEFT JOIN document_invoice inv ON inv.id = fs.id_invoice
                 WHERE " . implode(' AND ', $where) . "
                 ORDER BY " . $sort . " " . $direction . ", co.id DESC";
         return $this->query($sql, $params);

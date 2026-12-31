@@ -50,6 +50,7 @@ try {
     $pdo->exec("CREATE TABLE customer_order_changelog (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_user INT NULL, action_type VARCHAR(20), source VARCHAR(20), changed_fields TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton INT) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE final_product (id INT PRIMARY KEY, ppc INT, weight INT) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE document_invoice (id INT PRIMARY KEY, id_customer INT, doc_num VARCHAR(50)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE webhook_outbox_shipments (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, shop_uid VARCHAR(64), url VARCHAR(500), event_id CHAR(64) UNIQUE, payload_json MEDIUMTEXT,
         status VARCHAR(16), attempts INT NOT NULL DEFAULT 0, next_try DATETIME, last_error VARCHAR(500) NULL, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE picking_list_generation (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, selected_order_ids_json JSON NOT NULL, generated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB");

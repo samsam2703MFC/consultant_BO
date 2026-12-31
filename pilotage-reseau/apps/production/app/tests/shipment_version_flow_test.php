@@ -62,6 +62,7 @@ try {
     $pdo->exec("CREATE TABLE document_cmr (id INT PRIMARY KEY, id_carrier INT, id_carrier_vehicle INT) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE carrier (id INT PRIMARY KEY, name VARCHAR(100), phone VARCHAR(30)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE carrier_vehicle (id INT PRIMARY KEY, regis_num VARCHAR(20), driver_phone VARCHAR(30)) ENGINE=InnoDB");
+    $pdo->exec("CREATE TABLE document_invoice (id INT PRIMARY KEY, id_customer INT, doc_num VARCHAR(50)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE webhook_outbox_shipments (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, shop_uid VARCHAR(64), url VARCHAR(500), event_id CHAR(64) UNIQUE, payload_json MEDIUMTEXT,
         status VARCHAR(16), attempts INT NOT NULL DEFAULT 0, next_try DATETIME, last_error VARCHAR(500) NULL, created_at DATETIME, updated_at DATETIME) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     foreach (MigrationRunner::splitStatements((string) file_get_contents($root . '/migrations/tfb/280_shipment_versions_grouped.sql')) as $sql) $pdo->exec($sql);

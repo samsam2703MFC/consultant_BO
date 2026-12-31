@@ -561,7 +561,7 @@ class OrderController extends BaseController
             $result = $this->orderService->notifyIntegrated((int) $id);
             $count = count($result['order_ids']);
             return $this->json(['ok' => true, 'mode' => $result['mode'], 'order_ids' => $result['order_ids'], 'message' => $result['mode'] === 'resend'
-                ? 'Nowa wersja danych z WDT czeka na wysyłkę do sklepu (Stan wysyłek).'
+                ? 'Nowa wersja danych dostawy czeka na wysyłkę do sklepu (Stan wysyłek).'
                 : 'Dane z WDT (' . $count . ' ' . ($count === 1 ? 'zamówienie' : 'zamówienia') . ') czekają na wysyłkę do sklepu (Stan wysyłek).']);
         } catch (\Throwable $e) {
             return $this->shipmentError($e, (int) $id);

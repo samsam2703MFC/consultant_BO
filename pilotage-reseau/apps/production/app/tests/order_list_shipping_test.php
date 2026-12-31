@@ -155,6 +155,19 @@ try {
     $fulfilment->notifyShop(4, 'x');
     $check((int) $col('SELECT shipment_revision FROM customer_order WHERE id=4') === 2, 'archive : nouvelle version de la livraison sur facture');
 
+    // Archive : livraison sur facture (numéro, PDF, filtre), jamais « bez dokumentu ».
+    $filters = ['client_id' => '', 'date_from' => '', 'date_to' => '', 'document' => 'invoice', 'sort' => 'shipping_date', 'direction' => 'desc'];
+    $rows = $orders->getArchived($filters);
+    $check(array_column($rows, 'id') === [4] && $rows[0]['invoice_number'] === 'FAC-22', 'archive : filtre « Ze zwykłą fakturą »');
+    $without = array_map('intval', array_column($orders->getArchived(['document' => 'none'] + $filters), 'id'));
+    sort($without);
+    $check($without === [1, 2, 3, 8] && array_map('intval', array_column($orders->getArchived(['document' => 'wdt'] + $filters), 'id')) !== [4], 'archive : « Bez dokumentu » sans les livraisons sur facture');
+    define('ROOT', '/erp');
+    $page = new class { public function view(string $n): void {} public function render(array $vars): string { extract($vars); ob_start(); include dirname(__DIR__) . '/App/Views/client/order/archive.view.php'; return (string) ob_get_clean(); } };
+    $html = $page->render(['groups' => [['wdt_id' => null, 'orders' => $rows, 'weight' => 0]], 'clients' => [], 'filters' => $filters]);
+    $check(str_contains($html, 'Dostawa z fakturą FAC-22') && str_contains($html, '/erp/ajax/invoice-documents/22/document') && !str_contains($html, 'Zamówienie bez WDT') && str_contains($html, 'data-resend-wdt="4"'),
+        'archive : numéro et PDF de la facture, renvoi possible');
+
     // 5. Étape à la main (le détail et les réponses de la boutique : shipment_status_pull_test).
     $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status) VALUES (20, 8, 'H-20', 1)");
     $check($call('ajaxSetStage', 20, ['stage' => 'READY'])['message'] === 'Etap zapisany.' && $col('SELECT shipment_stage FROM customer_order WHERE id=20') === 'READY', 'étape d\'un client hors réseau : enregistrée ici');
