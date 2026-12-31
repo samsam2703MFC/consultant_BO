@@ -33,17 +33,6 @@ return function(RouteCollector $r) {
         'method'     => 'editSupplier'
     ]);
 
-    $r->addRoute('GET', '/material-suppliers/{id:\d+}/delete', [
-        'controller' => App\Controllers\Web\Material\Supplier\MaterialSupplierController::class,
-        'method'     => 'deleteSupplier'
-    ]);
-
-    $r->addRoute('POST', '/material-suppliers/{id:\d+}/delete', [
-        'controller' => App\Controllers\Web\Material\Supplier\MaterialSupplierController::class,
-        'method'     => 'deleteSupplier'
-    ]);
-
-
-
-
+    // Dostawcy się nie usuwa (historia zakupów) : wyłącza się go w jego karcie (« Aktywny »).
+    $r->addRoute('GET', '/material-suppliers/{id:\d+}/delete', ['redirect' => '/material-suppliers/{id}/edit']);
 };

@@ -65,11 +65,6 @@ class MaterialSupplierService
         return $ok;
     }
 
-    public function delete($id)
-    {
-        return $this->supplierRepository->delete($id);
-    }
-
     public function getById($id)
     {
         return $this->supplierRepository->first(['id' => $id]);

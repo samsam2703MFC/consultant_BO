@@ -72,21 +72,4 @@ class MaterialSupplierController extends BaseController
         }
         $this->view("supplier/material/edit", $data);
     }
-
-    public function deleteSupplier($id)
-    {
-        $data['row'] = $this->supplierService->getById($id);
-
-        if ($_SERVER['REQUEST_METHOD'] == "POST") {
-            $this->handleAction(function () use ($id) {
-                $this->supplierService->delete($id);
-                header('Location: ' . ROOT . '/material-suppliers');
-                exit;
-            }, default: false);
-        }
-
-        $this->view("supplier/material/delete", $data);
-    }
-
-
 }

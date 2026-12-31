@@ -17,23 +17,27 @@ $redirects = [
     '/test-product-stages/3/delete' => '/test-products/pipeline',
     '/recipes/7/preparation-steps' => '/recipe-instructions/7',
     '/compositions/7/preparation-steps' => '/recipe-instructions/7',
+    '/material-suppliers/7/delete' => '/material-suppliers/7/edit',
 ];
 // Adresses d'écriture ou de données sans écran : plus aucune réponse.
 $gone = [
     'POST /test-product-stages/new', 'POST /test-product-stages/3/edit', 'POST /test-product-stages/3/delete', 'PATCH /ajax/test-product-stages/prio',
     'POST /ajax/recipes/7/preparation-steps', 'PUT /ajax/recipes/7/preparation-steps/2', 'DELETE /ajax/recipes/7/preparation-steps/2',
     'POST /ajax/recipes/7/preparation-steps/2/move', 'POST /ajax/recipes/7/preparation-steps/reorder',
+    'POST /material-suppliers/7/delete',
 ];
 // Fichiers et dossiers supprimés.
 $files = [
     'App/Controllers/Web/Product/TestProductStageController.php', 'App/Services/Product/Test/TestProductStageService.php',
     'App/Repositories/Product/Test/TestProductStageRepository.php', 'App/Views/product/test_product_stage',
     'App/Controllers/Web/Recipe/PreparationStepController.php', 'App/Services/Recipe/PreparationStepService.php', 'App/Views/recipe/recipe/preparation-steps.view.php',
+    'App/Views/supplier/material/delete.view.php',
 ];
 // Noms qui ne doivent plus être cités dans App, Bin et public/assets (expressions régulières).
 $names = [
     'TestProductStage(Controller|Service|Repository)', 'product/test_product_stage',
     'PreparationStep(Controller|Service)', 'recipe/recipe/preparation-steps',
+    'supplier/material/delete',
 ];
 
 $fail = 0;
