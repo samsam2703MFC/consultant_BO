@@ -177,7 +177,7 @@ try {
         (20, 9, 'P-20', 1, '2026-12-28', NULL), (21, 9, 'P-21', 1, '2026-12-28', NULL), (22, 9, 'P-22', 1, '2026-12-28', 30),
         (23, 8, 'H-23', 1, '2026-12-28', NULL), (24, 9, NULL, 1, '2026-12-28', NULL), (25, 9, 'P-25', 1, '2026-12-29', NULL)");
     $pdo->exec("INSERT INTO picking_list_generation (selected_order_ids_json) VALUES ('[20, 22, 23, 24]'), ('[25]'), ('[21]')");
-    $pdo->exec("UPDATE picking_list_generation SET generated_at = DATE_SUB(NOW(), INTERVAL 90 DAY) WHERE selected_order_ids_json = '[21]'");
+    $pdo->exec("UPDATE picking_list_generation SET generated_at = DATE_SUB(NOW(), INTERVAL 90 DAY) WHERE JSON_CONTAINS(selected_order_ids_json, '21')");
     $pull->calls = [];
     $pull->reply = fn(string $path, array $data) => [200, json_encode(['ok' => true, 'order_key' => $data['order_key'], 'status' => $data['order_key'] === 'P-25' ? 'READY' : $data['status']]), 0];
     $r = $pull->pushPreparing();
