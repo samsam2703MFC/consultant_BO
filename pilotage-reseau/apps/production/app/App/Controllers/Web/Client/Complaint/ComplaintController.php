@@ -89,7 +89,7 @@ class ComplaintController extends BaseController
                 return true;
             }, default: false);
 
-            if ($success) {
+            if (!empty($success['ok'])) {
                 header('Location: ' . ROOT . '/client-complaints/to-ship');
                 exit;
             }
@@ -311,8 +311,8 @@ class ComplaintController extends BaseController
             return $this->documentService->generatePickingListPDF($shipping_date);
         }, default: false);
 
-        if (!$resp || !is_array($resp)) {
-            return $this->json(['message' => 'Wystąpił błąd przy generowaniu listy pakowania'], 500);
+        if (empty($resp['file_string'])) {
+            return $this->fileError($resp, 'Nie udało się utworzyć listy pakowania.');
         }
 
         $pdfData = $resp['file_string'];
@@ -335,8 +335,8 @@ class ComplaintController extends BaseController
             return $this->documentService->generateShippingDocumentsPDF($id);
         }, default: false);
 
-        if (!$resp || !is_array($resp)) {
-            return $this->json(['message' => 'Wystąpił błąd przy generowaniu listy pakowania'], 500);
+        if (empty($resp['file_string'])) {
+            return $this->fileError($resp, 'Nie udało się utworzyć dokumentu wysyłki.');
         }
 
         $pdfData = $resp['file_string'];

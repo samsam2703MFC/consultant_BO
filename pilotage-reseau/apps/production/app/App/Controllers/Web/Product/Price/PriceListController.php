@@ -88,8 +88,8 @@ class PriceListController extends BaseController
             return $this->clientPriceListService->generateDocumentPDF($id);
         }, default: false);
 
-        if (!$resp || !is_array($resp)) {
-            return $this->json(['message' => 'Wystąpił błąd przy generowaniu listy produkcyjnej'], 500);
+        if (empty($resp['file_string'])) {
+            return $this->fileError($resp, 'Nie udało się utworzyć cennika PDF.');
         }
 
         $pdfData = $resp['file_string'];
@@ -142,8 +142,8 @@ class PriceListController extends BaseController
             return $this->clientProductPriceService->getByClientAndProduct($idClient, $idProduct);
         }, default: false);
 
-        if ($price === false) {
-            return $this->json(['message' => 'Nie udało się pobrać ceny'], 500);
+        if (($price['ok'] ?? true) === false) {
+            return $this->json(['message' => 'Nie udało się pobrać ceny. ' . ($price['message'] ?? '')], $price['code']);
         }
 
         return $this->json($price);
@@ -156,8 +156,8 @@ class PriceListController extends BaseController
             return $this->clientProductPriceService->getByClientAndProductCSV($id);
         }, default: false);
 
-        if (!$respDoc) {
-            return $this->json($respDoc, $respDoc['code']);
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się pobrać cennika.');
         }
 
         $pdfData = $respDoc['file_string'];
@@ -185,8 +185,8 @@ class PriceListController extends BaseController
                 return $this->clientProductPriceService->getByClientAndProductJSON($id);
             }, default: false);
 
-            if ($jsonData === false) {
-                return $this->json(['error' => 'Nie udało się pobrać cennika'], 500);
+            if (!isset($jsonData['client'])) {
+                return $this->fileError($jsonData, 'Nie udało się pobrać cennika.');
             }
 
             // Nazwa pliku

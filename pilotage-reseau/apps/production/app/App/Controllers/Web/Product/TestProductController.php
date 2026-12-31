@@ -56,7 +56,7 @@ class TestProductController extends BaseController
         $fields = array_intersect_key($_POST, array_flip(self::DATA_FIELDS));
         if ($this->testProductService->validate($fields)) {
             $ok = $this->handleAction(fn() => $this->testProductService->update($id, $fields), default: false);
-            $_SESSION['test_product_data'] = $ok ? ['ok' => true, 'message' => 'Zapisano dane produktu.'] : ['ok' => false, 'message' => 'Nie udało się zapisać danych produktu.'];
+            $_SESSION['test_product_data'] = !empty($ok['ok']) ? ['ok' => true, 'message' => 'Zapisano dane produktu.'] : ['ok' => false, 'message' => 'Nie udało się zapisać danych produktu.'];
         } else {
             $_SESSION['test_product_data'] = ['ok' => false, 'message' => 'Wprowadź nazwę produktu.'];
         }
@@ -77,7 +77,7 @@ class TestProductController extends BaseController
                 return $this->testProductService->delete($id);
             }, default: false);
 
-            if ($success) {
+            if (!empty($success['ok'])) {
                 header('Location: ' . ROOT . '/test-products');
                 exit;
             }

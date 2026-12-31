@@ -23,6 +23,7 @@
                 <h4 class="card-title">Podnieś wszystkie ceny</h4>
             </div>
             <div class="card-body">
+                <?php if (!empty($errors)): ?><div class="alert alert-danger" role="alert"><?= implode('<br>', array_map('htmlspecialchars', $errors)) ?></div><?php endif; ?>
                 <form method="POST">
                     <div class="row mt-5">
                         <div class="col-4"></div>

@@ -7,6 +7,7 @@
     </div>
     <div class="mb-3"><a class="btn btn-outline-secondary btn-sm" href="<?= ROOT ?>/invoice-documents"><i class="bi bi-list-ul me-1"></i>Wszystkie faktury</a></div>
     <section class="section">
+        <?php if (!empty($errors)): ?><div class="alert alert-danger" role="alert"><?= implode('<br>', array_map('htmlspecialchars', $errors)) ?></div><?php endif; ?>
 
         <?php if (!empty($client)): ?>
         <div class="card mb-3">

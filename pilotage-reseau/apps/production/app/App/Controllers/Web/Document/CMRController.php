@@ -22,8 +22,8 @@ class CMRController extends BaseController
             return $this->CMRService->generateDocumentPDF($id);
         }, default: false);
 
-        if (!$respDoc || !is_array($respDoc)) {
-            return $this->json(['error' => implode('; ', $this->errors)], 500);
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się utworzyć dokumentu CMR.');
         }
 
         $pdfData  = $respDoc['file_string'];
@@ -46,8 +46,8 @@ class CMRController extends BaseController
             return $this->CMRService->generateDocumentPDFAsia($id);
         }, default: false);
 
-        if (!$respDoc || !is_array($respDoc)) {
-            return $this->json(['error' => implode('; ', $this->errors)], 500);
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się utworzyć dokumentu CMR.');
         }
 
         $pdfData  = $respDoc['file_string'];

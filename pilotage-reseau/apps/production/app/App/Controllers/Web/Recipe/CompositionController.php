@@ -116,7 +116,7 @@ class CompositionController extends BaseController
                 return true;
             }, default: false);
 
-            if ($success) {
+            if (!empty($success['ok'])) {
                 header('Location: ' . ROOT . '/recipes?type=composition');
                 exit;
             }

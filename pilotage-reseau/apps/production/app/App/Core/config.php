@@ -56,6 +56,6 @@ if (!defined('CURRENCY_SYMBOL')) {
     define('CURRENCY_SYMBOL', "zł");
 }//define('CURRENCY_SYMBOL', "zł");
 
-/** true means show errors **/
-define('DEBUG', true);
+/** Błędy PHP na ekranie : tylko na stanowisku programisty (APP_DEBUG=1 w .env) ; na serwerze trafiają do logu. **/
+define('DEBUG', ($_ENV['APP_DEBUG'] ?? '') === '1');
 

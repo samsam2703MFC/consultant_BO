@@ -50,8 +50,8 @@ class WDTController extends BaseController
             return $this->WDTService->generateDocumentPDF($id);
         }, default: false);
 
-        if (!$respDoc || !is_array($respDoc)) {
-            return $this->json(['error' => implode('; ', $this->errors)], 500);
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się utworzyć dokumentu WDT.');
         }
 
         $pdfData  = $respDoc['file_string'];

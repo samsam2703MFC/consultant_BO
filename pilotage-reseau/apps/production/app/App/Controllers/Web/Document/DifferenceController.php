@@ -51,8 +51,8 @@ class DifferenceController extends BaseController
         }, default: false);
 
 
-        if (!$respDoc) {
-            return $this->json($respDoc, $respDoc['code']);
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się utworzyć dokumentu różnic.');
         }
 
         $pdfData  = $respDoc['file_string'];

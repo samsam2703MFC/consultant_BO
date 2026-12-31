@@ -51,7 +51,7 @@ class TestProductStageController extends BaseController
                     return true;
                 }, default: false);
 
-                if ($success) {
+                if (!empty($success['ok'])) {
                     header('Location: ' . ROOT . '/test-product-stages');
                     exit;
                 }
@@ -71,7 +71,7 @@ class TestProductStageController extends BaseController
                 return true;
             }, default: false);
 
-            if ($success) {
+            if (!empty($success['ok'])) {
                 header('Location: ' . ROOT . '/test-product-stages');
                 exit;
             }

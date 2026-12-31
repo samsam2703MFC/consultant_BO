@@ -95,7 +95,7 @@ class SemiProductController extends BaseController
                     return true;
                 }, default: false);
 
-                if ($success) {
+                if (!empty($success['ok'])) {
                     $this->saveExtras((int) $id, false);
                     header('Location: ' . ROOT . '/semi-products/' . $id . '/calculation');
                     exit;
@@ -117,7 +117,7 @@ class SemiProductController extends BaseController
                 return true;
             }, default: false);
 
-            if ($success) {
+            if (!empty($success['ok'])) {
                 header('Location: ' . ROOT . '/recipes?type=semi');
                 exit;
             }

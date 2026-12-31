@@ -29,6 +29,32 @@ class App
 		}
 	}
 
+	/**
+	 * Błąd, którego kontroler nie obsłużył : pełny zapis w logu pod numerem, użytkownik dostaje zdanie z tym numerem — nigdy pustej
+	 * strony ani śladu wywołań. Wywołanie w tle : JSON ; strona : komunikat w układzie ERP.
+	 */
+	private function failed($container, \Throwable $e, string $request): void
+	{
+		$message = \App\Core\Web\ErrorReference::message(\App\Core\Web\ErrorReference::log($e, $request));
+		if (!headers_sent()) http_response_code(500);
+		if (str_contains($request, ' /ajax/') && !str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+			if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
+			echo json_encode(['message' => $message], JSON_UNESCAPED_UNICODE);
+			return;
+		}
+		// Strona już wysłana do przeglądarki : sam komunikat pod tym, co wyszło.
+		if (headers_sent()) {
+			echo '<div class="alert alert-danger m-3" role="alert">' . htmlspecialchars($message) . '</div>';
+			return;
+		}
+		try {
+			$container->get(\App\Core\Web\BaseController::class)->view('errors/failed', ['message' => $message]);
+		} catch (\Throwable $view) {
+			\App\Core\Web\ErrorReference::log($view, 'errors/failed');
+			echo '<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"><title>Nie udało się</title></head><body><h1>Nie udało się</h1><p>' . htmlspecialchars($message) . '</p></body></html>';
+		}
+	}
+
 	private function splitURL()
 	{
 		$URL = $_GET['url'] ?? 'login';
@@ -201,17 +227,21 @@ class App
                     $this->countPageView($container, $uri, $vars);
                 }
 
+                // Dawne widoki piszą od razu : strona czeka w buforze, żeby błąd w połowie nie zostawił jej uciętej z kodem 200.
+                $level = ob_get_level();
+                if (!str_starts_with($uri, '/ajax/')) ob_start();
                 try {
                     $controller = $container->get($controllerFQCN);
-                } catch (Exception $e) {
-                    http_response_code(500);
-                    echo "Błąd DI: " . $e->getMessage();
-                    exit;
+                    $found = method_exists($controller, $action);
+                    $result = $found ? call_user_func_array([$controller, $action], $vars) : null;
+                    while (ob_get_level() > $level) ob_end_flush();
+                } catch (\Throwable $e) {
+                    while (ob_get_level() > $level) ob_end_clean();
+                    $this->failed($container, $e, $method . ' ' . $uri);
+                    return;
                 }
 
-                if (method_exists($controller, $action)) {
-                    $result = call_user_func_array([$controller, $action], $vars);
-
+                if ($found) {
                     if ($result instanceof \Symfony\Component\HttpFoundation\Response) {
                         $result->headers->set('Server-Timing', erp_server_timing());
                         $result->send();

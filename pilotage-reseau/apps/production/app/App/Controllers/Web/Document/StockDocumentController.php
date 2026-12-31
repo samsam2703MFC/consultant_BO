@@ -27,8 +27,8 @@ class StockDocumentController extends BaseController
         }, default: false);
 
 
-        if (!$respDoc) {
-            return $this->json($respDoc, $respDoc['code']);
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się utworzyć dokumentu stanów.');
         }
 
         $pdfData  = $respDoc['file_string'];

@@ -1050,7 +1050,7 @@ class CMRService implements IDocument
 //        ];
         return [
             'filename' => $documentData['filename'],
-            'file_string' => $documentData['file_string']->Output('', 'I')
+            'file_string' => $documentData['file_string']->Output('', 'S')
         ];
     }
 

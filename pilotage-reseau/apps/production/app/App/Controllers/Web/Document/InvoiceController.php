@@ -111,8 +111,8 @@ class InvoiceController extends BaseController
         }, default: false);
 
 
-        if (!$respDoc || !is_array($respDoc)) {
-            return $this->json(['error' => implode('; ', $this->errors)], 500);
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się utworzyć faktury PDF.');
         }
 
         $pdfData  = $respDoc['file_string'];
