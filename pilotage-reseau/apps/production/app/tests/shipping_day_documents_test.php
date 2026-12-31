@@ -399,6 +399,19 @@ try {
     $s2 = (int) $try($input(15, $d));
     $check($due($s1) === -25.0 && $case($s2) === ['open', 25.0], 'remboursement déjà fait : le carton parti ensuite est à payer ' . json_encode($case($s2)));
 
+    // Seconds départs d'avant la migration 307 : deux documents et deux cas ; le recalcul réunit tout dans le premier.
+    $d = '2026-12-18';
+    $order(15, $d, [1 => 10], ['id_proforma' => $proforma(15, 'paid', [1 => [10, 115.0]])]);
+    $pallet(15, $d, 2, [1 => 6]); $s1 = (int) $try($input(15, $d));
+    $pallet(15, $d, 2, [1 => 5]); $s2 = (int) $try($input(15, $d));
+    $pdo->exec('DELETE FROM document_order_shipping_difference_products WHERE id_document_order_shipping_difference IN (' . $diffId($s1) . ', ' . $diffId($s2) . ')');
+    $settle = new App\Services\Document\DifferenceSettlementService($repo);
+    foreach ([$s1, $s2] as $s) $repo->storeSettlement($diffId($s), 0.0, null);
+    foreach ([$s1, $s2] as $s) $settle->storeForWdt($diffId($s), (int) $wdtOf($s)['id'], true);
+    $check($case($s1) === ['open', -46.0] && $case($s2) === ['open', 57.5], 'anciens départs séparés : deux cas ' . json_encode([$case($s1), $case($s2)]));
+    $fix((int) $wdtOf($s2)['id'], 1, ['price_carton' => '12', 'old_price' => '11.50']);
+    $check($case($s1) === ['open', 14.0] && ($case($s2)[0] ?? null) === 'done', 'prix corrigé : tout est dans le premier document, le cas du second se ferme ' . json_encode([$case($s1), $case($s2)]));
+
     // Proforma payée en partie : PDF, e-mail et file demandent le reste.
     $paid = fn(int $id, float $amount, bool $over = false) => $pay->markPaid([['id' => $id, 'amount' => $amount, 'paid_on' => '2026-12-16', 'over' => $over]], '2026-12-16', null);
     $d = '2026-12-16';

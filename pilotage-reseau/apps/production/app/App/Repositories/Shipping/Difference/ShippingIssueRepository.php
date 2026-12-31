@@ -18,12 +18,14 @@ final class ShippingIssueRepository extends WorkshopRepository
     /**
      * Montant d'un document de différences (WDT − proforma payée − autres sommes reçues, devise du WDT) : positif = le client
      * doit payer. Autres sommes : partie d'une proforma pas encore payée, trop-perçu (n_shipping_difference_settlement).
+     * $id : colonne du document quand les lignes (p) sont en LEFT JOIN ; sans ligne (compté dans un autre document) = 0.
      */
-    private static function amountSql(): string
+    private static function amountSql(?string $id = null): string
     {
-        return "(SUM(COALESCE(p.invoiced_total_amount, p.invoiced_quantity * p.price_during_invoicing)
-            - COALESCE(p.ordered_total_amount, p.quantity_ordered * p.price_during_ordering))
-            - MAX(" . OrderShippingDifferenceProductRepository::receivedSql('p.id_document_order_shipping_difference') . "))";
+        $sum = 'SUM(COALESCE(p.invoiced_total_amount, p.invoiced_quantity * p.price_during_invoicing)
+            - COALESCE(p.ordered_total_amount, p.quantity_ordered * p.price_during_ordering))';
+        return '(' . ($id === null ? $sum : "COALESCE({$sum}, 0)") . '
+            - MAX(' . OrderShippingDifferenceProductRepository::receivedSql($id ?? 'p.id_document_order_shipping_difference') . '))';
     }
 
     /**
@@ -157,11 +159,14 @@ final class ShippingIssueRepository extends WorkshopRepository
             WHERE i.status = 'decided' AND i.id_order IS NOT NULL");
     }
 
-    /** Montant recalculé après un paiement : cas ouverts tombés à zéro, et cas fermés ainsi qui ont de nouveau un montant. */
+    /**
+     * Montant recalculé après un paiement : cas ouverts tombés à zéro, et cas fermés ainsi qui ont de nouveau un montant.
+     * LEFT JOIN : un document compté dans celui du premier départ n'a plus de ligne, son cas se ferme aussi.
+     */
     public function amountChanges(float $minAmount): array
     {
-        return $this->all("SELECT i.id, i.status, " . self::amountSql() . " AS amount FROM n_shipping_issue i
-            JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = i.id_difference
+        return $this->all("SELECT i.id, i.status, " . self::amountSql('i.id_difference') . " AS amount FROM n_shipping_issue i
+            LEFT JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = i.id_difference
             WHERE i.source = 'difference' AND i.decision IS NULL AND (i.status = 'open' OR (i.status = 'done' AND i.note = '" . OrderShippingDifferenceProductRepository::NOTHING_LEFT . "'))
             GROUP BY i.id, i.status HAVING (i.status = 'open' AND ABS(amount) < 0.005) OR (i.status = 'done' AND ABS(amount) >= ?)", [$minAmount]);
     }
