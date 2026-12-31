@@ -486,6 +486,10 @@ try {
     $check($ps->surplus($new) === 34.0 && str_contains($ps::surplusText(34.0), '34,00 €'), 'trop-perçu calculé : ' . $ps->surplus($new));
     $row34 = array_values(array_filter($pay->data('2026-12-17')['differences'], fn($x) => $x['kind'] === 'surplus'));
     $check(count($row34) === 1 && $row34[0]['amount'] === -34.0, 'Płatności dnia : le trop-perçu est montré avant le départ ' . json_encode($row34));
+    $pdo->exec("UPDATE n_proforma_payment SET paid_on = '2026-09-01' WHERE id_proforma = {$new}");
+    $row('n_proforma_payment', ['id_proforma' => $new, 'paid_on' => '2026-12-17', 'amount' => 5]);
+    $check(array_column(array_filter($pay->data('2026-12-17')['differences'], fn($x) => $x['kind'] === 'surplus'), 'amount') === [-39.0], 'wpłata sprzed 90 dni liczy się w nadpłacie, gdy ostatnia jest świeża');
+    $pdo->exec("DELETE FROM n_proforma_payment WHERE id_proforma = {$new} AND amount = 5"); $pdo->exec("UPDATE n_proforma_payment SET paid_on = '2026-12-16' WHERE id_proforma = {$new}");
     $pallet(15, $d, 2, [1 => 4]);
     $s = (int) $try($input(15, $d));
     $check($case($s) === ['open', -34.0] && $asked($s) === -34.0, 'après le départ : 34,00 à rendre dans la file ' . json_encode($case($s)));
