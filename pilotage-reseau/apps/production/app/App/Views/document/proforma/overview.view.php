@@ -136,8 +136,9 @@
         let unique_val_arr = [];
 
         for (let i = 0; i < table.rows.length; i++) {
-            if (!unique_val_arr.includes(table.rows[i].cells[cell_index].innerText))
-                unique_val_arr.push(table.rows[i].cells[cell_index].innerText)
+            const cell = table.rows[i].cells[cell_index];
+            if (!cell) continue;   // wiersz « brak danych » ma jedną komórkę
+            if (!unique_val_arr.includes(cell.innerText)) unique_val_arr.push(cell.innerText);
         }
 
         return unique_val_arr;
